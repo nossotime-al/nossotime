@@ -93,6 +93,20 @@ export async function adicionarApoio(item: Item, eu: Membro, novos: Membro[]) {
 export const aceitarApoio = (item: Item, eu: Membro) =>
   update(no('itens', item.id), { [`participantes/${eu.id}/aceito`]: true, status: item.status === 'aberto' ? 'andamento' : item.status, atualizado_em: Date.now() })
 
+/** Iniciar: marca o começo do atendimento (o cronômetro conta a partir daqui). */
+export async function iniciarItem(item: Item, eu: Membro) {
+  await registrar(item, eu, { tipo: 'inicio', texto: 'Iniciou o atendimento' }, { status: 'andamento', iniciado_em: Date.now(), iniciado_por: eu.id, iniciado_nome: eu.nome })
+  if (item.criador !== eu.id) void avisar(item.criador, `Iniciado: ${item.titulo}`, eu.nome, item.id)
+}
+/** Recusar apoio: só com justificativa escrita; quem pediu é avisado. */
+export async function recusarApoio(item: Item, eu: Membro, texto: string) {
+  const t = texto.trim()
+  if (!t) throw new Error('Escreva a justificativa para recusar o apoio.')
+  await registrar(item, eu, { tipo: 'recusa_apoio', texto: t }, { [`participantes/${eu.id}/aceito`]: false, [`participantes/${eu.id}/justificativa`]: t })
+  const quem = item.participantes?.[eu.id]?.adicionado_por
+  for (const id of new Set([quem, item.criador].filter(Boolean) as string[])) if (id !== eu.id) void avisar(id, `Apoio recusado: ${item.titulo}`, `${eu.nome}: ${t}`, item.id)
+}
+
 export async function fecharItem(item: Item, eu: Membro, texto: string, arquivos: File[]) {
   if (!texto.trim()) throw new Error('Escreva como foi resolvido.')
   const anexos = arquivos.length ? await enviarVarios(`itens/${item.id}`, arquivos) : undefined

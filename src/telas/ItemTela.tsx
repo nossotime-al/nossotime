@@ -1,16 +1,16 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
-  aceitarApoio, adicionarApoio, cancelarItem, cobrar, editarItem, monitorar, repassarItem, comentar, concluirParte, enviarVarios, excluirItem, fecharItem, informarProgresso, reabrirItem, rejeitarItem, validarProgresso,
+  aceitarApoio, adicionarApoio, iniciarItem, recusarApoio, cancelarItem, cobrar, editarItem, monitorar, repassarItem, comentar, concluirParte, enviarVarios, excluirItem, fecharItem, informarProgresso, reabrirItem, rejeitarItem, validarProgresso,
 } from '../lib/dados'
 import { assinatura, atrasado, ehNucleo, falta, fechado, NIVEIS, nomeFormato, percentual, quando, type Item, type Membro, type Nivel, type Registro } from '../lib/modelo'
 import { Anexos, Avatar, Barra, EscolherArquivos, EscolherPessoas, useAcao } from '../ui'
 
 const ROTULO: Record<Registro['tipo'], string> = {
   comentario: '💬', progresso: '📈', validacao: '✅ Validou', parte: '☑️ Concluiu a parte', fechamento: '✅ Resolveu', rejeicao: '⛔ Rejeitou',
-  cobranca: '⏰ Cobrança', apoio: '🤝', reaberto: '↩️', cancelamento: '🚫 Cancelou:', edicao: '✏️ Editou:', repasse: '🔁', monitorar: '👁️',
+  cobranca: '⏰ Cobrança', apoio: '🤝', reaberto: '↩️', cancelamento: '🚫 Cancelou:', edicao: '✏️ Editou:', repasse: '🔁', monitorar: '👁️', inicio: '▶️', recusa_apoio: '🙅 Recusou o apoio:',
 }
 
-type Painel = '' | 'fechar' | 'rejeitar' | 'apoio' | 'progresso' | 'parte' | 'cobrar' | 'cancelar' | 'editar' | 'repassar'
+type Painel = '' | 'recusar' | 'fechar' | 'rejeitar' | 'apoio' | 'progresso' | 'parte' | 'cobrar' | 'cancelar' | 'editar' | 'repassar'
 
 export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?: Item; eu: Membro; membros: Membro[]; online: Set<string>; veTudo: boolean; adm: boolean; ir: (h: string) => void }) {
   const [painel, setPainel] = useState<Painel>('')
@@ -68,6 +68,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
       <div className="fatos">
         <span>⏱️ Prazo: <b>{quando(i.prazo)}</b> {aberto && <em className={atrasado(i) ? 'alerta' : ''}>({falta(i.prazo)})</em>}</span>
         {i.local && <span>📍 {i.local}</span>}
+        {i.iniciado_em && <Cronometro desde={i.iniciado_em} ate={aberto ? 0 : (i.fechamento?.em ?? i.rejeicao?.em ?? i.cancelamento?.em ?? i.atualizado_em ?? 0)} quem={i.iniciado_nome} />}
         {i.formato !== 'simples' && <span>👤 Responsável: <b>{i.responsavel_nome || 'sem responsável (cada um conclui sua parte)'}</b></span>}
       </div>
       {i.formato !== 'simples' && <div className="pct-grande"><b>{p}%</b><Barra pct={p} /></div>}
@@ -82,13 +83,19 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
             return (
               <div key={id} className="pessoa-linha">
                 <Avatar nome={x.nome} on={online.has(id)} />
-                <span>{m ? assinatura(m) : x.nome}<small>{x.papel === 'apoio' ? `apoio${x.aceito ? ' · aceitou (prazo compartilhado)' : ' · aguardando aceite'}` : 'destino'}{i.formato !== 'simples' && !i.responsavel ? (x.concluiu ? ' · parte concluída' : ' · parte pendente') : ''}</small></span>
+                <span>{m ? assinatura(m) : x.nome}<small>{x.papel === 'apoio' ? `apoio${x.aceito ? ' · aceitou (prazo compartilhado)' : x.aceito === false ? ' · recusou: ' + (x.justificativa ?? '') : ' · aguardando aceite'}` : 'destino'}{i.formato !== 'simples' && !i.responsavel ? (x.concluiu ? ' · parte concluída' : ' · parte pendente') : ''}</small></span>
               </div>
             )
           })}
         </div>
-        {aberto && souPart && i.participantes?.[eu.id]?.papel === 'apoio' && !i.participantes?.[eu.id]?.aceito && (
-          <button className="primario" disabled={ocupado} onClick={() => void executar(() => aceitarApoio(i, eu))}>🤝 Aceitar apoio</button>
+        {aberto && souPart && i.participantes?.[eu.id]?.papel === 'apoio' && i.participantes?.[eu.id]?.aceito == null && (
+          <div className="linha-botoes">
+            <button className="primario" disabled={ocupado} onClick={() => void executar(() => aceitarApoio(i, eu))}>🤝 Aceitar apoio</button>
+            <button className="quieto" disabled={ocupado} onClick={() => abrir('recusar')}>🙅 Recusar apoio</button>
+          </div>
+        )}
+        {aberto && souPart && !i.iniciado_em && i.status === 'aberto' && (
+          <button className="primario largo" disabled={ocupado} onClick={() => void executar(() => iniciarItem(i, eu))}>▶️ Iniciar atendimento</button>
         )}
       </section>
 
@@ -127,6 +134,14 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
           {podeGerir && <button className="perigo quieto" onClick={() => abrir('cancelar')}>🚫 Cancelar</button>}
           {veTudo && !souCriador && <button className={monitorando ? 'on' : ''} disabled={ocupado} onClick={() => void executar(() => monitorar(i, eu, !monitorando))}>👁️ {monitorando ? 'Monitorando' : 'Quero monitorar'}</button>}
         </div>
+      )}
+      {painel === 'recusar' && (
+        <section className="bloco painel">
+          <h2>Recusar apoio</h2>
+          <p className="dica">A justificativa é obrigatória. Quem pediu o apoio é avisado.</p>
+          <textarea placeholder="Por que você não pode apoiar? (obrigatório)" value={texto} onChange={(e) => setTexto(e.target.value)} />
+          <div className="linha-botoes"><button className="perigo" disabled={ocupado} onClick={() => void executar(async () => { await recusarApoio(i, eu, texto); fechar() })}>Recusar apoio</button><button className="quieto" onClick={fechar}>Voltar</button></div>
+        </section>
       )}
       {painel === 'cancelar' && (
         <section className="bloco painel">
@@ -248,4 +263,14 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
       </div>
     </article>
   )
+}
+
+/** Cronômetro do atendimento: conta desde "Iniciar" até fechar. */
+function Cronometro({ desde, ate, quem }: { desde: number; ate: number; quem?: string }) {
+  const [agora, setAgora] = useState(Date.now())
+  useEffect(() => { if (ate) return; const t = setInterval(() => setAgora(Date.now()), 30000); return () => clearInterval(t) }, [ate])
+  const ms = Math.max(0, (ate || agora) - desde)
+  const d = Math.floor(ms / 864e5), h = Math.floor(ms / 36e5) % 24, m = Math.floor(ms / 6e4) % 60
+  const t = d ? `${d}d ${h}h` : h ? `${h}h ${m}min` : `${m}min`
+  return <span className="cronometro">⏱️ {ate ? 'Atendido em' : 'Em atendimento há'} <b>{t}</b>{quem ? ` · ${quem}` : ''}</span>
 }

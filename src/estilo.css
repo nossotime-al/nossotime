@@ -261,3 +261,4 @@ html, body { max-width:100%; overflow-x:hidden }
 .menu-item.so-desktop { display:none !important }
 @media (min-width:900px) { .menu-item.so-desktop { display:flex !important } }
 .tabela .sub { color:var(--suave); font-size:11px }
+.cronometro b { color:var(--texto) } .cronometro { font-variant-numeric:tabular-nums }

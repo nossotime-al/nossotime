@@ -39,7 +39,7 @@ export type Anexo = { url: string; nome: string; tipo: string }
 export type Registro = {
   id?: string; uid: string; nome: string; em: number
   tipo: 'comentario' | 'progresso' | 'validacao' | 'parte' | 'fechamento' | 'rejeicao' | 'cobranca' | 'apoio' | 'reaberto'
-    | 'cancelamento' | 'edicao' | 'repasse' | 'monitorar'
+    | 'cancelamento' | 'edicao' | 'repasse' | 'monitorar' | 'inicio' | 'recusa_apoio'
   texto?: string; pct?: number; anexos?: Anexo[]; pendente?: boolean; validado_por?: string
 }
 
@@ -69,6 +69,8 @@ export type Item = {
   cancelamento?: { uid: string; nome: string; em: number; texto: string }
   /** Quero Monitorar: quem do Núcleo acompanha o item sem ter criado. */
   monitores?: Record<string, string>
+  /** Iniciar: quando alguém começou a atender (cronômetro). */
+  iniciado_em?: number; iniciado_por?: string; iniciado_nome?: string
 }
 
 export const fechado = (i: Item) => i.status === 'resolvido' || i.status === 'rejeitado' || i.status === 'cancelado'
