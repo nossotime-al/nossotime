@@ -112,67 +112,81 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
     { rotulo: 'Ritmo de hoje', numero: n.pct, sufixo: '%', cor: '#4FB3F2', texto: 'das demandas dentro do prazo' },
   ]), [atrasados.length, entregas7, n.pct, andamento.length])
 
-  return (
-    <div className={premium ? 'premium' : ''}>
-      {premium ? <div className="sala-cab"><Titulo sobre="SÓ NO COMPUTADOR" titulo="Sala de Comando" /><span className="linha-botoes"><a href="#sala" className="btn">📺 Cockpit</a><a href="#telao" className="btn primario">⛶ Tela cheia (telão)</a></span></div>
-        : estilo ? <TopoPainel eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} veTudo={veTudo} pendentes={pendentes.length} titulo={tituloChefe(eu)} estilo={estilo} />
-        : <p className="ola">{saud},<b>{eu.nome ? (eu.tipo === 'setor' ? `${eu.setor_nome} - ${eu.nome.split(' ')[0]}` : eu.nome) : ''}</b></p>}
-      {(premium || !estilo) && <div className="kpis">
-        <button className="kpi vermelho" onClick={() => ir('#caixa/atrasados')}><span>Atrasados</span><b>{atrasados.length}</b></button>
-        <button className="kpi azul" onClick={() => ir('#caixa/abertos')}><span>Em andamento</span><b>{andamento.length}</b></button>
-        <button className="kpi verde" onClick={() => ir('#chat')}><span>Online agora</span><b>{on.length}</b></button>
-        <button className="kpi ouro" onClick={() => ir('#reunioes')}><span>Reuniões ativas</span><b>{ativas.length}</b></button>
-      </div>}
-      <div className="rel-canto"><BotaoRelatorio gerar={(d) => {
-        const r = relatorioItens(itens, d, premium ? 'Relatório da Sala de Comando' : 'Relatório geral', `${tituloChefe(eu)}${eu.nome ? ' · ' + eu.nome : ''}`)
-        const rr = relatorioReunioes(reunioes, d)
-        return { ...r, numeros: [...r.numeros, { rotulo: 'Reuniões', valor: rr.numeros[0].valor }], secoes: [...r.secoes, ...rr.secoes] }
-      }} /></div>
-      {!premium && <PedidosExternos eu={eu} ir={ir} />}
+  const topo = premium ? <div className="sala-cab"><Titulo sobre="SÓ NO COMPUTADOR" titulo="Sala de Comando" /><span className="linha-botoes"><a href="#sala" className="btn">📺 Cockpit</a><a href="#telao" className="btn primario">⛶ Tela cheia (telão)</a></span></div>
+    : estilo ? <TopoPainel eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} veTudo={veTudo} pendentes={pendentes.length} titulo={tituloChefe(eu)} estilo={estilo} />
+    : <p className="ola">{saud},<b>{eu.nome ? (eu.tipo === 'setor' ? `${eu.setor_nome} - ${eu.nome.split(' ')[0]}` : eu.nome) : ''}</b></p>
+  const kpis = (premium || !estilo) && <div className="kpis">
+    <button className="kpi vermelho" onClick={() => ir('#caixa/atrasados')}><span>Atrasados</span><b>{atrasados.length}</b></button>
+    <button className="kpi azul" onClick={() => ir('#caixa/abertos')}><span>Em andamento</span><b>{andamento.length}</b></button>
+    <button className="kpi verde" onClick={() => ir('#chat')}><span>Online agora</span><b>{on.length}</b></button>
+    <button className="kpi ouro" onClick={() => ir('#reunioes')}><span>Reuniões ativas</span><b>{ativas.length}</b></button>
+  </div>
+  const relatorio = <div className="rel-canto"><BotaoRelatorio gerar={(d) => {
+    const r = relatorioItens(itens, d, premium ? 'Relatório da Sala de Comando' : 'Relatório geral', `${tituloChefe(eu)}${eu.nome ? ' · ' + eu.nome : ''}`)
+    const rr = relatorioReunioes(reunioes, d)
+    return { ...r, numeros: [...r.numeros, { rotulo: 'Reuniões', valor: rr.numeros[0].valor }], secoes: [...r.secoes, ...rr.secoes] }
+  }} /></div>
+  const lista = (
+    <section className="bloco mesa-lista">
+      <h2>Comandos e Chamados <small>{abertos.length}</small>{!premium && relatorio}</h2>
+      {!abertos.length && <p className="dica">Nada em aberto. Toque no botão do meio para criar.</p>}
+      <div className="mesa-rola">{[...abertos].sort(ordenar).slice(0, premium ? 50 : 30).map((i) => <CartaoItem key={i.id} i={i} abrir={() => ir('#item/' + i.id)} />)}</div>
+      {abertos.length > 12 && !premium && <button className="quieto largo" onClick={() => ir('#caixa/abertos')}>Ver todos ({abertos.length})</button>}
+    </section>
+  )
+  const lado = <>
+    {!estilo && <section className="bloco">
+      <h2>Online</h2>
+      <div className="online">{on.length ? on.map((m) => <button key={m.id} className="sem-estilo" onClick={() => ir('#chat/' + m.id)}><Avatar nome={m.nome} on /></button>) : <span className="dica">Ninguém online agora.</span>}</div>
+    </section>}
+    {ativas.length > 0 && (
+      <section className="bloco">
+        <h2>Reuniões ativas</h2>
+        {ativas.map((r) => <button key={r.id} className={'item reuniao-mini ' + cartao(r)} onClick={() => ir('#reuniao/' + r.id)}><strong>{r.assunto}</strong><small>{quando(r.quando)} · {r.criador_nome}</small></button>)}
+      </section>
+    )}
+    {obras.length > 0 && (
+      <section className="bloco">
+        <h2>🏗️ Obras em destaque</h2>
+        {obras.slice(0, premium ? 20 : 3).map((i) => (
+          <button key={i.id} className="item obra" onClick={() => ir('#item/' + i.id)}>
+            <strong>{i.titulo}</strong><small>{i.local ? i.local + ' · ' : ''}Resp.: {i.responsavel_nome} · {percentual(i)}%</small><Barra pct={percentual(i)} />
+          </button>
+        ))}
+      </section>
+    )}
+    {premium && setores.size > 0 && (
+      <section className="bloco">
+        <h2>Por setor</h2>
+        <table className="tabela"><thead><tr><th>Setor</th><th>Abertos</th><th>Atrasados</th><th>Resolvidos</th></tr></thead>
+          <tbody>{[...setores].sort(([a], [b]) => a.localeCompare(b, 'pt-BR')).map(([s, v]) => <tr key={s} className="clicavel" onClick={() => ir('#caixa/abertos')}><td>{s}</td><td>{v.abertos}</td><td className={v.atrasados ? 'alerta' : ''}>{v.atrasados}</td><td>{v.resolvidos}</td></tr>)}</tbody></table>
+      </section>
+    )}
+  </>
+  const operacao = <>
+    {veTudo && <TimeOperacao premium={premium} />}
+    {veTudo && <InspecaoResumo premium={premium} />}
+  </>
+
+  if (premium) return (
+    <div className="premium">
+      {topo}{kpis}{relatorio}
       {pendentes.map((r) => <CartaoReuniao key={r.id} r={r} eu={eu} ir={ir} />)}
       <MeusBlocos eu={eu} />
-      <div className={premium ? 'colunas' : ''}>
-        <div>
-          {veTudo && !estilo && <Radar eu={eu} itens={itens} ir={ir} />}
-          {veTudo && <TimeOperacao premium={premium} />}
-          {veTudo && <InspecaoResumo premium={premium} />}
-          <section className="bloco">
-            <h2>Comandos e Chamados</h2>
-            {!abertos.length && <p className="dica">Nada em aberto. Toque no botão do meio para criar.</p>}
-            {[...abertos].sort(ordenar).slice(0, premium ? 50 : 12).map((i) => <CartaoItem key={i.id} i={i} abrir={() => ir('#item/' + i.id)} />)}
-            {abertos.length > 12 && !premium && <button className="quieto largo" onClick={() => ir('#caixa/abertos')}>Ver todos ({abertos.length})</button>}
-          </section>
-        </div>
-        <div>
-          {!estilo && <section className="bloco">
-            <h2>Online</h2>
-            <div className="online">{on.length ? on.map((m) => <Avatar key={m.id} nome={m.nome} on />) : <span className="dica">Ninguém online agora.</span>}</div>
-          </section>}
-          {ativas.length > 0 && (
-            <section className="bloco">
-              <h2>Reuniões ativas</h2>
-              {ativas.map((r) => <button key={r.id} className={'item reuniao-mini ' + cartao(r)} onClick={() => ir('#reuniao/' + r.id)}><strong>{r.assunto}</strong><small>{quando(r.quando)} · {r.criador_nome}</small></button>)}
-            </section>
-          )}
-          {obras.length > 0 && (
-            <section className="bloco">
-              <h2>🏗️ Obras em destaque</h2>
-              {obras.slice(0, premium ? 20 : 3).map((i) => (
-                <button key={i.id} className="item obra" onClick={() => ir('#item/' + i.id)}>
-                  <strong>{i.titulo}</strong><small>{i.local ? i.local + ' · ' : ''}Resp.: {i.responsavel_nome} · {percentual(i)}%</small><Barra pct={percentual(i)} />
-                </button>
-              ))}
-            </section>
-          )}
-          {premium && setores.size > 0 && (
-            <section className="bloco">
-              <h2>Por setor</h2>
-              <table className="tabela"><thead><tr><th>Setor</th><th>Abertos</th><th>Atrasados</th><th>Resolvidos</th></tr></thead>
-                <tbody>{[...setores].sort(([a], [b]) => a.localeCompare(b, 'pt-BR')).map(([s, v]) => <tr key={s} className="clicavel" onClick={() => ir('#caixa/abertos')}><td>{s}</td><td>{v.abertos}</td><td className={v.atrasados ? 'alerta' : ''}>{v.atrasados}</td><td>{v.resolvidos}</td></tr>)}</tbody></table>
-            </section>
-          )}
-        </div>
+      <div className="colunas"><div>{veTudo && <Radar eu={eu} itens={itens} ir={ir} />}{operacao}{lista}</div><div>{lado}</div></div>
+    </div>
+  )
+  /* "Mesa": no celular é uma coluna só; no computador vira 3 colunas que cabem na tela, sem rolar a página. */
+  return (
+    <div className={'mesa' + (estilo ? ' mesa-' + estilo : ' mesa-classico')}>
+      <div className="mesa-col mesa-resumo">
+        {topo}{kpis}
+        {veTudo && !estilo && <Radar eu={eu} itens={itens} ir={ir} />}
+        <PedidosExternos eu={eu} ir={ir} />
+        {pendentes.map((r) => <CartaoReuniao key={r.id} r={r} eu={eu} ir={ir} />)}
       </div>
+      <div className="mesa-col mesa-meio">{lista}</div>
+      <div className="mesa-col mesa-lado">{lado}{operacao}<MeusBlocos eu={eu} /></div>
     </div>
   )
 }
