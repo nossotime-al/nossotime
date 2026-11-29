@@ -134,7 +134,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
       <header className="topo">
         <a href="#painel" className="marca-topo">
           {logo ? <img src={logo} alt="" className="logo-inst" onError={() => setLogo('')} /> : <img src={iconeNT} alt="Nosso Time" className="logo-inst nt" />}
-          <span><b>Nosso Time {marca}</b><small>{nomeOrg} · Sala de Comando</small></span>
+          <span><b>Nosso Time {marca}</b><small>{nomeOrg}</small></span>
         </a>
         <div className="topo-acoes">
           {outraPlataforma && <a className="btn mudar-plat" href={outraPlataforma} title="Mudar plataforma: ir para o Time Operação">⇄<span className="txt"> Operação</span></a>}

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
+import { onValue, ref } from 'firebase/database'
 import { escutarItensDe, escutarSecretarias } from '../lib/dados'
-import { ORG } from '../lib/firebase'
+import { db, ORG } from '../lib/firebase'
 import { atrasado, fechado, numeros, type Item, type Membro } from '../lib/modelo'
 import logoEscuro from '../assets/nosso-time-escuro.svg'
 
@@ -14,6 +15,10 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete }: { itens: Item
   const [outros, setOutros] = useState<Record<string, Item[]>>({})
   useEffect(() => { const t = setInterval(() => setAgora(Date.now()), 30000); return () => clearInterval(t) }, [])
   useEffect(() => { if (gabinete) return escutarSecretarias(setSecs) }, [gabinete])
+  // Time Operação: chamados das escolas (mesmo Firebase, só leitura)
+  type Ch = { unidade_nome: string; prioridade: string; status: string; prazo: number; resolvido_em?: number }
+  const [chs, setChs] = useState<Ch[] | null>(null)
+  useEffect(() => onValue(ref(db, `orgaos/${ORG}/chamados`), (x) => setChs(Object.values((x.val() ?? {}) as Record<string, Ch>)), () => setChs(null)), [])
   useEffect(() => {
     const fins = secs.filter((s) => s.org !== ORG).map((s) => escutarItensDe(s.org, (l) => setOutros((d) => ({ ...d, [s.org]: l ?? [] }))))
     return () => fins.forEach((f) => f())
@@ -58,6 +63,24 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete }: { itens: Item
         {!gargalos.length && <div><p>GARGALOS</p><h3>Nenhum gargalo agora</h3><div className="bar"><span style={{ width: '100%' }} /></div></div>}
         {melhor && <div><p>MELHOR RITMO</p><h3>{melhor.nome} · {melhor.pct}%</h3><div className="bar"><span style={{ width: melhor.pct + '%' }} /></div></div>}
       </div>
+      {chs && chs.length > 0 && (() => {
+        const ab = chs.filter((c) => c.status === 'aberto' || c.status === 'andamento')
+        const res = chs.filter((c) => c.status === 'resolvido')
+        const atr = ab.filter((c) => c.prazo < agora).length
+        const esc = new Map<string, number>()
+        for (const c of ab) esc.set(c.unidade_nome, (esc.get(c.unidade_nome) ?? 0) + 1)
+        const pior = [...esc].sort((a, b) => b[1] - a[1])[0]
+        return (
+          <div className="sala-op">
+            <p>TIME OPERAÇÃO · CHAMADOS DAS UNIDADES</p>
+            <div><b>{ab.length}</b><span>abertos</span></div>
+            <div><b className="vermelho">{ab.filter((c) => c.prioridade === 'Urgente').length}</b><span>urgentes</span></div>
+            <div><b className="verde">{res.length}</b><span>resolvidos</span></div>
+            <div><b className="ouro">{atr}</b><span>atrasados</span></div>
+            {pior && <div className="pior"><span>Mais pendências</span><b>{pior[0]} · {pior[1]}</b></div>}
+          </div>
+        )
+      })()}
       <button className="sala-sair" onClick={() => history.back()}>Sair ✕</button>
     </div>
   )
