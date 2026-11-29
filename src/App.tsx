@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { onAuthStateChanged, type User } from 'firebase/auth'
 import { onValue, ref } from 'firebase/database'
 import { auth, db, INST, no, noInst, ORG, usarOrgao } from './lib/firebase'
-import { escolherOrgao, linkTimeOperacao, meusOrgaos, type OrgaoNT } from './lib/acesso'
+import { ehDono, escolherOrgao, linkTimeOperacao, meusOrgaos, type OrgaoNT } from './lib/acesso'
 import { escutarAvisos, escutarConversas, escutarSecretarias, escutarSouGabinete, escutarItens, escutarMembros, escutarOnline, escutarReunioes, limparAvisosAntigos, marcarPresenca, type Aviso } from './lib/dados'
 import { alertar, ativos, suportado, ativarAlertas, vibrar } from './lib/alertas'
 import { assinatura, cartao, definirEsfera, nomeGoverno, ehNucleo, tituloChefe, type Item, type Membro, type Reuniao } from './lib/modelo'
@@ -51,7 +51,9 @@ export default function App() {
     void meusOrgaos(user.uid).then((l) => {
       if (!vivo) return
       escolherOrgao(l); setOrgaos(l)
-      fim = onValue(no('membros', user.uid), (s) => setEu(s.exists() ? { ...(s.val() as Membro), id: user.uid } : null), () => setEu(null))
+      // o dono (Time ADM) entra em qualquer cliente como ADM, mesmo sem ser membro (não aparece na equipe)
+      const comoDono = (): Membro | null => (ehDono() && user.emailVerified ? { id: user.uid, nome: user.displayName || 'Time ADM', tipo: 'secretario', setor_id: 'gabinete', setor_nome: 'Gabinete', ativo: true, adm: true, dono: true } : null)
+      fim = onValue(no('membros', user.uid), (s) => setEu(s.exists() ? { ...(s.val() as Membro), id: user.uid } : comoDono()), () => setEu(comoDono()))
     })
     return () => { vivo = false; fim() }
   }, [user, versao])

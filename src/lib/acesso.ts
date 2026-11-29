@@ -187,6 +187,7 @@ export async function meusOrgaos(uid: string): Promise<OrgaoNT[]> {
 /** Escolhe o órgão em uso: o deste aparelho, se a pessoa for membro dele; senão o primeiro. */
 export function escolherOrgao(l: OrgaoNT[]) {
   if (!l.length || l.some((o) => o.inst === INST && o.org === ORG)) return
+  if (ehDono() && new URLSearchParams(location.search).has('org')) return // o dono abriu um cliente pelo Time ADM
   usarOrgao(l[0].inst, l[0].org)
 }
 

@@ -9,11 +9,12 @@ const DONO = 'bene.jr84@gmail.com'
 const B = "root.child('instituicoes').child($inst).child('orgaos').child($org)"
 const eu = `${B}.child('membros').child(auth.uid)`
 const logado = 'auth != null'
-const ativo = `(${logado} && ${eu}.child('ativo').val() === true)`
 const dono = `(${logado} && auth.token.email === '${DONO}' && auth.token.email_verified === true)`
+// o dono (Time ADM) entra em qualquer cliente como ADM, mesmo sem ser membro (pedido de 29/11: "acesso a todas as telas")
+const ativo = `((${logado} && ${eu}.child('ativo').val() === true) || ${dono})`
 const adm = `(${ativo} && (${eu}.child('adm').val() === true || ${dono}))`
-const secretario = `(${ativo} && ${eu}.child('tipo').val() === 'secretario')`
-const nucleo = `(${ativo} && (${eu}.child('tipo').val() === 'secretario' || ${eu}.child('tipo').val() === 'gabinete' || ${eu}.child('tipo').val() === 'assessoria'))`
+const secretario = `((${ativo} && ${eu}.child('tipo').val() === 'secretario') || ${dono})`
+const nucleo = `(${ativo} && (${eu}.child('tipo').val() === 'secretario' || ${eu}.child('tipo').val() === 'gabinete' || ${eu}.child('tipo').val() === 'assessoria') || ${dono})`
 const gabInst = `(${logado} && root.child('instituicoes').child($inst).child('gabinete').child(auth.uid).val() === true)`
 const veTudo = `(${secretario} || (${ativo} && ${dono}))`
 const ou = (...x) => '(' + x.map((y) => '(' + y + ')').join(' || ') + ')'
