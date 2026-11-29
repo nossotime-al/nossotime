@@ -20,6 +20,7 @@ import { Sala } from './telas/Sala'
 import logoPadrao from './assets/nosso-time.svg'
 import iconeNT from './assets/icone-nt.svg'
 import { aplicarMarcaDoCliente, nomeDaMarca } from './lib/marcaApp'
+import { registrarPush } from './lib/push'
 
 const useHash = () => {
   const [h, setH] = useState(location.hash || '#painel')
@@ -88,6 +89,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   const marca = marcaNome || nomeDaMarca(nomeOrg)
   useEffect(() => { aplicarMarcaDoCliente(marca, '', logo) }, [logo, marca])
   useEffect(() => { void limparAvisosAntigos(eu.id) }, [eu.id])
+  useEffect(() => { if (alertasOk) void registrarPush(eu.id) }, [eu.id, alertasOk])
   useEffect(() => escutarAvisos(eu.id, (a) => {
     setToast(a)
     void alertar(a.titulo, a.texto, a.urgente, a.item ? './#item/' + a.item : a.reuniao ? './#reuniao/' + a.reuniao : './')

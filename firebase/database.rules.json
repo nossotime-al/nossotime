@@ -288,6 +288,15 @@
           }
         }
       }
+    },
+    "push_tokens": {
+      "$uid": {
+        ".read": "auth.uid === $uid",
+        "$id": {
+          ".write": "auth.uid === $uid",
+          ".validate": "newData.child('token').isString()"
+        }
+      }
     }
   }
 }

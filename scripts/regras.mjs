@@ -199,6 +199,8 @@ const nossotimeOrgaos = {
     $inst: { $org: { '.write': ou(dono, e(`auth.uid === $uid`, membroNovo)), '.validate': 'newData.isBoolean()' } },
   },
 }
-const tudo = { rules: { ...time.rules, instituicoes: nossoTime, nossotime_orgaos: nossotimeOrgaos } }
+// aparelhos de cada pessoa para o alerta com a tela bloqueada (a função lê com acesso de servidor)
+const pushTokens = { $uid: { '.read': `auth.uid === $uid`, $id: { '.write': `auth.uid === $uid`, '.validate': `newData.child('token').isString()` } } }
+const tudo = { rules: { ...time.rules, instituicoes: nossoTime, nossotime_orgaos: nossotimeOrgaos, push_tokens: pushTokens } }
 writeFileSync(new URL('../firebase/database.rules.json', import.meta.url), JSON.stringify(tudo, null, 2) + '\n')
 console.log('firebase/database.rules.json gerado (Time Operação + Nosso Time).')

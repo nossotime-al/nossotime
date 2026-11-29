@@ -1,6 +1,6 @@
 // Nosso Time: funciona como aplicativo instalado e mostra alertas.
 // Sempre busca a versão nova; o que ficou guardado só é usado sem internet.
-const CACHE = 'nossotime-v2'
+const CACHE = 'nossotime-v3'
 self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()))
@@ -14,6 +14,17 @@ self.addEventListener('fetch', (e) => {
       .then((r) => { if (r.ok) { const c = r.clone(); caches.open(CACHE).then((x) => x.put(req, c)) } return r })
       .catch(() => caches.match(req).then((r) => r || caches.match('./')))
   )
+})
+// alerta com a tela bloqueada (Firebase Cloud Messaging, mensagem só de dados)
+self.addEventListener('push', (e) => {
+  let d = {}
+  try { const j = e.data ? e.data.json() : {}; d = j.data || j } catch { /* sem dados */ }
+  if (!d.titulo) return
+  const urg = d.urgente === '1'
+  e.waitUntil(self.registration.showNotification(d.titulo, {
+    body: d.texto || '', icon: './icones/icone-192.png', badge: './icones/icone-192.png', tag: d.tag || d.titulo,
+    data: { url: d.url || './' }, requireInteraction: urg, renotify: true, vibrate: urg ? [500, 150, 500, 150, 700] : [180],
+  }))
 })
 self.addEventListener('notificationclick', (e) => {
   e.notification.close()
