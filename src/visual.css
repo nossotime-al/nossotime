@@ -1,17 +1,17 @@
 /* Experiência premium (29/11/2026): modelos 4 Noite, 5 Cartão premium e 6 Briefing; Painel premium; tela de Atualizar. */
-[data-modelo="4"] {
+:root[data-modelo="4"] {
   --fundo:#061630; --texto:#E8EEF8; --suave:#8FA6CC; --topo:rgba(6,22,48,.86); --topo-t:#E8EEF8; --marca:#D9A637; --chip:rgba(160,190,255,.12); --cartao:rgba(255,255,255,.055); --linha:rgba(160,190,255,.16);
   --sombra:inset 0 1px 0 rgba(255,255,255,.06); --raio:20px; --raio-c:22px; --acento:#4FB3F2; --alerta:#ff5a5a; --ok:#4fe3a1; --ouro:#D9A637;
   --verm-f:rgba(255,90,90,.14); --verm-t:#ffd0d0; --amar-f:rgba(217,166,55,.14); --amar-t:#f6dc9a; --dock:rgba(6,18,40,.9); --dock-t:#6f86ad; --central:linear-gradient(135deg,#1F4FD1,#4FB3F2);
   --primario:#2A7DE1; --primario-t:#fff; --campo:#0b1d3d; color-scheme:dark;
 }
-[data-modelo="5"] {
+:root[data-modelo="5"] {
   --fundo:#F3F6FB; --texto:#0A2540; --suave:#5B6B82; --topo:#F3F6FB; --topo-t:#0A2540; --marca:#D9A637; --chip:#e8eef7; --cartao:#fff; --linha:#e3e9f2;
   --sombra:0 4px 18px rgba(10,37,64,.06); --raio:20px; --raio-c:20px; --acento:#1F4FD1; --alerta:#e5484d; --ok:#1fae6b; --ouro:#c8921f;
   --verm-f:#fff0f0; --verm-t:#7a1209; --amar-f:#fff8e6; --amar-t:#6b4a00; --dock:#fff; --dock-t:#8a98ad; --central:linear-gradient(135deg,#0A2540,#1F4FD1);
   --primario:#1B3A8C; --primario-t:#fff; --campo:#fff;
 }
-[data-modelo="6"] {
+:root[data-modelo="6"] {
   --fundo:#FBFAF7; --texto:#0A2540; --suave:#7a8699; --topo:#FBFAF7; --topo-t:#0A2540; --marca:#b5841f; --chip:#f1efe8; --cartao:#fff; --linha:#ece6d6;
   --sombra:0 6px 20px rgba(10,37,64,.06); --raio:22px; --raio-c:20px; --acento:#1B3A8C; --alerta:#c0392b; --ok:#1fae6b; --ouro:#b5841f;
   --verm-f:#fff1ef; --verm-t:#7a1209; --amar-f:#fff8e6; --amar-t:#6b4a00; --dock:rgba(251,250,247,.96); --dock-t:#9aa3b0; --central:#0A2540;
@@ -146,3 +146,10 @@
 .pe-clic{cursor:pointer;border-radius:14px;transition:background .15s,box-shadow .15s}
 .pe-clic:hover,.pe-clic:focus-visible{outline:none;box-shadow:0 0 0 2px rgba(79,179,242,.45)}
 .pe-pulso>.pe-clic:hover,.pe-chips .pe-clic:hover{background:rgba(79,179,242,.08)}
+
+/* zero poluição nos estilos premium (29/11): relatório discreto no fim */
+.rel-fim{display:flex;justify-content:center;margin:8px 0 4px;opacity:.8}
+.pe-agenda em.pe-ciente{background:var(--alerta);color:#fff}
+/* convocação dentro de "Precisa de você": cartão enxuto, botão do tamanho do texto */
+.pe .reuniao{margin:0 0 10px}
+.pe .reuniao .largo{display:flex;width:fit-content;min-width:120px;margin-top:10px;padding:9px 22px;border-radius:12px}

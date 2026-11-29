@@ -397,6 +397,8 @@ button.radar-linha { display:block; width:100%; text-align:left; background:none
 
 /* Mesa do painel: no computador tudo cabe na tela, em colunas que rolam por dentro */
 .sem-estilo { background:none; border:0; padding:0; min-height:0; box-shadow:none; color:inherit; cursor:pointer }
+@media (max-width:899px) { .mesa:not(.mesa-classico) .mesa-rola > :nth-child(n+5) { display:none } }
+.mesa-pe { display:flex; align-items:center; gap:8px; flex-wrap:wrap } .mesa-pe > .quieto { flex:1 } .mesa-pe .rel-canto { margin:0 0 0 auto }
 .mesa-lista h2 small { font-size:12px; color:var(--suave); font-weight:600 }
 @media (min-width:900px) {
   .app[data-lateral] .topo { padding-top:6px; padding-bottom:6px; min-height:0 }
@@ -408,9 +410,9 @@ button.radar-linha { display:block; width:100%; text-align:left; background:none
   .mesa .bloco { margin:0 0 10px }
   .mesa .bloco h2 { font-size:clamp(14px, .5vw + 8px, 18px); margin:0 0 8px }
   .mesa-lista { background:var(--cartao); border:1px solid var(--linha); border-radius:var(--raio); padding:12px; box-shadow:var(--sombra) }
-  .mesa-lista h2 { display:flex; align-items:center; gap:6px } .mesa-lista h2 .rel-canto { margin:0 0 0 auto } .mesa-lista h2 .botao-relatorio { font-size:12px; letter-spacing:0; text-transform:none }
+  .mesa-lista h2 { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
   .mesa .item { padding:8px 11px; margin-bottom:6px } .mesa .item strong { font-size:14.5px }
-  .mesa .kpis { gap:8px } .mesa .kpi { padding:9px 11px } .mesa .kpi b { font-size:clamp(20px, 1vw + 10px, 30px) }
+  .mesa .kpis { gap:8px; grid-template-columns:repeat(auto-fit, minmax(118px, 1fr)) } .mesa .kpi { padding:9px 11px } .mesa .kpi b { font-size:clamp(20px, 1vw + 10px, 30px) }
   .mesa .pe-heroi { max-width:none; padding:clamp(10px, .8vw, 18px); gap:12px }
   .mesa .pe-big { font-size:clamp(24px, 1.4vw + 8px, 40px) }
   .mesa .pe-ola { margin-top:0 }
@@ -423,7 +425,7 @@ button.radar-linha { display:block; width:100%; text-align:left; background:none
   .mesa-meio { display:flex; flex-direction:column; overflow:hidden }
   .mesa-lista { flex:1; min-height:0; display:flex; flex-direction:column; margin:0 }
   .mesa-rola { flex:1; min-height:0; overflow-y:auto; scrollbar-width:thin; margin:0 -4px; padding:0 4px }
-  .mesa-lista > .quieto.largo { margin-top:8px }
+  .mesa-pe { margin-top:8px }
 }
 @media (min-width:1800px) {
   .mesa { grid-template-columns:minmax(340px, .9fr) minmax(420px, 1.15fr) minmax(600px, 1.7fr) }

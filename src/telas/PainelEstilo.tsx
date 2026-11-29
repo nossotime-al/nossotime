@@ -19,7 +19,12 @@ const FUSO = 3 * 3600e3
 const diaDe = (ms: number) => new Date(ms - FUSO).toISOString().slice(0, 10)
 const primeiroNome = (n: string) => (n || '').trim().split(/\s+/)[0] || n
 
-type P = { eu: Membro; itens: Item[]; membros: Membro[]; online: Set<string>; reunioes: Reuniao[]; ir: (h: string) => void; veTudo: boolean; pendentes: number; titulo: string }
+type P = { eu: Membro; itens: Item[]; membros: Membro[]; online: Set<string>; reunioes: Reuniao[]; ir: (h: string) => void; veTudo: boolean; pendentes: number; titulo: string
+  /** Convocações que pedem resposta: aparecem dentro de "Precisa de você", como no modelo aprovado. */
+  convocacoes?: React.ReactNode }
+
+/** Os itens que o topo já mostra em "Precisa de você" (a lista de baixo não repete). */
+export const destaquesDoTopo = (itens: Item[], agora = Date.now()) => contas(itens, agora).prioridades.slice(0, 3).map((i) => i.id)
 
 function contas(itens: Item[], agora: number) {
   const n = numeros(itens, agora)
@@ -72,7 +77,7 @@ function Prioridade({ i, n, ir, agora }: { i: Item; n?: number; ir: (h: string) 
   )
 }
 
-export function TopoPainel({ eu, itens, membros, online, reunioes, ir, veTudo, pendentes, titulo, estilo }: P & { estilo: EstiloPainel }) {
+export function TopoPainel({ eu, itens, membros, online, reunioes, ir, veTudo, pendentes, titulo, estilo, convocacoes }: P & { estilo: EstiloPainel }) {
   const agora = Date.now()
   const c = contas(itens, agora)
   const hora = Number(new Date(agora - FUSO).getUTCHours())
@@ -117,8 +122,9 @@ export function TopoPainel({ eu, itens, membros, online, reunioes, ir, veTudo, p
         <button onClick={() => ir('#chat')}><i className="g">●</i><span><b>{on.length}</b>Online agora</span></button>
         <button onClick={() => ir('#reunioes')}><i className="o">◷</i><span><b>{agenda.length}</b>Reuniões</span></button>
       </div>
+      {!agenda.length && convocacoes}
       {agenda.length > 0 && <><div className="pe-sec"><h3>Sua agenda</h3><a href="#reunioes">Reuniões ›</a></div>
-        <div className="pe-agenda">{agenda.map((r) => <button key={r.id} onClick={() => ir('#reuniao/' + r.id)}><time>{new Date(r.quando - FUSO).toISOString().slice(11, 16)}</time><span><b>{r.assunto}</b><small>{diaDe(r.quando) === hoje ? 'hoje' : new Date(r.quando).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio', weekday: 'short', day: 'numeric' })}{r.local ? ' · ' + r.local : r.link ? ' · online' : ''} · {r.criador_nome}</small></span><em>Ver</em></button>)}</div></>}
+        <div className="pe-agenda">{agenda.map((r) => <button key={r.id} onClick={() => ir('#reuniao/' + r.id)}><time>{new Date(r.quando - FUSO).toISOString().slice(11, 16)}</time><span><b>{r.assunto}</b><small>{diaDe(r.quando) === hoje ? 'hoje' : new Date(r.quando).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio', weekday: 'short', day: 'numeric' })}{r.local ? ' · ' + r.local : r.link ? ' · online' : ''} · {r.criador_nome}</small></span>{r.participantes?.[eu.id]?.status === 'convidado' ? <em className="pe-ciente">{r.criador_tipo === 'secretario' ? 'Ciente' : 'Responder'}</em> : <em>Ver</em>}</button>)}</div></>}
       <div className="pe-sec"><h3>Equipe online</h3><a href="#chat">Chat ›</a></div><Online />
       {lista.length > 0 && <><div className="pe-sec"><h3>Pedem sua atenção</h3><a href="#caixa/atrasados">Caixa ›</a></div>{lista.map((i) => <Prioridade key={i.id} i={i} ir={ir} agora={agora} />)}</>}
     </div>
@@ -128,7 +134,8 @@ export function TopoPainel({ eu, itens, membros, online, reunioes, ir, veTudo, p
     <div className="pe pe-brief">
       <h1 {...vai(precisa ? '#caixa/atrasados' : '#caixa/abertos')} className="pe-big pe-clic">{saud}, <b>{primeiroNome(eu.nome)}</b>.<br />{precisa ? <><em>{precisa === 1 ? '1 coisa' : `${precisa} coisas`}</em> {precisa === 1 ? 'precisa' : 'precisam'} de você agora.</> : <>Tudo em dia por aqui. <em>Bom trabalho.</em></>}</h1>
       <p className="pe-data">{dataTxt} · {papel}</p>
-      {lista.map((i, k) => <Prioridade key={i.id} i={i} n={k + 1 + (pendentes ? 0 : 0)} ir={ir} agora={agora} />)}
+      {convocacoes}
+      {lista.map((i, k) => <Prioridade key={i.id} i={i} n={k + 1} ir={ir} agora={agora} />)}
       <div className="pe-lbl"><span>{veTudo ? 'Pulso da secretaria' : 'Meu pulso'}</span><span>semana</span></div>
       <div className="pe-pulso">
         <div {...vai('#caixa/abertos')}><Anel pct={c.pct} tam={70} /><b>{c.pct}%</b><span>no prazo</span></div>
@@ -153,7 +160,7 @@ export function TopoPainel({ eu, itens, membros, online, reunioes, ir, veTudo, p
       </div>
       <div {...vai('#caixa/fechados')} className="pe-lbl pe-clic"><span>Entregas nos últimos 7 dias</span>{variacao !== 0 && <span className="az">{variacao > 0 ? '+' : ''}{variacao}%</span>}</div>
       <div {...vai('#caixa/fechados')} className="pe-faixa-c pe-clic"><Faixa vals={c.serie} /></div>
-      {lista.length > 0 && <><div {...vai('#caixa/atrasados')} className="pe-lbl pe-clic"><span>Precisa de você agora</span><span className="verm">{c.prioridades.length}</span></div>{lista.map((i) => <Prioridade key={i.id} i={i} ir={ir} agora={agora} />)}</>}
+      {(lista.length > 0 || pendentes > 0) && <><div {...vai('#caixa/atrasados')} className="pe-lbl pe-clic"><span>Precisa de você agora</span><span className="verm">{precisa}</span></div>{convocacoes}{lista.map((i) => <Prioridade key={i.id} i={i} ir={ir} agora={agora} />)}</>}
       <div {...vai('#chat')} className="pe-lbl pe-clic"><span>Equipe online</span><span className="verde">● {on.length}</span></div><Online />
     </div>
   )

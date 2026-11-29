@@ -5,7 +5,7 @@ import { Avatar, Barra, CartaoItem, Titulo, useAcao } from '../ui'
 import { InspecaoResumo } from './InspecaoResumo'
 import { PedidosExternos } from './PedidosExternos'
 import { TimeOperacao } from './TimeOperacao'
-import { estiloDoModelo, MeusBlocos, TopoPainel } from './PainelEstilo'
+import { destaquesDoTopo, estiloDoModelo, MeusBlocos, TopoPainel } from './PainelEstilo'
 import { modeloAtual } from './Ajustes'
 import { BotaoRelatorio, relatorioItens, relatorioReunioes } from './Relatorio'
 import { definirNumeros } from './Atualizar'
@@ -92,6 +92,9 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
   const pendentes = pendentesDeResposta(eu, reunioes)
   const on = membros.filter((m) => m.ativo && online.has(m.id))
   const obras = itens.filter((i) => i.formato === 'obra' && !fechado(i))
+  // nos estilos premium a lista não repete o que o topo já mostra (no celular, no máximo 4; o computador mostra mais)
+  const doTopo = estilo ? new Set(destaquesDoTopo(itens, agora)) : null
+  const fila = [...abertos].filter((i) => !doTopo?.has(i.id)).sort(ordenar)
   const hora = Number(new Date().toLocaleString('en-US', { timeZone: 'America/Maceio', hour: 'numeric', hour12: false }))
   const saud = hora < 12 ? 'Bom dia' : hora < 18 ? 'Boa tarde' : 'Boa noite'
   const setores = new Map<string, { abertos: number; atrasados: number; resolvidos: number }>()
@@ -113,7 +116,8 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
   ]), [atrasados.length, entregas7, n.pct, andamento.length])
 
   const topo = premium ? <div className="sala-cab"><Titulo sobre="SÓ NO COMPUTADOR" titulo="Sala de Comando" /><span className="linha-botoes"><a href="#sala" className="btn">📺 Cockpit</a><a href="#telao" className="btn primario">⛶ Tela cheia (telão)</a></span></div>
-    : estilo ? <TopoPainel eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} veTudo={veTudo} pendentes={pendentes.length} titulo={tituloChefe(eu)} estilo={estilo} />
+    : estilo ? <TopoPainel eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} veTudo={veTudo} pendentes={pendentes.length} titulo={tituloChefe(eu)} estilo={estilo}
+        convocacoes={pendentes.map((r) => <CartaoReuniao key={r.id} r={r} eu={eu} ir={ir} />)} />
     : <p className="ola">{saud},<b>{eu.nome ? (eu.tipo === 'setor' ? `${eu.setor_nome} - ${eu.nome.split(' ')[0]}` : eu.nome) : ''}</b></p>
   const kpis = (premium || !estilo) && <div className="kpis">
     <button className="kpi vermelho" onClick={() => ir('#caixa/atrasados')}><span>Atrasados</span><b>{atrasados.length}</b></button>
@@ -128,10 +132,10 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
   }} /></div>
   const lista = (
     <section className="bloco mesa-lista">
-      <h2>Comandos e Chamados <small>{abertos.length}</small>{!premium && relatorio}</h2>
-      {!abertos.length && <p className="dica">Nada em aberto. Toque no botão do meio para criar.</p>}
-      <div className="mesa-rola">{[...abertos].sort(ordenar).slice(0, premium ? 50 : 30).map((i) => <CartaoItem key={i.id} i={i} abrir={() => ir('#item/' + i.id)} />)}</div>
-      {abertos.length > 12 && !premium && <button className="quieto largo" onClick={() => ir('#caixa/abertos')}>Ver todos ({abertos.length})</button>}
+      <h2>{estilo && fila.length < abertos.length ? 'Outros comandos e chamados' : 'Comandos e Chamados'} <small>{fila.length}</small></h2>
+      {!fila.length && <p className="dica">Nada em aberto. Toque no botão do meio para criar.</p>}
+      <div className="mesa-rola">{fila.slice(0, premium ? 50 : 30).map((i) => <CartaoItem key={i.id} i={i} abrir={() => ir('#item/' + i.id)} />)}</div>
+      {!premium && <div className="mesa-pe">{abertos.length > (estilo ? 4 : 12) && <button className="quieto" onClick={() => ir('#caixa/abertos')}>Ver todos ({abertos.length})</button>}{relatorio}</div>}
     </section>
   )
   const lado = <>
@@ -140,13 +144,13 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
       <div className="online">{on.length ? on.map((m) => <button key={m.id} className="sem-estilo" onClick={() => ir('#chat/' + m.id)}><Avatar nome={m.nome} on /></button>) : <span className="dica">Ninguém online agora.</span>}</div>
     </section>}
     {ativas.length > 0 && (
-      <section className="bloco">
+      <section className={'bloco' + (estilo ? ' so-desktop-bloco' : '')}>
         <h2>Reuniões ativas</h2>
         {ativas.map((r) => <button key={r.id} className={'item reuniao-mini ' + cartao(r)} onClick={() => ir('#reuniao/' + r.id)}><strong>{r.assunto}</strong><small>{quando(r.quando)} · {r.criador_nome}</small></button>)}
       </section>
     )}
     {obras.length > 0 && (
-      <section className="bloco">
+      <section className={'bloco' + (estilo ? ' so-desktop-bloco' : '')}>
         <h2>🏗️ Obras em destaque</h2>
         {obras.slice(0, premium ? 20 : 3).map((i) => (
           <button key={i.id} className="item obra" onClick={() => ir('#item/' + i.id)}>
@@ -183,7 +187,7 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
         {topo}{kpis}
         {veTudo && !estilo && <Radar eu={eu} itens={itens} ir={ir} />}
         <PedidosExternos eu={eu} ir={ir} />
-        {pendentes.map((r) => <CartaoReuniao key={r.id} r={r} eu={eu} ir={ir} />)}
+        {!estilo && pendentes.map((r) => <CartaoReuniao key={r.id} r={r} eu={eu} ir={ir} />)}
       </div>
       <div className="mesa-col mesa-meio">{lista}</div>
       <div className="mesa-col mesa-lado">{lado}{operacao}<MeusBlocos eu={eu} /></div>
