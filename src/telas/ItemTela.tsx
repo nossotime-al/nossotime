@@ -1,16 +1,16 @@
 import { useState } from 'react'
 import {
-  aceitarApoio, adicionarApoio, cobrar, comentar, concluirParte, enviarVarios, excluirItem, fecharItem, informarProgresso, reabrirItem, rejeitarItem, validarProgresso,
+  aceitarApoio, adicionarApoio, cancelarItem, cobrar, editarItem, monitorar, repassarItem, comentar, concluirParte, enviarVarios, excluirItem, fecharItem, informarProgresso, reabrirItem, rejeitarItem, validarProgresso,
 } from '../lib/dados'
-import { assinatura, atrasado, ehNucleo, falta, fechado, nomeFormato, percentual, quando, type Item, type Membro, type Registro } from '../lib/modelo'
+import { assinatura, atrasado, ehNucleo, falta, fechado, NIVEIS, nomeFormato, percentual, quando, type Item, type Membro, type Nivel, type Registro } from '../lib/modelo'
 import { Anexos, Avatar, Barra, EscolherArquivos, EscolherPessoas, useAcao } from '../ui'
 
 const ROTULO: Record<Registro['tipo'], string> = {
   comentario: '💬', progresso: '📈', validacao: '✅ Validou', parte: '☑️ Concluiu a parte', fechamento: '✅ Resolveu', rejeicao: '⛔ Rejeitou',
-  cobranca: '⏰ Cobrança', apoio: '🤝', reaberto: '↩️',
+  cobranca: '⏰ Cobrança', apoio: '🤝', reaberto: '↩️', cancelamento: '🚫 Cancelou:', edicao: '✏️ Editou:', repasse: '🔁', monitorar: '👁️',
 }
 
-type Painel = '' | 'fechar' | 'rejeitar' | 'apoio' | 'progresso' | 'parte' | 'cobrar'
+type Painel = '' | 'fechar' | 'rejeitar' | 'apoio' | 'progresso' | 'parte' | 'cobrar' | 'cancelar' | 'editar' | 'repassar'
 
 export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?: Item; eu: Membro; membros: Membro[]; online: Set<string>; veTudo: boolean; adm: boolean; ir: (h: string) => void }) {
   const [painel, setPainel] = useState<Painel>('')
@@ -21,6 +21,8 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
   const [validar, setValidar] = useState<{ id: string; texto: string } | null>(null)
   const [comentario, setComentario] = useState('')
   const [anexosCom, setAnexosCom] = useState<File[]>([])
+  const [ed, setEd] = useState<{ titulo: string; descricao: string; nivel: Nivel; prazo: string }>({ titulo: '', descricao: '', nivel: 'normal', prazo: '' })
+  const [de, setDe] = useState('')
   const { ocupado, executar, Mensagens } = useAcao()
   if (!item) return <p className="dica">Carregando… (se não abrir, você não tem acesso a este item)</p>
   const i = item
@@ -36,7 +38,16 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
   const meuNucleo = ehNucleo(eu.tipo)
   const paraApoio = membros.filter((m) => m.ativo && !i.participantes?.[m.id] && m.id !== i.criador && (meuNucleo || m.tipo === 'setor'))
   const fechar = () => { setPainel(''); setTexto(''); setArquivos([]); setNovos([]) }
-  const abrir = (x: Painel) => { fechar(); setPainel(x); setPct(Math.min(100, (i.progresso ?? 0) + 10)) }
+  const abrir = (x: Painel) => {
+    fechar(); setPainel(x); setPct(Math.min(100, (i.progresso ?? 0) + 10))
+    if (x === 'editar') setEd({ titulo: i.titulo, descricao: i.descricao ?? '', nivel: i.nivel, prazo: new Date(i.prazo - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10) })
+    if (x === 'repassar') setDe(souPart ? eu.id : (parts.find(([, y]) => y.papel === 'destino')?.[0] ?? ''))
+  }
+  // Cancelar / Editar: quem criou, o Chefe Maior e o ADM. Repassar: também quem está executando.
+  const podeGerir = souCriador || veTudo || adm
+  const podeRepassar = podeGerir || souPart
+  const paraRepasse = membros.filter((m) => m.ativo && !i.participantes?.[m.id] && (meuNucleo || m.tipo === 'setor'))
+  const monitorando = Boolean(i.monitores?.[eu.id])
 
   return (
     <article className="detalhe">
@@ -48,6 +59,8 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
         <span className="tag">{nomeFormato(i)}</span>
         {i.status === 'resolvido' && <span className="tag v">Resolvido</span>}
         {i.status === 'rejeitado' && <span className="tag">Rejeitado</span>}
+        {i.status === 'cancelado' && <span className="tag">Cancelado</span>}
+        {Object.keys(i.monitores ?? {}).length > 0 && <span className="tag">👁️ Monitorado</span>}
       </div>
       <h1 className={i.nivel === 'urgente' && aberto ? 'pisca-texto' : ''}>{i.titulo}</h1>
       <p className="assinatura">{i.criador_assinatura} · {quando(i.criado_em)}</p>
@@ -107,6 +120,53 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
           {veTudo && atrasado(i) && <button onClick={() => abrir('cobrar')}>⏰ Cobrar</button>}
         </div>
       )}
+      {aberto && (podeGerir || podeRepassar || veTudo) && (
+        <div className="acoes secundarias">
+          {podeRepassar && <button onClick={() => abrir('repassar')}>🔁 Repassar</button>}
+          {podeGerir && <button onClick={() => abrir('editar')}>✏️ Editar</button>}
+          {podeGerir && <button className="perigo quieto" onClick={() => abrir('cancelar')}>🚫 Cancelar</button>}
+          {veTudo && !souCriador && <button className={monitorando ? 'on' : ''} disabled={ocupado} onClick={() => void executar(() => monitorar(i, eu, !monitorando))}>👁️ {monitorando ? 'Monitorando' : 'Quero monitorar'}</button>}
+        </div>
+      )}
+      {painel === 'cancelar' && (
+        <section className="bloco painel">
+          <h2>Cancelar</h2>
+          <p className="dica">Fica no histórico com seu nome, a data e o motivo. Todos do item são avisados.</p>
+          <textarea placeholder="Motivo do cancelamento (obrigatório)" value={texto} onChange={(e) => setTexto(e.target.value)} />
+          <div className="linha-botoes"><button className="perigo" disabled={ocupado} onClick={() => void executar(async () => { await cancelarItem(i, eu, texto); fechar() })}>Cancelar o item</button><button className="quieto" onClick={fechar}>Voltar</button></div>
+        </section>
+      )}
+      {painel === 'editar' && (
+        <section className="bloco painel">
+          <h2>Editar</h2>
+          <label className="campo">Assunto<input value={ed.titulo} onChange={(e) => setEd({ ...ed, titulo: e.target.value })} /></label>
+          <label className="campo">Descrição<textarea value={ed.descricao} onChange={(e) => setEd({ ...ed, descricao: e.target.value })} rows={3} /></label>
+          <div className="filtros">{NIVEIS.map((n) => <button key={n.n} className={'pilula' + (ed.nivel === n.n ? ' on' : '')} onClick={() => setEd({ ...ed, nivel: n.n })}>{n.nome}</button>)}</div>
+          <label className="campo">Prazo<input type="date" value={ed.prazo} onChange={(e) => setEd({ ...ed, prazo: e.target.value })} /></label>
+          <textarea placeholder="Motivo da edição (obrigatório)" value={texto} onChange={(e) => setTexto(e.target.value)} />
+          <div className="linha-botoes"><button className="primario" disabled={ocupado} onClick={() => void executar(async () => {
+            const [a, m, d] = ed.prazo.split('-').map(Number)
+            const prazo = ed.prazo ? new Date(a, m - 1, d, 23, 59).getTime() : i.prazo
+            await editarItem(i, eu, { titulo: ed.titulo.trim(), descricao: ed.descricao.trim() || undefined, nivel: ed.nivel, prazo: new Date(prazo).toDateString() === new Date(i.prazo).toDateString() ? i.prazo : prazo }, texto); fechar()
+          })}>Salvar</button><button className="quieto" onClick={fechar}>Voltar</button></div>
+        </section>
+      )}
+      {painel === 'repassar' && (
+        <section className="bloco painel">
+          <h2>Repassar</h2>
+          <p className="dica">O prazo continua o mesmo ({quando(i.prazo)}). Fica no histórico com seu nome, a data e o motivo.</p>
+          {!souPart && parts.length > 0 && (
+            <label className="campo">Tirar de<select value={de} onChange={(e) => setDe(e.target.value)}>{parts.map(([id, x]) => <option key={id} value={id}>{x.nome}</option>)}</select></label>
+          )}
+          <p className="rot">Passar para</p>
+          <EscolherPessoas membros={paraRepasse} escolhidos={novos} mudar={(l) => setNovos(l.slice(-1))} online={online} />
+          <textarea placeholder="Motivo do repasse (obrigatório)" value={texto} onChange={(e) => setTexto(e.target.value)} />
+          <div className="linha-botoes"><button className="primario" disabled={ocupado || !novos.length} onClick={() => void executar(async () => {
+            const para = paraRepasse.find((m) => m.id === novos[0]); if (!para) return
+            await repassarItem(i, eu, de, para, texto); fechar(); if (de === eu.id && !souCriador && !veTudo) ir('#caixa')
+          })}>Repassar</button><button className="quieto" onClick={fechar}>Voltar</button></div>
+        </section>
+      )}
       {painel === 'fechar' && (
         <section className="bloco painel">
           <h2>Fechar como resolvido</h2>
@@ -158,6 +218,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
 
       {i.fechamento && i.status === 'resolvido' && <section className="bloco ok-bloco"><h2>Resolvido por {i.fechamento.nome}</h2><p>{i.fechamento.texto}</p><Anexos lista={i.fechamento.anexos} /></section>}
       {i.rejeicao && i.status === 'rejeitado' && <section className="bloco"><h2>Rejeitado por {i.rejeicao.nome}</h2><p>{i.rejeicao.texto}</p></section>}
+      {i.cancelamento && i.status === 'cancelado' && <section className="bloco"><h2>Cancelado por {i.cancelamento.nome} · {quando(i.cancelamento.em)}</h2><p>{i.cancelamento.texto}</p></section>}
 
       <section className="bloco">
         <h2>Histórico</h2>

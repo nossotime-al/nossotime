@@ -103,6 +103,7 @@ const nossoTime = {
             status: { '.validate': e(
               `newData.val() !== 'resolvido' || (${naoVazio("newData.parent().child('fechamento').child('texto')")})`,
               `newData.val() !== 'rejeitado' || (${naoVazio("newData.parent().child('rejeicao').child('texto')")})`,
+              `newData.val() !== 'cancelado' || (${naoVazio("newData.parent().child('cancelamento').child('texto')")})`,
             ) },
             // obra: responsável nomeado obrigatório
             responsavel: { '.validate': 'newData.isString()' },

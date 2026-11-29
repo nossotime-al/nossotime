@@ -29,13 +29,14 @@ export const NIVEIS: { n: Nivel; nome: string }[] = [
   { n: 'normal', nome: 'Normal' }, { n: 'media', nome: 'Média' }, { n: 'urgente', nome: 'Urgente' },
 ]
 export type Formato = 'simples' | 'monitoramento' | 'obra'
-export type Status = 'aberto' | 'andamento' | 'resolvido' | 'rejeitado'
+export type Status = 'aberto' | 'andamento' | 'resolvido' | 'rejeitado' | 'cancelado'
 
 export type Participante = { nome: string; papel: 'destino' | 'apoio'; adicionado_por: string; em: number; aceito?: boolean; concluiu?: boolean; justificativa?: string }
 export type Anexo = { url: string; nome: string; tipo: string }
 export type Registro = {
   id?: string; uid: string; nome: string; em: number
   tipo: 'comentario' | 'progresso' | 'validacao' | 'parte' | 'fechamento' | 'rejeicao' | 'cobranca' | 'apoio' | 'reaberto'
+    | 'cancelamento' | 'edicao' | 'repasse' | 'monitorar'
   texto?: string; pct?: number; anexos?: Anexo[]; pendente?: boolean; validado_por?: string
 }
 
@@ -62,9 +63,12 @@ export type Item = {
   fechamento?: { uid: string; nome: string; em: number; texto: string; anexos?: Anexo[] }
   rejeicao?: { uid: string; nome: string; em: number; texto: string }
   ultima_cobranca?: number
+  cancelamento?: { uid: string; nome: string; em: number; texto: string }
+  /** Quero Monitorar: quem do Núcleo acompanha o item sem ter criado. */
+  monitores?: Record<string, string>
 }
 
-export const fechado = (i: Item) => i.status === 'resolvido' || i.status === 'rejeitado'
+export const fechado = (i: Item) => i.status === 'resolvido' || i.status === 'rejeitado' || i.status === 'cancelado'
 export const atrasado = (i: Item, agora = Date.now()) => !fechado(i) && i.prazo < agora
 export const nomeFormato = (i: Pick<Item, 'formato' | 'tipo'>) =>
   i.formato === 'obra' ? 'Monitoramento de Obras' : i.formato === 'monitoramento' ? 'Monitoramento' : i.tipo === 'comando' ? 'Comando' : 'Chamado'

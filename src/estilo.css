@@ -192,3 +192,7 @@ input[type=range] { width:100% }
 .logo-inst.nt { background:transparent; border-radius:10px }
 .marca .marca-cliente { margin:2px 0 0; font-weight:700; font-size:17px; color:#1B3A8C } [data-modelo="2"] .marca .marca-cliente { color:#9cc0ff }
 .trocar-orgao { max-width:150px; min-height:36px; padding:4px 6px; border-radius:8px; border:1px solid rgba(127,127,127,.35); background:transparent; color:var(--topo-t); font-size:13px }
+.acoes.secundarias { grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); margin-top:0 }
+.acoes.secundarias button { font-size:14px; min-height:40px }
+.acoes.secundarias button.on { background:var(--marca); color:#fff; border-color:var(--marca) }
+.painel .rot { margin:10px 0 4px; font-weight:600; font-size:14px }

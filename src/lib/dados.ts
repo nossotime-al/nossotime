@@ -99,14 +99,14 @@ export async function fecharItem(item: Item, eu: Membro, texto: string, arquivos
   await registrar(item, eu, { tipo: 'fechamento', texto: texto.trim(), anexos }, {
     status: 'resolvido', fechamento: { uid: eu.id, nome: eu.nome, em: Date.now(), texto: texto.trim(), anexos }, progresso: 100,
   })
-  if (item.criador !== eu.id) void avisar(item.criador, `Resolvido: ${item.titulo}`, eu.nome, item.id)
+  for (const id of [item.criador, ...Object.keys(item.monitores ?? {})]) if (id !== eu.id) void avisar(id, `Resolvido: ${item.titulo}`, eu.nome, item.id)
 }
 export async function rejeitarItem(item: Item, eu: Membro, texto: string) {
   if (!texto.trim()) throw new Error('A justificativa é obrigatória para rejeitar.')
   await registrar(item, eu, { tipo: 'rejeicao', texto: texto.trim() }, { status: 'rejeitado', rejeicao: { uid: eu.id, nome: eu.nome, em: Date.now(), texto: texto.trim() } })
-  if (item.criador !== eu.id) void avisar(item.criador, `Rejeitado: ${item.titulo}`, eu.nome, item.id)
+  for (const id of [item.criador, ...Object.keys(item.monitores ?? {})]) if (id !== eu.id) void avisar(id, `Rejeitado: ${item.titulo}`, eu.nome, item.id)
 }
-export const reabrirItem = (item: Item, eu: Membro) => registrar(item, eu, { tipo: 'reaberto', texto: 'Reaberto' }, { status: 'andamento', fechamento: null, rejeicao: null })
+export const reabrirItem = (item: Item, eu: Membro) => registrar(item, eu, { tipo: 'reaberto', texto: 'Reaberto' }, { status: 'andamento', fechamento: null, rejeicao: null, cancelamento: null })
 
 /**
  * Progresso (Monitoramento / Obras). Aumento de % exige foto ou justificativa escrita.
@@ -141,6 +141,62 @@ export async function cobrar(item: Item, eu: Membro, texto: string) {
   await registrar(item, eu, { tipo: 'cobranca', texto: texto.trim() }, { ultima_cobranca: Date.now() })
   for (const id of Object.keys(item.participantes ?? {})) if (id !== eu.id) void avisar(id, `Cobrança: ${item.titulo}`, `${eu.nome}: ${texto.trim()}`, item.id, true)
 }
+/* Cancelar, Editar e Repassar (Diretriz V15): só antes da conclusão, sempre com autor, data e motivo no histórico. */
+const interessados = (item: Item, eu: Membro) =>
+  [...new Set([item.criador, ...Object.keys(item.participantes ?? {}), ...Object.keys(item.monitores ?? {})])].filter((id) => id !== eu.id)
+
+export async function cancelarItem(item: Item, eu: Membro, motivo: string) {
+  if (motivo.trim().length < 5) throw new Error('Escreva o motivo do cancelamento.')
+  await registrar(item, eu, { tipo: 'cancelamento', texto: motivo.trim() }, { status: 'cancelado', cancelamento: { uid: eu.id, nome: eu.nome, em: Date.now(), texto: motivo.trim() } })
+  for (const id of interessados(item, eu)) void avisar(id, `Cancelado: ${item.titulo}`, `${eu.nome}: ${motivo.trim()}`, item.id)
+}
+
+export type Edicao = Partial<Pick<Item, 'titulo' | 'descricao' | 'nivel' | 'prazo'>>
+export async function editarItem(item: Item, eu: Membro, novo: Edicao, motivo: string) {
+  if (motivo.trim().length < 5) throw new Error('Escreva o motivo da edição.')
+  if (novo.titulo != null && novo.titulo.trim().length < 3) throw new Error('O assunto ficou muito curto.')
+  const nomes: Record<string, string> = { titulo: 'Assunto', descricao: 'Descrição', nivel: 'Nível', prazo: 'Prazo' }
+  const mostra = (k: string, v: unknown) => (k === 'prazo' ? new Date(v as number).toLocaleDateString('pt-BR') : String(v ?? '—'))
+  const mud = Object.entries(novo).filter(([k, v]) => v !== (item as Record<string, unknown>)[k])
+  if (!mud.length) throw new Error('Nada mudou.')
+  const resumo = mud.map(([k, v]) => `${nomes[k]}: ${mostra(k, (item as Record<string, unknown>)[k])} → ${mostra(k, v)}`).join('; ')
+  await registrar(item, eu, { tipo: 'edicao', texto: `${resumo}. Motivo: ${motivo.trim()}` }, Object.fromEntries(mud))
+  for (const id of interessados(item, eu)) void avisar(id, `Editado: ${novo.titulo ?? item.titulo}`, `${eu.nome}: ${resumo}`, item.id)
+}
+
+/** Repassar: troca quem executa. O prazo original continua o mesmo (não zera). */
+export async function repassarItem(item: Item, eu: Membro, de: string, para: Membro, motivo: string) {
+  if (motivo.trim().length < 5) throw new Error('Escreva o motivo do repasse.')
+  if (item.participantes?.[para.id]) throw new Error(`${para.nome} já está neste item.`)
+  const agora = Date.now()
+  const antigo = item.participantes?.[de]
+  const k = push(no('x')).key!
+  const mud: Record<string, unknown> = {
+    [caminho('itens', item.id, 'participantes', para.id)]: { nome: para.nome, papel: antigo?.papel ?? 'destino', adicionado_por: eu.id, em: agora },
+    [caminho('caixa', para.id, item.id)]: agora,
+    [caminho('itens', item.id, 'registros', k)]: { uid: eu.id, nome: eu.nome, em: agora, tipo: 'repasse', texto: `Repassado de ${antigo?.nome ?? '—'} para ${para.nome} (prazo mantido). Motivo: ${motivo.trim()}` },
+    [caminho('itens', item.id, 'atualizado_em')]: agora,
+  }
+  if (antigo) mud[caminho('itens', item.id, 'participantes', de)] = null
+  if (item.responsavel === de) { mud[caminho('itens', item.id, 'responsavel')] = para.id; mud[caminho('itens', item.id, 'responsavel_nome')] = para.nome }
+  await update(ref(db), mud)
+  // quem saiu perde a caixa (a pessoa não acessa mais), mas o histórico guarda o repasse
+  if (antigo && de !== item.criador) await set(no('caixa', de, item.id), null).catch(() => undefined)
+  void avisar(para.id, `Repassado para você: ${item.titulo}`, `${eu.nome}: ${motivo.trim()}`, item.id, item.nivel === 'urgente')
+  for (const id of interessados(item, eu)) if (id !== para.id && id !== de) void avisar(id, `Repassado: ${item.titulo}`, `${antigo?.nome ?? ''} → ${para.nome}`, item.id)
+}
+
+/** Quero Monitorar (Núcleo): acompanha o item e recebe os avisos dele, mesmo sem ter criado. */
+export async function monitorar(item: Item, eu: Membro, ligar: boolean) {
+  const agora = Date.now()
+  const k = push(no('x')).key!
+  await update(ref(db), {
+    [caminho('itens', item.id, 'monitores', eu.id)]: ligar ? eu.nome : null,
+    [caminho('itens', item.id, 'registros', k)]: { uid: eu.id, nome: eu.nome, em: agora, tipo: 'monitorar', texto: ligar ? 'Passou a monitorar' : 'Deixou de monitorar' },
+    [caminho('caixa', eu.id, item.id)]: ligar ? agora : null,
+  })
+}
+
 export const comentar = (item: Item, eu: Membro, texto: string, anexos?: Anexo[]) => registrar(item, eu, { tipo: 'comentario', texto, anexos })
 export const excluirItem = async (item: Item) => {
   const mud: Record<string, unknown> = { [caminho('itens', item.id)]: null, [caminho('caixa', item.criador, item.id)]: null }

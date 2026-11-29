@@ -25,7 +25,7 @@ export function Barra({ pct }: { pct: number }) {
 export function CartaoItem({ i, abrir }: { i: Item; abrir: () => void }) {
   const atr = atrasado(i)
   const pct = percentual(i)
-  const urg = i.nivel === 'urgente' && i.status !== 'resolvido' && i.status !== 'rejeitado'
+  const urg = i.nivel === 'urgente' && i.status !== 'resolvido' && i.status !== 'rejeitado' && i.status !== 'cancelado'
   return (
     <button className={'item' + (urg ? ' urg' : '') + (atr ? ' atr' : '') + (i.formato === 'obra' ? ' obra' : '')} onClick={abrir}>
       <span className="l1">
@@ -35,9 +35,10 @@ export function CartaoItem({ i, abrir }: { i: Item; abrir: () => void }) {
         <span className="tag">{nomeFormato(i)}</span>
         {i.status === 'resolvido' && <span className="tag v">Resolvido</span>}
         {i.status === 'rejeitado' && <span className="tag">Rejeitado</span>}
+        {i.status === 'cancelado' && <span className="tag">Cancelado</span>}
       </span>
       <strong>{i.titulo}</strong>
-      <small>{i.criador_assinatura} · {i.status === 'resolvido' || i.status === 'rejeitado' ? 'fechado' : falta(i.prazo)}{i.formato !== 'simples' ? ` · ${pct}%` : ''}</small>
+      <small>{i.criador_assinatura} · {i.status === 'resolvido' || i.status === 'rejeitado' || i.status === 'cancelado' ? 'fechado' : falta(i.prazo)}{i.formato !== 'simples' ? ` · ${pct}%` : ''}</small>
       {i.formato !== 'simples' && <Barra pct={pct} />}
     </button>
   )
