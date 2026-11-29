@@ -132,7 +132,7 @@ const nossoTime = {
         },
         // Modo Prefeitura: chamado aberto por alguém de outra secretaria da mesma instituição
         pedidos_externos: {
-          '.read': nucleo,
+          '.read': ou(nucleo, dono),
           $id: {
             '.read': `auth != null && data.child('criador').val() === auth.uid`,
             '.write': ou(
@@ -144,7 +144,7 @@ const nossoTime = {
         },
         // agenda oficial do Chefe Maior: todos veem; o Núcleo marca
         agenda: { '.read': ou(ativo, dono), '.write': nucleo, $id: { '.validate': `newData.hasChildren(['titulo', 'quando'])` } },
-        pedidos_enviados: { $uid: { '.read': `auth.uid === $uid`, '.write': e(ativo, `auth.uid === $uid`) } },
+        pedidos_enviados: { '.read': dono, $uid: { '.read': `auth.uid === $uid`, '.write': e(ativo, `auth.uid === $uid`) } },
         reunioes: {
           '.read': ou(ativo, dono),
           $id: {
