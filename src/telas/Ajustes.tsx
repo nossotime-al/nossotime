@@ -9,7 +9,7 @@ import { Titulo, useAcao } from '../ui'
 
 export const MODELOS = [
   { id: '1', nome: 'Modelo 1 · Institucional Azul', cores: ['#103656', '#f5a623', '#f3f6fa'] },
-  { id: '2', nome: 'Modelo 2 · Sala de Comando', cores: ['#0b1220', '#38bdf8', '#7b5cff'] },
+  { id: '2', nome: 'Modelo 2 · Noite Executiva', cores: ['#0b1220', '#38bdf8', '#7b5cff'] },
   { id: '3', nome: 'Modelo 3 · Minimalista Claro', cores: ['#ffffff', '#0f766e', '#e11d48'] },
 ]
 export function modeloAtual(): string { try { return localStorage.getItem('nt-modelo') || '1' } catch { return '1' } }

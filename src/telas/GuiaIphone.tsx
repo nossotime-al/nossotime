@@ -23,7 +23,15 @@ export function GuiaIphone({ fechar, nome }: { fechar: () => void; nome: string 
         {antigo ? (
           <p>Este iPhone está com o sistema antigo. Para receber alertas, atualize em <b>Ajustes › Geral › Atualização de Software</b> (precisa ser iOS 16.4 ou mais novo). Depois volte aqui.</p>
         ) : ja ? (
-          <p>O app já está instalado, mas o iPhone ainda não liberou os alertas. Feche o app por completo, abra de novo pelo ícone e toque em <b>🔔 Ativar alertas</b>. Se não aparecer, atualize o iPhone em <b>Ajustes › Geral › Atualização de Software</b>.</p>
+          <>
+            <p>O app está instalado, mas o iPhone não liberou os alertas para ele. Isso acontece quando o ícone foi criado antes desta atualização. Para resolver:</p>
+            <ol>
+              <li>Segure o dedo no ícone do app na tela do iPhone e toque em <b>Remover app</b> › <b>Apagar da Tela de Início</b>. Seus dados não se perdem.</li>
+              <li>Abra o Safari e entre de novo no endereço do app.</li>
+              <li>Toque em Compartilhar ⬆️ › <b>“Adicionar à Tela de Início”</b> › <b>Adicionar</b>.</li>
+              <li>Abra pelo ícone novo e toque em <b>🔔 Ativar alertas</b> › <b>Permitir</b>.</li>
+            </ol>
+          </>
         ) : (
           <>
             <p>No iPhone, a Apple só deixa os alertas funcionarem com o app instalado. Leva 30 segundos:</p>

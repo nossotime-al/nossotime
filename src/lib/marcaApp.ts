@@ -46,9 +46,13 @@ export function aplicarMarcaDoCliente(marca: string, produto: string, logoUrl = 
         { src: abs('icones/icone-maskable-512.png'), sizes: '512x512', type: 'image/png', purpose: 'maskable' },
       ],
   }
+  // No iPhone o manifesto precisa ser um arquivo de verdade (sem ele a Apple não libera os alertas do app instalado).
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
+  if (!ios) {
   if (blobAtual) URL.revokeObjectURL(blobAtual)
   blobAtual = URL.createObjectURL(new Blob([JSON.stringify(m)], { type: 'application/manifest+json' }))
   man.href = blobAtual
+  }
   apple.href = comLogo ? logoUrl : original.apple
   document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute('content', nome)
 }
