@@ -3,8 +3,11 @@ import { createRoot } from 'react-dom/client'
 import App from './App'
 import { registrarAplicativo } from './lib/alertas'
 import { aplicarModelo } from './telas/Ajustes'
+import { auth } from './lib/firebase'
+import { sairPorInatividade } from './lib/inatividade'
 import './estilo.css'
 
 aplicarModelo()
 registrarAplicativo()
+sairPorInatividade(auth, 8)
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)
