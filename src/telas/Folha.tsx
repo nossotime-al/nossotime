@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { cobrar, responderReuniao } from '../lib/dados'
-import { atrasado, falta, fechado, nomeFormato, percentual, quando, type Item, type Membro, type Reuniao } from '../lib/modelo'
+import { semPct, andamento, atrasado, falta, fechado, nomeFormato, percentual, quando, type Item, type Membro, type Reuniao } from '../lib/modelo'
 
 /*
  * Folha de detalhe do painel (29/11/2026): tocar em qualquer número, atrasado, item, reunião ou compromisso
@@ -57,13 +57,13 @@ function DetalheItem({ i, eu, membros, ir }: { i: Item; eu: Membro; membros: Mem
     ['Com quem está', [quem, setor].filter(Boolean).join(' · ') || '—'],
     ['Desde quando', `Criado em ${quando(i.criado_em)} por ${i.criador_nome}` + (i.iniciado_em ? `. Começou em ${quando(i.iniciado_em)}${i.iniciado_nome ? ' por ' + i.iniciado_nome : ''}` : '. Ainda não foi iniciado')],
   ]
-  if (i.formato !== 'simples') campos.push(['Andamento', `${percentual(i)}% · ${nomeFormato(i)}${i.local ? ' · ' + i.local : ''}`])
+  if (i.formato !== 'simples') campos.push(['Andamento', `${andamento(i)} · ${nomeFormato(i)}${i.local ? ' · ' + i.local : ''}`])
   if (ult) campos.push(['Última notícia', `${ult.nome} (${quando(ult.em)}): ${ult.texto}`])
   if (cobr) campos.push(['Cobranças', `${cobr} cobrança${cobr > 1 ? 's' : ''}${i.ultima_cobranca ? ', a última em ' + quando(i.ultima_cobranca) : ''}`])
   return (
     <>
       <div className="fo-t"><small style={{ color: atr ? 'var(--alerta)' : undefined }}>{atr ? 'ATRASADO' : i.nivel === 'urgente' && !fechado(i) ? 'URGENTE' : nomeFormato(i).toUpperCase()}</small><b>{i.titulo}</b></div>
-      {i.formato !== 'simples' && <div className="fo-barra"><i style={{ width: percentual(i) + '%' }} /></div>}
+      {i.formato !== 'simples' && !semPct(i) && <div className="fo-barra"><i style={{ width: percentual(i) + '%' }} /></div>}
       <dl className="fo-campos">{campos.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
       {i.descricao && <p className="fo-desc">{i.descricao}</p>}
       {cobrando && (

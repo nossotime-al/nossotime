@@ -46,8 +46,8 @@ export type Anexo = { url: string; nome: string; tipo: string }
 export type Registro = {
   id?: string; uid: string; nome: string; em: number
   tipo: 'comentario' | 'progresso' | 'validacao' | 'parte' | 'fechamento' | 'rejeicao' | 'cobranca' | 'apoio' | 'reaberto'
-    | 'cancelamento' | 'edicao' | 'repasse' | 'monitorar' | 'inicio' | 'recusa_apoio'
-  texto?: string; pct?: number; anexos?: Anexo[]; pendente?: boolean; validado_por?: string
+    | 'cancelamento' | 'edicao' | 'repasse' | 'monitorar' | 'inicio' | 'recusa_apoio' | 'entrega'
+  texto?: string; pct?: number; /** avanço informado (ex.: +10) */ inc?: number; anexos?: Anexo[]; pendente?: boolean; validado_por?: string
 }
 
 export type Item = {
@@ -67,6 +67,10 @@ export type Item = {
   participantes?: Record<string, Participante>
   responsavel?: string
   responsavel_nome?: string
+  /** Vários responsáveis (uid → nome). Vazio = sem responsável. */
+  responsaveis?: Record<string, string>
+  /** Monitoramento/Obra: 'pct' = com porcentagem (padrão); 'entrega' = sem porcentagem (entregas com descrição e anexo). */
+  medida?: 'pct' | 'entrega'
   progresso?: number
   local?: string
   registros?: Record<string, Registro>
@@ -87,16 +91,30 @@ export const atrasado = (i: Item, agora = Date.now()) => !fechado(i) && i.prazo 
 export const nomeFormato = (i: Pick<Item, 'formato' | 'tipo'>) =>
   i.formato === 'obra' ? 'Monitoramento de Obras' : i.formato === 'monitoramento' ? 'Monitoramento' : i.tipo === 'comando' ? 'Comando' : 'Chamado'
 
+/** Responsáveis do item (aceita o formato antigo, de um só). */
+export function responsaveisDe(i: Pick<Item, 'responsavel' | 'responsavel_nome' | 'responsaveis'>): Record<string, string> {
+  if (i.responsaveis && Object.keys(i.responsaveis).length) return i.responsaveis
+  return i.responsavel ? { [i.responsavel]: i.responsavel_nome ?? '' } : {}
+}
+export const ehResponsavel = (i: Item, uid: string) => Boolean(responsaveisDe(i)[uid])
+export const temResponsavel = (i: Item) => Object.keys(responsaveisDe(i)).length > 0
+export const nomesResponsaveis = (i: Item) => Object.values(responsaveisDe(i)).filter(Boolean).join(', ')
+/** Monitoramento/Obra sem porcentagem: andamento por entregas. */
+export const semPct = (i: Pick<Item, 'formato' | 'medida'>) => i.formato !== 'simples' && i.medida === 'entrega'
+export const entregas = (i: Item) => Object.values(i.registros ?? {}).filter((r) => r.tipo === 'entrega').length
+/** Texto curto do andamento: "30%" ou "3 entregas". */
+export const andamento = (i: Item) => (semPct(i) ? (i.status === 'resolvido' ? 'concluído' : `${entregas(i)} ${entregas(i) === 1 ? 'entrega' : 'entregas'}`) : `${percentual(i)}%`)
+
 /**
  * Percentual do item (regra fixa):
- *  - com responsável nomeado: o último % validado pelo responsável;
- *  - sem responsável: partes concluídas ÷ número de pessoas no item;
- *  - simples: 0 aberto, 100 resolvido.
+ *  - novo modelo (com porcentagem): soma dos avanços informados pelos responsáveis (ou por todos, se não houver responsável);
+ *  - antigo com responsável: o último % validado; antigo sem responsável: partes concluídas ÷ pessoas;
+ *  - sem porcentagem: 0 até concluir; simples: 0 aberto, 100 resolvido.
  */
 export function percentual(i: Item): number {
   if (i.status === 'resolvido') return 100
-  if (i.formato === 'simples') return 0
-  if (i.responsavel) return Math.max(0, Math.min(100, i.progresso ?? 0))
+  if (i.formato === 'simples' || semPct(i)) return 0
+  if (i.medida === 'pct' || i.responsavel) return Math.max(0, Math.min(100, i.progresso ?? 0))
   const ps = Object.values(i.participantes ?? {})
   if (!ps.length) return 0
   return Math.round((ps.filter((p) => p.concluiu).length / ps.length) * 100)

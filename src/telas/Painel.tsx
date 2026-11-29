@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { cobrar, responderReuniao } from '../lib/dados'
-import { atrasado, cartao, tituloChefe, fechado, nomeFormato, percentual, quando, type Item, type Membro, type Reuniao } from '../lib/modelo'
+import { semPct, andamento as andamentoDe, atrasado, cartao, tituloChefe, fechado, nomeFormato, percentual, quando, type Item, type Membro, type Reuniao } from '../lib/modelo'
 import { Avatar, Barra, CartaoItem, Titulo, useAcao } from '../ui'
 import { InspecaoResumo } from './InspecaoResumo'
 import { PedidosExternos } from './PedidosExternos'
@@ -204,7 +204,7 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
         <h2>🏗️ Obras em destaque</h2>
         {obras.slice(0, premium ? 20 : 3).map((i) => (
           <button key={i.id} className="item obra" onClick={() => ir('#item/' + i.id)}>
-            <strong>{i.titulo}</strong><small>{i.local ? i.local + ' · ' : ''}Resp.: {i.responsavel_nome} · {percentual(i)}%</small><Barra pct={percentual(i)} />
+            <strong>{i.titulo}</strong><small>{i.local ? i.local + ' · ' : ''}Resp.: {i.responsavel_nome || 'sem responsável'} · {andamentoDe(i)}</small>{!semPct(i) && <Barra pct={percentual(i)} />}
           </button>
         ))}
       </section>

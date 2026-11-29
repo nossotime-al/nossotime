@@ -3,7 +3,7 @@ import {
 } from 'firebase/database'
 import { getDownloadURL, ref as sref, uploadBytes } from 'firebase/storage'
 import { auth, caminho, db, INST, limpo, no, ORG, storage } from './firebase'
-import { assinatura, type Anexo, type Item, type Membro, type Registro, type Reuniao, par } from './modelo'
+import { assinatura, ehResponsavel, responsaveisDe, temResponsavel, type Anexo, type Item, type Membro, type Registro, type Reuniao, par } from './modelo'
 
 /* ---------------------------------------------------------------- escutas */
 const comId = <T,>(v: unknown): T[] => Object.entries((v ?? {}) as Record<string, object>).map(([id, x]) => ({ ...x, id }) as T)
@@ -57,19 +57,23 @@ export async function enviarArquivo(pasta: string, arquivo: File): Promise<Anexo
 export const enviarVarios = (pasta: string, arqs: File[]) => Promise.all(arqs.map((a) => enviarArquivo(pasta, a)))
 
 /* ---------------------------------------------------------------- Comando / Chamado */
-type NovoItem = Pick<Item, 'tipo' | 'nivel' | 'formato' | 'titulo' | 'descricao' | 'prazo' | 'responsavel' | 'local'>
+type NovoItem = Pick<Item, 'tipo' | 'nivel' | 'formato' | 'titulo' | 'descricao' | 'prazo' | 'local' | 'medida'> & { responsaveis?: string[] }
 export async function criarItem(eu: Membro, dados: NovoItem, destinos: Membro[], anexos: File[]): Promise<string> {
   const id = push(no('itens')).key!
   const agora = Date.now()
   const participantes: Item['participantes'] = {}
   for (const m of destinos) participantes[m.id] = { nome: m.nome, papel: 'destino', adicionado_por: eu.id, em: agora }
-  const resp = destinos.find((m) => m.id === dados.responsavel) ?? (dados.responsavel === eu.id ? eu : undefined)
+  // vários responsáveis (ou nenhum); o primeiro fica também no campo antigo para as telas que mostram um nome só
+  const resps = [eu, ...destinos].filter((m, k, l) => (dados.responsaveis ?? []).includes(m.id) && l.findIndex((x) => x.id === m.id) === k)
+  const responsaveis = resps.length ? Object.fromEntries(resps.map((m) => [m.id, m.nome])) : undefined
+  const { responsaveis: _r, ...resto } = dados; void _r
   const registros: Record<string, Registro> = {}
   const arqs = anexos.length ? await enviarVarios(`itens/${id}`, anexos) : []
   if (arqs.length) registros[push(no('x')).key!] = { uid: eu.id, nome: eu.nome, em: agora, tipo: 'comentario', texto: 'Anexos do pedido', anexos: arqs }
   const item: Omit<Item, 'id'> = {
-    ...dados, criador: eu.id, criador_nome: eu.nome, criador_assinatura: assinatura(eu), criado_em: agora, atualizado_em: agora,
-    status: 'aberto', participantes, responsavel_nome: resp?.nome, progresso: dados.formato === 'simples' ? undefined : 0, registros,
+    ...resto, criador: eu.id, criador_nome: eu.nome, criador_assinatura: assinatura(eu), criado_em: agora, atualizado_em: agora,
+    status: 'aberto', participantes, responsaveis, responsavel: resps[0]?.id, responsavel_nome: resps.map((m) => m.nome).join(', ') || undefined,
+    progresso: dados.formato === 'simples' || dados.medida === 'entrega' ? undefined : 0, registros,
   }
   const mud: Record<string, unknown> = { [caminho('itens', id)]: limpo(item), [caminho('caixa', eu.id, id)]: agora }
   for (const m of destinos) mud[caminho('caixa', m.id, id)] = agora
@@ -147,8 +151,32 @@ export async function validarProgresso(item: Item, eu: Membro, regId: string, ju
   const r = item.registros?.[regId]
   if (!r || r.pct == null) return
   if (!justificativa.trim()) throw new Error('Escreva a justificativa da validação.')
-  await update(no('itens', item.id), { [`registros/${regId}/pendente`]: false, [`registros/${regId}/validado_por`]: eu.nome, progresso: r.pct, atualizado_em: Date.now() })
-  await registrar(item, eu, { tipo: 'validacao', pct: r.pct, texto: justificativa.trim() })
+  const total = r.inc != null ? Math.min(100, (item.progresso ?? 0) + r.inc) : r.pct
+  await update(no('itens', item.id), { [`registros/${regId}/pendente`]: false, [`registros/${regId}/validado_por`]: eu.nome, progresso: total, atualizado_em: Date.now() })
+  await registrar(item, eu, { tipo: 'validacao', pct: total, texto: justificativa.trim() })
+}
+/**
+ * Monitoramento com porcentagem: cada avanço (ex.: +10%) vem com descrição obrigatória e anexo opcional.
+ * Responsável (ou qualquer pessoa do item, se não houver responsável) soma direto; os demais propõem e um responsável valida.
+ */
+export async function avancar(item: Item, eu: Membro, inc: number, texto: string, fotos: File[]) {
+  if (!(inc > 0)) throw new Error('Escolha quanto avançou.')
+  if (!texto.trim()) throw new Error('Descreva o que foi entregue neste avanço.')
+  const anexos = fotos.length ? await enviarVarios(`itens/${item.id}`, fotos) : undefined
+  const direto = ehResponsavel(item, eu.id) || !temResponsavel(item)
+  const total = Math.min(100, (item.progresso ?? 0) + inc)
+  const st = item.status === 'aberto' ? 'andamento' : item.status
+  await registrar(item, eu, { tipo: 'progresso', inc, pct: direto ? total : undefined, texto: texto.trim(), anexos, pendente: !direto },
+    direto ? { progresso: total, status: st } : { status: st })
+  if (!direto) for (const id of Object.keys(responsaveisDe(item))) void avisar(id, `Validar +${inc}%: ${item.titulo}`, eu.nome, item.id)
+  else for (const id of [item.criador, ...Object.keys(item.monitores ?? {})]) if (id !== eu.id) void avisar(id, `${item.titulo}: ${total}%`, `${eu.nome}: ${texto.trim()}`, item.id)
+}
+/** Monitoramento sem porcentagem: entrega com descrição (obrigatória) e anexo. */
+export async function registrarEntrega(item: Item, eu: Membro, texto: string, fotos: File[]) {
+  if (!texto.trim()) throw new Error('Descreva a entrega.')
+  const anexos = fotos.length ? await enviarVarios(`itens/${item.id}`, fotos) : undefined
+  await registrar(item, eu, { tipo: 'entrega', texto: texto.trim(), anexos }, { status: item.status === 'aberto' ? 'andamento' : item.status })
+  for (const id of [item.criador, ...Object.keys(item.monitores ?? {})]) if (id !== eu.id) void avisar(id, `Entrega: ${item.titulo}`, `${eu.nome}: ${texto.trim()}`, item.id)
 }
 export async function concluirParte(item: Item, eu: Membro, texto: string, fotos: File[]) {
   if (!texto.trim()) throw new Error('Escreva a justificativa da sua parte.')
@@ -200,7 +228,13 @@ export async function repassarItem(item: Item, eu: Membro, de: string, para: Mem
     [caminho('itens', item.id, 'atualizado_em')]: agora,
   }
   if (antigo) mud[caminho('itens', item.id, 'participantes', de)] = null
-  if (item.responsavel === de) { mud[caminho('itens', item.id, 'responsavel')] = para.id; mud[caminho('itens', item.id, 'responsavel_nome')] = para.nome }
+  const rs = responsaveisDe(item)
+  if (rs[de]) {
+    const novo = { ...rs, [para.id]: para.nome }; delete novo[de]
+    mud[caminho('itens', item.id, 'responsaveis')] = novo
+    mud[caminho('itens', item.id, 'responsavel')] = Object.keys(novo)[0]
+    mud[caminho('itens', item.id, 'responsavel_nome')] = Object.values(novo).join(', ')
+  }
   await update(ref(db), mud)
   // quem saiu perde a caixa (a pessoa não acessa mais), mas o histórico guarda o repasse
   if (antigo && de !== item.criador) await set(no('caixa', de, item.id), null).catch(() => undefined)

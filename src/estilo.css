@@ -548,3 +548,14 @@ button:active, a.btn:active, [role="button"]:active, .pe-clic:active, .ck-clic:a
 .cp-c-card b { display:block; font-size:19px; font-weight:500 } .cp-c-card small { display:block; color:#8FA6CC; font-size:13px; margin:4px 0 12px }
 .cp-c-card em { font-style:normal; border:1px solid #D9A637; color:#F3D48A; padding:7px 13px; border-radius:99px; font-size:13px; font-weight:600 }
 @media (max-width:760px) { .cp-c { flex-direction:column } .cp-c nav { width:auto; padding:22px 16px; border-right:0; border-bottom:1px solid #1d3463 } .cp-c nav > button { display:inline-flex; width:auto; gap:8px; margin-right:6px } .cp-c-m { width:84px; height:74px } }
+
+/* Monitoramento: com / sem porcentagem, vários responsáveis, avanço */
+.opcoes.medida { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.opcoes.medida .opcao { display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 4px; padding: 12px 14px; white-space: normal; }
+.opcoes.medida .opcao b { font-size: 15px; }
+.opcoes.medida .opcao small { font-weight: 400; opacity: .8; line-height: 1.35; }
+@media (max-width: 560px) { .opcoes.medida { grid-template-columns: 1fr; } }
+.campo .marcar { display: flex; align-items: center; gap: 8px; font-weight: 500; margin: 6px 0 8px; }
+.campo .marcar input { width: auto; }
+.opcoes.avancos { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 10px; }
+.opcoes.avancos .opcao { min-width: 64px; }

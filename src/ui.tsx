@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { traduzirErro } from './lib/firebase'
-import { assinatura, atrasado, falta, nomeFormato, percentual, type Anexo, type Item, type Membro } from './lib/modelo'
+import { semPct, andamento, assinatura, atrasado, falta, nomeFormato, percentual, type Anexo, type Item, type Membro } from './lib/modelo'
 
 export function useAcao() {
   const [erro, setErro] = useState('')
@@ -38,8 +38,8 @@ export function CartaoItem({ i, abrir }: { i: Item; abrir: () => void }) {
         {i.status === 'cancelado' && <span className="tag">Cancelado</span>}
       </span>
       <strong>{i.titulo}</strong>
-      <small>{i.criador_assinatura} · {i.status === 'resolvido' || i.status === 'rejeitado' || i.status === 'cancelado' ? 'fechado' : falta(i.prazo)}{i.formato !== 'simples' ? ` · ${pct}%` : ''}</small>
-      {i.formato !== 'simples' && <Barra pct={pct} />}
+      <small>{i.criador_assinatura} · {i.status === 'resolvido' || i.status === 'rejeitado' || i.status === 'cancelado' ? 'fechado' : falta(i.prazo)}{i.formato !== 'simples' ? ` · ${andamento(i)}` : ''}</small>
+      {i.formato !== 'simples' && !semPct(i) && <Barra pct={pct} />}
     </button>
   )
 }

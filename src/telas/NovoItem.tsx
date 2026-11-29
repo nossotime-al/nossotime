@@ -19,7 +19,9 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
   const [descricao, setDescricao] = useState(pre.descricao ?? '')
   const [prazo, setPrazo] = useState(paraCampo(Date.now() + 2 * 864e5))
   const [destinos, setDestinos] = useState<string[]>(pre.destino ? [pre.destino] : [])
-  const [responsavel, setResponsavel] = useState('')
+  const [responsaveis, setResponsaveis] = useState<string[]>([])
+  const [semResp, setSemResp] = useState(false)
+  const [medida, setMedida] = useState<'pct' | 'entrega'>('pct')
   const [local, setLocal] = useState('')
   const [arquivos, setArquivos] = useState<File[]>([])
   // Modo Prefeitura: quem abre escolhe a secretaria que vai resolver
@@ -46,8 +48,12 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
           }
           if (!escolhidos.length) throw new Error('Escolha para quem vai.')
           const p = doCampo(prazo); if (!p) throw new Error('Defina o prazo.')
-          if (formato === 'obra' && !responsavel) throw new Error('Obra precisa de um responsável nomeado.')
-          const id = await criarItem(eu, { tipo, nivel, formato, titulo: titulo.trim(), descricao: descricao.trim() || undefined, prazo: p, responsavel: responsavel || undefined, local: local.trim() || undefined }, escolhidos, arquivos)
+          const resps = semResp ? [] : responsaveis.filter((id) => opcoesResp.some((m) => m.id === id))
+          if (formato !== 'simples' && !semResp && !resps.length) throw new Error('Escolha os responsáveis ou marque "Sem responsável".')
+          const id = await criarItem(eu, {
+            tipo, nivel, formato, titulo: titulo.trim(), descricao: descricao.trim() || undefined, prazo: p, local: local.trim() || undefined,
+            ...(formato !== 'simples' ? { medida, responsaveis: resps } : {}),
+          }, escolhidos, arquivos)
           ir('#item/' + id)
         })
       }}>
@@ -75,12 +81,23 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
           <EscolherPessoas membros={possiveis} escolhidos={destinos} mudar={setDestinos} online={online} />
         </div>}
         {formato !== 'simples' && !outraSec && (
-          <label className="campo">Responsável {formato === 'obra' ? '(obrigatório)' : '(opcional)'}
-            <select value={responsavel} onChange={(e) => setResponsavel(e.target.value)} required={formato === 'obra'}>
-              <option value="">{formato === 'obra' ? 'Escolha…' : 'Sem responsável: cada um conclui sua parte'}</option>
-              {opcoesResp.map((m) => <option key={m.id} value={m.id}>{m.id === eu.id ? 'Eu mesmo(a)' : assinatura(m)}</option>)}
-            </select>
-          </label>
+          <div className="campo">Como vai ser o acompanhamento
+            <div className="opcoes medida">
+              <button type="button" className={'opcao' + (medida === 'pct' ? ' on' : '')} onClick={() => setMedida('pct')}>
+                <b>Com porcentagem</b><small>Cada avanço soma ao total (ex.: +10%), com descrição obrigatória e anexo. O painel mostra o % do projeto.</small>
+              </button>
+              <button type="button" className={'opcao' + (medida === 'entrega' ? ' on' : '')} onClick={() => setMedida('entrega')}>
+                <b>Sem porcentagem</b><small>Cada entrega tem descrição obrigatória e anexo. O painel mostra quantas entregas foram feitas.</small>
+              </button>
+            </div>
+          </div>
+        )}
+        {formato !== 'simples' && !outraSec && (
+          <div className="campo">Responsáveis
+            <small className="dica"> {medida === 'pct' ? 'Os responsáveis informam o avanço. Os demais propõem e um responsável valida.' : 'Os responsáveis registram as entregas.'}</small>
+            <label className="marcar"><input type="checkbox" checked={semResp} onChange={(e) => { setSemResp(e.target.checked); if (e.target.checked) setResponsaveis([]) }} /> Sem responsável (todos que estão no item {medida === 'pct' ? 'informam o avanço' : 'registram entregas'})</label>
+            {!semResp && <EscolherPessoas membros={opcoesResp} escolhidos={responsaveis} mudar={setResponsaveis} online={online} />}
+          </div>
         )}
         {!outraSec && <EscolherArquivos arquivos={arquivos} mudar={setArquivos} />}
         <button className="primario largo" disabled={ocupado}>{ocupado ? 'Enviando…' : `Enviar ${formato === 'obra' ? 'Monitoramento de Obras' : formato === 'monitoramento' ? 'Monitoramento' : nomeTipo}`}</button>
