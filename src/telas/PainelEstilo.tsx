@@ -201,7 +201,7 @@ export function useBlocos() {
 export function MeusBlocos({ eu }: { eu: Membro }) {
   const bs = useBlocos().filter((b) => b.quem === 'todos' || ehNucleo(eu.tipo))
   const [grande, setGrande] = useState('')
-  if (!bs.length) return (eu.adm || eu.dono) ? <section className="bloco pe-blocos"><h2>Meus blocos</h2><a className="pe-add" href="#ajustes">＋ Adicionar bloco<small>câmeras, painéis, links e mais</small></a></section> : null
+  if (!bs.length) return (eu.adm || eu.dono) ? <section className="bloco pe-blocos"><h2>Meus blocos</h2><a className="pe-add" href="#complementos">＋ Complementos do painel<small>câmeras, painéis de números e atalhos</small></a></section> : null
   return (
     <section className="bloco pe-blocos">
       <h2>Meus blocos</h2>
@@ -217,7 +217,7 @@ export function MeusBlocos({ eu }: { eu: Membro }) {
           )
         })}
       </div>
-      {(eu.adm || eu.dono) && <a className="pe-add" href="#ajustes">＋ Adicionar bloco<small>câmeras, painéis, links e mais</small></a>}
+      {(eu.adm || eu.dono) && <a className="pe-add" href="#complementos">＋ Complementos do painel<small>câmeras, painéis de números e atalhos</small></a>}
     </section>
   )
 }

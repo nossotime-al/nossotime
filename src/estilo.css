@@ -498,3 +498,53 @@ button:active, a.btn:active, [role="button"]:active, .pe-clic:active, .ck-clic:a
 .e2-rodape { display: flex; }
 .e2-corpo small { display: block; margin-top: 14px; border-top: 1px solid #e6e1d6; padding-top: 10px; color: #5b6b85; }
 #robo-2e { position: fixed; bottom: 0; right: 0; }
+
+/* ---------------------------------------------------------------- Complementos do painel (premium, 3 modelos; A Vitrine padrão) */
+.cp { position:fixed; inset:0; z-index:60; color:#E8EEF8; font-family:Inter,system-ui,'NT Status','Noto Emoji',sans-serif; overflow:auto; -webkit-overflow-scrolling:touch }
+.cp h1, .cp h2, .cp h3, .cp b { font-family:Outfit,Inter,'NT Status','Noto Emoji',sans-serif }
+.cp button { touch-action:manipulation; cursor:pointer; font:inherit; color:inherit }
+.cp-t { display:block; font:600 12px Inter,sans-serif; letter-spacing:.2em; color:#D9A637 }
+.cp h1 { font-weight:500; font-size:clamp(26px,4vw,40px); margin:6px 0 4px }
+.cp-s { color:#8FA6CC; margin:0 0 24px }
+.cp-x { position:absolute; top:22px; right:22px; width:44px; height:44px; border-radius:50%; border:1px solid #2a4a85; background:#0b1d3d; font-size:18px; z-index:2 }
+.cp-modelos { display:flex; gap:6px; margin-top:26px; flex-wrap:wrap }
+.cp-modelos button { border:1px solid #2a4a85; background:transparent; border-radius:99px; padding:6px 14px; font-size:12px; min-height:34px }
+.cp-modelos button.on { background:#D9A637; color:#061630; border-color:#D9A637; font-weight:700 }
+.cp-a { background:radial-gradient(900px 500px at 50% -10%,#1b3d80,#050f24 65%); padding:clamp(28px,5vw,48px) clamp(16px,6vw,70px) 40px }
+.cp-a-g { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:18px }
+.cp-a-card { text-align:left !important; align-items:flex-start !important; justify-content:flex-start !important; border-radius:20px; padding:24px; background:linear-gradient(160deg,#10285a,#0a1a3a); border:1px solid #2a4a85; display:flex; flex-direction:column; gap:6px; min-height:190px; position:relative }
+.cp-a-card:active { transform:scale(.98) }
+.cp-a-card i, .cp-l i, .cp-linha i, .cp-form h3 i { font-style:normal; display:grid; place-items:center; width:52px; height:52px; border-radius:14px; background:rgba(217,166,55,.13); color:#F3D48A; font-size:24px; border:1px solid rgba(217,166,55,.4); flex:none }
+.cp-a-card b { font-size:20px; font-weight:500; margin-top:8px } .cp-a-card span { color:#8FA6CC; font-size:14px }
+.cp-a-card em { margin-top:auto; align-self:flex-end; font-style:normal; background:#D9A637; color:#061630; font-weight:700; padding:8px 14px; border-radius:99px; font-size:13px }
+.cp-a-card.on { border-color:#D9A637; box-shadow:0 0 0 1px #D9A637,0 20px 50px rgba(0,0,0,.5) } .cp-a-card.on em { background:transparent; color:#4fe3a1; border:1px solid #4fe3a1 }
+.cp-form { max-width:560px; border-radius:20px; padding:24px; background:linear-gradient(160deg,#10285a,#0a1a3a); border:1px solid #D9A637 }
+.cp-form h3 { display:flex; align-items:center; gap:12px; font-size:22px; font-weight:500; margin:8px 0 14px }
+.cp-form label { display:block; font-size:13px; color:#8FA6CC; margin-bottom:12px }
+.cp-form input { display:block; width:100%; margin-top:6px; background:#061630; border:1px solid #2a4a85; color:#fff; border-radius:12px; padding:13px; font-size:16px }
+.cp-quem { display:flex; gap:8px } .cp-quem button { flex:1; border:1px solid #2a4a85; background:transparent; border-radius:12px; padding:11px; min-height:44px } .cp-quem button.on { border-color:#D9A637; background:rgba(217,166,55,.15); color:#F3D48A }
+.cp-dica { font-size:12px; color:#8FA6CC; margin:12px 0 }
+.cp-acoes { display:flex; gap:10px } .cp-acoes button { flex:1; border-radius:12px; padding:14px; min-height:48px; font-weight:700 }
+.cp-sec { background:transparent; border:1px solid #2a4a85 } .cp-ouro { background:#D9A637; color:#061630 !important; border:0 } .cp-ouro:disabled { opacity:.5 }
+.cp-nopainel { margin-top:26px; max-width:760px }
+.cp-linha { display:flex; align-items:center; gap:12px; padding:12px; border-radius:14px; background:#0f2550; margin-top:8px }
+.cp-linha i { width:40px; height:40px; font-size:18px } .cp-linha span { flex:1 } .cp-linha b { display:block; font-weight:500 } .cp-linha small { color:#8FA6CC; font-size:12px }
+.cp-linha button { border:1px solid #ff7b7b; color:#ff9b9b; background:transparent; border-radius:99px; padding:7px 14px; min-height:36px }
+.cp-b { display:flex; justify-content:flex-end } .cp-b-fundo { flex:1; background:rgba(3,10,24,.7); backdrop-filter:blur(3px) }
+.cp-gaveta { position:relative; width:min(560px,100%); min-height:100%; background:linear-gradient(170deg,#0d2250,#071633); border-left:1px solid #2a4a85; padding:30px 24px; box-shadow:-30px 0 80px rgba(0,0,0,.6); overflow:auto }
+.cp-gaveta h1 { font-size:30px; margin-bottom:18px }
+.cp-l { display:flex; width:100%; text-align:left !important; justify-content:flex-start !important; gap:12px; align-items:center; padding:14px; border-radius:14px; margin-bottom:8px; background:#0f2550; border:1px solid transparent }
+.cp-l:hover { border-color:#D9A637 } .cp-l i { width:44px; height:44px; font-size:20px } .cp-l span { flex:1 } .cp-l b { display:block; font-size:16px; font-weight:500 } .cp-l small { font-size:12px; color:#8FA6CC }
+.cp-l em { font-style:normal; color:#D9A637; font-size:24px }
+.cp-c { display:flex; background:#081a3a }
+.cp-c nav { width:240px; flex:none; padding:34px 22px; border-right:1px solid #1d3463; background:#06122a }
+.cp-c nav h2 { font-weight:500; font-size:24px; margin:6px 0 22px }
+.cp-c nav > button { display:flex; justify-content:space-between; width:100%; padding:11px 12px; border-radius:10px; color:#A8B8D0; margin-bottom:4px; font-size:14px; background:transparent; border:0; min-height:44px }
+.cp-c nav > button.on { background:rgba(217,166,55,.13); color:#F3D48A } .cp-c nav > button b { color:#4f6a99 }
+.cp-c main { flex:1; padding:34px clamp(16px,3vw,34px); position:relative }
+.cp-c-g { display:grid; grid-template-columns:repeat(auto-fill,minmax(320px,1fr)); gap:18px }
+.cp-c-card { display:flex; gap:18px; text-align:left !important; align-items:flex-start !important; justify-content:flex-start !important; border-radius:18px; padding:20px; background:#0b1d3d; border:1px solid #1d3463 }
+.cp-c-m { width:130px; height:96px; flex:none; border-radius:12px; background:linear-gradient(135deg,#12306b,#0a1a3a); border:1px solid #2a4a85; display:grid; place-items:center; color:#F3D48A; font-size:38px }
+.cp-c-card b { display:block; font-size:19px; font-weight:500 } .cp-c-card small { display:block; color:#8FA6CC; font-size:13px; margin:4px 0 12px }
+.cp-c-card em { font-style:normal; border:1px solid #D9A637; color:#F3D48A; padding:7px 13px; border-radius:99px; font-size:13px; font-weight:600 }
+@media (max-width:760px) { .cp-c { flex-direction:column } .cp-c nav { width:auto; padding:22px 16px; border-right:0; border-bottom:1px solid #1d3463 } .cp-c nav > button { display:inline-flex; width:auto; gap:8px; margin-right:6px } .cp-c-m { width:84px; height:74px } }

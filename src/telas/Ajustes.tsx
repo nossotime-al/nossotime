@@ -7,21 +7,20 @@ import { mudarMembro } from '../lib/acesso'
 import { assinatura, type Membro } from '../lib/modelo'
 import { Titulo, useAcao } from '../ui'
 import { carregarFontes } from '../lib/visual'
-import { BlocosAdm } from './PainelEstilo'
 import { BlocoDuasEtapas } from './BlocoDuasEtapas'
 import '../visual.css'
 import { guardarLateral, lerLateral, MODELOS_LATERAL } from '../lib/lateral'
 
 export const MODELOS = [
   { id: '4', nome: 'Noite · premium (padrão)', cores: ['#061630', '#4FB3F2', '#D9A637'] },
-  { id: '5', nome: 'Cartão premium · claro', cores: ['#0A2540', '#1F4FD1', '#F3F6FB'] },
+  { id: '5', nome: 'Cartão premium · claro', cores: ['#0B2A5B', '#2563EB', '#E0A100'] },
   { id: '6', nome: 'Briefing · as 3 coisas do dia', cores: ['#FBFAF7', '#0A2540', '#b5841f'] },
 ]
 /** No máximo 3 aparências (pedido do dono): Noite, Cartão e Briefing. Quem tinha uma antiga volta para a Noite. */
 export function modeloAtual(): string { try { const m = localStorage.getItem('nt-modelo') || '4'; return ['4', '5', '6'].includes(m) ? m : '4' } catch { return '4' } }
 export function aplicarModelo(id = modeloAtual()) {
   document.documentElement.dataset.modelo = id
-  const cor = ({ '2': '#0b1220', '3': '#ffffff', '4': '#061630', '5': '#F3F6FB', '6': '#FBFAF7' } as Record<string, string>)[id] ?? '#103656'
+  const cor = ({ '2': '#0b1220', '3': '#ffffff', '4': '#061630', '5': '#EEF2F8', '6': '#FBFAF7' } as Record<string, string>)[id] ?? '#103656'
   if (Number(id) >= 4) carregarFontes()
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', cor)
 }
@@ -49,7 +48,6 @@ export function Ajustes({ eu }: { eu: Membro }) {
           ))}
         </div>
       </section>
-      {(eu.adm || eu.dono) && <BlocosAdm />}
       <section className="bloco so-desktop-bloco">
         <h2>Menu no computador</h2>
         <p className="dica">Em tela maior que celular, o menu fica numa barra lateral. Escolha o modelo:</p>

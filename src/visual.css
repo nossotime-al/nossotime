@@ -6,10 +6,11 @@
   --primario:#2A7DE1; --primario-t:#fff; --campo:#0b1d3d; color-scheme:dark;
 }
 :root[data-modelo="5"] {
-  --fundo:#F3F6FB; --texto:#0A2540; --suave:#5B6B82; --topo:#F3F6FB; --topo-t:#0A2540; --marca:#D9A637; --chip:#e8eef7; --cartao:#fff; --linha:#e3e9f2;
-  --sombra:0 4px 18px rgba(10,37,64,.06); --raio:20px; --raio-c:20px; --acento:#1F4FD1; --alerta:#e5484d; --ok:#1fae6b; --ouro:#c8921f;
-  --verm-f:#fff0f0; --verm-t:#7a1209; --amar-f:#fff8e6; --amar-t:#6b4a00; --dock:#fff; --dock-t:#8a98ad; --central:linear-gradient(135deg,#0A2540,#1F4FD1);
-  --primario:#1B3A8C; --primario-t:#fff; --campo:#fff;
+  /* Cartão premium v2 (aprovado 29/11): claro, cores fortes, 1º número num cartão azul de destaque */
+  --fundo:#EEF2F8; --texto:#0B1F3F; --suave:#475569; --topo:#EEF2F8; --topo-t:#0B2A5B; --marca:#E0A100; --chip:#e2e9f5; --cartao:#fff; --linha:#dfe6f1;
+  --sombra:0 8px 24px rgba(11,42,91,.09); --raio:18px; --raio-c:18px; --acento:#2563EB; --alerta:#DC2626; --ok:#059669; --ouro:#E0A100;
+  --verm-f:#FEE2E2; --verm-t:#991B1B; --amar-f:#FEF3C7; --amar-t:#78350F; --dock:#fff; --dock-t:#64748b; --central:linear-gradient(135deg,#0B2A5B,#2563EB);
+  --primario:#1E3FAE; --primario-t:#fff; --campo:#fff;
 }
 :root[data-modelo="6"] {
   --fundo:#FBFAF7; --texto:#0A2540; --suave:#7a8699; --topo:#FBFAF7; --topo-t:#0A2540; --marca:#b5841f; --chip:#f1efe8; --cartao:#fff; --linha:#ece6d6;
@@ -197,3 +198,13 @@ button.fo-l:hover,button.fo-l:focus-visible{outline:none;box-shadow:0 0 0 2px va
 .pe-lbl a{font-size:11px;letter-spacing:.14em;text-decoration:none;color:var(--acento)}
 .pe-agenda-pc{display:none}
 @media (min-width:900px){.pe-agenda-cel{display:none}.pe-agenda-pc{display:block;margin-bottom:18px}.pe-agenda-pc>.pe-agora:first-child{margin-top:0}.fo-pega{visibility:hidden}}
+
+/* ----------------------------------------------------------- Cartão premium v2: destaques fortes */
+[data-modelo="5"] .kpi { border:1px solid #e2e8f0; padding:16px }
+[data-modelo="5"] .kpi b { font-family:Outfit,Inter,'NT Status','Noto Emoji',sans-serif; font-weight:700; font-size:32px }
+[data-modelo="5"] .kpis > .kpi:first-child { background:linear-gradient(135deg,#0B2A5B 0%,#1E3FAE 55%,#2563EB 100%); border:0; position:relative; overflow:hidden; box-shadow:0 12px 30px rgba(37,99,235,.35) }
+[data-modelo="5"] .kpis > .kpi:first-child::after { content:""; position:absolute; right:-34px; top:-34px; width:120px; height:120px; border-radius:50%; background:rgba(224,161,0,.35) }
+[data-modelo="5"] .kpis > .kpi:first-child b, [data-modelo="5"] .kpis > .kpi:first-child span { color:#fff; position:relative }
+[data-modelo="5"] .item { border-left-width:6px; background:#fff; box-shadow:0 4px 14px rgba(11,42,91,.06) }
+[data-modelo="5"] .bloco h2, [data-modelo="5"] .pe h3 { color:#0B2A5B; font-family:Outfit,Inter,'NT Status','Noto Emoji',sans-serif; font-weight:700 }
+[data-modelo="5"] button.primario { background:linear-gradient(135deg,#1E3FAE,#2563EB); box-shadow:0 6px 16px rgba(37,99,235,.35) }

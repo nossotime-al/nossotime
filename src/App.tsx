@@ -7,6 +7,7 @@ import { escutarAvisos, escutarConversas, escutarSecretarias, escutarSouGabinete
 import { alertar, ativos, suportado, ativarAlertas, vibrar } from './lib/alertas'
 import { assinatura, cartao, definirEsfera, nomeGoverno, ehNucleo, tituloChefe, type Item, type Membro, type Reuniao } from './lib/modelo'
 import { RelatorioSemanal, relatorioItens } from './telas/Relatorio'
+import { Complementos } from './telas/Complementos'
 import { Entrada } from './telas/Entrada'
 import { Painel, pendentesDeResposta } from './telas/Painel'
 import { Caixa } from './telas/Caixa'
@@ -138,6 +139,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   else if (rota === 'reuniao') tela = <ReuniaoTela key={arg} r={reunioes.find((r) => r.id === arg)} eu={eu} membros={membrosAtivos} online={online} adm={adm} ir={ir} />
   else if (rota === 'chat') tela = <Chat eu={eu} membros={membrosAtivos} online={online} com={arg ?? ''} ir={ir} />
   else if (rota === 'adm' && adm) tela = <Adm eu={eu} logoAtual={logo} />
+  else if (rota === 'complementos' && adm) tela = <Complementos ir={ir} />
   else if (rota === 'ajustes') tela = <Ajustes eu={eu} />
   else if (rota === 'prefeitura' && modoPrefeitura) tela = <Prefeitura orgaos={orgaos} trocar={trocar} />
   else if (rota === 'premium' && (veTudo || gabinete)) tela = <Painel eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} premium veTudo={veTudo} />
