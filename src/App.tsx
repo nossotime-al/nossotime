@@ -5,7 +5,7 @@ import { auth, INST, no, noInst, ORG, usarOrgao } from './lib/firebase'
 import { escolherOrgao, linkTimeOperacao, meusOrgaos, type OrgaoNT } from './lib/acesso'
 import { escutarAvisos, escutarConversas, escutarSecretarias, escutarSouGabinete, escutarItens, escutarMembros, escutarOnline, escutarReunioes, limparAvisosAntigos, marcarPresenca, type Aviso } from './lib/dados'
 import { alertar, ativos, suportado, ativarAlertas, vibrar } from './lib/alertas'
-import { cartao, ehNucleo, type Item, type Membro, type Reuniao } from './lib/modelo'
+import { assinatura, cartao, ehNucleo, type Item, type Membro, type Reuniao } from './lib/modelo'
 import { Entrada } from './telas/Entrada'
 import { Painel, pendentesDeResposta } from './telas/Painel'
 import { Caixa } from './telas/Caixa'
@@ -21,6 +21,7 @@ import logoPadrao from './assets/nosso-time.svg'
 import iconeNT from './assets/icone-nt.svg'
 import { aplicarMarcaDoCliente, nomeDaMarca } from './lib/marcaApp'
 import { registrarPush } from './lib/push'
+import { lerLateral } from './lib/lateral'
 import { GuiaIphone, precisaGuiaIphone } from './telas/GuiaIphone'
 import { AvisoVersao, BotaoAtualizar } from './telas/Atualizar'
 
@@ -111,6 +112,11 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
     return () => clearInterval(t)
   }, [vermelhos])
 
+  // menu na barra lateral no computador: 3 modelos aprovados (A padrão), escolha em Configurações
+  const [lateral, setLateral] = useState(lerLateral)
+  useEffect(() => { const f = () => setLateral(lerLateral()); addEventListener('nt-lateral', f); return () => removeEventListener('nt-lateral', f) }, [])
+  const [largo, setLargo] = useState(() => matchMedia('(min-width:900px)').matches)
+  useEffect(() => { const m = matchMedia('(min-width:900px)'); const f = () => setLargo(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f) }, [])
   const membrosAtivos = useMemo(() => membros.filter((m) => m.ativo), [membros])
   // botão do meio pisca com o número de itens novos para mim (ainda não iniciados)
   const novosParaMim = useMemo(() => itens.filter((i) => i.status === 'aberto' && !i.iniciado_em && i.criador !== eu.id && i.participantes?.[eu.id] && i.participantes[eu.id].aceito !== false).length, [itens, eu.id])
@@ -119,6 +125,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   let tela
   if (rota === 'caixa') tela = <Caixa itens={itens} filtro={arg ?? ''} ir={ir} veTudo={veTudo} />
   else if (rota === 'novo') tela = <NovoItem eu={eu} membros={membrosAtivos} online={online} ir={ir} secretarias={secs} />
+  else if (rota === 'item' && largo && lateral === 'B') tela = <div className="dividido"><Caixa itens={itens} filtro="abertos" ir={ir} veTudo={veTudo} /><div className="dividido-det"><ItemTela key={arg} item={itens.find((i) => i.id === arg)} eu={eu} membros={membros} online={online} veTudo={veTudo} adm={adm} ir={ir} /></div></div>
   else if (rota === 'item') tela = <ItemTela key={arg} item={itens.find((i) => i.id === arg)} eu={eu} membros={membros} online={online} veTudo={veTudo} adm={adm} ir={ir} />
   else if (rota === 'reunioes') tela = <Reunioes eu={eu} reunioes={reunioes} membros={membrosAtivos} online={online} ir={ir} />
   else if (rota === 'reuniao') tela = <ReuniaoTela key={arg} r={reunioes.find((r) => r.id === arg)} eu={eu} membros={membrosAtivos} online={online} adm={adm} ir={ir} />
@@ -137,7 +144,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   const reunioesPend = pendentesDeResposta(eu, reunioes).length
   if ((rota === 'telao' || rota === 'sala') && (veTudo || gabinete)) return <Sala key={rota} cheia={rota === 'telao'} itens={itens} membros={membros} marca={marca} nomeOrg={nomeOrg} gabinete={gabinete || Boolean(eu.dono)} />
   return (
-    <div className="app">
+    <div className="app" data-lateral={lateral}>
       <header className="topo">
         <a href="#painel" className="marca-topo">
           {logo ? <img src={logo} alt="" className="logo-inst" onError={() => setLogo('')} /> : <img src={iconeNT} alt="Nosso Time" className="logo-inst nt" />}
@@ -171,11 +178,17 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
       {toast && <button className={'toast' + (toast.urgente ? ' urg' : '')} onClick={() => { setToast(null); if (toast.item) ir('#item/' + toast.item); else if (toast.reuniao) ir('#reuniao/' + toast.reuniao) }}><b>{toast.titulo}</b><span>{toast.texto}</span></button>}
       <main className="conteudo">{tela}</main>
       <nav className="dock">
+        <a href="#painel" className="dock-marca so-lateral"><img src={logo || iconeNT} alt="" /><span><b>Nosso Time {marca}</b><small>{nomeOrg}</small></span></a>
         {aba('painel', '🏠', 'Painel')}
         {aba('caixa', '📋', 'Caixa')}
         <a href="#novo" className={'central' + (novosParaMim ? ' pisca-central' : '')} aria-label={nucleo ? 'Novo Comando' : 'Novo Chamado'}>{novosParaMim > 0 && <b className="contador-central" title="Novos para você">{novosParaMim}</b>}<i>＋</i><span>{nucleo ? 'Comando' : 'Chamado'}</span></a>
         {aba('reunioes', '📅', 'Reuniões', reunioesPend)}
         {aba('chat', '💬', 'Chat', chatsNovos)}
+        <span className="dock-base so-lateral">
+          {(veTudo || gabinete) && <a href="#sala"><i>📺</i>Sala de Comando</a>}
+          <a href="#ajustes" className={rota === 'ajustes' ? 'on' : ''}><i>⚙️</i>Configurações</a>
+          <span className="dock-eu"><b>{eu.nome}</b><small>{assinatura(eu)}{online.has(eu.id) ? ' · online' : ''}</small></span>
+        </span>
       </nav>
     </div>
   )

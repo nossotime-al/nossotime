@@ -9,6 +9,7 @@ import { Titulo, useAcao } from '../ui'
 import { carregarFontes } from '../lib/visual'
 import { BlocosAdm } from './PainelEstilo'
 import '../visual.css'
+import { guardarLateral, lerLateral, MODELOS_LATERAL } from '../lib/lateral'
 
 export const MODELOS = [
   { id: '4', nome: 'Noite · premium (padrão)', cores: ['#061630', '#4FB3F2', '#D9A637'] },
@@ -28,6 +29,7 @@ export function aplicarModelo(id = modeloAtual()) {
 
 export function Ajustes({ eu }: { eu: Membro }) {
   const [modelo, setModelo] = useState(modeloAtual())
+  const [lateral, setLateral] = useState(lerLateral)
   const [vib, setVib] = useState(prefs.vibrar)
   const [som, setSom] = useState(prefs.som)
   const [nome, setNome] = useState(eu.nome)
@@ -49,6 +51,17 @@ export function Ajustes({ eu }: { eu: Membro }) {
         </div>
       </section>
       {(eu.adm || eu.dono) && <BlocosAdm />}
+      <section className="bloco so-desktop-bloco">
+        <h2>Menu no computador</h2>
+        <p className="dica">Em tela maior que celular, o menu fica numa barra lateral. Escolha o modelo:</p>
+        <div className="modelos-lateral">
+          {MODELOS_LATERAL.map((m) => (
+            <button key={m.id} className={'modelo' + (lateral === m.id ? ' on' : '')} aria-pressed={lateral === m.id} onClick={() => { setLateral(m.id); guardarLateral(m.id) }}>
+              <b>{m.nome}</b><small>{m.desc}</small>
+            </button>
+          ))}
+        </div>
+      </section>
       <section className="bloco">
         <h2>Alertas no aparelho</h2>
         <p className="dica">{ativos() ? '✅ Alertas ativados neste aparelho.' : bloqueados() ? '⛔ Alertas bloqueados. Libere as notificações deste site nos ajustes do aparelho.' : suportado() ? 'Os alertas ainda não foram ativados.' : precisaGuiaIphone() ? 'No iPhone, os alertas precisam do app instalado na Tela de Início. Toque em Ativar Alertas para ver como.' : 'Este navegador não mostra alertas.'}</p>

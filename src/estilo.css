@@ -339,3 +339,52 @@ html, body { max-width:100%; overflow-x:hidden }
 .rel-numeros div { -webkit-print-color-adjust:exact; print-color-adjust:exact; background:#fff }
 .rel-folha footer { display:flex; align-items:center; gap:8px } .rel-folha footer img { height:14px }
 .rel-folha .rel-cab { display:none }
+/* Menu na barra lateral no computador (modelos A, B e C) */
+.so-lateral { display:none }
+.modelos-lateral { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:8px }
+.modelos-lateral .modelo { display:grid; gap:2px; text-align:left; min-height:60px; padding:10px 12px }
+.modelos-lateral .modelo small { color:var(--suave); font-weight:500 } .modelos-lateral .modelo.on { border-color:var(--primario); box-shadow:inset 0 0 0 2px var(--primario) }
+@media (max-width:899px) { .so-desktop-bloco { display:none } }
+@media (min-width:900px) {
+  .app[data-lateral] { padding-left:var(--lat-w) }
+  .app[data-lateral="A"] { --lat-w:232px } .app[data-lateral="B"] { --lat-w:88px } .app[data-lateral="C"] { --lat-w:244px }
+  .app[data-lateral] .topo { padding-left:16px }
+  .app[data-lateral] .topo .marca-topo { visibility:hidden }
+  .app[data-lateral] .dock, [data-modelo="3"] .app[data-lateral] .dock { position:fixed; top:0; bottom:0; left:0; right:auto; width:var(--lat-w); height:auto; max-width:none; margin:0; padding:14px 12px; border:0; border-radius:0; box-shadow:none; flex-direction:column; justify-content:flex-start; align-items:stretch; gap:4px; z-index:40; overflow-y:auto }
+  .app[data-lateral] .dock .so-lateral { display:flex }
+  .app[data-lateral] .dock a { width:auto; display:flex; align-items:center; gap:10px; padding:11px 12px; border-radius:12px; font-size:14px; font-weight:700; text-align:left }
+  .app[data-lateral] .dock a i { font-size:19px; margin:0; display:inline }
+  .app[data-lateral] .dock .contador { position:static; margin-left:auto }
+  .app[data-lateral] .dock .central { order:6; width:auto; height:auto; margin:10px 0 0; border:0; border-radius:12px; flex-direction:row; justify-content:center; gap:8px; padding:12px; box-shadow:none }
+  .app[data-lateral] .dock .central i { font-size:18px } .app[data-lateral] .dock .central span { font-size:14px }
+  .app[data-lateral] .dock .contador-central { position:static }
+  .dock-marca { gap:10px; align-items:center; padding:4px 6px 14px !important; margin-bottom:4px; background:none !important }
+  .dock-marca img { width:38px; height:38px; object-fit:contain; border-radius:10px; background:#fff; padding:3px; flex:none }
+  .dock-marca span { display:grid; line-height:1.2 } .dock-marca b { font-size:14px } .dock-marca small { font-size:11px; opacity:.75; font-weight:500 }
+  .dock-base { order:9; margin-top:auto; flex-direction:column; gap:4px; padding-top:10px }
+  .dock-eu { display:grid; padding:10px 12px; border-radius:12px; font-size:12px; line-height:1.3 } .dock-eu small { opacity:.75 }
+  /* A · barra azul com nomes */
+  .app[data-lateral="A"] .dock { background:#103656; color:#fff }
+  .app[data-lateral="A"] .dock a { color:#dbe7f5 } .app[data-lateral="A"] .dock a:hover { background:rgba(255,255,255,.08) }
+  .app[data-lateral="A"] .dock a.on { background:#f5a623; color:#103656 }
+  .app[data-lateral="A"] .dock .central { background:#fff; color:#103656 }
+  .app[data-lateral="A"] .dock-eu { background:rgba(255,255,255,.08); color:#fff }
+  /* B · trilho fino */
+  .app[data-lateral="B"] .dock { background:var(--cartao); border-right:1px solid var(--linha); padding:12px 8px; align-items:center }
+  .app[data-lateral="B"] .dock a { flex-direction:column; gap:2px; font-size:10.5px; padding:8px 4px; width:70px; text-align:center; justify-content:center; color:var(--texto) }
+  .app[data-lateral="B"] .dock a i { font-size:22px }
+  .app[data-lateral="B"] .dock a.on { background:color-mix(in srgb, var(--primario) 12%, transparent); box-shadow:inset 3px 0 0 var(--primario); color:var(--primario) }
+  .app[data-lateral="B"] .dock .contador { position:absolute; top:2px; right:6px }
+  .app[data-lateral="B"] .dock .central { width:52px; height:52px; border-radius:50%; padding:0; background:var(--primario); color:var(--primario-t) } .app[data-lateral="B"] .dock .central span { display:none }
+  .app[data-lateral="B"] .dock-marca span, .app[data-lateral="B"] .dock-eu { display:none }
+  .app[data-lateral="B"] .dock-marca { padding:2px 0 10px !important; width:auto !important }
+  .app[data-lateral="B"] .dividido { display:grid; grid-template-columns:minmax(300px,1fr) minmax(380px,1.15fr); gap:16px; align-items:start }
+  .app[data-lateral="B"] .dividido-det { position:sticky; top:12px; max-height:calc(100vh - 100px); overflow:auto; background:var(--cartao); border:1px solid var(--linha); border-radius:16px; padding:14px }
+  /* C · noite executiva */
+  .app[data-lateral="C"] .dock { background:linear-gradient(180deg,#0e1a33,#0b1220); border-right:1px solid #22304a; color:#e8eef7 }
+  .app[data-lateral="C"] .dock a { color:#b9c6da } .app[data-lateral="C"] .dock a:hover { background:#16233d }
+  .app[data-lateral="C"] .dock a.on { background:linear-gradient(135deg,#00c2ff,#7b5cff); color:#fff }
+  .app[data-lateral="C"] .dock .central { background:transparent; border:1px solid #38bdf8; color:#38bdf8 }
+  .app[data-lateral="C"] .dock-eu { background:#121c30; border:1px solid #22304a; color:#e8eef7 }
+  .app[data-lateral] .conteudo { padding-bottom:40px; max-width:1280px }
+}
