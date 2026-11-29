@@ -4,27 +4,27 @@
       "$orgao": {
         "config": {
           ".read": true,
-          ".write": "((auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true) && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('role').val() === 'adm_operacao')"
+          ".write": "(auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)"
         },
         "privado": {
           ".read": false,
           ".write": false
         },
         "usuarios": {
-          ".read": "((auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true) && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('role').val() === 'adm_operacao')",
+          ".read": "(((auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true) && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('role').val() === 'adm_operacao')) || (auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)",
           "$uid": {
             ".read": "auth != null && auth.uid === $uid",
-            ".write": "((auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true) && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('role').val() === 'adm_operacao') || (auth != null && !root.child('orgaos').child($orgao).child('usuarios').exists() && auth.uid === $uid && auth.token.email_verified === true && auth.token.email === root.child('orgaos').child($orgao).child('privado').child('dono_email').val() && newData.child('role').val() === 'adm_operacao') || (auth != null && auth.uid === $uid && !data.exists() && newData.child('convite').isString() && root.child('orgaos').child($orgao).child('convites').child(newData.child('convite').val()).child('usado').val() !== true && root.child('orgaos').child($orgao).child('convites').child(newData.child('convite').val()).child('revogado').val() !== true && root.child('orgaos').child($orgao).child('convites').child(newData.child('convite').val()).child('expira_em').val() > now && newData.child('role').val() === root.child('orgaos').child($orgao).child('convites').child(newData.child('convite').val()).child('role').val() && newData.child('ativo').val() === true && newData.parent().parent().child('convites').child(newData.child('convite').val() + '').child('usado_por').val() === auth.uid)",
+            ".write": "(((auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true) && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('role').val() === 'adm_operacao') || (auth != null && !root.child('orgaos').child($orgao).child('usuarios').exists() && auth.uid === $uid && auth.token.email_verified === true && auth.token.email === root.child('orgaos').child($orgao).child('privado').child('dono_email').val() && newData.child('role').val() === 'adm_operacao') || (auth != null && auth.uid === $uid && !data.exists() && newData.child('convite').isString() && root.child('orgaos').child($orgao).child('convites').child(newData.child('convite').val()).child('usado').val() !== true && root.child('orgaos').child($orgao).child('convites').child(newData.child('convite').val()).child('revogado').val() !== true && root.child('orgaos').child($orgao).child('convites').child(newData.child('convite').val()).child('expira_em').val() > now && newData.child('role').val() === root.child('orgaos').child($orgao).child('convites').child(newData.child('convite').val()).child('role').val() && newData.child('ativo').val() === true && newData.parent().parent().child('convites').child(newData.child('convite').val() + '').child('usado_por').val() === auth.uid)) || (auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)",
             "nome": {
               ".write": "auth != null && auth.uid === $uid && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true && newData.isString()"
             }
           }
         },
         "convites": {
-          ".read": "((auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true) && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('role').val() === 'adm_operacao')",
+          ".read": "(((auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true) && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('role').val() === 'adm_operacao')) || (auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)",
           "$hash": {
             ".read": true,
-            ".write": "((auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true) && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('role').val() === 'adm_operacao')",
+            ".write": "(((auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true) && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('role').val() === 'adm_operacao')) || (auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)",
             "usado": {
               ".write": "(auth != null && (data.parent().exists() && data.parent().child('usado').val() !== true && data.parent().child('revogado').val() !== true && data.parent().child('expira_em').val() > now) && newData.parent().parent().parent().child('usuarios').child(auth.uid).child('convite').val() === $hash) && newData.val() === true"
             },
@@ -38,13 +38,13 @@
         },
         "unidades": {
           ".read": "(auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true)",
-          ".write": "((auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true) && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('role').val() === 'adm_operacao')",
+          ".write": "(((auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true) && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('role').val() === 'adm_operacao')) || (auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)",
           ".indexOn": [
             "name"
           ]
         },
         "inspecoes": {
-          ".read": "(auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true)",
+          ".read": "((auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true)) || (auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)",
           "$id": {
             ".write": "((auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true) && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('role').val() === 'adm_operacao') || ((auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true) && ((!data.exists() && newData.child('owner').val() === auth.uid) || (data.child('status').val() === 'draft' && (!newData.exists() || newData.child('owner').val() === data.child('owner').val()))))"
           }
@@ -56,8 +56,46 @@
         "relatorios": {
           ".read": "(auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true)",
           ".write": "(auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true)"
+        },
+        "chamados": {
+          ".read": "(((auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true)) || (auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)) || (auth != null && root.child('instituicoes').child('prefeitura-maceio').child('orgaos').child($orgao).child('membros').child(auth.uid).child('ativo').val() === true && root.child('instituicoes').child('prefeitura-maceio').child('orgaos').child($orgao).child('membros').child(auth.uid).child('tipo').val() === 'secretario')",
+          ".indexOn": [
+            "status",
+            "unidade_id"
+          ],
+          "$id": {
+            ".write": "(!data.exists() && (auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true) && newData.child('aberto_por').val() === auth.uid && newData.child('status').val() === 'aberto') || (data.exists() && newData.exists() && (((auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true) && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('role').val() === 'adm_operacao') || ((auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true) && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('role').val() === 'operador_chamados' && (root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('escopo_tela').val() === 'chamados' || root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('escopo_tela').val() === 'ambos')))) || (!newData.exists() && ((auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true) && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('role').val() === 'adm_operacao'))",
+            ".validate": "newData.hasChildren(['chave', 'unidade_id', 'ambiente', 'categoria_problema', 'prioridade', 'status', 'prazo', 'aberto_por'])",
+            "status": {
+              ".validate": "(newData.val() === 'aberto' || newData.val() === 'andamento' || (newData.val() === 'resolvido' && newData.parent().child('relato').isString() && newData.parent().child('relato').val().length >= 10 && newData.parent().child('foto_depois').child('url').isString()) || (newData.val() === 'cancelado' && ((auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true) && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('role').val() === 'adm_operacao')))"
+            },
+            "prioridade": {
+              ".validate": "newData.val() === 'Urgente' || newData.val() === 'Regular' || newData.val() === 'Normal'"
+            },
+            "reincidencias": {
+              "$r": {
+                ".write": "(auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true) && !data.exists() && newData.child('uid').val() === auth.uid && root.child('orgaos').child($orgao).child('chamados').child($id).exists()"
+              }
+            }
+          }
+        },
+        "chamados_chave": {
+          ".read": "(auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true)",
+          "$k": {
+            ".write": "((auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true) && !data.exists() && newData.isString()) || (((auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true) && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('role').val() === 'adm_operacao') || ((auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true) && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('role').val() === 'operador_chamados' && (root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('escopo_tela').val() === 'chamados' || root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('escopo_tela').val() === 'ambos')))"
+          }
         }
       }
+    },
+    "usuarios_orgao": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || (auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true))",
+        ".write": "(auth != null && auth.uid === $uid && !data.exists() && newData.isString() && newData.parent().parent().child('orgaos').child(newData.val() + '').child('usuarios').child($uid).child('convite').isString()) || (auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)"
+      }
+    },
+    "timeadm": {
+      ".read": "(auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)",
+      ".write": "(auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)"
     }
   }
 }
