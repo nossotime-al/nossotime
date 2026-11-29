@@ -156,7 +156,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
               {(veTudo || gabinete) && <a href="#sala" className="menu-item so-desktop">📺 Sala de Comando</a>}
               {modoPrefeitura && <a href="#prefeitura" className="menu-item">🏛️ Prefeitura (todas as secretarias)</a>}
               {adm && <a href="#adm" className="menu-item">👑 ADM</a>}
-              {outraPlataforma && <a className="menu-item" href={outraPlataforma}>⇄ Ir para o Time Operação</a>}
+              {outraPlataforma && <a className="menu-item" href={outraPlataforma} target="_blank" rel="noopener">⇄ Ir para o Time Operação</a>}
               {orgaos.length > 1 && <>
                 <p className="menu-titulo">Trocar de órgão</p>
                 {orgaos.map((o) => <button key={o.inst + '/' + o.org} className={'menu-item' + (o.inst === INST && o.org === ORG ? ' ativo' : '')} onClick={() => { setMenuAberto(false); trocar(o) }}>{o.nome}</button>)}

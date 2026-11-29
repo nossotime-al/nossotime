@@ -192,7 +192,7 @@ export function escolherOrgao(l: OrgaoNT[]) {
 export async function linkTimeOperacao(uid: string): Promise<string> {
   const m = await get(ref(db, `usuarios_orgao/${uid}`)).catch(() => null)
   const orgao = (m?.val() as string) || ''
-  if (orgao) return `https://timeoperacao.site/?orgao=${orgao}`
+  if (orgao) return `https://timeoperacao.site/?orgao=${orgao}&de=nt`
   const u = await get(ref(db, `orgaos/${ORG}/usuarios/${uid}/ativo`)).catch(() => null)
-  return u?.val() === true ? `https://timeoperacao.site/?orgao=${ORG}` : ''
+  return u?.val() === true ? `https://timeoperacao.site/?orgao=${ORG}&de=nt` : ''
 }
