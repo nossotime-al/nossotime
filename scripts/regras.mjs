@@ -57,7 +57,7 @@ const nossoTime = {
             ativo: { '.validate': 'newData.isBoolean()' },
             // convite master (criado pelo dono no Time ADM) faz o 1º ADM do órgão
             adm: { '.validate': ou('newData.val() === data.val()', `newData.val() === false && !data.exists()`, dono,
-              e('!data.exists()', 'newData.val() === true', `${B}.child('convites').child(newData.parent().child('convite').val() + '').child('master').val() === true`)) },
+              e('!data.exists()', 'newData.val() === true', ou(`${B}.child('convites').child(newData.parent().child('convite').val() + '').child('master').val() === true`, `${B}.child('convites').child(newData.parent().child('convite').val() + '').child('adm').val() === true`))) },
             dono: { '.validate': ou('newData.val() === data.val()', e(dono, `$uid === auth.uid`)) },
           },
         },

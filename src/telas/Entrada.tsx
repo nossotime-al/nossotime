@@ -52,7 +52,7 @@ function TelaConvite({ aoMudar }: { aoMudar: () => void }) {
   return (
     <section className="cartao entrada"><Marca />
       <h2>Criar seu acesso</h2>
-      <p className="dica">Convite para <b>{nomeTipo(c!.tipo)}</b>. Use seu e-mail real: é por ele que você recupera a senha.</p>
+      <p className="dica">Convite para <b>{nomeTipo(c!.tipo)}{c!.master || c!.adm ? ' · ADM' : ''}</b>. Use seu e-mail real: é por ele que você recupera a senha.</p>
       <Mensagens />
       <form onSubmit={(e) => {
         e.preventDefault()

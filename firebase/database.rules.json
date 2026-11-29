@@ -143,7 +143,7 @@
                   ".validate": "newData.isBoolean()"
                 },
                 "adm": {
-                  ".validate": "((newData.val() === data.val()) || (newData.val() === false && !data.exists()) || ((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)) || (((!data.exists()) && (newData.val() === true) && (root.child('instituicoes').child($inst).child('orgaos').child($org).child('convites').child(newData.parent().child('convite').val() + '').child('master').val() === true))))"
+                  ".validate": "((newData.val() === data.val()) || (newData.val() === false && !data.exists()) || ((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)) || (((!data.exists()) && (newData.val() === true) && (((root.child('instituicoes').child($inst).child('orgaos').child($org).child('convites').child(newData.parent().child('convite').val() + '').child('master').val() === true) || (root.child('instituicoes').child($inst).child('orgaos').child($org).child('convites').child(newData.parent().child('convite').val() + '').child('adm').val() === true))))))"
                 },
                 "dono": {
                   ".validate": "((newData.val() === data.val()) || ((((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)) && ($uid === auth.uid))))"
