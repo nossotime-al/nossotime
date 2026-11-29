@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { cobrar, responderReuniao } from '../lib/dados'
-import { atrasado, cartao, fechado, nomeFormato, percentual, quando, type Item, type Membro, type Reuniao } from '../lib/modelo'
+import { atrasado, cartao, tituloChefe, fechado, nomeFormato, percentual, quando, type Item, type Membro, type Reuniao } from '../lib/modelo'
 import { Avatar, Barra, CartaoItem, Titulo, useAcao } from '../ui'
 import { InspecaoResumo } from './InspecaoResumo'
 import { TimeOperacao } from './TimeOperacao'
@@ -55,7 +55,7 @@ function Radar({ eu, itens, ir }: { eu: Membro; itens: Item[]; ir: (h: string) =
   if (!atr.length) return null
   return (
     <section className="bloco radar">
-      <h2>🎯 Radar do Secretário · atrasados</h2>
+      <h2>🎯 Radar do {tituloChefe(eu)} · atrasados</h2>
       <Mensagens />
       {atr.map((i) => (
         <div key={i.id} className="radar-linha">

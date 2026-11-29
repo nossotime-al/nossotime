@@ -13,11 +13,14 @@ export const ehNucleo = (t?: Tipo) => t === 'secretario' || t === 'gabinete' || 
 export type Membro = {
   id: string; nome: string; tipo: Tipo; setor_id?: string; setor_nome?: string
   adm?: boolean; dono?: boolean; ativo: boolean; criado_em?: number; convite?: string
+  /** Modo Prefeitura: chefe do Gabinete da prefeitura aparece como "Prefeito". */
+  prefeito?: boolean
 }
 
 /** Assinatura: "Secretário - Claydon", "Secretário - Orlando - Assessor", "Secretário - Benevaldo - Equipe de Gabinete". */
-export function assinatura(m: Pick<Membro, 'nome' | 'tipo' | 'setor_nome'>): string {
+export function assinatura(m: Pick<Membro, 'nome' | 'tipo' | 'setor_nome'> & { prefeito?: boolean }): string {
   const p = (m.nome || '').trim().split(/\s+/)[0] || m.nome
+  if (m.prefeito) return m.tipo === 'secretario' ? `Prefeito - ${p}` : m.tipo === 'assessoria' ? `Gabinete do Prefeito - ${p} - Assessor` : `Gabinete do Prefeito - ${p}`
   if (m.tipo === 'secretario') return `Secretário - ${p}`
   if (m.tipo === 'assessoria') return `Secretário - ${p} - Assessor`
   if (m.tipo === 'gabinete') return `Secretário - ${p} - Equipe de Gabinete`
@@ -146,3 +149,6 @@ export function numeros(itens: Item[], agora = Date.now()) {
     pct: base ? Math.round((noPrazo / base) * 100) : 100,
   }
 }
+
+/** Título do chefe: "Prefeito" no Modo Prefeitura, senão "Secretário". */
+export const tituloChefe = (m?: { prefeito?: boolean }) => (m?.prefeito ? 'Prefeito' : 'Secretário')
