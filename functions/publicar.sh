@@ -19,4 +19,21 @@ for f in opChamado:chamados opInspecao:inspecoes; do
     --trigger-event-filters=instance=timeoperacao-eb6d2-default-rtdb \
     --trigger-event-filters-path-pattern=ref="/orgaos/{org}/$no/{id}" --quiet
 done
+# robôs vigias de segurança (functions/vigias.js): nome:entrada:evento:caminho
+for f in \
+  vigiaUsuarioOp:vigiaUsuarioOp:written:/orgaos/{org}/usuarios/{uid} \
+  vigiaMembroNt:vigiaMembroNt:written:/instituicoes/{inst}/orgaos/{org}/membros/{uid} \
+  vigiaLixeiraOp:vigiaLixeira:created:/orgaos/{org}/lixeira/{id} \
+  vigiaLixeiraNt:vigiaLixeira:created:/instituicoes/{inst}/orgaos/{org}/lixeira/{id} \
+  vigiaApagadoChamado:vigiaApagado:deleted:/orgaos/{org}/chamados/{id} \
+  vigiaApagadoInspecao:vigiaApagado:deleted:/orgaos/{org}/inspecoes/{id} \
+  vigiaApagadoItem:vigiaApagado:deleted:/instituicoes/{inst}/orgaos/{org}/itens/{id}; do
+  IFS=: read nome entrada evento caminho <<< "$f"
+  gcloud functions deploy $nome --gen2 --region=us-central1 --runtime=nodejs22 \
+    --source=. --entry-point=$entrada --memory=256Mi --max-instances=3 \
+    --trigger-location=us-central1 \
+    --trigger-event-filters=type=google.firebase.database.ref.v1.$evento \
+    --trigger-event-filters=instance=timeoperacao-eb6d2-default-rtdb \
+    --trigger-event-filters-path-pattern=ref="$caminho" --quiet
+done
 echo PUBLICADO_OK

@@ -1,34 +1,42 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
-    // fotos e PDFs do Time Operação: só quem entrou no app; até 15 MB; só imagem ou PDF
-    match /orgaos/{orgao}/{allPaths=**} {
-      allow read: if request.auth != null;
-      allow write: if request.auth != null
-        && request.resource.size < 15 * 1024 * 1024
+    // o dono do sistema (Time ADM): o único que lista pastas inteiras e apaga arquivos
+    function dono() {
+      return request.auth != null && request.auth.token.email == 'bene.jr84@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+    function fotoOuPdf(limiteMb) {
+      return request.resource.size < limiteMb * 1024 * 1024
         && (request.resource.contentType.matches('image/.*') || request.resource.contentType == 'application/pdf');
+    }
+    // fotos e PDFs do Time Operação: só quem entrou no app abre um arquivo pelo endereço; até 15 MB; só imagem ou PDF.
+    // Ninguém (fora o dono) lista a pasta para descobrir arquivos de outros nem apaga evidência.
+    match /orgaos/{orgao}/{allPaths=**} {
+      allow get: if request.auth != null;
+      allow list: if dono();
+      allow create, update: if request.auth != null && fotoOuPdf(15);
+      allow delete: if dono();
     }
     // anexos e fotos do Nosso Time (Comandos, Chamados, Monitoramento e Obras): mesmas condições
     match /nossotime/{inst}/{org}/{pasta}/{allPaths=**} {
-      allow read: if request.auth != null && pasta != 'chats';
-      allow write: if request.auth != null && pasta != 'chats'
-        && request.resource.size < 15 * 1024 * 1024
-        && (request.resource.contentType.matches('image/.*') || request.resource.contentType == 'application/pdf');
+      allow get: if request.auth != null && pasta != 'chats';
+      allow list: if dono() && pasta != 'chats';
+      allow create, update: if request.auth != null && pasta != 'chats' && fotoOuPdf(15);
+      allow delete: if dono() && pasta != 'chats';
     }
     // chat privado: foto, PDF e áudio que só as duas pessoas da conversa ("uidA_uidB") leem
     match /nossotime/{inst}/{org}/chats/{par}/{arquivo} {
-      allow read: if request.auth != null && request.auth.uid in par.split('_');
-      allow write: if request.auth != null && request.auth.uid in par.split('_')
+      allow get: if request.auth != null && request.auth.uid in par.split('_');
+      allow create: if request.auth != null && request.auth.uid in par.split('_')
         && request.resource.size < 15 * 1024 * 1024
         && (request.resource.contentType.matches('image/.*') || request.resource.contentType.matches('audio/.*')
             || request.resource.contentType == 'application/pdf');
     }
-    // brasões dos clientes: só o dono sobe (Time ADM); qualquer um lê (aparece depois do login)
+    // brasões dos clientes: só o dono sobe (Time ADM); qualquer um lê (aparece antes do login)
     match /timeadm/logos/{arquivo} {
-      allow read: if true;
-      allow write: if request.auth != null && request.auth.token.email == 'bene.jr84@gmail.com'
-        && request.auth.token.email_verified == true
-        && request.resource.size < 2 * 1024 * 1024 && request.resource.contentType.matches('image/.*');
+      allow get: if true;
+      allow write: if dono() && request.resource.size < 2 * 1024 * 1024 && request.resource.contentType.matches('image/.*');
     }
   }
 }

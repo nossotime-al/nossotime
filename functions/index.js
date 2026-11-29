@@ -109,3 +109,6 @@ functions.cloudEvent('opInspecao', async (ev) => {
     ? { titulo: '🟢 Inspeção começou', texto: `${agora.inspector || ''} · ${escola}`, url: './', tag: 'insp-' + id }
     : { titulo: '📋 Inspeção concluída', texto: `${agora.inspector || ''} · ${escola}`, url: './#relatorios', tag: 'insp-ok-' + id })
 })
+
+// robôs vigias de segurança (registro e alertas)
+require('./vigias')

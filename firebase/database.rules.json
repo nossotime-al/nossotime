@@ -51,11 +51,11 @@
         },
         "pendencias": {
           ".read": "(auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true)",
-          ".write": "(auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true)"
+          ".write": "((auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true) && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('role').val() === 'adm_operacao')"
         },
         "relatorios": {
           ".read": "(auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true)",
-          ".write": "(auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true)"
+          ".write": "((auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true) && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('role').val() === 'adm_operacao')"
         },
         "chamados": {
           ".read": "(((auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true)) || (auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)) || (auth != null && root.child('instituicoes').child('prefeitura-maceio').child('orgaos').child($orgao).child('membros').child(auth.uid).child('ativo').val() === true && root.child('instituicoes').child('prefeitura-maceio').child('orgaos').child($orgao).child('membros').child(auth.uid).child('tipo').val() === 'secretario') || (auth != null && (root.child('instituicoes').child(root.child('orgaos').child($orgao).child('config').child('instituicao').val() + '').child('gabinete').child(auth.uid).val() === true || (root.child('instituicoes').child(root.child('orgaos').child($orgao).child('config').child('instituicao').val() + '').child('orgaos').child($orgao).child('membros').child(auth.uid).child('ativo').val() === true && root.child('instituicoes').child(root.child('orgaos').child($orgao).child('config').child('instituicao').val() + '').child('orgaos').child($orgao).child('membros').child(auth.uid).child('tipo').val() === 'secretario')))",
@@ -318,6 +318,14 @@
           ".validate": "newData.child('token').isString()"
         }
       }
+    },
+    "auditoria": {
+      ".read": "(auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)",
+      ".write": false
+    },
+    "seguranca": {
+      ".read": "(auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)",
+      ".write": false
     }
   }
 }

@@ -1,0 +1,144 @@
+/*
+ * Robôs vigias (segurança). Zero IA: regras fixas.
+ * Ficam olhando o banco e:
+ *  1. guardam um registro (auditoria/AAAA-MM) de toda ação sensível: ADM criado ou tirado, pessoa desativada ou apagada,
+ *     item mandado para a lixeira, chamado / inspeção / item apagado de vez;
+ *  2. avisam o dono no celular (e em seguranca/alertas) quando acontece algo suspeito:
+ *     ADM novo, ou a mesma pessoa apagando muita coisa em pouco tempo (exclusão em massa).
+ * Só o servidor grava nesses nós; só o dono lê (regras em scripts/regras.mjs).
+ * Publicação: functions/publicar.sh (Cloud Shell).
+ */
+const functions = require('@google-cloud/functions-framework')
+const admin = require('firebase-admin')
+
+const DONO = 'bene.jr84@gmail.com'
+const LIMITE_EXCLUSOES = 10 // por pessoa, na mesma hora
+const db = () => admin.database()
+
+const lerEvento = (ev) => {
+  let d = ev.data
+  if (Buffer.isBuffer(d)) d = d.toString()
+  if (typeof d === 'string') { try { d = JSON.parse(d) } catch { d = null } }
+  return d || {}
+}
+const caminhoDe = (ev) => String(ev.ref || ev.subject || '').replace(/^refs\//, '').replace(/^\//, '')
+// quem fez a ação (o Firebase manda junto no evento); "admin" = o próprio servidor
+const autorDe = (ev) => (ev.authtype === 'user' || ev.authtype === 'USER' ? String(ev.authid || '') : ev.authtype ? String(ev.authtype).toLowerCase() : '')
+const mesDe = (t) => new Date(t).toISOString().slice(0, 7)
+const horaDe = (t) => new Date(t).toISOString().slice(0, 13).replace(/[-T]/g, '')
+
+let donoUid = null
+async function uidDoDono() {
+  if (donoUid) return donoUid
+  try { donoUid = (await admin.auth().getUserByEmail(DONO)).uid } catch { donoUid = null }
+  return donoUid
+}
+
+async function nomeDe(uid) {
+  if (!uid) return 'desconhecido'
+  try { const u = await admin.auth().getUser(uid); return u.displayName || u.email || uid } catch { return uid }
+}
+
+async function registrar(tipo, caminho, autor, resumo) {
+  const em = Date.now()
+  await db().ref(`auditoria/${mesDe(em)}`).push({ em, tipo, caminho, autor: autor || '', resumo: resumo || '' })
+}
+
+async function alertar(titulo, texto, extra) {
+  const em = Date.now()
+  await db().ref('seguranca/alertas').push({ em, titulo, texto, ...(extra || {}) })
+  const uid = await uidDoDono()
+  if (!uid) return
+  const snap = await db().ref(`push_tokens/${uid}`).get()
+  const lista = Object.entries(snap.val() || {}).filter(([, t]) => t && t.token)
+  if (!lista.length) return
+  const r = await admin.messaging().sendEachForMulticast({
+    tokens: lista.map(([, t]) => t.token),
+    data: { titulo, texto, url: './', urgente: '1', tag: 'seg-' + em },
+    webpush: { headers: { Urgency: 'high', TTL: '86400' } },
+  })
+  await Promise.all(r.responses.map((x, i) => (!x.success && /not-registered|invalid-registration|invalid-argument/.test((x.error && x.error.code) || ''))
+    ? db().ref(`push_tokens/${uid}/${lista[i][0]}`).remove() : null))
+}
+
+// conta exclusões por pessoa e por hora; avisa uma vez quando passa do limite
+async function contarExclusao(autor, caminho) {
+  if (!autor || autor === 'admin') return
+  const k = `seguranca/contagem/${autor}/${horaDe(Date.now())}`
+  const r = await db().ref(k).transaction((n) => (Number(n) || 0) + 1)
+  if (r.committed && r.snapshot.val() === LIMITE_EXCLUSOES) {
+    const quem = await nomeDe(autor)
+    await registrar('exclusao_em_massa', caminho, autor, `${LIMITE_EXCLUSOES} exclusões na mesma hora`)
+    await alertar('🚨 Muitas exclusões', `${quem} apagou ${LIMITE_EXCLUSOES} coisas em menos de 1 hora (${caminho.split('/').slice(0, -1).join('/')}). Confira a lixeira.`, { autor, caminho })
+  }
+}
+
+/* Pessoa do Time Operação mudou: orgaos/{org}/usuarios/{uid} */
+functions.cloudEvent('vigiaUsuarioOp', async (ev) => {
+  const caminho = caminhoDe(ev)
+  const [, org, , uid] = caminho.split('/')
+  if (!org || !uid) return
+  const antes = lerEvento(ev).data || null
+  const agora = (await db().ref(caminho).get()).val()
+  const autor = autorDe(ev)
+  const nome = (agora && agora.nome) || (antes && antes.nome) || uid
+  const virouAdm = agora && agora.ativo === true && agora.role === 'adm_operacao' && !(antes && antes.role === 'adm_operacao' && antes.ativo === true)
+  if (virouAdm) {
+    await registrar('adm_novo', caminho, autor, `${nome} virou ADM do Time Operação (${org})`)
+    if (autor !== (await uidDoDono())) await alertar('🛡️ Novo ADM', `${nome} agora é ADM do Time Operação (${org}). Feito por: ${await nomeDe(autor)}.`, { autor, caminho })
+  } else if (antes && antes.role === 'adm_operacao' && (!agora || agora.role !== 'adm_operacao')) {
+    await registrar('adm_removido', caminho, autor, `${nome} deixou de ser ADM (${org})`)
+  }
+  if (!antes && agora) await registrar('pessoa_nova', caminho, autor, `${nome} entrou no Time Operação (${org}) como ${agora.role || '?'}`)
+  else if (antes && !agora) { await registrar('pessoa_apagada', caminho, autor, `${nome} foi apagado(a) do Time Operação (${org})`); await contarExclusao(autor, caminho) }
+  else if (antes && agora && antes.ativo === true && agora.ativo !== true) await registrar('pessoa_desativada', caminho, autor, `${nome} foi desativado(a) (${org})`)
+})
+
+/* Membro do Nosso Time mudou: instituicoes/{inst}/orgaos/{org}/membros/{uid} */
+functions.cloudEvent('vigiaMembroNt', async (ev) => {
+  const caminho = caminhoDe(ev)
+  const [, inst, , org, , uid] = caminho.split('/')
+  if (!inst || !org || !uid) return
+  const antes = lerEvento(ev).data || null
+  const agora = (await db().ref(caminho).get()).val()
+  const autor = autorDe(ev)
+  const nome = (agora && agora.nome) || (antes && antes.nome) || uid
+  const onde = `${inst} / ${org}`
+  if (agora && agora.adm === true && agora.ativo === true && !(antes && antes.adm === true && antes.ativo === true)) {
+    await registrar('adm_novo', caminho, autor, `${nome} virou ADM do Nosso Time (${onde})`)
+    if (autor !== (await uidDoDono())) await alertar('🛡️ Novo ADM', `${nome} agora é ADM do Nosso Time (${onde}). Feito por: ${await nomeDe(autor)}.`, { autor, caminho })
+  } else if (antes && antes.adm === true && (!agora || agora.adm !== true)) {
+    await registrar('adm_removido', caminho, autor, `${nome} deixou de ser ADM (${onde})`)
+  }
+  if (!antes && agora) await registrar('pessoa_nova', caminho, autor, `${nome} entrou no Nosso Time (${onde}) como ${agora.tipo || '?'}`)
+  else if (antes && !agora) { await registrar('pessoa_apagada', caminho, autor, `${nome} foi apagado(a) do Nosso Time (${onde})`); await contarExclusao(autor, caminho) }
+  else if (antes && agora && antes.ativo === true && agora.ativo !== true) await registrar('pessoa_desativada', caminho, autor, `${nome} foi desativado(a) (${onde})`)
+})
+
+/* Algo foi para a lixeira (Time Operação e Nosso Time) */
+functions.cloudEvent('vigiaLixeira', async (ev) => {
+  const caminho = caminhoDe(ev)
+  const item = lerEvento(ev).delta || {}
+  const autor = (item && item.excluido_por) || autorDe(ev)
+  const resumo = String((item && (item.titulo || item.nome || (item.dados && (item.dados.titulo || item.dados.unidade_nome)) || item.tipo)) || '').slice(0, 120)
+  await registrar('lixeira', caminho, autor, resumo)
+  await contarExclusao(autor, caminho)
+})
+
+/* Chamado, inspeção ou item apagado de vez (sem passar pela lixeira) */
+functions.cloudEvent('vigiaApagado', async (ev) => {
+  const caminho = caminhoDe(ev)
+  const p = caminho.split('/') // .../{org}/{chamados|inspecoes|itens}/{id}
+  const id = p[p.length - 1], no = p[p.length - 2]
+  const singular = { chamados: 'chamado', inspecoes: 'inspecao', itens: 'item' }[no] || no
+  // se foi para a lixeira, o vigiaLixeira já contou
+  if ((await db().ref(`${p.slice(0, -2).join('/')}/lixeira/${singular}_${id}`).get()).exists()) return
+  const antes = lerEvento(ev).data || {}
+  const autor = autorDe(ev)
+  const resumo = String(antes.titulo || antes.unidade_nome || antes.inspector || '').slice(0, 120)
+  await registrar('apagado', caminho, autor, resumo)
+  await contarExclusao(autor, caminho)
+})
+
+// exportado só para teste local
+module.exports = { autorDe, horaDe, mesDe }

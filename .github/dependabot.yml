@@ -1,0 +1,17 @@
+# Robô de dependências: toda semana confere se alguma biblioteca do app tem falha de segurança conhecida
+# e abre um pedido de atualização (PR) para revisar.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+    groups:
+      bibliotecas: { patterns: ['*'], update-types: [minor, patch] }
+  - package-ecosystem: npm
+    directory: /functions
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 3
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
