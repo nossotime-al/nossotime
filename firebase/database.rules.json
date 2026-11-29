@@ -367,6 +367,12 @@
     "seguranca": {
       ".read": "(auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)",
       ".write": false
+    },
+    "pins": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
     }
   }
 }
