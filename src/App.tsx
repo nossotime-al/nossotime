@@ -66,6 +66,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   const [toast, setToast] = useState<Aviso | null>(null)
   const [alertasOk, setAlertasOk] = useState(ativos())
   const [guiaIos, setGuiaIos] = useState(false)
+  const [menuAberto, setMenuAberto] = useState(false)
   const [chatsNovos, setChatsNovos] = useState(0)
   useEffect(() => escutarConversas(eu.id, (c) => setChatsNovos(c.filter((x) => !x.lida).length)), [eu.id])
   const veTudo = eu.tipo === 'secretario' || Boolean(eu.dono)
@@ -140,19 +141,27 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
           <span><b>Nosso Time {marca}</b><small>{nomeOrg}</small></span>
         </a>
         <div className="topo-acoes">
-          {outraPlataforma && <a className="btn mudar-plat" href={outraPlataforma} title="Mudar plataforma: ir para o Time Operação">⇄<span className="txt"> Operação</span></a>}
-          {orgaos.length > 1 && (
-            <select className="trocar-orgao" title="Trocar de órgão" value={INST + '/' + ORG} onChange={(e) => { const o = orgaos.find((x) => x.inst + '/' + x.org === e.target.value); if (o) trocar(o) }}>
-              {orgaos.map((o) => <option key={o.inst + '/' + o.org} value={o.inst + '/' + o.org}>⇄ {o.nome}</option>)}
-            </select>
-          )}
-          {!alertasOk && (suportado() || precisaGuiaIphone()) && <button className="sino" onClick={() => { if (precisaGuiaIphone()) { setGuiaIos(true); return } void ativarAlertas().then(() => setAlertasOk(true)).catch((e) => alert((e as Error).message)) }}>🔔<span className="txt"> Ativar alertas</span></button>}
-          {modoPrefeitura && <a href="#prefeitura" className="btn" title="Painel único das secretarias">🏛️<span className="so-desktop"> Prefeitura</span></a>}
           {(veTudo || gabinete) && <a href="#sala" className="so-desktop btn sala-btn">📺 Sala de Comando</a>}
-          {adm && <a href="#adm" className="btn adm-btn" title="ADM">👑<span className="so-desktop"> ADM</span></a>}
           <BotaoAtualizar className="btn quieto" />
-          <a href="#ajustes" className="btn quieto" title="Configurações">⚙️</a>
+          <button className="btn quieto menu-btn" aria-label="Menu" title="Menu" aria-expanded={menuAberto} onClick={() => setMenuAberto(!menuAberto)}>☰{!alertasOk && (suportado() || precisaGuiaIphone()) && <i className="ponto" />}</button>
         </div>
+        {menuAberto && (
+          <div className="menu-fundo" onClick={() => setMenuAberto(false)}>
+            <div className="menu-painel" role="menu" onClick={(e) => { e.stopPropagation(); if ((e.target as HTMLElement).closest('a')) setMenuAberto(false) }}>
+              <p className="menu-quem">👤 {eu.nome}</p>
+              {!alertasOk && (suportado() || precisaGuiaIphone()) && <button className="menu-item destaque" onClick={() => { setMenuAberto(false); if (precisaGuiaIphone()) { setGuiaIos(true); return } void ativarAlertas().then(() => setAlertasOk(true)).catch((e) => alert((e as Error).message)) }}>🔔 Ativar alertas</button>}
+              {(veTudo || gabinete) && <a href="#sala" className="menu-item so-desktop">📺 Sala de Comando</a>}
+              {modoPrefeitura && <a href="#prefeitura" className="menu-item">🏛️ Prefeitura (todas as secretarias)</a>}
+              {adm && <a href="#adm" className="menu-item">👑 ADM</a>}
+              {outraPlataforma && <a className="menu-item" href={outraPlataforma}>⇄ Ir para o Time Operação</a>}
+              {orgaos.length > 1 && <>
+                <p className="menu-titulo">Trocar de órgão</p>
+                {orgaos.map((o) => <button key={o.inst + '/' + o.org} className={'menu-item' + (o.inst === INST && o.org === ORG ? ' ativo' : '')} onClick={() => { setMenuAberto(false); trocar(o) }}>{o.nome}</button>)}
+              </>}
+              <a href="#ajustes" className="menu-item">⚙️ Configurações</a>
+            </div>
+          </div>
+        )}
       </header>
       <AvisoVersao />
       {guiaIos && <GuiaIphone nome={'Nosso Time ' + marca} fechar={() => setGuiaIos(false)} />}
