@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { cobrar, responderReuniao } from '../lib/dados'
 import { atrasado, cartao, fechado, nomeFormato, percentual, quando, type Item, type Membro, type Reuniao } from '../lib/modelo'
 import { Avatar, Barra, CartaoItem, Titulo, useAcao } from '../ui'
+import { InspecaoResumo } from './InspecaoResumo'
 import { TimeOperacao } from './TimeOperacao'
 
 type P = { eu: Membro; itens: Item[]; membros: Membro[]; online: Set<string>; reunioes: Reuniao[]; ir: (h: string) => void; premium?: boolean; veTudo: boolean }
@@ -107,6 +108,7 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
         <div>
           {veTudo && <Radar eu={eu} itens={itens} ir={ir} />}
           {veTudo && <TimeOperacao premium={premium} />}
+          {veTudo && <InspecaoResumo premium={premium} />}
           <section className="bloco">
             <h2>Comandos e Chamados</h2>
             {!abertos.length && <p className="dica">Nada em aberto. Toque no botão do meio para criar.</p>}

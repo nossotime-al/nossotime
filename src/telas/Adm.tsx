@@ -6,7 +6,7 @@ import {
 import { db, INST, noInst } from '../lib/firebase'
 import { apagarDeVez, escutarLixeira, marcarGabinete, restaurar, type NaLixeira } from '../lib/dados'
 import { get, ref } from 'firebase/database'
-import { assinatura, nomeTipo, quando, TIPOS, type Convite, type Membro, type Setor, type Tipo } from '../lib/modelo'
+import { ACESSOS_OP, assinatura, type AcessoOp, nomeTipo, quando, TIPOS, type Convite, type Membro, type Setor, type Tipo } from '../lib/modelo'
 import { Titulo, useAcao } from '../ui'
 
 /** ADM: convites de uso único, pessoas, setores. Ninguém vê senha: só "Redefinir senha" pelo Firebase. */
@@ -18,6 +18,7 @@ export function Adm({ eu, logoAtual }: { eu: Membro; logoAtual: string }) {
   const [tipo, setTipo] = useState<Tipo>('setor')
   const [setorConv, setSetorConv] = useState('')
   const [horas, setHoras] = useState<48 | 72>(48)
+  const [op, setOp] = useState<AcessoOp | ''>('')
   const [nome, setNome] = useState('')
   const [link, setLink] = useState('')
   const [novoSetor, setNovoSetor] = useState('')
@@ -49,8 +50,9 @@ export function Adm({ eu, logoAtual }: { eu: Membro; logoAtual: string }) {
         <label className="campo">Função<select value={tipo} onChange={(e) => setTipo(e.target.value as Tipo)}>{TIPOS.map((t) => <option key={t.t} value={t.t}>{t.nome}</option>)}</select></label>
         <label className="campo">Setor<select value={setorConv} onChange={(e) => setSetorConv(e.target.value)}>
           <option value="">A pessoa escolhe ou cria no cadastro</option>{setores.map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}</select></label>
+        <label className="campo">Terá acesso ao Time Operação?<select value={op} onChange={(e) => setOp(e.target.value as AcessoOp | '')}>{ACESSOS_OP.map((a) => <option key={a.v} value={a.v}>{a.t}</option>)}</select></label>
         <label className="campo">Validade<select value={horas} onChange={(e) => setHoras(Number(e.target.value) as 48 | 72)}><option value={48}>48 horas</option><option value={72}>72 horas</option></select></label>
-        <button className="primario" disabled={ocupado} onClick={() => void executar(async () => { setLink(await criarConvite(tipo, horas, nome.trim(), setorConv)); setNome(''); await carregar() })}>Gerar link de convite</button>
+        <button className="primario" disabled={ocupado} onClick={() => void executar(async () => { setLink(await criarConvite(tipo, horas, nome.trim(), setorConv, op)); setNome(''); await carregar() })}>Gerar link de convite</button>
         {link && (
           <div className="convite-pronto">
             <p><b>Link pronto.</b> Mande só para a pessoa convidada. Ele não aparece de novo depois que você sair desta tela.</p>
@@ -67,7 +69,7 @@ export function Adm({ eu, logoAtual }: { eu: Membro; logoAtual: string }) {
         <h2>Convites em aberto ({abertos.length})</h2>
         {!abertos.length && <p className="dica">Nenhum convite esperando uso.</p>}
         {abertos.map((c) => (
-          <div className="pessoa-linha" key={c.hash}><span><strong>{c.nome_sugerido || 'Convite'}</strong><small>{nomeTipo(c.tipo)} · vence {quando(c.expira_em)}</small></span>
+          <div className="pessoa-linha" key={c.hash}><span><strong>{c.nome_sugerido || 'Convite'}</strong><small>{nomeTipo(c.tipo)}{c.op ? ' · + Time Operação (' + (ACESSOS_OP.find((a) => a.v === c.op)?.t ?? '') + ')' : ''} · vence {quando(c.expira_em)}</small></span>
             <button className="mini perigo" disabled={ocupado} onClick={() => void executar(async () => { await revogarConvite(c.hash); await carregar(); setAviso('Convite revogado.') })}>Revogar</button></div>
         ))}
         {convites.length > abertos.length && <details><summary>Usados, vencidos ou revogados ({convites.length - abertos.length})</summary>
