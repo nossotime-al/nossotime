@@ -457,3 +457,41 @@ button, a, [role="button"], .pe-clic, .ck-clic, tr.clicavel, summary { touch-act
 button:active, a.btn:active, [role="button"]:active, .pe-clic:active, .ck-clic:active, tr.clicavel:active td { filter:brightness(1.12); transform:scale(.985) }
 :is(button, a, [role="button"], .pe-clic, .ck-clic):focus-visible { outline:3px solid #4FB3F2; outline-offset:2px }
 @media (prefers-reduced-motion:reduce) { button:active, [role="button"]:active, .pe-clic:active, .ck-clic:active { transform:none } }
+
+/* ---------------------------------------------------------------- 2 etapas (SMS): 3 modelos, A Cartão padrão */
+.e2 { text-align: center; }
+.e2 h2 { margin: 8px 0 6px; }
+.e2 p { line-height: 1.45; }
+.e2-icone { font-size: 42px; margin: 12px 0 2px; }
+.e2-caixas { position: relative; display: flex; gap: 8px; justify-content: center; margin: 16px 0; cursor: text; }
+.e2-caixas b { width: 44px; height: 54px; border-radius: 10px; border: 2px solid #c9d3e3; display: grid; place-items: center; font-size: 24px; color: #0B2A5B; background: #fff; }
+.e2-caixas b.on { border-color: #0B5BD3; box-shadow: 0 0 0 3px #0b5bd333; }
+.e2-campo { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; font-size: 16px; }
+.e2-botao { width: 100%; }
+.e2-link { background: none; border: 0; color: #0B5BD3; font-size: 13px; margin-top: 10px; display: block; width: 100%; padding: 8px; min-height: 40px; }
+.e2-link:disabled { color: #7d8aa3; }
+.e2-erro { margin: 4px 0 10px; }
+.e2-modelos { display: flex; gap: 6px; justify-content: center; margin-top: 14px; flex-wrap: wrap; }
+.e2-modelos button { font-size: 12px; padding: 6px 12px; border-radius: 99px; border: 1px solid #c9d3e3; background: transparent; color: inherit; min-height: 34px; }
+.e2-modelos button.on { background: #0B2A5B; color: #fff; border-color: #0B2A5B; }
+.e2-modelos-cfg { justify-content: flex-start; }
+.e2-b { background: #061630; color: #fff; border-radius: 20px; padding: 28px 20px; text-align: left; max-width: 420px; margin: 0 auto; }
+.e2-b p { color: #c5d2ea; }
+.e2-b .e2-caixas b { background: #0d2348; color: #fff; border-color: #24406f; }
+.e2-b .e2-caixas b.on { border-color: #D4A017; box-shadow: 0 0 0 3px #d4a01744; }
+.e2-teclado { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 18px; }
+.e2-teclado button { background: #0d2348; color: #fff; border: 0; border-radius: 14px; padding: 16px; font-size: 24px; font-weight: 600; min-height: 58px; }
+.e2-b .e2-link { color: #D4A017; }
+.e2-b .e2-modelos button { border-color: #24406f; }
+.e2-b .e2-modelos button.on { background: #D4A017; border-color: #D4A017; color: #061630; }
+.e2-c { background: #FBFAF7; color: #1d2433; border-radius: 20px; overflow: hidden; max-width: 420px; margin: 0 auto; text-align: left; }
+.e2-c header { background: #0B2A5B; color: #fff; padding: 26px 20px 18px; }
+.e2-passos { display: flex; gap: 8px; margin-top: 18px; font-size: 12px; }
+.e2-passos span { flex: 1; border-top: 4px solid #D4A017; padding-top: 6px; }
+.e2-corpo { padding: 22px 20px; }
+.e2-corpo h2 { font-family: Georgia, serif; font-size: 24px; color: #0B2A5B; }
+.e2-c .e2-botao { background: #0B2A5B; }
+.e2-c .e2-link { color: #0B2A5B; }
+.e2-rodape { display: flex; }
+.e2-corpo small { display: block; margin-top: 14px; border-top: 1px solid #e6e1d6; padding-top: 10px; color: #5b6b85; }
+#robo-2e { position: fixed; bottom: 0; right: 0; }

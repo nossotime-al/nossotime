@@ -3,6 +3,9 @@ import { aceitarConvite, ativarDono, carregarSetores, conviteValido, criarContaD
 import { DONO, problemaDaSenha } from '../lib/firebase'
 import { TIPOS, nomeTipo, type Convite, type Setor, type Tipo } from '../lib/modelo'
 import { useAcao } from '../ui'
+import { TelaCodigo } from './DuasEtapas'
+import { celularDoLogin, confirmarLogin, mandarCodigoLogin } from '../lib/duasEtapas'
+import type { MultiFactorResolver } from 'firebase/auth'
 import logo from '../assets/nosso-time.svg'
 import { marcaGuardada } from '../lib/marcaApp'
 
@@ -113,6 +116,7 @@ export function Entrada({ sessao, temPerfil, ativo, aoMudar }: { sessao: boolean
   const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
   const { ocupado, executar, setAviso, Mensagens } = useAcao()
+  const [resolvedor, setResolvedor] = useState<MultiFactorResolver | null>(null)
 
   if (tokenConvite && !sessao) return <TelaConvite aoMudar={aoMudar} />
   if (sessao && !temPerfil && ehDono()) return <TelaDono aoMudar={aoMudar} />
@@ -123,10 +127,15 @@ export function Entrada({ sessao, temPerfil, ativo, aoMudar }: { sessao: boolean
     <section className="cartao entrada"><Marca /><h2>Sem acesso</h2><p>Esta conta não tem acesso ao Nosso Time. A entrada é só por convite do ADM.</p><button onClick={() => void sair()}>Sair</button></section>
   )
 
+  if (resolvedor) return (
+    <TelaCodigo marca={<Marca />} destino={celularDoLogin(resolvedor)} enviar={() => mandarCodigoLogin(resolvedor)}
+      confirmar={async (vid, c) => { await confirmarLogin(resolvedor, vid, c); aoMudar() }} voltar={() => setResolvedor(null)} />
+  )
+
   function enviar(e: FormEvent) {
     e.preventDefault()
     void executar(async () => {
-      if (modo === 'login') { await entrar(email, senha); aoMudar() }
+      if (modo === 'login') { const r = await entrar(email, senha); if (r) setResolvedor(r); else aoMudar() }
       else if (modo === 'senha') { await redefinirSenha(email); setAviso('Se o e-mail tiver acesso, chega um link para criar uma nova senha. Veja também o spam.') }
       else { const p = problemaDaSenha(senha); if (p) throw new Error(p); await criarContaDoDono('', senha); aoMudar() }
     })

@@ -8,6 +8,7 @@ import { assinatura, type Membro } from '../lib/modelo'
 import { Titulo, useAcao } from '../ui'
 import { carregarFontes } from '../lib/visual'
 import { BlocosAdm } from './PainelEstilo'
+import { BlocoDuasEtapas } from './BlocoDuasEtapas'
 import '../visual.css'
 import { guardarLateral, lerLateral, MODELOS_LATERAL } from '../lib/lateral'
 
@@ -77,6 +78,7 @@ export function Ajustes({ eu }: { eu: Membro }) {
           {podeInstalar() ? <button className="primario" onClick={() => void instalar()}>📲 Instalar</button> : <p className="dica">{passosInstalacao()}</p>}
         </section>
       )}
+      <BlocoDuasEtapas />
       <section className="bloco">
         <h2>Meu nome</h2>
         <div className="linha-botoes"><input value={nome} onChange={(e) => setNome(e.target.value)} />
