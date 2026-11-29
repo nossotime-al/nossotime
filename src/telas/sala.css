@@ -127,3 +127,20 @@ a.ck-det-a:hover, a.ck-det-a:focus-visible { background:rgba(79,179,242,.14); bo
 .ck-pilula.quente { color:#ffd0d0; background:rgba(255,90,90,.14); border-color:rgba(255,90,90,.45) }
 .ck-ponto.p { width:12px; height:12px; flex:none }
 .ck-pilula.ck-clic:hover { background:rgba(79,179,242,.14) }
+
+/* telão com caneta/toque (29/11): resposta imediata ao toque, sem zoom nem seleção */
+.ck-caixa { touch-action:manipulation; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none }
+.ck-clic:active { filter:brightness(1.25); transform:scale(.985) }
+.ck-det, .ck-det * { user-select:text; -webkit-user-select:text }
+.ck-det-a, .ck-det-chat, .ck-det-t button, .ck-det-at a { touch-action:manipulation }
+.ck-det-a:active, .ck-det-chat:active, .ck-det-at a:active { transform:scale(.98) }
+.ck-pilula.morna { color:#f6dc9a; background:rgba(217,166,55,.12); border-color:rgba(217,166,55,.4) }
+.ck-meio { gap:12px } .ck-pilula { font-size:16px; padding:11px 18px; max-width:420px }
+.ck-top { gap:24px }
+.ck-marca { min-width:0; flex:0 1 auto }
+.ck-org small { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:430px }
+.ck-vivo { white-space:nowrap; letter-spacing:.2em }
+.ck-hora { flex:none } .ck-hora span { white-space:nowrap }
+.ck-meio { flex:1 1 auto; min-width:0; justify-content:flex-end }
+.ck-pilula { flex:0 1 auto; min-width:0 }
+.ck-pilula b.n { flex:none; overflow:visible }

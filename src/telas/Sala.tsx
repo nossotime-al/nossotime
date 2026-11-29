@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { onValue, ref } from 'firebase/database'
 import { escutarItensDe, escutarSecretarias } from '../lib/dados'
-import { db, no, ORG } from '../lib/firebase'
-import { atrasado, fechado, type Item, type Membro, type Reuniao } from '../lib/modelo'
+import { auth, db, no, ORG } from '../lib/firebase'
+import { atrasado, doChefe, fechado, type Item, type Membro, type Reuniao } from '../lib/modelo'
 import { definirNumeros } from './Atualizar'
 import logoEscuro from '../assets/nosso-time-escuro.svg'
 import './sala.css'
@@ -210,7 +210,13 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true }:
   }, [])
 
   const d = useMemo(() => {
-    const itensDe = (org: string) => (org === ORG ? itens : outros[org] ?? [])
+    // o que é do Chefe (comandos, monitoramentos e o que ele acompanha) fica separado dos chamados da equipe
+    const uid = auth.currentUser?.uid
+    const brutos = (org: string) => (org === ORG ? itens : outros[org] ?? [])
+    const itensDe = (org: string) => brutos(org).filter((i) => doChefe(i, uid))
+    const equipeAbertos = orgs.flatMap((o) => brutos(o).filter((i) => !doChefe(i, uid) && !fechado(i)).map((i) => ({ i, o })))
+    const equipeAtr = equipeAbertos.filter(({ i }) => atrasado(i, agora)).length
+    const equipeLin = ordenarLin(equipeAbertos.map(({ i, o }) => linItem(i, o, agora, prefeitura ? nomeDe(o) : '')))
     const todosItens = orgs.flatMap(itensDe)
     const todosCh = orgs.flatMap((o) => chs[o] ?? [])
     const todasVis = orgs.flatMap((o) => vis[o] ?? [])
@@ -307,7 +313,7 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true }:
     } else {
       const m = new Map<string, G>()
       const pega = (k: string) => { let g = m.get(k); if (!g) { g = novoG(k); m.set(k, g) } return g }
-      for (const i of itens) {
+      for (const i of itensDe(ORG)) {
         const vistos = new Set<string>()
         for (const pid of Object.keys(i.participantes ?? {})) {
           const p = membros.find((x) => x.id === pid); const k = p ? (p.tipo === 'setor' ? p.setor_nome || 'Setor' : 'Núcleo') : ''
@@ -353,7 +359,7 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true }:
     return {
       pct, atrasados: geral.atrasados, urgentes: geral.urgentes, taxaCh, taxaInsp, inspMes, totalUnid,
       inspHoje, inspSerie: inspDias(10), entregasMes, entregasSerie: porDia(entregas, 10), media, mediaDias,
-      abertosLin, urgLin, chResLin, inspHojeLin, unidLin, entregasMesLin, tempoLin, serieLin, abertos: geral.abertos,
+      equipeLin, equipeAtr, abertosLin, urgLin, chResLin, inspHojeLin, unidLin, entregasMesLin, tempoLin, serieLin, abertos: geral.abertos,
       serie, rotulos, totalSerie, mediaSerie, colunasGrafico, gargalos, maxGar, melhores, piores, evs: evs.slice(0, 4), fotos,
     }
   }, [agora, itens, membros, outros, chs, vis, unid, periodo, prefeitura, secs, orgs.join()])
@@ -405,6 +411,9 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true }:
             <div className="ck-vivo"><span className="ck-ponto" /><span className="ck-vivo-t">AO VIVO</span></div>
             <div className={'ck-pilula ck-clic' + (emReuniao.length ? ' quente' : '')} {...toque(() => ({ titulo: 'Em reunião agora', sub: emReuniao.length ? `${emReuniao.length} reunião${emReuniao.length > 1 ? 'ões' : ''} acontecendo` : '', linhas: emReuniao.map(linReuniao), vazio: 'Nenhuma reunião acontecendo agora.', atalhos: [{ t: 'Ver reuniões', ir: '#reunioes' }] }))}>
               {emReuniao.length ? <><span className="ck-ponto p" />{emReuniao.length} em reunião agora</> : 'Nenhuma reunião agora'}
+            </div>
+            <div className={'ck-pilula ck-clic' + (d.equipeAtr ? ' morna' : '')} {...toque(() => ({ titulo: '🛠 Chamados da equipe', sub: `${d.equipeLin.length} em aberto · ${d.equipeAtr} atrasado${d.equipeAtr === 1 ? '' : 's'} · separados das prioridades do ${quem}`, linhas: d.equipeLin, vazio: 'Nenhum chamado da equipe em aberto.', atalhos: caixaSe('abertos', 'Ver na caixa') }))}>
+              🛠 Equipe: <b className="n">{d.equipeLin.length}</b>{d.equipeAtr ? <> · {d.equipeAtr} atras.</> : null}
             </div>
             <div className="ck-pilula ck-clic" {...toque(() => ({ titulo: `Agenda do ${quem} · hoje`, sub: agendaHoje.length ? `${agendaHoje.length} compromisso${agendaHoje.length > 1 ? 's' : ''}` : '', linhas: agendaHoje.map((a) => a.lin), vazio: 'Nada mais marcado para hoje.', atalhos: [{ t: 'Ver a agenda completa', ir: '#reunioes' }] }))}>
               🗓️ {agendaHoje[0] ? <>Próximo: <b>{agendaHoje[0].lin.t}</b></> : 'Agenda livre hoje'}
