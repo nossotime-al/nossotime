@@ -73,6 +73,8 @@ export type Item = {
   iniciado_em?: number; iniciado_por?: string; iniciado_nome?: string
 }
 
+/** Painel do chefe: o que é DELE (comandos e monitoramentos que ele cria ou acompanha), separado dos chamados da equipe. */
+export const doChefe = (i: Item, uid?: string) => i.tipo === 'comando' || i.formato !== 'simples' || Boolean(uid && i.monitores?.[uid])
 export const fechado = (i: Item) => i.status === 'resolvido' || i.status === 'rejeitado' || i.status === 'cancelado'
 export const atrasado = (i: Item, agora = Date.now()) => !fechado(i) && i.prazo < agora
 export const nomeFormato = (i: Pick<Item, 'formato' | 'tipo'>) =>

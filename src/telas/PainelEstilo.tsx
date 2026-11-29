@@ -22,7 +22,9 @@ const primeiroNome = (n: string) => (n || '').trim().split(/\s+/)[0] || n
 
 type P = { eu: Membro; itens: Item[]; membros: Membro[]; online: Set<string>; reunioes: Reuniao[]; ir: (h: string) => void; veTudo: boolean; pendentes: number; titulo: string
   /** Convocações que pedem resposta: aparecem dentro de "Precisa de você", como no modelo aprovado. */
-  convocacoes?: React.ReactNode }
+  convocacoes?: React.ReactNode
+  /** chefe: "Precisa de você" só com os comandos e monitoramentos dele */
+  soMeus?: (i: Item) => boolean }
 
 /** Os itens que o topo já mostra em "Precisa de você" (a lista de baixo não repete). */
 export const destaquesDoTopo = (itens: Item[], agora = Date.now()) => contas(itens, agora).prioridades.slice(0, 3).map((i) => i.id)
@@ -78,13 +80,14 @@ function Prioridade({ i, n, agora }: { i: Item; n?: number; ir?: (h: string) => 
   )
 }
 
-export function TopoPainel({ eu, itens, membros, online, reunioes, ir, veTudo, pendentes, titulo, estilo, convocacoes }: P & { estilo: EstiloPainel }) {
+export function TopoPainel({ eu, itens, membros, online, reunioes, ir, veTudo, pendentes, titulo, estilo, convocacoes, soMeus }: P & { estilo: EstiloPainel }) {
   const agora = Date.now()
   const c = contas(itens, agora)
   const hora = Number(new Date(agora - FUSO).getUTCHours())
   const saud = hora < 12 ? 'Bom dia' : hora < 18 ? 'Boa tarde' : 'Boa noite'
   const nome = eu.tipo === 'setor' ? `${eu.setor_nome ?? ''} · ${primeiroNome(eu.nome)}` : primeiroNome(eu.nome)
   const dataTxt = new Date(agora).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio', weekday: 'long', day: 'numeric', month: 'long' })
+  if (soMeus) c.prioridades = c.prioridades.filter(soMeus)
   const precisa = pendentes + Math.min(3, c.prioridades.length)
   const on = membros.filter((m) => m.ativo && online.has(m.id) && m.id !== eu.id)
   const hoje = diaDe(agora)

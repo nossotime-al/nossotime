@@ -10,7 +10,7 @@ import { abrirFolha, FolhaDetalhe } from './Folha'
 import { modeloAtual } from './Ajustes'
 import { BotaoRelatorio, relatorioItens, relatorioReunioes } from './Relatorio'
 import { definirNumeros } from './Atualizar'
-import { numeros } from '../lib/modelo'
+import { doChefe, ehNucleo, numeros } from '../lib/modelo'
 
 type P = { eu: Membro; itens: Item[]; membros: Membro[]; online: Set<string>; reunioes: Reuniao[]; ir: (h: string) => void; premium?: boolean; veTudo: boolean }
 
@@ -94,8 +94,15 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
   const on = membros.filter((m) => m.ativo && online.has(m.id))
   const obras = itens.filter((i) => i.formato === 'obra' && !fechado(i))
   // nos estilos premium a lista não repete o que o topo já mostra (no celular, no máximo 4; o computador mostra mais)
-  const doTopo = estilo ? new Set(destaquesDoTopo(itens, agora)) : null
-  const fila = [...abertos].filter((i) => !doTopo?.has(i.id)).sort(ordenar)
+  // chefe (Secretário, Prefeito, Governador e seu núcleo): prioridades só com os comandos e monitoramentos dele;
+  // os chamados da equipe ficam num bloco à parte, nunca misturados
+  const chefe = ehNucleo(eu.tipo)
+  const ehMeu = (i: Item) => !chefe || doChefe(i, eu.id)
+  const itensChefe = chefe ? itens.filter(ehMeu) : itens
+  const doTopo = estilo ? new Set(destaquesDoTopo(itensChefe, agora)) : null
+  const meusAbertos = abertos.filter(ehMeu)
+  const fila = meusAbertos.filter((i) => !doTopo?.has(i.id)).sort(ordenar)
+  const daEquipe = chefe ? abertos.filter((i) => !ehMeu(i)).sort(ordenar) : []
   const hora = Number(new Date().toLocaleString('en-US', { timeZone: 'America/Maceio', hour: 'numeric', hour12: false }))
   const saud = hora < 12 ? 'Bom dia' : hora < 18 ? 'Boa tarde' : 'Boa noite'
   const setores = new Map<string, { abertos: number; atrasados: number; resolvidos: number }>()
@@ -117,7 +124,7 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
   ]), [atrasados.length, entregas7, n.pct, andamento.length])
 
   const topo = premium ? <div className="sala-cab"><Titulo sobre="SÓ NO COMPUTADOR" titulo="Sala de Comando" /><span className="linha-botoes"><a href="#sala" className="btn">📺 Cockpit</a><a href="#telao" className="btn primario">⛶ Tela cheia (telão)</a></span></div>
-    : estilo ? <TopoPainel eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} veTudo={veTudo} pendentes={pendentes.length} titulo={tituloChefe(eu)} estilo={estilo}
+    : estilo ? <TopoPainel eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} veTudo={veTudo} pendentes={pendentes.length} titulo={tituloChefe(eu)} estilo={estilo} soMeus={chefe ? ehMeu : undefined}
         convocacoes={pendentes.map((r) => <CartaoReuniao key={r.id} r={r} eu={eu} ir={ir} />)} />
     : <p className="ola">{saud},<b>{eu.nome ? (eu.tipo === 'setor' ? `${eu.setor_nome} - ${eu.nome.split(' ')[0]}` : eu.nome) : ''}</b></p>
   const kpis = (premium || !estilo) && <div className="kpis">
@@ -133,10 +140,18 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
   }} /></div>
   const lista = (
     <section className="bloco mesa-lista">
-      <h2>{estilo && fila.length < abertos.length ? 'Outros comandos e chamados' : 'Comandos e Chamados'} <small>{fila.length}</small></h2>
-      {!fila.length && <p className="dica">Nada em aberto. Toque no botão do meio para criar.</p>}
+      <h2>{chefe ? (estilo && fila.length < meusAbertos.length ? 'Outros comandos e monitoramentos' : 'Meus comandos e monitoramentos') : estilo && fila.length < abertos.length ? 'Outros comandos e chamados' : 'Comandos e Chamados'} <small>{fila.length}</small></h2>
+      {!fila.length && <p className="dica">{chefe ? 'Nenhum comando seu em aberto. Toque em ＋ Comando para criar.' : 'Nada em aberto. Toque no botão do meio para criar.'}</p>}
       <div className="mesa-rola">{fila.slice(0, premium ? 50 : 30).map((i) => <CartaoItem key={i.id} i={i} abrir={() => (premium ? ir('#item/' + i.id) : abrirFolha({ tipo: 'item', item: i }))} />)}</div>
-      {!premium && <div className="mesa-pe">{abertos.length > (estilo ? 4 : 12) && <button className="quieto" onClick={() => ir('#caixa/abertos')}>Ver todos ({abertos.length})</button>}{relatorio}</div>}
+      {!premium && <div className="mesa-pe">{(chefe ? meusAbertos : abertos).length > (estilo ? 4 : 12) && <button className="quieto" onClick={() => ir('#caixa/abertos')}>Ver todos ({(chefe ? meusAbertos : abertos).length})</button>}{relatorio}</div>}
+    </section>
+  )
+  const equipe = chefe && (
+    <section className="bloco mesa-lista mesa-equipe">
+      <h2>🛠️ Chamados da equipe <small>{daEquipe.length}{daEquipe.some((i) => atrasado(i, agora)) ? ` · ${daEquipe.filter((i) => atrasado(i, agora)).length} atrasados` : ''}</small></h2>
+      {!daEquipe.length && <p className="dica">Nenhum chamado da equipe em aberto.</p>}
+      <div className="mesa-rola">{daEquipe.slice(0, premium ? 50 : 30).map((i) => <CartaoItem key={i.id} i={i} abrir={() => (premium ? ir('#item/' + i.id) : abrirFolha({ tipo: 'item', item: i }))} />)}</div>
+      {daEquipe.length > (estilo ? 4 : 12) && <div className="mesa-pe"><button className="quieto" onClick={() => ir('#caixa/abertos')}>Ver todos ({daEquipe.length})</button></div>}
     </section>
   )
   const lado = <>
@@ -179,7 +194,7 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
       {topo}{kpis}{relatorio}
       {pendentes.map((r) => <CartaoReuniao key={r.id} r={r} eu={eu} ir={ir} />)}
       <MeusBlocos eu={eu} />
-      <div className="colunas"><div>{veTudo && <Radar eu={eu} itens={itens} ir={ir} />}{operacao}{lista}</div><div>{lado}</div></div>
+      <div className="colunas"><div>{veTudo && <Radar eu={eu} itens={itensChefe} ir={ir} />}{operacao}{lista}{equipe}</div><div>{lado}</div></div>
     </div>
   )
   /* "Mesa": no celular é uma coluna só; no computador vira 3 colunas que cabem na tela, sem rolar a página. */
@@ -187,11 +202,11 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
     <div className={'mesa' + (estilo ? ' mesa-' + estilo : ' mesa-classico')}>
       <div className="mesa-col mesa-resumo">
         {topo}{kpis}
-        {veTudo && !estilo && <Radar eu={eu} itens={itens} ir={ir} />}
+        {veTudo && !estilo && <Radar eu={eu} itens={itensChefe} ir={ir} />}
         <PedidosExternos eu={eu} ir={ir} />
         {!estilo && pendentes.map((r) => <CartaoReuniao key={r.id} r={r} eu={eu} ir={ir} />)}
       </div>
-      <div className="mesa-col mesa-meio">{lista}</div>
+      <div className={'mesa-col mesa-meio' + (equipe ? ' com-equipe' : '')}>{lista}{equipe}</div>
       <div className="mesa-col mesa-lado">{lado}{operacao}<MeusBlocos eu={eu} /></div>
       <FolhaDetalhe eu={eu} membros={membros} ir={ir} />
     </div>
