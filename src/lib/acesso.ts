@@ -4,7 +4,7 @@ import {
 } from 'firebase/auth'
 import { comTrava } from './trava'
 import { auth, caminho, db, DONO, INST, limpo, no, ORG, resumo, usarOrgao } from './firebase'
-import { chaveSetor, type AcessoOp, type Convite, type Membro, type Setor, type Tipo } from './modelo'
+import { chaveSetor, type Convite, type Membro, type ModulosOp, type Setor, type Tipo } from './modelo'
 
 /*
  * Entrada só por convite (Manual v17.2): o ADM gera um link de uso único, que vence em 48 ou 72 horas
@@ -17,7 +17,8 @@ const tokenAleatorio = () => {
 }
 export const linkDoConvite = (token: string) => `${location.origin}${location.pathname}?convite=${token}&inst=${INST}&org=${ORG}`
 
-export async function criarConvite(tipo: Tipo, horas: 48 | 72, nome_sugerido = '', setor_id = '', op: AcessoOp | '' = ''): Promise<string> {
+export async function criarConvite(tipo: Tipo, horas: 48 | 72, nome_sugerido = '', setor_id = '', mods: ModulosOp = {}): Promise<string> {
+  const op = mods.inspecao || mods.abrir || mods.resolver ? { inspecao: Boolean(mods.inspecao), abrir: Boolean(mods.abrir), resolver: Boolean(mods.resolver) } : null
   const u = auth.currentUser
   if (!u) throw new Error('Entre de novo.')
   const token = tokenAleatorio()
@@ -25,12 +26,12 @@ export async function criarConvite(tipo: Tipo, horas: 48 | 72, nome_sugerido = '
   const agora = Date.now()
   await set(no('convites', hash), limpo({
     tipo, setor_id: setor_id || undefined, nome_sugerido: nome_sugerido || undefined, criado_por: u.uid, criado_em: agora,
-    expira_em: agora + horas * 3600e3, usado: false, revogado: false, op: op || undefined,
+    expira_em: agora + horas * 3600e3, usado: false, revogado: false, op_modulos: op ?? undefined,
   }))
   // acesso ao Time Operação junto: o mesmo link libera lá também
   if (op) {
     await set(ref(db, `orgaos/${ORG}/convites/${hash}`), limpo({
-      role: op === 'chamados' ? 'operador_chamados' : 'inspetor', escopo_tela: op, criado_por: u.uid, criado_em: agora,
+      role: op.resolver ? 'operador_chamados' : 'inspetor', escopo_tela: op.inspecao && (op.abrir || op.resolver) ? 'ambos' : op.inspecao ? 'inspecao' : 'chamados', modulos: op, criado_por: u.uid, criado_em: agora,
       expira_em: agora + horas * 3600e3, usado: false, revogado: false, nome_sugerido: nome_sugerido || undefined, origem: 'nossotime',
     }))
   }
@@ -96,7 +97,7 @@ export async function aceitarConvite(token: string, nome: string, email: string,
     [caminho('convites', c!.hash, 'usado_em')]: serverTimestamp(),
   })
   await update(ref(db), mudancas)
-  if (c!.op) await liberarTimeOperacao(uid, nome.trim(), user.email ?? '', c!.hash)
+  if (c!.op || c!.op_modulos) await liberarTimeOperacao(uid, nome.trim(), user.email ?? '', c!.hash)
 }
 
 /** Convite com acesso ao Time Operação: cria o perfil de lá com o mesmo convite. */
@@ -104,9 +105,9 @@ async function liberarTimeOperacao(uid: string, nome: string, email: string, has
   try {
     const cv = await get(ref(db, `orgaos/${ORG}/convites/${hash}`))
     if (!cv.exists()) return
-    const x = cv.val() as { role: string; escopo_tela: string }
+    const x = cv.val() as { role: string; escopo_tela: string; modulos?: ModulosOp }
     await update(ref(db), {
-      [`orgaos/${ORG}/usuarios/${uid}`]: { nome, email, role: x.role, escopo_tela: x.escopo_tela, unidade_id: null, ativo: true, criado_em: serverTimestamp(), convite: hash },
+      [`orgaos/${ORG}/usuarios/${uid}`]: { nome, email, role: x.role, escopo_tela: x.escopo_tela, ...(x.modulos ? { modulos: x.modulos } : {}), unidade_id: null, ativo: true, criado_em: serverTimestamp(), convite: hash },
       [`usuarios_orgao/${uid}`]: ORG,
       [`orgaos/${ORG}/convites/${hash}/usado`]: true,
       [`orgaos/${ORG}/convites/${hash}/usado_por`]: uid,

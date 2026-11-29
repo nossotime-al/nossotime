@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { get } from 'firebase/database'
 import logoNT from '../assets/nosso-time.svg'
+import { auth, no, noInst } from '../lib/firebase'
 import { marcaGuardada } from '../lib/marcaApp'
 import { atrasado, fechado, quando, type Item, type Reuniao } from '../lib/modelo'
 
@@ -10,8 +12,10 @@ import { atrasado, fechado, quando, type Item, type Reuniao } from '../lib/model
  * Cada pessoa só vê no relatório o que já pode ver no app.
  */
 
-export type Secao = { titulo: string; colunas: string[]; linhas: (string | number)[][]; vazio?: string }
-export type DadosRelatorio = { titulo: string; sub?: string; numeros: { rotulo: string; valor: string | number; cor?: string }[]; secoes: Secao[] }
+/** barra = índice da coluna numérica que vira barra (gráfico dentro da tabela). */
+export type Secao = { titulo: string; colunas: string[]; linhas: (string | number)[][]; vazio?: string; barra?: number }
+export type Fatia = { rotulo: string; valor: number; cor: string }
+export type DadosRelatorio = { titulo: string; sub?: string; numeros: { rotulo: string; valor: string | number; cor?: string }[]; secoes: Secao[]; grafico?: { titulo: string; fatias: Fatia[] }; resumo?: string }
 export type Periodo = 7 | 30 | 90 | 0
 const PERIODOS: { p: Periodo; t: string }[] = [{ p: 7, t: '7 dias' }, { p: 30, t: '30 dias' }, { p: 90, t: '90 dias' }, { p: 0, t: 'Tudo' }]
 export const desdeDe = (p: Periodo) => (p ? Date.now() - p * 864e5 : 0)
@@ -31,7 +35,7 @@ export function textoWhatsApp(d: DadosRelatorio, p: Periodo) {
 }
 
 /** Botão + folha do relatório. `gerar` recebe a data inicial do período escolhido (0 = tudo). */
-export function BotaoRelatorio({ gerar, rotulo = '📄 Relatório', classe = '', semPeriodo }: { gerar: (desde: number) => DadosRelatorio; rotulo?: ReactNode; classe?: string; semPeriodo?: boolean }) {
+export function BotaoRelatorio({ gerar, rotulo = '📄 Gerar relatório', classe = '', semPeriodo }: { gerar: (desde: number) => DadosRelatorio; rotulo?: ReactNode; classe?: string; semPeriodo?: boolean }) {
   const [aberto, setAberto] = useState(false)
   return (
     <>
@@ -43,7 +47,14 @@ export function BotaoRelatorio({ gerar, rotulo = '📄 Relatório', classe = '',
 
 function FolhaRelatorio({ gerar, fechar, semPeriodo }: { gerar: (desde: number) => DadosRelatorio; fechar: () => void; semPeriodo?: boolean }) {
   const [p, setP] = useState<Periodo>(semPeriodo ? 0 : 30)
+  const [cli, setCli] = useState<{ logo: string; org: string }>({ logo: '', org: '' })
+  useEffect(() => {
+    void Promise.all([get(noInst('config', 'logo_url')).catch(() => null), get(no('config', 'nome')).catch(() => null)])
+      .then(([l, o]) => setCli({ logo: (l?.val() as string) || '', org: (o?.val() as string) || '' }))
+  }, [])
   const d = gerar(desdeDe(p))
+  const quemGerou = auth.currentUser?.displayName || auth.currentUser?.email || ''
+  const totalG = d.grafico ? d.grafico.fatias.reduce((n, f) => n + f.valor, 0) : 0
   useEffect(() => {
     document.body.classList.add('com-relatorio')
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') fechar() }
@@ -61,23 +72,35 @@ function FolhaRelatorio({ gerar, fechar, semPeriodo }: { gerar: (desde: number) 
       </div>
       {!semPeriodo && <div className="filtros rel-periodo">{PERIODOS.map((x) => <button key={x.p} className={'pilula' + (x.p === p ? ' on' : '')} onClick={() => setP(x.p)}>{x.t}</button>)}</div>}
       <article className="rel-folha">
-        <header className="rel-cab">
-          <img src={logoNT} alt="Nosso Time" />
-          <div><b>{marcaGuardada() || 'Nosso Time'}</b><small>{nomePeriodo(p)} · gerado em {quando(Date.now())}</small></div>
+        <header className="rel-capa">
+          <div className="rel-marcas"><img src={logoNT} alt="Nosso Time" className="rel-nt" />{cli.logo && <img src={cli.logo} alt="Logo" className="rel-cli" />}</div>
+          <p className="rel-org">{[marcaGuardada() && `Nosso Time ${marcaGuardada()}`, cli.org].filter(Boolean).join(' · ') || 'Nosso Time'}</p>
+          <h1>{d.titulo}</h1>
+          {d.sub && <p className="rel-sub">{d.sub}</p>}
+          <p className="rel-meta">📅 {nomePeriodo(p)} · 🕒 gerado em {quando(Date.now())}{quemGerou ? ` · 👤 ${quemGerou}` : ''}</p>
         </header>
-        <h1>{d.titulo}</h1>
-        {d.sub && <p className="rel-sub">{d.sub}</p>}
+        {d.resumo && <p className="rel-resumo">{d.resumo}</p>}
         {d.numeros.length > 0 && <div className="rel-numeros">{d.numeros.map((n) => <div key={n.rotulo} className={n.cor ?? ''}><b>{n.valor}</b><span>{n.rotulo}</span></div>)}</div>}
-        {d.secoes.map((s) => (
-          <section key={s.titulo}>
-            <h2>{s.titulo} <small>{s.linhas.length}</small></h2>
-            {s.linhas.length ? (
-              <table><thead><tr>{s.colunas.map((c) => <th key={c}>{c}</th>)}</tr></thead>
-                <tbody>{s.linhas.map((l, i) => <tr key={i}>{l.map((x, j) => <td key={j}>{x}</td>)}</tr>)}</tbody></table>
-            ) : <p className="dica">{s.vazio ?? 'Nada neste período.'}</p>}
+        {d.grafico && totalG > 0 && (
+          <section className="rel-grafico">
+            <h2>{d.grafico.titulo}</h2>
+            <div className="rel-pilha">{d.grafico.fatias.filter((f) => f.valor).map((f) => <span key={f.rotulo} style={{ width: `${(f.valor / totalG) * 100}%`, background: f.cor }} title={`${f.rotulo}: ${f.valor}`} />)}</div>
+            <div className="rel-legenda">{d.grafico.fatias.map((f) => <span key={f.rotulo}><i style={{ background: f.cor }} />{f.rotulo}: <b>{f.valor}</b> ({Math.round((f.valor / totalG) * 100)}%)</span>)}</div>
           </section>
-        ))}
-        <footer>Nosso Time · relatório gerado pelo app, sem edição manual.</footer>
+        )}
+        {d.secoes.map((s) => {
+          const max = s.barra != null ? Math.max(1, ...s.linhas.map((l) => Number(l[s.barra!]) || 0)) : 1
+          return (
+            <section key={s.titulo}>
+              <h2>{s.titulo} <small>{s.linhas.length}</small></h2>
+              {s.linhas.length ? (
+                <table><thead><tr>{s.colunas.map((c) => <th key={c}>{c}</th>)}</tr></thead>
+                  <tbody>{s.linhas.map((l, i) => <tr key={i}>{l.map((x, j) => <td key={j}>{j === s.barra ? <span className="rel-barra"><i style={{ width: `${((Number(x) || 0) / max) * 100}%` }} /><b>{x}</b></span> : x}</td>)}</tr>)}</tbody></table>
+              ) : <p className="dica">{s.vazio ?? 'Nada neste período.'}</p>}
+            </section>
+          )
+        })}
+        <footer><img src={logoNT} alt="" /> Relatório gerado pelo Nosso Time a partir dos registros do app, sem edição manual · {quando(Date.now())}</footer>
       </article>
     </div>,
     document.body,
@@ -109,6 +132,13 @@ export function relatorioItens(itens: Item[], desde: number, titulo = 'Comandos 
   const col = ['Assunto', 'Tipo', 'Situação', 'Prazo', 'Com quem', 'Criado em']
   return {
     titulo, sub,
+    resumo: `No período há ${doPeriodo.length} comando(s)/chamado(s): ${abertos.length} em aberto, ${atras.length} atrasado(s) e ${resolvidos.length} resolvido(s).${atras.length ? ` Atenção: ${atras.length} passou(aram) do prazo.` : ' Nenhum atraso.'}`,
+    grafico: { titulo: '📊 Situação no período', fatias: [
+      { rotulo: 'Atrasados', valor: atras.length, cor: '#dc2626' },
+      { rotulo: 'Em dia', valor: abertos.length - atras.length, cor: '#2563eb' },
+      { rotulo: 'Resolvidos', valor: resolvidos.length, cor: '#16a34a' },
+      { rotulo: 'Rejeitados/cancelados', valor: doPeriodo.filter((i) => i.status === 'rejeitado' || i.status === 'cancelado').length, cor: '#94a3b8' },
+    ] },
     numeros: [
       { rotulo: 'No período', valor: doPeriodo.length },
       { rotulo: 'Em aberto', valor: abertos.length, cor: 'azul' },
@@ -118,7 +148,7 @@ export function relatorioItens(itens: Item[], desde: number, titulo = 'Comandos 
     ],
     secoes: [
       { titulo: '⏰ Atrasados', colunas: col, linhas: atras.sort((a, b) => a.prazo - b.prazo).map(linha), vazio: 'Nenhum atrasado. 👏' },
-      { titulo: '👥 Por pessoa', colunas: ['Pessoa', 'Abertos', 'Atrasados', 'Resolvidos'], linhas: pessoas.map(([n, x]) => [n, x.a, x.t, x.r]) },
+      { titulo: '👥 Por pessoa', colunas: ['Pessoa', 'Abertos', 'Atrasados', 'Resolvidos'], linhas: pessoas.map(([n, x]) => [n, x.a, x.t, x.r]), barra: 1 },
       { titulo: '📋 Em aberto', colunas: col, linhas: abertos.filter((i) => !atrasado(i)).sort((a, b) => a.prazo - b.prazo).map(linha) },
       { titulo: '✅ Resolvidos', colunas: ['Assunto', 'Resolvido por', 'Em', 'Como'], linhas: resolvidos.map((i) => [i.titulo, i.fechamento?.nome ?? '-', dia(i.fechamento?.em), (i.fechamento?.texto ?? '').slice(0, 120)]) },
     ],

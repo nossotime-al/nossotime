@@ -6,7 +6,7 @@ import {
 import { db, INST, noInst } from '../lib/firebase'
 import { apagarDeVez, escutarLixeira, marcarGabinete, restaurar, type NaLixeira } from '../lib/dados'
 import { get, ref } from 'firebase/database'
-import { ACESSOS_OP, assinatura, type AcessoOp, nomeTipo, quando, TIPOS, type Convite, type Membro, type Setor, type Tipo } from '../lib/modelo'
+import { ACESSOS_OP, assinatura, MODULOS_OP, nomeModulosOp, type ModulosOp, nomeTipo, quando, TIPOS, type Convite, type Membro, type Setor, type Tipo } from '../lib/modelo'
 import { Titulo, useAcao } from '../ui'
 
 /** ADM: convites de uso único, pessoas, setores. Ninguém vê senha: só "Redefinir senha" pelo Firebase. */
@@ -19,7 +19,7 @@ export function Adm({ eu, logoAtual }: { eu: Membro; logoAtual: string }) {
   const [tipo, setTipo] = useState<Tipo>('setor')
   const [setorConv, setSetorConv] = useState('')
   const [horas, setHoras] = useState<48 | 72>(48)
-  const [op, setOp] = useState<AcessoOp | ''>('')
+  const [op, setOp] = useState<ModulosOp>({})
   const [nome, setNome] = useState('')
   const [link, setLink] = useState('')
   const [novoSetor, setNovoSetor] = useState('')
@@ -51,7 +51,8 @@ export function Adm({ eu, logoAtual }: { eu: Membro; logoAtual: string }) {
         <label className="campo">Função<select value={tipo} onChange={(e) => setTipo(e.target.value as Tipo)}>{TIPOS.map((t) => <option key={t.t} value={t.t}>{t.nome}</option>)}</select></label>
         <label className="campo">Setor<select value={setorConv} onChange={(e) => setSetorConv(e.target.value)}>
           <option value="">A pessoa escolhe ou cria no cadastro</option>{setores.map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}</select></label>
-        <label className="campo">Terá acesso ao Time Operação?<select value={op} onChange={(e) => setOp(e.target.value as AcessoOp | '')}>{ACESSOS_OP.map((a) => <option key={a.v} value={a.v}>{a.t}</option>)}</select></label>
+        <p className="rot">Terá acesso ao Time Operação? (marque o que a pessoa vai usar, pode ser mais de um)</p>
+        <div className="filtros modulos-op">{MODULOS_OP.map((x) => <button key={x.m} type="button" aria-pressed={Boolean(op[x.m])} className={'pilula' + (op[x.m] ? ' on' : '')} onClick={() => setOp({ ...op, [x.m]: !op[x.m] })}>{op[x.m] ? '☑️' : '⬜'} {x.ic} {x.t}</button>)}</div>
         <label className="campo">Validade<select value={horas} onChange={(e) => setHoras(Number(e.target.value) as 48 | 72)}><option value={48}>48 horas</option><option value={72}>72 horas</option></select></label>
         <button className="primario" disabled={ocupado} onClick={() => void executar(async () => { setLink(await criarConvite(tipo, horas, nome.trim(), setorConv, op)); setNome(''); await carregar() })}>Gerar link de convite</button>
         {link && (
@@ -70,7 +71,7 @@ export function Adm({ eu, logoAtual }: { eu: Membro; logoAtual: string }) {
         <h2>Convites em aberto ({abertos.length})</h2>
         {!abertos.length && <p className="dica">Nenhum convite esperando uso.</p>}
         {abertos.map((c) => (
-          <div className="pessoa-linha" key={c.hash}><span><strong>{c.nome_sugerido || 'Convite'}</strong><small>{nomeTipo(c.tipo)}{c.op ? ' · + Time Operação (' + (ACESSOS_OP.find((a) => a.v === c.op)?.t ?? '') + ')' : ''} · vence {quando(c.expira_em)}</small></span>
+          <div className="pessoa-linha" key={c.hash}><span><strong>{c.nome_sugerido || 'Convite'}</strong><small>{nomeTipo(c.tipo)}{c.op_modulos ? ' · + Time Operação (' + nomeModulosOp(c.op_modulos) + ')' : c.op ? ' · + Time Operação (' + (ACESSOS_OP.find((a) => a.v === c.op)?.t ?? '') + ')' : ''} · vence {quando(c.expira_em)}</small></span>
             <button className="mini perigo" disabled={ocupado} onClick={() => void executar(async () => { await revogarConvite(c.hash); await carregar(); setAviso('Convite revogado.') })}>Revogar</button></div>
         ))}
         {convites.length > abertos.length && <details><summary>Usados, vencidos ou revogados ({convites.length - abertos.length})</summary>
@@ -122,13 +123,6 @@ export function Adm({ eu, logoAtual }: { eu: Membro; logoAtual: string }) {
         {!lixeira.length && <p className="dica">Lixeira vazia.</p>}
       </section>
 
-      {eu.dono && (
-        <section className="bloco">
-          <h2>Logo da instituição</h2>
-          <p className="dica">A logo da prefeitura é cadastrada só no Time ADM (timeadm.site). Ela vale para todas as secretarias e vira o ícone do app depois do login.</p>
-          <a className="btn" href="https://timeadm.site/" target="_blank" rel="noreferrer">Abrir o Time ADM</a>
-        </section>
-      )}
     </>
   )
 }

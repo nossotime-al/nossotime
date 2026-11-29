@@ -47,10 +47,10 @@ export function TimeOperacao({ premium }: { premium?: boolean }) {
       {melhores.length > 0 && (<><h3>Escolas com mais resolvidos</h3>
         <table className="tabela"><thead><tr><th>Escola</th><th>Resolvidos</th></tr></thead>
           <tbody>{melhores.map(([n, v]) => <tr key={n}><td>{n}</td><td>{v.r}</td></tr>)}</tbody></table></>)}
-      <BotaoRelatorio classe="largo" rotulo="📄 Relatório dos chamados" semPeriodo gerar={() => ({
+      <BotaoRelatorio semPeriodo gerar={() => ({
         titulo: 'Chamados das escolas', sub: 'Time Operação',
         numeros: [{ rotulo: 'Abertos', valor: abertos.length, cor: 'azul' }, { rotulo: 'Atrasados', valor: abertos.filter((c) => c.prazo < agora).length, cor: 'vermelho' }, { rotulo: 'Resolvidos', valor: resolvidos.length, cor: 'verde' }, { rotulo: 'No prazo', valor: resolvidos.length ? Math.round((noPrazo / resolvidos.length) * 100) + '%' : '-' }],
-        secoes: [{ titulo: 'Por escola', colunas: ['Escola', 'Abertos', 'Atrasados', 'Resolvidos'], linhas: lista.sort(([, a], [, b]) => b.at - a.at || b.a - a.a).map(([n, v]) => [n, v.a, v.at, v.r]) }],
+        secoes: [{ titulo: 'Por escola', colunas: ['Escola', 'Abertos', 'Atrasados', 'Resolvidos'], linhas: lista.sort(([, a], [, b]) => b.at - a.at || b.a - a.a).map(([n, v]) => [n, v.a, v.at, v.r]), barra: 1 }],
       })} />
       <a className="quieto largo" href="https://timeoperacao.site/#chamados" target="_blank" rel="noopener noreferrer">Abrir o Time Operação ↗</a>
     </section>

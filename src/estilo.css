@@ -313,3 +313,29 @@ html, body { max-width:100%; overflow-x:hidden }
   .rel-folha { max-width:none; border-radius:0; padding:0 }
   .rel-folha tr, .rel-numeros div { break-inside:avoid }
 }
+/* Botão de relatório discreto: os dados é que aparecem */
+.botao-relatorio { min-height:34px !important; padding:4px 12px; font-size:13px; font-weight:600; border-radius:999px; background:transparent; color:var(--suave); border:1px solid var(--linha) }
+.botao-relatorio:hover { color:var(--texto); border-color:var(--suave) }
+.rel-canto { display:flex; justify-content:flex-end; margin:4px 0 8px }
+.bloco > .botao-relatorio { margin:6px 0 }
+.modulos-op { flex-wrap:wrap }
+/* PDF caprichado: capa, resumo, gráfico e barras */
+.rel-capa { background:linear-gradient(135deg,#0b2545,#103656 60%,#1d4e89); color:#fff; border-radius:12px; padding:18px 18px 16px; margin:-4px -2px 14px; -webkit-print-color-adjust:exact; print-color-adjust:exact }
+.rel-marcas { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px }
+.rel-nt { height:30px; background:#fff; border-radius:8px; padding:4px 8px } .rel-cli { height:46px; max-width:120px; object-fit:contain; background:#fff; border-radius:8px; padding:3px }
+.rel-org { margin:0; font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:#f5c451; font-weight:800 }
+.rel-capa h1 { color:#fff !important; font-size:26px !important; margin:4px 0 2px !important }
+.rel-capa .rel-sub { color:#d6e2f0 !important; margin:0 0 6px }
+.rel-meta { margin:0; font-size:12px; color:#c3d3e6 }
+.rel-resumo { background:#f1f5f9; border-left:4px solid #f5a623; border-radius:8px; padding:10px 12px; margin:0 0 10px; color:#0f172a }
+.rel-grafico { margin:6px 0 4px }
+.rel-pilha { display:flex; height:22px; border-radius:999px; overflow:hidden; background:#e2e8f0; -webkit-print-color-adjust:exact; print-color-adjust:exact }
+.rel-pilha span { height:100% }
+.rel-legenda { display:flex; flex-wrap:wrap; gap:6px 14px; margin-top:8px; font-size:12px; color:#334155 }
+.rel-legenda i { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:5px; vertical-align:middle; -webkit-print-color-adjust:exact; print-color-adjust:exact }
+.rel-barra { display:flex; align-items:center; gap:6px; min-width:70px } .rel-barra i { display:block; height:8px; min-width:2px; border-radius:6px; background:#1d4e89; -webkit-print-color-adjust:exact; print-color-adjust:exact } .rel-barra b { font-weight:700 }
+.rel-folha thead th { background:#103656 !important; color:#fff !important; -webkit-print-color-adjust:exact; print-color-adjust:exact }
+.rel-folha tbody tr:nth-child(even) td { background:#f8fafc; -webkit-print-color-adjust:exact; print-color-adjust:exact }
+.rel-numeros div { -webkit-print-color-adjust:exact; print-color-adjust:exact; background:#fff }
+.rel-folha footer { display:flex; align-items:center; gap:8px } .rel-folha footer img { height:14px }
+.rel-folha .rel-cab { display:none }

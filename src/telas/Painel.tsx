@@ -123,11 +123,11 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
         <button className="kpi verde" onClick={() => ir('#chat')}><span>Online agora</span><b>{on.length}</b></button>
         <button className="kpi ouro" onClick={() => ir('#reunioes')}><span>Reuniões ativas</span><b>{ativas.length}</b></button>
       </div>}
-      <BotaoRelatorio classe="largo" rotulo="📄 Gerar relatório geral" gerar={(d) => {
+      <div className="rel-canto"><BotaoRelatorio gerar={(d) => {
         const r = relatorioItens(itens, d, premium ? 'Relatório da Sala de Comando' : 'Relatório geral', `${tituloChefe(eu)}${eu.nome ? ' · ' + eu.nome : ''}`)
         const rr = relatorioReunioes(reunioes, d)
         return { ...r, numeros: [...r.numeros, { rotulo: 'Reuniões', valor: rr.numeros[0].valor }], secoes: [...r.secoes, ...rr.secoes] }
-      }} />
+      }} /></div>
       {!premium && <PedidosExternos eu={eu} ir={ir} />}
       {pendentes.map((r) => <CartaoReuniao key={r.id} r={r} eu={eu} ir={ir} />)}
       <MeusBlocos eu={eu} />

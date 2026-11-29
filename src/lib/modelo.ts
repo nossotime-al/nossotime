@@ -109,7 +109,14 @@ export type Convite = {
   usado: boolean; revogado: boolean; usado_por?: string; usado_em?: number; master?: boolean; adm?: boolean
   /** Acesso junto ao Time Operação (timeoperacao.site). */
   op?: AcessoOp
+  /** Módulos do Time Operação liberados junto (Inspeção, Abrir chamado, Resolver). */
+  op_modulos?: ModulosOp
 }
+export type ModulosOp = { inspecao?: boolean; abrir?: boolean; resolver?: boolean }
+export const MODULOS_OP: { m: keyof ModulosOp; ic: string; t: string }[] = [
+  { m: 'inspecao', ic: '📝', t: 'Inspeção' }, { m: 'abrir', ic: '🛠️', t: 'Abrir chamado' }, { m: 'resolver', ic: '✅', t: 'Resolver chamados' },
+]
+export const nomeModulosOp = (x?: ModulosOp) => MODULOS_OP.filter((y) => x?.[y.m]).map((y) => y.t).join(' + ')
 export type AcessoOp = 'chamados' | 'inspecao' | 'ambos'
 export const ACESSOS_OP: { v: AcessoOp | ''; t: string }[] = [
   { v: '', t: 'Não' }, { v: 'chamados', t: 'Só Chamados' }, { v: 'inspecao', t: 'Só Inspeção' }, { v: 'ambos', t: 'Ambos (Chamados e Inspeção)' },

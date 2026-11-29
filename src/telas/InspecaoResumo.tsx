@@ -58,11 +58,11 @@ export function InspecaoResumo({ premium }: { premium?: boolean }) {
         <table className="tabela"><thead><tr><th>Escola</th><th>Ambiente</th><th>Problema</th></tr></thead>
           <tbody>{pessimos.slice(0, premium ? 30 : 8).map((p, i) => <tr key={i}><td>{p.escola}</td><td>{p.amb}</td><td>{p.cat || '—'}</td></tr>)}</tbody></table>
         {pessimos.length > (premium ? 30 : 8) && <p className="dica">E mais {pessimos.length - (premium ? 30 : 8)} no Time Operação.</p>}</>)}
-      <BotaoRelatorio classe="largo" rotulo="📄 Relatório da inspeção" semPeriodo gerar={() => ({
+      <BotaoRelatorio semPeriodo gerar={() => ({
         titulo: 'Inspeção das escolas', sub: 'Pela última visita de cada escola',
         numeros: [{ rotulo: 'Escolas inspecionadas', valor: ultima.size, cor: 'azul' }, { rotulo: 'Visitas concluídas', valor: feitas.length, cor: 'verde' }, { rotulo: 'Ambientes péssimos', valor: totalPess, cor: 'vermelho' }, { rotulo: 'Em andamento', valor: vs.filter((v) => v.status === 'draft').length, cor: 'ouro' }],
         secoes: [
-          { titulo: 'Ranking (pior primeiro)', colunas: ['Escola', 'Última visita', 'Péssimos', 'Índice'], linhas: ranking.map(({ v, pess, pontos }) => [nome(v.unit_id), dataBR(v.inspected_on), pess, pontos]) },
+          { titulo: 'Ranking (pior primeiro)', colunas: ['Escola', 'Última visita', 'Péssimos', 'Índice'], linhas: ranking.map(({ v, pess, pontos }) => [nome(v.unit_id), dataBR(v.inspected_on), pess, pontos]), barra: 3 },
           { titulo: 'Ambientes péssimos', colunas: ['Escola', 'Ambiente', 'Problema', 'Visita'], linhas: pessimos.map((p) => [p.escola, p.amb, p.cat || '-', dataBR(p.em)]) },
         ],
       })} />
