@@ -100,9 +100,8 @@ export function Adm({ eu, logoAtual }: { eu: Membro; logoAtual: string }) {
       {eu.dono && (
         <section className="bloco">
           <h2>Logo da instituição</h2>
-          <p className="dica">Uma logo por prefeitura/instituição, igual para todas as secretarias. Vazio = logo do Nosso Time. A tela de entrada continua com a logo do Nosso Time.</p>
-          <div className="linha-botoes"><input value={logo} onChange={(e) => setLogo(e.target.value)} placeholder="https://…/brasao.png" />
-            <button disabled={ocupado} onClick={() => void executar(async () => { await set(noInst('config', 'logo_url'), logo.trim()); setAviso('Logo salva.') })}>Salvar</button></div>
+          <p className="dica">A logo da prefeitura é cadastrada só no Time ADM (timeadm.site). Ela vale para todas as secretarias e vira o ícone do app depois do login.</p>
+          <a className="btn" href="https://timeadm.site/" target="_blank" rel="noreferrer">Abrir o Time ADM</a>
         </section>
       )}
     </>

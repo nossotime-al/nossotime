@@ -16,6 +16,7 @@ import { Adm } from './telas/Adm'
 import { Ajustes } from './telas/Ajustes'
 import logoPadrao from './assets/nosso-time.svg'
 import iconeNT from './assets/icone-nt.svg'
+import { aplicarMarcaDoCliente } from './lib/marcaApp'
 
 const useHash = () => {
   const [h, setH] = useState(location.hash || '#painel')
@@ -62,6 +63,8 @@ function Logado({ eu }: { eu: Membro }) {
   useEffect(() => marcarPresenca(eu.id, eu.nome), [eu.id, eu.nome])
   useEffect(() => onValue(noInst('config', 'logo_url'), (s) => setLogo((s.val() as string) || ''), () => undefined), [])
   useEffect(() => onValue(no('config', 'nome'), (s) => { if (s.val()) setNomeOrg(s.val() as string) }, () => undefined), [])
+  // ícone do app = brasão da prefeitura (só aqui, depois do login)
+  useEffect(() => { if (/^https?:/.test(logo)) aplicarMarcaDoCliente(logo, `Nosso Time - ${nomeOrg}`) }, [logo, nomeOrg])
   useEffect(() => { void limparAvisosAntigos(eu.id) }, [eu.id])
   useEffect(() => escutarAvisos(eu.id, (a) => {
     setToast(a)
