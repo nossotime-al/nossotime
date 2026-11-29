@@ -239,3 +239,8 @@ input[type=range] { width:100% }
 .guia-caixa ol { margin:8px 0 14px; padding-left:20px; display:grid; gap:8px }
 .guia-caixa button { width:100% }
 @media (min-width:700px) { .guia-fundo { align-items:center } }
+.btn-atualizar { min-width:40px; display:inline-flex; align-items:center; justify-content:center; cursor:pointer }
+.btn-atualizar .gira { display:inline-block; animation:gira-atualizar .8s linear infinite }
+@keyframes gira-atualizar { to { transform:rotate(360deg) } }
+.aviso-versao { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(86px + env(safe-area-inset-bottom)); z-index:999; background:#103656; color:#fff; border:0; border-radius:999px; padding:10px 18px; font:inherit; font-size:.95rem; box-shadow:0 6px 24px rgba(0,0,0,.3); cursor:pointer; max-width:calc(100% - 32px); white-space:nowrap }
+.aviso-versao b { color:#ffd27a }

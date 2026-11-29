@@ -22,6 +22,7 @@ import iconeNT from './assets/icone-nt.svg'
 import { aplicarMarcaDoCliente, nomeDaMarca } from './lib/marcaApp'
 import { registrarPush } from './lib/push'
 import { GuiaIphone, precisaGuiaIphone } from './telas/GuiaIphone'
+import { AvisoVersao, BotaoAtualizar } from './telas/Atualizar'
 
 const useHash = () => {
   const [h, setH] = useState(location.hash || '#painel')
@@ -50,7 +51,7 @@ export default function App() {
   }, [user, versao])
 
   if (user === undefined || (user && eu === undefined)) return <div className="carregando"><img src={logoPadrao} alt="Nosso Time" /></div>
-  if (!user || !eu || !eu.ativo) return <main className="publico"><Entrada sessao={Boolean(user)} temPerfil={Boolean(eu)} ativo={Boolean(eu?.ativo)} aoMudar={() => setVersao((v) => v + 1)} /></main>
+  if (!user || !eu || !eu.ativo) return <main className="publico"><AvisoVersao /><Entrada sessao={Boolean(user)} temPerfil={Boolean(eu)} ativo={Boolean(eu?.ativo)} aoMudar={() => setVersao((v) => v + 1)} /></main>
   return <Logado key={INST + '/' + ORG} eu={eu} orgaos={orgaos} trocar={(o) => { usarOrgao(o.inst, o.org); setVersao((v) => v + 1) }} />
 }
 
@@ -149,9 +150,11 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
           {modoPrefeitura && <a href="#prefeitura" className="btn" title="Painel único das secretarias">🏛️<span className="so-desktop"> Prefeitura</span></a>}
           {(veTudo || gabinete) && <a href="#sala" className="so-desktop btn sala-btn">📺 Sala de Comando</a>}
           {adm && <a href="#adm" className="btn adm-btn" title="ADM">👑<span className="so-desktop"> ADM</span></a>}
+          <BotaoAtualizar className="btn quieto" />
           <a href="#ajustes" className="btn quieto" title="Configurações">⚙️</a>
         </div>
       </header>
+      <AvisoVersao />
       {guiaIos && <GuiaIphone nome={'Nosso Time ' + marca} fechar={() => setGuiaIos(false)} />}
       {toast && <button className={'toast' + (toast.urgente ? ' urg' : '')} onClick={() => { setToast(null); if (toast.item) ir('#item/' + toast.item); else if (toast.reuniao) ir('#reuniao/' + toast.reuniao) }}><b>{toast.titulo}</b><span>{toast.texto}</span></button>}
       <main className="conteudo">{tela}</main>
