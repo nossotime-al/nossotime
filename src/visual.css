@@ -17,7 +17,7 @@
   --verm-f:#fff1ef; --verm-t:#7a1209; --amar-f:#fff8e6; --amar-t:#6b4a00; --dock:rgba(251,250,247,.96); --dock-t:#9aa3b0; --central:#0A2540;
   --primario:#0A2540; --primario-t:#fff; --campo:#fff;
 }
-[data-modelo="4"] body, [data-modelo="5"] body, [data-modelo="6"] body { font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif }
+[data-modelo="4"] body, [data-modelo="5"] body, [data-modelo="6"] body { font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,'NT Status','Noto Emoji',sans-serif }
 [data-modelo="4"] body { background:radial-gradient(600px 420px at 15% 0%,#16397a,transparent 60%),linear-gradient(170deg,#061630,#040c1c 70%) fixed }
 [data-modelo="4"] .topo { backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); border-bottom:1px solid var(--linha) }
 [data-modelo="4"] .dock { backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px) }
@@ -27,11 +27,11 @@
 [data-modelo="5"] .dock, [data-modelo="6"] .dock { border-top:0; box-shadow:0 -6px 24px rgba(10,37,64,.08) }
 [data-modelo="5"] .item, [data-modelo="6"] .item { border:0; border-left:5px solid var(--acento) }
 [data-modelo="5"] .item.urg, [data-modelo="6"] .item.urg { border-left-color:var(--alerta) }
-[data-modelo="6"] .titulo h1, [data-modelo="5"] .titulo h1, [data-modelo="4"] .titulo h1 { font-family:Outfit,sans-serif; font-weight:600 }
+[data-modelo="6"] .titulo h1, [data-modelo="5"] .titulo h1, [data-modelo="4"] .titulo h1 { font-family:Outfit,'NT Status','Noto Emoji',sans-serif; font-weight:600 }
 
 /* ----------------------------------------------------------- Painel premium */
 .pe { margin:0 0 6px }
-.pe b, .pe h1, .pe h3 { font-family:Outfit,Inter,sans-serif }
+.pe b, .pe h1, .pe h3 { font-family:Outfit,Inter,'NT Status','Noto Emoji',sans-serif }
 .pe .verm { color:var(--alerta) } .pe .verde { color:var(--ok) } .pe .az { color:var(--acento) }
 .pe-ola { margin:4px 2px 14px; font:300 26px/1.15 Outfit,sans-serif; color:var(--texto) } .pe-ola b { font-weight:600 }
 .pe-ola small { display:block; font:500 13px Inter,sans-serif; color:var(--suave); margin-top:4px }
@@ -110,7 +110,7 @@
 .pe-add small { display:block; font-weight:400; font-size:12px; opacity:.8; margin-top:4px }
 
 /* ----------------------------------------------------------- Tela de Atualizar */
-.at { position:fixed; inset:0; z-index:1000; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; color:#fff; padding:24px; font-family:Inter,system-ui,sans-serif; animation:at-entra .35s ease both }
+.at { position:fixed; inset:0; z-index:1000; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; color:#fff; padding:24px; font-family:Inter,system-ui,'NT Status','Noto Emoji',sans-serif; animation:at-entra .35s ease both }
 .at-navy { background:radial-gradient(420px 420px at 50% 42%,#16397a,transparent 70%),linear-gradient(170deg,#061630,#030914) }
 .at-ouro { background:radial-gradient(420px 380px at 50% 32%,rgba(217,166,55,.35),transparent 70%),linear-gradient(170deg,#0A2540,#05070d) }
 @keyframes at-entra { from { opacity:0 } }

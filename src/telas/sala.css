@@ -1,6 +1,6 @@
 /* Sala de Comando · Cockpit. Palco fixo 1920×1080, escalado para caber na tela. */
 .ck-caixa { position:fixed; inset:0; z-index:100; overflow:hidden; background:#030914 }
-.ck { position:absolute; left:50%; top:50%; width:1920px; height:1080px; transform-origin:center; font-family:Inter,system-ui,sans-serif; color:#E8EEF8;
+.ck { position:absolute; left:50%; top:50%; width:1920px; height:1080px; transform-origin:center; font-family:Inter,system-ui,'NT Status','Noto Emoji',sans-serif; color:#E8EEF8;
   background:radial-gradient(1200px 700px at 20% 10%,#14336b 0%,transparent 60%),radial-gradient(900px 600px at 90% 90%,#0e2a5a 0%,transparent 60%),linear-gradient(160deg,#061630,#040d1f 60%,#030914) }
 .ck:before { content:""; position:absolute; inset:0; pointer-events:none; background-image:linear-gradient(rgba(110,155,255,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(110,155,255,.04) 1px,transparent 1px); background-size:48px 48px }
 .ck * { box-sizing:border-box }
@@ -9,12 +9,12 @@
 .ck-top { position:absolute; left:56px; right:56px; top:36px; height:72px; display:flex; align-items:center; justify-content:space-between }
 .ck-marca { display:flex; align-items:center; gap:26px } .ck-marca img { height:46px }
 .ck-sep { width:1px; height:44px; background:rgba(168,184,208,.3) }
-.ck-org { font-family:Outfit,sans-serif; font-size:30px; font-weight:600; line-height:1 }
+.ck-org { font-family:Outfit,'NT Status','Noto Emoji',sans-serif; font-size:30px; font-weight:600; line-height:1 }
 .ck-org small { display:block; font-size:17px; font-weight:400; color:#A8B8D0; letter-spacing:.18em; text-transform:uppercase; margin-top:8px }
-.ck-vivo { display:flex; align-items:center; gap:14px; font-family:Outfit,sans-serif; letter-spacing:.3em; font-size:18px; color:#ff7b7b; font-weight:600 }
+.ck-vivo { display:flex; align-items:center; gap:14px; font-family:Outfit,'NT Status','Noto Emoji',sans-serif; letter-spacing:.3em; font-size:18px; color:#ff7b7b; font-weight:600 }
 .ck-ponto { width:14px; height:14px; border-radius:50%; background:#ff5a5a; box-shadow:0 0 0 6px rgba(255,90,90,.18),0 0 22px #ff5a5a; animation:ck-pulso 2s ease-in-out infinite }
 @keyframes ck-pulso { 50% { box-shadow:0 0 0 12px rgba(255,90,90,0),0 0 22px #ff5a5a } }
-.ck-hora { text-align:right; font-family:Outfit,sans-serif } .ck-hora b { font-size:54px; font-weight:300; letter-spacing:.02em } .ck-hora span { display:block; color:#A8B8D0; font-size:17px; margin-top:-4px } .ck-hora span:first-letter { text-transform:uppercase }
+.ck-hora { text-align:right; font-family:Outfit,'NT Status','Noto Emoji',sans-serif } .ck-hora b { font-size:54px; font-weight:300; letter-spacing:.02em } .ck-hora span { display:block; color:#A8B8D0; font-size:17px; margin-top:-4px } .ck-hora span:first-letter { text-transform:uppercase }
 .ck-vidro { position:absolute; background:linear-gradient(160deg,rgba(255,255,255,.075),rgba(255,255,255,.02)); border:1px solid rgba(160,190,255,.14); border-radius:28px; box-shadow:0 30px 80px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.08) }
 .ck-lbl { font-size:14px; letter-spacing:.22em; text-transform:uppercase; color:#8FA6CC; font-weight:600 }
 .ck-linha-t { display:flex; justify-content:space-between; align-items:flex-start }
@@ -24,7 +24,7 @@
 .ck-anel { position:relative; width:380px; height:380px; margin-top:22px } .ck-anel svg { width:100%; height:100% }
 .ck-arco { transition:stroke-dasharray 1.2s ease }
 .ck-anel-c { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center }
-.ck-anel-c b { font-family:Outfit,sans-serif; font-size:92px; font-weight:700; line-height:1; background:linear-gradient(180deg,#fff,#cfe0ff); -webkit-background-clip:text; background-clip:text; color:transparent }
+.ck-anel-c b { font-family:Outfit,'NT Status','Noto Emoji',sans-serif; font-size:92px; font-weight:700; line-height:1; background:linear-gradient(180deg,#fff,#cfe0ff); -webkit-background-clip:text; background-clip:text; color:transparent }
 .ck-anel-c b sup { font-size:36px; font-weight:500; vertical-align:top; margin-left:4px }
 .ck-anel-c span { color:#A8B8D0; font-size:17px; margin-top:2px }
 .ck-anel-c i { font-style:normal; margin-top:10px; font-size:13px; color:#4fe3a1; background:rgba(79,227,161,.12); padding:4px 10px; border-radius:99px; font-weight:600 }
@@ -35,12 +35,12 @@
 .ck-kpis { position:absolute; left:56px; top:720px; width:560px; display:grid; grid-template-columns:1fr 1fr 1fr; gap:18px }
 .ck-kpi { position:relative; height:150px; padding:22px }
 .ck-kpi small { color:#8FA6CC; font-size:14px }
-.ck-kpi b { display:block; font-family:Outfit,sans-serif; font-size:52px; font-weight:600; line-height:1; margin-top:14px }
+.ck-kpi b { display:block; font-family:Outfit,'NT Status','Noto Emoji',sans-serif; font-size:52px; font-weight:600; line-height:1; margin-top:14px }
 .ck-sp { position:absolute; left:22px; right:22px; bottom:14px; height:26px }
 .ck-linha { width:100%; height:100%; display:block; overflow:visible }
 /* gráfico */
 .ck-graf { left:648px; top:136px; width:740px; height:330px; padding:28px 32px }
-.ck-graf h3 { font-family:Outfit,sans-serif; font-size:28px; font-weight:500; margin-top:8px } .ck-graf h3 b { color:#4FB3F2; font-weight:700 }
+.ck-graf h3 { font-family:Outfit,'NT Status','Noto Emoji',sans-serif; font-size:28px; font-weight:500; margin-top:8px } .ck-graf h3 b { color:#4FB3F2; font-weight:700 }
 .ck-area { position:absolute; left:32px; right:32px; bottom:44px; height:170px }
 .ck-eixo { position:absolute; left:32px; right:32px; bottom:16px; display:flex; justify-content:space-between; font-size:13px; color:#6f86ad }
 .ck-abas { display:flex; gap:8px }
@@ -50,21 +50,21 @@
 .ck-gar { left:648px; top:490px; width:740px; height:380px; padding:28px 32px }
 .ck-gl { margin-top:22px; display:flex; flex-direction:column; gap:20px }
 .ck-g { display:grid; grid-template-columns:46px 1fr 150px; align-items:center; gap:16px }
-.ck-ic { width:46px; height:46px; border-radius:14px; display:flex; align-items:center; justify-content:center; font-family:Outfit,sans-serif; font-weight:700; font-size:16px }
+.ck-ic { width:46px; height:46px; border-radius:14px; display:flex; align-items:center; justify-content:center; font-family:Outfit,'NT Status','Noto Emoji',sans-serif; font-weight:700; font-size:16px }
 .ck-nm { font-size:21px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis } .ck-nm small { color:#8FA6CC; font-weight:400; font-size:15px; margin-left:8px }
 .ck-bar { height:8px; border-radius:9px; background:rgba(255,255,255,.07); margin-top:10px; overflow:hidden } .ck-bar i { display:block; height:100%; border-radius:9px; transition:width 1s ease }
-.ck-v { text-align:right; font-family:Outfit,sans-serif; font-size:30px; font-weight:600 } .ck-v small { display:block; font-size:13px; color:#8FA6CC; font-family:Inter,sans-serif; font-weight:500 }
-.ck-ok { margin-top:30px; text-align:center } .ck-ok b { display:block; font-family:Outfit,sans-serif; font-size:34px; font-weight:500; color:#4fe3a1 } .ck-ok span { color:#8FA6CC; font-size:17px }
+.ck-v { text-align:right; font-family:Outfit,'NT Status','Noto Emoji',sans-serif; font-size:30px; font-weight:600 } .ck-v small { display:block; font-size:13px; color:#8FA6CC; font-family:Inter,'NT Status','Noto Emoji',sans-serif; font-weight:500 }
+.ck-ok { margin-top:30px; text-align:center } .ck-ok b { display:block; font-family:Outfit,'NT Status','Noto Emoji',sans-serif; font-size:34px; font-weight:500; color:#4fe3a1 } .ck-ok span { color:#8FA6CC; font-size:17px }
 /* ranking */
 .ck-rank { left:1420px; top:136px; width:444px; height:452px; padding:26px 28px; overflow:hidden }
 .ck-sub { font-size:12px; letter-spacing:.2em; text-transform:uppercase; font-weight:700; margin:12px 0 2px }
 .ck-r { display:grid; grid-template-columns:22px 44px 1fr auto; gap:12px; align-items:center; padding:7px 0 }
-.ck-p { font-family:Outfit,sans-serif; font-size:20px; font-weight:700; color:#6f86ad }
+.ck-p { font-family:Outfit,'NT Status','Noto Emoji',sans-serif; font-size:20px; font-weight:700; color:#6f86ad }
 .ck-av { width:44px; height:44px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:15px; color:#061630; background:linear-gradient(135deg,#9cc3ff,#4FB3F2) }
 .ck-av.mal { background:linear-gradient(135deg,#ffb3a8,#ff6b6b) }
 .ck-r.um .ck-av { background:linear-gradient(135deg,#f3d27a,#D9A637); box-shadow:0 0 0 3px #061630,0 0 0 5px #D9A637,0 0 24px rgba(217,166,55,.6) } .ck-r.um .ck-p { color:#D9A637 }
 .ck-n { font-size:17px; font-weight:600; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis } .ck-n small { display:block; font-size:13px; color:#8FA6CC; font-weight:400; margin-top:2px }
-.ck-s { font-family:Outfit,sans-serif; font-size:26px; font-weight:600; text-align:right }
+.ck-s { font-family:Outfit,'NT Status','Noto Emoji',sans-serif; font-size:26px; font-weight:600; text-align:right }
 /* feed */
 .ck-feed { left:1420px; top:612px; width:444px; height:258px; padding:24px 28px; overflow:hidden }
 .ck-f { display:flex; gap:14px; align-items:flex-start; margin-top:14px }
@@ -72,7 +72,7 @@
 .ck-f p { font-size:16px; line-height:1.35; color:#d5def0; min-width:0 } .ck-f p span { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis } .ck-f p small { display:block; color:#6f86ad; font-size:13px }
 /* galeria */
 .ck-gal { position:absolute; left:56px; right:56px; top:900px; height:150px; display:flex; gap:18px }
-.ck-gal-t { width:220px; display:flex; flex-direction:column; justify-content:center } .ck-gal-t h4 { font-family:Outfit,sans-serif; font-size:26px; font-weight:500; margin-top:8px }
+.ck-gal-t { width:220px; display:flex; flex-direction:column; justify-content:center } .ck-gal-t h4 { font-family:Outfit,'NT Status','Noto Emoji',sans-serif; font-size:26px; font-weight:500; margin-top:8px }
 .ck-par { flex:1; display:flex; border-radius:20px; overflow:hidden; position:relative; border:1px solid rgba(160,190,255,.16) }
 .ck-par > div { flex:1; background-size:cover; background-position:center }
 .ck-par:not(.vazio):after { content:""; position:absolute; left:50%; top:0; bottom:0; width:3px; background:#fff; box-shadow:0 0 12px rgba(255,255,255,.8) }
@@ -94,7 +94,7 @@
 .ck-par.ck-clic:hover { transform:translateY(-3px) }
 .ck-det-fundo { position:fixed; inset:0; z-index:5; background:rgba(2,6,16,.6); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); display:flex; justify-content:flex-end; animation:ck-det-in .2s ease both }
 @keyframes ck-det-in { from { opacity:0 } }
-.ck-det { width:min(560px,100%); height:100%; background:linear-gradient(170deg,#0b1d3d,#061630); border-left:1px solid rgba(160,190,255,.18); color:#E8EEF8; font-family:Inter,system-ui,sans-serif; display:flex; flex-direction:column; box-shadow:-30px 0 80px rgba(0,0,0,.5); animation:ck-det-lado .28s cubic-bezier(.2,1,.3,1) both }
+.ck-det { width:min(560px,100%); height:100%; background:linear-gradient(170deg,#0b1d3d,#061630); border-left:1px solid rgba(160,190,255,.18); color:#E8EEF8; font-family:Inter,system-ui,'NT Status','Noto Emoji',sans-serif; display:flex; flex-direction:column; box-shadow:-30px 0 80px rgba(0,0,0,.5); animation:ck-det-lado .28s cubic-bezier(.2,1,.3,1) both }
 @keyframes ck-det-lado { from { transform:translateX(40px); opacity:0 } }
 .ck-det-t { display:flex; align-items:flex-start; gap:12px; padding:22px 22px 12px }
 .ck-det-t>div { flex:1; min-width:0; display:flex; flex-direction:column; gap:4px }
