@@ -90,6 +90,22 @@
           "$id": {
             ".write": "((auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true) && !data.exists() && newData.child('excluido_por').val() === auth.uid) || ((((auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true) && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('role').val() === 'adm_operacao') || (auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)) && data.exists())"
           }
+        },
+        "presenca": {
+          ".read": "(auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) || ((auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true) && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('role').val() === 'adm_operacao')",
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && (auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true)",
+            ".validate": "newData.hasChildren(['online','visto_em'])",
+            "online": {
+              ".validate": "newData.isBoolean()"
+            },
+            "visto_em": {
+              ".validate": "newData.isNumber()"
+            },
+            "$outro": {
+              ".validate": false
+            }
+          }
         }
       }
     },
