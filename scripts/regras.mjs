@@ -44,7 +44,7 @@ const nossoTime = {
         config: { '.read': logado, '.write': ou(adm, dono) },
         privado: { '.read': false, '.write': false },
         membros: {
-          '.read': ativo,
+          '.read': ou(ativo, dono),
           $uid: {
             '.write': ou(
               e(`auth.uid === $uid`, dono, `newData.child('dono').val() === true`, `newData.child('ativo').val() === true`),
@@ -63,7 +63,7 @@ const nossoTime = {
         },
         // e-mail fica à parte: só a própria pessoa e o ADM leem (LGPD)
         contatos: {
-          '.read': adm,
+          '.read': ou(adm, dono),
           $uid: { '.read': `auth.uid === $uid`, '.write': ou(`auth.uid === $uid`, adm) },
         },
         convites: {
@@ -85,7 +85,7 @@ const nossoTime = {
           },
         },
         itens: {
-          '.read': ou(veTudo, gabInst),
+          '.read': ou(veTudo, gabInst, dono),
           '.indexOn': ['criado_em'],
           $id: {
             '.read': e(ativo, ou(`data.child('criador').val() === auth.uid`, `data.child('participantes').child(auth.uid).exists()`)),
@@ -144,7 +144,7 @@ const nossoTime = {
         },
         pedidos_enviados: { $uid: { '.read': `auth.uid === $uid`, '.write': e(ativo, `auth.uid === $uid`) } },
         reunioes: {
-          '.read': ativo,
+          '.read': ou(ativo, dono),
           $id: {
             '.write': ou(
               e(ativo, '!data.exists()', `newData.child('criador').val() === auth.uid`),
