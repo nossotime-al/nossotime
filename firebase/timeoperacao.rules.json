@@ -84,6 +84,12 @@
           "$k": {
             ".write": "((auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true) && !data.exists() && newData.isString()) || (((auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true) && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('role').val() === 'adm_operacao') || ((auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true) && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('role').val() === 'operador_chamados' && (root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('escopo_tela').val() === 'chamados' || root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('escopo_tela').val() === 'ambos')))"
           }
+        },
+        "lixeira": {
+          ".read": "((auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true) && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('role').val() === 'adm_operacao') || (auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)",
+          "$id": {
+            ".write": "((auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true) && !data.exists() && newData.child('excluido_por').val() === auth.uid) || ((((auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true) && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('role').val() === 'adm_operacao') || (auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)) && data.exists())"
+          }
         }
       }
     },

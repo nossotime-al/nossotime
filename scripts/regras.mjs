@@ -89,6 +89,8 @@ const nossoTime = {
             '.write': ou(
               // criar: núcleo cria Comando; setor cria Chamado
               e(ativo, '!data.exists()', `newData.child('criador').val() === auth.uid`, ou(nucleo, `newData.child('tipo').val() === 'chamado'`)),
+              // restaurar da lixeira (ADM)
+              e(adm, '!data.exists()', `${B}.child('lixeira').child('item_' + $id).exists()`),
               // mexer: criador, quem está no item, o secretário, o dono e o ADM
               e(ativo, 'data.exists()', 'newData.exists()', ou(`data.child('criador').val() === auth.uid`, `data.child('participantes').child(auth.uid).exists()`, veTudo, adm)),
               // excluir: só o criador ou o dono
@@ -116,6 +118,7 @@ const nossoTime = {
             $id: {
               '.write': ou(
                 e(ativo, `auth.uid === $uid`),
+                e(adm, `${B}.child('lixeira').child('item_' + $id).exists()`),
                 e(ativo,
                   ou(nucleo, `${B}.child('membros').child($uid).child('tipo').val() === 'setor'`),
                   `${itemNovo}.child('participantes').child($uid).exists()`,
@@ -130,6 +133,7 @@ const nossoTime = {
             '.write': ou(
               e(ativo, '!data.exists()', `newData.child('criador').val() === auth.uid`),
               e(ativo, 'data.exists()', ou(`data.child('criador').val() === auth.uid`, adm)),
+              e(adm, '!data.exists()', `${B}.child('lixeira').child('reuniao_' + $id).exists()`),
             ),
             '.validate': `newData.hasChildren(['assunto', 'criador', 'quando', 'status'])`,
             status: { '.validate': `newData.val() !== 'encerrada' || (${naoVazio("newData.parent().child('ata').child('texto')")})` },
@@ -145,6 +149,16 @@ const nossoTime = {
               },
             },
             $outro: { '.validate': true },
+          },
+        },
+        // lixeira: excluir vira "mover para a lixeira"; o ADM lê e restaura; só o dono apaga de vez
+        lixeira: {
+          '.read': ou(adm, dono),
+          $id: {
+            '.write': ou(
+              e(ativo, '!data.exists()', `newData.child('excluido_por').val() === auth.uid`),
+              e(ou(adm, dono), 'data.exists()'),
+            ),
           },
         },
         // chat privado 1 a 1: só as duas pessoas (nem o secretário vê)

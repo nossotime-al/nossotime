@@ -4,6 +4,7 @@ import {
   apagarConvite, carregarContatos, carregarConvites, carregarMembros, carregarSetores, conviteValido, criarConvite, criarSetor, mudarMembro, redefinirSenha, revogarConvite,
 } from '../lib/acesso'
 import { noInst } from '../lib/firebase'
+import { apagarDeVez, escutarLixeira, restaurar, type NaLixeira } from '../lib/dados'
 import { assinatura, nomeTipo, quando, TIPOS, type Convite, type Membro, type Setor, type Tipo } from '../lib/modelo'
 import { Titulo, useAcao } from '../ui'
 
@@ -21,6 +22,8 @@ export function Adm({ eu, logoAtual }: { eu: Membro; logoAtual: string }) {
   const [novoSetor, setNovoSetor] = useState('')
   const [logo, setLogo] = useState(logoAtual)
   const { ocupado, executar, setAviso, Mensagens } = useAcao()
+  const [lixeira, setLixeira] = useState<NaLixeira[]>([])
+  useEffect(() => escutarLixeira(setLixeira), [])
   async function carregar() {
     const [m, c, s, e] = await Promise.all([carregarMembros(), carregarConvites(), carregarSetores(), carregarContatos().catch(() => ({}))])
     setMembros(m); setConvites(c); setSetores(s); setEmails(e)
@@ -95,6 +98,21 @@ export function Adm({ eu, logoAtual }: { eu: Membro; logoAtual: string }) {
         <div className="linha-botoes"><input value={novoSetor} onChange={(e) => setNovoSetor(e.target.value)} placeholder="Nome do setor" />
           <button disabled={ocupado} onClick={() => void executar(async () => { await criarSetor(novoSetor); setNovoSetor(''); await carregar() })}>Criar</button></div>
         <div className="chips">{setores.map((s) => <span key={s.id} className="chip">{s.nome}</span>)}</div>
+      </section>
+
+      <section className="bloco">
+        <h2>🗑️ Lixeira ({lixeira.length})</h2>
+        <p className="dica">O que for excluído fica aqui por 30 dias. Restaure se foi engano. Além disso, o banco inteiro tem cópia automática todo dia.</p>
+        {lixeira.map((x) => (
+          <div key={x.id} className="pessoa-linha">
+            <span>{x.tipo === 'item' ? '📋' : '📅'} <b>{x.titulo}</b><small>Excluído por {x.excluido_nome || '—'} · {quando(x.excluido_em)}</small></span>
+            <div className="linha-botoes">
+              <button className="mini" disabled={ocupado} onClick={() => void executar(async () => { await restaurar(x); setAviso('Restaurado.') })}>↩️ Restaurar</button>
+              {eu.dono && <button className="mini perigo" disabled={ocupado} onClick={() => { if (confirm('Apagar de vez? Não dá para desfazer.')) void executar(() => apagarDeVez(x)) }}>Apagar de vez</button>}
+            </div>
+          </div>
+        ))}
+        {!lixeira.length && <p className="dica">Lixeira vazia.</p>}
       </section>
 
       {eu.dono && (

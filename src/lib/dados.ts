@@ -198,10 +198,31 @@ export async function monitorar(item: Item, eu: Membro, ligar: boolean) {
 }
 
 export const comentar = (item: Item, eu: Membro, texto: string, anexos?: Anexo[]) => registrar(item, eu, { tipo: 'comentario', texto, anexos })
+/* Lixeira (Diretriz V15): excluir não apaga de vez. Fica 30 dias na lixeira e o ADM pode restaurar. */
+export type NaLixeira = { id: string; tipo: 'item' | 'reuniao'; titulo: string; dados: Record<string, unknown>; excluido_por: string; excluido_nome: string; excluido_em: number }
+const euMesmo = () => ({ uid: auth.currentUser?.uid ?? '', nome: auth.currentUser?.displayName ?? '' })
 export const excluirItem = async (item: Item) => {
-  const mud: Record<string, unknown> = { [caminho('itens', item.id)]: null, [caminho('caixa', item.criador, item.id)]: null }
+  const { id, ...dados } = item
+  const quem = euMesmo()
+  const mud: Record<string, unknown> = {
+    [caminho('lixeira', `item_${id}`)]: limpo({ tipo: 'item', titulo: item.titulo, dados, excluido_por: quem.uid, excluido_nome: quem.nome, excluido_em: Date.now() }),
+    [caminho('itens', id)]: null, [caminho('caixa', item.criador, id)]: null,
+  }
   await update(ref(db), mud)
 }
+export const escutarLixeira = (f: (l: NaLixeira[]) => void) =>
+  onValue(no('lixeira'), (s) => f(comId<NaLixeira>(s.val()).filter((x) => x.excluido_em > Date.now() - 30 * 864e5).sort((a, b) => b.excluido_em - a.excluido_em)), () => f([]))
+export async function restaurar(x: NaLixeira) {
+  const id = x.id.replace(/^(item|reuniao)_/, '')
+  const mud: Record<string, unknown> = { [caminho('lixeira', x.id)]: null }
+  if (x.tipo === 'item') {
+    const it = x.dados as unknown as Item
+    mud[caminho('itens', id)] = x.dados
+    for (const u of [it.criador, ...Object.keys(it.participantes ?? {}), ...Object.keys(it.monitores ?? {})]) mud[caminho('caixa', u, id)] = Date.now()
+  } else mud[caminho('reunioes', id)] = x.dados
+  await update(ref(db), mud)
+}
+export const apagarDeVez = (x: NaLixeira) => remove(no('lixeira', x.id))
 
 /* ---------------------------------------------------------------- reuniões */
 export async function criarReuniao(eu: Membro, r: Pick<Reuniao, 'assunto' | 'pauta' | 'quando' | 'local' | 'link'>, convidados: Membro[]) {
@@ -215,7 +236,15 @@ export async function criarReuniao(eu: Membro, r: Pick<Reuniao, 'assunto' | 'pau
 export const mudarReuniao = (id: string, campos: Record<string, unknown>) => update(no('reunioes', id), limpo(campos))
 export const responderReuniao = (id: string, eu: Membro, status: string, justificativa = '') =>
   set(no('reunioes', id, 'participantes', eu.id), limpo({ nome: eu.nome, status, justificativa: justificativa.trim() || undefined, em: Date.now() }))
-export const excluirReuniao = (id: string) => remove(no('reunioes', id))
+export async function excluirReuniao(id: string) {
+  const r = (await get(no('reunioes', id))).val() as Record<string, unknown> | null
+  if (!r) return
+  const quem = euMesmo()
+  await update(ref(db), {
+    [caminho('lixeira', `reuniao_${id}`)]: limpo({ tipo: 'reuniao', titulo: r.assunto, dados: r, excluido_por: quem.uid, excluido_nome: quem.nome, excluido_em: Date.now() }),
+    [caminho('reunioes', id)]: null,
+  })
+}
 
 /* ---------------------------------------------------------------- chat privado 1 a 1 */
 export const escutarConversas = (uid: string, f: (c: { par: string; outro: string; nome: string; ultimo: string; em: number; lida: boolean }[]) => void) =>
