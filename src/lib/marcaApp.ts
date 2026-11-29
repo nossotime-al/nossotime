@@ -1,10 +1,12 @@
 /*
- * Ícone do app com o brasão do cliente (Diretriz V15): depois do login, o ícone da tela inicial
- * e o nome curto passam a ser os da prefeitura/órgão. Antes do login fica a marca Nosso Time.
- * Funciona trocando o apple-touch-icon e o manifesto (gerado na hora) da página.
+ * Marca do contratante (Diretriz V15 + pedido do dono em 29/11):
+ * - o app instalado se chama "Nosso Time Maceió", "Nosso Time Alagoas", "Nosso Time São Miguel"...
+ * - depois do login, o ícone do app vira o brasão da prefeitura (se houver).
+ * Troca o manifesto (gerado na hora) e o apple-touch-icon da página.
  */
 let original: { manifest: string; apple: string } | null = null
 let blobAtual = ''
+const CHAVE = 'marca_nome'
 
 function link(rel: string): HTMLLinkElement {
   let l = document.querySelector<HTMLLinkElement>(`link[rel="${rel}"]`)
@@ -12,21 +14,43 @@ function link(rel: string): HTMLLinkElement {
   return l
 }
 
-export function aplicarMarcaDoCliente(logoUrl: string, nomeCurto: string, cor = '#103656') {
+/** "SEMED Maceió" → "Maceió"; "Prefeitura de São Miguel" → "São Miguel"; "Governo de Alagoas" → "Alagoas". */
+export function nomeDaMarca(nome = ''): string {
+  const t = nome.trim()
+  const de = t.match(/\b(?:de|do|da|dos|das)\s+(.+)$/i)
+  if (de) return de[1].trim()
+  const p = t.split(/\s+/)
+  return p.length > 1 && p[0] === p[0].toUpperCase() ? p.slice(1).join(' ') : t
+}
+
+/** Último nome de contratante visto neste aparelho (para a tela de entrada). */
+export const marcaGuardada = () => { try { return localStorage.getItem(CHAVE) || '' } catch { return '' } }
+
+export function aplicarMarcaDoCliente(marca: string, produto: string, logoUrl = '', cor = '#103656') {
+  if (!marca) return
+  try { localStorage.setItem(CHAVE, marca) } catch { /* sem armazenamento */ }
   const man = link('manifest'), apple = link('apple-touch-icon')
   if (!original) original = { manifest: man.href, apple: apple.href }
-  if (!logoUrl) return voltarMarcaPadrao()
-  const base = new URL('./', location.href).href
+  const nome = `Nosso Time ${marca}`
+  const abs = (p: string) => new URL(p, location.href).href
+  const base = abs('./')
+  const comLogo = /^https?:/.test(logoUrl)
   const m = {
-    name: nomeCurto, short_name: nomeCurto.slice(0, 30), lang: 'pt-BR', display: 'standalone',
+    name: produto ? `${nome} · ${produto}` : nome, short_name: nome, lang: 'pt-BR', display: 'standalone',
     start_url: base, scope: base, background_color: '#ffffff', theme_color: cor,
-    icons: [{ src: logoUrl, sizes: '512x512', type: 'image/png', purpose: 'any' }],
+    icons: comLogo
+      ? [{ src: logoUrl, sizes: '512x512', type: 'image/png', purpose: 'any' }]
+      : [
+        { src: abs('icones/icone-192.png'), sizes: '192x192', type: 'image/png', purpose: 'any' },
+        { src: abs('icones/icone-512.png'), sizes: '512x512', type: 'image/png', purpose: 'any' },
+        { src: abs('icones/icone-maskable-512.png'), sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+      ],
   }
   if (blobAtual) URL.revokeObjectURL(blobAtual)
   blobAtual = URL.createObjectURL(new Blob([JSON.stringify(m)], { type: 'application/manifest+json' }))
   man.href = blobAtual
-  apple.href = logoUrl
-  document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute('content', nomeCurto.slice(0, 30))
+  apple.href = comLogo ? logoUrl : original.apple
+  document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute('content', nome)
 }
 
 export function voltarMarcaPadrao() {

@@ -4,13 +4,14 @@ import { DONO, problemaDaSenha } from '../lib/firebase'
 import { TIPOS, nomeTipo, type Convite, type Setor, type Tipo } from '../lib/modelo'
 import { useAcao } from '../ui'
 import logo from '../assets/nosso-time.svg'
+import { marcaGuardada } from '../lib/marcaApp'
 
 const params = new URLSearchParams(location.search)
 const tokenConvite = params.get('convite') ?? ''
 const limparEndereco = () => history.replaceState(null, '', location.pathname + location.hash)
 
 /** A tela pública mantém sempre a logo genérica do Nosso Time. */
-const Marca = () => <div className="marca"><img src={logo} alt="Nosso Time" /></div>
+const Marca = () => <div className="marca"><img src={logo} alt="Nosso Time" />{marcaGuardada() && <p className="marca-cliente">{marcaGuardada()}</p>}</div>
 
 function CampoSenha({ valor, mudar, nova }: { valor: string; mudar: (s: string) => void; nova?: boolean }) {
   const [ver, setVer] = useState(false)

@@ -16,7 +16,7 @@ import { Adm } from './telas/Adm'
 import { Ajustes } from './telas/Ajustes'
 import logoPadrao from './assets/nosso-time.svg'
 import iconeNT from './assets/icone-nt.svg'
-import { aplicarMarcaDoCliente } from './lib/marcaApp'
+import { aplicarMarcaDoCliente, nomeDaMarca } from './lib/marcaApp'
 
 const useHash = () => {
   const [h, setH] = useState(location.hash || '#painel')
@@ -64,7 +64,10 @@ function Logado({ eu }: { eu: Membro }) {
   useEffect(() => onValue(noInst('config', 'logo_url'), (s) => setLogo((s.val() as string) || ''), () => undefined), [])
   useEffect(() => onValue(no('config', 'nome'), (s) => { if (s.val()) setNomeOrg(s.val() as string) }, () => undefined), [])
   // ícone do app = brasão da prefeitura (só aqui, depois do login)
-  useEffect(() => { if (/^https?:/.test(logo)) aplicarMarcaDoCliente(logo, `Nosso Time - ${nomeOrg}`) }, [logo, nomeOrg])
+  const [marcaNome, setMarcaNome] = useState('')
+  useEffect(() => onValue(noInst('config', 'marca_nome'), (s) => setMarcaNome((s.val() as string) || ''), () => undefined), [])
+  const marca = marcaNome || nomeDaMarca(nomeOrg)
+  useEffect(() => { aplicarMarcaDoCliente(marca, '', logo) }, [logo, marca])
   useEffect(() => { void limparAvisosAntigos(eu.id) }, [eu.id])
   useEffect(() => escutarAvisos(eu.id, (a) => {
     setToast(a)
@@ -108,7 +111,7 @@ function Logado({ eu }: { eu: Membro }) {
       <header className="topo">
         <a href="#painel" className="marca-topo">
           {logo ? <img src={logo} alt="" className="logo-inst" onError={() => setLogo('')} /> : <img src={iconeNT} alt="Nosso Time" className="logo-inst nt" />}
-          <span><b>NOSSO TIME</b><small>{nomeOrg} · Sala de Comando</small></span>
+          <span><b>Nosso Time {marca}</b><small>{nomeOrg} · Sala de Comando</small></span>
         </a>
         <div className="topo-acoes">
           {!alertasOk && suportado() && <button className="sino" onClick={() => void ativarAlertas().then(() => setAlertasOk(true)).catch((e) => alert((e as Error).message))}>🔔<span className="txt"> Ativar alertas</span></button>}
