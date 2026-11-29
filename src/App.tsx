@@ -15,6 +15,7 @@ import { Chat } from './telas/Chat'
 import { Adm } from './telas/Adm'
 import { Ajustes } from './telas/Ajustes'
 import logoPadrao from './assets/nosso-time.svg'
+import iconeNT from './assets/icone-nt.svg'
 
 const useHash = () => {
   const [h, setH] = useState(location.hash || '#painel')
@@ -103,7 +104,7 @@ function Logado({ eu }: { eu: Membro }) {
     <div className="app">
       <header className="topo">
         <a href="#painel" className="marca-topo">
-          {logo ? <img src={logo} alt="" className="logo-inst" onError={() => setLogo('')} /> : <span className="logo">NT</span>}
+          {logo ? <img src={logo} alt="" className="logo-inst" onError={() => setLogo('')} /> : <img src={iconeNT} alt="Nosso Time" className="logo-inst nt" />}
           <span><b>NOSSO TIME</b><small>{nomeOrg} · Sala de Comando</small></span>
         </a>
         <div className="topo-acoes">

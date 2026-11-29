@@ -1,6 +1,6 @@
 // Nosso Time: funciona como aplicativo instalado e mostra alertas.
 // Sempre busca a versão nova; o que ficou guardado só é usado sem internet.
-const CACHE = 'nossotime-v1'
+const CACHE = 'nossotime-v2'
 self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()))
