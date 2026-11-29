@@ -4,7 +4,7 @@ set -e
 gcloud config set project timeoperacao-eb6d2
 gcloud services enable cloudfunctions.googleapis.com cloudbuild.googleapis.com run.googleapis.com eventarc.googleapis.com artifactregistry.googleapis.com pubsub.googleapis.com
 cd ~ && rm -rf nossotime && git clone --depth 1 https://github.com/nossotime-al/nossotime && cd nossotime/functions
-gcloud functions deploy avisoPush --gen2 --region=us-central1 --runtime=nodejs20 \
+gcloud functions deploy avisoPush --gen2 --region=us-central1 --runtime=nodejs22 \
   --source=. --entry-point=avisoPush --memory=256Mi --max-instances=5 \
   --trigger-location=us-central1 \
   --trigger-event-filters=type=google.firebase.database.ref.v1.created \
