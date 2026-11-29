@@ -106,9 +106,9 @@ export function TopoPainel({ eu, itens, membros, online, reunioes, ir, veTudo, p
   const fimI = (i: Item) => i.fechamento?.em ?? 0
   const folhaDe = (h: string): Folha | null => {
     const lin = (l: Item[]) => l.map((i) => linhaDoItem(i, agora))
-    if (h === '#caixa/atrasados') { const l = abertos.filter((i) => atrasado(i, agora)).sort((a, b) => a.prazo - b.prazo); return { tipo: 'lista', titulo: 'Atrasados', sub: l.length ? `${l.length} · o mais antigo primeiro` : '', linhas: lin(l), vazio: 'Nada atrasado. Tudo em dia!', atalho: { t: 'Ver na caixa', ir: h } } }
-    if (h === '#caixa/abertos') { const l = [...abertos].sort((a, b) => Number(atrasado(b, agora)) - Number(atrasado(a, agora)) || a.prazo - b.prazo); return { tipo: 'lista', titulo: 'Em andamento', sub: `${l.length} em aberto · ${c.pct}% no prazo`, linhas: lin(l), vazio: 'Nada em aberto.', atalho: { t: 'Ver na caixa', ir: h } } }
-    if (h === '#caixa/fechados') { const l = itens.filter((i) => i.status === 'resolvido' && fimI(i) > agora - 7 * 86400e3).sort((a, b) => fimI(b) - fimI(a)); return { tipo: 'lista', titulo: 'Entregas da semana', sub: `${l.length} nos últimos 7 dias`, linhas: lin(l), vazio: 'Nenhuma entrega nos últimos 7 dias.', atalho: { t: 'Ver na caixa', ir: h } } }
+    if (h === '#caixa/atrasados') { const l = abertos.filter((i) => atrasado(i, agora)).sort((a, b) => a.prazo - b.prazo); return { tipo: 'lista', titulo: 'Atrasados', sub: l.length ? `${l.length} · o mais antigo primeiro` : '', linhas: lin(l), vazio: 'Nada atrasado. Tudo em dia!', atalho: { t: 'Ver em Demandas', ir: h } } }
+    if (h === '#caixa/abertos') { const l = [...abertos].sort((a, b) => Number(atrasado(b, agora)) - Number(atrasado(a, agora)) || a.prazo - b.prazo); return { tipo: 'lista', titulo: 'Em andamento', sub: `${l.length} em aberto · ${c.pct}% no prazo`, linhas: lin(l), vazio: 'Nada em aberto.', atalho: { t: 'Ver em Demandas', ir: h } } }
+    if (h === '#caixa/fechados') { const l = itens.filter((i) => i.status === 'resolvido' && fimI(i) > agora - 7 * 86400e3).sort((a, b) => fimI(b) - fimI(a)); return { tipo: 'lista', titulo: 'Entregas da semana', sub: `${l.length} nos últimos 7 dias`, linhas: lin(l), vazio: 'Nenhuma entrega nos últimos 7 dias.', atalho: { t: 'Ver em Demandas', ir: h } } }
     if (h === '#reunioes') return { tipo: 'lista', titulo: 'Reuniões', linhas: agenda.map((r) => ({ t: r.assunto, s: new Date(r.quando - FUSO).toISOString().slice(11, 16) + ' · ' + r.criador_nome, reuniao: r })), vazio: 'Nenhuma reunião marcada.', atalho: { t: 'Ver todas', ir: h } }
     return null
   }
@@ -135,7 +135,7 @@ export function TopoPainel({ eu, itens, membros, online, reunioes, ir, veTudo, p
       </div>
       <div className='pe-agenda-cel'><AgoraEAgenda eu={eu} membros={membros} reunioes={reunioes} titulo={`Agenda do ${papel === chefeMaior() ? chefeMaior() : 'Secretário'}`} cartao /></div>
       <div className="pe-sec"><h3>Equipe online</h3><a href="#chat">Chat ›</a></div><Online />
-      {lista.length > 0 && <><div className="pe-sec"><h3>Pedem sua atenção</h3><a href="#caixa/atrasados">Caixa ›</a></div>{lista.map((i) => <Prioridade key={i.id} i={i} ir={ir} agora={agora} />)}</>}
+      {lista.length > 0 && <><div className="pe-sec"><h3>Pedem sua atenção</h3><a href="#caixa/atrasados">Demandas ›</a></div>{lista.map((i) => <Prioridade key={i.id} i={i} ir={ir} agora={agora} />)}</>}
     </div>
   )
 

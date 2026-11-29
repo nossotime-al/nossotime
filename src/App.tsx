@@ -190,7 +190,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
       <nav className="dock">
         <a href="#painel" className="dock-marca so-lateral"><img src={logo || iconeNT} alt="" /><span><b>Nosso Time {marca}</b><small>{nomeOrg}</small></span></a>
         {aba('painel', '🏠', 'Painel')}
-        {aba('caixa', '📋', 'Caixa')}
+        {aba('caixa', '📋', 'Demandas')}
         <a href="#novo" className={'central' + (novosParaMim ? ' pisca-central' : '')} aria-label={nucleo ? 'Novo Comando' : 'Novo Chamado'}>{novosParaMim > 0 && <b className="contador-central" title="Novos para você">{novosParaMim}</b>}<i>＋</i><span>{nucleo ? 'Comando' : 'Chamado'}</span></a>
         {aba('reunioes', '📅', 'Reuniões', reunioesPend)}
         {aba('chat', '💬', 'Chat', chatsNovos)}

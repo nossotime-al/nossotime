@@ -25,7 +25,7 @@ export function Caixa({ itens, filtro, ir, veTudo }: { itens: Item[]; filtro: st
   }).sort(ordenar)
   return (
     <>
-      <Titulo sobre={veTudo ? 'VISÃO DO SECRETÁRIO · TUDO' : 'MINHA CAIXA'} titulo="Comandos e Chamados"><BotaoRelatorio gerar={(d) => relatorioItens(lista, d, 'Comandos e Chamados', `${FILTROS.find((x) => x.f === f)?.t}${b ? ` · busca: ${busca}` : ''}`)} /></Titulo>
+      <Titulo sobre={veTudo ? 'VISÃO DO SECRETÁRIO · TUDO' : 'MINHAS DEMANDAS'} titulo="Comandos e Chamados"><BotaoRelatorio gerar={(d) => relatorioItens(lista, d, 'Comandos e Chamados', `${FILTROS.find((x) => x.f === f)?.t}${b ? ` · busca: ${busca}` : ''}`)} /></Titulo>
       <div className="filtros">{FILTROS.map((x) => <button key={x.f} className={'pilula' + (x.f === f ? ' on' : '')} onClick={() => ir('#caixa/' + x.f)}>{x.t}</button>)}</div>
       <input className="busca" placeholder="Buscar" value={busca} onChange={(e) => setBusca(e.target.value)} />
       {!lista.length && <p className="dica">Nada aqui.</p>}
