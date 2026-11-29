@@ -111,6 +111,8 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   }, [vermelhos])
 
   const membrosAtivos = useMemo(() => membros.filter((m) => m.ativo), [membros])
+  // botão do meio pisca com o número de itens novos para mim (ainda não iniciados)
+  const novosParaMim = useMemo(() => itens.filter((i) => i.status === 'aberto' && !i.iniciado_em && i.criador !== eu.id && i.participantes?.[eu.id] && i.participantes[eu.id].aceito !== false).length, [itens, eu.id])
   const [rota, arg] = hash.slice(1).split('/')
   const nucleo = ehNucleo(eu.tipo)
   let tela
@@ -170,7 +172,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
       <nav className="dock">
         {aba('painel', '🏠', 'Painel')}
         {aba('caixa', '📋', 'Caixa')}
-        <a href="#novo" className="central" aria-label={nucleo ? 'Novo Comando' : 'Novo Chamado'}><i>＋</i><span>{nucleo ? 'Comando' : 'Chamado'}</span></a>
+        <a href="#novo" className={'central' + (novosParaMim ? ' pisca-central' : '')} aria-label={nucleo ? 'Novo Comando' : 'Novo Chamado'}>{novosParaMim > 0 && <b className="contador-central" title="Novos para você">{novosParaMim}</b>}<i>＋</i><span>{nucleo ? 'Comando' : 'Chamado'}</span></a>
         {aba('reunioes', '📅', 'Reuniões', reunioesPend)}
         {aba('chat', '💬', 'Chat', chatsNovos)}
       </nav>

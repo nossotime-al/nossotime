@@ -262,3 +262,8 @@ html, body { max-width:100%; overflow-x:hidden }
 @media (min-width:900px) { .menu-item.so-desktop { display:flex !important } }
 .tabela .sub { color:var(--suave); font-size:11px }
 .cronometro b { color:var(--texto) } .cronometro { font-variant-numeric:tabular-nums }
+.dock .central { position:relative }
+.contador-central { position:absolute; top:-4px; right:-4px; min-width:24px; height:24px; padding:0 6px; border-radius:12px; background:#e11d48; color:#fff; font-size:13px; font-weight:800; display:flex; align-items:center; justify-content:center; border:2px solid var(--fundo) }
+.pisca-central { animation:pisca-central 1.4s ease-in-out infinite }
+@keyframes pisca-central { 0%,100% { box-shadow:0 8px 22px rgba(0,0,0,.3), 0 0 0 0 rgba(225,29,72,.55) } 50% { box-shadow:0 8px 22px rgba(0,0,0,.3), 0 0 0 12px rgba(225,29,72,0) } }
+@media (prefers-reduced-motion: reduce) { .pisca-central { animation:none } }
