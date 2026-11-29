@@ -188,7 +188,7 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
     </section>
   )
   const lado = <>
-    {estilo && <div className="pe-agenda-pc"><AgoraEAgenda eu={eu} membros={membros} reunioes={reunioes} titulo={tituloChefe(eu) === 'Prefeito' ? 'Agenda do Prefeito' : 'Agenda do Secretário'} cartao={estilo === 'cartao'} /></div>}
+    {estilo && <div className="pe-agenda-pc"><AgoraEAgenda eu={eu} membros={membros} reunioes={reunioes} titulo={`Agenda do ${tituloChefe(eu)}`} cartao={estilo === 'cartao'} /></div>}
     {!estilo && <section className="bloco">
       <h2>Online</h2>
       <div className="online">{on.length ? on.map((m) => <button key={m.id} className="sem-estilo" onClick={() => ir('#chat/' + m.id)}><Avatar nome={m.nome} on /></button>) : <span className="dica">Ninguém online agora.</span>}</div>

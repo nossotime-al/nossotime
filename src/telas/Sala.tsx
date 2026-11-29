@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { onValue, ref } from 'firebase/database'
 import { escutarItensDe, escutarSecretarias } from '../lib/dados'
 import { auth, db, no, ORG } from '../lib/firebase'
-import { atrasado, doChefe, fechado, type Item, type Membro, type Reuniao } from '../lib/modelo'
+import { atrasado, chefeMaior, doChefe, fechado, type Item, type Membro, type Reuniao } from '../lib/modelo'
 import { definirNumeros } from './Atualizar'
 import logoEscuro from '../assets/nosso-time-escuro.svg'
 import './sala.css'
@@ -375,7 +375,7 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true }:
   const data = new Date(agora).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio', weekday: 'long', day: 'numeric', month: 'long' })
   const fmt = (n: number) => n.toLocaleString('pt-BR')
   const corGar = (k: number) => (['#ff5a5a', '#ff9b4d', '#D9A637', '#D9A637'] as const)[k]
-  const quem = prefeitura ? 'Prefeito' : 'Secretário'
+  const quem = prefeitura ? chefeMaior() : 'Secretário'
   /** Tudo na Sala é tocável: abre o painel de detalhe por cima. */
   const toque = (abrir: () => Det) => ({
     role: 'button' as const, tabIndex: 0,

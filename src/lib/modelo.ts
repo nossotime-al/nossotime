@@ -18,9 +18,16 @@ export type Membro = {
 }
 
 /** Assinatura: "Secretário - Claydon", "Secretário - Orlando - Assessor", "Secretário - Benevaldo - Equipe de Gabinete". */
+/** Governo do Estado (modelo 2 no Time ADM): funciona como o Modo Prefeitura, mas o chefe maior é o "Governador". */
+let ESTADO = (() => { try { return localStorage.getItem('nt-estado') === '1' } catch { return false } })()
+export const ehEstado = () => ESTADO
+export function definirEsfera(estado: boolean) { ESTADO = estado; try { localStorage.setItem('nt-estado', estado ? '1' : '') } catch { /* */ } }
+export const chefeMaior = () => (ESTADO ? 'Governador' : 'Prefeito')
+export const nomeGoverno = () => (ESTADO ? 'Governo' : 'Prefeitura')
+
 export function assinatura(m: Pick<Membro, 'nome' | 'tipo' | 'setor_nome'> & { prefeito?: boolean }): string {
   const p = (m.nome || '').trim().split(/\s+/)[0] || m.nome
-  if (m.prefeito) return m.tipo === 'secretario' ? `Prefeito - ${p}` : m.tipo === 'assessoria' ? `Gabinete do Prefeito - ${p} - Assessor` : `Gabinete do Prefeito - ${p}`
+  if (m.prefeito) { const c = chefeMaior(); return m.tipo === 'secretario' ? `${c} - ${p}` : m.tipo === 'assessoria' ? `Gabinete do ${c} - ${p} - Assessor` : `Gabinete do ${c} - ${p}` }
   if (m.tipo === 'secretario') return `Secretário - ${p}`
   if (m.tipo === 'assessoria') return `Secretário - ${p} - Assessor`
   if (m.tipo === 'gabinete') return `Secretário - ${p} - Equipe de Gabinete`
@@ -162,4 +169,4 @@ export function numeros(itens: Item[], agora = Date.now()) {
 }
 
 /** Título do chefe: "Prefeito" no Modo Prefeitura, senão "Secretário". */
-export const tituloChefe = (m?: { prefeito?: boolean }) => (m?.prefeito ? 'Prefeito' : 'Secretário')
+export const tituloChefe = (m?: { prefeito?: boolean }) => (m?.prefeito ? chefeMaior() : 'Secretário')

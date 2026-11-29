@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { onAuthStateChanged, type User } from 'firebase/auth'
-import { onValue } from 'firebase/database'
-import { auth, INST, no, noInst, ORG, usarOrgao } from './lib/firebase'
+import { onValue, ref } from 'firebase/database'
+import { auth, db, INST, no, noInst, ORG, usarOrgao } from './lib/firebase'
 import { escolherOrgao, linkTimeOperacao, meusOrgaos, type OrgaoNT } from './lib/acesso'
 import { escutarAvisos, escutarConversas, escutarSecretarias, escutarSouGabinete, escutarItens, escutarMembros, escutarOnline, escutarReunioes, limparAvisosAntigos, marcarPresenca, type Aviso } from './lib/dados'
 import { alertar, ativos, suportado, ativarAlertas, vibrar } from './lib/alertas'
-import { assinatura, cartao, ehNucleo, type Item, type Membro, type Reuniao } from './lib/modelo'
+import { assinatura, cartao, definirEsfera, nomeGoverno, ehNucleo, type Item, type Membro, type Reuniao } from './lib/modelo'
 import { Entrada } from './telas/Entrada'
 import { Painel, pendentesDeResposta } from './telas/Painel'
 import { Caixa } from './telas/Caixa'
@@ -37,6 +37,9 @@ export default function App() {
   const [eu, setEu] = useState<Membro | null | undefined>(undefined)
   const [versao, setVersao] = useState(0)
   useEffect(() => onAuthStateChanged(auth, (u) => { setUser(u); if (!u) setEu(null) }), [])
+  // Governo do Estado (modelo 2 no Time ADM): igual ao Modo Prefeitura, mas com "Governador"
+  const [, setEsfera] = useState(0)
+  useEffect(() => (user ? onValue(ref(db, `orgaos/${ORG}/config/modelo`), (s) => { definirEsfera(s.val() === 2); setEsfera((n) => n + 1) }, () => undefined) : undefined), [user])
   const [orgaos, setOrgaos] = useState<OrgaoNT[]>([])
   useEffect(() => {
     if (!user) return
@@ -161,7 +164,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
               <p className="menu-quem">👤 {eu.nome}</p>
               {!alertasOk && (suportado() || precisaGuiaIphone()) && <button className="menu-item destaque" onClick={() => { setMenuAberto(false); if (precisaGuiaIphone()) { setGuiaIos(true); return } void ativarAlertas().then(() => setAlertasOk(true)).catch((e) => alert((e as Error).message)) }}>🔔 Ativar alertas</button>}
               {(veTudo || gabinete) && <a href="#sala" className="menu-item so-desktop">📺 Sala de Comando</a>}
-              {modoPrefeitura && <a href="#prefeitura" className="menu-item">🏛️ Prefeitura (todas as secretarias)</a>}
+              {modoPrefeitura && <a href="#prefeitura" className="menu-item">🏛️ {nomeGoverno()} (todas as secretarias)</a>}
               {adm && <a href="#adm" className="menu-item">👑 ADM</a>}
               {outraPlataforma && <a className="menu-item" href={outraPlataforma} target="_blank" rel="noopener">⇄ Ir para o Time Operação</a>}
               {orgaos.length > 1 && <>

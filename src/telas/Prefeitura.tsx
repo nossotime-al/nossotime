@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { escutarItensDe, escutarSecretarias } from '../lib/dados'
 import { INST, ORG } from '../lib/firebase'
 import type { OrgaoNT } from '../lib/acesso'
-import { fechado, numeros, quando, type Item } from '../lib/modelo'
+import { fechado, nomeGoverno, numeros, quando, type Item } from '../lib/modelo'
 import { Titulo } from '../ui'
 
 /**
@@ -23,7 +23,7 @@ export function Prefeitura({ orgaos, trocar }: { orgaos: OrgaoNT[]; trocar: (o: 
   return (
     <>
       <Titulo sobre="MODO PREFEITURA" titulo="Painel único das secretarias"><p className="dica">Verde: você vê e resolve. Vermelho: você só vê.</p></Titulo>
-      {!secs.length && <p className="dica">Nenhuma secretaria cadastrada nesta prefeitura ainda (o cadastro é feito no Time ADM).</p>}
+      {!secs.length && <p className="dica">Nenhuma secretaria cadastrada neste(a) {nomeGoverno().toLowerCase()} ainda (o cadastro é feito no Time ADM).</p>}
       <div className="mosaico">
         {secs.map((s) => {
           const l = dados[s.org]

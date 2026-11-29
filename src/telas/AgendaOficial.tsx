@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { onValue, push, remove, set } from 'firebase/database'
 import { limpo, no } from '../lib/firebase'
-import { doCampo, ehNucleo, paraCampo, quando, tituloChefe, type Membro } from '../lib/modelo'
+import { chefeMaior, doCampo, ehNucleo, paraCampo, quando, tituloChefe, type Membro } from '../lib/modelo'
 import { useAcao } from '../ui'
 
 /*
@@ -29,7 +29,7 @@ export function AgendaOficial({ eu }: { eu: Membro }) {
   const chefe = tituloChefe(eu.tipo === 'secretario' ? eu : undefined)
   return (
     <section className="bloco">
-      <h2>🗓️ Agenda oficial do {chefe === 'Prefeito' ? 'Prefeito' : 'Chefe'}</h2>
+      <h2>🗓️ Agenda oficial do {chefe === chefeMaior() ? chefeMaior() : 'Chefe'}</h2>
       <Mensagens />
       {!proximos.length && <p className="dica">Nenhum compromisso marcado.</p>}
       {mostrar.map((c) => {

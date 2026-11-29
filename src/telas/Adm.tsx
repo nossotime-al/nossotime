@@ -6,7 +6,7 @@ import {
 import { db, INST, noInst } from '../lib/firebase'
 import { apagarDeVez, escutarLixeira, marcarGabinete, restaurar, type NaLixeira } from '../lib/dados'
 import { get, ref } from 'firebase/database'
-import { ACESSOS_OP, assinatura, MODULOS_OP, nomeModulosOp, type ModulosOp, nomeTipo, quando, TIPOS, type Convite, type Membro, type Setor, type Tipo } from '../lib/modelo'
+import { ACESSOS_OP, chefeMaior, assinatura, MODULOS_OP, nomeModulosOp, type ModulosOp, nomeTipo, quando, TIPOS, type Convite, type Membro, type Setor, type Tipo } from '../lib/modelo'
 import { Titulo, useAcao } from '../ui'
 
 /** ADM: convites de uso único, pessoas, setores. Ninguém vê senha: só "Redefinir senha" pelo Firebase. */
@@ -92,7 +92,7 @@ export function Adm({ eu, logoAtual }: { eu: Membro; logoAtual: string }) {
               <select aria-label="Setor" value={m.setor_id ?? ''} disabled={ocupado || (m.id === eu.id && !eu.dono)} onChange={(e) => void executar(async () => { const s = setores.find((x) => x.id === e.target.value); await mudarMembro(m.id, { setor_id: s?.id, setor_nome: s?.nome }); await carregar() })}>
                 <option value="">Sem setor</option>{setores.map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}</select>
               {eu.dono && m.id !== eu.id && <button className="mini" disabled={ocupado} onClick={() => void executar(async () => { await mudarMembro(m.id, { adm: !m.adm }); await carregar() })}>{m.adm ? 'Tirar ADM' : 'Nomear ADM'}</button>}
-              {eu.dono && <button className={'mini' + (gab[m.id] ? ' on' : '')} disabled={ocupado} title="Gabinete da prefeitura: vê todas as secretarias no Modo Prefeitura" onClick={() => void executar(async () => { await marcarGabinete(m.id, !gab[m.id]); if (m.tipo === 'secretario') await mudarMembro(m.id, { prefeito: !gab[m.id] }); setGab((g) => ({ ...g, [m.id]: !g[m.id] })) })}>🏛️ {gab[m.id] ? 'Tirar do Gabinete' : 'Gabinete da prefeitura'}</button>}
+              {eu.dono && <button className={'mini' + (gab[m.id] ? ' on' : '')} disabled={ocupado} title={`Gabinete do ${chefeMaior()}: vê todas as secretarias`} onClick={() => void executar(async () => { await marcarGabinete(m.id, !gab[m.id]); if (m.tipo === 'secretario') await mudarMembro(m.id, { prefeito: !gab[m.id] }); setGab((g) => ({ ...g, [m.id]: !g[m.id] })) })}>🏛️ {gab[m.id] ? 'Tirar do Gabinete' : `Gabinete do ${chefeMaior()}`}</button>}
               {emails[m.id] && <button className="mini" disabled={ocupado} onClick={() => void executar(async () => { await redefinirSenha(emails[m.id]); setAviso(`Link de nova senha enviado para ${emails[m.id]}.`) })}>🔑 Redefinir senha</button>}
               {m.id !== eu.id && !m.dono && <button className={'mini' + (m.ativo ? ' perigo' : '')} disabled={ocupado} onClick={() => { if (!m.ativo || confirm(`Desativar o acesso de ${m.nome}?`)) void executar(async () => { await mudarMembro(m.id, { ativo: !m.ativo }); await carregar() }) }}>{m.ativo ? 'Desativar' : 'Reativar'}</button>}
             </div>}

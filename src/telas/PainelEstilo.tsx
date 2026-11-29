@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { onValue, push, remove } from 'firebase/database'
 import { no } from '../lib/firebase'
-import { atrasado, ehNucleo, falta, fechado, nomeFormato, numeros, percentual, type Item, type Membro, type Reuniao } from '../lib/modelo'
+import { atrasado, chefeMaior, ehNucleo, falta, fechado, nomeFormato, numeros, percentual, type Item, type Membro, type Reuniao } from '../lib/modelo'
 import { guardarDestaque } from '../lib/visual'
 import { abrirFolha, linhaDoItem, tocavel, type Folha } from './Folha'
 import { iniciais, useAcao } from '../ui'
@@ -120,7 +120,7 @@ export function TopoPainel({ eu, itens, membros, online, reunioes, ir, veTudo, p
 
   if (estilo === 'cartao') return (
     <div className="pe pe-cartao">
-      <p className="pe-ola">{saud},<b>{papel === 'Secretário' || papel === 'Prefeito' ? `${papel} ${primeiroNome(eu.nome)}` : nome}</b></p>
+      <p className="pe-ola">{saud},<b>{papel === 'Secretário' || papel === chefeMaior() ? `${papel} ${primeiroNome(eu.nome)}` : nome}</b></p>
       <div {...vai('#caixa/abertos')} className="pe-cx pe-clic">
         <div className="pe-cx-t"><span>{veTudo ? 'RITMO DA SECRETARIA' : 'MEU RITMO'} · SEMANA</span><i /></div>
         <b>{c.pct}<sup>%</sup></b>
@@ -133,7 +133,7 @@ export function TopoPainel({ eu, itens, membros, online, reunioes, ir, veTudo, p
         <button onClick={() => ir('#chat')}><i className="g">●</i><span><b>{on.length}</b>Online agora</span></button>
         <button onClick={() => ir2('#reunioes')}><i className="o">◷</i><span><b>{agenda.length}</b>Reuniões</span></button>
       </div>
-      <div className='pe-agenda-cel'><AgoraEAgenda eu={eu} membros={membros} reunioes={reunioes} titulo={papel === 'Prefeito' ? 'Agenda do Prefeito' : 'Agenda do Secretário'} cartao /></div>
+      <div className='pe-agenda-cel'><AgoraEAgenda eu={eu} membros={membros} reunioes={reunioes} titulo={`Agenda do ${papel === chefeMaior() ? chefeMaior() : 'Secretário'}`} cartao /></div>
       <div className="pe-sec"><h3>Equipe online</h3><a href="#chat">Chat ›</a></div><Online />
       {lista.length > 0 && <><div className="pe-sec"><h3>Pedem sua atenção</h3><a href="#caixa/atrasados">Caixa ›</a></div>{lista.map((i) => <Prioridade key={i.id} i={i} ir={ir} agora={agora} />)}</>}
     </div>
@@ -145,7 +145,7 @@ export function TopoPainel({ eu, itens, membros, online, reunioes, ir, veTudo, p
       <p className="pe-data">{dataTxt} · {papel}</p>
       {convocacoes}
       {lista.map((i, k) => <Prioridade key={i.id} i={i} n={k + 1} ir={ir} agora={agora} />)}
-      <div className='pe-agenda-cel'><AgoraEAgenda eu={eu} membros={membros} reunioes={reunioes} titulo={papel === 'Prefeito' ? 'Agenda do Prefeito' : 'Agenda do Secretário'} /></div>
+      <div className='pe-agenda-cel'><AgoraEAgenda eu={eu} membros={membros} reunioes={reunioes} titulo={`Agenda do ${papel === chefeMaior() ? chefeMaior() : 'Secretário'}`} /></div>
       <div className="pe-lbl"><span>{veTudo ? 'Pulso da secretaria' : 'Meu pulso'}</span><span>semana</span></div>
       <div className="pe-pulso">
         <div {...vai('#caixa/abertos')}><Anel pct={c.pct} tam={70} /><b>{c.pct}%</b><span>no prazo</span></div>
@@ -171,7 +171,7 @@ export function TopoPainel({ eu, itens, membros, online, reunioes, ir, veTudo, p
       <div {...vai('#caixa/fechados')} className="pe-lbl pe-clic"><span>Entregas nos últimos 7 dias</span>{variacao !== 0 && <span className="az">{variacao > 0 ? '+' : ''}{variacao}%</span>}</div>
       <div {...vai('#caixa/fechados')} className="pe-faixa-c pe-clic"><Faixa vals={c.serie} /></div>
       {(lista.length > 0 || pendentes > 0) && <><div {...vai('#caixa/atrasados')} className="pe-lbl pe-clic"><span>Precisa de você agora</span><span className="verm">{precisa}</span></div>{convocacoes}{lista.map((i) => <Prioridade key={i.id} i={i} ir={ir} agora={agora} />)}</>}
-      <div className='pe-agenda-cel'><AgoraEAgenda eu={eu} membros={membros} reunioes={reunioes} titulo={papel === 'Prefeito' ? 'Agenda do Prefeito' : 'Agenda do Secretário'} /></div>
+      <div className='pe-agenda-cel'><AgoraEAgenda eu={eu} membros={membros} reunioes={reunioes} titulo={`Agenda do ${papel === chefeMaior() ? chefeMaior() : 'Secretário'}`} /></div>
       <div {...vai('#chat')} className="pe-lbl pe-clic"><span>Equipe online</span><span className="verde">● {on.length}</span></div><Online />
     </div>
   )
