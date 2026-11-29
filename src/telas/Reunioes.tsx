@@ -4,6 +4,7 @@ import { cartao, doCampo, paraCampo, quando, type Membro, type Reuniao } from '.
 import { EscolherPessoas, Titulo, useAcao } from '../ui'
 import { CartaoReuniao } from './Painel'
 import { AgendaOficial } from './AgendaOficial'
+import { BotaoRelatorio, relatorioReunioes } from './Relatorio'
 
 const STATUS: Record<string, string> = { convidado: 'aguardando resposta', pedido: 'pediu para participar', ciente: 'ciente', aceito: 'aceitou', recusado: 'recusou', participando: 'participando' }
 
@@ -14,7 +15,7 @@ export function Reunioes({ eu, reunioes, membros, online, ir }: { eu: Membro; re
   if (nova) return <NovaReuniao eu={eu} membros={membros} online={online} fim={() => setNova(false)} />
   return (
     <>
-      <Titulo sobre="AGENDA" titulo="Reuniões"><button className="primario" onClick={() => setNova(true)}>+ Nova reunião</button></Titulo>
+      <Titulo sobre="AGENDA" titulo="Reuniões"><span className="linha-botoes"><button className="primario" onClick={() => setNova(true)}>+ Nova reunião</button><BotaoRelatorio gerar={(d) => relatorioReunioes(reunioes, d)} /></span></Titulo>
       <AgendaOficial eu={eu} />
       {!abertas.length && <p className="dica">Nenhuma reunião marcada.</p>}
       {abertas.map((r) => (

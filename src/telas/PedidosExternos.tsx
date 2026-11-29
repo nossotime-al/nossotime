@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { aceitarPedido, escutarMeusPedidos, escutarPedidosExternos, recusarPedido, type PedidoExterno } from '../lib/dados'
 import { ehNucleo, quando, type Membro } from '../lib/modelo'
 import { useAcao } from '../ui'
+import { BotaoRelatorio } from './Relatorio'
 
 /** Modo Prefeitura: chamados que outras secretarias mandaram para cá, e os que eu mandei para outras. */
 export function PedidosExternos({ eu, ir }: { eu: Membro; ir: (h: string) => void }) {
@@ -47,6 +48,15 @@ export function PedidosExternos({ eu, ir }: { eu: Membro; ir: (h: string) => voi
       {abertosMeus.length > 0 && (
         <section className="bloco">
           <h2>📤 Meus chamados para outras secretarias</h2>
+          <BotaoRelatorio gerar={(d) => {
+            const l = [...meus.map((p) => ({ ...p, sentido: 'Enviado' })), ...entrada.map((p) => ({ ...p, sentido: 'Recebido' }))].filter((p) => !d || p.criado_em >= d)
+            const st = (p: PedidoExterno) => (p.status === 'novo' ? 'Aguardando' : p.status === 'aceito' ? 'Aceito' : 'Recusado')
+            return {
+              titulo: 'Chamados entre secretarias',
+              numeros: [{ rotulo: 'Enviados', valor: l.filter((p) => p.sentido === 'Enviado').length }, { rotulo: 'Recebidos', valor: l.filter((p) => p.sentido === 'Recebido').length }, { rotulo: 'Aguardando', valor: l.filter((p) => p.status === 'novo').length, cor: 'ouro' }, { rotulo: 'Recusados', valor: l.filter((p) => p.status === 'recusado').length, cor: 'vermelho' }],
+              secoes: [{ titulo: 'Lista', colunas: ['Assunto', 'Enviado/Recebido', 'De', 'Situação', 'Resposta', 'Criado em'], linhas: l.map((p) => [p.titulo, p.sentido, p.de_nome, st(p), p.resposta ?? p.respondido_por ?? '-', quando(p.criado_em)]) }],
+            }
+          }} />
           {abertosMeus.map((p) => (
             <p key={p.id} className="pedido-ext"><b>{p.titulo}</b><small> · {p.status === 'novo' ? '⏳ aguardando' : p.status === 'aceito' ? `✅ aceito por ${p.respondido_por}` : `⛔ recusado: ${p.resposta}`}</small></p>
           ))}

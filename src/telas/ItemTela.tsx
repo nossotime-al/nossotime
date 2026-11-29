@@ -4,6 +4,7 @@ import {
 } from '../lib/dados'
 import { assinatura, atrasado, ehNucleo, falta, fechado, NIVEIS, nomeFormato, percentual, quando, type Item, type Membro, type Nivel, type Registro } from '../lib/modelo'
 import { Anexos, Avatar, Barra, EscolherArquivos, EscolherPessoas, useAcao } from '../ui'
+import { BotaoRelatorio, relatorioItem } from './Relatorio'
 
 const ROTULO: Record<Registro['tipo'], string> = {
   comentario: '💬', progresso: '📈', validacao: '✅ Validou', parte: '☑️ Concluiu a parte', fechamento: '✅ Resolveu', rejeicao: '⛔ Rejeitou',
@@ -266,6 +267,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
       </section>
 
       <div className="linha-botoes rodape">
+        <BotaoRelatorio gerar={() => relatorioItem(i)} semPeriodo />
         {!aberto && (souPart || souCriador) && <button onClick={() => void executar(() => reabrirItem(i, eu))}>↩️ Reabrir</button>}
         {(souCriador || (eu.dono && veTudo)) && <button className="perigo quieto" onClick={() => { if (confirm('Excluir este item? Ele vai para a lixeira e o ADM pode restaurar em até 30 dias.')) void executar(async () => { await excluirItem(i); ir('#caixa') }) }}>Excluir</button>}
       </div>

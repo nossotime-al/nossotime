@@ -7,6 +7,7 @@ import { PedidosExternos } from './PedidosExternos'
 import { TimeOperacao } from './TimeOperacao'
 import { estiloDoModelo, MeusBlocos, TopoPainel } from './PainelEstilo'
 import { modeloAtual } from './Ajustes'
+import { BotaoRelatorio, relatorioItens, relatorioReunioes } from './Relatorio'
 
 type P = { eu: Membro; itens: Item[]; membros: Membro[]; online: Set<string>; reunioes: Reuniao[]; ir: (h: string) => void; premium?: boolean; veTudo: boolean }
 
@@ -109,6 +110,11 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
         <button className="kpi verde" onClick={() => ir('#chat')}><span>Online agora</span><b>{on.length}</b></button>
         <button className="kpi ouro" onClick={() => ir('#reunioes')}><span>Reuniões ativas</span><b>{ativas.length}</b></button>
       </div>}
+      <BotaoRelatorio classe="largo" rotulo="📄 Gerar relatório geral" gerar={(d) => {
+        const r = relatorioItens(itens, d, premium ? 'Relatório da Sala de Comando' : 'Relatório geral', `${tituloChefe(eu)}${eu.nome ? ' · ' + eu.nome : ''}`)
+        const rr = relatorioReunioes(reunioes, d)
+        return { ...r, numeros: [...r.numeros, { rotulo: 'Reuniões', valor: rr.numeros[0].valor }], secoes: [...r.secoes, ...rr.secoes] }
+      }} />
       {!premium && <PedidosExternos eu={eu} ir={ir} />}
       {pendentes.map((r) => <CartaoReuniao key={r.id} r={r} eu={eu} ir={ir} />)}
       <MeusBlocos eu={eu} />
