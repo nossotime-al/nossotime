@@ -200,7 +200,7 @@ const nossoTime = {
           '.read': dono,
           $par: {
             '.write': e(ativo, ou(`$par.beginsWith(auth.uid + '_')`, `$par.endsWith('_' + auth.uid)`)),
-            '.validate': "newData.hasChildren(['qtd', 'em']) && newData.child('qtd').isNumber() && newData.child('qtd').val() >= (data.child('qtd').val() || 0) && newData.child('em').isNumber()",
+            '.validate': "newData.hasChildren(['qtd', 'em']) && newData.child('qtd').isNumber() && (!data.child('qtd').exists() || newData.child('qtd').val() >= data.child('qtd').val()) && newData.child('em').isNumber()",
           },
         },
         avisos: {
