@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { GuiaIphone, precisaGuiaIphone } from './GuiaIphone'
+import { marcaGuardada } from '../lib/marcaApp'
 import { sair } from '../lib/acesso'
 import { ativarAlertas, alertar, ativos, bloqueados, instalado, instalar, passosInstalacao, podeInstalar, prefs, suportado } from '../lib/alertas'
 import { mudarMembro } from '../lib/acesso'
@@ -23,6 +25,7 @@ export function Ajustes({ eu }: { eu: Membro }) {
   const [som, setSom] = useState(prefs.som)
   const [nome, setNome] = useState(eu.nome)
   const [, forca] = useState(0)
+  const [guiaIos, setGuiaIos] = useState(false)
   const { ocupado, executar, setAviso, Mensagens } = useAcao()
   return (
     <>
@@ -40,12 +43,13 @@ export function Ajustes({ eu }: { eu: Membro }) {
       </section>
       <section className="bloco">
         <h2>Alertas no aparelho</h2>
-        <p className="dica">{ativos() ? '✅ Alertas ativados neste aparelho.' : bloqueados() ? '⛔ Alertas bloqueados. Libere as notificações deste site nos ajustes do aparelho.' : suportado() ? 'Os alertas ainda não foram ativados.' : 'Este navegador não mostra alertas. No iPhone, instale o app na Tela de Início.'}</p>
+        <p className="dica">{ativos() ? '✅ Alertas ativados neste aparelho.' : bloqueados() ? '⛔ Alertas bloqueados. Libere as notificações deste site nos ajustes do aparelho.' : suportado() ? 'Os alertas ainda não foram ativados.' : precisaGuiaIphone() ? 'No iPhone, os alertas precisam do app instalado na Tela de Início. Toque em Ativar Alertas para ver como.' : 'Este navegador não mostra alertas.'}</p>
         <div className="linha-botoes">
-          {!ativos() && <button className="primario" disabled={ocupado} onClick={() => void executar(async () => { await ativarAlertas(); forca((x) => x + 1) })}>🔔 Ativar Alertas</button>}
+          {!ativos() && <button className="primario" disabled={ocupado} onClick={() => { if (precisaGuiaIphone()) { setGuiaIos(true); return } void executar(async () => { await ativarAlertas(); forca((x) => x + 1) }) }}>🔔 Ativar Alertas</button>}
           <button disabled={ocupado} onClick={() => void executar(async () => { await alertar('Teste do Nosso Time', 'Se você está vendo isto, os alertas funcionam.'); setAviso('Teste enviado.') })}>Testar</button>
           <button disabled={ocupado} onClick={() => void executar(async () => { await alertar('Teste URGENTE', 'Urgente vibra forte.', true) })}>Testar urgente</button>
         </div>
+        {guiaIos && <GuiaIphone nome={'Nosso Time ' + (marcaGuardada() || '')} fechar={() => setGuiaIos(false)} />}
         <label className="troca"><input type="checkbox" checked={vib} onChange={(e) => { prefs.vibrar = e.target.checked; setVib(e.target.checked) }} /> Vibrar</label>
         <label className="troca"><input type="checkbox" checked={som} onChange={(e) => { prefs.som = e.target.checked; setSom(e.target.checked) }} /> Som</label>
       </section>

@@ -21,6 +21,7 @@ import logoPadrao from './assets/nosso-time.svg'
 import iconeNT from './assets/icone-nt.svg'
 import { aplicarMarcaDoCliente, nomeDaMarca } from './lib/marcaApp'
 import { registrarPush } from './lib/push'
+import { GuiaIphone, precisaGuiaIphone } from './telas/GuiaIphone'
 
 const useHash = () => {
   const [h, setH] = useState(location.hash || '#painel')
@@ -63,6 +64,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   const [nomeOrg, setNomeOrg] = useState('SEMED Maceió')
   const [toast, setToast] = useState<Aviso | null>(null)
   const [alertasOk, setAlertasOk] = useState(ativos())
+  const [guiaIos, setGuiaIos] = useState(false)
   const [chatsNovos, setChatsNovos] = useState(0)
   useEffect(() => escutarConversas(eu.id, (c) => setChatsNovos(c.filter((x) => !x.lida).length)), [eu.id])
   const veTudo = eu.tipo === 'secretario' || Boolean(eu.dono)
@@ -143,13 +145,14 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
               {orgaos.map((o) => <option key={o.inst + '/' + o.org} value={o.inst + '/' + o.org}>⇄ {o.nome}</option>)}
             </select>
           )}
-          {!alertasOk && suportado() && <button className="sino" onClick={() => void ativarAlertas().then(() => setAlertasOk(true)).catch((e) => alert((e as Error).message))}>🔔<span className="txt"> Ativar alertas</span></button>}
+          {!alertasOk && (suportado() || precisaGuiaIphone()) && <button className="sino" onClick={() => { if (precisaGuiaIphone()) { setGuiaIos(true); return } void ativarAlertas().then(() => setAlertasOk(true)).catch((e) => alert((e as Error).message)) }}>🔔<span className="txt"> Ativar alertas</span></button>}
           {modoPrefeitura && <a href="#prefeitura" className="btn" title="Painel único das secretarias">🏛️<span className="so-desktop"> Prefeitura</span></a>}
           {(veTudo || gabinete) && <a href="#sala" className="so-desktop btn sala-btn">📺 Sala de Comando</a>}
           {adm && <a href="#adm" className="btn adm-btn" title="ADM">👑<span className="so-desktop"> ADM</span></a>}
           <a href="#ajustes" className="btn quieto" title="Configurações">⚙️</a>
         </div>
       </header>
+      {guiaIos && <GuiaIphone nome={'Nosso Time ' + marca} fechar={() => setGuiaIos(false)} />}
       {toast && <button className={'toast' + (toast.urgente ? ' urg' : '')} onClick={() => { setToast(null); if (toast.item) ir('#item/' + toast.item); else if (toast.reuniao) ir('#reuniao/' + toast.reuniao) }}><b>{toast.titulo}</b><span>{toast.texto}</span></button>}
       <main className="conteudo">{tela}</main>
       <nav className="dock">

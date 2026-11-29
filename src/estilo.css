@@ -233,3 +233,9 @@ input[type=range] { width:100% }
 .sala-op .pior { margin-left:auto; text-align:right } .sala-op .pior b { font-size:clamp(18px,2vw,30px) }
 .telao-btn { margin-top:8px }
 .sala-cab { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap }
+.guia-fundo { position:fixed; inset:0; background:rgba(0,0,0,.45); display:flex; align-items:flex-end; justify-content:center; z-index:1000; padding:16px }
+.guia-caixa { background:#fff; color:#1b2733; border-radius:16px; padding:18px 18px 16px; max-width:440px; width:100%; box-shadow:0 10px 40px rgba(0,0,0,.3); line-height:1.45 }
+.guia-caixa h2 { margin:0 0 8px; font-size:1.15rem }
+.guia-caixa ol { margin:8px 0 14px; padding-left:20px; display:grid; gap:8px }
+.guia-caixa button { width:100% }
+@media (min-width:700px) { .guia-fundo { align-items:center } }
