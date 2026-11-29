@@ -5,7 +5,8 @@ import { Avatar, Barra, CartaoItem, Titulo, useAcao } from '../ui'
 import { InspecaoResumo } from './InspecaoResumo'
 import { PedidosExternos } from './PedidosExternos'
 import { TimeOperacao } from './TimeOperacao'
-import { destaquesDoTopo, estiloDoModelo, MeusBlocos, TopoPainel } from './PainelEstilo'
+import { AgoraEAgenda, destaquesDoTopo, estiloDoModelo, MeusBlocos, TopoPainel } from './PainelEstilo'
+import { abrirFolha, FolhaDetalhe } from './Folha'
 import { modeloAtual } from './Ajustes'
 import { BotaoRelatorio, relatorioItens, relatorioReunioes } from './Relatorio'
 import { definirNumeros } from './Atualizar'
@@ -134,17 +135,18 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
     <section className="bloco mesa-lista">
       <h2>{estilo && fila.length < abertos.length ? 'Outros comandos e chamados' : 'Comandos e Chamados'} <small>{fila.length}</small></h2>
       {!fila.length && <p className="dica">Nada em aberto. Toque no botão do meio para criar.</p>}
-      <div className="mesa-rola">{fila.slice(0, premium ? 50 : 30).map((i) => <CartaoItem key={i.id} i={i} abrir={() => ir('#item/' + i.id)} />)}</div>
+      <div className="mesa-rola">{fila.slice(0, premium ? 50 : 30).map((i) => <CartaoItem key={i.id} i={i} abrir={() => (premium ? ir('#item/' + i.id) : abrirFolha({ tipo: 'item', item: i }))} />)}</div>
       {!premium && <div className="mesa-pe">{abertos.length > (estilo ? 4 : 12) && <button className="quieto" onClick={() => ir('#caixa/abertos')}>Ver todos ({abertos.length})</button>}{relatorio}</div>}
     </section>
   )
   const lado = <>
+    {estilo && <div className="pe-agenda-pc"><AgoraEAgenda eu={eu} membros={membros} reunioes={reunioes} titulo={tituloChefe(eu) === 'Prefeito' ? 'Agenda do Prefeito' : 'Agenda do Secretário'} cartao={estilo === 'cartao'} /></div>}
     {!estilo && <section className="bloco">
       <h2>Online</h2>
       <div className="online">{on.length ? on.map((m) => <button key={m.id} className="sem-estilo" onClick={() => ir('#chat/' + m.id)}><Avatar nome={m.nome} on /></button>) : <span className="dica">Ninguém online agora.</span>}</div>
     </section>}
-    {ativas.length > 0 && (
-      <section className={'bloco' + (estilo ? ' so-desktop-bloco' : '')}>
+    {ativas.length > 0 && !estilo && (
+      <section className="bloco">
         <h2>Reuniões ativas</h2>
         {ativas.map((r) => <button key={r.id} className={'item reuniao-mini ' + cartao(r)} onClick={() => ir('#reuniao/' + r.id)}><strong>{r.assunto}</strong><small>{quando(r.quando)} · {r.criador_nome}</small></button>)}
       </section>
@@ -191,6 +193,7 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
       </div>
       <div className="mesa-col mesa-meio">{lista}</div>
       <div className="mesa-col mesa-lado">{lado}{operacao}<MeusBlocos eu={eu} /></div>
+      <FolhaDetalhe eu={eu} membros={membros} ir={ir} />
     </div>
   )
 }

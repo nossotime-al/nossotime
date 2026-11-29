@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { onValue, ref } from 'firebase/database'
 import { escutarItensDe, escutarSecretarias } from '../lib/dados'
-import { db, ORG } from '../lib/firebase'
-import { atrasado, fechado, type Item, type Membro } from '../lib/modelo'
+import { db, no, ORG } from '../lib/firebase'
+import { atrasado, fechado, type Item, type Membro, type Reuniao } from '../lib/modelo'
 import { definirNumeros } from './Atualizar'
 import logoEscuro from '../assets/nosso-time-escuro.svg'
 import './sala.css'
@@ -150,6 +150,11 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true }:
   const [unid, setUnid] = useState<Record<string, Record<string, string>>>({})
   const [periodo, setPeriodo] = useState<'hoje' | '7' | '30'>('hoje')
   const [det, setDet] = useState<Det | null>(null)
+  // reuniões acontecendo agora e agenda oficial do Chefe (topo da Sala)
+  const [reus, setReus] = useState<Reuniao[]>([])
+  const [agendaOf, setAgendaOf] = useState<{ id: string; titulo: string; quando: number; local?: string; tipo?: string }[]>([])
+  useEffect(() => onValue(no('reunioes'), (x) => setReus(Object.entries((x.val() ?? {}) as Record<string, Omit<Reuniao, 'id'>>).map(([id, r]) => ({ ...r, id }))), () => undefined), [])
+  useEffect(() => onValue(no('agenda'), (x) => setAgendaOf(Object.entries((x.val() ?? {}) as Record<string, { titulo: string; quando: number; local?: string; tipo?: string }>).map(([id, c]) => ({ ...c, id }))), () => undefined), [])
   const detAberto = useRef(false)
   detAberto.current = Boolean(det)
   useEffect(() => { const t = setInterval(() => setAgora(Date.now()), 30000); return () => clearInterval(t) }, [])
@@ -371,6 +376,18 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true }:
     onClick: (e: React.MouseEvent) => { e.stopPropagation(); setDet(abrir()) },
     onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); setDet(abrir()) } },
   })
+  const hhmm = (ms: number) => { const x = new Date(ms - FUSO); return `${String(x.getUTCHours()).padStart(2, '0')}:${String(x.getUTCMinutes()).padStart(2, '0')}` }
+  const emReuniao = reus.filter((r) => r.status === 'ativa')
+  const hojeS = diaDe(agora)
+  const agendaHoje = [
+    ...agendaOf.filter((c) => diaDe(c.quando) === hojeS && c.quando > agora - 3600e3).map((c) => ({ em: c.quando, lin: { t: `${hhmm(c.quando)} · ${c.titulo}`, s: [c.tipo, c.local].filter(Boolean).join(' · '), cor: '#D9A637', ir: '#reunioes' } as Lin })),
+    ...reus.filter((r) => r.status === 'agendada' && diaDe(r.quando) === hojeS && r.quando > agora - 3600e3).map((r) => ({ em: r.quando, lin: { t: `${hhmm(r.quando)} · ${r.assunto}`, s: ['Reunião', r.local || (r.link ? 'online' : ''), r.criador_nome].filter(Boolean).join(' · '), cor: '#4FB3F2', ir: '#reuniao/' + r.id } as Lin })),
+  ].sort((a, b) => a.em - b.em)
+  const linReuniao = (r: Reuniao): Lin => {
+    const ps = Object.entries(r.participantes ?? {}).filter(([, p]) => p.status !== 'recusado')
+    const equipes = [...new Set(ps.map(([id]) => membros.find((m) => m.id === id)?.setor_nome).filter(Boolean))]
+    return { t: r.assunto, s: [`desde ${hhmm(r.quando)}`, `${ps.length} pessoa${ps.length === 1 ? '' : 's'}`, equipes.join(', '), r.criador_nome].filter(Boolean).join(' · '), cor: '#ff5a5a', ir: '#reuniao/' + r.id }
+  }
   const caixaSe = (f: string, t: string) => (prefeitura ? [] : [{ t, ir: '#caixa/' + f }])
   const detAbertos = (): Det => ({ titulo: 'Em aberto agora', sub: `${d.abertosLin.length} demandas · ${d.atrasados} atrasada${d.atrasados === 1 ? '' : 's'} · ${d.urgentes} urgente${d.urgentes === 1 ? '' : 's'}`, linhas: d.abertosLin, vazio: 'Nada em aberto agora.', atalhos: [...caixaSe('atrasados', 'Ver atrasados na caixa'), ...caixaSe('abertos', 'Ver tudo na caixa')] })
   const detUrg = (): Det => ({ titulo: 'Urgentes', sub: `${d.urgLin.length} urgente${d.urgLin.length === 1 ? '' : 's'} em aberto`, linhas: d.urgLin, vazio: 'Nada urgente parado.', atalhos: caixaSe('urgentes', 'Ver urgentes na caixa') })
@@ -384,7 +401,15 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true }:
       <div className="ck" style={{ transform: `translate(-50%,-50%) scale(${esc})` }}>
         <div className="ck-top">
           <div className="ck-marca"><img src={logoEscuro} alt="Nosso Time" /><div className="ck-sep" /><div className="ck-org">Nosso Time {marca}<small>{prefeitura ? 'Gabinete' : nomeOrg} · Sala de Comando · {quem}</small></div></div>
-          <div className="ck-vivo"><span className="ck-ponto" />AO VIVO</div>
+          <div className="ck-meio">
+            <div className="ck-vivo"><span className="ck-ponto" /><span className="ck-vivo-t">AO VIVO</span></div>
+            <div className={'ck-pilula ck-clic' + (emReuniao.length ? ' quente' : '')} {...toque(() => ({ titulo: 'Em reunião agora', sub: emReuniao.length ? `${emReuniao.length} reunião${emReuniao.length > 1 ? 'ões' : ''} acontecendo` : '', linhas: emReuniao.map(linReuniao), vazio: 'Nenhuma reunião acontecendo agora.', atalhos: [{ t: 'Ver reuniões', ir: '#reunioes' }] }))}>
+              {emReuniao.length ? <><span className="ck-ponto p" />{emReuniao.length} em reunião agora</> : 'Nenhuma reunião agora'}
+            </div>
+            <div className="ck-pilula ck-clic" {...toque(() => ({ titulo: `Agenda do ${quem} · hoje`, sub: agendaHoje.length ? `${agendaHoje.length} compromisso${agendaHoje.length > 1 ? 's' : ''}` : '', linhas: agendaHoje.map((a) => a.lin), vazio: 'Nada mais marcado para hoje.', atalhos: [{ t: 'Ver a agenda completa', ir: '#reunioes' }] }))}>
+              🗓️ {agendaHoje[0] ? <>Próximo: <b>{agendaHoje[0].lin.t}</b></> : 'Agenda livre hoje'}
+            </div>
+          </div>
           <div className="ck-hora"><b>{hora}</b><span>{data}</span></div>
         </div>
 

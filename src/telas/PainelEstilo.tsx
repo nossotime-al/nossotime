@@ -3,6 +3,7 @@ import { onValue, push, remove } from 'firebase/database'
 import { no } from '../lib/firebase'
 import { atrasado, ehNucleo, falta, fechado, nomeFormato, numeros, percentual, type Item, type Membro, type Reuniao } from '../lib/modelo'
 import { guardarDestaque } from '../lib/visual'
+import { abrirFolha, linhaDoItem, tocavel, type Folha } from './Folha'
 import { iniciais, useAcao } from '../ui'
 
 /*
@@ -61,11 +62,11 @@ function Faixa({ vals }: { vals: number[] }) {
   )
 }
 
-function Prioridade({ i, n, ir, agora }: { i: Item; n?: number; ir: (h: string) => void; agora: number }) {
+function Prioridade({ i, n, agora }: { i: Item; n?: number; ir?: (h: string) => void; agora: number }) {
   const atr = atrasado(i, agora)
   const quem = i.responsavel_nome || Object.values(i.participantes ?? {}).map((p) => primeiroNome(p.nome)).join(', ')
   return (
-    <button className={'pe-pri ' + (atr ? 'atr' : 'urg')} onClick={() => ir('#item/' + i.id)}>
+    <button className={'pe-pri ' + (atr ? 'atr' : 'urg')} onClick={() => abrirFolha({ tipo: 'item', item: i })}>
       {n != null && <span className="pe-num">{n}</span>}
       <span className="pe-pri-t">
         <small>{atr ? falta(i.prazo, agora).toUpperCase() : 'URGENTE · ' + falta(i.prazo, agora).toUpperCase()}</small>
@@ -97,12 +98,19 @@ export function TopoPainel({ eu, itens, membros, online, reunioes, ir, veTudo, p
   }, [c.semana, variacao, c.atrasados, eu.nome])
 
   const lista = c.prioridades.slice(0, 3)
-  /** Tudo no topo é tocável: cada número abre a lista por trás dele. */
-  const vai = (h: string) => ({
-    role: 'button' as const, tabIndex: 0, className: 'pe-clic',
-    onClick: () => ir(h),
-    onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ir(h) } },
-  })
+  /** Tudo no topo é tocável: cada número abre por cima a lista por trás dele (sem sair do painel). */
+  const abertos = itens.filter((i) => !fechado(i))
+  const fimI = (i: Item) => i.fechamento?.em ?? 0
+  const folhaDe = (h: string): Folha | null => {
+    const lin = (l: Item[]) => l.map((i) => linhaDoItem(i, agora))
+    if (h === '#caixa/atrasados') { const l = abertos.filter((i) => atrasado(i, agora)).sort((a, b) => a.prazo - b.prazo); return { tipo: 'lista', titulo: 'Atrasados', sub: l.length ? `${l.length} · o mais antigo primeiro` : '', linhas: lin(l), vazio: 'Nada atrasado. Tudo em dia!', atalho: { t: 'Ver na caixa', ir: h } } }
+    if (h === '#caixa/abertos') { const l = [...abertos].sort((a, b) => Number(atrasado(b, agora)) - Number(atrasado(a, agora)) || a.prazo - b.prazo); return { tipo: 'lista', titulo: 'Em andamento', sub: `${l.length} em aberto · ${c.pct}% no prazo`, linhas: lin(l), vazio: 'Nada em aberto.', atalho: { t: 'Ver na caixa', ir: h } } }
+    if (h === '#caixa/fechados') { const l = itens.filter((i) => i.status === 'resolvido' && fimI(i) > agora - 7 * 86400e3).sort((a, b) => fimI(b) - fimI(a)); return { tipo: 'lista', titulo: 'Entregas da semana', sub: `${l.length} nos últimos 7 dias`, linhas: lin(l), vazio: 'Nenhuma entrega nos últimos 7 dias.', atalho: { t: 'Ver na caixa', ir: h } } }
+    if (h === '#reunioes') return { tipo: 'lista', titulo: 'Reuniões', linhas: agenda.map((r) => ({ t: r.assunto, s: new Date(r.quando - FUSO).toISOString().slice(11, 16) + ' · ' + r.criador_nome, reuniao: r })), vazio: 'Nenhuma reunião marcada.', atalho: { t: 'Ver todas', ir: h } }
+    return null
+  }
+  const ir2 = (h: string) => { const f = folhaDe(h); if (f) abrirFolha(f); else ir(h) }
+  const vai = (h: string) => tocavel(() => ir2(h))
   const Online = () => on.length ? (
     <div className="pe-online">{on.slice(0, 6).map((m) => <button key={m.id} className="pe-av" onClick={() => ir('#chat/' + m.id)}><i>{iniciais(m.nome)}</i>{primeiroNome(m.nome)}</button>)}{on.length > 6 && <button className="pe-av" onClick={() => ir('#chat')}><i>+{on.length - 6}</i>mais</button>}</div>
   ) : <p className="dica">Ninguém online agora.</p>
@@ -114,17 +122,15 @@ export function TopoPainel({ eu, itens, membros, online, reunioes, ir, veTudo, p
         <div className="pe-cx-t"><span>{veTudo ? 'RITMO DA SECRETARIA' : 'MEU RITMO'} · SEMANA</span><i /></div>
         <b>{c.pct}<sup>%</sup></b>
         <p>das demandas dentro do prazo{variacao ? ` · ${variacao > 0 ? '▲' : '▼'} ${Math.abs(variacao)}% de entregas` : ''}</p>
-        <div className="pe-chips"><span {...vai('#caixa/fechados')} onClick={(e) => { e.stopPropagation(); ir('#caixa/fechados') }}>{c.semana} entregas</span><span>{c.andamento} em andamento</span></div>
+        <div className="pe-chips"><span {...vai('#caixa/fechados')} onClick={(e) => { e.stopPropagation(); ir2('#caixa/fechados') }}>{c.semana} entregas</span><span>{c.andamento} em andamento</span></div>
       </div>
       <div className="pe-grade">
-        <button onClick={() => ir('#caixa/atrasados')}><i className="v">⏰</i><span><b className="verm">{c.atrasados}</b>Atrasados</span></button>
-        <button onClick={() => ir('#caixa/abertos')}><i className="a">◔</i><span><b>{c.andamento - c.atrasados}</b>Em andamento</span></button>
+        <button onClick={() => ir2('#caixa/atrasados')}><i className="v">⏰</i><span><b className="verm">{c.atrasados}</b>Atrasados</span></button>
+        <button onClick={() => ir2('#caixa/abertos')}><i className="a">◔</i><span><b>{c.andamento - c.atrasados}</b>Em andamento</span></button>
         <button onClick={() => ir('#chat')}><i className="g">●</i><span><b>{on.length}</b>Online agora</span></button>
-        <button onClick={() => ir('#reunioes')}><i className="o">◷</i><span><b>{agenda.length}</b>Reuniões</span></button>
+        <button onClick={() => ir2('#reunioes')}><i className="o">◷</i><span><b>{agenda.length}</b>Reuniões</span></button>
       </div>
-      {!agenda.length && convocacoes}
-      {agenda.length > 0 && <><div className="pe-sec"><h3>Sua agenda</h3><a href="#reunioes">Reuniões ›</a></div>
-        <div className="pe-agenda">{agenda.map((r) => <button key={r.id} onClick={() => ir('#reuniao/' + r.id)}><time>{new Date(r.quando - FUSO).toISOString().slice(11, 16)}</time><span><b>{r.assunto}</b><small>{diaDe(r.quando) === hoje ? 'hoje' : new Date(r.quando).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio', weekday: 'short', day: 'numeric' })}{r.local ? ' · ' + r.local : r.link ? ' · online' : ''} · {r.criador_nome}</small></span>{r.participantes?.[eu.id]?.status === 'convidado' ? <em className="pe-ciente">{r.criador_tipo === 'secretario' ? 'Ciente' : 'Responder'}</em> : <em>Ver</em>}</button>)}</div></>}
+      <div className='pe-agenda-cel'><AgoraEAgenda eu={eu} membros={membros} reunioes={reunioes} titulo={papel === 'Prefeito' ? 'Agenda do Prefeito' : 'Agenda do Secretário'} cartao /></div>
       <div className="pe-sec"><h3>Equipe online</h3><a href="#chat">Chat ›</a></div><Online />
       {lista.length > 0 && <><div className="pe-sec"><h3>Pedem sua atenção</h3><a href="#caixa/atrasados">Caixa ›</a></div>{lista.map((i) => <Prioridade key={i.id} i={i} ir={ir} agora={agora} />)}</>}
     </div>
@@ -136,6 +142,7 @@ export function TopoPainel({ eu, itens, membros, online, reunioes, ir, veTudo, p
       <p className="pe-data">{dataTxt} · {papel}</p>
       {convocacoes}
       {lista.map((i, k) => <Prioridade key={i.id} i={i} n={k + 1} ir={ir} agora={agora} />)}
+      <div className='pe-agenda-cel'><AgoraEAgenda eu={eu} membros={membros} reunioes={reunioes} titulo={papel === 'Prefeito' ? 'Agenda do Prefeito' : 'Agenda do Secretário'} /></div>
       <div className="pe-lbl"><span>{veTudo ? 'Pulso da secretaria' : 'Meu pulso'}</span><span>semana</span></div>
       <div className="pe-pulso">
         <div {...vai('#caixa/abertos')}><Anel pct={c.pct} tam={70} /><b>{c.pct}%</b><span>no prazo</span></div>
@@ -153,14 +160,15 @@ export function TopoPainel({ eu, itens, membros, online, reunioes, ir, veTudo, p
       <div className="pe-heroi">
         <div {...vai('#caixa/abertos')} className="pe-anel-c pe-clic"><Anel pct={c.pct} /><span><b>{c.pct}<sup>%</sup></b>no prazo</span></div>
         <div className="pe-st">
-          <button onClick={() => ir('#caixa/atrasados')}><span>Atrasados</span><b className="verm">{c.atrasados}</b></button>
-          <button onClick={() => ir('#caixa/abertos')}><span>Em andamento</span><b>{c.andamento}</b></button>
-          <button onClick={() => ir('#caixa/fechados')}><span>Entregas na semana</span><b className="verde">{c.semana}</b></button>
+          <button onClick={() => ir2('#caixa/atrasados')}><span>Atrasados</span><b className="verm">{c.atrasados}</b></button>
+          <button onClick={() => ir2('#caixa/abertos')}><span>Em andamento</span><b>{c.andamento}</b></button>
+          <button onClick={() => ir2('#caixa/fechados')}><span>Entregas na semana</span><b className="verde">{c.semana}</b></button>
         </div>
       </div>
       <div {...vai('#caixa/fechados')} className="pe-lbl pe-clic"><span>Entregas nos últimos 7 dias</span>{variacao !== 0 && <span className="az">{variacao > 0 ? '+' : ''}{variacao}%</span>}</div>
       <div {...vai('#caixa/fechados')} className="pe-faixa-c pe-clic"><Faixa vals={c.serie} /></div>
       {(lista.length > 0 || pendentes > 0) && <><div {...vai('#caixa/atrasados')} className="pe-lbl pe-clic"><span>Precisa de você agora</span><span className="verm">{precisa}</span></div>{convocacoes}{lista.map((i) => <Prioridade key={i.id} i={i} ir={ir} agora={agora} />)}</>}
+      <div className='pe-agenda-cel'><AgoraEAgenda eu={eu} membros={membros} reunioes={reunioes} titulo={papel === 'Prefeito' ? 'Agenda do Prefeito' : 'Agenda do Secretário'} /></div>
       <div {...vai('#chat')} className="pe-lbl pe-clic"><span>Equipe online</span><span className="verde">● {on.length}</span></div><Online />
     </div>
   )
@@ -236,5 +244,51 @@ export function BlocosAdm() {
         setTitulo(''); setUrl(''); setAviso('Bloco adicionado ao painel.')
       })}>＋ Adicionar bloco</button>
     </section>
+  )
+}
+
+type Compromisso = { id: string; titulo: string; quando: number; local?: string; tipo: string; obs?: string; por_nome?: string }
+
+/**
+ * "Em reunião agora" (em destaque, AO VIVO piscando) + agenda do Chefe (Agenda oficial e reuniões de hoje e amanhã).
+ * Tudo tocável: abre o detalhe por cima.
+ */
+export function AgoraEAgenda({ eu, membros, reunioes, titulo, cartao }: { eu: Membro; membros: Membro[]; reunioes: Reuniao[]; titulo: string; cartao?: boolean }) {
+  const [oficial, setOficial] = useState<Compromisso[]>([])
+  useEffect(() => onValue(no('agenda'), (s) => setOficial(Object.entries((s.val() ?? {}) as Record<string, Omit<Compromisso, 'id'>>).map(([id, x]) => ({ ...x, id }))), () => setOficial([])), [])
+  const agora = Date.now()
+  const hoje = diaDe(agora), amanha = diaDe(agora + 86400e3)
+  const agoraR = reunioes.filter((r) => r.status === 'ativa')
+  const hora = (ms: number) => new Date(ms - FUSO).toISOString().slice(11, 16)
+  const quandoTxt = (ms: number) => (diaDe(ms) === hoje ? 'hoje' : diaDe(ms) === amanha ? 'amanhã' : new Date(ms).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio', weekday: 'short', day: 'numeric' }))
+  type Ag = { em: number; t: string; s: string; abrir: () => void; pend?: boolean }
+  const ag: Ag[] = ([
+    ...oficial.filter((c) => c.quando >= agora - 3600e3 && diaDe(c.quando) <= amanha).map((c) => ({ em: c.quando, t: c.titulo, s: [c.tipo, c.local ? '📍 ' + c.local : ''].filter(Boolean).join(' · '),
+      abrir: () => abrirFolha({ tipo: 'texto', titulo: c.titulo, sub: 'Agenda oficial', campos: [['Quando', `${quandoTxt(c.quando)} às ${hora(c.quando)}`], ['Tipo', c.tipo], ...(c.local ? [['Local', c.local] as [string, string]] : []), ...(c.obs ? [['Observação', c.obs] as [string, string]] : []), ...(c.por_nome ? [['Marcado por', c.por_nome] as [string, string]] : [])], atalho: { t: 'Ver a agenda completa', ir: '#reunioes' } }) })),
+    ...reunioes.filter((r) => r.status === 'agendada' && r.quando >= agora - 3600e3 && diaDe(r.quando) <= amanha && (r.participantes?.[eu.id] || r.criador === eu.id)).map((r) => ({ em: r.quando, t: r.assunto, s: ['Reunião', r.local ? '📍 ' + r.local : r.link ? 'online' : '', r.criador_nome].filter(Boolean).join(' · '), pend: r.participantes?.[eu.id]?.status === 'convidado', abrir: () => abrirFolha({ tipo: 'reuniao', r }) })),
+  ] as Ag[]).filter((a) => cartao || !a.pend).sort((a, b) => a.em - b.em).slice(0, 4)
+  return (
+    <>
+      {agoraR.length > 0 && (
+        <div className="pe-agora">
+          <div className="pe-agora-t"><span className="pe-vivo-p" />EM REUNIÃO AGORA<b>{agoraR.length}</b></div>
+          {agoraR.map((r) => {
+            const ps = Object.entries(r.participantes ?? {}).filter(([, p]) => p.status !== 'recusado')
+            const equipes = [...new Set(ps.map(([id]) => membros.find((m) => m.id === id)?.setor_nome).filter(Boolean))] as string[]
+            return (
+              <div key={r.id} {...tocavel(() => abrirFolha({ tipo: 'reuniao', r }), 'pe-agora-r pe-clic')}>
+                <span className="pe-agora-tx"><b>{r.assunto}</b><small>desde {hora(r.quando)}{equipes.length ? ' · ' + equipes.slice(0, 3).join(', ') + (equipes.length > 3 ? ` e mais ${equipes.length - 3}` : '') : ''}</small></span>
+                <span className="pe-agora-av">{ps.slice(0, 4).map(([id, p]) => <i key={id} title={p.nome}>{iniciais(p.nome)}</i>)}{ps.length > 4 && <i>+{ps.length - 4}</i>}</span>
+              </div>
+            )
+          })}
+        </div>
+      )}
+      <div className={cartao ? 'pe-sec' : 'pe-lbl'}>{cartao ? <h3>{titulo}</h3> : <span>{titulo}</span>}<a href="#reunioes">{cartao ? 'Ver tudo ›' : 'VER TUDO ›'}</a></div>
+      <div className="pe-agenda">
+        {ag.map((a, k) => <button key={k} onClick={a.abrir}><time>{hora(a.em)}</time><span><b>{a.t}</b><small>{quandoTxt(a.em)}{a.s ? ' · ' + a.s : ''}</small></span>{a.pend ? <em className="pe-ciente">Responder</em> : <em>Ver</em>}</button>)}
+        {!ag.length && <p className="dica pe-agenda-vazia">Nada marcado para hoje e amanhã.</p>}
+      </div>
+    </>
   )
 }
