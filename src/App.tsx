@@ -156,7 +156,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   return (
     <div className="app" data-lateral={lateral}>
       <header className="topo">
-        <a href="#painel" className="marca-topo">
+        <a href="#painel" className="marca-topo" title="Início" aria-label="Voltar ao início">
           {logo ? <img src={logo} alt="" className="logo-inst" onError={() => setLogo('')} /> : <img src={iconeNT} alt="Nosso Time" className="logo-inst nt" />}
           <span><b>Nosso Time {marca}</b><small>{nomeOrg}</small></span>
         </a>
