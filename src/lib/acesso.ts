@@ -2,6 +2,7 @@ import { get, ref, remove, serverTimestamp, set, update } from 'firebase/databas
 import {
   createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, updateProfile,
 } from 'firebase/auth'
+import { comTrava } from './trava'
 import { auth, caminho, db, DONO, INST, limpo, no, ORG, resumo, usarOrgao } from './firebase'
 import { chaveSetor, type AcessoOp, type Convite, type Membro, type Setor, type Tipo } from './modelo'
 
@@ -114,7 +115,7 @@ async function liberarTimeOperacao(uid: string, nome: string, email: string, has
   } catch { /* já tinha acesso lá ou o convite de lá venceu: o Nosso Time segue normal */ }
 }
 
-export const entrar = (email: string, senha: string) => signInWithEmailAndPassword(auth, email.trim(), senha)
+export const entrar = (email: string, senha: string) => comTrava(email, () => signInWithEmailAndPassword(auth, email.trim(), senha))
 export const sair = () => signOut(auth)
 /** Fluxo nativo do Firebase: manda o link de nova senha. Ninguém vê senha nenhuma. */
 export const redefinirSenha = (email: string) => sendPasswordResetEmail(auth, email.trim())
