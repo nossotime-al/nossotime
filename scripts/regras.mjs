@@ -142,6 +142,8 @@ const nossoTime = {
             '.validate': `newData.hasChildren(['titulo', 'criador', 'status', 'prazo'])`,
           },
         },
+        // agenda oficial do Chefe Maior: todos veem; o Núcleo marca
+        agenda: { '.read': ou(ativo, dono), '.write': nucleo, $id: { '.validate': `newData.hasChildren(['titulo', 'quando'])` } },
         pedidos_enviados: { $uid: { '.read': `auth.uid === $uid`, '.write': e(ativo, `auth.uid === $uid`) } },
         reunioes: {
           '.read': ou(ativo, dono),

@@ -3,6 +3,7 @@ import { criarReuniao, excluirReuniao, mudarReuniao, responderReuniao } from '..
 import { cartao, doCampo, paraCampo, quando, type Membro, type Reuniao } from '../lib/modelo'
 import { EscolherPessoas, Titulo, useAcao } from '../ui'
 import { CartaoReuniao } from './Painel'
+import { AgendaOficial } from './AgendaOficial'
 
 const STATUS: Record<string, string> = { convidado: 'aguardando resposta', pedido: 'pediu para participar', ciente: 'ciente', aceito: 'aceitou', recusado: 'recusou', participando: 'participando' }
 
@@ -14,6 +15,7 @@ export function Reunioes({ eu, reunioes, membros, online, ir }: { eu: Membro; re
   return (
     <>
       <Titulo sobre="AGENDA" titulo="Reuniões"><button className="primario" onClick={() => setNova(true)}>+ Nova reunião</button></Titulo>
+      <AgendaOficial eu={eu} />
       {!abertas.length && <p className="dica">Nenhuma reunião marcada.</p>}
       {abertas.map((r) => (
         <button key={r.id} className={'item reuniao-mini ' + cartao(r)} onClick={() => ir('#reuniao/' + r.id)}>
