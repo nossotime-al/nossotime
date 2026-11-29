@@ -73,9 +73,10 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   const adm = Boolean(eu.adm || eu.dono)
   // Modo Prefeitura: o Gabinete da prefeitura (marcado pelo dono) vê todas as secretarias
   const [gabinete, setGabinete] = useState(false)
-  const [nSecs, setNSecs] = useState(0)
+  const [secs, setSecs] = useState<{ org: string; nome: string }[]>([])
+  const nSecs = secs.length
   useEffect(() => escutarSouGabinete(eu.id, setGabinete), [eu.id])
-  useEffect(() => escutarSecretarias((l) => setNSecs(l.length)), [])
+  useEffect(() => escutarSecretarias(setSecs), [])
   const modoPrefeitura = nSecs > 1 && (gabinete || Boolean(eu.dono) || orgaos.filter((o) => o.inst === INST).length > 1)
 
   useEffect(() => escutarItens(eu.id, veTudo, setItens), [eu.id, veTudo])
@@ -117,7 +118,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   const nucleo = ehNucleo(eu.tipo)
   let tela
   if (rota === 'caixa') tela = <Caixa itens={itens} filtro={arg ?? ''} ir={ir} veTudo={veTudo} />
-  else if (rota === 'novo') tela = <NovoItem eu={eu} membros={membrosAtivos} online={online} ir={ir} />
+  else if (rota === 'novo') tela = <NovoItem eu={eu} membros={membrosAtivos} online={online} ir={ir} secretarias={secs} />
   else if (rota === 'item') tela = <ItemTela key={arg} item={itens.find((i) => i.id === arg)} eu={eu} membros={membros} online={online} veTudo={veTudo} adm={adm} ir={ir} />
   else if (rota === 'reunioes') tela = <Reunioes eu={eu} reunioes={reunioes} membros={membrosAtivos} online={online} ir={ir} />
   else if (rota === 'reuniao') tela = <ReuniaoTela key={arg} r={reunioes.find((r) => r.id === arg)} eu={eu} membros={membrosAtivos} online={online} adm={adm} ir={ir} />

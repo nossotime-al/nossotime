@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { criarItem } from '../lib/dados'
+import { criarItem, enviarParaSecretaria } from '../lib/dados'
+import { ORG } from '../lib/firebase'
 import { assinatura, doCampo, ehNucleo, NIVEIS, paraCampo, type Formato, type Membro, type Nivel } from '../lib/modelo'
 import { EscolherArquivos, EscolherPessoas, Titulo, useAcao } from '../ui'
 
 /** Núcleo (Secretário, Gabinete, Assessoria) envia Comando para todos. Setor envia Chamado só para setores. */
-export function NovoItem({ eu, membros, online, ir }: { eu: Membro; membros: Membro[]; online: Set<string>; ir: (h: string) => void }) {
+export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Membro; membros: Membro[]; online: Set<string>; ir: (h: string) => void; secretarias?: { org: string; nome: string }[] }) {
   const nucleo = ehNucleo(eu.tipo)
   const tipo = nucleo ? 'comando' : 'chamado'
   const nomeTipo = nucleo ? 'Comando' : 'Chamado'
@@ -21,6 +22,10 @@ export function NovoItem({ eu, membros, online, ir }: { eu: Membro; membros: Mem
   const [responsavel, setResponsavel] = useState('')
   const [local, setLocal] = useState('')
   const [arquivos, setArquivos] = useState<File[]>([])
+  // Modo Prefeitura: quem abre escolhe a secretaria que vai resolver
+  const [sec, setSec] = useState(ORG)
+  const outraSec = sec !== ORG
+  const minhaSec = secretarias.find((s) => s.org === ORG)?.nome ?? 'Minha secretaria'
   const { ocupado, executar, Mensagens } = useAcao()
   const possiveis = membros.filter((m) => m.ativo && m.id !== eu.id && (nucleo || m.tipo === 'setor'))
   const escolhidos = possiveis.filter((m) => destinos.includes(m.id))
@@ -34,6 +39,11 @@ export function NovoItem({ eu, membros, online, ir }: { eu: Membro; membros: Mem
         e.preventDefault()
         void executar(async () => {
           if (!titulo.trim()) throw new Error('Escreva o título.')
+          if (outraSec) {
+            const p0 = doCampo(prazo); if (!p0) throw new Error('Defina o prazo.')
+            await enviarParaSecretaria(eu, sec, minhaSec, { titulo: titulo.trim(), descricao: descricao.trim() || undefined, nivel, prazo: p0 })
+            ir('#painel'); return
+          }
           if (!escolhidos.length) throw new Error('Escolha para quem vai.')
           const p = doCampo(prazo); if (!p) throw new Error('Defina o prazo.')
           if (formato === 'obra' && !responsavel) throw new Error('Obra precisa de um responsável nomeado.')
@@ -41,11 +51,19 @@ export function NovoItem({ eu, membros, online, ir }: { eu: Membro; membros: Mem
           ir('#item/' + id)
         })
       }}>
-        <div className="opcoes">
+        {secretarias.length > 1 && (
+          <label className="campo">Qual secretaria vai resolver?
+            <select value={sec} onChange={(e) => { setSec(e.target.value); setFormato('simples') }}>
+              {secretarias.map((s) => <option key={s.org} value={s.org}>{s.org === ORG ? `${s.nome} (minha)` : s.nome}</option>)}
+            </select>
+            {outraSec && <small className="dica">Vai para a entrada da outra secretaria. Lá eles aceitam (e resolvem) ou recusam com justificativa. Você acompanha no Painel.</small>}
+          </label>
+        )}
+        {!outraSec && <div className="opcoes">
           <button type="button" className={'opcao' + (formato === 'simples' ? ' on' : '')} onClick={() => setFormato('simples')}>📣 {nomeTipo}</button>
           <button type="button" className={'opcao' + (formato === 'monitoramento' ? ' on' : '')} onClick={() => setFormato('monitoramento')}>📈 Criar Monitoramento</button>
           <button type="button" className={'opcao' + (formato === 'obra' ? ' on' : '')} onClick={() => setFormato('obra')}>🏗️ Criar Monitoramento de Obras</button>
-        </div>
+        </div>}
         <div className="opcoes niveis">
           {NIVEIS.map((n) => <button type="button" key={n.n} className={'opcao nivel-' + n.n + (nivel === n.n ? ' on' : '')} onClick={() => setNivel(n.n)}>{n.nome}</button>)}
         </div>
@@ -53,10 +71,10 @@ export function NovoItem({ eu, membros, online, ir }: { eu: Membro; membros: Mem
         <label className="campo">Descrição<textarea value={descricao} onChange={(e) => setDescricao(e.target.value)} rows={4} /></label>
         <label className="campo">Prazo (livre)<input type="datetime-local" value={prazo} onChange={(e) => setPrazo(e.target.value)} required /></label>
         {formato === 'obra' && <label className="campo">Local da obra<input value={local} onChange={(e) => setLocal(e.target.value)} placeholder="Ex.: EM Padre Brandão" /></label>}
-        <div className="campo">Para quem{!nucleo && <small className="dica"> (Chamado vai só para setores)</small>}
+        {!outraSec && <div className="campo">Para quem{!nucleo && <small className="dica"> (Chamado vai só para setores)</small>}
           <EscolherPessoas membros={possiveis} escolhidos={destinos} mudar={setDestinos} online={online} />
-        </div>
-        {formato !== 'simples' && (
+        </div>}
+        {formato !== 'simples' && !outraSec && (
           <label className="campo">Responsável {formato === 'obra' ? '(obrigatório)' : '(opcional)'}
             <select value={responsavel} onChange={(e) => setResponsavel(e.target.value)} required={formato === 'obra'}>
               <option value="">{formato === 'obra' ? 'Escolha…' : 'Sem responsável: cada um conclui sua parte'}</option>
@@ -64,7 +82,7 @@ export function NovoItem({ eu, membros, online, ir }: { eu: Membro; membros: Mem
             </select>
           </label>
         )}
-        <EscolherArquivos arquivos={arquivos} mudar={setArquivos} />
+        {!outraSec && <EscolherArquivos arquivos={arquivos} mudar={setArquivos} />}
         <button className="primario largo" disabled={ocupado}>{ocupado ? 'Enviando…' : `Enviar ${formato === 'obra' ? 'Monitoramento de Obras' : formato === 'monitoramento' ? 'Monitoramento' : nomeTipo}`}</button>
       </form>
     </>

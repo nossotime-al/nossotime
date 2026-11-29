@@ -3,6 +3,7 @@ import { cobrar, responderReuniao } from '../lib/dados'
 import { atrasado, cartao, tituloChefe, fechado, nomeFormato, percentual, quando, type Item, type Membro, type Reuniao } from '../lib/modelo'
 import { Avatar, Barra, CartaoItem, Titulo, useAcao } from '../ui'
 import { InspecaoResumo } from './InspecaoResumo'
+import { PedidosExternos } from './PedidosExternos'
 import { TimeOperacao } from './TimeOperacao'
 
 type P = { eu: Membro; itens: Item[]; membros: Membro[]; online: Set<string>; reunioes: Reuniao[]; ir: (h: string) => void; premium?: boolean; veTudo: boolean }
@@ -103,6 +104,7 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
         <button className="kpi verde" onClick={() => ir('#chat')}><span>Online agora</span><b>{on.length}</b></button>
         <button className="kpi ouro" onClick={() => ir('#reunioes')}><span>Reuniões ativas</span><b>{ativas.length}</b></button>
       </div>
+      {!premium && <PedidosExternos eu={eu} ir={ir} />}
       {pendentes.map((r) => <CartaoReuniao key={r.id} r={r} eu={eu} ir={ir} />)}
       <div className={premium ? 'colunas' : ''}>
         <div>

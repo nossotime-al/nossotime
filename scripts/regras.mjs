@@ -130,6 +130,19 @@ const nossoTime = {
             },
           },
         },
+        // Modo Prefeitura: chamado aberto por alguém de outra secretaria da mesma instituição
+        pedidos_externos: {
+          '.read': nucleo,
+          $id: {
+            '.read': `auth != null && data.child('criador').val() === auth.uid`,
+            '.write': ou(
+              e(logado, '!data.exists()', `newData.child('criador').val() === auth.uid`, `newData.child('status').val() === 'novo'`, `root.child('nossotime_orgaos').child(auth.uid).child($inst).exists()`),
+              e(nucleo, 'data.exists()', 'newData.exists()'),
+            ),
+            '.validate': `newData.hasChildren(['titulo', 'criador', 'status', 'prazo'])`,
+          },
+        },
+        pedidos_enviados: { $uid: { '.read': `auth.uid === $uid`, '.write': e(ativo, `auth.uid === $uid`) } },
         reunioes: {
           '.read': ativo,
           $id: {

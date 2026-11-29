@@ -316,3 +316,46 @@ export const marcarGabinete = (uid: string, sim: boolean) => set(ref(db, `instit
 /** Itens de outra secretaria (só leitura; as regras liberam para o Gabinete e para o Secretário dela). */
 export const escutarItensDe = (org: string, f: (l: Item[] | null) => void) =>
   onValue(ref(db, `instituicoes/${INST}/orgaos/${org}/itens`), (s) => f(comId<Item>(s.val())), () => f(null))
+
+/* ---------------------------------------------------------------- Modo Prefeitura: chamado para outra secretaria */
+export type PedidoExterno = {
+  id: string; titulo: string; descricao?: string; nivel: Item['nivel']; prazo: number
+  criador: string; criador_nome: string; criador_assinatura: string; de_org: string; de_nome: string; criado_em: number
+  status: 'novo' | 'aceito' | 'recusado'; resposta?: string; respondido_por?: string; item_id?: string
+}
+/** Quem abre escolhe a secretaria que vai resolver: o pedido cai na entrada dela. */
+export async function enviarParaSecretaria(eu: Membro, dest: string, deNome: string, d: { titulo: string; descricao?: string; nivel: Item['nivel']; prazo: number }) {
+  const id = push(ref(db, `instituicoes/${INST}/orgaos/${dest}/pedidos_externos`)).key!
+  await set(ref(db, `instituicoes/${INST}/orgaos/${dest}/pedidos_externos/${id}`), limpo({
+    ...d, criador: eu.id, criador_nome: eu.nome, criador_assinatura: assinatura(eu), de_org: ORG, de_nome: deNome, criado_em: Date.now(), status: 'novo',
+  }))
+  await set(no('pedidos_enviados', eu.id, id), { dest, titulo: d.titulo, em: Date.now() })
+  return id
+}
+export const escutarPedidosExternos = (f: (l: PedidoExterno[]) => void) =>
+  onValue(no('pedidos_externos'), (s) => f(comId<PedidoExterno>(s.val()).sort((a, b) => b.criado_em - a.criado_em)), () => f([]))
+/** Aceitar: vira um Chamado normal desta secretaria, para mim. */
+export async function aceitarPedido(p: PedidoExterno, eu: Membro) {
+  const itemId = await criarItem(eu, { tipo: 'chamado', nivel: p.nivel, formato: 'simples', titulo: p.titulo, descricao: `${p.descricao ? p.descricao + '\n\n' : ''}Pedido de ${p.criador_assinatura} (${p.de_nome}).`, prazo: p.prazo }, [eu], [])
+  await update(no('pedidos_externos', p.id), { status: 'aceito', respondido_por: eu.nome, item_id: itemId })
+  return itemId
+}
+export async function recusarPedido(p: PedidoExterno, eu: Membro, texto: string) {
+  if (!texto.trim()) throw new Error('A justificativa é obrigatória para recusar.')
+  await update(no('pedidos_externos', p.id), { status: 'recusado', resposta: texto.trim(), respondido_por: eu.nome })
+}
+/** Meus pedidos para outras secretarias, com a situação de lá. */
+export function escutarMeusPedidos(uid: string, f: (l: (PedidoExterno & { dest: string })[]) => void) {
+  const fins: (() => void)[] = []
+  const atual = new Map<string, PedidoExterno & { dest: string }>()
+  const fimLista = onValue(no('pedidos_enviados', uid), (s) => {
+    fins.splice(0).forEach((x) => x()); atual.clear()
+    const lista = Object.entries((s.val() ?? {}) as Record<string, { dest: string; em: number }>).sort(([, a], [, b]) => b.em - a.em).slice(0, 20)
+    if (!lista.length) f([])
+    for (const [id, x] of lista) fins.push(onValue(ref(db, `instituicoes/${INST}/orgaos/${x.dest}/pedidos_externos/${id}`), (q) => {
+      if (q.exists()) atual.set(id, { ...(q.val() as PedidoExterno), id, dest: x.dest }); else atual.delete(id)
+      f([...atual.values()].sort((a, b) => b.criado_em - a.criado_em))
+    }, () => undefined))
+  }, () => f([]))
+  return () => { fimLista(); fins.forEach((x) => x()) }
+}
