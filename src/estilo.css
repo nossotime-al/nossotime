@@ -196,3 +196,10 @@ input[type=range] { width:100% }
 .acoes.secundarias button { font-size:14px; min-height:40px }
 .acoes.secundarias button.on { background:var(--marca); color:#fff; border-color:var(--marca) }
 .painel .rot { margin:10px 0 4px; font-weight:600; font-size:14px }
+.rapidas { display:flex; gap:6px; overflow-x:auto; padding:6px 10px }
+.rapidas .pilula { white-space:nowrap }
+.enviar .icone { min-width:40px; padding:6px; font-size:18px; display:grid; place-items:center; cursor:pointer }
+.enviar .gravando { background:#c62828; border-color:#c62828; animation:pisca 1s infinite }
+.msg audio { max-width:100%; height:36px; display:block; margin:4px 0 }
+.msg .virar { margin-left:8px; font-size:11px; padding:1px 6px; opacity:.75 }
+.enviar input { flex:1; min-width:0 }

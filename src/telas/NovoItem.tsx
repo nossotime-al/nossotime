@@ -10,10 +10,14 @@ export function NovoItem({ eu, membros, online, ir }: { eu: Membro; membros: Mem
   const nomeTipo = nucleo ? 'Comando' : 'Chamado'
   const [formato, setFormato] = useState<Formato>('simples')
   const [nivel, setNivel] = useState<Nivel>('normal')
-  const [titulo, setTitulo] = useState('')
-  const [descricao, setDescricao] = useState('')
+  // mensagem do chat convertida em Comando/Chamado (vem pronta)
+  const [pre] = useState<{ titulo?: string; descricao?: string; destino?: string }>(() => {
+    try { const x = JSON.parse(sessionStorage.getItem('pre_item') || '{}'); sessionStorage.removeItem('pre_item'); return x } catch { return {} }
+  })
+  const [titulo, setTitulo] = useState(pre.titulo ?? '')
+  const [descricao, setDescricao] = useState(pre.descricao ?? '')
   const [prazo, setPrazo] = useState(paraCampo(Date.now() + 2 * 864e5))
-  const [destinos, setDestinos] = useState<string[]>([])
+  const [destinos, setDestinos] = useState<string[]>(pre.destino ? [pre.destino] : [])
   const [responsavel, setResponsavel] = useState('')
   const [local, setLocal] = useState('')
   const [arquivos, setArquivos] = useState<File[]>([])

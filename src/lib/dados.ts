@@ -220,18 +220,29 @@ export const excluirReuniao = (id: string) => remove(no('reunioes', id))
 /* ---------------------------------------------------------------- chat privado 1 a 1 */
 export const escutarConversas = (uid: string, f: (c: { par: string; outro: string; nome: string; ultimo: string; em: number; lida: boolean }[]) => void) =>
   onValue(no('conversas', uid), (s) => f(Object.entries((s.val() ?? {}) as Record<string, { outro: string; nome: string; ultimo: string; em: number; lida: boolean }>).map(([k, v]) => ({ ...v, par: k })).sort((a, b) => b.em - a.em)))
-export const escutarMensagens = (p: string, f: (m: { id: string; de: string; texto: string; em: number }[]) => void) =>
-  onValue(no('chats', p, 'msgs'), (s) => f(comId<{ id: string; de: string; texto: string; em: number }>(s.val()).sort((a, b) => a.em - b.em)))
-export async function enviarMensagem(eu: Membro, outro: Membro, texto: string) {
+export type Msg = { id: string; de: string; texto: string; em: number; anexo?: Anexo }
+export const escutarMensagens = (p: string, f: (m: Msg[]) => void) =>
+  onValue(no('chats', p, 'msgs'), (s) => f(comId<Msg>(s.val()).sort((a, b) => a.em - b.em)))
+
+/** Anexo do chat (foto, PDF ou áudio): fica numa pasta que só as duas pessoas da conversa leem. */
+export async function enviarAnexoChat(p: string, arquivo: Blob, nome: string): Promise<Anexo> {
+  if (arquivo.size > 15 * 1024 * 1024) throw new Error('Arquivo maior que 15 MB.')
+  const tipo = arquivo.type || 'application/octet-stream'
+  if (!/^(image|audio)\//.test(tipo) && tipo !== 'application/pdf') throw new Error('Envie foto, PDF ou áudio.')
+  const r = sref(storage, `nossotime/${INST}/${ORG}/chats/${p}/${Date.now()}-${nome.replace(/[^\w.-]+/g, '_').slice(-60)}`)
+  await uploadBytes(r, arquivo, { contentType: tipo })
+  return { url: await getDownloadURL(r), nome, tipo }
+}
+export async function enviarMensagem(eu: Membro, outro: Membro, texto: string, anexo?: Anexo) {
   const p = par(eu.id, outro.id)
   const em = Date.now()
   const k = push(no('chats', p, 'msgs')).key!
-  const curto = texto.slice(0, 80)
-  await update(ref(db), {
-    [caminho('chats', p, 'msgs', k)]: { de: eu.id, texto, em },
+  const curto = texto ? texto.slice(0, 80) : anexo?.tipo.startsWith('audio/') ? '🎤 Áudio' : anexo?.tipo.startsWith('image/') ? '📷 Foto' : '📎 Anexo'
+  await update(ref(db), limpo({
+    [caminho('chats', p, 'msgs', k)]: { de: eu.id, texto, em, anexo },
     [caminho('conversas', eu.id, p)]: { outro: outro.id, nome: outro.nome, ultimo: curto, em, lida: true },
     [caminho('conversas', outro.id, p)]: { outro: eu.id, nome: eu.nome, ultimo: curto, em, lida: false },
-  })
+  }))
 }
 export const marcarLida = (uid: string, p: string) => set(no('conversas', uid, p, 'lida'), true).catch(() => undefined)
 
