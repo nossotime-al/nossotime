@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { onAuthStateChanged, type User } from 'firebase/auth'
 import { onValue } from 'firebase/database'
 import { auth, INST, no, noInst, ORG, usarOrgao } from './lib/firebase'
-import { escolherOrgao, meusOrgaos, type OrgaoNT } from './lib/acesso'
+import { escolherOrgao, linkTimeOperacao, meusOrgaos, type OrgaoNT } from './lib/acesso'
 import { escutarAvisos, escutarConversas, escutarItens, escutarMembros, escutarOnline, escutarReunioes, limparAvisosAntigos, marcarPresenca, type Aviso } from './lib/dados'
 import { alertar, ativos, suportado, ativarAlertas, vibrar } from './lib/alertas'
 import { cartao, ehNucleo, type Item, type Membro, type Reuniao } from './lib/modelo'
@@ -74,6 +74,8 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   useEffect(() => onValue(no('config', 'nome'), (s) => { if (s.val()) setNomeOrg(s.val() as string) }, () => undefined), [])
   // ícone do app = brasão da prefeitura (só aqui, depois do login)
   const [marcaNome, setMarcaNome] = useState('')
+  const [outraPlataforma, setOutraPlataforma] = useState('')
+  useEffect(() => { void linkTimeOperacao(eu.id).then(setOutraPlataforma) }, [eu.id])
   useEffect(() => onValue(noInst('config', 'marca_nome'), (s) => setMarcaNome((s.val() as string) || ''), () => undefined), [])
   const marca = marcaNome || nomeDaMarca(nomeOrg)
   useEffect(() => { aplicarMarcaDoCliente(marca, '', logo) }, [logo, marca])
@@ -123,6 +125,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
           <span><b>Nosso Time {marca}</b><small>{nomeOrg} · Sala de Comando</small></span>
         </a>
         <div className="topo-acoes">
+          {outraPlataforma && <a className="btn mudar-plat" href={outraPlataforma} title="Mudar plataforma: ir para o Time Operação">⇄<span className="txt"> Operação</span></a>}
           {orgaos.length > 1 && (
             <select className="trocar-orgao" title="Trocar de órgão" value={INST + '/' + ORG} onChange={(e) => { const o = orgaos.find((x) => x.inst + '/' + x.org === e.target.value); if (o) trocar(o) }}>
               {orgaos.map((o) => <option key={o.inst + '/' + o.org} value={o.inst + '/' + o.org}>⇄ {o.nome}</option>)}

@@ -163,3 +163,12 @@ export function escolherOrgao(l: OrgaoNT[]) {
   if (!l.length || l.some((o) => o.inst === INST && o.org === ORG)) return
   usarOrgao(l[0].inst, l[0].org)
 }
+
+/** Mudar Plataforma: se a pessoa também tem acesso ao Time Operação, devolve o link para ir direto. */
+export async function linkTimeOperacao(uid: string): Promise<string> {
+  const m = await get(ref(db, `usuarios_orgao/${uid}`)).catch(() => null)
+  const orgao = (m?.val() as string) || ''
+  if (orgao) return `https://timeoperacao.site/?orgao=${orgao}`
+  const u = await get(ref(db, `orgaos/${ORG}/usuarios/${uid}/ativo`)).catch(() => null)
+  return u?.val() === true ? `https://timeoperacao.site/?orgao=${ORG}` : ''
+}
