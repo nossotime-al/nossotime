@@ -39,9 +39,22 @@ async function nomeDe(uid) {
   try { const u = await admin.auth().getUser(uid); return u.displayName || u.email || uid } catch { return uid }
 }
 
+const MESES_GUARDADOS = 24 // LGPD: o registro fica 2 anos e depois some sozinho
+
 async function registrar(tipo, caminho, autor, resumo) {
   const em = Date.now()
   await db().ref(`auditoria/${mesDe(em)}`).push({ em, tipo, caminho, autor: autor || '', resumo: resumo || '' })
+  if (Math.random() < 0.02) {
+    const corte = new Date(em); corte.setUTCMonth(corte.getUTCMonth() - MESES_GUARDADOS)
+    const velhos = await db().ref('auditoria').orderByKey().endAt(mesDe(corte.getTime())).get()
+    await Promise.all(Object.keys(velhos.val() || {}).map((k) => db().ref(`auditoria/${k}`).remove()))
+  }
+}
+
+// pessoa desativada ou apagada: derruba o login dela em todos os aparelhos na hora (o app pede e-mail e senha de novo)
+async function derrubarSessoes(uid, caminho) {
+  if (!uid || uid === (await uidDoDono())) return
+  try { await admin.auth().revokeRefreshTokens(uid); await registrar('sessoes_encerradas', caminho, 'admin', 'login encerrado em todos os aparelhos') } catch { /* conta já apagada */ }
 }
 
 async function alertar(titulo, texto, extra) {
@@ -66,6 +79,9 @@ async function contarExclusao(autor, caminho) {
   if (!autor || autor === 'admin') return
   const k = `seguranca/contagem/${autor}/${horaDe(Date.now())}`
   const r = await db().ref(k).transaction((n) => (Number(n) || 0) + 1)
+  // limpa as contagens de mais de 2 dias desta pessoa
+  const velhas = await db().ref(`seguranca/contagem/${autor}`).orderByKey().endAt(horaDe(Date.now() - 48 * 3600e3)).get()
+  await Promise.all(Object.keys(velhas.val() || {}).map((h) => db().ref(`seguranca/contagem/${autor}/${h}`).remove()))
   if (r.committed && r.snapshot.val() === LIMITE_EXCLUSOES) {
     const quem = await nomeDe(autor)
     await registrar('exclusao_em_massa', caminho, autor, `${LIMITE_EXCLUSOES} exclusões na mesma hora`)
@@ -90,8 +106,8 @@ functions.cloudEvent('vigiaUsuarioOp', async (ev) => {
     await registrar('adm_removido', caminho, autor, `${nome} deixou de ser ADM (${org})`)
   }
   if (!antes && agora) await registrar('pessoa_nova', caminho, autor, `${nome} entrou no Time Operação (${org}) como ${agora.role || '?'}`)
-  else if (antes && !agora) { await registrar('pessoa_apagada', caminho, autor, `${nome} foi apagado(a) do Time Operação (${org})`); await contarExclusao(autor, caminho) }
-  else if (antes && agora && antes.ativo === true && agora.ativo !== true) await registrar('pessoa_desativada', caminho, autor, `${nome} foi desativado(a) (${org})`)
+  else if (antes && !agora) { await registrar('pessoa_apagada', caminho, autor, `${nome} foi apagado(a) do Time Operação (${org})`); await contarExclusao(autor, caminho); await derrubarSessoes(uid, caminho) }
+  else if (antes && agora && antes.ativo === true && agora.ativo !== true) { await registrar('pessoa_desativada', caminho, autor, `${nome} foi desativado(a) (${org})`); await derrubarSessoes(uid, caminho) }
 })
 
 /* Membro do Nosso Time mudou: instituicoes/{inst}/orgaos/{org}/membros/{uid} */
@@ -111,8 +127,8 @@ functions.cloudEvent('vigiaMembroNt', async (ev) => {
     await registrar('adm_removido', caminho, autor, `${nome} deixou de ser ADM (${onde})`)
   }
   if (!antes && agora) await registrar('pessoa_nova', caminho, autor, `${nome} entrou no Nosso Time (${onde}) como ${agora.tipo || '?'}`)
-  else if (antes && !agora) { await registrar('pessoa_apagada', caminho, autor, `${nome} foi apagado(a) do Nosso Time (${onde})`); await contarExclusao(autor, caminho) }
-  else if (antes && agora && antes.ativo === true && agora.ativo !== true) await registrar('pessoa_desativada', caminho, autor, `${nome} foi desativado(a) (${onde})`)
+  else if (antes && !agora) { await registrar('pessoa_apagada', caminho, autor, `${nome} foi apagado(a) do Nosso Time (${onde})`); await contarExclusao(autor, caminho); await derrubarSessoes(uid, caminho) }
+  else if (antes && agora && antes.ativo === true && agora.ativo !== true) { await registrar('pessoa_desativada', caminho, autor, `${nome} foi desativado(a) (${onde})`); await derrubarSessoes(uid, caminho) }
 })
 
 /* Algo foi para a lixeira (Time Operação e Nosso Time) */
