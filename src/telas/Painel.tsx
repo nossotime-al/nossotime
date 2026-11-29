@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { cobrar, responderReuniao } from '../lib/dados'
 import { atrasado, cartao, tituloChefe, fechado, nomeFormato, percentual, quando, type Item, type Membro, type Reuniao } from '../lib/modelo'
 import { Avatar, Barra, CartaoItem, Titulo, useAcao } from '../ui'
@@ -8,6 +8,8 @@ import { TimeOperacao } from './TimeOperacao'
 import { estiloDoModelo, MeusBlocos, TopoPainel } from './PainelEstilo'
 import { modeloAtual } from './Ajustes'
 import { BotaoRelatorio, relatorioItens, relatorioReunioes } from './Relatorio'
+import { definirNumeros } from './Atualizar'
+import { numeros } from '../lib/modelo'
 
 type P = { eu: Membro; itens: Item[]; membros: Membro[]; online: Set<string>; reunioes: Reuniao[]; ir: (h: string) => void; premium?: boolean; veTudo: boolean }
 
@@ -99,6 +101,17 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
     if (i.status === 'resolvido') v.resolvidos++; else if (!fechado(i)) { v.abertos++; if (atrasado(i)) v.atrasados++ }
     setores.set(s, v)
   }
+  // números desta tela para o "Seu dia em números" do botão 🔄
+  const n = numeros(itens, agora)
+  const FUSO = 3 * 3600e3, dia = (ms: number) => new Date(ms - FUSO).toISOString().slice(0, 10)
+  const semana = Array.from({ length: 7 }, (_, k) => dia(agora - (6 - k) * 86400e3)).map((d) => itens.filter((i) => i.status === 'resolvido' && i.fechamento?.em && dia(i.fechamento.em) === d).length)
+  const entregas7 = semana.reduce((a, b) => a + b, 0)
+  useEffect(() => definirNumeros([
+    { rotulo: 'Precisam de você', numero: atrasados.length, cor: atrasados.length ? '#ff7b7b' : '#4fe3a1', texto: atrasados.length ? `${atrasados.length === 1 ? 'item atrasado' : 'itens atrasados'} no seu painel${atrasados[0] ? ` · o mais antigo: ${[...atrasados].sort((a, b) => a.prazo - b.prazo)[0].titulo}` : ''}` : 'nada atrasado. Tudo em dia!' },
+    { rotulo: 'Entregas na semana', numero: entregas7, cor: '#4fe3a1', texto: `${andamento.length} em andamento agora`, serie: semana },
+    { rotulo: 'Ritmo de hoje', numero: n.pct, sufixo: '%', cor: '#4FB3F2', texto: 'das demandas dentro do prazo' },
+  ]), [atrasados.length, entregas7, n.pct, andamento.length])
+
   return (
     <div className={premium ? 'premium' : ''}>
       {premium ? <div className="sala-cab"><Titulo sobre="SÓ NO COMPUTADOR" titulo="Sala de Comando" /><span className="linha-botoes"><a href="#sala" className="btn">📺 Cockpit</a><a href="#telao" className="btn primario">⛶ Tela cheia (telão)</a></span></div>

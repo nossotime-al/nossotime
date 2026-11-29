@@ -3,6 +3,7 @@ import { onValue, ref } from 'firebase/database'
 import { escutarItensDe, escutarSecretarias } from '../lib/dados'
 import { db, ORG } from '../lib/firebase'
 import { atrasado, fechado, type Item, type Membro } from '../lib/modelo'
+import { definirNumeros } from './Atualizar'
 import logoEscuro from '../assets/nosso-time-escuro.svg'
 import './sala.css'
 
@@ -281,6 +282,12 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true }:
       serie, rotulos, totalSerie, mediaSerie, colunasGrafico, gargalos, maxGar, melhores, piores, evs: evs.slice(0, 4), fotos,
     }
   }, [agora, itens, membros, outros, chs, vis, unid, periodo, prefeitura, secs, orgs.join()])
+
+  useEffect(() => definirNumeros([
+    { rotulo: 'Ritmo de execução', numero: d.pct, sufixo: '%', cor: '#4FB3F2', texto: d.atrasados ? `${d.atrasados} atrasado${d.atrasados > 1 ? 's' : ''} agora` : 'nenhum atrasado' },
+    { rotulo: 'Entregas no mês', numero: d.entregasMes, cor: '#4fe3a1', texto: 'comandos e chamados resolvidos', serie: d.entregasSerie },
+    { rotulo: d.gargalos[0] ? 'Gargalo nº 1' : 'Urgentes agora', numero: d.gargalos[0] ? d.gargalos[0].urgentes + d.gargalos[0].atrasados : d.urgentes, cor: '#ff7b7b', texto: d.gargalos[0] ? `${d.gargalos[0].nome} · ${d.gargalos[0].detalhe}` : 'nada urgente parado' },
+  ]), [d.pct, d.atrasados, d.entregasMes, d.urgentes, d.gargalos[0]?.nome])
 
   const relogio = new Date(agora - FUSO)
   const hora = `${String(relogio.getUTCHours()).padStart(2, '0')}:${String(relogio.getUTCMinutes()).padStart(2, '0')}`
