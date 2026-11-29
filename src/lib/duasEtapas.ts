@@ -4,7 +4,7 @@
  * Tela do código: 3 modelos aprovados (A Cartão é o padrão), escolha guardada neste aparelho.
  */
 import {
-  getMultiFactorResolver, multiFactor, PhoneAuthProvider, PhoneMultiFactorGenerator, RecaptchaVerifier,
+  EmailAuthProvider, getMultiFactorResolver, multiFactor, reauthenticateWithCredential, PhoneAuthProvider, PhoneMultiFactorGenerator, RecaptchaVerifier,
   type MultiFactorError, type MultiFactorResolver, type PhoneMultiFactorInfo, type User,
 } from 'firebase/auth'
 import { auth } from './firebase'
@@ -53,6 +53,12 @@ export function normalizarCelular(t: string) {
   const d = t.replace(/\D/g, '')
   if (t.trim().startsWith('+')) return '+' + d
   return '+55' + d.replace(/^0+/, '').replace(/^55(?=\d{10,11}$)/, '')
+}
+/** Ligar/desligar exige login recente: confirma a senha atual antes (se a pessoa já tem 2 etapas, devolve o resolvedor do código). */
+export async function confirmarSenhaAtual(u: User, senha: string): Promise<MultiFactorResolver | null> {
+  if (!senha) throw new Error('Digite a sua senha.')
+  try { await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email ?? '', senha)); return null }
+  catch (e) { if (pedeSegundaEtapa(e)) return resolvedorDe(e); throw e }
 }
 export async function mandarCodigoAtivar(u: User, celular: string) {
   const session = await multiFactor(u).getSession()
