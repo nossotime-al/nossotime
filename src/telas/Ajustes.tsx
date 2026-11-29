@@ -15,11 +15,9 @@ export const MODELOS = [
   { id: '4', nome: 'Noite · premium (padrão)', cores: ['#061630', '#4FB3F2', '#D9A637'] },
   { id: '5', nome: 'Cartão premium · claro', cores: ['#0A2540', '#1F4FD1', '#F3F6FB'] },
   { id: '6', nome: 'Briefing · as 3 coisas do dia', cores: ['#FBFAF7', '#0A2540', '#b5841f'] },
-  { id: '1', nome: 'Modelo 1 · Institucional Azul', cores: ['#103656', '#f5a623', '#f3f6fa'] },
-  { id: '2', nome: 'Modelo 2 · Noite Executiva', cores: ['#0b1220', '#38bdf8', '#7b5cff'] },
-  { id: '3', nome: 'Modelo 3 · Minimalista Claro', cores: ['#ffffff', '#0f766e', '#e11d48'] },
 ]
-export function modeloAtual(): string { try { return localStorage.getItem('nt-modelo') || '4' } catch { return '4' } }
+/** No máximo 3 aparências (pedido do dono): Noite, Cartão e Briefing. Quem tinha uma antiga volta para a Noite. */
+export function modeloAtual(): string { try { const m = localStorage.getItem('nt-modelo') || '4'; return ['4', '5', '6'].includes(m) ? m : '4' } catch { return '4' } }
 export function aplicarModelo(id = modeloAtual()) {
   document.documentElement.dataset.modelo = id
   const cor = ({ '2': '#0b1220', '3': '#ffffff', '4': '#061630', '5': '#F3F6FB', '6': '#FBFAF7' } as Record<string, string>)[id] ?? '#103656'
