@@ -141,3 +141,8 @@
 @keyframes at-cai { to { transform:translateY(110vh) rotate(540deg) } }
 .at-ok { font:600 22px Outfit,sans-serif; color:#4fe3a1; margin-top:28px }
 @media (prefers-reduced-motion:reduce) { .at *, .at { animation-duration:.01s !important; animation-iteration-count:1 !important } }
+
+/* tudo tocável no topo do painel (29/11) */
+.pe-clic{cursor:pointer;border-radius:14px;transition:background .15s,box-shadow .15s}
+.pe-clic:hover,.pe-clic:focus-visible{outline:none;box-shadow:0 0 0 2px rgba(79,179,242,.45)}
+.pe-pulso>.pe-clic:hover,.pe-chips .pe-clic:hover{background:rgba(79,179,242,.08)}

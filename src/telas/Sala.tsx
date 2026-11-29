@@ -22,7 +22,11 @@ type Ch = {
   foto_antes?: { url?: string }; foto_depois?: { url?: string }
 }
 type Vis = { org: string; unit_id: number; status: string; inspected_on: string; rooms?: { situacao?: string }[]; summary?: { pontos?: number } }
-type Ev = { em: number; cor: string; t: string; s: string }
+type Ev = { em: number; cor: string; t: string; s: string; lin: Lin }
+/** Uma linha do painel de detalhe: toque abre o item (ir), o Time Operação (fora) ou a conversa (quem). */
+type Lin = { t: string; s?: string; cor?: string; ir?: string; fora?: string; fotos?: string[]; quem?: string }
+type Det = { titulo: string; sub?: string; linhas: Lin[]; vazio?: string; atalhos?: { t: string; ir: string }[] }
+const OP = 'https://timeoperacao.site/'
 
 const FUSO = 3 * 3600e3 // Maceió: UTC−3, sem horário de verão
 const diaDe = (ms: number) => new Date(ms - FUSO).toISOString().slice(0, 10)
@@ -38,16 +42,42 @@ function duracao(ms: number) {
   if (h >= 48) return `${Math.round(h / 24)}d`
   return h ? `${h}h${String(m).padStart(2, '0')}` : `${m}min`
 }
+const dataC = (ms?: number) => (ms ? new Date(ms).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio', day: '2-digit', month: '2-digit' }) : '')
+const ST: Record<string, string> = { aberto: 'Em aberto', andamento: 'Em andamento', resolvido: 'Resolvido', rejeitado: 'Recusado', cancelado: 'Cancelado' }
+function linItem(i: Item, org: string, agora: number, extra = ''): Lin {
+  const atr = !fechado(i) && atrasado(i, agora)
+  const cor = i.status === 'resolvido' ? '#4fe3a1' : atr ? '#ff5a5a' : i.nivel === 'urgente' ? '#ff9b4d' : fechado(i) ? '#8FA6CC' : '#4FB3F2'
+  const quando = i.status === 'resolvido' ? 'entregue ' + dataC(fim(i)) : fechado(i) ? '' : 'prazo ' + dataC(i.prazo) + (atr ? ' (atrasado)' : '')
+  return {
+    t: (i.nivel === 'urgente' && !fechado(i) ? '🔴 ' : '') + i.titulo, cor,
+    s: [i.tipo === 'comando' ? 'Comando' : 'Chamado', ST[i.status] ?? i.status, quando, i.responsavel_nome, extra].filter(Boolean).join(' · '),
+    ir: org === ORG ? '#item/' + i.id : undefined, quem: org === ORG ? i.responsavel : undefined,
+  }
+}
+function linCh(c: Ch, agora: number, extra = ''): Lin {
+  const atr = chAtrasado(c, agora)
+  const quando = c.status === 'resolvido' ? 'resolvido ' + dataC(c.resolvido_em) + (c.resolvido_por_nome ? ' por ' + c.resolvido_por_nome : '') : 'prazo ' + dataC(c.prazo) + (atr ? ' (atrasado)' : '')
+  return {
+    t: (c.prioridade === 'Urgente' && chAberto(c) ? '🔴 ' : '') + ([c.unidade_nome, c.ambiente].filter(Boolean).join(' · ') || 'Chamado da unidade'),
+    s: [c.categoria_problema, c.prioridade, ST[c.status ?? ''] ?? c.status, quando, c.status !== 'resolvido' ? c.responsavel_nome : '', extra].filter(Boolean).join(' · '),
+    cor: c.status === 'resolvido' ? '#4fe3a1' : atr ? '#ff5a5a' : c.prioridade === 'Urgente' ? '#ff9b4d' : '#4FB3F2',
+    fotos: [c.foto_antes?.url, c.foto_depois?.url].filter(Boolean) as string[], fora: OP + '#chamados',
+  }
+}
+/** Ordem do detalhe: atrasados, urgentes, depois o prazo mais perto. */
+const peso = (l: Lin) => (l.cor === '#ff5a5a' ? 0 : l.cor === '#ff9b4d' ? 1 : l.cor === '#4FB3F2' ? 2 : 3)
+const ordenarLin = (ls: Lin[]) => [...ls].sort((a, b) => peso(a) - peso(b))
 function ha(ms: number, agora: number) {
   const m = Math.max(1, Math.round((agora - ms) / 60e3))
   return m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.round(m / 60)} h` : `há ${Math.round(m / 1440)} dias`
 }
 
 /** Grupo do ranking e dos gargalos: secretaria, unidade/escola ou setor. */
-type G = { nome: string; abertos: number; atrasados: number; urgentes: number; resolvidos: number; noPrazo: number; detalhe: string; indiceInsp?: number }
-const novoG = (nome: string): G => ({ nome, abertos: 0, atrasados: 0, urgentes: 0, resolvidos: 0, noPrazo: 0, detalhe: '' })
-function somaItem(g: G, i: Item, agora: number) {
+type G = { nome: string; abertos: number; atrasados: number; urgentes: number; resolvidos: number; noPrazo: number; detalhe: string; indiceInsp?: number; lin: Lin[]; insp?: Lin }
+const novoG = (nome: string): G => ({ nome, abertos: 0, atrasados: 0, urgentes: 0, resolvidos: 0, noPrazo: 0, detalhe: '', lin: [] })
+function somaItem(g: G, i: Item, agora: number, org = ORG) {
   if (i.status === 'cancelado') return
+  if (i.status === 'resolvido' || !fechado(i)) g.lin.push(linItem(i, org, agora))
   if (i.status === 'resolvido') { g.resolvidos++; if (fim(i) <= i.prazo) g.noPrazo++; return }
   if (fechado(i)) return
   g.abertos++
@@ -55,6 +85,7 @@ function somaItem(g: G, i: Item, agora: number) {
   if (atrasado(i, agora)) { g.atrasados++; if (!g.detalhe) g.detalhe = i.titulo } else g.noPrazo++
 }
 function somaCh(g: G, c: Ch, agora: number) {
+  if (c.status === 'resolvido' || chAberto(c)) g.lin.push(linCh(c, agora))
   if (c.status === 'resolvido') { g.resolvidos++; if (resolvidoNoPrazo(c)) g.noPrazo++; return }
   if (!chAberto(c)) return
   g.abertos++
@@ -118,6 +149,9 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true }:
   const [vis, setVis] = useState<Record<string, Vis[]>>({})
   const [unid, setUnid] = useState<Record<string, Record<string, string>>>({})
   const [periodo, setPeriodo] = useState<'hoje' | '7' | '30'>('hoje')
+  const [det, setDet] = useState<Det | null>(null)
+  const detAberto = useRef(false)
+  detAberto.current = Boolean(det)
   useEffect(() => { const t = setInterval(() => setAgora(Date.now()), 30000); return () => clearInterval(t) }, [])
   useEffect(() => { if (gabinete) return escutarSecretarias(setSecs) }, [gabinete])
   const prefeitura = gabinete && secs.length > 1
@@ -146,7 +180,11 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true }:
   // tela cheia só no #telao; Esc volta
   useEffect(() => {
     if (cheia) document.documentElement.requestFullscreen?.().catch(() => undefined)
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.fullscreenElement) location.hash = cheia ? '#sala' : '#painel' }
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      if (detAberto.current) { setDet(null); return }
+      if (!document.fullscreenElement) location.hash = cheia ? '#sala' : '#painel'
+    }
     addEventListener('keydown', esc)
     return () => { removeEventListener('keydown', esc); if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined) }
   }, [cheia])
@@ -176,7 +214,22 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true }:
 
     // números gerais
     const geral = novoG('geral')
-    todosItens.forEach((i) => somaItem(geral, i, agora)); todosCh.forEach((c) => somaCh(geral, c, agora))
+    for (const o of orgs) itensDe(o).forEach((i) => somaItem(geral, i, agora, o))
+    todosCh.forEach((c) => somaCh(geral, c, agora))
+    const secDe = (org: string) => (prefeitura ? nomeDe(org) : '')
+    const abertosLin = ordenarLin([
+      ...orgs.flatMap((o) => itensDe(o).filter((i) => !fechado(i)).map((i) => linItem(i, o, agora, secDe(o)))),
+      ...todosCh.filter(chAberto).map((c) => linCh(c, agora, secDe(c.org))),
+    ])
+    const urgLin = abertosLin.filter((l) => l.t.startsWith('🔴'))
+    const chResLin = todosCh.filter((c) => c.status === 'resolvido').sort((a, b) => (b.resolvido_em ?? 0) - (a.resolvido_em ?? 0)).map((c) => linCh(c, agora, secDe(c.org)))
+    const nomeUnid = (v: Vis) => unid[v.org]?.[String(v.unit_id)] || 'Unidade ' + v.unit_id
+    const linVis = (v: Vis): Lin => {
+      const r = (v.rooms ?? []).filter((a) => a.situacao)
+      const pe = r.filter((a) => a.situacao === 'Péssimo').length, rg = r.filter((a) => a.situacao === 'Regular').length
+      return { t: nomeUnid(v), s: [dataC(Date.parse(v.inspected_on + 'T12:00:00Z')), `${r.length} ambientes`, pe ? `${pe} péssimo${pe > 1 ? 's' : ''}` : '', rg ? `${rg} regular${rg > 1 ? 'es' : ''}` : '', secDe(v.org)].filter(Boolean).join(' · '),
+        cor: pe ? '#ff5a5a' : rg ? '#D9A637' : '#4fe3a1', fora: OP + '#painel' }
+    }
     const pct = pctG(geral)
     const chRes = todosCh.filter((c) => c.status === 'resolvido').length
     const taxaCh = todosCh.length ? chRes / todosCh.length : 0
@@ -185,15 +238,26 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true }:
     const taxaInsp = totalUnid ? inspMes / totalUnid : 0
 
     // entregas com hora (itens resolvidos + chamados resolvidos)
-    const entregas = [
-      ...todosItens.filter((i) => i.status === 'resolvido').map(fim),
-      ...todosCh.filter((c) => c.status === 'resolvido' && c.resolvido_em).map((c) => c.resolvido_em!),
-    ].filter(Boolean)
+    const entregasR = [
+      ...orgs.flatMap((o) => itensDe(o).filter((i) => i.status === 'resolvido' && fim(i)).map((i) => ({ em: fim(i), lin: linItem(i, o, agora, secDe(o)), dur: fim(i) - i.criado_em }))),
+      ...todosCh.filter((c) => c.status === 'resolvido' && c.resolvido_em).map((c) => ({ em: c.resolvido_em!, lin: linCh(c, agora, secDe(c.org)), dur: c.aberto_em ? c.resolvido_em! - c.aberto_em : 0 })),
+    ].sort((a, b) => b.em - a.em)
+    const entregas = entregasR.map((e) => e.em)
+    const entregasMesLin = entregasR.filter((e) => diaDe(e.em).startsWith(mes)).map((e) => e.lin)
     const entregasMes = entregas.filter((t) => diaDe(t).startsWith(mes)).length
     const dias = (n: number) => Array.from({ length: n }, (_, k) => diaDe(agora - (n - 1 - k) * 86400e3))
     const porDia = (lista: number[], n: number) => { const ds = dias(n); return ds.map((x) => lista.filter((t) => diaDe(t) === x).length) }
     const inspDias = (n: number) => dias(n).map((x) => todasVis.filter((v) => v.status === 'completed' && v.inspected_on === x).length)
-    const inspHoje = todasVis.filter((v) => v.status === 'completed' && v.inspected_on === hoje).length
+    const inspHojeV = todasVis.filter((v) => v.status === 'completed' && v.inspected_on === hoje)
+    const inspHoje = inspHojeV.length
+    const inspHojeLin = inspHojeV.map(linVis)
+    // unidades: inspecionadas no mês primeiro, depois as que faltam
+    const unidLin: Lin[] = []
+    for (const o of orgs) for (const [k, nome] of Object.entries(unid[o] ?? {})) {
+      const v = todasVis.filter((x) => x.org === o && String(x.unit_id) === k && x.status === 'completed').sort((a, b) => b.inspected_on.localeCompare(a.inspected_on))[0]
+      unidLin.push(v && v.inspected_on.startsWith(mes) ? linVis(v) : { t: nome, s: [v ? 'última inspeção ' + dataC(Date.parse(v.inspected_on + 'T12:00:00Z')) : 'nunca inspecionada', 'falta inspecionar este mês', secDe(o)].filter(Boolean).join(' · '), cor: '#8FA6CC', fora: OP + '#inicio' })
+    }
+    unidLin.sort((a, b) => (a.cor === '#8FA6CC' ? 1 : 0) - (b.cor === '#8FA6CC' ? 1 : 0))
 
     // tempo médio de resolução (últimos 30 dias)
     const janela = agora - 30 * 86400e3
@@ -202,6 +266,7 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true }:
       ...todosItens.filter((i) => i.status === 'resolvido' && fim(i) > janela).map((i) => fim(i) - i.criado_em),
     ].filter((t) => t > 0)
     const media = tempos.length ? tempos.reduce((a, b) => a + b, 0) / tempos.length : 0
+    const tempoLin = entregasR.filter((e) => e.em > janela && e.dur > 0).sort((a, b) => b.dur - a.dur).map((e) => ({ ...e.lin, s: 'levou ' + duracao(e.dur) + ' · ' + e.lin.s }))
     const mediaDias = dias(7).map((x) => {
       const ts = todosCh.filter((c) => c.status === 'resolvido' && c.aberto_em && c.resolvido_em && diaDe(c.resolvido_em) === x).map((c) => c.resolvido_em! - c.aberto_em!)
       return ts.length ? ts.reduce((a, b) => a + b, 0) / ts.length : 0
@@ -221,6 +286,8 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true }:
       rotulos = dias(n).filter((_, k) => n === 7 || k % 5 === 0 || k === n - 1).map((x) => x.slice(8) + '/' + x.slice(5, 7))
     }
     const totalSerie = serie.reduce((a, b) => a + b, 0)
+    const desde = periodo === 'hoje' ? hoje : dias(periodo === '7' ? 7 : 30)[0]
+    const serieLin = entregasR.filter((e) => diaDe(e.em) >= desde).map((e) => ({ ...e.lin, s: (periodo === 'hoje' ? `${String(horaDe(e.em)).padStart(2, '0')}h · ` : '') + e.lin.s }))
     const mediaSerie = serie.length ? totalSerie / serie.length : 0
     const colunasGrafico = periodo === 'hoje' ? 13 : serie.length
 
@@ -229,7 +296,7 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true }:
     if (prefeitura) {
       for (const s of secs) {
         const g = novoG(s.nome)
-        itensDe(s.org).forEach((i) => somaItem(g, i, agora)); (chs[s.org] ?? []).forEach((c) => somaCh(g, c, agora))
+        itensDe(s.org).forEach((i) => somaItem(g, i, agora, s.org)); (chs[s.org] ?? []).forEach((c) => somaCh(g, c, agora))
         if (g.abertos + g.resolvidos) grupos.push(g)
       }
     } else {
@@ -250,7 +317,7 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true }:
         const nome = unid[ORG]?.[String(v.unit_id)]; if (!nome) continue
         const r = (v.rooms ?? []).filter((a) => a.situacao)
         const ind = r.length ? Math.round(((r.filter((a) => a.situacao === 'Regular').length + 2 * r.filter((a) => a.situacao === 'Péssimo').length) / (2 * r.length)) * 100) : v.summary?.pontos
-        if (ind != null) pega(nome).indiceInsp = ind
+        if (ind != null) { const g = pega(nome); g.indiceInsp = ind; g.insp = linVis(v) }
       }
       grupos.push(...m.values())
     }
@@ -264,12 +331,14 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true }:
     const evs: Ev[] = []
     const sec = (org: string) => (prefeitura ? ` · ${nomeDe(org)}` : '')
     for (const c of todosCh) {
-      if (c.status === 'resolvido' && c.resolvido_em) evs.push({ em: c.resolvido_em, cor: '#4fe3a1', t: `Chamado resolvido · ${c.unidade_nome ?? ''}${c.ambiente ? ', ' + c.ambiente : ''}`, s: c.resolvido_por_nome ?? '' })
-      if (c.aberto_em) evs.push({ em: c.aberto_em, cor: c.prioridade === 'Urgente' ? '#ff5a5a' : '#4FB3F2', t: `${c.prioridade === 'Urgente' ? 'Novo urgente' : 'Novo chamado'} · ${c.unidade_nome ?? ''}${c.ambiente ? ', ' + c.ambiente : ''}`, s: (c.categoria_problema ?? '') + sec(c.org) })
+      const lin = linCh(c, agora, secDe(c.org))
+      if (c.status === 'resolvido' && c.resolvido_em) evs.push({ em: c.resolvido_em, cor: '#4fe3a1', t: `Chamado resolvido · ${c.unidade_nome ?? ''}${c.ambiente ? ', ' + c.ambiente : ''}`, s: c.resolvido_por_nome ?? '', lin })
+      if (c.aberto_em) evs.push({ em: c.aberto_em, cor: c.prioridade === 'Urgente' ? '#ff5a5a' : '#4FB3F2', t: `${c.prioridade === 'Urgente' ? 'Novo urgente' : 'Novo chamado'} · ${c.unidade_nome ?? ''}${c.ambiente ? ', ' + c.ambiente : ''}`, s: (c.categoria_problema ?? '') + sec(c.org), lin })
     }
     for (const o of orgs) for (const i of itensDe(o)) {
-      if (i.status === 'resolvido' && fim(i)) evs.push({ em: fim(i), cor: '#4fe3a1', t: `Entregue · ${i.titulo}`, s: (i.fechamento?.nome ?? i.responsavel_nome ?? '') + sec(o) })
-      evs.push({ em: i.criado_em, cor: i.nivel === 'urgente' ? '#ff5a5a' : '#4FB3F2', t: `${i.nivel === 'urgente' ? 'Urgente' : i.tipo === 'comando' ? 'Novo comando' : 'Novo chamado'} · ${i.titulo}`, s: i.criador_nome + sec(o) })
+      const lin = linItem(i, o, agora, secDe(o))
+      if (i.status === 'resolvido' && fim(i)) evs.push({ em: fim(i), cor: '#4fe3a1', t: `Entregue · ${i.titulo}`, s: (i.fechamento?.nome ?? i.responsavel_nome ?? '') + sec(o), lin })
+      evs.push({ em: i.criado_em, cor: i.nivel === 'urgente' ? '#ff5a5a' : '#4FB3F2', t: `${i.nivel === 'urgente' ? 'Urgente' : i.tipo === 'comando' ? 'Novo comando' : 'Novo chamado'} · ${i.titulo}`, s: i.criador_nome + sec(o), lin })
     }
     evs.sort((a, b) => b.em - a.em)
 
@@ -279,6 +348,7 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true }:
     return {
       pct, atrasados: geral.atrasados, urgentes: geral.urgentes, taxaCh, taxaInsp, inspMes, totalUnid,
       inspHoje, inspSerie: inspDias(10), entregasMes, entregasSerie: porDia(entregas, 10), media, mediaDias,
+      abertosLin, urgLin, chResLin, inspHojeLin, unidLin, entregasMesLin, tempoLin, serieLin, abertos: geral.abertos,
       serie, rotulos, totalSerie, mediaSerie, colunasGrafico, gargalos, maxGar, melhores, piores, evs: evs.slice(0, 4), fotos,
     }
   }, [agora, itens, membros, outros, chs, vis, unid, periodo, prefeitura, secs, orgs.join()])
@@ -295,6 +365,19 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true }:
   const fmt = (n: number) => n.toLocaleString('pt-BR')
   const corGar = (k: number) => (['#ff5a5a', '#ff9b4d', '#D9A637', '#D9A637'] as const)[k]
   const quem = prefeitura ? 'Prefeito' : 'Secretário'
+  /** Tudo na Sala é tocável: abre o painel de detalhe por cima. */
+  const toque = (abrir: () => Det) => ({
+    role: 'button' as const, tabIndex: 0,
+    onClick: (e: React.MouseEvent) => { e.stopPropagation(); setDet(abrir()) },
+    onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); setDet(abrir()) } },
+  })
+  const caixaSe = (f: string, t: string) => (prefeitura ? [] : [{ t, ir: '#caixa/' + f }])
+  const detAbertos = (): Det => ({ titulo: 'Em aberto agora', sub: `${d.abertosLin.length} demandas · ${d.atrasados} atrasada${d.atrasados === 1 ? '' : 's'} · ${d.urgentes} urgente${d.urgentes === 1 ? '' : 's'}`, linhas: d.abertosLin, vazio: 'Nada em aberto agora.', atalhos: [...caixaSe('atrasados', 'Ver atrasados na caixa'), ...caixaSe('abertos', 'Ver tudo na caixa')] })
+  const detUrg = (): Det => ({ titulo: 'Urgentes', sub: `${d.urgLin.length} urgente${d.urgLin.length === 1 ? '' : 's'} em aberto`, linhas: d.urgLin, vazio: 'Nada urgente parado.', atalhos: caixaSe('urgentes', 'Ver urgentes na caixa') })
+  const detGrupo = (g: G, p?: number): Det => ({
+    titulo: g.nome, sub: [p != null ? `${p}% no prazo` : '', `${g.abertos} em aberto`, `${g.atrasados} atrasado${g.atrasados === 1 ? '' : 's'}`, `${g.urgentes} urgente${g.urgentes === 1 ? '' : 's'}`, `${g.resolvidos} entregue${g.resolvidos === 1 ? '' : 's'}`].filter(Boolean).join(' · '),
+    linhas: [...(g.insp ? [{ ...g.insp, t: 'Última inspeção · ' + g.insp.t }] : []), ...ordenarLin(g.lin)], vazio: 'Sem demandas.',
+  })
 
   return (
     <div className={'ck-caixa' + (cheia ? ' cheia' : '')} ref={caixa}>
@@ -305,25 +388,25 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true }:
           <div className="ck-hora"><b>{hora}</b><span>{data}</span></div>
         </div>
 
-        <div className="ck-vidro ck-ritmo">
+        <div className="ck-vidro ck-ritmo ck-clic" {...toque(detAbertos)}>
           <div className="ck-lbl">Ritmo de execução</div>
           <Anel
             arcos={[{ v: d.pct / 100, c: ['#1F4FD1', '#4FB3F2'] }, { v: d.taxaCh, c: ['#18a36a', '#4fe3a1'] }, { v: d.taxaInsp, c: ['#b5841f', '#f3d27a'] }]}
             centro={<><b>{d.pct}<sup>%</sup></b><span>no prazo</span>{d.atrasados ? <i className="mal">{d.atrasados} atrasado{d.atrasados > 1 ? 's' : ''}</i> : <i>nenhum atrasado</i>}</>}
           />
-          <div className="ck-leg"><span><em style={{ background: '#4FB3F2' }} />No prazo</span><span><em style={{ background: '#4fe3a1' }} />Chamados resolvidos {Math.round(d.taxaCh * 100)}%</span><span><em style={{ background: '#D9A637' }} />Unidades inspecionadas {d.inspMes}/{d.totalUnid}</span></div>
+          <div className="ck-leg"><span className="ck-clic" {...toque(detAbertos)}><em style={{ background: '#4FB3F2' }} />No prazo</span><span className="ck-clic" {...toque(() => ({ titulo: 'Chamados resolvidos', sub: `${Math.round(d.taxaCh * 100)}% dos chamados das unidades`, linhas: d.chResLin, vazio: 'Nenhum chamado resolvido ainda.', atalhos: [{ t: 'Abrir Chamados no Time Operação', ir: OP + '#chamados' }] }))}><em style={{ background: '#4fe3a1' }} />Chamados resolvidos {Math.round(d.taxaCh * 100)}%</span><span className="ck-clic" {...toque(() => ({ titulo: 'Unidades inspecionadas no mês', sub: `${d.inspMes} de ${d.totalUnid}`, linhas: d.unidLin, vazio: 'Nenhuma unidade cadastrada.', atalhos: [{ t: 'Abrir o Time Operação', ir: OP + '#painel' }] }))}><em style={{ background: '#D9A637' }} />Unidades inspecionadas {d.inspMes}/{d.totalUnid}</span></div>
         </div>
 
         <div className="ck-kpis">
-          <div className="ck-vidro ck-kpi"><small>Inspeções hoje</small><b>{fmt(d.inspHoje)}</b><div className="ck-sp"><Linha vals={d.inspSerie} cor="#4FB3F2" /></div></div>
-          <div className="ck-vidro ck-kpi"><small>Entregas no mês</small><b className="verde">{fmt(d.entregasMes)}</b><div className="ck-sp"><Linha vals={d.entregasSerie} cor="#4fe3a1" /></div></div>
-          <div className="ck-vidro ck-kpi"><small>Tempo médio de resolução</small><b className="ouro">{duracao(d.media)}</b><div className="ck-sp"><Linha vals={d.mediaDias} cor="#D9A637" /></div></div>
+          <div className="ck-vidro ck-kpi ck-clic" {...toque(() => ({ titulo: 'Inspeções de hoje', sub: `${d.inspHoje} concluída${d.inspHoje === 1 ? '' : 's'}`, linhas: d.inspHojeLin, vazio: 'Nenhuma inspeção concluída hoje ainda.', atalhos: [{ t: 'Abrir o Time Operação', ir: OP + '#painel' }] }))}><small>Inspeções hoje</small><b>{fmt(d.inspHoje)}</b><div className="ck-sp"><Linha vals={d.inspSerie} cor="#4FB3F2" /></div></div>
+          <div className="ck-vidro ck-kpi ck-clic" {...toque(() => ({ titulo: 'Entregas no mês', sub: `${d.entregasMes} comandos e chamados resolvidos`, linhas: d.entregasMesLin, vazio: 'Nenhuma entrega este mês ainda.', atalhos: caixaSe('fechados', 'Ver fechados na caixa') }))}><small>Entregas no mês</small><b className="verde">{fmt(d.entregasMes)}</b><div className="ck-sp"><Linha vals={d.entregasSerie} cor="#4fe3a1" /></div></div>
+          <div className="ck-vidro ck-kpi ck-clic" {...toque(() => ({ titulo: 'Tempo de resolução (30 dias)', sub: `média ${duracao(d.media)} · os mais demorados primeiro`, linhas: d.tempoLin, vazio: 'Nada resolvido nos últimos 30 dias.' }))}><small>Tempo médio de resolução</small><b className="ouro">{duracao(d.media)}</b><div className="ck-sp"><Linha vals={d.mediaDias} cor="#D9A637" /></div></div>
         </div>
 
-        <div className="ck-vidro ck-graf">
+        <div className="ck-vidro ck-graf ck-clic" {...toque(() => ({ titulo: periodo === 'hoje' ? 'Entregas de hoje' : `Entregas em ${periodo} dias`, sub: `${d.totalSerie} entrega${d.totalSerie === 1 ? '' : 's'}`, linhas: d.serieLin, vazio: 'Nenhuma entrega neste período.' }))}>
           <div className="ck-linha-t">
             <div><div className="ck-lbl">Entregas {periodo === 'hoje' ? 'por hora' : 'por dia'}</div><h3><b>{fmt(d.totalSerie)}</b> {periodo === 'hoje' ? 'entregas hoje' : `entregas em ${periodo} dias`}</h3></div>
-            <div className="ck-abas">{(['hoje', '7', '30'] as const).map((p) => <button key={p} className={periodo === p ? 'on' : ''} onClick={() => setPeriodo(p)}>{p === 'hoje' ? 'Hoje' : p + ' dias'}</button>)}</div>
+            <div className="ck-abas">{(['hoje', '7', '30'] as const).map((p) => <button key={p} className={periodo === p ? 'on' : ''} onClick={(e) => { e.stopPropagation(); setPeriodo(p) }}>{p === 'hoje' ? 'Hoje' : p + ' dias'}</button>)}</div>
           </div>
           <div className="ck-area" style={{ right: `calc(32px + 676px * ${1 - Math.max(1, d.serie.length - 1) / Math.max(1, d.colunasGrafico - 1)})` }}>
             {d.serie.length > 1 ? <Linha vals={d.serie} cor="#4FB3F2" area w={600} h={170} meta={d.mediaSerie} /> : <p className="ck-vazio">O dia está começando.</p>}
@@ -332,10 +415,10 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true }:
         </div>
 
         <div className="ck-vidro ck-gar">
-          <div className="ck-linha-t"><div className="ck-lbl">Gargalos críticos {prefeitura ? 'por secretaria' : 'por unidade e setor'}</div><div className="ck-lbl" style={{ color: '#ff7b7b' }}>{d.urgentes} urgente{d.urgentes === 1 ? '' : 's'}</div></div>
+          <div className="ck-linha-t"><div className="ck-lbl">Gargalos críticos {prefeitura ? 'por secretaria' : 'por unidade e setor'}</div><div className="ck-lbl ck-clic" style={{ color: '#ff7b7b' }} {...toque(detUrg)}>{d.urgentes} urgente{d.urgentes === 1 ? '' : 's'}</div></div>
           <div className="ck-gl">
             {d.gargalos.map((g, k) => (
-              <div className="ck-g" key={g.nome}>
+              <div className="ck-g ck-clic" key={g.nome} {...toque(() => detGrupo(g))}>
                 <div className="ck-ic" style={{ background: corGar(k) + '26', color: corGar(k) }}>{siglas(g.nome)}</div>
                 <div><div className="ck-nm">{g.nome}<small>{g.detalhe}</small></div><div className="ck-bar"><i style={{ width: ((g.urgentes * 2 + g.atrasados) / d.maxGar) * 100 + '%', background: `linear-gradient(90deg,${corGar(k)},${corGar(k)}99)` }} /></div></div>
                 <div className="ck-v" style={{ color: corGar(k) }}>{g.urgentes || g.atrasados}<small>{g.urgentes ? `urgente${g.urgentes > 1 ? 's' : ''}${g.atrasados ? ` · ${g.atrasados} atras.` : ''}` : `atrasado${g.atrasados > 1 ? 's' : ''}`}</small></div>
@@ -349,22 +432,22 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true }:
           <div className="ck-linha-t"><div className="ck-lbl">Ranking · {prefeitura ? 'secretarias' : 'unidades e setores'}</div><div className="ck-lbl" style={{ color: '#D9A637' }}>% prazo</div></div>
           {d.melhores.length ? <>
             <p className="ck-sub verde">Melhores</p>
-            {d.melhores.map(({ g, p }, k) => <div className={'ck-r' + (k === 0 ? ' um' : '')} key={g.nome}><span className="ck-p">{k + 1}</span><span className="ck-av">{siglas(g.nome)}</span><div className="ck-n">{g.nome}<small>{g.resolvidos} entrega{g.resolvidos === 1 ? '' : 's'} · {g.abertos} em aberto</small></div><div className="ck-s verde">{p}%</div></div>)}
+            {d.melhores.map(({ g, p }, k) => <div className={'ck-r ck-clic' + (k === 0 ? ' um' : '')} key={g.nome} {...toque(() => detGrupo(g, p))}><span className="ck-p">{k + 1}</span><span className="ck-av">{siglas(g.nome)}</span><div className="ck-n">{g.nome}<small>{g.resolvidos} entrega{g.resolvidos === 1 ? '' : 's'} · {g.abertos} em aberto</small></div><div className="ck-s verde">{p}%</div></div>)}
             {d.piores.length > 0 && <><p className="ck-sub verm">Precisam de atenção</p>
-              {d.piores.map(({ g, p }) => <div className="ck-r" key={g.nome}><span className="ck-p">!</span><span className="ck-av mal">{siglas(g.nome)}</span><div className="ck-n">{g.nome}<small>{g.atrasados} atrasado{g.atrasados === 1 ? '' : 's'} · {g.urgentes} urgente{g.urgentes === 1 ? '' : 's'}</small></div><div className="ck-s verm">{p}%</div></div>)}</>}
+              {d.piores.map(({ g, p }) => <div className="ck-r ck-clic" key={g.nome} {...toque(() => detGrupo(g, p))}><span className="ck-p">!</span><span className="ck-av mal">{siglas(g.nome)}</span><div className="ck-n">{g.nome}<small>{g.atrasados} atrasado{g.atrasados === 1 ? '' : 's'} · {g.urgentes} urgente{g.urgentes === 1 ? '' : 's'}</small></div><div className="ck-s verm">{p}%</div></div>)}</>}
           </> : <p className="ck-vazio">O ranking aparece quando houver demandas.</p>}
         </div>
 
         <div className="ck-vidro ck-feed">
           <div className="ck-lbl">Acontecendo agora</div>
-          {d.evs.map((e, k) => <div className="ck-f" key={k}><em style={{ background: e.cor, boxShadow: `0 0 10px ${e.cor}` }} /><p><span>{e.t}</span><small>{ha(e.em, agora)}{e.s ? ' · ' + e.s : ''}</small></p></div>)}
+          {d.evs.map((e, k) => <div className="ck-f ck-clic" key={k} {...toque(() => ({ titulo: e.t.split(' · ')[0], sub: ha(e.em, agora), linhas: [e.lin] }))}><em style={{ background: e.cor, boxShadow: `0 0 10px ${e.cor}` }} /><p><span>{e.t}</span><small>{ha(e.em, agora)}{e.s ? ' · ' + e.s : ''}</small></p></div>)}
           {!d.evs.length && <p className="ck-vazio">Sem movimento ainda.</p>}
         </div>
 
         <div className="ck-gal">
           <div className="ck-gal-t"><div className="ck-lbl">Galeria ao vivo</div><h4>Antes e depois<br />dos chamados</h4></div>
           {d.fotos.map((c) => (
-            <div className="ck-par" key={c.id}>
+            <div className="ck-par ck-clic" key={c.id} {...toque(() => ({ titulo: 'Antes e depois', sub: [c.unidade_nome, c.ambiente].filter(Boolean).join(' · '), linhas: [linCh(c, agora, prefeitura ? nomeDe(c.org) : '')], atalhos: [{ t: 'Abrir Chamados no Time Operação', ir: OP + '#chamados' }] }))}>
               <div style={{ backgroundImage: `url("${c.foto_antes!.url}")` }} /><div style={{ backgroundImage: `url("${c.foto_depois!.url}")` }} />
               <span className="ck-tag">ANTES</span><span className="ck-tag dep">DEPOIS</span>
               <div className="ck-cap">{c.unidade_nome}<small>{c.ambiente ?? ''}{c.resolvido_em ? ' · ' + ha(c.resolvido_em, agora) : ''}</small></div>
@@ -374,10 +457,48 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true }:
         </div>
       </div>
 
+      {det && <Detalhe det={det} fechar={() => setDet(null)} />}
       <div className="ck-botoes">
         {!cheia && <a href="#telao">⛶ Tela cheia</a>}
         <a href="#premium">Detalhes e ações</a>
         <a href={cheia ? '#sala' : '#painel'}>Sair ✕</a>
+      </div>
+    </div>
+  )
+}
+
+/** Painel por cima da Sala (também no telão): a lista por trás do número tocado. */
+function Detalhe({ det, fechar }: { det: Det; fechar: () => void }) {
+  const fecharRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => { fecharRef.current?.focus() }, [det])
+  const fora = (h: string) => (h.startsWith('http') ? { target: '_blank', rel: 'noopener noreferrer' } : {})
+  return (
+    <div className="ck-det-fundo" onClick={fechar}>
+      <div className="ck-det" role="dialog" aria-modal="true" aria-label={det.titulo} onClick={(e) => e.stopPropagation()}>
+        <div className="ck-det-t">
+          <div><b>{det.titulo}</b>{det.sub && <small>{det.sub}</small>}</div>
+          <button ref={fecharRef} onClick={fechar} aria-label="Fechar">✕</button>
+        </div>
+        {det.atalhos && det.atalhos.length > 0 && <div className="ck-det-at">{det.atalhos.map((a) => <a key={a.ir} href={a.ir} {...fora(a.ir)}>{a.t} {a.ir.startsWith('http') ? '↗' : '→'}</a>)}</div>}
+        <div className="ck-det-l">
+          {det.linhas.slice(0, 200).map((l, k) => {
+            const corpo = <>
+              <em style={{ background: l.cor ?? '#4FB3F2', boxShadow: `0 0 8px ${l.cor ?? '#4FB3F2'}` }} />
+              <span className="ck-det-tx"><b>{l.t}</b>{l.s && <small>{l.s}</small>}</span>
+              {l.fotos && l.fotos.length > 0 && <span className="ck-det-fotos">{l.fotos.map((u, j) => <img key={j} src={u} alt={j ? 'Depois' : 'Antes'} loading="lazy" />)}</span>}
+            </>
+            return (
+              <div className="ck-det-r" key={k}>
+                {l.ir ? <a className="ck-det-a" href={l.ir}>{corpo}<i aria-hidden="true">›</i></a>
+                  : l.fora ? <a className="ck-det-a" href={l.fora} {...fora(l.fora)} title="Abrir no Time Operação">{corpo}<i aria-hidden="true">↗</i></a>
+                  : <div className="ck-det-a">{corpo}</div>}
+                {l.quem && <a className="ck-det-chat" href={'#chat/' + l.quem} title="Conversar com o responsável" aria-label="Conversar com o responsável">💬</a>}
+              </div>
+            )
+          })}
+          {det.linhas.length > 200 && <p className="ck-vazio">Mostrando 200 de {det.linhas.length}.</p>}
+          {!det.linhas.length && <p className="ck-vazio">{det.vazio ?? 'Nada por aqui agora.'}</p>}
+        </div>
       </div>
     </div>
   )

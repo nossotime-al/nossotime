@@ -85,3 +85,35 @@
 .ck-botoes:hover { opacity:1 }
 .ck-botoes a { font:500 13px Inter,system-ui,sans-serif; color:#fff; text-decoration:none; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.2); border-radius:10px; padding:7px 12px }
 .ck-rank .ck-linha-t .ck-lbl { white-space:nowrap; letter-spacing:.14em; font-size:13px }
+
+/* tudo tocável (29/11): cada número, linha e gráfico abre o detalhe por cima */
+.ck-clic { cursor:pointer; transition:box-shadow .15s, background .15s, transform .15s }
+.ck-vidro.ck-clic:hover, .ck-vidro.ck-clic:focus-visible { box-shadow:0 30px 80px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.08), 0 0 0 2px rgba(79,179,242,.45); outline:none }
+.ck-g.ck-clic, .ck-r.ck-clic, .ck-f.ck-clic { border-radius:14px }
+:is(.ck-g,.ck-r,.ck-f,.ck-leg span,.ck-lbl).ck-clic:hover, :is(.ck-g,.ck-r,.ck-f,.ck-leg span,.ck-lbl).ck-clic:focus-visible { background:rgba(79,179,242,.1); outline:none }
+.ck-par.ck-clic:hover { transform:translateY(-3px) }
+.ck-det-fundo { position:fixed; inset:0; z-index:5; background:rgba(2,6,16,.6); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); display:flex; justify-content:flex-end; animation:ck-det-in .2s ease both }
+@keyframes ck-det-in { from { opacity:0 } }
+.ck-det { width:min(560px,100%); height:100%; background:linear-gradient(170deg,#0b1d3d,#061630); border-left:1px solid rgba(160,190,255,.18); color:#E8EEF8; font-family:Inter,system-ui,sans-serif; display:flex; flex-direction:column; box-shadow:-30px 0 80px rgba(0,0,0,.5); animation:ck-det-lado .28s cubic-bezier(.2,1,.3,1) both }
+@keyframes ck-det-lado { from { transform:translateX(40px); opacity:0 } }
+.ck-det-t { display:flex; align-items:flex-start; gap:12px; padding:22px 22px 12px }
+.ck-det-t>div { flex:1; min-width:0; display:flex; flex-direction:column; gap:4px }
+.ck-det-t b { font:600 26px/1.15 Outfit,Inter,sans-serif; letter-spacing:-.01em }
+.ck-det-t small { color:#8FA6CC; font-size:14px }
+.ck-det-t button { flex:none; width:44px; height:44px; border-radius:12px; border:1px solid rgba(160,190,255,.25); background:rgba(255,255,255,.06); color:#fff; font-size:18px; cursor:pointer }
+.ck-det-at { display:flex; flex-wrap:wrap; gap:8px; padding:0 22px 12px }
+.ck-det-at a { color:#0b1d3d; background:linear-gradient(135deg,#f3d27a,#D9A637); border-radius:999px; padding:8px 14px; font-weight:600; font-size:14px; text-decoration:none }
+.ck-det-l { flex:1; overflow:auto; padding:0 14px 28px; display:flex; flex-direction:column; gap:6px }
+.ck-det-r { display:flex; align-items:stretch; gap:6px }
+.ck-det-a { flex:1; min-width:0; display:flex; align-items:center; gap:12px; padding:12px; border-radius:14px; background:rgba(255,255,255,.045); border:1px solid rgba(160,190,255,.1); color:inherit; text-decoration:none; min-height:56px }
+a.ck-det-a:hover, a.ck-det-a:focus-visible { background:rgba(79,179,242,.14); border-color:rgba(79,179,242,.45); outline:none }
+.ck-det-a>em { flex:none; width:10px; height:10px; border-radius:50% }
+.ck-det-tx { flex:1; min-width:0; display:flex; flex-direction:column; gap:3px }
+.ck-det-tx b { font-weight:600; font-size:15px; overflow-wrap:anywhere }
+.ck-det-tx small { color:#8FA6CC; font-size:13px; line-height:1.35 }
+.ck-det-a>i { font-style:normal; color:#8FA6CC; font-size:20px; flex:none }
+.ck-det-fotos { display:flex; gap:4px; flex:none }
+.ck-det-fotos img { width:56px; height:56px; object-fit:cover; border-radius:10px; border:1px solid rgba(255,255,255,.15) }
+.ck-det-chat { flex:none; width:52px; display:grid; place-items:center; border-radius:14px; background:rgba(255,255,255,.045); border:1px solid rgba(160,190,255,.1); text-decoration:none; font-size:20px }
+.ck-det-chat:hover { background:rgba(79,179,242,.14) }
+.ck-det-l .ck-vazio { position:static; color:#8FA6CC; padding:20px 8px }

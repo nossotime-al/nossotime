@@ -92,6 +92,12 @@ export function TopoPainel({ eu, itens, membros, online, reunioes, ir, veTudo, p
   }, [c.semana, variacao, c.atrasados, eu.nome])
 
   const lista = c.prioridades.slice(0, 3)
+  /** Tudo no topo é tocável: cada número abre a lista por trás dele. */
+  const vai = (h: string) => ({
+    role: 'button' as const, tabIndex: 0, className: 'pe-clic',
+    onClick: () => ir(h),
+    onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ir(h) } },
+  })
   const Online = () => on.length ? (
     <div className="pe-online">{on.slice(0, 6).map((m) => <button key={m.id} className="pe-av" onClick={() => ir('#chat/' + m.id)}><i>{iniciais(m.nome)}</i>{primeiroNome(m.nome)}</button>)}{on.length > 6 && <button className="pe-av" onClick={() => ir('#chat')}><i>+{on.length - 6}</i>mais</button>}</div>
   ) : <p className="dica">Ninguém online agora.</p>
@@ -99,11 +105,11 @@ export function TopoPainel({ eu, itens, membros, online, reunioes, ir, veTudo, p
   if (estilo === 'cartao') return (
     <div className="pe pe-cartao">
       <p className="pe-ola">{saud},<b>{papel === 'Secretário' || papel === 'Prefeito' ? `${papel} ${primeiroNome(eu.nome)}` : nome}</b></p>
-      <div className="pe-cx">
+      <div {...vai('#caixa/abertos')} className="pe-cx pe-clic">
         <div className="pe-cx-t"><span>{veTudo ? 'RITMO DA SECRETARIA' : 'MEU RITMO'} · SEMANA</span><i /></div>
         <b>{c.pct}<sup>%</sup></b>
         <p>das demandas dentro do prazo{variacao ? ` · ${variacao > 0 ? '▲' : '▼'} ${Math.abs(variacao)}% de entregas` : ''}</p>
-        <div className="pe-chips"><span>{c.semana} entregas</span><span>{c.andamento} em andamento</span></div>
+        <div className="pe-chips"><span {...vai('#caixa/fechados')} onClick={(e) => { e.stopPropagation(); ir('#caixa/fechados') }}>{c.semana} entregas</span><span>{c.andamento} em andamento</span></div>
       </div>
       <div className="pe-grade">
         <button onClick={() => ir('#caixa/atrasados')}><i className="v">⏰</i><span><b className="verm">{c.atrasados}</b>Atrasados</span></button>
@@ -120,16 +126,16 @@ export function TopoPainel({ eu, itens, membros, online, reunioes, ir, veTudo, p
 
   if (estilo === 'briefing') return (
     <div className="pe pe-brief">
-      <h1 className="pe-big">{saud}, <b>{primeiroNome(eu.nome)}</b>.<br />{precisa ? <><em>{precisa === 1 ? '1 coisa' : `${precisa} coisas`}</em> {precisa === 1 ? 'precisa' : 'precisam'} de você agora.</> : <>Tudo em dia por aqui. <em>Bom trabalho.</em></>}</h1>
+      <h1 {...vai(precisa ? '#caixa/atrasados' : '#caixa/abertos')} className="pe-big pe-clic">{saud}, <b>{primeiroNome(eu.nome)}</b>.<br />{precisa ? <><em>{precisa === 1 ? '1 coisa' : `${precisa} coisas`}</em> {precisa === 1 ? 'precisa' : 'precisam'} de você agora.</> : <>Tudo em dia por aqui. <em>Bom trabalho.</em></>}</h1>
       <p className="pe-data">{dataTxt} · {papel}</p>
       {lista.map((i, k) => <Prioridade key={i.id} i={i} n={k + 1 + (pendentes ? 0 : 0)} ir={ir} agora={agora} />)}
       <div className="pe-lbl"><span>{veTudo ? 'Pulso da secretaria' : 'Meu pulso'}</span><span>semana</span></div>
       <div className="pe-pulso">
-        <div><Anel pct={c.pct} tam={70} /><b>{c.pct}%</b><span>no prazo</span></div>
-        <div><Anel pct={Math.min(100, c.semana * 5)} tam={70} cor={['#18a36a', '#4fe3a1']} /><b>{c.semana}</b><span>entregas</span></div>
-        <div><Anel pct={c.andamento ? Math.min(100, (c.atrasados / c.andamento) * 100) : 0} tam={70} cor={['#b5841f', '#f3d27a']} /><b>{c.atrasados}</b><span>atrasados</span></div>
+        <div {...vai('#caixa/abertos')}><Anel pct={c.pct} tam={70} /><b>{c.pct}%</b><span>no prazo</span></div>
+        <div {...vai('#caixa/fechados')}><Anel pct={Math.min(100, c.semana * 5)} tam={70} cor={['#18a36a', '#4fe3a1']} /><b>{c.semana}</b><span>entregas</span></div>
+        <div {...vai('#caixa/atrasados')}><Anel pct={c.andamento ? Math.min(100, (c.atrasados / c.andamento) * 100) : 0} tam={70} cor={['#b5841f', '#f3d27a']} /><b>{c.atrasados}</b><span>atrasados</span></div>
       </div>
-      <div className="pe-lbl"><span>Equipe online</span><span>{on.length}</span></div><Online />
+      <div {...vai('#chat')} className="pe-lbl pe-clic"><span>Equipe online</span><span>{on.length}</span></div><Online />
     </div>
   )
 
@@ -138,17 +144,17 @@ export function TopoPainel({ eu, itens, membros, online, reunioes, ir, veTudo, p
     <div className="pe pe-noite">
       <p className="pe-ola">{saud}, <b>{nome}</b><small>{dataTxt}{precisa ? ` · ${precisa} ${precisa === 1 ? 'coisa pede' : 'coisas pedem'} você` : ' · tudo em dia'}</small></p>
       <div className="pe-heroi">
-        <div className="pe-anel-c"><Anel pct={c.pct} /><span><b>{c.pct}<sup>%</sup></b>no prazo</span></div>
+        <div {...vai('#caixa/abertos')} className="pe-anel-c pe-clic"><Anel pct={c.pct} /><span><b>{c.pct}<sup>%</sup></b>no prazo</span></div>
         <div className="pe-st">
           <button onClick={() => ir('#caixa/atrasados')}><span>Atrasados</span><b className="verm">{c.atrasados}</b></button>
           <button onClick={() => ir('#caixa/abertos')}><span>Em andamento</span><b>{c.andamento}</b></button>
           <button onClick={() => ir('#caixa/fechados')}><span>Entregas na semana</span><b className="verde">{c.semana}</b></button>
         </div>
       </div>
-      <div className="pe-lbl"><span>Entregas nos últimos 7 dias</span>{variacao !== 0 && <span className="az">{variacao > 0 ? '+' : ''}{variacao}%</span>}</div>
-      <div className="pe-faixa-c"><Faixa vals={c.serie} /></div>
-      {lista.length > 0 && <><div className="pe-lbl"><span>Precisa de você agora</span><span className="verm">{c.prioridades.length}</span></div>{lista.map((i) => <Prioridade key={i.id} i={i} ir={ir} agora={agora} />)}</>}
-      <div className="pe-lbl"><span>Equipe online</span><span className="verde">● {on.length}</span></div><Online />
+      <div {...vai('#caixa/fechados')} className="pe-lbl pe-clic"><span>Entregas nos últimos 7 dias</span>{variacao !== 0 && <span className="az">{variacao > 0 ? '+' : ''}{variacao}%</span>}</div>
+      <div {...vai('#caixa/fechados')} className="pe-faixa-c pe-clic"><Faixa vals={c.serie} /></div>
+      {lista.length > 0 && <><div {...vai('#caixa/atrasados')} className="pe-lbl pe-clic"><span>Precisa de você agora</span><span className="verm">{c.prioridades.length}</span></div>{lista.map((i) => <Prioridade key={i.id} i={i} ir={ir} agora={agora} />)}</>}
+      <div {...vai('#chat')} className="pe-lbl pe-clic"><span>Equipe online</span><span className="verde">● {on.length}</span></div><Online />
     </div>
   )
 }
@@ -187,7 +193,7 @@ export function MeusBlocos({ eu }: { eu: Membro }) {
           if (b.tipo === 'link') return <a key={b.id} className="pe-blink" href={u} target="_blank" rel="noopener noreferrer"><i>🔗</i><span><b>{b.titulo}</b><small>{new URL(u).hostname}</small></span>›</a>
           return (
             <div key={b.id} className={'pe-bvideo' + (grande === b.id ? ' grande' : '')}>
-              <div className="pe-bvideo-t"><b>{b.tipo === 'video' ? '📹' : '📊'} {b.titulo}</b>{b.tipo === 'video' && <span className="pe-vivo">● AO VIVO</span>}<button className="mini quieto" onClick={() => setGrande(grande === b.id ? '' : b.id)}>{grande === b.id ? 'menor' : 'ampliar'}</button><a className="mini" href={u} target="_blank" rel="noopener noreferrer">↗</a></div>
+              <div className="pe-bvideo-t"><b className="pe-clic" role="button" tabIndex={0} onClick={() => setGrande(grande === b.id ? '' : b.id)} onKeyDown={(e) => { if (e.key === 'Enter') setGrande(grande === b.id ? '' : b.id) }}>{b.tipo === 'video' ? '📹' : '📊'} {b.titulo}</b>{b.tipo === 'video' && <span className="pe-vivo">● AO VIVO</span>}<button className="mini quieto" onClick={() => setGrande(grande === b.id ? '' : b.id)}>{grande === b.id ? 'menor' : 'ampliar'}</button><a className="mini" href={u} target="_blank" rel="noopener noreferrer">↗</a></div>
               <iframe src={u} title={b.titulo} loading="lazy" referrerPolicy="no-referrer" allow="autoplay; fullscreen; picture-in-picture" sandbox="allow-scripts allow-same-origin allow-presentation allow-popups" />
             </div>
           )
