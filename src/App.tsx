@@ -119,7 +119,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   else if (rota === 'adm' && adm) tela = <Adm eu={eu} logoAtual={logo} />
   else if (rota === 'ajustes') tela = <Ajustes eu={eu} />
   else if (rota === 'prefeitura' && modoPrefeitura) tela = <Prefeitura orgaos={orgaos} trocar={trocar} />
-  else if (rota === 'premium') tela = <Painel eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} premium veTudo={veTudo} />
+  else if ((rota === 'sala' || rota === 'premium') && (veTudo || gabinete)) tela = <Painel eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} premium veTudo={veTudo} />
   else tela = <Painel eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} veTudo={veTudo} />
 
   const aba = (r: string, icone: string, nome: string, extra = 0) => (
@@ -128,7 +128,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
     </a>
   )
   const reunioesPend = pendentesDeResposta(eu, reunioes).length
-  if (rota === 'sala' && (veTudo || gabinete)) return <Sala itens={itens} membros={membros} marca={marca} nomeOrg={nomeOrg} gabinete={gabinete || Boolean(eu.dono)} />
+  if (rota === 'telao' && (veTudo || gabinete)) return <Sala itens={itens} membros={membros} marca={marca} nomeOrg={nomeOrg} gabinete={gabinete || Boolean(eu.dono)} />
   return (
     <div className="app">
       <header className="topo">
@@ -146,7 +146,6 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
           {!alertasOk && suportado() && <button className="sino" onClick={() => void ativarAlertas().then(() => setAlertasOk(true)).catch((e) => alert((e as Error).message))}>🔔<span className="txt"> Ativar alertas</span></button>}
           {modoPrefeitura && <a href="#prefeitura" className="btn" title="Painel único das secretarias">🏛️<span className="so-desktop"> Prefeitura</span></a>}
           {(veTudo || gabinete) && <a href="#sala" className="so-desktop btn sala-btn">📺 Sala de Comando</a>}
-          <a href="#premium" className="so-desktop btn premium-btn">✨ Painel Premium</a>
           {adm && <a href="#adm" className="btn adm-btn" title="ADM">👑<span className="so-desktop"> ADM</span></a>}
           <a href="#ajustes" className="btn quieto" title="Configurações">⚙️</a>
         </div>
