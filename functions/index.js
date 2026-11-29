@@ -113,3 +113,4 @@ functions.cloudEvent('opInspecao', async (ev) => {
 // robôs vigias de segurança (registro e alertas)
 require('./vigias')
 require('./semanal')
+require('./passe')
