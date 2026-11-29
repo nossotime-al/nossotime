@@ -5,7 +5,8 @@ import { auth, db, INST, no, noInst, ORG, usarOrgao } from './lib/firebase'
 import { escolherOrgao, linkTimeOperacao, meusOrgaos, type OrgaoNT } from './lib/acesso'
 import { escutarAvisos, escutarConversas, escutarSecretarias, escutarSouGabinete, escutarItens, escutarMembros, escutarOnline, escutarReunioes, limparAvisosAntigos, marcarPresenca, type Aviso } from './lib/dados'
 import { alertar, ativos, suportado, ativarAlertas, vibrar } from './lib/alertas'
-import { assinatura, cartao, definirEsfera, nomeGoverno, ehNucleo, type Item, type Membro, type Reuniao } from './lib/modelo'
+import { assinatura, cartao, definirEsfera, nomeGoverno, ehNucleo, tituloChefe, type Item, type Membro, type Reuniao } from './lib/modelo'
+import { RelatorioSemanal, relatorioItens } from './telas/Relatorio'
 import { Entrada } from './telas/Entrada'
 import { Painel, pendentesDeResposta } from './telas/Painel'
 import { Caixa } from './telas/Caixa'
@@ -138,6 +139,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   else if (rota === 'prefeitura' && modoPrefeitura) tela = <Prefeitura orgaos={orgaos} trocar={trocar} />
   else if (rota === 'premium' && (veTudo || gabinete)) tela = <Painel eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} premium veTudo={veTudo} />
   else tela = <Painel eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} veTudo={veTudo} />
+  if (rota === 'relatorio-semanal') tela = <>{tela}<RelatorioSemanal fechar={() => ir('#painel')} gerar={(d) => relatorioItens(itens, d, 'Relatório da semana', `${tituloChefe(eu)}${eu.nome ? ' · ' + eu.nome : ''}`)} /></>
 
   const aba = (r: string, icone: string, nome: string, extra = 0) => (
     <a href={'#' + r} className={rota === r || (r === 'painel' && !['caixa', 'reunioes', 'chat', 'novo'].includes(rota)) ? 'on' : ''}>

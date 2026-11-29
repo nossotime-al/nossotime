@@ -45,8 +45,13 @@ export function BotaoRelatorio({ gerar, rotulo = '📄 Gerar relatório', classe
   )
 }
 
-function FolhaRelatorio({ gerar, fechar, semPeriodo }: { gerar: (desde: number) => DadosRelatorio; fechar: () => void; semPeriodo?: boolean }) {
-  const [p, setP] = useState<Periodo>(semPeriodo ? 0 : 30)
+/** Relatório da semana (aberto pelo alerta de segunda-feira): a mesma folha, já nos últimos 7 dias. */
+export function RelatorioSemanal({ gerar, fechar }: { gerar: (desde: number) => DadosRelatorio; fechar: () => void }) {
+  return <FolhaRelatorio gerar={gerar} fechar={fechar} inicial={7} />
+}
+
+function FolhaRelatorio({ gerar, fechar, semPeriodo, inicial }: { gerar: (desde: number) => DadosRelatorio; fechar: () => void; semPeriodo?: boolean; inicial?: Periodo }) {
+  const [p, setP] = useState<Periodo>(inicial ?? (semPeriodo ? 0 : 30))
   const [cli, setCli] = useState<{ logo: string; org: string }>({ logo: '', org: '' })
   useEffect(() => {
     void Promise.all([get(noInst('config', 'logo_url')).catch(() => null), get(no('config', 'nome')).catch(() => null)])
