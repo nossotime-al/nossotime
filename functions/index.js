@@ -19,7 +19,7 @@ functions.cloudEvent('avisoPush', async (ev) => {
   const uid = p[5]
   if (!uid || !aviso || !aviso.titulo) return
   const snap = await admin.database().ref(`push_tokens/${uid}`).get()
-  const lista = Object.entries(snap.val() || {}).filter(([, t]) => t && t.token)
+  const lista = Object.entries(snap.val() || {}).filter(([, t]) => t && t.token && t.app !== 'op')
   if (!lista.length) return
   const url = aviso.item ? `./#item/${aviso.item}` : aviso.reuniao ? `./#reuniao/${aviso.reuniao}` : './'
   const texto = String(aviso.texto || '')
@@ -31,4 +31,81 @@ functions.cloudEvent('avisoPush', async (ev) => {
   // aparelho que desinstalou ou tirou a permissão: apaga o registro
   await Promise.all(r.responses.map((x, i) => (!x.success && /not-registered|invalid-registration|invalid-argument/.test((x.error && x.error.code) || ''))
     ? admin.database().ref(`push_tokens/${uid}/${lista[i][0]}`).remove() : null))
+})
+
+/* ------------------------------------------------------------------ Time Operação (timeoperacao.site)
+ * Alertas com o app fechado: chamado novo, chamado entregue a alguém, chamado resolvido,
+ * inspeção começou e inspeção concluída. Quem recebe é decidido aqui (servidor), pelo perfil de cada um.
+ */
+const db = () => admin.database()
+const lerEvento = (ev) => {
+  let d = ev.data
+  if (Buffer.isBuffer(d)) d = d.toString()
+  if (typeof d === 'string') { try { d = JSON.parse(d) } catch { d = null } }
+  return d || {}
+}
+const caminhoDe = (ev) => String(ev.ref || ev.subject || '').replace(/^refs\//, '').replace(/^\//, '')
+
+async function enviarOp(uids, msg) {
+  const alvo = [...new Set(uids.filter(Boolean))]
+  for (const uid of alvo) {
+    const snap = await db().ref(`push_tokens/${uid}`).get()
+    const lista = Object.entries(snap.val() || {}).filter(([, t]) => t && t.token && t.app === 'op')
+    if (!lista.length) continue
+    const r = await admin.messaging().sendEachForMulticast({
+      tokens: lista.map(([, t]) => t.token),
+      data: { titulo: msg.titulo, texto: msg.texto || '', url: msg.url || './', urgente: msg.urgente ? '1' : '', tag: msg.tag || msg.titulo },
+      webpush: { headers: { Urgency: 'high', TTL: '86400' } },
+    })
+    await Promise.all(r.responses.map((x, i) => (!x.success && /not-registered|invalid-registration|invalid-argument/.test((x.error && x.error.code) || ''))
+      ? db().ref(`push_tokens/${uid}/${lista[i][0]}`).remove() : null))
+  }
+}
+async function usuariosOp(org, filtro) {
+  const s = await db().ref(`orgaos/${org}/usuarios`).get()
+  return Object.entries(s.val() || {}).filter(([, u]) => u && u.ativo === true && filtro(u)).map(([uid]) => uid)
+}
+const veChamados = (u) => u.role === 'adm_operacao' || u.role === 'operador_chamados' || u.escopo_tela === 'chamados' || u.escopo_tela === 'ambos'
+
+functions.cloudEvent('opChamado', async (ev) => {
+  const p = caminhoDe(ev).split('/') // orgaos / org / chamados / id
+  const org = p[1], id = p[3]
+  if (!org || !id) return
+  const antes = lerEvento(ev).data || null
+  const agora = (await db().ref(`orgaos/${org}/chamados/${id}`).get()).val()
+  if (!agora) return
+  const onde = `${agora.unidade_nome || 'Escola'} · ${agora.ambiente || ''}`.trim()
+  const url = './#chamados'
+  const novo = !antes && Date.now() - Number(agora.aberto_em || 0) < 5 * 60e3
+  if (!antes && !novo) return
+  if (novo) {
+    const quem = (await usuariosOp(org, veChamados)).filter((u) => u !== agora.aberto_por)
+    await enviarOp(quem, { titulo: (agora.prioridade === 'Urgente' ? '🚨 Chamado URGENTE' : '🛠️ Novo chamado'), texto: `${onde}${agora.categoria_problema ? ' · ' + agora.categoria_problema : ''}`, url, urgente: agora.prioridade === 'Urgente', tag: 'ch-' + id })
+    if (agora.responsavel_uid && agora.responsavel_uid !== agora.aberto_por) await enviarOp([agora.responsavel_uid], { titulo: '📌 Chamado para você', texto: onde, url, urgente: agora.prioridade === 'Urgente', tag: 'ch-resp-' + id })
+    return
+  }
+  if (agora.responsavel_uid && agora.responsavel_uid !== antes.responsavel_uid) {
+    await enviarOp([agora.responsavel_uid], { titulo: '📌 Chamado para você', texto: onde, url, urgente: agora.prioridade === 'Urgente', tag: 'ch-resp-' + id })
+  }
+  if (agora.status === 'resolvido' && antes.status !== 'resolvido') {
+    await enviarOp([agora.aberto_por].filter((u) => u !== agora.resolvido_por), { titulo: '✅ Chamado resolvido', texto: onde, url, tag: 'ch-ok-' + id })
+  }
+})
+
+functions.cloudEvent('opInspecao', async (ev) => {
+  const p = caminhoDe(ev).split('/') // orgaos / org / inspecoes / id
+  const org = p[1], id = p[3]
+  if (!org || !id) return
+  const antes = lerEvento(ev).data || null
+  if (antes && antes.status === 'completed') return
+  const agora = (await db().ref(`orgaos/${org}/inspecoes/${id}`).get()).val()
+  if (!agora) return
+  const comecou = !antes && Date.now() - Date.parse(agora.created_at || agora.updated_at || '') < 5 * 60e3
+  const concluiu = antes && antes.status !== 'completed' && agora.status === 'completed'
+  if (!comecou && !concluiu) return
+  const escola = (await db().ref(`orgaos/${org}/unidades/${agora.unit_id}/name`).get()).val() || 'Escola'
+  const quem = (await usuariosOp(org, (u) => u.role === 'adm_operacao')).filter((u) => u !== agora.owner)
+  await enviarOp(quem, comecou
+    ? { titulo: '🟢 Inspeção começou', texto: `${agora.inspector || ''} · ${escola}`, url: './', tag: 'insp-' + id }
+    : { titulo: '📋 Inspeção concluída', texto: `${agora.inspector || ''} · ${escola}`, url: './#relatorios', tag: 'insp-ok-' + id })
 })
