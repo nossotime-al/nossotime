@@ -6,16 +6,23 @@ import { ativarAlertas, alertar, ativos, bloqueados, instalado, instalar, passos
 import { mudarMembro } from '../lib/acesso'
 import { assinatura, type Membro } from '../lib/modelo'
 import { Titulo, useAcao } from '../ui'
+import { carregarFontes } from '../lib/visual'
+import { BlocosAdm } from './PainelEstilo'
+import '../visual.css'
 
 export const MODELOS = [
+  { id: '4', nome: 'Noite · premium (padrão)', cores: ['#061630', '#4FB3F2', '#D9A637'] },
+  { id: '5', nome: 'Cartão premium · claro', cores: ['#0A2540', '#1F4FD1', '#F3F6FB'] },
+  { id: '6', nome: 'Briefing · as 3 coisas do dia', cores: ['#FBFAF7', '#0A2540', '#b5841f'] },
   { id: '1', nome: 'Modelo 1 · Institucional Azul', cores: ['#103656', '#f5a623', '#f3f6fa'] },
   { id: '2', nome: 'Modelo 2 · Noite Executiva', cores: ['#0b1220', '#38bdf8', '#7b5cff'] },
   { id: '3', nome: 'Modelo 3 · Minimalista Claro', cores: ['#ffffff', '#0f766e', '#e11d48'] },
 ]
-export function modeloAtual(): string { try { return localStorage.getItem('nt-modelo') || '1' } catch { return '1' } }
+export function modeloAtual(): string { try { return localStorage.getItem('nt-modelo') || '4' } catch { return '4' } }
 export function aplicarModelo(id = modeloAtual()) {
   document.documentElement.dataset.modelo = id
-  const cor = id === '2' ? '#0b1220' : id === '3' ? '#ffffff' : '#103656'
+  const cor = ({ '2': '#0b1220', '3': '#ffffff', '4': '#061630', '5': '#F3F6FB', '6': '#FBFAF7' } as Record<string, string>)[id] ?? '#103656'
+  if (Number(id) >= 4) carregarFontes()
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', cor)
 }
 
@@ -32,7 +39,7 @@ export function Ajustes({ eu }: { eu: Membro }) {
       <Titulo sobre={assinatura(eu)} titulo="Configurações" />
       <Mensagens />
       <section className="bloco">
-        <h2>Modelo de layout</h2>
+        <h2>Estilo do app e do painel</h2>
         <div className="modelos">
           {MODELOS.map((m) => (
             <button key={m.id} className={'modelo' + (modelo === m.id ? ' on' : '')} onClick={() => { try { localStorage.setItem('nt-modelo', m.id) } catch { /* */ } aplicarModelo(m.id); setModelo(m.id) }}>
@@ -41,6 +48,7 @@ export function Ajustes({ eu }: { eu: Membro }) {
           ))}
         </div>
       </section>
+      {(eu.adm || eu.dono) && <BlocosAdm />}
       <section className="bloco">
         <h2>Alertas no aparelho</h2>
         <p className="dica">{ativos() ? '✅ Alertas ativados neste aparelho.' : bloqueados() ? '⛔ Alertas bloqueados. Libere as notificações deste site nos ajustes do aparelho.' : suportado() ? 'Os alertas ainda não foram ativados.' : precisaGuiaIphone() ? 'No iPhone, os alertas precisam do app instalado na Tela de Início. Toque em Ativar Alertas para ver como.' : 'Este navegador não mostra alertas.'}</p>

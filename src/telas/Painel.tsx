@@ -5,6 +5,8 @@ import { Avatar, Barra, CartaoItem, Titulo, useAcao } from '../ui'
 import { InspecaoResumo } from './InspecaoResumo'
 import { PedidosExternos } from './PedidosExternos'
 import { TimeOperacao } from './TimeOperacao'
+import { estiloDoModelo, MeusBlocos, TopoPainel } from './PainelEstilo'
+import { modeloAtual } from './Ajustes'
 
 type P = { eu: Membro; itens: Item[]; membros: Membro[]; online: Set<string>; reunioes: Reuniao[]; ir: (h: string) => void; premium?: boolean; veTudo: boolean }
 
@@ -79,6 +81,7 @@ function Radar({ eu, itens, ir }: { eu: Membro; itens: Item[]; ir: (h: string) =
 
 export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTudo }: P) {
   const agora = Date.now()
+  const estilo = premium ? null : estiloDoModelo(modeloAtual())
   const abertos = itens.filter((i) => !fechado(i))
   const atrasados = abertos.filter((i) => atrasado(i, agora))
   const andamento = abertos.filter((i) => !atrasado(i, agora))
@@ -97,18 +100,21 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
   }
   return (
     <div className={premium ? 'premium' : ''}>
-      {premium ? <div className="sala-cab"><Titulo sobre="SÓ NO COMPUTADOR" titulo="Sala de Comando" /><span className="linha-botoes"><a href="#sala" className="btn">📺 Cockpit</a><a href="#telao" className="btn primario">⛶ Tela cheia (telão)</a></span></div> : <p className="ola">{saud},<b>{eu.nome ? (eu.tipo === 'setor' ? `${eu.setor_nome} - ${eu.nome.split(' ')[0]}` : eu.nome) : ''}</b></p>}
-      <div className="kpis">
+      {premium ? <div className="sala-cab"><Titulo sobre="SÓ NO COMPUTADOR" titulo="Sala de Comando" /><span className="linha-botoes"><a href="#sala" className="btn">📺 Cockpit</a><a href="#telao" className="btn primario">⛶ Tela cheia (telão)</a></span></div>
+        : estilo ? <TopoPainel eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} veTudo={veTudo} pendentes={pendentes.length} titulo={tituloChefe(eu)} estilo={estilo} />
+        : <p className="ola">{saud},<b>{eu.nome ? (eu.tipo === 'setor' ? `${eu.setor_nome} - ${eu.nome.split(' ')[0]}` : eu.nome) : ''}</b></p>}
+      {(premium || !estilo) && <div className="kpis">
         <button className="kpi vermelho" onClick={() => ir('#caixa/atrasados')}><span>Atrasados</span><b>{atrasados.length}</b></button>
         <button className="kpi azul" onClick={() => ir('#caixa/abertos')}><span>Em andamento</span><b>{andamento.length}</b></button>
         <button className="kpi verde" onClick={() => ir('#chat')}><span>Online agora</span><b>{on.length}</b></button>
         <button className="kpi ouro" onClick={() => ir('#reunioes')}><span>Reuniões ativas</span><b>{ativas.length}</b></button>
-      </div>
+      </div>}
       {!premium && <PedidosExternos eu={eu} ir={ir} />}
       {pendentes.map((r) => <CartaoReuniao key={r.id} r={r} eu={eu} ir={ir} />)}
+      <MeusBlocos eu={eu} />
       <div className={premium ? 'colunas' : ''}>
         <div>
-          {veTudo && <Radar eu={eu} itens={itens} ir={ir} />}
+          {veTudo && !estilo && <Radar eu={eu} itens={itens} ir={ir} />}
           {veTudo && <TimeOperacao premium={premium} />}
           {veTudo && <InspecaoResumo premium={premium} />}
           <section className="bloco">
@@ -119,10 +125,10 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
           </section>
         </div>
         <div>
-          <section className="bloco">
+          {!estilo && <section className="bloco">
             <h2>Online</h2>
             <div className="online">{on.length ? on.map((m) => <Avatar key={m.id} nome={m.nome} on />) : <span className="dica">Ninguém online agora.</span>}</div>
-          </section>
+          </section>}
           {ativas.length > 0 && (
             <section className="bloco">
               <h2>Reuniões ativas</h2>
