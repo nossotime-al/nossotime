@@ -1,0 +1,190 @@
+import { useState } from 'react'
+import {
+  aceitarApoio, adicionarApoio, cobrar, comentar, concluirParte, enviarVarios, excluirItem, fecharItem, informarProgresso, reabrirItem, rejeitarItem, validarProgresso,
+} from '../lib/dados'
+import { assinatura, atrasado, ehNucleo, falta, fechado, nomeFormato, percentual, quando, type Item, type Membro, type Registro } from '../lib/modelo'
+import { Anexos, Avatar, Barra, EscolherArquivos, EscolherPessoas, useAcao } from '../ui'
+
+const ROTULO: Record<Registro['tipo'], string> = {
+  comentario: '💬', progresso: '📈', validacao: '✅ Validou', parte: '☑️ Concluiu a parte', fechamento: '✅ Resolveu', rejeicao: '⛔ Rejeitou',
+  cobranca: '⏰ Cobrança', apoio: '🤝', reaberto: '↩️',
+}
+
+type Painel = '' | 'fechar' | 'rejeitar' | 'apoio' | 'progresso' | 'parte' | 'cobrar'
+
+export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?: Item; eu: Membro; membros: Membro[]; online: Set<string>; veTudo: boolean; adm: boolean; ir: (h: string) => void }) {
+  const [painel, setPainel] = useState<Painel>('')
+  const [texto, setTexto] = useState('')
+  const [arquivos, setArquivos] = useState<File[]>([])
+  const [pct, setPct] = useState(0)
+  const [novos, setNovos] = useState<string[]>([])
+  const [validar, setValidar] = useState<{ id: string; texto: string } | null>(null)
+  const [comentario, setComentario] = useState('')
+  const [anexosCom, setAnexosCom] = useState<File[]>([])
+  const { ocupado, executar, Mensagens } = useAcao()
+  if (!item) return <p className="dica">Carregando… (se não abrir, você não tem acesso a este item)</p>
+  const i = item
+  const parts = Object.entries(i.participantes ?? {})
+  const souPart = Boolean(i.participantes?.[eu.id])
+  const souCriador = i.criador === eu.id
+  const pode = souPart || souCriador || veTudo || adm
+  const aberto = !fechado(i)
+  const p = percentual(i)
+  const regs = Object.entries(i.registros ?? {}).map(([id, r]) => ({ ...r, id })).sort((a, b) => a.em - b.em)
+  const pendentes = regs.filter((r) => r.tipo === 'progresso' && r.pendente)
+  const fotos = regs.flatMap((r) => r.anexos ?? []).filter((a) => a.tipo.startsWith('image/'))
+  const meuNucleo = ehNucleo(eu.tipo)
+  const paraApoio = membros.filter((m) => m.ativo && !i.participantes?.[m.id] && m.id !== i.criador && (meuNucleo || m.tipo === 'setor'))
+  const fechar = () => { setPainel(''); setTexto(''); setArquivos([]); setNovos([]) }
+  const abrir = (x: Painel) => { fechar(); setPainel(x); setPct(Math.min(100, (i.progresso ?? 0) + 10)) }
+
+  return (
+    <article className="detalhe">
+      <button className="quieto voltar" onClick={() => history.back()}>‹ Voltar</button>
+      <div className="l1">
+        {i.nivel === 'urgente' && aberto && <span className="tag u">URGENTE</span>}
+        {atrasado(i) && <span className="tag a">ATRASADO</span>}
+        {i.nivel === 'media' && <span className="tag">Média</span>}
+        <span className="tag">{nomeFormato(i)}</span>
+        {i.status === 'resolvido' && <span className="tag v">Resolvido</span>}
+        {i.status === 'rejeitado' && <span className="tag">Rejeitado</span>}
+      </div>
+      <h1 className={i.nivel === 'urgente' && aberto ? 'pisca-texto' : ''}>{i.titulo}</h1>
+      <p className="assinatura">{i.criador_assinatura} · {quando(i.criado_em)}</p>
+      {i.descricao && <p className="descricao">{i.descricao}</p>}
+      <div className="fatos">
+        <span>⏱️ Prazo: <b>{quando(i.prazo)}</b> {aberto && <em className={atrasado(i) ? 'alerta' : ''}>({falta(i.prazo)})</em>}</span>
+        {i.local && <span>📍 {i.local}</span>}
+        {i.formato !== 'simples' && <span>👤 Responsável: <b>{i.responsavel_nome || 'sem responsável (cada um conclui sua parte)'}</b></span>}
+      </div>
+      {i.formato !== 'simples' && <div className="pct-grande"><b>{p}%</b><Barra pct={p} /></div>}
+
+      {i.formato === 'obra' && fotos.length > 0 && <section className="bloco"><h2>📸 Fotos da obra</h2><Anexos lista={fotos} /></section>}
+
+      <section className="bloco">
+        <h2>Equipe e apoio</h2>
+        <div className="equipe">
+          {parts.map(([id, x]) => {
+            const m = membros.find((y) => y.id === id)
+            return (
+              <div key={id} className="pessoa-linha">
+                <Avatar nome={x.nome} on={online.has(id)} />
+                <span>{m ? assinatura(m) : x.nome}<small>{x.papel === 'apoio' ? `apoio${x.aceito ? ' · aceitou (prazo compartilhado)' : ' · aguardando aceite'}` : 'destino'}{i.formato !== 'simples' && !i.responsavel ? (x.concluiu ? ' · parte concluída' : ' · parte pendente') : ''}</small></span>
+              </div>
+            )
+          })}
+        </div>
+        {aberto && souPart && i.participantes?.[eu.id]?.papel === 'apoio' && !i.participantes?.[eu.id]?.aceito && (
+          <button className="primario" disabled={ocupado} onClick={() => void executar(() => aceitarApoio(i, eu))}>🤝 Aceitar apoio</button>
+        )}
+      </section>
+
+      <Mensagens />
+
+      {pendentes.length > 0 && i.responsavel === eu.id && aberto && (
+        <section className="bloco destaque">
+          <h2>Validar progresso</h2>
+          {pendentes.map((r) => (
+            <div key={r.id} className="registro">
+              <b>{r.nome}</b> informou <b>{r.pct}%</b>{r.texto ? `: ${r.texto}` : ''}<Anexos lista={r.anexos} />
+              {validar?.id === r.id ? (
+                <>
+                  <textarea placeholder="Justificativa da validação" value={validar.texto} onChange={(e) => setValidar({ id: r.id!, texto: e.target.value })} />
+                  <button className="primario" disabled={ocupado} onClick={() => void executar(async () => { await validarProgresso(i, eu, r.id!, validar.texto); setValidar(null) })}>Validar {r.pct}%</button>
+                </>
+              ) : <button className="mini" onClick={() => setValidar({ id: r.id!, texto: '' })}>Validar</button>}
+            </div>
+          ))}
+        </section>
+      )}
+
+      {pode && aberto && (
+        <div className="acoes">
+          {i.formato !== 'simples' && (i.responsavel ? <button onClick={() => abrir('progresso')}>📈 Informar %</button> : souPart && !i.participantes?.[eu.id]?.concluiu && <button onClick={() => abrir('parte')}>☑️ Concluir minha parte</button>)}
+          {(souPart || souCriador) && <button onClick={() => abrir('apoio')}>🤝 Adicionar apoio</button>}
+          {(souPart || souCriador) && <button className="primario" onClick={() => abrir('fechar')}>✅ Fechar como resolvido</button>}
+          {(souPart || souCriador) && <button className="perigo" onClick={() => abrir('rejeitar')}>⛔ Rejeitar</button>}
+          {veTudo && atrasado(i) && <button onClick={() => abrir('cobrar')}>⏰ Cobrar</button>}
+        </div>
+      )}
+      {painel === 'fechar' && (
+        <section className="bloco painel">
+          <h2>Fechar como resolvido</h2>
+          <textarea placeholder="Como foi resolvido (obrigatório)" value={texto} onChange={(e) => setTexto(e.target.value)} />
+          <EscolherArquivos arquivos={arquivos} mudar={setArquivos} rotulo="Anexo (opcional)" />
+          <div className="linha-botoes"><button className="primario" disabled={ocupado} onClick={() => void executar(async () => { await fecharItem(i, eu, texto, arquivos); fechar() })}>Fechar</button><button className="quieto" onClick={fechar}>Cancelar</button></div>
+        </section>
+      )}
+      {painel === 'rejeitar' && (
+        <section className="bloco painel">
+          <h2>Rejeitar</h2>
+          <textarea placeholder="Justificativa (obrigatória)" value={texto} onChange={(e) => setTexto(e.target.value)} />
+          <div className="linha-botoes"><button className="perigo" disabled={ocupado} onClick={() => void executar(async () => { await rejeitarItem(i, eu, texto); fechar() })}>Rejeitar</button><button className="quieto" onClick={fechar}>Cancelar</button></div>
+        </section>
+      )}
+      {painel === 'cobrar' && (
+        <section className="bloco painel">
+          <h2>Cobrança escrita</h2>
+          <textarea placeholder="Escreva a cobrança de follow-up" value={texto} onChange={(e) => setTexto(e.target.value)} />
+          <div className="linha-botoes"><button className="primario" disabled={ocupado} onClick={() => void executar(async () => { await cobrar(i, eu, texto); fechar() })}>Enviar cobrança</button><button className="quieto" onClick={fechar}>Cancelar</button></div>
+        </section>
+      )}
+      {painel === 'apoio' && (
+        <section className="bloco painel">
+          <h2>Adicionar apoio</h2>
+          <p className="dica">Quem aceitar compartilha o prazo e também pode fechar e adicionar outros.</p>
+          <EscolherPessoas membros={paraApoio} escolhidos={novos} mudar={setNovos} online={online} />
+          <div className="linha-botoes"><button className="primario" disabled={ocupado || !novos.length} onClick={() => void executar(async () => { await adicionarApoio(i, eu, paraApoio.filter((m) => novos.includes(m.id))); fechar() })}>Adicionar</button><button className="quieto" onClick={fechar}>Cancelar</button></div>
+        </section>
+      )}
+      {painel === 'progresso' && (
+        <section className="bloco painel">
+          <h2>Informar progresso</h2>
+          <label className="campo">Percentual: <b>{pct}%</b><input type="range" min={0} max={100} step={5} value={pct} onChange={(e) => setPct(Number(e.target.value))} /></label>
+          <textarea placeholder={pct > (i.progresso ?? 0) ? 'Justificativa (ou mande foto)' : 'Observação'} value={texto} onChange={(e) => setTexto(e.target.value)} />
+          <EscolherArquivos arquivos={arquivos} mudar={setArquivos} rotulo="Foto" camera={i.formato === 'obra'} />
+          {i.responsavel !== eu.id && <p className="dica">O responsável ({i.responsavel_nome}) vai validar.</p>}
+          <div className="linha-botoes"><button className="primario" disabled={ocupado} onClick={() => void executar(async () => { await informarProgresso(i, eu, pct, texto, arquivos); fechar() })}>Enviar</button><button className="quieto" onClick={fechar}>Cancelar</button></div>
+        </section>
+      )}
+      {painel === 'parte' && (
+        <section className="bloco painel">
+          <h2>Concluir minha parte</h2>
+          <textarea placeholder="Justificativa (obrigatória)" value={texto} onChange={(e) => setTexto(e.target.value)} />
+          <EscolherArquivos arquivos={arquivos} mudar={setArquivos} rotulo="Foto (opcional)" />
+          <div className="linha-botoes"><button className="primario" disabled={ocupado} onClick={() => void executar(async () => { await concluirParte(i, eu, texto, arquivos); fechar() })}>Concluir</button><button className="quieto" onClick={fechar}>Cancelar</button></div>
+        </section>
+      )}
+
+      {i.fechamento && i.status === 'resolvido' && <section className="bloco ok-bloco"><h2>Resolvido por {i.fechamento.nome}</h2><p>{i.fechamento.texto}</p><Anexos lista={i.fechamento.anexos} /></section>}
+      {i.rejeicao && i.status === 'rejeitado' && <section className="bloco"><h2>Rejeitado por {i.rejeicao.nome}</h2><p>{i.rejeicao.texto}</p></section>}
+
+      <section className="bloco">
+        <h2>Histórico</h2>
+        {regs.map((r) => (
+          <div key={r.id} className={'registro ' + r.tipo}>
+            <small>{quando(r.em)} · <b>{r.nome}</b></small>
+            <p>{ROTULO[r.tipo]} {r.pct != null ? <b>{r.pct}% </b> : null}{r.texto}{r.pendente ? ' (aguardando validação)' : ''}{r.validado_por ? ` (validado por ${r.validado_por})` : ''}</p>
+            <Anexos lista={r.anexos} />
+          </div>
+        ))}
+        {!regs.length && <p className="dica">Sem registros ainda.</p>}
+        {pode && (
+          <div className="comentar">
+            <textarea placeholder="Escrever um comentário" value={comentario} onChange={(e) => setComentario(e.target.value)} rows={2} />
+            <EscolherArquivos arquivos={anexosCom} mudar={setAnexosCom} />
+            <button disabled={ocupado || (!comentario.trim() && !anexosCom.length)} onClick={() => void executar(async () => {
+              const anexos = anexosCom.length ? await enviarVarios(`itens/${i.id}`, anexosCom) : undefined
+              await comentar(i, eu, comentario.trim(), anexos); setComentario(''); setAnexosCom([])
+            })}>Enviar</button>
+          </div>
+        )}
+      </section>
+
+      <div className="linha-botoes rodape">
+        {!aberto && (souPart || souCriador) && <button onClick={() => void executar(() => reabrirItem(i, eu))}>↩️ Reabrir</button>}
+        {(souCriador || (eu.dono && veTudo)) && <button className="perigo quieto" onClick={() => { if (confirm('Excluir de vez este item?')) void executar(async () => { await excluirItem(i); ir('#caixa') }) }}>Excluir</button>}
+      </div>
+    </article>
+  )
+}

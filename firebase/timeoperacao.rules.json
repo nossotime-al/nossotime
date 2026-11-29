@@ -1,0 +1,63 @@
+{
+  "rules": {
+    "orgaos": {
+      "$orgao": {
+        "config": {
+          ".read": true,
+          ".write": "((auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true) && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('role').val() === 'adm_operacao')"
+        },
+        "privado": {
+          ".read": false,
+          ".write": false
+        },
+        "usuarios": {
+          ".read": "((auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true) && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('role').val() === 'adm_operacao')",
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid",
+            ".write": "((auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true) && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('role').val() === 'adm_operacao') || (auth != null && !root.child('orgaos').child($orgao).child('usuarios').exists() && auth.uid === $uid && auth.token.email_verified === true && auth.token.email === root.child('orgaos').child($orgao).child('privado').child('dono_email').val() && newData.child('role').val() === 'adm_operacao') || (auth != null && auth.uid === $uid && !data.exists() && newData.child('convite').isString() && root.child('orgaos').child($orgao).child('convites').child(newData.child('convite').val()).child('usado').val() !== true && root.child('orgaos').child($orgao).child('convites').child(newData.child('convite').val()).child('revogado').val() !== true && root.child('orgaos').child($orgao).child('convites').child(newData.child('convite').val()).child('expira_em').val() > now && newData.child('role').val() === root.child('orgaos').child($orgao).child('convites').child(newData.child('convite').val()).child('role').val() && newData.child('ativo').val() === true && newData.parent().parent().child('convites').child(newData.child('convite').val() + '').child('usado_por').val() === auth.uid)",
+            "nome": {
+              ".write": "auth != null && auth.uid === $uid && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true && newData.isString()"
+            }
+          }
+        },
+        "convites": {
+          ".read": "((auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true) && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('role').val() === 'adm_operacao')",
+          "$hash": {
+            ".read": true,
+            ".write": "((auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true) && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('role').val() === 'adm_operacao')",
+            "usado": {
+              ".write": "(auth != null && (data.parent().exists() && data.parent().child('usado').val() !== true && data.parent().child('revogado').val() !== true && data.parent().child('expira_em').val() > now) && newData.parent().parent().parent().child('usuarios').child(auth.uid).child('convite').val() === $hash) && newData.val() === true"
+            },
+            "usado_por": {
+              ".write": "(auth != null && (data.parent().exists() && data.parent().child('usado').val() !== true && data.parent().child('revogado').val() !== true && data.parent().child('expira_em').val() > now) && newData.parent().parent().parent().child('usuarios').child(auth.uid).child('convite').val() === $hash) && newData.val() === auth.uid"
+            },
+            "usado_em": {
+              ".write": "(auth != null && (data.parent().exists() && data.parent().child('usado').val() !== true && data.parent().child('revogado').val() !== true && data.parent().child('expira_em').val() > now) && newData.parent().parent().parent().child('usuarios').child(auth.uid).child('convite').val() === $hash)"
+            }
+          }
+        },
+        "unidades": {
+          ".read": "(auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true)",
+          ".write": "((auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true) && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('role').val() === 'adm_operacao')",
+          ".indexOn": [
+            "name"
+          ]
+        },
+        "inspecoes": {
+          ".read": "(auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true)",
+          "$id": {
+            ".write": "((auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true) && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('role').val() === 'adm_operacao') || ((auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true) && ((!data.exists() && newData.child('owner').val() === auth.uid) || (data.child('status').val() === 'draft' && (!newData.exists() || newData.child('owner').val() === data.child('owner').val()))))"
+          }
+        },
+        "pendencias": {
+          ".read": "(auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true)",
+          ".write": "(auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true)"
+        },
+        "relatorios": {
+          ".read": "(auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true)",
+          ".write": "(auth != null && root.child('orgaos').child($orgao).child('usuarios').child(auth.uid).child('ativo').val() === true)"
+        }
+      }
+    }
+  }
+}

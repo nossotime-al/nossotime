@@ -1,0 +1,147 @@
+import { useState } from 'react'
+import { criarReuniao, excluirReuniao, mudarReuniao, responderReuniao } from '../lib/dados'
+import { cartao, doCampo, paraCampo, quando, type Membro, type Reuniao } from '../lib/modelo'
+import { EscolherPessoas, Titulo, useAcao } from '../ui'
+import { CartaoReuniao } from './Painel'
+
+const STATUS: Record<string, string> = { convidado: 'aguardando resposta', pedido: 'pediu para participar', ciente: 'ciente', aceito: 'aceitou', recusado: 'recusou', participando: 'participando' }
+
+export function Reunioes({ eu, reunioes, membros, online, ir }: { eu: Membro; reunioes: Reuniao[]; membros: Membro[]; online: Set<string>; ir: (h: string) => void }) {
+  const [nova, setNova] = useState(false)
+  const abertas = reunioes.filter((r) => r.status !== 'encerrada').sort((a, b) => a.quando - b.quando)
+  const encerradas = reunioes.filter((r) => r.status === 'encerrada').sort((a, b) => b.quando - a.quando)
+  if (nova) return <NovaReuniao eu={eu} membros={membros} online={online} fim={() => setNova(false)} />
+  return (
+    <>
+      <Titulo sobre="AGENDA" titulo="Reuniões"><button className="primario" onClick={() => setNova(true)}>+ Nova reunião</button></Titulo>
+      {!abertas.length && <p className="dica">Nenhuma reunião marcada.</p>}
+      {abertas.map((r) => (
+        <button key={r.id} className={'item reuniao-mini ' + cartao(r)} onClick={() => ir('#reuniao/' + r.id)}>
+          <span className="l1"><span className={'tag ' + (cartao(r) === 'vermelho' ? 'u' : 'a')}>{cartao(r) === 'vermelho' ? 'Secretário' : 'Inter-setor'}</span>{r.status === 'ativa' && <span className="tag v">Ativa agora</span>}</span>
+          <strong>{r.assunto}</strong><small>{quando(r.quando)} · {r.criador_nome}{r.participantes?.[eu.id] ? ' · ' + STATUS[r.participantes[eu.id].status] : ''}</small>
+        </button>
+      ))}
+      {encerradas.length > 0 && <details className="bloco"><summary>Encerradas ({encerradas.length})</summary>
+        {encerradas.map((r) => <button key={r.id} className="item" onClick={() => ir('#reuniao/' + r.id)}><strong>{r.assunto}</strong><small>{quando(r.quando)} · ata registrada</small></button>)}
+      </details>}
+    </>
+  )
+}
+
+function NovaReuniao({ eu, membros, online, fim, editar }: { eu: Membro; membros: Membro[]; online: Set<string>; fim: () => void; editar?: Reuniao }) {
+  const [assunto, setAssunto] = useState(editar?.assunto ?? '')
+  const [pauta, setPauta] = useState(editar?.pauta ?? '')
+  const [data, setData] = useState(paraCampo(editar?.quando ?? Date.now() + 864e5))
+  const [local, setLocal] = useState(editar?.local ?? '')
+  const [link, setLink] = useState(editar?.link ?? '')
+  const [conv, setConv] = useState<string[]>([])
+  const { ocupado, executar, Mensagens } = useAcao()
+  return (
+    <>
+      <Titulo sobre={eu.tipo === 'secretario' ? 'CARTÃO VERMELHO · só Ciente' : 'CARTÃO AMARELO · Aceitar / Recusar'} titulo={editar ? 'Editar reunião' : 'Nova reunião'} />
+      <Mensagens />
+      <form className="form" onSubmit={(e) => {
+        e.preventDefault()
+        void executar(async () => {
+          if (!assunto.trim()) throw new Error('Escreva o assunto.')
+          const q = doCampo(data)
+          const dados = { assunto: assunto.trim(), pauta: pauta.trim() || undefined, quando: q, local: local.trim() || undefined, link: link.trim() || undefined }
+          if (editar) await mudarReuniao(editar.id, dados)
+          else { if (!conv.length) throw new Error('Escolha quem participa.'); await criarReuniao(eu, dados, membros.filter((m) => conv.includes(m.id))) }
+          fim()
+        })
+      }}>
+        <label className="campo">Assunto<input value={assunto} onChange={(e) => setAssunto(e.target.value)} required /></label>
+        <label className="campo">Pauta<textarea value={pauta} onChange={(e) => setPauta(e.target.value)} rows={3} /></label>
+        <label className="campo">Quando<input type="datetime-local" value={data} onChange={(e) => setData(e.target.value)} required /></label>
+        <label className="campo">Local<input value={local} onChange={(e) => setLocal(e.target.value)} /></label>
+        <label className="campo">Link online (opcional)<input type="url" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://meet…" /></label>
+        {!editar && <div className="campo">Participantes<EscolherPessoas membros={membros.filter((m) => m.ativo && m.id !== eu.id)} escolhidos={conv} mudar={setConv} online={online} /></div>}
+        <div className="linha-botoes"><button className="primario" disabled={ocupado}>Salvar</button><button type="button" className="quieto" onClick={fim}>Cancelar</button></div>
+      </form>
+    </>
+  )
+}
+
+export function ReuniaoTela({ r, eu, membros, online, adm, ir }: { r?: Reuniao; eu: Membro; membros: Membro[]; online: Set<string>; adm: boolean; ir: (h: string) => void }) {
+  const [editar, setEditar] = useState(false)
+  const [ata, setAta] = useState(r?.ata?.texto ?? '')
+  const [ataLink, setAtaLink] = useState(r?.ata?.link ?? '')
+  const [mais, setMais] = useState<string[]>([])
+  const [convidar, setConvidar] = useState(false)
+  const { ocupado, executar, Mensagens } = useAcao()
+  if (!r) return <p className="dica">Carregando…</p>
+  if (editar) return <NovaReuniao eu={eu} membros={membros} online={online} fim={() => setEditar(false)} editar={r} />
+  const dono = r.criador === eu.id || adm
+  const meu = r.participantes?.[eu.id]
+  const ps = Object.entries(r.participantes ?? {})
+  const pedidos = ps.filter(([, p]) => p.status === 'pedido')
+  return (
+    <article className="detalhe">
+      <button className="quieto voltar" onClick={() => history.back()}>‹ Voltar</button>
+      <div className="l1"><span className={'tag ' + (cartao(r) === 'vermelho' ? 'u' : 'a')}>{cartao(r) === 'vermelho' ? 'Cartão vermelho · Secretário' : 'Cartão amarelo · Inter-setor'}</span>
+        <span className="tag">{r.status === 'encerrada' ? 'Encerrada' : r.status === 'ativa' ? 'Ativa agora' : 'Agendada'}</span></div>
+      <h1>{r.assunto}</h1>
+      <p className="assinatura">{r.criador_nome} · {quando(r.quando)}{r.local ? ' · ' + r.local : ''}</p>
+      {r.link && <p><a className="btn" href={r.link} target="_blank" rel="noopener noreferrer">🔗 Entrar na reunião online</a></p>}
+      {r.pauta && <p className="descricao">{r.pauta}</p>}
+      <Mensagens />
+      {meu?.status === 'convidado' && r.status !== 'encerrada' && <CartaoReuniao r={r} eu={eu} ir={ir} />}
+      {!meu && r.criador !== eu.id && r.status !== 'encerrada' && (
+        eu.tipo === 'secretario'
+          ? <button className="primario" disabled={ocupado} onClick={() => void executar(() => responderReuniao(r.id, eu, 'participando'))}>Participar</button>
+          : <button disabled={ocupado} onClick={() => void executar(() => responderReuniao(r.id, eu, 'pedido'))}>🙋 Pedir para participar</button>
+      )}
+      {meu?.status === 'pedido' && <p className="dica">Seu pedido está com {r.criador_nome}.</p>}
+
+      {dono && pedidos.length > 0 && (
+        <section className="bloco destaque"><h2>Pedidos para participar</h2>
+          {pedidos.map(([id, p]) => (
+            <div key={id} className="pessoa-linha"><span>{p.nome}</span>
+              <button className="mini" disabled={ocupado} onClick={() => void executar(() => mudarReuniao(r.id, { [`participantes/${id}`]: { nome: p.nome, status: 'aceito', em: Date.now() } }))}>Aprovar</button>
+              <button className="mini" disabled={ocupado} onClick={() => void executar(() => mudarReuniao(r.id, { [`participantes/${id}`]: null }))}>Negar</button>
+            </div>
+          ))}
+        </section>
+      )}
+
+      <section className="bloco"><h2>Participantes</h2>
+        {ps.map(([id, p]) => <div key={id} className="pessoa-linha"><span>{p.nome}<small>{STATUS[p.status]}{p.justificativa ? ` · "${p.justificativa}"` : ''}</small></span></div>)}
+        {dono && r.status !== 'encerrada' && (convidar ? (
+          <>
+            <EscolherPessoas membros={membros.filter((m) => m.ativo && m.id !== r.criador && !r.participantes?.[m.id])} escolhidos={mais} mudar={setMais} online={online} />
+            <button className="primario" disabled={ocupado || !mais.length} onClick={() => void executar(async () => {
+              await mudarReuniao(r.id, Object.fromEntries(membros.filter((m) => mais.includes(m.id)).map((m) => [`participantes/${m.id}`, { nome: m.nome, status: 'convidado' }]))); setMais([]); setConvidar(false)
+            })}>Convidar</button>
+          </>
+        ) : <button className="mini" onClick={() => setConvidar(true)}>+ Convidar mais</button>)}
+      </section>
+
+      {(dono || r.ata) && (
+        <section className="bloco"><h2>Ata {r.ata ? `· ${quando(r.ata.em)}` : '(obrigatória para encerrar)'}</h2>
+          {dono && r.status !== 'encerrada' ? (
+            <>
+              <textarea rows={6} value={ata} onChange={(e) => setAta(e.target.value)} placeholder="O que foi decidido, responsáveis e prazos" />
+              <input value={ataLink} onChange={(e) => setAtaLink(e.target.value)} placeholder="Link da ata ou da gravação (opcional)" />
+              <div className="linha-botoes">
+                <button disabled={ocupado} onClick={() => void executar(() => mudarReuniao(r.id, { ata: { texto: ata.trim(), link: ataLink.trim() || undefined, em: Date.now(), por: eu.nome } }))}>Salvar ata</button>
+                <button className="primario" disabled={ocupado} onClick={() => void executar(async () => {
+                  if (!ata.trim()) throw new Error('A ata é obrigatória para encerrar.')
+                  await mudarReuniao(r.id, { ata: { texto: ata.trim(), link: ataLink.trim() || undefined, em: Date.now(), por: eu.nome }, status: 'encerrada' })
+                })}>Encerrar reunião</button>
+              </div>
+            </>
+          ) : <><p className="descricao">{r.ata?.texto}</p>{r.ata?.link && <a href={r.ata.link} target="_blank" rel="noopener noreferrer">🔗 Link da ata</a>}</>}
+        </section>
+      )}
+
+      {dono && r.status !== 'encerrada' && (
+        <div className="linha-botoes rodape">
+          {r.status === 'agendada' && <button disabled={ocupado} onClick={() => void executar(() => mudarReuniao(r.id, { status: 'ativa' }))}>▶️ Iniciar agora</button>}
+          <button onClick={() => setEditar(true)}>✏️ Editar</button>
+          <button className="perigo quieto" onClick={() => { if (confirm('Excluir esta reunião?')) void executar(async () => { await excluirReuniao(r.id); ir('#reunioes') }) }}>Excluir</button>
+        </div>
+      )}
+    </article>
+  )
+}

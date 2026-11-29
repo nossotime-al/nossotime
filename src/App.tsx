@@ -1,0 +1,127 @@
+import { useEffect, useMemo, useState } from 'react'
+import { onAuthStateChanged, type User } from 'firebase/auth'
+import { onValue } from 'firebase/database'
+import { auth, no, noInst } from './lib/firebase'
+import { escutarAvisos, escutarConversas, escutarItens, escutarMembros, escutarOnline, escutarReunioes, limparAvisosAntigos, marcarPresenca, type Aviso } from './lib/dados'
+import { alertar, ativos, suportado, ativarAlertas, vibrar } from './lib/alertas'
+import { cartao, ehNucleo, type Item, type Membro, type Reuniao } from './lib/modelo'
+import { Entrada } from './telas/Entrada'
+import { Painel, pendentesDeResposta } from './telas/Painel'
+import { Caixa } from './telas/Caixa'
+import { NovoItem } from './telas/NovoItem'
+import { ItemTela } from './telas/ItemTela'
+import { Reunioes, ReuniaoTela } from './telas/Reunioes'
+import { Chat } from './telas/Chat'
+import { Adm } from './telas/Adm'
+import { Ajustes } from './telas/Ajustes'
+import logoPadrao from './assets/nosso-time.svg'
+
+const useHash = () => {
+  const [h, setH] = useState(location.hash || '#painel')
+  useEffect(() => { const f = () => { setH(location.hash || '#painel'); scrollTo(0, 0) }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
+  return h
+}
+const ir = (h: string) => { location.hash = h }
+
+export default function App() {
+  const [user, setUser] = useState<User | null | undefined>(undefined)
+  const [eu, setEu] = useState<Membro | null | undefined>(undefined)
+  const [versao, setVersao] = useState(0)
+  useEffect(() => onAuthStateChanged(auth, (u) => { setUser(u); if (!u) setEu(null) }), [])
+  useEffect(() => {
+    if (!user) return
+    setEu(undefined)
+    return onValue(no('membros', user.uid), (s) => setEu(s.exists() ? { ...(s.val() as Membro), id: user.uid } : null), () => setEu(null))
+  }, [user, versao])
+
+  if (user === undefined || (user && eu === undefined)) return <div className="carregando"><img src={logoPadrao} alt="Nosso Time" /></div>
+  if (!user || !eu || !eu.ativo) return <main className="publico"><Entrada sessao={Boolean(user)} temPerfil={Boolean(eu)} ativo={Boolean(eu?.ativo)} aoMudar={() => setVersao((v) => v + 1)} /></main>
+  return <Logado eu={eu} />
+}
+
+function Logado({ eu }: { eu: Membro }) {
+  const hash = useHash()
+  const [itens, setItens] = useState<Item[]>([])
+  const [membros, setMembros] = useState<Membro[]>([])
+  const [reunioes, setReunioes] = useState<Reuniao[]>([])
+  const [online, setOnline] = useState<Set<string>>(new Set())
+  const [logo, setLogo] = useState('')
+  const [nomeOrg, setNomeOrg] = useState('SEMED Maceió')
+  const [toast, setToast] = useState<Aviso | null>(null)
+  const [alertasOk, setAlertasOk] = useState(ativos())
+  const [chatsNovos, setChatsNovos] = useState(0)
+  useEffect(() => escutarConversas(eu.id, (c) => setChatsNovos(c.filter((x) => !x.lida).length)), [eu.id])
+  const veTudo = eu.tipo === 'secretario' || Boolean(eu.dono)
+  const adm = Boolean(eu.adm || eu.dono)
+
+  useEffect(() => escutarItens(eu.id, veTudo, setItens), [eu.id, veTudo])
+  useEffect(() => escutarMembros(setMembros), [])
+  useEffect(() => escutarReunioes(setReunioes), [])
+  useEffect(() => escutarOnline(setOnline), [])
+  useEffect(() => marcarPresenca(eu.id, eu.nome), [eu.id, eu.nome])
+  useEffect(() => onValue(noInst('config', 'logo_url'), (s) => setLogo((s.val() as string) || ''), () => undefined), [])
+  useEffect(() => onValue(no('config', 'nome'), (s) => { if (s.val()) setNomeOrg(s.val() as string) }, () => undefined), [])
+  useEffect(() => { void limparAvisosAntigos(eu.id) }, [eu.id])
+  useEffect(() => escutarAvisos(eu.id, (a) => {
+    setToast(a)
+    void alertar(a.titulo, a.texto, a.urgente, a.item ? './#item/' + a.item : a.reuniao ? './#reuniao/' + a.reuniao : './')
+    setTimeout(() => setToast((t) => (t?.id === a.id ? null : t)), 6000)
+  }), [eu.id])
+
+  // cartão vermelho: vibra de tempos em tempos até o Ciente (no máximo 6 vezes; nunca em loop contínuo)
+  const vermelhos = pendentesDeResposta(eu, reunioes).filter((r) => cartao(r) === 'vermelho').length
+  useEffect(() => {
+    if (!vermelhos) return
+    let n = 0
+    vibrar(true)
+    const t = setInterval(() => { if (++n >= 6) clearInterval(t); else vibrar(true) }, 15000)
+    return () => clearInterval(t)
+  }, [vermelhos])
+
+  const membrosAtivos = useMemo(() => membros.filter((m) => m.ativo), [membros])
+  const [rota, arg] = hash.slice(1).split('/')
+  const nucleo = ehNucleo(eu.tipo)
+  let tela
+  if (rota === 'caixa') tela = <Caixa itens={itens} filtro={arg ?? ''} ir={ir} veTudo={veTudo} />
+  else if (rota === 'novo') tela = <NovoItem eu={eu} membros={membrosAtivos} online={online} ir={ir} />
+  else if (rota === 'item') tela = <ItemTela key={arg} item={itens.find((i) => i.id === arg)} eu={eu} membros={membros} online={online} veTudo={veTudo} adm={adm} ir={ir} />
+  else if (rota === 'reunioes') tela = <Reunioes eu={eu} reunioes={reunioes} membros={membrosAtivos} online={online} ir={ir} />
+  else if (rota === 'reuniao') tela = <ReuniaoTela key={arg} r={reunioes.find((r) => r.id === arg)} eu={eu} membros={membrosAtivos} online={online} adm={adm} ir={ir} />
+  else if (rota === 'chat') tela = <Chat eu={eu} membros={membrosAtivos} online={online} com={arg ?? ''} ir={ir} />
+  else if (rota === 'adm' && adm) tela = <Adm eu={eu} logoAtual={logo} />
+  else if (rota === 'ajustes') tela = <Ajustes eu={eu} />
+  else if (rota === 'premium') tela = <Painel eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} premium veTudo={veTudo} />
+  else tela = <Painel eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} veTudo={veTudo} />
+
+  const aba = (r: string, icone: string, nome: string, extra = 0) => (
+    <a href={'#' + r} className={rota === r || (r === 'painel' && !['caixa', 'reunioes', 'chat', 'novo'].includes(rota)) ? 'on' : ''}>
+      <i>{icone}</i>{nome}{extra > 0 && <b className="contador">{extra}</b>}
+    </a>
+  )
+  const reunioesPend = pendentesDeResposta(eu, reunioes).length
+  return (
+    <div className="app">
+      <header className="topo">
+        <a href="#painel" className="marca-topo">
+          {logo ? <img src={logo} alt="" className="logo-inst" onError={() => setLogo('')} /> : <span className="logo">NT</span>}
+          <span><b>NOSSO TIME</b><small>{nomeOrg} · Sala de Comando</small></span>
+        </a>
+        <div className="topo-acoes">
+          {!alertasOk && suportado() && <button className="sino" onClick={() => void ativarAlertas().then(() => setAlertasOk(true)).catch((e) => alert((e as Error).message))}>🔔<span className="txt"> Ativar alertas</span></button>}
+          <a href="#premium" className="so-desktop btn premium-btn">✨ Painel Premium</a>
+          {adm && <a href="#adm" className="btn adm-btn" title="ADM">👑<span className="so-desktop"> ADM</span></a>}
+          <a href="#ajustes" className="btn quieto" title="Configurações">⚙️</a>
+        </div>
+      </header>
+      {toast && <button className={'toast' + (toast.urgente ? ' urg' : '')} onClick={() => { setToast(null); if (toast.item) ir('#item/' + toast.item); else if (toast.reuniao) ir('#reuniao/' + toast.reuniao) }}><b>{toast.titulo}</b><span>{toast.texto}</span></button>}
+      <main className="conteudo">{tela}</main>
+      <nav className="dock">
+        {aba('painel', '🏠', 'Painel')}
+        {aba('caixa', '📋', 'Caixa')}
+        <a href="#novo" className="central" aria-label={nucleo ? 'Novo Comando' : 'Novo Chamado'}><i>＋</i><span>{nucleo ? 'Comando' : 'Chamado'}</span></a>
+        {aba('reunioes', '📅', 'Reuniões', reunioesPend)}
+        {aba('chat', '💬', 'Chat', chatsNovos)}
+      </nav>
+    </div>
+  )
+}

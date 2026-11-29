@@ -1,0 +1,71 @@
+import { initializeApp } from 'firebase/app'
+import { connectAuthEmulator, getAuth } from 'firebase/auth'
+import { connectDatabaseEmulator, getDatabase, ref, type DatabaseReference } from 'firebase/database'
+import { connectStorageEmulator, getStorage } from 'firebase/storage'
+import cfg from '../firebase.config.json'
+
+/*
+ * Firebase compartilhado com o Time Operação (projeto timeoperacao-eb6d2).
+ * O Nosso Time grava só dentro de instituicoes/{instituição}/orgaos/{órgão}/…
+ * A configuração web é pública; quem protege os dados são as regras em firebase/.
+ */
+const { _leia: _, ...config } = cfg
+export const app = initializeApp(config)
+export const auth = getAuth(app)
+export const db = getDatabase(app)
+export const storage = getStorage(app)
+
+// Testes no computador: http://localhost:5173/?emu usa os emuladores locais do Firebase (nunca no site publicado).
+if (['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).has('emu')) {
+  connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
+  connectDatabaseEmulator(db, '127.0.0.1', 9000)
+  connectStorageEmulator(storage, '127.0.0.1', 9199)
+}
+
+/** Dono de tudo (Manual v17.2). */
+export const DONO = 'bene.jr84@gmail.com'
+/** Instituição (a logo é por prefeitura) e órgão desta instalação (Modelo 3: secretaria única). */
+export const INST = 'prefeitura-maceio'
+export const ORG = 'semed-maceio'
+
+export const caminho = (...p: (string | number)[]) => ['instituicoes', INST, 'orgaos', ORG, ...p].join('/')
+export const no = (...p: (string | number)[]): DatabaseReference => ref(db, caminho(...p))
+export const noInst = (...p: (string | number)[]): DatabaseReference => ref(db, ['instituicoes', INST, ...p].join('/'))
+
+/** Tira campos undefined (o Realtime Database não aceita). */
+export const limpo = <T,>(x: T): T => JSON.parse(JSON.stringify(x)) as T
+
+export function traduzirErro(e: unknown): string {
+  const c = (e as { code?: string })?.code ?? ''
+  const m = (e as { message?: string })?.message ?? String(e)
+  const mapa: Record<string, string> = {
+    'auth/invalid-credential': 'E-mail ou senha incorretos.',
+    'auth/wrong-password': 'E-mail ou senha incorretos.',
+    'auth/user-not-found': 'E-mail ou senha incorretos.',
+    'auth/invalid-email': 'E-mail inválido.',
+    'auth/too-many-requests': 'Muitas tentativas. Espere alguns minutos e tente de novo.',
+    'auth/email-already-in-use': 'Este e-mail já tem conta.',
+    'auth/weak-password': 'Senha fraca: use 8 ou mais caracteres, com 1 letra maiúscula, 1 número e 1 caractere especial.',
+    'auth/password-does-not-meet-requirements': 'A senha precisa ter 8 ou mais caracteres, com 1 letra maiúscula, 1 número e 1 caractere especial.',
+    'auth/network-request-failed': 'Sem internet agora. Tente de novo.',
+    PERMISSION_DENIED: 'Sem permissão para isso.',
+    'permission-denied': 'Sem permissão para isso.',
+    'storage/unauthorized': 'Sem permissão para enviar o arquivo.',
+  }
+  return mapa[c] ?? (/permission.denied/i.test(m) ? 'Sem permissão para isso.' : m)
+}
+
+/** Senha: 8+ caracteres, 1 maiúscula, 1 número e 1 caractere especial. */
+export function problemaDaSenha(s: string): string {
+  if (s.length < 8) return 'A senha precisa ter pelo menos 8 caracteres.'
+  if (!/[A-ZÀ-Ý]/.test(s)) return 'A senha precisa ter pelo menos 1 letra maiúscula.'
+  if (!/\d/.test(s)) return 'A senha precisa ter pelo menos 1 número.'
+  if (!/[^A-Za-zÀ-ÿ0-9]/.test(s)) return 'A senha precisa ter pelo menos 1 caractere especial (ex.: ! @ # $ %).'
+  return ''
+}
+
+/** SHA-256 em hexadecimal (o link do convite leva o token; o banco guarda só o resumo). */
+export async function resumo(t: string): Promise<string> {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))
+  return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('')
+}

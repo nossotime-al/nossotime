@@ -1,0 +1,10 @@
+{
+  "_leia": "Configuração web do Firebase (projeto timeoperacao-eb6d2). São chaves públicas: quem protege os dados são as regras em firebase/.",
+  "apiKey": "AIzaSyAF4t8irRUJlCaxtoeOpBL5AvhDtdmnJ3M",
+  "authDomain": "timeoperacao-eb6d2.firebaseapp.com",
+  "databaseURL": "https://timeoperacao-eb6d2-default-rtdb.firebaseio.com",
+  "projectId": "timeoperacao-eb6d2",
+  "storageBucket": "timeoperacao-eb6d2.firebasestorage.app",
+  "messagingSenderId": "974918910584",
+  "appId": "1:974918910584:web:101780dc40e0ce55a5e38d"
+}

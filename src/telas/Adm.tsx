@@ -1,0 +1,110 @@
+import { useEffect, useState } from 'react'
+import { set } from 'firebase/database'
+import {
+  apagarConvite, carregarContatos, carregarConvites, carregarMembros, carregarSetores, conviteValido, criarConvite, criarSetor, mudarMembro, redefinirSenha, revogarConvite,
+} from '../lib/acesso'
+import { noInst } from '../lib/firebase'
+import { assinatura, nomeTipo, quando, TIPOS, type Convite, type Membro, type Setor, type Tipo } from '../lib/modelo'
+import { Titulo, useAcao } from '../ui'
+
+/** ADM: convites de uso único, pessoas, setores. Ninguém vê senha: só "Redefinir senha" pelo Firebase. */
+export function Adm({ eu, logoAtual }: { eu: Membro; logoAtual: string }) {
+  const [membros, setMembros] = useState<Membro[]>([])
+  const [emails, setEmails] = useState<Record<string, string>>({})
+  const [convites, setConvites] = useState<Convite[]>([])
+  const [setores, setSetores] = useState<Setor[]>([])
+  const [tipo, setTipo] = useState<Tipo>('setor')
+  const [setorConv, setSetorConv] = useState('')
+  const [horas, setHoras] = useState<48 | 72>(48)
+  const [nome, setNome] = useState('')
+  const [link, setLink] = useState('')
+  const [novoSetor, setNovoSetor] = useState('')
+  const [logo, setLogo] = useState(logoAtual)
+  const { ocupado, executar, setAviso, Mensagens } = useAcao()
+  async function carregar() {
+    const [m, c, s, e] = await Promise.all([carregarMembros(), carregarConvites(), carregarSetores(), carregarContatos().catch(() => ({}))])
+    setMembros(m); setConvites(c); setSetores(s); setEmails(e)
+  }
+  useEffect(() => { void executar(carregar) }, [])
+  const abertos = convites.filter(conviteValido)
+  const texto = `Você foi convidado(a) para o Nosso Time. Crie seu acesso por este link (vale uma vez só, por ${horas} horas): ${link}`
+  return (
+    <>
+      <Titulo sobre="ADM PREMIUM" titulo="Acessos e convites"><p className="dica">A entrada é só por convite. Cada link vale uma vez e vence sozinho.</p></Titulo>
+      <Mensagens />
+      <div className="kpis">
+        <div className="kpi azul"><span>Pessoas ativas</span><b>{membros.filter((m) => m.ativo).length}</b></div>
+        <div className="kpi ouro"><span>Convites em aberto</span><b>{abertos.length}</b></div>
+      </div>
+
+      <section className="bloco">
+        <h2>➕ Novo convite</h2>
+        <label className="campo">Nome da pessoa (opcional)<input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Já aparece preenchido no cadastro" /></label>
+        <label className="campo">Função<select value={tipo} onChange={(e) => setTipo(e.target.value as Tipo)}>{TIPOS.map((t) => <option key={t.t} value={t.t}>{t.nome}</option>)}</select></label>
+        <label className="campo">Setor<select value={setorConv} onChange={(e) => setSetorConv(e.target.value)}>
+          <option value="">A pessoa escolhe ou cria no cadastro</option>{setores.map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}</select></label>
+        <label className="campo">Validade<select value={horas} onChange={(e) => setHoras(Number(e.target.value) as 48 | 72)}><option value={48}>48 horas</option><option value={72}>72 horas</option></select></label>
+        <button className="primario" disabled={ocupado} onClick={() => void executar(async () => { setLink(await criarConvite(tipo, horas, nome.trim(), setorConv)); setNome(''); await carregar() })}>Gerar link de convite</button>
+        {link && (
+          <div className="convite-pronto">
+            <p><b>Link pronto.</b> Mande só para a pessoa convidada. Ele não aparece de novo depois que você sair desta tela.</p>
+            <input readOnly value={link} onFocus={(e) => e.target.select()} />
+            <div className="linha-botoes">
+              <button onClick={() => void navigator.clipboard.writeText(link).then(() => setAviso('Link copiado.'))}>📋 Copiar</button>
+              <a className="btn primario" href={'https://wa.me/?text=' + encodeURIComponent(texto)} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+            </div>
+          </div>
+        )}
+      </section>
+
+      <section className="bloco">
+        <h2>Convites em aberto ({abertos.length})</h2>
+        {!abertos.length && <p className="dica">Nenhum convite esperando uso.</p>}
+        {abertos.map((c) => (
+          <div className="pessoa-linha" key={c.hash}><span><strong>{c.nome_sugerido || 'Convite'}</strong><small>{nomeTipo(c.tipo)} · vence {quando(c.expira_em)}</small></span>
+            <button className="mini perigo" disabled={ocupado} onClick={() => void executar(async () => { await revogarConvite(c.hash); await carregar(); setAviso('Convite revogado.') })}>Revogar</button></div>
+        ))}
+        {convites.length > abertos.length && <details><summary>Usados, vencidos ou revogados ({convites.length - abertos.length})</summary>
+          {convites.filter((c) => !conviteValido(c)).map((c) => (
+            <div className="pessoa-linha" key={c.hash}><span>{c.nome_sugerido || 'Convite'}<small>{c.usado ? `usado ${quando(c.usado_em)}` : c.revogado ? 'revogado' : `venceu ${quando(c.expira_em)}`}</small></span>
+              <button className="mini" disabled={ocupado} onClick={() => void executar(async () => { await apagarConvite(c.hash); await carregar() })}>Apagar</button></div>
+          ))}</details>}
+      </section>
+
+      <section className="bloco">
+        <h2>Pessoas</h2>
+        {membros.map((m) => (
+          <div className={'pessoa-adm' + (m.ativo ? '' : ' inativo')} key={m.id}>
+            <div><strong>{m.nome}</strong>{m.id === eu.id && ' (você)'}{m.dono && ' 👑'}{m.adm && !m.dono && ' · ADM'}<small>{assinatura(m)} · {emails[m.id] ?? ''}{m.ativo ? '' : ' · desativado'}</small></div>
+            <div className="linha-botoes">
+              <select aria-label="Função" value={m.tipo} disabled={ocupado || (m.id === eu.id && !eu.dono)} onChange={(e) => void executar(async () => { await mudarMembro(m.id, { tipo: e.target.value as Tipo }); await carregar() })}>
+                {TIPOS.map((t) => <option key={t.t} value={t.t}>{t.nome}</option>)}</select>
+              <select aria-label="Setor" value={m.setor_id ?? ''} disabled={ocupado || (m.id === eu.id && !eu.dono)} onChange={(e) => void executar(async () => { const s = setores.find((x) => x.id === e.target.value); await mudarMembro(m.id, { setor_id: s?.id, setor_nome: s?.nome }); await carregar() })}>
+                <option value="">Sem setor</option>{setores.map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}</select>
+              {eu.dono && m.id !== eu.id && <button className="mini" disabled={ocupado} onClick={() => void executar(async () => { await mudarMembro(m.id, { adm: !m.adm }); await carregar() })}>{m.adm ? 'Tirar ADM' : 'Nomear ADM'}</button>}
+              {emails[m.id] && <button className="mini" disabled={ocupado} onClick={() => void executar(async () => { await redefinirSenha(emails[m.id]); setAviso(`Link de nova senha enviado para ${emails[m.id]}.`) })}>🔑 Redefinir senha</button>}
+              {m.id !== eu.id && !m.dono && <button className={'mini' + (m.ativo ? ' perigo' : '')} disabled={ocupado} onClick={() => { if (!m.ativo || confirm(`Desativar o acesso de ${m.nome}?`)) void executar(async () => { await mudarMembro(m.id, { ativo: !m.ativo }); await carregar() }) }}>{m.ativo ? 'Desativar' : 'Reativar'}</button>}
+            </div>
+          </div>
+        ))}
+      </section>
+
+      <section className="bloco">
+        <h2>Setores ({setores.length})</h2>
+        <p className="dica">Não duplica: "Obras", "obras" e "OBRAS" são o mesmo setor.</p>
+        <div className="linha-botoes"><input value={novoSetor} onChange={(e) => setNovoSetor(e.target.value)} placeholder="Nome do setor" />
+          <button disabled={ocupado} onClick={() => void executar(async () => { await criarSetor(novoSetor); setNovoSetor(''); await carregar() })}>Criar</button></div>
+        <div className="chips">{setores.map((s) => <span key={s.id} className="chip">{s.nome}</span>)}</div>
+      </section>
+
+      {eu.dono && (
+        <section className="bloco">
+          <h2>Logo da instituição</h2>
+          <p className="dica">Uma logo por prefeitura/instituição, igual para todas as secretarias. Vazio = logo do Nosso Time. A tela de entrada continua com a logo do Nosso Time.</p>
+          <div className="linha-botoes"><input value={logo} onChange={(e) => setLogo(e.target.value)} placeholder="https://…/brasao.png" />
+            <button disabled={ocupado} onClick={() => void executar(async () => { await set(noInst('config', 'logo_url'), logo.trim()); setAviso('Logo salva.') })}>Salvar</button></div>
+        </section>
+      )}
+    </>
+  )
+}

@@ -1,0 +1,34 @@
+import { useState } from 'react'
+import { atrasado, fechado, type Item } from '../lib/modelo'
+import { CartaoItem, Titulo } from '../ui'
+import { ordenar } from './Painel'
+
+const FILTROS = [
+  { f: 'abertos', t: 'Em aberto' }, { f: 'atrasados', t: 'Atrasados' }, { f: 'urgentes', t: 'Urgentes' },
+  { f: 'monitoramento', t: 'Monitoramento' }, { f: 'obras', t: 'Obras' }, { f: 'fechados', t: 'Fechados' }, { f: 'todos', t: 'Todos' },
+] as const
+
+export function Caixa({ itens, filtro, ir, veTudo }: { itens: Item[]; filtro: string; ir: (h: string) => void; veTudo: boolean }) {
+  const [busca, setBusca] = useState('')
+  const f = FILTROS.some((x) => x.f === filtro) ? filtro : 'abertos'
+  const b = busca.trim().toLowerCase()
+  const lista = itens.filter((i) => {
+    if (b && !(`${i.titulo} ${i.descricao ?? ''} ${i.criador_nome} ${Object.values(i.participantes ?? {}).map((p) => p.nome).join(' ')}`.toLowerCase().includes(b))) return false
+    if (f === 'abertos') return !fechado(i)
+    if (f === 'atrasados') return atrasado(i)
+    if (f === 'urgentes') return i.nivel === 'urgente' && !fechado(i)
+    if (f === 'monitoramento') return i.formato === 'monitoramento'
+    if (f === 'obras') return i.formato === 'obra'
+    if (f === 'fechados') return fechado(i)
+    return true
+  }).sort(ordenar)
+  return (
+    <>
+      <Titulo sobre={veTudo ? 'VISÃO DO SECRETÁRIO · TUDO' : 'MINHA CAIXA'} titulo="Comandos e Chamados" />
+      <div className="filtros">{FILTROS.map((x) => <button key={x.f} className={'pilula' + (x.f === f ? ' on' : '')} onClick={() => ir('#caixa/' + x.f)}>{x.t}</button>)}</div>
+      <input className="busca" placeholder="Buscar" value={busca} onChange={(e) => setBusca(e.target.value)} />
+      {!lista.length && <p className="dica">Nada aqui.</p>}
+      {lista.map((i) => <CartaoItem key={i.id} i={i} abrir={() => ir('#item/' + i.id)} />)}
+    </>
+  )
+}

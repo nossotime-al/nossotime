@@ -1,0 +1,176 @@
+// Gera firebase/database.rules.json juntando:
+//  - as regras do Time Operação (nó "orgaos", copiadas de nossotime-al/timeoperacao em firebase/timeoperacao.rules.json)
+//  - as regras do Nosso Time (nó "instituicoes", escritas abaixo)
+// O Firebase só aceita UM arquivo de regras por projeto: publique sempre o arquivo gerado.
+// Uso: node scripts/regras.mjs
+import { readFileSync, writeFileSync } from 'node:fs'
+
+const DONO = 'bene.jr84@gmail.com'
+const B = "root.child('instituicoes').child($inst).child('orgaos').child($org)"
+const eu = `${B}.child('membros').child(auth.uid)`
+const logado = 'auth != null'
+const ativo = `(${logado} && ${eu}.child('ativo').val() === true)`
+const dono = `(${logado} && auth.token.email === '${DONO}' && auth.token.email_verified === true)`
+const adm = `(${ativo} && (${eu}.child('adm').val() === true || ${dono}))`
+const secretario = `(${ativo} && ${eu}.child('tipo').val() === 'secretario')`
+const nucleo = `(${ativo} && (${eu}.child('tipo').val() === 'secretario' || ${eu}.child('tipo').val() === 'gabinete' || ${eu}.child('tipo').val() === 'assessoria'))`
+const veTudo = `(${secretario} || (${ativo} && ${dono}))`
+const ou = (...x) => '(' + x.map((y) => '(' + y + ')').join(' || ') + ')'
+const e = (...x) => '(' + x.map((y) => '(' + y + ')').join(' && ') + ')'
+
+// convite válido (lido do banco antes da gravação) e queimado na mesma gravação
+const conv = (k) => `${B}.child('convites').child(newData.child('convite').val() + '').child('${k}')`
+const conviteOk = e(
+  `auth.uid === $uid`, `!data.exists()`, `newData.child('convite').isString()`,
+  `${conv('usado')}.val() !== true`, `${conv('revogado')}.val() !== true`, `${conv('expira_em')}.val() > now`,
+  `newData.child('tipo').val() === ${conv('tipo')}.val()`, `newData.child('ativo').val() === true`,
+  `newData.parent().parent().child('convites').child(newData.child('convite').val() + '').child('usado_por').val() === auth.uid`,
+)
+const queimar = e(logado, `data.parent().exists()`, `data.parent().child('usado').val() !== true`, `data.parent().child('revogado').val() !== true`,
+  `data.parent().child('expira_em').val() > now`, `newData.parent().parent().parent().child('membros').child(auth.uid).child('convite').val() === $hash`)
+
+// item (Comando / Chamado / Monitoramento / Obra) depois da gravação, visto a partir de caixa/$uid/$id
+const itemNovo = "newData.parent().parent().parent().child('itens').child($id)"
+const naoVazio = (x) => `${x}.isString() && ${x}.val().length > 0`
+
+const nossoTime = {
+  $inst: {
+    config: { '.read': logado, '.write': dono },
+    orgaos: {
+      $org: {
+        config: { '.read': logado, '.write': adm },
+        privado: { '.read': false, '.write': false },
+        membros: {
+          '.read': ativo,
+          $uid: {
+            '.write': ou(
+              e(`auth.uid === $uid`, dono, `newData.child('dono').val() === true`, `newData.child('ativo').val() === true`),
+              conviteOk,
+              e(adm, ou(`$uid !== auth.uid`, dono)),
+            ),
+            '.validate': `newData.hasChildren(['nome', 'tipo', 'ativo'])`,
+            nome: { '.write': e(ativo, `auth.uid === $uid`), '.validate': naoVazio('newData') },
+            tipo: { '.validate': `newData.val() === 'secretario' || newData.val() === 'gabinete' || newData.val() === 'assessoria' || newData.val() === 'setor'` },
+            ativo: { '.validate': 'newData.isBoolean()' },
+            adm: { '.validate': ou('newData.val() === data.val()', `newData.val() === false && !data.exists()`, dono) },
+            dono: { '.validate': ou('newData.val() === data.val()', e(dono, `$uid === auth.uid`)) },
+          },
+        },
+        // e-mail fica à parte: só a própria pessoa e o ADM leem (LGPD)
+        contatos: {
+          '.read': adm,
+          $uid: { '.read': `auth.uid === $uid`, '.write': ou(`auth.uid === $uid`, adm) },
+        },
+        convites: {
+          '.read': adm,
+          $hash: {
+            '.read': true,
+            '.write': adm,
+            usado: { '.write': e(queimar, 'newData.val() === true') },
+            usado_por: { '.write': e(queimar, 'newData.val() === auth.uid') },
+            usado_em: { '.write': queimar },
+          },
+        },
+        setores: {
+          '.read': true,
+          $setor: {
+            // cria se não existir (a chave é o nome normalizado, então não duplica); só o ADM edita ou apaga
+            '.write': ou(adm, e(logado, '!data.exists()', ou(ativo, "newData.parent().parent().child('membros').child(auth.uid).child('ativo').val() === true"))),
+            '.validate': `newData.child('nome').isString() && newData.child('nome').val().length > 1`,
+          },
+        },
+        itens: {
+          '.read': veTudo,
+          '.indexOn': ['criado_em'],
+          $id: {
+            '.read': e(ativo, ou(`data.child('criador').val() === auth.uid`, `data.child('participantes').child(auth.uid).exists()`)),
+            '.write': ou(
+              // criar: núcleo cria Comando; setor cria Chamado
+              e(ativo, '!data.exists()', `newData.child('criador').val() === auth.uid`, ou(nucleo, `newData.child('tipo').val() === 'chamado'`)),
+              // mexer: criador, quem está no item, o secretário, o dono e o ADM
+              e(ativo, 'data.exists()', 'newData.exists()', ou(`data.child('criador').val() === auth.uid`, `data.child('participantes').child(auth.uid).exists()`, veTudo, adm)),
+              // excluir: só o criador ou o dono
+              e(ativo, 'data.exists()', '!newData.exists()', ou(`data.child('criador').val() === auth.uid`, dono)),
+            ),
+            '.validate': `newData.hasChildren(['titulo', 'tipo', 'nivel', 'formato', 'criador', 'prazo', 'status'])`,
+            tipo: { '.validate': `newData.val() === 'comando' || newData.val() === 'chamado'` },
+            nivel: { '.validate': `newData.val() === 'normal' || newData.val() === 'media' || newData.val() === 'urgente'` },
+            formato: { '.validate': `newData.val() === 'simples' || newData.val() === 'monitoramento' || newData.val() === 'obra'` },
+            criador: { '.validate': 'newData.val() === data.val() || !data.exists()' },
+            // fechar como resolvido exige texto; rejeitar exige justificativa
+            status: { '.validate': e(
+              `newData.val() !== 'resolvido' || (${naoVazio("newData.parent().child('fechamento').child('texto')")})`,
+              `newData.val() !== 'rejeitado' || (${naoVazio("newData.parent().child('rejeicao').child('texto')")})`,
+            ) },
+            // obra: responsável nomeado obrigatório
+            responsavel: { '.validate': 'newData.isString()' },
+            $outro: { '.validate': true },
+          },
+        },
+        caixa: {
+          $uid: {
+            '.read': `auth.uid === $uid`,
+            $id: {
+              '.write': ou(
+                e(ativo, `auth.uid === $uid`),
+                e(ativo,
+                  ou(nucleo, `${B}.child('membros').child($uid).child('tipo').val() === 'setor'`),
+                  `${itemNovo}.child('participantes').child($uid).exists()`,
+                  ou(`${itemNovo}.child('criador').val() === auth.uid`, `${itemNovo}.child('participantes').child(auth.uid).exists()`, veTudo, adm)),
+              ),
+            },
+          },
+        },
+        reunioes: {
+          '.read': ativo,
+          $id: {
+            '.write': ou(
+              e(ativo, '!data.exists()', `newData.child('criador').val() === auth.uid`),
+              e(ativo, 'data.exists()', ou(`data.child('criador').val() === auth.uid`, adm)),
+            ),
+            '.validate': `newData.hasChildren(['assunto', 'criador', 'quando', 'status'])`,
+            status: { '.validate': `newData.val() !== 'encerrada' || (${naoVazio("newData.parent().child('ata').child('texto')")})` },
+            participantes: {
+              $uid: {
+                // cada um responde por si: pedir para participar, Ciente, Aceitar ou Recusar (com justificativa)
+                '.write': e(ativo, `auth.uid === $uid`, ou(
+                  `data.exists() && newData.child('status').val() !== 'convidado'`,
+                  `!data.exists() && newData.child('status').val() === 'pedido'`,
+                  `!data.exists() && newData.child('status').val() === 'participando' && ${secretario}`,
+                )),
+                '.validate': e(`newData.child('status').isString()`, `newData.child('status').val() !== 'recusado' || (${naoVazio("newData.child('justificativa')")})`),
+              },
+            },
+            $outro: { '.validate': true },
+          },
+        },
+        // chat privado 1 a 1: só as duas pessoas (nem o secretário vê)
+        chats: {
+          $par: {
+            '.read': e(ativo, ou(`$par.beginsWith(auth.uid + '_')`, `$par.endsWith('_' + auth.uid)`)),
+            '.write': e(ativo, ou(`$par.beginsWith(auth.uid + '_')`, `$par.endsWith('_' + auth.uid)`)),
+          },
+        },
+        conversas: {
+          $uid: {
+            '.read': `auth.uid === $uid`,
+            $par: { '.write': e(ativo, ou(`$par.beginsWith(auth.uid + '_')`, `$par.endsWith('_' + auth.uid)`), ou(`$par.beginsWith($uid + '_')`, `$par.endsWith('_' + $uid)`)) },
+          },
+        },
+        online: { '.read': ativo, $uid: { '.write': `auth.uid === $uid` } },
+        avisos: {
+          $uid: {
+            '.read': `auth.uid === $uid`,
+            '.write': `auth.uid === $uid`,
+            $k: { '.write': ou(`auth.uid === $uid`, e(ativo, '!data.exists()')) },
+          },
+        },
+      },
+    },
+  },
+}
+
+const time = JSON.parse(readFileSync(new URL('../firebase/timeoperacao.rules.json', import.meta.url), 'utf8'))
+const tudo = { rules: { ...time.rules, instituicoes: nossoTime } }
+writeFileSync(new URL('../firebase/database.rules.json', import.meta.url), JSON.stringify(tudo, null, 2) + '\n')
+console.log('firebase/database.rules.json gerado (Time Operação + Nosso Time).')

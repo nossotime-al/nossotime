@@ -1,0 +1,136 @@
+import { get, ref, remove, serverTimestamp, set, update } from 'firebase/database'
+import {
+  createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, updateProfile,
+} from 'firebase/auth'
+import { auth, caminho, db, DONO, limpo, no, resumo } from './firebase'
+import { chaveSetor, type Convite, type Membro, type Setor, type Tipo } from './modelo'
+
+/*
+ * Entrada só por convite (Manual v17.2): o ADM gera um link de uso único, que vence em 48 ou 72 horas
+ * e pode ser revogado. O link leva um token aleatório; o banco guarda só o SHA-256 dele.
+ * Quem abre o link preenche Nome, E-mail, Senha e Setor e já entra, sem segunda aprovação.
+ */
+const tokenAleatorio = () => {
+  const b = crypto.getRandomValues(new Uint8Array(24))
+  return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+export const linkDoConvite = (token: string) => `${location.origin}${location.pathname}?convite=${token}`
+
+export async function criarConvite(tipo: Tipo, horas: 48 | 72, nome_sugerido = '', setor_id = ''): Promise<string> {
+  const u = auth.currentUser
+  if (!u) throw new Error('Entre de novo.')
+  const token = tokenAleatorio()
+  const hash = await resumo(token)
+  const agora = Date.now()
+  await set(no('convites', hash), limpo({
+    tipo, setor_id: setor_id || undefined, nome_sugerido: nome_sugerido || undefined, criado_por: u.uid, criado_em: agora,
+    expira_em: agora + horas * 3600e3, usado: false, revogado: false,
+  }))
+  return linkDoConvite(token)
+}
+export async function carregarConvites(): Promise<Convite[]> {
+  const s = await get(no('convites'))
+  return Object.entries((s.val() ?? {}) as Record<string, Omit<Convite, 'hash'>>).map(([hash, c]) => ({ ...c, hash }))
+    .sort((a, b) => b.criado_em - a.criado_em)
+}
+export const revogarConvite = (hash: string) => set(no('convites', hash, 'revogado'), true)
+export const apagarConvite = (hash: string) => remove(no('convites', hash))
+export const conviteValido = (c: Pick<Convite, 'usado' | 'revogado' | 'expira_em'> | null) => Boolean(c && !c.usado && !c.revogado && c.expira_em > Date.now())
+
+export async function lerConvite(token: string): Promise<Convite | null> {
+  const hash = await resumo(token)
+  const s = await get(no('convites', hash))
+  return s.exists() ? { ...(s.val() as Convite), hash } : null
+}
+
+export async function carregarSetores(): Promise<Setor[]> {
+  const s = await get(no('setores'))
+  return Object.entries((s.val() ?? {}) as Record<string, Omit<Setor, 'id'>>).map(([id, x]) => ({ ...x, id }))
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+}
+
+/** Cria a conta pelo convite, cria o setor se não existir e queima o token, tudo na mesma gravação. */
+export async function aceitarConvite(token: string, nome: string, email: string, senha: string, setorNome: string) {
+  const c = await lerConvite(token)
+  if (!conviteValido(c)) throw new Error('Este convite não vale mais (já foi usado, venceu ou foi revogado). Peça um novo ao ADM.')
+  let user
+  try {
+    user = (await createUserWithEmailAndPassword(auth, email.trim(), senha)).user
+    await updateProfile(user, { displayName: nome.trim() }).catch(() => undefined)
+  } catch (e) {
+    // a mesma conta já usada no Time Operação: entra com a mesma senha e aceita o convite
+    if ((e as { code?: string }).code !== 'auth/email-already-in-use') throw e
+    try { user = (await signInWithEmailAndPassword(auth, email.trim(), senha)).user }
+    catch { throw new Error('Este e-mail já tem conta (Time Operação ou Nosso Time). Use a mesma senha de lá, ou toque em "Esqueci a senha" na tela de entrada.') }
+    const ja = await get(no('membros', user.uid))
+    if (ja.exists()) throw new Error('Você já tem acesso ao Nosso Time. Use "Entrar" na tela inicial.')
+  }
+  const uid = user.uid
+  const setores: Setor[] = await carregarSetores()
+  let setor_id = c!.setor_id || ''
+  let setor_nome = setores.find((s) => s.id === setor_id)?.nome ?? ''
+  const mudancas: Record<string, unknown> = {}
+  if (!setor_id) {
+    const chave = chaveSetor(setorNome)
+    if (!chave) throw new Error('Escolha ou escreva o seu setor.')
+    const existe = setores.find((s) => s.id === chave)
+    setor_id = chave
+    setor_nome = existe?.nome ?? setorNome.trim()
+    if (!existe) mudancas[caminho('setores', chave)] = { nome: setor_nome, criado_por: uid, criado_em: serverTimestamp() }
+  }
+  Object.assign(mudancas, {
+    [caminho('membros', uid)]: limpo({ nome: nome.trim(), tipo: c!.tipo, setor_id, setor_nome, ativo: true, criado_em: Date.now(), convite: c!.hash }),
+    [caminho('contatos', uid)]: { email: user.email },
+    [caminho('convites', c!.hash, 'usado')]: true,
+    [caminho('convites', c!.hash, 'usado_por')]: uid,
+    [caminho('convites', c!.hash, 'usado_em')]: serverTimestamp(),
+  })
+  await update(ref(db), mudancas)
+}
+
+export const entrar = (email: string, senha: string) => signInWithEmailAndPassword(auth, email.trim(), senha)
+export const sair = () => signOut(auth)
+/** Fluxo nativo do Firebase: manda o link de nova senha. Ninguém vê senha nenhuma. */
+export const redefinirSenha = (email: string) => sendPasswordResetEmail(auth, email.trim())
+
+/* ---------------------------------------------------------------- dono */
+export const ehDono = () => auth.currentUser?.email?.toLowerCase() === DONO
+export const reenviarConfirmacao = async () => { if (auth.currentUser) await sendEmailVerification(auth.currentUser, { url: location.origin + location.pathname }) }
+export async function criarContaDoDono(nome: string, senha: string) {
+  const cred = await createUserWithEmailAndPassword(auth, DONO, senha)
+  await updateProfile(cred.user, { displayName: nome.trim() }).catch(() => undefined)
+  await sendEmailVerification(cred.user, { url: location.origin + location.pathname })
+}
+/** Primeiro acesso do dono: confirmado o e-mail (código/link só desta vez), cria o perfil dele. */
+export async function ativarDono(nome: string, tipo: Tipo) {
+  const u = auth.currentUser
+  if (!u) throw new Error('Entre com seu e-mail e senha.')
+  await u.reload()
+  if (!u.emailVerified) throw new Error('Confirme o e-mail primeiro: abra o link que chegou na sua caixa de entrada (veja o spam também).')
+  await u.getIdToken(true)
+  await update(ref(db), {
+    [caminho('membros', u.uid)]: { nome: nome.trim() || u.displayName || 'Dono', tipo, setor_id: 'gabinete', setor_nome: 'Gabinete', ativo: true, adm: true, dono: true, criado_em: Date.now() },
+    [caminho('contatos', u.uid)]: { email: u.email },
+  })
+  const g = await get(no('setores', 'gabinete'))
+  if (!g.exists()) await set(no('setores', 'gabinete'), { nome: 'Gabinete', criado_por: u.uid, criado_em: serverTimestamp() })
+}
+
+/* ---------------------------------------------------------------- ADM */
+export async function carregarMembros(): Promise<Membro[]> {
+  const s = await get(no('membros'))
+  return Object.entries((s.val() ?? {}) as Record<string, Omit<Membro, 'id'>>).map(([id, m]) => ({ ...m, id }))
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+}
+export async function carregarContatos(): Promise<Record<string, string>> {
+  const s = await get(no('contatos'))
+  return Object.fromEntries(Object.entries((s.val() ?? {}) as Record<string, { email: string }>).map(([k, v]) => [k, v.email]))
+}
+export const mudarMembro = (uid: string, campos: Partial<Membro>) => update(no('membros', uid), limpo(campos))
+export async function criarSetor(nome: string) {
+  const chave = chaveSetor(nome)
+  if (!chave) throw new Error('Escreva o nome do setor.')
+  const s = await get(no('setores', chave))
+  if (s.exists()) throw new Error(`O setor "${(s.val() as Setor).nome}" já existe.`)
+  await set(no('setores', chave), { nome: nome.trim(), criado_por: auth.currentUser?.uid, criado_em: serverTimestamp() })
+}

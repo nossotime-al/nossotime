@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 64" role="img" aria-label="Nosso Time">
+  <rect x="2" y="6" width="52" height="52" rx="14" fill="#103656"/>
+  <circle cx="20" cy="26" r="7" fill="#f5a623"/>
+  <circle cx="36" cy="26" r="7" fill="#ffffff"/>
+  <path d="M10 48c2-8 8-12 10-12s8 4 10 12M26 48c2-8 8-12 10-12s8 4 10 12" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+  <text x="66" y="30" font-family="system-ui, sans-serif" font-size="22" font-weight="800" fill="#103656">NOSSO</text>
+  <text x="66" y="54" font-family="system-ui, sans-serif" font-size="22" font-weight="800" fill="#f5a623">TIME</text>
+</svg>

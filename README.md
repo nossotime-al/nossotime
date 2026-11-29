@@ -1,0 +1,34 @@
+# Nosso Time · nossotime.site
+
+Fase 2 do ecossistema Nosso Time (Manual v17.2 TRAVADA): gestão estratégica, delegação e Sala de Comando.
+**Zero IA no produto:** tudo é regra fixa no navegador (GitHub Pages) + Firebase (Auth, Realtime Database, Storage).
+
+## O que tem
+- **Entrada só por convite** do ADM (link de uso único, 48 ou 72 h, revogável, copiar ou WhatsApp). Tela pública só com E-mail, Senha, Entrar e Esqueci a senha.
+- **Comando / Chamado**: Núcleo (Secretário, Gabinete, Assessoria) manda Comando para todos; setor manda Chamado só para setores. Normal / Média / Urgente (urgente pisca), prazo livre.
+- **Monitoramento** (com ou sem responsável) e **Monitoramento de Obras** (responsável obrigatório, fotos, destaque). Aumentar % exige foto ou justificativa; o responsável valida.
+- **Apoio ilimitado**, fechar com texto obrigatório, rejeitar com justificativa obrigatória.
+- **Radar do Secretário**: atrasados com cobrança escrita. O secretário vê tudo, menos os chats privados.
+- **Reuniões**: cartão vermelho do secretário (só Ciente), cartão amarelo entre setores (Aceitar / Recusar com justificativa), pedidos para participar, ata obrigatória para encerrar.
+- **Chat privado 1 a 1**, quem está online, alertas no aparelho (botão Ativar Alertas), painel premium no computador.
+- **3 modelos de layout**, escolhidos em Configurações (Modelo 1 é o padrão).
+
+## Firebase
+Usa o mesmo projeto do Time Operação (`timeoperacao-eb6d2`). Os dados do Nosso Time ficam em
+`instituicoes/{instituição}/orgaos/{órgão}/…`; o Time Operação continua em `orgaos/…`.
+
+O Firebase aceita **um** arquivo de regras por projeto. Por isso `firebase/database.rules.json` é gerado juntando
+as regras do Time Operação (`firebase/timeoperacao.rules.json`) com as do Nosso Time (`scripts/regras.mjs`):
+
+```
+npm run regras
+```
+
+Publique sempre o arquivo gerado (Console do Firebase › Realtime Database › Regras) e `firebase/storage.rules` (Storage › Regras).
+
+## Rodar no computador
+```
+npm install
+npm run dev          # usa o Firebase de verdade
+# com emuladores locais: http://localhost:5173/?emu
+```

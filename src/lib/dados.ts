@@ -1,0 +1,196 @@
+import {
+  get, onChildAdded, onDisconnect, onValue, push, ref, remove, serverTimestamp, set, update, type Unsubscribe,
+} from 'firebase/database'
+import { getDownloadURL, ref as sref, uploadBytes } from 'firebase/storage'
+import { auth, caminho, db, INST, limpo, no, ORG, storage } from './firebase'
+import { assinatura, type Anexo, type Item, type Membro, type Registro, type Reuniao, par } from './modelo'
+
+/* ---------------------------------------------------------------- escutas */
+const comId = <T,>(v: unknown): T[] => Object.entries((v ?? {}) as Record<string, object>).map(([id, x]) => ({ ...x, id }) as T)
+
+/** Itens visíveis: o secretário (e o dono) veem tudo; os outros, só o que está na caixa deles. */
+export function escutarItens(uid: string, tudo: boolean, f: (itens: Item[]) => void): Unsubscribe {
+  if (tudo) return onValue(no('itens'), (s) => f(comId<Item>(s.val())))
+  const mapa = new Map<string, Item>()
+  const escutas = new Map<string, Unsubscribe>()
+  const emitir = () => f([...mapa.values()])
+  const parar = onValue(no('caixa', uid), (s) => {
+    const ids = new Set(Object.keys((s.val() ?? {}) as object))
+    for (const [id, u] of escutas) if (!ids.has(id)) { u(); escutas.delete(id); mapa.delete(id) }
+    for (const id of ids) if (!escutas.has(id)) {
+      escutas.set(id, onValue(no('itens', id), (x) => { if (x.exists()) mapa.set(id, { ...(x.val() as Item), id }); else mapa.delete(id); emitir() }, () => { mapa.delete(id); emitir() }))
+    }
+    emitir()
+  })
+  return () => { parar(); escutas.forEach((u) => u()) }
+}
+export const escutarMembros = (f: (m: Membro[]) => void) => onValue(no('membros'), (s) => f(comId<Membro>(s.val())))
+export const escutarReunioes = (f: (r: Reuniao[]) => void) => onValue(no('reunioes'), (s) => f(comId<Reuniao>(s.val())))
+export const escutarOnline = (f: (ids: Set<string>) => void) => onValue(no('online'), (s) => f(new Set(Object.keys((s.val() ?? {}) as object))))
+
+/** Presença: marca "online" enquanto o app estiver aberto. */
+export function marcarPresenca(uid: string, nome: string): Unsubscribe {
+  const meu = no('online', uid)
+  return onValue(ref(db, '.info/connected'), (s) => {
+    if (s.val() !== true) return
+    void onDisconnect(meu).remove().then(() => set(meu, { nome, em: serverTimestamp() }))
+  })
+}
+
+/* ---------------------------------------------------------------- anexos (Storage) */
+export async function enviarArquivo(pasta: string, arquivo: File): Promise<Anexo> {
+  if (arquivo.size > 15 * 1024 * 1024) throw new Error('Arquivo maior que 15 MB.')
+  if (!/^image\//.test(arquivo.type) && arquivo.type !== 'application/pdf') throw new Error('Envie foto ou PDF.')
+  const nome = `${Date.now()}-${arquivo.name.replace(/[^\w.-]+/g, '_').slice(-60)}`
+  const r = sref(storage, `nossotime/${INST}/${ORG}/${pasta}/${nome}`)
+  await uploadBytes(r, arquivo, { contentType: arquivo.type })
+  return { url: await getDownloadURL(r), nome: arquivo.name, tipo: arquivo.type }
+}
+export const enviarVarios = (pasta: string, arqs: File[]) => Promise.all(arqs.map((a) => enviarArquivo(pasta, a)))
+
+/* ---------------------------------------------------------------- Comando / Chamado */
+type NovoItem = Pick<Item, 'tipo' | 'nivel' | 'formato' | 'titulo' | 'descricao' | 'prazo' | 'responsavel' | 'local'>
+export async function criarItem(eu: Membro, dados: NovoItem, destinos: Membro[], anexos: File[]): Promise<string> {
+  const id = push(no('itens')).key!
+  const agora = Date.now()
+  const participantes: Item['participantes'] = {}
+  for (const m of destinos) participantes[m.id] = { nome: m.nome, papel: 'destino', adicionado_por: eu.id, em: agora }
+  const resp = destinos.find((m) => m.id === dados.responsavel) ?? (dados.responsavel === eu.id ? eu : undefined)
+  const registros: Record<string, Registro> = {}
+  const arqs = anexos.length ? await enviarVarios(`itens/${id}`, anexos) : []
+  if (arqs.length) registros[push(no('x')).key!] = { uid: eu.id, nome: eu.nome, em: agora, tipo: 'comentario', texto: 'Anexos do pedido', anexos: arqs }
+  const item: Omit<Item, 'id'> = {
+    ...dados, criador: eu.id, criador_nome: eu.nome, criador_assinatura: assinatura(eu), criado_em: agora, atualizado_em: agora,
+    status: 'aberto', participantes, responsavel_nome: resp?.nome, progresso: dados.formato === 'simples' ? undefined : 0, registros,
+  }
+  const mud: Record<string, unknown> = { [caminho('itens', id)]: limpo(item), [caminho('caixa', eu.id, id)]: agora }
+  for (const m of destinos) mud[caminho('caixa', m.id, id)] = agora
+  await update(ref(db), mud)
+  for (const m of destinos) void avisar(m.id, dados.nivel === 'urgente' ? `URGENTE: ${dados.titulo}` : `Novo ${dados.tipo === 'comando' ? 'Comando' : 'Chamado'}: ${dados.titulo}`, eu.nome, id, dados.nivel === 'urgente')
+  return id
+}
+
+export async function registrar(item: Item, eu: Membro, r: Omit<Registro, 'uid' | 'nome' | 'em'>, extra: Record<string, unknown> = {}) {
+  const k = push(no('itens', item.id, 'registros')).key!
+  await update(no('itens', item.id), limpo({ [`registros/${k}`]: { ...r, uid: eu.id, nome: eu.nome, em: Date.now() }, atualizado_em: Date.now(), ...extra }))
+  return k
+}
+
+/** Apoio ilimitado: quem está no item adiciona outros; quem aceita compartilha o prazo. */
+export async function adicionarApoio(item: Item, eu: Membro, novos: Membro[]) {
+  const agora = Date.now()
+  const mud: Record<string, unknown> = {}
+  for (const m of novos) {
+    mud[caminho('itens', item.id, 'participantes', m.id)] = { nome: m.nome, papel: 'apoio', adicionado_por: eu.id, em: agora }
+    mud[caminho('caixa', m.id, item.id)] = agora
+  }
+  const k = push(no('x')).key!
+  mud[caminho('itens', item.id, 'registros', k)] = { uid: eu.id, nome: eu.nome, em: agora, tipo: 'apoio', texto: 'Apoio: ' + novos.map((m) => m.nome).join(', ') }
+  mud[caminho('itens', item.id, 'atualizado_em')] = agora
+  await update(ref(db), mud)
+  for (const m of novos) void avisar(m.id, `Pedido de apoio: ${item.titulo}`, eu.nome, item.id, item.nivel === 'urgente')
+}
+export const aceitarApoio = (item: Item, eu: Membro) =>
+  update(no('itens', item.id), { [`participantes/${eu.id}/aceito`]: true, status: item.status === 'aberto' ? 'andamento' : item.status, atualizado_em: Date.now() })
+
+export async function fecharItem(item: Item, eu: Membro, texto: string, arquivos: File[]) {
+  if (!texto.trim()) throw new Error('Escreva como foi resolvido.')
+  const anexos = arquivos.length ? await enviarVarios(`itens/${item.id}`, arquivos) : undefined
+  await registrar(item, eu, { tipo: 'fechamento', texto: texto.trim(), anexos }, {
+    status: 'resolvido', fechamento: { uid: eu.id, nome: eu.nome, em: Date.now(), texto: texto.trim(), anexos }, progresso: 100,
+  })
+  if (item.criador !== eu.id) void avisar(item.criador, `Resolvido: ${item.titulo}`, eu.nome, item.id)
+}
+export async function rejeitarItem(item: Item, eu: Membro, texto: string) {
+  if (!texto.trim()) throw new Error('A justificativa é obrigatória para rejeitar.')
+  await registrar(item, eu, { tipo: 'rejeicao', texto: texto.trim() }, { status: 'rejeitado', rejeicao: { uid: eu.id, nome: eu.nome, em: Date.now(), texto: texto.trim() } })
+  if (item.criador !== eu.id) void avisar(item.criador, `Rejeitado: ${item.titulo}`, eu.nome, item.id)
+}
+export const reabrirItem = (item: Item, eu: Membro) => registrar(item, eu, { tipo: 'reaberto', texto: 'Reaberto' }, { status: 'andamento', fechamento: null, rejeicao: null })
+
+/**
+ * Progresso (Monitoramento / Obras). Aumento de % exige foto ou justificativa escrita.
+ * Com responsável: quem não é o responsável propõe; o responsável valida. Sem responsável: cada um conclui a sua parte.
+ */
+export async function informarProgresso(item: Item, eu: Membro, pct: number, texto: string, fotos: File[]) {
+  const atual = item.progresso ?? 0
+  if (pct > atual && !texto.trim() && !fotos.length) throw new Error('Para aumentar o %, mande uma foto ou escreva a justificativa.')
+  const anexos = fotos.length ? await enviarVarios(`itens/${item.id}`, fotos) : undefined
+  const souResp = item.responsavel === eu.id
+  await registrar(item, eu, { tipo: 'progresso', pct, texto: texto.trim() || undefined, anexos, pendente: !souResp },
+    souResp ? { progresso: pct, status: item.status === 'aberto' ? 'andamento' : item.status } : { status: item.status === 'aberto' ? 'andamento' : item.status })
+  if (!souResp && item.responsavel) void avisar(item.responsavel, `Validar ${pct}%: ${item.titulo}`, eu.nome, item.id)
+}
+export async function validarProgresso(item: Item, eu: Membro, regId: string, justificativa: string) {
+  const r = item.registros?.[regId]
+  if (!r || r.pct == null) return
+  if (!justificativa.trim()) throw new Error('Escreva a justificativa da validação.')
+  await update(no('itens', item.id), { [`registros/${regId}/pendente`]: false, [`registros/${regId}/validado_por`]: eu.nome, progresso: r.pct, atualizado_em: Date.now() })
+  await registrar(item, eu, { tipo: 'validacao', pct: r.pct, texto: justificativa.trim() })
+}
+export async function concluirParte(item: Item, eu: Membro, texto: string, fotos: File[]) {
+  if (!texto.trim()) throw new Error('Escreva a justificativa da sua parte.')
+  const anexos = fotos.length ? await enviarVarios(`itens/${item.id}`, fotos) : undefined
+  await registrar(item, eu, { tipo: 'parte', texto: texto.trim(), anexos }, {
+    [`participantes/${eu.id}/concluiu`]: true, [`participantes/${eu.id}/justificativa`]: texto.trim(), status: item.status === 'aberto' ? 'andamento' : item.status,
+  })
+}
+/** Radar do secretário: cobrança escrita de follow-up em item atrasado. */
+export async function cobrar(item: Item, eu: Membro, texto: string) {
+  if (!texto.trim()) throw new Error('Escreva a cobrança.')
+  await registrar(item, eu, { tipo: 'cobranca', texto: texto.trim() }, { ultima_cobranca: Date.now() })
+  for (const id of Object.keys(item.participantes ?? {})) if (id !== eu.id) void avisar(id, `Cobrança: ${item.titulo}`, `${eu.nome}: ${texto.trim()}`, item.id, true)
+}
+export const comentar = (item: Item, eu: Membro, texto: string, anexos?: Anexo[]) => registrar(item, eu, { tipo: 'comentario', texto, anexos })
+export const excluirItem = async (item: Item) => {
+  const mud: Record<string, unknown> = { [caminho('itens', item.id)]: null, [caminho('caixa', item.criador, item.id)]: null }
+  await update(ref(db), mud)
+}
+
+/* ---------------------------------------------------------------- reuniões */
+export async function criarReuniao(eu: Membro, r: Pick<Reuniao, 'assunto' | 'pauta' | 'quando' | 'local' | 'link'>, convidados: Membro[]) {
+  const id = push(no('reunioes')).key!
+  const participantes: Reuniao['participantes'] = {}
+  for (const m of convidados) participantes[m.id] = { nome: m.nome, status: 'convidado' }
+  await set(no('reunioes', id), limpo({ ...r, criador: eu.id, criador_nome: eu.nome, criador_tipo: eu.tipo, criada_em: Date.now(), status: 'agendada', participantes }))
+  const verm = eu.tipo === 'secretario'
+  for (const m of convidados) void avisar(m.id, verm ? `Convocação do Secretário: ${r.assunto}` : `Convite de reunião: ${r.assunto}`, eu.nome, undefined, verm, id)
+}
+export const mudarReuniao = (id: string, campos: Record<string, unknown>) => update(no('reunioes', id), limpo(campos))
+export const responderReuniao = (id: string, eu: Membro, status: string, justificativa = '') =>
+  set(no('reunioes', id, 'participantes', eu.id), limpo({ nome: eu.nome, status, justificativa: justificativa.trim() || undefined, em: Date.now() }))
+export const excluirReuniao = (id: string) => remove(no('reunioes', id))
+
+/* ---------------------------------------------------------------- chat privado 1 a 1 */
+export const escutarConversas = (uid: string, f: (c: { par: string; outro: string; nome: string; ultimo: string; em: number; lida: boolean }[]) => void) =>
+  onValue(no('conversas', uid), (s) => f(Object.entries((s.val() ?? {}) as Record<string, { outro: string; nome: string; ultimo: string; em: number; lida: boolean }>).map(([k, v]) => ({ ...v, par: k })).sort((a, b) => b.em - a.em)))
+export const escutarMensagens = (p: string, f: (m: { id: string; de: string; texto: string; em: number }[]) => void) =>
+  onValue(no('chats', p, 'msgs'), (s) => f(comId<{ id: string; de: string; texto: string; em: number }>(s.val()).sort((a, b) => a.em - b.em)))
+export async function enviarMensagem(eu: Membro, outro: Membro, texto: string) {
+  const p = par(eu.id, outro.id)
+  const em = Date.now()
+  const k = push(no('chats', p, 'msgs')).key!
+  const curto = texto.slice(0, 80)
+  await update(ref(db), {
+    [caminho('chats', p, 'msgs', k)]: { de: eu.id, texto, em },
+    [caminho('conversas', eu.id, p)]: { outro: outro.id, nome: outro.nome, ultimo: curto, em, lida: true },
+    [caminho('conversas', outro.id, p)]: { outro: eu.id, nome: eu.nome, ultimo: curto, em, lida: false },
+  })
+}
+export const marcarLida = (uid: string, p: string) => set(no('conversas', uid, p, 'lida'), true).catch(() => undefined)
+
+/* ---------------------------------------------------------------- avisos entre pessoas */
+export type Aviso = { id: string; titulo: string; texto: string; item?: string; reuniao?: string; urgente?: boolean; em: number }
+export function avisar(uid: string, titulo: string, texto: string, item?: string, urgente?: boolean, reuniao?: string) {
+  return push(no('avisos', uid), limpo({ titulo, texto, item, reuniao, urgente: urgente || undefined, em: Date.now() })).catch(() => undefined)
+}
+export function escutarAvisos(uid: string, f: (a: Aviso) => void): Unsubscribe {
+  const inicio = Date.now() - 5000
+  return onChildAdded(no('avisos', uid), (s) => { const a = { ...(s.val() as Aviso), id: s.key! }; if (a.em >= inicio) f(a) })
+}
+export async function limparAvisosAntigos(uid: string) {
+  const s = await get(no('avisos', uid))
+  const velhos = Object.entries((s.val() ?? {}) as Record<string, Aviso>).filter(([, a]) => a.em < Date.now() - 7 * 864e5)
+  if (velhos.length) await update(no('avisos', uid), Object.fromEntries(velhos.map(([k]) => [k, null])))
+}
+export const euId = () => auth.currentUser?.uid ?? ''
