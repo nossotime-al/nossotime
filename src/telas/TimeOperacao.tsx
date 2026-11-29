@@ -34,19 +34,19 @@ export function TimeOperacao({ premium }: { premium?: boolean }) {
     <section className="bloco">
       <h2>🛠️ Time Operação · Chamados das escolas</h2>
       <div className="kpis">
-        <div className="kpi vermelho"><span>Urgentes abertos</span><b>{abertos.filter((c) => c.prioridade === 'Urgente').length}</b></div>
-        <div className="kpi azul"><span>Abertos</span><b>{abertos.length}</b></div>
-        <div className="kpi verde"><span>Resolvidos</span><b>{resolvidos.length}</b></div>
-        <div className="kpi ouro"><span>Reincidentes</span><b>{abertos.filter((c) => Object.keys(c.reincidencias ?? {}).length).length}</b></div>
+        <a className="kpi vermelho" href="https://timeoperacao.site/#chamados" target="_blank" rel="noopener noreferrer"><span>Urgentes abertos</span><b>{abertos.filter((c) => c.prioridade === 'Urgente').length}</b></a>
+        <a className="kpi azul" href="https://timeoperacao.site/#chamados" target="_blank" rel="noopener noreferrer"><span>Abertos</span><b>{abertos.length}</b></a>
+        <a className="kpi verde" href="https://timeoperacao.site/#chamados" target="_blank" rel="noopener noreferrer"><span>Resolvidos</span><b>{resolvidos.length}</b></a>
+        <a className="kpi ouro" href="https://timeoperacao.site/#chamados" target="_blank" rel="noopener noreferrer"><span>Reincidentes</span><b>{abertos.filter((c) => Object.keys(c.reincidencias ?? {}).length).length}</b></a>
       </div>
       {resolvidos.length > 0 && <p className="dica">{Math.round((noPrazo / resolvidos.length) * 100)}% resolvidos no prazo · {abertos.filter((c) => c.prazo < agora).length} atrasados agora</p>}
       {!cs.length && <p className="dica">Nenhum chamado aberto no Time Operação ainda.</p>}
       {piores.length > 0 && (<><h3>Escolas com mais pendências</h3>
         <table className="tabela"><thead><tr><th>Escola</th><th>Abertos</th><th>Atrasados</th></tr></thead>
-          <tbody>{piores.map(([n, v]) => <tr key={n}><td>{n}</td><td>{v.a}</td><td className={v.at ? 'alerta' : ''}>{v.at}</td></tr>)}</tbody></table></>)}
+          <tbody>{piores.map(([n, v]) => <tr key={n} className="clicavel" onClick={() => window.open('https://timeoperacao.site/#chamados', '_blank', 'noopener')}><td>{n}</td><td>{v.a}</td><td className={v.at ? 'alerta' : ''}>{v.at}</td></tr>)}</tbody></table></>)}
       {melhores.length > 0 && (<><h3>Escolas com mais resolvidos</h3>
         <table className="tabela"><thead><tr><th>Escola</th><th>Resolvidos</th></tr></thead>
-          <tbody>{melhores.map(([n, v]) => <tr key={n}><td>{n}</td><td>{v.r}</td></tr>)}</tbody></table></>)}
+          <tbody>{melhores.map(([n, v]) => <tr key={n} className="clicavel" onClick={() => window.open('https://timeoperacao.site/#chamados', '_blank', 'noopener')}><td>{n}</td><td>{v.r}</td></tr>)}</tbody></table></>)}
       <BotaoRelatorio semPeriodo gerar={() => ({
         titulo: 'Chamados das escolas', sub: 'Time Operação',
         numeros: [{ rotulo: 'Abertos', valor: abertos.length, cor: 'azul' }, { rotulo: 'Atrasados', valor: abertos.filter((c) => c.prazo < agora).length, cor: 'vermelho' }, { rotulo: 'Resolvidos', valor: resolvidos.length, cor: 'verde' }, { rotulo: 'No prazo', valor: resolvidos.length ? Math.round((noPrazo / resolvidos.length) * 100) + '%' : '-' }],

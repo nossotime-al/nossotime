@@ -13,6 +13,7 @@ export function Prefeitura({ orgaos, trocar }: { orgaos: OrgaoNT[]; trocar: (o: 
   const [secs, setSecs] = useState<{ org: string; nome: string }[]>([])
   const [dados, setDados] = useState<Record<string, Item[] | null>>({})
   const [aberta, setAberta] = useState('')
+  const [itemVer, setItemVer] = useState('')
   useEffect(() => escutarSecretarias(setSecs), [])
   useEffect(() => {
     const fins = secs.map((s) => escutarItensDe(s.org, (l) => setDados((d) => ({ ...d, [s.org]: l }))))
@@ -42,7 +43,10 @@ export function Prefeitura({ orgaos, trocar }: { orgaos: OrgaoNT[]; trocar: (o: 
         <section className="bloco">
           <h2>{secs.find((s) => s.org === aberta)?.nome}: em aberto (só leitura)</h2>
           {(dados[aberta] ?? []).filter((i) => !fechado(i)).sort((a, b) => Number(b.nivel === 'urgente') - Number(a.nivel === 'urgente') || a.prazo - b.prazo).slice(0, 20).map((i) => (
-            <div key={i.id} className="radar-linha"><strong>{i.nivel === 'urgente' ? '🔴 ' : ''}{i.titulo}</strong><small>{i.criador_assinatura} · prazo {quando(i.prazo)}</small></div>
+            <button key={i.id} className="radar-linha clicavel" aria-expanded={itemVer === i.id} onClick={() => setItemVer(itemVer === i.id ? '' : i.id)}>
+              <strong>{i.nivel === 'urgente' ? '🔴 ' : ''}{i.titulo}</strong><small>{i.criador_assinatura} · prazo {quando(i.prazo)}</small>
+              {itemVer === i.id && <span className="radar-mais">{i.descricao || 'Sem descrição.'}<small>Com: {Object.values(i.participantes ?? {}).map((p) => p.nome).join(', ') || '—'}{typeof i.progresso === 'number' ? ` · ${i.progresso}% feito` : ''}</small></span>}
+            </button>
           ))}
         </section>
       )}

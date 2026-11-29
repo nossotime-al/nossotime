@@ -44,19 +44,19 @@ export function InspecaoResumo({ premium }: { premium?: boolean }) {
     <section className="bloco">
       <h2>🏫 Time Operação · Inspeção das escolas</h2>
       <div className="kpis">
-        <div className="kpi azul"><span>Escolas inspecionadas</span><b>{ultima.size}</b></div>
-        <div className="kpi verde"><span>Visitas concluídas</span><b>{feitas.length}</b></div>
-        <div className="kpi vermelho"><span>Ambientes péssimos</span><b>{totalPess}</b></div>
-        <div className="kpi ouro"><span>Em andamento</span><b>{vs.filter((v) => v.status === 'draft').length}</b></div>
+        <a className="kpi azul" href="https://timeoperacao.site/#painel" target="_blank" rel="noopener noreferrer"><span>Escolas inspecionadas</span><b>{ultima.size}</b></a>
+        <a className="kpi verde" href="https://timeoperacao.site/#painel" target="_blank" rel="noopener noreferrer"><span>Visitas concluídas</span><b>{feitas.length}</b></a>
+        <a className="kpi vermelho" href="https://timeoperacao.site/#painel" target="_blank" rel="noopener noreferrer"><span>Ambientes péssimos</span><b>{totalPess}</b></a>
+        <a className="kpi ouro" href="https://timeoperacao.site/#painel" target="_blank" rel="noopener noreferrer"><span>Em andamento</span><b>{vs.filter((v) => v.status === 'draft').length}</b></a>
       </div>
       {!feitas.length && <p className="dica">Nenhuma inspeção concluída ainda.</p>}
       {piores.length > 0 && (<><h3>Ranking: escolas em pior situação</h3>
         <table className="tabela"><thead><tr><th>Escola</th><th>Péssimos</th><th>Índice</th></tr></thead>
-          <tbody>{piores.map(({ v, pess, pontos }) => <tr key={v.unit_id}><td>{nome(v.unit_id)}<small className="sub"> · {dataBR(v.inspected_on)}</small></td><td className={pess ? 'alerta' : ''}>{pess}</td><td>{pontos}</td></tr>)}</tbody></table>
+          <tbody>{piores.map(({ v, pess, pontos }) => <tr key={v.unit_id} className="clicavel" onClick={() => window.open('https://timeoperacao.site/#painel', '_blank', 'noopener')}><td>{nome(v.unit_id)}<small className="sub"> · {dataBR(v.inspected_on)}</small></td><td className={pess ? 'alerta' : ''}>{pess}</td><td>{pontos}</td></tr>)}</tbody></table>
         <p className="dica">Índice de 0 (tudo bom) a 100 (tudo péssimo), pela última visita de cada escola.</p></>)}
       {pessimos.length > 0 && (<><h3>🚨 Ambientes péssimos (resolver primeiro)</h3>
         <table className="tabela"><thead><tr><th>Escola</th><th>Ambiente</th><th>Problema</th></tr></thead>
-          <tbody>{pessimos.slice(0, premium ? 30 : 8).map((p, i) => <tr key={i}><td>{p.escola}</td><td>{p.amb}</td><td>{p.cat || '—'}</td></tr>)}</tbody></table>
+          <tbody>{pessimos.slice(0, premium ? 30 : 8).map((p, i) => <tr key={i} className="clicavel" onClick={() => window.open('https://timeoperacao.site/#painel', '_blank', 'noopener')}><td>{p.escola}</td><td>{p.amb}</td><td>{p.cat || '—'}</td></tr>)}</tbody></table>
         {pessimos.length > (premium ? 30 : 8) && <p className="dica">E mais {pessimos.length - (premium ? 30 : 8)} no Time Operação.</p>}</>)}
       <BotaoRelatorio semPeriodo gerar={() => ({
         titulo: 'Inspeção das escolas', sub: 'Pela última visita de cada escola',

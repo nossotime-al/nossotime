@@ -388,3 +388,9 @@ html, body { max-width:100%; overflow-x:hidden }
   .app[data-lateral="C"] .dock-eu { background:#121c30; border:1px solid #22304a; color:#e8eef7 }
   .app[data-lateral] .conteudo { padding-bottom:40px; max-width:1280px }
 }
+/* Tudo clicável */
+a.kpi { color:inherit; text-decoration:none } a.kpi:hover, button.kpi:hover { border-color:var(--acento) }
+tr.clicavel { cursor:pointer } tr.clicavel:hover td { background:color-mix(in srgb, var(--acento) 8%, transparent) }
+button.radar-linha { display:block; width:100%; text-align:left; background:none; border:0; border-bottom:1px solid var(--linha); border-radius:0; color:inherit; font:inherit; cursor:pointer }
+.radar-abre { display:block; width:100%; text-align:left } .radar-abre small { color:var(--suave) }
+.radar-mais { display:block; padding:6px 0 2px; font-size:13px }

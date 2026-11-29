@@ -41,8 +41,8 @@ export function Adm({ eu, logoAtual }: { eu: Membro; logoAtual: string }) {
       <Titulo sobre="ADM PREMIUM" titulo="Acessos e convites"><p className="dica">A entrada é só por convite. Cada link vale uma vez e vence sozinho.</p></Titulo>
       <Mensagens />
       <div className="kpis">
-        <div className="kpi azul"><span>Pessoas ativas</span><b>{membros.filter((m) => m.ativo).length}</b></div>
-        <div className="kpi ouro"><span>Convites em aberto</span><b>{abertos.length}</b></div>
+        <button className="kpi azul" onClick={() => document.getElementById('adm-pessoas')?.scrollIntoView({ behavior: 'smooth' })}><span>Pessoas ativas</span><b>{membros.filter((m) => m.ativo).length}</b></button>
+        <button className="kpi ouro" onClick={() => document.getElementById('adm-convites')?.scrollIntoView({ behavior: 'smooth' })}><span>Convites em aberto</span><b>{abertos.length}</b></button>
       </div>
 
       <section className="bloco">
@@ -67,7 +67,7 @@ export function Adm({ eu, logoAtual }: { eu: Membro; logoAtual: string }) {
         )}
       </section>
 
-      <section className="bloco">
+      <section className="bloco" id="adm-convites">
         <h2>Convites em aberto ({abertos.length})</h2>
         {!abertos.length && <p className="dica">Nenhum convite esperando uso.</p>}
         {abertos.map((c) => (
@@ -81,7 +81,7 @@ export function Adm({ eu, logoAtual }: { eu: Membro; logoAtual: string }) {
           ))}</details>}
       </section>
 
-      <section className="bloco">
+      <section className="bloco" id="adm-pessoas">
         <h2>Pessoas</h2>
         {membros.map((m) => (
           <div className={'pessoa-adm' + (m.ativo ? '' : ' inativo')} key={m.id}>

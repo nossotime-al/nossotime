@@ -65,8 +65,8 @@ function Radar({ eu, itens, ir }: { eu: Membro; itens: Item[]; ir: (h: string) =
       <Mensagens />
       {atr.map((i) => (
         <div key={i.id} className="radar-linha">
-          <button className="link" onClick={() => ir('#item/' + i.id)}><strong>{i.titulo}</strong></button>
-          <small>{nomeFormato(i)} · prazo {quando(i.prazo)} · {Object.values(i.participantes ?? {}).map((p) => p.nome.split(' ')[0]).join(', ')}{i.ultima_cobranca ? ` · última cobrança ${quando(i.ultima_cobranca)}` : ''}</small>
+          <button className="link radar-abre" onClick={() => ir('#item/' + i.id)}><strong>{i.titulo}</strong>
+          <small>{nomeFormato(i)} · prazo {quando(i.prazo)} · {Object.values(i.participantes ?? {}).map((p) => p.nome.split(' ')[0]).join(', ')}{i.ultima_cobranca ? ` · última cobrança ${quando(i.ultima_cobranca)}` : ''}</small></button>
           {aberto === i.id ? (
             <>
               <textarea placeholder="Cobrança escrita de follow-up" value={texto} onChange={(e) => setTexto(e.target.value)} />
@@ -168,7 +168,7 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
             <section className="bloco">
               <h2>Por setor</h2>
               <table className="tabela"><thead><tr><th>Setor</th><th>Abertos</th><th>Atrasados</th><th>Resolvidos</th></tr></thead>
-                <tbody>{[...setores].sort(([a], [b]) => a.localeCompare(b, 'pt-BR')).map(([s, v]) => <tr key={s}><td>{s}</td><td>{v.abertos}</td><td className={v.atrasados ? 'alerta' : ''}>{v.atrasados}</td><td>{v.resolvidos}</td></tr>)}</tbody></table>
+                <tbody>{[...setores].sort(([a], [b]) => a.localeCompare(b, 'pt-BR')).map(([s, v]) => <tr key={s} className="clicavel" onClick={() => ir('#caixa/abertos')}><td>{s}</td><td>{v.abertos}</td><td className={v.atrasados ? 'alerta' : ''}>{v.atrasados}</td><td>{v.resolvidos}</td></tr>)}</tbody></table>
             </section>
           )}
         </div>
