@@ -3,6 +3,7 @@ import { criarItem, enviarParaSecretaria } from '../lib/dados'
 import { ORG } from '../lib/firebase'
 import { assinatura, doCampo, ehNucleo, NIVEIS, paraCampo, type Formato, type Membro, type Nivel } from '../lib/modelo'
 import { EscolherArquivos, EscolherPessoas, Titulo, useAcao } from '../ui'
+import { NovoAberto } from './Abertos'
 
 /** Núcleo (Secretário, Gabinete, Assessoria) envia Comando para todos. Setor envia Chamado só para setores. */
 export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Membro; membros: Membro[]; online: Set<string>; ir: (h: string) => void; secretarias?: { org: string; nome: string }[] }) {
@@ -10,6 +11,8 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
   const tipo = nucleo ? 'comando' : 'chamado'
   const nomeTipo = nucleo ? 'Comando' : 'Chamado'
   const [formato, setFormato] = useState<Formato>('simples')
+  // Comando aberto: só o Núcleo; sem responsável, vai para as Demandas de quem criou
+  const [aberto, setAberto] = useState(() => nucleo && location.hash === '#novo/aberto')
   const [nivel, setNivel] = useState<Nivel>('normal')
   // mensagem do chat convertida em Comando/Chamado (vem pronta)
   const [pre] = useState<{ titulo?: string; descricao?: string; destino?: string }>(() => {
@@ -32,6 +35,22 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
   const possiveis = membros.filter((m) => m.ativo && m.id !== eu.id && (nucleo || m.tipo === 'setor'))
   const escolhidos = possiveis.filter((m) => destinos.includes(m.id))
   const opcoesResp = [eu, ...escolhidos]
+
+  const tipos = (
+    <div className="opcoes">
+      <button type="button" className={'opcao' + (!aberto && formato === 'simples' ? ' on' : '')} onClick={() => { setAberto(false); setFormato('simples') }}>📣 {nomeTipo}</button>
+      <button type="button" className={'opcao' + (!aberto && formato === 'monitoramento' ? ' on' : '')} onClick={() => { setAberto(false); setFormato('monitoramento') }}>📈 Criar Monitoramento</button>
+      <button type="button" className={'opcao' + (!aberto && formato === 'obra' ? ' on' : '')} onClick={() => { setAberto(false); setFormato('obra') }}>🏗️ Criar Monitoramento de Obras</button>
+      {nucleo && <button type="button" className={'opcao' + (aberto ? ' on' : '')} onClick={() => { setAberto(true); setSec(ORG) }}>➕ Comando aberto</button>}
+    </div>
+  )
+  if (aberto) return (
+    <>
+      <Titulo sobre={assinatura(eu)} titulo="Novo comando aberto" />
+      <div className="form">{tipos}</div>
+      <NovoAberto eu={eu} ir={ir} />
+    </>
+  )
 
   return (
     <>
@@ -65,11 +84,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
             {outraSec && <small className="dica">Vai para a entrada da outra secretaria. Lá eles aceitam (e resolvem) ou recusam com justificativa. Você acompanha no Painel.</small>}
           </label>
         )}
-        {!outraSec && <div className="opcoes">
-          <button type="button" className={'opcao' + (formato === 'simples' ? ' on' : '')} onClick={() => setFormato('simples')}>📣 {nomeTipo}</button>
-          <button type="button" className={'opcao' + (formato === 'monitoramento' ? ' on' : '')} onClick={() => setFormato('monitoramento')}>📈 Criar Monitoramento</button>
-          <button type="button" className={'opcao' + (formato === 'obra' ? ' on' : '')} onClick={() => setFormato('obra')}>🏗️ Criar Monitoramento de Obras</button>
-        </div>}
+        {!outraSec && tipos}
         <div className="opcoes niveis">
           {NIVEIS.map((n) => <button type="button" key={n.n} className={'opcao nivel-' + n.n + (nivel === n.n ? ' on' : '')} onClick={() => setNivel(n.n)}>{n.nome}</button>)}
         </div>

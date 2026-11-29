@@ -251,6 +251,16 @@
                 ".validate": "newData.hasChildren(['titulo', 'quando'])"
               }
             },
+            "abertos": {
+              ".read": "(auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)",
+              "$uid": {
+                ".read": "((auth.uid === $uid) || ((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)))",
+                ".write": "(((((auth != null && root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('ativo').val() === true) || (auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)) && (root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('tipo').val() === 'secretario' || root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('tipo').val() === 'gabinete' || root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('tipo').val() === 'assessoria') || (auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true))) && (auth.uid === $uid))",
+                "$id": {
+                  ".validate": "newData.hasChildren(['titulo', 'prioridade', 'data', 'criado_em']) && newData.child('titulo').isString() && newData.child('titulo').val().length <= 140"
+                }
+              }
+            },
             "pedidos_enviados": {
               ".read": "(auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)",
               "$uid": {

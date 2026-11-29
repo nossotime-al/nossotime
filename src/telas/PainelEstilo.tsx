@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { iconeBloco, Visor } from './Visor'
 import { onValue, push, remove } from 'firebase/database'
 import { no } from '../lib/firebase'
 import { andamento, atrasado, chefeMaior, ehNucleo, falta, fechado, nomeFormato, numeros, percentual, type Item, type Membro, type Reuniao } from '../lib/modelo'
@@ -199,25 +200,24 @@ export function useBlocos() {
 }
 
 export function MeusBlocos({ eu }: { eu: Membro }) {
-  const bs = useBlocos().filter((b) => b.quem === 'todos' || ehNucleo(eu.tipo))
-  const [grande, setGrande] = useState('')
+  const bs = useBlocos().filter((b) => (b.quem === 'todos' || ehNucleo(eu.tipo)) && urlSegura(b.url))
+  const [visor, setVisor] = useState('')
   if (!bs.length) return (eu.adm || eu.dono) ? <section className="bloco pe-blocos"><h2>Meus blocos</h2><a className="pe-add" href="#complementos">＋ Complementos do painel<small>câmeras, painéis de números e atalhos</small></a></section> : null
+  // Tocar abre só aquela tela (câmera, relatório ou link) no visor, sem o resto do site
   return (
     <section className="bloco pe-blocos">
-      <h2>Meus blocos</h2>
-      <div className="pe-blocos-g">
-        {bs.map((b) => {
-          const u = urlSegura(b.url); if (!u) return null
-          if (b.tipo === 'link') return <a key={b.id} className="pe-blink" href={u} target="_blank" rel="noopener noreferrer"><i>🔗</i><span><b>{b.titulo}</b><small>{new URL(u).hostname}</small></span>›</a>
-          return (
-            <div key={b.id} className={'pe-bvideo' + (grande === b.id ? ' grande' : '')}>
-              <div className="pe-bvideo-t"><b className="pe-clic" role="button" tabIndex={0} onClick={() => setGrande(grande === b.id ? '' : b.id)} onKeyDown={(e) => { if (e.key === 'Enter') setGrande(grande === b.id ? '' : b.id) }}>{b.tipo === 'video' ? '📹' : '📊'} {b.titulo}</b>{b.tipo === 'video' && <span className="pe-vivo">● AO VIVO</span>}<button className="mini quieto" onClick={() => setGrande(grande === b.id ? '' : b.id)}>{grande === b.id ? 'menor' : 'ampliar'}</button><a className="mini" href={u} target="_blank" rel="noopener noreferrer">↗</a></div>
-              <iframe src={u} title={b.titulo} loading="lazy" referrerPolicy="no-referrer" allow="autoplay; fullscreen; picture-in-picture" sandbox="allow-scripts allow-same-origin allow-presentation allow-popups" />
-            </div>
-          )
-        })}
+      <h2>Links do painel</h2>
+      <div className="pe-links">
+        {bs.map((b) => (
+          <button key={b.id} type="button" className="pe-link" onClick={() => setVisor(b.id)}>
+            <i><svg viewBox="0 0 24 24"><path d={iconeBloco(b.tipo)} /></svg></i>
+            <span><b>{b.titulo}</b><small>{b.tipo === 'video' ? 'Ao vivo' : b.tipo === 'pagina' ? 'Relatório' : new URL(urlSegura(b.url)).hostname.replace(/^www\./, '')}</small></span>
+            {b.tipo === 'video' && <em className="pe-vivo">AO VIVO</em>}
+          </button>
+        ))}
       </div>
       {(eu.adm || eu.dono) && <a className="pe-add" href="#complementos">＋ Complementos do painel<small>câmeras, painéis de números e atalhos</small></a>}
+      {visor && <Visor blocos={bs} inicial={visor} fechar={() => setVisor('')} />}
     </section>
   )
 }
