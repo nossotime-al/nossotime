@@ -107,7 +107,7 @@
           "$org": {
             "config": {
               ".read": "auth != null",
-              ".write": "((auth != null && root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('ativo').val() === true) && (root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('adm').val() === true || (auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)))"
+              ".write": "((((auth != null && root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('ativo').val() === true) && (root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('adm').val() === true || (auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)))) || ((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)))"
             },
             "privado": {
               ".read": false,
@@ -129,7 +129,7 @@
                   ".validate": "newData.isBoolean()"
                 },
                 "adm": {
-                  ".validate": "((newData.val() === data.val()) || (newData.val() === false && !data.exists()) || ((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)))"
+                  ".validate": "((newData.val() === data.val()) || (newData.val() === false && !data.exists()) || ((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)) || (((!data.exists()) && (newData.val() === true) && (root.child('instituicoes').child($inst).child('orgaos').child($org).child('convites').child(newData.parent().child('convite').val() + '').child('master').val() === true))))"
                 },
                 "dono": {
                   ".validate": "((newData.val() === data.val()) || ((((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)) && ($uid === auth.uid))))"
@@ -144,10 +144,10 @@
               }
             },
             "convites": {
-              ".read": "((auth != null && root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('ativo').val() === true) && (root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('adm').val() === true || (auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)))",
+              ".read": "((((auth != null && root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('ativo').val() === true) && (root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('adm').val() === true || (auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)))) || ((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)))",
               "$hash": {
                 ".read": true,
-                ".write": "((auth != null && root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('ativo').val() === true) && (root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('adm').val() === true || (auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)))",
+                ".write": "((((auth != null && root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('ativo').val() === true) && (root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('adm').val() === true || (auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)))) || ((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)))",
                 "usado": {
                   ".write": "((((auth != null) && (data.parent().exists()) && (data.parent().child('usado').val() !== true) && (data.parent().child('revogado').val() !== true) && (data.parent().child('expira_em').val() > now) && (newData.parent().parent().parent().child('membros').child(auth.uid).child('convite').val() === $hash))) && (newData.val() === true))"
                 },
@@ -254,6 +254,17 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "nossotime_orgaos": {
+      "$uid": {
+        ".read": "((auth.uid === $uid) || ((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)))",
+        "$inst": {
+          "$org": {
+            ".write": "(((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)) || (((auth.uid === $uid) && (newData.parent().parent().parent().parent().child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child($uid).child('ativo').val() === true))))",
+            ".validate": "newData.isBoolean()"
           }
         }
       }

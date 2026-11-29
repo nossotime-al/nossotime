@@ -97,7 +97,7 @@ export const cartao = (r: Reuniao) => (r.criador_tipo === 'secretario' ? 'vermel
 
 export type Convite = {
   hash: string; tipo: Tipo; setor_id?: string; nome_sugerido?: string; criado_por: string; criado_em: number; expira_em: number
-  usado: boolean; revogado: boolean; usado_por?: string; usado_em?: number
+  usado: boolean; revogado: boolean; usado_por?: string; usado_em?: number; master?: boolean
 }
 export type Setor = { id: string; nome: string; criado_por?: string; criado_em?: number }
 

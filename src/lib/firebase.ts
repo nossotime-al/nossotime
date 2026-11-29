@@ -24,9 +24,23 @@ if (['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParam
 
 /** Dono de tudo (Manual v17.2). */
 export const DONO = 'bene.jr84@gmail.com'
-/** Instituição (a logo é por prefeitura) e órgão desta instalação (Modelo 3: secretaria única). */
-export const INST = 'prefeitura-maceio'
-export const ORG = 'semed-maceio'
+/*
+ * Instituição (a logo é por prefeitura) e órgão em uso. Vêm do link (?inst=&org=), do último uso neste aparelho
+ * ou do padrão (SEMED Maceió). Depois do login, o app confere em nossotime_orgaos/{uid} onde a pessoa é membro.
+ */
+const ID = /^[a-z0-9-]{2,60}$/
+function orgaoInicial(): [string, string] {
+  const q = new URLSearchParams(location.search)
+  const [qi, qo] = [q.get('inst') ?? '', q.get('org') ?? '']
+  if (ID.test(qi) && ID.test(qo)) { try { localStorage.setItem('nt_orgao', `${qi}/${qo}`) } catch { /* */ } return [qi, qo] }
+  try { const [i, o] = (localStorage.getItem('nt_orgao') ?? '').split('/'); if (ID.test(i) && ID.test(o)) return [i, o] } catch { /* */ }
+  return ['prefeitura-maceio', 'semed-maceio']
+}
+export let [INST, ORG] = orgaoInicial()
+export function usarOrgao(inst: string, org: string) {
+  INST = inst; ORG = org
+  try { localStorage.setItem('nt_orgao', `${inst}/${org}`) } catch { /* */ }
+}
 
 export const caminho = (...p: (string | number)[]) => ['instituicoes', INST, 'orgaos', ORG, ...p].join('/')
 export const no = (...p: (string | number)[]): DatabaseReference => ref(db, caminho(...p))

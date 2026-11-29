@@ -38,7 +38,7 @@ const nossoTime = {
     config: { '.read': logado, '.write': dono },
     orgaos: {
       $org: {
-        config: { '.read': logado, '.write': adm },
+        config: { '.read': logado, '.write': ou(adm, dono) },
         privado: { '.read': false, '.write': false },
         membros: {
           '.read': ativo,
@@ -52,7 +52,9 @@ const nossoTime = {
             nome: { '.write': e(ativo, `auth.uid === $uid`), '.validate': naoVazio('newData') },
             tipo: { '.validate': `newData.val() === 'secretario' || newData.val() === 'gabinete' || newData.val() === 'assessoria' || newData.val() === 'setor'` },
             ativo: { '.validate': 'newData.isBoolean()' },
-            adm: { '.validate': ou('newData.val() === data.val()', `newData.val() === false && !data.exists()`, dono) },
+            // convite master (criado pelo dono no Time ADM) faz o 1º ADM do órgão
+            adm: { '.validate': ou('newData.val() === data.val()', `newData.val() === false && !data.exists()`, dono,
+              e('!data.exists()', 'newData.val() === true', `${B}.child('convites').child(newData.parent().child('convite').val() + '').child('master').val() === true`)) },
             dono: { '.validate': ou('newData.val() === data.val()', e(dono, `$uid === auth.uid`)) },
           },
         },
@@ -62,10 +64,10 @@ const nossoTime = {
           $uid: { '.read': `auth.uid === $uid`, '.write': ou(`auth.uid === $uid`, adm) },
         },
         convites: {
-          '.read': adm,
+          '.read': ou(adm, dono),
           $hash: {
             '.read': true,
-            '.write': adm,
+            '.write': ou(adm, dono),
             usado: { '.write': e(queimar, 'newData.val() === true') },
             usado_por: { '.write': e(queimar, 'newData.val() === auth.uid') },
             usado_em: { '.write': queimar },
@@ -171,6 +173,14 @@ const nossoTime = {
 }
 
 const time = JSON.parse(readFileSync(new URL('../firebase/timeoperacao.rules.json', import.meta.url), 'utf8'))
-const tudo = { rules: { ...time.rules, instituicoes: nossoTime } }
+// em quais órgãos do Nosso Time cada pessoa é membro (para entrar direto no órgão certo e trocar de órgão)
+const membroNovo = "newData.parent().parent().parent().parent().child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child($uid).child('ativo').val() === true"
+const nossotimeOrgaos = {
+  $uid: {
+    '.read': ou(`auth.uid === $uid`, dono),
+    $inst: { $org: { '.write': ou(dono, e(`auth.uid === $uid`, membroNovo)), '.validate': 'newData.isBoolean()' } },
+  },
+}
+const tudo = { rules: { ...time.rules, instituicoes: nossoTime, nossotime_orgaos: nossotimeOrgaos } }
 writeFileSync(new URL('../firebase/database.rules.json', import.meta.url), JSON.stringify(tudo, null, 2) + '\n')
 console.log('firebase/database.rules.json gerado (Time Operação + Nosso Time).')

@@ -2,7 +2,7 @@ import { get, ref, remove, serverTimestamp, set, update } from 'firebase/databas
 import {
   createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, updateProfile,
 } from 'firebase/auth'
-import { auth, caminho, db, DONO, limpo, no, resumo } from './firebase'
+import { auth, caminho, db, DONO, INST, limpo, no, ORG, resumo, usarOrgao } from './firebase'
 import { chaveSetor, type Convite, type Membro, type Setor, type Tipo } from './modelo'
 
 /*
@@ -14,7 +14,7 @@ const tokenAleatorio = () => {
   const b = crypto.getRandomValues(new Uint8Array(24))
   return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 }
-export const linkDoConvite = (token: string) => `${location.origin}${location.pathname}?convite=${token}`
+export const linkDoConvite = (token: string) => `${location.origin}${location.pathname}?convite=${token}&inst=${INST}&org=${ORG}`
 
 export async function criarConvite(tipo: Tipo, horas: 48 | 72, nome_sugerido = '', setor_id = ''): Promise<string> {
   const u = auth.currentUser
@@ -79,7 +79,9 @@ export async function aceitarConvite(token: string, nome: string, email: string,
     if (!existe) mudancas[caminho('setores', chave)] = { nome: setor_nome, criado_por: uid, criado_em: serverTimestamp() }
   }
   Object.assign(mudancas, {
-    [caminho('membros', uid)]: limpo({ nome: nome.trim(), tipo: c!.tipo, setor_id, setor_nome, ativo: true, criado_em: Date.now(), convite: c!.hash }),
+    // convite master (Time ADM): o 1º ADM do órgão
+    [caminho('membros', uid)]: limpo({ nome: nome.trim(), tipo: c!.tipo, setor_id, setor_nome, ativo: true, criado_em: Date.now(), convite: c!.hash, adm: c!.master === true ? true : undefined }),
+    [`nossotime_orgaos/${uid}/${INST}/${ORG}`]: true,
     [caminho('contatos', uid)]: { email: user.email },
     [caminho('convites', c!.hash, 'usado')]: true,
     [caminho('convites', c!.hash, 'usado_por')]: uid,
@@ -110,6 +112,7 @@ export async function ativarDono(nome: string, tipo: Tipo) {
   await u.getIdToken(true)
   await update(ref(db), {
     [caminho('membros', u.uid)]: { nome: nome.trim() || u.displayName || 'Dono', tipo, setor_id: 'gabinete', setor_nome: 'Gabinete', ativo: true, adm: true, dono: true, criado_em: Date.now() },
+    [`nossotime_orgaos/${u.uid}/${INST}/${ORG}`]: true,
     [caminho('contatos', u.uid)]: { email: u.email },
   })
   const g = await get(no('setores', 'gabinete'))
@@ -133,4 +136,30 @@ export async function criarSetor(nome: string) {
   const s = await get(no('setores', chave))
   if (s.exists()) throw new Error(`O setor "${(s.val() as Setor).nome}" já existe.`)
   await set(no('setores', chave), { nome: nome.trim(), criado_por: auth.currentUser?.uid, criado_em: serverTimestamp() })
+}
+
+/** Órgãos em que a pessoa é membro (pode ser mais de um). Quem já era membro antes do mapa entra nele sozinho. */
+export type OrgaoNT = { inst: string; org: string; nome: string }
+export async function meusOrgaos(uid: string): Promise<OrgaoNT[]> {
+  const s = await get(ref(db, `nossotime_orgaos/${uid}`)).catch(() => null)
+  const l: OrgaoNT[] = []
+  for (const [inst, orgs] of Object.entries((s?.val() ?? {}) as Record<string, Record<string, boolean>>))
+    for (const [org, ok] of Object.entries(orgs)) if (ok) l.push({ inst, org, nome: org })
+  if (!l.length) {
+    const m = await get(no('membros', uid)).catch(() => null)
+    if (m?.exists()) {
+      await set(ref(db, `nossotime_orgaos/${uid}/${INST}/${ORG}`), true).catch(() => undefined)
+      l.push({ inst: INST, org: ORG, nome: ORG })
+    }
+  }
+  await Promise.all(l.map(async (o) => {
+    const n = await get(ref(db, `instituicoes/${o.inst}/orgaos/${o.org}/config/nome`)).catch(() => null)
+    if (n?.val()) o.nome = n.val() as string
+  }))
+  return l
+}
+/** Escolhe o órgão em uso: o deste aparelho, se a pessoa for membro dele; senão o primeiro. */
+export function escolherOrgao(l: OrgaoNT[]) {
+  if (!l.length || l.some((o) => o.inst === INST && o.org === ORG)) return
+  usarOrgao(l[0].inst, l[0].org)
 }

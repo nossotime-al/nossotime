@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { onAuthStateChanged, type User } from 'firebase/auth'
 import { onValue } from 'firebase/database'
-import { auth, no, noInst } from './lib/firebase'
+import { auth, INST, no, noInst, ORG, usarOrgao } from './lib/firebase'
+import { escolherOrgao, meusOrgaos, type OrgaoNT } from './lib/acesso'
 import { escutarAvisos, escutarConversas, escutarItens, escutarMembros, escutarOnline, escutarReunioes, limparAvisosAntigos, marcarPresenca, type Aviso } from './lib/dados'
 import { alertar, ativos, suportado, ativarAlertas, vibrar } from './lib/alertas'
 import { cartao, ehNucleo, type Item, type Membro, type Reuniao } from './lib/modelo'
@@ -30,18 +31,26 @@ export default function App() {
   const [eu, setEu] = useState<Membro | null | undefined>(undefined)
   const [versao, setVersao] = useState(0)
   useEffect(() => onAuthStateChanged(auth, (u) => { setUser(u); if (!u) setEu(null) }), [])
+  const [orgaos, setOrgaos] = useState<OrgaoNT[]>([])
   useEffect(() => {
     if (!user) return
     setEu(undefined)
-    return onValue(no('membros', user.uid), (s) => setEu(s.exists() ? { ...(s.val() as Membro), id: user.uid } : null), () => setEu(null))
+    let fim = () => {}
+    let vivo = true
+    void meusOrgaos(user.uid).then((l) => {
+      if (!vivo) return
+      escolherOrgao(l); setOrgaos(l)
+      fim = onValue(no('membros', user.uid), (s) => setEu(s.exists() ? { ...(s.val() as Membro), id: user.uid } : null), () => setEu(null))
+    })
+    return () => { vivo = false; fim() }
   }, [user, versao])
 
   if (user === undefined || (user && eu === undefined)) return <div className="carregando"><img src={logoPadrao} alt="Nosso Time" /></div>
   if (!user || !eu || !eu.ativo) return <main className="publico"><Entrada sessao={Boolean(user)} temPerfil={Boolean(eu)} ativo={Boolean(eu?.ativo)} aoMudar={() => setVersao((v) => v + 1)} /></main>
-  return <Logado eu={eu} />
+  return <Logado key={INST + '/' + ORG} eu={eu} orgaos={orgaos} trocar={(o) => { usarOrgao(o.inst, o.org); setVersao((v) => v + 1) }} />
 }
 
-function Logado({ eu }: { eu: Membro }) {
+function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar: (o: OrgaoNT) => void }) {
   const hash = useHash()
   const [itens, setItens] = useState<Item[]>([])
   const [membros, setMembros] = useState<Membro[]>([])
@@ -114,6 +123,11 @@ function Logado({ eu }: { eu: Membro }) {
           <span><b>Nosso Time {marca}</b><small>{nomeOrg} · Sala de Comando</small></span>
         </a>
         <div className="topo-acoes">
+          {orgaos.length > 1 && (
+            <select className="trocar-orgao" title="Trocar de órgão" value={INST + '/' + ORG} onChange={(e) => { const o = orgaos.find((x) => x.inst + '/' + x.org === e.target.value); if (o) trocar(o) }}>
+              {orgaos.map((o) => <option key={o.inst + '/' + o.org} value={o.inst + '/' + o.org}>⇄ {o.nome}</option>)}
+            </select>
+          )}
           {!alertasOk && suportado() && <button className="sino" onClick={() => void ativarAlertas().then(() => setAlertasOk(true)).catch((e) => alert((e as Error).message))}>🔔<span className="txt"> Ativar alertas</span></button>}
           <a href="#premium" className="so-desktop btn premium-btn">✨ Painel Premium</a>
           {adm && <a href="#adm" className="btn adm-btn" title="ADM">👑<span className="so-desktop"> ADM</span></a>}

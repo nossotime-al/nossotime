@@ -191,3 +191,4 @@ input[type=range] { width:100% }
 .premium .bloco { background:var(--cartao); border:1px solid var(--linha); border-radius:var(--raio); padding:12px }
 .logo-inst.nt { background:transparent; border-radius:10px }
 .marca .marca-cliente { margin:2px 0 0; font-weight:700; font-size:17px; color:#1B3A8C } [data-modelo="2"] .marca .marca-cliente { color:#9cc0ff }
+.trocar-orgao { max-width:150px; min-height:36px; padding:4px 6px; border-radius:8px; border:1px solid rgba(127,127,127,.35); background:transparent; color:var(--topo-t); font-size:13px }
