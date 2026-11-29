@@ -193,6 +193,16 @@ const nossoTime = {
           },
         },
         online: { '.read': ativo, $uid: { '.write': `auth.uid === $uid` } },
+        // presença para o Time ADM (visto por último); o próprio grava
+        presenca: { '.read': ou(ativo, dono), $uid: { '.write': `auth.uid === $uid`, '.validate': "newData.hasChildren(['online', 'visto_em'])" } },
+        // só contagem e horário das conversas (sem texto); quem está no par grava; só o dono lê
+        chats_meta: {
+          '.read': dono,
+          $par: {
+            '.write': e(ativo, ou(`$par.beginsWith(auth.uid + '_')`, `$par.endsWith('_' + auth.uid)`)),
+            '.validate': "newData.hasChildren(['qtd', 'em']) && newData.child('qtd').isNumber() && newData.child('qtd').val() >= (data.child('qtd').val() || 0) && newData.child('em').isNumber()",
+          },
+        },
         avisos: {
           $uid: {
             '.read': `auth.uid === $uid`,

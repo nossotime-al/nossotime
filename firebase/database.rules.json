@@ -286,6 +286,20 @@
                 ".write": "auth.uid === $uid"
               }
             },
+            "presenca": {
+              ".read": "(((auth != null && root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('ativo').val() === true)) || ((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)))",
+              "$uid": {
+                ".write": "auth.uid === $uid",
+                ".validate": "newData.hasChildren(['online', 'visto_em'])"
+              }
+            },
+            "chats_meta": {
+              ".read": "(auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)",
+              "$par": {
+                ".write": "(((auth != null && root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('ativo').val() === true)) && ((($par.beginsWith(auth.uid + '_')) || ($par.endsWith('_' + auth.uid)))))",
+                ".validate": "newData.hasChildren(['qtd', 'em']) && newData.child('qtd').isNumber() && newData.child('qtd').val() >= (data.child('qtd').val() || 0) && newData.child('em').isNumber()"
+              }
+            },
             "avisos": {
               "$uid": {
                 ".read": "auth.uid === $uid",

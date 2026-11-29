@@ -1,5 +1,5 @@
 import {
-  get, onChildAdded, onDisconnect, onValue, push, ref, remove, serverTimestamp, set, update, type Unsubscribe,
+  get, increment, onChildAdded, onDisconnect, onValue, push, ref, remove, serverTimestamp, set, update, type Unsubscribe,
 } from 'firebase/database'
 import { getDownloadURL, ref as sref, uploadBytes } from 'firebase/storage'
 import { auth, caminho, db, INST, limpo, no, ORG, storage } from './firebase'
@@ -31,10 +31,18 @@ export const escutarOnline = (f: (ids: Set<string>) => void) => onValue(no('onli
 /** Presença: marca "online" enquanto o app estiver aberto. */
 export function marcarPresenca(uid: string, nome: string): Unsubscribe {
   const meu = no('online', uid)
-  return onValue(ref(db, '.info/connected'), (s) => {
+  const pres = no('presenca', uid)
+  const visto = () => { void set(pres, { online: true, visto_em: serverTimestamp() }).catch(() => undefined) }
+  const parar = onValue(ref(db, '.info/connected'), (s) => {
     if (s.val() !== true) return
     void onDisconnect(meu).remove().then(() => set(meu, { nome, em: serverTimestamp() }))
+    void onDisconnect(pres).update({ online: false, visto_em: serverTimestamp() }).then(visto).catch(() => undefined)
   })
+  // "visto por último" para o Time ADM: a cada 2 min e quando o app volta para a tela
+  const t = setInterval(visto, 120000)
+  const ver = () => { if (document.visibilityState === 'visible') visto() }
+  document.addEventListener('visibilitychange', ver)
+  return () => { parar(); clearInterval(t); document.removeEventListener('visibilitychange', ver) }
 }
 
 /* ---------------------------------------------------------------- anexos (Storage) */
@@ -286,6 +294,8 @@ export async function enviarMensagem(eu: Membro, outro: Membro, texto: string, a
     [caminho('conversas', eu.id, p)]: { outro: outro.id, nome: outro.nome, ultimo: curto, em, lida: true },
     [caminho('conversas', outro.id, p)]: { outro: eu.id, nome: eu.nome, ultimo: curto, em, lida: false },
   }))
+  // só contagem e horário (sem texto nem nomes), para a auditoria do Time ADM
+  void update(no('chats_meta', p), { qtd: increment(1), em: serverTimestamp() }).catch(() => undefined)
 }
 export const marcarLida = (uid: string, p: string) => set(no('conversas', uid, p, 'lida'), true).catch(() => undefined)
 
