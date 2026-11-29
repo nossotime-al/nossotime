@@ -109,6 +109,14 @@
           ".read": "auth != null",
           ".write": "(auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)"
         },
+        "gabinete": {
+          ".read": "(auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)",
+          "$uid": {
+            ".read": "((auth.uid === $uid) || ((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)))",
+            ".write": "(auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)",
+            ".validate": "newData.isBoolean()"
+          }
+        },
         "orgaos": {
           "$org": {
             "config": {
@@ -173,7 +181,7 @@
               }
             },
             "itens": {
-              ".read": "(((auth != null && root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('ativo').val() === true) && root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('tipo').val() === 'secretario') || ((auth != null && root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('ativo').val() === true) && (auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)))",
+              ".read": "(((((auth != null && root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('ativo').val() === true) && root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('tipo').val() === 'secretario') || ((auth != null && root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('ativo').val() === true) && (auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)))) || ((auth != null && root.child('instituicoes').child($inst).child('gabinete').child(auth.uid).val() === true)))",
               ".indexOn": [
                 "criado_em"
               ],

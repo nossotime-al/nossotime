@@ -290,3 +290,15 @@ export async function limparAvisosAntigos(uid: string) {
   if (velhos.length) await update(no('avisos', uid), Object.fromEntries(velhos.map(([k]) => [k, null])))
 }
 export const euId = () => auth.currentUser?.uid ?? ''
+
+/* ---------------------------------------------------------------- Modo Prefeitura (painel único) e Sala de Comando */
+/** Secretarias da prefeitura (lista mantida pelo Time ADM em instituicoes/{inst}/config/orgaos). */
+export const escutarSecretarias = (f: (l: { org: string; nome: string }[]) => void) =>
+  onValue(ref(db, `instituicoes/${INST}/config/orgaos`), (s) => f(Object.entries((s.val() ?? {}) as Record<string, string>).map(([org, nome]) => ({ org, nome })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))), () => f([]))
+/** Gabinete da prefeitura: vê todas as secretarias (só o dono marca). */
+export const escutarSouGabinete = (uid: string, f: (sim: boolean) => void) =>
+  onValue(ref(db, `instituicoes/${INST}/gabinete/${uid}`), (s) => f(s.val() === true), () => f(false))
+export const marcarGabinete = (uid: string, sim: boolean) => set(ref(db, `instituicoes/${INST}/gabinete/${uid}`), sim ? true : null)
+/** Itens de outra secretaria (só leitura; as regras liberam para o Gabinete e para o Secretário dela). */
+export const escutarItensDe = (org: string, f: (l: Item[] | null) => void) =>
+  onValue(ref(db, `instituicoes/${INST}/orgaos/${org}/itens`), (s) => f(comId<Item>(s.val())), () => f(null))

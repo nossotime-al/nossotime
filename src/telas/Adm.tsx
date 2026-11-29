@@ -3,8 +3,9 @@ import { set } from 'firebase/database'
 import {
   apagarConvite, carregarContatos, carregarConvites, carregarMembros, carregarSetores, conviteValido, criarConvite, criarSetor, mudarMembro, redefinirSenha, revogarConvite,
 } from '../lib/acesso'
-import { noInst } from '../lib/firebase'
-import { apagarDeVez, escutarLixeira, restaurar, type NaLixeira } from '../lib/dados'
+import { db, INST, noInst } from '../lib/firebase'
+import { apagarDeVez, escutarLixeira, marcarGabinete, restaurar, type NaLixeira } from '../lib/dados'
+import { get, ref } from 'firebase/database'
 import { assinatura, nomeTipo, quando, TIPOS, type Convite, type Membro, type Setor, type Tipo } from '../lib/modelo'
 import { Titulo, useAcao } from '../ui'
 
@@ -23,6 +24,8 @@ export function Adm({ eu, logoAtual }: { eu: Membro; logoAtual: string }) {
   const [logo, setLogo] = useState(logoAtual)
   const { ocupado, executar, setAviso, Mensagens } = useAcao()
   const [lixeira, setLixeira] = useState<NaLixeira[]>([])
+  const [gab, setGab] = useState<Record<string, boolean>>({})
+  useEffect(() => { if (eu.dono) void get(ref(db, `instituicoes/${INST}/gabinete`)).then((s) => setGab((s.val() ?? {}) as Record<string, boolean>)).catch(() => undefined) }, [eu.dono])
   useEffect(() => escutarLixeira(setLixeira), [])
   async function carregar() {
     const [m, c, s, e] = await Promise.all([carregarMembros(), carregarConvites(), carregarSetores(), carregarContatos().catch(() => ({}))])
@@ -85,6 +88,7 @@ export function Adm({ eu, logoAtual }: { eu: Membro; logoAtual: string }) {
               <select aria-label="Setor" value={m.setor_id ?? ''} disabled={ocupado || (m.id === eu.id && !eu.dono)} onChange={(e) => void executar(async () => { const s = setores.find((x) => x.id === e.target.value); await mudarMembro(m.id, { setor_id: s?.id, setor_nome: s?.nome }); await carregar() })}>
                 <option value="">Sem setor</option>{setores.map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}</select>
               {eu.dono && m.id !== eu.id && <button className="mini" disabled={ocupado} onClick={() => void executar(async () => { await mudarMembro(m.id, { adm: !m.adm }); await carregar() })}>{m.adm ? 'Tirar ADM' : 'Nomear ADM'}</button>}
+              {eu.dono && <button className={'mini' + (gab[m.id] ? ' on' : '')} disabled={ocupado} title="Gabinete da prefeitura: vê todas as secretarias no Modo Prefeitura" onClick={() => void executar(async () => { await marcarGabinete(m.id, !gab[m.id]); setGab((g) => ({ ...g, [m.id]: !g[m.id] })) })}>🏛️ {gab[m.id] ? 'Tirar do Gabinete' : 'Gabinete da prefeitura'}</button>}
               {emails[m.id] && <button className="mini" disabled={ocupado} onClick={() => void executar(async () => { await redefinirSenha(emails[m.id]); setAviso(`Link de nova senha enviado para ${emails[m.id]}.`) })}>🔑 Redefinir senha</button>}
               {m.id !== eu.id && !m.dono && <button className={'mini' + (m.ativo ? ' perigo' : '')} disabled={ocupado} onClick={() => { if (!m.ativo || confirm(`Desativar o acesso de ${m.nome}?`)) void executar(async () => { await mudarMembro(m.id, { ativo: !m.ativo }); await carregar() }) }}>{m.ativo ? 'Desativar' : 'Reativar'}</button>}
             </div>

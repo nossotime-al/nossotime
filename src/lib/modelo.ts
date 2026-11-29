@@ -125,3 +125,18 @@ export function falta(prazo: number, agora = Date.now()): string {
 /** Para <input type="datetime-local"> no fuso de Maceió (UTC−3, sem horário de verão). */
 export const paraCampo = (n: number) => new Date(n - 3 * 3600e3).toISOString().slice(0, 16)
 export const doCampo = (s: string) => Date.parse(s + ':00-03:00')
+
+/** Números vitais (regra fixa): em andamento, concluídas, urgentes abertos, % no prazo e atrasados. */
+export function numeros(itens: Item[], agora = Date.now()) {
+  const validos = itens.filter((i) => i.status !== 'cancelado')
+  const abertos = validos.filter((i) => !fechado(i))
+  const resolvidos = validos.filter((i) => i.status === 'resolvido')
+  const atrasados = abertos.filter((i) => i.prazo < agora).length
+  const noPrazo = resolvidos.filter((i) => (i.fechamento?.em ?? 0) <= i.prazo).length + (abertos.length - atrasados)
+  const base = resolvidos.length + abertos.length
+  return {
+    andamento: abertos.length, concluidas: resolvidos.length, atrasados,
+    urgentes: abertos.filter((i) => i.nivel === 'urgente').length,
+    pct: base ? Math.round((noPrazo / base) * 100) : 100,
+  }
+}

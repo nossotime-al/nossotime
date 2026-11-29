@@ -205,3 +205,25 @@ input[type=range] { width:100% }
 .enviar input { flex:1; min-width:0 }
 .mudar-plat { min-height:36px; padding:6px 10px; display:inline-flex; align-items:center; border-radius:8px; border:1px solid rgba(127,127,127,.35); color:var(--topo-t); text-decoration:none; white-space:nowrap; font-weight:600 }
 @media (max-width:480px) { .mudar-plat .txt { display:none } }
+/* Modo Prefeitura · Mosaico (Modelo 2) */
+.mosaico { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:10px; margin:10px 0 16px }
+.mosaico .tile { border:0; border-radius:16px; padding:12px; color:#fff; min-height:136px; display:flex; flex-direction:column; justify-content:space-between; text-align:left; cursor:pointer }
+.mosaico .tile.v { background:linear-gradient(160deg,#1E9E5A,#13774A) } .mosaico .tile.x { background:linear-gradient(160deg,#D23B3B,#A32727) }
+.mosaico .tile.on { outline:3px solid #D9A637 }
+.mosaico .nm { font-weight:700; font-size:15px } .mosaico .n { font-size:36px; font-weight:800; line-height:1; display:block } .mosaico small { opacity:.92; font-size:12px }
+/* Sala de Comando · Noite executiva (Modelo A) */
+.sala { position:fixed; inset:0; z-index:100; background:radial-gradient(1200px 600px at 20% 0%,#0B2A55,#061630); color:#fff; padding:clamp(20px,3.5vw,56px); overflow:auto; display:flex; flex-direction:column; gap:clamp(18px,4vh,48px) }
+.sala-hd { display:flex; align-items:center; gap:16px; position:relative } .sala-hd img { height:clamp(26px,3vw,44px) }
+.sala-hd .r { margin-left:auto; text-align:right; font-size:clamp(13px,1.3vw,20px); opacity:.8 } .sala-hd .r b { display:block; font-size:clamp(20px,2.3vw,34px); opacity:1 }
+.ao-vivo { position:absolute; left:50%; transform:translateX(-50%); color:#FF6B6B; font-weight:800; letter-spacing:.2em; font-size:clamp(11px,1.1vw,16px); animation:vivo 2s infinite }
+@keyframes vivo { 50% { opacity:.45 } }
+.sala-big { display:grid; grid-template-columns:repeat(4,1fr); gap:clamp(12px,2vw,28px) }
+.sala-big > div { background:#ffffff10; border:1px solid #ffffff22; border-radius:22px; padding:clamp(16px,2vw,30px) }
+.sala-big b { display:block; font-size:clamp(44px,6vw,104px); font-weight:900; line-height:1 } .sala-big span { font-size:clamp(14px,1.5vw,22px); opacity:.8 }
+.sala .verde { color:#4BE08F } .sala .vermelho { color:#FF6B6B } .sala .ouro { color:#E8B94A }
+.sala-gar { display:grid; grid-template-columns:repeat(3,1fr); gap:clamp(12px,2vw,28px) }
+.sala-gar > div { border-radius:18px; padding:clamp(14px,1.8vw,26px); background:#ffffff0a } .sala-gar p { margin:0; opacity:.7; font-size:clamp(12px,1.1vw,17px) }
+.sala-gar h3 { margin:6px 0 12px; font-size:clamp(18px,2.2vw,32px) } .sala-gar .bar { height:10px; border-radius:9px; background:#ffffff22 } .sala-gar .bar span { display:block; height:100%; border-radius:9px; background:linear-gradient(90deg,#6E9BFF,#4FB3F2) }
+.sala-sair { position:fixed; right:18px; bottom:18px; background:#ffffff14; color:#fff; border:1px solid #ffffff33; border-radius:10px; padding:8px 14px; opacity:.5 } .sala-sair:hover { opacity:1 }
+@media (max-width:800px) { .sala-big, .sala-gar { grid-template-columns:1fr 1fr } }
+.sala-btn { background:#0A2540 !important; color:#fff !important; border-color:#0A2540 !important }

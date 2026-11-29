@@ -3,7 +3,7 @@ import { onAuthStateChanged, type User } from 'firebase/auth'
 import { onValue } from 'firebase/database'
 import { auth, INST, no, noInst, ORG, usarOrgao } from './lib/firebase'
 import { escolherOrgao, linkTimeOperacao, meusOrgaos, type OrgaoNT } from './lib/acesso'
-import { escutarAvisos, escutarConversas, escutarItens, escutarMembros, escutarOnline, escutarReunioes, limparAvisosAntigos, marcarPresenca, type Aviso } from './lib/dados'
+import { escutarAvisos, escutarConversas, escutarSecretarias, escutarSouGabinete, escutarItens, escutarMembros, escutarOnline, escutarReunioes, limparAvisosAntigos, marcarPresenca, type Aviso } from './lib/dados'
 import { alertar, ativos, suportado, ativarAlertas, vibrar } from './lib/alertas'
 import { cartao, ehNucleo, type Item, type Membro, type Reuniao } from './lib/modelo'
 import { Entrada } from './telas/Entrada'
@@ -15,6 +15,8 @@ import { Reunioes, ReuniaoTela } from './telas/Reunioes'
 import { Chat } from './telas/Chat'
 import { Adm } from './telas/Adm'
 import { Ajustes } from './telas/Ajustes'
+import { Prefeitura } from './telas/Prefeitura'
+import { Sala } from './telas/Sala'
 import logoPadrao from './assets/nosso-time.svg'
 import iconeNT from './assets/icone-nt.svg'
 import { aplicarMarcaDoCliente, nomeDaMarca } from './lib/marcaApp'
@@ -64,6 +66,12 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   useEffect(() => escutarConversas(eu.id, (c) => setChatsNovos(c.filter((x) => !x.lida).length)), [eu.id])
   const veTudo = eu.tipo === 'secretario' || Boolean(eu.dono)
   const adm = Boolean(eu.adm || eu.dono)
+  // Modo Prefeitura: o Gabinete da prefeitura (marcado pelo dono) vê todas as secretarias
+  const [gabinete, setGabinete] = useState(false)
+  const [nSecs, setNSecs] = useState(0)
+  useEffect(() => escutarSouGabinete(eu.id, setGabinete), [eu.id])
+  useEffect(() => escutarSecretarias((l) => setNSecs(l.length)), [])
+  const modoPrefeitura = nSecs > 1 && (gabinete || Boolean(eu.dono) || orgaos.filter((o) => o.inst === INST).length > 1)
 
   useEffect(() => escutarItens(eu.id, veTudo, setItens), [eu.id, veTudo])
   useEffect(() => escutarMembros(setMembros), [])
@@ -108,6 +116,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   else if (rota === 'chat') tela = <Chat eu={eu} membros={membrosAtivos} online={online} com={arg ?? ''} ir={ir} />
   else if (rota === 'adm' && adm) tela = <Adm eu={eu} logoAtual={logo} />
   else if (rota === 'ajustes') tela = <Ajustes eu={eu} />
+  else if (rota === 'prefeitura' && modoPrefeitura) tela = <Prefeitura orgaos={orgaos} trocar={trocar} />
   else if (rota === 'premium') tela = <Painel eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} premium veTudo={veTudo} />
   else tela = <Painel eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} veTudo={veTudo} />
 
@@ -117,6 +126,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
     </a>
   )
   const reunioesPend = pendentesDeResposta(eu, reunioes).length
+  if (rota === 'sala' && (veTudo || gabinete)) return <Sala itens={itens} membros={membros} marca={marca} nomeOrg={nomeOrg} gabinete={gabinete || Boolean(eu.dono)} />
   return (
     <div className="app">
       <header className="topo">
@@ -132,6 +142,8 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
             </select>
           )}
           {!alertasOk && suportado() && <button className="sino" onClick={() => void ativarAlertas().then(() => setAlertasOk(true)).catch((e) => alert((e as Error).message))}>🔔<span className="txt"> Ativar alertas</span></button>}
+          {modoPrefeitura && <a href="#prefeitura" className="btn" title="Painel único das secretarias">🏛️<span className="so-desktop"> Prefeitura</span></a>}
+          {(veTudo || gabinete) && <a href="#sala" className="so-desktop btn sala-btn">📺 Sala de Comando</a>}
           <a href="#premium" className="so-desktop btn premium-btn">✨ Painel Premium</a>
           {adm && <a href="#adm" className="btn adm-btn" title="ADM">👑<span className="so-desktop"> ADM</span></a>}
           <a href="#ajustes" className="btn quieto" title="Configurações">⚙️</a>

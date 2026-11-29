@@ -14,6 +14,7 @@ const dono = `(${logado} && auth.token.email === '${DONO}' && auth.token.email_v
 const adm = `(${ativo} && (${eu}.child('adm').val() === true || ${dono}))`
 const secretario = `(${ativo} && ${eu}.child('tipo').val() === 'secretario')`
 const nucleo = `(${ativo} && (${eu}.child('tipo').val() === 'secretario' || ${eu}.child('tipo').val() === 'gabinete' || ${eu}.child('tipo').val() === 'assessoria'))`
+const gabInst = `(${logado} && root.child('instituicoes').child($inst).child('gabinete').child(auth.uid).val() === true)`
 const veTudo = `(${secretario} || (${ativo} && ${dono}))`
 const ou = (...x) => '(' + x.map((y) => '(' + y + ')').join(' || ') + ')'
 const e = (...x) => '(' + x.map((y) => '(' + y + ')').join(' && ') + ')'
@@ -36,6 +37,8 @@ const naoVazio = (x) => `${x}.isString() && ${x}.val().length > 0`
 const nossoTime = {
   $inst: {
     config: { '.read': logado, '.write': dono },
+    // Gabinete da prefeitura (Modo Prefeitura): vê todas as secretarias; só o dono marca
+    gabinete: { '.read': dono, $uid: { '.read': ou(`auth.uid === $uid`, dono), '.write': dono, '.validate': 'newData.isBoolean()' } },
     orgaos: {
       $org: {
         config: { '.read': logado, '.write': ou(adm, dono) },
@@ -82,7 +85,7 @@ const nossoTime = {
           },
         },
         itens: {
-          '.read': veTudo,
+          '.read': ou(veTudo, gabInst),
           '.indexOn': ['criado_em'],
           $id: {
             '.read': e(ativo, ou(`data.child('criador').val() === auth.uid`, `data.child('participantes').child(auth.uid).exists()`)),
