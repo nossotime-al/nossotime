@@ -97,7 +97,7 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
   }
   return (
     <div className={premium ? 'premium' : ''}>
-      {premium ? <div className="sala-cab"><Titulo sobre="SÓ NO COMPUTADOR" titulo="Sala de Comando" /><a href="#telao" className="btn primario">⛶ Tela cheia (telão)</a></div> : <p className="ola">{saud},<b>{eu.nome ? (eu.tipo === 'setor' ? `${eu.setor_nome} - ${eu.nome.split(' ')[0]}` : eu.nome) : ''}</b></p>}
+      {premium ? <div className="sala-cab"><Titulo sobre="SÓ NO COMPUTADOR" titulo="Sala de Comando" /><span className="linha-botoes"><a href="#sala" className="btn">📺 Cockpit</a><a href="#telao" className="btn primario">⛶ Tela cheia (telão)</a></span></div> : <p className="ola">{saud},<b>{eu.nome ? (eu.tipo === 'setor' ? `${eu.setor_nome} - ${eu.nome.split(' ')[0]}` : eu.nome) : ''}</b></p>}
       <div className="kpis">
         <button className="kpi vermelho" onClick={() => ir('#caixa/atrasados')}><span>Atrasados</span><b>{atrasados.length}</b></button>
         <button className="kpi azul" onClick={() => ir('#caixa/abertos')}><span>Em andamento</span><b>{andamento.length}</b></button>

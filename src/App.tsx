@@ -126,7 +126,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   else if (rota === 'adm' && adm) tela = <Adm eu={eu} logoAtual={logo} />
   else if (rota === 'ajustes') tela = <Ajustes eu={eu} />
   else if (rota === 'prefeitura' && modoPrefeitura) tela = <Prefeitura orgaos={orgaos} trocar={trocar} />
-  else if ((rota === 'sala' || rota === 'premium') && (veTudo || gabinete)) tela = <Painel eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} premium veTudo={veTudo} />
+  else if (rota === 'premium' && (veTudo || gabinete)) tela = <Painel eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} premium veTudo={veTudo} />
   else tela = <Painel eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} veTudo={veTudo} />
 
   const aba = (r: string, icone: string, nome: string, extra = 0) => (
@@ -135,7 +135,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
     </a>
   )
   const reunioesPend = pendentesDeResposta(eu, reunioes).length
-  if (rota === 'telao' && (veTudo || gabinete)) return <Sala itens={itens} membros={membros} marca={marca} nomeOrg={nomeOrg} gabinete={gabinete || Boolean(eu.dono)} />
+  if ((rota === 'telao' || rota === 'sala') && (veTudo || gabinete)) return <Sala key={rota} cheia={rota === 'telao'} itens={itens} membros={membros} marca={marca} nomeOrg={nomeOrg} gabinete={gabinete || Boolean(eu.dono)} />
   return (
     <div className="app">
       <header className="topo">
