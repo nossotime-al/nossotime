@@ -273,3 +273,15 @@ html, body { max-width:100%; overflow-x:hidden }
 .agenda-data { display:grid; text-align:center; min-width:58px } .agenda-data b { text-transform:uppercase; font-size:13px } .agenda-data small { color:var(--suave) }
 .agenda-txt { display:grid; gap:2px; flex:1; min-width:0 } .agenda-txt small { color:var(--suave) }
 .aviso-plat { background:#fff4dd; color:#7a4b00; border-radius:10px; padding:10px 12px; margin:8px 0 }
+/* Ações do item: 1 botão principal grande + "Mais ações" (menos botões, mais fácil de tocar) */
+.acoes-item { display:grid; gap:8px; margin:12px 0 }
+.acoes-item .grande { min-height:54px; font-size:17px }
+.acao-unica button { width:100%; min-height:48px }
+.mais-acoes { width:100%; min-height:44px; border:1px dashed var(--linha) !important; color:var(--texto) }
+.acoes-item .acoes.secundarias { margin:0 }
+.acoes.secundarias button { min-height:46px }
+/* Áreas de toque mínimas no celular */
+@media (pointer:coarse) { button, .btn, select, input:not([type=checkbox]):not([type=radio]):not([type=range]) { min-height:44px } .mini { min-height:38px } .pilula { min-height:40px } .voltar { min-height:44px } }
+.pessoa-topo { display:flex !important; width:100%; justify-content:space-between; align-items:center; gap:8px; min-height:48px !important; cursor:pointer }
+.pessoa-topo small { display:block }
+.pessoa-topo .seta { font-size:18px; padding:0 6px }

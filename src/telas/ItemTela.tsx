@@ -14,6 +14,7 @@ type Painel = '' | 'recusar' | 'fechar' | 'rejeitar' | 'apoio' | 'progresso' | '
 
 export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?: Item; eu: Membro; membros: Membro[]; online: Set<string>; veTudo: boolean; adm: boolean; ir: (h: string) => void }) {
   const [painel, setPainel] = useState<Painel>('')
+  const [mais, setMais] = useState(false)
   const [texto, setTexto] = useState('')
   const [arquivos, setArquivos] = useState<File[]>([])
   const [pct, setPct] = useState(0)
@@ -37,7 +38,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
   const fotos = regs.flatMap((r) => r.anexos ?? []).filter((a) => a.tipo.startsWith('image/'))
   const meuNucleo = ehNucleo(eu.tipo)
   const paraApoio = membros.filter((m) => m.ativo && !i.participantes?.[m.id] && m.id !== i.criador && (meuNucleo || m.tipo === 'setor'))
-  const fechar = () => { setPainel(''); setTexto(''); setArquivos([]); setNovos([]) }
+  const fechar = () => { setPainel(''); setTexto(''); setArquivos([]); setNovos([]); setMais(false) }
   const abrir = (x: Painel) => {
     fechar(); setPainel(x); setPct(Math.min(100, (i.progresso ?? 0) + 10))
     if (x === 'editar') setEd({ titulo: i.titulo, descricao: i.descricao ?? '', nivel: i.nivel, prazo: new Date(i.prazo - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10) })
@@ -118,23 +119,30 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
         </section>
       )}
 
-      {pode && aberto && (
-        <div className="acoes">
-          {i.formato !== 'simples' && (i.responsavel ? <button onClick={() => abrir('progresso')}>📈 Informar %</button> : souPart && !i.participantes?.[eu.id]?.concluiu && <button onClick={() => abrir('parte')}>☑️ Concluir minha parte</button>)}
-          {(souPart || souCriador) && <button onClick={() => abrir('apoio')}>🤝 Adicionar apoio</button>}
-          {(souPart || souCriador) && <button className="primario" onClick={() => abrir('fechar')}>✅ Fechar como resolvido</button>}
-          {(souPart || souCriador) && <button className="perigo" onClick={() => abrir('rejeitar')}>⛔ Rejeitar</button>}
-          {veTudo && atrasado(i) && <button onClick={() => abrir('cobrar')}>⏰ Cobrar</button>}
-        </div>
-      )}
-      {aberto && (podeGerir || podeRepassar || veTudo) && (
-        <div className="acoes secundarias">
-          {podeRepassar && <button onClick={() => abrir('repassar')}>🔁 Repassar</button>}
-          {podeGerir && <button onClick={() => abrir('editar')}>✏️ Editar</button>}
-          {podeGerir && <button className="perigo quieto" onClick={() => abrir('cancelar')}>🚫 Cancelar</button>}
-          {veTudo && !souCriador && <button className={monitorando ? 'on' : ''} disabled={ocupado} onClick={() => void executar(() => monitorar(i, eu, !monitorando))}>👁️ {monitorando ? 'Monitorando' : 'Quero monitorar'}</button>}
-        </div>
-      )}
+      {aberto && !painel && (pode || podeGerir || podeRepassar || veTudo) && (() => {
+        // Só o essencial à vista: a ação principal grande; o resto fica em "Mais ações".
+        const principal = pode && (souPart || souCriador)
+        const progresso = pode && i.formato !== 'simples' && (i.responsavel ? <button onClick={() => abrir('progresso')}>📈 Informar %</button> : souPart && !i.participantes?.[eu.id]?.concluiu && <button onClick={() => abrir('parte')}>☑️ Concluir minha parte</button>)
+        const extras = [
+          pode && (souPart || souCriador) && <button key="ap" onClick={() => abrir('apoio')}>🤝 Adicionar apoio</button>,
+          pode && veTudo && atrasado(i) && <button key="co" onClick={() => abrir('cobrar')}>⏰ Cobrar</button>,
+          podeRepassar && <button key="re" onClick={() => abrir('repassar')}>🔁 Repassar</button>,
+          podeGerir && <button key="ed" onClick={() => abrir('editar')}>✏️ Editar</button>,
+          veTudo && !souCriador && <button key="mo" className={monitorando ? 'on' : ''} disabled={ocupado} onClick={() => void executar(() => monitorar(i, eu, !monitorando))}>👁️ {monitorando ? 'Monitorando' : 'Quero monitorar'}</button>,
+          pode && (souPart || souCriador) && <button key="rj" className="perigo quieto" onClick={() => abrir('rejeitar')}>⛔ Rejeitar</button>,
+          podeGerir && <button key="ca" className="perigo quieto" onClick={() => abrir('cancelar')}>🚫 Cancelar item</button>,
+        ].filter(Boolean)
+        return (
+          <div className="acoes-item">
+            {principal && <button className="primario largo grande" onClick={() => abrir('fechar')}>✅ Fechar como resolvido</button>}
+            {progresso && <div className="acao-unica">{progresso}</div>}
+            {extras.length > 0 && <>
+              <button className="quieto mais-acoes" aria-expanded={mais} onClick={() => setMais(!mais)}>{mais ? '▴ Menos ações' : `⋯ Mais ações (${extras.length})`}</button>
+              {mais && <div className="acoes secundarias">{extras}</div>}
+            </>}
+          </div>
+        )
+      })()}
       {painel === 'recusar' && (
         <section className="bloco painel">
           <h2>Recusar apoio</h2>

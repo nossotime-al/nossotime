@@ -12,6 +12,7 @@ import { Titulo, useAcao } from '../ui'
 /** ADM: convites de uso único, pessoas, setores. Ninguém vê senha: só "Redefinir senha" pelo Firebase. */
 export function Adm({ eu, logoAtual }: { eu: Membro; logoAtual: string }) {
   const [membros, setMembros] = useState<Membro[]>([])
+  const [membroAberto, setMembroAberto] = useState('')
   const [emails, setEmails] = useState<Record<string, string>>({})
   const [convites, setConvites] = useState<Convite[]>([])
   const [setores, setSetores] = useState<Setor[]>([])
@@ -83,8 +84,8 @@ export function Adm({ eu, logoAtual }: { eu: Membro; logoAtual: string }) {
         <h2>Pessoas</h2>
         {membros.map((m) => (
           <div className={'pessoa-adm' + (m.ativo ? '' : ' inativo')} key={m.id}>
-            <div><strong>{m.nome}</strong>{m.id === eu.id && ' (você)'}{m.dono && ' 👑'}{m.adm && !m.dono && ' · ADM'}<small>{assinatura(m)} · {emails[m.id] ?? ''}{m.ativo ? '' : ' · desativado'}</small></div>
-            <div className="linha-botoes">
+            <button className="link pessoa-topo" aria-expanded={membroAberto === m.id} onClick={() => setMembroAberto(membroAberto === m.id ? '' : m.id)}><span><strong>{m.nome}</strong>{m.id === eu.id && ' (você)'}{m.dono && ' 👑'}{m.adm && !m.dono && ' · ADM'}<small>{assinatura(m)} · {emails[m.id] ?? ''}{m.ativo ? '' : ' · desativado'}</small></span><b className="seta">{membroAberto === m.id ? '▴' : '⚙️'}</b></button>
+            {membroAberto === m.id && <div className="linha-botoes">
               <select aria-label="Função" value={m.tipo} disabled={ocupado || (m.id === eu.id && !eu.dono)} onChange={(e) => void executar(async () => { await mudarMembro(m.id, { tipo: e.target.value as Tipo }); await carregar() })}>
                 {TIPOS.map((t) => <option key={t.t} value={t.t}>{t.nome}</option>)}</select>
               <select aria-label="Setor" value={m.setor_id ?? ''} disabled={ocupado || (m.id === eu.id && !eu.dono)} onChange={(e) => void executar(async () => { const s = setores.find((x) => x.id === e.target.value); await mudarMembro(m.id, { setor_id: s?.id, setor_nome: s?.nome }); await carregar() })}>
@@ -93,7 +94,7 @@ export function Adm({ eu, logoAtual }: { eu: Membro; logoAtual: string }) {
               {eu.dono && <button className={'mini' + (gab[m.id] ? ' on' : '')} disabled={ocupado} title="Gabinete da prefeitura: vê todas as secretarias no Modo Prefeitura" onClick={() => void executar(async () => { await marcarGabinete(m.id, !gab[m.id]); if (m.tipo === 'secretario') await mudarMembro(m.id, { prefeito: !gab[m.id] }); setGab((g) => ({ ...g, [m.id]: !g[m.id] })) })}>🏛️ {gab[m.id] ? 'Tirar do Gabinete' : 'Gabinete da prefeitura'}</button>}
               {emails[m.id] && <button className="mini" disabled={ocupado} onClick={() => void executar(async () => { await redefinirSenha(emails[m.id]); setAviso(`Link de nova senha enviado para ${emails[m.id]}.`) })}>🔑 Redefinir senha</button>}
               {m.id !== eu.id && !m.dono && <button className={'mini' + (m.ativo ? ' perigo' : '')} disabled={ocupado} onClick={() => { if (!m.ativo || confirm(`Desativar o acesso de ${m.nome}?`)) void executar(async () => { await mudarMembro(m.id, { ativo: !m.ativo }); await carregar() }) }}>{m.ativo ? 'Desativar' : 'Reativar'}</button>}
-            </div>
+            </div>}
           </div>
         ))}
       </section>
