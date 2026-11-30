@@ -9,7 +9,11 @@ const DONO = 'bene.jr84@gmail.com'
 const B = "root.child('instituicoes').child($inst).child('orgaos').child($org)"
 const eu = `${B}.child('membros').child(auth.uid)`
 const logado = 'auth != null'
-const dono = `(${logado} && auth.token.email === '${DONO}' && auth.token.email_verified === true)`
+const donoReal = `(${logado} && auth.token.email === '${DONO}' && auth.token.email_verified === true)`
+// equipe do Time ADM (pedido do dono 30/11): quem o dono convidou age como o Time ADM em todos os clientes,
+// mas só o dono convida, desativa ou tira alguém da equipe (timeadm_admins / timeadm_convites)
+const admTime = `(${logado} && root.child('timeadm_admins').child(auth.uid).child('ativo').val() === true)`
+const dono = `(${donoReal} || ${admTime})`
 // o dono (Time ADM) entra em qualquer cliente como ADM, mesmo sem ser membro (pedido de 29/11: "acesso a todas as telas")
 const ativo = `((${logado} && ${eu}.child('ativo').val() === true) || ${dono})`
 const adm = `(${ativo} && (${eu}.child('adm').val() === true || ${dono}))`
@@ -61,7 +65,7 @@ const nossoTime = {
           '.read': ou(ativo, dono, gabInst),
           $uid: {
             '.write': ou(
-              e(`auth.uid === $uid`, dono, `newData.child('dono').val() === true`, `newData.child('ativo').val() === true`),
+              e(`auth.uid === $uid`, donoReal, `newData.child('dono').val() === true`, `newData.child('ativo').val() === true`),
               conviteOk,
               e(adm, ou(`$uid !== auth.uid`, dono)),
             ),
@@ -72,7 +76,7 @@ const nossoTime = {
             // convite master (criado pelo dono no Time ADM) faz o 1º ADM do órgão
             adm: { '.validate': ou('newData.val() === data.val()', `newData.val() === false && !data.exists()`, dono,
               e('!data.exists()', 'newData.val() === true', ou(`${B}.child('convites').child(newData.parent().child('convite').val() + '').child('master').val() === true`, `${B}.child('convites').child(newData.parent().child('convite').val() + '').child('adm').val() === true`))) },
-            dono: { '.validate': ou('newData.val() === data.val()', e(dono, `$uid === auth.uid`)) },
+            dono: { '.validate': ou('newData.val() === data.val()', e(donoReal, `$uid === auth.uid`)) },
           },
         },
         // e-mail fica à parte: só a própria pessoa e o ADM leem (LGPD)
@@ -255,7 +259,10 @@ const nossoTime = {
   },
 }
 
-const time = JSON.parse(readFileSync(new URL('../firebase/timeoperacao.rules.json', import.meta.url), 'utf8'))
+const timeOriginal = readFileSync(new URL('../firebase/timeoperacao.rules.json', import.meta.url), 'utf8')
+// nas regras do Time Operação, onde vale o dono passa a valer também a equipe do Time ADM
+if (!timeOriginal.includes(donoReal)) throw new Error('regra do dono não encontrada em timeoperacao.rules.json')
+const time = JSON.parse(timeOriginal.split(donoReal).join(dono))
 // em quais órgãos do Nosso Time cada pessoa é membro (para entrar direto no órgão certo e trocar de órgão)
 const membroNovo = "newData.parent().parent().parent().parent().child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child($uid).child('ativo').val() === true"
 const nossotimeOrgaos = {
@@ -290,6 +297,31 @@ const suporteMensagens = {
     },
   },
 }
-const tudo = { rules: { ...time.rules, instituicoes: nossoTime, nossotime_orgaos: nossotimeOrgaos, push_tokens: pushTokens, auditoria: soDono, seguranca: soDono, pins, paineis, suporte: { '.read': dono, ...suporteChamado }, suporte_msgs: suporteMensagens } }
+// Equipe do Time ADM. Convite: só o dono cria, revoga ou apaga; quem recebe só marca como usado ao entrar.
+const convAdm = (k) => `root.child('timeadm_convites').child(newData.child('convite').val() + '').child('${k}')`
+const timeadmAdmins = {
+  '.read': donoReal,
+  $uid: {
+    '.read': ou(donoReal, `auth.uid === $uid`),
+    '.write': ou(donoReal, e(
+      `auth.uid === $uid`, '!data.exists()', `newData.child('ativo').val() === true`, `newData.child('convite').isString()`,
+      `${convAdm('usado')}.val() !== true`, `${convAdm('revogado')}.val() !== true`, `${convAdm('expira_em')}.val() > now`,
+      `newData.parent().parent().child('timeadm_convites').child(newData.child('convite').val() + '').child('usado_por').val() === auth.uid`,
+    )),
+    '.validate': `newData.hasChildren(['nome', 'ativo', 'desde']) && newData.child('nome').isString() && newData.child('ativo').isBoolean()`,
+  },
+}
+const usoAdm = e(logado, 'data.parent().exists()', `data.parent().child('usado').val() !== true`, `data.parent().child('revogado').val() !== true`,
+  `data.parent().child('expira_em').val() > now`, `newData.parent().parent().parent().child('timeadm_admins').child(auth.uid).child('convite').val() === $hash`)
+const timeadmConvites = {
+  '.read': donoReal,
+  $hash: {
+    '.write': donoReal,
+    usado: { '.write': e(usoAdm, 'newData.val() === true') },
+    usado_por: { '.write': e(usoAdm, 'newData.val() === auth.uid') },
+    usado_em: { '.write': e(usoAdm, 'newData.isNumber()') },
+  },
+}
+const tudo = { rules: { ...time.rules, timeadm_admins: timeadmAdmins, timeadm_convites: timeadmConvites, instituicoes: nossoTime, nossotime_orgaos: nossotimeOrgaos, push_tokens: pushTokens, auditoria: soDono, seguranca: soDono, pins, paineis, suporte: { '.read': dono, ...suporteChamado }, suporte_msgs: suporteMensagens } }
 writeFileSync(new URL('../firebase/database.rules.json', import.meta.url), JSON.stringify(tudo, null, 2) + '\n')
 console.log('firebase/database.rules.json gerado (Time Operação + Nosso Time).')
