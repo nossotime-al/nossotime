@@ -270,6 +270,8 @@ const pushTokens = { $uid: { '.read': `auth.uid === $uid`, $id: { '.write': `aut
 const soDono = { '.read': dono, '.write': false }
 // senha de 6 dígitos (src/pin.ts nos 3 apps): cada pessoa lê e grava só a própria, valendo em todos os apps
 const pins = { $uid: { '.read': `auth != null && auth.uid === $uid`, '.write': `auth != null && auth.uid === $uid` } }
-const tudo = { rules: { ...time.rules, instituicoes: nossoTime, nossotime_orgaos: nossotimeOrgaos, push_tokens: pushTokens, auditoria: soDono, seguranca: soDono, pins } }
+// painel do jeito de cada um (ordem, maximizado, itens adicionados, espaços da Sala): só a própria pessoa (src/lib/meuPainel.ts)
+const paineis = { $uid: { '.read': `auth != null && auth.uid === $uid`, '.write': `auth != null && auth.uid === $uid` } }
+const tudo = { rules: { ...time.rules, instituicoes: nossoTime, nossotime_orgaos: nossotimeOrgaos, push_tokens: pushTokens, auditoria: soDono, seguranca: soDono, pins, paineis } }
 writeFileSync(new URL('../firebase/database.rules.json', import.meta.url), JSON.stringify(tudo, null, 2) + '\n')
 console.log('firebase/database.rules.json gerado (Time Operação + Nosso Time).')

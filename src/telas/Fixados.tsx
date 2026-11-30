@@ -1,165 +1,218 @@
-import { useEffect, useState } from 'react'
-import { INST } from '../lib/firebase'
-import {
-  carregarEnviados, enviarFixado, fecharFixado, lerModeloAviso, pendentesPara, retirarFixado,
-  type Enviado, type Fixado, type ModeloAviso,
-} from '../lib/fixados'
-import { nomeGoverno, type Membro } from '../lib/modelo'
-import { Titulo, useAcao } from '../ui'
-import './fixados.css'
+import { useEffect, useMemo, useState } from 'react'
+import { onValue, ref } from 'firebase/database'
+import { escutarItensDe, escutarSecretarias } from '../lib/dados'
+import { db, ORG } from '../lib/firebase'
+import { atrasado, fechado, nomeFormato, numeros, quando, type Item } from '../lib/modelo'
+import { desafixar, fixar, type Fixado, type TipoFixado } from '../lib/meuPainel'
+import { abrirFolha, linhaDoItem, type LinhaF } from './Folha'
+import { pedirSenha } from './PedirSenha'
 
-const quando = (t: number) => {
-  const d = new Date(t); const hoje = new Date()
-  const hora = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
-  if (d.toDateString() === hoje.toDateString()) return `hoje, ${hora}`
-  const ontem = new Date(hoje.getTime() - 864e5)
-  if (d.toDateString() === ontem.toDateString()) return `ontem, ${hora}`
-  return `${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}, ${hora}`
-}
-const Ic = ({ d, s = 18 }: { d: string; s?: number }) => <svg className="fx-ic" width={s} height={s} viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: d }} />
-const IC = {
-  x: '<path d="M6 6l12 12M18 6L6 18"/>',
-  meg: '<path d="M3 11v2a1 1 0 001 1h2l5 4V6L6 10H4a1 1 0 00-1 1z"/><path d="M15 9a4 4 0 010 6M18 6a8 8 0 010 12"/>',
-  pin: '<path d="M9 4h6l-1 6 3 3H7l3-3z"/><path d="M12 13v7"/>',
-  clip: '<path d="M21 11l-8.5 8.5a5 5 0 01-7-7L14 4a3.3 3.3 0 014.7 4.7L10 17.4a1.7 1.7 0 01-2.4-2.4l7.8-7.8"/>',
-  ok: '<path d="M5 12l5 5L20 7"/>',
-  bld: '<path d="M3 21h18M5 21V9l7-5 7 5v12M9 21v-6h6v6M9 11h.01M15 11h.01"/>',
-  olho: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
-  send: '<path d="M4 12l16-8-6 16-3-7z"/>',
-  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
-}
-const Anexo = ({ a }: { a: Fixado }) => a.anexo ? <a className="fx-anexo" href={a.anexo.url} target="_blank" rel="noopener"><Ic d={IC.clip} s={15} />{a.anexo.nome}</a> : null
-
-/* ------------------------------------------------------------------ o aviso na tela de quem recebe */
-/**
- * Modelos B (janela) e C (comunicado) cobrem a tela ao abrir o app; o A (faixa) fica no topo do Painel.
- * "Depois" (só no B) esconde até a próxima vez que o app abrir; só "Fechar aviso" grava que a pessoa fechou.
+/*
+ * "Adicionar ao painel" (pedido do dono, 30/11): o Prefeito, o Governador e o Secretário colocam no painel
+ * principal e na Sala de Comando qualquer dado de qualquer secretaria que podem ver: o resumo da secretaria,
+ * os chamados e as inspeções do Time Operação, uma unidade (escola, UBS…) ou um comando específico.
+ * Tudo é ao vivo e tocável. Tirar pede a senha de 6 dígitos.
  */
-export function AvisosNaTela({ eu, lista, modelo, rota, marca, nomeOrg, logo }: { eu: Membro; lista: Fixado[]; modelo: ModeloAviso; rota: string; marca: string; nomeOrg: string; logo: string }) {
-  const [adiados, setAdiados] = useState<Set<string>>(new Set())
-  const pend = pendentesPara(lista, eu.id).filter((a) => !adiados.has(a.id))
-  if (!pend.length) return null
-  const fechar = (a: Fixado) => { void fecharFixado(a, eu.id); setAdiados((s) => new Set(s).add(a.id)) }
-  if (modelo === 'A') {
-    if (rota && rota !== 'painel') return null
-    return (
-      <div className="fx-faixas">
-        {pend.map((a) => (
-          <div key={a.id} className={'fx-faixa' + (a.urgente ? ' urg' : '')} role="alert">
-            <div className="de"><Ic d={a.urgente ? IC.pin : IC.meg} s={14} />{a.por_cargo}{a.urgente ? ' · Urgente' : ''}</div>
-            <button className="x" aria-label="Fechar aviso" title="Fechar aviso" onClick={() => fechar(a)}><Ic d={IC.x} s={15} /></button>
-            <b>{a.titulo}</b>{a.texto && <p>{a.texto}</p>}
-            <div className="rod"><span>{a.por_nome} · {quando(a.em)}</span>{a.anexo ? <a href={a.anexo.url} target="_blank" rel="noopener">Ver anexo</a> : <span>{a.para_nome}</span>}</div>
-          </div>
-        ))}
-      </div>
-    )
+const OP = 'https://timeoperacao.site/'
+type Ch = { id: string; unidade_id?: number | string; unidade_nome?: string; ambiente?: string; categoria_problema?: string; prioridade?: string; status?: string; prazo?: number; aberto_em?: number; resolvido_em?: number; responsavel_nome?: string }
+type Vis = { id: string; unit_id: number | string; status: string; inspected_on: string; inspector?: string; rooms?: { name?: string; situacao?: string; categoria_problema?: string }[] }
+export type DadosOrg = { itens: Item[] | null; chs: Ch[] | null; vis: Vis[] | null; unid: Record<string, string> }
+const lista = <T,>(v: unknown) => Object.entries((v ?? {}) as Record<string, Omit<T, 'id'>>).map(([id, x]) => ({ ...x, id }) as T)
+
+/** Dados ao vivo de um órgão (só leitura). null = ainda carregando ou sem permissão. */
+export function useDadosOrg(org: string, quer: { itens?: boolean; op?: boolean } = { itens: true, op: true }): DadosOrg {
+  const [itens, setItens] = useState<Item[] | null>(null)
+  const [chs, setChs] = useState<Ch[] | null>(null)
+  const [vis, setVis] = useState<Vis[] | null>(null)
+  const [unid, setUnid] = useState<Record<string, string>>({})
+  useEffect(() => { setItens(null); return quer.itens && org ? escutarItensDe(org, setItens) : undefined }, [org, quer.itens])
+  useEffect(() => {
+    setChs(null); setVis(null); setUnid({})
+    if (!quer.op || !org) return
+    const fins = [
+      onValue(ref(db, `orgaos/${org}/chamados`), (s) => setChs(lista<Ch>(s.val())), () => setChs([])),
+      onValue(ref(db, `orgaos/${org}/inspecoes`), (s) => setVis(lista<Vis>(s.val())), () => setVis([])),
+      onValue(ref(db, `orgaos/${org}/unidades`), (s) => {
+        const m: Record<string, string> = {}
+        for (const [k, u] of Object.entries((s.val() ?? {}) as Record<string, { name?: string }>)) m[k] = u?.name ?? ''
+        setUnid(m)
+      }, () => undefined),
+    ]
+    return () => fins.forEach((f) => f())
+  }, [org, quer.op])
+  return { itens, chs, vis, unid }
+}
+
+const chAberto = (c: Ch) => c.status === 'aberto' || c.status === 'andamento'
+const linCh = (c: Ch, agora: number): LinhaF => ({
+  t: [c.unidade_nome, c.ambiente].filter(Boolean).join(' · ') || 'Chamado',
+  s: [c.categoria_problema, c.prioridade, c.status === 'resolvido' ? 'resolvido' : c.prazo && c.prazo < agora ? 'atrasado' : 'prazo ' + (c.prazo ? quando(c.prazo) : '—'), c.responsavel_nome].filter(Boolean).join(' · '),
+  cor: c.status === 'resolvido' ? 'var(--ok)' : c.prazo && c.prazo < agora ? 'var(--alerta)' : c.prioridade === 'Urgente' ? 'var(--ouro)' : 'var(--acento)',
+  fora: OP + '#chamados',
+})
+const dataBR = (d: string) => (d || '').split('-').reverse().join('/')
+const linVis = (v: Vis, nome: string): LinhaF => {
+  const r = (v.rooms ?? []).filter((a) => a.situacao)
+  const pe = r.filter((a) => a.situacao === 'Péssimo').length, rg = r.filter((a) => a.situacao === 'Regular').length
+  return { t: nome, s: [dataBR(v.inspected_on), v.status === 'draft' ? 'em andamento' : `${r.length} ambientes`, pe ? `${pe} péssimo${pe > 1 ? 's' : ''}` : '', rg ? `${rg} regular${rg > 1 ? 'es' : ''}` : '', v.inspector].filter(Boolean).join(' · '), cor: pe ? 'var(--alerta)' : rg ? 'var(--ouro)' : 'var(--ok)', fora: OP + '#painel' }
+}
+
+export type NumeroV = { rotulo: string; valor: string | number; cor?: 'verm' | 'azul' | 'verde' | 'ouro'; linhas: LinhaF[]; vazio: string }
+export type Vista = { titulo: string; sub: string; numeros: NumeroV[]; linhas: LinhaF[]; vazio: string; carregando: boolean; semAcesso: boolean; atalho?: { t: string; ir: string } }
+
+/** Monta o que um item adicionado mostra (números tocáveis e lista), a partir dos dados ao vivo. */
+export function vistaDe(f: Fixado, d: DadosOrg, agora = Date.now()): Vista {
+  const base = { titulo: f.titulo, sub: f.sub ?? '', carregando: false, semAcesso: false }
+  const nomeU = (id: number | string) => d.unid[String(id)] || 'Unidade ' + id
+  if (f.tipo === 'secretaria' || f.tipo === 'item') {
+    if (d.itens === null) return { ...base, numeros: [], linhas: [], vazio: '', carregando: true, semAcesso: false }
+    if (f.tipo === 'item') {
+      const i = d.itens.find((x) => x.id === f.ref)
+      if (!i) return { ...base, numeros: [], linhas: [], vazio: 'Este comando foi excluído ou não está mais visível para você.' }
+      const regs = Object.values(i.registros ?? {}).sort((a, b) => b.em - a.em).slice(0, 6)
+      return { ...base, titulo: i.titulo, sub: [f.sub, nomeFormato(i)].filter(Boolean).join(' · '), numeros: [], vazio: 'Sem movimento ainda.',
+        linhas: [linhaDoItem(i, agora), ...regs.map((r) => ({ t: r.texto || r.tipo, s: `${r.nome ?? ''} · ${quando(r.em)}`, cor: 'var(--suave)', item: i }))] }
+    }
+    const ab = d.itens.filter((i) => !fechado(i)).sort((a, b) => Number(atrasado(b, agora)) - Number(atrasado(a, agora)) || a.prazo - b.prazo)
+    const n = numeros(d.itens, agora)
+    const lin = (l: Item[]) => l.map((i) => linhaDoItem(i, agora))
+    return { ...base, vazio: 'Nada em aberto nesta secretaria.', linhas: lin(ab),
+      numeros: [
+        { rotulo: 'Em aberto', valor: n.andamento, cor: 'azul', linhas: lin(ab), vazio: 'Nada em aberto.' },
+        { rotulo: 'Atrasados', valor: n.atrasados, cor: 'verm', linhas: lin(ab.filter((i) => atrasado(i, agora))), vazio: 'Nada atrasado.' },
+        { rotulo: 'No prazo', valor: n.pct + '%', cor: 'verde', linhas: lin(d.itens.filter((i) => i.status === 'resolvido').sort((a, b) => (b.fechamento?.em ?? 0) - (a.fechamento?.em ?? 0))), vazio: 'Nenhuma entrega ainda.' },
+      ] }
   }
-  const a = pend[0]
-  const total = pendentesPara(lista, eu.id).length
-  const pos = total - pend.length + 1
-  if (modelo === 'C') return (
-    <div className="fx-oficio" role="dialog" aria-modal="true" aria-label="Aviso">
-      <div className="folha">
-        {logo ? <img src={logo} alt="" className="bras-img" /> : <div className="bras"><Ic d={IC.bld} s={22} /></div>}
-        <div className="org">{nomeGoverno()} de {marca}<br />{a.por_cargo}</div>
-        <div className="tit">Comunicado{a.urgente ? ' · Urgente' : ''}</div>
-        <h2>{a.titulo}</h2><hr />
-        {a.texto && <p>{a.texto}</p>}
-        <Anexo a={a} />
-        <div className="ass"><i />{a.por_nome}<small>{a.por_cargo} · {quando(a.em)} · {a.para_nome}</small></div>
-      </div>
-      <div className="pe">{total > 1 && <span className="cnt">{pos} de {total}</span>}<button className="primario" onClick={() => fechar(a)}><Ic d={IC.ok} s={17} />Li o aviso</button></div>
-    </div>
-  )
-  return (
-    <div className="fx-veu" role="dialog" aria-modal="true" aria-label="Aviso">
-      <div className="fx-jan">
-        <div className="pos"><span>AVISO {pos} DE {total}</span><span className="pts">{Array.from({ length: Math.min(total, 6) }, (_, i) => <i key={i} className={i === pos - 1 ? 'on' : ''} />)}</span></div>
-        <div className="de"><i><Ic d={IC.meg} /></i><div><b>{a.por_cargo}</b><small>{a.por_nome} · {quando(a.em)}</small></div>{a.urgente && <span className="fx-urg">Urgente</span>}</div>
-        <h2>{a.titulo}</h2>
-        {a.texto && <p>{a.texto}</p>}
-        <Anexo a={a} />
-        <div className="acoes"><button onClick={() => setAdiados((s) => new Set(s).add(a.id))}>Depois</button><button className="primario" onClick={() => fechar(a)}>Fechar aviso</button></div>
-        <small className="fx-org">{nomeOrg}</small>
-      </div>
-    </div>
-  )
+  if (d.chs === null || d.vis === null) return { ...base, numeros: [], linhas: [], vazio: '', carregando: true }
+  const doU = <T extends { unidade_id?: number | string; unit_id?: number | string }>(l: T[]) => (f.tipo === 'unidade' ? l.filter((x) => String(x.unidade_id ?? x.unit_id) === f.ref) : l)
+  const chs = doU(d.chs).sort((a, b) => Number(chAberto(b)) - Number(chAberto(a)) || (a.prazo ?? 0) - (b.prazo ?? 0))
+  const vis = doU(d.vis).sort((a, b) => (b.inspected_on || '').localeCompare(a.inspected_on || ''))
+  const ab = chs.filter(chAberto), atr = ab.filter((c) => (c.prazo ?? Infinity) < agora), res = chs.filter((c) => c.status === 'resolvido')
+  const lc = (l: Ch[]) => l.map((c) => linCh(c, agora)), lv = (l: Vis[]) => l.map((v) => linVis(v, nomeU(v.unit_id)))
+  if (f.tipo === 'chamados') return { ...base, vazio: 'Nenhum chamado em aberto.', linhas: lc(ab), atalho: { t: 'Abrir Chamados no Time Operação', ir: OP + '#chamados' },
+    numeros: [
+      { rotulo: 'Abertos', valor: ab.length, cor: 'azul', linhas: lc(ab), vazio: 'Nenhum chamado aberto.' },
+      { rotulo: 'Atrasados', valor: atr.length, cor: 'verm', linhas: lc(atr), vazio: 'Nenhum chamado atrasado.' },
+      { rotulo: 'Resolvidos', valor: res.length, cor: 'verde', linhas: lc(res), vazio: 'Nenhum chamado resolvido ainda.' },
+    ] }
+  const feitas = vis.filter((v) => v.status === 'completed')
+  const pess = feitas.flatMap((v) => (v.rooms ?? []).filter((a) => a.situacao === 'Péssimo').map((a) => ({ t: `${nomeU(v.unit_id)} · ${a.name ?? 'Ambiente'}`, s: [a.categoria_problema, dataBR(v.inspected_on)].filter(Boolean).join(' · '), cor: 'var(--alerta)', fora: OP + '#painel' })))
+  if (f.tipo === 'inspecoes') return { ...base, vazio: 'Nenhuma inspeção ainda.', linhas: lv(vis), atalho: { t: 'Abrir a Inspeção no Time Operação', ir: OP + '#painel' },
+    numeros: [
+      { rotulo: 'Visitas', valor: feitas.length, cor: 'azul', linhas: lv(feitas), vazio: 'Nenhuma visita concluída.' },
+      { rotulo: 'Péssimos', valor: pess.length, cor: 'verm', linhas: pess, vazio: 'Nenhum ambiente péssimo.' },
+      { rotulo: 'Em andamento', valor: vis.filter((v) => v.status === 'draft').length, cor: 'ouro', linhas: lv(vis.filter((v) => v.status === 'draft')), vazio: 'Nenhuma visita em andamento.' },
+    ] }
+  // unidade: chamados + inspeções daquela escola/UBS
+  return { ...base, vazio: 'Nada registrado nesta unidade ainda.', linhas: [...lc(ab), ...lv(vis.slice(0, 3))], atalho: { t: 'Abrir no Time Operação', ir: OP },
+    numeros: [
+      { rotulo: 'Chamados abertos', valor: ab.length, cor: 'azul', linhas: lc(ab), vazio: 'Nenhum chamado aberto.' },
+      { rotulo: 'Atrasados', valor: atr.length, cor: 'verm', linhas: lc(atr), vazio: 'Nenhum chamado atrasado.' },
+      { rotulo: 'Inspeções', valor: feitas.length, cor: 'verde', linhas: lv(feitas), vazio: 'Nenhuma inspeção concluída.' },
+    ] }
 }
 
-/* ------------------------------------------------------------------ #avisos: criar e acompanhar */
-export function AvisosTela({ eu, cargo, secretarias, gabineteOrg }: { eu: Membro; cargo: string; secretarias: { org: string; nome: string }[]; gabineteOrg: string }) {
-  const [novo, setNovo] = useState(false)
-  const [enviados, setEnviados] = useState<Enviado[] | null>(null)
-  const [v, setV] = useState(0)
-  const { ocupado, executar, setAviso, Mensagens } = useAcao()
-  // secretaria única: o aviso só vai para a própria secretaria
-  const destinos = secretarias.filter((s) => s.org !== gabineteOrg)
-  useEffect(() => { void carregarEnviados(secretarias).then(setEnviados) }, [secretarias, v, INST])
-  if (novo) return <NovoAviso eu={eu} cargo={cargo} destinos={destinos} voltar={(ok) => { setNovo(false); if (ok) { setAviso('Aviso enviado. Ele fica na tela de cada pessoa até ela fechar.'); setV((n) => n + 1) } }} />
-  const noAr = enviados?.filter((e) => !e.a.retirado_em) ?? []
-  const fora = enviados?.filter((e) => e.a.retirado_em) ?? []
+export function useVista(f: Fixado) {
+  const op = f.tipo === 'chamados' || f.tipo === 'inspecoes' || f.tipo === 'unidade'
+  const d = useDadosOrg(f.org, { itens: !op, op })
+  const [agora, setAgora] = useState(Date.now())
+  useEffect(() => { const t = setInterval(() => setAgora(Date.now()), 60000); return () => clearInterval(t) }, [])
+  return useMemo(() => vistaDe(f, d, agora), [f, d, agora])
+}
+
+export const abrirLista = (titulo: string, sub: string, linhas: LinhaF[], vazio: string, atalho?: { t: string; ir: string }) =>
+  abrirFolha({ tipo: 'lista', titulo, sub, linhas, vazio, atalho })
+
+export async function tirarFixado(f: Fixado) {
+  if (await pedirSenha(`Tirar "${f.titulo}" do seu painel e da Sala de Comando.`)) desafixar(f.id)
+}
+
+const ICONE: Record<TipoFixado, string> = { secretaria: 'M4 20V9l8-5 8 5v11M9 20v-6h6v6', chamados: 'M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z', inspecoes: 'M9 4h6v3H9zM6 6h12v15H6zM9 12l2 2 4-4', unidade: 'M3 21h18M5 21V8l7-4 7 4v13M10 21v-5h4v5', item: 'M5 12l4 4 10-10' }
+export const IconeFixado = ({ tipo }: { tipo: TipoFixado }) => <svg viewBox="0 0 24 24" className="fx-ic" aria-hidden="true"><path d={ICONE[tipo]} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
+
+/** O bloco de um item adicionado, no painel. Tocar em qualquer parte abre o detalhe (mesmo vazio). */
+export function CartaoFixado({ f }: { f: Fixado }) {
+  const v = useVista(f)
+  const tudo = () => abrirLista(v.titulo, v.sub, v.linhas, v.carregando ? 'Carregando…' : v.vazio, v.atalho)
   return (
-    <div className="fx-tela">
-      <Titulo sobre={cargo} titulo="Avisos" />
-      <Mensagens />
-      <button className="primario largo" onClick={() => setNovo(true)}>+ Novo aviso</button>
-      {enviados === null ? <p className="suave">Carregando…</p> : <>
-        <h3 className="fx-sec">No ar <span>{noAr.length}</span></h3>
-        {!noAr.length && <p className="suave">Nenhum aviso no ar agora.</p>}
-        {noAr.map((e) => (
-          <div key={e.id} className="fx-card">
-            <div className="lin">{e.a.urgente ? <span className="fx-urg">Urgente</span> : <span className="fx-nor">Normal</span>}
-              <button className="link" disabled={ocupado} onClick={() => { if (confirm(`Retirar o aviso "${e.a.titulo}"? Ele some da tela de todos.`)) void executar(async () => { await retirarFixado(e.id, e.orgs); setAviso('Aviso retirado.'); setV((n) => n + 1) }) }}>Retirar</button></div>
-            <b>{e.a.titulo}</b><p>{e.a.para_nome} · {quando(e.a.em)} · {e.a.por_nome}</p>
-            <div className="barra"><i style={{ width: `${e.total ? Math.min(100, Math.round((e.fecharam / e.total) * 100)) : 0}%` }} /></div>
-            <div className="mt"><Ic d={IC.olho} s={13} />Fechado por {e.fecharam} de {e.total} {e.total === 1 ? 'pessoa' : 'pessoas'}</div>
-          </div>
+    <div className="fx">
+      {v.numeros.length > 0 && <div className="fx-nums">{v.numeros.map((n) => (
+        <button key={n.rotulo} className={'fx-num ' + (n.cor ?? '')} onClick={(e) => { e.stopPropagation(); abrirLista(`${v.titulo} · ${n.rotulo}`, v.sub, n.linhas, n.vazio, v.atalho) }}><b>{n.valor}</b><span>{n.rotulo}</span></button>
+      ))}</div>}
+      <div className="fx-lin">
+        {v.linhas.slice(0, 5).map((l, k) => (
+          <button key={k} className="fx-l" onClick={(e) => { e.stopPropagation(); if (l.item) abrirFolha({ tipo: 'item', item: l.item }); else if (l.fora) window.open(l.fora, '_blank', 'noopener'); else tudo() }}>
+            <em style={{ background: l.cor ?? 'var(--acento)' }} /><span><b>{l.t}</b>{l.s && <small>{l.s}</small>}</span>
+          </button>
         ))}
-        {fora.length > 0 && <h3 className="fx-sec">Retirados <span>{fora.length}</span></h3>}
-        {fora.slice(0, 20).map((e) => <div key={e.id} className="fx-card apagado"><b>{e.a.titulo}</b><p>Retirado em {new Date(e.a.retirado_em!).toLocaleDateString('pt-BR')} · fechado por {e.fecharam} de {e.total}</p></div>)}
-      </>}
+        {!v.linhas.length && <button className="fx-vazio" onClick={(e) => { e.stopPropagation(); tudo() }}>{v.carregando ? 'Carregando…' : v.semAcesso ? 'Sem leitura liberada para você.' : v.vazio}<small>Toque para abrir</small></button>}
+        {v.linhas.length > 5 && <button className="quieto mini" onClick={(e) => { e.stopPropagation(); tudo() }}>Ver todos ({v.linhas.length})</button>}
+      </div>
     </div>
   )
 }
 
-function NovoAviso({ eu, cargo, destinos, voltar }: { eu: Membro; cargo: string; destinos: { org: string; nome: string }[]; voltar: (ok: boolean) => void }) {
-  const [titulo, setTitulo] = useState('')
-  const [texto, setTexto] = useState('')
-  const [urgente, setUrgente] = useState(false)
-  const [todas, setTodas] = useState(true)
-  const [escolha, setEscolha] = useState<Set<string>>(new Set())
-  const [arquivo, setArquivo] = useState<File | null>(null)
-  const { ocupado, executar, Mensagens } = useAcao()
-  const temSecretarias = destinos.length > 0
-  const orgs = !temSecretarias ? [] : todas ? destinos.map((d) => d.org) : [...escolha]
-  const paraNome = !temSecretarias ? 'Toda a equipe' : todas ? 'Todas as secretarias' : orgs.length ? destinos.filter((d) => escolha.has(d.org)).map((d) => d.nome).join(', ') : 'Só o Gabinete'
-  const enviar = () => executar(async () => {
-    if (!titulo.trim()) throw new Error('Escreva o título do aviso.')
-    await enviarFixado(eu, cargo, { titulo, texto, urgente, orgs, para_nome: paraNome }, arquivo)
-    voltar(true)
-  })
+/* ------------------------------------------------------------------ catálogo: o que dá para adicionar */
+type Opcao = { tipo: TipoFixado; ref?: string; titulo: string; sub: string; busca: string }
+
+/** Janela "Adicionar ao painel". aoEscolher recebe o id novo (a Sala usa para colocar num espaço). */
+export function AdicionarAoPainel({ fechar, coluna, todas, nomeOrg, aoEscolher }: { fechar: () => void; coluna?: string; todas: boolean; nomeOrg: string; aoEscolher?: (id: string) => void }) {
+  const [secs, setSecs] = useState<{ org: string; nome: string }[]>([])
+  useEffect(() => escutarSecretarias(setSecs), [])
+  const lista = todas && secs.length ? secs : [{ org: ORG, nome: secs.find((s) => s.org === ORG)?.nome || nomeOrg }]
+  const [org, setOrg] = useState(ORG)
+  const sec = lista.find((s) => s.org === org) ?? lista[0]
+  const d = useDadosOrg(sec.org)
+  const [busca, setBusca] = useState('')
+  const [feito, setFeito] = useState('')
+  const opcoes: { grupo: string; ops: Opcao[] }[] = useMemo(() => {
+    const s = sec.nome
+    const unidades = Object.entries(d.unid).filter(([, n]) => n).sort(([, a], [, b]) => a.localeCompare(b, 'pt-BR'))
+    const itens = (d.itens ?? []).filter((i) => !fechado(i)).sort((a, b) => a.prazo - b.prazo)
+    return [
+      { grupo: 'A secretaria inteira', ops: [
+        { tipo: 'secretaria', titulo: `Resumo · ${s}`, sub: 'comandos e chamados em aberto, atrasados e % no prazo', busca: s },
+        { tipo: 'chamados', titulo: `Chamados · ${s}`, sub: 'Time Operação: abertos, atrasados e resolvidos', busca: s + ' chamados' },
+        { tipo: 'inspecoes', titulo: `Inspeções · ${s}`, sub: 'Time Operação: visitas, ambientes péssimos', busca: s + ' inspeções inspecao' },
+      ] },
+      { grupo: `Unidades (${unidades.length})`, ops: unidades.map(([id, n]) => ({ tipo: 'unidade' as const, ref: id, titulo: n, sub: 'chamados e inspeções desta unidade', busca: n })) },
+      { grupo: `Comandos, monitoramentos e chamados em aberto (${itens.length})`, ops: itens.map((i) => ({ tipo: 'item' as const, ref: i.id, titulo: i.titulo, sub: [nomeFormato(i), 'prazo ' + quando(i.prazo), i.responsavel_nome].filter(Boolean).join(' · '), busca: i.titulo + ' ' + (i.responsavel_nome ?? '') })) },
+    ]
+  }, [sec.org, sec.nome, d])
+  const sem = (x: string) => x.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+  const filtro = sem(busca.trim())
+  const escolher = (o: Opcao) => {
+    const id = fixar({ tipo: o.tipo, org: sec.org, ref: o.ref, titulo: o.titulo, sub: lista.length > 1 || o.tipo === 'unidade' || o.tipo === 'item' ? sec.nome : '' }, coluna)
+    if (aoEscolher) { aoEscolher(id); fechar(); return }
+    setFeito(`"${o.titulo}" foi para o seu painel.`)
+  }
   return (
-    <form className="fx-tela" onSubmit={(e) => { e.preventDefault(); void enviar() }}>
-      <button type="button" className="link voltar" onClick={() => voltar(false)}>‹ Voltar</button>
-      <Titulo sobre={cargo} titulo="Novo aviso" />
-      <Mensagens />
-      <label className="campo">Título<input value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={140} required placeholder="Ex.: Ponto facultativo na sexta-feira" /></label>
-      <label className="campo">Mensagem<textarea value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={4000} rows={4} /></label>
-      {temSecretarias && <div className="campo">Para quem
-        <div className="fx-chips">
-          <button type="button" className={todas ? 'on' : ''} aria-pressed={todas} onClick={() => setTodas(true)}>Todas as secretarias</button>
-          {destinos.map((d) => <button type="button" key={d.org} className={!todas && escolha.has(d.org) ? 'on' : ''} aria-pressed={!todas && escolha.has(d.org)}
-            onClick={() => { setTodas(false); setEscolha((s) => { const n = new Set(s); if (n.has(d.org)) n.delete(d.org); else n.add(d.org); return n }) }}>{d.nome}</button>)}
-          <button type="button" className={!todas && !escolha.size ? 'on' : ''} onClick={() => { setTodas(false); setEscolha(new Set()) }}>Só o Gabinete</button>
+    <div className="fo-fundo" onClick={fechar}>
+      <div className="fo add-janela" role="dialog" aria-modal="true" aria-label="Adicionar ao painel" onClick={(e) => e.stopPropagation()}>
+        <div className="fo-cab"><span className="fo-pega" /><button className="fo-x" onClick={fechar} aria-label="Fechar">✕</button></div>
+        <div className="fo-corpo">
+          <div className="fo-t"><b>{aoEscolher ? 'O que aparece neste espaço' : 'Adicionar ao painel'}</b><small className="fo-s">Qualquer secretaria, unidade, chamado, inspeção ou comando. Fica ao vivo e tocável.</small></div>
+          {lista.length > 1 && <div className="add-secs">{lista.map((s) => <button key={s.org} className={s.org === sec.org ? 'on' : ''} onClick={() => setOrg(s.org)}>{s.nome}</button>)}</div>}
+          <input className="add-busca" placeholder="Procurar escola, UBS, comando…" value={busca} onChange={(e) => setBusca(e.target.value)} />
+          {feito && <p className="ok-msg" role="status">{feito}</p>}
+          {opcoes.map((g) => {
+            const ops = g.ops.filter((o) => !filtro || sem(o.busca + ' ' + o.titulo).includes(filtro))
+            if (!ops.length) return null
+            return (
+              <div key={g.grupo} className="add-grupo">
+                <p className="fo-sub">{g.grupo}</p>
+                <div className="fo-lista">{ops.slice(0, filtro ? 60 : 30).map((o) => (
+                  <button key={o.tipo + (o.ref ?? '')} className="fo-l" onClick={() => escolher(o)}>
+                    <IconeFixado tipo={o.tipo} /><span><b>{o.titulo}</b><small>{o.sub}</small></span><i aria-hidden="true">＋</i>
+                  </button>
+                ))}</div>
+              </div>
+            )
+          })}
+          {d.itens === null && d.chs === null && <p className="dica">Carregando o que existe em {sec.nome}…</p>}
+          <div className="fo-acoes"><button className="primario" onClick={fechar}>Pronto</button></div>
         </div>
-      </div>}
-      <div className="campo">Importância
-        <div className="fx-seg"><button type="button" className={!urgente ? 'on' : ''} onClick={() => setUrgente(false)}>Normal</button><button type="button" className={urgente ? 'on urg' : ''} onClick={() => setUrgente(true)}>Urgente</button></div>
       </div>
-      <label className="campo">Anexo (opcional, foto ou PDF)<input type="file" accept="image/*,application/pdf" onChange={(e) => setArquivo(e.target.files?.[0] ?? null)} /></label>
-      <button className="primario largo" disabled={ocupado}><Ic d={IC.send} s={17} />{ocupado ? 'Enviando…' : 'Enviar aviso'}</button>
-      <p className="fx-nota"><Ic d={IC.info} s={15} />Fica na tela de cada pessoa ao abrir o app até ela fechar. Quem tem os alertas ligados recebe também no celular.</p>
-    </form>
+    </div>
   )
 }

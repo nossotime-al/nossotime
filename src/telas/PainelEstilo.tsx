@@ -1,3 +1,4 @@
+import { pedirSenha } from './PedirSenha'
 import { useEffect, useState } from 'react'
 import { onValue, push, remove } from 'firebase/database'
 import { no } from '../lib/firebase'
@@ -116,16 +117,16 @@ export function TopoPainel({ eu, itens, membros, online, reunioes, ir, veTudo, p
   const vai = (h: string) => tocavel(() => ir2(h))
   const Online = () => on.length ? (
     <div className="pe-online">{on.slice(0, 6).map((m) => <button key={m.id} className="pe-av" onClick={() => ir('#chat/' + m.id)}><i>{iniciais(m.nome)}</i>{primeiroNome(m.nome)}</button>)}{on.length > 6 && <button className="pe-av" onClick={() => ir('#chat')}><i>+{on.length - 6}</i>mais</button>}</div>
-  ) : <p className="dica">Ninguém online agora.</p>
+  ) : <button className="fx-vazio" onClick={() => ir('#chat')}>Ninguém online agora.<small>Toque para abrir o chat</small></button>
 
   if (estilo === 'cartao') return (
     <div className="pe pe-cartao">
-      <p className="pe-ola">{saud},<b>{papel === 'Secretário' || papel === chefeMaior() ? `${papel} ${primeiroNome(eu.nome)}` : nome}</b></p>
+      <p className="pe-ola pe-clic" onClick={() => ir2(precisa ? '#caixa/atrasados' : '#caixa/abertos')}>{saud},<b>{papel === 'Secretário' || papel === chefeMaior() ? `${papel} ${primeiroNome(eu.nome)}` : nome}</b></p>
       <div {...vai('#caixa/abertos')} className="pe-cx pe-clic">
         <div className="pe-cx-t"><span>{veTudo ? 'RITMO DA SECRETARIA' : 'MEU RITMO'} · SEMANA</span><i /></div>
         <b>{c.pct}<sup>%</sup></b>
         <p>das demandas dentro do prazo{variacao ? ` · ${variacao > 0 ? '▲' : '▼'} ${Math.abs(variacao)}% de entregas` : ''}</p>
-        <div className="pe-chips"><span {...vai('#caixa/fechados')} onClick={(e) => { e.stopPropagation(); ir2('#caixa/fechados') }}>{c.semana} entregas</span><span>{c.andamento} em andamento</span></div>
+        <div className="pe-chips"><span {...vai('#caixa/fechados')} onClick={(e) => { e.stopPropagation(); ir2('#caixa/fechados') }}>{c.semana} entregas</span><span onClick={(e) => { e.stopPropagation(); ir2('#caixa/abertos') }}>{c.andamento} em andamento</span></div>
       </div>
       <div className="pe-grade">
         <button onClick={() => ir2('#caixa/atrasados')}><i className="v">⏰</i><span><b className="verm">{c.atrasados}</b>Atrasados</span></button>
@@ -134,15 +135,15 @@ export function TopoPainel({ eu, itens, membros, online, reunioes, ir, veTudo, p
         <button onClick={() => ir2('#reunioes')}><i className="o">◷</i><span><b>{agenda.length}</b>Reuniões</span></button>
       </div>
       <div className='pe-agenda-cel'><AgoraEAgenda eu={eu} membros={membros} reunioes={reunioes} titulo={`Agenda do ${papel === chefeMaior() ? chefeMaior() : 'Secretário'}`} cartao /></div>
-      <div className="pe-sec"><h3>Equipe online</h3><a href="#chat">Chat ›</a></div><Online />
-      {lista.length > 0 && <><div className="pe-sec"><h3>Pedem sua atenção</h3><a href="#caixa/atrasados">Demandas ›</a></div>{lista.map((i) => <Prioridade key={i.id} i={i} ir={ir} agora={agora} />)}</>}
+      <div className="pe-sec pe-clic" onClick={() => ir('#chat')}><h3>Equipe online</h3><a href="#chat">Chat ›</a></div><Online />
+      {lista.length > 0 && <><div className="pe-sec pe-clic" onClick={() => ir2('#caixa/atrasados')}><h3>Pedem sua atenção</h3><a href="#caixa/atrasados">Demandas ›</a></div>{lista.map((i) => <Prioridade key={i.id} i={i} ir={ir} agora={agora} />)}</>}
     </div>
   )
 
   if (estilo === 'briefing') return (
     <div className="pe pe-brief">
       <h1 {...vai(precisa ? '#caixa/atrasados' : '#caixa/abertos')} className="pe-big pe-clic">{saud}, <b>{primeiroNome(eu.nome)}</b>.<br />{precisa ? <><em>{precisa === 1 ? '1 coisa' : `${precisa} coisas`}</em> {precisa === 1 ? 'precisa' : 'precisam'} de você agora.</> : <>Tudo em dia por aqui. <em>Bom trabalho.</em></>}</h1>
-      <p className="pe-data">{dataTxt} · {papel}</p>
+      <p className="pe-data pe-clic" onClick={() => ir2('#reunioes')}>{dataTxt} · {papel}</p>
       {convocacoes}
       {lista.map((i, k) => <Prioridade key={i.id} i={i} n={k + 1} ir={ir} agora={agora} />)}
       <div className='pe-agenda-cel'><AgoraEAgenda eu={eu} membros={membros} reunioes={reunioes} titulo={`Agenda do ${papel === chefeMaior() ? chefeMaior() : 'Secretário'}`} /></div>
@@ -159,7 +160,7 @@ export function TopoPainel({ eu, itens, membros, online, reunioes, ir, veTudo, p
   // Noite (padrão)
   return (
     <div className="pe pe-noite">
-      <p className="pe-ola">{saud}, <b>{nome}</b><small>{dataTxt}{precisa ? ` · ${precisa} ${precisa === 1 ? 'coisa pede' : 'coisas pedem'} você` : ' · tudo em dia'}</small></p>
+      <p className="pe-ola pe-clic" onClick={() => ir2(precisa ? '#caixa/atrasados' : '#caixa/abertos')}>{saud}, <b>{nome}</b><small>{dataTxt}{precisa ? ` · ${precisa} ${precisa === 1 ? 'coisa pede' : 'coisas pedem'} você` : ' · tudo em dia'}</small></p>
       <div className="pe-heroi">
         <div {...vai('#caixa/abertos')} className="pe-anel-c pe-clic"><Anel pct={c.pct} /><span><b>{c.pct}<sup>%</sup></b>no prazo</span></div>
         <div className="pe-st">
@@ -234,7 +235,7 @@ export function BlocosAdm() {
       <h2>Meus blocos do painel (ADM)</h2>
       <p className="dica">Coloque no painel de todos: câmeras das unidades, painéis e links. Use só o <b>link oficial de compartilhar ou incorporar</b> (começa com https). Nunca cole login nem senha: o Nosso Time não guarda senha de outros sistemas. Se a câmera só abre com senha, fale com o suporte para montarmos um acesso seguro.</p>
       <Mensagens />
-      {bs.map((b) => <div key={b.id} className="linha-botoes"><span style={{ flex: 1 }}>{b.tipo === 'video' ? '📹' : b.tipo === 'pagina' ? '📊' : '🔗'} <b>{b.titulo}</b> <small className="sub">· {b.quem === 'nucleo' ? 'só Núcleo' : 'todos'}</small></span><button className="mini perigo quieto" disabled={ocupado} onClick={() => void executar(() => remove(no('config', 'blocos', b.id)))}>Tirar</button></div>)}
+      {bs.map((b) => <div key={b.id} className="linha-botoes"><span style={{ flex: 1 }}>{b.tipo === 'video' ? '📹' : b.tipo === 'pagina' ? '📊' : '🔗'} <b>{b.titulo}</b> <small className="sub">· {b.quem === 'nucleo' ? 'só Núcleo' : 'todos'}</small></span><button className="mini perigo quieto" disabled={ocupado} onClick={() => void pedirSenha(`Tirar "${b.titulo}" do painel de todos.`).then((ok) => { if (ok) void executar(() => remove(no('config', 'blocos', b.id))) })}>Tirar</button></div>)}
       <input placeholder="Nome do bloco (ex.: Câmeras · UBS Jacintinho)" value={titulo} onChange={(e) => setTitulo(e.target.value)} />
       <input placeholder="Link https de compartilhar ou incorporar" value={url} onChange={(e) => setUrl(e.target.value)} style={{ marginTop: 8 }} />
       <div className="linha-botoes">

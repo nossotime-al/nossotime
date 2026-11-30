@@ -1,3 +1,4 @@
+import { pedirSenha } from './PedirSenha'
 import { useEffect, useState } from 'react'
 import { set } from 'firebase/database'
 import {
@@ -100,7 +101,7 @@ export function Adm({ eu, logoAtual }: { eu: Membro; logoAtual: string }) {
               {eu.dono && m.id !== eu.id && <button className="mini" disabled={ocupado} onClick={() => void executar(async () => { await mudarMembro(m.id, { adm: !m.adm }); await carregar() })}>{m.adm ? 'Tirar ADM' : 'Nomear ADM'}</button>}
               {eu.dono && <button className={'mini' + (gab[m.id] ? ' on' : '')} disabled={ocupado} title={`Gabinete do ${chefeMaior()}: vê todas as secretarias`} onClick={() => void executar(async () => { await marcarGabinete(m.id, !gab[m.id]); if (m.tipo === 'secretario') await mudarMembro(m.id, { prefeito: !gab[m.id] }); setGab((g) => ({ ...g, [m.id]: !g[m.id] })) })}>🏛️ {gab[m.id] ? 'Tirar do Gabinete' : `Gabinete do ${chefeMaior()}`}</button>}
               {emails[m.id] && <button className="mini" disabled={ocupado} onClick={() => void executar(async () => { await redefinirSenha(emails[m.id]); setAviso(`Link de nova senha enviado para ${emails[m.id]}.`) })}>🔑 Redefinir senha</button>}
-              {m.id !== eu.id && !m.dono && <button className={'mini' + (m.ativo ? ' perigo' : '')} disabled={ocupado} onClick={() => { if (!m.ativo || confirm(`Desativar o acesso de ${m.nome}?`)) void executar(async () => { await mudarMembro(m.id, { ativo: !m.ativo }); await carregar() }) }}>{m.ativo ? 'Desativar' : 'Reativar'}</button>}
+              {m.id !== eu.id && !m.dono && <button className={'mini' + (m.ativo ? ' perigo' : '')} disabled={ocupado} onClick={() => void (m.ativo ? pedirSenha(`Desativar o acesso de ${m.nome}.`) : Promise.resolve(true)).then((ok) => { if (ok) void executar(async () => { await mudarMembro(m.id, { ativo: !m.ativo }); await carregar() }) })}>{m.ativo ? 'Desativar' : 'Reativar'}</button>}
             </div>}
           </div>
         ))}
@@ -121,8 +122,8 @@ export function Adm({ eu, logoAtual }: { eu: Membro; logoAtual: string }) {
           <div key={x.id} className="pessoa-linha">
             <span>{x.tipo === 'item' ? '📋' : '📅'} <b>{x.titulo}</b><small>Excluído por {x.excluido_nome || '—'} · {quando(x.excluido_em)}</small></span>
             <div className="linha-botoes">
-              <button className="mini" disabled={ocupado} onClick={() => void executar(async () => { await restaurar(x); setAviso('Restaurado.') })}>↩️ Restaurar</button>
-              {eu.dono && <button className="mini perigo" disabled={ocupado} onClick={() => { if (confirm('Apagar de vez? Não dá para desfazer.')) void executar(() => apagarDeVez(x)) }}>Apagar de vez</button>}
+              <button className="mini" disabled={ocupado} onClick={() => void pedirSenha(`Restaurar "${x.titulo}" da lixeira.`).then((ok) => { if (ok) void executar(async () => { await restaurar(x); setAviso('Restaurado.') }) })}>↩️ Restaurar</button>
+              {eu.dono && <button className="mini perigo" disabled={ocupado} onClick={() => void pedirSenha(`Apagar "${x.titulo}" de vez. Não dá para desfazer.`).then((ok) => { if (ok) void executar(() => apagarDeVez(x)) })}>Apagar de vez</button>}
             </div>
           </div>
         ))}

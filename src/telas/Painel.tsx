@@ -11,8 +11,9 @@ import { modeloAtual } from './Ajustes'
 import { BotaoRelatorio, relatorioItens, relatorioReunioes } from './Relatorio'
 import { definirNumeros } from './Atualizar'
 import { doChefe, ehNucleo, numeros } from '../lib/modelo'
+import { MesaEditavel, type Peca } from './MesaEditavel'
 
-type P = { eu: Membro; itens: Item[]; membros: Membro[]; online: Set<string>; reunioes: Reuniao[]; ir: (h: string) => void; premium?: boolean; veTudo: boolean }
+type P = { eu: Membro; itens: Item[]; membros: Membro[]; online: Set<string>; reunioes: Reuniao[]; ir: (h: string) => void; premium?: boolean; veTudo: boolean; nomeOrg?: string; /** vê todas as secretarias (Prefeito, Governador, Gabinete, dono) */ todas?: boolean }
 
 /** Ordem fixa: urgente primeiro, depois atrasado, depois prazo mais perto. */
 export const ordenar = (a: Item, b: Item) =>
@@ -59,7 +60,12 @@ function Radar({ eu, itens, ir }: { eu: Membro; itens: Item[]; ir: (h: string) =
   const [aberto, setAberto] = useState('')
   const [texto, setTexto] = useState('')
   const { ocupado, executar, Mensagens } = useAcao()
-  if (!atr.length) return null
+  if (!atr.length) return (
+    <section className="bloco radar">
+      <h2>🎯 Radar do {tituloChefe(eu)} · atrasados</h2>
+      <button className="fx-vazio" onClick={() => abrirFolha({ tipo: 'lista', titulo: 'Atrasados', linhas: [], vazio: 'Nada atrasado. Tudo em dia!', atalho: { t: 'Ver em Demandas', ir: '#caixa/atrasados' } })}>Nada atrasado agora.<small>Toque para abrir</small></button>
+    </section>
+  )
   return (
     <section className="bloco radar">
       <h2>🎯 Radar do {tituloChefe(eu)} · atrasados</h2>
@@ -116,7 +122,7 @@ function ReuniaoAgora({ eu, reunioes, ir }: { eu: Membro; reunioes: Reuniao[]; i
   )
 }
 
-export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTudo }: P) {
+export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTudo, nomeOrg, todas }: P) {
   const agora = Date.now()
   const estilo = premium ? null : estiloDoModelo(modeloAtual())
   const abertos = itens.filter((i) => !fechado(i))
@@ -174,7 +180,7 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
   const lista = (
     <section className="bloco mesa-lista">
       <h2>{chefe ? (estilo && fila.length < meusAbertos.length ? 'Outros comandos e monitoramentos' : 'Meus comandos e monitoramentos') : estilo && fila.length < abertos.length ? 'Outros comandos e chamados' : 'Comandos e Chamados'} <small>{fila.length}</small></h2>
-      {!fila.length && <p className="dica">{chefe ? 'Nenhum comando seu em aberto. Toque em ＋ Comando para criar.' : 'Nada em aberto. Toque no botão do meio para criar.'}</p>}
+      {!fila.length && <button className="fx-vazio" onClick={() => ir('#novo')}>{chefe ? 'Nenhum comando seu em aberto.' : 'Nada em aberto.'}<small>Toque para criar</small></button>}
       <div className="mesa-rola">{fila.slice(0, premium ? 50 : 30).map((i) => <CartaoItem key={i.id} i={i} abrir={() => (premium ? ir('#item/' + i.id) : abrirFolha({ tipo: 'item', item: i }))} />)}</div>
       {!premium && <div className="mesa-pe">{(chefe ? meusAbertos : abertos).length > (estilo ? 4 : 12) && <button className="quieto" onClick={() => ir('#caixa/abertos')}>Ver todos ({(chefe ? meusAbertos : abertos).length})</button>}{relatorio}</div>}
     </section>
@@ -182,7 +188,7 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
   const equipe = chefe && (
     <section className="bloco mesa-lista mesa-equipe">
       <h2>🛠️ Chamados da equipe <small>{daEquipe.length}{daEquipe.some((i) => atrasado(i, agora)) ? ` · ${daEquipe.filter((i) => atrasado(i, agora)).length} atrasados` : ''}</small></h2>
-      {!daEquipe.length && <p className="dica">Nenhum chamado da equipe em aberto.</p>}
+      {!daEquipe.length && <button className="fx-vazio" onClick={() => abrirFolha({ tipo: 'lista', titulo: 'Chamados da equipe', linhas: [], vazio: 'Nenhum chamado da equipe em aberto.', atalho: { t: 'Ver em Demandas', ir: '#caixa/abertos' } })}>Nenhum chamado da equipe em aberto.<small>Toque para abrir</small></button>}
       <div className="mesa-rola">{daEquipe.slice(0, premium ? 50 : 30).map((i) => <CartaoItem key={i.id} i={i} abrir={() => (premium ? ir('#item/' + i.id) : abrirFolha({ tipo: 'item', item: i }))} />)}</div>
       {daEquipe.length > (estilo ? 4 : 12) && <div className="mesa-pe"><button className="quieto" onClick={() => ir('#caixa/abertos')}>Ver todos ({daEquipe.length})</button></div>}
     </section>
@@ -191,7 +197,7 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
     {estilo && <div className="pe-agenda-pc"><AgoraEAgenda eu={eu} membros={membros} reunioes={reunioes} titulo={`Agenda do ${tituloChefe(eu)}`} cartao={estilo === 'cartao'} /></div>}
     {!estilo && <section className="bloco">
       <h2>Online</h2>
-      <div className="online">{on.length ? on.map((m) => <button key={m.id} className="sem-estilo" onClick={() => ir('#chat/' + m.id)}><Avatar nome={m.nome} on /></button>) : <span className="dica">Ninguém online agora.</span>}</div>
+      <div className="online">{on.length ? on.map((m) => <button key={m.id} className="sem-estilo" onClick={() => ir('#chat/' + m.id)}><Avatar nome={m.nome} on /></button>) : <button className="fx-vazio" onClick={() => ir('#chat')}>Ninguém online agora.<small>Toque para abrir o chat</small></button>}</div>
     </section>}
     {ativas.length > 0 && !estilo && (
       <section className="bloco">
@@ -231,19 +237,24 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
       <div className="colunas"><div>{veTudo && <Radar eu={eu} itens={itensChefe} ir={ir} />}{operacao}{lista}{equipe}</div><div>{lado}</div></div>
     </div>
   )
-  /* "Mesa": no celular é uma coluna só; no computador vira 3 colunas que cabem na tela, sem rolar a página. */
+  /* "Mesa": no celular é uma coluna só; no computador vira 3 colunas que cabem na tela, sem rolar a página.
+     Cada bloco pode ser arrastado, maximizado ou tirado (com senha); "＋ Adicionar" põe qualquer dado (30/11). */
+  const T = tituloChefe(eu)
+  const pecas: Peca[] = [
+    { id: 'topo', titulo: estilo ? 'Resumo do dia' : 'Números', col: 'resumo', fixa: true, no: <>{topo}{kpis}</> },
+    ...(veTudo && !estilo ? [{ id: 'radar', titulo: `Radar do ${T}`, col: 'resumo' as const, no: <Radar eu={eu} itens={itensChefe} ir={ir} /> }] : []),
+    { id: 'pedidos', titulo: 'Pedidos de outras secretarias', col: 'resumo', no: <PedidosExternos eu={eu} ir={ir} /> },
+    ...(!estilo && pendentes.length ? [{ id: 'convocacoes', titulo: 'Convites de reunião', col: 'resumo' as const, no: <>{pendentes.map((r) => <CartaoReuniao key={r.id} r={r} eu={eu} ir={ir} />)}</> }] : []),
+    { id: 'lista', titulo: chefe ? 'Meus comandos e monitoramentos' : 'Comandos e Chamados', col: 'meio', no: lista },
+    ...(equipe ? [{ id: 'equipe', titulo: 'Chamados da equipe', col: 'meio' as const, no: equipe }] : []),
+    { id: 'lado', titulo: estilo ? `Agenda do ${T}` : 'Online e reuniões', col: 'lado', no: lado },
+    ...(veTudo ? [{ id: 'operacao', titulo: 'Time Operação · Chamados', col: 'lado' as const, no: <TimeOperacao /> }, { id: 'inspecao', titulo: 'Time Operação · Inspeção', col: 'lado' as const, no: <InspecaoResumo /> }] : []),
+    { id: 'blocos', titulo: 'Meus blocos', col: 'lado', no: <MeusBlocos eu={eu} /> },
+  ]
   return (
-    <div className={'mesa' + (estilo ? ' mesa-' + estilo : ' mesa-classico') + (minhasReunioesAgora(eu, reunioes).length ? ' com-agora' : '')}>
-      <ReuniaoAgora eu={eu} reunioes={reunioes} ir={ir} />
-      <div className="mesa-col mesa-resumo">
-        {topo}{kpis}
-        {veTudo && !estilo && <Radar eu={eu} itens={itensChefe} ir={ir} />}
-        <PedidosExternos eu={eu} ir={ir} />
-        {!estilo && pendentes.map((r) => <CartaoReuniao key={r.id} r={r} eu={eu} ir={ir} />)}
-      </div>
-      <div className={'mesa-col mesa-meio' + (equipe ? ' com-equipe' : '')}>{lista}{equipe}</div>
-      <div className="mesa-col mesa-lado">{lado}{operacao}<MeusBlocos eu={eu} /></div>
-      <FolhaDetalhe eu={eu} membros={membros} ir={ir} />
-    </div>
+    <MesaEditavel pecas={pecas} todas={Boolean(todas)} nomeOrg={nomeOrg ?? ''} colClasse={{ meio: equipe ? 'com-equipe' : '' }}
+      classe={'mesa' + (estilo ? ' mesa-' + estilo : ' mesa-classico') + (minhasReunioesAgora(eu, reunioes).length ? ' com-agora' : '')}
+      antes={<ReuniaoAgora eu={eu} reunioes={reunioes} ir={ir} />}
+      depois={<FolhaDetalhe eu={eu} membros={membros} ir={ir} />} />
   )
 }

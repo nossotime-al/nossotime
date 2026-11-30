@@ -1,3 +1,4 @@
+import { pedirSenha } from './PedirSenha'
 /*
  * Comando aberto + lista "Meus comandos abertos" nas Demandas (Modelo A · Lista institucional, escolhido em 29/11).
  * O chefe não recebe demandas aqui, só cria: por isso só existem Abertos e Resolvidos.
@@ -96,7 +97,7 @@ export function MeusAbertos({ eu, lista }: { eu: Membro; lista: Aberto[] }) {
             {a.descricao ? <p>{a.descricao}</p> : <p className="ab-sem">Sem descrição.</p>}
             <Anexos lista={a.anexos} />
             <small>Criado em {new Date(a.criado_em).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' })}{a.resolvido_em ? ` · resolvido em ${new Date(a.resolvido_em).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' })}` : ''}</small>
-            <button type="button" className="mini quieto" disabled={ocupado} onClick={() => { if (confirm('Apagar este comando aberto?')) void executar(() => apagarAberto(eu.id, a.id)) }}>Apagar</button>
+            <button type="button" className="mini quieto" disabled={ocupado} onClick={() => void pedirSenha(`Apagar o comando aberto "${a.titulo}".`).then((ok) => { if (ok) void executar(() => apagarAberto(eu.id, a.id)) })}>Apagar</button>
           </div>
         )}
       </div>
