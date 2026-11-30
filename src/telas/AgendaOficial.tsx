@@ -2,7 +2,7 @@ import { pedirSenha } from './PedirSenha'
 import { useEffect, useState } from 'react'
 import { onValue, push, remove, set } from 'firebase/database'
 import { limpo, no } from '../lib/firebase'
-import { chefeMaior, doCampo, ehNucleo, paraCampo, quando, tituloChefe, type Membro } from '../lib/modelo'
+import { chefeMaior, doCampo, ehNucleo, paraCampo, tituloChefe, type Membro } from '../lib/modelo'
 import { useAcao } from '../ui'
 
 /*

@@ -1,17 +1,16 @@
 import { pedirSenha } from './PedirSenha'
 import { useEffect, useState } from 'react'
-import { set } from 'firebase/database'
 import {
   apagarConvite, carregarContatos, carregarConvites, carregarMembros, carregarSetores, conviteValido, criarConvite, criarSetor, mudarMembro, redefinirSenha, revogarConvite,
 } from '../lib/acesso'
-import { db, INST, noInst, ORG } from '../lib/firebase'
+import { db, INST, ORG } from '../lib/firebase'
 import { apagarDeVez, escutarLixeira, escutarOrgGabinete, marcarGabinete, restaurar, type NaLixeira } from '../lib/dados'
 import { get, ref } from 'firebase/database'
 import { ACESSOS_OP, chefeMaior, assinatura, MODULOS_OP, nomeModulosOp, type ModulosOp, nomeTipo, quando, PERFIS_GABINETE, PERFIS_SECRETARIA, type Convite, type Membro, type Setor, type Tipo } from '../lib/modelo'
 import { Titulo, useAcao } from '../ui'
 
 /** ADM: convites de uso único, pessoas, setores. Ninguém vê senha: só "Redefinir senha" pelo Firebase. */
-export function Adm({ eu, logoAtual }: { eu: Membro; logoAtual: string }) {
+export function Adm({ eu }: { eu: Membro }) {
   const [membros, setMembros] = useState<Membro[]>([])
   const [membroAberto, setMembroAberto] = useState('')
   const [emails, setEmails] = useState<Record<string, string>>({})
@@ -30,7 +29,6 @@ export function Adm({ eu, logoAtual }: { eu: Membro; logoAtual: string }) {
   const [nome, setNome] = useState('')
   const [link, setLink] = useState('')
   const [novoSetor, setNovoSetor] = useState('')
-  const [logo, setLogo] = useState(logoAtual)
   const { ocupado, executar, setAviso, Mensagens } = useAcao()
   const [lixeira, setLixeira] = useState<NaLixeira[]>([])
   const [gab, setGab] = useState<Record<string, boolean>>({})

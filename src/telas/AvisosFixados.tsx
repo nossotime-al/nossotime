@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { INST } from '../lib/firebase'
 import {
-  carregarEnviados, enviarFixado, fecharFixado, lerModeloAviso, pendentesPara, retirarFixado,
+  carregarEnviados, enviarFixado, fecharFixado, pendentesPara, retirarFixado,
   type Enviado, type Fixado, type ModeloAviso,
 } from '../lib/fixados'
 import { nomeGoverno, type Membro } from '../lib/modelo'
