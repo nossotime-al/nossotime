@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { aceitarConvite, ativarDono, carregarSetores, conviteValido, criarContaDoDono, ehDono, entrar, lerConvite, redefinirSenha, reenviarConfirmacao, sair } from '../lib/acesso'
 import { DONO, problemaDaSenha } from '../lib/firebase'
-import { TIPOS, nomeTipo, type Convite, type Setor, type Tipo } from '../lib/modelo'
+import { TIPOS, chefeMaior, ehGabinetePrefeito, nomeTipo, type Convite, type Setor, type Tipo } from '../lib/modelo'
 import { useAcao } from '../ui'
 import { TelaCodigo } from './DuasEtapas'
 import { celularDoLogin, confirmarLogin, mandarCodigoLogin } from '../lib/duasEtapas'
@@ -51,7 +51,9 @@ function TelaConvite({ aoMudar }: { aoMudar: () => void }) {
       <button onClick={() => { limparEndereco(); location.reload() }}>Ir para a entrada</button>
     </section>
   )
-  const setorFixo = c!.setor_id ? setores.find((s) => s.id === c!.setor_id)?.nome ?? c!.setor_id : ''
+  // perfis fixos: Prefeito, Vice e Gabinete ficam no setor "Gabinete do Prefeito"; o Secretário, no "Gabinete". Só o Servidor escolhe setor.
+  const setorFixo = c!.setor_id ? setores.find((s) => s.id === c!.setor_id)?.nome ?? c!.setor_id
+    : ehGabinetePrefeito(c!.tipo) ? `Gabinete do ${chefeMaior()}` : c!.tipo === 'secretario' ? 'Gabinete' : ''
   return (
     <section className="cartao entrada"><Marca />
       <h2>Criar seu acesso</h2>

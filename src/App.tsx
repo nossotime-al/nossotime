@@ -3,9 +3,9 @@ import { onAuthStateChanged, type User } from 'firebase/auth'
 import { onValue, ref } from 'firebase/database'
 import { auth, db, INST, no, noInst, ORG, usarOrgao } from './lib/firebase'
 import { ehDono, escolherOrgao, linkTimeOperacao, meusOrgaos, type OrgaoNT } from './lib/acesso'
-import { escutarAvisos, escutarConversas, escutarSecretarias, escutarSouGabinete, escutarItens, escutarMembros, escutarOnline, escutarReunioes, limparAvisosAntigos, marcarPresenca, type Aviso } from './lib/dados'
+import { escutarAvisos, escutarConversas, escutarSecretarias, garantirGabinete, escutarSouGabinete, escutarItens, escutarMembros, escutarOnline, escutarReunioes, limparAvisosAntigos, marcarPresenca, type Aviso } from './lib/dados'
 import { alertar, ativos, suportado, ativarAlertas, vibrar } from './lib/alertas'
-import { assinatura, cartao, definirEsfera, nomeGoverno, ehNucleo, tituloChefe, type Item, type Membro, type Reuniao } from './lib/modelo'
+import { assinatura, cartao, definirEsfera, nomeGoverno, ehChefe, ehGabinetePrefeito, ehNucleo, tituloChefe, type Item, type Membro, type Reuniao } from './lib/modelo'
 import { RelatorioSemanal, relatorioItens } from './telas/Relatorio'
 import { Complementos } from './telas/Complementos'
 import { Entrada } from './telas/Entrada'
@@ -78,15 +78,20 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   const [menuAberto, setMenuAberto] = useState(false)
   const [chatsNovos, setChatsNovos] = useState(0)
   useEffect(() => escutarConversas(eu.id, (c) => setChatsNovos(c.filter((x) => !x.lida).length)), [eu.id])
-  const veTudo = eu.tipo === 'secretario' || Boolean(eu.dono)
+  // Prefeito e Vice veem tudo do Gabinete do Prefeito; o Secretário, tudo da secretaria dele
+  const veTudo = ehChefe(eu.tipo) || Boolean(eu.dono)
+  const doGabinete = ehGabinetePrefeito(eu.tipo)
   const adm = Boolean(eu.adm || eu.dono)
   // Modo Prefeitura: o Gabinete da prefeitura (marcado pelo dono) vê todas as secretarias
-  const [gabinete, setGabinete] = useState(false)
+  const [marcadoGab, setGabinete] = useState(false)
+  // Prefeito, Vice e Gabinete do Prefeito veem todas as secretarias (perfis fixos, regra do dono 30/11)
+  const gabinete = marcadoGab || doGabinete
+  useEffect(() => { void garantirGabinete(eu) }, [eu.id, eu.tipo])
   const [secs, setSecs] = useState<{ org: string; nome: string }[]>([])
   const nSecs = secs.length
   useEffect(() => escutarSouGabinete(eu.id, setGabinete), [eu.id])
   useEffect(() => escutarSecretarias(setSecs), [])
-  const modoPrefeitura = nSecs > 1 && (gabinete || Boolean(eu.dono) || orgaos.filter((o) => o.inst === INST).length > 1)
+  const modoPrefeitura = (doGabinete && nSecs > 0) || nSecs > 1 && (gabinete || Boolean(eu.dono) || orgaos.filter((o) => o.inst === INST).length > 1)
 
   useEffect(() => escutarItens(eu.id, veTudo, setItens), [eu.id, veTudo])
   useEffect(() => escutarMembros(setMembros), [])
@@ -137,7 +142,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   else if (rota === 'item') tela = <ItemTela key={arg} item={itens.find((i) => i.id === arg)} eu={eu} membros={membros} online={online} veTudo={veTudo} adm={adm} ir={ir} />
   else if (rota === 'reunioes') tela = <Reunioes eu={eu} reunioes={reunioes} membros={membrosAtivos} online={online} ir={ir} />
   else if (rota === 'reuniao') tela = <ReuniaoTela key={arg} r={reunioes.find((r) => r.id === arg)} eu={eu} membros={membrosAtivos} online={online} adm={adm} ir={ir} />
-  else if (rota === 'chat') tela = <Chat eu={eu} membros={membrosAtivos} online={online} com={arg ?? ''} ir={ir} />
+  else if (rota === 'chat') tela = <Chat eu={eu} membros={membrosAtivos} online={online} com={arg ?? ''} ir={ir} gabinete={doGabinete} secretarias={secs} />
   else if (rota === 'adm' && adm) tela = <Adm eu={eu} logoAtual={logo} />
   else if (rota === 'complementos' && adm) tela = <Complementos ir={ir} />
   else if (rota === 'ajustes') tela = <Ajustes eu={eu} />
