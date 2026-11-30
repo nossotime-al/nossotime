@@ -1,14 +1,33 @@
 /* Tipos e regras fixas do Nosso Time (Manual v17.2). Tudo determinístico, sem IA. */
 
-export type Tipo = 'secretario' | 'gabinete' | 'assessoria' | 'setor'
+/*
+ * Perfis (regra do dono, 30/11/2026):
+ *  - Gabinete do Prefeito (órgão fixo de toda prefeitura): Prefeito, Vice-prefeito e Gabinete do Prefeito.
+ *    No modelo Governo: Governador, Vice-governador e Gabinete do Governador.
+ *  - Secretarias: Secretário e Servidor ('setor' no banco; aparece como "Servidor").
+ *  'gabinete' e 'assessoria' continuam valendo para quem já entrou antes, mas não são mais oferecidos.
+ */
+export type Tipo = 'secretario' | 'gabinete' | 'assessoria' | 'setor' | 'prefeito' | 'vice_prefeito' | 'gabinete_prefeito'
 export const TIPOS: { t: Tipo; nome: string }[] = [
   { t: 'secretario', nome: 'Secretário(a)' },
   { t: 'gabinete', nome: 'Equipe de Gabinete' },
   { t: 'assessoria', nome: 'Assessoria' },
-  { t: 'setor', nome: 'Setor' },
+  { t: 'setor', nome: 'Servidor(a)' },
 ]
-export const nomeTipo = (t: Tipo) => TIPOS.find((x) => x.t === t)?.nome ?? t
-export const ehNucleo = (t?: Tipo) => t === 'secretario' || t === 'gabinete' || t === 'assessoria'
+/** Perfis fixos do Gabinete do Prefeito e das secretarias. */
+export const PERFIS_GABINETE: Tipo[] = ['prefeito', 'vice_prefeito', 'gabinete_prefeito']
+export const PERFIS_SECRETARIA: Tipo[] = ['secretario', 'setor']
+export const ehGabinetePrefeito = (t?: Tipo) => t === 'prefeito' || t === 'vice_prefeito' || t === 'gabinete_prefeito'
+export const nomeTipo = (t: Tipo) => {
+  const c = chefeMaior()
+  if (t === 'prefeito') return c
+  if (t === 'vice_prefeito') return `Vice-${c.toLowerCase()}`
+  if (t === 'gabinete_prefeito') return `Gabinete do ${c}`
+  return TIPOS.find((x) => x.t === t)?.nome ?? t
+}
+export const ehNucleo = (t?: Tipo) => t === 'secretario' || t === 'gabinete' || t === 'assessoria' || ehGabinetePrefeito(t)
+/** Chefe que vê tudo do próprio órgão: Secretário, Prefeito e Vice. */
+export const ehChefe = (t?: Tipo) => t === 'secretario' || t === 'prefeito' || t === 'vice_prefeito'
 
 export type Membro = {
   id: string; nome: string; tipo: Tipo; setor_id?: string; setor_nome?: string
@@ -27,6 +46,7 @@ export const nomeGoverno = () => (ESTADO ? 'Governo' : 'Prefeitura')
 
 export function assinatura(m: Pick<Membro, 'nome' | 'tipo' | 'setor_nome'> & { prefeito?: boolean }): string {
   const p = (m.nome || '').trim().split(/\s+/)[0] || m.nome
+  if (ehGabinetePrefeito(m.tipo)) return `${nomeTipo(m.tipo)} - ${p}`
   if (m.prefeito) { const c = chefeMaior(); return m.tipo === 'secretario' ? `${c} - ${p}` : m.tipo === 'assessoria' ? `Gabinete do ${c} - ${p} - Assessor` : `Gabinete do ${c} - ${p}` }
   if (m.tipo === 'secretario') return `Secretário - ${p}`
   if (m.tipo === 'assessoria') return `Secretário - ${p} - Assessor`
@@ -187,4 +207,4 @@ export function numeros(itens: Item[], agora = Date.now()) {
 }
 
 /** Título do chefe: "Prefeito" no Modo Prefeitura, senão "Secretário". */
-export const tituloChefe = (m?: { prefeito?: boolean }) => (m?.prefeito ? chefeMaior() : 'Secretário')
+export const tituloChefe = (m?: { prefeito?: boolean; tipo?: Tipo }) => (m?.tipo === 'vice_prefeito' ? nomeTipo('vice_prefeito') : m?.prefeito || ehGabinetePrefeito(m?.tipo) ? chefeMaior() : 'Secretário')

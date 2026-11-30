@@ -4,10 +4,10 @@ import { set } from 'firebase/database'
 import {
   apagarConvite, carregarContatos, carregarConvites, carregarMembros, carregarSetores, conviteValido, criarConvite, criarSetor, mudarMembro, redefinirSenha, revogarConvite,
 } from '../lib/acesso'
-import { db, INST, noInst } from '../lib/firebase'
-import { apagarDeVez, escutarLixeira, marcarGabinete, restaurar, type NaLixeira } from '../lib/dados'
+import { db, INST, noInst, ORG } from '../lib/firebase'
+import { apagarDeVez, escutarLixeira, escutarOrgGabinete, marcarGabinete, restaurar, type NaLixeira } from '../lib/dados'
 import { get, ref } from 'firebase/database'
-import { ACESSOS_OP, chefeMaior, assinatura, MODULOS_OP, nomeModulosOp, type ModulosOp, nomeTipo, quando, TIPOS, type Convite, type Membro, type Setor, type Tipo } from '../lib/modelo'
+import { ACESSOS_OP, chefeMaior, assinatura, MODULOS_OP, nomeModulosOp, type ModulosOp, nomeTipo, quando, PERFIS_GABINETE, PERFIS_SECRETARIA, type Convite, type Membro, type Setor, type Tipo } from '../lib/modelo'
 import { Titulo, useAcao } from '../ui'
 
 /** ADM: convites de uso único, pessoas, setores. Ninguém vê senha: só "Redefinir senha" pelo Firebase. */
@@ -18,6 +18,12 @@ export function Adm({ eu, logoAtual }: { eu: Membro; logoAtual: string }) {
   const [convites, setConvites] = useState<Convite[]>([])
   const [setores, setSetores] = useState<Setor[]>([])
   const [tipo, setTipo] = useState<Tipo>('setor')
+  // perfis fixos (regra do dono 30/11): Gabinete do Prefeito = Prefeito, Vice e Gabinete; secretarias = Secretário e Servidor
+  const [orgGab, setOrgGab] = useState('')
+  useEffect(() => escutarOrgGabinete(setOrgGab), [])
+  const perfis = orgGab && orgGab === ORG ? PERFIS_GABINETE : PERFIS_SECRETARIA
+  useEffect(() => { if (!perfis.includes(tipo)) setTipo(perfis[perfis.length - 1]) }, [perfis.join()])
+  const opcoesPerfil = (atual?: Tipo) => [...perfis, ...(atual && !perfis.includes(atual) ? [atual] : [])].map((t) => <option key={t} value={t}>{nomeTipo(t)}</option>)
   const [setorConv, setSetorConv] = useState('')
   const [horas, setHoras] = useState<48 | 72>(48)
   const [op, setOp] = useState<ModulosOp>({})
@@ -49,7 +55,7 @@ export function Adm({ eu, logoAtual }: { eu: Membro; logoAtual: string }) {
       <section className="bloco">
         <h2>➕ Novo convite</h2>
         <label className="campo">Nome da pessoa (opcional)<input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Já aparece preenchido no cadastro" /></label>
-        <label className="campo">Função<select value={tipo} onChange={(e) => setTipo(e.target.value as Tipo)}>{TIPOS.map((t) => <option key={t.t} value={t.t}>{t.nome}</option>)}</select></label>
+        <label className="campo">Função<select value={tipo} onChange={(e) => setTipo(e.target.value as Tipo)}>{opcoesPerfil()}</select></label>
         <label className="campo">Setor<select value={setorConv} onChange={(e) => setSetorConv(e.target.value)}>
           <option value="">A pessoa escolhe ou cria no cadastro</option>{setores.map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}</select></label>
         <p className="rot">Terá acesso ao Time Operação? (marque o que a pessoa vai usar, pode ser mais de um)</p>
@@ -89,7 +95,7 @@ export function Adm({ eu, logoAtual }: { eu: Membro; logoAtual: string }) {
             <button className="link pessoa-topo" aria-expanded={membroAberto === m.id} onClick={() => setMembroAberto(membroAberto === m.id ? '' : m.id)}><span><strong>{m.nome}</strong>{m.id === eu.id && ' (você)'}{m.dono && ' 👑'}{m.adm && !m.dono && ' · ADM'}<small>{assinatura(m)} · {emails[m.id] ?? ''}{m.ativo ? '' : ' · desativado'}</small></span><b className="seta">{membroAberto === m.id ? '▴' : '⚙️'}</b></button>
             {membroAberto === m.id && <div className="linha-botoes">
               <select aria-label="Função" value={m.tipo} disabled={ocupado || (m.id === eu.id && !eu.dono)} onChange={(e) => void executar(async () => { await mudarMembro(m.id, { tipo: e.target.value as Tipo }); await carregar() })}>
-                {TIPOS.map((t) => <option key={t.t} value={t.t}>{t.nome}</option>)}</select>
+                {opcoesPerfil(m.tipo)}</select>
               <select aria-label="Setor" value={m.setor_id ?? ''} disabled={ocupado || (m.id === eu.id && !eu.dono)} onChange={(e) => void executar(async () => { const s = setores.find((x) => x.id === e.target.value); await mudarMembro(m.id, { setor_id: s?.id, setor_nome: s?.nome }); await carregar() })}>
                 <option value="">Sem setor</option>{setores.map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}</select>
               {eu.dono && m.id !== eu.id && <button className="mini" disabled={ocupado} onClick={() => void executar(async () => { await mudarMembro(m.id, { adm: !m.adm }); await carregar() })}>{m.adm ? 'Tirar ADM' : 'Nomear ADM'}</button>}
