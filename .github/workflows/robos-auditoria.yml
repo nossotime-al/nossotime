@@ -35,6 +35,7 @@ jobs:
   riscos:
     name: Robô de riscos (apagar dados sem revisão)
     runs-on: ubuntu-latest
+    continue-on-error: ${{ github.event_name == 'schedule' }}
     steps:
       - uses: actions/checkout@v4
         with:
