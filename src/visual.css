@@ -263,3 +263,5 @@ html body .menu-painel .menu-quem, html body .menu-painel .menu-quem b { color:#
 html body .menu-painel .menu-quem { border-bottom-color:#2a4170 }
 html body .topo-acoes .btn, html body .topo-acoes button { background:#16294f; color:#f2f6fc; border-color:#2c4475; opacity:1 }
 :root[data-modelo="5"] .topo-acoes .btn, :root[data-modelo="5"] .topo-acoes button, :root[data-modelo="6"] .topo-acoes .btn, :root[data-modelo="6"] .topo-acoes button { background:#0b2a5b; color:#fff; border-color:#0b2a5b }
+/* Botão Início no topo (30/11): pequeno, ícone de casa + "Início" */
+html body .topo-acoes .btn-inicio { display:inline-flex; align-items:center; gap:5px; padding:6px 10px; font-size:13px; font-weight:650; text-decoration:none; min-height:36px }
