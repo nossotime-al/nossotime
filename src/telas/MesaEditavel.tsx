@@ -23,8 +23,10 @@ const MAX = 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'
 const MIN = 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5'
 const ALCA = 'M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01'
 
-export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, colClasse }: {
+export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, colClasse, executivo = false }: {
   pecas: Peca[]; classe: string; antes?: ReactNode; depois?: ReactNode; todas: boolean; nomeOrg: string; colClasse?: Partial<Record<Col, string>>
+  /** Prefeito, vice, gabinete do prefeito e secretário seguram o bloco para arrastar */
+  executivo?: boolean
 }) {
   const cfg = useMeuPainel()
   const [editando, setEditando] = useState(false)
@@ -67,6 +69,10 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
 
   // arrastar pela alça (pointer events: dedo, caneta e mouse)
   const arrRef = useRef(arr); arrRef.current = arr
+  // segurar o bloco (sem nada visível novo): depois de ~0,45 s arrasta; sem mover, é toque normal
+  const pressRef = useRef<{ id: string; x: number; y: number; t: number } | null>(null)
+  const arrastouRef = useRef(false)
+  const soltarPress = () => { if (pressRef.current) clearTimeout(pressRef.current.t); pressRef.current = null }
   useEffect(() => {
     if (!arr) return
     const alvoEm = (x: number, y: number) => {
@@ -126,7 +132,15 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
             const p = porId.get(id)!; const k = pos++
             return (
               <div key={id} className={'peca' + (arr?.id === id ? ' pega' : '') + (arr?.alvo === id && arr.id !== id ? ' alvo' : '')} data-peca={id}
-                onClick={(e) => { if (editando) return; const h = (e.target as HTMLElement).closest('h2'); if (h && !(e.target as HTMLElement).closest('button,a,[role=button]')) maximizar(id) }}>
+                onPointerDown={(e) => {
+                  if (!executivo || editando || (e.target as HTMLElement).closest('button,a,input,select,textarea,[role=button]')) return
+                  soltarPress()
+                  const t = window.setTimeout(() => { arrastouRef.current = true; pressRef.current = null; setArr({ id }) }, 450)
+                  pressRef.current = { id, x: e.clientX, y: e.clientY, t }
+                }}
+                onPointerMove={(e) => { const pr = pressRef.current; if (pr && Math.hypot(e.clientX - pr.x, e.clientY - pr.y) > 8) soltarPress() }}
+                onPointerUp={soltarPress} onPointerCancel={soltarPress}
+                onClick={(e) => { if (arrastouRef.current) { arrastouRef.current = false; return } if (editando) return; const h = (e.target as HTMLElement).closest('h2'); if (h && !(e.target as HTMLElement).closest('button,a,[role=button]')) maximizar(id) }}>
                 {editando ? (
                   <div className="peca-ed">
                     <button className="peca-alca" aria-label={'Arrastar ' + p.titulo} onPointerDown={(e) => { e.preventDefault(); setArr({ id }) }}><Ic d={ALCA} /></button>
