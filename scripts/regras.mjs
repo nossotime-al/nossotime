@@ -272,6 +272,24 @@ const soDono = { '.read': dono, '.write': false }
 const pins = { $uid: { '.read': `auth != null && auth.uid === $uid`, '.write': `auth != null && auth.uid === $uid` } }
 // painel do jeito de cada um (ordem, maximizado, itens adicionados, espaços da Sala): só a própria pessoa (src/lib/meuPainel.ts)
 const paineis = { $uid: { '.read': `auth != null && auth.uid === $uid`, '.write': `auth != null && auth.uid === $uid` } }
-const tudo = { rules: { ...time.rules, instituicoes: nossoTime, nossotime_orgaos: nossotimeOrgaos, push_tokens: pushTokens, auditoria: soDono, seguranca: soDono, pins, paineis } }
+// Suporte (pedido do dono 30/11): uma conversa por pessoa, em suporte/{uid} (dados) e suporte_msgs/{uid} (mensagens).
+// Só a própria pessoa e o Time ADM (dono) leem. A pessoa escreve só como "usuario"; o dono responde como "adm".
+const suporteChamado = {
+  $uid: {
+    '.read': ou(dono, `auth.uid === $uid`),
+    '.write': ou(dono, e(`auth.uid === $uid`, `newData.child('de').val() === $uid`)),
+    '.validate': `newData.hasChildren(['de', 'status', 'atualizado_em']) && (newData.child('status').val() === 'aberto' || newData.child('status').val() === 'fechado')`,
+  },
+}
+const suporteMensagens = {
+  $uid: {
+    '.read': ou(dono, `auth.uid === $uid`),
+    $mid: {
+      '.write': ou(dono, e(`auth.uid === $uid`, `newData.child('autor').val() === 'usuario'`)),
+      '.validate': `newData.hasChildren(['autor', 'texto', 'em']) && newData.child('texto').isString() && newData.child('texto').val().length > 0 && newData.child('texto').val().length <= 2000`,
+    },
+  },
+}
+const tudo = { rules: { ...time.rules, instituicoes: nossoTime, nossotime_orgaos: nossotimeOrgaos, push_tokens: pushTokens, auditoria: soDono, seguranca: soDono, pins, paineis, suporte: { '.read': dono, ...suporteChamado }, suporte_msgs: suporteMensagens } }
 writeFileSync(new URL('../firebase/database.rules.json', import.meta.url), JSON.stringify(tudo, null, 2) + '\n')
 console.log('firebase/database.rules.json gerado (Time Operação + Nosso Time).')

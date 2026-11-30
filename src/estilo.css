@@ -672,3 +672,16 @@ button:active, a.btn:active, [role="button"]:active, .pe-clic:active, .ck-clic:a
 .campos-col { display:grid; gap:8px; margin:8px 0 }
 .campos-col input { width:100% }
 .cfg-parte .largo { margin-top:8px }
+
+/* Suporte (janela de conversa com o Time ADM) */
+.suporte-fundo { position:fixed; inset:0; background:rgba(3,10,24,.55); z-index:60; display:flex; align-items:flex-end; justify-content:center }
+.suporte-painel { background:var(--cartao); color:var(--tinta, inherit); width:min(560px,100%); max-height:88vh; display:flex; flex-direction:column; gap:8px; padding:14px; border-radius:18px 18px 0 0; border:1px solid var(--linha) }
+.suporte-topo { display:flex; align-items:flex-start; justify-content:space-between; gap:8px }
+.suporte-topo small { display:block; color:var(--suave); font-weight:500 }
+.suporte-msgs { flex:1; min-height:160px; overflow:auto; display:flex; flex-direction:column; gap:6px; padding:4px 2px }
+.suporte-bolha { max-width:82%; padding:8px 11px; border-radius:14px; background:var(--chip); align-self:flex-start }
+.suporte-bolha.eu { align-self:flex-end; background:var(--primario); color:#fff }
+.suporte-bolha small { display:block; font-weight:700; color:var(--suave); font-size:11px }
+.suporte-bolha p { margin:0; white-space:pre-wrap; word-break:break-word }
+.suporte-enviar { display:flex; gap:8px; align-items:flex-end }
+.suporte-enviar textarea { flex:1; resize:none }
