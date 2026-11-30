@@ -22,4 +22,11 @@ jobs:
             echo "Antes de mesclar, confirme que membros, convites e contas existentes continuam iguais e coloque [acesso-revisado] no título."
             exit 1
           fi
+          APAGA=$(git diff "$BASE" "$HEAD" -- src | grep -E '^\+' | grep -E 'remove\(|set\([^)]*null|\.delete\(|\.remove\(' || true)
+          if [ -n "$APAGA" ] && ! echo "$TITULO" | grep -q '\[acesso-revisado\]'; then
+            echo "Esta PR acrescenta código que apaga dados no banco:"
+            echo "$APAGA"
+            echo "Confirme que nada que está em andamento (rascunhos, fotos, relatórios, configurações) se perde e coloque [acesso-revisado] no título."
+            exit 1
+          fi
           echo "OK"
