@@ -64,8 +64,10 @@ export async function aceitarConvite(token: string, nome: string, email: string,
   const c = await lerConvite(token)
   if (!conviteValido(c)) throw new Error('Este convite não vale mais (já foi usado, venceu ou foi revogado). Peça um novo ao ADM.')
   let user
+  let contaNova = false
   try {
     user = (await createUserWithEmailAndPassword(auth, email.trim(), senha)).user
+    contaNova = true
     await updateProfile(user, { displayName: nome.trim() }).catch(() => undefined)
   } catch (e) {
     // a mesma conta já usada no Time Operação: entra com a mesma senha e aceita o convite
@@ -97,7 +99,13 @@ export async function aceitarConvite(token: string, nome: string, email: string,
     [caminho('convites', c!.hash, 'usado_por')]: uid,
     [caminho('convites', c!.hash, 'usado_em')]: serverTimestamp(),
   })
-  await update(ref(db), mudancas)
+  try {
+    await update(ref(db), mudancas)
+  } catch (e) {
+    // não deixa conta solta sem cadastro: se a conta foi criada agora, ela é desfeita; o convite continua válido
+    if (contaNova) await user.delete().catch(() => undefined)
+    throw e
+  }
   if (c!.op || c!.op_modulos) await liberarTimeOperacao(uid, nome.trim(), user.email ?? '', c!.hash)
 }
 
