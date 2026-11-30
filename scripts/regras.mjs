@@ -20,7 +20,12 @@ const nucleo = `(${ativo} && (${tipoEu} === 'secretario' || ${tipoEu} === 'gabin
 const gabInst = `(${logado} && root.child('instituicoes').child($inst).child('gabinete').child(auth.uid).val() === true)`
 // membro ativo do órgão Gabinete do Prefeito (instituicoes/{inst}/config/gabinete_org) com um dos 3 perfis fixos
 const MG = "root.child('instituicoes').child($inst).child('orgaos').child(root.child('instituicoes').child($inst).child('config').child('gabinete_org').val() + '').child('membros').child(auth.uid)"
-const doGabinete = `(${logado} && ${MG}.child('ativo').val() === true && (${MG}.child('tipo').val() === 'prefeito' || ${MG}.child('tipo').val() === 'vice_prefeito' || ${MG}.child('tipo').val() === 'gabinete_prefeito'))`
+// sem gabinete_org gravado o caminho dá erro e derruba a regra inteira: checa antes (curto-circuito)
+const temGabOrg = "root.child('instituicoes').child($inst).child('config').child('gabinete_org').isString()"
+const doGabinete = `(${logado} && ${temGabOrg} && ${MG}.child('ativo').val() === true && (${MG}.child('tipo').val() === 'prefeito' || ${MG}.child('tipo').val() === 'vice_prefeito' || ${MG}.child('tipo').val() === 'gabinete_prefeito'))`
+// Secretário de secretaria única contratante (orgaos/{org}/config/modelo === 3): envia aviso só para o próprio órgão
+const SO = "root.child('instituicoes').child($inst).child('orgaos').child(newData.child('org').val() + '').child('membros').child(auth.uid)"
+const secUnico = `(${logado} && newData.child('org').val() === $org && ${SO}.child('ativo').val() === true && ${SO}.child('tipo').val() === 'secretario' && root.child('orgaos').child($org).child('config').child('modelo').val() === 3)`
 const veTudo = `(${secretario} || (${ativo} && ${dono}))`
 const ou = (...x) => '(' + x.map((y) => '(' + y + ')').join(' || ') + ')'
 const e = (...x) => '(' + x.map((y) => '(' + y + ')').join(' && ') + ')'
@@ -160,6 +165,22 @@ const nossoTime = {
             '.read': ou(`auth.uid === $uid`, dono),
             '.write': e(nucleo, `auth.uid === $uid`),
             $id: { '.validate': `newData.hasChildren(['titulo', 'prioridade', 'data', 'criado_em']) && newData.child('titulo').isString() && newData.child('titulo').val().length <= 140` },
+          },
+        },
+        // Avisos fixados (pedido do dono 30/11): ficam na tela ao abrir o app até cada pessoa fechar.
+        // Enviam: Prefeito/Vice/Gabinete do Prefeito (ou do Governador), o Time ADM (dono) e,
+        // só quando a secretaria é a única contratante (modelo 3), o Secretário dela.
+        // Uma cópia por órgão de destino; quem fechou fica em lidos/{uid}.
+        fixados: {
+          '.read': ou(ativo, doGabinete),
+          $id: {
+            '.write': e(
+              ou(dono, doGabinete, secUnico),
+              ou('!data.exists()', `data.child('por').val() === auth.uid`, dono, doGabinete),
+              ou(dono, `newData.child('por').val() === auth.uid`, e('data.exists()', `newData.child('por').val() === data.child('por').val()`)),
+            ),
+            '.validate': `newData.hasChildren(['titulo', 'texto', 'em', 'por', 'org']) && ${naoVazio("newData.child('titulo')")} && newData.child('titulo').val().length <= 140 && newData.child('texto').isString() && newData.child('texto').val().length <= 4000`,
+            lidos: { $uid: { '.write': e(ativo, `auth.uid === $uid`), '.validate': 'newData.isNumber()' } },
           },
         },
         pedidos_enviados: { '.read': dono, $uid: { '.read': `auth.uid === $uid`, '.write': e(ativo, `auth.uid === $uid`) } },
