@@ -675,7 +675,7 @@ button:active, a.btn:active, [role="button"]:active, .pe-clic:active, .ck-clic:a
 
 /* Suporte (janela de conversa com o Time ADM) */
 .suporte-fundo { position:fixed; inset:0; background:rgba(3,10,24,.55); z-index:60; display:flex; align-items:flex-end; justify-content:center }
-.suporte-painel { background:var(--cartao); color:var(--tinta, inherit); width:min(560px,100%); max-height:88vh; display:flex; flex-direction:column; gap:8px; padding:14px; border-radius:18px 18px 0 0; border:1px solid var(--linha) }
+.suporte-painel { background:var(--fundo, #0b1220); color:var(--texto, var(--tinta, inherit)); width:min(560px,100%); max-height:88vh; display:flex; flex-direction:column; gap:8px; padding:14px; border-radius:18px 18px 0 0; border:1px solid var(--linha) }
 .suporte-topo { display:flex; align-items:flex-start; justify-content:space-between; gap:8px }
 .suporte-topo small { display:block; color:var(--suave); font-weight:500 }
 .suporte-msgs { flex:1; min-height:160px; overflow:auto; display:flex; flex-direction:column; gap:6px; padding:4px 2px }
