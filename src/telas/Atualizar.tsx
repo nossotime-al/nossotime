@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Icone } from '../icones'
 import { createPortal } from 'react-dom'
 
 /*
@@ -127,7 +128,7 @@ export function SeuDiaEmNumeros({ cenas }: { cenas: Cena[] }) {
           {ultima && <div className="sdn-ok" style={{ animationDelay: '.6s' }}>✓ atualizando o seu painel…</div>}
         </div>
       ) : (
-        <div className="sdn-c"><div className="sdn-l">Atualizando</div><div className="sdn-n" style={{ fontSize: 64, color: '#4FB3F2' }}>🔄</div></div>
+        <div className="sdn-c"><div className="sdn-l">Atualizando</div><div className="sdn-n" style={{ color: '#4FB3F2' }}><Icone n="atualizar" t={64} className="gira" /></div></div>
       )}
       {cenas.length > 1 && <div className="sdn-dots">{cenas.map((_, i) => <span key={i} className={i === k ? 'on' : ''} />)}</div>}
     </div>,
@@ -152,7 +153,7 @@ export function BotaoAtualizar({ className = '' }: { className?: string }) {
   return (
     <>
       <button type="button" className={'btn-atualizar ' + className} title="Atualizar o app" aria-label="Atualizar o app" onClick={iniciar}>
-        <span className={ativo ? 'gira' : ''}>🔄</span>
+        <span className={ativo ? 'gira' : ''} style={{ display: 'inline-flex' }}><Icone n="atualizar" t={20} /></span>
       </button>
       <Tela />
     </>

@@ -53,7 +53,7 @@ function linItem(i: Item, org: string, agora: number, extra = ''): Lin {
   const quando = i.status === 'resolvido' ? 'entregue ' + dataC(fim(i)) : fechado(i) ? '' : 'prazo ' + dataC(i.prazo) + (atr ? ' (atrasado)' : '')
   return {
     t: (i.nivel === 'urgente' && !fechado(i) ? '🔴 ' : '') + i.titulo, cor,
-    s: [i.tipo === 'comando' ? 'Comando' : 'Chamado', ST[i.status] ?? i.status, quando, i.responsavel_nome, extra].filter(Boolean).join(' · '),
+    s: [i.tipo === 'comando' ? 'Comando' : 'Tarefa', ST[i.status] ?? i.status, quando, i.responsavel_nome, extra].filter(Boolean).join(' · '),
     ir: org === ORG ? '#item/' + i.id : undefined, quem: org === ORG ? i.responsavel : undefined,
   }
 }
@@ -357,7 +357,7 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true, t
     for (const o of orgs) for (const i of itensDe(o)) {
       const lin = linItem(i, o, agora, secDe(o))
       if (i.status === 'resolvido' && fim(i)) evs.push({ em: fim(i), cor: '#4fe3a1', t: `Entregue · ${i.titulo}`, s: (i.fechamento?.nome ?? i.responsavel_nome ?? '') + sec(o), lin })
-      evs.push({ em: i.criado_em, cor: i.nivel === 'urgente' ? '#ff5a5a' : '#4FB3F2', t: `${i.nivel === 'urgente' ? 'Urgente' : i.tipo === 'comando' ? 'Novo comando' : 'Novo chamado'} · ${i.titulo}`, s: i.criador_nome + sec(o), lin })
+      evs.push({ em: i.criado_em, cor: i.nivel === 'urgente' ? '#ff5a5a' : '#4FB3F2', t: `${i.nivel === 'urgente' ? 'Urgente' : i.tipo === 'comando' ? 'Novo comando' : 'Nova tarefa'} · ${i.titulo}`, s: i.criador_nome + sec(o), lin })
     }
     evs.sort((a, b) => b.em - a.em)
 
@@ -374,7 +374,7 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true, t
 
   useEffect(() => definirNumeros([
     { rotulo: 'Ritmo de execução', numero: d.pct, sufixo: '%', cor: '#4FB3F2', texto: d.atrasados ? `${d.atrasados} atrasado${d.atrasados > 1 ? 's' : ''} agora` : 'nenhum atrasado' },
-    { rotulo: 'Entregas no mês', numero: d.entregasMes, cor: '#4fe3a1', texto: 'comandos e chamados resolvidos', serie: d.entregasSerie },
+    { rotulo: 'Entregas no mês', numero: d.entregasMes, cor: '#4fe3a1', texto: 'comandos e tarefas resolvidos', serie: d.entregasSerie },
     { rotulo: d.gargalos[0] ? 'Gargalo nº 1' : 'Urgentes agora', numero: d.gargalos[0] ? d.gargalos[0].urgentes + d.gargalos[0].atrasados : d.urgentes, cor: '#ff7b7b', texto: d.gargalos[0] ? `${d.gargalos[0].nome} · ${d.gargalos[0].detalhe}` : 'nada urgente parado' },
   ]), [d.pct, d.atrasados, d.entregasMes, d.urgentes, d.gargalos[0]?.nome])
 
@@ -428,7 +428,7 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true, t
             <div className={'ck-pilula ck-clic' + (emReuniao.length ? ' quente' : '')} {...toque(() => ({ titulo: 'Em reunião agora', sub: emReuniao.length ? `${emReuniao.length} reunião${emReuniao.length > 1 ? 'ões' : ''} acontecendo` : '', linhas: emReuniao.map(linReuniao), vazio: 'Nenhuma reunião acontecendo agora.', atalhos: [{ t: 'Ver reuniões', ir: '#reunioes' }] }))}>
               {emReuniao.length ? <><span className="ck-ponto p" />{emReuniao.length} em reunião agora</> : 'Nenhuma reunião agora'}
             </div>
-            <div className={'ck-pilula ck-clic' + (d.equipeAtr ? ' morna' : '')} {...toque(() => ({ titulo: '🛠 Tarefas da equipe', sub: `${d.equipeLin.length} em aberto · ${d.equipeAtr} atrasado${d.equipeAtr === 1 ? '' : 's'} · separados das prioridades do ${quem}`, linhas: d.equipeLin, vazio: 'Nenhuma tarefa da equipe em aberto.', atalhos: caixaSe('abertos', 'Ver em Demandas') }))}>
+            <div className={'ck-pilula ck-clic' + (d.equipeAtr ? ' morna' : '')} {...toque(() => ({ titulo: 'Tarefas da equipe', sub: `${d.equipeLin.length} em aberto · ${d.equipeAtr} atrasado${d.equipeAtr === 1 ? '' : 's'} · separados das prioridades do ${quem}`, linhas: d.equipeLin, vazio: 'Nenhuma tarefa da equipe em aberto.', atalhos: caixaSe('abertos', 'Ver em Demandas') }))}>
               🛠 Equipe: <b className="n">{d.equipeLin.length}</b>{d.equipeAtr ? <> · {d.equipeAtr} atras.</> : null}
             </div>
             <div className="ck-pilula ck-clic" {...toque(() => ({ titulo: `Agenda do ${quem} · hoje`, sub: agendaHoje.length ? `${agendaHoje.length} compromisso${agendaHoje.length > 1 ? 's' : ''}` : '', linhas: agendaHoje.map((a) => a.lin), vazio: 'Nada mais marcado para hoje.', atalhos: [{ t: 'Ver a agenda completa', ir: '#reunioes' }] }))}>
@@ -449,7 +449,7 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true, t
 
         <div className="ck-kpis">
           <Espaco slot="kpi1" className="ck-vidro ck-kpi ck-clic" extra={toque(() => ({ titulo: 'Inspeções de hoje', sub: `${d.inspHoje} concluída${d.inspHoje === 1 ? '' : 's'}`, linhas: d.inspHojeLin, vazio: 'Nenhuma inspeção concluída hoje ainda.', atalhos: [{ t: 'Abrir o Time Operação', ir: OP + '#painel' }] }))}><small>Inspeções hoje</small><b>{fmt(d.inspHoje)}</b><div className="ck-sp"><Linha vals={d.inspSerie} cor="#4FB3F2" /></div></Espaco>
-          <Espaco slot="kpi2" className="ck-vidro ck-kpi ck-clic" extra={toque(() => ({ titulo: 'Entregas no mês', sub: `${d.entregasMes} comandos e chamados resolvidos`, linhas: d.entregasMesLin, vazio: 'Nenhuma entrega este mês ainda.', atalhos: caixaSe('fechados', 'Ver fechados em Demandas') }))}><small>Entregas no mês</small><b className="verde">{fmt(d.entregasMes)}</b><div className="ck-sp"><Linha vals={d.entregasSerie} cor="#4fe3a1" /></div></Espaco>
+          <Espaco slot="kpi2" className="ck-vidro ck-kpi ck-clic" extra={toque(() => ({ titulo: 'Entregas no mês', sub: `${d.entregasMes} comandos e tarefas resolvidos`, linhas: d.entregasMesLin, vazio: 'Nenhuma entrega este mês ainda.', atalhos: caixaSe('fechados', 'Ver fechados em Demandas') }))}><small>Entregas no mês</small><b className="verde">{fmt(d.entregasMes)}</b><div className="ck-sp"><Linha vals={d.entregasSerie} cor="#4fe3a1" /></div></Espaco>
           <Espaco slot="kpi3" className="ck-vidro ck-kpi ck-clic" extra={toque(() => ({ titulo: 'Tempo de resolução (30 dias)', sub: `média ${duracao(d.media)} · os mais demorados primeiro`, linhas: d.tempoLin, vazio: 'Nada resolvido nos últimos 30 dias.' }))}><small>Tempo médio de resolução</small><b className="ouro">{duracao(d.media)}</b><div className="ck-sp"><Linha vals={d.mediaDias} cor="#D9A637" /></div></Espaco>
         </div>
 

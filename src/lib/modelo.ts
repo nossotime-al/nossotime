@@ -109,7 +109,7 @@ export const doChefe = (i: Item, uid?: string) => i.tipo === 'comando' || i.form
 export const fechado = (i: Item) => i.status === 'resolvido' || i.status === 'rejeitado' || i.status === 'cancelado'
 export const atrasado = (i: Item, agora = Date.now()) => !fechado(i) && i.prazo < agora
 export const nomeFormato = (i: Pick<Item, 'formato' | 'tipo'>) =>
-  i.formato === 'obra' ? 'Monitoramento de Obras' : i.formato === 'monitoramento' ? 'Monitoramento' : i.tipo === 'comando' ? 'Comando' : 'Chamado'
+  i.formato === 'obra' ? 'Monitoramento de Obras' : i.formato === 'monitoramento' ? 'Monitoramento' : i.tipo === 'comando' ? 'Comando' : 'Tarefa'
 
 /** Responsáveis do item (aceita o formato antigo, de um só). */
 export function responsaveisDe(i: Pick<Item, 'responsavel' | 'responsavel_nome' | 'responsaveis'>): Record<string, string> {

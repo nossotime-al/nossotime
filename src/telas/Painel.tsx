@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { EquipeOnline } from './EquipeOnline'
 import { cobrar, monitorar, responderReuniao } from '../lib/dados'
 import { semPct, andamento as andamentoDe, atrasado, cartao, tituloChefe, fechado, nomeFormato, percentual, quando, type Item, type Membro, type Reuniao } from '../lib/modelo'
 import { Avatar, Barra, CartaoItem, Titulo, useAcao } from '../ui'
@@ -185,7 +186,7 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
   }} /></div>
   const lista = (
     <section className="bloco mesa-lista">
-      <h2>{chefe ? (estilo && fila.length < meusAbertos.length ? 'Outros comandos e monitoramentos' : 'Meus comandos e monitoramentos') : estilo && fila.length < abertos.length ? 'Outros comandos e chamados' : 'Comandos e Chamados'} <small>{fila.length}</small></h2>
+      <h2>{chefe ? (estilo && fila.length < meusAbertos.length ? 'Outros comandos e monitoramentos' : 'Meus comandos e monitoramentos') : estilo && fila.length < abertos.length ? 'Outros comandos e tarefas' : 'Comandos e Tarefas'} <small>{fila.length}</small></h2>
       {!fila.length && <button className="fx-vazio" onClick={() => ir('#novo')}>{chefe ? 'Nenhum comando seu em aberto.' : 'Nada em aberto.'}<small>Toque para criar</small></button>}
       <div className="mesa-rola">{fila.slice(0, premium ? 50 : 30).map((i) => monitoro(i)
         ? <div key={i.id} className="monitorado"><span className="monitorado-tag">Monitorando · tarefa da equipe</span><CartaoItem i={i} abrir={() => abrirI(i)} /></div>
@@ -203,7 +204,7 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
   )
   const equipe = chefe && (
     <section className="bloco mesa-lista mesa-equipe">
-      <h2>🛠️ Tarefas da equipe <small>{daEquipe.length}{daEquipe.some((i) => atrasado(i, agora)) ? ` · ${daEquipe.filter((i) => atrasado(i, agora)).length} atrasados` : ''}</small></h2>
+      <h2>Tarefas da equipe <small>{daEquipe.length}{daEquipe.some((i) => atrasado(i, agora)) ? ` · ${daEquipe.filter((i) => atrasado(i, agora)).length} atrasados` : ''}</small></h2>
       <MsgMon />
       {!daEquipe.length && <button className="fx-vazio" onClick={() => abrirFolha({ tipo: 'lista', titulo: 'Tarefas da equipe', linhas: [], vazio: 'Nenhuma tarefa da equipe em aberto.', atalho: { t: 'Ver em Demandas', ir: '#caixa/abertos' } })}>Nenhuma tarefa da equipe em aberto.<small>Toque para abrir</small></button>}
       <div className="mesa-rola">{daEquipe.slice(0, premium ? 50 : 30).map((i) => (
@@ -218,8 +219,8 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
   const lado = <>
     {estilo && <div className="pe-agenda-pc"><AgoraEAgenda eu={eu} membros={membros} reunioes={reunioes} titulo={`Agenda do ${tituloChefe(eu)}`} cartao={estilo === 'cartao'} /></div>}
     {!estilo && <section className="bloco">
-      <h2>Online</h2>
-      <div className="online">{on.length ? on.map((m) => <button key={m.id} className="sem-estilo" onClick={() => ir('#chat/' + m.id)}><Avatar nome={m.nome} on /></button>) : <button className="fx-vazio" onClick={() => ir('#chat')}>Ninguém online agora.<small>Toque para abrir o chat</small></button>}</div>
+      <h2>Equipe online</h2>
+      <EquipeOnline pessoas={on.filter((m) => m.id !== eu.id)} ir={ir} />
     </section>}
     {ativas.length > 0 && !estilo && (
       <section className="bloco">
@@ -267,7 +268,7 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
     ...(veTudo && !estilo ? [{ id: 'radar', titulo: `Radar do ${T}`, col: 'resumo' as const, no: <Radar eu={eu} itens={itensChefe} ir={ir} /> }] : []),
     { id: 'pedidos', titulo: 'Pedidos de outras secretarias', col: 'resumo', no: <PedidosExternos eu={eu} ir={ir} /> },
     ...(!estilo && pendentes.length ? [{ id: 'convocacoes', titulo: 'Convites de reunião', col: 'resumo' as const, no: <>{pendentes.map((r) => <CartaoReuniao key={r.id} r={r} eu={eu} ir={ir} />)}</> }] : []),
-    { id: 'lista', titulo: chefe ? 'Meus comandos e monitoramentos' : 'Comandos e Chamados', col: 'meio', no: lista },
+    { id: 'lista', titulo: chefe ? 'Meus comandos e monitoramentos' : 'Comandos e Tarefas', col: 'meio', no: lista },
     ...(equipe ? [{ id: 'equipe', titulo: 'Tarefas da equipe', col: 'meio' as const, no: equipe }] : []),
     { id: 'lado', titulo: estilo ? `Agenda do ${T}` : 'Online e reuniões', col: 'lado', no: lado },
     ...(veTudo ? [{ id: 'operacao', titulo: 'Time Operação · Chamados', col: 'lado' as const, no: <TimeOperacao /> }, { id: 'inspecao', titulo: 'Time Operação · Inspeção', col: 'lado' as const, no: <InspecaoResumo /> }] : []),

@@ -78,7 +78,7 @@ export async function criarItem(eu: Membro, dados: NovoItem, destinos: Membro[],
   const mud: Record<string, unknown> = { [caminho('itens', id)]: limpo(item), [caminho('caixa', eu.id, id)]: agora }
   for (const m of destinos) mud[caminho('caixa', m.id, id)] = agora
   await update(ref(db), mud)
-  for (const m of destinos) void avisar(m.id, dados.nivel === 'urgente' ? `URGENTE: ${dados.titulo}` : `Novo ${dados.tipo === 'comando' ? 'Comando' : 'Chamado'}: ${dados.titulo}`, eu.nome, id, dados.nivel === 'urgente')
+  for (const m of destinos) void avisar(m.id, dados.nivel === 'urgente' ? `URGENTE: ${dados.titulo}` : `${dados.tipo === 'comando' ? 'Novo Comando' : 'Nova Tarefa'}: ${dados.titulo}`, eu.nome, id, dados.nivel === 'urgente')
   return id
 }
 

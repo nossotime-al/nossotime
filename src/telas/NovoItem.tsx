@@ -9,7 +9,7 @@ import { NovoAberto } from './Abertos'
 export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Membro; membros: Membro[]; online: Set<string>; ir: (h: string) => void; secretarias?: { org: string; nome: string }[] }) {
   const nucleo = ehNucleo(eu.tipo)
   const tipo = nucleo ? 'comando' : 'chamado'
-  const nomeTipo = nucleo ? 'Comando' : 'Chamado'
+  const nomeTipo = nucleo ? 'Comando' : 'Tarefa'
   const [formato, setFormato] = useState<Formato>('simples')
   // Comando aberto: só o Núcleo; sem responsável, vai para as Demandas de quem criou
   const [aberto, setAberto] = useState(() => nucleo && location.hash === '#novo/aberto')
@@ -92,7 +92,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
         <label className="campo">Descrição<textarea value={descricao} onChange={(e) => setDescricao(e.target.value)} rows={4} /></label>
         <label className="campo">Prazo (livre)<input type="datetime-local" value={prazo} onChange={(e) => setPrazo(e.target.value)} required /></label>
         {formato === 'obra' && <label className="campo">Local da obra<input value={local} onChange={(e) => setLocal(e.target.value)} placeholder="Ex.: EM Padre Brandão" /></label>}
-        {!outraSec && <div className="campo">Para quem{!nucleo && <small className="dica"> (Chamado vai só para setores)</small>}
+        {!outraSec && <div className="campo">Para quem{!nucleo && <small className="dica"> (Tarefa vai só para setores)</small>}
           <EscolherPessoas membros={possiveis} escolhidos={destinos} mudar={setDestinos} online={online} />
         </div>}
         {formato !== 'simples' && !outraSec && (

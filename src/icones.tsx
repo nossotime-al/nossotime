@@ -1,0 +1,40 @@
+/* Ícones de linha (regra do dono: nada de emoji nem ícone infantil; ícones sérios, de traço fino). */
+const P: Record<string, string> = {
+  painel: 'M3 11.5 12 4l9 7.5M5.5 9.5V20h13V9.5M10 20v-5.5h4V20',
+  demandas: 'M8 4h8M9 2.8h6v2.4H9zM6 4h-.5A1.5 1.5 0 0 0 4 5.5v14A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5v-14A1.5 1.5 0 0 0 18.5 4H18M8 10h8M8 14h8M8 18h5',
+  reunioes: 'M4.5 6.5h15v14h-15zM4.5 10.5h15M8.5 3.5v5M15.5 3.5v5',
+  chat: 'M4 5.5h16v11H9l-5 4z',
+  secretarias: 'M3 20.5h18M4.5 20.5v-11M19.5 20.5v-11M2.5 9.5 12 3.5l9.5 6M8.5 20.5v-7M12 20.5v-7M15.5 20.5v-7',
+  sala: 'M3 4.5h18v12H3zM8 20.5h8M12 16.5v4',
+  alerta: 'M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0',
+  config: 'M12 8.8a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 0 0 0-6.4zM19.4 13.5l1.6 1.2-2 3.4-1.9-.7a7 7 0 0 1-1.8 1l-.3 2h-4l-.3-2a7 7 0 0 1-1.8-1l-1.9.7-2-3.4 1.6-1.2a7 7 0 0 1 0-3L3 9.3l2-3.4 1.9.7a7 7 0 0 1 1.8-1l.3-2h4l.3 2a7 7 0 0 1 1.8 1l1.9-.7 2 3.4-1.6 1.2a7 7 0 0 1 0 3z',
+  adm: 'M12 3 4.5 6v5.5c0 4.5 3.2 8 7.5 9.5 4.3-1.5 7.5-5 7.5-9.5V6zM9 12l2 2 4-4',
+  trocar: 'M4 8h13l-3-3M20 16H7l3 3',
+  avisos: 'M4 10v4h3l7 4.5v-13L7 10zM17.5 9a4 4 0 0 1 0 6',
+  pessoa: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5a7.5 7.5 0 0 1 15 0',
+  equipe: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.3a3.5 3.5 0 0 1 0 6.4M18 14a6.5 6.5 0 0 1 3.5 6',
+  escolas: 'M3 9.5 12 5l9 4.5-9 4.5zM6.5 11.5V16c0 1.5 2.5 3 5.5 3s5.5-1.5 5.5-3v-4.5M21 9.5v5',
+  saude: 'M9.5 3.5h5v6h6v5h-6v6h-5v-6h-6v-5h6z',
+  unidades: 'M3 20.5h18M5 20.5V8l7-4 7 4v12.5M9.5 20.5v-5h5v5',
+  mais: 'M12 5v14M5 12h14',
+  atualizar: 'M20 11a8 8 0 0 0-14.3-4.5L4 8.5M4 4v4.5h4.5M4 13a8 8 0 0 0 14.3 4.5l1.7-2M20 20v-4.5h-4.5',
+  menu: 'M4 7h16M4 12h16M4 17h16',
+  busca: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5 20 20',
+  fechar: 'M6 6l12 12M18 6 6 18',
+  seta: 'M9 5l7 7-7 7',
+}
+export type NomeIcone = keyof typeof P
+export function Icone({ n, t = 22, className }: { n: string; t?: number; className?: string }) {
+  return (
+    <svg className={'ic' + (className ? ' ' + className : '')} width={t} height={t} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      <path d={P[n] ?? P.mais} />
+    </svg>
+  )
+}
+/** Rótulo e ícone das unidades da secretaria: escolas (SEMED/Educação), unidades de saúde (Saúde), unidades (as demais). */
+export function unidadesDe(nomeOrg: string): { nome: string; icone: string } {
+  const n = nomeOrg.toLowerCase()
+  if (/semed|educa/.test(n)) return { nome: 'Escolas', icone: 'escolas' }
+  if (/sa[uú]de|sms/.test(n)) return { nome: 'Unidades de saúde', icone: 'saude' }
+  return { nome: 'Unidades', icone: 'unidades' }
+}

@@ -136,7 +136,7 @@ function Conversa({ eu, outro, on, ir, org, sub }: { eu: Membro; outro: Membro; 
           <div key={m.id} className={'msg' + (m.de === eu.id ? ' minha' : '')}>
             {m.texto && <p>{m.texto}</p>}
             {m.anexo && (m.anexo.tipo.startsWith('audio/') ? <audio controls preload="none" src={m.anexo.url} /> : <Anexos lista={[m.anexo]} />)}
-            <small>{quando(m.em)}{m.texto && <button className="mini virar" onClick={() => virarItem(m)} title={nucleo ? 'Transformar em Comando' : 'Transformar em Chamado'}>➜ {nucleo ? 'Comando' : 'Chamado'}</button>}</small>
+            <small>{quando(m.em)}{m.texto && <button className="mini virar" onClick={() => virarItem(m)} title={nucleo ? 'Transformar em Comando' : 'Transformar em Tarefa'}>➜ {nucleo ? 'Comando' : 'Tarefa'}</button>}</small>
           </div>
         ))}
         {!msgs.length && <p className="dica">Conversa privada: só vocês dois leem.</p>}

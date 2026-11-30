@@ -67,7 +67,8 @@ export function Prefeitura(_: { orgaos: OrgaoNT[]; trocar: (o: OrgaoNT) => void 
 
 type Aba = 'resumo' | 'demandas' | 'chamados' | 'inspecoes' | 'unidades'
 
-function Secretaria({ s, itens, voltar }: { s: Sec; itens: Item[] | null | undefined; voltar: () => void }) {
+/** Uma secretaria inteira. Sem `voltar`: é a secretaria do próprio Secretário (ele só vê a dele: escolas na SEMED, unidades de saúde na Saúde…). */
+export function Secretaria({ s, itens, voltar, unidades: rotU = 'Unidades' }: { s: Sec; itens: Item[] | null | undefined; voltar?: () => void; unidades?: string }) {
   const [aba, setAba] = useState<Aba>('resumo')
   // tela cheia (pedido do dono 30/11): só a secretaria na tela, bom para o telão do gabinete
   const [cheia, setCheia] = useState(false)
@@ -105,7 +106,7 @@ function Secretaria({ s, itens, voltar }: { s: Sec; itens: Item[] | null | undef
   }).sort((a, b) => b.urg - a.urg || b.abertos - a.abertos || a.nome.localeCompare(b.nome, 'pt-BR'))
 
   const relatorio = (desde: number): DadosRelatorio => {
-    const r = relatorioItens(its, desde, `Relatório · ${s.nome}`, `${nomeGoverno()} · visão do ${chefeMaior()}`)
+    const r = relatorioItens(its, desde, `Relatório · ${s.nome}`, voltar ? `${nomeGoverno()} · visão do ${chefeMaior()}` : 'Visão do Secretário')
     const csP = cs.filter((c) => !desde || (c.aberto_em ?? 0) >= desde || abertoCh(c))
     const vP = feitas.filter((v) => !desde || Date.parse(v.inspected_on) >= desde)
     return {
@@ -135,18 +136,18 @@ function Secretaria({ s, itens, voltar }: { s: Sec; itens: Item[] | null | undef
     </a>
   )
   const vazio = (t: string, a?: Aba) => <button className="sc-vazio" onClick={() => a && setAba(a)}>{t}</button>
-  const ABAS: [Aba, string, number | string][] = [['resumo', 'Resumo', ''], ['demandas', 'Comandos e monitoramento', abertos.length], ['chamados', 'Chamados das unidades', csAb.length], ['inspecoes', 'Inspeções', feitas.length], ['unidades', 'Unidades', unidades.length]]
+  const ABAS: [Aba, string, number | string][] = [['resumo', 'Resumo', ''], ['demandas', 'Comandos e monitoramento', abertos.length], ['chamados', 'Chamados das unidades', csAb.length], ['inspecoes', 'Inspeções', feitas.length], ['unidades', rotU, unidades.length]]
 
   return (
     <div className={'sc' + (cheia ? ' sc-cheia' : '')}>
       <div className="sc-topo">
-        <button className="quieto" onClick={() => { if (cheia) alternarCheia(); voltar() }}>‹ Secretarias</button>
+        {voltar ? <button className="quieto" onClick={() => { if (cheia) alternarCheia(); voltar() }}>‹ Secretarias</button> : <span />}
         <span className="sc-topo-acoes">
           <button className="quieto" onClick={alternarCheia}>{cheia ? 'Sair da tela cheia' : 'Tela cheia'}</button>
           <BotaoRelatorio gerar={relatorio} rotulo="Gerar relatório" classe="primario" />
         </span>
       </div>
-      <Titulo sobre="SECRETARIA" titulo={s.nome} />
+      <Titulo sobre={voltar ? 'SECRETARIA' : 'MINHA SECRETARIA · ' + rotU.toUpperCase()} titulo={s.nome} />
       <div className="sc-abas" role="tablist">{ABAS.map(([a, t, q]) => <button key={a} role="tab" aria-selected={aba === a} className={aba === a ? 'on' : ''} onClick={() => setAba(a)}>{t}{q !== '' && <small>{q}</small>}</button>)}</div>
       {itens === null && <p className="dica">Os dados desta secretaria aparecem assim que as regras do banco forem publicadas.</p>}
 
@@ -159,7 +160,7 @@ function Secretaria({ s, itens, voltar }: { s: Sec; itens: Item[] | null | undef
           <button onClick={() => setAba('chamados')}><b>{chs === null ? '—' : csAb.length}</b><small>chamados das unidades abertos</small></button>
           <button className={csAb.some((c) => c.prioridade === 'Urgente') ? 'verm' : ''} onClick={() => setAba('chamados')}><b>{chs === null ? '—' : csAb.filter((c) => c.prioridade === 'Urgente').length}</b><small>chamados urgentes</small></button>
           <button onClick={() => setAba('inspecoes')}><b>{vis === null ? '—' : feitas.length}</b><small>inspeções concluídas</small></button>
-          <button onClick={() => setAba('unidades')}><b>{unidades.length}</b><small>unidades</small></button>
+          <button onClick={() => setAba('unidades')}><b>{unidades.length}</b><small>{rotU.toLowerCase()}</small></button>
         </div>
         <section className="bloco"><h2>O que precisa de atenção</h2>
           {abertos.filter((i) => i.nivel === 'urgente' || atrasado(i)).slice(0, 8).map(linhaItem)}
@@ -190,7 +191,7 @@ function Secretaria({ s, itens, voltar }: { s: Sec; itens: Item[] | null | undef
         {vis !== undefined && !feitas.length && vazio('Nenhuma inspeção concluída ainda.')}
       </section>}
       {aba === 'unidades' && <section className="bloco">
-        <h2>Unidades <small>{unidades.length}</small></h2>
+        <h2>{rotU} <small>{unidades.length}</small></h2>
         {unidades.map((u) => (
           <a key={u.id} className="sc-linha" href={OP} target="_blank" rel="noopener noreferrer">
             <em className={u.urg ? 'verm' : u.abertos ? 'ouro' : 'verde'} />

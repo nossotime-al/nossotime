@@ -21,7 +21,7 @@ export function PedidosExternos({ eu, ir }: { eu: Membro; ir: (h: string) => voi
     <>
       {novos.length > 0 && (
         <section className="bloco destaque">
-          <h2>📨 Chamados de outras secretarias ({novos.length})</h2>
+          <h2>Tarefas de outras secretarias ({novos.length})</h2>
           <Mensagens />
           {novos.map((p) => (
             <div key={p.id} className="pedido-ext">
@@ -47,12 +47,12 @@ export function PedidosExternos({ eu, ir }: { eu: Membro; ir: (h: string) => voi
       )}
       {abertosMeus.length > 0 && (
         <section className="bloco">
-          <h2>📤 Meus chamados para outras secretarias</h2>
+          <h2>Minhas tarefas para outras secretarias</h2>
           <BotaoRelatorio gerar={(d) => {
             const l = [...meus.map((p) => ({ ...p, sentido: 'Enviado' })), ...entrada.map((p) => ({ ...p, sentido: 'Recebido' }))].filter((p) => !d || p.criado_em >= d)
             const st = (p: PedidoExterno) => (p.status === 'novo' ? 'Aguardando' : p.status === 'aceito' ? 'Aceito' : 'Recusado')
             return {
-              titulo: 'Chamados entre secretarias',
+              titulo: 'Tarefas entre secretarias',
               numeros: [{ rotulo: 'Enviados', valor: l.filter((p) => p.sentido === 'Enviado').length }, { rotulo: 'Recebidos', valor: l.filter((p) => p.sentido === 'Recebido').length }, { rotulo: 'Aguardando', valor: l.filter((p) => p.status === 'novo').length, cor: 'ouro' }, { rotulo: 'Recusados', valor: l.filter((p) => p.status === 'recusado').length, cor: 'vermelho' }],
               secoes: [{ titulo: 'Lista', colunas: ['Assunto', 'Enviado/Recebido', 'De', 'Situação', 'Resposta', 'Criado em'], linhas: l.map((p) => [p.titulo, p.sentido, p.de_nome, st(p), p.resposta ?? p.respondido_por ?? '-', quando(p.criado_em)]) }],
             }

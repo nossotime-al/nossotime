@@ -1,4 +1,5 @@
 import { pedirSenha } from './PedirSenha'
+import { EquipeOnline } from './EquipeOnline'
 import { useEffect, useState } from 'react'
 import { onValue, push, remove } from 'firebase/database'
 import { no } from '../lib/firebase'
@@ -115,9 +116,7 @@ export function TopoPainel({ eu, itens, membros, online, reunioes, ir, veTudo, p
   }
   const ir2 = (h: string) => { const f = folhaDe(h); if (f) abrirFolha(f); else ir(h) }
   const vai = (h: string) => tocavel(() => ir2(h))
-  const Online = () => on.length ? (
-    <div className="pe-online">{on.slice(0, 6).map((m) => <button key={m.id} className="pe-av" onClick={() => ir('#chat/' + m.id)}><i>{iniciais(m.nome)}</i>{primeiroNome(m.nome)}</button>)}{on.length > 6 && <button className="pe-av" onClick={() => ir('#chat')}><i>+{on.length - 6}</i>mais</button>}</div>
-  ) : <button className="fx-vazio" onClick={() => ir('#chat')}>Ninguém online agora.<small>Toque para abrir o chat</small></button>
+  const online_ = <EquipeOnline pessoas={on} ir={ir} />
 
   if (estilo === 'cartao') return (
     <div className="pe pe-cartao">
@@ -135,7 +134,7 @@ export function TopoPainel({ eu, itens, membros, online, reunioes, ir, veTudo, p
         <button onClick={() => ir2('#reunioes')}><i className="o">◷</i><span><b>{agenda.length}</b>Reuniões</span></button>
       </div>
       <div className='pe-agenda-cel'><AgoraEAgenda eu={eu} membros={membros} reunioes={reunioes} titulo={`Agenda do ${papel === chefeMaior() ? chefeMaior() : 'Secretário'}`} cartao /></div>
-      <div className="pe-sec pe-clic" onClick={() => ir('#chat')}><h3>Equipe online</h3><a href="#chat">Chat ›</a></div><Online />
+      <div className="pe-sec"><h3>Equipe online</h3><a href="#chat">Chat ›</a></div>{online_}
       {lista.length > 0 && <><div className="pe-sec pe-clic" onClick={() => ir2('#caixa/atrasados')}><h3>Pedem sua atenção</h3><a href="#caixa/atrasados">Demandas ›</a></div>{lista.map((i) => <Prioridade key={i.id} i={i} ir={ir} agora={agora} />)}</>}
     </div>
   )
@@ -153,7 +152,7 @@ export function TopoPainel({ eu, itens, membros, online, reunioes, ir, veTudo, p
         <div {...vai('#caixa/fechados')}><Anel pct={Math.min(100, c.semana * 5)} tam={70} cor={['#18a36a', '#4fe3a1']} /><b>{c.semana}</b><span>entregas</span></div>
         <div {...vai('#caixa/atrasados')}><Anel pct={c.andamento ? Math.min(100, (c.atrasados / c.andamento) * 100) : 0} tam={70} cor={['#b5841f', '#f3d27a']} /><b>{c.atrasados}</b><span>atrasados</span></div>
       </div>
-      <div {...vai('#chat')} className="pe-lbl pe-clic"><span>Equipe online</span><span>{on.length}</span></div><Online />
+      <div className="pe-lbl"><span>Equipe online</span></div>{online_}
     </div>
   )
 
@@ -173,7 +172,7 @@ export function TopoPainel({ eu, itens, membros, online, reunioes, ir, veTudo, p
       <div {...vai('#caixa/fechados')} className="pe-faixa-c pe-clic"><Faixa vals={c.serie} /></div>
       {(lista.length > 0 || pendentes > 0) && <><div {...vai('#caixa/atrasados')} className="pe-lbl pe-clic"><span>Precisa de você agora</span><span className="verm">{precisa}</span></div>{convocacoes}{lista.map((i) => <Prioridade key={i.id} i={i} ir={ir} agora={agora} />)}</>}
       <div className='pe-agenda-cel'><AgoraEAgenda eu={eu} membros={membros} reunioes={reunioes} titulo={`Agenda do ${papel === chefeMaior() ? chefeMaior() : 'Secretário'}`} /></div>
-      <div {...vai('#chat')} className="pe-lbl pe-clic"><span>Equipe online</span><span className="verde">● {on.length}</span></div><Online />
+      <div className="pe-lbl"><span>Equipe online</span></div>{online_}
     </div>
   )
 }
