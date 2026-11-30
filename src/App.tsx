@@ -133,6 +133,8 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   useEffect(() => { void linkTimeOperacao(eu.id).then(setOutraPlataforma) }, [eu.id])
   useEffect(() => onValue(noInst('config', 'marca_nome'), (s) => setMarcaNome((s.val() as string) || ''), () => undefined), [])
   const marca = marcaNome || nomeDaMarca(nomeOrg)
+  // a cidade aparece uma vez só (pedido do dono 30/11): se o nome do órgão já tem "Maceió", a marca fica só "Nosso Time"
+  const cidadeNaOrg = Boolean(marca) && nomeOrg.toLocaleLowerCase('pt-BR').includes(marca.toLocaleLowerCase('pt-BR'))
   useEffect(() => { aplicarMarcaDoCliente(marca, '', logo) }, [logo, marca])
   useEffect(() => { void limparAvisosAntigos(eu.id) }, [eu.id])
   useEffect(() => { if (alertasOk) void registrarPush(eu.id) }, [eu.id, alertasOk])
@@ -193,7 +195,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
       <header className="topo">
         <a href="#painel" className="marca-topo" title="Início" aria-label="Voltar ao início">
           {logo ? <img src={logo} alt="" className="logo-inst" onError={() => setLogo('')} /> : <img src={iconeNT} alt="Nosso Time" className="logo-inst nt" />}
-          <span><b>Nosso Time<span className="marca-cidade"> {marca}</span></b><small>{nomeOrg}</small></span>
+          <span><b>Nosso Time{!cidadeNaOrg && <span className="marca-cidade"> {marca}</span>}</b><small>{nomeOrg}</small></span>
         </a>
         <div className="topo-acoes">
           {(veTudo || gabinete) && <a href="#sala" className="so-desktop btn sala-btn"><Icone n="sala" t={18} /> Sala de Comando</a>}
@@ -228,7 +230,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
       {toast && <button className={'toast' + (toast.urgente ? ' urg' : '')} onClick={() => { setToast(null); if (toast.item) ir('#item/' + toast.item); else if (toast.reuniao) ir('#reuniao/' + toast.reuniao) }}><b>{toast.titulo}</b><span>{toast.texto}</span></button>}
       <main className="conteudo">{tela}</main>
       <nav className="dock">
-        <a href="#painel" className="dock-marca so-lateral"><img src={logo || iconeNT} alt="" /><span><b>Nosso Time {marca}</b><small>{nomeOrg}</small></span></a>
+        <a href="#painel" className="dock-marca so-lateral"><img src={logo || iconeNT} alt="" /><span><b>Nosso Time{cidadeNaOrg ? '' : ' ' + marca}</b><small>{nomeOrg}</small></span></a>
         {aba('painel', 'painel', 'Painel')}
         {doGabinete && modoPrefeitura ? aba('prefeitura', 'secretarias', 'Secretarias') : aba('caixa', 'demandas', 'Demandas')}
         <a href="#novo" className={'central' + (novosParaMim ? ' pisca-central' : '')} aria-label={nucleo ? 'Novo Comando' : 'Nova Tarefa'}>{novosParaMim > 0 && <b className="contador-central" title="Novos para você">{novosParaMim}</b>}<i><Icone n="mais" t={26} /></i><span>{nucleo ? 'Comando' : 'Tarefa'}</span></a>

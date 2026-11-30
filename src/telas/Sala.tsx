@@ -422,7 +422,7 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true, t
     <SalaCtx.Provider value={ctx}><div className={'ck-caixa' + (cheia ? ' cheia' : '')} ref={caixa}>
       <div className="ck" style={{ transform: `translate(-50%,-50%) scale(${esc})` }}>
         <div className="ck-top">
-          <div className="ck-marca"><img src={logoEscuro} alt="Nosso Time" /><div className="ck-sep" /><div className="ck-org">Nosso Time {marca}<small>{prefeitura ? 'Gabinete' : nomeOrg} · Sala de Comando · {quem}</small></div></div>
+          <div className="ck-marca"><img src={logoEscuro} alt="Nosso Time" /><div className="ck-sep" /><div className="ck-org">Nosso Time{!prefeitura && nomeOrg.toLocaleLowerCase('pt-BR').includes(marca.toLocaleLowerCase('pt-BR')) ? '' : ' ' + marca}<small>{prefeitura ? 'Gabinete' : nomeOrg} · Sala de Comando · {quem}</small></div></div>
           <div className="ck-meio">
             <div className="ck-vivo"><span className="ck-ponto" /><span className="ck-vivo-t">AO VIVO</span></div>
             <div className={'ck-pilula ck-clic' + (emReuniao.length ? ' quente' : '')} {...toque(() => ({ titulo: 'Em reunião agora', sub: emReuniao.length ? `${emReuniao.length} reunião${emReuniao.length > 1 ? 'ões' : ''} acontecendo` : '', linhas: emReuniao.map(linReuniao), vazio: 'Nenhuma reunião acontecendo agora.', atalhos: [{ t: 'Ver reuniões', ir: '#reunioes' }] }))}>
