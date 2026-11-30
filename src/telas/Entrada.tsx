@@ -7,6 +7,7 @@ import { TelaCodigo } from './DuasEtapas'
 import { celularDoLogin, confirmarLogin, mandarCodigoLogin } from '../lib/duasEtapas'
 import type { MultiFactorResolver } from 'firebase/auth'
 import logo from '../assets/nosso-time.svg'
+import logoNoite from '../assets/nosso-time-entrada.svg'
 import { marcaGuardada } from '../lib/marcaApp'
 
 const params = new URLSearchParams(location.search)
@@ -14,7 +15,7 @@ const tokenConvite = params.get('convite') ?? ''
 const limparEndereco = () => history.replaceState(null, '', location.pathname + location.hash)
 
 /** A tela pública mantém sempre a logo genérica do Nosso Time. */
-const Marca = () => <div className="marca"><img src={logo} alt="Nosso Time" /><p className="marca-cliente">{marcaGuardada() || "Maceió"}</p></div>
+const Marca = () => <div className="marca"><img className="logo-claro" src={logo} alt="Nosso Time" /><img className="logo-noite" src={logoNoite} alt="Nosso Time" /><p className="marca-cliente">{marcaGuardada() || "Maceió"}</p></div>
 
 function CampoSenha({ valor, mudar, nova }: { valor: string; mudar: (s: string) => void; nova?: boolean }) {
   const [ver, setVer] = useState(false)

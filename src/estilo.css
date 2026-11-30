@@ -685,3 +685,8 @@ button:active, a.btn:active, [role="button"]:active, .pe-clic:active, .ck-clic:a
 .suporte-bolha p { margin:0; white-space:pre-wrap; word-break:break-word }
 .suporte-enviar { display:flex; gap:8px; align-items:flex-end }
 .suporte-enviar textarea { flex:1; resize:none }
+
+/* Entrada no fundo escuro (Noite): "nosso" branco, "time." e cidade em ouro (pedido do dono 30/11) */
+.marca .logo-noite { display:none }
+[data-modelo="4"] .marca .logo-claro { display:none } [data-modelo="4"] .marca .logo-noite { display:inline-block }
+[data-modelo="4"] .marca .marca-cliente { color:#D9A637 }
