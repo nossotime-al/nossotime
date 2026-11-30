@@ -119,7 +119,7 @@ const quem = (i: Item) => Object.values(i.participantes ?? {}).filter((p) => p.p
 const dia = (n?: number) => (n ? new Date(n).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' }) : '-')
 
 /** Comandos e chamados: números, atrasados, por pessoa e a lista. */
-export function relatorioItens(itens: Item[], desde: number, titulo = 'Comandos e Chamados', sub?: string): DadosRelatorio {
+export function relatorioItens(itens: Item[], desde: number, titulo = 'Comandos e Tarefas', sub?: string): DadosRelatorio {
   const doPeriodo = itens.filter((i) => !desde || i.criado_em >= desde || (!fechado(i)) || (i.atualizado_em ?? 0) >= desde)
   const abertos = doPeriodo.filter((i) => !fechado(i))
   const atras = doPeriodo.filter((i) => atrasado(i))
@@ -133,11 +133,11 @@ export function relatorioItens(itens: Item[], desde: number, titulo = 'Comandos 
     porPessoa.set(p.nome, x)
   }))
   const pessoas = [...porPessoa.entries()].sort((a, b) => b[1].t - a[1].t || b[1].a - a[1].a)
-  const linha = (i: Item) => [i.titulo, i.tipo === 'comando' ? 'Comando' : 'Chamado', situacaoItem(i), dia(i.prazo), quem(i), dia(i.criado_em)]
+  const linha = (i: Item) => [i.titulo, i.tipo === 'comando' ? 'Comando' : 'Tarefa', situacaoItem(i), dia(i.prazo), quem(i), dia(i.criado_em)]
   const col = ['Assunto', 'Tipo', 'Situação', 'Prazo', 'Com quem', 'Criado em']
   return {
     titulo, sub,
-    resumo: `No período há ${doPeriodo.length} comando(s)/chamado(s): ${abertos.length} em aberto, ${atras.length} atrasado(s) e ${resolvidos.length} resolvido(s).${atras.length ? ` Atenção: ${atras.length} passou(aram) do prazo.` : ' Nenhum atraso.'}`,
+    resumo: `No período há ${doPeriodo.length} comando(s)/tarefa(s): ${abertos.length} em aberto, ${atras.length} atrasado(s) e ${resolvidos.length} resolvido(s).${atras.length ? ` Atenção: ${atras.length} passou(aram) do prazo.` : ' Nenhum atraso.'}`,
     grafico: { titulo: '📊 Situação no período', fatias: [
       { rotulo: 'Atrasados', valor: atras.length, cor: '#dc2626' },
       { rotulo: 'Em dia', valor: abertos.length - atras.length, cor: '#2563eb' },
@@ -165,7 +165,7 @@ export function relatorioItem(i: Item): DadosRelatorio {
   const regs = Object.values(i.registros ?? {}).sort((a, b) => a.em - b.em)
   return {
     titulo: i.titulo,
-    sub: `${i.tipo === 'comando' ? 'Comando' : 'Chamado'} · ${situacaoItem(i)} · criado por ${i.criador_assinatura} em ${quando(i.criado_em)}`,
+    sub: `${i.tipo === 'comando' ? 'Comando' : 'Tarefa'} · ${situacaoItem(i)} · criado por ${i.criador_assinatura} em ${quando(i.criado_em)}`,
     numeros: [
       { rotulo: 'Prazo', valor: dia(i.prazo) },
       { rotulo: 'Situação', valor: situacaoItem(i), cor: atrasado(i) ? 'vermelho' : i.status === 'resolvido' ? 'verde' : 'azul' },

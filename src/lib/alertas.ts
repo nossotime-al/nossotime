@@ -24,7 +24,7 @@ export async function ativarAlertas() {
     : 'Este navegador não mostra alertas.')
   const p = await Notification.requestPermission()
   if (p !== 'granted') throw new Error('Os alertas foram bloqueados. Libere as notificações deste site nos ajustes do aparelho.')
-  await alertar('Alertas ativados', 'Você vai ser avisado de Comandos, Chamados, cobranças e reuniões.')
+  await alertar('Alertas ativados', 'Você vai ser avisado de Comandos, Tarefas, cobranças e reuniões.')
 }
 
 export function vibrar(urgente = false) {

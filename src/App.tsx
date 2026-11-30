@@ -19,7 +19,8 @@ import { Reunioes, ReuniaoTela } from './telas/Reunioes'
 import { Chat } from './telas/Chat'
 import { Adm } from './telas/Adm'
 import { Ajustes } from './telas/Ajustes'
-import { Prefeitura } from './telas/Prefeitura'
+import { Prefeitura, Secretaria } from './telas/Prefeitura'
+import { Icone, unidadesDe } from './icones'
 import { Sala } from './telas/Sala'
 import logoPadrao from './assets/nosso-time.svg'
 import iconeNT from './assets/icone-nt.svg'
@@ -97,7 +98,10 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   const nSecs = secs.length
   useEffect(() => escutarSouGabinete(eu.id, setGabinete), [eu.id])
   useEffect(() => escutarSecretarias(setSecs), [])
-  const modoPrefeitura = (doGabinete && nSecs > 0) || nSecs > 1 && (gabinete || Boolean(eu.dono) || orgaos.filter((o) => o.inst === INST).length > 1)
+  // Só Prefeito/Governador, Vice e o Gabinete deles (e o dono) veem todas as secretarias. Secretário vê só a dele (pedido do dono 30/11).
+  const modoPrefeitura = (doGabinete && nSecs > 0) || (nSecs > 1 && (gabinete || Boolean(eu.dono || eu.prefeito)))
+  const minhaSec = !modoPrefeitura && veTudo
+  const un = unidadesDe(nomeOrg)
 
   // Avisos fixados (pedido do dono 30/11): ficam na tela ao abrir o app até a pessoa fechar
   const [fixados, setFixados] = useState<Fixado[]>([])
@@ -167,13 +171,14 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   else if (rota === 'ajustes') tela = <Ajustes eu={eu} />
   else if (rota === 'avisos' && enviaAvisos) tela = <AvisosTela eu={eu} cargo={cargoAviso} secretarias={doGabineteNoOrgao ? secs : []} gabineteOrg={gabOrg} />
   else if (rota === 'prefeitura' && modoPrefeitura) tela = <Prefeitura orgaos={orgaos} trocar={trocar} />
+  else if (rota === 'prefeitura' && minhaSec) tela = <Secretaria s={{ org: ORG, nome: nomeOrg }} itens={itens} unidades={un.nome} />
   else if (rota === 'premium' && (veTudo || gabinete)) tela = <Painel eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} premium veTudo={veTudo} />
   else tela = <Painel eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} veTudo={veTudo} nomeOrg={nomeOrg} todas={modoPrefeitura || gabinete || Boolean(eu.dono || eu.prefeito)} />
   if (rota === 'relatorio-semanal') tela = <>{tela}<RelatorioSemanal fechar={() => ir('#painel')} gerar={(d) => relatorioItens(itens, d, 'Relatório da semana', `${tituloChefe(eu)}${eu.nome ? ' · ' + eu.nome : ''}`)} /></>
 
   const aba = (r: string, icone: string, nome: string, extra = 0) => (
     <a href={'#' + r} className={rota === r || (r === 'painel' && !['caixa', 'reunioes', 'chat', 'novo', 'prefeitura'].includes(rota)) ? 'on' : ''}>
-      <i>{icone}</i>{nome}{extra > 0 && <b className="contador">{extra}</b>}
+      <i><Icone n={icone} /></i>{nome}{extra > 0 && <b className="contador">{extra}</b>}
     </a>
   )
   const reunioesPend = pendentesDeResposta(eu, reunioes).length
@@ -187,29 +192,30 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
           <span><b>Nosso Time {marca}</b><small>{nomeOrg}</small></span>
         </a>
         <div className="topo-acoes">
-          {(veTudo || gabinete) && <a href="#sala" className="so-desktop btn sala-btn">📺 Sala de Comando</a>}
+          {(veTudo || gabinete) && <a href="#sala" className="so-desktop btn sala-btn"><Icone n="sala" t={18} /> Sala de Comando</a>}
           <BotaoAtualizar className="btn quieto" />
-          <button className="btn quieto menu-btn" aria-label="Menu" title="Menu" aria-expanded={menuAberto} onClick={() => setMenuAberto(!menuAberto)}>☰{!alertasOk && (suportado() || precisaGuiaIphone()) && <i className="ponto" />}</button>
+          <button className="btn quieto menu-btn" aria-label="Menu" title="Menu" aria-expanded={menuAberto} onClick={() => setMenuAberto(!menuAberto)}><Icone n="menu" t={20} />{!alertasOk && (suportado() || precisaGuiaIphone()) && <i className="ponto" />}</button>
         </div>
+      </header>
         {menuAberto && (
           <div className="menu-fundo" onClick={() => setMenuAberto(false)}>
             <div className="menu-painel" role="menu" onClick={(e) => { e.stopPropagation(); if ((e.target as HTMLElement).closest('a')) setMenuAberto(false) }}>
-              <p className="menu-quem">👤 {eu.nome}</p>
-              {!alertasOk && (suportado() || precisaGuiaIphone()) && <button className="menu-item destaque" onClick={() => { setMenuAberto(false); if (precisaGuiaIphone()) { setGuiaIos(true); return } void ativarAlertas().then(() => setAlertasOk(true)).catch((e) => alert((e as Error).message)) }}>🔔 Ativar alertas</button>}
-              {(veTudo || gabinete) && <a href="#sala" className="menu-item so-desktop">📺 Sala de Comando</a>}
-              {modoPrefeitura && <a href="#prefeitura" className="menu-item">🏛️ {nomeGoverno()} (todas as secretarias)</a>}
-              {adm && <a href="#adm" className="menu-item">👑 ADM</a>}
-              {outraPlataforma && <a className="menu-item" href={outraPlataforma} target="_blank" rel="noopener" onClick={(e) => { e.preventDefault(); void abrirComPasse(outraPlataforma) }}>⇄ Ir para o Time Operação</a>}
+              <p className="menu-quem"><Icone n="pessoa" t={18} /><span><b>{eu.nome}</b><small>{assinatura(eu)}</small></span></p>
+              {!alertasOk && (suportado() || precisaGuiaIphone()) && <button className="menu-item destaque" onClick={() => { setMenuAberto(false); if (precisaGuiaIphone()) { setGuiaIos(true); return } void ativarAlertas().then(() => setAlertasOk(true)).catch((e) => alert((e as Error).message)) }}><Icone n="alerta" t={20} />Ativar alertas</button>}
+              {(veTudo || gabinete) && <a href="#sala" className="menu-item so-desktop"><Icone n="sala" t={20} />Sala de Comando</a>}
+              {modoPrefeitura && <a href="#prefeitura" className="menu-item"><Icone n="secretarias" t={20} />{nomeGoverno()} (todas as secretarias)</a>}
+              {minhaSec && <a href="#prefeitura" className="menu-item"><Icone n={un.icone} t={20} />{un.nome} da secretaria</a>}
+              {adm && <a href="#adm" className="menu-item"><Icone n="adm" t={20} />ADM</a>}
+              {outraPlataforma && <a className="menu-item" href={outraPlataforma} target="_blank" rel="noopener" onClick={(e) => { e.preventDefault(); void abrirComPasse(outraPlataforma) }}><Icone n="trocar" t={20} />Ir para o Time Operação</a>}
               {orgaos.length > 1 && <>
                 <p className="menu-titulo">Trocar de órgão</p>
                 {orgaos.map((o) => <button key={o.inst + '/' + o.org} className={'menu-item' + (o.inst === INST && o.org === ORG ? ' ativo' : '')} onClick={() => { setMenuAberto(false); trocar(o) }}>{o.nome}</button>)}
               </>}
-              {enviaAvisos && <a href="#avisos" className="menu-item">📣 Avisos</a>}
-              <a href="#ajustes" className="menu-item">⚙️ Configurações</a>
+              {enviaAvisos && <a href="#avisos" className="menu-item"><Icone n="avisos" t={20} />Avisos</a>}
+              <a href="#ajustes" className="menu-item"><Icone n="config" t={20} />Configurações</a>
             </div>
           </div>
         )}
-      </header>
       <AvisoVersao />
       <AvisosNaTela eu={eu} lista={fixados} modelo={modeloAviso} rota={rota} marca={marca} nomeOrg={nomeOrg} logo={logo} />
       {guiaIos && <GuiaIphone nome={'Nosso Time ' + marca} fechar={() => setGuiaIos(false)} />}
@@ -217,14 +223,14 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
       <main className="conteudo">{tela}</main>
       <nav className="dock">
         <a href="#painel" className="dock-marca so-lateral"><img src={logo || iconeNT} alt="" /><span><b>Nosso Time {marca}</b><small>{nomeOrg}</small></span></a>
-        {aba('painel', '🏠', 'Painel')}
-        {doGabinete && modoPrefeitura ? aba('prefeitura', '🏛️', 'Secretarias') : aba('caixa', '📋', 'Demandas')}
-        <a href="#novo" className={'central' + (novosParaMim ? ' pisca-central' : '')} aria-label={nucleo ? 'Novo Comando' : 'Novo Chamado'}>{novosParaMim > 0 && <b className="contador-central" title="Novos para você">{novosParaMim}</b>}<i>＋</i><span>{nucleo ? 'Comando' : 'Chamado'}</span></a>
-        {aba('reunioes', '📅', 'Reuniões', reunioesPend)}
-        {aba('chat', '💬', 'Chat', chatsNovos)}
+        {aba('painel', 'painel', 'Painel')}
+        {doGabinete && modoPrefeitura ? aba('prefeitura', 'secretarias', 'Secretarias') : aba('caixa', 'demandas', 'Demandas')}
+        <a href="#novo" className={'central' + (novosParaMim ? ' pisca-central' : '')} aria-label={nucleo ? 'Novo Comando' : 'Nova Tarefa'}>{novosParaMim > 0 && <b className="contador-central" title="Novos para você">{novosParaMim}</b>}<i><Icone n="mais" t={26} /></i><span>{nucleo ? 'Comando' : 'Tarefa'}</span></a>
+        {aba('reunioes', 'reunioes', 'Reuniões', reunioesPend)}
+        {aba('chat', 'chat', 'Chat', chatsNovos)}
         <span className="dock-base so-lateral">
-          {(veTudo || gabinete) && <a href="#sala"><i>📺</i>Sala de Comando</a>}
-          <a href="#ajustes" className={rota === 'ajustes' ? 'on' : ''}><i>⚙️</i>Configurações</a>
+          {(veTudo || gabinete) && <a href="#sala"><i><Icone n="sala" /></i>Sala de Comando</a>}
+          <a href="#ajustes" className={rota === 'ajustes' ? 'on' : ''}><i><Icone n="config" /></i>Configurações</a>
           <span className="dock-eu"><b>{eu.nome}</b><small>{assinatura(eu)}{online.has(eu.id) ? ' · online' : ''}</small></span>
         </span>
       </nav>

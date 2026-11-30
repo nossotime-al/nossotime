@@ -171,12 +171,12 @@ export function AdicionarAoPainel({ fechar, coluna, todas, nomeOrg, aoEscolher }
     const itens = (d.itens ?? []).filter((i) => !fechado(i)).sort((a, b) => a.prazo - b.prazo)
     return [
       { grupo: 'A secretaria inteira', ops: [
-        { tipo: 'secretaria', titulo: `Resumo · ${s}`, sub: 'comandos e chamados em aberto, atrasados e % no prazo', busca: s },
+        { tipo: 'secretaria', titulo: `Resumo · ${s}`, sub: 'comandos e tarefas em aberto, atrasados e % no prazo', busca: s },
         { tipo: 'chamados', titulo: `Chamados · ${s}`, sub: 'Time Operação: abertos, atrasados e resolvidos', busca: s + ' chamados' },
         { tipo: 'inspecoes', titulo: `Inspeções · ${s}`, sub: 'Time Operação: visitas, ambientes péssimos', busca: s + ' inspeções inspecao' },
       ] },
       { grupo: `Unidades (${unidades.length})`, ops: unidades.map(([id, n]) => ({ tipo: 'unidade' as const, ref: id, titulo: n, sub: 'chamados e inspeções desta unidade', busca: n })) },
-      { grupo: `Comandos, monitoramentos e chamados em aberto (${itens.length})`, ops: itens.map((i) => ({ tipo: 'item' as const, ref: i.id, titulo: i.titulo, sub: [nomeFormato(i), 'prazo ' + quando(i.prazo), i.responsavel_nome].filter(Boolean).join(' · '), busca: i.titulo + ' ' + (i.responsavel_nome ?? '') })) },
+      { grupo: `Comandos, monitoramentos e tarefas em aberto (${itens.length})`, ops: itens.map((i) => ({ tipo: 'item' as const, ref: i.id, titulo: i.titulo, sub: [nomeFormato(i), 'prazo ' + quando(i.prazo), i.responsavel_nome].filter(Boolean).join(' · '), busca: i.titulo + ' ' + (i.responsavel_nome ?? '') })) },
     ]
   }, [sec.org, sec.nome, d])
   const sem = (x: string) => x.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()

@@ -30,7 +30,7 @@ export function Caixa({ itens, filtro, ir, veTudo, eu }: { itens: Item[]; filtro
     <>
       {meus && eu && (filtro === 'meus' || !filtro) && <><Titulo sobre={veTudo ? 'VISÃO DO SECRETÁRIO' : 'MINHAS DEMANDAS'} titulo="Demandas" /><MeusAbertos eu={eu} lista={abertos} /></>}
       {meus && eu && filtro && filtro !== 'meus' && abertos.some((a) => !a.resolvido_em) && <button className="ab-atalho" onClick={() => ir('#caixa/meus')}>Meus comandos abertos · {abertos.filter((a) => !a.resolvido_em).length}<span>›</span></button>}
-      <Titulo sobre={veTudo ? 'VISÃO DO SECRETÁRIO · TUDO' : 'MINHAS DEMANDAS'} titulo="Comandos e Chamados"><BotaoRelatorio gerar={(d) => relatorioItens(lista, d, 'Comandos e Chamados', `${FILTROS.find((x) => x.f === f)?.t}${b ? ` · busca: ${busca}` : ''}`)} /></Titulo>
+      <Titulo sobre={veTudo ? 'VISÃO DO SECRETÁRIO · TUDO' : 'MINHAS DEMANDAS'} titulo="Comandos e Tarefas"><BotaoRelatorio gerar={(d) => relatorioItens(lista, d, 'Comandos e Tarefas', `${FILTROS.find((x) => x.f === f)?.t}${b ? ` · busca: ${busca}` : ''}`)} /></Titulo>
       <div className="filtros">{FILTROS.map((x) => <button key={x.f} className={'pilula' + (x.f === f ? ' on' : '')} onClick={() => ir('#caixa/' + x.f)}>{x.t}</button>)}</div>
       <input className="busca" placeholder="Buscar" value={busca} onChange={(e) => setBusca(e.target.value)} />
       {!lista.length && <p className="dica">Nada aqui.</p>}
