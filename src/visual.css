@@ -270,3 +270,8 @@ html body .topo-acoes .btn-inicio { display:inline-flex; align-items:center; gap
 .topo .marca-topo b, .topo .marca-topo small { white-space:nowrap }
 @media (max-width:480px) { .topo .marca-cidade { display:none } .topo .marca-topo small { overflow:hidden; text-overflow:clip } }
 @media (max-width:350px) { html body .topo-acoes .btn-inicio span { display:none } }
+
+/* Arrastar direto no painel (prefeito, vice, gabinete do prefeito e secretário) */
+.peca { position: relative; }
+.peca-alca-direta { position: absolute; top: 8px; left: 8px; z-index: 3; width: 30px; height: 30px; border-radius: 99px; border: 1px solid #dfe6f0; background: #fff; color: #2f6fd6; display: grid; place-items: center; cursor: grab; touch-action: none; padding: 0; }
+.peca-alca-direta svg { width: 16px; height: 16px; }
