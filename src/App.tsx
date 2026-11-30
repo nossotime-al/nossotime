@@ -172,7 +172,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   if (rota === 'relatorio-semanal') tela = <>{tela}<RelatorioSemanal fechar={() => ir('#painel')} gerar={(d) => relatorioItens(itens, d, 'Relatório da semana', `${tituloChefe(eu)}${eu.nome ? ' · ' + eu.nome : ''}`)} /></>
 
   const aba = (r: string, icone: string, nome: string, extra = 0) => (
-    <a href={'#' + r} className={rota === r || (r === 'painel' && !['caixa', 'reunioes', 'chat', 'novo'].includes(rota)) ? 'on' : ''}>
+    <a href={'#' + r} className={rota === r || (r === 'painel' && !['caixa', 'reunioes', 'chat', 'novo', 'prefeitura'].includes(rota)) ? 'on' : ''}>
       <i>{icone}</i>{nome}{extra > 0 && <b className="contador">{extra}</b>}
     </a>
   )
@@ -218,7 +218,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
       <nav className="dock">
         <a href="#painel" className="dock-marca so-lateral"><img src={logo || iconeNT} alt="" /><span><b>Nosso Time {marca}</b><small>{nomeOrg}</small></span></a>
         {aba('painel', '🏠', 'Painel')}
-        {aba('caixa', '📋', 'Demandas')}
+        {doGabinete && modoPrefeitura ? aba('prefeitura', '🏛️', 'Secretarias') : aba('caixa', '📋', 'Demandas')}
         <a href="#novo" className={'central' + (novosParaMim ? ' pisca-central' : '')} aria-label={nucleo ? 'Novo Comando' : 'Novo Chamado'}>{novosParaMim > 0 && <b className="contador-central" title="Novos para você">{novosParaMim}</b>}<i>＋</i><span>{nucleo ? 'Comando' : 'Chamado'}</span></a>
         {aba('reunioes', '📅', 'Reuniões', reunioesPend)}
         {aba('chat', '💬', 'Chat', chatsNovos)}
