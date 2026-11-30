@@ -79,7 +79,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   const [guiaIos, setGuiaIos] = useState(false)
   const [menuAberto, setMenuAberto] = useState(false)
   const [chatsNovos, setChatsNovos] = useState(0)
-  useLigarMeuPainel(eu.id)
+  useLigarMeuPainel(eu.id, eu.tipo)
   useEffect(() => escutarConversas(eu.id, (c) => setChatsNovos(c.filter((x) => !x.lida).length)), [eu.id])
   // Prefeito e Vice veem tudo do Gabinete do Prefeito; o Secretário, tudo da secretaria dele
   const veTudo = ehChefe(eu.tipo) || Boolean(eu.dono)

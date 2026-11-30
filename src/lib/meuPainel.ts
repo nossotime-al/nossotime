@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { onValue, ref, set } from 'firebase/database'
-import { auth, db, limpo } from './firebase'
+import { auth, db, INST, limpo } from './firebase'
+import type { Tipo } from './modelo'
 
 /*
  * Painel do jeito de cada um (pedido do dono, 30/11): a ordem dos blocos (arrastar), o bloco maximizado,
@@ -24,6 +25,11 @@ export type ConfigPainel = {
 
 let uidAtual = ''
 let cfg: ConfigPainel = {}
+/** Tela padrão do perfil, montada pelo dono no Time ADM (instituicoes/{inst}/config/painel_padrao/{perfil}). */
+let padrao: ConfigPainel = {}
+let temProprio = false
+/** Perfil usado na tela padrão: prefeito | vice_prefeito | gabinete_prefeito | secretario | servidor. */
+export const perfilPainel = (t: Tipo) => (t === 'prefeito' || t === 'vice_prefeito' || t === 'gabinete_prefeito' || t === 'secretario' ? t : 'servidor')
 const ouvintes = new Set<() => void>()
 const avisar = () => ouvintes.forEach((o) => o())
 const chave = (uid: string) => 'nt_painel_' + uid
@@ -35,14 +41,20 @@ function gravarLocal(uid: string, c: ConfigPainel) {
 }
 
 /** Liga o painel da pessoa (uma vez, no app logado). */
-export function useLigarMeuPainel(uid: string) {
+export function useLigarMeuPainel(uid: string, tipo: Tipo) {
   useEffect(() => {
-    uidAtual = uid; cfg = lerLocal(uid); avisar()
-    return onValue(ref(db, `paineis/${uid}`), (s) => {
+    uidAtual = uid; cfg = lerLocal(uid); temProprio = Object.keys(cfg).length > 0; avisar()
+    const fim1 = onValue(ref(db, `paineis/${uid}`), (s) => {
       if (!s.exists()) return
-      cfg = s.val() as ConfigPainel; gravarLocal(uid, cfg); avisar()
+      temProprio = true; cfg = s.val() as ConfigPainel; gravarLocal(uid, cfg); avisar()
     }, () => undefined)
-  }, [uid])
+    // quem ainda não mexeu no painel vê a tela padrão do perfil (o dono monta no Time ADM)
+    const fim2 = onValue(ref(db, `instituicoes/${INST}/config/painel_padrao/${perfilPainel(tipo)}`), (s) => {
+      padrao = (s.val() as ConfigPainel) ?? {}
+      if (!temProprio) { cfg = structuredClone(padrao); avisar() }
+    }, () => undefined)
+    return () => { fim1(); fim2() }
+  }, [uid, tipo])
 }
 
 export function useMeuPainel(): ConfigPainel {
@@ -51,14 +63,18 @@ export function useMeuPainel(): ConfigPainel {
 
 export function mudarPainel(f: (c: ConfigPainel) => ConfigPainel) {
   const uid = uidAtual || auth.currentUser?.uid || ''
+  temProprio = true
   cfg = limpo(f(structuredClone(cfg))); avisar()
   if (!uid) return
   gravarLocal(uid, cfg)
   void set(ref(db, `paineis/${uid}`), cfg).catch(() => undefined)
 }
 
-/** "Configurar ação padrão": volta a ordem, o tamanho e os blocos tirados ao padrão. O que foi adicionado continua. */
-export const voltarPadrao = () => mudarPainel((c) => ({ fixados: c.fixados, sala: c.sala }))
+/**
+ * "Configurar ação padrão": volta a ordem, o tamanho e os blocos tirados à tela padrão do perfil (Time ADM).
+ * O que a pessoa adicionou continua, junto com o que a tela padrão traz.
+ */
+export const voltarPadrao = () => mudarPainel((c) => ({ ...structuredClone(padrao), fixados: { ...(padrao.fixados ?? {}), ...(c.fixados ?? {}) }, sala: c.sala ?? padrao.sala }))
 export const voltarPadraoSala = () => mudarPainel((c) => ({ ...c, sala: undefined, sala_max: undefined }))
 
 export const novoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
