@@ -265,3 +265,8 @@ html body .topo-acoes .btn, html body .topo-acoes button { background:#16294f; c
 :root[data-modelo="5"] .topo-acoes .btn, :root[data-modelo="5"] .topo-acoes button, :root[data-modelo="6"] .topo-acoes .btn, :root[data-modelo="6"] .topo-acoes button { background:#0b2a5b; color:#fff; border-color:#0b2a5b }
 /* Botão Início no topo (30/11): pequeno, ícone de casa + "Início" */
 html body .topo-acoes .btn-inicio { display:inline-flex; align-items:center; gap:5px; padding:6px 10px; font-size:13px; font-weight:650; text-decoration:none; min-height:36px }
+/* Topo responsivo (30/11): no celular nada é cortado no meio. Tela estreita mostra só "Nosso Time" (a secretaria fica embaixo);
+   o nome completo volta em telas maiores. Em celular muito estreito, o botão Início fica só com a casinha. */
+.topo .marca-topo b, .topo .marca-topo small { white-space:nowrap }
+@media (max-width:480px) { .topo .marca-cidade { display:none } .topo .marca-topo small { overflow:hidden; text-overflow:clip } }
+@media (max-width:350px) { html body .topo-acoes .btn-inicio span { display:none } }
