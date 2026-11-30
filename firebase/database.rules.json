@@ -392,6 +392,23 @@
         ".read": "auth != null && auth.uid === $uid",
         ".write": "auth != null && auth.uid === $uid"
       }
+    },
+    "suporte": {
+      ".read": "(auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)",
+      "$uid": {
+        ".read": "(((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)) || (auth.uid === $uid))",
+        ".write": "(((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)) || (((auth.uid === $uid) && (newData.child('de').val() === $uid))))",
+        ".validate": "newData.hasChildren(['de', 'status', 'atualizado_em']) && (newData.child('status').val() === 'aberto' || newData.child('status').val() === 'fechado')"
+      }
+    },
+    "suporte_msgs": {
+      "$uid": {
+        ".read": "(((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)) || (auth.uid === $uid))",
+        "$mid": {
+          ".write": "(((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)) || (((auth.uid === $uid) && (newData.child('autor').val() === 'usuario'))))",
+          ".validate": "newData.hasChildren(['autor', 'texto', 'em']) && newData.child('texto').isString() && newData.child('texto').val().length > 0 && newData.child('texto').val().length <= 2000"
+        }
+      }
     }
   }
 }
