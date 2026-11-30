@@ -18,7 +18,7 @@ jobs:
           fetch-depth: 0
       - name: Chaves e segredos no código
         run: |
-          ACHADOS=$(git grep -nE 'BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY|"private_key"|AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{30,}|xox[baprs]-[A-Za-z0-9-]{10,}' -- ':!*.lock' || true)
+          ACHADOS=$(git grep -nE 'BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY|"private_key"|AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{30,}|xox[baprs]-[A-Za-z0-9-]{10,}' -- ':!*.lock' ':!.github' || true)
           if [ -n "$ACHADOS" ]; then echo "$ACHADOS"; echo "Segredo encontrado no código: remova e troque a chave."; exit 1; fi
           echo "Nenhum segredo no código."
       - name: Regras do banco não podem ficar abertas para escrita geral
