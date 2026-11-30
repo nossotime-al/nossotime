@@ -39,7 +39,7 @@ export function BlocoSenha() {
         await updatePassword(u, nova); pronto()
       })}>Trocar senha</button>
       <p className="dica">Esqueceu a senha atual?</p>
-      <button className="largo" disabled={ocupado || !u.email} onClick={() => void executar(async () => { await redefinirSenha(u.email ?? ''); setAviso('Mandamos um link para ' + u.email + '.') })}>✉️ Receber link por e-mail</button>
+      <button className="largo" disabled={ocupado || !u.email} onClick={() => void executar(async () => { await redefinirSenha(u.email ?? ''); setAviso('Mandamos um link para ' + u.email + '.') })}>Receber link por e-mail</button>
     </>
   )
 }
