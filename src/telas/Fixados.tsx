@@ -3,7 +3,7 @@ import { onValue, ref } from 'firebase/database'
 import { escutarItensDe, escutarSecretarias } from '../lib/dados'
 import { db, ORG } from '../lib/firebase'
 import { atrasado, fechado, nomeFormato, numeros, quando, type Item } from '../lib/modelo'
-import { desafixar, fixar, type Fixado, type TipoFixado } from '../lib/meuPainel'
+import { chaveFixado, desafixar, fixar, useMeuPainel, type Fixado, type TipoFixado } from '../lib/meuPainel'
 import { abrirFolha, linhaDoItem, type LinhaF } from './Folha'
 import { pedirSenha } from './PedirSenha'
 
@@ -181,10 +181,12 @@ export function AdicionarAoPainel({ fechar, coluna, todas, nomeOrg, aoEscolher }
   }, [sec.org, sec.nome, d])
   const sem = (x: string) => x.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
   const filtro = sem(busca.trim())
+  const cfgP = useMeuPainel()
   const escolher = (o: Opcao) => {
+    const ja = Object.values(cfgP.fixados ?? {}).some((x) => chaveFixado(x) === chaveFixado({ tipo: o.tipo, org: sec.org, ref: o.ref }))
     const id = fixar({ tipo: o.tipo, org: sec.org, ref: o.ref, titulo: o.titulo, sub: lista.length > 1 || o.tipo === 'unidade' || o.tipo === 'item' ? sec.nome : '' }, coluna)
     if (aoEscolher) { aoEscolher(id); fechar(); return }
-    setFeito(`"${o.titulo}" foi para o seu painel.`)
+    setFeito(ja ? `"${o.titulo}" já está no seu painel.` : `"${o.titulo}" foi para o seu painel.`)
   }
   return (
     <div className="fo-fundo" onClick={fechar}>

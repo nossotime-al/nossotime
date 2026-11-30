@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { mudarPainel, useMeuPainel, voltarPadrao, type Fixado } from '../lib/meuPainel'
+import { mudarPainel, semRepetidos, useMeuPainel, voltarPadrao, type Fixado } from '../lib/meuPainel'
 import { AdicionarAoPainel, CartaoFixado, IconeFixado, tirarFixado } from './Fixados'
 import { pedirSenha } from './PedirSenha'
 
@@ -30,7 +30,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
   const [add, setAdd] = useState(false)
   const [arr, setArr] = useState<{ id: string; alvo?: string; col?: Col } | null>(null)
   const ocultos = new Set(cfg.ocultos ?? [])
-  const fixados = Object.values(cfg.fixados ?? {}).sort((a, b) => b.em - a.em)
+  const fixados = semRepetidos(cfg.fixados).sort((a, b) => b.em - a.em)
   const todasPecas: (Peca & { fx?: Fixado })[] = [
     ...pecas,
     ...fixados.map((f) => ({ id: f.id, titulo: f.titulo, col: 'lado' as Col, fx: f, no: <section className="bloco fx-bloco"><h2><IconeFixado tipo={f.tipo} /> {f.titulo}{f.sub && <small>{f.sub}</small>}</h2><CartaoFixado f={f} /></section> })),
