@@ -158,7 +158,9 @@ function NovoAviso({ eu, cargo, destinos, voltar }: { eu: Membro; cargo: string;
       <div className="campo">Importância
         <div className="fx-seg"><button type="button" className={!urgente ? 'on' : ''} onClick={() => setUrgente(false)}>Normal</button><button type="button" className={urgente ? 'on urg' : ''} onClick={() => setUrgente(true)}>Urgente</button></div>
       </div>
-      <label className="campo">Anexo (opcional, foto ou PDF)<input type="file" accept="image/*,application/pdf" onChange={(e) => setArquivo(e.target.files?.[0] ?? null)} /></label>
+      <div className="campo">Anexo (opcional)
+        <label className="fx-arquivo"><Ic d={IC.clip} s={16} />{arquivo ? arquivo.name : 'Escolher foto ou PDF'}<input type="file" accept="image/*,application/pdf" onChange={(e) => setArquivo(e.target.files?.[0] ?? null)} /></label>
+      </div>
       <button className="primario largo" disabled={ocupado}><Ic d={IC.send} s={17} />{ocupado ? 'Enviando…' : 'Enviar aviso'}</button>
       <p className="fx-nota"><Ic d={IC.info} s={15} />Fica na tela de cada pessoa ao abrir o app até ela fechar. Quem tem os alertas ligados recebe também no celular.</p>
     </form>
