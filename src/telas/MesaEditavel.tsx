@@ -1,0 +1,152 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { mudarPainel, useMeuPainel, voltarPadrao, type Fixado } from '../lib/meuPainel'
+import { AdicionarAoPainel, CartaoFixado, IconeFixado, tirarFixado } from './Fixados'
+import { pedirSenha } from './PedirSenha'
+
+/*
+ * Painel do jeito do cliente (pedido do dono, 30/11):
+ *  - cada bloco tem "Maximizar": só aquele bloco na tela toda (fica assim até tocar em "Voltar ao painel");
+ *  - "Organizar": arrastar os blocos pela alça (dedo, caneta ou mouse) ou usar as setas; tirar um bloco pede a senha;
+ *  - "＋ Adicionar": qualquer secretaria, unidade, chamado, inspeção ou comando vira um bloco ao vivo;
+ *  - "Configurar ação padrão" volta a ordem e os tamanhos do começo, sem perguntar nada.
+ * Tocar no título de qualquer bloco também maximiza.
+ */
+export type Col = 'resumo' | 'meio' | 'lado'
+export type Peca = { id: string; titulo: string; col: Col; no: ReactNode; fixa?: boolean }
+const COLS: Col[] = ['resumo', 'meio', 'lado']
+
+function Ic({ d }: { d: string }) {
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+}
+const MAX = 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'
+const MIN = 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5'
+const ALCA = 'M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01'
+
+export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, colClasse }: {
+  pecas: Peca[]; classe: string; antes?: ReactNode; depois?: ReactNode; todas: boolean; nomeOrg: string; colClasse?: Partial<Record<Col, string>>
+}) {
+  const cfg = useMeuPainel()
+  const [editando, setEditando] = useState(false)
+  const [add, setAdd] = useState(false)
+  const [arr, setArr] = useState<{ id: string; alvo?: string; col?: Col } | null>(null)
+  const ocultos = new Set(cfg.ocultos ?? [])
+  const fixados = Object.values(cfg.fixados ?? {}).sort((a, b) => b.em - a.em)
+  const todasPecas: (Peca & { fx?: Fixado })[] = [
+    ...pecas,
+    ...fixados.map((f) => ({ id: f.id, titulo: f.titulo, col: 'lado' as Col, fx: f, no: <section className="bloco fx-bloco"><h2><IconeFixado tipo={f.tipo} /> {f.titulo}{f.sub && <small>{f.sub}</small>}</h2><CartaoFixado f={f} /></section> })),
+  ]
+  const porId = new Map(todasPecas.map((p) => [p.id, p]))
+  // monta as colunas: a ordem guardada primeiro; o que é novo entra no lugar padrão
+  const colunas: Record<Col, string[]> = { resumo: [], meio: [], lado: [] }
+  const usados = new Set<string>()
+  for (const c of COLS) for (const id of cfg.ordem?.[c] ?? []) if (porId.has(id) && !usados.has(id)) { colunas[c].push(id); usados.add(id) }
+  for (const p of todasPecas) if (!usados.has(p.id)) { if (p.fx) colunas[p.col].unshift(p.id); else colunas[p.col].push(p.id); usados.add(p.id) }
+  const salvarOrdem = (c: Record<Col, string[]>) => mudarPainel((x) => ({ ...x, ordem: c }))
+  const mover = (id: string, col: Col, antesDe?: string) => {
+    const c: Record<Col, string[]> = { resumo: colunas.resumo.filter((x) => x !== id), meio: colunas.meio.filter((x) => x !== id), lado: colunas.lado.filter((x) => x !== id) }
+    const k = antesDe ? c[col].indexOf(antesDe) : -1
+    if (k < 0) c[col].push(id); else c[col].splice(k, 0, id)
+    salvarOrdem(c)
+  }
+  const passo = (id: string, d: -1 | 1) => {
+    // no celular é uma coluna só: anda pela sequência inteira (resumo, meio, lado)
+    const seq = COLS.flatMap((c) => colunas[c].filter((x) => !ocultos.has(x)).map((x) => ({ x, c })))
+    const k = seq.findIndex((s) => s.x === id), alvo = seq[k + d]
+    if (!alvo) return
+    if (d === -1) mover(id, alvo.c, alvo.x)
+    else { const depois = seq[k + 2]; mover(id, alvo.c, depois && depois.c === alvo.c ? depois.x : undefined) }
+  }
+  const maximizar = (id: string) => mudarPainel((x) => ({ ...x, max: id }))
+  const tirar = async (p: Peca & { fx?: Fixado }) => {
+    if (p.fx) return tirarFixado(p.fx)
+    if (await pedirSenha(`Tirar o bloco "${p.titulo}" do seu painel. Você pode colocar de volta em Organizar.`)) mudarPainel((x) => ({ ...x, ocultos: [...(x.ocultos ?? []), p.id] }))
+  }
+  const devolver = (id: string) => mudarPainel((x) => ({ ...x, ocultos: (x.ocultos ?? []).filter((o) => o !== id) }))
+
+  // arrastar pela alça (pointer events: dedo, caneta e mouse)
+  const arrRef = useRef(arr); arrRef.current = arr
+  useEffect(() => {
+    if (!arr) return
+    const alvoEm = (x: number, y: number) => {
+      const el = document.elementFromPoint(x, y) as HTMLElement | null
+      const p = el?.closest<HTMLElement>('[data-peca]'), c = el?.closest<HTMLElement>('[data-col]')
+      return { alvo: p?.dataset.peca, col: (c?.dataset.col as Col | undefined) }
+    }
+    const mexe = (e: PointerEvent) => { e.preventDefault(); const a = alvoEm(e.clientX, e.clientY); setArr((v) => (v ? { ...v, ...a } : v)) }
+    const solta = () => {
+      const a = arrRef.current; setArr(null)
+      if (!a || !a.col || a.alvo === a.id) return
+      mover(a.id, a.col, a.alvo)
+    }
+    addEventListener('pointermove', mexe, { passive: false }); addEventListener('pointerup', solta); addEventListener('pointercancel', solta)
+    return () => { removeEventListener('pointermove', mexe); removeEventListener('pointerup', solta); removeEventListener('pointercancel', solta) }
+  }, [arr?.id])
+
+  const barra = (
+    <div className={'org-barra' + (editando ? ' on' : '')}>
+      {editando ? <>
+        <span className="org-dica">Arraste pela alça <Ic d={ALCA} /> ou use as setas. Tirar pede a senha.</span>
+        <button onClick={() => setAdd(true)}><Ic d="M12 5v14M5 12h14" />Adicionar</button>
+        <button onClick={() => voltarPadrao()}><Ic d="M4 12a8 8 0 1 0 2.3-5.7M4 4v4h4" />Configurar ação padrão</button>
+        <button className="primario" onClick={() => setEditando(false)}>Pronto</button>
+      </> : <>
+        <button onClick={() => setAdd(true)}><Ic d="M12 5v14M5 12h14" />Adicionar ao painel</button>
+        <button onClick={() => setEditando(true)}><Ic d={ALCA} />Organizar</button>
+        {(cfg.ordem || cfg.ocultos?.length) && <button className="quieto" onClick={() => voltarPadrao()}><Ic d="M4 12a8 8 0 1 0 2.3-5.7M4 4v4h4" />Configurar ação padrão</button>}
+      </>}
+    </div>
+  )
+  const janela = add && <AdicionarAoPainel fechar={() => setAdd(false)} todas={todas} nomeOrg={nomeOrg} coluna="lado" />
+
+  // um bloco maximizado: só ele na tela
+  const max = cfg.max && porId.get(cfg.max)
+  if (max) return (
+    <div className={classe + ' mesa-maximizada'}>
+      <div className="org-barra max">
+        <b className="org-max-t">{max.titulo}</b>
+        <button onClick={() => mudarPainel((x) => ({ ...x, max: undefined }))}><Ic d={MIN} />Voltar ao painel</button>
+        <button className="quieto" onClick={() => voltarPadrao()}><Ic d="M4 12a8 8 0 1 0 2.3-5.7M4 4v4h4" />Configurar ação padrão</button>
+      </div>
+      <div className="peca peca-max" data-peca={max.id}>{max.no}</div>
+      {depois}{janela}
+    </div>
+  )
+
+  const quantos = COLS.reduce((n, c) => n + colunas[c].filter((x) => !ocultos.has(x)).length, 0)
+  let pos = 0
+  return (
+    <div className={classe + (editando ? ' organizando' : '') + (arr ? ' arrastando' : '')}>
+      {antes}
+      {barra}
+      {COLS.map((c) => (
+        <div key={c} className={'mesa-col mesa-' + c + (colClasse?.[c] ? ' ' + colClasse[c] : '') + (arr?.col === c && !arr.alvo ? ' alvo-col' : '')} data-col={c}>
+          {colunas[c].filter((id) => !ocultos.has(id)).map((id) => {
+            const p = porId.get(id)!; const k = pos++
+            return (
+              <div key={id} className={'peca' + (arr?.id === id ? ' pega' : '') + (arr?.alvo === id && arr.id !== id ? ' alvo' : '')} data-peca={id}
+                onClick={(e) => { if (editando) return; const h = (e.target as HTMLElement).closest('h2'); if (h && !(e.target as HTMLElement).closest('button,a,[role=button]')) maximizar(id) }}>
+                {editando ? (
+                  <div className="peca-ed">
+                    <button className="peca-alca" aria-label={'Arrastar ' + p.titulo} onPointerDown={(e) => { e.preventDefault(); setArr({ id }) }}><Ic d={ALCA} /></button>
+                    <b>{p.titulo}</b>
+                    <button aria-label="Subir" disabled={k === 0} onClick={() => passo(id, -1)}><Ic d="M12 19V5M6 11l6-6 6 6" /></button>
+                    <button aria-label="Descer" disabled={k === quantos - 1} onClick={() => passo(id, 1)}><Ic d="M12 5v14M6 13l6 6 6-6" /></button>
+                    {!p.fixa && <button className="peca-tira" aria-label={'Tirar ' + p.titulo} onClick={() => void tirar(p)}><Ic d="M6 6l12 12M18 6L6 18" /></button>}
+                  </div>
+                ) : <button className="peca-max-b" aria-label={'Maximizar ' + p.titulo} title="Maximizar" onClick={(e) => { e.stopPropagation(); maximizar(id) }}><Ic d={MAX} /></button>}
+                <div className="peca-corpo">{p.no}</div>
+              </div>
+            )
+          })}
+          {editando && c === 'lado' && ocultos.size > 0 && (
+            <section className="bloco org-tirados">
+              <h2>Blocos tirados</h2>
+              {[...ocultos].filter((id) => porId.has(id)).map((id) => <button key={id} className="fo-l" onClick={() => devolver(id)}><span><b>{porId.get(id)!.titulo}</b><small>Toque para colocar de volta</small></span><i aria-hidden="true">＋</i></button>)}
+            </section>
+          )}
+        </div>
+      ))}
+      {depois}{janela}
+    </div>
+  )
+}

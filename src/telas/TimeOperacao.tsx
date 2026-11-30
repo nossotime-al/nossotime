@@ -40,7 +40,7 @@ export function TimeOperacao({ premium }: { premium?: boolean }) {
         <a className="kpi ouro" href="https://timeoperacao.site/#chamados" target="_blank" rel="noopener noreferrer"><span>Reincidentes</span><b>{abertos.filter((c) => Object.keys(c.reincidencias ?? {}).length).length}</b></a>
       </div>
       {resolvidos.length > 0 && <p className="dica">{Math.round((noPrazo / resolvidos.length) * 100)}% resolvidos no prazo · {abertos.filter((c) => c.prazo < agora).length} atrasados agora</p>}
-      {!cs.length && <p className="dica">Nenhum chamado aberto no Time Operação ainda.</p>}
+      {!cs.length && <a className="fx-vazio" href="https://timeoperacao.site/#chamados" target="_blank" rel="noopener noreferrer">Nenhum chamado no Time Operação ainda.<small>Toque para abrir</small></a>}
       {piores.length > 0 && (<><h3>Escolas com mais pendências</h3>
         <table className="tabela"><thead><tr><th>Escola</th><th>Abertos</th><th>Atrasados</th></tr></thead>
           <tbody>{piores.map(([n, v]) => <tr key={n} className="clicavel" onClick={() => window.open('https://timeoperacao.site/#chamados', '_blank', 'noopener')}><td>{n}</td><td>{v.a}</td><td className={v.at ? 'alerta' : ''}>{v.at}</td></tr>)}</tbody></table></>)}

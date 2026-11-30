@@ -1,3 +1,4 @@
+import { pedirSenha } from './PedirSenha'
 import { useState } from 'react'
 import { criarReuniao, excluirReuniao, mudarReuniao, responderReuniao } from '../lib/dados'
 import { cartao, doCampo, paraCampo, quando, type Membro, type Reuniao } from '../lib/modelo'
@@ -142,7 +143,7 @@ export function ReuniaoTela({ r, eu, membros, online, adm, ir }: { r?: Reuniao; 
         <div className="linha-botoes rodape">
           {r.status === 'agendada' && <button disabled={ocupado} onClick={() => void executar(() => mudarReuniao(r.id, { status: 'ativa' }))}>▶️ Iniciar agora</button>}
           <button onClick={() => setEditar(true)}>✏️ Editar</button>
-          <button className="perigo quieto" onClick={() => { if (confirm('Excluir esta reunião? Ela vai para a lixeira e o ADM pode restaurar em até 30 dias.')) void executar(async () => { await excluirReuniao(r.id); ir('#reunioes') }) }}>Excluir</button>
+          <button className="perigo quieto" onClick={() => void pedirSenha('Excluir esta reunião. Ela vai para a lixeira e o ADM pode restaurar em até 30 dias.').then((ok) => { if (ok) void executar(async () => { await excluirReuniao(r.id); ir('#reunioes') }) })}>Excluir</button>
         </div>
       )}
     </article>

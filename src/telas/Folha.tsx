@@ -8,7 +8,7 @@ import { semPct, andamento, atrasado, falta, fechado, nomeFormato, percentual, q
  * Em celular sobe de baixo; no computador abre ao lado.
  */
 
-export type LinhaF = { t: string; s?: string; cor?: string; item?: Item; reuniao?: Reuniao; ir?: string }
+export type LinhaF = { t: string; s?: string; cor?: string; item?: Item; reuniao?: Reuniao; ir?: string; /** link de fora (Time Operação) */ fora?: string }
 export type Folha =
   | { tipo: 'item'; item: Item }
   | { tipo: 'reuniao'; r: Reuniao }
@@ -143,13 +143,13 @@ export function FolhaDetalhe({ eu, membros, ir }: { eu: Membro; membros: Membro[
             <div className="fo-t"><b>{f.titulo}</b>{f.sub && <small className="fo-s">{f.sub}</small>}</div>
             <div className="fo-lista">
               {f.linhas.slice(0, 100).map((l, k) => (
-                <button key={k} className="fo-l" onClick={() => (l.item ? ir2({ tipo: 'item', item: l.item }) : l.reuniao ? ir2({ tipo: 'reuniao', r: l.reuniao }) : l.ir ? (abrirFolha(null), ir(l.ir)) : undefined)}>
+                <button key={k} className="fo-l" onClick={() => (l.item ? ir2({ tipo: 'item', item: l.item }) : l.reuniao ? ir2({ tipo: 'reuniao', r: l.reuniao }) : l.ir ? (abrirFolha(null), ir(l.ir)) : l.fora ? window.open(l.fora, '_blank', 'noopener') : undefined)}>
                   <em style={{ background: l.cor ?? 'var(--acento)' }} /><span><b>{l.t}</b>{l.s && <small>{l.s}</small>}</span><i aria-hidden="true">›</i>
                 </button>
               ))}
               {!f.linhas.length && <p className="dica">{f.vazio ?? 'Nada por aqui agora.'}</p>}
             </div>
-            {f.atalho && <div className="fo-acoes"><button onClick={() => { abrirFolha(null); ir(f.atalho!.ir) }}>{f.atalho.t} ›</button></div>}
+            {f.atalho && <div className="fo-acoes"><button onClick={() => { const a = f.atalho!.ir; abrirFolha(null); if (a.startsWith('http')) window.open(a, '_blank', 'noopener'); else ir(a) }}>{f.atalho.t} {f.atalho.ir.startsWith('http') ? '↗' : '›'}</button></div>}
           </>}
         </div>
       </div>
