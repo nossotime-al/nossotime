@@ -275,7 +275,7 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
     { id: 'blocos', titulo: 'Meus blocos', col: 'lado', no: <MeusBlocos eu={eu} /> },
   ]
   return (
-    <MesaEditavel pecas={pecas} todas={Boolean(todas)} executivo={['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario'].includes(eu.tipo)} nomeOrg={nomeOrg ?? ''} colClasse={{ meio: equipe ? 'com-equipe' : '' }}
+    <MesaEditavel pecas={pecas} todas={Boolean(todas)} nomeOrg={nomeOrg ?? ''} colClasse={{ meio: equipe ? 'com-equipe' : '' }}
       classe={'mesa' + (estilo ? ' mesa-' + estilo : ' mesa-classico') + (minhasReunioesAgora(eu, reunioes).length ? ' com-agora' : '')}
       antes={<ReuniaoAgora eu={eu} reunioes={reunioes} ir={ir} />}
       depois={<FolhaDetalhe eu={eu} membros={membros} ir={ir} />} />
