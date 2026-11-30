@@ -125,7 +125,7 @@ function Secretaria({ s, itens, voltar }: { s: Sec; itens: Item[] | null | undef
     </a>
   )
   const vazio = (t: string, a?: Aba) => <button className="sc-vazio" onClick={() => a && setAba(a)}>{t}</button>
-  const ABAS: [Aba, string, number | string][] = [['resumo', 'Resumo', ''], ['demandas', 'Comandos e chamados', abertos.length], ['chamados', 'Chamados das unidades', csAb.length], ['inspecoes', 'Inspeções', feitas.length], ['unidades', 'Unidades', unidades.length]]
+  const ABAS: [Aba, string, number | string][] = [['resumo', 'Resumo', ''], ['demandas', 'Comandos e monitoramento', abertos.length], ['chamados', 'Chamados das unidades', csAb.length], ['inspecoes', 'Inspeções', feitas.length], ['unidades', 'Unidades', unidades.length]]
 
   return (
     <div className="sc">
@@ -139,7 +139,7 @@ function Secretaria({ s, itens, voltar }: { s: Sec; itens: Item[] | null | undef
 
       {aba === 'resumo' && <>
         <div className="sc-kpis">
-          <button onClick={() => setAba('demandas')}><b>{n.andamento}</b><small>comandos e chamados em aberto</small></button>
+          <button onClick={() => setAba('demandas')}><b>{n.andamento}</b><small>comandos e monitoramentos em aberto</small></button>
           <button className={n.urgentes ? 'verm' : ''} onClick={() => setAba('demandas')}><b>{n.urgentes}</b><small>urgentes</small></button>
           <button className={n.atrasados ? 'ouro' : ''} onClick={() => setAba('demandas')}><b>{n.atrasados}</b><small>atrasados</small></button>
           <button className="verde" onClick={() => setAba('demandas')}><b>{n.pct}%</b><small>no prazo · {n.concluidas} entregues</small></button>
@@ -151,7 +151,7 @@ function Secretaria({ s, itens, voltar }: { s: Sec; itens: Item[] | null | undef
         <section className="bloco"><h2>O que precisa de atenção</h2>
           {abertos.filter((i) => i.nivel === 'urgente' || atrasado(i)).slice(0, 8).map(linhaItem)}
           {csAb.filter((c) => c.prioridade === 'Urgente' || c.prazo < agora).slice(0, 8).map(linhaCh)}
-          {!abertos.some((i) => i.nivel === 'urgente' || atrasado(i)) && !csAb.some((c) => c.prioridade === 'Urgente' || c.prazo < agora) && vazio('Nada urgente nem atrasado agora. Toque para ver todos os comandos e chamados.', 'demandas')}
+          {!abertos.some((i) => i.nivel === 'urgente' || atrasado(i)) && !csAb.some((c) => c.prioridade === 'Urgente' || c.prazo < agora) && vazio('Nada urgente nem atrasado agora. Toque para ver os comandos e monitoramentos.', 'demandas')}
         </section>
       </>}
       {aba === 'demandas' && <section className="bloco">
