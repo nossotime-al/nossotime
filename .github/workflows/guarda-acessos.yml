@@ -1,0 +1,25 @@
+name: Guarda de acessos
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+jobs:
+  guarda:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Bloqueia mudança no cadastro de acesso sem revisão explícita
+        env:
+          TITULO: ${{ github.event.pull_request.title }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          MUDOU=$(git diff --name-only "$BASE" "$HEAD" | grep -E '^(src/lib/acesso\.ts|src/telas/Entrada\.tsx|firebase/database\.rules\.json)$' || true)
+          if [ -n "$MUDOU" ] && ! echo "$TITULO" | grep -q '\[acesso-revisado\]'; then
+            echo "Esta PR mexe no acesso de pessoas que já estão cadastradas:"
+            echo "$MUDOU"
+            echo "Antes de mesclar, confirme que membros, convites e contas existentes continuam iguais e coloque [acesso-revisado] no título."
+            exit 1
+          fi
+          echo "OK"
