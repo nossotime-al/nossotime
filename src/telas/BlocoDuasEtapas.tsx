@@ -1,4 +1,4 @@
-/** Configurações: ligar/desligar "Entrar em 2 etapas" (código por SMS) e escolher o modelo da tela do código. */
+/** Configurações › Entrar em 2 etapas: ligar/desligar "Entrar em 2 etapas" (código por SMS) e escolher o modelo da tela do código. */
 import { useState } from 'react'
 import { auth } from '../lib/firebase'
 import type { MultiFactorResolver } from 'firebase/auth'
@@ -34,7 +34,6 @@ export function BlocoDuasEtapas() {
   )
   return (
     <section className="bloco">
-      <h2>🔐 Entrar em 2 etapas</h2>
       <Mensagens />
       {ligado ? (
         <>

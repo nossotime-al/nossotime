@@ -658,3 +658,17 @@ button:active, a.btn:active, [role="button"]:active, .pe-clic:active, .ck-clic:a
 .sc-cheia { position:fixed; inset:0; z-index:60; overflow:auto; padding:16px max(16px,3vw) 32px; background:var(--fundo,#EEF2F8) }
 .sc-cheia .sc-kpis { grid-template-columns:repeat(auto-fill,minmax(200px,1fr)) }
 .sc-cheia .sc-kpis b { font-size:32px }
+
+/* Configurações em botões (regra geral do dono 30/11: uma configuração por botão, sem poluição) */
+.cfg-lista { display:grid; gap:8px; margin:14px 0 18px }
+.cfg-item { display:flex; align-items:center; gap:12px; width:100%; min-height:62px; padding:10px 14px; text-align:left; background:var(--cartao); border:1px solid var(--linha); border-radius:var(--raio) }
+.cfg-item > i { font-style:normal; font-size:20px; width:28px; text-align:center; flex:0 0 28px }
+.cfg-item > span { display:grid; gap:2px; flex:1; min-width:0 }
+.cfg-item > span b { font-weight:700 }
+.cfg-item > span small { color:var(--suave); font-weight:500; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.cfg-item > em { font-style:normal; color:var(--suave); font-size:22px; line-height:1 }
+.cfg-voltar { background:transparent; border:0; color:var(--primario); padding:6px 0; min-height:40px; font-weight:700 }
+.cfg-parte .bloco { margin-top:18px }
+.campos-col { display:grid; gap:8px; margin:8px 0 }
+.campos-col input { width:100% }
+.cfg-parte .largo { margin-top:8px }
