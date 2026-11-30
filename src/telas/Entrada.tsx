@@ -53,7 +53,7 @@ function TelaConvite({ aoMudar }: { aoMudar: () => void }) {
   )
   // perfis fixos: Prefeito, Vice e Gabinete ficam no setor "Gabinete do Prefeito"; o Secretário, no "Gabinete". Só o Servidor escolhe setor.
   const setorFixo = c!.setor_id ? setores.find((s) => s.id === c!.setor_id)?.nome ?? c!.setor_id
-    : ehGabinetePrefeito(c!.tipo) ? `Gabinete do ${chefeMaior()}` : c!.tipo === 'secretario' ? 'Gabinete' : ''
+    : ehGabinetePrefeito(c!.tipo) ? `Gabinete do ${chefeMaior()}` : c!.tipo === 'secretario' || c!.tipo === 'gabinete' ? 'Gabinete' : ''
   return (
     <section className="cartao entrada"><Marca />
       <h2>Criar seu acesso</h2>

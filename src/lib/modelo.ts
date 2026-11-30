@@ -4,19 +4,19 @@
  * Perfis (regra do dono, 30/11/2026):
  *  - Gabinete do Prefeito (órgão fixo de toda prefeitura): Prefeito, Vice-prefeito e Gabinete do Prefeito.
  *    No modelo Governo: Governador, Vice-governador e Gabinete do Governador.
- *  - Secretarias: Secretário e Servidor ('setor' no banco; aparece como "Servidor").
- *  'gabinete' e 'assessoria' continuam valendo para quem já entrou antes, mas não são mais oferecidos.
+ *  - Secretarias (30/11, 01:13): Secretário, Gabinete do Secretário ('gabinete') e Servidor ('setor').
+ *  'assessoria' continua valendo para quem já entrou antes, mas não é mais oferecida.
  */
 export type Tipo = 'secretario' | 'gabinete' | 'assessoria' | 'setor' | 'prefeito' | 'vice_prefeito' | 'gabinete_prefeito'
 export const TIPOS: { t: Tipo; nome: string }[] = [
   { t: 'secretario', nome: 'Secretário(a)' },
-  { t: 'gabinete', nome: 'Equipe de Gabinete' },
+  { t: 'gabinete', nome: 'Gabinete do Secretário' },
   { t: 'assessoria', nome: 'Assessoria' },
   { t: 'setor', nome: 'Servidor(a)' },
 ]
 /** Perfis fixos do Gabinete do Prefeito e das secretarias. */
 export const PERFIS_GABINETE: Tipo[] = ['prefeito', 'vice_prefeito', 'gabinete_prefeito']
-export const PERFIS_SECRETARIA: Tipo[] = ['secretario', 'setor']
+export const PERFIS_SECRETARIA: Tipo[] = ['secretario', 'gabinete', 'setor']
 export const ehGabinetePrefeito = (t?: Tipo) => t === 'prefeito' || t === 'vice_prefeito' || t === 'gabinete_prefeito'
 export const nomeTipo = (t: Tipo) => {
   const c = chefeMaior()
@@ -50,7 +50,7 @@ export function assinatura(m: Pick<Membro, 'nome' | 'tipo' | 'setor_nome'> & { p
   if (m.prefeito) { const c = chefeMaior(); return m.tipo === 'secretario' ? `${c} - ${p}` : m.tipo === 'assessoria' ? `Gabinete do ${c} - ${p} - Assessor` : `Gabinete do ${c} - ${p}` }
   if (m.tipo === 'secretario') return `Secretário - ${p}`
   if (m.tipo === 'assessoria') return `Secretário - ${p} - Assessor`
-  if (m.tipo === 'gabinete') return `Secretário - ${p} - Equipe de Gabinete`
+  if (m.tipo === 'gabinete') return `Gabinete do Secretário - ${p}`
   return `${m.setor_nome || 'Setor'} - ${p}`
 }
 

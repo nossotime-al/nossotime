@@ -28,8 +28,8 @@ let cfg: ConfigPainel = {}
 /** Tela padrão do perfil, montada pelo dono no Time ADM (instituicoes/{inst}/config/painel_padrao/{perfil}). */
 let padrao: ConfigPainel = {}
 let temProprio = false
-/** Perfil usado na tela padrão: prefeito | vice_prefeito | gabinete_prefeito | secretario | servidor. */
-export const perfilPainel = (t: Tipo) => (t === 'prefeito' || t === 'vice_prefeito' || t === 'gabinete_prefeito' || t === 'secretario' ? t : 'servidor')
+/** Perfil usado na tela padrão: prefeito | vice_prefeito | gabinete_prefeito | secretario | gabinete_secretario | servidor. */
+export const perfilPainel = (t: Tipo) => (t === 'prefeito' || t === 'vice_prefeito' || t === 'gabinete_prefeito' || t === 'secretario' ? t : t === 'gabinete' ? 'gabinete_secretario' : 'servidor')
 const ouvintes = new Set<() => void>()
 const avisar = () => ouvintes.forEach((o) => o())
 const chave = (uid: string) => 'nt_painel_' + uid
