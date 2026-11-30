@@ -1,3 +1,4 @@
+import { pedirSenha } from './PedirSenha'
 import { useEffect, useState } from 'react'
 import {
   aceitarApoio, adicionarApoio, iniciarItem, recusarApoio, cancelarItem, cobrar, editarItem, monitorar, repassarItem, comentar, concluirParte, enviarVarios, excluirItem, fecharItem, informarProgresso, reabrirItem, rejeitarItem, validarProgresso, avancar, registrarEntrega,
@@ -297,7 +298,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
       <div className="linha-botoes rodape">
         <BotaoRelatorio gerar={() => relatorioItem(i)} semPeriodo />
         {!aberto && (souPart || souCriador) && <button onClick={() => void executar(() => reabrirItem(i, eu))}>↩️ Reabrir</button>}
-        {(souCriador || (eu.dono && veTudo)) && <button className="perigo quieto" onClick={() => { if (confirm('Excluir este item? Ele vai para a lixeira e o ADM pode restaurar em até 30 dias.')) void executar(async () => { await excluirItem(i); ir('#caixa') }) }}>Excluir</button>}
+        {(souCriador || (eu.dono && veTudo)) && <button className="perigo quieto" onClick={() => void pedirSenha(`Excluir "${i.titulo}". Ele vai para a lixeira e o ADM pode restaurar em até 30 dias.`).then((ok) => { if (ok) void executar(async () => { await excluirItem(i); ir('#caixa') }) })}>Excluir</button>}
       </div>
     </article>
   )

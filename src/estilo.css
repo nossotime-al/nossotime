@@ -559,3 +559,65 @@ button:active, a.btn:active, [role="button"]:active, .pe-clic:active, .ck-clic:a
 .campo .marcar input { width: auto; }
 .opcoes.avancos { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 10px; }
 .opcoes.avancos .opcao { min-width: 64px; }
+
+/* ---------------------------------------------------------------- Painel do jeito do cliente (30/11):
+   arrastar, maximizar, tirar (com senha), adicionar qualquer dado e "Configurar ação padrão" */
+.org-barra { display:flex; gap:8px; flex-wrap:wrap; align-items:center; justify-content:flex-end; margin:0 0 10px }
+.org-barra button { min-height:36px; padding:6px 12px; font-size:13px; gap:6px }
+.org-barra svg, .peca-ed svg, .peca-max-b svg { width:16px; height:16px; flex:none }
+.org-barra.on { background:var(--cartao); border:1px dashed var(--acento); border-radius:var(--raio); padding:8px 10px; justify-content:flex-start }
+.org-dica { flex:1 1 220px; font-size:13px; color:var(--suave); display:inline-flex; gap:4px; align-items:center }
+.org-barra.max { justify-content:flex-start } .org-max-t { flex:1; font-size:16px }
+.peca { position:relative }
+.peca-corpo:empty { display:none } .peca:has(> .peca-corpo:empty) { display:none }
+.organizando .peca:has(> .peca-corpo:empty) { display:block }
+.peca-max-b { position:absolute; top:6px; right:6px; z-index:3; min-height:30px; width:30px; padding:0; border-radius:8px; background:var(--cartao); color:var(--suave); opacity:.75; box-shadow:var(--sombra) }
+.peca-max-b:hover, .peca-max-b:focus-visible { opacity:1; color:var(--acento) }
+.peca .bloco > h2, .peca .mesa-lista > h2 { padding-right:36px; cursor:pointer }
+.peca-ed { display:flex; align-items:center; gap:6px; background:var(--acento); color:#fff; border-radius:10px 10px 0 0; padding:4px 6px; font-size:13px }
+.peca-ed b { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.peca-ed button { min-height:34px; width:38px; padding:0; background:rgba(255,255,255,.16); color:#fff; border-color:transparent }
+.peca-ed .peca-alca { cursor:grab; touch-action:none; width:44px } .peca-ed .peca-tira { background:rgba(217,45,32,.9) }
+.organizando .peca { outline:2px dashed var(--acento); outline-offset:2px; border-radius:var(--raio); margin-bottom:12px }
+.organizando .peca-corpo { pointer-events:none; opacity:.9; max-height:260px; overflow:hidden }
+.arrastando, .arrastando * { cursor:grabbing !important; user-select:none }
+.peca.pega { opacity:.45 } .peca.alvo { box-shadow:0 -4px 0 0 var(--ouro) } .mesa-col.alvo-col { outline:2px dashed var(--ouro); outline-offset:4px; border-radius:var(--raio) }
+.org-tirados .fo-l { width:100% }
+.mesa-maximizada { display:block !important; height:auto !important }
+.peca-max .mesa-rola > * { display:revert !important }
+.peca-max .bloco, .peca-max .mesa-lista { font-size:1.06em } .peca-max .kpis { grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)) }
+/* bloco vazio: continua tocável */
+.fx-vazio { display:grid; gap:2px; width:100%; justify-items:start; text-align:left; background:var(--chip); border:1px dashed var(--linha); color:var(--suave); font-weight:600; padding:12px 14px; border-radius:12px; text-decoration:none; min-height:48px }
+.fx-vazio small { font-weight:500; font-size:12px; color:var(--acento) }
+/* item adicionado ao painel */
+.fx-bloco h2 { display:flex; align-items:center; gap:8px; flex-wrap:wrap } .fx-bloco h2 small { font-size:12px; color:var(--suave); font-weight:600 }
+.fx-ic { width:20px; height:20px; flex:none; color:var(--acento) }
+.fx-nums { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-bottom:8px }
+.fx-num { display:grid; justify-items:start; gap:0; padding:8px 10px; text-align:left } .fx-num b { font-size:24px } .fx-num span { font-size:12px; color:var(--suave) }
+.fx-num.verm b { color:var(--alerta) } .fx-num.verde b { color:var(--ok) } .fx-num.azul b { color:var(--acento) } .fx-num.ouro b { color:var(--ouro) }
+.fx-lin { display:grid; gap:6px }
+.fx-l { display:flex; gap:10px; align-items:flex-start; justify-content:flex-start; text-align:left; width:100%; padding:8px 10px; min-height:44px }
+.fx-l em { width:9px; height:9px; border-radius:50%; margin-top:5px; flex:none } .fx-l span { display:grid } .fx-l small { color:var(--suave); font-weight:500; font-size:12px }
+.add-janela .fo-l { width:100% } .add-janela .fo-l .fx-ic { margin-top:2px }
+.add-secs { display:flex; gap:6px; flex-wrap:wrap; margin:6px 0 } .add-secs button { min-height:36px; padding:6px 12px; font-size:13px } .add-secs .on { background:var(--primario); color:var(--primario-t) }
+.add-busca { width:100%; margin:6px 0 4px; padding:10px 12px; border-radius:10px; border:1px solid var(--linha); background:var(--campo) }
+.add-grupo { margin-top:6px }
+/* senha de 6 dígitos (Modelo A, Caixinhas) */
+.senha-fundo { align-items:center !important; justify-content:center !important; z-index:90 }
+.senha-janela { background:var(--cartao); color:var(--texto); border-radius:20px; padding:22px 20px 16px; width:min(380px, calc(100% - 32px)); display:grid; gap:8px; justify-items:center; text-align:center; box-shadow:0 20px 60px rgba(0,0,0,.35) }
+.senha-ic { width:34px; height:34px; color:var(--acento) } .senha-janela > b { font-size:18px } .senha-motivo { margin:0; color:var(--suave); font-size:14px }
+.senha-janela .linha-botoes { width:100%; justify-content:flex-end }
+.caixas-pin { position:relative; display:block; margin:6px 0 } .caixas-pin input { position:absolute; inset:0; opacity:0; width:100%; height:100%; font-size:16px }
+.caixas-desenho { display:flex; gap:8px; pointer-events:none } .caixas-desenho i { width:42px; height:52px; border-radius:10px; border:2px solid var(--linha); display:grid; place-items:center; font-style:normal; font-size:26px; background:var(--campo) }
+.caixas-desenho i.on { border-color:var(--acento) } .caixas-desenho i.cur { border-color:var(--acento); box-shadow:0 0 0 3px rgba(79,179,242,.25) }
+.caixas-pin:focus-within .caixas-desenho i.cur { animation:ra-pisca 1s steps(2) infinite }
+@media (min-width:900px) { .mesa > .org-barra { grid-column:1 / -1; margin:0 } }
+@media (min-width:1200px) and (min-height:620px) {
+  .mesa { grid-template-rows:auto minmax(0,1fr) } .mesa.com-agora { grid-template-rows:auto auto minmax(0,1fr) }
+  .mesa-meio > .peca { flex:1; min-height:0; display:flex; flex-direction:column } .mesa-meio > .peca > .peca-corpo { flex:1; min-height:0; display:flex; flex-direction:column }
+  .mesa-meio.com-equipe > .peca:has(.mesa-equipe) { flex:.85 }
+  .organizando .mesa-meio > .peca { flex:none } .organizando .mesa-col { overflow-y:auto }
+  .mesa-meio > .peca + .peca { margin-top:10px }
+  .mesa-maximizada .peca-max .mesa-lista { height:calc(100dvh - 150px) }
+}
+@media (min-width:1800px) { .mesa-lado > .peca { break-inside:avoid } }

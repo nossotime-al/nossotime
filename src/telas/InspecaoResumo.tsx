@@ -49,7 +49,7 @@ export function InspecaoResumo({ premium }: { premium?: boolean }) {
         <a className="kpi vermelho" href="https://timeoperacao.site/#painel" target="_blank" rel="noopener noreferrer"><span>Ambientes péssimos</span><b>{totalPess}</b></a>
         <a className="kpi ouro" href="https://timeoperacao.site/#painel" target="_blank" rel="noopener noreferrer"><span>Em andamento</span><b>{vs.filter((v) => v.status === 'draft').length}</b></a>
       </div>
-      {!feitas.length && <p className="dica">Nenhuma inspeção concluída ainda.</p>}
+      {!feitas.length && <a className="fx-vazio" href="https://timeoperacao.site/#painel" target="_blank" rel="noopener noreferrer">Nenhuma inspeção concluída ainda.<small>Toque para abrir</small></a>}
       {piores.length > 0 && (<><h3>Ranking: escolas em pior situação</h3>
         <table className="tabela"><thead><tr><th>Escola</th><th>Péssimos</th><th>Índice</th></tr></thead>
           <tbody>{piores.map(({ v, pess, pontos }) => <tr key={v.unit_id} className="clicavel" onClick={() => window.open('https://timeoperacao.site/#painel', '_blank', 'noopener')}><td>{nome(v.unit_id)}<small className="sub"> · {dataBR(v.inspected_on)}</small></td><td className={pess ? 'alerta' : ''}>{pess}</td><td>{pontos}</td></tr>)}</tbody></table>

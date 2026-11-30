@@ -1,3 +1,4 @@
+import { pedirSenha } from './PedirSenha'
 /*
  * Complementos do painel (pedido do dono, 29/11): tela premium própria, separada das Configurações.
  * 3 modelos aprovados: A Vitrine em tela cheia (padrão), B Gaveta com prévia, C Catálogo por tema.
@@ -59,7 +60,7 @@ function NoPainel({ bs }: { bs: Bloco[] }) {
       <Mensagens />
       {bs.map((b) => (
         <div key={b.id} className="cp-linha"><i>{iconeDe(b.tipo)}</i><span><b>{b.titulo}</b><small>{b.quem === 'nucleo' ? 'Só o Núcleo' : 'Todos veem'}</small></span>
-          <button type="button" disabled={ocupado} onClick={() => void executar(() => remove(no('config', 'blocos', b.id)))}>Tirar</button></div>
+          <button type="button" disabled={ocupado} onClick={() => void pedirSenha(`Tirar "${b.titulo}" dos complementos do painel.`).then((ok) => { if (ok) void executar(() => remove(no('config', 'blocos', b.id))) })}>Tirar</button></div>
       ))}
     </div>
   )

@@ -1,3 +1,4 @@
+import { pedirSenha } from './PedirSenha'
 import { useEffect, useState } from 'react'
 import { onValue, push, remove, set } from 'firebase/database'
 import { limpo, no } from '../lib/firebase'
@@ -38,7 +39,7 @@ export function AgendaOficial({ eu }: { eu: Membro }) {
           <div key={c.id} className={'agenda-linha' + (ehHoje ? ' hoje' : '')}>
             <span className="agenda-data"><b>{dia.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })}</b><small>{dia.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</small></span>
             <span className="agenda-txt"><strong>{c.titulo}</strong><small>{c.tipo}{c.local ? ` · 📍 ${c.local}` : ''}{ehHoje ? ' · HOJE' : ''}</small>{c.obs && <small>{c.obs}</small>}</span>
-            {pode && <button className="mini" disabled={ocupado} title="Tirar da agenda" onClick={() => { if (confirm(`Tirar "${c.titulo}" da agenda?`)) void executar(() => remove(no('agenda', c.id))) }}>✕</button>}
+            {pode && <button className="mini" disabled={ocupado} title="Tirar da agenda" onClick={() => void pedirSenha(`Tirar "${c.titulo}" da agenda.`).then((ok) => { if (ok) void executar(() => remove(no('agenda', c.id))) })}>✕</button>}
           </div>
         )
       })}
