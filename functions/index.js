@@ -114,3 +114,30 @@ functions.cloudEvent('opInspecao', async (ev) => {
 require('./vigias')
 require('./semanal')
 require('./passe')
+
+/* ------------------------------------------------------------------ Avisos fixados (pedido do dono 30/11)
+ * Quando o Gabinete do Prefeito/Governador, o Secretário (secretaria única) ou o Time ADM grava um aviso em
+ * instituicoes/{inst}/orgaos/{org}/fixados/{id}, manda o alerta para o celular de cada membro ativo daquele órgão.
+ * O aviso em si fica na tela do app até a pessoa fechar (isso é feito no app).
+ */
+functions.cloudEvent('fixadoPush', async (ev) => {
+  const aviso = lerEvento(ev)
+  const a = aviso.delta !== undefined ? aviso.delta : aviso
+  const p = caminhoDe(ev).split('/') // instituicoes / inst / orgaos / org / fixados / id
+  const inst = p[1]; const org = p[3]
+  if (!inst || !org || !a || !a.titulo) return
+  const ms = await db().ref(`instituicoes/${inst}/orgaos/${org}/membros`).get()
+  const uids = Object.entries(ms.val() || {}).filter(([, m]) => m && m.ativo === true).map(([uid]) => uid)
+  for (const uid of uids) {
+    const snap = await db().ref(`push_tokens/${uid}`).get()
+    const lista = Object.entries(snap.val() || {}).filter(([, t]) => t && t.token && t.app !== 'op')
+    if (!lista.length) continue
+    const r = await admin.messaging().sendEachForMulticast({
+      tokens: lista.map(([, t]) => t.token),
+      data: { titulo: (a.urgente ? 'Aviso urgente: ' : 'Aviso: ') + String(a.titulo), texto: String(a.texto || ''), url: './', urgente: a.urgente ? '1' : '', tag: 'fixado-' + p[5] },
+      webpush: { headers: { Urgency: 'high', TTL: '86400' } },
+    })
+    await Promise.all(r.responses.map((x, i) => (!x.success && /not-registered|invalid-registration|invalid-argument/.test((x.error && x.error.code) || ''))
+      ? db().ref(`push_tokens/${uid}/${lista[i][0]}`).remove() : null))
+  }
+})

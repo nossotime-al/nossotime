@@ -5,7 +5,7 @@ import { auth, db, INST, no, noInst, ORG, usarOrgao } from './lib/firebase'
 import { ehDono, escolherOrgao, linkTimeOperacao, meusOrgaos, type OrgaoNT } from './lib/acesso'
 import { escutarAvisos, escutarConversas, escutarSecretarias, garantirGabinete, escutarSouGabinete, escutarItens, escutarMembros, escutarOnline, escutarReunioes, limparAvisosAntigos, marcarPresenca, type Aviso } from './lib/dados'
 import { alertar, ativos, suportado, ativarAlertas, vibrar } from './lib/alertas'
-import { assinatura, cartao, definirEsfera, nomeGoverno, ehChefe, ehGabinetePrefeito, ehNucleo, tituloChefe, type Item, type Membro, type Reuniao } from './lib/modelo'
+import { assinatura, cartao, definirEsfera, nomeGoverno, nomeTipo, ehChefe, ehGabinetePrefeito, ehNucleo, tituloChefe, type Item, type Membro, type Reuniao } from './lib/modelo'
 import { RelatorioSemanal, relatorioItens } from './telas/Relatorio'
 import { Complementos } from './telas/Complementos'
 import { Entrada } from './telas/Entrada'
@@ -27,6 +27,9 @@ import { lerLateral } from './lib/lateral'
 import { GuiaIphone, precisaGuiaIphone } from './telas/GuiaIphone'
 import { AvisoVersao, BotaoAtualizar } from './telas/Atualizar'
 import { abrirComPasse } from './lib/passe'
+import { AvisosNaTela, AvisosTela } from './telas/Fixados'
+import { escutarFixados, lerModeloAviso, podeEnviarAviso, type Fixado } from './lib/fixados'
+import { escutarOrgGabinete } from './lib/dados'
 
 const useHash = () => {
   const [h, setH] = useState(location.hash || '#painel')
@@ -93,6 +96,19 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   useEffect(() => escutarSecretarias(setSecs), [])
   const modoPrefeitura = (doGabinete && nSecs > 0) || nSecs > 1 && (gabinete || Boolean(eu.dono) || orgaos.filter((o) => o.inst === INST).length > 1)
 
+  // Avisos fixados (pedido do dono 30/11): ficam na tela ao abrir o app até a pessoa fechar
+  const [fixados, setFixados] = useState<Fixado[]>([])
+  useEffect(() => escutarFixados(setFixados), [])
+  const [modeloAviso, setModeloAviso] = useState(lerModeloAviso)
+  useEffect(() => { const f = () => setModeloAviso(lerModeloAviso()); addEventListener('nt-aviso', f); return () => removeEventListener('nt-aviso', f) }, [])
+  const [gabOrg, setGabOrg] = useState('')
+  useEffect(() => escutarOrgGabinete(setGabOrg), [])
+  const [modeloCliente, setModeloCliente] = useState<number | null>(null)
+  useEffect(() => onValue(ref(db, `orgaos/${ORG}/config/modelo`), (s) => setModeloCliente(typeof s.val() === 'number' ? (s.val() as number) : null), () => undefined), [])
+  const enviaAvisos = podeEnviarAviso(eu, ORG, gabOrg, modeloCliente)
+  const doGabineteNoOrgao = (doGabinete && ORG === gabOrg) || Boolean(eu.dono)
+  const cargoAviso = eu.dono ? 'Equipe Nosso Time' : ehGabinetePrefeito(eu.tipo) ? nomeTipo(eu.tipo) : `Secretário · ${nomeOrg}`
+
   useEffect(() => escutarItens(eu.id, veTudo, setItens), [eu.id, veTudo])
   useEffect(() => escutarMembros(setMembros), [])
   useEffect(() => escutarReunioes(setReunioes), [])
@@ -146,6 +162,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   else if (rota === 'adm' && adm) tela = <Adm eu={eu} logoAtual={logo} />
   else if (rota === 'complementos' && adm) tela = <Complementos ir={ir} />
   else if (rota === 'ajustes') tela = <Ajustes eu={eu} />
+  else if (rota === 'avisos' && enviaAvisos) tela = <AvisosTela eu={eu} cargo={cargoAviso} secretarias={doGabineteNoOrgao ? secs : []} gabineteOrg={gabOrg} />
   else if (rota === 'prefeitura' && modoPrefeitura) tela = <Prefeitura orgaos={orgaos} trocar={trocar} />
   else if (rota === 'premium' && (veTudo || gabinete)) tela = <Painel eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} premium veTudo={veTudo} />
   else tela = <Painel eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} veTudo={veTudo} />
@@ -183,12 +200,14 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
                 <p className="menu-titulo">Trocar de órgão</p>
                 {orgaos.map((o) => <button key={o.inst + '/' + o.org} className={'menu-item' + (o.inst === INST && o.org === ORG ? ' ativo' : '')} onClick={() => { setMenuAberto(false); trocar(o) }}>{o.nome}</button>)}
               </>}
+              {enviaAvisos && <a href="#avisos" className="menu-item">📣 Avisos</a>}
               <a href="#ajustes" className="menu-item">⚙️ Configurações</a>
             </div>
           </div>
         )}
       </header>
       <AvisoVersao />
+      <AvisosNaTela eu={eu} lista={fixados} modelo={modeloAviso} rota={rota} marca={marca} nomeOrg={nomeOrg} logo={logo} />
       {guiaIos && <GuiaIphone nome={'Nosso Time ' + marca} fechar={() => setGuiaIos(false)} />}
       {toast && <button className={'toast' + (toast.urgente ? ' urg' : '')} onClick={() => { setToast(null); if (toast.item) ir('#item/' + toast.item); else if (toast.reuniao) ir('#reuniao/' + toast.reuniao) }}><b>{toast.titulo}</b><span>{toast.texto}</span></button>}
       <main className="conteudo">{tela}</main>

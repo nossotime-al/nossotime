@@ -10,6 +10,7 @@ import { carregarFontes } from '../lib/visual'
 import { BlocoDuasEtapas } from './BlocoDuasEtapas'
 import '../visual.css'
 import { guardarLateral, lerLateral, MODELOS_LATERAL } from '../lib/lateral'
+import { guardarModeloAviso, lerModeloAviso, MODELOS_AVISO } from '../lib/fixados'
 
 export const MODELOS = [
   { id: '4', nome: 'Noite · premium (padrão)', cores: ['#061630', '#4FB3F2', '#D9A637'] },
@@ -28,6 +29,7 @@ export function aplicarModelo(id = modeloAtual()) {
 export function Ajustes({ eu }: { eu: Membro }) {
   const [modelo, setModelo] = useState(modeloAtual())
   const [lateral, setLateral] = useState(lerLateral)
+  const [avisoM, setAvisoM] = useState(lerModeloAviso)
   const [vib, setVib] = useState(prefs.vibrar)
   const [som, setSom] = useState(prefs.som)
   const [nome, setNome] = useState(eu.nome)
@@ -54,6 +56,17 @@ export function Ajustes({ eu }: { eu: Membro }) {
         <div className="modelos-lateral">
           {MODELOS_LATERAL.map((m) => (
             <button key={m.id} className={'modelo' + (lateral === m.id ? ' on' : '')} aria-pressed={lateral === m.id} onClick={() => { setLateral(m.id); guardarLateral(m.id) }}>
+              <b>{m.nome}</b><small>{m.desc}</small>
+            </button>
+          ))}
+        </div>
+      </section>
+      <section className="bloco">
+        <h2>Avisos fixados</h2>
+        <p className="dica">Como os avisos aparecem quando você abre o app:</p>
+        <div className="modelos-lateral">
+          {MODELOS_AVISO.map((m) => (
+            <button key={m.id} className={'modelo' + (avisoM === m.id ? ' on' : '')} aria-pressed={avisoM === m.id} onClick={() => { setAvisoM(m.id); guardarModeloAviso(m.id) }}>
               <b>{m.nome}</b><small>{m.desc}</small>
             </button>
           ))}
