@@ -69,6 +69,16 @@ type Aba = 'resumo' | 'demandas' | 'chamados' | 'inspecoes' | 'unidades'
 
 function Secretaria({ s, itens, voltar }: { s: Sec; itens: Item[] | null | undefined; voltar: () => void }) {
   const [aba, setAba] = useState<Aba>('resumo')
+  // tela cheia (pedido do dono 30/11): só a secretaria na tela, bom para o telão do gabinete
+  const [cheia, setCheia] = useState(false)
+  useEffect(() => {
+    const f = () => { if (!document.fullscreenElement) setCheia(false) }
+    document.addEventListener('fullscreenchange', f); return () => document.removeEventListener('fullscreenchange', f)
+  }, [])
+  const alternarCheia = () => {
+    if (cheia) { setCheia(false); if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined) }
+    else { setCheia(true); void document.documentElement.requestFullscreen?.().catch(() => undefined) }
+  }
   const [ver, setVer] = useState('')
   const chs = useOp<Ch>(`orgaos/${s.org}/chamados`)
   const vis = useOp<Vis>(`orgaos/${s.org}/inspecoes`)
@@ -128,10 +138,13 @@ function Secretaria({ s, itens, voltar }: { s: Sec; itens: Item[] | null | undef
   const ABAS: [Aba, string, number | string][] = [['resumo', 'Resumo', ''], ['demandas', 'Comandos e monitoramento', abertos.length], ['chamados', 'Chamados das unidades', csAb.length], ['inspecoes', 'Inspeções', feitas.length], ['unidades', 'Unidades', unidades.length]]
 
   return (
-    <div className="sc">
+    <div className={'sc' + (cheia ? ' sc-cheia' : '')}>
       <div className="sc-topo">
-        <button className="quieto" onClick={voltar}>‹ Secretarias</button>
-        <BotaoRelatorio gerar={relatorio} rotulo="Gerar relatório" classe="primario" />
+        <button className="quieto" onClick={() => { if (cheia) alternarCheia(); voltar() }}>‹ Secretarias</button>
+        <span className="sc-topo-acoes">
+          <button className="quieto" onClick={alternarCheia}>{cheia ? 'Sair da tela cheia' : 'Tela cheia'}</button>
+          <BotaoRelatorio gerar={relatorio} rotulo="Gerar relatório" classe="primario" />
+        </span>
       </div>
       <Titulo sobre="SECRETARIA" titulo={s.nome} />
       <div className="sc-abas" role="tablist">{ABAS.map(([a, t, q]) => <button key={a} role="tab" aria-selected={aba === a} className={aba === a ? 'on' : ''} onClick={() => setAba(a)}>{t}{q !== '' && <small>{q}</small>}</button>)}</div>
