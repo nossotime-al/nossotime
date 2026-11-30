@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { aceitarConvite, ativarDono, carregarSetores, conviteValido, criarContaDoDono, ehDono, entrar, lerConvite, redefinirSenha, reenviarConfirmacao, sair } from '../lib/acesso'
-import { DONO, problemaDaSenha } from '../lib/firebase'
+import { DONO, INST, ORG, problemaDaSenha } from '../lib/firebase'
 import { TIPOS, chefeMaior, ehGabinetePrefeito, nomeTipo, type Convite, type Setor, type Tipo } from '../lib/modelo'
 import { useAcao } from '../ui'
 import { TelaCodigo } from './DuasEtapas'
@@ -38,16 +38,25 @@ function TelaConvite({ aoMudar }: { aoMudar: () => void }) {
   const [senha, setSenha] = useState('')
   const [setor, setSetor] = useState('')
   const [novoSetor, setNovoSetor] = useState('')
+  const [falha, setFalha] = useState('')
   const { ocupado, executar, Mensagens } = useAcao()
   useEffect(() => {
-    void lerConvite(tokenConvite).then((x) => { setC(x); if (x?.nome_sugerido) setNome(x.nome_sugerido) }).catch(() => setC(null))
+    void lerConvite(tokenConvite).then((x) => { setC(x); if (x?.nome_sugerido) setNome(x.nome_sugerido) })
+      .catch((e) => { setFalha(String((e as { code?: string })?.code ?? (e as Error)?.message ?? 'erro')); setC(null) })
     void carregarSetores().then(setSetores).catch(() => undefined)
   }, [])
   if (c === undefined) return <section className="cartao entrada"><Marca /><p>Conferindo o convite…</p></section>
   if (!conviteValido(c)) return (
     <section className="cartao entrada"><Marca />
-      <h2>Convite inválido</h2>
-      <p>Este link já foi usado, venceu ou foi revogado. Peça um novo convite ao ADM.</p>
+      <h2>{falha ? 'Não deu para conferir o convite' : 'Convite inválido'}</h2>
+      {/* motivo exato (pedido do dono 30/11: "todos dizem que o link venceu") */}
+      <p>{falha ? 'O aparelho não conseguiu ler o convite agora. Confira a internet e toque em Tentar de novo.'
+        : !c ? 'Este convite não existe neste órgão. Copie o link inteiro de novo, sem cortar o final, ou peça um novo ao ADM.'
+        : c.usado ? 'Este link já foi usado para criar uma conta. Cada convite vale para uma pessoa só: peça um novo ao ADM.'
+        : c.revogado ? 'Este convite foi cancelado pelo ADM. Peça um novo.'
+        : `Este convite venceu em ${new Date(c.expira_em).toLocaleString('pt-BR', { timeZone: 'America/Maceio', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}. Peça um novo ao ADM.`}</p>
+      <p className="dica">Código: {falha || (!c ? 'nao-achado' : c.usado ? 'usado' : c.revogado ? 'cancelado' : 'vencido')} · {INST}/{ORG}</p>
+      {falha && <button className="primario" onClick={() => location.reload()}>Tentar de novo</button>}
       <button onClick={() => { limparEndereco(); location.reload() }}>Ir para a entrada</button>
     </section>
   )
