@@ -35,6 +35,17 @@ export function aplicarModelo(id = modeloAtual()) {
  */
 type Parte = 'tela' | 'avisos' | 'alertas' | 'instalar' | 'duas' | 'senha' | 'nome'
 
+const ICONES_CFG: Record<Parte, string> = {
+  tela: '<circle cx="12" cy="12" r="9" /><circle cx="8" cy="10" r="1.2" /><circle cx="12" cy="7.5" r="1.2" /><circle cx="16" cy="10" r="1.2" /><path d="M12 21a2 2 0 0 1 0-4h2a2 2 0 0 0 0-4" />',
+  avisos: '<path d="M9 3h6l-1 6 3 3H7l3-3-1-6Z" /><path d="M12 12v9" />',
+  alertas: '<path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7" /><path d="M10 20a2 2 0 0 0 4 0" />',
+  instalar: '<rect x="7" y="3" width="10" height="18" rx="2" /><path d="M12 8v6m-3-3 3 3 3-3" />',
+  duas: '<rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" />',
+  senha: '<circle cx="8" cy="15" r="4" /><path d="m11 12 9-9m-4 4 2 2m-4-1 2 2" />',
+  nome: '<path d="M4 20h4L19 9l-4-4L4 16v4Z" /><path d="m14 6 4 4" />',
+}
+const IconeCfg = ({ p }: { p: Parte }) => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: ICONES_CFG[p] }} />
+
 export function Ajustes({ eu }: { eu: Membro }) {
   const [parte, setParte] = useState<Parte | null>(null)
   const [modelo, setModelo] = useState(modeloAtual())
@@ -54,13 +65,13 @@ export function Ajustes({ eu }: { eu: Membro }) {
   const duasLigado = temDuasEtapas(auth.currentUser)
 
   const itens: [Parte, string, string, string][] = [
-    ['tela', '🎨', 'Estilo da tela', nomeModelo],
-    ['avisos', '📌', 'Avisos fixados', nomeAviso],
-    ['alertas', '🔔', 'Notificações', estadoAlertas],
-    ...(!instalado() ? [['instalar', '📲', 'Instalar como aplicativo', 'Ícone na tela de início'] as [Parte, string, string, string]] : []),
-    ['duas', '🔐', 'Entrar em 2 etapas', duasLigado ? 'Ligado' : 'Desligado'],
-    ['senha', '🔑', 'Senha', 'Trocar a senha'],
-    ['nome', '✏️', 'Meu nome', eu.nome],
+    ['tela', '', 'Estilo da tela', nomeModelo],
+    ['avisos', '', 'Avisos fixados', nomeAviso],
+    ['alertas', '', 'Notificações', estadoAlertas],
+    ...(!instalado() ? [['instalar', '', 'Instalar como aplicativo', 'Ícone na tela de início'] as [Parte, string, string, string]] : []),
+    ['duas', '', 'Entrar em 2 etapas', duasLigado ? 'Ligado' : 'Desligado'],
+    ['senha', '', 'Senha', 'Trocar a senha'],
+    ['nome', '', 'Meu nome', eu.nome],
   ]
   const titulo = (p: Parte) => itens.find((i) => i[0] === p)?.[2] ?? ''
 
@@ -68,9 +79,9 @@ export function Ajustes({ eu }: { eu: Membro }) {
     <>
       <Titulo sobre={assinatura(eu)} titulo="Configurações" />
       <nav className="cfg-lista" aria-label="Configurações">
-        {itens.map(([id, ic, t, estado]) => (
+        {itens.map(([id, , t, estado]) => (
           <button key={id} className="cfg-item" onClick={() => setParte(id)}>
-            <i aria-hidden="true">{ic}</i><span><b>{t}</b><small>{estado}</small></span><em aria-hidden="true">›</em>
+            <i aria-hidden="true"><IconeCfg p={id} /></i><span><b>{t}</b><small>{estado}</small></span><em aria-hidden="true">›</em>
           </button>
         ))}
       </nav>
@@ -118,15 +129,15 @@ export function Ajustes({ eu }: { eu: Membro }) {
       <Mensagens />
       <p className="dica">{ativos() ? '✅ Alertas ativados neste aparelho.' : bloqueados() ? '⛔ Alertas bloqueados. Libere as notificações deste site nos ajustes do aparelho.' : suportado() ? 'Os alertas ainda não foram ativados.' : precisaGuiaIphone() ? 'No iPhone, os alertas precisam do app instalado na Tela de Início. Toque em Ativar Alertas para ver como.' : 'Este navegador não mostra alertas.'}</p>
       <div className="linha-botoes">
-        {!ativos() && <button className="primario" disabled={ocupado} onClick={() => { if (precisaGuiaIphone()) { setGuiaIos(true); return } void executar(async () => { await ativarAlertas(); forca((x) => x + 1) }) }}>🔔 Ativar Alertas</button>}
-        {ativos() && <button disabled={ocupado} onClick={() => void executar(async () => { await alertar('Teste do Nosso Time', 'Se você está vendo isto, os alertas funcionam.'); setAviso('Teste enviado.') })}>🔔 Testar alerta</button>}
+        {!ativos() && <button className="primario" disabled={ocupado} onClick={() => { if (precisaGuiaIphone()) { setGuiaIos(true); return } void executar(async () => { await ativarAlertas(); forca((x) => x + 1) }) }}>Ativar alertas</button>}
+        {ativos() && <button disabled={ocupado} onClick={() => void executar(async () => { await alertar('Teste do Nosso Time', 'Se você está vendo isto, os alertas funcionam.'); setAviso('Teste enviado.') })}>Testar alerta</button>}
       </div>
       {guiaIos && <GuiaIphone nome={'Nosso Time ' + (marcaGuardada() || '')} fechar={() => setGuiaIos(false)} />}
       <label className="troca"><input type="checkbox" checked={vib} onChange={(e) => { prefs.vibrar = e.target.checked; setVib(e.target.checked) }} /> Vibrar</label>
       <label className="troca"><input type="checkbox" checked={som} onChange={(e) => { prefs.som = e.target.checked; setSom(e.target.checked) }} /> Som</label>
     </>
   )
-  else if (parte === 'instalar') corpo = podeInstalar() ? <button className="primario largo" onClick={() => void instalar()}>📲 Instalar</button> : <p className="dica">{passosInstalacao()}</p>
+  else if (parte === 'instalar') corpo = podeInstalar() ? <button className="primario largo" onClick={() => void instalar()}>Instalar</button> : <p className="dica">{passosInstalacao()}</p>
   else if (parte === 'duas') corpo = <BlocoDuasEtapas />
   else if (parte === 'senha') corpo = <BlocoSenha />
   else if (parte === 'nome') corpo = (
