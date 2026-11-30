@@ -137,7 +137,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
                     <button aria-label="Descer" disabled={k === quantos - 1} onClick={() => passo(id, 1)}><Ic d="M12 5v14M6 13l6 6 6-6" /></button>
                     {!p.fixa && <button className="peca-tira" aria-label={'Tirar ' + p.titulo} onClick={() => void tirar(p)}><Ic d="M6 6l12 12M18 6L6 18" /></button>}
                   </div>
-                ) : <>{executivo && <button className="peca-alca-direta" aria-label={'Arrastar ' + p.titulo} title="Arrastar" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); setArr({ id }) }}><Ic d={ALCA} /></button>}<button className="peca-max-b" aria-label={'Maximizar ' + p.titulo} title="Maximizar" onClick={(e) => { e.stopPropagation(); maximizar(id) }}><Ic d={MAX} /></button></>}
+                ) : <>{executivo && <div className="peca-barra-arrastar" role="button" aria-label={'Arrastar ' + p.titulo} title="Arrastar" onPointerDown={(e) => { e.preventDefault(); setArr({ id }) }}><span className="peca-pontos" aria-hidden="true" /></div>}<button className="peca-max-b" aria-label={'Maximizar ' + p.titulo} title="Maximizar" onClick={(e) => { e.stopPropagation(); maximizar(id) }}><Ic d={MAX} /></button></>}
                 <div className="peca-corpo">{p.no}</div>
               </div>
             )
