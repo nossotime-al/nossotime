@@ -22,10 +22,10 @@ export function Suporte({ fechar, nome, app, orgao }: { fechar: () => void; nome
   return (
     <div className="suporte-fundo" onClick={fechar}>
       <div className="suporte-painel" role="dialog" aria-label="Suporte" onClick={(e) => e.stopPropagation()}>
-        <header className="suporte-topo">
+        <div className="suporte-topo">
           <div><b>💬 Suporte</b><small>Fale com o Time ADM. Uma conversa só, sempre a mesma.</small></div>
           <button className="quieto" aria-label="Fechar" onClick={fechar}>✕</button>
-        </header>
+        </div>
         <div className="suporte-msgs">
           {msgs.length === 0 && <p className="dica">Escreva o que precisa. O Time ADM responde aqui mesmo.</p>}
           {msgs.map((m) => (
