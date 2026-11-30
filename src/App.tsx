@@ -59,7 +59,7 @@ export default function App() {
       if (!vivo) return
       escolherOrgao(l); setOrgaos(l)
       // o dono (Time ADM) entra em qualquer cliente como ADM, mesmo sem ser membro (não aparece na equipe)
-      const comoDono = (): Membro | null => (ehDono() && user.emailVerified ? { id: user.uid, nome: user.displayName || 'Time ADM', tipo: 'secretario', setor_id: 'gabinete', setor_nome: 'Gabinete', ativo: true, adm: true, dono: true } : null)
+      const comoDono = (): Membro | null => (ehDono() && user.emailVerified ? { id: user.uid, nome: user.displayName || 'Time ADM', tipo: 'secretario', setor_id: 'gabinete', setor_nome: 'Gabinete', ativo: true, adm: true, visitante: true, dono: true } : null)
       fim = onValue(no('membros', user.uid), (s) => setEu(s.exists() ? { ...(s.val() as Membro), id: user.uid } : comoDono()), () => setEu(comoDono()))
     })
     return () => { vivo = false; fim() }
@@ -92,14 +92,18 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   // Modo Prefeitura: o Gabinete da prefeitura (marcado pelo dono) vê todas as secretarias
   const [marcadoGab, setGabinete] = useState(false)
   // Prefeito, Vice e Gabinete do Prefeito veem todas as secretarias (perfis fixos, regra do dono 30/11)
-  const gabinete = marcadoGab || doGabinete
+  // Regra do dono (30/11, 2º aviso): perfis de secretaria (Secretário, Gabinete do Secretário, Servidor) NUNCA veem outras secretarias,
+  // mesmo marcados antes como Gabinete ou sendo o dono logado com perfil de Secretário. Só Prefeito/Governador, Vice, Gabinete deles
+  // e o dono entrando como visitante (sem perfil no órgão) veem todas.
+  const verTodas = doGabinete || Boolean(eu.prefeito) || Boolean(eu.dono && eu.visitante)
+  const gabinete = doGabinete || (marcadoGab && verTodas)
   useEffect(() => { void garantirGabinete(eu) }, [eu.id, eu.tipo])
   const [secs, setSecs] = useState<{ org: string; nome: string }[]>([])
   const nSecs = secs.length
   useEffect(() => escutarSouGabinete(eu.id, setGabinete), [eu.id])
   useEffect(() => escutarSecretarias(setSecs), [])
   // Só Prefeito/Governador, Vice e o Gabinete deles (e o dono) veem todas as secretarias. Secretário vê só a dele (pedido do dono 30/11).
-  const modoPrefeitura = (doGabinete && nSecs > 0) || (nSecs > 1 && (gabinete || Boolean(eu.dono || eu.prefeito)))
+  const modoPrefeitura = nSecs > 0 && verTodas
   const minhaSec = !modoPrefeitura && veTudo
   const un = unidadesDe(nomeOrg)
 
@@ -113,7 +117,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   const [modeloCliente, setModeloCliente] = useState<number | null>(null)
   useEffect(() => onValue(ref(db, `orgaos/${ORG}/config/modelo`), (s) => setModeloCliente(typeof s.val() === 'number' ? (s.val() as number) : null), () => undefined), [])
   const enviaAvisos = podeEnviarAviso(eu, ORG, gabOrg, modeloCliente)
-  const doGabineteNoOrgao = (doGabinete && ORG === gabOrg) || Boolean(eu.dono)
+  const doGabineteNoOrgao = (doGabinete && ORG === gabOrg) || Boolean(eu.dono && eu.visitante)
   const cargoAviso = eu.dono ? 'Equipe Nosso Time' : ehGabinetePrefeito(eu.tipo) ? nomeTipo(eu.tipo) : `Secretário · ${nomeOrg}`
 
   useEffect(() => escutarItens(eu.id, veTudo, setItens), [eu.id, veTudo])
@@ -173,7 +177,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   else if (rota === 'prefeitura' && modoPrefeitura) tela = <Prefeitura orgaos={orgaos} trocar={trocar} />
   else if (rota === 'prefeitura' && minhaSec) tela = <Secretaria s={{ org: ORG, nome: nomeOrg }} itens={itens} unidades={un.nome} />
   else if (rota === 'premium' && (veTudo || gabinete)) tela = <Painel eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} premium veTudo={veTudo} />
-  else tela = <Painel eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} veTudo={veTudo} nomeOrg={nomeOrg} todas={modoPrefeitura || gabinete || Boolean(eu.dono || eu.prefeito)} />
+  else tela = <Painel eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} veTudo={veTudo} nomeOrg={nomeOrg} todas={modoPrefeitura} />
   if (rota === 'relatorio-semanal') tela = <>{tela}<RelatorioSemanal fechar={() => ir('#painel')} gerar={(d) => relatorioItens(itens, d, 'Relatório da semana', `${tituloChefe(eu)}${eu.nome ? ' · ' + eu.nome : ''}`)} /></>
 
   const aba = (r: string, icone: string, nome: string, extra = 0) => (
@@ -182,7 +186,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
     </a>
   )
   const reunioesPend = pendentesDeResposta(eu, reunioes).length
-  if ((rota === 'telao' || rota === 'sala') && (veTudo || gabinete)) return <Sala key={rota} cheia={rota === 'telao'} itens={itens} membros={membros} marca={marca} nomeOrg={nomeOrg} gabinete={gabinete || Boolean(eu.dono)} todas={modoPrefeitura || gabinete || Boolean(eu.dono || eu.prefeito)} />
+  if ((rota === 'telao' || rota === 'sala') && (veTudo || gabinete)) return <Sala key={rota} cheia={rota === 'telao'} itens={itens} membros={membros} marca={marca} nomeOrg={nomeOrg} gabinete={gabinete || Boolean(eu.dono && eu.visitante)} todas={modoPrefeitura} />
   return (
     <div className="app" data-lateral={lateral}>
       <JanelaSenha />

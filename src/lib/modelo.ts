@@ -34,6 +34,8 @@ export type Membro = {
   adm?: boolean; dono?: boolean; ativo: boolean; criado_em?: number; convite?: string
   /** Modo Prefeitura: chefe do Gabinete da prefeitura aparece como "Prefeito". */
   prefeito?: boolean
+  /** O dono (Time ADM) entrou sem ter perfil neste órgão. */
+  visitante?: boolean
 }
 
 /** Assinatura: "Secretário - Claydon", "Secretário - Orlando - Assessor", "Secretário - Benevaldo - Equipe de Gabinete". */
