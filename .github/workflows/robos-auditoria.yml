@@ -1,0 +1,50 @@
+name: Robôs de auditoria
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '0 11 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  bugs:
+    name: Robô de bugs (compila e checa tipos)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx tsc --noEmit -p .
+      - run: npm run build
+  lixo:
+    name: Robô de lixo (código sem uso)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx tsc --noEmit --noUnusedLocals --noUnusedParameters -p .
+  riscos:
+    name: Robô de riscos (apagar dados sem revisão)
+    runs-on: ubuntu-latest
+    continue-on-error: ${{ github.event_name == 'schedule' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Procura código que apaga dados
+        run: |
+          ACHADOS=$(grep -rnE 'remove\(|\.delete\(|set\([^)]*null\)|deleteDatabase|localStorage\.clear' src --include=*.ts --include=*.tsx | grep -vE 'memoria\.delete|ouvintes\.delete|\.delete\(f\)|objectStore|mapa\?\.remove|classList\.remove|removeEventListener|removeItem|\.remove\(\)|caches\.delete|\.clear\(\)' || true)
+          echo "$ACHADOS"
+          if [ -n "$ACHADOS" ]; then
+            echo "Revisar: cada apagamento precisa confirmar que nada em andamento se perde."
+          fi
+          test -z "$ACHADOS" || (echo "Há apagamentos a revisar" && exit 1)
