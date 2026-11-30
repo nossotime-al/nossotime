@@ -13,12 +13,18 @@ const dono = `(${logado} && auth.token.email === '${DONO}' && auth.token.email_v
 // o dono (Time ADM) entra em qualquer cliente como ADM, mesmo sem ser membro (pedido de 29/11: "acesso a todas as telas")
 const ativo = `((${logado} && ${eu}.child('ativo').val() === true) || ${dono})`
 const adm = `(${ativo} && (${eu}.child('adm').val() === true || ${dono}))`
-const secretario = `((${ativo} && ${eu}.child('tipo').val() === 'secretario') || ${dono})`
-const nucleo = `(${ativo} && (${eu}.child('tipo').val() === 'secretario' || ${eu}.child('tipo').val() === 'gabinete' || ${eu}.child('tipo').val() === 'assessoria') || ${dono})`
+// perfis fixos (regra do dono 30/11): Gabinete do Prefeito = prefeito, vice_prefeito, gabinete_prefeito; secretarias = secretario, setor (Servidor)
+const tipoEu = `${eu}.child('tipo').val()`
+const secretario = `((${ativo} && (${tipoEu} === 'secretario' || ${tipoEu} === 'prefeito' || ${tipoEu} === 'vice_prefeito')) || ${dono})`
+const nucleo = `(${ativo} && (${tipoEu} === 'secretario' || ${tipoEu} === 'gabinete' || ${tipoEu} === 'assessoria' || ${tipoEu} === 'prefeito' || ${tipoEu} === 'vice_prefeito' || ${tipoEu} === 'gabinete_prefeito') || ${dono})`
 const gabInst = `(${logado} && root.child('instituicoes').child($inst).child('gabinete').child(auth.uid).val() === true)`
+// membro ativo do órgão Gabinete do Prefeito (instituicoes/{inst}/config/gabinete_org) com um dos 3 perfis fixos
+const MG = "root.child('instituicoes').child($inst).child('orgaos').child(root.child('instituicoes').child($inst).child('config').child('gabinete_org').val() + '').child('membros').child(auth.uid)"
+const doGabinete = `(${logado} && ${MG}.child('ativo').val() === true && (${MG}.child('tipo').val() === 'prefeito' || ${MG}.child('tipo').val() === 'vice_prefeito' || ${MG}.child('tipo').val() === 'gabinete_prefeito'))`
 const veTudo = `(${secretario} || (${ativo} && ${dono}))`
 const ou = (...x) => '(' + x.map((y) => '(' + y + ')').join(' || ') + ')'
 const e = (...x) => '(' + x.map((y) => '(' + y + ')').join(' && ') + ')'
+const noPar = ou(`$par.beginsWith(auth.uid + '_')`, `$par.endsWith('_' + auth.uid)`)
 
 // convite válido (lido do banco antes da gravação) e queimado na mesma gravação
 const conv = (k) => `${B}.child('convites').child(newData.child('convite').val() + '').child('${k}')`
@@ -39,13 +45,15 @@ const nossoTime = {
   $inst: {
     config: { '.read': logado, '.write': dono },
     // Gabinete da prefeitura (Modo Prefeitura): vê todas as secretarias; só o dono marca
-    gabinete: { '.read': dono, $uid: { '.read': ou(`auth.uid === $uid`, dono), '.write': dono, '.validate': 'newData.isBoolean()' } },
+    // ou a própria pessoa, quando entrou como Prefeito, Vice ou Gabinete do Prefeito no órgão Gabinete
+    gabinete: { '.read': dono, $uid: { '.read': ou(`auth.uid === $uid`, dono), '.write': ou(dono, e(`auth.uid === $uid`, doGabinete, 'newData.val() === true')), '.validate': 'newData.isBoolean()' } },
     orgaos: {
       $org: {
         config: { '.read': logado, '.write': ou(adm, dono) },
         privado: { '.read': false, '.write': false },
         membros: {
-          '.read': ou(ativo, dono),
+          // o Gabinete do Prefeito vê quem é Secretário em cada secretaria (chat ao vivo)
+          '.read': ou(ativo, dono, gabInst),
           $uid: {
             '.write': ou(
               e(`auth.uid === $uid`, dono, `newData.child('dono').val() === true`, `newData.child('ativo').val() === true`),
@@ -54,7 +62,7 @@ const nossoTime = {
             ),
             '.validate': `newData.hasChildren(['nome', 'tipo', 'ativo'])`,
             nome: { '.write': e(ativo, `auth.uid === $uid`), '.validate': naoVazio('newData') },
-            tipo: { '.validate': `newData.val() === 'secretario' || newData.val() === 'gabinete' || newData.val() === 'assessoria' || newData.val() === 'setor'` },
+            tipo: { '.validate': `newData.val() === 'secretario' || newData.val() === 'gabinete' || newData.val() === 'assessoria' || newData.val() === 'setor' || newData.val() === 'prefeito' || newData.val() === 'vice_prefeito' || newData.val() === 'gabinete_prefeito'` },
             ativo: { '.validate': 'newData.isBoolean()' },
             // convite master (criado pelo dono no Time ADM) faz o 1º ADM do órgão
             adm: { '.validate': ou('newData.val() === data.val()', `newData.val() === false && !data.exists()`, dono,
@@ -190,26 +198,27 @@ const nossoTime = {
           },
         },
         // chat privado 1 a 1: só as duas pessoas (nem o secretário vê)
+        // a conversa do Prefeito com um Secretário fica no órgão do Secretário
         chats: {
           $par: {
-            '.read': e(ativo, ou(`$par.beginsWith(auth.uid + '_')`, `$par.endsWith('_' + auth.uid)`)),
-            '.write': e(ativo, ou(`$par.beginsWith(auth.uid + '_')`, `$par.endsWith('_' + auth.uid)`)),
+            '.read': e(ou(ativo, gabInst), noPar),
+            '.write': e(ou(ativo, gabInst), noPar),
           },
         },
         conversas: {
           $uid: {
             '.read': `auth.uid === $uid`,
-            $par: { '.write': e(ativo, ou(`$par.beginsWith(auth.uid + '_')`, `$par.endsWith('_' + auth.uid)`), ou(`$par.beginsWith($uid + '_')`, `$par.endsWith('_' + $uid)`)) },
+            $par: { '.write': e(ou(ativo, gabInst), noPar, ou(`$par.beginsWith($uid + '_')`, `$par.endsWith('_' + $uid)`)) },
           },
         },
-        online: { '.read': ativo, $uid: { '.write': `auth.uid === $uid` } },
+        online: { '.read': ou(ativo, gabInst), $uid: { '.write': `auth.uid === $uid` } },
         // presença para o Time ADM (visto por último); o próprio grava
         presenca: { '.read': ou(ativo, dono), $uid: { '.write': `auth.uid === $uid`, '.validate': "newData.hasChildren(['online', 'visto_em'])" } },
         // só contagem e horário das conversas (sem texto); quem está no par grava; só o dono lê
         chats_meta: {
           '.read': dono,
           $par: {
-            '.write': e(ativo, ou(`$par.beginsWith(auth.uid + '_')`, `$par.endsWith('_' + auth.uid)`)),
+            '.write': e(ou(ativo, gabInst), noPar),
             '.validate': "newData.hasChildren(['qtd', 'em']) && newData.child('qtd').isNumber() && (!data.child('qtd').exists() || newData.child('qtd').val() >= data.child('qtd').val()) && newData.child('em').isNumber()",
           },
         },

@@ -3,7 +3,7 @@ import {
 } from 'firebase/database'
 import { getDownloadURL, ref as sref, uploadBytes } from 'firebase/storage'
 import { auth, caminho, db, INST, limpo, no, ORG, storage } from './firebase'
-import { assinatura, ehResponsavel, responsaveisDe, temResponsavel, type Anexo, type Item, type Membro, type Registro, type Reuniao, par } from './modelo'
+import { assinatura, ehGabinetePrefeito, ehResponsavel, responsaveisDe, temResponsavel, type Anexo, type Item, type Membro, type Registro, type Reuniao, par } from './modelo'
 
 /* ---------------------------------------------------------------- escutas */
 const comId = <T,>(v: unknown): T[] => Object.entries((v ?? {}) as Record<string, object>).map(([id, x]) => ({ ...x, id }) as T)
@@ -303,35 +303,42 @@ export async function excluirReuniao(id: string) {
 }
 
 /* ---------------------------------------------------------------- chat privado 1 a 1 */
-export const escutarConversas = (uid: string, f: (c: { par: string; outro: string; nome: string; ultimo: string; em: number; lida: boolean }[]) => void) =>
-  onValue(no('conversas', uid), (s) => f(Object.entries((s.val() ?? {}) as Record<string, { outro: string; nome: string; ultimo: string; em: number; lida: boolean }>).map(([k, v]) => ({ ...v, par: k })).sort((a, b) => b.em - a.em)))
+/*
+ * O chat fica no órgão de quem conversa. Conversa do Prefeito (Gabinete do Prefeito) com um Secretário
+ * fica no órgão do Secretário: o Prefeito lê e grava lá (as regras liberam para o Gabinete da instituição).
+ */
+const noDe = (org: string | undefined, ...p: (string | number)[]) => (org && org !== ORG ? ref(db, ['instituicoes', INST, 'orgaos', org, ...p].join('/')) : no(...p))
+const caminhoDe = (org: string | undefined, ...p: (string | number)[]) => (org && org !== ORG ? ['instituicoes', INST, 'orgaos', org, ...p].join('/') : caminho(...p))
+export type Conversa = { par: string; outro: string; nome: string; ultimo: string; em: number; lida: boolean; org?: string }
+export const escutarConversas = (uid: string, f: (c: Conversa[]) => void, org?: string) =>
+  onValue(noDe(org, 'conversas', uid), (s) => f(Object.entries((s.val() ?? {}) as Record<string, Omit<Conversa, 'par'>>).map(([k, v]) => ({ ...v, par: k, org })).sort((a, b) => b.em - a.em)), () => f([]))
 export type Msg = { id: string; de: string; texto: string; em: number; anexo?: Anexo }
-export const escutarMensagens = (p: string, f: (m: Msg[]) => void) =>
-  onValue(no('chats', p, 'msgs'), (s) => f(comId<Msg>(s.val()).sort((a, b) => a.em - b.em)))
+export const escutarMensagens = (p: string, f: (m: Msg[]) => void, org?: string) =>
+  onValue(noDe(org, 'chats', p, 'msgs'), (s) => f(comId<Msg>(s.val()).sort((a, b) => a.em - b.em)))
 
 /** Anexo do chat (foto, PDF ou áudio): fica numa pasta que só as duas pessoas da conversa leem. */
-export async function enviarAnexoChat(p: string, arquivo: Blob, nome: string): Promise<Anexo> {
+export async function enviarAnexoChat(p: string, arquivo: Blob, nome: string, org?: string): Promise<Anexo> {
   if (arquivo.size > 15 * 1024 * 1024) throw new Error('Arquivo maior que 15 MB.')
   const tipo = arquivo.type || 'application/octet-stream'
   if (!/^(image|audio)\//.test(tipo) && tipo !== 'application/pdf') throw new Error('Envie foto, PDF ou áudio.')
-  const r = sref(storage, `nossotime/${INST}/${ORG}/chats/${p}/${Date.now()}-${nome.replace(/[^\w.-]+/g, '_').slice(-60)}`)
+  const r = sref(storage, `nossotime/${INST}/${org || ORG}/chats/${p}/${Date.now()}-${nome.replace(/[^\w.-]+/g, '_').slice(-60)}`)
   await uploadBytes(r, arquivo, { contentType: tipo })
   return { url: await getDownloadURL(r), nome, tipo }
 }
-export async function enviarMensagem(eu: Membro, outro: Membro, texto: string, anexo?: Anexo) {
+export async function enviarMensagem(eu: Membro, outro: Pick<Membro, 'id' | 'nome'>, texto: string, anexo?: Anexo, org?: string) {
   const p = par(eu.id, outro.id)
   const em = Date.now()
-  const k = push(no('chats', p, 'msgs')).key!
+  const k = push(noDe(org, 'chats', p, 'msgs')).key!
   const curto = texto ? texto.slice(0, 80) : anexo?.tipo.startsWith('audio/') ? '🎤 Áudio' : anexo?.tipo.startsWith('image/') ? '📷 Foto' : '📎 Anexo'
   await update(ref(db), limpo({
-    [caminho('chats', p, 'msgs', k)]: { de: eu.id, texto, em, anexo },
-    [caminho('conversas', eu.id, p)]: { outro: outro.id, nome: outro.nome, ultimo: curto, em, lida: true },
-    [caminho('conversas', outro.id, p)]: { outro: eu.id, nome: eu.nome, ultimo: curto, em, lida: false },
+    [caminhoDe(org, 'chats', p, 'msgs', k)]: { de: eu.id, texto, em, anexo },
+    [caminhoDe(org, 'conversas', eu.id, p)]: { outro: outro.id, nome: outro.nome, ultimo: curto, em, lida: true },
+    [caminhoDe(org, 'conversas', outro.id, p)]: { outro: eu.id, nome: eu.nome, ultimo: curto, em, lida: false },
   }))
   // só contagem e horário (sem texto nem nomes), para a auditoria do Time ADM
-  void update(no('chats_meta', p), { qtd: increment(1), em: serverTimestamp() }).catch(() => undefined)
+  void update(noDe(org, 'chats_meta', p), { qtd: increment(1), em: serverTimestamp() }).catch(() => undefined)
 }
-export const marcarLida = (uid: string, p: string) => set(no('conversas', uid, p, 'lida'), true).catch(() => undefined)
+export const marcarLida = (uid: string, p: string, org?: string) => set(noDe(org, 'conversas', uid, p, 'lida'), true).catch(() => undefined)
 
 /* ---------------------------------------------------------------- avisos entre pessoas */
 export type Aviso = { id: string; titulo: string; texto: string; item?: string; reuniao?: string; urgente?: boolean; em: number }
@@ -351,8 +358,40 @@ export const euId = () => auth.currentUser?.uid ?? ''
 
 /* ---------------------------------------------------------------- Modo Prefeitura (painel único) e Sala de Comando */
 /** Secretarias da prefeitura (lista mantida pelo Time ADM em instituicoes/{inst}/config/orgaos). */
+/** O Gabinete do Prefeito (órgão fixo) não entra na lista de secretarias. */
 export const escutarSecretarias = (f: (l: { org: string; nome: string }[]) => void) =>
-  onValue(ref(db, `instituicoes/${INST}/config/orgaos`), (s) => f(Object.entries((s.val() ?? {}) as Record<string, string>).map(([org, nome]) => ({ org, nome })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))), () => f([]))
+  onValue(ref(db, `instituicoes/${INST}/config`), (s) => {
+    const c = (s.val() ?? {}) as { orgaos?: Record<string, string>; gabinete_org?: string }
+    f(Object.entries(c.orgaos ?? {}).filter(([org]) => org !== c.gabinete_org).map(([org, nome]) => ({ org, nome })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')))
+  }, () => f([]))
+/** Qual órgão é o Gabinete do Prefeito desta instituição (o Time ADM grava). */
+export const escutarOrgGabinete = (f: (org: string) => void) =>
+  onValue(ref(db, `instituicoes/${INST}/config/gabinete_org`), (s) => f((s.val() as string) || ''), () => f(''))
+/**
+ * Quem entrou como Prefeito, Vice ou Gabinete do Prefeito pelo convite do órgão Gabinete passa a ver
+ * todas as secretarias (as regras só aceitam se a pessoa for membro ativo desse órgão com um desses perfis).
+ */
+export async function garantirGabinete(eu: Membro) {
+  if (!ehGabinetePrefeito(eu.tipo) || eu.dono) return
+  const r = ref(db, `instituicoes/${INST}/gabinete/${eu.id}`)
+  const s = await get(r).catch(() => null)
+  if (s?.val() !== true) await set(r, true).catch(() => undefined)
+}
+/** Secretários de todas as secretarias (chat do Prefeito: só eles aparecem). */
+export type SecretarioInst = Membro & { org: string; org_nome: string }
+export function escutarSecretariosDe(secs: { org: string; nome: string }[], f: (l: SecretarioInst[], online: Set<string>) => void): Unsubscribe {
+  const porOrg: Record<string, SecretarioInst[]> = {}
+  const onl: Record<string, Set<string>> = {}
+  const emite = () => f(Object.values(porOrg).flat().sort((a, b) => a.org_nome.localeCompare(b.org_nome, 'pt-BR') || a.nome.localeCompare(b.nome, 'pt-BR')), new Set(Object.values(onl).flatMap((x) => [...x])))
+  const fins = secs.flatMap((s) => [
+    onValue(ref(db, `instituicoes/${INST}/orgaos/${s.org}/membros`), (v) => {
+      porOrg[s.org] = comId<Membro>(v.val()).filter((m) => m.ativo && m.tipo === 'secretario' && !m.dono).map((m) => ({ ...m, org: s.org, org_nome: s.nome }))
+      emite()
+    }, () => { porOrg[s.org] = []; emite() }),
+    onValue(ref(db, `instituicoes/${INST}/orgaos/${s.org}/online`), (v) => { onl[s.org] = new Set(Object.keys((v.val() ?? {}) as object)); emite() }, () => undefined),
+  ])
+  return () => fins.forEach((x) => x())
+}
 /** Gabinete da prefeitura: vê todas as secretarias (só o dono marca). */
 export const escutarSouGabinete = (uid: string, f: (sim: boolean) => void) =>
   onValue(ref(db, `instituicoes/${INST}/gabinete/${uid}`), (s) => f(s.val() === true), () => f(false))
