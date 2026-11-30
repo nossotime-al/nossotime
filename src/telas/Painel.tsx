@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { cobrar, responderReuniao } from '../lib/dados'
+import { cobrar, monitorar, responderReuniao } from '../lib/dados'
 import { semPct, andamento as andamentoDe, atrasado, cartao, tituloChefe, fechado, nomeFormato, percentual, quando, type Item, type Membro, type Reuniao } from '../lib/modelo'
 import { Avatar, Barra, CartaoItem, Titulo, useAcao } from '../ui'
 import { InspecaoResumo } from './InspecaoResumo'
@@ -140,7 +140,11 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
   const itensChefe = chefe ? itens.filter(ehMeu) : itens
   const doTopo = estilo ? new Set(destaquesDoTopo(itensChefe, agora)) : null
   const meusAbertos = abertos.filter(ehMeu)
-  const fila = meusAbertos.filter((i) => !doTopo?.has(i.id)).sort(ordenar)
+  // tarefa da equipe que o chefe marcou "Monitorar" sobe para os comandos dele, em destaque (primeiro da fila)
+  const monitoro = (i: Item) => chefe && Boolean(i.monitores?.[eu.id]) && i.criador !== eu.id
+  const fila = meusAbertos.filter((i) => !doTopo?.has(i.id)).sort((a, b) => Number(monitoro(b)) - Number(monitoro(a)) || ordenar(a, b))
+  // fila de resolvidas: quem resolveu e o que foi feito (as mais recentes primeiro)
+  const resolvidas = chefe ? itens.filter((i) => ehMeu(i) && i.status === 'resolvido' && i.fechamento).sort((a, b) => (b.fechamento?.em ?? 0) - (a.fechamento?.em ?? 0)).slice(0, 5) : []
   const daEquipe = chefe ? abertos.filter((i) => !ehMeu(i)).sort(ordenar) : []
   const hora = Number(new Date().toLocaleString('en-US', { timeZone: 'America/Maceio', hour: 'numeric', hour12: false }))
   const saud = hora < 12 ? 'Bom dia' : hora < 18 ? 'Boa tarde' : 'Boa noite'
@@ -172,6 +176,8 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
     <button className="kpi verde" onClick={() => ir('#chat')}><span>Online agora</span><b>{on.length}</b></button>
     <button className="kpi ouro" onClick={() => ir('#reunioes')}><span>Reuniões ativas</span><b>{ativas.length}</b></button>
   </div>
+  const { ocupado: ocupMon, executar: execMon, Mensagens: MsgMon } = useAcao()
+  const abrirI = (i: Item) => (premium ? ir('#item/' + i.id) : abrirFolha({ tipo: 'item', item: i }))
   const relatorio = <div className="rel-canto"><BotaoRelatorio gerar={(d) => {
     const r = relatorioItens(itens, d, premium ? 'Relatório da Sala de Comando' : 'Relatório geral', `${tituloChefe(eu)}${eu.nome ? ' · ' + eu.nome : ''}`)
     const rr = relatorioReunioes(reunioes, d)
@@ -181,15 +187,31 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
     <section className="bloco mesa-lista">
       <h2>{chefe ? (estilo && fila.length < meusAbertos.length ? 'Outros comandos e monitoramentos' : 'Meus comandos e monitoramentos') : estilo && fila.length < abertos.length ? 'Outros comandos e chamados' : 'Comandos e Chamados'} <small>{fila.length}</small></h2>
       {!fila.length && <button className="fx-vazio" onClick={() => ir('#novo')}>{chefe ? 'Nenhum comando seu em aberto.' : 'Nada em aberto.'}<small>Toque para criar</small></button>}
-      <div className="mesa-rola">{fila.slice(0, premium ? 50 : 30).map((i) => <CartaoItem key={i.id} i={i} abrir={() => (premium ? ir('#item/' + i.id) : abrirFolha({ tipo: 'item', item: i }))} />)}</div>
+      <div className="mesa-rola">{fila.slice(0, premium ? 50 : 30).map((i) => monitoro(i)
+        ? <div key={i.id} className="monitorado"><span className="monitorado-tag">Monitorando · tarefa da equipe</span><CartaoItem i={i} abrir={() => abrirI(i)} /></div>
+        : <CartaoItem key={i.id} i={i} abrir={() => abrirI(i)} />)}</div>
+      {resolvidas.length > 0 && <div className="resolvidas">
+        <h3>Resolvidas</h3>
+        {resolvidas.map((i) => <button key={i.id} type="button" className="resolvida" onClick={() => abrirI(i)}>
+          <b>{i.titulo}</b>
+          <small>Resolvida por <strong>{i.fechamento?.nome}</strong>{i.fechamento?.em ? ` · ${quando(i.fechamento.em)}` : ''}</small>
+          {i.fechamento?.texto && <span>{i.fechamento.texto}</span>}
+        </button>)}
+      </div>}
       {!premium && <div className="mesa-pe">{(chefe ? meusAbertos : abertos).length > (estilo ? 4 : 12) && <button className="quieto" onClick={() => ir('#caixa/abertos')}>Ver todos ({(chefe ? meusAbertos : abertos).length})</button>}{relatorio}</div>}
     </section>
   )
   const equipe = chefe && (
     <section className="bloco mesa-lista mesa-equipe">
-      <h2>🛠️ Chamados da equipe <small>{daEquipe.length}{daEquipe.some((i) => atrasado(i, agora)) ? ` · ${daEquipe.filter((i) => atrasado(i, agora)).length} atrasados` : ''}</small></h2>
-      {!daEquipe.length && <button className="fx-vazio" onClick={() => abrirFolha({ tipo: 'lista', titulo: 'Chamados da equipe', linhas: [], vazio: 'Nenhum chamado da equipe em aberto.', atalho: { t: 'Ver em Demandas', ir: '#caixa/abertos' } })}>Nenhum chamado da equipe em aberto.<small>Toque para abrir</small></button>}
-      <div className="mesa-rola">{daEquipe.slice(0, premium ? 50 : 30).map((i) => <CartaoItem key={i.id} i={i} abrir={() => (premium ? ir('#item/' + i.id) : abrirFolha({ tipo: 'item', item: i }))} />)}</div>
+      <h2>🛠️ Tarefas da equipe <small>{daEquipe.length}{daEquipe.some((i) => atrasado(i, agora)) ? ` · ${daEquipe.filter((i) => atrasado(i, agora)).length} atrasados` : ''}</small></h2>
+      <MsgMon />
+      {!daEquipe.length && <button className="fx-vazio" onClick={() => abrirFolha({ tipo: 'lista', titulo: 'Tarefas da equipe', linhas: [], vazio: 'Nenhuma tarefa da equipe em aberto.', atalho: { t: 'Ver em Demandas', ir: '#caixa/abertos' } })}>Nenhuma tarefa da equipe em aberto.<small>Toque para abrir</small></button>}
+      <div className="mesa-rola">{daEquipe.slice(0, premium ? 50 : 30).map((i) => (
+        <div key={i.id} className="tarefa-equipe">
+          <CartaoItem i={i} abrir={() => abrirI(i)} />
+          {veTudo && <button type="button" className="mini monitorar-btn" disabled={ocupMon} onClick={() => void execMon(() => monitorar(i, eu, true))}>Monitorar</button>}
+        </div>
+      ))}</div>
       {daEquipe.length > (estilo ? 4 : 12) && <div className="mesa-pe"><button className="quieto" onClick={() => ir('#caixa/abertos')}>Ver todos ({daEquipe.length})</button></div>}
     </section>
   )
@@ -246,7 +268,7 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
     { id: 'pedidos', titulo: 'Pedidos de outras secretarias', col: 'resumo', no: <PedidosExternos eu={eu} ir={ir} /> },
     ...(!estilo && pendentes.length ? [{ id: 'convocacoes', titulo: 'Convites de reunião', col: 'resumo' as const, no: <>{pendentes.map((r) => <CartaoReuniao key={r.id} r={r} eu={eu} ir={ir} />)}</> }] : []),
     { id: 'lista', titulo: chefe ? 'Meus comandos e monitoramentos' : 'Comandos e Chamados', col: 'meio', no: lista },
-    ...(equipe ? [{ id: 'equipe', titulo: 'Chamados da equipe', col: 'meio' as const, no: equipe }] : []),
+    ...(equipe ? [{ id: 'equipe', titulo: 'Tarefas da equipe', col: 'meio' as const, no: equipe }] : []),
     { id: 'lado', titulo: estilo ? `Agenda do ${T}` : 'Online e reuniões', col: 'lado', no: lado },
     ...(veTudo ? [{ id: 'operacao', titulo: 'Time Operação · Chamados', col: 'lado' as const, no: <TimeOperacao /> }, { id: 'inspecao', titulo: 'Time Operação · Inspeção', col: 'lado' as const, no: <InspecaoResumo /> }] : []),
     { id: 'blocos', titulo: 'Meus blocos', col: 'lado', no: <MeusBlocos eu={eu} /> },
