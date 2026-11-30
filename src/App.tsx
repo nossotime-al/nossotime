@@ -193,7 +193,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
       <header className="topo">
         <a href="#painel" className="marca-topo" title="Início" aria-label="Voltar ao início">
           {logo ? <img src={logo} alt="" className="logo-inst" onError={() => setLogo('')} /> : <img src={iconeNT} alt="Nosso Time" className="logo-inst nt" />}
-          <span><b>Nosso Time {marca}</b><small>{nomeOrg}</small></span>
+          <span><b>Nosso Time<span className="marca-cidade"> {marca}</span></b><small>{nomeOrg}</small></span>
         </a>
         <div className="topo-acoes">
           {(veTudo || gabinete) && <a href="#sala" className="so-desktop btn sala-btn"><Icone n="sala" t={18} /> Sala de Comando</a>}
