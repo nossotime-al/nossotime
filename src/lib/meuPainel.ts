@@ -74,11 +74,25 @@ export function mudarPainel(f: (c: ConfigPainel) => ConfigPainel) {
  * "Configurar ação padrão": volta a ordem, o tamanho e os blocos tirados à tela padrão do perfil (Time ADM).
  * O que a pessoa adicionou continua, junto com o que a tela padrão traz.
  */
-export const voltarPadrao = () => mudarPainel((c) => ({ ...structuredClone(padrao), fixados: { ...(padrao.fixados ?? {}), ...(c.fixados ?? {}) }, sala: c.sala ?? padrao.sala }))
+export const voltarPadrao = () => mudarPainel((c) => {
+  // o que a pessoa já tem vale; o que a tela padrão traz igual (mesmo dado) não entra de novo
+  const tem = new Set(Object.values(c.fixados ?? {}).map(chaveFixado))
+  const doPadrao = Object.fromEntries(Object.entries(padrao.fixados ?? {}).filter(([, f]) => !tem.has(chaveFixado(f))))
+  return { ...structuredClone(padrao), fixados: { ...doPadrao, ...(c.fixados ?? {}) }, sala: c.sala ?? padrao.sala }
+})
 export const voltarPadraoSala = () => mudarPainel((c) => ({ ...c, sala: undefined, sala_max: undefined }))
 
+/** O mesmo dado (tipo, órgão e referência) só entra uma vez no painel. */
+export const chaveFixado = (f: Pick<Fixado, 'tipo' | 'org' | 'ref'>) => `${f.tipo}|${f.org}|${f.ref ?? ''}`
+/** Um de cada: se o mesmo dado foi adicionado mais de uma vez, fica o primeiro. */
+export function semRepetidos(fx: Record<string, Fixado> | undefined): Fixado[] {
+  const vistos = new Set<string>()
+  return Object.values(fx ?? {}).sort((a, b) => a.em - b.em).filter((f) => { const k = chaveFixado(f); if (vistos.has(k)) return false; vistos.add(k); return true })
+}
 export const novoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
 export function fixar(f: Omit<Fixado, 'id' | 'em'>, coluna = 'lado'): string {
+  const ja = Object.values(cfg.fixados ?? {}).find((x) => chaveFixado(x) === chaveFixado(f))
+  if (ja) return ja.id
   const id = 'fx' + novoId()
   mudarPainel((c) => {
     const ordem = { ...(c.ordem ?? {}) }
@@ -89,9 +103,12 @@ export function fixar(f: Omit<Fixado, 'id' | 'em'>, coluna = 'lado'): string {
 }
 export function desafixar(id: string) {
   mudarPainel((c) => {
-    const fx = { ...(c.fixados ?? {}) }; delete fx[id]
-    const ordem = Object.fromEntries(Object.entries(c.ordem ?? {}).map(([k, v]) => [k, v.filter((x) => x !== id)]))
-    const sala = Object.fromEntries(Object.entries(c.sala ?? {}).filter(([, v]) => v !== id))
-    return { ...c, fixados: fx, ordem, sala, max: c.max === id ? undefined : c.max }
+    // tira também as cópias repetidas do mesmo dado, se houver
+    const alvo = c.fixados?.[id]
+    const fora = new Set([id, ...Object.values(c.fixados ?? {}).filter((x) => alvo && chaveFixado(x) === chaveFixado(alvo)).map((x) => x.id)])
+    const fx = Object.fromEntries(Object.entries(c.fixados ?? {}).filter(([k]) => !fora.has(k)))
+    const ordem = Object.fromEntries(Object.entries(c.ordem ?? {}).map(([k, v]) => [k, v.filter((x) => !fora.has(x))]))
+    const sala = Object.fromEntries(Object.entries(c.sala ?? {}).filter(([, v]) => !fora.has(v)))
+    return { ...c, fixados: fx, ordem, sala, max: c.max && fora.has(c.max) ? undefined : c.max }
   })
 }
