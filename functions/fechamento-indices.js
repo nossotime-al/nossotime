@@ -39,11 +39,20 @@ function contar(itens, chamados, membros, agora) {
   return d
 }
 
+/** Mês anterior ao atual, no fuso de Maceió, no formato AAAA-MM. */
+function mesAnterior() {
+  const [a, m] = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Maceio', year: 'numeric', month: '2-digit' })
+    .format(new Date()).split('-').map(Number)
+  const ano = m === 1 ? a - 1 : a
+  const mes = m === 1 ? 12 : m - 1
+  return `${ano}-${String(mes).padStart(2, '0')}`
+}
+
 function registrarFechamento() {
   const db = admin.database()
   return async (req, res) => {
     const inst = String(req.query.inst || '')
-    const anoMes = String(req.query.ano_mes || '')
+    const anoMes = String(req.query.ano_mes || mesAnterior())
     if (!inst || !/^\d{4}-\d{2}$/.test(anoMes)) return res.status(400).send('inst e ano_mes (AAAA-MM) são obrigatórios')
     const agora = Date.now()
     const orgs = (await db.ref(`instituicoes/${inst}/orgaos`).get()).val() || {}
@@ -59,4 +68,4 @@ function registrarFechamento() {
   }
 }
 
-module.exports = { registrarFechamento, contar, notaMensal, cargaMedia }
+module.exports = { registrarFechamento, contar, notaMensal, cargaMedia, mesAnterior }
