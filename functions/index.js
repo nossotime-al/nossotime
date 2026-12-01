@@ -141,3 +141,10 @@ functions.cloudEvent('fixadoPush', async (ev) => {
       ? db().ref(`push_tokens/${uid}/${lista[i][0]}`).remove() : null))
   }
 })
+
+/* ------------------------------------------------------------------ Índice de Desempenho (Bloco 5)
+ * Fechamento a cada 30 dias, chamado pelo Cloud Scheduler (POST /fecharIndices?inst=...&ano_mes=AAAA-MM).
+ * Grava em instituicoes_extensoes/{inst}/indices_mensais/{ano_mes}. Ver fechamento-indices.js.
+ */
+const { registrarFechamento } = require('./fechamento-indices.js')
+functions.http('fecharIndices', registrarFechamento())
