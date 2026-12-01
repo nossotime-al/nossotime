@@ -40,7 +40,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
     <div className="opcoes">
       <button type="button" className={'opcao' + (!aberto && formato === 'simples' ? ' on' : '')} onClick={() => { setAberto(false); setFormato('simples') }}>📣 {nomeTipo}</button>
       <button type="button" className={'opcao' + (!aberto && formato === 'monitoramento' ? ' on' : '')} onClick={() => { setAberto(false); setFormato('monitoramento') }}>📈 Criar Monitoramento</button>
-      <button type="button" className={'opcao' + (!aberto && formato === 'obra' ? ' on' : '')} onClick={() => { setAberto(false); setFormato('obra') }}>🏗️ Criar Monitoramento de Obras</button>
+      {nucleo && <button type="button" className={'opcao' + (!aberto && formato === 'obra' ? ' on' : '')} onClick={() => { setAberto(false); setFormato('obra') }}>🏗️ Criar Monitoramento de Obras</button>}
       {nucleo && <button type="button" className={'opcao' + (aberto ? ' on' : '')} onClick={() => { setAberto(true); setSec(ORG) }}>➕ Comando aberto</button>}
     </div>
   )
