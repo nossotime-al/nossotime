@@ -697,3 +697,9 @@ button:active, a.btn:active, [role="button"]:active, .pe-clic:active, .ck-clic:a
 .aviso-visualizei-caixa h2 { font-size: 18px; font-weight: 500; margin: 0 0 0.5rem; }
 .aviso-visualizei-caixa p { font-size: 15px; line-height: 1.5; margin: 0 0 1rem; }
 .aviso-visualizei-caixa small { display: block; margin-top: 0.75rem; color: var(--text-secondary, #666); }
+
+/* Reunião acontecendo agora: violeta que pisca (cor reservada, não usada em outros avisos) */
+.reuniao-ao-vivo { border:2px solid #7c3aed; background:#f5f0ff; color:#3b0f78; border-radius:var(--raio); animation:piscaVioleta 1.2s infinite }
+.reuniao-ao-vivo .etiqueta-vivo { display:inline-block; background:#7c3aed; color:#fff; font-size:11px; font-weight:700; padding:3px 8px; border-radius:999px }
+@keyframes piscaVioleta { 50% { box-shadow:0 0 0 4px rgba(124,58,237,.35) } }
+@media (prefers-reduced-motion:reduce) { .reuniao-ao-vivo { animation:none; box-shadow:0 0 0 3px rgba(124,58,237,.35) } }

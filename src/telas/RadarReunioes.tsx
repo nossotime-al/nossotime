@@ -35,8 +35,9 @@ export function RadarReunioes({ eu, reunioes }: { eu: Membro; reunioes: ReuniaoA
         <button type="button" className="botao" style={{ marginBottom: 10 }} onClick={() => setAbrir(false)}>Fechar lista</button>
       )}
       {(vivas.length <= LIMITE_CARTOES || abrir ? vivas : mostrar).map((r) => (
-        <div key={r.id} className="cartao" style={{ marginBottom: 10 }}>
-          <b>{r.titulo}</b>
+        <div key={r.id} className={(r.status === 'ao vivo' ? 'reuniao-ao-vivo ' : 'cartao ') } style={{ marginBottom: 10, padding: 14 }}>
+          {r.status === 'ao vivo' && <span className="etiqueta-vivo">● AO VIVO</span>}
+          <div><b>{r.titulo}</b></div>
           <div style={{ color: '#5b6b7d', fontSize: 13, marginTop: 4 }}>{r.local} · desde {r.inicio} · {r.presentes} de {r.total} presentes</div>
           <div style={{ height: 8, background: '#e1e9f2', borderRadius: 999, marginTop: 10, overflow: 'hidden' }}>
             <i style={{ display: 'block', height: '100%', background: '#1f4e79', width: `${r.total ? (r.presentes / r.total) * 100 : 0}%` }} />
