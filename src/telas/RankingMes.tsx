@@ -8,9 +8,9 @@ import type { Membro } from '../lib/modelo'
 type Linha = { org: string; nome: string; nota: number; total: number; resolvidosNoPrazo: number; pendentesVencidos: number }
 
 const ROTULO: Record<Faixa, string> = { otima: 'Ótima', boa: 'Boa', media: 'Média', atencao: 'Atenção' }
-const COR: Record<Faixa, string> = { otima: '#15803d', boa: '#2563eb', media: '#b7791f', atencao: '#b91c1c' }
+const COR: Record<Faixa, string> = { otima: '#4ade80', boa: '#60a5fa', media: '#fbbf24', atencao: '#f87171' }
 
-/** Ranking do mês, opção 1 (lista simples). Lê instituicoes_extensoes/{inst}/indices_mensais/{periodo}. */
+/** Ranking do mês, opção 2 (cartões com barra de progresso). Lê instituicoes_extensoes/{inst}/indices_mensais/{periodo}. */
 export function RankingMes({ eu, periodo }: { eu: Membro; periodo: string }) {
   const [linhas, setLinhas] = useState<Linha[]>([])
   useEffect(() => {
@@ -31,16 +31,18 @@ export function RankingMes({ eu, periodo }: { eu: Membro; periodo: string }) {
       {linhas.map((l, i) => {
         const f = faixa(l.nota)
         return (
-          <div key={l.org} className="cartao" style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-            <span style={{ fontWeight: 700, width: 26, color: '#666' }}>{i + 1}</span>
-            <span style={{ flex: 1, fontWeight: 600 }}>
-              {l.nome}
-              <small style={{ display: 'block', fontWeight: 400, color: '#777', fontSize: 12 }}>{l.total} demandas · {l.resolvidosNoPrazo} no prazo</small>
-            </span>
-            <span style={{ textAlign: 'right' }}>
-              <div style={{ fontSize: 20, fontWeight: 700 }}>{Math.round(l.nota)}</div>
-              <span style={{ fontSize: 11, padding: '3px 8px', borderRadius: 10, color: '#fff', background: COR[f] }}>{ROTULO[f]}</span>
-            </span>
+          <div key={l.org} className="cartao" style={{ marginBottom: 10, background: '#1e293b', color: '#e2e8f0', borderRadius: 14 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+              <span style={{ fontWeight: 600, fontSize: 15 }}>{i + 1}º {l.nome}</span>
+              <span style={{ fontSize: 26, fontWeight: 800, color: COR[f] }}>{Math.round(l.nota)}</span>
+            </div>
+            <div style={{ height: 8, background: '#334155', borderRadius: 6, margin: '10px 0 6px', overflow: 'hidden' }}>
+              <i style={{ display: 'block', height: '100%', borderRadius: 6, width: `${Math.min(100, l.nota)}%`, background: COR[f] }} />
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#94a3b8' }}>
+              <span style={{ color: COR[f] }}>{ROTULO[f]}</span>
+              <span>{l.total} demandas · {l.resolvidosNoPrazo} no prazo</span>
+            </div>
           </div>
         )
       })}
