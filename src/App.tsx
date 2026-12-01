@@ -11,6 +11,7 @@ import { alertar, ativos, suportado, ativarAlertas, vibrar } from './lib/alertas
 import { assinatura, cartao, definirEsfera, nomeGoverno, nomeTipo, ehChefe, ehGabinetePrefeito, ehNucleo, tituloChefe, type Item, type Membro, type Reuniao } from './lib/modelo'
 import { RelatorioSemanal, relatorioItens } from './telas/Relatorio'
 import { RankingMes } from './telas/RankingMes'
+import { LoginTV } from './telas/LoginTV'
 import { HistoricoTrimestre } from './telas/HistoricoTrimestre'
 import { Complementos } from './telas/Complementos'
 import { Entrada } from './telas/Entrada'
@@ -71,6 +72,7 @@ export default function App() {
     return () => { vivo = false; fim() }
   }, [user, versao])
 
+  if (location.hash === '#tv') return <LoginTV orgaoNome={ORG} />
   if (user === undefined || (user && eu === undefined)) return <div className="carregando"><img src={logoPadrao} alt="Nosso Time" /></div>
   if (!user || !eu || !eu.ativo) return <main className="publico"><AvisoVersao /><Entrada sessao={Boolean(user)} temPerfil={Boolean(eu)} ativo={Boolean(eu?.ativo)} aoMudar={() => setVersao((v) => v + 1)} /></main>
   return <Logado key={INST + '/' + ORG} eu={eu} orgaos={orgaos} trocar={(o) => { usarOrgao(o.inst, o.org); setVersao((v) => v + 1) }} />
