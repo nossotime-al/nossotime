@@ -27,6 +27,8 @@ export function RankingMes({ eu, periodo }: { eu: Membro; periodo: string }) {
     <>
       <Titulo sobre={eu.nome} titulo="Ranking do mês" />
       <div style={{ color: '#5b6b7d', fontSize: 13, marginBottom: 12 }}>{periodo} · Secretarias</div>
+      <button className="btn-sec no-print" onClick={() => window.print()} style={{ marginBottom: 12 }}>Gerar PDF</button>
+      <style>{`@media print { .no-print, .menu, header, nav, aside { display: none !important } body { background: #fff !important } }`}</style>
       {linhas.length === 0 && <div className="cartao"><p>Ainda não há fechamento deste mês.</p></div>}
       {linhas.map((l, i) => {
         const f = faixa(l.nota)
