@@ -1,3 +1,4 @@
+import { ModoTVChefe } from './ModoTVChefe'
 import { RadarReunioes, paraRadar } from './RadarReunioes'
 import { useEffect, useState } from 'react'
 import { EquipeOnline } from './EquipeOnline'
@@ -268,6 +269,7 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
     { id: 'topo', titulo: estilo ? 'Resumo do dia' : 'Números', col: 'resumo', fixa: true, no: <>{topo}{kpis}</> },
     ...(veTudo && !estilo ? [{ id: 'radar', titulo: `Radar do ${T}`, col: 'resumo' as const, no: <Radar eu={eu} itens={itensChefe} ir={ir} /> }] : []),
     { id: 'radar-reunioes', titulo: 'Radar de Reuniões', col: 'resumo', no: <RadarReunioes eu={eu} reunioes={paraRadar(reunioes)} /> },
+    ...(veTudo ? [{ id: 'modo-tv', titulo: 'Modo TV do chefe', col: 'resumo' as const, no: <ModoTVChefe eu={eu} reunioes={reunioes} /> }] : []),
     { id: 'pedidos', titulo: 'Pedidos de outras secretarias', col: 'resumo', no: <PedidosExternos eu={eu} ir={ir} /> },
     ...(!estilo && pendentes.length ? [{ id: 'convocacoes', titulo: 'Convites de reunião', col: 'resumo' as const, no: <>{pendentes.map((r) => <CartaoReuniao key={r.id} r={r} eu={eu} ir={ir} />)}</> }] : []),
     { id: 'lista', titulo: chefe ? 'Meus comandos e monitoramentos' : 'Comandos e Tarefas', col: 'meio', no: lista },

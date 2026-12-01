@@ -1,4 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { onValue, set } from 'firebase/database'
+import { no } from '../lib/firebase'
 import type { Membro, Reuniao } from '../lib/modelo'
 import { Titulo } from '../ui'
 import { paraRadar } from './RadarReunioes'
@@ -6,9 +8,14 @@ import { paraRadar } from './RadarReunioes'
 export type ConteudoTV = { mostrarReunioes: boolean; mostrarAgenda: boolean; recado: string; anexo?: string }
 
 /** Painel do gabinete: escolhe o que aparece na TV do chefe e escreve o recado. Salvar ainda não está ligado. */
-export function ModoTVChefe({ eu, reunioes, valor, aoMudar }: { eu: Membro; reunioes: Reuniao[]; valor: ConteudoTV; aoMudar: (c: ConteudoTV) => void }) {
-  const [c, setC] = useState(valor)
-  const ao = (n: ConteudoTV) => { setC(n); aoMudar(n) }
+const VAZIO: ConteudoTV = { mostrarReunioes: true, mostrarAgenda: true, recado: '' }
+
+export function ModoTVChefe({ eu, reunioes }: { eu: Membro; reunioes: Reuniao[] }) {
+  const [c, setC] = useState<ConteudoTV>(VAZIO)
+  // carrega o que já está salvo para o órgão
+  useEffect(() => onValue(no('tv'), (snap) => { if (snap.exists()) setC({ ...VAZIO, ...(snap.val() as ConteudoTV) }) }), [])
+  // grava ao mudar (quem tem acesso ao órgão escreve)
+  const ao = (n: ConteudoTV) => { setC(n); void set(no('tv'), { ...n, atualizado_por: eu.nome, atualizado_em: Date.now() }) }
   const vivas = paraRadar(reunioes).filter((r) => r.status === 'ao vivo')
   return (
     <>
