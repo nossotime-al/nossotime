@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { signInWithEmailAndPassword, signOut } from 'firebase/auth'
 import { onValue } from 'firebase/database'
 import { auth, no, ORG } from '../lib/firebase'
+import { escutarReunioes } from '../lib/dados'
+import type { Reuniao } from '../lib/modelo'
 import { TelaTVChefe, type ConteudoTV } from './ModoTVChefe'
 
 /** Entrada da TV da antessala (opção A, cartão claro). Depois de entrar, mostra só o Modo TV da secretaria. */
@@ -11,6 +13,9 @@ export function LoginTV({ orgaoNome }: { orgaoNome: string }) {
   const [erro, setErro] = useState('')
   const [entrou, setEntrou] = useState(!!auth.currentUser)
   const [conteudo, setConteudo] = useState<ConteudoTV | null>(null)
+  const [reunioes, setReunioes] = useState<Reuniao[]>([])
+
+  useEffect(() => { if (!entrou) return; return escutarReunioes(setReunioes) }, [entrou])
 
   useEffect(() => {
     if (!entrou) return
@@ -26,7 +31,7 @@ export function LoginTV({ orgaoNome }: { orgaoNome: string }) {
   if (entrou && conteudo) return (
     <>
       <button type="button" onClick={() => { void signOut(auth); setEntrou(false) }} style={{ position: 'fixed', right: 12, top: 12, opacity: .6 }}>Sair</button>
-      <TelaTVChefe orgao={orgaoNome || ORG} reunioes={[]} conteudo={conteudo} />
+      <TelaTVChefe orgao={orgaoNome || ORG} reunioes={reunioes} conteudo={conteudo} />
     </>
   )
 
