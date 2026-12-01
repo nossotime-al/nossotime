@@ -1,4 +1,5 @@
 import { JanelaSenha } from './telas/PedirSenha'
+import { AvisoVisualizei } from './AvisoVisualizei'
 import { useLigarMeuPainel } from './lib/meuPainel'
 import { useEffect, useMemo, useState } from 'react'
 import { onAuthStateChanged, type User } from 'firebase/auth'
@@ -194,6 +195,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   return (
     <div className="app" data-lateral={lateral}>
       <JanelaSenha />
+      <AvisoVisualizei eu={eu} />
       {suporteAberto && <Suporte fechar={() => setSuporteAberto(false)} nome={eu.nome} app="Nosso Time" orgao={ORG} />}
       <header className="topo">
         <a href="#painel" className="marca-topo" title="Início" aria-label="Voltar ao início">

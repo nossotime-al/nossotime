@@ -690,3 +690,10 @@ button:active, a.btn:active, [role="button"]:active, .pe-clic:active, .ck-clic:a
 .marca .logo-noite { display:none }
 [data-modelo="4"] .marca .logo-claro { display:none } [data-modelo="4"] .marca .logo-noite { display:inline-block }
 [data-modelo="4"] .marca .marca-cliente { color:#D9A637 }
+
+/* Aviso "Visualizei" (Bloco 4): caixa central que bloqueia até o visto, só para chefes */
+.aviso-visualizei { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.45); display: flex; align-items: center; justify-content: center; padding: 1.25rem; z-index: 1000; }
+.aviso-visualizei-caixa { background: var(--surface-2, #fff); color: var(--text-primary, #111); border-radius: 12px; padding: 1.25rem; width: 100%; max-width: 360px; border: 0.5px solid var(--border, #ddd); }
+.aviso-visualizei-caixa h2 { font-size: 18px; font-weight: 500; margin: 0 0 0.5rem; }
+.aviso-visualizei-caixa p { font-size: 15px; line-height: 1.5; margin: 0 0 1rem; }
+.aviso-visualizei-caixa small { display: block; margin-top: 0.75rem; color: var(--text-secondary, #666); }
