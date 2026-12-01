@@ -31,7 +31,7 @@ export const ehChefe = (t?: Tipo) => t === 'secretario' || t === 'prefeito' || t
 
 export type Membro = {
   id: string; nome: string; tipo: Tipo; setor_id?: string; setor_nome?: string
-  adm?: boolean; dono?: boolean; ativo: boolean; criado_em?: number; convite?: string
+  adm?: boolean; dono?: boolean; ativo: boolean; /** acesso à TV da antessala desta secretaria */ tv_antessala?: boolean; criado_em?: number; convite?: string
   /** Modo Prefeitura: chefe do Gabinete da prefeitura aparece como "Prefeito". */
   prefeito?: boolean
   /** O dono (Time ADM) entrou sem ter perfil neste órgão. */

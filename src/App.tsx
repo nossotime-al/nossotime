@@ -17,6 +17,7 @@ import { Caixa } from './telas/Caixa'
 import { NovoItem } from './telas/NovoItem'
 import { CriarTela } from './telas/CriarTela'
 import { ArquivoTelas } from './telas/ArquivoTelas'
+import { LoginTV } from './telas/LoginTV'
 import { ItemTela } from './telas/ItemTela'
 import { Reunioes, ReuniaoTela } from './telas/Reunioes'
 import { Chat } from './telas/Chat'
@@ -70,6 +71,8 @@ export default function App() {
   }, [user, versao])
 
   if (user === undefined || (user && eu === undefined)) return <div className="carregando"><img src={logoPadrao} alt="Nosso Time" /></div>
+  // TV da antessala: entra pelo endereço /#tv, sem passar pelo login de pessoa
+  if (location.hash === '#tv') return <LoginTV orgaoNome={ORG} />
   if (!user || !eu || !eu.ativo) return <main className="publico"><AvisoVersao /><Entrada sessao={Boolean(user)} temPerfil={Boolean(eu)} ativo={Boolean(eu?.ativo)} aoMudar={() => setVersao((v) => v + 1)} /></main>
   return <Logado key={INST + '/' + ORG} eu={eu} orgaos={orgaos} trocar={(o) => { usarOrgao(o.inst, o.org); setVersao((v) => v + 1) }} />
 }
