@@ -1,10 +1,18 @@
 import { useState } from 'react'
 import { Titulo } from '../ui'
-import type { Membro } from '../lib/modelo'
+import type { Membro, Reuniao } from '../lib/modelo'
 
 export type ReuniaoAoVivo = { id: string; titulo: string; local: string; inicio: string; presentes: number; total: number; status: 'ao vivo' | 'agendada' | 'encerrada' }
 
 const LIMITE_CARTOES = 3
+
+/** Converte as reuniões do app para o formato do radar. Presentes = quem aceitou. */
+export function paraRadar(reunioes: Reuniao[]): ReuniaoAoVivo[] {
+  return reunioes.filter((r) => r.status !== 'encerrada').map((r) => {
+    const ps = Object.values(r.participantes ?? {})
+    return { id: r.id, titulo: r.assunto, local: r.local || 'Sem local', inicio: new Date(r.quando).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }), presentes: ps.filter((p) => p.status === 'aceito').length, total: ps.length, status: r.status === 'ativa' ? 'ao vivo' : 'agendada' }
+  })
+}
 
 /** Radar de Reuniões ao Vivo, opção A. Até 3 reuniões viram cartões; de 4 em diante, mostra só o número e abre a lista ao tocar. */
 export function RadarReunioes({ eu, reunioes }: { eu: Membro; reunioes: ReuniaoAoVivo[] }) {
