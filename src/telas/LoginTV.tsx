@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { signInWithEmailAndPassword, signOut } from 'firebase/auth'
-import { onValue } from 'firebase/database'
-import { auth, no, ORG } from '../lib/firebase'
+import { get, onValue, ref } from 'firebase/database'
+import { auth, db, INST, no, ORG } from '../lib/firebase'
 import { escutarReunioes } from '../lib/dados'
 import type { Reuniao } from '../lib/modelo'
 import { TelaTVChefe, type ConteudoTV } from './ModoTVChefe'
@@ -25,7 +25,11 @@ export function LoginTV({ orgaoNome }: { orgaoNome: string }) {
   async function entrar(e: React.FormEvent) {
     e.preventDefault()
     setErro('')
-    try { await signInWithEmailAndPassword(auth, email.trim(), senha); setEntrou(true) } catch { setErro('E-mail ou senha incorretos.') }
+    let uid = ''
+    try { const c = await signInWithEmailAndPassword(auth, email.trim(), senha); uid = c.user.uid } catch { setErro('E-mail ou senha incorretos.'); return }
+    const m = (await get(ref(db, `instituicoes/${INST}/orgaos/${ORG}/membros/${uid}`))).val() as { ativo?: boolean; tv_antessala?: boolean } | null
+    if (!m || m.ativo !== true || m.tv_antessala !== true) { await signOut(auth); setErro('Esta conta não tem acesso à TV da antessala. Peça ao ADM para liberar.'); return }
+    setEntrou(true)
   }
 
   if (entrou && conteudo) return (
