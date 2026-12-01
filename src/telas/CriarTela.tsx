@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import { Titulo } from '../ui'
+import { push, set } from 'firebase/database'
+import { Titulo, useAcao } from '../ui'
+import { no } from '../lib/firebase'
 import type { Membro } from '../lib/modelo'
 
 type Visao = 'lista' | 'numeros' | 'mapa'
@@ -10,6 +12,7 @@ export function CriarTela({ eu }: { eu: Membro }) {
   const [visao, setVisao] = useState<Visao>('lista')
   const [titulo, setTitulo] = useState('')
   const [quemVe, setQuemVe] = useState('')
+  const { ocupado, executar, Mensagens } = useAcao()
 
   const visoes: { id: Visao; rotulo: string }[] = [
     { id: 'lista', rotulo: '📋 Lista' },
@@ -20,6 +23,7 @@ export function CriarTela({ eu }: { eu: Membro }) {
   return (
     <>
       <Titulo sobre={eu.nome} titulo="Criar Tela" />
+      <Mensagens />
       {passo === 1 && (
         <div className="cartao">
           <b>Passo 1 · O que mostrar</b>
@@ -40,7 +44,11 @@ export function CriarTela({ eu }: { eu: Membro }) {
           </div>
           <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
             <button type="button" className="botao" onClick={() => setPasso(1)}>Voltar</button>
-            <button type="button" className="botao-principal" style={{ flex: 1 }} disabled={!titulo.trim()}>Criar tela</button>
+            <button type="button" className="botao-principal" style={{ flex: 1 }} disabled={!titulo.trim() || ocupado} onClick={() => void executar(async () => {
+              const r = push(no('telas'))
+              await set(r, { titulo: titulo.trim(), visao, quemVe: quemVe.trim(), ativa: true, criado_por: eu.nome, em: Date.now() })
+              setTitulo(''); setQuemVe(''); setPasso(1)
+            })}>Criar tela</button>
           </div>
         </div>
       )}
