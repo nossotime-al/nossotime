@@ -44,3 +44,10 @@ export function faixa(nota: number): Faixa {
 export function ranquear<T extends { nota: number; resolvidosNoPrazo: number; pendentesVencidos: number }>(itens: T[]): T[] {
   return [...itens].sort((a, b) => (b.nota - a.nota) || (b.resolvidosNoPrazo - a.resolvidosNoPrazo) || (a.pendentesVencidos - b.pendentesVencidos))
 }
+
+/** Fechamento de um mês (para a função agendada, que escreve com privilégio de administrador):
+ *  devolve o registro que vai para instituicoes_extensoes/$inst/indices_mensais/$ano_mes/<unidade>. */
+export function fecharMes(unidades: { id: string } & Dados, periodo: string, cargaMedia_: number) {
+  const nota = notaMensal(unidades, cargaMedia_)
+  return { periodo, nota, faixa: nota == null ? null : faixa(nota), resolvidosNoPrazo: unidades.noPrazo, pendentesVencidos: unidades.pendentesVencidos, total: unidades.total, fechado_em: Date.now() }
+}
