@@ -32,8 +32,8 @@ export function RankingMes({ eu, periodo }: { eu: Membro; periodo: string }) {
         const f = faixa(l.nota)
         return (
           <div key={l.org} className="cartao" style={{ marginBottom: 10, background: '#1e293b', color: '#e2e8f0', borderRadius: 14 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-              <span style={{ fontWeight: 600, fontSize: 15 }}>{i + 1}º {l.nome}</span>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#1e3a5f', borderRadius: 10, padding: '10px 12px', borderBottom: '1px solid #e2e8f0' }}>
+              <span style={{ fontWeight: 600, fontSize: 15, color: '#fff' }}>{i + 1}º {l.nome}</span>
               <span style={{ fontSize: 26, fontWeight: 800, color: COR[f] }}>{Math.round(l.nota)}</span>
             </div>
             <div style={{ height: 8, background: '#334155', borderRadius: 6, margin: '10px 0 6px', overflow: 'hidden' }}>
