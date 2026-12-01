@@ -78,6 +78,14 @@ export async function criarItem(eu: Membro, dados: NovoItem, destinos: Membro[],
   const mud: Record<string, unknown> = { [caminho('itens', id)]: limpo(item), [caminho('caixa', eu.id, id)]: agora }
   for (const m of destinos) mud[caminho('caixa', m.id, id)] = agora
   await update(ref(db), mud)
+  // aviso "Visualizei" (Bloco 4): cada pessoa marcada recebe um registro que pede o visto. Falha aqui não desfaz o item.
+  if (destinos.length) {
+    try {
+      const av: Record<string, unknown> = {}
+      for (const m of destinos) av[['instituicoes', INST, 'visualizacoes', m.id, id].join('/')] = limpo({ item_id: id, de_nome: eu.nome, texto: dados.titulo, em: agora })
+      await update(ref(db), av)
+    } catch { /* o aviso não chega, mas o item já foi criado */ }
+  }
   for (const m of destinos) void avisar(m.id, dados.nivel === 'urgente' ? `URGENTE: ${dados.titulo}` : `${dados.tipo === 'comando' ? 'Novo Comando' : 'Nova Tarefa'}: ${dados.titulo}`, eu.nome, id, dados.nivel === 'urgente')
   return id
 }
