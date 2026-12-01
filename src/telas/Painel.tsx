@@ -97,33 +97,6 @@ export function minhasReunioesAgora(eu: Membro, reunioes: Reuniao[], agora = Dat
   return reunioes.filter((r) => minha(r) && (r.status === 'ativa' || (r.status === 'agendada' && r.quando <= agora + 10 * 6e4 && r.quando >= agora - 90 * 6e4)))
     .sort((a, b) => Number(b.status === 'ativa') - Number(a.status === 'ativa') || a.quando - b.quando)
 }
-function ReuniaoAgora({ eu, reunioes, ir }: { eu: Membro; reunioes: Reuniao[]; ir: (h: string) => void }) {
-  const agora = Date.now()
-  const rs = minhasReunioesAgora(eu, reunioes, agora)
-  if (!rs.length) return null
-  return (
-    <div className="reuniao-agora" role="region" aria-label="Reunião agora">
-      {rs.map((r) => {
-        const ps = Object.values(r.participantes ?? {}).filter((p) => p.status !== 'recusado')
-        const inicio = r.quando > agora ? `começa em ${Math.max(1, Math.round((r.quando - agora) / 6e4))} min` : `começou às ${new Date(r.quando).toLocaleTimeString('pt-BR', { timeZone: 'America/Maceio', hour: '2-digit', minute: '2-digit' })}`
-        return (
-          <div key={r.id} className={'ra-cartao' + (r.status === 'ativa' ? ' viva' : '')}>
-            <button className="ra-corpo" onClick={() => ir('#reuniao/' + r.id)}>
-              <span className="ra-selo"><i />{r.status === 'ativa' ? 'REUNIÃO ACONTECENDO AGORA' : 'SUA REUNIÃO VAI COMEÇAR'}</span>
-              <b>{r.assunto}</b>
-              <small>{inicio}{r.local ? ' · 📍 ' + r.local : r.link ? ' · online' : ''} · {ps.length} {ps.length === 1 ? 'participante' : 'participantes'} · chamada por {r.criador_nome}</small>
-            </button>
-            <span className="ra-acoes">
-              {r.link && /^https:\/\//.test(r.link) && <a className="btn primario" href={r.link} target="_blank" rel="noopener noreferrer">▶ Entrar</a>}
-              <button className={r.link ? 'quieto' : 'primario'} onClick={() => ir('#reuniao/' + r.id)}>Abrir pauta</button>
-            </span>
-          </div>
-        )
-      })}
-    </div>
-  )
-}
-
 export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTudo, nomeOrg, todas }: P) {
   const agora = Date.now()
   const estilo = premium ? null : estiloDoModelo(modeloAtual())
@@ -254,7 +227,6 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
 
   if (premium) return (
     <div className="premium">
-      <ReuniaoAgora eu={eu} reunioes={reunioes} ir={ir} />
       {topo}{kpis}{relatorio}
       {pendentes.map((r) => <CartaoReuniao key={r.id} r={r} eu={eu} ir={ir} />)}
       <MeusBlocos eu={eu} />
@@ -279,7 +251,6 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
   return (
     <MesaEditavel pecas={pecas} todas={Boolean(todas)} executivo={['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario'].includes(eu.tipo)} nomeOrg={nomeOrg ?? ''} colClasse={{ meio: equipe ? 'com-equipe' : '' }}
       classe={'mesa' + (estilo ? ' mesa-' + estilo : ' mesa-classico') + (minhasReunioesAgora(eu, reunioes).length ? ' com-agora' : '')}
-      antes={<ReuniaoAgora eu={eu} reunioes={reunioes} ir={ir} />}
       depois={<FolhaDetalhe eu={eu} membros={membros} ir={ir} />} />
   )
 }
