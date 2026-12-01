@@ -55,6 +55,18 @@ const nossoTime = {
     config: { '.read': logado, '.write': dono },
     // Gabinete da prefeitura (Modo Prefeitura): vê todas as secretarias; só o dono marca
     // ou a própria pessoa, quando entrou como Prefeito, Vice ou Gabinete do Prefeito no órgão Gabinete
+    // aviso "Visualizei" (Bloco 4): quem marca cria o aviso; só a pessoa marcada lê e marca como visto
+    visualizacoes: {
+      $uid: {
+        '.read': ou(`auth.uid === $uid`, dono),
+        $id: {
+          '.write': e(logado, ou(
+            e('!data.exists()', `newData.hasChildren(['item_id', 'de_nome', 'texto', 'em'])`, `auth.uid !== $uid`),
+            e('data.exists()', `auth.uid === $uid`, `newData.hasChild('visto_em')`, `newData.child('visto_em').isNumber()`),
+          )),
+        },
+      },
+    },
     gabinete: { '.read': dono, $uid: { '.read': ou(`auth.uid === $uid`, dono), '.write': ou(dono, e(`auth.uid === $uid`, doGabinete, 'newData.val() === true')), '.validate': 'newData.isBoolean()' } },
     orgaos: {
       $org: {
@@ -212,6 +224,11 @@ const nossoTime = {
             $outro: { '.validate': true },
           },
         },
+        // trava de obras (Bloco 1): obra fora do painel dos servidores comuns; só Chefe, Gabinete e ADM gravam
+        obras_bloqueadas: {
+          '.read': ou(adm, secretario, gabInst, dono),
+          '.write': ou(adm, secretario, gabInst, dono),
+        },
         // lixeira: excluir vira "mover para a lixeira"; o ADM lê e restaura; só o dono apaga de vez
         lixeira: {
           '.read': ou(adm, dono),
@@ -278,7 +295,29 @@ const soDono = { '.read': dono, '.write': false }
 // senha de 6 dígitos (src/pin.ts nos 3 apps): cada pessoa lê e grava só a própria, valendo em todos os apps
 const pins = { $uid: { '.read': `auth != null && auth.uid === $uid`, '.write': `auth != null && auth.uid === $uid` } }
 // painel do jeito de cada um (ordem, maximizado, itens adicionados, espaços da Sala): só a própria pessoa (src/lib/meuPainel.ts)
-const paineis = { $uid: { '.read': `auth != null && auth.uid === $uid`, '.write': `auth != null && auth.uid === $uid` } }
+const paineisDelegado = `root.child('paineis_delegados').child($uid).child(auth.uid).val() === true`
+const paineis = { $uid: { '.read': `auth != null && (auth.uid === $uid || ${paineisDelegado} || ${dono})`, '.write': `auth != null && (auth.uid === $uid || ${dono})` } }
+// Delegação (Bloco 1): o chefe dá acesso à própria tela a pessoas específicas; só o chefe ou o dono muda
+const paineisDelegados = {
+  $uid_chefe: {
+    '.read': `auth != null && (auth.uid === $uid_chefe || ${dono})`,
+    $uid_convidado: {
+      '.read': `auth != null && auth.uid === $uid_convidado`,
+      '.write': `auth != null && (auth.uid === $uid_chefe || ${dono})`,
+      '.validate': 'newData.isBoolean()',
+    },
+  },
+}
+// Arquivo de Telas (Bloco 1): "remover" nunca apaga; envia para cá. Quem é dono da tela adiciona/restaura; só o dono apaga de vez
+const paineisArquivo = {
+  $uid: {
+    '.read': `auth != null && (auth.uid === $uid || ${dono})`,
+    $tela_id: {
+      '.write': `auth != null && ((auth.uid === $uid && newData.exists()) || ${dono})`,
+      '.validate': "newData.hasChildren(['titulo', 'removido_em', 'origem_painel'])",
+    },
+  },
+}
 // Suporte (pedido do dono 30/11): uma conversa por pessoa, em suporte/{uid} (dados) e suporte_msgs/{uid} (mensagens).
 // Só a própria pessoa e o Time ADM (dono) leem. A pessoa escreve só como "usuario"; o dono responde como "adm".
 const suporteChamado = {
@@ -322,6 +361,21 @@ const timeadmConvites = {
     usado_em: { '.write': e(usoAdm, 'newData.isNumber()') },
   },
 }
-const tudo = { rules: { ...time.rules, timeadm_admins: timeadmAdmins, timeadm_convites: timeadmConvites, instituicoes: nossoTime, nossotime_orgaos: nossotimeOrgaos, push_tokens: pushTokens, auditoria: soDono, seguranca: soDono, pins, paineis, suporte: { '.read': dono, ...suporteChamado }, suporte_msgs: suporteMensagens } }
+// Extensões por cliente (Bloco 1): só o dono (Time ADM) grava; o Gabinete lê os índices do próprio cliente
+const instituicoesExtensoes = {
+  $inst: {
+    indices_mensais: {
+      $ano_mes: { '.read': ou(gabInst, dono), '.write': dono },
+    },
+    aniversariantes: {
+      '.read': logado,
+      $mm_dd: { '.write': dono },
+    },
+    consumo_ia: { '.read': dono, '.write': dono },
+    // config/ia_ativa: false = Modelo Standard (zero IA); true = Modelo Pro. Só o dono liga ou desliga
+    config: { '.read': logado, ia_ativa: { '.write': dono, '.validate': 'newData.isBoolean()' } },
+  },
+}
+const tudo = { rules: { ...time.rules, timeadm_admins: timeadmAdmins, timeadm_convites: timeadmConvites, instituicoes: nossoTime, nossotime_orgaos: nossotimeOrgaos, push_tokens: pushTokens, auditoria: soDono, seguranca: soDono, pins, paineis, paineis_delegados: paineisDelegados, paineis_arquivo: paineisArquivo, instituicoes_extensoes: instituicoesExtensoes, suporte: { '.read': dono, ...suporteChamado }, suporte_msgs: suporteMensagens } }
 writeFileSync(new URL('../firebase/database.rules.json', import.meta.url), JSON.stringify(tudo, null, 2) + '\n')
 console.log('firebase/database.rules.json gerado (Time Operação + Nosso Time).')
