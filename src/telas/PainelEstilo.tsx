@@ -131,7 +131,13 @@ export function TopoPainel({ eu, itens, membros, online, reunioes, ir, veTudo, p
   const so = (k: ParteTopo | 'agenda', no: React.ReactNode) => (!parte ? no : parte === k ? no : null)
   // cada atrasado e os convites viram blocos próprios (02/12: nada geminado); vazio = o bloco some
   const classeEstilo = estilo === 'briefing' ? 'pe pe-brief' : estilo === 'cartao' ? 'pe pe-cartao' : 'pe pe-noite'
-  if (parte?.startsWith('prio-')) { const k = Number(parte.slice(5)); const i = lista[k - 1]; return i ? <div className={classeEstilo + ' pe-solto'}><Prioridade i={i} n={k} ir={ir} agora={agora} /></div> : null }
+  // até 3 atrasados: um cartão para cada. Mais de 3: vira um cartão só, com a mesma contagem dentro
+  const muitos = c.prioridades.length > 3
+  if (parte?.startsWith('prio-')) {
+    const k = Number(parte.slice(5))
+    if (muitos) return k === 1 ? <div className={classeEstilo + ' pe-solto'}><button className="pe-pri atr" onClick={() => ir2('#caixa/atrasados')}><span className="pe-pri-t"><small>Pedem sua atenção</small><b>{c.prioridades.length} atrasados · ver todos</b></span></button></div> : null
+    const i = lista[k - 1]; return i ? <div className={classeEstilo + ' pe-solto'}><Prioridade i={i} n={k} ir={ir} agora={agora} /></div> : null
+  }
   if (parte === 'convites') return convocacoes && (!Array.isArray(convocacoes) || convocacoes.length) ? <div className={classeEstilo + ' pe-solto'}>{convocacoes}</div> : null
 
   if (estilo === 'cartao') return (
