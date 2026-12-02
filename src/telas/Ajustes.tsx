@@ -13,6 +13,7 @@ import { BlocoDuasEtapas } from './BlocoDuasEtapas'
 import { BlocoSenha } from './BlocoSenha'
 import '../visual.css'
 import { guardarLateral, lerLateral, MODELOS_LATERAL } from '../lib/lateral'
+import { guardarLayoutPainel, lerLayoutPainel, LAYOUTS_PAINEL } from '../lib/layoutPainel'
 import { guardarModeloAviso, lerModeloAviso, MODELOS_AVISO } from '../lib/fixados'
 
 export const MODELOS = [
@@ -50,6 +51,7 @@ export function Ajustes({ eu }: { eu: Membro }) {
   const [parte, setParte] = useState<Parte | null>(null)
   const [modelo, setModelo] = useState(modeloAtual())
   const [lateral, setLateral] = useState(lerLateral)
+  const [layoutP, setLayoutP] = useState(lerLayoutPainel)
   const [avisoM, setAvisoM] = useState(lerModeloAviso)
   const [vib, setVib] = useState(prefs.vibrar)
   const [som, setSom] = useState(prefs.som)
@@ -100,6 +102,16 @@ export function Ajustes({ eu }: { eu: Membro }) {
           </button>
         ))}
       </div>
+      <section className="bloco">
+        <h2>Layout do painel</h2>
+        <div className="modelos-lateral">
+          {LAYOUTS_PAINEL.map((m) => (
+            <button key={m.id} className={'modelo' + (layoutP === m.id ? ' on' : '')} aria-pressed={layoutP === m.id} onClick={() => { setLayoutP(m.id); guardarLayoutPainel(m.id) }}>
+              <b>{m.nome}</b><small>{m.desc}</small>
+            </button>
+          ))}
+        </div>
+      </section>
       <section className="bloco so-desktop-bloco">
         <h2>Menu no computador</h2>
         <div className="modelos-lateral">

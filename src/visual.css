@@ -275,8 +275,8 @@ html body .topo-acoes .btn-inicio { display:inline-flex; align-items:center; gap
 .pe-telas-nav .mini.on { background: var(--cor-destaque, #2563eb); color: #fff; }
 
 /* Cockpit vivo (proposta aprovada em 01/12) aplicado à aparência Noite */
-:root[data-modelo="4"] .mesa .peca > .peca-corpo > .bloco,
-:root[data-modelo="4"] .mesa .peca > .peca-corpo > section:not(.ck-resumo):not(.ck-ritmo-card) { background:#0b2045; border:1px solid rgba(160,190,255,.10); border-radius:22px; box-shadow:0 18px 40px rgba(0,0,0,.25) }
+:root[data-modelo="4"]:not([data-layout="mosaico"]) .mesa .peca > .peca-corpo > .bloco,
+:root[data-modelo="4"]:not([data-layout="mosaico"]) .mesa .peca > .peca-corpo > section:not(.ck-resumo):not(.ck-ritmo-card) { background:#0b2045; border:1px solid rgba(160,190,255,.10); border-radius:22px; box-shadow:0 18px 40px rgba(0,0,0,.25) }
 :root[data-modelo="4"] .ck-ritmo-card { background:#0b2045; border-color:rgba(160,190,255,.10); border-radius:22px }
 :root[data-modelo="4"] .ck-ritmo-anel > div { background:#0b2045 }
 :root[data-modelo="4"] .mesa h2 { font-family:Outfit,Inter,'NT Status','Noto Emoji',sans-serif; letter-spacing:-.01em }
@@ -286,3 +286,27 @@ html body .topo-acoes .btn-inicio { display:inline-flex; align-items:center; gap
   :root[data-modelo="4"] .app[data-lateral] .dock .central { background:linear-gradient(135deg,#4FB3F2,#7b5cff); border-radius:14px; box-shadow:0 10px 26px rgba(123,92,255,.35) }
 }
 :root[data-modelo="4"] .dock .central { background:linear-gradient(135deg,#4FB3F2,#7b5cff) }
+
+/* ===== Mosaico (layout aprovado em 01/12): cada bloco em uma cor viva, menu flutuando embaixo ===== */
+:root[data-layout="mosaico"] { --mo-1:linear-gradient(170deg,#1b6dd1,#0d3f8a); --mo-2:linear-gradient(135deg,#f2b33d,#c97a12); --mo-3:linear-gradient(135deg,#e0435c,#9c1b3a); --mo-4:linear-gradient(135deg,#7b5cff,#4a2bb8); --mo-5:linear-gradient(135deg,#19b58a,#0b7a5e); --mo-6:linear-gradient(135deg,#4FB3F2,#7b5cff) }
+:root[data-layout="mosaico"] .mesa .peca > .peca-corpo > :is(section, .bloco) { color:#fff; border:0; border-radius:24px; box-shadow:0 18px 40px rgba(0,0,0,.28); background:var(--mo-1) }
+:root[data-layout="mosaico"] .mesa .mesa-col > .peca:nth-child(6n+2) > .peca-corpo > :is(section, .bloco) { background:var(--mo-2); color:#1f1402 }
+:root[data-layout="mosaico"] .mesa .mesa-col > .peca:nth-child(6n+3) > .peca-corpo > :is(section, .bloco) { background:var(--mo-3) }
+:root[data-layout="mosaico"] .mesa .mesa-col > .peca:nth-child(6n+4) > .peca-corpo > :is(section, .bloco) { background:var(--mo-4) }
+:root[data-layout="mosaico"] .mesa .mesa-col > .peca:nth-child(6n+5) > .peca-corpo > :is(section, .bloco) { background:var(--mo-5) }
+:root[data-layout="mosaico"] .mesa .mesa-col > .peca:nth-child(6n+6) > .peca-corpo > :is(section, .bloco) { background:var(--mo-6) }
+:root[data-layout="mosaico"] .mesa .peca > .peca-corpo :is(h2, h3, small, p, span, .suave) { color:inherit }
+:root[data-layout="mosaico"] .mesa .peca > .peca-corpo :is(.item, .kpi, .fo-l, .reuniao) { background:rgba(0,0,0,.2); border-color:rgba(255,255,255,.14); color:inherit }
+:root[data-layout="mosaico"] .mesa .peca > .peca-corpo .ck-resumo-barra { background:rgba(0,0,0,.22); border-color:rgba(255,255,255,.18) }
+:root[data-layout="mosaico"] .mesa .peca > .peca-corpo .ck-ritmo-anel > div { background:rgba(10,20,45,.92) }
+:root[data-layout="mosaico"] .mesa .peca > .peca-corpo .ck-saud span { color:#fff }
+:root[data-layout="mosaico"] .mesa .peca > .peca-corpo .ck-resumo { padding:16px }
+/* menu flutuando embaixo (celular e computador) */
+@media (max-width:899px) {
+  :root[data-layout="mosaico"] .dock { left:12px; right:12px; bottom:calc(10px + env(safe-area-inset-bottom)); height:68px; padding-bottom:0; border-radius:26px; background:rgba(15,33,66,.94); border:1px solid rgba(255,255,255,.08); box-shadow:0 18px 50px rgba(0,0,0,.45) }
+  :root[data-layout="mosaico"] .dock .central { width:64px; height:64px; margin-top:-26px; background:linear-gradient(135deg,#4FB3F2,#7b5cff) }
+}
+
+:root[data-layout="mosaico"] .mesa .peca > .peca-corpo > :is(section, .bloco) { padding:16px 18px; margin:0 }
+:root[data-layout="mosaico"] .mesa .peca > .peca-corpo > :is(section, .bloco) h2:not(.ck-saud) { font-family:'Plus Jakarta Sans',Outfit,Inter,sans-serif; font-size:13px; letter-spacing:.08em; text-transform:uppercase; opacity:.9 }
+@media (min-width:900px) { :root[data-layout="mosaico"] .mesa .mesa-col { gap:14px } }
