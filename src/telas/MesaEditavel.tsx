@@ -55,6 +55,19 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
   const [editando, setEditando] = useState(false)
   const [add, setAdd] = useState(false)
   const [lixo, setLixo] = useState(false)
+  // Tela cheia das páginas (como a Sala de Comando): esconde o menu e ocupa a tela toda
+  const [cheio, setCheio] = useState(false)
+  const alternarCheio = () => {
+    if (!cheio) void document.documentElement.requestFullscreen?.().catch(() => undefined)
+    else if (document.fullscreenElement) void document.exitFullscreen?.().catch(() => undefined)
+    setCheio((v) => !v)
+  }
+  useEffect(() => { document.body.classList.toggle('painel-cheio', cheio); return () => document.body.classList.remove('painel-cheio') }, [cheio])
+  useEffect(() => {
+    const sai = () => { if (!document.fullscreenElement) setCheio(false) }
+    document.addEventListener('fullscreenchange', sai)
+    return () => document.removeEventListener('fullscreenchange', sai)
+  }, [])
   const [corDe, setCorDe] = useState('')
   const corEstilo = (id: string) => { const c = CORES_BLOCO.find((x) => x.id === cfg.cores?.[id]); const claro = c ? c.texto !== '#fff' && c.texto !== '#E8EEF8' : false; return c ? ({ '--bloco-fundo': c.fundo, '--bloco-texto': c.texto, '--bloco-caixa': claro ? 'rgba(0,0,0,.07)' : 'rgba(255,255,255,.14)', '--bloco-borda': claro ? 'rgba(0,0,0,.14)' : 'rgba(255,255,255,.22)', '--bloco-verm': claro ? '#b4232f' : '#ffb3b3', '--bloco-verde': claro ? '#0b6b4b' : '#a6f5d3' } as React.CSSProperties) : {} }
   const [arr, setArr] = useState<{ id: string; alvo?: string; depois?: boolean; col?: Col; zona?: number; barra?: boolean; cima?: boolean } | null>(null)
@@ -207,6 +220,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
           <button className="livro-seta" disabled={pagina <= 1} onClick={() => irPagina(pagina - 1)} aria-label="Página anterior">‹</button>
           {Array.from({ length: PAGINAS }, (_, k) => <button key={k} className={'livro-ponto' + (k + 1 === pagina ? ' on' : '')} aria-label={'Página ' + (k + 1)} aria-current={k + 1 === pagina ? 'page' : undefined} onClick={() => irPagina(k + 1)} />)}
           <button className="livro-seta" disabled={pagina >= PAGINAS} onClick={() => irPagina(pagina + 1)} aria-label="Próxima página">›</button>
+          <button className="livro-tela" onClick={alternarCheio}>{cheio ? '✕ Sair da tela cheia' : '⛶ Tela cheia'}</button>
         </nav>}
       {editando ? <>
         <span className="org-dica">Arraste pela alça <Ic d={ALCA} /> ou use as setas. Tirar pede a senha.</span>
@@ -279,7 +293,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
   const quantos = COLS.reduce((n, c) => n + colunas[c].filter(mostra).length, 0)
   let pos = 0
   return (
-    <div ref={mesaRef} className={classe + (editando ? ' organizando' : '') + (arr ? ' arrastando' : '') + ' livro-' + (vindoDe < pagina ? 'prox' : vindoDe > pagina ? 'ant' : 'fica')}
+    <div ref={mesaRef} className={classe + (cheio ? ' painel-cheio-mesa' : '') + (editando ? ' organizando' : '') + (arr ? ' arrastando' : '') + ' livro-' + (vindoDe < pagina ? 'prox' : vindoDe > pagina ? 'ant' : 'fica')}
       onPointerDown={(e) => { if (!(e.target as HTMLElement).closest('[data-peca],button,a,input,select,textarea')) folha.current = { x: e.clientX, y: e.clientY } }}
       onPointerUp={(e) => { const f = folha.current; folha.current = null; if (!f || arr || travado) return; const dx = e.clientX - f.x, dy = e.clientY - f.y; if (Math.abs(dx) > 70 && Math.abs(dx) > 2 * Math.abs(dy)) irPagina(pagina + (dx < 0 ? 1 : -1)) }}
       onTouchStart={(e) => { if (!arr && !pressRef.current) toque.current = { x: e.touches[0].clientX, y: e.touches[0].clientY } }}

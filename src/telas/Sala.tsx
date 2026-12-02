@@ -627,6 +627,45 @@ export function SalaNova({ modelo, d: d0, agora, hora, data, quem, marca, nomeOr
     emReuniao.length ? `${emReuniao.length === 1 ? 'reunião' : emReuniao.length + ' reuniões'} ao vivo${emReuniao[0] ? ` (${emReuniao[0].assunto})` : ''}` : '',
     d.urgentes ? `${d.urgentes} urgente${d.urgentes > 1 ? 's' : ''}` : 'sem urgentes',
   ].filter(Boolean).join(' · ')
+  // Piscar onde mudou: cada bloco da sala que muda de conteúdo acende por 8 s, e os números andam até o novo valor
+  const textoAntes = useRef<Map<number, string>>(new Map())
+  const numAntes = useRef<Map<number, string[]>>(new Map())
+  const timers = useRef<WeakMap<Element, number>>(new WeakMap())
+  useLayoutEffect(() => {
+    const box = document.querySelector<HTMLElement>('.ck-caixa')
+    if (!box) return
+    const secoes = Array.from(box.querySelectorAll<HTMLElement>('section.sx-c, .sx-pil, .sx-frase'))
+    secoes.forEach((el, i) => {
+      // ignora hora e "há X min", que mudam sozinhos
+      const txt = (el.textContent ?? '').replace(/\d{1,2}:\d{2}/g, '').replace(/\bh[áa][^·\n]*/gi, '').replace(/\bdesde [^·\n]*/gi, '').trim()
+      const antes = textoAntes.current.get(i)
+      textoAntes.current.set(i, txt)
+      if (antes !== undefined && antes !== txt) {
+        el.classList.add('ck-acende')
+        const t0 = timers.current.get(el); if (t0) clearTimeout(t0)
+        timers.current.set(el, window.setTimeout(() => el.classList.remove('ck-acende'), 8000))
+      }
+      // números que andam: da contagem anterior até a nova
+      const nums = Array.from(el.querySelectorAll('b')).filter((b) => /^[\d.,%]+$/.test((b.textContent ?? '').trim()))
+      const agoraNums = nums.map((b) => (b.textContent ?? '').trim())
+      const prevNums = numAntes.current.get(i) ?? []
+      numAntes.current.set(i, agoraNums)
+      nums.forEach((b, k) => {
+        const de = parseFloat((prevNums[k] ?? '').replace(/\./g, '').replace(',', '.'))
+        const para = parseFloat(agoraNums[k].replace(/\./g, '').replace(',', '.'))
+        const node = b.firstChild as Text | null
+        if (!node || !isFinite(de) || !isFinite(para) || de === para) return
+        const ini = performance.now(), dur = 700
+        const passo = (now: number) => {
+          const f = Math.min(1, (now - ini) / dur)
+          node.nodeValue = Math.round(de + (para - de) * f).toLocaleString('pt-BR')
+          if (f < 1) requestAnimationFrame(passo)
+          else node.nodeValue = agoraNums[k]
+        }
+        requestAnimationFrame(passo)
+      })
+    })
+  })
   // Faixa "Agora": uma frase que diz o que acabou de acontecer (reunião, atrasado, urgente, ritmo)
   const [aviso, setAviso] = useState<{ t: string; k: number } | null>(null)
   const antes = useRef<{ atr: number; urg: number; reu: string; pct: number } | null>(null)
