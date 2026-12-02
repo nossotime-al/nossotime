@@ -24,7 +24,7 @@ const MAX = 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'
 const MIN = 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5'
 const ALCA = 'M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01'
 
-export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, colClasse, executivo = false }: {
+export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, colClasse }: {
   pecas: Peca[]; classe: string; antes?: ReactNode; depois?: ReactNode; todas: boolean; nomeOrg: string; colClasse?: Partial<Record<Col, string>>
   /** Prefeito, vice, gabinete do prefeito e secretário seguram o bloco para arrastar */
   executivo?: boolean
