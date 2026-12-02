@@ -276,7 +276,6 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
   const pecas: Peca[] = [
     { id: 'topo', titulo: estilo ? 'Resumo do dia' : 'Números', col: 'resumo', fixa: true, no: <>{topo}{kpis}</> },
     ...(veTudo && !estilo ? [{ id: 'radar', titulo: `Radar do ${T}`, col: 'resumo' as const, no: <Radar eu={eu} itens={itensChefe} ir={ir} /> }] : []),
-    { id: 'prazos', titulo: 'Prazos perto de vencer', col: 'resumo', no: <PrazoEscalonado eu={eu} prazos={itens.filter((i) => i.status === 'aberto' || i.status === 'andamento').map((i) => ({ id: i.id, titulo: i.titulo, responsavel: i.responsavel_nome ?? i.criador_nome, prazo: i.prazo, escalonadoPara: i.prazo < Date.now() ? 'chefia' : undefined }))} /> },
     { id: 'pedidos', titulo: 'Pedidos de outras secretarias', col: 'resumo', no: <PedidosExternos eu={eu} ir={ir} /> },
     ...(!estilo && pendentes.length ? [{ id: 'convocacoes', titulo: 'Convites de reunião', col: 'resumo' as const, no: <>{pendentes.map((r) => <CartaoReuniao key={r.id} r={r} eu={eu} ir={ir} />)}</> }] : []),
     { id: 'lista', titulo: chefe ? 'Meus comandos e monitoramentos' : 'Comandos e Tarefas', col: 'meio', no: lista },
