@@ -100,14 +100,19 @@ export function minhasReunioesAgora(eu: Membro, reunioes: Reuniao[], agora = Dat
   return reunioes.filter((r) => minha(r) && (r.status === 'ativa' || (r.status === 'agendada' && r.quando <= agora + 10 * 6e4 && r.quando >= agora - 90 * 6e4)))
     .sort((a, b) => Number(b.status === 'ativa') - Number(a.status === 'ativa') || a.quando - b.quando)
 }
-function ReuniaoAgora({ eu, reunioes, ir }: { eu: Membro; reunioes: Reuniao[]; ir: (h: string) => void }) {
+/** No painel o aviso é um bloco como os outros (arrasta pela página); no modo premium continua com posição livre. */
+function Envolve({ solta, pos, children }: { solta?: boolean; pos?: { x: number; y: number }; children: React.ReactNode }) {
+  if (solta) return <>{children}</>
+  return <PosItem id="alerta-reuniao" pos={pos} editando salvar={(x, y) => void set(no('config', 'posicoes', 'alerta-reuniao'), { x, y }).catch(() => undefined)}>{children}</PosItem>
+}
+function ReuniaoAgora({ eu, reunioes, ir, solta }: { eu: Membro; reunioes: Reuniao[]; ir: (h: string) => void; solta?: boolean }) {
   const agora = Date.now()
   const rs = minhasReunioesAgora(eu, reunioes, agora)
   const [pos, setPos] = useState<{ x: number; y: number } | undefined>(undefined)
   useEffect(() => onValue(no('config', 'posicoes', 'alerta-reuniao'), (x) => setPos(x.val() ?? undefined), () => setPos(undefined)), [])
   if (!rs.length) return null
   return (
-    <PosItem id="alerta-reuniao" pos={pos} editando salvar={(x, y) => void set(no('config', 'posicoes', 'alerta-reuniao'), { x, y }).catch(() => undefined)}>
+    <Envolve solta={solta} pos={pos}>
     <div className="reuniao-agora" role="region" aria-label="Reunião agora">
       {rs.length > 1 && <div className="ra-contador" aria-live="polite"><b>{rs.length}</b> reuniões agora</div>}
       {rs.map((r) => {
@@ -128,11 +133,11 @@ function ReuniaoAgora({ eu, reunioes, ir }: { eu: Membro; reunioes: Reuniao[]; i
         )
       })}
     </div>
-    </PosItem>
+    </Envolve>
   )
 }
 
-export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTudo, nomeOrg, todas, pagina = 1 }: P & { pagina?: 1 | 2 }) {
+export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTudo, nomeOrg, todas, pagina = 1 }: P & { pagina?: number }) {
   const blocosSoltos = useBlocosVisiveis(eu)
   const agora = Date.now()
   const estilo = premium ? null : estiloDoModelo(modeloAtual())
@@ -276,6 +281,7 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
   const T = tituloChefe(eu)
   const podeCartao = eu.adm || eu.dono || ehChefe(eu.tipo)
   const pecas: Peca[] = [
+    ...(minhasReunioesAgora(eu, reunioes).length ? [{ id: 'reuniao-agora', titulo: 'Reunião acontecendo agora', col: 'resumo' as const, no: <ReuniaoAgora eu={eu} reunioes={reunioes} ir={ir} solta /> }] : []),
     { id: 'topo', titulo: estilo ? 'Resumo do dia' : 'Números', col: 'resumo', fixa: true, no: topo },
     ...(kpis ? [{ id: 'kpis', titulo: 'Números da semana', col: 'resumo' as const, no: kpis }] : []),
     ...(veTudo && !estilo ? [{ id: 'radar', titulo: `Radar do ${T}`, col: 'resumo' as const, no: <Radar eu={eu} itens={itensChefe} ir={ir} /> }] : []),
@@ -295,8 +301,7 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
   ]
   return (
     <MesaEditavel pagina={pagina} pecas={pecas} todas={Boolean(todas)} executivo={['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario'].includes(eu.tipo)} nomeOrg={nomeOrg ?? ''} colClasse={{ meio: equipe ? 'com-equipe' : '' }}
-      classe={'mesa' + (estilo ? ' mesa-' + estilo : ' mesa-classico') + (minhasReunioesAgora(eu, reunioes).length ? ' com-agora' : '')}
-      antes={<ReuniaoAgora eu={eu} reunioes={reunioes} ir={ir} />}
+      classe={'mesa' + (estilo ? ' mesa-' + estilo : ' mesa-classico')}
       depois={<FolhaDetalhe eu={eu} membros={membros} ir={ir} />} />
   )
 }

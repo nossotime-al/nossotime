@@ -25,8 +25,10 @@ export type ConfigPainel = {
   sala_max?: string
   /** Ordem dos blocos de cada tela (segurar e arrastar): tela -> chaves na ordem */
   ordens?: Record<string, string[]>
-  /** Blocos mandados para o Painel 2 */
+  /** Blocos mandados para o Painel 2 (antigo; vale como página 2) */
   pagina2?: string[]
+  /** Página de cada bloco (1, 2 ou 3), como as páginas de um livro */
+  paginas?: Record<string, number>
 }
 
 let uidAtual = ''

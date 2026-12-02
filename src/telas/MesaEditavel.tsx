@@ -23,8 +23,11 @@ const MAX = 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'
 const MIN = 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5'
 const ALCA = 'M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01'
 
+export const PAGINAS = 3
+let ultimaPagina = 1
+
 export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, colClasse, pagina = 1 }: {
-  pagina?: 1 | 2
+  pagina?: number
   pecas: Peca[]; classe: string; antes?: ReactNode; depois?: ReactNode; todas: boolean; nomeOrg: string; colClasse?: Partial<Record<Col, string>>
   /** Prefeito, vice, gabinete do prefeito e secretário seguram o bloco para arrastar */
   executivo?: boolean
@@ -32,7 +35,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
   const cfg = useMeuPainel()
   const [editando, setEditando] = useState(false)
   const [add, setAdd] = useState(false)
-  const [arr, setArr] = useState<{ id: string; alvo?: string; col?: Col; zona?: boolean } | null>(null)
+  const [arr, setArr] = useState<{ id: string; alvo?: string; col?: Col; zona?: number } | null>(null)
   const ocultos = new Set(cfg.ocultos ?? [])
   // perfil de secretaria não vê blocos de outras secretarias, mesmo que tenham sido adicionados antes
   const fixados = semRepetidos(cfg.fixados).filter((f) => todas || !f.org || f.org === ORG).sort((a, b) => b.em - a.em)
@@ -42,10 +45,12 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
   ]
   const porId = new Map(todasPecas.map((p) => [p.id, p]))
   // Painel 2: o que foi mandado para lá some do Painel e só aparece lá
+  // páginas como um livro (1, 2, 3): cada bloco fica numa página; passa de página arrastando para o lado
   const p2 = new Set(cfg.pagina2 ?? [])
-  const fora = (id: string) => (pagina === 2 ? !p2.has(id) : p2.has(id))
+  const paginaDe = (id: string) => cfg.paginas?.[id] ?? (p2.has(id) ? 2 : 1)
+  const fora = (id: string) => paginaDe(id) !== pagina
   const mostra = (id: string) => !ocultos.has(id) && !fora(id)
-  const trocarPagina = (id: string) => mudarPainel((x) => { const l = (x.pagina2 ?? []).filter((y) => y !== id); return { ...x, pagina2: pagina === 2 ? l : [...l, id] } })
+  const levarPara = (id: string, n: number) => mudarPainel((x) => ({ ...x, pagina2: (x.pagina2 ?? []).filter((y) => y !== id), paginas: { ...(x.paginas ?? {}), [id]: n } }))
   // monta as colunas: a ordem guardada primeiro; o que é novo entra no lugar padrão
   const colunas: Record<Col, string[]> = { resumo: [], meio: [], lado: [] }
   const usados = new Set<string>()
@@ -78,6 +83,13 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
   // segurar o bloco (sem nada visível novo): depois de ~0,45 s arrasta; sem mover, é toque normal
   const pressRef = useRef<{ id: string; x: number; y: number; t: number } | null>(null)
   const arrastouRef = useRef(false)
+  // virar a página como um livro: arrastar para o lado (dedo, mouse no fundo ou trackpad) ou as setas
+  const folha = useRef<{ x: number; y: number } | null>(null)
+  const toque = useRef<{ x: number; y: number } | null>(null)
+  const giro = useRef(0)
+  const irPagina = (n: number) => { if (n < 1 || n > PAGINAS || n === pagina) return; ultimaPagina = pagina; location.hash = n === 1 ? '#painel' : '#painel/' + n }
+  const vindoDe = ultimaPagina
+  useEffect(() => { ultimaPagina = pagina }, [pagina])
   // última posição do ponteiro e se já soltou (o arraste pode ligar depois que o mouse já soltou)
   const ultimo = useRef({ x: 0, y: 0, solto: true })
   const acompanhar = (x0: number, y0: number, id: string) => {
@@ -93,14 +105,14 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
     const alvoEm = (x: number, y: number) => {
       const el = document.elementFromPoint(x, y) as HTMLElement | null
       const p = el?.closest<HTMLElement>('[data-peca]'), c = el?.closest<HTMLElement>('[data-col]')
-      return { alvo: p?.dataset.peca, col: (c?.dataset.col as Col | undefined), zona: Boolean(el?.closest('[data-zona]')) }
+      return { alvo: p?.dataset.peca, col: (c?.dataset.col as Col | undefined), zona: Number(el?.closest<HTMLElement>('[data-zona]')?.dataset.zona) || undefined }
     }
     const mexe = (e: PointerEvent) => { e.preventDefault(); const a = alvoEm(e.clientX, e.clientY); setArr((v) => (v ? { ...v, ...a } : v)) }
     const solta = (e?: PointerEvent) => {
       const u = ultimo.current
       const x = e?.clientX ?? u.x, y = e?.clientY ?? u.y
       const a = arrRef.current ? { ...arrRef.current, ...alvoEm(x, y) } : null; setArr(null)
-      if (a?.zona) { trocarPagina(a.id); return }
+      if (a?.zona) { levarPara(a.id, pagina + a.zona); return }
       if (!a || !a.col || a.alvo === a.id) return
       mover(a.id, a.col, a.alvo)
     }
@@ -112,6 +124,11 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
 
   const barra = (
     <div className={'org-barra' + (editando ? ' on' : '')}>
+        <nav className="livro-nav" aria-label="Páginas do painel">
+          <button className="livro-seta" disabled={pagina <= 1} onClick={() => irPagina(pagina - 1)} aria-label="Página anterior">‹</button>
+          {Array.from({ length: PAGINAS }, (_, k) => <button key={k} className={'livro-ponto' + (k + 1 === pagina ? ' on' : '')} aria-label={'Página ' + (k + 1)} aria-current={k + 1 === pagina ? 'page' : undefined} onClick={() => irPagina(k + 1)} />)}
+          <button className="livro-seta" disabled={pagina >= PAGINAS} onClick={() => irPagina(pagina + 1)} aria-label="Próxima página">›</button>
+        </nav>
       {editando ? <>
         <span className="org-dica">Arraste pela alça <Ic d={ALCA} /> ou use as setas. Tirar pede a senha.</span>
         <button onClick={() => setAdd(true)}><Ic d="M12 5v14M5 12h14" />Adicionar</button>
@@ -144,9 +161,15 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
   const quantos = COLS.reduce((n, c) => n + colunas[c].filter(mostra).length, 0)
   let pos = 0
   return (
-    <div className={classe + (editando ? ' organizando' : '') + (arr ? ' arrastando' : '')}>
-      {arr && <div className={'zona-pagina' + (arr.zona ? ' on' : '')} data-zona="1">Soltar aqui → {pagina === 2 ? 'Painel' : 'Painel 2'}</div>}
-      {pagina === 2 && quantos === 0 && <p className="dica" style={{ gridColumn: '1 / -1' }}>Painel 2 em branco. No Painel, segure um bloco e solte na faixa “Soltar aqui → Painel 2”.</p>}
+    <div className={classe + (editando ? ' organizando' : '') + (arr ? ' arrastando' : '') + ' livro-' + (vindoDe < pagina ? 'prox' : vindoDe > pagina ? 'ant' : 'fica')}
+      onPointerDown={(e) => { if (!(e.target as HTMLElement).closest('[data-peca],button,a,input,select,textarea')) folha.current = { x: e.clientX, y: e.clientY } }}
+      onPointerUp={(e) => { const f = folha.current; folha.current = null; if (!f || arr) return; const dx = e.clientX - f.x, dy = e.clientY - f.y; if (Math.abs(dx) > 70 && Math.abs(dx) > 2 * Math.abs(dy)) irPagina(pagina + (dx < 0 ? 1 : -1)) }}
+      onTouchStart={(e) => { if (!arr && !pressRef.current) toque.current = { x: e.touches[0].clientX, y: e.touches[0].clientY } }}
+      onTouchEnd={(e) => { const t = toque.current; toque.current = null; if (!t || arr || arrastouRef.current) return; const c = e.changedTouches[0]; const dx = c.clientX - t.x, dy = c.clientY - t.y; if (Math.abs(dx) > 70 && Math.abs(dx) > 2 * Math.abs(dy)) irPagina(pagina + (dx < 0 ? 1 : -1)) }}
+      onWheel={(e) => { if (Math.abs(e.deltaX) < 2 * Math.abs(e.deltaY)) return; giro.current += e.deltaX; if (Math.abs(giro.current) > 160) { const d = giro.current > 0 ? 1 : -1; giro.current = 0; irPagina(pagina + d) } }}>
+      {arr && pagina > 1 && <div className={'zona-pagina esq' + (arr.zona === -1 ? ' on' : '')} data-zona="-1">← Página {pagina - 1}</div>}
+      {arr && pagina < PAGINAS && <div className={'zona-pagina dir' + (arr.zona === 1 ? ' on' : '')} data-zona="1">Página {pagina + 1} →</div>}
+      {pagina > 1 && quantos === 0 && <p className="dica" style={{ gridColumn: '1 / -1' }}>Página {pagina} em branco. Na página {pagina - 1}, segure um bloco e solte na borda “Página {pagina} →”.</p>}
       {antes}
       {barra}
       {COLS.map((c) => (
