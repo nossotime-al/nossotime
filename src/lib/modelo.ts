@@ -148,7 +148,7 @@ export function percentual(i: Item): number {
 
 export type StatusConvidado = 'convidado' | 'pedido' | 'ciente' | 'aceito' | 'recusado' | 'participando'
 export type Reuniao = {
-  id: string; assunto: string; pauta?: string; quando: number; local?: string; link?: string
+  id: string; assunto: string; pauta?: string; quando: number; local?: string; link?: string; anexos?: Anexo[]
   criador: string; criador_nome: string; criador_tipo: Tipo; criada_em: number
   status: 'agendada' | 'ativa' | 'encerrada'
   participantes?: Record<string, { nome: string; status: StatusConvidado; justificativa?: string; em?: number }>
