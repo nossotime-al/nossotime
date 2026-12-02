@@ -250,7 +250,6 @@ export function MeusBlocos({ eu }: { eu: Membro }) {
       {podeCartao && <PosItem id="add-cartao" pos={posicoes["add-cartao"]} editando={editando} salvar={(x, y) => void set(no('config', 'posicoes', 'add-cartao'), { x, y }).catch(() => undefined)}><button className="pe-add" onClick={() => setNovo(true)}>＋ Novo cartão<small>texto, foto ou PDF, pequeno ou grande</small></button></PosItem>}
       {(eu.adm || eu.dono) && <PosItem id="add-complementos" pos={posicoes["add-complementos"]} editando={editando} salvar={(x, y) => void set(no('config', 'posicoes', 'add-complementos'), { x, y }).catch(() => undefined)}><a className="pe-add" href="#complementos">＋ Complementos do painel<small>câmeras, painéis de números e atalhos</small></a></PosItem>}
       {novo && <NovoCartao fechar={() => setNovo(false)} />}
-      {ehChefe(eu.tipo) && <QuemVe eu={eu} />}
     </section>
   )
 }
@@ -345,23 +344,3 @@ export function PosItem({ id, pos, editando, salvar, children }: { id: string; p
   )
 }
 
-/* Item 12: o chefe escolhe quem pode ver a tela dele (guarda o id do chefe em ve_telas_de de cada pessoa). */
-export function QuemVe({ eu }: { eu: Membro }) {
-  const [lista, setLista] = useState<MembroT[]>([])
-  useEffect(() => escutarMembros((m) => setLista(m.filter((x) => x.ativo && x.id !== eu.id))), [eu.id])
-  const alternar = (m: MembroT) => {
-    const atual = m.ve_telas_de ?? []
-    const novo = atual.includes(eu.id) ? atual.filter((x) => x !== eu.id) : [...atual, eu.id]
-    void mudarMembro(m.id, { ve_telas_de: novo }).catch(() => undefined)
-  }
-  return (
-    <section className="quem-ve">
-      <h3>Quem pode ver a minha tela</h3>
-      <ul>
-        {lista.map((m) => (
-          <li key={m.id}><span>{m.nome}</span><button className={'mini' + ((m.ve_telas_de ?? []).includes(eu.id) ? ' on' : '')} onClick={() => alternar(m)}>{(m.ve_telas_de ?? []).includes(eu.id) ? 'Tirar acesso' : 'Dar acesso'}</button></li>
-        ))}
-      </ul>
-    </section>
-  )
-}
