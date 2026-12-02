@@ -884,3 +884,12 @@ body.arrastando-bloco .topo-slot { outline:2px dashed var(--ouro); outline-offse
 /* bolinha da cor na mesma cor do bloco (02/12, pedido do dono: sem arco-íris) */
 .peca-cor-b, .peca-cor-b[style] { background:rgba(255,255,255,.22) !important; border:2px solid rgba(255,255,255,.55); box-shadow:inset 0 0 0 1px rgba(0,0,0,.12); backdrop-filter:blur(2px) }
 :root[data-modelo="5"] .peca:not(.com-cor) .peca-cor-b, :root[data-modelo="6"] .peca:not(.com-cor) .peca-cor-b { background:rgba(15,34,54,.10) !important; border-color:rgba(15,34,54,.25) }
+
+/* Cor do bloco que sempre combina com o que está escrito (02/12)
+   tudo dentro herda a cor do texto do bloco; caixas internas ficam no tom do bloco */
+.peca.com-cor > .peca-corpo * { color:inherit !important; border-color:var(--bloco-borda) !important }
+.peca.com-cor > .peca-corpo :is(button, a, li, .item, .fo-l, .kpi, .cartao, [class*="cartao"], [class*="card"], [class*="caixa"], [class*="vazio"], [class*="-cx"], [class*="pulso"] > div, .pe-prio, .pe-grade button, .pe-st button, .tm-tile, .ins-tile, section section, div[role="button"]) { background:var(--bloco-caixa) !important; box-shadow:none !important }
+.peca.com-cor > .peca-corpo :is(.verm, .vermelho, [class*="atras"] b) { color:var(--bloco-verm) !important }
+.peca.com-cor > .peca-corpo :is(.verde, .ok) { color:var(--bloco-verde) !important }
+.peca.com-cor > .peca-corpo :is(img, svg, i[style], em[style]) { opacity:1 }
+.mesa .peca.com-cor > .peca-corpo > :is(section, .bloco, .pe, div), .topo-peca.com-cor > .peca-corpo > :is(section, .bloco, .pe, div), .lat-peca.com-cor > .peca-corpo > :is(section, .bloco, .pe, div) { background:var(--bloco-fundo) !important }

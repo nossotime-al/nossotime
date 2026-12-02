@@ -55,7 +55,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
   const [add, setAdd] = useState(false)
   const [lixo, setLixo] = useState(false)
   const [corDe, setCorDe] = useState('')
-  const corEstilo = (id: string) => { const c = CORES_BLOCO.find((x) => x.id === cfg.cores?.[id]); return c ? ({ '--bloco-fundo': c.fundo, '--bloco-texto': c.texto } as React.CSSProperties) : {} }
+  const corEstilo = (id: string) => { const c = CORES_BLOCO.find((x) => x.id === cfg.cores?.[id]); const claro = c ? c.texto !== '#fff' && c.texto !== '#E8EEF8' : false; return c ? ({ '--bloco-fundo': c.fundo, '--bloco-texto': c.texto, '--bloco-caixa': claro ? 'rgba(0,0,0,.07)' : 'rgba(255,255,255,.14)', '--bloco-borda': claro ? 'rgba(0,0,0,.14)' : 'rgba(255,255,255,.22)', '--bloco-verm': claro ? '#b4232f' : '#ffb3b3', '--bloco-verde': claro ? '#0b6b4b' : '#a6f5d3' } as React.CSSProperties) : {} }
   const [arr, setArr] = useState<{ id: string; alvo?: string; depois?: boolean; col?: Col; zona?: number; barra?: boolean; cima?: boolean } | null>(null)
   const ocultos = new Set(cfg.ocultos ?? [])
   // perfil de secretaria não vê blocos de outras secretarias, mesmo que tenham sido adicionados antes
