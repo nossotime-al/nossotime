@@ -235,7 +235,7 @@ export function MeusBlocos({ eu }: { eu: Membro }) {
 }
   return (
     <section className="bloco pe-blocos">
-      <h2>Meus blocos {podeCartao && bs.length > 1 && <button className="mini quieto" onClick={() => setEditando(!editando)}>{editando ? 'Pronto' : 'Editar painel'}</button>}</h2>
+      <h2>Meus blocos {podeCartao && bs.length >= 1 && <button className="mini quieto" onClick={() => setEditando(!editando)}>{editando ? 'Pronto' : 'Editar painel'}</button>}</h2>
       <nav className="pe-telas-nav" aria-label="Painéis">
         {Array.from({ length: total }, (_, k) => <button key={k} type="button" className={'mini' + (tela === k ? ' on' : ' quieto')} aria-current={tela === k ? 'page' : undefined} onClick={() => setTela(k)}>Tela {k + 1}</button>)}
         {podeCartao && <button type="button" className="mini" onClick={novaTela}>＋ Nova tela</button>}
