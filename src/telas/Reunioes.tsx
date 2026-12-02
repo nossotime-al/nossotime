@@ -3,6 +3,9 @@ import { useState } from 'react'
 import { criarReuniao, excluirReuniao, mudarReuniao, responderReuniao } from '../lib/dados'
 import { cartao, doCampo, paraCampo, quando, type Membro, type Reuniao } from '../lib/modelo'
 import { EscolherPessoas, Titulo, useAcao } from '../ui'
+import { enviarVarios } from '../lib/dados'
+import { no } from '../lib/firebase'
+import { set as dbSet } from 'firebase/database'
 import { CartaoReuniao } from './Painel'
 import { AgendaOficial } from './AgendaOficial'
 import { BotaoRelatorio, relatorioReunioes } from './Relatorio'
@@ -121,6 +124,11 @@ export function ReuniaoTela({ r, eu, membros, online, adm, ir }: { r?: Reuniao; 
         ) : <button className="mini" onClick={() => setConvidar(true)}>+ Convidar mais</button>)}
       </section>
 
+      <section className="bloco"><h2>Fotos e anexos</h2>
+        <p className="dica">Foto ou PDF. Aparece para quem está na reunião.</p>
+        {(r.anexos ?? []).map((a) => /^image\//.test(a.tipo) ? <a key={a.url} href={a.url} target="_blank" rel="noopener noreferrer"><img src={a.url} alt={a.nome} style={{ maxWidth: '100%' }} /></a> : <div key={a.url}><a href={a.url} target="_blank" rel="noopener noreferrer">📄 {a.nome}</a><iframe src={a.url} title={a.nome} style={{ width: '100%', height: 420 }} /></div>)}
+        <input type="file" multiple accept="image/*,application/pdf" onChange={(e) => { const arqs = Array.from(e.target.files ?? []); if (!arqs.length) return; void enviarVarios('reunioes', arqs).then((novos) => dbSet(no('reunioes', r.id, 'anexos'), [...(r.anexos ?? []), ...novos])).catch(() => undefined) }} />
+      </section>
       {(dono || r.ata) && (
         <section className="bloco"><h2>Ata {r.ata ? `· ${quando(r.ata.em)}` : '(obrigatória para encerrar)'}</h2>
           {dono && r.status !== 'encerrada' ? (
