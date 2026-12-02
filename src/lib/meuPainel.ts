@@ -25,6 +25,8 @@ export type ConfigPainel = {
   sala_max?: string
   /** Ordem dos blocos de cada tela (segurar e arrastar): tela -> chaves na ordem */
   ordens?: Record<string, string[]>
+  /** Blocos mandados para o Painel 2 */
+  pagina2?: string[]
 }
 
 let uidAtual = ''
