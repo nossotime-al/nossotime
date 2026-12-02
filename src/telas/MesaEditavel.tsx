@@ -1,8 +1,9 @@
 import { rolarNoArraste } from '../lib/rolarArraste'
 import { useTravado } from '../lib/bloqueio'
 import { createPortal } from 'react-dom'
+import { remove } from 'firebase/database'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ORG } from '../lib/firebase'
+import { ORG, no } from '../lib/firebase'
 import { desafixar, mudarPainel, semRepetidos, useMeuPainel, voltarPadrao, type Fixado } from '../lib/meuPainel'
 import { AdicionarAoPainel, CartaoFixado, IconeFixado } from './Fixados'
 import { pedirSenha } from './PedirSenha'
@@ -179,10 +180,16 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
         <p className="lixo-dica">Os blocos e cartões que você tirou do painel. Toque para colocar de volta.</p>
         {tirados.length === 0 ? <p className="lixo-vazio">A lixeira está vazia.</p> : tirados.map((id) => {
           const fx = cfg.fixados?.[id]
+          const criado = id.startsWith('bloco-') // cartão criado (Novo cartão / Meus blocos), guardado em config/blocos
+          const apagar = () => void pedirSenha(`Apagar "${porId.get(id)!.titulo}" para sempre. Não dá para desfazer.`).then((ok) => {
+            if (!ok) return
+            if (fx) desafixar(id)
+            else if (criado) { void remove(no('config', 'blocos', id.slice(6))).catch(() => undefined); devolver(id) }
+          })
           return (
             <div key={id} className="lixo-item">
               <button className="fo-l" onClick={() => devolver(id)}><span><b>{porId.get(id)!.titulo}</b><small>Toque para devolver ao painel</small></span><i aria-hidden="true">↩</i></button>
-              {fx && <button className="mini perigo" onClick={() => void pedirSenha(`Apagar "${porId.get(id)!.titulo}" para sempre. Não dá para desfazer.`).then((ok) => { if (ok) desafixar(id) })}>Apagar para sempre</button>}
+              {(fx || criado) && <button className="mini perigo" onClick={apagar}>Apagar para sempre</button>}
             </div>
           )
         })}
