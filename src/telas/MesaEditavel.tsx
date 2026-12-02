@@ -194,11 +194,11 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
       {arr && pagina > 1 && <div className={'zona-pagina esq' + (arr.zona === -1 ? ' on' : '')} data-zona="-1" style={{ left: (mesaRef.current?.getBoundingClientRect().left ?? 0) + 8 }}>← Página {pagina - 1}</div>}
       {arr && pagina < PAGINAS && <div className={'zona-pagina dir' + (arr.zona === 1 ? ' on' : '')} data-zona="1">Página {pagina + 1} →</div>}
       {slot && naBarra.length > 0 && createPortal(<div className="lat-pecas">{naBarra.map((id) => <div key={id} className={'peca lat-peca' + (arr?.id === id ? ' pega' : '')} data-peca={id} {...maos(id)}><div className="peca-corpo">{porId.get(id)!.no}</div></div>)}</div>, slot)}
-      {pagina > 1 && quantos === 0 && <p className="dica" style={{ gridColumn: '1 / -1' }}>Página {pagina} em branco. Na página {pagina - 1}, segure um bloco e solte na borda “Página {pagina} →”.</p>}
       {antes}
       {barra}
       {COLS.map((c) => (
         <div key={c} className={'mesa-col mesa-' + c + (colClasse?.[c] ? ' ' + colClasse[c] : '') + (arr?.col === c && !arr.alvo ? ' alvo-col' : '')} data-col={c}>
+          {c === 'meio' && quantos === 0 && <p className="dica pagina-vazia">Página {pagina} em branco. Segure um bloco em outra página e solte na borda “Página {pagina} →” ou “← Página {pagina}”.</p>}
           {colunas[c].filter(mostra).map((id) => {
             const p = porId.get(id)!; const k = pos++
             return (
