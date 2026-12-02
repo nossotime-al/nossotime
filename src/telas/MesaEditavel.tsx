@@ -108,7 +108,15 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
     const alvoEm = (x: number, y: number) => {
       const el = document.elementFromPoint(x, y) as HTMLElement | null
       const p = el?.closest<HTMLElement>('[data-peca]'), c = el?.closest<HTMLElement>('[data-col]')
-      return { alvo: p?.dataset.peca, col: (c?.dataset.col as Col | undefined), zona: Number(el?.closest<HTMLElement>('[data-zona]')?.dataset.zona) || undefined, barra: Boolean(el?.closest('[data-lateral-slot]')) }
+      // em cima de um espaço da coluna (não de um bloco): o bloco mais perto na vertical vira o alvo
+      let alvo = p?.dataset.peca
+      if (!alvo && c) {
+        const pecas = Array.from(c.querySelectorAll<HTMLElement>('[data-peca]')).filter((q) => q.dataset.peca !== arrRef.current?.id)
+        let melhor: HTMLElement | undefined, dist = Infinity
+        for (const q of pecas) { const r = q.getBoundingClientRect(); const d = Math.abs(r.top + r.height / 2 - y); if (d < dist) { dist = d; melhor = q } }
+        alvo = melhor?.dataset.peca
+      }
+      return { alvo, col: (c?.dataset.col as Col | undefined), zona: Number(el?.closest<HTMLElement>('[data-zona]')?.dataset.zona) || undefined, barra: Boolean(el?.closest('[data-lateral-slot]')) }
     }
     const mexe = (e: PointerEvent) => { e.preventDefault(); const a = alvoEm(e.clientX, e.clientY); setArr((v) => (v ? { ...v, ...a } : v)) }
     const solta = (e?: PointerEvent) => {
