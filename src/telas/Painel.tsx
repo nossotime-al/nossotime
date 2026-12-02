@@ -16,6 +16,7 @@ import { BotaoRelatorio, relatorioItens, relatorioReunioes } from './Relatorio'
 import { definirNumeros } from './Atualizar'
 import { doChefe, ehNucleo, numeros } from '../lib/modelo'
 import { MesaEditavel, type Peca } from './MesaEditavel'
+import { Arrastavel } from './Arrastavel'
 
 type P = { eu: Membro; itens: Item[]; membros: Membro[]; online: Set<string>; reunioes: Reuniao[]; ir: (h: string) => void; premium?: boolean; veTudo: boolean; nomeOrg?: string; /** vê todas as secretarias (Prefeito, Governador, Gabinete, dono) */ todas?: boolean }
 
@@ -261,13 +262,13 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
   </>
 
   if (premium) return (
-    <div className="premium">
+    <Arrastavel chave="premium"><div className="premium">
       <ReuniaoAgora eu={eu} reunioes={reunioes} ir={ir} />
       {topo}{kpis}{relatorio}
       {pendentes.map((r) => <CartaoReuniao key={r.id} r={r} eu={eu} ir={ir} />)}
       <MeusBlocos eu={eu} />
       <div className="colunas"><div>{veTudo && <Radar eu={eu} itens={itensChefe} ir={ir} />}{operacao}{lista}{equipe}</div><div>{lado}</div></div>
-    </div>
+    </div></Arrastavel>
   )
   /* "Mesa": no celular é uma coluna só; no computador vira 3 colunas que cabem na tela, sem rolar a página.
      Cada bloco pode ser arrastado, maximizado ou tirado (com senha); "＋ Adicionar" põe qualquer dado (30/11). */
