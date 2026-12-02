@@ -735,7 +735,7 @@ button:active, a.btn:active, [role="button"]:active, .pe-clic:active, .ck-clic:a
 /* blocos na barra lateral: ficam pequenos e se ajustam à largura da barra */
 .lateral-slot { display:none }
 @media (min-width:900px) {
-  .app[data-lateral] .dock .lateral-slot { display:flex; flex-direction:column; gap:6px; flex:1 1 auto; min-height:0; overflow-y:auto; width:100%; padding:6px 8px; scrollbar-width:thin }
+  .app[data-lateral] .dock .lateral-slot { order:7; display:flex; flex-direction:column; gap:6px; flex:1 1 auto; min-height:0; overflow-y:auto; width:100%; padding:6px 8px; scrollbar-width:thin }
   .lat-pecas { display:flex; flex-direction:column; gap:6px }
   .lat-peca { width:100%; border-radius:10px; overflow:hidden; cursor:grab }
   .lat-peca > .peca-corpo { zoom:.62; max-height:420px; overflow:auto }
