@@ -209,3 +209,61 @@ a.ck-det-a:hover, a.ck-det-a:focus-visible { background:rgba(79,179,242,.14); bo
 .ck-caixa.movel .ck-botoes a, .ck-caixa.movel .ck-botoes button { min-height:44px; padding:10px 14px; font-size:14px; background:rgba(11,29,61,.92) }
 .ck-caixa.movel .ck-det { width:100% }
 @media (max-width:380px) { .ck-caixa.movel .ck-kpis { grid-template-columns:1fr } }
+
+/* ===== Sala nova: Cockpit vivo (A) e Mapa de calor (B). Flui com a tela: telão, PC, tablet, celular ===== */
+.ck-caixa.sx-on { overflow-y:auto; overflow-x:hidden; -webkit-overflow-scrolling:touch; background:radial-gradient(1200px 700px at 15% 0%,#14336b,transparent 60%),linear-gradient(160deg,#061630,#040d1f 60%,#030914) }
+.sx { min-height:100%; box-sizing:border-box; padding:clamp(12px,1.6vw,36px) clamp(12px,2vw,48px) calc(80px + env(safe-area-inset-bottom)); color:#E8EEF8; font-family:Inter,system-ui,'NT Status','Noto Emoji',sans-serif; font-size:clamp(14px,.75vw + 6px,22px); display:flex; flex-direction:column; gap:clamp(10px,1vw,22px) }
+.sx * { box-sizing:border-box }
+.sx button, .sx a { font:inherit; color:inherit; text-align:left; cursor:pointer; text-decoration:none }
+.sx h3 { margin:0 0 .6em; font-size:.72em; letter-spacing:.2em; text-transform:uppercase; color:#8FA6CC; font-weight:700 }
+.sx .verde { color:#4fe3a1 } .sx .verm { color:#ff7b7b }
+.sx-top { display:flex; align-items:center; gap:1em; flex-wrap:wrap }
+.sx-marca { display:flex; align-items:center; gap:.8em; flex:1 1 auto; min-width:0 } .sx-marca img { height:2em } .sx-marca span { display:flex; flex-direction:column; line-height:1.15 } .sx-marca b { font:600 1.3em Outfit,Inter,sans-serif } .sx-marca small { color:#8FA6CC; letter-spacing:.14em; text-transform:uppercase; font-size:.68em }
+.sx-pilulas { display:flex; gap:.6em; flex-wrap:wrap; align-items:center }
+.sx-vivo { display:flex; align-items:center; gap:.5em; color:#ff7b7b; letter-spacing:.25em; font-weight:700; font-size:.8em } .sx-vivo i { width:.7em; height:.7em; border-radius:50%; background:#ff5a5a; box-shadow:0 0 14px #ff5a5a; animation:ck-pulso 2s infinite }
+.sx-pil { border:1px solid rgba(160,190,255,.2); background:rgba(255,255,255,.06); border-radius:999px; padding:.5em 1em; min-height:44px; font-size:.88em }
+.sx-pil.quente { background:rgba(255,90,90,.16); border-color:rgba(255,90,90,.45); color:#ffd0d0 } .sx-pil.morna { background:rgba(217,166,55,.14); border-color:rgba(217,166,55,.4); color:#f6dc9a }
+.sx-hora { text-align:right; font-family:Outfit,Inter,sans-serif } .sx-hora b { display:block; font-size:2.2em; font-weight:300; line-height:1 } .sx-hora small { color:#8FA6CC; font-size:.72em }
+.sx-frase { display:flex; align-items:center; gap:.6em; border:1px solid rgba(123,92,255,.3); border-radius:18px; padding:.9em 1.2em; background:linear-gradient(90deg,rgba(123,92,255,.24),rgba(79,179,242,.14)); font-size:1.05em; line-height:1.4 } .sx-frase span { color:#b69cff; font-size:1.3em }
+.sx-c { background:linear-gradient(160deg,rgba(255,255,255,.075),rgba(255,255,255,.02)); border:1px solid rgba(160,190,255,.14); border-radius:clamp(16px,1.4vw,28px); padding:clamp(14px,1.2vw,26px); box-shadow:0 20px 50px rgba(0,0,0,.3); min-width:0 }
+.sx-pilha { display:flex; flex-direction:column; gap:clamp(10px,1vw,22px); min-width:0 }
+.sx-grade-a { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(10px,1vw,22px); align-items:start }
+.sx-grade-b { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr); gap:clamp(10px,1vw,22px); align-items:start }
+.sx-ritmo { display:flex; flex-direction:column; align-items:center; text-align:center; cursor:pointer } .sx-ritmo p { margin:.8em 0 0; color:#A8B8D0; font-size:.9em }
+.sx-anel { width:clamp(150px,13vw,300px); aspect-ratio:1; border-radius:50%; display:grid; place-items:center; filter:drop-shadow(0 0 18px rgba(79,179,242,.35)) }
+.sx-anel > div { width:80%; aspect-ratio:1; border-radius:50%; background:#0a1a38; display:flex; flex-direction:column; align-items:center; justify-content:center } .sx-anel b { font:700 2.8em/1 Outfit,Inter,sans-serif } .sx-anel small { color:#8FA6CC; font-size:.8em }
+.sx-gl, .sx-pz, .sx-ev, .sx-r, .sx-ag { display:flex; align-items:center; gap:.7em; width:100%; border:0; background:rgba(255,255,255,.04); border-radius:12px; padding:.6em .8em; margin-top:.4em; min-height:44px }
+.sx-gl:hover, .sx-pz:hover, .sx-ev:hover, .sx-r:hover, .sx-ag:hover { background:rgba(79,179,242,.12) }
+.sx-gl span, .sx-pz span, .sx-ev span { flex:1; min-width:0; display:flex; flex-direction:column } .sx-gl small, .sx-pz small, .sx-ev small, .sx-ag small { color:#8FA6CC; font-size:.78em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.sx-gl b { font:700 1.6em Outfit,Inter,sans-serif }
+.sx-pz i, .sx-ev i { flex:none; width:.7em; height:.7em; border-radius:50% }
+.sx-pz b, .sx-ev b { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600 }
+.sx-ag { flex-direction:column; align-items:flex-start }
+.sx-reu.viva { background:linear-gradient(135deg,rgba(217,45,45,.55),rgba(122,16,32,.55)); border-color:rgba(255,90,90,.5) } .sx-reu.viva h3 { color:#ffd0d0 }
+.sx-reu-a { display:flex; flex-direction:column; gap:.2em; padding:.6em 0 } .sx-reu-a b { font-size:1.3em } .sx-reu-a small { color:#ffd0d0 }
+.sx-esc { cursor:pointer } .sx-esc-n { display:flex; gap:1.6em; flex-wrap:wrap } .sx-esc-n span { display:flex; flex-direction:column; color:#A8B8D0; font-size:.85em } .sx-esc-n b { font:700 2em Outfit,Inter,sans-serif; color:#E8EEF8 }
+.sx-barra { height:8px; border-radius:8px; background:rgba(255,255,255,.08); margin-top:.9em; overflow:hidden } .sx-barra i { display:block; height:100%; background:linear-gradient(90deg,#4FB3F2,#4fe3a1) }
+.sx-r .sx-pos { width:1.8em; height:1.8em; flex:none; border-radius:50%; display:grid; place-items:center; background:rgba(217,166,55,.2); color:#F2C25B; font-weight:700; font-size:.85em } .sx-r.mal .sx-pos { background:rgba(255,90,90,.18); color:#ff7b7b }
+.sx-r .sx-nm { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.sx-vazio { color:#6f86ad; margin:.3em 0 0 }
+/* mapa de calor */
+.sx-quadros { display:grid; grid-template-columns:repeat(auto-fill,minmax(clamp(120px,10vw,220px),1fr)); gap:clamp(6px,.6vw,14px) }
+.sx-q { display:flex; flex-direction:column; justify-content:flex-end; gap:.2em; aspect-ratio:1.35; border:0; border-radius:clamp(12px,1vw,20px); padding:.8em; background:color-mix(in srgb,var(--q) 72%,#061630); box-shadow:inset 0 0 0 1px rgba(255,255,255,.08); transition:transform .15s }
+.sx-q:hover { transform:translateY(-3px) } .sx-q b { font-weight:700; line-height:1.15; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical } .sx-q small { font-size:.78em; opacity:.85 }
+.sx-leg { display:flex; gap:1.2em; flex-wrap:wrap; margin:.9em 0 0; font-size:.8em }
+/* seletor de modelo nos botões */
+.ck-modelos { display:inline-flex; gap:4px; background:rgba(255,255,255,.06); border-radius:12px; padding:3px }
+.ck-modelos button { border:0 !important; background:transparent !important } .ck-modelos button.on { background:#1F4FD1 !important }
+.ck-caixa.sx-on .ck-botoes { opacity:1; flex-wrap:wrap; justify-content:flex-end; left:12px }
+.ck-caixa.sx-on .ck-botoes a, .ck-caixa.sx-on .ck-botoes button { min-height:40px; background:rgba(11,29,61,.92) }
+/* tablet e celular */
+@media (max-width:1100px) { .sx-grade-a { grid-template-columns:repeat(2,minmax(0,1fr)) } .sx-grade-a > .sx-pilha:last-child { grid-column:1 / -1 } .sx-grade-b { grid-template-columns:1fr } }
+@media (max-width:700px) {
+  .sx { font-size:15px }
+  .sx-grade-a { grid-template-columns:1fr } .sx-grade-a > .sx-pilha:last-child { grid-column:auto }
+  .sx-hora { order:-1; width:100%; text-align:left; display:flex; align-items:baseline; gap:.6em } .sx-hora b { font-size:1.8em }
+  .sx-pilulas { width:100%; overflow-x:auto; flex-wrap:nowrap } .sx-pil { flex:none }
+  .sx-quadros { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .ck-caixa.sx-on .ck-botoes { justify-content:center }
+}
+.sx-vivo { white-space:nowrap; flex:none } .sx-frase b { flex:none }
