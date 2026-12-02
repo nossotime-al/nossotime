@@ -405,6 +405,14 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true, t
   })
   const hhmm = (ms: number) => { const x = new Date(ms - FUSO); return `${String(x.getUTCHours()).padStart(2, '0')}:${String(x.getUTCMinutes()).padStart(2, '0')}` }
   const emReuniao = reus.filter((r) => r.status === 'ativa')
+  // Rodapé ao vivo: reuniões ativas com o tempo de cada uma e atrasados com quem está e há quanto tempo
+  const rodape = useMemo(() => {
+    const reus_ = emReuniao.map((r) => `Reunião "${r.assunto}" · rolando ${ha(r.quando, agora).replace('há ', 'há ')}`)
+    const atrs = itens.filter((i) => !fechado(i) && atrasado(i, agora)).sort((a, b) => a.prazo - b.prazo)
+      .map((i) => `${i.titulo} · ${i.responsavel_nome || 'sem responsável'} · atrasado ${ha(i.prazo, agora)}`)
+    const tudo = [...reus_, ...atrs]
+    return tudo.length ? tudo.join('   ◆   ') : 'Nenhuma reunião ativa e nada atrasado'
+  }, [emReuniao, itens, agora])
   const [aviso, setAviso] = useState<{ t: string; k: number; tom: 'reuniao' | 'atraso' | 'urgente' | 'ritmo' | 'fim' } | null>(null)
   const antes = useRef<{ atr: number; urg: number; ids: string[]; pct: number; nomes: Record<string, string> } | null>(null)
   // roda a cada atualização da sala (sem lista de dependências), para nenhuma mudança passar despercebida
@@ -455,6 +463,7 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true, t
   const maxFx = cfgP.sala_max ? fxDe(cfgP.sala_max) : undefined
   return (
     <SalaCtx.Provider value={ctx}><div className={'ck-caixa' + (cheia ? ' cheia' : '') + (movel ? ' movel' : '') + (modelo !== 'classica' ? ' sx-on' : '')} ref={caixa}>
+      <div className="sx-rodape" aria-label="Ao vivo agora"><div className="sx-rodape-faixa"><span>{rodape}   ◆   </span><span>{rodape}   ◆   </span></div></div>
       {aviso && <div key={aviso.k} className={'sx-aviso sx-aviso-topo tom-' + aviso.tom} role="status" aria-live="polite"><span className="sx-vivo"><i />AGORA</span><div className="sx-letreiro"><b>{aviso.t}</b></div></div>}
       {modelo !== 'classica' ? <SalaNova modelo={modelo} d={d} agora={agora} hora={hora} data={data} quem={quem} marca={logoEscuro} nomeOrg={prefeitura ? 'Gabinete' : nomeOrg} prefeitura={prefeitura} emReuniao={emReuniao} agendaHoje={agendaHoje} toque={toque} detAbertos={detAbertos} detUrg={detUrg} detGrupo={detGrupo} /> :
       <div className="ck" style={movel ? undefined : { transform: `translate(-50%,-50%) scale(${esc})` }}>

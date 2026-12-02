@@ -297,3 +297,9 @@ a.ck-det-a:hover, a.ck-det-a:focus-visible { background:rgba(79,179,242,.14); bo
 /* Faixa que atravessa a tela toda, de um lado ao outro */
 .sx-aviso-topo { left:0; right:0; width:100%; transform:none; border-radius:0; border-left:0; border-right:0; padding:.7em 1em }
 .sx-aviso-topo .sx-letreiro { flex:1 }
+
+/* Rodapé ao vivo: reuniões ativas e atrasados, rolando sem parar */
+.sx-rodape { position:fixed; left:0; right:0; bottom:0; z-index:9000; overflow:hidden; background:rgba(8,18,40,.92); border-top:1px solid rgba(160,190,255,.25); padding:.45em 0; white-space:nowrap; pointer-events:none }
+.sx-rodape-faixa { display:inline-block; animation:sx-rodape-rola 40s linear infinite; font-size:clamp(13px,1.1vw,18px); color:#E8EEF8 }
+.sx-rodape-faixa span { padding-right:.4em }
+@keyframes sx-rodape-rola { from { transform:translateX(0) } to { transform:translateX(-50%) } }
