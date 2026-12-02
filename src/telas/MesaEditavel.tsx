@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ORG } from '../lib/firebase'
 import { mudarPainel, semRepetidos, useMeuPainel, voltarPadrao, type Fixado } from '../lib/meuPainel'
-import { AdicionarAoPainel, CartaoFixado, IconeFixado, tirarFixado } from './Fixados'
+import { AdicionarAoPainel, CartaoFixado, IconeFixado } from './Fixados'
 import { pedirSenha } from './PedirSenha'
 
 /*
@@ -37,6 +37,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
   const cfg = useMeuPainel()
   const [editando, setEditando] = useState(false)
   const [add, setAdd] = useState(false)
+  const [lixo, setLixo] = useState(false)
   const [arr, setArr] = useState<{ id: string; alvo?: string; depois?: boolean; col?: Col; zona?: number; barra?: boolean } | null>(null)
   const ocultos = new Set(cfg.ocultos ?? [])
   // perfil de secretaria não vê blocos de outras secretarias, mesmo que tenham sido adicionados antes
@@ -77,7 +78,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
   }
   const maximizar = (id: string) => mudarPainel((x) => ({ ...x, max: id }))
   const tirar = async (p: Peca & { fx?: Fixado }) => {
-    if (p.fx) return tirarFixado(p.fx)
+    // cartões também vão para a lixeira (antes eram apagados de vez)
     if (await pedirSenha(`Tirar o bloco "${p.titulo}" do seu painel. Você pode colocar de volta em Organizar.`)) mudarPainel((x) => ({ ...x, ocultos: [...(x.ocultos ?? []), p.id] }))
   }
   const devolver = (id: string) => mudarPainel((x) => ({ ...x, ocultos: (x.ocultos ?? []).filter((o) => o !== id) }))
@@ -144,6 +145,20 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
     return () => { rola.parar(); removeEventListener('touchmove', travaToque); removeEventListener('pointermove', mexe); removeEventListener('pointerup', solta); removeEventListener('pointercancel', solta) }
   }, [arr?.id])
 
+  // Lixeira do painel (02/12): os blocos tirados ficam aqui, sempre à mão, para devolver com um toque
+  const tirados = [...ocultos].filter((id) => porId.has(id))
+  const botaoLixo = <button className="org-lixo" onClick={() => setLixo(true)} aria-label={`Lixeira do painel, ${tirados.length} ${tirados.length === 1 ? 'bloco' : 'blocos'}`}>🗑️ Lixeira{tirados.length ? ` (${tirados.length})` : ''}</button>
+  const janelaLixo = lixo && (
+    <div className="lixo-fundo" onClick={() => setLixo(false)}>
+      <div className="lixo-caixa" role="dialog" aria-modal="true" aria-label="Lixeira do painel" onClick={(e) => e.stopPropagation()}>
+        <div className="lixo-t"><b>🗑️ Lixeira do painel</b><button onClick={() => setLixo(false)} aria-label="Fechar">✕</button></div>
+        <p className="lixo-dica">Os blocos e cartões que você tirou do painel. Toque para colocar de volta.</p>
+        {tirados.length === 0 ? <p className="lixo-vazio">A lixeira está vazia.</p> : tirados.map((id) => (
+          <button key={id} className="fo-l" onClick={() => devolver(id)}><span><b>{porId.get(id)!.titulo}</b><small>Toque para devolver ao painel</small></span><i aria-hidden="true">↩</i></button>
+        ))}
+      </div>
+    </div>
+  )
   const barra = (
     <div className={'org-barra' + (editando ? ' on' : '')}>
         <nav className="livro-nav" aria-label="Páginas do painel">
@@ -157,9 +172,11 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
         <button onClick={() => voltarPadrao()}><Ic d="M4 12a8 8 0 1 0 2.3-5.7M4 4v4h4" />Configurar ação padrão</button>
         <button onClick={() => { if (window.confirm("Voltar os blocos principais ao layout normal?")) mudarPainel((c) => ({ ...c, pos: {} })) }}>Restaurar posições</button>
         <button className="primario" onClick={() => setEditando(false)}>Pronto</button>
+        {botaoLixo}
       </> : <>
         <button onClick={() => setAdd(true)}><Ic d="M12 5v14M5 12h14" />Adicionar ao painel</button>
         <button onClick={() => setEditando(true)}><Ic d={ALCA} />Organizar</button>
+        {botaoLixo}
         {(cfg.ordem || cfg.ocultos?.length) && <button className="quieto" onClick={() => voltarPadrao()}><Ic d="M4 12a8 8 0 1 0 2.3-5.7M4 4v4h4" />Configurar ação padrão</button>}
       </>}
     </div>
@@ -197,7 +214,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
         <button className="quieto" onClick={() => voltarPadrao()}><Ic d="M4 12a8 8 0 1 0 2.3-5.7M4 4v4h4" />Configurar ação padrão</button>
       </div>
       <div className="peca peca-max" data-peca={max.id}>{max.no}</div>
-      {depois}{janela}
+      {depois}{janela}{janelaLixo}
     </div>
   )
 
@@ -265,7 +282,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
           )}
         </div>
       ))}
-      {depois}{janela}
+      {depois}{janela}{janelaLixo}
     </div>
   )
 }
