@@ -171,7 +171,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
     </div>
   )
   const naCima = (normal ? [] : cfg.topo ?? []).filter((id) => porId.has(id) && !ocultos.has(id))
-  const barra = (
+  const barra = () => (
     <div className={'org-barra' + (editando ? ' on' : '')}>
         <div className={'topo-slot' + (naCima.length ? ' com' : '') + (arr?.cima ? ' alvo' : '')} data-topo-slot aria-label="Barra de cima: solte um bloco aqui">
           {naCima.map((id) => <div key={id} className={'peca topo-peca' + (arr?.id === id ? ' pega' : '')} data-peca={id} {...maos(id)}><div className="peca-corpo">{porId.get(id)!.no}</div></div>)}
@@ -263,7 +263,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
       {arr && pagina < PAGINAS && <div className={'zona-pagina dir' + (arr.zona === 1 ? ' on' : '')} data-zona="1">Página {pagina + 1} →</div>}
       {slot && naBarra.length > 0 && createPortal(<div className="lat-pecas">{naBarra.map((id) => <div key={id} className={'peca lat-peca' + (arr?.id === id ? ' pega' : '')} data-peca={id} {...maos(id)}><div className="peca-corpo">{porId.get(id)!.no}</div></div>)}</div>, slot)}
       {antes}
-      {barra}
+      {barra()}
       {COLS.map((c) => (
         <div key={c} className={'mesa-col mesa-' + c + (colClasse?.[c] ? ' ' + colClasse[c] : '') + (arr?.col === c && !arr.alvo ? ' alvo-col' : '')} data-col={c}>
           {c === 'meio' && quantos === 0 && <p className="dica pagina-vazia">Página {pagina} em branco. Segure um bloco em outra página e solte na borda “Página {pagina} →” ou “← Página {pagina}”.</p>}
