@@ -1,4 +1,3 @@
-import { PosItem } from './PainelEstilo'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ORG } from '../lib/firebase'
 import { mudarPainel, semRepetidos, useMeuPainel, voltarPadrao, type Fixado } from '../lib/meuPainel'
@@ -135,14 +134,16 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
             return (
               <div key={id} className={'peca' + (arr?.id === id ? ' pega' : '') + (arr?.alvo === id && arr.id !== id ? ' alvo' : '')} data-peca={id}
                 onPointerDown={(e) => {
-                  if (editando || (e.target as HTMLElement).closest('button,a,input,select,textarea,[role=button]')) return
+                  if (editando || e.button > 0 || (e.target as HTMLElement).closest('input,select,textarea,.peca-max-b')) return
                   soltarPress()
-                  const t = window.setTimeout(() => { arrastouRef.current = true; pressRef.current = null; setArr({ id }) }, 450)
+                  const t = window.setTimeout(() => { arrastouRef.current = true; pressRef.current = null; setArr({ id }); try { navigator.vibrate?.(30) } catch { /* sem vibração */ } }, 400)
                   pressRef.current = { id, x: e.clientX, y: e.clientY, t }
                 }}
-                onPointerMove={(e) => { const pr = pressRef.current; if (pr && Math.hypot(e.clientX - pr.x, e.clientY - pr.y) > 8) soltarPress() }}
+                onPointerMove={(e) => { const pr = pressRef.current; if (pr && Math.hypot(e.clientX - pr.x, e.clientY - pr.y) > 12) soltarPress() }}
                 onPointerUp={soltarPress} onPointerCancel={soltarPress}
-                onClick={(e) => { if (arrastouRef.current) { arrastouRef.current = false; return } if (editando) return; const h = (e.target as HTMLElement).closest('h2'); if (h && !(e.target as HTMLElement).closest('button,a,[role=button]')) maximizar(id) }}>
+                onClickCapture={(e) => { if (arrastouRef.current) { arrastouRef.current = false; e.preventDefault(); e.stopPropagation() } }}
+                onContextMenu={(e) => { if (pressRef.current || arr) e.preventDefault() }}
+                onClick={(e) => { if (editando) return; const h = (e.target as HTMLElement).closest('h2'); if (h && !(e.target as HTMLElement).closest('button,a,[role=button]')) maximizar(id) }}>
                 {editando ? (
                   <div className="peca-ed">
                     <button className="peca-alca" aria-label={'Arrastar ' + p.titulo} onPointerDown={(e) => { e.preventDefault(); setArr({ id }) }}><Ic d={ALCA} /></button>
@@ -152,9 +153,8 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
                     {!p.fixa && <button className="peca-tira" aria-label={'Tirar ' + p.titulo} onClick={() => void tirar(p)}><Ic d="M6 6l12 12M18 6L6 18" /></button>}
                   </div>
                 ) : <button className="peca-max-b" aria-label={'Maximizar ' + p.titulo} title="Maximizar" onClick={(e) => { e.stopPropagation(); maximizar(id) }}><Ic d={MAX} /></button>}
-                <PosItem id={id} pos={cfg.pos?.[id]} editando={editando} salvar={(x, y) => mudarPainel((c) => ({ ...c, pos: { ...(c.pos ?? {}), [id]: { x, y } } }))}>
+                
                   <div className="peca-corpo">{p.no}</div>
-                </PosItem>
               </div>
             )
           })}
