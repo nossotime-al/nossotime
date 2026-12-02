@@ -747,3 +747,6 @@ button:active, a.btn:active, [role="button"]:active, .pe-clic:active, .ck-clic:a
 .livro-ponto { min-width:0; flex:none }
 .peca .reuniao-agora { grid-template-columns:1fr }
 .peca .reuniao-agora .btn, .peca .reuniao-agora button { white-space:nowrap }
+/* página vazia: colunas continuam com altura para receber blocos, aviso no meio */
+.mesa-col { min-height:120px }
+.pagina-vazia { text-align:center; padding:40px 12px; border:2px dashed var(--linha); border-radius:var(--raio); opacity:.8 }
