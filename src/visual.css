@@ -270,3 +270,6 @@ html body .topo-acoes .btn-inicio { display:inline-flex; align-items:center; gap
 .topo .marca-topo b, .topo .marca-topo small { white-space:nowrap }
 @media (max-width:480px) { .topo .marca-cidade { display:none } .topo .marca-topo small { overflow:hidden; text-overflow:clip } }
 @media (max-width:350px) { html body .topo-acoes .btn-inicio span { display:none } }
+
+.pe-telas-nav { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px; }
+.pe-telas-nav .mini.on { background: var(--cor-destaque, #2563eb); color: #fff; }
