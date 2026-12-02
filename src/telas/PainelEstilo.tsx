@@ -1,8 +1,8 @@
 import { NovoCartao } from './NovoCartao'
 import { pedirSenha } from './PedirSenha'
 import { EquipeOnline } from './EquipeOnline'
-import { useEffect, useState } from 'react'
-import { onValue, push, remove, update } from 'firebase/database'
+import { useEffect, useRef, useState } from 'react'
+import { onValue, push, remove, set, update } from 'firebase/database'
 import { no } from '../lib/firebase'
 import { andamento, atrasado, chefeMaior, ehChefe, ehNucleo, falta, fechado, nomeFormato, numeros, type Item, type Membro, type Reuniao } from '../lib/modelo'
 import { guardarDestaque } from '../lib/visual'
@@ -180,7 +180,7 @@ export function TopoPainel({ eu, itens, membros, online, reunioes, ir, veTudo, p
 
 /* ------------------------------------------------------------------ Meus blocos (câmeras, painéis, links) */
 
-export type Bloco = { id: string; titulo: string; url: string; tipo: 'video' | 'pagina' | 'link' | 'cartao'; quem: 'todos' | 'nucleo'; criado_em: number; ordem?: number; texto?: string; tamanho?: 'pequeno' | 'grande'; anexos?: { url: string; nome: string; tipo: string }[] }
+export type Bloco = { id: string; titulo: string; url: string; tipo: 'video' | 'pagina' | 'link' | 'cartao'; quem: 'todos' | 'nucleo'; criado_em: number; ordem?: number; pagina?: number; texto?: string; tamanho?: 'pequeno' | 'grande'; anexos?: { url: string; nome: string; tipo: string }[] }
 
 /** Só endereços https. YouTube vira o link de incorporar. Nunca guarda senha: só links oficiais de compartilhamento. */
 export function urlSegura(u: string): string {
@@ -204,20 +204,25 @@ export function MeusBlocos({ eu }: { eu: Membro }) {
   const [grande, setGrande] = useState('')
   const [novo, setNovo] = useState(false)
   const [editando, setEditando] = useState(false)
+  const [tela, setTela] = useState(0)
+  const [posicoes, setPosicoes] = useState<Record<string, { x: number; y: number }>>({})
+  useEffect(() => onValue(no('config', 'posicoes'), (x) => setPosicoes((x.val() ?? {}) as Record<string, { x: number; y: number }>), () => setPosicoes({})), [])
+  const [total, setTotal] = useState(1)
+  useEffect(() => onValue(no('config', 'telas_total'), (x) => setTotal(Math.max(1, Number(x.val()) || 1)), () => setTotal(1)), [])
+  const visiveis = bs.filter((b) => (b.pagina ?? 0) === tela)
+  const novaTela = () => { const n = total + 1; void update(no('config'), { telas_total: n }).catch(() => undefined); setTotal(n); setTela(n - 1) }
+  const replicar = (b: Bloco) => { const { id: _i, ...resto } = b; void push(no('config', 'blocos'), { ...resto, titulo: b.titulo + ' (cópia)', pagina: Math.min(tela + 1, total), criado_em: Date.now() }).catch(() => undefined) }
+  const moverPara = (b: Bloco, p: number) => { void update(no('config', 'blocos', b.id), { pagina: p }).catch(() => undefined) }
   const mover = (i: number, d: -1 | 1) => {
-    const j = i + d; if (j < 0 || j >= bs.length) return
-    const l = [...bs]; [l[i], l[j]] = [l[j], l[i]]
+    const j = i + d; if (j < 0 || j >= visiveis.length) return
+    const l = [...visiveis]; [l[i], l[j]] = [l[j], l[i]]
     void update(no('config', 'blocos'), Object.fromEntries(l.map((b, k) => [b.id, { ...b, ordem: k }])) as Record<string, unknown>).catch(() => undefined)
   }
   const renomear = (b: Bloco, titulo: string) => { const t = titulo.trim().slice(0, 80); if (t && t !== b.titulo) void update(no('config', 'blocos', b.id), { titulo: t }).catch(() => undefined) }
   const podeCartao = eu.adm || eu.dono || ehChefe(eu.tipo)
   if (!bs.length) return (eu.adm || eu.dono || podeCartao) ? <section className="bloco pe-blocos"><h2>Meus blocos</h2>{podeCartao && <button className="pe-add" onClick={() => setNovo(true)}>＋ Novo cartão<small>texto, foto ou PDF, pequeno ou grande</small></button>}<a className="pe-add" href="#complementos">＋ Complementos do painel<small>câmeras, painéis de números e atalhos</small></a>{novo && <NovoCartao fechar={() => setNovo(false)} />}</section> : null
-  return (
-    <section className="bloco pe-blocos">
-      <h2>Meus blocos {(eu.adm || eu.dono || ehChefe(eu.tipo)) && bs.length > 1 && <button className="mini quieto" onClick={() => setEditando(!editando)}>{editando ? 'Pronto' : 'Editar painel'}</button>}</h2>
-      <div className="pe-blocos-g">
-        {bs.map((b, i) => {
-          if (editando) return <div key={b.id} className="pe-edita" draggable onDragStart={(e) => e.dataTransfer.setData('text/plain', String(i))} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const de = Number(e.dataTransfer.getData('text/plain')); if (!Number.isNaN(de) && de !== i) { const l = [...bs]; const [x] = l.splice(de, 1); l.splice(i, 0, x); void update(no('config', 'blocos'), Object.fromEntries(l.map((q, k) => [q.id, { ...q, ordem: k }])) as Record<string, unknown>).catch(() => undefined) } }}><span className="pe-alca" aria-hidden>⠿</span><input defaultValue={b.titulo} maxLength={80} onBlur={(e) => renomear(b, e.target.value)} aria-label="Nome do complemento" /><button className="mini quieto" onClick={() => mover(i, -1)} aria-label="Subir">▲</button><button className="mini quieto" onClick={() => mover(i, 1)} aria-label="Descer">▼</button></div>
+  const corpo = (b: Bloco, i: number) => {
+          if (editando) return <div key={b.id} className="pe-edita" draggable onDragStart={(e) => e.dataTransfer.setData('text/plain', String(i))} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const de = Number(e.dataTransfer.getData('text/plain')); if (!Number.isNaN(de) && de !== i) { const l = [...visiveis]; const [x] = l.splice(de, 1); l.splice(i, 0, x); void update(no('config', 'blocos'), Object.fromEntries(l.map((q, k) => [q.id, { ...q, ordem: k }])) as Record<string, unknown>).catch(() => undefined) } }}><span className="pe-alca" aria-hidden>⠿</span><input defaultValue={b.titulo} maxLength={80} onBlur={(e) => renomear(b, e.target.value)} aria-label="Nome do complemento" /><button className="mini quieto" onClick={() => mover(i, -1)} aria-label="Subir">▲</button><button className="mini quieto" onClick={() => mover(i, 1)} aria-label="Descer">▼</button><button className="mini quieto" onClick={() => replicar(b)}>Replicar</button><select value={tela} onChange={(e) => moverPara(b, Number(e.target.value))} aria-label="Mover para tela">{Array.from({ length: total }, (_, k) => <option key={k} value={k}>Tela {k + 1}</option>)}</select></div>
           if (b.tipo === 'cartao') return <div key={b.id} className={'pe-bvideo ' + (b.tamanho === 'grande' ? 'grande' : '')}><div className="pe-bvideo-t"><b>{b.titulo}</b></div>{b.texto && <p>{b.texto}</p>}{(b.anexos ?? []).map((a) => /^image\//.test(a.tipo) ? <a key={a.url} href={a.url} target="_blank" rel="noopener noreferrer"><img src={a.url} alt={a.nome} style={{ maxWidth: '100%' }} /></a> : <a key={a.url} href={a.url} target="_blank" rel="noopener noreferrer">📄 {a.nome}</a>)}</div>
           const u = urlSegura(b.url); if (!u) return null
           if (b.tipo === 'link') return <a key={b.id} className="pe-blink" href={u} target="_blank" rel="noopener noreferrer"><i>🔗</i><span><b>{b.titulo}</b><small>{new URL(u).hostname}</small></span>›</a>
@@ -227,10 +232,20 @@ export function MeusBlocos({ eu }: { eu: Membro }) {
               <iframe src={u} title={b.titulo} loading="lazy" referrerPolicy="no-referrer" allow="autoplay; fullscreen; picture-in-picture" sandbox="allow-scripts allow-same-origin allow-presentation allow-popups" />
             </div>
           )
-        })}
+}
+  return (
+    <section className="bloco pe-blocos">
+      <h2>Meus blocos {(eu.adm || eu.dono || ehChefe(eu.tipo)) && bs.length > 1 && <button className="mini quieto" onClick={() => setEditando(!editando)}>{editando ? 'Pronto' : 'Editar painel'}</button>}</h2>
+<PosItem id="nav-telas" pos={posicoes["nav-telas"]} editando={editando} salvar={(x, y) => void set(no('config', 'posicoes', 'nav-telas'), { x, y }).catch(() => undefined)}>      <nav className="pe-telas" aria-label="Telas do painel"><button className="mini quieto" disabled={tela === 0} onClick={() => setTela(tela - 1)}>‹</button><span>Tela {tela + 1} de {total}</span><button className="mini quieto" disabled={tela >= total - 1} onClick={() => setTela(tela + 1)}>›</button>{podeCartao && <button className="mini" onClick={novaTela}>＋ Nova tela</button>}</nav></PosItem>
+      <div className="pe-blocos-g">
+        {visiveis.map((b, i) => (
+          <PosItem key={b.id} id={b.id} pos={posicoes[b.id]} editando={editando} salvar={(x, y) => void set(no('config', 'posicoes', b.id), { x, y }).catch(() => undefined)}>
+            {corpo(b, i)}
+          </PosItem>
+        ))}
       </div>
-      {podeCartao && <button className="pe-add" onClick={() => setNovo(true)}>＋ Novo cartão<small>texto, foto ou PDF, pequeno ou grande</small></button>}
-      {(eu.adm || eu.dono) && <a className="pe-add" href="#complementos">＋ Complementos do painel<small>câmeras, painéis de números e atalhos</small></a>}
+      {podeCartao && <PosItem id="add-cartao" pos={posicoes["add-cartao"]} editando={editando} salvar={(x, y) => void set(no('config', 'posicoes', 'add-cartao'), { x, y }).catch(() => undefined)}><button className="pe-add" onClick={() => setNovo(true)}>＋ Novo cartão<small>texto, foto ou PDF, pequeno ou grande</small></button></PosItem>}
+      {(eu.adm || eu.dono) && <PosItem id="add-complementos" pos={posicoes["add-complementos"]} editando={editando} salvar={(x, y) => void set(no('config', 'posicoes', 'add-complementos'), { x, y }).catch(() => undefined)}><a className="pe-add" href="#complementos">＋ Complementos do painel<small>câmeras, painéis de números e atalhos</small></a></PosItem>}
       {novo && <NovoCartao fechar={() => setNovo(false)} />}
     </section>
   )
@@ -307,5 +322,21 @@ export function AgoraEAgenda({ eu, membros, reunioes, titulo, cartao }: { eu: Me
         {!ag.length && <p className="dica pe-agenda-vazia">Nada marcado para hoje e amanhã.</p>}
       </div>
     </>
+  )
+}
+
+/* Posição livre (item 'arrastável'): o bloco se move com o mouse ou com o dedo; a posição fica salva por bloco. */
+export function PosItem({ id, pos, editando, salvar, children }: { id: string; pos?: { x: number; y: number }; editando: boolean; salvar: (x: number, y: number) => void; children: React.ReactNode }) {
+  const [arr, setArr] = useState<{ x: number; y: number } | null>(null)
+  const base = arr ?? pos ?? { x: 0, y: 0 }
+  const inicio = useRef<{ px: number; py: number; x: number; y: number } | null>(null)
+  const ini = (e: React.PointerEvent) => { if (!editando) return; (e.target as Element).setPointerCapture(e.pointerId); inicio.current = { px: e.clientX, py: e.clientY, x: base.x, y: base.y } }
+  const mov = (e: React.PointerEvent) => { const i = inicio.current; if (!i) return; setArr({ x: i.x + e.clientX - i.px, y: i.y + e.clientY - i.py }) }
+  const fim = () => { const i = inicio.current; inicio.current = null; if (i && arr) salvar(arr.x, arr.y); setArr(null) }
+  return (
+    <div className={'pe-pos' + (editando ? ' pe-pos-edita' : '')} data-id={id} style={{ transform: `translate(${base.x}px, ${base.y}px)`, touchAction: editando ? 'none' : undefined }}>
+      {editando && <span className="pe-alca-pos" onPointerDown={ini} onPointerMove={mov} onPointerUp={fim} onPointerCancel={fim} role="button" aria-label="Arrastar">⠿ arrastar</span>}
+      {children}
+    </div>
   )
 }
