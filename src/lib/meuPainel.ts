@@ -33,6 +33,8 @@ export type ConfigPainel = {
   lateral?: string[]
   /** blocos pequenos na barra de cima do painel (aparecem nas 3 páginas) */
   topo?: string[]
+  /** cor escolhida para cada bloco (toque na bolinha do canto) */
+  cores?: Record<string, string>
   /** altura escolhida para cada bloco (px), puxando a borda de baixo */
   alturas?: Record<string, number>
   /** onde a arrumação fica travada (true = travado) */

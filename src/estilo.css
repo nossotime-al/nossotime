@@ -867,3 +867,17 @@ body.arrastando-bloco .topo-slot { outline:2px dashed var(--ouro); outline-offse
 .topo-peca .ck-ritmo-anel { width:70px; height:70px } .topo-peca .ck-ritmo-anel > div { width:54px; height:54px } .topo-peca .ck-ritmo-anel b { font-size:16px }
 .topo-peca .ck-ritmo-card { gap:10px } .topo-peca .ck-ritmo-card ul { font-size:12px; gap:2px } .topo-peca .ck-ritmo-card li b { font-size:14px }
 @media (max-width:699px) { .topo-slot { display:none } }
+
+/* Cor de cada bloco (02/12): bolinha discreta no canto, ao lado de maximizar */
+.peca-cor-b { position:absolute; top:12px; right:44px; z-index:3; width:18px; height:18px; min-height:0; padding:0; border-radius:50%; border:2px solid rgba(255,255,255,.7); background:conic-gradient(#e0435c,#f2b33d,#19b58a,#1b6dd1,#7b5cff,#e0435c); opacity:.55; cursor:pointer; box-shadow:0 1px 4px rgba(0,0,0,.3) }
+.peca:hover > .peca-cor-b, .peca-cor-b:focus-visible { opacity:1 }
+@media (pointer:coarse) { .peca-cor-b { width:24px; height:24px; top:9px; right:42px; opacity:.8 } }
+.peca-cores { position:absolute; top:40px; right:8px; z-index:20; display:flex; flex-wrap:wrap; gap:8px; width:204px; padding:10px; border-radius:16px; background:var(--cartao-solido, #0b1d3d); border:1px solid var(--linha); box-shadow:0 18px 40px rgba(0,0,0,.4) }
+.peca-cores button { width:36px; height:36px; min-height:0; padding:0; border-radius:50%; border:2px solid rgba(255,255,255,.25); cursor:pointer }
+.peca-cores button.on { outline:3px solid var(--ouro); outline-offset:2px }
+.peca-cores .peca-cores-tira { width:auto; height:36px; border-radius:12px; padding:0 12px; background:rgba(127,140,160,.2); color:var(--texto); font-size:13px; font-weight:600 }
+.peca.com-cor > .peca-corpo > :is(section, .bloco, .pe, div) { background:var(--bloco-fundo) !important; color:var(--bloco-texto) !important; border-color:transparent !important }
+.peca.com-cor > .peca-corpo :is(h2, h3, small, p, .suave, .pe-lbl, .pe-data) { color:inherit !important }
+/* a paleta abre por cima de tudo (o bloco pode cortar o que passa da borda) */
+.peca-cores { position:fixed; top:50%; left:50%; right:auto; transform:translate(-50%,-50%); z-index:90; width:auto; max-width:calc(100vw - 24px); justify-content:center }
+.peca-cores .peca-cores-tira { color:#E8EEF8 }
