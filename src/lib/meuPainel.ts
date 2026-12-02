@@ -33,6 +33,8 @@ export type ConfigPainel = {
   lateral?: string[]
   /** altura escolhida para cada bloco (px), puxando a borda de baixo */
   alturas?: Record<string, number>
+  /** onde a arrumação fica travada (true = travado) */
+  bloqueio?: Partial<Record<'celular' | 'tablet' | 'computador', boolean>>
 }
 
 let uidAtual = ''

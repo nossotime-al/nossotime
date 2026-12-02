@@ -20,6 +20,7 @@ import { Caixa } from './telas/Caixa'
 import { NovoItem } from './telas/NovoItem'
 import { CriarTela } from './telas/CriarTela'
 import { ArquivoTelas } from './telas/ArquivoTelas'
+import { BloqueioTela } from './telas/BloqueioTela'
 import { Arrastavel } from './telas/Arrastavel'
 import { ItemTela } from './telas/ItemTela'
 import { Reunioes, ReuniaoTela } from './telas/Reunioes'
@@ -92,6 +93,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   const [guiaIos, setGuiaIos] = useState(false)
   const [menuAberto, setMenuAberto] = useState(false)
   const [suporteAberto, setSuporteAberto] = useState(false)
+  const [bloqueioAberto, setBloqueioAberto] = useState(false)
   const [chatsNovos, setChatsNovos] = useState(0)
   useLigarMeuPainel(eu.id, eu.tipo)
   useEffect(() => escutarConversas(eu.id, (c) => setChatsNovos(c.filter((x) => !x.lida).length)), [eu.id])
@@ -209,6 +211,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
     <div className="app" data-lateral={lateral}>
       <JanelaSenha />
       <AvisoVisualizei eu={eu} />
+      {bloqueioAberto && <BloqueioTela fechar={() => setBloqueioAberto(false)} />}
       {suporteAberto && <Suporte fechar={() => setSuporteAberto(false)} nome={eu.nome} app="Nosso Time" orgao={ORG} />}
       <header className="topo">
         <a href="#painel" className="marca-topo" title="Início" aria-label="Voltar ao início">
@@ -228,6 +231,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
             <div className="menu-painel" role="menu" onClick={(e) => { e.stopPropagation(); if ((e.target as HTMLElement).closest('a')) setMenuAberto(false) }}>
               <p className="menu-quem"><Icone n="pessoa" t={18} /><span><b>{eu.nome}</b><small>{assinatura(eu)}</small></span></p>
               {!alertasOk && (suportado() || precisaGuiaIphone()) && <button className="menu-item destaque" onClick={() => { setMenuAberto(false); if (precisaGuiaIphone()) { setGuiaIos(true); return } void ativarAlertas().then(() => setAlertasOk(true)).catch((e) => alert((e as Error).message)) }}><Icone n="alerta" t={20} />Ativar alertas</button>}
+              <button className="menu-item" onClick={() => { setMenuAberto(false); setBloqueioAberto(true) }}>🔒 Bloqueio de tela</button>
               <button className="menu-item" onClick={() => { setMenuAberto(false); setSuporteAberto(true) }}>💬 Suporte</button>
               {(veTudo || gabinete) && <a href="#sala" className="menu-item so-desktop"><Icone n="sala" t={20} />Sala de Comando</a>}
               {modoPrefeitura && <a href="#prefeitura" className="menu-item"><Icone n="secretarias" t={20} />{nomeGoverno()} (todas as secretarias)</a>}

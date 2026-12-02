@@ -1,4 +1,5 @@
 import { rolarNoArraste } from '../lib/rolarArraste'
+import { useTravado } from '../lib/bloqueio'
 import { createPortal } from 'react-dom'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ORG } from '../lib/firebase'
@@ -35,6 +36,10 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
   executivo?: boolean
 }) {
   const cfg = useMeuPainel()
+  // bloqueio de tela: travado = sem arrastar, sem mudar altura, sem virar página deslizando.
+  // no celular o painel fica sempre na arrumação normal (uma coluna, todas as páginas juntas)
+  const { travado, disp } = useTravado()
+  const normal = disp === 'celular'
   const [editando, setEditando] = useState(false)
   const [add, setAdd] = useState(false)
   const [lixo, setLixo] = useState(false)
@@ -51,14 +56,14 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
   // páginas como um livro (1, 2, 3): cada bloco fica numa página; passa de página arrastando para o lado
   const p2 = new Set(cfg.pagina2 ?? [])
   const paginaDe = (id: string) => cfg.paginas?.[id] ?? (p2.has(id) ? 2 : 1)
-  const fora = (id: string) => paginaDe(id) !== pagina
-  const lat = new Set(cfg.lateral ?? [])
+  const fora = (id: string) => !normal && paginaDe(id) !== pagina
+  const lat = new Set(normal ? [] : cfg.lateral ?? [])
   const mostra = (id: string) => !ocultos.has(id) && !fora(id) && !lat.has(id)
   const levarPara = (id: string, n: number) => mudarPainel((x) => ({ ...x, pagina2: (x.pagina2 ?? []).filter((y) => y !== id), paginas: { ...(x.paginas ?? {}), [id]: n } }))
   // monta as colunas: a ordem guardada primeiro; o que é novo entra no lugar padrão
   const colunas: Record<Col, string[]> = { resumo: [], meio: [], lado: [] }
   const usados = new Set<string>()
-  for (const c of COLS) for (const id of cfg.ordem?.[c] ?? []) if (porId.has(id) && !usados.has(id)) { colunas[c].push(id); usados.add(id) }
+  for (const c of COLS) for (const id of (normal ? undefined : cfg.ordem?.[c]) ?? []) if (porId.has(id) && !usados.has(id)) { colunas[c].push(id); usados.add(id) }
   for (const p of todasPecas) if (!usados.has(p.id)) { if (p.fx || p.primeiro) colunas[p.col].unshift(p.id); else colunas[p.col].push(p.id); usados.add(p.id) }
   const salvarOrdem = (c: Record<Col, string[]>) => mudarPainel((x) => ({ ...x, ordem: c }))
   const mover = (id: string, col: Col, antesDe?: string, depois = false) => {
@@ -161,11 +166,11 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
   )
   const barra = (
     <div className={'org-barra' + (editando ? ' on' : '')}>
-        <nav className="livro-nav" aria-label="Páginas do painel">
+        {!normal && <nav className="livro-nav" aria-label="Páginas do painel">
           <button className="livro-seta" disabled={pagina <= 1} onClick={() => irPagina(pagina - 1)} aria-label="Página anterior">‹</button>
           {Array.from({ length: PAGINAS }, (_, k) => <button key={k} className={'livro-ponto' + (k + 1 === pagina ? ' on' : '')} aria-label={'Página ' + (k + 1)} aria-current={k + 1 === pagina ? 'page' : undefined} onClick={() => irPagina(k + 1)} />)}
           <button className="livro-seta" disabled={pagina >= PAGINAS} onClick={() => irPagina(pagina + 1)} aria-label="Próxima página">›</button>
-        </nav>
+        </nav>}
       {editando ? <>
         <span className="org-dica">Arraste pela alça <Ic d={ALCA} /> ou use as setas. Tirar pede a senha.</span>
         <button onClick={() => setAdd(true)}><Ic d="M12 5v14M5 12h14" />Adicionar</button>
@@ -175,7 +180,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
         {botaoLixo}
       </> : <>
         <button onClick={() => setAdd(true)}><Ic d="M12 5v14M5 12h14" />Adicionar ao painel</button>
-        <button onClick={() => setEditando(true)}><Ic d={ALCA} />Organizar</button>
+        {!travado && <button onClick={() => setEditando(true)}><Ic d={ALCA} />Organizar</button>}
         {botaoLixo}
         {(cfg.ordem || cfg.ocultos?.length) && <button className="quieto" onClick={() => voltarPadrao()}><Ic d="M4 12a8 8 0 1 0 2.3-5.7M4 4v4h4" />Configurar ação padrão</button>}
       </>}
@@ -184,10 +189,10 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
   const janela = add && <AdicionarAoPainel fechar={() => setAdd(false)} todas={todas} nomeOrg={nomeOrg} coluna="lado" />
 
   // um bloco maximizado: só ele na tela
-  const max = cfg.max && porId.get(cfg.max)
+  const max = !normal && cfg.max && porId.get(cfg.max)
   // altura de cada bloco: puxar a borda de baixo (02/12, pedido do dono: o bloco se adapta ao tamanho que eu puxar)
   const [alturaViva, setAlturaViva] = useState<{ id: string; h: number } | null>(null)
-  const alturaDe = (id: string) => (alturaViva?.id === id ? alturaViva.h : cfg.alturas?.[id])
+  const alturaDe = (id: string) => (travado ? undefined : alturaViva?.id === id ? alturaViva.h : cfg.alturas?.[id])
   const salvarAltura = (id: string, h: number | undefined) => mudarPainel((x) => { const a = { ...(x.alturas ?? {}) }; if (h) a[id] = h; else delete a[id]; return { ...x, alturas: a } })
   const redimensionar = (e: React.PointerEvent, id: string) => {
     e.stopPropagation(); e.preventDefault()
@@ -219,7 +224,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
   )
 
   // segurar e arrastar: as mesmas mãos para os blocos do painel e os da barra lateral
-  const maos = (id: string) => ({
+  const maos = (id: string) => (travado ? {} : {
     onPointerDown: (e: React.PointerEvent) => {
       if (editando || e.button > 0 || (e.target as HTMLElement).closest('input,select,textarea,.peca-max-b')) return
       soltarPress()
@@ -232,17 +237,17 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
     onPointerUp: soltarPress, onPointerCancel: soltarPress,
     onClickCapture: (e: React.MouseEvent) => { if (arrastouRef.current) { arrastouRef.current = false; e.preventDefault(); e.stopPropagation() } },
     onContextMenu: (e: React.MouseEvent) => { if (pressRef.current || arr) e.preventDefault() },
-  })
+  }) as Partial<React.HTMLAttributes<HTMLDivElement>>
   const naBarra = (cfg.lateral ?? []).filter((id) => porId.has(id) && !ocultos.has(id))
   const quantos = COLS.reduce((n, c) => n + colunas[c].filter(mostra).length, 0)
   let pos = 0
   return (
     <div ref={mesaRef} className={classe + (editando ? ' organizando' : '') + (arr ? ' arrastando' : '') + ' livro-' + (vindoDe < pagina ? 'prox' : vindoDe > pagina ? 'ant' : 'fica')}
       onPointerDown={(e) => { if (!(e.target as HTMLElement).closest('[data-peca],button,a,input,select,textarea')) folha.current = { x: e.clientX, y: e.clientY } }}
-      onPointerUp={(e) => { const f = folha.current; folha.current = null; if (!f || arr) return; const dx = e.clientX - f.x, dy = e.clientY - f.y; if (Math.abs(dx) > 70 && Math.abs(dx) > 2 * Math.abs(dy)) irPagina(pagina + (dx < 0 ? 1 : -1)) }}
+      onPointerUp={(e) => { const f = folha.current; folha.current = null; if (!f || arr || travado) return; const dx = e.clientX - f.x, dy = e.clientY - f.y; if (Math.abs(dx) > 70 && Math.abs(dx) > 2 * Math.abs(dy)) irPagina(pagina + (dx < 0 ? 1 : -1)) }}
       onTouchStart={(e) => { if (!arr && !pressRef.current) toque.current = { x: e.touches[0].clientX, y: e.touches[0].clientY } }}
-      onTouchEnd={(e) => { const t = toque.current; toque.current = null; if (!t || arr || arrastouRef.current) return; const c = e.changedTouches[0]; const dx = c.clientX - t.x, dy = c.clientY - t.y; if (Math.abs(dx) > 70 && Math.abs(dx) > 2 * Math.abs(dy)) irPagina(pagina + (dx < 0 ? 1 : -1)) }}
-      onWheel={(e) => { if (Math.abs(e.deltaX) < 2 * Math.abs(e.deltaY)) return; giro.current += e.deltaX; if (Math.abs(giro.current) > 160) { const d = giro.current > 0 ? 1 : -1; giro.current = 0; irPagina(pagina + d) } }}>
+      onTouchEnd={(e) => { const t = toque.current; toque.current = null; if (!t || arr || arrastouRef.current || travado) return; const c = e.changedTouches[0]; const dx = c.clientX - t.x, dy = c.clientY - t.y; if (Math.abs(dx) > 70 && Math.abs(dx) > 2 * Math.abs(dy)) irPagina(pagina + (dx < 0 ? 1 : -1)) }}
+      onWheel={(e) => { if (travado || Math.abs(e.deltaX) < 2 * Math.abs(e.deltaY)) return; giro.current += e.deltaX; if (Math.abs(giro.current) > 160) { const d = giro.current > 0 ? 1 : -1; giro.current = 0; irPagina(pagina + d) } }}>
       {arr && pagina > 1 && <div className={'zona-pagina esq' + (arr.zona === -1 ? ' on' : '')} data-zona="-1" style={{ left: (mesaRef.current?.getBoundingClientRect().left ?? 0) + 8 }}>← Página {pagina - 1}</div>}
       {arr && pagina < PAGINAS && <div className={'zona-pagina dir' + (arr.zona === 1 ? ' on' : '')} data-zona="1">Página {pagina + 1} →</div>}
       {slot && naBarra.length > 0 && createPortal(<div className="lat-pecas">{naBarra.map((id) => <div key={id} className={'peca lat-peca' + (arr?.id === id ? ' pega' : '')} data-peca={id} {...maos(id)}><div className="peca-corpo">{porId.get(id)!.no}</div></div>)}</div>, slot)}
@@ -269,8 +274,8 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
                 ) : <button className="peca-max-b" aria-label={'Maximizar ' + p.titulo} title="Maximizar" onClick={(e) => { e.stopPropagation(); maximizar(id) }}><Ic d={MAX} /></button>}
                 
                   <div className="peca-corpo">{p.no}</div>
-                  <div className="peca-redim" role="separator" aria-orientation="horizontal" aria-label={'Mudar altura de ' + p.titulo} title="Puxe para mudar a altura · toque duas vezes para voltar ao normal"
-                    onPointerDown={(e) => redimensionar(e, id)} onDoubleClick={(e) => { e.stopPropagation(); salvarAltura(id, undefined) }} />
+                  {!travado && <div className="peca-redim" role="separator" aria-orientation="horizontal" aria-label={'Mudar altura de ' + p.titulo} title="Puxe para mudar a altura · toque duas vezes para voltar ao normal"
+                    onPointerDown={(e) => redimensionar(e, id)} onDoubleClick={(e) => { e.stopPropagation(); salvarAltura(id, undefined) }} />}
               </div>
             )
           })}
