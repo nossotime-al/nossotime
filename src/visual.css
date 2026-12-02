@@ -273,3 +273,16 @@ html body .topo-acoes .btn-inicio { display:inline-flex; align-items:center; gap
 
 .pe-telas-nav { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px; }
 .pe-telas-nav .mini.on { background: var(--cor-destaque, #2563eb); color: #fff; }
+
+/* Cockpit vivo (proposta aprovada em 01/12) aplicado à aparência Noite */
+:root[data-modelo="4"] .mesa .peca > .peca-corpo > .bloco,
+:root[data-modelo="4"] .mesa .peca > .peca-corpo > section:not(.ck-resumo):not(.ck-ritmo-card) { background:#0b2045; border:1px solid rgba(160,190,255,.10); border-radius:22px; box-shadow:0 18px 40px rgba(0,0,0,.25) }
+:root[data-modelo="4"] .ck-ritmo-card { background:#0b2045; border-color:rgba(160,190,255,.10); border-radius:22px }
+:root[data-modelo="4"] .ck-ritmo-anel > div { background:#0b2045 }
+:root[data-modelo="4"] .mesa h2 { font-family:Outfit,Inter,'NT Status','Noto Emoji',sans-serif; letter-spacing:-.01em }
+:root[data-modelo="4"] .dock a.on { color:#F2C25B }
+@media (min-width:900px) {
+  :root[data-modelo="4"] .app[data-lateral] .dock a.on { background:#D9A637; color:#2b1d03; border-radius:12px }
+  :root[data-modelo="4"] .app[data-lateral] .dock .central { background:linear-gradient(135deg,#4FB3F2,#7b5cff); border-radius:14px; box-shadow:0 10px 26px rgba(123,92,255,.35) }
+}
+:root[data-modelo="4"] .dock .central { background:linear-gradient(135deg,#4FB3F2,#7b5cff) }

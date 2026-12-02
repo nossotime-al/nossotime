@@ -16,7 +16,7 @@ import { guardarLateral, lerLateral, MODELOS_LATERAL } from '../lib/lateral'
 import { guardarModeloAviso, lerModeloAviso, MODELOS_AVISO } from '../lib/fixados'
 
 export const MODELOS = [
-  { id: '4', nome: 'Noite · premium (padrão)', cores: ['#061630', '#4FB3F2', '#D9A637'] },
+  { id: '4', nome: 'Cockpit · noite (padrão)', cores: ['#061630', '#4FB3F2', '#D9A637'] },
   { id: '5', nome: 'Cartão premium · claro', cores: ['#0B2A5B', '#2563EB', '#E0A100'] },
   { id: '6', nome: 'Briefing · as 3 coisas do dia', cores: ['#FBFAF7', '#0A2540', '#b5841f'] },
 ]
