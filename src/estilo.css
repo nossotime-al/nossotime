@@ -847,3 +847,8 @@ button:active, a.btn:active, [role="button"]:active, .pe-clic:active, .ck-clic:a
 .lixo-t button { width:44px; height:44px; border-radius:12px }
 .lixo-dica, .lixo-vazio { margin:0; color:var(--suave); font-size:14px }
 @media (min-width:700px) { .lixo-fundo { align-items:center } }
+
+/* Bloqueio de tela */
+.bq-op { align-items:center }
+.bq-chave { flex:none; font-style:normal; font-size:13px; font-weight:700; padding:6px 10px; border-radius:999px; background:rgba(79,227,161,.16); color:#4fe3a1; white-space:nowrap }
+.bq-chave.on { background:rgba(255,123,123,.16); color:#ff7b7b }

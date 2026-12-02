@@ -1,4 +1,5 @@
 import { rolarNoArraste } from '../lib/rolarArraste'
+import { useTravado } from '../lib/bloqueio'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { mudarPainel, useMeuPainel } from '../lib/meuPainel'
 
@@ -27,7 +28,9 @@ function filhoDireto(caixa: HTMLElement, alvo: Element | null): HTMLElement | nu
 export function Arrastavel({ chave, children, className }: { chave: string; children: React.ReactNode; className?: string }) {
   const raiz = useRef<HTMLDivElement>(null)
   const cfg = useMeuPainel()
-  const ordem = cfg.ordens?.[chave]
+  const { travado, disp } = useTravado()
+  // no celular, sempre a ordem normal
+  const ordem = disp === 'celular' ? undefined : cfg.ordens?.[chave]
   const [pega, setPega] = useState<HTMLElement | null>(null)
   const press = useRef<{ t: number; x: number; y: number; el: HTMLElement } | null>(null)
   const arrastou = useRef(false)
@@ -60,7 +63,7 @@ export function Arrastavel({ chave, children, className }: { chave: string; chil
   const soltarPress = () => { if (press.current) clearTimeout(press.current.t); press.current = null }
 
   const baixar = (e: React.PointerEvent) => {
-    if (e.button > 0 || (e.target as Element).closest(CAMPOS)) return
+    if (travado || e.button > 0 || (e.target as Element).closest(CAMPOS)) return
     const c = caixaDe(raiz.current); if (!c) return
     const el = filhoDireto(c, e.target as Element); if (!el || c.children.length < 2) return
     e.stopPropagation() // o bloco de fora (painel) não começa a arrastar junto
