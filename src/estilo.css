@@ -921,3 +921,5 @@ body.arrastando-bloco .topo-slot { outline:2px dashed var(--ouro); outline-offse
 .peca > .peca-cor-b { z-index:8; opacity:.9 }
 .peca > .peca-max-b { z-index:8 }
 :root[data-modelo="5"] .peca:not(.com-cor) > .peca-cor-b, :root[data-modelo="6"] .peca:not(.com-cor) > .peca-cor-b { background:rgba(255,255,255,.85) !important; border:2px solid rgba(15,34,54,.45) !important }
+.lixo-item { display:flex; align-items:center; gap:8px; margin:6px 0 }
+.lixo-item .fo-l { flex:1 }
