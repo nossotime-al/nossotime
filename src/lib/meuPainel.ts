@@ -31,6 +31,8 @@ export type ConfigPainel = {
   paginas?: Record<string, number>
   /** Blocos colocados na barra lateral (menu), em tamanho pequeno */
   lateral?: string[]
+  /** altura escolhida para cada bloco (px), puxando a borda de baixo */
+  alturas?: Record<string, number>
 }
 
 let uidAtual = ''
