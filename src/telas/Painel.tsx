@@ -132,7 +132,7 @@ function ReuniaoAgora({ eu, reunioes, ir }: { eu: Membro; reunioes: Reuniao[]; i
   )
 }
 
-export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTudo, nomeOrg, todas }: P) {
+export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTudo, nomeOrg, todas, pagina = 1 }: P & { pagina?: 1 | 2 }) {
   const agora = Date.now()
   const estilo = premium ? null : estiloDoModelo(modeloAtual())
   const abertos = itens.filter((i) => !fechado(i))
@@ -285,7 +285,7 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
     { id: 'blocos', titulo: 'Meus blocos', col: 'lado', no: <MeusBlocos eu={eu} /> },
   ]
   return (
-    <MesaEditavel pecas={pecas} todas={Boolean(todas)} executivo={['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario'].includes(eu.tipo)} nomeOrg={nomeOrg ?? ''} colClasse={{ meio: equipe ? 'com-equipe' : '' }}
+    <MesaEditavel pagina={pagina} pecas={pecas} todas={Boolean(todas)} executivo={['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario'].includes(eu.tipo)} nomeOrg={nomeOrg ?? ''} colClasse={{ meio: equipe ? 'com-equipe' : '' }}
       classe={'mesa' + (estilo ? ' mesa-' + estilo : ' mesa-classico') + (minhasReunioesAgora(eu, reunioes).length ? ' com-agora' : '')}
       antes={<ReuniaoAgora eu={eu} reunioes={reunioes} ir={ir} />}
       depois={<FolhaDetalhe eu={eu} membros={membros} ir={ir} />} />

@@ -23,7 +23,8 @@ const MAX = 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'
 const MIN = 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5'
 const ALCA = 'M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01'
 
-export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, colClasse }: {
+export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, colClasse, pagina = 1 }: {
+  pagina?: 1 | 2
   pecas: Peca[]; classe: string; antes?: ReactNode; depois?: ReactNode; todas: boolean; nomeOrg: string; colClasse?: Partial<Record<Col, string>>
   /** Prefeito, vice, gabinete do prefeito e secretário seguram o bloco para arrastar */
   executivo?: boolean
@@ -31,7 +32,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
   const cfg = useMeuPainel()
   const [editando, setEditando] = useState(false)
   const [add, setAdd] = useState(false)
-  const [arr, setArr] = useState<{ id: string; alvo?: string; col?: Col } | null>(null)
+  const [arr, setArr] = useState<{ id: string; alvo?: string; col?: Col; zona?: boolean } | null>(null)
   const ocultos = new Set(cfg.ocultos ?? [])
   // perfil de secretaria não vê blocos de outras secretarias, mesmo que tenham sido adicionados antes
   const fixados = semRepetidos(cfg.fixados).filter((f) => todas || !f.org || f.org === ORG).sort((a, b) => b.em - a.em)
@@ -40,6 +41,11 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
     ...fixados.map((f) => ({ id: f.id, titulo: f.titulo, col: 'lado' as Col, fx: f, no: <section className="bloco fx-bloco"><h2><IconeFixado tipo={f.tipo} /> {f.titulo}{f.sub && <small>{f.sub}</small>}</h2><CartaoFixado f={f} /></section> })),
   ]
   const porId = new Map(todasPecas.map((p) => [p.id, p]))
+  // Painel 2: o que foi mandado para lá some do Painel e só aparece lá
+  const p2 = new Set(cfg.pagina2 ?? [])
+  const fora = (id: string) => (pagina === 2 ? !p2.has(id) : p2.has(id))
+  const mostra = (id: string) => !ocultos.has(id) && !fora(id)
+  const trocarPagina = (id: string) => mudarPainel((x) => { const l = (x.pagina2 ?? []).filter((y) => y !== id); return { ...x, pagina2: pagina === 2 ? l : [...l, id] } })
   // monta as colunas: a ordem guardada primeiro; o que é novo entra no lugar padrão
   const colunas: Record<Col, string[]> = { resumo: [], meio: [], lado: [] }
   const usados = new Set<string>()
@@ -54,7 +60,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
   }
   const passo = (id: string, d: -1 | 1) => {
     // no celular é uma coluna só: anda pela sequência inteira (resumo, meio, lado)
-    const seq = COLS.flatMap((c) => colunas[c].filter((x) => !ocultos.has(x)).map((x) => ({ x, c })))
+    const seq = COLS.flatMap((c) => colunas[c].filter(mostra).map((x) => ({ x, c })))
     const k = seq.findIndex((s) => s.x === id), alvo = seq[k + d]
     if (!alvo) return
     if (d === -1) mover(id, alvo.c, alvo.x)
@@ -78,11 +84,12 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
     const alvoEm = (x: number, y: number) => {
       const el = document.elementFromPoint(x, y) as HTMLElement | null
       const p = el?.closest<HTMLElement>('[data-peca]'), c = el?.closest<HTMLElement>('[data-col]')
-      return { alvo: p?.dataset.peca, col: (c?.dataset.col as Col | undefined) }
+      return { alvo: p?.dataset.peca, col: (c?.dataset.col as Col | undefined), zona: Boolean(el?.closest('[data-zona]')) }
     }
     const mexe = (e: PointerEvent) => { e.preventDefault(); const a = alvoEm(e.clientX, e.clientY); setArr((v) => (v ? { ...v, ...a } : v)) }
     const solta = () => {
       const a = arrRef.current; setArr(null)
+      if (a?.zona) { trocarPagina(a.id); return }
       if (!a || !a.col || a.alvo === a.id) return
       mover(a.id, a.col, a.alvo)
     }
@@ -121,15 +128,17 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
     </div>
   )
 
-  const quantos = COLS.reduce((n, c) => n + colunas[c].filter((x) => !ocultos.has(x)).length, 0)
+  const quantos = COLS.reduce((n, c) => n + colunas[c].filter(mostra).length, 0)
   let pos = 0
   return (
     <div className={classe + (editando ? ' organizando' : '') + (arr ? ' arrastando' : '')}>
+      {arr && <div className={'zona-pagina' + (arr.zona ? ' on' : '')} data-zona="1">Soltar aqui → {pagina === 2 ? 'Painel' : 'Painel 2'}</div>}
+      {pagina === 2 && quantos === 0 && <p className="dica" style={{ gridColumn: '1 / -1' }}>Painel 2 em branco. No Painel, segure um bloco e solte na faixa “Soltar aqui → Painel 2”.</p>}
       {antes}
       {barra}
       {COLS.map((c) => (
         <div key={c} className={'mesa-col mesa-' + c + (colClasse?.[c] ? ' ' + colClasse[c] : '') + (arr?.col === c && !arr.alvo ? ' alvo-col' : '')} data-col={c}>
-          {colunas[c].filter((id) => !ocultos.has(id)).map((id) => {
+          {colunas[c].filter(mostra).map((id) => {
             const p = porId.get(id)!; const k = pos++
             return (
               <div key={id} className={'peca' + (arr?.id === id ? ' pega' : '') + (arr?.alvo === id && arr.id !== id ? ' alvo' : '')} data-peca={id}
@@ -139,7 +148,8 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
                   const t = window.setTimeout(() => { arrastouRef.current = true; pressRef.current = null; setArr({ id }); try { navigator.vibrate?.(30) } catch { /* sem vibração */ } }, 400)
                   pressRef.current = { id, x: e.clientX, y: e.clientY, t }
                 }}
-                onPointerMove={(e) => { const pr = pressRef.current; if (pr && Math.hypot(e.clientX - pr.x, e.clientY - pr.y) > 12) soltarPress() }}
+                onPointerMove={(e) => { const pr = pressRef.current; if (pr && Math.hypot(e.clientX - pr.x, e.clientY - pr.y) > 8) { soltarPress(); if (e.pointerType === 'mouse') { arrastouRef.current = true; setArr({ id }) } } }}
+                onDragStart={(e) => e.preventDefault()}
                 onPointerUp={soltarPress} onPointerCancel={soltarPress}
                 onClickCapture={(e) => { if (arrastouRef.current) { arrastouRef.current = false; e.preventDefault(); e.stopPropagation() } }}
                 onContextMenu={(e) => { if (pressRef.current || arr) e.preventDefault() }}

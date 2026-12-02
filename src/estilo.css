@@ -710,3 +710,10 @@ button:active, a.btn:active, [role="button"]:active, .pe-clic:active, .ck-clic:a
 .arr-on, .arr-on * { cursor:grabbing !important; user-select:none !important }
 .arr-pega { opacity:.45 }
 .arr-alvo { box-shadow:0 -4px 0 0 var(--ouro); border-radius:var(--raio) }
+/* Painel 2: faixa para soltar o bloco e mandar para a outra página */
+.zona-pagina { position:fixed; left:50%; bottom:18px; transform:translateX(-50%); z-index:60; padding:16px 28px; border-radius:14px; border:2px dashed var(--ouro); background:var(--cartao); color:var(--texto); font-weight:700; box-shadow:var(--sombra); pointer-events:auto }
+.zona-pagina.on { background:var(--ouro); color:#111 }
+/* aviso "Reunião acontecendo agora" ocupa a largura toda do painel (o invólucro de arrastar não pode quebrar isso) */
+@media (min-width:900px) { .mesa > .pe-pos:has(> .reuniao-agora) { grid-column:1 / -1; margin:0 } }
+.pe-pos:has(> .reuniao-agora) > .pe-alca-pos { display:none }
+.pe-pos:has(> .reuniao-agora) .reuniao-agora { grid-template-columns:repeat(auto-fit, minmax(420px, 1fr)) }
