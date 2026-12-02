@@ -7,7 +7,9 @@ import { Barra, CartaoItem, Titulo, useAcao } from '../ui'
 import { InspecaoResumo } from './InspecaoResumo'
 import { PedidosExternos } from './PedidosExternos'
 import { TimeOperacao } from './TimeOperacao'
-import { AgoraEAgenda, destaquesDoTopo, estiloDoModelo, MeusBlocos, TopoPainel } from './PainelEstilo'
+import { AgoraEAgenda, destaquesDoTopo, estiloDoModelo, MeusBlocos, PosItem, TopoPainel } from './PainelEstilo'
+import { onValue, set } from 'firebase/database'
+import { no } from '../lib/firebase'
 import { abrirFolha, FolhaDetalhe } from './Folha'
 import { modeloAtual } from './Ajustes'
 import { BotaoRelatorio, relatorioItens, relatorioReunioes } from './Relatorio'
@@ -100,8 +102,11 @@ export function minhasReunioesAgora(eu: Membro, reunioes: Reuniao[], agora = Dat
 function ReuniaoAgora({ eu, reunioes, ir }: { eu: Membro; reunioes: Reuniao[]; ir: (h: string) => void }) {
   const agora = Date.now()
   const rs = minhasReunioesAgora(eu, reunioes, agora)
+  const [pos, setPos] = useState<{ x: number; y: number } | undefined>(undefined)
+  useEffect(() => onValue(no('config', 'posicoes', 'alerta-reuniao'), (x) => setPos(x.val() ?? undefined), () => setPos(undefined)), [])
   if (!rs.length) return null
   return (
+    <PosItem id="alerta-reuniao" pos={pos} editando salvar={(x, y) => void set(no('config', 'posicoes', 'alerta-reuniao'), { x, y }).catch(() => undefined)}>
     <div className="reuniao-agora" role="region" aria-label="Reunião agora">
       {rs.length > 1 && <div className="ra-contador" aria-live="polite"><b>{rs.length}</b> reuniões agora</div>}
       {rs.map((r) => {
@@ -122,6 +127,7 @@ function ReuniaoAgora({ eu, reunioes, ir }: { eu: Membro; reunioes: Reuniao[]; i
         )
       })}
     </div>
+    </PosItem>
   )
 }
 
