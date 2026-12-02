@@ -3,7 +3,7 @@ import { push } from 'firebase/database'
 import { no } from '../lib/firebase'
 import { useAcao } from '../ui'
 import { enviarVarios } from '../lib/dados'
-import type { Bloco } from './PainelEstilo'
+import { urlSegura, type Bloco } from './PainelEstilo'
 
 /*
  * "+ Novo cartão" do painel (item 01, opção 2): painel deslizante padrão, tamanho pequeno ou grande,
@@ -14,6 +14,7 @@ export function NovoCartao({ fechar }: { fechar: () => void }) {
   const [texto, setTexto] = useState('')
   const [tamanho, setTamanho] = useState<'pequeno' | 'grande'>('pequeno')
   const [arquivos, setArquivos] = useState<File[]>([])
+  const [link, setLink] = useState('')
   const [quem, setQuem] = useState<Bloco['quem']>('todos')
   const { ocupado, executar, Mensagens } = useAcao()
 
@@ -29,6 +30,7 @@ export function NovoCartao({ fechar }: { fechar: () => void }) {
           <button type="button" className={tamanho === 'pequeno' ? 'on' : ''} onClick={() => setTamanho('pequeno')}>Pequeno</button>
           <button type="button" className={tamanho === 'grande' ? 'on' : ''} onClick={() => setTamanho('grande')}>Grande</button>
         </div>
+        <label>Site para fixar (opcional, https)<input placeholder="https://" value={link} onChange={(e) => setLink(e.target.value)} /></label>
         <label>Anexos (foto ou PDF)<input type="file" multiple accept="image/*,application/pdf" onChange={(e) => setArquivos(Array.from(e.target.files ?? []))} /></label>
         <div className="cp-quem">
           <button type="button" className={quem === 'todos' ? 'on' : ''} onClick={() => setQuem('todos')}>Todos veem</button>
@@ -38,7 +40,8 @@ export function NovoCartao({ fechar }: { fechar: () => void }) {
           <button type="button" className="cp-sec" onClick={fechar}>Cancelar</button>
           <button type="button" className="cp-ouro" disabled={ocupado || !titulo.trim()} onClick={() => void executar(async () => {
             const anexos = arquivos.length ? await enviarVarios('cartoes', arquivos) : []
-            await push(no('config', 'blocos'), { tipo: 'cartao', url: '', titulo: titulo.trim(), texto: texto.trim(), tamanho, anexos, quem, criado_em: Date.now() })
+            if (link.trim() && !urlSegura(link)) throw new Error('Use um link https sem usuário e senha.')
+            await push(no('config', 'blocos'), { tipo: 'cartao', url: link.trim() ? urlSegura(link) : '', titulo: titulo.trim(), texto: texto.trim(), tamanho, anexos, quem, criado_em: Date.now() })
             fechar()
           })}>Criar cartão</button>
         </div>
