@@ -852,3 +852,18 @@ button:active, a.btn:active, [role="button"]:active, .pe-clic:active, .ck-clic:a
 .bq-op { align-items:center }
 .bq-chave { flex:none; font-style:normal; font-size:13px; font-weight:700; padding:6px 10px; border-radius:999px; background:rgba(79,227,161,.16); color:#4fe3a1; white-space:nowrap }
 .bq-chave.on { background:rgba(255,123,123,.16); color:#ff7b7b }
+
+/* Barra de cima do painel: recebe blocos pequenos (02/12), aparecem nas 3 páginas */
+.topo-slot { flex:1 1 auto; min-width:120px; min-height:44px; display:flex; flex-wrap:wrap; align-items:stretch; gap:8px; border-radius:14px; padding:2px }
+.topo-slot.com { padding:4px }
+body.arrastando-bloco .topo-slot { outline:2px dashed var(--ouro); outline-offset:2px; min-height:56px }
+.topo-slot.alvo { background:rgba(217,166,55,.14) }
+.topo-dica { align-self:center; font-size:13px; color:var(--suave); padding:0 10px }
+.topo-peca { flex:0 1 260px; min-width:160px; max-height:132px; overflow:hidden; border-radius:16px; container:topo / inline-size }
+.topo-peca > .peca-corpo { transform-origin:top left; font-size:13px }
+.topo-peca > .peca-corpo > * { margin:0 !important; padding:10px 12px !important; border-radius:16px; max-height:132px; overflow:hidden }
+.topo-peca :is(h1, h2) { font-size:14px !important; margin:0 0 4px !important }
+.topo-peca .pe-big { font-size:16px !important; line-height:1.2 }
+.topo-peca .ck-ritmo-anel { width:70px; height:70px } .topo-peca .ck-ritmo-anel > div { width:54px; height:54px } .topo-peca .ck-ritmo-anel b { font-size:16px }
+.topo-peca .ck-ritmo-card { gap:10px } .topo-peca .ck-ritmo-card ul { font-size:12px; gap:2px } .topo-peca .ck-ritmo-card li b { font-size:14px }
+@media (max-width:699px) { .topo-slot { display:none } }

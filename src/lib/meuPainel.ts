@@ -31,6 +31,8 @@ export type ConfigPainel = {
   paginas?: Record<string, number>
   /** Blocos colocados na barra lateral (menu), em tamanho pequeno */
   lateral?: string[]
+  /** blocos pequenos na barra de cima do painel (aparecem nas 3 páginas) */
+  topo?: string[]
   /** altura escolhida para cada bloco (px), puxando a borda de baixo */
   alturas?: Record<string, number>
   /** onde a arrumação fica travada (true = travado) */
