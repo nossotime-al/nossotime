@@ -103,6 +103,7 @@ function ReuniaoAgora({ eu, reunioes, ir }: { eu: Membro; reunioes: Reuniao[]; i
   if (!rs.length) return null
   return (
     <div className="reuniao-agora" role="region" aria-label="Reunião agora">
+      {rs.length > 1 && <div className="ra-contador" aria-live="polite"><b>{rs.length}</b> reuniões agora</div>}
       {rs.map((r) => {
         const ps = Object.values(r.participantes ?? {}).filter((p) => p.status !== 'recusado')
         const inicio = r.quando > agora ? `começa em ${Math.max(1, Math.round((r.quando - agora) / 6e4))} min` : `começou às ${new Date(r.quando).toLocaleTimeString('pt-BR', { timeZone: 'America/Maceio', hour: '2-digit', minute: '2-digit' })}`
