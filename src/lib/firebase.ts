@@ -12,6 +12,8 @@ import cfg from '../firebase.config.json'
 const { _leia: _, ...config } = cfg
 export const app = initializeApp(config)
 export const auth = getAuth(app)
+// Item 28: e-mails de recuperação e de verificação do Firebase saem em português.
+auth.languageCode = 'pt-BR'
 export const db = getDatabase(app)
 export const storage = getStorage(app)
 
