@@ -37,7 +37,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
   const cfg = useMeuPainel()
   const [editando, setEditando] = useState(false)
   const [add, setAdd] = useState(false)
-  const [arr, setArr] = useState<{ id: string; alvo?: string; col?: Col; zona?: number; barra?: boolean } | null>(null)
+  const [arr, setArr] = useState<{ id: string; alvo?: string; depois?: boolean; col?: Col; zona?: number; barra?: boolean } | null>(null)
   const ocultos = new Set(cfg.ocultos ?? [])
   // perfil de secretaria não vê blocos de outras secretarias, mesmo que tenham sido adicionados antes
   const fixados = semRepetidos(cfg.fixados).filter((f) => todas || !f.org || f.org === ORG).sort((a, b) => b.em - a.em)
@@ -60,10 +60,11 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
   for (const c of COLS) for (const id of cfg.ordem?.[c] ?? []) if (porId.has(id) && !usados.has(id)) { colunas[c].push(id); usados.add(id) }
   for (const p of todasPecas) if (!usados.has(p.id)) { if (p.fx) colunas[p.col].unshift(p.id); else colunas[p.col].push(p.id); usados.add(p.id) }
   const salvarOrdem = (c: Record<Col, string[]>) => mudarPainel((x) => ({ ...x, ordem: c }))
-  const mover = (id: string, col: Col, antesDe?: string) => {
+  const mover = (id: string, col: Col, antesDe?: string, depois = false) => {
     const c: Record<Col, string[]> = { resumo: colunas.resumo.filter((x) => x !== id), meio: colunas.meio.filter((x) => x !== id), lado: colunas.lado.filter((x) => x !== id) }
     const k = antesDe ? c[col].indexOf(antesDe) : -1
-    if (k < 0) c[col].push(id); else c[col].splice(k, 0, id)
+    // soltou na metade de baixo do bloco: entra depois dele (antes só entrava antes, e descer um bloco não mudava nada)
+    if (k < 0) c[col].push(id); else c[col].splice(depois ? k + 1 : k, 0, id)
     salvarOrdem(c)
   }
   const passo = (id: string, d: -1 | 1) => {
@@ -111,13 +112,16 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
       const p = el?.closest<HTMLElement>('[data-peca]'), c = el?.closest<HTMLElement>('[data-col]')
       // em cima de um espaço da coluna (não de um bloco): o bloco mais perto na vertical vira o alvo
       let alvo = p?.dataset.peca
+      let depois = false
+      if (p) { const r = p.getBoundingClientRect(); depois = y > r.top + r.height / 2 }
       if (!alvo && c) {
         const pecas = Array.from(c.querySelectorAll<HTMLElement>('[data-peca]')).filter((q) => q.dataset.peca !== arrRef.current?.id)
         let melhor: HTMLElement | undefined, dist = Infinity
         for (const q of pecas) { const r = q.getBoundingClientRect(); const d = Math.abs(r.top + r.height / 2 - y); if (d < dist) { dist = d; melhor = q } }
         alvo = melhor?.dataset.peca
+        if (melhor) { const r = melhor.getBoundingClientRect(); depois = y > r.top + r.height / 2 }
       }
-      return { alvo, col: (c?.dataset.col as Col | undefined), zona: Number(el?.closest<HTMLElement>('[data-zona]')?.dataset.zona) || undefined, barra: Boolean(el?.closest('[data-lateral-slot]')) }
+      return { alvo, depois, col: (c?.dataset.col as Col | undefined), zona: Number(el?.closest<HTMLElement>('[data-zona]')?.dataset.zona) || undefined, barra: Boolean(el?.closest('[data-lateral-slot]')) }
     }
     const rola = rolarNoArraste()
     // no dedo: enquanto arrasta, o navegador não pode rolar a página por conta própria (senão cancela o arraste)
@@ -132,7 +136,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
       if (a && lat.has(a.id) && !a.zona) mudarPainel((x) => ({ ...x, lateral: (x.lateral ?? []).filter((y) => y !== a.id), paginas: { ...(x.paginas ?? {}), [a.id]: pagina } }))
       if (a?.zona) { levarPara(a.id, pagina + a.zona); return }
       if (!a || !a.col || a.alvo === a.id) return
-      mover(a.id, a.col, a.alvo)
+      mover(a.id, a.col, a.alvo, a.depois)
     }
     addEventListener('pointermove', mexe, { passive: false }); addEventListener('pointerup', solta); addEventListener('pointercancel', solta)
     // soltou antes de a tela ligar o arraste (mouse rápido): termina já, no ponto em que soltou
@@ -215,7 +219,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
           {colunas[c].filter(mostra).map((id) => {
             const p = porId.get(id)!; const k = pos++
             return (
-              <div key={id} className={'peca' + (arr?.id === id ? ' pega' : '') + (arr?.alvo === id && arr.id !== id ? ' alvo' : '')} data-peca={id}
+              <div key={id} className={'peca' + (arr?.id === id ? ' pega' : '') + (arr?.alvo === id && arr.id !== id ? (arr.depois ? ' alvo-baixo' : ' alvo') : '')} data-peca={id}
                 {...maos(id)}
                 onClick={(e) => { if (editando) return; const h = (e.target as HTMLElement).closest('h2'); if (h && !(e.target as HTMLElement).closest('button,a,[role=button]')) maximizar(id) }}>
                 {editando ? (
