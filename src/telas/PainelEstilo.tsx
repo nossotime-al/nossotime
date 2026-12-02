@@ -341,3 +341,31 @@ export function PosItem({ id, pos, editando, salvar, children }: { id: string; p
   )
 }
 
+
+
+/* Cada cartão de "Meus blocos" vira um bloco solto do painel (pedido do dono, 01/12: nada geminado). */
+export function useBlocosVisiveis(eu: Membro) {
+  return useBlocos().filter((b) => b.quem === 'todos' || ehNucleo(eu.tipo) || (eu.ve_telas_de?.length ?? 0) > 0)
+}
+function CorpoBloco({ b }: { b: Bloco }) {
+  const [grande, setGrande] = useState(false)
+          if (b.tipo === 'cartao') return <div key={b.id} className={'pe-bvideo ' + (b.tamanho === 'grande' ? 'grande' : '')}><div className="pe-bvideo-t"><b>{b.titulo}</b></div>{b.texto && <p>{b.texto}</p>}{b.url && urlSegura(b.url) && <iframe src={urlSegura(b.url)} title={b.titulo} loading="lazy" referrerPolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-presentation allow-popups" />}{(b.anexos ?? []).map((a) => /^image\//.test(a.tipo) ? <a key={a.url} href={a.url} target="_blank" rel="noopener noreferrer"><img src={a.url} alt={a.nome} style={{ maxWidth: '100%' }} /></a> : <div key={a.url}><a href={a.url} target="_blank" rel="noopener noreferrer">📄 {a.nome}</a><iframe src={a.url} title={a.nome} loading="lazy" style={{ width: '100%', height: 480 }} /></div>)}</div>
+          const u = urlSegura(b.url); if (!u) return null
+          if (b.tipo === 'link') return <a key={b.id} className="pe-blink" href={u} target="_blank" rel="noopener noreferrer"><i>🔗</i><span><b>{b.titulo}</b><small>{new URL(u).hostname}</small></span>›</a>
+          return (
+            <div key={b.id} className={'pe-bvideo' + (grande ? ' grande' : '')}>
+              <div className="pe-bvideo-t"><b className="pe-clic" role="button" tabIndex={0} onClick={() => setGrande(!grande)} onKeyDown={(e) => { if (e.key === 'Enter') setGrande(!grande) }}>{b.tipo === 'video' ? '📹' : '📊'} {b.titulo}</b>{b.tipo === 'video' && <span className="pe-vivo">● AO VIVO</span>}<button className="mini quieto" onClick={() => setGrande(!grande)}>{grande ? 'menor' : 'ampliar'}</button><a className="mini" href={u} target="_blank" rel="noopener noreferrer">↗</a></div>
+              <iframe src={u} title={b.titulo} loading="lazy" referrerPolicy="no-referrer" allow="autoplay; fullscreen; picture-in-picture" sandbox="allow-scripts allow-same-origin allow-presentation allow-popups" />
+            </div>
+          )
+}
+export function BlocoSolto({ b }: { b: Bloco }) {
+  return <section className="bloco pe-blocos pe-solto"><CorpoBloco b={b} /></section>
+}
+export function AddCartao() {
+  const [novo, setNovo] = useState(false)
+  return <section className="bloco pe-blocos pe-solto"><button className="pe-add" onClick={() => setNovo(true)}>＋ Novo cartão<small>texto, foto ou PDF, pequeno ou grande</small></button>{novo && <NovoCartao fechar={() => setNovo(false)} />}</section>
+}
+export function AddComplementos() {
+  return <section className="bloco pe-blocos pe-solto"><a className="pe-add" href="#complementos">＋ Complementos do painel<small>câmeras, painéis de números e atalhos</small></a></section>
+}
