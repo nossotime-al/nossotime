@@ -165,7 +165,7 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true, t
   const fxDe = (slot: string): Fixado | undefined => { const id = cfgP.sala?.[slot]; const f = id ? cfgP.fixados?.[id] : undefined; return f && (todas || !f.org || f.org === ORG) ? f : undefined }
   const detAberto = useRef(false)
   detAberto.current = Boolean(det)
-  useEffect(() => { const t = setInterval(() => setAgora(Date.now()), 30000); return () => clearInterval(t) }, [])
+  useEffect(() => { const t = setInterval(() => setAgora(Date.now()), 10000); return () => clearInterval(t) }, [])
   useEffect(() => { if (gabinete) return escutarSecretarias(setSecs) }, [gabinete])
   const prefeitura = gabinete && secs.length > 1
   const orgs = prefeitura ? secs.map((s) => s.org) : [ORG]
@@ -363,6 +363,14 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true, t
       const lin = linItem(i, o, agora, secDe(o))
       if (i.status === 'resolvido' && fim(i)) evs.push({ em: fim(i), cor: '#4fe3a1', t: `Entregue · ${i.titulo}`, s: (i.fechamento?.nome ?? i.responsavel_nome ?? '') + sec(o), lin })
       evs.push({ em: i.criado_em, cor: i.nivel === 'urgente' ? '#ff5a5a' : '#4FB3F2', t: `${i.nivel === 'urgente' ? 'Urgente' : i.tipo === 'comando' ? 'Novo comando' : 'Nova tarefa'} · ${i.titulo}`, s: i.criador_nome + sec(o), lin })
+    }
+    // inspeções concluídas entram no feed: a data da visita vira o horário de referência (12h)
+    for (const v of todasVis) {
+      if (v.status !== 'completed' || !v.inspected_on) continue
+      const em = Date.parse(`${v.inspected_on}T12:00:00-03:00`)
+      if (!isFinite(em) || em < agora - 7 * 86400e3) continue
+      const nome_ = unid[v.org]?.[String(v.unit_id)] ?? 'unidade ' + v.unit_id
+      evs.push({ em, cor: '#B98BFF', t: `Inspeção concluída · ${nome_}`, s: '', lin: { t: nome_, s: 'inspecionada em ' + v.inspected_on.split('-').reverse().join('/') } })
     }
     evs.sort((a, b) => b.em - a.em)
 
@@ -627,16 +635,77 @@ export function SalaNova({ modelo, d: d0, agora, hora, data, quem, marca, nomeOr
     emReuniao.length ? `${emReuniao.length === 1 ? 'reunião' : emReuniao.length + ' reuniões'} ao vivo${emReuniao[0] ? ` (${emReuniao[0].assunto})` : ''}` : '',
     d.urgentes ? `${d.urgentes} urgente${d.urgentes > 1 ? 's' : ''}` : 'sem urgentes',
   ].filter(Boolean).join(' · ')
+  // Piscar onde mudou: cada bloco da sala que muda de conteúdo acende por 8 s, e os números andam até o novo valor
+  const textoAntes = useRef<Map<number, string>>(new Map())
+  const numAntes = useRef<Map<number, string[]>>(new Map())
+  const timers = useRef<WeakMap<Element, number>>(new WeakMap())
+  useLayoutEffect(() => {
+    const box = document.querySelector<HTMLElement>('.ck-caixa')
+    if (!box) return
+    const secoes = Array.from(box.querySelectorAll<HTMLElement>('section.sx-c, .sx-pil, .sx-frase'))
+    secoes.forEach((el, i) => {
+      // ignora hora e "há X min", que mudam sozinhos
+      const txt = (el.textContent ?? '').replace(/\d{1,2}:\d{2}/g, '').replace(/\bh[áa][^·\n]*/gi, '').replace(/\bdesde [^·\n]*/gi, '').trim()
+      const antes = textoAntes.current.get(i)
+      textoAntes.current.set(i, txt)
+      if (antes !== undefined && antes !== txt) {
+        el.classList.add('ck-acende')
+        const t0 = timers.current.get(el); if (t0) clearTimeout(t0)
+        timers.current.set(el, window.setTimeout(() => el.classList.remove('ck-acende'), 8000))
+      }
+      // números que andam: da contagem anterior até a nova
+      const nums = Array.from(el.querySelectorAll('b')).filter((b) => /^[\d.,%]+$/.test((b.textContent ?? '').trim()))
+      const agoraNums = nums.map((b) => (b.textContent ?? '').trim())
+      const prevNums = numAntes.current.get(i) ?? []
+      numAntes.current.set(i, agoraNums)
+      nums.forEach((b, k) => {
+        const de = parseFloat((prevNums[k] ?? '').replace(/\./g, '').replace(',', '.'))
+        const para = parseFloat(agoraNums[k].replace(/\./g, '').replace(',', '.'))
+        const node = b.firstChild as Text | null
+        if (!node || !isFinite(de) || !isFinite(para) || de === para) return
+        const ini = performance.now(), dur = 700
+        const passo = (now: number) => {
+          const f = Math.min(1, (now - ini) / dur)
+          node.nodeValue = Math.round(de + (para - de) * f).toLocaleString('pt-BR')
+          if (f < 1) requestAnimationFrame(passo)
+          else node.nodeValue = agoraNums[k]
+        }
+        requestAnimationFrame(passo)
+      })
+    })
+  })
+  // Faixa "Agora": uma frase que diz o que acabou de acontecer (reunião, atrasado, urgente, ritmo)
+  const [aviso, setAviso] = useState<{ t: string; k: number } | null>(null)
+  const antes = useRef<{ atr: number; urg: number; reu: string; pct: number } | null>(null)
+  useEffect(() => {
+    const reu = emReuniao.map((x) => x.id).join('|')
+    const agora_ = { atr: d.atrasados, urg: d.urgentes, reu, pct: d.pct }
+    const p = antes.current
+    antes.current = agora_
+    if (!p) return
+    const msgs: string[] = []
+    if (reu !== p.reu && emReuniao.length > p.reu.split('|').filter(Boolean).length) msgs.push(`Reunião começou agora: ${emReuniao[emReuniao.length - 1].assunto}`)
+    else if (reu !== p.reu && emReuniao.length < p.reu.split('|').filter(Boolean).length) msgs.push('Uma reunião terminou')
+    if (agora_.atr > p.atr) msgs.push(`Prazo estourou: ${agora_.atr - p.atr} ${agora_.atr - p.atr === 1 ? 'demanda passou' : 'demandas passaram'} do prazo`)
+    else if (agora_.atr < p.atr) msgs.push(`Atrasado resolvido: agora são ${agora_.atr}`)
+    if (agora_.urg > p.urg) msgs.push(`Nova urgência: ${agora_.urg} no total`)
+    if (Math.abs(agora_.pct - p.pct) >= 1 && agora_.pct !== p.pct) msgs.push(`Ritmo da secretaria agora em ${agora_.pct}%`)
+    if (msgs.length) setAviso({ t: msgs.join(' · '), k: Date.now() })
+  }, [d.atrasados, d.urgentes, d.pct, emReuniao.map((x) => x.id).join('|')])
+  useEffect(() => { if (!aviso) return; const t = setTimeout(() => setAviso(null), 10000); return () => clearTimeout(t) }, [aviso?.k])
   const topo = (
+    <>
     <header className="sx-top">
       <div className="sx-marca"><img src={marca} alt="Nosso Time" /><span><b>Sala de Comando</b><small>{nomeOrg}</small></span></div>
       <div className="sx-pilulas">
         <span className="sx-vivo"><i />AO VIVO</span>
-        <button className={'sx-pil' + (emReuniao.length ? ' quente' : '')} {...toque(() => ({ titulo: 'Em reunião agora', linhas: emReuniao.map((r) => ({ t: r.assunto, s: 'desde ' + hhmmS(r.quando) + (r.local ? ' · ' + r.local : ''), ir: '#reuniao/' + r.id })), vazio: 'Nenhuma reunião agora.' }))}>{emReuniao.length ? `${emReuniao.length} em reunião agora` : 'Nenhuma reunião agora'}</button>
+        <button className={'sx-pil' + (emReuniao.length ? ' quente' : '')} {...toque(() => ({ titulo: 'Em reunião agora', linhas: emReuniao.map((r) => ({ t: r.assunto, s: 'desde ' + hhmmS(r.quando) + (r.local ? ' · ' + r.local : ''), ir: '#reuniao/' + r.id })), vazio: 'Nenhuma reunião agora.' }))}>{emReuniao.length ? `${emReuniao.length} em reunião · ${ha(Math.min(...emReuniao.map((x) => x.quando)), agora).replace('há ', 'há ')}` : 'Nenhuma reunião agora'}</button>
         <button className={'sx-pil' + (d.atrasados ? ' morna' : '')} {...toque(detAbertos)}>{d.atrasados} atrasado{d.atrasados === 1 ? '' : 's'}</button>
       </div>
-      <div className="sx-hora"><b>{hora}</b><small>{data}</small></div>
+      <div className="sx-hora"><b>{hora}</b><small>{data}</small>{d.evs8[0] && <small className="sx-ultimo">Última movimentação {ha(d.evs8[0].em, agora)}</small>}</div>
     </header>
+    {aviso && <div key={aviso.k} className="sx-aviso" role="status" aria-live="polite"><span className="sx-vivo"><i />AGORA</span><b>{aviso.t}</b></div>}
+    </>
   )
   const ritmo = (
     <section className="sx-c sx-ritmo" {...toque(detAbertos)}>

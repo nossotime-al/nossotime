@@ -267,3 +267,13 @@ a.ck-det-a:hover, a.ck-det-a:focus-visible { background:rgba(79,179,242,.14); bo
   .ck-caixa.sx-on .ck-botoes { justify-content:center }
 }
 .sx-vivo { white-space:nowrap; flex:none } .sx-frase b { flex:none }
+
+/* Faixa "Agora": diz o que acabou de acontecer na sala, some sozinha em 10 s */
+.sx-aviso { display:flex; align-items:center; gap:.9em; margin:.4em 0 .6em; padding:.6em 1em; border-radius:14px; background:rgba(255,90,90,.14); border:1px solid rgba(255,90,90,.5); animation:sx-aviso-in .35s ease-out, ck-pisca 1.4s steps(1,end) infinite }
+.sx-aviso b { font-size:.95em; color:#fff }
+@keyframes sx-aviso-in { from { opacity:0; transform:translateY(-6px) } }
+
+/* Piscar onde a sala mudou: o bloco acende por 8 s */
+.ck-acende { animation:ck-acende 1s steps(2,end) infinite; outline:2px solid rgba(255,123,123,.8); outline-offset:3px }
+@keyframes ck-acende { 50% { box-shadow:0 0 0 6px rgba(255,123,123,.25), 0 0 26px rgba(255,123,123,.55) } }
+.sx-ultimo { display:block; margin-top:.2em; opacity:.8 }

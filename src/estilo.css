@@ -923,3 +923,9 @@ body.arrastando-bloco .topo-slot { outline:2px dashed var(--ouro); outline-offse
 :root[data-modelo="5"] .peca:not(.com-cor) > .peca-cor-b, :root[data-modelo="6"] .peca:not(.com-cor) > .peca-cor-b { background:rgba(255,255,255,.85) !important; border:2px solid rgba(15,34,54,.45) !important }
 .lixo-item { display:flex; align-items:center; gap:8px; margin:6px 0 }
 .lixo-item .fo-l { flex:1 }
+
+/* Painel em tela cheia (páginas): esconde o menu e ocupa a tela toda */
+body.painel-cheio .dock { display:none !important }
+body.painel-cheio { overflow:hidden }
+.painel-cheio-mesa { position:fixed; inset:0; z-index:900; overflow:auto; padding:14px; background:var(--fundo, #0b1d3d) }
+.livro-tela { margin-left:10px; white-space:nowrap }
