@@ -168,6 +168,10 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
 
   // um bloco maximizado: só ele na tela
   const max = cfg.max && porId.get(cfg.max)
+  // ganchos antes do "if (max) return": com um bloco maximizado o React quebrava (erro #300)
+  useEffect(() => { document.body.classList.toggle('arrastando-bloco', Boolean(arr)); return () => document.body.classList.remove('arrastando-bloco') }, [arr])
+  const [slot, setSlot] = useState<HTMLElement | null>(null)
+  useEffect(() => { setSlot(document.getElementById('lateral-slot')) }, [])
   if (max) return (
     <div className={classe + ' mesa-maximizada'}>
       <div className="org-barra max">
@@ -195,9 +199,6 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
     onClickCapture: (e: React.MouseEvent) => { if (arrastouRef.current) { arrastouRef.current = false; e.preventDefault(); e.stopPropagation() } },
     onContextMenu: (e: React.MouseEvent) => { if (pressRef.current || arr) e.preventDefault() },
   })
-  useEffect(() => { document.body.classList.toggle('arrastando-bloco', Boolean(arr)); return () => document.body.classList.remove('arrastando-bloco') }, [arr])
-  const [slot, setSlot] = useState<HTMLElement | null>(null)
-  useEffect(() => { setSlot(document.getElementById('lateral-slot')) }, [])
   const naBarra = (cfg.lateral ?? []).filter((id) => porId.has(id) && !ocultos.has(id))
   const quantos = COLS.reduce((n, c) => n + colunas[c].filter(mostra).length, 0)
   let pos = 0
