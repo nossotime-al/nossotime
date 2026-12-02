@@ -239,7 +239,7 @@ export function MeusBlocos({ eu }: { eu: Membro }) {
   return (
     <section className="bloco pe-blocos">
       <h2>Meus blocos {(eu.adm || eu.dono || ehChefe(eu.tipo)) && bs.length > 1 && <button className="mini quieto" onClick={() => setEditando(!editando)}>{editando ? 'Pronto' : 'Editar painel'}</button>}</h2>
-<PosItem id="nav-telas" pos={posicoes["nav-telas"]} editando={editando} salvar={(x, y) => void set(no('config', 'posicoes', 'nav-telas'), { x, y }).catch(() => undefined)}>      <nav className="pe-telas" aria-label="Telas do painel"><button className="mini quieto" disabled={tela === 0} onClick={() => setTela(tela - 1)}>‹</button><span>Tela {tela + 1} de {total}</span><button className="mini quieto" disabled={tela >= total - 1} onClick={() => setTela(tela + 1)}>›</button>{podeCartao && <button className="mini" onClick={novaTela}>＋ Nova tela</button>}</nav></PosItem>
+
       <div className="pe-blocos-g">
         {visiveis.map((b, i) => (
           <PosItem key={b.id} id={b.id} pos={posicoes[b.id]} editando={editando} salvar={(x, y) => void set(no('config', 'posicoes', b.id), { x, y }).catch(() => undefined)}>
