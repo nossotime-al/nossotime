@@ -30,6 +30,13 @@ export function Arrastavel({ chave, children, className }: { chave: string; chil
   const [pega, setPega] = useState<HTMLElement | null>(null)
   const press = useRef<{ t: number; x: number; y: number; el: HTMLElement } | null>(null)
   const arrastou = useRef(false)
+  const ultimo = useRef({ x: 0, y: 0, solto: true })
+  const acompanhar = (x0: number, y0: number) => {
+    ultimo.current = { x: x0, y: y0, solto: false }
+    const m = (e: PointerEvent) => { ultimo.current.x = e.clientX; ultimo.current.y = e.clientY }
+    const f = (e: PointerEvent) => { ultimo.current = { x: e.clientX, y: e.clientY, solto: true }; removeEventListener('pointermove', m, true); removeEventListener('pointerup', f, true); removeEventListener('pointercancel', f, true) }
+    addEventListener('pointermove', m, true); addEventListener('pointerup', f, true); addEventListener('pointercancel', f, true)
+  }
 
   // aplica a ordem guardada (e de novo quando o conteúdo muda)
   useLayoutEffect(() => {
@@ -62,6 +69,7 @@ export function Arrastavel({ chave, children, className }: { chave: string; chil
       try { navigator.vibrate?.(30) } catch { /* sem vibração */ }
     }, 400)
     press.current = { t, x: e.clientX, y: e.clientY, el }
+    acompanhar(e.clientX, e.clientY)
   }
   // mouse: clicar e puxar já arrasta (sem esperar); dedo: segura ~0,4 s (puxar antes é rolar a tela)
   const mover = (e: React.PointerEvent) => {
@@ -82,7 +90,10 @@ export function Arrastavel({ chave, children, className }: { chave: string; chil
       alvo = a && a !== pega ? a : null
       alvo?.classList.add('arr-alvo')
     }
-    const solta = () => {
+    const solta = (e?: PointerEvent) => {
+      const u = ultimo.current
+      const fim = filhoDireto(c, document.elementFromPoint(e?.clientX ?? u.x, e?.clientY ?? u.y))
+      if (fim && fim !== pega) { alvo?.classList.remove('arr-alvo'); alvo = fim }
       pega.classList.remove('arr-pega'); alvo?.classList.remove('arr-alvo')
       if (alvo) {
         const atual = Array.from(c.children).map((k) => k as HTMLElement).sort((a, b) => Number(a.style.order) - Number(b.style.order)).map((k) => k.dataset.arr ?? '')
@@ -95,6 +106,7 @@ export function Arrastavel({ chave, children, className }: { chave: string; chil
       setPega(null)
     }
     addEventListener('pointermove', mexe, { passive: false }); addEventListener('pointerup', solta); addEventListener('pointercancel', solta)
+    if (ultimo.current.solto) solta()
     return () => { removeEventListener('pointermove', mexe); removeEventListener('pointerup', solta); removeEventListener('pointercancel', solta) }
   }, [pega, chave])
 

@@ -78,6 +78,14 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
   // segurar o bloco (sem nada visível novo): depois de ~0,45 s arrasta; sem mover, é toque normal
   const pressRef = useRef<{ id: string; x: number; y: number; t: number } | null>(null)
   const arrastouRef = useRef(false)
+  // última posição do ponteiro e se já soltou (o arraste pode ligar depois que o mouse já soltou)
+  const ultimo = useRef({ x: 0, y: 0, solto: true })
+  const acompanhar = (x0: number, y0: number) => {
+    ultimo.current = { x: x0, y: y0, solto: false }
+    const m = (e: PointerEvent) => { ultimo.current.x = e.clientX; ultimo.current.y = e.clientY }
+    const f = (e: PointerEvent) => { ultimo.current = { x: e.clientX, y: e.clientY, solto: true }; removeEventListener('pointermove', m, true); removeEventListener('pointerup', f, true); removeEventListener('pointercancel', f, true) }
+    addEventListener('pointermove', m, true); addEventListener('pointerup', f, true); addEventListener('pointercancel', f, true)
+  }
   const soltarPress = () => { if (pressRef.current) clearTimeout(pressRef.current.t); pressRef.current = null }
   useEffect(() => {
     if (!arr) return
@@ -87,13 +95,17 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
       return { alvo: p?.dataset.peca, col: (c?.dataset.col as Col | undefined), zona: Boolean(el?.closest('[data-zona]')) }
     }
     const mexe = (e: PointerEvent) => { e.preventDefault(); const a = alvoEm(e.clientX, e.clientY); setArr((v) => (v ? { ...v, ...a } : v)) }
-    const solta = () => {
-      const a = arrRef.current; setArr(null)
+    const solta = (e?: PointerEvent) => {
+      const u = ultimo.current
+      const x = e?.clientX ?? u.x, y = e?.clientY ?? u.y
+      const a = arrRef.current ? { ...arrRef.current, ...alvoEm(x, y) } : null; setArr(null)
       if (a?.zona) { trocarPagina(a.id); return }
       if (!a || !a.col || a.alvo === a.id) return
       mover(a.id, a.col, a.alvo)
     }
     addEventListener('pointermove', mexe, { passive: false }); addEventListener('pointerup', solta); addEventListener('pointercancel', solta)
+    // soltou antes de a tela ligar o arraste (mouse rápido): termina já, no ponto em que soltou
+    if (ultimo.current.solto) { solta(); return () => { removeEventListener('pointermove', mexe); removeEventListener('pointerup', solta); removeEventListener('pointercancel', solta) } }
     return () => { removeEventListener('pointermove', mexe); removeEventListener('pointerup', solta); removeEventListener('pointercancel', solta) }
   }, [arr?.id])
 
@@ -147,6 +159,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
                   soltarPress()
                   const t = window.setTimeout(() => { arrastouRef.current = true; pressRef.current = null; setArr({ id }); try { navigator.vibrate?.(30) } catch { /* sem vibração */ } }, 400)
                   pressRef.current = { id, x: e.clientX, y: e.clientY, t }
+                  acompanhar(e.clientX, e.clientY)
                 }}
                 onPointerMove={(e) => { const pr = pressRef.current; if (pr && Math.hypot(e.clientX - pr.x, e.clientY - pr.y) > 8) { soltarPress(); if (e.pointerType === 'mouse') { arrastouRef.current = true; setArr({ id }) } } }}
                 onDragStart={(e) => e.preventDefault()}
