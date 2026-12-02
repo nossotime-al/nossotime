@@ -760,3 +760,12 @@ button:active, a.btn:active, [role="button"]:active, .pe-clic:active, .ck-clic:a
 }
 .peca.alvo-baixo { box-shadow:0 4px 0 0 var(--ouro) }
 .resumo-dia{margin:0 0 12px;font-size:15px;opacity:.85}.resumo-dia b{color:#4FB3F2}
+
+/* Painel no celular (02/12): números em 2 colunas, com toque de 44px e letra legível */
+@media (max-width:520px) {
+  .kpis { grid-template-columns:1fr 1fr; gap:8px }
+  .kpi { min-height:44px; padding:10px }
+  .kpi span { font-size:12px; line-height:1.25 }
+  .kpi b { font-size:24px }
+  .resumo-dia { font-size:14px; line-height:1.4 }
+}
