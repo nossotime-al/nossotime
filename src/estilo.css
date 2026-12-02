@@ -717,3 +717,6 @@ button:active, a.btn:active, [role="button"]:active, .pe-clic:active, .ck-clic:a
 @media (min-width:900px) { .mesa > .pe-pos:has(> .reuniao-agora) { grid-column:1 / -1; margin:0 } }
 .pe-pos:has(> .reuniao-agora) > .pe-alca-pos { display:none }
 .pe-pos:has(> .reuniao-agora) .reuniao-agora { grid-template-columns:repeat(auto-fit, minmax(420px, 1fr)) }
+/* nenhum bloco do meio passa por cima do de baixo: se o conteúdo não couber, rola dentro do próprio bloco */
+@media (min-width:900px) { .mesa-meio > .peca > .peca-corpo { overflow-y:auto } }
+.pe-solto { margin:0 0 10px }

@@ -7,14 +7,14 @@ import { InspecaoResumo } from './InspecaoResumo'
 import { PedidosExternos } from './PedidosExternos'
 import { TimeOperacao } from './TimeOperacao'
 import { RankingDiretorias } from './RankingDiretorias'
-import { AgoraEAgenda, destaquesDoTopo, estiloDoModelo, MeusBlocos, PosItem, TopoPainel } from './PainelEstilo'
+import { AddCartao, AddComplementos, AgoraEAgenda, BlocoSolto, destaquesDoTopo, estiloDoModelo, MeusBlocos, PosItem, TopoPainel, useBlocosVisiveis } from './PainelEstilo'
 import { onValue, set } from 'firebase/database'
 import { no } from '../lib/firebase'
 import { abrirFolha, FolhaDetalhe } from './Folha'
 import { modeloAtual } from './Ajustes'
 import { BotaoRelatorio, relatorioItens, relatorioReunioes } from './Relatorio'
 import { definirNumeros } from './Atualizar'
-import { doChefe, ehNucleo, numeros } from '../lib/modelo'
+import { doChefe, ehChefe, ehNucleo, numeros } from '../lib/modelo'
 import { MesaEditavel, type Peca } from './MesaEditavel'
 import { Arrastavel } from './Arrastavel'
 
@@ -133,6 +133,7 @@ function ReuniaoAgora({ eu, reunioes, ir }: { eu: Membro; reunioes: Reuniao[]; i
 }
 
 export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTudo, nomeOrg, todas, pagina = 1 }: P & { pagina?: 1 | 2 }) {
+  const blocosSoltos = useBlocosVisiveis(eu)
   const agora = Date.now()
   const estilo = premium ? null : estiloDoModelo(modeloAtual())
   const abertos = itens.filter((i) => !fechado(i))
@@ -273,16 +274,24 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
   /* "Mesa": no celular é uma coluna só; no computador vira 3 colunas que cabem na tela, sem rolar a página.
      Cada bloco pode ser arrastado, maximizado ou tirado (com senha); "＋ Adicionar" põe qualquer dado (30/11). */
   const T = tituloChefe(eu)
+  const podeCartao = eu.adm || eu.dono || ehChefe(eu.tipo)
   const pecas: Peca[] = [
-    { id: 'topo', titulo: estilo ? 'Resumo do dia' : 'Números', col: 'resumo', fixa: true, no: <>{topo}{kpis}</> },
+    { id: 'topo', titulo: estilo ? 'Resumo do dia' : 'Números', col: 'resumo', fixa: true, no: topo },
+    ...(kpis ? [{ id: 'kpis', titulo: 'Números da semana', col: 'resumo' as const, no: kpis }] : []),
     ...(veTudo && !estilo ? [{ id: 'radar', titulo: `Radar do ${T}`, col: 'resumo' as const, no: <Radar eu={eu} itens={itensChefe} ir={ir} /> }] : []),
     { id: 'pedidos', titulo: 'Pedidos de outras secretarias', col: 'resumo', no: <PedidosExternos eu={eu} ir={ir} /> },
     ...(!estilo && pendentes.length ? [{ id: 'convocacoes', titulo: 'Convites de reunião', col: 'resumo' as const, no: <>{pendentes.map((r) => <CartaoReuniao key={r.id} r={r} eu={eu} ir={ir} />)}</> }] : []),
     { id: 'lista', titulo: chefe ? 'Meus comandos e monitoramentos' : 'Comandos e Tarefas', col: 'meio', no: lista },
     ...(equipe ? [{ id: 'equipe', titulo: 'Tarefas da equipe', col: 'meio' as const, no: equipe }] : []),
-    { id: 'lado', titulo: estilo ? `Agenda do ${T}` : 'Online e reuniões', col: 'lado', no: lado },
+    ...(estilo ? [{ id: 'lado', titulo: `Agenda do ${T}`, col: 'lado' as const, no: <div className="pe-agenda-pc"><AgoraEAgenda eu={eu} membros={membros} reunioes={reunioes} titulo={`Agenda do ${T}`} cartao={estilo === 'cartao'} /></div> }] : []),
+    ...(!estilo ? [{ id: 'online', titulo: 'Equipe online', col: 'lado' as const, no: <section className="bloco"><h2>Equipe online</h2><EquipeOnline pessoas={on.filter((m) => m.id !== eu.id)} ir={ir} /></section> }] : []),
+    ...(ativas.length > 0 && !estilo ? [{ id: 'reunioes-ativas', titulo: 'Reuniões ativas', col: 'lado' as const, no: <section className="bloco"><h2>Reuniões ativas</h2>{ativas.map((r) => <button key={r.id} className={'item reuniao-mini ' + cartao(r)} onClick={() => ir('#reuniao/' + r.id)}><strong>{r.assunto}</strong><small>{quando(r.quando)} · {r.criador_nome}</small></button>)}</section> }] : []),
+    ...((eu.tipo === 'secretario' || eu.tipo === 'gabinete') ? [{ id: 'ranking-dir', titulo: 'Ranking das diretorias', col: 'lado' as const, no: <RankingDiretorias itens={itens} membros={membros} /> }] : []),
+    ...(obras.length > 0 ? [{ id: 'obras', titulo: 'Obras em destaque', col: 'lado' as const, no: <section className={'bloco' + (estilo ? ' so-desktop-bloco' : '')}><h2>🏗️ Obras em destaque</h2>{obras.slice(0, 3).map((i) => <button key={i.id} className="item obra" onClick={() => ir('#item/' + i.id)}><strong>{i.titulo}</strong><small>{i.local ? i.local + ' · ' : ''}Resp.: {i.responsavel_nome || 'sem responsável'} · {andamentoDe(i)}</small>{!semPct(i) && <Barra pct={percentual(i)} />}</button>)}</section> }] : []),
     ...(veTudo ? [{ id: 'operacao', titulo: 'Time Operação · Chamados', col: 'lado' as const, no: <TimeOperacao /> }, { id: 'inspecao', titulo: 'Time Operação · Inspeção', col: 'lado' as const, no: <InspecaoResumo /> }] : []),
-    { id: 'blocos', titulo: 'Meus blocos', col: 'lado', no: <MeusBlocos eu={eu} /> },
+    ...blocosSoltos.map((b) => ({ id: 'bloco-' + b.id, titulo: b.titulo, col: 'lado' as const, no: <BlocoSolto b={b} /> })),
+    ...(podeCartao ? [{ id: 'novo-cartao', titulo: 'Novo cartão', col: 'lado' as const, no: <AddCartao /> }] : []),
+    ...((eu.adm || eu.dono) ? [{ id: 'complementos', titulo: 'Complementos do painel', col: 'lado' as const, no: <AddComplementos /> }] : []),
   ]
   return (
     <MesaEditavel pagina={pagina} pecas={pecas} todas={Boolean(todas)} executivo={['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario'].includes(eu.tipo)} nomeOrg={nomeOrg ?? ''} colClasse={{ meio: equipe ? 'com-equipe' : '' }}
