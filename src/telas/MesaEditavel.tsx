@@ -97,6 +97,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
         <span className="org-dica">Arraste pela alça <Ic d={ALCA} /> ou use as setas. Tirar pede a senha.</span>
         <button onClick={() => setAdd(true)}><Ic d="M12 5v14M5 12h14" />Adicionar</button>
         <button onClick={() => voltarPadrao()}><Ic d="M4 12a8 8 0 1 0 2.3-5.7M4 4v4h4" />Configurar ação padrão</button>
+        <button onClick={() => { if (window.confirm("Voltar os blocos principais ao layout normal?")) mudarPainel((c) => ({ ...c, pos: {} })) }}>Restaurar posições</button>
         <button className="primario" onClick={() => setEditando(false)}>Pronto</button>
       </> : <>
         <button onClick={() => setAdd(true)}><Ic d="M12 5v14M5 12h14" />Adicionar ao painel</button>
