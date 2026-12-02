@@ -627,7 +627,27 @@ export function SalaNova({ modelo, d: d0, agora, hora, data, quem, marca, nomeOr
     emReuniao.length ? `${emReuniao.length === 1 ? 'reunião' : emReuniao.length + ' reuniões'} ao vivo${emReuniao[0] ? ` (${emReuniao[0].assunto})` : ''}` : '',
     d.urgentes ? `${d.urgentes} urgente${d.urgentes > 1 ? 's' : ''}` : 'sem urgentes',
   ].filter(Boolean).join(' · ')
+  // Faixa "Agora": uma frase que diz o que acabou de acontecer (reunião, atrasado, urgente, ritmo)
+  const [aviso, setAviso] = useState<{ t: string; k: number } | null>(null)
+  const antes = useRef<{ atr: number; urg: number; reu: string; pct: number } | null>(null)
+  useEffect(() => {
+    const reu = emReuniao.map((x) => x.id).join('|')
+    const agora_ = { atr: d.atrasados, urg: d.urgentes, reu, pct: d.pct }
+    const p = antes.current
+    antes.current = agora_
+    if (!p) return
+    const msgs: string[] = []
+    if (reu !== p.reu && emReuniao.length > p.reu.split('|').filter(Boolean).length) msgs.push(`Reunião começou agora: ${emReuniao[emReuniao.length - 1].assunto}`)
+    else if (reu !== p.reu && emReuniao.length < p.reu.split('|').filter(Boolean).length) msgs.push('Uma reunião terminou')
+    if (agora_.atr > p.atr) msgs.push(`Prazo estourou: ${agora_.atr - p.atr} ${agora_.atr - p.atr === 1 ? 'demanda passou' : 'demandas passaram'} do prazo`)
+    else if (agora_.atr < p.atr) msgs.push(`Atrasado resolvido: agora são ${agora_.atr}`)
+    if (agora_.urg > p.urg) msgs.push(`Nova urgência: ${agora_.urg} no total`)
+    if (Math.abs(agora_.pct - p.pct) >= 1 && agora_.pct !== p.pct) msgs.push(`Ritmo da secretaria agora em ${agora_.pct}%`)
+    if (msgs.length) setAviso({ t: msgs.join(' · '), k: Date.now() })
+  }, [d.atrasados, d.urgentes, d.pct, emReuniao.map((x) => x.id).join('|')])
+  useEffect(() => { if (!aviso) return; const t = setTimeout(() => setAviso(null), 10000); return () => clearTimeout(t) }, [aviso?.k])
   const topo = (
+    <>
     <header className="sx-top">
       <div className="sx-marca"><img src={marca} alt="Nosso Time" /><span><b>Sala de Comando</b><small>{nomeOrg}</small></span></div>
       <div className="sx-pilulas">
@@ -637,6 +657,8 @@ export function SalaNova({ modelo, d: d0, agora, hora, data, quem, marca, nomeOr
       </div>
       <div className="sx-hora"><b>{hora}</b><small>{data}</small></div>
     </header>
+    {aviso && <div key={aviso.k} className="sx-aviso" role="status" aria-live="polite"><span className="sx-vivo"><i />AGORA</span><b>{aviso.t}</b></div>}
+    </>
   )
   const ritmo = (
     <section className="sx-c sx-ritmo" {...toque(detAbertos)}>
