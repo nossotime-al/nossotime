@@ -29,6 +29,8 @@ export type ConfigPainel = {
   pagina2?: string[]
   /** Página de cada bloco (1, 2 ou 3), como as páginas de um livro */
   paginas?: Record<string, number>
+  /** Blocos colocados na barra lateral (menu), em tamanho pequeno */
+  lateral?: string[]
 }
 
 let uidAtual = ''

@@ -732,3 +732,18 @@ button:active, a.btn:active, [role="button"]:active, .pe-clic:active, .ck-clic:a
 @media (prefers-reduced-motion: reduce) { .livro-prox, .livro-ant { animation:none } }
 .zona-pagina.esq { left:24px; right:auto; transform:none; top:50%; bottom:auto }
 .zona-pagina.dir { left:auto; right:24px; transform:none; top:50%; bottom:auto }
+/* blocos na barra lateral: ficam pequenos e se ajustam à largura da barra */
+.lateral-slot { display:none }
+@media (min-width:900px) {
+  .app[data-lateral] .dock .lateral-slot { display:flex; flex-direction:column; gap:6px; flex:1 1 auto; min-height:0; overflow-y:auto; width:100%; padding:6px 8px; scrollbar-width:thin }
+  .lat-pecas { display:flex; flex-direction:column; gap:6px }
+  .lat-peca { width:100%; border-radius:10px; overflow:hidden; cursor:grab }
+  .lat-peca > .peca-corpo { zoom:.62; max-height:420px; overflow:auto }
+  .lat-peca .peca-max-b { display:none }
+  body.arrastando-bloco .app[data-lateral] .dock .lateral-slot { min-height:90px; outline:2px dashed var(--ouro); outline-offset:-4px; border-radius:12px }
+  body.arrastando-bloco .app[data-lateral] .dock .lateral-slot::before { content:'Soltar aqui → barra'; color:var(--ouro); font-size:12px; font-weight:700; text-align:center; padding:6px 0 }
+}
+/* pontinhos das páginas redondos e o aviso de reunião inteiro dentro da coluna */
+.livro-ponto { min-width:0; flex:none }
+.peca .reuniao-agora { grid-template-columns:1fr }
+.peca .reuniao-agora .btn, .peca .reuniao-agora button { white-space:nowrap }
