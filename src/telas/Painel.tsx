@@ -186,6 +186,13 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
     : estilo ? <TopoPainel eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} veTudo={veTudo} pendentes={pendentes.length} titulo={tituloChefe(eu)} estilo={estilo} soMeus={chefe ? ehMeu : undefined}
         convocacoes={pendentes.map((r) => <CartaoReuniao key={r.id} r={r} eu={eu} ir={ir} />)} />
     : <p className="ola">{saud},<b>{eu.nome ? (eu.tipo === 'setor' ? `${eu.setor_nome} - ${eu.nome.split(' ')[0]}` : eu.nome) : ''}</b></p>
+  // resumo do dia em uma frase (proposta "Cockpit vivo", 01/12)
+  const frase = [
+    atrasados.length ? `${atrasados.length} atrasado${atrasados.length > 1 ? 's' : ''}` : 'nada atrasado',
+    `${andamento.length} em andamento`,
+    ativas.length ? `${ativas.length} reunião${ativas.length > 1 ? 'ões' : ''} ativa${ativas.length > 1 ? 's' : ''}` : 'nenhuma reunião ativa',
+  ].join(' · ')
+  const resumoDia = <p className="resumo-dia" role="status"><b>Hoje:</b> {frase}</p>
   const kpis = (premium || !estilo) && <div className="kpis">
     <button className="kpi vermelho" onClick={() => ir('#caixa/atrasados')}><span>Atrasados</span><b>{atrasados.length}</b></button>
     <button className="kpi azul" onClick={() => ir('#caixa/abertos')}><span>Em andamento</span><b>{andamento.length}</b></button>
@@ -270,7 +277,7 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
   if (premium) return (
     <Arrastavel chave="premium"><div className="premium">
       <ReuniaoAgora eu={eu} reunioes={reunioes} ir={ir} />
-      {topo}{kpis}{relatorio}
+      {topo}{resumoDia}{kpis}{relatorio}
       {pendentes.map((r) => <CartaoReuniao key={r.id} r={r} eu={eu} ir={ir} />)}
       <MeusBlocos eu={eu} />
       <div className="colunas"><div>{veTudo && <Radar eu={eu} itens={itensChefe} ir={ir} />}{operacao}{lista}{equipe}</div><div>{lado}</div></div>
