@@ -708,7 +708,7 @@ export function SalaNova({ modelo, d: d0, agora, hora, data, quem, marca, nomeOr
       </div>
       <div className="sx-hora"><b>{hora}</b><small>{data}</small>{d.evs8[0] && <small className="sx-ultimo">Última movimentação {ha(d.evs8[0].em, agora)}</small>}</div>
     </header>
-    {aviso && <div key={aviso.k} className={'sx-aviso tom-' + aviso.tom} role="status" aria-live="polite"><span className="sx-vivo"><i />AGORA</span><b>{aviso.t}</b></div>}
+    {aviso && <div key={aviso.k} className={'sx-aviso tom-' + aviso.tom} role="status" aria-live="polite"><span className="sx-vivo"><i />AGORA</span><div className="sx-letreiro"><b>{aviso.t}</b></div></div>}
     </>
   )
   const ritmo = (
