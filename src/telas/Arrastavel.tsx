@@ -31,9 +31,9 @@ export function Arrastavel({ chave, children, className }: { chave: string; chil
   const press = useRef<{ t: number; x: number; y: number; el: HTMLElement } | null>(null)
   const arrastou = useRef(false)
   const ultimo = useRef({ x: 0, y: 0, solto: true })
-  const acompanhar = (x0: number, y0: number) => {
+  const acompanhar = (x0: number, y0: number, el: HTMLElement) => {
     ultimo.current = { x: x0, y: y0, solto: false }
-    const m = (e: PointerEvent) => { ultimo.current.x = e.clientX; ultimo.current.y = e.clientY }
+    const m = (e: PointerEvent) => { ultimo.current.x = e.clientX; ultimo.current.y = e.clientY; const p = press.current; if (p && p.el === el && e.pointerType === 'mouse' && Math.hypot(e.clientX - x0, e.clientY - y0) > 8) { soltarPress(); arrastou.current = true; setPega(el) } }
     const f = (e: PointerEvent) => { ultimo.current = { x: e.clientX, y: e.clientY, solto: true }; removeEventListener('pointermove', m, true); removeEventListener('pointerup', f, true); removeEventListener('pointercancel', f, true) }
     addEventListener('pointermove', m, true); addEventListener('pointerup', f, true); addEventListener('pointercancel', f, true)
   }
@@ -69,7 +69,7 @@ export function Arrastavel({ chave, children, className }: { chave: string; chil
       try { navigator.vibrate?.(30) } catch { /* sem vibração */ }
     }, 400)
     press.current = { t, x: e.clientX, y: e.clientY, el }
-    acompanhar(e.clientX, e.clientY)
+    acompanhar(e.clientX, e.clientY, el)
   }
   // mouse: clicar e puxar já arrasta (sem esperar); dedo: segura ~0,4 s (puxar antes é rolar a tela)
   const mover = (e: React.PointerEvent) => {

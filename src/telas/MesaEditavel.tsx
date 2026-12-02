@@ -80,9 +80,10 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
   const arrastouRef = useRef(false)
   // última posição do ponteiro e se já soltou (o arraste pode ligar depois que o mouse já soltou)
   const ultimo = useRef({ x: 0, y: 0, solto: true })
-  const acompanhar = (x0: number, y0: number) => {
+  const acompanhar = (x0: number, y0: number, id: string) => {
     ultimo.current = { x: x0, y: y0, solto: false }
-    const m = (e: PointerEvent) => { ultimo.current.x = e.clientX; ultimo.current.y = e.clientY }
+    // mouse: puxou mais de 8 px (mesmo já fora do bloco), começa a arrastar
+    const m = (e: PointerEvent) => { ultimo.current.x = e.clientX; ultimo.current.y = e.clientY; const pr = pressRef.current; if (pr && pr.id === id && e.pointerType === 'mouse' && Math.hypot(e.clientX - x0, e.clientY - y0) > 8) { soltarPress(); arrastouRef.current = true; setArr({ id }) } }
     const f = (e: PointerEvent) => { ultimo.current = { x: e.clientX, y: e.clientY, solto: true }; removeEventListener('pointermove', m, true); removeEventListener('pointerup', f, true); removeEventListener('pointercancel', f, true) }
     addEventListener('pointermove', m, true); addEventListener('pointerup', f, true); addEventListener('pointercancel', f, true)
   }
@@ -159,7 +160,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
                   soltarPress()
                   const t = window.setTimeout(() => { arrastouRef.current = true; pressRef.current = null; setArr({ id }); try { navigator.vibrate?.(30) } catch { /* sem vibração */ } }, 400)
                   pressRef.current = { id, x: e.clientX, y: e.clientY, t }
-                  acompanhar(e.clientX, e.clientY)
+                  acompanhar(e.clientX, e.clientY, id)
                 }}
                 onPointerMove={(e) => { const pr = pressRef.current; if (pr && Math.hypot(e.clientX - pr.x, e.clientY - pr.y) > 8) { soltarPress(); if (e.pointerType === 'mouse') { arrastouRef.current = true; setArr({ id }) } } }}
                 onDragStart={(e) => e.preventDefault()}
