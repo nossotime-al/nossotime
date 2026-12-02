@@ -333,12 +333,12 @@ export function PosItem({ id, pos, editando, salvar, children }: { id: string; p
   const [arr, setArr] = useState<{ x: number; y: number } | null>(null)
   const base = arr ?? pos ?? { x: 0, y: 0 }
   const inicio = useRef<{ px: number; py: number; x: number; y: number } | null>(null)
-  const ini = (e: React.PointerEvent) => { if (!editando) return; (e.target as Element).setPointerCapture(e.pointerId); inicio.current = { px: e.clientX, py: e.clientY, x: base.x, y: base.y } }
+  const ini = (e: React.PointerEvent) => { if (!editando) return; const alvo = e.target as Element; if (alvo.closest('button, input, select, textarea, a') && !alvo.classList.contains('pe-alca-pos')) return; (e.currentTarget as Element).setPointerCapture(e.pointerId); inicio.current = { px: e.clientX, py: e.clientY, x: base.x, y: base.y } }
   const mov = (e: React.PointerEvent) => { const i = inicio.current; if (!i) return; setArr({ x: i.x + e.clientX - i.px, y: i.y + e.clientY - i.py }) }
   const fim = () => { const i = inicio.current; inicio.current = null; if (i && arr) salvar(arr.x, arr.y); setArr(null) }
   return (
-    <div className={'pe-pos' + (editando ? ' pe-pos-edita' : '')} data-id={id} style={{ transform: `translate(${base.x}px, ${base.y}px)`, touchAction: editando ? 'none' : undefined }}>
-      {editando && <span className="pe-alca-pos" onPointerDown={ini} onPointerMove={mov} onPointerUp={fim} onPointerCancel={fim} role="button" aria-label="Arrastar">⠿ arrastar</span>}
+    <div className={'pe-pos' + (editando ? ' pe-pos-edita' : '')} data-id={id} onPointerDown={ini} onPointerMove={mov} onPointerUp={fim} onPointerCancel={fim} style={{ transform: `translate(${base.x}px, ${base.y}px)`, touchAction: editando ? 'none' : undefined, cursor: editando ? 'move' : undefined }}>
+      {editando && <span className="pe-alca-pos" role="img" aria-label="Arrastar">⠿ arrastar</span>}
       {children}
     </div>
   )
