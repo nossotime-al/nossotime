@@ -426,7 +426,7 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true, t
     else if (atual.pct !== p.pct) { msg = `Ritmo da secretaria agora em ${atual.pct}%`; tom = 'ritmo' }
     if (msg && tom) setAviso({ t: msg, k: Date.now(), tom })
   })
-  useEffect(() => { if (!aviso) return; const t = setTimeout(() => setAviso(null), 10000); return () => clearTimeout(t) }, [aviso?.k])
+  useEffect(() => { if (!aviso) return; const t = setTimeout(() => setAviso(null), 120000); return () => clearTimeout(t) }, [aviso?.k])
   const hojeS = diaDe(agora)
   const agendaHoje = [
     ...agendaOf.filter((c) => diaDe(c.quando) === hojeS && c.quando > agora - 3600e3).map((c) => ({ em: c.quando, lin: { t: `${hhmm(c.quando)} · ${c.titulo}`, s: [c.tipo, c.local].filter(Boolean).join(' · '), cor: '#D9A637', ir: '#reunioes' } as Lin })),
