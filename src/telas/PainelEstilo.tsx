@@ -1,9 +1,10 @@
+import { NovoCartao } from './NovoCartao'
 import { pedirSenha } from './PedirSenha'
 import { EquipeOnline } from './EquipeOnline'
 import { useEffect, useState } from 'react'
-import { onValue, push, remove } from 'firebase/database'
+import { onValue, push, remove, update } from 'firebase/database'
 import { no } from '../lib/firebase'
-import { andamento, atrasado, chefeMaior, ehNucleo, falta, fechado, nomeFormato, numeros, type Item, type Membro, type Reuniao } from '../lib/modelo'
+import { andamento, atrasado, chefeMaior, ehChefe, ehNucleo, falta, fechado, nomeFormato, numeros, type Item, type Membro, type Reuniao } from '../lib/modelo'
 import { guardarDestaque } from '../lib/visual'
 import { abrirFolha, linhaDoItem, tocavel, type Folha } from './Folha'
 import { iniciais, useAcao } from '../ui'
@@ -179,7 +180,7 @@ export function TopoPainel({ eu, itens, membros, online, reunioes, ir, veTudo, p
 
 /* ------------------------------------------------------------------ Meus blocos (câmeras, painéis, links) */
 
-export type Bloco = { id: string; titulo: string; url: string; tipo: 'video' | 'pagina' | 'link'; quem: 'todos' | 'nucleo'; criado_em: number }
+export type Bloco = { id: string; titulo: string; url: string; tipo: 'video' | 'pagina' | 'link' | 'cartao'; quem: 'todos' | 'nucleo'; criado_em: number; ordem?: number; texto?: string; tamanho?: 'pequeno' | 'grande'; anexos?: { url: string; nome: string; tipo: string }[] }
 
 /** Só endereços https. YouTube vira o link de incorporar. Nunca guarda senha: só links oficiais de compartilhamento. */
 export function urlSegura(u: string): string {
@@ -194,19 +195,30 @@ export function urlSegura(u: string): string {
 
 export function useBlocos() {
   const [bs, setBs] = useState<Bloco[]>([])
-  useEffect(() => onValue(no('config', 'blocos'), (s) => setBs(Object.entries((s.val() ?? {}) as Record<string, Omit<Bloco, 'id'>>).map(([id, b]) => ({ ...b, id })).sort((a, b) => a.criado_em - b.criado_em)), () => setBs([])), [])
+  useEffect(() => onValue(no('config', 'blocos'), (s) => setBs(Object.entries((s.val() ?? {}) as Record<string, Omit<Bloco, 'id'>>).map(([id, b]) => ({ ...b, id })).sort((a, b) => (a.ordem ?? Infinity) - (b.ordem ?? Infinity) || a.criado_em - b.criado_em)), () => setBs([])), [])
   return bs
 }
 
 export function MeusBlocos({ eu }: { eu: Membro }) {
   const bs = useBlocos().filter((b) => b.quem === 'todos' || ehNucleo(eu.tipo))
   const [grande, setGrande] = useState('')
-  if (!bs.length) return (eu.adm || eu.dono) ? <section className="bloco pe-blocos"><h2>Meus blocos</h2><a className="pe-add" href="#complementos">＋ Complementos do painel<small>câmeras, painéis de números e atalhos</small></a></section> : null
+  const [novo, setNovo] = useState(false)
+  const [editando, setEditando] = useState(false)
+  const mover = (i: number, d: -1 | 1) => {
+    const j = i + d; if (j < 0 || j >= bs.length) return
+    const l = [...bs]; [l[i], l[j]] = [l[j], l[i]]
+    void update(no('config', 'blocos'), Object.fromEntries(l.map((b, k) => [b.id, { ...b, ordem: k }])) as Record<string, unknown>).catch(() => undefined)
+  }
+  const renomear = (b: Bloco, titulo: string) => { const t = titulo.trim().slice(0, 80); if (t && t !== b.titulo) void update(no('config', 'blocos', b.id), { titulo: t }).catch(() => undefined) }
+  const podeCartao = eu.adm || eu.dono || ehChefe(eu.tipo)
+  if (!bs.length) return (eu.adm || eu.dono || podeCartao) ? <section className="bloco pe-blocos"><h2>Meus blocos</h2>{podeCartao && <button className="pe-add" onClick={() => setNovo(true)}>＋ Novo cartão<small>texto, foto ou PDF, pequeno ou grande</small></button>}<a className="pe-add" href="#complementos">＋ Complementos do painel<small>câmeras, painéis de números e atalhos</small></a>{novo && <NovoCartao fechar={() => setNovo(false)} />}</section> : null
   return (
     <section className="bloco pe-blocos">
-      <h2>Meus blocos</h2>
+      <h2>Meus blocos {(eu.adm || eu.dono || ehChefe(eu.tipo)) && bs.length > 1 && <button className="mini quieto" onClick={() => setEditando(!editando)}>{editando ? 'Pronto' : 'Editar painel'}</button>}</h2>
       <div className="pe-blocos-g">
-        {bs.map((b) => {
+        {bs.map((b, i) => {
+          if (editando) return <div key={b.id} className="pe-edita" draggable onDragStart={(e) => e.dataTransfer.setData('text/plain', String(i))} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const de = Number(e.dataTransfer.getData('text/plain')); if (!Number.isNaN(de) && de !== i) { const l = [...bs]; const [x] = l.splice(de, 1); l.splice(i, 0, x); void update(no('config', 'blocos'), Object.fromEntries(l.map((q, k) => [q.id, { ...q, ordem: k }])) as Record<string, unknown>).catch(() => undefined) } }}><span className="pe-alca" aria-hidden>⠿</span><input defaultValue={b.titulo} maxLength={80} onBlur={(e) => renomear(b, e.target.value)} aria-label="Nome do complemento" /><button className="mini quieto" onClick={() => mover(i, -1)} aria-label="Subir">▲</button><button className="mini quieto" onClick={() => mover(i, 1)} aria-label="Descer">▼</button></div>
+          if (b.tipo === 'cartao') return <div key={b.id} className={'pe-bvideo ' + (b.tamanho === 'grande' ? 'grande' : '')}><div className="pe-bvideo-t"><b>{b.titulo}</b></div>{b.texto && <p>{b.texto}</p>}{(b.anexos ?? []).map((a) => /^image\//.test(a.tipo) ? <a key={a.url} href={a.url} target="_blank" rel="noopener noreferrer"><img src={a.url} alt={a.nome} style={{ maxWidth: '100%' }} /></a> : <a key={a.url} href={a.url} target="_blank" rel="noopener noreferrer">📄 {a.nome}</a>)}</div>
           const u = urlSegura(b.url); if (!u) return null
           if (b.tipo === 'link') return <a key={b.id} className="pe-blink" href={u} target="_blank" rel="noopener noreferrer"><i>🔗</i><span><b>{b.titulo}</b><small>{new URL(u).hostname}</small></span>›</a>
           return (
@@ -217,7 +229,9 @@ export function MeusBlocos({ eu }: { eu: Membro }) {
           )
         })}
       </div>
+      {podeCartao && <button className="pe-add" onClick={() => setNovo(true)}>＋ Novo cartão<small>texto, foto ou PDF, pequeno ou grande</small></button>}
       {(eu.adm || eu.dono) && <a className="pe-add" href="#complementos">＋ Complementos do painel<small>câmeras, painéis de números e atalhos</small></a>}
+      {novo && <NovoCartao fechar={() => setNovo(false)} />}
     </section>
   )
 }
