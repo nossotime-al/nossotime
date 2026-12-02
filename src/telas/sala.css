@@ -160,3 +160,52 @@ a.ck-det-a:hover, a.ck-det-a:focus-visible { background:rgba(79,179,242,.14); bo
 .ck-fx-l { display:grid; gap:8px; overflow:hidden }
 .ck-fx.grande .ck-fx-n b { font-size:84px } .ck-fx.grande .ck-fx-l { grid-template-columns:1fr 1fr; gap:10px 28px }
 .ck-maxi { left:32px; top:120px; right:32px; bottom:32px; z-index:6 }
+
+/* Celular e tablet em pé (01/12, pedido do dono: pensar na experiência do celular).
+   O palco deixa de encolher: os blocos descem em uma coluna, com rolagem da tela. */
+.ck-caixa.movel { overflow-y:auto; overflow-x:hidden; -webkit-overflow-scrolling:touch; overscroll-behavior:contain }
+.ck-caixa.movel .ck { position:relative; left:auto; top:auto; width:100%; height:auto; min-height:100%; transform:none; padding:calc(14px + env(safe-area-inset-top)) 14px calc(90px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; gap:14px }
+.ck-caixa.movel .ck-top, .ck-caixa.movel .ck-vidro, .ck-caixa.movel .ck-kpis, .ck-caixa.movel .ck-gal { position:relative; left:auto; right:auto; top:auto; bottom:auto; width:auto; height:auto }
+.ck-caixa.movel .ck-vidro { border-radius:22px; padding:18px }
+/* topo: marca e hora em cima, pílulas roláveis embaixo */
+.ck-caixa.movel .ck-top { flex-wrap:wrap; gap:10px; height:auto }
+.ck-caixa.movel .ck-marca { gap:12px } .ck-caixa.movel .ck-marca img { height:30px } .ck-caixa.movel .ck-sep { height:28px }
+.ck-caixa.movel .ck-org { font-size:18px } .ck-caixa.movel .ck-org small { font-size:11px; letter-spacing:.12em; margin-top:4px }
+.ck-caixa.movel .ck-hora b { font-size:30px } .ck-caixa.movel .ck-hora span { font-size:12px }
+.ck-caixa.movel .ck-meio { order:3; flex:1 1 100%; justify-content:flex-start; overflow-x:auto; padding-bottom:4px; scrollbar-width:none }
+.ck-caixa.movel .ck-meio::-webkit-scrollbar { display:none }
+.ck-caixa.movel .ck-vivo { font-size:12px; letter-spacing:.2em; gap:8px; flex:none }
+.ck-caixa.movel .ck-pilula { flex:none; font-size:14px; padding:10px 14px; min-height:44px; max-width:none }
+.ck-caixa.movel .ck-lbl { font-size:11px; letter-spacing:.16em }
+/* anel do ritmo */
+.ck-caixa.movel .ck-ritmo { padding-top:18px }
+.ck-caixa.movel .ck-anel { width:min(300px,78vw); height:auto; aspect-ratio:1; margin-top:10px }
+.ck-caixa.movel .ck-anel-c b { font-size:64px } .ck-caixa.movel .ck-anel-c b sup { font-size:24px }
+.ck-caixa.movel .ck-anel-c span { font-size:14px }
+.ck-caixa.movel .ck-leg { font-size:13px; gap:6px 14px }
+/* números */
+.ck-caixa.movel .ck-kpis { grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px }
+.ck-caixa.movel .ck-kpi { height:auto; min-height:118px; padding:14px 12px 40px }
+.ck-caixa.movel .ck-kpi small { font-size:12px }
+.ck-caixa.movel .ck-kpi b { font-size:32px; margin-top:8px }
+.ck-caixa.movel .ck-sp { left:12px; right:12px; bottom:10px; height:22px }
+/* gráfico */
+.ck-caixa.movel .ck-graf { height:300px; padding:18px }
+.ck-caixa.movel .ck-graf h3 { font-size:20px }
+.ck-caixa.movel .ck-linha-t { flex-wrap:wrap; gap:10px }
+.ck-caixa.movel .ck-area { left:18px; right:18px !important; bottom:40px; height:140px }
+.ck-caixa.movel .ck-eixo { left:18px; right:18px; bottom:12px; font-size:11px }
+.ck-caixa.movel .ck-abas button { min-height:40px }
+/* gargalos, ranking e feed: altura livre */
+.ck-caixa.movel .ck-gar, .ck-caixa.movel .ck-rank, .ck-caixa.movel .ck-feed { overflow:visible }
+/* galeria antes e depois: uma foto por linha */
+.ck-caixa.movel .ck-gal { flex-direction:column; gap:10px }
+.ck-caixa.movel .ck-gal-t { width:auto } .ck-caixa.movel .ck-gal-t h4 { font-size:20px }
+.ck-caixa.movel .ck-par { flex:none; height:170px }
+.ck-caixa.movel .ck-par.vazio { height:90px; font-size:14px }
+/* maximizado e botões */
+.ck-caixa.movel .ck-maxi { position:fixed; inset:10px; z-index:6 }
+.ck-caixa.movel ~ .ck-botoes, .ck-caixa.movel .ck-botoes { opacity:1; left:10px; right:10px; bottom:calc(10px + env(safe-area-inset-bottom)); justify-content:center; flex-wrap:wrap }
+.ck-caixa.movel .ck-botoes a, .ck-caixa.movel .ck-botoes button { min-height:44px; padding:10px 14px; font-size:14px; background:rgba(11,29,61,.92) }
+.ck-caixa.movel .ck-det { width:100% }
+@media (max-width:380px) { .ck-caixa.movel .ck-kpis { grid-template-columns:1fr } }

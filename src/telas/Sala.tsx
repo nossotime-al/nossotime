@@ -211,9 +211,11 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true, t
   // palco 1920×1080 que cabe em qualquer tela
   const caixa = useRef<HTMLDivElement>(null)
   const [esc, setEsc] = useState(0.5)
+  // celular e tablet em pé: em vez de encolher o palco de 1920×1080, os blocos descem um embaixo do outro
+  const [movel, setMovel] = useState(false)
   useLayoutEffect(() => {
     const el = caixa.current; if (!el) return
-    const medir = () => setEsc(Math.min(el.clientWidth / 1920, el.clientHeight / 1080))
+    const medir = () => { setEsc(Math.min(el.clientWidth / 1920, el.clientHeight / 1080)); setMovel(el.clientWidth < 900) }
     medir(); const ro = new ResizeObserver(medir); ro.observe(el); return () => ro.disconnect()
   }, [])
 
@@ -419,8 +421,8 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true, t
     padrao: (slot) => void padraoNo(slot), maximizar: (slot) => mudarPainel((c) => ({ ...c, sala_max: slot })) }
   const maxFx = cfgP.sala_max ? fxDe(cfgP.sala_max) : undefined
   return (
-    <SalaCtx.Provider value={ctx}><div className={'ck-caixa' + (cheia ? ' cheia' : '')} ref={caixa}>
-      <div className="ck" style={{ transform: `translate(-50%,-50%) scale(${esc})` }}>
+    <SalaCtx.Provider value={ctx}><div className={'ck-caixa' + (cheia ? ' cheia' : '') + (movel ? ' movel' : '')} ref={caixa}>
+      <div className="ck" style={movel ? undefined : { transform: `translate(-50%,-50%) scale(${esc})` }}>
         <div className="ck-top">
           <div className="ck-marca"><img src={logoEscuro} alt="Nosso Time" /><div className="ck-sep" /><div className="ck-org">Nosso Time{!prefeitura && nomeOrg.toLocaleLowerCase('pt-BR').includes(marca.toLocaleLowerCase('pt-BR')) ? '' : ' ' + marca}<small>{prefeitura ? 'Gabinete' : nomeOrg} · Sala de Comando · {quem}</small></div></div>
           <div className="ck-meio">
