@@ -192,7 +192,25 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
     `${andamento.length} em andamento`,
     ativas.length ? `${ativas.length} reunião${ativas.length > 1 ? 'ões' : ''} ativa${ativas.length > 1 ? 's' : ''}` : 'nenhuma reunião ativa',
   ].join(' · ')
-  const resumoDia = <p className="resumo-dia" role="status"><b>Hoje:</b> {frase}</p>
+  // Cockpit vivo (aprovado 01/12): saudação que diz quanto pede você + resumo inteligente com a próxima ação
+  const pior = [...atrasados].sort((a, b) => a.prazo - b.prazo)[0]
+  const proximo = [...andamento].filter((i) => i.prazo).sort((a, b) => a.prazo - b.prazo)[0]
+  const quanto = (ms: number) => { const m = Math.max(1, Math.round(Math.abs(ms) / 60e3)); return m < 60 ? `${m} min` : m < 2880 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} dias` }
+  const partes: string[] = []
+  if (pior) partes.push(`"${pior.titulo}" está atrasado há ${quanto(agora - pior.prazo)}${pior.responsavel_nome ? ' com ' + pior.responsavel_nome.split(' ')[0] : ''}.`)
+  if (proximo) partes.push(`"${proximo.titulo}" vence em ${quanto(proximo.prazo - agora)}.`)
+  if (ativas.length) partes.push(ativas.length === 1 ? 'Uma reunião está ativa agora.' : `${ativas.length} reuniões ativas agora.`)
+  const alvo = pior ?? proximo
+  const resumoDia = (
+    <section className="ck-resumo" aria-label="Resumo do dia">
+      <h2 className="ck-saud"><span>{atrasados.length ? `${atrasados.length} ${atrasados.length === 1 ? 'coisa pede' : 'coisas pedem'} você.` : 'Tudo em dia.'}</span></h2>
+      <div className="ck-resumo-barra" role="status">
+        <span aria-hidden="true">✦</span>
+        <p><b>Resumo do dia:</b> {partes.length ? partes.join(' ') : frase}</p>
+        {alvo && <button type="button" onClick={() => abrirI(alvo)}>{pior ? 'Ver atrasado' : 'Ver próximo'}</button>}
+      </div>
+    </section>
+  )
   const kpis = (premium || !estilo) && <div className="kpis">
     <button className="kpi vermelho" onClick={() => ir('#caixa/atrasados')}><span>Atrasados</span><b>{atrasados.length}</b></button>
     <button className="kpi azul" onClick={() => ir('#caixa/abertos')}><span>Em andamento</span><b>{andamento.length}</b></button>
