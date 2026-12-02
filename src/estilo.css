@@ -893,3 +893,27 @@ body.arrastando-bloco .topo-slot { outline:2px dashed var(--ouro); outline-offse
 .peca.com-cor > .peca-corpo :is(.verde, .ok) { color:var(--bloco-verde) !important }
 .peca.com-cor > .peca-corpo :is(img, svg, i[style], em[style]) { opacity:1 }
 .mesa .peca.com-cor > .peca-corpo > :is(section, .bloco, .pe, div), .topo-peca.com-cor > .peca-corpo > :is(section, .bloco, .pe, div), .lat-peca.com-cor > .peca-corpo > :is(section, .bloco, .pe, div) { background:var(--bloco-fundo) !important }
+
+/* bloco sem nada para mostrar (ex.: atrasado nº 3 quando só há 2) some do painel */
+.peca:has(> .peca-corpo:empty) { display:none }
+.pe-solto { margin:0 }
+
+/* Todo cartão cabe em qualquer espaço (02/12): nada vaza, tudo quebra linha e encolhe */
+.peca-corpo { min-width:0; container:bloco-w / inline-size }
+.mesa-col > .peca, .topo-peca, .lat-peca { min-width:0 }
+.peca-corpo :is(img, video, iframe, canvas, svg:not([width])) { max-width:100%; height:auto }
+.peca-corpo :is(b, strong, small, span, p, h1, h2, h3, a) { overflow-wrap:break-word; min-width:0 }
+.peca-corpo :is(div, section, button, a)[class] { min-width:0; max-width:100% }
+@container bloco-w (max-width:420px) {
+  .peca-corpo :is(.kpis, .pe-grade, .pe-pulso, .pe-st, .pe-heroi) { display:grid !important; grid-template-columns:repeat(auto-fit, minmax(110px, 1fr)) !important; gap:8px !important }
+  .peca-corpo .pe-big { font-size:clamp(20px, 7cqw, 30px) !important }
+  .peca-corpo h2 { font-size:clamp(12px, 4.2cqw, 16px) !important }
+  .peca-corpo :is(.linha-botoes, .ra-acoes, .ck-resumo-barra) { flex-wrap:wrap }
+}
+@container bloco-w (max-width:280px) {
+  .peca-corpo { font-size:13px }
+  .peca-corpo :is(.kpis, .pe-grade, .pe-pulso, .pe-st, .pe-heroi) { grid-template-columns:1fr !important }
+  .peca-corpo .pe-big { font-size:20px !important }
+  .peca-corpo :is(small, .suave) { font-size:11.5px }
+  .peca-corpo :is(button, .btn) { padding-left:10px; padding-right:10px }
+}
