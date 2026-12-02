@@ -78,7 +78,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
   const colunas: Record<Col, string[]> = { resumo: [], meio: [], lado: [] }
   const usados = new Set<string>()
   // o antigo bloco "topo" virou vários blocos soltos: entram no lugar onde ele estava
-  const expandir = (id: string) => (id === 'topo' && !porId.has('topo') ? todasPecas.filter((p) => p.id.startsWith('topo-')).map((p) => p.id) : [id])
+  const expandir = (id: string) => (id === 'topo' && !porId.has('topo') ? todasPecas.filter((p) => p.id.startsWith('topo-')).map((p) => p.id) : id === 'topo-prioridades' && !porId.has(id) ? ['topo-convites', 'topo-prio-1', 'topo-prio-2', 'topo-prio-3'] : [id])
   for (const c of COLS) for (const id0 of (normal ? undefined : cfg.ordem?.[c]) ?? []) for (const id of expandir(id0)) if (porId.has(id) && !usados.has(id)) { colunas[c].push(id); usados.add(id) }
   for (const p of todasPecas) if (!usados.has(p.id)) { if (p.fx || p.primeiro) colunas[p.col].unshift(p.id); else colunas[p.col].push(p.id); usados.add(p.id) }
   const salvarOrdem = (c: Record<Col, string[]>) => mudarPainel((x) => ({ ...x, ordem: c }))

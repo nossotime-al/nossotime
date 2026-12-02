@@ -85,11 +85,11 @@ function Prioridade({ i, n, agora }: { i: Item; n?: number; ir?: (h: string) => 
 }
 
 /** Partes do topo: cada uma vira um bloco solto no painel (pedido do dono, 02/12: nada geminado). */
-export type ParteTopo = 'ola' | 'ritmo' | 'numeros' | 'faixa' | 'prioridades' | 'pulso' | 'online'
+export type ParteTopo = 'ola' | 'ritmo' | 'numeros' | 'faixa' | 'prioridades' | 'convites' | 'prio-1' | 'prio-2' | 'prio-3' | 'pulso' | 'online'
 export const PARTES_TOPO: Record<EstiloPainel, { id: ParteTopo; titulo: string }[]> = {
-  briefing: [{ id: 'ola', titulo: 'Bom dia e o que precisa de você' }, { id: 'prioridades', titulo: 'Atrasados que precisam de você' }, { id: 'pulso', titulo: 'Pulso da secretaria' }, { id: 'online', titulo: 'Equipe online' }],
-  cartao: [{ id: 'ola', titulo: 'Bom dia' }, { id: 'ritmo', titulo: 'Ritmo da secretaria' }, { id: 'numeros', titulo: 'Atrasados, andamento, online e reuniões' }, { id: 'online', titulo: 'Equipe online' }, { id: 'prioridades', titulo: 'Pedem sua atenção' }],
-  noite: [{ id: 'ola', titulo: 'Bom dia' }, { id: 'ritmo', titulo: 'Ritmo e números' }, { id: 'faixa', titulo: 'Entregas nos últimos 7 dias' }, { id: 'prioridades', titulo: 'Precisa de você agora' }, { id: 'online', titulo: 'Equipe online' }],
+  briefing: [{ id: 'ola', titulo: 'Bom dia e o que precisa de você' }, { id: 'convites', titulo: 'Convites de reunião' }, { id: 'prio-1', titulo: 'Atrasado nº 1' }, { id: 'prio-2', titulo: 'Atrasado nº 2' }, { id: 'prio-3', titulo: 'Atrasado nº 3' }, { id: 'pulso', titulo: 'Pulso da secretaria' }, { id: 'online', titulo: 'Equipe online' }],
+  cartao: [{ id: 'ola', titulo: 'Bom dia' }, { id: 'ritmo', titulo: 'Ritmo da secretaria' }, { id: 'numeros', titulo: 'Atrasados, andamento, online e reuniões' }, { id: 'online', titulo: 'Equipe online' }, { id: 'convites', titulo: 'Convites de reunião' }, { id: 'prio-1', titulo: 'Atrasado nº 1' }, { id: 'prio-2', titulo: 'Atrasado nº 2' }, { id: 'prio-3', titulo: 'Atrasado nº 3' }],
+  noite: [{ id: 'ola', titulo: 'Bom dia' }, { id: 'ritmo', titulo: 'Ritmo e números' }, { id: 'faixa', titulo: 'Entregas nos últimos 7 dias' }, { id: 'convites', titulo: 'Convites de reunião' }, { id: 'prio-1', titulo: 'Atrasado nº 1' }, { id: 'prio-2', titulo: 'Atrasado nº 2' }, { id: 'prio-3', titulo: 'Atrasado nº 3' }, { id: 'online', titulo: 'Equipe online' }],
 }
 
 export function TopoPainel({ eu, itens, membros, online, reunioes, ir, veTudo, pendentes, titulo, estilo, convocacoes, soMeus, parte }: P & { estilo: EstiloPainel; parte?: ParteTopo }) {
@@ -129,6 +129,10 @@ export function TopoPainel({ eu, itens, membros, online, reunioes, ir, veTudo, p
   const online_ = <EquipeOnline pessoas={on} ir={ir} />
   /** com "parte", mostra só aquele pedaço; sem ela, o topo inteiro (como antes) */
   const so = (k: ParteTopo | 'agenda', no: React.ReactNode) => (!parte ? no : parte === k ? no : null)
+  // cada atrasado e os convites viram blocos próprios (02/12: nada geminado); vazio = o bloco some
+  const classeEstilo = estilo === 'briefing' ? 'pe pe-brief' : estilo === 'cartao' ? 'pe pe-cartao' : 'pe pe-noite'
+  if (parte?.startsWith('prio-')) { const k = Number(parte.slice(5)); const i = lista[k - 1]; return i ? <div className={classeEstilo + ' pe-solto'}><Prioridade i={i} n={k} ir={ir} agora={agora} /></div> : null }
+  if (parte === 'convites') return convocacoes && (!Array.isArray(convocacoes) || convocacoes.length) ? <div className={classeEstilo + ' pe-solto'}>{convocacoes}</div> : null
 
   if (estilo === 'cartao') return (
     <div className="pe pe-cartao">
