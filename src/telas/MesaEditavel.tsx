@@ -135,7 +135,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
             return (
               <div key={id} className={'peca' + (arr?.id === id ? ' pega' : '') + (arr?.alvo === id && arr.id !== id ? ' alvo' : '')} data-peca={id}
                 onPointerDown={(e) => {
-                  if (!executivo || editando || (e.target as HTMLElement).closest('button,a,input,select,textarea,[role=button]')) return
+                  if (editando || (e.target as HTMLElement).closest('button,a,input,select,textarea,[role=button]')) return
                   soltarPress()
                   const t = window.setTimeout(() => { arrastouRef.current = true; pressRef.current = null; setArr({ id }) }, 450)
                   pressRef.current = { id, x: e.clientX, y: e.clientY, t }
