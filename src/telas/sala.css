@@ -277,3 +277,12 @@ a.ck-det-a:hover, a.ck-det-a:focus-visible { background:rgba(79,179,242,.14); bo
 .ck-acende { animation:ck-acende 1s steps(2,end) infinite; outline:2px solid rgba(255,123,123,.8); outline-offset:3px }
 @keyframes ck-acende { 50% { box-shadow:0 0 0 6px rgba(255,123,123,.25), 0 0 26px rgba(255,123,123,.55) } }
 .sx-ultimo { display:block; margin-top:.2em; opacity:.8 }
+
+/* Aviso ao vivo com mais destaque: tamanho maior, cor por tipo e brilho que pulsa */
+.sx-aviso { font-size:clamp(15px,1.4vw,22px); padding:.8em 1.2em; border-width:2px; box-shadow:0 0 0 0 rgba(255,90,90,.6); animation:sx-aviso-in .35s ease-out, sx-aviso-brilho 1.2s ease-in-out infinite }
+.sx-aviso.tom-reuniao { background:linear-gradient(90deg,rgba(255,90,90,.35),rgba(255,140,90,.18)); border-color:#ff5a5a }
+.sx-aviso.tom-atraso { background:rgba(255,170,60,.2); border-color:#ffab3d }
+.sx-aviso.tom-urgente { background:rgba(255,60,90,.28); border-color:#ff3c5a }
+.sx-aviso.tom-ritmo { background:rgba(79,227,161,.18); border-color:#4fe3a1 }
+.sx-aviso.tom-fim { background:rgba(120,160,220,.16); border-color:#7fa6dd }
+@keyframes sx-aviso-brilho { 50% { box-shadow:0 0 28px 4px rgba(255,90,90,.45) } }
