@@ -276,3 +276,4 @@ a.ck-det-a:hover, a.ck-det-a:focus-visible { background:rgba(79,179,242,.14); bo
 /* Piscar onde a sala mudou: o bloco acende por 8 s */
 .ck-acende { animation:ck-acende 1s steps(2,end) infinite; outline:2px solid rgba(255,123,123,.8); outline-offset:3px }
 @keyframes ck-acende { 50% { box-shadow:0 0 0 6px rgba(255,123,123,.25), 0 0 26px rgba(255,123,123,.55) } }
+.sx-ultimo { display:block; margin-top:.2em; opacity:.8 }

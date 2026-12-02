@@ -364,6 +364,14 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true, t
       if (i.status === 'resolvido' && fim(i)) evs.push({ em: fim(i), cor: '#4fe3a1', t: `Entregue · ${i.titulo}`, s: (i.fechamento?.nome ?? i.responsavel_nome ?? '') + sec(o), lin })
       evs.push({ em: i.criado_em, cor: i.nivel === 'urgente' ? '#ff5a5a' : '#4FB3F2', t: `${i.nivel === 'urgente' ? 'Urgente' : i.tipo === 'comando' ? 'Novo comando' : 'Nova tarefa'} · ${i.titulo}`, s: i.criador_nome + sec(o), lin })
     }
+    // inspeções concluídas entram no feed: a data da visita vira o horário de referência (12h)
+    for (const v of todasVis) {
+      if (v.status !== 'completed' || !v.inspected_on) continue
+      const em = Date.parse(`${v.inspected_on}T12:00:00-03:00`)
+      if (!isFinite(em) || em < agora - 7 * 86400e3) continue
+      const nome_ = unid[v.org]?.[String(v.unit_id)] ?? 'unidade ' + v.unit_id
+      evs.push({ em, cor: '#B98BFF', t: `Inspeção concluída · ${nome_}`, s: '', lin: { t: nome_, s: 'inspecionada em ' + v.inspected_on.split('-').reverse().join('/') } })
+    }
     evs.sort((a, b) => b.em - a.em)
 
     // galeria: chamados resolvidos com foto antes e depois
@@ -691,10 +699,10 @@ export function SalaNova({ modelo, d: d0, agora, hora, data, quem, marca, nomeOr
       <div className="sx-marca"><img src={marca} alt="Nosso Time" /><span><b>Sala de Comando</b><small>{nomeOrg}</small></span></div>
       <div className="sx-pilulas">
         <span className="sx-vivo"><i />AO VIVO</span>
-        <button className={'sx-pil' + (emReuniao.length ? ' quente' : '')} {...toque(() => ({ titulo: 'Em reunião agora', linhas: emReuniao.map((r) => ({ t: r.assunto, s: 'desde ' + hhmmS(r.quando) + (r.local ? ' · ' + r.local : ''), ir: '#reuniao/' + r.id })), vazio: 'Nenhuma reunião agora.' }))}>{emReuniao.length ? `${emReuniao.length} em reunião agora` : 'Nenhuma reunião agora'}</button>
+        <button className={'sx-pil' + (emReuniao.length ? ' quente' : '')} {...toque(() => ({ titulo: 'Em reunião agora', linhas: emReuniao.map((r) => ({ t: r.assunto, s: 'desde ' + hhmmS(r.quando) + (r.local ? ' · ' + r.local : ''), ir: '#reuniao/' + r.id })), vazio: 'Nenhuma reunião agora.' }))}>{emReuniao.length ? `${emReuniao.length} em reunião · ${ha(Math.min(...emReuniao.map((x) => x.quando)), agora).replace('há ', 'há ')}` : 'Nenhuma reunião agora'}</button>
         <button className={'sx-pil' + (d.atrasados ? ' morna' : '')} {...toque(detAbertos)}>{d.atrasados} atrasado{d.atrasados === 1 ? '' : 's'}</button>
       </div>
-      <div className="sx-hora"><b>{hora}</b><small>{data}</small></div>
+      <div className="sx-hora"><b>{hora}</b><small>{data}</small>{d.evs8[0] && <small className="sx-ultimo">Última movimentação {ha(d.evs8[0].em, agora)}</small>}</div>
     </header>
     {aviso && <div key={aviso.k} className="sx-aviso" role="status" aria-live="polite"><span className="sx-vivo"><i />AGORA</span><b>{aviso.t}</b></div>}
     </>
