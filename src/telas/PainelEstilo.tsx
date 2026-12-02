@@ -145,7 +145,7 @@ export function TopoPainel({ eu, itens, membros, online, reunioes, ir, veTudo, p
 
   if (estilo === 'briefing') return (
     <div className="pe pe-brief">
-      <h1 {...vai(precisa ? '#caixa/atrasados' : '#caixa/abertos')} className="pe-big pe-clic">{saud}, <b>{primeiroNome(eu.nome)}</b>.<br />{precisa ? <><em>{precisa === 1 ? '1 coisa' : `${precisa} coisas`}</em> {precisa === 1 ? 'precisa' : 'precisam'} de você agora.</> : <>Tudo em dia por aqui. <em>Bom trabalho.</em></>}</h1>
+      <h1 {...vai(precisa ? '#caixa/atrasados' : '#caixa/abertos')} className="pe-big pe-clic">{saud}.<br />{precisa ? <><em>{precisa === 1 ? '1 coisa' : `${precisa} coisas`}</em> {precisa === 1 ? 'precisa' : 'precisam'} de você agora.</> : <>Tudo em dia por aqui. <em>Bom trabalho.</em></>}</h1>
       <p className="pe-data pe-clic" onClick={() => ir2('#reunioes')}>{dataTxt} · {papel}</p>
       {convocacoes}
       {lista.map((i, k) => <Prioridade key={i.id} i={i} n={k + 1} ir={ir} agora={agora} />)}
@@ -163,7 +163,7 @@ export function TopoPainel({ eu, itens, membros, online, reunioes, ir, veTudo, p
   // Noite (padrão)
   return (
     <div className="pe pe-noite">
-      <p className="pe-ola pe-clic" onClick={() => ir2(precisa ? '#caixa/atrasados' : '#caixa/abertos')}>{saud}, <b>{nome}</b><small>{dataTxt}{precisa ? ` · ${precisa} ${precisa === 1 ? 'coisa pede' : 'coisas pedem'} você` : ' · tudo em dia'}</small></p>
+      <p className="pe-ola pe-clic" onClick={() => ir2(precisa ? '#caixa/atrasados' : '#caixa/abertos')}>{saud}.<small>{dataTxt}{precisa ? ` · ${precisa} ${precisa === 1 ? 'coisa pede' : 'coisas pedem'} você` : ' · tudo em dia'} · {new Date(agora).toLocaleTimeString('pt-BR', { timeZone: 'America/Maceio', hour: '2-digit', minute: '2-digit' })}</small></p>
       <div className="pe-heroi">
         <div {...vai('#caixa/abertos')} className="pe-anel-c pe-clic"><Anel pct={c.pct} /><span><b>{c.pct}<sup>%</sup></b>no prazo</span></div>
         <div className="pe-st">
