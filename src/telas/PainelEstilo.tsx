@@ -210,7 +210,6 @@ export function MeusBlocos({ eu }: { eu: Membro }) {
   const [total, setTotal] = useState(1)
   useEffect(() => onValue(no('config', 'telas_total'), (x) => setTotal(Math.max(1, Number(x.val()) || 1)), () => setTotal(1)), [])
   const visiveis = bs.filter((b) => (b.pagina ?? 0) === tela)
-  const novaTela = () => { const n = total + 1; void update(no('config'), { telas_total: n }).catch(() => undefined); setTotal(n); setTela(n - 1) }
   const replicar = (b: Bloco) => { const { id: _i, ...resto } = b; void push(no('config', 'blocos'), { ...resto, titulo: b.titulo + ' (cópia)', pagina: Math.min(tela + 1, total), criado_em: Date.now() }).catch(() => undefined) }
   const moverPara = (b: Bloco, p: number) => { void update(no('config', 'blocos', b.id), { pagina: p }).catch(() => undefined) }
   const mover = (i: number, d: -1 | 1) => {
@@ -238,7 +237,6 @@ export function MeusBlocos({ eu }: { eu: Membro }) {
       <h2>Meus blocos {podeCartao && bs.length >= 1 && <button className="mini quieto" onClick={() => setEditando(!editando)}>{editando ? 'Pronto' : 'Editar painel'}</button>}{editando && <button className="mini quieto" onClick={() => { if (window.confirm('Voltar os cartões ao layout normal?')) void remove(no('config', 'posicoes')).catch(() => undefined) }}>Restaurar posições</button>}</h2>
       <nav className="pe-telas-nav" aria-label="Painéis">
         {Array.from({ length: total }, (_, k) => <button key={k} type="button" className={'mini' + (tela === k ? ' on' : ' quieto')} aria-current={tela === k ? 'page' : undefined} onClick={() => setTela(k)}>Tela {k + 1}</button>)}
-        {podeCartao && <button type="button" className="mini" onClick={novaTela}>＋ Nova tela</button>}
       </nav>
 
       <div className="pe-blocos-g">
