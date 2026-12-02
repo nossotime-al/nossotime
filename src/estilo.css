@@ -720,3 +720,15 @@ button:active, a.btn:active, [role="button"]:active, .pe-clic:active, .ck-clic:a
 /* nenhum bloco do meio passa por cima do de baixo: se o conteúdo não couber, rola dentro do próprio bloco */
 @media (min-width:900px) { .mesa-meio > .peca > .peca-corpo { overflow-y:auto } }
 .pe-solto { margin:0 0 10px }
+/* páginas do painel como um livro */
+.livro-nav { display:flex; align-items:center; gap:8px; margin-right:auto }
+.livro-seta { min-height:32px; width:36px; padding:0; border-radius:10px; font-size:20px; line-height:1 }
+.livro-seta:disabled { opacity:.3 }
+.livro-ponto { width:10px; height:10px; min-height:0; padding:0; border-radius:50%; background:var(--suave); opacity:.45; border:0 }
+.livro-ponto.on { background:var(--acento); opacity:1; width:22px; border-radius:6px }
+.livro-prox { animation:livro-prox .28s ease-out } .livro-ant { animation:livro-ant .28s ease-out }
+@keyframes livro-prox { from { transform:translateX(40px); opacity:.3 } to { transform:none; opacity:1 } }
+@keyframes livro-ant { from { transform:translateX(-40px); opacity:.3 } to { transform:none; opacity:1 } }
+@media (prefers-reduced-motion: reduce) { .livro-prox, .livro-ant { animation:none } }
+.zona-pagina.esq { left:24px; right:auto; transform:none; top:50%; bottom:auto }
+.zona-pagina.dir { left:auto; right:24px; transform:none; top:50%; bottom:auto }
