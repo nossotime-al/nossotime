@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ORG } from '../lib/firebase'
 import { mudarPainel, semRepetidos, useMeuPainel, voltarPadrao, type Fixado } from '../lib/meuPainel'
@@ -35,7 +36,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
   const cfg = useMeuPainel()
   const [editando, setEditando] = useState(false)
   const [add, setAdd] = useState(false)
-  const [arr, setArr] = useState<{ id: string; alvo?: string; col?: Col; zona?: number } | null>(null)
+  const [arr, setArr] = useState<{ id: string; alvo?: string; col?: Col; zona?: number; barra?: boolean } | null>(null)
   const ocultos = new Set(cfg.ocultos ?? [])
   // perfil de secretaria não vê blocos de outras secretarias, mesmo que tenham sido adicionados antes
   const fixados = semRepetidos(cfg.fixados).filter((f) => todas || !f.org || f.org === ORG).sort((a, b) => b.em - a.em)
@@ -49,7 +50,8 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
   const p2 = new Set(cfg.pagina2 ?? [])
   const paginaDe = (id: string) => cfg.paginas?.[id] ?? (p2.has(id) ? 2 : 1)
   const fora = (id: string) => paginaDe(id) !== pagina
-  const mostra = (id: string) => !ocultos.has(id) && !fora(id)
+  const lat = new Set(cfg.lateral ?? [])
+  const mostra = (id: string) => !ocultos.has(id) && !fora(id) && !lat.has(id)
   const levarPara = (id: string, n: number) => mudarPainel((x) => ({ ...x, pagina2: (x.pagina2 ?? []).filter((y) => y !== id), paginas: { ...(x.paginas ?? {}), [id]: n } }))
   // monta as colunas: a ordem guardada primeiro; o que é novo entra no lugar padrão
   const colunas: Record<Col, string[]> = { resumo: [], meio: [], lado: [] }
@@ -84,6 +86,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
   const pressRef = useRef<{ id: string; x: number; y: number; t: number } | null>(null)
   const arrastouRef = useRef(false)
   // virar a página como um livro: arrastar para o lado (dedo, mouse no fundo ou trackpad) ou as setas
+  const mesaRef = useRef<HTMLDivElement>(null)
   const folha = useRef<{ x: number; y: number } | null>(null)
   const toque = useRef<{ x: number; y: number } | null>(null)
   const giro = useRef(0)
@@ -105,13 +108,15 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
     const alvoEm = (x: number, y: number) => {
       const el = document.elementFromPoint(x, y) as HTMLElement | null
       const p = el?.closest<HTMLElement>('[data-peca]'), c = el?.closest<HTMLElement>('[data-col]')
-      return { alvo: p?.dataset.peca, col: (c?.dataset.col as Col | undefined), zona: Number(el?.closest<HTMLElement>('[data-zona]')?.dataset.zona) || undefined }
+      return { alvo: p?.dataset.peca, col: (c?.dataset.col as Col | undefined), zona: Number(el?.closest<HTMLElement>('[data-zona]')?.dataset.zona) || undefined, barra: Boolean(el?.closest('[data-lateral-slot]')) }
     }
     const mexe = (e: PointerEvent) => { e.preventDefault(); const a = alvoEm(e.clientX, e.clientY); setArr((v) => (v ? { ...v, ...a } : v)) }
     const solta = (e?: PointerEvent) => {
       const u = ultimo.current
       const x = e?.clientX ?? u.x, y = e?.clientY ?? u.y
       const a = arrRef.current ? { ...arrRef.current, ...alvoEm(x, y) } : null; setArr(null)
+      if (a?.barra) { mudarPainel((x) => ({ ...x, lateral: [...(x.lateral ?? []).filter((y) => y !== a.id), a.id] })); return }
+      if (a && lat.has(a.id) && !a.zona) mudarPainel((x) => ({ ...x, lateral: (x.lateral ?? []).filter((y) => y !== a.id), paginas: { ...(x.paginas ?? {}), [a.id]: pagina } }))
       if (a?.zona) { levarPara(a.id, pagina + a.zona); return }
       if (!a || !a.col || a.alvo === a.id) return
       mover(a.id, a.col, a.alvo)
@@ -158,17 +163,37 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
     </div>
   )
 
+  // segurar e arrastar: as mesmas mãos para os blocos do painel e os da barra lateral
+  const maos = (id: string) => ({
+    onPointerDown: (e: React.PointerEvent) => {
+      if (editando || e.button > 0 || (e.target as HTMLElement).closest('input,select,textarea,.peca-max-b')) return
+      soltarPress()
+      const t = window.setTimeout(() => { arrastouRef.current = true; pressRef.current = null; setArr({ id }); try { navigator.vibrate?.(30) } catch { /* sem vibração */ } }, 400)
+      pressRef.current = { id, x: e.clientX, y: e.clientY, t }
+      acompanhar(e.clientX, e.clientY, id)
+    },
+    onPointerMove: (e: React.PointerEvent) => { const pr = pressRef.current; if (pr && Math.hypot(e.clientX - pr.x, e.clientY - pr.y) > 8) { soltarPress(); if (e.pointerType === 'mouse') { arrastouRef.current = true; setArr({ id }) } } },
+    onDragStart: (e: React.DragEvent) => e.preventDefault(),
+    onPointerUp: soltarPress, onPointerCancel: soltarPress,
+    onClickCapture: (e: React.MouseEvent) => { if (arrastouRef.current) { arrastouRef.current = false; e.preventDefault(); e.stopPropagation() } },
+    onContextMenu: (e: React.MouseEvent) => { if (pressRef.current || arr) e.preventDefault() },
+  })
+  useEffect(() => { document.body.classList.toggle('arrastando-bloco', Boolean(arr)); return () => document.body.classList.remove('arrastando-bloco') }, [arr])
+  const [slot, setSlot] = useState<HTMLElement | null>(null)
+  useEffect(() => { setSlot(document.getElementById('lateral-slot')) }, [])
+  const naBarra = (cfg.lateral ?? []).filter((id) => porId.has(id) && !ocultos.has(id))
   const quantos = COLS.reduce((n, c) => n + colunas[c].filter(mostra).length, 0)
   let pos = 0
   return (
-    <div className={classe + (editando ? ' organizando' : '') + (arr ? ' arrastando' : '') + ' livro-' + (vindoDe < pagina ? 'prox' : vindoDe > pagina ? 'ant' : 'fica')}
+    <div ref={mesaRef} className={classe + (editando ? ' organizando' : '') + (arr ? ' arrastando' : '') + ' livro-' + (vindoDe < pagina ? 'prox' : vindoDe > pagina ? 'ant' : 'fica')}
       onPointerDown={(e) => { if (!(e.target as HTMLElement).closest('[data-peca],button,a,input,select,textarea')) folha.current = { x: e.clientX, y: e.clientY } }}
       onPointerUp={(e) => { const f = folha.current; folha.current = null; if (!f || arr) return; const dx = e.clientX - f.x, dy = e.clientY - f.y; if (Math.abs(dx) > 70 && Math.abs(dx) > 2 * Math.abs(dy)) irPagina(pagina + (dx < 0 ? 1 : -1)) }}
       onTouchStart={(e) => { if (!arr && !pressRef.current) toque.current = { x: e.touches[0].clientX, y: e.touches[0].clientY } }}
       onTouchEnd={(e) => { const t = toque.current; toque.current = null; if (!t || arr || arrastouRef.current) return; const c = e.changedTouches[0]; const dx = c.clientX - t.x, dy = c.clientY - t.y; if (Math.abs(dx) > 70 && Math.abs(dx) > 2 * Math.abs(dy)) irPagina(pagina + (dx < 0 ? 1 : -1)) }}
       onWheel={(e) => { if (Math.abs(e.deltaX) < 2 * Math.abs(e.deltaY)) return; giro.current += e.deltaX; if (Math.abs(giro.current) > 160) { const d = giro.current > 0 ? 1 : -1; giro.current = 0; irPagina(pagina + d) } }}>
-      {arr && pagina > 1 && <div className={'zona-pagina esq' + (arr.zona === -1 ? ' on' : '')} data-zona="-1">← Página {pagina - 1}</div>}
+      {arr && pagina > 1 && <div className={'zona-pagina esq' + (arr.zona === -1 ? ' on' : '')} data-zona="-1" style={{ left: (mesaRef.current?.getBoundingClientRect().left ?? 0) + 8 }}>← Página {pagina - 1}</div>}
       {arr && pagina < PAGINAS && <div className={'zona-pagina dir' + (arr.zona === 1 ? ' on' : '')} data-zona="1">Página {pagina + 1} →</div>}
+      {slot && naBarra.length > 0 && createPortal(<div className="lat-pecas">{naBarra.map((id) => <div key={id} className={'peca lat-peca' + (arr?.id === id ? ' pega' : '')} data-peca={id} {...maos(id)}><div className="peca-corpo">{porId.get(id)!.no}</div></div>)}</div>, slot)}
       {pagina > 1 && quantos === 0 && <p className="dica" style={{ gridColumn: '1 / -1' }}>Página {pagina} em branco. Na página {pagina - 1}, segure um bloco e solte na borda “Página {pagina} →”.</p>}
       {antes}
       {barra}
@@ -178,18 +203,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
             const p = porId.get(id)!; const k = pos++
             return (
               <div key={id} className={'peca' + (arr?.id === id ? ' pega' : '') + (arr?.alvo === id && arr.id !== id ? ' alvo' : '')} data-peca={id}
-                onPointerDown={(e) => {
-                  if (editando || e.button > 0 || (e.target as HTMLElement).closest('input,select,textarea,.peca-max-b')) return
-                  soltarPress()
-                  const t = window.setTimeout(() => { arrastouRef.current = true; pressRef.current = null; setArr({ id }); try { navigator.vibrate?.(30) } catch { /* sem vibração */ } }, 400)
-                  pressRef.current = { id, x: e.clientX, y: e.clientY, t }
-                  acompanhar(e.clientX, e.clientY, id)
-                }}
-                onPointerMove={(e) => { const pr = pressRef.current; if (pr && Math.hypot(e.clientX - pr.x, e.clientY - pr.y) > 8) { soltarPress(); if (e.pointerType === 'mouse') { arrastouRef.current = true; setArr({ id }) } } }}
-                onDragStart={(e) => e.preventDefault()}
-                onPointerUp={soltarPress} onPointerCancel={soltarPress}
-                onClickCapture={(e) => { if (arrastouRef.current) { arrastouRef.current = false; e.preventDefault(); e.stopPropagation() } }}
-                onContextMenu={(e) => { if (pressRef.current || arr) e.preventDefault() }}
+                {...maos(id)}
                 onClick={(e) => { if (editando) return; const h = (e.target as HTMLElement).closest('h2'); if (h && !(e.target as HTMLElement).closest('button,a,[role=button]')) maximizar(id) }}>
                 {editando ? (
                   <div className="peca-ed">
