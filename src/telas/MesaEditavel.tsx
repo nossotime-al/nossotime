@@ -19,6 +19,17 @@ export type Col = 'resumo' | 'meio' | 'lado'
 export type Peca = { id: string; titulo: string; col: Col; no: ReactNode; fixa?: boolean; /** bloco novo entra no topo da coluna */ primeiro?: boolean }
 const COLS: Col[] = ['resumo', 'meio', 'lado']
 
+/** cores do bloco (02/12): toque na bolinha do canto do bloco e escolha */
+const CORES_BLOCO: { id: string; nome: string; fundo: string; texto: string }[] = [
+  { id: 'azul', nome: 'Azul', fundo: 'linear-gradient(170deg,#1b6dd1,#0d3f8a)', texto: '#fff' },
+  { id: 'ouro', nome: 'Dourado', fundo: 'linear-gradient(135deg,#f2b33d,#c97a12)', texto: '#1f1402' },
+  { id: 'vermelho', nome: 'Vermelho', fundo: 'linear-gradient(135deg,#e0435c,#9c1b3a)', texto: '#fff' },
+  { id: 'violeta', nome: 'Violeta', fundo: 'linear-gradient(135deg,#7b5cff,#4a2bb8)', texto: '#fff' },
+  { id: 'verde', nome: 'Verde', fundo: 'linear-gradient(135deg,#19b58a,#0b7a5e)', texto: '#fff' },
+  { id: 'escuro', nome: 'Noite', fundo: '#0b2045', texto: '#E8EEF8' },
+  { id: 'claro', nome: 'Claro', fundo: '#ffffff', texto: '#0f2236' },
+]
+
 function Ic({ d }: { d: string }) {
   return <svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
 }
@@ -43,6 +54,8 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
   const [editando, setEditando] = useState(false)
   const [add, setAdd] = useState(false)
   const [lixo, setLixo] = useState(false)
+  const [corDe, setCorDe] = useState('')
+  const corEstilo = (id: string) => { const c = CORES_BLOCO.find((x) => x.id === cfg.cores?.[id]); return c ? ({ '--bloco-fundo': c.fundo, '--bloco-texto': c.texto } as React.CSSProperties) : {} }
   const [arr, setArr] = useState<{ id: string; alvo?: string; depois?: boolean; col?: Col; zona?: number; barra?: boolean; cima?: boolean } | null>(null)
   const ocultos = new Set(cfg.ocultos ?? [])
   // perfil de secretaria não vê blocos de outras secretarias, mesmo que tenham sido adicionados antes
@@ -270,8 +283,8 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
           {colunas[c].filter(mostra).map((id) => {
             const p = porId.get(id)!; const k = pos++
             return (
-              <div key={id} className={'peca' + (arr?.id === id ? ' pega' : '') + (arr?.alvo === id && arr.id !== id ? (arr.depois ? ' alvo-baixo' : ' alvo') : '') + (alturaDe(id) ? ' com-altura' : '')} data-peca={id}
-                style={alturaDe(id) ? { height: alturaDe(id) } : undefined}
+              <div key={id} className={'peca' + (arr?.id === id ? ' pega' : '') + (arr?.alvo === id && arr.id !== id ? (arr.depois ? ' alvo-baixo' : ' alvo') : '') + (alturaDe(id) ? ' com-altura' : '') + (cfg.cores?.[id] ? ' com-cor' : '')} data-peca={id}
+                style={{ ...(alturaDe(id) ? { height: alturaDe(id) } : {}), ...corEstilo(id) }}
                 {...maos(id)}
                 onClick={(e) => { if (editando) return; const h = (e.target as HTMLElement).closest('h2'); if (h && !(e.target as HTMLElement).closest('button,a,[role=button]')) maximizar(id) }}>
                 {editando ? (
@@ -282,7 +295,14 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
                     <button aria-label="Descer" disabled={k === quantos - 1} onClick={() => passo(id, 1)}><Ic d="M12 5v14M6 13l6 6 6-6" /></button>
                     {!p.fixa && <button className="peca-tira" aria-label={'Tirar ' + p.titulo} onClick={() => void tirar(p)}><Ic d="M6 6l12 12M18 6L6 18" /></button>}
                   </div>
-                ) : <button className="peca-max-b" aria-label={'Maximizar ' + p.titulo} title="Maximizar" onClick={(e) => { e.stopPropagation(); maximizar(id) }}><Ic d={MAX} /></button>}
+                ) : <>
+                  <button className="peca-max-b" aria-label={'Maximizar ' + p.titulo} title="Maximizar" onClick={(e) => { e.stopPropagation(); maximizar(id) }}><Ic d={MAX} /></button>
+                  {!travado && <button className="peca-cor-b" aria-label={'Mudar a cor de ' + p.titulo} title="Mudar a cor" style={cfg.cores?.[id] ? { background: CORES_BLOCO.find((c) => c.id === cfg.cores![id])?.fundo } : undefined} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); setCorDe(corDe === id ? '' : id) }} />}
+                  {corDe === id && <div className="peca-cores" role="menu" aria-label="Cor do bloco" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
+                    {CORES_BLOCO.map((c) => <button key={c.id} role="menuitemradio" aria-checked={cfg.cores?.[id] === c.id} aria-label={c.nome} title={c.nome} style={{ background: c.fundo }} className={cfg.cores?.[id] === c.id ? 'on' : ''} onClick={() => { mudarPainel((x) => ({ ...x, cores: { ...(x.cores ?? {}), [id]: c.id } })); setCorDe('') }} />)}
+                    <button className="peca-cores-tira" onClick={() => { mudarPainel((x) => { const k = { ...(x.cores ?? {}) }; delete k[id]; return { ...x, cores: k } }); setCorDe('') }}>Padrão</button>
+                  </div>}
+                </>}
                 
                   <div className="peca-corpo">{p.no}</div>
                   {!travado && <div className="peca-redim" role="separator" aria-orientation="horizontal" aria-label={'Mudar altura de ' + p.titulo} title="Puxe para mudar a altura · toque duas vezes para voltar ao normal"
