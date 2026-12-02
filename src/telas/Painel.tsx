@@ -7,6 +7,7 @@ import { Barra, CartaoItem, Titulo, useAcao } from '../ui'
 import { InspecaoResumo } from './InspecaoResumo'
 import { PedidosExternos } from './PedidosExternos'
 import { TimeOperacao } from './TimeOperacao'
+import { RankingDiretorias } from './RankingDiretorias'
 import { AgoraEAgenda, destaquesDoTopo, estiloDoModelo, MeusBlocos, PosItem, TopoPainel } from './PainelEstilo'
 import { onValue, set } from 'firebase/database'
 import { no } from '../lib/firebase'
@@ -236,6 +237,7 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
         {ativas.map((r) => <button key={r.id} className={'item reuniao-mini ' + cartao(r)} onClick={() => ir('#reuniao/' + r.id)}><strong>{r.assunto}</strong><small>{quando(r.quando)} · {r.criador_nome}</small></button>)}
       </section>
     )}
+    {(eu.tipo === 'secretario' || eu.tipo === 'gabinete') && <RankingDiretorias itens={itens} membros={membros} />}
     {obras.length > 0 && (
       <section className={'bloco' + (estilo ? ' so-desktop-bloco' : '')}>
         <h2>🏗️ Obras em destaque</h2>
