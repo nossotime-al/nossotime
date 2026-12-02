@@ -165,7 +165,7 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true, t
   const fxDe = (slot: string): Fixado | undefined => { const id = cfgP.sala?.[slot]; const f = id ? cfgP.fixados?.[id] : undefined; return f && (todas || !f.org || f.org === ORG) ? f : undefined }
   const detAberto = useRef(false)
   detAberto.current = Boolean(det)
-  useEffect(() => { const t = setInterval(() => setAgora(Date.now()), 30000); return () => clearInterval(t) }, [])
+  useEffect(() => { const t = setInterval(() => setAgora(Date.now()), 10000); return () => clearInterval(t) }, [])
   useEffect(() => { if (gabinete) return escutarSecretarias(setSecs) }, [gabinete])
   const prefeitura = gabinete && secs.length > 1
   const orgs = prefeitura ? secs.map((s) => s.org) : [ORG]
