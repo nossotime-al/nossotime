@@ -211,6 +211,21 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
       </div>
     </section>
   )
+  // anel de ritmo do Cockpit: % no prazo, com atrasados em vermelho
+  const totalAb = atrasados.length + andamento.length
+  const fatiaAtr = totalAb ? (atrasados.length / totalAb) * 100 : 0
+  const anel = (
+    <section className="ck-ritmo-card" aria-label="Ritmo de hoje">
+      <div className="ck-ritmo-anel" style={{ background: `conic-gradient(#4FB3F2 0 ${n.pct}%, #ff5a5a ${n.pct}% ${Math.min(100, n.pct + fatiaAtr)}%, rgba(127,140,160,.18) 0)` }}>
+        <div><b>{n.pct}%</b><small>no prazo</small></div>
+      </div>
+      <ul>
+        <li><b className="verm">{atrasados.length}</b> atrasado{atrasados.length === 1 ? '' : 's'}</li>
+        <li><b className="azul">{andamento.length}</b> em andamento</li>
+        <li><b className="verde">{entregas7}</b> entregue{entregas7 === 1 ? '' : 's'} na semana</li>
+      </ul>
+    </section>
+  )
   const kpis = (premium || !estilo) && <div className="kpis">
     <button className="kpi vermelho" onClick={() => ir('#caixa/atrasados')}><span>Atrasados</span><b>{atrasados.length}</b></button>
     <button className="kpi azul" onClick={() => ir('#caixa/abertos')}><span>Em andamento</span><b>{andamento.length}</b></button>
@@ -295,7 +310,7 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
   if (premium) return (
     <Arrastavel chave="premium"><div className="premium">
       <ReuniaoAgora eu={eu} reunioes={reunioes} ir={ir} />
-      {topo}{resumoDia}{kpis}{relatorio}
+      {topo}{resumoDia}{anel}{kpis}{relatorio}
       {pendentes.map((r) => <CartaoReuniao key={r.id} r={r} eu={eu} ir={ir} />)}
       <MeusBlocos eu={eu} />
       <div className="colunas"><div>{veTudo && <Radar eu={eu} itens={itensChefe} ir={ir} />}{operacao}{lista}{equipe}</div><div>{lado}</div></div>

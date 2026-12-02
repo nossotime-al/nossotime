@@ -785,3 +785,18 @@ button:active, a.btn:active, [role="button"]:active, .pe-clic:active, .ck-clic:a
   .ck-resumo-barra p { font-size:14px; flex:1 1 calc(100% - 34px) }
   .ck-resumo-barra button { width:100% }
 }
+
+/* Cockpit: anel de ritmo */
+.ck-ritmo-card { display:flex; align-items:center; gap:18px; border-radius:22px; padding:16px 18px; margin:0 0 14px; background:var(--cartao); border:1px solid var(--linha); box-shadow:var(--sombra) }
+.ck-ritmo-anel { flex:none; width:112px; height:112px; border-radius:50%; display:grid; place-items:center }
+.ck-ritmo-anel > div { width:88px; height:88px; border-radius:50%; background:var(--cartao-solido, var(--fundo, #0b2045)); display:flex; flex-direction:column; align-items:center; justify-content:center }
+.ck-ritmo-anel b { font:800 26px/1 Outfit,Inter,sans-serif }
+.ck-ritmo-anel small { font-size:11px; opacity:.7; margin-top:2px }
+.ck-ritmo-card ul { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; font-size:14px }
+.ck-ritmo-card li b { font:800 20px Outfit,Inter,sans-serif; margin-right:4px }
+.ck-ritmo-card .verm { color:#ff7b7b } .ck-ritmo-card .azul { color:#4FB3F2 } .ck-ritmo-card .verde { color:#4fe3a1 }
+@media (max-width:560px) {
+  .ck-ritmo-card { gap:14px; padding:14px }
+  .ck-ritmo-anel { width:96px; height:96px } .ck-ritmo-anel > div { width:74px; height:74px } .ck-ritmo-anel b { font-size:22px }
+  .ck-ritmo-card ul { font-size:13px } .ck-ritmo-card li b { font-size:18px }
+}
