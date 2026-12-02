@@ -1,3 +1,4 @@
+import { rolarNoArraste } from '../lib/rolarArraste'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { mudarPainel, useMeuPainel } from '../lib/meuPainel'
 
@@ -83,8 +84,13 @@ export function Arrastavel({ chave, children, className }: { chave: string; chil
     const c = caixaDe(raiz.current); if (!c) return
     pega.classList.add('arr-pega')
     let alvo: HTMLElement | null = null
+    const rola = rolarNoArraste()
+    // no dedo: enquanto arrasta, o navegador não pode rolar a página por conta própria (senão cancela o arraste)
+    const travaToque = (e: TouchEvent) => e.preventDefault()
+    addEventListener('touchmove', travaToque, { passive: false })
     const mexe = (e: PointerEvent) => {
       e.preventDefault()
+      rola.mexeu(e.clientY)
       const a = filhoDireto(c, document.elementFromPoint(e.clientX, e.clientY))
       if (alvo && alvo !== a) alvo.classList.remove('arr-alvo')
       alvo = a && a !== pega ? a : null
@@ -107,7 +113,7 @@ export function Arrastavel({ chave, children, className }: { chave: string; chil
     }
     addEventListener('pointermove', mexe, { passive: false }); addEventListener('pointerup', solta); addEventListener('pointercancel', solta)
     if (ultimo.current.solto) solta()
-    return () => { removeEventListener('pointermove', mexe); removeEventListener('pointerup', solta); removeEventListener('pointercancel', solta) }
+    return () => { rola.parar(); removeEventListener('touchmove', travaToque); removeEventListener('pointermove', mexe); removeEventListener('pointerup', solta); removeEventListener('pointercancel', solta) }
   }, [pega, chave])
 
   return (
