@@ -28,7 +28,7 @@ export function Arrastavel({ chave, children, className }: { chave: string; chil
   const cfg = useMeuPainel()
   const ordem = cfg.ordens?.[chave]
   const [pega, setPega] = useState<HTMLElement | null>(null)
-  const press = useRef<{ t: number; x: number; y: number } | null>(null)
+  const press = useRef<{ t: number; x: number; y: number; el: HTMLElement } | null>(null)
   const arrastou = useRef(false)
 
   // aplica a ordem guardada (e de novo quando o conteúdo muda)
@@ -61,9 +61,14 @@ export function Arrastavel({ chave, children, className }: { chave: string; chil
       press.current = null; arrastou.current = true; setPega(el)
       try { navigator.vibrate?.(30) } catch { /* sem vibração */ }
     }, 400)
-    press.current = { t, x: e.clientX, y: e.clientY }
+    press.current = { t, x: e.clientX, y: e.clientY, el }
   }
-  const mover = (e: React.PointerEvent) => { const p = press.current; if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 12) soltarPress() }
+  // mouse: clicar e puxar já arrasta (sem esperar); dedo: segura ~0,4 s (puxar antes é rolar a tela)
+  const mover = (e: React.PointerEvent) => {
+    const p = press.current; if (!p || Math.hypot(e.clientX - p.x, e.clientY - p.y) <= 8) return
+    soltarPress()
+    if (e.pointerType === 'mouse') { arrastou.current = true; setPega(p.el) }
+  }
 
   useLayoutEffect(() => {
     if (!pega) return
@@ -97,7 +102,8 @@ export function Arrastavel({ chave, children, className }: { chave: string; chil
     <div ref={raiz} className={'arr' + (pega ? ' arr-on' : '') + (className ? ' ' + className : '')}
       onPointerDown={baixar} onPointerMove={mover} onPointerUp={soltarPress} onPointerCancel={soltarPress}
       onClickCapture={(e) => { if (arrastou.current) { arrastou.current = false; e.preventDefault(); e.stopPropagation() } }}
-      onContextMenu={(e) => { if (press.current || pega) e.preventDefault() }}>
+      onContextMenu={(e) => { if (press.current || pega) e.preventDefault() }}
+      onDragStart={(e) => e.preventDefault()}>
       {children}
     </div>
   )

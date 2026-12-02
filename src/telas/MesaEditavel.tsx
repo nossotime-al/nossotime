@@ -148,7 +148,8 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
                   const t = window.setTimeout(() => { arrastouRef.current = true; pressRef.current = null; setArr({ id }); try { navigator.vibrate?.(30) } catch { /* sem vibração */ } }, 400)
                   pressRef.current = { id, x: e.clientX, y: e.clientY, t }
                 }}
-                onPointerMove={(e) => { const pr = pressRef.current; if (pr && Math.hypot(e.clientX - pr.x, e.clientY - pr.y) > 12) soltarPress() }}
+                onPointerMove={(e) => { const pr = pressRef.current; if (pr && Math.hypot(e.clientX - pr.x, e.clientY - pr.y) > 8) { soltarPress(); if (e.pointerType === 'mouse') { arrastouRef.current = true; setArr({ id }) } } }}
+                onDragStart={(e) => e.preventDefault()}
                 onPointerUp={soltarPress} onPointerCancel={soltarPress}
                 onClickCapture={(e) => { if (arrastouRef.current) { arrastouRef.current = false; e.preventDefault(); e.stopPropagation() } }}
                 onContextMenu={(e) => { if (pressRef.current || arr) e.preventDefault() }}
