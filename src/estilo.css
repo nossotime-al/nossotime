@@ -759,3 +759,4 @@ button:active, a.btn:active, [role="button"]:active, .pe-clic:active, .ck-clic:a
   .mesa-lista { flex:none } .mesa-rola { flex:none; max-height:60vh }
 }
 .peca.alvo-baixo { box-shadow:0 4px 0 0 var(--ouro) }
+.resumo-dia{margin:0 0 12px;font-size:15px;opacity:.85}.resumo-dia b{color:#4FB3F2}
