@@ -917,3 +917,7 @@ body.arrastando-bloco .topo-slot { outline:2px dashed var(--ouro); outline-offse
   .peca-corpo :is(small, .suave) { font-size:11.5px }
   .peca-corpo :is(button, .btn) { padding-left:10px; padding-right:10px }
 }
+/* bolinha de cor sempre visível e por cima do conteúdo de qualquer bloco (02/12) */
+.peca > .peca-cor-b { z-index:8; opacity:.9 }
+.peca > .peca-max-b { z-index:8 }
+:root[data-modelo="5"] .peca:not(.com-cor) > .peca-cor-b, :root[data-modelo="6"] .peca:not(.com-cor) > .peca-cor-b { background:rgba(255,255,255,.85) !important; border:2px solid rgba(15,34,54,.45) !important }
