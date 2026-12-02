@@ -1,3 +1,4 @@
+import { PosItem } from './PainelEstilo'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ORG } from '../lib/firebase'
 import { mudarPainel, semRepetidos, useMeuPainel, voltarPadrao, type Fixado } from '../lib/meuPainel'
@@ -150,7 +151,9 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
                     {!p.fixa && <button className="peca-tira" aria-label={'Tirar ' + p.titulo} onClick={() => void tirar(p)}><Ic d="M6 6l12 12M18 6L6 18" /></button>}
                   </div>
                 ) : <button className="peca-max-b" aria-label={'Maximizar ' + p.titulo} title="Maximizar" onClick={(e) => { e.stopPropagation(); maximizar(id) }}><Ic d={MAX} /></button>}
-                <div className="peca-corpo">{p.no}</div>
+                <PosItem id={id} pos={cfg.pos?.[id]} editando={editando} salvar={(x, y) => mudarPainel((c) => ({ ...c, pos: { ...(c.pos ?? {}), [id]: { x, y } } }))}>
+                  <div className="peca-corpo">{p.no}</div>
+                </PosItem>
               </div>
             )
           })}
