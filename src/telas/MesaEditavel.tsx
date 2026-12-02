@@ -1,3 +1,4 @@
+import { rolarNoArraste } from '../lib/rolarArraste'
 import { createPortal } from 'react-dom'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ORG } from '../lib/firebase'
@@ -118,7 +119,11 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
       }
       return { alvo, col: (c?.dataset.col as Col | undefined), zona: Number(el?.closest<HTMLElement>('[data-zona]')?.dataset.zona) || undefined, barra: Boolean(el?.closest('[data-lateral-slot]')) }
     }
-    const mexe = (e: PointerEvent) => { e.preventDefault(); const a = alvoEm(e.clientX, e.clientY); setArr((v) => (v ? { ...v, ...a } : v)) }
+    const rola = rolarNoArraste()
+    // no dedo: enquanto arrasta, o navegador não pode rolar a página por conta própria (senão cancela o arraste)
+    const travaToque = (e: TouchEvent) => e.preventDefault()
+    addEventListener('touchmove', travaToque, { passive: false })
+    const mexe = (e: PointerEvent) => { e.preventDefault(); rola.mexeu(e.clientY); const a = alvoEm(e.clientX, e.clientY); setArr((v) => (v ? { ...v, ...a } : v)) }
     const solta = (e?: PointerEvent) => {
       const u = ultimo.current
       const x = e?.clientX ?? u.x, y = e?.clientY ?? u.y
@@ -131,8 +136,8 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
     }
     addEventListener('pointermove', mexe, { passive: false }); addEventListener('pointerup', solta); addEventListener('pointercancel', solta)
     // soltou antes de a tela ligar o arraste (mouse rápido): termina já, no ponto em que soltou
-    if (ultimo.current.solto) { solta(); return () => { removeEventListener('pointermove', mexe); removeEventListener('pointerup', solta); removeEventListener('pointercancel', solta) } }
-    return () => { removeEventListener('pointermove', mexe); removeEventListener('pointerup', solta); removeEventListener('pointercancel', solta) }
+    if (ultimo.current.solto) { rola.parar(); removeEventListener('touchmove', travaToque); solta(); return () => { removeEventListener('pointermove', mexe); removeEventListener('pointerup', solta); removeEventListener('pointercancel', solta) } }
+    return () => { rola.parar(); removeEventListener('touchmove', travaToque); removeEventListener('pointermove', mexe); removeEventListener('pointerup', solta); removeEventListener('pointercancel', solta) }
   }, [arr?.id])
 
   const barra = (
