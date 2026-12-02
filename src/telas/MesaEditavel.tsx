@@ -15,7 +15,7 @@ import { pedirSenha } from './PedirSenha'
  * Tocar no título de qualquer bloco também maximiza.
  */
 export type Col = 'resumo' | 'meio' | 'lado'
-export type Peca = { id: string; titulo: string; col: Col; no: ReactNode; fixa?: boolean }
+export type Peca = { id: string; titulo: string; col: Col; no: ReactNode; fixa?: boolean; /** bloco novo entra no topo da coluna */ primeiro?: boolean }
 const COLS: Col[] = ['resumo', 'meio', 'lado']
 
 function Ic({ d }: { d: string }) {
@@ -58,7 +58,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
   const colunas: Record<Col, string[]> = { resumo: [], meio: [], lado: [] }
   const usados = new Set<string>()
   for (const c of COLS) for (const id of cfg.ordem?.[c] ?? []) if (porId.has(id) && !usados.has(id)) { colunas[c].push(id); usados.add(id) }
-  for (const p of todasPecas) if (!usados.has(p.id)) { if (p.fx) colunas[p.col].unshift(p.id); else colunas[p.col].push(p.id); usados.add(p.id) }
+  for (const p of todasPecas) if (!usados.has(p.id)) { if (p.fx || p.primeiro) colunas[p.col].unshift(p.id); else colunas[p.col].push(p.id); usados.add(p.id) }
   const salvarOrdem = (c: Record<Col, string[]>) => mudarPainel((x) => ({ ...x, ordem: c }))
   const mover = (id: string, col: Col, antesDe?: string, depois = false) => {
     const c: Record<Col, string[]> = { resumo: colunas.resumo.filter((x) => x !== id), meio: colunas.meio.filter((x) => x !== id), lado: colunas.lado.filter((x) => x !== id) }
@@ -168,6 +168,23 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
 
   // um bloco maximizado: só ele na tela
   const max = cfg.max && porId.get(cfg.max)
+  // altura de cada bloco: puxar a borda de baixo (02/12, pedido do dono: o bloco se adapta ao tamanho que eu puxar)
+  const [alturaViva, setAlturaViva] = useState<{ id: string; h: number } | null>(null)
+  const alturaDe = (id: string) => (alturaViva?.id === id ? alturaViva.h : cfg.alturas?.[id])
+  const salvarAltura = (id: string, h: number | undefined) => mudarPainel((x) => { const a = { ...(x.alturas ?? {}) }; if (h) a[id] = h; else delete a[id]; return { ...x, alturas: a } })
+  const redimensionar = (e: React.PointerEvent, id: string) => {
+    e.stopPropagation(); e.preventDefault()
+    const peca = (e.currentTarget as HTMLElement).closest<HTMLElement>('[data-peca]'); if (!peca) return
+    const y0 = e.clientY, h0 = peca.getBoundingClientRect().height
+    let h = h0
+    const m = (ev: PointerEvent) => { ev.preventDefault(); h = Math.max(72, Math.round(h0 + ev.clientY - y0)); setAlturaViva({ id, h }) }
+    const trava = (ev: TouchEvent) => ev.preventDefault()
+    const f = () => {
+      removeEventListener('pointermove', m); removeEventListener('pointerup', f); removeEventListener('pointercancel', f); removeEventListener('touchmove', trava)
+      setAlturaViva(null); if (Math.abs(h - h0) > 4) salvarAltura(id, h)
+    }
+    addEventListener('pointermove', m, { passive: false }); addEventListener('pointerup', f); addEventListener('pointercancel', f); addEventListener('touchmove', trava, { passive: false })
+  }
   // ganchos antes do "if (max) return": com um bloco maximizado o React quebrava (erro #300)
   useEffect(() => { document.body.classList.toggle('arrastando-bloco', Boolean(arr)); return () => document.body.classList.remove('arrastando-bloco') }, [arr])
   const [slot, setSlot] = useState<HTMLElement | null>(null)
@@ -220,7 +237,8 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
           {colunas[c].filter(mostra).map((id) => {
             const p = porId.get(id)!; const k = pos++
             return (
-              <div key={id} className={'peca' + (arr?.id === id ? ' pega' : '') + (arr?.alvo === id && arr.id !== id ? (arr.depois ? ' alvo-baixo' : ' alvo') : '')} data-peca={id}
+              <div key={id} className={'peca' + (arr?.id === id ? ' pega' : '') + (arr?.alvo === id && arr.id !== id ? (arr.depois ? ' alvo-baixo' : ' alvo') : '') + (alturaDe(id) ? ' com-altura' : '')} data-peca={id}
+                style={alturaDe(id) ? { height: alturaDe(id) } : undefined}
                 {...maos(id)}
                 onClick={(e) => { if (editando) return; const h = (e.target as HTMLElement).closest('h2'); if (h && !(e.target as HTMLElement).closest('button,a,[role=button]')) maximizar(id) }}>
                 {editando ? (
@@ -234,6 +252,8 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
                 ) : <button className="peca-max-b" aria-label={'Maximizar ' + p.titulo} title="Maximizar" onClick={(e) => { e.stopPropagation(); maximizar(id) }}><Ic d={MAX} /></button>}
                 
                   <div className="peca-corpo">{p.no}</div>
+                  <div className="peca-redim" role="separator" aria-orientation="horizontal" aria-label={'Mudar altura de ' + p.titulo} title="Puxe para mudar a altura · toque duas vezes para voltar ao normal"
+                    onPointerDown={(e) => redimensionar(e, id)} onDoubleClick={(e) => { e.stopPropagation(); salvarAltura(id, undefined) }} />
               </div>
             )
           })}

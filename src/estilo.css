@@ -800,3 +800,40 @@ button:active, a.btn:active, [role="button"]:active, .pe-clic:active, .ck-clic:a
   .ck-ritmo-anel { width:96px; height:96px } .ck-ritmo-anel > div { width:74px; height:74px } .ck-ritmo-anel b { font-size:22px }
   .ck-ritmo-card ul { font-size:13px } .ck-ritmo-card li b { font-size:18px }
 }
+
+/* Blocos com altura escolhida (02/12): puxar a borda de baixo; o conteúdo se adapta */
+.peca { position:relative }
+.peca.com-altura { display:flex; flex-direction:column; overflow:hidden }
+.peca.com-altura > .peca-corpo { flex:1; min-height:0; overflow:auto; container:bloco / size }
+.peca.com-altura > .peca-corpo > * { margin-bottom:0 }
+.peca-redim { position:absolute; left:0; right:0; bottom:-4px; height:14px; cursor:ns-resize; touch-action:none; z-index:3 }
+.peca-redim:after { content:""; position:absolute; left:50%; bottom:5px; width:42px; height:4px; margin-left:-21px; border-radius:4px; background:var(--suave); opacity:0; transition:opacity .15s }
+.peca:hover > .peca-redim:after, .peca.com-altura > .peca-redim:after, .peca-redim:active:after { opacity:.55 }
+@media (pointer:coarse) { .peca-redim { height:22px; bottom:-8px } .peca-redim:after { opacity:.35 } }
+
+/* Alerta de reunião: cabe em qualquer largura e altura */
+.reuniao-agora, .peca .reuniao-agora, .pe-pos:has(> .reuniao-agora) .reuniao-agora { grid-template-columns:repeat(auto-fit, minmax(min(420px, 100%), 1fr)) }
+.mesa > .reuniao-agora .reuniao-agora { grid-template-columns:repeat(auto-fit, minmax(min(420px, 100%), 1fr)) }
+.reuniao-agora { container:aviso / inline-size }
+.ra-corpo { flex:1 1 180px; min-width:0 }
+.ra-corpo b, .ra-corpo small { overflow-wrap:anywhere }
+.peca .reuniao-agora .btn, .peca .reuniao-agora button { white-space:normal }
+@container aviso (max-width:380px) {
+  .ra-cartao { padding:10px; gap:8px }
+  .ra-selo { font-size:10px }
+  .ra-corpo b { font-size:15px }
+  .ra-corpo small { font-size:11.5px }
+  .ra-acoes { width:100% } .ra-acoes > * { flex:1; padding:6px 10px !important; min-height:40px }
+}
+@container aviso (max-width:240px) {
+  .ra-corpo small, .ra-selo { display:none }
+  .ra-acoes .quieto { display:none }
+}
+@container bloco (max-height:150px) {
+  .ra-corpo small { display:none }
+  .ra-cartao { padding:8px 10px }
+  .ra-acoes > * { min-height:36px !important; padding:4px 10px !important }
+}
+@container bloco (max-height:95px) {
+  .ra-acoes, .ra-selo, .ra-contador { display:none }
+}
