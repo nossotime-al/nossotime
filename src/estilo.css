@@ -837,3 +837,13 @@ button:active, a.btn:active, [role="button"]:active, .pe-clic:active, .ck-clic:a
 @container bloco (max-height:95px) {
   .ra-acoes, .ra-selo, .ra-contador { display:none }
 }
+
+/* Lixeira do painel (02/12) */
+.org-lixo { white-space:nowrap }
+.lixo-fundo { position:fixed; inset:0; z-index:80; background:rgba(2,6,16,.55); display:flex; align-items:flex-end; justify-content:center; padding:12px }
+.lixo-caixa { width:min(480px,100%); max-height:80vh; overflow:auto; background:var(--cartao-solido, var(--fundo)); color:var(--texto); border:1px solid var(--linha); border-radius:20px; padding:16px; display:flex; flex-direction:column; gap:8px; box-shadow:0 24px 60px rgba(0,0,0,.4) }
+:root[data-modelo="4"] .lixo-caixa { background:#0b1d3d }
+.lixo-t { display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:17px }
+.lixo-t button { width:44px; height:44px; border-radius:12px }
+.lixo-dica, .lixo-vazio { margin:0; color:var(--suave); font-size:14px }
+@media (min-width:700px) { .lixo-fundo { align-items:center } }
