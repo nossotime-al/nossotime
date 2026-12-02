@@ -750,3 +750,11 @@ button:active, a.btn:active, [role="button"]:active, .pe-clic:active, .ck-clic:a
 /* página vazia: colunas continuam com altura para receber blocos, aviso no meio */
 .mesa-col { min-height:120px }
 .pagina-vazia { text-align:center; padding:40px 12px; border:2px dashed var(--linha); border-radius:var(--raio); opacity:.8 }
+/* colunas sem rolagem própria (pedido do dono, 01/12): cada coluna mostra os blocos inteiros e quem rola é a página */
+@media (min-width:900px) {
+  .mesa:not(.mesa-maximizada) { height:auto !important; grid-template-rows:auto auto !important; align-items:start !important }
+  .mesa-col, .organizando .mesa-col { overflow:visible !important; min-height:160px; padding-right:0 }
+  .mesa-meio { overflow:visible !important }
+  .mesa-meio > .peca { flex:none !important } .mesa-meio > .peca > .peca-corpo { flex:none !important; overflow:visible !important }
+  .mesa-lista { flex:none } .mesa-rola { flex:none; max-height:60vh }
+}
