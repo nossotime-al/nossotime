@@ -43,7 +43,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
   const [editando, setEditando] = useState(false)
   const [add, setAdd] = useState(false)
   const [lixo, setLixo] = useState(false)
-  const [arr, setArr] = useState<{ id: string; alvo?: string; depois?: boolean; col?: Col; zona?: number; barra?: boolean } | null>(null)
+  const [arr, setArr] = useState<{ id: string; alvo?: string; depois?: boolean; col?: Col; zona?: number; barra?: boolean; cima?: boolean } | null>(null)
   const ocultos = new Set(cfg.ocultos ?? [])
   // perfil de secretaria não vê blocos de outras secretarias, mesmo que tenham sido adicionados antes
   const fixados = semRepetidos(cfg.fixados).filter((f) => todas || !f.org || f.org === ORG).sort((a, b) => b.em - a.em)
@@ -58,7 +58,8 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
   const paginaDe = (id: string) => cfg.paginas?.[id] ?? (p2.has(id) ? 2 : 1)
   const fora = (id: string) => !normal && paginaDe(id) !== pagina
   const lat = new Set(normal ? [] : cfg.lateral ?? [])
-  const mostra = (id: string) => !ocultos.has(id) && !fora(id) && !lat.has(id)
+  const noTopo = new Set(normal ? [] : cfg.topo ?? [])
+  const mostra = (id: string) => !ocultos.has(id) && !fora(id) && !lat.has(id) && !noTopo.has(id)
   const levarPara = (id: string, n: number) => mudarPainel((x) => ({ ...x, pagina2: (x.pagina2 ?? []).filter((y) => y !== id), paginas: { ...(x.paginas ?? {}), [id]: n } }))
   // monta as colunas: a ordem guardada primeiro; o que é novo entra no lugar padrão
   const colunas: Record<Col, string[]> = { resumo: [], meio: [], lado: [] }
@@ -129,7 +130,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
         alvo = melhor?.dataset.peca
         if (melhor) { const r = melhor.getBoundingClientRect(); depois = y > r.top + r.height / 2 }
       }
-      return { alvo, depois, col: (c?.dataset.col as Col | undefined), zona: Number(el?.closest<HTMLElement>('[data-zona]')?.dataset.zona) || undefined, barra: Boolean(el?.closest('[data-lateral-slot]')) }
+      return { alvo, depois, col: (c?.dataset.col as Col | undefined), zona: Number(el?.closest<HTMLElement>('[data-zona]')?.dataset.zona) || undefined, barra: Boolean(el?.closest('[data-lateral-slot]')), cima: Boolean(el?.closest('[data-topo-slot]')) }
     }
     const rola = rolarNoArraste()
     // no dedo: enquanto arrasta, o navegador não pode rolar a página por conta própria (senão cancela o arraste)
@@ -140,7 +141,10 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
       const u = ultimo.current
       const x = e?.clientX ?? u.x, y = e?.clientY ?? u.y
       const a = arrRef.current ? { ...arrRef.current, ...alvoEm(x, y) } : null; setArr(null)
-      if (a?.barra) { mudarPainel((x) => ({ ...x, lateral: [...(x.lateral ?? []).filter((y) => y !== a.id), a.id] })); return }
+      // barra de cima: o bloco fica pequeno lá e aparece nas 3 páginas
+      if (a?.cima) { mudarPainel((x) => ({ ...x, lateral: (x.lateral ?? []).filter((y) => y !== a.id), topo: [...(x.topo ?? []).filter((y) => y !== a.id), a.id] })); return }
+      if (a?.barra) { mudarPainel((x) => ({ ...x, topo: (x.topo ?? []).filter((y) => y !== a.id), lateral: [...(x.lateral ?? []).filter((y) => y !== a.id), a.id] })); return }
+      if (a && noTopo.has(a.id) && !a.zona) mudarPainel((x) => ({ ...x, topo: (x.topo ?? []).filter((y) => y !== a.id), paginas: { ...(x.paginas ?? {}), [a.id]: pagina } }))
       if (a && lat.has(a.id) && !a.zona) mudarPainel((x) => ({ ...x, lateral: (x.lateral ?? []).filter((y) => y !== a.id), paginas: { ...(x.paginas ?? {}), [a.id]: pagina } }))
       if (a?.zona) { levarPara(a.id, pagina + a.zona); return }
       if (!a || !a.col || a.alvo === a.id) return
@@ -166,8 +170,13 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
       </div>
     </div>
   )
+  const naCima = (normal ? [] : cfg.topo ?? []).filter((id) => porId.has(id) && !ocultos.has(id))
   const barra = (
     <div className={'org-barra' + (editando ? ' on' : '')}>
+        <div className={'topo-slot' + (naCima.length ? ' com' : '') + (arr?.cima ? ' alvo' : '')} data-topo-slot aria-label="Barra de cima: solte um bloco aqui">
+          {naCima.map((id) => <div key={id} className={'peca topo-peca' + (arr?.id === id ? ' pega' : '')} data-peca={id} {...maos(id)}><div className="peca-corpo">{porId.get(id)!.no}</div></div>)}
+          {!naCima.length && arr && <span className="topo-dica">Solte aqui para fixar na barra de cima</span>}
+        </div>
         {!normal && <nav className="livro-nav" aria-label="Páginas do painel">
           <button className="livro-seta" disabled={pagina <= 1} onClick={() => irPagina(pagina - 1)} aria-label="Página anterior">‹</button>
           {Array.from({ length: PAGINAS }, (_, k) => <button key={k} className={'livro-ponto' + (k + 1 === pagina ? ' on' : '')} aria-label={'Página ' + (k + 1)} aria-current={k + 1 === pagina ? 'page' : undefined} onClick={() => irPagina(k + 1)} />)}
