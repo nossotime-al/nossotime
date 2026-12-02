@@ -204,15 +204,13 @@ export function MeusBlocos({ eu }: { eu: Membro }) {
   const [grande, setGrande] = useState('')
   const [novo, setNovo] = useState(false)
   const [editando, setEditando] = useState(false)
-  const [tela, setTela] = useState(0)
+  const [tela] = useState(0)
   const [posicoes, setPosicoes] = useState<Record<string, { x: number; y: number }>>({})
   useEffect(() => onValue(no('config', 'posicoes'), (x) => setPosicoes((x.val() ?? {}) as Record<string, { x: number; y: number }>), () => setPosicoes({})), [])
   const [total, setTotal] = useState(1)
   useEffect(() => onValue(no('config', 'telas_total'), (x) => setTotal(Math.max(1, Number(x.val()) || 1)), () => setTotal(1)), [])
-  const visiveis = bs.filter((b) => (b.pagina ?? 0) === tela)
-  const novaTela = () => { const n = total + 1; void update(no('config'), { telas_total: n }).catch(() => undefined); setTotal(n); setTela(n - 1) }
+  const visiveis = bs
   const replicar = (b: Bloco) => { const { id: _i, ...resto } = b; void push(no('config', 'blocos'), { ...resto, titulo: b.titulo + ' (cópia)', pagina: Math.min(tela + 1, total), criado_em: Date.now() }).catch(() => undefined) }
-  const moverPara = (b: Bloco, p: number) => { void update(no('config', 'blocos', b.id), { pagina: p }).catch(() => undefined) }
   const mover = (i: number, d: -1 | 1) => {
     const j = i + d; if (j < 0 || j >= visiveis.length) return
     const l = [...visiveis]; [l[i], l[j]] = [l[j], l[i]]
@@ -222,7 +220,7 @@ export function MeusBlocos({ eu }: { eu: Membro }) {
   const podeCartao = eu.adm || eu.dono || ehChefe(eu.tipo)
   if (!bs.length && total <= 1 && !podeCartao) return null
   const corpo = (b: Bloco, i: number) => {
-          if (editando) return <div key={b.id} className="pe-edita" draggable onDragStart={(e) => e.dataTransfer.setData('text/plain', String(i))} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const de = Number(e.dataTransfer.getData('text/plain')); if (!Number.isNaN(de) && de !== i) { const l = [...visiveis]; const [x] = l.splice(de, 1); l.splice(i, 0, x); void update(no('config', 'blocos'), Object.fromEntries(l.map((q, k) => [q.id, { ...q, ordem: k }])) as Record<string, unknown>).catch(() => undefined) } }}><span className="pe-alca" aria-hidden>⠿</span><input defaultValue={b.titulo} maxLength={80} onBlur={(e) => renomear(b, e.target.value)} aria-label="Nome do complemento" /><button className="mini quieto" onClick={() => mover(i, -1)} aria-label="Subir">▲</button><button className="mini quieto" onClick={() => mover(i, 1)} aria-label="Descer">▼</button><button className="mini quieto" onClick={() => replicar(b)}>Replicar</button><select value={tela} onChange={(e) => moverPara(b, Number(e.target.value))} aria-label="Mover para tela">{Array.from({ length: total }, (_, k) => <option key={k} value={k}>Tela {k + 1}</option>)}</select></div>
+          if (editando) return <div key={b.id} className="pe-edita" draggable onDragStart={(e) => e.dataTransfer.setData('text/plain', String(i))} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const de = Number(e.dataTransfer.getData('text/plain')); if (!Number.isNaN(de) && de !== i) { const l = [...visiveis]; const [x] = l.splice(de, 1); l.splice(i, 0, x); void update(no('config', 'blocos'), Object.fromEntries(l.map((q, k) => [q.id, { ...q, ordem: k }])) as Record<string, unknown>).catch(() => undefined) } }}><span className="pe-alca" aria-hidden>⠿</span><input defaultValue={b.titulo} maxLength={80} onBlur={(e) => renomear(b, e.target.value)} aria-label="Nome do complemento" /><button className="mini quieto" onClick={() => mover(i, -1)} aria-label="Subir">▲</button><button className="mini quieto" onClick={() => mover(i, 1)} aria-label="Descer">▼</button><button className="mini quieto" onClick={() => replicar(b)}>Replicar</button></div>
           if (b.tipo === 'cartao') return <div key={b.id} className={'pe-bvideo ' + (b.tamanho === 'grande' ? 'grande' : '')}><div className="pe-bvideo-t"><b>{b.titulo}</b></div>{b.texto && <p>{b.texto}</p>}{b.url && urlSegura(b.url) && <iframe src={urlSegura(b.url)} title={b.titulo} loading="lazy" referrerPolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-presentation allow-popups" />}{(b.anexos ?? []).map((a) => /^image\//.test(a.tipo) ? <a key={a.url} href={a.url} target="_blank" rel="noopener noreferrer"><img src={a.url} alt={a.nome} style={{ maxWidth: '100%' }} /></a> : <div key={a.url}><a href={a.url} target="_blank" rel="noopener noreferrer">📄 {a.nome}</a><iframe src={a.url} title={a.nome} loading="lazy" style={{ width: '100%', height: 480 }} /></div>)}</div>
           const u = urlSegura(b.url); if (!u) return null
           if (b.tipo === 'link') return <a key={b.id} className="pe-blink" href={u} target="_blank" rel="noopener noreferrer"><i>🔗</i><span><b>{b.titulo}</b><small>{new URL(u).hostname}</small></span>›</a>
@@ -236,10 +234,6 @@ export function MeusBlocos({ eu }: { eu: Membro }) {
   return (
     <section className="bloco pe-blocos">
       <h2>Meus blocos {podeCartao && bs.length >= 1 && <button className="mini quieto" onClick={() => setEditando(!editando)}>{editando ? 'Pronto' : 'Editar painel'}</button>}{editando && <button className="mini quieto" onClick={() => { if (window.confirm('Voltar os cartões ao layout normal?')) void remove(no('config', 'posicoes')).catch(() => undefined) }}>Restaurar posições</button>}</h2>
-      <nav className="pe-telas-nav" aria-label="Painéis">
-        {Array.from({ length: total }, (_, k) => <button key={k} type="button" className={'mini' + (tela === k ? ' on' : ' quieto')} aria-current={tela === k ? 'page' : undefined} onClick={() => setTela(k)}>Tela {k + 1}</button>)}
-        {podeCartao && <button type="button" className="mini" onClick={novaTela}>＋ Nova tela</button>}
-      </nav>
 
       <div className="pe-blocos-g">
         {!visiveis.length && <p className="dica" style={{ gridColumn: '1 / -1' }}>Tela em branco. Use ＋ Novo cartão ou ＋ Complementos para começar.</p>}
