@@ -34,6 +34,8 @@ export type Membro = {
   adm?: boolean; dono?: boolean; ativo: boolean; criado_em?: number; convite?: string
   /** Acesso à TV da antessala (dado pelo ADM). */
   tv_antessala?: boolean
+  /** Chefes (secretário, prefeito, vice) cuja tela esta pessoa pode ver (item 12). */
+  ve_telas_de?: string[]
   /** Modo Prefeitura: chefe do Gabinete da prefeitura aparece como "Prefeito". */
   prefeito?: boolean
   /** O dono (Time ADM) entrou sem ter perfil neste órgão. */
