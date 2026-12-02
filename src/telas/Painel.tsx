@@ -1,4 +1,3 @@
-import { PrazoEscalonado } from './PrazoEscalonado'
 import { useEffect, useState } from 'react'
 import { EquipeOnline } from './EquipeOnline'
 import { cobrar, monitorar, responderReuniao } from '../lib/dados'
