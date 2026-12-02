@@ -15,6 +15,8 @@ export type Fixado = { id: string; tipo: TipoFixado; org: string; ref?: string; 
 export type ConfigPainel = {
   /** coluna -> ids dos blocos, na ordem */
   ordem?: Record<string, string[]>
+  /** Posição livre de cada cartão (arrastar no modo Organizar) */
+  pos?: Record<string, { x: number; y: number }>
   max?: string
   ocultos?: string[]
   fixados?: Record<string, Fixado>
