@@ -675,23 +675,27 @@ export function SalaNova({ modelo, d: d0, agora, hora, data, quem, marca, nomeOr
     })
   })
   // Faixa "Agora": uma frase que diz o que acabou de acontecer (reunião, atrasado, urgente, ritmo)
-  const [aviso, setAviso] = useState<{ t: string; k: number } | null>(null)
-  const antes = useRef<{ atr: number; urg: number; reu: string; pct: number } | null>(null)
+  const [aviso, setAviso] = useState<{ t: string; k: number; tom: 'reuniao' | 'atraso' | 'urgente' | 'ritmo' | 'fim' } | null>(null)
+  const antes = useRef<{ atr: number; urg: number; ids: string[]; pct: number; nomes: Record<string, string> } | null>(null)
+  // roda a cada atualização da sala (sem lista de dependências), para nenhuma mudança passar despercebida
   useEffect(() => {
-    const reu = emReuniao.map((x) => x.id).join('|')
-    const agora_ = { atr: d.atrasados, urg: d.urgentes, reu, pct: d.pct }
+    const ids = emReuniao.map((x) => x.id)
+    const nomes = Object.fromEntries(emReuniao.map((x) => [x.id, x.assunto]))
+    const atual = { atr: d.atrasados, urg: d.urgentes, ids, pct: d.pct, nomes }
     const p = antes.current
-    antes.current = agora_
+    antes.current = atual
     if (!p) return
-    const msgs: string[] = []
-    if (reu !== p.reu && emReuniao.length > p.reu.split('|').filter(Boolean).length) msgs.push(`Reunião começou agora: ${emReuniao[emReuniao.length - 1].assunto}`)
-    else if (reu !== p.reu && emReuniao.length < p.reu.split('|').filter(Boolean).length) msgs.push('Uma reunião terminou')
-    if (agora_.atr > p.atr) msgs.push(`Prazo estourou: ${agora_.atr - p.atr} ${agora_.atr - p.atr === 1 ? 'demanda passou' : 'demandas passaram'} do prazo`)
-    else if (agora_.atr < p.atr) msgs.push(`Atrasado resolvido: agora são ${agora_.atr}`)
-    if (agora_.urg > p.urg) msgs.push(`Nova urgência: ${agora_.urg} no total`)
-    if (Math.abs(agora_.pct - p.pct) >= 1 && agora_.pct !== p.pct) msgs.push(`Ritmo da secretaria agora em ${agora_.pct}%`)
-    if (msgs.length) setAviso({ t: msgs.join(' · '), k: Date.now() })
-  }, [d.atrasados, d.urgentes, d.pct, emReuniao.map((x) => x.id).join('|')])
+    const novas = ids.filter((i) => !p.ids.includes(i))
+    const saiu = p.ids.filter((i) => !ids.includes(i))
+    let msg = '', tom: 'reuniao' | 'atraso' | 'urgente' | 'ritmo' | 'fim' | null = null
+    if (novas.length) { msg = `🔴 REUNIÃO COMEÇOU AGORA: ${nomes[novas[0]]}`; tom = 'reuniao' }
+    else if (saiu.length) { msg = `Reunião encerrada: ${p.nomes[saiu[0]] ?? ''}`; tom = 'fim' }
+    else if (atual.atr > p.atr) { msg = `⚠ PRAZO ESTOUROU: ${atual.atr - p.atr} ${atual.atr - p.atr === 1 ? 'demanda passou' : 'demandas passaram'} do prazo`; tom = 'atraso' }
+    else if (atual.atr < p.atr) { msg = `✔ Atrasado resolvido: agora são ${atual.atr}`; tom = 'ritmo' }
+    else if (atual.urg > p.urg) { msg = `🚨 NOVA URGÊNCIA: ${atual.urg} no total`; tom = 'urgente' }
+    else if (atual.pct !== p.pct) { msg = `Ritmo da secretaria agora em ${atual.pct}%`; tom = 'ritmo' }
+    if (msg && tom) setAviso({ t: msg, k: Date.now(), tom })
+  })
   useEffect(() => { if (!aviso) return; const t = setTimeout(() => setAviso(null), 10000); return () => clearTimeout(t) }, [aviso?.k])
   const topo = (
     <>
@@ -704,7 +708,7 @@ export function SalaNova({ modelo, d: d0, agora, hora, data, quem, marca, nomeOr
       </div>
       <div className="sx-hora"><b>{hora}</b><small>{data}</small>{d.evs8[0] && <small className="sx-ultimo">Última movimentação {ha(d.evs8[0].em, agora)}</small>}</div>
     </header>
-    {aviso && <div key={aviso.k} className="sx-aviso" role="status" aria-live="polite"><span className="sx-vivo"><i />AGORA</span><b>{aviso.t}</b></div>}
+    {aviso && <div key={aviso.k} className={'sx-aviso tom-' + aviso.tom} role="status" aria-live="polite"><span className="sx-vivo"><i />AGORA</span><div className="sx-letreiro"><b>{aviso.t}</b></div></div>}
     </>
   )
   const ritmo = (
