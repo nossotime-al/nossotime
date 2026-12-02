@@ -339,7 +339,7 @@ export function PosItem({ id, pos, editando, salvar, children }: { id: string; p
   const mov = (e: React.PointerEvent) => { const i = inicio.current; if (!i) return; setArr({ x: i.x + e.clientX - i.px, y: i.y + e.clientY - i.py }) }
   const fim = () => { const i = inicio.current; inicio.current = null; if (i && arr) salvar(arr.x, arr.y); setArr(null) }
   return (
-    <div className={'pe-pos' + (editando ? ' pe-pos-edita' : '')} data-id={id} onPointerDown={ini} onPointerMove={mov} onPointerUp={fim} onPointerCancel={fim} style={{ transform: `translate(${base.x}px, ${base.y}px)`, touchAction: editando ? 'none' : undefined, cursor: editando ? 'move' : undefined }}>
+    <div className={'pe-pos' + (editando ? ' pe-pos-edita' : '')} data-id={id} onPointerDown={ini} onPointerMove={mov} onPointerUp={fim} onPointerCancel={fim} style={{ transform: editando ? `translate(${base.x}px, ${base.y}px)` : undefined, touchAction: editando ? 'none' : undefined, cursor: editando ? 'move' : undefined }}>
       {editando && <span className="pe-alca-pos" role="img" aria-label="Arrastar">⠿ arrastar</span>}
       {children}
     </div>
