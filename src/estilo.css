@@ -706,3 +706,7 @@ button:active, a.btn:active, [role="button"]:active, .pe-clic:active, .ck-clic:a
 /* segurar e arrastar: sem seleção de texto durante o gesto, e o cartão pego segue visível */
 .peca { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none }
 .arrastando, .arrastando * { cursor:grabbing !important; user-select:none !important }
+/* segurar e arrastar em qualquer tela (Arrastavel) */
+.arr-on, .arr-on * { cursor:grabbing !important; user-select:none !important }
+.arr-pega { opacity:.45 }
+.arr-alvo { box-shadow:0 -4px 0 0 var(--ouro); border-radius:var(--raio) }

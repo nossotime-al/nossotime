@@ -23,6 +23,8 @@ export type ConfigPainel = {
   /** Sala de Comando: espaço -> id do que foi colocado ali */
   sala?: Record<string, string>
   sala_max?: string
+  /** Ordem dos blocos de cada tela (segurar e arrastar): tela -> chaves na ordem */
+  ordens?: Record<string, string[]>
 }
 
 let uidAtual = ''

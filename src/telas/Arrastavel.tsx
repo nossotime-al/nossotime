@@ -1,0 +1,104 @@
+import { useLayoutEffect, useRef, useState } from 'react'
+import { mudarPainel, useMeuPainel } from '../lib/meuPainel'
+
+/*
+ * Segurar e arrastar em qualquer tela (pedido do dono, 01/12): segura ~0,4 s num bloco e puxa para outro lugar.
+ * Funciona com os filhos diretos do conteúdo da tela, sem mexer em cada tela: a ordem vira `order` no CSS
+ * e fica guardada no painel da pessoa (paineis/{uid}.ordens[chave]).
+ */
+const CAMPOS = 'input,select,textarea,[contenteditable=true]'
+
+function caixaDe(raiz: HTMLElement | null): HTMLElement | null {
+  let c = raiz
+  for (let i = 0; i < 4 && c && c.children.length === 1; i++) c = c.children[0] as HTMLElement
+  return c
+}
+function chaveDe(el: HTMLElement, i: number): string {
+  const h = el.querySelector('h1,h2,h3')?.textContent?.trim().slice(0, 40)
+  return el.dataset.id || el.dataset.peca || (h ? 'h:' + h : `${el.tagName}.${el.classList[0] ?? ''}:${i}`)
+}
+function filhoDireto(caixa: HTMLElement, alvo: Element | null): HTMLElement | null {
+  let el = alvo as HTMLElement | null
+  while (el && el.parentElement !== caixa) el = el.parentElement
+  return el
+}
+
+export function Arrastavel({ chave, children, className }: { chave: string; children: React.ReactNode; className?: string }) {
+  const raiz = useRef<HTMLDivElement>(null)
+  const cfg = useMeuPainel()
+  const ordem = cfg.ordens?.[chave]
+  const [pega, setPega] = useState<HTMLElement | null>(null)
+  const press = useRef<{ t: number; x: number; y: number } | null>(null)
+  const arrastou = useRef(false)
+
+  // aplica a ordem guardada (e de novo quando o conteúdo muda)
+  useLayoutEffect(() => {
+    const aplicar = () => {
+      const c = caixaDe(raiz.current); if (!c) return
+      const d = getComputedStyle(c).display
+      if (d === 'block') { c.style.display = 'flex'; c.style.flexDirection = 'column' }
+      Array.from(c.children).forEach((k, i) => {
+        const el = k as HTMLElement; const ch = chaveDe(el, i); el.dataset.arr = ch
+        const p = ordem?.indexOf(ch) ?? -1
+        el.style.order = String(p < 0 ? 1000 + i : p)
+      })
+    }
+    aplicar()
+    const c = caixaDe(raiz.current); if (!c) return
+    const mo = new MutationObserver(aplicar); mo.observe(c, { childList: true })
+    return () => mo.disconnect()
+  }, [ordem])
+
+  const soltarPress = () => { if (press.current) clearTimeout(press.current.t); press.current = null }
+
+  const baixar = (e: React.PointerEvent) => {
+    if (e.button > 0 || (e.target as Element).closest(CAMPOS)) return
+    const c = caixaDe(raiz.current); if (!c) return
+    const el = filhoDireto(c, e.target as Element); if (!el || c.children.length < 2) return
+    e.stopPropagation() // o bloco de fora (painel) não começa a arrastar junto
+    soltarPress()
+    const t = window.setTimeout(() => {
+      press.current = null; arrastou.current = true; setPega(el)
+      try { navigator.vibrate?.(30) } catch { /* sem vibração */ }
+    }, 400)
+    press.current = { t, x: e.clientX, y: e.clientY }
+  }
+  const mover = (e: React.PointerEvent) => { const p = press.current; if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 12) soltarPress() }
+
+  useLayoutEffect(() => {
+    if (!pega) return
+    const c = caixaDe(raiz.current); if (!c) return
+    pega.classList.add('arr-pega')
+    let alvo: HTMLElement | null = null
+    const mexe = (e: PointerEvent) => {
+      e.preventDefault()
+      const a = filhoDireto(c, document.elementFromPoint(e.clientX, e.clientY))
+      if (alvo && alvo !== a) alvo.classList.remove('arr-alvo')
+      alvo = a && a !== pega ? a : null
+      alvo?.classList.add('arr-alvo')
+    }
+    const solta = () => {
+      pega.classList.remove('arr-pega'); alvo?.classList.remove('arr-alvo')
+      if (alvo) {
+        const atual = Array.from(c.children).map((k) => k as HTMLElement).sort((a, b) => Number(a.style.order) - Number(b.style.order)).map((k) => k.dataset.arr ?? '')
+        const de = pega.dataset.arr ?? '', para = alvo.dataset.arr ?? ''
+        const sem = atual.filter((x) => x !== de)
+        const ia = atual.indexOf(de), ib = atual.indexOf(para)
+        sem.splice(sem.indexOf(para) + (ia < ib ? 1 : 0), 0, de)
+        mudarPainel((x) => ({ ...x, ordens: { ...(x.ordens ?? {}), [chave]: sem } }))
+      }
+      setPega(null)
+    }
+    addEventListener('pointermove', mexe, { passive: false }); addEventListener('pointerup', solta); addEventListener('pointercancel', solta)
+    return () => { removeEventListener('pointermove', mexe); removeEventListener('pointerup', solta); removeEventListener('pointercancel', solta) }
+  }, [pega, chave])
+
+  return (
+    <div ref={raiz} className={'arr' + (pega ? ' arr-on' : '') + (className ? ' ' + className : '')}
+      onPointerDown={baixar} onPointerMove={mover} onPointerUp={soltarPress} onPointerCancel={soltarPress}
+      onClickCapture={(e) => { if (arrastou.current) { arrastou.current = false; e.preventDefault(); e.stopPropagation() } }}
+      onContextMenu={(e) => { if (press.current || pega) e.preventDefault() }}>
+      {children}
+    </div>
+  )
+}

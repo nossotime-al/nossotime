@@ -1,4 +1,5 @@
 import { NovoCartao } from './NovoCartao'
+import { Arrastavel } from './Arrastavel'
 import { pedirSenha } from './PedirSenha'
 import { EquipeOnline } from './EquipeOnline'
 import { useEffect, useRef, useState } from 'react'
@@ -235,14 +236,14 @@ export function MeusBlocos({ eu }: { eu: Membro }) {
     <section className="bloco pe-blocos">
       <h2>Meus blocos {podeCartao && bs.length >= 1 && <button className="mini quieto" onClick={() => setEditando(!editando)}>{editando ? 'Pronto' : 'Editar painel'}</button>}{editando && <button className="mini quieto" onClick={() => { if (window.confirm('Voltar os cartões ao layout normal?')) void remove(no('config', 'posicoes')).catch(() => undefined) }}>Restaurar posições</button>}</h2>
 
-      <div className="pe-blocos-g">
+      <Arrastavel chave="meus-blocos"><div className="pe-blocos-g">
         {!visiveis.length && <p className="dica" style={{ gridColumn: '1 / -1' }}>Tela em branco. Use ＋ Novo cartão ou ＋ Complementos para começar.</p>}
         {visiveis.map((b, i) => (
           <PosItem key={b.id} id={b.id} pos={posicoes[b.id]} editando={editando} salvar={(x, y) => void set(no('config', 'posicoes', b.id), { x, y }).catch(() => undefined)}>
             {corpo(b, i)}
           </PosItem>
         ))}
-      </div>
+      </div></Arrastavel>
       {podeCartao && <PosItem id="add-cartao" pos={posicoes["add-cartao"]} editando={editando} salvar={(x, y) => void set(no('config', 'posicoes', 'add-cartao'), { x, y }).catch(() => undefined)}><button className="pe-add" onClick={() => setNovo(true)}>＋ Novo cartão<small>texto, foto ou PDF, pequeno ou grande</small></button></PosItem>}
       {(eu.adm || eu.dono) && <PosItem id="add-complementos" pos={posicoes["add-complementos"]} editando={editando} salvar={(x, y) => void set(no('config', 'posicoes', 'add-complementos'), { x, y }).catch(() => undefined)}><a className="pe-add" href="#complementos">＋ Complementos do painel<small>câmeras, painéis de números e atalhos</small></a></PosItem>}
       {novo && <NovoCartao fechar={() => setNovo(false)} />}
