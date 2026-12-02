@@ -7,7 +7,7 @@ import { InspecaoResumo } from './InspecaoResumo'
 import { PedidosExternos } from './PedidosExternos'
 import { TimeOperacao } from './TimeOperacao'
 import { RankingDiretorias } from './RankingDiretorias'
-import { AddCartao, AddComplementos, AgoraEAgenda, BlocoSolto, destaquesDoTopo, estiloDoModelo, MeusBlocos, PosItem, TopoPainel, useBlocosVisiveis } from './PainelEstilo'
+import { AddCartao, AddComplementos, AgoraEAgenda, BlocoSolto, destaquesDoTopo, estiloDoModelo, MeusBlocos, PosItem, PARTES_TOPO, TopoPainel, useBlocosVisiveis, type ParteTopo } from './PainelEstilo'
 import { onValue, set } from 'firebase/database'
 import { no } from '../lib/firebase'
 import { abrirFolha, FolhaDetalhe } from './Folha'
@@ -182,9 +182,10 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
     { rotulo: 'Ritmo de hoje', numero: n.pct, sufixo: '%', cor: '#4FB3F2', texto: 'das demandas dentro do prazo' },
   ]), [atrasados.length, entregas7, n.pct, andamento.length])
 
+  const topoParte = (parte?: ParteTopo) => estilo && <TopoPainel parte={parte} eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} veTudo={veTudo} pendentes={pendentes.length} titulo={tituloChefe(eu)} estilo={estilo} soMeus={chefe ? ehMeu : undefined}
+    convocacoes={pendentes.map((r) => <CartaoReuniao key={r.id} r={r} eu={eu} ir={ir} />)} />
   const topo = premium ? <div className="sala-cab"><Titulo sobre="SÓ NO COMPUTADOR" titulo="Sala de Comando" /><span className="linha-botoes"><a href="#sala" className="btn">📺 Cockpit</a><a href="#telao" className="btn primario">⛶ Tela cheia (telão)</a></span></div>
-    : estilo ? <TopoPainel eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} veTudo={veTudo} pendentes={pendentes.length} titulo={tituloChefe(eu)} estilo={estilo} soMeus={chefe ? ehMeu : undefined}
-        convocacoes={pendentes.map((r) => <CartaoReuniao key={r.id} r={r} eu={eu} ir={ir} />)} />
+    : estilo ? topoParte()
     : <p className="ola">{saud},<b>{eu.nome ? (eu.tipo === 'setor' ? `${eu.setor_nome} - ${eu.nome.split(' ')[0]}` : eu.nome) : ''}</b></p>
   // resumo do dia em uma frase (proposta "Cockpit vivo", 01/12)
   const frase = [
@@ -322,7 +323,8 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
   const podeCartao = eu.adm || eu.dono || ehChefe(eu.tipo)
   const pecas: Peca[] = [
     ...(minhasReunioesAgora(eu, reunioes).length ? [{ id: 'reuniao-agora', titulo: 'Reunião acontecendo agora', col: 'resumo' as const, no: <ReuniaoAgora eu={eu} reunioes={reunioes} ir={ir} solta /> }] : []),
-    { id: 'topo', titulo: estilo ? 'Resumo do dia' : 'Números', col: 'resumo', fixa: true, no: topo },
+    // cada pedaço do topo é um bloco solto (02/12: nada geminado)
+    ...(estilo ? PARTES_TOPO[estilo].map((t) => ({ id: 'topo-' + t.id, titulo: t.titulo, col: 'resumo' as const, no: topoParte(t.id) })) : [{ id: 'topo', titulo: 'Números', col: 'resumo' as const, fixa: true, no: topo }]),
     { id: 'cockpit', titulo: 'O que pede você', col: 'meio', primeiro: true, no: resumoDia },
     { id: 'ritmo', titulo: 'Ritmo de hoje', col: 'resumo', primeiro: true, no: anel },
     ...(kpis ? [{ id: 'kpis', titulo: 'Números da semana', col: 'resumo' as const, no: kpis }] : []),
@@ -331,7 +333,7 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
     ...(!estilo && pendentes.length ? [{ id: 'convocacoes', titulo: 'Convites de reunião', col: 'resumo' as const, no: <>{pendentes.map((r) => <CartaoReuniao key={r.id} r={r} eu={eu} ir={ir} />)}</> }] : []),
     { id: 'lista', titulo: chefe ? 'Meus comandos e monitoramentos' : 'Comandos e Tarefas', col: 'meio', no: lista },
     ...(equipe ? [{ id: 'equipe', titulo: 'Tarefas da equipe', col: 'meio' as const, no: equipe }] : []),
-    ...(estilo ? [{ id: 'lado', titulo: `Agenda do ${T}`, col: 'lado' as const, no: <div className="pe-agenda-pc"><AgoraEAgenda eu={eu} membros={membros} reunioes={reunioes} titulo={`Agenda do ${T}`} cartao={estilo === 'cartao'} /></div> }] : []),
+    ...(estilo ? [{ id: 'lado', titulo: `Agenda do ${T}`, col: 'lado' as const, no: <div className="pe-agenda-solta"><AgoraEAgenda eu={eu} membros={membros} reunioes={reunioes} titulo={`Agenda do ${T}`} cartao={estilo === 'cartao'} /></div> }] : []),
     ...(!estilo ? [{ id: 'online', titulo: 'Equipe online', col: 'lado' as const, no: <section className="bloco"><h2>Equipe online</h2><EquipeOnline pessoas={on.filter((m) => m.id !== eu.id)} ir={ir} /></section> }] : []),
     ...(ativas.length > 0 && !estilo ? [{ id: 'reunioes-ativas', titulo: 'Reuniões ativas', col: 'lado' as const, no: <section className="bloco"><h2>Reuniões ativas</h2>{ativas.map((r) => <button key={r.id} className={'item reuniao-mini ' + cartao(r)} onClick={() => ir('#reuniao/' + r.id)}><strong>{r.assunto}</strong><small>{quando(r.quando)} · {r.criador_nome}</small></button>)}</section> }] : []),
     ...((eu.tipo === 'secretario' || eu.tipo === 'gabinete') ? [{ id: 'ranking-dir', titulo: 'Ranking das diretorias', col: 'lado' as const, no: <RankingDiretorias itens={itens} membros={membros} /> }] : []),

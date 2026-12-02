@@ -84,7 +84,15 @@ function Prioridade({ i, n, agora }: { i: Item; n?: number; ir?: (h: string) => 
   )
 }
 
-export function TopoPainel({ eu, itens, membros, online, reunioes, ir, veTudo, pendentes, titulo, estilo, convocacoes, soMeus }: P & { estilo: EstiloPainel }) {
+/** Partes do topo: cada uma vira um bloco solto no painel (pedido do dono, 02/12: nada geminado). */
+export type ParteTopo = 'ola' | 'ritmo' | 'numeros' | 'faixa' | 'prioridades' | 'pulso' | 'online'
+export const PARTES_TOPO: Record<EstiloPainel, { id: ParteTopo; titulo: string }[]> = {
+  briefing: [{ id: 'ola', titulo: 'Bom dia e o que precisa de você' }, { id: 'prioridades', titulo: 'Atrasados que precisam de você' }, { id: 'pulso', titulo: 'Pulso da secretaria' }, { id: 'online', titulo: 'Equipe online' }],
+  cartao: [{ id: 'ola', titulo: 'Bom dia' }, { id: 'ritmo', titulo: 'Ritmo da secretaria' }, { id: 'numeros', titulo: 'Atrasados, andamento, online e reuniões' }, { id: 'online', titulo: 'Equipe online' }, { id: 'prioridades', titulo: 'Pedem sua atenção' }],
+  noite: [{ id: 'ola', titulo: 'Bom dia' }, { id: 'ritmo', titulo: 'Ritmo e números' }, { id: 'faixa', titulo: 'Entregas nos últimos 7 dias' }, { id: 'prioridades', titulo: 'Precisa de você agora' }, { id: 'online', titulo: 'Equipe online' }],
+}
+
+export function TopoPainel({ eu, itens, membros, online, reunioes, ir, veTudo, pendentes, titulo, estilo, convocacoes, soMeus, parte }: P & { estilo: EstiloPainel; parte?: ParteTopo }) {
   const agora = Date.now()
   const c = contas(itens, agora)
   const hora = Number(new Date(agora - FUSO).getUTCHours())
@@ -119,62 +127,63 @@ export function TopoPainel({ eu, itens, membros, online, reunioes, ir, veTudo, p
   const ir2 = (h: string) => { const f = folhaDe(h); if (f) abrirFolha(f); else ir(h) }
   const vai = (h: string) => tocavel(() => ir2(h))
   const online_ = <EquipeOnline pessoas={on} ir={ir} />
+  /** com "parte", mostra só aquele pedaço; sem ela, o topo inteiro (como antes) */
+  const so = (k: ParteTopo | 'agenda', no: React.ReactNode) => (!parte ? no : parte === k ? no : null)
 
   if (estilo === 'cartao') return (
     <div className="pe pe-cartao">
-      <p className="pe-ola pe-clic" onClick={() => ir2(precisa ? '#caixa/atrasados' : '#caixa/abertos')}>{saud},<b>{papel === 'Secretário' || papel === chefeMaior() ? `${papel} ${primeiroNome(eu.nome)}` : nome}</b></p>
-      <div {...vai('#caixa/abertos')} className="pe-cx pe-clic">
+      {so('ola', <p className="pe-ola pe-clic" onClick={() => ir2(precisa ? '#caixa/atrasados' : '#caixa/abertos')}>{saud},<b>{papel === 'Secretário' || papel === chefeMaior() ? `${papel} ${primeiroNome(eu.nome)}` : nome}</b></p>)}
+      {so('ritmo', <div {...vai('#caixa/abertos')} className="pe-cx pe-clic">
         <div className="pe-cx-t"><span>{veTudo ? 'RITMO DA SECRETARIA' : 'MEU RITMO'} · SEMANA</span><i /></div>
         <b>{c.pct}<sup>%</sup></b>
         <p>das demandas dentro do prazo{variacao ? ` · ${variacao > 0 ? '▲' : '▼'} ${Math.abs(variacao)}% de entregas` : ''}</p>
         <div className="pe-chips"><span {...vai('#caixa/fechados')} onClick={(e) => { e.stopPropagation(); ir2('#caixa/fechados') }}>{c.semana} entregas</span><span onClick={(e) => { e.stopPropagation(); ir2('#caixa/abertos') }}>{c.andamento} em andamento</span></div>
-      </div>
-      <div className="pe-grade">
+      </div>)}
+      {so('numeros', <div className="pe-grade">
         <button onClick={() => ir2('#caixa/atrasados')}><i className="v">⏰</i><span><b className="verm">{c.atrasados}</b>Atrasados</span></button>
         <button onClick={() => ir2('#caixa/abertos')}><i className="a">◔</i><span><b>{c.andamento - c.atrasados}</b>Em andamento</span></button>
         <button onClick={() => ir('#chat')}><i className="g">●</i><span><b>{on.length}</b>Online agora</span></button>
         <button onClick={() => ir2('#reunioes')}><i className="o">◷</i><span><b>{agenda.length}</b>Reuniões</span></button>
-      </div>
-      <div className='pe-agenda-cel'><AgoraEAgenda eu={eu} membros={membros} reunioes={reunioes} titulo={`Agenda do ${papel === chefeMaior() ? chefeMaior() : 'Secretário'}`} cartao /></div>
-      <div className="pe-sec"><h3>Equipe online</h3><a href="#chat">Chat ›</a></div>{online_}
-      {lista.length > 0 && <><div className="pe-sec pe-clic" onClick={() => ir2('#caixa/atrasados')}><h3>Pedem sua atenção</h3><a href="#caixa/atrasados">Demandas ›</a></div>{lista.map((i) => <Prioridade key={i.id} i={i} ir={ir} agora={agora} />)}</>}
+      </div>)}
+      {so('agenda', <div className='pe-agenda-cel'><AgoraEAgenda eu={eu} membros={membros} reunioes={reunioes} titulo={`Agenda do ${papel === chefeMaior() ? chefeMaior() : 'Secretário'}`} cartao /></div>)}
+      {so('online', <><div className="pe-sec"><h3>Equipe online</h3><a href="#chat">Chat ›</a></div>{online_}</>)}
+      {so('prioridades', lista.length > 0 && <><div className="pe-sec pe-clic" onClick={() => ir2('#caixa/atrasados')}><h3>Pedem sua atenção</h3><a href="#caixa/atrasados">Demandas ›</a></div>{lista.map((i) => <Prioridade key={i.id} i={i} ir={ir} agora={agora} />)}</>)}
     </div>
   )
 
   if (estilo === 'briefing') return (
     <div className="pe pe-brief">
-      <h1 {...vai(precisa ? '#caixa/atrasados' : '#caixa/abertos')} className="pe-big pe-clic">{saud}.<br />{precisa ? <><em>{precisa === 1 ? '1 coisa' : `${precisa} coisas`}</em> {precisa === 1 ? 'precisa' : 'precisam'} de você agora.</> : <>Tudo em dia por aqui. <em>Bom trabalho.</em></>}</h1>
-      <p className="pe-data pe-clic" onClick={() => ir2('#reunioes')}>{dataTxt} · {papel}</p>
-      {convocacoes}
-      {lista.map((i, k) => <Prioridade key={i.id} i={i} n={k + 1} ir={ir} agora={agora} />)}
-      <div className='pe-agenda-cel'><AgoraEAgenda eu={eu} membros={membros} reunioes={reunioes} titulo={`Agenda do ${papel === chefeMaior() ? chefeMaior() : 'Secretário'}`} /></div>
-      <div className="pe-lbl"><span>{veTudo ? 'Pulso da secretaria' : 'Meu pulso'}</span><span>semana</span></div>
+      {so('ola', <><h1 {...vai(precisa ? '#caixa/atrasados' : '#caixa/abertos')} className="pe-big pe-clic">{saud}.<br />{precisa ? <><em>{precisa === 1 ? '1 coisa' : `${precisa} coisas`}</em> {precisa === 1 ? 'precisa' : 'precisam'} de você agora.</> : <>Tudo em dia por aqui. <em>Bom trabalho.</em></>}</h1>
+      <p className="pe-data pe-clic" onClick={() => ir2('#reunioes')}>{dataTxt} · {papel}</p></>)}
+      {so('prioridades', <>{convocacoes}{lista.map((i, k) => <Prioridade key={i.id} i={i} n={k + 1} ir={ir} agora={agora} />)}{parte && !lista.length && !convocacoes ? <p className="pe-data">Nada atrasado agora.</p> : null}</>)}
+      {so('agenda', <div className='pe-agenda-cel'><AgoraEAgenda eu={eu} membros={membros} reunioes={reunioes} titulo={`Agenda do ${papel === chefeMaior() ? chefeMaior() : 'Secretário'}`} /></div>)}
+      {so('pulso', <><div className="pe-lbl"><span>{veTudo ? 'Pulso da secretaria' : 'Meu pulso'}</span><span>semana</span></div>
       <div className="pe-pulso">
         <div {...vai('#caixa/abertos')}><Anel pct={c.pct} tam={70} /><b>{c.pct}%</b><span>no prazo</span></div>
         <div {...vai('#caixa/fechados')}><Anel pct={Math.min(100, c.semana * 5)} tam={70} cor={['#18a36a', '#4fe3a1']} /><b>{c.semana}</b><span>entregas</span></div>
         <div {...vai('#caixa/atrasados')}><Anel pct={c.andamento ? Math.min(100, (c.atrasados / c.andamento) * 100) : 0} tam={70} cor={['#b5841f', '#f3d27a']} /><b>{c.atrasados}</b><span>atrasados</span></div>
-      </div>
-      <div className="pe-lbl"><span>Equipe online</span></div>{online_}
+      </div></>)}
+      {so('online', <><div className="pe-lbl"><span>Equipe online</span></div>{online_}</>)}
     </div>
   )
 
   // Noite (padrão)
   return (
     <div className="pe pe-noite">
-      <p className="pe-ola pe-clic" onClick={() => ir2(precisa ? '#caixa/atrasados' : '#caixa/abertos')}>{saud}.<small>{dataTxt}{precisa ? ` · ${precisa} ${precisa === 1 ? 'coisa pede' : 'coisas pedem'} você` : ' · tudo em dia'} · {new Date(agora).toLocaleTimeString('pt-BR', { timeZone: 'America/Maceio', hour: '2-digit', minute: '2-digit' })}</small></p>
-      <div className="pe-heroi">
+      {so('ola', <p className="pe-ola pe-clic" onClick={() => ir2(precisa ? '#caixa/atrasados' : '#caixa/abertos')}>{saud}.<small>{dataTxt}{precisa ? ` · ${precisa} ${precisa === 1 ? 'coisa pede' : 'coisas pedem'} você` : ' · tudo em dia'} · {new Date(agora).toLocaleTimeString('pt-BR', { timeZone: 'America/Maceio', hour: '2-digit', minute: '2-digit' })}</small></p>)}
+      {so('ritmo', <div className="pe-heroi">
         <div {...vai('#caixa/abertos')} className="pe-anel-c pe-clic"><Anel pct={c.pct} /><span><b>{c.pct}<sup>%</sup></b>no prazo</span></div>
         <div className="pe-st">
           <button onClick={() => ir2('#caixa/atrasados')}><span>Atrasados</span><b className="verm">{c.atrasados}</b></button>
           <button onClick={() => ir2('#caixa/abertos')}><span>Em andamento</span><b>{c.andamento}</b></button>
           <button onClick={() => ir2('#caixa/fechados')}><span>Entregas na semana</span><b className="verde">{c.semana}</b></button>
         </div>
-      </div>
-      <div {...vai('#caixa/fechados')} className="pe-lbl pe-clic"><span>Entregas nos últimos 7 dias</span>{variacao !== 0 && <span className="az">{variacao > 0 ? '+' : ''}{variacao}%</span>}</div>
-      <div {...vai('#caixa/fechados')} className="pe-faixa-c pe-clic"><Faixa vals={c.serie} /></div>
-      {(lista.length > 0 || pendentes > 0) && <><div {...vai('#caixa/atrasados')} className="pe-lbl pe-clic"><span>Precisa de você agora</span><span className="verm">{precisa}</span></div>{convocacoes}{lista.map((i) => <Prioridade key={i.id} i={i} ir={ir} agora={agora} />)}</>}
-      <div className='pe-agenda-cel'><AgoraEAgenda eu={eu} membros={membros} reunioes={reunioes} titulo={`Agenda do ${papel === chefeMaior() ? chefeMaior() : 'Secretário'}`} /></div>
-      <div className="pe-lbl"><span>Equipe online</span></div>{online_}
+      </div>)}
+      {so('faixa', <><div {...vai('#caixa/fechados')} className="pe-lbl pe-clic"><span>Entregas nos últimos 7 dias</span>{variacao !== 0 && <span className="az">{variacao > 0 ? '+' : ''}{variacao}%</span>}</div>
+      <div {...vai('#caixa/fechados')} className="pe-faixa-c pe-clic"><Faixa vals={c.serie} /></div></>)}
+      {so('prioridades', (lista.length > 0 || pendentes > 0) && <><div {...vai('#caixa/atrasados')} className="pe-lbl pe-clic"><span>Precisa de você agora</span><span className="verm">{precisa}</span></div>{convocacoes}{lista.map((i) => <Prioridade key={i.id} i={i} ir={ir} agora={agora} />)}</>)}
+      {so('agenda', <div className='pe-agenda-cel'><AgoraEAgenda eu={eu} membros={membros} reunioes={reunioes} titulo={`Agenda do ${papel === chefeMaior() ? chefeMaior() : 'Secretário'}`} /></div>)}
+      {so('online', <><div className="pe-lbl"><span>Equipe online</span></div>{online_}</>)}
     </div>
   )
 }
