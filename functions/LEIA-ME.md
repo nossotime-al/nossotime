@@ -25,4 +25,7 @@ Todo dia às 6h de Maceió busca os dados públicos de cada cliente e grava em
 `instituicoes_extensoes/{inst}/indicadores/{fonte}`. A cidade (prefeitura) ou o estado (governo) é achado
 sozinho pelo nome do cliente; se o nome não bastar, o Time ADM grava o código IBGE no cliente (`ibge_codigo`).
 O último dado bom nunca é apagado: se a coleta falhar, só ficam a hora da tentativa e o erro.
-Fonte 1: alfabetização (IBGE, Censo 2022, SIDRA tabela 9543). Publicar: `bash functions/publicar-coleta.sh`.
+Fonte 1: alfabetização (IBGE, Censo 2022, SIDRA tabela 9543).
+Ligar SEM Cloud Shell (caminho do dono): GitHub Actions "Coleta de dados públicos" (.github/workflows/coleta-dados.yml),
+com o segredo FIREBASE_CONTA = chave JSON da conta de serviço (Firebase > Configurações do projeto > Contas de serviço >
+Gerar nova chave privada). Com Cloud Shell, a alternativa é `bash functions/publicar-coleta.sh`.
