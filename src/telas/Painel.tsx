@@ -315,7 +315,7 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
       {topo}{resumoDia}{anel}{kpis}{relatorio}
       {pendentes.map((r) => <CartaoReuniao key={r.id} r={r} eu={eu} ir={ir} />)}
       <MeusBlocos eu={eu} />
-      {(ehChefe(eu.tipo) || eu.dono) && <CardAlfabetizacao />}
+      {(ehChefe(eu.tipo) || eu.dono) && <CardAlfabetizacao ir={ir} />}
       <div className="colunas"><div>{veTudo && <Radar eu={eu} itens={itensChefe} ir={ir} />}{operacao}{lista}{equipe}</div><div>{lado}</div></div>
     </div></Arrastavel>
   )
@@ -341,7 +341,7 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
     ...((eu.tipo === 'secretario' || eu.tipo === 'gabinete') ? [{ id: 'ranking-dir', titulo: 'Ranking das diretorias', col: 'lado' as const, no: <RankingDiretorias itens={itens} membros={membros} /> }] : []),
     ...(obras.length > 0 ? [{ id: 'obras', titulo: 'Obras em destaque', col: 'lado' as const, no: <section className={'bloco' + (estilo ? ' so-desktop-bloco' : '')}><h2>🏗️ Obras em destaque</h2>{obras.slice(0, 3).map((i) => <button key={i.id} className="item obra" onClick={() => ir('#item/' + i.id)}><strong>{i.titulo}</strong><small>{i.local ? i.local + ' · ' : ''}Resp.: {i.responsavel_nome || 'sem responsável'} · {andamentoDe(i)}</small>{!semPct(i) && <Barra pct={percentual(i)} />}</button>)}</section> }] : []),
     // B1-01: dado público do IBGE para todos os chefes (Prefeito, Governador, Vice e Secretário)
-    ...((ehChefe(eu.tipo) || eu.dono) ? [{ id: 'alfabetizacao', titulo: 'Alfabetização (IBGE)', col: 'lado' as const, no: <CardAlfabetizacao /> }] : []),
+    ...((ehChefe(eu.tipo) || eu.dono) ? [{ id: 'alfabetizacao', titulo: 'Alfabetização (IBGE)', col: 'lado' as const, no: <CardAlfabetizacao ir={ir} /> }] : []),
     ...(veTudo ? [{ id: 'operacao', titulo: 'Time Operação · Chamados', col: 'lado' as const, no: <TimeOperacao /> }, { id: 'inspecao', titulo: 'Time Operação · Inspeção', col: 'lado' as const, no: <InspecaoResumo /> }] : []),
     ...blocosSoltos.map((b) => ({ id: 'bloco-' + b.id, titulo: b.titulo, col: 'lado' as const, no: <BlocoSolto b={b} /> })),
     ...(podeCartao ? [{ id: 'novo-cartao', titulo: 'Novo cartão', col: 'lado' as const, no: <AddCartao /> }] : []),

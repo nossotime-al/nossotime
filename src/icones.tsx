@@ -22,6 +22,12 @@ const P: Record<string, string> = {
   busca: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5 20 20',
   fechar: 'M6 6l12 12M18 6 6 18',
   seta: 'M9 5l7 7-7 7',
+  voltar: 'M15 5l-7 7 7 7',
+  'tela-cheia': 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
+  'tela-normal': 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5',
+  grafico: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
+  dinheiro: 'M3 7h18v10H3zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',
+  documento: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5',
   livro: 'M2.5 5.5C5 4 8.5 4 12 6c3.5-2 7-2 9.5-.5V19c-2.5-1.5-6-1.5-9.5.5-3.5-2-7-2-9.5-.5zM12 6v13.5',
   relogio: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',
 }

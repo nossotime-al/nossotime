@@ -19,13 +19,13 @@ const dia = (t?: number) => (t ? new Date(t).toLocaleDateString('pt-BR', { timeZ
 /** "Maceió (AL)" → "Maceió" */
 const curto = (n = '') => n.replace(/\s*\([A-Z]{2}\)\s*$/, '')
 
-export function CardIndicador({ fonte, titulo, sub }: { fonte: string; titulo: string; sub: string }) {
+export function CardIndicador({ fonte, titulo, sub, abrir }: { fonte: string; titulo: string; sub: string; abrir?: () => void }) {
   const [d, setD] = useState<Indicador | null | undefined>(undefined)
   useEffect(() => onValue(ref(db, `instituicoes_extensoes/${INST}/indicadores/${fonte}`), (s) => setD((s.val() as Indicador | null) ?? null), () => setD(null)), [fonte])
   if (d === undefined) return null
-  return <VistaIndicador d={d} titulo={titulo} sub={sub} />
+  return <VistaIndicador d={d} titulo={titulo} sub={sub} abrir={abrir} />
 }
-export function VistaIndicador({ d, titulo, sub }: { d: Indicador | null; titulo: string; sub: string }) {
+export function VistaIndicador({ d, titulo, sub, abrir }: { d: Indicador | null; titulo: string; sub: string; abrir?: () => void }) {
   const linhas: { nome: string; valor: number; aqui?: boolean }[] = d && Number.isFinite(d.valor) ? [
     { nome: curto(d.local_nome) || 'Aqui', valor: d.valor, aqui: true },
     ...(d.comparar?.estado != null ? [{ nome: nomeUf(d.comparar.estado_nome), valor: d.comparar.estado }] : []),
@@ -33,10 +33,11 @@ export function VistaIndicador({ d, titulo, sub }: { d: Indicador | null; titulo
   ] : []
   const u = d?.unidade ?? '%'
   return (
-    <section className="bloco dp-card">
+    <section className={'bloco dp-card' + (abrir ? ' clicavel' : '')} onClick={abrir} role={abrir ? 'button' : undefined} tabIndex={abrir ? 0 : undefined} onKeyDown={(e) => { if (abrir && e.key === 'Enter') abrir() }}>
       <div className="dp-topo">
         <span className="dp-ico"><Icone n="livro" t={20} /></span>
         <div className="dp-tit"><b>{titulo}</b><small>{sub}</small></div>
+        {abrir && <span className="dp-abrir"><Icone n="seta" t={18} /></span>}
       </div>
       {!linhas.length && <p className="dica">O dado aparece aqui depois da primeira coleta automática (todo dia às 6h).</p>}
       {linhas.map((l) => (
@@ -53,4 +54,4 @@ const UFS: Record<string, string> = { AC: 'Acre', AL: 'Alagoas', AP: 'Amapá', A
 const nomeUf = (uf?: string) => (uf && UFS[uf]) || uf || 'Estado'
 
 /** B1-01: alfabetização (IBGE, Censo 2022). */
-export const CardAlfabetizacao = () => <CardIndicador fonte="alfabetizacao" titulo="Alfabetização" sub="15 anos ou mais, comparado" />
+export const CardAlfabetizacao = ({ ir }: { ir: (h: string) => void }) => <CardIndicador fonte="alfabetizacao" titulo="Alfabetização" sub="15 anos ou mais, comparado" abrir={() => ir('#dados/ibge')} />

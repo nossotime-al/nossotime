@@ -13,3 +13,35 @@
 .dp-card .aqui .dp-trilho i { background: linear-gradient(90deg, var(--acento), color-mix(in srgb, var(--acento) 70%, #fff)) }
 .dp-card .dp-data { display: flex; align-items: center; gap: 6px; margin: 12px 0 0; font-size: 11.5px; color: var(--suave) }
 .dp-card .dp-data .ic { flex: none }
+.dp-card.clicavel { cursor: pointer }
+.dp-card .dp-abrir { margin-left: auto; color: var(--suave) }
+/* Tela "Dados públicos" (Modelo B, quadros das fontes) */
+.dp-tela { max-width: 760px; margin: 0 auto; padding-bottom: 24px }
+.dp-tela.cheia { position: fixed; inset: 0; z-index: 900; max-width: none; overflow-y: auto; background: var(--fundo); padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 24px max(10px, env(safe-area-inset-left)) }
+.dp-tela.cheia > * { max-width: 900px; margin-left: auto; margin-right: auto }
+.dp-cab { display: flex; align-items: center; gap: 10px; padding: 6px 2px 12px }
+.dp-bt { width: 40px; height: 40px; flex: none; border-radius: 11px; display: grid; place-items: center; background: var(--cartao); border: 1px solid var(--linha); color: var(--texto); padding: 0 }
+.dp-cab-t { flex: 1; min-width: 0 }
+.dp-cab-t b { display: block; font-size: 17px; color: var(--texto) }
+.dp-cab-t span { display: block; font-size: 11.5px; letter-spacing: .12em; color: var(--suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.dp-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 12px }
+.dp-quadro { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 10px; min-height: 92px; text-align: left; padding: 12px; border-radius: 16px; background: var(--cartao); border: 1px solid var(--linha); color: var(--acento); cursor: pointer }
+.dp-quadro b { display: block; font-size: 14px; color: var(--texto); line-height: 1.25 }
+.dp-quadro small { display: block; font-size: 11.5px; color: var(--suave); margin-top: 2px }
+.dp-quadro.on { border-color: var(--acento); box-shadow: inset 0 0 0 1px var(--acento) }
+.dp-quadro.off { opacity: .45; cursor: default }
+.dp-pagina .dp-lugar { padding-bottom: 12px; margin-bottom: 4px; border-bottom: 1px solid var(--linha) }
+.dp-pagina .dp-lugar b { display: block; font-size: 22px; color: var(--texto) }
+.dp-pagina .dp-lugar span { font-size: 12px; color: var(--suave) }
+.dp-sec { font-size: 11px; font-weight: 700; letter-spacing: .14em; color: var(--suave); margin: 16px 0 6px }
+.dp-frase { font-size: 14px; line-height: 1.5; margin: 12px 0 0; color: var(--texto) }
+.dp-breve { display: flex; gap: 8px; align-items: center; margin: 14px 0 0; padding: 11px 12px; border: 1px dashed var(--linha); border-radius: 14px; font-size: 12.5px; color: var(--suave) }
+.dp-breve .ic { flex: none }
+.dp-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 2px }
+.dp-chips button { font-size: 13px; padding: 7px 12px; border-radius: 20px; border: 1px solid var(--linha); background: transparent; color: var(--texto) }
+.dp-chips button.on { background: var(--acento); border-color: var(--acento); color: var(--primario-t) }
+.dp-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--linha) }
+.dp-item > span { min-width: 0 }
+.dp-item b { display: block; font-size: 14px; color: var(--texto); overflow-wrap: anywhere }
+.dp-item small { display: block; font-size: 12px; color: var(--suave) }
+.dp-item .dp-v { text-align: right; flex: none }
