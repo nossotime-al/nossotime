@@ -1,0 +1,15 @@
+/* Card de dado público (Bloco 1), Modelo B "Barras comparadas". Usa as cores do tema do app. */
+.dp-card .dp-topo { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; min-width: 0 }
+.dp-card .dp-ico { width: 36px; height: 36px; flex: none; border-radius: 10px; display: grid; place-items: center; color: var(--acento); background: var(--chip); border: 1px solid var(--linha) }
+.dp-card .dp-tit { min-width: 0 }
+.dp-card .dp-tit b { display: block; font-size: 15.5px; color: var(--texto) }
+.dp-card .dp-tit small { display: block; font-size: 12px; color: var(--suave) }
+.dp-card .dp-linha { margin-top: 11px }
+.dp-card .dp-t { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 13.5px; color: var(--texto) }
+.dp-card .dp-t span { min-width: 0; overflow-wrap: anywhere }
+.dp-card .dp-t b { font-size: 15px; white-space: nowrap }
+.dp-card .dp-trilho { height: 10px; border-radius: 6px; background: var(--chip); overflow: hidden; margin-top: 6px }
+.dp-card .dp-trilho i { display: block; height: 100%; border-radius: 6px; background: color-mix(in srgb, var(--suave) 55%, transparent) }
+.dp-card .aqui .dp-trilho i { background: linear-gradient(90deg, var(--acento), color-mix(in srgb, var(--acento) 70%, #fff)) }
+.dp-card .dp-data { display: flex; align-items: center; gap: 6px; margin: 12px 0 0; font-size: 11.5px; color: var(--suave) }
+.dp-card .dp-data .ic { flex: none }
