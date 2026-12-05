@@ -16,7 +16,7 @@ concurrency:
 jobs:
   coletar:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,4 +27,5 @@ jobs:
         working-directory: functions
         env:
           FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
+          PORTAL_TRANSPARENCIA_CHAVE: ${{ secrets.PORTAL_TRANSPARENCIA_CHAVE }}
           INST: ${{ github.event.inputs.inst }}

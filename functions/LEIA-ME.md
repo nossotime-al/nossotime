@@ -29,3 +29,4 @@ Fonte 1: alfabetização (IBGE, Censo 2022, SIDRA tabela 9543).
 Ligar SEM Cloud Shell (caminho do dono): GitHub Actions "Coleta de dados públicos" (.github/workflows/coleta-dados.yml),
 com o segredo FIREBASE_CONTA = chave JSON da conta de serviço (Firebase > Configurações do projeto > Contas de serviço >
 Gerar nova chave privada). Com Cloud Shell, a alternativa é `bash functions/publicar-coleta.sh`.
+Fonte 2: emendas parlamentares enviadas para a cidade (ou o estado), por área. Portal da Transparência; precisa do segredo PORTAL_TRANSPARENCIA_CHAVE (nunca no código).

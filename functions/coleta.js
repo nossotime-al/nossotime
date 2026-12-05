@@ -100,6 +100,52 @@ async function acharLugar(grupo) {
   return { erro: `Não achei a cidade de "${texto}". No Time ADM, escreva o código IBGE da cidade (ex.: Maceió = 2704302).` }
 }
 
+/* ------------------------------------------------------------------ Portal da Transparência e parlamentares */
+const PORTAL = 'https://api.portaldatransparencia.gov.br/api-de-dados'
+const espera = (ms) => new Promise((ok) => setTimeout(ok, ms))
+/** O Portal aceita 90 consultas por minuto de dia: uma a cada 700 ms. */
+async function pegarPortal(url, chave) {
+  await espera(700)
+  for (let i = 0; i < 3; i++) {
+    const r = await fetch(url, { headers: { Accept: 'application/json', 'chave-api-dados': chave }, signal: AbortSignal.timeout(30000) }).catch(() => null)
+    if (r && r.ok) return r.json()
+    if (r && (r.status === 401 || r.status === 403)) throw new Error('O Portal recusou a chave (confira o segredo PORTAL_TRANSPARENCIA_CHAVE).')
+    await espera(5000 * (i + 1))
+  }
+  throw new Error('Portal da Transparência fora do ar.')
+}
+/** "1.234.567,89" ou 1234567.89 → 1234567.89 */
+function valor(v) {
+  if (typeof v === 'number') return v
+  const t = String(v || '').replace(/[^\d,.-]/g, '')
+  const n = Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t)
+  return Number.isFinite(n) ? n : 0
+}
+const titulo = (t) => String(t || '').toLowerCase().replace(/(^|\s)(\p{L})/gu, (m, a, b) => a + b.toUpperCase()).replace(/\s(De|Da|Do|Das|Dos|E)\s/g, (m) => m.toLowerCase())
+const chaveArea = (t) => slug(t) || 'outras'
+/** Destino da emenda é a cidade (prefeitura) ou o estado (governo)? Ex.: "MACEIÓ - AL", "ALAGOAS (UF)". */
+function destinoBate(local, lugar) {
+  const l = sem(local)
+  if (!l) return false
+  if (lugar.tipo === 'estado') return l === sem(lugar.nome) || l.startsWith(sem(lugar.nome) + ' uf') || l === sem(lugar.uf) || l.includes(`${sem(lugar.nome)} uf`)
+  const cidade = sem(lugar.nome)
+  return (l === cidade || l.startsWith(cidade + ' ')) && (!lugar.uf || l.includes(' ' + sem(lugar.uf)) || l === cidade)
+}
+/** Deputados federais e senadores em exercício do estado (APIs abertas da Câmara e do Senado). */
+async function parlamentaresDaUf(uf) {
+  const lista = []
+  const dep = await pegarJson(`https://dadosabertos.camara.leg.br/api/v2/deputados?siglaUf=${uf}&itens=100`)
+  for (const d of (dep && dep.dados) || []) if (d.nome) lista.push({ nome: d.nome, cargo: 'Deputado(a) federal' })
+  const sen = await pegarJson('https://legis.senado.leg.br/dadosabertos/senador/lista/atual.json')
+  const ps = (((sen || {}).ListaParlamentarEmExercicio || {}).Parlamentares || {}).Parlamentar || []
+  for (const p of [].concat(ps)) {
+    const id = p.IdentificacaoParlamentar || {}
+    if (id.UfParlamentar === uf && id.NomeParlamentar) lista.push({ nome: id.NomeParlamentar, cargo: 'Senador(a)' })
+  }
+  if (!lista.length) throw new Error(`Não achei os deputados e senadores de ${uf}.`)
+  return lista
+}
+
 /* ------------------------------------------------------------------ fontes (uma por item do Bloco 1) */
 const FONTES = [
   {
@@ -130,6 +176,54 @@ const FONTES = [
       }
     },
   },
+  {
+    // B1-02: emendas parlamentares que os deputados e senadores ENVIARAM para a cidade (ou para o estado, no governo),
+    // separadas por área (função de governo: Saúde, Educação, Assistência Social...). Portal da Transparência (CGU).
+    // A chave fica só no segredo PORTAL_TRANSPARENCIA_CHAVE (nunca no código: os repositórios são públicos).
+    id: 'emendas',
+    nome: 'Emendas parlamentares',
+    async coletar(lugar) {
+      const chave = process.env.PORTAL_TRANSPARENCIA_CHAVE
+      if (!chave) throw new Error('Falta a chave do Portal da Transparência (segredo PORTAL_TRANSPARENCIA_CHAVE).')
+      const autores = await parlamentaresDaUf(lugar.uf)
+      const ano = new Date().getFullYear()
+      const anos = [ano, ano - 1]
+      const vistas = new Map()
+      for (const a of anos) for (const autor of autores) {
+        for (let pagina = 1; pagina <= 30; pagina++) {
+          const url = `${PORTAL}/emendas?nomeAutor=${encodeURIComponent(autor.nome)}&ano=${a}&pagina=${pagina}`
+          const lista = await pegarPortal(url, chave)
+          if (!Array.isArray(lista) || !lista.length) break
+          for (const e of lista) {
+            if (!e || !e.codigoEmenda || vistas.has(e.codigoEmenda)) continue
+            if (!destinoBate(e.localidadeDoGasto, lugar)) continue
+            vistas.set(e.codigoEmenda, {
+              codigo: String(e.codigoEmenda), ano: Number(e.ano) || a, numero: String(e.numeroEmenda || ''),
+              autor: titulo(e.nomeAutor || e.autor || autor.nome), cargo: autor.cargo, tipo: String(e.tipoEmenda || ''),
+              area: titulo(e.funcao || 'Outras'), subarea: titulo(e.subfuncao || ''), destino: String(e.localidadeDoGasto || ''),
+              empenhado: valor(e.valorEmpenhado), liquidado: valor(e.valorLiquidado), pago: valor(e.valorPago),
+            })
+          }
+          if (lista.length < 15) break
+        }
+      }
+      const emendas = [...vistas.values()].sort((x, y) => y.empenhado - x.empenhado)
+      const somar = (l) => l.reduce((t, e) => ({ empenhado: t.empenhado + e.empenhado, liquidado: t.liquidado + e.liquidado, pago: t.pago + e.pago, quantidade: t.quantidade + 1 }), { empenhado: 0, liquidado: 0, pago: 0, quantidade: 0 })
+      const porArea = {}
+      for (const e of emendas) (porArea[chaveArea(e.area)] ||= { nome: e.area, lista: [] }).lista.push(e)
+      const areas = {}
+      for (const [k, v] of Object.entries(porArea)) areas[k] = { nome: v.nome, ...somar(v.lista), emendas: v.lista.slice(0, 100) }
+      const porAutor = {}
+      for (const e of emendas) (porAutor[e.autor] ||= { autor: e.autor, cargo: e.cargo, lista: [] }).lista.push(e)
+      return {
+        valor: somar(emendas).empenhado, unidade: 'R$', anos, fonte: 'Portal da Transparência (CGU)',
+        rotulo: `Emendas enviadas para ${lugar.nome}`,
+        total: somar(emendas), areas,
+        autores: Object.values(porAutor).map((x) => ({ autor: x.autor, cargo: x.cargo, ...somar(x.lista) })).sort((a, b) => b.empenhado - a.empenhado),
+        parlamentares_conferidos: autores.length,
+      }
+    },
+  },
 ]
 
 /* ------------------------------------------------------------------ rodada */
@@ -146,7 +240,7 @@ async function coletarInstituicao(inst, grupo, agora) {
   await db().ref(`${base}/lugar`).set({ ...lugar, tentativa_em: agora, achado_em: agora })
   for (const f of FONTES) {
     try {
-      const d = await f.coletar(lugar)
+      const d = await f.coletar(lugar, { grupo })
       // dado bom: grava por cima, com a data da coleta
       await db().ref(`${base}/${f.id}`).set({ ...d, nome: f.nome, local_nome: lugar.tipo === 'municipio' ? `${lugar.nome} (${lugar.uf})` : lugar.nome, local_codigo: lugar.codigo, coletado_em: agora, tentativa_em: agora })
       resumo.ok.push(f.id)
@@ -179,4 +273,4 @@ functions.http('coletaDados', async (req, res) => {
   } catch (x) { console.error(x); res.status(500).send(String(x.message || x)) }
 })
 
-module.exports = { nomeDoLugar, ufDoTexto, instituicaoDe, acharLugar, FONTES, rodada }
+module.exports = { nomeDoLugar, ufDoTexto, instituicaoDe, acharLugar, FONTES, rodada, valor, destinoBate, titulo }
