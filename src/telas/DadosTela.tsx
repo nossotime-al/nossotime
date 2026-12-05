@@ -204,7 +204,11 @@ function PainelSiconfi({ sc, area }: { sc: Siconfi | null | undefined; area: str
   const minha = area ? sc?.areas?.[area] : null
   const areas = Object.entries(sc?.areas ?? {}).filter(([, a]) => a.empenhado).sort(([, a], [, b]) => (b.empenhado ?? 0) - (a.empenhado ?? 0))
   const maior = areas[0]?.[1].empenhado ?? 1
-  const avisoSaude = sc?.aviso_saude && (!area || area === 'saude') && <p className="dp-aviso"><Icone n="alerta" t={15} /><span>{sc.aviso_saude}</span></p>
+  // B1-04: o SIOPS não tem API nem consulta por município; nada é gravado como se fosse do SIOPS. Só o aviso e o link oficial.
+  const avisoSaude = sc?.aviso_saude && (!area || area === 'saude') && <>
+    <p className="dp-aviso"><Icone n="alerta" t={15} /><span>{sc.aviso_saude}</span></p>
+    <a className="dp-link" href="https://www.gov.br/saude/pt-br/acesso-a-informacao/siops" target="_blank" rel="noopener noreferrer"><span>Abrir o SIOPS (site oficial)</span><Icone n="seta" t={16} /></a>
+  </>
   return (
     <section className="bloco dp-card dp-pagina">
       <p className="dp-sec">CONTAS OFICIAIS · {sc?.periodo_rotulo?.toUpperCase() ?? 'TESOURO NACIONAL'}</p>

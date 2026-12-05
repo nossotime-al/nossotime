@@ -51,3 +51,6 @@
 .dp-min.abaixo small { color: var(--ouro) }
 .dp-aviso { display: flex; gap: 8px; align-items: flex-start; margin: 14px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--amar-f); color: var(--amar-t); font-size: 12.5px; line-height: 1.4 }
 .dp-aviso .ic { flex: none; margin-top: 1px }
+.dp-link { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--linha); color: var(--acento); font-size: 13.5px; text-decoration: none }
+.dp-link span { min-width: 0 }
+.dp-link .ic { flex: none }
