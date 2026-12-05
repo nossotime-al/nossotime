@@ -45,3 +45,9 @@
 .dp-item b { display: block; font-size: 14px; color: var(--texto); overflow-wrap: anywhere }
 .dp-item small { display: block; font-size: 12px; color: var(--suave) }
 .dp-item .dp-v { text-align: right; flex: none }
+.dp-min { margin-bottom: 4px }
+.dp-min small { display: block; font-size: 12px; color: var(--suave); margin-top: 5px }
+.dp-min.abaixo .dp-trilho i { background: var(--ouro) }
+.dp-min.abaixo small { color: var(--ouro) }
+.dp-aviso { display: flex; gap: 8px; align-items: flex-start; margin: 14px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--amar-f); color: var(--amar-t); font-size: 12.5px; line-height: 1.4 }
+.dp-aviso .ic { flex: none; margin-top: 1px }

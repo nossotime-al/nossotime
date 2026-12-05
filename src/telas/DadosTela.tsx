@@ -14,11 +14,20 @@ import './dados-publicos.css'
 type Lugar = { tipo?: 'municipio' | 'estado'; codigo?: string; nome?: string; uf?: string }
 type Soma = { empenhado: number; liquidado: number; pago: number; quantidade: number }
 type Emenda = { codigo: string; ano: number; autor: string; cargo?: string; area: string; subarea?: string; tipo?: string; empenhado: number; liquidado: number; pago: number }
+type Minimo = { aplicado: number; minimo?: number } | null
+type AreaConta = { nome: string; dotacao?: number; empenhado?: number; liquidado?: number; pago?: number }
+type Siconfi = {
+  periodo_rotulo?: string; fonte?: string; coletado_em?: number; aviso_saude?: string
+  receita?: { prevista?: number; realizada?: number }; despesa?: { dotacao?: number; empenhada?: number; liquidada?: number; paga?: number }
+  areas?: Record<string, AreaConta>; minimos?: { saude?: Minimo; educacao?: Minimo; fundeb?: Minimo }
+  pessoal?: { ano: number; quadrimestre: number; valor?: number; pct?: number; limite_maximo?: number; limite_prudencial?: number; limite_alerta?: number } | null
+}
 type Emendas = { total?: Soma; areas?: Record<string, Soma & { nome: string; emendas?: Emenda[] }>; anos?: number[]; fonte?: string; coletado_em?: number }
 
 const FONTES = [
   { id: 'ibge', nome: 'Dados do IBGE', icone: 'grafico' },
   { id: 'emendas', nome: 'Emendas parlamentares', icone: 'dinheiro' },
+  { id: 'siconfi', nome: 'Contas (Siconfi)', icone: 'contas' },
   { id: 'transparencia-al', nome: 'Transparência AL', icone: 'documento', breve: true },
   { id: 'mais', nome: 'Mais fontes', icone: 'mais', breve: true },
 ] as const
@@ -55,6 +64,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg }: { fonte: string; ir: (h:
   const lugar = useNo<Lugar>(`${base}/lugar`)
   const alfa = useNo<Indicador>(`${base}/alfabetizacao`)
   const em = useNo<Emendas>(`${base}/emendas`)
+  const sc = useNo<Siconfi>(`${base}/siconfi`)
   const [cheia, setCheia] = useState(false)
   const atual = FONTES.some((f) => f.id === fonte && !('breve' in f)) ? fonte : 'ibge'
   const alternarCheia = () => {
@@ -67,6 +77,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg }: { fonte: string; ir: (h:
   const minhas = area ? (em?.areas?.[area] ?? null) : null
   const statusDe = (id: string) => {
     if (id === 'ibge') return alfa ? `1 dado · ${dia(alfa.coletado_em)}` : 'aguardando coleta'
+    if (id === 'siconfi') { if (!sc) return 'aguardando coleta'; const a = area ? sc.areas?.[area] : null; return area ? (a?.empenhado != null ? reais(a.empenhado) + ' gastos' : sc.periodo_rotulo ?? '') : sc.periodo_rotulo ?? '' }
     if (id === 'emendas') { const t = area ? minhas : em?.total; return em ? (t ? reais(t.empenhado) : 'nenhuma') : 'aguardando coleta' }
     return 'em breve'
   }
@@ -90,6 +101,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg }: { fonte: string; ir: (h:
         })}
       </div>
       {atual === 'ibge' && <PainelIbge lugar={lugar} alfa={alfa} />}
+      {atual === 'siconfi' && <PainelSiconfi sc={sc} area={area} />}
       {atual === 'emendas' && <PainelEmendas em={em} area={area} local={lugar?.nome || nomeOrg} />}
     </div>
   )
@@ -168,6 +180,63 @@ function PainelEmendas({ em, area, local }: { em: Emendas | null | undefined; ar
           ))}</>}
         <Data em={em.coletado_em} fonte={em.fonte} />
       </>}
+    </section>
+  )
+}
+
+/** B1-03: contas oficiais (Siconfi). Prefeito/Governador: tudo. Secretário: só a despesa da área dele (e o mínimo, em Saúde e Educação). */
+function PainelSiconfi({ sc, area }: { sc: Siconfi | null | undefined; area: string | null }) {
+  if (sc === undefined) return null
+  const minimoLinha = (nome: string, m?: Minimo) => m && (
+    <div className={'dp-min' + (m.minimo != null && m.aplicado < m.minimo ? ' abaixo' : '')}>
+      <Barras u="%" linhas={[{ nome, valor: m.aplicado, aqui: true, texto: `${pct(m.aplicado)}%` }]} />
+      <small>{m.minimo != null ? `Mínimo da lei: ${pct(m.minimo).replace(/,0$/, '')}%${m.aplicado < m.minimo ? ' · ainda abaixo (o mínimo vale no fim do ano)' : ' · cumprido até agora'}` : ''}</small>
+    </div>
+  )
+  const areaConta = (a: AreaConta) => (
+    <Barras u="" max={a.dotacao || a.empenhado || 1} linhas={[
+      ...(a.dotacao != null ? [{ nome: 'Orçamento do ano', valor: a.dotacao, texto: reais(a.dotacao) }] : []),
+      ...(a.empenhado != null ? [{ nome: 'Empenhado (reservado)', valor: a.empenhado, aqui: true, texto: reais(a.empenhado) }] : []),
+      ...(a.liquidado != null ? [{ nome: 'Liquidado (entregue)', valor: a.liquidado, texto: reais(a.liquidado) }] : []),
+      ...(a.pago != null ? [{ nome: 'Pago', valor: a.pago, texto: reais(a.pago) }] : []),
+    ]} />
+  )
+  const minha = area ? sc?.areas?.[area] : null
+  const areas = Object.entries(sc?.areas ?? {}).filter(([, a]) => a.empenhado).sort(([, a], [, b]) => (b.empenhado ?? 0) - (a.empenhado ?? 0))
+  const maior = areas[0]?.[1].empenhado ?? 1
+  const avisoSaude = sc?.aviso_saude && (!area || area === 'saude') && <p className="dp-aviso"><Icone n="alerta" t={15} /><span>{sc.aviso_saude}</span></p>
+  return (
+    <section className="bloco dp-card dp-pagina">
+      <p className="dp-sec">CONTAS OFICIAIS · {sc?.periodo_rotulo?.toUpperCase() ?? 'TESOURO NACIONAL'}</p>
+      <div className="dp-tit"><b>{area ? `Despesa de ${minha?.nome ?? 'sua área'}` : 'Contas da prefeitura'}</b><small>enviadas ao Tesouro Nacional (Siconfi), somadas no ano</small></div>
+      {!sc && <p className="dica">As contas aparecem aqui depois da primeira coleta automática (todo dia às 6h).</p>}
+      {sc && area && <>
+        {minha ? areaConta(minha) : <p className="dica">O Tesouro não mostra despesa desta área no último relatório.</p>}
+        {area === 'saude' && minimoLinha('Aplicado em saúde (recursos próprios)', sc.minimos?.saude)}
+        {area === 'educacao' && <>{minimoLinha('Aplicado no ensino (MDE)', sc.minimos?.educacao)}{minimoLinha('FUNDEB nos salários dos profissionais', sc.minimos?.fundeb)}</>}
+      </>}
+      {sc && !area && <>
+        <p className="dp-sec">RECEITA E DESPESA</p>
+        <Barras u="" max={Math.max(sc.receita?.prevista ?? 0, sc.despesa?.dotacao ?? 0, sc.receita?.realizada ?? 0, sc.despesa?.empenhada ?? 0) || 1} linhas={[
+          ...(sc.receita?.prevista != null ? [{ nome: 'Receita prevista no ano', valor: sc.receita.prevista, texto: reais(sc.receita.prevista) }] : []),
+          ...(sc.receita?.realizada != null ? [{ nome: 'Receita arrecadada', valor: sc.receita.realizada, aqui: true, texto: reais(sc.receita.realizada) }] : []),
+          ...(sc.despesa?.empenhada != null ? [{ nome: 'Despesa empenhada', valor: sc.despesa.empenhada, texto: reais(sc.despesa.empenhada) }] : []),
+          ...(sc.despesa?.paga != null ? [{ nome: 'Despesa paga', valor: sc.despesa.paga, texto: reais(sc.despesa.paga) }] : []),
+        ]} />
+        <p className="dp-sec">MÍNIMOS DA LEI</p>
+        {minimoLinha('Saúde (recursos próprios)', sc.minimos?.saude)}
+        {minimoLinha('Ensino (MDE)', sc.minimos?.educacao)}
+        {minimoLinha('FUNDEB nos salários', sc.minimos?.fundeb)}
+        {sc.pessoal?.pct != null && <><p className="dp-sec">FOLHA DE PESSOAL · {sc.pessoal.quadrimestre}º QUADRIMESTRE DE {sc.pessoal.ano}</p>
+          <div className={'dp-min' + (sc.pessoal.limite_alerta != null && sc.pessoal.pct >= sc.pessoal.limite_alerta ? ' abaixo' : '')}>
+            <Barras u="%" max={sc.pessoal.limite_maximo || 100} linhas={[{ nome: 'Gasto com pessoal / receita corrente líquida', valor: sc.pessoal.pct, aqui: true, texto: `${pct(sc.pessoal.pct)}%` }]} />
+            <small>{sc.pessoal.valor != null ? reais(sc.pessoal.valor) + ' · ' : ''}Limite máximo {pct(sc.pessoal.limite_maximo ?? 0).replace(/,0$/, '')}% · alerta {pct(sc.pessoal.limite_alerta ?? 0).replace(/,0$/, '')}%</small>
+          </div></>}
+        {areas.length > 0 && <><p className="dp-sec">DESPESA POR ÁREA (EMPENHADO)</p>
+          <Barras u="" max={maior} linhas={areas.slice(0, 12).map(([k, a]) => ({ nome: a.nome, valor: a.empenhado ?? 0, aqui: k === 'saude' || k === 'educacao', texto: reais(a.empenhado ?? 0) }))} /></>}
+      </>}
+      {avisoSaude}
+      {sc && <Data em={sc.coletado_em} fonte={sc.fonte} />}
     </section>
   )
 }

@@ -146,6 +146,35 @@ async function parlamentaresDaUf(uf) {
   return lista
 }
 
+/* ------------------------------------------------------------------ Siconfi (Tesouro Nacional) */
+const SICONFI = 'https://apidatalake.tesouro.gov.br/ords/siconfi/tt'
+const FUNCOES = ['Legislativa', 'Judiciária', 'Essencial à Justiça', 'Administração', 'Defesa Nacional', 'Segurança Pública', 'Relações Exteriores', 'Assistência Social', 'Previdência Social', 'Saúde', 'Trabalho', 'Educação', 'Cultura', 'Direitos da Cidadania', 'Urbanismo', 'Habitação', 'Saneamento', 'Gestão Ambiental', 'Ciência e Tecnologia', 'Agricultura', 'Organização Agrária', 'Indústria', 'Comércio e Serviços', 'Comunicações', 'Energia', 'Transporte', 'Desporto e Lazer', 'Encargos Especiais']
+async function siconfi(caminho) {
+  const j = await pegarJson(`${SICONFI}/${caminho}`)
+  return (j && j.items) || []
+}
+/** Último bimestre publicado (RREO) do ente: tenta do mais novo para o mais velho. */
+async function ultimoRreo(ente, esfera) {
+  const ano = new Date().getFullYear()
+  for (const a of [ano, ano - 1]) for (let p = 6; p >= 1; p--) {
+    const itens = await siconfi(`rreo?an_exercicio=${a}&nr_periodo=${p}&co_tipo_demonstrativo=RREO&no_anexo=${encodeURIComponent('RREO-Anexo 14')}&co_esfera=${esfera}&id_ente=${ente}`)
+    if (itens.length) return { ano: a, periodo: p, simplificado: itens }
+  }
+  return null
+}
+async function ultimoRgf(ente, esfera) {
+  const ano = new Date().getFullYear()
+  for (const a of [ano, ano - 1]) for (let p = 3; p >= 1; p--) {
+    const itens = await siconfi(`rgf?an_exercicio=${a}&in_periodicidade=Q&nr_periodo=${p}&co_tipo_demonstrativo=RGF&no_anexo=${encodeURIComponent('RGF-Anexo 01')}&co_esfera=${esfera}&co_poder=E&id_ente=${ente}`)
+    if (itens.length) return { ano: a, periodo: p, itens }
+  }
+  return null
+}
+const achar = (itens, cod, coluna) => {
+  const x = itens.find((i) => i.cod_conta === cod && (coluna instanceof RegExp ? coluna.test(i.coluna) : i.coluna === coluna))
+  return x ? Number(x.valor) : null
+}
+
 /* ------------------------------------------------------------------ fontes (uma por item do Bloco 1) */
 const FONTES = [
   {
@@ -221,6 +250,67 @@ const FONTES = [
         total: somar(emendas), areas,
         autores: Object.values(porAutor).map((x) => ({ autor: x.autor, cargo: x.cargo, ...somar(x.lista) })).sort((a, b) => b.empenhado - a.empenhado),
         parlamentares_conferidos: autores.length,
+      }
+    },
+  },
+  {
+    // B1-03: contas oficiais enviadas ao Tesouro (Siconfi): receita, despesa por área, mínimos de saúde e educação, folha.
+    // Atenção (regra do B1-04): a despesa de saúde daqui é a do Siconfi, NÃO é o SIOPS.
+    id: 'siconfi',
+    nome: 'Contas (Siconfi)',
+    async coletar(lugar) {
+      const esfera = lugar.tipo === 'estado' ? 'E' : 'M'
+      const r = await ultimoRreo(lugar.codigo, esfera)
+      if (!r) throw new Error('O Tesouro ainda não tem relatório (RREO) deste ente.')
+      const sim = r.simplificado
+      const ate = /Até o Bimestre/i
+      const minimo = (cod) => {
+        const aplicado = achar(sim, cod, /% Aplicado/i), min = achar(sim, cod, /% Mínimo/i)
+        return aplicado == null ? null : { aplicado, minimo: min, valor: achar(sim, cod, /Valor Apurado/i) }
+      }
+      // despesa por área (função de governo), RREO Anexo 02, do mesmo bimestre
+      const a2 = await siconfi(`rreo?an_exercicio=${r.ano}&nr_periodo=${r.periodo}&co_tipo_demonstrativo=RREO&no_anexo=${encodeURIComponent('RREO-Anexo 02')}&co_esfera=${esfera}&id_ente=${lugar.codigo}`)
+      const areas = {}
+      for (const i of a2) {
+        if (!/exceto intra/i.test(i.rotulo || '') && !/^padr/i.test(i.rotulo || '')) continue
+        const nome = FUNCOES.find((f) => sem(f) === sem(i.conta))
+        if (!nome) continue
+        const k = chaveArea(nome)
+        const a = (areas[k] ||= { nome })
+        const c = String(i.coluna || '')
+        if (/DOTA[ÇC][ÃA]O ATUALIZADA/i.test(c) && a.dotacao == null) a.dotacao = Number(i.valor)
+        else if (/EMPENHADAS AT[ÉE] O BIMESTRE/i.test(c) && a.empenhado == null) a.empenhado = Number(i.valor)
+        else if (/LIQUIDADAS AT[ÉE] O BIMESTRE/i.test(c) && a.liquidado == null) a.liquidado = Number(i.valor)
+        else if (/PAGAS AT[ÉE] O BIMESTRE/i.test(c) && a.pago == null) a.pago = Number(i.valor)
+      }
+      const g = await ultimoRgf(lugar.codigo, esfera).catch(() => null)
+      const pessoal = g ? {
+        ano: g.ano, quadrimestre: g.periodo,
+        valor: achar(g.itens, 'DespesaComPessoalTotal', 'Valor'), pct: achar(g.itens, 'DespesaComPessoalTotal', /% sobre a RCL/i),
+        limite_maximo: achar(g.itens, 'LimiteMaximoDespesaComPessoalTotal', /% sobre a RCL/i),
+        limite_prudencial: achar(g.itens, 'LimitePrudencialDespesaComPessoalTotal', /% sobre a RCL/i),
+        limite_alerta: achar(g.itens, 'LimiteDeAlertaDespesaComPessoalTotal', /% sobre a RCL/i),
+        rcl: achar(g.itens, 'ReceitaCorrenteLiquidaLimiteLegal', 'Valor'),
+      } : null
+      const receita = {
+        prevista: achar(sim, 'PrevisaoAtualizadaDemonstrativoSimplificadoBalancoOrcamentario', ate),
+        realizada: achar(sim, 'ReceitasRealizadasDemonstrativoSimplificadoBalancoOrcamentario', ate),
+      }
+      const despesa = {
+        dotacao: achar(sim, 'DotacaoAtualizadaDemonstrativoSimplificadoBalancoOrcamentario', ate),
+        empenhada: achar(sim, 'DespesasEmpenhadasDemonstrativoSimplificadoBalancoOrcamentario', ate),
+        liquidada: achar(sim, 'DespesasLiquidadasDemonstrativoSimplificadoBalancoOrcamentario', ate),
+        paga: achar(sim, 'DespesasPagasDemonstrativoSimplificadoBalancoOrcamentario', ate),
+      }
+      if (receita.realizada == null && despesa.empenhada == null) throw new Error('O relatório do Tesouro veio sem receita e despesa.')
+      return {
+        valor: receita.realizada ?? 0, unidade: 'R$', ano: r.ano, periodo: r.periodo,
+        periodo_rotulo: `${r.periodo}º bimestre de ${r.ano}`,
+        fonte: 'Tesouro Nacional · Siconfi', rotulo: 'Contas oficiais',
+        receita, despesa, areas,
+        minimos: { saude: minimo('AplicacaoTotalDasDespesasComAcoesEServicosPublicosDeSaude'), educacao: minimo('MinimoAnualDasReceitasDeImpostosNaManutencaoEDesenvolvimentoDoEnsinoDemonstrativoSimplificado'), fundeb: minimo('MinimoAnualDoFUNDEBNaRemuneracaoDoMagisterioComEducacaoInfantilEnsinoFundamentalEMedioDemonstrativoSimplificado') },
+        pessoal,
+        aviso_saude: 'Despesa de saúde das contas enviadas ao Tesouro (Siconfi). Não é o SIOPS.',
       }
     },
   },
