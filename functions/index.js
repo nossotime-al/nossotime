@@ -114,6 +114,7 @@ functions.cloudEvent('opInspecao', async (ev) => {
 require('./vigias')
 require('./semanal')
 require('./passe')
+require('./coleta')
 
 /* ------------------------------------------------------------------ Avisos fixados (pedido do dono 30/11)
  * Quando o Gabinete do Prefeito/Governador, o Secretário (secretaria única) ou o Time ADM grava um aviso em

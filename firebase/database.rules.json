@@ -483,6 +483,9 @@
           ".read": "((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) || (auth != null && root.child('timeadm_admins').child(auth.uid).child('ativo').val() === true))",
           ".write": "((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) || (auth != null && root.child('timeadm_admins').child(auth.uid).child('ativo').val() === true))"
         },
+        "indicadores": {
+          ".read": "auth != null"
+        },
         "config": {
           ".read": "auth != null",
           "ia_ativa": {

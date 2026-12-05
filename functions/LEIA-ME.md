@@ -18,3 +18,11 @@ Publicados pelo mesmo `publicar.sh`. Eles:
 - guardam em `auditoria/AAAA-MM` cada ação sensível (ADM criado ou tirado, pessoa nova, desativada ou apagada, lixeira, chamado / inspeção / item apagado de vez);
 - avisam o dono no celular e em `seguranca/alertas` quando aparece um ADM novo (feito por outra pessoa) ou quando alguém apaga 10 coisas ou mais na mesma hora.
 Só o servidor grava nesses nós; só o dono lê.
+
+# Motor de coleta de dados públicos (functions/coleta.js, Bloco 1)
+
+Todo dia às 6h de Maceió busca os dados públicos de cada cliente e grava em
+`instituicoes_extensoes/{inst}/indicadores/{fonte}`. A cidade (prefeitura) ou o estado (governo) é achado
+sozinho pelo nome do cliente; se o nome não bastar, o Time ADM grava o código IBGE no cliente (`ibge_codigo`).
+O último dado bom nunca é apagado: se a coleta falhar, só ficam a hora da tentativa e o erro.
+Fonte 1: alfabetização (IBGE, Censo 2022, SIDRA tabela 9543). Publicar: `bash functions/publicar-coleta.sh`.
