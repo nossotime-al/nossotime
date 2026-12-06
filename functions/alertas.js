@@ -48,6 +48,34 @@ const COMPARAR = {
     }
     return out
   },
+  siconfi(antigo, novo) {
+    // B1-03 + regra do dono (06/12): receita nova (bimestre novo no Tesouro) e mínimos da lei (saúde 15%, educação 25%, FUNDEB 70%)
+    const out = []
+    const novoPer = `${novo.ano}-${novo.periodo}`, velhoPer = `${antigo.ano}-${antigo.periodo}`
+    if (novoPer === velhoPer) return out
+    const rn = (novo.receita || {}).realizada, rv = novo.ano === antigo.ano ? (antigo.receita || {}).realizada || 0 : 0
+    if (rn != null && rn - rv > 0.5) {
+      out.push({ tipo: 'receita', titulo: `Receita nova · ${novo.periodo_rotulo}`, origem: 'Tesouro Nacional (Siconfi)', area: 'todas', area_nome: 'Todas as áreas',
+        valor: rn - rv, ref: `receita-${novoPer}` })
+    }
+    const NOMES = { saude: ['Saúde', 'saude'], educacao: ['Educação', 'educacao'], fundeb: ['FUNDEB', 'educacao'] }
+    for (const [k, [nome, area]] of Object.entries(NOMES)) {
+      const m = (novo.minimos || {})[k]
+      if (!m || m.aplicado == null || m.minimo == null) continue
+      const ok = m.aplicado >= m.minimo
+      const antes = (antigo.minimos || {})[k]
+      const okAntes = antes && antes.aplicado != null && antes.minimo != null ? antes.aplicado >= antes.minimo : null
+      // avisa quando fica abaixo, e quando volta a cumprir (meta alcançada)
+      if (!ok || okAntes === false) {
+        out.push({
+          tipo: ok ? 'meta_alcancada' : 'abaixo_minimo', titulo: ok ? `${nome}: mínimo da lei alcançado` : `${nome} abaixo do mínimo da lei`,
+          origem: novo.periodo_rotulo, area, area_nome: nome === 'FUNDEB' ? 'Educação' : nome, valor: m.aplicado,
+          texto: `${String(m.aplicado).replace('.', ',')}% aplicado (mínimo: ${m.minimo}%)`, ref: `minimo-${k}-${novoPer}`,
+        })
+      }
+    }
+    return out
+  },
   repasses_estado(antigo, novo) {
     const ano = String((novo.anos || [])[0] || '')
     const velho = ((antigo.por_ano || {})[ano] || {}).tipos || []
@@ -67,7 +95,15 @@ const SAUDE = {
   sinan(_antigo, novo) {
     const out = []
     for (const [id, d] of Object.entries(novo.doencas || {})) {
-      if (!d || !d.serie || !d.acima || d.desatualizado || !d.ultima) continue
+      if (!d || !d.serie || d.desatualizado || !d.ultima) continue
+      const antes = _antigo && _antigo.doencas && _antigo.doencas[id]
+      if (!d.acima) {
+        // voltou para dentro da média (estava acima na coleta anterior)
+        if (antes && antes.acima) out.push({ tipo: 'normalizou', doenca: id, titulo: `${d.nome} voltou para a média`, origem: `Semana ${d.ultima.semana} de ${d.ultima.ano}`,
+          area: 'saude', area_nome: 'Saúde', valor: d.ultima.valor, media: d.media_ano_anterior,
+          texto: `${d.ultima.valor} casos na semana ${d.ultima.semana} (média de ${d.media_ano_anterior} por semana no ano anterior)`, ref: `sinan-ok-${id}-${d.ultima.se}` })
+        continue
+      }
       out.push({
         tipo: 'doenca', doenca: id, titulo: `${d.nome} acima da média`, origem: `Semana ${d.ultima.semana} de ${d.ultima.ano}`,
         area: 'saude', area_nome: 'Saúde', valor: d.ultima.valor, media: d.media_ano_anterior,
@@ -83,12 +119,20 @@ SAUDE.pni = (_antigo, novo) => {
   // B1-10: vacina importante abaixo da meta do Ministério (90% ou 95%). Só com o ano lido até o último mês publicado.
   if (!novo || novo.meses_faltando || !novo.cobertura) return []
   const mes = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'][(novo.ate_mes || 1) - 1]
-  return Object.entries(novo.cobertura).filter(([, c]) => c && c.abaixo).map(([id, c]) => ({
+  const antes = (_antigo && _antigo.cobertura) || {}
+  // meta alcançada: estava abaixo na coleta anterior e agora bateu a meta
+  const alcancou = Object.entries(novo.cobertura).filter(([id, c]) => c && c.cobertura != null && !c.abaixo && antes[id] && antes[id].abaixo).map(([id, c]) => ({
+    tipo: 'meta_alcancada', vacina: id, titulo: `${c.nome}: meta alcançada`, origem: `Até ${mes} de ${novo.ano}`,
+    area: 'saude', area_nome: 'Saúde', valor: c.cobertura, meta: c.meta,
+    texto: `Cobertura de ${String(c.cobertura).replace('.', ',')}% (meta do Ministério: ${c.meta}%)`,
+    ref: `pni-ok-${id}-${novo.ano}-${novo.ate_mes}`,
+  }))
+  return alcancou.concat(Object.entries(novo.cobertura).filter(([, c]) => c && c.abaixo).map(([id, c]) => ({
     tipo: 'vacina', vacina: id, titulo: `${c.nome} abaixo da meta`, origem: `Até ${mes} de ${novo.ano}`,
     area: 'saude', area_nome: 'Saúde', valor: c.cobertura, meta: c.meta,
     texto: `Cobertura de ${String(c.cobertura).replace('.', ',')}% (meta do Ministério: ${c.meta}%)`,
     ref: `pni-${id}-${novo.ano}-${novo.ate_mes}`,
-  }))
+  })))
 }
 
 /* ------------------------------------------------------------------ quem recebe */
@@ -158,10 +202,16 @@ async function gerarAlertas(inst, fonteId, antigo, novo) {
     novos++
     const uids = await destinatarios(inst, a.area)
     // regra do dono (06/12): todo alerta vai por todos os canais (painel, celular e WhatsApp)
-    if (saude) await push(uids, `Alerta de saúde: ${a.titulo}`, a.texto)
-    else await push(uids, `Recurso recebido: ${reais(a.valor)}`, `${a.titulo} · ${a.origem || ''} · ${a.area_nome || ''}`)
-    if (saude) await whatsapp(uids, process.env.WHATSAPP_MODELO_SAUDE || 'alerta_saude', [a.titulo, a.texto, alerta.data])
-    else await whatsapp(uids, process.env.WHATSAPP_MODELO || 'recurso_recebido', [reais(a.valor), a.titulo, a.origem || '-', a.area_nome || '-', alerta.data])
+    // alerta com frase pronta (saúde, metas, mínimos da lei) usa o modelo de 3 campos; dinheiro novo usa o de 5 campos.
+    // A mensagem já sai completa para o chefe repassar à equipe técnica.
+    if (a.texto) {
+      await push(uids, `${saude ? 'Alerta de saúde' : 'Alerta'}: ${a.titulo}`, a.texto)
+      await whatsapp(uids, process.env.WHATSAPP_MODELO_SAUDE || 'alerta_saude', [a.titulo, `${a.texto} · ${a.origem || ''}`, alerta.data])
+    } else {
+      const rotulo = a.tipo === 'receita' ? 'Receita nova' : a.tipo === 'emenda' ? 'Emenda paga' : 'Recurso recebido'
+      await push(uids, `${rotulo}: ${reais(a.valor)}`, `${a.titulo} · ${a.origem || ''} · ${a.area_nome || ''}`)
+      await whatsapp(uids, process.env.WHATSAPP_MODELO || 'recurso_recebido', [reais(a.valor), a.titulo, a.origem || '-', a.area_nome || '-', alerta.data])
+    }
   }
   return novos
 }

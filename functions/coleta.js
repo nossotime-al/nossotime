@@ -81,6 +81,16 @@ async function acharLugar(grupo) {
   const TEMAS = /^(saude|educacao|assistencia social|cultura|esporte|meio ambiente|fazenda|obras|turismo|seguranca|planejamento|administracao|infraestrutura|teste)$/
   const procura = [base.prefeitura, base.marca_nome, base.nome].filter(Boolean).map(nomeDoLugar).filter((p) => p && !TEMAS.test(p))
   const uf = ufDoTexto(base.prefeitura || base.nome)
+  // Secretaria de Estado sozinha (modelo "secretaria", sem governo): os dados são do ESTADO inteiro (regra do dono, 06/12)
+  const textos = [base.prefeitura, base.marca_nome, base.nome].filter(Boolean).map(sem)
+  const lista = await estados()
+  // "estadual" escrito no nome, ou a marca é só o nome de um estado ("Nosso Time Alagoas")
+  const estadual = !governo && textos.some((t) => /\b(de estado|estadual|do estado|governo)\b/.test(t) || lista.some((x) => sem(x.nome) === t))
+  if (estadual) {
+    const e = lista.find((x) => textos.some((t) => new RegExp(`\\b${sem(x.nome)}\\b`).test(t))) || lista.find((x) => x.sigla === uf)
+    if (e) return { tipo: 'estado', codigo: String(e.id), nome: e.nome, uf: e.sigla, uf_codigo: String(e.id), como: 'automático pelo nome (secretaria estadual)' }
+    return { erro: `Não achei o estado de "${texto}". No Time ADM, escreva o código IBGE do estado (ex.: Alagoas = 27).` }
+  }
   if (governo) {
     for (const p of procura) {
       const e = (await estados()).find((x) => sem(x.nome) === p || sem(x.sigla) === p)
@@ -428,7 +438,20 @@ const FONTES = [
     // Passou da média do ano anterior: alerta vermelho para o Secretário de Saúde e os chefes (functions/alertas.js).
     id: 'sinan',
     nome: 'Doenças de notificação (SINAN)',
-    coletar: (lugar, { antigo }) => require('./sinan').coletarSinan(lugar, antigo),
+    async coletar(lugar, { antigo }) {
+      // governo: lista das cidades do estado para somar o estado inteiro
+      const cidades = lugar.tipo === 'estado'
+        ? (await municipios()).filter((m) => m['UF-sigla'] === lugar.uf).map((m) => ({ codigo: String(m['municipio-id']), nome: m['municipio-nome'] }))
+        : []
+      return require('./sinan').coletarSinan(lugar, antigo, cidades)
+    },
+  },
+  {
+    // B1-11: população, PIB total e por pessoa, renda média e escolaridade (IBGE), comparados com o estado e o Brasil
+    id: 'ibge_perfil',
+    nome: 'Perfil da cidade (IBGE)',
+    intervaloDias: 7,
+    coletar: (lugar, { antigo }) => require('./ibge-perfil').coletarPerfil(lugar, antigo),
   },
   {
     // B1-10: vacinação (SI-PNI). Arquivos enormes do Brasil inteiro: o robô lê em fluxo, guarda o resumo de cada mês

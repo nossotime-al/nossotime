@@ -71,7 +71,7 @@ function Faixa({ a, eu, noAlertas }: { a: Alerta; eu: { nome: string }; noAlerta
     if (uid) void set(ref(db, `instituicoes_extensoes/${INST}/${noAlertas}/${a.id}/cientes/${uid}`), { nome: eu.nome || '', em: Date.now() })
   }
   return (
-    <div className="ar-faixa">
+    <div className={'ar-faixa' + (['abaixo_minimo', 'vacina', 'doenca'].includes(a.tipo) ? ' ruim' : ['meta_alcancada', 'normalizou'].includes(a.tipo) ? ' bom' : '')}>
       <span className="ar-ic"><Icone n={a.texto ? 'alerta' : 'dinheiro'} t={18} /></span>
       {a.texto ? (
         <div className="ar-m">
@@ -109,10 +109,10 @@ export function AlertasRecursos({ eu, todas, nomeOrg, tipo = 'recursos' }: { eu:
   return (
     <section className={'bloco ar-card' + (saude ? ' ar-saude' : '')}>
       <div className="ar-sec">
-        <span>{saude ? 'ALERTAS DE SAÚDE' : 'RECURSOS RECEBIDOS'}</span>
+        <span>{saude ? 'ALERTAS DE SAÚDE' : 'RECURSOS E CONTAS'}</span>
         {novos.length > 0 && <em>{novos.length} {novos.length === 1 ? 'novo' : 'novos'}</em>}
       </div>
-      {!novos.length && <p className="dica">{saude ? 'Quando dengue, chikungunya ou zika passar da média do ano anterior, ou uma vacina ficar abaixo da meta, aparece aqui.' : 'Quando chegar emenda ou repasse pago, aparece aqui (conferido todo dia às 6h).'}</p>}
+      {!novos.length && <p className="dica">{saude ? 'Quando dengue, chikungunya ou zika passar da média do ano anterior, ou uma vacina ficar abaixo da meta, aparece aqui.' : 'Quando chegar emenda, repasse ou receita nova, ou um mínimo da lei mudar, aparece aqui (conferido todo dia às 6h).'}</p>}
       {soltas.map((a) => <Faixa key={a.id} a={a} eu={eu} noAlertas={noAlertas} />)}
       {resto > 0 && (
         <button className="ar-pilha" onClick={() => setAberto(true)}>

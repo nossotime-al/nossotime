@@ -109,3 +109,5 @@
 .dp-vac.abaixo .dp-t b { color: var(--verm-t, #c0392b) }
 .dp-vac.ok .dp-trilho i { background: var(--ok, #1fae7a) }
 .dp-vac > small { display: block; margin-top: 3px; font-size: 11.5px; color: var(--suave) }
+.ar-faixa.ruim { --ar: var(--verm-t, #c0392b) }
+.ar-faixa.bom { --ar: var(--ok, #1fae7a) }

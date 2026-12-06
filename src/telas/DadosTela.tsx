@@ -84,6 +84,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg }: { fonte: string; ir: (h:
   const lt = useNo<LeitosDados>(`${base}/leitos`)
   const sn = useNo<SinanDados>(`${base}/sinan`)
   const pn = useNo<PniDados>(`${base}/pni`)
+  const pf = useNo<Perfil>(`${base}/ibge_perfil`)
   const [cheia, setCheia] = useState(false)
   const atual = FONTES.some((f) => f.id === fonte && !('breve' in f) && vePara(f, area)) ? fonte : 'ibge'
   const alternarCheia = () => {
@@ -95,7 +96,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg }: { fonte: string; ir: (h:
   useEffect(() => { const f = () => { if (!document.fullscreenElement) setCheia(false) }; document.addEventListener('fullscreenchange', f); return () => document.removeEventListener('fullscreenchange', f) }, [])
   const minhas = area ? (em?.areas?.[area] ?? null) : null
   const statusDe = (id: string) => {
-    if (id === 'ibge') return alfa ? `1 dado · ${dia(alfa.coletado_em)}` : 'aguardando coleta'
+    if (id === 'ibge') return pf?.local?.populacao ? `${pf.local.populacao.toLocaleString('pt-BR')} habitantes` : alfa ? `1 dado · ${dia(alfa.coletado_em)}` : 'aguardando coleta'
     if (id === 'siconfi') { if (!sc) return 'aguardando coleta'; const a = area ? sc.areas?.[area] : null; return area ? (a?.empenhado != null ? reais(a.empenhado) + ' gastos' : sc.periodo_rotulo ?? '') : sc.periodo_rotulo ?? '' }
     if (id === 'educacao') return ed ? (ed.cidade?.ideb?.iniciais != null ? `IDEB ${num1(ed.cidade.ideb.iniciais)} · ${ed.cidade.escolas ?? 0} escolas` : `${ed.cidade?.escolas ?? 0} escolas`) : 'aguardando coleta'
     if (id === 'datasus' && sn?.acima?.length) return `${sn.acima.join(', ')} acima da média`
@@ -129,9 +130,9 @@ export function DadosTela({ fonte, ir, area, nomeOrg }: { fonte: string; ir: (h:
           )
         })}
       </div>
-      {atual === 'ibge' && <PainelIbge lugar={lugar} alfa={alfa} />}
+      {atual === 'ibge' && <><PainelPerfil pf={pf} lugar={lugar} /><PainelIbge lugar={lugar} alfa={alfa} /></>}
       {atual === 'educacao' && <PainelEducacao ed={ed} />}
-      {atual === 'datasus' && <PainelDatasus cn={cn} lt={lt} sn={sn} pn={pn} />}
+      {atual === 'datasus' && <PainelDatasus cn={cn} lt={lt} sn={sn} pn={pn} estado={lugar?.tipo === 'estado'} />}
       {atual === 'repasses' && <PainelRepasses rp={rp} area={area} local={lugar?.nome || nomeOrg} />}
       {atual === 'siconfi' && <PainelSiconfi sc={sc} area={area} />}
       {atual === 'emendas' && <PainelEmendas em={em} area={area} local={lugar?.nome || nomeOrg} />}
@@ -149,6 +150,53 @@ function Barras({ linhas, u = '%', max = 100 }: { linhas: { nome: string; valor:
 }
 const Data = ({ em, fonte }: { em?: number; fonte?: string }) => <p className="dp-data"><Icone n="relogio" t={13} /><span>Coletado em {dia(em)} · {fonte}</span></p>
 const UFS: Record<string, string> = { AC: 'Acre', AL: 'Alagoas', AP: 'Amapá', AM: 'Amazonas', BA: 'Bahia', CE: 'Ceará', DF: 'Distrito Federal', ES: 'Espírito Santo', GO: 'Goiás', MA: 'Maranhão', MT: 'Mato Grosso', MS: 'Mato Grosso do Sul', MG: 'Minas Gerais', PA: 'Pará', PB: 'Paraíba', PR: 'Paraná', PE: 'Pernambuco', PI: 'Piauí', RJ: 'Rio de Janeiro', RN: 'Rio Grande do Norte', RS: 'Rio Grande do Sul', RO: 'Rondônia', RR: 'Roraima', SC: 'Santa Catarina', SP: 'São Paulo', SE: 'Sergipe', TO: 'Tocantins' }
+
+type Lugar3 = { pib?: number | null; populacao?: number | null; ano_populacao?: number; pib_per_capita?: number | null; renda_media?: number | null; escolaridade?: { sem_fundamental: number | null; fundamental: number | null; medio: number | null; superior: number | null } }
+type Perfil = { local?: Lugar3; estado?: Lugar3; brasil?: Lugar3; ano_pib?: number; aviso?: string; coletado_em?: number; fonte?: string }
+/** B1-11: população, PIB, renda e escolaridade, comparados (cidade × estado × Brasil, ou estado × Brasil no governo). */
+function PainelPerfil({ pf, lugar }: { pf: Perfil | null | undefined; lugar: Lugar | null | undefined }) {
+  if (pf === undefined) return null
+  const n = (v?: number | null) => (v == null ? '-' : v.toLocaleString('pt-BR'))
+  const rs = (v?: number | null) => (v == null ? '-' : v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }))
+  const nomeLocal = lugar?.nome || 'Aqui'
+  const nomeEstado = UFS[lugar?.uf ?? ''] || 'Estado'
+  const quem = (pf ? [['local', nomeLocal], ...(pf.estado ? [['estado', nomeEstado]] : []), ['brasil', 'Brasil']] : []) as ['local' | 'estado' | 'brasil', string][]
+  const comparar = (campo: 'pib_per_capita' | 'renda_media', fmt: (v: number) => string) => {
+    const linhas = quem.map(([k, nome]) => ({ nome, v: pf?.[k]?.[campo] })).filter((x) => x.v != null) as { nome: string; v: number }[]
+    const max = Math.max(1, ...linhas.map((x) => x.v))
+    return <Barras max={max} linhas={linhas.map((x, i) => ({ nome: x.nome, valor: x.v, aqui: i === 0, texto: fmt(x.v) }))} />
+  }
+  const esc = pf?.local?.escolaridade
+  return (
+    <section className="bloco dp-card dp-pagina">
+      <p className="dp-sec">DADOS DO IBGE · PERFIL</p>
+      <div className="dp-tit"><b>População, economia e escolaridade</b><small>comparado com {pf?.estado ? `${nomeEstado} e o Brasil` : 'o Brasil'}</small></div>
+      {!pf && <p className="dica">Os dados aparecem aqui depois da primeira coleta automática (uma vez por semana).</p>}
+      {pf && <>
+        {pf.aviso && <p className="dp-aviso">{pf.aviso}</p>}
+        <div className="dp-kpis">
+          <div><b>{n(pf.local?.populacao)}</b><small>habitantes{pf.local?.ano_populacao ? ` (estimativa ${pf.local.ano_populacao})` : ''}</small></div>
+          <div><b>{pf.local?.pib != null ? reais(pf.local.pib) : '-'}</b><small>PIB{pf.ano_pib ? ` de ${pf.ano_pib}` : ''}</small></div>
+        </div>
+        <p className="dp-sec">PIB POR PESSOA{pf.ano_pib ? ` · ${pf.ano_pib}` : ''}</p>
+        {comparar('pib_per_capita', rs)}
+        <p className="dp-sec">RENDA MÉDIA POR PESSOA · CENSO 2022</p>
+        {comparar('renda_media', rs)}
+        {esc && <>
+          <p className="dp-sec">ESCOLARIDADE · 25 ANOS OU MAIS · CENSO 2022</p>
+          <Barras linhas={[
+            { nome: 'Superior completo', valor: esc.superior ?? 0, aqui: true },
+            { nome: 'Médio completo', valor: esc.medio ?? 0 },
+            { nome: 'Fundamental completo', valor: esc.fundamental ?? 0 },
+            { nome: 'Sem fundamental completo', valor: esc.sem_fundamental ?? 0 },
+          ]} />
+          {(pf.estado?.escolaridade || pf.brasil?.escolaridade) && <p className="dp-frase">Superior completo: {pct(esc.superior ?? 0)}% {pf.estado?.escolaridade ? `· ${nomeEstado} ${pct(pf.estado.escolaridade.superior ?? 0)}%` : ''} {pf.brasil?.escolaridade ? `· Brasil ${pct(pf.brasil.escolaridade.superior ?? 0)}%` : ''}</p>}
+        </>}
+        <Data em={pf.coletado_em} fonte={pf.fonte} />
+      </>}
+    </section>
+  )
+}
 
 function PainelIbge({ lugar, alfa }: { lugar: Lugar | null | undefined; alfa: Indicador | null | undefined }) {
   if (alfa === undefined) return null
@@ -168,7 +216,6 @@ function PainelIbge({ lugar, alfa }: { lugar: Lugar | null | undefined; alfa: In
         <p className="dp-frase">{frase}</p>
         <Data em={alfa.coletado_em} fonte={alfa.fonte} />
       </>}
-      <p className="dp-breve"><Icone n="mais" t={16} /><span>População, PIB e outros dados do IBGE entram aqui depois.</span></p>
     </section>
   )
 }
@@ -367,18 +414,18 @@ const SISTEMAS_DATASUS = [
 type UnidadeCnes = { cnes: string; nome: string; tipo: string; tipo_codigo: string; endereco?: string; bairro?: string; fone?: string; turno?: string; lat?: number; lng?: number }
 type CnesDados = { valor: number; rede: string; total_local: number; por_tipo_rede?: Record<string, { tipo: string; quantidade: number }>; unidades?: Record<string, UnidadeCnes>; coletado_em?: number; fonte?: string; erro?: string }
 type LeitosDados = { valor: number; periodo: string; aviso?: string; leitos: { existentes: number; sus: number; uti: number; uti_sus: number; uti_adulto: number; uti_pediatrica: number; uti_neonatal: number }; hospitais?: { cnes: string; nome: string; tipo: string; publico: boolean; existentes: number; sus: number; uti: number }[]; quantidade_hospitais?: number; coletado_em?: number; fonte?: string }
-type Doenca = { nome: string; serie: boolean; link?: string; desatualizado?: boolean; acima?: boolean; media_ano_anterior?: number | null; total_ano?: number; notificacoes_ano?: number | null
+type Doenca = { cidades_acima?: { nome: string; valor: number; media: number | null }[]; quantas_acima?: number; nome: string; serie: boolean; link?: string; desatualizado?: boolean; acima?: boolean; media_ano_anterior?: number | null; total_ano?: number; notificacoes_ano?: number | null
   ultima?: { se: string; semana: number; ano: number; casos: number; estimado: number; nivel: number; valor: number }; semanas?: { se: string; casos: number; est: number; nivel: number }[] }
 type SinanDados = { acima?: string[]; doencas?: Record<string, Doenca>; aviso?: string; coletado_em?: number; fonte?: string }
 const NIVEL = ['', 'Verde', 'Amarelo', 'Laranja', 'Vermelho']
-function Doencas({ sn }: { sn: SinanDados | null }) {
+function Doencas({ sn, estado }: { sn: SinanDados | null; estado?: boolean }) {
   const lista = Object.entries(sn?.doencas ?? {})
   const comSerie = lista.filter(([, d]) => d.serie && d.ultima)
   const semSerie = lista.filter(([, d]) => !d.serie)
   return (
     <section className="bloco dp-card dp-pagina">
       <p className="dp-sec">SAÚDE · SINAN · DOENÇAS DE NOTIFICAÇÃO</p>
-      <div className="dp-tit"><b>Dengue, chikungunya e zika</b><small>casos por semana, atualizados todo dia</small></div>
+      <div className="dp-tit"><b>Dengue, chikungunya e zika</b><small>{estado ? 'casos por semana no estado inteiro (soma das cidades), todo dia' : 'casos por semana, atualizados todo dia'}</small></div>
       {!sn && <p className="dica">Os casos aparecem aqui depois da primeira coleta automática (todo dia às 6h).</p>}
       {sn?.aviso && <p className="dp-aviso">{sn.aviso}</p>}
       {comSerie.map(([id, d]) => {
@@ -397,13 +444,14 @@ function Doencas({ sn }: { sn: SinanDados | null }) {
               {sem.map((x) => <i key={x.se} title={`Semana ${Number(x.se.slice(4))}/${x.se.slice(0, 4)}: ${Math.max(x.casos, x.est)} casos`} className={x.se.startsWith(String(u.ano)) ? 'deste' : ''} style={{ height: `${Math.max(3, (Math.max(x.casos, x.est) / max) * 100)}%` }} />)}
               {d.media_ano_anterior != null && <b className="dp-media" style={{ bottom: `${Math.min(100, (d.media_ano_anterior / max) * 100)}%` }} />}
             </div>
+            {d.cidades_acima && d.cidades_acima.length > 0 && <small className="dp-doenca-r"><b>{d.quantas_acima} {d.quantas_acima === 1 ? 'cidade acima' : 'cidades acima'} da própria média:</b> {d.cidades_acima.slice(0, 8).map((c) => `${c.nome} (${c.valor.toLocaleString('pt-BR')})`).join(', ')}{(d.quantas_acima ?? 0) > 8 ? ` e mais ${(d.quantas_acima ?? 0) - 8}` : ''}</small>}
             <small className="dp-doenca-r">Últimas 52 semanas · linha = média de {u.ano - 1} · nível {NIVEL[u.nivel] || u.nivel} no InfoDengue{d.desatualizado ? ' · não atualizou hoje, mostrando o último número' : ''}</small>
           </div>
         )
       })}
       {semSerie.length > 0 && <>
         <p className="dp-sec">OUTRAS DOENÇAS</p>
-        <p className="dica">O Ministério ainda não publica estas em arquivo aberto por cidade. Toque para abrir o painel oficial.</p>
+        <p className="dica">O Ministério ainda não publica estas em arquivo aberto por cidade ou estado. Toque para abrir o painel oficial.</p>
         {semSerie.map(([id, d]) => (
           <a key={id} className="dp-item dp-link" href={d.link} target="_blank" rel="noreferrer"><span><b>{d.nome}</b><small>sem série no app · painel oficial</small></span><span className="dp-v"><Icone n="seta" t={16} /></span></a>
         ))}
@@ -415,7 +463,7 @@ function Doencas({ sn }: { sn: SinanDados | null }) {
 type PniDados = { valor: number; ano: number; ate_mes: number; meses_faltando?: number[]; aviso?: string; aviso_meses?: string; coletado_em?: number; fonte?: string
   vacinas?: { nome: string; total: number; doses?: { dose: string; n: number }[] }[]; cobertura?: Record<string, { nome: string; meta: number; doses: number; cobertura: number | null; abaixo: boolean }> }
 const MES_NOME = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
-function Vacinacao({ pn }: { pn: PniDados | null }) {
+function Vacinacao({ pn, estado }: { pn: PniDados | null; estado?: boolean }) {
   const [verDoses, setVerDoses] = useState(false)
   const cob = Object.values(pn?.cobertura ?? {}).filter((c) => c.cobertura != null).sort((a, b) => (a.cobertura! - a.meta) - (b.cobertura! - b.meta))
   const semNumero = Object.values(pn?.cobertura ?? {}).filter((c) => c.cobertura == null)
@@ -441,7 +489,7 @@ function Vacinacao({ pn }: { pn: PniDados | null }) {
           </div>
         ))}
         {semNumero.length > 0 && <p className="dica">Sem doses no arquivo do mês para: {semNumero.map((c) => c.nome).join(', ')}.</p>}
-        <p className="dica">Cobertura estimada: doses da dose que completa o esquema, em crianças da idade certa, divididas pelas crianças da cidade no Censo 2022 (proporcional aos meses do ano).</p>
+        <p className="dica">Cobertura estimada: doses da dose que completa o esquema, em crianças da idade certa, divididas pelas crianças {estado ? 'do estado' : 'da cidade'} no Censo 2022 (proporcional aos meses do ano).</p>
         <button className="dp-mais" onClick={() => setVerDoses(!verDoses)}>{verDoses ? 'Esconder doses por vacina' : `Ver doses de todas as ${pn.vacinas?.length ?? 0} vacinas`}</button>
         {verDoses && (pn.vacinas ?? []).map((v) => (
           <div key={v.nome} className="dp-item"><span><b>{v.nome}</b><small>{(v.doses ?? []).slice(0, 4).map((d) => `${d.dose}: ${n(d.n)}`).join(' · ')}</small></span><span className="dp-v"><b>{n(v.total)}</b><small>doses</small></span></div>
@@ -451,7 +499,7 @@ function Vacinacao({ pn }: { pn: PniDados | null }) {
     </section>
   )
 }
-function PainelDatasus({ cn, lt, sn, pn }: { cn: CnesDados | null | undefined; lt: LeitosDados | null | undefined; sn: SinanDados | null | undefined; pn: PniDados | null | undefined }) {
+function PainelDatasus({ cn, lt, sn, pn, estado }: { cn: CnesDados | null | undefined; lt: LeitosDados | null | undefined; sn: SinanDados | null | undefined; pn: PniDados | null | undefined; estado?: boolean }) {
   const [busca, setBusca] = useState('')
   const [tipo, setTipo] = useState('')
   const [verHosp, setVerHosp] = useState(false)
@@ -463,8 +511,8 @@ function PainelDatasus({ cn, lt, sn, pn }: { cn: CnesDados | null | undefined; l
   const n = (v: number) => v.toLocaleString('pt-BR')
   return (
     <>
-      <Doencas sn={sn} />
-      <Vacinacao pn={pn} />
+      <Doencas sn={sn} estado={estado} />
+      <Vacinacao pn={pn} estado={estado} />
       <section className="bloco dp-card dp-pagina">
         <p className="dp-sec">SAÚDE · CNES{cn?.rede ? ` · REDE ${cn.rede.toUpperCase()}` : ''}</p>
         <div className="dp-tit"><b>Unidades de saúde</b><small>cadastro oficial do Ministério da Saúde</small></div>

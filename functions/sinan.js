@@ -7,7 +7,8 @@
  *   Campos usados: SE (AAAASS), casos (notificados), casos_est (estimado, corrige o atraso das notificações), nivel (1 a 4),
  *   notif_accum_year. A semana mais nova quase sempre vem com "casos" baixo porque as fichas chegam atrasadas;
  *   por isso o alerta compara o ESTIMADO da última semana (casos_est) com a média semanal de casos do ano anterior.
- *   Só para cidade: no governo (estado) a API não tem total do estado, então fica o link.
+ *   No governo (estado) a API não tem total do estado: o robô soma todas as cidades do estado, semana a semana,
+ *   e lista as cidades que passaram da própria média.
  *
  * Outras doenças (tuberculose, hanseníase, sífilis...): o Ministério só publica no OpenDataSUS em CSV as arboviroses;
  * as demais estão em arquivos .dbc do FTP do DATASUS ou no TABNET. Sem arquivo aberto, ficam sem série, só com o link.
@@ -65,7 +66,34 @@ function resumir(lista, ano) {
   }
 }
 
-async function coletarSinan(lugar, antigo) {
+/** Estado: soma as cidades do estado semana a semana (o InfoDengue só responde por cidade). */
+async function somarEstado(cidades, doenca, ano) {
+  const porSe = new Map()
+  const acima = []
+  let lidas = 0
+  const fila = [...cidades]
+  async function trabalhador() {
+    while (fila.length) {
+      const c = fila.shift()
+      const lista = await infoDengue(c.codigo, doenca, ano).catch(() => null)
+      if (!lista) continue
+      lidas++
+      for (const r of lista) {
+        const se = String(r.SE)
+        const x = porSe.get(se) || { SE: se, casos: 0, casos_est: 0, nivel: 1, notif_accum_year: 0 }
+        x.casos += n(r.casos); x.casos_est += Math.max(n(r.casos_est), n(r.casos)); x.nivel = Math.max(x.nivel, n(r.nivel) || 1)
+        porSe.set(se, x)
+      }
+      const rc = resumir(lista, ano)
+      if (rc && rc.acima) acima.push({ nome: c.nome, codigo: c.codigo, valor: rc.ultima.valor, media: rc.media_ano_anterior })
+    }
+  }
+  await Promise.all([1, 2, 3, 4].map(trabalhador))
+  if (!lidas) throw new Error('InfoDengue não respondeu para nenhuma cidade')
+  return { lista: [...porSe.values()], acima: acima.sort((a, b) => b.valor - a.valor), lidas }
+}
+
+async function coletarSinan(lugar, antigo, cidades = []) {
   const ano = new Date().getFullYear()
   const doencas = {}
   const falhas = []
@@ -82,6 +110,21 @@ async function coletarSinan(lugar, antigo) {
       }
     }
     // todas falharam: o motor mantém o último dado bom (não grava por cima)
+    if (falhas.length === DOENCAS.length) throw new Error(`InfoDengue fora do ar (${falhas.join('; ')})`)
+  } else if (cidades.length) {
+    // Governo: o estado inteiro (soma de todas as cidades) e quais cidades passaram da própria média
+    for (const d of DOENCAS) {
+      try {
+        const e = await somarEstado(cidades, d.id, ano)
+        const r = resumir(e.lista, ano)
+        doencas[d.id] = r ? { nome: d.nome, serie: true, ...r, cidades_lidas: e.lidas, cidades_total: cidades.length, cidades_acima: e.acima.slice(0, 20), quantas_acima: e.acima.length }
+          : { nome: d.nome, serie: false, link: 'https://info.dengue.mat.br/' }
+      } catch (x) {
+        falhas.push(`${d.nome}: ${x.message}`)
+        const velho = antigo && antigo.doencas && antigo.doencas[d.id]
+        if (velho) doencas[d.id] = { ...velho, desatualizado: true }
+      }
+    }
     if (falhas.length === DOENCAS.length) throw new Error(`InfoDengue fora do ar (${falhas.join('; ')})`)
   } else {
     for (const d of DOENCAS) doencas[d.id] = { nome: d.nome, serie: false, link: 'https://info.dengue.mat.br/' }
