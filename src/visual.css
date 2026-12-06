@@ -1,6 +1,6 @@
 /* Experiência premium (29/11/2026): modelos 4 Noite, 5 Cartão premium e 6 Briefing; Painel premium; tela de Atualizar. */
 :root[data-modelo="4"] {
-  --fundo:#061630; --texto:#E8EEF8; --suave:#8FA6CC; --topo:rgba(6,22,48,.86); --topo-t:#E8EEF8; --marca:#5AA6F7; --chip:rgba(160,190,255,.12); --cartao:rgba(255,255,255,.055); --linha:rgba(160,190,255,.16);
+  --fundo:#061630; --texto:#E8EEF8; --suave:#8FA6CC; --topo:rgba(6,22,48,.86); --topo-t:#E8EEF8; --marca:#D9A637; --chip:rgba(160,190,255,.12); --cartao:rgba(255,255,255,.055); --linha:rgba(160,190,255,.16);
   --sombra:inset 0 1px 0 rgba(255,255,255,.06); --raio:20px; --raio-c:22px; --acento:#4FB3F2; --alerta:#ff5a5a; --ok:#4fe3a1; --ouro:#D9A637;
   --verm-f:rgba(255,90,90,.14); --verm-t:#ffd0d0; --amar-f:rgba(217,166,55,.14); --amar-t:#f6dc9a; --dock:rgba(6,18,40,.9); --dock-t:#6f86ad; --central:linear-gradient(135deg,#1F4FD1,#4FB3F2);
   --primario:#2A7DE1; --primario-t:#fff; --campo:#0b1d3d; color-scheme:dark;

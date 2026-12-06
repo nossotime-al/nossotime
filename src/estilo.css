@@ -696,7 +696,7 @@ button:active, a.btn:active, [role="button"]:active, .pe-clic:active, .ck-clic:a
 /* Entrada no fundo escuro (Noite): "nosso" branco, "time." e cidade em ouro (pedido do dono 30/11) */
 .marca .logo-noite { display:none }
 [data-modelo="4"] .marca .logo-claro { display:none } [data-modelo="4"] .marca .logo-noite { display:inline-block }
-[data-modelo="4"] .marca .marca-cliente { color:#5AA6F7 }
+[data-modelo="4"] .marca .marca-cliente { color:#D9A637 }
 
 /* Aviso "Visualizei" (Bloco 4): caixa central que bloqueia até o visto, só para chefes */
 .aviso-visualizei { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.45); display: flex; align-items: center; justify-content: center; padding: 1.25rem; z-index: 1000; }
