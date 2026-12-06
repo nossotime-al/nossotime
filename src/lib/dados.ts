@@ -400,6 +400,20 @@ export function escutarSecretariosDe(secs: { org: string; nome: string }[], f: (
   ])
   return () => fins.forEach((x) => x())
 }
+/** B2-11/B2-14: todas as pessoas ativas de todas as secretarias (chat do Prefeito/Governador, Vices e Gabinete deles). */
+export function escutarPessoasDe(secs: { org: string; nome: string }[], f: (l: SecretarioInst[], online: Set<string>) => void): Unsubscribe {
+  const porOrg: Record<string, SecretarioInst[]> = {}
+  const onl: Record<string, Set<string>> = {}
+  const emite = () => f(Object.values(porOrg).flat(), new Set(Object.values(onl).flatMap((x) => [...x])))
+  const fins = secs.flatMap((s) => [
+    onValue(ref(db, `instituicoes/${INST}/orgaos/${s.org}/membros`), (v) => {
+      porOrg[s.org] = comId<Membro>(v.val()).filter((m) => m.ativo && !m.dono).map((m) => ({ ...m, org: s.org, org_nome: s.nome }))
+      emite()
+    }, () => { porOrg[s.org] = []; emite() }),
+    onValue(ref(db, `instituicoes/${INST}/orgaos/${s.org}/online`), (v) => { onl[s.org] = new Set(Object.keys((v.val() ?? {}) as object)); emite() }, () => undefined),
+  ])
+  return () => fins.forEach((x) => x())
+}
 /** Gabinete da prefeitura: vê todas as secretarias (só o dono marca). */
 export const escutarSouGabinete = (uid: string, f: (sim: boolean) => void) =>
   onValue(ref(db, `instituicoes/${INST}/gabinete/${uid}`), (s) => f(s.val() === true), () => f(false))

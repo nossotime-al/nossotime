@@ -35,6 +35,16 @@ export const ehTopo = (m: Pick<Membro, 'tipo'> & { prefeito?: boolean }) => ehGa
  */
 export const podeMarcar = (eu: Pick<Membro, 'tipo'> & { prefeito?: boolean }, alvo: Pick<Membro, 'tipo'> & { prefeito?: boolean }) =>
   !ehTopo(alvo) && (alvo.tipo !== 'secretario' || ehTopo(eu))
+/** Prefeito/Governador e Vices (sem o Gabinete deles). */
+export const ehChefeTopo = (m: Pick<Membro, 'tipo'> & { prefeito?: boolean }) => m.tipo === 'prefeito' || m.tipo === 'vice_prefeito' || (Boolean(m.prefeito) && m.tipo === 'secretario')
+/**
+ * B2-11 a B2-14 (dono, 06/12): quem pode COMEÇAR uma conversa no chat. Prefeito/Governador e Vices falam com todos;
+ * o Gabinete deles fala com qualquer pessoa da estrutura, menos com o próprio chefe; Secretário e Gabinete falam com
+ * quem está abaixo. Ninguém começa conversa com Prefeito/Governador, Vices ou Secretário (B2-10). Conversa já
+ * começada continua: dá para responder.
+ */
+export const podeIniciarChat = (eu: Pick<Membro, 'tipo'> & { prefeito?: boolean }, alvo: Pick<Membro, 'tipo'> & { prefeito?: boolean }) =>
+  ehChefeTopo(eu) || (!ehChefeTopo(alvo) && (alvo.tipo !== 'secretario' || ehTopo(eu)))
 export const ehChefe = (t?: Tipo) => t === 'secretario' || t === 'prefeito' || t === 'vice_prefeito'
 
 export type Membro = {

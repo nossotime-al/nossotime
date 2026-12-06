@@ -37,9 +37,14 @@ const gabM = (uid) => `root.child('instituicoes').child($inst).child('orgaos').c
 const topoAlvo = (uid) => `(${alvoM(uid)}.child('tipo').val() === 'prefeito' || ${alvoM(uid)}.child('tipo').val() === 'vice_prefeito' || ${alvoM(uid)}.child('tipo').val() === 'gabinete_prefeito' || ${alvoM(uid)}.child('prefeito').val() === true || (${temGabOrg} && ${gabM(uid)}.child('ativo').val() === true))`
 const topoEu = `(${doGabinete} || (${logado} && (${tipoEu} === 'prefeito' || ${tipoEu} === 'vice_prefeito' || ${tipoEu} === 'gabinete_prefeito' || ${eu}.child('prefeito').val() === true)))`
 const marcavel = (uid) => `(!${topoAlvo(uid)} && (${alvoM(uid)}.child('tipo').val() !== 'secretario' || ${topoEu}))`
+// B2-11 a B2-14: quem pode COMEÇAR conversa (conversa já começada continua). O outro do par sai do nome do par.
+const outroPar = "$par.replace(auth.uid + '_', '').replace('_' + auth.uid, '')"
+const chefeTopoAlvo = (uid) => `(${alvoM(uid)}.child('tipo').val() === 'prefeito' || ${alvoM(uid)}.child('tipo').val() === 'vice_prefeito' || (${alvoM(uid)}.child('prefeito').val() === true && ${alvoM(uid)}.child('tipo').val() === 'secretario') || (${temGabOrg} && ${gabM(uid)}.child('ativo').val() === true && (${gabM(uid)}.child('tipo').val() === 'prefeito' || ${gabM(uid)}.child('tipo').val() === 'vice_prefeito')))`
+const chefeTopoEu = `((${logado} && ${temGabOrg} && ${MG}.child('ativo').val() === true && (${MG}.child('tipo').val() === 'prefeito' || ${MG}.child('tipo').val() === 'vice_prefeito')) || (${logado} && (${tipoEu} === 'prefeito' || ${tipoEu} === 'vice_prefeito' || (${eu}.child('prefeito').val() === true && ${tipoEu} === 'secretario'))))`
 const veTudo = `(${secretario} || (${ativo} && ${dono}))`
 const ou = (...x) => '(' + x.map((y) => '(' + y + ')').join(' || ') + ')'
 const e = (...x) => '(' + x.map((y) => '(' + y + ')').join(' && ') + ')'
+const podeIniciarChat = ou(chefeTopoEu, e(`!${chefeTopoAlvo(outroPar)}`, ou(`${alvoM(outroPar)}.child('tipo').val() !== 'secretario'`, topoEu)))
 const noPar = ou(`$par.beginsWith(auth.uid + '_')`, `$par.endsWith('_' + auth.uid)`)
 
 // convite válido (lido do banco antes da gravação) e queimado na mesma gravação
@@ -256,7 +261,7 @@ const nossoTime = {
         chats: {
           $par: {
             '.read': e(ou(ativo, gabInst), noPar),
-            '.write': e(ou(ativo, gabInst), noPar),
+            '.write': e(ou(ativo, gabInst), noPar, ou('data.exists()', podeIniciarChat, dono)),
           },
         },
         conversas: {

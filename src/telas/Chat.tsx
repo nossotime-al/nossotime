@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { enviarAnexoChat, enviarMensagem, escutarConversas, escutarMensagens, escutarSecretariosDe, marcarLida, type Conversa as ConversaT, type Msg, type SecretarioInst } from '../lib/dados'
-import { assinatura, chefeMaior, ehNucleo, par, quando, type Membro } from '../lib/modelo'
+import { enviarAnexoChat, enviarMensagem, escutarConversas, escutarMensagens, escutarPessoasDe, marcarLida, type Conversa as ConversaT, type Msg, type SecretarioInst } from '../lib/dados'
+import { assinatura, chefeMaior, ehNucleo, nomeTipo, par, podeIniciarChat, quando, type Membro } from '../lib/modelo'
 import { Anexos, Avatar, Titulo, useAcao } from '../ui'
 
 /** Respostas rápidas (regra fixa, sem IA). */
@@ -8,83 +8,65 @@ const RAPIDAS = ['Ciente.', 'Ok, vou verificar.', 'Resolvido.', 'Estou a caminho
 
 /** Chat privado 1 a 1: só as duas pessoas leem (nem o secretário nem o ADM veem). */
 export function Chat({ eu, membros, online, com, ir, gabinete, secretarias = [] }: { eu: Membro; membros: Membro[]; online: Set<string>; com: string; ir: (h: string) => void
-  /** Prefeito, Vice e Gabinete do Prefeito: no chat ao vivo só aparecem os Secretários das secretarias (regra do dono, 30/11). */
+  /** Prefeito/Governador, Vices e Gabinete deles: falam com as pessoas de todas as secretarias (B2-11, B2-14). */
   gabinete?: boolean; secretarias?: { org: string; nome: string }[] }) {
   const [conversas, setConversas] = useState<ConversaT[]>([])
   const [busca, setBusca] = useState('')
-  const [soOnline, setSoOnline] = useState(false)
-  const [secs, setSecs] = useState<SecretarioInst[]>([])
-  const [onSecs, setOnSecs] = useState<Set<string>>(new Set())
+  const [pessoas, setPessoas] = useState<SecretarioInst[]>([])
+  const [onFora, setOnFora] = useState<Set<string>>(new Set())
   useEffect(() => escutarConversas(eu.id, setConversas), [eu.id])
-  // Prefeito: as conversas com cada Secretário ficam no órgão do Secretário
+  // topo: as conversas com quem é de uma secretaria ficam no órgão dessa pessoa
   const [convSecs, setConvSecs] = useState<Record<string, ConversaT[]>>({})
   const chaveSecs = secretarias.map((s) => s.org).join()
-  useEffect(() => (gabinete ? escutarSecretariosDe(secretarias, (l, o) => { setSecs(l); setOnSecs(o) }) : undefined), [gabinete, chaveSecs])
+  useEffect(() => (gabinete ? escutarPessoasDe(secretarias, (l, o) => { setPessoas(l); setOnFora(o) }) : undefined), [gabinete, chaveSecs])
   useEffect(() => {
     if (!gabinete) return
     const fins = secretarias.map((s) => escutarConversas(eu.id, (l) => setConvSecs((c) => ({ ...c, [s.org]: l })), s.org))
     return () => fins.forEach((f) => f())
   }, [gabinete, chaveSecs, eu.id])
-  if (gabinete) {
-    const sec = secs.find((m) => m.id === com)
-    if (sec) return <Conversa eu={eu} outro={sec} on={onSecs.has(sec.id)} ir={ir} org={sec.org} sub={`Secretário(a) · ${sec.org_nome}`} />
-    const b = busca.trim().toLowerCase()
-    const todas = Object.values(convSecs).flat().sort((a, c) => c.em - a.em)
-    const gente = secs.filter((m) => (!soOnline || onSecs.has(m.id)) && (!b || m.nome.toLowerCase().includes(b) || m.org_nome.toLowerCase().includes(b)))
-      .sort((x, y) => Number(onSecs.has(y.id)) - Number(onSecs.has(x.id)) || x.org_nome.localeCompare(y.org_nome, 'pt-BR'))
-    return (
-      <>
-        <Titulo sobre="AO VIVO · SÓ SECRETÁRIOS" titulo="Chat" />
-        {todas.length > 0 && <section className="bloco">
-          {todas.map((c) => (
-            <button key={c.org + c.par} className={'conversa' + (c.lida ? '' : ' nova')} onClick={() => ir('#chat/' + c.outro)}>
-              <Avatar nome={c.nome} on={onSecs.has(c.outro)} /><span><strong>{c.nome}</strong><small>{c.ultimo}</small></span><em>{quando(c.em)}</em>
-            </button>
-          ))}
-        </section>}
-        <section className="bloco"><h2>Secretários</h2>
-          <input className="busca" placeholder="Buscar por nome ou secretaria" value={busca} onChange={(e) => setBusca(e.target.value)} />
-          <div className="filtros">
-            <button className={'pilula' + (!soOnline ? ' on' : '')} onClick={() => setSoOnline(false)}>Todos</button>
-            <button className={'pilula' + (soOnline ? ' on' : '')} onClick={() => setSoOnline(true)}>Só online ({secs.filter((m) => onSecs.has(m.id)).length})</button>
-          </div>
-          {gente.map((m) => <button key={m.org + m.id} className="conversa" onClick={() => ir('#chat/' + m.id)}><Avatar nome={m.nome} on={onSecs.has(m.id)} /><span><strong>{m.nome}</strong><small>Secretário(a) · {m.org_nome}{onSecs.has(m.id) ? ' · online' : ''}</small></span></button>)}
-          {!gente.length && <button className="dica sem-estilo clicavel-vazio" onClick={() => { setSoOnline(false); setBusca('') }}>{soOnline ? 'Nenhum secretário online agora. Toque para ver todos.' : 'Nenhum secretário cadastrado ainda. Eles aparecem aqui assim que entrarem pelo convite de Secretário.'}</button>}
-        </section>
-      </>
-    )
-  }
-  const outro = membros.find((m) => m.id === com)
-  if (outro) return <Conversa eu={eu} outro={outro} on={online.has(outro.id)} ir={ir} />
-  // conversa iniciada pelo Prefeito (ele não é membro desta secretaria)
+  const on = (id: string) => online.has(id) || onFora.has(id)
+
+  // abrir uma conversa
+  const daqui = membros.find((m) => m.id === com)
+  if (daqui) return <Conversa eu={eu} outro={daqui} on={online.has(daqui.id)} ir={ir} />
+  const deSec = gabinete ? pessoas.find((m) => m.id === com) : undefined
+  if (deSec) return <Conversa eu={eu} outro={deSec} on={onFora.has(deSec.id)} ir={ir} org={deSec.org} sub={`${cargoDe(deSec)} · ${deSec.org_nome}`} />
+  // conversa começada pelo Prefeito/Governador (ele não é membro desta secretaria): dá para responder
   const deFora = conversas.find((c) => c.outro === com)
   if (com && deFora) return <Conversa eu={eu} outro={{ id: deFora.outro, nome: deFora.nome, tipo: 'prefeito', ativo: true }} on={false} ir={ir} sub={`Gabinete do ${chefeMaior()}`} />
-  const b = busca.trim().toLowerCase()
-  const gente = membros.filter((m) => m.ativo && m.id !== eu.id && (!soOnline || online.has(m.id)) && (!b || m.nome.toLowerCase().includes(b) || (m.setor_nome ?? '').toLowerCase().includes(b)))
-    .sort((x, y) => Number(online.has(y.id)) - Number(online.has(x.id)) || x.nome.localeCompare(y.nome, 'pt-BR'))
-  const qtdOnline = membros.filter((m) => m.ativo && m.id !== eu.id && online.has(m.id)).length
+
+  // conversas já começadas (sempre aparecem e dá para responder)
+  const todas = [...conversas, ...Object.values(convSecs).flat()].sort((a, c) => c.em - a.em)
+  // B2-11 a B2-14: sem lista; digita nome, sobrenome ou @usuário e só aparece quem você pode chamar
+  const b = semAcento(busca.trim().replace(/^@/, ''))
+  const candidatos: (Membro & { org?: string; org_nome?: string })[] = [...membros.filter((m) => m.ativo && !m.dono), ...(gabinete ? pessoas : [])]
+  const achados = b.length < 2 ? [] : candidatos.filter((m) => m.id !== eu.id && podeIniciarChat(eu, m)
+    && [m.nome, m.usuario ?? '', m.setor_nome ?? '', m.org_nome ?? ''].some((t) => semAcento(t).includes(b)))
+    .sort((x, y) => Number(on(y.id)) - Number(on(x.id)) || x.nome.localeCompare(y.nome, 'pt-BR')).slice(0, 12)
   return (
     <>
-      <Titulo sobre="PRIVADO 1 A 1" titulo="Chat" />
-      {conversas.length > 0 && <section className="bloco">
-        {conversas.map((c) => (
-          <button key={c.par} className={'conversa' + (c.lida ? '' : ' nova')} onClick={() => ir('#chat/' + c.outro)}>
-            <Avatar nome={c.nome} on={online.has(c.outro)} /><span><strong>{c.nome}</strong><small>{c.ultimo}</small></span><em>{quando(c.em)}</em>
+      <Titulo sobre={gabinete ? 'PRIVADO 1 A 1 · TODA A ESTRUTURA' : 'PRIVADO 1 A 1'} titulo="Chat" />
+      <section className="bloco"><h2>Nova conversa</h2>
+        <input className="busca" placeholder="Digite nome, sobrenome ou @usuário" value={busca} onChange={(e) => setBusca(e.target.value)} />
+        {achados.length > 0 && <div className="pessoas-busca"><div className="pb-res">{achados.map((m) => (
+          <button key={(m.org ?? '') + m.id} className="pb-li" onClick={() => ir('#chat/' + m.id)}>
+            <Avatar nome={m.nome} on={on(m.id)} /><span className="pessoa-nome"><b>{m.nome}</b><small>{cargoDe(m)}{m.org_nome ? ` · ${m.org_nome}` : ''}{m.usuario ? ` · @${m.usuario}` : ''}{on(m.id) ? ' · online' : ''}</small></span>
+          </button>))}</div></div>}
+        {b.length >= 2 && !achados.length && <p className="dica">Ninguém encontrado entre as pessoas com quem você pode começar conversa.</p>}
+        {b.length < 2 && <p className="dica">{gabinete ? 'Você fala com qualquer pessoa da estrutura.' : 'Você começa conversa com quem está no seu nível ou abaixo. Quem está acima fala com você quando precisar.'}</p>}
+      </section>
+      {todas.length > 0 && <section className="bloco"><h2>Conversas</h2>
+        {todas.map((c) => (
+          <button key={(c.org ?? '') + c.par} className={'conversa' + (c.lida ? '' : ' nova')} onClick={() => ir('#chat/' + c.outro)}>
+            <Avatar nome={c.nome} on={on(c.outro)} /><span><strong>{c.nome}</strong><small>{c.ultimo}</small></span><em>{quando(c.em)}</em>
           </button>
         ))}
       </section>}
-      <section className="bloco"><h2>Pessoas</h2>
-        <input className="busca" placeholder="Buscar por nome ou setor" value={busca} onChange={(e) => setBusca(e.target.value)} />
-        <div className="filtros">
-          <button className={'pilula' + (!soOnline ? ' on' : '')} onClick={() => setSoOnline(false)}>Todos</button>
-          <button className={'pilula' + (soOnline ? ' on' : '')} onClick={() => setSoOnline(true)}>🟢 Só online ({qtdOnline})</button>
-        </div>
-        {gente.map((m) => <button key={m.id} className="conversa" onClick={() => ir('#chat/' + m.id)}><Avatar nome={m.nome} on={online.has(m.id)} /><span><strong>{m.nome}</strong><small>{assinatura(m)}{online.has(m.id) ? ' · online' : ''}</small></span></button>)}
-        {!gente.length && <p className="dica">{soOnline ? 'Ninguém online agora.' : 'Ninguém encontrado.'}</p>}
-      </section>
     </>
   )
 }
+const semAcento = (t: string) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
+const cargoDe = (m: Membro) => (m.tipo === 'setor' ? m.setor_nome || 'Servidor(a)' : nomeTipo(m.tipo))
 
 function Conversa({ eu, outro, on, ir, org, sub }: { eu: Membro; outro: Membro; on: boolean; ir: (h: string) => void; org?: string; sub?: string }) {
   const p = par(eu.id, outro.id)
