@@ -43,8 +43,8 @@ export function ChefeMandou({ eu, itens, membros, ir, de = 'chefe' }: { eu: Memb
  * andamento e ciência. Atrasados primeiro.
  */
 const PESO: Record<string, number> = { urgente: 3, media: 2, normal: 1 }
-const situacao = (i: Item) => (i.status === 'andamento' || i.iniciado_em || (i.formato !== 'simples' && andamento(i) !== '0%') ? 'em andamento' : 'não iniciado')
-function paraQuem(i: Item) {
+export const situacao = (i: Item) => (i.status === 'andamento' || i.iniciado_em || (i.formato !== 'simples' && andamento(i) !== '0%') ? 'em andamento' : 'não iniciado')
+export function paraQuem(i: Item) {
   const n = Object.values(i.participantes ?? {}).filter((p) => p.papel === 'destino').map((p) => (p.nome || '').trim().split(/\s+/)[0])
   return n.length ? (n.length > 2 ? `${n.slice(0, 2).join(', ')} +${n.length - 2}` : n.join(' e ')) : 'sem destino'
 }
