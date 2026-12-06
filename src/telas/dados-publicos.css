@@ -59,3 +59,26 @@
 .dp-kpis b { display: block; font-size: 20px; color: var(--texto) }
 .dp-kpis small { display: block; font-size: 11.5px; color: var(--suave); line-height: 1.3 }
 .dp-busca { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--linha); background: var(--campo); color: var(--texto); font-size: 14px; margin-top: 4px }
+
+/* B1-07 alertas de recursos recebidos · Modelo A (Faixas verdes) */
+.ar-card { --ar: var(--ok, #1fae7a) }
+.ar-card .ar-sec { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 11.5px; font-weight: 700; letter-spacing: .14em; color: var(--suave) }
+.ar-card .ar-sec em { font-style: normal; letter-spacing: .03em; color: var(--ar); white-space: nowrap }
+.ar-faixa { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; margin-bottom: 9px; padding: 11px 12px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--ar) 35%, var(--linha)); border-left: 4px solid var(--ar); background: linear-gradient(90deg, color-mix(in srgb, var(--ar) 14%, transparent), transparent 55%) }
+.ar-faixa .ar-ic { width: 34px; height: 34px; flex: none; border-radius: 10px; display: grid; place-items: center; color: var(--ar); background: color-mix(in srgb, var(--ar) 15%, transparent) }
+.ar-faixa .ar-m { flex: 1; min-width: 0 }
+.ar-faixa b { display: block; font-size: 16px }
+.ar-faixa small { display: block; font-size: 12px; line-height: 1.35; color: var(--suave); overflow-wrap: anywhere }
+.ar-faixa .ar-ac { width: 100%; display: flex; justify-content: flex-end; gap: 6px; margin-top: -4px }
+.ar-faixa .ar-ac button { width: 32px; height: 32px; display: grid; place-items: center; padding: 0; border-radius: 9px; border: 1px solid var(--linha); background: var(--chip); color: var(--suave); cursor: pointer }
+.ar-pilha { position: relative; display: block; width: 100%; height: 72px; padding: 0; border: 0; background: none; cursor: pointer; color: inherit; text-align: left }
+.ar-pilha i, .ar-pilha .p1 { position: absolute; left: 0; right: 0; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--ar) 35%, var(--linha)); background: var(--cartao) }
+.ar-pilha i { height: 56px }
+.ar-pilha .p3 { top: 14px; transform: scale(.92); opacity: .5 }
+.ar-pilha .p2 { top: 7px; transform: scale(.96); opacity: .75 }
+.ar-pilha .p1 { top: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 14px; border-left: 4px solid var(--ar) }
+.ar-pilha .p1 > span { flex: 1; min-width: 0 }
+.ar-pilha b { font-size: 15px }
+.ar-pilha small { display: block; font-size: 12px; color: var(--suave) }
+.ar-menos { width: 100%; padding: 8px; border: 0; background: none; color: var(--acento); font-size: 13px; cursor: pointer }
+.ar-card .ar-rel { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px }
