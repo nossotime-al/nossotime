@@ -22,6 +22,7 @@ import { Arrastavel } from './Arrastavel'
 import { AlertasRecursos } from './AlertasRecursos'
 import { areaDoOrgao } from './DadosTela'
 import { CardAlfabetizacao } from './DadosPublicos'
+import { BotoesTelasChefe, QuemVeMinhaTela, useAcessoTelas } from './TelaChefe'
 
 type P = { eu: Membro; itens: Item[]; membros: Membro[]; online: Set<string>; reunioes: Reuniao[]; ir: (h: string) => void; premium?: boolean; veTudo: boolean; nomeOrg?: string; /** vê todas as secretarias (Prefeito, Governador, Gabinete, dono) */ todas?: boolean }
 
@@ -144,6 +145,7 @@ function ReuniaoAgora({ eu, reunioes, ir, solta }: { eu: Membro; reunioes: Reuni
 
 export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTudo, nomeOrg, todas, pagina = 1 }: P & { pagina?: number }) {
   const blocosSoltos = useBlocosVisiveis(eu)
+  const acessosTela = useAcessoTelas(eu.id)
   const agora = Date.now()
   const estilo = premium ? null : estiloDoModelo(modeloAtual())
   const abertos = itens.filter((i) => !fechado(i))
@@ -333,8 +335,10 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
     // cada pedaço do topo é um bloco solto (02/12: nada geminado)
     ...(estilo ? PARTES_TOPO[estilo].map((t) => ({ id: 'topo-' + t.id, titulo: t.titulo, col: 'resumo' as const, no: topoParte(t.id) })) : [{ id: 'topo', titulo: 'Números', col: 'resumo' as const, fixa: true, no: topo }]),
     { id: 'cockpit', titulo: 'O que pede você', col: 'meio', primeiro: true, no: resumoDia },
+    // B2-15: telas de chefe que o Time ADM liberou para esta pessoa acompanhar
+    ...(acessosTela.length ? [{ id: 'telas-chefe', titulo: 'Telas que você acompanha', col: 'meio' as const, primeiro: true, no: <BotoesTelasChefe acessos={acessosTela} ir={ir} /> }] : []),
     // B2-06: comandos que eu enviei para o time (quem manda: chefes, secretários e gabinetes)
-    ...(['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario', 'gabinete'].includes(eu.tipo) ? [{ id: 'meus-comandos', titulo: 'Meus comandos', col: 'meio' as const, no: <MeusComandos eu={eu} itens={itens} ir={ir} /> }] : []),
+    ...(['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario', 'gabinete'].includes(eu.tipo) ? [{ id: 'meus-comandos', titulo: 'Meus comandos', col: 'meio' as const, no: <><MeusComandos eu={eu} itens={itens} ir={ir} /><QuemVeMinhaTela uid={eu.id} /></> }] : []),
     // B2-05: comandos do chefe acima (Prefeito, Vice, Governador, Secretário); quem está no topo não recebe comando
     ...(!['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(eu.tipo) ? [{ id: 'chefe-mandou', titulo: 'Chefe me mandou', col: 'meio' as const, no: <ChefeMandou eu={eu} itens={itens} membros={membros} ir={ir} /> },
       // B2-08: comandos do Gabinete (do Prefeito/Governador ou do Secretário) num cartão à parte

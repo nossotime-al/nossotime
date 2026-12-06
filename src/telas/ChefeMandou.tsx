@@ -48,11 +48,12 @@ function paraQuem(i: Item) {
   return n.length ? (n.length > 2 ? `${n.slice(0, 2).join(', ')} +${n.length - 2}` : n.join(' e ')) : 'sem destino'
 }
 
-export function MeusComandos({ eu, itens, ir }: { eu: Membro; itens: Item[]; ir: (h: string) => void }) {
+/** semFora: os itens já vêm de todos os órgãos (tela do chefe vista por outra pessoa, B2-15); somenteVer muda o título. */
+export function MeusComandos({ eu, itens, ir, semFora, titulo = 'Meus comandos' }: { eu: Membro; itens: (Item & { org?: string; org_nome?: string })[]; ir: (h: string) => void; semFora?: boolean; titulo?: string }) {
   const [todos, setTodos] = useState(false)
   const agora = Date.now()
   // B2-13: o topo também vê os comandos que mandou direto para as secretarias
-  const topo = ehTopo(eu)
+  const topo = ehTopo(eu) && !semFora
   const [fora, setFora] = useState<(Item & { org?: string; org_nome?: string })[]>([])
   useEffect(() => {
     if (!topo) return
@@ -66,8 +67,8 @@ export function MeusComandos({ eu, itens, ir }: { eu: Membro; itens: Item[]; ir:
   const ver = todos ? lista : lista.slice(0, 5)
   return (
     <section className="bloco cm">
-      <h2 className="cm-cab">Meus comandos{lista.length > 0 && <span className="cm-n">{lista.length}</span>}</h2>
-      {!lista.length && <p className="vazio">Nenhum comando seu em aberto.</p>}
+      <h2 className="cm-cab">{titulo}{lista.length > 0 && <span className="cm-n">{lista.length}</span>}</h2>
+      {!lista.length && <p className="vazio">{semFora ? 'Nenhum comando em aberto.' : 'Nenhum comando seu em aberto.'}</p>}
       {lista.length > 0 && <div className="ci-cont cm-cont">
         {atrasados > 0 && <span className="atr">{atrasados} atrasado{atrasados > 1 ? 's' : ''}</span>}
         {contagem(lista).map((c) => <span key={c.k} className={CL[c.k]}>{c.t(c.n)}</span>)}

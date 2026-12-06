@@ -45,6 +45,8 @@ const veTudo = `(${secretario} || (${ativo} && ${dono}))`
 const ou = (...x) => '(' + x.map((y) => '(' + y + ')').join(' || ') + ')'
 const e = (...x) => '(' + x.map((y) => '(' + y + ')').join(' && ') + ')'
 const podeIniciarChat = ou(chefeTopoEu, e(`!${chefeTopoAlvo(outroPar)}`, ou(`${alvoM(outroPar)}.child('tipo').val() !== 'secretario'`, topoEu)))
+// B2-15: quem o Time ADM deixou ver a tela do chefe (uid) lê os comandos dele, só para olhar
+const veTelaDe = (uid) => `(${logado} && root.child('instituicoes').child($inst).child('acesso_telas').child(auth.uid).child(${uid}).exists())`
 const noPar = ou(`$par.beginsWith(auth.uid + '_')`, `$par.endsWith('_' + auth.uid)`)
 
 // convite válido (lido do banco antes da gravação) e queimado na mesma gravação
@@ -80,7 +82,11 @@ const nossoTime = {
       },
     },
     // B2-13: comandos que o topo mandou direto para outras secretarias (para o "Meus comandos" de quem mandou)
-    comandos_enviados: { $uid: { '.read': `auth.uid === $uid`, $id: { '.write': e(`auth.uid === $uid`, doGabinete) } } },
+    comandos_enviados: { $uid: { '.read': ou(`auth.uid === $uid`, veTelaDe('$uid')), $id: { '.write': e(`auth.uid === $uid`, doGabinete) } } },
+    // B2-15 (dono, 06/12): o Time ADM concede a alguém ver a tela de um chefe (só para olhar). Só o Time ADM grava.
+    acesso_telas: { $uid: { '.read': ou(`auth.uid === $uid`, dono), '.write': dono } },
+    // o mesmo, pelo lado do chefe: ele vê quem tem acesso à tela dele
+    telas_compartilhadas: { $chefe: { '.read': ou(`auth.uid === $chefe`, dono), '.write': dono } },
     gabinete: { '.read': dono, $uid: { '.read': ou(`auth.uid === $uid`, dono), '.write': ou(dono, e(`auth.uid === $uid`, doGabinete, 'newData.val() === true')), '.validate': 'newData.isBoolean()' } },
     orgaos: {
       $org: {
@@ -129,10 +135,11 @@ const nossoTime = {
           },
         },
         itens: {
-          '.read': ou(veTudo, gabInst, dono),
+          // B2-15: busca dos comandos de um chefe (orderByChild criador + equalTo) por quem pode ver a tela dele
+          '.read': ou(veTudo, gabInst, dono, e(`query.orderByChild === 'criador'`, veTelaDe("query.equalTo + ''"))),
           '.indexOn': ['criado_em', 'criador'],
           $id: {
-            '.read': e(ativo, ou(`data.child('criador').val() === auth.uid`, `data.child('participantes').child(auth.uid).exists()`)),
+            '.read': ou(e(ativo, ou(`data.child('criador').val() === auth.uid`, `data.child('participantes').child(auth.uid).exists()`)), veTelaDe("data.child('criador').val() + ''")),
             '.write': ou(
               // criar: núcleo cria Comando; setor cria Chamado
               e(ativo, '!data.exists()', `newData.child('criador').val() === auth.uid`, ou(nucleo, `newData.child('tipo').val() === 'chamado'`)),

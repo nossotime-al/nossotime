@@ -441,6 +441,21 @@ export function escutarComandosFora(uid: string, secs: { org: string; nome: stri
 export const escutarItemFora = (org: string, id: string, f: (i: Item | null) => void) =>
   onValue(ref(db, `instituicoes/${INST}/orgaos/${org}/itens/${id}`), (s) => f(s.exists() ? { ...(s.val() as Item), id } : null), () => f(null))
 
+/* ---------------------------------------------------------------- B2-15: ver a tela de um chefe (concedido pelo Time ADM) */
+export type AcessoTela = { chefe: string; nome: string; tipo: Membro['tipo']; org: string; org_nome?: string; por?: string; em?: number }
+export const escutarAcessoTelas = (uid: string, f: (l: AcessoTela[]) => void): Unsubscribe =>
+  onValue(ref(db, `instituicoes/${INST}/acesso_telas/${uid}`), (s) => f(Object.entries((s.val() ?? {}) as Record<string, Omit<AcessoTela, 'chefe'>>).map(([chefe, v]) => ({ ...v, chefe }))), () => f([]))
+export const escutarQuemVeMinhaTela = (uid: string, f: (l: { uid: string; nome: string }[]) => void): Unsubscribe =>
+  onValue(ref(db, `instituicoes/${INST}/telas_compartilhadas/${uid}`), (s) => f(Object.entries((s.val() ?? {}) as Record<string, { nome: string }>).map(([u, v]) => ({ uid: u, nome: v.nome }))), () => f([]))
+/** Comandos que o chefe criou em todos os órgãos (busca por criador; as regras liberam para quem pode ver a tela dele). */
+export function escutarItensDoChefe(chefe: string, orgs: { org: string; nome: string }[], f: (l: (Item & { org: string; org_nome: string })[]) => void): Unsubscribe {
+  const por: Record<string, (Item & { org: string; org_nome: string })[]> = {}
+  const fins = orgs.map((o) => onValue(query(ref(db, `instituicoes/${INST}/orgaos/${o.org}/itens`), orderByChild('criador'), equalTo(chefe)), (v) => {
+    por[o.org] = comId<Item>(v.val()).filter((i) => i.criador === chefe).map((i) => ({ ...i, org: o.org, org_nome: o.nome })); f(Object.values(por).flat())
+  }, () => { por[o.org] = []; f(Object.values(por).flat()) }))
+  return () => fins.forEach((x) => x())
+}
+
 /* ---------------------------------------------------------------- Modo Prefeitura: chamado para outra secretaria */
 export type PedidoExterno = {
   id: string; titulo: string; descricao?: string; nivel: Item['nivel']; prazo: number
