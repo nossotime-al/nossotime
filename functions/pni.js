@@ -14,7 +14,8 @@
  *
  * Cobertura: doses da dose que conta (ex.: 3ª da Penta) em crianças da idade certa ÷ população-alvo.
  * População-alvo = crianças com menos de 1 ano (ou com 1 ano) no Censo 2022 do IBGE (SIDRA 9514),
- * proporcional aos meses já passados no ano. É uma estimativa: o Ministério usa nascidos vivos (SINASC, item B1-14).
+ * proporcional aos meses já passados no ano. B1-16 (dono, 06/12): quando o SINASC já foi coletado, a população-alvo passa a ser
+ * os NASCIDOS VIVOS, como o Ministério faz (menos de 1 ano = nascidos do último ano; 1 ano = do ano anterior). Censo só se faltar.
  */
 const fs = require('fs')
 const os = require('os')
@@ -178,7 +179,7 @@ async function populacaoAlvo(lugar) {
 /**
  * coletar(lugar, { antigo, gravarMes, mesesFeitos }): o motor passa os meses já resumidos para não baixar de novo.
  */
-async function coletarPni(lugar, { mesesFeitos = {}, gravarMes } = {}) {
+async function coletarPni(lugar, { mesesFeitos = {}, gravarMes, nascidos } = {}) {
   const hoje = new Date()
   const ano = hoje.getFullYear()
   let lista = await arquivosDoAno(ano)
@@ -213,7 +214,14 @@ async function coletarPni(lugar, { mesesFeitos = {}, gravarMes } = {}) {
   const mesesLidos = doAno.map(([k]) => Number(k.slice(5)))
   const ateMes = Math.max(...mesesLidos)
   const faltando = lista.filter((a) => !meses[`${anoUsado}-${String(a.mes).padStart(2, '0')}`]).map((a) => a.mes)
-  const pop = await populacaoAlvo(lugar)
+  // nascidos vivos (SINASC) quando já coletados; senão o Censo 2022
+  let pop = {}, base_alvo = 'Censo 2022 (IBGE)'
+  const sn = nascidos && Array.isArray(nascidos.serie) ? nascidos.serie.filter((x) => x && x.nascidos) : []
+  if (sn.length) {
+    const u = sn[sn.length - 1], a = sn.length > 1 ? sn[sn.length - 2] : u
+    pop = { 0: u.nascidos, 1: a.nascidos }
+    base_alvo = `nascidos vivos (SINASC ${u.ano})`
+  } else pop = await populacaoAlvo(lugar)
   const cobertura = {}
   for (const k of VACINAS) {
     const base = pop[k.idade]
@@ -230,8 +238,8 @@ async function coletarPni(lugar, { mesesFeitos = {}, gravarMes } = {}) {
   return {
     valor: total, unidade: 'doses', ano: anoUsado, ate_mes: ateMes, meses_lidos: mesesLidos, ...(faltando.length ? { meses_faltando: faltando } : {}),
     fonte: 'SI-PNI · Ministério da Saúde', vacinas: listaVacinas.slice(0, 80), cobertura,
-    populacao_alvo: pop,
-    ...(temCobertura ? {} : { aviso: 'A cobertura por vacina não veio: falta a população-alvo do IBGE. Mostrando só as doses.' }),
+    populacao_alvo: pop, base_alvo,
+    ...(temCobertura ? {} : { aviso: 'A cobertura por vacina não veio: falta a população-alvo (nascidos vivos ou Censo). Mostrando só as doses.' }),
     ...(faltando.length ? { aviso_meses: `Ainda lendo os arquivos do ano: faltam ${faltando.length} mês(es), que entram nas próximas rodadas.` } : {}),
   }
 }

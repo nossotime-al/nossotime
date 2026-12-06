@@ -454,6 +454,14 @@ const FONTES = [
     coletar: (lugar, { antigo }) => require('./ibge-perfil').coletarPerfil(lugar, antigo),
   },
   {
+    // B1-16: nascidos vivos (SINASC): baixo peso, prematuros, pré-natal 7+, partos normais e cesáreas, por ano.
+    // Vem antes do PNI porque os nascidos vivos são a população-alvo da cobertura de vacina (functions/sinasc.js).
+    id: 'sinasc',
+    nome: 'Nascimentos (SINASC)',
+    intervaloDias: 7,
+    coletar: (lugar) => require('./sinasc').coletarSinasc(lugar),
+  },
+  {
     // B1-10: vacinação (SI-PNI). Arquivos enormes do Brasil inteiro: o robô lê em fluxo, guarda o resumo de cada mês
     // em .../indicadores/pni_meses e só baixa de novo o mês corrente. Robô separa por vacina e dose; cobertura pelo Censo.
     id: 'pni',
@@ -465,8 +473,9 @@ const FONTES = [
       const deLista = (l) => Object.fromEntries((l || []).map((v) => [v.nome, { total: v.total, doses: Object.fromEntries((v.doses || []).map((d) => [d.dose, d.n])) }]))
       const salvos = (await banco().ref(`${base}/pni_meses`).get()).val() || {}
       const mesesFeitos = Object.fromEntries(Object.entries(salvos).map(([k, m]) => [k, { ...m, vacinas: deLista(m.vacinas) }]))
+      const nascidos = (await banco().ref(`${base}/sinasc`).get()).val()
       return pni.coletarPni(lugar, {
-        mesesFeitos,
+        mesesFeitos, nascidos,
         gravarMes: (chave, m) => banco().ref(`${base}/pni_meses/${chave}`).set({ ...m, vacinas: paraLista(m.vacinas) }),
       })
     },
@@ -574,7 +583,7 @@ async function coletarFonteAgora(inst, fonteId) {
  * os sites do governo. */
 const ORIGENS = ['https://nossotime.site', 'https://www.nossotime.site']
 const QUADROS = { ibge: ['alfabetizacao', 'ibge_perfil'], emendas: ['emendas'], siconfi: ['siconfi'], repasses: ['repasses_estado'],
-  educacao: ['educacao_inep'], datasus: ['sinan', 'sih', 'sia', 'sim', 'cnes', 'leitos', 'pni'], assistencia: ['cadunico'] }
+  educacao: ['educacao_inep'], datasus: ['sinan', 'sih', 'sia', 'sim', 'sinasc', 'cnes', 'leitos', 'pni'], assistencia: ['cadunico'] }
 functions.http('atualizarDados', async (req, res) => {
   const o = req.get('Origin') || ''
   if (ORIGENS.includes(o) || /^http:\/\/localhost:\d+$/.test(o)) res.set('Access-Control-Allow-Origin', o)

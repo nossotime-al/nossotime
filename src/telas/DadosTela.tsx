@@ -91,6 +91,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg }: { fonte: string; ir: (h:
   const sh = useNo<SihDados>(`${base}/sih`)
   const sa = useNo<SiaDados>(`${base}/sia`)
   const so = useNo<SimDados>(`${base}/sim`)
+  const nv = useNo<SinascDados>(`${base}/sinasc`)
   const [atualizando, setAtualizando] = useState('')
   const [cheia, setCheia] = useState(false)
   const atual = FONTES.some((f) => f.id === fonte && !('breve' in f) && vePara(f, area)) ? fonte : 'ibge'
@@ -157,7 +158,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg }: { fonte: string; ir: (h:
       </div>
       {atual === 'ibge' && <><PainelPerfil pf={pf} lugar={lugar} /><PainelIbge lugar={lugar} alfa={alfa} /></>}
       {atual === 'educacao' && <PainelEducacao ed={ed} />}
-      {atual === 'datasus' && <PainelDatasus cn={cn} lt={lt} sn={sn} pn={pn} sh={sh} sa={sa} so={so} estado={lugar?.tipo === 'estado'} />}
+      {atual === 'datasus' && <PainelDatasus cn={cn} lt={lt} sn={sn} pn={pn} sh={sh} sa={sa} so={so} nv={nv} estado={lugar?.tipo === 'estado'} />}
       {atual === 'assistencia' && <PainelAssistencia cu={cu} estado={lugar?.tipo === 'estado'} />}
       {atual === 'repasses' && <PainelRepasses rp={rp} area={area} local={lugar?.nome || nomeOrg} />}
       {atual === 'siconfi' && <PainelSiconfi sc={sc} area={area} />}
@@ -486,7 +487,7 @@ function Doencas({ sn, estado }: { sn: SinanDados | null; estado?: boolean }) {
     </section>
   )
 }
-type PniDados = { valor: number; ano: number; ate_mes: number; meses_faltando?: number[]; aviso?: string; aviso_meses?: string; coletado_em?: number; fonte?: string
+type PniDados = { base_alvo?: string; valor: number; ano: number; ate_mes: number; meses_faltando?: number[]; aviso?: string; aviso_meses?: string; coletado_em?: number; fonte?: string
   vacinas?: { nome: string; total: number; doses?: { dose: string; n: number }[] }[]; cobertura?: Record<string, { nome: string; meta: number; doses: number; cobertura: number | null; abaixo: boolean }> }
 const MES_NOME = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
 function Vacinacao({ pn, estado }: { pn: PniDados | null; estado?: boolean }) {
@@ -515,7 +516,7 @@ function Vacinacao({ pn, estado }: { pn: PniDados | null; estado?: boolean }) {
           </div>
         ))}
         {semNumero.length > 0 && <p className="dica">Sem doses no arquivo do mês para: {semNumero.map((c) => c.nome).join(', ')}.</p>}
-        <p className="dica">Cobertura estimada: doses da dose que completa o esquema, em crianças da idade certa, divididas pelas crianças {estado ? 'do estado' : 'da cidade'} no Censo 2022 (proporcional aos meses do ano).</p>
+        <p className="dica">Cobertura estimada: doses da dose que completa o esquema, em crianças da idade certa, divididas {pn.base_alvo && pn.base_alvo.startsWith('nascidos') ? `pelos ${pn.base_alvo} ${estado ? 'do estado' : 'da cidade'}, como o Ministério faz` : `pelas crianças ${estado ? 'do estado' : 'da cidade'} no Censo 2022`} (proporcional aos meses do ano).</p>
         <button className="dp-mais" onClick={() => setVerDoses(!verDoses)}>{verDoses ? 'Esconder doses por vacina' : `Ver doses de todas as ${pn.vacinas?.length ?? 0} vacinas`}</button>
         {verDoses && (pn.vacinas ?? []).map((v) => (
           <div key={v.nome} className="dp-item"><span><b>{v.nome}</b><small>{(v.doses ?? []).slice(0, 4).map((d) => `${d.dose}: ${n(d.n)}`).join(' · ')}</small></span><span className="dp-v"><b>{n(v.total)}</b><small>doses</small></span></div>
@@ -525,7 +526,7 @@ function Vacinacao({ pn, estado }: { pn: PniDados | null; estado?: boolean }) {
     </section>
   )
 }
-function PainelDatasus({ cn, lt, sn, pn, sh, sa, so, estado }: { cn: CnesDados | null | undefined; lt: LeitosDados | null | undefined; sn: SinanDados | null | undefined; pn: PniDados | null | undefined; sh?: SihDados | null; sa?: SiaDados | null; so?: SimDados | null; estado?: boolean }) {
+function PainelDatasus({ cn, lt, sn, pn, sh, sa, so, nv, estado }: { cn: CnesDados | null | undefined; lt: LeitosDados | null | undefined; sn: SinanDados | null | undefined; pn: PniDados | null | undefined; sh?: SihDados | null; sa?: SiaDados | null; so?: SimDados | null; nv?: SinascDados | null; estado?: boolean }) {
   const [busca, setBusca] = useState('')
   const [tipo, setTipo] = useState('')
   const [verHosp, setVerHosp] = useState(false)
@@ -541,6 +542,7 @@ function PainelDatasus({ cn, lt, sn, pn, sh, sa, so, estado }: { cn: CnesDados |
       {sh !== undefined && <Internacoes sh={sh} estado={estado} />}
       {sa !== undefined && <Ambulatorial sa={sa} estado={estado} />}
       {so !== undefined && <Mortalidade so={so} estado={estado} />}
+      {nv !== undefined && <Nascimentos nv={nv} estado={estado} />}
       <Vacinacao pn={pn} estado={estado} />
       <section className="bloco dp-card dp-pagina">
         <p className="dp-sec">SAÚDE · CNES{cn?.rede ? ` · REDE ${cn.rede.toUpperCase()}` : ''}</p>
@@ -792,6 +794,52 @@ function Mortalidade({ so, estado }: { so: SimDados | null; estado?: boolean }) 
           <div className="dp-anos-r">{anos.map((a) => <span key={a.ano}>{a.ano}</span>)}</div>
         </>}
         <Data em={so.coletado_em} fonte={so.fonte} />
+      </>}
+    </section>
+  )
+}
+
+/* ------------------------------------------------------------------ B1-16 Nascimentos (SINASC, robô do TABNET) */
+type AnoSinasc = { ano: number; nascidos: number; baixo_peso_pct: number | null; prematuros_pct: number | null; prenatal7_pct: number | null; cesarea_pct: number | null; cesareas: number | null; normais: number | null }
+type IndSinasc = { id: string; nome: string; valor: number | null; media: number | null; pior_quando: 'sobe' | 'cai'; fora: boolean }
+type SinascDados = { ano?: number; ultimo?: AnoSinasc; ano_anterior?: AnoSinasc | null; indicadores?: IndSinasc[]; fora_da_media?: string[]; serie?: AnoSinasc[]; aviso?: string; coletado_em?: number; fonte?: string }
+function Nascimentos({ nv, estado }: { nv: SinascDados | null; estado?: boolean }) {
+  const n = (v?: number | null) => (v ?? 0).toLocaleString('pt-BR')
+  const u = nv?.ultimo
+  const a = nv?.ano_anterior
+  const d = u && a?.nascidos ? ((u.nascidos - a.nascidos) / a.nascidos) * 100 : null
+  const serie = nv?.serie ?? []
+  const max = Math.max(1, ...serie.map((x) => x.nascidos))
+  return (
+    <section className="bloco dp-card dp-pagina">
+      <p className="dp-sec">SAÚDE · SINASC · NASCIMENTOS{nv?.ano ? ` · ${nv.ano}` : ''}</p>
+      <div className="dp-tit"><b>{estado ? 'Nascimentos no estado' : 'Nascimentos na cidade'}</b><small>nascidos vivos de mães que moram {estado ? 'no estado' : 'na cidade'}, uma vez por semana</small></div>
+      {!nv && <p className="dica">Os nascimentos aparecem aqui depois da primeira coleta automática (uma vez por semana).</p>}
+      {nv?.aviso && <p className="dp-aviso">{nv.aviso}</p>}
+      {u && <>
+        <div className="dp-kpis">
+          <div><b>{n(u.nascidos)}</b><small>nascidos vivos em {u.ano}</small></div>
+          <div><b>{d == null ? '-' : `${d >= 0 ? '+' : ''}${pct(d)}%`}</b><small>que em {u.ano - 1}</small></div>
+          <div><b>{u.normais != null ? n(u.normais) : '-'}</b><small>partos normais ({n(u.cesareas)} cesáreas)</small></div>
+        </div>
+        <p className="dp-sec">INDICADORES DO NASCIMENTO</p>
+        {(nv?.indicadores ?? []).filter((i) => i.valor != null).map((i) => (
+          <div key={i.id} className={'dp-vac' + (i.fora ? ' abaixo' : '')}>
+            <div className="dp-t"><span>{i.nome}</span><b>{pct(i.valor!)}%</b></div>
+            <div className="dp-trilho"><i style={{ width: `${Math.max(2, Math.min(100, i.valor!))}%` }} />{i.media != null && <s style={{ left: `${Math.min(100, i.media)}%` }} />}</div>
+            <small className="dp-doenca-r">média de {pct(i.media ?? 0)}% nos anos anteriores{i.fora ? (i.pior_quando === 'sobe' ? ' · acima da média' : ' · abaixo da média') : ''}</small>
+          </div>
+        ))}
+        <small className="dp-doenca-r">Traço = média dos anos anteriores. Baixo peso: menos de 2.500 g. Prematuro: menos de 37 semanas.</small>
+        {serie.length > 1 && <>
+          <p className="dp-sec">NASCIDOS VIVOS POR ANO</p>
+          <div className="dp-semanas dp-meses dp-anos" aria-label="Nascidos vivos por ano">
+            {serie.map((x, i) => <i key={x.ano} title={`${x.ano}: ${n(x.nascidos)}`} className={i === serie.length - 1 ? 'deste' : ''} style={{ height: `${Math.max(3, (x.nascidos / max) * 100)}%` }} />)}
+          </div>
+          <div className="dp-anos-r">{serie.map((x) => <span key={x.ano}>{x.ano}</span>)}</div>
+        </>}
+        <p className="dica">Os nascidos vivos também são a base da cobertura de vacina do bloco de Vacinação, como o Ministério faz.</p>
+        <Data em={nv?.coletado_em} fonte={nv?.fonte} />
       </>}
     </section>
   )

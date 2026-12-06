@@ -203,6 +203,19 @@ SAUDE.sim = (antigo, novo) => {
   }))
 }
 
+// B1-16: nascimentos (SINASC). Indicador 10% pior que a média dos anos anteriores: baixo peso, prematuros e cesáreas
+// subindo, pré-natal com 7+ consultas caindo. Um alerta por indicador e ano.
+SAUDE.sinasc = (antigo, novo) => {
+  if (!novo || !novo.ano) return []
+  const p = (v) => String(v).replace('.', ',')
+  return (novo.indicadores || []).filter((i) => i.fora).map((i) => ({
+    tipo: 'doenca', titulo: `${i.nome}: ${i.pior_quando === 'sobe' ? 'acima' : 'abaixo'} da média`, origem: `Nascimentos de ${novo.ano} (dado com atraso do Ministério)`,
+    area: 'saude', area_nome: 'Saúde', valor: i.valor, media: i.media,
+    texto: `${p(i.valor)}% dos nascidos vivos em ${novo.ano} (média de ${p(i.media)}% nos anos anteriores) · ${Number(novo.ultimo.nascidos).toLocaleString('pt-BR')} nascimentos`,
+    ref: `sinasc-${i.id}-${novo.ano}`,
+  }))
+}
+
 /* ------------------------------------------------------------------ quem recebe */
 async function destinatarios(inst, area) {
   const orgaos = (await db().ref(`instituicoes/${inst}/orgaos`).get()).val() || {}
