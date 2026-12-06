@@ -513,6 +513,21 @@ const FONTES = [
     coletar: (lugar, { antigo }) => require('./siscan').coletarSiscan(lugar, { antigo }),
   },
   {
+    // B1-18: estado nutricional (SISVAN). Arquivo anual enorme do OpenDataSUS lido em fluxo (functions/sisvan.js);
+    // cada ano lido fica em .../indicadores/sisvan_anos/{ano} e só é lido de novo quando o Ministério troca o arquivo.
+    // Desnutrição ou obesidade infantil subindo 10%: alerta de saúde nos 3 canais.
+    id: 'sisvan',
+    nome: 'Estado nutricional (SISVAN)',
+    intervaloDias: 7,
+    async coletar(lugar, { base, db: banco }) {
+      const anosFeitos = (await banco().ref(`${base}/sisvan_anos`).get()).val() || {}
+      return require('./sisvan').coletarSisvan(lugar, {
+        anosFeitos,
+        gravarAno: (ano, v) => banco().ref(`${base}/sisvan_anos/${ano}`).set(v),
+      })
+    },
+  },
+  {
     // B1-12: CadÚnico e Bolsa Família (MDS), uma vez por semana. Governo soma as cidades do estado.
     // Extrema pobreza subiu ou caiu 5% ou mais: alerta para Assistência Social e chefes, nos 3 canais (functions/alertas.js).
     id: 'cadunico',
@@ -591,7 +606,7 @@ async function coletarFonteAgora(inst, fonteId) {
  * os sites do governo. */
 const ORIGENS = ['https://nossotime.site', 'https://www.nossotime.site']
 const QUADROS = { ibge: ['alfabetizacao', 'ibge_perfil'], emendas: ['emendas'], siconfi: ['siconfi'], repasses: ['repasses_estado'],
-  educacao: ['educacao_inep'], datasus: ['sinan', 'sih', 'sia', 'sim', 'sinasc', 'siscan', 'cnes', 'leitos', 'pni'], assistencia: ['cadunico'] }
+  educacao: ['educacao_inep'], datasus: ['sinan', 'sih', 'sia', 'sim', 'sinasc', 'siscan', 'sisvan', 'cnes', 'leitos', 'pni'], assistencia: ['cadunico'] }
 functions.http('atualizarDados', async (req, res) => {
   const o = req.get('Origin') || ''
   if (ORIGENS.includes(o) || /^http:\/\/localhost:\d+$/.test(o)) res.set('Access-Control-Allow-Origin', o)

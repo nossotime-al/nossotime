@@ -231,6 +231,23 @@ SAUDE.siscan = (antigo, novo) => {
   return out
 }
 
+// B1-18: estado nutricional (SISVAN). Desnutrição ou obesidade nas crianças 10% acima do ano anterior (200+ atendimentos).
+SAUDE.sisvan = (antigo, novo) => {
+  if (!novo || !novo.ultimo || !novo.anterior) return []
+  const cri = (x) => (x.faixas || []).find((f) => f.id === 'criancas') || {}
+  const c1 = cri(novo.ultimo), c0 = cri(novo.anterior)
+  const p = (v) => String(v).replace('.', ',')
+  const out = []
+  for (const [k, nome, subiu] of [['desnutricao', 'Desnutrição infantil', novo.desnutricao_infantil_subiu], ['obesidade', 'Obesidade infantil', novo.obesidade_infantil_subiu]]) {
+    if (!subiu) continue
+    out.push({ tipo: 'doenca', titulo: `${nome} subiu`, origem: `SISVAN · atendimentos de ${novo.ultimo.ano} (anonimizados)`,
+      area: 'saude', area_nome: 'Saúde', valor: c1[`${k}_pct`], media: c0[`${k}_pct`],
+      texto: `${p(c1[`${k}_pct`])}% das crianças atendidas em ${novo.ultimo.ano} (eram ${p(c0[`${k}_pct`])}% em ${novo.anterior.ano}) · ${Number(c1.total).toLocaleString('pt-BR')} atendimentos de crianças`,
+      ref: `sisvan-${k}-${novo.ultimo.ano}` })
+  }
+  return out
+}
+
 /* ------------------------------------------------------------------ quem recebe */
 async function destinatarios(inst, area) {
   const orgaos = (await db().ref(`instituicoes/${inst}/orgaos`).get()).val() || {}

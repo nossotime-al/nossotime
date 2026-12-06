@@ -93,6 +93,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg }: { fonte: string; ir: (h:
   const so = useNo<SimDados>(`${base}/sim`)
   const nv = useNo<SinascDados>(`${base}/sinasc`)
   const sc2 = useNo<SiscanDados>(`${base}/siscan`)
+  const sv = useNo<SisvanDados>(`${base}/sisvan`)
   const [atualizando, setAtualizando] = useState('')
   const [cheia, setCheia] = useState(false)
   const atual = FONTES.some((f) => f.id === fonte && !('breve' in f) && vePara(f, area)) ? fonte : 'ibge'
@@ -108,6 +109,8 @@ export function DadosTela({ fonte, ir, area, nomeOrg }: { fonte: string; ir: (h:
     if (id === 'ibge') return pf?.local?.populacao ? `${pf.local.populacao.toLocaleString('pt-BR')} habitantes` : alfa ? `1 dado · ${dia(alfa.coletado_em)}` : 'aguardando coleta'
     if (id === 'siconfi') { if (!sc) return 'aguardando coleta'; const a = area ? sc.areas?.[area] : null; return area ? (a?.empenhado != null ? reais(a.empenhado) + ' gastos' : sc.periodo_rotulo ?? '') : sc.periodo_rotulo ?? '' }
     if (id === 'educacao') return ed ? (ed.cidade?.ideb?.iniciais != null ? `IDEB ${num1(ed.cidade.ideb.iniciais)} · ${ed.cidade.escolas ?? 0} escolas` : `${ed.cidade?.escolas ?? 0} escolas`) : 'aguardando coleta'
+    if (id === 'datasus' && sv?.desnutricao_infantil_subiu) return 'Desnutrição infantil subiu'
+    if (id === 'datasus' && sv?.obesidade_infantil_subiu) return 'Obesidade infantil subiu'
     if (id === 'datasus' && sa?.fora_da_media?.length) return sa.fora_da_media[0]
     if (id === 'datasus' && sh?.causas_acima?.length) return `Internações por ${sh.causas_acima[0].toLowerCase()} acima da média`
     if (id === 'datasus' && sn?.acima?.length) return `${sn.acima.join(', ')} acima da média`
@@ -159,7 +162,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg }: { fonte: string; ir: (h:
       </div>
       {atual === 'ibge' && <><PainelPerfil pf={pf} lugar={lugar} /><PainelIbge lugar={lugar} alfa={alfa} /></>}
       {atual === 'educacao' && <PainelEducacao ed={ed} />}
-      {atual === 'datasus' && <PainelDatasus cn={cn} lt={lt} sn={sn} pn={pn} sh={sh} sa={sa} so={so} nv={nv} sc2={sc2} estado={lugar?.tipo === 'estado'} />}
+      {atual === 'datasus' && <PainelDatasus cn={cn} lt={lt} sn={sn} pn={pn} sh={sh} sa={sa} so={so} nv={nv} sc2={sc2} sv={sv} estado={lugar?.tipo === 'estado'} />}
       {atual === 'assistencia' && <PainelAssistencia cu={cu} estado={lugar?.tipo === 'estado'} />}
       {atual === 'repasses' && <PainelRepasses rp={rp} area={area} local={lugar?.nome || nomeOrg} />}
       {atual === 'siconfi' && <PainelSiconfi sc={sc} area={area} />}
@@ -527,7 +530,7 @@ function Vacinacao({ pn, estado }: { pn: PniDados | null; estado?: boolean }) {
     </section>
   )
 }
-function PainelDatasus({ cn, lt, sn, pn, sh, sa, so, nv, sc2, estado }: { cn: CnesDados | null | undefined; lt: LeitosDados | null | undefined; sn: SinanDados | null | undefined; pn: PniDados | null | undefined; sh?: SihDados | null; sa?: SiaDados | null; so?: SimDados | null; nv?: SinascDados | null; sc2?: SiscanDados | null; estado?: boolean }) {
+function PainelDatasus({ cn, lt, sn, pn, sh, sa, so, nv, sc2, sv, estado }: { cn: CnesDados | null | undefined; lt: LeitosDados | null | undefined; sn: SinanDados | null | undefined; pn: PniDados | null | undefined; sh?: SihDados | null; sa?: SiaDados | null; so?: SimDados | null; nv?: SinascDados | null; sc2?: SiscanDados | null; sv?: SisvanDados | null; estado?: boolean }) {
   const [busca, setBusca] = useState('')
   const [tipo, setTipo] = useState('')
   const [verHosp, setVerHosp] = useState(false)
@@ -545,6 +548,7 @@ function PainelDatasus({ cn, lt, sn, pn, sh, sa, so, nv, sc2, estado }: { cn: Cn
       {so !== undefined && <Mortalidade so={so} estado={estado} />}
       {nv !== undefined && <Nascimentos nv={nv} estado={estado} />}
       {sc2 !== undefined && <Rastreamento sc={sc2} estado={estado} />}
+      {sv !== undefined && <Nutricional sv={sv} estado={estado} />}
       <Vacinacao pn={pn} estado={estado} />
       <section className="bloco dp-card dp-pagina">
         <p className="dp-sec">SAÚDE · CNES{cn?.rede ? ` · REDE ${cn.rede.toUpperCase()}` : ''}</p>
@@ -885,6 +889,60 @@ function Rastreamento({ sc, estado }: { sc: SiscanDados | null; estado?: boolean
         )
       })}
       {sc && <Data em={sc.coletado_em} fonte={sc.fonte} />}
+    </section>
+  )
+}
+
+/* ------------------------------------------------------------------ B1-18 Estado nutricional (SISVAN, arquivo anual do OpenDataSUS) */
+type FaixaSisvan = { id: string; nome: string; total: number; desnutricao: number; adequado: number; sobrepeso: number; obesidade: number; desnutricao_pct: number | null; adequado_pct: number | null; sobrepeso_pct: number | null; obesidade_pct: number | null }
+type AnoSisvan = { ano: number; atendimentos: number; faixas: FaixaSisvan[]; meses?: { mes: string; n: number }[] }
+type SisvanDados = { ano?: number; ultimo?: AnoSisvan; anterior?: AnoSisvan | null; desnutricao_infantil_subiu?: boolean; obesidade_infantil_subiu?: boolean; aviso?: string; coletado_em?: number; fonte?: string }
+const SITUACOES_SV = [
+  { id: 'desnutricao', nome: 'Desnutrição ou baixo peso' },
+  { id: 'adequado', nome: 'Adequado' },
+  { id: 'sobrepeso', nome: 'Sobrepeso' },
+  { id: 'obesidade', nome: 'Obesidade' },
+] as const
+function Nutricional({ sv, estado }: { sv: SisvanDados | null; estado?: boolean }) {
+  const n = (v?: number | null) => (v ?? 0).toLocaleString('pt-BR')
+  const u = sv?.ultimo
+  const cri = u?.faixas.find((f) => f.id === 'criancas')
+  const cri0 = sv?.anterior?.faixas.find((f) => f.id === 'criancas')
+  const dif = (k: 'desnutricao' | 'obesidade') => {
+    const a = cri?.[`${k}_pct`], b = cri0?.[`${k}_pct`]
+    return a == null || b == null ? null : a - b
+  }
+  const subiu = { desnutricao: sv?.desnutricao_infantil_subiu, obesidade: sv?.obesidade_infantil_subiu }
+  return (
+    <section className="bloco dp-card dp-pagina">
+      <p className="dp-sec">SAÚDE · SISVAN · ESTADO NUTRICIONAL{u ? ` · ${u.ano}` : ''}</p>
+      <div className="dp-tit"><b>{estado ? 'Estado nutricional no estado' : 'Estado nutricional na cidade'}</b><small>peso e altura medidos na atenção básica, uma vez por semana</small></div>
+      {!sv && <p className="dica">O estado nutricional aparece aqui depois da primeira coleta automática (uma vez por semana).</p>}
+      {sv?.aviso && <p className="dp-aviso">{sv.aviso}</p>}
+      {u && <>
+        <div className="dp-kpis">
+          <div><b>{n(u.atendimentos)}</b><small>atendimentos em {u.ano}</small></div>
+          {(['desnutricao', 'obesidade'] as const).map((k) => (
+            <div key={k} className={subiu[k] ? 'ruim' : ''}>
+              <b>{cri?.[`${k}_pct`] == null ? '-' : `${pct(cri[`${k}_pct`]!)}%`}</b>
+              <small>{k === 'desnutricao' ? 'crianças com desnutrição' : 'crianças com obesidade'}{dif(k) != null ? ` (${dif(k)! >= 0 ? '+' : ''}${pct(dif(k)!)} ponto${Math.abs(dif(k)!) >= 2 ? 's' : ''} desde ${sv!.anterior!.ano})` : ''}</small>
+            </div>
+          ))}
+        </div>
+        <p className="dp-sec">SITUAÇÃO POR FAIXA DE IDADE</p>
+        <div className="dp-sv-leg">{SITUACOES_SV.map((s) => <span key={s.id}><i className={`sv-${s.id}`} />{s.nome}</span>)}</div>
+        {u.faixas.filter((f) => f.total > 0).map((f) => (
+          <div key={f.id} className={'dp-sv' + (f.id === 'criancas' ? ' destaque' : '')}>
+            <div className="dp-t"><span>{f.nome}</span><small>{n(f.total)} atendimentos</small></div>
+            <div className="dp-sv-barra" role="img" aria-label={`${f.nome}: ${SITUACOES_SV.map((s) => `${s.nome} ${pct(f[`${s.id}_pct`] ?? 0)}%`).join(', ')}`}>
+              {SITUACOES_SV.map((s) => (f[`${s.id}_pct`] ?? 0) > 0 && <i key={s.id} className={`sv-${s.id}`} style={{ width: `${f[`${s.id}_pct`]}%` }} title={`${s.nome}: ${pct(f[`${s.id}_pct`]!)}%`} />)}
+            </div>
+            <small className="dp-doenca-r">{SITUACOES_SV.filter((s) => !(f.id === 'idosos' && s.id === 'obesidade')).map((s) => `${s.nome.split(' ')[0]} ${pct(f[`${s.id}_pct`] ?? 0)}%`).join(' · ')}</small>
+          </div>
+        ))}
+        <small className="dp-doenca-r">Porcentagens sobre os atendimentos com classificação. Crianças e adolescentes pelo IMC para a idade; idosos pela régua do SISVAN, em que sobrepeso inclui obesidade; gestantes pelo IMC por semana de gestação.</small>
+        <Data em={sv?.coletado_em} fonte={sv?.fonte} />
+      </>}
     </section>
   )
 }

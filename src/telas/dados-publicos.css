@@ -125,3 +125,19 @@
 .dp-anos { gap: 8px }
 .dp-anos-r { display: flex; gap: 8px; margin-top: 4px }
 .dp-anos-r span { flex: 1; text-align: center; font-size: 10.5px; color: var(--suave) }
+
+/* B1-18 estado nutricional (SISVAN) */
+.dp-sv { margin-top: 12px }
+.dp-sv .dp-t { display: flex; justify-content: space-between; gap: 8px; align-items: baseline }
+.dp-sv .dp-t small { color: var(--suave); font-size: 12px }
+.dp-sv.destaque { padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--acento) 8%, transparent); border: 1px solid color-mix(in srgb, var(--acento) 25%, transparent) }
+.dp-sv.destaque .dp-t span { font-weight: 700 }
+.dp-sv-barra { display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: var(--chip); margin-top: 6px }
+.dp-sv-barra i { display: block; height: 100% }
+.dp-sv-leg { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--suave) }
+.dp-sv-leg span { display: inline-flex; align-items: center; gap: 6px }
+.dp-sv-leg i { width: 10px; height: 10px; border-radius: 3px; display: inline-block }
+.sv-desnutricao { background: var(--verm-t, #c0392b) }
+.sv-adequado { background: var(--ok, #2e8b57) }
+.sv-sobrepeso { background: var(--ouro, #d4a017) }
+.sv-obesidade { background: var(--amar-t, #b5651d) }
