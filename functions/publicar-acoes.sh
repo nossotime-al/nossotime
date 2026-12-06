@@ -1,0 +1,49 @@
+#!/bin/bash
+# Finalização: publica as funções do servidor pelo GitHub Actions ("Publicar regras e funções", opção funcoes).
+# Igual a publicar.sh + publicar-avisos.sh + publicar-semanal.sh + atualizarDados, sem Cloud Shell.
+# A coleta diária NÃO entra aqui: ela já roda pelo GitHub Actions (coleta-dados.yml).
+# WhatsApp (publicar-whatsapp.sh) e login único (publicar-passe.sh) ficam nos passos próprios.
+set -e
+P=timeoperacao-eb6d2
+cd "$(dirname "$0")"
+gcloud config set project $P
+gcloud services enable cloudfunctions.googleapis.com cloudbuild.googleapis.com run.googleapis.com eventarc.googleapis.com \
+  artifactregistry.googleapis.com pubsub.googleapis.com cloudscheduler.googleapis.com
+base="--gen2 --region=us-central1 --runtime=nodejs22 --source=. --quiet"
+evento() { # nome entrada tipo caminho maxinst
+  gcloud functions deploy "$1" $base --entry-point="$2" --memory=256Mi --max-instances="${5:-5}" \
+    --trigger-location=us-central1 \
+    --trigger-event-filters=type=google.firebase.database.ref.v1.$3 \
+    --trigger-event-filters=instance=$P-default-rtdb \
+    --trigger-event-filters-path-pattern=ref="$4" >/dev/null
+  echo "OK $1"
+}
+evento avisoPush avisoPush created '/instituicoes/{inst}/orgaos/{org}/avisos/{uid}/{k}'
+evento fixadoPush fixadoPush created '/instituicoes/{inst}/orgaos/{org}/fixados/{id}'
+evento opChamado opChamado written '/orgaos/{org}/chamados/{id}'
+evento opInspecao opInspecao written '/orgaos/{org}/inspecoes/{id}'
+evento vigiaUsuarioOp vigiaUsuarioOp written '/orgaos/{org}/usuarios/{uid}' 3
+evento vigiaMembroNt vigiaMembroNt written '/instituicoes/{inst}/orgaos/{org}/membros/{uid}' 3
+evento vigiaLixeiraOp vigiaLixeira created '/orgaos/{org}/lixeira/{id}' 3
+evento vigiaLixeiraNt vigiaLixeira created '/instituicoes/{inst}/orgaos/{org}/lixeira/{id}' 3
+evento vigiaApagadoChamado vigiaApagado deleted '/orgaos/{org}/chamados/{id}' 3
+evento vigiaApagadoInspecao vigiaApagado deleted '/orgaos/{org}/inspecoes/{id}' 3
+evento vigiaApagadoItem vigiaApagado deleted '/instituicoes/{inst}/orgaos/{org}/itens/{id}' 3
+
+# botão "Atualizar agora" da tela Dados públicos
+gcloud functions deploy atualizarDados $base --entry-point=atualizarDados --memory=512Mi --max-instances=2 --timeout=540s \
+  --trigger-http --allow-unauthenticated >/dev/null
+echo "OK atualizarDados"
+
+# relatório semanal toda segunda às 8h de Maceió
+gcloud functions deploy relatorioSemanal $base --entry-point=relatorioSemanal --memory=512Mi --max-instances=1 --timeout=300s \
+  --trigger-http --no-allow-unauthenticated >/dev/null
+URL=$(gcloud functions describe relatorioSemanal --gen2 --region=us-central1 --format='value(serviceConfig.uri)')
+SA=$(gcloud projects describe $P --format='value(projectNumber)')-compute@developer.gserviceaccount.com
+gcloud functions add-invoker-policy-binding relatorioSemanal --region=us-central1 --member="serviceAccount:$SA" --quiet >/dev/null
+gcloud scheduler jobs delete relatorio-semanal --location=us-central1 --quiet 2>/dev/null || true
+gcloud scheduler jobs create http relatorio-semanal --location=us-central1 \
+  --schedule="0 8 * * 1" --time-zone="America/Maceio" --uri="$URL" --http-method=POST \
+  --oidc-service-account-email="$SA" --oidc-token-audience="$URL" >/dev/null
+echo "OK relatorioSemanal (segunda 8h)"
+echo PUBLICADO_OK
