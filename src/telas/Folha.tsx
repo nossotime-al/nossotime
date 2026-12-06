@@ -1,3 +1,4 @@
+import { resumoCobrancas } from './Cobranca'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { cobrar, responderReuniao } from '../lib/dados'
 import { semPct, andamento, atrasado, falta, fechado, nomeFormato, percentual, quando, type Item, type Membro, type Reuniao } from '../lib/modelo'
@@ -59,7 +60,8 @@ function DetalheItem({ i, eu, membros, ir }: { i: Item; eu: Membro; membros: Mem
   ]
   if (i.formato !== 'simples') campos.push(['Andamento', `${andamento(i)} · ${nomeFormato(i)}${i.local ? ' · ' + i.local : ''}`])
   if (ult) campos.push(['Última notícia', `${ult.nome} (${quando(ult.em)}): ${ult.texto}`])
-  if (cobr) campos.push(['Cobranças', `${cobr} cobrança${cobr > 1 ? 's' : ''}${i.ultima_cobranca ? ', a última em ' + quando(i.ultima_cobranca) : ''}`])
+  const rc = resumoCobrancas([i])
+  if (cobr) campos.push(['Cobranças', `${cobr} cobrança${cobr > 1 ? 's' : ''}${i.ultima_cobranca ? ', a última em ' + quando(i.ultima_cobranca) : ''}${rc.total ? `. Tempo médio até ver: ${rc.mediaTexto}${rc.semVer ? ` · ${rc.semVer} ainda sem ver` : ''}` : ''}`])
   return (
     <>
       <div className="fo-t"><small style={{ color: atr ? 'var(--alerta)' : undefined }}>{atr ? 'ATRASADO' : i.nivel === 'urgente' && !fechado(i) ? 'URGENTE' : nomeFormato(i).toUpperCase()}</small><b>{i.titulo}</b></div>

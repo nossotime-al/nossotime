@@ -7,7 +7,9 @@ import { db, INST, ORG } from '../lib/firebase'
 import { apagarDeVez, escutarLixeira, escutarOrgGabinete, marcarGabinete, restaurar, type NaLixeira } from '../lib/dados'
 import { get, ref } from 'firebase/database'
 import { ACESSOS_OP, chefeMaior, assinatura, MODULOS_OP, nomeModulosOp, type ModulosOp, nomeTipo, quando, PERFIS_GABINETE, PERFIS_SECRETARIA, type Convite, type Membro, type Setor, type Tipo } from '../lib/modelo'
+import { Icone } from '../icones'
 import { Titulo, useAcao } from '../ui'
+import { BotaoRelatorio } from './Relatorio'
 
 /** ADM: convites de uso único, pessoas, setores. Ninguém vê senha: só "Redefinir senha" pelo Firebase. */
 export function Adm({ eu }: { eu: Membro }) {
@@ -24,6 +26,7 @@ export function Adm({ eu }: { eu: Membro }) {
   useEffect(() => { if (!perfis.includes(tipo)) setTipo(perfis[perfis.length - 1]) }, [perfis.join()])
   const opcoesPerfil = (atual?: Tipo) => [...perfis, ...(atual && !perfis.includes(atual) ? [atual] : [])].map((t) => <option key={t} value={t}>{nomeTipo(t)}</option>)
   const [setorConv, setSetorConv] = useState('')
+  const [semSetor, setSemSetor] = useState(false)
   const [horas, setHoras] = useState<48 | 72>(48)
   const [op, setOp] = useState<ModulosOp>({})
   const [nome, setNome] = useState('')
@@ -43,7 +46,18 @@ export function Adm({ eu }: { eu: Membro }) {
   const texto = `Você foi convidado(a) para o Nosso Time. Crie seu acesso por este link (vale uma vez só, por ${horas} horas): ${link}`
   return (
     <>
-      <Titulo sobre="ADM PREMIUM" titulo="Acessos e convites"><p className="dica">A entrada é só por convite. Cada link vale uma vez e vence sozinho.</p></Titulo>
+      <Titulo sobre="ADM PREMIUM" titulo="Acessos e convites"><p className="dica">A entrada é só por convite. Cada link vale uma vez e vence sozinho.</p>
+        <BotaoRelatorio semPeriodo rotulo={<><Icone n="documento" t={15} /> Relatório</>} gerar={() => ({
+          // B2-19: pessoas, setores e convites; sem e-mail nem senha
+          titulo: 'Acessos e convites', sub: 'Pessoas, setores e convites do órgão (sem e-mail e sem senha)',
+          numeros: [{ rotulo: 'Pessoas ativas', valor: membros.filter((m) => m.ativo).length }, { rotulo: 'Desativadas', valor: membros.filter((m) => !m.ativo).length }, { rotulo: 'Setores', valor: setores.length }, { rotulo: 'Convites em aberto', valor: abertos.length }],
+          secoes: [
+            { titulo: 'Pessoas', colunas: ['Pessoa', 'Perfil', 'Setor', 'ADM', 'Antessala', 'Situação'], linhas: membros.map((m) => [m.nome, nomeTipo(m.tipo), m.setor_nome || '-', m.adm ? 'Sim' : '-', m.antessala ? 'Sim' : '-', m.ativo ? 'Ativa' : 'Desativada']) },
+            { titulo: 'Setores', colunas: ['Setor', 'Pessoas'], linhas: setores.map((s) => [s.nome, membros.filter((m) => m.setor_id === s.id && m.ativo).length]), barra: 1 },
+            { titulo: 'Convites em aberto', colunas: ['Para', 'Perfil', 'Vence'], linhas: abertos.map((c) => [c.nome_sugerido || '-', nomeTipo(c.tipo), quando(c.expira_em)]) },
+          ],
+        })} />
+      </Titulo>
       <Mensagens />
       <div className="kpis">
         <button className="kpi azul" onClick={() => document.getElementById('adm-pessoas')?.scrollIntoView({ behavior: 'smooth' })}><span>Pessoas ativas</span><b>{membros.filter((m) => m.ativo).length}</b></button>
@@ -54,12 +68,16 @@ export function Adm({ eu }: { eu: Membro }) {
         <h2>➕ Novo convite</h2>
         <label className="campo">Nome da pessoa (opcional)<input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Já aparece preenchido no cadastro" /></label>
         <label className="campo">Função<select value={tipo} onChange={(e) => setTipo(e.target.value as Tipo)}>{opcoesPerfil()}</select></label>
-        <label className="campo">Setor<select value={setorConv} onChange={(e) => setSetorConv(e.target.value)}>
-          <option value="">A pessoa escolhe ou cria no cadastro</option>{setores.map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}</select></label>
+        {tipo === 'setor' && <>
+          <label className="campo">Setor<select value={setorConv} disabled={semSetor} onChange={(e) => setSetorConv(e.target.value)}>
+            <option value="">Escolha o setor…</option>{setores.map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}</select>
+            <small className="dica">A pessoa não escolhe nem cria setor no cadastro (B2-23). Falta o setor? Crie em Setores, abaixo.</small></label>
+          <label className="interruptor"><input type="checkbox" checked={semSetor} onChange={(e) => { setSemSetor(e.target.checked); if (e.target.checked) setSetorConv('') }} /><span><b>Entrar sem setor</b> (você coloca o setor depois, em Pessoas)</span></label>
+        </>}
         <p className="rot">Terá acesso ao Time Operação? (marque o que a pessoa vai usar, pode ser mais de um)</p>
         <div className="filtros modulos-op">{MODULOS_OP.map((x) => <button key={x.m} type="button" aria-pressed={Boolean(op[x.m])} className={'pilula' + (op[x.m] ? ' on' : '')} onClick={() => setOp({ ...op, [x.m]: !op[x.m] })}>{op[x.m] ? '☑️' : '⬜'} {x.ic} {x.t}</button>)}</div>
         <label className="campo">Validade<select value={horas} onChange={(e) => setHoras(Number(e.target.value) as 48 | 72)}><option value={48}>48 horas</option><option value={72}>72 horas</option></select></label>
-        <button className="primario" disabled={ocupado} onClick={() => void executar(async () => { setLink(await criarConvite(tipo, horas, nome.trim(), setorConv, op)); setNome(''); await carregar() })}>Gerar link de convite</button>
+        <button className="primario" disabled={ocupado} onClick={() => void executar(async () => { setLink(await criarConvite(tipo, horas, nome.trim(), tipo === 'setor' ? setorConv : '', op, semSetor)); setNome(''); setSemSetor(false); setSetorConv(''); await carregar() })}>Gerar link de convite</button>
         {link && (
           <div className="convite-pronto">
             <p><b>Link pronto.</b> Mande só para a pessoa convidada. Ele não aparece de novo depois que você sair desta tela.</p>
@@ -90,7 +108,7 @@ export function Adm({ eu }: { eu: Membro }) {
         <h2>Pessoas</h2>
         {membros.map((m) => (
           <div className={'pessoa-adm' + (m.ativo ? '' : ' inativo')} key={m.id}>
-            <button className="link pessoa-topo" aria-expanded={membroAberto === m.id} onClick={() => setMembroAberto(membroAberto === m.id ? '' : m.id)}><span><strong>{m.nome}</strong>{m.id === eu.id && ' (você)'}{m.dono && ' 👑'}{m.adm && !m.dono && ' · ADM'}<small>{assinatura(m)} · {emails[m.id] ?? ''}{m.ativo ? '' : ' · desativado'}</small></span><b className="seta">{membroAberto === m.id ? '▴' : '⚙️'}</b></button>
+            <button className="link pessoa-topo" aria-expanded={membroAberto === m.id} onClick={() => setMembroAberto(membroAberto === m.id ? '' : m.id)}><span><strong>{m.nome}</strong>{m.id === eu.id && ' (você)'}{m.dono && ' 👑'}{m.adm && !m.dono && ' · ADM'}{m.antessala && <span className="etq-antessala">Antessala</span>}<small>{assinatura(m)} · {emails[m.id] ?? ''}{m.ativo ? '' : ' · desativado'}</small></span><b className="seta">{membroAberto === m.id ? '▴' : '⚙️'}</b></button>
             {membroAberto === m.id && <div className="linha-botoes">
               <select aria-label="Função" value={m.tipo} disabled={ocupado || (m.id === eu.id && !eu.dono)} onChange={(e) => void executar(async () => { await mudarMembro(m.id, { tipo: e.target.value as Tipo }); await carregar() })}>
                 {opcoesPerfil(m.tipo)}</select>

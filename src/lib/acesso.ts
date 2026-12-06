@@ -3,6 +3,7 @@ import {
   createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, updateProfile, type MultiFactorResolver,
 } from 'firebase/auth'
 import { comTrava } from './trava'
+import { chaveUsuario } from './perfil'
 import { pedeSegundaEtapa, resolvedorDe } from './duasEtapas'
 import { auth, caminho, db, DONO, INST, limpo, no, ORG, resumo, usarOrgao } from './firebase'
 import { chaveSetor, type Convite, type Membro, type ModulosOp, type Setor, type Tipo } from './modelo'
@@ -18,7 +19,9 @@ const tokenAleatorio = () => {
 }
 export const linkDoConvite = (token: string) => `${location.origin}${location.pathname}?convite=${token}&inst=${INST}&org=${ORG}`
 
-export async function criarConvite(tipo: Tipo, horas: 48 | 72, nome_sugerido = '', setor_id = '', mods: ModulosOp = {}): Promise<string> {
+export async function criarConvite(tipo: Tipo, horas: 48 | 72, nome_sugerido = '', setor_id = '', mods: ModulosOp = {}, sem_setor = false): Promise<string> {
+  // B2-23 (dono, 06/12): o servidor não escolhe nem cria setor no cadastro; quem convida escolhe (ou marca "Entrar sem setor")
+  if (tipo === 'setor' && !setor_id && !sem_setor) throw new Error('Escolha o setor da pessoa ou marque "Entrar sem setor".')
   const op = mods.inspecao || mods.abrir || mods.resolver ? { inspecao: Boolean(mods.inspecao), abrir: Boolean(mods.abrir), resolver: Boolean(mods.resolver) } : null
   const u = auth.currentUser
   if (!u) throw new Error('Entre de novo.')
@@ -26,7 +29,7 @@ export async function criarConvite(tipo: Tipo, horas: 48 | 72, nome_sugerido = '
   const hash = await resumo(token)
   const agora = Date.now()
   await set(no('convites', hash), limpo({
-    tipo, setor_id: setor_id || undefined, nome_sugerido: nome_sugerido || undefined, criado_por: u.uid, criado_em: agora,
+    tipo, setor_id: setor_id || undefined, sem_setor: tipo === 'setor' && !setor_id && sem_setor ? true : undefined, nome_sugerido: nome_sugerido || undefined, criado_por: u.uid, criado_em: agora,
     expira_em: agora + horas * 3600e3, usado: false, revogado: false, op_modulos: op ?? undefined,
   }))
   // acesso ao Time Operação junto: o mesmo link libera lá também
@@ -60,7 +63,8 @@ export async function carregarSetores(): Promise<Setor[]> {
 }
 
 /** Cria a conta pelo convite, cria o setor se não existir e queima o token, tudo na mesma gravação. */
-export async function aceitarConvite(token: string, nome: string, email: string, senha: string, setorNome: string) {
+/** B2-20: extra.usuario (@, único na instituição) e extra.whatsapp (+55..., fica em contatos, em sigilo). */
+export async function aceitarConvite(token: string, nome: string, email: string, senha: string, setorNome: string, extra: { usuario?: string; whatsapp?: string } = {}) {
   const c = await lerConvite(token)
   if (!conviteValido(c)) throw new Error('Este convite não vale mais (já foi usado, venceu ou foi revogado). Peça um novo ao ADM.')
   let user
@@ -82,19 +86,26 @@ export async function aceitarConvite(token: string, nome: string, email: string,
   let setor_id = c!.setor_id || ''
   let setor_nome = setores.find((s) => s.id === setor_id)?.nome ?? ''
   const mudancas: Record<string, unknown> = {}
-  if (!setor_id) {
+  // B2-23/24: o cadastro não cria setor (só os ADMs e o Time ADM criam). Convite "sem setor": entra sem setor.
+  if (!setor_id && c!.tipo === 'setor' && !c!.sem_setor) {
+    const existe = setores.find((s) => s.id === chaveSetor(setorNome))
+    if (!existe) throw new Error('Este convite não tem setor. Peça ao ADM um convite novo com o seu setor.')
+    setor_id = existe.id; setor_nome = existe.nome
+  } else if (!setor_id && c!.tipo !== 'setor') {
+    // perfis fixos (Prefeito(a), Vice, Gabinetes, Secretário(a)): a lotação vem do perfil
     const chave = chaveSetor(setorNome)
-    if (!chave) throw new Error('Escolha ou escreva o seu setor.')
     const existe = setores.find((s) => s.id === chave)
-    setor_id = chave
-    setor_nome = existe?.nome ?? setorNome.trim()
-    if (!existe) mudancas[caminho('setores', chave)] = { nome: setor_nome, criado_por: uid, criado_em: serverTimestamp() }
+    setor_id = chave; setor_nome = existe?.nome ?? setorNome.trim()
+    if (chave && !existe) mudancas[caminho('setores', chave)] = { nome: setor_nome, criado_por: uid, criado_em: serverTimestamp() }
   }
   Object.assign(mudancas, {
     // convite master (Time ADM): o 1º ADM do órgão
-    [caminho('membros', uid)]: limpo({ nome: nome.trim(), tipo: c!.tipo, setor_id, setor_nome, ativo: true, criado_em: Date.now(), convite: c!.hash, adm: c!.master === true || c!.adm === true ? true : undefined }),
+    [caminho('membros', uid)]: limpo({ nome: nome.trim(), tipo: c!.tipo, setor_id, setor_nome, ativo: true, criado_em: Date.now(), convite: c!.hash, adm: c!.master === true || c!.adm === true ? true : undefined, antessala: c!.antessala === true ? true : undefined, usuario: extra.usuario || undefined }),
     [`nossotime_orgaos/${uid}/${INST}/${ORG}`]: true,
-    [caminho('contatos', uid)]: { email: user.email },
+    [caminho('contatos', uid)]: limpo({ email: user.email, whatsapp: extra.whatsapp || undefined }),
+    ...(extra.usuario ? { [`instituicoes/${INST}/usuarios/${chaveUsuario(extra.usuario)}`]: uid } : {}),
+    // B2-18: índice da instituição de quem cuida da antessala do chefe (libera TV, recado e agenda do Gabinete)
+    ...(c!.antessala === true ? { [`instituicoes/${INST}/antessala/${uid}`]: { org: ORG, nome: nome.trim(), em: Date.now() } } : {}),
     [caminho('convites', c!.hash, 'usado')]: true,
     [caminho('convites', c!.hash, 'usado_por')]: uid,
     [caminho('convites', c!.hash, 'usado_em')]: serverTimestamp(),

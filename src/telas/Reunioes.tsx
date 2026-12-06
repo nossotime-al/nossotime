@@ -24,7 +24,7 @@ export function Reunioes({ eu, reunioes, membros, online, ir }: { eu: Membro; re
       {!abertas.length && <p className="dica">Nenhuma reunião marcada.</p>}
       {abertas.map((r) => (
         <button key={r.id} className={'item reuniao-mini ' + cartao(r)} onClick={() => ir('#reuniao/' + r.id)}>
-          <span className="l1"><span className={'tag ' + (cartao(r) === 'vermelho' ? 'u' : 'a')}>{cartao(r) === 'vermelho' ? 'Secretário' : 'Inter-setor'}</span>{r.status === 'ativa' && <span className="tag v">Ativa agora</span>}</span>
+          <span className="l1"><span className={'tag ' + (cartao(r) === 'vermelho' ? 'u' : 'a')}>{cartao(r) === 'vermelho' ? 'Secretário(a)' : 'Inter-setor'}</span>{r.status === 'ativa' && <span className="tag v">Ativa agora</span>}</span>
           <strong>{r.assunto}</strong><small>{quando(r.quando)} · {r.criador_nome}{r.participantes?.[eu.id] ? ' · ' + STATUS[r.participantes[eu.id].status] : ''}</small>
         </button>
       ))}
@@ -86,7 +86,7 @@ export function ReuniaoTela({ r, eu, membros, online, adm, ir }: { r?: Reuniao; 
   return (
     <article className="detalhe">
       <button className="quieto voltar" onClick={() => history.back()}>‹ Voltar</button>
-      <div className="l1"><span className={'tag ' + (cartao(r) === 'vermelho' ? 'u' : 'a')}>{cartao(r) === 'vermelho' ? 'Cartão vermelho · Secretário' : 'Cartão amarelo · Inter-setor'}</span>
+      <div className="l1"><span className={'tag ' + (cartao(r) === 'vermelho' ? 'u' : 'a')}>{cartao(r) === 'vermelho' ? 'Cartão vermelho · Secretário(a)' : 'Cartão amarelo · Inter-setor'}</span>
         <span className="tag">{r.status === 'encerrada' ? 'Encerrada' : r.status === 'ativa' ? 'Ativa agora' : 'Agendada'}</span></div>
       <h1>{r.assunto}</h1>
       <p className="assinatura">{r.criador_nome} · {quando(r.quando)}{r.local ? ' · ' + r.local : ''}</p>

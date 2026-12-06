@@ -22,6 +22,20 @@ const P: Record<string, string> = {
   busca: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5 20 20',
   fechar: 'M6 6l12 12M18 6 6 18',
   seta: 'M9 5l7 7-7 7',
+  voltar: 'M15 5l-7 7 7 7',
+  'tela-cheia': 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
+  'tela-normal': 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5',
+  grafico: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
+  dinheiro: 'M3 7h18v10H3zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',
+  documento: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5',
+  contas: 'M3 20.5h18M5 20.5V10M9.5 20.5V10M14.5 20.5V10M19 20.5V10M2.5 9 12 3.5 21.5 9z',
+  livro: 'M2.5 5.5C5 4 8.5 4 12 6c3.5-2 7-2 9.5-.5V19c-2.5-1.5-6-1.5-9.5.5-3.5-2-7-2-9.5-.5zM12 6v13.5',
+  relogio: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',
+  conversa: 'M4 20l1.3-4A8 8 0 1 1 8 18.7z',
+  tv: 'M3 6.5h18v11H3zM8 21h8M8.5 2.5 12 6l3.5-3.5',
+  olho: 'M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6',  // B2-26 radar
+  agenda: 'M4.5 6.5h15v14h-15zM4.5 10.5h15M8.5 3.5v5M15.5 3.5v5M8 14h3M8 17h6',
+  baixar: 'M12 4v11M7 10l5 5 5-5M5 20h14',
 }
 export type NomeIcone = keyof typeof P
 export function Icone({ n, t = 22, className }: { n: string; t?: number; className?: string }) {

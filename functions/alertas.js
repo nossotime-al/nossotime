@@ -1,0 +1,349 @@
+/*
+ * Alertas de recursos recebidos (B1-07). Roda junto com o motor de coleta, todo dia:
+ * compara o dado novo de cada fonte com o que estava salvo e, quando aparece valor novo PAGO, cria um alerta em
+ * instituicoes_extensoes/{inst}/alertas_recursos/{id} com valor, emenda ou tipo de repasse, origem, área e data.
+ * Quem recebe: Prefeito/Governador, Vice e Gabinete veem todos; cada Secretário só os da sua área.
+ * Avisa no celular (Web Push que já existe) e, quando ligado, no WhatsApp (WhatsApp Business Cloud API).
+ * Sem IA: só comparação de números.
+ *
+ * WhatsApp fica DESLIGADO até a finalização. Para ligar (segredos do GitHub Actions):
+ *   WHATSAPP_LIGADO=1, WHATSAPP_TOKEN, WHATSAPP_NUMERO_ID e, se quiser outro nome, WHATSAPP_MODELO (padrão recurso_recebido).
+ * Modelos de mensagem aprovados na Meta: recurso_recebido (5 campos: valor, tipo, origem, área, data) e
+ * alerta_dados (3 campos: título, texto, data; todos os alertas com frase). Os dois com 3 botões de resposta rápida
+ * (Sim, incluir / Atualizar agora / Só ciente). Nomes trocáveis por WHATSAPP_MODELO e WHATSAPP_MODELO_ALERTA.
+ * O número usado é o celular do cadastro da pessoa (o mesmo do código por SMS das 2 etapas).
+ */
+const admin = require('firebase-admin')
+
+const db = () => admin.database()
+const reais = (v) => (v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+const hoje = () => new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' })
+const sem = (t) => String(t || '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
+
+/** Área do órgão pelo nome (mesma regra do app: src/telas/DadosTela.tsx areaDoOrgao). */
+function areaDoOrgao(nome = '') {
+  const n = sem(nome)
+  if (/saude|\bsms\b|sesau|semsa/.test(n)) return 'saude'
+  if (/educa|semed|seduc/.test(n)) return 'educacao'
+  if (/assist|social/.test(n)) return 'assistencia-social'
+  if (/cultura/.test(n)) return 'cultura'
+  if (/esporte|lazer/.test(n)) return 'desporto-e-lazer'
+  if (/agricult/.test(n)) return 'agricultura'
+  if (/ambient/.test(n)) return 'gestao-ambiental'
+  if (/seguranca/.test(n)) return 'seguranca-publica'
+  if (/transporte|mobilidade/.test(n)) return 'transporte'
+  if (/saneamento/.test(n)) return 'saneamento'
+  if (/infraestrutura|obras|urban/.test(n)) return 'urbanismo'
+  return null
+}
+
+/* ------------------------------------------------------------------ comparar (uma regra por fonte) */
+const COMPARAR = {
+  emendas(antigo, novo) {
+    const velhas = new Map()
+    for (const a of Object.values(antigo.areas || {})) for (const e of a.emendas || []) velhas.set(e.codigo, e)
+    const out = []
+    for (const [area, a] of Object.entries(novo.areas || {})) for (const e of a.emendas || []) {
+      const diff = (e.pago || 0) - ((velhas.get(e.codigo) || {}).pago || 0)
+      if (diff > 0.5) out.push({ tipo: 'emenda', titulo: `Emenda ${e.numero || e.codigo}`, origem: e.autor, area, area_nome: a.nome, valor: diff, ref: `emenda-${e.codigo}-${Math.round(e.pago)}` })
+    }
+    return out
+  },
+  siconfi(antigo, novo) {
+    // B1-03 + regra do dono (06/12): receita nova (bimestre novo no Tesouro) e mínimos da lei (saúde 15%, educação 25%, FUNDEB 70%)
+    const out = []
+    const novoPer = `${novo.ano}-${novo.periodo}`, velhoPer = `${antigo.ano}-${antigo.periodo}`
+    if (novoPer === velhoPer) return out
+    const rn = (novo.receita || {}).realizada, rv = novo.ano === antigo.ano ? (antigo.receita || {}).realizada || 0 : 0
+    if (rn != null && rn - rv > 0.5) {
+      out.push({ tipo: 'receita', titulo: `Receita nova · ${novo.periodo_rotulo}`, origem: 'Tesouro Nacional (Siconfi)', area: 'todas', area_nome: 'Todas as áreas',
+        valor: rn - rv, ref: `receita-${novoPer}` })
+    }
+    const NOMES = { saude: ['Saúde', 'saude'], educacao: ['Educação', 'educacao'], fundeb: ['FUNDEB', 'educacao'] }
+    for (const [k, [nome, area]] of Object.entries(NOMES)) {
+      const m = (novo.minimos || {})[k]
+      if (!m || m.aplicado == null || m.minimo == null) continue
+      const ok = m.aplicado >= m.minimo
+      const antes = (antigo.minimos || {})[k]
+      const okAntes = antes && antes.aplicado != null && antes.minimo != null ? antes.aplicado >= antes.minimo : null
+      // avisa quando fica abaixo, e quando volta a cumprir (meta alcançada)
+      if (!ok || okAntes === false) {
+        out.push({
+          tipo: ok ? 'meta_alcancada' : 'abaixo_minimo', titulo: ok ? `${nome}: mínimo da lei alcançado` : `${nome} abaixo do mínimo da lei`,
+          origem: novo.periodo_rotulo, area, area_nome: nome === 'FUNDEB' ? 'Educação' : nome, valor: m.aplicado,
+          texto: `${String(m.aplicado).replace('.', ',')}% aplicado (mínimo: ${m.minimo}%)`, ref: `minimo-${k}-${novoPer}`,
+        })
+      }
+    }
+    return out
+  },
+  repasses_estado(antigo, novo) {
+    const ano = String((novo.anos || [])[0] || '')
+    const velho = ((antigo.por_ano || {})[ano] || {}).tipos || []
+    const novoT = ((novo.por_ano || {})[ano] || {}).tipos || []
+    const out = []
+    for (const t of novoT) {
+      const diff = t.valor - ((velho.find((x) => x.tipo === t.tipo) || {}).valor || 0)
+      const fundeb = /fundeb/i.test(t.tipo)
+      if (diff > 0.5) out.push({ tipo: 'repasse_estado', titulo: `Repasse do Estado · ${t.tipo}`, origem: 'Governo do Estado', area: fundeb ? 'educacao' : 'todas', area_nome: fundeb ? 'Educação' : 'Todas as áreas', valor: diff, ref: `estado-${ano}-${t.tipo}-${Math.round(t.valor)}` })
+    }
+    return out
+  },
+}
+
+/* B1-09: alertas de SAÚDE (vermelhos). Não dependem da coleta anterior: é a situação da semana. Um por doença e semana. */
+const SAUDE = {
+  sinan(_antigo, novo) {
+    const out = []
+    for (const [id, d] of Object.entries(novo.doencas || {})) {
+      if (!d || !d.serie || d.desatualizado || !d.ultima) continue
+      const antes = _antigo && _antigo.doencas && _antigo.doencas[id]
+      if (!d.acima) {
+        // voltou para dentro da média (estava acima na coleta anterior)
+        if (antes && antes.acima) out.push({ tipo: 'normalizou', doenca: id, titulo: `${d.nome} voltou para a média`, origem: `Semana ${d.ultima.semana} de ${d.ultima.ano}`,
+          area: 'saude', area_nome: 'Saúde', valor: d.ultima.valor, media: d.media_ano_anterior,
+          texto: `${d.ultima.valor} casos na semana ${d.ultima.semana} (média de ${d.media_ano_anterior} por semana no ano anterior)`, ref: `sinan-ok-${id}-${d.ultima.se}` })
+        continue
+      }
+      out.push({
+        tipo: 'doenca', doenca: id, titulo: `${d.nome} acima da média`, origem: `Semana ${d.ultima.semana} de ${d.ultima.ano}`,
+        area: 'saude', area_nome: 'Saúde', valor: d.ultima.valor, media: d.media_ano_anterior,
+        texto: `${d.ultima.valor} casos na semana ${d.ultima.semana} (média de ${d.media_ano_anterior} por semana no ano anterior)`,
+        ref: `sinan-${id}-${d.ultima.se}`,
+      })
+    }
+    return out
+  },
+}
+
+SAUDE.pni = (_antigo, novo) => {
+  // B1-10: vacina importante abaixo da meta do Ministério (90% ou 95%). Só com o ano lido até o último mês publicado.
+  if (!novo || novo.meses_faltando || !novo.cobertura) return []
+  const mes = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'][(novo.ate_mes || 1) - 1]
+  const antes = (_antigo && _antigo.cobertura) || {}
+  // meta alcançada: estava abaixo na coleta anterior e agora bateu a meta
+  const alcancou = Object.entries(novo.cobertura).filter(([id, c]) => c && c.cobertura != null && !c.abaixo && antes[id] && antes[id].abaixo).map(([id, c]) => ({
+    tipo: 'meta_alcancada', vacina: id, titulo: `${c.nome}: meta alcançada`, origem: `Até ${mes} de ${novo.ano}`,
+    area: 'saude', area_nome: 'Saúde', valor: c.cobertura, meta: c.meta,
+    texto: `Cobertura de ${String(c.cobertura).replace('.', ',')}% (meta do Ministério: ${c.meta}%)`,
+    ref: `pni-ok-${id}-${novo.ano}-${novo.ate_mes}`,
+  }))
+  return alcancou.concat(Object.entries(novo.cobertura).filter(([, c]) => c && c.abaixo).map(([id, c]) => ({
+    tipo: 'vacina', vacina: id, titulo: `${c.nome} abaixo da meta`, origem: `Até ${mes} de ${novo.ano}`,
+    area: 'saude', area_nome: 'Saúde', valor: c.cobertura, meta: c.meta,
+    texto: `Cobertura de ${String(c.cobertura).replace('.', ',')}% (meta do Ministério: ${c.meta}%)`,
+    ref: `pni-${id}-${novo.ano}-${novo.ate_mes}`,
+  })))
+}
+
+// B1-12: extrema pobreza no CadÚnico subiu ou caiu muito (5% ou mais de um mês para o outro). Vai para Assistência Social e chefes.
+COMPARAR.cadunico = (antigo, novo) => {
+  const u = novo && novo.ultimo
+  if (!u || novo.variacao_extrema == null || !novo.anterior) return []
+  if (antigo && antigo.ultimo && antigo.ultimo.mes === u.mes) return []
+  const v = novo.variacao_extrema
+  if (Math.abs(v) < 5) return []
+  const fam = (x) => Number(x || 0).toLocaleString('pt-BR')
+  const subiu = v > 0
+  return [{
+    tipo: subiu ? 'pobreza_subiu' : 'pobreza_caiu', titulo: `Extrema pobreza ${subiu ? 'subiu' : 'caiu'} ${String(Math.abs(v)).replace('.', ',')}%`,
+    origem: `CadÚnico · ${u.mes_rotulo}`, area: 'assistencia-social', area_nome: 'Assistência Social', valor: u.extrema_pobreza,
+    texto: `${fam(u.extrema_pobreza)} famílias em extrema pobreza em ${u.mes_rotulo} (eram ${fam(novo.anterior.extrema_pobreza)} em ${novo.anterior.mes_rotulo})`,
+    ref: `cadunico-${u.mes}`,
+  }]
+}
+
+// B1-13: internações (SIH). Causa de internação 20% acima da média dos 12 meses anteriores (com 30+ internações),
+// mortalidade hospitalar 15% acima da média, e o aviso de volta ao normal. Um alerta por mês de processamento.
+SAUDE.sih = (antigo, novo) => {
+  const u = novo && novo.ultimo
+  if (!u) return []
+  const out = []
+  const quando = `Internações de ${u.mes_rotulo}`
+  const antes = new Map(((antigo && antigo.causas) || []).map((c) => [c.nome, c]))
+  for (const c of novo.causas || []) {
+    const id = c.nome.slice(0, 40)
+    if (c.acima) out.push({ tipo: 'doenca', titulo: `Internações por ${c.nome.toLowerCase()} acima da média`, origem: quando, area: 'saude', area_nome: 'Saúde', valor: c.ultimo, media: c.media,
+      texto: `${c.ultimo.toLocaleString('pt-BR')} internações em ${u.mes_rotulo} (média de ${String(c.media).replace('.', ',')} por mês nos 12 meses anteriores)`, ref: `sih-${id}-${u.mes}` })
+    else if (antes.get(c.nome) && antes.get(c.nome).acima) out.push({ tipo: 'normalizou', titulo: `Internações por ${c.nome.toLowerCase()} voltaram para a média`, origem: quando, area: 'saude', area_nome: 'Saúde', valor: c.ultimo, media: c.media,
+      texto: `${c.ultimo.toLocaleString('pt-BR')} internações em ${u.mes_rotulo} (média de ${String(c.media).replace('.', ',')})`, ref: `sih-ok-${id}-${u.mes}` })
+  }
+  const taxa = (v) => String(v).replace('.', ',')
+  if (novo.mortalidade_acima) out.push({ tipo: 'doenca', titulo: 'Mortalidade nos hospitais acima da média', origem: quando, area: 'saude', area_nome: 'Saúde', valor: u.taxa_mortalidade, media: novo.media_taxa_mortalidade,
+    texto: `Taxa de mortalidade de ${taxa(u.taxa_mortalidade)}% em ${u.mes_rotulo} (média de ${taxa(novo.media_taxa_mortalidade)}%) · ${u.obitos} óbitos`, ref: `sih-mort-${u.mes}` })
+  else if (antigo && antigo.mortalidade_acima) out.push({ tipo: 'normalizou', titulo: 'Mortalidade nos hospitais voltou para a média', origem: quando, area: 'saude', area_nome: 'Saúde', valor: u.taxa_mortalidade,
+    texto: `Taxa de mortalidade de ${taxa(u.taxa_mortalidade)}% em ${u.mes_rotulo} (média de ${taxa(novo.media_taxa_mortalidade)}%)`, ref: `sih-mort-ok-${u.mes}` })
+  return out
+}
+
+// B1-14: consultas, exames ou medicamentos (SIA) 25% acima ou abaixo da média dos 12 meses anteriores, e a volta à média.
+SAUDE.sia = (antigo, novo) => {
+  if (!novo || !novo.mes) return []
+  const antes = new Map(((antigo && antigo.principais) || []).map((g) => [g.id, g]))
+  const n = (v) => Number(v || 0).toLocaleString('pt-BR')
+  const out = []
+  for (const g of novo.principais || []) {
+    const base = { origem: `Produção ambulatorial de ${novo.mes_rotulo}`, area: 'saude', area_nome: 'Saúde', valor: g.ultimo, media: g.media }
+    const frase = `${n(g.ultimo)} em ${novo.mes_rotulo} (média de ${n(g.media)} por mês nos 12 meses anteriores${g.ano_passado ? `; ${n(g.ano_passado)} em ${novo.ano_passado_rotulo}` : ''})`
+    if (g.fora) out.push({ ...base, tipo: 'doenca', titulo: `${g.nome} ${g.fora === 'acima' ? 'acima' : 'abaixo'} da média`, texto: frase, ref: `sia-${g.id}-${g.fora}-${novo.mes}` })
+    else if (antes.get(g.id) && antes.get(g.id).fora) out.push({ ...base, tipo: 'normalizou', titulo: `${g.nome} voltaram para a média`, texto: frase, ref: `sia-ok-${g.id}-${novo.mes}` })
+  }
+  return out
+}
+
+// B1-15: óbitos por uma causa 15% acima da média dos anos anteriores (com 20+ óbitos). Um alerta por causa e ano.
+SAUDE.sim = (antigo, novo) => {
+  if (!novo || !novo.ano) return []
+  const n = (v) => Number(v || 0).toLocaleString('pt-BR')
+  return (novo.causas || []).filter((c) => c.acima).map((c) => ({
+    tipo: 'doenca', titulo: `Óbitos por ${c.nome.toLowerCase()} acima da média`, origem: `Mortalidade de ${novo.ano} (dado com atraso do Ministério)`,
+    area: 'saude', area_nome: 'Saúde', valor: c.ultimo, media: c.media,
+    texto: `${n(c.ultimo)} óbitos em ${novo.ano} (média de ${n(c.media)} por ano antes${c.ano_anterior != null ? `; ${n(c.ano_anterior)} em ${novo.ano - 1}` : ''})`,
+    ref: `sim-${c.nome.slice(0, 40)}-${novo.ano}`,
+  }))
+}
+
+// B1-16: nascimentos (SINASC). Indicador 10% pior que a média dos anos anteriores: baixo peso, prematuros e cesáreas
+// subindo, pré-natal com 7+ consultas caindo. Um alerta por indicador e ano.
+SAUDE.sinasc = (antigo, novo) => {
+  if (!novo || !novo.ano) return []
+  const p = (v) => String(v).replace('.', ',')
+  return (novo.indicadores || []).filter((i) => i.fora).map((i) => ({
+    tipo: 'doenca', titulo: `${i.nome}: ${i.pior_quando === 'sobe' ? 'acima' : 'abaixo'} da média`, origem: `Nascimentos de ${novo.ano} (dado com atraso do Ministério)`,
+    area: 'saude', area_nome: 'Saúde', valor: i.valor, media: i.media,
+    texto: `${p(i.valor)}% dos nascidos vivos em ${novo.ano} (média de ${p(i.media)}% nos anos anteriores) · ${Number(novo.ultimo.nascidos).toLocaleString('pt-BR')} nascimentos`,
+    ref: `sinasc-${i.id}-${novo.ano}`,
+  }))
+}
+
+// B1-17: mamografias ou citologias do colo (SISCAN): últimos 3 meses 20% abaixo do mesmo período do ano anterior, e a volta.
+SAUDE.siscan = (antigo, novo) => {
+  const out = []
+  const n = (v) => Number(v || 0).toLocaleString('pt-BR')
+  for (const e of Object.values((novo && novo.exames) || {})) {
+    if (!e || e.sem_serie || e.desatualizado || !e.mes) continue
+    const antes = antigo && antigo.exames && antigo.exames[e.id]
+    const base = { origem: `SISCAN · 3 meses até ${e.mes_rotulo}`, area: 'saude', area_nome: 'Saúde', valor: e.tres_meses, media: e.tres_meses_ano_passado,
+      texto: `${n(e.tres_meses)} nos últimos 3 meses (eram ${n(e.tres_meses_ano_passado)} nos mesmos meses do ano anterior)` }
+    if (e.caiu) out.push({ ...base, tipo: 'doenca', titulo: `${e.nome} caíram abaixo da média`, ref: `siscan-${e.id}-${e.mes}` })
+    else if (antes && antes.caiu) out.push({ ...base, tipo: 'normalizou', titulo: `${e.nome} voltaram para a média`, ref: `siscan-ok-${e.id}-${e.mes}` })
+  }
+  return out
+}
+
+// B1-18: estado nutricional (SISVAN). Desnutrição ou obesidade nas crianças 10% acima do ano anterior (200+ atendimentos).
+SAUDE.sisvan = (antigo, novo) => {
+  if (!novo || !novo.ultimo || !novo.anterior) return []
+  const cri = (x) => (x.faixas || []).find((f) => f.id === 'criancas') || {}
+  const c1 = cri(novo.ultimo), c0 = cri(novo.anterior)
+  const p = (v) => String(v).replace('.', ',')
+  const out = []
+  for (const [k, nome, subiu] of [['desnutricao', 'Desnutrição infantil', novo.desnutricao_infantil_subiu], ['obesidade', 'Obesidade infantil', novo.obesidade_infantil_subiu]]) {
+    if (!subiu) continue
+    out.push({ tipo: 'doenca', titulo: `${nome} subiu`, origem: `SISVAN · atendimentos de ${novo.ultimo.ano} (anonimizados)`,
+      area: 'saude', area_nome: 'Saúde', valor: c1[`${k}_pct`], media: c0[`${k}_pct`],
+      texto: `${p(c1[`${k}_pct`])}% das crianças atendidas em ${novo.ultimo.ano} (eram ${p(c0[`${k}_pct`])}% em ${novo.anterior.ano}) · ${Number(c1.total).toLocaleString('pt-BR')} atendimentos de crianças`,
+      ref: `sisvan-${k}-${novo.ultimo.ano}` })
+  }
+  return out
+}
+
+/* ------------------------------------------------------------------ quem recebe */
+async function destinatarios(inst, area) {
+  const orgaos = (await db().ref(`instituicoes/${inst}/orgaos`).get()).val() || {}
+  const uids = new Set()
+  for (const org of Object.values(orgaos)) {
+    const areaOrg = areaDoOrgao((org.config || {}).nome)
+    for (const [uid, m] of Object.entries(org.membros || {})) {
+      if (!m || !m.ativo) continue
+      const chefe = ['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(m.tipo)
+      const doSetor = m.tipo === 'secretario' && (area === 'todas' || areaOrg === area)
+      if (chefe || doSetor) uids.add(uid)
+    }
+  }
+  return [...uids]
+}
+
+async function push(uids, titulo, texto) {
+  for (const uid of uids) {
+    const lista = Object.entries((await db().ref(`push_tokens/${uid}`).get()).val() || {}).filter(([, t]) => t && t.token && t.app !== 'op')
+    if (!lista.length) continue
+    const r = await admin.messaging().sendEachForMulticast({
+      tokens: lista.map(([, t]) => t.token),
+      data: { titulo, texto, url: './#painel', tag: 'recurso-' + titulo },
+      webpush: { headers: { Urgency: 'high', TTL: '86400' } },
+    }).catch(() => null)
+    if (r) await Promise.all(r.responses.map((x, i) => (!x.success && /not-registered|invalid-registration|invalid-argument/.test((x.error && x.error.code) || '')) ? db().ref(`push_tokens/${uid}/${lista[i][0]}`).remove() : null))
+  }
+}
+
+/** WhatsApp Business Cloud API (Meta). Desligado até WHATSAPP_LIGADO=1. Usa o celular do cadastro (2 etapas).
+ * Modelo B (dono, 06/12): cada modelo vai com 3 botões de resposta rápida: "Sim, incluir", "Atualizar agora", "Só ciente".
+ * As respostas chegam no webhook (functions/whatsapp.js). */
+/** botoesFn (opcional): monta os botões de cada pessoa no lugar dos 3 botões do alerta (ex.: "Dar ciência" do B2-04). */
+/** B2-20: WhatsApp que a pessoa pôs no cadastro (contatos/{uid}/whatsapp do órgão dela), quando não tem o das 2 etapas. */
+async function whatsDoCadastro(uid, inst) {
+  const db = admin.database()
+  const orgs = (await db.ref(`nossotime_orgaos/${uid}`).get().catch(() => null))?.val() || {}
+  const pares = Object.entries(orgs).flatMap(([i, os]) => Object.keys(os || {}).map((o) => [i, o])).sort((a, b) => (b[0] === inst) - (a[0] === inst))
+  for (const [i, o] of pares) {
+    const w = (await db.ref(`instituicoes/${i}/orgaos/${o}/contatos/${uid}/whatsapp`).get().catch(() => null))?.val()
+    if (w) return w
+  }
+  return ''
+}
+async function whatsapp(uids, modelo, campos, inst, no, alertaId, botoesFn) {
+  const { WHATSAPP_LIGADO, WHATSAPP_TOKEN, WHATSAPP_NUMERO_ID } = process.env
+  if (WHATSAPP_LIGADO !== '1' || !WHATSAPP_TOKEN || !WHATSAPP_NUMERO_ID) return 0
+  const { botoesDoAlerta } = require('./whatsapp')
+  let enviados = 0
+  for (const uid of uids) {
+    const u = await admin.auth().getUser(uid).catch(() => null)
+    const fone = (((u && u.multiFactor && u.multiFactor.enrolledFactors) || []).find((f) => f.phoneNumber) || {}).phoneNumber || (u && u.phoneNumber) || await whatsDoCadastro(uid, inst)
+    if (!fone) continue
+    const botoes = botoesFn ? await botoesFn(uid, fone) : inst ? await botoesDoAlerta(uid, fone, inst, no, alertaId) : []
+    const r = await fetch(`https://graph.facebook.com/v21.0/${WHATSAPP_NUMERO_ID}/messages`, {
+      method: 'POST', headers: { Authorization: `Bearer ${WHATSAPP_TOKEN}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        messaging_product: 'whatsapp', to: fone.replace(/\D/g, ''), type: 'template',
+        template: { name: modelo, language: { code: 'pt_BR' }, components: [{ type: 'body', parameters: campos.map((text) => ({ type: 'text', text: String(text) })) }, ...botoes] },
+      }),
+    }).catch(() => null)
+    if (r && r.ok) enviados++
+  }
+  return enviados
+}
+
+/** Compara, grava os alertas novos e avisa. Na primeira coleta de uma fonte não gera alerta (senão viria tudo de uma vez). */
+async function gerarAlertas(inst, fonteId, antigo, novo) {
+  const saude = SAUDE[fonteId]
+  const regra = saude || COMPARAR[fonteId]
+  if (!regra) return 0
+  if (!saude && (!antigo || !antigo.coletado_em)) return 0
+  const lista = regra(antigo, novo)
+  let novos = 0
+  for (const a of lista) {
+    const id = a.ref.replace(/[.#$/[\]\s]+/g, '_').slice(0, 120)
+    const noNome = saude ? 'alertas_saude' : 'alertas_recursos'
+    const no = db().ref(`instituicoes_extensoes/${inst}/${noNome}/${id}`)
+    if ((await no.get()).exists()) continue // já avisado
+    const alerta = { ...a, fonte: fonteId, data: hoje(), criado_em: Date.now() }
+    await no.set(alerta)
+    novos++
+    const uids = await destinatarios(inst, a.area)
+    // regra do dono (06/12): todo alerta vai por todos os canais (painel, celular e WhatsApp)
+    // alerta com frase pronta (saúde, metas, mínimos da lei) usa o modelo de 3 campos; dinheiro novo usa o de 5 campos.
+    // A mensagem já sai completa para o chefe repassar à equipe técnica.
+    if (a.texto) {
+      await push(uids, `${saude ? 'Alerta de saúde' : 'Alerta'}: ${a.titulo}`, a.texto)
+      await whatsapp(uids, process.env.WHATSAPP_MODELO_ALERTA || process.env.WHATSAPP_MODELO_SAUDE || 'alerta_dados', [a.titulo, `${a.texto} · ${a.origem || ''}`, alerta.data], inst, noNome, id)
+    } else {
+      const rotulo = a.tipo === 'receita' ? 'Receita nova' : a.tipo === 'emenda' ? 'Emenda paga' : 'Recurso recebido'
+      await push(uids, `${rotulo}: ${reais(a.valor)}`, `${a.titulo} · ${a.origem || ''} · ${a.area_nome || ''}`)
+      await whatsapp(uids, process.env.WHATSAPP_MODELO || 'recurso_recebido', [reais(a.valor), a.titulo, a.origem || '-', a.area_nome || '-', alerta.data], inst, noNome, id)
+    }
+  }
+  return novos
+}
+
+module.exports = { gerarAlertas, COMPARAR, SAUDE, areaDoOrgao, whatsapp }

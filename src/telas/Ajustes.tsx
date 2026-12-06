@@ -3,7 +3,6 @@ import { GuiaIphone, precisaGuiaIphone } from './GuiaIphone'
 import { marcaGuardada } from '../lib/marcaApp'
 import { sair } from '../lib/acesso'
 import { ativarAlertas, alertar, ativos, bloqueados, instalado, instalar, passosInstalacao, podeInstalar, prefs, suportado } from '../lib/alertas'
-import { mudarMembro } from '../lib/acesso'
 import { assinatura, type Membro } from '../lib/modelo'
 import { Titulo, useAcao } from '../ui'
 import { carregarFontes } from '../lib/visual'
@@ -15,6 +14,7 @@ import '../visual.css'
 import { guardarLateral, lerLateral, MODELOS_LATERAL } from '../lib/lateral'
 import { guardarLayoutPainel, lerLayoutPainel, LAYOUTS_PAINEL } from '../lib/layoutPainel'
 import { guardarModeloAviso, lerModeloAviso, MODELOS_AVISO } from '../lib/fixados'
+import { lerMeuWhats, limparUsuario, mascaraWhats, normalizarWhats, salvarPerfil, semArroba, sugerirUsuario, usuarioLivre, usuarioValido } from '../lib/perfil'
 
 export const MODELOS = [
   { id: '4', nome: 'Cockpit · noite (padrão)', cores: ['#061630', '#4FB3F2', '#D9A637'] },
@@ -47,15 +47,14 @@ const ICONES_CFG: Record<Parte, string> = {
 }
 const IconeCfg = ({ p }: { p: Parte }) => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: ICONES_CFG[p] }} />
 
-export function Ajustes({ eu }: { eu: Membro }) {
-  const [parte, setParte] = useState<Parte | null>(null)
+export function Ajustes({ eu, abrir }: { eu: Membro; abrir?: Parte }) {
+  const [parte, setParte] = useState<Parte | null>(abrir ?? null)
   const [modelo, setModelo] = useState(modeloAtual())
   const [lateral, setLateral] = useState(lerLateral)
   const [layoutP, setLayoutP] = useState(lerLayoutPainel)
   const [avisoM, setAvisoM] = useState(lerModeloAviso)
   const [vib, setVib] = useState(prefs.vibrar)
   const [som, setSom] = useState(prefs.som)
-  const [nome, setNome] = useState(eu.nome)
   const [, forca] = useState(0)
   const [guiaIos, setGuiaIos] = useState(false)
   const { ocupado, executar, setAviso, Mensagens } = useAcao()
@@ -73,7 +72,7 @@ export function Ajustes({ eu }: { eu: Membro }) {
     ...(!instalado() ? [['instalar', '', 'Instalar como aplicativo', 'Ícone na tela de início'] as [Parte, string, string, string]] : []),
     ['duas', '', 'Entrar em 2 etapas', duasLigado ? 'Ligado' : 'Desligado'],
     ['senha', '', 'Senha', 'Trocar a senha'],
-    ['nome', '', 'Meu nome', eu.nome],
+    ['nome', '', 'Meu perfil', [eu.nome, !semArroba(eu.tipo) && (eu.usuario ? '@' + eu.usuario : 'sem @usuário')].filter(Boolean).join(' · ')],
   ]
   const titulo = (p: Parte) => itens.find((i) => i[0] === p)?.[2] ?? ''
 
@@ -152,19 +151,53 @@ export function Ajustes({ eu }: { eu: Membro }) {
   else if (parte === 'instalar') corpo = podeInstalar() ? <button className="primario largo" onClick={() => void instalar()}>Instalar</button> : <p className="dica">{passosInstalacao()}</p>
   else if (parte === 'duas') corpo = <BlocoDuasEtapas />
   else if (parte === 'senha') corpo = <BlocoSenha />
-  else if (parte === 'nome') corpo = (
-    <>
-      <Mensagens />
-      <div className="campos-col"><input value={nome} onChange={(e) => setNome(e.target.value)} /></div>
-      <button className="primario largo" disabled={ocupado || !nome.trim()} onClick={() => void executar(async () => { await mudarMembro(eu.id, { nome: nome.trim() }); setAviso('Nome salvo.') })}>Salvar</button>
-    </>
-  )
+  else if (parte === 'nome') corpo = <MeuPerfil eu={eu} />
 
   return (
     <>
       <button className="cfg-voltar" onClick={() => setParte(null)}>‹ Configurações</button>
       <Titulo titulo={titulo(parte)} />
       <section className="bloco cfg-parte">{corpo}</section>
+    </>
+  )
+}
+
+/** B2-20: Meu perfil = nome, @usuário (menos chefes) e WhatsApp (em sigilo). */
+function MeuPerfil({ eu }: { eu: Membro }) {
+  const [nome, setNome] = useState(eu.nome)
+  const [usuario, setUsuario] = useState(eu.usuario ?? (semArroba(eu.tipo) ? '' : sugerirUsuario(eu.nome.split(' ')[0], eu.nome.split(' ').slice(1).join(' '))))
+  const [whats, setWhats] = useState('')
+  const [livre, setLivre] = useState<boolean | null>(null)
+  const { ocupado, executar, setAviso, Mensagens } = useAcao()
+  const comArroba = !semArroba(eu.tipo)
+  useEffect(() => { void lerMeuWhats(eu.id).then((w) => setWhats(mascaraWhats(w))) }, [eu.id])
+  useEffect(() => {
+    setLivre(null)
+    if (!comArroba || !usuarioValido(usuario) || usuario === eu.usuario) return
+    const t = setTimeout(() => { void usuarioLivre(usuario, eu.id).then(setLivre) }, 400)
+    return () => clearTimeout(t)
+  }, [usuario, comArroba, eu.usuario, eu.id])
+  return (
+    <>
+      <Mensagens />
+      <div className="campos-col">
+        <label className="campo">Nome e sobrenome<input value={nome} onChange={(e) => setNome(e.target.value)} /></label>
+        {comArroba ? (
+          <label className="campo">Nome de usuário
+            <span className="campo-arroba"><b>@</b><input autoCapitalize="none" autoCorrect="off" spellCheck={false} value={usuario} onChange={(e) => setUsuario(limparUsuario(e.target.value))} placeholder={sugerirUsuario(nome, nome.split(' ').slice(1).join(' ')) || 'ana.lima'} /></span>
+            <small className={'dica' + (livre === false ? ' erro-txt' : livre ? ' ok-txt' : '')}>{!usuario ? 'Crie o seu @ para as pessoas te acharem ao marcar.' : !usuarioValido(usuario) ? 'De 3 a 30 letras ou números; pode usar ponto.' : usuario === eu.usuario ? 'Este é o seu @.' : livre === null ? 'Conferindo…' : livre ? `@${usuario} está livre.` : `@${usuario} já é de outra pessoa.`}</small>
+          </label>
+        ) : <p className="dica">O seu cargo não tem @usuário: ninguém marca nem manda mensagem para você pelo @ (regra do sistema).</p>}
+        <label className="campo">WhatsApp (com DDD)<input type="tel" inputMode="tel" value={whats} onChange={(e) => setWhats(mascaraWhats(e.target.value))} placeholder="(82) 99999-1234" />
+          <small className="dica">Para os avisos importantes. Só você e o ADM veem.</small></label>
+      </div>
+      <button className="primario largo" disabled={ocupado || !nome.trim()} onClick={() => void executar(async () => {
+        if (comArroba && usuario && !usuarioValido(usuario)) throw new Error('O @usuário precisa ter de 3 a 30 letras ou números.')
+        const fone = whats.trim() ? normalizarWhats(whats) : ''
+        if (whats.trim() && !fone) throw new Error('Escreva o WhatsApp com DDD. Ex.: (82) 99999-1234.')
+        await salvarPerfil(eu, { nome, usuario, whatsapp: fone })
+        setAviso('Perfil salvo.')
+      })}>Salvar</button>
     </>
   )
 }

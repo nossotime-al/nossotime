@@ -1,0 +1,954 @@
+import { useEffect, useRef, useState } from 'react'
+import { onValue, ref } from 'firebase/database'
+import { auth, db, INST } from '../lib/firebase'
+import { Icone } from '../icones'
+import type { Indicador } from './DadosPublicos'
+import { BotaoRelatorioTela } from './Relatorio'
+import './dados-publicos.css'
+
+/*
+ * Tela "Dados públicos" (barra de APIs do Bloco 1), Modelo B "Quadros das fontes" escolhido pelo dono em 05/12/2026.
+ * Cada fonte é um quadro clicável; a escolhida abre embaixo. Tem tela cheia. Rota: #dados/{fonte}.
+ * Lê o que o motor de coleta guardou em instituicoes_extensoes/{inst}/indicadores (functions/coleta.js). Sem IA.
+ * Emendas: o Secretário vê só as da área dele (Saúde vê Saúde...); Prefeito, Governador, Vice e Gabinete veem todas.
+ */
+type Lugar = { tipo?: 'municipio' | 'estado'; codigo?: string; nome?: string; uf?: string }
+type Soma = { empenhado: number; liquidado: number; pago: number; quantidade: number }
+type Emenda = { codigo: string; ano: number; autor: string; cargo?: string; area: string; subarea?: string; tipo?: string; empenhado: number; liquidado: number; pago: number }
+type Minimo = { aplicado: number; minimo?: number } | null
+type AreaConta = { nome: string; dotacao?: number; empenhado?: number; liquidado?: number; pago?: number }
+type Siconfi = {
+  periodo_rotulo?: string; fonte?: string; coletado_em?: number; aviso_saude?: string
+  receita?: { prevista?: number; realizada?: number }; despesa?: { dotacao?: number; empenhada?: number; liquidada?: number; paga?: number }
+  areas?: Record<string, AreaConta>; minimos?: { saude?: Minimo; educacao?: Minimo; fundeb?: Minimo }
+  pessoal?: { ano: number; quadrimestre: number; valor?: number; pct?: number; limite_maximo?: number; limite_prudencial?: number; limite_alerta?: number } | null
+}
+type ImpostosAno = { total: number; base: number; fundeb: number; tipos: { tipo: string; valor: number }[]; saude_minimo: number; educacao_minimo: number }
+type Repasses = { anos?: number[]; fonte?: string; coletado_em?: number; aviso_area?: string; por_ano?: Record<string, ImpostosAno>; municipios?: { municipio: string; total: number; saude_minimo: number; educacao_minimo: number }[] }
+type Rend = { aprovacao?: number | null; reprovacao?: number | null; abandono?: number | null } | null
+type EscolaInep = { codigo_inep: string; nome: string; ideb?: { iniciais?: number; finais?: number; medio?: number }; ideb_ano?: number; rendimento?: Rend; distorcao?: { fundamental?: number | null } | null; matriculas?: number }
+type EducacaoInep = { rede?: string; fonte?: string; coletado_em?: number; anos?: { ideb?: number; rendimento?: number; distorcao?: number; matriculas?: number }
+  cidade?: { ideb?: { iniciais?: number; finais?: number; medio?: number }; rendimento?: Rend; distorcao?: { fundamental?: number | null; medio?: number | null } | null; matriculas?: number | null; escolas?: number }
+  escolas?: Record<string, EscolaInep> }
+type Emendas = { total?: Soma; areas?: Record<string, Soma & { nome: string; emendas?: Emenda[] }>; anos?: number[]; fonte?: string; coletado_em?: number }
+
+const URL_ATUALIZAR = 'https://us-central1-timeoperacao-eb6d2.cloudfunctions.net/atualizarDados'
+const FONTES = [
+  { id: 'ibge', nome: 'Dados do IBGE', icone: 'grafico' },
+  { id: 'emendas', nome: 'Emendas parlamentares', icone: 'dinheiro' },
+  { id: 'siconfi', nome: 'Contas (Siconfi)', icone: 'contas' },
+  { id: 'repasses', nome: 'Repasses do Estado', icone: 'documento' },
+  { id: 'educacao', nome: 'Educação (INEP)', icone: 'escolas', areas: ['educacao'] },
+  { id: 'datasus', nome: 'Saúde (DATASUS)', icone: 'saude', areas: ['saude'] },
+  { id: 'assistencia', nome: 'Assistência Social', icone: 'equipe', areas: ['assistencia-social'] },
+  { id: 'mais', nome: 'Mais fontes', icone: 'mais', breve: true },
+] as const
+type Fonte = (typeof FONTES)[number]
+/** Quadro só da área: Educação (INEP) para o Secretário de Educação, DATASUS para o de Saúde; Prefeito, Governador e Gabinete veem todos. */
+const vePara = (f: Fonte, area: string | null) => !('areas' in f) || area == null || (f.areas as readonly string[]).includes(area)
+
+const num1 = (v: number) => v.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+const pct = (v: number) => v.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+const reais = (v: number) => (v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', notation: v >= 1e5 ? 'compact' : 'standard', maximumFractionDigits: v >= 1e5 ? 1 : 0 })
+const dia = (t?: number) => (t ? new Date(t).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' }) : '')
+const sem = (t: string) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
+/** Área (função de governo do Portal da Transparência) da secretaria, pelo nome: "SEMED Maceió" → educacao. */
+export function areaDoOrgao(nome = ''): string | null {
+  const n = sem(nome)
+  if (/saude|\bsms\b|sesau|semsa/.test(n)) return 'saude'
+  if (/educa|semed|seduc/.test(n)) return 'educacao'
+  if (/assist|social/.test(n)) return 'assistencia-social'
+  if (/cultura/.test(n)) return 'cultura'
+  if (/esporte|lazer/.test(n)) return 'desporto-e-lazer'
+  if (/agricult/.test(n)) return 'agricultura'
+  if (/ambient/.test(n)) return 'gestao-ambiental'
+  if (/seguranca/.test(n)) return 'seguranca-publica'
+  if (/transporte|mobilidade/.test(n)) return 'transporte'
+  if (/saneamento/.test(n)) return 'saneamento'
+  if (/infraestrutura|obras|urban/.test(n)) return 'urbanismo'
+  return null
+}
+
+function useNo<T>(caminho: string) {
+  const [v, setV] = useState<T | null | undefined>(undefined)
+  useEffect(() => onValue(ref(db, caminho), (s) => setV((s.val() as T | null) ?? null), () => setV(null)), [caminho])
+  return v
+}
+
+export function DadosTela({ fonte, ir, area, nomeOrg }: { fonte: string; ir: (h: string) => void; area: string | null; nomeOrg: string }) {
+  const base = `instituicoes_extensoes/${INST}/indicadores`
+  const lugar = useNo<Lugar>(`${base}/lugar`)
+  const alfa = useNo<Indicador>(`${base}/alfabetizacao`)
+  const em = useNo<Emendas>(`${base}/emendas`)
+  const sc = useNo<Siconfi>(`${base}/siconfi`)
+  const rp = useNo<Repasses>(`${base}/repasses_estado`)
+  const ed = useNo<EducacaoInep>(`${base}/educacao_inep`)
+  const cn = useNo<CnesDados>(`${base}/cnes`)
+  const lt = useNo<LeitosDados>(`${base}/leitos`)
+  const sn = useNo<SinanDados>(`${base}/sinan`)
+  const pn = useNo<PniDados>(`${base}/pni`)
+  const pf = useNo<Perfil>(`${base}/ibge_perfil`)
+  const cu = useNo<CadUnico>(`${base}/cadunico`)
+  const sh = useNo<SihDados>(`${base}/sih`)
+  const sa = useNo<SiaDados>(`${base}/sia`)
+  const so = useNo<SimDados>(`${base}/sim`)
+  const nv = useNo<SinascDados>(`${base}/sinasc`)
+  const sc2 = useNo<SiscanDados>(`${base}/siscan`)
+  const sv = useNo<SisvanDados>(`${base}/sisvan`)
+  const [atualizando, setAtualizando] = useState('')
+  const [cheia, setCheia] = useState(false)
+  // B2-19: o relatório leva o quadro aberto, do jeito que está na tela
+  const quadroRef = useRef<HTMLDivElement>(null)
+  const atual = FONTES.some((f) => f.id === fonte && !('breve' in f) && vePara(f, area)) ? fonte : 'ibge'
+  const alternarCheia = () => {
+    const doc = document as Document & { webkitExitFullscreen?: () => void }
+    if (!cheia) void document.documentElement.requestFullscreen?.().catch(() => undefined)
+    else if (document.fullscreenElement) void (document.exitFullscreen?.() ?? doc.webkitExitFullscreen?.())
+    setCheia(!cheia)
+  }
+  useEffect(() => { const f = () => { if (!document.fullscreenElement) setCheia(false) }; document.addEventListener('fullscreenchange', f); return () => document.removeEventListener('fullscreenchange', f) }, [])
+  const minhas = area ? (em?.areas?.[area] ?? null) : null
+  const statusDe = (id: string) => {
+    if (id === 'ibge') return pf?.local?.populacao ? `${pf.local.populacao.toLocaleString('pt-BR')} habitantes` : alfa ? `1 dado · ${dia(alfa.coletado_em)}` : 'aguardando coleta'
+    if (id === 'siconfi') { if (!sc) return 'aguardando coleta'; const a = area ? sc.areas?.[area] : null; return area ? (a?.empenhado != null ? reais(a.empenhado) + ' gastos' : sc.periodo_rotulo ?? '') : sc.periodo_rotulo ?? '' }
+    if (id === 'educacao') return ed ? (ed.cidade?.ideb?.iniciais != null ? `IDEB ${num1(ed.cidade.ideb.iniciais)} · ${ed.cidade.escolas ?? 0} escolas` : `${ed.cidade?.escolas ?? 0} escolas`) : 'aguardando coleta'
+    if (id === 'datasus' && sv?.desnutricao_infantil_subiu) return 'Desnutrição infantil subiu'
+    if (id === 'datasus' && sv?.obesidade_infantil_subiu) return 'Obesidade infantil subiu'
+    if (id === 'datasus' && sa?.fora_da_media?.length) return sa.fora_da_media[0]
+    if (id === 'datasus' && sh?.causas_acima?.length) return `Internações por ${sh.causas_acima[0].toLowerCase()} acima da média`
+    if (id === 'datasus' && sn?.acima?.length) return `${sn.acima.join(', ')} acima da média`
+    if (id === 'datasus') return cn ? `${cn.valor} unidades${lt ? ` · ${lt.valor.toLocaleString('pt-BR')} leitos` : ''}` : 'aguardando coleta'
+    if (id === 'assistencia') return cu?.ultimo ? (cu.ultimo.familias ? `${cu.ultimo.familias.toLocaleString('pt-BR')} famílias no CadÚnico` : `${cu.ultimo.bolsa_familias.toLocaleString('pt-BR')} no Bolsa Família`) : 'aguardando coleta'
+    if (id === 'repasses') {
+      if (!rp) return 'aguardando coleta'
+      const a = rp.por_ano?.[String(rp.anos?.[0])]
+      if (rp.municipios) return `${rp.municipios.length} municípios`
+      if (!a) return ''
+      return reais(area === 'saude' ? a.saude_minimo : area === 'educacao' ? a.educacao_minimo + a.fundeb : a.total) + ` em ${rp.anos?.[0]}`
+    }
+    if (id === 'emendas') { const t = area ? minhas : em?.total; return em ? (t ? reais(t.empenhado) : 'nenhuma') : 'aguardando coleta' }
+    return 'em breve'
+  }
+  /** Botão "Atualizar agora" (pedido do dono 06/12): pede ao servidor a coleta do quadro aberto, na hora. */
+  const atualizar = async () => {
+    if (atualizando) return
+    setAtualizando('Buscando os dados agora…')
+    try {
+      const token = await auth.currentUser?.getIdToken()
+      const r = await fetch(URL_ATUALIZAR, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ inst: INST, quadro: atual }) })
+      const j = (await r.json().catch(() => ({}))) as { fontes?: { ok: boolean; recente?: boolean }[] }
+      const l = j.fontes ?? []
+      setAtualizando(!r.ok ? 'Não deu para atualizar agora. O último dado continua na tela.' : l.every((x) => x.recente) ? 'Já estava atualizado há poucos minutos.' : l.some((x) => !x.ok) ? 'Parte das fontes não respondeu; o último dado delas continua.' : 'Atualizado agora.')
+    } catch { setAtualizando('Sem conexão com o servidor. O último dado continua na tela.') }
+    setTimeout(() => setAtualizando(''), 6000)
+  }
+  const local = lugar?.nome ? `${lugar.nome}${lugar.tipo === 'municipio' && lugar.uf ? ' · ' + lugar.uf : ''}` : nomeOrg
+  return (
+    <div className={'dp-tela' + (cheia ? ' cheia' : '')}>
+      <div className="dp-cab">
+        <button className="dp-bt" onClick={() => { if (cheia) alternarCheia(); ir('#painel') }} aria-label="Voltar ao painel"><Icone n="voltar" t={19} /></button>
+        <div className="dp-cab-t"><b>Dados públicos</b><span>{local.toUpperCase()}</span></div>
+        <button className={'dp-bt' + (atualizando.startsWith('Buscando') ? ' girando' : '')} onClick={() => void atualizar()} aria-label="Atualizar agora" title="Atualizar agora"><Icone n="atualizar" t={19} /></button>
+        <BotaoRelatorioTela classe="dp-bt dp-rel" rotulo={<Icone n="documento" t={19} />} alvo={() => quadroRef.current} titulo={`Dados públicos · ${FONTES.find((f) => f.id === atual)?.nome ?? ''}`} sub={`${local}${area ? ' · área da secretaria' : ''}`} />
+        <button className="dp-bt" onClick={alternarCheia} aria-label={cheia ? 'Sair da tela cheia' : 'Tela cheia'}><Icone n={cheia ? 'tela-normal' : 'tela-cheia'} t={19} /></button>
+      </div>
+      {atualizando && <p className="dp-atualizando" role="status">{atualizando}</p>}
+      <div className="dp-grade">
+        {FONTES.filter((f) => vePara(f, area)).map((f) => {
+          const breve = 'breve' in f
+          return (
+            <button key={f.id} className={'dp-quadro' + (f.id === atual ? ' on' : '') + (breve ? ' off' : '')} disabled={breve} onClick={() => ir('#dados/' + f.id)}>
+              <Icone n={f.icone} t={22} />
+              <span><b>{f.nome}</b><small>{statusDe(f.id)}</small></span>
+            </button>
+          )
+        })}
+      </div>
+      <div ref={quadroRef}>
+      {atual === 'ibge' && <><PainelPerfil pf={pf} lugar={lugar} /><PainelIbge lugar={lugar} alfa={alfa} /></>}
+      {atual === 'educacao' && <PainelEducacao ed={ed} />}
+      {atual === 'datasus' && <PainelDatasus cn={cn} lt={lt} sn={sn} pn={pn} sh={sh} sa={sa} so={so} nv={nv} sc2={sc2} sv={sv} estado={lugar?.tipo === 'estado'} />}
+      {atual === 'assistencia' && <PainelAssistencia cu={cu} estado={lugar?.tipo === 'estado'} />}
+      {atual === 'repasses' && <PainelRepasses rp={rp} area={area} local={lugar?.nome || nomeOrg} />}
+      {atual === 'siconfi' && <PainelSiconfi sc={sc} area={area} />}
+      {atual === 'emendas' && <PainelEmendas em={em} area={area} local={lugar?.nome || nomeOrg} />}
+      </div>
+    </div>
+  )
+}
+
+function Barras({ linhas, u = '%', max = 100 }: { linhas: { nome: string; valor: number; aqui?: boolean; texto?: string }[]; u?: string; max?: number }) {
+  return <>{linhas.map((l) => (
+    <div key={l.nome} className={'dp-linha' + (l.aqui ? ' aqui' : '')}>
+      <div className="dp-t"><span>{l.nome}</span><b>{l.texto ?? pct(l.valor) + u}</b></div>
+      <div className="dp-trilho"><i style={{ width: `${Math.max(2, Math.min(100, (l.valor / (max || 1)) * 100))}%` }} /></div>
+    </div>
+  ))}</>
+}
+const Data = ({ em, fonte }: { em?: number; fonte?: string }) => <p className="dp-data"><Icone n="relogio" t={13} /><span>Coletado em {dia(em)} · {fonte}</span></p>
+const UFS: Record<string, string> = { AC: 'Acre', AL: 'Alagoas', AP: 'Amapá', AM: 'Amazonas', BA: 'Bahia', CE: 'Ceará', DF: 'Distrito Federal', ES: 'Espírito Santo', GO: 'Goiás', MA: 'Maranhão', MT: 'Mato Grosso', MS: 'Mato Grosso do Sul', MG: 'Minas Gerais', PA: 'Pará', PB: 'Paraíba', PR: 'Paraná', PE: 'Pernambuco', PI: 'Piauí', RJ: 'Rio de Janeiro', RN: 'Rio Grande do Norte', RS: 'Rio Grande do Sul', RO: 'Rondônia', RR: 'Roraima', SC: 'Santa Catarina', SP: 'São Paulo', SE: 'Sergipe', TO: 'Tocantins' }
+
+type Lugar3 = { pib?: number | null; populacao?: number | null; ano_populacao?: number; pib_per_capita?: number | null; renda_media?: number | null; escolaridade?: { sem_fundamental: number | null; fundamental: number | null; medio: number | null; superior: number | null } }
+type Perfil = { local?: Lugar3; estado?: Lugar3; brasil?: Lugar3; ano_pib?: number; aviso?: string; coletado_em?: number; fonte?: string }
+/** B1-11: população, PIB, renda e escolaridade, comparados (cidade × estado × Brasil, ou estado × Brasil no governo). */
+function PainelPerfil({ pf, lugar }: { pf: Perfil | null | undefined; lugar: Lugar | null | undefined }) {
+  if (pf === undefined) return null
+  const n = (v?: number | null) => (v == null ? '-' : v.toLocaleString('pt-BR'))
+  const rs = (v?: number | null) => (v == null ? '-' : v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }))
+  const nomeLocal = lugar?.nome || 'Aqui'
+  const nomeEstado = UFS[lugar?.uf ?? ''] || 'Estado'
+  const quem = (pf ? [['local', nomeLocal], ...(pf.estado ? [['estado', nomeEstado]] : []), ['brasil', 'Brasil']] : []) as ['local' | 'estado' | 'brasil', string][]
+  const comparar = (campo: 'pib_per_capita' | 'renda_media', fmt: (v: number) => string) => {
+    const linhas = quem.map(([k, nome]) => ({ nome, v: pf?.[k]?.[campo] })).filter((x) => x.v != null) as { nome: string; v: number }[]
+    const max = Math.max(1, ...linhas.map((x) => x.v))
+    return <Barras max={max} linhas={linhas.map((x, i) => ({ nome: x.nome, valor: x.v, aqui: i === 0, texto: fmt(x.v) }))} />
+  }
+  const esc = pf?.local?.escolaridade
+  return (
+    <section className="bloco dp-card dp-pagina">
+      <p className="dp-sec">DADOS DO IBGE · PERFIL</p>
+      <div className="dp-tit"><b>População, economia e escolaridade</b><small>comparado com {pf?.estado ? `${nomeEstado} e o Brasil` : 'o Brasil'}</small></div>
+      {!pf && <p className="dica">Os dados aparecem aqui depois da primeira coleta automática (uma vez por semana).</p>}
+      {pf && <>
+        {pf.aviso && <p className="dp-aviso">{pf.aviso}</p>}
+        <div className="dp-kpis">
+          <div><b>{n(pf.local?.populacao)}</b><small>habitantes{pf.local?.ano_populacao ? ` (estimativa ${pf.local.ano_populacao})` : ''}</small></div>
+          <div><b>{pf.local?.pib != null ? reais(pf.local.pib) : '-'}</b><small>PIB{pf.ano_pib ? ` de ${pf.ano_pib}` : ''}</small></div>
+        </div>
+        <p className="dp-sec">PIB POR PESSOA{pf.ano_pib ? ` · ${pf.ano_pib}` : ''}</p>
+        {comparar('pib_per_capita', rs)}
+        <p className="dp-sec">RENDA MÉDIA POR PESSOA · CENSO 2022</p>
+        {comparar('renda_media', rs)}
+        {esc && <>
+          <p className="dp-sec">ESCOLARIDADE · 25 ANOS OU MAIS · CENSO 2022</p>
+          <Barras linhas={[
+            { nome: 'Superior completo', valor: esc.superior ?? 0, aqui: true },
+            { nome: 'Médio completo', valor: esc.medio ?? 0 },
+            { nome: 'Fundamental completo', valor: esc.fundamental ?? 0 },
+            { nome: 'Sem fundamental completo', valor: esc.sem_fundamental ?? 0 },
+          ]} />
+          {(pf.estado?.escolaridade || pf.brasil?.escolaridade) && <p className="dp-frase">Superior completo: {pct(esc.superior ?? 0)}% {pf.estado?.escolaridade ? `· ${nomeEstado} ${pct(pf.estado.escolaridade.superior ?? 0)}%` : ''} {pf.brasil?.escolaridade ? `· Brasil ${pct(pf.brasil.escolaridade.superior ?? 0)}%` : ''}</p>}
+        </>}
+        <Data em={pf.coletado_em} fonte={pf.fonte} />
+      </>}
+    </section>
+  )
+}
+
+function PainelIbge({ lugar, alfa }: { lugar: Lugar | null | undefined; alfa: Indicador | null | undefined }) {
+  if (alfa === undefined) return null
+  const nome = lugar?.nome || (alfa?.local_nome ?? '').replace(/\s*\([A-Z]{2}\)$/, '')
+  const est = alfa?.comparar?.estado, br = alfa?.comparar?.brasil
+  const uf = UFS[alfa?.comparar?.estado_nome ?? ''] ?? 'o estado'
+  const frase = alfa ? `Em ${nome}, ${pct(alfa.valor).replace(/,0$/, '')} de cada 100 pessoas com 15 anos ou mais sabem ler e escrever.` +
+    (est != null ? ` É ${alfa.valor >= est ? 'mais' : 'menos'} que ${uf}` : '') + (br != null ? `${est != null ? ' e' : ' É'} ${alfa.valor >= br ? 'mais' : 'menos'} que o Brasil.` : est != null ? '.' : '') : ''
+  return (
+    <section className="bloco dp-card dp-pagina">
+      {lugar?.nome && <div className="dp-lugar"><b>{lugar.nome}</b><span>{lugar.tipo === 'estado' ? 'Estado' : UFS[lugar.uf ?? ''] ?? lugar.uf} · código IBGE {lugar.codigo}</span></div>}
+      <p className="dp-sec">DADOS DO IBGE · EDUCAÇÃO</p>
+      <div className="dp-tit"><b>Alfabetização</b><small>15 anos ou mais, comparado</small></div>
+      {!alfa && <p className="dica">O dado aparece aqui depois da primeira coleta automática (todo dia às 6h).</p>}
+      {alfa && <>
+        <Barras linhas={[{ nome: nome || 'Aqui', valor: alfa.valor, aqui: true }, ...(est != null ? [{ nome: UFS[alfa.comparar?.estado_nome ?? ''] ?? 'Estado', valor: est }] : []), ...(br != null ? [{ nome: 'Brasil', valor: br }] : [])]} />
+        <p className="dp-frase">{frase}</p>
+        <Data em={alfa.coletado_em} fonte={alfa.fonte} />
+      </>}
+    </section>
+  )
+}
+
+function PainelEmendas({ em, area, local }: { em: Emendas | null | undefined; area: string | null; local: string }) {
+  const [filtro, setFiltro] = useState<string>('todas')
+  if (em === undefined) return null
+  const areas = Object.entries(em?.areas ?? {}).sort(([, a], [, b]) => b.empenhado - a.empenhado)
+  const escolha = area ?? filtro
+  const vistas = escolha === 'todas' ? areas : areas.filter(([k]) => k === escolha)
+  const soma = vistas.reduce((t, [, a]) => ({ empenhado: t.empenhado + a.empenhado, liquidado: t.liquidado + a.liquidado, pago: t.pago + a.pago, quantidade: t.quantidade + a.quantidade }), { empenhado: 0, liquidado: 0, pago: 0, quantidade: 0 })
+  const lista = vistas.flatMap(([, a]) => a.emendas ?? []).sort((a, b) => b.empenhado - a.empenhado)
+  const porAutor = new Map<string, { autor: string; cargo?: string; empenhado: number; pago: number; n: number }>()
+  for (const e of lista) { const x = porAutor.get(e.autor) ?? { autor: e.autor, cargo: e.cargo, empenhado: 0, pago: 0, n: 0 }; x.empenhado += e.empenhado; x.pago += e.pago; x.n++; porAutor.set(e.autor, x) }
+  const nomeArea = area ? (em?.areas?.[area]?.nome ?? 'da sua área') : null
+  return (
+    <section className="bloco dp-card dp-pagina">
+      <p className="dp-sec">EMENDAS ENVIADAS PARA {local.toUpperCase()}{em?.anos?.length ? ` · ${[...em.anos].sort().join(' e ')}` : ''}</p>
+      <div className="dp-tit"><b>{nomeArea ? `Emendas de ${nomeArea}` : 'Emendas parlamentares'}</b><small>deputados federais e senadores, por área</small></div>
+      {!em && <p className="dica">As emendas aparecem aqui depois da primeira coleta automática (todo dia às 6h).</p>}
+      {em && !area && areas.length > 1 && (
+        <div className="dp-chips">
+          <button className={filtro === 'todas' ? 'on' : ''} onClick={() => setFiltro('todas')}>Todas</button>
+          {areas.map(([k, a]) => <button key={k} className={filtro === k ? 'on' : ''} onClick={() => setFiltro(k)}>{a.nome}</button>)}
+        </div>
+      )}
+      {em && <>
+        <Barras u="" max={soma.empenhado} linhas={[
+          { nome: 'Empenhado (reservado)', valor: soma.empenhado, aqui: true, texto: reais(soma.empenhado) },
+          { nome: 'Liquidado (serviço entregue)', valor: soma.liquidado, texto: reais(soma.liquidado) },
+          { nome: 'Pago', valor: soma.pago, texto: reais(soma.pago) },
+        ]} />
+        {!lista.length && <p className="dica">Nenhuma emenda {nomeArea ? `de ${nomeArea} ` : ''}com destino a {local} nos anos coletados.</p>}
+        {porAutor.size > 0 && <><p className="dp-sec">QUEM ENVIOU</p>
+          {[...porAutor.values()].sort((a, b) => b.empenhado - a.empenhado).map((a) => (
+            <div key={a.autor} className="dp-item"><span><b>{a.autor}</b><small>{a.cargo ?? 'Parlamentar'} · {a.n} {a.n === 1 ? 'emenda' : 'emendas'}</small></span><span className="dp-v"><b>{reais(a.empenhado)}</b><small>pago {reais(a.pago)}</small></span></div>
+          ))}</>}
+        {lista.length > 0 && <><p className="dp-sec">EMENDAS</p>
+          {lista.slice(0, 30).map((e) => (
+            <div key={e.codigo} className="dp-item"><span><b>{e.subarea || e.area}</b><small>{e.autor} · {e.ano}{!area && escolha === 'todas' ? ' · ' + e.area : ''}</small></span><span className="dp-v"><b>{reais(e.empenhado)}</b><small>pago {reais(e.pago)}</small></span></div>
+          ))}</>}
+        <Data em={em.coletado_em} fonte={em.fonte} />
+      </>}
+    </section>
+  )
+}
+
+/** B1-03: contas oficiais (Siconfi). Prefeito/Governador: tudo. Secretário: só a despesa da área dele (e o mínimo, em Saúde e Educação). */
+function PainelSiconfi({ sc, area }: { sc: Siconfi | null | undefined; area: string | null }) {
+  if (sc === undefined) return null
+  const minimoLinha = (nome: string, m?: Minimo) => m && (
+    <div className={'dp-min' + (m.minimo != null && m.aplicado < m.minimo ? ' abaixo' : '')}>
+      <Barras u="%" linhas={[{ nome, valor: m.aplicado, aqui: true, texto: `${pct(m.aplicado)}%` }]} />
+      <small>{m.minimo != null ? `Mínimo da lei: ${pct(m.minimo).replace(/,0$/, '')}%${m.aplicado < m.minimo ? ' · ainda abaixo (o mínimo vale no fim do ano)' : ' · cumprido até agora'}` : ''}</small>
+    </div>
+  )
+  const areaConta = (a: AreaConta) => (
+    <Barras u="" max={a.dotacao || a.empenhado || 1} linhas={[
+      ...(a.dotacao != null ? [{ nome: 'Orçamento do ano', valor: a.dotacao, texto: reais(a.dotacao) }] : []),
+      ...(a.empenhado != null ? [{ nome: 'Empenhado (reservado)', valor: a.empenhado, aqui: true, texto: reais(a.empenhado) }] : []),
+      ...(a.liquidado != null ? [{ nome: 'Liquidado (entregue)', valor: a.liquidado, texto: reais(a.liquidado) }] : []),
+      ...(a.pago != null ? [{ nome: 'Pago', valor: a.pago, texto: reais(a.pago) }] : []),
+    ]} />
+  )
+  const minha = area ? sc?.areas?.[area] : null
+  const areas = Object.entries(sc?.areas ?? {}).filter(([, a]) => a.empenhado).sort(([, a], [, b]) => (b.empenhado ?? 0) - (a.empenhado ?? 0))
+  const maior = areas[0]?.[1].empenhado ?? 1
+  // B1-04: o SIOPS não tem API nem consulta por município; nada é gravado como se fosse do SIOPS. Só o aviso e o link oficial.
+  const avisoSaude = sc?.aviso_saude && (!area || area === 'saude') && <>
+    <p className="dp-aviso"><Icone n="alerta" t={15} /><span>{sc.aviso_saude}</span></p>
+    <a className="dp-link" href="https://www.gov.br/saude/pt-br/acesso-a-informacao/siops" target="_blank" rel="noopener noreferrer"><span>Abrir o SIOPS (site oficial)</span><Icone n="seta" t={16} /></a>
+  </>
+  return (
+    <section className="bloco dp-card dp-pagina">
+      <p className="dp-sec">CONTAS OFICIAIS · {sc?.periodo_rotulo?.toUpperCase() ?? 'TESOURO NACIONAL'}</p>
+      <div className="dp-tit"><b>{area ? `Despesa de ${minha?.nome ?? 'sua área'}` : 'Contas da prefeitura'}</b><small>enviadas ao Tesouro Nacional (Siconfi), somadas no ano</small></div>
+      {!sc && <p className="dica">As contas aparecem aqui depois da primeira coleta automática (todo dia às 6h).</p>}
+      {sc && area && <>
+        {minha ? areaConta(minha) : <p className="dica">O Tesouro não mostra despesa desta área no último relatório.</p>}
+        {area === 'saude' && minimoLinha('Aplicado em saúde (recursos próprios)', sc.minimos?.saude)}
+        {area === 'educacao' && <>{minimoLinha('Aplicado no ensino (MDE)', sc.minimos?.educacao)}{minimoLinha('FUNDEB nos salários dos profissionais', sc.minimos?.fundeb)}</>}
+      </>}
+      {sc && !area && <>
+        <p className="dp-sec">RECEITA E DESPESA</p>
+        <Barras u="" max={Math.max(sc.receita?.prevista ?? 0, sc.despesa?.dotacao ?? 0, sc.receita?.realizada ?? 0, sc.despesa?.empenhada ?? 0) || 1} linhas={[
+          ...(sc.receita?.prevista != null ? [{ nome: 'Receita prevista no ano', valor: sc.receita.prevista, texto: reais(sc.receita.prevista) }] : []),
+          ...(sc.receita?.realizada != null ? [{ nome: 'Receita arrecadada', valor: sc.receita.realizada, aqui: true, texto: reais(sc.receita.realizada) }] : []),
+          ...(sc.despesa?.empenhada != null ? [{ nome: 'Despesa empenhada', valor: sc.despesa.empenhada, texto: reais(sc.despesa.empenhada) }] : []),
+          ...(sc.despesa?.paga != null ? [{ nome: 'Despesa paga', valor: sc.despesa.paga, texto: reais(sc.despesa.paga) }] : []),
+        ]} />
+        <p className="dp-sec">MÍNIMOS DA LEI</p>
+        {minimoLinha('Saúde (recursos próprios)', sc.minimos?.saude)}
+        {minimoLinha('Ensino (MDE)', sc.minimos?.educacao)}
+        {minimoLinha('FUNDEB nos salários', sc.minimos?.fundeb)}
+        {sc.pessoal?.pct != null && <><p className="dp-sec">FOLHA DE PESSOAL · {sc.pessoal.quadrimestre}º QUADRIMESTRE DE {sc.pessoal.ano}</p>
+          <div className={'dp-min' + (sc.pessoal.limite_alerta != null && sc.pessoal.pct >= sc.pessoal.limite_alerta ? ' abaixo' : '')}>
+            <Barras u="%" max={sc.pessoal.limite_maximo || 100} linhas={[{ nome: 'Gasto com pessoal / receita corrente líquida', valor: sc.pessoal.pct, aqui: true, texto: `${pct(sc.pessoal.pct)}%` }]} />
+            <small>{sc.pessoal.valor != null ? reais(sc.pessoal.valor) + ' · ' : ''}Limite máximo {pct(sc.pessoal.limite_maximo ?? 0).replace(/,0$/, '')}% · alerta {pct(sc.pessoal.limite_alerta ?? 0).replace(/,0$/, '')}%</small>
+          </div></>}
+        {areas.length > 0 && <><p className="dp-sec">DESPESA POR ÁREA (EMPENHADO)</p>
+          <Barras u="" max={maior} linhas={areas.slice(0, 12).map(([k, a]) => ({ nome: a.nome, valor: a.empenhado ?? 0, aqui: k === 'saude' || k === 'educacao', texto: reais(a.empenhado ?? 0) }))} /></>}
+      </>}
+      {avisoSaude}
+      {sc && <Data em={sc.coletado_em} fonte={sc.fonte} />}
+    </section>
+  )
+}
+
+/** B1-05: repasses do Estado de Alagoas. O robô separa a parte mínima da lei para Saúde (15%) e Educação (25% + FUNDEB). */
+function PainelRepasses({ rp, area, local }: { rp: Repasses | null | undefined; area: string | null; local: string }) {
+  const anos = [...(rp?.anos ?? [])].sort((a, b) => b - a)
+  const [ano, setAno] = useState<number | null>(null)
+  if (rp === undefined) return null
+  const a = anos.length ? rp?.por_ano?.[String(ano ?? anos[0])] : undefined
+  const aviso = rp?.aviso_area && <p className="dp-aviso"><Icone n="alerta" t={15} /><span>{rp.aviso_area}</span></p>
+  const anosBotoes = anos.length > 1 && rp?.por_ano && <div className="dp-chips">{anos.map((x) => <button key={x} className={(ano ?? anos[0]) === x ? 'on' : ''} onClick={() => setAno(x)}>{x}</button>)}</div>
+  return (
+    <section className="bloco dp-card dp-pagina">
+      <p className="dp-sec">REPASSES DO ESTADO DE ALAGOAS</p>
+      <div className="dp-tit"><b>{rp?.municipios ? 'Repasses aos municípios' : area === 'saude' ? 'Parte da Saúde nos repasses' : area === 'educacao' ? 'Parte da Educação nos repasses' : `Repasses para ${local}`}</b><small>impostos que o Estado repassa (ICMS, IPVA e outros)</small></div>
+      {!rp && <p className="dica">Os repasses aparecem aqui depois da primeira coleta automática (todo dia às 6h).</p>}
+      {rp?.municipios && <>
+        <Barras u="" max={rp.municipios[0]?.total || 1} linhas={rp.municipios.slice(0, 30).map((m) => ({ nome: m.municipio, valor: m.total, texto: reais(m.total) }))} />
+        {rp.municipios.length > 30 && <p className="dica">E mais {rp.municipios.length - 30} municípios.</p>}
+      </>}
+      {anosBotoes}
+      {a && !area && <>
+        <Barras u="" max={a.tipos[0]?.valor || 1} linhas={[{ nome: 'Total repassado', valor: a.total, aqui: true, texto: reais(a.total) }, ...a.tipos.slice(0, 8).map((t) => ({ nome: t.tipo, valor: t.valor, texto: reais(t.valor) }))]} />
+        <p className="dp-sec">PARTE MÍNIMA POR ÁREA (PELA LEI)</p>
+        <Barras u="" max={a.educacao_minimo + a.fundeb || 1} linhas={[
+          { nome: 'Saúde (15%)', valor: a.saude_minimo, aqui: true, texto: reais(a.saude_minimo) },
+          { nome: 'Educação (25% + FUNDEB)', valor: a.educacao_minimo + a.fundeb, aqui: true, texto: reais(a.educacao_minimo + a.fundeb) },
+        ]} />
+      </>}
+      {a && area === 'saude' && <Barras u="" max={a.base || 1} linhas={[{ nome: 'Impostos repassados (base)', valor: a.base, texto: reais(a.base) }, { nome: 'Parte que deve ir para a Saúde (15%)', valor: a.saude_minimo, aqui: true, texto: reais(a.saude_minimo) }]} />}
+      {a && area === 'educacao' && <Barras u="" max={a.base || 1} linhas={[{ nome: 'Impostos repassados (base)', valor: a.base, texto: reais(a.base) }, { nome: 'Parte que deve ir para a Educação (25%)', valor: a.educacao_minimo, aqui: true, texto: reais(a.educacao_minimo) }, ...(a.fundeb ? [{ nome: 'FUNDEB (todo da Educação)', valor: a.fundeb, aqui: true, texto: reais(a.fundeb) }] : [])]} />}
+      {rp && area && area !== 'saude' && area !== 'educacao' && <p className="dica">Os impostos que o Estado repassa não vêm separados por área, e a lei só fixa parte mínima para Saúde e Educação. Os convênios das secretarias estaduais para a sua área entram aqui em breve.</p>}
+      {(area === 'saude' || area === 'educacao' || !area) && aviso}
+      {rp && <Data em={rp.coletado_em} fonte={rp.fonte} />}
+    </section>
+  )
+}
+
+/** B1-06: Educação (INEP). IDEB da rede, matrículas, aprovação, reprovação, abandono e distorção; lista de escolas pelo código INEP. */
+function PainelEducacao({ ed }: { ed: EducacaoInep | null | undefined }) {
+  const [busca, setBusca] = useState('')
+  const [ordem, setOrdem] = useState<'pior' | 'melhor' | 'nome'>('pior')
+  if (ed === undefined) return null
+  const c = ed?.cidade
+  const notaEsc = (e: EscolaInep) => e.ideb?.iniciais ?? e.ideb?.finais ?? e.ideb?.medio ?? null
+  const escolas = Object.values(ed?.escolas ?? {}).filter((e) => !busca || e.nome.toLowerCase().includes(busca.toLowerCase()) || e.codigo_inep.includes(busca))
+    .sort((a, b) => ordem === 'nome' ? a.nome.localeCompare(b.nome, 'pt-BR') : ((ordem === 'pior' ? 1 : -1) * ((notaEsc(a) ?? 99) - (notaEsc(b) ?? 99))))
+  const taxa = (v?: number | null) => (v == null ? '-' : `${pct(v)}%`)
+  return (
+    <section className="bloco dp-card dp-pagina">
+      <p className="dp-sec">EDUCAÇÃO · INEP{ed?.rede ? ` · REDE ${ed.rede.toUpperCase()}` : ''}</p>
+      <div className="dp-tit"><b>IDEB, matrículas e rendimento</b><small>dados abertos do INEP (Censo Escolar e IDEB)</small></div>
+      {!ed && <p className="dica">Os dados aparecem aqui depois da primeira coleta automática (uma vez por semana).</p>}
+      {c && <>
+        <div className="dp-kpis">
+          {(['iniciais', 'finais', 'medio'] as const).filter((k) => c.ideb?.[k] != null).map((k) => <div key={k}><b>{num1(c.ideb![k]!)}</b><small>IDEB {k === 'iniciais' ? 'anos iniciais' : k === 'finais' ? 'anos finais' : 'ensino médio'}</small></div>)}
+          {c.matriculas != null && <div><b>{c.matriculas.toLocaleString('pt-BR')}</b><small>matrículas</small></div>}
+          {c.escolas != null && <div><b>{c.escolas}</b><small>escolas</small></div>}
+        </div>
+        {c.rendimento && <><p className="dp-sec">ENSINO FUNDAMENTAL{ed?.anos?.rendimento ? ` · ${ed.anos.rendimento}` : ''}</p>
+          <Barras linhas={[
+            ...(c.rendimento.aprovacao != null ? [{ nome: 'Aprovação', valor: c.rendimento.aprovacao, aqui: true }] : []),
+            ...(c.rendimento.reprovacao != null ? [{ nome: 'Reprovação', valor: c.rendimento.reprovacao }] : []),
+            ...(c.rendimento.abandono != null ? [{ nome: 'Abandono', valor: c.rendimento.abandono }] : []),
+            ...(c.distorcao?.fundamental != null ? [{ nome: 'Distorção idade-série', valor: c.distorcao.fundamental }] : []),
+          ]} /></>}
+        <p className="dp-sec">ESCOLAS ({escolas.length})</p>
+        <input className="dp-busca" placeholder="Buscar escola ou código INEP" value={busca} onChange={(e) => setBusca(e.target.value)} />
+        <div className="dp-chips">
+          <button className={ordem === 'pior' ? 'on' : ''} onClick={() => setOrdem('pior')}>Menor IDEB</button>
+          <button className={ordem === 'melhor' ? 'on' : ''} onClick={() => setOrdem('melhor')}>Maior IDEB</button>
+          <button className={ordem === 'nome' ? 'on' : ''} onClick={() => setOrdem('nome')}>Nome</button>
+        </div>
+        {escolas.slice(0, 60).map((e) => (
+          <div key={e.codigo_inep} className="dp-item"><span><b>{e.nome || 'Escola ' + e.codigo_inep}</b><small>INEP {e.codigo_inep}{e.matriculas != null ? ` · ${e.matriculas} matrículas` : ''}{e.rendimento?.aprovacao != null ? ` · aprovação ${taxa(e.rendimento.aprovacao)}` : ''}{e.rendimento?.abandono != null ? ` · abandono ${taxa(e.rendimento.abandono)}` : ''}</small></span>
+            <span className="dp-v"><b>{notaEsc(e) != null ? num1(notaEsc(e)!) : '-'}</b><small>IDEB</small></span></div>
+        ))}
+        {escolas.length > 60 && <p className="dica">Mostrando 60 de {escolas.length}. Use a busca para achar uma escola.</p>}
+      </>}
+      {ed && <Data em={ed.coletado_em} fonte={ed.fonte} />}
+    </section>
+  )
+}
+
+/** B1-06 (Saúde): quadro DATASUS que agrupa os sistemas dos itens B1-08 a B1-18. Cada um entra quando o item for feito. */
+const SISTEMAS_DATASUS = [
+  ['CNES', 'unidades de saúde, leitos e equipamentos'], ['SINAN', 'notificações de doenças'], ['PNI', 'cobertura vacinal'],
+  ['SIH', 'internações hospitalares'], ['SIA', 'produção ambulatorial'], ['SIM', 'mortalidade por causa'],
+  ['SINASC', 'nascimentos'], ['SISCAN', 'rastreamento de câncer'], ['SISVAN', 'vigilância alimentar e nutricional'],
+] as const
+type UnidadeCnes = { cnes: string; nome: string; tipo: string; tipo_codigo: string; endereco?: string; bairro?: string; fone?: string; turno?: string; lat?: number; lng?: number }
+type CnesDados = { valor: number; rede: string; total_local: number; por_tipo_rede?: Record<string, { tipo: string; quantidade: number }>; unidades?: Record<string, UnidadeCnes>; coletado_em?: number; fonte?: string; erro?: string }
+type LeitosDados = { valor: number; periodo: string; aviso?: string; leitos: { existentes: number; sus: number; uti: number; uti_sus: number; uti_adulto: number; uti_pediatrica: number; uti_neonatal: number }; hospitais?: { cnes: string; nome: string; tipo: string; publico: boolean; existentes: number; sus: number; uti: number }[]; quantidade_hospitais?: number; coletado_em?: number; fonte?: string }
+type Doenca = { cidades_acima?: { nome: string; valor: number; media: number | null }[]; quantas_acima?: number; nome: string; serie: boolean; link?: string; desatualizado?: boolean; acima?: boolean; media_ano_anterior?: number | null; total_ano?: number; notificacoes_ano?: number | null
+  ultima?: { se: string; semana: number; ano: number; casos: number; estimado: number; nivel: number; valor: number }; semanas?: { se: string; casos: number; est: number; nivel: number }[] }
+type SinanDados = { acima?: string[]; doencas?: Record<string, Doenca>; aviso?: string; coletado_em?: number; fonte?: string }
+const NIVEL = ['', 'Verde', 'Amarelo', 'Laranja', 'Vermelho']
+function Doencas({ sn, estado }: { sn: SinanDados | null; estado?: boolean }) {
+  const lista = Object.entries(sn?.doencas ?? {})
+  const comSerie = lista.filter(([, d]) => d.serie && d.ultima)
+  const semSerie = lista.filter(([, d]) => !d.serie)
+  return (
+    <section className="bloco dp-card dp-pagina">
+      <p className="dp-sec">SAÚDE · SINAN · DOENÇAS DE NOTIFICAÇÃO</p>
+      <div className="dp-tit"><b>Dengue, chikungunya e zika</b><small>{estado ? 'casos por semana no estado inteiro (soma das cidades), todo dia' : 'casos por semana, atualizados todo dia'}</small></div>
+      {!sn && <p className="dica">Os casos aparecem aqui depois da primeira coleta automática (todo dia às 6h).</p>}
+      {sn?.aviso && <p className="dp-aviso">{sn.aviso}</p>}
+      {comSerie.map(([id, d]) => {
+        const u = d.ultima!
+        const sem = d.semanas ?? []
+        const max = Math.max(1, ...sem.map((x) => Math.max(x.casos, x.est)))
+        return (
+          <div key={id} className={'dp-doenca' + (d.acima ? ' acima' : '')}>
+            <div className="dp-doenca-t"><b>{d.nome}</b>{d.acima ? <em>acima da média</em> : <span>dentro da média</span>}</div>
+            <div className="dp-doenca-n">
+              <div><b>{u.valor.toLocaleString('pt-BR')}</b><small>casos na semana {u.semana}{u.estimado > u.casos ? ' (estimado)' : ''}</small></div>
+              <div><b>{d.media_ano_anterior != null ? d.media_ano_anterior.toLocaleString('pt-BR') : '-'}</b><small>média por semana em {u.ano - 1}</small></div>
+              <div><b>{(d.total_ano ?? 0).toLocaleString('pt-BR')}</b><small>casos em {u.ano}</small></div>
+            </div>
+            <div className="dp-semanas" aria-label={`Casos por semana de ${d.nome}`}>
+              {sem.map((x) => <i key={x.se} title={`Semana ${Number(x.se.slice(4))}/${x.se.slice(0, 4)}: ${Math.max(x.casos, x.est)} casos`} className={x.se.startsWith(String(u.ano)) ? 'deste' : ''} style={{ height: `${Math.max(3, (Math.max(x.casos, x.est) / max) * 100)}%` }} />)}
+              {d.media_ano_anterior != null && <b className="dp-media" style={{ bottom: `${Math.min(100, (d.media_ano_anterior / max) * 100)}%` }} />}
+            </div>
+            {d.cidades_acima && d.cidades_acima.length > 0 && <small className="dp-doenca-r"><b>{d.quantas_acima} {d.quantas_acima === 1 ? 'cidade acima' : 'cidades acima'} da própria média:</b> {d.cidades_acima.slice(0, 8).map((c) => `${c.nome} (${c.valor.toLocaleString('pt-BR')})`).join(', ')}{(d.quantas_acima ?? 0) > 8 ? ` e mais ${(d.quantas_acima ?? 0) - 8}` : ''}</small>}
+            <small className="dp-doenca-r">Últimas 52 semanas · linha = média de {u.ano - 1} · nível {NIVEL[u.nivel] || u.nivel} no InfoDengue{d.desatualizado ? ' · não atualizou hoje, mostrando o último número' : ''}</small>
+          </div>
+        )
+      })}
+      {semSerie.length > 0 && <>
+        <p className="dp-sec">OUTRAS DOENÇAS</p>
+        <p className="dica">O Ministério ainda não publica estas em arquivo aberto por cidade ou estado. Toque para abrir o painel oficial.</p>
+        {semSerie.map(([id, d]) => (
+          <a key={id} className="dp-item dp-link" href={d.link} target="_blank" rel="noreferrer"><span><b>{d.nome}</b><small>sem série no app · painel oficial</small></span><span className="dp-v"><Icone n="seta" t={16} /></span></a>
+        ))}
+      </>}
+      {sn && <Data em={sn.coletado_em} fonte={sn.fonte} />}
+    </section>
+  )
+}
+type PniDados = { base_alvo?: string; valor: number; ano: number; ate_mes: number; meses_faltando?: number[]; aviso?: string; aviso_meses?: string; coletado_em?: number; fonte?: string
+  vacinas?: { nome: string; total: number; doses?: { dose: string; n: number }[] }[]; cobertura?: Record<string, { nome: string; meta: number; doses: number; cobertura: number | null; abaixo: boolean }> }
+const MES_NOME = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
+function Vacinacao({ pn, estado }: { pn: PniDados | null; estado?: boolean }) {
+  const [verDoses, setVerDoses] = useState(false)
+  const cob = Object.values(pn?.cobertura ?? {}).filter((c) => c.cobertura != null).sort((a, b) => (a.cobertura! - a.meta) - (b.cobertura! - b.meta))
+  const semNumero = Object.values(pn?.cobertura ?? {}).filter((c) => c.cobertura == null)
+  const abaixo = cob.filter((c) => c.abaixo).length
+  const n = (v: number) => v.toLocaleString('pt-BR')
+  return (
+    <section className="bloco dp-card dp-pagina">
+      <p className="dp-sec">SAÚDE · PNI · VACINAÇÃO{pn ? ` · ATÉ ${MES_NOME[pn.ate_mes - 1].toUpperCase()} DE ${pn.ano}` : ''}</p>
+      <div className="dp-tit"><b>Cobertura das vacinas das crianças</b><small>doses do ano comparadas com a meta do Ministério</small></div>
+      {!pn && <p className="dica">A vacinação aparece aqui depois da primeira coleta automática (uma vez por semana).</p>}
+      {pn && <>
+        {pn.aviso_meses && <p className="dp-aviso">{pn.aviso_meses}</p>}
+        {pn.aviso && <p className="dp-aviso">{pn.aviso}</p>}
+        <div className="dp-kpis">
+          <div><b>{n(pn.valor)}</b><small>doses aplicadas no ano</small></div>
+          {cob.length > 0 && <div><b>{abaixo}</b><small>{abaixo === 1 ? 'vacina abaixo da meta' : 'vacinas abaixo da meta'}</small></div>}
+        </div>
+        {cob.map((c) => (
+          <div key={c.nome} className={'dp-linha dp-vac' + (c.abaixo ? ' abaixo' : ' ok')}>
+            <div className="dp-t"><span>{c.nome}</span><b>{pct(c.cobertura!)}%</b></div>
+            <div className="dp-trilho"><i style={{ width: `${Math.max(2, Math.min(100, c.cobertura!))}%` }} /><s style={{ left: `${c.meta}%` }} title={`Meta ${c.meta}%`} /></div>
+            <small>{c.abaixo ? `abaixo da meta de ${c.meta}%` : `meta de ${c.meta}% alcançada`} · {n(c.doses)} doses</small>
+          </div>
+        ))}
+        {semNumero.length > 0 && <p className="dica">Sem doses no arquivo do mês para: {semNumero.map((c) => c.nome).join(', ')}.</p>}
+        <p className="dica">Cobertura estimada: doses da dose que completa o esquema, em crianças da idade certa, divididas {pn.base_alvo && pn.base_alvo.startsWith('nascidos') ? `pelos ${pn.base_alvo} ${estado ? 'do estado' : 'da cidade'}, como o Ministério faz` : `pelas crianças ${estado ? 'do estado' : 'da cidade'} no Censo 2022`} (proporcional aos meses do ano).</p>
+        <button className="dp-mais" onClick={() => setVerDoses(!verDoses)}>{verDoses ? 'Esconder doses por vacina' : `Ver doses de todas as ${pn.vacinas?.length ?? 0} vacinas`}</button>
+        {verDoses && (pn.vacinas ?? []).map((v) => (
+          <div key={v.nome} className="dp-item"><span><b>{v.nome}</b><small>{(v.doses ?? []).slice(0, 4).map((d) => `${d.dose}: ${n(d.n)}`).join(' · ')}</small></span><span className="dp-v"><b>{n(v.total)}</b><small>doses</small></span></div>
+        ))}
+        <Data em={pn.coletado_em} fonte={pn.fonte} />
+      </>}
+    </section>
+  )
+}
+function PainelDatasus({ cn, lt, sn, pn, sh, sa, so, nv, sc2, sv, estado }: { cn: CnesDados | null | undefined; lt: LeitosDados | null | undefined; sn: SinanDados | null | undefined; pn: PniDados | null | undefined; sh?: SihDados | null; sa?: SiaDados | null; so?: SimDados | null; nv?: SinascDados | null; sc2?: SiscanDados | null; sv?: SisvanDados | null; estado?: boolean }) {
+  const [busca, setBusca] = useState('')
+  const [tipo, setTipo] = useState('')
+  const [verHosp, setVerHosp] = useState(false)
+  if (cn === undefined || lt === undefined || sn === undefined || pn === undefined) return null
+  const tipos = Object.entries(cn?.por_tipo_rede ?? {}).sort((a, b) => b[1].quantidade - a[1].quantidade)
+  const b = busca.toLowerCase()
+  const unidades = Object.values(cn?.unidades ?? {}).filter((u) => (!tipo || u.tipo_codigo === tipo) && (!b || `${u.nome} ${u.bairro ?? ''} ${u.cnes}`.toLowerCase().includes(b)))
+    .sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR'))
+  const n = (v: number) => v.toLocaleString('pt-BR')
+  return (
+    <>
+      <Doencas sn={sn} estado={estado} />
+      {sh !== undefined && <Internacoes sh={sh} estado={estado} />}
+      {sa !== undefined && <Ambulatorial sa={sa} estado={estado} />}
+      {so !== undefined && <Mortalidade so={so} estado={estado} />}
+      {nv !== undefined && <Nascimentos nv={nv} estado={estado} />}
+      {sc2 !== undefined && <Rastreamento sc={sc2} estado={estado} />}
+      {sv !== undefined && <Nutricional sv={sv} estado={estado} />}
+      <Vacinacao pn={pn} estado={estado} />
+      <section className="bloco dp-card dp-pagina">
+        <p className="dp-sec">SAÚDE · CNES{cn?.rede ? ` · REDE ${cn.rede.toUpperCase()}` : ''}</p>
+        <div className="dp-tit"><b>Unidades de saúde</b><small>cadastro oficial do Ministério da Saúde</small></div>
+        {!cn && <p className="dica">As unidades aparecem aqui depois da primeira coleta automática (uma vez por semana).</p>}
+        {cn && <>
+          <div className="dp-kpis">
+            <div><b>{n(cn.valor)}</b><small>unidades da rede</small></div>
+            <div><b>{n(cn.total_local)}</b><small>{cn.rede === 'estadual' ? 'no estado' : 'na cidade'}, com as particulares</small></div>
+          </div>
+          <div className="dp-chips">
+            <button className={!tipo ? 'on' : ''} onClick={() => setTipo('')}>Todas</button>
+            {tipos.slice(0, 4).map(([k, t]) => <button key={k} className={tipo === k ? 'on' : ''} onClick={() => setTipo(k)}>{t.tipo} ({t.quantidade})</button>)}
+          </div>
+          <input className="dp-busca" placeholder="Buscar unidade, bairro ou código CNES" value={busca} onChange={(e) => setBusca(e.target.value)} />
+          {unidades.slice(0, 60).map((u) => (
+            <div key={u.cnes} className="dp-item"><span><b>{u.nome}</b><small>{u.tipo} · CNES {u.cnes}{u.bairro ? ` · ${u.bairro}` : ''}</small>{u.endereco && <small>{u.endereco}</small>}</span></div>
+          ))}
+          {unidades.length > 60 && <p className="dica">Mostrando 60 de {unidades.length}. Use a busca para achar uma unidade.</p>}
+          <Data em={cn.coletado_em} fonte={cn.fonte} />
+        </>}
+      </section>
+      <section className="bloco dp-card dp-pagina">
+        <p className="dp-sec">SAÚDE · LEITOS{lt?.periodo ? ` · ${lt.periodo.toUpperCase()}` : ''}</p>
+        <div className="dp-tit"><b>{cn?.rede === 'estadual' ? 'Leitos do estado' : 'Leitos da cidade'}</b><small>todos os hospitais, públicos e particulares</small></div>
+        {!lt && <p className="dica">Os leitos aparecem aqui depois da primeira coleta automática (uma vez por semana).</p>}
+        {lt && <>
+          {lt.aviso && <p className="dp-aviso">{lt.aviso}</p>}
+          <div className="dp-kpis">
+            <div><b>{n(lt.leitos.existentes)}</b><small>leitos</small></div>
+            <div><b>{n(lt.leitos.sus)}</b><small>para o SUS</small></div>
+            <div><b>{n(lt.leitos.uti)}</b><small>de UTI ({n(lt.leitos.uti_sus)} SUS)</small></div>
+          </div>
+          <p className="dp-sec">LEITOS DE UTI</p>
+          <Barras max={Math.max(1, lt.leitos.uti_adulto, lt.leitos.uti_pediatrica, lt.leitos.uti_neonatal)} linhas={[
+            { nome: 'UTI adulto', valor: lt.leitos.uti_adulto, aqui: true, texto: n(lt.leitos.uti_adulto) },
+            { nome: 'UTI pediátrica', valor: lt.leitos.uti_pediatrica, texto: n(lt.leitos.uti_pediatrica) },
+            { nome: 'UTI neonatal', valor: lt.leitos.uti_neonatal, texto: n(lt.leitos.uti_neonatal) },
+          ]} />
+          <button className="dp-mais" onClick={() => setVerHosp(!verHosp)}>{verHosp ? 'Esconder hospitais' : `Ver os ${lt.quantidade_hospitais ?? lt.hospitais?.length ?? 0} hospitais`}</button>
+          {verHosp && (lt.hospitais ?? []).map((h) => (
+            <div key={h.cnes} className="dp-item"><span><b>{h.nome}</b><small>{h.publico ? 'Público' : 'Particular'} · {h.sus} SUS · {h.uti} UTI</small></span><span className="dp-v"><b>{n(h.existentes)}</b><small>leitos</small></span></div>
+          ))}
+          <Data em={lt.coletado_em} fonte={lt.fonte} />
+        </>}
+      </section>
+      <section className="bloco dp-card dp-pagina">
+        <div className="dp-tit"><b>Outros sistemas do DATASUS</b><small>cada um entra aqui quando ficar pronto</small></div>
+        {SISTEMAS_DATASUS.filter(([nome]) => !['CNES', 'SINAN', 'PNI'].includes(nome)).map(([nome, o]) => (
+          <div key={nome} className="dp-item"><span><b>{nome}</b><small>{o}</small></span><span className="dp-v"><small>em breve</small></span></div>
+        ))}
+      </section>
+    </>
+  )
+}
+
+/* ------------------------------------------------------------------ B1-12 Assistência Social (CadÚnico e Bolsa Família) */
+type MesCad = { mes: string; familias: number; pessoas: number; pobreza: number; extrema_pobreza: number; bolsa_familias: number; bolsa_valor: number; mes_rotulo?: string; cad_mes_rotulo?: string }
+type CadUnico = { ultimo?: MesCad; anterior?: MesCad | null; variacao_extrema?: number | null; serie?: MesCad[]; aviso?: string; coletado_em?: number; fonte?: string }
+function PainelAssistencia({ cu, estado }: { cu: CadUnico | null | undefined; estado?: boolean }) {
+  const [ver, setVer] = useState<'extrema_pobreza' | 'familias' | 'bolsa_familias'>('extrema_pobreza')
+  if (cu === undefined) return null
+  const n = (v: number) => (v || 0).toLocaleString('pt-BR')
+  const u = cu?.ultimo
+  const serie = (cu?.serie ?? []).filter((m) => (m[ver] || 0) > 0)
+  const max = Math.max(1, ...serie.map((m) => m[ver]))
+  const v = cu?.variacao_extrema
+  const rot: Record<typeof ver, string> = { extrema_pobreza: 'Extrema pobreza', familias: 'CadÚnico', bolsa_familias: 'Bolsa Família' }
+  return (
+    <section className="bloco dp-card dp-pagina">
+      <p className="dp-sec">ASSISTÊNCIA SOCIAL · CADÚNICO{u?.mes_rotulo ? ` · ${u.mes_rotulo.toUpperCase()}` : ''}</p>
+      <div className="dp-tit"><b>{estado ? 'Famílias do estado no CadÚnico' : 'Famílias da cidade no CadÚnico'}</b><small>{estado ? 'soma de todas as cidades do estado, uma vez por semana' : 'Cadastro Único e Bolsa Família, uma vez por semana'}</small></div>
+      {!cu && <p className="dica">Os números aparecem aqui depois da primeira coleta automática (uma vez por semana).</p>}
+      {cu?.aviso && <p className="dp-aviso">{cu.aviso}</p>}
+      {u && <>
+        {u.familias > 0 && <>
+          <div className="dp-kpis">
+            <div><b>{n(u.familias)}</b><small>famílias no CadÚnico</small></div>
+            <div><b>{n(u.pobreza)}</b><small>em pobreza</small></div>
+            <div><b>{n(u.extrema_pobreza)}</b><small>em extrema pobreza</small></div>
+          </div>
+          {v != null && <p className={'dp-var' + (v > 0 ? ' ruim' : v < 0 ? ' bom' : '')}>Extrema pobreza {v > 0 ? 'subiu' : v < 0 ? 'caiu' : 'ficou igual'}{v ? ` ${pct(Math.abs(v))}%` : ''} em relação a {cu?.anterior?.mes_rotulo}</p>}
+          <p className="dp-sec">SITUAÇÃO DAS FAMÍLIAS CADASTRADAS</p>
+          <Barras max={u.familias} linhas={[
+            { nome: 'Extrema pobreza', valor: u.extrema_pobreza, aqui: true, texto: `${n(u.extrema_pobreza)} · ${pct((u.extrema_pobreza / u.familias) * 100)}%` },
+            { nome: 'Pobreza', valor: u.pobreza, texto: `${n(u.pobreza)} · ${pct((u.pobreza / u.familias) * 100)}%` },
+            { nome: 'Recebem Bolsa Família', valor: u.bolsa_familias, texto: `${n(u.bolsa_familias)} · ${pct((u.bolsa_familias / u.familias) * 100)}%` },
+          ]} />
+          {u.cad_mes_rotulo && <p className="dica">Números do CadÚnico de {u.cad_mes_rotulo} (último que o MDS publicou).</p>}
+        </>}
+        <p className="dp-sec">BOLSA FAMÍLIA</p>
+        <div className="dp-kpis">
+          <div><b>{n(u.bolsa_familias)}</b><small>famílias recebendo</small></div>
+          <div><b>{reais(u.bolsa_valor)}</b><small>pagos em {u.mes_rotulo}</small></div>
+        </div>
+        {serie.length > 1 && <>
+          <p className="dp-sec">MÊS A MÊS</p>
+          <div className="dp-chips">
+            {(['extrema_pobreza', 'familias', 'bolsa_familias'] as const).map((k) => <button key={k} className={ver === k ? 'on' : ''} onClick={() => setVer(k)}>{rot[k]}</button>)}
+          </div>
+          <div className="dp-semanas dp-meses" aria-label={`${rot[ver]} mês a mês`}>
+            {serie.map((m, i) => <i key={m.mes} title={`${m.mes.slice(4)}/${m.mes.slice(0, 4)}: ${n(m[ver])}`} className={i === serie.length - 1 ? 'deste' : ''} style={{ height: `${Math.max(3, (m[ver] / max) * 100)}%` }} />)}
+          </div>
+          <small className="dp-doenca-r">{serie[0].mes.slice(4)}/{serie[0].mes.slice(0, 4)} a {serie[serie.length - 1].mes.slice(4)}/{serie[serie.length - 1].mes.slice(0, 4)} · {n(serie[serie.length - 1][ver])} no último mês</small>
+        </>}
+        <Data em={cu?.coletado_em} fonte={cu?.fonte} />
+      </>}
+    </section>
+  )
+}
+
+/* ------------------------------------------------------------------ B1-13 Internações (SIH, robô do TABNET) */
+type MesSih = { mes: string; internacoes: number | null; valor_total: number | null; valor_medio: number | null; media_dias: number | null; obitos: number | null; taxa_mortalidade: number | null; mes_rotulo?: string }
+type CausaSih = { nome: string; ultimo: number; media: number | null; acima?: boolean }
+type SihDados = { ultimo?: MesSih; mesmo_mes_ano_passado?: MesSih | null; media_taxa_mortalidade?: number | null; mortalidade_acima?: boolean; serie?: MesSih[]; causas?: CausaSih[]; causas_acima?: string[]; aviso?: string; coletado_em?: number; fonte?: string }
+function Internacoes({ sh, estado }: { sh: SihDados | null; estado?: boolean }) {
+  const n = (v?: number | null) => (v ?? 0).toLocaleString('pt-BR')
+  const u = sh?.ultimo
+  const ap = sh?.mesmo_mes_ano_passado
+  const dif = u?.internacoes && ap?.internacoes ? ((u.internacoes - ap.internacoes) / ap.internacoes) * 100 : null
+  const serie = (sh?.serie ?? []).slice(-12)
+  const max = Math.max(1, ...serie.map((m) => m.internacoes ?? 0))
+  const causas = (sh?.causas ?? []).slice(0, 5)
+  return (
+    <section className="bloco dp-card dp-pagina">
+      <p className="dp-sec">SAÚDE · SIH · INTERNAÇÕES{u?.mes_rotulo ? ` · ${u.mes_rotulo.toUpperCase()}` : ''}</p>
+      <div className="dp-tit"><b>{estado ? 'Internações no estado' : 'Internações na cidade'}</b><small>hospitais do SUS, pelo local da internação, uma vez por semana</small></div>
+      {!sh && <p className="dica">As internações aparecem aqui depois da primeira coleta automática (uma vez por semana).</p>}
+      {sh?.aviso && <p className="dp-aviso">{sh.aviso}</p>}
+      {u && <>
+        <div className="dp-kpis">
+          <div><b>{n(u.internacoes)}</b><small>internações no mês</small></div>
+          <div><b>{reais(u.valor_total ?? 0)}</b><small>pagos pelo SUS</small></div>
+          <div><b>{u.media_dias != null ? num1(u.media_dias) : '-'}</b><small>dias internado, em média</small></div>
+        </div>
+        <div className="dp-kpis">
+          <div><b>{reais(u.valor_medio ?? 0)}</b><small>por internação</small></div>
+          <div className={sh?.mortalidade_acima ? 'ruim' : ''}><b>{u.taxa_mortalidade != null ? pct(u.taxa_mortalidade) + '%' : '-'}</b><small>mortalidade ({n(u.obitos)} óbitos)</small></div>
+        </div>
+        {dif != null && <p className={'dp-var' + (dif > 10 ? ' ruim' : '')}>{dif >= 0 ? `${pct(dif)}% a mais` : `${pct(-dif)}% a menos`} que em {ap?.mes_rotulo} ({n(ap?.internacoes)})</p>}
+        {sh?.mortalidade_acima && <p className="dp-var ruim">Mortalidade acima da média dos 12 meses anteriores ({pct(sh.media_taxa_mortalidade ?? 0)}%)</p>}
+        {causas.length > 0 && <>
+          <p className="dp-sec">O QUE MAIS INTERNA</p>
+          {causas.map((c) => (
+            <div key={c.nome} className={'dp-vac' + (c.acima ? ' abaixo' : '')}>
+              <div className="dp-t"><span>{c.nome}</span><b>{n(c.ultimo)}</b></div>
+              <div className="dp-trilho"><i style={{ width: `${Math.max(3, (c.ultimo / Math.max(1, causas[0].ultimo)) * 100)}%` }} />{c.media != null && <s style={{ left: `${Math.min(100, (c.media / Math.max(1, causas[0].ultimo)) * 100)}%` }} />}</div>
+              {c.acima && <small className="dp-doenca-r">acima da média de {n(c.media)} por mês</small>}
+            </div>
+          ))}
+          <small className="dp-doenca-r">Traço = média dos 12 meses anteriores.</small>
+        </>}
+        {serie.length > 1 && <>
+          <p className="dp-sec">INTERNAÇÕES MÊS A MÊS</p>
+          <div className="dp-semanas dp-meses" aria-label="Internações mês a mês">
+            {serie.map((m, i) => <i key={m.mes} title={`${m.mes.slice(5)}/${m.mes.slice(0, 4)}: ${n(m.internacoes)}`} className={i === serie.length - 1 ? 'deste' : ''} style={{ height: `${Math.max(3, ((m.internacoes ?? 0) / max) * 100)}%` }} />)}
+          </div>
+          <small className="dp-doenca-r">{serie[0].mes.slice(5)}/{serie[0].mes.slice(0, 4)} a {serie[serie.length - 1].mes.slice(5)}/{serie[serie.length - 1].mes.slice(0, 4)}</small>
+        </>}
+        <Data em={sh?.coletado_em} fonte={sh?.fonte} />
+      </>}
+    </section>
+  )
+}
+
+/* ------------------------------------------------------------------ B1-14 Produção ambulatorial (SIA, robô do TABNET) */
+type GrupoSia = { codigo: string; id: string | null; nome: string; ultimo: number; ano_passado: number | null; media: number | null; fora: 'acima' | 'abaixo' | null; valor: number | null; serie: { mes: string; n: number }[] }
+type SiaDados = { mes?: string; mes_rotulo?: string; ano_passado_rotulo?: string; principais?: GrupoSia[]; grupos?: GrupoSia[]; total_valor?: number | null; fora_da_media?: string[]; aviso?: string; coletado_em?: number; fonte?: string }
+function Ambulatorial({ sa, estado }: { sa: SiaDados | null; estado?: boolean }) {
+  const [ver, setVer] = useState(false)
+  const n = (v?: number | null) => (v ?? 0).toLocaleString('pt-BR')
+  const comp = (g: GrupoSia) => (g.ano_passado ? ((g.ultimo - g.ano_passado) / g.ano_passado) * 100 : null)
+  return (
+    <section className="bloco dp-card dp-pagina">
+      <p className="dp-sec">SAÚDE · SIA · AMBULATÓRIO{sa?.mes_rotulo ? ` · ${sa.mes_rotulo.toUpperCase()}` : ''}</p>
+      <div className="dp-tit"><b>{estado ? 'Consultas, exames e remédios no estado' : 'Consultas, exames e remédios na cidade'}</b><small>produção ambulatorial do SUS, uma vez por semana</small></div>
+      {!sa && <p className="dica">Os números aparecem aqui depois da primeira coleta automática (uma vez por semana).</p>}
+      {sa?.aviso && <p className="dp-aviso">{sa.aviso}</p>}
+      {sa?.principais && <>
+        {sa.principais.map((g) => {
+          const d = comp(g)
+          const max = Math.max(1, ...g.serie.map((x) => x.n))
+          return (
+            <div key={g.codigo} className={'dp-doenca' + (g.fora ? ' acima' : '')}>
+              <div className="dp-doenca-t"><b>{g.nome}</b>{g.fora ? <em>{g.fora} da média</em> : <span>dentro da média</span>}</div>
+              <div className="dp-doenca-n">
+                <div><b>{n(g.ultimo)}</b><small>no mês</small></div>
+                <div><b>{d == null ? '-' : `${d >= 0 ? '+' : ''}${pct(d)}%`}</b><small>que em {sa.ano_passado_rotulo}</small></div>
+                <div><b>{g.valor != null ? reais(g.valor) : '-'}</b><small>valor aprovado</small></div>
+              </div>
+              <div className="dp-semanas dp-meses" aria-label={`${g.nome} mês a mês`}>
+                {g.serie.map((x, i) => <i key={x.mes} title={`${x.mes.slice(5)}/${x.mes.slice(0, 4)}: ${n(x.n)}`} className={i === g.serie.length - 1 ? 'deste' : ''} style={{ height: `${Math.max(3, (x.n / max) * 100)}%` }} />)}
+                {g.media != null && <b className="dp-media" style={{ bottom: `${Math.min(100, (g.media / max) * 100)}%` }} />}
+              </div>
+              <small className="dp-doenca-r">13 meses · linha = média de {n(g.media)} por mês nos 12 meses anteriores</small>
+            </div>
+          )
+        })}
+        <button className="dp-mais" onClick={() => setVer(!ver)}>{ver ? 'Esconder os outros grupos' : 'Ver todos os grupos de procedimento'}</button>
+        {ver && (sa.grupos ?? []).filter((g) => !g.id).map((g) => (
+          <div key={g.codigo} className="dp-item"><span><b>{g.nome}</b><small>{g.ano_passado ? `${n(g.ano_passado)} em ${sa.ano_passado_rotulo}` : ''}</small></span><span className="dp-v"><b>{n(g.ultimo)}</b><small>no mês</small></span></div>
+        ))}
+        <Data em={sa.coletado_em} fonte={sa.fonte} />
+      </>}
+    </section>
+  )
+}
+
+/* ------------------------------------------------------------------ B1-15 Mortalidade (SIM, robô do TABNET) */
+type CausaSim = { nome: string; ultimo: number; ano_anterior: number | null; media: number | null; acima?: boolean }
+type SimDados = { ano?: number; total?: number; total_ano_anterior?: number | null; causas?: CausaSim[]; causas_acima?: string[]; meses?: { mes: string; n: number }[]; totais?: { ano: number; n: number }[]; aviso?: string; coletado_em?: number; fonte?: string }
+function Mortalidade({ so, estado }: { so: SimDados | null; estado?: boolean }) {
+  const n = (v?: number | null) => (v ?? 0).toLocaleString('pt-BR')
+  const d = so?.total && so.total_ano_anterior ? ((so.total - so.total_ano_anterior) / so.total_ano_anterior) * 100 : null
+  const causas = (so?.causas ?? []).slice(0, 6)
+  const max = Math.max(1, ...causas.map((c) => c.ultimo))
+  const anos = so?.totais ?? []
+  const maxAno = Math.max(1, ...anos.map((a) => a.n))
+  return (
+    <section className="bloco dp-card dp-pagina">
+      <p className="dp-sec">SAÚDE · SIM · MORTALIDADE{so?.ano ? ` · ${so.ano}` : ''}</p>
+      <div className="dp-tit"><b>{estado ? 'Óbitos de moradores do estado' : 'Óbitos de moradores da cidade'}</b><small>por causa, pelo local onde a pessoa morava, uma vez por semana</small></div>
+      {!so && <p className="dica">Os óbitos aparecem aqui depois da primeira coleta automática (uma vez por semana).</p>}
+      {so?.aviso && <p className="dp-aviso">{so.aviso}</p>}
+      {so?.ano && <>
+        <div className="dp-kpis">
+          <div><b>{n(so.total)}</b><small>óbitos em {so.ano}</small></div>
+          <div><b>{d == null ? '-' : `${d >= 0 ? '+' : ''}${pct(d)}%`}</b><small>que em {so.ano - 1} ({n(so.total_ano_anterior)})</small></div>
+        </div>
+        {causas.length > 0 && <>
+          <p className="dp-sec">PRINCIPAIS CAUSAS</p>
+          {causas.map((c) => {
+            const v = c.ano_anterior ? ((c.ultimo - c.ano_anterior) / c.ano_anterior) * 100 : null
+            return (
+              <div key={c.nome} className={'dp-vac' + (c.acima ? ' abaixo' : '')}>
+                <div className="dp-t"><span>{c.nome}</span><b>{n(c.ultimo)}</b></div>
+                <div className="dp-trilho"><i style={{ width: `${Math.max(3, (c.ultimo / max) * 100)}%` }} />{c.media != null && <s style={{ left: `${Math.min(100, (c.media / max) * 100)}%` }} />}</div>
+                <small className="dp-doenca-r">{v == null ? '' : `${v >= 0 ? '+' : ''}${pct(v)}% que em ${so.ano! - 1}`}{c.acima ? ` · acima da média de ${n(c.media)} por ano` : ''}</small>
+              </div>
+            )
+          })}
+          <small className="dp-doenca-r">Traço = média dos anos anteriores.</small>
+        </>}
+        {anos.length > 1 && <>
+          <p className="dp-sec">ÓBITOS POR ANO</p>
+          <div className="dp-semanas dp-meses dp-anos" aria-label="Óbitos por ano">
+            {anos.map((a, i) => <i key={a.ano} title={`${a.ano}: ${n(a.n)}`} className={i === anos.length - 1 ? 'deste' : ''} style={{ height: `${Math.max(3, (a.n / maxAno) * 100)}%` }} />)}
+          </div>
+          <div className="dp-anos-r">{anos.map((a) => <span key={a.ano}>{a.ano}</span>)}</div>
+        </>}
+        <Data em={so.coletado_em} fonte={so.fonte} />
+      </>}
+    </section>
+  )
+}
+
+/* ------------------------------------------------------------------ B1-16 Nascimentos (SINASC, robô do TABNET) */
+type AnoSinasc = { ano: number; nascidos: number; baixo_peso_pct: number | null; prematuros_pct: number | null; prenatal7_pct: number | null; cesarea_pct: number | null; cesareas: number | null; normais: number | null }
+type IndSinasc = { id: string; nome: string; valor: number | null; media: number | null; pior_quando: 'sobe' | 'cai'; fora: boolean }
+type SinascDados = { ano?: number; ultimo?: AnoSinasc; ano_anterior?: AnoSinasc | null; indicadores?: IndSinasc[]; fora_da_media?: string[]; serie?: AnoSinasc[]; aviso?: string; coletado_em?: number; fonte?: string }
+function Nascimentos({ nv, estado }: { nv: SinascDados | null; estado?: boolean }) {
+  const n = (v?: number | null) => (v ?? 0).toLocaleString('pt-BR')
+  const u = nv?.ultimo
+  const a = nv?.ano_anterior
+  const d = u && a?.nascidos ? ((u.nascidos - a.nascidos) / a.nascidos) * 100 : null
+  const serie = nv?.serie ?? []
+  const max = Math.max(1, ...serie.map((x) => x.nascidos))
+  return (
+    <section className="bloco dp-card dp-pagina">
+      <p className="dp-sec">SAÚDE · SINASC · NASCIMENTOS{nv?.ano ? ` · ${nv.ano}` : ''}</p>
+      <div className="dp-tit"><b>{estado ? 'Nascimentos no estado' : 'Nascimentos na cidade'}</b><small>nascidos vivos de mães que moram {estado ? 'no estado' : 'na cidade'}, uma vez por semana</small></div>
+      {!nv && <p className="dica">Os nascimentos aparecem aqui depois da primeira coleta automática (uma vez por semana).</p>}
+      {nv?.aviso && <p className="dp-aviso">{nv.aviso}</p>}
+      {u && <>
+        <div className="dp-kpis">
+          <div><b>{n(u.nascidos)}</b><small>nascidos vivos em {u.ano}</small></div>
+          <div><b>{d == null ? '-' : `${d >= 0 ? '+' : ''}${pct(d)}%`}</b><small>que em {u.ano - 1}</small></div>
+          <div><b>{u.normais != null ? n(u.normais) : '-'}</b><small>partos normais ({n(u.cesareas)} cesáreas)</small></div>
+        </div>
+        <p className="dp-sec">INDICADORES DO NASCIMENTO</p>
+        {(nv?.indicadores ?? []).filter((i) => i.valor != null).map((i) => (
+          <div key={i.id} className={'dp-vac' + (i.fora ? ' abaixo' : '')}>
+            <div className="dp-t"><span>{i.nome}</span><b>{pct(i.valor!)}%</b></div>
+            <div className="dp-trilho"><i style={{ width: `${Math.max(2, Math.min(100, i.valor!))}%` }} />{i.media != null && <s style={{ left: `${Math.min(100, i.media)}%` }} />}</div>
+            <small className="dp-doenca-r">média de {pct(i.media ?? 0)}% nos anos anteriores{i.fora ? (i.pior_quando === 'sobe' ? ' · acima da média' : ' · abaixo da média') : ''}</small>
+          </div>
+        ))}
+        <small className="dp-doenca-r">Traço = média dos anos anteriores. Baixo peso: menos de 2.500 g. Prematuro: menos de 37 semanas.</small>
+        {serie.length > 1 && <>
+          <p className="dp-sec">NASCIDOS VIVOS POR ANO</p>
+          <div className="dp-semanas dp-meses dp-anos" aria-label="Nascidos vivos por ano">
+            {serie.map((x, i) => <i key={x.ano} title={`${x.ano}: ${n(x.nascidos)}`} className={i === serie.length - 1 ? 'deste' : ''} style={{ height: `${Math.max(3, (x.nascidos / max) * 100)}%` }} />)}
+          </div>
+          <div className="dp-anos-r">{serie.map((x) => <span key={x.ano}>{x.ano}</span>)}</div>
+        </>}
+        <p className="dica">Os nascidos vivos também são a base da cobertura de vacina do bloco de Vacinação, como o Ministério faz.</p>
+        <Data em={nv?.coletado_em} fonte={nv?.fonte} />
+      </>}
+    </section>
+  )
+}
+
+/* ------------------------------------------------------------------ B1-17 Rastreamento de câncer (SISCAN, robô do TABNET) */
+type ExameSiscan = { id: string; nome: string; link: string; mes?: string; mes_rotulo?: string; ultimo?: number; mesmo_mes_ano_passado?: number | null; ultimos12?: number; anteriores12?: number | null; tres_meses?: number; tres_meses_ano_passado?: number | null; caiu?: boolean; serie?: { mes: string; n: number }[]; sem_serie?: boolean; desatualizado?: boolean }
+type SiscanDados = { exames?: Record<string, ExameSiscan>; caiu?: string[]; aviso?: string; coletado_em?: number; fonte?: string }
+const SISCAN_LINKS = [
+  { id: 'mamografia', nome: 'Mamografias', link: 'http://tabnet.datasus.gov.br/cgi/dhdat.exe?siscan/mamografia_pacbr.def' },
+  { id: 'citologia', nome: 'Citologias do colo do útero', link: 'http://tabnet.datasus.gov.br/cgi/dhdat.exe?siscan/cito_colo_pacbr.def' },
+]
+function Rastreamento({ sc, estado }: { sc: SiscanDados | null; estado?: boolean }) {
+  const n = (v?: number | null) => (v ?? 0).toLocaleString('pt-BR')
+  const exames = SISCAN_LINKS.map((l) => sc?.exames?.[l.id] ?? { ...l, sem_serie: true })
+  return (
+    <section className="bloco dp-card dp-pagina">
+      <p className="dp-sec">SAÚDE · SISCAN · RASTREAMENTO DE CÂNCER</p>
+      <div className="dp-tit"><b>Mamografias e exames do colo do útero</b><small>exames das moradoras {estado ? 'do estado' : 'da cidade'}, uma vez por semana</small></div>
+      {sc?.aviso && <p className="dp-aviso">{sc.aviso}</p>}
+      {exames.map((e) => {
+        if (e.sem_serie || !e.serie?.length) return (
+          <a key={e.id} className="dp-item dp-link" href={e.link} target="_blank" rel="noreferrer"><span><b>{e.nome}</b><small>{sc ? 'a tela do TABNET não devolveu dados · abrir a consulta oficial' : 'aparece depois da primeira coleta · abrir a consulta oficial'}</small></span><span className="dp-v"><Icone n="seta" t={16} /></span></a>
+        )
+        const d = e.ultimos12 && e.anteriores12 ? ((e.ultimos12 - e.anteriores12) / e.anteriores12) * 100 : null
+        const serie = e.serie.slice(-12)
+        const max = Math.max(1, ...serie.map((x) => x.n))
+        return (
+          <div key={e.id} className={'dp-doenca' + (e.caiu ? ' acima' : '')}>
+            <div className="dp-doenca-t"><b>{e.nome}</b>{e.caiu ? <em>abaixo da média</em> : <span>{e.desatualizado ? 'último número' : 'dentro da média'}</span>}</div>
+            <div className="dp-doenca-n">
+              <div><b>{n(e.ultimo)}</b><small>em {e.mes_rotulo}</small></div>
+              <div><b>{n(e.ultimos12)}</b><small>nos últimos 12 meses</small></div>
+              <div><b>{d == null ? '-' : `${d >= 0 ? '+' : ''}${pct(d)}%`}</b><small>que nos 12 meses antes</small></div>
+            </div>
+            <div className="dp-semanas dp-meses" aria-label={`${e.nome} mês a mês`}>
+              {serie.map((x, i) => <i key={x.mes} title={`${x.mes.slice(5)}/${x.mes.slice(0, 4)}: ${n(x.n)}`} className={i === serie.length - 1 ? 'deste' : ''} style={{ height: `${Math.max(3, (x.n / max) * 100)}%` }} />)}
+            </div>
+            <small className="dp-doenca-r">Últimos 3 meses: {n(e.tres_meses)} (eram {n(e.tres_meses_ano_passado)} um ano antes) · <a href={e.link} target="_blank" rel="noreferrer">consulta oficial</a></small>
+          </div>
+        )
+      })}
+      {sc && <Data em={sc.coletado_em} fonte={sc.fonte} />}
+    </section>
+  )
+}
+
+/* ------------------------------------------------------------------ B1-18 Estado nutricional (SISVAN, arquivo anual do OpenDataSUS) */
+type FaixaSisvan = { id: string; nome: string; total: number; desnutricao: number; adequado: number; sobrepeso: number; obesidade: number; desnutricao_pct: number | null; adequado_pct: number | null; sobrepeso_pct: number | null; obesidade_pct: number | null }
+type AnoSisvan = { ano: number; atendimentos: number; faixas: FaixaSisvan[]; meses?: { mes: string; n: number }[] }
+type SisvanDados = { ano?: number; ultimo?: AnoSisvan; anterior?: AnoSisvan | null; desnutricao_infantil_subiu?: boolean; obesidade_infantil_subiu?: boolean; aviso?: string; coletado_em?: number; fonte?: string }
+const SITUACOES_SV = [
+  { id: 'desnutricao', nome: 'Desnutrição ou baixo peso' },
+  { id: 'adequado', nome: 'Adequado' },
+  { id: 'sobrepeso', nome: 'Sobrepeso' },
+  { id: 'obesidade', nome: 'Obesidade' },
+] as const
+function Nutricional({ sv, estado }: { sv: SisvanDados | null; estado?: boolean }) {
+  const n = (v?: number | null) => (v ?? 0).toLocaleString('pt-BR')
+  const u = sv?.ultimo
+  const cri = u?.faixas.find((f) => f.id === 'criancas')
+  const cri0 = sv?.anterior?.faixas.find((f) => f.id === 'criancas')
+  const dif = (k: 'desnutricao' | 'obesidade') => {
+    const a = cri?.[`${k}_pct`], b = cri0?.[`${k}_pct`]
+    return a == null || b == null ? null : a - b
+  }
+  const subiu = { desnutricao: sv?.desnutricao_infantil_subiu, obesidade: sv?.obesidade_infantil_subiu }
+  return (
+    <section className="bloco dp-card dp-pagina">
+      <p className="dp-sec">SAÚDE · SISVAN · ESTADO NUTRICIONAL{u ? ` · ${u.ano}` : ''}</p>
+      <div className="dp-tit"><b>{estado ? 'Estado nutricional no estado' : 'Estado nutricional na cidade'}</b><small>peso e altura medidos na atenção básica, uma vez por semana</small></div>
+      {!sv && <p className="dica">O estado nutricional aparece aqui depois da primeira coleta automática (uma vez por semana).</p>}
+      {sv?.aviso && <p className="dp-aviso">{sv.aviso}</p>}
+      {u && <>
+        <div className="dp-kpis">
+          <div><b>{n(u.atendimentos)}</b><small>atendimentos em {u.ano}</small></div>
+          {(['desnutricao', 'obesidade'] as const).map((k) => (
+            <div key={k} className={subiu[k] ? 'ruim' : ''}>
+              <b>{cri?.[`${k}_pct`] == null ? '-' : `${pct(cri[`${k}_pct`]!)}%`}</b>
+              <small>{k === 'desnutricao' ? 'crianças com desnutrição' : 'crianças com obesidade'}{dif(k) != null ? ` (${dif(k)! >= 0 ? '+' : ''}${pct(dif(k)!)} ponto${Math.abs(dif(k)!) >= 2 ? 's' : ''} desde ${sv!.anterior!.ano})` : ''}</small>
+            </div>
+          ))}
+        </div>
+        <p className="dp-sec">SITUAÇÃO POR FAIXA DE IDADE</p>
+        <div className="dp-sv-leg">{SITUACOES_SV.map((s) => <span key={s.id}><i className={`sv-${s.id}`} />{s.nome}</span>)}</div>
+        {u.faixas.filter((f) => f.total > 0).map((f) => (
+          <div key={f.id} className={'dp-sv' + (f.id === 'criancas' ? ' destaque' : '')}>
+            <div className="dp-t"><span>{f.nome}</span><small>{n(f.total)} atendimentos</small></div>
+            <div className="dp-sv-barra" role="img" aria-label={`${f.nome}: ${SITUACOES_SV.map((s) => `${s.nome} ${pct(f[`${s.id}_pct`] ?? 0)}%`).join(', ')}`}>
+              {SITUACOES_SV.map((s) => (f[`${s.id}_pct`] ?? 0) > 0 && <i key={s.id} className={`sv-${s.id}`} style={{ width: `${f[`${s.id}_pct`]}%` }} title={`${s.nome}: ${pct(f[`${s.id}_pct`]!)}%`} />)}
+            </div>
+            <small className="dp-doenca-r">{SITUACOES_SV.filter((s) => !(f.id === 'idosos' && s.id === 'obesidade')).map((s) => `${s.nome.split(' ')[0]} ${pct(f[`${s.id}_pct`] ?? 0)}%`).join(' · ')}</small>
+          </div>
+        ))}
+        <small className="dp-doenca-r">Porcentagens sobre os atendimentos com classificação. Crianças e adolescentes pelo IMC para a idade; idosos pela régua do SISVAN, em que sobrepeso inclui obesidade; gestantes pelo IMC por semana de gestação.</small>
+        <Data em={sv?.coletado_em} fonte={sv?.fonte} />
+      </>}
+    </section>
+  )
+}

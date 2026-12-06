@@ -7,16 +7,24 @@ import { InspecaoResumo } from './InspecaoResumo'
 import { PedidosExternos } from './PedidosExternos'
 import { TimeOperacao } from './TimeOperacao'
 import { RankingDiretorias } from './RankingDiretorias'
+import { Diligencias } from './Diligencias'
 import { AddCartao, AddComplementos, AgoraEAgenda, BlocoSolto, destaquesDoTopo, estiloDoModelo, MeusBlocos, PosItem, PARTES_TOPO, TopoPainel, useBlocosVisiveis, type ParteTopo } from './PainelEstilo'
 import { onValue, set } from 'firebase/database'
 import { no } from '../lib/firebase'
 import { abrirFolha, FolhaDetalhe } from './Folha'
 import { modeloAtual } from './Ajustes'
 import { BotaoRelatorio, relatorioItens, relatorioReunioes } from './Relatorio'
+import { resumoCiencia } from './Ciencia'
+import { ChefeMandou, MeusComandos } from './ChefeMandou'
 import { definirNumeros } from './Atualizar'
 import { doChefe, ehChefe, ehNucleo, numeros } from '../lib/modelo'
 import { MesaEditavel, type Peca } from './MesaEditavel'
 import { Arrastavel } from './Arrastavel'
+import { AlertasRecursos } from './AlertasRecursos'
+import { areaDoOrgao } from './DadosTela'
+import { CardAlfabetizacao } from './DadosPublicos'
+import { MeuGabinete } from './MeuGabinete'
+import { BotoesTelasChefe, QuemVeMinhaTela, useAcessoTelas } from './TelaChefe'
 
 type P = { eu: Membro; itens: Item[]; membros: Membro[]; online: Set<string>; reunioes: Reuniao[]; ir: (h: string) => void; premium?: boolean; veTudo: boolean; nomeOrg?: string; /** vê todas as secretarias (Prefeito, Governador, Gabinete, dono) */ todas?: boolean }
 
@@ -139,6 +147,7 @@ function ReuniaoAgora({ eu, reunioes, ir, solta }: { eu: Membro; reunioes: Reuni
 
 export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTudo, nomeOrg, todas, pagina = 1 }: P & { pagina?: number }) {
   const blocosSoltos = useBlocosVisiveis(eu)
+  const acessosTela = useAcessoTelas(eu.id)
   const agora = Date.now()
   const estilo = premium ? null : estiloDoModelo(modeloAtual())
   const abertos = itens.filter((i) => !fechado(i))
@@ -243,6 +252,7 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
   const lista = (
     <section className="bloco mesa-lista">
       <h2>{chefe ? (estilo && fila.length < meusAbertos.length ? 'Outros comandos e monitoramentos' : 'Meus comandos e monitoramentos') : estilo && fila.length < abertos.length ? 'Outros comandos e tarefas' : 'Comandos e Tarefas'} <small>{fila.length}</small></h2>
+      {chefe && (() => { const c = resumoCiencia(itens, eu.id); return c.total > 0 && <p className={'ci-resumo' + (c.pendentes ? ' pend' : '')}>Ciência dos seus comandos: <b>{c.comTodos} de {c.total}</b> com ciência de todos{c.pendentes ? ` · ${c.pendentes} com ciência pendente` : ''}</p> })()}
       {!fila.length && <button className="fx-vazio" onClick={() => ir('#novo')}>{chefe ? 'Nenhum comando seu em aberto.' : 'Nada em aberto.'}<small>Toque para criar</small></button>}
       <div className="mesa-rola">{fila.slice(0, premium ? 50 : 30).map((i) => monitoro(i)
         ? <div key={i.id} className="monitorado"><span className="monitorado-tag">Monitorando · tarefa da equipe</span><CartaoItem i={i} abrir={() => abrirI(i)} /></div>
@@ -314,6 +324,7 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
       {topo}{resumoDia}{anel}{kpis}{relatorio}
       {pendentes.map((r) => <CartaoReuniao key={r.id} r={r} eu={eu} ir={ir} />)}
       <MeusBlocos eu={eu} />
+      {(ehChefe(eu.tipo) || eu.dono) && <CardAlfabetizacao ir={ir} />}
       <div className="colunas"><div>{veTudo && <Radar eu={eu} itens={itensChefe} ir={ir} />}{operacao}{lista}{equipe}</div><div>{lado}</div></div>
     </div></Arrastavel>
   )
@@ -326,6 +337,18 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
     // cada pedaço do topo é um bloco solto (02/12: nada geminado)
     ...(estilo ? PARTES_TOPO[estilo].map((t) => ({ id: 'topo-' + t.id, titulo: t.titulo, col: 'resumo' as const, no: topoParte(t.id) })) : [{ id: 'topo', titulo: 'Números', col: 'resumo' as const, fixa: true, no: topo }]),
     { id: 'cockpit', titulo: 'O que pede você', col: 'meio', primeiro: true, no: resumoDia },
+    // B2-15: telas de chefe que o Time ADM liberou para esta pessoa acompanhar
+    ...(acessosTela.length ? [{ id: 'telas-chefe', titulo: 'Telas que você acompanha', col: 'meio' as const, primeiro: true, no: <BotoesTelasChefe acessos={acessosTela} ir={ir} /> }] : []),
+    // B2-06: comandos que eu enviei para o time (quem manda: chefes, secretários e gabinetes)
+    ...(['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario', 'gabinete'].includes(eu.tipo) ? [{ id: 'meus-comandos', titulo: 'Meus comandos', col: 'meio' as const, no: <><MeusComandos eu={eu} itens={itens} ir={ir} /><QuemVeMinhaTela uid={eu.id} /></> }] : []),
+    // B2-27: diligências de auditoria (só o chefe: Secretário(a), topo e dono)
+    ...(veTudo || ['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(eu.tipo) ? [{ id: 'diligencias', titulo: 'Diligências de auditoria', col: 'meio' as const, no: <Diligencias ir={ir} /> }] : []),
+    // B2-17 (Modelo C): o gabinete na tela do chefe (Prefeito/Governador, Vice, Secretário)
+    ...(['prefeito', 'vice_prefeito', 'secretario'].includes(eu.tipo) && !eu.visita ? [{ id: 'meu-gabinete', titulo: 'Meu gabinete', col: 'meio' as const, no: <MeuGabinete eu={eu} itens={itens} membros={membros} online={online} ir={ir} /> }] : []),
+    // B2-05: comandos do chefe acima (Prefeito, Vice, Governador, Secretário); quem está no topo não recebe comando
+    ...(!['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(eu.tipo) ? [{ id: 'chefe-mandou', titulo: 'Chefe me mandou', col: 'meio' as const, no: <ChefeMandou eu={eu} itens={itens} membros={membros} ir={ir} /> },
+      // B2-08: comandos do Gabinete (do Prefeito/Governador ou do Secretário) num cartão à parte
+      { id: 'gabinete-mandou', titulo: 'Gabinete me mandou', col: 'meio' as const, no: <ChefeMandou de="gabinete" eu={eu} itens={itens} membros={membros} ir={ir} /> }] : []),
     { id: 'ritmo', titulo: 'Ritmo de hoje', col: 'resumo', primeiro: true, no: anel },
     ...(kpis ? [{ id: 'kpis', titulo: 'Números da semana', col: 'resumo' as const, no: kpis }] : []),
     ...(veTudo && !estilo ? [{ id: 'radar', titulo: `Radar do ${T}`, col: 'resumo' as const, no: <Radar eu={eu} itens={itensChefe} ir={ir} /> }] : []),
@@ -338,6 +361,12 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
     ...(ativas.length > 0 && !estilo ? [{ id: 'reunioes-ativas', titulo: 'Reuniões ativas', col: 'lado' as const, no: <section className="bloco"><h2>Reuniões ativas</h2>{ativas.map((r) => <button key={r.id} className={'item reuniao-mini ' + cartao(r)} onClick={() => ir('#reuniao/' + r.id)}><strong>{r.assunto}</strong><small>{quando(r.quando)} · {r.criador_nome}</small></button>)}</section> }] : []),
     ...((eu.tipo === 'secretario' || eu.tipo === 'gabinete') ? [{ id: 'ranking-dir', titulo: 'Ranking das diretorias', col: 'lado' as const, no: <RankingDiretorias itens={itens} membros={membros} /> }] : []),
     ...(obras.length > 0 ? [{ id: 'obras', titulo: 'Obras em destaque', col: 'lado' as const, no: <section className={'bloco' + (estilo ? ' so-desktop-bloco' : '')}><h2>🏗️ Obras em destaque</h2>{obras.slice(0, 3).map((i) => <button key={i.id} className="item obra" onClick={() => ir('#item/' + i.id)}><strong>{i.titulo}</strong><small>{i.local ? i.local + ' · ' : ''}Resp.: {i.responsavel_nome || 'sem responsável'} · {andamentoDe(i)}</small>{!semPct(i) && <Barra pct={percentual(i)} />}</button>)}</section> }] : []),
+    // B1-01: dado público do IBGE para todos os chefes (Prefeito, Governador, Vice e Secretário)
+    // B1-07: recursos recebidos (emendas e repasses pagos); secretário só vê a área dele
+    ...((ehChefe(eu.tipo) || eu.dono) ? [{ id: 'recursos', titulo: 'Recursos e contas', col: 'lado' as const, no: <AlertasRecursos eu={eu} todas={Boolean(todas) || Boolean(eu.dono) || ['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(eu.tipo)} nomeOrg={nomeOrg ?? ''} /> }] : []),
+    // B1-09: alertas de saúde (doença acima da média) para o Secretário de Saúde e os chefes que veem tudo
+    ...((eu.dono || ['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(eu.tipo) || todas || (eu.tipo === 'secretario' && areaDoOrgao(nomeOrg ?? '') === 'saude')) ? [{ id: 'alertas-saude', titulo: 'Alertas de saúde', col: 'lado' as const, no: <AlertasRecursos tipo="saude" eu={eu} todas={Boolean(todas) || Boolean(eu.dono) || ['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(eu.tipo)} nomeOrg={nomeOrg ?? ''} /> }] : []),
+    ...((ehChefe(eu.tipo) || eu.dono) ? [{ id: 'alfabetizacao', titulo: 'Alfabetização (IBGE)', col: 'lado' as const, no: <CardAlfabetizacao ir={ir} /> }] : []),
     ...(veTudo ? [{ id: 'operacao', titulo: 'Time Operação · Chamados', col: 'lado' as const, no: <TimeOperacao /> }, { id: 'inspecao', titulo: 'Time Operação · Inspeção', col: 'lado' as const, no: <InspecaoResumo /> }] : []),
     ...blocosSoltos.map((b) => ({ id: 'bloco-' + b.id, titulo: b.titulo, col: 'lado' as const, no: <BlocoSolto b={b} /> })),
     ...(podeCartao ? [{ id: 'novo-cartao', titulo: 'Novo cartão', col: 'lado' as const, no: <AddCartao /> }] : []),

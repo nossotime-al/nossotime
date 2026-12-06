@@ -20,26 +20,50 @@ export const PERFIS_SECRETARIA: Tipo[] = ['secretario', 'gabinete', 'setor']
 export const ehGabinetePrefeito = (t?: Tipo) => t === 'prefeito' || t === 'vice_prefeito' || t === 'gabinete_prefeito'
 export const nomeTipo = (t: Tipo) => {
   const c = chefeMaior()
-  if (t === 'prefeito') return c
-  if (t === 'vice_prefeito') return `Vice-${c.toLowerCase()}`
+  if (t === 'prefeito') return `${c}(a)`
+  if (t === 'vice_prefeito') return `Vice-${c.toLowerCase()}(a)`
   if (t === 'gabinete_prefeito') return `Gabinete do ${c}`
   return TIPOS.find((x) => x.t === t)?.nome ?? t
 }
 export const ehNucleo = (t?: Tipo) => t === 'secretario' || t === 'gabinete' || t === 'assessoria' || ehGabinetePrefeito(t)
 /** Chefe que vê tudo do próprio órgão: Secretário, Prefeito e Vice. */
+/** Topo da estrutura: Prefeito/Governador, Vices e o Gabinete deles (também o perfil antigo com a marca "prefeito"). */
+export const ehTopo = (m: Pick<Membro, 'tipo'> & { prefeito?: boolean }) => ehGabinetePrefeito(m.tipo) || Boolean(m.prefeito)
+/**
+ * B2-09/B2-10 (dono, 06/12): ninguém marca nem escolhe como responsável o Prefeito/Governador, os Vices e os Gabinetes
+ * deles (eles mandam para todos). O Secretário não tem @ para quem está abaixo dele nem para colegas: só o topo o alcança.
+ */
+export const podeMarcar = (eu: Pick<Membro, 'tipo'> & { prefeito?: boolean }, alvo: Pick<Membro, 'tipo'> & { prefeito?: boolean }) =>
+  !ehTopo(alvo) && (alvo.tipo !== 'secretario' || ehTopo(eu))
+/** Prefeito/Governador e Vices (sem o Gabinete deles). */
+export const ehChefeTopo = (m: Pick<Membro, 'tipo'> & { prefeito?: boolean }) => m.tipo === 'prefeito' || m.tipo === 'vice_prefeito' || (Boolean(m.prefeito) && m.tipo === 'secretario')
+/**
+ * B2-11 a B2-14 (dono, 06/12): quem pode COMEÇAR uma conversa no chat. Prefeito/Governador e Vices falam com todos;
+ * o Gabinete deles fala com qualquer pessoa da estrutura, menos com o próprio chefe; Secretário e Gabinete falam com
+ * quem está abaixo. Ninguém começa conversa com Prefeito/Governador, Vices ou Secretário (B2-10). Conversa já
+ * começada continua: dá para responder.
+ */
+export const podeIniciarChat = (eu: Pick<Membro, 'tipo'> & { prefeito?: boolean }, alvo: Pick<Membro, 'tipo'> & { prefeito?: boolean }) =>
+  ehChefeTopo(eu) || (!ehChefeTopo(alvo) && (alvo.tipo !== 'secretario' || ehTopo(eu)))
 export const ehChefe = (t?: Tipo) => t === 'secretario' || t === 'prefeito' || t === 'vice_prefeito'
 
 export type Membro = {
   id: string; nome: string; tipo: Tipo; setor_id?: string; setor_nome?: string
+  /** B2-20: nome de usuário para o @ (sem o @). */
+  usuario?: string
   adm?: boolean; dono?: boolean; ativo: boolean; criado_em?: number; convite?: string
   /** Acesso à TV da antessala (dado pelo ADM). */
   tv_antessala?: boolean
+  /** B2-18: cuida da antessala do Prefeito/Governador (marcado no convite ou no Time ADM). */
+  antessala?: boolean
   /** Chefes (secretário, prefeito, vice) cuja tela esta pessoa pode ver (item 12). */
   ve_telas_de?: string[]
   /** Modo Prefeitura: chefe do Gabinete da prefeitura aparece como "Prefeito". */
   prefeito?: boolean
   /** O dono (Time ADM) entrou sem ter perfil neste órgão. */
   visitante?: boolean
+  /** B2-16: chefe do topo visitando uma secretaria; guarda o órgão do Gabinete para voltar. */
+  visita?: string
 }
 
 /** Assinatura: "Secretário - Claydon", "Secretário - Orlando - Assessor", "Secretário - Benevaldo - Equipe de Gabinete". */
@@ -48,14 +72,16 @@ let ESTADO = (() => { try { return localStorage.getItem('nt-estado') === '1' } c
 export const ehEstado = () => ESTADO
 export function definirEsfera(estado: boolean) { ESTADO = estado; try { localStorage.setItem('nt-estado', estado ? '1' : '') } catch { /* */ } }
 export const chefeMaior = () => (ESTADO ? 'Governador' : 'Prefeito')
+/** B2-22 (dono, 06/12): ao mencionar a pessoa, sempre com (a): Prefeito(a), Governador(a), Secretário(a). */
+export const cargoChefe = () => `${chefeMaior()}(a)`
 export const nomeGoverno = () => (ESTADO ? 'Governo' : 'Prefeitura')
 
 export function assinatura(m: Pick<Membro, 'nome' | 'tipo' | 'setor_nome'> & { prefeito?: boolean }): string {
   const p = (m.nome || '').trim().split(/\s+/)[0] || m.nome
   if (ehGabinetePrefeito(m.tipo)) return `${nomeTipo(m.tipo)} - ${p}`
-  if (m.prefeito) { const c = chefeMaior(); return m.tipo === 'secretario' ? `${c} - ${p}` : m.tipo === 'assessoria' ? `Gabinete do ${c} - ${p} - Assessor` : `Gabinete do ${c} - ${p}` }
-  if (m.tipo === 'secretario') return `Secretário - ${p}`
-  if (m.tipo === 'assessoria') return `Secretário - ${p} - Assessor`
+  if (m.prefeito) { const c = chefeMaior(); return m.tipo === 'secretario' ? `${c}(a) - ${p}` : m.tipo === 'assessoria' ? `Gabinete do ${c} - ${p} - Assessor(a)` : `Gabinete do ${c} - ${p}` }
+  if (m.tipo === 'secretario') return `Secretário(a) - ${p}`
+  if (m.tipo === 'assessoria') return `Secretário(a) - ${p} - Assessor(a)`
   if (m.tipo === 'gabinete') return `Gabinete do Secretário - ${p}`
   return `${m.setor_nome || 'Setor'} - ${p}`
 }
@@ -67,15 +93,16 @@ export const NIVEIS: { n: Nivel; nome: string }[] = [
 export type Formato = 'simples' | 'monitoramento' | 'obra'
 export type Status = 'aberto' | 'andamento' | 'resolvido' | 'rejeitado' | 'cancelado'
 
-export type Participante = { nome: string; papel: 'destino' | 'apoio'; adicionado_por: string; em: number; aceito?: boolean; concluiu?: boolean; justificativa?: string }
+export type Participante = { nome: string; papel: 'destino' | 'apoio'; adicionado_por: string; em: number; via?: 'arroba'; parte_pct?: number; aceito?: boolean; concluiu?: boolean; justificativa?: string }
 export type Anexo = { url: string; nome: string; tipo: string }
 export type Registro = {
   id?: string; uid: string; nome: string; em: number
   tipo: 'comentario' | 'progresso' | 'validacao' | 'parte' | 'fechamento' | 'rejeicao' | 'cobranca' | 'apoio' | 'reaberto'
-    | 'cancelamento' | 'edicao' | 'repasse' | 'monitorar' | 'inicio' | 'recusa_apoio' | 'entrega'
+    | 'cancelamento' | 'edicao' | 'repasse' | 'monitorar' | 'inicio' | 'recusa_apoio' | 'entrega' | 'parte_pct'
   texto?: string; pct?: number; /** avanço informado (ex.: +10) */ inc?: number; anexos?: Anexo[]; pendente?: boolean; validado_por?: string
 }
 
+export type Cobranca = { uid: string; nome: string; assinatura?: string; texto: string; em: number; n: number; para: Record<string, string>; vistas?: Record<string, { nome: string; em: number; resposta?: string }>; reenviada?: number }
 export type Item = {
   id: string
   tipo: 'comando' | 'chamado'
@@ -98,22 +125,43 @@ export type Item = {
   /** Monitoramento/Obra: 'pct' = com porcentagem (padrão); 'entrega' = sem porcentagem (entregas com descrição e anexo). */
   medida?: 'pct' | 'entrega'
   progresso?: number
+  /** B2-27 (dono, 06/12): % por parte. Cada participante informa a parte dele; quem decide o % do projeto é o responsável. */
+  pct_parte?: boolean
   local?: string
   registros?: Record<string, Registro>
   fechamento?: { uid: string; nome: string; em: number; texto: string; anexos?: Anexo[] }
   rejeicao?: { uid: string; nome: string; em: number; texto: string }
   ultima_cobranca?: number
+  /** Cobrança séria (dono, 06/12): cada cobrança com para quem foi e quando cada um viu/respondeu. */
+  cobrancas?: Record<string, Cobranca>
   cancelamento?: { uid: string; nome: string; em: number; texto: string }
   /** Quero Monitorar: quem do Núcleo acompanha o item sem ter criado. */
   monitores?: Record<string, string>
+  /** B2-26: chefes que puseram o item no radar (uid → "Prefeito(a) João"). */
+  radar?: Record<string, string>
+  /** B2-04: ciência (carimbo de que viu, não é iniciar): uid → nome e hora. O chefe vê no cartão. */
+  ciencias?: Record<string, { nome: string; em: number; via?: 'whatsapp' }>
   /** Iniciar: quando alguém começou a atender (cronômetro). */
   iniciado_em?: number; iniciado_por?: string; iniciado_nome?: string
 }
 
 /** Painel do chefe: o que é DELE (comandos e monitoramentos que ele cria ou acompanha), separado dos chamados da equipe. */
+/** B2-26 (dono, 06/12): radar só dos chefes (Prefeito(a)/Governador(a), Vice e Secretário(a)). */
+export const chefeDoRadar = (m: Pick<Membro, 'tipo' | 'nome'> & { prefeito?: boolean }) =>
+  m.tipo === 'prefeito' || m.tipo === 'vice_prefeito' || m.tipo === 'secretario' || Boolean(m.prefeito)
+export const rotuloRadar = (m: Pick<Membro, 'tipo' | 'nome'> & { prefeito?: boolean }) =>
+  `${m.prefeito && m.tipo === 'secretario' ? cargoChefe() : nomeTipo(m.tipo)} ${(m.nome || '').trim().split(/\s+/)[0]}`
+export const noRadar = (i: Item) => !['resolvido', 'rejeitado', 'cancelado'].includes(i.status) && Object.keys(i.radar ?? {}).length > 0
+/** B2-27: diligência de auditoria (só o chefe vê): o responsável marcou menos do que os participantes declararam. */
+export type Diligencia = { titulo: string; criador: string; responsavel: string; responsavel_nome: string; pct_responsavel: number; partes: Record<string, { nome: string; pct: number }>; em: number; aberta: boolean; encerrada_por?: string; encerrada_em?: number }
 export const doChefe = (i: Item, uid?: string) => i.tipo === 'comando' || i.formato !== 'simples' || Boolean(uid && i.monitores?.[uid])
 export const fechado = (i: Item) => i.status === 'resolvido' || i.status === 'rejeitado' || i.status === 'cancelado'
 export const atrasado = (i: Item, agora = Date.now()) => !fechado(i) && i.prazo < agora
+/** B2-07 (dono): monitoramento (de obra ou não) mandado por chefe entra para o time como comando: "Comando · Monitoramento". */
+export const rotuloItem = (i: Pick<Item, 'formato' | 'tipo'>) =>
+  i.tipo === 'comando' && i.formato !== 'simples' ? `Comando · ${i.formato === 'obra' ? 'Obra' : 'Monitoramento'}` : nomeFormato(i)
+/** Etiqueta curta para os cartões do painel: "OBRA 40%", "MONITORAMENTO 3 entregas"; vazio no comando simples. */
+export const etiquetaFormato = (i: Item) => (i.formato === 'simples' ? '' : `${i.formato === 'obra' ? 'OBRA' : 'MONITORAMENTO'} · ${andamento(i)}`)
 export const nomeFormato = (i: Pick<Item, 'formato' | 'tipo'>) =>
   i.formato === 'obra' ? 'Monitoramento de Obras' : i.formato === 'monitoramento' ? 'Monitoramento' : i.tipo === 'comando' ? 'Comando' : 'Tarefa'
 
@@ -160,6 +208,10 @@ export const cartao = (r: Reuniao) => (r.criador_tipo === 'secretario' ? 'vermel
 export type Convite = {
   hash: string; tipo: Tipo; setor_id?: string; nome_sugerido?: string; criado_por: string; criado_em: number; expira_em: number
   usado: boolean; revogado: boolean; usado_por?: string; usado_em?: number; master?: boolean; adm?: boolean
+  /** B2-18: quem aceitar cuida da antessala do Prefeito/Governador. */
+  antessala?: boolean
+  /** B2-23: servidor entra sem setor (o ADM coloca depois). */
+  sem_setor?: boolean
   /** Acesso junto ao Time Operação (timeoperacao.site). */
   op?: AcessoOp
   /** Módulos do Time Operação liberados junto (Inspeção, Abrir chamado, Resolver). */
@@ -213,4 +265,4 @@ export function numeros(itens: Item[], agora = Date.now()) {
 }
 
 /** Título do chefe: "Prefeito" no Modo Prefeitura, senão "Secretário". */
-export const tituloChefe = (m?: { prefeito?: boolean; tipo?: Tipo }) => (m?.tipo === 'vice_prefeito' ? nomeTipo('vice_prefeito') : m?.prefeito || ehGabinetePrefeito(m?.tipo) ? chefeMaior() : 'Secretário')
+export const tituloChefe = (m?: { prefeito?: boolean; tipo?: Tipo }) => (m?.tipo === 'vice_prefeito' ? nomeTipo('vice_prefeito') : m?.prefeito || ehGabinetePrefeito(m?.tipo) ? cargoChefe() : 'Secretário(a)')

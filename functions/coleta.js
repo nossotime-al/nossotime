@@ -1,0 +1,642 @@
+/*
+ * Motor de coleta de dados públicos (Bloco 1, APIs). Roda sozinho, sem ninguém abrir a tela:
+ * o Cloud Scheduler chama a função HTTP coletaDados todo dia às 6h de Maceió (publicar-coleta.sh).
+ *
+ * Para cada cliente (prefeitura ou governo):
+ *  1) descobre o lugar no IBGE: cidade (prefeitura / secretaria) ou estado (governo).
+ *     Automático pelo nome do cliente; se o Time ADM gravou um código IBGE no cliente (ibge_codigo), vale o código.
+ *  2) roda cada fonte da lista FONTES e grava em instituicoes_extensoes/{inst}/indicadores/{fonte}.
+ *
+ * Regra geral do Bloco 1: o último dado bom fica gravado. Se a coleta nova falhar, ele NÃO é apagado:
+ * só ficam registrados a hora da tentativa e o erro. O card mostra o valor e a data da coleta (coletado_em).
+ *
+ * Para incluir uma API nova (próximos itens do Bloco 1): acrescentar um objeto em FONTES com
+ * { id, nome, coletar(local) } que devolve { valor, unidade, ano, rotulo, fonte, ... }.
+ *
+ * Teste manual: POST .../coletaDados?inst=prefeitura-maceio   (só um cliente)  ou sem ?inst (todos).
+ */
+const functions = require('@google-cloud/functions-framework')
+const admin = require('firebase-admin')
+
+const db = () => admin.database()
+const IBGE = 'https://servicodados.ibge.gov.br/api'
+
+async function pegarJson(url, tentativas = 3) {
+  let erro
+  for (let i = 0; i < tentativas; i++) {
+    try {
+      const r = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(20000) })
+      if (!r.ok) throw new Error(`HTTP ${r.status} em ${url}`)
+      return await r.json()
+    } catch (x) { erro = x; await new Promise((ok) => setTimeout(ok, 1500 * (i + 1))) }
+  }
+  throw erro
+}
+
+/* ------------------------------------------------------------------ identificar a cidade ou o estado */
+const sem = (t) => String(t || '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim()
+const slug = (t) => sem(t).replace(/ /g, '-').slice(0, 40)
+/** O mesmo identificador de instituição do Time ADM (timeadm/src/lib.ts: instituicaoDe). */
+const instituicaoDe = (c) => c.instituicao ? c.instituicao : c.id === 'semed-maceio' ? 'prefeitura-maceio' : c.prefeitura ? slug(c.prefeitura) : c.id
+
+/** "Prefeitura Municipal de Maceió" → "maceio"; "Governo do Estado de Alagoas" → "alagoas"; "SEMED Arapiraca" → "arapiraca". */
+function nomeDoLugar(texto) {
+  let t = sem(texto)
+  t = t.replace(/\b(al|ac|ap|am|ba|ce|df|es|go|ma|mt|ms|mg|pa|pb|pr|pe|pi|rj|rn|rs|ro|rr|sc|sp|se|to)$/, '').trim()
+  t = t.replace(/^(prefeitura( municipal)?|governo( do estado)?|estado|camara municipal|municipio|secretaria( municipal| estadual| de estado)?( de [a-z]+)?|semed|sms|seduc|sesau|semsa)( (de|do|da|dos|das))?\s+/, '')
+  t = t.replace(/^(de|do|da|dos|das) /, '')
+  return t.trim()
+}
+function ufDoTexto(texto) {
+  const m = String(texto || '').match(/[\s(\-/]([A-Z]{2})\)?\s*$/)
+  return m ? m[1] : ''
+}
+
+let cacheMunicipios = null
+let cacheEstados = null
+async function municipios() {
+  if (!cacheMunicipios) cacheMunicipios = await pegarJson(`${IBGE}/v1/localidades/municipios?view=nivelado`)
+  return cacheMunicipios
+}
+async function estados() {
+  if (!cacheEstados) cacheEstados = await pegarJson(`${IBGE}/v1/localidades/estados`)
+  return cacheEstados
+}
+
+/** Devolve { tipo: 'municipio'|'estado', codigo, nome, uf, uf_codigo, como } ou { erro }. */
+async function acharLugar(grupo) {
+  const base = grupo.find((c) => c.ibge_codigo) || grupo.find((c) => !c.gabinete) || grupo[0]
+  const governo = base.modelo === 'governo'
+  const codigo = String(base.ibge_codigo || '').replace(/\D/g, '')
+  if (codigo.length === 2 || (governo && codigo.length)) {
+    const e = (await estados()).find((x) => String(x.id) === codigo.slice(0, 2))
+    if (e) return { tipo: 'estado', codigo: String(e.id), nome: e.nome, uf: e.sigla, uf_codigo: String(e.id), como: 'escolhido no Time ADM' }
+  }
+  if (codigo.length === 7) {
+    const m = (await municipios()).find((x) => String(x['municipio-id']) === codigo)
+    if (m) return { tipo: 'municipio', codigo, nome: m['municipio-nome'], uf: m['UF-sigla'], uf_codigo: String(m['UF-id']), como: 'escolhido no Time ADM' }
+  }
+  const texto = base.prefeitura || base.marca_nome || base.nome
+  // nome de área sozinho ("Secretaria de Saúde") não é cidade: existe uma Saúde (BA)
+  const TEMAS = /^(saude|educacao|assistencia social|cultura|esporte|meio ambiente|fazenda|obras|turismo|seguranca|planejamento|administracao|infraestrutura|teste)$/
+  const procura = [base.prefeitura, base.marca_nome, base.nome].filter(Boolean).map(nomeDoLugar).filter((p) => p && !TEMAS.test(p))
+  const uf = ufDoTexto(base.prefeitura || base.nome)
+  // Secretaria de Estado sozinha (modelo "secretaria", sem governo): os dados são do ESTADO inteiro (regra do dono, 06/12)
+  const textos = [base.prefeitura, base.marca_nome, base.nome].filter(Boolean).map(sem)
+  const lista = await estados()
+  // "estadual" escrito no nome, ou a marca é só o nome de um estado ("Nosso Time Alagoas")
+  const estadual = !governo && textos.some((t) => /\b(de estado|estadual|do estado|governo)\b/.test(t) || lista.some((x) => sem(x.nome) === t))
+  if (estadual) {
+    const e = lista.find((x) => textos.some((t) => new RegExp(`\\b${sem(x.nome)}\\b`).test(t))) || lista.find((x) => x.sigla === uf)
+    if (e) return { tipo: 'estado', codigo: String(e.id), nome: e.nome, uf: e.sigla, uf_codigo: String(e.id), como: 'automático pelo nome (secretaria estadual)' }
+    return { erro: `Não achei o estado de "${texto}". No Time ADM, escreva o código IBGE do estado (ex.: Alagoas = 27).` }
+  }
+  if (governo) {
+    for (const p of procura) {
+      const e = (await estados()).find((x) => sem(x.nome) === p || sem(x.sigla) === p)
+      if (e) return { tipo: 'estado', codigo: String(e.id), nome: e.nome, uf: e.sigla, uf_codigo: String(e.id), como: 'automático pelo nome' }
+    }
+    return { erro: `Não achei o estado de "${texto}". No Time ADM, escreva o código IBGE do estado (ex.: Alagoas = 27).` }
+  }
+  for (const p of procura) {
+    let achados = (await municipios()).filter((x) => sem(x['municipio-nome']) === p)
+    if (uf) achados = achados.filter((x) => x['UF-sigla'] === uf)
+    if (achados.length === 1) {
+      const m = achados[0]
+      return { tipo: 'municipio', codigo: String(m['municipio-id']), nome: m['municipio-nome'], uf: m['UF-sigla'], uf_codigo: String(m['UF-id']), como: 'automático pelo nome' }
+    }
+    if (achados.length > 1) return { erro: `Há ${achados.length} cidades chamadas "${achados[0]['municipio-nome']}" (${achados.map((x) => x['UF-sigla']).join(', ')}). No Time ADM, escreva o código IBGE da cidade.` }
+  }
+  return { erro: `Não achei a cidade de "${texto}". No Time ADM, escreva o código IBGE da cidade (ex.: Maceió = 2704302).` }
+}
+
+/* ------------------------------------------------------------------ Portal da Transparência e parlamentares */
+const PORTAL = 'https://api.portaldatransparencia.gov.br/api-de-dados'
+const espera = (ms) => new Promise((ok) => setTimeout(ok, ms))
+/** O Portal aceita 90 consultas por minuto de dia: uma a cada 700 ms. */
+async function pegarPortal(url, chave) {
+  await espera(700)
+  for (let i = 0; i < 3; i++) {
+    const r = await fetch(url, { headers: { Accept: 'application/json', 'chave-api-dados': chave }, signal: AbortSignal.timeout(30000) }).catch(() => null)
+    if (r && r.ok) return r.json()
+    if (r && (r.status === 401 || r.status === 403)) throw new Error('O Portal recusou a chave (confira o segredo PORTAL_TRANSPARENCIA_CHAVE).')
+    await espera(5000 * (i + 1))
+  }
+  throw new Error('Portal da Transparência fora do ar.')
+}
+/** "1.234.567,89" ou 1234567.89 → 1234567.89 */
+function valor(v) {
+  if (typeof v === 'number') return v
+  const t = String(v || '').replace(/[^\d,.-]/g, '')
+  const n = Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t)
+  return Number.isFinite(n) ? n : 0
+}
+const titulo = (t) => String(t || '').toLowerCase().replace(/(^|\s)(\p{L})/gu, (m, a, b) => a + b.toUpperCase()).replace(/\s(De|Da|Do|Das|Dos|E)\s/g, (m) => m.toLowerCase())
+const chaveArea = (t) => slug(t) || 'outras'
+/** Destino da emenda é a cidade (prefeitura) ou o estado (governo)? Ex.: "MACEIÓ - AL", "ALAGOAS (UF)". */
+function destinoBate(local, lugar) {
+  const l = sem(local)
+  if (!l) return false
+  if (lugar.tipo === 'estado') return l === sem(lugar.nome) || l.startsWith(sem(lugar.nome) + ' uf') || l === sem(lugar.uf) || l.includes(`${sem(lugar.nome)} uf`)
+  const cidade = sem(lugar.nome)
+  return (l === cidade || l.startsWith(cidade + ' ')) && (!lugar.uf || l.includes(' ' + sem(lugar.uf)) || l === cidade)
+}
+/** Deputados federais e senadores em exercício do estado (APIs abertas da Câmara e do Senado). */
+async function parlamentaresDaUf(uf) {
+  const lista = []
+  const dep = await pegarJson(`https://dadosabertos.camara.leg.br/api/v2/deputados?siglaUf=${uf}&itens=100`)
+  for (const d of (dep && dep.dados) || []) if (d.nome) lista.push({ nome: d.nome, cargo: 'Deputado(a) federal' })
+  const sen = await pegarJson('https://legis.senado.leg.br/dadosabertos/senador/lista/atual.json')
+  const ps = (((sen || {}).ListaParlamentarEmExercicio || {}).Parlamentares || {}).Parlamentar || []
+  for (const p of [].concat(ps)) {
+    const id = p.IdentificacaoParlamentar || {}
+    if (id.UfParlamentar === uf && id.NomeParlamentar) lista.push({ nome: id.NomeParlamentar, cargo: 'Senador(a)' })
+  }
+  if (!lista.length) throw new Error(`Não achei os deputados e senadores de ${uf}.`)
+  return lista
+}
+
+/* ------------------------------------------------------------------ Siconfi (Tesouro Nacional) */
+const SICONFI = 'https://apidatalake.tesouro.gov.br/ords/siconfi/tt'
+const FUNCOES = ['Legislativa', 'Judiciária', 'Essencial à Justiça', 'Administração', 'Defesa Nacional', 'Segurança Pública', 'Relações Exteriores', 'Assistência Social', 'Previdência Social', 'Saúde', 'Trabalho', 'Educação', 'Cultura', 'Direitos da Cidadania', 'Urbanismo', 'Habitação', 'Saneamento', 'Gestão Ambiental', 'Ciência e Tecnologia', 'Agricultura', 'Organização Agrária', 'Indústria', 'Comércio e Serviços', 'Comunicações', 'Energia', 'Transporte', 'Desporto e Lazer', 'Encargos Especiais']
+async function siconfi(caminho) {
+  const j = await pegarJson(`${SICONFI}/${caminho}`)
+  return (j && j.items) || []
+}
+/** Último bimestre publicado (RREO) do ente: tenta do mais novo para o mais velho. */
+async function ultimoRreo(ente, esfera) {
+  const ano = new Date().getFullYear()
+  for (const a of [ano, ano - 1]) for (let p = 6; p >= 1; p--) {
+    const itens = await siconfi(`rreo?an_exercicio=${a}&nr_periodo=${p}&co_tipo_demonstrativo=RREO&no_anexo=${encodeURIComponent('RREO-Anexo 14')}&co_esfera=${esfera}&id_ente=${ente}`)
+    if (itens.length) return { ano: a, periodo: p, simplificado: itens }
+  }
+  return null
+}
+async function ultimoRgf(ente, esfera) {
+  const ano = new Date().getFullYear()
+  for (const a of [ano, ano - 1]) for (let p = 3; p >= 1; p--) {
+    const itens = await siconfi(`rgf?an_exercicio=${a}&in_periodicidade=Q&nr_periodo=${p}&co_tipo_demonstrativo=RGF&no_anexo=${encodeURIComponent('RGF-Anexo 01')}&co_esfera=${esfera}&co_poder=E&id_ente=${ente}`)
+    if (itens.length) return { ano: a, periodo: p, itens }
+  }
+  return null
+}
+const achar = (itens, cod, coluna) => {
+  const x = itens.find((i) => i.cod_conta === cod && (coluna instanceof RegExp ? coluna.test(i.coluna) : i.coluna === coluna))
+  return x ? Number(x.valor) : null
+}
+
+/* ------------------------------------------------------------------ Transparência de Alagoas (repasses do Estado) */
+const TRANSP_AL = 'http://transparencia.al.gov.br'
+let cacheEntes = null
+/** CNPJ e nome dos entes (Siconfi /entes): cod_ibge → { cnpj, ente, uf, esfera }. */
+async function entes() {
+  if (!cacheEntes) {
+    const itens = await siconfi('entes')
+    cacheEntes = new Map(itens.map((e) => [String(e.cod_ibge), e]))
+  }
+  return cacheEntes
+}
+/** Repasses de impostos do Estado para um município (CNPJ sem pontuação), no ano. Pagina enquanto vierem 1000 linhas. */
+async function repassesImpostos(cnpj, ano) {
+  const linhas = []
+  for (let offset = 0; offset < 20000; offset += 1000) {
+    const url = `${TRANSP_AL}/repasse/json-repasse-municipios-imposto/${cnpj}/?data_registro_dti_=01/01/${ano}&data_registro_dtf_=31/12/${ano}&limit=1000&offset=${offset}`
+    let j
+    for (let i = 0; i < 3 && j === undefined; i++) {
+      const r = await fetch(url, { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, signal: AbortSignal.timeout(30000) }).catch(() => null)
+      if (r && r.ok) j = await r.json().catch(() => undefined)
+      else await espera(3000 * (i + 1))
+    }
+    if (j === undefined) throw new Error('Portal da Transparência de Alagoas fora do ar.')
+    const rows = Array.isArray(j) ? j : (j.rows || j.data || j.results || [])
+    linhas.push(...rows)
+    if (rows.length < 1000) break
+  }
+  return linhas
+}
+/** Robô que separa por área (regra do dono): imposto não vem por área, então aplica o mínimo da Constituição
+ *  (15% Saúde, 25% Educação) sobre a parte que é base de cálculo; o FUNDEB vai inteiro para a Educação. */
+function separarImpostos(linhas) {
+  const porTipo = {}
+  for (const l of linhas) {
+    const tipo = String(l.descricao_tipo_imposto || l.tipo_imposto || 'Outros').trim()
+    porTipo[tipo] = (porTipo[tipo] || 0) + valor(l.total_valor ?? l.valor)
+  }
+  const fundeb = Object.entries(porTipo).filter(([t]) => /fundeb/i.test(t)).reduce((n, [, v]) => n + v, 0)
+  const base = Object.entries(porTipo).filter(([t]) => !/fundeb/i.test(t)).reduce((n, [, v]) => n + v, 0)
+  return {
+    total: base + fundeb, base, fundeb,
+    tipos: Object.entries(porTipo).map(([tipo, v]) => ({ tipo, valor: v })).sort((a, b) => b.valor - a.valor),
+    saude_minimo: base * 0.15, educacao_minimo: base * 0.25,
+  }
+}
+
+/* ------------------------------------------------------------------ fontes (uma por item do Bloco 1) */
+const FONTES = [
+  {
+    // B1-01: alfabetização por município (ou estado), Censo 2022, IBGE (SIDRA, tabela 9543, variável 2513)
+    id: 'alfabetizacao',
+    nome: 'Taxa de alfabetização',
+    async coletar(lugar) {
+      const nivel = lugar.tipo === 'estado' ? `N3[${lugar.codigo}]|N1[all]` : `N6[${lugar.codigo}]|N3[${lugar.uf_codigo}]|N1[all]`
+      const url = `${IBGE}/v3/agregados/9543/periodos/-1/variaveis/2513?localidades=${nivel}&classificacao=2[6794]|86[95251]|287[100362]`
+      const j = await pegarJson(url)
+      const series = (((j[0] || {}).resultados || [])[0] || {}).series || []
+      const de = (cod) => {
+        const s = series.find((x) => String(x.localidade.id) === String(cod))
+        if (!s) return null
+        const [ano, v] = Object.entries(s.serie).sort(([a], [b]) => Number(b) - Number(a))[0] || []
+        const n = Number(v)
+        return Number.isFinite(n) ? { ano: Number(ano), valor: n } : null
+      }
+      const aqui = de(lugar.codigo)
+      if (!aqui) throw new Error('O IBGE não devolveu a taxa para este lugar.')
+      const estado = lugar.tipo === 'municipio' ? de(lugar.uf_codigo) : null
+      const brasil = de(1)
+      return {
+        valor: aqui.valor, unidade: '%', ano: aqui.ano,
+        rotulo: 'Taxa de alfabetização (15 anos ou mais)',
+        fonte: `IBGE · Censo ${aqui.ano}`,
+        comparar: { ...(estado ? { estado: estado.valor, estado_nome: lugar.uf } : {}), ...(brasil ? { brasil: brasil.valor } : {}) },
+      }
+    },
+  },
+  {
+    // B1-02: emendas parlamentares que os deputados e senadores ENVIARAM para a cidade (ou para o estado, no governo),
+    // separadas por área (função de governo: Saúde, Educação, Assistência Social...). Portal da Transparência (CGU).
+    // A chave fica só no segredo PORTAL_TRANSPARENCIA_CHAVE (nunca no código: os repositórios são públicos).
+    id: 'emendas',
+    nome: 'Emendas parlamentares',
+    async coletar(lugar) {
+      const chave = process.env.PORTAL_TRANSPARENCIA_CHAVE
+      if (!chave) throw new Error('Falta a chave do Portal da Transparência (segredo PORTAL_TRANSPARENCIA_CHAVE).')
+      const autores = await parlamentaresDaUf(lugar.uf)
+      const ano = new Date().getFullYear()
+      const anos = [ano, ano - 1]
+      const vistas = new Map()
+      for (const a of anos) for (const autor of autores) {
+        for (let pagina = 1; pagina <= 30; pagina++) {
+          const url = `${PORTAL}/emendas?nomeAutor=${encodeURIComponent(autor.nome)}&ano=${a}&pagina=${pagina}`
+          const lista = await pegarPortal(url, chave)
+          if (!Array.isArray(lista) || !lista.length) break
+          for (const e of lista) {
+            if (!e || !e.codigoEmenda || vistas.has(e.codigoEmenda)) continue
+            if (!destinoBate(e.localidadeDoGasto, lugar)) continue
+            vistas.set(e.codigoEmenda, {
+              codigo: String(e.codigoEmenda), ano: Number(e.ano) || a, numero: String(e.numeroEmenda || ''),
+              autor: titulo(e.nomeAutor || e.autor || autor.nome), cargo: autor.cargo, tipo: String(e.tipoEmenda || ''),
+              area: titulo(e.funcao || 'Outras'), subarea: titulo(e.subfuncao || ''), destino: String(e.localidadeDoGasto || ''),
+              empenhado: valor(e.valorEmpenhado), liquidado: valor(e.valorLiquidado), pago: valor(e.valorPago),
+            })
+          }
+          if (lista.length < 15) break
+        }
+      }
+      const emendas = [...vistas.values()].sort((x, y) => y.empenhado - x.empenhado)
+      const somar = (l) => l.reduce((t, e) => ({ empenhado: t.empenhado + e.empenhado, liquidado: t.liquidado + e.liquidado, pago: t.pago + e.pago, quantidade: t.quantidade + 1 }), { empenhado: 0, liquidado: 0, pago: 0, quantidade: 0 })
+      const porArea = {}
+      for (const e of emendas) (porArea[chaveArea(e.area)] ||= { nome: e.area, lista: [] }).lista.push(e)
+      const areas = {}
+      for (const [k, v] of Object.entries(porArea)) areas[k] = { nome: v.nome, ...somar(v.lista), emendas: v.lista.slice(0, 100) }
+      const porAutor = {}
+      for (const e of emendas) (porAutor[e.autor] ||= { autor: e.autor, cargo: e.cargo, lista: [] }).lista.push(e)
+      return {
+        valor: somar(emendas).empenhado, unidade: 'R$', anos, fonte: 'Portal da Transparência (CGU)',
+        rotulo: `Emendas enviadas para ${lugar.nome}`,
+        total: somar(emendas), areas,
+        autores: Object.values(porAutor).map((x) => ({ autor: x.autor, cargo: x.cargo, ...somar(x.lista) })).sort((a, b) => b.empenhado - a.empenhado),
+        parlamentares_conferidos: autores.length,
+      }
+    },
+  },
+  {
+    // B1-03: contas oficiais enviadas ao Tesouro (Siconfi): receita, despesa por área, mínimos de saúde e educação, folha.
+    // Atenção (regra do B1-04): a despesa de saúde daqui é a do Siconfi, NÃO é o SIOPS.
+    id: 'siconfi',
+    nome: 'Contas (Siconfi)',
+    async coletar(lugar) {
+      const esfera = lugar.tipo === 'estado' ? 'E' : 'M'
+      const r = await ultimoRreo(lugar.codigo, esfera)
+      if (!r) throw new Error('O Tesouro ainda não tem relatório (RREO) deste ente.')
+      const sim = r.simplificado
+      const ate = /Até o Bimestre/i
+      const minimo = (cod) => {
+        const aplicado = achar(sim, cod, /% Aplicado/i), min = achar(sim, cod, /% Mínimo/i)
+        return aplicado == null ? null : { aplicado, minimo: min, valor: achar(sim, cod, /Valor Apurado/i) }
+      }
+      // despesa por área (função de governo), RREO Anexo 02, do mesmo bimestre
+      const a2 = await siconfi(`rreo?an_exercicio=${r.ano}&nr_periodo=${r.periodo}&co_tipo_demonstrativo=RREO&no_anexo=${encodeURIComponent('RREO-Anexo 02')}&co_esfera=${esfera}&id_ente=${lugar.codigo}`)
+      const areas = {}
+      for (const i of a2) {
+        if (!/exceto intra/i.test(i.rotulo || '') && !/^padr/i.test(i.rotulo || '')) continue
+        const nome = FUNCOES.find((f) => sem(f) === sem(i.conta))
+        if (!nome) continue
+        const k = chaveArea(nome)
+        const a = (areas[k] ||= { nome })
+        const c = String(i.coluna || '')
+        if (/DOTA[ÇC][ÃA]O ATUALIZADA/i.test(c) && a.dotacao == null) a.dotacao = Number(i.valor)
+        else if (/EMPENHADAS AT[ÉE] O BIMESTRE/i.test(c) && a.empenhado == null) a.empenhado = Number(i.valor)
+        else if (/LIQUIDADAS AT[ÉE] O BIMESTRE/i.test(c) && a.liquidado == null) a.liquidado = Number(i.valor)
+        else if (/PAGAS AT[ÉE] O BIMESTRE/i.test(c) && a.pago == null) a.pago = Number(i.valor)
+      }
+      const g = await ultimoRgf(lugar.codigo, esfera).catch(() => null)
+      const pessoal = g ? {
+        ano: g.ano, quadrimestre: g.periodo,
+        valor: achar(g.itens, 'DespesaComPessoalTotal', 'Valor'), pct: achar(g.itens, 'DespesaComPessoalTotal', /% sobre a RCL/i),
+        limite_maximo: achar(g.itens, 'LimiteMaximoDespesaComPessoalTotal', /% sobre a RCL/i),
+        limite_prudencial: achar(g.itens, 'LimitePrudencialDespesaComPessoalTotal', /% sobre a RCL/i),
+        limite_alerta: achar(g.itens, 'LimiteDeAlertaDespesaComPessoalTotal', /% sobre a RCL/i),
+        rcl: achar(g.itens, 'ReceitaCorrenteLiquidaLimiteLegal', 'Valor'),
+      } : null
+      const receita = {
+        prevista: achar(sim, 'PrevisaoAtualizadaDemonstrativoSimplificadoBalancoOrcamentario', ate),
+        realizada: achar(sim, 'ReceitasRealizadasDemonstrativoSimplificadoBalancoOrcamentario', ate),
+      }
+      const despesa = {
+        dotacao: achar(sim, 'DotacaoAtualizadaDemonstrativoSimplificadoBalancoOrcamentario', ate),
+        empenhada: achar(sim, 'DespesasEmpenhadasDemonstrativoSimplificadoBalancoOrcamentario', ate),
+        liquidada: achar(sim, 'DespesasLiquidadasDemonstrativoSimplificadoBalancoOrcamentario', ate),
+        paga: achar(sim, 'DespesasPagasDemonstrativoSimplificadoBalancoOrcamentario', ate),
+      }
+      if (receita.realizada == null && despesa.empenhada == null) throw new Error('O relatório do Tesouro veio sem receita e despesa.')
+      return {
+        valor: receita.realizada ?? 0, unidade: 'R$', ano: r.ano, periodo: r.periodo,
+        periodo_rotulo: `${r.periodo}º bimestre de ${r.ano}`,
+        fonte: 'Tesouro Nacional · Siconfi', rotulo: 'Contas oficiais',
+        receita, despesa, areas,
+        minimos: { saude: minimo('AplicacaoTotalDasDespesasComAcoesEServicosPublicosDeSaude'), educacao: minimo('MinimoAnualDasReceitasDeImpostosNaManutencaoEDesenvolvimentoDoEnsinoDemonstrativoSimplificado'), fundeb: minimo('MinimoAnualDoFUNDEBNaRemuneracaoDoMagisterioComEducacaoInfantilEnsinoFundamentalEMedioDemonstrativoSimplificado') },
+        pessoal,
+        aviso_saude: 'Despesa de saúde das contas enviadas ao Tesouro (Siconfi). Não é o SIOPS.',
+      }
+    },
+  },
+  {
+    // B1-05: repasses do Estado de Alagoas. Prefeitura: o que o Estado repassou para a cidade (impostos), com o robô
+    // que separa a parte mínima de Saúde e de Educação. Governo: repasses para todos os municípios do estado.
+    // Convênios e transferências das secretarias estaduais (que já vêm por área): entram quando o endereço da API de convênios for conferido.
+    id: 'repasses_estado',
+    nome: 'Repasses do Estado',
+    async coletar(lugar) {
+      if (lugar.uf !== 'AL') throw new Error('Por enquanto só o Portal da Transparência de Alagoas está ligado.')
+      const ano = new Date().getFullYear()
+      const anos = [ano, ano - 1]
+      const lista = await entes()
+      const cnpjDe = (cod) => String((lista.get(String(cod)) || {}).cnpj || '').replace(/\D/g, '')
+      if (lugar.tipo === 'municipio') {
+        const cnpj = cnpjDe(lugar.codigo)
+        if (cnpj.length !== 14) throw new Error('Não achei o CNPJ da prefeitura no Tesouro.')
+        const porAno = {}
+        for (const a of anos) porAno[a] = separarImpostos(await repassesImpostos(cnpj, a))
+        return {
+          valor: porAno[ano].total, unidade: 'R$', anos, fonte: 'Transparência de Alagoas', cnpj,
+          rotulo: `Repasses do Estado para ${lugar.nome}`, por_ano: porAno,
+          aviso_area: 'A parte de Saúde (15%) e de Educação (25%) é calculada pela lei sobre os impostos repassados. Não é um repasse separado.',
+        }
+      }
+      // governo: todos os municípios do estado
+      const municipios = [...lista.values()].filter((e) => e.uf === lugar.uf && e.esfera === 'M')
+      const linhas = []
+      for (const m of municipios) {
+        const cnpj = String(m.cnpj || '').replace(/\D/g, '')
+        if (cnpj.length !== 14) continue
+        const r = separarImpostos(await repassesImpostos(cnpj, ano))
+        linhas.push({ municipio: String(m.ente || '').replace(/^Prefeitura Municipal de /i, ''), cod_ibge: String(m.cod_ibge), total: r.total, saude_minimo: r.saude_minimo, educacao_minimo: r.educacao_minimo })
+      }
+      if (!linhas.length) throw new Error('Nenhum município com repasse encontrado.')
+      linhas.sort((a, b) => b.total - a.total)
+      return {
+        valor: linhas.reduce((n, l) => n + l.total, 0), unidade: 'R$', anos: [ano], fonte: 'Transparência de Alagoas',
+        rotulo: `Repasses do Estado aos municípios de ${lugar.nome}`, municipios: linhas,
+        aviso_area: 'A parte de Saúde (15%) e de Educação (25%) é calculada pela lei sobre os impostos repassados. Não é um repasse separado.',
+      }
+    },
+  },
+  {
+    // B1-06: Educação (INEP). Sem API: o robô baixa os arquivos abertos e separa a cidade e cada escola (functions/inep.js).
+    id: 'educacao_inep',
+    nome: 'Educação (INEP)',
+    intervaloDias: 7,
+    coletar: (lugar) => require('./inep').coletarInep(lugar),
+  },
+  {
+    // B1-08: unidades de saúde do CNES (rede municipal na prefeitura, estadual no governo), por código CNES.
+    // A lista também serve para o Time ADM somar as unidades que faltam na inspeção da Saúde (sem duplicar).
+    id: 'cnes',
+    nome: 'Unidades de saúde (CNES)',
+    intervaloDias: 7,
+    coletar: (lugar) => require('./cnes').coletarCnes(lugar),
+  },
+  {
+    // B1-08: leitos (existentes, SUS, UTI) do último mês publicado; se o ano novo não saiu, usa o anterior e avisa.
+    id: 'leitos',
+    nome: 'Leitos (CNES)',
+    intervaloDias: 7,
+    coletar: (lugar) => require('./cnes').coletarLeitos(lugar),
+  },
+  {
+    // B1-09: doenças de notificação (SINAN). Dengue, chikungunya e zika todo dia pelo InfoDengue; as outras só com o link.
+    // Passou da média do ano anterior: alerta vermelho para o Secretário de Saúde e os chefes (functions/alertas.js).
+    id: 'sinan',
+    nome: 'Doenças de notificação (SINAN)',
+    async coletar(lugar, { antigo }) {
+      // governo: lista das cidades do estado para somar o estado inteiro
+      const cidades = lugar.tipo === 'estado'
+        ? (await municipios()).filter((m) => m['UF-sigla'] === lugar.uf).map((m) => ({ codigo: String(m['municipio-id']), nome: m['municipio-nome'] }))
+        : []
+      return require('./sinan').coletarSinan(lugar, antigo, cidades)
+    },
+  },
+  {
+    // B1-11: população, PIB total e por pessoa, renda média e escolaridade (IBGE), comparados com o estado e o Brasil
+    id: 'ibge_perfil',
+    nome: 'Perfil da cidade (IBGE)',
+    intervaloDias: 7,
+    coletar: (lugar, { antigo }) => require('./ibge-perfil').coletarPerfil(lugar, antigo),
+  },
+  {
+    // B1-16: nascidos vivos (SINASC): baixo peso, prematuros, pré-natal 7+, partos normais e cesáreas, por ano.
+    // Vem antes do PNI porque os nascidos vivos são a população-alvo da cobertura de vacina (functions/sinasc.js).
+    id: 'sinasc',
+    nome: 'Nascimentos (SINASC)',
+    intervaloDias: 7,
+    coletar: (lugar) => require('./sinasc').coletarSinasc(lugar),
+  },
+  {
+    // B1-10: vacinação (SI-PNI). Arquivos enormes do Brasil inteiro: o robô lê em fluxo, guarda o resumo de cada mês
+    // em .../indicadores/pni_meses e só baixa de novo o mês corrente. Robô separa por vacina e dose; cobertura pelo Censo.
+    id: 'pni',
+    nome: 'Vacinação (PNI)',
+    intervaloDias: 7,
+    async coletar(lugar, { base, db: banco }) {
+      const pni = require('./pni')
+      const paraLista = (o) => Object.entries(o || {}).map(([nome, v]) => ({ nome, total: v.total, doses: Object.entries(v.doses || {}).map(([dose, n]) => ({ dose, n })) }))
+      const deLista = (l) => Object.fromEntries((l || []).map((v) => [v.nome, { total: v.total, doses: Object.fromEntries((v.doses || []).map((d) => [d.dose, d.n])) }]))
+      const salvos = (await banco().ref(`${base}/pni_meses`).get()).val() || {}
+      const mesesFeitos = Object.fromEntries(Object.entries(salvos).map(([k, m]) => [k, { ...m, vacinas: deLista(m.vacinas) }]))
+      const nascidos = (await banco().ref(`${base}/sinasc`).get()).val()
+      return pni.coletarPni(lugar, {
+        mesesFeitos, nascidos,
+        gravarMes: (chave, m) => banco().ref(`${base}/pni_meses/${chave}`).set({ ...m, vacinas: paraLista(m.vacinas) }),
+      })
+    },
+  },
+  {
+    // B1-13: internações hospitalares (SIH). Robô que preenche o formulário do TABNET do DATASUS (functions/sih.js).
+    // Causa de internação 20% acima da média de 12 meses ou mortalidade subindo: alerta de saúde nos 3 canais.
+    id: 'sih',
+    nome: 'Internações hospitalares (SIH)',
+    intervaloDias: 7,
+    coletar: (lugar) => require('./sih').coletarSih(lugar),
+  },
+  {
+    // B1-14: produção ambulatorial (SIA): consultas, exames, medicamentos. Mesmo robô do TABNET (functions/sia.js).
+    // 25% acima ou abaixo da média de 12 meses: alerta de saúde nos 3 canais.
+    id: 'sia',
+    nome: 'Produção ambulatorial (SIA)',
+    intervaloDias: 7,
+    coletar: (lugar) => require('./sia').coletarSia(lugar),
+  },
+  {
+    // B1-15: mortalidade (SIM): óbitos por mês e por causa, por ano (o Ministério fecha cada ano com 1 a 2 anos de atraso).
+    // Causa 15% acima da média dos anos anteriores: alerta de saúde nos 3 canais (functions/sim.js).
+    id: 'sim',
+    nome: 'Mortalidade (SIM)',
+    intervaloDias: 7,
+    coletar: (lugar) => require('./sim').coletarSim(lugar),
+  },
+  {
+    // B1-17: rastreamento de câncer (SISCAN): mamografias e citologias do colo das moradoras, por mês (functions/siscan.js).
+    // Últimos 3 meses 20% abaixo do mesmo período do ano anterior: alerta de saúde nos 3 canais. Sistema com senha não se usa.
+    id: 'siscan',
+    nome: 'Rastreamento de câncer (SISCAN)',
+    intervaloDias: 7,
+    coletar: (lugar, { antigo }) => require('./siscan').coletarSiscan(lugar, { antigo }),
+  },
+  {
+    // B1-18: estado nutricional (SISVAN). Arquivo anual enorme do OpenDataSUS lido em fluxo (functions/sisvan.js);
+    // cada ano lido fica em .../indicadores/sisvan_anos/{ano} e só é lido de novo quando o Ministério troca o arquivo.
+    // Desnutrição ou obesidade infantil subindo 10%: alerta de saúde nos 3 canais.
+    id: 'sisvan',
+    nome: 'Estado nutricional (SISVAN)',
+    intervaloDias: 7,
+    async coletar(lugar, { base, db: banco }) {
+      const anosFeitos = (await banco().ref(`${base}/sisvan_anos`).get()).val() || {}
+      return require('./sisvan').coletarSisvan(lugar, {
+        anosFeitos,
+        gravarAno: (ano, v) => banco().ref(`${base}/sisvan_anos/${ano}`).set(v),
+      })
+    },
+  },
+  {
+    // B1-12: CadÚnico e Bolsa Família (MDS), uma vez por semana. Governo soma as cidades do estado.
+    // Extrema pobreza subiu ou caiu 5% ou mais: alerta para Assistência Social e chefes, nos 3 canais (functions/alertas.js).
+    id: 'cadunico',
+    nome: 'Assistência Social (CadÚnico)',
+    intervaloDias: 7,
+    async coletar(lugar, { antigo }) {
+      const cidades = lugar.tipo === 'estado'
+        ? (await municipios()).filter((m) => m['UF-sigla'] === lugar.uf).map((m) => ({ codigo: String(m['municipio-id']), nome: m['municipio-nome'] }))
+        : []
+      return require('./cadunico').coletarCadunico(lugar, { antigo, cidades })
+    },
+  },
+]
+
+/* ------------------------------------------------------------------ rodada */
+async function coletarInstituicao(inst, grupo, agora, soFonte) {
+  const base = `instituicoes_extensoes/${inst}/indicadores`
+  const resumo = { inst, ok: [], falhou: [] }
+  let lugar
+  try { lugar = await acharLugar(grupo) } catch (x) { lugar = { erro: `IBGE fora do ar: ${x.message}` } }
+  if (lugar.erro) {
+    await db().ref(`${base}/lugar`).update({ erro: lugar.erro, tentativa_em: agora })
+    resumo.falhou.push(`lugar: ${lugar.erro}`)
+    return resumo
+  }
+  await db().ref(`${base}/lugar`).set({ ...lugar, tentativa_em: agora, achado_em: agora })
+  for (const f of FONTES) {
+    if (soFonte && f.id !== soFonte) continue
+    // fonte que muda pouco (ex.: INEP, uma vez por ano): só roda de novo depois de intervaloDias
+    if (f.intervaloDias && !soFonte) {
+      const ja = (await db().ref(`${base}/${f.id}`).get()).val()
+      if (ja && ja.coletado_em && !ja.erro && agora - ja.coletado_em < f.intervaloDias * 864e5) { resumo.ok.push(`${f.id} (ainda vale)`); continue }
+    }
+    try {
+      const antigo = (await db().ref(`${base}/${f.id}`).get()).val()
+      const d = await f.coletar(lugar, { grupo, antigo, base, db })
+      // dado bom: grava por cima, com a data da coleta
+      await db().ref(`${base}/${f.id}`).set({ ...d, nome: f.nome, local_nome: lugar.tipo === 'municipio' ? `${lugar.nome} (${lugar.uf})` : lugar.nome, local_codigo: lugar.codigo, coletado_em: agora, tentativa_em: agora })
+      resumo.ok.push(f.id)
+      // B1-07: valor novo pago (emenda, repasse) vira alerta no painel + celular (+ WhatsApp na finalização)
+      try {
+        const n = await require('./alertas').gerarAlertas(inst, f.id, antigo, d)
+        if (n) resumo.ok.push(`${f.id}: ${n} alerta(s) de recurso`)
+      } catch (x) { resumo.falhou.push(`alertas ${f.id}: ${x.message}`) }
+    } catch (x) {
+      // falhou: o último dado bom fica; só marca a tentativa e o erro
+      await db().ref(`${base}/${f.id}`).update({ tentativa_em: agora, erro: String(x.message || x).slice(0, 300) })
+      resumo.falhou.push(`${f.id}: ${x.message}`)
+    }
+  }
+  return resumo
+}
+
+async function rodada(soInst) {
+  const clientes = Object.values((await db().ref('timeadm/clientes').get()).val() || {}).filter((c) => c && c.id && c.status !== 'suspenso')
+  const grupos = {}
+  for (const c of clientes) (grupos[instituicaoDe(c)] ||= []).push(c)
+  const agora = Date.now()
+  const saida = []
+  for (const [inst, grupo] of Object.entries(grupos)) {
+    if (soInst && inst !== soInst) continue
+    saida.push(await coletarInstituicao(inst, grupo, agora))
+  }
+  return saida
+}
+
+/** "Atualizar agora" (botão do WhatsApp, Modelo B): roda só uma fonte de uma instituição, na hora. */
+async function coletarFonteAgora(inst, fonteId) {
+  const clientes = Object.values((await db().ref('timeadm/clientes').get()).val() || {}).filter((c) => c && c.id && c.status !== 'suspenso' && instituicaoDe(c) === inst)
+  if (!clientes.length) return { inst, ok: [], falhou: ['cliente não achado'] }
+  return coletarInstituicao(inst, clientes, Date.now(), fonteId)
+}
+
+/* Botão "Atualizar agora" da tela Dados públicos (pedido do dono 06/12). Quem está logado e é membro ativo da
+ * instituição pede; roda na hora só as fontes daquele quadro. Uma vez a cada 5 minutos por fonte, para não sobrecarregar
+ * os sites do governo. */
+const ORIGENS = ['https://nossotime.site', 'https://www.nossotime.site']
+const QUADROS = { ibge: ['alfabetizacao', 'ibge_perfil'], emendas: ['emendas'], siconfi: ['siconfi'], repasses: ['repasses_estado'],
+  educacao: ['educacao_inep'], datasus: ['sinan', 'sih', 'sia', 'sim', 'sinasc', 'siscan', 'sisvan', 'cnes', 'leitos', 'pni'], assistencia: ['cadunico'] }
+functions.http('atualizarDados', async (req, res) => {
+  const o = req.get('Origin') || ''
+  if (ORIGENS.includes(o) || /^http:\/\/localhost:\d+$/.test(o)) res.set('Access-Control-Allow-Origin', o)
+  res.set('Vary', 'Origin'); res.set('Access-Control-Allow-Headers', 'Authorization, Content-Type'); res.set('Access-Control-Allow-Methods', 'POST'); res.set('Cache-Control', 'no-store')
+  if (req.method === 'OPTIONS') return res.status(204).send('')
+  if (req.method !== 'POST') return res.status(405).send('')
+  let u
+  try { u = await admin.auth().verifyIdToken((req.get('Authorization') || '').replace(/^Bearer /, ''), true) } catch { return res.status(401).json({ erro: 'não autorizado' }) }
+  const inst = String((req.body && req.body.inst) || '').replace(/[.#$/[\]]/g, '')
+  const fontes = QUADROS[String((req.body && req.body.quadro) || '')]
+  if (!inst || !fontes) return res.status(400).json({ erro: 'pedido inválido' })
+  const orgs = (await db().ref(`instituicoes/${inst}/orgaos`).get()).val() || {}
+  const membro = Object.values(orgs).some((org) => org && org.membros && org.membros[u.uid] && org.membros[u.uid].ativo)
+  const dono = u.email === 'bene.jr84@gmail.com' && u.email_verified
+  if (!membro && !dono) return res.status(403).json({ erro: 'sem acesso' })
+  const saida = []
+  for (const f of fontes) {
+    const ja = (await db().ref(`instituicoes_extensoes/${inst}/indicadores/${f}`).get()).val()
+    if (ja && ja.tentativa_em && Date.now() - ja.tentativa_em < 5 * 60e3) { saida.push({ fonte: f, ok: true, recente: true }); continue }
+    const r = await coletarFonteAgora(inst, f).catch((x) => ({ falhou: [x.message] }))
+    saida.push({ fonte: f, ok: !(r.falhou && r.falhou.length), erro: (r.falhou || [])[0] })
+  }
+  res.json({ fontes: saida })
+})
+
+functions.http('coletaDados', async (req, res) => {
+  try {
+    const r = await rodada(req.query && req.query.inst ? String(req.query.inst) : '')
+    res.status(200).json(r)
+  } catch (x) { console.error(x); res.status(500).send(String(x.message || x)) }
+})
+
+module.exports = { coletarFonteAgora, separarImpostos, nomeDoLugar, ufDoTexto, instituicaoDe, acharLugar, FONTES, rodada, valor, destinoBate, titulo }

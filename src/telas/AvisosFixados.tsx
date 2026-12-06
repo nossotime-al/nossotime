@@ -8,6 +8,8 @@ import { nomeGoverno, type Membro } from '../lib/modelo'
 import { Titulo, useAcao } from '../ui'
 import { pedirSenha } from './PedirSenha'
 import './avisos-fixados.css'
+import { BotaoRelatorio } from './Relatorio'
+import { Icone } from '../icones'
 
 const quando = (t: number) => {
   const d = new Date(t); const hoje = new Date()
@@ -102,7 +104,11 @@ export function AvisosTela({ eu, cargo, secretarias, gabineteOrg }: { eu: Membro
   const fora = enviados?.filter((e) => e.a.retirado_em) ?? []
   return (
     <div className="fx-tela">
-      <Titulo sobre={cargo} titulo="Avisos" />
+      <Titulo sobre={cargo} titulo="Avisos"><BotaoRelatorio rotulo={<><Icone n="documento" t={15} /> Relatório</>} gerar={(d) => {
+        const l = (enviados ?? []).filter((e) => e.a.em >= (d || 0))
+        return { titulo: 'Avisos fixados', sub: cargo, numeros: [{ rotulo: 'Avisos', valor: l.length }, { rotulo: 'No ar', valor: l.filter((e) => !e.a.retirado_em).length }],
+          secoes: [{ titulo: 'Quem já viu', colunas: ['Aviso', 'Para', 'Enviado', 'Por', 'Fecharam', 'Situação'], linhas: l.map((e) => [e.a.titulo + (e.a.urgente ? ' (urgente)' : ''), e.a.para_nome, quando(e.a.em), e.a.por_nome, `${e.fecharam} de ${e.total}`, e.a.retirado_em ? 'Retirado' : 'No ar']), barra: undefined }] }
+      }} /></Titulo>
       <Mensagens />
       <button className="primario largo" onClick={() => setNovo(true)}>+ Novo aviso</button>
       {enviados === null ? <p className="suave">Carregando…</p> : <>

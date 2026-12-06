@@ -1,0 +1,28 @@
+/* B2-17 · Meu gabinete (Modelo C) */
+.mg .mg-cont { background:#103656; color:#fff; border-radius:99px; padding:2px 9px; font-size:12px; letter-spacing:0; margin-left:auto }
+.mg h2.cm-cab { display:flex; align-items:center; gap:8px }
+.mg-caixa { background:var(--cartao,#fff); border:1px solid var(--linha,#dde4ec); border-radius:14px; padding:12px }
+.mg-nums { display:grid; grid-template-columns:repeat(3,1fr); gap:8px }
+.mg-nums span { border:1px solid var(--linha,#dde4ec); border-radius:12px; padding:8px 4px; text-align:center }
+.mg-nums b { display:block; font-size:1.25rem } .mg-nums small { font-size:.72rem; color:#5b6b7c }
+.mg-nums .verm b { color:#c62828 } .mg-nums .ouro b { color:#b36b00 }
+.mg-rostos { display:flex; gap:10px; overflow-x:auto; padding:12px 2px 2px; scrollbar-width:none }
+.mg-rosto { all:unset; cursor:pointer; text-align:center; width:58px; flex:none }
+.mg-rosto small { display:block; font-size:.74rem; margin-top:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.mg-av { position:relative; width:46px; height:46px; margin:0 auto; border-radius:50%; background:#dbe7f3; color:#103656; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:.9rem }
+.mg-rosto.on .mg-av { box-shadow:0 0 0 3px #076da5 }
+.mg-av i { position:absolute; right:-1px; bottom:-1px; width:12px; height:12px; border-radius:50%; border:2px solid #fff; background:#b8c2cc } .mg-av i.on { background:#1b9e4b }
+.mg-av em { position:absolute; top:-5px; right:-7px; background:#c62828; color:#fff; border-radius:99px; font:800 .65rem/1 inherit; padding:3px 5px; font-style:normal }
+.mg-pessoa { margin-top:10px; border-top:1px solid #eef1f5; padding-top:10px }
+.mg-pessoa b { display:block } .mg-pessoa small { display:block; color:#5b6b7c; font-size:.8rem; margin-top:2px }
+.mg-acoes { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px }
+.mg-acoes button { width:auto; min-height:auto; border:1px solid #cfd9e3; background:#fff; color:#103656; border-radius:99px; padding:7px 12px; font-weight:700; font-size:.82rem }
+.mg-acoes button.on { background:#103656; color:#fff; border-color:#103656 }
+.mg-sub { font-size:.75rem; font-weight:800; letter-spacing:.07em; color:#5b6b7c; text-transform:uppercase; margin:14px 2px 8px; display:flex; justify-content:space-between; align-items:center }
+.mg-sub button { width:auto; min-height:auto; padding:2px 6px; font-size:.75rem; text-transform:none; letter-spacing:0 }
+.mg-lista { background:var(--cartao,#fff); border:1px solid var(--linha,#dde4ec); border-radius:14px; overflow:hidden }
+.mg-cm { all:unset; box-sizing:border-box; cursor:pointer; display:block; width:100%; padding:10px 12px; border-top:1px solid #eef1f5; border-left:4px solid #076da5 }
+.mg-cm:first-child { border-top:0 } .mg-cm.urg { border-left-color:#c62828 } .mg-cm.med { border-left-color:#ed890d }
+.mg-cm b { display:block; font-size:.92rem } .mg-cm small { color:#5b6b7c; font-size:.78rem }
+.mg-mais { display:block; padding:8px 12px; color:#5b6b7c }
+

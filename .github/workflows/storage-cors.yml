@@ -1,0 +1,21 @@
+name: Liberar Storage para os sites
+# B2-01: roda uma vez (na finalização), à mão. Grava firebase/storage-cors.json no bucket do Firebase,
+# para o Time ADM baixar as fotos e PDFs das inspeções. Precisa do segredo FIREBASE_CONTA.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  cors:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --omit=dev --no-audit --no-fund
+        working-directory: functions
+      - run: node storage-cors.js
+        working-directory: functions
+        env:
+          FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
