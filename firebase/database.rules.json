@@ -182,6 +182,13 @@
             ".write": "((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) || (auth != null && root.child('timeadm_admins').child(auth.uid).child('ativo').val() === true))"
           }
         },
+        "usuarios": {
+          "$u": {
+            ".read": true,
+            ".write": "((((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) || (auth != null && root.child('timeadm_admins').child(auth.uid).child('ativo').val() === true))) || (((auth != null) && (((((!data.exists()) && (newData.val() === auth.uid))) || (((data.val() === auth.uid) && (((!newData.exists()) || (newData.val() === auth.uid))))))))))",
+            ".validate": "newData.isString() && $u.matches(/^[a-z0-9,_]{3,30}$/)"
+          }
+        },
         "antessala": {
           ".read": "((((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) || (auth != null && root.child('timeadm_admins').child(auth.uid).child('ativo').val() === true))) || ((auth != null && root.child('instituicoes').child($inst).child('config').child('gabinete_org').isString() && root.child('instituicoes').child($inst).child('orgaos').child(root.child('instituicoes').child($inst).child('config').child('gabinete_org').val() + '').child('membros').child(auth.uid).child('ativo').val() === true && (root.child('instituicoes').child($inst).child('orgaos').child(root.child('instituicoes').child($inst).child('config').child('gabinete_org').val() + '').child('membros').child(auth.uid).child('tipo').val() === 'prefeito' || root.child('instituicoes').child($inst).child('orgaos').child(root.child('instituicoes').child($inst).child('config').child('gabinete_org').val() + '').child('membros').child(auth.uid).child('tipo').val() === 'vice_prefeito' || root.child('instituicoes').child($inst).child('orgaos').child(root.child('instituicoes').child($inst).child('config').child('gabinete_org').val() + '').child('membros').child(auth.uid).child('tipo').val() === 'gabinete_prefeito'))))",
           "$uid": {
@@ -229,6 +236,10 @@
                 "dono": {
                   ".validate": "((newData.val() === data.val()) || ((((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)) && ($uid === auth.uid))))"
                 },
+                "usuario": {
+                  ".write": "((((auth != null && root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('ativo').val() === true) || ((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) || (auth != null && root.child('timeadm_admins').child(auth.uid).child('ativo').val() === true)))) && (auth.uid === $uid))",
+                  ".validate": "newData.isString() && newData.parent().parent().parent().parent().parent().child('usuarios').child(newData.val().replace('.', ',')).val() === $uid && newData.val().matches(/^[a-z0-9._]{3,30}$/) && newData.parent().child('tipo').val() !== 'prefeito' && newData.parent().child('tipo').val() !== 'vice_prefeito' && newData.parent().child('tipo').val() !== 'secretario'"
+                },
                 "antessala": {
                   ".validate": "((newData.val() === data.val()) || (((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) || (auth != null && root.child('timeadm_admins').child(auth.uid).child('ativo').val() === true))) || (((!data.exists()) && (newData.val() === true) && (root.child('instituicoes').child($inst).child('orgaos').child($org).child('convites').child(newData.parent().child('convite').val() + '').child('antessala').val() === true))))"
                 }
@@ -238,7 +249,10 @@
               ".read": "(((((auth != null && root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('ativo').val() === true) || ((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) || (auth != null && root.child('timeadm_admins').child(auth.uid).child('ativo').val() === true))) && (root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('adm').val() === true || ((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) || (auth != null && root.child('timeadm_admins').child(auth.uid).child('ativo').val() === true))))) || (((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) || (auth != null && root.child('timeadm_admins').child(auth.uid).child('ativo').val() === true))))",
               "$uid": {
                 ".read": "auth.uid === $uid",
-                ".write": "((auth.uid === $uid) || ((((auth != null && root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('ativo').val() === true) || ((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) || (auth != null && root.child('timeadm_admins').child(auth.uid).child('ativo').val() === true))) && (root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('adm').val() === true || ((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) || (auth != null && root.child('timeadm_admins').child(auth.uid).child('ativo').val() === true))))))"
+                ".write": "((auth.uid === $uid) || ((((auth != null && root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('ativo').val() === true) || ((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) || (auth != null && root.child('timeadm_admins').child(auth.uid).child('ativo').val() === true))) && (root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('adm').val() === true || ((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) || (auth != null && root.child('timeadm_admins').child(auth.uid).child('ativo').val() === true))))))",
+                "whatsapp": {
+                  ".validate": "newData.isString() && newData.val().matches(/^\\+55[0-9]{10,11}$/)"
+                }
               }
             },
             "convites": {

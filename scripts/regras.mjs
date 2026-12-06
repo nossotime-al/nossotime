@@ -89,6 +89,16 @@ const nossoTime = {
     acesso_telas: { $uid: { '.read': ou(`auth.uid === $uid`, dono), '.write': dono } },
     // o mesmo, pelo lado do chefe: ele vê quem tem acesso à tela dele
     telas_compartilhadas: { $chefe: { '.read': ou(`auth.uid === $chefe`, dono), '.write': dono } },
+    // B2-20: @usuário único na instituição (usuarios/{usuario} = uid). Lê uma chave por vez (para conferir se está livre);
+    // a pessoa pega um @ livre, troca ou larga o dela; o Time ADM pode tudo
+    usuarios: {
+      $u: {
+        '.read': true,
+        '.write': ou(dono, e(logado, ou(e('!data.exists()', 'newData.val() === auth.uid'), e('data.val() === auth.uid', ou('!newData.exists()', 'newData.val() === auth.uid'))))),
+        // a chave troca o ponto por vírgula ("ana.lima" → "ana,lima"): o banco não aceita ponto em chave
+        '.validate': "newData.isString() && $u.matches(/^[a-z0-9,_]{3,30}$/)",
+      },
+    },
     // B2-18: quem cuida da antessala do Prefeito/Governador. O Time ADM marca e tira; a própria pessoa grava ao aceitar
     // um convite com antessala (o perfil dela, gravado junto, precisa dizer antessala: true)
     antessala: {
@@ -123,6 +133,9 @@ const nossoTime = {
             adm: { '.validate': ou('newData.val() === data.val()', `newData.val() === false && !data.exists()`, dono,
               e('!data.exists()', 'newData.val() === true', ou(`${B}.child('convites').child(newData.parent().child('convite').val() + '').child('master').val() === true`, `${B}.child('convites').child(newData.parent().child('convite').val() + '').child('adm').val() === true`))) },
             dono: { '.validate': ou('newData.val() === data.val()', e(donoReal, `$uid === auth.uid`)) },
+            // B2-20: @usuário (menos Prefeito/Governador, Vices e Secretário), igual ao índice da instituição
+            usuario: { '.write': e(ativo, `auth.uid === $uid`),
+              '.validate': "newData.isString() && newData.parent().parent().parent().parent().parent().child('usuarios').child(newData.val().replace('.', ',')).val() === $uid && newData.val().matches(/^[a-z0-9._]{3,30}$/) && newData.parent().child('tipo').val() !== 'prefeito' && newData.parent().child('tipo').val() !== 'vice_prefeito' && newData.parent().child('tipo').val() !== 'secretario'" },
             // B2-18: só o Time ADM marca a antessala, ou o convite com antessala ao ser aceito
             antessala: { '.validate': ou('newData.val() === data.val()', dono,
               e('!data.exists()', 'newData.val() === true', `${B}.child('convites').child(newData.parent().child('convite').val() + '').child('antessala').val() === true`)) },
@@ -131,7 +144,9 @@ const nossoTime = {
         // e-mail fica à parte: só a própria pessoa e o ADM leem (LGPD)
         contatos: {
           '.read': ou(adm, dono),
-          $uid: { '.read': `auth.uid === $uid`, '.write': ou(`auth.uid === $uid`, adm) },
+          $uid: { '.read': `auth.uid === $uid`, '.write': ou(`auth.uid === $uid`, adm),
+            // B2-20: WhatsApp em sigilo (só a pessoa e o ADM), no formato +55 + DDD + número
+            whatsapp: { '.validate': "newData.isString() && newData.val().matches(/^\\+55[0-9]{10,11}$/)" } },
         },
         convites: {
           '.read': ou(adm, dono),

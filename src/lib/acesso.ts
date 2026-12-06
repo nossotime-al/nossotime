@@ -3,6 +3,7 @@ import {
   createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, updateProfile, type MultiFactorResolver,
 } from 'firebase/auth'
 import { comTrava } from './trava'
+import { chaveUsuario } from './perfil'
 import { pedeSegundaEtapa, resolvedorDe } from './duasEtapas'
 import { auth, caminho, db, DONO, INST, limpo, no, ORG, resumo, usarOrgao } from './firebase'
 import { chaveSetor, type Convite, type Membro, type ModulosOp, type Setor, type Tipo } from './modelo'
@@ -60,7 +61,8 @@ export async function carregarSetores(): Promise<Setor[]> {
 }
 
 /** Cria a conta pelo convite, cria o setor se não existir e queima o token, tudo na mesma gravação. */
-export async function aceitarConvite(token: string, nome: string, email: string, senha: string, setorNome: string) {
+/** B2-20: extra.usuario (@, único na instituição) e extra.whatsapp (+55..., fica em contatos, em sigilo). */
+export async function aceitarConvite(token: string, nome: string, email: string, senha: string, setorNome: string, extra: { usuario?: string; whatsapp?: string } = {}) {
   const c = await lerConvite(token)
   if (!conviteValido(c)) throw new Error('Este convite não vale mais (já foi usado, venceu ou foi revogado). Peça um novo ao ADM.')
   let user
@@ -92,9 +94,10 @@ export async function aceitarConvite(token: string, nome: string, email: string,
   }
   Object.assign(mudancas, {
     // convite master (Time ADM): o 1º ADM do órgão
-    [caminho('membros', uid)]: limpo({ nome: nome.trim(), tipo: c!.tipo, setor_id, setor_nome, ativo: true, criado_em: Date.now(), convite: c!.hash, adm: c!.master === true || c!.adm === true ? true : undefined, antessala: c!.antessala === true ? true : undefined }),
+    [caminho('membros', uid)]: limpo({ nome: nome.trim(), tipo: c!.tipo, setor_id, setor_nome, ativo: true, criado_em: Date.now(), convite: c!.hash, adm: c!.master === true || c!.adm === true ? true : undefined, antessala: c!.antessala === true ? true : undefined, usuario: extra.usuario || undefined }),
     [`nossotime_orgaos/${uid}/${INST}/${ORG}`]: true,
-    [caminho('contatos', uid)]: { email: user.email },
+    [caminho('contatos', uid)]: limpo({ email: user.email, whatsapp: extra.whatsapp || undefined }),
+    ...(extra.usuario ? { [`instituicoes/${INST}/usuarios/${chaveUsuario(extra.usuario)}`]: uid } : {}),
     // B2-18: índice da instituição de quem cuida da antessala do chefe (libera TV, recado e agenda do Gabinete)
     ...(c!.antessala === true ? { [`instituicoes/${INST}/antessala/${uid}`]: { org: ORG, nome: nome.trim(), em: Date.now() } } : {}),
     [caminho('convites', c!.hash, 'usado')]: true,

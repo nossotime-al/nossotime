@@ -14,6 +14,7 @@ import { RelatorioSemanal, relatorioItens } from './telas/Relatorio'
 import { RankingMes } from './telas/RankingMes'
 import { LoginTV } from './telas/LoginTV'
 import { Antessala } from './telas/Antessala'
+import { LembretePerfil } from './telas/LembretePerfil'
 import { HistoricoTrimestre } from './telas/HistoricoTrimestre'
 import { Complementos } from './telas/Complementos'
 import { Entrada } from './telas/Entrada'
@@ -232,7 +233,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   else if (rota === 'adm' && adm) tela = <Adm eu={eu} />
   else if (rota === 'complementos' && adm) tela = <Complementos ir={ir} />
   else if (rota === 'dados' && veDados) tela = <DadosTela fonte={arg ?? 'ibge'} ir={ir} nomeOrg={nomeOrg} area={ehGabinetePrefeito(eu.tipo) || doGabinete || (eu.dono && eu.tipo !== 'secretario') ? null : areaDoOrgao(nomeOrg)} />
-  else if (rota === 'ajustes') tela = <Ajustes eu={eu} />
+  else if (rota === 'ajustes') tela = <Ajustes key={arg ?? ''} eu={eu} abrir={arg === 'perfil' ? 'nome' : undefined} />
   else if (rota === 'antessala' && veAntessala) tela = <Antessala eu={eu} gabOrg={gabOrg} />
   else if (rota === 'avisos' && enviaAvisos) tela = <AvisosTela eu={eu} cargo={cargoAviso} secretarias={doGabineteNoOrgao ? secs : []} gabineteOrg={gabOrg} />
   else if (rota === 'prefeitura' && modoPrefeitura) tela = <Prefeitura orgaos={orgaos} trocar={trocar} />
@@ -300,7 +301,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
       <AvisosNaTela eu={eu} lista={fixados} modelo={modeloAviso} rota={rota} marca={marca} nomeOrg={nomeOrg} logo={logo} />
       {guiaIos && <GuiaIphone nome={'Nosso Time ' + marca} fechar={() => setGuiaIos(false)} />}
       {toast && <button className={'toast' + (toast.urgente ? ' urg' : '')} onClick={() => { setToast(null); if (toast.item) ir('#item/' + toast.item); else if (toast.reuniao) ir('#reuniao/' + toast.reuniao) }}><b>{toast.titulo}</b><span>{toast.texto}</span></button>}
-      <main className="conteudo">{eu.visita && <FaixaVisita nomeOrg={nomeOrg} />}{tela}</main>
+      <main className="conteudo">{eu.visita && <FaixaVisita nomeOrg={nomeOrg} />}{rota !== 'ajustes' && <LembretePerfil eu={eu} ir={ir} />}{tela}</main>
       <nav className="dock">
         <a href="#painel" className="dock-marca so-lateral"><img src={logo || iconeNT} alt="" /><span><b>Nosso Time{cidadeNaOrg ? '' : ' ' + marca}</b><small>{nomeOrg}</small></span></a>
         {aba('painel', 'painel', 'Painel')}

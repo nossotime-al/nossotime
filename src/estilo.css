@@ -963,3 +963,13 @@ body.painel-cheio { overflow:hidden }
 /* B2-19: botão Relatório no título dos cartões */
 .cm-cab .cm-rel { margin-left:auto; margin-right:38px; min-height:28px !important; padding:2px 10px; font-size:12px; display:inline-flex; align-items:center; gap:4px; text-transform:none; letter-spacing:0 }
 .cm-cab .cm-n + .cm-rel, .cm-cab .mg-cont + .cm-rel { margin-left:8px }
+
+/* B2-20: cadastro com @usuário */
+.campos-par { display:grid; grid-template-columns:1fr 1fr; gap:10px } .campos-par .campo { min-width:0 }
+@media (max-width:360px) { .campos-par { grid-template-columns:1fr } }
+.campo-arroba { display:flex; align-items:center; gap:0; border:1px solid var(--linha); border-radius:12px; background:var(--campo, transparent); overflow:hidden }
+.campo-arroba b { padding:0 4px 0 12px; color:var(--suave); font-size:16px }
+.campo-arroba input { border:0 !important; background:transparent !important; flex:1; min-width:0; padding-left:2px }
+.ok-txt { color:#1b9e4b !important } .erro-txt { color:#d64545 !important }
+.lembrete-perfil { display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; border:1px solid #D9A637; background:rgba(217,166,55,.12); border-radius:14px; padding:10px 12px; margin:0 0 12px }
+.lembrete-perfil span { flex:1 1 180px; font-weight:600 } .lembrete-perfil button { width:auto; min-height:36px; padding:6px 14px }

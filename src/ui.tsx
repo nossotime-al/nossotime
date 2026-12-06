@@ -82,7 +82,7 @@ export function EscolherPessoas({ membros, escolhidos, mudar, online }: { membro
   const b = semAcento(busca.trim().replace(/^@/, ''))
   const poucos = membros.length <= 6
   const alterna = (id: string) => mudar(escolhidos.includes(id) ? escolhidos.filter((x) => x !== id) : [...escolhidos, id])
-  const achados = b.length < 2 ? [] : membros.filter((m) => !escolhidos.includes(m.id) && [m.nome, m.usuario ?? '', (m as Membro & { org_nome?: string }).org_nome ?? ''].some((t) => semAcento(t).split(/\s+/).some((p) => p.startsWith(b)) || semAcento(t).includes(b))).slice(0, 8)
+  const achados = b.length < 2 ? [] : membros.filter((m) => !escolhidos.includes(m.id) && [m.nome, m.usuario ?? '', (m as Membro & { org_nome?: string }).org_nome ?? '', cargo(m)].some((t) => semAcento(t).split(/\s+/).some((p) => p.startsWith(b)) || semAcento(t).includes(b))).slice(0, 8)
   const setores = b.length < 2 ? [] : [...new Set(membros.filter((m) => m.tipo === 'setor' && semAcento(m.setor_nome ?? '').includes(b)).map((m) => m.setor_nome ?? ''))].slice(0, 3)
   const escolher = (ids: string[]) => { mudar([...new Set([...escolhidos, ...ids])]); setBusca('') }
   const sel = escolhidos.map((id) => membros.find((m) => m.id === id)).filter(Boolean) as Membro[]

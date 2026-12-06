@@ -281,6 +281,17 @@ async function push(uids, titulo, texto) {
  * Modelo B (dono, 06/12): cada modelo vai com 3 botões de resposta rápida: "Sim, incluir", "Atualizar agora", "Só ciente".
  * As respostas chegam no webhook (functions/whatsapp.js). */
 /** botoesFn (opcional): monta os botões de cada pessoa no lugar dos 3 botões do alerta (ex.: "Dar ciência" do B2-04). */
+/** B2-20: WhatsApp que a pessoa pôs no cadastro (contatos/{uid}/whatsapp do órgão dela), quando não tem o das 2 etapas. */
+async function whatsDoCadastro(uid, inst) {
+  const db = admin.database()
+  const orgs = (await db.ref(`nossotime_orgaos/${uid}`).get().catch(() => null))?.val() || {}
+  const pares = Object.entries(orgs).flatMap(([i, os]) => Object.keys(os || {}).map((o) => [i, o])).sort((a, b) => (b[0] === inst) - (a[0] === inst))
+  for (const [i, o] of pares) {
+    const w = (await db.ref(`instituicoes/${i}/orgaos/${o}/contatos/${uid}/whatsapp`).get().catch(() => null))?.val()
+    if (w) return w
+  }
+  return ''
+}
 async function whatsapp(uids, modelo, campos, inst, no, alertaId, botoesFn) {
   const { WHATSAPP_LIGADO, WHATSAPP_TOKEN, WHATSAPP_NUMERO_ID } = process.env
   if (WHATSAPP_LIGADO !== '1' || !WHATSAPP_TOKEN || !WHATSAPP_NUMERO_ID) return 0
@@ -288,7 +299,7 @@ async function whatsapp(uids, modelo, campos, inst, no, alertaId, botoesFn) {
   let enviados = 0
   for (const uid of uids) {
     const u = await admin.auth().getUser(uid).catch(() => null)
-    const fone = (((u && u.multiFactor && u.multiFactor.enrolledFactors) || []).find((f) => f.phoneNumber) || {}).phoneNumber || (u && u.phoneNumber)
+    const fone = (((u && u.multiFactor && u.multiFactor.enrolledFactors) || []).find((f) => f.phoneNumber) || {}).phoneNumber || (u && u.phoneNumber) || await whatsDoCadastro(uid, inst)
     if (!fone) continue
     const botoes = botoesFn ? await botoesFn(uid, fone) : inst ? await botoesDoAlerta(uid, fone, inst, no, alertaId) : []
     const r = await fetch(`https://graph.facebook.com/v21.0/${WHATSAPP_NUMERO_ID}/messages`, {
