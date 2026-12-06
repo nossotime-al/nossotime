@@ -30,6 +30,13 @@ const doGabinete = `(${logado} && ${temGabOrg} && ${MG}.child('ativo').val() ===
 // Secretário de secretaria única contratante (orgaos/{org}/config/modelo === 3): envia aviso só para o próprio órgão
 const SO = "root.child('instituicoes').child($inst).child('orgaos').child(newData.child('org').val() + '').child('membros').child(auth.uid)"
 const secUnico = `(${logado} && newData.child('org').val() === $org && ${SO}.child('ativo').val() === true && ${SO}.child('tipo').val() === 'secretario' && root.child('orgaos').child($org).child('config').child('modelo').val() === 3)`
+// B2-09/B2-10: alvo do topo (pelo perfil neste órgão) e quem escreve é do topo (Gabinete do Prefeito/Governador ou perfil daqui)
+const alvoM = (uid) => `${B}.child('membros').child(${uid})`
+// quem é do órgão Gabinete do Prefeito/Governador também é topo em qualquer secretaria (mesmo sem perfil nela)
+const gabM = (uid) => `root.child('instituicoes').child($inst).child('orgaos').child(root.child('instituicoes').child($inst).child('config').child('gabinete_org').val() + '').child('membros').child(${uid})`
+const topoAlvo = (uid) => `(${alvoM(uid)}.child('tipo').val() === 'prefeito' || ${alvoM(uid)}.child('tipo').val() === 'vice_prefeito' || ${alvoM(uid)}.child('tipo').val() === 'gabinete_prefeito' || ${alvoM(uid)}.child('prefeito').val() === true || (${temGabOrg} && ${gabM(uid)}.child('ativo').val() === true))`
+const topoEu = `(${doGabinete} || (${logado} && (${tipoEu} === 'prefeito' || ${tipoEu} === 'vice_prefeito' || ${tipoEu} === 'gabinete_prefeito' || ${eu}.child('prefeito').val() === true)))`
+const marcavel = (uid) => `(!${topoAlvo(uid)} && (${alvoM(uid)}.child('tipo').val() !== 'secretario' || ${topoEu}))`
 const veTudo = `(${secretario} || (${ativo} && ${dono}))`
 const ou = (...x) => '(' + x.map((y) => '(' + y + ')').join(' || ') + ')'
 const e = (...x) => '(' + x.map((y) => '(' + y + ')').join(' && ') + ')'
@@ -140,8 +147,13 @@ const nossoTime = {
               `newData.val() !== 'rejeitado' || (${naoVazio("newData.parent().child('rejeicao').child('texto')")})`,
               `newData.val() !== 'cancelado' || (${naoVazio("newData.parent().child('cancelamento').child('texto')")})`,
             ) },
-            // obra: responsável nomeado obrigatório
-            responsavel: { '.validate': 'newData.isString()' },
+            // B2-09/B2-10 (dono, 06/12): ninguém marca o topo (Prefeito/Governador, Vices e Gabinete deles), nem sabendo o
+            // e-mail; o Secretário só é marcado pelo topo. Quem já estava no item continua; a pessoa pode se pôr sozinha.
+            participantes: {
+              $uid: { '.validate': ou('data.exists()', '$uid === auth.uid', dono, marcavel('$uid')) },
+            },
+            // obra: responsável nomeado obrigatório (e nunca alguém do topo escolhido por outra pessoa)
+            responsavel: { '.validate': e('newData.isString()', ou('newData.val() === data.val()', 'newData.val() === auth.uid', dono, marcavel('newData.val()'))) },
             $outro: { '.validate': true },
           },
         },

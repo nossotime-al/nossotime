@@ -27,6 +27,14 @@ export const nomeTipo = (t: Tipo) => {
 }
 export const ehNucleo = (t?: Tipo) => t === 'secretario' || t === 'gabinete' || t === 'assessoria' || ehGabinetePrefeito(t)
 /** Chefe que vê tudo do próprio órgão: Secretário, Prefeito e Vice. */
+/** Topo da estrutura: Prefeito/Governador, Vices e o Gabinete deles (também o perfil antigo com a marca "prefeito"). */
+export const ehTopo = (m: Pick<Membro, 'tipo'> & { prefeito?: boolean }) => ehGabinetePrefeito(m.tipo) || Boolean(m.prefeito)
+/**
+ * B2-09/B2-10 (dono, 06/12): ninguém marca nem escolhe como responsável o Prefeito/Governador, os Vices e os Gabinetes
+ * deles (eles mandam para todos). O Secretário não tem @ para quem está abaixo dele nem para colegas: só o topo o alcança.
+ */
+export const podeMarcar = (eu: Pick<Membro, 'tipo'> & { prefeito?: boolean }, alvo: Pick<Membro, 'tipo'> & { prefeito?: boolean }) =>
+  !ehTopo(alvo) && (alvo.tipo !== 'secretario' || ehTopo(eu))
 export const ehChefe = (t?: Tipo) => t === 'secretario' || t === 'prefeito' || t === 'vice_prefeito'
 
 export type Membro = {

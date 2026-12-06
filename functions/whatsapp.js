@@ -187,7 +187,10 @@ async function perguntar(fone, c) {
     case 'quem': {
       const n = d.formato === 'obra' ? 3 : 2
       const ja = (d.destinos || []).length
-      const membros = Object.entries(c.membros || {}).filter(([id, m]) => m && m.ativo && id !== c.uid && !(d.destinos || []).includes(id))
+      // B2-09/B2-10: ninguém marca o topo (Prefeito/Governador, Vices, Gabinete deles); Secretário só é marcado pelo topo
+      const topo = (m) => ['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(m.tipo) || m.prefeito === true
+      const euM = (c.membros || {})[c.uid] || {}
+      const membros = Object.entries(c.membros || {}).filter(([id, m]) => m && m.ativo && id !== c.uid && !(d.destinos || []).includes(id) && !topo(m) && (m.tipo !== 'secretario' || topo(euM)))
         .sort((a, b) => (CHEFES.includes(b[1].tipo) - CHEFES.includes(a[1].tipo)) || String(a[1].nome).localeCompare(String(b[1].nome), 'pt-BR')).slice(0, ja || !c.areaOrg ? 9 : 8)
       const linhas = membros.map(([id, m]) => [`p:${id}`, m.nome, m.setor_nome || ({ secretario: 'Secretário(a)', gabinete: 'Gabinete', assessoria: 'Assessoria', gabinete_prefeito: 'Gabinete', vice_prefeito: 'Vice' })[m.tipo] || ''])
       if (!ja && c.areaOrg) linhas.unshift([`s:${c.areaOrg.id}`, corta(c.areaOrg.nome, 24), 'vai como pedido para a secretaria da área'])

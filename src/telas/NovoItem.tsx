@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { criarItem, enviarParaSecretaria } from '../lib/dados'
 import { ORG } from '../lib/firebase'
-import { assinatura, doCampo, ehNucleo, NIVEIS, paraCampo, type Formato, type Membro, type Nivel } from '../lib/modelo'
+import { assinatura, doCampo, ehNucleo, NIVEIS, paraCampo, podeMarcar, type Formato, type Membro, type Nivel } from '../lib/modelo'
 import { EscolherArquivos, EscolherPessoas, Titulo, useAcao } from '../ui'
 import { NovoAberto } from './Abertos'
 
@@ -32,7 +32,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
   const outraSec = sec !== ORG
   const minhaSec = secretarias.find((s) => s.org === ORG)?.nome ?? 'Minha secretaria'
   const { ocupado, executar, Mensagens } = useAcao()
-  const possiveis = membros.filter((m) => m.ativo && m.id !== eu.id && (nucleo || m.tipo === 'setor'))
+  const possiveis = membros.filter((m) => m.ativo && m.id !== eu.id && (nucleo || m.tipo === 'setor') && podeMarcar(eu, m))
   const escolhidos = possiveis.filter((m) => destinos.includes(m.id))
   const opcoesResp = [eu, ...escolhidos]
 

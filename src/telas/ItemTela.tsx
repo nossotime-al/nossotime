@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import {
   aceitarApoio, adicionarApoio, iniciarItem, recusarApoio, cancelarItem, cobrar, editarItem, monitorar, repassarItem, comentar, concluirParte, enviarVarios, excluirItem, fecharItem, informarProgresso, reabrirItem, rejeitarItem, validarProgresso, avancar, registrarEntrega,
 } from '../lib/dados'
-import { andamento, assinatura, atrasado, ehNucleo, ehResponsavel, nomesResponsaveis, semPct, temResponsavel, falta, fechado, NIVEIS, rotuloItem, percentual, quando, type Item, type Membro, type Nivel, type Registro } from '../lib/modelo'
+import { andamento, assinatura, podeMarcar, atrasado, ehNucleo, ehResponsavel, nomesResponsaveis, semPct, temResponsavel, falta, fechado, NIVEIS, rotuloItem, percentual, quando, type Item, type Membro, type Nivel, type Registro } from '../lib/modelo'
 import { Anexos, Avatar, Barra, EscolherArquivos, EscolherPessoas, useAcao } from '../ui'
 import { BotaoRelatorio, relatorioItem } from './Relatorio'
 import { CarimboCiencia } from './Ciencia'
@@ -41,7 +41,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
   const pendentes = regs.filter((r) => r.tipo === 'progresso' && r.pendente)
   const fotos = regs.flatMap((r) => r.anexos ?? []).filter((a) => a.tipo.startsWith('image/'))
   const meuNucleo = ehNucleo(eu.tipo)
-  const paraApoio = membros.filter((m) => m.ativo && !i.participantes?.[m.id] && m.id !== i.criador && (meuNucleo || m.tipo === 'setor'))
+  const paraApoio = membros.filter((m) => m.ativo && !i.participantes?.[m.id] && m.id !== i.criador && (meuNucleo || m.tipo === 'setor') && podeMarcar(eu, m))
   const fechar = () => { setPainel(''); setTexto(''); setArquivos([]); setNovos([]); setMais(false) }
   const abrir = (x: Painel) => {
     fechar(); setPainel(x); setPct(x === 'avanco' ? 10 : Math.min(100, (i.progresso ?? 0) + 10))
@@ -51,7 +51,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
   // Cancelar / Editar: quem criou, o Chefe Maior e o ADM. Repassar: também quem está executando.
   const podeGerir = souCriador || veTudo || adm
   const podeRepassar = podeGerir || souPart
-  const paraRepasse = membros.filter((m) => m.ativo && !i.participantes?.[m.id] && (meuNucleo || m.tipo === 'setor'))
+  const paraRepasse = membros.filter((m) => m.ativo && !i.participantes?.[m.id] && (meuNucleo || m.tipo === 'setor') && podeMarcar(eu, m))
   const monitorando = Boolean(i.monitores?.[eu.id])
 
   return (
