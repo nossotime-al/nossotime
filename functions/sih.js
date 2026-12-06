@@ -69,7 +69,7 @@ const campo = (campos, nome) => campos[Object.keys(campos).find((k) => sem(decod
 function lerTabela(html) {
   const pre = (html.match(/<pre[^>]*>([\s\S]*?)<\/pre>/i) || [])[1]
   if (!pre) {
-    const aviso = (html.replace(/<[^>]+>/g, ' ').match(/(nenhum registro[^.]*|erro[^.]*|não[^.]*selecionad[^.]*)/i) || [])[1]
+    const aviso = (html.replace(/<[^>]*>/g, ' ').replace(/[<>]/g, ' ').match(/(nenhum registro[^.]*|erro[^.]*|não[^.]*selecionad[^.]*)/i) || [])[1]
     throw new Error(aviso ? `TABNET: ${aviso.trim()}` : 'TABNET não devolveu a tabela')
   }
   const linhas = pre.replace(/<[^>]*>/g, '').replace(/[<>]/g, '').split(/\r?\n/).map((l) => l.trim()).filter((l) => l.includes(';'))
