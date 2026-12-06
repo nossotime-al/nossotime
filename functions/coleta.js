@@ -487,7 +487,7 @@ const FONTES = [
 ]
 
 /* ------------------------------------------------------------------ rodada */
-async function coletarInstituicao(inst, grupo, agora) {
+async function coletarInstituicao(inst, grupo, agora, soFonte) {
   const base = `instituicoes_extensoes/${inst}/indicadores`
   const resumo = { inst, ok: [], falhou: [] }
   let lugar
@@ -499,8 +499,9 @@ async function coletarInstituicao(inst, grupo, agora) {
   }
   await db().ref(`${base}/lugar`).set({ ...lugar, tentativa_em: agora, achado_em: agora })
   for (const f of FONTES) {
+    if (soFonte && f.id !== soFonte) continue
     // fonte que muda pouco (ex.: INEP, uma vez por ano): só roda de novo depois de intervaloDias
-    if (f.intervaloDias) {
+    if (f.intervaloDias && !soFonte) {
       const ja = (await db().ref(`${base}/${f.id}`).get()).val()
       if (ja && ja.coletado_em && !ja.erro && agora - ja.coletado_em < f.intervaloDias * 864e5) { resumo.ok.push(`${f.id} (ainda vale)`); continue }
     }
@@ -537,6 +538,13 @@ async function rodada(soInst) {
   return saida
 }
 
+/** "Atualizar agora" (botão do WhatsApp, Modelo B): roda só uma fonte de uma instituição, na hora. */
+async function coletarFonteAgora(inst, fonteId) {
+  const clientes = Object.values((await db().ref('timeadm/clientes').get()).val() || {}).filter((c) => c && c.id && c.status !== 'suspenso' && instituicaoDe(c) === inst)
+  if (!clientes.length) return { inst, ok: [], falhou: ['cliente não achado'] }
+  return coletarInstituicao(inst, clientes, Date.now(), fonteId)
+}
+
 functions.http('coletaDados', async (req, res) => {
   try {
     const r = await rodada(req.query && req.query.inst ? String(req.query.inst) : '')
@@ -544,4 +552,4 @@ functions.http('coletaDados', async (req, res) => {
   } catch (x) { console.error(x); res.status(500).send(String(x.message || x)) }
 })
 
-module.exports = { separarImpostos, nomeDoLugar, ufDoTexto, instituicaoDe, acharLugar, FONTES, rodada, valor, destinoBate, titulo }
+module.exports = { coletarFonteAgora, separarImpostos, nomeDoLugar, ufDoTexto, instituicaoDe, acharLugar, FONTES, rodada, valor, destinoBate, titulo }

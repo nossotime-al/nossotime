@@ -30,3 +30,9 @@ Ligar SEM Cloud Shell (caminho do dono): GitHub Actions "Coleta de dados públic
 com o segredo FIREBASE_CONTA = chave JSON da conta de serviço (Firebase > Configurações do projeto > Contas de serviço >
 Gerar nova chave privada). Com Cloud Shell, a alternativa é `bash functions/publicar-coleta.sh`.
 Fonte 2: emendas parlamentares enviadas para a cidade (ou o estado), por área. Portal da Transparência; precisa do segredo PORTAL_TRANSPARENCIA_CHAVE (nunca no código).
+
+## WhatsApp dos chefes (Modelo B, escolhido em 06/12/2026) — desligado até a finalização
+- `alertas.js` manda cada alerta pelo modelo `recurso_recebido` (dinheiro) ou `alerta_dados` (frase pronta), com 3 botões: "Sim, incluir", "Atualizar agora", "Só ciente".
+- `whatsapp.js` (função `whatsappWebhook`) recebe os toques: cria Comando, Monitoramento ou Monitoramento de obras no órgão do chefe fazendo as perguntas do formulário do app (ou manda pedido para a secretaria da área), roda a coleta da fonte na hora ("Atualizar agora") ou marca ciente.
+- Só responde a números que já receberam alerta e a membros ativos; confere a assinatura da Meta (WHATSAPP_APP_SECRET).
+- Publicar: `publicar-whatsapp.sh` (precisa de WHATSAPP_TOKEN, WHATSAPP_NUMERO_ID, WHATSAPP_APP_SECRET, WHATSAPP_VERIFICA).

@@ -115,6 +115,7 @@ require('./vigias')
 require('./semanal')
 require('./passe')
 require('./coleta')
+require('./whatsapp') // Modelo B do WhatsApp dos chefes (desligado até WHATSAPP_LIGADO=1)
 
 /* ------------------------------------------------------------------ Avisos fixados (pedido do dono 30/11)
  * Quando o Gabinete do Prefeito/Governador, o Secretário (secretaria única) ou o Time ADM grava um aviso em

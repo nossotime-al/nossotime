@@ -9,7 +9,8 @@
  * WhatsApp fica DESLIGADO até a finalização. Para ligar (segredos do GitHub Actions):
  *   WHATSAPP_LIGADO=1, WHATSAPP_TOKEN, WHATSAPP_NUMERO_ID e, se quiser outro nome, WHATSAPP_MODELO (padrão recurso_recebido).
  * Modelos de mensagem aprovados na Meta: recurso_recebido (5 campos: valor, tipo, origem, área, data) e
- * alerta_saude (3 campos: título, texto, data; B1-09). Nomes trocáveis por WHATSAPP_MODELO e WHATSAPP_MODELO_SAUDE.
+ * alerta_dados (3 campos: título, texto, data; todos os alertas com frase). Os dois com 3 botões de resposta rápida
+ * (Sim, incluir / Atualizar agora / Só ciente). Nomes trocáveis por WHATSAPP_MODELO e WHATSAPP_MODELO_ALERTA.
  * O número usado é o celular do cadastro da pessoa (o mesmo do código por SMS das 2 etapas).
  */
 const admin = require('firebase-admin')
@@ -181,20 +182,24 @@ async function push(uids, titulo, texto) {
   }
 }
 
-/** WhatsApp Business Cloud API (Meta). Desligado até WHATSAPP_LIGADO=1. Usa o celular do cadastro (2 etapas). */
-async function whatsapp(uids, modelo, campos) {
+/** WhatsApp Business Cloud API (Meta). Desligado até WHATSAPP_LIGADO=1. Usa o celular do cadastro (2 etapas).
+ * Modelo B (dono, 06/12): cada modelo vai com 3 botões de resposta rápida: "Sim, incluir", "Atualizar agora", "Só ciente".
+ * As respostas chegam no webhook (functions/whatsapp.js). */
+async function whatsapp(uids, modelo, campos, inst, no, alertaId) {
   const { WHATSAPP_LIGADO, WHATSAPP_TOKEN, WHATSAPP_NUMERO_ID } = process.env
   if (WHATSAPP_LIGADO !== '1' || !WHATSAPP_TOKEN || !WHATSAPP_NUMERO_ID) return 0
+  const { botoesDoAlerta } = require('./whatsapp')
   let enviados = 0
   for (const uid of uids) {
     const u = await admin.auth().getUser(uid).catch(() => null)
     const fone = (((u && u.multiFactor && u.multiFactor.enrolledFactors) || []).find((f) => f.phoneNumber) || {}).phoneNumber || (u && u.phoneNumber)
     if (!fone) continue
+    const botoes = inst ? await botoesDoAlerta(uid, fone, inst, no, alertaId) : []
     const r = await fetch(`https://graph.facebook.com/v21.0/${WHATSAPP_NUMERO_ID}/messages`, {
       method: 'POST', headers: { Authorization: `Bearer ${WHATSAPP_TOKEN}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         messaging_product: 'whatsapp', to: fone.replace(/\D/g, ''), type: 'template',
-        template: { name: modelo, language: { code: 'pt_BR' }, components: [{ type: 'body', parameters: campos.map((text) => ({ type: 'text', text: String(text) })) }] },
+        template: { name: modelo, language: { code: 'pt_BR' }, components: [{ type: 'body', parameters: campos.map((text) => ({ type: 'text', text: String(text) })) }, ...botoes] },
       }),
     }).catch(() => null)
     if (r && r.ok) enviados++
@@ -212,7 +217,8 @@ async function gerarAlertas(inst, fonteId, antigo, novo) {
   let novos = 0
   for (const a of lista) {
     const id = a.ref.replace(/[.#$/[\]\s]+/g, '_').slice(0, 120)
-    const no = db().ref(`instituicoes_extensoes/${inst}/${saude ? 'alertas_saude' : 'alertas_recursos'}/${id}`)
+    const noNome = saude ? 'alertas_saude' : 'alertas_recursos'
+    const no = db().ref(`instituicoes_extensoes/${inst}/${noNome}/${id}`)
     if ((await no.get()).exists()) continue // já avisado
     const alerta = { ...a, fonte: fonteId, data: hoje(), criado_em: Date.now() }
     await no.set(alerta)
@@ -223,11 +229,11 @@ async function gerarAlertas(inst, fonteId, antigo, novo) {
     // A mensagem já sai completa para o chefe repassar à equipe técnica.
     if (a.texto) {
       await push(uids, `${saude ? 'Alerta de saúde' : 'Alerta'}: ${a.titulo}`, a.texto)
-      await whatsapp(uids, process.env.WHATSAPP_MODELO_SAUDE || 'alerta_saude', [a.titulo, `${a.texto} · ${a.origem || ''}`, alerta.data])
+      await whatsapp(uids, process.env.WHATSAPP_MODELO_ALERTA || process.env.WHATSAPP_MODELO_SAUDE || 'alerta_dados', [a.titulo, `${a.texto} · ${a.origem || ''}`, alerta.data], inst, noNome, id)
     } else {
       const rotulo = a.tipo === 'receita' ? 'Receita nova' : a.tipo === 'emenda' ? 'Emenda paga' : 'Recurso recebido'
       await push(uids, `${rotulo}: ${reais(a.valor)}`, `${a.titulo} · ${a.origem || ''} · ${a.area_nome || ''}`)
-      await whatsapp(uids, process.env.WHATSAPP_MODELO || 'recurso_recebido', [reais(a.valor), a.titulo, a.origem || '-', a.area_nome || '-', alerta.data])
+      await whatsapp(uids, process.env.WHATSAPP_MODELO || 'recurso_recebido', [reais(a.valor), a.titulo, a.origem || '-', a.area_nome || '-', alerta.data], inst, noNome, id)
     }
   }
   return novos
