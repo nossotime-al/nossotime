@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { traduzirErro } from './lib/firebase'
-import { semPct, andamento, assinatura, atrasado, falta, rotuloItem, percentual, type Anexo, type Item, type Membro } from './lib/modelo'
+import { semPct, andamento, atrasado, nomeTipo, falta, rotuloItem, percentual, type Anexo, type Item, type Membro } from './lib/modelo'
 
 export function useAcao() {
   const [erro, setErro] = useState('')
@@ -73,20 +73,23 @@ export function EscolherArquivos({ arquivos, mudar, rotulo = 'Anexar foto ou PDF
 export function EscolherPessoas({ membros, escolhidos, mudar, online }: { membros: Membro[]; escolhidos: string[]; mudar: (ids: string[]) => void; online?: Set<string> }) {
   const [busca, setBusca] = useState('')
   const b = busca.trim().toLowerCase()
-  const vis = membros.filter((m) => !b || m.nome.toLowerCase().includes(b) || (m.setor_nome ?? '').toLowerCase().includes(b))
+  const sem = (t: string) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
+  const vis = membros.filter((m) => !b || [m.nome, m.setor_nome ?? '', m.usuario ? '@' + m.usuario : ''].some((t) => sem(t).includes(sem(b))))
   const grupos = new Map<string, Membro[]>()
   for (const m of vis) { const g = m.tipo === 'setor' ? m.setor_nome || 'Setor' : 'Núcleo (Secretário, Gabinete, Assessoria)'; grupos.set(g, [...(grupos.get(g) ?? []), m]) }
   const alterna = (id: string) => mudar(escolhidos.includes(id) ? escolhidos.filter((x) => x !== id) : [...escolhidos, id])
   return (
     <div className="pessoas">
-      <input className="busca" placeholder="Buscar pessoa ou setor" value={busca} onChange={(e) => setBusca(e.target.value)} />
+      <input className="busca" placeholder="Buscar nome, @usuário ou setor" value={busca} onChange={(e) => setBusca(e.target.value)} />
       {[...grupos].sort(([a], [b2]) => a.localeCompare(b2, 'pt-BR')).map(([g, ms]) => (
         <fieldset key={g}><legend>{g}
           <button type="button" className="mini" onClick={() => { const ids = ms.map((m) => m.id); const todos = ids.every((i) => escolhidos.includes(i)); mudar(todos ? escolhidos.filter((x) => !ids.includes(x)) : [...new Set([...escolhidos, ...ids])]) }}>todos</button></legend>
           {ms.map((m) => (
             <label key={m.id} className={'pessoa' + (escolhidos.includes(m.id) ? ' sel' : '')}>
               <input type="checkbox" checked={escolhidos.includes(m.id)} onChange={() => alterna(m.id)} />
-              <Avatar nome={m.nome} on={online?.has(m.id)} /><span>{assinatura(m)}</span>
+              <Avatar nome={m.nome} on={online?.has(m.id)} />
+              {/* dono (06/12): nome e sobrenome, não só o primeiro nome; embaixo o cargo/setor e o @usuário */}
+              <span className="pessoa-nome"><b>{m.nome}</b><small>{m.tipo === 'setor' ? m.setor_nome || 'Servidor(a)' : nomeTipo(m.tipo)}{m.usuario ? ` · @${m.usuario}` : ''}</small></span>
             </label>
           ))}
         </fieldset>

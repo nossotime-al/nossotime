@@ -39,6 +39,8 @@ export const ehChefe = (t?: Tipo) => t === 'secretario' || t === 'prefeito' || t
 
 export type Membro = {
   id: string; nome: string; tipo: Tipo; setor_id?: string; setor_nome?: string
+  /** B2-20: nome de usuário para o @ (sem o @). */
+  usuario?: string
   adm?: boolean; dono?: boolean; ativo: boolean; criado_em?: number; convite?: string
   /** Acesso à TV da antessala (dado pelo ADM). */
   tv_antessala?: boolean

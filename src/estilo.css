@@ -132,6 +132,7 @@ input[type=range] { width:100% }
 .pessoas legend .mini { min-height:24px; padding:2px 8px; font-size:11px }
 .pessoa { display:flex; align-items:center; gap:8px; padding:6px; border-radius:8px; font-weight:500; font-size:14px; cursor:pointer }
 .pessoa.sel { background:var(--chip) }
+.pessoa-nome { display:flex; flex-direction:column; min-width:0 } .pessoa-nome b { font-weight:600; overflow-wrap:anywhere } .pessoa-nome small { color:var(--suave); font-size:12px; font-weight:500 }
 .pessoa-linha, .pessoa-adm { display:flex; align-items:center; gap:10px; padding:8px 0; border-bottom:1px solid var(--linha); flex-wrap:wrap }
 .pessoa-linha > span:not(.avatar), .pessoa-adm > div:first-child { flex:1; min-width:0 } .pessoa-linha small, .pessoa-adm small { display:block; color:var(--suave); font-size:12px }
 .pessoa-adm { display:block } .pessoa-adm select { width:auto; min-width:120px; padding:6px 8px; font-size:14px }
