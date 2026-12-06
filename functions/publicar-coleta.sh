@@ -15,6 +15,10 @@ gcloud scheduler jobs delete coleta-dados --location=us-central1 --quiet 2>/dev/
 gcloud scheduler jobs create http coleta-dados --location=us-central1 \
   --schedule="0 6 * * *" --time-zone="America/Maceio" --uri="$URL" --http-method=POST \
   --oidc-service-account-email="$SA" --oidc-token-audience="$URL"
+# botão "Atualizar agora" da tela Dados públicos (B1-13): aberto, mas confere o login e o acesso de quem pede
+gcloud functions deploy atualizarDados --gen2 --region=us-central1 --runtime=nodejs22 \
+  --source=. --entry-point=atualizarDados --memory=512Mi --max-instances=2 --timeout=540s \
+  --trigger-http --allow-unauthenticated --quiet
 # primeira coleta agora, sem esperar o dia seguinte
 gcloud scheduler jobs run coleta-dados --location=us-central1
 echo "PRONTO: coleta de dados públicos todo dia às 6h (primeira rodada já disparada)."
