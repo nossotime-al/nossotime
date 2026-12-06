@@ -505,6 +505,14 @@ const FONTES = [
     coletar: (lugar) => require('./sim').coletarSim(lugar),
   },
   {
+    // B1-17: rastreamento de câncer (SISCAN): mamografias e citologias do colo das moradoras, por mês (functions/siscan.js).
+    // Últimos 3 meses 20% abaixo do mesmo período do ano anterior: alerta de saúde nos 3 canais. Sistema com senha não se usa.
+    id: 'siscan',
+    nome: 'Rastreamento de câncer (SISCAN)',
+    intervaloDias: 7,
+    coletar: (lugar, { antigo }) => require('./siscan').coletarSiscan(lugar, { antigo }),
+  },
+  {
     // B1-12: CadÚnico e Bolsa Família (MDS), uma vez por semana. Governo soma as cidades do estado.
     // Extrema pobreza subiu ou caiu 5% ou mais: alerta para Assistência Social e chefes, nos 3 canais (functions/alertas.js).
     id: 'cadunico',
@@ -583,7 +591,7 @@ async function coletarFonteAgora(inst, fonteId) {
  * os sites do governo. */
 const ORIGENS = ['https://nossotime.site', 'https://www.nossotime.site']
 const QUADROS = { ibge: ['alfabetizacao', 'ibge_perfil'], emendas: ['emendas'], siconfi: ['siconfi'], repasses: ['repasses_estado'],
-  educacao: ['educacao_inep'], datasus: ['sinan', 'sih', 'sia', 'sim', 'sinasc', 'cnes', 'leitos', 'pni'], assistencia: ['cadunico'] }
+  educacao: ['educacao_inep'], datasus: ['sinan', 'sih', 'sia', 'sim', 'sinasc', 'siscan', 'cnes', 'leitos', 'pni'], assistencia: ['cadunico'] }
 functions.http('atualizarDados', async (req, res) => {
   const o = req.get('Origin') || ''
   if (ORIGENS.includes(o) || /^http:\/\/localhost:\d+$/.test(o)) res.set('Access-Control-Allow-Origin', o)

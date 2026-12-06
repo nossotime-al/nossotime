@@ -216,6 +216,21 @@ SAUDE.sinasc = (antigo, novo) => {
   }))
 }
 
+// B1-17: mamografias ou citologias do colo (SISCAN): últimos 3 meses 20% abaixo do mesmo período do ano anterior, e a volta.
+SAUDE.siscan = (antigo, novo) => {
+  const out = []
+  const n = (v) => Number(v || 0).toLocaleString('pt-BR')
+  for (const e of Object.values((novo && novo.exames) || {})) {
+    if (!e || e.sem_serie || e.desatualizado || !e.mes) continue
+    const antes = antigo && antigo.exames && antigo.exames[e.id]
+    const base = { origem: `SISCAN · 3 meses até ${e.mes_rotulo}`, area: 'saude', area_nome: 'Saúde', valor: e.tres_meses, media: e.tres_meses_ano_passado,
+      texto: `${n(e.tres_meses)} nos últimos 3 meses (eram ${n(e.tres_meses_ano_passado)} nos mesmos meses do ano anterior)` }
+    if (e.caiu) out.push({ ...base, tipo: 'doenca', titulo: `${e.nome} caíram abaixo da média`, ref: `siscan-${e.id}-${e.mes}` })
+    else if (antes && antes.caiu) out.push({ ...base, tipo: 'normalizou', titulo: `${e.nome} voltaram para a média`, ref: `siscan-ok-${e.id}-${e.mes}` })
+  }
+  return out
+}
+
 /* ------------------------------------------------------------------ quem recebe */
 async function destinatarios(inst, area) {
   const orgaos = (await db().ref(`instituicoes/${inst}/orgaos`).get()).val() || {}

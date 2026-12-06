@@ -92,6 +92,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg }: { fonte: string; ir: (h:
   const sa = useNo<SiaDados>(`${base}/sia`)
   const so = useNo<SimDados>(`${base}/sim`)
   const nv = useNo<SinascDados>(`${base}/sinasc`)
+  const sc2 = useNo<SiscanDados>(`${base}/siscan`)
   const [atualizando, setAtualizando] = useState('')
   const [cheia, setCheia] = useState(false)
   const atual = FONTES.some((f) => f.id === fonte && !('breve' in f) && vePara(f, area)) ? fonte : 'ibge'
@@ -158,7 +159,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg }: { fonte: string; ir: (h:
       </div>
       {atual === 'ibge' && <><PainelPerfil pf={pf} lugar={lugar} /><PainelIbge lugar={lugar} alfa={alfa} /></>}
       {atual === 'educacao' && <PainelEducacao ed={ed} />}
-      {atual === 'datasus' && <PainelDatasus cn={cn} lt={lt} sn={sn} pn={pn} sh={sh} sa={sa} so={so} nv={nv} estado={lugar?.tipo === 'estado'} />}
+      {atual === 'datasus' && <PainelDatasus cn={cn} lt={lt} sn={sn} pn={pn} sh={sh} sa={sa} so={so} nv={nv} sc2={sc2} estado={lugar?.tipo === 'estado'} />}
       {atual === 'assistencia' && <PainelAssistencia cu={cu} estado={lugar?.tipo === 'estado'} />}
       {atual === 'repasses' && <PainelRepasses rp={rp} area={area} local={lugar?.nome || nomeOrg} />}
       {atual === 'siconfi' && <PainelSiconfi sc={sc} area={area} />}
@@ -526,7 +527,7 @@ function Vacinacao({ pn, estado }: { pn: PniDados | null; estado?: boolean }) {
     </section>
   )
 }
-function PainelDatasus({ cn, lt, sn, pn, sh, sa, so, nv, estado }: { cn: CnesDados | null | undefined; lt: LeitosDados | null | undefined; sn: SinanDados | null | undefined; pn: PniDados | null | undefined; sh?: SihDados | null; sa?: SiaDados | null; so?: SimDados | null; nv?: SinascDados | null; estado?: boolean }) {
+function PainelDatasus({ cn, lt, sn, pn, sh, sa, so, nv, sc2, estado }: { cn: CnesDados | null | undefined; lt: LeitosDados | null | undefined; sn: SinanDados | null | undefined; pn: PniDados | null | undefined; sh?: SihDados | null; sa?: SiaDados | null; so?: SimDados | null; nv?: SinascDados | null; sc2?: SiscanDados | null; estado?: boolean }) {
   const [busca, setBusca] = useState('')
   const [tipo, setTipo] = useState('')
   const [verHosp, setVerHosp] = useState(false)
@@ -543,6 +544,7 @@ function PainelDatasus({ cn, lt, sn, pn, sh, sa, so, nv, estado }: { cn: CnesDad
       {sa !== undefined && <Ambulatorial sa={sa} estado={estado} />}
       {so !== undefined && <Mortalidade so={so} estado={estado} />}
       {nv !== undefined && <Nascimentos nv={nv} estado={estado} />}
+      {sc2 !== undefined && <Rastreamento sc={sc2} estado={estado} />}
       <Vacinacao pn={pn} estado={estado} />
       <section className="bloco dp-card dp-pagina">
         <p className="dp-sec">SAÚDE · CNES{cn?.rede ? ` · REDE ${cn.rede.toUpperCase()}` : ''}</p>
@@ -841,6 +843,48 @@ function Nascimentos({ nv, estado }: { nv: SinascDados | null; estado?: boolean 
         <p className="dica">Os nascidos vivos também são a base da cobertura de vacina do bloco de Vacinação, como o Ministério faz.</p>
         <Data em={nv?.coletado_em} fonte={nv?.fonte} />
       </>}
+    </section>
+  )
+}
+
+/* ------------------------------------------------------------------ B1-17 Rastreamento de câncer (SISCAN, robô do TABNET) */
+type ExameSiscan = { id: string; nome: string; link: string; mes?: string; mes_rotulo?: string; ultimo?: number; mesmo_mes_ano_passado?: number | null; ultimos12?: number; anteriores12?: number | null; tres_meses?: number; tres_meses_ano_passado?: number | null; caiu?: boolean; serie?: { mes: string; n: number }[]; sem_serie?: boolean; desatualizado?: boolean }
+type SiscanDados = { exames?: Record<string, ExameSiscan>; caiu?: string[]; aviso?: string; coletado_em?: number; fonte?: string }
+const SISCAN_LINKS = [
+  { id: 'mamografia', nome: 'Mamografias', link: 'http://tabnet.datasus.gov.br/cgi/dhdat.exe?siscan/mamografia_pacbr.def' },
+  { id: 'citologia', nome: 'Citologias do colo do útero', link: 'http://tabnet.datasus.gov.br/cgi/dhdat.exe?siscan/cito_colo_pacbr.def' },
+]
+function Rastreamento({ sc, estado }: { sc: SiscanDados | null; estado?: boolean }) {
+  const n = (v?: number | null) => (v ?? 0).toLocaleString('pt-BR')
+  const exames = SISCAN_LINKS.map((l) => sc?.exames?.[l.id] ?? { ...l, sem_serie: true })
+  return (
+    <section className="bloco dp-card dp-pagina">
+      <p className="dp-sec">SAÚDE · SISCAN · RASTREAMENTO DE CÂNCER</p>
+      <div className="dp-tit"><b>Mamografias e exames do colo do útero</b><small>exames das moradoras {estado ? 'do estado' : 'da cidade'}, uma vez por semana</small></div>
+      {sc?.aviso && <p className="dp-aviso">{sc.aviso}</p>}
+      {exames.map((e) => {
+        if (e.sem_serie || !e.serie?.length) return (
+          <a key={e.id} className="dp-item dp-link" href={e.link} target="_blank" rel="noreferrer"><span><b>{e.nome}</b><small>{sc ? 'a tela do TABNET não devolveu dados · abrir a consulta oficial' : 'aparece depois da primeira coleta · abrir a consulta oficial'}</small></span><span className="dp-v"><Icone n="seta" t={16} /></span></a>
+        )
+        const d = e.ultimos12 && e.anteriores12 ? ((e.ultimos12 - e.anteriores12) / e.anteriores12) * 100 : null
+        const serie = e.serie.slice(-12)
+        const max = Math.max(1, ...serie.map((x) => x.n))
+        return (
+          <div key={e.id} className={'dp-doenca' + (e.caiu ? ' acima' : '')}>
+            <div className="dp-doenca-t"><b>{e.nome}</b>{e.caiu ? <em>abaixo da média</em> : <span>{e.desatualizado ? 'último número' : 'dentro da média'}</span>}</div>
+            <div className="dp-doenca-n">
+              <div><b>{n(e.ultimo)}</b><small>em {e.mes_rotulo}</small></div>
+              <div><b>{n(e.ultimos12)}</b><small>nos últimos 12 meses</small></div>
+              <div><b>{d == null ? '-' : `${d >= 0 ? '+' : ''}${pct(d)}%`}</b><small>que nos 12 meses antes</small></div>
+            </div>
+            <div className="dp-semanas dp-meses" aria-label={`${e.nome} mês a mês`}>
+              {serie.map((x, i) => <i key={x.mes} title={`${x.mes.slice(5)}/${x.mes.slice(0, 4)}: ${n(x.n)}`} className={i === serie.length - 1 ? 'deste' : ''} style={{ height: `${Math.max(3, (x.n / max) * 100)}%` }} />)}
+            </div>
+            <small className="dp-doenca-r">Últimos 3 meses: {n(e.tres_meses)} (eram {n(e.tres_meses_ano_passado)} um ano antes) · <a href={e.link} target="_blank" rel="noreferrer">consulta oficial</a></small>
+          </div>
+        )
+      })}
+      {sc && <Data em={sc.coletado_em} fonte={sc.fonte} />}
     </section>
   )
 }

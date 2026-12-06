@@ -95,7 +95,7 @@ function mesDe(t) {
 }
 
 /** Monta o corpo do pedido com os nomes e valores exatamente como estão no formulário. */
-function corpo(form, { linha, coluna, conteudos, arquivos, filtroMunicipio }) {
+function corpo(form, { linha, coluna, conteudos, arquivos, filtroMunicipio, filtros = {} }) {
   const c = form.campos
   const kLinha = campo(c, 'Linha'), kColuna = campo(c, 'Coluna'), kInc = campo(c, 'Incremento'), kArq = campo(c, 'Arquivos')
   if (!kLinha || !kInc || !kArq) throw new Error('O formulário do TABNET mudou (sem Linha, Conteúdo ou Períodos)')
@@ -107,7 +107,8 @@ function corpo(form, { linha, coluna, conteudos, arquivos, filtroMunicipio }) {
     if (!/^S/.test(k) || c[k].length < 2) continue
     const todas = c[k].find((o) => /TODAS_AS_CATEGORIAS/i.test(o.valor)) || c[k][0]
     const ehMun = sem(decod(k)).startsWith('smunicipio')
-    partes.push(`${k}=${ehMun && filtroMunicipio ? filtroMunicipio.valor : todas.valor}`)
+    const escolhido = filtros[k] || (ehMun && filtroMunicipio)
+    partes.push(`${k}=${escolhido ? escolhido.valor : todas.valor}`)
   }
   partes.push('formato=prn', 'mostre=Mostra')
   return partes.map((p) => p.replace(/ /g, '+')).join('&')
@@ -192,4 +193,4 @@ async function coletarSih(lugar) {
   }
 }
 
-module.exports = { coletarSih, lerFormulario, lerTabela, mesDe, corpo, opcao, campo, pegar, TABNET }
+module.exports = { coletarSih, lerFormulario, lerTabela, mesDe, corpo, opcao, campo, pegar, TABNET, decod, sem }
