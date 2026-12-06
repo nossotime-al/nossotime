@@ -346,18 +346,18 @@ export const comentar = async (item: Item, eu: Membro, texto: string, anexos?: A
  */
 export async function marcarPeloArroba(item: Item, eu: Membro, marcados: Membro[], texto: string, org?: string) {
   const agora = Date.now()
-  const mud: Record<string, unknown> = {}
+  const mud = new Map<string, unknown>()
   // ids seguros (CodeQL: nada de chave montada com texto livre)
   const idOk = (x: string) => /^[\w-]{1,128}$/.test(x)
   if (!idOk(item.id)) return
   const novos = marcados.filter((m) => idOk(m.id) && m.id !== eu.id && m.id !== item.criador && !Object.prototype.hasOwnProperty.call(item.participantes ?? {}, m.id))
   for (const m of novos) {
-    mud[caminhoDe(org, 'itens', item.id, 'participantes', m.id)] = { nome: m.nome, papel: 'destino', adicionado_por: eu.id, em: agora, via: 'arroba' }
-    mud[caminhoDe(org, 'caixa', m.id, item.id)] = agora
+    mud.set(caminhoDe(org, 'itens', item.id, 'participantes', m.id), { nome: m.nome, papel: 'destino', adicionado_por: eu.id, em: agora, via: 'arroba' })
+    mud.set(caminhoDe(org, 'caixa', m.id, item.id), agora)
   }
   if (novos.length) {
-    mud[caminhoDe(org, 'itens', item.id, 'registros', push(noDe(org, 'x')).key!)] = { uid: eu.id, nome: eu.nome, em: agora, tipo: 'apoio', texto: 'Marcou pelo @: ' + novos.map((m) => m.nome).join(', ') }
-    await update(ref(db), mud)
+    mud.set(caminhoDe(org, 'itens', item.id, 'registros', push(noDe(org, 'x')).key!), { uid: eu.id, nome: eu.nome, em: agora, tipo: 'apoio', texto: 'Marcou pelo @: ' + novos.map((m) => m.nome).join(', ') })
+    await update(ref(db), Object.fromEntries(mud))
   }
   for (const m of marcados) if (m.id !== eu.id) void avisar(m.id, `${eu.nome} marcou você: ${item.titulo}`, texto.slice(0, 200), item.id, item.nivel === 'urgente', undefined, org)
 }
