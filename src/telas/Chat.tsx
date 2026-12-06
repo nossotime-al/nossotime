@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { enviarAnexoChat, enviarMensagem, escutarConversas, escutarMensagens, escutarPessoasDe, marcarLida, type Conversa as ConversaT, type Msg, type SecretarioInst } from '../lib/dados'
 import { assinatura, chefeMaior, ehNucleo, nomeTipo, par, podeIniciarChat, quando, type Membro } from '../lib/modelo'
-import { Anexos, Avatar, Titulo, useAcao } from '../ui'
+import { Anexos, Avatar, FileiraSecretarios, Titulo, useAcao } from '../ui'
 import { BotaoRelatorio } from './Relatorio'
 import { Icone } from '../icones'
 
@@ -54,6 +54,7 @@ export function Chat({ eu, membros, online, com, ir, gabinete, secretarias = [] 
           secoes: [{ titulo: 'Conversas', colunas: ['Com quem', 'Última mensagem em', 'Lida'], linhas: l.map((c) => [c.nome, quando(c.em), c.lida ? 'Sim' : 'Não']) }] }
       }} /></Titulo>
       <section className="bloco"><h2>Nova conversa</h2>
+        {gabinete && <FileiraSecretarios pessoas={candidatos.filter((m) => m.tipo === 'secretario' && m.id !== eu.id && podeIniciarChat(eu, m))} tocar={(m) => ir('#chat/' + m.id)} online={new Set(candidatos.filter((m) => on(m.id)).map((m) => m.id))} />}
         <input className="busca" placeholder="Digite nome, sobrenome ou @usuário" value={busca} onChange={(e) => setBusca(e.target.value)} />
         {achados.length > 0 && <div className="pessoas-busca"><div className="pb-res">{achados.map((m) => (
           <button key={(m.org ?? '') + m.id} className="pb-li" onClick={() => ir('#chat/' + m.id)}>

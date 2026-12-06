@@ -973,3 +973,11 @@ body.painel-cheio { overflow:hidden }
 .ok-txt { color:#1b9e4b !important } .erro-txt { color:#d64545 !important }
 .lembrete-perfil { display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; border:1px solid #D9A637; background:rgba(217,166,55,.12); border-radius:14px; padding:10px 12px; margin:0 0 12px }
 .lembrete-perfil span { flex:1 1 180px; font-weight:600 } .lembrete-perfil button { width:auto; min-height:36px; padding:6px 14px }
+
+/* fileira curta dos secretários (chefe do topo): uma linha só, desliza para o lado */
+.fileira-sec { display:flex; align-items:flex-start; gap:6px; overflow-x:auto; scroll-snap-type:x proximity; padding:2px 2px 8px; margin:0 0 8px; scrollbar-width:thin; -webkit-overflow-scrolling:touch }
+.fs-it { flex:0 0 auto; width:76px; display:flex; flex-direction:column; align-items:center; gap:4px; background:none; border:0; padding:0; color:inherit; cursor:pointer; scroll-snap-align:start }
+.fs-it .avatar { width:44px; height:44px; font-size:15px; box-shadow:0 0 0 2px transparent; transition:box-shadow .15s }
+.fs-it.on .avatar { box-shadow:0 0 0 2px var(--acento) }
+.fs-it small { font-size:11px; line-height:1.2; color:var(--suave); max-width:76px; text-align:center; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow-wrap:anywhere; hyphens:auto }
+.fs-it.on small { color:var(--texto, inherit); font-weight:600 }

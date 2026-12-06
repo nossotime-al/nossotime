@@ -77,7 +77,26 @@ export function EscolherArquivos({ arquivos, mudar, rotulo = 'Anexar foto ou PDF
  */
 const semAcento = (t: string) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 const cargo = (m: Membro & { org_nome?: string }) => `${m.tipo === 'setor' ? m.setor_nome || 'Servidor(a)' : nomeTipo(m.tipo)}${m.org_nome ? ` · ${m.org_nome}` : ''}`
-export function EscolherPessoas({ membros, escolhidos, mudar, online }: { membros: Membro[]; escolhidos: string[]; mudar: (ids: string[]) => void; online?: Set<string> }) {
+/** Nome curto da secretaria para a fileira do chefe: "Secretaria Municipal de Saúde" vira "Saúde". */
+export const secCurta = (n: string) => n.replace(/^secretaria\s+(municipal\s+|de\s+estado\s+)?(de|da|do|das|dos)\s+/i, '').replace(/^secretaria\s+/i, '') || n
+
+/** Fileira curta dos secretários (chefe do topo): uma linha só, bolinhas com iniciais e a secretaria embaixo; desliza para o lado. */
+export function FileiraSecretarios({ pessoas, escolhidos = [], tocar, online }: { pessoas: (Membro & { org_nome?: string })[]; escolhidos?: string[]; tocar: (m: Membro) => void; online?: Set<string> }) {
+  if (!pessoas.length) return null
+  return (
+    <div className="fileira-sec" role="list" aria-label="Secretários">
+      {pessoas.map((m) => (
+        <button type="button" role="listitem" key={m.id} className={'fs-it' + (escolhidos.includes(m.id) ? ' on' : '')} title={`${m.nome} · ${m.org_nome ?? m.setor_nome ?? ''}`} onClick={() => tocar(m)}>
+          <Avatar nome={m.nome} on={online?.has(m.id)} />
+          <small>{secCurta(m.org_nome ?? m.setor_nome ?? m.nome)}</small>
+        </button>))}
+    </div>
+  )
+}
+
+export function EscolherPessoas({ membros, escolhidos, mudar, online, fixos }: { membros: Membro[]; escolhidos: string[]; mudar: (ids: string[]) => void; online?: Set<string>
+  /** secretários fixos numa fileira curta, para o chefe do topo achar rápido */
+  fixos?: Membro[] }) {
   const [busca, setBusca] = useState('')
   const b = semAcento(busca.trim().replace(/^@/, ''))
   const poucos = membros.length <= 6
@@ -88,6 +107,7 @@ export function EscolherPessoas({ membros, escolhidos, mudar, online }: { membro
   const sel = escolhidos.map((id) => membros.find((m) => m.id === id)).filter(Boolean) as Membro[]
   return (
     <div className="pessoas pessoas-busca">
+      {fixos && <FileiraSecretarios pessoas={fixos} escolhidos={escolhidos} tocar={(m) => alterna(m.id)} online={online} />}
       {sel.length > 0 && <div className="pb-sel">{sel.map((m) => (
         <span key={m.id} className="pb-chip"><Avatar nome={m.nome} on={online?.has(m.id)} /><span><b>{m.nome}</b><small>{cargo(m)}</small></span>
           <button type="button" aria-label={'Tirar ' + m.nome} onClick={() => alterna(m.id)}>×</button></span>))}</div>}
