@@ -3,8 +3,9 @@ import { AvisoVisualizei } from './AvisoVisualizei'
 import { useLigarMeuPainel } from './lib/meuPainel'
 import { useEffect, useMemo, useState } from 'react'
 import { onAuthStateChanged, type User } from 'firebase/auth'
-import { onValue, ref } from 'firebase/database'
-import { auth, db, INST, no, noInst, ORG, usarOrgao } from './lib/firebase'
+import { get, onValue, ref } from 'firebase/database'
+import { auth, db, INST, lerVisita, no, noInst, ORG, sairDaVisita, usarOrgao } from './lib/firebase'
+import { FaixaVisita } from './telas/Visita'
 import { ehDono, escolherOrgao, linkTimeOperacao, meusOrgaos, type OrgaoNT } from './lib/acesso'
 import { escutarAvisos, escutarConversas, escutarSecretarias, garantirGabinete, escutarSouGabinete, escutarItens, escutarMembros, escutarOnline, escutarReunioes, limparAvisosAntigos, marcarPresenca, type Aviso } from './lib/dados'
 import { alertar, ativos, suportado, ativarAlertas, vibrar } from './lib/alertas'
@@ -73,10 +74,25 @@ export default function App() {
     let vivo = true
     void meusOrgaos(user.uid).then((l) => {
       if (!vivo) return
-      escolherOrgao(l); setOrgaos(l)
+      const vis = lerVisita()
+      const emVisita = Boolean(vis && vis.inst === INST && vis.org === ORG && !l.some((o) => o.inst === INST && o.org === ORG))
+      if (!emVisita) escolherOrgao(l)
+      setOrgaos(l)
+      // B2-16: chefe do topo visitando uma secretaria entra com o perfil do Gabinete (Prefeito/Governador, Vice, Gabinete deles)
+      const comoTopo = async (): Promise<Membro | null> => {
+        if (!emVisita || !vis) return null
+        const s = await get(ref(db, `instituicoes/${INST}/orgaos/${vis.volta}/membros/${user.uid}`)).catch(() => null)
+        const m = s?.val() as Membro | null
+        return m?.ativo && ehGabinetePrefeito(m.tipo) ? { ...m, id: user.uid, visita: vis.volta } : null
+      }
       // o dono (Time ADM) entra em qualquer cliente como ADM, mesmo sem ser membro (não aparece na equipe)
       const comoDono = (): Membro | null => (ehDono() && user.emailVerified ? { id: user.uid, nome: user.displayName || 'Time ADM', tipo: 'secretario', setor_id: 'gabinete', setor_nome: 'Gabinete', ativo: true, adm: true, visitante: true, dono: true } : null)
-      fim = onValue(no('membros', user.uid), (s) => setEu(s.exists() ? { ...(s.val() as Membro), id: user.uid } : comoDono()), () => setEu(comoDono()))
+      const semPerfil = () => void comoTopo().then((m) => {
+        if (m) return setEu(m)
+        if (emVisita) { sairDaVisita(); setVersao((v) => v + 1); return }
+        setEu(comoDono())
+      })
+      fim = onValue(no('membros', user.uid), (s) => (s.exists() ? setEu({ ...(s.val() as Membro), id: user.uid }) : semPerfil()), semPerfil)
     })
     return () => { vivo = false; fim() }
   }, [user, versao])
@@ -105,7 +121,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   useLigarMeuPainel(eu.id, eu.tipo)
   useEffect(() => escutarConversas(eu.id, (c) => setChatsNovos(c.filter((x) => !x.lida).length)), [eu.id])
   // Prefeito e Vice veem tudo do Gabinete do Prefeito; o Secretário, tudo da secretaria dele
-  const veTudo = ehChefe(eu.tipo) || Boolean(eu.dono)
+  const veTudo = ehChefe(eu.tipo) || Boolean(eu.dono) || Boolean(eu.visita)
   const doGabinete = ehGabinetePrefeito(eu.tipo)
   const adm = Boolean(eu.adm || eu.dono)
   // Modo Prefeitura: o Gabinete da prefeitura (marcado pelo dono) vê todas as secretarias
@@ -114,7 +130,8 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   // Regra do dono (30/11, 2º aviso): perfis de secretaria (Secretário, Gabinete do Secretário, Servidor) NUNCA veem outras secretarias,
   // mesmo marcados antes como Gabinete ou sendo o dono logado com perfil de Secretário. Só Prefeito/Governador, Vice, Gabinete deles
   // e o dono entrando como visitante (sem perfil no órgão) veem todas.
-  const verTodas = doGabinete || Boolean(eu.prefeito) || Boolean(eu.dono && eu.visitante)
+  // B2-16: visitando uma secretaria, o chefe vê a tela dela como o Secretário (sem o Modo Prefeitura)
+  const verTodas = !eu.visita && (doGabinete || Boolean(eu.prefeito) || Boolean(eu.dono && eu.visitante))
   const gabinete = doGabinete || (marcadoGab && verTodas)
   useEffect(() => { void garantirGabinete(eu) }, [eu.id, eu.tipo])
   const [secs, setSecs] = useState<{ org: string; nome: string }[]>([])
@@ -276,7 +293,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
       <AvisosNaTela eu={eu} lista={fixados} modelo={modeloAviso} rota={rota} marca={marca} nomeOrg={nomeOrg} logo={logo} />
       {guiaIos && <GuiaIphone nome={'Nosso Time ' + marca} fechar={() => setGuiaIos(false)} />}
       {toast && <button className={'toast' + (toast.urgente ? ' urg' : '')} onClick={() => { setToast(null); if (toast.item) ir('#item/' + toast.item); else if (toast.reuniao) ir('#reuniao/' + toast.reuniao) }}><b>{toast.titulo}</b><span>{toast.texto}</span></button>}
-      <main className="conteudo">{tela}</main>
+      <main className="conteudo">{eu.visita && <FaixaVisita nomeOrg={nomeOrg} />}{tela}</main>
       <nav className="dock">
         <a href="#painel" className="dock-marca so-lateral"><img src={logo || iconeNT} alt="" /><span><b>Nosso Time{cidadeNaOrg ? '' : ' ' + marca}</b><small>{nomeOrg}</small></span></a>
         {aba('painel', 'painel', 'Painel')}

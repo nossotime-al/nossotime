@@ -1,3 +1,4 @@
+import { entrarNaSecretaria } from '../lib/firebase'
 import { useEffect, useState } from 'react'
 import { escutarComandosFora, escutarSecretarias } from '../lib/dados'
 import { CIENCIA_DESDE, chefeMeMandou, cienciaDoItem, contagem } from '../lib/ciencia'
@@ -76,7 +77,7 @@ export function MeusComandos({ eu, itens, ir, semFora, titulo = 'Meus comandos' 
       {ver.map((i) => {
         const c = cienciaDoItem(i), atr = atrasado(i, agora)
         return (
-          <button key={(i.org ?? '') + i.id} className={'cm-it ' + CL[i.nivel]} onClick={() => ir(i.org ? `#fora/${i.org}/${i.id}` : '#item/' + i.id)}>
+          <button key={(i.org ?? '') + i.id} className={'cm-it ' + CL[i.nivel]} onClick={() => (i.org && !semFora && topo ? abrirNaSecretaria(i.org, i.id) : ir(i.org ? `#fora/${i.org}/${i.id}` : '#item/' + i.id))}>
             <span className="cm-tags"><span className={'ci-tag ' + CL[i.nivel]}>{ROT[i.nivel]}</span>{atr && <span className="ci-tag atr">ATRASADO</span>}{i.formato !== 'simples' && <span className="ci-tag fmt">{etiquetaFormato(i)}</span>}</span>
             <b>{i.titulo}</b>
             <small>Para {paraQuem(i)}{i.org_nome ? ` (${i.org_nome})` : ''} · prazo {dia(i.prazo)} · {situacao(i)}</small>
@@ -87,4 +88,9 @@ export function MeusComandos({ eu, itens, ir, semFora, titulo = 'Meus comandos' 
       {lista.length > 5 && <button className="cm-mais" onClick={() => setTodos(!todos)}>{todos ? 'Mostrar menos' : `Ver todos (${lista.length})`}</button>}
     </section>
   )
+}
+
+/** B2-16: o chefe do topo abre o comando de outra secretaria na tela completa (entra na secretaria). */
+function abrirNaSecretaria(org: string, id: string) {
+  entrarNaSecretaria(org); location.hash = '#item/' + id; location.reload()
 }

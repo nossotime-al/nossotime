@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { onValue, ref } from 'firebase/database'
 import { escutarItensDe, escutarSecretarias } from '../lib/dados'
-import { db } from '../lib/firebase'
+import { db, entrarNaSecretaria } from '../lib/firebase'
 import type { OrgaoNT } from '../lib/acesso'
 import { atrasado, chefeMaior, fechado, nomeFormato, nomeGoverno, numeros, percentual, quando, type Item } from '../lib/modelo'
 import { BotaoRelatorio, relatorioItens, type DadosRelatorio } from './Relatorio'
@@ -40,7 +40,7 @@ export function Prefeitura(_: { orgaos: OrgaoNT[]; trocar: (o: OrgaoNT) => void 
   if (sec) return <Secretaria s={sec} itens={dados[sec.org]} voltar={() => setAberta('')} />
   return (
     <>
-      <Titulo sobre={nomeGoverno().toUpperCase()} titulo="Secretarias"><p className="dica">Toque numa secretaria para ver tudo dela e gerar o relatório.</p></Titulo>
+      <Titulo sobre={nomeGoverno().toUpperCase()} titulo="Secretarias"><p className="dica">Toque numa secretaria para ver o resumo, gerar o relatório ou abrir o painel e os comandos dela.</p></Titulo>
       {!secs.length && <p className="dica">Nenhuma secretaria cadastrada ainda (o cadastro é feito no Time ADM).</p>}
       <div className="sc-lista">
         {secs.map((s) => {
@@ -148,6 +148,8 @@ export function Secretaria({ s, itens, voltar, unidades: rotU = 'Unidades' }: { 
         </span>
       </div>
       <Titulo sobre={voltar ? 'SECRETARIA' : 'MINHA SECRETARIA · ' + rotU.toUpperCase()} titulo={s.nome} />
+      {/* B2-16 (dono, 06/12): o chefe do topo entra na secretaria e usa o painel e os comandos dela */}
+      {voltar && <button className="primario vs-entrar" onClick={() => { entrarNaSecretaria(s.org); location.hash = '#painel'; location.reload() }}>Abrir painel e comandos da secretaria</button>}
       <div className="sc-abas" role="tablist">{ABAS.map(([a, t, q]) => <button key={a} role="tab" aria-selected={aba === a} className={aba === a ? 'on' : ''} onClick={() => setAba(a)}>{t}{q !== '' && <small>{q}</small>}</button>)}</div>
       {itens === null && <p className="dica">Os dados desta secretaria aparecem assim que as regras do banco forem publicadas.</p>}
 

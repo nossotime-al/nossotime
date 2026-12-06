@@ -50,7 +50,8 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
     if (x === 'repassar') setDe(souPart ? eu.id : (parts.find(([, y]) => y.papel === 'destino')?.[0] ?? ''))
   }
   // Cancelar / Editar: quem criou, o Chefe Maior e o ADM. Repassar: também quem está executando.
-  const podeGerir = souCriador || veTudo || adm
+  // B2-16: o chefe do topo visitando a secretaria acompanha, comenta e cobra; editar, cancelar e repassar ficam com quem criou e o Secretário
+  const podeGerir = souCriador || (veTudo && !eu.visita) || adm
   const podeRepassar = podeGerir || souPart
   const paraRepasse = membros.filter((m) => m.ativo && !i.participantes?.[m.id] && (meuNucleo || m.tipo === 'setor') && podeMarcar(eu, m))
   const monitorando = Boolean(i.monitores?.[eu.id])
@@ -140,7 +141,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
           : <button onClick={() => abrir('avanco')}>📈 Informar avanço</button>) : i.responsavel ? <button onClick={() => abrir('progresso')}>📈 Informar %</button> : souPart && !i.participantes?.[eu.id]?.concluiu && <button onClick={() => abrir('parte')}>☑️ Concluir minha parte</button>)
         const extras = [
           pode && (souPart || souCriador) && <button key="ap" onClick={() => abrir('apoio')}>🤝 Adicionar apoio</button>,
-          pode && veTudo && atrasado(i) && <button key="co" onClick={() => abrir('cobrar')}>⏰ Cobrar</button>,
+          pode && veTudo && (atrasado(i) || Boolean(eu.visita)) && <button key="co" onClick={() => abrir('cobrar')}>⏰ Cobrar</button>,
           podeRepassar && <button key="re" onClick={() => abrir('repassar')}>🔁 Repassar</button>,
           podeGerir && <button key="ed" onClick={() => abrir('editar')}>✏️ Editar</button>,
           veTudo && !souCriador && <button key="mo" className={monitorando ? 'on' : ''} disabled={ocupado} onClick={() => void executar(() => monitorar(i, eu, !monitorando))}>👁️ {monitorando ? 'Monitorando' : 'Quero monitorar'}</button>,

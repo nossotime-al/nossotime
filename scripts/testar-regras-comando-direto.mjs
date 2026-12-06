@@ -22,7 +22,7 @@ const comando = (quem, id, parts) => ({ [`${S}/itens/${id}`]: I(quem, parts), ..
 await caso('gabinete do prefeito manda comando direto ao secretário da SEMED', 'gp', comando('gp', 'c1', ['sec']), true)
 await caso('prefeito manda comando direto a servidor da SEMED', 'pref', comando('pref', 'c2', ['serv', 'sec']), true)
 await caso('prefeito cobra no próprio comando', 'pref', { [`${S}/itens/c2/ultima_cobranca`]: 5 }, true)
-await caso('gabinete do prefeito mexe no comando do prefeito', 'gp', { [`${S}/itens/c2/ultima_cobranca`]: 6 }, false)
+await caso('gabinete do prefeito mexe no comando do prefeito', 'gp', { [`${S}/itens/c2/ultima_cobranca`]: 6 }, true) // B2-16: o topo comenta e cobra em qualquer comando da secretaria
 await caso('secretário da Saúde cria comando na SEMED', 'sec2', comando('sec2', 'c3', ['serv']), false)
 await caso('gabinete do prefeito marca o prefeito', 'gp', comando('gp', 'c4', ['pref']), false)
 console.log(falhas ? `${falhas} FALHA(S)` : 'tudo certo')

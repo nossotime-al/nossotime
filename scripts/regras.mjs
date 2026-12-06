@@ -147,6 +147,8 @@ const nossoTime = {
               e(doGabinete, '!data.exists()', `newData.child('criador').val() === auth.uid`, `newData.child('tipo').val() === 'comando'`),
               // e mexem no comando que mandaram (cobrar, comentar, cancelar)
               e(doGabinete, 'data.exists()', 'newData.exists()', `data.child('criador').val() === auth.uid`),
+              // B2-16 (dono, 06/12): dentro da secretaria, o topo comenta, cobra e acompanha qualquer comando (não apaga)
+              e(doGabinete, 'data.exists()', 'newData.exists()'),
               // restaurar da lixeira (ADM)
               e(adm, '!data.exists()', `${B}.child('lixeira').child('item_' + $id).exists()`),
               // mexer: criador, quem está no item, o secretário, o dono e o ADM

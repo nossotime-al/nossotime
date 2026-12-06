@@ -60,6 +60,8 @@ export type Membro = {
   prefeito?: boolean
   /** O dono (Time ADM) entrou sem ter perfil neste órgão. */
   visitante?: boolean
+  /** B2-16: chefe do topo visitando uma secretaria; guarda o órgão do Gabinete para voltar. */
+  visita?: string
 }
 
 /** Assinatura: "Secretário - Claydon", "Secretário - Orlando - Assessor", "Secretário - Benevaldo - Equipe de Gabinete". */

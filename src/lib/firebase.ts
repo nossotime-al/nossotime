@@ -39,9 +39,27 @@ function orgaoInicial(): [string, string] {
   return ['prefeitura-maceio', 'semed-maceio']
 }
 export let [INST, ORG] = orgaoInicial()
+{ const v = lerVisitaInicial(); if (v && v.inst === INST) ORG = v.org }
+function lerVisitaInicial() { try { const [inst, org, volta] = (sessionStorage.getItem('nt_visita') ?? '').split('/'); return ID.test(inst) && ID.test(org) && ID.test(volta) ? { inst, org } : null } catch { return null } }
 export function usarOrgao(inst: string, org: string) {
   INST = inst; ORG = org
-  try { localStorage.setItem('nt_orgao', `${inst}/${org}`) } catch { /* */ }
+  try { localStorage.setItem('nt_orgao', `${inst}/${org}`); sessionStorage.removeItem('nt_visita') } catch { /* */ }
+}
+/*
+ * B2-16 (dono, 06/12): Prefeito/Governador, Vice e o Gabinete deles entram numa secretaria e veem o painel e os
+ * comandos dela como o Secretário vê. A visita vale só nesta aba (sessionStorage) e não muda o órgão salvo no aparelho.
+ */
+export function lerVisita(): { inst: string; org: string; volta: string } | null {
+  try { const [inst, org, volta] = (sessionStorage.getItem('nt_visita') ?? '').split('/'); return ID.test(inst) && ID.test(org) && ID.test(volta) ? { inst, org, volta } : null } catch { return null }
+}
+export function entrarNaSecretaria(org: string) {
+  const volta = lerVisita()?.volta ?? ORG
+  try { sessionStorage.setItem('nt_visita', `${INST}/${org}/${volta}`) } catch { /* */ }
+  ORG = org
+}
+export function sairDaVisita() {
+  const v = lerVisita()
+  if (v) usarOrgao(v.inst, v.volta)
 }
 
 export const caminho = (...p: (string | number)[]) => ['instituicoes', INST, 'orgaos', ORG, ...p].join('/')
