@@ -24,6 +24,11 @@ type Siconfi = {
 }
 type ImpostosAno = { total: number; base: number; fundeb: number; tipos: { tipo: string; valor: number }[]; saude_minimo: number; educacao_minimo: number }
 type Repasses = { anos?: number[]; fonte?: string; coletado_em?: number; aviso_area?: string; por_ano?: Record<string, ImpostosAno>; municipios?: { municipio: string; total: number; saude_minimo: number; educacao_minimo: number }[] }
+type Rend = { aprovacao?: number | null; reprovacao?: number | null; abandono?: number | null } | null
+type EscolaInep = { codigo_inep: string; nome: string; ideb?: { iniciais?: number; finais?: number; medio?: number }; ideb_ano?: number; rendimento?: Rend; distorcao?: { fundamental?: number | null } | null; matriculas?: number }
+type EducacaoInep = { rede?: string; fonte?: string; coletado_em?: number; anos?: { ideb?: number; rendimento?: number; distorcao?: number; matriculas?: number }
+  cidade?: { ideb?: { iniciais?: number; finais?: number; medio?: number }; rendimento?: Rend; distorcao?: { fundamental?: number | null; medio?: number | null } | null; matriculas?: number | null; escolas?: number }
+  escolas?: Record<string, EscolaInep> }
 type Emendas = { total?: Soma; areas?: Record<string, Soma & { nome: string; emendas?: Emenda[] }>; anos?: number[]; fonte?: string; coletado_em?: number }
 
 const FONTES = [
@@ -31,9 +36,15 @@ const FONTES = [
   { id: 'emendas', nome: 'Emendas parlamentares', icone: 'dinheiro' },
   { id: 'siconfi', nome: 'Contas (Siconfi)', icone: 'contas' },
   { id: 'repasses', nome: 'Repasses do Estado', icone: 'documento' },
+  { id: 'educacao', nome: 'Educação (INEP)', icone: 'escolas', areas: ['educacao'] },
+  { id: 'datasus', nome: 'Saúde (DATASUS)', icone: 'saude', areas: ['saude'] },
   { id: 'mais', nome: 'Mais fontes', icone: 'mais', breve: true },
 ] as const
+type Fonte = (typeof FONTES)[number]
+/** Quadro só da área: Educação (INEP) para o Secretário de Educação, DATASUS para o de Saúde; Prefeito, Governador e Gabinete veem todos. */
+const vePara = (f: Fonte, area: string | null) => !('areas' in f) || area == null || (f.areas as readonly string[]).includes(area)
 
+const num1 = (v: number) => v.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 const pct = (v: number) => v.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 const reais = (v: number) => (v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', notation: v >= 1e5 ? 'compact' : 'standard', maximumFractionDigits: v >= 1e5 ? 1 : 0 })
 const dia = (t?: number) => (t ? new Date(t).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' }) : '')
@@ -68,8 +79,9 @@ export function DadosTela({ fonte, ir, area, nomeOrg }: { fonte: string; ir: (h:
   const em = useNo<Emendas>(`${base}/emendas`)
   const sc = useNo<Siconfi>(`${base}/siconfi`)
   const rp = useNo<Repasses>(`${base}/repasses_estado`)
+  const ed = useNo<EducacaoInep>(`${base}/educacao_inep`)
   const [cheia, setCheia] = useState(false)
-  const atual = FONTES.some((f) => f.id === fonte && !('breve' in f)) ? fonte : 'ibge'
+  const atual = FONTES.some((f) => f.id === fonte && !('breve' in f) && vePara(f, area)) ? fonte : 'ibge'
   const alternarCheia = () => {
     const doc = document as Document & { webkitExitFullscreen?: () => void }
     if (!cheia) void document.documentElement.requestFullscreen?.().catch(() => undefined)
@@ -81,6 +93,8 @@ export function DadosTela({ fonte, ir, area, nomeOrg }: { fonte: string; ir: (h:
   const statusDe = (id: string) => {
     if (id === 'ibge') return alfa ? `1 dado · ${dia(alfa.coletado_em)}` : 'aguardando coleta'
     if (id === 'siconfi') { if (!sc) return 'aguardando coleta'; const a = area ? sc.areas?.[area] : null; return area ? (a?.empenhado != null ? reais(a.empenhado) + ' gastos' : sc.periodo_rotulo ?? '') : sc.periodo_rotulo ?? '' }
+    if (id === 'educacao') return ed ? (ed.cidade?.ideb?.iniciais != null ? `IDEB ${num1(ed.cidade.ideb.iniciais)} · ${ed.cidade.escolas ?? 0} escolas` : `${ed.cidade?.escolas ?? 0} escolas`) : 'aguardando coleta'
+    if (id === 'datasus') return '9 sistemas · em breve'
     if (id === 'repasses') {
       if (!rp) return 'aguardando coleta'
       const a = rp.por_ano?.[String(rp.anos?.[0])]
@@ -100,7 +114,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg }: { fonte: string; ir: (h:
         <button className="dp-bt" onClick={alternarCheia} aria-label={cheia ? 'Sair da tela cheia' : 'Tela cheia'}><Icone n={cheia ? 'tela-normal' : 'tela-cheia'} t={19} /></button>
       </div>
       <div className="dp-grade">
-        {FONTES.map((f) => {
+        {FONTES.filter((f) => vePara(f, area)).map((f) => {
           const breve = 'breve' in f
           return (
             <button key={f.id} className={'dp-quadro' + (f.id === atual ? ' on' : '') + (breve ? ' off' : '')} disabled={breve} onClick={() => ir('#dados/' + f.id)}>
@@ -111,6 +125,8 @@ export function DadosTela({ fonte, ir, area, nomeOrg }: { fonte: string; ir: (h:
         })}
       </div>
       {atual === 'ibge' && <PainelIbge lugar={lugar} alfa={alfa} />}
+      {atual === 'educacao' && <PainelEducacao ed={ed} />}
+      {atual === 'datasus' && <PainelDatasus />}
       {atual === 'repasses' && <PainelRepasses rp={rp} area={area} local={lugar?.nome || nomeOrg} />}
       {atual === 'siconfi' && <PainelSiconfi sc={sc} area={area} />}
       {atual === 'emendas' && <PainelEmendas em={em} area={area} local={lugar?.nome || nomeOrg} />}
@@ -287,6 +303,70 @@ function PainelRepasses({ rp, area, local }: { rp: Repasses | null | undefined; 
       {rp && area && area !== 'saude' && area !== 'educacao' && <p className="dica">Os impostos que o Estado repassa não vêm separados por área, e a lei só fixa parte mínima para Saúde e Educação. Os convênios das secretarias estaduais para a sua área entram aqui em breve.</p>}
       {(area === 'saude' || area === 'educacao' || !area) && aviso}
       {rp && <Data em={rp.coletado_em} fonte={rp.fonte} />}
+    </section>
+  )
+}
+
+/** B1-06: Educação (INEP). IDEB da rede, matrículas, aprovação, reprovação, abandono e distorção; lista de escolas pelo código INEP. */
+function PainelEducacao({ ed }: { ed: EducacaoInep | null | undefined }) {
+  const [busca, setBusca] = useState('')
+  const [ordem, setOrdem] = useState<'pior' | 'melhor' | 'nome'>('pior')
+  if (ed === undefined) return null
+  const c = ed?.cidade
+  const notaEsc = (e: EscolaInep) => e.ideb?.iniciais ?? e.ideb?.finais ?? e.ideb?.medio ?? null
+  const escolas = Object.values(ed?.escolas ?? {}).filter((e) => !busca || e.nome.toLowerCase().includes(busca.toLowerCase()) || e.codigo_inep.includes(busca))
+    .sort((a, b) => ordem === 'nome' ? a.nome.localeCompare(b.nome, 'pt-BR') : ((ordem === 'pior' ? 1 : -1) * ((notaEsc(a) ?? 99) - (notaEsc(b) ?? 99))))
+  const taxa = (v?: number | null) => (v == null ? '-' : `${pct(v)}%`)
+  return (
+    <section className="bloco dp-card dp-pagina">
+      <p className="dp-sec">EDUCAÇÃO · INEP{ed?.rede ? ` · REDE ${ed.rede.toUpperCase()}` : ''}</p>
+      <div className="dp-tit"><b>IDEB, matrículas e rendimento</b><small>dados abertos do INEP (Censo Escolar e IDEB)</small></div>
+      {!ed && <p className="dica">Os dados aparecem aqui depois da primeira coleta automática (uma vez por semana).</p>}
+      {c && <>
+        <div className="dp-kpis">
+          {(['iniciais', 'finais', 'medio'] as const).filter((k) => c.ideb?.[k] != null).map((k) => <div key={k}><b>{num1(c.ideb![k]!)}</b><small>IDEB {k === 'iniciais' ? 'anos iniciais' : k === 'finais' ? 'anos finais' : 'ensino médio'}</small></div>)}
+          {c.matriculas != null && <div><b>{c.matriculas.toLocaleString('pt-BR')}</b><small>matrículas</small></div>}
+          {c.escolas != null && <div><b>{c.escolas}</b><small>escolas</small></div>}
+        </div>
+        {c.rendimento && <><p className="dp-sec">ENSINO FUNDAMENTAL{ed?.anos?.rendimento ? ` · ${ed.anos.rendimento}` : ''}</p>
+          <Barras linhas={[
+            ...(c.rendimento.aprovacao != null ? [{ nome: 'Aprovação', valor: c.rendimento.aprovacao, aqui: true }] : []),
+            ...(c.rendimento.reprovacao != null ? [{ nome: 'Reprovação', valor: c.rendimento.reprovacao }] : []),
+            ...(c.rendimento.abandono != null ? [{ nome: 'Abandono', valor: c.rendimento.abandono }] : []),
+            ...(c.distorcao?.fundamental != null ? [{ nome: 'Distorção idade-série', valor: c.distorcao.fundamental }] : []),
+          ]} /></>}
+        <p className="dp-sec">ESCOLAS ({escolas.length})</p>
+        <input className="dp-busca" placeholder="Buscar escola ou código INEP" value={busca} onChange={(e) => setBusca(e.target.value)} />
+        <div className="dp-chips">
+          <button className={ordem === 'pior' ? 'on' : ''} onClick={() => setOrdem('pior')}>Menor IDEB</button>
+          <button className={ordem === 'melhor' ? 'on' : ''} onClick={() => setOrdem('melhor')}>Maior IDEB</button>
+          <button className={ordem === 'nome' ? 'on' : ''} onClick={() => setOrdem('nome')}>Nome</button>
+        </div>
+        {escolas.slice(0, 60).map((e) => (
+          <div key={e.codigo_inep} className="dp-item"><span><b>{e.nome || 'Escola ' + e.codigo_inep}</b><small>INEP {e.codigo_inep}{e.matriculas != null ? ` · ${e.matriculas} matrículas` : ''}{e.rendimento?.aprovacao != null ? ` · aprovação ${taxa(e.rendimento.aprovacao)}` : ''}{e.rendimento?.abandono != null ? ` · abandono ${taxa(e.rendimento.abandono)}` : ''}</small></span>
+            <span className="dp-v"><b>{notaEsc(e) != null ? num1(notaEsc(e)!) : '-'}</b><small>IDEB</small></span></div>
+        ))}
+        {escolas.length > 60 && <p className="dica">Mostrando 60 de {escolas.length}. Use a busca para achar uma escola.</p>}
+      </>}
+      {ed && <Data em={ed.coletado_em} fonte={ed.fonte} />}
+    </section>
+  )
+}
+
+/** B1-06 (Saúde): quadro DATASUS que agrupa os sistemas dos itens B1-08 a B1-18. Cada um entra quando o item for feito. */
+const SISTEMAS_DATASUS = [
+  ['CNES', 'unidades de saúde, leitos e equipamentos'], ['SINAN', 'notificações de doenças'], ['PNI', 'cobertura vacinal'],
+  ['SIH', 'internações hospitalares'], ['SIA', 'produção ambulatorial'], ['SIM', 'mortalidade por causa'],
+  ['SINASC', 'nascimentos'], ['SISCAN', 'rastreamento de câncer'], ['SISVAN', 'vigilância alimentar e nutricional'],
+] as const
+function PainelDatasus() {
+  return (
+    <section className="bloco dp-card dp-pagina">
+      <p className="dp-sec">SAÚDE · DATASUS</p>
+      <div className="dp-tit"><b>Sistemas do DATASUS</b><small>cada um entra aqui quando ficar pronto</small></div>
+      {SISTEMAS_DATASUS.map(([nome, o]) => (
+        <div key={nome} className="dp-item"><span><b>{nome}</b><small>{o}</small></span><span className="dp-v"><small>em breve</small></span></div>
+      ))}
     </section>
   )
 }

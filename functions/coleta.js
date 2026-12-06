@@ -401,6 +401,13 @@ const FONTES = [
       }
     },
   },
+  {
+    // B1-06: Educação (INEP). Sem API: o robô baixa os arquivos abertos e separa a cidade e cada escola (functions/inep.js).
+    id: 'educacao_inep',
+    nome: 'Educação (INEP)',
+    intervaloDias: 7,
+    coletar: (lugar) => require('./inep').coletarInep(lugar),
+  },
 ]
 
 /* ------------------------------------------------------------------ rodada */
@@ -416,6 +423,11 @@ async function coletarInstituicao(inst, grupo, agora) {
   }
   await db().ref(`${base}/lugar`).set({ ...lugar, tentativa_em: agora, achado_em: agora })
   for (const f of FONTES) {
+    // fonte que muda pouco (ex.: INEP, uma vez por ano): só roda de novo depois de intervaloDias
+    if (f.intervaloDias) {
+      const ja = (await db().ref(`${base}/${f.id}`).get()).val()
+      if (ja && ja.coletado_em && !ja.erro && agora - ja.coletado_em < f.intervaloDias * 864e5) { resumo.ok.push(`${f.id} (ainda vale)`); continue }
+    }
     try {
       const d = await f.coletar(lugar, { grupo })
       // dado bom: grava por cima, com a data da coleta

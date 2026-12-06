@@ -1,0 +1,189 @@
+/*
+ * Robô do INEP (B1-06, Educação). O INEP não tem API: o robô baixa os arquivos abertos (planilhas e microdados),
+ * separa a cidade (ou o estado) e cada escola pelo código INEP, e devolve tudo pronto para o motor de coleta gravar.
+ * Os arquivos mudam uma vez por ano, então a fonte só roda de novo a cada 7 dias (intervaloDias).
+ *
+ * Arquivos (o robô tenta do ano mais novo para o mais velho, até achar):
+ *  - IDEB por escola e por município: download.inep.gov.br/ideb/resultados/divulgacao_{etapa}_{escolas|municipios}_{ano}.zip
+ *  - Taxas de rendimento (aprovação, reprovação, abandono): .../indicadores_educacionais/{ano}/tx_rend_{escolas|municipios}_{ano}.zip
+ *  - Distorção idade-série: .../indicadores_educacionais/{ano}/TDI_{ano}_{ESCOLAS|MUNICIPIOS}.zip
+ *  - Matrículas por escola: microdados do Censo Escolar (Tabela de Escola, QT_MAT_BAS)
+ * Os nomes das colunas são achados pelo cabeçalho (o INEP muda a linha do cabeçalho de um ano para outro).
+ * O código INEP da escola (ID_ESCOLA / CO_ENTIDADE) é a chave: liga depois às escolas da inspeção do Time Operação.
+ */
+const AdmZip = require('adm-zip')
+
+const INEP = 'https://download.inep.gov.br'
+const cache = new Map()
+
+async function baixar(url) {
+  if (cache.has(url)) return cache.get(url)
+  const p = (async () => {
+    const r = await fetch(url, { signal: AbortSignal.timeout(180000) }).catch(() => null)
+    if (!r || !r.ok) return null
+    return Buffer.from(await r.arrayBuffer())
+  })()
+  cache.set(url, p)
+  return p
+}
+/** Primeiro arquivo que existir, do ano mais novo para o mais velho. */
+async function primeiro(montar, anos) {
+  for (const ano of anos) for (const url of [].concat(montar(ano))) {
+    const b = await baixar(url)
+    if (b) return { ano, buf: b, url }
+  }
+  return null
+}
+const anosRecentes = (desde = new Date().getFullYear() - 1, n = 4) => Array.from({ length: n }, (_, i) => desde - i)
+
+/* ------------------------------------------------------------------ leitura de planilha (xlsx) e csv, sem biblioteca pesada */
+const xml = (t) => t.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&')
+function colNum(ref) { let n = 0; for (const c of ref.replace(/\d+/g, '')) n = n * 26 + (c.charCodeAt(0) - 64); return n - 1 }
+/** Linhas (arrays de texto) da primeira planilha de um .xlsx. */
+function lerXlsx(buf) {
+  const z = new AdmZip(buf)
+  const ss = z.getEntry('xl/sharedStrings.xml')
+  const textos = ss ? [...ss.getData().toString('utf8').matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) => xml([...m[1].matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map((t) => t[1]).join(''))) : []
+  const folha = z.getEntries().find((e) => /^xl\/worksheets\/sheet\d*\.xml$/.test(e.entryName))
+  if (!folha) return []
+  const linhas = []
+  for (const m of folha.getData().toString('utf8').matchAll(/<row[^>]*>([\s\S]*?)<\/row>/g)) {
+    const linha = []
+    for (const c of m[1].matchAll(/<c r="([A-Z]+)\d+"([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+      const tipo = (c[2].match(/t="(\w+)"/) || [])[1]
+      const v = ((c[3] || '').match(/<v>([\s\S]*?)<\/v>/) || [])[1]
+      const is = ((c[3] || '').match(/<t[^>]*>([\s\S]*?)<\/t>/) || [])[1]
+      linha[colNum(c[1])] = tipo === 's' ? textos[Number(v)] : tipo === 'inlineStr' ? xml(is || '') : v != null ? xml(v) : ''
+    }
+    linhas.push(linha)
+  }
+  return linhas
+}
+/** Abre o zip e lê a primeira planilha (.xlsx) ou o csv que bater com o filtro. */
+function linhasDoZip(buf, filtro = /\.(xlsx|csv)$/i) {
+  const z = new AdmZip(buf)
+  const e = z.getEntries().filter((x) => filtro.test(x.entryName) && !/^__MACOSX/.test(x.entryName)).sort((a, b) => b.header.size - a.header.size)[0]
+  if (!e) return []
+  if (/\.xlsx$/i.test(e.entryName)) return lerXlsx(e.getData())
+  const txt = e.getData().toString('latin1')
+  const sep = (txt.slice(0, 2000).match(/;/g) || []).length > (txt.slice(0, 2000).match(/,/g) || []).length ? ';' : ','
+  return txt.split(/\r?\n/).map((l) => l.split(sep).map((x) => x.replace(/^"|"$/g, '')))
+}
+/** Acha a linha do cabeçalho (a que tem a coluna-chave) e devolve objetos { COLUNA: valor }. */
+function tabela(linhas, chave) {
+  const i = linhas.findIndex((l) => l && l.some((c) => chave.test(String(c || '').trim())))
+  if (i < 0) return []
+  const cab = linhas[i].map((c) => String(c || '').trim().toUpperCase())
+  return linhas.slice(i + 1).filter((l) => l && l.length).map((l) => Object.fromEntries(cab.map((c, k) => [c, l[k] == null ? '' : String(l[k]).trim()])))
+}
+const num = (v) => {
+  const t = String(v ?? '').replace(',', '.').trim()
+  if (!t || t === '-' || t === '--' || /^ND|^\*/i.test(t)) return null
+  const n = Number(t)
+  return Number.isFinite(n) ? n : null
+}
+const col = (o, re) => { const k = Object.keys(o).find((x) => re.test(x)); return k ? o[k] : undefined }
+
+/* ------------------------------------------------------------------ IDEB */
+const ETAPAS = [['anos_iniciais', 'iniciais'], ['anos_finais', 'finais'], ['ensino_medio', 'medio']]
+async function ideb(nivel) {
+  const out = {}
+  for (const [arq, etapa] of ETAPAS) {
+    const f = await primeiro((a) => [`${INEP}/ideb/resultados/divulgacao_${arq}_${nivel}_${a}.zip`, `${INEP}/educacao_basica/portal_ideb/planilhas_para_download/${a}/divulgacao_${arq}_${nivel}_${a}.zip`], anosRecentes(new Date().getFullYear() - 1, 5).filter((a) => a % 2 === 1))
+    if (!f) continue
+    const chave = nivel === 'escolas' ? /^ID_ESCOLA$|^CO_ENTIDADE$/i : /^CO_MUNICIPIO$/i
+    out[etapa] = { ano: f.ano, linhas: tabela(linhasDoZip(f.buf), chave) }
+  }
+  return out
+}
+const notaIdeb = (o, ano) => num(col(o, new RegExp(`^VL_OBSERVADO_${ano}$`))) ?? num(col(o, /^VL_OBSERVADO_\d{4}$/))
+
+/* ------------------------------------------------------------------ taxas de rendimento e distorção */
+async function indicador(tipo, nivel) {
+  const N = nivel === 'escolas' ? 'escolas' : 'municipios'
+  const f = await primeiro((a) => tipo === 'rend'
+    ? [`${INEP}/informacoes_estatisticas/indicadores_educacionais/${a}/tx_rend_${N}_${a}.zip`]
+    : [`${INEP}/informacoes_estatisticas/indicadores_educacionais/${a}/TDI_${a}_${N.toUpperCase()}.zip`, `${INEP}/informacoes_estatisticas/indicadores_educacionais/${a}/tdi_${N}_${a}.zip`], anosRecentes())
+  if (!f) return null
+  const chave = nivel === 'escolas' ? /^CO_ENTIDADE$|^ID_ESCOLA$/i : /^CO_MUNICIPIO$/i
+  return { ano: f.ano, linhas: tabela(linhasDoZip(f.buf), chave) }
+}
+/** Taxas do ensino fundamental e médio: 1_CAT = aprovação, 2_CAT = reprovação, 3_CAT = abandono. */
+const rendimento = (o) => o && ({
+  aprovacao: num(col(o, /^1_CAT_FUN$/)), reprovacao: num(col(o, /^2_CAT_FUN$/)), abandono: num(col(o, /^3_CAT_FUN$/)),
+  aprovacao_medio: num(col(o, /^1_CAT_MED$/)), reprovacao_medio: num(col(o, /^2_CAT_MED$/)), abandono_medio: num(col(o, /^3_CAT_MED$/)),
+})
+const distorcao = (o) => o && ({ fundamental: num(col(o, /^FUN_CAT_0$|^FUN_00_CAT_0$/)), medio: num(col(o, /^MED_CAT_0$|^MED_00_CAT_0$/)) })
+
+/* ------------------------------------------------------------------ matrículas (microdados do Censo Escolar) */
+async function matriculas() {
+  const f = await primeiro((a) => [`${INEP}/dados_abertos/microdados_censo_escolar_${a}.zip`], anosRecentes(new Date().getFullYear() - 1, 3))
+  if (!f) return null
+  const linhas = tabela(linhasDoZip(f.buf, /Tabela_Escola_\d{4}\.csv$|microdados_ed_basica_\d{4}\.csv$/i), /^CO_ENTIDADE$/i)
+  return { ano: f.ano, linhas }
+}
+
+/* ------------------------------------------------------------------ montar para um lugar */
+const ehDaRede = (dep, rede) => new RegExp(rede === 'estadual' ? 'estadual' : 'municipal', 'i').test(String(dep || ''))
+const filtroLocal = (lugar) => (o) => {
+  const m = String(col(o, /^CO_MUNICIPIO$/) || '')
+  return lugar.tipo === 'estado' ? (m.slice(0, 2) === lugar.codigo || String(col(o, /^SG_UF$/) || '') === lugar.uf) : m === lugar.codigo
+}
+
+async function coletarInep(lugar) {
+  const rede = lugar.tipo === 'estado' ? 'estadual' : 'municipal'
+  const daqui = filtroLocal(lugar)
+  const [idebEsc, idebMun, rendEsc, rendMun, tdiEsc, tdiMun, mat] = await Promise.all([
+    ideb('escolas'), ideb('municipios'), indicador('rend', 'escolas'), indicador('rend', 'municipios'), indicador('tdi', 'escolas'), indicador('tdi', 'municipios'), matriculas(),
+  ])
+  const escolas = {}
+  const escola = (cod, nome) => (escolas[cod] ||= { codigo_inep: cod, nome: nome || '' })
+  for (const [etapa, d] of Object.entries(idebEsc)) for (const o of d.linhas.filter(daqui)) {
+    if (!ehDaRede(col(o, /^REDE$|^NO_DEPENDENCIA$/), rede)) continue
+    const cod = String(col(o, /^ID_ESCOLA$|^CO_ENTIDADE$/) || ''); if (!cod) continue
+    const n = notaIdeb(o, d.ano); if (n == null) continue
+    const e = escola(cod, col(o, /^NO_ESCOLA$|^NO_ENTIDADE$/)); (e.ideb ||= {})[etapa] = n; e.ideb_ano = d.ano
+  }
+  for (const o of (rendEsc?.linhas || []).filter(daqui)) {
+    if (!ehDaRede(col(o, /^NO_DEPENDENCIA$|^REDE$/), rede)) continue
+    const cod = String(col(o, /^CO_ENTIDADE$|^ID_ESCOLA$/) || ''); if (!cod) continue
+    escola(cod, col(o, /^NO_ENTIDADE$|^NO_ESCOLA$/)).rendimento = rendimento(o)
+  }
+  for (const o of (tdiEsc?.linhas || []).filter(daqui)) {
+    if (!ehDaRede(col(o, /^NO_DEPENDENCIA$|^REDE$/), rede)) continue
+    const cod = String(col(o, /^CO_ENTIDADE$|^ID_ESCOLA$/) || ''); if (!cod) continue
+    escola(cod, col(o, /^NO_ENTIDADE$|^NO_ESCOLA$/)).distorcao = distorcao(o)
+  }
+  let totalMat = 0
+  for (const o of (mat?.linhas || []).filter(daqui)) {
+    const dep = String(col(o, /^TP_DEPENDENCIA$/) || '')
+    if (dep !== (rede === 'estadual' ? '2' : '3')) continue
+    if (String(col(o, /^TP_SITUACAO_FUNCIONAMENTO$/) || '1') !== '1') continue
+    const cod = String(col(o, /^CO_ENTIDADE$/) || ''); const q = num(col(o, /^QT_MAT_BAS$/)); if (!cod || q == null) continue
+    escola(cod, col(o, /^NO_ENTIDADE$/)).matriculas = q
+    totalMat += q
+  }
+  // cidade (ou estado): linha da rede municipal (ou estadual), localização total
+  const linhaRede = (linhas) => (linhas || []).filter(daqui).filter((o) => ehDaRede(col(o, /^REDE$|^NO_DEPENDENCIA$/), rede) && !/urbana|rural/i.test(String(col(o, /^NO_LOCALIZACAO$|^LOCALIZACAO$/) || 'total')))
+  const cidadeIdeb = {}
+  for (const [etapa, d] of Object.entries(idebMun)) {
+    const l = linhaRede(d.linhas)
+    const notas = l.map((o) => notaIdeb(o, d.ano)).filter((x) => x != null)
+    if (lugar.tipo === 'municipio' && notas.length) cidadeIdeb[etapa] = notas[0]
+    else if (notas.length) cidadeIdeb[etapa] = Math.round((notas.reduce((a, b) => a + b, 0) / notas.length) * 10) / 10
+  }
+  const rm = lugar.tipo === 'municipio' ? rendimento(linhaRede(rendMun?.linhas)[0]) : null
+  const tm = lugar.tipo === 'municipio' ? distorcao(linhaRede(tdiMun?.linhas)[0]) : null
+  const lista = Object.values(escolas)
+  if (!lista.length && !Object.keys(cidadeIdeb).length) throw new Error('Não achei dados do INEP para este lugar (arquivos fora do ar ou mudaram de nome).')
+  return {
+    valor: cidadeIdeb.iniciais ?? cidadeIdeb.finais ?? null, unidade: 'IDEB', fonte: 'INEP (arquivos abertos)', rede,
+    rotulo: `Educação na rede ${rede}`,
+    anos: { ideb: Object.values(idebMun)[0]?.ano ?? null, rendimento: rendMun?.ano ?? rendEsc?.ano ?? null, distorcao: tdiMun?.ano ?? tdiEsc?.ano ?? null, matriculas: mat?.ano ?? null },
+    cidade: { ideb: cidadeIdeb, rendimento: rm, distorcao: tm, matriculas: totalMat || null, escolas: lista.length },
+    // chave = código INEP: liga às escolas da inspeção do Time Operação
+    escolas: Object.fromEntries(lista.map((e) => [e.codigo_inep, e])),
+  }
+}
+
+module.exports = { coletarInep, lerXlsx, tabela, rendimento, distorcao, num }
