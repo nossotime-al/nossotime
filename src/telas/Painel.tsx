@@ -14,6 +14,7 @@ import { abrirFolha, FolhaDetalhe } from './Folha'
 import { modeloAtual } from './Ajustes'
 import { BotaoRelatorio, relatorioItens, relatorioReunioes } from './Relatorio'
 import { resumoCiencia } from './Ciencia'
+import { ChefeMandou } from './ChefeMandou'
 import { definirNumeros } from './Atualizar'
 import { doChefe, ehChefe, ehNucleo, numeros } from '../lib/modelo'
 import { MesaEditavel, type Peca } from './MesaEditavel'
@@ -332,6 +333,8 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
     // cada pedaço do topo é um bloco solto (02/12: nada geminado)
     ...(estilo ? PARTES_TOPO[estilo].map((t) => ({ id: 'topo-' + t.id, titulo: t.titulo, col: 'resumo' as const, no: topoParte(t.id) })) : [{ id: 'topo', titulo: 'Números', col: 'resumo' as const, fixa: true, no: topo }]),
     { id: 'cockpit', titulo: 'O que pede você', col: 'meio', primeiro: true, no: resumoDia },
+    // B2-05: comandos do chefe acima (Prefeito, Vice, Governador, Secretário); quem está no topo não recebe comando
+    ...(!['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(eu.tipo) ? [{ id: 'chefe-mandou', titulo: 'Chefe me mandou', col: 'meio' as const, no: <ChefeMandou eu={eu} itens={itens} membros={membros} ir={ir} /> }] : []),
     { id: 'ritmo', titulo: 'Ritmo de hoje', col: 'resumo', primeiro: true, no: anel },
     ...(kpis ? [{ id: 'kpis', titulo: 'Números da semana', col: 'resumo' as const, no: kpis }] : []),
     ...(veTudo && !estilo ? [{ id: 'radar', titulo: `Radar do ${T}`, col: 'resumo' as const, no: <Radar eu={eu} itens={itensChefe} ir={ir} /> }] : []),

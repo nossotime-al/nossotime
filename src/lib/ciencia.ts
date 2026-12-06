@@ -44,3 +44,19 @@ export function cienciaDoItem(i: Item) {
   const faltam = destinos.filter(([u]) => !i.ciencias?.[u]).map(([, p]) => p.nome)
   return { total: destinos.length, deram, faltam }
 }
+
+/*
+ * B2-05: "Chefe me mandou". Quem mandou o comando: o chefe acima (Prefeito, Vice, Governador ou Secretário),
+ * um Gabinete (vai para "Gabinete me mandou", B2-08) ou outra pessoa. Quem não é deste órgão é lido pela assinatura.
+ */
+export function quemMandou(i: Item, membros: Membro[]): 'chefe' | 'gabinete' | 'outro' {
+  const c = membros.find((m) => m.id === i.criador)
+  if (c) return ['secretario', 'prefeito', 'vice_prefeito'].includes(c.tipo) ? 'chefe' : ['gabinete', 'gabinete_prefeito'].includes(c.tipo) ? 'gabinete' : 'outro'
+  return /^gabinete/i.test(i.criador_assinatura || '') ? 'gabinete' : 'chefe'
+}
+
+/** Comandos em aberto que o chefe acima mandou para mim: mais urgentes e de prazo mais curto primeiro. */
+export function chefeMeMandou(itens: Item[], membros: Membro[], uid: string): Item[] {
+  return itens.filter((i) => i.criador !== uid && i.participantes?.[uid] && !fechado(i) && quemMandou(i, membros) === 'chefe')
+    .sort((a, b) => peso(b) - peso(a) || a.prazo - b.prazo)
+}

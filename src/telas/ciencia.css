@@ -26,3 +26,15 @@
 .ci-carimbo .pend { color:var(--alerta) }
 .ci-dar { margin-top:8px }
 .ci-resumo { margin:0 0 10px; font-size:13px; color:var(--suave) } .ci-resumo.pend b { color:var(--alerta) }
+/* B2-05 · Chefe me mandou (Modelo A, lista com faixa de cor) */
+.bloco > h2.cm-cab { display:flex; align-items:center; justify-content:space-between; gap:8px }
+.cm-n { letter-spacing:0; background:var(--primario); color:var(--primario-t); border-radius:999px; font-size:11.5px; font-weight:800; padding:2px 8px }
+.cm-cont { margin:8px 0 2px } .cm-cont span { padding:4px 8px; font-size:12px }
+.cm .ci-tag.urg { background:#fde2e1; color:#b42318 } .cm .ci-tag.med { background:#fff1dc; color:#9a5b00 } .cm .ci-tag.nor { background:#e3f0fa; color:#076da5 }
+.cm-it { display:flex; flex-direction:column; align-items:flex-start; gap:2px; width:100%; text-align:left; font:inherit; color:inherit; cursor:pointer;
+  background:var(--cartao); border:1px solid var(--linha); border-radius:12px; padding:9px 10px 9px 14px; margin-top:7px; position:relative; overflow:hidden }
+.cm-it::before { content:""; position:absolute; left:0; top:0; bottom:0; width:5px }
+.cm-it.urg::before { background:#d92d20 } .cm-it.med::before { background:#ed890d } .cm-it.nor::before { background:#076da5 }
+.cm-it b { font-size:14px; overflow-wrap:anywhere; margin-top:2px } .cm-it small { color:var(--suave); font-size:12px }
+.cm-it em { font-style:normal; font-weight:700 } .cm-ok { color:var(--ok) } .cm-sem { color:var(--alerta) }
+.cm-mais { display:block; width:100%; margin-top:8px; background:none; border:0; color:var(--acento); font-weight:700; font-size:13px; cursor:pointer; padding:6px }
