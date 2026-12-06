@@ -82,6 +82,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg }: { fonte: string; ir: (h:
   const ed = useNo<EducacaoInep>(`${base}/educacao_inep`)
   const cn = useNo<CnesDados>(`${base}/cnes`)
   const lt = useNo<LeitosDados>(`${base}/leitos`)
+  const sn = useNo<SinanDados>(`${base}/sinan`)
   const [cheia, setCheia] = useState(false)
   const atual = FONTES.some((f) => f.id === fonte && !('breve' in f) && vePara(f, area)) ? fonte : 'ibge'
   const alternarCheia = () => {
@@ -96,6 +97,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg }: { fonte: string; ir: (h:
     if (id === 'ibge') return alfa ? `1 dado · ${dia(alfa.coletado_em)}` : 'aguardando coleta'
     if (id === 'siconfi') { if (!sc) return 'aguardando coleta'; const a = area ? sc.areas?.[area] : null; return area ? (a?.empenhado != null ? reais(a.empenhado) + ' gastos' : sc.periodo_rotulo ?? '') : sc.periodo_rotulo ?? '' }
     if (id === 'educacao') return ed ? (ed.cidade?.ideb?.iniciais != null ? `IDEB ${num1(ed.cidade.ideb.iniciais)} · ${ed.cidade.escolas ?? 0} escolas` : `${ed.cidade?.escolas ?? 0} escolas`) : 'aguardando coleta'
+    if (id === 'datasus' && sn?.acima?.length) return `${sn.acima.join(', ')} acima da média`
     if (id === 'datasus') return cn ? `${cn.valor} unidades${lt ? ` · ${lt.valor.toLocaleString('pt-BR')} leitos` : ''}` : 'aguardando coleta'
     if (id === 'repasses') {
       if (!rp) return 'aguardando coleta'
@@ -128,7 +130,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg }: { fonte: string; ir: (h:
       </div>
       {atual === 'ibge' && <PainelIbge lugar={lugar} alfa={alfa} />}
       {atual === 'educacao' && <PainelEducacao ed={ed} />}
-      {atual === 'datasus' && <PainelDatasus cn={cn} lt={lt} />}
+      {atual === 'datasus' && <PainelDatasus cn={cn} lt={lt} sn={sn} />}
       {atual === 'repasses' && <PainelRepasses rp={rp} area={area} local={lugar?.nome || nomeOrg} />}
       {atual === 'siconfi' && <PainelSiconfi sc={sc} area={area} />}
       {atual === 'emendas' && <PainelEmendas em={em} area={area} local={lugar?.nome || nomeOrg} />}
@@ -364,11 +366,56 @@ const SISTEMAS_DATASUS = [
 type UnidadeCnes = { cnes: string; nome: string; tipo: string; tipo_codigo: string; endereco?: string; bairro?: string; fone?: string; turno?: string; lat?: number; lng?: number }
 type CnesDados = { valor: number; rede: string; total_local: number; por_tipo_rede?: Record<string, { tipo: string; quantidade: number }>; unidades?: Record<string, UnidadeCnes>; coletado_em?: number; fonte?: string; erro?: string }
 type LeitosDados = { valor: number; periodo: string; aviso?: string; leitos: { existentes: number; sus: number; uti: number; uti_sus: number; uti_adulto: number; uti_pediatrica: number; uti_neonatal: number }; hospitais?: { cnes: string; nome: string; tipo: string; publico: boolean; existentes: number; sus: number; uti: number }[]; quantidade_hospitais?: number; coletado_em?: number; fonte?: string }
-function PainelDatasus({ cn, lt }: { cn: CnesDados | null | undefined; lt: LeitosDados | null | undefined }) {
+type Doenca = { nome: string; serie: boolean; link?: string; desatualizado?: boolean; acima?: boolean; media_ano_anterior?: number | null; total_ano?: number; notificacoes_ano?: number | null
+  ultima?: { se: string; semana: number; ano: number; casos: number; estimado: number; nivel: number; valor: number }; semanas?: { se: string; casos: number; est: number; nivel: number }[] }
+type SinanDados = { acima?: string[]; doencas?: Record<string, Doenca>; aviso?: string; coletado_em?: number; fonte?: string }
+const NIVEL = ['', 'Verde', 'Amarelo', 'Laranja', 'Vermelho']
+function Doencas({ sn }: { sn: SinanDados | null }) {
+  const lista = Object.entries(sn?.doencas ?? {})
+  const comSerie = lista.filter(([, d]) => d.serie && d.ultima)
+  const semSerie = lista.filter(([, d]) => !d.serie)
+  return (
+    <section className="bloco dp-card dp-pagina">
+      <p className="dp-sec">SAÚDE · SINAN · DOENÇAS DE NOTIFICAÇÃO</p>
+      <div className="dp-tit"><b>Dengue, chikungunya e zika</b><small>casos por semana, atualizados todo dia</small></div>
+      {!sn && <p className="dica">Os casos aparecem aqui depois da primeira coleta automática (todo dia às 6h).</p>}
+      {sn?.aviso && <p className="dp-aviso">{sn.aviso}</p>}
+      {comSerie.map(([id, d]) => {
+        const u = d.ultima!
+        const sem = d.semanas ?? []
+        const max = Math.max(1, ...sem.map((x) => Math.max(x.casos, x.est)))
+        return (
+          <div key={id} className={'dp-doenca' + (d.acima ? ' acima' : '')}>
+            <div className="dp-doenca-t"><b>{d.nome}</b>{d.acima ? <em>acima da média</em> : <span>dentro da média</span>}</div>
+            <div className="dp-doenca-n">
+              <div><b>{u.valor.toLocaleString('pt-BR')}</b><small>casos na semana {u.semana}{u.estimado > u.casos ? ' (estimado)' : ''}</small></div>
+              <div><b>{d.media_ano_anterior != null ? d.media_ano_anterior.toLocaleString('pt-BR') : '-'}</b><small>média por semana em {u.ano - 1}</small></div>
+              <div><b>{(d.total_ano ?? 0).toLocaleString('pt-BR')}</b><small>casos em {u.ano}</small></div>
+            </div>
+            <div className="dp-semanas" aria-label={`Casos por semana de ${d.nome}`}>
+              {sem.map((x) => <i key={x.se} title={`Semana ${Number(x.se.slice(4))}/${x.se.slice(0, 4)}: ${Math.max(x.casos, x.est)} casos`} className={x.se.startsWith(String(u.ano)) ? 'deste' : ''} style={{ height: `${Math.max(3, (Math.max(x.casos, x.est) / max) * 100)}%` }} />)}
+              {d.media_ano_anterior != null && <b className="dp-media" style={{ bottom: `${Math.min(100, (d.media_ano_anterior / max) * 100)}%` }} />}
+            </div>
+            <small className="dp-doenca-r">Últimas 52 semanas · linha = média de {u.ano - 1} · nível {NIVEL[u.nivel] || u.nivel} no InfoDengue{d.desatualizado ? ' · não atualizou hoje, mostrando o último número' : ''}</small>
+          </div>
+        )
+      })}
+      {semSerie.length > 0 && <>
+        <p className="dp-sec">OUTRAS DOENÇAS</p>
+        <p className="dica">O Ministério ainda não publica estas em arquivo aberto por cidade. Toque para abrir o painel oficial.</p>
+        {semSerie.map(([id, d]) => (
+          <a key={id} className="dp-item dp-link" href={d.link} target="_blank" rel="noreferrer"><span><b>{d.nome}</b><small>sem série no app · painel oficial</small></span><span className="dp-v"><Icone n="seta" t={16} /></span></a>
+        ))}
+      </>}
+      {sn && <Data em={sn.coletado_em} fonte={sn.fonte} />}
+    </section>
+  )
+}
+function PainelDatasus({ cn, lt, sn }: { cn: CnesDados | null | undefined; lt: LeitosDados | null | undefined; sn: SinanDados | null | undefined }) {
   const [busca, setBusca] = useState('')
   const [tipo, setTipo] = useState('')
   const [verHosp, setVerHosp] = useState(false)
-  if (cn === undefined || lt === undefined) return null
+  if (cn === undefined || lt === undefined || sn === undefined) return null
   const tipos = Object.entries(cn?.por_tipo_rede ?? {}).sort((a, b) => b[1].quantidade - a[1].quantidade)
   const b = busca.toLowerCase()
   const unidades = Object.values(cn?.unidades ?? {}).filter((u) => (!tipo || u.tipo_codigo === tipo) && (!b || `${u.nome} ${u.bairro ?? ''} ${u.cnes}`.toLowerCase().includes(b)))
@@ -376,6 +423,7 @@ function PainelDatasus({ cn, lt }: { cn: CnesDados | null | undefined; lt: Leito
   const n = (v: number) => v.toLocaleString('pt-BR')
   return (
     <>
+      <Doencas sn={sn} />
       <section className="bloco dp-card dp-pagina">
         <p className="dp-sec">SAÚDE · CNES{cn?.rede ? ` · REDE ${cn.rede.toUpperCase()}` : ''}</p>
         <div className="dp-tit"><b>Unidades de saúde</b><small>cadastro oficial do Ministério da Saúde</small></div>
@@ -423,7 +471,7 @@ function PainelDatasus({ cn, lt }: { cn: CnesDados | null | undefined; lt: Leito
       </section>
       <section className="bloco dp-card dp-pagina">
         <div className="dp-tit"><b>Outros sistemas do DATASUS</b><small>cada um entra aqui quando ficar pronto</small></div>
-        {SISTEMAS_DATASUS.filter(([nome]) => nome !== 'CNES').map(([nome, o]) => (
+        {SISTEMAS_DATASUS.filter(([nome]) => nome !== 'CNES' && nome !== 'SINAN').map(([nome, o]) => (
           <div key={nome} className="dp-item"><span><b>{nome}</b><small>{o}</small></span><span className="dp-v"><small>em breve</small></span></div>
         ))}
       </section>

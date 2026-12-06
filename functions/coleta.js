@@ -423,6 +423,13 @@ const FONTES = [
     intervaloDias: 7,
     coletar: (lugar) => require('./cnes').coletarLeitos(lugar),
   },
+  {
+    // B1-09: doenças de notificação (SINAN). Dengue, chikungunya e zika todo dia pelo InfoDengue; as outras só com o link.
+    // Passou da média do ano anterior: alerta vermelho para o Secretário de Saúde e os chefes (functions/alertas.js).
+    id: 'sinan',
+    nome: 'Doenças de notificação (SINAN)',
+    coletar: (lugar, { antigo }) => require('./sinan').coletarSinan(lugar, antigo),
+  },
 ]
 
 /* ------------------------------------------------------------------ rodada */
@@ -444,8 +451,8 @@ async function coletarInstituicao(inst, grupo, agora) {
       if (ja && ja.coletado_em && !ja.erro && agora - ja.coletado_em < f.intervaloDias * 864e5) { resumo.ok.push(`${f.id} (ainda vale)`); continue }
     }
     try {
-      const d = await f.coletar(lugar, { grupo })
       const antigo = (await db().ref(`${base}/${f.id}`).get()).val()
+      const d = await f.coletar(lugar, { grupo, antigo })
       // dado bom: grava por cima, com a data da coleta
       await db().ref(`${base}/${f.id}`).set({ ...d, nome: f.nome, local_nome: lugar.tipo === 'municipio' ? `${lugar.nome} (${lugar.uf})` : lugar.nome, local_codigo: lugar.codigo, coletado_em: agora, tentativa_em: agora })
       resumo.ok.push(f.id)

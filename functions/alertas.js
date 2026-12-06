@@ -8,7 +8,8 @@
  *
  * WhatsApp fica DESLIGADO até a finalização. Para ligar (segredos do GitHub Actions):
  *   WHATSAPP_LIGADO=1, WHATSAPP_TOKEN, WHATSAPP_NUMERO_ID e, se quiser outro nome, WHATSAPP_MODELO (padrão recurso_recebido).
- * O modelo de mensagem precisa estar aprovado na Meta com 5 campos: valor, tipo, origem, área e data.
+ * Modelos de mensagem aprovados na Meta: recurso_recebido (5 campos: valor, tipo, origem, área, data) e
+ * alerta_saude (3 campos: título, texto, data; B1-09). Nomes trocáveis por WHATSAPP_MODELO e WHATSAPP_MODELO_SAUDE.
  * O número usado é o celular do cadastro da pessoa (o mesmo do código por SMS das 2 etapas).
  */
 const admin = require('firebase-admin')
@@ -61,6 +62,23 @@ const COMPARAR = {
   },
 }
 
+/* B1-09: alertas de SAÚDE (vermelhos). Não dependem da coleta anterior: é a situação da semana. Um por doença e semana. */
+const SAUDE = {
+  sinan(_antigo, novo) {
+    const out = []
+    for (const [id, d] of Object.entries(novo.doencas || {})) {
+      if (!d || !d.serie || !d.acima || d.desatualizado || !d.ultima) continue
+      out.push({
+        tipo: 'doenca', doenca: id, titulo: `${d.nome} acima da média`, origem: `Semana ${d.ultima.semana} de ${d.ultima.ano}`,
+        area: 'saude', area_nome: 'Saúde', valor: d.ultima.valor, media: d.media_ano_anterior,
+        texto: `${d.ultima.valor} casos na semana ${d.ultima.semana} (média de ${d.media_ano_anterior} por semana no ano anterior)`,
+        ref: `sinan-${id}-${d.ultima.se}`,
+      })
+    }
+    return out
+  },
+}
+
 /* ------------------------------------------------------------------ quem recebe */
 async function destinatarios(inst, area) {
   const orgaos = (await db().ref(`instituicoes/${inst}/orgaos`).get()).val() || {}
@@ -91,8 +109,8 @@ async function push(uids, titulo, texto) {
 }
 
 /** WhatsApp Business Cloud API (Meta). Desligado até WHATSAPP_LIGADO=1. Usa o celular do cadastro (2 etapas). */
-async function whatsapp(uids, a) {
-  const { WHATSAPP_LIGADO, WHATSAPP_TOKEN, WHATSAPP_NUMERO_ID, WHATSAPP_MODELO } = process.env
+async function whatsapp(uids, modelo, campos) {
+  const { WHATSAPP_LIGADO, WHATSAPP_TOKEN, WHATSAPP_NUMERO_ID } = process.env
   if (WHATSAPP_LIGADO !== '1' || !WHATSAPP_TOKEN || !WHATSAPP_NUMERO_ID) return 0
   let enviados = 0
   for (const uid of uids) {
@@ -103,7 +121,7 @@ async function whatsapp(uids, a) {
       method: 'POST', headers: { Authorization: `Bearer ${WHATSAPP_TOKEN}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         messaging_product: 'whatsapp', to: fone.replace(/\D/g, ''), type: 'template',
-        template: { name: WHATSAPP_MODELO || 'recurso_recebido', language: { code: 'pt_BR' }, components: [{ type: 'body', parameters: [reais(a.valor), a.titulo, a.origem || '-', a.area_nome || '-', a.data].map((text) => ({ type: 'text', text: String(text) })) }] },
+        template: { name: modelo, language: { code: 'pt_BR' }, components: [{ type: 'body', parameters: campos.map((text) => ({ type: 'text', text: String(text) })) }] },
       }),
     }).catch(() => null)
     if (r && r.ok) enviados++
@@ -113,20 +131,27 @@ async function whatsapp(uids, a) {
 
 /** Compara, grava os alertas novos e avisa. Na primeira coleta de uma fonte não gera alerta (senão viria tudo de uma vez). */
 async function gerarAlertas(inst, fonteId, antigo, novo) {
-  const regra = COMPARAR[fonteId]
-  if (!regra || !antigo || !antigo.coletado_em) return 0
+  const saude = SAUDE[fonteId]
+  const regra = saude || COMPARAR[fonteId]
+  if (!regra) return 0
+  if (!saude && (!antigo || !antigo.coletado_em)) return 0
   const lista = regra(antigo, novo)
+  let novos = 0
   for (const a of lista) {
     const id = a.ref.replace(/[.#$/[\]\s]+/g, '_').slice(0, 120)
-    const no = db().ref(`instituicoes_extensoes/${inst}/alertas_recursos/${id}`)
+    const no = db().ref(`instituicoes_extensoes/${inst}/${saude ? 'alertas_saude' : 'alertas_recursos'}/${id}`)
     if ((await no.get()).exists()) continue // já avisado
     const alerta = { ...a, fonte: fonteId, data: hoje(), criado_em: Date.now() }
     await no.set(alerta)
+    novos++
     const uids = await destinatarios(inst, a.area)
-    await push(uids, `Recurso recebido: ${reais(a.valor)}`, `${a.titulo} · ${a.origem || ''} · ${a.area_nome || ''}`)
-    await whatsapp(uids, alerta)
+    // regra do dono (06/12): todo alerta vai por todos os canais (painel, celular e WhatsApp)
+    if (saude) await push(uids, `Alerta de saúde: ${a.titulo}`, a.texto)
+    else await push(uids, `Recurso recebido: ${reais(a.valor)}`, `${a.titulo} · ${a.origem || ''} · ${a.area_nome || ''}`)
+    if (saude) await whatsapp(uids, process.env.WHATSAPP_MODELO_SAUDE || 'alerta_saude', [a.titulo, a.texto, alerta.data])
+    else await whatsapp(uids, process.env.WHATSAPP_MODELO || 'recurso_recebido', [reais(a.valor), a.titulo, a.origem || '-', a.area_nome || '-', alerta.data])
   }
-  return lista.length
+  return novos
 }
 
-module.exports = { gerarAlertas, COMPARAR, areaDoOrgao }
+module.exports = { gerarAlertas, COMPARAR, SAUDE, areaDoOrgao }

@@ -34,3 +34,4 @@ jobs:
           WHATSAPP_TOKEN: ${{ secrets.WHATSAPP_TOKEN }}
           WHATSAPP_NUMERO_ID: ${{ secrets.WHATSAPP_NUMERO_ID }}
           WHATSAPP_MODELO: ${{ secrets.WHATSAPP_MODELO }}
+          WHATSAPP_MODELO_SAUDE: ${{ secrets.WHATSAPP_MODELO_SAUDE }}

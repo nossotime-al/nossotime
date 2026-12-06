@@ -394,6 +394,15 @@ const instituicoesExtensoes = {
         },
       },
     },
+    // B1-09 alertas de saúde (doença acima da média): mesma regra
+    alertas_saude: {
+      '.read': logado,
+      $id: {
+        cientes: {
+          $uid: { '.write': 'auth != null && auth.uid === $uid', '.validate': "newData.hasChildren(['em']) && newData.child('em').isNumber()" },
+        },
+      },
+    },
     // config/ia_ativa: false = Modelo Standard (zero IA); true = Modelo Pro. Só o dono liga ou desliga
     config: { '.read': logado, ia_ativa: { '.write': dono, '.validate': 'newData.isBoolean()' } },
   },

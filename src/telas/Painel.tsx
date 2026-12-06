@@ -18,6 +18,7 @@ import { doChefe, ehChefe, ehNucleo, numeros } from '../lib/modelo'
 import { MesaEditavel, type Peca } from './MesaEditavel'
 import { Arrastavel } from './Arrastavel'
 import { AlertasRecursos } from './AlertasRecursos'
+import { areaDoOrgao } from './DadosTela'
 import { CardAlfabetizacao } from './DadosPublicos'
 
 type P = { eu: Membro; itens: Item[]; membros: Membro[]; online: Set<string>; reunioes: Reuniao[]; ir: (h: string) => void; premium?: boolean; veTudo: boolean; nomeOrg?: string; /** vê todas as secretarias (Prefeito, Governador, Gabinete, dono) */ todas?: boolean }
@@ -344,6 +345,8 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
     // B1-01: dado público do IBGE para todos os chefes (Prefeito, Governador, Vice e Secretário)
     // B1-07: recursos recebidos (emendas e repasses pagos); secretário só vê a área dele
     ...((ehChefe(eu.tipo) || eu.dono) ? [{ id: 'recursos', titulo: 'Recursos recebidos', col: 'lado' as const, no: <AlertasRecursos eu={eu} todas={Boolean(todas) || Boolean(eu.dono) || ['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(eu.tipo)} nomeOrg={nomeOrg ?? ''} /> }] : []),
+    // B1-09: alertas de saúde (doença acima da média) para o Secretário de Saúde e os chefes que veem tudo
+    ...((eu.dono || ['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(eu.tipo) || todas || (eu.tipo === 'secretario' && areaDoOrgao(nomeOrg ?? '') === 'saude')) ? [{ id: 'alertas-saude', titulo: 'Alertas de saúde', col: 'lado' as const, no: <AlertasRecursos tipo="saude" eu={eu} todas={Boolean(todas) || Boolean(eu.dono) || ['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(eu.tipo)} nomeOrg={nomeOrg ?? ''} /> }] : []),
     ...((ehChefe(eu.tipo) || eu.dono) ? [{ id: 'alfabetizacao', titulo: 'Alfabetização (IBGE)', col: 'lado' as const, no: <CardAlfabetizacao ir={ir} /> }] : []),
     ...(veTudo ? [{ id: 'operacao', titulo: 'Time Operação · Chamados', col: 'lado' as const, no: <TimeOperacao /> }, { id: 'inspecao', titulo: 'Time Operação · Inspeção', col: 'lado' as const, no: <InspecaoResumo /> }] : []),
     ...blocosSoltos.map((b) => ({ id: 'bloco-' + b.id, titulo: b.titulo, col: 'lado' as const, no: <BlocoSolto b={b} /> })),

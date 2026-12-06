@@ -84,3 +84,21 @@
 .ar-card .ar-rel { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px }
 .dp-mais { display: block; width: 100%; margin-top: 12px; padding: 10px; border-radius: 12px; border: 1px solid var(--linha); background: var(--chip); color: var(--acento); font-weight: 600; cursor: pointer }
 .dp-item small + small { margin-top: 1px }
+.ar-card.ar-saude { --ar: var(--verm-t, #c0392b) }
+/* B1-09 doenças (SINAN) */
+.dp-doenca { margin-top: 12px; padding: 12px; border-radius: 14px; border: 1px solid var(--linha); background: var(--cartao) }
+.dp-doenca.acima { border-color: color-mix(in srgb, var(--verm-t, #c0392b) 45%, var(--linha)); border-left: 4px solid var(--verm-t, #c0392b) }
+.dp-doenca-t { display: flex; justify-content: space-between; align-items: center; gap: 8px }
+.dp-doenca-t b { font-size: 16px }
+.dp-doenca-t em { font-style: normal; font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 99px; color: var(--verm-t, #c0392b); background: var(--verm-f, #fdecea); white-space: nowrap }
+.dp-doenca-t span { font-size: 12px; color: var(--suave); white-space: nowrap }
+.dp-doenca-n { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px }
+.dp-doenca-n b { display: block; font-size: 18px }
+.dp-doenca-n small { display: block; font-size: 11.5px; line-height: 1.3; color: var(--suave) }
+.dp-semanas { position: relative; display: flex; align-items: flex-end; gap: 1px; height: 64px; margin-top: 12px }
+.dp-semanas i { flex: 1; min-width: 0; border-radius: 2px 2px 0 0; background: color-mix(in srgb, var(--suave) 35%, transparent) }
+.dp-semanas i.deste { background: var(--acento) }
+.dp-doenca.acima .dp-semanas i.deste:last-of-type { background: var(--verm-t, #c0392b) }
+.dp-semanas .dp-media { position: absolute; left: 0; right: 0; height: 0; border-top: 1.5px dashed var(--texto) ; opacity: .6 }
+.dp-doenca-r { display: block; margin-top: 6px; font-size: 11px; color: var(--suave) }
+.dp-link { text-decoration: none; color: inherit }
