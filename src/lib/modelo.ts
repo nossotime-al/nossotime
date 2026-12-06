@@ -116,6 +116,11 @@ export type Item = {
 export const doChefe = (i: Item, uid?: string) => i.tipo === 'comando' || i.formato !== 'simples' || Boolean(uid && i.monitores?.[uid])
 export const fechado = (i: Item) => i.status === 'resolvido' || i.status === 'rejeitado' || i.status === 'cancelado'
 export const atrasado = (i: Item, agora = Date.now()) => !fechado(i) && i.prazo < agora
+/** B2-07 (dono): monitoramento (de obra ou não) mandado por chefe entra para o time como comando: "Comando · Monitoramento". */
+export const rotuloItem = (i: Pick<Item, 'formato' | 'tipo'>) =>
+  i.tipo === 'comando' && i.formato !== 'simples' ? `Comando · ${i.formato === 'obra' ? 'Obra' : 'Monitoramento'}` : nomeFormato(i)
+/** Etiqueta curta para os cartões do painel: "OBRA 40%", "MONITORAMENTO 3 entregas"; vazio no comando simples. */
+export const etiquetaFormato = (i: Item) => (i.formato === 'simples' ? '' : `${i.formato === 'obra' ? 'OBRA' : 'MONITORAMENTO'} · ${andamento(i)}`)
 export const nomeFormato = (i: Pick<Item, 'formato' | 'tipo'>) =>
   i.formato === 'obra' ? 'Monitoramento de Obras' : i.formato === 'monitoramento' ? 'Monitoramento' : i.tipo === 'comando' ? 'Comando' : 'Tarefa'
 

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { CIENCIA_DESDE, chefeMeMandou, cienciaDoItem, contagem } from '../lib/ciencia'
 import './ciencia.css'
-import { andamento, atrasado, fechado, type Item, type Membro } from '../lib/modelo'
+import { andamento, atrasado, etiquetaFormato, fechado, type Item, type Membro } from '../lib/modelo'
 
 /*
  * B2-05 · Modelo A (dono, 06/12): cartão "Chefe me mandou" no painel de quem recebe.
@@ -23,7 +23,7 @@ export function ChefeMandou({ eu, itens, membros, ir }: { eu: Membro; itens: Ite
       {lista.length > 0 && <div className="ci-cont cm-cont">{contagem(lista).map((c) => <span key={c.k} className={CL[c.k]}>{c.t(c.n)}</span>)}</div>}
       {ver.map((i) => (
         <button key={i.id} className={'cm-it ' + CL[i.nivel]} onClick={() => ir('#item/' + i.id)}>
-          <span className={'ci-tag ' + CL[i.nivel]}>{ROT[i.nivel]}</span>
+          <span className="cm-tags"><span className={'ci-tag ' + CL[i.nivel]}>{ROT[i.nivel]}</span>{i.formato !== 'simples' && <span className="ci-tag fmt">{etiquetaFormato(i)}</span>}</span>
           <b>{i.titulo}</b>
           <small>{i.criador_assinatura || i.criador_nome} · prazo {dia(i.prazo)} · {i.ciencias?.[eu.id] ? <em className="cm-ok">ciência dada</em> : <em className="cm-sem">sem ciência</em>}</small>
         </button>
@@ -39,7 +39,7 @@ export function ChefeMandou({ eu, itens, membros, ir }: { eu: Membro; itens: Ite
  * andamento e ciência. Atrasados primeiro.
  */
 const PESO: Record<string, number> = { urgente: 3, media: 2, normal: 1 }
-const situacao = (i: Item) => (i.formato === 'simples' ? (i.status === 'andamento' || i.iniciado_em ? 'em andamento' : 'não iniciado') : andamento(i))
+const situacao = (i: Item) => (i.status === 'andamento' || i.iniciado_em || (i.formato !== 'simples' && andamento(i) !== '0%') ? 'em andamento' : 'não iniciado')
 function paraQuem(i: Item) {
   const n = Object.values(i.participantes ?? {}).filter((p) => p.papel === 'destino').map((p) => (p.nome || '').trim().split(/\s+/)[0])
   return n.length ? (n.length > 2 ? `${n.slice(0, 2).join(', ')} +${n.length - 2}` : n.join(' e ')) : 'sem destino'
@@ -64,7 +64,7 @@ export function MeusComandos({ eu, itens, ir }: { eu: Membro; itens: Item[]; ir:
         const c = cienciaDoItem(i), atr = atrasado(i, agora)
         return (
           <button key={i.id} className={'cm-it ' + CL[i.nivel]} onClick={() => ir('#item/' + i.id)}>
-            <span className="cm-tags"><span className={'ci-tag ' + CL[i.nivel]}>{ROT[i.nivel]}</span>{atr && <span className="ci-tag atr">ATRASADO</span>}</span>
+            <span className="cm-tags"><span className={'ci-tag ' + CL[i.nivel]}>{ROT[i.nivel]}</span>{atr && <span className="ci-tag atr">ATRASADO</span>}{i.formato !== 'simples' && <span className="ci-tag fmt">{etiquetaFormato(i)}</span>}</span>
             <b>{i.titulo}</b>
             <small>Para {paraQuem(i)} · prazo {dia(i.prazo)} · {situacao(i)}</small>
             {c.total > 0 && i.criado_em >= CIENCIA_DESDE && <small>Ciência: <em className={c.faltam.length ? 'cm-sem' : 'cm-ok'}>{c.deram.length} de {c.total}</em>{c.faltam.length > 0 && c.faltam.length <= 2 ? ` · falta ${c.faltam.map((n) => n.split(' ')[0]).join(' e ')}` : ''}</small>}

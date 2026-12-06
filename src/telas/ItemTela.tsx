@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import {
   aceitarApoio, adicionarApoio, iniciarItem, recusarApoio, cancelarItem, cobrar, editarItem, monitorar, repassarItem, comentar, concluirParte, enviarVarios, excluirItem, fecharItem, informarProgresso, reabrirItem, rejeitarItem, validarProgresso, avancar, registrarEntrega,
 } from '../lib/dados'
-import { andamento, assinatura, atrasado, ehNucleo, ehResponsavel, nomesResponsaveis, semPct, temResponsavel, falta, fechado, NIVEIS, nomeFormato, percentual, quando, type Item, type Membro, type Nivel, type Registro } from '../lib/modelo'
+import { andamento, assinatura, atrasado, ehNucleo, ehResponsavel, nomesResponsaveis, semPct, temResponsavel, falta, fechado, NIVEIS, rotuloItem, percentual, quando, type Item, type Membro, type Nivel, type Registro } from '../lib/modelo'
 import { Anexos, Avatar, Barra, EscolherArquivos, EscolherPessoas, useAcao } from '../ui'
 import { BotaoRelatorio, relatorioItem } from './Relatorio'
 import { CarimboCiencia } from './Ciencia'
@@ -61,7 +61,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
         {i.nivel === 'urgente' && aberto && <span className="tag u">URGENTE</span>}
         {atrasado(i) && <span className="tag a">ATRASADO</span>}
         {i.nivel === 'media' && <span className="tag">Média</span>}
-        <span className="tag">{nomeFormato(i)}</span>
+        <span className="tag">{rotuloItem(i)}</span>
         {i.status === 'resolvido' && <span className="tag v">Resolvido</span>}
         {i.status === 'rejeitado' && <span className="tag">Rejeitado</span>}
         {i.status === 'cancelado' && <span className="tag">Cancelado</span>}
