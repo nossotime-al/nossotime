@@ -332,6 +332,10 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
      Cada bloco pode ser arrastado, maximizado ou tirado (com senha); "＋ Adicionar" põe qualquer dado (30/11). */
   const T = tituloChefe(eu)
   const podeCartao = eu.adm || eu.dono || ehChefe(eu.tipo)
+  // Dados públicos: dentro de uma secretaria com área (SEMED = Educação, SMS = Saúde), todos veem só a área dela,
+  // até o dono (pedido do dono 06/12). Tudo junto só no Gabinete do Prefeito/Governador.
+  const areaOrg = areaDoOrgao(nomeOrg ?? '')
+  const dadosTodos = areaOrg == null && (Boolean(todas) || Boolean(eu.dono) || ['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(eu.tipo))
   const pecas: Peca[] = [
     ...(minhasReunioesAgora(eu, reunioes).length ? [{ id: 'reuniao-agora', titulo: 'Reunião acontecendo agora', col: 'resumo' as const, no: <ReuniaoAgora eu={eu} reunioes={reunioes} ir={ir} solta /> }] : []),
     // cada pedaço do topo é um bloco solto (02/12: nada geminado)
@@ -363,9 +367,9 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
     ...(obras.length > 0 ? [{ id: 'obras', titulo: 'Obras em destaque', col: 'lado' as const, no: <section className={'bloco' + (estilo ? ' so-desktop-bloco' : '')}><h2>🏗️ Obras em destaque</h2>{obras.slice(0, 3).map((i) => <button key={i.id} className="item obra" onClick={() => ir('#item/' + i.id)}><strong>{i.titulo}</strong><small>{i.local ? i.local + ' · ' : ''}Resp.: {i.responsavel_nome || 'sem responsável'} · {andamentoDe(i)}</small>{!semPct(i) && <Barra pct={percentual(i)} />}</button>)}</section> }] : []),
     // B1-01: dado público do IBGE para todos os chefes (Prefeito, Governador, Vice e Secretário)
     // B1-07: recursos recebidos (emendas e repasses pagos); secretário só vê a área dele
-    ...((ehChefe(eu.tipo) || eu.dono) ? [{ id: 'recursos', titulo: 'Recursos e contas', col: 'lado' as const, no: <AlertasRecursos eu={eu} todas={Boolean(todas) || Boolean(eu.dono) || ['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(eu.tipo)} nomeOrg={nomeOrg ?? ''} /> }] : []),
+    ...((ehChefe(eu.tipo) || eu.dono) ? [{ id: 'recursos', titulo: 'Recursos e contas', col: 'lado' as const, no: <AlertasRecursos eu={eu} todas={dadosTodos} nomeOrg={nomeOrg ?? ''} /> }] : []),
     // B1-09: alertas de saúde (doença acima da média) para o Secretário de Saúde e os chefes que veem tudo
-    ...((eu.dono || ['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(eu.tipo) || todas || (eu.tipo === 'secretario' && areaDoOrgao(nomeOrg ?? '') === 'saude')) ? [{ id: 'alertas-saude', titulo: 'Alertas de saúde', col: 'lado' as const, no: <AlertasRecursos tipo="saude" eu={eu} todas={Boolean(todas) || Boolean(eu.dono) || ['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(eu.tipo)} nomeOrg={nomeOrg ?? ''} /> }] : []),
+    ...((dadosTodos || ((eu.tipo === 'secretario' || eu.dono) && areaOrg === 'saude')) ? [{ id: 'alertas-saude', titulo: 'Alertas de saúde', col: 'lado' as const, no: <AlertasRecursos tipo="saude" eu={eu} todas={dadosTodos} nomeOrg={nomeOrg ?? ''} /> }] : []),
     ...((ehChefe(eu.tipo) || eu.dono) ? [{ id: 'alfabetizacao', titulo: 'Alfabetização (IBGE)', col: 'lado' as const, no: <CardAlfabetizacao ir={ir} /> }] : []),
     ...(veTudo ? [{ id: 'operacao', titulo: 'Time Operação · Chamados', col: 'lado' as const, no: <TimeOperacao /> }, { id: 'inspecao', titulo: 'Time Operação · Inspeção', col: 'lado' as const, no: <InspecaoResumo /> }] : []),
     ...blocosSoltos.map((b) => ({ id: 'bloco-' + b.id, titulo: b.titulo, col: 'lado' as const, no: <BlocoSolto b={b} /> })),
