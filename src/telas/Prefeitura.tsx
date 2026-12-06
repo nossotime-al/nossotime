@@ -3,7 +3,7 @@ import { onValue, ref } from 'firebase/database'
 import { escutarItensDe, escutarSecretarias } from '../lib/dados'
 import { db, entrarNaSecretaria } from '../lib/firebase'
 import type { OrgaoNT } from '../lib/acesso'
-import { atrasado, cargoChefe, chefeMaior, fechado, nomeFormato, nomeGoverno, numeros, percentual, quando, type Item } from '../lib/modelo'
+import { atrasado, cargoChefe, fechado, nomeFormato, nomeGoverno, numeros, percentual, quando, type Item } from '../lib/modelo'
 import { BotaoRelatorio, relatorioItens, type DadosRelatorio } from './Relatorio'
 import { Titulo } from '../ui'
 

@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef,
 import { onValue, ref } from 'firebase/database'
 import { escutarItensDe, escutarSecretarias } from '../lib/dados'
 import { auth, db, no, ORG } from '../lib/firebase'
-import { atrasado, cargoChefe, chefeMaior, doChefe, fechado, type Item, type Membro, type Reuniao } from '../lib/modelo'
+import { atrasado, cargoChefe, doChefe, fechado, type Item, type Membro, type Reuniao } from '../lib/modelo'
 import { definirNumeros } from './Atualizar'
 import logoEscuro from '../assets/nosso-time-escuro.svg'
 import './sala.css'
