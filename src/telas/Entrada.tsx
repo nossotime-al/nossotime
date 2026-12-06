@@ -8,7 +8,7 @@ import { celularDoLogin, confirmarLogin, mandarCodigoLogin } from '../lib/duasEt
 import type { MultiFactorResolver } from 'firebase/auth'
 import { get, ref } from 'firebase/database'
 import logo from '../assets/nosso-time.svg'
-import logoNoite from '../assets/nosso-time-entrada.svg'
+import logoNoite from '../assets/nosso-time-escuro.svg'
 import { marcaGuardada } from '../lib/marcaApp'
 
 const params = new URLSearchParams(location.search)
