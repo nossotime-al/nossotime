@@ -15,7 +15,11 @@ import { atrasado, fechado, quando, type Item, type Reuniao } from '../lib/model
 /** barra = índice da coluna numérica que vira barra (gráfico dentro da tabela). */
 export type Secao = { titulo: string; colunas: string[]; linhas: (string | number)[][]; vazio?: string; barra?: number }
 export type Fatia = { rotulo: string; valor: number; cor: string }
-export type DadosRelatorio = { titulo: string; sub?: string; numeros: { rotulo: string; valor: string | number; cor?: string }[]; secoes: Secao[]; grafico?: { titulo: string; fatias: Fatia[] }; resumo?: string }
+/** B2-02: foto anexada no cartão, com a data e quem anexou. grupo = de qual cartão (relatórios com vários). */
+export type FotoRelatorio = { url: string; legenda: string; quando: number; quem: string; grupo?: string }
+export type DadosRelatorio = { titulo: string; sub?: string; numeros: { rotulo: string; valor: string | number; cor?: string }[]; secoes: Secao[]; grafico?: { titulo: string; fatias: Fatia[] }; resumo?: string; fotos?: FotoRelatorio[] }
+/** Máximo de fotos num relatório de vários cartões (o PDF não fica gigante); o resto fica no app. */
+export const LIMITE_FOTOS = 60
 export type Periodo = 7 | 30 | 90 | 0
 const PERIODOS: { p: Periodo; t: string }[] = [{ p: 7, t: '7 dias' }, { p: 30, t: '30 dias' }, { p: 90, t: '90 dias' }, { p: 0, t: 'Tudo' }]
 export const desdeDe = (p: Periodo) => (p ? Date.now() - p * 864e5 : 0)
@@ -105,11 +109,49 @@ function FolhaRelatorio({ gerar, fechar, semPeriodo, inicial }: { gerar: (desde:
             </section>
           )
         })}
+        {!!d.fotos?.length && <FotosRelatorio fotos={d.fotos} />}
         <footer><img src={logoNT} alt="" /> Relatório gerado pelo Nosso Time a partir dos registros do app, sem edição manual · {quando(Date.now())}</footer>
       </article>
     </div>,
     document.body,
   )
+}
+
+/** B2-02: fotos do cartão em grade. Até 6 fotos: 2 por linha, grandes; mais que isso: miniaturas, 4 por linha. */
+function FotosRelatorio({ fotos }: { fotos: FotoRelatorio[] }) {
+  const mostrar = fotos.slice(0, LIMITE_FOTOS)
+  const grupos = new Map<string, FotoRelatorio[]>()
+  mostrar.forEach((f) => grupos.set(f.grupo ?? '', [...(grupos.get(f.grupo ?? '') ?? []), f]))
+  const mini = mostrar.length > 6
+  return (
+    <section className="rel-fotos">
+      <h2>Fotos anexadas <small>{fotos.length}</small></h2>
+      {[...grupos.entries()].map(([g, fs]) => (
+        <div key={g || '-'} className="rel-fotos-grupo">
+          {g && <h3>{g}</h3>}
+          <div className={'rel-fotos-grade' + (mini ? ' mini' : '')}>
+            {fs.map((f, k) => (
+              <figure key={f.url + k}>
+                <img src={f.url} alt={f.legenda} loading="eager" />
+                <figcaption><b>{f.legenda}</b><span>{quando(f.quando)} · {f.quem}</span></figcaption>
+              </figure>
+            ))}
+          </div>
+        </div>
+      ))}
+      {fotos.length > LIMITE_FOTOS && <p className="dica">Mais {fotos.length - LIMITE_FOTOS} foto(s) no app. Gere o relatório de cada cartão para ver todas.</p>}
+    </section>
+  )
+}
+
+const ehImagem = (a: { tipo?: string; nome?: string; url?: string }) => /^image\//.test(a.tipo ?? '') || /\.(jpe?g|png|webp|gif|heic)$/i.test(a.nome ?? '')
+/** B2-02: todas as fotos anexadas num cartão (pedido, registros, entregas e fechamento), com data e quem anexou. */
+export function fotosDoItem(i: Item, grupo?: string): FotoRelatorio[] {
+  const fotos: FotoRelatorio[] = []
+  Object.values(i.registros ?? {}).forEach((r) => (r.anexos ?? []).filter(ehImagem).forEach((a) => fotos.push({ url: a.url, legenda: (r.texto || a.nome || 'Foto').slice(0, 80), quando: r.em, quem: r.nome, grupo })))
+  ;(i.fechamento?.anexos ?? []).filter(ehImagem).forEach((a) => fotos.push({ url: a.url, legenda: 'Fechamento: ' + (a.nome || 'foto'), quando: i.fechamento!.em, quem: i.fechamento!.nome, grupo }))
+  const vistos = new Set<string>()
+  return fotos.filter((f) => (vistos.has(f.url) ? false : (vistos.add(f.url), true))).sort((a, b) => a.quando - b.quando)
 }
 
 /* ---------------------------------------------------------------- relatórios prontos */
@@ -137,6 +179,7 @@ export function relatorioItens(itens: Item[], desde: number, titulo = 'Comandos 
   const col = ['Assunto', 'Tipo', 'Situação', 'Prazo', 'Com quem', 'Criado em']
   return {
     titulo, sub,
+    fotos: doPeriodo.flatMap((i) => fotosDoItem(i, i.titulo)),
     resumo: `No período há ${doPeriodo.length} comando(s)/tarefa(s): ${abertos.length} em aberto, ${atras.length} atrasado(s) e ${resolvidos.length} resolvido(s).${atras.length ? ` Atenção: ${atras.length} passou(aram) do prazo.` : ' Nenhum atraso.'}`,
     grafico: { titulo: '📊 Situação no período', fatias: [
       { rotulo: 'Atrasados', valor: atras.length, cor: '#dc2626' },
@@ -165,6 +208,7 @@ export function relatorioItem(i: Item): DadosRelatorio {
   const regs = Object.values(i.registros ?? {}).sort((a, b) => a.em - b.em)
   return {
     titulo: i.titulo,
+    fotos: fotosDoItem(i),
     sub: `${i.tipo === 'comando' ? 'Comando' : 'Tarefa'} · ${situacaoItem(i)} · criado por ${i.criador_assinatura} em ${quando(i.criado_em)}`,
     numeros: [
       { rotulo: 'Prazo', valor: dia(i.prazo) },

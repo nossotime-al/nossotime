@@ -929,3 +929,16 @@ body.painel-cheio .dock { display:none !important }
 body.painel-cheio { overflow:hidden }
 .painel-cheio-mesa { position:fixed; inset:0; z-index:900; overflow:auto; padding:14px; background:var(--fundo, #0b1d3d) }
 .livro-tela { margin-left:10px; white-space:nowrap }
+
+/* B2-02: fotos anexadas no relatório (grade; miniaturas quando são muitas) */
+.rel-fotos h3 { font-size:13px; margin:12px 0 6px; color:#334155 }
+.rel-fotos-grade { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
+.rel-fotos-grade.mini { grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px }
+.rel-fotos figure { margin:0; break-inside:avoid; page-break-inside:avoid; border:1px solid #e2e8f0; border-radius:10px; overflow:hidden; background:#f8fafc }
+.rel-fotos img { display:block; width:100%; aspect-ratio:4/3; object-fit:cover; background:#e2e8f0 }
+.rel-fotos figcaption { padding:6px 8px; font-size:11.5px; line-height:1.35; display:flex; flex-direction:column; gap:1px }
+.rel-fotos figcaption b { color:#0f172a; font-weight:600 }
+.rel-fotos figcaption span { color:#64748b }
+.rel-fotos-grade.mini figcaption { font-size:10px; padding:4px 6px }
+@media (max-width:520px) { .rel-fotos-grade.mini { grid-template-columns:repeat(3,minmax(0,1fr)) } }
+@media print { .rel-fotos-grade.mini { grid-template-columns:repeat(4,minmax(0,1fr)) } }
