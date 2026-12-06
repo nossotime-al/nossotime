@@ -90,6 +90,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg }: { fonte: string; ir: (h:
   const cu = useNo<CadUnico>(`${base}/cadunico`)
   const sh = useNo<SihDados>(`${base}/sih`)
   const sa = useNo<SiaDados>(`${base}/sia`)
+  const so = useNo<SimDados>(`${base}/sim`)
   const [atualizando, setAtualizando] = useState('')
   const [cheia, setCheia] = useState(false)
   const atual = FONTES.some((f) => f.id === fonte && !('breve' in f) && vePara(f, area)) ? fonte : 'ibge'
@@ -156,7 +157,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg }: { fonte: string; ir: (h:
       </div>
       {atual === 'ibge' && <><PainelPerfil pf={pf} lugar={lugar} /><PainelIbge lugar={lugar} alfa={alfa} /></>}
       {atual === 'educacao' && <PainelEducacao ed={ed} />}
-      {atual === 'datasus' && <PainelDatasus cn={cn} lt={lt} sn={sn} pn={pn} sh={sh} sa={sa} estado={lugar?.tipo === 'estado'} />}
+      {atual === 'datasus' && <PainelDatasus cn={cn} lt={lt} sn={sn} pn={pn} sh={sh} sa={sa} so={so} estado={lugar?.tipo === 'estado'} />}
       {atual === 'assistencia' && <PainelAssistencia cu={cu} estado={lugar?.tipo === 'estado'} />}
       {atual === 'repasses' && <PainelRepasses rp={rp} area={area} local={lugar?.nome || nomeOrg} />}
       {atual === 'siconfi' && <PainelSiconfi sc={sc} area={area} />}
@@ -524,7 +525,7 @@ function Vacinacao({ pn, estado }: { pn: PniDados | null; estado?: boolean }) {
     </section>
   )
 }
-function PainelDatasus({ cn, lt, sn, pn, sh, sa, estado }: { cn: CnesDados | null | undefined; lt: LeitosDados | null | undefined; sn: SinanDados | null | undefined; pn: PniDados | null | undefined; sh?: SihDados | null; sa?: SiaDados | null; estado?: boolean }) {
+function PainelDatasus({ cn, lt, sn, pn, sh, sa, so, estado }: { cn: CnesDados | null | undefined; lt: LeitosDados | null | undefined; sn: SinanDados | null | undefined; pn: PniDados | null | undefined; sh?: SihDados | null; sa?: SiaDados | null; so?: SimDados | null; estado?: boolean }) {
   const [busca, setBusca] = useState('')
   const [tipo, setTipo] = useState('')
   const [verHosp, setVerHosp] = useState(false)
@@ -539,6 +540,7 @@ function PainelDatasus({ cn, lt, sn, pn, sh, sa, estado }: { cn: CnesDados | nul
       <Doencas sn={sn} estado={estado} />
       {sh !== undefined && <Internacoes sh={sh} estado={estado} />}
       {sa !== undefined && <Ambulatorial sa={sa} estado={estado} />}
+      {so !== undefined && <Mortalidade so={so} estado={estado} />}
       <Vacinacao pn={pn} estado={estado} />
       <section className="bloco dp-card dp-pagina">
         <p className="dp-sec">SAÚDE · CNES{cn?.rede ? ` · REDE ${cn.rede.toUpperCase()}` : ''}</p>
@@ -742,6 +744,54 @@ function Ambulatorial({ sa, estado }: { sa: SiaDados | null; estado?: boolean })
           <div key={g.codigo} className="dp-item"><span><b>{g.nome}</b><small>{g.ano_passado ? `${n(g.ano_passado)} em ${sa.ano_passado_rotulo}` : ''}</small></span><span className="dp-v"><b>{n(g.ultimo)}</b><small>no mês</small></span></div>
         ))}
         <Data em={sa.coletado_em} fonte={sa.fonte} />
+      </>}
+    </section>
+  )
+}
+
+/* ------------------------------------------------------------------ B1-15 Mortalidade (SIM, robô do TABNET) */
+type CausaSim = { nome: string; ultimo: number; ano_anterior: number | null; media: number | null; acima?: boolean }
+type SimDados = { ano?: number; total?: number; total_ano_anterior?: number | null; causas?: CausaSim[]; causas_acima?: string[]; meses?: { mes: string; n: number }[]; totais?: { ano: number; n: number }[]; aviso?: string; coletado_em?: number; fonte?: string }
+function Mortalidade({ so, estado }: { so: SimDados | null; estado?: boolean }) {
+  const n = (v?: number | null) => (v ?? 0).toLocaleString('pt-BR')
+  const d = so?.total && so.total_ano_anterior ? ((so.total - so.total_ano_anterior) / so.total_ano_anterior) * 100 : null
+  const causas = (so?.causas ?? []).slice(0, 6)
+  const max = Math.max(1, ...causas.map((c) => c.ultimo))
+  const anos = so?.totais ?? []
+  const maxAno = Math.max(1, ...anos.map((a) => a.n))
+  return (
+    <section className="bloco dp-card dp-pagina">
+      <p className="dp-sec">SAÚDE · SIM · MORTALIDADE{so?.ano ? ` · ${so.ano}` : ''}</p>
+      <div className="dp-tit"><b>{estado ? 'Óbitos de moradores do estado' : 'Óbitos de moradores da cidade'}</b><small>por causa, pelo local onde a pessoa morava, uma vez por semana</small></div>
+      {!so && <p className="dica">Os óbitos aparecem aqui depois da primeira coleta automática (uma vez por semana).</p>}
+      {so?.aviso && <p className="dp-aviso">{so.aviso}</p>}
+      {so?.ano && <>
+        <div className="dp-kpis">
+          <div><b>{n(so.total)}</b><small>óbitos em {so.ano}</small></div>
+          <div><b>{d == null ? '-' : `${d >= 0 ? '+' : ''}${pct(d)}%`}</b><small>que em {so.ano - 1} ({n(so.total_ano_anterior)})</small></div>
+        </div>
+        {causas.length > 0 && <>
+          <p className="dp-sec">PRINCIPAIS CAUSAS</p>
+          {causas.map((c) => {
+            const v = c.ano_anterior ? ((c.ultimo - c.ano_anterior) / c.ano_anterior) * 100 : null
+            return (
+              <div key={c.nome} className={'dp-vac' + (c.acima ? ' abaixo' : '')}>
+                <div className="dp-t"><span>{c.nome}</span><b>{n(c.ultimo)}</b></div>
+                <div className="dp-trilho"><i style={{ width: `${Math.max(3, (c.ultimo / max) * 100)}%` }} />{c.media != null && <s style={{ left: `${Math.min(100, (c.media / max) * 100)}%` }} />}</div>
+                <small className="dp-doenca-r">{v == null ? '' : `${v >= 0 ? '+' : ''}${pct(v)}% que em ${so.ano! - 1}`}{c.acima ? ` · acima da média de ${n(c.media)} por ano` : ''}</small>
+              </div>
+            )
+          })}
+          <small className="dp-doenca-r">Traço = média dos anos anteriores.</small>
+        </>}
+        {anos.length > 1 && <>
+          <p className="dp-sec">ÓBITOS POR ANO</p>
+          <div className="dp-semanas dp-meses dp-anos" aria-label="Óbitos por ano">
+            {anos.map((a, i) => <i key={a.ano} title={`${a.ano}: ${n(a.n)}`} className={i === anos.length - 1 ? 'deste' : ''} style={{ height: `${Math.max(3, (a.n / maxAno) * 100)}%` }} />)}
+          </div>
+          <div className="dp-anos-r">{anos.map((a) => <span key={a.ano}>{a.ano}</span>)}</div>
+        </>}
+        <Data em={so.coletado_em} fonte={so.fonte} />
       </>}
     </section>
   )

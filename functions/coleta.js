@@ -488,6 +488,14 @@ const FONTES = [
     coletar: (lugar) => require('./sia').coletarSia(lugar),
   },
   {
+    // B1-15: mortalidade (SIM): óbitos por mês e por causa, por ano (o Ministério fecha cada ano com 1 a 2 anos de atraso).
+    // Causa 15% acima da média dos anos anteriores: alerta de saúde nos 3 canais (functions/sim.js).
+    id: 'sim',
+    nome: 'Mortalidade (SIM)',
+    intervaloDias: 7,
+    coletar: (lugar) => require('./sim').coletarSim(lugar),
+  },
+  {
     // B1-12: CadÚnico e Bolsa Família (MDS), uma vez por semana. Governo soma as cidades do estado.
     // Extrema pobreza subiu ou caiu 5% ou mais: alerta para Assistência Social e chefes, nos 3 canais (functions/alertas.js).
     id: 'cadunico',
@@ -566,7 +574,7 @@ async function coletarFonteAgora(inst, fonteId) {
  * os sites do governo. */
 const ORIGENS = ['https://nossotime.site', 'https://www.nossotime.site']
 const QUADROS = { ibge: ['alfabetizacao', 'ibge_perfil'], emendas: ['emendas'], siconfi: ['siconfi'], repasses: ['repasses_estado'],
-  educacao: ['educacao_inep'], datasus: ['sinan', 'sih', 'sia', 'cnes', 'leitos', 'pni'], assistencia: ['cadunico'] }
+  educacao: ['educacao_inep'], datasus: ['sinan', 'sih', 'sia', 'sim', 'cnes', 'leitos', 'pni'], assistencia: ['cadunico'] }
 functions.http('atualizarDados', async (req, res) => {
   const o = req.get('Origin') || ''
   if (ORIGENS.includes(o) || /^http:\/\/localhost:\d+$/.test(o)) res.set('Access-Control-Allow-Origin', o)

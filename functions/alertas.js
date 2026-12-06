@@ -191,6 +191,18 @@ SAUDE.sia = (antigo, novo) => {
   return out
 }
 
+// B1-15: óbitos por uma causa 15% acima da média dos anos anteriores (com 20+ óbitos). Um alerta por causa e ano.
+SAUDE.sim = (antigo, novo) => {
+  if (!novo || !novo.ano) return []
+  const n = (v) => Number(v || 0).toLocaleString('pt-BR')
+  return (novo.causas || []).filter((c) => c.acima).map((c) => ({
+    tipo: 'doenca', titulo: `Óbitos por ${c.nome.toLowerCase()} acima da média`, origem: `Mortalidade de ${novo.ano} (dado com atraso do Ministério)`,
+    area: 'saude', area_nome: 'Saúde', valor: c.ultimo, media: c.media,
+    texto: `${n(c.ultimo)} óbitos em ${novo.ano} (média de ${n(c.media)} por ano antes${c.ano_anterior != null ? `; ${n(c.ano_anterior)} em ${novo.ano - 1}` : ''})`,
+    ref: `sim-${c.nome.slice(0, 40)}-${novo.ano}`,
+  }))
+}
+
 /* ------------------------------------------------------------------ quem recebe */
 async function destinatarios(inst, area) {
   const orgaos = (await db().ref(`instituicoes/${inst}/orgaos`).get()).val() || {}
