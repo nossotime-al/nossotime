@@ -1,3 +1,4 @@
+import { BotoesAnalise } from './AnaliseIA'
 import { useEffect, useRef, useState } from 'react'
 import { onValue, ref } from 'firebase/database'
 import { auth, db, INST } from '../lib/firebase'
@@ -168,6 +169,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina }: { f
           )
         })}
       </div>
+      <BotoesAnalise key={atual} quadro={atual} nomeQuadro={FONTES.find((f) => f.id === atual)?.nome ?? ''} area={area} ir={ir} />
       <div ref={quadroRef}>
       {atual === 'ibge' && <><PainelPerfil pf={pf} lugar={lugar} /><PainelIbge lugar={lugar} alfa={alfa} /></>}
       {atual === 'educacao' && <PainelEducacao ed={ed} />}

@@ -1,0 +1,160 @@
+import { useEffect, useRef, useState } from 'react'
+import { limitToLast, onValue, orderByChild, query, ref, set } from 'firebase/database'
+import { auth, db, INST } from '../lib/firebase'
+import { pedirAnalise, pedirReuniao } from '../lib/dados'
+import { Icone } from '../icones'
+import { BotaoRelatorioTela } from './Relatorio'
+
+/*
+ * B3-20 (pedido do dono 06/12, Modelo B escolhido): em cada quadro de Dados públicos, "Veja a nossa análise" (dossiê da IA)
+ * e "Reunião com o time de técnicos" (travado até abrir a análise). A IA só roda (e gasta crédito) quando o chefe aperta:
+ * se já existe análise de hoje, abre ela; uma nova só com "Gerar nova análise". Robô da memória: o servidor manda a análise
+ * anterior junto e a IA compara (functions/ia.js). Histórico em "Análises anteriores".
+ */
+type Mudou = { indicador: string; antes: string; agora: string; direcao: 'melhorou' | 'piorou' | 'igual' }
+type Reuniao = { quadro_atual?: string; manter?: string[]; corrigir?: string[]; acoes?: { tecnico: string; acao: string; prazo: string }[]; cobrar_proxima?: string[]; nao_esperar?: string[]; em: number }
+export type Analise = {
+  id: string; em: number; anterior_em?: number | null; situacao?: 'bom' | 'atencao' | 'critico'; resumo?: string; prazo?: string
+  numeros?: { indicador: string; valor: string }[]; mudou?: Mudou[]; melhorar?: { ponto: string; como: string }[]; se_nao_melhorar?: string
+  impacto?: { resolver?: string; deixar?: string }; prioridades?: { ordem: number; titulo: string; urgencia?: string }[]
+  cobrar?: { quem: string; oque: string; ate: string }[]; reuniao?: Reuniao
+}
+const dia = (t?: number | null) => (t ? new Date(t).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' }) : '')
+const hora = (t?: number) => (t ? new Date(t).toLocaleString('pt-BR', { timeZone: 'America/Maceio', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '')
+const hoje = (t?: number) => dia(t) === dia(Date.now())
+const lista = <T,>(v: T[] | Record<string, T> | undefined): T[] => (Array.isArray(v) ? v : v ? Object.values(v) : [])
+
+function useAnalises(escopo: string, quadro: string) {
+  const [l, setL] = useState<Analise[] | null>(null)
+  useEffect(() => onValue(query(ref(db, `instituicoes_extensoes/${INST}/analises_ia/${escopo}/${quadro}`), orderByChild('em'), limitToLast(20)),
+    (s) => { const v = (s.val() ?? {}) as Record<string, Omit<Analise, 'id'>>; setL(Object.entries(v).map(([id, a]) => ({ ...a, id })).sort((a, b) => b.em - a.em)) }, () => setL([])), [escopo, quadro])
+  return l
+}
+function useVista(escopo: string, quadro: string) {
+  const uid = auth.currentUser?.uid
+  const [v, setV] = useState<number | null>(null)
+  useEffect(() => (uid ? onValue(ref(db, `instituicoes_extensoes/${INST}/analises_vistas/${uid}/${escopo}_${quadro}`), (s) => setV(s.val() as number | null), () => setV(null)) : undefined), [uid, escopo, quadro])
+  return v
+}
+const marcarVista = (escopo: string, quadro: string, em: number) => {
+  const uid = auth.currentUser?.uid
+  if (uid) void set(ref(db, `instituicoes_extensoes/${INST}/analises_vistas/${uid}/${escopo}_${quadro}`), em).catch(() => undefined)
+}
+
+/** Botões no quadro (página 4 e tela Dados públicos). */
+export function BotoesAnalise({ quadro, nomeQuadro, area, ir }: { quadro: string; nomeQuadro: string; area: string | null; ir: (h: string) => void }) {
+  const escopo = area ?? 'todas'
+  const analises = useAnalises(escopo, quadro)
+  const vista = useVista(escopo, quadro)
+  const [aberta, setAberta] = useState<null | 'analise' | 'reuniao'>(null)
+  const [ocupado, setOcupado] = useState(false)
+  const [erro, setErro] = useState('')
+  const ultima = analises?.[0]
+  const gerar = async () => {
+    setOcupado(true); setErro('')
+    try { await pedirAnalise(quadro); setAberta('analise') } catch (e) { setErro((e as Error).message) } finally { setOcupado(false) }
+  }
+  const veja = () => {
+    if (ultima && hoje(ultima.em)) { marcarVista(escopo, quadro, ultima.em); setAberta('analise') } else void gerar()
+  }
+  const liberada = Boolean(vista)
+  return (
+    <div className="ai-botoes">
+      <button className="ai-bt p" disabled={ocupado || analises === null} onClick={veja}>
+        <Icone n="ia" t={16} />{ocupado ? 'A IA está analisando…' : ultima && hoje(ultima.em) ? 'Ver a análise de hoje' : 'Veja a nossa análise'}
+      </button>
+      <button className={'ai-bt g' + (liberada ? '' : ' trava')} disabled={!liberada || !ultima} onClick={() => setAberta('reuniao')} title={liberada ? '' : 'Libera depois que você abrir a análise deste quadro'}>
+        <Icone n={liberada ? 'equipe' : 'cadeado'} t={16} />Reunião com o time de técnicos
+      </button>
+      <small className="ai-dica">{erro || (liberada ? (ultima ? `Última análise: ${hora(ultima.em)}. Uma nova só é gerada (e gasta crédito) quando você pedir.` : '') : 'A reunião libera depois que você abrir a análise deste quadro.')}</small>
+      {aberta && analises && <JanelaAnalise quadro={quadro} nomeQuadro={nomeQuadro} escopo={escopo} analises={analises} aba={aberta} setAba={setAberta} gerar={gerar} ocupado={ocupado} erro={erro} ir={ir} />}
+    </div>
+  )
+}
+
+const virarComando = (ir: (h: string) => void, titulo: string, descricao: string) => {
+  try { sessionStorage.setItem('pre_item', JSON.stringify({ titulo: titulo.slice(0, 80), descricao })) } catch { /* */ }
+  ir('#novo')
+}
+const SIT = { bom: ['Bom', 'verde'], atencao: ['Atenção', 'laranja'], critico: ['Crítico', 'vermelho'] } as const
+
+function JanelaAnalise({ quadro, nomeQuadro, escopo, analises, aba, setAba, gerar, ocupado, erro, ir }: {
+  quadro: string; nomeQuadro: string; escopo: string; analises: Analise[]; aba: 'analise' | 'reuniao'; setAba: (a: null | 'analise' | 'reuniao') => void
+  gerar: () => Promise<void>; ocupado: boolean; erro: string; ir: (h: string) => void
+}) {
+  const [qual, setQual] = useState(0)
+  const [hist, setHist] = useState(false)
+  const [gerandoR, setGerandoR] = useState(false)
+  const [erroR, setErroR] = useState('')
+  const corpo = useRef<HTMLDivElement>(null)
+  const a = analises[Math.min(qual, analises.length - 1)]
+  useEffect(() => { if (a) marcarVista(escopo, quadro, a.em) }, [a?.id])
+  useEffect(() => { const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setAba(null) }; addEventListener('keydown', esc); return () => removeEventListener('keydown', esc) }, [])
+  if (!a) return null
+  const anterior = analises[qual + 1]
+  const [sitNome, sitCor] = SIT[a.situacao ?? 'atencao'] ?? SIT.atencao
+  const r = a.reuniao
+  const pedirR = async () => { setGerandoR(true); setErroR(''); try { await pedirReuniao(quadro, a.id) } catch (e) { setErroR((e as Error).message) } finally { setGerandoR(false) } }
+  const comando = (quem: string, oque: string, ate: string) => virarComando(ir, oque, `Da análise da IA de ${nomeQuadro} (${dia(a.em)}): ${oque}. Cobrar de: ${quem}. Até: ${ate}.`)
+  return (
+    <div className="ai-veu" role="dialog" aria-modal="true" aria-label={'Análise da IA: ' + nomeQuadro}>
+      <div className="ai-janela">
+        <header className="ai-cab">
+          <div><small className="ai-sobre">ANÁLISE DA IA</small><b>{nomeQuadro}</b><small>{hora(a.em)}{qual > 0 ? ' · análise anterior' : ''}</small></div>
+          <nav className="ai-abas">
+            <button className={aba === 'analise' ? 'on' : ''} onClick={() => setAba('analise')}>Análise</button>
+            <button className={aba === 'reuniao' ? 'on g' : 'g'} onClick={() => setAba('reuniao')}>Reunião com o time de técnicos</button>
+          </nav>
+          <div className="ai-acoes">
+            <button className="ai-mini" onClick={() => setHist(!hist)}><Icone n="relogio" t={15} />Análises anteriores ({analises.length})</button>
+            <BotaoRelatorioTela classe="ai-mini" rotulo={<><Icone n="documento" t={15} />Relatório</>} alvo={() => corpo.current} titulo={`${aba === 'reuniao' ? 'Reunião com o time de técnicos' : 'Análise da IA'} · ${nomeQuadro}`} sub={hora(a.em)} />
+            <button className="ai-mini" disabled={ocupado} onClick={() => { setQual(0); void gerar() }}><Icone n="ia" t={15} />{ocupado ? 'Analisando…' : 'Gerar nova análise'}</button>
+            <button className="ai-fechar" onClick={() => setAba(null)} aria-label="Fechar"><Icone n="fechar" t={18} /></button>
+          </div>
+        </header>
+        {hist && <div className="ai-hist">{analises.map((x, k) => <button key={x.id} className={k === qual ? 'on' : ''} onClick={() => { setQual(k); setHist(false) }}><b>{hora(x.em)}</b><span>{x.resumo?.slice(0, 90)}</span></button>)}</div>}
+        {erro && <p className="ai-erro">{erro}</p>}
+        <div ref={corpo} className="ai-corpo">
+          {aba === 'analise' ? (
+            <div className="ai-grade">
+              <section className={'ai-c ai-sit ' + sitCor}><h3>SITUAÇÃO</h3><div className="ai-sem"><i /><span><b>{sitNome}</b><small>{a.resumo}</small></span></div>
+                {a.prazo && <><h3>PRAZO</h3><p className="ai-prazo">{a.prazo}</p><small>antes de virar problema maior</small></>}</section>
+              <section className="ai-c ai-l2"><h3>LINHA DO TEMPO (ROBÔ DA MEMÓRIA)</h3>
+                {lista(a.mudou).length ? <div className="ai-tempo">
+                  <div><small>{dia(a.anterior_em ?? anterior?.em) || 'antes'}</small>{lista(a.mudou).map((m) => <p key={m.indicador}>{m.indicador}: {m.antes}</p>)}</div>
+                  <div><small className="ouro">Hoje</small>{lista(a.mudou).map((m) => <p key={m.indicador}>{m.indicador}: <b className={m.direcao === 'melhorou' ? 'sobe' : m.direcao === 'piorou' ? 'desce' : ''}>{m.agora} {m.direcao === 'melhorou' ? '▲' : m.direcao === 'piorou' ? '▼' : '='}</b></p>)}</div>
+                  <div><small className="verm">Se não melhorar</small><p>{a.se_nao_melhorar}</p></div>
+                </div> : <div className="ai-tempo">
+                  <div><small className="ouro">Hoje · primeira análise</small>{lista(a.numeros).slice(0, 6).map((n) => <p key={n.indicador}>{n.indicador}: <b>{n.valor}</b></p>)}</div>
+                  <div style={{ gridColumn: 'span 2' }}><small className="verm">Se não melhorar</small><p>{a.se_nao_melhorar}</p></div>
+                </div>}
+              </section>
+              <section className="ai-c"><h3>O QUE MELHORAR E COMO</h3>{lista(a.melhorar).map((m) => <p key={m.ponto}><b>{m.ponto}:</b> {m.como}</p>)}</section>
+              <section className="ai-c"><h3>IMPACTO</h3><p className="sobe">Resolvendo: {a.impacto?.resolver}</p><p className="desce">Deixando como está: {a.impacto?.deixar}</p></section>
+              <section className="ai-c"><h3>PRIORIDADES</h3>{lista(a.prioridades).sort((x, y) => x.ordem - y.ordem).map((p) => <div key={p.ordem} className="ai-pr"><span className={'n ' + (p.urgencia === 'urgente' ? 'r' : p.urgencia === 'alta' ? 'o' : 'b')}>{p.ordem}</span><p>{p.titulo}</p></div>)}</section>
+              <section className="ai-c ai-l3"><h3>O QUE COBRAR</h3>
+                <table><thead><tr><th>De quem</th><th>O quê</th><th>Até</th><th /></tr></thead>
+                  <tbody>{lista(a.cobrar).map((c) => <tr key={c.quem + c.oque}><td>{c.quem}</td><td>{c.oque}</td><td>{c.ate}</td><td><button className="ai-cmd" onClick={() => comando(c.quem, c.oque, c.ate)}>Virar comando</button></td></tr>)}</tbody></table>
+                <p className="ai-aviso">A análise é um auxílio. A decisão é do chefe.</p></section>
+            </div>
+          ) : !r ? (
+            <div className="ai-c ai-vazio"><h3>RESUMO PARA A REUNIÃO</h3><p>A IA prepara o resumo com os dados desta análise ({hora(a.em)}): quadro atual, o que manter, o que corrigir, ações para cada técnico com prazo, o que cobrar na próxima reunião e o que não pode esperar.</p>
+              <button className="ai-bt g" disabled={gerandoR} onClick={() => void pedirR()}><Icone n="equipe" t={16} />{gerandoR ? 'Preparando…' : 'Preparar o resumo da reunião'}</button>{erroR && <p className="ai-erro">{erroR}</p>}</div>
+          ) : (
+            <div className="ai-grade">
+              <section className="ai-c ai-l3"><h3>QUADRO ATUAL</h3><p>{r.quadro_atual}</p></section>
+              <section className="ai-c"><h3>O QUE ESTÁ DANDO CERTO (MANTER)</h3>{lista(r.manter).map((t) => <p key={t} className="sobe">{t}</p>)}</section>
+              <section className="ai-c"><h3>O QUE ESTÁ DANDO ERRADO (CORRIGIR)</h3>{lista(r.corrigir).map((t) => <p key={t} className="desce">{t}</p>)}</section>
+              <section className="ai-c"><h3>NÃO PODE FICAR PARA DEPOIS</h3>{lista(r.nao_esperar).map((t) => <p key={t}><b>{t}</b></p>)}</section>
+              <section className="ai-c ai-l3"><h3>AÇÕES PARA CADA TÉCNICO</h3>
+                <table><thead><tr><th>Técnico</th><th>Ação</th><th>Prazo</th><th /></tr></thead>
+                  <tbody>{lista(r.acoes).map((x) => <tr key={x.tecnico + x.acao}><td>{x.tecnico}</td><td>{x.acao}</td><td>{x.prazo}</td><td><button className="ai-cmd" onClick={() => comando(x.tecnico, x.acao, x.prazo)}>Virar comando</button></td></tr>)}</tbody></table></section>
+              <section className="ai-c ai-l3"><h3>O QUE COBRAR NA PRÓXIMA REUNIÃO</h3>{lista(r.cobrar_proxima).map((t) => <p key={t}>{t}</p>)}
+                <p className="ai-aviso">Preparado em {hora(r.em)}. <button className="ai-link" disabled={gerandoR} onClick={() => void pedirR()}>{gerandoR ? 'Preparando…' : 'Preparar de novo'}</button>{erroR && ' ' + erroR}</p></section>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}

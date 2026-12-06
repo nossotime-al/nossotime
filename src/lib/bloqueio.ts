@@ -25,5 +25,6 @@ export function useDispositivo(): Dispositivo {
 export function useTravado(): { travado: boolean; disp: Dispositivo } {
   const cfg = useMeuPainel()
   const disp = useDispositivo()
-  return { travado: cfg.bloqueio?.[disp] ?? PADRAO_BLOQUEIO[disp], disp }
+  // B3-20 (dono 06/12): no celular não existe opção de bloqueio; a tela do celular já é própria (sempre travada)
+  return { travado: disp === 'celular' ? true : cfg.bloqueio?.[disp] ?? PADRAO_BLOQUEIO[disp], disp }
 }

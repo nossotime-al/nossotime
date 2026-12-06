@@ -28,6 +28,7 @@ import { NovoItem } from './telas/NovoItem'
 import { CriarTela } from './telas/CriarTela'
 import { ArquivoTelas } from './telas/ArquivoTelas'
 import { BloqueioTela } from './telas/BloqueioTela'
+import { dispositivoAgora } from './lib/bloqueio'
 import { Arrastavel } from './telas/Arrastavel'
 import { ItemFora } from './telas/ItemFora'
 import { TelaChefe } from './telas/TelaChefe'
@@ -279,7 +280,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
             <div className="menu-painel" role="menu" onClick={(e) => { e.stopPropagation(); if ((e.target as HTMLElement).closest('a')) setMenuAberto(false) }}>
               <p className="menu-quem"><Icone n="pessoa" t={18} /><span><b>{eu.nome}</b><small>{assinatura(eu)}</small></span></p>
               {!alertasOk && (suportado() || precisaGuiaIphone()) && <button className="menu-item destaque" onClick={() => { setMenuAberto(false); if (precisaGuiaIphone()) { setGuiaIos(true); return } void ativarAlertas().then(() => setAlertasOk(true)).catch((e) => alert((e as Error).message)) }}><Icone n="alerta" t={20} />Ativar alertas</button>}
-              <button className="menu-item" onClick={() => { setMenuAberto(false); setBloqueioAberto(true) }}>🔒 Bloqueio de tela</button>
+              {dispositivoAgora() !== 'celular' && <button className="menu-item" onClick={() => { setMenuAberto(false); setBloqueioAberto(true) }}><Icone n="cadeado" t={20} />Bloqueio de tela</button>}
               <button className="menu-item" onClick={() => { setMenuAberto(false); setSuporteAberto(true) }}>💬 Suporte</button>
               {(veTudo || gabinete) && <a href="#sala" className="menu-item so-desktop"><Icone n="sala" t={20} />Sala de Comando</a>}
               {modoPrefeitura && <a href="#prefeitura" className="menu-item"><Icone n="secretarias" t={20} />{nomeGoverno()} (todas as secretarias)</a>}

@@ -549,6 +549,23 @@
           ".read": "((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) || (auth != null && root.child('timeadm_admins').child(auth.uid).child('ativo').val() === true))",
           ".write": "((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) || (auth != null && root.child('timeadm_admins').child(auth.uid).child('ativo').val() === true))"
         },
+        "analises_ia": {
+          "todas": {
+            ".read": "(((auth != null && root.child('instituicoes').child($inst).child('gabinete').child(auth.uid).val() === true)) || (((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) || (auth != null && root.child('timeadm_admins').child(auth.uid).child('ativo').val() === true))))"
+          },
+          "$escopo": {
+            ".read": "auth != null"
+          }
+        },
+        "analises_vistas": {
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid",
+            "$chave": {
+              ".write": "auth != null && auth.uid === $uid",
+              ".validate": "newData.isNumber()"
+            }
+          }
+        },
         "indicadores": {
           ".read": "auth != null"
         },
