@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { enviarAnexoChat, enviarMensagem, escutarConversas, escutarMensagens, escutarPessoasDe, marcarLida, type Conversa as ConversaT, type Msg, type SecretarioInst } from '../lib/dados'
 import { assinatura, chefeMaior, ehNucleo, nomeTipo, par, podeIniciarChat, quando, type Membro } from '../lib/modelo'
 import { Anexos, Avatar, Titulo, useAcao } from '../ui'
+import { BotaoRelatorio } from './Relatorio'
+import { Icone } from '../icones'
 
 /** Respostas rápidas (regra fixa, sem IA). */
 const RAPIDAS = ['Ciente.', 'Ok, vou verificar.', 'Resolvido.', 'Estou a caminho.', 'Pode me ligar?', 'Obrigado!']
@@ -45,7 +47,12 @@ export function Chat({ eu, membros, online, com, ir, gabinete, secretarias = [] 
     .sort((x, y) => Number(on(y.id)) - Number(on(x.id)) || x.nome.localeCompare(y.nome, 'pt-BR')).slice(0, 12)
   return (
     <>
-      <Titulo sobre={gabinete ? 'PRIVADO 1 A 1 · TODA A ESTRUTURA' : 'PRIVADO 1 A 1'} titulo="Chat" />
+      <Titulo sobre={gabinete ? 'PRIVADO 1 A 1 · TODA A ESTRUTURA' : 'PRIVADO 1 A 1'} titulo="Chat"><BotaoRelatorio rotulo={<><Icone n="documento" t={15} /> Relatório</>} gerar={(d) => {
+        // B2-19: só números e com quem; o texto das conversas nunca vai para o relatório (privacidade)
+        const l = todas.filter((c) => c.em >= (d || 0))
+        return { titulo: 'Chat', sub: `${eu.nome} · só números, sem o texto das mensagens`, numeros: [{ rotulo: 'Conversas no período', valor: l.length }, { rotulo: 'Sem ler', valor: l.filter((c) => !c.lida).length }],
+          secoes: [{ titulo: 'Conversas', colunas: ['Com quem', 'Última mensagem em', 'Lida'], linhas: l.map((c) => [c.nome, quando(c.em), c.lida ? 'Sim' : 'Não']) }] }
+      }} /></Titulo>
       <section className="bloco"><h2>Nova conversa</h2>
         <input className="busca" placeholder="Digite nome, sobrenome ou @usuário" value={busca} onChange={(e) => setBusca(e.target.value)} />
         {achados.length > 0 && <div className="pessoas-busca"><div className="pb-res">{achados.map((m) => (

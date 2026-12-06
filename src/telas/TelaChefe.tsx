@@ -5,6 +5,7 @@ import { Titulo } from '../ui'
 import { cienciaDoItem } from '../lib/ciencia'
 import { MeusComandos } from './ChefeMandou'
 import { CardAlfabetizacao } from './DadosPublicos'
+import { BotaoRelatorioTela } from './Relatorio'
 
 /*
  * B2-15 (dono, 06/12): a pessoa que o Time ADM autorizou vê a tela do chefe (Prefeito/Governador, Vice ou Secretário)
@@ -47,7 +48,7 @@ export function TelaChefe({ eu, chefe, ir }: { eu: Membro; chefe: string; ir: (h
   const n = { abertos: abertos.length, urg: abertos.filter((i) => i.nivel === 'urgente').length, atr: abertos.filter((i) => atrasado(i)).length, ciencia: abertos.filter((i) => cienciaDoItem(i).faltam.length > 0).length }
   return (
     <>
-      <Titulo sobre="SÓ PARA ACOMPANHAR" titulo={`Tela ${cargoCurto(a.tipo)} ${primeiro(a.nome)}`} />
+      <Titulo sobre="SÓ PARA ACOMPANHAR" titulo={`Tela ${cargoCurto(a.tipo)} ${primeiro(a.nome)}`}><BotaoRelatorioTela alvo={() => document.querySelector('.conteudo')} titulo={`Tela ${cargoCurto(a.tipo)} ${a.nome}`} sub="Só para acompanhar" /></Titulo>
       <p className="dica">O Time ADM liberou esta tela para você acompanhar. Você vê o que o chefe vê, mas nada sai em nome dele.</p>
       <div className="tc-nums">
         <span><b>{n.abertos}</b><small>em aberto</small></span>

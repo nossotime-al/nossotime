@@ -5,6 +5,8 @@ import { cienciaDoItem, CIENCIA_DESDE } from '../lib/ciencia'
 import { paraQuem, situacao } from './ChefeMandou'
 import './gabinete.css'
 import './antessala.css'
+import { BotaoRelatorio, relatorioItens } from './Relatorio'
+import { Icone } from '../icones'
 
 /*
  * B2-17 · Modelo C (dono, 06/12): "Meu gabinete" no painel do chefe. Prefeito/Governador e Vice veem o Gabinete
@@ -58,7 +60,10 @@ export function MeuGabinete({ eu, itens, membros, online, ir }: { eu: Membro; it
   const lista = verDe ? daPessoa(verDe) : mandados
   return (
     <section className="bloco mg">
-      <h2 className="cm-cab">Meu gabinete <b className="mg-cont">{equipe.length}</b></h2>
+      <h2 className="cm-cab">Meu gabinete <b className="mg-cont">{equipe.length}</b><BotaoRelatorio classe="cm-rel" rotulo={<><Icone n="documento" t={15} /> Relatório</>} gerar={(d) => {
+        const r = relatorioItens(doGabTudo, d, 'Meu gabinete', eu.nome)
+        return { ...r, secoes: [{ titulo: 'Pessoas do gabinete', colunas: ['Pessoa', 'Setor', 'Em aberto', 'Atrasados', 'Última ação'], linhas: equipe.map((m) => [m.nome + (m.antessala ? ' (antessala)' : ''), m.setor_nome || 'Gabinete', daPessoa(m.id).length, daPessoa(m.id).filter((i) => atrasado(i, agora)).length, ultima(m.id)]) }, ...r.secoes] }
+      }} /></h2>
       {!equipe.length ? <p className="dica">Ninguém no seu gabinete ainda. O Time ADM cadastra a equipe do gabinete.</p> : <>
         <div className="mg-caixa">
           <div className="mg-nums">

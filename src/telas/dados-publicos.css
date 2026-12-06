@@ -141,3 +141,6 @@
 .sv-adequado { background: var(--ok, #2e8b57) }
 .sv-sobrepeso { background: var(--ouro, #d4a017) }
 .sv-obesidade { background: var(--amar-t, #b5651d) }
+
+/* B2-19: botão Relatório no topo dos Dados públicos */
+.dp-bt.dp-rel { min-height:40px !important; padding:0; border-radius:11px; color:var(--texto); border-color:var(--linha); background:var(--cartao) }

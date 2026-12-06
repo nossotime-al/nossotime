@@ -6,6 +6,8 @@ import { atrasado, chefeMaior, doChefe, fechado, type Item, type Membro, type Re
 import { definirNumeros } from './Atualizar'
 import logoEscuro from '../assets/nosso-time-escuro.svg'
 import './sala.css'
+import { BotaoRelatorio, relatorioItens } from './Relatorio'
+import { Icone } from '../icones'
 import { mudarPainel, useMeuPainel, voltarPadraoSala, type Fixado } from '../lib/meuPainel'
 import { AdicionarAoPainel, useVista } from './Fixados'
 import { JanelaSenha, pedirSenha } from './PedirSenha'
@@ -463,6 +465,8 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true, t
   const maxFx = cfgP.sala_max ? fxDe(cfgP.sala_max) : undefined
   return (
     <SalaCtx.Provider value={ctx}><div className={'ck-caixa' + (cheia ? ' cheia' : '') + (movel ? ' movel' : '') + (modelo !== 'classica' ? ' sx-on' : '')} ref={caixa}>
+      {/* B2-19: relatório da Sala de Comando (todos os comandos e chamados que a Sala mostra) */}
+      <div className="sx-rel"><BotaoRelatorio rotulo={<><Icone n="documento" t={15} /> Relatório</>} gerar={(desde) => relatorioItens([...itens, ...Object.values(outros).flat()], desde, 'Relatório da Sala de Comando', nomeOrg)} /></div>
       <div className="sx-rodape" aria-label="Ao vivo agora"><div className="sx-rodape-faixa"><span>{rodape}   ◆   </span><span>{rodape}   ◆   </span></div></div>
       {aviso && <div key={aviso.k} className={'sx-aviso sx-aviso-topo tom-' + aviso.tom} role="status" aria-live="polite"><span className="sx-vivo"><i />AGORA</span><div className="sx-letreiro"><b>{aviso.t}</b></div></div>}
       {modelo !== 'classica' ? <SalaNova modelo={modelo} d={d} agora={agora} hora={hora} data={data} quem={quem} marca={logoEscuro} nomeOrg={prefeitura ? 'Gabinete' : nomeOrg} prefeitura={prefeitura} emReuniao={emReuniao} agendaHoje={agendaHoje} toque={toque} detAbertos={detAbertos} detUrg={detUrg} detGrupo={detGrupo} /> :

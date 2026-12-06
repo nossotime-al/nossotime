@@ -4,6 +4,8 @@ import { escutarComandosFora, escutarSecretarias } from '../lib/dados'
 import { CIENCIA_DESDE, chefeMeMandou, cienciaDoItem, contagem } from '../lib/ciencia'
 import './ciencia.css'
 import { andamento, atrasado, ehTopo, etiquetaFormato, fechado, type Item, type Membro } from '../lib/modelo'
+import { BotaoRelatorio, relatorioItens } from './Relatorio'
+import { Icone } from '../icones'
 
 /*
  * B2-05 · Modelo A (dono, 06/12): cartão "Chefe me mandou" no painel de quem recebe.
@@ -22,7 +24,7 @@ export function ChefeMandou({ eu, itens, membros, ir, de = 'chefe' }: { eu: Memb
   const ver = todos ? lista : lista.slice(0, 5)
   return (
     <section className="bloco cm">
-      <h2 className="cm-cab">{nome}{lista.length > 0 && <span className="cm-n">{lista.length}</span>}</h2>
+      <h2 className="cm-cab">{nome}{lista.length > 0 && <span className="cm-n">{lista.length}</span>}<BotaoRelatorio classe="cm-rel" rotulo={<><Icone n="documento" t={15} /> Relatório</>} gerar={(d) => relatorioItens(lista, d, nome, eu.nome)} /></h2>
       {!lista.length && <p className="vazio">Nenhum comando {de === 'gabinete' ? 'do gabinete' : 'do chefe'} em aberto para você.</p>}
       {lista.length > 0 && <div className="ci-cont cm-cont">{contagem(lista).map((c) => <span key={c.k} className={CL[c.k]}>{c.t(c.n)}</span>)}</div>}
       {ver.map((i) => (
@@ -68,7 +70,7 @@ export function MeusComandos({ eu, itens, ir, semFora, titulo = 'Meus comandos' 
   const ver = todos ? lista : lista.slice(0, 5)
   return (
     <section className="bloco cm">
-      <h2 className="cm-cab">{titulo}{lista.length > 0 && <span className="cm-n">{lista.length}</span>}</h2>
+      <h2 className="cm-cab">{titulo}{lista.length > 0 && <span className="cm-n">{lista.length}</span>}<BotaoRelatorio classe="cm-rel" rotulo={<><Icone n="documento" t={15} /> Relatório</>} gerar={(d) => relatorioItens(lista, d, titulo, eu.nome)} /></h2>
       {!lista.length && <p className="vazio">{semFora ? 'Nenhum comando em aberto.' : 'Nenhum comando seu em aberto.'}</p>}
       {lista.length > 0 && <div className="ci-cont cm-cont">
         {atrasados > 0 && <span className="atr">{atrasados} atrasado{atrasados > 1 ? 's' : ''}</span>}

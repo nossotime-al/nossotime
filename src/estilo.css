@@ -308,6 +308,12 @@ html, body { max-width:100%; overflow-x:hidden }
 .rel-folha th, .rel-folha td { border-bottom:1px solid #e2e8f0; padding:6px 6px; vertical-align:top; word-break:break-word }
 .rel-folha .dica { color:#64748b } .rel-folha footer { margin-top:18px; padding-top:8px; border-top:1px solid #e2e8f0; color:#64748b; font-size:11px }
 @media (max-width:560px) { .rel-folha { padding:16px 12px; font-size:13px } .rel-folha table { font-size:12px } }
+/* B2-19: retrato da tela dentro da folha (cores claras, sem animação) */
+.rel-tela { --fundo:#fff; --texto:#0f172a; --suave:#475569; --chip:#eef2f8; --cartao:#fff; --linha:#dfe6f1; --acento:#0f3d91; --primario:#0f3d91; color:#0f172a; margin-top:8px }
+.rel-tela * { animation:none !important; transition:none !important; box-shadow:none !important; backdrop-filter:none !important }
+.rel-tela section, .rel-tela .cartao, .rel-tela .bloco { break-inside:avoid; background:#fff !important; color:#0f172a !important; border-color:#dfe6f1 !important }
+.rel-tela h2, .rel-tela h3 { color:#0f3d91 }
+.rel-tela a { color:#0f3d91; text-decoration:none }
 @media print {
   @page { size:A4; margin:12mm }
   body.com-relatorio > *:not(.rel-overlay) { display:none !important }
@@ -953,3 +959,7 @@ body.painel-cheio { overflow:hidden }
 .pessoas-busca .pb-li { display:flex; align-items:center; justify-content:flex-start; border-radius:0; box-shadow:none; min-height:0; gap:10px; width:100%; text-align:left; background:none; border:0; border-bottom:1px solid var(--linha); padding:9px 10px; font:inherit; color:inherit; cursor:pointer }
 .pb-li:last-child { border-bottom:0 } .pb-li:hover, .pb-li:focus { background:var(--chip) } .pb-setor b { color:var(--acento) }
 .pb-poucos { display:flex; flex-wrap:wrap; gap:6px } .pb-op { border:1px dashed var(--linha); background:var(--cartao); color:var(--texto); border-radius:999px; padding:6px 10px; font:inherit; font-size:13px; cursor:pointer }
+
+/* B2-19: botão Relatório no título dos cartões */
+.cm-cab .cm-rel { margin-left:auto; margin-right:38px; min-height:28px !important; padding:2px 10px; font-size:12px; display:inline-flex; align-items:center; gap:4px; text-transform:none; letter-spacing:0 }
+.cm-cab .cm-n + .cm-rel, .cm-cab .mg-cont + .cm-rel { margin-left:8px }

@@ -7,7 +7,9 @@ import { db, INST, ORG } from '../lib/firebase'
 import { apagarDeVez, escutarLixeira, escutarOrgGabinete, marcarGabinete, restaurar, type NaLixeira } from '../lib/dados'
 import { get, ref } from 'firebase/database'
 import { ACESSOS_OP, chefeMaior, assinatura, MODULOS_OP, nomeModulosOp, type ModulosOp, nomeTipo, quando, PERFIS_GABINETE, PERFIS_SECRETARIA, type Convite, type Membro, type Setor, type Tipo } from '../lib/modelo'
+import { Icone } from '../icones'
 import { Titulo, useAcao } from '../ui'
+import { BotaoRelatorio } from './Relatorio'
 
 /** ADM: convites de uso único, pessoas, setores. Ninguém vê senha: só "Redefinir senha" pelo Firebase. */
 export function Adm({ eu }: { eu: Membro }) {
@@ -43,7 +45,18 @@ export function Adm({ eu }: { eu: Membro }) {
   const texto = `Você foi convidado(a) para o Nosso Time. Crie seu acesso por este link (vale uma vez só, por ${horas} horas): ${link}`
   return (
     <>
-      <Titulo sobre="ADM PREMIUM" titulo="Acessos e convites"><p className="dica">A entrada é só por convite. Cada link vale uma vez e vence sozinho.</p></Titulo>
+      <Titulo sobre="ADM PREMIUM" titulo="Acessos e convites"><p className="dica">A entrada é só por convite. Cada link vale uma vez e vence sozinho.</p>
+        <BotaoRelatorio semPeriodo rotulo={<><Icone n="documento" t={15} /> Relatório</>} gerar={() => ({
+          // B2-19: pessoas, setores e convites; sem e-mail nem senha
+          titulo: 'Acessos e convites', sub: 'Pessoas, setores e convites do órgão (sem e-mail e sem senha)',
+          numeros: [{ rotulo: 'Pessoas ativas', valor: membros.filter((m) => m.ativo).length }, { rotulo: 'Desativadas', valor: membros.filter((m) => !m.ativo).length }, { rotulo: 'Setores', valor: setores.length }, { rotulo: 'Convites em aberto', valor: abertos.length }],
+          secoes: [
+            { titulo: 'Pessoas', colunas: ['Pessoa', 'Perfil', 'Setor', 'ADM', 'Antessala', 'Situação'], linhas: membros.map((m) => [m.nome, nomeTipo(m.tipo), m.setor_nome || '-', m.adm ? 'Sim' : '-', m.antessala ? 'Sim' : '-', m.ativo ? 'Ativa' : 'Desativada']) },
+            { titulo: 'Setores', colunas: ['Setor', 'Pessoas'], linhas: setores.map((s) => [s.nome, membros.filter((m) => m.setor_id === s.id && m.ativo).length]), barra: 1 },
+            { titulo: 'Convites em aberto', colunas: ['Para', 'Perfil', 'Vence'], linhas: abertos.map((c) => [c.nome_sugerido || '-', nomeTipo(c.tipo), quando(c.expira_em)]) },
+          ],
+        })} />
+      </Titulo>
       <Mensagens />
       <div className="kpis">
         <button className="kpi azul" onClick={() => document.getElementById('adm-pessoas')?.scrollIntoView({ behavior: 'smooth' })}><span>Pessoas ativas</span><b>{membros.filter((m) => m.ativo).length}</b></button>

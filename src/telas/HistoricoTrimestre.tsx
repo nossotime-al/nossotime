@@ -4,6 +4,7 @@ import { db, INST } from '../lib/firebase'
 import { Titulo } from '../ui'
 import { notaTrimestral, type MesFechado } from '../lib/indice'
 import type { Membro } from '../lib/modelo'
+import { BotaoRelatorioTela } from './Relatorio'
 
 const NOME_MES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez']
 
@@ -39,7 +40,7 @@ export function HistoricoTrimestre({ eu, periodo }: { eu: Membro; periodo: strin
 
   return (
     <>
-      <Titulo sobre={eu.nome} titulo="Histórico do trimestre" />
+      <Titulo sobre={eu.nome} titulo="Histórico do trimestre"><BotaoRelatorioTela alvo={() => document.querySelector('.conteudo')} titulo="Histórico do trimestre" sub={eu.nome} /></Titulo>
       {orgs.length === 0 && <div className="cartao"><p>Ainda não há fechamentos neste trimestre.</p></div>}
       {orgs.map((org) => {
         const hist: MesFechado[] = meses.map((m) => {
