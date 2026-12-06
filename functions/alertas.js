@@ -334,4 +334,4 @@ async function gerarAlertas(inst, fonteId, antigo, novo) {
   return novos
 }
 
-module.exports = { gerarAlertas, COMPARAR, SAUDE, areaDoOrgao }
+module.exports = { gerarAlertas, COMPARAR, SAUDE, areaDoOrgao, whatsapp }

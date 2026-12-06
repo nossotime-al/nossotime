@@ -22,12 +22,13 @@ export function Barra({ pct }: { pct: number }) {
 }
 
 /** Cartão de Comando / Chamado / Monitoramento / Obra na lista. Urgente pisca. */
-export function CartaoItem({ i, abrir }: { i: Item; abrir: () => void }) {
+/** novidade (B2-03): motivo da notificação não lida deste cartão; o cartão ganha borda laranja e a faixa. */
+export function CartaoItem({ i, abrir, novidade }: { i: Item; abrir: () => void; novidade?: string }) {
   const atr = atrasado(i)
   const pct = percentual(i)
   const urg = i.nivel === 'urgente' && i.status !== 'resolvido' && i.status !== 'rejeitado' && i.status !== 'cancelado'
   return (
-    <button className={'item' + (urg ? ' urg' : '') + (atr ? ' atr' : '') + (i.formato === 'obra' ? ' obra' : '')} onClick={abrir}>
+    <button className={'item' + (urg ? ' urg' : '') + (atr ? ' atr' : '') + (i.formato === 'obra' ? ' obra' : '') + (novidade ? ' com-novidade' : '')} onClick={abrir}>
       <span className="l1">
         {urg && <span className="tag u">URGENTE</span>}
         {atr && <span className="tag a">ATRASADO</span>}
@@ -40,6 +41,7 @@ export function CartaoItem({ i, abrir }: { i: Item; abrir: () => void }) {
       <strong>{i.titulo}</strong>
       <small>{i.criador_assinatura} · {i.status === 'resolvido' || i.status === 'rejeitado' || i.status === 'cancelado' ? 'fechado' : falta(i.prazo)}{i.formato !== 'simples' ? ` · ${andamento(i)}` : ''}</small>
       {i.formato !== 'simples' && !semPct(i) && <Barra pct={pct} />}
+      {novidade && <span className="nt-faixa"><i className="nt-pt" />{novidade}</span>}
     </button>
   )
 }

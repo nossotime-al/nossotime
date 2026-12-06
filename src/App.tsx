@@ -17,6 +17,8 @@ import { Complementos } from './telas/Complementos'
 import { Entrada } from './telas/Entrada'
 import { Painel, pendentesDeResposta } from './telas/Painel'
 import { Caixa } from './telas/Caixa'
+import { SinoNotificacoes, useNotificacoes } from './telas/Notificacoes'
+import { marcarNotifLida, novidadesPorCartao } from './lib/notificacoes'
 import { NovoItem } from './telas/NovoItem'
 import { CriarTela } from './telas/CriarTela'
 import { ArquivoTelas } from './telas/ArquivoTelas'
@@ -174,19 +176,26 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   useEffect(() => { const m = matchMedia('(min-width:900px)'); const f = () => setLargo(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f) }, [])
   const membrosAtivos = useMemo(() => membros.filter((m) => m.ativo), [membros])
   // botão do meio pisca com o número de itens novos para mim (ainda não iniciados)
-  const novosParaMim = useMemo(() => itens.filter((i) => i.status === 'aberto' && !i.iniciado_em && i.criador !== eu.id && i.participantes?.[eu.id] && i.participantes[eu.id].aceito !== false).length, [itens, eu.id])
   const [rota, arg] = hash.slice(1).split('/')
+  // B2-03: notificações (sino) e cartões com novidade; abrir o cartão marca as notificações dele como lidas
+  const notificacoes = useNotificacoes(eu.id, itens)
+  const cartoesNovos = novidadesPorCartao(notificacoes).size
+  useEffect(() => {
+    if (rota !== 'item' || !arg) return
+    for (const n of notificacoes) if (!n.lido && n.item === arg) void marcarNotifLida(eu.id, n)
+  }, [rota, arg, notificacoes, eu.id])
+  const novosParaMim = useMemo(() => itens.filter((i) => i.status === 'aberto' && !i.iniciado_em && i.criador !== eu.id && i.participantes?.[eu.id] && i.participantes[eu.id].aceito !== false).length, [itens, eu.id])
   const nucleo = ehNucleo(eu.tipo)
   // Dados públicos (Bloco 1): todos os chefes (Prefeito, Governador, Vice, Secretário), o Gabinete e o dono
   const veDados = ehChefe(eu.tipo) || ehGabinetePrefeito(eu.tipo) || Boolean(eu.dono)
   let tela
-  if (rota === 'caixa') tela = <Caixa itens={itens} filtro={arg ?? ''} ir={ir} veTudo={veTudo} eu={eu} />
+  if (rota === 'caixa') tela = <Caixa itens={itens} filtro={arg ?? ''} ir={ir} veTudo={veTudo} eu={eu} notificacoes={notificacoes} />
   else if (rota === 'criar-tela') tela = <CriarTela eu={eu} />
   else if (rota === 'arquivo-telas') tela = <ArquivoTelas eu={eu} />
   else if (rota === 'ranking') tela = <RankingMes eu={eu} periodo={arg || new Date().toISOString().slice(0, 7)} />
   else if (rota === 'historico') tela = <HistoricoTrimestre eu={eu} periodo={arg || new Date().toISOString().slice(0, 7)} />
   else if (rota === 'novo') tela = <NovoItem eu={eu} membros={membrosAtivos} online={online} ir={ir} secretarias={secs} />
-  else if (rota === 'item' && largo && lateral === 'B') tela = <div className="dividido"><Caixa itens={itens} filtro="abertos" ir={ir} veTudo={veTudo} /><div className="dividido-det"><ItemTela key={arg} item={itens.find((i) => i.id === arg)} eu={eu} membros={membros} online={online} veTudo={veTudo} adm={adm} ir={ir} /></div></div>
+  else if (rota === 'item' && largo && lateral === 'B') tela = <div className="dividido"><Caixa itens={itens} filtro="abertos" ir={ir} veTudo={veTudo} notificacoes={notificacoes} /><div className="dividido-det"><ItemTela key={arg} item={itens.find((i) => i.id === arg)} eu={eu} membros={membros} online={online} veTudo={veTudo} adm={adm} ir={ir} /></div></div>
   else if (rota === 'item') tela = <ItemTela key={arg} item={itens.find((i) => i.id === arg)} eu={eu} membros={membros} online={online} veTudo={veTudo} adm={adm} ir={ir} />
   else if (rota === 'reunioes') tela = <Reunioes eu={eu} reunioes={reunioes} membros={membrosAtivos} online={online} ir={ir} />
   else if (rota === 'reuniao') tela = <ReuniaoTela key={arg} r={reunioes.find((r) => r.id === arg)} eu={eu} membros={membrosAtivos} online={online} adm={adm} ir={ir} />
@@ -226,6 +235,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
           {(veTudo || gabinete) && <a href="#sala" className="so-desktop btn sala-btn"><Icone n="sala" t={18} /> Sala de Comando</a>}
           {/* botão Início visível (pedido do dono 30/11: a logo sozinha o usuário não identifica) */}
           <a href="#painel" className="btn quieto btn-inicio" title="Tela inicial" aria-label="Ir para a tela inicial" onClick={() => { setMenuAberto(false); scrollTo(0, 0) }}><Icone n="painel" t={18} /><span>Início</span></a>
+          <SinoNotificacoes uid={eu.id} lista={notificacoes} ir={ir} />
           <BotaoAtualizar className="btn quieto" />
           <button className="btn quieto menu-btn" aria-label="Menu" title="Menu" aria-expanded={menuAberto} onClick={() => setMenuAberto(!menuAberto)}><Icone n="menu" t={20} />{!alertasOk && (suportado() || precisaGuiaIphone()) && <i className="ponto" />}</button>
         </div>
@@ -260,7 +270,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
       <nav className="dock">
         <a href="#painel" className="dock-marca so-lateral"><img src={logo || iconeNT} alt="" /><span><b>Nosso Time{cidadeNaOrg ? '' : ' ' + marca}</b><small>{nomeOrg}</small></span></a>
         {aba('painel', 'painel', 'Painel')}
-        {doGabinete && modoPrefeitura ? aba('prefeitura', 'secretarias', 'Secretarias') : aba('caixa', 'demandas', 'Demandas')}
+        {doGabinete && modoPrefeitura ? aba('prefeitura', 'secretarias', 'Secretarias') : aba('caixa', 'demandas', 'Demandas', cartoesNovos)}
         <a href="#novo" className={'central' + (novosParaMim ? ' pisca-central' : '')} aria-label={nucleo ? 'Novo Comando' : 'Nova Tarefa'}>{novosParaMim > 0 && <b className="contador-central" title="Novos para você">{novosParaMim}</b>}<i><Icone n="mais" t={26} /></i><span>{nucleo ? 'Comando' : 'Tarefa'}</span></a>
         {aba('reunioes', 'reunioes', 'Reuniões', reunioesPend)}
         {aba('chat', 'chat', 'Chat', chatsNovos)}

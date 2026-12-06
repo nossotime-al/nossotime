@@ -1,0 +1,31 @@
+/* B2-03 Notificações · Modelo A (gaveta lateral). Cores pelas variáveis do tema. */
+.nt-sino { position:relative }
+.nt-cont { position:absolute; top:-4px; right:-6px; min-width:19px; height:19px; padding:0 5px; border-radius:10px; background:#ed890d; color:#fff; font-size:11px; font-weight:800; display:grid; place-items:center; border:2px solid var(--topo); line-height:1 }
+.nt-veu { position:fixed; inset:0; z-index:1200; background:rgba(15,34,54,.42); display:flex; justify-content:flex-end; animation:nt-in .15s ease-out }
+.nt-gaveta { width:min(400px,88vw); height:100%; background:var(--cartao); color:var(--texto); box-shadow:-12px 0 32px rgba(0,0,0,.22); display:flex; flex-direction:column; animation:nt-desliza .2s ease-out }
+.nt-gaveta header { display:flex; align-items:center; gap:8px; padding:14px 12px 12px 16px; border-bottom:1px solid var(--linha) }
+.nt-gaveta header h3 { margin:0; font-size:17px; flex:1 }
+.nt-link { background:none; border:0; color:var(--acento); font-weight:700; font-size:12.5px; padding:6px 4px; cursor:pointer; white-space:nowrap }
+.nt-not, .nt-not:hover { border-radius:0 }
+.nt-fechar { padding:6px }
+.nt-corpo { flex:1; overflow-y:auto; overscroll-behavior:contain }
+.nt-not { display:flex; gap:11px; width:100%; text-align:left; align-items:flex-start; padding:12px 16px; background:transparent; border:0; border-bottom:1px solid var(--linha); color:inherit; cursor:pointer; font:inherit }
+.nt-not:hover { background:color-mix(in srgb, var(--acento) 6%, transparent) }
+.nt-not.nl { background:color-mix(in srgb, var(--acento) 7%, var(--cartao)) }
+.nt-av { width:34px; height:34px; border-radius:50%; flex:none; display:grid; place-items:center; color:#fff; font-size:12.5px; font-weight:800 }
+.nt-av.azul { background:#076da5 } .nt-av.vermelho { background:var(--alerta) } .nt-av.verde { background:var(--ok) } .nt-av.ouro { background:#ed890d } .nt-av.cinza { background:#5b6b7d }
+.nt-txt { display:flex; flex-direction:column; gap:3px; min-width:0; flex:1 }
+.nt-txt > span { font-size:14px; line-height:1.38; overflow-wrap:anywhere }
+.nt-not.nl .nt-txt > span { font-weight:600 }
+.nt-txt small { color:var(--suave); font-size:12px }
+.nt-pt { width:9px; height:9px; border-radius:50%; background:#ed890d; flex:none; margin-top:6px; display:inline-block }
+.nt-sec { margin:14px 16px 6px; font-size:11px; font-weight:800; letter-spacing:.07em; color:var(--suave) }
+.nt-vazio { padding:24px 16px }
+/* Demandas: cartões com novidade */
+.nt-sec-caixa { margin:14px 2px 8px; font-size:11.5px; font-weight:800; letter-spacing:.07em; color:var(--suave) }
+.item.com-novidade { border-color:#ed890d !important; box-shadow:0 0 0 2px rgba(237,137,13,.2) }
+.item .nt-faixa { display:flex; align-items:center; gap:7px; margin-top:8px; padding:6px 9px; border-radius:8px; background:#fff4e5; color:#8a4b00; font-size:12.5px; font-weight:600 }
+.item .nt-faixa .nt-pt { margin-top:0 }
+@keyframes nt-in { from { opacity:0 } }
+@keyframes nt-desliza { from { transform:translateX(30px); opacity:.6 } }
+@media (prefers-reduced-motion: reduce) { .nt-veu, .nt-gaveta { animation:none } }

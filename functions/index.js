@@ -9,6 +9,23 @@ const functions = require('@google-cloud/functions-framework')
 const admin = require('firebase-admin')
 admin.initializeApp({ databaseURL: 'https://timeoperacao-eb6d2-default-rtdb.firebaseio.com' })
 
+/** B2-03: monta a mensagem completa do aviso (cartão, nível, prazo, descrição) e manda pelo WhatsApp. */
+async function whatsappDoAviso(inst, org, uid, aviso) {
+  if (process.env.WHATSAPP_LIGADO !== '1') return
+  const { whatsapp } = require('./alertas')
+  let detalhes = String(aviso.texto || '')
+  if (aviso.item) {
+    const it = (await admin.database().ref(`instituicoes/${inst}/orgaos/${org}/itens/${aviso.item}`).get()).val()
+    if (it) {
+      const prazo = it.prazo ? new Date(it.prazo).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' }) : ''
+      const nivel = { urgente: 'urgente', alta: 'prioridade alta', normal: 'normal', baixa: 'prioridade baixa' }[it.nivel] || ''
+      detalhes = [detalhes, [nivel, prazo && `prazo ${prazo}`].filter(Boolean).join(', '), it.descricao && `"${String(it.descricao).slice(0, 300)}"`].filter(Boolean).join(' · ')
+    }
+  }
+  const link = `https://nossotime.site/${aviso.item ? `#item/${aviso.item}` : aviso.reuniao ? `#reuniao/${aviso.reuniao}` : ''}`
+  await whatsapp([uid], process.env.WHATSAPP_MODELO_AVISO || 'aviso_pessoa', [String(aviso.titulo), detalhes || '-', link])
+}
+
 functions.cloudEvent('avisoPush', async (ev) => {
   let d = ev.data
   if (Buffer.isBuffer(d)) d = d.toString()
@@ -18,6 +35,9 @@ functions.cloudEvent('avisoPush', async (ev) => {
   const p = caminho.split('/') // instituicoes / inst / orgaos / org / avisos / uid / k
   const uid = p[5]
   if (!uid || !aviso || !aviso.titulo) return
+  // B2-03 (dono): toda notificação da pessoa vai também para o WhatsApp dela, com todos os detalhes.
+  // Desligado até a finalização (WHATSAPP_LIGADO=1 e o modelo aviso_pessoa aprovado na Meta).
+  await whatsappDoAviso(p[1], p[3], uid, aviso).catch((e) => console.error('whatsapp aviso', e.message))
   const snap = await admin.database().ref(`push_tokens/${uid}`).get()
   const lista = Object.entries(snap.val() || {}).filter(([, t]) => t && t.token && t.app !== 'op')
   if (!lista.length) return

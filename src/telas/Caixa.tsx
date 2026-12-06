@@ -4,13 +4,15 @@ import { MeusAbertos, useAbertos } from './Abertos'
 import { CartaoItem, Titulo } from '../ui'
 import { ordenar } from './Painel'
 import { BotaoRelatorio, relatorioItens } from './Relatorio'
+import { motivoCurto, novidadesPorCartao, quandoCurto, type Notificacao } from '../lib/notificacoes'
 
 const FILTROS = [
   { f: 'abertos', t: 'Em aberto' }, { f: 'atrasados', t: 'Atrasados' }, { f: 'urgentes', t: 'Urgentes' },
   { f: 'monitoramento', t: 'Monitoramento' }, { f: 'obras', t: 'Obras' }, { f: 'fechados', t: 'Fechados' }, { f: 'todos', t: 'Todos' },
 ] as const
 
-export function Caixa({ itens, filtro, ir, veTudo, eu }: { itens: Item[]; filtro: string; ir: (h: string) => void; veTudo: boolean; eu?: Membro }) {
+export function Caixa({ itens, filtro, ir, veTudo, eu, notificacoes = [] }: { itens: Item[]; filtro: string; ir: (h: string) => void; veTudo: boolean; eu?: Membro; notificacoes?: Notificacao[] }) {
+  const novidades = novidadesPorCartao(notificacoes)
   const abertos = useAbertos(eu && ehNucleo(eu.tipo) ? eu.id : '')
   const meus = Boolean(eu && ehNucleo(eu.tipo))
   const [busca, setBusca] = useState('')
@@ -34,7 +36,12 @@ export function Caixa({ itens, filtro, ir, veTudo, eu }: { itens: Item[]; filtro
       <div className="filtros">{FILTROS.map((x) => <button key={x.f} className={'pilula' + (x.f === f ? ' on' : '')} onClick={() => ir('#caixa/' + x.f)}>{x.t}</button>)}</div>
       <input className="busca" placeholder="Buscar" value={busca} onChange={(e) => setBusca(e.target.value)} />
       {!lista.length && <p className="dica">Nada aqui.</p>}
-      {lista.map((i) => <CartaoItem key={i.id} i={i} abrir={() => ir('#item/' + i.id)} />)}
+      {/* B2-03: cartões com novidade sobem para o topo, com o motivo */}
+      {lista.some((i) => novidades.has(i.id)) && <p className="nt-sec-caixa">COM NOVIDADE ({lista.filter((i) => novidades.has(i.id)).length})</p>}
+      {lista.filter((i) => novidades.has(i.id)).map((i) => { const n = novidades.get(i.id)!; return <CartaoItem key={i.id} i={i} novidade={`${motivoCurto(n)}${n.prazo ? '' : ' · ' + quandoCurto(n.em)}`} abrir={() => ir('#item/' + i.id)} /> })}
+      {lista.some((i) => novidades.has(i.id)) && lista.some((i) => !novidades.has(i.id)) && <p className="nt-sec-caixa">OUTROS</p>}
+      {lista.filter((i) => !novidades.has(i.id)).map((i) => <CartaoItem key={i.id} i={i} abrir={() => ir('#item/' + i.id)} />)}
     </>
   )
 }
+
