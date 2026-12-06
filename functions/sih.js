@@ -192,4 +192,4 @@ async function coletarSih(lugar) {
   }
 }
 
-module.exports = { coletarSih, lerFormulario, lerTabela, mesDe, corpo, opcao }
+module.exports = { coletarSih, lerFormulario, lerTabela, mesDe, corpo, opcao, campo, pegar, TABNET }

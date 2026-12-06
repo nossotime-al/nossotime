@@ -480,6 +480,14 @@ const FONTES = [
     coletar: (lugar) => require('./sih').coletarSih(lugar),
   },
   {
+    // B1-14: produção ambulatorial (SIA): consultas, exames, medicamentos. Mesmo robô do TABNET (functions/sia.js).
+    // 25% acima ou abaixo da média de 12 meses: alerta de saúde nos 3 canais.
+    id: 'sia',
+    nome: 'Produção ambulatorial (SIA)',
+    intervaloDias: 7,
+    coletar: (lugar) => require('./sia').coletarSia(lugar),
+  },
+  {
     // B1-12: CadÚnico e Bolsa Família (MDS), uma vez por semana. Governo soma as cidades do estado.
     // Extrema pobreza subiu ou caiu 5% ou mais: alerta para Assistência Social e chefes, nos 3 canais (functions/alertas.js).
     id: 'cadunico',
@@ -558,7 +566,7 @@ async function coletarFonteAgora(inst, fonteId) {
  * os sites do governo. */
 const ORIGENS = ['https://nossotime.site', 'https://www.nossotime.site']
 const QUADROS = { ibge: ['alfabetizacao', 'ibge_perfil'], emendas: ['emendas'], siconfi: ['siconfi'], repasses: ['repasses_estado'],
-  educacao: ['educacao_inep'], datasus: ['sinan', 'sih', 'cnes', 'leitos', 'pni'], assistencia: ['cadunico'] }
+  educacao: ['educacao_inep'], datasus: ['sinan', 'sih', 'sia', 'cnes', 'leitos', 'pni'], assistencia: ['cadunico'] }
 functions.http('atualizarDados', async (req, res) => {
   const o = req.get('Origin') || ''
   if (ORIGENS.includes(o) || /^http:\/\/localhost:\d+$/.test(o)) res.set('Access-Control-Allow-Origin', o)

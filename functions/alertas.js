@@ -176,6 +176,21 @@ SAUDE.sih = (antigo, novo) => {
   return out
 }
 
+// B1-14: consultas, exames ou medicamentos (SIA) 25% acima ou abaixo da média dos 12 meses anteriores, e a volta à média.
+SAUDE.sia = (antigo, novo) => {
+  if (!novo || !novo.mes) return []
+  const antes = new Map(((antigo && antigo.principais) || []).map((g) => [g.id, g]))
+  const n = (v) => Number(v || 0).toLocaleString('pt-BR')
+  const out = []
+  for (const g of novo.principais || []) {
+    const base = { origem: `Produção ambulatorial de ${novo.mes_rotulo}`, area: 'saude', area_nome: 'Saúde', valor: g.ultimo, media: g.media }
+    const frase = `${n(g.ultimo)} em ${novo.mes_rotulo} (média de ${n(g.media)} por mês nos 12 meses anteriores${g.ano_passado ? `; ${n(g.ano_passado)} em ${novo.ano_passado_rotulo}` : ''})`
+    if (g.fora) out.push({ ...base, tipo: 'doenca', titulo: `${g.nome} ${g.fora === 'acima' ? 'acima' : 'abaixo'} da média`, texto: frase, ref: `sia-${g.id}-${g.fora}-${novo.mes}` })
+    else if (antes.get(g.id) && antes.get(g.id).fora) out.push({ ...base, tipo: 'normalizou', titulo: `${g.nome} voltaram para a média`, texto: frase, ref: `sia-ok-${g.id}-${novo.mes}` })
+  }
+  return out
+}
+
 /* ------------------------------------------------------------------ quem recebe */
 async function destinatarios(inst, area) {
   const orgaos = (await db().ref(`instituicoes/${inst}/orgaos`).get()).val() || {}
