@@ -38,3 +38,4 @@
 .cm-it b { font-size:14px; overflow-wrap:anywhere; margin-top:2px } .cm-it small { color:var(--suave); font-size:12px }
 .cm-it em { font-style:normal; font-weight:700 } .cm-ok { color:var(--ok) } .cm-sem { color:var(--alerta) }
 .cm-mais { display:block; width:100%; margin-top:8px; background:none; border:0; color:var(--acento); font-weight:700; font-size:13px; cursor:pointer; padding:6px }
+.cm-tags { display:flex; gap:5px } .cm .ci-tag.atr, .cm-cont .atr { background:#b42318; color:#fff }

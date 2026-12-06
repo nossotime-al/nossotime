@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { chefeMeMandou, contagem } from '../lib/ciencia'
+import { CIENCIA_DESDE, chefeMeMandou, cienciaDoItem, contagem } from '../lib/ciencia'
 import './ciencia.css'
-import type { Item, Membro } from '../lib/modelo'
+import { andamento, atrasado, fechado, type Item, type Membro } from '../lib/modelo'
 
 /*
  * B2-05 · Modelo A (dono, 06/12): cartão "Chefe me mandou" no painel de quem recebe.
@@ -28,6 +28,49 @@ export function ChefeMandou({ eu, itens, membros, ir }: { eu: Membro; itens: Ite
           <small>{i.criador_assinatura || i.criador_nome} · prazo {dia(i.prazo)} · {i.ciencias?.[eu.id] ? <em className="cm-ok">ciência dada</em> : <em className="cm-sem">sem ciência</em>}</small>
         </button>
       ))}
+      {lista.length > 5 && <button className="cm-mais" onClick={() => setTodos(!todos)}>{todos ? 'Mostrar menos' : `Ver todos (${lista.length})`}</button>}
+    </section>
+  )
+}
+
+/*
+ * B2-06 (dono, 06/12): cartão "Meus comandos" no painel de quem manda (chefes, secretários, gabinetes).
+ * Mesmo visual do B2-05: os comandos que eu enviei e estão abertos, com para quem foi, classificação, prazo,
+ * andamento e ciência. Atrasados primeiro.
+ */
+const PESO: Record<string, number> = { urgente: 3, media: 2, normal: 1 }
+const situacao = (i: Item) => (i.formato === 'simples' ? (i.status === 'andamento' || i.iniciado_em ? 'em andamento' : 'não iniciado') : andamento(i))
+function paraQuem(i: Item) {
+  const n = Object.values(i.participantes ?? {}).filter((p) => p.papel === 'destino').map((p) => (p.nome || '').trim().split(/\s+/)[0])
+  return n.length ? (n.length > 2 ? `${n.slice(0, 2).join(', ')} +${n.length - 2}` : n.join(' e ')) : 'sem destino'
+}
+
+export function MeusComandos({ eu, itens, ir }: { eu: Membro; itens: Item[]; ir: (h: string) => void }) {
+  const [todos, setTodos] = useState(false)
+  const agora = Date.now()
+  const lista = itens.filter((i) => i.criador === eu.id && !fechado(i))
+    .sort((a, b) => Number(atrasado(b, agora)) - Number(atrasado(a, agora)) || PESO[b.nivel] - PESO[a.nivel] || a.prazo - b.prazo)
+  const atrasados = lista.filter((i) => atrasado(i, agora)).length
+  const ver = todos ? lista : lista.slice(0, 5)
+  return (
+    <section className="bloco cm">
+      <h2 className="cm-cab">Meus comandos{lista.length > 0 && <span className="cm-n">{lista.length}</span>}</h2>
+      {!lista.length && <p className="vazio">Nenhum comando seu em aberto.</p>}
+      {lista.length > 0 && <div className="ci-cont cm-cont">
+        {atrasados > 0 && <span className="atr">{atrasados} atrasado{atrasados > 1 ? 's' : ''}</span>}
+        {contagem(lista).map((c) => <span key={c.k} className={CL[c.k]}>{c.t(c.n)}</span>)}
+      </div>}
+      {ver.map((i) => {
+        const c = cienciaDoItem(i), atr = atrasado(i, agora)
+        return (
+          <button key={i.id} className={'cm-it ' + CL[i.nivel]} onClick={() => ir('#item/' + i.id)}>
+            <span className="cm-tags"><span className={'ci-tag ' + CL[i.nivel]}>{ROT[i.nivel]}</span>{atr && <span className="ci-tag atr">ATRASADO</span>}</span>
+            <b>{i.titulo}</b>
+            <small>Para {paraQuem(i)} · prazo {dia(i.prazo)} · {situacao(i)}</small>
+            {c.total > 0 && i.criado_em >= CIENCIA_DESDE && <small>Ciência: <em className={c.faltam.length ? 'cm-sem' : 'cm-ok'}>{c.deram.length} de {c.total}</em>{c.faltam.length > 0 && c.faltam.length <= 2 ? ` · falta ${c.faltam.map((n) => n.split(' ')[0]).join(' e ')}` : ''}</small>}
+          </button>
+        )
+      })}
       {lista.length > 5 && <button className="cm-mais" onClick={() => setTodos(!todos)}>{todos ? 'Mostrar menos' : `Ver todos (${lista.length})`}</button>}
     </section>
   )
