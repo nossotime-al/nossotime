@@ -95,7 +95,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
             return (
               <div key={id} className="pessoa-linha">
                 <Avatar nome={x.nome} on={online.has(id)} />
-                <span>{m ? assinatura(m) : x.nome}<small>{x.papel === 'apoio' ? `apoio${x.aceito ? ' · aceitou (prazo compartilhado)' : x.aceito === false ? ' · recusou: ' + (x.justificativa ?? '') : ' · aguardando aceite'}` : 'destino'}{i.formato !== 'simples' && !i.medida && !i.responsavel ? (x.concluiu ? ' · parte concluída' : ' · parte pendente') : ''}</small></span>
+                <span>{m ? assinatura(m) : x.nome}<small>{x.papel === 'apoio' ? `apoio${x.aceito ? ' · aceitou (prazo compartilhado)' : x.aceito === false ? ' · recusou: ' + (x.justificativa ?? '') : ' · aguardando aceite'}` : 'destino'}{i.formato !== 'simples' && !i.medida && !i.responsavel ? (x.concluiu ? ' · parte concluída' : ' · parte pendente') : ''}{i.formato === 'simples' && ehResponsavel(i, id) ? ' · RESPONSÁVEL' : ''}{i.formato === 'simples' && temResponsavel(i) && !ehResponsavel(i, id) && x.concluiu ? ' · concluiu a parte' : ''}</small></span>
               </div>
             )
           })}
@@ -136,7 +136,10 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
 
       {aberto && !painel && (pode || podeGerir || podeRepassar || veTudo) && (() => {
         // Só o essencial à vista: a ação principal grande; o resto fica em "Mais ações".
-        const principal = pode && (souPart || souCriador)
+        // B2-25: comando com responsável: só o responsável e quem criou fecham; os outros concluem a parte
+        const comResp = i.formato === 'simples' && temResponsavel(i)
+        const principal = pode && (comResp ? souCriador || ehResponsavel(i, eu.id) || veTudo : souPart || souCriador)
+        const parteCmd = pode && comResp && souPart && !ehResponsavel(i, eu.id) && !i.participantes?.[eu.id]?.concluiu
         const podeAvancar = souPart || souCriador || ehResponsavel(i, eu.id)
         const progresso = pode && i.formato !== 'simples' && (i.medida ? podeAvancar && (semPct(i)
           ? <button onClick={() => abrir('entrega')}>📦 Registrar entrega</button>
@@ -154,6 +157,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
           <div className="acoes-item">
             {principal && <button className="primario largo grande" onClick={() => abrir('fechar')}>✅ Fechar como resolvido</button>}
             {progresso && <div className="acao-unica">{progresso}</div>}
+            {parteCmd && <div className="acao-unica"><button onClick={() => abrir('parte')}>Concluí minha parte</button><small className="dica">Quem fecha é {nomesResponsaveis(i)} (responsável).</small></div>}
             {extras.length > 0 && <>
               <button className="quieto mais-acoes" aria-expanded={mais} onClick={() => setMais(!mais)}>{mais ? '▴ Menos ações' : `⋯ Mais ações (${extras.length})`}</button>
               {mais && <div className="acoes secundarias">{extras}</div>}

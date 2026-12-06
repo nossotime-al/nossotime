@@ -46,6 +46,9 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
   const peloArroba = marcadosNoTexto(descricao, possiveis).map((m) => m.id)
   const escolhidos = possiveis.filter((m) => destinos.includes(m.id) || peloArroba.includes(m.id))
   const opcoesResp = [eu, ...escolhidos]
+  // B2-25 (dono, 06/12): todo comando tem responsável. Uma pessoa marcada = ela; várias = o chefe escolhe uma.
+  const [respCmd, setRespCmd] = useState('')
+  const respDoComando = escolhidos.length === 1 ? escolhidos[0].id : escolhidos.some((m) => m.id === respCmd) ? respCmd : ''
 
   const tipos = (
     <div className="opcoes">
@@ -80,15 +83,20 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
           const p = doCampo(prazo); if (!p) throw new Error('Defina o prazo.')
           const resps = semResp ? [] : responsaveis.filter((id) => opcoesResp.some((m) => m.id === id))
           if (formato !== 'simples' && !semResp && !resps.length) throw new Error('Escolha os responsáveis ou marque "Sem responsável".')
+          if (formato === 'simples' && !respDoComando) throw new Error('Escolha quem é o responsável pelo comando.')
           const dados = {
             tipo, nivel, formato, titulo: titulo.trim(), descricao: descricao.trim() || undefined, prazo: p, local: local.trim() || undefined,
-            ...(formato !== 'simples' ? { medida, responsaveis: resps } : {}),
+            ...(formato !== 'simples' ? { medida, responsaveis: resps } : { responsaveis: [respDoComando] }),
           }
           // um comando em cada secretaria de quem foi marcado (o meu órgão fica sem org)
           const porOrg = new Map<string, typeof escolhidos>()
           for (const m of escolhidos) { const o = m.org && m.org !== ORG ? m.org : ''; porOrg.set(o, [...(porOrg.get(o) ?? []), m]) }
           let id = ''
-          for (const [o, grupo] of porOrg) { const novo = await criarItem(eu, dados, grupo, arquivos, o || undefined); if (!o) id = novo }
+          for (const [o, grupo] of porOrg) {
+            // comando do topo em várias secretarias: cada uma tem o seu responsável (o escolhido, se for de lá; senão o primeiro marcado)
+            const d = formato === 'simples' ? { ...dados, responsaveis: [grupo.some((m) => m.id === respDoComando) ? respDoComando : grupo[0].id] } : dados
+            const novo = await criarItem(eu, d, grupo, arquivos, o || undefined); if (!o) id = novo
+          }
           if (!id) { ir('#painel'); return }
           ir('#item/' + id)
         })
@@ -124,6 +132,16 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
             </div>
           </div>
         )}
+        {formato === 'simples' && !outraSec && escolhidos.length > 1 && (
+          <label className="campo">Quem é o responsável?
+            <select value={respDoComando} onChange={(e) => setRespCmd(e.target.value)} required>
+              <option value="">Escolha uma das pessoas marcadas…</option>
+              {escolhidos.map((m) => <option key={m.id} value={m.id}>{m.nome}{m.org_nome ? ` · ${m.org_nome}` : ''}</option>)}
+            </select>
+            <small className="dica">Só o responsável (e você) fecha o comando como resolvido. Os outros marcam "Concluí minha parte".</small>
+          </label>
+        )}
+        {formato === 'simples' && !outraSec && escolhidos.length === 1 && <p className="dica">Responsável: <b>{escolhidos[0].nome}</b> (só uma pessoa marcada).</p>}
         {formato !== 'simples' && !outraSec && (
           <div className="campo">Responsáveis
             <small className="dica"> {medida === 'pct' ? 'Os responsáveis informam o avanço. Os demais propõem e um responsável valida.' : 'Os responsáveis registram as entregas.'}</small>

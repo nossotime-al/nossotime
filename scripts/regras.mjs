@@ -200,6 +200,10 @@ const nossoTime = {
             // fechar como resolvido exige texto; rejeitar exige justificativa
             status: { '.validate': e(
               `newData.val() !== 'resolvido' || (${naoVazio("newData.parent().child('fechamento').child('texto')")})`,
+              // B2-25 (dono, 06/12): comando com responsável só é fechado como resolvido pelo responsável ou por quem criou
+              ou(`newData.val() !== 'resolvido'`, `data.val() === 'resolvido'`, `newData.parent().child('formato').val() !== 'simples'`,
+                `!newData.parent().child('responsaveis').exists()`, `newData.parent().child('responsaveis').child(auth.uid).exists()`,
+                `newData.parent().child('criador').val() === auth.uid`, veTudo, adm, doGabinete),
               `newData.val() !== 'rejeitado' || (${naoVazio("newData.parent().child('rejeicao').child('texto')")})`,
               `newData.val() !== 'cancelado' || (${naoVazio("newData.parent().child('cancelamento').child('texto')")})`,
             ) },

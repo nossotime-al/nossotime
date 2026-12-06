@@ -988,3 +988,4 @@ body.painel-cheio { overflow:hidden }
 .ta-lista { display:flex; flex-direction:column; gap:2px; background:var(--cartao, #0d1b33); border:1px solid var(--linha); border-radius:12px; padding:4px; max-height:240px; overflow:auto }
 b.arroba { color:var(--acento); font-weight:600 }
 .ta-lista .pb-li { text-align:left; justify-content:flex-start }
+.item .resp-cartao { display:block; font-size:12px; color:var(--suave); margin-top:2px } .item .resp-cartao b { color:var(--texto) }
