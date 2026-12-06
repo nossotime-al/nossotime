@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react'
+import { Icone } from './icones'
 import { traduzirErro } from './lib/firebase'
-import { semPct, andamento, atrasado, nomeTipo, falta, nomesResponsaveis, rotuloItem, percentual, type Anexo, type Item, type Membro } from './lib/modelo'
+import { semPct, andamento, atrasado, nomeTipo, falta, noRadar, nomesResponsaveis, rotuloItem, percentual, type Anexo, type Item, type Membro } from './lib/modelo'
 
 export function useAcao() {
   const [erro, setErro] = useState('')
@@ -42,6 +43,7 @@ export function CartaoItem({ i, abrir, novidade }: { i: Item; abrir: () => void;
       <small>{i.criador_assinatura} · {i.status === 'resolvido' || i.status === 'rejeitado' || i.status === 'cancelado' ? 'fechado' : falta(i.prazo)}{i.formato !== 'simples' ? ` · ${andamento(i)}` : ''}</small>
       {i.formato !== 'simples' && !semPct(i) && <Barra pct={pct} />}
       {nomesResponsaveis(i) && <small className="resp-cartao">Responsável: <b>{nomesResponsaveis(i)}</b></small>}
+      {noRadar(i) && <span className="radar-faixa"><Icone n="olho" t={14} />No radar do(a) {Object.values(i.radar ?? {}).join(', ')}</span>}
       {novidade && <span className="nt-faixa"><i className="nt-pt" />{novidade}</span>}
     </button>
   )

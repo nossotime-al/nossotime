@@ -3,7 +3,7 @@ import {
 } from 'firebase/database'
 import { getDownloadURL, ref as sref, uploadBytes } from 'firebase/storage'
 import { auth, caminho, db, INST, limpo, no, ORG, storage } from './firebase'
-import { assinatura, ehGabinetePrefeito, ehResponsavel, responsaveisDe, temResponsavel, type Anexo, type Cobranca, type Item, type Membro, type Registro, type Reuniao, par } from './modelo'
+import { assinatura, chefeDoRadar, rotuloRadar, ehGabinetePrefeito, ehResponsavel, responsaveisDe, temResponsavel, type Anexo, type Cobranca, type Item, type Membro, type Registro, type Reuniao, par } from './modelo'
 
 /* ---------------------------------------------------------------- escutas */
 const comId = <T,>(v: unknown): T[] => Object.entries((v ?? {}) as Record<string, object>).map(([id, x]) => ({ ...x, id }) as T)
@@ -288,7 +288,14 @@ export async function monitorar(item: Item, eu: Membro, ligar: boolean) {
     [caminho('itens', item.id, 'monitores', eu.id)]: ligar ? eu.nome : null,
     [caminho('itens', item.id, 'registros', k)]: { uid: eu.id, nome: eu.nome, em: agora, tipo: 'monitorar', texto: ligar ? 'Passou a monitorar' : 'Deixou de monitorar' },
     [caminho('caixa', eu.id, item.id)]: ligar ? agora : null,
+    // B2-26: chefe no radar fica fixado no cartão até parar de monitorar
+    ...(chefeDoRadar(eu) ? { [caminho('itens', item.id, 'radar', eu.id)]: ligar ? rotuloRadar(eu) : null } : {}),
   })
+  // B2-26: quem está no comando recebe "Esta tarefa está no radar do(a) Prefeito(a) João"
+  if (ligar && chefeDoRadar(eu)) {
+    const quem = [...new Set([item.criador, ...Object.keys(item.participantes ?? {})])].filter((id) => id !== eu.id)
+    for (const id of quem) void avisar(id, `Esta tarefa está no radar do(a) ${rotuloRadar(eu)}: ${item.titulo}`, eu.nome, item.id, item.nivel === 'urgente')
+  }
 }
 
 export const comentar = async (item: Item, eu: Membro, texto: string, anexos?: Anexo[], marcados: Membro[] = []) => {

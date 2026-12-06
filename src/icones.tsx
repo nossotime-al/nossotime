@@ -33,6 +33,7 @@ const P: Record<string, string> = {
   relogio: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',
   conversa: 'M4 20l1.3-4A8 8 0 1 1 8 18.7z',
   tv: 'M3 6.5h18v11H3zM8 21h8M8.5 2.5 12 6l3.5-3.5',
+  olho: 'M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6',  // B2-26 radar
   agenda: 'M4.5 6.5h15v14h-15zM4.5 10.5h15M8.5 3.5v5M15.5 3.5v5M8 14h3M8 17h6',
   baixar: 'M12 4v11M7 10l5 5 5-5M5 20h14',
 }

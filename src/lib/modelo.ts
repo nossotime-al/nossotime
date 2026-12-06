@@ -135,6 +135,8 @@ export type Item = {
   cancelamento?: { uid: string; nome: string; em: number; texto: string }
   /** Quero Monitorar: quem do Núcleo acompanha o item sem ter criado. */
   monitores?: Record<string, string>
+  /** B2-26: chefes que puseram o item no radar (uid → "Prefeito(a) João"). */
+  radar?: Record<string, string>
   /** B2-04: ciência (carimbo de que viu, não é iniciar): uid → nome e hora. O chefe vê no cartão. */
   ciencias?: Record<string, { nome: string; em: number; via?: 'whatsapp' }>
   /** Iniciar: quando alguém começou a atender (cronômetro). */
@@ -142,6 +144,12 @@ export type Item = {
 }
 
 /** Painel do chefe: o que é DELE (comandos e monitoramentos que ele cria ou acompanha), separado dos chamados da equipe. */
+/** B2-26 (dono, 06/12): radar só dos chefes (Prefeito(a)/Governador(a), Vice e Secretário(a)). */
+export const chefeDoRadar = (m: Pick<Membro, 'tipo' | 'nome'> & { prefeito?: boolean }) =>
+  m.tipo === 'prefeito' || m.tipo === 'vice_prefeito' || m.tipo === 'secretario' || Boolean(m.prefeito)
+export const rotuloRadar = (m: Pick<Membro, 'tipo' | 'nome'> & { prefeito?: boolean }) =>
+  `${m.prefeito && m.tipo === 'secretario' ? cargoChefe() : nomeTipo(m.tipo)} ${(m.nome || '').trim().split(/\s+/)[0]}`
+export const noRadar = (i: Item) => !['resolvido', 'rejeitado', 'cancelado'].includes(i.status) && Object.keys(i.radar ?? {}).length > 0
 export const doChefe = (i: Item, uid?: string) => i.tipo === 'comando' || i.formato !== 'simples' || Boolean(uid && i.monitores?.[uid])
 export const fechado = (i: Item) => i.status === 'resolvido' || i.status === 'rejeitado' || i.status === 'cancelado'
 export const atrasado = (i: Item, agora = Date.now()) => !fechado(i) && i.prazo < agora

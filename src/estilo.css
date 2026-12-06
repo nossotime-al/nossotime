@@ -989,3 +989,7 @@ body.painel-cheio { overflow:hidden }
 b.arroba { color:var(--acento); font-weight:600 }
 .ta-lista .pb-li { text-align:left; justify-content:flex-start }
 .item .resp-cartao { display:block; font-size:12px; color:var(--suave); margin-top:2px } .item .resp-cartao b { color:var(--texto) }
+/* B2-26: no radar do chefe(a) */
+.radar-faixa { display:flex; align-items:center; gap:6px; margin-top:6px; padding:5px 10px; border-radius:10px; font-size:12px; font-weight:600; color:#F2C14E; background:rgba(217,166,55,.12); border:1px solid rgba(217,166,55,.45) }
+.radar-faixa.grande { font-size:14px; padding:8px 12px; margin:8px 0 }
+[data-tema="dia"] .radar-faixa { color:#8a6410; background:#fff6df }
