@@ -280,7 +280,8 @@ async function push(uids, titulo, texto) {
 /** WhatsApp Business Cloud API (Meta). Desligado até WHATSAPP_LIGADO=1. Usa o celular do cadastro (2 etapas).
  * Modelo B (dono, 06/12): cada modelo vai com 3 botões de resposta rápida: "Sim, incluir", "Atualizar agora", "Só ciente".
  * As respostas chegam no webhook (functions/whatsapp.js). */
-async function whatsapp(uids, modelo, campos, inst, no, alertaId) {
+/** botoesFn (opcional): monta os botões de cada pessoa no lugar dos 3 botões do alerta (ex.: "Dar ciência" do B2-04). */
+async function whatsapp(uids, modelo, campos, inst, no, alertaId, botoesFn) {
   const { WHATSAPP_LIGADO, WHATSAPP_TOKEN, WHATSAPP_NUMERO_ID } = process.env
   if (WHATSAPP_LIGADO !== '1' || !WHATSAPP_TOKEN || !WHATSAPP_NUMERO_ID) return 0
   const { botoesDoAlerta } = require('./whatsapp')
@@ -289,7 +290,7 @@ async function whatsapp(uids, modelo, campos, inst, no, alertaId) {
     const u = await admin.auth().getUser(uid).catch(() => null)
     const fone = (((u && u.multiFactor && u.multiFactor.enrolledFactors) || []).find((f) => f.phoneNumber) || {}).phoneNumber || (u && u.phoneNumber)
     if (!fone) continue
-    const botoes = inst ? await botoesDoAlerta(uid, fone, inst, no, alertaId) : []
+    const botoes = botoesFn ? await botoesFn(uid, fone) : inst ? await botoesDoAlerta(uid, fone, inst, no, alertaId) : []
     const r = await fetch(`https://graph.facebook.com/v21.0/${WHATSAPP_NUMERO_ID}/messages`, {
       method: 'POST', headers: { Authorization: `Bearer ${WHATSAPP_TOKEN}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({

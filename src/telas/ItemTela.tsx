@@ -6,6 +6,8 @@ import {
 import { andamento, assinatura, atrasado, ehNucleo, ehResponsavel, nomesResponsaveis, semPct, temResponsavel, falta, fechado, NIVEIS, nomeFormato, percentual, quando, type Item, type Membro, type Nivel, type Registro } from '../lib/modelo'
 import { Anexos, Avatar, Barra, EscolherArquivos, EscolherPessoas, useAcao } from '../ui'
 import { BotaoRelatorio, relatorioItem } from './Relatorio'
+import { CarimboCiencia } from './Ciencia'
+import { darCiencia } from '../lib/ciencia'
 
 const ROTULO: Record<Registro['tipo'], string> = {
   comentario: '💬', progresso: '📈', validacao: '✅ Validou', parte: '☑️ Concluiu a parte', fechamento: '✅ Resolveu', rejeicao: '⛔ Rejeitou',
@@ -94,6 +96,9 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
             )
           })}
         </div>
+        {/* B2-04: ciência (carimbo de que viu, não é iniciar) */}
+        <CarimboCiencia i={i} />
+        {aberto && souPart && i.criador !== eu.id && !i.ciencias?.[eu.id] && <button className="ci-dar" onClick={() => void darCiencia(eu, [i.id])}>Dar ciência</button>}
         {aberto && souPart && i.participantes?.[eu.id]?.papel === 'apoio' && i.participantes?.[eu.id]?.aceito == null && (
           <div className="linha-botoes">
             <button className="primario" disabled={ocupado} onClick={() => void executar(() => aceitarApoio(i, eu))}>🤝 Aceitar apoio</button>

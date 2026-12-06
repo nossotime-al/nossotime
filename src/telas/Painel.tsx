@@ -13,6 +13,7 @@ import { no } from '../lib/firebase'
 import { abrirFolha, FolhaDetalhe } from './Folha'
 import { modeloAtual } from './Ajustes'
 import { BotaoRelatorio, relatorioItens, relatorioReunioes } from './Relatorio'
+import { resumoCiencia } from './Ciencia'
 import { definirNumeros } from './Atualizar'
 import { doChefe, ehChefe, ehNucleo, numeros } from '../lib/modelo'
 import { MesaEditavel, type Peca } from './MesaEditavel'
@@ -246,6 +247,7 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
   const lista = (
     <section className="bloco mesa-lista">
       <h2>{chefe ? (estilo && fila.length < meusAbertos.length ? 'Outros comandos e monitoramentos' : 'Meus comandos e monitoramentos') : estilo && fila.length < abertos.length ? 'Outros comandos e tarefas' : 'Comandos e Tarefas'} <small>{fila.length}</small></h2>
+      {chefe && (() => { const c = resumoCiencia(itens, eu.id); return c.total > 0 && <p className={'ci-resumo' + (c.pendentes ? ' pend' : '')}>Ciência dos seus comandos: <b>{c.comTodos} de {c.total}</b> com ciência de todos{c.pendentes ? ` · ${c.pendentes} com ciência pendente` : ''}</p> })()}
       {!fila.length && <button className="fx-vazio" onClick={() => ir('#novo')}>{chefe ? 'Nenhum comando seu em aberto.' : 'Nada em aberto.'}<small>Toque para criar</small></button>}
       <div className="mesa-rola">{fila.slice(0, premium ? 50 : 30).map((i) => monitoro(i)
         ? <div key={i.id} className="monitorado"><span className="monitorado-tag">Monitorando · tarefa da equipe</span><CartaoItem i={i} abrir={() => abrirI(i)} /></div>

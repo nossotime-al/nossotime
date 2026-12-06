@@ -23,7 +23,15 @@ async function whatsappDoAviso(inst, org, uid, aviso) {
     }
   }
   const link = `https://nossotime.site/${aviso.item ? `#item/${aviso.item}` : aviso.reuniao ? `#reuniao/${aviso.reuniao}` : ''}`
-  await whatsapp([uid], process.env.WHATSAPP_MODELO_AVISO || 'aviso_pessoa', [String(aviso.titulo), detalhes || '-', link])
+  const campos = [String(aviso.titulo), detalhes || '-', link]
+  // B2-04 (dono): comando ou monitoramento do chefe vem com o botão "Dar ciência"; a ciência dada no WhatsApp
+  // aparece no sistema (carimbo "pelo WhatsApp"). Modelo aviso_ciencia = aviso_pessoa + 1 botão de resposta rápida.
+  const { precisaCiencia, botaoCiencia } = require('./whatsapp')
+  if (aviso.item && await precisaCiencia(inst, org, aviso.item, uid)) {
+    return whatsapp([uid], process.env.WHATSAPP_MODELO_CIENCIA || 'aviso_ciencia', campos, null, null, null,
+      (u, fone) => botaoCiencia(u, fone, inst, org, aviso.item))
+  }
+  await whatsapp([uid], process.env.WHATSAPP_MODELO_AVISO || 'aviso_pessoa', campos)
 }
 
 functions.cloudEvent('avisoPush', async (ev) => {

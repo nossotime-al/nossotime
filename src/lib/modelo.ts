@@ -106,6 +106,8 @@ export type Item = {
   cancelamento?: { uid: string; nome: string; em: number; texto: string }
   /** Quero Monitorar: quem do Núcleo acompanha o item sem ter criado. */
   monitores?: Record<string, string>
+  /** B2-04: ciência (carimbo de que viu, não é iniciar): uid → nome e hora. O chefe vê no cartão. */
+  ciencias?: Record<string, { nome: string; em: number; via?: 'whatsapp' }>
   /** Iniciar: quando alguém começou a atender (cronômetro). */
   iniciado_em?: number; iniciado_por?: string; iniciado_nome?: string
 }

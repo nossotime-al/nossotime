@@ -58,6 +58,43 @@ async function botoesDoAlerta(uid, fone, inst, no, alertaId) {
   return ['incluir', 'atualizar', 'ciente'].map((acao, i) => ({ type: 'button', sub_type: 'quick_reply', index: String(i), parameters: [{ type: 'payload', payload: `${acao}|${id}` }] }))
 }
 
+/* ------------------------------------------------------------------ B2-04: ciência pelo WhatsApp */
+const CHEFES_CIENCIA = ['secretario', 'gabinete', 'prefeito', 'vice_prefeito', 'gabinete_prefeito']
+const CIENCIA_DESDE = Date.UTC(2026, 11, 6) // igual a src/lib/ciencia.ts
+const itemRef = (inst, org, item) => db().ref(`instituicoes/${inst}/orgaos/${org}/itens/${item}`)
+
+/** Mesma regra do app: comando do chefe, aberto, a pessoa está marcada, não criou e ainda não deu ciência. */
+async function precisaCiencia(inst, org, item, uid) {
+  const i = (await itemRef(inst, org, item).get()).val()
+  if (!i || i.criador === uid || (i.ciencias || {})[uid] || Number(i.criado_em || 0) < CIENCIA_DESDE) return false
+  if (['resolvido', 'rejeitado', 'cancelado'].includes(i.status)) return false
+  const p = (i.participantes || {})[uid]
+  if (!p || (p.papel !== 'destino' && p.papel !== 'apoio')) return false
+  const c = (await db().ref(`instituicoes/${inst}/orgaos/${org}/membros/${i.criador}`).get()).val()
+  return !c || CHEFES_CIENCIA.includes(c.tipo)
+}
+
+/** Guarda número → pessoa e devolve o botão "Dar ciência" do modelo aviso_ciencia. */
+async function botaoCiencia(uid, fone, inst, org, item) {
+  await db().ref(`whatsapp_fones/${fone.replace(/\D/g, '')}`).set({ uid, em: Date.now() })
+  const id = db().ref('whatsapp_ref').push().key
+  await db().ref(`whatsapp_ref/${id}`).set({ inst, org, item, ciencia: true, em: Date.now() })
+  return [{ type: 'button', sub_type: 'quick_reply', index: '0', parameters: [{ type: 'payload', payload: `ciencia_item|${id}` }] }]
+}
+
+async function darCienciaWhats(fone, uid, refId) {
+  const ref = (await db().ref(`whatsapp_ref/${refId}`).get()).val()
+  if (!ref || !ref.ciencia) return texto(fone, 'Esse aviso é antigo. Veja no app: ' + APP)
+  const m = (await db().ref(`instituicoes/${ref.inst}/orgaos/${ref.org}/membros/${uid}`).get()).val()
+  if (!m || !m.ativo) return texto(fone, 'Seu acesso não está mais ativo. Fale com a equipe do Nosso Time.')
+  const i = (await itemRef(ref.inst, ref.org, ref.item).get()).val()
+  if (!i || !(i.participantes || {})[uid]) return texto(fone, 'Esse comando não está mais com você. Veja no app: ' + APP)
+  const ja = (i.ciencias || {})[uid]
+  if (ja) return texto(fone, `Você já tinha dado ciência em ${dataBr(ja.em)}.`)
+  await itemRef(ref.inst, ref.org, ref.item).child(`ciencias/${uid}`).set({ nome: m.nome || '', em: Date.now(), via: 'whatsapp' })
+  return texto(fone, `*Ciência registrada.* Já aparece no sistema para quem mandou "${corta(i.titulo, 80)}". Ciência não é iniciar: o andamento continua no app.\n\nAbrir: ${APP}#item/${ref.item}`)
+}
+
 /* ------------------------------------------------------------------ quem é o chefe e onde cria o item */
 async function quemE(inst, uid) {
   const orgs = (await db().ref(`instituicoes/${inst}/orgaos`).get()).val() || {}
@@ -267,8 +304,9 @@ async function receber(msg) {
   else if (msg.type === 'text') r = { texto: (msg.text || {}).body || '' }
   else return texto(fone, 'Aqui eu entendo só toques nos botões e texto.')
 
-  // botões do alerta: incluir|ref, atualizar|ref, ciente|ref
+  // botões do alerta: incluir|ref, atualizar|ref, ciente|ref; botão do comando: ciencia_item|ref
   const [acao, refId] = String(r.id || '').split('|')
+  if (acao === 'ciencia_item' && refId) return darCienciaWhats(fone, quem.uid, refId)
   if (refId && ['incluir', 'atualizar', 'ciente'].includes(acao)) {
     const ref = (await db().ref(`whatsapp_ref/${refId}`).get()).val()
     if (!ref) return texto(fone, 'Esse alerta é antigo. Veja no painel: ' + APP)
@@ -354,4 +392,4 @@ functions.http('whatsappWebhook', async (req, res) => {
   res.status(200).send('ok')
 })
 
-module.exports = { botoesDoAlerta, avancar, perguntar, receber, resumoFonte, fimDoDia }
+module.exports = { botoesDoAlerta, precisaCiencia, botaoCiencia, darCienciaWhats, avancar, perguntar, receber, resumoFonte, fimDoDia }
