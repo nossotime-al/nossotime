@@ -82,3 +82,5 @@
 .ar-pilha small { display: block; font-size: 12px; color: var(--suave) }
 .ar-menos { width: 100%; padding: 8px; border: 0; background: none; color: var(--acento); font-size: 13px; cursor: pointer }
 .ar-card .ar-rel { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px }
+.dp-mais { display: block; width: 100%; margin-top: 12px; padding: 10px; border-radius: 12px; border: 1px solid var(--linha); background: var(--chip); color: var(--acento); font-weight: 600; cursor: pointer }
+.dp-item small + small { margin-top: 1px }

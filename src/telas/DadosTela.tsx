@@ -80,6 +80,8 @@ export function DadosTela({ fonte, ir, area, nomeOrg }: { fonte: string; ir: (h:
   const sc = useNo<Siconfi>(`${base}/siconfi`)
   const rp = useNo<Repasses>(`${base}/repasses_estado`)
   const ed = useNo<EducacaoInep>(`${base}/educacao_inep`)
+  const cn = useNo<CnesDados>(`${base}/cnes`)
+  const lt = useNo<LeitosDados>(`${base}/leitos`)
   const [cheia, setCheia] = useState(false)
   const atual = FONTES.some((f) => f.id === fonte && !('breve' in f) && vePara(f, area)) ? fonte : 'ibge'
   const alternarCheia = () => {
@@ -94,7 +96,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg }: { fonte: string; ir: (h:
     if (id === 'ibge') return alfa ? `1 dado · ${dia(alfa.coletado_em)}` : 'aguardando coleta'
     if (id === 'siconfi') { if (!sc) return 'aguardando coleta'; const a = area ? sc.areas?.[area] : null; return area ? (a?.empenhado != null ? reais(a.empenhado) + ' gastos' : sc.periodo_rotulo ?? '') : sc.periodo_rotulo ?? '' }
     if (id === 'educacao') return ed ? (ed.cidade?.ideb?.iniciais != null ? `IDEB ${num1(ed.cidade.ideb.iniciais)} · ${ed.cidade.escolas ?? 0} escolas` : `${ed.cidade?.escolas ?? 0} escolas`) : 'aguardando coleta'
-    if (id === 'datasus') return '9 sistemas · em breve'
+    if (id === 'datasus') return cn ? `${cn.valor} unidades${lt ? ` · ${lt.valor.toLocaleString('pt-BR')} leitos` : ''}` : 'aguardando coleta'
     if (id === 'repasses') {
       if (!rp) return 'aguardando coleta'
       const a = rp.por_ano?.[String(rp.anos?.[0])]
@@ -126,7 +128,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg }: { fonte: string; ir: (h:
       </div>
       {atual === 'ibge' && <PainelIbge lugar={lugar} alfa={alfa} />}
       {atual === 'educacao' && <PainelEducacao ed={ed} />}
-      {atual === 'datasus' && <PainelDatasus />}
+      {atual === 'datasus' && <PainelDatasus cn={cn} lt={lt} />}
       {atual === 'repasses' && <PainelRepasses rp={rp} area={area} local={lugar?.nome || nomeOrg} />}
       {atual === 'siconfi' && <PainelSiconfi sc={sc} area={area} />}
       {atual === 'emendas' && <PainelEmendas em={em} area={area} local={lugar?.nome || nomeOrg} />}
@@ -359,14 +361,72 @@ const SISTEMAS_DATASUS = [
   ['SIH', 'internações hospitalares'], ['SIA', 'produção ambulatorial'], ['SIM', 'mortalidade por causa'],
   ['SINASC', 'nascimentos'], ['SISCAN', 'rastreamento de câncer'], ['SISVAN', 'vigilância alimentar e nutricional'],
 ] as const
-function PainelDatasus() {
+type UnidadeCnes = { cnes: string; nome: string; tipo: string; tipo_codigo: string; endereco?: string; bairro?: string; fone?: string; turno?: string; lat?: number; lng?: number }
+type CnesDados = { valor: number; rede: string; total_local: number; por_tipo_rede?: Record<string, { tipo: string; quantidade: number }>; unidades?: Record<string, UnidadeCnes>; coletado_em?: number; fonte?: string; erro?: string }
+type LeitosDados = { valor: number; periodo: string; aviso?: string; leitos: { existentes: number; sus: number; uti: number; uti_sus: number; uti_adulto: number; uti_pediatrica: number; uti_neonatal: number }; hospitais?: { cnes: string; nome: string; tipo: string; publico: boolean; existentes: number; sus: number; uti: number }[]; quantidade_hospitais?: number; coletado_em?: number; fonte?: string }
+function PainelDatasus({ cn, lt }: { cn: CnesDados | null | undefined; lt: LeitosDados | null | undefined }) {
+  const [busca, setBusca] = useState('')
+  const [tipo, setTipo] = useState('')
+  const [verHosp, setVerHosp] = useState(false)
+  if (cn === undefined || lt === undefined) return null
+  const tipos = Object.entries(cn?.por_tipo_rede ?? {}).sort((a, b) => b[1].quantidade - a[1].quantidade)
+  const b = busca.toLowerCase()
+  const unidades = Object.values(cn?.unidades ?? {}).filter((u) => (!tipo || u.tipo_codigo === tipo) && (!b || `${u.nome} ${u.bairro ?? ''} ${u.cnes}`.toLowerCase().includes(b)))
+    .sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR'))
+  const n = (v: number) => v.toLocaleString('pt-BR')
   return (
-    <section className="bloco dp-card dp-pagina">
-      <p className="dp-sec">SAÚDE · DATASUS</p>
-      <div className="dp-tit"><b>Sistemas do DATASUS</b><small>cada um entra aqui quando ficar pronto</small></div>
-      {SISTEMAS_DATASUS.map(([nome, o]) => (
-        <div key={nome} className="dp-item"><span><b>{nome}</b><small>{o}</small></span><span className="dp-v"><small>em breve</small></span></div>
-      ))}
-    </section>
+    <>
+      <section className="bloco dp-card dp-pagina">
+        <p className="dp-sec">SAÚDE · CNES{cn?.rede ? ` · REDE ${cn.rede.toUpperCase()}` : ''}</p>
+        <div className="dp-tit"><b>Unidades de saúde</b><small>cadastro oficial do Ministério da Saúde</small></div>
+        {!cn && <p className="dica">As unidades aparecem aqui depois da primeira coleta automática (uma vez por semana).</p>}
+        {cn && <>
+          <div className="dp-kpis">
+            <div><b>{n(cn.valor)}</b><small>unidades da rede</small></div>
+            <div><b>{n(cn.total_local)}</b><small>{cn.rede === 'estadual' ? 'no estado' : 'na cidade'}, com as particulares</small></div>
+          </div>
+          <div className="dp-chips">
+            <button className={!tipo ? 'on' : ''} onClick={() => setTipo('')}>Todas</button>
+            {tipos.slice(0, 4).map(([k, t]) => <button key={k} className={tipo === k ? 'on' : ''} onClick={() => setTipo(k)}>{t.tipo} ({t.quantidade})</button>)}
+          </div>
+          <input className="dp-busca" placeholder="Buscar unidade, bairro ou código CNES" value={busca} onChange={(e) => setBusca(e.target.value)} />
+          {unidades.slice(0, 60).map((u) => (
+            <div key={u.cnes} className="dp-item"><span><b>{u.nome}</b><small>{u.tipo} · CNES {u.cnes}{u.bairro ? ` · ${u.bairro}` : ''}</small>{u.endereco && <small>{u.endereco}</small>}</span></div>
+          ))}
+          {unidades.length > 60 && <p className="dica">Mostrando 60 de {unidades.length}. Use a busca para achar uma unidade.</p>}
+          <Data em={cn.coletado_em} fonte={cn.fonte} />
+        </>}
+      </section>
+      <section className="bloco dp-card dp-pagina">
+        <p className="dp-sec">SAÚDE · LEITOS{lt?.periodo ? ` · ${lt.periodo.toUpperCase()}` : ''}</p>
+        <div className="dp-tit"><b>{cn?.rede === 'estadual' ? 'Leitos do estado' : 'Leitos da cidade'}</b><small>todos os hospitais, públicos e particulares</small></div>
+        {!lt && <p className="dica">Os leitos aparecem aqui depois da primeira coleta automática (uma vez por semana).</p>}
+        {lt && <>
+          {lt.aviso && <p className="dp-aviso">{lt.aviso}</p>}
+          <div className="dp-kpis">
+            <div><b>{n(lt.leitos.existentes)}</b><small>leitos</small></div>
+            <div><b>{n(lt.leitos.sus)}</b><small>para o SUS</small></div>
+            <div><b>{n(lt.leitos.uti)}</b><small>de UTI ({n(lt.leitos.uti_sus)} SUS)</small></div>
+          </div>
+          <p className="dp-sec">LEITOS DE UTI</p>
+          <Barras max={Math.max(1, lt.leitos.uti_adulto, lt.leitos.uti_pediatrica, lt.leitos.uti_neonatal)} linhas={[
+            { nome: 'UTI adulto', valor: lt.leitos.uti_adulto, aqui: true, texto: n(lt.leitos.uti_adulto) },
+            { nome: 'UTI pediátrica', valor: lt.leitos.uti_pediatrica, texto: n(lt.leitos.uti_pediatrica) },
+            { nome: 'UTI neonatal', valor: lt.leitos.uti_neonatal, texto: n(lt.leitos.uti_neonatal) },
+          ]} />
+          <button className="dp-mais" onClick={() => setVerHosp(!verHosp)}>{verHosp ? 'Esconder hospitais' : `Ver os ${lt.quantidade_hospitais ?? lt.hospitais?.length ?? 0} hospitais`}</button>
+          {verHosp && (lt.hospitais ?? []).map((h) => (
+            <div key={h.cnes} className="dp-item"><span><b>{h.nome}</b><small>{h.publico ? 'Público' : 'Particular'} · {h.sus} SUS · {h.uti} UTI</small></span><span className="dp-v"><b>{n(h.existentes)}</b><small>leitos</small></span></div>
+          ))}
+          <Data em={lt.coletado_em} fonte={lt.fonte} />
+        </>}
+      </section>
+      <section className="bloco dp-card dp-pagina">
+        <div className="dp-tit"><b>Outros sistemas do DATASUS</b><small>cada um entra aqui quando ficar pronto</small></div>
+        {SISTEMAS_DATASUS.filter(([nome]) => nome !== 'CNES').map(([nome, o]) => (
+          <div key={nome} className="dp-item"><span><b>{nome}</b><small>{o}</small></span><span className="dp-v"><small>em breve</small></span></div>
+        ))}
+      </section>
+    </>
   )
 }

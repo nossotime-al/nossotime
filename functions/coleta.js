@@ -408,6 +408,21 @@ const FONTES = [
     intervaloDias: 7,
     coletar: (lugar) => require('./inep').coletarInep(lugar),
   },
+  {
+    // B1-08: unidades de saúde do CNES (rede municipal na prefeitura, estadual no governo), por código CNES.
+    // A lista também serve para o Time ADM somar as unidades que faltam na inspeção da Saúde (sem duplicar).
+    id: 'cnes',
+    nome: 'Unidades de saúde (CNES)',
+    intervaloDias: 7,
+    coletar: (lugar) => require('./cnes').coletarCnes(lugar),
+  },
+  {
+    // B1-08: leitos (existentes, SUS, UTI) do último mês publicado; se o ano novo não saiu, usa o anterior e avisa.
+    id: 'leitos',
+    nome: 'Leitos (CNES)',
+    intervaloDias: 7,
+    coletar: (lugar) => require('./cnes').coletarLeitos(lugar),
+  },
 ]
 
 /* ------------------------------------------------------------------ rodada */
