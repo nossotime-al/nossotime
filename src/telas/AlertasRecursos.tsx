@@ -112,7 +112,7 @@ export function AlertasRecursos({ eu, todas, nomeOrg, tipo = 'recursos' }: { eu:
         <span>{saude ? 'ALERTAS DE SAÚDE' : 'RECURSOS RECEBIDOS'}</span>
         {novos.length > 0 && <em>{novos.length} {novos.length === 1 ? 'novo' : 'novos'}</em>}
       </div>
-      {!novos.length && <p className="dica">{saude ? 'Quando dengue, chikungunya ou zika passar da média do ano anterior, aparece aqui (conferido todo dia às 6h).' : 'Quando chegar emenda ou repasse pago, aparece aqui (conferido todo dia às 6h).'}</p>}
+      {!novos.length && <p className="dica">{saude ? 'Quando dengue, chikungunya ou zika passar da média do ano anterior, ou uma vacina ficar abaixo da meta, aparece aqui.' : 'Quando chegar emenda ou repasse pago, aparece aqui (conferido todo dia às 6h).'}</p>}
       {soltas.map((a) => <Faixa key={a.id} a={a} eu={eu} noAlertas={noAlertas} />)}
       {resto > 0 && (
         <button className="ar-pilha" onClick={() => setAberto(true)}>

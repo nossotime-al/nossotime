@@ -102,3 +102,10 @@
 .dp-semanas .dp-media { position: absolute; left: 0; right: 0; height: 0; border-top: 1.5px dashed var(--texto) ; opacity: .6 }
 .dp-doenca-r { display: block; margin-top: 6px; font-size: 11px; color: var(--suave) }
 .dp-link { text-decoration: none; color: inherit }
+/* B1-10 vacinação */
+.dp-vac .dp-trilho { position: relative; overflow: visible }
+.dp-vac .dp-trilho s { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--texto); opacity: .55; text-decoration: none }
+.dp-vac.abaixo .dp-trilho i { background: var(--verm-t, #c0392b) }
+.dp-vac.abaixo .dp-t b { color: var(--verm-t, #c0392b) }
+.dp-vac.ok .dp-trilho i { background: var(--ok, #1fae7a) }
+.dp-vac > small { display: block; margin-top: 3px; font-size: 11.5px; color: var(--suave) }

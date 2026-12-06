@@ -430,6 +430,24 @@ const FONTES = [
     nome: 'Doenças de notificação (SINAN)',
     coletar: (lugar, { antigo }) => require('./sinan').coletarSinan(lugar, antigo),
   },
+  {
+    // B1-10: vacinação (SI-PNI). Arquivos enormes do Brasil inteiro: o robô lê em fluxo, guarda o resumo de cada mês
+    // em .../indicadores/pni_meses e só baixa de novo o mês corrente. Robô separa por vacina e dose; cobertura pelo Censo.
+    id: 'pni',
+    nome: 'Vacinação (PNI)',
+    intervaloDias: 7,
+    async coletar(lugar, { base, db: banco }) {
+      const pni = require('./pni')
+      const paraLista = (o) => Object.entries(o || {}).map(([nome, v]) => ({ nome, total: v.total, doses: Object.entries(v.doses || {}).map(([dose, n]) => ({ dose, n })) }))
+      const deLista = (l) => Object.fromEntries((l || []).map((v) => [v.nome, { total: v.total, doses: Object.fromEntries((v.doses || []).map((d) => [d.dose, d.n])) }]))
+      const salvos = (await banco().ref(`${base}/pni_meses`).get()).val() || {}
+      const mesesFeitos = Object.fromEntries(Object.entries(salvos).map(([k, m]) => [k, { ...m, vacinas: deLista(m.vacinas) }]))
+      return pni.coletarPni(lugar, {
+        mesesFeitos,
+        gravarMes: (chave, m) => banco().ref(`${base}/pni_meses/${chave}`).set({ ...m, vacinas: paraLista(m.vacinas) }),
+      })
+    },
+  },
 ]
 
 /* ------------------------------------------------------------------ rodada */
@@ -452,7 +470,7 @@ async function coletarInstituicao(inst, grupo, agora) {
     }
     try {
       const antigo = (await db().ref(`${base}/${f.id}`).get()).val()
-      const d = await f.coletar(lugar, { grupo, antigo })
+      const d = await f.coletar(lugar, { grupo, antigo, base, db })
       // dado bom: grava por cima, com a data da coleta
       await db().ref(`${base}/${f.id}`).set({ ...d, nome: f.nome, local_nome: lugar.tipo === 'municipio' ? `${lugar.nome} (${lugar.uf})` : lugar.nome, local_codigo: lugar.codigo, coletado_em: agora, tentativa_em: agora })
       resumo.ok.push(f.id)

@@ -83,6 +83,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg }: { fonte: string; ir: (h:
   const cn = useNo<CnesDados>(`${base}/cnes`)
   const lt = useNo<LeitosDados>(`${base}/leitos`)
   const sn = useNo<SinanDados>(`${base}/sinan`)
+  const pn = useNo<PniDados>(`${base}/pni`)
   const [cheia, setCheia] = useState(false)
   const atual = FONTES.some((f) => f.id === fonte && !('breve' in f) && vePara(f, area)) ? fonte : 'ibge'
   const alternarCheia = () => {
@@ -130,7 +131,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg }: { fonte: string; ir: (h:
       </div>
       {atual === 'ibge' && <PainelIbge lugar={lugar} alfa={alfa} />}
       {atual === 'educacao' && <PainelEducacao ed={ed} />}
-      {atual === 'datasus' && <PainelDatasus cn={cn} lt={lt} sn={sn} />}
+      {atual === 'datasus' && <PainelDatasus cn={cn} lt={lt} sn={sn} pn={pn} />}
       {atual === 'repasses' && <PainelRepasses rp={rp} area={area} local={lugar?.nome || nomeOrg} />}
       {atual === 'siconfi' && <PainelSiconfi sc={sc} area={area} />}
       {atual === 'emendas' && <PainelEmendas em={em} area={area} local={lugar?.nome || nomeOrg} />}
@@ -411,11 +412,50 @@ function Doencas({ sn }: { sn: SinanDados | null }) {
     </section>
   )
 }
-function PainelDatasus({ cn, lt, sn }: { cn: CnesDados | null | undefined; lt: LeitosDados | null | undefined; sn: SinanDados | null | undefined }) {
+type PniDados = { valor: number; ano: number; ate_mes: number; meses_faltando?: number[]; aviso?: string; aviso_meses?: string; coletado_em?: number; fonte?: string
+  vacinas?: { nome: string; total: number; doses?: { dose: string; n: number }[] }[]; cobertura?: Record<string, { nome: string; meta: number; doses: number; cobertura: number | null; abaixo: boolean }> }
+const MES_NOME = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
+function Vacinacao({ pn }: { pn: PniDados | null }) {
+  const [verDoses, setVerDoses] = useState(false)
+  const cob = Object.values(pn?.cobertura ?? {}).filter((c) => c.cobertura != null).sort((a, b) => (a.cobertura! - a.meta) - (b.cobertura! - b.meta))
+  const semNumero = Object.values(pn?.cobertura ?? {}).filter((c) => c.cobertura == null)
+  const abaixo = cob.filter((c) => c.abaixo).length
+  const n = (v: number) => v.toLocaleString('pt-BR')
+  return (
+    <section className="bloco dp-card dp-pagina">
+      <p className="dp-sec">SAÚDE · PNI · VACINAÇÃO{pn ? ` · ATÉ ${MES_NOME[pn.ate_mes - 1].toUpperCase()} DE ${pn.ano}` : ''}</p>
+      <div className="dp-tit"><b>Cobertura das vacinas das crianças</b><small>doses do ano comparadas com a meta do Ministério</small></div>
+      {!pn && <p className="dica">A vacinação aparece aqui depois da primeira coleta automática (uma vez por semana).</p>}
+      {pn && <>
+        {pn.aviso_meses && <p className="dp-aviso">{pn.aviso_meses}</p>}
+        {pn.aviso && <p className="dp-aviso">{pn.aviso}</p>}
+        <div className="dp-kpis">
+          <div><b>{n(pn.valor)}</b><small>doses aplicadas no ano</small></div>
+          {cob.length > 0 && <div><b>{abaixo}</b><small>{abaixo === 1 ? 'vacina abaixo da meta' : 'vacinas abaixo da meta'}</small></div>}
+        </div>
+        {cob.map((c) => (
+          <div key={c.nome} className={'dp-linha dp-vac' + (c.abaixo ? ' abaixo' : ' ok')}>
+            <div className="dp-t"><span>{c.nome}</span><b>{pct(c.cobertura!)}%</b></div>
+            <div className="dp-trilho"><i style={{ width: `${Math.max(2, Math.min(100, c.cobertura!))}%` }} /><s style={{ left: `${c.meta}%` }} title={`Meta ${c.meta}%`} /></div>
+            <small>{c.abaixo ? `abaixo da meta de ${c.meta}%` : `meta de ${c.meta}% alcançada`} · {n(c.doses)} doses</small>
+          </div>
+        ))}
+        {semNumero.length > 0 && <p className="dica">Sem doses no arquivo do mês para: {semNumero.map((c) => c.nome).join(', ')}.</p>}
+        <p className="dica">Cobertura estimada: doses da dose que completa o esquema, em crianças da idade certa, divididas pelas crianças da cidade no Censo 2022 (proporcional aos meses do ano).</p>
+        <button className="dp-mais" onClick={() => setVerDoses(!verDoses)}>{verDoses ? 'Esconder doses por vacina' : `Ver doses de todas as ${pn.vacinas?.length ?? 0} vacinas`}</button>
+        {verDoses && (pn.vacinas ?? []).map((v) => (
+          <div key={v.nome} className="dp-item"><span><b>{v.nome}</b><small>{(v.doses ?? []).slice(0, 4).map((d) => `${d.dose}: ${n(d.n)}`).join(' · ')}</small></span><span className="dp-v"><b>{n(v.total)}</b><small>doses</small></span></div>
+        ))}
+        <Data em={pn.coletado_em} fonte={pn.fonte} />
+      </>}
+    </section>
+  )
+}
+function PainelDatasus({ cn, lt, sn, pn }: { cn: CnesDados | null | undefined; lt: LeitosDados | null | undefined; sn: SinanDados | null | undefined; pn: PniDados | null | undefined }) {
   const [busca, setBusca] = useState('')
   const [tipo, setTipo] = useState('')
   const [verHosp, setVerHosp] = useState(false)
-  if (cn === undefined || lt === undefined || sn === undefined) return null
+  if (cn === undefined || lt === undefined || sn === undefined || pn === undefined) return null
   const tipos = Object.entries(cn?.por_tipo_rede ?? {}).sort((a, b) => b[1].quantidade - a[1].quantidade)
   const b = busca.toLowerCase()
   const unidades = Object.values(cn?.unidades ?? {}).filter((u) => (!tipo || u.tipo_codigo === tipo) && (!b || `${u.nome} ${u.bairro ?? ''} ${u.cnes}`.toLowerCase().includes(b)))
@@ -424,6 +464,7 @@ function PainelDatasus({ cn, lt, sn }: { cn: CnesDados | null | undefined; lt: L
   return (
     <>
       <Doencas sn={sn} />
+      <Vacinacao pn={pn} />
       <section className="bloco dp-card dp-pagina">
         <p className="dp-sec">SAÚDE · CNES{cn?.rede ? ` · REDE ${cn.rede.toUpperCase()}` : ''}</p>
         <div className="dp-tit"><b>Unidades de saúde</b><small>cadastro oficial do Ministério da Saúde</small></div>
@@ -471,7 +512,7 @@ function PainelDatasus({ cn, lt, sn }: { cn: CnesDados | null | undefined; lt: L
       </section>
       <section className="bloco dp-card dp-pagina">
         <div className="dp-tit"><b>Outros sistemas do DATASUS</b><small>cada um entra aqui quando ficar pronto</small></div>
-        {SISTEMAS_DATASUS.filter(([nome]) => nome !== 'CNES' && nome !== 'SINAN').map(([nome, o]) => (
+        {SISTEMAS_DATASUS.filter(([nome]) => !['CNES', 'SINAN', 'PNI'].includes(nome)).map(([nome, o]) => (
           <div key={nome} className="dp-item"><span><b>{nome}</b><small>{o}</small></span><span className="dp-v"><small>em breve</small></span></div>
         ))}
       </section>

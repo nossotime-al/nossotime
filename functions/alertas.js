@@ -79,6 +79,18 @@ const SAUDE = {
   },
 }
 
+SAUDE.pni = (_antigo, novo) => {
+  // B1-10: vacina importante abaixo da meta do Ministério (90% ou 95%). Só com o ano lido até o último mês publicado.
+  if (!novo || novo.meses_faltando || !novo.cobertura) return []
+  const mes = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'][(novo.ate_mes || 1) - 1]
+  return Object.entries(novo.cobertura).filter(([, c]) => c && c.abaixo).map(([id, c]) => ({
+    tipo: 'vacina', vacina: id, titulo: `${c.nome} abaixo da meta`, origem: `Até ${mes} de ${novo.ano}`,
+    area: 'saude', area_nome: 'Saúde', valor: c.cobertura, meta: c.meta,
+    texto: `Cobertura de ${String(c.cobertura).replace('.', ',')}% (meta do Ministério: ${c.meta}%)`,
+    ref: `pni-${id}-${novo.ano}-${novo.ate_mes}`,
+  }))
+}
+
 /* ------------------------------------------------------------------ quem recebe */
 async function destinatarios(inst, area) {
   const orgaos = (await db().ref(`instituicoes/${inst}/orgaos`).get()).val() || {}

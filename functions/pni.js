@@ -1,0 +1,239 @@
+/*
+ * Robô do PNI (B1-10, Saúde): vacinação de rotina.
+ *
+ * Fonte: "Doses aplicadas pelo Programa Nacional de Imunizações (PNI) - {ano}" no Portal de Dados Abertos do SUS.
+ * O robô não guarda endereço fixo de arquivo: pergunta ao próprio portal (API CKAN, package_show) quais arquivos
+ * do ano existem (um por mês, CSV zipado, Brasil inteiro, uma linha por dose) e baixa um por um.
+ * Os arquivos são enormes, então:
+ *  - lê o zip em fluxo (sem carregar na memória) e só fica com as linhas da cidade (ou do estado);
+ *  - guarda o resumo de cada mês em .../indicadores/pni_meses/{AAAA-MM} e não baixa de novo um mês já fechado;
+ *  - por rodada processa no máximo MAX_MESES meses (o mês corrente sempre é refeito, porque o arquivo cresce).
+ * O arquivo vem com todas as vacinas misturadas: o robô separa por vacina e por dose (regra do dono).
+ * Colunas achadas pelo cabeçalho (o Ministério muda nomes entre anos): município (do paciente, senão do
+ * estabelecimento), vacina (descrição/sigla), dose e idade.
+ *
+ * Cobertura: doses da dose que conta (ex.: 3ª da Penta) em crianças da idade certa ÷ população-alvo.
+ * População-alvo = crianças com menos de 1 ano (ou com 1 ano) no Censo 2022 do IBGE (SIDRA 9514),
+ * proporcional aos meses já passados no ano. É uma estimativa: o Ministério usa nascidos vivos (SINASC, item B1-14).
+ */
+const fs = require('fs')
+const os = require('os')
+const path = require('path')
+const readline = require('readline')
+
+const PORTAL = 'https://dadosabertos.saude.gov.br/api/3/action/package_show?id='
+const MAX_MESES = Number(process.env.PNI_MAX_MESES || 3)
+
+/** Vacinas do calendário infantil com a dose que conta para a cobertura e a meta do Ministério. */
+const VACINAS = [
+  { id: 'bcg', nome: 'BCG', busca: /\bbcg\b/, dose: /unica|dose$|^dose|1/, idade: 0, meta: 90 },
+  { id: 'rotavirus', nome: 'Rotavírus', busca: /rota/, dose: /\b2/, idade: 0, meta: 90 },
+  { id: 'pneumo10', nome: 'Pneumocócica 10', busca: /pneumo.*10|pncc?10|vpc10/, dose: /\b2/, idade: 0, meta: 95 },
+  { id: 'meningo_c', nome: 'Meningocócica C', busca: /meningo.*\bc\b|menc/, dose: /\b2/, idade: 0, meta: 95 },
+  { id: 'penta', nome: 'Penta', busca: /penta/, dose: /\b3/, idade: 0, meta: 95 },
+  { id: 'polio', nome: 'Poliomielite (VIP)', busca: /\bvip\b|polio.*inativ/, dose: /\b3/, idade: 0, meta: 95 },
+  { id: 'febre_amarela', nome: 'Febre amarela', busca: /febre amarela|\bfa\b/, dose: /\b1|unica|inicial/, idade: 0, meta: 95 },
+  { id: 'triplice_viral', nome: 'Tríplice viral (1ª dose)', busca: /triplice viral|\bscr\b|sarampo/, dose: /\b1/, idade: 1, meta: 95 },
+  { id: 'hepatite_a', nome: 'Hepatite A', busca: /hepatite a\b|\bhepa\b/, dose: /\b1|unica|dose/, idade: 1, meta: 95 },
+]
+
+const sem = (t) => String(t || '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim()
+const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
+const NOMES = ['janeiro', 'fevereiro', 'marco', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
+
+/** Arquivos do ano no portal: [{ mes: 1..12, url }]. */
+async function arquivosDoAno(ano) {
+  const r = await fetch(PORTAL + `doses-aplicadas-pelo-programa-de-nacional-de-imunizacoes-pni-${ano}`, { signal: AbortSignal.timeout(60000) }).catch(() => null)
+  if (!r || !r.ok) return null
+  const j = await r.json().catch(() => null)
+  const out = []
+  for (const res of (j && j.result && j.result.resources) || []) {
+    const t = sem(`${res.name || ''} ${res.url || ''}`)
+    if (!/csv/.test(t) && !/csv/i.test(res.format || '')) continue
+    const m = NOMES.findIndex((n) => t.includes(n)) + 1 || MESES.findIndex((n) => new RegExp(`[_\\s-]${n}[_\\s-]`).test(t)) + 1
+    if (m && res.url && !out.some((x) => x.mes === m)) out.push({ mes: m, url: res.url })
+  }
+  return out.sort((a, b) => a.mes - b.mes)
+}
+
+// um arquivo baixado serve para todos os clientes da rodada (cidade e estado leem o mesmo arquivo); apaga no fim
+const baixados = new Map()
+process.once('exit', () => { for (const p of baixados.values()) { try { fs.unlinkSync(p) } catch { /* já foi */ } } })
+async function baixarParaDisco(url) {
+  if (!baixados.has(url)) baixados.set(url, baixarDeVerdade(url).catch((e) => { baixados.delete(url); throw e }))
+  return baixados.get(url)
+}
+async function baixarDeVerdade(url) {
+  const r = await fetch(url, { signal: AbortSignal.timeout(40 * 60000) })
+  if (!r.ok) throw new Error(`arquivo do PNI respondeu ${r.status}`)
+  const arq = path.join(os.tmpdir(), `pni-${Date.now()}${/\.zip/i.test(url) ? '.zip' : '.csv'}`)
+  const { Readable } = require('stream')
+  const { pipeline } = require('stream/promises')
+  await pipeline(Readable.fromWeb(r.body), fs.createWriteStream(arq))
+  return arq
+}
+
+/** Fluxo de texto do CSV (de dentro do zip, se for zip). */
+async function fluxoCsv(arq) {
+  if (!arq.endsWith('.zip')) return fs.createReadStream(arq)
+  const yauzl = require('yauzl')
+  const zip = await new Promise((ok, erro) => yauzl.open(arq, { lazyEntries: true }, (e, z) => (e ? erro(e) : ok(z))))
+  return new Promise((ok, erro) => {
+    zip.on('entry', (en) => {
+      if (!/\.csv$/i.test(en.fileName)) return zip.readEntry()
+      zip.openReadStream(en, (e, s) => (e ? erro(e) : ok(s)))
+    })
+    zip.on('end', () => erro(new Error('zip do PNI sem CSV')))
+    zip.readEntry()
+  })
+}
+
+function campos(linha, sep) {
+  const out = []
+  let cur = '', aspas = false
+  for (let i = 0; i < linha.length; i++) {
+    const ch = linha[i]
+    if (ch === '"') { if (aspas && linha[i + 1] === '"') { cur += '"'; i++ } else aspas = !aspas }
+    else if (ch === sep && !aspas) { out.push(cur.trim()); cur = '' }
+    else cur += ch
+  }
+  out.push(cur.trim())
+  return out
+}
+const coluna = (cab, ...padroes) => { for (const p of padroes) { const i = cab.findIndex((c) => p.test(c)); if (i >= 0) return i } return -1 }
+
+/** Lê um mês e devolve { vacinas: {nome: {total, doses: {dose: n}}}, alvo: {id: n}, linhas } da cidade/estado. */
+async function resumirMes(arq, lugar) {
+  const bruto = await fluxoCsv(arq)
+  // o Ministério já publicou em latin1 e em UTF-8: decide pelo primeiro pedaço do arquivo
+  const { isUtf8 } = require('buffer')
+  const { PassThrough } = require('stream')
+  const entrada = new PassThrough()
+  let cod = null
+  bruto.on('data', (c) => { if (!cod) { cod = isUtf8(c.subarray(0, Math.max(0, c.length - 4))) ? 'utf8' : 'latin1'; entrada.setEncoding(cod) } if (!entrada.write(c)) { bruto.pause(); entrada.once('drain', () => bruto.resume()) } })
+  bruto.on('end', () => entrada.end())
+  bruto.on('error', (e) => entrada.destroy(e))
+  const rl = readline.createInterface({ input: entrada, crlfDelay: Infinity })
+  let cab = null, sep = ';', iMun, iMunEst, iVac, iSig, iDose, iIdade, iUf
+  const cod6 = String(lugar.codigo).slice(0, 6)
+  const estado = lugar.tipo === 'estado'
+  const vacinas = {}, alvo = {}
+  let linhas = 0
+  for await (const bruta of rl) {
+    if (!cab) {
+      sep = (bruta.match(/;/g) || []).length >= (bruta.match(/,/g) || []).length ? ';' : ','
+      cab = campos(bruta, sep).map(sem)
+      iMun = coluna(cab, /^co_municipio_paciente$/, /municipio.*paciente/, /^co_ibge_paciente/)
+      iMunEst = coluna(cab, /^co_municipio_estabelecimento$/, /municipio.*estabelecimento/)
+      iUf = coluna(cab, /^sg_uf_paciente$/, /uf.*paciente/, /^sg_uf_estabelecimento$/)
+      iVac = coluna(cab, /^ds_vacina$/, /^no_vacina$/, /descricao.*vacina/, /vacina_nome/)
+      iSig = coluna(cab, /^sg_vacina$/, /sigla.*vacina/)
+      iDose = coluna(cab, /^ds_dose_vacina$/, /dose.*vacina.*(ds|descricao|nome)/, /^ds_dose/, /dose/)
+      iIdade = coluna(cab, /^nu_idade_paciente$/, /idade/)
+      if (iVac < 0 && iSig < 0) throw new Error('arquivo do PNI sem coluna de vacina')
+      if (iMun < 0 && iMunEst < 0) throw new Error('arquivo do PNI sem coluna de município')
+      continue
+    }
+    // filtro rápido antes de dividir a linha
+    if (!estado && !bruta.includes(cod6)) continue
+    const v = campos(bruta, sep)
+    const mun = (iMun >= 0 ? v[iMun] : '') || (iMunEst >= 0 ? v[iMunEst] : '')
+    if (estado) { if (!(iUf >= 0 ? v[iUf] === lugar.uf : String(mun).startsWith(String(lugar.codigo)))) continue }
+    else if (!String(mun).startsWith(cod6)) continue
+    linhas++
+    const nome = (iVac >= 0 ? v[iVac] : '') || (iSig >= 0 ? v[iSig] : '') || 'Sem nome'
+    const dose = (iDose >= 0 ? v[iDose] : '') || 'Dose'
+    const x = (vacinas[nome] ||= { total: 0, doses: {} })
+    x.total++
+    x.doses[dose] = (x.doses[dose] || 0) + 1
+    // dose que conta para a cobertura, na idade certa
+    const nv = sem(`${nome} ${iSig >= 0 ? v[iSig] : ''}`), nd = sem(dose)
+    const idade = iIdade >= 0 ? Number(v[iIdade]) : null
+    for (const k of VACINAS) {
+      if (!k.busca.test(nv) || !k.dose.test(nd)) continue
+      if (idade != null && Number.isFinite(idade) && idade !== k.idade) continue
+      alvo[k.id] = (alvo[k.id] || 0) + 1
+    }
+  }
+  return { vacinas, alvo, linhas }
+}
+
+/** Crianças com menos de 1 ano e com 1 ano (Censo 2022, SIDRA 9514). */
+async function populacaoAlvo(lugar) {
+  const nivel = lugar.tipo === 'estado' ? 'n3' : 'n6'
+  const url = `https://apisidra.ibge.gov.br/values/t/9514/${nivel}/${lugar.codigo}/v/93/p/2022/c2/6794/c287/6557,6558/c286/113635`
+  const r = await fetch(url, { signal: AbortSignal.timeout(30000) }).catch(() => null)
+  const j = r && r.ok ? await r.json().catch(() => null) : null
+  const out = {}
+  for (const l of (Array.isArray(j) ? j.slice(1) : [])) {
+    const n = Number(l.V)
+    if (!Number.isFinite(n)) continue
+    // conferido em 06/12/2026: Maceió tem 12.071 crianças com menos de 1 ano (6557) e 11.708 com 1 ano (6558)
+    if (l.D5C === '6557') out[0] = n
+    else if (l.D5C === '6558') out[1] = n
+  }
+  return out
+}
+
+/**
+ * coletar(lugar, { antigo, gravarMes, mesesFeitos }): o motor passa os meses já resumidos para não baixar de novo.
+ */
+async function coletarPni(lugar, { mesesFeitos = {}, gravarMes } = {}) {
+  const hoje = new Date()
+  const ano = hoje.getFullYear()
+  let lista = await arquivosDoAno(ano)
+  let anoUsado = ano
+  if (!lista || !lista.length) { lista = await arquivosDoAno(ano - 1); anoUsado = ano - 1 }
+  if (!lista || !lista.length) throw new Error('O portal do Ministério não listou os arquivos de vacinação do ano.')
+  const meses = { ...mesesFeitos }
+  const ultimoMes = lista[lista.length - 1].mes
+  let feitos = 0
+  for (const a of lista) {
+    const chave = `${anoUsado}-${String(a.mes).padStart(2, '0')}`
+    const fechado = meses[chave] && a.mes !== ultimoMes
+    if (fechado) continue
+    if (feitos >= MAX_MESES) break
+    const arq = await baixarParaDisco(a.url)
+    const r = await resumirMes(arq, lugar)
+    meses[chave] = { ...r, url: a.url, lido_em: Date.now() }
+    if (gravarMes) await gravarMes(chave, meses[chave])
+    feitos++
+  }
+  const doAno = Object.entries(meses).filter(([k]) => k.startsWith(String(anoUsado))).sort()
+  if (!doAno.length) throw new Error('Nenhum mês de vacinação lido ainda.')
+  const vacinas = {}, alvo = {}
+  for (const [, m] of doAno) {
+    for (const [nome, v] of Object.entries(m.vacinas || {})) {
+      const x = (vacinas[nome] ||= { total: 0, doses: {} })
+      x.total += v.total
+      for (const [d, n] of Object.entries(v.doses || {})) x.doses[d] = (x.doses[d] || 0) + n
+    }
+    for (const [k, n] of Object.entries(m.alvo || {})) alvo[k] = (alvo[k] || 0) + n
+  }
+  const mesesLidos = doAno.map(([k]) => Number(k.slice(5)))
+  const ateMes = Math.max(...mesesLidos)
+  const faltando = lista.filter((a) => !meses[`${anoUsado}-${String(a.mes).padStart(2, '0')}`]).map((a) => a.mes)
+  const pop = await populacaoAlvo(lugar)
+  const cobertura = {}
+  for (const k of VACINAS) {
+    const base = pop[k.idade]
+    const doses = alvo[k.id] || 0
+    // sem nenhuma dose no arquivo: não dá para afirmar cobertura zero (pode ser nome diferente no arquivo); fica sem número
+    const pct = base && doses ? Math.round((doses / (base * (ateMes / 12))) * 1000) / 10 : null
+    cobertura[k.id] = { nome: k.nome, meta: k.meta, doses, cobertura: pct, abaixo: pct != null && pct < k.meta }
+  }
+  const temCobertura = Object.values(cobertura).some((c) => c.cobertura != null)
+  const total = Object.values(vacinas).reduce((t, v) => t + v.total, 0)
+  // Firebase não aceita ".", "/", "#", "$", "[", "]" nas chaves: o nome da vacina vira item de lista
+  const listaVacinas = Object.entries(vacinas).map(([nome, v]) => ({ nome, total: v.total, doses: Object.entries(v.doses).map(([dose, n]) => ({ dose, n })).sort((a, b) => b.n - a.n) }))
+    .sort((a, b) => b.total - a.total)
+  return {
+    valor: total, unidade: 'doses', ano: anoUsado, ate_mes: ateMes, meses_lidos: mesesLidos, ...(faltando.length ? { meses_faltando: faltando } : {}),
+    fonte: 'SI-PNI · Ministério da Saúde', vacinas: listaVacinas.slice(0, 80), cobertura,
+    populacao_alvo: pop,
+    ...(temCobertura ? {} : { aviso: 'A cobertura por vacina não veio: falta a população-alvo do IBGE. Mostrando só as doses.' }),
+    ...(faltando.length ? { aviso_meses: `Ainda lendo os arquivos do ano: faltam ${faltando.length} mês(es), que entram nas próximas rodadas.` } : {}),
+  }
+}
+
+module.exports = { coletarPni, resumirMes, VACINAS, arquivosDoAno }
