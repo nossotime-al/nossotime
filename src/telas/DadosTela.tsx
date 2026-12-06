@@ -24,7 +24,9 @@ type Siconfi = {
   pessoal?: { ano: number; quadrimestre: number; valor?: number; pct?: number; limite_maximo?: number; limite_prudencial?: number; limite_alerta?: number } | null
 }
 type ImpostosAno = { total: number; base: number; fundeb: number; tipos: { tipo: string; valor: number }[]; saude_minimo: number; educacao_minimo: number }
-type Repasses = { anos?: number[]; fonte?: string; coletado_em?: number; aviso_area?: string; por_ano?: Record<string, ImpostosAno>; municipios?: { municipio: string; total: number; saude_minimo: number; educacao_minimo: number }[] }
+type ConvenioAL = { convenio: string; descricao: string; concedente: string; recebedor: string; area: string; total: number }
+type ConveniosAL = { periodo?: string; total?: number; por_area?: Record<string, { nome: string; total: number; quantos: number }>; itens?: ConvenioAL[]; erro?: string }
+type Repasses = { convenios?: ConveniosAL; anos?: number[]; fonte?: string; coletado_em?: number; aviso_area?: string; por_ano?: Record<string, ImpostosAno>; municipios?: { municipio: string; total: number; saude_minimo: number; educacao_minimo: number }[] }
 type Rend = { aprovacao?: number | null; reprovacao?: number | null; abandono?: number | null } | null
 type EscolaInep = { codigo_inep: string; nome: string; ideb?: { iniciais?: number; finais?: number; medio?: number }; ideb_ano?: number; rendimento?: Rend; distorcao?: { fundamental?: number | null } | null; matriculas?: number }
 type EducacaoInep = { rede?: string; fonte?: string; coletado_em?: number; anos?: { ideb?: number; rendimento?: number; distorcao?: number; matriculas?: number }
@@ -391,11 +393,26 @@ function PainelRepasses({ rp, area, local }: { rp: Repasses | null | undefined; 
       </>}
       {a && area === 'saude' && <Barras u="" max={a.base || 1} linhas={[{ nome: 'Impostos repassados (base)', valor: a.base, texto: reais(a.base) }, { nome: 'Parte que deve ir para a Saúde (15%)', valor: a.saude_minimo, aqui: true, texto: reais(a.saude_minimo) }]} />}
       {a && area === 'educacao' && <Barras u="" max={a.base || 1} linhas={[{ nome: 'Impostos repassados (base)', valor: a.base, texto: reais(a.base) }, { nome: 'Parte que deve ir para a Educação (25%)', valor: a.educacao_minimo, aqui: true, texto: reais(a.educacao_minimo) }, ...(a.fundeb ? [{ nome: 'FUNDEB (todo da Educação)', valor: a.fundeb, aqui: true, texto: reais(a.fundeb) }] : [])]} />}
-      {rp && area && area !== 'saude' && area !== 'educacao' && <p className="dica">Os impostos que o Estado repassa não vêm separados por área, e a lei só fixa parte mínima para Saúde e Educação. Os convênios das secretarias estaduais para a sua área entram aqui em breve.</p>}
+      {rp && area && area !== 'saude' && area !== 'educacao' && <p className="dica">Os impostos que o Estado repassa não vêm separados por área, e a lei só fixa parte mínima para Saúde e Educação. Abaixo, os convênios das secretarias estaduais para a sua área.</p>}
+      {rp?.convenios && <ConveniosEstado c={rp.convenios} area={area} />}
       {(area === 'saude' || area === 'educacao' || !area) && aviso}
       {rp && <Data em={rp.coletado_em} fonte={rp.fonte} />}
     </section>
   )
+}
+
+/** Convênios das secretarias e órgãos do Estado com a prefeitura (já vêm por área). Secretário vê só a área dele. */
+function ConveniosEstado({ c, area }: { c: ConveniosAL; area: string | null }) {
+  const itens = (c.itens ?? []).filter((i) => !area || i.area === area)
+  const areas = Object.entries(c.por_area ?? {}).sort(([, a], [, b]) => b.total - a.total)
+  return <>
+    <p className="dp-sec">CONVÊNIOS DO ESTADO{c.periodo ? ` · ${c.periodo.replace('-', ' a ')}` : ''}</p>
+    {c.erro && <p className="dica">Os convênios não vieram nesta coleta ({c.erro}). Tentamos de novo na próxima.</p>}
+    {!c.erro && !area && areas.length > 0 && <Barras u="" max={areas[0][1].total || 1} linhas={areas.map(([k, a]) => ({ nome: `${a.nome} (${a.quantos})`, valor: a.total, aqui: k === 'saude' || k === 'educacao', texto: reais(a.total) }))} />}
+    {!c.erro && itens.length === 0 && <p className="dica">{area ? 'Nenhum convênio do Estado para a sua área no período.' : 'Nenhum convênio do Estado com a cidade no período.'}</p>}
+    {itens.slice(0, 15).map((i) => <div key={i.convenio + i.recebedor} className="dp-item"><span><b>{i.descricao || 'Convênio ' + i.convenio}</b><small>{i.concedente} → {i.recebedor} · nº {i.convenio}</small></span><span className="dp-v"><b>{reais(i.total)}</b></span></div>)}
+    {itens.length > 15 && <p className="dica">E mais {itens.length - 15} convênios.</p>}
+  </>
 }
 
 /** B1-06: Educação (INEP). IDEB da rede, matrículas, aprovação, reprovação, abandono e distorção; lista de escolas pelo código INEP. */

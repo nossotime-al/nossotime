@@ -214,6 +214,80 @@ async function repassesImpostos(cnpj, ano) {
   }
   return linhas
 }
+/** GET na API de Alagoas (precisa do cabeçalho X-Requested-With). Tenta 3 vezes. */
+async function getAL(caminho) {
+  for (let i = 0; i < 3; i++) {
+    const r = await fetch(TRANSP_AL + caminho, { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, signal: AbortSignal.timeout(30000) }).catch(() => null)
+    if (r && r.ok) { const j = await r.json().catch(() => undefined); if (j !== undefined) return j }
+    await espera(3000 * (i + 1))
+  }
+  throw new Error('Portal da Transparência de Alagoas fora do ar.')
+}
+async function todasAL(caminho, periodo) {
+  const rows = []
+  for (let offset = 0; offset < 20000; offset += 500) {
+    const j = await getAL(`${caminho}?${periodo}&limit=500&offset=${offset}`)
+    const r = j.rows || []
+    rows.push(...r)
+    if (r.length < 500) break
+  }
+  return rows
+}
+const semAcento = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()
+/** Área do convênio pelo nome de quem concedeu (secretaria estadual) e pela descrição. */
+function areaConvenio(concedente, descricao) {
+  const t = semAcento(concedente + ' ' + descricao)
+  if (/SAUDE|HOSPITAL|SESAU/.test(t)) return 'saude'
+  if (/EDUCA|ESCOLA|SEDUC|ENSINO/.test(t)) return 'educacao'
+  if (/ASSIST|DESENV.*SOCIAL|SEADES|CIDADANIA/.test(t)) return 'assistencia-social'
+  if (/CULTURA/.test(t)) return 'cultura'
+  if (/ESPORTE|LAZER/.test(t)) return 'desporto-e-lazer'
+  if (/AGRIC|AGRO/.test(t)) return 'agricultura'
+  if (/SEGURANCA|POLICIA|DEFESA SOCIAL/.test(t)) return 'seguranca-publica'
+  if (/TRANSPORTE|ESTRADA|DER\b|MOBILIDADE/.test(t)) return 'transporte'
+  if (/SANEAMENTO|AGUA|CASAL/.test(t)) return 'saneamento'
+  if (/INFRA|OBRAS|URBAN|CIDADES/.test(t)) return 'urbanismo'
+  if (/AMBIENT/.test(t)) return 'gestao-ambiental'
+  return 'outros'
+}
+const NOME_AREA = { saude: 'Saúde', educacao: 'Educação', 'assistencia-social': 'Assistência Social', cultura: 'Cultura', 'desporto-e-lazer': 'Esporte e Lazer', agricultura: 'Agricultura', 'seguranca-publica': 'Segurança Pública', transporte: 'Transporte', saneamento: 'Saneamento', urbanismo: 'Infraestrutura e Urbanismo', 'gestao-ambiental': 'Meio Ambiente', outros: 'Outras áreas' }
+/**
+ * Convênios das secretarias e órgãos do Estado de Alagoas com a prefeitura (finalização, conferido pelo Chrome do dono 06/12).
+ * API: /convenio/json-convenios-beneficiados/ (lista de quem recebeu, id = CNPJ), .../json-convenios-beneficiados-concedentes/{cnpj}
+ * e .../json-convenios-beneficiados-detalhes/{cnpj}/{concedente}. Quem recebe pela cidade: a prefeitura (CNPJ do Tesouro) e os
+ * fundos e secretarias municipais com o nome da cidade (ex.: "FUNDO MUNI SAUDE ..."). Já vem por área (quem concedeu).
+ */
+async function conveniosEstado(cnpj, cidade, anos) {
+  // convênio dura anos: pega os que começaram nos últimos 4 anos
+  const de = Math.max(...anos) - 3, ate = Math.max(...anos)
+  const periodo = `data_inicio_dti_=01/01/${de}&data_inicio_dtf_=31/12/${ate}`
+  const nome = semAcento(cidade)
+  const todos = await todasAL('/convenio/json-convenios-beneficiados/', periodo)
+  const daCidade = todos.filter((b) => String(b.beneficiado).replace(/\D/g, '') === cnpj ||
+    (semAcento(b.descricao_beneficiado).includes(nome) && /PREF|MUNI|FUNDO|SECRETARIA|SEC\b|CAMARA MUNICIPAL/.test(semAcento(b.descricao_beneficiado))))
+  const itens = []
+  const visto = new Set()
+  for (const b of daCidade) {
+    const id = String(b.beneficiado).replace(/\D/g, '')
+    for (const c of await todasAL(`/convenio/json-convenios-beneficiados-concedentes/${id}/`, periodo)) {
+      for (const v of await todasAL(`/convenio/json-convenios-beneficiados-detalhes/${id}/${encodeURIComponent(c.concedente)}/`, periodo)) {
+        const area = areaConvenio(c.descricao_concedente, v.descricao_convenio)
+        const chave = `${v.convenio}|${id}|${c.concedente}`
+        if (visto.has(chave)) continue
+        visto.add(chave)
+        itens.push({ convenio: String(v.convenio), descricao: String(v.descricao_convenio || '').slice(0, 300), concedente: c.descricao_concedente, recebedor: b.descricao_beneficiado,
+          area, total: valor(v.total), partida: valor(v.total_partida), contrapartida: valor(v.total_contrapartida) })
+      }
+    }
+  }
+  itens.sort((a, b) => b.total - a.total)
+  const por_area = {}
+  for (const i of itens) {
+    const a = (por_area[i.area] ??= { nome: NOME_AREA[i.area] || i.area, total: 0, quantos: 0 })
+    a.total += i.total; a.quantos++
+  }
+  return { periodo: `${de}-${ate}`, total: itens.reduce((n, i) => n + i.total, 0), por_area, itens: itens.slice(0, 200), recebedores: daCidade.map((b) => b.descricao_beneficiado) }
+}
 /** Robô que separa por área (regra do dono): imposto não vem por área, então aplica o mínimo da Constituição
  *  (15% Saúde, 25% Educação) sobre a parte que é base de cálculo; o FUNDEB vai inteiro para a Educação. */
 function separarImpostos(linhas) {
@@ -373,7 +447,7 @@ const FONTES = [
   {
     // B1-05: repasses do Estado de Alagoas. Prefeitura: o que o Estado repassou para a cidade (impostos), com o robô
     // que separa a parte mínima de Saúde e de Educação. Governo: repasses para todos os municípios do estado.
-    // Convênios e transferências das secretarias estaduais (que já vêm por área): entram quando o endereço da API de convênios for conferido.
+    // Convênios das secretarias estaduais com a prefeitura (já vêm por área): conveniosEstado. No governo, por enquanto só impostos.
     id: 'repasses_estado',
     nome: 'Repasses do Estado',
     async coletar(lugar) {
@@ -387,7 +461,10 @@ const FONTES = [
         if (cnpj.length !== 14) throw new Error('Não achei o CNPJ da prefeitura no Tesouro.')
         const porAno = {}
         for (const a of anos) porAno[a] = separarImpostos(await repassesImpostos(cnpj, a))
+        // convênios das secretarias estaduais (já vêm por área); falha aqui não derruba os impostos
+        const convenios = await conveniosEstado(cnpj, lugar.nome, anos).catch((e) => ({ erro: e.message }))
         return {
+          convenios,
           valor: porAno[ano].total, unidade: 'R$', anos, fonte: 'Transparência de Alagoas', cnpj,
           rotulo: `Repasses do Estado para ${lugar.nome}`, por_ano: porAno,
           aviso_area: 'A parte de Saúde (15%) e de Educação (25%) é calculada pela lei sobre os impostos repassados. Não é um repasse separado.',
