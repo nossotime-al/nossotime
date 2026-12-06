@@ -54,5 +54,6 @@ export function unidadesDe(nomeOrg: string): { nome: string; icone: string } {
   const n = nomeOrg.toLowerCase()
   if (/semed|educa/.test(n)) return { nome: 'Escolas', icone: 'escolas' }
   if (/sa[uú]de|sms/.test(n)) return { nome: 'Unidades de saúde', icone: 'saude' }
+  if (/infra|obras/.test(n)) return { nome: 'Prédios públicos', icone: 'contas' }
   return { nome: 'Unidades', icone: 'unidades' }
 }
