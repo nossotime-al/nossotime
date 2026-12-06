@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { EquipeOnline } from './EquipeOnline'
 import { cobrar, monitorar, responderReuniao } from '../lib/dados'
 import { semPct, andamento as andamentoDe, atrasado, cartao, tituloChefe, fechado, nomeFormato, percentual, quando, type Item, type Membro, type Reuniao } from '../lib/modelo'
@@ -23,10 +23,11 @@ import { Arrastavel } from './Arrastavel'
 import { AlertasRecursos } from './AlertasRecursos'
 import { areaDoOrgao } from './DadosTela'
 import { CardAlfabetizacao } from './DadosPublicos'
+import { useTravado } from '../lib/bloqueio'
 import { MeuGabinete } from './MeuGabinete'
 import { BotoesTelasChefe, QuemVeMinhaTela, useAcessoTelas } from './TelaChefe'
 
-type P = { eu: Membro; itens: Item[]; membros: Membro[]; online: Set<string>; reunioes: Reuniao[]; ir: (h: string) => void; premium?: boolean; veTudo: boolean; nomeOrg?: string; /** vê todas as secretarias (Prefeito, Governador, Gabinete, dono) */ todas?: boolean }
+type P = { eu: Membro; itens: Item[]; membros: Membro[]; online: Set<string>; reunioes: Reuniao[]; ir: (h: string) => void; premium?: boolean; veTudo: boolean; nomeOrg?: string; /** vê todas as secretarias (Prefeito, Governador, Gabinete, dono) */ todas?: boolean; /** página 4: Dados públicos */ dados?: ReactNode }
 
 /** Ordem fixa: urgente primeiro, depois atrasado, depois prazo mais perto. */
 export const ordenar = (a: Item, b: Item) =>
@@ -145,8 +146,9 @@ function ReuniaoAgora({ eu, reunioes, ir, solta }: { eu: Membro; reunioes: Reuni
   )
 }
 
-export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTudo, nomeOrg, todas, pagina = 1 }: P & { pagina?: number }) {
+export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTudo, nomeOrg, todas, dados, pagina = 1 }: P & { pagina?: number }) {
   const blocosSoltos = useBlocosVisiveis(eu)
+  const celular = useTravado().disp === 'celular'
   const acessosTela = useAcessoTelas(eu.id)
   const agora = Date.now()
   const estilo = premium ? null : estiloDoModelo(modeloAtual())
@@ -336,6 +338,18 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
   // até o dono (pedido do dono 06/12). Tudo junto só no Gabinete do Prefeito/Governador.
   const areaOrg = areaDoOrgao(nomeOrg ?? '')
   const dadosTodos = areaOrg == null && (Boolean(todas) || Boolean(eu.dono) || ['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(eu.tipo))
+  // Pedido do dono (06/12): páginas 1 a 3 só com as telas operacionais dos chefes. Da página 4 em diante, os
+  // Dados públicos (e o que vier depois): recursos e contas (B1-07), alertas de saúde (B1-09) e os quadros das fontes.
+  // A alfabetização (B1-01) fica no quadro "Dados do IBGE".
+  // no celular não há página 4: os alertas ficam na tela única (B3-07: celular só para agir)
+  const verSaude = dadosTodos || ((eu.tipo === 'secretario' || eu.dono) && areaOrg === 'saude')
+  const paginaDados = dados ? <>
+    <div className="pd-alertas">
+      <AlertasRecursos eu={eu} todas={dadosTodos} nomeOrg={nomeOrg ?? ''} />
+      {verSaude && <AlertasRecursos tipo="saude" eu={eu} todas={dadosTodos} nomeOrg={nomeOrg ?? ''} />}
+    </div>
+    {dados}
+  </> : undefined
   const pecas: Peca[] = [
     ...(minhasReunioesAgora(eu, reunioes).length ? [{ id: 'reuniao-agora', titulo: 'Reunião acontecendo agora', col: 'resumo' as const, no: <ReuniaoAgora eu={eu} reunioes={reunioes} ir={ir} solta /> }] : []),
     // cada pedaço do topo é um bloco solto (02/12: nada geminado)
@@ -365,19 +379,15 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
     ...(ativas.length > 0 && !estilo ? [{ id: 'reunioes-ativas', titulo: 'Reuniões ativas', col: 'lado' as const, no: <section className="bloco"><h2>Reuniões ativas</h2>{ativas.map((r) => <button key={r.id} className={'item reuniao-mini ' + cartao(r)} onClick={() => ir('#reuniao/' + r.id)}><strong>{r.assunto}</strong><small>{quando(r.quando)} · {r.criador_nome}</small></button>)}</section> }] : []),
     ...((eu.tipo === 'secretario' || eu.tipo === 'gabinete') ? [{ id: 'ranking-dir', titulo: 'Ranking das diretorias', col: 'lado' as const, no: <RankingDiretorias itens={itens} membros={membros} /> }] : []),
     ...(obras.length > 0 ? [{ id: 'obras', titulo: 'Obras em destaque', col: 'lado' as const, no: <section className={'bloco' + (estilo ? ' so-desktop-bloco' : '')}><h2>🏗️ Obras em destaque</h2>{obras.slice(0, 3).map((i) => <button key={i.id} className="item obra" onClick={() => ir('#item/' + i.id)}><strong>{i.titulo}</strong><small>{i.local ? i.local + ' · ' : ''}Resp.: {i.responsavel_nome || 'sem responsável'} · {andamentoDe(i)}</small>{!semPct(i) && <Barra pct={percentual(i)} />}</button>)}</section> }] : []),
-    // B1-01: dado público do IBGE para todos os chefes (Prefeito, Governador, Vice e Secretário)
-    // B1-07: recursos recebidos (emendas e repasses pagos); secretário só vê a área dele
-    ...((ehChefe(eu.tipo) || eu.dono) ? [{ id: 'recursos', titulo: 'Recursos e contas', col: 'lado' as const, no: <AlertasRecursos eu={eu} todas={dadosTodos} nomeOrg={nomeOrg ?? ''} /> }] : []),
-    // B1-09: alertas de saúde (doença acima da média) para o Secretário de Saúde e os chefes que veem tudo
-    ...((dadosTodos || ((eu.tipo === 'secretario' || eu.dono) && areaOrg === 'saude')) ? [{ id: 'alertas-saude', titulo: 'Alertas de saúde', col: 'lado' as const, no: <AlertasRecursos tipo="saude" eu={eu} todas={dadosTodos} nomeOrg={nomeOrg ?? ''} /> }] : []),
-    ...((ehChefe(eu.tipo) || eu.dono) ? [{ id: 'alfabetizacao', titulo: 'Alfabetização (IBGE)', col: 'lado' as const, no: <CardAlfabetizacao ir={ir} /> }] : []),
     ...(veTudo ? [{ id: 'operacao', titulo: 'Time Operação · Chamados', col: 'lado' as const, no: <TimeOperacao /> }, { id: 'inspecao', titulo: 'Time Operação · Inspeção', col: 'lado' as const, no: <InspecaoResumo /> }] : []),
+    ...(celular && (ehChefe(eu.tipo) || eu.dono) ? [{ id: 'recursos', titulo: 'Recursos e contas', col: 'lado' as const, no: <AlertasRecursos eu={eu} todas={dadosTodos} nomeOrg={nomeOrg ?? ''} /> }] : []),
+    ...(celular && verSaude ? [{ id: 'alertas-saude', titulo: 'Alertas de saúde', col: 'lado' as const, no: <AlertasRecursos tipo="saude" eu={eu} todas={dadosTodos} nomeOrg={nomeOrg ?? ''} /> }] : []),
     ...blocosSoltos.map((b) => ({ id: 'bloco-' + b.id, titulo: b.titulo, col: 'lado' as const, no: <BlocoSolto b={b} /> })),
     ...(podeCartao ? [{ id: 'novo-cartao', titulo: 'Novo cartão', col: 'lado' as const, no: <AddCartao /> }] : []),
     ...((eu.adm || eu.dono) ? [{ id: 'complementos', titulo: 'Complementos do painel', col: 'lado' as const, no: <AddComplementos /> }] : []),
   ]
   return (
-    <MesaEditavel pagina={pagina} pecas={pecas} todas={Boolean(todas)} executivo={['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario'].includes(eu.tipo)} nomeOrg={nomeOrg ?? ''} colClasse={{ meio: equipe ? 'com-equipe' : '' }}
+    <MesaEditavel pagina={pagina} paginaDados={paginaDados} pecas={pecas} todas={Boolean(todas)} executivo={['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario'].includes(eu.tipo)} nomeOrg={nomeOrg ?? ''} colClasse={{ meio: equipe ? 'com-equipe' : '' }}
       classe={'mesa' + (estilo ? ' mesa-' + estilo : ' mesa-classico')}
       depois={<FolhaDetalhe eu={eu} membros={membros} ir={ir} />} />
   )

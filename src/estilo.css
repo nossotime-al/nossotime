@@ -1000,3 +1000,10 @@ b.arroba { color:var(--acento); font-weight:600 }
 .dil-it small { display:block; color:var(--suave); font-size:12px; margin-top:2px }
 .partes-lista { margin:4px 0 8px; padding-left:18px; font-size:14px }
 .dil-cab small { font-weight:400; font-size:12px; color:var(--suave); margin-left:6px; text-transform:none; letter-spacing:0 }
+/* Páginas numeradas do painel (pedido do dono 06/12); a 4 é só Dados públicos */
+.livro-num { min-height:30px; min-width:30px; padding:0 9px; border-radius:9px; border:1px solid var(--linha, #d7dbe3); background:transparent; color:var(--suave); font-weight:700; font-size:14px; line-height:1; flex:none }
+.livro-num small { font-weight:600; font-size:12px }
+.livro-num.on { background:var(--acento); border-color:var(--acento); color:#fff }
+.pagina-dados { grid-column:1 / -1; width:100%; min-width:0 }
+.pd-alertas { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:14px; max-width:760px; margin:0 auto 14px }
+.pd-alertas:empty { display:none }
