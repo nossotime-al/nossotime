@@ -1,7 +1,7 @@
 import { pedirSenha } from './PedirSenha'
 import { useEffect, useState } from 'react'
-import { onValue, push, remove, set } from 'firebase/database'
-import { limpo, no } from '../lib/firebase'
+import { onValue, push, ref, remove, set } from 'firebase/database'
+import { db, INST, limpo, ORG } from '../lib/firebase'
 import { chefeMaior, doCampo, ehNucleo, paraCampo, tituloChefe, type Membro } from '../lib/modelo'
 import { useAcao } from '../ui'
 
@@ -12,7 +12,9 @@ import { useAcao } from '../ui'
 type Compromisso = { id: string; titulo: string; quando: number; local?: string; tipo: string; obs?: string; por: string; por_nome: string }
 const TIPOS = ['Evento', 'Reunião externa', 'Visita', 'Viagem', 'Entrevista', 'Outro']
 
-export function AgendaOficial({ eu }: { eu: Membro }) {
+/** org: de qual órgão é a agenda (padrão: o órgão aberto). B2-18: a antessala cuida da agenda do Gabinete do chefe maior. */
+export function AgendaOficial({ eu, org = ORG, podeEditar, titulo: tituloAgenda }: { eu: Membro; org?: string; podeEditar?: boolean; titulo?: string }) {
+  const no = (...p: string[]) => ref(db, ['instituicoes', INST, 'orgaos', org, 'agenda', ...p].join('/'))
   const [lista, setLista] = useState<Compromisso[]>([])
   const [nova, setNova] = useState(false)
   const [titulo, setTitulo] = useState('')
@@ -22,15 +24,15 @@ export function AgendaOficial({ eu }: { eu: Membro }) {
   const [obs, setObs] = useState('')
   const [verTudo, setVerTudo] = useState(false)
   const { ocupado, executar, Mensagens } = useAcao()
-  const pode = ehNucleo(eu.tipo) || Boolean(eu.dono)
-  useEffect(() => onValue(no('agenda'), (s) => setLista(Object.entries((s.val() ?? {}) as Record<string, Omit<Compromisso, 'id'>>).map(([id, x]) => ({ ...x, id })).sort((a, b) => a.quando - b.quando)), () => setLista([])), [])
+  const pode = podeEditar ?? (ehNucleo(eu.tipo) || Boolean(eu.dono))
+  useEffect(() => onValue(no(), (s) => setLista(Object.entries((s.val() ?? {}) as Record<string, Omit<Compromisso, 'id'>>).map(([id, x]) => ({ ...x, id })).sort((a, b) => a.quando - b.quando)), () => setLista([])), [org])
   const hoje0 = new Date(); hoje0.setHours(0, 0, 0, 0)
   const proximos = lista.filter((c) => c.quando >= hoje0.getTime())
   const mostrar = verTudo ? proximos : proximos.slice(0, 5)
   const chefe = tituloChefe(eu.tipo === 'secretario' ? eu : undefined)
   return (
     <section className="bloco">
-      <h2>🗓️ Agenda oficial do {chefe === chefeMaior() ? chefeMaior() : 'Chefe'}</h2>
+      <h2>{tituloAgenda ?? `Agenda oficial do ${chefe === chefeMaior() ? chefeMaior() : 'Chefe'}`}</h2>
       <Mensagens />
       {!proximos.length && <p className="dica">Nenhum compromisso marcado.</p>}
       {mostrar.map((c) => {
@@ -38,8 +40,8 @@ export function AgendaOficial({ eu }: { eu: Membro }) {
         return (
           <div key={c.id} className={'agenda-linha' + (ehHoje ? ' hoje' : '')}>
             <span className="agenda-data"><b>{dia.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })}</b><small>{dia.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</small></span>
-            <span className="agenda-txt"><strong>{c.titulo}</strong><small>{c.tipo}{c.local ? ` · 📍 ${c.local}` : ''}{ehHoje ? ' · HOJE' : ''}</small>{c.obs && <small>{c.obs}</small>}</span>
-            {pode && <button className="mini" disabled={ocupado} title="Tirar da agenda" onClick={() => void pedirSenha(`Tirar "${c.titulo}" da agenda.`).then((ok) => { if (ok) void executar(() => remove(no('agenda', c.id))) })}>✕</button>}
+            <span className="agenda-txt"><strong>{c.titulo}</strong><small>{c.tipo}{c.local ? ` · ${c.local}` : ''}{ehHoje ? ' · HOJE' : ''}</small>{c.obs && <small>{c.obs}</small>}</span>
+            {pode && <button className="mini" disabled={ocupado} title="Tirar da agenda" onClick={() => void pedirSenha(`Tirar "${c.titulo}" da agenda.`).then((ok) => { if (ok) void executar(() => remove(no(c.id))) })}>✕</button>}
           </div>
         )
       })}
@@ -51,7 +53,7 @@ export function AgendaOficial({ eu }: { eu: Membro }) {
           void executar(async () => {
             if (!titulo.trim()) throw new Error('Escreva o compromisso.')
             const q = doCampo(data); if (!q) throw new Error('Escolha a data e a hora.')
-            await set(push(no('agenda')), limpo({ titulo: titulo.trim(), quando: q, local: local.trim() || undefined, tipo, obs: obs.trim() || undefined, por: eu.id, por_nome: eu.nome }))
+            await set(push(no()), limpo({ titulo: titulo.trim(), quando: q, local: local.trim() || undefined, tipo, obs: obs.trim() || undefined, por: eu.id, por_nome: eu.nome }))
             setTitulo(''); setLocal(''); setObs(''); setNova(false)
           })
         }}>

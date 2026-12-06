@@ -400,6 +400,12 @@ export const escutarSecretarias = (f: (l: { org: string; nome: string }[]) => vo
     const c = (s.val() ?? {}) as { orgaos?: Record<string, string>; gabinete_org?: string }
     f(Object.entries(c.orgaos ?? {}).filter(([org]) => org !== c.gabinete_org).map(([org, nome]) => ({ org, nome })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')))
   }, () => f([]))
+/** B2-18: esta pessoa cuida da antessala do chefe? (instituicoes/{inst}/antessala/{uid}, gravado no convite ou no Time ADM) */
+export const escutarMinhaAntessala = (uid: string, f: (sim: boolean) => void) =>
+  onValue(ref(db, `instituicoes/${INST}/antessala/${uid}`), (s) => f(s.exists()), () => f(false))
+/** B2-18: quem cuida da antessala (só o Gabinete do chefe e o dono leem a lista toda). */
+export const escutarAntessala = (f: (l: { id: string; nome: string; org: string }[]) => void) =>
+  onValue(ref(db, `instituicoes/${INST}/antessala`), (s) => f(Object.entries((s.val() ?? {}) as Record<string, { nome?: string; org?: string }>).map(([id, x]) => ({ id, nome: x.nome || 'Sem nome', org: x.org || '' })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))), () => f([]))
 /** Qual órgão é o Gabinete do Prefeito desta instituição (o Time ADM grava). */
 export const escutarOrgGabinete = (f: (org: string) => void) =>
   onValue(ref(db, `instituicoes/${INST}/config/gabinete_org`), (s) => f((s.val() as string) || ''), () => f(''))

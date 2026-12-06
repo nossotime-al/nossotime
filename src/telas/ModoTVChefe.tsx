@@ -4,6 +4,8 @@ import { Titulo } from '../ui'
 import { paraRadar } from './RadarReunioes'
 
 export type ConteudoTV = { mostrarReunioes: boolean; mostrarAgenda: boolean; recado: string; anexo?: string }
+/** B2-18: compromisso de hoje da agenda do chefe, para a TV da antessala. */
+export type CompromissoTV = { id: string; titulo: string; quando: number; local?: string; tipo?: string }
 
 /** Painel do gabinete: escolhe o que aparece na TV do chefe e escreve o recado. Salvar ainda não está ligado. */
 export function ModoTVChefe({ eu, reunioes, valor, aoMudar }: { eu: Membro; reunioes: Reuniao[]; valor: ConteudoTV; aoMudar: (c: ConteudoTV) => void }) {
@@ -26,7 +28,7 @@ export function ModoTVChefe({ eu, reunioes, valor, aoMudar }: { eu: Membro; reun
 }
 
 /** Tela da TV (ocupa a tela toda). Reuniões em violeta que pisca, agenda e recado. */
-export function TelaTVChefe({ orgao, reunioes, conteudo }: { orgao: string; reunioes: Reuniao[]; conteudo: ConteudoTV }) {
+export function TelaTVChefe({ orgao, reunioes, conteudo, agenda = [] }: { orgao: string; reunioes: Reuniao[]; conteudo: ConteudoTV; agenda?: CompromissoTV[] }) {
   const vivas = paraRadar(reunioes).filter((r) => r.status === 'ao vivo')
   return (
     <div style={{ minHeight: '100vh', background: '#1f1036', color: '#fff', padding: 40, boxSizing: 'border-box' }}>
@@ -41,11 +43,15 @@ export function TelaTVChefe({ orgao, reunioes, conteudo }: { orgao: string; reun
             </div>
           ))}
         </div>
-        {conteudo.mostrarAgenda && <div style={{ background: '#fff', color: '#1d2b3a', borderRadius: 18, padding: 22 }}><b>Agenda de hoje</b></div>}
+        {conteudo.mostrarAgenda && <div style={{ background: '#fff', color: '#1d2b3a', borderRadius: 18, padding: 22 }}>
+          <b style={{ fontSize: 24 }}>Agenda de hoje</b>
+          {!agenda.length && <p style={{ fontSize: 18, color: '#5b6b7c' }}>Nenhum compromisso hoje.</p>}
+          {agenda.map((c) => <div key={c.id} className="tv-agenda-l"><b>{new Date(c.quando).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</b><span>{c.titulo}{(c.local || c.tipo) && <small>{[c.tipo, c.local].filter(Boolean).join(' · ')}</small>}</span></div>)}
+        </div>}
       </div>
       {(conteudo.recado || conteudo.anexo) && (
         <div style={{ background: '#fff8e1', color: '#4a3800', borderRadius: 18, padding: 20, marginTop: 24, fontSize: 24 }}>
-          {conteudo.recado}{conteudo.anexo && <div style={{ marginTop: 8 }}>📎 {conteudo.anexo}</div>}
+          {conteudo.recado}{conteudo.anexo && <div style={{ marginTop: 8 }}>Anexo: {conteudo.anexo}</div>}
         </div>
       )}
     </div>

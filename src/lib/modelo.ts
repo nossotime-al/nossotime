@@ -54,6 +54,8 @@ export type Membro = {
   adm?: boolean; dono?: boolean; ativo: boolean; criado_em?: number; convite?: string
   /** Acesso à TV da antessala (dado pelo ADM). */
   tv_antessala?: boolean
+  /** B2-18: cuida da antessala do Prefeito/Governador (marcado no convite ou no Time ADM). */
+  antessala?: boolean
   /** Chefes (secretário, prefeito, vice) cuja tela esta pessoa pode ver (item 12). */
   ve_telas_de?: string[]
   /** Modo Prefeitura: chefe do Gabinete da prefeitura aparece como "Prefeito". */
@@ -192,6 +194,8 @@ export const cartao = (r: Reuniao) => (r.criador_tipo === 'secretario' ? 'vermel
 export type Convite = {
   hash: string; tipo: Tipo; setor_id?: string; nome_sugerido?: string; criado_por: string; criado_em: number; expira_em: number
   usado: boolean; revogado: boolean; usado_por?: string; usado_em?: number; master?: boolean; adm?: boolean
+  /** B2-18: quem aceitar cuida da antessala do Prefeito/Governador. */
+  antessala?: boolean
   /** Acesso junto ao Time Operação (timeoperacao.site). */
   op?: AcessoOp
   /** Módulos do Time Operação liberados junto (Inspeção, Abrir chamado, Resolver). */

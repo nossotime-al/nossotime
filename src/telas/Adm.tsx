@@ -90,7 +90,7 @@ export function Adm({ eu }: { eu: Membro }) {
         <h2>Pessoas</h2>
         {membros.map((m) => (
           <div className={'pessoa-adm' + (m.ativo ? '' : ' inativo')} key={m.id}>
-            <button className="link pessoa-topo" aria-expanded={membroAberto === m.id} onClick={() => setMembroAberto(membroAberto === m.id ? '' : m.id)}><span><strong>{m.nome}</strong>{m.id === eu.id && ' (você)'}{m.dono && ' 👑'}{m.adm && !m.dono && ' · ADM'}<small>{assinatura(m)} · {emails[m.id] ?? ''}{m.ativo ? '' : ' · desativado'}</small></span><b className="seta">{membroAberto === m.id ? '▴' : '⚙️'}</b></button>
+            <button className="link pessoa-topo" aria-expanded={membroAberto === m.id} onClick={() => setMembroAberto(membroAberto === m.id ? '' : m.id)}><span><strong>{m.nome}</strong>{m.id === eu.id && ' (você)'}{m.dono && ' 👑'}{m.adm && !m.dono && ' · ADM'}{m.antessala && <span className="etq-antessala">Antessala</span>}<small>{assinatura(m)} · {emails[m.id] ?? ''}{m.ativo ? '' : ' · desativado'}</small></span><b className="seta">{membroAberto === m.id ? '▴' : '⚙️'}</b></button>
             {membroAberto === m.id && <div className="linha-botoes">
               <select aria-label="Função" value={m.tipo} disabled={ocupado || (m.id === eu.id && !eu.dono)} onChange={(e) => void executar(async () => { await mudarMembro(m.id, { tipo: e.target.value as Tipo }); await carregar() })}>
                 {opcoesPerfil(m.tipo)}</select>

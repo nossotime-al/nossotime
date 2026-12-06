@@ -4,6 +4,7 @@ import { atrasado, fechado, type Item, type Membro } from '../lib/modelo'
 import { cienciaDoItem, CIENCIA_DESDE } from '../lib/ciencia'
 import { paraQuem, situacao } from './ChefeMandou'
 import './gabinete.css'
+import './antessala.css'
 
 /*
  * B2-17 · Modelo C (dono, 06/12): "Meu gabinete" no painel do chefe. Prefeito/Governador e Vice veem o Gabinete
@@ -78,7 +79,7 @@ export function MeuGabinete({ eu, itens, membros, online, ir }: { eu: Membro; it
           </div>
           {sel && (
             <div className="mg-pessoa">
-              <b>{sel.nome}</b>
+              <b>{sel.nome}{sel.antessala && <span className="etq-antessala">Antessala</span>}</b>
               <small>{sel.setor_nome || 'Gabinete'}{online.has(sel.id) ? ' · online agora' : ''} · {daPessoa(sel.id).length} em aberto</small>
               <small>Última ação: {ultima(sel.id)}</small>
               <div className="mg-acoes">

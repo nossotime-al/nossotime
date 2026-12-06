@@ -92,9 +92,11 @@ export async function aceitarConvite(token: string, nome: string, email: string,
   }
   Object.assign(mudancas, {
     // convite master (Time ADM): o 1º ADM do órgão
-    [caminho('membros', uid)]: limpo({ nome: nome.trim(), tipo: c!.tipo, setor_id, setor_nome, ativo: true, criado_em: Date.now(), convite: c!.hash, adm: c!.master === true || c!.adm === true ? true : undefined }),
+    [caminho('membros', uid)]: limpo({ nome: nome.trim(), tipo: c!.tipo, setor_id, setor_nome, ativo: true, criado_em: Date.now(), convite: c!.hash, adm: c!.master === true || c!.adm === true ? true : undefined, antessala: c!.antessala === true ? true : undefined }),
     [`nossotime_orgaos/${uid}/${INST}/${ORG}`]: true,
     [caminho('contatos', uid)]: { email: user.email },
+    // B2-18: índice da instituição de quem cuida da antessala do chefe (libera TV, recado e agenda do Gabinete)
+    ...(c!.antessala === true ? { [`instituicoes/${INST}/antessala/${uid}`]: { org: ORG, nome: nome.trim(), em: Date.now() } } : {}),
     [caminho('convites', c!.hash, 'usado')]: true,
     [caminho('convites', c!.hash, 'usado_por')]: uid,
     [caminho('convites', c!.hash, 'usado_em')]: serverTimestamp(),

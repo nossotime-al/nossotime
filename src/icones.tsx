@@ -32,6 +32,8 @@ const P: Record<string, string> = {
   livro: 'M2.5 5.5C5 4 8.5 4 12 6c3.5-2 7-2 9.5-.5V19c-2.5-1.5-6-1.5-9.5.5-3.5-2-7-2-9.5-.5zM12 6v13.5',
   relogio: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',
   conversa: 'M4 20l1.3-4A8 8 0 1 1 8 18.7z',
+  tv: 'M3 6.5h18v11H3zM8 21h8M8.5 2.5 12 6l3.5-3.5',
+  agenda: 'M4.5 6.5h15v14h-15zM4.5 10.5h15M8.5 3.5v5M15.5 3.5v5M8 14h3M8 17h6',
   baixar: 'M12 4v11M7 10l5 5 5-5M5 20h14',
 }
 export type NomeIcone = keyof typeof P

@@ -4,7 +4,8 @@ import { get, onValue, ref } from 'firebase/database'
 import { auth, db, INST, no, ORG } from '../lib/firebase'
 import { escutarReunioes } from '../lib/dados'
 import type { Reuniao } from '../lib/modelo'
-import { TelaTVChefe, type ConteudoTV } from './ModoTVChefe'
+import { TelaTVChefe, type CompromissoTV, type ConteudoTV } from './ModoTVChefe'
+import './antessala.css'
 
 /** Entrada da TV da antessala (opção A, cartão claro). Depois de entrar, mostra só o Modo TV da secretaria. */
 export function LoginTV({ orgaoNome }: { orgaoNome: string }) {
@@ -14,6 +15,18 @@ export function LoginTV({ orgaoNome }: { orgaoNome: string }) {
   const [entrou, setEntrou] = useState(!!auth.currentUser)
   const [conteudo, setConteudo] = useState<ConteudoTV | null>(null)
   const [reunioes, setReunioes] = useState<Reuniao[]>([])
+  const [agenda, setAgenda] = useState<CompromissoTV[]>([])
+  // nome do órgão na TV (ex.: "Gabinete do Prefeito"), não o endereço interno
+  const [nome, setNome] = useState('')
+  useEffect(() => { if (!entrou) return; return onValue(no('config', 'nome'), (s) => setNome((s.val() as string) || ''), () => undefined) }, [entrou])
+  // B2-18: agenda de hoje do chefe (atualiza sozinha; vira o dia à meia-noite pela próxima leitura)
+  useEffect(() => {
+    if (!entrou) return
+    return onValue(no('agenda'), (s) => {
+      const d0 = new Date(); d0.setHours(0, 0, 0, 0); const d1 = d0.getTime() + 864e5
+      setAgenda(Object.entries((s.val() ?? {}) as Record<string, Omit<CompromissoTV, 'id'>>).map(([id, x]) => ({ ...x, id })).filter((c) => c.quando >= d0.getTime() && c.quando < d1).sort((a, b) => a.quando - b.quando))
+    }, () => setAgenda([]))
+  }, [entrou])
 
   useEffect(() => { if (!entrou) return; return escutarReunioes(setReunioes) }, [entrou])
 
@@ -27,15 +40,18 @@ export function LoginTV({ orgaoNome }: { orgaoNome: string }) {
     setErro('')
     let uid = ''
     try { const c = await signInWithEmailAndPassword(auth, email.trim(), senha); uid = c.user.uid } catch { setErro('E-mail ou senha incorretos.'); return }
-    const m = (await get(ref(db, `instituicoes/${INST}/orgaos/${ORG}/membros/${uid}`))).val() as { ativo?: boolean; tv_antessala?: boolean } | null
-    if (!m || m.ativo !== true || m.tv_antessala !== true) { await signOut(auth); setErro('Esta conta não tem acesso à TV da antessala. Peça ao ADM para liberar.'); return }
+    // B2-18: quem cuida da antessala do chefe entra na TV do Gabinete mesmo lotado numa secretaria
+    const idx = (await get(ref(db, `instituicoes/${INST}/antessala/${uid}`)).catch(() => null))?.val() as { org?: string } | null
+    const gab = idx ? ((await get(ref(db, `instituicoes/${INST}/config/gabinete_org`)).catch(() => null))?.val() as string | null) : null
+    const m = idx && gab === ORG ? { ativo: true, tv_antessala: true } : (await get(ref(db, `instituicoes/${INST}/orgaos/${ORG}/membros/${uid}`)).catch(() => null))?.val() as { ativo?: boolean; tv_antessala?: boolean; antessala?: boolean } | null
+    if (!m || m.ativo !== true || (m.tv_antessala !== true && m.antessala !== true)) { await signOut(auth); setErro('Esta conta não tem acesso à TV da antessala. Peça ao ADM para liberar.'); return }
     setEntrou(true)
   }
 
   if (entrou && conteudo) return (
     <>
       <button type="button" onClick={() => { void signOut(auth); setEntrou(false) }} style={{ position: 'fixed', right: 12, top: 12, opacity: .6 }}>Sair</button>
-      <TelaTVChefe orgao={orgaoNome || ORG} reunioes={reunioes} conteudo={conteudo} />
+      <TelaTVChefe orgao={nome || orgaoNome || ORG} reunioes={reunioes} conteudo={conteudo} agenda={agenda} />
     </>
   )
 

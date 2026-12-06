@@ -27,6 +27,8 @@ const MG = "root.child('instituicoes').child($inst).child('orgaos').child(root.c
 // sem gabinete_org gravado o caminho dá erro e derruba a regra inteira: checa antes (curto-circuito)
 const temGabOrg = "root.child('instituicoes').child($inst).child('config').child('gabinete_org').isString()"
 const doGabinete = `(${logado} && ${temGabOrg} && ${MG}.child('ativo').val() === true && (${MG}.child('tipo').val() === 'prefeito' || ${MG}.child('tipo').val() === 'vice_prefeito' || ${MG}.child('tipo').val() === 'gabinete_prefeito'))`
+// B2-18: quem cuida da antessala do chefe maior (índice instituicoes/{inst}/antessala/{uid}) mexe na TV e na agenda do Gabinete
+const antessalaGab = `(${logado} && ${temGabOrg} && $org === root.child('instituicoes').child($inst).child('config').child('gabinete_org').val() && root.child('instituicoes').child($inst).child('antessala').child(auth.uid).exists())`
 // Secretário de secretaria única contratante (orgaos/{org}/config/modelo === 3): envia aviso só para o próprio órgão
 const SO = "root.child('instituicoes').child($inst).child('orgaos').child(newData.child('org').val() + '').child('membros').child(auth.uid)"
 const secUnico = `(${logado} && newData.child('org').val() === $org && ${SO}.child('ativo').val() === true && ${SO}.child('tipo').val() === 'secretario' && root.child('orgaos').child($org).child('config').child('modelo').val() === 3)`
@@ -87,6 +89,18 @@ const nossoTime = {
     acesso_telas: { $uid: { '.read': ou(`auth.uid === $uid`, dono), '.write': dono } },
     // o mesmo, pelo lado do chefe: ele vê quem tem acesso à tela dele
     telas_compartilhadas: { $chefe: { '.read': ou(`auth.uid === $chefe`, dono), '.write': dono } },
+    // B2-18: quem cuida da antessala do Prefeito/Governador. O Time ADM marca e tira; a própria pessoa grava ao aceitar
+    // um convite com antessala (o perfil dela, gravado junto, precisa dizer antessala: true)
+    antessala: {
+      '.read': ou(dono, doGabinete),
+      $uid: {
+        '.read': ou(`auth.uid === $uid`, dono, doGabinete),
+        '.write': ou(dono, e(`auth.uid === $uid`, '!data.exists()',
+          "newData.parent().parent().child('orgaos').child(newData.child('org').val() + '').child('membros').child($uid).child('antessala').val() === true",
+          "newData.parent().parent().child('orgaos').child(newData.child('org').val() + '').child('membros').child($uid).child('ativo').val() === true")),
+        '.validate': "newData.child('org').isString() && newData.child('nome').isString()",
+      },
+    },
     gabinete: { '.read': dono, $uid: { '.read': ou(`auth.uid === $uid`, dono), '.write': ou(dono, e(`auth.uid === $uid`, doGabinete, 'newData.val() === true')), '.validate': 'newData.isBoolean()' } },
     orgaos: {
       $org: {
@@ -109,6 +123,9 @@ const nossoTime = {
             adm: { '.validate': ou('newData.val() === data.val()', `newData.val() === false && !data.exists()`, dono,
               e('!data.exists()', 'newData.val() === true', ou(`${B}.child('convites').child(newData.parent().child('convite').val() + '').child('master').val() === true`, `${B}.child('convites').child(newData.parent().child('convite').val() + '').child('adm').val() === true`))) },
             dono: { '.validate': ou('newData.val() === data.val()', e(donoReal, `$uid === auth.uid`)) },
+            // B2-18: só o Time ADM marca a antessala, ou o convite com antessala ao ser aceito
+            antessala: { '.validate': ou('newData.val() === data.val()', dono,
+              e('!data.exists()', 'newData.val() === true', `${B}.child('convites').child(newData.parent().child('convite').val() + '').child('antessala').val() === true`)) },
           },
         },
         // e-mail fica à parte: só a própria pessoa e o ADM leem (LGPD)
@@ -207,7 +224,7 @@ const nossoTime = {
           },
         },
         // agenda oficial do Chefe Maior: todos veem; o Núcleo marca
-        agenda: { '.read': ou(ativo, dono), '.write': nucleo, $id: { '.validate': `newData.hasChildren(['titulo', 'quando'])` } },
+        agenda: { '.read': ou(ativo, dono, antessalaGab), '.write': ou(nucleo, antessalaGab), $id: { '.validate': `newData.hasChildren(['titulo', 'quando'])` } },
         // Comando aberto: lembrete do Núcleo, sem responsável; só quem criou lê, grava e fecha
         abertos: {
           '.read': dono,
@@ -235,7 +252,7 @@ const nossoTime = {
         },
         pedidos_enviados: { '.read': dono, $uid: { '.read': `auth.uid === $uid`, '.write': e(ativo, `auth.uid === $uid`) } },
         reunioes: {
-          '.read': ou(ativo, dono),
+          '.read': ou(ativo, dono, antessalaGab),
           $id: {
             '.write': ou(
               e(ativo, '!data.exists()', `newData.child('criador').val() === auth.uid`),
@@ -295,8 +312,8 @@ const nossoTime = {
         },
         // Modo TV do chefe: escolhas, recado e anexos que aparecem na TV (gabinete ou chefe escreve)
         tv: {
-          '.read': ou(ativo, gabInst),
-          '.write': e(ou(ativo, gabInst)),
+          '.read': ou(ativo, gabInst, antessalaGab),
+          '.write': ou(ativo, gabInst, antessalaGab),
           '.validate': "!newData.child('recado').exists() || (newData.child('recado').isString() && newData.child('recado').val().length <= 2000)",
         },
         // presença para o Time ADM (visto por último); o próprio grava

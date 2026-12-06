@@ -9,10 +9,11 @@ import { FaixaVisita } from './telas/Visita'
 import { ehDono, escolherOrgao, linkTimeOperacao, meusOrgaos, type OrgaoNT } from './lib/acesso'
 import { escutarAvisos, escutarConversas, escutarSecretarias, garantirGabinete, escutarSouGabinete, escutarItens, escutarMembros, escutarOnline, escutarReunioes, limparAvisosAntigos, marcarPresenca, type Aviso } from './lib/dados'
 import { alertar, ativos, suportado, ativarAlertas, vibrar } from './lib/alertas'
-import { assinatura, cartao, definirEsfera, nomeGoverno, nomeTipo, ehChefe, ehGabinetePrefeito, ehNucleo, tituloChefe, type Item, type Membro, type Reuniao } from './lib/modelo'
+import { assinatura, cartao, chefeMaior, definirEsfera, nomeGoverno, nomeTipo, ehChefe, ehGabinetePrefeito, ehNucleo, tituloChefe, type Item, type Membro, type Reuniao } from './lib/modelo'
 import { RelatorioSemanal, relatorioItens } from './telas/Relatorio'
 import { RankingMes } from './telas/RankingMes'
 import { LoginTV } from './telas/LoginTV'
+import { Antessala } from './telas/Antessala'
 import { HistoricoTrimestre } from './telas/HistoricoTrimestre'
 import { Complementos } from './telas/Complementos'
 import { Entrada } from './telas/Entrada'
@@ -48,7 +49,7 @@ import { AvisoVersao, BotaoAtualizar } from './telas/Atualizar'
 import { abrirComPasse } from './lib/passe'
 import { AvisosNaTela, AvisosTela } from './telas/AvisosFixados'
 import { escutarFixados, lerModeloAviso, podeEnviarAviso, type Fixado } from './lib/fixados'
-import { escutarOrgGabinete } from './lib/dados'
+import { escutarMinhaAntessala, escutarOrgGabinete } from './lib/dados'
 import { DadosTela, areaDoOrgao } from './telas/DadosTela'
 
 const useHash = () => {
@@ -150,6 +151,10 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   useEffect(() => { const f = () => setModeloAviso(lerModeloAviso()); addEventListener('nt-aviso', f); return () => removeEventListener('nt-aviso', f) }, [])
   const [gabOrg, setGabOrg] = useState('')
   useEffect(() => escutarOrgGabinete(setGabOrg), [])
+  // B2-18: quem cuida da antessala do chefe (convite ou Time ADM); o Gabinete do chefe e o dono também abrem a tela
+  const [minhaAntessala, setMinhaAntessala] = useState(false)
+  useEffect(() => escutarMinhaAntessala(eu.id, setMinhaAntessala), [eu.id])
+  const veAntessala = Boolean(gabOrg) && (minhaAntessala || Boolean(eu.antessala) || doGabinete || Boolean(eu.dono))
   const [modeloCliente, setModeloCliente] = useState<number | null>(null)
   useEffect(() => onValue(ref(db, `orgaos/${ORG}/config/modelo`), (s) => setModeloCliente(typeof s.val() === 'number' ? (s.val() as number) : null), () => undefined), [])
   const enviaAvisos = podeEnviarAviso(eu, ORG, gabOrg, modeloCliente)
@@ -228,6 +233,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   else if (rota === 'complementos' && adm) tela = <Complementos ir={ir} />
   else if (rota === 'dados' && veDados) tela = <DadosTela fonte={arg ?? 'ibge'} ir={ir} nomeOrg={nomeOrg} area={ehGabinetePrefeito(eu.tipo) || doGabinete || (eu.dono && eu.tipo !== 'secretario') ? null : areaDoOrgao(nomeOrg)} />
   else if (rota === 'ajustes') tela = <Ajustes eu={eu} />
+  else if (rota === 'antessala' && veAntessala) tela = <Antessala eu={eu} gabOrg={gabOrg} />
   else if (rota === 'avisos' && enviaAvisos) tela = <AvisosTela eu={eu} cargo={cargoAviso} secretarias={doGabineteNoOrgao ? secs : []} gabineteOrg={gabOrg} />
   else if (rota === 'prefeitura' && modoPrefeitura) tela = <Prefeitura orgaos={orgaos} trocar={trocar} />
   else if (rota === 'prefeitura' && minhaSec) tela = <Secretaria s={{ org: ORG, nome: nomeOrg }} itens={itens} unidades={un.nome} />
@@ -284,6 +290,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
                 <p className="menu-titulo">Trocar de órgão</p>
                 {orgaos.map((o) => <button key={o.inst + '/' + o.org} className={'menu-item' + (o.inst === INST && o.org === ORG ? ' ativo' : '')} onClick={() => { setMenuAberto(false); trocar(o) }}>{o.nome}</button>)}
               </>}
+              {veAntessala && <a href="#antessala" className="menu-item"><Icone n="tv" t={20} />Antessala do {chefeMaior()}</a>}
               {enviaAvisos && <a href="#avisos" className="menu-item"><Icone n="avisos" t={20} />Avisos</a>}
               <a href="#ajustes" className="menu-item"><Icone n="config" t={20} />Configurações</a>
             </div>
