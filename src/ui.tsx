@@ -70,31 +70,42 @@ export function EscolherArquivos({ arquivos, mudar, rotulo = 'Anexar foto ou PDF
 }
 
 /** Escolha de pessoas agrupadas por setor. */
+/*
+ * Escolher pessoas (dono, 06/12): sem lista. Digita nome, sobrenome, @usuário ou setor e escolhe; cada escolhido vira
+ * uma etiqueta com X. Setor digitado oferece "todo o setor". Com poucas opções (ex.: responsável entre os marcados),
+ * elas aparecem direto como etiquetas para tocar.
+ */
+const semAcento = (t: string) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
+const cargo = (m: Membro) => (m.tipo === 'setor' ? m.setor_nome || 'Servidor(a)' : nomeTipo(m.tipo))
 export function EscolherPessoas({ membros, escolhidos, mudar, online }: { membros: Membro[]; escolhidos: string[]; mudar: (ids: string[]) => void; online?: Set<string> }) {
   const [busca, setBusca] = useState('')
-  const b = busca.trim().toLowerCase()
-  const sem = (t: string) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
-  const vis = membros.filter((m) => !b || [m.nome, m.setor_nome ?? '', m.usuario ? '@' + m.usuario : ''].some((t) => sem(t).includes(sem(b))))
-  const grupos = new Map<string, Membro[]>()
-  for (const m of vis) { const g = m.tipo === 'setor' ? m.setor_nome || 'Setor' : 'Núcleo (Secretário, Gabinete, Assessoria)'; grupos.set(g, [...(grupos.get(g) ?? []), m]) }
+  const b = semAcento(busca.trim().replace(/^@/, ''))
+  const poucos = membros.length <= 6
   const alterna = (id: string) => mudar(escolhidos.includes(id) ? escolhidos.filter((x) => x !== id) : [...escolhidos, id])
+  const achados = b.length < 2 ? [] : membros.filter((m) => !escolhidos.includes(m.id) && [m.nome, m.usuario ?? ''].some((t) => semAcento(t).split(/\s+/).some((p) => p.startsWith(b)) || semAcento(t).includes(b))).slice(0, 8)
+  const setores = b.length < 2 ? [] : [...new Set(membros.filter((m) => m.tipo === 'setor' && semAcento(m.setor_nome ?? '').includes(b)).map((m) => m.setor_nome ?? ''))].slice(0, 3)
+  const escolher = (ids: string[]) => { mudar([...new Set([...escolhidos, ...ids])]); setBusca('') }
+  const sel = escolhidos.map((id) => membros.find((m) => m.id === id)).filter(Boolean) as Membro[]
   return (
-    <div className="pessoas">
-      <input className="busca" placeholder="Buscar nome, @usuário ou setor" value={busca} onChange={(e) => setBusca(e.target.value)} />
-      {[...grupos].sort(([a], [b2]) => a.localeCompare(b2, 'pt-BR')).map(([g, ms]) => (
-        <fieldset key={g}><legend>{g}
-          <button type="button" className="mini" onClick={() => { const ids = ms.map((m) => m.id); const todos = ids.every((i) => escolhidos.includes(i)); mudar(todos ? escolhidos.filter((x) => !ids.includes(x)) : [...new Set([...escolhidos, ...ids])]) }}>todos</button></legend>
-          {ms.map((m) => (
-            <label key={m.id} className={'pessoa' + (escolhidos.includes(m.id) ? ' sel' : '')}>
-              <input type="checkbox" checked={escolhidos.includes(m.id)} onChange={() => alterna(m.id)} />
-              <Avatar nome={m.nome} on={online?.has(m.id)} />
-              {/* dono (06/12): nome e sobrenome, não só o primeiro nome; embaixo o cargo/setor e o @usuário */}
-              <span className="pessoa-nome"><b>{m.nome}</b><small>{m.tipo === 'setor' ? m.setor_nome || 'Servidor(a)' : nomeTipo(m.tipo)}{m.usuario ? ` · @${m.usuario}` : ''}</small></span>
-            </label>
-          ))}
-        </fieldset>
-      ))}
-      {!vis.length && <p className="dica">Ninguém encontrado.</p>}
+    <div className="pessoas pessoas-busca">
+      {sel.length > 0 && <div className="pb-sel">{sel.map((m) => (
+        <span key={m.id} className="pb-chip"><Avatar nome={m.nome} on={online?.has(m.id)} /><span><b>{m.nome}</b><small>{cargo(m)}</small></span>
+          <button type="button" aria-label={'Tirar ' + m.nome} onClick={() => alterna(m.id)}>×</button></span>))}</div>}
+      {poucos ? (
+        <div className="pb-poucos">{membros.filter((m) => !escolhidos.includes(m.id)).map((m) => (
+          <button type="button" key={m.id} className="pb-op" onClick={() => alterna(m.id)}>+ {m.nome}</button>))}</div>
+      ) : (<>
+        <input className="busca" placeholder="Digite nome, sobrenome ou @usuário" value={busca} onChange={(e) => setBusca(e.target.value)} />
+        {(achados.length > 0 || setores.length > 0) && <div className="pb-res">
+          {achados.map((m) => (
+            <button type="button" key={m.id} className="pb-li" onClick={() => escolher([m.id])}>
+              <Avatar nome={m.nome} on={online?.has(m.id)} /><span className="pessoa-nome"><b>{m.nome}</b><small>{cargo(m)}{m.usuario ? ` · @${m.usuario}` : ''}</small></span>
+            </button>))}
+          {setores.map((st) => { const ids = membros.filter((m) => m.tipo === 'setor' && m.setor_nome === st).map((m) => m.id); return (
+            <button type="button" key={st} className="pb-li pb-setor" onClick={() => escolher(ids)}><span className="pessoa-nome"><b>Todo o setor {st}</b><small>{ids.length} {ids.length === 1 ? 'pessoa' : 'pessoas'}</small></span></button>) })}
+        </div>}
+        {b.length >= 2 && !achados.length && !setores.length && <p className="dica">Ninguém encontrado.</p>}
+      </>)}
     </div>
   )
 }

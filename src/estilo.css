@@ -943,3 +943,13 @@ body.painel-cheio { overflow:hidden }
 .rel-fotos-grade.mini figcaption { font-size:10px; padding:4px 6px }
 @media (max-width:520px) { .rel-fotos-grade.mini { grid-template-columns:repeat(3,minmax(0,1fr)) } }
 @media print { .rel-fotos-grade.mini { grid-template-columns:repeat(4,minmax(0,1fr)) } }
+
+/* Escolher pessoas por busca (dono, 06/12: sem lista) */
+.pessoas-busca .pb-sel { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px }
+.pb-chip { display:inline-flex; align-items:center; gap:6px; background:var(--chip); border:1px solid var(--linha); border-radius:999px; padding:3px 4px 3px 3px; max-width:100% }
+.pb-chip > span:not(.avatar) { display:flex; flex-direction:column; min-width:0; line-height:1.15 } .pb-chip b { font-size:13px; overflow-wrap:anywhere } .pb-chip small { font-size:11px; color:var(--suave) }
+.pb-chip button { border:0; background:none; color:var(--suave); font-size:18px; line-height:1; padding:2px 6px; cursor:pointer }
+.pb-res { border:1px solid var(--linha); border-radius:12px; margin-top:6px; overflow:hidden; background:var(--cartao) }
+.pessoas-busca .pb-li { display:flex; align-items:center; justify-content:flex-start; border-radius:0; box-shadow:none; min-height:0; gap:10px; width:100%; text-align:left; background:none; border:0; border-bottom:1px solid var(--linha); padding:9px 10px; font:inherit; color:inherit; cursor:pointer }
+.pb-li:last-child { border-bottom:0 } .pb-li:hover, .pb-li:focus { background:var(--chip) } .pb-setor b { color:var(--acento) }
+.pb-poucos { display:flex; flex-wrap:wrap; gap:6px } .pb-op { border:1px dashed var(--linha); background:var(--cartao); color:var(--texto); border-radius:999px; padding:6px 10px; font:inherit; font-size:13px; cursor:pointer }
