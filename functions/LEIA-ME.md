@@ -36,3 +36,7 @@ Fonte 2: emendas parlamentares enviadas para a cidade (ou o estado), por área. 
 - `whatsapp.js` (função `whatsappWebhook`) recebe os toques: cria Comando, Monitoramento ou Monitoramento de obras no órgão do chefe fazendo as perguntas do formulário do app (ou manda pedido para a secretaria da área), roda a coleta da fonte na hora ("Atualizar agora") ou marca ciente.
 - Só responde a números que já receberam alerta e a membros ativos; confere a assinatura da Meta (WHATSAPP_APP_SECRET).
 - Publicar: `publicar-whatsapp.sh` (precisa de WHATSAPP_TOKEN, WHATSAPP_NUMERO_ID, WHATSAPP_APP_SECRET, WHATSAPP_VERIFICA).
+
+## B1-13 SIH (robô do TABNET) e botão "Atualizar agora"
+- `sih.js`: abre o formulário do TABNET (deftohtm.exe?sih/cnv/ni{UF}.def), acha as opções pelo nome e pede a tabela em texto. Cidade = filtro Município (código de 6 números); governo = estado inteiro.
+- `coleta.js` função HTTP `atualizarDados`: botão "Atualizar agora" da tela Dados públicos (membro ativo, uma vez a cada 5 min por fonte). Publicar junto com a coleta na finalização.

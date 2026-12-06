@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { onValue, ref } from 'firebase/database'
-import { db, INST } from '../lib/firebase'
+import { auth, db, INST } from '../lib/firebase'
 import { Icone } from '../icones'
 import type { Indicador } from './DadosPublicos'
 import './dados-publicos.css'
@@ -31,6 +31,7 @@ type EducacaoInep = { rede?: string; fonte?: string; coletado_em?: number; anos?
   escolas?: Record<string, EscolaInep> }
 type Emendas = { total?: Soma; areas?: Record<string, Soma & { nome: string; emendas?: Emenda[] }>; anos?: number[]; fonte?: string; coletado_em?: number }
 
+const URL_ATUALIZAR = 'https://us-central1-timeoperacao-eb6d2.cloudfunctions.net/atualizarDados'
 const FONTES = [
   { id: 'ibge', nome: 'Dados do IBGE', icone: 'grafico' },
   { id: 'emendas', nome: 'Emendas parlamentares', icone: 'dinheiro' },
@@ -87,6 +88,8 @@ export function DadosTela({ fonte, ir, area, nomeOrg }: { fonte: string; ir: (h:
   const pn = useNo<PniDados>(`${base}/pni`)
   const pf = useNo<Perfil>(`${base}/ibge_perfil`)
   const cu = useNo<CadUnico>(`${base}/cadunico`)
+  const sh = useNo<SihDados>(`${base}/sih`)
+  const [atualizando, setAtualizando] = useState('')
   const [cheia, setCheia] = useState(false)
   const atual = FONTES.some((f) => f.id === fonte && !('breve' in f) && vePara(f, area)) ? fonte : 'ibge'
   const alternarCheia = () => {
@@ -101,6 +104,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg }: { fonte: string; ir: (h:
     if (id === 'ibge') return pf?.local?.populacao ? `${pf.local.populacao.toLocaleString('pt-BR')} habitantes` : alfa ? `1 dado · ${dia(alfa.coletado_em)}` : 'aguardando coleta'
     if (id === 'siconfi') { if (!sc) return 'aguardando coleta'; const a = area ? sc.areas?.[area] : null; return area ? (a?.empenhado != null ? reais(a.empenhado) + ' gastos' : sc.periodo_rotulo ?? '') : sc.periodo_rotulo ?? '' }
     if (id === 'educacao') return ed ? (ed.cidade?.ideb?.iniciais != null ? `IDEB ${num1(ed.cidade.ideb.iniciais)} · ${ed.cidade.escolas ?? 0} escolas` : `${ed.cidade?.escolas ?? 0} escolas`) : 'aguardando coleta'
+    if (id === 'datasus' && sh?.causas_acima?.length) return `Internações por ${sh.causas_acima[0].toLowerCase()} acima da média`
     if (id === 'datasus' && sn?.acima?.length) return `${sn.acima.join(', ')} acima da média`
     if (id === 'datasus') return cn ? `${cn.valor} unidades${lt ? ` · ${lt.valor.toLocaleString('pt-BR')} leitos` : ''}` : 'aguardando coleta'
     if (id === 'assistencia') return cu?.ultimo ? (cu.ultimo.familias ? `${cu.ultimo.familias.toLocaleString('pt-BR')} famílias no CadÚnico` : `${cu.ultimo.bolsa_familias.toLocaleString('pt-BR')} no Bolsa Família`) : 'aguardando coleta'
@@ -114,14 +118,29 @@ export function DadosTela({ fonte, ir, area, nomeOrg }: { fonte: string; ir: (h:
     if (id === 'emendas') { const t = area ? minhas : em?.total; return em ? (t ? reais(t.empenhado) : 'nenhuma') : 'aguardando coleta' }
     return 'em breve'
   }
+  /** Botão "Atualizar agora" (pedido do dono 06/12): pede ao servidor a coleta do quadro aberto, na hora. */
+  const atualizar = async () => {
+    if (atualizando) return
+    setAtualizando('Buscando os dados agora…')
+    try {
+      const token = await auth.currentUser?.getIdToken()
+      const r = await fetch(URL_ATUALIZAR, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ inst: INST, quadro: atual }) })
+      const j = (await r.json().catch(() => ({}))) as { fontes?: { ok: boolean; recente?: boolean }[] }
+      const l = j.fontes ?? []
+      setAtualizando(!r.ok ? 'Não deu para atualizar agora. O último dado continua na tela.' : l.every((x) => x.recente) ? 'Já estava atualizado há poucos minutos.' : l.some((x) => !x.ok) ? 'Parte das fontes não respondeu; o último dado delas continua.' : 'Atualizado agora.')
+    } catch { setAtualizando('Sem conexão com o servidor. O último dado continua na tela.') }
+    setTimeout(() => setAtualizando(''), 6000)
+  }
   const local = lugar?.nome ? `${lugar.nome}${lugar.tipo === 'municipio' && lugar.uf ? ' · ' + lugar.uf : ''}` : nomeOrg
   return (
     <div className={'dp-tela' + (cheia ? ' cheia' : '')}>
       <div className="dp-cab">
         <button className="dp-bt" onClick={() => { if (cheia) alternarCheia(); ir('#painel') }} aria-label="Voltar ao painel"><Icone n="voltar" t={19} /></button>
         <div className="dp-cab-t"><b>Dados públicos</b><span>{local.toUpperCase()}</span></div>
+        <button className={'dp-bt' + (atualizando.startsWith('Buscando') ? ' girando' : '')} onClick={() => void atualizar()} aria-label="Atualizar agora" title="Atualizar agora"><Icone n="atualizar" t={19} /></button>
         <button className="dp-bt" onClick={alternarCheia} aria-label={cheia ? 'Sair da tela cheia' : 'Tela cheia'}><Icone n={cheia ? 'tela-normal' : 'tela-cheia'} t={19} /></button>
       </div>
+      {atualizando && <p className="dp-atualizando" role="status">{atualizando}</p>}
       <div className="dp-grade">
         {FONTES.filter((f) => vePara(f, area)).map((f) => {
           const breve = 'breve' in f
@@ -135,7 +154,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg }: { fonte: string; ir: (h:
       </div>
       {atual === 'ibge' && <><PainelPerfil pf={pf} lugar={lugar} /><PainelIbge lugar={lugar} alfa={alfa} /></>}
       {atual === 'educacao' && <PainelEducacao ed={ed} />}
-      {atual === 'datasus' && <PainelDatasus cn={cn} lt={lt} sn={sn} pn={pn} estado={lugar?.tipo === 'estado'} />}
+      {atual === 'datasus' && <PainelDatasus cn={cn} lt={lt} sn={sn} pn={pn} sh={sh} estado={lugar?.tipo === 'estado'} />}
       {atual === 'assistencia' && <PainelAssistencia cu={cu} estado={lugar?.tipo === 'estado'} />}
       {atual === 'repasses' && <PainelRepasses rp={rp} area={area} local={lugar?.nome || nomeOrg} />}
       {atual === 'siconfi' && <PainelSiconfi sc={sc} area={area} />}
@@ -503,7 +522,7 @@ function Vacinacao({ pn, estado }: { pn: PniDados | null; estado?: boolean }) {
     </section>
   )
 }
-function PainelDatasus({ cn, lt, sn, pn, estado }: { cn: CnesDados | null | undefined; lt: LeitosDados | null | undefined; sn: SinanDados | null | undefined; pn: PniDados | null | undefined; estado?: boolean }) {
+function PainelDatasus({ cn, lt, sn, pn, sh, estado }: { cn: CnesDados | null | undefined; lt: LeitosDados | null | undefined; sn: SinanDados | null | undefined; pn: PniDados | null | undefined; sh?: SihDados | null; estado?: boolean }) {
   const [busca, setBusca] = useState('')
   const [tipo, setTipo] = useState('')
   const [verHosp, setVerHosp] = useState(false)
@@ -516,6 +535,7 @@ function PainelDatasus({ cn, lt, sn, pn, estado }: { cn: CnesDados | null | unde
   return (
     <>
       <Doencas sn={sn} estado={estado} />
+      {sh !== undefined && <Internacoes sh={sh} estado={estado} />}
       <Vacinacao pn={pn} estado={estado} />
       <section className="bloco dp-card dp-pagina">
         <p className="dp-sec">SAÚDE · CNES{cn?.rede ? ` · REDE ${cn.rede.toUpperCase()}` : ''}</p>
@@ -622,6 +642,60 @@ function PainelAssistencia({ cu, estado }: { cu: CadUnico | null | undefined; es
           <small className="dp-doenca-r">{serie[0].mes.slice(4)}/{serie[0].mes.slice(0, 4)} a {serie[serie.length - 1].mes.slice(4)}/{serie[serie.length - 1].mes.slice(0, 4)} · {n(serie[serie.length - 1][ver])} no último mês</small>
         </>}
         <Data em={cu?.coletado_em} fonte={cu?.fonte} />
+      </>}
+    </section>
+  )
+}
+
+/* ------------------------------------------------------------------ B1-13 Internações (SIH, robô do TABNET) */
+type MesSih = { mes: string; internacoes: number | null; valor_total: number | null; valor_medio: number | null; media_dias: number | null; obitos: number | null; taxa_mortalidade: number | null; mes_rotulo?: string }
+type CausaSih = { nome: string; ultimo: number; media: number | null; acima?: boolean }
+type SihDados = { ultimo?: MesSih; mesmo_mes_ano_passado?: MesSih | null; media_taxa_mortalidade?: number | null; mortalidade_acima?: boolean; serie?: MesSih[]; causas?: CausaSih[]; causas_acima?: string[]; aviso?: string; coletado_em?: number; fonte?: string }
+function Internacoes({ sh, estado }: { sh: SihDados | null; estado?: boolean }) {
+  const n = (v?: number | null) => (v ?? 0).toLocaleString('pt-BR')
+  const u = sh?.ultimo
+  const ap = sh?.mesmo_mes_ano_passado
+  const dif = u?.internacoes && ap?.internacoes ? ((u.internacoes - ap.internacoes) / ap.internacoes) * 100 : null
+  const serie = (sh?.serie ?? []).slice(-12)
+  const max = Math.max(1, ...serie.map((m) => m.internacoes ?? 0))
+  const causas = (sh?.causas ?? []).slice(0, 5)
+  return (
+    <section className="bloco dp-card dp-pagina">
+      <p className="dp-sec">SAÚDE · SIH · INTERNAÇÕES{u?.mes_rotulo ? ` · ${u.mes_rotulo.toUpperCase()}` : ''}</p>
+      <div className="dp-tit"><b>{estado ? 'Internações no estado' : 'Internações na cidade'}</b><small>hospitais do SUS, pelo local da internação, uma vez por semana</small></div>
+      {!sh && <p className="dica">As internações aparecem aqui depois da primeira coleta automática (uma vez por semana).</p>}
+      {sh?.aviso && <p className="dp-aviso">{sh.aviso}</p>}
+      {u && <>
+        <div className="dp-kpis">
+          <div><b>{n(u.internacoes)}</b><small>internações no mês</small></div>
+          <div><b>{reais(u.valor_total ?? 0)}</b><small>pagos pelo SUS</small></div>
+          <div><b>{u.media_dias != null ? num1(u.media_dias) : '-'}</b><small>dias internado, em média</small></div>
+        </div>
+        <div className="dp-kpis">
+          <div><b>{reais(u.valor_medio ?? 0)}</b><small>por internação</small></div>
+          <div className={sh?.mortalidade_acima ? 'ruim' : ''}><b>{u.taxa_mortalidade != null ? pct(u.taxa_mortalidade) + '%' : '-'}</b><small>mortalidade ({n(u.obitos)} óbitos)</small></div>
+        </div>
+        {dif != null && <p className={'dp-var' + (dif > 10 ? ' ruim' : '')}>{dif >= 0 ? `${pct(dif)}% a mais` : `${pct(-dif)}% a menos`} que em {ap?.mes_rotulo} ({n(ap?.internacoes)})</p>}
+        {sh?.mortalidade_acima && <p className="dp-var ruim">Mortalidade acima da média dos 12 meses anteriores ({pct(sh.media_taxa_mortalidade ?? 0)}%)</p>}
+        {causas.length > 0 && <>
+          <p className="dp-sec">O QUE MAIS INTERNA</p>
+          {causas.map((c) => (
+            <div key={c.nome} className={'dp-vac' + (c.acima ? ' abaixo' : '')}>
+              <div className="dp-t"><span>{c.nome}</span><b>{n(c.ultimo)}</b></div>
+              <div className="dp-trilho"><i style={{ width: `${Math.max(3, (c.ultimo / Math.max(1, causas[0].ultimo)) * 100)}%` }} />{c.media != null && <s style={{ left: `${Math.min(100, (c.media / Math.max(1, causas[0].ultimo)) * 100)}%` }} />}</div>
+              {c.acima && <small className="dp-doenca-r">acima da média de {n(c.media)} por mês</small>}
+            </div>
+          ))}
+          <small className="dp-doenca-r">Traço = média dos 12 meses anteriores.</small>
+        </>}
+        {serie.length > 1 && <>
+          <p className="dp-sec">INTERNAÇÕES MÊS A MÊS</p>
+          <div className="dp-semanas dp-meses" aria-label="Internações mês a mês">
+            {serie.map((m, i) => <i key={m.mes} title={`${m.mes.slice(5)}/${m.mes.slice(0, 4)}: ${n(m.internacoes)}`} className={i === serie.length - 1 ? 'deste' : ''} style={{ height: `${Math.max(3, ((m.internacoes ?? 0) / max) * 100)}%` }} />)}
+          </div>
+          <small className="dp-doenca-r">{serie[0].mes.slice(5)}/{serie[0].mes.slice(0, 4)} a {serie[serie.length - 1].mes.slice(5)}/{serie[serie.length - 1].mes.slice(0, 4)}</small>
+        </>}
+        <Data em={sh?.coletado_em} fonte={sh?.fonte} />
       </>}
     </section>
   )

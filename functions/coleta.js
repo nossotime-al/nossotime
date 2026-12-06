@@ -472,6 +472,14 @@ const FONTES = [
     },
   },
   {
+    // B1-13: internações hospitalares (SIH). Robô que preenche o formulário do TABNET do DATASUS (functions/sih.js).
+    // Causa de internação 20% acima da média de 12 meses ou mortalidade subindo: alerta de saúde nos 3 canais.
+    id: 'sih',
+    nome: 'Internações hospitalares (SIH)',
+    intervaloDias: 7,
+    coletar: (lugar) => require('./sih').coletarSih(lugar),
+  },
+  {
     // B1-12: CadÚnico e Bolsa Família (MDS), uma vez por semana. Governo soma as cidades do estado.
     // Extrema pobreza subiu ou caiu 5% ou mais: alerta para Assistência Social e chefes, nos 3 canais (functions/alertas.js).
     id: 'cadunico',
@@ -544,6 +552,37 @@ async function coletarFonteAgora(inst, fonteId) {
   if (!clientes.length) return { inst, ok: [], falhou: ['cliente não achado'] }
   return coletarInstituicao(inst, clientes, Date.now(), fonteId)
 }
+
+/* Botão "Atualizar agora" da tela Dados públicos (pedido do dono 06/12). Quem está logado e é membro ativo da
+ * instituição pede; roda na hora só as fontes daquele quadro. Uma vez a cada 5 minutos por fonte, para não sobrecarregar
+ * os sites do governo. */
+const ORIGENS = ['https://nossotime.site', 'https://www.nossotime.site']
+const QUADROS = { ibge: ['alfabetizacao', 'ibge_perfil'], emendas: ['emendas'], siconfi: ['siconfi'], repasses: ['repasses_estado'],
+  educacao: ['educacao_inep'], datasus: ['sinan', 'sih', 'cnes', 'leitos', 'pni'], assistencia: ['cadunico'] }
+functions.http('atualizarDados', async (req, res) => {
+  const o = req.get('Origin') || ''
+  if (ORIGENS.includes(o) || /^http:\/\/localhost:\d+$/.test(o)) res.set('Access-Control-Allow-Origin', o)
+  res.set('Vary', 'Origin'); res.set('Access-Control-Allow-Headers', 'Authorization, Content-Type'); res.set('Access-Control-Allow-Methods', 'POST'); res.set('Cache-Control', 'no-store')
+  if (req.method === 'OPTIONS') return res.status(204).send('')
+  if (req.method !== 'POST') return res.status(405).send('')
+  let u
+  try { u = await admin.auth().verifyIdToken((req.get('Authorization') || '').replace(/^Bearer /, ''), true) } catch { return res.status(401).json({ erro: 'não autorizado' }) }
+  const inst = String((req.body && req.body.inst) || '').replace(/[.#$/[\]]/g, '')
+  const fontes = QUADROS[String((req.body && req.body.quadro) || '')]
+  if (!inst || !fontes) return res.status(400).json({ erro: 'pedido inválido' })
+  const orgs = (await db().ref(`instituicoes/${inst}/orgaos`).get()).val() || {}
+  const membro = Object.values(orgs).some((org) => org && org.membros && org.membros[u.uid] && org.membros[u.uid].ativo)
+  const dono = u.email === 'bene.jr84@gmail.com' && u.email_verified
+  if (!membro && !dono) return res.status(403).json({ erro: 'sem acesso' })
+  const saida = []
+  for (const f of fontes) {
+    const ja = (await db().ref(`instituicoes_extensoes/${inst}/indicadores/${f}`).get()).val()
+    if (ja && ja.tentativa_em && Date.now() - ja.tentativa_em < 5 * 60e3) { saida.push({ fonte: f, ok: true, recente: true }); continue }
+    const r = await coletarFonteAgora(inst, f).catch((x) => ({ falhou: [x.message] }))
+    saida.push({ fonte: f, ok: !(r.falhou && r.falhou.length), erro: (r.falhou || [])[0] })
+  }
+  res.json({ fontes: saida })
+})
 
 functions.http('coletaDados', async (req, res) => {
   try {

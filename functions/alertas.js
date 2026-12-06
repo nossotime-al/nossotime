@@ -153,6 +153,29 @@ COMPARAR.cadunico = (antigo, novo) => {
   }]
 }
 
+// B1-13: internações (SIH). Causa de internação 20% acima da média dos 12 meses anteriores (com 30+ internações),
+// mortalidade hospitalar 15% acima da média, e o aviso de volta ao normal. Um alerta por mês de processamento.
+SAUDE.sih = (antigo, novo) => {
+  const u = novo && novo.ultimo
+  if (!u) return []
+  const out = []
+  const quando = `Internações de ${u.mes_rotulo}`
+  const antes = new Map(((antigo && antigo.causas) || []).map((c) => [c.nome, c]))
+  for (const c of novo.causas || []) {
+    const id = c.nome.slice(0, 40)
+    if (c.acima) out.push({ tipo: 'doenca', titulo: `Internações por ${c.nome.toLowerCase()} acima da média`, origem: quando, area: 'saude', area_nome: 'Saúde', valor: c.ultimo, media: c.media,
+      texto: `${c.ultimo.toLocaleString('pt-BR')} internações em ${u.mes_rotulo} (média de ${String(c.media).replace('.', ',')} por mês nos 12 meses anteriores)`, ref: `sih-${id}-${u.mes}` })
+    else if (antes.get(c.nome) && antes.get(c.nome).acima) out.push({ tipo: 'normalizou', titulo: `Internações por ${c.nome.toLowerCase()} voltaram para a média`, origem: quando, area: 'saude', area_nome: 'Saúde', valor: c.ultimo, media: c.media,
+      texto: `${c.ultimo.toLocaleString('pt-BR')} internações em ${u.mes_rotulo} (média de ${String(c.media).replace('.', ',')})`, ref: `sih-ok-${id}-${u.mes}` })
+  }
+  const taxa = (v) => String(v).replace('.', ',')
+  if (novo.mortalidade_acima) out.push({ tipo: 'doenca', titulo: 'Mortalidade nos hospitais acima da média', origem: quando, area: 'saude', area_nome: 'Saúde', valor: u.taxa_mortalidade, media: novo.media_taxa_mortalidade,
+    texto: `Taxa de mortalidade de ${taxa(u.taxa_mortalidade)}% em ${u.mes_rotulo} (média de ${taxa(novo.media_taxa_mortalidade)}%) · ${u.obitos} óbitos`, ref: `sih-mort-${u.mes}` })
+  else if (antigo && antigo.mortalidade_acima) out.push({ tipo: 'normalizou', titulo: 'Mortalidade nos hospitais voltou para a média', origem: quando, area: 'saude', area_nome: 'Saúde', valor: u.taxa_mortalidade,
+    texto: `Taxa de mortalidade de ${taxa(u.taxa_mortalidade)}% em ${u.mes_rotulo} (média de ${taxa(novo.media_taxa_mortalidade)}%)`, ref: `sih-mort-ok-${u.mes}` })
+  return out
+}
+
 /* ------------------------------------------------------------------ quem recebe */
 async function destinatarios(inst, area) {
   const orgaos = (await db().ref(`instituicoes/${inst}/orgaos`).get()).val() || {}
