@@ -3,7 +3,7 @@ import { onValue, ref } from 'firebase/database'
 import { escutarItensDe, escutarSecretarias } from '../lib/dados'
 import { db, entrarNaSecretaria } from '../lib/firebase'
 import type { OrgaoNT } from '../lib/acesso'
-import { atrasado, chefeMaior, fechado, nomeFormato, nomeGoverno, numeros, percentual, quando, type Item } from '../lib/modelo'
+import { atrasado, cargoChefe, chefeMaior, fechado, nomeFormato, nomeGoverno, numeros, percentual, quando, type Item } from '../lib/modelo'
 import { BotaoRelatorio, relatorioItens, type DadosRelatorio } from './Relatorio'
 import { Titulo } from '../ui'
 
@@ -106,7 +106,7 @@ export function Secretaria({ s, itens, voltar, unidades: rotU = 'Unidades' }: { 
   }).sort((a, b) => b.urg - a.urg || b.abertos - a.abertos || a.nome.localeCompare(b.nome, 'pt-BR'))
 
   const relatorio = (desde: number): DadosRelatorio => {
-    const r = relatorioItens(its, desde, `Relatório · ${s.nome}`, voltar ? `${nomeGoverno()} · visão do ${chefeMaior()}` : 'Visão do Secretário')
+    const r = relatorioItens(its, desde, `Relatório · ${s.nome}`, voltar ? `${nomeGoverno()} · visão do(a) ${cargoChefe()}` : 'Visão do(a) Secretário(a)')
     const csP = cs.filter((c) => !desde || (c.aberto_em ?? 0) >= desde || abertoCh(c))
     const vP = feitas.filter((v) => !desde || Date.parse(v.inspected_on) >= desde)
     return {

@@ -29,7 +29,7 @@ const REGRAS: { re: RegExp; tipo: TipoNotif; frase: (t: string, q: string, x: st
   { re: /^Editado: (.+)$/, tipo: 'outro', frase: (t, q) => `${q || 'Alguém'} editou ${t}` },
   { re: /^Repassado: (.+)$/, tipo: 'outro', frase: (t) => `${t} foi repassado` },
   { re: /^Apoio recusado: (.+)$/, tipo: 'apoio', frase: (t, q) => `${q || 'Alguém'} recusou o apoio em ${t}` },
-  { re: /^(?:Convocação do Secretário|Convite de reunião): (.+)$/, tipo: 'reuniao', frase: (t, q) => `${q || 'Alguém'} te chamou para a reunião ${t}` },
+  { re: /^(?:Convocação do(?:\(a\))? Secretário(?:\(a\))?|Convite de reunião): (.+)$/, tipo: 'reuniao', frase: (t, q) => `${q || 'Alguém'} te chamou para a reunião ${t}` },
 ]
 
 export function traduzir(a: Aviso): Notificacao {

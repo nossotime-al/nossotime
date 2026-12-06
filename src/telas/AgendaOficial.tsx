@@ -2,7 +2,7 @@ import { pedirSenha } from './PedirSenha'
 import { useEffect, useState } from 'react'
 import { onValue, push, ref, remove, set } from 'firebase/database'
 import { db, INST, limpo, ORG } from '../lib/firebase'
-import { chefeMaior, doCampo, ehNucleo, paraCampo, tituloChefe, type Membro } from '../lib/modelo'
+import { cargoChefe, chefeMaior, doCampo, ehNucleo, paraCampo, tituloChefe, type Membro } from '../lib/modelo'
 import { useAcao } from '../ui'
 import { BotaoRelatorio } from './Relatorio'
 import { Icone } from '../icones'
@@ -39,7 +39,7 @@ export function AgendaOficial({ eu, org = ORG, podeEditar, titulo: tituloAgenda 
         return { titulo: tituloAgenda ?? 'Agenda oficial', sub: 'Compromissos marcados na agenda', numeros: [{ rotulo: 'Compromissos', valor: l.length }, { rotulo: 'Próximos', valor: l.filter((c) => c.quando >= hoje0.getTime()).length }],
           secoes: [{ titulo: 'Compromissos', colunas: ['Data e hora', 'Compromisso', 'Tipo', 'Local', 'Marcado por'], linhas: l.map((c) => [new Date(c.quando).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }), c.titulo, c.tipo, c.local ?? '-', c.por_nome]) }] }
       }} /></div>
-      <h2>{tituloAgenda ?? `Agenda oficial do ${chefe === chefeMaior() ? chefeMaior() : 'Chefe'}`}</h2>
+      <h2>{tituloAgenda ?? `Agenda oficial do(a) ${chefe === cargoChefe() ? cargoChefe() : 'Chefe'}`}</h2>
       <Mensagens />
       {!proximos.length && <p className="dica">Nenhum compromisso marcado.</p>}
       {mostrar.map((c) => {

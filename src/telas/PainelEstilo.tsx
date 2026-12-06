@@ -5,7 +5,7 @@ import { EquipeOnline } from './EquipeOnline'
 import { useEffect, useRef, useState } from 'react'
 import { onValue, push, remove, set, update } from 'firebase/database'
 import { no } from '../lib/firebase'
-import { andamento, atrasado, chefeMaior, ehChefe, ehNucleo, falta, fechado, nomeFormato, numeros, type Item, type Membro, type Reuniao } from '../lib/modelo'
+import { andamento, atrasado, cargoChefe, chefeMaior, ehChefe, ehNucleo, falta, fechado, nomeFormato, numeros, type Item, type Membro, type Reuniao } from '../lib/modelo'
 import { guardarDestaque } from '../lib/visual'
 import { abrirFolha, linhaDoItem, tocavel, type Folha } from './Folha'
 import { iniciais, useAcao } from '../ui'
@@ -142,7 +142,7 @@ export function TopoPainel({ eu, itens, membros, online, reunioes, ir, veTudo, p
 
   if (estilo === 'cartao') return (
     <div className="pe pe-cartao">
-      {so('ola', <p className="pe-ola pe-clic" onClick={() => ir2(precisa ? '#caixa/atrasados' : '#caixa/abertos')}>{saud},<b>{papel === 'Secretário' || papel === chefeMaior() ? `${papel} ${primeiroNome(eu.nome)}` : nome}</b></p>)}
+      {so('ola', <p className="pe-ola pe-clic" onClick={() => ir2(precisa ? '#caixa/atrasados' : '#caixa/abertos')}>{saud},<b>{papel === 'Secretário(a)' || papel === cargoChefe() ? `${papel} ${primeiroNome(eu.nome)}` : nome}</b></p>)}
       {so('ritmo', <div {...vai('#caixa/abertos')} className="pe-cx pe-clic">
         <div className="pe-cx-t"><span>{veTudo ? 'RITMO DA SECRETARIA' : 'MEU RITMO'} · SEMANA</span><i /></div>
         <b>{c.pct}<sup>%</sup></b>
@@ -155,7 +155,7 @@ export function TopoPainel({ eu, itens, membros, online, reunioes, ir, veTudo, p
         <button onClick={() => ir('#chat')}><i className="g">●</i><span><b>{on.length}</b>Online agora</span></button>
         <button onClick={() => ir2('#reunioes')}><i className="o">◷</i><span><b>{agenda.length}</b>Reuniões</span></button>
       </div>)}
-      {so('agenda', <div className='pe-agenda-cel'><AgoraEAgenda eu={eu} membros={membros} reunioes={reunioes} titulo={`Agenda do ${papel === chefeMaior() ? chefeMaior() : 'Secretário'}`} cartao /></div>)}
+      {so('agenda', <div className='pe-agenda-cel'><AgoraEAgenda eu={eu} membros={membros} reunioes={reunioes} titulo={`Agenda do(a) ${papel === cargoChefe() ? cargoChefe() : 'Secretário(a)'}`} cartao /></div>)}
       {so('online', <><div className="pe-sec"><h3>Equipe online</h3><a href="#chat">Chat ›</a></div>{online_}</>)}
       {so('prioridades', lista.length > 0 && <><div className="pe-sec pe-clic" onClick={() => ir2('#caixa/atrasados')}><h3>Pedem sua atenção</h3><a href="#caixa/atrasados">Demandas ›</a></div>{lista.map((i) => <Prioridade key={i.id} i={i} ir={ir} agora={agora} />)}</>)}
     </div>
@@ -166,7 +166,7 @@ export function TopoPainel({ eu, itens, membros, online, reunioes, ir, veTudo, p
       {so('ola', <><h1 {...vai(precisa ? '#caixa/atrasados' : '#caixa/abertos')} className="pe-big pe-clic">{saud}.<br />{precisa ? <><em>{precisa === 1 ? '1 coisa' : `${precisa} coisas`}</em> {precisa === 1 ? 'precisa' : 'precisam'} de você agora.</> : <>Tudo em dia por aqui. <em>Bom trabalho.</em></>}</h1>
       <p className="pe-data pe-clic" onClick={() => ir2('#reunioes')}>{dataTxt} · {papel}</p></>)}
       {so('prioridades', <>{convocacoes}{lista.map((i, k) => <Prioridade key={i.id} i={i} n={k + 1} ir={ir} agora={agora} />)}{parte && !lista.length && !convocacoes ? <p className="pe-data">Nada atrasado agora.</p> : null}</>)}
-      {so('agenda', <div className='pe-agenda-cel'><AgoraEAgenda eu={eu} membros={membros} reunioes={reunioes} titulo={`Agenda do ${papel === chefeMaior() ? chefeMaior() : 'Secretário'}`} /></div>)}
+      {so('agenda', <div className='pe-agenda-cel'><AgoraEAgenda eu={eu} membros={membros} reunioes={reunioes} titulo={`Agenda do(a) ${papel === cargoChefe() ? cargoChefe() : 'Secretário(a)'}`} /></div>)}
       {so('pulso', <><div className="pe-lbl"><span>{veTudo ? 'Pulso da secretaria' : 'Meu pulso'}</span><span>semana</span></div>
       <div className="pe-pulso">
         <div {...vai('#caixa/abertos')}><Anel pct={c.pct} tam={70} /><b>{c.pct}%</b><span>no prazo</span></div>
@@ -192,7 +192,7 @@ export function TopoPainel({ eu, itens, membros, online, reunioes, ir, veTudo, p
       {so('faixa', <><div {...vai('#caixa/fechados')} className="pe-lbl pe-clic"><span>Entregas nos últimos 7 dias</span>{variacao !== 0 && <span className="az">{variacao > 0 ? '+' : ''}{variacao}%</span>}</div>
       <div {...vai('#caixa/fechados')} className="pe-faixa-c pe-clic"><Faixa vals={c.serie} /></div></>)}
       {so('prioridades', (lista.length > 0 || pendentes > 0) && <><div {...vai('#caixa/atrasados')} className="pe-lbl pe-clic"><span>Precisa de você agora</span><span className="verm">{precisa}</span></div>{convocacoes}{lista.map((i) => <Prioridade key={i.id} i={i} ir={ir} agora={agora} />)}</>)}
-      {so('agenda', <div className='pe-agenda-cel'><AgoraEAgenda eu={eu} membros={membros} reunioes={reunioes} titulo={`Agenda do ${papel === chefeMaior() ? chefeMaior() : 'Secretário'}`} /></div>)}
+      {so('agenda', <div className='pe-agenda-cel'><AgoraEAgenda eu={eu} membros={membros} reunioes={reunioes} titulo={`Agenda do(a) ${papel === cargoChefe() ? cargoChefe() : 'Secretário(a)'}`} /></div>)}
       {so('online', <><div className="pe-lbl"><span>Equipe online</span></div>{online_}</>)}
     </div>
   )
@@ -287,7 +287,7 @@ export function BlocosAdm() {
       <input placeholder="Link https de compartilhar ou incorporar" value={url} onChange={(e) => setUrl(e.target.value)} style={{ marginTop: 8 }} />
       <div className="linha-botoes">
         <select value={tipo} onChange={(e) => setTipo(e.target.value as Bloco['tipo'])} style={{ flex: 1 }}><option value="video">📹 Câmera / vídeo ao vivo</option><option value="pagina">📊 Painel ou página</option><option value="link">🔗 Só um link (abre fora)</option></select>
-        <select value={quem} onChange={(e) => setQuem(e.target.value as Bloco['quem'])} style={{ flex: 1 }}><option value="todos">Todos veem</option><option value="nucleo">Só o Núcleo (Secretário, Gabinete, Assessoria)</option></select>
+        <select value={quem} onChange={(e) => setQuem(e.target.value as Bloco['quem'])} style={{ flex: 1 }}><option value="todos">Todos veem</option><option value="nucleo">Só o Núcleo (Secretário(a), Gabinete, Assessoria)</option></select>
       </div>
       <button className="primario largo" disabled={ocupado || !titulo.trim() || !url.trim() || bs.length >= 20} onClick={() => void executar(async () => {
         if (!urlSegura(url)) throw new Error('Use um link que comece com https:// e sem usuário ou senha dentro dele.')

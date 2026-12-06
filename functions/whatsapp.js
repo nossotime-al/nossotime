@@ -111,11 +111,11 @@ async function assinatura(m, org) {
   const p = (m.nome || '').trim().split(/\s+/)[0] || m.nome
   const estado = (await db().ref(`orgaos/${org}/config/modelo`).get()).val() === 2
   const c = estado ? 'Governador' : 'Prefeito'
-  if (m.tipo === 'prefeito') return `${c} - ${p}`
-  if (m.tipo === 'vice_prefeito') return `Vice-${c.toLowerCase()} - ${p}`
+  if (m.tipo === 'prefeito') return `${c}(a) - ${p}`
+  if (m.tipo === 'vice_prefeito') return `Vice-${c.toLowerCase()}(a) - ${p}`
   if (m.tipo === 'gabinete_prefeito') return `Gabinete do ${c} - ${p}`
-  if (m.prefeito) return `${c} - ${p}`
-  return `Secretário - ${p}`
+  if (m.prefeito) return `${c}(a) - ${p}`
+  return `Secretário(a) - ${p}`
 }
 
 /* ------------------------------------------------------------------ criar o item (mesma forma do app) */

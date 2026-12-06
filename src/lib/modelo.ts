@@ -20,8 +20,8 @@ export const PERFIS_SECRETARIA: Tipo[] = ['secretario', 'gabinete', 'setor']
 export const ehGabinetePrefeito = (t?: Tipo) => t === 'prefeito' || t === 'vice_prefeito' || t === 'gabinete_prefeito'
 export const nomeTipo = (t: Tipo) => {
   const c = chefeMaior()
-  if (t === 'prefeito') return c
-  if (t === 'vice_prefeito') return `Vice-${c.toLowerCase()}`
+  if (t === 'prefeito') return `${c}(a)`
+  if (t === 'vice_prefeito') return `Vice-${c.toLowerCase()}(a)`
   if (t === 'gabinete_prefeito') return `Gabinete do ${c}`
   return TIPOS.find((x) => x.t === t)?.nome ?? t
 }
@@ -72,14 +72,16 @@ let ESTADO = (() => { try { return localStorage.getItem('nt-estado') === '1' } c
 export const ehEstado = () => ESTADO
 export function definirEsfera(estado: boolean) { ESTADO = estado; try { localStorage.setItem('nt-estado', estado ? '1' : '') } catch { /* */ } }
 export const chefeMaior = () => (ESTADO ? 'Governador' : 'Prefeito')
+/** B2-22 (dono, 06/12): ao mencionar a pessoa, sempre com (a): Prefeito(a), Governador(a), Secretário(a). */
+export const cargoChefe = () => `${chefeMaior()}(a)`
 export const nomeGoverno = () => (ESTADO ? 'Governo' : 'Prefeitura')
 
 export function assinatura(m: Pick<Membro, 'nome' | 'tipo' | 'setor_nome'> & { prefeito?: boolean }): string {
   const p = (m.nome || '').trim().split(/\s+/)[0] || m.nome
   if (ehGabinetePrefeito(m.tipo)) return `${nomeTipo(m.tipo)} - ${p}`
-  if (m.prefeito) { const c = chefeMaior(); return m.tipo === 'secretario' ? `${c} - ${p}` : m.tipo === 'assessoria' ? `Gabinete do ${c} - ${p} - Assessor` : `Gabinete do ${c} - ${p}` }
-  if (m.tipo === 'secretario') return `Secretário - ${p}`
-  if (m.tipo === 'assessoria') return `Secretário - ${p} - Assessor`
+  if (m.prefeito) { const c = chefeMaior(); return m.tipo === 'secretario' ? `${c}(a) - ${p}` : m.tipo === 'assessoria' ? `Gabinete do ${c} - ${p} - Assessor(a)` : `Gabinete do ${c} - ${p}` }
+  if (m.tipo === 'secretario') return `Secretário(a) - ${p}`
+  if (m.tipo === 'assessoria') return `Secretário(a) - ${p} - Assessor(a)`
   if (m.tipo === 'gabinete') return `Gabinete do Secretário - ${p}`
   return `${m.setor_nome || 'Setor'} - ${p}`
 }
@@ -249,4 +251,4 @@ export function numeros(itens: Item[], agora = Date.now()) {
 }
 
 /** Título do chefe: "Prefeito" no Modo Prefeitura, senão "Secretário". */
-export const tituloChefe = (m?: { prefeito?: boolean; tipo?: Tipo }) => (m?.tipo === 'vice_prefeito' ? nomeTipo('vice_prefeito') : m?.prefeito || ehGabinetePrefeito(m?.tipo) ? chefeMaior() : 'Secretário')
+export const tituloChefe = (m?: { prefeito?: boolean; tipo?: Tipo }) => (m?.tipo === 'vice_prefeito' ? nomeTipo('vice_prefeito') : m?.prefeito || ehGabinetePrefeito(m?.tipo) ? cargoChefe() : 'Secretário(a)')

@@ -9,7 +9,7 @@ import { FaixaVisita } from './telas/Visita'
 import { ehDono, escolherOrgao, linkTimeOperacao, meusOrgaos, type OrgaoNT } from './lib/acesso'
 import { escutarAvisos, escutarConversas, escutarSecretarias, garantirGabinete, escutarSouGabinete, escutarItens, escutarMembros, escutarOnline, escutarReunioes, limparAvisosAntigos, marcarPresenca, type Aviso } from './lib/dados'
 import { alertar, ativos, suportado, ativarAlertas, vibrar } from './lib/alertas'
-import { assinatura, cartao, chefeMaior, definirEsfera, nomeGoverno, nomeTipo, ehChefe, ehGabinetePrefeito, ehNucleo, tituloChefe, type Item, type Membro, type Reuniao } from './lib/modelo'
+import { assinatura, cartao, cargoChefe, chefeMaior, definirEsfera, nomeGoverno, nomeTipo, ehChefe, ehGabinetePrefeito, ehNucleo, tituloChefe, type Item, type Membro, type Reuniao } from './lib/modelo'
 import { RelatorioSemanal, relatorioItens } from './telas/Relatorio'
 import { RankingMes } from './telas/RankingMes'
 import { LoginTV } from './telas/LoginTV'
@@ -160,7 +160,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   useEffect(() => onValue(ref(db, `orgaos/${ORG}/config/modelo`), (s) => setModeloCliente(typeof s.val() === 'number' ? (s.val() as number) : null), () => undefined), [])
   const enviaAvisos = podeEnviarAviso(eu, ORG, gabOrg, modeloCliente)
   const doGabineteNoOrgao = (doGabinete && ORG === gabOrg) || Boolean(eu.dono && eu.visitante)
-  const cargoAviso = eu.dono ? 'Equipe Nosso Time' : ehGabinetePrefeito(eu.tipo) ? nomeTipo(eu.tipo) : `Secretário · ${nomeOrg}`
+  const cargoAviso = eu.dono ? 'Equipe Nosso Time' : ehGabinetePrefeito(eu.tipo) ? nomeTipo(eu.tipo) : `Secretário(a) · ${nomeOrg}`
 
   useEffect(() => escutarItens(eu.id, veTudo, setItens), [eu.id, veTudo])
   useEffect(() => escutarMembros(setMembros), [])
@@ -291,7 +291,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
                 <p className="menu-titulo">Trocar de órgão</p>
                 {orgaos.map((o) => <button key={o.inst + '/' + o.org} className={'menu-item' + (o.inst === INST && o.org === ORG ? ' ativo' : '')} onClick={() => { setMenuAberto(false); trocar(o) }}>{o.nome}</button>)}
               </>}
-              {veAntessala && <a href="#antessala" className="menu-item"><Icone n="tv" t={20} />Antessala do {chefeMaior()}</a>}
+              {veAntessala && <a href="#antessala" className="menu-item"><Icone n="tv" t={20} />Antessala do(a) {cargoChefe()}</a>}
               {enviaAvisos && <a href="#avisos" className="menu-item"><Icone n="avisos" t={20} />Avisos</a>}
               <a href="#ajustes" className="menu-item"><Icone n="config" t={20} />Configurações</a>
             </div>

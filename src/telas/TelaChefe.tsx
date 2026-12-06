@@ -25,7 +25,7 @@ export function BotoesTelasChefe({ acessos, ir }: { acessos: AcessoTela[]; ir: (
   )
 }
 const primeiro = (n: string) => (n || '').trim().split(/\s+/)[0]
-const cargoCurto = (t: Membro['tipo']) => { const c = nomeTipo(t); return /^Secret/.test(c) ? 'do Secretário' : `do ${c}` }
+const cargoCurto = (t: Membro['tipo']) => { const c = nomeTipo(t); return /^Secret/.test(c) ? 'do(a) Secretário(a)' : `do(a) ${c}` }
 
 export function TelaChefe({ eu, chefe, ir }: { eu: Membro; chefe: string; ir: (h: string) => void }) {
   const acessos = useAcessoTelas(eu.id)

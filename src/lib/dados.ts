@@ -349,7 +349,7 @@ export async function criarReuniao(eu: Membro, r: Pick<Reuniao, 'assunto' | 'pau
   for (const m of convidados) participantes[m.id] = { nome: m.nome, status: 'convidado' }
   await set(no('reunioes', id), limpo({ ...r, criador: eu.id, criador_nome: eu.nome, criador_tipo: eu.tipo, criada_em: Date.now(), status: 'agendada', participantes }))
   const verm = eu.tipo === 'secretario'
-  for (const m of convidados) void avisar(m.id, verm ? `Convocação do Secretário: ${r.assunto}` : `Convite de reunião: ${r.assunto}`, eu.nome, undefined, verm, id)
+  for (const m of convidados) void avisar(m.id, verm ? `Convocação do(a) Secretário(a): ${r.assunto}` : `Convite de reunião: ${r.assunto}`, eu.nome, undefined, verm, id)
 }
 export const mudarReuniao = (id: string, campos: Record<string, unknown>) => update(no('reunioes', id), limpo(campos))
 export const responderReuniao = (id: string, eu: Membro, status: string, justificativa = '') =>

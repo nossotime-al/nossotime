@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef,
 import { onValue, ref } from 'firebase/database'
 import { escutarItensDe, escutarSecretarias } from '../lib/dados'
 import { auth, db, no, ORG } from '../lib/firebase'
-import { atrasado, chefeMaior, doChefe, fechado, type Item, type Membro, type Reuniao } from '../lib/modelo'
+import { atrasado, cargoChefe, chefeMaior, doChefe, fechado, type Item, type Membro, type Reuniao } from '../lib/modelo'
 import { definirNumeros } from './Atualizar'
 import logoEscuro from '../assets/nosso-time-escuro.svg'
 import './sala.css'
@@ -398,7 +398,7 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true, t
   const data = new Date(agora).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio', weekday: 'long', day: 'numeric', month: 'long' })
   const fmt = (n: number) => n.toLocaleString('pt-BR')
   const corGar = (k: number) => (['#ff5a5a', '#ff9b4d', '#D9A637', '#D9A637'] as const)[k]
-  const quem = prefeitura ? chefeMaior() : 'Secretário'
+  const quem = prefeitura ? cargoChefe() : 'Secretário(a)'
   /** Tudo na Sala é tocável: abre o painel de detalhe por cima. */
   const toque = (abrir: () => Det) => ({
     role: 'button' as const, tabIndex: 0,
@@ -481,7 +481,7 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true, t
             <div className={'ck-pilula ck-clic' + (d.equipeAtr ? ' morna' : '')} {...toque(() => ({ titulo: 'Tarefas da equipe', sub: `${d.equipeLin.length} em aberto · ${d.equipeAtr} atrasado${d.equipeAtr === 1 ? '' : 's'} · separados das prioridades do ${quem}`, linhas: d.equipeLin, vazio: 'Nenhuma tarefa da equipe em aberto.', atalhos: caixaSe('abertos', 'Ver em Demandas') }))}>
               🛠 Equipe: <b className="n">{d.equipeLin.length}</b>{d.equipeAtr ? <> · {d.equipeAtr} atras.</> : null}
             </div>
-            <div className="ck-pilula ck-clic" {...toque(() => ({ titulo: `Agenda do ${quem} · hoje`, sub: agendaHoje.length ? `${agendaHoje.length} compromisso${agendaHoje.length > 1 ? 's' : ''}` : '', linhas: agendaHoje.map((a) => a.lin), vazio: 'Nada mais marcado para hoje.', atalhos: [{ t: 'Ver a agenda completa', ir: '#reunioes' }] }))}>
+            <div className="ck-pilula ck-clic" {...toque(() => ({ titulo: `Agenda do(a) ${quem} · hoje`, sub: agendaHoje.length ? `${agendaHoje.length} compromisso${agendaHoje.length > 1 ? 's' : ''}` : '', linhas: agendaHoje.map((a) => a.lin), vazio: 'Nada mais marcado para hoje.', atalhos: [{ t: 'Ver a agenda completa', ir: '#reunioes' }] }))}>
               🗓️ {agendaHoje[0] ? <>Próximo: <b>{agendaHoje[0].lin.t}</b></> : 'Agenda livre hoje'}
             </div>
           </div>
@@ -752,7 +752,7 @@ export function SalaNova({ modelo, d: d0, agora, hora, data, quem, marca, nomeOr
     <section className={'sx-c sx-reu' + (emReuniao.length ? ' viva' : '')}>
       <h3>{emReuniao.length ? '● Reunião agora' : 'Agenda de hoje'}</h3>
       {emReuniao.map((r) => <a key={r.id} className="sx-reu-a" href={'#reuniao/' + r.id}><b>{r.assunto}</b><small>desde {hhmmS(r.quando)}{r.local ? ' · ' + r.local : ''}</small></a>)}
-      {agendaHoje.slice(0, 3).map((a, k) => <button key={k} className="sx-ag" {...toque(() => ({ titulo: `Agenda do ${quem}`, linhas: agendaHoje.map((x) => x.lin) }))}><b>{a.lin.t}</b>{a.lin.s && <small>{a.lin.s}</small>}</button>)}
+      {agendaHoje.slice(0, 3).map((a, k) => <button key={k} className="sx-ag" {...toque(() => ({ titulo: `Agenda do(a) ${quem}`, linhas: agendaHoje.map((x) => x.lin) }))}><b>{a.lin.t}</b>{a.lin.s && <small>{a.lin.s}</small>}</button>)}
       {!emReuniao.length && !agendaHoje.length && <p className="sx-vazio">Nada marcado para hoje.</p>}
     </section>
   )
