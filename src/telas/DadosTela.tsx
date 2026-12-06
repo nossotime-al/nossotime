@@ -75,7 +75,9 @@ function useNo<T>(caminho: string) {
   return v
 }
 
-export function DadosTela({ fonte, ir, area, nomeOrg }: { fonte: string; ir: (h: string) => void; area: string | null; nomeOrg: string }) {
+export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina }: { fonte: string; ir: (h: string) => void; area: string | null; nomeOrg: string; /** página 4 do painel: troca de quadro sem sair da página */ naPagina?: boolean }) {
+  const [fonteLocal, setFonteLocal] = useState(fonteRota)
+  const fonte = naPagina ? fonteLocal : fonteRota
   const base = `instituicoes_extensoes/${INST}/indicadores`
   const lugar = useNo<Lugar>(`${base}/lugar`)
   const alfa = useNo<Indicador>(`${base}/alfabetizacao`)
@@ -146,7 +148,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg }: { fonte: string; ir: (h:
   return (
     <div className={'dp-tela' + (cheia ? ' cheia' : '')}>
       <div className="dp-cab">
-        <button className="dp-bt" onClick={() => { if (cheia) alternarCheia(); ir('#painel') }} aria-label="Voltar ao painel"><Icone n="voltar" t={19} /></button>
+        {!naPagina && <button className="dp-bt" onClick={() => { if (cheia) alternarCheia(); ir('#painel') }} aria-label="Voltar ao painel"><Icone n="voltar" t={19} /></button>}
         <div className="dp-cab-t"><b>Dados públicos</b><span>{local.toUpperCase()}</span></div>
         <button className={'dp-bt' + (atualizando.startsWith('Buscando') ? ' girando' : '')} onClick={() => void atualizar()} aria-label="Atualizar agora" title="Atualizar agora"><Icone n="atualizar" t={19} /></button>
         <BotaoRelatorioTela classe="dp-bt dp-rel" rotulo={<Icone n="documento" t={19} />} alvo={() => quadroRef.current} titulo={`Dados públicos · ${FONTES.find((f) => f.id === atual)?.nome ?? ''}`} sub={`${local}${area ? ' · área da secretaria' : ''}`} />
@@ -157,7 +159,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg }: { fonte: string; ir: (h:
         {FONTES.filter((f) => vePara(f, area)).map((f) => {
           const breve = 'breve' in f
           return (
-            <button key={f.id} className={'dp-quadro' + (f.id === atual ? ' on' : '') + (breve ? ' off' : '')} disabled={breve} onClick={() => ir('#dados/' + f.id)}>
+            <button key={f.id} className={'dp-quadro' + (f.id === atual ? ' on' : '') + (breve ? ' off' : '')} disabled={breve} onClick={() => (naPagina ? setFonteLocal(f.id) : ir('#dados/' + f.id))}>
               <Icone n={f.icone} t={22} />
               <span><b>{f.nome}</b><small>{statusDe(f.id)}</small></span>
             </button>
