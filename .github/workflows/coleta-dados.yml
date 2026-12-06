@@ -29,3 +29,8 @@ jobs:
           FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
           PORTAL_TRANSPARENCIA_CHAVE: ${{ secrets.PORTAL_TRANSPARENCIA_CHAVE }}
           INST: ${{ github.event.inputs.inst }}
+          # B1-07: WhatsApp dos alertas fica desligado até a finalização (WHATSAPP_LIGADO=1 liga)
+          WHATSAPP_LIGADO: ${{ secrets.WHATSAPP_LIGADO }}
+          WHATSAPP_TOKEN: ${{ secrets.WHATSAPP_TOKEN }}
+          WHATSAPP_NUMERO_ID: ${{ secrets.WHATSAPP_NUMERO_ID }}
+          WHATSAPP_MODELO: ${{ secrets.WHATSAPP_MODELO }}

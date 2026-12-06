@@ -385,6 +385,15 @@ const instituicoesExtensoes = {
     consumo_ia: { '.read': dono, '.write': dono },
     // dados públicos coletados pelo motor de coleta (functions/coleta.js, Bloco 1): só o servidor grava
     indicadores: { '.read': logado },
+    // B1-07 alertas de recursos recebidos: só o servidor cria; cada pessoa marca "ciente" só em nome próprio
+    alertas_recursos: {
+      '.read': logado,
+      $id: {
+        cientes: {
+          $uid: { '.write': 'auth != null && auth.uid === $uid', '.validate': "newData.hasChildren(['em']) && newData.child('em').isNumber()" },
+        },
+      },
+    },
     // config/ia_ativa: false = Modelo Standard (zero IA); true = Modelo Pro. Só o dono liga ou desliga
     config: { '.read': logado, ia_ativa: { '.write': dono, '.validate': 'newData.isBoolean()' } },
   },

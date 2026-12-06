@@ -430,9 +430,15 @@ async function coletarInstituicao(inst, grupo, agora) {
     }
     try {
       const d = await f.coletar(lugar, { grupo })
+      const antigo = (await db().ref(`${base}/${f.id}`).get()).val()
       // dado bom: grava por cima, com a data da coleta
       await db().ref(`${base}/${f.id}`).set({ ...d, nome: f.nome, local_nome: lugar.tipo === 'municipio' ? `${lugar.nome} (${lugar.uf})` : lugar.nome, local_codigo: lugar.codigo, coletado_em: agora, tentativa_em: agora })
       resumo.ok.push(f.id)
+      // B1-07: valor novo pago (emenda, repasse) vira alerta no painel + celular (+ WhatsApp na finalização)
+      try {
+        const n = await require('./alertas').gerarAlertas(inst, f.id, antigo, d)
+        if (n) resumo.ok.push(`${f.id}: ${n} alerta(s) de recurso`)
+      } catch (x) { resumo.falhou.push(`alertas ${f.id}: ${x.message}`) }
     } catch (x) {
       // falhou: o último dado bom fica; só marca a tentativa e o erro
       await db().ref(`${base}/${f.id}`).update({ tentativa_em: agora, erro: String(x.message || x).slice(0, 300) })

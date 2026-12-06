@@ -486,6 +486,17 @@
         "indicadores": {
           ".read": "auth != null"
         },
+        "alertas_recursos": {
+          ".read": "auth != null",
+          "$id": {
+            "cientes": {
+              "$uid": {
+                ".write": "auth != null && auth.uid === $uid",
+                ".validate": "newData.hasChildren(['em']) && newData.child('em').isNumber()"
+              }
+            }
+          }
+        },
         "config": {
           ".read": "auth != null",
           "ia_ativa": {
