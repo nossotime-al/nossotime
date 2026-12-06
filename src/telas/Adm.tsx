@@ -26,6 +26,7 @@ export function Adm({ eu }: { eu: Membro }) {
   useEffect(() => { if (!perfis.includes(tipo)) setTipo(perfis[perfis.length - 1]) }, [perfis.join()])
   const opcoesPerfil = (atual?: Tipo) => [...perfis, ...(atual && !perfis.includes(atual) ? [atual] : [])].map((t) => <option key={t} value={t}>{nomeTipo(t)}</option>)
   const [setorConv, setSetorConv] = useState('')
+  const [semSetor, setSemSetor] = useState(false)
   const [horas, setHoras] = useState<48 | 72>(48)
   const [op, setOp] = useState<ModulosOp>({})
   const [nome, setNome] = useState('')
@@ -67,12 +68,16 @@ export function Adm({ eu }: { eu: Membro }) {
         <h2>➕ Novo convite</h2>
         <label className="campo">Nome da pessoa (opcional)<input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Já aparece preenchido no cadastro" /></label>
         <label className="campo">Função<select value={tipo} onChange={(e) => setTipo(e.target.value as Tipo)}>{opcoesPerfil()}</select></label>
-        <label className="campo">Setor<select value={setorConv} onChange={(e) => setSetorConv(e.target.value)}>
-          <option value="">A pessoa escolhe ou cria no cadastro</option>{setores.map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}</select></label>
+        {tipo === 'setor' && <>
+          <label className="campo">Setor<select value={setorConv} disabled={semSetor} onChange={(e) => setSetorConv(e.target.value)}>
+            <option value="">Escolha o setor…</option>{setores.map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}</select>
+            <small className="dica">A pessoa não escolhe nem cria setor no cadastro (B2-23). Falta o setor? Crie em Setores, abaixo.</small></label>
+          <label className="interruptor"><input type="checkbox" checked={semSetor} onChange={(e) => { setSemSetor(e.target.checked); if (e.target.checked) setSetorConv('') }} /><span><b>Entrar sem setor</b> (você coloca o setor depois, em Pessoas)</span></label>
+        </>}
         <p className="rot">Terá acesso ao Time Operação? (marque o que a pessoa vai usar, pode ser mais de um)</p>
         <div className="filtros modulos-op">{MODULOS_OP.map((x) => <button key={x.m} type="button" aria-pressed={Boolean(op[x.m])} className={'pilula' + (op[x.m] ? ' on' : '')} onClick={() => setOp({ ...op, [x.m]: !op[x.m] })}>{op[x.m] ? '☑️' : '⬜'} {x.ic} {x.t}</button>)}</div>
         <label className="campo">Validade<select value={horas} onChange={(e) => setHoras(Number(e.target.value) as 48 | 72)}><option value={48}>48 horas</option><option value={72}>72 horas</option></select></label>
-        <button className="primario" disabled={ocupado} onClick={() => void executar(async () => { setLink(await criarConvite(tipo, horas, nome.trim(), setorConv, op)); setNome(''); await carregar() })}>Gerar link de convite</button>
+        <button className="primario" disabled={ocupado} onClick={() => void executar(async () => { setLink(await criarConvite(tipo, horas, nome.trim(), tipo === 'setor' ? setorConv : '', op, semSetor)); setNome(''); setSemSetor(false); setSetorConv(''); await carregar() })}>Gerar link de convite</button>
         {link && (
           <div className="convite-pronto">
             <p><b>Link pronto.</b> Mande só para a pessoa convidada. Ele não aparece de novo depois que você sair desta tela.</p>

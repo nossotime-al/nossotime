@@ -161,8 +161,12 @@ const nossoTime = {
         setores: {
           '.read': true,
           $setor: {
-            // cria se não existir (a chave é o nome normalizado, então não duplica); só o ADM edita ou apaga
-            '.write': ou(adm, e(logado, '!data.exists()', ou(ativo, "newData.parent().parent().child('membros').child(auth.uid).child('ativo').val() === true"))),
+            // B2-23/24 (dono, 06/12): só o ADM (e o dono/Time ADM) cria setor. Única exceção: no cadastro de um perfil fixo
+            // (Prefeito(a), Vice, Gabinetes, Secretário(a)), o setor da lotação dele é criado junto. Servidor nunca cria.
+            '.write': ou(adm, e(logado, '!data.exists()',
+              "!data.parent().parent().child('membros').child(auth.uid).exists()",
+              "newData.parent().parent().child('membros').child(auth.uid).child('ativo').val() === true",
+              "newData.parent().parent().child('membros').child(auth.uid).child('tipo').val() !== 'setor'")),
             '.validate': `newData.child('nome').isString() && newData.child('nome').val().length > 1`,
           },
         },

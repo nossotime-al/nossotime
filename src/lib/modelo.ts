@@ -198,6 +198,8 @@ export type Convite = {
   usado: boolean; revogado: boolean; usado_por?: string; usado_em?: number; master?: boolean; adm?: boolean
   /** B2-18: quem aceitar cuida da antessala do Prefeito/Governador. */
   antessala?: boolean
+  /** B2-23: servidor entra sem setor (o ADM coloca depois). */
+  sem_setor?: boolean
   /** Acesso junto ao Time Operação (timeoperacao.site). */
   op?: AcessoOp
   /** Módulos do Time Operação liberados junto (Inspeção, Abrir chamado, Resolver). */

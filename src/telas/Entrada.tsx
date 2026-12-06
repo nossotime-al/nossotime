@@ -67,7 +67,6 @@ function TelaConvite({ aoMudar }: { aoMudar: () => void }) {
     return () => clearTimeout(t)
   }, [usuario])
   const [setor, setSetor] = useState('')
-  const [novoSetor, setNovoSetor] = useState('')
   const [falha, setFalha] = useState('')
   const { ocupado, executar, Mensagens } = useAcao()
   useEffect(() => {
@@ -92,6 +91,7 @@ function TelaConvite({ aoMudar }: { aoMudar: () => void }) {
   )
   // perfis fixos: Prefeito, Vice e Gabinete ficam no setor "Gabinete do Prefeito"; o Secretário, no "Gabinete". Só o Servidor escolhe setor.
   const setorFixo = c!.setor_id ? setores.find((s) => s.id === c!.setor_id)?.nome ?? c!.setor_id
+    : c!.tipo === 'setor' && c!.sem_setor ? 'Sem setor por enquanto (o ADM coloca depois)'
     : ehGabinetePrefeito(c!.tipo) ? `Gabinete do ${chefeMaior()}` : c!.tipo === 'secretario' || c!.tipo === 'gabinete' ? 'Gabinete' : ''
   return (
     <section className="cartao entrada"><Marca />
@@ -108,8 +108,8 @@ function TelaConvite({ aoMudar }: { aoMudar: () => void }) {
           const fone = normalizarWhats(whats); if (!fone) throw new Error('Escreva o WhatsApp com DDD. Ex.: (82) 99999-1234.')
           const p = problemaDaSenha(senha); if (p) throw new Error(p)
           if (senha !== senha2) throw new Error('As duas senhas não são iguais. Digite de novo.')
-          const nomeSetor = setorFixo || (setor === '_novo' ? novoSetor : setores.find((s) => s.id === setor)?.nome ?? '')
-          if (!nomeSetor.trim()) throw new Error('Escolha o seu setor ou crie um novo.')
+          const nomeSetor = c!.sem_setor ? '' : setorFixo || (setores.find((s) => s.id === setor)?.nome ?? '')
+          if (!c!.sem_setor && !nomeSetor.trim()) throw new Error('Escolha o seu setor.')
           await aceitarConvite(tokenConvite, `${nome.trim()} ${sobrenome.trim()}`, email, senha, nomeSetor, { usuario: comArroba ? usuario : undefined, whatsapp: fone })
           limparEndereco(); aoMudar()
         })
@@ -135,10 +135,9 @@ function TelaConvite({ aoMudar }: { aoMudar: () => void }) {
               <select value={setor} onChange={(e) => setSetor(e.target.value)} required>
                 <option value="">Escolha…</option>
                 {setores.map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}
-                <option value="_novo">+ Meu setor não está na lista</option>
               </select>
             </label>
-            {setor === '_novo' && <label className="campo">Nome do novo setor<input value={novoSetor} onChange={(e) => setNovoSetor(e.target.value)} placeholder="Ex.: Infraestrutura" required /></label>}
+            <small className="dica">Seu setor não está na lista? Peça ao ADM: só ele cria setor.</small>
           </>
         )}
         <button className="primario" disabled={ocupado}>Criar acesso e entrar</button>
