@@ -302,7 +302,10 @@ export const comentar = async (item: Item, eu: Membro, texto: string, anexos?: A
 export async function marcarPeloArroba(item: Item, eu: Membro, marcados: Membro[], texto: string, org?: string) {
   const agora = Date.now()
   const mud: Record<string, unknown> = {}
-  const novos = marcados.filter((m) => m.id !== eu.id && m.id !== item.criador && !item.participantes?.[m.id])
+  // ids seguros (CodeQL: nada de chave montada com texto livre)
+  const idOk = (x: string) => /^[\w-]{1,128}$/.test(x)
+  if (!idOk(item.id)) return
+  const novos = marcados.filter((m) => idOk(m.id) && m.id !== eu.id && m.id !== item.criador && !Object.prototype.hasOwnProperty.call(item.participantes ?? {}, m.id))
   for (const m of novos) {
     mud[caminhoDe(org, 'itens', item.id, 'participantes', m.id)] = { nome: m.nome, papel: 'destino', adicionado_por: eu.id, em: agora, via: 'arroba' }
     mud[caminhoDe(org, 'caixa', m.id, item.id)] = agora
@@ -457,15 +460,15 @@ export function escutarSecretariosDe(secs: { org: string; nome: string }[], f: (
 }
 /** B2-11/B2-14: todas as pessoas ativas de todas as secretarias (chat do Prefeito/Governador, Vices e Gabinete deles). */
 export function escutarPessoasDe(secs: { org: string; nome: string }[], f: (l: SecretarioInst[], online: Set<string>) => void): Unsubscribe {
-  const porOrg: Record<string, SecretarioInst[]> = {}
-  const onl: Record<string, Set<string>> = {}
-  const emite = () => f(Object.values(porOrg).flat(), new Set(Object.values(onl).flatMap((x) => [...x])))
-  const fins = secs.flatMap((s) => [
+  const porOrg = new Map<string, SecretarioInst[]>()
+  const onl = new Map<string, Set<string>>()
+  const emite = () => f([...porOrg.values()].flat(), new Set([...onl.values()].flatMap((x) => [...x])))
+  const fins = secs.filter((s) => /^[\w-]{1,128}$/.test(s.org)).flatMap((s) => [
     onValue(ref(db, `instituicoes/${INST}/orgaos/${s.org}/membros`), (v) => {
-      porOrg[s.org] = comId<Membro>(v.val()).filter((m) => m.ativo && !m.dono).map((m) => ({ ...m, org: s.org, org_nome: s.nome }))
+      porOrg.set(s.org, comId<Membro>(v.val()).filter((m) => m.ativo && !m.dono).map((m) => ({ ...m, org: s.org, org_nome: s.nome })))
       emite()
-    }, () => { porOrg[s.org] = []; emite() }),
-    onValue(ref(db, `instituicoes/${INST}/orgaos/${s.org}/online`), (v) => { onl[s.org] = new Set(Object.keys((v.val() ?? {}) as object)); emite() }, () => undefined),
+    }, () => { porOrg.set(s.org, []); emite() }),
+    onValue(ref(db, `instituicoes/${INST}/orgaos/${s.org}/online`), (v) => { onl.set(s.org, new Set(Object.keys((v.val() ?? {}) as object))); emite() }, () => undefined),
   ])
   return () => fins.forEach((x) => x())
 }
