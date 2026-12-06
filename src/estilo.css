@@ -1007,3 +1007,7 @@ b.arroba { color:var(--acento); font-weight:600 }
 .pagina-dados { grid-column:1 / -1; width:100%; min-width:0 }
 .pd-alertas { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:14px; max-width:760px; margin:0 auto 14px }
 .pd-alertas:empty { display:none }
+/* B2-27: avaliação inicial da IA (Gemini) na diligência */
+.dil-ia { margin-top:10px; padding:10px 12px; border-radius:10px; background:color-mix(in srgb, var(--cartao) 85%, #7c5cff 15%); border:1px solid color-mix(in srgb, var(--linha) 60%, #7c5cff 40%) }
+.dil-ia p { margin:4px 0; font-size:14px; line-height:1.45 }
+.dil-ia .dil-ia-tit { font-size:12.5px; color:var(--suave) }

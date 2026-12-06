@@ -144,6 +144,7 @@ require('./semanal')
 require('./passe')
 require('./coleta')
 require('./cobrancas') // cobrança séria: reenvio em 2 horas (função HTTP reenviarCobrancas)
+require('./ia') // IA do app (Gemini) com limite de gasto por cliente
 require('./whatsapp') // Modelo B do WhatsApp dos chefes (desligado até WHATSAPP_LIGADO=1)
 
 /* ------------------------------------------------------------------ Avisos fixados (pedido do dono 30/11)

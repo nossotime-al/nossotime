@@ -1,7 +1,7 @@
 name: Publicar regras e funções
 # Finalização: publica no projeto timeoperacao-eb6d2, sem Cloud Shell, com o segredo FIREBASE_CONTA.
 # - Regras do banco: sozinhas a cada mudança de firebase/database.rules.json no main, ou à mão.
-# - Funções do servidor (avisos no celular, vigias, relatório semanal, Atualizar agora): à mão, opção "funcoes" ou "tudo".
+# - Funções do servidor (avisos no celular, vigias, relatório semanal, Atualizar agora, IA Gemini): à mão, opção "funcoes" ou "tudo".
 on:
   push:
     branches: [main]
@@ -11,7 +11,7 @@ on:
       o_que:
         description: 'O que publicar'
         type: choice
-        options: [regras, funcoes, tudo]
+        options: [regras, funcoes, ia, tudo]
         default: regras
 permissions:
   contents: read
@@ -19,7 +19,7 @@ concurrency:
   group: publicar-firebase
 jobs:
   regras:
-    if: github.event_name == 'push' || inputs.o_que != 'funcoes'
+    if: github.event_name == 'push' || inputs.o_que == 'regras' || inputs.o_que == 'tudo'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -44,4 +44,7 @@ jobs:
       - uses: google-github-actions/auth@v2
         with: { credentials_json: '${{ secrets.FIREBASE_CONTA }}' }
       - uses: google-github-actions/setup-gcloud@v2
-      - run: bash functions/publicar-acoes.sh
+      - run: bash functions/publicar-acoes.sh "${{ inputs.o_que == 'ia' && 'ia' || '' }}"
+        env:
+          GEMINI_CHAVE: ${{ secrets.GEMINI_CHAVE }}
+          GEMINI_MODELO: ${{ vars.GEMINI_MODELO }}

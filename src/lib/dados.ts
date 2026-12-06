@@ -595,3 +595,14 @@ export function escutarMeusPedidos(uid: string, f: (l: (PedidoExterno & { dest: 
   }, () => f([]))
   return () => { fimLista(); fins.forEach((x) => x()) }
 }
+
+/** IA do app (Gemini, functions/ia.js): o servidor monta o texto com os dados do banco e confere o limite do cliente. */
+const URL_IA = 'https://us-central1-timeoperacao-eb6d2.cloudfunctions.net/ia'
+export async function pedirIA(tipo: 'auditoria', item: string): Promise<string> {
+  const token = await auth.currentUser?.getIdToken()
+  if (!token) throw new Error('Entre de novo no app.')
+  const r = await fetch(URL_IA, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ tipo, inst: INST, org: ORG, item }) })
+  const j = (await r.json().catch(() => ({}))) as { texto?: string; erro?: string }
+  if (!r.ok || !j.texto) throw new Error(j.erro || 'A IA não respondeu agora. Tente de novo em instantes.')
+  return j.texto
+}
