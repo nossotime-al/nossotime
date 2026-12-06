@@ -25,6 +25,7 @@ import { CriarTela } from './telas/CriarTela'
 import { ArquivoTelas } from './telas/ArquivoTelas'
 import { BloqueioTela } from './telas/BloqueioTela'
 import { Arrastavel } from './telas/Arrastavel'
+import { ItemFora } from './telas/ItemFora'
 import { ItemTela } from './telas/ItemTela'
 import { Reunioes, ReuniaoTela } from './telas/Reunioes'
 import { Chat } from './telas/Chat'
@@ -197,6 +198,8 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   else if (rota === 'historico') tela = <HistoricoTrimestre eu={eu} periodo={arg || new Date().toISOString().slice(0, 7)} />
   else if (rota === 'novo') tela = <NovoItem eu={eu} membros={membrosAtivos} online={online} ir={ir} secretarias={secs} />
   else if (rota === 'item' && largo && lateral === 'B') tela = <div className="dividido"><Caixa itens={itens} filtro="abertos" ir={ir} veTudo={veTudo} notificacoes={notificacoes} /><div className="dividido-det"><ItemTela key={arg} item={itens.find((i) => i.id === arg)} eu={eu} membros={membros} online={online} veTudo={veTudo} adm={adm} ir={ir} /></div></div>
+  // B2-13: comando que o topo mandou direto para outra secretaria (#fora/{org}/{id})
+  else if (rota === 'fora' && arg) tela = <ItemFora key={hash} eu={eu} org={arg} id={hash.slice(1).split('/')[2] ?? ''} nomeOrg={secs.find((s) => s.org === arg)?.nome ?? 'Secretaria'} ir={ir} />
   else if (rota === 'item') tela = <ItemTela key={arg} item={itens.find((i) => i.id === arg)} eu={eu} membros={membros} online={online} veTudo={veTudo} adm={adm} ir={ir} />
   else if (rota === 'reunioes') tela = <Reunioes eu={eu} reunioes={reunioes} membros={membrosAtivos} online={online} ir={ir} />
   else if (rota === 'reuniao') tela = <ReuniaoTela key={arg} r={reunioes.find((r) => r.id === arg)} eu={eu} membros={membrosAtivos} online={online} adm={adm} ir={ir} />

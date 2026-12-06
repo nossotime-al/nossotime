@@ -1,5 +1,5 @@
 import {
-  get, increment, onChildAdded, onDisconnect, onValue, push, ref, remove, serverTimestamp, set, update, type Unsubscribe,
+  equalTo, get, increment, orderByChild, query, onChildAdded, onDisconnect, onValue, push, ref, remove, serverTimestamp, set, update, type Unsubscribe,
 } from 'firebase/database'
 import { getDownloadURL, ref as sref, uploadBytes } from 'firebase/storage'
 import { auth, caminho, db, INST, limpo, no, ORG, storage } from './firebase'
@@ -57,9 +57,14 @@ export async function enviarArquivo(pasta: string, arquivo: File): Promise<Anexo
 export const enviarVarios = (pasta: string, arqs: File[]) => Promise.all(arqs.map((a) => enviarArquivo(pasta, a)))
 
 /* ---------------------------------------------------------------- Comando / Chamado */
+const noDe = (org: string | undefined, ...p: (string | number)[]) => (org && org !== ORG ? ref(db, ['instituicoes', INST, 'orgaos', org, ...p].join('/')) : no(...p))
+const caminhoDe = (org: string | undefined, ...p: (string | number)[]) => (org && org !== ORG ? ['instituicoes', INST, 'orgaos', org, ...p].join('/') : caminho(...p))
+
 type NovoItem = Pick<Item, 'tipo' | 'nivel' | 'formato' | 'titulo' | 'descricao' | 'prazo' | 'local' | 'medida'> & { responsaveis?: string[] }
-export async function criarItem(eu: Membro, dados: NovoItem, destinos: Membro[], anexos: File[]): Promise<string> {
-  const id = push(no('itens')).key!
+/** org: B2-13, comando do topo criado direto na secretaria de quem recebe (sem org = o órgão em uso). */
+export async function criarItem(eu: Membro, dados: NovoItem, destinos: Membro[], anexos: File[], org?: string): Promise<string> {
+  const fora = Boolean(org && org !== ORG)
+  const id = push(noDe(org, 'itens')).key!
   const agora = Date.now()
   const participantes: Item['participantes'] = {}
   for (const m of destinos) participantes[m.id] = { nome: m.nome, papel: 'destino', adicionado_por: eu.id, em: agora }
@@ -75,8 +80,11 @@ export async function criarItem(eu: Membro, dados: NovoItem, destinos: Membro[],
     status: 'aberto', participantes, responsaveis, responsavel: resps[0]?.id, responsavel_nome: resps.map((m) => m.nome).join(', ') || undefined,
     progresso: dados.formato === 'simples' || dados.medida === 'entrega' ? undefined : 0, registros,
   }
-  const mud: Record<string, unknown> = { [caminho('itens', id)]: limpo(item), [caminho('caixa', eu.id, id)]: agora }
-  for (const m of destinos) mud[caminho('caixa', m.id, id)] = agora
+  const mud: Record<string, unknown> = { [caminhoDe(org, 'itens', id)]: limpo(item) }
+  if (!fora) mud[caminho('caixa', eu.id, id)] = agora
+  for (const m of destinos) mud[caminhoDe(org, 'caixa', m.id, id)] = agora
+  // comando direto em outra secretaria: fica anotado para o "Meus comandos" de quem mandou
+  if (fora) mud[['instituicoes', INST, 'comandos_enviados', eu.id, id].join('/')] = { org, titulo: dados.titulo, em: agora }
   await update(ref(db), mud)
   // aviso "Visualizei" (Bloco 4): cada pessoa marcada recebe um registro que pede o visto. Falha aqui não desfaz o item.
   if (destinos.length) {
@@ -86,13 +94,13 @@ export async function criarItem(eu: Membro, dados: NovoItem, destinos: Membro[],
       await update(ref(db), av)
     } catch { /* o aviso não chega, mas o item já foi criado */ }
   }
-  for (const m of destinos) void avisar(m.id, dados.nivel === 'urgente' ? `URGENTE: ${dados.titulo}` : `${dados.tipo === 'comando' ? 'Novo Comando' : 'Nova Tarefa'}: ${dados.titulo}`, eu.nome, id, dados.nivel === 'urgente')
+  for (const m of destinos) void avisar(m.id, dados.nivel === 'urgente' ? `URGENTE: ${dados.titulo}` : `${dados.tipo === 'comando' ? 'Novo Comando' : 'Nova Tarefa'}: ${dados.titulo}`, eu.nome, id, dados.nivel === 'urgente', undefined, org)
   return id
 }
 
-export async function registrar(item: Item, eu: Membro, r: Omit<Registro, 'uid' | 'nome' | 'em'>, extra: Record<string, unknown> = {}) {
-  const k = push(no('itens', item.id, 'registros')).key!
-  await update(no('itens', item.id), limpo({ [`registros/${k}`]: { ...r, uid: eu.id, nome: eu.nome, em: Date.now() }, atualizado_em: Date.now(), ...extra }))
+export async function registrar(item: Item, eu: Membro, r: Omit<Registro, 'uid' | 'nome' | 'em'>, extra: Record<string, unknown> = {}, org?: string) {
+  const k = push(noDe(org, 'itens', item.id, 'registros')).key!
+  await update(noDe(org, 'itens', item.id), limpo({ [`registros/${k}`]: { ...r, uid: eu.id, nome: eu.nome, em: Date.now() }, atualizado_em: Date.now(), ...extra }))
   return k
 }
 
@@ -194,10 +202,10 @@ export async function concluirParte(item: Item, eu: Membro, texto: string, fotos
   })
 }
 /** Radar do secretário: cobrança escrita de follow-up em item atrasado. */
-export async function cobrar(item: Item, eu: Membro, texto: string) {
+export async function cobrar(item: Item, eu: Membro, texto: string, org?: string) {
   if (!texto.trim()) throw new Error('Escreva a cobrança.')
-  await registrar(item, eu, { tipo: 'cobranca', texto: texto.trim() }, { ultima_cobranca: Date.now() })
-  for (const id of Object.keys(item.participantes ?? {})) if (id !== eu.id) void avisar(id, `Cobrança: ${item.titulo}`, `${eu.nome}: ${texto.trim()}`, item.id, true)
+  await registrar(item, eu, { tipo: 'cobranca', texto: texto.trim() }, { ultima_cobranca: Date.now() }, org)
+  for (const id of Object.keys(item.participantes ?? {})) if (id !== eu.id) void avisar(id, `Cobrança: ${item.titulo}`, `${eu.nome}: ${texto.trim()}`, item.id, true, undefined, org)
 }
 /* Cancelar, Editar e Repassar (Diretriz V15): só antes da conclusão, sempre com autor, data e motivo no histórico. */
 const interessados = (item: Item, eu: Membro) =>
@@ -315,8 +323,6 @@ export async function excluirReuniao(id: string) {
  * O chat fica no órgão de quem conversa. Conversa do Prefeito (Gabinete do Prefeito) com um Secretário
  * fica no órgão do Secretário: o Prefeito lê e grava lá (as regras liberam para o Gabinete da instituição).
  */
-const noDe = (org: string | undefined, ...p: (string | number)[]) => (org && org !== ORG ? ref(db, ['instituicoes', INST, 'orgaos', org, ...p].join('/')) : no(...p))
-const caminhoDe = (org: string | undefined, ...p: (string | number)[]) => (org && org !== ORG ? ['instituicoes', INST, 'orgaos', org, ...p].join('/') : caminho(...p))
 export type Conversa = { par: string; outro: string; nome: string; ultimo: string; em: number; lida: boolean; org?: string }
 export const escutarConversas = (uid: string, f: (c: Conversa[]) => void, org?: string) =>
   onValue(noDe(org, 'conversas', uid), (s) => f(Object.entries((s.val() ?? {}) as Record<string, Omit<Conversa, 'par'>>).map(([k, v]) => ({ ...v, par: k, org })).sort((a, b) => b.em - a.em)), () => f([]))
@@ -350,8 +356,8 @@ export const marcarLida = (uid: string, p: string, org?: string) => set(noDe(org
 
 /* ---------------------------------------------------------------- avisos entre pessoas */
 export type Aviso = { id: string; titulo: string; texto: string; item?: string; reuniao?: string; urgente?: boolean; em: number }
-export function avisar(uid: string, titulo: string, texto: string, item?: string, urgente?: boolean, reuniao?: string) {
-  return push(no('avisos', uid), limpo({ titulo, texto, item, reuniao, urgente: urgente || undefined, em: Date.now() })).catch(() => undefined)
+export function avisar(uid: string, titulo: string, texto: string, item?: string, urgente?: boolean, reuniao?: string, org?: string) {
+  return push(noDe(org, 'avisos', uid), limpo({ titulo, texto, item, reuniao, urgente: urgente || undefined, em: Date.now() })).catch(() => undefined)
 }
 export function escutarAvisos(uid: string, f: (a: Aviso) => void): Unsubscribe {
   const inicio = Date.now() - 5000
@@ -421,6 +427,19 @@ export const marcarGabinete = (uid: string, sim: boolean) => set(ref(db, `instit
 /** Itens de outra secretaria (só leitura; as regras liberam para o Gabinete e para o Secretário dela). */
 export const escutarItensDe = (org: string, f: (l: Item[] | null) => void) =>
   onValue(ref(db, `instituicoes/${INST}/orgaos/${org}/itens`), (s) => f(comId<Item>(s.val())), () => f(null))
+
+/** B2-13: comandos que eu (topo) mandei direto para outras secretarias, ao vivo, com a secretaria de cada um. */
+export function escutarComandosFora(uid: string, secs: { org: string; nome: string }[], f: (l: (Item & { org: string; org_nome: string })[]) => void): Unsubscribe {
+  const por: Record<string, (Item & { org: string; org_nome: string })[]> = {}
+  const emite = () => f(Object.values(por).flat())
+  // só os meus (índice "criador" nas regras): não baixa a secretaria inteira
+  const fins = secs.filter((s) => s.org !== ORG).map((s) => onValue(query(ref(db, `instituicoes/${INST}/orgaos/${s.org}/itens`), orderByChild('criador'), equalTo(uid)), (v) => {
+    por[s.org] = comId<Item>(v.val()).filter((i) => i.criador === uid).map((i) => ({ ...i, org: s.org, org_nome: s.nome })); emite()
+  }, () => { por[s.org] = []; emite() }))
+  return () => fins.forEach((x) => x())
+}
+export const escutarItemFora = (org: string, id: string, f: (i: Item | null) => void) =>
+  onValue(ref(db, `instituicoes/${INST}/orgaos/${org}/itens/${id}`), (s) => f(s.exists() ? { ...(s.val() as Item), id } : null), () => f(null))
 
 /* ---------------------------------------------------------------- Modo Prefeitura: chamado para outra secretaria */
 export type PedidoExterno = {

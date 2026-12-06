@@ -79,6 +79,8 @@ const nossoTime = {
         },
       },
     },
+    // B2-13: comandos que o topo mandou direto para outras secretarias (para o "Meus comandos" de quem mandou)
+    comandos_enviados: { $uid: { '.read': `auth.uid === $uid`, $id: { '.write': e(`auth.uid === $uid`, doGabinete) } } },
     gabinete: { '.read': dono, $uid: { '.read': ou(`auth.uid === $uid`, dono), '.write': ou(dono, e(`auth.uid === $uid`, doGabinete, 'newData.val() === true')), '.validate': 'newData.isBoolean()' } },
     orgaos: {
       $org: {
@@ -128,12 +130,16 @@ const nossoTime = {
         },
         itens: {
           '.read': ou(veTudo, gabInst, dono),
-          '.indexOn': ['criado_em'],
+          '.indexOn': ['criado_em', 'criador'],
           $id: {
             '.read': e(ativo, ou(`data.child('criador').val() === auth.uid`, `data.child('participantes').child(auth.uid).exists()`)),
             '.write': ou(
               // criar: núcleo cria Comando; setor cria Chamado
               e(ativo, '!data.exists()', `newData.child('criador').val() === auth.uid`, ou(nucleo, `newData.child('tipo').val() === 'chamado'`)),
+              // B2-13 (dono, 06/12): Prefeito/Governador, Vices e Gabinete deles criam o comando direto na secretaria de quem recebe
+              e(doGabinete, '!data.exists()', `newData.child('criador').val() === auth.uid`, `newData.child('tipo').val() === 'comando'`),
+              // e mexem no comando que mandaram (cobrar, comentar, cancelar)
+              e(doGabinete, 'data.exists()', 'newData.exists()', `data.child('criador').val() === auth.uid`),
               // restaurar da lixeira (ADM)
               e(adm, '!data.exists()', `${B}.child('lixeira').child('item_' + $id).exists()`),
               // mexer: criador, quem está no item, o secretário, o dono e o ADM
@@ -169,6 +175,8 @@ const nossoTime = {
               '.write': ou(
                 e(ativo, `auth.uid === $uid`),
                 e(adm, `${B}.child('lixeira').child('item_' + $id).exists()`),
+                // B2-13: comando direto do topo entra na caixa de quem foi marcado
+                e(doGabinete, `${itemNovo}.child('criador').val() === auth.uid`, `${itemNovo}.child('participantes').child($uid).exists()`),
                 e(ativo,
                   ou(nucleo, `${B}.child('membros').child($uid).child('tipo').val() === 'setor'`),
                   `${itemNovo}.child('participantes').child($uid).exists()`,
@@ -296,7 +304,7 @@ const nossoTime = {
           $uid: {
             '.read': `auth.uid === $uid`,
             '.write': `auth.uid === $uid`,
-            $k: { '.write': ou(`auth.uid === $uid`, e(ativo, '!data.exists()')) },
+            $k: { '.write': ou(`auth.uid === $uid`, e(ativo, '!data.exists()'), e(doGabinete, '!data.exists()')) },
           },
         },
       },

@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { escutarComandosFora, escutarSecretarias } from '../lib/dados'
 import { CIENCIA_DESDE, chefeMeMandou, cienciaDoItem, contagem } from '../lib/ciencia'
 import './ciencia.css'
-import { andamento, atrasado, etiquetaFormato, fechado, type Item, type Membro } from '../lib/modelo'
+import { andamento, atrasado, ehTopo, etiquetaFormato, fechado, type Item, type Membro } from '../lib/modelo'
 
 /*
  * B2-05 · Modelo A (dono, 06/12): cartão "Chefe me mandou" no painel de quem recebe.
@@ -50,7 +51,16 @@ function paraQuem(i: Item) {
 export function MeusComandos({ eu, itens, ir }: { eu: Membro; itens: Item[]; ir: (h: string) => void }) {
   const [todos, setTodos] = useState(false)
   const agora = Date.now()
-  const lista = itens.filter((i) => i.criador === eu.id && !fechado(i))
+  // B2-13: o topo também vê os comandos que mandou direto para as secretarias
+  const topo = ehTopo(eu)
+  const [fora, setFora] = useState<(Item & { org?: string; org_nome?: string })[]>([])
+  useEffect(() => {
+    if (!topo) return
+    let fim = () => {}
+    const fimSecs = escutarSecretarias((secs) => { fim(); fim = escutarComandosFora(eu.id, secs, setFora) })
+    return () => { fimSecs(); fim() }
+  }, [topo, eu.id])
+  const lista: (Item & { org?: string; org_nome?: string })[] = [...itens, ...fora].filter((i) => i.criador === eu.id && !fechado(i))
     .sort((a, b) => Number(atrasado(b, agora)) - Number(atrasado(a, agora)) || PESO[b.nivel] - PESO[a.nivel] || a.prazo - b.prazo)
   const atrasados = lista.filter((i) => atrasado(i, agora)).length
   const ver = todos ? lista : lista.slice(0, 5)
@@ -65,10 +75,10 @@ export function MeusComandos({ eu, itens, ir }: { eu: Membro; itens: Item[]; ir:
       {ver.map((i) => {
         const c = cienciaDoItem(i), atr = atrasado(i, agora)
         return (
-          <button key={i.id} className={'cm-it ' + CL[i.nivel]} onClick={() => ir('#item/' + i.id)}>
+          <button key={(i.org ?? '') + i.id} className={'cm-it ' + CL[i.nivel]} onClick={() => ir(i.org ? `#fora/${i.org}/${i.id}` : '#item/' + i.id)}>
             <span className="cm-tags"><span className={'ci-tag ' + CL[i.nivel]}>{ROT[i.nivel]}</span>{atr && <span className="ci-tag atr">ATRASADO</span>}{i.formato !== 'simples' && <span className="ci-tag fmt">{etiquetaFormato(i)}</span>}</span>
             <b>{i.titulo}</b>
-            <small>Para {paraQuem(i)} · prazo {dia(i.prazo)} · {situacao(i)}</small>
+            <small>Para {paraQuem(i)}{i.org_nome ? ` (${i.org_nome})` : ''} · prazo {dia(i.prazo)} · {situacao(i)}</small>
             {c.total > 0 && i.criado_em >= CIENCIA_DESDE && <small>Ciência: <em className={c.faltam.length ? 'cm-sem' : 'cm-ok'}>{c.deram.length} de {c.total}</em>{c.faltam.length > 0 && c.faltam.length <= 2 ? ` · falta ${c.faltam.map((n) => n.split(' ')[0]).join(' e ')}` : ''}</small>}
           </button>
         )

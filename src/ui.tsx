@@ -76,13 +76,13 @@ export function EscolherArquivos({ arquivos, mudar, rotulo = 'Anexar foto ou PDF
  * elas aparecem direto como etiquetas para tocar.
  */
 const semAcento = (t: string) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
-const cargo = (m: Membro) => (m.tipo === 'setor' ? m.setor_nome || 'Servidor(a)' : nomeTipo(m.tipo))
+const cargo = (m: Membro & { org_nome?: string }) => `${m.tipo === 'setor' ? m.setor_nome || 'Servidor(a)' : nomeTipo(m.tipo)}${m.org_nome ? ` · ${m.org_nome}` : ''}`
 export function EscolherPessoas({ membros, escolhidos, mudar, online }: { membros: Membro[]; escolhidos: string[]; mudar: (ids: string[]) => void; online?: Set<string> }) {
   const [busca, setBusca] = useState('')
   const b = semAcento(busca.trim().replace(/^@/, ''))
   const poucos = membros.length <= 6
   const alterna = (id: string) => mudar(escolhidos.includes(id) ? escolhidos.filter((x) => x !== id) : [...escolhidos, id])
-  const achados = b.length < 2 ? [] : membros.filter((m) => !escolhidos.includes(m.id) && [m.nome, m.usuario ?? ''].some((t) => semAcento(t).split(/\s+/).some((p) => p.startsWith(b)) || semAcento(t).includes(b))).slice(0, 8)
+  const achados = b.length < 2 ? [] : membros.filter((m) => !escolhidos.includes(m.id) && [m.nome, m.usuario ?? '', (m as Membro & { org_nome?: string }).org_nome ?? ''].some((t) => semAcento(t).split(/\s+/).some((p) => p.startsWith(b)) || semAcento(t).includes(b))).slice(0, 8)
   const setores = b.length < 2 ? [] : [...new Set(membros.filter((m) => m.tipo === 'setor' && semAcento(m.setor_nome ?? '').includes(b)).map((m) => m.setor_nome ?? ''))].slice(0, 3)
   const escolher = (ids: string[]) => { mudar([...new Set([...escolhidos, ...ids])]); setBusca('') }
   const sel = escolhidos.map((id) => membros.find((m) => m.id === id)).filter(Boolean) as Membro[]

@@ -1,14 +1,14 @@
-import { useState } from 'react'
-import { criarItem, enviarParaSecretaria } from '../lib/dados'
+import { useEffect, useState } from 'react'
+import { criarItem, enviarParaSecretaria, escutarPessoasDe, type SecretarioInst } from '../lib/dados'
 import { ORG } from '../lib/firebase'
-import { assinatura, doCampo, ehNucleo, NIVEIS, paraCampo, podeMarcar, type Formato, type Membro, type Nivel } from '../lib/modelo'
+import { assinatura, doCampo, ehNucleo, ehTopo, NIVEIS, paraCampo, podeMarcar, type Formato, type Membro, type Nivel } from '../lib/modelo'
 import { EscolherArquivos, EscolherPessoas, Titulo, useAcao } from '../ui'
 import { NovoAberto } from './Abertos'
 
 /** Núcleo (Secretário, Gabinete, Assessoria) envia Comando para todos. Setor envia Chamado só para setores. */
 export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Membro; membros: Membro[]; online: Set<string>; ir: (h: string) => void; secretarias?: { org: string; nome: string }[] }) {
   const nucleo = ehNucleo(eu.tipo)
-  const tipo = nucleo ? 'comando' : 'chamado'
+  const tipo: 'comando' | 'chamado' = nucleo ? 'comando' : 'chamado'
   const nomeTipo = nucleo ? 'Comando' : 'Tarefa'
   const [formato, setFormato] = useState<Formato>('simples')
   // Comando aberto: só o Núcleo; sem responsável, vai para as Demandas de quem criou
@@ -32,7 +32,16 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
   const outraSec = sec !== ORG
   const minhaSec = secretarias.find((s) => s.org === ORG)?.nome ?? 'Minha secretaria'
   const { ocupado, executar, Mensagens } = useAcao()
-  const possiveis = membros.filter((m) => m.ativo && m.id !== eu.id && (nucleo || m.tipo === 'setor') && podeMarcar(eu, m))
+  // B2-13 (dono, 06/12: comando direto): Prefeito/Governador, Vices e Gabinete deles marcam qualquer pessoa de qualquer
+  // secretaria; o comando é criado direto na secretaria de quem recebe (não é pedido, não dá para recusar)
+  const topo = ehTopo(eu)
+  const [fora, setFora] = useState<SecretarioInst[]>([])
+  const chaveSecs = secretarias.map((s) => s.org).join()
+  useEffect(() => (topo ? escutarPessoasDe(secretarias.filter((s) => s.org !== ORG), (l) => setFora(l)) : undefined), [topo, chaveSecs])
+  const possiveis: (Membro & { org?: string; org_nome?: string })[] = [
+    ...membros.filter((m) => m.ativo && m.id !== eu.id && (nucleo || m.tipo === 'setor') && podeMarcar(eu, m)),
+    ...(topo ? fora.filter((m) => m.id !== eu.id && podeMarcar(eu, m)) : []),
+  ]
   const escolhidos = possiveis.filter((m) => destinos.includes(m.id))
   const opcoesResp = [eu, ...escolhidos]
 
@@ -69,14 +78,20 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
           const p = doCampo(prazo); if (!p) throw new Error('Defina o prazo.')
           const resps = semResp ? [] : responsaveis.filter((id) => opcoesResp.some((m) => m.id === id))
           if (formato !== 'simples' && !semResp && !resps.length) throw new Error('Escolha os responsáveis ou marque "Sem responsável".')
-          const id = await criarItem(eu, {
+          const dados = {
             tipo, nivel, formato, titulo: titulo.trim(), descricao: descricao.trim() || undefined, prazo: p, local: local.trim() || undefined,
             ...(formato !== 'simples' ? { medida, responsaveis: resps } : {}),
-          }, escolhidos, arquivos)
+          }
+          // um comando em cada secretaria de quem foi marcado (o meu órgão fica sem org)
+          const porOrg = new Map<string, typeof escolhidos>()
+          for (const m of escolhidos) { const o = m.org && m.org !== ORG ? m.org : ''; porOrg.set(o, [...(porOrg.get(o) ?? []), m]) }
+          let id = ''
+          for (const [o, grupo] of porOrg) { const novo = await criarItem(eu, dados, grupo, arquivos, o || undefined); if (!o) id = novo }
+          if (!id) { ir('#painel'); return }
           ir('#item/' + id)
         })
       }}>
-        {secretarias.length > 1 && (
+        {secretarias.length > 1 && !topo && (
           <label className="campo">Qual secretaria vai resolver?
             <select value={sec} onChange={(e) => { setSec(e.target.value); setFormato('simples') }}>
               {secretarias.map((s) => <option key={s.org} value={s.org}>{s.org === ORG ? `${s.nome} (minha)` : s.nome}</option>)}
