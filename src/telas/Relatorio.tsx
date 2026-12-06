@@ -4,7 +4,7 @@ import { get } from 'firebase/database'
 import logoNT from '../assets/nosso-time.svg'
 import { auth, no, noInst } from '../lib/firebase'
 import { marcaGuardada } from '../lib/marcaApp'
-import { atrasado, fechado, quando, type Item, type Reuniao } from '../lib/modelo'
+import { atrasado, fechado, quando, type Diligencia, type Item, type Reuniao } from '../lib/modelo'
 import { Icone } from '../icones'
 
 /*
@@ -67,6 +67,25 @@ export function retratoDaTela(el: HTMLElement | null, titulo: string, sub?: stri
   return { titulo, sub, numeros: [], secoes: [], html: c.innerHTML, texto: texto.filter((t, i) => t !== texto[i - 1]) }
 }
 /** Botão Relatório para uma tela de dados: gera o retrato da parte da tela (alvo). */
+/**
+ * B2-27: relatório de auditoria (só o chefe gera). Entrega por entrega: quem disse quanto, texto e anexos. A IA (Gemini)
+ * dá uma avaliação inicial como auxílio, nunca a palavra final; ela liga na finalização (chave da IA).
+ */
+export function relatorioAuditoria(i: Item, d: Diligencia): DadosRelatorio {
+  const regs = Object.values(i.registros ?? {}).filter((r) => r.tipo === 'progresso' || r.tipo === 'parte_pct' || r.tipo === 'fechamento').sort((a, b) => a.em - b.em)
+  const maior = Math.max(0, ...Object.values(d.partes).map((x) => x.pct))
+  return {
+    titulo: 'Relatório de auditoria', sub: `${i.titulo} · diligência aberta em ${quando(d.em)}`,
+    numeros: [{ rotulo: '% do responsável', valor: `${d.pct_responsavel}%`, cor: '#ff5a5a' }, { rotulo: 'Maior % declarado', valor: `${maior}%` }, { rotulo: 'Registros', valor: regs.length }],
+    secoes: [
+      { titulo: 'Partes declaradas x decisão do responsável', colunas: ['Pessoa', 'Declarou', 'Responsável marcou', 'Diferença'],
+        linhas: Object.values(d.partes).map((x) => [x.nome, `${x.pct}%`, `${d.pct_responsavel}%`, `${x.pct - d.pct_responsavel} pontos`]) },
+      { titulo: 'Entrega por entrega', colunas: ['Data', 'Quem', 'O quê', '%', 'Texto', 'Anexos'],
+        linhas: regs.map((r) => [quando(r.em), r.nome, r.tipo === 'parte_pct' ? 'Parte informada' : r.tipo === 'fechamento' ? 'Fechamento' : 'Projeto (responsável)', r.pct != null ? `${r.pct}%` : '-', r.texto ?? '-', r.anexos?.length ?? 0]), vazio: 'Sem registros.' },
+    ],
+    texto: ['Avaliação inicial da IA: entra quando a IA (Gemini) for configurada, na finalização. Ela será só um auxílio para a decisão do chefe, não a palavra final.'],
+  }
+}
 export function BotaoRelatorioTela({ alvo, titulo, sub, rotulo, classe }: { alvo: () => HTMLElement | null; titulo: string; sub?: string; rotulo?: ReactNode; classe?: string }) {
   return <BotaoRelatorio semPeriodo rotulo={rotulo ?? <><Icone n="documento" t={15} /> Relatório</>} classe={classe} gerar={() => retratoDaTela(alvo(), titulo, sub)} />
 }

@@ -7,6 +7,7 @@ import { InspecaoResumo } from './InspecaoResumo'
 import { PedidosExternos } from './PedidosExternos'
 import { TimeOperacao } from './TimeOperacao'
 import { RankingDiretorias } from './RankingDiretorias'
+import { Diligencias } from './Diligencias'
 import { AddCartao, AddComplementos, AgoraEAgenda, BlocoSolto, destaquesDoTopo, estiloDoModelo, MeusBlocos, PosItem, PARTES_TOPO, TopoPainel, useBlocosVisiveis, type ParteTopo } from './PainelEstilo'
 import { onValue, set } from 'firebase/database'
 import { no } from '../lib/firebase'
@@ -340,6 +341,8 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
     ...(acessosTela.length ? [{ id: 'telas-chefe', titulo: 'Telas que você acompanha', col: 'meio' as const, primeiro: true, no: <BotoesTelasChefe acessos={acessosTela} ir={ir} /> }] : []),
     // B2-06: comandos que eu enviei para o time (quem manda: chefes, secretários e gabinetes)
     ...(['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario', 'gabinete'].includes(eu.tipo) ? [{ id: 'meus-comandos', titulo: 'Meus comandos', col: 'meio' as const, no: <><MeusComandos eu={eu} itens={itens} ir={ir} /><QuemVeMinhaTela uid={eu.id} /></> }] : []),
+    // B2-27: diligências de auditoria (só o chefe: Secretário(a), topo e dono)
+    ...(veTudo || ['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(eu.tipo) ? [{ id: 'diligencias', titulo: 'Diligências de auditoria', col: 'meio' as const, no: <Diligencias ir={ir} /> }] : []),
     // B2-17 (Modelo C): o gabinete na tela do chefe (Prefeito/Governador, Vice, Secretário)
     ...(['prefeito', 'vice_prefeito', 'secretario'].includes(eu.tipo) && !eu.visita ? [{ id: 'meu-gabinete', titulo: 'Meu gabinete', col: 'meio' as const, no: <MeuGabinete eu={eu} itens={itens} membros={membros} online={online} ir={ir} /> }] : []),
     // B2-05: comandos do chefe acima (Prefeito, Vice, Governador, Secretário); quem está no topo não recebe comando

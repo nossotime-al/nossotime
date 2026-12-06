@@ -3,7 +3,7 @@ import {
 } from 'firebase/database'
 import { getDownloadURL, ref as sref, uploadBytes } from 'firebase/storage'
 import { auth, caminho, db, INST, limpo, no, ORG, storage } from './firebase'
-import { assinatura, chefeDoRadar, rotuloRadar, ehGabinetePrefeito, ehResponsavel, responsaveisDe, temResponsavel, type Anexo, type Cobranca, type Item, type Membro, type Registro, type Reuniao, par } from './modelo'
+import { assinatura, chefeDoRadar, rotuloRadar, ehGabinetePrefeito, ehResponsavel, responsaveisDe, temResponsavel, type Anexo, type Cobranca, type Diligencia, type Item, type Membro, type Registro, type Reuniao, par } from './modelo'
 
 /* ---------------------------------------------------------------- escutas */
 const comId = <T,>(v: unknown): T[] => Object.entries((v ?? {}) as Record<string, object>).map(([id, x]) => ({ ...x, id }) as T)
@@ -60,7 +60,7 @@ export const enviarVarios = (pasta: string, arqs: File[]) => Promise.all(arqs.ma
 const noDe = (org: string | undefined, ...p: (string | number)[]) => (org && org !== ORG ? ref(db, ['instituicoes', INST, 'orgaos', org, ...p].join('/')) : no(...p))
 const caminhoDe = (org: string | undefined, ...p: (string | number)[]) => (org && org !== ORG ? ['instituicoes', INST, 'orgaos', org, ...p].join('/') : caminho(...p))
 
-type NovoItem = Pick<Item, 'tipo' | 'nivel' | 'formato' | 'titulo' | 'descricao' | 'prazo' | 'local' | 'medida'> & { responsaveis?: string[] }
+type NovoItem = Pick<Item, 'tipo' | 'nivel' | 'formato' | 'titulo' | 'descricao' | 'prazo' | 'local' | 'medida' | 'pct_parte'> & { responsaveis?: string[] }
 /** org: B2-13, comando do topo criado direto na secretaria de quem recebe (sem org = o órgão em uso). */
 export async function criarItem(eu: Membro, dados: NovoItem, destinos: Membro[], anexos: File[], org?: string): Promise<string> {
   const fora = Boolean(org && org !== ORG)
@@ -194,6 +194,44 @@ export async function registrarEntrega(item: Item, eu: Membro, texto: string, fo
   await registrar(item, eu, { tipo: 'entrega', texto: texto.trim(), anexos }, { status: item.status === 'aberto' ? 'andamento' : item.status })
   for (const id of [item.criador, ...Object.keys(item.monitores ?? {})]) if (id !== eu.id) void avisar(id, `Entrega: ${item.titulo}`, `${eu.nome}: ${texto.trim()}`, item.id)
 }
+/** B2-27: participante informa o % da parte dele (texto obrigatório, anexo opcional). Não muda o % do projeto. */
+export async function informarMinhaParte(item: Item, eu: Membro, pct: number, texto: string, fotos: File[]) {
+  if (!texto.trim()) throw new Error('Escreva o que foi feito na sua parte.')
+  const anexos = fotos.length ? await enviarVarios(`itens/${item.id}`, fotos) : undefined
+  await registrar(item, eu, { tipo: 'parte_pct', pct, texto: texto.trim(), anexos }, {
+    [`participantes/${eu.id}/parte_pct`]: pct, status: item.status === 'aberto' ? 'andamento' : item.status,
+  })
+  for (const id of Object.keys(responsaveisDe(item))) if (id !== eu.id) void avisar(id, `${eu.nome} informou ${pct}% da parte: ${item.titulo}`, eu.nome, item.id)
+}
+/**
+ * B2-27: o responsável decide o % do projeto (vale o que ele disser). Se ficar abaixo do que algum participante declarou,
+ * os participantes recebem aviso urgente de que a demanda ainda não foi entregue, e o item entra em diligência de
+ * auditoria, que só o chefe vê (nem o responsável nem os outros sabem dela).
+ */
+export async function definirPctProjeto(item: Item, eu: Membro, pct: number, texto: string, fotos: File[]) {
+  if (!texto.trim()) throw new Error('Escreva o que foi entregue até aqui.')
+  const anexos = fotos.length ? await enviarVarios(`itens/${item.id}`, fotos) : undefined
+  await registrar(item, eu, { tipo: 'progresso', pct, texto: texto.trim(), anexos }, { progresso: pct, status: item.status === 'aberto' ? 'andamento' : item.status })
+  const discordam = Object.entries(item.participantes ?? {}).filter(([id, p]) => id !== eu.id && /^[\w-]{1,128}$/.test(id) && (p.parte_pct ?? -1) > pct)
+  const chefes = [...new Set([item.criador, ...Object.keys(item.radar ?? {})])].filter((id) => id !== eu.id)
+  if (!discordam.length) {
+    for (const id of [item.criador, ...Object.keys(item.monitores ?? {})]) if (id !== eu.id) void avisar(id, `${item.titulo}: ${pct}%`, `${eu.nome}: ${texto.trim()}`, item.id)
+    return
+  }
+  for (const [id] of discordam) void avisar(id, `URGENTE: a demanda ainda não foi entregue: ${item.titulo}`, eu.nome, item.id, true)
+  const partes = Object.fromEntries(discordam.map(([id, p]) => [id, { nome: p.nome, pct: p.parte_pct ?? 0 }]))
+  const d: Diligencia = { titulo: item.titulo, criador: item.criador, responsavel: eu.id, responsavel_nome: eu.nome, pct_responsavel: pct, partes, em: Date.now(), aberta: true }
+  await set(no('diligencias', item.id), d).catch(() => undefined)
+  for (const id of chefes) void avisar(id, `Diligência de auditoria: ${item.titulo}`, `${eu.nome} marcou ${pct}%; a equipe declarou mais`, item.id, true)
+}
+/** B2-27: só o chefe lê as diligências (lista do painel e do comando). */
+export function escutarDiligencias(f: (l: (Diligencia & { id: string })[]) => void): Unsubscribe {
+  return onValue(no('diligencias'), (s) => f(Object.entries((s.val() ?? {}) as Record<string, Diligencia>).map(([id, x]) => ({ ...x, id })).filter((x) => x.aberta).sort((a, b) => b.em - a.em)), () => f([]))
+}
+export function escutarDiligencia(id: string, f: (d: Diligencia | null) => void): Unsubscribe {
+  return onValue(no('diligencias', id), (s) => f((s.val() as Diligencia | null) ?? null), () => f(null))
+}
+export const encerrarDiligencia = (id: string, eu: Membro) => update(no('diligencias', id), { aberta: false, encerrada_por: eu.nome, encerrada_em: Date.now() })
 export async function concluirParte(item: Item, eu: Membro, texto: string, fotos: File[]) {
   if (!texto.trim()) throw new Error('Escreva a justificativa da sua parte.')
   const anexos = fotos.length ? await enviarVarios(`itens/${item.id}`, fotos) : undefined

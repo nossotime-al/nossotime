@@ -93,12 +93,12 @@ export const NIVEIS: { n: Nivel; nome: string }[] = [
 export type Formato = 'simples' | 'monitoramento' | 'obra'
 export type Status = 'aberto' | 'andamento' | 'resolvido' | 'rejeitado' | 'cancelado'
 
-export type Participante = { nome: string; papel: 'destino' | 'apoio'; adicionado_por: string; em: number; via?: 'arroba'; aceito?: boolean; concluiu?: boolean; justificativa?: string }
+export type Participante = { nome: string; papel: 'destino' | 'apoio'; adicionado_por: string; em: number; via?: 'arroba'; parte_pct?: number; aceito?: boolean; concluiu?: boolean; justificativa?: string }
 export type Anexo = { url: string; nome: string; tipo: string }
 export type Registro = {
   id?: string; uid: string; nome: string; em: number
   tipo: 'comentario' | 'progresso' | 'validacao' | 'parte' | 'fechamento' | 'rejeicao' | 'cobranca' | 'apoio' | 'reaberto'
-    | 'cancelamento' | 'edicao' | 'repasse' | 'monitorar' | 'inicio' | 'recusa_apoio' | 'entrega'
+    | 'cancelamento' | 'edicao' | 'repasse' | 'monitorar' | 'inicio' | 'recusa_apoio' | 'entrega' | 'parte_pct'
   texto?: string; pct?: number; /** avanço informado (ex.: +10) */ inc?: number; anexos?: Anexo[]; pendente?: boolean; validado_por?: string
 }
 
@@ -125,6 +125,8 @@ export type Item = {
   /** Monitoramento/Obra: 'pct' = com porcentagem (padrão); 'entrega' = sem porcentagem (entregas com descrição e anexo). */
   medida?: 'pct' | 'entrega'
   progresso?: number
+  /** B2-27 (dono, 06/12): % por parte. Cada participante informa a parte dele; quem decide o % do projeto é o responsável. */
+  pct_parte?: boolean
   local?: string
   registros?: Record<string, Registro>
   fechamento?: { uid: string; nome: string; em: number; texto: string; anexos?: Anexo[] }
@@ -150,6 +152,8 @@ export const chefeDoRadar = (m: Pick<Membro, 'tipo' | 'nome'> & { prefeito?: boo
 export const rotuloRadar = (m: Pick<Membro, 'tipo' | 'nome'> & { prefeito?: boolean }) =>
   `${m.prefeito && m.tipo === 'secretario' ? cargoChefe() : nomeTipo(m.tipo)} ${(m.nome || '').trim().split(/\s+/)[0]}`
 export const noRadar = (i: Item) => !['resolvido', 'rejeitado', 'cancelado'].includes(i.status) && Object.keys(i.radar ?? {}).length > 0
+/** B2-27: diligência de auditoria (só o chefe vê): o responsável marcou menos do que os participantes declararam. */
+export type Diligencia = { titulo: string; criador: string; responsavel: string; responsavel_nome: string; pct_responsavel: number; partes: Record<string, { nome: string; pct: number }>; em: number; aberta: boolean; encerrada_por?: string; encerrada_em?: number }
 export const doChefe = (i: Item, uid?: string) => i.tipo === 'comando' || i.formato !== 'simples' || Boolean(uid && i.monitores?.[uid])
 export const fechado = (i: Item) => i.status === 'resolvido' || i.status === 'rejeitado' || i.status === 'cancelado'
 export const atrasado = (i: Item, agora = Date.now()) => !fechado(i) && i.prazo < agora

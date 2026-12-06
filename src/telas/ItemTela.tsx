@@ -2,21 +2,21 @@ import { pedirSenha } from './PedirSenha'
 import { Icone } from '../icones'
 import { useEffect, useState } from 'react'
 import {
-  aceitarApoio, adicionarApoio, iniciarItem, recusarApoio, cancelarItem, cobrar, editarItem, monitorar, repassarItem, comentar, concluirParte, enviarVarios, excluirItem, fecharItem, informarProgresso, reabrirItem, rejeitarItem, validarProgresso, avancar, registrarEntrega,
+  aceitarApoio, adicionarApoio, iniciarItem, recusarApoio, cancelarItem, cobrar, editarItem, monitorar, repassarItem, comentar, concluirParte, definirPctProjeto, encerrarDiligencia, escutarDiligencia, informarMinhaParte, enviarVarios, excluirItem, fecharItem, informarProgresso, reabrirItem, rejeitarItem, validarProgresso, avancar, registrarEntrega,
 } from '../lib/dados'
-import { andamento, assinatura, noRadar, podeMarcar, atrasado, ehNucleo, ehResponsavel, nomesResponsaveis, semPct, temResponsavel, falta, fechado, NIVEIS, rotuloItem, percentual, quando, type Item, type Membro, type Nivel, type Registro } from '../lib/modelo'
+import { andamento, assinatura, noRadar, podeMarcar, atrasado, ehNucleo, ehResponsavel, nomesResponsaveis, semPct, temResponsavel, falta, fechado, NIVEIS, rotuloItem, percentual, quando, type Item, type Membro, type Nivel, type Registro, type Diligencia } from '../lib/modelo'
 import { Anexos, Avatar, Barra, ComArroba, EscolherArquivos, EscolherPessoas, TextoComArroba, marcadosNoTexto, useAcao } from '../ui'
-import { BotaoRelatorio, relatorioItem } from './Relatorio'
+import { BotaoRelatorio, relatorioAuditoria, relatorioItem } from './Relatorio'
 import { CarimboCiencia } from './Ciencia'
 import { StatusCobrancas } from './Cobranca'
 import { darCiencia } from '../lib/ciencia'
 
 const ROTULO: Record<Registro['tipo'], string> = {
   comentario: '💬', progresso: '📈', validacao: '✅ Validou', parte: '☑️ Concluiu a parte', fechamento: '✅ Resolveu', rejeicao: '⛔ Rejeitou',
-  cobranca: '⏰ Cobrança', apoio: '🤝', reaberto: '↩️', cancelamento: '🚫 Cancelou:', edicao: '✏️ Editou:', repasse: '🔁', monitorar: '👁️', inicio: '▶️', recusa_apoio: '🙅 Recusou o apoio:', entrega: '📦 Entrega:',
+  cobranca: '⏰ Cobrança', apoio: '🤝', reaberto: '↩️', cancelamento: '🚫 Cancelou:', edicao: '✏️ Editou:', repasse: '🔁', monitorar: '👁️', inicio: '▶️', recusa_apoio: '🙅 Recusou o apoio:', entrega: '📦 Entrega:', parte_pct: 'Informou a parte:',
 }
 
-type Painel = '' | 'avanco' | 'entrega' | 'recusar' | 'fechar' | 'rejeitar' | 'apoio' | 'progresso' | 'parte' | 'cobrar' | 'cancelar' | 'editar' | 'repassar'
+type Painel = '' | 'minhaparte' | 'pctprojeto' | 'avanco' | 'entrega' | 'recusar' | 'fechar' | 'rejeitar' | 'apoio' | 'progresso' | 'parte' | 'cobrar' | 'cancelar' | 'editar' | 'repassar'
 
 export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?: Item; eu: Membro; membros: Membro[]; online: Set<string>; veTudo: boolean; adm: boolean; ir: (h: string) => void }) {
   const [painel, setPainel] = useState<Painel>('')
@@ -31,6 +31,9 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
   const [ed, setEd] = useState<{ titulo: string; descricao: string; nivel: Nivel; prazo: string }>({ titulo: '', descricao: '', nivel: 'normal', prazo: '' })
   const [de, setDe] = useState('')
   const { ocupado, executar, Mensagens } = useAcao()
+  // B2-27: diligência de auditoria (as regras só deixam o chefe ler; para os outros fica vazio)
+  const [dil, setDil] = useState<Diligencia | null>(null)
+  useEffect(() => (item?.pct_parte && item.responsavel !== eu.id ? escutarDiligencia(item.id, setDil) : undefined), [item?.id, item?.pct_parte, item?.responsavel, eu.id])
   if (!item) return <p className="dica">Carregando… (se não abrir, você não tem acesso a este item)</p>
   const i = item
   const parts = Object.entries(i.participantes ?? {})
@@ -74,6 +77,15 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
       </div>
       <h1 className={i.nivel === 'urgente' && aberto ? 'pisca-texto' : ''}>{i.titulo}</h1>
       <p className="assinatura">{i.criador_assinatura} · {quando(i.criado_em)}</p>
+      {dil?.aberta && (
+        <section className="diligencia">
+          <p><b>Em diligência de auditoria.</b> {dil.responsavel_nome} (responsável) marcou <b>{dil.pct_responsavel}%</b>; {Object.values(dil.partes).map((x) => `${x.nome} declarou ${x.pct}%`).join(', ')}. Só você (chefe) vê isto.</p>
+          <div className="linha-botoes">
+            <BotaoRelatorio semPeriodo rotulo="Relatório de auditoria" gerar={() => relatorioAuditoria(i, dil)} />
+            <button className="quieto" disabled={ocupado} onClick={() => void executar(() => encerrarDiligencia(i.id, eu))}>Encerrar diligência</button>
+          </div>
+        </section>
+      )}
       {noRadar(i) && <p className="radar-faixa grande"><Icone n="olho" t={16} />Esta tarefa está no radar do(a) {Object.values(i.radar ?? {}).join(', ')}</p>}
       {i.descricao && <p className="descricao"><ComArroba texto={i.descricao} /></p>}
       <div className="fatos">
@@ -97,7 +109,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
             return (
               <div key={id} className="pessoa-linha">
                 <Avatar nome={x.nome} on={online.has(id)} />
-                <span>{m ? assinatura(m) : x.nome}<small>{x.papel === 'apoio' ? `apoio${x.aceito ? ' · aceitou (prazo compartilhado)' : x.aceito === false ? ' · recusou: ' + (x.justificativa ?? '') : ' · aguardando aceite'}` : 'destino'}{i.formato !== 'simples' && !i.medida && !i.responsavel ? (x.concluiu ? ' · parte concluída' : ' · parte pendente') : ''}{i.formato === 'simples' && ehResponsavel(i, id) ? ' · RESPONSÁVEL' : ''}{i.formato === 'simples' && temResponsavel(i) && !ehResponsavel(i, id) && x.concluiu ? ' · concluiu a parte' : ''}</small></span>
+                <span>{m ? assinatura(m) : x.nome}<small>{x.papel === 'apoio' ? `apoio${x.aceito ? ' · aceitou (prazo compartilhado)' : x.aceito === false ? ' · recusou: ' + (x.justificativa ?? '') : ' · aguardando aceite'}` : 'destino'}{i.formato !== 'simples' && !i.medida && !i.responsavel ? (x.concluiu ? ' · parte concluída' : ' · parte pendente') : ''}{(i.formato === 'simples' || i.pct_parte) && ehResponsavel(i, id) ? ' · RESPONSÁVEL' : ''}{i.pct_parte && x.parte_pct != null ? ` · parte: ${x.parte_pct}%` : ''}{i.formato === 'simples' && temResponsavel(i) && !ehResponsavel(i, id) && x.concluiu ? ' · concluiu a parte' : ''}</small></span>
               </div>
             )
           })}
@@ -139,13 +151,17 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
       {aberto && !painel && (pode || podeGerir || podeRepassar || veTudo) && (() => {
         // Só o essencial à vista: a ação principal grande; o resto fica em "Mais ações".
         // B2-25: comando com responsável: só o responsável e quem criou fecham; os outros concluem a parte
-        const comResp = i.formato === 'simples' && temResponsavel(i)
+        const comResp = (i.formato === 'simples' || Boolean(i.pct_parte)) && temResponsavel(i)
         const principal = pode && (comResp ? souCriador || ehResponsavel(i, eu.id) || veTudo : souPart || souCriador)
-        const parteCmd = pode && comResp && souPart && !ehResponsavel(i, eu.id) && !i.participantes?.[eu.id]?.concluiu
+        const parteCmd = pode && i.formato === 'simples' && comResp && souPart && !ehResponsavel(i, eu.id) && !i.participantes?.[eu.id]?.concluiu
+        // B2-27: no monitoramento com % por parte, o responsável define o % do projeto e os outros informam a parte deles
+        const pctParte = pode && i.pct_parte ? (ehResponsavel(i, eu.id)
+          ? <button onClick={() => { setPct(i.progresso ?? 0); abrir('pctprojeto') }}>Definir o % do projeto</button>
+          : souPart ? <button onClick={() => { setPct(i.participantes?.[eu.id]?.parte_pct ?? 0); abrir('minhaparte') }}>Informar minha parte{i.participantes?.[eu.id]?.parte_pct != null ? ` (hoje ${i.participantes[eu.id].parte_pct}%)` : ''}</button> : null) : null
         const podeAvancar = souPart || souCriador || ehResponsavel(i, eu.id)
-        const progresso = pode && i.formato !== 'simples' && (i.medida ? podeAvancar && (semPct(i)
+        const progresso = pctParte ?? (pode && i.formato !== 'simples' && (i.medida ? podeAvancar && (semPct(i)
           ? <button onClick={() => abrir('entrega')}>📦 Registrar entrega</button>
-          : <button onClick={() => abrir('avanco')}>📈 Informar avanço</button>) : i.responsavel ? <button onClick={() => abrir('progresso')}>📈 Informar %</button> : souPart && !i.participantes?.[eu.id]?.concluiu && <button onClick={() => abrir('parte')}>☑️ Concluir minha parte</button>)
+          : <button onClick={() => abrir('avanco')}>📈 Informar avanço</button>) : i.responsavel ? <button onClick={() => abrir('progresso')}>📈 Informar %</button> : souPart && !i.participantes?.[eu.id]?.concluiu && <button onClick={() => abrir('parte')}>☑️ Concluir minha parte</button>))
         const extras = [
           pode && (souPart || souCriador) && <button key="ap" onClick={() => abrir('apoio')}>🤝 Adicionar apoio</button>,
           pode && veTudo && (atrasado(i) || Boolean(eu.visita)) && <button key="co" onClick={() => abrir('cobrar')}>⏰ Cobrar</button>,
@@ -242,6 +258,21 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
           <p className="dica">Quem aceitar compartilha o prazo e também pode fechar e adicionar outros.</p>
           <EscolherPessoas membros={paraApoio} escolhidos={novos} mudar={setNovos} online={online} />
           <div className="linha-botoes"><button className="primario" disabled={ocupado || !novos.length} onClick={() => void executar(async () => { await adicionarApoio(i, eu, paraApoio.filter((m) => novos.includes(m.id))); fechar() })}>Adicionar</button><button className="quieto" onClick={fechar}>Cancelar</button></div>
+        </section>
+      )}
+      {(painel === 'minhaparte' || painel === 'pctprojeto') && (
+        <section className="bloco painel">
+          <h2>{painel === 'pctprojeto' ? 'Definir o % do projeto' : 'Informar minha parte'}</h2>
+          {painel === 'pctprojeto'
+            ? <p className="dica">Você é o responsável: vale o % que você marcar, independente do que os outros informaram. Fica registrado.</p>
+            : <p className="dica">Quanto da <b>sua parte</b> está pronto. Quem decide o % do projeto é {nomesResponsaveis(i)} (responsável).</p>}
+          {painel === 'pctprojeto' && Object.values(i.participantes ?? {}).some((x) => x.parte_pct != null) && (
+            <ul className="partes-lista">{Object.entries(i.participantes ?? {}).filter(([, x]) => x.parte_pct != null).map(([id, x]) => <li key={id}>{x.nome}: <b>{x.parte_pct}%</b></li>)}</ul>
+          )}
+          <label className="campo">Percentual: <b>{pct}%</b><input type="range" min={0} max={100} step={5} value={pct} onChange={(e) => setPct(Number(e.target.value))} /></label>
+          <textarea placeholder="O que foi feito (obrigatório)" value={texto} onChange={(e) => setTexto(e.target.value)} />
+          <EscolherArquivos arquivos={arquivos} mudar={setArquivos} rotulo="Anexo" camera={i.formato === 'obra'} />
+          <div className="linha-botoes"><button className="primario" disabled={ocupado} onClick={() => void executar(async () => { await (painel === 'pctprojeto' ? definirPctProjeto : informarMinhaParte)(i, eu, pct, texto, arquivos); fechar() })}>Enviar</button><button className="quieto" onClick={fechar}>Cancelar</button></div>
         </section>
       )}
       {painel === 'progresso' && (

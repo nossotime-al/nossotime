@@ -22,9 +22,6 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
   const [descricao, setDescricao] = useState(pre.descricao ?? '')
   const [prazo, setPrazo] = useState(paraCampo(Date.now() + 2 * 864e5))
   const [destinos, setDestinos] = useState<string[]>(pre.destino ? [pre.destino] : [])
-  const [responsaveis, setResponsaveis] = useState<string[]>([])
-  const [semResp, setSemResp] = useState(false)
-  const [medida, setMedida] = useState<'pct' | 'entrega'>('pct')
   const [local, setLocal] = useState('')
   const [arquivos, setArquivos] = useState<File[]>([])
   // Modo Prefeitura: quem abre escolhe a secretaria que vai resolver
@@ -45,7 +42,6 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
   // B2-21: quem foi marcado pelo @ na descrição também recebe o comando
   const peloArroba = marcadosNoTexto(descricao, possiveis).map((m) => m.id)
   const escolhidos = possiveis.filter((m) => destinos.includes(m.id) || peloArroba.includes(m.id))
-  const opcoesResp = [eu, ...escolhidos]
   // B2-25 (dono, 06/12): todo comando tem responsável. Uma pessoa marcada = ela; várias = o chefe escolhe uma.
   const [respCmd, setRespCmd] = useState('')
   const respDoComando = escolhidos.length === 1 ? escolhidos[0].id : escolhidos.some((m) => m.id === respCmd) ? respCmd : ''
@@ -81,12 +77,11 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
           }
           if (!escolhidos.length) throw new Error('Escolha para quem vai.')
           const p = doCampo(prazo); if (!p) throw new Error('Defina o prazo.')
-          const resps = semResp ? [] : responsaveis.filter((id) => opcoesResp.some((m) => m.id === id))
-          if (formato !== 'simples' && !semResp && !resps.length) throw new Error('Escolha os responsáveis ou marque "Sem responsável".')
-          if (formato === 'simples' && !respDoComando) throw new Error('Escolha quem é o responsável pelo comando.')
+          // B2-25/B2-27: todo comando e todo monitoramento tem um responsável (1 marcado = ele; vários = o chefe escolhe)
+          if (!respDoComando) throw new Error(formato === 'simples' ? 'Escolha quem é o responsável pelo comando.' : 'Escolha quem é o responsável pela porcentagem.')
           const dados = {
             tipo, nivel, formato, titulo: titulo.trim(), descricao: descricao.trim() || undefined, prazo: p, local: local.trim() || undefined,
-            ...(formato !== 'simples' ? { medida, responsaveis: resps } : { responsaveis: [respDoComando] }),
+            ...(formato !== 'simples' ? { medida: 'pct' as const, pct_parte: true, responsaveis: [respDoComando] } : { responsaveis: [respDoComando] }),
           }
           // um comando em cada secretaria de quem foi marcado (o meu órgão fica sem org)
           const porOrg = new Map<string, typeof escolhidos>()
@@ -94,7 +89,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
           let id = ''
           for (const [o, grupo] of porOrg) {
             // comando do topo em várias secretarias: cada uma tem o seu responsável (o escolhido, se for de lá; senão o primeiro marcado)
-            const d = formato === 'simples' ? { ...dados, responsaveis: [grupo.some((m) => m.id === respDoComando) ? respDoComando : grupo[0].id] } : dados
+            const d = { ...dados, responsaveis: [grupo.some((m) => m.id === respDoComando) ? respDoComando : grupo[0].id] }
             const novo = await criarItem(eu, d, grupo, arquivos, o || undefined); if (!o) id = novo
           }
           if (!id) { ir('#painel'); return }
@@ -120,35 +115,17 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
         {!outraSec && <div className="campo">Para quem{!nucleo && <small className="dica"> (Tarefa vai só para setores)</small>}
           <EscolherPessoas membros={possiveis} escolhidos={destinos} mudar={setDestinos} online={online} fixos={topo ? possiveis.filter((m) => m.tipo === 'secretario') : undefined} />
         </div>}
-        {formato !== 'simples' && !outraSec && (
-          <div className="campo">Como vai ser o acompanhamento
-            <div className="opcoes medida">
-              <button type="button" className={'opcao' + (medida === 'pct' ? ' on' : '')} onClick={() => setMedida('pct')}>
-                <b>Com porcentagem</b><small>Cada avanço soma ao total (ex.: +10%), com descrição obrigatória e anexo. O painel mostra o % do projeto.</small>
-              </button>
-              <button type="button" className={'opcao' + (medida === 'entrega' ? ' on' : '')} onClick={() => setMedida('entrega')}>
-                <b>Sem porcentagem</b><small>Cada entrega tem descrição obrigatória e anexo. O painel mostra quantas entregas foram feitas.</small>
-              </button>
-            </div>
-          </div>
-        )}
-        {formato === 'simples' && !outraSec && escolhidos.length > 1 && (
-          <label className="campo">Quem é o responsável?
+        {formato !== 'simples' && !outraSec && escolhidos.length > 1 && (
+          <label className="campo">Quem é o responsável pela porcentagem?
             <select value={respDoComando} onChange={(e) => setRespCmd(e.target.value)} required>
               <option value="">Escolha uma das pessoas marcadas…</option>
               {escolhidos.map((m) => <option key={m.id} value={m.id}>{m.nome}{m.org_nome ? ` · ${m.org_nome}` : ''}</option>)}
             </select>
-            <small className="dica">Só o responsável (e você) fecha o comando como resolvido. Os outros marcam "Concluí minha parte".</small>
+            <small className="dica">Cada pessoa informa a parte dela; quem decide o % do projeto é o responsável.</small>
           </label>
         )}
-        {formato === 'simples' && !outraSec && escolhidos.length === 1 && <p className="dica">Responsável: <b>{escolhidos[0].nome}</b> (só uma pessoa marcada).</p>}
-        {formato !== 'simples' && !outraSec && (
-          <div className="campo">Responsáveis
-            <small className="dica"> {medida === 'pct' ? 'Os responsáveis informam o avanço. Os demais propõem e um responsável valida.' : 'Os responsáveis registram as entregas.'}</small>
-            <label className="marcar"><input type="checkbox" checked={semResp} onChange={(e) => { setSemResp(e.target.checked); if (e.target.checked) setResponsaveis([]) }} /> Sem responsável (todos que estão no item {medida === 'pct' ? 'informam o avanço' : 'registram entregas'})</label>
-            {!semResp && <EscolherPessoas membros={opcoesResp} escolhidos={responsaveis} mudar={setResponsaveis} online={online} />}
-          </div>
-        )}
+        {formato !== 'simples' && !outraSec && escolhidos.length === 1 && <p className="dica">Responsável pela porcentagem: <b>{escolhidos[0].nome}</b> (só uma pessoa marcada).</p>}
+        {formato !== 'simples' && !outraSec && <p className="dica">Monitoramento é sempre com porcentagem. Sem porcentagem é um {nomeTipo}.</p>}
         {!outraSec && <EscolherArquivos arquivos={arquivos} mudar={setArquivos} />}
         <button className="primario largo" disabled={ocupado}>{ocupado ? 'Enviando…' : `Enviar ${formato === 'obra' ? 'Monitoramento de Obras' : formato === 'monitoramento' ? 'Monitoramento' : nomeTipo}`}</button>
       </form>
