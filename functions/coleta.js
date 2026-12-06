@@ -175,6 +175,52 @@ const achar = (itens, cod, coluna) => {
   return x ? Number(x.valor) : null
 }
 
+/* ------------------------------------------------------------------ Transparência de Alagoas (repasses do Estado) */
+const TRANSP_AL = 'http://transparencia.al.gov.br'
+let cacheEntes = null
+/** CNPJ e nome dos entes (Siconfi /entes): cod_ibge → { cnpj, ente, uf, esfera }. */
+async function entes() {
+  if (!cacheEntes) {
+    const itens = await siconfi('entes')
+    cacheEntes = new Map(itens.map((e) => [String(e.cod_ibge), e]))
+  }
+  return cacheEntes
+}
+/** Repasses de impostos do Estado para um município (CNPJ sem pontuação), no ano. Pagina enquanto vierem 1000 linhas. */
+async function repassesImpostos(cnpj, ano) {
+  const linhas = []
+  for (let offset = 0; offset < 20000; offset += 1000) {
+    const url = `${TRANSP_AL}/repasse/json-repasse-municipios-imposto/${cnpj}/?data_registro_dti_=01/01/${ano}&data_registro_dtf_=31/12/${ano}&limit=1000&offset=${offset}`
+    let j
+    for (let i = 0; i < 3 && j === undefined; i++) {
+      const r = await fetch(url, { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, signal: AbortSignal.timeout(30000) }).catch(() => null)
+      if (r && r.ok) j = await r.json().catch(() => undefined)
+      else await espera(3000 * (i + 1))
+    }
+    if (j === undefined) throw new Error('Portal da Transparência de Alagoas fora do ar.')
+    const rows = Array.isArray(j) ? j : (j.rows || j.data || j.results || [])
+    linhas.push(...rows)
+    if (rows.length < 1000) break
+  }
+  return linhas
+}
+/** Robô que separa por área (regra do dono): imposto não vem por área, então aplica o mínimo da Constituição
+ *  (15% Saúde, 25% Educação) sobre a parte que é base de cálculo; o FUNDEB vai inteiro para a Educação. */
+function separarImpostos(linhas) {
+  const porTipo = {}
+  for (const l of linhas) {
+    const tipo = String(l.descricao_tipo_imposto || l.tipo_imposto || 'Outros').trim()
+    porTipo[tipo] = (porTipo[tipo] || 0) + valor(l.total_valor ?? l.valor)
+  }
+  const fundeb = Object.entries(porTipo).filter(([t]) => /fundeb/i.test(t)).reduce((n, [, v]) => n + v, 0)
+  const base = Object.entries(porTipo).filter(([t]) => !/fundeb/i.test(t)).reduce((n, [, v]) => n + v, 0)
+  return {
+    total: base + fundeb, base, fundeb,
+    tipos: Object.entries(porTipo).map(([tipo, v]) => ({ tipo, valor: v })).sort((a, b) => b.valor - a.valor),
+    saude_minimo: base * 0.15, educacao_minimo: base * 0.25,
+  }
+}
+
 /* ------------------------------------------------------------------ fontes (uma por item do Bloco 1) */
 const FONTES = [
   {
@@ -314,6 +360,47 @@ const FONTES = [
       }
     },
   },
+  {
+    // B1-05: repasses do Estado de Alagoas. Prefeitura: o que o Estado repassou para a cidade (impostos), com o robô
+    // que separa a parte mínima de Saúde e de Educação. Governo: repasses para todos os municípios do estado.
+    // Convênios e transferências das secretarias estaduais (que já vêm por área): entram quando o endereço da API de convênios for conferido.
+    id: 'repasses_estado',
+    nome: 'Repasses do Estado',
+    async coletar(lugar) {
+      if (lugar.uf !== 'AL') throw new Error('Por enquanto só o Portal da Transparência de Alagoas está ligado.')
+      const ano = new Date().getFullYear()
+      const anos = [ano, ano - 1]
+      const lista = await entes()
+      const cnpjDe = (cod) => String((lista.get(String(cod)) || {}).cnpj || '').replace(/\D/g, '')
+      if (lugar.tipo === 'municipio') {
+        const cnpj = cnpjDe(lugar.codigo)
+        if (cnpj.length !== 14) throw new Error('Não achei o CNPJ da prefeitura no Tesouro.')
+        const porAno = {}
+        for (const a of anos) porAno[a] = separarImpostos(await repassesImpostos(cnpj, a))
+        return {
+          valor: porAno[ano].total, unidade: 'R$', anos, fonte: 'Transparência de Alagoas', cnpj,
+          rotulo: `Repasses do Estado para ${lugar.nome}`, por_ano: porAno,
+          aviso_area: 'A parte de Saúde (15%) e de Educação (25%) é calculada pela lei sobre os impostos repassados. Não é um repasse separado.',
+        }
+      }
+      // governo: todos os municípios do estado
+      const municipios = [...lista.values()].filter((e) => e.uf === lugar.uf && e.esfera === 'M')
+      const linhas = []
+      for (const m of municipios) {
+        const cnpj = String(m.cnpj || '').replace(/\D/g, '')
+        if (cnpj.length !== 14) continue
+        const r = separarImpostos(await repassesImpostos(cnpj, ano))
+        linhas.push({ municipio: String(m.ente || '').replace(/^Prefeitura Municipal de /i, ''), cod_ibge: String(m.cod_ibge), total: r.total, saude_minimo: r.saude_minimo, educacao_minimo: r.educacao_minimo })
+      }
+      if (!linhas.length) throw new Error('Nenhum município com repasse encontrado.')
+      linhas.sort((a, b) => b.total - a.total)
+      return {
+        valor: linhas.reduce((n, l) => n + l.total, 0), unidade: 'R$', anos: [ano], fonte: 'Transparência de Alagoas',
+        rotulo: `Repasses do Estado aos municípios de ${lugar.nome}`, municipios: linhas,
+        aviso_area: 'A parte de Saúde (15%) e de Educação (25%) é calculada pela lei sobre os impostos repassados. Não é um repasse separado.',
+      }
+    },
+  },
 ]
 
 /* ------------------------------------------------------------------ rodada */
@@ -363,4 +450,4 @@ functions.http('coletaDados', async (req, res) => {
   } catch (x) { console.error(x); res.status(500).send(String(x.message || x)) }
 })
 
-module.exports = { nomeDoLugar, ufDoTexto, instituicaoDe, acharLugar, FONTES, rodada, valor, destinoBate, titulo }
+module.exports = { separarImpostos, nomeDoLugar, ufDoTexto, instituicaoDe, acharLugar, FONTES, rodada, valor, destinoBate, titulo }

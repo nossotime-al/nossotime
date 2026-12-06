@@ -22,13 +22,15 @@ type Siconfi = {
   areas?: Record<string, AreaConta>; minimos?: { saude?: Minimo; educacao?: Minimo; fundeb?: Minimo }
   pessoal?: { ano: number; quadrimestre: number; valor?: number; pct?: number; limite_maximo?: number; limite_prudencial?: number; limite_alerta?: number } | null
 }
+type ImpostosAno = { total: number; base: number; fundeb: number; tipos: { tipo: string; valor: number }[]; saude_minimo: number; educacao_minimo: number }
+type Repasses = { anos?: number[]; fonte?: string; coletado_em?: number; aviso_area?: string; por_ano?: Record<string, ImpostosAno>; municipios?: { municipio: string; total: number; saude_minimo: number; educacao_minimo: number }[] }
 type Emendas = { total?: Soma; areas?: Record<string, Soma & { nome: string; emendas?: Emenda[] }>; anos?: number[]; fonte?: string; coletado_em?: number }
 
 const FONTES = [
   { id: 'ibge', nome: 'Dados do IBGE', icone: 'grafico' },
   { id: 'emendas', nome: 'Emendas parlamentares', icone: 'dinheiro' },
   { id: 'siconfi', nome: 'Contas (Siconfi)', icone: 'contas' },
-  { id: 'transparencia-al', nome: 'Transparência AL', icone: 'documento', breve: true },
+  { id: 'repasses', nome: 'Repasses do Estado', icone: 'documento' },
   { id: 'mais', nome: 'Mais fontes', icone: 'mais', breve: true },
 ] as const
 
@@ -65,6 +67,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg }: { fonte: string; ir: (h:
   const alfa = useNo<Indicador>(`${base}/alfabetizacao`)
   const em = useNo<Emendas>(`${base}/emendas`)
   const sc = useNo<Siconfi>(`${base}/siconfi`)
+  const rp = useNo<Repasses>(`${base}/repasses_estado`)
   const [cheia, setCheia] = useState(false)
   const atual = FONTES.some((f) => f.id === fonte && !('breve' in f)) ? fonte : 'ibge'
   const alternarCheia = () => {
@@ -78,6 +81,13 @@ export function DadosTela({ fonte, ir, area, nomeOrg }: { fonte: string; ir: (h:
   const statusDe = (id: string) => {
     if (id === 'ibge') return alfa ? `1 dado · ${dia(alfa.coletado_em)}` : 'aguardando coleta'
     if (id === 'siconfi') { if (!sc) return 'aguardando coleta'; const a = area ? sc.areas?.[area] : null; return area ? (a?.empenhado != null ? reais(a.empenhado) + ' gastos' : sc.periodo_rotulo ?? '') : sc.periodo_rotulo ?? '' }
+    if (id === 'repasses') {
+      if (!rp) return 'aguardando coleta'
+      const a = rp.por_ano?.[String(rp.anos?.[0])]
+      if (rp.municipios) return `${rp.municipios.length} municípios`
+      if (!a) return ''
+      return reais(area === 'saude' ? a.saude_minimo : area === 'educacao' ? a.educacao_minimo + a.fundeb : a.total) + ` em ${rp.anos?.[0]}`
+    }
     if (id === 'emendas') { const t = area ? minhas : em?.total; return em ? (t ? reais(t.empenhado) : 'nenhuma') : 'aguardando coleta' }
     return 'em breve'
   }
@@ -101,6 +111,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg }: { fonte: string; ir: (h:
         })}
       </div>
       {atual === 'ibge' && <PainelIbge lugar={lugar} alfa={alfa} />}
+      {atual === 'repasses' && <PainelRepasses rp={rp} area={area} local={lugar?.nome || nomeOrg} />}
       {atual === 'siconfi' && <PainelSiconfi sc={sc} area={area} />}
       {atual === 'emendas' && <PainelEmendas em={em} area={area} local={lugar?.nome || nomeOrg} />}
     </div>
@@ -241,6 +252,41 @@ function PainelSiconfi({ sc, area }: { sc: Siconfi | null | undefined; area: str
       </>}
       {avisoSaude}
       {sc && <Data em={sc.coletado_em} fonte={sc.fonte} />}
+    </section>
+  )
+}
+
+/** B1-05: repasses do Estado de Alagoas. O robô separa a parte mínima da lei para Saúde (15%) e Educação (25% + FUNDEB). */
+function PainelRepasses({ rp, area, local }: { rp: Repasses | null | undefined; area: string | null; local: string }) {
+  const anos = [...(rp?.anos ?? [])].sort((a, b) => b - a)
+  const [ano, setAno] = useState<number | null>(null)
+  if (rp === undefined) return null
+  const a = anos.length ? rp?.por_ano?.[String(ano ?? anos[0])] : undefined
+  const aviso = rp?.aviso_area && <p className="dp-aviso"><Icone n="alerta" t={15} /><span>{rp.aviso_area}</span></p>
+  const anosBotoes = anos.length > 1 && rp?.por_ano && <div className="dp-chips">{anos.map((x) => <button key={x} className={(ano ?? anos[0]) === x ? 'on' : ''} onClick={() => setAno(x)}>{x}</button>)}</div>
+  return (
+    <section className="bloco dp-card dp-pagina">
+      <p className="dp-sec">REPASSES DO ESTADO DE ALAGOAS</p>
+      <div className="dp-tit"><b>{rp?.municipios ? 'Repasses aos municípios' : area === 'saude' ? 'Parte da Saúde nos repasses' : area === 'educacao' ? 'Parte da Educação nos repasses' : `Repasses para ${local}`}</b><small>impostos que o Estado repassa (ICMS, IPVA e outros)</small></div>
+      {!rp && <p className="dica">Os repasses aparecem aqui depois da primeira coleta automática (todo dia às 6h).</p>}
+      {rp?.municipios && <>
+        <Barras u="" max={rp.municipios[0]?.total || 1} linhas={rp.municipios.slice(0, 30).map((m) => ({ nome: m.municipio, valor: m.total, texto: reais(m.total) }))} />
+        {rp.municipios.length > 30 && <p className="dica">E mais {rp.municipios.length - 30} municípios.</p>}
+      </>}
+      {anosBotoes}
+      {a && !area && <>
+        <Barras u="" max={a.tipos[0]?.valor || 1} linhas={[{ nome: 'Total repassado', valor: a.total, aqui: true, texto: reais(a.total) }, ...a.tipos.slice(0, 8).map((t) => ({ nome: t.tipo, valor: t.valor, texto: reais(t.valor) }))]} />
+        <p className="dp-sec">PARTE MÍNIMA POR ÁREA (PELA LEI)</p>
+        <Barras u="" max={a.educacao_minimo + a.fundeb || 1} linhas={[
+          { nome: 'Saúde (15%)', valor: a.saude_minimo, aqui: true, texto: reais(a.saude_minimo) },
+          { nome: 'Educação (25% + FUNDEB)', valor: a.educacao_minimo + a.fundeb, aqui: true, texto: reais(a.educacao_minimo + a.fundeb) },
+        ]} />
+      </>}
+      {a && area === 'saude' && <Barras u="" max={a.base || 1} linhas={[{ nome: 'Impostos repassados (base)', valor: a.base, texto: reais(a.base) }, { nome: 'Parte que deve ir para a Saúde (15%)', valor: a.saude_minimo, aqui: true, texto: reais(a.saude_minimo) }]} />}
+      {a && area === 'educacao' && <Barras u="" max={a.base || 1} linhas={[{ nome: 'Impostos repassados (base)', valor: a.base, texto: reais(a.base) }, { nome: 'Parte que deve ir para a Educação (25%)', valor: a.educacao_minimo, aqui: true, texto: reais(a.educacao_minimo) }, ...(a.fundeb ? [{ nome: 'FUNDEB (todo da Educação)', valor: a.fundeb, aqui: true, texto: reais(a.fundeb) }] : [])]} />}
+      {rp && area && area !== 'saude' && area !== 'educacao' && <p className="dica">Os impostos que o Estado repassa não vêm separados por área, e a lei só fixa parte mínima para Saúde e Educação. Os convênios das secretarias estaduais para a sua área entram aqui em breve.</p>}
+      {(area === 'saude' || area === 'educacao' || !area) && aviso}
+      {rp && <Data em={rp.coletado_em} fonte={rp.fonte} />}
     </section>
   )
 }
