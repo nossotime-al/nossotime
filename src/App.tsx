@@ -232,7 +232,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   else if (rota === 'chat') tela = <Chat eu={eu} membros={membrosAtivos} online={online} com={arg ?? ''} ir={ir} gabinete={doGabinete} secretarias={secs} />
   else if (rota === 'adm' && adm) tela = <Adm eu={eu} />
   else if (rota === 'complementos' && adm) tela = <Complementos ir={ir} />
-  else if (rota === 'dados' && veDados) tela = <DadosTela fonte={arg ?? 'ibge'} ir={ir} nomeOrg={nomeOrg} area={ehGabinetePrefeito(eu.tipo) || doGabinete || (eu.dono && eu.tipo !== 'secretario') ? null : areaDoOrgao(nomeOrg)} />
+  else if (rota === 'dados' && veDados) tela = <DadosTela fonte={arg ?? 'ibge'} ir={ir} nomeOrg={nomeOrg} area={ehGabinetePrefeito(eu.tipo) || doGabinete ? null : areaDoOrgao(nomeOrg)} />
   else if (rota === 'ajustes') tela = <Ajustes key={arg ?? ''} eu={eu} abrir={arg === 'perfil' ? 'nome' : undefined} />
   else if (rota === 'antessala' && veAntessala) tela = <Antessala eu={eu} gabOrg={gabOrg} />
   else if (rota === 'avisos' && enviaAvisos) tela = <AvisosTela eu={eu} cargo={cargoAviso} secretarias={doGabineteNoOrgao ? secs : []} gabineteOrg={gabOrg} />
