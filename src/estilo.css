@@ -1011,3 +1011,64 @@ b.arroba { color:var(--acento); font-weight:600 }
 .dil-ia { margin-top:10px; padding:10px 12px; border-radius:10px; background:color-mix(in srgb, var(--cartao) 85%, #7c5cff 15%); border:1px solid color-mix(in srgb, var(--linha) 60%, #7c5cff 40%) }
 .dil-ia p { margin:4px 0; font-size:14px; line-height:1.45 }
 .dil-ia .dil-ia-tit { font-size:12.5px; color:var(--suave) }
+
+/* B3-20: análise da IA em cada quadro de Dados públicos (Modelo B, cartões) */
+.ai-botoes { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:10px 0 14px }
+.ai-bt { gap:8px; font-weight:700 }
+.ai-bt.p { background:var(--acento); color:#fff; border-color:var(--acento) }
+.ai-bt.g { background:var(--cartao); border-color:var(--acento); color:var(--acento) }
+.ai-bt.trava, .ai-bt:disabled { opacity:.55; cursor:not-allowed }
+.ai-dica { flex-basis:100%; color:var(--suave); font-size:12px }
+.ai-veu { position:fixed; inset:0; z-index:90; background:rgba(8,20,36,.55); display:grid; place-items:center; padding:16px }
+.ai-janela { background:var(--fundo); color:var(--texto); width:min(1180px,100%); max-height:calc(100vh - 32px); border-radius:16px; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 20px 60px rgba(0,0,0,.35) }
+.ai-cab { display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px; padding:12px 16px; background:var(--topo); color:var(--topo-t) }
+.ai-cab > div:first-child { display:grid; min-width:0; flex:1 1 200px } .ai-cab > div:first-child b { font-size:17px } .ai-cab small { opacity:.8; font-size:12px }
+.ai-sobre { letter-spacing:.12em; font-weight:800; color:var(--marca) }
+.ai-abas { display:flex; gap:4px; background:rgba(255,255,255,.12); padding:3px; border-radius:10px }
+.ai-abas button { min-height:34px; padding:6px 12px; background:transparent; border:0; color:inherit; gap:6px }
+.ai-abas button.on { background:var(--cartao); color:var(--texto) }
+.ai-abas button:disabled { opacity:.5 }
+.ai-acoes { display:flex; flex-wrap:wrap; gap:6px; align-items:center }
+.ai-mini { min-height:34px; padding:6px 10px; font-size:13px; gap:6px; background:rgba(255,255,255,.1); color:inherit; border-color:rgba(255,255,255,.25) }
+.ai-fechar { min-height:34px; width:34px; padding:0; background:transparent; color:inherit; border-color:rgba(255,255,255,.25) }
+.ai-hist { display:grid; gap:4px; padding:8px 16px; max-height:220px; overflow:auto; background:var(--cartao); border-bottom:1px solid var(--linha) }
+.ai-hist button { justify-content:flex-start; text-align:left; gap:10px; min-height:36px; font-weight:400 } .ai-hist button.on { border-color:var(--acento) }
+.ai-hist button span { color:var(--suave); font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.ai-erro { color:var(--alerta); margin:8px 16px; font-size:14px }
+.ai-corpo { overflow:auto; padding:14px 16px 18px }
+.ai-grade { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px }
+.ai-c { background:var(--cartao); border:1px solid var(--linha); border-radius:var(--raio); padding:12px 14px; min-width:0 }
+.ai-c h3 { margin:0 0 8px; font-size:11px; letter-spacing:.1em; color:var(--suave) }
+.ai-c p { margin:0 0 8px; font-size:14px; line-height:1.45 }
+.ai-l2 { grid-column:span 2 } .ai-l3 { grid-column:1 / -1 }
+.ai-sem { display:flex; gap:10px; align-items:flex-start; margin-bottom:10px }
+.ai-sem i { flex:0 0 14px; height:14px; border-radius:50%; margin-top:4px; background:var(--suave) }
+.ai-sem span { display:grid; gap:4px } .ai-sem small { color:var(--suave); font-size:13px }
+.ai-sit.verde .ai-sem i { background:var(--ok) } .ai-sit.laranja .ai-sem i { background:var(--ouro) } .ai-sit.vermelho .ai-sem i { background:var(--alerta) }
+.ai-sit.vermelho { border-left:4px solid var(--alerta) } .ai-sit.laranja { border-left:4px solid var(--ouro) } .ai-sit.verde { border-left:4px solid var(--ok) }
+.ai-prazo { font-size:20px !important; font-weight:800; margin:0 !important }
+.ai-tempo { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px }
+.ai-tempo > div { background:var(--chip); border-radius:10px; padding:8px 10px; font-size:13px; min-width:0 }
+.ai-tempo > div > small { display:block; font-size:11px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:var(--suave); margin-bottom:6px }
+.ai-tempo > div > small.ouro { color:var(--acento) } .ai-tempo > div > small.verm { color:var(--alerta) }
+.ai-tempo p { margin:0 0 4px !important; font-size:13px !important }
+.ai-c .sobe, .ai-tempo .sobe { color:var(--ok) } .ai-c .desce, .ai-tempo .desce { color:var(--alerta) }
+.ai-pr { display:flex; gap:10px; align-items:flex-start; margin-bottom:6px } .ai-pr p { margin:2px 0 0 }
+.ai-pr .n { flex:0 0 24px; height:24px; border-radius:50%; display:grid; place-items:center; font-size:12px; font-weight:800; color:#fff; background:var(--acento) }
+.ai-pr .n.r { background:var(--alerta) } .ai-pr .n.o { background:var(--ouro) } .ai-pr .n.b { background:var(--acento) }
+.ai-c table { width:100%; border-collapse:collapse; font-size:14px } .ai-c th { text-align:left; font-size:11px; color:var(--suave); letter-spacing:.06em; padding:4px 6px }
+.ai-c td { padding:8px 6px; border-top:1px solid var(--linha); vertical-align:top }
+.ai-cmd { min-height:32px; padding:4px 10px; font-size:12px; white-space:nowrap; border-color:var(--acento); color:var(--acento) }
+.ai-aviso { color:var(--suave); font-size:12px !important; margin-top:10px !important }
+.ai-vazio { display:grid; gap:10px; justify-items:start; max-width:640px }
+.ai-link { min-height:0; padding:0; border:0; background:none; color:var(--acento); text-decoration:underline; font-weight:600 }
+@media (max-width:900px) { .ai-grade { grid-template-columns:1fr 1fr } .ai-l2 { grid-column:1 / -1 } }
+@media (max-width:600px) {
+  .ai-veu { padding:0 } .ai-janela { max-height:100vh; height:100%; border-radius:0 }
+  .ai-grade, .ai-tempo { grid-template-columns:1fr } .ai-mini { flex:1 1 auto }
+  .ai-c table, .ai-c tbody, .ai-c tr, .ai-c td { display:block } .ai-c thead { display:none }
+  .ai-c tr { border-top:1px solid var(--linha); padding:6px 0 } .ai-c td { border:0; padding:2px 0 }
+}
+.bq-tit { display:inline-flex; align-items:center; gap:8px }
+.bq-op .bq-nome { display:flex; flex-direction:row; align-items:center; gap:12px; flex:1; text-align:left } .bq-op .bq-nome > span { display:grid; text-align:left }
+.bq-op .bq-chave { display:inline-flex; align-items:center; gap:5px; font-size:13px }

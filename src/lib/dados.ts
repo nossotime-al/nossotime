@@ -598,11 +598,19 @@ export function escutarMeusPedidos(uid: string, f: (l: (PedidoExterno & { dest: 
 
 /** IA do app (Gemini, functions/ia.js): o servidor monta o texto com os dados do banco e confere o limite do cliente. */
 const URL_IA = 'https://us-central1-timeoperacao-eb6d2.cloudfunctions.net/ia'
-export async function pedirIA(tipo: 'auditoria', item: string): Promise<string> {
+async function chamarIA<T>(corpo: Record<string, unknown>): Promise<T> {
   const token = await auth.currentUser?.getIdToken()
   if (!token) throw new Error('Entre de novo no app.')
-  const r = await fetch(URL_IA, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ tipo, inst: INST, org: ORG, item }) })
-  const j = (await r.json().catch(() => ({}))) as { texto?: string; erro?: string }
-  if (!r.ok || !j.texto) throw new Error(j.erro || 'A IA não respondeu agora. Tente de novo em instantes.')
+  const r = await fetch(URL_IA, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ ...corpo, inst: INST, org: ORG }) })
+  const j = (await r.json().catch(() => ({}))) as T & { erro?: string }
+  if (!r.ok) throw new Error(j.erro || 'A IA não respondeu agora. Tente de novo em instantes.')
+  return j
+}
+export async function pedirIA(tipo: 'auditoria', item: string): Promise<string> {
+  const j = await chamarIA<{ texto?: string }>({ tipo, item })
+  if (!j.texto) throw new Error('A IA não respondeu agora. Tente de novo em instantes.')
   return j.texto
 }
+/** B3-20: "Veja a nossa análise" (dossiê de um quadro) e "Reunião com o time de técnicos". */
+export const pedirAnalise = (quadro: string) => chamarIA<{ id: string }>({ tipo: 'analise', quadro })
+export const pedirReuniao = (quadro: string, id: string) => chamarIA<Record<string, unknown>>({ tipo: 'reuniao', quadro, id })

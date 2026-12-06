@@ -473,6 +473,14 @@ const instituicoesExtensoes = {
       $mm_dd: { '.write': dono },
     },
     consumo_ia: { '.read': dono, '.write': dono },
+    // B3-20: análises da IA dos Dados públicos (só o servidor grava). Tudo junto ("todas") só o Gabinete/dono lê;
+    // a análise de uma área (educacao, saude...) qualquer membro logado lê (os chefes daquela secretaria).
+    analises_ia: {
+      todas: { '.read': ou(gabInst, dono) },
+      $escopo: { '.read': logado },
+    },
+    // quem já abriu a análise de cada quadro (libera a "Reunião com o time de técnicos"): cada um marca só o seu
+    analises_vistas: { $uid: { '.read': 'auth != null && auth.uid === $uid', $chave: { '.write': 'auth != null && auth.uid === $uid', '.validate': 'newData.isNumber()' } } },
     // dados públicos coletados pelo motor de coleta (functions/coleta.js, Bloco 1): só o servidor grava
     indicadores: { '.read': logado },
     // B1-07 alertas de recursos recebidos: só o servidor cria; cada pessoa marca "ciente" só em nome próprio
