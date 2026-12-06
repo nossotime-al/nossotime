@@ -83,7 +83,9 @@ export function relatorioAuditoria(i: Item, d: Diligencia): DadosRelatorio {
       { titulo: 'Entrega por entrega', colunas: ['Data', 'Quem', 'O quê', '%', 'Texto', 'Anexos'],
         linhas: regs.map((r) => [quando(r.em), r.nome, r.tipo === 'parte_pct' ? 'Parte informada' : r.tipo === 'fechamento' ? 'Fechamento' : 'Projeto (responsável)', r.pct != null ? `${r.pct}%` : '-', r.texto ?? '-', r.anexos?.length ?? 0]), vazio: 'Sem registros.' },
     ],
-    texto: ['Avaliação inicial da IA: entra quando a IA (Gemini) for configurada, na finalização. Ela será só um auxílio para a decisão do chefe, não a palavra final.'],
+    texto: d.ia?.texto
+      ? [`Avaliação inicial da IA (${quando(d.ia.em)}), só um auxílio para a decisão do chefe, não a palavra final:`, ...d.ia.texto.split('\n').filter((t) => t.trim())]
+      : ['Avaliação inicial da IA: ainda não pedida. Toque em "Avaliação da IA" no comando para gerar. Ela é só um auxílio para a decisão do chefe, não a palavra final.'],
   }
 }
 export function BotaoRelatorioTela({ alvo, titulo, sub, rotulo, classe }: { alvo: () => HTMLElement | null; titulo: string; sub?: string; rotulo?: ReactNode; classe?: string }) {

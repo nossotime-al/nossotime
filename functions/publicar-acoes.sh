@@ -1,5 +1,6 @@
 #!/bin/bash
 # Finalização: publica as funções do servidor pelo GitHub Actions ("Publicar regras e funções", opção funcoes).
+# Com o argumento "ia" (opção ia), publica só a função da IA.
 # Igual a publicar.sh + publicar-avisos.sh + publicar-semanal.sh + atualizarDados, sem Cloud Shell.
 # A coleta diária NÃO entra aqui: ela já roda pelo GitHub Actions (coleta-dados.yml).
 # WhatsApp (publicar-whatsapp.sh) e login único (publicar-passe.sh) ficam nos passos próprios.
@@ -18,6 +19,7 @@ evento() { # nome entrada tipo caminho maxinst
     --trigger-event-filters-path-pattern=ref="$4" >/dev/null
   echo "OK $1"
 }
+if [ "$1" != ia ]; then
 evento avisoPush avisoPush created '/instituicoes/{inst}/orgaos/{org}/avisos/{uid}/{k}'
 evento fixadoPush fixadoPush created '/instituicoes/{inst}/orgaos/{org}/fixados/{id}'
 evento opChamado opChamado written '/orgaos/{org}/chamados/{id}'
@@ -46,4 +48,9 @@ gcloud scheduler jobs create http relatorio-semanal --location=us-central1 \
   --schedule="0 8 * * 1" --time-zone="America/Maceio" --uri="$URL" --http-method=POST \
   --oidc-service-account-email="$SA" --oidc-token-audience="$URL" >/dev/null
 echo "OK relatorioSemanal (segunda 8h)"
+fi
+# IA do app (Gemini) com limite de gasto por cliente (functions/ia.js). Sem GEMINI_CHAVE, responde "IA ainda não ligada".
+gcloud functions deploy ia $base --entry-point=ia --memory=256Mi --max-instances=5 --timeout=120s \
+  --trigger-http --allow-unauthenticated --update-env-vars="GEMINI_CHAVE=${GEMINI_CHAVE:-},GEMINI_MODELO=${GEMINI_MODELO:-gemini-3.5-flash-lite}" >/dev/null
+echo "OK ia"
 echo PUBLICADO_OK
