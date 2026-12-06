@@ -91,7 +91,7 @@ export const NIVEIS: { n: Nivel; nome: string }[] = [
 export type Formato = 'simples' | 'monitoramento' | 'obra'
 export type Status = 'aberto' | 'andamento' | 'resolvido' | 'rejeitado' | 'cancelado'
 
-export type Participante = { nome: string; papel: 'destino' | 'apoio'; adicionado_por: string; em: number; aceito?: boolean; concluiu?: boolean; justificativa?: string }
+export type Participante = { nome: string; papel: 'destino' | 'apoio'; adicionado_por: string; em: number; via?: 'arroba'; aceito?: boolean; concluiu?: boolean; justificativa?: string }
 export type Anexo = { url: string; nome: string; tipo: string }
 export type Registro = {
   id?: string; uid: string; nome: string; em: number

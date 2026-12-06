@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { criarItem, enviarParaSecretaria, escutarPessoasDe, type SecretarioInst } from '../lib/dados'
 import { ORG } from '../lib/firebase'
 import { assinatura, doCampo, ehNucleo, ehTopo, NIVEIS, paraCampo, podeMarcar, type Formato, type Membro, type Nivel } from '../lib/modelo'
-import { EscolherArquivos, EscolherPessoas, Titulo, useAcao } from '../ui'
+import { EscolherArquivos, EscolherPessoas, TextoComArroba, Titulo, marcadosNoTexto, useAcao } from '../ui'
 import { NovoAberto } from './Abertos'
 
 /** Núcleo (Secretário, Gabinete, Assessoria) envia Comando para todos. Setor envia Chamado só para setores. */
@@ -42,7 +42,9 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
     ...membros.filter((m) => m.ativo && m.id !== eu.id && (nucleo || m.tipo === 'setor') && podeMarcar(eu, m)),
     ...(topo ? fora.filter((m) => m.id !== eu.id && podeMarcar(eu, m)) : []),
   ]
-  const escolhidos = possiveis.filter((m) => destinos.includes(m.id))
+  // B2-21: quem foi marcado pelo @ na descrição também recebe o comando
+  const peloArroba = marcadosNoTexto(descricao, possiveis).map((m) => m.id)
+  const escolhidos = possiveis.filter((m) => destinos.includes(m.id) || peloArroba.includes(m.id))
   const opcoesResp = [eu, ...escolhidos]
 
   const tipos = (
@@ -104,7 +106,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
           {NIVEIS.map((n) => <button type="button" key={n.n} className={'opcao nivel-' + n.n + (nivel === n.n ? ' on' : '')} onClick={() => setNivel(n.n)}>{n.nome}</button>)}
         </div>
         <label className="campo">Título<input value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={140} required /></label>
-        <label className="campo">Descrição<textarea value={descricao} onChange={(e) => setDescricao(e.target.value)} rows={4} /></label>
+        <div className="campo">Descrição<TextoComArroba valor={descricao} mudar={setDescricao} rows={4} pessoas={outraSec ? [] : possiveis} online={online} placeholder="Use @ para marcar alguém" /></div>
         <label className="campo">Prazo (livre)<input type="datetime-local" value={prazo} onChange={(e) => setPrazo(e.target.value)} required /></label>
         {formato === 'obra' && <label className="campo">Local da obra<input value={local} onChange={(e) => setLocal(e.target.value)} placeholder="Ex.: EM Padre Brandão" /></label>}
         {!outraSec && <div className="campo">Para quem{!nucleo && <small className="dica"> (Tarefa vai só para setores)</small>}

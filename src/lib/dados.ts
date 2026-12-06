@@ -291,7 +291,28 @@ export async function monitorar(item: Item, eu: Membro, ligar: boolean) {
   })
 }
 
-export const comentar = (item: Item, eu: Membro, texto: string, anexos?: Anexo[]) => registrar(item, eu, { tipo: 'comentario', texto, anexos })
+export const comentar = async (item: Item, eu: Membro, texto: string, anexos?: Anexo[], marcados: Membro[] = []) => {
+  await registrar(item, eu, { tipo: 'comentario', texto, anexos })
+  if (marcados.length) await marcarPeloArroba(item, eu, marcados, texto)
+}
+/**
+ * B2-21 (dono, 06/12): quem é marcado pelo @ num comentário entra no comando (se ainda não estava), recebe o alerta
+ * e o comando fica no painel dele (caixa) até ser resolvido. Quem já estava só recebe o alerta.
+ */
+export async function marcarPeloArroba(item: Item, eu: Membro, marcados: Membro[], texto: string, org?: string) {
+  const agora = Date.now()
+  const mud: Record<string, unknown> = {}
+  const novos = marcados.filter((m) => m.id !== eu.id && m.id !== item.criador && !item.participantes?.[m.id])
+  for (const m of novos) {
+    mud[caminhoDe(org, 'itens', item.id, 'participantes', m.id)] = { nome: m.nome, papel: 'destino', adicionado_por: eu.id, em: agora, via: 'arroba' }
+    mud[caminhoDe(org, 'caixa', m.id, item.id)] = agora
+  }
+  if (novos.length) {
+    mud[caminhoDe(org, 'itens', item.id, 'registros', push(noDe(org, 'x')).key!)] = { uid: eu.id, nome: eu.nome, em: agora, tipo: 'apoio', texto: 'Marcou pelo @: ' + novos.map((m) => m.nome).join(', ') }
+    await update(ref(db), mud)
+  }
+  for (const m of marcados) if (m.id !== eu.id) void avisar(m.id, `${eu.nome} marcou você: ${item.titulo}`, texto.slice(0, 200), item.id, item.nivel === 'urgente', undefined, org)
+}
 /* Lixeira (Diretriz V15): excluir não apaga de vez. Fica 30 dias na lixeira e o ADM pode restaurar. */
 export type NaLixeira = { id: string; tipo: 'item' | 'reuniao'; titulo: string; dados: Record<string, unknown>; excluido_por: string; excluido_nome: string; excluido_em: number }
 const euMesmo = () => ({ uid: auth.currentUser?.uid ?? '', nome: auth.currentUser?.displayName ?? '' })

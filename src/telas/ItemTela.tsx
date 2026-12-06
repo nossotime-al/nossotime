@@ -4,7 +4,7 @@ import {
   aceitarApoio, adicionarApoio, iniciarItem, recusarApoio, cancelarItem, cobrar, editarItem, monitorar, repassarItem, comentar, concluirParte, enviarVarios, excluirItem, fecharItem, informarProgresso, reabrirItem, rejeitarItem, validarProgresso, avancar, registrarEntrega,
 } from '../lib/dados'
 import { andamento, assinatura, podeMarcar, atrasado, ehNucleo, ehResponsavel, nomesResponsaveis, semPct, temResponsavel, falta, fechado, NIVEIS, rotuloItem, percentual, quando, type Item, type Membro, type Nivel, type Registro } from '../lib/modelo'
-import { Anexos, Avatar, Barra, EscolherArquivos, EscolherPessoas, useAcao } from '../ui'
+import { Anexos, Avatar, Barra, ComArroba, EscolherArquivos, EscolherPessoas, TextoComArroba, marcadosNoTexto, useAcao } from '../ui'
 import { BotaoRelatorio, relatorioItem } from './Relatorio'
 import { CarimboCiencia } from './Ciencia'
 import { StatusCobrancas } from './Cobranca'
@@ -53,6 +53,8 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
   // B2-16: o chefe do topo visitando a secretaria acompanha, comenta e cobra; editar, cancelar e repassar ficam com quem criou e o Secretário
   const podeGerir = souCriador || (veTudo && !eu.visita) || adm
   const podeRepassar = podeGerir || souPart
+  // B2-21: no comentário, @ marca quem você pode marcar (quem já está no comando só recebe o alerta)
+  const paraArroba = membros.filter((m) => m.ativo && m.id !== eu.id && !m.dono && m.usuario && (meuNucleo || m.tipo === 'setor' || i.participantes?.[m.id] || m.id === i.criador) && (podeMarcar(eu, m) || i.participantes?.[m.id] || m.id === i.criador))
   const paraRepasse = membros.filter((m) => m.ativo && !i.participantes?.[m.id] && (meuNucleo || m.tipo === 'setor') && podeMarcar(eu, m))
   const monitorando = Boolean(i.monitores?.[eu.id])
 
@@ -71,7 +73,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
       </div>
       <h1 className={i.nivel === 'urgente' && aberto ? 'pisca-texto' : ''}>{i.titulo}</h1>
       <p className="assinatura">{i.criador_assinatura} · {quando(i.criado_em)}</p>
-      {i.descricao && <p className="descricao">{i.descricao}</p>}
+      {i.descricao && <p className="descricao"><ComArroba texto={i.descricao} /></p>}
       <div className="fatos">
         <span>⏱️ Prazo: <b>{quando(i.prazo)}</b> {aberto && <em className={atrasado(i) ? 'alerta' : ''}>({falta(i.prazo)})</em>}</span>
         {i.local && <span>📍 {i.local}</span>}
@@ -286,18 +288,18 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
         {regs.map((r) => (
           <div key={r.id} className={'registro ' + r.tipo}>
             <small>{quando(r.em)} · <b>{r.nome}</b></small>
-            <p>{ROTULO[r.tipo]} {r.inc != null ? <b>+{r.inc}%{r.pct != null ? ` (total ${r.pct}%)` : ''} </b> : r.pct != null ? <b>{r.pct}% </b> : null}{r.texto}{r.pendente ? ' (aguardando validação)' : ''}{r.validado_por ? ` (validado por ${r.validado_por})` : ''}</p>
+            <p>{ROTULO[r.tipo]} {r.inc != null ? <b>+{r.inc}%{r.pct != null ? ` (total ${r.pct}%)` : ''} </b> : r.pct != null ? <b>{r.pct}% </b> : null}<ComArroba texto={r.texto} />{r.pendente ? ' (aguardando validação)' : ''}{r.validado_por ? ` (validado por ${r.validado_por})` : ''}</p>
             <Anexos lista={r.anexos} />
           </div>
         ))}
         {!regs.length && <p className="dica">Sem registros ainda.</p>}
         {pode && (
           <div className="comentar">
-            <textarea placeholder="Escrever um comentário" value={comentario} onChange={(e) => setComentario(e.target.value)} rows={2} />
+            <TextoComArroba placeholder="Escrever um comentário (use @ para marcar alguém)" valor={comentario} mudar={setComentario} rows={2} pessoas={paraArroba} online={online} />
             <EscolherArquivos arquivos={anexosCom} mudar={setAnexosCom} />
             <button disabled={ocupado || (!comentario.trim() && !anexosCom.length)} onClick={() => void executar(async () => {
               const anexos = anexosCom.length ? await enviarVarios(`itens/${i.id}`, anexosCom) : undefined
-              await comentar(i, eu, comentario.trim(), anexos); setComentario(''); setAnexosCom([])
+              await comentar(i, eu, comentario.trim(), anexos, marcadosNoTexto(comentario, paraArroba)); setComentario(''); setAnexosCom([])
             })}>Enviar</button>
           </div>
         )}
