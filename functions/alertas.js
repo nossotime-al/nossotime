@@ -135,6 +135,23 @@ SAUDE.pni = (_antigo, novo) => {
   })))
 }
 
+// B1-12: extrema pobreza no CadÚnico subiu ou caiu muito (5% ou mais de um mês para o outro). Vai para Assistência Social e chefes.
+COMPARAR.cadunico = (antigo, novo) => {
+  const u = novo && novo.ultimo
+  if (!u || novo.variacao_extrema == null || !novo.anterior) return []
+  if (antigo && antigo.ultimo && antigo.ultimo.mes === u.mes) return []
+  const v = novo.variacao_extrema
+  if (Math.abs(v) < 5) return []
+  const fam = (x) => Number(x || 0).toLocaleString('pt-BR')
+  const subiu = v > 0
+  return [{
+    tipo: subiu ? 'pobreza_subiu' : 'pobreza_caiu', titulo: `Extrema pobreza ${subiu ? 'subiu' : 'caiu'} ${String(Math.abs(v)).replace('.', ',')}%`,
+    origem: `CadÚnico · ${u.mes_rotulo}`, area: 'assistencia-social', area_nome: 'Assistência Social', valor: u.extrema_pobreza,
+    texto: `${fam(u.extrema_pobreza)} famílias em extrema pobreza em ${u.mes_rotulo} (eram ${fam(novo.anterior.extrema_pobreza)} em ${novo.anterior.mes_rotulo})`,
+    ref: `cadunico-${u.mes}`,
+  }]
+}
+
 /* ------------------------------------------------------------------ quem recebe */
 async function destinatarios(inst, area) {
   const orgaos = (await db().ref(`instituicoes/${inst}/orgaos`).get()).val() || {}

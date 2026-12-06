@@ -471,6 +471,19 @@ const FONTES = [
       })
     },
   },
+  {
+    // B1-12: CadÚnico e Bolsa Família (MDS), uma vez por semana. Governo soma as cidades do estado.
+    // Extrema pobreza subiu ou caiu 5% ou mais: alerta para Assistência Social e chefes, nos 3 canais (functions/alertas.js).
+    id: 'cadunico',
+    nome: 'Assistência Social (CadÚnico)',
+    intervaloDias: 7,
+    async coletar(lugar, { antigo }) {
+      const cidades = lugar.tipo === 'estado'
+        ? (await municipios()).filter((m) => m['UF-sigla'] === lugar.uf).map((m) => ({ codigo: String(m['municipio-id']), nome: m['municipio-nome'] }))
+        : []
+      return require('./cadunico').coletarCadunico(lugar, { antigo, cidades })
+    },
+  },
 ]
 
 /* ------------------------------------------------------------------ rodada */

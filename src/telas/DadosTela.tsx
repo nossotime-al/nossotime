@@ -38,6 +38,7 @@ const FONTES = [
   { id: 'repasses', nome: 'Repasses do Estado', icone: 'documento' },
   { id: 'educacao', nome: 'Educação (INEP)', icone: 'escolas', areas: ['educacao'] },
   { id: 'datasus', nome: 'Saúde (DATASUS)', icone: 'saude', areas: ['saude'] },
+  { id: 'assistencia', nome: 'Assistência Social', icone: 'equipe', areas: ['assistencia-social'] },
   { id: 'mais', nome: 'Mais fontes', icone: 'mais', breve: true },
 ] as const
 type Fonte = (typeof FONTES)[number]
@@ -85,6 +86,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg }: { fonte: string; ir: (h:
   const sn = useNo<SinanDados>(`${base}/sinan`)
   const pn = useNo<PniDados>(`${base}/pni`)
   const pf = useNo<Perfil>(`${base}/ibge_perfil`)
+  const cu = useNo<CadUnico>(`${base}/cadunico`)
   const [cheia, setCheia] = useState(false)
   const atual = FONTES.some((f) => f.id === fonte && !('breve' in f) && vePara(f, area)) ? fonte : 'ibge'
   const alternarCheia = () => {
@@ -101,6 +103,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg }: { fonte: string; ir: (h:
     if (id === 'educacao') return ed ? (ed.cidade?.ideb?.iniciais != null ? `IDEB ${num1(ed.cidade.ideb.iniciais)} · ${ed.cidade.escolas ?? 0} escolas` : `${ed.cidade?.escolas ?? 0} escolas`) : 'aguardando coleta'
     if (id === 'datasus' && sn?.acima?.length) return `${sn.acima.join(', ')} acima da média`
     if (id === 'datasus') return cn ? `${cn.valor} unidades${lt ? ` · ${lt.valor.toLocaleString('pt-BR')} leitos` : ''}` : 'aguardando coleta'
+    if (id === 'assistencia') return cu?.ultimo ? (cu.ultimo.familias ? `${cu.ultimo.familias.toLocaleString('pt-BR')} famílias no CadÚnico` : `${cu.ultimo.bolsa_familias.toLocaleString('pt-BR')} no Bolsa Família`) : 'aguardando coleta'
     if (id === 'repasses') {
       if (!rp) return 'aguardando coleta'
       const a = rp.por_ano?.[String(rp.anos?.[0])]
@@ -133,6 +136,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg }: { fonte: string; ir: (h:
       {atual === 'ibge' && <><PainelPerfil pf={pf} lugar={lugar} /><PainelIbge lugar={lugar} alfa={alfa} /></>}
       {atual === 'educacao' && <PainelEducacao ed={ed} />}
       {atual === 'datasus' && <PainelDatasus cn={cn} lt={lt} sn={sn} pn={pn} estado={lugar?.tipo === 'estado'} />}
+      {atual === 'assistencia' && <PainelAssistencia cu={cu} estado={lugar?.tipo === 'estado'} />}
       {atual === 'repasses' && <PainelRepasses rp={rp} area={area} local={lugar?.nome || nomeOrg} />}
       {atual === 'siconfi' && <PainelSiconfi sc={sc} area={area} />}
       {atual === 'emendas' && <PainelEmendas em={em} area={area} local={lugar?.nome || nomeOrg} />}
@@ -565,5 +569,60 @@ function PainelDatasus({ cn, lt, sn, pn, estado }: { cn: CnesDados | null | unde
         ))}
       </section>
     </>
+  )
+}
+
+/* ------------------------------------------------------------------ B1-12 Assistência Social (CadÚnico e Bolsa Família) */
+type MesCad = { mes: string; familias: number; pessoas: number; pobreza: number; extrema_pobreza: number; bolsa_familias: number; bolsa_valor: number; mes_rotulo?: string; cad_mes_rotulo?: string }
+type CadUnico = { ultimo?: MesCad; anterior?: MesCad | null; variacao_extrema?: number | null; serie?: MesCad[]; aviso?: string; coletado_em?: number; fonte?: string }
+function PainelAssistencia({ cu, estado }: { cu: CadUnico | null | undefined; estado?: boolean }) {
+  const [ver, setVer] = useState<'extrema_pobreza' | 'familias' | 'bolsa_familias'>('extrema_pobreza')
+  if (cu === undefined) return null
+  const n = (v: number) => (v || 0).toLocaleString('pt-BR')
+  const u = cu?.ultimo
+  const serie = (cu?.serie ?? []).filter((m) => (m[ver] || 0) > 0)
+  const max = Math.max(1, ...serie.map((m) => m[ver]))
+  const v = cu?.variacao_extrema
+  const rot: Record<typeof ver, string> = { extrema_pobreza: 'Extrema pobreza', familias: 'CadÚnico', bolsa_familias: 'Bolsa Família' }
+  return (
+    <section className="bloco dp-card dp-pagina">
+      <p className="dp-sec">ASSISTÊNCIA SOCIAL · CADÚNICO{u?.mes_rotulo ? ` · ${u.mes_rotulo.toUpperCase()}` : ''}</p>
+      <div className="dp-tit"><b>{estado ? 'Famílias do estado no CadÚnico' : 'Famílias da cidade no CadÚnico'}</b><small>{estado ? 'soma de todas as cidades do estado, uma vez por semana' : 'Cadastro Único e Bolsa Família, uma vez por semana'}</small></div>
+      {!cu && <p className="dica">Os números aparecem aqui depois da primeira coleta automática (uma vez por semana).</p>}
+      {cu?.aviso && <p className="dp-aviso">{cu.aviso}</p>}
+      {u && <>
+        {u.familias > 0 && <>
+          <div className="dp-kpis">
+            <div><b>{n(u.familias)}</b><small>famílias no CadÚnico</small></div>
+            <div><b>{n(u.pobreza)}</b><small>em pobreza</small></div>
+            <div><b>{n(u.extrema_pobreza)}</b><small>em extrema pobreza</small></div>
+          </div>
+          {v != null && <p className={'dp-var' + (v > 0 ? ' ruim' : v < 0 ? ' bom' : '')}>Extrema pobreza {v > 0 ? 'subiu' : v < 0 ? 'caiu' : 'ficou igual'}{v ? ` ${pct(Math.abs(v))}%` : ''} em relação a {cu?.anterior?.mes_rotulo}</p>}
+          <p className="dp-sec">SITUAÇÃO DAS FAMÍLIAS CADASTRADAS</p>
+          <Barras max={u.familias} linhas={[
+            { nome: 'Extrema pobreza', valor: u.extrema_pobreza, aqui: true, texto: `${n(u.extrema_pobreza)} · ${pct((u.extrema_pobreza / u.familias) * 100)}%` },
+            { nome: 'Pobreza', valor: u.pobreza, texto: `${n(u.pobreza)} · ${pct((u.pobreza / u.familias) * 100)}%` },
+            { nome: 'Recebem Bolsa Família', valor: u.bolsa_familias, texto: `${n(u.bolsa_familias)} · ${pct((u.bolsa_familias / u.familias) * 100)}%` },
+          ]} />
+          {u.cad_mes_rotulo && <p className="dica">Números do CadÚnico de {u.cad_mes_rotulo} (último que o MDS publicou).</p>}
+        </>}
+        <p className="dp-sec">BOLSA FAMÍLIA</p>
+        <div className="dp-kpis">
+          <div><b>{n(u.bolsa_familias)}</b><small>famílias recebendo</small></div>
+          <div><b>{reais(u.bolsa_valor)}</b><small>pagos em {u.mes_rotulo}</small></div>
+        </div>
+        {serie.length > 1 && <>
+          <p className="dp-sec">MÊS A MÊS</p>
+          <div className="dp-chips">
+            {(['extrema_pobreza', 'familias', 'bolsa_familias'] as const).map((k) => <button key={k} className={ver === k ? 'on' : ''} onClick={() => setVer(k)}>{rot[k]}</button>)}
+          </div>
+          <div className="dp-semanas dp-meses" aria-label={`${rot[ver]} mês a mês`}>
+            {serie.map((m, i) => <i key={m.mes} title={`${m.mes.slice(4)}/${m.mes.slice(0, 4)}: ${n(m[ver])}`} className={i === serie.length - 1 ? 'deste' : ''} style={{ height: `${Math.max(3, (m[ver] / max) * 100)}%` }} />)}
+          </div>
+          <small className="dp-doenca-r">{serie[0].mes.slice(4)}/{serie[0].mes.slice(0, 4)} a {serie[serie.length - 1].mes.slice(4)}/{serie[serie.length - 1].mes.slice(0, 4)} · {n(serie[serie.length - 1][ver])} no último mês</small>
+        </>}
+        <Data em={cu?.coletado_em} fonte={cu?.fonte} />
+      </>}
+    </section>
   )
 }

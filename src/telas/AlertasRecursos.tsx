@@ -71,7 +71,7 @@ function Faixa({ a, eu, noAlertas }: { a: Alerta; eu: { nome: string }; noAlerta
     if (uid) void set(ref(db, `instituicoes_extensoes/${INST}/${noAlertas}/${a.id}/cientes/${uid}`), { nome: eu.nome || '', em: Date.now() })
   }
   return (
-    <div className={'ar-faixa' + (['abaixo_minimo', 'vacina', 'doenca'].includes(a.tipo) ? ' ruim' : ['meta_alcancada', 'normalizou'].includes(a.tipo) ? ' bom' : '')}>
+    <div className={'ar-faixa' + (['abaixo_minimo', 'vacina', 'doenca', 'pobreza_subiu'].includes(a.tipo) ? ' ruim' : ['meta_alcancada', 'normalizou', 'pobreza_caiu'].includes(a.tipo) ? ' bom' : '')}>
       <span className="ar-ic"><Icone n={a.texto ? 'alerta' : 'dinheiro'} t={18} /></span>
       {a.texto ? (
         <div className="ar-m">

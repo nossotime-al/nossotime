@@ -111,3 +111,8 @@
 .dp-vac > small { display: block; margin-top: 3px; font-size: 11.5px; color: var(--suave) }
 .ar-faixa.ruim { --ar: var(--verm-t, #c0392b) }
 .ar-faixa.bom { --ar: var(--ok, #1fae7a) }
+/* B1-12 assistência social */
+.dp-meses { gap: 3px }
+.dp-var { margin: 10px 0 0; font-size: 12.5px; font-weight: 600; color: var(--suave) }
+.dp-var.ruim { color: var(--verm-t, #c0392b) }
+.dp-var.bom { color: var(--ok, #1fae7a) }
