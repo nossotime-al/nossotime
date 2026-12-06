@@ -1,0 +1,26 @@
+/* Cobrança séria · Modelo A (dono, 06/12) */
+.cb-veu { position:fixed; inset:0; z-index:1200; background:rgba(15,34,54,.6); backdrop-filter:blur(2px); display:flex; align-items:center; justify-content:center; padding:14px }
+.cb-jan { background:var(--cartao,#fff); color:var(--texto,#0f2236); border-radius:18px; width:min(480px,100%); max-height:92vh; overflow:auto; box-shadow:0 20px 50px rgba(0,0,0,.35) }
+.cb-jan header { background:#c62828; color:#fff; padding:14px 16px }
+.cb-tag { display:inline-flex; align-items:center; gap:6px; font-weight:800; font-size:12px; letter-spacing:.08em }
+.cb-jan h3 { margin:6px 0 2px; font-size:1.25rem; line-height:1.2 }
+.cb-jan .cb-abrir { all:unset; cursor:pointer; color:#fff; text-decoration:underline; text-decoration-color:rgba(255,255,255,.4); text-underline-offset:3px }
+.cb-jan header small { color:#ffd7d7; font-size:.85rem }
+.cb-corpo { padding:14px 16px 16px }
+.cb-msg { background:#fff5f5; color:#3b0d0d; border-left:4px solid #c62828; border-radius:8px; padding:10px 12px; font-size:1rem; line-height:1.4; margin:0 0 12px; white-space:pre-wrap }
+.cb-rot { color:#5b6b7c; font-size:.85rem }
+.cb-chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px }
+.cb-chips button { border:1px solid #e3b4b4; background:#fff5f5; color:#8e1b1b; border-radius:99px; padding:8px 13px; font-weight:700; font-size:.88rem; min-height:auto; width:auto }
+.cb-pri { display:block; width:100%; background:#c62828; color:#fff; border:0; border-radius:12px; padding:14px; font-weight:700; font-size:1rem }
+.cb-vi { margin-top:12px }
+.cb-sec { background:#fff; color:#c62828; border:2px solid #c62828; border-radius:12px; padding:12px; font-weight:700 }
+.cb-escrever textarea { width:100%; min-height:84px; border:1px solid #e3b4b4; border-radius:12px; padding:10px; font:inherit }
+.cb-linha { display:flex; gap:10px; margin-top:8px } .cb-linha > * { flex:1 }
+.cb-nota { margin:10px 0 0; font-size:.75rem; color:#5b6b7c; text-align:center }
+.cb-status h2 { color:#c62828 }
+.cb-st { background:var(--cartao,#fff); border-radius:10px; padding:10px 12px; margin-top:8px; border:1px solid #f0d4d4; border-left:4px solid #c62828 }
+.cb-st-cab { display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap } .cb-st-cab small { color:#5b6b7c }
+.cb-st p { margin:4px 0 6px; color:#3b0d0d }
+.cb-st-li { display:flex; justify-content:space-between; gap:8px; padding:6px 0; border-top:1px solid #f3e6e6; font-size:.9rem }
+.cb-st-li em { font-style:normal; font-weight:700; text-align:right } .cb-st-li .ok { color:#1b7f3b } .cb-st-li .no { color:#c62828 }
+.cb-st-nota { color:#5b6b7c; font-size:.75rem }

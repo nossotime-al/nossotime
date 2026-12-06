@@ -1,0 +1,5 @@
+.vs-faixa { position:sticky; top:0; z-index:40; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; background:#103656; color:#fff; border-radius:12px; padding:10px 12px; margin:0 0 12px; font-size:.9rem }
+.vs-faixa span { display:inline-flex; align-items:center; gap:6px; min-width:0 }
+.vs-faixa button { background:#ed890d; color:#fff; border:0; border-radius:10px; padding:8px 12px; font-weight:700; width:auto; min-height:auto; white-space:nowrap }
+@media (max-width:360px) { .vs-faixa button { width:100% } }
+.vs-entrar { width:100%; margin:0 0 12px }

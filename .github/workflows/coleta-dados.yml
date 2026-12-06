@@ -1,0 +1,38 @@
+name: Coleta de dados públicos
+# Bloco 1 (APIs): busca os dados públicos de cada cliente (IBGE alfabetização e as próximas fontes)
+# e grava no banco. Roda sozinho todo dia às 6h de Maceió (9h UTC). Precisa do segredo FIREBASE_CONTA.
+on:
+  schedule:
+    - cron: '0 9 * * *'
+  workflow_dispatch:
+    inputs:
+      inst:
+        description: 'Só um cliente (ex.: prefeitura-maceio). Vazio = todos.'
+        required: false
+permissions:
+  contents: read
+concurrency:
+  group: coleta-dados
+jobs:
+  coletar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --omit=dev --no-audit --no-fund
+        working-directory: functions
+      - run: node coleta-rodar.js "$INST"
+        working-directory: functions
+        env:
+          FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
+          PORTAL_TRANSPARENCIA_CHAVE: ${{ secrets.PORTAL_TRANSPARENCIA_CHAVE }}
+          INST: ${{ github.event.inputs.inst }}
+          # B1-07: WhatsApp dos alertas fica desligado até a finalização (WHATSAPP_LIGADO=1 liga)
+          WHATSAPP_LIGADO: ${{ secrets.WHATSAPP_LIGADO }}
+          WHATSAPP_TOKEN: ${{ secrets.WHATSAPP_TOKEN }}
+          WHATSAPP_NUMERO_ID: ${{ secrets.WHATSAPP_NUMERO_ID }}
+          WHATSAPP_MODELO: ${{ secrets.WHATSAPP_MODELO }}
+          WHATSAPP_MODELO_SAUDE: ${{ secrets.WHATSAPP_MODELO_SAUDE }}
+          WHATSAPP_MODELO_ALERTA: ${{ secrets.WHATSAPP_MODELO_ALERTA }}

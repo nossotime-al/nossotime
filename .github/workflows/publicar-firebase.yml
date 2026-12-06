@@ -1,0 +1,47 @@
+name: Publicar regras e funções
+# Finalização: publica no projeto timeoperacao-eb6d2, sem Cloud Shell, com o segredo FIREBASE_CONTA.
+# - Regras do banco: sozinhas a cada mudança de firebase/database.rules.json no main, ou à mão.
+# - Funções do servidor (avisos no celular, vigias, relatório semanal, Atualizar agora): à mão, opção "funcoes" ou "tudo".
+on:
+  push:
+    branches: [main]
+    paths: [firebase/database.rules.json]
+  workflow_dispatch:
+    inputs:
+      o_que:
+        description: 'O que publicar'
+        type: choice
+        options: [regras, funcoes, tudo]
+        default: regras
+permissions:
+  contents: read
+concurrency:
+  group: publicar-firebase
+jobs:
+  regras:
+    if: github.event_name == 'push' || inputs.o_que != 'funcoes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node scripts/regras.mjs && git diff --exit-code firebase/database.rules.json
+      - run: npm install --omit=dev --no-audit --no-fund
+        working-directory: functions
+      - run: node publicar-regras.js
+        working-directory: functions
+        env:
+          FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
+      - uses: actions/upload-artifact@v4
+        with: { name: regras-anteriores, path: functions/regras-anteriores.json, retention-days: 90 }
+  funcoes:
+    if: github.event_name == 'workflow_dispatch' && inputs.o_que != 'regras'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with: { credentials_json: '${{ secrets.FIREBASE_CONTA }}' }
+      - uses: google-github-actions/setup-gcloud@v2
+      - run: bash functions/publicar-acoes.sh

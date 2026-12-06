@@ -1,0 +1,146 @@
+/* Card de dado público (Bloco 1), Modelo B "Barras comparadas". Usa as cores do tema do app. */
+.dp-card .dp-topo { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; min-width: 0 }
+.dp-card .dp-ico { width: 36px; height: 36px; flex: none; border-radius: 10px; display: grid; place-items: center; color: var(--acento); background: var(--chip); border: 1px solid var(--linha) }
+.dp-card .dp-tit { min-width: 0 }
+.dp-card .dp-tit b { display: block; font-size: 15.5px; color: var(--texto) }
+.dp-card .dp-tit small { display: block; font-size: 12px; color: var(--suave) }
+.dp-card .dp-linha { margin-top: 11px }
+.dp-card .dp-t { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 13.5px; color: var(--texto) }
+.dp-card .dp-t span { min-width: 0; overflow-wrap: anywhere }
+.dp-card .dp-t b { font-size: 15px; white-space: nowrap }
+.dp-card .dp-trilho { height: 10px; border-radius: 6px; background: var(--chip); overflow: hidden; margin-top: 6px }
+.dp-card .dp-trilho i { display: block; height: 100%; border-radius: 6px; background: color-mix(in srgb, var(--suave) 55%, transparent) }
+.dp-card .aqui .dp-trilho i { background: linear-gradient(90deg, var(--acento), color-mix(in srgb, var(--acento) 70%, #fff)) }
+.dp-card .dp-data { display: flex; align-items: center; gap: 6px; margin: 12px 0 0; font-size: 11.5px; color: var(--suave) }
+.dp-card .dp-data .ic { flex: none }
+.dp-card.clicavel { cursor: pointer }
+.dp-card .dp-abrir { margin-left: auto; color: var(--suave) }
+/* Tela "Dados públicos" (Modelo B, quadros das fontes) */
+.dp-tela { max-width: 760px; margin: 0 auto; padding-bottom: 24px }
+.dp-tela.cheia { position: fixed; inset: 0; z-index: 900; max-width: none; overflow-y: auto; background: var(--fundo); padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 24px max(10px, env(safe-area-inset-left)) }
+.dp-tela.cheia > * { max-width: 900px; margin-left: auto; margin-right: auto }
+.dp-cab { display: flex; align-items: center; gap: 10px; padding: 6px 2px 12px }
+.dp-bt { width: 40px; height: 40px; flex: none; border-radius: 11px; display: grid; place-items: center; background: var(--cartao); border: 1px solid var(--linha); color: var(--texto); padding: 0 }
+.dp-cab-t { flex: 1; min-width: 0 }
+.dp-cab-t b { display: block; font-size: 17px; color: var(--texto) }
+.dp-cab-t span { display: block; font-size: 11.5px; letter-spacing: .12em; color: var(--suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.dp-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 12px }
+.dp-quadro { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 10px; min-height: 92px; text-align: left; padding: 12px; border-radius: 16px; background: var(--cartao); border: 1px solid var(--linha); color: var(--acento); cursor: pointer }
+.dp-quadro b { display: block; font-size: 14px; color: var(--texto); line-height: 1.25 }
+.dp-quadro small { display: block; font-size: 11.5px; color: var(--suave); margin-top: 2px }
+.dp-quadro.on { border-color: var(--acento); box-shadow: inset 0 0 0 1px var(--acento) }
+.dp-quadro.off { opacity: .45; cursor: default }
+.dp-pagina .dp-lugar { padding-bottom: 12px; margin-bottom: 4px; border-bottom: 1px solid var(--linha) }
+.dp-pagina .dp-lugar b { display: block; font-size: 22px; color: var(--texto) }
+.dp-pagina .dp-lugar span { font-size: 12px; color: var(--suave) }
+.dp-sec { font-size: 11px; font-weight: 700; letter-spacing: .14em; color: var(--suave); margin: 16px 0 6px }
+.dp-frase { font-size: 14px; line-height: 1.5; margin: 12px 0 0; color: var(--texto) }
+.dp-breve { display: flex; gap: 8px; align-items: center; margin: 14px 0 0; padding: 11px 12px; border: 1px dashed var(--linha); border-radius: 14px; font-size: 12.5px; color: var(--suave) }
+.dp-breve .ic { flex: none }
+.dp-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 2px }
+.dp-chips button { font-size: 13px; padding: 7px 12px; border-radius: 20px; border: 1px solid var(--linha); background: transparent; color: var(--texto) }
+.dp-chips button.on { background: var(--acento); border-color: var(--acento); color: var(--primario-t) }
+.dp-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--linha) }
+.dp-item > span { min-width: 0 }
+.dp-item b { display: block; font-size: 14px; color: var(--texto); overflow-wrap: anywhere }
+.dp-item small { display: block; font-size: 12px; color: var(--suave) }
+.dp-item .dp-v { text-align: right; flex: none }
+.dp-min { margin-bottom: 4px }
+.dp-min small { display: block; font-size: 12px; color: var(--suave); margin-top: 5px }
+.dp-min.abaixo .dp-trilho i { background: var(--ouro) }
+.dp-min.abaixo small { color: var(--ouro) }
+.dp-aviso { display: flex; gap: 8px; align-items: flex-start; margin: 14px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--amar-f); color: var(--amar-t); font-size: 12.5px; line-height: 1.4 }
+.dp-aviso .ic { flex: none; margin-top: 1px }
+.dp-link { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--linha); color: var(--acento); font-size: 13.5px; text-decoration: none }
+.dp-link span { min-width: 0 }
+.dp-link .ic { flex: none }
+.dp-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; margin-top: 12px }
+.dp-kpis div { border: 1px solid var(--linha); border-radius: 12px; padding: 10px; min-width: 0 }
+.dp-kpis b { display: block; font-size: 20px; color: var(--texto) }
+.dp-kpis small { display: block; font-size: 11.5px; color: var(--suave); line-height: 1.3 }
+.dp-busca { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--linha); background: var(--campo); color: var(--texto); font-size: 14px; margin-top: 4px }
+
+/* B1-07 alertas de recursos recebidos · Modelo A (Faixas verdes) */
+.ar-card { --ar: var(--ok, #1fae7a) }
+.ar-card .ar-sec { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 11.5px; font-weight: 700; letter-spacing: .14em; color: var(--suave) }
+.ar-card .ar-sec em { font-style: normal; letter-spacing: .03em; color: var(--ar); white-space: nowrap }
+.ar-faixa { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; margin-bottom: 9px; padding: 11px 12px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--ar) 35%, var(--linha)); border-left: 4px solid var(--ar); background: linear-gradient(90deg, color-mix(in srgb, var(--ar) 14%, transparent), transparent 55%) }
+.ar-faixa .ar-ic { width: 34px; height: 34px; flex: none; border-radius: 10px; display: grid; place-items: center; color: var(--ar); background: color-mix(in srgb, var(--ar) 15%, transparent) }
+.ar-faixa .ar-m { flex: 1; min-width: 0 }
+.ar-faixa b { display: block; font-size: 16px }
+.ar-faixa small { display: block; font-size: 12px; line-height: 1.35; color: var(--suave); overflow-wrap: anywhere }
+.ar-faixa .ar-ac { width: 100%; display: flex; justify-content: flex-end; gap: 6px; margin-top: -4px }
+.ar-faixa .ar-ac button { width: 32px; height: 32px; display: grid; place-items: center; padding: 0; border-radius: 9px; border: 1px solid var(--linha); background: var(--chip); color: var(--suave); cursor: pointer }
+.ar-pilha { position: relative; display: block; width: 100%; height: 72px; padding: 0; border: 0; background: none; cursor: pointer; color: inherit; text-align: left }
+.ar-pilha i, .ar-pilha .p1 { position: absolute; left: 0; right: 0; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--ar) 35%, var(--linha)); background: var(--cartao) }
+.ar-pilha i { height: 56px }
+.ar-pilha .p3 { top: 14px; transform: scale(.92); opacity: .5 }
+.ar-pilha .p2 { top: 7px; transform: scale(.96); opacity: .75 }
+.ar-pilha .p1 { top: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 14px; border-left: 4px solid var(--ar) }
+.ar-pilha .p1 > span { flex: 1; min-width: 0 }
+.ar-pilha b { font-size: 15px }
+.ar-pilha small { display: block; font-size: 12px; color: var(--suave) }
+.ar-menos { width: 100%; padding: 8px; border: 0; background: none; color: var(--acento); font-size: 13px; cursor: pointer }
+.ar-card .ar-rel { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px }
+.dp-mais { display: block; width: 100%; margin-top: 12px; padding: 10px; border-radius: 12px; border: 1px solid var(--linha); background: var(--chip); color: var(--acento); font-weight: 600; cursor: pointer }
+.dp-item small + small { margin-top: 1px }
+.ar-card.ar-saude { --ar: var(--verm-t, #c0392b) }
+/* B1-09 doenças (SINAN) */
+.dp-doenca { margin-top: 12px; padding: 12px; border-radius: 14px; border: 1px solid var(--linha); background: var(--cartao) }
+.dp-doenca.acima { border-color: color-mix(in srgb, var(--verm-t, #c0392b) 45%, var(--linha)); border-left: 4px solid var(--verm-t, #c0392b) }
+.dp-doenca-t { display: flex; justify-content: space-between; align-items: center; gap: 8px }
+.dp-doenca-t b { font-size: 16px }
+.dp-doenca-t em { font-style: normal; font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 99px; color: var(--verm-t, #c0392b); background: var(--verm-f, #fdecea); white-space: nowrap }
+.dp-doenca-t span { font-size: 12px; color: var(--suave); white-space: nowrap }
+.dp-doenca-n { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px }
+.dp-doenca-n b { display: block; font-size: 18px }
+.dp-doenca-n small { display: block; font-size: 11.5px; line-height: 1.3; color: var(--suave) }
+.dp-semanas { position: relative; display: flex; align-items: flex-end; gap: 1px; height: 64px; margin-top: 12px }
+.dp-semanas i { flex: 1; min-width: 0; border-radius: 2px 2px 0 0; background: color-mix(in srgb, var(--suave) 35%, transparent) }
+.dp-semanas i.deste { background: var(--acento) }
+.dp-doenca.acima .dp-semanas i.deste:last-of-type { background: var(--verm-t, #c0392b) }
+.dp-semanas .dp-media { position: absolute; left: 0; right: 0; height: 0; border-top: 1.5px dashed var(--texto) ; opacity: .6 }
+.dp-doenca-r { display: block; margin-top: 6px; font-size: 11px; color: var(--suave) }
+.dp-link { text-decoration: none; color: inherit }
+/* B1-10 vacinação */
+.dp-vac .dp-trilho { position: relative; overflow: visible }
+.dp-vac .dp-trilho s { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--texto); opacity: .55; text-decoration: none }
+.dp-vac.abaixo .dp-trilho i { background: var(--verm-t, #c0392b) }
+.dp-vac.abaixo .dp-t b { color: var(--verm-t, #c0392b) }
+.dp-vac.ok .dp-trilho i { background: var(--ok, #1fae7a) }
+.dp-vac > small { display: block; margin-top: 3px; font-size: 11.5px; color: var(--suave) }
+.ar-faixa.ruim { --ar: var(--verm-t, #c0392b) }
+.ar-faixa.bom { --ar: var(--ok, #1fae7a) }
+/* B1-12 assistência social */
+.dp-meses { gap: 3px }
+.dp-var { margin: 10px 0 0; font-size: 12.5px; font-weight: 600; color: var(--suave) }
+.dp-var.ruim { color: var(--verm-t, #c0392b) }
+.dp-var.bom { color: var(--ok, #1fae7a) }
+/* B1-13 internações e botão Atualizar agora */
+.dp-kpis > div.ruim b { color: var(--verm-t, #c0392b) }
+.dp-atualizando { margin: -4px 2px 10px; font-size: 12.5px; color: var(--suave) }
+.dp-bt.girando svg { animation: dp-gira 1s linear infinite }
+@keyframes dp-gira { to { transform: rotate(360deg) } }
+/* B1-15 mortalidade */
+.dp-anos { gap: 8px }
+.dp-anos-r { display: flex; gap: 8px; margin-top: 4px }
+.dp-anos-r span { flex: 1; text-align: center; font-size: 10.5px; color: var(--suave) }
+
+/* B1-18 estado nutricional (SISVAN) */
+.dp-sv { margin-top: 12px }
+.dp-sv .dp-t { display: flex; justify-content: space-between; gap: 8px; align-items: baseline }
+.dp-sv .dp-t small { color: var(--suave); font-size: 12px }
+.dp-sv.destaque { padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--acento) 8%, transparent); border: 1px solid color-mix(in srgb, var(--acento) 25%, transparent) }
+.dp-sv.destaque .dp-t span { font-weight: 700 }
+.dp-sv-barra { display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: var(--chip); margin-top: 6px }
+.dp-sv-barra i { display: block; height: 100% }
+.dp-sv-leg { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--suave) }
+.dp-sv-leg span { display: inline-flex; align-items: center; gap: 6px }
+.dp-sv-leg i { width: 10px; height: 10px; border-radius: 3px; display: inline-block }
+.sv-desnutricao { background: var(--verm-t, #c0392b) }
+.sv-adequado { background: var(--ok, #2e8b57) }
+.sv-sobrepeso { background: var(--ouro, #d4a017) }
+.sv-obesidade { background: var(--amar-t, #b5651d) }
+
+/* B2-19: botão Relatório no topo dos Dados públicos */
+.dp-bt.dp-rel { min-height:40px !important; padding:0; border-radius:11px; color:var(--texto); border-color:var(--linha); background:var(--cartao) }

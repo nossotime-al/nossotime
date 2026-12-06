@@ -3,25 +3,34 @@ import { AvisoVisualizei } from './AvisoVisualizei'
 import { useLigarMeuPainel } from './lib/meuPainel'
 import { useEffect, useMemo, useState } from 'react'
 import { onAuthStateChanged, type User } from 'firebase/auth'
-import { onValue, ref } from 'firebase/database'
-import { auth, db, INST, no, noInst, ORG, usarOrgao } from './lib/firebase'
+import { get, onValue, ref } from 'firebase/database'
+import { auth, db, INST, lerVisita, no, noInst, ORG, sairDaVisita, usarOrgao } from './lib/firebase'
+import { FaixaVisita } from './telas/Visita'
 import { ehDono, escolherOrgao, linkTimeOperacao, meusOrgaos, type OrgaoNT } from './lib/acesso'
 import { escutarAvisos, escutarConversas, escutarSecretarias, garantirGabinete, escutarSouGabinete, escutarItens, escutarMembros, escutarOnline, escutarReunioes, limparAvisosAntigos, marcarPresenca, type Aviso } from './lib/dados'
 import { alertar, ativos, suportado, ativarAlertas, vibrar } from './lib/alertas'
-import { assinatura, cartao, definirEsfera, nomeGoverno, nomeTipo, ehChefe, ehGabinetePrefeito, ehNucleo, tituloChefe, type Item, type Membro, type Reuniao } from './lib/modelo'
+import { assinatura, cartao, cargoChefe, definirEsfera, nomeGoverno, nomeTipo, ehChefe, ehGabinetePrefeito, ehNucleo, tituloChefe, type Item, type Membro, type Reuniao } from './lib/modelo'
 import { RelatorioSemanal, relatorioItens } from './telas/Relatorio'
 import { RankingMes } from './telas/RankingMes'
 import { LoginTV } from './telas/LoginTV'
+import { Antessala } from './telas/Antessala'
+import { LembretePerfil } from './telas/LembretePerfil'
 import { HistoricoTrimestre } from './telas/HistoricoTrimestre'
 import { Complementos } from './telas/Complementos'
 import { Entrada } from './telas/Entrada'
 import { Painel, pendentesDeResposta } from './telas/Painel'
 import { Caixa } from './telas/Caixa'
+import { SinoNotificacoes, useNotificacoes } from './telas/Notificacoes'
+import { JanelaCiencia } from './telas/Ciencia'
+import { JanelaCobranca } from './telas/Cobranca'
+import { marcarNotifLida, novidadesPorCartao } from './lib/notificacoes'
 import { NovoItem } from './telas/NovoItem'
 import { CriarTela } from './telas/CriarTela'
 import { ArquivoTelas } from './telas/ArquivoTelas'
 import { BloqueioTela } from './telas/BloqueioTela'
 import { Arrastavel } from './telas/Arrastavel'
+import { ItemFora } from './telas/ItemFora'
+import { TelaChefe } from './telas/TelaChefe'
 import { ItemTela } from './telas/ItemTela'
 import { Reunioes, ReuniaoTela } from './telas/Reunioes'
 import { Chat } from './telas/Chat'
@@ -41,7 +50,8 @@ import { AvisoVersao, BotaoAtualizar } from './telas/Atualizar'
 import { abrirComPasse } from './lib/passe'
 import { AvisosNaTela, AvisosTela } from './telas/AvisosFixados'
 import { escutarFixados, lerModeloAviso, podeEnviarAviso, type Fixado } from './lib/fixados'
-import { escutarOrgGabinete } from './lib/dados'
+import { escutarMinhaAntessala, escutarOrgGabinete } from './lib/dados'
+import { DadosTela, areaDoOrgao } from './telas/DadosTela'
 
 const useHash = () => {
   const [h, setH] = useState(location.hash || '#painel')
@@ -66,10 +76,25 @@ export default function App() {
     let vivo = true
     void meusOrgaos(user.uid).then((l) => {
       if (!vivo) return
-      escolherOrgao(l); setOrgaos(l)
+      const vis = lerVisita()
+      const emVisita = Boolean(vis && vis.inst === INST && vis.org === ORG && !l.some((o) => o.inst === INST && o.org === ORG))
+      if (!emVisita) escolherOrgao(l)
+      setOrgaos(l)
+      // B2-16: chefe do topo visitando uma secretaria entra com o perfil do Gabinete (Prefeito/Governador, Vice, Gabinete deles)
+      const comoTopo = async (): Promise<Membro | null> => {
+        if (!emVisita || !vis) return null
+        const s = await get(ref(db, `instituicoes/${INST}/orgaos/${vis.volta}/membros/${user.uid}`)).catch(() => null)
+        const m = s?.val() as Membro | null
+        return m?.ativo && ehGabinetePrefeito(m.tipo) ? { ...m, id: user.uid, visita: vis.volta } : null
+      }
       // o dono (Time ADM) entra em qualquer cliente como ADM, mesmo sem ser membro (não aparece na equipe)
       const comoDono = (): Membro | null => (ehDono() && user.emailVerified ? { id: user.uid, nome: user.displayName || 'Time ADM', tipo: 'secretario', setor_id: 'gabinete', setor_nome: 'Gabinete', ativo: true, adm: true, visitante: true, dono: true } : null)
-      fim = onValue(no('membros', user.uid), (s) => setEu(s.exists() ? { ...(s.val() as Membro), id: user.uid } : comoDono()), () => setEu(comoDono()))
+      const semPerfil = () => void comoTopo().then((m) => {
+        if (m) return setEu(m)
+        if (emVisita) { sairDaVisita(); setVersao((v) => v + 1); return }
+        setEu(comoDono())
+      })
+      fim = onValue(no('membros', user.uid), (s) => (s.exists() ? setEu({ ...(s.val() as Membro), id: user.uid }) : semPerfil()), semPerfil)
     })
     return () => { vivo = false; fim() }
   }, [user, versao])
@@ -98,7 +123,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   useLigarMeuPainel(eu.id, eu.tipo)
   useEffect(() => escutarConversas(eu.id, (c) => setChatsNovos(c.filter((x) => !x.lida).length)), [eu.id])
   // Prefeito e Vice veem tudo do Gabinete do Prefeito; o Secretário, tudo da secretaria dele
-  const veTudo = ehChefe(eu.tipo) || Boolean(eu.dono)
+  const veTudo = ehChefe(eu.tipo) || Boolean(eu.dono) || Boolean(eu.visita)
   const doGabinete = ehGabinetePrefeito(eu.tipo)
   const adm = Boolean(eu.adm || eu.dono)
   // Modo Prefeitura: o Gabinete da prefeitura (marcado pelo dono) vê todas as secretarias
@@ -107,7 +132,8 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   // Regra do dono (30/11, 2º aviso): perfis de secretaria (Secretário, Gabinete do Secretário, Servidor) NUNCA veem outras secretarias,
   // mesmo marcados antes como Gabinete ou sendo o dono logado com perfil de Secretário. Só Prefeito/Governador, Vice, Gabinete deles
   // e o dono entrando como visitante (sem perfil no órgão) veem todas.
-  const verTodas = doGabinete || Boolean(eu.prefeito) || Boolean(eu.dono && eu.visitante)
+  // B2-16: visitando uma secretaria, o chefe vê a tela dela como o Secretário (sem o Modo Prefeitura)
+  const verTodas = !eu.visita && (doGabinete || Boolean(eu.prefeito) || Boolean(eu.dono && eu.visitante))
   const gabinete = doGabinete || (marcadoGab && verTodas)
   useEffect(() => { void garantirGabinete(eu) }, [eu.id, eu.tipo])
   const [secs, setSecs] = useState<{ org: string; nome: string }[]>([])
@@ -126,11 +152,15 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   useEffect(() => { const f = () => setModeloAviso(lerModeloAviso()); addEventListener('nt-aviso', f); return () => removeEventListener('nt-aviso', f) }, [])
   const [gabOrg, setGabOrg] = useState('')
   useEffect(() => escutarOrgGabinete(setGabOrg), [])
+  // B2-18: quem cuida da antessala do chefe (convite ou Time ADM); o Gabinete do chefe e o dono também abrem a tela
+  const [minhaAntessala, setMinhaAntessala] = useState(false)
+  useEffect(() => escutarMinhaAntessala(eu.id, setMinhaAntessala), [eu.id])
+  const veAntessala = Boolean(gabOrg) && (minhaAntessala || Boolean(eu.antessala) || doGabinete || Boolean(eu.dono))
   const [modeloCliente, setModeloCliente] = useState<number | null>(null)
   useEffect(() => onValue(ref(db, `orgaos/${ORG}/config/modelo`), (s) => setModeloCliente(typeof s.val() === 'number' ? (s.val() as number) : null), () => undefined), [])
   const enviaAvisos = podeEnviarAviso(eu, ORG, gabOrg, modeloCliente)
   const doGabineteNoOrgao = (doGabinete && ORG === gabOrg) || Boolean(eu.dono && eu.visitante)
-  const cargoAviso = eu.dono ? 'Equipe Nosso Time' : ehGabinetePrefeito(eu.tipo) ? nomeTipo(eu.tipo) : `Secretário · ${nomeOrg}`
+  const cargoAviso = eu.dono ? 'Equipe Nosso Time' : ehGabinetePrefeito(eu.tipo) ? nomeTipo(eu.tipo) : `Secretário(a) · ${nomeOrg}`
 
   useEffect(() => escutarItens(eu.id, veTudo, setItens), [eu.id, veTudo])
   useEffect(() => escutarMembros(setMembros), [])
@@ -173,24 +203,38 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   useEffect(() => { const m = matchMedia('(min-width:900px)'); const f = () => setLargo(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f) }, [])
   const membrosAtivos = useMemo(() => membros.filter((m) => m.ativo), [membros])
   // botão do meio pisca com o número de itens novos para mim (ainda não iniciados)
-  const novosParaMim = useMemo(() => itens.filter((i) => i.status === 'aberto' && !i.iniciado_em && i.criador !== eu.id && i.participantes?.[eu.id] && i.participantes[eu.id].aceito !== false).length, [itens, eu.id])
   const [rota, arg] = hash.slice(1).split('/')
+  // B2-03: notificações (sino) e cartões com novidade; abrir o cartão marca as notificações dele como lidas
+  const notificacoes = useNotificacoes(eu.id, itens)
+  const cartoesNovos = novidadesPorCartao(notificacoes).size
+  useEffect(() => {
+    if (rota !== 'item' || !arg) return
+    for (const n of notificacoes) if (!n.lido && n.item === arg) void marcarNotifLida(eu.id, n)
+  }, [rota, arg, notificacoes, eu.id])
+  const novosParaMim = useMemo(() => itens.filter((i) => i.status === 'aberto' && !i.iniciado_em && i.criador !== eu.id && i.participantes?.[eu.id] && i.participantes[eu.id].aceito !== false).length, [itens, eu.id])
   const nucleo = ehNucleo(eu.tipo)
+  // Dados públicos (Bloco 1): todos os chefes (Prefeito, Governador, Vice, Secretário), o Gabinete e o dono
+  const veDados = ehChefe(eu.tipo) || ehGabinetePrefeito(eu.tipo) || Boolean(eu.dono)
   let tela
-  if (rota === 'caixa') tela = <Caixa itens={itens} filtro={arg ?? ''} ir={ir} veTudo={veTudo} eu={eu} />
+  if (rota === 'caixa') tela = <Caixa itens={itens} filtro={arg ?? ''} ir={ir} veTudo={veTudo} eu={eu} notificacoes={notificacoes} />
   else if (rota === 'criar-tela') tela = <CriarTela eu={eu} />
   else if (rota === 'arquivo-telas') tela = <ArquivoTelas eu={eu} />
   else if (rota === 'ranking') tela = <RankingMes eu={eu} periodo={arg || new Date().toISOString().slice(0, 7)} />
   else if (rota === 'historico') tela = <HistoricoTrimestre eu={eu} periodo={arg || new Date().toISOString().slice(0, 7)} />
   else if (rota === 'novo') tela = <NovoItem eu={eu} membros={membrosAtivos} online={online} ir={ir} secretarias={secs} />
-  else if (rota === 'item' && largo && lateral === 'B') tela = <div className="dividido"><Caixa itens={itens} filtro="abertos" ir={ir} veTudo={veTudo} /><div className="dividido-det"><ItemTela key={arg} item={itens.find((i) => i.id === arg)} eu={eu} membros={membros} online={online} veTudo={veTudo} adm={adm} ir={ir} /></div></div>
+  else if (rota === 'item' && largo && lateral === 'B') tela = <div className="dividido"><Caixa itens={itens} filtro="abertos" ir={ir} veTudo={veTudo} notificacoes={notificacoes} /><div className="dividido-det"><ItemTela key={arg} item={itens.find((i) => i.id === arg)} eu={eu} membros={membros} online={online} veTudo={veTudo} adm={adm} ir={ir} /></div></div>
+  // B2-13: comando que o topo mandou direto para outra secretaria (#fora/{org}/{id})
+  else if (rota === 'fora' && arg) tela = <ItemFora key={hash} eu={eu} org={arg} id={hash.slice(1).split('/')[2] ?? ''} nomeOrg={secs.find((s) => s.org === arg)?.nome ?? 'Secretaria'} ir={ir} />
+  else if (rota === 'tela-chefe' && arg) tela = <TelaChefe key={arg} eu={eu} chefe={arg} ir={ir} />
   else if (rota === 'item') tela = <ItemTela key={arg} item={itens.find((i) => i.id === arg)} eu={eu} membros={membros} online={online} veTudo={veTudo} adm={adm} ir={ir} />
   else if (rota === 'reunioes') tela = <Reunioes eu={eu} reunioes={reunioes} membros={membrosAtivos} online={online} ir={ir} />
   else if (rota === 'reuniao') tela = <ReuniaoTela key={arg} r={reunioes.find((r) => r.id === arg)} eu={eu} membros={membrosAtivos} online={online} adm={adm} ir={ir} />
   else if (rota === 'chat') tela = <Chat eu={eu} membros={membrosAtivos} online={online} com={arg ?? ''} ir={ir} gabinete={doGabinete} secretarias={secs} />
   else if (rota === 'adm' && adm) tela = <Adm eu={eu} />
   else if (rota === 'complementos' && adm) tela = <Complementos ir={ir} />
-  else if (rota === 'ajustes') tela = <Ajustes eu={eu} />
+  else if (rota === 'dados' && veDados) tela = <DadosTela fonte={arg ?? 'ibge'} ir={ir} nomeOrg={nomeOrg} area={ehGabinetePrefeito(eu.tipo) || doGabinete || (eu.dono && eu.tipo !== 'secretario') ? null : areaDoOrgao(nomeOrg)} />
+  else if (rota === 'ajustes') tela = <Ajustes key={arg ?? ''} eu={eu} abrir={arg === 'perfil' ? 'nome' : undefined} />
+  else if (rota === 'antessala' && veAntessala) tela = <Antessala eu={eu} gabOrg={gabOrg} />
   else if (rota === 'avisos' && enviaAvisos) tela = <AvisosTela eu={eu} cargo={cargoAviso} secretarias={doGabineteNoOrgao ? secs : []} gabineteOrg={gabOrg} />
   else if (rota === 'prefeitura' && modoPrefeitura) tela = <Prefeitura orgaos={orgaos} trocar={trocar} />
   else if (rota === 'prefeitura' && minhaSec) tela = <Secretaria s={{ org: ORG, nome: nomeOrg }} itens={itens} unidades={un.nome} />
@@ -211,6 +255,9 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
     <div className="app" data-lateral={lateral}>
       <JanelaSenha />
       <AvisoVisualizei eu={eu} />
+      {/* B2-04: ciência dos comandos do chefe (Modelo B, sem travar; volta ao abrir de novo) */}
+      <JanelaCiencia eu={eu} itens={itens} membros={membros} ir={ir} />
+      <JanelaCobranca eu={eu} itens={itens} ir={ir} />
       {bloqueioAberto && <BloqueioTela fechar={() => setBloqueioAberto(false)} />}
       {suporteAberto && <Suporte fechar={() => setSuporteAberto(false)} nome={eu.nome} app="Nosso Time" orgao={ORG} />}
       <header className="topo">
@@ -222,6 +269,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
           {(veTudo || gabinete) && <a href="#sala" className="so-desktop btn sala-btn"><Icone n="sala" t={18} /> Sala de Comando</a>}
           {/* botão Início visível (pedido do dono 30/11: a logo sozinha o usuário não identifica) */}
           <a href="#painel" className="btn quieto btn-inicio" title="Tela inicial" aria-label="Ir para a tela inicial" onClick={() => { setMenuAberto(false); scrollTo(0, 0) }}><Icone n="painel" t={18} /><span>Início</span></a>
+          <SinoNotificacoes uid={eu.id} lista={notificacoes} ir={ir} />
           <BotaoAtualizar className="btn quieto" />
           <button className="btn quieto menu-btn" aria-label="Menu" title="Menu" aria-expanded={menuAberto} onClick={() => setMenuAberto(!menuAberto)}><Icone n="menu" t={20} />{!alertasOk && (suportado() || precisaGuiaIphone()) && <i className="ponto" />}</button>
         </div>
@@ -236,12 +284,14 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
               {(veTudo || gabinete) && <a href="#sala" className="menu-item so-desktop"><Icone n="sala" t={20} />Sala de Comando</a>}
               {modoPrefeitura && <a href="#prefeitura" className="menu-item"><Icone n="secretarias" t={20} />{nomeGoverno()} (todas as secretarias)</a>}
               {minhaSec && <a href="#prefeitura" className="menu-item"><Icone n={un.icone} t={20} />{un.nome} da secretaria</a>}
+              {veDados && <a href="#dados/ibge" className="menu-item"><Icone n="grafico" t={20} />Dados públicos</a>}
               {adm && <a href="#adm" className="menu-item"><Icone n="adm" t={20} />ADM</a>}
               {outraPlataforma && <a className="menu-item" href={outraPlataforma} target="_blank" rel="noopener" onClick={(e) => { e.preventDefault(); void abrirComPasse(outraPlataforma) }}><Icone n="trocar" t={20} />Ir para o Time Operação</a>}
               {orgaos.length > 1 && <>
                 <p className="menu-titulo">Trocar de órgão</p>
                 {orgaos.map((o) => <button key={o.inst + '/' + o.org} className={'menu-item' + (o.inst === INST && o.org === ORG ? ' ativo' : '')} onClick={() => { setMenuAberto(false); trocar(o) }}>{o.nome}</button>)}
               </>}
+              {veAntessala && <a href="#antessala" className="menu-item"><Icone n="tv" t={20} />Antessala do(a) {cargoChefe()}</a>}
               {enviaAvisos && <a href="#avisos" className="menu-item"><Icone n="avisos" t={20} />Avisos</a>}
               <a href="#ajustes" className="menu-item"><Icone n="config" t={20} />Configurações</a>
             </div>
@@ -251,11 +301,11 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
       <AvisosNaTela eu={eu} lista={fixados} modelo={modeloAviso} rota={rota} marca={marca} nomeOrg={nomeOrg} logo={logo} />
       {guiaIos && <GuiaIphone nome={'Nosso Time ' + marca} fechar={() => setGuiaIos(false)} />}
       {toast && <button className={'toast' + (toast.urgente ? ' urg' : '')} onClick={() => { setToast(null); if (toast.item) ir('#item/' + toast.item); else if (toast.reuniao) ir('#reuniao/' + toast.reuniao) }}><b>{toast.titulo}</b><span>{toast.texto}</span></button>}
-      <main className="conteudo">{tela}</main>
+      <main className="conteudo">{eu.visita && <FaixaVisita nomeOrg={nomeOrg} />}{rota !== 'ajustes' && <LembretePerfil eu={eu} ir={ir} />}{tela}</main>
       <nav className="dock">
         <a href="#painel" className="dock-marca so-lateral"><img src={logo || iconeNT} alt="" /><span><b>Nosso Time{cidadeNaOrg ? '' : ' ' + marca}</b><small>{nomeOrg}</small></span></a>
         {aba('painel', 'painel', 'Painel')}
-        {doGabinete && modoPrefeitura ? aba('prefeitura', 'secretarias', 'Secretarias') : aba('caixa', 'demandas', 'Demandas')}
+        {doGabinete && modoPrefeitura ? aba('prefeitura', 'secretarias', 'Secretarias') : aba('caixa', 'demandas', 'Demandas', cartoesNovos)}
         <a href="#novo" className={'central' + (novosParaMim ? ' pisca-central' : '')} aria-label={nucleo ? 'Novo Comando' : 'Nova Tarefa'}>{novosParaMim > 0 && <b className="contador-central" title="Novos para você">{novosParaMim}</b>}<i><Icone n="mais" t={26} /></i><span>{nucleo ? 'Comando' : 'Tarefa'}</span></a>
         {aba('reunioes', 'reunioes', 'Reuniões', reunioesPend)}
         {aba('chat', 'chat', 'Chat', chatsNovos)}

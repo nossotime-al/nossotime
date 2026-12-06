@@ -1,0 +1,25 @@
+name: Reenviar cobranças não vistas
+# Cobrança séria (dono, 06/12): quem não viu a cobrança em 2 horas recebe o aviso de novo (uma vez).
+# Roda a cada 30 minutos. Sem o segredo FIREBASE_CONTA (até a finalização) só avisa e termina.
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: cobrancas
+jobs:
+  reenviar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --omit=dev --no-audit --no-fund
+        working-directory: functions
+      - run: node cobrancas-rodar.js
+        working-directory: functions
+        env:
+          FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}

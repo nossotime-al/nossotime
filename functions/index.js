@@ -9,6 +9,31 @@ const functions = require('@google-cloud/functions-framework')
 const admin = require('firebase-admin')
 admin.initializeApp({ databaseURL: 'https://timeoperacao-eb6d2-default-rtdb.firebaseio.com' })
 
+/** B2-03: monta a mensagem completa do aviso (cartão, nível, prazo, descrição) e manda pelo WhatsApp. */
+async function whatsappDoAviso(inst, org, uid, aviso) {
+  if (process.env.WHATSAPP_LIGADO !== '1') return
+  const { whatsapp } = require('./alertas')
+  let detalhes = String(aviso.texto || '')
+  if (aviso.item) {
+    const it = (await admin.database().ref(`instituicoes/${inst}/orgaos/${org}/itens/${aviso.item}`).get()).val()
+    if (it) {
+      const prazo = it.prazo ? new Date(it.prazo).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' }) : ''
+      const nivel = { urgente: 'urgente', alta: 'prioridade alta', normal: 'normal', baixa: 'prioridade baixa' }[it.nivel] || ''
+      detalhes = [detalhes, [nivel, prazo && `prazo ${prazo}`].filter(Boolean).join(', '), it.descricao && `"${String(it.descricao).slice(0, 300)}"`].filter(Boolean).join(' · ')
+    }
+  }
+  const link = `https://nossotime.site/${aviso.item ? `#item/${aviso.item}` : aviso.reuniao ? `#reuniao/${aviso.reuniao}` : ''}`
+  const campos = [String(aviso.titulo), detalhes || '-', link]
+  // B2-04 (dono): comando ou monitoramento do chefe vem com o botão "Dar ciência"; a ciência dada no WhatsApp
+  // aparece no sistema (carimbo "pelo WhatsApp"). Modelo aviso_ciencia = aviso_pessoa + 1 botão de resposta rápida.
+  const { precisaCiencia, botaoCiencia } = require('./whatsapp')
+  if (aviso.item && await precisaCiencia(inst, org, aviso.item, uid)) {
+    return whatsapp([uid], process.env.WHATSAPP_MODELO_CIENCIA || 'aviso_ciencia', campos, null, null, null,
+      (u, fone) => botaoCiencia(u, fone, inst, org, aviso.item))
+  }
+  await whatsapp([uid], process.env.WHATSAPP_MODELO_AVISO || 'aviso_pessoa', campos)
+}
+
 functions.cloudEvent('avisoPush', async (ev) => {
   let d = ev.data
   if (Buffer.isBuffer(d)) d = d.toString()
@@ -18,6 +43,9 @@ functions.cloudEvent('avisoPush', async (ev) => {
   const p = caminho.split('/') // instituicoes / inst / orgaos / org / avisos / uid / k
   const uid = p[5]
   if (!uid || !aviso || !aviso.titulo) return
+  // B2-03 (dono): toda notificação da pessoa vai também para o WhatsApp dela, com todos os detalhes.
+  // Desligado até a finalização (WHATSAPP_LIGADO=1 e o modelo aviso_pessoa aprovado na Meta).
+  await whatsappDoAviso(p[1], p[3], uid, aviso).catch((e) => console.error('whatsapp aviso', e.message))
   const snap = await admin.database().ref(`push_tokens/${uid}`).get()
   const lista = Object.entries(snap.val() || {}).filter(([, t]) => t && t.token && t.app !== 'op')
   if (!lista.length) return
@@ -114,6 +142,9 @@ functions.cloudEvent('opInspecao', async (ev) => {
 require('./vigias')
 require('./semanal')
 require('./passe')
+require('./coleta')
+require('./cobrancas') // cobrança séria: reenvio em 2 horas (função HTTP reenviarCobrancas)
+require('./whatsapp') // Modelo B do WhatsApp dos chefes (desligado até WHATSAPP_LIGADO=1)
 
 /* ------------------------------------------------------------------ Avisos fixados (pedido do dono 30/11)
  * Quando o Gabinete do Prefeito/Governador, o Secretário (secretaria única) ou o Time ADM grava um aviso em

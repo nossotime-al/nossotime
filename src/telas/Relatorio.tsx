@@ -4,7 +4,8 @@ import { get } from 'firebase/database'
 import logoNT from '../assets/nosso-time.svg'
 import { auth, no, noInst } from '../lib/firebase'
 import { marcaGuardada } from '../lib/marcaApp'
-import { atrasado, fechado, quando, type Item, type Reuniao } from '../lib/modelo'
+import { atrasado, fechado, quando, type Diligencia, type Item, type Reuniao } from '../lib/modelo'
+import { Icone } from '../icones'
 
 /*
  * Relatório em qualquer tela, para todos os perfis: o botão "📄 Relatório" abre uma folha pronta para
@@ -15,7 +16,12 @@ import { atrasado, fechado, quando, type Item, type Reuniao } from '../lib/model
 /** barra = índice da coluna numérica que vira barra (gráfico dentro da tabela). */
 export type Secao = { titulo: string; colunas: string[]; linhas: (string | number)[][]; vazio?: string; barra?: number }
 export type Fatia = { rotulo: string; valor: number; cor: string }
-export type DadosRelatorio = { titulo: string; sub?: string; numeros: { rotulo: string; valor: string | number; cor?: string }[]; secoes: Secao[]; grafico?: { titulo: string; fatias: Fatia[] }; resumo?: string }
+/** B2-02: foto anexada no cartão, com a data e quem anexou. grupo = de qual cartão (relatórios com vários). */
+export type FotoRelatorio = { url: string; legenda: string; quando: number; quem: string; grupo?: string }
+/** html (B2-19): retrato da tela (quadros de dados, gráficos), copiado do que a pessoa está vendo, sem os botões. */
+export type DadosRelatorio = { titulo: string; sub?: string; numeros: { rotulo: string; valor: string | number; cor?: string }[]; secoes: Secao[]; grafico?: { titulo: string; fatias: Fatia[] }; resumo?: string; fotos?: FotoRelatorio[]; html?: string; texto?: string[] }
+/** Máximo de fotos num relatório de vários cartões (o PDF não fica gigante); o resto fica no app. */
+export const LIMITE_FOTOS = 60
 export type Periodo = 7 | 30 | 90 | 0
 const PERIODOS: { p: Periodo; t: string }[] = [{ p: 7, t: '7 dias' }, { p: 30, t: '30 dias' }, { p: 90, t: '90 dias' }, { p: 0, t: 'Tudo' }]
 export const desdeDe = (p: Periodo) => (p ? Date.now() - p * 864e5 : 0)
@@ -30,19 +36,58 @@ export function textoWhatsApp(d: DadosRelatorio, p: Periodo) {
     s.linhas.slice(0, 10).forEach((l) => linhas.push(`- ${l.filter((x) => x !== '' && x != null).join(' · ')}`))
     if (s.linhas.length > 10) linhas.push(`(+${s.linhas.length - 10} no PDF)`)
   })
+  if (d.texto?.length) { linhas.push(''); d.texto.slice(0, 40).forEach((t) => linhas.push(t)); if (d.texto.length > 40) linhas.push('(continua no PDF)') }
   linhas.push('', '_Nosso Time_')
   return linhas.filter((l, i, a) => !(l === '' && a[i - 1] === '')).join('\n')
 }
 
 /** Botão + folha do relatório. `gerar` recebe a data inicial do período escolhido (0 = tudo). */
 export function BotaoRelatorio({ gerar, rotulo = '📄 Gerar relatório', classe = '', semPeriodo }: { gerar: (desde: number) => DadosRelatorio; rotulo?: ReactNode; classe?: string; semPeriodo?: boolean }) {
+  const aria = typeof rotulo === 'string' ? undefined : 'Gerar relatório'
   const [aberto, setAberto] = useState(false)
   return (
     <>
-      <button className={'botao-relatorio ' + classe} onClick={() => setAberto(true)}>{rotulo}</button>
+      <button className={'botao-relatorio ' + classe} aria-label={aria} title={aria} onClick={() => setAberto(true)}>{rotulo}</button>
       {aberto && <FolhaRelatorio gerar={gerar} fechar={() => setAberto(false)} semPeriodo={semPeriodo} />}
     </>
   )
+}
+
+/*
+ * B2-19 (dono, 06/12): "tudo gera relatório, sem exceção". Para telas de dados (quadros, gráficos), o relatório é o
+ * retrato do que a pessoa está vendo: copia a parte da tela, tira botões e campos, e põe na folha do PDF.
+ * Como só copia o que já está na tela, cada perfil só leva no relatório o que já pode ver.
+ */
+export function retratoDaTela(el: HTMLElement | null, titulo: string, sub?: string): DadosRelatorio {
+  if (!el) return { titulo, sub, numeros: [], secoes: [], resumo: 'Nada na tela para o relatório.' }
+  const c = el.cloneNode(true) as HTMLElement
+  c.querySelectorAll('button, input, textarea, select, [data-sem-relatorio], .dp-grade, .dp-cab, .rel-canto, .botao-relatorio').forEach((x) => x.remove())
+  c.querySelectorAll('[style*="position: fixed"], [style*="position:fixed"]').forEach((x) => x.removeAttribute('style'))
+  const texto = (el.innerText || '').split('\n').map((t) => t.trim()).filter((t) => t && t.length < 200)
+  return { titulo, sub, numeros: [], secoes: [], html: c.innerHTML, texto: texto.filter((t, i) => t !== texto[i - 1]) }
+}
+/** Botão Relatório para uma tela de dados: gera o retrato da parte da tela (alvo). */
+/**
+ * B2-27: relatório de auditoria (só o chefe gera). Entrega por entrega: quem disse quanto, texto e anexos. A IA (Gemini)
+ * dá uma avaliação inicial como auxílio, nunca a palavra final; ela liga na finalização (chave da IA).
+ */
+export function relatorioAuditoria(i: Item, d: Diligencia): DadosRelatorio {
+  const regs = Object.values(i.registros ?? {}).filter((r) => r.tipo === 'progresso' || r.tipo === 'parte_pct' || r.tipo === 'fechamento').sort((a, b) => a.em - b.em)
+  const maior = Math.max(0, ...Object.values(d.partes).map((x) => x.pct))
+  return {
+    titulo: 'Relatório de auditoria', sub: `${i.titulo} · diligência aberta em ${quando(d.em)}`,
+    numeros: [{ rotulo: '% do responsável', valor: `${d.pct_responsavel}%`, cor: '#ff5a5a' }, { rotulo: 'Maior % declarado', valor: `${maior}%` }, { rotulo: 'Registros', valor: regs.length }],
+    secoes: [
+      { titulo: 'Partes declaradas x decisão do responsável', colunas: ['Pessoa', 'Declarou', 'Responsável marcou', 'Diferença'],
+        linhas: Object.values(d.partes).map((x) => [x.nome, `${x.pct}%`, `${d.pct_responsavel}%`, `${x.pct - d.pct_responsavel} pontos`]) },
+      { titulo: 'Entrega por entrega', colunas: ['Data', 'Quem', 'O quê', '%', 'Texto', 'Anexos'],
+        linhas: regs.map((r) => [quando(r.em), r.nome, r.tipo === 'parte_pct' ? 'Parte informada' : r.tipo === 'fechamento' ? 'Fechamento' : 'Projeto (responsável)', r.pct != null ? `${r.pct}%` : '-', r.texto ?? '-', r.anexos?.length ?? 0]), vazio: 'Sem registros.' },
+    ],
+    texto: ['Avaliação inicial da IA: entra quando a IA (Gemini) for configurada, na finalização. Ela será só um auxílio para a decisão do chefe, não a palavra final.'],
+  }
+}
+export function BotaoRelatorioTela({ alvo, titulo, sub, rotulo, classe }: { alvo: () => HTMLElement | null; titulo: string; sub?: string; rotulo?: ReactNode; classe?: string }) {
+  return <BotaoRelatorio semPeriodo rotulo={rotulo ?? <><Icone n="documento" t={15} /> Relatório</>} classe={classe} gerar={() => retratoDaTela(alvo(), titulo, sub)} />
 }
 
 /** Relatório da semana (aberto pelo alerta de segunda-feira): a mesma folha, já nos últimos 7 dias. */
@@ -82,7 +127,7 @@ function FolhaRelatorio({ gerar, fechar, semPeriodo, inicial }: { gerar: (desde:
           <p className="rel-org">{[marcaGuardada() && `Nosso Time ${marcaGuardada()}`, cli.org].filter(Boolean).join(' · ') || 'Nosso Time'}</p>
           <h1>{d.titulo}</h1>
           {d.sub && <p className="rel-sub">{d.sub}</p>}
-          <p className="rel-meta">📅 {nomePeriodo(p)} · 🕒 gerado em {quando(Date.now())}{quemGerou ? ` · 👤 ${quemGerou}` : ''}</p>
+          <p className="rel-meta">📅 {d.html ? 'Como está na tela agora' : nomePeriodo(p)} · 🕒 gerado em {quando(Date.now())}{quemGerou ? ` · 👤 ${quemGerou}` : ''}</p>
         </header>
         {d.resumo && <p className="rel-resumo">{d.resumo}</p>}
         {d.numeros.length > 0 && <div className="rel-numeros">{d.numeros.map((n) => <div key={n.rotulo} className={n.cor ?? ''}><b>{n.valor}</b><span>{n.rotulo}</span></div>)}</div>}
@@ -105,11 +150,50 @@ function FolhaRelatorio({ gerar, fechar, semPeriodo, inicial }: { gerar: (desde:
             </section>
           )
         })}
+        {d.html && <div className="rel-tela" dangerouslySetInnerHTML={{ __html: d.html }} />}
+        {!!d.fotos?.length && <FotosRelatorio fotos={d.fotos} />}
         <footer><img src={logoNT} alt="" /> Relatório gerado pelo Nosso Time a partir dos registros do app, sem edição manual · {quando(Date.now())}</footer>
       </article>
     </div>,
     document.body,
   )
+}
+
+/** B2-02: fotos do cartão em grade. Até 6 fotos: 2 por linha, grandes; mais que isso: miniaturas, 4 por linha. */
+function FotosRelatorio({ fotos }: { fotos: FotoRelatorio[] }) {
+  const mostrar = fotos.slice(0, LIMITE_FOTOS)
+  const grupos = new Map<string, FotoRelatorio[]>()
+  mostrar.forEach((f) => grupos.set(f.grupo ?? '', [...(grupos.get(f.grupo ?? '') ?? []), f]))
+  const mini = mostrar.length > 6
+  return (
+    <section className="rel-fotos">
+      <h2>Fotos anexadas <small>{fotos.length}</small></h2>
+      {[...grupos.entries()].map(([g, fs]) => (
+        <div key={g || '-'} className="rel-fotos-grupo">
+          {g && <h3>{g}</h3>}
+          <div className={'rel-fotos-grade' + (mini ? ' mini' : '')}>
+            {fs.map((f, k) => (
+              <figure key={f.url + k}>
+                <img src={f.url} alt={f.legenda} loading="eager" />
+                <figcaption><b>{f.legenda}</b><span>{quando(f.quando)} · {f.quem}</span></figcaption>
+              </figure>
+            ))}
+          </div>
+        </div>
+      ))}
+      {fotos.length > LIMITE_FOTOS && <p className="dica">Mais {fotos.length - LIMITE_FOTOS} foto(s) no app. Gere o relatório de cada cartão para ver todas.</p>}
+    </section>
+  )
+}
+
+const ehImagem = (a: { tipo?: string; nome?: string; url?: string }) => /^image\//.test(a.tipo ?? '') || /\.(jpe?g|png|webp|gif|heic)$/i.test(a.nome ?? '')
+/** B2-02: todas as fotos anexadas num cartão (pedido, registros, entregas e fechamento), com data e quem anexou. */
+export function fotosDoItem(i: Item, grupo?: string): FotoRelatorio[] {
+  const fotos: FotoRelatorio[] = []
+  Object.values(i.registros ?? {}).forEach((r) => (r.anexos ?? []).filter(ehImagem).forEach((a) => fotos.push({ url: a.url, legenda: (r.texto || a.nome || 'Foto').slice(0, 80), quando: r.em, quem: r.nome, grupo })))
+  ;(i.fechamento?.anexos ?? []).filter(ehImagem).forEach((a) => fotos.push({ url: a.url, legenda: 'Fechamento: ' + (a.nome || 'foto'), quando: i.fechamento!.em, quem: i.fechamento!.nome, grupo }))
+  const vistos = new Set<string>()
+  return fotos.filter((f) => (vistos.has(f.url) ? false : (vistos.add(f.url), true))).sort((a, b) => a.quando - b.quando)
 }
 
 /* ---------------------------------------------------------------- relatórios prontos */
@@ -132,11 +216,21 @@ export function relatorioItens(itens: Item[], desde: number, titulo = 'Comandos 
     if (i.status === 'resolvido') x.r++
     porPessoa.set(p.nome, x)
   }))
+  // Cobrança séria (dono, 06/12): quantas cobranças cada pessoa recebeu e quanto tempo levou para ver
+  const cob = new Map<string, { n: number; v: number; ms: number }>()
+  doPeriodo.forEach((i) => Object.values(i.cobrancas ?? {}).forEach((c) => Object.entries(c.para ?? {}).forEach(([u, nome]) => {
+    const x = cob.get(nome) ?? { n: 0, v: 0, ms: 0 }; x.n++
+    const v = c.vistas?.[u]; if (v) { x.v++; x.ms += Math.max(0, v.em - c.em) }
+    cob.set(nome, x)
+  })))
+  const tempo = (x: { v: number; ms: number }) => { if (!x.v) return '—'; const m = Math.round(x.ms / x.v / 60000); return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}` }
+  const totalCob = [...cob.values()].reduce((a, x) => a + x.n, 0)
   const pessoas = [...porPessoa.entries()].sort((a, b) => b[1].t - a[1].t || b[1].a - a[1].a)
   const linha = (i: Item) => [i.titulo, i.tipo === 'comando' ? 'Comando' : 'Tarefa', situacaoItem(i), dia(i.prazo), quem(i), dia(i.criado_em)]
   const col = ['Assunto', 'Tipo', 'Situação', 'Prazo', 'Com quem', 'Criado em']
   return {
     titulo, sub,
+    fotos: doPeriodo.flatMap((i) => fotosDoItem(i, i.titulo)),
     resumo: `No período há ${doPeriodo.length} comando(s)/tarefa(s): ${abertos.length} em aberto, ${atras.length} atrasado(s) e ${resolvidos.length} resolvido(s).${atras.length ? ` Atenção: ${atras.length} passou(aram) do prazo.` : ' Nenhum atraso.'}`,
     grafico: { titulo: '📊 Situação no período', fatias: [
       { rotulo: 'Atrasados', valor: atras.length, cor: '#dc2626' },
@@ -150,9 +244,11 @@ export function relatorioItens(itens: Item[], desde: number, titulo = 'Comandos 
       { rotulo: 'Atrasados', valor: atras.length, cor: 'vermelho' },
       { rotulo: 'Resolvidos', valor: resolvidos.length, cor: 'verde' },
       { rotulo: 'Urgentes abertos', valor: abertos.filter((i) => i.nivel === 'urgente').length, cor: 'ouro' },
+      ...(totalCob ? [{ rotulo: 'Cobranças', valor: totalCob, cor: 'vermelho' as const }] : []),
     ],
     secoes: [
       { titulo: '⏰ Atrasados', colunas: col, linhas: atras.sort((a, b) => a.prazo - b.prazo).map(linha), vazio: 'Nenhum atrasado. 👏' },
+      ...(cob.size ? [{ titulo: 'Cobranças por pessoa', colunas: ['Pessoa', 'Cobranças', 'Vistas', 'Sem ver', 'Tempo até ver'], linhas: [...cob.entries()].sort((a, b) => b[1].n - a[1].n).map(([n, x]) => [n, x.n, x.v, x.n - x.v, tempo(x)]) }] : []),
       { titulo: '👥 Por pessoa', colunas: ['Pessoa', 'Abertos', 'Atrasados', 'Resolvidos'], linhas: pessoas.map(([n, x]) => [n, x.a, x.t, x.r]), barra: 1 },
       { titulo: '📋 Em aberto', colunas: col, linhas: abertos.filter((i) => !atrasado(i)).sort((a, b) => a.prazo - b.prazo).map(linha) },
       { titulo: '✅ Resolvidos', colunas: ['Assunto', 'Resolvido por', 'Em', 'Como'], linhas: resolvidos.map((i) => [i.titulo, i.fechamento?.nome ?? '-', dia(i.fechamento?.em), (i.fechamento?.texto ?? '').slice(0, 120)]) },
@@ -165,6 +261,7 @@ export function relatorioItem(i: Item): DadosRelatorio {
   const regs = Object.values(i.registros ?? {}).sort((a, b) => a.em - b.em)
   return {
     titulo: i.titulo,
+    fotos: fotosDoItem(i),
     sub: `${i.tipo === 'comando' ? 'Comando' : 'Tarefa'} · ${situacaoItem(i)} · criado por ${i.criador_assinatura} em ${quando(i.criado_em)}`,
     numeros: [
       { rotulo: 'Prazo', valor: dia(i.prazo) },
@@ -176,6 +273,8 @@ export function relatorioItem(i: Item): DadosRelatorio {
       { titulo: 'Descrição', colunas: ['Texto'], linhas: i.descricao ? [[i.descricao]] : [], vazio: 'Sem descrição.' },
       { titulo: 'Equipe', colunas: ['Pessoa', 'Papel', 'Situação'], linhas: Object.values(i.participantes ?? {}).map((p) => [p.nome, p.papel === 'apoio' ? 'Apoio' : 'Destino', p.concluiu ? 'Concluiu' : p.aceito === false ? 'Recusou' : '-']) },
       { titulo: 'Histórico', colunas: ['Quando', 'Quem', 'O quê'], linhas: regs.map((r) => [quando(r.em), r.nome, `${r.pct != null ? r.pct + '% ' : ''}${r.texto ?? ''}`]) },
+      // B2-19: cobranças do comando (quem foi cobrado, quando viu e o que respondeu)
+      ...(Object.keys(i.cobrancas ?? {}).length ? [{ titulo: 'Cobranças', colunas: ['Quando', 'Quem cobrou', 'Para', 'Viu', 'Resposta'], linhas: Object.values(i.cobrancas ?? {}).sort((a, b) => a.em - b.em).flatMap((c) => Object.entries(c.para ?? {}).map(([u, nome]) => [quando(c.em), c.nome, nome, c.vistas?.[u] ? quando(c.vistas[u].em) : 'Ainda não viu', c.vistas?.[u]?.resposta ?? '-'])) }] : []),
       ...(i.fechamento ? [{ titulo: 'Fechamento', colunas: ['Quem', 'Quando', 'Como foi resolvido'], linhas: [[i.fechamento.nome, quando(i.fechamento.em), i.fechamento.texto]] }] : []),
     ],
   }

@@ -303,3 +303,7 @@ a.ck-det-a:hover, a.ck-det-a:focus-visible { background:rgba(79,179,242,.14); bo
 .sx-rodape-faixa { display:inline-block; animation:sx-rodape-rola 40s linear infinite; font-size:clamp(13px,1.1vw,18px); color:#E8EEF8 }
 .sx-rodape-faixa span { padding-right:.4em }
 @keyframes sx-rodape-rola { from { transform:translateX(0) } to { transform:translateX(-50%) } }
+
+/* B2-19: botão Relatório da Sala (canto de baixo, discreto) */
+.sx-rel { position:absolute; left:12px; bottom:44px; z-index:5 } .sx-rel .botao-relatorio { background:rgba(6,22,48,.7); color:#cfe0ff; border-color:rgba(160,190,255,.3) }
+@media print { .sx-rel { display:none } }

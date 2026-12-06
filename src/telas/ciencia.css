@@ -1,0 +1,49 @@
+/* B2-04 ciência · Modelo B (janela sem travar) */
+.ci-veu { position:fixed; inset:0; z-index:1150; background:rgba(15,34,54,.58); display:flex; align-items:center; justify-content:center; padding:14px }
+.ci-jan { background:var(--cartao); color:var(--texto); border-radius:18px; width:min(520px,100%); max-height:92vh; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 20px 50px rgba(0,0,0,.3) }
+.ci-jan header { padding:16px 16px 12px }
+.ci-jan header small { color:#ed890d; font-weight:800; font-size:11px; letter-spacing:.07em }
+.ci-jan header h3 { margin:4px 0 10px; font-size:18px }
+.ci-cont { display:flex; gap:6px; flex-wrap:wrap }
+.ci-cont span { border-radius:10px; padding:6px 9px; font-size:12.5px; font-weight:700 }
+.ci-lista { overflow-y:auto; border-top:1px solid var(--linha) }
+.ci-li { display:flex; gap:10px; align-items:flex-start; padding:10px 16px; border-bottom:1px solid var(--linha) }
+.ci-abrir { flex:1; min-width:0; text-align:left; background:none; border:0; padding:0; color:inherit; font:inherit; cursor:pointer; display:flex; flex-direction:column; align-items:flex-start; gap:2px }
+.ci-abrir b { font-size:14px; overflow-wrap:anywhere } .ci-abrir small { color:var(--suave); font-size:12px }
+.ci-tag { font-size:10.5px; font-weight:800; border-radius:6px; padding:2px 6px }
+:is(.ci-cont,.ci-li) .urg { background:#fde2e1; color:#b42318 } :is(.ci-cont,.ci-li) .med { background:#fff1dc; color:#9a5b00 } :is(.ci-cont,.ci-li) .nor { background:#e3f0fa; color:#076da5 }
+.ci-bt { border:1px solid var(--linha); background:var(--cartao); color:var(--texto); border-radius:10px; padding:8px 11px; font-size:13px; font-weight:700; white-space:nowrap; cursor:pointer }
+.ci-bt.p { background:var(--primario); color:var(--primario-t); border-color:var(--primario) }
+.ci-bt:disabled { opacity:.6 }
+.ci-nota { margin:0; padding:10px 16px 0; font-size:12px; color:var(--suave) }
+.ci-rod { display:flex; gap:8px; padding:12px 16px 14px }
+.ci-rod .ci-bt { flex:1; padding:12px; font-size:14px }
+.ci-rod .ci-bt:first-child { flex:0 0 34% }
+/* carimbo no cartão */
+.ci-carimbo { margin-top:10px; border:1px dashed var(--ok); border-radius:10px; padding:8px 10px; background:color-mix(in srgb, var(--ok) 7%, var(--cartao)) }
+.ci-carimbo p { margin:0 0 4px; font-size:11.5px; font-weight:800; color:var(--ok); letter-spacing:.04em }
+.ci-carimbo div { display:flex; justify-content:space-between; gap:10px; font-size:13px; padding:2px 0 }
+.ci-carimbo .pend { color:var(--alerta) }
+.ci-dar { margin-top:8px }
+.ci-resumo { margin:0 0 10px; font-size:13px; color:var(--suave) } .ci-resumo.pend b { color:var(--alerta) }
+/* B2-05 · Chefe me mandou (Modelo A, lista com faixa de cor) */
+.bloco > h2.cm-cab { display:flex; align-items:center; justify-content:space-between; gap:8px }
+.cm-n { letter-spacing:0; background:var(--primario); color:var(--primario-t); border-radius:999px; font-size:11.5px; font-weight:800; padding:2px 8px }
+.cm-cont { margin:8px 0 2px } .cm-cont span { padding:4px 8px; font-size:12px }
+.cm .ci-tag.urg { background:#fde2e1; color:#b42318 } .cm .ci-tag.med { background:#fff1dc; color:#9a5b00 } .cm .ci-tag.nor { background:#e3f0fa; color:#076da5 }
+.cm-it { display:flex; flex-direction:column; align-items:flex-start; gap:2px; width:100%; text-align:left; font:inherit; color:inherit; cursor:pointer;
+  background:var(--cartao); border:1px solid var(--linha); border-radius:12px; padding:9px 10px 9px 14px; margin-top:7px; position:relative; overflow:hidden }
+.cm-it::before { content:""; position:absolute; left:0; top:0; bottom:0; width:5px }
+.cm-it.urg::before { background:#d92d20 } .cm-it.med::before { background:#ed890d } .cm-it.nor::before { background:#076da5 }
+.cm-it b { font-size:14px; overflow-wrap:anywhere; margin-top:2px } .cm-it small { color:var(--suave); font-size:12px }
+.cm-it em { font-style:normal; font-weight:700 } .cm-ok { color:var(--ok) } .cm-sem { color:var(--alerta) }
+.cm-mais { display:block; width:100%; margin-top:8px; background:none; border:0; color:var(--acento); font-weight:700; font-size:13px; cursor:pointer; padding:6px }
+.cm-tags { display:flex; gap:5px } .cm .ci-tag.atr, .cm-cont .atr { background:#b42318; color:#fff }
+.ci-tag.fmt { background:#e8edf3; color:#103656 } .ci-li .cm-tags, .cm-tags { display:flex; gap:5px; flex-wrap:wrap }
+/* B2-15 · tela do chefe (só para acompanhar) */
+.tc-botoes .tc-bt { display:flex; flex-direction:column; align-items:flex-start; width:100%; text-align:left; margin-top:6px; background:var(--cartao); border:1px solid var(--linha); border-radius:12px; padding:10px 12px; color:inherit; font:inherit; cursor:pointer }
+.tc-bt small { color:var(--suave); font-size:12px }
+.tc-nums { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin:10px 0 }
+.tc-nums span { background:var(--cartao); border:1px solid var(--linha); border-radius:12px; padding:8px 6px; text-align:center; display:flex; flex-direction:column }
+.tc-nums b { font-size:20px } .tc-nums small { font-size:11px; color:var(--suave) } .tc-nums .verm b { color:#b42318 } .tc-nums .ouro b { color:#9a5b00 }
+.tc-quem{font-size:.8rem;color:#5b6b7c;margin:.4rem .2rem 0;line-height:1.35}

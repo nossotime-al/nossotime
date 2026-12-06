@@ -1,0 +1,144 @@
+/*
+ * Robô do SISVAN, estado nutricional (B1-18). Uma vez por semana.
+ * Arquivo do ano no OpenDataSUS (espelho S3 do Ministério, que este robô alcança):
+ *   https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/SISVAN/estado_nutricional/sisvan_estado_nutricional_{ANO}.zip
+ * São ATENDIMENTOS ANONIMIZADOS da atenção básica (uma pessoa pode ter mais de um), não um indicador pronto.
+ * O ZIP é enorme (2023: 4,6 GB, ~30 milhões de linhas): o robô lê em fluxo, direto da internet, sem gravar em disco,
+ * e só conta as linhas da cidade (CO_MUNICIPIO_IBGE, 6 números) ou do estado (SG_UF).
+ * Separa por faixa (crianças, adolescentes, adultos, idosos, gestantes) e por situação
+ * (desnutrição/baixo peso, adequado, sobrepeso, obesidade), pelas colunas de classificação do próprio arquivo:
+ *   crianças: "CRI. IMC X IDADE"; adolescentes: "ADO. IMC X IDADE"; adultos: CO_ESTADO_NUTRI_ADULTO;
+ *   idosos: CO_ESTADO_NUTRI_IDOSO; gestantes: CO_ESTADO_NUTRI_IMC_SEMGEST (IMC por semana de gestação).
+ * Cada ano lido fica guardado (o motor grava em .../indicadores/sisvan_anos/{ano}); só lê de novo quando o arquivo muda.
+ */
+const zlib = require('zlib')
+const readline = require('readline')
+const { Readable } = require('stream')
+
+const S3 = 'https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/SISVAN/estado_nutricional'
+const url = (ano) => `${S3}/sisvan_estado_nutricional_${ano}.zip`
+const sem = (t) => String(t || '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim()
+const FAIXAS = { criancas: 'Crianças (até 10 anos)', adolescentes: 'Adolescentes', adultos: 'Adultos', idosos: 'Idosos', gestantes: 'Gestantes' }
+const SITUACOES = { desnutricao: 'Desnutrição ou baixo peso', adequado: 'Peso adequado', sobrepeso: 'Sobrepeso', obesidade: 'Obesidade' }
+
+/** Texto da classificação → situação. */
+function situacao(t) {
+  const s = sem(t)
+  if (!s) return null
+  if (/magreza|baixo peso|desnutri/.test(s)) return 'desnutricao'
+  if (/obesidade/.test(s)) return 'obesidade'
+  if (/sobrepeso/.test(s)) return 'sobrepeso' // inclui "risco de sobrepeso"
+  if (/eutrof|adequado/.test(s)) return 'adequado'
+  return null
+}
+/** Fase de vida (DS_FASE_VIDA / NU_FASE_VIDA) → faixa. */
+function faixa(ds, nu) {
+  const s = sem(ds), n = Math.floor(Number(String(nu).replace(',', '.')))
+  if (/adolesc/.test(s) || n === 6) return 'adolescentes'
+  if (/idoso/.test(s) || n === 8) return 'idosos'
+  if (/adulto/.test(s) || n === 7) return 'adultos'
+  if (/mes|ano/.test(s) || (n >= 1 && n <= 5)) return 'criancas'
+  return null
+}
+
+async function arquivoExiste(ano) {
+  const r = await fetch(url(ano), { method: 'HEAD', signal: AbortSignal.timeout(30000) }).catch(() => null)
+  return r && r.ok ? { ano, tamanho: Number(r.headers.get('content-length')) || 0, modificado: r.headers.get('last-modified') || '' } : null
+}
+
+/** Lê o ZIP em fluxo (um arquivo CSV, comprimido com deflate) e conta só as linhas do lugar. */
+async function lerAno(ano, lugar) {
+  const r = await fetch(url(ano), { signal: AbortSignal.timeout(110 * 60e3) })
+  if (!r.ok) throw new Error(`arquivo ${ano} respondeu ${r.status}`)
+  const corpo = Readable.fromWeb(r.body)
+  // cabeçalho local do ZIP: 30 bytes + nome + extra; depois vêm os dados comprimidos
+  let cab = Buffer.alloc(0)
+  for await (const pedaco of corpo) {
+    cab = Buffer.concat([cab, pedaco])
+    if (cab.length >= 30 && cab.length >= 30 + cab.readUInt16LE(26) + cab.readUInt16LE(28)) break
+  }
+  if (cab.readUInt32LE(0) !== 0x04034b50) throw new Error('o arquivo não é um ZIP')
+  if (cab.readUInt16LE(8) !== 8) throw new Error('ZIP com compressão diferente da esperada')
+  const ini = 30 + cab.readUInt16LE(26) + cab.readUInt16LE(28)
+  const inflar = zlib.createInflateRaw()
+  inflar.write(cab.subarray(ini))
+  corpo.pipe(inflar)
+  const linhas = readline.createInterface({ input: inflar, crlfDelay: Infinity })
+
+  const estado = lugar.tipo === 'estado'
+  const alvo = estado ? `"${String(lugar.uf).toUpperCase()}"` : `"${String(lugar.codigo).slice(0, 6)}"`
+  let col = null, total = 0
+  const tab = Object.fromEntries(Object.keys(FAIXAS).map((f) => [f, { total: 0, ...Object.fromEntries(Object.keys(SITUACOES).map((s) => [s, 0])) }]))
+  const meses = {}
+  for await (const l of linhas) {
+    if (!col) {
+      const h = l.split(';').map((x) => x.replace(/"/g, '').trim())
+      const i = (n) => h.indexOf(n)
+      col = { mun: i('CO_MUNICIPIO_IBGE'), uf: i('SG_UF'), ds: i('DS_FASE_VIDA'), nu: i('NU_FASE_VIDA'), comp: i('NU_COMPETENCIA'),
+        cri: i('CRI. IMC X IDADE'), ado: i('ADO. IMC X IDADE'), adu: i('CO_ESTADO_NUTRI_ADULTO'), ido: i('CO_ESTADO_NUTRI_IDOSO'), ges: i('CO_ESTADO_NUTRI_IMC_SEMGEST') }
+      if (col.mun < 0 || col.uf < 0 || col.ds < 0) throw new Error('o arquivo mudou de colunas')
+      continue
+    }
+    if (!l.includes(alvo)) continue // atalho: só abre a linha se o código aparece nela
+    const c = l.split(';').map((x) => x.replace(/"/g, ''))
+    if (estado ? c[col.uf] !== String(lugar.uf).toUpperCase() : c[col.mun] !== String(lugar.codigo).slice(0, 6)) continue
+    total++
+    const comp = col.comp >= 0 ? c[col.comp] : ''
+    if (/^\d{6}$/.test(comp)) meses[comp] = (meses[comp] || 0) + 1
+    let f = faixa(c[col.ds], col.nu >= 0 ? c[col.nu] : '')
+    let s = null
+    if (col.ges >= 0 && c[col.ges]) { f = 'gestantes'; s = situacao(c[col.ges]) }
+    else if (f === 'criancas') s = situacao(c[col.cri])
+    else if (f === 'adolescentes') s = situacao(c[col.ado])
+    else if (f === 'adultos') s = situacao(c[col.adu])
+    else if (f === 'idosos') s = situacao(c[col.ido])
+    if (!f) continue
+    tab[f].total++
+    if (s) tab[f][s]++
+  }
+  return { ano, atendimentos: total, faixas: tab, meses: Object.entries(meses).map(([mes, n]) => ({ mes: `${mes.slice(0, 4)}-${mes.slice(4)}`, n })).sort((a, b) => a.mes.localeCompare(b.mes)) }
+}
+
+const pct = (parte, f) => { const base = Object.keys(SITUACOES).reduce((s, k) => s + (f[k] || 0), 0); return base ? Math.round(((parte || 0) / base) * 1000) / 10 : null }
+/** Resumo de um ano com as porcentagens (sobre quem tem classificação). */
+function resumir(a) {
+  const faixas = Object.entries(a.faixas).map(([id, f]) => ({ id, nome: FAIXAS[id], total: f.total,
+    ...Object.fromEntries(Object.keys(SITUACOES).map((s) => [s, f[s]])), ...Object.fromEntries(Object.keys(SITUACOES).map((s) => [`${s}_pct`, pct(f[s], f)])) }))
+  return { ano: a.ano, atendimentos: a.atendimentos, faixas, meses: a.meses }
+}
+
+/**
+ * anosFeitos: { ano: resumo já lido, com 'modificado' } (o motor guarda em sisvan_anos). gravarAno(ano, resumo).
+ * Lê no máximo 2 arquivos por rodada: o ano mais novo (se mudou) e o anterior (se nunca foi lido), para comparar.
+ */
+async function coletarSisvan(lugar, { anosFeitos = {}, gravarAno } = {}) {
+  const hoje = new Date().getFullYear()
+  let novo = null
+  for (let a = hoje; a >= hoje - 4 && !novo; a--) novo = await arquivoExiste(a)
+  if (!novo) throw new Error('O Ministério não publicou o arquivo do SISVAN dos últimos anos')
+  const anos = { ...anosFeitos }
+  for (const alvo of [novo, await arquivoExiste(novo.ano - 1)]) {
+    if (!alvo) continue
+    const ja = anos[alvo.ano]
+    if (ja && ja.modificado === alvo.modificado && ja.lugar === `${lugar.tipo}-${lugar.codigo}`) continue
+    const r = resumir(await lerAno(alvo.ano, lugar))
+    anos[alvo.ano] = { ...r, modificado: alvo.modificado, lugar: `${lugar.tipo}-${lugar.codigo}`, lido_em: Date.now() }
+    if (gravarAno) await gravarAno(alvo.ano, anos[alvo.ano])
+  }
+  const ult = anos[novo.ano]
+  if (!ult) throw new Error('Não deu para ler o arquivo do SISVAN')
+  const ant = anos[novo.ano - 1] || null
+  const cri = (x) => x && x.faixas.find((f) => f.id === 'criancas')
+  const c1 = cri(ult), c0 = cri(ant)
+  const subiu = (k) => Boolean(c1 && c0 && c1.total >= 200 && c1[`${k}_pct`] != null && c0[`${k}_pct`] && c1[`${k}_pct`] >= c0[`${k}_pct`] * 1.1)
+  return {
+    valor: ult.atendimentos, unidade: 'atendimentos', fonte: 'OpenDataSUS · SISVAN (estado nutricional, atendimentos anonimizados)',
+    local: lugar.tipo === 'estado' ? 'estado' : 'cidade',
+    ano: ult.ano, ultimo: { ano: ult.ano, atendimentos: ult.atendimentos, faixas: ult.faixas, meses: ult.meses },
+    anterior: ant ? { ano: ant.ano, atendimentos: ant.atendimentos, faixas: ant.faixas } : null,
+    desnutricao_infantil_subiu: subiu('desnutricao'), obesidade_infantil_subiu: subiu('obesidade'),
+    aviso: `Atendimentos anonimizados da atenção básica (uma pessoa pode ter mais de um), não um indicador pronto. Arquivo de ${ult.ano}, publicado pelo Ministério uma vez por ano.`,
+  }
+}
+
+module.exports = { coletarSisvan, lerAno, resumir, situacao, faixa }
