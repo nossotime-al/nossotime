@@ -7,6 +7,7 @@ import { andamento, assinatura, podeMarcar, atrasado, ehNucleo, ehResponsavel, n
 import { Anexos, Avatar, Barra, EscolherArquivos, EscolherPessoas, useAcao } from '../ui'
 import { BotaoRelatorio, relatorioItem } from './Relatorio'
 import { CarimboCiencia } from './Ciencia'
+import { StatusCobrancas } from './Cobranca'
 import { darCiencia } from '../lib/ciencia'
 
 const ROTULO: Record<Registro['tipo'], string> = {
@@ -98,6 +99,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
         </div>
         {/* B2-04: ciência (carimbo de que viu, não é iniciar) */}
         <CarimboCiencia i={i} />
+        <StatusCobrancas item={i} />
         {aberto && souPart && i.criador !== eu.id && !i.ciencias?.[eu.id] && <button className="ci-dar" onClick={() => void darCiencia(eu, [i.id])}>Dar ciência</button>}
         {aberto && souPart && i.participantes?.[eu.id]?.papel === 'apoio' && i.participantes?.[eu.id]?.aceito == null && (
           <div className="linha-botoes">

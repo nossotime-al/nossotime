@@ -3,6 +3,7 @@ import { cobrar, escutarItemFora, registrar } from '../lib/dados'
 import { atrasado, etiquetaFormato, fechado, quando, rotuloItem, type Item, type Membro } from '../lib/modelo'
 import { Anexos, Titulo, useAcao } from '../ui'
 import { CarimboCiencia } from './Ciencia'
+import { StatusCobrancas } from './Cobranca'
 
 /*
  * B2-13 (dono, 06/12: comando direto): o comando que o Prefeito/Governador, um Vice ou o Gabinete deles mandou para
@@ -31,6 +32,7 @@ export function ItemFora({ eu, org, id, nomeOrg, ir }: { eu: Membro; org: string
         <p>{i.descricao || 'Sem descrição.'}</p>
         <small className="dica">Prazo {quando(i.prazo)} · com {Object.values(i.participantes ?? {}).map((p) => p.nome).join(', ') || '—'}</small>
         <CarimboCiencia i={i} />
+        <StatusCobrancas item={i} />
       </section>
       {meu && !fechado(i) && <section className="bloco painel">
         <textarea rows={2} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Escreva um comentário ou uma cobrança" />

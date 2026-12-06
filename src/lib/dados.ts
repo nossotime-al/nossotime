@@ -3,7 +3,7 @@ import {
 } from 'firebase/database'
 import { getDownloadURL, ref as sref, uploadBytes } from 'firebase/storage'
 import { auth, caminho, db, INST, limpo, no, ORG, storage } from './firebase'
-import { assinatura, ehGabinetePrefeito, ehResponsavel, responsaveisDe, temResponsavel, type Anexo, type Item, type Membro, type Registro, type Reuniao, par } from './modelo'
+import { assinatura, ehGabinetePrefeito, ehResponsavel, responsaveisDe, temResponsavel, type Anexo, type Cobranca, type Item, type Membro, type Registro, type Reuniao, par } from './modelo'
 
 /* ---------------------------------------------------------------- escutas */
 const comId = <T,>(v: unknown): T[] => Object.entries((v ?? {}) as Record<string, object>).map(([id, x]) => ({ ...x, id }) as T)
@@ -204,8 +204,30 @@ export async function concluirParte(item: Item, eu: Membro, texto: string, fotos
 /** Radar do secretário: cobrança escrita de follow-up em item atrasado. */
 export async function cobrar(item: Item, eu: Membro, texto: string, org?: string) {
   if (!texto.trim()) throw new Error('Escreva a cobrança.')
-  await registrar(item, eu, { tipo: 'cobranca', texto: texto.trim() }, { ultima_cobranca: Date.now() }, org)
-  for (const id of Object.keys(item.participantes ?? {})) if (id !== eu.id) void avisar(id, `Cobrança: ${item.titulo}`, `${eu.nome}: ${texto.trim()}`, item.id, true, undefined, org)
+  // Cobrança séria (dono, 06/12): fica no item com para quem foi; cada um vê uma janela vermelha até dar retorno,
+  // e quem cobrou vê a hora em que cada um viu. O celular recebe com prioridade alta e o servidor reenvia em 2 horas.
+  const para: Record<string, string> = {}
+  for (const [id, p] of Object.entries(item.participantes ?? {})) if (id !== eu.id) para[id] = p.nome
+  const n = Object.keys(item.cobrancas ?? {}).length + 1
+  const cid = push(noDe(org, 'itens', item.id, 'cobrancas')).key!
+  const c: Cobranca = { uid: eu.id, nome: eu.nome, assinatura: assinatura(eu), texto: texto.trim(), em: Date.now(), n, para }
+  await registrar(item, eu, { tipo: 'cobranca', texto: texto.trim() }, { ultima_cobranca: c.em, [`cobrancas/${cid}`]: c }, org)
+  for (const id of Object.keys(para)) void avisar(id, `COBRANÇA: ${item.titulo}`, `${eu.nome}${n > 1 ? ` (${n}ª vez)` : ''}: "${texto.trim()}"`, item.id, true, undefined, org)
+}
+/** Quem foi cobrado: "Vi a cobrança" ou resposta rápida (vai para o histórico e avisa quem cobrou). */
+export async function verCobranca(item: Item, cid: string, eu: Membro, resposta?: string, org?: string) {
+  const r = resposta?.trim()
+  const vista = limpo({ nome: eu.nome, em: Date.now(), resposta: r || undefined })
+  if (r) await registrar(item, eu, { tipo: 'comentario', texto: `Resposta à cobrança: ${r}` }, { [`cobrancas/${cid}/vistas/${eu.id}`]: vista }, org)
+  else await update(noDe(org, 'itens', item.id, 'cobrancas', cid, 'vistas', eu.id), vista)
+  const c = item.cobrancas?.[cid]
+  if (c && c.uid !== eu.id) void avisar(c.uid, `Retorno da cobrança: ${item.titulo}`, r ? `${eu.nome}: ${r}` : `${eu.nome} viu a cobrança.`, item.id, false, undefined, org)
+}
+/** Cobranças que esperam retorno meu, mais antigas primeiro. */
+export function cobrancasPendentes(itens: Item[], uid: string) {
+  const l: { item: Item; cid: string; c: Cobranca }[] = []
+  for (const i of itens) for (const [cid, c] of Object.entries(i.cobrancas ?? {})) if (c.para?.[uid] && !c.vistas?.[uid] && i.status !== 'resolvido' && i.status !== 'cancelado') l.push({ item: i, cid, c })
+  return l.sort((a, b) => a.c.em - b.c.em)
 }
 /* Cancelar, Editar e Repassar (Diretriz V15): só antes da conclusão, sempre com autor, data e motivo no histórico. */
 const interessados = (item: Item, eu: Membro) =>

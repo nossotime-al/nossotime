@@ -96,6 +96,7 @@ export type Registro = {
   texto?: string; pct?: number; /** avanço informado (ex.: +10) */ inc?: number; anexos?: Anexo[]; pendente?: boolean; validado_por?: string
 }
 
+export type Cobranca = { uid: string; nome: string; assinatura?: string; texto: string; em: number; n: number; para: Record<string, string>; vistas?: Record<string, { nome: string; em: number; resposta?: string }>; reenviada?: number }
 export type Item = {
   id: string
   tipo: 'comando' | 'chamado'
@@ -123,6 +124,8 @@ export type Item = {
   fechamento?: { uid: string; nome: string; em: number; texto: string; anexos?: Anexo[] }
   rejeicao?: { uid: string; nome: string; em: number; texto: string }
   ultima_cobranca?: number
+  /** Cobrança séria (dono, 06/12): cada cobrança com para quem foi e quando cada um viu/respondeu. */
+  cobrancas?: Record<string, Cobranca>
   cancelamento?: { uid: string; nome: string; em: number; texto: string }
   /** Quero Monitorar: quem do Núcleo acompanha o item sem ter criado. */
   monitores?: Record<string, string>

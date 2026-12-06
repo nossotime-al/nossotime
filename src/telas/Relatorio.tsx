@@ -174,6 +174,15 @@ export function relatorioItens(itens: Item[], desde: number, titulo = 'Comandos 
     if (i.status === 'resolvido') x.r++
     porPessoa.set(p.nome, x)
   }))
+  // Cobrança séria (dono, 06/12): quantas cobranças cada pessoa recebeu e quanto tempo levou para ver
+  const cob = new Map<string, { n: number; v: number; ms: number }>()
+  doPeriodo.forEach((i) => Object.values(i.cobrancas ?? {}).forEach((c) => Object.entries(c.para ?? {}).forEach(([u, nome]) => {
+    const x = cob.get(nome) ?? { n: 0, v: 0, ms: 0 }; x.n++
+    const v = c.vistas?.[u]; if (v) { x.v++; x.ms += Math.max(0, v.em - c.em) }
+    cob.set(nome, x)
+  })))
+  const tempo = (x: { v: number; ms: number }) => { if (!x.v) return '—'; const m = Math.round(x.ms / x.v / 60000); return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}` }
+  const totalCob = [...cob.values()].reduce((a, x) => a + x.n, 0)
   const pessoas = [...porPessoa.entries()].sort((a, b) => b[1].t - a[1].t || b[1].a - a[1].a)
   const linha = (i: Item) => [i.titulo, i.tipo === 'comando' ? 'Comando' : 'Tarefa', situacaoItem(i), dia(i.prazo), quem(i), dia(i.criado_em)]
   const col = ['Assunto', 'Tipo', 'Situação', 'Prazo', 'Com quem', 'Criado em']
@@ -193,9 +202,11 @@ export function relatorioItens(itens: Item[], desde: number, titulo = 'Comandos 
       { rotulo: 'Atrasados', valor: atras.length, cor: 'vermelho' },
       { rotulo: 'Resolvidos', valor: resolvidos.length, cor: 'verde' },
       { rotulo: 'Urgentes abertos', valor: abertos.filter((i) => i.nivel === 'urgente').length, cor: 'ouro' },
+      ...(totalCob ? [{ rotulo: 'Cobranças', valor: totalCob, cor: 'vermelho' as const }] : []),
     ],
     secoes: [
       { titulo: '⏰ Atrasados', colunas: col, linhas: atras.sort((a, b) => a.prazo - b.prazo).map(linha), vazio: 'Nenhum atrasado. 👏' },
+      ...(cob.size ? [{ titulo: 'Cobranças por pessoa', colunas: ['Pessoa', 'Cobranças', 'Vistas', 'Sem ver', 'Tempo até ver'], linhas: [...cob.entries()].sort((a, b) => b[1].n - a[1].n).map(([n, x]) => [n, x.n, x.v, x.n - x.v, tempo(x)]) }] : []),
       { titulo: '👥 Por pessoa', colunas: ['Pessoa', 'Abertos', 'Atrasados', 'Resolvidos'], linhas: pessoas.map(([n, x]) => [n, x.a, x.t, x.r]), barra: 1 },
       { titulo: '📋 Em aberto', colunas: col, linhas: abertos.filter((i) => !atrasado(i)).sort((a, b) => a.prazo - b.prazo).map(linha) },
       { titulo: '✅ Resolvidos', colunas: ['Assunto', 'Resolvido por', 'Em', 'Como'], linhas: resolvidos.map((i) => [i.titulo, i.fechamento?.nome ?? '-', dia(i.fechamento?.em), (i.fechamento?.texto ?? '').slice(0, 120)]) },

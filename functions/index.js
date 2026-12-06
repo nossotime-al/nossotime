@@ -143,6 +143,7 @@ require('./vigias')
 require('./semanal')
 require('./passe')
 require('./coleta')
+require('./cobrancas') // cobrança séria: reenvio em 2 horas (função HTTP reenviarCobrancas)
 require('./whatsapp') // Modelo B do WhatsApp dos chefes (desligado até WHATSAPP_LIGADO=1)
 
 /* ------------------------------------------------------------------ Avisos fixados (pedido do dono 30/11)
