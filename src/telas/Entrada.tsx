@@ -1,11 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { aceitarConvite, ativarDono, carregarSetores, conviteValido, criarContaDoDono, ehDono, entrar, lerConvite, redefinirSenha, reenviarConfirmacao, sair } from '../lib/acesso'
-import { DONO, INST, ORG, problemaDaSenha } from '../lib/firebase'
+import { db, DONO, INST, ORG, problemaDaSenha } from '../lib/firebase'
 import { TIPOS, chefeMaior, ehGabinetePrefeito, nomeTipo, type Convite, type Setor, type Tipo } from '../lib/modelo'
 import { useAcao } from '../ui'
 import { TelaCodigo } from './DuasEtapas'
 import { celularDoLogin, confirmarLogin, mandarCodigoLogin } from '../lib/duasEtapas'
 import type { MultiFactorResolver } from 'firebase/auth'
+import { get, ref } from 'firebase/database'
 import logo from '../assets/nosso-time.svg'
 import logoNoite from '../assets/nosso-time-entrada.svg'
 import { marcaGuardada } from '../lib/marcaApp'
@@ -15,7 +16,20 @@ const tokenConvite = params.get('convite') ?? ''
 const limparEndereco = () => history.replaceState(null, '', location.pathname + location.hash)
 
 /** A tela pública mantém sempre a logo genérica do Nosso Time. */
-const Marca = () => <div className="marca"><img className="logo-claro" src={logo} alt="Nosso Time" /><img className="logo-noite" src={logoNoite} alt="Nosso Time" /><p className="marca-cliente">{marcaGuardada() || "Maceió"}</p></div>
+/*
+ * Nome do cliente embaixo da marca (dono, 06/12): vem do Time ADM (orgaos/{org}/config/marca_nome, leitura pública),
+ * pelo cliente do link ou o último usado neste aparelho. Sem cliente conhecido, fica só "nossotime.", sem cidade fixa.
+ */
+function Marca() {
+  const [nome, setNome] = useState(marcaGuardada())
+  useEffect(() => {
+    let conhecido = new URLSearchParams(location.search).has('org')
+    try { conhecido ||= Boolean(localStorage.getItem('nt_orgao')) } catch { /* */ }
+    if (!conhecido) return
+    void get(ref(db, `orgaos/${ORG}/config/marca_nome`)).then((s) => { const v = (s.val() as string) || ''; if (v) { setNome(v); try { localStorage.setItem('marca_nome', v) } catch { /* */ } } }).catch(() => undefined)
+  }, [])
+  return <div className="marca"><img className="logo-claro" src={logo} alt="Nosso Time" /><img className="logo-noite" src={logoNoite} alt="Nosso Time" />{nome && <p className="marca-cliente">{nome}</p>}</div>
+}
 
 function CampoSenha({ valor, mudar, nova }: { valor: string; mudar: (s: string) => void; nova?: boolean }) {
   const [ver, setVer] = useState(false)
