@@ -336,7 +336,9 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
     // B2-06: comandos que eu enviei para o time (quem manda: chefes, secretários e gabinetes)
     ...(['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario', 'gabinete'].includes(eu.tipo) ? [{ id: 'meus-comandos', titulo: 'Meus comandos', col: 'meio' as const, no: <MeusComandos eu={eu} itens={itens} ir={ir} /> }] : []),
     // B2-05: comandos do chefe acima (Prefeito, Vice, Governador, Secretário); quem está no topo não recebe comando
-    ...(!['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(eu.tipo) ? [{ id: 'chefe-mandou', titulo: 'Chefe me mandou', col: 'meio' as const, no: <ChefeMandou eu={eu} itens={itens} membros={membros} ir={ir} /> }] : []),
+    ...(!['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(eu.tipo) ? [{ id: 'chefe-mandou', titulo: 'Chefe me mandou', col: 'meio' as const, no: <ChefeMandou eu={eu} itens={itens} membros={membros} ir={ir} /> },
+      // B2-08: comandos do Gabinete (do Prefeito/Governador ou do Secretário) num cartão à parte
+      { id: 'gabinete-mandou', titulo: 'Gabinete me mandou', col: 'meio' as const, no: <ChefeMandou de="gabinete" eu={eu} itens={itens} membros={membros} ir={ir} /> }] : []),
     { id: 'ritmo', titulo: 'Ritmo de hoje', col: 'resumo', primeiro: true, no: anel },
     ...(kpis ? [{ id: 'kpis', titulo: 'Números da semana', col: 'resumo' as const, no: kpis }] : []),
     ...(veTudo && !estilo ? [{ id: 'radar', titulo: `Radar do ${T}`, col: 'resumo' as const, no: <Radar eu={eu} itens={itensChefe} ir={ir} /> }] : []),

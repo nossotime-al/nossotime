@@ -56,7 +56,7 @@ export function quemMandou(i: Item, membros: Membro[]): 'chefe' | 'gabinete' | '
 }
 
 /** Comandos em aberto que o chefe acima mandou para mim: mais urgentes e de prazo mais curto primeiro. */
-export function chefeMeMandou(itens: Item[], membros: Membro[], uid: string): Item[] {
-  return itens.filter((i) => i.criador !== uid && i.participantes?.[uid] && !fechado(i) && quemMandou(i, membros) === 'chefe')
+export function chefeMeMandou(itens: Item[], membros: Membro[], uid: string, de: 'chefe' | 'gabinete' = 'chefe'): Item[] {
+  return itens.filter((i) => i.criador !== uid && i.participantes?.[uid] && !fechado(i) && quemMandou(i, membros) === de)
     .sort((a, b) => peso(b) - peso(a) || a.prazo - b.prazo)
 }

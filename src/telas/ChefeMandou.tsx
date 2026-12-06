@@ -12,14 +12,16 @@ const ROT: Record<string, string> = { urgente: 'URGENTE', media: 'MÉDIA', norma
 const CL: Record<string, string> = { urgente: 'urg', media: 'med', normal: 'nor' }
 const dia = (n: number) => new Date(n).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio', day: '2-digit', month: '2-digit' })
 
-export function ChefeMandou({ eu, itens, membros, ir }: { eu: Membro; itens: Item[]; membros: Membro[]; ir: (h: string) => void }) {
+/** B2-08: o mesmo cartão com de="gabinete" vira "Gabinete me mandou" (comandos dos Gabinetes, separados dos do chefe). */
+export function ChefeMandou({ eu, itens, membros, ir, de = 'chefe' }: { eu: Membro; itens: Item[]; membros: Membro[]; ir: (h: string) => void; de?: 'chefe' | 'gabinete' }) {
   const [todos, setTodos] = useState(false)
-  const lista = chefeMeMandou(itens, membros, eu.id)
+  const lista = chefeMeMandou(itens, membros, eu.id, de)
+  const nome = de === 'gabinete' ? 'Gabinete me mandou' : 'Chefe me mandou'
   const ver = todos ? lista : lista.slice(0, 5)
   return (
     <section className="bloco cm">
-      <h2 className="cm-cab">Chefe me mandou{lista.length > 0 && <span className="cm-n">{lista.length}</span>}</h2>
-      {!lista.length && <p className="vazio">Nenhum comando do chefe em aberto para você.</p>}
+      <h2 className="cm-cab">{nome}{lista.length > 0 && <span className="cm-n">{lista.length}</span>}</h2>
+      {!lista.length && <p className="vazio">Nenhum comando {de === 'gabinete' ? 'do gabinete' : 'do chefe'} em aberto para você.</p>}
       {lista.length > 0 && <div className="ci-cont cm-cont">{contagem(lista).map((c) => <span key={c.k} className={CL[c.k]}>{c.t(c.n)}</span>)}</div>}
       {ver.map((i) => (
         <button key={i.id} className={'cm-it ' + CL[i.nivel]} onClick={() => ir('#item/' + i.id)}>
