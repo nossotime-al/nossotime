@@ -1,0 +1,14 @@
+/** B3-07 (dono 07/12): 3 telas de início no celular; cada pessoa escolhe em Configurações. A é o padrão. */
+export type TelaCelular = 'A' | 'B' | 'C'
+export const TELAS_CELULAR: { id: TelaCelular; nome: string; desc: string }[] = [
+  { id: 'A', nome: 'A · Foco do dia (padrão)', desc: 'O que pede você em cima, cada coisa com o botão de agir' },
+  { id: 'B', nome: 'B · Abas e cartões deslizantes', desc: 'Uma coisa por vez; deslize para a próxima' },
+  { id: 'C', nome: 'C · Mosaico de botões', desc: 'Botões grandes e coloridos com os números' },
+]
+export function lerTelaCelular(): TelaCelular {
+  try { const v = localStorage.getItem('nt-tela-celular'); return v === 'B' || v === 'C' ? v : 'A' } catch { return 'A' }
+}
+export function guardarTelaCelular(t: TelaCelular) {
+  try { localStorage.setItem('nt-tela-celular', t) } catch { /* sem armazenamento */ }
+  dispatchEvent(new Event('nt-tela-celular'))
+}

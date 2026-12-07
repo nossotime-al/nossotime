@@ -1,0 +1,246 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { atrasado, cartao, ehChefe, fechado, quando, tituloChefe, nomeTipo, type Item, type Membro, type Reuniao } from '../lib/modelo'
+import { cobrancasPendentes, escutarConversas, responderReuniao } from '../lib/dados'
+import { chefeMeMandou, darCiencia, semCiencia } from '../lib/ciencia'
+import { lerTelaCelular, type TelaCelular } from '../lib/telaCelular'
+import { CartaoItem, useAcao } from '../ui'
+import { EquipeOnline } from './EquipeOnline'
+import { AlertasRecursos } from './AlertasRecursos'
+import { abrirFolha } from './Folha'
+import './celular.css'
+
+/*
+ * B3-07 · celular (dono 07/12): o celular é só para agir; a tela grande tem tudo.
+ * Duas telas: CHEFE (Prefeito/Governador, Vice, Secretário) e FUNCIONÁRIO (gabinetes e servidor).
+ * Três modelos (A Foco do dia = padrão, B abas e cartões deslizantes, C mosaico); a pessoa escolhe em Configurações.
+ */
+type P = {
+  eu: Membro; itens: Item[]; membros: Membro[]; online: Set<string>; reunioes: Reuniao[]; ir: (h: string) => void
+  nomeOrg?: string; alertasTodas: boolean; verSaude: boolean
+}
+type Cor = 'verm' | 'ouro' | 'azul'
+type Acao = { k: string; cor: Cor; titulo: string; sub: string; botao: string; botaoCor: 'verm' | 'azul' | 'cinza'; agir: () => void | Promise<void>; abrir: () => void; texto?: string }
+
+const FUSO = 'America/Maceio'
+const dia = (ms: number) => new Date(ms).toLocaleDateString('pt-BR', { timeZone: FUSO })
+const hora = (ms: number) => new Date(ms).toLocaleTimeString('pt-BR', { timeZone: FUSO, hour: '2-digit', minute: '2-digit' }).replace(':', 'h').replace(/h00$/, 'h')
+const ha = (ms: number) => { const m = Math.max(1, Math.round((Date.now() - ms) / 6e4)); return m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.round(m / 60)} h` : Math.round(m / 1440) === 1 ? 'há 1 dia' : `há ${Math.round(m / 1440)} dias` }
+const primeiro = (n?: string) => (n || '').trim().split(/\s+/)[0] || ''
+
+export function useTelaCelular(): TelaCelular {
+  const [t, setT] = useState(lerTelaCelular)
+  useEffect(() => { const f = () => setT(lerTelaCelular()); addEventListener('nt-tela-celular', f); return () => removeEventListener('nt-tela-celular', f) }, [])
+  return t
+}
+
+export function InicioCelular({ eu, itens, membros, online, reunioes, ir, nomeOrg, alertasTodas, verSaude }: P) {
+  const modelo = useTelaCelular()
+  const chefe = ehChefe(eu.tipo) || Boolean(eu.dono)
+  const { ocupado, executar, Mensagens } = useAcao()
+  const [chats, setChats] = useState(0)
+  useEffect(() => escutarConversas(eu.id, (c) => setChats(c.filter((x) => !x.lida).length)), [eu.id])
+  const agora = Date.now()
+  const abrirI = (i: Item) => abrirFolha({ tipo: 'item', item: i })
+
+  // ---------- o que pede você ----------
+  const acoes: Acao[] = []
+  for (const { item, c } of cobrancasPendentes(itens, eu.id)) acoes.push({
+    k: 'cb' + item.id + c.em, cor: 'verm', titulo: `Cobrança: ${item.titulo}`, sub: `${c.assinatura || c.nome} · ${ha(c.em)}`,
+    texto: c.texto, botao: 'Responder', botaoCor: 'verm', agir: () => ir('#item/' + item.id), abrir: () => ir('#item/' + item.id),
+  })
+  const ciencia = semCiencia(itens, membros, eu.id)
+  for (const i of ciencia) acoes.push({
+    k: 'ci' + i.id, cor: 'ouro', titulo: `${i.criador_assinatura || i.criador_nome || 'Seu chefe'} mandou: ${i.titulo}`,
+    sub: `${i.prazo ? (dia(i.prazo) === dia(agora) ? `Prazo hoje ${hora(i.prazo)}` : `Prazo ${quando(i.prazo)}`) + ' · ' : ''}dar ciência`,
+    texto: i.descricao, botao: 'Dar ciência', botaoCor: 'azul', agir: () => darCiencia(eu, [i.id]), abrir: () => abrirI(i),
+  })
+  const convites = reunioes.filter((r) => r.status !== 'encerrada' && r.participantes?.[eu.id]?.status === 'convidado')
+  for (const r of convites) {
+    const verm = cartao(r) === 'vermelho'
+    const n = Object.keys(r.participantes ?? {}).length
+    acoes.push({
+      k: 'r' + r.id, cor: verm ? 'verm' : 'azul', titulo: `${verm ? 'Convocação' : 'Reunião'} ${dia(r.quando) === dia(agora) ? 'às ' + hora(r.quando) : quando(r.quando)} · ${r.assunto}`,
+      sub: `${r.local || (r.link ? 'online' : r.criador_nome)} · ${n} ${n === 1 ? 'pessoa' : 'pessoas'}`,
+      botao: verm ? 'Ciente' : 'Aceitar', botaoCor: verm ? 'verm' : 'azul',
+      agir: () => responderReuniao(r.id, eu, verm ? 'ciente' : 'aceito'), abrir: () => ir('#reuniao/' + r.id),
+    })
+  }
+  const jaListado = new Set(acoes.map((a) => a.k.slice(2)))
+  const meus = itens.filter((i) => !fechado(i) && (chefe ? i.criador === eu.id || Boolean(i.monitores?.[eu.id]) : Boolean(i.participantes?.[eu.id]) || i.criador === eu.id))
+  const atrasados = meus.filter((i) => atrasado(i, agora)).sort((a, b) => a.prazo - b.prazo)
+  for (const i of atrasados) if (!jaListado.has(i.id)) acoes.push({
+    k: 'at' + i.id, cor: 'verm', titulo: i.titulo, sub: `Atrasado ${ha(i.prazo).replace('há ', 'há ')}${i.responsavel_nome ? ' · ' + primeiro(i.responsavel_nome) : ''}`,
+    texto: i.descricao, botao: chefe ? 'Ver' : 'Abrir', botaoCor: 'verm', agir: () => abrirI(i), abrir: () => abrirI(i),
+  })
+  const hoje = meus.filter((i) => !atrasado(i, agora) && i.prazo && dia(i.prazo) === dia(agora))
+  for (const i of hoje) if (!jaListado.has(i.id)) acoes.push({
+    k: 'hj' + i.id, cor: 'azul', titulo: i.titulo, sub: `Vence hoje às ${hora(i.prazo)}${i.responsavel === eu.id ? ' · você é o responsável' : ''}`,
+    texto: i.descricao, botao: 'Abrir', botaoCor: 'azul', agir: () => abrirI(i), abrir: () => abrirI(i),
+  })
+
+  // ---------- números ----------
+  const abertos = meus.length
+  const semanaAtras = agora - 7 * 864e5
+  const concluidas = itens.filter((i) => i.status === 'resolvido' && (i.fechamento?.em ?? 0) >= semanaAtras && (chefe ? i.criador === eu.id : i.fechamento?.uid === eu.id || Boolean(i.participantes?.[eu.id]))).length
+  const doChefe = chefeMeMandou(itens, membros, eu.id).length + chefeMeMandou(itens, membros, eu.id, 'gabinete').length
+  const on = membros.filter((m) => m.ativo && online.has(m.id) && m.id !== eu.id)
+
+  // ---------- cabeçalho ----------
+  const h = Number(new Date().toLocaleString('en-US', { timeZone: FUSO, hour: 'numeric', hour12: false }))
+  const saud = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'
+  const hojeTxt = new Date().toLocaleDateString('pt-BR', { timeZone: FUSO, weekday: 'long', day: 'numeric', month: 'long' }).replace(/-feira/, '')
+  const linhaCima = chefe ? hojeTxt.charAt(0).toUpperCase() + hojeTxt.slice(1) : [nomeTipo(eu.tipo), eu.setor_nome, nomeOrg].filter(Boolean).join(' · ')
+  const nomeChefe = chefe ? `${tituloChefe(eu)} ${primeiro(eu.nome)}` : primeiro(eu.nome)
+  const cab = (
+    <header className="cel-cab">
+      <small>{linhaCima}</small>
+      <h1>{saud}, <span className="cel-nome">{nomeChefe}</span></h1>
+    </header>
+  )
+  const n = acoes.length
+  const resumoTxt = n === 0 ? 'Nada pendente agora. Bom trabalho.' : resumo(acoes)
+  const alertas = chefe && <div className="cel-alertas">
+    <AlertasRecursos eu={eu} todas={alertasTodas} nomeOrg={nomeOrg ?? ''} />
+    {verSaude && <AlertasRecursos tipo="saude" eu={eu} todas={alertasTodas} nomeOrg={nomeOrg ?? ''} />}
+  </div>
+  const botaoAcao = (a: Acao) => (
+    <button type="button" className={'cel-btn ' + a.botaoCor} disabled={ocupado} onClick={(e) => { e.stopPropagation(); void executar(async () => { await a.agir() }) }}>{a.botao}</button>
+  )
+  const linhaAcao = (a: Acao) => (
+    <div key={a.k} className={'cel-acao ' + a.cor} role="button" tabIndex={0} onClick={a.abrir} onKeyDown={(e) => { if (e.key === 'Enter') a.abrir() }}>
+      <span className="cel-acao-txt"><b>{a.titulo}</b><small>{a.sub}</small></span>
+      {botaoAcao(a)}
+    </div>
+  )
+  const numeros = chefe
+    ? <div className="cel-dois">
+      <button type="button" className="cel-num" onClick={() => ir('#caixa/atrasados')}><em className="verm">atrasados</em><b>{atrasados.length}</b><small>de {abertos} comandos abertos</small></button>
+      <button type="button" className="cel-num" onClick={() => ir('#chat')}><em className="verde">online</em><b>{on.length}</b><small>pessoas da equipe agora</small></button>
+    </div>
+    : <div className="cel-dois">
+      <button type="button" className="cel-num" onClick={() => ir('#caixa/atrasados')}><em className="verm">atrasadas</em><b>{atrasados.length}</b><small>de {abertos} abertas</small></button>
+      <button type="button" className="cel-num" onClick={() => ir('#caixa/resolvidos')}><em className="verde">semana</em><b>{concluidas}</b><small>concluídas</small></button>
+    </div>
+
+  // ---------- Modelo A · Foco do dia ----------
+  if (modelo === 'A') return (
+    <div className="cel cel-a">
+      {cab}
+      <section className="cel-foco">
+        <Anel n={n} />
+        <span><b>{n === 0 ? 'Tudo em dia' : `${n} ${n === 1 ? 'coisa' : 'coisas'} ${chefe ? (n === 1 ? 'pede' : 'pedem') + ' você' : 'para hoje'}`}</b><small>{resumoTxt}</small></span>
+      </section>
+      <Mensagens />
+      <div className="cel-lista">{acoes.slice(0, 6).map(linhaAcao)}</div>
+      {acoes.length > 6 && <button type="button" className="cel-mais" onClick={() => ir('#caixa/abertos')}>Ver mais {acoes.length - 6}</button>}
+      <Secao titulo={chefe ? 'Seus números' : 'Minhas tarefas'} ver={() => ir('#caixa/abertos')} verTxt={chefe ? 'ver comandos' : 'ver todas'}>{numeros}</Secao>
+      {alertas && <Secao titulo="Alertas">{alertas}</Secao>}
+    </div>
+  )
+
+  // ---------- Modelo B · Abas e cartões deslizantes ----------
+  if (modelo === 'B') return <ModeloB cab={cab} chefe={chefe} acoes={acoes} botaoAcao={botaoAcao} Mensagens={Mensagens}
+    lista={meus.sort((a, b) => Number(atrasado(b, agora)) - Number(atrasado(a, agora)) || a.prazo - b.prazo)} abrirI={abrirI}
+    alertas={alertas} equipe={<EquipeOnline pessoas={on} ir={ir} />} ir={ir} />
+
+  // ---------- Modelo C · Mosaico ----------
+  return <ModeloC cab={cab} chefe={chefe} n={n} lista={<><Mensagens /><div className="cel-lista">{acoes.map(linhaAcao)}</div></>}
+    doChefe={doChefe} abertos={abertos} chats={chats} alertas={alertas} ir={ir} />
+}
+
+function resumo(acoes: Acao[]): string {
+  const c = (p: string) => acoes.filter((a) => a.k.startsWith(p)).length
+  const partes: string[] = []
+  const cb = c('cb'), ci = c('ci'), r = c('r'), at = c('at'), hj = c('hj')
+  if (cb) partes.push(`${cb} cobrança${cb > 1 ? 's' : ''}`)
+  if (ci) partes.push(`${ci} ciência${ci > 1 ? 's' : ''}`)
+  if (r) partes.push(`${r} reuni${r > 1 ? 'ões' : 'ão'}`)
+  if (at) partes.push(`${at} atrasad${at > 1 ? 'os' : 'o'}`)
+  if (hj) partes.push(`${hj} vencendo hoje`)
+  const t = partes.length > 1 ? partes.slice(0, -1).join(', ') + ' e ' + partes[partes.length - 1] : partes[0]
+  return t.charAt(0).toUpperCase() + t.slice(1) + '.'
+}
+
+function Anel({ n }: { n: number }) {
+  return <i className={'cel-anel' + (n ? '' : ' ok')} aria-hidden="true"><b>{n}</b></i>
+}
+
+function Secao({ titulo, ver, verTxt = 'ver todos', children }: { titulo: string; ver?: () => void; verTxt?: string; children: ReactNode }) {
+  return (
+    <section className="cel-secao">
+      <h2><span>{titulo}</span>{ver && <button type="button" onClick={ver}>{verTxt}</button>}</h2>
+      {children}
+    </section>
+  )
+}
+
+function ModeloB({ cab, chefe, acoes, botaoAcao, Mensagens, lista, abrirI, alertas, equipe, ir }: {
+  cab: ReactNode; chefe: boolean; acoes: Acao[]; botaoAcao: (a: Acao) => ReactNode; Mensagens: () => ReactNode
+  lista: Item[]; abrirI: (i: Item) => void; alertas: ReactNode; equipe: ReactNode; ir: (h: string) => void
+}) {
+  const [aba, setAba] = useState<'agir' | 'lista' | 'alertas' | 'equipe'>('agir')
+  const [atual, setAtual] = useState(0)
+  const trilho = useRef<HTMLDivElement>(null)
+  const abas: [typeof aba, string][] = [['agir', `Agir${acoes.length ? ' ' + acoes.length : ''}`], ['lista', chefe ? 'Comandos' : 'Tarefas'], ...(alertas ? [['alertas', 'Alertas'] as [typeof aba, string]] : []), ['equipe', 'Equipe']]
+  const rolar = () => { const t = trilho.current; if (t) setAtual(Math.round(t.scrollLeft / Math.max(1, t.clientWidth))) }
+  const prox = acoes.slice(atual + 1, atual + 3).map((a) => a.titulo.split(':')[0]).join(' · ')
+  return (
+    <div className="cel cel-b">
+      {cab}
+      <nav className="cel-abas" role="tablist">
+        {abas.map(([id, t]) => <button key={id} type="button" role="tab" aria-selected={aba === id} className={aba === id ? 'on' : ''} onClick={() => setAba(id)}>{t}</button>)}
+      </nav>
+      <Mensagens />
+      {aba === 'agir' && (acoes.length ? <>
+        <div className="cel-trilho" ref={trilho} onScroll={rolar}>
+          {acoes.map((a, k) => (
+            <article key={a.k} className={'cel-cartao ' + a.cor}>
+              <small className="cel-cont">{k + 1} DE {acoes.length}</small>
+              <h3>{a.titulo}</h3>
+              <p>{a.texto || a.sub}</p>
+              <span className="cel-cartao-acoes">{botaoAcao(a)}{!['Ver', 'Abrir'].includes(a.botao) && <button type="button" className="cel-btn cinza" onClick={a.abrir}>Abrir</button>}</span>
+            </article>
+          ))}
+        </div>
+        <div className="cel-pontos" aria-hidden="true">{acoes.map((a, k) => <i key={a.k} className={k === atual ? 'on' : ''} />)}</div>
+        {prox && <div className="cel-acao azul"><span className="cel-acao-txt"><b>Deslize para o próximo</b><small>{prox}</small></span></div>}
+      </> : <p className="cel-vazio">Nada pendente agora. Bom trabalho.</p>)}
+      {aba === 'lista' && <div className="cel-itens">
+        {lista.length ? lista.slice(0, 30).map((i) => <CartaoItem key={i.id} i={i} abrir={() => abrirI(i)} />) : <p className="cel-vazio">{chefe ? 'Nenhum comando seu em aberto.' : 'Nenhuma tarefa em aberto.'}</p>}
+        {lista.length > 30 && <button type="button" className="cel-mais" onClick={() => ir('#caixa/abertos')}>Ver todos ({lista.length})</button>}
+      </div>}
+      {aba === 'alertas' && alertas}
+      {aba === 'equipe' && <section className="cel-secao">{equipe}</section>}
+    </div>
+  )
+}
+
+function ModeloC({ cab, chefe, n, lista, doChefe, abertos, chats, alertas, ir }: {
+  cab: ReactNode; chefe: boolean; n: number; lista: ReactNode; doChefe: number; abertos: number; chats: number; alertas: ReactNode; ir: (h: string) => void
+}) {
+  const [aberto, setAberto] = useState<'' | 'agir' | 'alertas'>('')
+  const bloco = (cls: string, t: string, v: ReactNode, f: () => void, grande = false) => (
+    <button type="button" className={'cel-tile ' + cls + (grande ? ' grande' : '')} onClick={f}><span>{t}</span><b>{v}</b></button>
+  )
+  return (
+    <div className="cel cel-c">
+      {cab}
+      <div className="cel-mosaico">
+        {bloco(chefe ? 't-verm' : 't-ouro', chefe ? 'Precisa de você' : 'Para hoje', n, () => setAberto(aberto === 'agir' ? '' : 'agir'), true)}
+        {aberto === 'agir' && <div className="cel-tile-abre">{n ? lista : <p className="cel-vazio">Nada pendente agora.</p>}</div>}
+        {chefe ? <>
+          {bloco('t-azul', 'Chefe me mandou', doChefe, () => ir('#caixa/abertos'))}
+          {bloco('t-verde', 'Meus comandos', abertos, () => ir('#caixa/abertos'))}
+          {alertas ? bloco('t-ouro', 'Alertas', '!', () => setAberto(aberto === 'alertas' ? '' : 'alertas')) : bloco('t-ouro', 'Agenda', '›', () => ir('#reunioes'))}
+          {bloco('t-roxo', 'Chat', chats, () => ir('#chat'))}
+        </> : <>
+          {bloco('t-verm', 'Chefe me mandou', doChefe, () => ir('#caixa/abertos'))}
+          {bloco('t-azul', 'Minhas tarefas', abertos, () => ir('#caixa/abertos'))}
+          {bloco('t-verde', 'Concluí minha parte', '+', () => ir('#caixa/abertos'))}
+          {bloco('t-roxo', 'Chat', chats, () => ir('#chat'))}
+        </>}
+        {aberto === 'alertas' && <div className="cel-tile-abre">{alertas}</div>}
+      </div>
+    </div>
+  )
+}

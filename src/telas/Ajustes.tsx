@@ -11,6 +11,7 @@ import { temDuasEtapas } from '../lib/duasEtapas'
 import { BlocoDuasEtapas } from './BlocoDuasEtapas'
 import { BlocoSenha } from './BlocoSenha'
 import '../visual.css'
+import { guardarTelaCelular, lerTelaCelular, TELAS_CELULAR } from '../lib/telaCelular'
 import { guardarLateral, lerLateral, MODELOS_LATERAL } from '../lib/lateral'
 import { guardarLayoutPainel, lerLayoutPainel, LAYOUTS_PAINEL } from '../lib/layoutPainel'
 import { guardarModeloAviso, lerModeloAviso, MODELOS_AVISO } from '../lib/fixados'
@@ -34,9 +35,10 @@ export function aplicarModelo(id = modeloAtual()) {
  * Configurações sem poluição (regra geral do dono, 30/11): a tela mostra só uma lista de botões,
  * um por assunto. Cada botão abre a sua própria tela, com "‹ Configurações" para voltar.
  */
-type Parte = 'tela' | 'avisos' | 'alertas' | 'instalar' | 'duas' | 'senha' | 'nome'
+type Parte = 'tela' | 'celular' | 'avisos' | 'alertas' | 'instalar' | 'duas' | 'senha' | 'nome'
 
 const ICONES_CFG: Record<Parte, string> = {
+  celular: '<rect x="7" y="2.5" width="10" height="19" rx="2" /><path d="M11 18.5h2" />',
   tela: '<circle cx="12" cy="12" r="9" /><circle cx="8" cy="10" r="1.2" /><circle cx="12" cy="7.5" r="1.2" /><circle cx="16" cy="10" r="1.2" /><path d="M12 21a2 2 0 0 1 0-4h2a2 2 0 0 0 0-4" />',
   avisos: '<path d="M9 3h6l-1 6 3 3H7l3-3-1-6Z" /><path d="M12 12v9" />',
   alertas: '<path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7" /><path d="M10 20a2 2 0 0 0 4 0" />',
@@ -51,6 +53,7 @@ export function Ajustes({ eu, abrir }: { eu: Membro; abrir?: Parte }) {
   const [parte, setParte] = useState<Parte | null>(abrir ?? null)
   const [modelo, setModelo] = useState(modeloAtual())
   const [lateral, setLateral] = useState(lerLateral)
+  const [telaCel, setTelaCel] = useState(lerTelaCelular)
   const [layoutP, setLayoutP] = useState(lerLayoutPainel)
   const [avisoM, setAvisoM] = useState(lerModeloAviso)
   const [vib, setVib] = useState(prefs.vibrar)
@@ -67,6 +70,7 @@ export function Ajustes({ eu, abrir }: { eu: Membro; abrir?: Parte }) {
 
   const itens: [Parte, string, string, string][] = [
     ['tela', '', 'Estilo da tela', nomeModelo],
+    ['celular', '', 'Tela do celular', TELAS_CELULAR.find((t) => t.id === telaCel)?.nome.replace(' (padrão)', '') ?? ''],
     ['avisos', '', 'Avisos fixados', nomeAviso],
     ['alertas', '', 'Notificações', estadoAlertas],
     ...(!instalado() ? [['instalar', '', 'Instalar como aplicativo', 'Ícone na tela de início'] as [Parte, string, string, string]] : []),
@@ -121,6 +125,18 @@ export function Ajustes({ eu, abrir }: { eu: Membro; abrir?: Parte }) {
           ))}
         </div>
       </section>
+    </>
+  )
+  else if (parte === 'celular') corpo = (
+    <>
+      <p className="dica">Como o início aparece no seu celular. No computador a tela continua completa.</p>
+      <div className="modelos-lateral">
+        {TELAS_CELULAR.map((m) => (
+          <button key={m.id} className={'modelo' + (telaCel === m.id ? ' on' : '')} aria-pressed={telaCel === m.id} onClick={() => { setTelaCel(m.id); guardarTelaCelular(m.id) }}>
+            <b>{m.nome}</b><small>{m.desc}</small>
+          </button>
+        ))}
+      </div>
     </>
   )
   else if (parte === 'avisos') corpo = (

@@ -25,6 +25,7 @@ import { AlertasRecursos } from './AlertasRecursos'
 import { areaDoOrgao } from './DadosTela'
 import { CardAlfabetizacao } from './DadosPublicos'
 import { useTravado } from '../lib/bloqueio'
+import { InicioCelular } from './Celular'
 import { MeuGabinete } from './MeuGabinete'
 import { BotoesTelasChefe, QuemVeMinhaTela, useAcessoTelas } from './TelaChefe'
 
@@ -344,6 +345,8 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
   // A alfabetização (B1-01) fica no quadro "Dados do IBGE".
   // no celular não há página 4: os alertas ficam na tela única (B3-07: celular só para agir)
   const verSaude = dadosTodos || ((eu.tipo === 'secretario' || eu.dono) && areaOrg === 'saude')
+  // B3-07 (dono 07/12): no celular a tela é outra, só para agir (3 modelos, escolha em Configurações)
+  if (celular) return <InicioCelular eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} nomeOrg={nomeOrg} alertasTodas={dadosTodos} verSaude={Boolean(verSaude)} />
   const paginaDados = dados ? <>
     <div className="pd-alertas">
       <AlertasRecursos eu={eu} todas={dadosTodos} nomeOrg={nomeOrg ?? ''} />
