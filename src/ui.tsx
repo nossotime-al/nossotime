@@ -1,5 +1,6 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Ajuda } from './telas/Ajuda'
+import { quemTemEmail } from './lib/perfil'
 import { Icone } from './icones'
 import { traduzirErro } from './lib/firebase'
 import { semPct, andamento, atrasado, nomeTipo, falta, noRadar, nomesResponsaveis, rotuloItem, percentual, type Anexo, type Item, type Membro } from './lib/modelo'
@@ -141,9 +142,19 @@ export function EscolherPessoas({ membros, escolhidos, mudar, online, fixos }: {
   fixos?: Membro[] }) {
   const [busca, setBusca] = useState('')
   const b = semAcento(busca.trim().replace(/^@/, ''))
+  // dono 07/12: sempre com a busca (nome, sobrenome, @usuário ou e-mail); com poucas pessoas, elas também aparecem embaixo
   const poucos = membros.length <= 6
+  const [porEmail, setPorEmail] = useState<string | null>(null)
+  useEffect(() => {
+    setPorEmail(null)
+    if (!busca.includes('@') || busca.trim().startsWith('@')) return
+    let vivo = true
+    void quemTemEmail(busca).then((uid) => { if (vivo) setPorEmail(uid) })
+    return () => { vivo = false }
+  }, [busca])
   const alterna = (id: string) => mudar(escolhidos.includes(id) ? escolhidos.filter((x) => x !== id) : [...escolhidos, id])
-  const achados = b.length < 2 ? [] : membros.filter((m) => !escolhidos.includes(m.id) && [m.nome, m.usuario ?? '', (m as Membro & { org_nome?: string }).org_nome ?? '', cargo(m)].some((t) => semAcento(t).split(/\s+/).some((p) => p.startsWith(b)) || semAcento(t).includes(b))).slice(0, 8)
+  const doEmail = porEmail ? membros.filter((m) => m.id === porEmail && !escolhidos.includes(m.id)) : []
+  const achados = doEmail.length ? doEmail : b.length < 2 || busca.includes('@') && !busca.trim().startsWith('@') ? [] : membros.filter((m) => !escolhidos.includes(m.id) && [m.nome, m.usuario ?? '', (m as Membro & { org_nome?: string }).org_nome ?? '', cargo(m)].some((t) => semAcento(t).split(/\s+/).some((p) => p.startsWith(b)) || semAcento(t).includes(b))).slice(0, 8)
   const setores = b.length < 2 ? [] : [...new Set(membros.filter((m) => m.tipo === 'setor' && semAcento(m.setor_nome ?? '').includes(b)).map((m) => m.setor_nome ?? ''))].slice(0, 3)
   const escolher = (ids: string[]) => { mudar([...new Set([...escolhidos, ...ids])]); setBusca('') }
   const sel = escolhidos.map((id) => membros.find((m) => m.id === id)).filter(Boolean) as Membro[]
@@ -153,11 +164,8 @@ export function EscolherPessoas({ membros, escolhidos, mudar, online, fixos }: {
       {sel.length > 0 && <div className="pb-sel">{sel.map((m) => (
         <span key={m.id} className="pb-chip"><Avatar nome={m.nome} on={online?.has(m.id)} /><span><b>{m.nome}</b><small>{cargo(m)}</small></span>
           <button type="button" aria-label={'Tirar ' + m.nome} onClick={() => alterna(m.id)}>×</button></span>))}</div>}
-      {poucos ? (
-        <div className="pb-poucos">{membros.filter((m) => !escolhidos.includes(m.id)).map((m) => (
-          <button type="button" key={m.id} className="pb-op" onClick={() => alterna(m.id)}>+ {m.nome}</button>))}</div>
-      ) : (<>
-        <input className="busca" placeholder="Digite nome, sobrenome ou @usuário" value={busca} onChange={(e) => setBusca(e.target.value)} />
+      <>
+        <input className="busca" placeholder="Nome, sobrenome, @usuário ou e-mail" value={busca} onChange={(e) => setBusca(e.target.value)} autoCapitalize="none" />
         {(achados.length > 0 || setores.length > 0) && <div className="pb-res">
           {achados.map((m) => (
             <button type="button" key={m.id} className="pb-li" onClick={() => escolher([m.id])}>
@@ -166,8 +174,10 @@ export function EscolherPessoas({ membros, escolhidos, mudar, online, fixos }: {
           {setores.map((st) => { const ids = membros.filter((m) => m.tipo === 'setor' && m.setor_nome === st).map((m) => m.id); return (
             <button type="button" key={st} className="pb-li pb-setor" onClick={() => escolher(ids)}><span className="pessoa-nome"><b>Todo o setor {st}</b><small>{ids.length} {ids.length === 1 ? 'pessoa' : 'pessoas'}</small></span></button>) })}
         </div>}
-        {b.length >= 2 && !achados.length && !setores.length && <p className="dica">Ninguém encontrado.</p>}
-      </>)}
+        {b.length >= 2 && !achados.length && !setores.length && <p className="dica">{busca.includes('@') && !busca.trim().startsWith('@') ? 'Ninguém daqui com esse e-mail (confira se está completo).' : 'Ninguém encontrado.'}</p>}
+        {poucos && !b && <div className="pb-poucos">{membros.filter((m) => !escolhidos.includes(m.id)).map((m) => (
+          <button type="button" key={m.id} className="pb-op" onClick={() => alterna(m.id)}>+ {m.nome}</button>))}</div>}
+      </>
     </div>
   )
 }

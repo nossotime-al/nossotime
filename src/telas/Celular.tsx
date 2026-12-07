@@ -41,6 +41,8 @@ export function InicioCelular({ eu, itens, membros, online, reunioes, ir, nomeOr
   const [chats, setChats] = useState(0)
   useEffect(() => escutarConversas(eu.id, (c) => setChats(c.filter((x) => !x.lida).length)), [eu.id])
   const agora = Date.now()
+  // dono 07/12: nada infinito na tela. Mostra 3; "Ver mais" abre até 10; o resto fica em Demandas
+  const [todas, setTodas] = useState(false)
   const abrirI = (i: Item) => abrirFolha({ tipo: 'item', item: i })
 
   // ---------- o que pede você ----------
@@ -134,8 +136,8 @@ export function InicioCelular({ eu, itens, membros, online, reunioes, ir, nomeOr
       </section>
       <Mensagens />
       {acoes.length > 0 && <p className="cel-dica">Para resolver agora<Ajuda chave="cel-acoes" /></p>}
-      <div className="cel-lista">{acoes.slice(0, 6).map(linhaAcao)}</div>
-      {acoes.length > 6 && <button type="button" className="cel-mais" onClick={() => ir('#caixa/abertos')}>Ver mais {acoes.length - 6}</button>}
+      <div className="cel-lista">{acoes.slice(0, todas ? LIMITE_ABERTO : LIMITE).map(linhaAcao)}</div>
+      <MaisMenos total={acoes.length} todas={todas} setTodas={setTodas} ir={ir} />
       <Secao ajuda={chefe ? 'cel-numeros' : 'cel-tarefas'} titulo={chefe ? 'Seus números' : 'Minhas tarefas'} ver={() => ir('#caixa/abertos')} verTxt={chefe ? 'ver comandos' : 'ver todas'}>{numeros}</Secao>
       {alertas && <Secao ajuda="cel-alertas" titulo="Alertas">{alertas}</Secao>}
     </div>
@@ -147,8 +149,18 @@ export function InicioCelular({ eu, itens, membros, online, reunioes, ir, nomeOr
     alertas={alertas} equipe={<EquipeOnline pessoas={on} ir={ir} />} ir={ir} />
 
   // ---------- Modelo C · Mosaico ----------
-  return <ModeloC cab={cab} chefe={chefe} n={n} lista={<><Mensagens /><div className="cel-lista">{acoes.map(linhaAcao)}</div></>}
+  return <ModeloC cab={cab} chefe={chefe} n={n} lista={<><Mensagens /><div className="cel-lista">{acoes.slice(0, todas ? LIMITE_ABERTO : LIMITE).map(linhaAcao)}</div><MaisMenos total={acoes.length} todas={todas} setTodas={setTodas} ir={ir} /></>}
     doChefe={doChefe} abertos={abertos} chats={chats} alertas={alertas} ir={ir} />
+}
+
+const LIMITE = 3, LIMITE_ABERTO = 10
+function MaisMenos({ total, todas, setTodas, ir }: { total: number; todas: boolean; setTodas: (v: boolean) => void; ir: (h: string) => void }) {
+  if (total <= LIMITE) return null
+  if (!todas) return <button type="button" className="cel-mais" onClick={() => setTodas(true)}>Ver mais ({total - LIMITE})</button>
+  return <span className="cel-mais-linha">
+    <button type="button" className="cel-mais" onClick={() => setTodas(false)}>Mostrar menos</button>
+    {total > LIMITE_ABERTO && <button type="button" className="cel-mais" onClick={() => ir('#caixa/abertos')}>Ver todas ({total}) em Demandas</button>}
+  </span>
 }
 
 function resumo(acoes: Acao[]): string {
@@ -197,21 +209,22 @@ function ModeloB({ cab, chefe, acoes, botaoAcao, Mensagens, lista, abrirI, alert
       <Mensagens />
       {aba === 'agir' && (acoes.length ? <>
         <div className="cel-trilho" ref={trilho} onScroll={rolar}>
-          {acoes.map((a, k) => (
+          {acoes.slice(0, LIMITE_ABERTO).map((a, k) => (
             <article key={a.k} className={'cel-cartao ' + a.cor}>
-              <small className="cel-cont">{k + 1} DE {acoes.length}</small>
+              <small className="cel-cont">{k + 1} DE {Math.min(acoes.length, LIMITE_ABERTO)}</small>
               <h3>{a.titulo}</h3>
               <p>{a.texto || a.sub}</p>
               <span className="cel-cartao-acoes">{botaoAcao(a)}{!['Ver', 'Abrir'].includes(a.botao) && <button type="button" className="cel-btn cinza" onClick={a.abrir}>Abrir</button>}</span>
             </article>
           ))}
         </div>
-        <div className="cel-pontos" aria-hidden="true">{acoes.map((a, k) => <i key={a.k} className={k === atual ? 'on' : ''} />)}</div>
+        <div className="cel-pontos" aria-hidden="true">{acoes.slice(0, LIMITE_ABERTO).map((a, k) => <i key={a.k} className={k === atual ? 'on' : ''} />)}</div>
+        {acoes.length > LIMITE_ABERTO && <button type="button" className="cel-mais" onClick={() => ir('#caixa/abertos')}>Ver todas ({acoes.length}) em Demandas</button>}
         {prox && <div className="cel-acao azul"><span className="cel-acao-txt"><b>Deslize para o próximo</b><small>{prox}</small></span></div>}
       </> : <p className="cel-vazio">Nada pendente agora. Bom trabalho.</p>)}
       {aba === 'lista' && <div className="cel-itens">
-        {lista.length ? lista.slice(0, 30).map((i) => <CartaoItem key={i.id} i={i} abrir={() => abrirI(i)} />) : <p className="cel-vazio">{chefe ? 'Nenhum comando seu em aberto.' : 'Nenhuma tarefa em aberto.'}</p>}
-        {lista.length > 30 && <button type="button" className="cel-mais" onClick={() => ir('#caixa/abertos')}>Ver todos ({lista.length})</button>}
+        {lista.length ? lista.slice(0, LIMITE_ABERTO).map((i) => <CartaoItem key={i.id} i={i} abrir={() => abrirI(i)} />) : <p className="cel-vazio">{chefe ? 'Nenhum comando seu em aberto.' : 'Nenhuma tarefa em aberto.'}</p>}
+        {lista.length > LIMITE_ABERTO && <button type="button" className="cel-mais" onClick={() => ir('#caixa/abertos')}>Ver todos ({lista.length})</button>}
       </div>}
       {aba === 'alertas' && alertas}
       {aba === 'equipe' && <section className="cel-secao">{equipe}</section>}
