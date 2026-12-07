@@ -226,7 +226,8 @@ export type AcessoOp = 'chamados' | 'inspecao' | 'ambos'
 export const ACESSOS_OP: { v: AcessoOp | ''; t: string }[] = [
   { v: '', t: 'Não' }, { v: 'chamados', t: 'Só Chamados' }, { v: 'inspecao', t: 'Só Inspeção' }, { v: 'ambos', t: 'Ambos (Chamados e Inspeção)' },
 ]
-export type Setor = { id: string; nome: string; criado_por?: string; criado_em?: number }
+/** ativo === false: setor desligado pelo Time ADM (B3-13, organograma): não aparece no cadastro nem para escolher. */
+export type Setor = { id: string; nome: string; criado_por?: string; criado_em?: number; ativo?: boolean }
 
 /** Chave do setor = nome normalizado, para não duplicar ("Obras", "obras ", "OBRAS" são o mesmo). */
 export function chaveSetor(nome: string): string {

@@ -189,6 +189,81 @@ async function novoCliente(corpo) {
   return { texto: String(r.resposta || ''), cliente: r.cliente || null }
 }
 
+/* ------------------------------------------------------------------ B3-13: setores de uma secretaria pelo organograma */
+const ESQUEMA_SETORES = obj({ resposta: txt, setores: lista(txt) })
+async function lerSetores(corpo) {
+  const chave = process.env.ANTHROPIC_CHAVE
+  if (!chave) throw erro('O assistente ainda não foi ligado (falta a chave do Claude, ANTHROPIC_CHAVE).', 503)
+  const m = corpo.mensagem
+  if (!m || typeof m !== 'object') throw erro('Pedido inválido.', 400)
+  if (JSON.stringify(m).length > MAX_TOTAL) throw erro('Anexos grandes demais.', 413)
+  const sec = String(corpo.secretaria || '').slice(0, 200)
+  const sistema = `Você lê organogramas, leis de estrutura e listas para o Time ADM do Nosso Time. Português do Brasil, simples, sem emoji.
+Liste em "setores" os setores (departamentos, diretorias, coordenações, gerências, núcleos) da secretaria "${sec}", com o nome oficial
+curto, sem repetir e sem o próprio gabinete do secretário. Se o documento tiver várias secretarias, use só a pedida. Em "resposta",
+diga em uma frase o que achou. O dono escolhe quais ficam ativos.`
+  const r = await pedirClaude(chave, sistema, [{ role: 'user', content: conteudo(m) }], ESQUEMA_SETORES)
+  if (!r) return { texto: 'O assistente não quis ler este documento.', setores: [] }
+  return { texto: String(r.resposta || ''), setores: (r.setores || []).map((x) => String(x).trim()).filter((x) => x.length > 1).slice(0, 200) }
+}
+
+/* ------------------------------------------------------------------ IA Extra 3: leitor de documentos (unidades e servidores) */
+const ESQUEMA_DOC = obj({
+  resposta: txt,
+  unidades: lista(obj({ nome: txt, codigo: txt, tipo: txt, endereco: txt, bairro: txt, regional: txt, telefone: txt, gestor: txt })),
+  servidores: lista(obj({ nome: txt, email: txt, whatsapp: txt, cargo: txt, setor: txt })),
+})
+async function lerDocumento(corpo) {
+  const chave = process.env.ANTHROPIC_CHAVE
+  if (!chave) throw erro('O assistente ainda não foi ligado (falta a chave do Claude, ANTHROPIC_CHAVE).', 503)
+  const m = corpo.mensagem
+  if (!m || typeof m !== 'object') throw erro('Pedido inválido.', 400)
+  if (JSON.stringify(m).length > MAX_TOTAL) throw erro('Anexos grandes demais.', 413)
+  const sec = String(corpo.secretaria || '').slice(0, 200)
+  const sistema = `Você lê documentos (ofício, PDF escaneado, planilha, foto, recorte do Diário Oficial, lista colada) para o Time ADM do
+Nosso Time, cliente "${sec}". Português do Brasil, sem emoji. Extraia:
+- unidades: escolas, unidades de saúde, CRAS, prédios. nome oficial, codigo (INEP, CNES ou outro, só números; '' se não houver), tipo,
+  endereco, bairro, regional, telefone, gestor (diretor/gerente). Use '' no que não houver.
+- servidores: pessoas da equipe. nome completo, email, whatsapp (com DDD, só números), cargo, setor. Use '' no que não houver.
+Não invente nada que não esteja no documento. Em "resposta", diga em uma frase o que achou e o que ficou faltando.`
+  const r = await pedirClaude(chave, sistema, [{ role: 'user', content: conteudo(m) }], ESQUEMA_DOC)
+  if (!r) return { texto: 'O assistente não quis ler este documento.', unidades: [], servidores: [] }
+  return { texto: String(r.resposta || ''), unidades: (r.unidades || []).slice(0, 1000), servidores: (r.servidores || []).slice(0, 1000) }
+}
+
+/* ------------------------------------------------------------------ IA Extra 7: Fábrica de Secretarias e Modelos */
+const ESQUEMA_FAB = obj({
+  resposta: txt,
+  formulario: nulo(obj({
+    nome: txt, descricao: txt,
+    local: { type: 'string', enum: ['endereco', 'unidade'] },
+    foto: { type: 'string', enum: ['obrigatoria', 'opcional'] },
+    perguntas: lista(obj({
+      texto: txt, tipo: { type: 'string', enum: ['sim_nao', 'escolha', 'varias', 'numero', 'texto'] },
+      opcoes: lista(txt), ruim: lista(txt), indice: { type: 'boolean' }, opcional: { type: 'boolean' },
+    })),
+  })),
+})
+async function fabrica(corpo) {
+  const chave = process.env.ANTHROPIC_CHAVE
+  if (!chave) throw erro('O assistente ainda não foi ligado (falta a chave do Claude, ANTHROPIC_CHAVE).', 503)
+  const pedido = String(corpo.pedido || '').slice(0, 4000)
+  if (pedido.trim().length < 3) throw erro('Escreva o nome da pasta e o que ela fiscaliza.', 400)
+  const sistema = `Você cria formulários de trabalho de campo para equipes técnicas de prefeituras e governos (app Time em Campo).
+Português do Brasil, simples, sem emoji. A partir do nome da pasta e de uma frase sobre o que ela fiscaliza, monte UM formulário
+completo e prático para o celular:
+- local: 'unidade' se acontece num prédio cadastrado (escola, UBS, CRAS), senão 'endereco' (rua, obra, comércio, área de risco).
+- foto: 'obrigatoria' quando a prova importa (quase sempre), senão 'opcional'. Toda visita já começa com foto de entrada e GPS.
+- perguntas: 8 a 20, objetivas, na ordem da visita. tipo sim_nao (opcoes ['Sim','Não']), escolha (uma opção), varias (várias),
+  numero ou texto (opcoes []). ruim = as respostas que indicam problema (gravidade; ficam vermelhas e entram no índice; [] se nenhuma).
+  indice = true nas 2 a 5 perguntas mais importantes para o painel do chefe. opcional = true só em texto e observações.
+Não repita a vistoria de prédios (estrutura, limpeza, banheiro): o formulário é do trabalho de campo da pasta. Em "resposta",
+explique em uma frase o que montou. Se o pedido não der para entender, pergunte em "resposta" e mande formulario = null.`
+  const r = await pedirClaude(chave, sistema, [{ role: 'user', content: pedido }], ESQUEMA_FAB)
+  if (!r) return { texto: 'O assistente não quis montar este formulário.', formulario: null }
+  return { texto: String(r.resposta || ''), formulario: r.formulario || null }
+}
+
 /** Fala do dono vira texto pelo Gemini (gasto pequeno, fora do limite dos clientes). */
 async function transcrever(audio) {
   if (!audio || typeof audio.b64 !== 'string' || audio.b64.length > MAX_B64 || !/^audio\/[\w.+-]+$/.test(String(audio.mime))) throw erro('Áudio inválido.', 400)
@@ -217,6 +292,9 @@ functions.http('assistenteAdm', async (req, res) => {
     if (corpo.tipo === 'transcrever') return res.json(await transcrever(corpo.audio))
     if (corpo.tipo === 'conversar') return res.json(await conversar(u, corpo))
     if (corpo.tipo === 'novo_cliente') return res.json(await novoCliente(corpo))
+    if (corpo.tipo === 'setores') return res.json(await lerSetores(corpo))
+    if (corpo.tipo === 'documento') return res.json(await lerDocumento(corpo))
+    if (corpo.tipo === 'fabrica') return res.json(await fabrica(corpo))
     return res.status(400).json({ erro: 'Pedido inválido.' })
   } catch (e) {
     console.error('assistenteAdm', e.status || '', e.message)

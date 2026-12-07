@@ -72,7 +72,7 @@ function TelaConvite({ aoMudar }: { aoMudar: () => void }) {
   useEffect(() => {
     void lerConvite(tokenConvite).then((x) => { setC(x); if (x?.nome_sugerido) { const [a, ...b] = x.nome_sugerido.trim().split(/\s+/); setNome(a ?? ''); setSobrenome(b.join(' ')) } })
       .catch((e) => { setFalha(String((e as { code?: string })?.code ?? (e as Error)?.message ?? 'erro')); setC(null) })
-    void carregarSetores().then(setSetores).catch(() => undefined)
+    void carregarSetores().then((l) => setSetores(l.filter((x) => x.ativo !== false))).catch(() => undefined)
   }, [])
   if (c === undefined) return <section className="cartao entrada"><Marca /><p>Conferindo o convite…</p></section>
   if (!conviteValido(c)) return (
