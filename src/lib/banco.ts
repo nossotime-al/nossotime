@@ -168,9 +168,8 @@ export function tirarDoBanco(item: string) {
 }
 export function alternarEfeito(peca: string, ef: string) {
   mudarPainel((c) => {
-    const l = new Set(c.efeitos?.[peca] ?? [])
-    if (l.has(ef)) l.delete(ef); else l.add(ef)
-    return { ...c, efeitos: { ...(c.efeitos ?? {}), [peca]: [...l] } }
+    const l = c.efeitos?.[peca] ?? []
+    return { ...c, efeitos: { ...(c.efeitos ?? {}), [peca]: l.includes(ef) ? l.filter((x) => x !== ef) : [...l, ef] } }
   })
 }
 export const usarLayout = (id: string) => mudarPainel((c) => ({ ...c, layout: id === 'tres' ? undefined : id }))
@@ -178,10 +177,10 @@ export const usarTema = (id: string) => mudarPainel((c) => ({ ...c, tema: id ===
 
 /* Comparar períodos (botão 13): os cartões do banco mostram o mês anterior. Vale só nesta aba. */
 let mesAtras = 0
-const ouv = new Set<() => void>()
+let ouv: (() => void)[] = []
 export const lerMesAtras = () => mesAtras
 export function trocarPeriodo() { mesAtras = mesAtras ? 0 : 1; ouv.forEach((f) => f()) }
-export const ouvirPeriodo = (f: () => void) => { ouv.add(f); return () => { ouv.delete(f) } }
+export const ouvirPeriodo = (f: () => void) => { ouv = [...ouv, f]; return () => { ouv = ouv.filter((x) => x !== f) } }
 /** Início e fim do mês (com o "comparar períodos" aplicado). */
 export function mesBanco(atras = mesAtras) {
   const d = new Date(); const ini = new Date(d.getFullYear(), d.getMonth() - atras, 1).getTime(); const fim = new Date(d.getFullYear(), d.getMonth() - atras + 1, 1).getTime()
