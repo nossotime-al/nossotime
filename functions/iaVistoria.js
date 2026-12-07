@@ -69,4 +69,22 @@ async function notasVistoria({ u, org, id, midias, comLimite, modelo }) {
   return { notas, modelo }
 }
 
-module.exports = { notasVistoria }
+/** Fala que o navegador do celular não transformou em texto (ex.: Chrome do iPhone). Gasto pequeno, no limite do cliente. */
+async function transcrever({ u, org, audio, comLimite }) {
+  const db = admin.database()
+  const ok = (await db.ref(`orgaos/${org}/usuarios/${u.uid}/ativo`).get()).val() === true
+    || (await db.ref(`timeadm_admins/${u.uid}/ativo`).get()).val() === true
+  if (!ok) throw Object.assign(new Error('Você não faz parte desta equipe de inspeção.'), { codigo: 403 })
+  if (!audio || !MIMES.test(String(audio.mime)) || !String(audio.mime).startsWith('audio/') || typeof audio.b64 !== 'string' || audio.b64.length > MAX_B64) {
+    throw Object.assign(new Error('Áudio inválido.'), { codigo: 400 })
+  }
+  const cfg = (await db.ref(`orgaos/${org}/config/instituicao`).get()).val()
+  const inst = typeof cfg === 'string' && /^[\w-]{1,128}$/.test(cfg) ? cfg : org
+  const texto = await comLimite(inst, [
+    { text: 'Transcreva em português do Brasil, palavra por palavra, o que a pessoa fala neste áudio de uma vistoria de prédio público. Responda só com o texto falado, sem comentários. Se não houver fala, responda vazio.' },
+    { inline_data: { mime_type: audio.mime, data: audio.b64 } },
+  ], 1500)
+  return { texto: String(texto || '').trim().slice(0, 4000) }
+}
+
+module.exports = { notasVistoria, transcrever }
