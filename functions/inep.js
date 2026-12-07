@@ -9,7 +9,7 @@
  *  - Distorção idade-série: .../indicadores_educacionais/{ano}/TDI_{ano}_{ESCOLAS|MUNICIPIOS}.zip
  *  - Matrículas por escola: microdados do Censo Escolar (Tabela de Escola, QT_MAT_BAS)
  * Os nomes das colunas são achados pelo cabeçalho (o INEP muda a linha do cabeçalho de um ano para outro).
- * O código INEP da escola (ID_ESCOLA / CO_ENTIDADE) é a chave: liga depois às escolas da inspeção do Time Operação.
+ * O código INEP da escola (ID_ESCOLA / CO_ENTIDADE) é a chave: liga depois às escolas da inspeção do Time em Campo.
  */
 const AdmZip = require('adm-zip')
 
@@ -181,7 +181,7 @@ async function coletarInep(lugar) {
     rotulo: `Educação na rede ${rede}`,
     anos: { ideb: Object.values(idebMun)[0]?.ano ?? null, rendimento: rendMun?.ano ?? rendEsc?.ano ?? null, distorcao: tdiMun?.ano ?? tdiEsc?.ano ?? null, matriculas: mat?.ano ?? null },
     cidade: { ideb: cidadeIdeb, rendimento: rm, distorcao: tm, matriculas: totalMat || null, escolas: lista.length },
-    // chave = código INEP: liga às escolas da inspeção do Time Operação
+    // chave = código INEP: liga às escolas da inspeção do Time em Campo
     escolas: Object.fromEntries(lista.map((e) => [e.codigo_inep, e])),
   }
 }

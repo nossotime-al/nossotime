@@ -61,7 +61,7 @@ functions.cloudEvent('avisoPush', async (ev) => {
     ? admin.database().ref(`push_tokens/${uid}/${lista[i][0]}`).remove() : null))
 })
 
-/* ------------------------------------------------------------------ Time Operação (timeoperacao.site)
+/* ------------------------------------------------------------------ Time em Campo (timeemcampo.site)
  * Alertas com o app fechado: chamado novo, chamado entregue a alguém, chamado resolvido,
  * inspeção começou e inspeção concluída. Quem recebe é decidido aqui (servidor), pelo perfil de cada um.
  */

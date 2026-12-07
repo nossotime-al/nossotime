@@ -1,5 +1,5 @@
 /*
- * Finalização: publica as regras do banco (firebase/database.rules.json, Time Operação + Nosso Time) no projeto
+ * Finalização: publica as regras do banco (firebase/database.rules.json, Time em Campo + Nosso Time) no projeto
  * timeoperacao-eb6d2. Roda pelo GitHub Actions "Publicar regras e funções" (usa o segredo FIREBASE_CONTA),
  * sozinho a cada mudança das regras no main. Antes de gravar, guarda as regras que estavam no ar
  * (artefato "regras-anteriores" da rodada), para voltar se precisar.

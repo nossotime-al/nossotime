@@ -1,6 +1,6 @@
 #!/bin/bash
 # Finalização: publica as funções do servidor pelo GitHub Actions ("Publicar regras e funções", opção funcoes).
-# Com o argumento "ia" (opção ia), publica só a função da IA.
+# Com o argumento "ia" (opção ia), publica só a função da IA. Com "dominio", o login único e a IA.
 # Igual a publicar.sh + publicar-avisos.sh + publicar-semanal.sh + atualizarDados, sem Cloud Shell.
 # A coleta diária NÃO entra aqui: ela já roda pelo GitHub Actions (coleta-dados.yml).
 # WhatsApp (publicar-whatsapp.sh) e login único (publicar-passe.sh) ficam nos passos próprios.
@@ -19,7 +19,13 @@ evento() { # nome entrada tipo caminho maxinst
     --trigger-event-filters-path-pattern=ref="$4" >/dev/null
   echo "OK $1"
 }
-if [ "$1" != ia ]; then
+# Opção "dominio" (07/12, Time em Campo): publica de novo só o login único e a IA, com o domínio novo liberado.
+if [ "$1" = dominio ]; then
+  gcloud functions deploy passeUnico $base --entry-point=passeUnico --memory=256Mi --max-instances=3 --timeout=20s \
+    --trigger-http --allow-unauthenticated >/dev/null
+  echo "OK passeUnico"
+fi
+if [ "$1" != ia ] && [ "$1" != dominio ]; then
 evento avisoPush avisoPush created '/instituicoes/{inst}/orgaos/{org}/avisos/{uid}/{k}'
 evento fixadoPush fixadoPush created '/instituicoes/{inst}/orgaos/{org}/fixados/{id}'
 evento opChamado opChamado written '/orgaos/{org}/chamados/{id}'

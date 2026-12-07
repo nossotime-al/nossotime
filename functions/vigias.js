@@ -89,7 +89,7 @@ async function contarExclusao(autor, caminho) {
   }
 }
 
-/* Pessoa do Time Operação mudou: orgaos/{org}/usuarios/{uid} */
+/* Pessoa do Time em Campo mudou: orgaos/{org}/usuarios/{uid} */
 functions.cloudEvent('vigiaUsuarioOp', async (ev) => {
   const caminho = caminhoDe(ev)
   const [, org, , uid] = caminho.split('/')
@@ -100,13 +100,13 @@ functions.cloudEvent('vigiaUsuarioOp', async (ev) => {
   const nome = (agora && agora.nome) || (antes && antes.nome) || uid
   const virouAdm = agora && agora.ativo === true && agora.role === 'adm_operacao' && !(antes && antes.role === 'adm_operacao' && antes.ativo === true)
   if (virouAdm) {
-    await registrar('adm_novo', caminho, autor, `${nome} virou ADM do Time Operação (${org})`)
-    if (autor !== (await uidDoDono())) await alertar('🛡️ Novo ADM', `${nome} agora é ADM do Time Operação (${org}). Feito por: ${await nomeDe(autor)}.`, { autor, caminho })
+    await registrar('adm_novo', caminho, autor, `${nome} virou ADM do Time em Campo (${org})`)
+    if (autor !== (await uidDoDono())) await alertar('🛡️ Novo ADM', `${nome} agora é ADM do Time em Campo (${org}). Feito por: ${await nomeDe(autor)}.`, { autor, caminho })
   } else if (antes && antes.role === 'adm_operacao' && (!agora || agora.role !== 'adm_operacao')) {
     await registrar('adm_removido', caminho, autor, `${nome} deixou de ser ADM (${org})`)
   }
-  if (!antes && agora) await registrar('pessoa_nova', caminho, autor, `${nome} entrou no Time Operação (${org}) como ${agora.role || '?'}`)
-  else if (antes && !agora) { await registrar('pessoa_apagada', caminho, autor, `${nome} foi apagado(a) do Time Operação (${org})`); await contarExclusao(autor, caminho); await derrubarSessoes(uid, caminho) }
+  if (!antes && agora) await registrar('pessoa_nova', caminho, autor, `${nome} entrou no Time em Campo (${org}) como ${agora.role || '?'}`)
+  else if (antes && !agora) { await registrar('pessoa_apagada', caminho, autor, `${nome} foi apagado(a) do Time em Campo (${org})`); await contarExclusao(autor, caminho); await derrubarSessoes(uid, caminho) }
   else if (antes && agora && antes.ativo === true && agora.ativo !== true) { await registrar('pessoa_desativada', caminho, autor, `${nome} foi desativado(a) (${org})`); await derrubarSessoes(uid, caminho) }
 })
 
@@ -131,7 +131,7 @@ functions.cloudEvent('vigiaMembroNt', async (ev) => {
   else if (antes && agora && antes.ativo === true && agora.ativo !== true) { await registrar('pessoa_desativada', caminho, autor, `${nome} foi desativado(a) (${onde})`); await derrubarSessoes(uid, caminho) }
 })
 
-/* Algo foi para a lixeira (Time Operação e Nosso Time) */
+/* Algo foi para a lixeira (Time em Campo e Nosso Time) */
 functions.cloudEvent('vigiaLixeira', async (ev) => {
   const caminho = caminhoDe(ev)
   const item = lerEvento(ev).delta || {}
