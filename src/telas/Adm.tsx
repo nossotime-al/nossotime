@@ -70,7 +70,7 @@ export function Adm({ eu }: { eu: Membro }) {
         <label className="campo">Função<select value={tipo} onChange={(e) => setTipo(e.target.value as Tipo)}>{opcoesPerfil()}</select></label>
         {tipo === 'setor' && <>
           <label className="campo">Setor<select value={setorConv} disabled={semSetor} onChange={(e) => setSetorConv(e.target.value)}>
-            <option value="">Escolha o setor…</option>{setores.map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}</select>
+            <option value="">Escolha o setor…</option>{setores.filter((s) => s.ativo !== false).map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}</select>
             <small className="dica">A pessoa não escolhe nem cria setor no cadastro (B2-23). Falta o setor? Crie em Setores, abaixo.</small></label>
           <label className="interruptor"><input type="checkbox" checked={semSetor} onChange={(e) => { setSemSetor(e.target.checked); if (e.target.checked) setSetorConv('') }} /><span><b>Entrar sem setor</b> (você coloca o setor depois, em Pessoas)</span></label>
         </>}
@@ -129,7 +129,7 @@ export function Adm({ eu }: { eu: Membro }) {
         <p className="dica">Não duplica: "Obras", "obras" e "OBRAS" são o mesmo setor.</p>
         <div className="linha-botoes"><input value={novoSetor} onChange={(e) => setNovoSetor(e.target.value)} placeholder="Nome do setor" />
           <button disabled={ocupado} onClick={() => void executar(async () => { await criarSetor(novoSetor); setNovoSetor(''); await carregar() })}>Criar</button></div>
-        <div className="chips">{setores.map((s) => <span key={s.id} className="chip">{s.nome}</span>)}</div>
+        <div className="chips">{setores.map((s) => <span key={s.id} className="chip">{s.nome}{s.ativo === false ? " (desligado)" : ""}</span>)}</div>
       </section>
 
       <section className="bloco">
