@@ -9,6 +9,8 @@ import { ORG, no } from '../lib/firebase'
 import { desafixar, mudarPainel, semRepetidos, useMeuPainel, voltarPadrao, type Fixado } from '../lib/meuPainel'
 import { AdicionarAoPainel, CartaoFixado, IconeFixado } from './Fixados'
 import { pedirSenha } from './PedirSenha'
+import { CorpoComEfeitos, GavetaBanco } from './banco/Banco'
+import type { ItemBanco } from '../lib/banco'
 
 /*
  * Painel do jeito do cliente (pedido do dono, 30/11):
@@ -43,8 +45,13 @@ const ALCA = 'M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01'
 export const PAGINAS = 3
 let ultimaPagina = 1
 
-export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, colClasse, pagina = 1, paginaDados }: {
+/** Foco (banco do painel): só os blocos que pedem ação agora */
+const DE_ACAO = new Set(['cockpit', 'reuniao-agora', 'chefe-mandou', 'gabinete-mandou', 'meus-comandos', 'diligencias', 'pedidos', 'convocacoes', 'bk-contagem', 'bk-cobrancas', 'bk-ciencia', 'bk-risco', 'bk-sumiu', 'bk-gargalos', 'bk-me-cobrou', 'bk-mandei', 'bk-b-foco', 'bk-b-cobrar', 'bk-b-ciencia'])
+
+export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, colClasse, pagina = 1, paginaDados, banco }: {
   pagina?: number
+  /** B3-10: banco do painel (só computador, só chefes); diz o que serve para o cargo e a área */
+  banco?: (b: ItemBanco) => boolean
   /** Página 4 (pedido do dono 06/12): só os Dados públicos, para quem vê os dados */
   paginaDados?: ReactNode
   pecas: Peca[]; classe: string; antes?: ReactNode; depois?: ReactNode; todas: boolean; nomeOrg: string; colClasse?: Partial<Record<Col, string>>
@@ -61,6 +68,20 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
   const [editando, setEditando] = useState(false)
   const [add, setAdd] = useState(false)
   const [lixo, setLixo] = useState(false)
+  const [gaveta, setGaveta] = useState(false)
+  // modo apresentação: tela cheia, passa as páginas a cada 20 s; qualquer toque ou tecla para
+  const [apresenta, setApresenta] = useState(false)
+  useEffect(() => {
+    const f = () => { void document.documentElement.requestFullscreen?.().catch(() => undefined); setApresenta(true) }
+    addEventListener('nt-apresentar', f); return () => removeEventListener('nt-apresentar', f)
+  }, [])
+  useEffect(() => {
+    if (!apresenta) return
+    const i = setInterval(() => { const atual = Number(location.hash.split('/')[1]) || 1; const n = atual >= total ? 1 : atual + 1; location.hash = n === 1 ? '#painel' : '#painel/' + n }, 20000)
+    const para = () => { setApresenta(false); if (document.fullscreenElement) void document.exitFullscreen?.().catch(() => undefined) }
+    const t = setTimeout(() => { addEventListener('pointerdown', para); addEventListener('keydown', para) }, 800)
+    return () => { clearInterval(i); clearTimeout(t); removeEventListener('pointerdown', para); removeEventListener('keydown', para) }
+  }, [apresenta, total])
   // Tela cheia das páginas (como a Sala de Comando): esconde o menu e ocupa a tela toda
   const [cheio, setCheio] = useState(false)
   const alternarCheio = () => {
@@ -92,7 +113,8 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
   const fora = (id: string) => !normal && paginaDe(id) !== pagina
   const lat = new Set(normal ? [] : cfg.lateral ?? [])
   const noTopo = new Set(normal ? [] : cfg.topo ?? [])
-  const mostra = (id: string) => !ocultos.has(id) && !fora(id) && !lat.has(id) && !noTopo.has(id)
+  const foco = Boolean(banco && cfg.foco && !normal)
+  const mostra = (id: string) => !ocultos.has(id) && !fora(id) && !lat.has(id) && !noTopo.has(id) && (!foco || DE_ACAO.has(id))
   const levarPara = (id: string, n: number) => mudarPainel((x) => ({ ...x, pagina2: (x.pagina2 ?? []).filter((y) => y !== id), paginas: { ...(x.paginas ?? {}), [id]: n } }))
   // monta as colunas: a ordem guardada primeiro; o que é novo entra no lugar padrão
   const colunas: Record<Col, string[]> = { resumo: [], meio: [], lado: [] }
@@ -237,13 +259,17 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
         {botaoLixo}
       </> : <>
         <button onClick={() => setAdd(true)}><Ic d="M12 5v14M5 12h14" />Adicionar ao painel</button>
+        {banco && !normal && !travado && <button onClick={() => setGaveta(true)}><Ic d="M4 6h16M4 12h16M4 18h10M18 16v4M16 18h4" />Banco</button>}
         {!travado && <button onClick={() => setEditando(true)}><Ic d={ALCA} />Organizar</button>}
         {botaoLixo}
         {(cfg.ordem || cfg.ocultos?.length) && <button className="quieto" onClick={() => voltarPadrao()}><Ic d="M4 12a8 8 0 1 0 2.3-5.7M4 4v4h4" />Configurar ação padrão</button>}
       </>}
     </div>
   )
-  const janela = add && <AdicionarAoPainel fechar={() => setAdd(false)} todas={todas} nomeOrg={nomeOrg} coluna="lado" />
+  const janela = <>{add && <AdicionarAoPainel fechar={() => setAdd(false)} todas={todas} nomeOrg={nomeOrg} coluna="lado" />}
+    {gaveta && banco && <GavetaBanco fechar={() => setGaveta(false)} pagina={pagina} total={total} serve={banco}
+      pecas={todasPecas.filter((p) => !ocultos.has(p.id) && paginaDe(p.id) === pagina).map((p) => ({ id: p.id, titulo: p.titulo }))} />}
+    {apresenta && <div className="bk-apresenta">Modo apresentação · toque para parar</div>}</>
 
   // um bloco maximizado: só ele na tela
   const max = !normal && cfg.max && porId.get(cfg.max)
@@ -299,7 +325,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
   const quantos = COLS.reduce((n, c) => n + colunas[c].filter(mostra).length, 0)
   let pos = 0
   return (
-    <div ref={mesaRef} className={classe + (cheio ? ' painel-cheio-mesa' : '') + (editando ? ' organizando' : '') + (arr ? ' arrastando' : '') + ' livro-' + (vindoDe < pagina ? 'prox' : vindoDe > pagina ? 'ant' : 'fica')}
+    <div ref={mesaRef} className={classe + (cheio ? ' painel-cheio-mesa' : '') + (editando ? ' organizando' : '') + (arr ? ' arrastando' : '') + (banco && !normal && cfg.layout ? ' lay-' + cfg.layout : '') + (foco ? ' com-foco' : '') + ' livro-' + (vindoDe < pagina ? 'prox' : vindoDe > pagina ? 'ant' : 'fica')}
       onPointerDown={(e) => { if (!(e.target as HTMLElement).closest('[data-peca],button,a,input,select,textarea')) folha.current = { x: e.clientX, y: e.clientY } }}
       onPointerUp={(e) => { const f = folha.current; folha.current = null; if (!f || arr || travado) return; const dx = e.clientX - f.x, dy = e.clientY - f.y; if (Math.abs(dx) > 70 && Math.abs(dx) > 2 * Math.abs(dy)) irPagina(pagina + (dx < 0 ? 1 : -1)) }}
       onTouchStart={(e) => { if (!arr && !pressRef.current) toque.current = { x: e.touches[0].clientX, y: e.touches[0].clientY } }}
@@ -310,6 +336,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
       {slot && naBarra.length > 0 && createPortal(<div className="lat-pecas">{naBarra.map((id) => <div key={id} className={'peca lat-peca' + (arr?.id === id ? ' pega' : '')} data-peca={id} {...maos(id)}><div className="peca-corpo">{porId.get(id)!.no}</div></div>)}</div>, slot)}
       {antes}
       {barra()}
+      {foco && <div className="bk-foco-faixa">◎ Foco: só o que pede ação agora está na tela.<button type="button" onClick={() => mudarPainel((c) => ({ ...c, foco: undefined }))}>Sair do foco</button></div>}
       {naDados ? <div className="pagina-dados">{paginaDados}</div> : COLS.map((c) => (
         <div key={c} className={'mesa-col mesa-' + c + (colClasse?.[c] ? ' ' + colClasse[c] : '') + (arr?.col === c && !arr.alvo ? ' alvo-col' : '')} data-col={c}>
           {c === 'meio' && quantos === 0 && <p className="dica pagina-vazia">Página {pagina} em branco. Segure um bloco em outra página e solte na borda “Página {pagina} →” ou “← Página {pagina}”.</p>}
@@ -338,7 +365,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
                   </div>}
                 </>}
                 
-                  <div className="peca-corpo">{p.no}</div>
+                  <CorpoComEfeitos ef={banco ? cfg.efeitos?.[id] : undefined}>{p.no}</CorpoComEfeitos>
                   {!travado && <div className="peca-redim" role="separator" aria-orientation="horizontal" aria-label={'Mudar altura de ' + p.titulo} title="Puxe para mudar a altura · toque duas vezes para voltar ao normal"
                     onPointerDown={(e) => redimensionar(e, id)} onDoubleClick={(e) => { e.stopPropagation(); salvarAltura(id, undefined) }} />}
               </div>

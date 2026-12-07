@@ -614,3 +614,9 @@ export async function pedirIA(tipo: 'auditoria', item: string): Promise<string> 
 /** B3-20: "Veja a nossa análise" (dossiê de um quadro) e "Reunião com o time de técnicos". */
 export const pedirAnalise = (quadro: string) => chamarIA<{ id: string }>({ tipo: 'analise', quadro })
 export const pedirReuniao = (quadro: string, id: string) => chamarIA<Record<string, unknown>>({ tipo: 'reuniao', quadro, id })
+/** B3-10: IA dos cartões e botões do banco do painel (previsão de atraso, explicar um número, pauta, explicar a página). */
+export async function pedirIABanco(pedido: 'previsao' | 'numero' | 'pauta' | 'explicar', fonte?: string): Promise<string> {
+  const j = await chamarIA<{ texto?: string }>({ tipo: 'banco', pedido, fonte })
+  if (!j.texto) throw new Error('A IA não respondeu agora. Tente de novo em instantes.')
+  return j.texto
+}

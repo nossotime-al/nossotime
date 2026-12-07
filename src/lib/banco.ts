@@ -1,0 +1,188 @@
+import { mudarPainel } from './meuPainel'
+
+/*
+ * B3-10 (dono 07/12, Modelo A: gaveta ao lado): banco de cartões, botões, efeitos, layouts e cores do painel.
+ * Tudo usa os dados que o sistema já tem. O chefe põe na página, arrasta, ajusta, muda a cor e tira.
+ * Fica guardado no painel da pessoa (paineis/{uid}): banco, efeitos, layout, tema, metas e monitorados.
+ * Só no computador: o celular tem a tela própria (dono 07/12: celular fechado).
+ */
+export type GrupoBanco = 'comandos' | 'campo' | 'dados' | 'agenda' | 'chefe' | 'cargo' | 'botoes'
+/** topo = Prefeito/Governador, Vice e o Gabinete deles; vice = só os Vices; sec = Secretário(a) e o Gabinete dele */
+export type Cargo = 'topo' | 'vice' | 'sec'
+export type ItemBanco = { id: string; titulo: string; texto: string; grupo: GrupoBanco; ia?: boolean; areas?: string[]; col?: 'resumo' | 'meio' | 'lado'; cargos?: Cargo[]; esfera?: 'estado' | 'municipio'; efeitos?: string[] }
+
+export const GRUPOS: { id: GrupoBanco; nome: string }[] = [
+  { id: 'comandos', nome: 'Comandos e equipe' },
+  { id: 'campo', nome: 'Vistorias e Time em Campo' },
+  { id: 'dados', nome: 'Dados públicos' },
+  { id: 'agenda', nome: 'Agenda e reuniões' },
+  { id: 'chefe', nome: 'Visão do chefe' },
+  { id: 'cargo', nome: 'Por cargo' },
+]
+
+const C = (grupo: GrupoBanco, id: string, titulo: string, texto: string, extra: Partial<ItemBanco> = {}): ItemBanco => ({ id, titulo, texto, grupo, ...extra })
+export const CARTOES: ItemBanco[] = [
+  C('comandos', 'termometro', 'Termômetro da secretaria', 'Quanto dos comandos do mês foi entregue no prazo, com a seta de subiu ou caiu.', { efeitos: ['seta', 'mini', 'meta'] }),
+  C('comandos', 'placar', 'Placar do dia', 'Abertos hoje, fechados hoje e atrasados agora, ao vivo.'),
+  C('comandos', 'contagem', 'Contagem regressiva', 'Os 5 prazos mais próximos, com o relógio correndo.'),
+  C('comandos', 'calor', 'Mapa de calor da semana', 'Dias e horas em que a equipe mais entrega (últimos 30 dias).'),
+  C('comandos', 'sobrecarga', 'Quem está sobrecarregado', 'Pessoas com mais comandos abertos que a média da equipe.'),
+  C('comandos', 'sumiu', 'Quem sumiu', 'Pessoas sem nenhuma ação há 3 dias ou mais.'),
+  C('comandos', 'ciencia', 'Ciência pendente', 'Comandos seus em que alguém ainda não deu ciência.'),
+  C('comandos', 'cobrancas', 'Cobranças sem resposta', 'Cobranças suas que ainda não foram vistas, com o tempo de espera.'),
+  C('comandos', 'gargalos', 'Gargalos', 'Setores onde os comandos mais ficam atrasados.'),
+  C('comandos', 'linha', 'Linha do tempo do mês', 'Entregas dia a dia no mês.', { efeitos: ['mini'] }),
+  C('comandos', 'destaque', 'Destaque da semana', 'A pessoa e o setor que mais entregaram no prazo nos últimos 7 dias.'),
+  C('comandos', 'previsao', 'Previsão de atraso', 'A IA aponta os comandos com risco de atrasar, antes de atrasar.', { ia: true }),
+  C('campo', 'unidades-nota', 'Unidades por nota', 'Semáforo das unidades pela última vistoria: boas, regulares e péssimas.'),
+  C('campo', 'piorou', 'Quem piorou', 'Unidades que caíram de nota desde a vistoria anterior.'),
+  C('campo', 'melhorou', 'Quem melhorou', 'Unidades que subiram de nota desde a vistoria anterior.'),
+  C('campo', 'mapa-vistorias', 'Mapa das vistorias', 'Onde foram as vistorias, com a cor da nota.'),
+  C('campo', 'ambientes', 'Ambientes mais ruins', 'Os ambientes que mais aparecem como péssimos.'),
+  C('campo', 'sem-vistoria', 'Unidades sem vistoria', 'Unidades sem visita há mais de 30, 60 ou 90 dias.'),
+  C('campo', 'reincidentes', 'Chamados reincidentes', 'O mesmo problema voltando na mesma unidade.'),
+  C('campo', 'antes-depois', 'Antes e depois', 'Fotos dos chamados resolvidos, passando sozinhas.'),
+  C('campo', 'conserto', 'Tempo de conserto', 'Média de dias até resolver um chamado, por tipo de problema.'),
+  C('campo', 'em-campo', 'Equipes em campo hoje', 'Quem fez vistoria ou visita hoje.'),
+  C('campo', 'formularios', 'Formulários do mês', 'Visitas de cada formulário das equipes e quantas deram problema.'),
+  C('campo', 'fora', 'Vistorias fora da unidade', 'Vistorias com a foto de chegada tirada longe da unidade.'),
+  C('dados', 'meta-real', 'Meta x realizado', 'Indicadores da área contra a meta, com barra.', { efeitos: ['meta'] }),
+  C('dados', 'vizinhos', 'Comparar com os vizinhos', 'Repasses do Estado: o município contra os da mesma região.'),
+  C('dados', 'fugiu', 'Fugiu da média', 'Indicadores que saíram do normal na última coleta.', { areas: ['saude'] }),
+  C('dados', 'vacina', 'Vacina', 'Cobertura de vacinação, com alerta abaixo da meta de 95%.', { areas: ['saude'], efeitos: ['meta'] }),
+  C('dados', 'escola', 'Alfabetização e escola', 'Alfabetização, abandono e matrículas.', { areas: ['educacao'] }),
+  C('dados', 'doencas', 'Doenças em alta', 'Doenças com mais casos que o normal.', { areas: ['saude'] }),
+  C('dados', 'dinheiro', 'Dinheiro que chegou', 'Repasses do Estado e emendas pagas.'),
+  C('dados', 'parados', 'Recursos parados', 'Emendas empenhadas e ainda não pagas.'),
+  C('dados', 'minimo', 'Gasto mínimo da lei', 'Quanto foi aplicado em saúde (15%) e educação (25%).', { efeitos: ['meta'] }),
+  C('dados', 'cadunico', 'Cadastro Único', 'Famílias e pessoas por faixa de renda.', { areas: ['assistencia-social'] }),
+  C('dados', 'leitos', 'Leitos e atendimentos', 'Leitos, internações e atendimentos do mês.', { areas: ['saude'] }),
+  C('dados', 'resumo-numero', 'Resumo de um número', 'Escolha um indicador e a IA explica em poucas linhas.', { ia: true }),
+  C('agenda', 'proximo', 'Próximo compromisso', 'A próxima reunião, com contagem regressiva.'),
+  C('agenda', 'semana', 'Semana em blocos', 'As reuniões da semana numa grade.'),
+  C('agenda', 'sem-ata', 'Reuniões sem ata', 'Reuniões que já passaram e ainda não têm ata.'),
+  C('agenda', 'decisoes', 'Decisões de reunião', 'Comandos criados a partir de reuniões, com o andamento.'),
+  C('agenda', 'time-reunido', 'Time reunido', 'Reuniões que a equipe marcou entre si.'),
+  C('agenda', 'convites', 'Convites esperando', 'Convites de reunião ainda sem resposta.'),
+  C('chefe', 'bom-dia', 'Bom dia, chefe', 'O que mais importa hoje, em poucas linhas.'),
+  C('chefe', 'ranking-sec', 'Ranking das secretarias', 'Ótima, boa, média e atenção, pelo índice do mês.'),
+  C('chefe', 'dois-meses', 'Comparar dois meses', 'Este mês contra o anterior, lado a lado.'),
+  C('chefe', 'risco', 'Radar de risco', 'As 5 coisas com mais chance de dar problema.'),
+  C('chefe', 'impacto', 'Painel de impacto', 'O que foi resolvido no mês: comandos e chamados.'),
+  C('chefe', 'metas', 'Minhas metas', 'Você define a meta de entrega no prazo e vê quanto falta.', { efeitos: ['meta'] }),
+  // Por cargo (dono 07/12: "pensando em todos, gov e vices, prefeitos e vices e secretários")
+  C('cargo', 'municipios', 'Municípios do estado', 'Os municípios do estado comparados pelos repasses.', { cargos: ['topo'], esfera: 'estado' }),
+  C('cargo', 'secretarias', 'Secretarias lado a lado', 'Entrega, atrasos e vistorias de cada secretaria.', { cargos: ['topo'] }),
+  C('cargo', 'mandei', 'Comandos que mandei às secretarias', 'Os comandos que você mandou direto para as secretarias, com o andamento.', { cargos: ['topo'] }),
+  C('cargo', 'titular', 'O que o titular me passou', 'Comandos do Prefeito ou do Governador para você.', { cargos: ['vice'] }),
+  C('cargo', 'diretorias', 'Diretorias lado a lado', 'Abertos, atrasados e entregues de cada diretoria.', { cargos: ['sec'] }),
+  C('cargo', 'me-cobrou', 'O que o chefe me cobrou', 'Cobranças do Prefeito ou do Governador para você.', { cargos: ['sec'] }),
+]
+
+export const BOTOES: ItemBanco[] = [
+  C('botoes', 'b-cobrar', 'Cobrar todos os atrasados', 'Manda cobrança para cada responsável atrasado.'),
+  C('botoes', 'b-ciencia', 'Pedir ciência de quem falta', 'Reenvia o aviso para quem ainda não deu ciência.'),
+  C('botoes', 'b-comando-dado', 'Comando a partir de um dado', 'Transforma um alerta dos Dados públicos em comando.'),
+  C('botoes', 'b-monitorar', 'Monitorar este número', 'Guarda o valor de um indicador e avisa quando ele mudar.'),
+  C('botoes', 'b-vistoria', 'Mandar vistoria agora', 'Cria o comando de vistoria para a unidade que piorou.'),
+  C('botoes', 'b-relampago', 'Reunião relâmpago', 'Marca uma reunião de 15 minutos com os responsáveis.'),
+  C('botoes', 'b-whatsapp', 'Resumo para o WhatsApp', 'Copia um resumo pronto para colar no WhatsApp.'),
+  C('botoes', 'b-relatorio', 'Relatório da semana', 'Gera o PDF dos últimos 7 dias.'),
+  C('botoes', 'b-elogiar', 'Elogiar a equipe', 'Manda um parabéns para quem entregou no prazo na semana.'),
+  C('botoes', 'b-fechar-dia', 'Fechar o dia', 'O que foi feito hoje e o que fica para amanhã.'),
+  C('botoes', 'b-apresentacao', 'Modo apresentação', 'Tela cheia, passando as páginas sozinha (TV ou reunião).'),
+  C('botoes', 'b-foco', 'Foco', 'Esconde tudo, menos o que pede ação agora.'),
+  C('botoes', 'b-periodo', 'Comparar períodos', 'Os cartões do banco passam a mostrar o mês anterior.'),
+  C('botoes', 'b-pauta', 'Preparar reunião com técnicos', 'A IA monta a pauta com os comandos e os dados da secretaria.', { ia: true }),
+  C('botoes', 'b-explicar', 'Explicar esta página', 'A IA resume o momento da secretaria em poucas linhas.', { ia: true }),
+  C('botoes', 'b-atualizar', 'Atualizar tudo', 'Busca de novo os dados públicos e a página.'),
+]
+export const TODOS_BANCO = [...CARTOES, ...BOTOES]
+export const itemBanco = (id: string) => TODOS_BANCO.find((x) => x.id === id)
+/** O Secretário vê só os itens da área dele; Prefeito, Governador e Gabinete veem todos. */
+export function servePara(b: ItemBanco, area: string | null, cargo: Cargo, estado: boolean) {
+  if (b.areas && area != null && !b.areas.includes(area)) return false
+  if (b.cargos && !b.cargos.includes(cargo) && !(cargo === 'vice' && b.cargos.includes('topo'))) return false
+  if (b.esfera && b.esfera !== (estado ? 'estado' : 'municipio')) return false
+  return true
+}
+/** Cargo para o banco: Vice conta também como topo (vê o mesmo que o titular). */
+export const cargoBanco = (tipo: string): Cargo => (tipo === 'vice_prefeito' ? 'vice' : tipo === 'prefeito' || tipo === 'gabinete_prefeito' ? 'topo' : 'sec')
+
+export const EFEITOS: { id: string; titulo: string; texto: string; so?: 'banco' }[] = [
+  { id: 'pulso', titulo: 'Pulso de alerta', texto: 'A borda pulsa em vermelho.' },
+  { id: 'contar', titulo: 'Número que conta', texto: 'Os números sobem até o valor ao abrir a página.' },
+  { id: 'brilho', titulo: 'Brilho de novidade', texto: 'O cartão brilha quando chega algo novo.' },
+  { id: 'seta', titulo: 'Seta de tendência', texto: 'Seta verde ou vermelha ao lado do número.', so: 'banco' },
+  { id: 'mini', titulo: 'Mini gráfico', texto: 'Linha pequena dos últimos 30 dias.', so: 'banco' },
+  { id: 'virar', titulo: 'Virar o cartão', texto: 'Um toque no verso mostra o detalhe.' },
+  { id: 'carrossel', titulo: 'Carrossel automático', texto: 'O cartão alterna sozinho entre a frente e o verso.' },
+  { id: 'regressiva', titulo: 'Contagem regressiva', texto: 'Relógio correndo até o prazo mais próximo.' },
+  { id: 'meta', titulo: 'Selo de meta', texto: 'Selo dourado quando a meta é batida.', so: 'banco' },
+  { id: 'noite', titulo: 'Modo noite', texto: 'O cartão escurece fora do horário de trabalho.' },
+]
+export const LAYOUTS: { id: string; titulo: string; texto: string }[] = [
+  { id: 'tres', titulo: 'Três colunas', texto: 'O de hoje.' },
+  { id: 'central', titulo: 'Comando central', texto: 'A coluna do meio larga, as outras em volta.' },
+  { id: 'duas', titulo: 'Duas colunas largas', texto: 'Para ler com calma.' },
+  { id: 'mosaico', titulo: 'Mosaico', texto: 'Cartões de tamanhos diferentes, encaixados.' },
+  { id: 'faixa', titulo: 'Faixa de números + lista', texto: 'Números no topo e listas embaixo.' },
+  { id: 'tv', titulo: 'Painel de TV', texto: 'Letras grandes, para a tela da sala.' },
+  { id: 'foco-dia', titulo: 'Foco no dia', texto: 'Uma coluna só, no centro.' },
+  { id: 'linha-tempo', titulo: 'Linha do tempo', texto: 'Os cartões lado a lado, deslizando para a direita.' },
+  { id: 'sala', titulo: 'Sala de situação', texto: 'Um cartão grande à esquerda e os números ao lado.' },
+  { id: 'compacto', titulo: 'Compacto', texto: 'Muitos cartões pequenos, para telas grandes.' },
+]
+export const TEMAS: { id: string; titulo: string; fundo: string; cartao: string; acento: string; ouro: string; texto: string; claro?: boolean }[] = [
+  { id: 'marinho', titulo: 'Marinho e ouro', fundo: '#0b1f3f', cartao: '#10294f', acento: '#2a7de1', ouro: '#d9a637', texto: '#e8eef7' },
+  { id: 'grafite', titulo: 'Grafite e champanhe', fundo: '#111827', cartao: '#1f2937', acento: '#9ca3af', ouro: '#b8976a', texto: '#f3f4f6' },
+  { id: 'petroleo', titulo: 'Petróleo e verde-água', fundo: '#072f39', cartao: '#0b3d4a', acento: '#2fbf9f', ouro: '#f2c14e', texto: '#e6f4f1' },
+  { id: 'claro', titulo: 'Claro institucional', fundo: '#f3f6fa', cartao: '#ffffff', acento: '#2563eb', ouro: '#d9a637', texto: '#0f2236', claro: true },
+  { id: 'noite', titulo: 'Noite profunda', fundo: '#05070d', cartao: '#0e1526', acento: '#3b82f6', ouro: '#fbbf24', texto: '#e2e8f0' },
+  { id: 'vinho', titulo: 'Vinho e areia', fundo: '#2a0a12', cartao: '#3b0d17', acento: '#e7d3b0', ouro: '#e7c07a', texto: '#fbeee6' },
+  { id: 'mata', titulo: 'Verde mata e dourado', fundo: '#0a2216', cartao: '#0f2e1f', acento: '#34d399', ouro: '#d9a637', texto: '#e8f5ee' },
+  { id: 'ardosia', titulo: 'Ardósia e laranja', fundo: '#151d2b', cartao: '#1e293b', acento: '#ea580c', ouro: '#f59e0b', texto: '#e2e8f0' },
+  { id: 'real', titulo: 'Azul real e prata', fundo: '#0a1640', cartao: '#0f1f57', acento: '#93c5fd', ouro: '#cbd5e1', texto: '#eef2ff' },
+  { id: 'contraste', titulo: 'Alto contraste', fundo: '#000000', cartao: '#000000', acento: '#ffd400', ouro: '#ffd400', texto: '#ffffff' },
+  { id: 'cliente', titulo: 'Cores do cliente', fundo: '', cartao: '', acento: '', ouro: '', texto: '' },
+  { id: 'auto', titulo: 'Automático (claro de dia, escuro à noite)', fundo: '', cartao: '', acento: '', ouro: '', texto: '' },
+]
+
+/** Põe um item do banco numa página (1, 2 ou 3). */
+export function porNoBanco(item: string, pagina: number) {
+  const id = 'bk-' + item
+  mudarPainel((c) => ({
+    ...c,
+    banco: { ...(c.banco ?? {}), [item]: { em: Date.now() } },
+    paginas: { ...(c.paginas ?? {}), [id]: pagina },
+    ocultos: (c.ocultos ?? []).filter((x) => x !== id),
+  }))
+}
+export function tirarDoBanco(item: string) {
+  const id = 'bk-' + item
+  mudarPainel((c) => {
+    const b = { ...(c.banco ?? {}) }; delete b[item]
+    const ef = { ...(c.efeitos ?? {}) }; delete ef[id]
+    return { ...c, banco: b, efeitos: ef, ocultos: (c.ocultos ?? []).filter((x) => x !== id) }
+  })
+}
+export function alternarEfeito(peca: string, ef: string) {
+  mudarPainel((c) => {
+    const l = c.efeitos?.[peca] ?? []
+    return { ...c, efeitos: { ...(c.efeitos ?? {}), [peca]: l.includes(ef) ? l.filter((x) => x !== ef) : [...l, ef] } }
+  })
+}
+export const usarLayout = (id: string) => mudarPainel((c) => ({ ...c, layout: id === 'tres' ? undefined : id }))
+export const usarTema = (id: string) => mudarPainel((c) => ({ ...c, tema: id === 'marinho' ? undefined : id }))
+
+/* Comparar períodos (botão 13): os cartões do banco mostram o mês anterior. Vale só nesta aba. */
+let mesAtras = 0
+let ouv: (() => void)[] = []
+export const lerMesAtras = () => mesAtras
+export function trocarPeriodo() { mesAtras = mesAtras ? 0 : 1; ouv.forEach((f) => f()) }
+export const ouvirPeriodo = (f: () => void) => { ouv = [...ouv, f]; return () => { ouv = ouv.filter((x) => x !== f) } }
+/** Início e fim do mês (com o "comparar períodos" aplicado). */
+export function mesBanco(atras = mesAtras) {
+  const d = new Date(); const ini = new Date(d.getFullYear(), d.getMonth() - atras, 1).getTime(); const fim = new Date(d.getFullYear(), d.getMonth() - atras + 1, 1).getTime()
+  return { ini, fim, nome: new Date(ini).toLocaleDateString('pt-BR', { month: 'long' }) }
+}
