@@ -142,8 +142,10 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
   const maximizar = (id: string) => mudarPainel((x) => ({ ...x, max: id }))
   const tirar = async (p: Peca & { fx?: Fixado }) => {
     // cartões também vão para a lixeira (antes eram apagados de vez)
-    if (await pedirSenha(`Tirar o bloco "${p.titulo}" do seu painel. Você pode colocar de volta em Organizar.`)) mudarPainel((x) => ({ ...x, ocultos: [...(x.ocultos ?? []), p.id] }))
+    if (await pedirSenha(`Tirar "${p.titulo}" do seu painel. ${criado(p.id) ? 'Ela vai para a lixeira.' : 'Ela fica guardada no Banco, para pôr de volta quando quiser.'}`)) mudarPainel((x) => ({ ...x, ocultos: [...(x.ocultos ?? []), p.id] }))
   }
+  // B3-10 (dono 07/12): tela mãe tirada vai para o Banco; a lixeira fica só com as telas criadas pela pessoa
+  const criado = (id: string) => Boolean(cfg.fixados?.[id]) || id.startsWith('bloco-')
   const devolver = (id: string) => mudarPainel((x) => ({ ...x, ocultos: (x.ocultos ?? []).filter((o) => o !== id) }))
 
   // arrastar pela alça (pointer events: dedo, caneta e mouse)
@@ -212,7 +214,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
   }, [arr?.id])
 
   // Lixeira do painel (02/12): os blocos tirados ficam aqui, sempre à mão, para devolver com um toque
-  const tirados = [...ocultos].filter((id) => porId.has(id))
+  const tirados = [...ocultos].filter((id) => porId.has(id) && criado(id))
   const botaoLixo = <button className="org-lixo" onClick={() => setLixo(true)} aria-label={`Lixeira do painel, ${tirados.length} ${tirados.length === 1 ? 'bloco' : 'blocos'}`}>🗑️ Lixeira{tirados.length ? ` (${tirados.length})` : ''}</button>
   const janelaLixo = lixo && (
     <div className="lixo-fundo" onClick={() => setLixo(false)}>
@@ -259,15 +261,17 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
         {botaoLixo}
       </> : <>
         <button onClick={() => setAdd(true)}><Ic d="M12 5v14M5 12h14" />Adicionar ao painel</button>
-        {banco && !normal && !travado && <button onClick={() => setGaveta(true)}><Ic d="M4 6h16M4 12h16M4 18h10M18 16v4M16 18h4" />Banco</button>}
-        {!travado && <button onClick={() => setEditando(true)}><Ic d={ALCA} />Organizar</button>}
+        {!normal && !travado && <button onClick={() => setGaveta(true)}><Ic d="M4 6h16M4 12h16M4 18h10M18 16v4M16 18h4" />Banco</button>}
         {botaoLixo}
         {(cfg.ordem || cfg.ocultos?.length) && <button className="quieto" onClick={() => voltarPadrao()}><Ic d="M4 12a8 8 0 1 0 2.3-5.7M4 4v4h4" />Configurar ação padrão</button>}
       </>}
     </div>
   )
   const janela = <>{add && <AdicionarAoPainel fechar={() => setAdd(false)} todas={todas} nomeOrg={nomeOrg} coluna="lado" />}
-    {gaveta && banco && <GavetaBanco fechar={() => setGaveta(false)} pagina={pagina} total={total} serve={banco}
+    {gaveta && <GavetaBanco fechar={() => setGaveta(false)} pagina={pagina} total={total} serve={banco}
+      telas={pecas.filter((p) => !p.fixa && !p.id.startsWith('bk-') && !p.id.startsWith('bloco-') && !['novo-cartao', 'complementos'].includes(p.id)).map((p) => ({ id: p.id, titulo: p.titulo, pagina: ocultos.has(p.id) ? 0 : lat.has(p.id) || noTopo.has(p.id) ? pagina : paginaDe(p.id) }))}
+      porTela={(id, n) => mudarPainel((x) => ({ ...x, ocultos: (x.ocultos ?? []).filter((o) => o !== id), pagina2: (x.pagina2 ?? []).filter((y) => y !== id), paginas: { ...(x.paginas ?? {}), [id]: n } }))}
+      tirarTela={(id) => { const p = porId.get(id); setGaveta(false); if (p) void tirar(p) }}
       pecas={todasPecas.filter((p) => !ocultos.has(p.id) && paginaDe(p.id) === pagina).map((p) => ({ id: p.id, titulo: p.titulo }))} />}
     {apresenta && <div className="bk-apresenta">Modo apresentação · toque para parar</div>}</>
 
