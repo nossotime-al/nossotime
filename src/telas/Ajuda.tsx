@@ -7,7 +7,7 @@ import './ajuda.css'
 export function Ajuda({ chave, texto, className = '' }: { chave?: string; texto?: string; className?: string }) {
   const t = texto ?? (chave ? AJUDA[chave] : '')
   const [aberto, setAberto] = useState(false)
-  const btn = useRef<HTMLButtonElement>(null)
+  const btn = useRef<HTMLSpanElement>(null)
   const bal = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState<{ left: number; top: number; seta: number; baixo: boolean; esq?: boolean } | null>(null)
   useLayoutEffect(() => {
@@ -32,8 +32,10 @@ export function Ajuda({ chave, texto, className = '' }: { chave?: string; texto?
   }, [aberto])
   if (!t) return null
   return <>
-    <button ref={btn} type="button" className={'aj-b ' + className + (aberto ? ' on' : '')} aria-label="O que é isto?" aria-expanded={aberto}
-      onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); e.preventDefault(); setPos(null); setAberto(!aberto) }}>?</button>
+    {/* span com papel de botão: pode ficar dentro de botões e links sem quebrar o clique deles */}
+    <span ref={btn} role="button" tabIndex={0} className={'aj-b ' + className + (aberto ? ' on' : '')} aria-label="O que é isto?" aria-expanded={aberto}
+      onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); e.preventDefault(); setPos(null); setAberto(!aberto) }}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); setPos(null); setAberto(!aberto) } }}>?</span>
     {aberto && createPortal(
       <div ref={bal} className={'aj-balao' + (pos?.baixo ? ' baixo' : pos?.esq ? ' esq' : '')} role="tooltip" style={pos ? { left: pos.left, top: pos.top, ['--seta' as string]: pos.seta + 'px' } : { visibility: 'hidden', left: 0, top: 0 }}
         onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
