@@ -11,3 +11,27 @@
 .od-form li{display:flex;justify-content:space-between;gap:.6rem;font-size:.82rem;border-bottom:1px dashed #94a3b833;padding:.15rem 0}
 .od-form li b{text-align:right}
 .od-form .alerta,.od-form li.alerta b{color:#dc2626}
+
+/* ------------------------------------------------------------------ cartão mãe Time em Campo (dono 07/12, Modelo A) */
+.tc-topo{display:flex;justify-content:space-between;align-items:baseline}.tc-topo h2{margin:0}.tc-topo span{font-size:.8rem;opacity:.7;text-transform:capitalize}
+.tc-cartao{display:flex;flex-direction:column;gap:.5rem}
+.tc-faixa{display:flex;flex-direction:column;align-items:stretch;gap:.15rem;text-align:left;border:0;border-left:4px solid var(--fc);border-radius:10px;background:var(--chip,#f1f5f9);padding:.5rem .7rem;color:inherit;min-height:0;cursor:pointer}
+.tc-faixa b{font-size:.9rem}.tc-faixa em{font-style:normal;font-size:.8rem;opacity:.75}
+.tc-barra{height:7px;border-radius:5px;background:#94a3b833;overflow:hidden;margin-top:.25rem}.tc-barra i{display:block;height:100%;background:#dc2626}
+.tc-ver{border:1px solid var(--linha,#cbd5e1);border-radius:10px;background:transparent;color:inherit;font-weight:700;padding:.5rem;min-height:0}
+.tc-tela{display:flex;flex-direction:column;gap:.7rem}
+.tc-cab{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem}.tc-cab h1{margin:0;flex:1;font-size:1.3rem}.tc-cab .od-dias{margin:0}
+.tc-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:.7rem}
+.tc-indice{background:var(--cartao,#fff);border-radius:12px;padding:.7rem .9rem;margin:0}
+.tc-sub{font-size:1.05rem;margin:.6rem 0 0}
+.tc-mapa{position:relative;width:100%;max-width:640px;height:320px;overflow:hidden;border-radius:12px;background:#dbeafe}
+.tc-mapa-in{position:absolute;left:50%;top:0;transform:translateX(-50%)}
+.tc-mapa-in img{position:absolute;width:256px;height:256px}
+.tc-mapa-in i{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:#16a34a;border:2px solid #fff;box-shadow:0 1px 3px #0006}
+.tc-mapa-in i.ruim{background:#dc2626}
+.tc-osm{position:absolute;right:6px;bottom:4px;font-size:.65rem;background:#fffc;color:#334155;padding:0 .3rem;border-radius:4px}
+.tc-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:.5rem}
+.tc-visita{display:flex;gap:.6rem;background:var(--cartao,#fff);border-left:4px solid var(--fc);border-radius:10px;padding:.5rem}
+.tc-visita img,.tc-semfoto{width:84px;height:84px;object-fit:cover;border-radius:8px;flex:none;background:#cbd5e1;display:block}
+.tc-visita span{display:flex;flex-direction:column;gap:.1rem;min-width:0}.tc-visita small{font-size:.78rem;opacity:.8}
+.tc-visita em{font-style:normal;font-size:.75rem;font-weight:700;color:#dc2626}
