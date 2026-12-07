@@ -5,7 +5,7 @@ name: Publicar regras e funções
 on:
   push:
     branches: [main]
-    paths: [firebase/database.rules.json]
+    paths: [firebase/database.rules.json, firebase/storage.rules]
   workflow_dispatch:
     inputs:
       o_que:
@@ -34,7 +34,7 @@ jobs:
         env:
           FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
       - uses: actions/upload-artifact@v4
-        with: { name: regras-anteriores, path: functions/regras-anteriores.json, retention-days: 90 }
+        with: { name: regras-anteriores, path: "functions/regras-anteriores*", retention-days: 90 }
   funcoes:
     if: github.event_name == 'workflow_dispatch' && inputs.o_que != 'regras'
     runs-on: ubuntu-latest

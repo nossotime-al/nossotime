@@ -19,5 +19,15 @@ JSON.parse(novas) // arquivo quebrado não sobe
   fs.writeFileSync(path.join(__dirname, 'regras-anteriores.json'), antes)
   await admin.database().setRules(novas)
   console.log(`Regras publicadas (${novas.length} caracteres; antes ${antes.length}).`)
-  process.exit(0)
+  // B3-04: regras do Storage (firebase/storage.rules) também, guardando as anteriores para voltar se precisar
+  try {
+    const bucket = 'timeoperacao-eb6d2.firebasestorage.app'
+    const fonte = fs.readFileSync(path.join(__dirname, '../firebase/storage.rules'), 'utf8')
+    const sr = admin.securityRules()
+    const atual = await sr.getStorageRuleset(bucket).catch(() => null)
+    if (atual) fs.writeFileSync(path.join(__dirname, 'regras-anteriores-storage.rules'), atual.source.map((f) => f.content).join('\n'))
+    if (atual && atual.source.some((f) => f.content.trim() === fonte.trim())) console.log('Regras do Storage já estavam no ar.')
+    else { await sr.releaseStorageRulesetFromSource(fonte, bucket); console.log('Regras do Storage publicadas.') }
+  } catch (e) { console.error('Regras do Storage NÃO publicadas:', e.message); process.exitCode = 1 }
+  process.exit(process.exitCode ?? 0)
 })().catch((e) => { console.error('Falhou:', e.message); process.exit(1) })
