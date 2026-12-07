@@ -72,7 +72,7 @@ export function InicioCelular({ eu, itens, membros, online, reunioes, ir, nomeOr
   const meus = itens.filter((i) => !fechado(i) && (chefe ? i.criador === eu.id || Boolean(i.monitores?.[eu.id]) : Boolean(i.participantes?.[eu.id]) || i.criador === eu.id))
   const atrasados = meus.filter((i) => atrasado(i, agora)).sort((a, b) => a.prazo - b.prazo)
   for (const i of atrasados) if (!jaListado.has(i.id)) acoes.push({
-    k: 'at' + i.id, cor: 'verm', titulo: i.titulo, sub: `Atrasado ${ha(i.prazo).replace('há ', 'há ')}${i.responsavel_nome ? ' · ' + primeiro(i.responsavel_nome) : ''}`,
+    k: 'at' + i.id, cor: 'verm', titulo: i.titulo, sub: `Atrasado ${ha(i.prazo)}${i.responsavel_nome ? ' · ' + primeiro(i.responsavel_nome) : ''}`,
     texto: i.descricao, botao: chefe ? 'Ver' : 'Abrir', botaoCor: 'verm', agir: () => abrirI(i), abrir: () => abrirI(i),
   })
   const hoje = meus.filter((i) => !atrasado(i, agora) && i.prazo && dia(i.prazo) === dia(agora))
