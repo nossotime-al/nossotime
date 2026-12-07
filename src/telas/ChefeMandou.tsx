@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { escutarComandosFora, escutarSecretarias } from '../lib/dados'
 import { CIENCIA_DESDE, chefeMeMandou, cienciaDoItem, contagem } from '../lib/ciencia'
 import './ciencia.css'
-import { andamento, atrasado, ehTopo, etiquetaFormato, fechado, type Item, type Membro } from '../lib/modelo'
+import { andamento, atrasado, cargoChefe, ehTopo, etiquetaFormato, fechado, type Item, type Membro } from '../lib/modelo'
 import { BotaoRelatorio, relatorioItens } from './Relatorio'
 import { Icone } from '../icones'
 
@@ -20,12 +20,14 @@ const dia = (n: number) => new Date(n).toLocaleDateString('pt-BR', { timeZone: '
 export function ChefeMandou({ eu, itens, membros, ir, de = 'chefe' }: { eu: Membro; itens: Item[]; membros: Membro[]; ir: (h: string) => void; de?: 'chefe' | 'gabinete' }) {
   const [todos, setTodos] = useState(false)
   const lista = chefeMeMandou(itens, membros, eu.id, de)
-  const nome = de === 'gabinete' ? 'Gabinete me mandou' : 'Chefe me mandou'
-  const ver = todos ? lista : lista.slice(0, 5)
+  // B3-09 (dono 07/12): no painel do Secretário, o chefe é o Prefeito(a)/Governador(a): o nome diz isso
+  const nome = de === 'gabinete' ? 'Gabinete me mandou' : eu.tipo === 'secretario' ? `${cargoChefe()} me mandou` : 'Chefe me mandou'
+  // limite em toda lista (dono 07/12): 5, "Ver mais" até 10, o resto em Meus comandos
+  const ver = lista.slice(0, todos ? 10 : 5)
   return (
     <section className="bloco cm">
       <h2 className="cm-cab">{nome}{lista.length > 0 && <span className="cm-n">{lista.length}</span>}<BotaoRelatorio classe="cm-rel" rotulo={<><Icone n="documento" t={15} /> Relatório</>} gerar={(d) => relatorioItens(lista, d, nome, eu.nome)} /></h2>
-      {!lista.length && <p className="vazio">Nenhum comando {de === 'gabinete' ? 'do gabinete' : 'do chefe'} em aberto para você.</p>}
+      {!lista.length && <p className="vazio">Nenhum comando {de === 'gabinete' ? 'do gabinete' : eu.tipo === 'secretario' ? `do(a) ${cargoChefe()}` : 'do chefe'} em aberto para você.</p>}
       {lista.length > 0 && <div className="ci-cont cm-cont">{contagem(lista).map((c) => <span key={c.k} className={CL[c.k]}>{c.t(c.n)}</span>)}</div>}
       {ver.map((i) => (
         <button key={i.id} className={'cm-it ' + CL[i.nivel]} onClick={() => ir('#item/' + i.id)}>
@@ -34,7 +36,8 @@ export function ChefeMandou({ eu, itens, membros, ir, de = 'chefe' }: { eu: Memb
           <small>{i.criador_assinatura || i.criador_nome} · prazo {dia(i.prazo)} · {i.ciencias?.[eu.id] ? <em className="cm-ok">ciência dada</em> : <em className="cm-sem">sem ciência</em>}</small>
         </button>
       ))}
-      {lista.length > 5 && <button className="cm-mais" onClick={() => setTodos(!todos)}>{todos ? 'Mostrar menos' : `Ver todos (${lista.length})`}</button>}
+      {lista.length > 5 && <button className="cm-mais" onClick={() => setTodos(!todos)}>{todos ? 'Mostrar menos' : `Ver mais (${Math.min(lista.length, 10) - 5})`}</button>}
+      {todos && lista.length > 10 && <button className="cm-mais" onClick={() => ir('#caixa/abertos')}>Ver todos ({lista.length}) em Meus comandos</button>}
     </section>
   )
 }

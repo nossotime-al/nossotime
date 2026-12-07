@@ -18,7 +18,7 @@ import { BotaoRelatorio, relatorioItens, relatorioReunioes } from './Relatorio'
 import { resumoCiencia } from './Ciencia'
 import { ChefeMandou, MeusComandos } from './ChefeMandou'
 import { definirNumeros } from './Atualizar'
-import { doChefe, ehChefe, ehNucleo, numeros } from '../lib/modelo'
+import { cargoChefe, doChefe, ehChefe, ehNucleo, numeros } from '../lib/modelo'
 import { MesaEditavel, type Peca } from './MesaEditavel'
 import { Arrastavel } from './Arrastavel'
 import { AlertasRecursos } from './AlertasRecursos'
@@ -367,7 +367,7 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
     // B2-17 (Modelo C): o gabinete na tela do chefe (Prefeito/Governador, Vice, Secretário)
     ...(['prefeito', 'vice_prefeito', 'secretario'].includes(eu.tipo) && !eu.visita ? [{ id: 'meu-gabinete', titulo: 'Meu gabinete', col: 'meio' as const, no: <MeuGabinete eu={eu} itens={itens} membros={membros} online={online} ir={ir} /> }] : []),
     // B2-05: comandos do chefe acima (Prefeito, Vice, Governador, Secretário); quem está no topo não recebe comando
-    ...(!['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(eu.tipo) ? [{ id: 'chefe-mandou', titulo: 'Chefe me mandou', col: 'meio' as const, no: <ChefeMandou eu={eu} itens={itens} membros={membros} ir={ir} /> },
+    ...(!['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(eu.tipo) ? [{ id: 'chefe-mandou', titulo: eu.tipo === 'secretario' ? `${cargoChefe()} me mandou` : 'Chefe me mandou', col: 'meio' as const, no: <ChefeMandou eu={eu} itens={itens} membros={membros} ir={ir} /> },
       // B2-08: comandos do Gabinete (do Prefeito/Governador ou do Secretário) num cartão à parte
       { id: 'gabinete-mandou', titulo: 'Gabinete me mandou', col: 'meio' as const, no: <ChefeMandou de="gabinete" eu={eu} itens={itens} membros={membros} ir={ir} /> }] : []),
     { id: 'ritmo', titulo: 'Ritmo de hoje', col: 'resumo', primeiro: true, no: anel },
