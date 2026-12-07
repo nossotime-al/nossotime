@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { get, onValue, ref } from 'firebase/database'
 import { db, noInst, ORG } from '../lib/firebase'
-import { CATALOGO, indicesDe, respostaRuim, type ModeloFormulario, type Resposta } from '../lib/formulariosCatalogo'
+import { indicesDe, modeloDe, respostaRuim, type ModeloFormulario, type Resposta } from '../lib/formulariosCatalogo'
 import { BotaoRelatorio } from './Relatorio'
 import './outros-dados.css'
 
@@ -41,7 +41,7 @@ function juntar(rs: ReturnType<typeof useCampo>['rs'], mods: ReturnType<typeof u
   const porForm = new Map<string, Bloco>()
   for (const [org, forms] of Object.entries(rs)) {
     for (const [id, porId] of Object.entries(forms ?? {})) {
-      const f = [...CATALOGO, ...(mods[org] ?? [])].find((m) => m.id === id)
+      const f = modeloDe(id, mods[org] ?? [])
       if (!f) continue
       const lista = Object.values(porId ?? {}).filter((r) => r && r.em >= desde).map((r) => ({ ...r, org }))
       if (!lista.length) continue
