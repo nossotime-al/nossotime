@@ -134,7 +134,17 @@ export const LAYOUTS: { id: string; titulo: string; texto: string }[] = [
   { id: 'compacto', titulo: 'Compacto', texto: 'Muitos cartões pequenos, para telas grandes.' },
 ]
 export const TEMAS: { id: string; titulo: string; fundo: string; cartao: string; acento: string; ouro: string; texto: string; claro?: boolean }[] = [
-  { id: 'marinho', titulo: 'Marinho e ouro', fundo: '#0b1f3f', cartao: '#10294f', acento: '#2a7de1', ouro: '#d9a637', texto: '#e8eef7' },
+  { id: 'marinho', titulo: 'Meia-noite e ouro (padrão)', fundo: '#0b1f3f', cartao: '#10294f', acento: '#2a7de1', ouro: '#d9a637', texto: '#e8eef7' },
+  // 9 cores novas aprovadas pelo dono (07/12): o cockpit não muda, só a cor
+  { id: 'esmeralda', titulo: 'Grafite esmeralda', fundo: '#111417', cartao: '#1d2227', acento: '#19c38a', ouro: '#d9c27a', texto: '#e6ece9' },
+  { id: 'oceano', titulo: 'Oceano turquesa', fundo: '#04232b', cartao: '#0a3440', acento: '#21d4d0', ouro: '#ffd27a', texto: '#e4f6f8' },
+  { id: 'champanhe', titulo: 'Vinho e champanhe', fundo: '#1e0a12', cartao: '#2e1420', acento: '#e0607e', ouro: '#e9cf9a', texto: '#f6e9ec' },
+  { id: 'aurora', titulo: 'Aurora', fundo: '#0b0b1f', cartao: '#17172f', acento: '#7b6cff', ouro: '#22e3c4', texto: '#ecebff' },
+  { id: 'lima', titulo: 'Carbono e lima', fundo: '#08090a', cartao: '#15181b', acento: '#b5f23d', ouro: '#b5f23d', texto: '#eef2ea' },
+  { id: 'cobre', titulo: 'Floresta e cobre', fundo: '#0c1f17', cartao: '#142b21', acento: '#3fbf86', ouro: '#d58a4f', texto: '#e9f3ee' },
+  { id: 'artico', titulo: 'Ártico (claro)', fundo: '#f4f7fb', cartao: '#ffffff', acento: '#2a5bd7', ouro: '#c8901e', texto: '#0f2236', claro: true },
+  { id: 'areia', titulo: 'Areia e marinho (claro)', fundo: '#f6f1e8', cartao: '#fffdf8', acento: '#1f3b6e', ouro: '#c2622f', texto: '#1d2433', claro: true },
+  { id: 'eletrico', titulo: 'Azul elétrico', fundo: '#030712', cartao: '#0b1426', acento: '#3b82f6', ouro: '#60a5fa', texto: '#e5edff' },
   { id: 'grafite', titulo: 'Grafite e champanhe', fundo: '#111827', cartao: '#1f2937', acento: '#9ca3af', ouro: '#b8976a', texto: '#f3f4f6' },
   { id: 'petroleo', titulo: 'Petróleo e verde-água', fundo: '#072f39', cartao: '#0b3d4a', acento: '#2fbf9f', ouro: '#f2c14e', texto: '#e6f4f1' },
   { id: 'claro', titulo: 'Claro institucional', fundo: '#f3f6fa', cartao: '#ffffff', acento: '#2563eb', ouro: '#d9a637', texto: '#0f2236', claro: true },

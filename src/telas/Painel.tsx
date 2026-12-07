@@ -20,7 +20,7 @@ import { ChefeMandou, MeusComandos } from './ChefeMandou'
 import { definirNumeros } from './Atualizar'
 import { cargoChefe, doChefe, ehChefe, ehNucleo, numeros } from '../lib/modelo'
 import { MesaEditavel, type Peca } from './MesaEditavel'
-import { BancoPeca, useTemaBanco } from './banco/Banco'
+import { BancoPeca } from './banco/Banco'
 import { BancoDados } from './banco/dados'
 import { tituloCartao } from './banco/cartoes'
 import { BOTOES, cargoBanco, itemBanco, servePara } from '../lib/banco'
@@ -161,7 +161,6 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
   // B3-10: banco do painel (só computador, só chefes e gabinetes, e o dono)
   const cfgPainel = useMeuPainel()
   const comBanco = !celular && !premium && (Boolean(eu.dono) || ['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario', 'gabinete'].includes(eu.tipo))
-  useTemaBanco(comBanco)
   const agora = Date.now()
   const estilo = premium ? null : estiloDoModelo(modeloAtual())
   const abertos = itens.filter((i) => !fechado(i))

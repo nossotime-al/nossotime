@@ -64,7 +64,9 @@ const useHash = () => {
 }
 const ir = (h: string) => { location.hash = h }
 
+import { useTemaBanco } from './telas/banco/Banco'
 export default function App() {
+  useTemaBanco()
   const [user, setUser] = useState<User | null | undefined>(undefined)
   const [eu, setEu] = useState<Membro | null | undefined>(undefined)
   const [versao, setVersao] = useState(0)

@@ -165,3 +165,30 @@ html:root[data-tema-banco] { --fundo:var(--tb-fundo); --cartao:var(--tb-cartao);
 html:root[data-tema-banco="claro"] { color-scheme:light } html:root[data-tema-banco="escuro"] { color-scheme:dark }
 html:root[data-tema-banco] body, html:root[data-tema-banco] .app { background:var(--tb-fundo) }
 html:root[data-tema-banco] .mesa .bloco { background:var(--tb-cartao); color:var(--tb-texto) }
+
+/* Cores do app (dono 07/12): a cor escolhida pinta o app inteiro, no computador e no celular; o layout não muda */
+html:root[data-tema-banco] { --marca:var(--tb-ouro); --central:linear-gradient(135deg, var(--tb-acento), color-mix(in srgb, var(--tb-acento) 55%, #000)); --dock-t:color-mix(in srgb, var(--tb-texto) 60%, var(--tb-fundo)); --sombra:none }
+html:root[data-tema-banco] body { background:radial-gradient(700px 460px at 15% 0%, color-mix(in srgb, var(--tb-acento) 22%, transparent), transparent 60%), var(--tb-fundo) fixed }
+html:root[data-tema-banco] .topo { background:color-mix(in srgb, var(--tb-fundo) 88%, transparent); color:var(--tb-texto) }
+html:root[data-tema-banco] .dock, html:root[data-tema-banco] .app[data-lateral] .dock { background:color-mix(in srgb, var(--tb-cartao) 92%, var(--tb-fundo)); color:var(--tb-texto) }
+html:root[data-tema-banco] .dock a { color:var(--dock-t) }
+html:root[data-tema-banco] .dock a.on, html:root[data-tema-banco] .app[data-lateral] .dock a.on { background:var(--tb-ouro); color:var(--tb-fundo) }
+html:root[data-tema-banco] .dock .central, html:root[data-tema-banco] .app[data-lateral] .dock .central { background:var(--central); color:#fff; box-shadow:0 10px 26px color-mix(in srgb, var(--tb-acento) 40%, transparent) }
+html:root[data-tema-banco] .item, html:root[data-tema-banco] .kpi, html:root[data-tema-banco] .bloco.destaque, html:root[data-tema-banco] .bloco.painel,
+html:root[data-tema-banco] .ck-ritmo-card, html:root[data-tema-banco] .ck-ritmo-anel > div { background:var(--tb-cartao); color:var(--tb-texto); border-color:var(--linha) }
+html:root[data-tema-banco] .pe-arco { filter:drop-shadow(0 0 6px color-mix(in srgb, var(--tb-acento) 70%, transparent)) }
+html:root[data-tema-banco] button.primario, html:root[data-tema-banco] .btn.primario { background:var(--central); color:#fff; border-color:transparent }
+/* celular */
+html:root[data-tema-banco] .cel { --c-fundo:var(--tb-fundo); --c-card:var(--tb-cartao); --c-linha:color-mix(in srgb, var(--tb-texto) 12%, transparent); --c-txt:var(--tb-texto); --c-sub:color-mix(in srgb, var(--tb-texto) 62%, var(--tb-fundo));
+  --c-azul:linear-gradient(135deg, var(--tb-acento), color-mix(in srgb, var(--tb-acento) 60%, #000)); --c-ouro:var(--tb-ouro);
+  background:radial-gradient(120% 60% at 0 0, color-mix(in srgb, var(--tb-acento) 26%, transparent) 0, transparent 60%), var(--tb-fundo); color:var(--tb-texto) }
+html:root[data-tema-banco] .cel-anel::before { background:var(--tb-cartao) }
+html:root[data-tema-banco] .cel-nome { background:linear-gradient(90deg, var(--tb-acento), var(--tb-ouro)); -webkit-background-clip:text; background-clip:text }
+html:root[data-tema-banco] .cel-acao::before, html:root[data-tema-banco] .cel-pontos i.on { background:var(--tb-acento) }
+html:root[data-tema-banco] .cel-mais, html:root[data-tema-banco] .cel-secao h2 button { color:var(--tb-acento) }
+html:root[data-tema-banco="claro"] .cel-btn.cinza { background:rgba(0,0,0,.07); color:var(--tb-texto) }
+/* Configurações > Cores do app */
+.cfg-cores { margin-top:8px } @media (min-width:700px) { .cfg-cores { grid-template-columns:repeat(4, 1fr) } }
+html:root[data-tema-banco][data-modelo] .mesa .peca > .peca-corpo > section:not(.ck-resumo):not(.ck-ritmo-card) { background:var(--tb-cartao); color:var(--tb-texto); border-color:var(--linha) }
+html:root[data-tema-banco][data-modelo] .mesa .peca.com-cor > .peca-corpo > section:not(.ck-resumo):not(.ck-ritmo-card) { background:var(--bloco-fundo, var(--tb-cartao)); color:var(--bloco-texto, var(--tb-texto)) }
+html:root[data-tema-banco][data-modelo] .ck-ritmo-card, html:root[data-tema-banco][data-modelo] .ck-ritmo-anel > div { background:var(--tb-cartao) }
