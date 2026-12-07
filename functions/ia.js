@@ -229,7 +229,11 @@ functions.http('ia', async (req, res) => {
   try {
     const u = await admin.auth().verifyIdToken((req.get('Authorization') || '').replace(/^Bearer /, ''), true).catch(() => null)
     if (!u) return res.status(401).json({ erro: 'Entre de novo no app.' })
-    const { tipo, inst, org, item, quadro, id, midias } = req.body || {}
+    const { tipo, inst, org, item, quadro, id, midias, audio } = req.body || {}
+    if (tipo === 'transcrever' && idOk(org)) {
+      const { transcrever } = require('./iaVistoria')
+      return res.json(await transcrever({ u, org, audio, comLimite }))
+    }
     if (tipo === 'vistoria' && idOk(org) && idOk(id)) {
       const { notasVistoria } = require('./iaVistoria')
       return res.json(await notasVistoria({ u, org, id, midias, comLimite, modelo: MODELO }))
