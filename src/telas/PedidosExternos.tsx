@@ -16,14 +16,24 @@ export function PedidosExternos({ eu, ir }: { eu: Membro; ir: (h: string) => voi
   useEffect(() => escutarMeusPedidos(eu.id, setMeus), [eu.id])
   const novos = entrada.filter((p) => p.status === 'novo')
   const abertosMeus = meus.filter((p) => p.status === 'novo' || Date.now() - p.criado_em < 7 * 864e5)
-  if (!novos.length && !abertosMeus.length) return null
+  // B3-08 (dono 07/12): o cartão fica sempre na tela (arrasta, ajusta, muda cor) e as listas têm limite
+  const [maisN, setMaisN] = useState(false)
+  const [maisM, setMaisM] = useState(false)
+  const LIMITE = 5, LIMITE_ABERTO = 10
+  const novosV = novos.slice(0, maisN ? LIMITE_ABERTO : LIMITE)
+  const meusV = abertosMeus.slice(0, maisM ? LIMITE_ABERTO : LIMITE)
+  const mais = (n: number, aberto: boolean, set: (v: boolean) => void) => n > LIMITE && <>
+    <div className="mesa-pe"><button type="button" className="quieto" onClick={() => set(!aberto)}>{aberto ? 'Mostrar menos' : `Ver mais (${Math.min(n, LIMITE_ABERTO) - LIMITE})`}</button></div>
+    {aberto && n > LIMITE_ABERTO && <p className="dica">E mais {n - LIMITE_ABERTO}. Veja todos no relatório.</p>}
+  </>
   return (
-    <>
-      {novos.length > 0 && (
-        <section className="bloco destaque">
-          <h2>Tarefas de outras secretarias ({novos.length})</h2>
-          <Mensagens />
-          {novos.map((p) => (
+    <section className={'bloco' + (novos.length ? ' destaque' : '')}>
+      <h2>Pedidos de outras secretarias{novos.length ? ` (${novos.length})` : ''}</h2>
+      <Mensagens />
+      {!novos.length && !abertosMeus.length && <p className="dica">Nenhum pedido de outra secretaria agora.</p>}
+      {novos.length > 0 && <>
+        <h3 className="pe-sub">Chegaram para você</h3>
+          {novosV.map((p) => (
             <div key={p.id} className="pedido-ext">
               <p><b>{p.titulo}</b><small> · {p.de_nome} · {p.criador_assinatura} · prazo {quando(p.prazo)}</small></p>
               {p.descricao && <p className="dica">{p.descricao}</p>}
@@ -43,11 +53,10 @@ export function PedidosExternos({ eu, ir }: { eu: Membro; ir: (h: string) => voi
               )}
             </div>
           ))}
-        </section>
-      )}
-      {abertosMeus.length > 0 && (
-        <section className="bloco">
-          <h2>Minhas tarefas para outras secretarias</h2>
+          {mais(novos.length, maisN, setMaisN)}
+      </>}
+      {abertosMeus.length > 0 && <>
+        <h3 className="pe-sub">Que você mandou</h3>
           <BotaoRelatorio gerar={(d) => {
             const l = [...meus.map((p) => ({ ...p, sentido: 'Enviado' })), ...entrada.map((p) => ({ ...p, sentido: 'Recebido' }))].filter((p) => !d || p.criado_em >= d)
             const st = (p: PedidoExterno) => (p.status === 'novo' ? 'Aguardando' : p.status === 'aceito' ? 'Aceito' : 'Recusado')
@@ -57,11 +66,11 @@ export function PedidosExternos({ eu, ir }: { eu: Membro; ir: (h: string) => voi
               secoes: [{ titulo: 'Lista', colunas: ['Assunto', 'Enviado/Recebido', 'De', 'Situação', 'Resposta', 'Criado em'], linhas: l.map((p) => [p.titulo, p.sentido, p.de_nome, st(p), p.resposta ?? p.respondido_por ?? '-', quando(p.criado_em)]) }],
             }
           }} />
-          {abertosMeus.map((p) => (
+          {meusV.map((p) => (
             <p key={p.id} className="pedido-ext"><b>{p.titulo}</b><small> · {p.status === 'novo' ? '⏳ aguardando' : p.status === 'aceito' ? `✅ aceito por ${p.respondido_por}` : `⛔ recusado: ${p.resposta}`}</small></p>
           ))}
-        </section>
-      )}
-    </>
+          {mais(abertosMeus.length, maisM, setMaisM)}
+      </>}
+    </section>
   )
 }
