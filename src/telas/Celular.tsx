@@ -7,6 +7,7 @@ import { CartaoItem, useAcao } from '../ui'
 import { EquipeOnline } from './EquipeOnline'
 import { AlertasRecursos } from './AlertasRecursos'
 import { abrirFolha } from './Folha'
+import { Ajuda } from './Ajuda'
 import './celular.css'
 
 /*
@@ -128,13 +129,15 @@ export function InicioCelular({ eu, itens, membros, online, reunioes, ir, nomeOr
       {cab}
       <section className="cel-foco">
         <Anel n={n} />
+        <Ajuda chave="cel-anel" className="cel-foco-aj" />
         <span><b>{n === 0 ? 'Tudo em dia' : `${n} ${n === 1 ? 'coisa' : 'coisas'} ${chefe ? (n === 1 ? 'pede' : 'pedem') + ' você' : 'para hoje'}`}</b><small>{resumoTxt}</small></span>
       </section>
       <Mensagens />
+      {acoes.length > 0 && <p className="cel-dica">Para resolver agora<Ajuda chave="cel-acoes" /></p>}
       <div className="cel-lista">{acoes.slice(0, 6).map(linhaAcao)}</div>
       {acoes.length > 6 && <button type="button" className="cel-mais" onClick={() => ir('#caixa/abertos')}>Ver mais {acoes.length - 6}</button>}
-      <Secao titulo={chefe ? 'Seus números' : 'Minhas tarefas'} ver={() => ir('#caixa/abertos')} verTxt={chefe ? 'ver comandos' : 'ver todas'}>{numeros}</Secao>
-      {alertas && <Secao titulo="Alertas">{alertas}</Secao>}
+      <Secao ajuda={chefe ? 'cel-numeros' : 'cel-tarefas'} titulo={chefe ? 'Seus números' : 'Minhas tarefas'} ver={() => ir('#caixa/abertos')} verTxt={chefe ? 'ver comandos' : 'ver todas'}>{numeros}</Secao>
+      {alertas && <Secao ajuda="cel-alertas" titulo="Alertas">{alertas}</Secao>}
     </div>
   )
 
@@ -165,10 +168,10 @@ function Anel({ n }: { n: number }) {
   return <i className={'cel-anel' + (n ? '' : ' ok')} aria-hidden="true"><b>{n}</b></i>
 }
 
-function Secao({ titulo, ver, verTxt = 'ver todos', children }: { titulo: string; ver?: () => void; verTxt?: string; children: ReactNode }) {
+function Secao({ titulo, ver, verTxt = 'ver todos', children, ajuda }: { titulo: string; ver?: () => void; verTxt?: string; children: ReactNode; ajuda?: string }) {
   return (
     <section className="cel-secao">
-      <h2><span>{titulo}</span>{ver && <button type="button" onClick={ver}>{verTxt}</button>}</h2>
+      <h2><span>{titulo}{ajuda && <Ajuda chave={ajuda} />}</span>{ver && <button type="button" onClick={ver}>{verTxt}</button>}</h2>
       {children}
     </section>
   )
@@ -187,6 +190,7 @@ function ModeloB({ cab, chefe, acoes, botaoAcao, Mensagens, lista, abrirI, alert
   return (
     <div className="cel cel-b">
       {cab}
+      <p className="cel-dica">Uma coisa por vez: deslize para o lado<Ajuda chave="cel-acoes" /></p>
       <nav className="cel-abas" role="tablist">
         {abas.map(([id, t]) => <button key={id} type="button" role="tab" aria-selected={aba === id} className={aba === id ? 'on' : ''} onClick={() => setAba(id)}>{t}</button>)}
       </nav>
@@ -225,6 +229,7 @@ function ModeloC({ cab, chefe, n, lista, doChefe, abertos, chats, alertas, ir }:
   return (
     <div className="cel cel-c">
       {cab}
+      <p className="cel-dica">Toque num botão para abrir<Ajuda chave="cel-acoes" /></p>
       <div className="cel-mosaico">
         {bloco(chefe ? 't-verm' : 't-ouro', chefe ? 'Precisa de você' : 'Para hoje', n, () => setAberto(aberto === 'agir' ? '' : 'agir'), true)}
         {aberto === 'agir' && <div className="cel-tile-abre">{n ? lista : <p className="cel-vazio">Nada pendente agora.</p>}</div>}

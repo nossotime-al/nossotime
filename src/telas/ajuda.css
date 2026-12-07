@@ -1,0 +1,21 @@
+/* Ajuda "?" · Modelo A (dono 07/12) */
+.aj-b { display:inline-grid; place-items:center; flex:none; width:22px; height:22px; min-height:22px; padding:0; margin:0 0 0 6px; border-radius:50%; border:1.5px solid currentColor;
+  background:transparent; color:var(--suave,#8fa0b8); font:700 12.5px/1 system-ui,sans-serif; opacity:.8; cursor:pointer; vertical-align:middle; box-shadow:none }
+.aj-b:hover, .aj-b:focus-visible, .aj-b.on { opacity:1; color:#4fb3f2; border-color:#4fb3f2 }
+.aj-balao { position:fixed; z-index:2000; width:min(300px, calc(100vw - 20px)); padding:14px 16px 12px; border-radius:14px; background:#0b1f3f; color:#eef3fb;
+  box-shadow:0 18px 40px rgba(0,0,0,.35); border:1px solid rgba(79,179,242,.35); font-size:14.5px; line-height:1.45; animation:aj-in .14s ease-out }
+.aj-balao::before { content:''; position:absolute; left:-7px; top:calc(var(--seta, 28px) - 7px); width:12px; height:12px; background:#0b1f3f; border-left:1px solid rgba(79,179,242,.35); border-bottom:1px solid rgba(79,179,242,.35); transform:rotate(45deg) }
+.aj-balao.baixo::before { left:calc(var(--seta, 28px) - 7px); top:-7px; border-bottom:0; border-top:1px solid rgba(79,179,242,.35); transform:rotate(45deg) }
+.aj-balao p { margin:0 0 10px }
+.aj-ok { display:block; margin-left:auto; min-height:32px; padding:4px 12px; border:0; border-radius:9px; background:linear-gradient(135deg,#2563eb,#4fb3f2); color:#fff; font-weight:700; font-size:13.5px }
+@keyframes aj-in { from { opacity:0; transform:translateY(4px) } }
+.menu-item .aj-b { margin-left:auto }
+.aj-balao.esq::before { left:auto; right:-7px; border:0; border-right:1px solid rgba(79,179,242,.35); border-top:1px solid rgba(79,179,242,.35) }
+.aj-par { display:inline-flex; align-items:center; gap:2px } .aj-par.largo { display:flex; width:100% } .aj-par.largo > button { flex:1 }
+.aj-linha { display:flex; align-items:center; flex-wrap:wrap; gap:2px; margin:6px 0 }
+.peca:not(:has(.peca-cor-b)) > .peca-ajuda-b { position:absolute; top:-9px; left:14px; z-index:9; margin:0; width:20px; height:20px; min-height:20px; font-size:11.5px; background:var(--cartao,#0f182b); opacity:1; box-shadow:0 2px 6px rgba(0,0,0,.25) }
+.peca.com-altura > .peca-ajuda-b { top:4px; left:4px }
+.peca:not(:has(.peca-corpo *)) > .peca-ajuda-b { display:none }
+button.aj-b, .acoes-item button.aj-b, .acoes button.aj-b, .linha-botoes button.aj-b { width:22px !important; height:22px !important; min-height:22px !important; min-width:0 !important; max-width:22px !important; padding:0 !important; flex:none !important; border-radius:50% !important; font-size:12.5px !important; background:transparent; box-shadow:none !important }
+button.aj-b.peca-ajuda-b { width:20px !important; height:20px !important; min-height:20px !important; background:var(--cartao,#0f182b) }
+.aj-par > button:not(.aj-b) { margin:0 }

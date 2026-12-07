@@ -20,6 +20,7 @@ import { HistoricoTrimestre } from './telas/HistoricoTrimestre'
 import { Complementos } from './telas/Complementos'
 import { Entrada } from './telas/Entrada'
 import { Painel, pendentesDeResposta } from './telas/Painel'
+import { Ajuda } from './telas/Ajuda'
 import { Caixa } from './telas/Caixa'
 import { SinoNotificacoes, useNotificacoes } from './telas/Notificacoes'
 import { JanelaCiencia } from './telas/Ciencia'
@@ -283,23 +284,23 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
             <div className="menu-painel" role="menu" onClick={(e) => { e.stopPropagation(); if ((e.target as HTMLElement).closest('a')) setMenuAberto(false) }}>
               <p className="menu-quem"><Icone n="pessoa" t={18} /><span><b>{eu.nome}</b><small>{assinatura(eu)}</small></span></p>
               {!alertasOk && (suportado() || precisaGuiaIphone()) && <button className="menu-item destaque" onClick={() => { setMenuAberto(false); if (precisaGuiaIphone()) { setGuiaIos(true); return } void ativarAlertas().then(() => setAlertasOk(true)).catch((e) => alert((e as Error).message)) }}><Icone n="alerta" t={20} />Ativar alertas</button>}
-              {!noCelular && <button className="menu-item" onClick={() => { setMenuAberto(false); setBloqueioAberto(true) }}><Icone n="cadeado" t={20} />Bloqueio de tela</button>}
+              {!noCelular && <button className="menu-item" onClick={() => { setMenuAberto(false); setBloqueioAberto(true) }}><Icone n="cadeado" t={20} />Bloqueio de tela<Ajuda chave="bloqueio" /></button>}
               <button className="menu-item" onClick={() => { setMenuAberto(false); setSuporteAberto(true) }}>💬 Suporte</button>
-              {(veTudo || gabinete) && <a href="#sala" className="menu-item so-desktop"><Icone n="sala" t={20} />Sala de Comando</a>}
-              {modoPrefeitura && <a href="#prefeitura" className="menu-item"><Icone n="secretarias" t={20} />{nomeGoverno()} (todas as secretarias)</a>}
+              {(veTudo || gabinete) && <a href="#sala" className="menu-item so-desktop"><Icone n="sala" t={20} />Sala de Comando<Ajuda chave="sala" /></a>}
+              {modoPrefeitura && <a href="#prefeitura" className="menu-item"><Icone n="secretarias" t={20} />{nomeGoverno()} (todas as secretarias)<Ajuda chave="secretarias" /></a>}
               {minhaSec && <a href="#prefeitura" className="menu-item"><Icone n={un.icone} t={20} />{un.nome} da secretaria</a>}
-              {!noCelular && veDados && <a href="#dados/ibge" className="menu-item"><Icone n="grafico" t={20} />Dados públicos</a>}
-              {!noCelular && adm && <a href="#adm" className="menu-item"><Icone n="adm" t={20} />ADM</a>}
-              {outraPlataforma && <a className="menu-item" href={outraPlataforma} target="_blank" rel="noopener" onClick={(e) => { e.preventDefault(); void abrirComPasse(outraPlataforma) }}><Icone n="trocar" t={20} />Ir para o Time em Campo</a>}
+              {!noCelular && veDados && <a href="#dados/ibge" className="menu-item"><Icone n="grafico" t={20} />Dados públicos<Ajuda chave="dados" /></a>}
+              {!noCelular && adm && <a href="#adm" className="menu-item"><Icone n="adm" t={20} />ADM<Ajuda chave="adm" /></a>}
+              {outraPlataforma && <a className="menu-item" href={outraPlataforma} target="_blank" rel="noopener" onClick={(e) => { e.preventDefault(); void abrirComPasse(outraPlataforma) }}><Icone n="trocar" t={20} />Ir para o Time em Campo<Ajuda chave="ir-campo" /></a>}
               {orgaos.length > 1 && <>
                 <p className="menu-titulo">Trocar de órgão</p>
                 {orgaos.map((o) => <button key={o.inst + '/' + o.org} className={'menu-item' + (o.inst === INST && o.org === ORG ? ' ativo' : '')} onClick={() => { setMenuAberto(false); trocar(o) }}>{o.nome}</button>)}
               </>}
-              {!noCelular && veAntessala && <a href="#antessala" className="menu-item"><Icone n="tv" t={20} />Antessala do(a) {cargoChefe()}</a>}
-              {enviaAvisos && <a href="#avisos" className="menu-item"><Icone n="avisos" t={20} />Avisos</a>}
-              <a href="#ajustes" className="menu-item"><Icone n="config" t={20} />Configurações</a>
+              {!noCelular && veAntessala && <a href="#antessala" className="menu-item"><Icone n="tv" t={20} />Antessala do(a) {cargoChefe()}<Ajuda chave="antessala" /></a>}
+              {enviaAvisos && <a href="#avisos" className="menu-item"><Icone n="avisos" t={20} />Avisos<Ajuda chave="avisos" /></a>}
+              <a href="#ajustes" className="menu-item"><Icone n="config" t={20} />Configurações<Ajuda chave="ajustes" /></a>
               {/* B3-07 (dono 07/12, Modelo A): o celular é só para agir; dados, ADM e antessala ficam no computador */}
-              {noCelular && (veDados || adm || veAntessala) && <p className="balao-pc">Para mais configurações e dados, acesse pela tela do seu computador.</p>}
+              {noCelular && (veDados || adm || veAntessala) && <p className="balao-pc">Para mais configurações e dados, acesse pela tela do seu computador.<Ajuda chave="cel-pc" /></p>}
             </div>
           </div>
         )})()}

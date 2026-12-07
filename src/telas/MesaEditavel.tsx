@@ -1,3 +1,5 @@
+import { Ajuda } from './Ajuda'
+import { chaveDaPeca } from '../lib/ajuda'
 import { rolarNoArraste } from '../lib/rolarArraste'
 import { useTravado } from '../lib/bloqueio'
 import { createPortal } from 'react-dom'
@@ -327,6 +329,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
                     {!p.fixa && <button className="peca-tira" aria-label={'Tirar ' + p.titulo} onClick={() => void tirar(p)}><Ic d="M6 6l12 12M18 6L6 18" /></button>}
                   </div>
                 ) : <>
+                  {chaveDaPeca(id) && <Ajuda chave={chaveDaPeca(id)} className="peca-ajuda-b" />}
                   <button className="peca-max-b" aria-label={'Maximizar ' + p.titulo} title="Maximizar" onClick={(e) => { e.stopPropagation(); maximizar(id) }}><Ic d={MAX} /></button>
                   {!travado && <button className="peca-cor-b" aria-label={'Mudar a cor de ' + p.titulo} title="Mudar a cor" style={cfg.cores?.[id] ? { background: CORES_BLOCO.find((c) => c.id === cfg.cores![id])?.fundo } : undefined} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); setCorDe(corDe === id ? '' : id) }} />}
                   {corDe === id && <div className="peca-cores" role="menu" aria-label="Cor do bloco" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
