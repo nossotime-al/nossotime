@@ -66,9 +66,9 @@ O que você pode propor (nunca grava nada sozinho; o dono vê a proposta pintada
    - acao 'criar': id novo começando com "p_" (letras minúsculas, números e _), nome, descricao curta, local ('endereco' = vai
      a um endereço com GPS; 'unidade' = numa unidade cadastrada), foto, cor em hex (#rrggbb, escura o bastante para texto branco),
      perguntas.
-   - acao 'editar': SÓ formulários próprios do cliente (proprio = true na tela). Mande o formulário inteiro já com a mudança.
-     Formulário pronto do catálogo não se edita: proponha criar um próprio parecido.
-   - acao 'apagar': só próprio; mande id e nome, o resto vazio.
+   - acao 'editar': qualquer formulário da tela, pronto ou próprio (tudo é editável no Time ADM). Use o MESMO id e mande o
+     formulário inteiro já com a mudança (nome, perguntas etc.). O pronto editado vale só para este cliente.
+   - acao 'apagar': mande id e nome, o resto vazio. Próprio é apagado; pronto sai só deste cliente (dá para voltar).
    Perguntas: id curto (minúsculas e _), texto, tipo (sim_nao, escolha, varias, numero, texto). sim_nao usa opcoes ["Sim","Não"].
    escolha/varias precisam de pelo menos 2 opcoes. "ruim" = respostas que contam como ruins (ficam vermelhas e entram no
    índice). indice = true quando a resposta deve aparecer em "Outros dados" no painel do chefe (sim/não, escolhas e números
@@ -84,6 +84,37 @@ Regras:
 - Em "resposta", diga em poucas linhas o que você propõe e lembre que ele confere na tela e salva com a senha.
   Não repita a proposta inteira na resposta.
 - Não invente dados que você não tem (código IBGE, por exemplo): pergunte.`
+
+/** Chama o Claude com saída estruturada; soma o gasto. Devolve o JSON, ou null se ele recusar. */
+async function pedirClaude(chave, sistema, msgs, esquema) {
+  const Anthropic = require('@anthropic-ai/sdk').default
+  const claude = new Anthropic({ apiKey: chave })
+  const pedido = {
+    model: MODELO, max_tokens: 32000, system: sistema, messages: msgs,
+    cache_control: { type: 'ephemeral' },
+    output_config: { format: { type: 'json_schema', schema: esquema } },
+  }
+  let r
+  try {
+    // se o Claude recusar por engano, a Anthropic tenta de novo no modelo reserva recomendado (fallbacks "default")
+    r = await claude.beta.messages.stream({ ...pedido, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' }).finalMessage()
+  } catch (e) {
+    if (!(e instanceof Anthropic.BadRequestError)) throw e
+    r = await claude.messages.stream(pedido).finalMessage()
+  }
+  const uso = r.usage || {}
+  await admin.database().ref(`timeadm/consumo_claude/${mesDe(Date.now())}`).transaction((v) => ({
+    chamadas: (v?.chamadas || 0) + 1,
+    entrada: (v?.entrada || 0) + (uso.input_tokens || 0),
+    cache_lido: (v?.cache_lido || 0) + (uso.cache_read_input_tokens || 0),
+    cache_gravado: (v?.cache_gravado || 0) + (uso.cache_creation_input_tokens || 0),
+    saida: (v?.saida || 0) + (uso.output_tokens || 0),
+  })).catch(() => undefined)
+  if (r.stop_reason === 'refusal') return null
+  if (r.stop_reason === 'max_tokens') throw erro('A resposta ficou grande demais. Peça uma parte de cada vez.', 502)
+  const bruto = r.content.filter((b) => b.type === 'text').map((b) => b.text).join('')
+  try { return JSON.parse(bruto) } catch { throw erro('O assistente respondeu fora do formato. Tente de novo.', 502) }
+}
 
 /** Monta o conteúdo de uma mensagem do dono: anexos (foto/PDF) + texto. */
 function conteudo(m) {
@@ -115,37 +146,47 @@ async function conversar(u, corpo) {
   const telaTxt = JSON.stringify({ cliente_id, ...(tela && typeof tela === 'object' ? tela : {}) }).slice(0, 120000)
   msgs[msgs.length - 1].content.unshift({ type: 'text', text: `TELA ATUAL DO CLIENTE ABERTO (só ele pode mudar):\n${telaTxt}` })
 
-  const Anthropic = require('@anthropic-ai/sdk').default
-  const claude = new Anthropic({ apiKey: chave })
-  const pedido = {
-    model: MODELO, max_tokens: 32000, system: SISTEMA, messages: msgs,
-    cache_control: { type: 'ephemeral' },
-    output_config: { format: { type: 'json_schema', schema: ESQUEMA } },
-  }
-  let r
-  try {
-    // se o Claude recusar por engano, a Anthropic tenta de novo no modelo reserva recomendado (fallbacks "default")
-    r = await claude.beta.messages.stream({ ...pedido, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' }).finalMessage()
-  } catch (e) {
-    if (!(e instanceof Anthropic.BadRequestError)) throw e
-    r = await claude.messages.stream(pedido).finalMessage()
-  }
-  const uso = r.usage || {}
-  await admin.database().ref(`timeadm/consumo_claude/${mesDe(Date.now())}`).transaction((v) => ({
-    chamadas: (v?.chamadas || 0) + 1,
-    entrada: (v?.entrada || 0) + (uso.input_tokens || 0),
-    cache_lido: (v?.cache_lido || 0) + (uso.cache_read_input_tokens || 0),
-    cache_gravado: (v?.cache_gravado || 0) + (uso.cache_creation_input_tokens || 0),
-    saida: (v?.saida || 0) + (uso.output_tokens || 0),
-  })).catch(() => undefined)
-  if (r.stop_reason === 'refusal') return { texto: 'O assistente não quis responder este pedido. Tente escrever de outro jeito.', proposta: null }
-  if (r.stop_reason === 'max_tokens') throw erro('A resposta ficou grande demais. Peça uma parte de cada vez.', 502)
-  const bruto = r.content.filter((b) => b.type === 'text').map((b) => b.text).join('')
-  let j
-  try { j = JSON.parse(bruto) } catch { throw erro('O assistente respondeu fora do formato. Tente de novo.', 502) }
+  const j = await pedirClaude(chave, SISTEMA, msgs, ESQUEMA)
+  if (!j) return { texto: 'O assistente não quis responder este pedido. Tente escrever de outro jeito.', proposta: null }
   const proposta = { cliente: j.cliente || null, formularios: j.formularios || [], acessos: j.acessos || [] }
   const vazia = !proposta.cliente && !proposta.formularios.length && !proposta.acessos.length
   return { texto: String(j.resposta || ''), proposta: vazia ? null : { ...proposta, cliente_id } }
+}
+
+/* ------------------------------------------------------------------ novo cliente por texto, foto ou PDF (dono 07/12) */
+const AREAS_ENUM = ['educacao', 'saude', 'infraestrutura', 'assistencia']
+const ESQUEMA_NOVO = obj({
+  resposta: txt,
+  cliente: nulo(obj({
+    modelo: { type: 'string', enum: ['secretaria', 'prefeitura', 'governo'] },
+    prefeitura: txt, marca_nome: txt,
+    secretarias: lista(obj({ nome: txt, area: { type: 'string', enum: AREAS_ENUM }, ambientes: lista(txt), setores: lista(txt) })),
+  })),
+})
+const SISTEMA_NOVO = `Você ajuda o dono da empresa Nosso Time a CADASTRAR um cliente novo no Time ADM (prefeitura, governo ou secretaria
+única). Fale em português do Brasil, simples, sem emoji. Leia o pedido, o texto colado, a foto ou o PDF (ex.: organograma, lei de
+estrutura, lista de secretarias) e preencha:
+- modelo: 'prefeitura' (várias secretarias de um município), 'governo' (estado) ou 'secretaria' (uma secretaria só).
+- prefeitura: nome oficial ("Prefeitura de Arapiraca", "Governo de Alagoas"); no modelo secretaria, o município ou estado.
+- marca_nome: nome curto que vai junto da marca ("Arapiraca", "Alagoas").
+- secretarias: cada secretaria que deve nascer agora, com o nome oficial e a área mais próxima (educacao, saude,
+  infraestrutura, assistencia). O Gabinete do Prefeito/Governador nasce sozinho: NÃO coloque o gabinete na lista.
+  ambientes: deixe [] para usar os ambientes padrão da área, ou liste se o documento trouxer os prédios/ambientes.
+  setores: se o documento for um organograma ou lei de estrutura, liste os setores (departamentos, diretorias, coordenações)
+  de cada secretaria, com o nome oficial curto; senão []. O dono escolhe quais setores ficam ativos.
+Se faltar algo essencial, pergunte em "resposta" e mande cliente = null. Nada é criado sem o dono conferir e digitar a senha.`
+
+async function novoCliente(corpo) {
+  const chave = process.env.ANTHROPIC_CHAVE
+  if (!chave) throw erro('O assistente ainda não foi ligado (falta a chave do Claude, ANTHROPIC_CHAVE).', 503)
+  const { mensagens } = corpo
+  if (!Array.isArray(mensagens) || !mensagens.length || mensagens.length > 40) throw erro('Pedido inválido.', 400)
+  if (JSON.stringify(mensagens).length > MAX_TOTAL) throw erro('Anexos grandes demais. Comece de novo.', 413)
+  const msgs = mensagens.map((m) => (m.papel === 'assistant' ? { role: 'assistant', content: String(m.texto || '.').slice(0, 20000) } : { role: 'user', content: conteudo(m) }))
+  if (msgs[0].role !== 'user' || msgs[msgs.length - 1].role !== 'user') throw erro('Pedido inválido.', 400)
+  const r = await pedirClaude(chave, SISTEMA_NOVO, msgs, ESQUEMA_NOVO)
+  if (!r) return { texto: 'O assistente não quis responder este pedido. Tente escrever de outro jeito.', cliente: null }
+  return { texto: String(r.resposta || ''), cliente: r.cliente || null }
 }
 
 /** Fala do dono vira texto pelo Gemini (gasto pequeno, fora do limite dos clientes). */
@@ -175,6 +216,7 @@ functions.http('assistenteAdm', async (req, res) => {
     const corpo = req.body || {}
     if (corpo.tipo === 'transcrever') return res.json(await transcrever(corpo.audio))
     if (corpo.tipo === 'conversar') return res.json(await conversar(u, corpo))
+    if (corpo.tipo === 'novo_cliente') return res.json(await novoCliente(corpo))
     return res.status(400).json({ erro: 'Pedido inválido.' })
   } catch (e) {
     console.error('assistenteAdm', e.status || '', e.message)

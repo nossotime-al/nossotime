@@ -26,6 +26,10 @@ export type ModeloFormulario = {
   foto?: 'obrigatoria' | 'opcional'
   /** criado pelo cliente (colar lista, PDF com IA ou digitado) */
   proprio?: boolean; criado_em?: number
+  /** dono 07/12: formulário PRONTO editado neste cliente (a cópia do cliente vale no lugar do pronto) */
+  editado?: boolean
+  /** dono 07/12: formulário pronto tirado deste cliente (some da lista; dá para voltar no Time ADM) */
+  oculto?: boolean
 }
 
 const SN = ['Sim', 'Não']
@@ -142,11 +146,22 @@ export const CATALOGO: ModeloFormulario[] = [
   ] },
 ]
 
-/** Formulários da área do cliente (os de "todas" entram em qualquer área) + os próprios do cliente. */
-export function formulariosDaArea(area: string | undefined, proprios: ModeloFormulario[] = []): ModeloFormulario[] {
+/** Formulários da área do cliente (os de "todas" entram em qualquer área) + os próprios do cliente.
+ *  Dono 07/12: tudo é editável. Um formulário pronto editado no cliente (mesmo id) vale no lugar do pronto;
+ *  um pronto marcado `oculto` sai da lista daquele cliente. Use `comOcultos` no Time ADM para poder voltar. */
+export function formulariosDaArea(area: string | undefined, proprios: ModeloFormulario[] = [], comOcultos = false): ModeloFormulario[] {
   const a = /sa[uú]de/i.test(area ?? '') ? 'saude' : /infra/i.test(area ?? '') ? 'infraestrutura' : /assist/i.test(area ?? '') ? 'assistencia' : 'educacao'
-  return [...CATALOGO.filter((f) => f.area === a || f.area === 'todas'), ...proprios.map((f) => ({ ...f, proprio: true }))]
+  const doCliente = new Map(proprios.map((f) => [f.id, f]))
+  const prontos = CATALOGO.filter((f) => f.area === a || f.area === 'todas').map((f) => {
+    const c = doCliente.get(f.id)
+    return c ? (c.oculto ? { ...f, oculto: true } : { ...f, ...c, id: f.id, editado: true, proprio: false, oculto: false }) : f
+  })
+  const ids = new Set(CATALOGO.map((f) => f.id))
+  return [...prontos, ...proprios.filter((f) => !ids.has(f.id) && !f.oculto).map((f) => ({ ...f, proprio: true }))].filter((f) => comOcultos || !f.oculto)
 }
+
+/** Acha o modelo de um formulário: a versão do cliente (editada) vale antes da pronta. */
+export const modeloDe = (id: string, proprios: ModeloFormulario[] = []) => proprios.find((f) => f.id === id && !f.oculto && f.perguntas?.length) ?? CATALOGO.find((f) => f.id === id)
 
 export type Entrada = { foto: { url: string; path: string }; lat: number; lng: number; precisao?: number; em: number; endereco?: string; distancia_m?: number; fora?: boolean }
 export type Resposta = {
