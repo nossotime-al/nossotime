@@ -34,7 +34,7 @@ async function gemini(prompt, maxSaida = 1200, json = false) {
   const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODELO}:generateContent`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': chave },
-    body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { temperature: 0.2, maxOutputTokens: maxSaida, ...(json ? { responseMimeType: 'application/json' } : {}) } }),
+    body: JSON.stringify({ contents: [{ role: 'user', parts: Array.isArray(prompt) ? prompt : [{ text: prompt }] }], generationConfig: { temperature: 0.2, maxOutputTokens: maxSaida, ...(json ? { responseMimeType: 'application/json' } : {}) } }),
   })
   const j = await r.json().catch(() => ({}))
   if (!r.ok) throw Object.assign(new Error(`Gemini respondeu ${r.status}: ${j.error?.message || ''}`.trim()), { codigo: 502 })
@@ -229,7 +229,11 @@ functions.http('ia', async (req, res) => {
   try {
     const u = await admin.auth().verifyIdToken((req.get('Authorization') || '').replace(/^Bearer /, ''), true).catch(() => null)
     if (!u) return res.status(401).json({ erro: 'Entre de novo no app.' })
-    const { tipo, inst, org, item, quadro, id } = req.body || {}
+    const { tipo, inst, org, item, quadro, id, midias } = req.body || {}
+    if (tipo === 'vistoria' && idOk(org) && idOk(id)) {
+      const { notasVistoria } = require('./iaVistoria')
+      return res.json(await notasVistoria({ u, org, id, midias, comLimite, modelo: MODELO }))
+    }
     if ((tipo === 'analise' || tipo === 'reuniao') && idOk(inst) && idOk(org) && Object.prototype.hasOwnProperty.call(QUADROS, quadro)) {
       if (!(await podeDados(u, inst, org))) return res.status(403).json({ erro: 'Só os chefes pedem a análise dos dados públicos.' })
       if (tipo === 'analise') return res.json(await analiseDados(u, inst, org, quadro))
