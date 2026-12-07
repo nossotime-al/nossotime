@@ -1,0 +1,173 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { onValue, ref } from 'firebase/database'
+import { db, INST, ORG } from '../../lib/firebase'
+import { fechado } from '../../lib/modelo'
+import { BOTOES, CARTOES, EFEITOS, GRUPOS, LAYOUTS, TEMAS, alternarEfeito, itemBanco, porNoBanco, tirarDoBanco, usarLayout, usarTema, type ItemBanco } from '../../lib/banco'
+import { useMeuPainel } from '../../lib/meuPainel'
+import { CARTAO, falta, tituloCartao, type Saida } from './cartoes'
+import { BOTAO } from './botoes'
+import { useAgora, useBanco } from './dados'
+import './banco.css'
+
+/* ---------------------------------------------------------------- um item do banco na página */
+function Mini({ s }: { s: number[] }) {
+  if (s.length < 2) return null
+  const m = Math.max(1, ...s), n = Math.min(...s)
+  const pts = s.map((v, k) => `${(k / (s.length - 1)) * 100},${28 - ((v - n) / (m - n || 1)) * 26}`).join(' ')
+  return <svg className="bk-mini" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><polyline points={pts} /></svg>
+}
+function Regressiva() {
+  const { todosItens } = useBanco()
+  const agora = useAgora()
+  const p = todosItens.filter((i) => !fechado(i) && i.prazo > agora).sort((a, b) => a.prazo - b.prazo)[0]
+  if (!p) return null
+  return <p className="bk-regr"><b>{falta(p.prazo - agora)}</b> até o próximo prazo: {p.titulo.slice(0, 40)}</p>
+}
+function Moldura({ item, s, ef }: { item: ItemBanco; s: Saida; ef: Set<string> }) {
+  const [verso, setVerso] = useState(false)
+  useEffect(() => { if (!ef.has('carrossel')) return; const i = setInterval(() => setVerso((v) => !v), 8000); return () => clearInterval(i) }, [ef])
+  const seta = ef.has('seta') && s.valor != null && s.anterior != null && s.valor !== s.anterior
+  const selo = ef.has('meta') && s.meta && s.meta.atual >= s.meta.alvo
+  const temVerso = ef.has('virar') || ef.has('carrossel')
+  return (
+    <section className={'bloco bk' + (s.alerta ? ' bk-alerta' : '')} data-bk={item.id}>
+      <h2>{tituloCartao(item.id, item.titulo)}{item.ia && <em className="bk-ia-tag">IA</em>}{seta && <span className={'bk-seta ' + (s.valor! > s.anterior! ? 'sobe' : 'cai')}>{s.valor! > s.anterior! ? '▲' : '▼'}</span>}{selo && <span className="bk-selo">★ META BATIDA</span>}</h2>
+      <div className={'bk-corpo' + (verso && temVerso ? ' bk-virado' : '')}>
+        {verso && temVerso ? (s.verso ?? <p className="bk-dica">{item.texto}</p>) : s.corpo}
+      </div>
+      {ef.has('mini') && s.serie && <Mini s={s.serie} />}
+      {ef.has('regressiva') && <Regressiva />}
+      {ef.has('virar') && <button type="button" className="bk-virar" onClick={() => setVerso(!verso)}>{verso ? '↺ Voltar' : '↻ Ver o verso'}</button>}
+    </section>
+  )
+}
+function CartaoVivo({ item, fn, ef }: { item: ItemBanco; fn: () => Saida; ef: Set<string> }) {
+  const s = fn()
+  return <Moldura item={item} s={s} ef={ef} />
+}
+export function BancoPeca({ id }: { id: string }) {
+  const cfg = useMeuPainel()
+  const item = itemBanco(id)
+  const ef = new Set(cfg.efeitos?.['bk-' + id] ?? [])
+  if (!item) return null
+  if (BOTAO[id]) { const B = BOTAO[id]; return <section className="bloco bk bk-b" data-bk={id}><h2>{item.titulo}{item.ia && <em className="bk-ia-tag">IA</em>}</h2><B />{ef.has('regressiva') && <Regressiva />}</section> }
+  const fn = CARTAO[id]
+  return fn ? <CartaoVivo item={item} fn={fn} ef={ef} /> : null
+}
+
+/* ---------------------------------------------------------------- efeitos de qualquer bloco (pulso, contar, brilho, noite) */
+export function CorpoComEfeitos({ ef, children }: { ef?: string[]; children: ReactNode }) {
+  const r = useRef<HTMLDivElement>(null)
+  const [brilho, setBrilho] = useState(false)
+  const tem = (x: string) => Boolean(ef?.includes(x))
+  useEffect(() => {
+    if (!tem('contar') || !r.current) return
+    const els = [...r.current.querySelectorAll<HTMLElement>('b, strong, .kpi b')].filter((e) => /^\s*[\d.]+\s*%?\s*$/.test(e.textContent ?? '') && !e.children.length)
+    const alvos = els.map((e) => { const t = e.textContent ?? ''; return { e, v: Number(t.replace(/[^\d]/g, '')), pct: t.includes('%') } })
+    const t0 = performance.now(); let f = 0
+    const passo = (t: number) => { const k = Math.min(1, (t - t0) / 1200); for (const a of alvos) a.e.textContent = Math.round(a.v * (1 - Math.pow(1 - k, 3))).toLocaleString('pt-BR') + (a.pct ? '%' : ''); if (k < 1) f = requestAnimationFrame(passo) }
+    f = requestAnimationFrame(passo)
+    return () => cancelAnimationFrame(f)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ef?.join()])
+  useEffect(() => {
+    if (!tem('brilho') || !r.current) return
+    let t = 0; let pronto = false
+    const ob = new MutationObserver(() => { if (!pronto) return; setBrilho(true); clearTimeout(t); t = window.setTimeout(() => setBrilho(false), 8000) })
+    ob.observe(r.current, { childList: true, subtree: true, characterData: true })
+    const ini = window.setTimeout(() => { pronto = true }, 3000)
+    return () => { ob.disconnect(); clearTimeout(t); clearTimeout(ini) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ef?.join()])
+  const h = new Date().getHours()
+  const cls = ['peca-corpo', tem('pulso') ? 'ef-pulso' : '', brilho ? 'ef-brilho' : '', tem('noite') && (h < 7 || h >= 19) ? 'ef-noite' : ''].filter(Boolean).join(' ')
+  return <div ref={r} className={cls}>{children}</div>
+}
+
+/* ---------------------------------------------------------------- tema (cores) do painel */
+function corDaLogo(url: string): Promise<string | null> {
+  return new Promise((ok) => {
+    const img = new Image(); img.crossOrigin = 'anonymous'
+    img.onload = () => {
+      try {
+        const c = document.createElement('canvas'); c.width = c.height = 24; const x = c.getContext('2d')!; x.drawImage(img, 0, 0, 24, 24)
+        const d = x.getImageData(0, 0, 24, 24).data; const conta = new Map<string, number>()
+        for (let k = 0; k < d.length; k += 4) { const [r, g, b, a] = [d[k], d[k + 1], d[k + 2], d[k + 3]]; if (a < 200) continue; const mx = Math.max(r, g, b), mn = Math.min(r, g, b); if (mx - mn < 40 || mx < 60) continue; const q = `${r >> 4},${g >> 4},${b >> 4}`; conta.set(q, (conta.get(q) ?? 0) + 1) }
+        const top = [...conta].sort((a, b) => b[1] - a[1])[0]; if (!top) return ok(null)
+        const [r, g, b] = top[0].split(',').map((v) => Number(v) * 16 + 8); ok(`rgb(${r},${g},${b})`)
+      } catch { ok(null) }
+    }
+    img.onerror = () => ok(null); img.src = url
+  })
+}
+export function useTemaBanco(liga = true) {
+  const cfg0 = useMeuPainel()
+  const cfg = liga ? cfg0 : { ...cfg0, tema: undefined }
+  const [logo, setLogo] = useState<string | null>(null)
+  const [cor, setCor] = useState<string | null>(null)
+  useEffect(() => (cfg.tema === 'cliente' ? onValue(ref(db, `orgaos/${ORG}/config/logo_url`), (s) => setLogo((s.val() as string) ?? null), () => setLogo(null)) : undefined), [cfg.tema])
+  useEffect(() => { if (logo) void corDaLogo(logo).then(setCor); else setCor(null) }, [logo])
+  useEffect(() => {
+    const el = document.documentElement
+    const h = new Date().getHours()
+    let t = TEMAS.find((x) => x.id === (cfg.tema === 'auto' ? (h >= 6 && h < 18 ? 'claro' : 'noite') : cfg.tema))
+    if (cfg.tema === 'cliente') t = { ...TEMAS[0], id: 'cliente', acento: cor ?? '#2a7de1', ouro: cor ?? '#d9a637' }
+    if (!t || !cfg.tema) { el.removeAttribute('data-tema-banco'); el.style.removeProperty('--tb-fundo'); return }
+    el.setAttribute('data-tema-banco', t.claro ? 'claro' : 'escuro')
+    el.style.setProperty('--tb-fundo', t.fundo); el.style.setProperty('--tb-cartao', t.cartao); el.style.setProperty('--tb-acento', t.acento); el.style.setProperty('--tb-ouro', t.ouro); el.style.setProperty('--tb-texto', t.texto)
+    return () => { el.removeAttribute('data-tema-banco') }
+  }, [cfg.tema, cor])
+  void INST
+}
+
+/* ---------------------------------------------------------------- a gaveta (Modelo A) */
+type Aba = 'cartoes' | 'botoes' | 'efeitos' | 'layouts' | 'cores'
+const ICONE: Record<string, string> = { comandos: '◆', campo: '⌂', dados: '▦', agenda: '◷', chefe: '★', cargo: '♦', botoes: '●' }
+export function GavetaBanco({ fechar, pagina, total, pecas, serve }: { fechar: () => void; pagina: number; total: number; pecas: { id: string; titulo: string }[]; serve: (b: ItemBanco) => boolean }) {
+  const cfg = useMeuPainel()
+  const [aba, setAba] = useState<Aba>('cartoes')
+  const [pg, setPg] = useState(Math.min(pagina, total))
+  const [alvo, setAlvo] = useState(pecas[0]?.id ?? '')
+  const [busca, setBusca] = useState('')
+  const naPagina = (id: string) => cfg.banco?.[id] ? (cfg.paginas?.['bk-' + id] ?? 1) : 0
+  const filtra = (l: ItemBanco[]) => l.filter(serve).filter((b) => !busca || (b.titulo + ' ' + b.texto).toLowerCase().includes(busca.toLowerCase()))
+  const Linha = ({ b }: { b: ItemBanco }) => {
+    const p = naPagina(b.id)
+    return (
+      <div className={'gb-it' + (p ? ' posto' : '')}>
+        <i className={'gb-ic g-' + b.grupo}>{ICONE[b.grupo]}</i>
+        <span><b>{b.titulo}{b.ia && <em className="bk-ia-tag">IA</em>}</b><small>{b.texto}</small></span>
+        {p ? <span className="gb-acoes"><small>Na página {p}</small><button type="button" className="quieto" onClick={() => tirarDoBanco(b.id)}>Tirar</button></span>
+          : <button type="button" className="primario" onClick={() => porNoBanco(b.id, pg)}>Pôr na página {pg}</button>}
+      </div>
+    )
+  }
+  useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key === 'Escape') fechar() }; addEventListener('keydown', f); return () => removeEventListener('keydown', f) }, [fechar])
+  const quantos = Object.keys(cfg.banco ?? {}).length
+  return (
+    <div className="gb-fundo" onClick={fechar}>
+      <aside className="gb" role="dialog" aria-modal="true" aria-label="Banco do painel" onClick={(e) => e.stopPropagation()}>
+        <header><b>Banco do painel</b><small>{quantos} {quantos === 1 ? 'item' : 'itens'} no seu painel</small><button type="button" className="gb-x" onClick={fechar} aria-label="Fechar">✕</button></header>
+        <nav className="gb-abas">{([['cartoes', 'Cartões'], ['botoes', 'Botões'], ['efeitos', 'Efeitos'], ['layouts', 'Layouts'], ['cores', 'Cores']] as [Aba, string][]).map(([k, t]) => <button key={k} type="button" className={aba === k ? 'on' : ''} onClick={() => setAba(k)}>{t}</button>)}</nav>
+        {(aba === 'cartoes' || aba === 'botoes') && <div className="gb-topo"><input placeholder="Procurar no banco" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Procurar no banco" />
+          <label>Pôr na página <select value={pg} onChange={(e) => setPg(Number(e.target.value))}>{Array.from({ length: total }, (_, k) => <option key={k} value={k + 1}>{k + 1}</option>)}</select></label></div>}
+        <div className="gb-lista">
+          {aba === 'cartoes' && GRUPOS.map((g) => { const l = filtra(CARTOES.filter((c) => c.grupo === g.id)); return l.length ? <section key={g.id}><h3>{g.nome} <small>{l.length}</small></h3>{l.map((b) => <Linha key={b.id} b={b} />)}</section> : null })}
+          {aba === 'botoes' && <section><h3>Botões inteligentes <small>mostram antes o que vão fazer</small></h3>{filtra(BOTOES).map((b) => <Linha key={b.id} b={b} />)}</section>}
+          {aba === 'efeitos' && <section>
+            <h3>Escolha o cartão desta página</h3>
+            {pecas.length ? <select className="gb-sel" value={alvo} onChange={(e) => setAlvo(e.target.value)}>{pecas.map((p) => <option key={p.id} value={p.id}>{p.titulo}</option>)}</select> : <p className="bk-vazio">Nenhum cartão nesta página.</p>}
+            {alvo && EFEITOS.map((e) => { const so = e.so === 'banco' && !alvo.startsWith('bk-'); const on = (cfg.efeitos?.[alvo] ?? []).includes(e.id); return (
+              <label key={e.id} className={'gb-ef' + (so ? ' off' : '')}><input type="checkbox" disabled={so} checked={on} onChange={() => alternarEfeito(alvo, e.id)} /><span><b>{e.titulo}</b><small>{so ? 'Só nos cartões do banco' : e.texto}</small></span></label>) })}
+          </section>}
+          {aba === 'layouts' && <section><h3>Arruma a página com um toque <small>tudo continua arrastável</small></h3><div className="gb-grade">{LAYOUTS.map((l) => (
+            <button key={l.id} type="button" className={'gb-lay' + ((cfg.layout ?? 'tres') === l.id ? ' on' : '')} onClick={() => usarLayout(l.id)}><i className={'gl gl-' + l.id}><u /><u /><u /><u /><u /><u /></i><b>{l.titulo}</b><small>{l.texto}</small></button>))}</div></section>}
+          {aba === 'cores' && <section><h3>Cores do painel</h3><div className="gb-grade">{TEMAS.map((t) => (
+            <button key={t.id} type="button" className={'gb-cor' + ((cfg.tema ?? 'marinho') === t.id ? ' on' : '')} onClick={() => usarTema(t.id)}>
+              <i style={t.fundo ? { background: t.fundo, color: t.texto } : { background: t.id === 'auto' ? 'linear-gradient(90deg,#f3f6fa 50%,#05070d 50%)' : 'conic-gradient(#c0392b,#f1c40f,#27ae60,#2980b9,#c0392b)' }}><u style={{ background: t.acento || '#888' }} /><u style={{ background: t.ouro || '#ccc', width: '55%' }} /></i><b>{t.titulo}</b></button>))}</div>
+            <p className="bk-dica">"Cores do cliente" usa a cor principal da logo do órgão.</p></section>}
+        </div>
+      </aside>
+    </div>
+  )
+}

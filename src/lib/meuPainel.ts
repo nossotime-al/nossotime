@@ -37,6 +37,14 @@ export type ConfigPainel = {
   cores?: Record<string, string>
   /** altura escolhida para cada bloco (px), puxando a borda de baixo */
   alturas?: Record<string, number>
+  /** B3-10: itens do banco postos no painel (item -> quando), efeitos por bloco, layout, cores, metas e números monitorados */
+  banco?: Record<string, { em: number }>
+  efeitos?: Record<string, string[]>
+  layout?: string
+  tema?: string
+  metas?: { prazo?: number }
+  monitorados?: Record<string, { nome: string; valor: number; em: number; texto: string }>
+  foco?: boolean
   /** onde a arrumação fica travada (true = travado) */
   bloqueio?: Partial<Record<'celular' | 'tablet' | 'computador', boolean>>
 }

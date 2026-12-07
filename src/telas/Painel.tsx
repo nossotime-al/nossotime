@@ -20,6 +20,12 @@ import { ChefeMandou, MeusComandos } from './ChefeMandou'
 import { definirNumeros } from './Atualizar'
 import { cargoChefe, doChefe, ehChefe, ehNucleo, numeros } from '../lib/modelo'
 import { MesaEditavel, type Peca } from './MesaEditavel'
+import { BancoPeca, useTemaBanco } from './banco/Banco'
+import { BancoDados } from './banco/dados'
+import { tituloCartao } from './banco/cartoes'
+import { BOTOES, cargoBanco, itemBanco, servePara } from '../lib/banco'
+import { useMeuPainel } from '../lib/meuPainel'
+import { ehEstado } from '../lib/modelo'
 import { Arrastavel } from './Arrastavel'
 import { AlertasRecursos } from './AlertasRecursos'
 import { areaDoOrgao } from './DadosTela'
@@ -152,6 +158,10 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
   const blocosSoltos = useBlocosVisiveis(eu)
   const celular = useTravado().disp === 'celular'
   const acessosTela = useAcessoTelas(eu.id)
+  // B3-10: banco do painel (só computador, só chefes e gabinetes, e o dono)
+  const cfgPainel = useMeuPainel()
+  const comBanco = !celular && !premium && (Boolean(eu.dono) || ['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario', 'gabinete'].includes(eu.tipo))
+  useTemaBanco(comBanco)
   const agora = Date.now()
   const estilo = premium ? null : estiloDoModelo(modeloAtual())
   const abertos = itens.filter((i) => !fechado(i))
@@ -389,11 +399,19 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
     ...(celular && verSaude ? [{ id: 'alertas-saude', titulo: 'Alertas de saúde', col: 'lado' as const, no: <AlertasRecursos tipo="saude" eu={eu} todas={dadosTodos} nomeOrg={nomeOrg ?? ''} /> }] : []),
     ...blocosSoltos.map((b) => ({ id: 'bloco-' + b.id, titulo: b.titulo, col: 'lado' as const, no: <BlocoSolto b={b} /> })),
     ...(podeCartao ? [{ id: 'novo-cartao', titulo: 'Novo cartão', col: 'lado' as const, no: <AddCartao /> }] : []),
+    ...(comBanco ? Object.keys(cfgPainel.banco ?? {}).filter((k) => { const b = itemBanco(k); return b && servePara(b, areaOrg, cargoBanco(eu.tipo), ehEstado()) }).map((k) => {
+      const b = itemBanco(k)!; const botao = BOTOES.includes(b)
+      return { id: 'bk-' + k, titulo: botao ? b.titulo : tituloCartao(k, b.titulo), col: (b.col ?? (botao ? 'resumo' : 'lado')) as Peca['col'], no: <BancoPeca id={k} /> }
+    }) : []),
     ...((eu.adm || eu.dono) ? [{ id: 'complementos', titulo: 'Complementos do painel', col: 'lado' as const, no: <AddComplementos /> }] : []),
   ]
+  const topoBanco = Boolean(todas) || ['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(eu.tipo)
+  const serveBanco = comBanco ? (b: Parameters<typeof servePara>[0]) => servePara(b, areaOrg, cargoBanco(eu.tipo), ehEstado()) : undefined
   return (
-    <MesaEditavel pagina={pagina} paginaDados={paginaDados} pecas={pecas} todas={Boolean(todas)} executivo={['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario'].includes(eu.tipo)} nomeOrg={nomeOrg ?? ''} colClasse={{ meio: equipe ? 'com-equipe' : '' }}
+    <BancoDados base={{ eu, itens, membros, reunioes, online, ir, todas: topoBanco, area: areaOrg, nomeOrg: nomeOrg ?? '' }}>
+    <MesaEditavel banco={serveBanco} pagina={pagina} paginaDados={paginaDados} pecas={pecas} todas={Boolean(todas)} executivo={['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario'].includes(eu.tipo)} nomeOrg={nomeOrg ?? ''} colClasse={{ meio: equipe ? 'com-equipe' : '' }}
       classe={'mesa' + (estilo ? ' mesa-' + estilo : ' mesa-classico')}
       depois={<FolhaDetalhe eu={eu} membros={membros} ir={ir} />} />
+    </BancoDados>
   )
 }

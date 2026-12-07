@@ -289,6 +289,45 @@ async function podePedir(u, inst, org, itemId) {
   return (await db.ref(`instituicoes/${inst}/orgaos/${org}/itens/${itemId}/criador`).get()).val() === u.uid
 }
 
+/* B3-10: IA dos cartões e botões do banco do painel (previsão, explicar número, pauta, explicar a página).
+   Só gasta quando o chefe aperta; respeita a área de quem pede (Secretário só a área dele). */
+const FONTES_BANCO = { pni: 'saude', sinan: 'saude', sih: 'saude', siconfi: null, emendas: null, repasses_estado: null, educacao_inep: 'educacao', alfabetizacao: 'educacao', cadunico: 'assistencia-social' }
+const PEDIDOS_BANCO = ['previsao', 'numero', 'pauta', 'explicar']
+async function iaBanco(u, inst, org, pedido, fonte) {
+  const db = admin.database()
+  const { area, nome } = await escopoDe(u, inst, org)
+  const base = db.ref(`instituicoes_extensoes/${inst}`)
+  const lugar = (await base.child('indicadores/lugar').get()).val() || {}
+  const hoje = new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' })
+  const cab = [REGRAS_TEXTO, `Lugar: ${lugar.nome || nome} (${lugar.tipo === 'estado' ? 'estado inteiro' : 'município'}). Órgão de quem pede: ${nome}.${area ? ` Área: "${area}".` : ''} Hoje: ${hoje}.`]
+  if (pedido === 'numero') {
+    if (area && FONTES_BANCO[fonte] && FONTES_BANCO[fonte] !== area) throw Object.assign(new Error('Este número não é da sua área.'), { codigo: 403 })
+    const v = (await base.child(`indicadores/${fonte}`).get()).val()
+    if (!v) throw Object.assign(new Error('Este número ainda não tem dados coletados.'), { codigo: 409 })
+    const prompt = [...cab, `Explique ao chefe, em no máximo 6 linhas, o que este indicador ("${fonte}") quer dizer hoje, se está bom ou ruim e o que fazer primeiro.`, 'DADOS:', JSON.stringify(enxuto(v)).slice(0, 30000)].join('\n')
+    const { texto } = await comLimite(inst, prompt, 700, false, { org, parte: 'analise' })
+    return { texto }
+  }
+  const itens = (await db.ref(`instituicoes/${inst}/orgaos/${org}/itens`).orderByChild('criado_em').limitToLast(300).get()).val() || {}
+  const agora = Date.now()
+  const lista = Object.values(itens).filter((i) => i && typeof i === 'object')
+  const abertos = lista.filter((i) => !['resolvido', 'cancelado', 'rejeitado'].includes(i.status))
+  const resumo = abertos.slice(0, 80).map((i) => `- ${String(i.titulo || '').slice(0, 120)} | ${i.status || 'aberto'} | prazo ${i.prazo ? new Date(i.prazo).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' }) : '-'}${i.prazo && i.prazo < agora ? ' (ATRASADO)' : ''} | resp.: ${i.responsavel_nome || '-'}${i.pct != null ? ` | ${i.pct}%` : ''}`)
+  const feitos30 = lista.filter((i) => i.status === 'resolvido' && (i.fechamento?.em || i.atualizado_em || 0) > agora - 30 * 864e5).length
+  const nums = [`Comandos abertos: ${abertos.length}. Atrasados: ${abertos.filter((i) => i.prazo && i.prazo < agora).length}. Entregues nos últimos 30 dias: ${feitos30}.`]
+  const fontes = Object.keys(FONTES_BANCO).filter((f) => !area || FONTES_BANCO[f] == null || FONTES_BANCO[f] === area)
+  const dados = {}
+  if (pedido !== 'previsao') for (const f of fontes) { const v = (await base.child(`indicadores/${f}`).get()).val(); if (v) dados[f] = enxuto(v, 1) }
+  const tarefa = {
+    previsao: 'Diga, em no máximo 8 linhas, quais destes comandos provavelmente vão atrasar e por quê (prazo perto, sem andamento, responsável sobrecarregado) e o que fazer hoje para evitar. Se nada estiver em risco, diga isso.',
+    pauta: 'Monte a pauta de uma reunião com a equipe técnica: 1) o que está bem; 2) o que está atrasado e quem cobrar (por função); 3) os números públicos que pedem ação; 4) 3 a 5 encaminhamentos com prazo. No máximo 20 linhas.',
+    explicar: 'Resuma em no máximo 8 linhas o momento da secretaria: o que vai bem, o que preocupa e qual é a primeira coisa que o chefe deve fazer hoje.',
+  }[pedido]
+  const prompt = [...cab, tarefa, 'NÚMEROS:', ...nums, 'COMANDOS ABERTOS:', ...(resumo.length ? resumo : ['(nenhum)']), ...(Object.keys(dados).length ? ['DADOS PÚBLICOS:', JSON.stringify(dados).slice(0, 30000)] : [])].join('\n')
+  const { texto } = await comLimite(inst, prompt, 1400, false, { org, parte: 'analise' })
+  return { texto }
+}
+
 functions.http('ia', async (req, res) => {
   const o = req.get('Origin') || ''
   if (ORIGENS.includes(o) || /^http:\/\/localhost:\d+$/.test(o)) res.set('Access-Control-Allow-Origin', o)
@@ -301,7 +340,11 @@ functions.http('ia', async (req, res) => {
   try {
     const u = await admin.auth().verifyIdToken((req.get('Authorization') || '').replace(/^Bearer /, ''), true).catch(() => null)
     if (!u) return res.status(401).json({ erro: 'Entre de novo no app.' })
-    const { tipo, inst, org, item, quadro, id, midias, audio } = req.body || {}
+    const { tipo, inst, org, item, quadro, id, midias, audio, pedido, fonte } = req.body || {}
+    if (tipo === 'banco' && idOk(inst) && idOk(org) && PEDIDOS_BANCO.includes(pedido) && (pedido !== 'numero' || Object.prototype.hasOwnProperty.call(FONTES_BANCO, fonte))) {
+      if (!(await podeDados(u, inst, org))) return res.status(403).json({ erro: 'Só os chefes usam a IA do banco do painel.' })
+      return res.json(await iaBanco(u, inst, org, pedido, fonte))
+    }
     if (tipo === 'transcrever' && idOk(org)) {
       const { transcrever } = require('./iaVistoria')
       return res.json(await transcrever({ u, org, audio, comLimite }))
