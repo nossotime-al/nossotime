@@ -1,5 +1,5 @@
 #!/bin/bash
-# Publica o login único (passe de 1 uso entre Nosso Time e Time Operação). Rodar no Cloud Shell do projeto timeoperacao-eb6d2.
+# Publica o login único (passe de 1 uso entre Nosso Time e Time em Campo). Rodar no Cloud Shell do projeto timeoperacao-eb6d2.
 set -e
 gcloud config set project timeoperacao-eb6d2
 gcloud services enable cloudfunctions.googleapis.com run.googleapis.com iamcredentials.googleapis.com

@@ -1,5 +1,5 @@
 /*
- * Login único entre Nosso Time e Time Operação: ao tocar em "⇄ Ir para…", este app pede um passe
+ * Login único entre Nosso Time e Time em Campo: ao tocar em "⇄ Ir para…", este app pede um passe
  * de 1 uso (vale 2 minutos) e abre o outro app com ele depois do #. O outro app troca o passe por uma
  * entrada e apaga o # do endereço. Sem passe (ou se algo falhar), o outro app abre normal, pedindo a senha.
  */

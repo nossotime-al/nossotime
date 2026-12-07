@@ -11,7 +11,7 @@ on:
       o_que:
         description: 'O que publicar'
         type: choice
-        options: [regras, funcoes, ia, tudo]
+        options: [regras, funcoes, ia, dominio, tudo]
         default: regras
 permissions:
   contents: read
@@ -44,7 +44,7 @@ jobs:
       - uses: google-github-actions/auth@v2
         with: { credentials_json: '${{ secrets.FIREBASE_CONTA }}' }
       - uses: google-github-actions/setup-gcloud@v2
-      - run: bash functions/publicar-acoes.sh "${{ inputs.o_que == 'ia' && 'ia' || '' }}"
+      - run: bash functions/publicar-acoes.sh "${{ (inputs.o_que == 'ia' || inputs.o_que == 'dominio') && inputs.o_que || '' }}"
         env:
           GEMINI_CHAVE: ${{ secrets.GEMINI_CHAVE }}
           ANTHROPIC_CHAVE: ${{ secrets.ANTHROPIC_CHAVE }}

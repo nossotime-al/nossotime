@@ -1,5 +1,5 @@
 /*
- * Login único (pedido do dono): quem já entrou no Nosso Time ou no Time Operação
+ * Login único (pedido do dono): quem já entrou no Nosso Time ou no Time em Campo
  * toca em "⇄ Ir para o outro" e entra direto, sem digitar a senha de novo.
  * 1) O app de origem manda o crachá de quem está logado (ID token) e recebe um passe:
  *    um código aleatório que vale UMA vez e por 2 minutos (guardado em passes/, que ninguém lê pelo app).
@@ -10,7 +10,7 @@ const functions = require('@google-cloud/functions-framework')
 const admin = require('firebase-admin')
 const crypto = require('crypto')
 
-const ORIGENS = ['https://nossotime.site', 'https://timeoperacao.site', 'https://www.nossotime.site', 'https://www.timeoperacao.site']
+const ORIGENS = ['https://nossotime.site', 'https://timeoperacao.site', 'https://www.nossotime.site', 'https://www.timeoperacao.site', 'https://timeemcampo.site', 'https://www.timeemcampo.site']
 const VALIDADE = 120e3
 
 functions.http('passeUnico', async (req, res) => {

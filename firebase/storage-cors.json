@@ -1,6 +1,6 @@
 [
   {
-    "origin": ["https://timeadm.site", "https://www.timeadm.site", "https://nossotime.site", "https://www.nossotime.site", "https://timeoperacao.site", "https://www.timeoperacao.site", "https://nossotime-al.github.io"],
+    "origin": ["https://timeadm.site", "https://www.timeadm.site", "https://nossotime.site", "https://www.nossotime.site", "https://timeoperacao.site", "https://www.timeoperacao.site", "https://timeemcampo.site", "https://www.timeemcampo.site", "https://nossotime-al.github.io"],
     "method": ["GET", "HEAD"],
     "responseHeader": ["Content-Type", "Content-Length", "Content-Disposition"],
     "maxAgeSeconds": 3600

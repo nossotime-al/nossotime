@@ -1,6 +1,6 @@
 #!/bin/bash
 # Publica de uma vez, no Cloud Shell do projeto timeoperacao-eb6d2:
-# 1) as regras do banco (Time Operação + Nosso Time), 2) o relatório semanal de segunda.
+# 1) as regras do banco (Time em Campo + Nosso Time), 2) o relatório semanal de segunda.
 # O login único (publicar-passe.sh) fica separado: só sai com o "sim" do dono.
 set -e
 gcloud config set project timeoperacao-eb6d2

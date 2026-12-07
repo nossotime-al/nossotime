@@ -1,5 +1,5 @@
 // Gera firebase/database.rules.json juntando:
-//  - as regras do Time Operação (nó "orgaos", copiadas de nossotime-al/timeoperacao em firebase/timeoperacao.rules.json)
+//  - as regras do Time em Campo (nó "orgaos", copiadas de nossotime-al/timeoperacao em firebase/timeoperacao.rules.json)
 //  - as regras do Nosso Time (nó "instituicoes", escritas abaixo)
 // O Firebase só aceita UM arquivo de regras por projeto: publique sempre o arquivo gerado.
 // Uso: node scripts/regras.mjs
@@ -378,7 +378,7 @@ const nossoTime = {
 }
 
 const timeOriginal = readFileSync(new URL('../firebase/timeoperacao.rules.json', import.meta.url), 'utf8')
-// nas regras do Time Operação, onde vale o dono passa a valer também a equipe do Time ADM
+// nas regras do Time em Campo, onde vale o dono passa a valer também a equipe do Time ADM
 if (!timeOriginal.includes(donoReal)) throw new Error('regra do dono não encontrada em timeoperacao.rules.json')
 const time = JSON.parse(timeOriginal.split(donoReal).join(dono))
 // em quais órgãos do Nosso Time cada pessoa é membro (para entrar direto no órgão certo e trocar de órgão)
@@ -507,4 +507,4 @@ const instituicoesExtensoes = {
 }
 const tudo = { rules: { ...time.rules, timeadm_admins: timeadmAdmins, timeadm_convites: timeadmConvites, instituicoes: nossoTime, nossotime_orgaos: nossotimeOrgaos, push_tokens: pushTokens, auditoria: soDono, seguranca: soDono, pins, paineis, paineis_delegados: paineisDelegados, paineis_arquivo: paineisArquivo, instituicoes_extensoes: instituicoesExtensoes, suporte: { '.read': dono, ...suporteChamado }, suporte_msgs: suporteMensagens } }
 writeFileSync(new URL('../firebase/database.rules.json', import.meta.url), JSON.stringify(tudo, null, 2) + '\n')
-console.log('firebase/database.rules.json gerado (Time Operação + Nosso Time).')
+console.log('firebase/database.rules.json gerado (Time em Campo + Nosso Time).')

@@ -15,7 +15,7 @@ import { JanelaSenha, pedirSenha } from './PedirSenha'
 /**
  * Sala de Comando · "Cockpit" (Modelo 1, escolhido pelo dono em 29/11/2026).
  * Palco fixo 1920×1080 que se ajusta à tela (telão, TV ou computador), letras grandes e tudo ao vivo.
- * Junta o Nosso Time (comandos e chamados internos) com o Time Operação (chamados e inspeções das unidades).
+ * Junta o Nosso Time (comandos e chamados internos) com o Time em Campo (chamados e inspeções das unidades).
  * Ranking: Modo Prefeitura = secretarias; Modo Secretaria = unidades/escolas e setores (sem ranking de servidores).
  * #sala abre na janela; #telao abre em tela cheia. Esc ou "Sair" fecham.
  */
@@ -28,10 +28,10 @@ type Ch = {
 }
 type Vis = { org: string; unit_id: number; status: string; inspected_on: string; rooms?: { situacao?: string }[]; summary?: { pontos?: number } }
 type Ev = { em: number; cor: string; t: string; s: string; lin: Lin }
-/** Uma linha do painel de detalhe: toque abre o item (ir), o Time Operação (fora) ou a conversa (quem). */
+/** Uma linha do painel de detalhe: toque abre o item (ir), o Time em Campo (fora) ou a conversa (quem). */
 type Lin = { t: string; s?: string; cor?: string; ir?: string; fora?: string; fotos?: string[]; quem?: string }
 type Det = { titulo: string; sub?: string; linhas: Lin[]; vazio?: string; atalhos?: { t: string; ir: string }[] }
-const OP = 'https://timeoperacao.site/'
+const OP = 'https://timeemcampo.site/'
 
 const FUSO = 3 * 3600e3 // Maceió: UTC−3, sem horário de verão
 const diaDe = (ms: number) => new Date(ms - FUSO).toISOString().slice(0, 10)
@@ -178,7 +178,7 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true, t
     const fins = secs.filter((s) => s.org !== ORG).map((s) => escutarItensDe(s.org, (l) => setOutros((d) => ({ ...d, [s.org]: l ?? [] }))))
     return () => fins.forEach((f) => f())
   }, [secs.map((s) => s.org).join()])
-  // Time Operação: chamados, inspeções e unidades de cada órgão (só leitura; sem permissão, fica vazio)
+  // Time em Campo: chamados, inspeções e unidades de cada órgão (só leitura; sem permissão, fica vazio)
   useEffect(() => {
     const fins = orgs.flatMap((org) => [
       onValue(ref(db, `orgaos/${org}/chamados`), (x) => setChs((d) => ({ ...d, [org]: Object.entries((x.val() ?? {}) as Record<string, Omit<Ch, 'id' | 'org'>>).map(([id, c]) => ({ ...c, id, org })) })), () => undefined),
@@ -494,11 +494,11 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true, t
             arcos={[{ v: d.pct / 100, c: ['#1F4FD1', '#4FB3F2'] }, { v: d.taxaCh, c: ['#18a36a', '#4fe3a1'] }, { v: d.taxaInsp, c: ['#b5841f', '#f3d27a'] }]}
             centro={<><b>{d.pct}<sup>%</sup></b><span>no prazo</span>{d.atrasados ? <i className="mal">{d.atrasados} atrasado{d.atrasados > 1 ? 's' : ''}</i> : <i>nenhum atrasado</i>}</>}
           />
-          <div className="ck-leg"><span className="ck-clic" {...toque(detAbertos)}><em style={{ background: '#4FB3F2' }} />No prazo</span><span className="ck-clic" {...toque(() => ({ titulo: 'Chamados resolvidos', sub: `${Math.round(d.taxaCh * 100)}% dos chamados das unidades`, linhas: d.chResLin, vazio: 'Nenhum chamado resolvido ainda.', atalhos: [{ t: 'Abrir Chamados no Time Operação', ir: OP + '#chamados' }] }))}><em style={{ background: '#4fe3a1' }} />Chamados resolvidos {Math.round(d.taxaCh * 100)}%</span><span className="ck-clic" {...toque(() => ({ titulo: 'Unidades inspecionadas no mês', sub: `${d.inspMes} de ${d.totalUnid}`, linhas: d.unidLin, vazio: 'Nenhuma unidade cadastrada.', atalhos: [{ t: 'Abrir o Time Operação', ir: OP + '#painel' }] }))}><em style={{ background: '#D9A637' }} />Unidades inspecionadas {d.inspMes}/{d.totalUnid}</span></div>
+          <div className="ck-leg"><span className="ck-clic" {...toque(detAbertos)}><em style={{ background: '#4FB3F2' }} />No prazo</span><span className="ck-clic" {...toque(() => ({ titulo: 'Chamados resolvidos', sub: `${Math.round(d.taxaCh * 100)}% dos chamados das unidades`, linhas: d.chResLin, vazio: 'Nenhum chamado resolvido ainda.', atalhos: [{ t: 'Abrir Chamados no Time em Campo', ir: OP + '#chamados' }] }))}><em style={{ background: '#4fe3a1' }} />Chamados resolvidos {Math.round(d.taxaCh * 100)}%</span><span className="ck-clic" {...toque(() => ({ titulo: 'Unidades inspecionadas no mês', sub: `${d.inspMes} de ${d.totalUnid}`, linhas: d.unidLin, vazio: 'Nenhuma unidade cadastrada.', atalhos: [{ t: 'Abrir o Time em Campo', ir: OP + '#painel' }] }))}><em style={{ background: '#D9A637' }} />Unidades inspecionadas {d.inspMes}/{d.totalUnid}</span></div>
         </Espaco>
 
         <div className="ck-kpis">
-          <Espaco slot="kpi1" className="ck-vidro ck-kpi ck-clic" extra={toque(() => ({ titulo: 'Inspeções de hoje', sub: `${d.inspHoje} concluída${d.inspHoje === 1 ? '' : 's'}`, linhas: d.inspHojeLin, vazio: 'Nenhuma inspeção concluída hoje ainda.', atalhos: [{ t: 'Abrir o Time Operação', ir: OP + '#painel' }] }))}><small>Inspeções hoje</small><b>{fmt(d.inspHoje)}</b><div className="ck-sp"><Linha vals={d.inspSerie} cor="#4FB3F2" /></div></Espaco>
+          <Espaco slot="kpi1" className="ck-vidro ck-kpi ck-clic" extra={toque(() => ({ titulo: 'Inspeções de hoje', sub: `${d.inspHoje} concluída${d.inspHoje === 1 ? '' : 's'}`, linhas: d.inspHojeLin, vazio: 'Nenhuma inspeção concluída hoje ainda.', atalhos: [{ t: 'Abrir o Time em Campo', ir: OP + '#painel' }] }))}><small>Inspeções hoje</small><b>{fmt(d.inspHoje)}</b><div className="ck-sp"><Linha vals={d.inspSerie} cor="#4FB3F2" /></div></Espaco>
           <Espaco slot="kpi2" className="ck-vidro ck-kpi ck-clic" extra={toque(() => ({ titulo: 'Entregas no mês', sub: `${d.entregasMes} comandos e tarefas resolvidos`, linhas: d.entregasMesLin, vazio: 'Nenhuma entrega este mês ainda.', atalhos: caixaSe('fechados', 'Ver fechados em Demandas') }))}><small>Entregas no mês</small><b className="verde">{fmt(d.entregasMes)}</b><div className="ck-sp"><Linha vals={d.entregasSerie} cor="#4fe3a1" /></div></Espaco>
           <Espaco slot="kpi3" className="ck-vidro ck-kpi ck-clic" extra={toque(() => ({ titulo: 'Tempo de resolução (30 dias)', sub: `média ${duracao(d.media)} · os mais demorados primeiro`, linhas: d.tempoLin, vazio: 'Nada resolvido nos últimos 30 dias.' }))}><small>Tempo médio de resolução</small><b className="ouro">{duracao(d.media)}</b><div className="ck-sp"><Linha vals={d.mediaDias} cor="#D9A637" /></div></Espaco>
         </div>
@@ -587,7 +587,7 @@ function Detalhe({ det, fechar }: { det: Det; fechar: () => void }) {
             return (
               <div className="ck-det-r" key={k}>
                 {l.ir ? <a className="ck-det-a" href={l.ir}>{corpo}<i aria-hidden="true">›</i></a>
-                  : l.fora ? <a className="ck-det-a" href={l.fora} {...fora(l.fora)} title="Abrir no Time Operação">{corpo}<i aria-hidden="true">↗</i></a>
+                  : l.fora ? <a className="ck-det-a" href={l.fora} {...fora(l.fora)} title="Abrir no Time em Campo">{corpo}<i aria-hidden="true">↗</i></a>
                   : <div className="ck-det-a">{corpo}</div>}
                 {l.quem && <a className="ck-det-chat" href={'#chat/' + l.quem} title="Conversar com o responsável" aria-label="Conversar com o responsável">💬</a>}
               </div>
@@ -758,7 +758,7 @@ export function SalaNova({ modelo, d: d0, agora, hora, data, quem, marca, nomeOr
   )
   const escolas = (
     <section className="sx-c sx-esc" {...toque(detUrg)}>
-      <h3>Escolas · Time Operação</h3>
+      <h3>Escolas · Time em Campo</h3>
       <div className="sx-esc-n"><span><b className={d.urgentes ? 'verm' : 'verde'}>{d.urgentes}</b>urgentes</span><span><b>{d.inspMes}/{d.totalUnid || '—'}</b>inspecionadas no mês</span></div>
       <div className="sx-barra"><i style={{ width: Math.round(d.taxaInsp * 100) + '%' }} /></div>
     </section>

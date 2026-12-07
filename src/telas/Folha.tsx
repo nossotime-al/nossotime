@@ -9,7 +9,7 @@ import { semPct, andamento, atrasado, falta, fechado, nomeFormato, percentual, q
  * Em celular sobe de baixo; no computador abre ao lado.
  */
 
-export type LinhaF = { t: string; s?: string; cor?: string; item?: Item; reuniao?: Reuniao; ir?: string; /** link de fora (Time Operação) */ fora?: string }
+export type LinhaF = { t: string; s?: string; cor?: string; item?: Item; reuniao?: Reuniao; ir?: string; /** link de fora (Time em Campo) */ fora?: string }
 export type Folha =
   | { tipo: 'item'; item: Item }
   | { tipo: 'reuniao'; r: Reuniao }

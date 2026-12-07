@@ -1,6 +1,6 @@
 name: Liberar Storage para os sites
 # B2-01: roda uma vez (na finalização), à mão. Grava firebase/storage-cors.json no bucket do Firebase,
-# para o Time ADM baixar as fotos e PDFs das inspeções. Precisa do segredo FIREBASE_CONTA.
+# para o Time ADM baixar as fotos e PDFs das inspeções, e libera os domínios no login (Firebase Auth). Precisa do segredo FIREBASE_CONTA.
 on:
   workflow_dispatch:
 permissions:

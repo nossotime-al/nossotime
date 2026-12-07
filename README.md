@@ -14,11 +14,11 @@ Fase 2 do ecossistema Nosso Time (Manual v17.2 TRAVADA): gestão estratégica, d
 - **3 modelos de layout**, escolhidos em Configurações (Modelo 1 é o padrão).
 
 ## Firebase
-Usa o mesmo projeto do Time Operação (`timeoperacao-eb6d2`). Os dados do Nosso Time ficam em
-`instituicoes/{instituição}/orgaos/{órgão}/…`; o Time Operação continua em `orgaos/…`.
+Usa o mesmo projeto do Time em Campo (`timeoperacao-eb6d2`). Os dados do Nosso Time ficam em
+`instituicoes/{instituição}/orgaos/{órgão}/…`; o Time em Campo continua em `orgaos/…`.
 
 O Firebase aceita **um** arquivo de regras por projeto. Por isso `firebase/database.rules.json` é gerado juntando
-as regras do Time Operação (`firebase/timeoperacao.rules.json`) com as do Nosso Time (`scripts/regras.mjs`):
+as regras do Time em Campo (`firebase/timeoperacao.rules.json`) com as do Nosso Time (`scripts/regras.mjs`):
 
 ```
 npm run regras

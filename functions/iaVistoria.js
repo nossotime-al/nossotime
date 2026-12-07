@@ -1,5 +1,5 @@
 /*
- * B3-02 (dono 07/12): nota da IA em cada ambiente da vistoria nova do Time Operação.
+ * B3-02 (dono 07/12): nota da IA em cada ambiente da vistoria nova do Time em Campo.
  * Só roda quando o vistoriador aperta "Gerar relatório" (rascunho nunca gasta). A nota da IA é a que vale.
  * O texto vem do banco (falas e nomes dos ambientes); o app só manda as fotos (pequenas) e os áudios sem texto.
  * Cópia de cada avaliação: instituicoes_extensoes/{inst}/ia_vistorias/{org}/{id}.

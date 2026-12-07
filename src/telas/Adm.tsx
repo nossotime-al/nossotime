@@ -74,7 +74,7 @@ export function Adm({ eu }: { eu: Membro }) {
             <small className="dica">A pessoa não escolhe nem cria setor no cadastro (B2-23). Falta o setor? Crie em Setores, abaixo.</small></label>
           <label className="interruptor"><input type="checkbox" checked={semSetor} onChange={(e) => { setSemSetor(e.target.checked); if (e.target.checked) setSetorConv('') }} /><span><b>Entrar sem setor</b> (você coloca o setor depois, em Pessoas)</span></label>
         </>}
-        <p className="rot">Terá acesso ao Time Operação? (marque o que a pessoa vai usar, pode ser mais de um)</p>
+        <p className="rot">Terá acesso ao Time em Campo? (marque o que a pessoa vai usar, pode ser mais de um)</p>
         <div className="filtros modulos-op">{MODULOS_OP.map((x) => <button key={x.m} type="button" aria-pressed={Boolean(op[x.m])} className={'pilula' + (op[x.m] ? ' on' : '')} onClick={() => setOp({ ...op, [x.m]: !op[x.m] })}>{op[x.m] ? '☑️' : '⬜'} {x.ic} {x.t}</button>)}</div>
         <label className="campo">Validade<select value={horas} onChange={(e) => setHoras(Number(e.target.value) as 48 | 72)}><option value={48}>48 horas</option><option value={72}>72 horas</option></select></label>
         <button className="primario" disabled={ocupado} onClick={() => void executar(async () => { setLink(await criarConvite(tipo, horas, nome.trim(), tipo === 'setor' ? setorConv : '', op, semSetor)); setNome(''); setSemSetor(false); setSetorConv(''); await carregar() })}>Gerar link de convite</button>
@@ -94,7 +94,7 @@ export function Adm({ eu }: { eu: Membro }) {
         <h2>Convites em aberto ({abertos.length})</h2>
         {!abertos.length && <p className="dica">Nenhum convite esperando uso.</p>}
         {abertos.map((c) => (
-          <div className="pessoa-linha" key={c.hash}><span><strong>{c.nome_sugerido || 'Convite'}</strong><small>{nomeTipo(c.tipo)}{c.op_modulos ? ' · + Time Operação (' + nomeModulosOp(c.op_modulos) + ')' : c.op ? ' · + Time Operação (' + (ACESSOS_OP.find((a) => a.v === c.op)?.t ?? '') + ')' : ''} · vence {quando(c.expira_em)}</small></span>
+          <div className="pessoa-linha" key={c.hash}><span><strong>{c.nome_sugerido || 'Convite'}</strong><small>{nomeTipo(c.tipo)}{c.op_modulos ? ' · + Time em Campo (' + nomeModulosOp(c.op_modulos) + ')' : c.op ? ' · + Time em Campo (' + (ACESSOS_OP.find((a) => a.v === c.op)?.t ?? '') + ')' : ''} · vence {quando(c.expira_em)}</small></span>
             <button className="mini perigo" disabled={ocupado} onClick={() => void executar(async () => { await revogarConvite(c.hash); await carregar(); setAviso('Convite revogado.') })}>Revogar</button></div>
         ))}
         {convites.length > abertos.length && <details><summary>Usados, vencidos ou revogados ({convites.length - abertos.length})</summary>
