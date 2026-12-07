@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { notaMensal, cargaMedia, faixa, ranquear, type Dados } from '../lib/indice'
 import type { Item, Membro } from '../lib/modelo'
 import { atrasado, fechado } from '../lib/modelo'
@@ -34,15 +35,26 @@ export function RankingDiretorias({ itens, membros }: { itens: Item[]; membros: 
   const linhas = lista.map((x) => ({ ...x, nota: notaMensal(x.d, media), resolvidosNoPrazo: x.d.noPrazo, pendentesVencidos: x.d.pendentesVencidos }))
     .filter((x): x is typeof x & { nota: number } => x.nota != null)
   const ordenadas = ranquear(linhas)
-  if (!ordenadas.length) return null
+  // B3-05 (dono 07/12): é um cartão como os outros (arrasta, muda tamanho e cor); nunca some, e a lista tem limite
+  const [aberto, setAberto] = useState(false)
+  const LIMITE = 5, LIMITE_ABERTO = 10
+  const vistas = ordenadas.slice(0, aberto ? LIMITE_ABERTO : LIMITE)
   return (
-    <section className="bloco">
-      <h2>Diretorias: ranking do mês</h2>
-      <ol>
-        {ordenadas.map((x) => (
-          <li key={x.d.id}><b>{x.nome}</b> · {ROTULO[faixa(x.nota)]} · nota {x.nota.toFixed(0)} · no prazo {x.d.noPrazo} de {x.d.total}</li>
-        ))}
-      </ol>
+    <section className="bloco rk-dir">
+      <h2>Ranking das diretorias</h2>
+      {!ordenadas.length ? <p className="dica">O ranking aparece quando as diretorias tiverem comandos ou tarefas com responsável neste mês.</p> : <>
+        <ol className="rk-lista">
+          {vistas.map((x, n) => (
+            <li key={x.d.id} className={'rk-l rk-' + faixa(x.nota)}>
+              <span className="rk-pos">{n + 1}º</span>
+              <span className="rk-nome"><b>{x.nome}</b><small>no prazo {x.d.noPrazo} de {x.d.total}{x.d.pendentesVencidos ? ` · ${x.d.pendentesVencidos} atrasado${x.d.pendentesVencidos > 1 ? 's' : ''}` : ''}</small></span>
+              <span className="rk-faixa">{ROTULO[faixa(x.nota)]}<small>nota {x.nota.toFixed(0)}</small></span>
+            </li>
+          ))}
+        </ol>
+        {ordenadas.length > LIMITE && <div className="mesa-pe"><button type="button" className="quieto" onClick={() => setAberto(!aberto)}>{aberto ? 'Mostrar menos' : `Ver mais (${Math.min(ordenadas.length, LIMITE_ABERTO) - LIMITE})`}</button></div>}
+        {aberto && ordenadas.length > LIMITE_ABERTO && <p className="dica">E mais {ordenadas.length - LIMITE_ABERTO} diretorias. Veja todas no Ranking do mês.</p>}
+      </>}
     </section>
   )
 }
