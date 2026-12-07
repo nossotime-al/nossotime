@@ -12,6 +12,13 @@ service firebase.storage {
     }
     // fotos e PDFs do Time Operação: só quem entrou no app abre um arquivo pelo endereço; até 15 MB; só imagem ou PDF.
     // Ninguém (fora o dono) lista a pasta para descobrir arquivos de outros nem apaga evidência.
+    // B3-04: formulários das equipes aceitam também o áudio (até 15 MB), além de foto
+    match /orgaos/{orgao}/formularios/{form}/{id}/{arquivo} {
+      allow get: if request.auth != null;
+      allow create: if request.auth != null && request.resource.size < 15 * 1024 * 1024
+        && (request.resource.contentType.matches('image/.*') || request.resource.contentType.matches('audio/.*'));
+      allow delete: if dono();
+    }
     match /orgaos/{orgao}/{allPaths=**} {
       allow get: if request.auth != null;
       allow list: if dono();

@@ -125,9 +125,9 @@ async function liberarTimeOperacao(uid: string, nome: string, email: string, has
   try {
     const cv = await get(ref(db, `orgaos/${ORG}/convites/${hash}`))
     if (!cv.exists()) return
-    const x = cv.val() as { role: string; escopo_tela: string; modulos?: ModulosOp }
+    const x = cv.val() as { role: string; escopo_tela: string; modulos?: ModulosOp; formularios?: Record<string, boolean> }
     await update(ref(db), {
-      [`orgaos/${ORG}/usuarios/${uid}`]: { nome, email, role: x.role, escopo_tela: x.escopo_tela, ...(x.modulos ? { modulos: x.modulos } : {}), unidade_id: null, ativo: true, criado_em: serverTimestamp(), convite: hash },
+      [`orgaos/${ORG}/usuarios/${uid}`]: { nome, email, role: x.role, escopo_tela: x.escopo_tela, ...(x.modulos ? { modulos: x.modulos } : {}), ...(x.formularios ? { formularios: x.formularios } : {}), unidade_id: null, ativo: true, criado_em: serverTimestamp(), convite: hash },
       [`usuarios_orgao/${uid}`]: ORG,
       [`orgaos/${ORG}/convites/${hash}/usado`]: true,
       [`orgaos/${ORG}/convites/${hash}/usado_por`]: uid,
