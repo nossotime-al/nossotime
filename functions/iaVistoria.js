@@ -19,7 +19,7 @@ async function podeVistoria(u, org, v) {
   return (await db.ref(`timeadm_admins/${u.uid}/ativo`).get()).val() === true
 }
 
-async function notasVistoria({ u, org, id, midias, comLimite, modelo }) {
+async function notasVistoria({ u, org, id, midias, comLimite }) {
   const db = admin.database()
   const v = (await db.ref(`orgaos/${org}/inspecoes/${id}`).get()).val()
   if (!v) throw Object.assign(new Error('Vistoria não encontrada. Salve e tente de novo.'), { codigo: 404 })
@@ -68,7 +68,7 @@ async function notasVistoria({ u, org, id, midias, comLimite, modelo }) {
     }
   }
 
-  const texto = await comLimite(inst, partes, 8000 + falasAudio.size * 600, true)
+  const { texto, modelo } = await comLimite(inst, partes, 8000 + falasAudio.size * 600, true, { org, parte: 'vistoria' })
   let j
   try { j = JSON.parse(texto.replace(/^```(json)?|```$/g, '').trim()) } catch { throw Object.assign(new Error('A IA respondeu fora do formato. Tente de novo.'), { codigo: 502 }) }
   const porId = new Map((j.ambientes || []).map((a) => [a.id, a]))
@@ -97,7 +97,7 @@ async function transcrever({ u, org, audio, comLimite }) {
   }
   const cfg = (await db.ref(`orgaos/${org}/config/instituicao`).get()).val()
   const inst = typeof cfg === 'string' && /^[\w-]{1,128}$/.test(cfg) ? cfg : org
-  const texto = await comLimite(inst, [
+  const { texto } = await comLimite(inst, [
     { text: 'Transcreva em português do Brasil, palavra por palavra, o que a pessoa fala neste áudio de uma vistoria de prédio público. Responda só com o texto falado, sem comentários. Se não houver fala, não escreva nada.' },
     { inline_data: { mime_type: audio.mime, data: audio.b64 } },
   ], 1500)
