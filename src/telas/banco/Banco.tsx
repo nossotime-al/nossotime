@@ -100,9 +100,9 @@ function corDaLogo(url: string): Promise<string | null> {
     img.onerror = () => ok(null); img.src = url
   })
 }
-export function useTemaBanco(liga = true) {
-  const cfg0 = useMeuPainel()
-  const cfg = liga ? cfg0 : { ...cfg0, tema: undefined }
+/** Cores do app (dono 07/12): vale para todos, no computador e no celular, em todas as telas. */
+export function useTemaBanco() {
+  const cfg = useMeuPainel()
   const [logo, setLogo] = useState<string | null>(null)
   const [cor, setCor] = useState<string | null>(null)
   useEffect(() => (cfg.tema === 'cliente' ? onValue(ref(db, `orgaos/${ORG}/config/logo_url`), (s) => setLogo((s.val() as string) ?? null), () => setLogo(null)) : undefined), [cfg.tema])

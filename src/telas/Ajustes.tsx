@@ -1,3 +1,5 @@
+import { TEMAS, usarTema } from '../lib/banco'
+import { useMeuPainel } from '../lib/meuPainel'
 import { useEffect, useState, type ReactNode } from 'react'
 import { GuiaIphone, precisaGuiaIphone } from './GuiaIphone'
 import { marcaGuardada } from '../lib/marcaApp'
@@ -36,9 +38,10 @@ export function aplicarModelo(id = modeloAtual()) {
  * Configurações sem poluição (regra geral do dono, 30/11): a tela mostra só uma lista de botões,
  * um por assunto. Cada botão abre a sua própria tela, com "‹ Configurações" para voltar.
  */
-type Parte = 'tela' | 'celular' | 'avisos' | 'alertas' | 'instalar' | 'duas' | 'senha' | 'nome'
+type Parte = 'tela' | 'cores' | 'celular' | 'avisos' | 'alertas' | 'instalar' | 'duas' | 'senha' | 'nome'
 
 const ICONES_CFG: Record<Parte, string> = {
+  cores: '<path d="M12 3a9 9 0 1 0 0 18c1 0 1.5-.8 1.5-1.6 0-1.2-1-1.4-1-2.4s.8-1.5 1.8-1.5H17a4 4 0 0 0 4-4c0-4.7-4-8.5-9-8.5Z" /><circle cx="7.5" cy="11" r="1.2" /><circle cx="11" cy="7.5" r="1.2" /><circle cx="16" cy="9" r="1.2" />',
   celular: '<rect x="7" y="2.5" width="10" height="19" rx="2" /><path d="M11 18.5h2" />',
   tela: '<circle cx="12" cy="12" r="9" /><circle cx="8" cy="10" r="1.2" /><circle cx="12" cy="7.5" r="1.2" /><circle cx="16" cy="10" r="1.2" /><path d="M12 21a2 2 0 0 1 0-4h2a2 2 0 0 0 0-4" />',
   avisos: '<path d="M9 3h6l-1 6 3 3H7l3-3-1-6Z" /><path d="M12 12v9" />',
@@ -61,6 +64,7 @@ export function Ajustes({ eu, abrir }: { eu: Membro; abrir?: Parte }) {
   const [som, setSom] = useState(prefs.som)
   const [, forca] = useState(0)
   const [guiaIos, setGuiaIos] = useState(false)
+  const cfgP = useMeuPainel()
   const { ocupado, executar, setAviso, Mensagens } = useAcao()
   useEffect(() => { window.scrollTo({ top: 0 }) }, [parte])
 
@@ -71,6 +75,7 @@ export function Ajustes({ eu, abrir }: { eu: Membro; abrir?: Parte }) {
 
   const itens: [Parte, string, string, string][] = [
     ['tela', '', 'Estilo da tela', nomeModelo],
+    ['cores', '', 'Cores do app', TEMAS.find((t) => t.id === (cfgP.tema ?? 'marinho'))?.titulo ?? ''],
     ['celular', '', 'Tela do celular', TELAS_CELULAR.find((t) => t.id === telaCel)?.nome.replace(' (padrão)', '') ?? ''],
     ['avisos', '', 'Avisos fixados', nomeAviso],
     ['alertas', '', 'Notificações', estadoAlertas],
@@ -126,6 +131,14 @@ export function Ajustes({ eu, abrir }: { eu: Membro; abrir?: Parte }) {
           ))}
         </div>
       </section>
+    </>
+  )
+  else if (parte === 'cores') corpo = (
+    <>
+      <p className="dica">As cores valem no computador e no celular, em todas as telas. O layout não muda. Você pode trocar quando quiser.</p>
+      <div className="gb-grade cfg-cores">{TEMAS.map((t) => (
+        <button key={t.id} type="button" className={'gb-cor' + ((cfgP.tema ?? 'marinho') === t.id ? ' on' : '')} aria-pressed={(cfgP.tema ?? 'marinho') === t.id} onClick={() => usarTema(t.id)}>
+          <i style={t.fundo ? { background: t.fundo, color: t.texto } : { background: t.id === 'auto' ? 'linear-gradient(90deg,#f3f6fa 50%,#05070d 50%)' : 'conic-gradient(#c0392b,#f1c40f,#27ae60,#2980b9,#c0392b)' }}><u style={{ background: t.acento || '#888' }} /><u style={{ background: t.ouro || '#ccc', width: '55%' }} /></i><b>{t.titulo}</b></button>))}</div>
     </>
   )
   else if (parte === 'celular') corpo = (
