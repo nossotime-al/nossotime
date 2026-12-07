@@ -43,20 +43,92 @@ async function gemini(prompt, maxSaida = 1200, json = false) {
   return { texto, entrada: u.promptTokenCount || 0, saida: (u.candidatesTokenCount || 0) + (u.thoughtsTokenCount || 0) }
 }
 
-/** Confere o limite do mês do cliente, chama a IA e soma o gasto. */
-async function comLimite(inst, prompt, maxSaida, json = false) {
+/*
+ * Painel "IA dos apps" (dono 07/12, Modelo A no Time ADM): cada cliente escolhe, parte por parte, Gemini ou Claude.
+ * Escolha em orgaos/{org}/config/ia_modelo/{parte} = 'gemini' | 'claude' (sem valor = Gemini). Partes: vistoria, analise,
+ * reuniao, auditoria. O áudio vira texto sempre pelo Gemini (o Claude não ouve áudio). O limite do cliente soma as duas IAs.
+ * Gasto por órgão e por IA em consumo_ia/meses/{AAAA-MM}/orgs/{org} e .../por_ia/{gemini|claude}.
+ */
+const CLAUDE_MODELO = process.env.CLAUDE_MODELO || 'claude-opus-5-5'
+const CLAUDE_ENTRADA = Number(process.env.CLAUDE_PRECO_ENTRADA || 4) // dólar por 1 milhão de tokens (Claude Opus 5.5)
+const CLAUDE_SAIDA = Number(process.env.CLAUDE_PRECO_SAIDA || 20)
+const PARTES_IA = ['vistoria', 'analise', 'reuniao', 'auditoria']
+
+async function iaEscolhida(org, parte) {
+  if (!idOk(org) || !PARTES_IA.includes(parte)) return 'gemini'
+  const v = (await admin.database().ref(`orgaos/${org}/config/ia_modelo/${parte}`).get().catch(() => null))?.val()
+  return v === 'claude' && process.env.ANTHROPIC_CHAVE ? 'claude' : 'gemini'
+}
+
+/** Chama o Claude com o mesmo pedido (texto, fotos). Áudios já chegam transcritos. Devolve { texto, entrada, saida }. */
+async function claude(prompt, maxSaida) {
+  const Anthropic = require('@anthropic-ai/sdk').default
+  const cli = new Anthropic({ apiKey: process.env.ANTHROPIC_CHAVE })
+  const conteudo = (Array.isArray(prompt) ? prompt : [{ text: prompt }]).map((p) => (p.inline_data
+    ? { type: 'image', source: { type: 'base64', media_type: p.inline_data.mime_type, data: p.inline_data.data } }
+    : { type: 'text', text: String(p.text || '') || '.' }))
+  const pedido = { model: CLAUDE_MODELO, max_tokens: Math.max(8000, maxSaida * 3), messages: [{ role: 'user', content: conteudo }] }
+  let r
+  try {
+    r = await cli.beta.messages.stream({ ...pedido, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' }).finalMessage()
+  } catch (e) {
+    if (!(e instanceof Anthropic.BadRequestError)) throw Object.assign(new Error(`Claude respondeu ${e.status || ''}: ${e.message}`.trim()), { codigo: 502 })
+    r = await cli.messages.stream(pedido).finalMessage()
+  }
+  if (r.stop_reason === 'refusal') throw Object.assign(new Error('A IA (Claude) não quis responder este pedido.'), { codigo: 502 })
+  const texto = r.content.filter((b) => b.type === 'text').map((b) => b.text).join('').trim()
+  return { texto, entrada: r.usage?.input_tokens || 0, saida: r.usage?.output_tokens || 0 }
+}
+
+/** Confere o limite do mês do cliente, chama a IA escolhida para aquela parte e soma o gasto. Devolve { texto, modelo }. */
+async function comLimite(inst, prompt, maxSaida, json = false, onde = {}) {
   const base = admin.database().ref(`instituicoes_extensoes/${inst}/consumo_ia`)
   const [lim, mes] = await Promise.all([base.child('limite_reais').get(), base.child('meses').child(mesDe(Date.now())).get()])
   const limite = typeof lim.val() === 'number' ? lim.val() : LIMITE_PADRAO
   const gasto = mes.val()?.reais || 0
   if (gasto >= limite) throw Object.assign(new Error(`O limite de gasto com IA deste mês (R$ ${limite.toFixed(2)}) já foi alcançado. Volta no mês que vem ou com um limite maior no Time ADM.`), { codigo: 429 })
-  const g = await gemini(prompt, maxSaida, json)
-  const reais = ((g.entrada * PRECO_ENTRADA + g.saida * PRECO_SAIDA) / 1e6) * DOLAR
-  await base.child('meses').child(mesDe(Date.now())).transaction((v) => ({
-    reais: Math.round(((v?.reais || 0) + reais) * 1e4) / 1e4, chamadas: (v?.chamadas || 0) + 1,
-    entrada: (v?.entrada || 0) + g.entrada, saida: (v?.saida || 0) + g.saida,
-  }))
-  return g.texto
+  const qual = await iaEscolhida(onde.org, onde.parte)
+  const gastos = [] // [ia, reais, entrada, saida]
+  let g, modelo
+  if (qual === 'claude') {
+    let partes = Array.isArray(prompt) ? prompt : [{ text: prompt }]
+    // o Claude não ouve áudio: cada áudio vira texto pelo Gemini antes
+    const novas = []
+    for (const p of partes) {
+      if (p.inline_data && String(p.inline_data.mime_type).startsWith('audio/')) {
+        const t = await gemini([{ text: 'Transcreva em português do Brasil, palavra por palavra, o que a pessoa fala neste áudio. Responda só com o texto falado. Se não houver fala, não escreva nada.' }, p], 1500)
+        gastos.push(['gemini', ((t.entrada * PRECO_ENTRADA + t.saida * PRECO_SAIDA) / 1e6) * DOLAR, t.entrada, t.saida])
+        novas.push({ text: `(transcrição deste áudio: "${t.texto || ''}")` })
+      } else novas.push(p)
+    }
+    partes = novas
+    g = await claude(partes, maxSaida)
+    if (json && g.texto.includes('{')) g.texto = g.texto.slice(g.texto.indexOf('{'), g.texto.lastIndexOf('}') + 1)
+    gastos.push(['claude', ((g.entrada * CLAUDE_ENTRADA + g.saida * CLAUDE_SAIDA) / 1e6) * DOLAR, g.entrada, g.saida])
+    modelo = CLAUDE_MODELO
+  } else {
+    g = await gemini(prompt, maxSaida, json)
+    gastos.push(['gemini', ((g.entrada * PRECO_ENTRADA + g.saida * PRECO_SAIDA) / 1e6) * DOLAR, g.entrada, g.saida])
+    modelo = MODELO
+  }
+  const reais = gastos.reduce((n, x) => n + x[1], 0)
+  const r4 = (v) => Math.round(v * 1e4) / 1e4
+  await base.child('meses').child(mesDe(Date.now())).transaction((v) => {
+    const n = { ...(v || {}),
+      reais: r4((v?.reais || 0) + reais), chamadas: (v?.chamadas || 0) + 1,
+      entrada: (v?.entrada || 0) + gastos.reduce((a, x) => a + x[2], 0), saida: (v?.saida || 0) + gastos.reduce((a, x) => a + x[3], 0) }
+    const por = { ...(v?.por_ia || {}) }
+    for (const [ia, rs] of gastos) por[ia] = { reais: r4((por[ia]?.reais || 0) + rs), chamadas: (por[ia]?.chamadas || 0) + 1 }
+    n.por_ia = por
+    if (idOk(onde.org)) {
+      const orgs = { ...(v?.orgs || {}) }
+      const o = orgs[onde.org] || {}
+      orgs[onde.org] = { ...o, reais: r4((o.reais || 0) + reais), chamadas: (o.chamadas || 0) + 1, [qual]: r4((o[qual] || 0) + reais) }
+      n.orgs = orgs
+    }
+    return n
+  })
+  return { texto: g.texto, modelo }
 }
 
 const pct = (v) => (typeof v === 'number' ? `${v}%` : '-')
@@ -84,8 +156,8 @@ async function auditoria(inst, org, itemId, uid) {
     'Registros em ordem (data | quem | tipo | % | texto | anexos):',
     ...regs.slice(-60).map((r) => `- ${dataBr(r.em)} | ${r.nome} | ${r.tipo === 'parte_pct' ? 'parte informada' : r.tipo === 'fechamento' ? 'fechamento' : 'progresso do projeto'} | ${pct(r.pct)} | ${String(r.texto || '-').slice(0, 400)} | ${(r.anexos || []).length} anexo(s)`),
   ].filter(Boolean).join('\n')
-  const texto = await comLimite(inst, prompt, 1500)
-  await B.child('diligencias').child(itemId).child('ia').set({ texto, em: Date.now(), modelo: MODELO, por: uid })
+  const { texto, modelo } = await comLimite(inst, prompt, 1500, false, { org, parte: 'auditoria' })
+  await B.child('diligencias').child(itemId).child('ia').set({ texto, em: Date.now(), modelo, por: uid })
   return texto
 }
 
@@ -171,10 +243,10 @@ async function analiseDados(u, inst, org, quadro) {
     'Use até 8 números principais em "numeros" (eles servem para a próxima comparação). Prioridades em ordem, da mais urgente para a menos.',
     'DADOS:', JSON.stringify(dados).slice(0, 60000),
   ].join('\n')
-  const bruto = await comLimite(inst, prompt, 3000, true)
+  const { texto: bruto, modelo } = await comLimite(inst, prompt, 3000, true, { org, parte: 'analise' })
   let a
   try { a = JSON.parse(bruto.replace(/^```(json)?|```$/g, '').trim()) } catch { throw Object.assign(new Error('A IA respondeu fora do formato. Tente de novo.'), { codigo: 502 }) }
-  const reg = { ...a, em: Date.now(), por: u.uid, modelo: MODELO, quadro, escopo, anterior_em: anterior?.em || null }
+  const reg = { ...a, em: Date.now(), por: u.uid, modelo, quadro, escopo, anterior_em: anterior?.em || null }
   const ref = hist.push()
   await ref.set(reg)
   await db.ref(`instituicoes_extensoes/${inst}/analises_vistas/${u.uid}/${escopo}_${quadro}`).set(reg.em)
@@ -197,10 +269,10 @@ async function reuniaoTecnicos(u, inst, org, quadro, id) {
     'Responda SÓ com um JSON: {"quadro_atual":"3 frases com os dados atualizados","manter":["o que está dando certo"],"corrigir":["o que está dando errado"],' +
       '"acoes":[{"tecnico":"função do técnico","acao":"","prazo":"dd/mm/aaaa"}],"cobrar_proxima":["o que o chefe cobra na próxima reunião"],"nao_esperar":["o que não pode ficar para depois"]}',
   ].join('\n')
-  const bruto = await comLimite(inst, prompt, 2500, true)
+  const { texto: bruto, modelo } = await comLimite(inst, prompt, 2500, true, { org, parte: 'reuniao' })
   let r
   try { r = JSON.parse(bruto.replace(/^```(json)?|```$/g, '').trim()) } catch { throw Object.assign(new Error('A IA respondeu fora do formato. Tente de novo.'), { codigo: 502 }) }
-  const reg = { ...r, em: Date.now(), por: u.uid }
+  const reg = { ...r, em: Date.now(), por: u.uid, modelo }
   await ref.child('reuniao').set(reg)
   return reg
 }
@@ -236,7 +308,7 @@ functions.http('ia', async (req, res) => {
     }
     if (tipo === 'vistoria' && idOk(org) && idOk(id)) {
       const { notasVistoria } = require('./iaVistoria')
-      return res.json(await notasVistoria({ u, org, id, midias, comLimite, modelo: MODELO }))
+      return res.json(await notasVistoria({ u, org, id, midias, comLimite }))
     }
     if ((tipo === 'analise' || tipo === 'reuniao') && idOk(inst) && idOk(org) && Object.prototype.hasOwnProperty.call(QUADROS, quadro)) {
       if (!(await podeDados(u, inst, org))) return res.status(403).json({ erro: 'Só os chefes pedem a análise dos dados públicos.' })
