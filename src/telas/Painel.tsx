@@ -4,6 +4,7 @@ import { cobrar, monitorar, responderReuniao } from '../lib/dados'
 import { semPct, andamento as andamentoDe, atrasado, cartao, tituloChefe, fechado, nomeFormato, percentual, quando, type Item, type Membro, type Reuniao } from '../lib/modelo'
 import { Barra, CartaoItem, Titulo, useAcao } from '../ui'
 import { InspecaoResumo } from './InspecaoResumo'
+import { CartaoTimeEmCampo } from './TimeEmCampo'
 import { PedidosExternos } from './PedidosExternos'
 import { TimeOperacao } from './TimeOperacao'
 import { RankingDiretorias } from './RankingDiretorias'
@@ -379,6 +380,8 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
     ...(ativas.length > 0 && !estilo ? [{ id: 'reunioes-ativas', titulo: 'Reuniões ativas', col: 'lado' as const, no: <section className="bloco"><h2>Reuniões ativas</h2>{ativas.map((r) => <button key={r.id} className={'item reuniao-mini ' + cartao(r)} onClick={() => ir('#reuniao/' + r.id)}><strong>{r.assunto}</strong><small>{quando(r.quando)} · {r.criador_nome}</small></button>)}</section> }] : []),
     ...((eu.tipo === 'secretario' || eu.tipo === 'gabinete') ? [{ id: 'ranking-dir', titulo: 'Ranking das diretorias', col: 'lado' as const, no: <RankingDiretorias itens={itens} membros={membros} /> }] : []),
     ...(obras.length > 0 ? [{ id: 'obras', titulo: 'Obras em destaque', col: 'lado' as const, no: <section className={'bloco' + (estilo ? ' so-desktop-bloco' : '')}><h2>🏗️ Obras em destaque</h2>{obras.slice(0, 3).map((i) => <button key={i.id} className="item obra" onClick={() => ir('#item/' + i.id)}><strong>{i.titulo}</strong><small>{i.local ? i.local + ' · ' : ''}Resp.: {i.responsavel_nome || 'sem responsável'} · {andamentoDe(i)}</small>{!semPct(i) && <Barra pct={percentual(i)} />}</button>)}</section> }] : []),
+    // Cartão mãe "Time em Campo" (dono 07/12, Modelo A): formulários das equipes, nasce na página 2
+    ...(veTudo || ['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(eu.tipo) ? [{ id: 'time-em-campo', titulo: 'Time em Campo', col: 'meio' as const, pagina: 2, no: <CartaoTimeEmCampo todas={dadosTodos} ir={ir} /> }] : []),
     ...(veTudo ? [{ id: 'operacao', titulo: 'Time em Campo · Chamados', col: 'lado' as const, no: <TimeOperacao /> }, { id: 'inspecao', titulo: 'Time em Campo · Inspeção', col: 'lado' as const, no: <InspecaoResumo /> }] : []),
     ...(celular && (ehChefe(eu.tipo) || eu.dono) ? [{ id: 'recursos', titulo: 'Recursos e contas', col: 'lado' as const, no: <AlertasRecursos eu={eu} todas={dadosTodos} nomeOrg={nomeOrg ?? ''} /> }] : []),
     ...(celular && verSaude ? [{ id: 'alertas-saude', titulo: 'Alertas de saúde', col: 'lado' as const, no: <AlertasRecursos tipo="saude" eu={eu} todas={dadosTodos} nomeOrg={nomeOrg ?? ''} /> }] : []),

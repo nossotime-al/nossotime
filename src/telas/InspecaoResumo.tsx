@@ -3,7 +3,6 @@ import { useEffect, useState } from 'react'
 import { onValue, ref } from 'firebase/database'
 import { db, ORG } from '../lib/firebase'
 import { BotaoRelatorio } from './Relatorio'
-import { OutrosDados } from './OutrosDados'
 
 /*
  * Visitas de Inspeção do Time em Campo no painel do Nosso Time (Diretriz v15):
@@ -19,8 +18,6 @@ export function InspecaoResumo({ premium }: { premium?: boolean }) {
   const [vs, setVs] = useState<Vis[] | null>(null)
   const [nomes, setNomes] = useState<Record<string, string>>({})
   const [erro, setErro] = useState(false)
-  // B3-04: "Outros dados" = o que os formulários das equipes produzem
-  const [aba, setAba] = useState<'insp' | 'outros'>('insp')
   useEffect(() => onValue(ref(db, `orgaos/${ORG}/inspecoes`), (s) => setVs(Object.values((s.val() ?? {}) as Record<string, Vis>)), () => setErro(true)), [])
   useEffect(() => onValue(ref(db, `orgaos/${ORG}/unidades`), (s) => {
     const m: Record<string, string> = {}
@@ -48,11 +45,6 @@ export function InspecaoResumo({ premium }: { premium?: boolean }) {
   return (
     <section className="bloco">
       <h2>🏫 Time em Campo · Inspeção {w.das}</h2>
-      <div className="od-abas" role="tablist">
-        <button type="button" role="tab" aria-selected={aba === 'insp'} className={aba === 'insp' ? 'on' : ''} onClick={() => setAba('insp')}>Inspeção {w.das}</button>
-        <button type="button" role="tab" aria-selected={aba === 'outros'} className={aba === 'outros' ? 'on' : ''} onClick={() => setAba('outros')}>Outros dados</button>
-      </div>
-      {aba === 'outros' ? <OutrosDados /> : <>
       <div className="kpis">
         <a className="kpi azul" href="https://timeemcampo.site/#painel" target="_blank" rel="noopener noreferrer"><span>{w.Plural} inspecionad{w.area === 'infraestrutura' ? 'os' : 'as'}</span><b>{ultima.size}</b></a>
         <a className="kpi verde" href="https://timeemcampo.site/#painel" target="_blank" rel="noopener noreferrer"><span>Visitas concluídas</span><b>{feitas.length}</b></a>
@@ -76,7 +68,6 @@ export function InspecaoResumo({ premium }: { premium?: boolean }) {
           { titulo: 'Ambientes péssimos', colunas: [w.Singular, 'Ambiente', 'Problema', 'Visita'], linhas: pessimos.map((p) => [p.escola, p.amb, p.cat || '-', dataBR(p.em)]) },
         ],
       })} />
-      </>}
       <a className="quieto largo" href="https://timeemcampo.site/" target="_blank" rel="noopener noreferrer">Abrir o Time em Campo ↗</a>
     </section>
   )

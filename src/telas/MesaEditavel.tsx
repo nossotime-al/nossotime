@@ -17,7 +17,7 @@ import { pedirSenha } from './PedirSenha'
  * Tocar no título de qualquer bloco também maximiza.
  */
 export type Col = 'resumo' | 'meio' | 'lado'
-export type Peca = { id: string; titulo: string; col: Col; no: ReactNode; fixa?: boolean; /** bloco novo entra no topo da coluna */ primeiro?: boolean }
+export type Peca = { id: string; titulo: string; col: Col; no: ReactNode; fixa?: boolean; /** bloco novo entra no topo da coluna */ primeiro?: boolean; /** página onde o bloco nasce (padrão 1) */ pagina?: number }
 const COLS: Col[] = ['resumo', 'meio', 'lado']
 
 /** cores do bloco (02/12): toque na bolinha do canto do bloco e escolha */
@@ -86,7 +86,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
   // Painel 2: o que foi mandado para lá some do Painel e só aparece lá
   // páginas como um livro (1, 2, 3): cada bloco fica numa página; passa de página arrastando para o lado
   const p2 = new Set(cfg.pagina2 ?? [])
-  const paginaDe = (id: string) => cfg.paginas?.[id] ?? (p2.has(id) ? 2 : 1)
+  const paginaDe = (id: string) => cfg.paginas?.[id] ?? (p2.has(id) ? 2 : (pecas.find((x) => x.id === id)?.pagina ?? 1))
   const fora = (id: string) => !normal && paginaDe(id) !== pagina
   const lat = new Set(normal ? [] : cfg.lateral ?? [])
   const noTopo = new Set(normal ? [] : cfg.topo ?? [])
