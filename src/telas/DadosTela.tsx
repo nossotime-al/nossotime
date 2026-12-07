@@ -1,3 +1,4 @@
+import { Ajuda } from './Ajuda'
 import { BotoesAnalise } from './AnaliseIA'
 import { useEffect, useRef, useState } from 'react'
 import { onValue, ref } from 'firebase/database'
@@ -152,8 +153,9 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina }: { f
     <div className={'dp-tela' + (cheia ? ' cheia' : '')}>
       <div className="dp-cab">
         {!naPagina && <button className="dp-bt" onClick={() => { if (cheia) alternarCheia(); ir('#painel') }} aria-label="Voltar ao painel"><Icone n="voltar" t={19} /></button>}
-        <div className="dp-cab-t"><b>Dados públicos</b><span>{local.toUpperCase()}</span></div>
+        <div className="dp-cab-t"><b>Dados públicos<Ajuda chave="dados" /></b><span>{local.toUpperCase()}</span></div>
         <button className={'dp-bt' + (atualizando.startsWith('Buscando') ? ' girando' : '')} onClick={() => void atualizar()} aria-label="Atualizar agora" title="Atualizar agora"><Icone n="atualizar" t={19} /></button>
+        <Ajuda chave="atualizar-dados" />
         <BotaoRelatorioTela classe="dp-bt dp-rel" rotulo={<Icone n="documento" t={19} />} alvo={() => quadroRef.current} titulo={`Dados públicos · ${FONTES.find((f) => f.id === atual)?.nome ?? ''}`} sub={`${local}${area ? ' · área da secretaria' : ''}`} />
         <button className="dp-bt" onClick={alternarCheia} aria-label={cheia ? 'Sair da tela cheia' : 'Tela cheia'}><Icone n={cheia ? 'tela-normal' : 'tela-cheia'} t={19} /></button>
       </div>

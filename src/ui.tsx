@@ -1,4 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react'
+import { Ajuda } from './telas/Ajuda'
 import { Icone } from './icones'
 import { traduzirErro } from './lib/firebase'
 import { semPct, andamento, atrasado, nomeTipo, falta, noRadar, nomesResponsaveis, rotuloItem, percentual, type Anexo, type Item, type Membro } from './lib/modelo'
@@ -171,5 +172,10 @@ export function EscolherPessoas({ membros, escolhidos, mudar, online, fixos }: {
   )
 }
 
-export const Titulo = ({ sobre, titulo, children }: { sobre?: string; titulo: string; children?: ReactNode }) =>
-  <div className="titulo">{sobre && <p className="sobre">{sobre}</p>}<h1>{titulo}</h1>{children}</div>
+/** Ajuda "?" (dono 07/12): telas com título conhecido ganham o "?" ao lado do nome. */
+const AJUDA_TITULO: [RegExp, string][] = [[/^Demandas$|^Comandos e Tarefas$/, 'demandas'], [/^Reuniões$/, 'reunioes'], [/^Chat$/, 'chat'], [/^Configurações$/, 'ajustes'],
+  [/^Avisos$|^Novo aviso$/, 'avisos'], [/^Sala de Comando$/, 'sala'], [/^Secretarias$/, 'secretarias'], [/^Antessala/, 'antessala'], [/^Acessos e convites$/, 'adm'], [/^Novo /, 'novo']]
+export const Titulo = ({ sobre, titulo, children, ajuda }: { sobre?: string; titulo: string; children?: ReactNode; ajuda?: string }) => {
+  const chave = ajuda ?? AJUDA_TITULO.find(([r]) => r.test(titulo))?.[1]
+  return <div className="titulo">{sobre && <p className="sobre">{sobre}</p>}<h1>{titulo}{chave && <Ajuda chave={chave} />}</h1>{children}</div>
+}

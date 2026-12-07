@@ -1,3 +1,4 @@
+import { Ajuda } from './Ajuda'
 import { pedirSenha } from './PedirSenha'
 import { Icone } from '../icones'
 import { useEffect, useState } from 'react'
@@ -82,7 +83,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
           <p><b>Em diligência de auditoria.</b> {dil.responsavel_nome} (responsável) marcou <b>{dil.pct_responsavel}%</b>; {Object.values(dil.partes).map((x) => `${x.nome} declarou ${x.pct}%`).join(', ')}. Só você (chefe) vê isto.</p>
           <div className="linha-botoes">
             <BotaoRelatorio semPeriodo rotulo="Relatório de auditoria" gerar={() => relatorioAuditoria(i, dil)} />
-            <button className="quieto" disabled={ocupado} onClick={() => void executar(() => pedirIA('auditoria', i.id).then(() => undefined))}><Icone n="ia" t={15} />{dil.ia ? 'Pedir de novo à IA' : 'Avaliação da IA'}</button>
+            <button className="quieto" disabled={ocupado} onClick={() => void executar(() => pedirIA('auditoria', i.id).then(() => undefined))}><Icone n="ia" t={15} />{dil.ia ? 'Pedir de novo à IA' : 'Avaliação da IA'}</button><Ajuda chave="ia-diligencia" />
             <button className="quieto" disabled={ocupado} onClick={() => void executar(() => encerrarDiligencia(i.id, eu))}>Encerrar diligência</button>
           </div>
           {dil.ia && <div className="dil-ia"><p className="dil-ia-tit"><b>Avaliação inicial da IA</b> · {quando(dil.ia.em)} · só um auxílio, a decisão é sua</p>{dil.ia.texto.split('\n').filter((t) => t.trim()).map((t, k) => <p key={k}>{t}</p>)}</div>}
@@ -119,7 +120,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
         {/* B2-04: ciência (carimbo de que viu, não é iniciar) */}
         <CarimboCiencia i={i} />
         <StatusCobrancas item={i} />
-        {aberto && souPart && i.criador !== eu.id && !i.ciencias?.[eu.id] && <button className="ci-dar" onClick={() => void darCiencia(eu, [i.id])}>Dar ciência</button>}
+        {aberto && souPart && i.criador !== eu.id && !i.ciencias?.[eu.id] && <button className="ci-dar" onClick={() => void darCiencia(eu, [i.id])}>Dar ciência</button>}{aberto && souPart && i.criador !== eu.id && !i.ciencias?.[eu.id] && <Ajuda chave="ciencia" />}
         {aberto && souPart && i.participantes?.[eu.id]?.papel === 'apoio' && i.participantes?.[eu.id]?.aceito == null && (
           <div className="linha-botoes">
             <button className="primario" disabled={ocupado} onClick={() => void executar(() => aceitarApoio(i, eu))}>🤝 Aceitar apoio</button>
@@ -158,26 +159,26 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
         const parteCmd = pode && i.formato === 'simples' && comResp && souPart && !ehResponsavel(i, eu.id) && !i.participantes?.[eu.id]?.concluiu
         // B2-27: no monitoramento com % por parte, o responsável define o % do projeto e os outros informam a parte deles
         const pctParte = pode && i.pct_parte ? (ehResponsavel(i, eu.id)
-          ? <button onClick={() => { setPct(i.progresso ?? 0); abrir('pctprojeto') }}>Definir o % do projeto</button>
-          : souPart ? <button onClick={() => { setPct(i.participantes?.[eu.id]?.parte_pct ?? 0); abrir('minhaparte') }}>Informar minha parte{i.participantes?.[eu.id]?.parte_pct != null ? ` (hoje ${i.participantes[eu.id].parte_pct}%)` : ''}</button> : null) : null
+          ? <span className="aj-par"><button onClick={() => { setPct(i.progresso ?? 0); abrir('pctprojeto') }}>Definir o % do projeto</button><Ajuda chave="pct-projeto" /></span>
+          : souPart ? <span className="aj-par"><button onClick={() => { setPct(i.participantes?.[eu.id]?.parte_pct ?? 0); abrir('minhaparte') }}>Informar minha parte{i.participantes?.[eu.id]?.parte_pct != null ? ` (hoje ${i.participantes[eu.id].parte_pct}%)` : ''}</button><Ajuda chave="parte-pct" /></span> : null) : null
         const podeAvancar = souPart || souCriador || ehResponsavel(i, eu.id)
         const progresso = pctParte ?? (pode && i.formato !== 'simples' && (i.medida ? podeAvancar && (semPct(i)
           ? <button onClick={() => abrir('entrega')}>📦 Registrar entrega</button>
           : <button onClick={() => abrir('avanco')}>📈 Informar avanço</button>) : i.responsavel ? <button onClick={() => abrir('progresso')}>📈 Informar %</button> : souPart && !i.participantes?.[eu.id]?.concluiu && <button onClick={() => abrir('parte')}>☑️ Concluir minha parte</button>))
         const extras = [
-          pode && (souPart || souCriador) && <button key="ap" onClick={() => abrir('apoio')}>🤝 Adicionar apoio</button>,
-          pode && veTudo && (atrasado(i) || Boolean(eu.visita)) && <button key="co" onClick={() => abrir('cobrar')}>⏰ Cobrar</button>,
-          podeRepassar && <button key="re" onClick={() => abrir('repassar')}>🔁 Repassar</button>,
-          podeGerir && <button key="ed" onClick={() => abrir('editar')}>✏️ Editar</button>,
-          veTudo && !souCriador && <button key="mo" className={monitorando ? 'on' : ''} disabled={ocupado} onClick={() => void executar(() => monitorar(i, eu, !monitorando))}>👁️ {monitorando ? 'Monitorando' : 'Quero monitorar'}</button>,
+          pode && (souPart || souCriador) && <span key="ap" className="aj-par"><button onClick={() => abrir('apoio')}>🤝 Adicionar apoio</button><Ajuda chave="apoio" /></span>,
+          pode && veTudo && (atrasado(i) || Boolean(eu.visita)) && <span key="co" className="aj-par"><button onClick={() => abrir('cobrar')}>⏰ Cobrar</button><Ajuda chave="cobrar" /></span>,
+          podeRepassar && <span key="re" className="aj-par"><button onClick={() => abrir('repassar')}>🔁 Repassar</button><Ajuda chave="repassar" /></span>,
+          podeGerir && <span key="ed" className="aj-par"><button onClick={() => abrir('editar')}>✏️ Editar</button><Ajuda chave="editar" /></span>,
+          veTudo && !souCriador && <span key="mo" className="aj-par"><button className={monitorando ? 'on' : ''} disabled={ocupado} onClick={() => void executar(() => monitorar(i, eu, !monitorando))}>👁️ {monitorando ? 'Monitorando' : 'Quero monitorar'}</button><Ajuda chave="monitorar" /></span>,
           pode && (souPart || souCriador) && <button key="rj" className="perigo quieto" onClick={() => abrir('rejeitar')}>⛔ Rejeitar</button>,
-          podeGerir && <button key="ca" className="perigo quieto" onClick={() => abrir('cancelar')}>🚫 Cancelar item</button>,
+          podeGerir && <span key="ca" className="aj-par"><button className="perigo quieto" onClick={() => abrir('cancelar')}>🚫 Cancelar item</button><Ajuda chave="cancelar" /></span>,
         ].filter(Boolean)
         return (
           <div className="acoes-item">
-            {principal && <button className="primario largo grande" onClick={() => abrir('fechar')}>✅ Fechar como resolvido</button>}
+            {principal && <span className="aj-par largo"><button className="primario largo grande" onClick={() => abrir('fechar')}>✅ Fechar como resolvido</button><Ajuda chave="concluir" /></span>}
             {progresso && <div className="acao-unica">{progresso}</div>}
-            {parteCmd && <div className="acao-unica"><button onClick={() => abrir('parte')}>Concluí minha parte</button><small className="dica">Quem fecha é {nomesResponsaveis(i)} (responsável).</small></div>}
+            {parteCmd && <div className="acao-unica"><span className="aj-par"><button onClick={() => abrir('parte')}>Concluí minha parte</button><Ajuda chave="minha-parte" /></span><small className="dica">Quem fecha é {nomesResponsaveis(i)} (responsável).</small></div>}
             {extras.length > 0 && <>
               <button className="quieto mais-acoes" aria-expanded={mais} onClick={() => setMais(!mais)}>{mais ? '▴ Menos ações' : `⋯ Mais ações (${extras.length})`}</button>
               {mais && <div className="acoes secundarias">{extras}</div>}
@@ -195,7 +196,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
       )}
       {painel === 'cancelar' && (
         <section className="bloco painel">
-          <h2>Cancelar</h2>
+          <h2>Cancelar<Ajuda chave="cancelar" /></h2>
           <p className="dica">Fica no histórico com seu nome, a data e o motivo. Todos do item são avisados.</p>
           <textarea placeholder="Motivo do cancelamento (obrigatório)" value={texto} onChange={(e) => setTexto(e.target.value)} />
           <div className="linha-botoes"><button className="perigo" disabled={ocupado} onClick={() => void executar(async () => { await cancelarItem(i, eu, texto); fechar() })}>Cancelar o item</button><button className="quieto" onClick={fechar}>Voltar</button></div>
@@ -203,7 +204,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
       )}
       {painel === 'editar' && (
         <section className="bloco painel">
-          <h2>Editar</h2>
+          <h2>Editar<Ajuda chave="editar" /></h2>
           <label className="campo">Assunto<input value={ed.titulo} onChange={(e) => setEd({ ...ed, titulo: e.target.value })} /></label>
           <label className="campo">Descrição<textarea value={ed.descricao} onChange={(e) => setEd({ ...ed, descricao: e.target.value })} rows={3} /></label>
           <div className="filtros">{NIVEIS.map((n) => <button key={n.n} className={'pilula' + (ed.nivel === n.n ? ' on' : '')} onClick={() => setEd({ ...ed, nivel: n.n })}>{n.nome}</button>)}</div>
@@ -218,7 +219,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
       )}
       {painel === 'repassar' && (
         <section className="bloco painel">
-          <h2>Repassar</h2>
+          <h2>Repassar<Ajuda chave="repassar" /></h2>
           <p className="dica">O prazo continua o mesmo ({quando(i.prazo)}). Fica no histórico com seu nome, a data e o motivo.</p>
           {!souPart && parts.length > 0 && (
             <label className="campo">Tirar de<select value={de} onChange={(e) => setDe(e.target.value)}>{parts.map(([id, x]) => <option key={id} value={id}>{x.nome}</option>)}</select></label>
@@ -234,7 +235,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
       )}
       {painel === 'fechar' && (
         <section className="bloco painel">
-          <h2>Fechar como resolvido</h2>
+          <h2>Fechar como resolvido<Ajuda chave="concluir" /></h2>
           <textarea placeholder="Como foi resolvido (obrigatório)" value={texto} onChange={(e) => setTexto(e.target.value)} />
           <EscolherArquivos arquivos={arquivos} mudar={setArquivos} rotulo="Anexo (opcional)" />
           <div className="linha-botoes"><button className="primario" disabled={ocupado} onClick={() => void executar(async () => { await fecharItem(i, eu, texto, arquivos); fechar() })}>Fechar</button><button className="quieto" onClick={fechar}>Cancelar</button></div>
@@ -249,14 +250,14 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
       )}
       {painel === 'cobrar' && (
         <section className="bloco painel">
-          <h2>Cobrança escrita</h2>
+          <h2>Cobrança escrita<Ajuda chave="cobrar" /></h2>
           <textarea placeholder="Escreva a cobrança de follow-up" value={texto} onChange={(e) => setTexto(e.target.value)} />
           <div className="linha-botoes"><button className="primario" disabled={ocupado} onClick={() => void executar(async () => { await cobrar(i, eu, texto); fechar() })}>Enviar cobrança</button><button className="quieto" onClick={fechar}>Cancelar</button></div>
         </section>
       )}
       {painel === 'apoio' && (
         <section className="bloco painel">
-          <h2>Adicionar apoio</h2>
+          <h2>Adicionar apoio<Ajuda chave="apoio" /></h2>
           <p className="dica">Quem aceitar compartilha o prazo e também pode fechar e adicionar outros.</p>
           <EscolherPessoas membros={paraApoio} escolhidos={novos} mudar={setNovos} online={online} />
           <div className="linha-botoes"><button className="primario" disabled={ocupado || !novos.length} onClick={() => void executar(async () => { await adicionarApoio(i, eu, paraApoio.filter((m) => novos.includes(m.id))); fechar() })}>Adicionar</button><button className="quieto" onClick={fechar}>Cancelar</button></div>
@@ -264,7 +265,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
       )}
       {(painel === 'minhaparte' || painel === 'pctprojeto') && (
         <section className="bloco painel">
-          <h2>{painel === 'pctprojeto' ? 'Definir o % do projeto' : 'Informar minha parte'}</h2>
+          <h2>{painel === 'pctprojeto' ? 'Definir o % do projeto' : 'Informar minha parte'}<Ajuda chave={painel === 'pctprojeto' ? 'pct-projeto' : 'parte-pct'} /></h2>
           {painel === 'pctprojeto'
             ? <p className="dica">Você é o responsável: vale o % que você marcar, independente do que os outros informaram. Fica registrado.</p>
             : <p className="dica">Quanto da <b>sua parte</b> está pronto. Quem decide o % do projeto é {nomesResponsaveis(i)} (responsável).</p>}
@@ -311,7 +312,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
       )}
       {painel === 'parte' && (
         <section className="bloco painel">
-          <h2>Concluir minha parte</h2>
+          <h2>Concluir minha parte<Ajuda chave="minha-parte" /></h2>
           <textarea placeholder="Justificativa (obrigatória)" value={texto} onChange={(e) => setTexto(e.target.value)} />
           <EscolherArquivos arquivos={arquivos} mudar={setArquivos} rotulo="Foto (opcional)" />
           <div className="linha-botoes"><button className="primario" disabled={ocupado} onClick={() => void executar(async () => { await concluirParte(i, eu, texto, arquivos); fechar() })}>Concluir</button><button className="quieto" onClick={fechar}>Cancelar</button></div>
@@ -334,6 +335,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
         {!regs.length && <p className="dica">Sem registros ainda.</p>}
         {pode && (
           <div className="comentar">
+            <p className="dica aj-linha">Comentar<Ajuda chave="comentar" /> · @ para marcar<Ajuda chave="arroba" /> · anexar<Ajuda chave="anexar" /></p>
             <TextoComArroba placeholder="Escrever um comentário (use @ para marcar alguém)" valor={comentario} mudar={setComentario} rows={2} pessoas={paraArroba} online={online} />
             <EscolherArquivos arquivos={anexosCom} mudar={setAnexosCom} />
             <button disabled={ocupado || (!comentario.trim() && !anexosCom.length)} onClick={() => void executar(async () => {
@@ -345,7 +347,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
       </section>
 
       <div className="linha-botoes rodape">
-        <BotaoRelatorio gerar={() => relatorioItem(i)} semPeriodo />
+        <span className="aj-par"><BotaoRelatorio gerar={() => relatorioItem(i)} semPeriodo /><Ajuda chave="relatorio-item" /></span>
         {!aberto && (souPart || souCriador) && <button onClick={() => void executar(() => reabrirItem(i, eu))}>↩️ Reabrir</button>}
         {(souCriador || (eu.dono && veTudo)) && <button className="perigo quieto" onClick={() => void pedirSenha(`Excluir "${i.titulo}". Ele vai para a lixeira e o ADM pode restaurar em até 30 dias.`).then((ok) => { if (ok) void executar(async () => { await excluirItem(i); ir('#caixa') }) })}>Excluir</button>}
       </div>

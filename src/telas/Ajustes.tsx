@@ -10,6 +10,7 @@ import { auth } from '../lib/firebase'
 import { temDuasEtapas } from '../lib/duasEtapas'
 import { BlocoDuasEtapas } from './BlocoDuasEtapas'
 import { BlocoSenha } from './BlocoSenha'
+import { Ajuda } from './Ajuda'
 import '../visual.css'
 import { guardarTelaCelular, lerTelaCelular, TELAS_CELULAR } from '../lib/telaCelular'
 import { guardarLateral, lerLateral, MODELOS_LATERAL } from '../lib/lateral'
@@ -129,7 +130,7 @@ export function Ajustes({ eu, abrir }: { eu: Membro; abrir?: Parte }) {
   )
   else if (parte === 'celular') corpo = (
     <>
-      <p className="dica">Como o início aparece no seu celular. No computador a tela continua completa.</p>
+      <p className="dica">Como o início aparece no seu celular. No computador a tela continua completa.<Ajuda chave="cel-tela" /></p>
       <div className="modelos-lateral">
         {TELAS_CELULAR.map((m) => (
           <button key={m.id} className={'modelo' + (telaCel === m.id ? ' on' : '')} aria-pressed={telaCel === m.id} onClick={() => { setTelaCel(m.id); guardarTelaCelular(m.id) }}>

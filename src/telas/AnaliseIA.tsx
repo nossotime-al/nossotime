@@ -1,3 +1,4 @@
+import { Ajuda } from './Ajuda'
 import { useEffect, useRef, useState } from 'react'
 import { limitToLast, onValue, orderByChild, query, ref, set } from 'firebase/database'
 import { auth, db, INST } from '../lib/firebase'
@@ -63,9 +64,11 @@ export function BotoesAnalise({ quadro, nomeQuadro, area, ir }: { quadro: string
       <button className="ai-bt p" disabled={ocupado || analises === null} onClick={veja}>
         <Icone n="ia" t={16} />{ocupado ? 'A IA está analisando…' : ultima && hoje(ultima.em) ? 'Ver a análise de hoje' : 'Veja a nossa análise'}
       </button>
+      <Ajuda chave="analise" />
       <button className={'ai-bt g' + (liberada ? '' : ' trava')} disabled={!liberada || !ultima} onClick={() => setAberta('reuniao')} title={liberada ? '' : 'Libera depois que você abrir a análise deste quadro'}>
         <Icone n={liberada ? 'equipe' : 'cadeado'} t={16} />Reunião com o time de técnicos
       </button>
+      <Ajuda chave="reuniao-tecnicos" />
       <small className="ai-dica">{erro || (liberada ? (ultima ? `Última análise: ${hora(ultima.em)}. Uma nova só é gerada (e gasta crédito) quando você pedir.` : '') : 'A reunião libera depois que você abrir a análise deste quadro.')}</small>
       {aberta && analises && <JanelaAnalise quadro={quadro} nomeQuadro={nomeQuadro} escopo={escopo} analises={analises} aba={aberta} setAba={setAberta} gerar={gerar} ocupado={ocupado} erro={erro} ir={ir} />}
     </div>

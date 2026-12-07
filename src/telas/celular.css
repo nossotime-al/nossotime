@@ -57,3 +57,7 @@
 .t-roxo { background:linear-gradient(135deg,#5b21b6,#8b5cf6) }
 /* balão do menu */
 .balao-pc { margin:10px 8px 4px; padding:10px 12px; border-radius:12px; background:rgba(79,179,242,.12); color:inherit; font-size:13.5px; line-height:1.4 }
+.cel-dica { display:flex; align-items:center; margin:16px 0 -4px; color:var(--c-sub); font-size:13px; letter-spacing:.1em; text-transform:uppercase; font-weight:700 }
+.cel-b .cel-dica, .cel-c .cel-dica { margin:0 0 12px }
+.cel-foco { position:relative } .cel-foco-aj { position:absolute; top:10px; right:10px; margin:0 }
+.cel .aj-b { color:#9fb0c8 }

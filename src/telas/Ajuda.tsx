@@ -1,0 +1,46 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { AJUDA } from '../lib/ajuda'
+import './ajuda.css'
+
+/** "?" com balão ao lado (Modelo A, dono 07/12). Toque abre; toque fora, Esc ou o X fecha. */
+export function Ajuda({ chave, texto, className = '' }: { chave?: string; texto?: string; className?: string }) {
+  const t = texto ?? (chave ? AJUDA[chave] : '')
+  const [aberto, setAberto] = useState(false)
+  const btn = useRef<HTMLSpanElement>(null)
+  const bal = useRef<HTMLDivElement>(null)
+  const [pos, setPos] = useState<{ left: number; top: number; seta: number; baixo: boolean; esq?: boolean } | null>(null)
+  useLayoutEffect(() => {
+    if (!aberto || !btn.current || !bal.current) return
+    const r = btn.current.getBoundingClientRect(), b = bal.current.getBoundingClientRect()
+    const W = innerWidth, H = innerHeight, m = 10
+    // ao lado (direita), senão à esquerda; no celular embaixo do "?"
+    let left: number, top: number, baixo = false, esq = false
+    if (W >= 700 && r.right + 12 + b.width <= W - m) { left = r.right + 12; top = r.top + r.height / 2 - 28 }
+    else if (W >= 700 && r.left - 12 - b.width >= m) { esq = true; left = r.left - 12 - b.width; top = r.top + r.height / 2 - 28 }
+    else { baixo = true; left = Math.min(Math.max(m, r.left + r.width / 2 - b.width / 2), W - b.width - m); top = r.bottom + 10; if (top + b.height > H - m) top = Math.max(m, r.top - 10 - b.height) }
+    top = Math.min(Math.max(m, top), H - b.height - m)
+    setPos({ left, top, baixo, esq, seta: baixo ? r.left + r.width / 2 - left : r.top + r.height / 2 - top })
+  }, [aberto])
+  useEffect(() => {
+    if (!aberto) return
+    const fora = (e: PointerEvent) => { const el = e.target as Node; if (!bal.current?.contains(el) && !btn.current?.contains(el)) setAberto(false) }
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setAberto(false) }
+    const sai = () => setAberto(false)
+    addEventListener('pointerdown', fora, true); addEventListener('keydown', esc); addEventListener('scroll', sai, true); addEventListener('resize', sai)
+    return () => { removeEventListener('pointerdown', fora, true); removeEventListener('keydown', esc); removeEventListener('scroll', sai, true); removeEventListener('resize', sai) }
+  }, [aberto])
+  if (!t) return null
+  return <>
+    {/* span com papel de botão: pode ficar dentro de botões e links sem quebrar o clique deles */}
+    <span ref={btn} role="button" tabIndex={0} className={'aj-b ' + className + (aberto ? ' on' : '')} aria-label="O que é isto?" aria-expanded={aberto}
+      onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); e.preventDefault(); setPos(null); setAberto(!aberto) }}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); setPos(null); setAberto(!aberto) } }}>?</span>
+    {aberto && createPortal(
+      <div ref={bal} className={'aj-balao' + (pos?.baixo ? ' baixo' : pos?.esq ? ' esq' : '')} role="tooltip" style={pos ? { left: pos.left, top: pos.top, ['--seta' as string]: pos.seta + 'px' } : { visibility: 'hidden', left: 0, top: 0 }}
+        onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
+        <p>{t}</p>
+        <button type="button" className="aj-ok" onClick={() => setAberto(false)}>Entendi</button>
+      </div>, document.body)}
+  </>
+}
