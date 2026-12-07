@@ -1086,3 +1086,4 @@ b.arroba { color:var(--acento); font-weight:600 }
 .rk-nome b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rk-nome small, .rk-faixa small { opacity: .7; font-size: .78em; }
 .rk-faixa { display: flex; flex-direction: column; align-items: flex-end; font-weight: 700; color: var(--rk); }
+.pe-sub { font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; opacity: .75; margin: 10px 0 6px; }
