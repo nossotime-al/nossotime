@@ -1,4 +1,4 @@
-import { get, ref, update } from 'firebase/database'
+import { get, ref, set, update } from 'firebase/database'
 import { caminho, db, INST } from './firebase'
 import type { Membro, Tipo } from './modelo'
 
@@ -51,4 +51,23 @@ export async function salvarPerfil(eu: Membro, p: { nome: string; usuario: strin
     m[caminho('membros', eu.id, 'usuario')] = p.usuario || null
   }
   await update(ref(db), m)
+}
+
+/* Dono 07/12: escolher pessoa também pelo e-mail, sem mostrar e-mails de ninguém.
+   Cada pessoa grava instituicoes/{inst}/emails/{sha256 do e-mail} = uid; quem busca calcula o mesmo código e lê só essa chave. */
+export async function codigoEmail(email: string): Promise<string> {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(email.trim().toLowerCase()))
+  return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('')
+}
+export async function registrarMeuEmail(uid: string, email?: string | null) {
+  if (!email) return
+  const r = ref(db, `instituicoes/${INST}/emails/${await codigoEmail(email)}`)
+  const s = await get(r).catch(() => null)
+  if (s && s.val() === uid) return
+  if (!s?.exists()) await set(r, uid).catch(() => undefined)
+}
+export async function quemTemEmail(email: string): Promise<string | null> {
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return null
+  const s = await get(ref(db, `instituicoes/${INST}/emails/${await codigoEmail(email)}`)).catch(() => null)
+  return (s?.val() as string) ?? null
 }

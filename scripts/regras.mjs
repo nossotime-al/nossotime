@@ -99,6 +99,14 @@ const nossoTime = {
         '.validate': "newData.isString() && $u.matches(/^[a-z0-9,_]{3,30}$/)",
       },
     },
+    // dono 07/12: achar pessoa pelo e-mail sem mostrar e-mails. emails/{sha256 do e-mail} = uid; lê uma chave por vez
+    emails: {
+      $h: {
+        '.read': logado,
+        '.write': ou(dono, e(logado, ou(e('!data.exists()', 'newData.val() === auth.uid'), e('data.val() === auth.uid', ou('!newData.exists()', 'newData.val() === auth.uid'))))),
+        '.validate': "newData.isString() && $h.matches(/^[a-f0-9]{64}$/)",
+      },
+    },
     // B2-18: quem cuida da antessala do Prefeito/Governador. O Time ADM marca e tira; a própria pessoa grava ao aceitar
     // um convite com antessala (o perfil dela, gravado junto, precisa dizer antessala: true)
     antessala: {

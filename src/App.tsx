@@ -21,6 +21,7 @@ import { Complementos } from './telas/Complementos'
 import { Entrada } from './telas/Entrada'
 import { Painel, pendentesDeResposta } from './telas/Painel'
 import { Ajuda } from './telas/Ajuda'
+import { registrarMeuEmail } from './lib/perfil'
 import { Caixa } from './telas/Caixa'
 import { SinoNotificacoes, useNotificacoes } from './telas/Notificacoes'
 import { JanelaCiencia } from './telas/Ciencia'
@@ -124,6 +125,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   const [bloqueioAberto, setBloqueioAberto] = useState(false)
   const [chatsNovos, setChatsNovos] = useState(0)
   useLigarMeuPainel(eu.id, eu.tipo)
+  useEffect(() => { void registrarMeuEmail(eu.id, auth.currentUser?.email) }, [eu.id])
   useEffect(() => escutarConversas(eu.id, (c) => setChatsNovos(c.filter((x) => !x.lida).length)), [eu.id])
   // Prefeito e Vice veem tudo do Gabinete do Prefeito; o Secretário, tudo da secretaria dele
   const veTudo = ehChefe(eu.tipo) || Boolean(eu.dono) || Boolean(eu.visita)
@@ -291,7 +293,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
               {minhaSec && <a href="#prefeitura" className="menu-item"><Icone n={un.icone} t={20} />{un.nome} da secretaria</a>}
               {!noCelular && veDados && <a href="#dados/ibge" className="menu-item"><Icone n="grafico" t={20} />Dados públicos<Ajuda chave="dados" /></a>}
               {!noCelular && adm && <a href="#adm" className="menu-item"><Icone n="adm" t={20} />ADM<Ajuda chave="adm" /></a>}
-              {outraPlataforma && <a className="menu-item" href={outraPlataforma} target="_blank" rel="noopener" onClick={(e) => { e.preventDefault(); void abrirComPasse(outraPlataforma) }}><Icone n="trocar" t={20} />Ir para o Time em Campo<Ajuda chave="ir-campo" /></a>}
+              {outraPlataforma && !noCelular && <a className="menu-item" href={outraPlataforma} target="_blank" rel="noopener" onClick={(e) => { e.preventDefault(); void abrirComPasse(outraPlataforma) }}><Icone n="trocar" t={20} />Ir para o Time em Campo<Ajuda chave="ir-campo" /></a>}
               {orgaos.length > 1 && <>
                 <p className="menu-titulo">Trocar de órgão</p>
                 {orgaos.map((o) => <button key={o.inst + '/' + o.org} className={'menu-item' + (o.inst === INST && o.org === ORG ? ' ativo' : '')} onClick={() => { setMenuAberto(false); trocar(o) }}>{o.nome}</button>)}

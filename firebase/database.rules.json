@@ -206,6 +206,13 @@
             ".validate": "newData.isString() && $u.matches(/^[a-z0-9,_]{3,30}$/)"
           }
         },
+        "emails": {
+          "$h": {
+            ".read": "auth != null",
+            ".write": "((((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) || (auth != null && root.child('timeadm_admins').child(auth.uid).child('ativo').val() === true))) || (((auth != null) && (((((!data.exists()) && (newData.val() === auth.uid))) || (((data.val() === auth.uid) && (((!newData.exists()) || (newData.val() === auth.uid))))))))))",
+            ".validate": "newData.isString() && $h.matches(/^[a-f0-9]{64}$/)"
+          }
+        },
         "antessala": {
           ".read": "((((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) || (auth != null && root.child('timeadm_admins').child(auth.uid).child('ativo').val() === true))) || ((auth != null && root.child('instituicoes').child($inst).child('config').child('gabinete_org').isString() && root.child('instituicoes').child($inst).child('orgaos').child(root.child('instituicoes').child($inst).child('config').child('gabinete_org').val() + '').child('membros').child(auth.uid).child('ativo').val() === true && (root.child('instituicoes').child($inst).child('orgaos').child(root.child('instituicoes').child($inst).child('config').child('gabinete_org').val() + '').child('membros').child(auth.uid).child('tipo').val() === 'prefeito' || root.child('instituicoes').child($inst).child('orgaos').child(root.child('instituicoes').child($inst).child('config').child('gabinete_org').val() + '').child('membros').child(auth.uid).child('tipo').val() === 'vice_prefeito' || root.child('instituicoes').child($inst).child('orgaos').child(root.child('instituicoes').child($inst).child('config').child('gabinete_org').val() + '').child('membros').child(auth.uid).child('tipo').val() === 'gabinete_prefeito'))))",
           "$uid": {

@@ -61,3 +61,4 @@
 .cel-b .cel-dica, .cel-c .cel-dica { margin:0 0 12px }
 .cel-foco { position:relative } .cel-foco-aj { position:absolute; top:10px; right:10px; margin:0 }
 .cel .aj-b { color:#9fb0c8 }
+.cel-mais-linha { display:flex; justify-content:center; gap:16px; flex-wrap:wrap }
