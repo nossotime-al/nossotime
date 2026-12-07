@@ -5,7 +5,7 @@ import { connectStorageEmulator, getStorage } from 'firebase/storage'
 import cfg from '../firebase.config.json'
 
 /*
- * Firebase compartilhado com o Time Operação (projeto timeoperacao-eb6d2).
+ * Firebase compartilhado com o Time em Campo (projeto timeoperacao-eb6d2).
  * O Nosso Time grava só dentro de instituicoes/{instituição}/orgaos/{órgão}/…
  * A configuração web é pública; quem protege os dados são as regras em firebase/.
  */

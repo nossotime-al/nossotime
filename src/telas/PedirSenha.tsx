@@ -69,7 +69,7 @@ export function JanelaSenha() {
           <CaixasPin valor={pin} onChange={setPin} disabled={ocupado} foco />
           {criar && <><p className="dica">Digite de novo para confirmar</p><CaixasPin valor={rep} onChange={setRep} disabled={ocupado} /></>}
         </>}
-        {criar && <p className="dica">É diferente da senha de entrar. Vale no Nosso Time, no Time Operação e no Time ADM.</p>}
+        {criar && <p className="dica">É diferente da senha de entrar. Vale no Nosso Time, no Time em Campo e no Time ADM.</p>}
         {erro && <p className="erro" role="alert">{erro}</p>}
         <div className="linha-botoes">
           <button type="button" className="quieto" onClick={() => fechar(false)}>Cancelar</button>

@@ -13,7 +13,7 @@ import { iniciais, useAcao } from '../ui'
 /*
  * Painel premium (29/11/2026). Três estilos, escolhidos em Configurações (modelo de layout):
  *  4 Noite (padrão), 5 Cartão premium, 6 Briefing. Vale para todos os perfis (Secretário, Gabinete, Assessoria, Setor).
- *  Embaixo do topo de cada estilo seguem os blocos de sempre (reuniões, radar, chamados, Time Operação…)
+ *  Embaixo do topo de cada estilo seguem os blocos de sempre (reuniões, radar, chamados, Time em Campo…)
  *  e "Meus blocos", que o ADM monta (câmeras, painéis, links).
  */
 

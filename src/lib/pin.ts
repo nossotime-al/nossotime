@@ -2,7 +2,7 @@ import { get, ref, set, type Database } from 'firebase/database'
 
 /*
  * Senha de 6 dígitos (pedido 29/11, Modelo A, Caixinhas): pedida antes de apagar, suspender ou restaurar.
- * É diferente da senha de login. Uma por pessoa, valendo em todos os apps (Time ADM, Time Operação, Nosso Time).
+ * É diferente da senha de login. Uma por pessoa, valendo em todos os apps (Time ADM, Time em Campo, Nosso Time).
  * Guardada só como hash (PBKDF2-SHA256 + sal) em pins/{uid}. Só a própria pessoa lê e grava (regra do banco).
  * A trava de tentativas fica em pins/{uid}/erros.
  *

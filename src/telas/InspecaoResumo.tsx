@@ -6,7 +6,7 @@ import { BotaoRelatorio } from './Relatorio'
 import { OutrosDados } from './OutrosDados'
 
 /*
- * Visitas de Inspeção do Time Operação no painel do Nosso Time (Diretriz v15):
+ * Visitas de Inspeção do Time em Campo no painel do Nosso Time (Diretriz v15):
  * ranking das escolas (última inspeção de cada uma) e os ambientes péssimos. Só leitura.
  */
 type Amb = { name: string; situacao?: string; categoria_problema?: string }
@@ -47,27 +47,27 @@ export function InspecaoResumo({ premium }: { premium?: boolean }) {
   const totalPess = ranking.reduce((n, x) => n + x.pess, 0)
   return (
     <section className="bloco">
-      <h2>🏫 Time Operação · Inspeção {w.das}</h2>
+      <h2>🏫 Time em Campo · Inspeção {w.das}</h2>
       <div className="od-abas" role="tablist">
         <button type="button" role="tab" aria-selected={aba === 'insp'} className={aba === 'insp' ? 'on' : ''} onClick={() => setAba('insp')}>Inspeção {w.das}</button>
         <button type="button" role="tab" aria-selected={aba === 'outros'} className={aba === 'outros' ? 'on' : ''} onClick={() => setAba('outros')}>Outros dados</button>
       </div>
       {aba === 'outros' ? <OutrosDados /> : <>
       <div className="kpis">
-        <a className="kpi azul" href="https://timeoperacao.site/#painel" target="_blank" rel="noopener noreferrer"><span>{w.Plural} inspecionad{w.area === 'infraestrutura' ? 'os' : 'as'}</span><b>{ultima.size}</b></a>
-        <a className="kpi verde" href="https://timeoperacao.site/#painel" target="_blank" rel="noopener noreferrer"><span>Visitas concluídas</span><b>{feitas.length}</b></a>
-        <a className="kpi vermelho" href="https://timeoperacao.site/#painel" target="_blank" rel="noopener noreferrer"><span>Ambientes péssimos</span><b>{totalPess}</b></a>
-        <a className="kpi ouro" href="https://timeoperacao.site/#painel" target="_blank" rel="noopener noreferrer"><span>Em andamento</span><b>{vs.filter((v) => v.status === 'draft').length}</b></a>
+        <a className="kpi azul" href="https://timeemcampo.site/#painel" target="_blank" rel="noopener noreferrer"><span>{w.Plural} inspecionad{w.area === 'infraestrutura' ? 'os' : 'as'}</span><b>{ultima.size}</b></a>
+        <a className="kpi verde" href="https://timeemcampo.site/#painel" target="_blank" rel="noopener noreferrer"><span>Visitas concluídas</span><b>{feitas.length}</b></a>
+        <a className="kpi vermelho" href="https://timeemcampo.site/#painel" target="_blank" rel="noopener noreferrer"><span>Ambientes péssimos</span><b>{totalPess}</b></a>
+        <a className="kpi ouro" href="https://timeemcampo.site/#painel" target="_blank" rel="noopener noreferrer"><span>Em andamento</span><b>{vs.filter((v) => v.status === 'draft').length}</b></a>
       </div>
-      {!feitas.length && <a className="fx-vazio" href="https://timeoperacao.site/#painel" target="_blank" rel="noopener noreferrer">Nenhuma inspeção concluída ainda.<small>Toque para abrir</small></a>}
+      {!feitas.length && <a className="fx-vazio" href="https://timeemcampo.site/#painel" target="_blank" rel="noopener noreferrer">Nenhuma inspeção concluída ainda.<small>Toque para abrir</small></a>}
       {piores.length > 0 && (<><h3>Ranking: {w.plural} em pior situação</h3>
         <table className="tabela"><thead><tr><th>{w.Singular}</th><th>Péssimos</th><th>Índice</th></tr></thead>
-          <tbody>{piores.map(({ v, pess, pontos }) => <tr key={v.unit_id} className="clicavel" onClick={() => window.open('https://timeoperacao.site/#painel', '_blank', 'noopener')}><td>{nome(v.unit_id)}<small className="sub"> · {dataBR(v.inspected_on)}</small></td><td className={pess ? 'alerta' : ''}>{pess}</td><td>{pontos}</td></tr>)}</tbody></table>
+          <tbody>{piores.map(({ v, pess, pontos }) => <tr key={v.unit_id} className="clicavel" onClick={() => window.open('https://timeemcampo.site/#painel', '_blank', 'noopener')}><td>{nome(v.unit_id)}<small className="sub"> · {dataBR(v.inspected_on)}</small></td><td className={pess ? 'alerta' : ''}>{pess}</td><td>{pontos}</td></tr>)}</tbody></table>
         <p className="dica">Índice de 0 (tudo bom) a 100 (tudo péssimo), pela última visita de cada {w.Singular.toLowerCase()}.</p></>)}
       {pessimos.length > 0 && (<><h3>🚨 Ambientes péssimos (resolver primeiro)</h3>
         <table className="tabela"><thead><tr><th>{w.Singular}</th><th>Ambiente</th><th>Problema</th></tr></thead>
-          <tbody>{pessimos.slice(0, premium ? 30 : 8).map((p, i) => <tr key={i} className="clicavel" onClick={() => window.open('https://timeoperacao.site/#painel', '_blank', 'noopener')}><td>{p.escola}</td><td>{p.amb}</td><td>{p.cat || '—'}</td></tr>)}</tbody></table>
-        {pessimos.length > (premium ? 30 : 8) && <p className="dica">E mais {pessimos.length - (premium ? 30 : 8)} no Time Operação.</p>}</>)}
+          <tbody>{pessimos.slice(0, premium ? 30 : 8).map((p, i) => <tr key={i} className="clicavel" onClick={() => window.open('https://timeemcampo.site/#painel', '_blank', 'noopener')}><td>{p.escola}</td><td>{p.amb}</td><td>{p.cat || '—'}</td></tr>)}</tbody></table>
+        {pessimos.length > (premium ? 30 : 8) && <p className="dica">E mais {pessimos.length - (premium ? 30 : 8)} no Time em Campo.</p>}</>)}
       <BotaoRelatorio semPeriodo gerar={() => ({
         titulo: `Inspeção ${w.das}`, sub: `Pela última visita de cada ${w.Singular.toLowerCase()}`,
         numeros: [{ rotulo: `${w.Plural} inspecionad${w.area === 'infraestrutura' ? 'os' : 'as'}`, valor: ultima.size, cor: 'azul' }, { rotulo: 'Visitas concluídas', valor: feitas.length, cor: 'verde' }, { rotulo: 'Ambientes péssimos', valor: totalPess, cor: 'vermelho' }, { rotulo: 'Em andamento', valor: vs.filter((v) => v.status === 'draft').length, cor: 'ouro' }],
@@ -77,7 +77,7 @@ export function InspecaoResumo({ premium }: { premium?: boolean }) {
         ],
       })} />
       </>}
-      <a className="quieto largo" href="https://timeoperacao.site/" target="_blank" rel="noopener noreferrer">Abrir o Time Operação ↗</a>
+      <a className="quieto largo" href="https://timeemcampo.site/" target="_blank" rel="noopener noreferrer">Abrir o Time em Campo ↗</a>
     </section>
   )
 }

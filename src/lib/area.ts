@@ -4,7 +4,7 @@ import { db, ORG } from './firebase'
 
 /*
  * B3-01 (dono 06/12): a área da secretaria (orgaos/{ORG}/config/area, gravada pelo Time ADM) muda as palavras
- * dos cartões do Time Operação no painel: escolas, unidades de saúde ou prédios públicos.
+ * dos cartões do Time em Campo no painel: escolas, unidades de saúde ou prédios públicos.
  */
 export type Palavras = { Plural: string; plural: string; Singular: string; das: string; area: 'educacao' | 'saude' | 'infraestrutura' | 'assistencia' }
 const P: Record<Palavras['area'], Palavras> = {

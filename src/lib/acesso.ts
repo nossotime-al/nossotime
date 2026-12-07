@@ -32,7 +32,7 @@ export async function criarConvite(tipo: Tipo, horas: 48 | 72, nome_sugerido = '
     tipo, setor_id: setor_id || undefined, sem_setor: tipo === 'setor' && !setor_id && sem_setor ? true : undefined, nome_sugerido: nome_sugerido || undefined, criado_por: u.uid, criado_em: agora,
     expira_em: agora + horas * 3600e3, usado: false, revogado: false, op_modulos: op ?? undefined,
   }))
-  // acesso ao Time Operação junto: o mesmo link libera lá também
+  // acesso ao Time em Campo junto: o mesmo link libera lá também
   if (op) {
     await set(ref(db, `orgaos/${ORG}/convites/${hash}`), limpo({
       role: op.resolver ? 'operador_chamados' : 'inspetor', escopo_tela: op.inspecao && (op.abrir || op.resolver) ? 'ambos' : op.inspecao ? 'inspecao' : 'chamados', modulos: op, criado_por: u.uid, criado_em: agora,
@@ -74,10 +74,10 @@ export async function aceitarConvite(token: string, nome: string, email: string,
     contaNova = true
     await updateProfile(user, { displayName: nome.trim() }).catch(() => undefined)
   } catch (e) {
-    // a mesma conta já usada no Time Operação: entra com a mesma senha e aceita o convite
+    // a mesma conta já usada no Time em Campo: entra com a mesma senha e aceita o convite
     if ((e as { code?: string }).code !== 'auth/email-already-in-use') throw e
     try { user = (await signInWithEmailAndPassword(auth, email.trim(), senha)).user }
-    catch { throw new Error('Este e-mail já tem conta (Time Operação ou Nosso Time). Use a mesma senha de lá, ou toque em "Esqueci a senha" na tela de entrada.') }
+    catch { throw new Error('Este e-mail já tem conta (Time em Campo ou Nosso Time). Use a mesma senha de lá, ou toque em "Esqueci a senha" na tela de entrada.') }
     const ja = await get(no('membros', user.uid))
     if (ja.exists()) throw new Error('Você já tem acesso ao Nosso Time. Use "Entrar" na tela inicial.')
   }
@@ -120,7 +120,7 @@ export async function aceitarConvite(token: string, nome: string, email: string,
   if (c!.op || c!.op_modulos) await liberarTimeOperacao(uid, nome.trim(), user.email ?? '', c!.hash)
 }
 
-/** Convite com acesso ao Time Operação: cria o perfil de lá com o mesmo convite. */
+/** Convite com acesso ao Time em Campo: cria o perfil de lá com o mesmo convite. */
 async function liberarTimeOperacao(uid: string, nome: string, email: string, hash: string) {
   try {
     const cv = await get(ref(db, `orgaos/${ORG}/convites/${hash}`))
@@ -214,11 +214,11 @@ export function escolherOrgao(l: OrgaoNT[]) {
   usarOrgao(l[0].inst, l[0].org)
 }
 
-/** Mudar Plataforma: se a pessoa também tem acesso ao Time Operação, devolve o link para ir direto. */
+/** Mudar Plataforma: se a pessoa também tem acesso ao Time em Campo, devolve o link para ir direto. */
 export async function linkTimeOperacao(uid: string): Promise<string> {
   const m = await get(ref(db, `usuarios_orgao/${uid}`)).catch(() => null)
   const orgao = (m?.val() as string) || ''
-  if (orgao) return `https://timeoperacao.site/?orgao=${orgao}&de=nt`
+  if (orgao) return `https://timeemcampo.site/?orgao=${orgao}&de=nt`
   const u = await get(ref(db, `orgaos/${ORG}/usuarios/${uid}/ativo`)).catch(() => null)
-  return u?.val() === true ? `https://timeoperacao.site/?orgao=${ORG}&de=nt` : ''
+  return u?.val() === true ? `https://timeemcampo.site/?orgao=${ORG}&de=nt` : ''
 }

@@ -16,7 +16,7 @@ import { Titulo } from '../ui'
 type Ch = { id: string; unidade_id: number; unidade_nome: string; ambiente?: string; categoria_problema?: string; descricao?: string; prioridade: string; status: string; prazo: number; aberto_em?: number; resolvido_em?: number; responsavel_nome?: string; foto_antes?: { url: string }; foto_depois?: { url: string } }
 type Vis = { id: string; unit_id: number; status: string; inspected_on: string; inspector?: string; rooms?: { name: string; situacao?: string; categoria_problema?: string }[] }
 type Sec = { org: string; nome: string }
-const OP = 'https://timeoperacao.site/'
+const OP = 'https://timeemcampo.site/'
 const lista = <T,>(v: unknown) => Object.entries((v ?? {}) as Record<string, object>).map(([id, x]) => ({ ...x, id }) as T)
 const abertoCh = (c: Ch) => c.status === 'aberto' || c.status === 'andamento'
 const dataBR = (d: string) => d.split('-').reverse().join('/')
@@ -113,7 +113,7 @@ export function Secretaria({ s, itens, voltar, unidades: rotU = 'Unidades' }: { 
       ...r,
       numeros: [...r.numeros, { rotulo: 'Chamados das unidades abertos', valor: csP.filter(abertoCh).length, cor: 'azul' }, { rotulo: 'Inspeções', valor: vP.length, cor: 'verde' }],
       secoes: [...r.secoes,
-        { titulo: 'Chamados das unidades (Time Operação)', colunas: ['Unidade', 'Ambiente', 'Problema', 'Prioridade', 'Situação'], linhas: csP.map((c) => [c.unidade_nome, c.ambiente ?? '-', c.categoria_problema ?? '-', c.prioridade, abertoCh(c) ? (c.prazo < agora ? 'Atrasado' : 'Aberto') : 'Resolvido']), vazio: 'Nenhum chamado no período.' },
+        { titulo: 'Chamados das unidades (Time em Campo)', colunas: ['Unidade', 'Ambiente', 'Problema', 'Prioridade', 'Situação'], linhas: csP.map((c) => [c.unidade_nome, c.ambiente ?? '-', c.categoria_problema ?? '-', c.prioridade, abertoCh(c) ? (c.prazo < agora ? 'Atrasado' : 'Aberto') : 'Resolvido']), vazio: 'Nenhum chamado no período.' },
         { titulo: 'Inspeções', colunas: ['Unidade', 'Data', 'Ambientes péssimos'], linhas: vP.map((v) => [nomeU(v.unit_id), dataBR(v.inspected_on), pessimos(v).map((x) => x.name).join(', ') || '-']), vazio: 'Nenhuma inspeção no período.' },
         { titulo: 'Unidades', colunas: ['Unidade', 'Chamados abertos', 'Urgentes', 'Resolvidos', 'Última inspeção'], linhas: unidades.map((u) => [u.nome, u.abertos, u.urg, u.resolvidos, u.ult ? dataBR(u.ult.inspected_on) : '-']), barra: 1 },
       ],
@@ -200,7 +200,7 @@ export function Secretaria({ s, itens, voltar, unidades: rotU = 'Unidades' }: { 
             <span><b>{u.nome}</b><small>{u.abertos} chamado{u.abertos === 1 ? '' : 's'} aberto{u.abertos === 1 ? '' : 's'}{u.urg ? ` · ${u.urg} urgente${u.urg === 1 ? '' : 's'}` : ''} · {u.resolvidos} resolvido{u.resolvidos === 1 ? '' : 's'} · última inspeção {u.ult ? dataBR(u.ult.inspected_on) : '—'}</small></span>
           </a>
         ))}
-        {!unidades.length && vazio('Nenhuma unidade cadastrada no Time Operação.')}
+        {!unidades.length && vazio('Nenhuma unidade cadastrada no Time em Campo.')}
       </section>}
     </div>
   )

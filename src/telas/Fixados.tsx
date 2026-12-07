@@ -10,10 +10,10 @@ import { pedirSenha } from './PedirSenha'
 /*
  * "Adicionar ao painel" (pedido do dono, 30/11): o Prefeito, o Governador e o Secretário colocam no painel
  * principal e na Sala de Comando qualquer dado de qualquer secretaria que podem ver: o resumo da secretaria,
- * os chamados e as inspeções do Time Operação, uma unidade (escola, UBS…) ou um comando específico.
+ * os chamados e as inspeções do Time em Campo, uma unidade (escola, UBS…) ou um comando específico.
  * Tudo é ao vivo e tocável. Tirar pede a senha de 6 dígitos.
  */
-const OP = 'https://timeoperacao.site/'
+const OP = 'https://timeemcampo.site/'
 type Ch = { id: string; unidade_id?: number | string; unidade_nome?: string; ambiente?: string; categoria_problema?: string; prioridade?: string; status?: string; prazo?: number; aberto_em?: number; resolvido_em?: number; responsavel_nome?: string }
 type Vis = { id: string; unit_id: number | string; status: string; inspected_on: string; inspector?: string; rooms?: { name?: string; situacao?: string; categoria_problema?: string }[] }
 export type DadosOrg = { itens: Item[] | null; chs: Ch[] | null; vis: Vis[] | null; unid: Record<string, string> }
@@ -89,7 +89,7 @@ export function vistaDe(f: Fixado, d: DadosOrg, agora = Date.now()): Vista {
   const vis = doU(d.vis).sort((a, b) => (b.inspected_on || '').localeCompare(a.inspected_on || ''))
   const ab = chs.filter(chAberto), atr = ab.filter((c) => (c.prazo ?? Infinity) < agora), res = chs.filter((c) => c.status === 'resolvido')
   const lc = (l: Ch[]) => l.map((c) => linCh(c, agora)), lv = (l: Vis[]) => l.map((v) => linVis(v, nomeU(v.unit_id)))
-  if (f.tipo === 'chamados') return { ...base, vazio: 'Nenhum chamado em aberto.', linhas: lc(ab), atalho: { t: 'Abrir Chamados no Time Operação', ir: OP + '#chamados' },
+  if (f.tipo === 'chamados') return { ...base, vazio: 'Nenhum chamado em aberto.', linhas: lc(ab), atalho: { t: 'Abrir Chamados no Time em Campo', ir: OP + '#chamados' },
     numeros: [
       { rotulo: 'Abertos', valor: ab.length, cor: 'azul', linhas: lc(ab), vazio: 'Nenhum chamado aberto.' },
       { rotulo: 'Atrasados', valor: atr.length, cor: 'verm', linhas: lc(atr), vazio: 'Nenhum chamado atrasado.' },
@@ -97,14 +97,14 @@ export function vistaDe(f: Fixado, d: DadosOrg, agora = Date.now()): Vista {
     ] }
   const feitas = vis.filter((v) => v.status === 'completed')
   const pess = feitas.flatMap((v) => (v.rooms ?? []).filter((a) => a.situacao === 'Péssimo').map((a) => ({ t: `${nomeU(v.unit_id)} · ${a.name ?? 'Ambiente'}`, s: [a.categoria_problema, dataBR(v.inspected_on)].filter(Boolean).join(' · '), cor: 'var(--alerta)', fora: OP + '#painel' })))
-  if (f.tipo === 'inspecoes') return { ...base, vazio: 'Nenhuma inspeção ainda.', linhas: lv(vis), atalho: { t: 'Abrir a Inspeção no Time Operação', ir: OP + '#painel' },
+  if (f.tipo === 'inspecoes') return { ...base, vazio: 'Nenhuma inspeção ainda.', linhas: lv(vis), atalho: { t: 'Abrir a Inspeção no Time em Campo', ir: OP + '#painel' },
     numeros: [
       { rotulo: 'Visitas', valor: feitas.length, cor: 'azul', linhas: lv(feitas), vazio: 'Nenhuma visita concluída.' },
       { rotulo: 'Péssimos', valor: pess.length, cor: 'verm', linhas: pess, vazio: 'Nenhum ambiente péssimo.' },
       { rotulo: 'Em andamento', valor: vis.filter((v) => v.status === 'draft').length, cor: 'ouro', linhas: lv(vis.filter((v) => v.status === 'draft')), vazio: 'Nenhuma visita em andamento.' },
     ] }
   // unidade: chamados + inspeções daquela escola/UBS
-  return { ...base, vazio: 'Nada registrado nesta unidade ainda.', linhas: [...lc(ab), ...lv(vis.slice(0, 3))], atalho: { t: 'Abrir no Time Operação', ir: OP },
+  return { ...base, vazio: 'Nada registrado nesta unidade ainda.', linhas: [...lc(ab), ...lv(vis.slice(0, 3))], atalho: { t: 'Abrir no Time em Campo', ir: OP },
     numeros: [
       { rotulo: 'Chamados abertos', valor: ab.length, cor: 'azul', linhas: lc(ab), vazio: 'Nenhum chamado aberto.' },
       { rotulo: 'Atrasados', valor: atr.length, cor: 'verm', linhas: lc(atr), vazio: 'Nenhum chamado atrasado.' },
@@ -172,8 +172,8 @@ export function AdicionarAoPainel({ fechar, coluna, todas, nomeOrg, aoEscolher }
     return [
       { grupo: 'A secretaria inteira', ops: [
         { tipo: 'secretaria', titulo: `Resumo · ${s}`, sub: 'comandos e tarefas em aberto, atrasados e % no prazo', busca: s },
-        { tipo: 'chamados', titulo: `Chamados · ${s}`, sub: 'Time Operação: abertos, atrasados e resolvidos', busca: s + ' chamados' },
-        { tipo: 'inspecoes', titulo: `Inspeções · ${s}`, sub: 'Time Operação: visitas, ambientes péssimos', busca: s + ' inspeções inspecao' },
+        { tipo: 'chamados', titulo: `Chamados · ${s}`, sub: 'Time em Campo: abertos, atrasados e resolvidos', busca: s + ' chamados' },
+        { tipo: 'inspecoes', titulo: `Inspeções · ${s}`, sub: 'Time em Campo: visitas, ambientes péssimos', busca: s + ' inspeções inspecao' },
       ] },
       { grupo: `Unidades (${unidades.length})`, ops: unidades.map(([id, n]) => ({ tipo: 'unidade' as const, ref: id, titulo: n, sub: 'chamados e inspeções desta unidade', busca: n })) },
       { grupo: `Comandos, monitoramentos e tarefas em aberto (${itens.length})`, ops: itens.map((i) => ({ tipo: 'item' as const, ref: i.id, titulo: i.titulo, sub: [nomeFormato(i), 'prazo ' + quando(i.prazo), i.responsavel_nome].filter(Boolean).join(' · '), busca: i.titulo + ' ' + (i.responsavel_nome ?? '') })) },

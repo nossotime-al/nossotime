@@ -212,9 +212,9 @@ export type Convite = {
   antessala?: boolean
   /** B2-23: servidor entra sem setor (o ADM coloca depois). */
   sem_setor?: boolean
-  /** Acesso junto ao Time Operação (timeoperacao.site). */
+  /** Acesso junto ao Time em Campo (timeemcampo.site). */
   op?: AcessoOp
-  /** Módulos do Time Operação liberados junto (Inspeção, Abrir chamado, Resolver). */
+  /** Módulos do Time em Campo liberados junto (Inspeção, Abrir chamado, Resolver). */
   op_modulos?: ModulosOp
 }
 export type ModulosOp = { inspecao?: boolean; abrir?: boolean; resolver?: boolean }

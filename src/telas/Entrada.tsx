@@ -200,7 +200,7 @@ export function Entrada({ sessao, temPerfil, ativo, aoMudar }: { sessao: boolean
   return (
     <section className="cartao entrada"><Marca />
       <Mensagens />
-      {new URLSearchParams(location.search).get('de') === 'op' && <p className="aviso-plat">Você veio do Time Operação. Entre uma vez com o <b>mesmo e-mail e senha</b>; depois fica salvo neste aparelho.</p>}
+      {new URLSearchParams(location.search).get('de') === 'op' && <p className="aviso-plat">Você veio do Time em Campo. Entre uma vez com o <b>mesmo e-mail e senha</b>; depois fica salvo neste aparelho.</p>}
       <form onSubmit={enviar}>
         {modo !== 'dono' && <label className="campo">E-mail<input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>}
         {modo !== 'senha' && <CampoSenha valor={senha} mudar={setSenha} nova={modo === 'dono'} />}
