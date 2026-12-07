@@ -26,7 +26,7 @@ export function Barra({ pct }: { pct: number }) {
 
 /** Cartão de Comando / Chamado / Monitoramento / Obra na lista. Urgente pisca. */
 /** novidade (B2-03): motivo da notificação não lida deste cartão; o cartão ganha borda laranja e a faixa. */
-export function CartaoItem({ i, abrir, novidade }: { i: Item; abrir: () => void; novidade?: string }) {
+export function CartaoItem({ i, abrir, novidade, tags }: { i: Item; abrir: () => void; novidade?: string; tags?: ReactNode }) {
   const atr = atrasado(i)
   const pct = percentual(i)
   const urg = i.nivel === 'urgente' && i.status !== 'resolvido' && i.status !== 'rejeitado' && i.status !== 'cancelado'
@@ -37,6 +37,7 @@ export function CartaoItem({ i, abrir, novidade }: { i: Item; abrir: () => void;
         {atr && <span className="tag a">ATRASADO</span>}
         {i.nivel === 'media' && <span className="tag">Média</span>}
         <span className="tag">{rotuloItem(i)}</span>
+        {tags}
         {i.status === 'resolvido' && <span className="tag v">Resolvido</span>}
         {i.status === 'rejeitado' && <span className="tag">Rejeitado</span>}
         {i.status === 'cancelado' && <span className="tag">Cancelado</span>}
@@ -183,7 +184,7 @@ export function EscolherPessoas({ membros, escolhidos, mudar, online, fixos }: {
 }
 
 /** Ajuda "?" (dono 07/12): telas com título conhecido ganham o "?" ao lado do nome. */
-const AJUDA_TITULO: [RegExp, string][] = [[/^Demandas$|^Comandos e Tarefas$/, 'demandas'], [/^Reuniões$/, 'reunioes'], [/^Chat$/, 'chat'], [/^Configurações$/, 'ajustes'],
+const AJUDA_TITULO: [RegExp, string][] = [[/^Demandas$|^Comandos e Tarefas$|^Meus comandos$|^Minhas tarefas$/, 'demandas'], [/^Reuniões$/, 'reunioes'], [/^Chat$/, 'chat'], [/^Configurações$/, 'ajustes'],
   [/^Avisos$|^Novo aviso$/, 'avisos'], [/^Sala de Comando$/, 'sala'], [/^Secretarias$/, 'secretarias'], [/^Antessala/, 'antessala'], [/^Acessos e convites$/, 'adm'], [/^Novo /, 'novo']]
 export const Titulo = ({ sobre, titulo, children, ajuda }: { sobre?: string; titulo: string; children?: ReactNode; ajuda?: string }) => {
   const chave = ajuda ?? AJUDA_TITULO.find(([r]) => r.test(titulo))?.[1]

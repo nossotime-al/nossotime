@@ -1072,3 +1072,7 @@ b.arroba { color:var(--acento); font-weight:600 }
 .bq-tit { display:inline-flex; align-items:center; gap:8px }
 .bq-op .bq-nome { display:flex; flex-direction:row; align-items:center; gap:12px; flex:1; text-align:left } .bq-op .bq-nome > span { display:grid; text-align:left }
 .bq-op .bq-chave { display:inline-flex; align-items:center; gap:5px; font-size:13px }
+
+/* dono 07/12: tarefa de servidor na lista do chefe e tarefa monitorada */
+.item .tag.equipe { background:rgba(79,179,242,.16); color:#4fb3f2 }
+.item .tag.mon { background:rgba(217,166,55,.2); color:#d9a637; font-weight:700 }
