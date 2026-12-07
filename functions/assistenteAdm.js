@@ -1,0 +1,189 @@
+/*
+ * Assistente do dono no Time ADM (pedido do dono 07/12, Modelo A "conversa ao lado").
+ * Usa o CLAUDE (API da Anthropic, segredo ANTHROPIC_CHAVE, cobrança na conta do dono), não o Gemini.
+ * Só o dono usa. O assistente NUNCA grava nada: devolve uma PROPOSTA de mudança, presa ao cliente aberto na tela.
+ * O Time ADM mostra a proposta pintada (verde = novo, amarelo = mudou) e só grava depois do "Salvar" com a
+ * senha de 6 dígitos. A mudança vale SÓ para aquele cliente (dono 07/12): os outros clientes não mudam.
+ *
+ * Pedidos (POST, crachá do Firebase no Authorization):
+ *  - { tipo: 'conversar', cliente_id, tela, mensagens: [{ papel: 'user'|'assistant', texto, anexos?: [{ mime, b64, nome }] }] }
+ *    -> { texto, proposta }  (foto e PDF vão direto para o Claude)
+ *  - { tipo: 'transcrever', audio: { mime, b64 } } -> { texto }  (a fala vira texto pelo Gemini; o dono vê antes de enviar)
+ * Gasto guardado em timeadm/consumo_claude/{AAAA-MM} (para o contador de gastos do fim do Bloco 3).
+ */
+const functions = require('@google-cloud/functions-framework')
+const admin = require('firebase-admin')
+
+const ORIGENS = ['https://timeadm.site', 'https://www.timeadm.site']
+const DONO = 'bene.jr84@gmail.com'
+const MODELO = process.env.CLAUDE_MODELO || 'claude-opus-5-5'
+const MIMES_IMG = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
+const MAX_B64 = 14 * 1024 * 1024 // por anexo (~10 MB de arquivo)
+const MAX_TOTAL = 28 * 1024 * 1024
+const idOk = (x) => typeof x === 'string' && /^[\w-]{1,128}$/.test(x)
+const mesDe = (t) => new Date(t).toLocaleDateString('sv-SE', { timeZone: 'America/Maceio' }).slice(0, 7)
+const erro = (msg, codigo) => Object.assign(new Error(msg), { codigo })
+
+/* ------------------------------------------------------------------ formato da resposta (saída estruturada) */
+const nulo = (s) => ({ anyOf: [s, { type: 'null' }] })
+const txt = { type: 'string' }
+const lista = (items) => ({ type: 'array', items })
+const obj = (properties) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false })
+const PERGUNTA = obj({
+  id: txt, texto: txt,
+  tipo: { type: 'string', enum: ['sim_nao', 'escolha', 'varias', 'numero', 'texto'] },
+  opcoes: lista(txt), ruim: lista(txt), indice: { type: 'boolean' }, opcional: { type: 'boolean' },
+})
+const ESQUEMA = obj({
+  resposta: txt,
+  cliente: nulo(obj({
+    nome: nulo(txt), prefeitura: nulo(txt), marca_nome: nulo(txt), ibge_codigo: nulo(txt),
+    area: nulo({ type: 'string', enum: ['educacao', 'saude', 'infraestrutura', 'assistencia'] }),
+    ambientes: nulo(lista(txt)),
+  })),
+  formularios: lista(obj({
+    acao: { type: 'string', enum: ['criar', 'editar', 'apagar'] },
+    id: txt, nome: txt, descricao: txt,
+    local: { type: 'string', enum: ['endereco', 'unidade'] },
+    foto: { type: 'string', enum: ['obrigatoria', 'opcional'] },
+    cor: txt, perguntas: lista(PERGUNTA),
+  })),
+  acessos: lista(obj({ uid: txt, formulario: txt, liberar: { type: 'boolean' } })),
+})
+
+const SISTEMA = `Você é o assistente do dono da empresa Nosso Time dentro do Time ADM, o painel onde ele configura os clientes
+(prefeituras, governos e secretarias) dos apps Nosso Time e Time Operação. Fale em português do Brasil, simples, frases curtas,
+sem jargão técnico e sem emoji. O dono não é programador.
+
+O que você pode propor (nunca grava nada sozinho; o dono vê a proposta pintada na tela e salva com a senha dele):
+1. Dados do cliente ("cliente"): nome, prefeitura (ou governo), marca_nome (nome que vai junto da marca "Nosso Time ..."),
+   ibge_codigo (7 números cidade, 2 números estado), area (educacao, saude, infraestrutura, assistencia) e ambientes
+   (lista dos ambientes da vistoria do prédio). Mande só os campos que mudam; os outros em null. Sem mudança: cliente = null.
+2. Formulários das equipes ("formularios"): trabalho de campo que NÃO é a vistoria do prédio (a vistoria de escola, unidade de
+   saúde, CRAS etc. já existe). Cada assunto é um formulário separado. Regras fixas: a foto de entrada do local com GPS é
+   sempre obrigatória (não precisa pergunta para isso); foto = 'obrigatoria' na maioria, 'opcional' só quando prova por foto
+   não faz sentido; sem IA no preenchimento.
+   - acao 'criar': id novo começando com "p_" (letras minúsculas, números e _), nome, descricao curta, local ('endereco' = vai
+     a um endereço com GPS; 'unidade' = numa unidade cadastrada), foto, cor em hex (#rrggbb, escura o bastante para texto branco),
+     perguntas.
+   - acao 'editar': SÓ formulários próprios do cliente (proprio = true na tela). Mande o formulário inteiro já com a mudança.
+     Formulário pronto do catálogo não se edita: proponha criar um próprio parecido.
+   - acao 'apagar': só próprio; mande id e nome, o resto vazio.
+   Perguntas: id curto (minúsculas e _), texto, tipo (sim_nao, escolha, varias, numero, texto). sim_nao usa opcoes ["Sim","Não"].
+   escolha/varias precisam de pelo menos 2 opcoes. "ruim" = respostas que contam como ruins (ficam vermelhas e entram no
+   índice). indice = true quando a resposta deve aparecer em "Outros dados" no painel do chefe (sim/não, escolhas e números
+   importantes). opcional = true só para texto livre ou várias escolhas que podem ficar em branco. Use [] quando não houver.
+3. Acesso das pessoas aos formulários ("acessos"): uid da pessoa (da lista de pessoas da tela), id do formulário, liberar
+   true/false.
+
+Regras:
+- Tudo vale SÓ para o cliente aberto na tela. Nunca proponha mudar outro cliente. Se o dono pedir algo de outro cliente,
+  diga que ele precisa abrir aquele cliente.
+- Se o pedido não estiver claro, pergunte antes de propor (proposta vazia: cliente null, formularios [], acessos []).
+- Se vier foto ou PDF (ex.: uma ficha de papel), leia e transforme em formulário fiel ao documento.
+- Em "resposta", diga em poucas linhas o que você propõe e lembre que ele confere na tela e salva com a senha.
+  Não repita a proposta inteira na resposta.
+- Não invente dados que você não tem (código IBGE, por exemplo): pergunte.`
+
+/** Monta o conteúdo de uma mensagem do dono: anexos (foto/PDF) + texto. */
+function conteudo(m) {
+  const partes = []
+  for (const a of Array.isArray(m.anexos) ? m.anexos.slice(0, 8) : []) {
+    if (!a || typeof a.b64 !== 'string' || a.b64.length > MAX_B64) throw erro('Anexo grande demais (até 10 MB cada).', 400)
+    const nome = String(a.nome || '').slice(0, 120)
+    if (a.mime === 'application/pdf') partes.push({ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: a.b64 }, ...(nome ? { title: nome } : {}) })
+    else if (MIMES_IMG.includes(a.mime)) partes.push({ type: 'image', source: { type: 'base64', media_type: a.mime, data: a.b64 } })
+    else throw erro('Só dá para anexar foto (JPG, PNG, WEBP) ou PDF.', 400)
+  }
+  partes.push({ type: 'text', text: String(m.texto || '(sem texto, veja o anexo)').slice(0, 20000) })
+  return partes
+}
+
+async function conversar(u, corpo) {
+  const chave = process.env.ANTHROPIC_CHAVE
+  if (!chave) throw erro('O assistente ainda não foi ligado (falta a chave do Claude, ANTHROPIC_CHAVE).', 503)
+  const { cliente_id, tela, mensagens } = corpo
+  if (!idOk(cliente_id) || !Array.isArray(mensagens) || !mensagens.length || mensagens.length > 60) throw erro('Pedido inválido.', 400)
+  if (JSON.stringify(mensagens).length > MAX_TOTAL) throw erro('A conversa ficou grande demais com os anexos. Comece uma conversa nova.', 413)
+  const existe = (await admin.database().ref(`timeadm/clientes/${cliente_id}/id`).get()).exists()
+  if (!existe) throw erro('Cliente não encontrado.', 404)
+  const msgs = mensagens.map((m) => (m.papel === 'assistant'
+    ? { role: 'assistant', content: String(m.texto || '').slice(0, 20000) || '.' }
+    : { role: 'user', content: conteudo(m) }))
+  if (msgs[0].role !== 'user' || msgs[msgs.length - 1].role !== 'user') throw erro('Pedido inválido.', 400)
+  // a tela atual do cliente vai junto da última mensagem (assim o começo da conversa fica no cache)
+  const telaTxt = JSON.stringify({ cliente_id, ...(tela && typeof tela === 'object' ? tela : {}) }).slice(0, 120000)
+  msgs[msgs.length - 1].content.unshift({ type: 'text', text: `TELA ATUAL DO CLIENTE ABERTO (só ele pode mudar):\n${telaTxt}` })
+
+  const Anthropic = require('@anthropic-ai/sdk').default
+  const claude = new Anthropic({ apiKey: chave })
+  const pedido = {
+    model: MODELO, max_tokens: 32000, system: SISTEMA, messages: msgs,
+    cache_control: { type: 'ephemeral' },
+    output_config: { format: { type: 'json_schema', schema: ESQUEMA } },
+  }
+  let r
+  try {
+    // se o Claude recusar por engano, a Anthropic tenta de novo no modelo reserva recomendado (fallbacks "default")
+    r = await claude.beta.messages.stream({ ...pedido, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' }).finalMessage()
+  } catch (e) {
+    if (!(e instanceof Anthropic.BadRequestError)) throw e
+    r = await claude.messages.stream(pedido).finalMessage()
+  }
+  const uso = r.usage || {}
+  await admin.database().ref(`timeadm/consumo_claude/${mesDe(Date.now())}`).transaction((v) => ({
+    chamadas: (v?.chamadas || 0) + 1,
+    entrada: (v?.entrada || 0) + (uso.input_tokens || 0),
+    cache_lido: (v?.cache_lido || 0) + (uso.cache_read_input_tokens || 0),
+    cache_gravado: (v?.cache_gravado || 0) + (uso.cache_creation_input_tokens || 0),
+    saida: (v?.saida || 0) + (uso.output_tokens || 0),
+  })).catch(() => undefined)
+  if (r.stop_reason === 'refusal') return { texto: 'O assistente não quis responder este pedido. Tente escrever de outro jeito.', proposta: null }
+  if (r.stop_reason === 'max_tokens') throw erro('A resposta ficou grande demais. Peça uma parte de cada vez.', 502)
+  const bruto = r.content.filter((b) => b.type === 'text').map((b) => b.text).join('')
+  let j
+  try { j = JSON.parse(bruto) } catch { throw erro('O assistente respondeu fora do formato. Tente de novo.', 502) }
+  const proposta = { cliente: j.cliente || null, formularios: j.formularios || [], acessos: j.acessos || [] }
+  const vazia = !proposta.cliente && !proposta.formularios.length && !proposta.acessos.length
+  return { texto: String(j.resposta || ''), proposta: vazia ? null : { ...proposta, cliente_id } }
+}
+
+/** Fala do dono vira texto pelo Gemini (gasto pequeno, fora do limite dos clientes). */
+async function transcrever(audio) {
+  if (!audio || typeof audio.b64 !== 'string' || audio.b64.length > MAX_B64 || !/^audio\/[\w.+-]+$/.test(String(audio.mime))) throw erro('Áudio inválido.', 400)
+  const { gemini } = require('./ia')
+  const g = await gemini([
+    { text: 'Transcreva em português do Brasil, palavra por palavra, o que a pessoa fala neste áudio. Responda só com o texto falado, sem comentários. Se não houver fala, não escreva nada.' },
+    { inline_data: { mime_type: audio.mime, data: audio.b64 } },
+  ], 2000)
+  return { texto: String(g.texto || '').trim().slice(0, 8000) }
+}
+
+functions.http('assistenteAdm', async (req, res) => {
+  const o = req.get('Origin') || ''
+  if (ORIGENS.includes(o) || /^http:\/\/localhost:\d+$/.test(o)) res.set('Access-Control-Allow-Origin', o)
+  res.set('Vary', 'Origin')
+  res.set('Access-Control-Allow-Headers', 'Authorization, Content-Type')
+  res.set('Access-Control-Allow-Methods', 'POST')
+  res.set('Cache-Control', 'no-store')
+  if (req.method === 'OPTIONS') return res.status(204).send('')
+  if (req.method !== 'POST') return res.status(405).send('')
+  try {
+    const u = await admin.auth().verifyIdToken((req.get('Authorization') || '').replace(/^Bearer /, ''), true).catch(() => null)
+    if (!u) return res.status(401).json({ erro: 'Entre de novo no Time ADM.' })
+    if (!(u.email === DONO && u.email_verified)) return res.status(403).json({ erro: 'Só o dono usa o assistente.' })
+    const corpo = req.body || {}
+    if (corpo.tipo === 'transcrever') return res.json(await transcrever(corpo.audio))
+    if (corpo.tipo === 'conversar') return res.json(await conversar(u, corpo))
+    return res.status(400).json({ erro: 'Pedido inválido.' })
+  } catch (e) {
+    console.error('assistenteAdm', e.status || '', e.message)
+    const status = e.codigo || (e.status === 401 ? 503 : e.status === 429 || e.status === 529 ? 429 : 500)
+    const msg = e.codigo ? e.message
+      : e.status === 401 ? 'A chave do Claude não foi aceita. Confira o segredo ANTHROPIC_CHAVE.'
+      : e.status === 429 || e.status === 529 ? 'O Claude está ocupado agora. Tente de novo em 1 minuto.'
+      : e.status === 400 && /credit|billing/i.test(e.message) ? 'Sem crédito na conta da Anthropic. Coloque crédito em console.anthropic.com.'
+      : 'O assistente não respondeu agora. Tente de novo em instantes.'
+    return res.status(status).json({ erro: msg })
+  }
+})

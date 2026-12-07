@@ -6,6 +6,7 @@
     "node": "22"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
     "@google-cloud/functions-framework": "^3.4.0",
     "adm-zip": "^0.5.16",
     "firebase-admin": "^12.7.0",

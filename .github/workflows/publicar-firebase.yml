@@ -47,4 +47,5 @@ jobs:
       - run: bash functions/publicar-acoes.sh "${{ inputs.o_que == 'ia' && 'ia' || '' }}"
         env:
           GEMINI_CHAVE: ${{ secrets.GEMINI_CHAVE }}
+          ANTHROPIC_CHAVE: ${{ secrets.ANTHROPIC_CHAVE }}
           GEMINI_MODELO: ${{ vars.GEMINI_MODELO }}
