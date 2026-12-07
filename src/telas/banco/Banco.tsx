@@ -121,16 +121,18 @@ export function useTemaBanco(liga = true) {
 }
 
 /* ---------------------------------------------------------------- a gaveta (Modelo A) */
-type Aba = 'cartoes' | 'botoes' | 'efeitos' | 'layouts' | 'cores'
+type Aba = 'telas' | 'cartoes' | 'botoes' | 'efeitos' | 'layouts' | 'cores'
+/** Tela mãe do painel: na página N (pagina > 0) ou guardada no banco (pagina = 0). */
+export type TelaMae = { id: string; titulo: string; pagina: number }
 const ICONE: Record<string, string> = { comandos: '◆', campo: '⌂', dados: '▦', agenda: '◷', chefe: '★', cargo: '♦', botoes: '●' }
-export function GavetaBanco({ fechar, pagina, total, pecas, serve }: { fechar: () => void; pagina: number; total: number; pecas: { id: string; titulo: string }[]; serve: (b: ItemBanco) => boolean }) {
+export function GavetaBanco({ fechar, pagina, total, pecas, serve, telas, porTela, tirarTela }: { fechar: () => void; pagina: number; total: number; pecas: { id: string; titulo: string }[]; serve?: (b: ItemBanco) => boolean; telas: TelaMae[]; porTela: (id: string, pg: number) => void; tirarTela: (id: string) => void }) {
   const cfg = useMeuPainel()
-  const [aba, setAba] = useState<Aba>('cartoes')
+  const [aba, setAba] = useState<Aba>('telas')
   const [pg, setPg] = useState(Math.min(pagina, total))
   const [alvo, setAlvo] = useState(pecas[0]?.id ?? '')
   const [busca, setBusca] = useState('')
   const naPagina = (id: string) => cfg.banco?.[id] ? (cfg.paginas?.['bk-' + id] ?? 1) : 0
-  const filtra = (l: ItemBanco[]) => l.filter(serve).filter((b) => !busca || (b.titulo + ' ' + b.texto).toLowerCase().includes(busca.toLowerCase()))
+  const filtra = (l: ItemBanco[]) => l.filter((b) => (serve ? serve(b) : false)).filter((b) => !busca || (b.titulo + ' ' + b.texto).toLowerCase().includes(busca.toLowerCase()))
   const Linha = ({ b }: { b: ItemBanco }) => {
     const p = naPagina(b.id)
     return (
@@ -148,10 +150,26 @@ export function GavetaBanco({ fechar, pagina, total, pecas, serve }: { fechar: (
     <div className="gb-fundo" onClick={fechar}>
       <aside className="gb" role="dialog" aria-modal="true" aria-label="Banco do painel" onClick={(e) => e.stopPropagation()}>
         <header><b>Banco do painel</b><small>{quantos} {quantos === 1 ? 'item' : 'itens'} no seu painel</small><button type="button" className="gb-x" onClick={fechar} aria-label="Fechar">✕</button></header>
-        <nav className="gb-abas">{([['cartoes', 'Cartões'], ['botoes', 'Botões'], ['efeitos', 'Efeitos'], ['layouts', 'Layouts'], ['cores', 'Cores']] as [Aba, string][]).map(([k, t]) => <button key={k} type="button" className={aba === k ? 'on' : ''} onClick={() => setAba(k)}>{t}</button>)}</nav>
-        {(aba === 'cartoes' || aba === 'botoes') && <div className="gb-topo"><input placeholder="Procurar no banco" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Procurar no banco" />
+        <nav className="gb-abas">{([['telas', 'Telas do painel'], ...(serve ? [['cartoes', 'Cartões'], ['botoes', 'Botões'], ['efeitos', 'Efeitos'], ['layouts', 'Layouts'], ['cores', 'Cores']] : [])] as [Aba, string][]).map(([k, t]) => <button key={k} type="button" className={aba === k ? 'on' : ''} onClick={() => setAba(k)}>{t}</button>)}</nav>
+        {(aba === 'cartoes' || aba === 'botoes' || aba === 'telas') && <div className="gb-topo"><input placeholder="Procurar no banco" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Procurar no banco" />
           <label>Pôr na página <select value={pg} onChange={(e) => setPg(Number(e.target.value))}>{Array.from({ length: total }, (_, k) => <option key={k} value={k + 1}>{k + 1}</option>)}</select></label></div>}
         <div className="gb-lista">
+          {aba === 'telas' && (() => {
+            const l = telas.filter((t) => !busca || t.titulo.toLowerCase().includes(busca.toLowerCase()))
+            const guardadas = l.filter((t) => !t.pagina), postas = l.filter((t) => t.pagina)
+            const L = (t: TelaMae) => (
+              <div key={t.id} className={'gb-it' + (t.pagina ? ' posto' : '')}>
+                <i className="gb-ic g-comandos">▣</i>
+                <span><b>{t.titulo}</b><small>{t.pagina ? 'Tela principal do painel' : 'Guardada no banco'}</small></span>
+                {t.pagina ? <span className="gb-acoes"><small>Na página {t.pagina}</small><button type="button" className="quieto" onClick={() => tirarTela(t.id)}>Tirar</button></span>
+                  : <button type="button" className="primario" onClick={() => porTela(t.id, pg)}>Pôr na página {pg}</button>}
+              </div>
+            )
+            return <>
+              <section><h3>Guardadas no banco <small>{guardadas.length}</small></h3>{guardadas.length ? guardadas.map(L) : <p className="bk-vazio">Todas as telas estão nas páginas. Tirou uma, ela vem para cá.</p>}</section>
+              <section><h3>Nas páginas <small>{postas.length}</small></h3>{postas.map(L)}</section>
+            </>
+          })()}
           {aba === 'cartoes' && GRUPOS.map((g) => { const l = filtra(CARTOES.filter((c) => c.grupo === g.id)); return l.length ? <section key={g.id}><h3>{g.nome} <small>{l.length}</small></h3>{l.map((b) => <Linha key={b.id} b={b} />)}</section> : null })}
           {aba === 'botoes' && <section><h3>Botões inteligentes <small>mostram antes o que vão fazer</small></h3>{filtra(BOTOES).map((b) => <Linha key={b.id} b={b} />)}</section>}
           {aba === 'efeitos' && <section>
