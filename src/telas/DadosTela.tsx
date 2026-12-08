@@ -526,7 +526,10 @@ function Doencas({ sn, estado }: { sn: SinanDados | null; estado?: boolean }) {
 type PniDados = { base_alvo?: string; valor: number; ano: number; ate_mes: number; meses_faltando?: number[]; aviso?: string; aviso_meses?: string; coletado_em?: number; fonte?: string
   vacinas?: { nome: string; total: number; doses?: { dose: string; n: number }[] }[]; cobertura?: Record<string, { nome: string; meta: number; doses: number; cobertura: number | null; abaixo: boolean }> }
 const MES_NOME = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
-function Vacinacao({ pn, estado }: { pn: PniDados | null; estado?: boolean }) {
+function Vacinacao({ pn: pnBruto, estado }: { pn: PniDados | null; estado?: boolean }) {
+  // coleta que falhou antes da primeira leitura deixa só { erro, tentativa_em }: conta como "ainda sem dados" (erro toUpperCase 08/12)
+  const pn = pnBruto && typeof pnBruto.valor === 'number' ? pnBruto : null
+  const mesAte = pn ? MES_NOME[(Number(pn.ate_mes) || 0) - 1] : undefined
   const [verDoses, setVerDoses] = useState(false)
   const cob = Object.values(pn?.cobertura ?? {}).filter((c) => c.cobertura != null).sort((a, b) => (a.cobertura! - a.meta) - (b.cobertura! - b.meta))
   const semNumero = Object.values(pn?.cobertura ?? {}).filter((c) => c.cobertura == null)
@@ -534,7 +537,7 @@ function Vacinacao({ pn, estado }: { pn: PniDados | null; estado?: boolean }) {
   const n = (v: number) => v.toLocaleString('pt-BR')
   return (
     <section className="bloco dp-card dp-pagina">
-      <p className="dp-sec">SAÚDE · PNI · VACINAÇÃO{pn ? ` · ATÉ ${MES_NOME[pn.ate_mes - 1].toUpperCase()} DE ${pn.ano}` : ''}</p>
+      <p className="dp-sec">SAÚDE · PNI · VACINAÇÃO{pn && mesAte ? ` · ATÉ ${mesAte.toUpperCase()} DE ${pn.ano}` : pn?.ano ? ` · ${pn.ano}` : ''}</p>
       <div className="dp-tit"><b>Cobertura das vacinas das crianças</b><small>doses do ano comparadas com a meta do Ministério</small></div>
       {!pn && <p className="dica">A vacinação aparece aqui depois da primeira coleta automática (uma vez por semana).</p>}
       {pn && <>
