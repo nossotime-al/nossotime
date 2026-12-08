@@ -33,7 +33,7 @@ async function whatsappDoAviso(inst, org, uid, aviso) {
     return whatsapp([uid], process.env.WHATSAPP_MODELO_CIENCIA || 'aviso_ciencia', campos, null, null, null,
       (u, fone) => botaoCiencia(u, fone, inst, org, aviso.item))
   }
-  await whatsapp([uid], process.env.WHATSAPP_MODELO_AVISO || 'aviso_pessoa', campos)
+  await whatsapp([uid], process.env.WHATSAPP_MODELO_AVISO || 'aviso_trabalho', campos)
 }
 
 functions.cloudEvent('avisoPush', async (ev) => {

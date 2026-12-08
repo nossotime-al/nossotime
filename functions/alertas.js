@@ -297,12 +297,14 @@ async function whatsDoCadastro(uid, inst) {
 }
 /** Botões do WhatsApp só com WHATSAPP_BOTOES=1 (depende da verificação da empresa e do app publicado na Meta). */
 const COM_BOTOES = () => process.env.WHATSAPP_BOTOES === '1'
-const AVISO = () => process.env.WHATSAPP_MODELO_AVISO || 'aviso_pessoa'
+const AVISO = () => process.env.WHATSAPP_MODELO_AVISO || 'aviso_trabalho'
 const PAINEL = 'https://nossotime.site/#painel'
 async function whatsapp(uids, modelo, campos, inst, no, alertaId, botoesFn) {
   const { WHATSAPP_LIGADO, WHATSAPP_TOKEN, WHATSAPP_NUMERO_ID } = process.env
   if (WHATSAPP_LIGADO !== '1' || !WHATSAPP_TOKEN || !WHATSAPP_NUMERO_ID) return 0
   const { botoesDoAlerta } = require('./whatsapp')
+  // aviso_trabalho (Utilidade, 08/12) tem só 2 campos: título e detalhes; o endereço do app já está no texto fixo.
+  if (modelo === 'aviso_trabalho') campos = campos.slice(0, 2)
   let enviados = 0
   for (const uid of uids) {
     const u = await admin.auth().getUser(uid).catch(() => null)
