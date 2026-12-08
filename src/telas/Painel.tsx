@@ -35,7 +35,8 @@ import { InicioCelular } from './Celular'
 import { MeuGabinete } from './MeuGabinete'
 import { BotoesTelasChefe, QuemVeMinhaTela, useAcessoTelas } from './TelaChefe'
 
-type P = { eu: Membro; itens: Item[]; membros: Membro[]; online: Set<string>; reunioes: Reuniao[]; ir: (h: string) => void; premium?: boolean; veTudo: boolean; nomeOrg?: string; /** vê todas as secretarias (Prefeito, Governador, Gabinete, dono) */ todas?: boolean; /** página 4: Dados públicos */ dados?: ReactNode }
+type P = { eu: Membro; itens: Item[]; membros: Membro[]; online: Set<string>; reunioes: Reuniao[]; ir: (h: string) => void; premium?: boolean; veTudo: boolean; nomeOrg?: string; /** vê todas as secretarias (Prefeito, Governador, Gabinete, dono) */ todas?: boolean; /** páginas 4, 5, 6...: uma para cada dado público (dono 08/12) */ dados?: PaginasDados }
+export type PaginasDados = { fontes: { id: string; nome: string; icone: string }[]; pagina: (fonte: string) => ReactNode }
 
 /** Ordem fixa: urgente primeiro, depois atrasado, depois prazo mais perto. */
 export const ordenar = (a: Item, b: Item) =>
@@ -153,6 +154,8 @@ function ReuniaoAgora({ eu, reunioes, ir, solta }: { eu: Membro; reunioes: Reuni
     </Envolve>
   )
 }
+
+const SAUDE_FONTES = ['sinan', 'pni', 'sih', 'sia', 'sim', 'sinasc', 'siscan', 'sisvan']
 
 export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTudo, nomeOrg, todas, dados, pagina = 1 }: P & { pagina?: number }) {
   const blocosSoltos = useBlocosVisiveis(eu)
@@ -355,13 +358,15 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
   const verSaude = dadosTodos || ((eu.tipo === 'secretario' || eu.dono) && areaOrg === 'saude')
   // B3-07 (dono 07/12): no celular a tela é outra, só para agir (3 modelos, escolha em Configurações)
   if (celular) return <InicioCelular eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} nomeOrg={nomeOrg} alertasTodas={dadosTodos} verSaude={Boolean(verSaude)} />
-  const paginaDados = dados ? <>
+  // Dono 08/12: uma página exclusiva para cada dado (4 IBGE, 5 Emendas...). Os avisos vão para a página do dado a que se referem.
+  const ALERTAS_DA_PAGINA: Record<string, string[]> = { emendas: ['emendas'], siconfi: ['siconfi'], repasses: ['repasses_estado'], assistencia: ['cadunico'] }
+  const paginasDados = dados?.fontes.map((f) => ({ id: f.id, nome: f.nome, no: <>
     <div className="pd-alertas">
-      <AlertasRecursos eu={eu} todas={dadosTodos} nomeOrg={nomeOrg ?? ''} />
-      {verSaude && <AlertasRecursos tipo="saude" eu={eu} todas={dadosTodos} nomeOrg={nomeOrg ?? ''} />}
+      {ALERTAS_DA_PAGINA[f.id] && <AlertasRecursos eu={eu} todas={dadosTodos} nomeOrg={nomeOrg ?? ''} fontes={ALERTAS_DA_PAGINA[f.id]} />}
+      {f.id === 'datasus' && verSaude && <AlertasRecursos tipo="saude" eu={eu} todas={dadosTodos} nomeOrg={nomeOrg ?? ''} fontes={SAUDE_FONTES} />}
     </div>
-    {dados}
-  </> : undefined
+    {dados.pagina(f.id)}
+  </> }))
   const pecas: Peca[] = [
     ...(minhasReunioesAgora(eu, reunioes).length ? [{ id: 'reuniao-agora', titulo: 'Reunião acontecendo agora', col: 'resumo' as const, no: <ReuniaoAgora eu={eu} reunioes={reunioes} ir={ir} solta /> }] : []),
     // cada pedaço do topo é um bloco solto (02/12: nada geminado)
@@ -408,7 +413,7 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
   const serveBanco = comBanco ? (b: Parameters<typeof servePara>[0]) => servePara(b, areaOrg, cargoBanco(eu.tipo), ehEstado()) : undefined
   return (
     <BancoDados base={{ eu, itens, membros, reunioes, online, ir, todas: topoBanco, area: areaOrg, nomeOrg: nomeOrg ?? '' }}>
-    <MesaEditavel banco={serveBanco} pagina={pagina} paginaDados={paginaDados} pecas={pecas} todas={Boolean(todas)} executivo={['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario'].includes(eu.tipo)} nomeOrg={nomeOrg ?? ''} colClasse={{ meio: equipe ? 'com-equipe' : '' }}
+    <MesaEditavel banco={serveBanco} pagina={pagina} paginasDados={paginasDados} pecas={pecas} todas={Boolean(todas)} executivo={['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario'].includes(eu.tipo)} nomeOrg={nomeOrg ?? ''} colClasse={{ meio: equipe ? 'com-equipe' : '' }}
       classe={'mesa' + (estilo ? ' mesa-' + estilo : ' mesa-classico')}
       depois={<FolhaDetalhe eu={eu} membros={membros} ir={ir} />} />
     </BancoDados>

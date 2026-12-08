@@ -96,16 +96,18 @@ function Faixa({ a, eu, noAlertas }: { a: Alerta; eu: { nome: string }; noAlerta
 }
 
 /** Card do painel (peça arrastável). "recursos" = Recursos recebidos (B1-07, verde); "saude" = Alertas de saúde (B1-09, vermelho). */
-export function AlertasRecursos({ eu, todas, nomeOrg, tipo = 'recursos' }: { eu: { nome: string }; todas: boolean; nomeOrg: string; tipo?: 'recursos' | 'saude' }) {
+export function AlertasRecursos({ eu, todas, nomeOrg, tipo = 'recursos', fontes }: { eu: { nome: string }; todas: boolean; nomeOrg: string; tipo?: 'recursos' | 'saude'; /** página de um dado só (dono 08/12): só os alertas dessas fontes, e nada quando não houver */ fontes?: string[] }) {
   const saude = tipo === 'saude'
   const noAlertas = saude ? 'alertas_saude' : 'alertas_recursos'
-  const lista = useAlertas(todas, nomeOrg, noAlertas)
+  const todos = useAlertas(todas, nomeOrg, noAlertas)
+  const lista = fontes ? todos.filter((a) => fontes.includes(a.fonte)) : todos
   const [aberto, setAberto] = useState(false)
   const uid = auth.currentUser?.uid ?? ''
   const novos = lista.filter((a) => !(a.cientes && a.cientes[uid]))
   const soltas = aberto ? novos : novos.slice(0, 3)
   const resto = novos.length - soltas.length
   const nome = saude ? ['alerta de saúde', 'alertas de saúde'] : ['recurso recebido', 'recursos recebidos']
+  if (fontes && !novos.length) return null
   return (
     <section className={'bloco ar-card' + (saude ? ' ar-saude' : '')}>
       <div className="ar-sec">

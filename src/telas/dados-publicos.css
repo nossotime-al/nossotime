@@ -144,3 +144,18 @@
 
 /* B2-19: botão Relatório no topo dos Dados públicos */
 .dp-bt.dp-rel { min-height:40px !important; padding:0; border-radius:11px; color:var(--texto); border-color:var(--linha); background:var(--cartao) }
+
+/* Página exclusiva de cada dado (dono 08/12, Modelo A com a numeração do C) */
+.dp-tela.dp-unica { max-width: 1180px }
+.dp-cab-unica { display: flex; align-items: center; gap: 12px }
+.dp-cab-unica > .dp-cab-tx { min-width: 0; flex: 1 }
+.dp-cab-unica b { font-size: 22px; font-weight: 800; letter-spacing: 0 }
+.dp-cab-ic { width: 46px; height: 46px; flex: none; border-radius: 13px; display: grid; place-items: center; color: var(--acento); background: color-mix(in srgb, var(--acento) 14%, transparent); border: 1px solid var(--linha) }
+.ai-botoes.ai-faixa { margin: 2px 0 16px; padding: 12px 14px; border-radius: 16px; background: var(--cartao); border: 1px solid color-mix(in srgb, var(--acento) 40%, var(--linha)) }
+.ai-faixa-t { flex: 1 1 260px; min-width: 0; display: flex; align-items: center; gap: 12px; color: var(--acento) }
+.ai-faixa-t b { display: block; font-size: 15px; color: var(--texto) }
+.ai-faixa-t small { display: block; font-size: 12.5px; color: var(--suave) }
+.ai-faixa .ai-bt { white-space: nowrap }
+.dp-unica .dp-conteudo { display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: 14px; align-items: start }
+.dp-unica .dp-conteudo > .dp-pagina { margin: 0 }
+@media (max-width: 960px) { .dp-unica .dp-conteudo { grid-template-columns: 1fr } }

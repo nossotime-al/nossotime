@@ -43,7 +43,7 @@ const marcarVista = (escopo: string, quadro: string, em: number) => {
 }
 
 /** Botões no quadro (página 4 e tela Dados públicos). */
-export function BotoesAnalise({ quadro, nomeQuadro, area, ir }: { quadro: string; nomeQuadro: string; area: string | null; ir: (h: string) => void }) {
+export function BotoesAnalise({ quadro, nomeQuadro, area, ir, faixa }: { quadro: string; nomeQuadro: string; area: string | null; ir: (h: string) => void; /** página exclusiva do dado (dono 08/12): faixa "Análise da IA deste dado" logo abaixo do título */ faixa?: boolean }) {
   const escopo = area ?? 'todas'
   const analises = useAnalises(escopo, quadro)
   const vista = useVista(escopo, quadro)
@@ -59,8 +59,10 @@ export function BotoesAnalise({ quadro, nomeQuadro, area, ir }: { quadro: string
     if (ultima && hoje(ultima.em)) { marcarVista(escopo, quadro, ultima.em); setAberta('analise') } else void gerar()
   }
   const liberada = Boolean(vista)
+  const dica = erro || (liberada ? (ultima ? `Última análise: ${hora(ultima.em)}. Uma nova só é gerada (e gasta crédito) quando você pedir.` : '') : 'A reunião libera depois que você abrir a análise deste quadro.')
   return (
-    <div className="ai-botoes">
+    <div className={'ai-botoes' + (faixa ? ' ai-faixa' : '')}>
+      {faixa && <div className="ai-faixa-t"><Icone n="ia" t={22} /><span><b>Análise da IA deste dado</b><small>{erro || (ultima ? `Última análise: ${dia(ultima.em)}. A IA só gasta ao apertar.` : 'A IA só gasta ao apertar.')}</small></span></div>}
       <button className="ai-bt p" disabled={ocupado || analises === null} onClick={veja}>
         <Icone n="ia" t={16} />{ocupado ? 'A IA está analisando…' : ultima && hoje(ultima.em) ? 'Ver a análise de hoje' : 'Veja a nossa análise'}
       </button>
@@ -69,7 +71,7 @@ export function BotoesAnalise({ quadro, nomeQuadro, area, ir }: { quadro: string
         <Icone n={liberada ? 'equipe' : 'cadeado'} t={16} />Reunião com o time de técnicos
       </button>
       <Ajuda chave="reuniao-tecnicos" />
-      <small className="ai-dica">{erro || (liberada ? (ultima ? `Última análise: ${hora(ultima.em)}. Uma nova só é gerada (e gasta crédito) quando você pedir.` : '') : 'A reunião libera depois que você abrir a análise deste quadro.')}</small>
+      {!faixa && <small className="ai-dica">{dica}</small>}
       {aberta && analises && <JanelaAnalise quadro={quadro} nomeQuadro={nomeQuadro} escopo={escopo} analises={analises} aba={aberta} setAba={setAberta} gerar={gerar} ocupado={ocupado} erro={erro} ir={ir} />}
     </div>
   )
@@ -87,6 +89,18 @@ function JanelaAnalise({ quadro, nomeQuadro, escopo, analises, aba, setAba, gera
 }) {
   const [qual, setQual] = useState(0)
   const [hist, setHist] = useState(false)
+  // dono 08/12: tudo tem tela cheia, inclusive a análise da IA
+  const [cheia, setCheia] = useState(false)
+  const alternarCheia = () => {
+    if (!cheia) void document.documentElement.requestFullscreen?.().catch(() => undefined)
+    else if (document.fullscreenElement) void document.exitFullscreen?.().catch(() => undefined)
+    setCheia(!cheia)
+  }
+  useEffect(() => {
+    const f = () => { if (!document.fullscreenElement) setCheia(false) }
+    document.addEventListener('fullscreenchange', f)
+    return () => { document.removeEventListener('fullscreenchange', f); if (document.fullscreenElement) void document.exitFullscreen?.().catch(() => undefined) }
+  }, [])
   const [gerandoR, setGerandoR] = useState(false)
   const [erroR, setErroR] = useState('')
   const corpo = useRef<HTMLDivElement>(null)
@@ -100,7 +114,7 @@ function JanelaAnalise({ quadro, nomeQuadro, escopo, analises, aba, setAba, gera
   const pedirR = async () => { setGerandoR(true); setErroR(''); try { await pedirReuniao(quadro, a.id, escopo) } catch (e) { setErroR((e as Error).message) } finally { setGerandoR(false) } }
   const comando = (quem: string, oque: string, ate: string) => virarComando(ir, oque, `Da análise da IA de ${nomeQuadro} (${dia(a.em)}): ${oque}. Cobrar de: ${quem}. Até: ${ate}.`)
   return (
-    <div className="ai-veu" role="dialog" aria-modal="true" aria-label={'Análise da IA: ' + nomeQuadro}>
+    <div className={'ai-veu' + (cheia ? ' cheia' : '')} role="dialog" aria-modal="true" aria-label={'Análise da IA: ' + nomeQuadro}>
       <div className="ai-janela">
         <header className="ai-cab">
           <div><small className="ai-sobre">ANÁLISE DA IA</small><b>{nomeQuadro}</b><small>{hora(a.em)}{qual > 0 ? ' · análise anterior' : ''}</small></div>
@@ -109,6 +123,7 @@ function JanelaAnalise({ quadro, nomeQuadro, escopo, analises, aba, setAba, gera
             <button className={aba === 'reuniao' ? 'on g' : 'g'} onClick={() => setAba('reuniao')}>Reunião com o time de técnicos</button>
           </nav>
           <div className="ai-acoes">
+            <button className="ai-mini" onClick={alternarCheia} aria-label={cheia ? 'Sair da tela cheia' : 'Tela cheia'}><Icone n={cheia ? 'tela-normal' : 'tela-cheia'} t={15} />{cheia ? 'Sair da tela cheia' : 'Tela cheia'}</button>
             <button className="ai-mini" onClick={() => setHist(!hist)}><Icone n="relogio" t={15} />Análises anteriores ({analises.length})</button>
             <BotaoRelatorioTela classe="ai-mini" rotulo={<><Icone n="documento" t={15} />Relatório</>} alvo={() => corpo.current} titulo={`${aba === 'reuniao' ? 'Reunião com o time de técnicos' : 'Análise da IA'} · ${nomeQuadro}`} sub={hora(a.em)} />
             <button className="ai-mini" disabled={ocupado} onClick={() => { setQual(0); void gerar() }}><Icone n="ia" t={15} />{ocupado ? 'Analisando…' : 'Gerar nova análise'}</button>
