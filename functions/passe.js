@@ -10,7 +10,7 @@ const functions = require('@google-cloud/functions-framework')
 const admin = require('firebase-admin')
 const crypto = require('crypto')
 
-const ORIGENS = ['https://nossotime.site', 'https://timeoperacao.site', 'https://www.nossotime.site', 'https://www.timeoperacao.site', 'https://timeemcampo.site', 'https://www.timeemcampo.site']
+const ORIGENS = ['https://nossotime.site', 'https://timeoperacao.site', 'https://www.nossotime.site', 'https://www.timeoperacao.site', 'https://timeemcampo.site', 'https://www.timeemcampo.site', 'https://timeresolve.site', 'https://www.timeresolve.site']
 const VALIDADE = 120e3
 
 functions.http('passeUnico', async (req, res) => {
