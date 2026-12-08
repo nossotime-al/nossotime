@@ -171,6 +171,14 @@ const QUADROS = { ibge: ['alfabetizacao', 'ibge_perfil'], emendas: ['emendas'], 
   educacao: ['educacao_inep'], datasus: ['sinan', 'sih', 'sia', 'sim', 'sinasc', 'siscan', 'sisvan', 'cnes', 'leitos', 'pni'], assistencia: ['cadunico'] }
 const NOMES_QUADRO = { ibge: 'Dados do IBGE (perfil e alfabetização)', emendas: 'Emendas parlamentares', siconfi: 'Contas oficiais (Siconfi)',
   repasses: 'Repasses e convênios do Estado', educacao: 'Educação (INEP: IDEB, matrículas, rendimento)', datasus: 'Saúde (DATASUS)', assistencia: 'Assistência Social (CadÚnico e Bolsa Família)' }
+// Saúde por informação (pedido do dono 08/12): cada informação do DATASUS tem a própria análise e reunião (quadro datasus_<item>).
+const ITENS_SAUDE = { sinan: 'Doenças de notificação (SINAN)', pni: 'Vacinação (PNI)', sih: 'Internações (SIH)', sia: 'Atendimentos ambulatoriais (SIA)',
+  sim: 'Mortalidade (SIM)', sinasc: 'Nascimentos (SINASC)', siscan: 'Rastreamento de câncer (SISCAN)', sisvan: 'Situação nutricional (SISVAN)',
+  cnes: 'Unidades de saúde (CNES)', leitos: 'Leitos (CNES)' }
+for (const k of Object.keys(ITENS_SAUDE)) {
+  QUADROS['datasus_' + k] = [k]
+  NOMES_QUADRO['datasus_' + k] = 'Saúde: ' + ITENS_SAUDE[k]
+}
 const semAcento = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 function areaDoOrgao(nome) {
   const n = semAcento(nome)
@@ -180,6 +188,7 @@ function areaDoOrgao(nome) {
   return null
 }
 const AREA_QUADRO = { educacao: 'educacao', datasus: 'saude', assistencia: 'assistencia-social' }
+for (const k of Object.keys(ITENS_SAUDE)) AREA_QUADRO['datasus_' + k] = 'saude'
 /** Corta listas grandes para caber no pedido (a IA recebe o essencial, não a planilha inteira). */
 function enxuto(v, prof = 0) {
   if (Array.isArray(v)) return v.slice(0, prof ? 15 : 40).map((x) => enxuto(x, prof + 1))

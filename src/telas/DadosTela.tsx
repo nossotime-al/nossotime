@@ -189,7 +189,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
           )
         })}
       </div>}
-      <BotoesAnalise key={atual} faixa={unica} quadro={atual} nomeQuadro={FONTES.find((f) => f.id === atual)?.nome ?? ''} area={area} ir={ir} />
+      {atual !== 'datasus' && <BotoesAnalise key={atual} faixa={unica} quadro={atual} nomeQuadro={FONTES.find((f) => f.id === atual)?.nome ?? ''} area={area} ir={ir} />}
       <div ref={quadroRef} className={unica ? "dp-conteudo" : undefined}>
       {atual === 'ibge' && <><PainelPerfil pf={pf} lugar={lugar} /><PainelIbge lugar={lugar} alfa={alfa} /></>}
       {atual === 'educacao' && <PainelEducacao ed={ed} />}
@@ -205,6 +205,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       </div>}
       {atual === 'datasus' && itemSaude && <div className="dp-item-cheia">
         <div className="dp-fx"><button className="dp-bt" onClick={() => setItemSaude(null)}><Icone n="voltar" t={19} />Voltar para Saúde</button></div>
+        <BotoesAnalise key={itemSaude} faixa quadro={'datasus_' + itemSaude} nomeQuadro={CARTOES_SAUDE.find(([k]) => k === itemSaude)?.[1] ?? ''} area={area} ir={ir} />
         <PainelDatasus cn={cn} lt={lt} sn={sn} pn={pn} sh={sh} sa={sa} so={so} nv={nv} sc2={sc2} sv={sv} estado={lugar?.tipo === 'estado'} only={itemSaude} />
       </div>}
       {atual === 'assistencia' && <PainelAssistencia cu={cu} estado={lugar?.tipo === 'estado'} />}
