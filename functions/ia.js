@@ -259,7 +259,7 @@ async function analiseDados(u, inst, org, quadro, pedido) {
     'Use até 8 números principais em "numeros" (eles servem para a próxima comparação). Prioridades em ordem, da mais urgente para a menos.',
     'DADOS:', JSON.stringify(dados).slice(0, 60000),
   ].join('\n')
-  const { texto: bruto, modelo } = await comLimite(inst, prompt, 3000, true, { org, parte: 'analise' })
+  const { texto: bruto, modelo } = await comLimite(inst, prompt, 6000, true, { org, parte: 'analise' })
   let a
   try { a = JSON.parse(bruto.replace(/^```(json)?|```$/g, '').trim()) } catch { throw Object.assign(new Error('A IA respondeu fora do formato. Tente de novo.'), { codigo: 502 }) }
   const reg = { ...a, em: Date.now(), por: u.uid, modelo, quadro, escopo, anterior_em: anterior?.em || null }
@@ -282,12 +282,28 @@ async function reuniaoTecnicos(u, inst, org, quadro, id, pedido) {
     `Prepare o chefe para uma reunião com a equipe técnica do assunto "${NOMES_QUADRO[quadro]}", com base nesta análise de ${new Date(a.em).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' })}:`,
     JSON.stringify({ situacao: a.situacao, resumo: a.resumo, numeros: a.numeros, mudou: a.mudou, melhorar: a.melhorar, prioridades: a.prioridades, cobrar: a.cobrar, prazo: a.prazo }).slice(0, 12000),
     'Se os dados forem bons, as ações são para continuar dando certo.',
+    'Complete TODOS os campos, com frases inteiras e concretas. Cada campo de lista é uma LISTA de frases (nunca um texto solto):',
+    '"manter": 2 a 4 itens; "corrigir": 2 a 4 itens; "acoes": 3 a 6 ações, cada uma com a função do técnico, o que fazer e a data;',
+    '"cobrar_proxima": 2 a 4 itens; "nao_esperar": 1 a 3 itens, cada um dizendo o que fazer e por que não pode esperar.',
     'Responda SÓ com um JSON: {"quadro_atual":"3 frases com os dados atualizados","manter":["o que está dando certo"],"corrigir":["o que está dando errado"],' +
       '"acoes":[{"tecnico":"função do técnico","acao":"","prazo":"dd/mm/aaaa"}],"cobrar_proxima":["o que o chefe cobra na próxima reunião"],"nao_esperar":["o que não pode ficar para depois"]}',
   ].join('\n')
-  const { texto: bruto, modelo } = await comLimite(inst, prompt, 2500, true, { org, parte: 'reuniao' })
-  let r
-  try { r = JSON.parse(bruto.replace(/^```(json)?|```$/g, '').trim()) } catch { throw Object.assign(new Error('A IA respondeu fora do formato. Tente de novo.'), { codigo: 502 }) }
+  // a IA às vezes devolve texto solto no lugar da lista, ou listas vazias: normaliza e, se faltar o essencial, tenta 1 vez de novo
+  const frases = (v) => (Array.isArray(v) ? v : typeof v === 'string' ? v.split(/\n+|;\s+|(?<=\.)\s+(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ])/) : v && typeof v === 'object' ? Object.values(v) : [])
+    .map((x) => (x && typeof x === 'object' ? Object.values(x).join(': ') : String(x ?? ''))).map((x) => x.replace(/^[-•*\d.)\s]+/, '').trim()).filter((x) => x.length > 2)
+  const normal = (r) => ({ ...r, quadro_atual: String(r.quadro_atual || '').trim(), manter: frases(r.manter), corrigir: frases(r.corrigir),
+    cobrar_proxima: frases(r.cobrar_proxima), nao_esperar: frases(r.nao_esperar),
+    acoes: (Array.isArray(r.acoes) ? r.acoes : r.acoes && typeof r.acoes === 'object' ? Object.values(r.acoes) : []).filter((x) => x && typeof x === 'object' && x.acao)
+      .map((x) => ({ tecnico: String(x.tecnico || 'Equipe técnica'), acao: String(x.acao), prazo: String(x.prazo || '') })) })
+  const completa = (r) => r.quadro_atual && r.acoes.length && r.nao_esperar.length && r.cobrar_proxima.length && (r.manter.length || r.corrigir.length)
+  let r, modelo
+  for (let tentativa = 0; tentativa < 2; tentativa++) {
+    const g = await comLimite(inst, prompt, 6000, true, { org, parte: 'reuniao' })
+    modelo = g.modelo
+    try { r = normal(JSON.parse(g.texto.replace(/^```(json)?|```$/g, '').trim())) } catch { r = null }
+    if (r && completa(r)) break
+  }
+  if (!r || !completa(r)) throw Object.assign(new Error('A IA não terminou o resumo da reunião. Tente de novo.'), { codigo: 502 })
   const reg = { ...r, em: Date.now(), por: u.uid, modelo }
   await ref.child('reuniao').set(reg)
   return reg

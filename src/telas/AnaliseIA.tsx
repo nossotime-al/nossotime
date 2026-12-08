@@ -23,7 +23,8 @@ export type Analise = {
 const dia = (t?: number | null) => (t ? new Date(t).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' }) : '')
 const hora = (t?: number) => (t ? new Date(t).toLocaleString('pt-BR', { timeZone: 'America/Maceio', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '')
 const hoje = (t?: number) => dia(t) === dia(Date.now())
-const lista = <T,>(v: T[] | Record<string, T> | undefined): T[] => (Array.isArray(v) ? v : v ? Object.values(v) : [])
+// a IA às vezes manda um texto em vez de lista: vira um item só (antes Object.values quebrava o texto em uma letra por linha)
+const lista = <T,>(v: T[] | Record<string, T> | string | undefined): T[] => (Array.isArray(v) ? v : typeof v === 'string' ? (v.trim() ? [v as unknown as T] : []) : v && typeof v === 'object' ? Object.values(v) : [])
 
 function useAnalises(escopo: string, quadro: string) {
   const [l, setL] = useState<Analise[] | null>(null)
