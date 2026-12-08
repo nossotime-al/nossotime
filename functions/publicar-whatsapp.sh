@@ -27,7 +27,7 @@ gcloud functions deploy avisoPush $base --entry-point=avisoPush --memory=256Mi -
   --trigger-event-filters=type=google.firebase.database.ref.v1.created \
   --trigger-event-filters=instance=$P-default-rtdb \
   --trigger-event-filters-path-pattern=ref='/instituicoes/{inst}/orgaos/{org}/avisos/{uid}/{k}' \
-  --update-env-vars="$W,WHATSAPP_MODELO_AVISO=${WHATSAPP_MODELO_AVISO:-aviso_pessoa},WHATSAPP_MODELO_CIENCIA=${WHATSAPP_MODELO_CIENCIA:-aviso_ciencia}" >/dev/null
+  --update-env-vars="$W,WHATSAPP_MODELO_AVISO=${WHATSAPP_MODELO_AVISO:-aviso_trabalho},WHATSAPP_MODELO_CIENCIA=${WHATSAPP_MODELO_CIENCIA:-aviso_ciencia}" >/dev/null
 echo "OK avisoPush"
 gcloud functions deploy atualizarDados $base --entry-point=atualizarDados --memory=512Mi --max-instances=2 --timeout=540s \
   --trigger-http --allow-unauthenticated --update-env-vars="$W,PORTAL_TRANSPARENCIA_CHAVE=${PORTAL_TRANSPARENCIA_CHAVE:-}" >/dev/null
