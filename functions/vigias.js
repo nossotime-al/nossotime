@@ -10,6 +10,7 @@
  */
 const functions = require('@google-cloud/functions-framework')
 const admin = require('firebase-admin')
+const { tokensDe } = require('./aparelhos')
 
 const DONO = 'bene.jr84@gmail.com'
 const LIMITE_EXCLUSOES = 10 // por pessoa, na mesma hora
@@ -39,6 +40,20 @@ async function nomeDe(uid) {
   try { const u = await admin.auth().getUser(uid); return u.displayName || u.email || uid } catch { return uid }
 }
 
+/**
+ * Entrada pelo convite que o próprio Time ADM (dono ou equipe do Time ADM) gerou: não é suspeito.
+ * Ex.: o Secretário(a) de uma secretaria nova se cadastrando com o convite de ADM. Fica só no registro,
+ * sem alerta no celular do dono (antes o dono recebia "Novo ADM" a cada cadastro desses).
+ */
+async function conviteDoTimeAdm(caminhoConvite, uid) {
+  try {
+    const c = (await db().ref(caminhoConvite).get()).val()
+    if (!c || c.usado_por !== uid || !c.criado_por) return false
+    if (c.criado_por === (await uidDoDono())) return true
+    return (await db().ref(`timeadm_admins/${c.criado_por}/ativo`).get()).val() === true
+  } catch { return false }
+}
+
 const MESES_GUARDADOS = 24 // LGPD: o registro fica 2 anos e depois some sozinho
 
 async function registrar(tipo, caminho, autor, resumo) {
@@ -62,8 +77,7 @@ async function alertar(titulo, texto, extra) {
   await db().ref('seguranca/alertas').push({ em, titulo, texto, ...(extra || {}) })
   const uid = await uidDoDono()
   if (!uid) return
-  const snap = await db().ref(`push_tokens/${uid}`).get()
-  const lista = Object.entries(snap.val() || {}).filter(([, t]) => t && t.token)
+  const lista = Object.entries(await tokensDe(uid)).filter(([, t]) => t && t.token)
   if (!lista.length) return
   const r = await admin.messaging().sendEachForMulticast({
     tokens: lista.map(([, t]) => t.token),
@@ -101,7 +115,8 @@ functions.cloudEvent('vigiaUsuarioOp', async (ev) => {
   const virouAdm = agora && agora.ativo === true && agora.role === 'adm_operacao' && !(antes && antes.role === 'adm_operacao' && antes.ativo === true)
   if (virouAdm) {
     await registrar('adm_novo', caminho, autor, `${nome} virou ADM do Time em Campo (${org})`)
-    if (autor !== (await uidDoDono())) await alertar('🛡️ Novo ADM', `${nome} agora é ADM do Time em Campo (${org}). Feito por: ${await nomeDe(autor)}.`, { autor, caminho })
+    const peloConvite = !antes && autor === uid && agora.convite && await conviteDoTimeAdm(`orgaos/${org}/convites/${agora.convite}`, uid)
+    if (autor !== (await uidDoDono()) && !peloConvite) await alertar('🛡️ Novo ADM', `${nome} agora é ADM do Time em Campo (${org}). Feito por: ${await nomeDe(autor)}.`, { autor, caminho })
   } else if (antes && antes.role === 'adm_operacao' && (!agora || agora.role !== 'adm_operacao')) {
     await registrar('adm_removido', caminho, autor, `${nome} deixou de ser ADM (${org})`)
   }
@@ -122,7 +137,8 @@ functions.cloudEvent('vigiaMembroNt', async (ev) => {
   const onde = `${inst} / ${org}`
   if (agora && agora.adm === true && agora.ativo === true && !(antes && antes.adm === true && antes.ativo === true)) {
     await registrar('adm_novo', caminho, autor, `${nome} virou ADM do Nosso Time (${onde})`)
-    if (autor !== (await uidDoDono())) await alertar('🛡️ Novo ADM', `${nome} agora é ADM do Nosso Time (${onde}). Feito por: ${await nomeDe(autor)}.`, { autor, caminho })
+    const peloConvite = !antes && autor === uid && agora.convite && await conviteDoTimeAdm(`instituicoes/${inst}/orgaos/${org}/convites/${agora.convite}`, uid)
+    if (autor !== (await uidDoDono()) && !peloConvite) await alertar('🛡️ Novo ADM', `${nome} agora é ADM do Nosso Time (${onde}). Feito por: ${await nomeDe(autor)}.`, { autor, caminho })
   } else if (antes && antes.adm === true && (!agora || agora.adm !== true)) {
     await registrar('adm_removido', caminho, autor, `${nome} deixou de ser ADM (${onde})`)
   }

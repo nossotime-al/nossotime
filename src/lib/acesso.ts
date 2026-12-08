@@ -3,6 +3,7 @@ import {
   createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, updateProfile, type MultiFactorResolver,
 } from 'firebase/auth'
 import { comTrava } from './trava'
+import { esquecerPush } from './push'
 import { chaveUsuario } from './perfil'
 import { pedeSegundaEtapa, resolvedorDe } from './duasEtapas'
 import { auth, caminho, db, DONO, INST, limpo, no, ORG, resumo, usarOrgao } from './firebase'
@@ -140,7 +141,7 @@ async function liberarTimeOperacao(uid: string, nome: string, email: string, has
 export const entrar = (email: string, senha: string) => comTrava(email, async (): Promise<MultiFactorResolver | null> => {
   try { await signInWithEmailAndPassword(auth, email.trim(), senha); return null } catch (e) { if (pedeSegundaEtapa(e)) return resolvedorDe(e); throw e }
 })
-export const sair = () => signOut(auth)
+export const sair = async () => { const u = auth.currentUser; if (u) await esquecerPush(u.uid); await signOut(auth) }
 /** Fluxo nativo do Firebase: manda o link de nova senha. Ninguém vê senha nenhuma. */
 export const redefinirSenha = (email: string) => sendPasswordResetEmail(auth, email.trim())
 

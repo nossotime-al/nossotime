@@ -14,6 +14,7 @@
  * O número usado é o celular do cadastro da pessoa (o mesmo do código por SMS das 2 etapas).
  */
 const admin = require('firebase-admin')
+const { tokensDe } = require('./aparelhos')
 
 const db = () => admin.database()
 const reais = (v) => (v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -268,7 +269,7 @@ async function destinatarios(inst, area) {
 
 async function push(uids, titulo, texto) {
   for (const uid of uids) {
-    const lista = Object.entries((await db().ref(`push_tokens/${uid}`).get()).val() || {}).filter(([, t]) => t && t.token && t.app !== 'op')
+    const lista = Object.entries(await tokensDe(uid)).filter(([, t]) => t && t.token && t.app !== 'op')
     if (!lista.length) continue
     const r = await admin.messaging().sendEachForMulticast({
       tokens: lista.map(([, t]) => t.token),

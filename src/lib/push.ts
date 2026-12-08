@@ -1,5 +1,5 @@
 import { getMessaging, getToken, isSupported } from 'firebase/messaging'
-import { ref, set } from 'firebase/database'
+import { ref, remove, set } from 'firebase/database'
 import { app, db } from './firebase'
 
 /*
@@ -18,4 +18,17 @@ export async function registrarPush(uid: string) {
     const id = [...new Uint8Array(b)].slice(0, 12).map((x) => x.toString(16).padStart(2, '0')).join('')
     await set(ref(db, `push_tokens/${uid}/${id}`), { token, em: Date.now(), app: 'nossotime' })
   } catch { /* sem push neste aparelho: os alertas com o app aberto continuam */ }
+}
+
+/** Ao sair: tira este aparelho da conta, para ele não receber as notificações dela depois (correção 08/12). */
+export async function esquecerPush(uid: string) {
+  try {
+    if (!('Notification' in window) || Notification.permission !== 'granted' || !(await isSupported())) return
+    const reg = await navigator.serviceWorker.ready
+    const token = await getToken(getMessaging(app), { vapidKey: VAPID, serviceWorkerRegistration: reg })
+    if (!token) return
+    const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token))
+    const id = [...new Uint8Array(b)].slice(0, 12).map((x) => x.toString(16).padStart(2, '0')).join('')
+    await remove(ref(db, `push_tokens/${uid}/${id}`))
+  } catch { /* sem push neste aparelho */ }
 }
