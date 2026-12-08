@@ -30,11 +30,22 @@ export const ehNucleo = (t?: Tipo) => t === 'secretario' || t === 'gabinete' || 
 /** Topo da estrutura: Prefeito/Governador, Vices e o Gabinete deles (também o perfil antigo com a marca "prefeito"). */
 export const ehTopo = (m: Pick<Membro, 'tipo'> & { prefeito?: boolean }) => ehGabinetePrefeito(m.tipo) || Boolean(m.prefeito)
 /**
+ * Super secretaria (dono, 08/12): a secretaria marcada no Time ADM como de governança/coordenação
+ * (instituicoes/{inst}/config/governanca_org) tem os mesmos poderes do Governador/Prefeito. Vale para o Secretário e o
+ * Gabinete do Secretário dela; o App liga com definirGovernanca quando a pessoa logada é uma delas.
+ */
+let GOVERNANCA = false
+export const ehGovernanca = () => GOVERNANCA
+export function definirGovernanca(sim: boolean) { GOVERNANCA = sim }
+export const perfilGovernanca = (t?: Tipo) => t === 'secretario' || t === 'gabinete'
+/** A pessoa LOGADA age como o topo? (Prefeito/Governador, Vice, Gabinete deles ou a super secretaria). */
+export const euTopo = (eu: Pick<Membro, 'tipo'> & { prefeito?: boolean }) => ehTopo(eu) || GOVERNANCA
+/**
  * B2-09/B2-10 (dono, 06/12): ninguém marca nem escolhe como responsável o Prefeito/Governador, os Vices e os Gabinetes
  * deles (eles mandam para todos). O Secretário não tem @ para quem está abaixo dele nem para colegas: só o topo o alcança.
  */
 export const podeMarcar = (eu: Pick<Membro, 'tipo'> & { prefeito?: boolean }, alvo: Pick<Membro, 'tipo'> & { prefeito?: boolean }) =>
-  !ehTopo(alvo) && (alvo.tipo !== 'secretario' || ehTopo(eu))
+  !ehTopo(alvo) && (alvo.tipo !== 'secretario' || euTopo(eu))
 /** Prefeito/Governador e Vices (sem o Gabinete deles). */
 export const ehChefeTopo = (m: Pick<Membro, 'tipo'> & { prefeito?: boolean }) => m.tipo === 'prefeito' || m.tipo === 'vice_prefeito' || (Boolean(m.prefeito) && m.tipo === 'secretario')
 /**
@@ -44,7 +55,7 @@ export const ehChefeTopo = (m: Pick<Membro, 'tipo'> & { prefeito?: boolean }) =>
  * começada continua: dá para responder.
  */
 export const podeIniciarChat = (eu: Pick<Membro, 'tipo'> & { prefeito?: boolean }, alvo: Pick<Membro, 'tipo'> & { prefeito?: boolean }) =>
-  ehChefeTopo(eu) || (!ehChefeTopo(alvo) && (alvo.tipo !== 'secretario' || ehTopo(eu)))
+  ehChefeTopo(eu) || (!ehChefeTopo(alvo) && (alvo.tipo !== 'secretario' || euTopo(eu)))
 export const ehChefe = (t?: Tipo) => t === 'secretario' || t === 'prefeito' || t === 'vice_prefeito'
 
 export type Membro = {

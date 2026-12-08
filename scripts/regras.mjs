@@ -26,7 +26,13 @@ const gabInst = `(${logado} && root.child('instituicoes').child($inst).child('ga
 const MG = "root.child('instituicoes').child($inst).child('orgaos').child(root.child('instituicoes').child($inst).child('config').child('gabinete_org').val() + '').child('membros').child(auth.uid)"
 // sem gabinete_org gravado o caminho dá erro e derruba a regra inteira: checa antes (curto-circuito)
 const temGabOrg = "root.child('instituicoes').child($inst).child('config').child('gabinete_org').isString()"
-const doGabinete = `(${logado} && ${temGabOrg} && ${MG}.child('ativo').val() === true && (${MG}.child('tipo').val() === 'prefeito' || ${MG}.child('tipo').val() === 'vice_prefeito' || ${MG}.child('tipo').val() === 'gabinete_prefeito'))`
+const doGabineteFixo = `(${logado} && ${temGabOrg} && ${MG}.child('ativo').val() === true && (${MG}.child('tipo').val() === 'prefeito' || ${MG}.child('tipo').val() === 'vice_prefeito' || ${MG}.child('tipo').val() === 'gabinete_prefeito'))`
+// Super secretaria (dono, 08/12): a secretaria de governança/coordenação (instituicoes/{inst}/config/governanca_org, só o
+// Time ADM grava) tem os mesmos poderes do Governador/Prefeito. Vale para o Secretário e o Gabinete do Secretário dela.
+const MGOV = "root.child('instituicoes').child($inst).child('orgaos').child(root.child('instituicoes').child($inst).child('config').child('governanca_org').val() + '').child('membros').child(auth.uid)"
+const temGovOrg = "root.child('instituicoes').child($inst).child('config').child('governanca_org').isString()"
+const daGovernanca = `(${logado} && ${temGovOrg} && ${MGOV}.child('ativo').val() === true && (${MGOV}.child('tipo').val() === 'secretario' || ${MGOV}.child('tipo').val() === 'gabinete'))`
+const doGabinete = `(${doGabineteFixo} || ${daGovernanca})`
 // B2-18: quem cuida da antessala do chefe maior (índice instituicoes/{inst}/antessala/{uid}) mexe na TV e na agenda do Gabinete
 const antessalaGab = `(${logado} && ${temGabOrg} && $org === root.child('instituicoes').child($inst).child('config').child('gabinete_org').val() && root.child('instituicoes').child($inst).child('antessala').child(auth.uid).exists())`
 // Secretário de secretaria única contratante (orgaos/{org}/config/modelo === 3): envia aviso só para o próprio órgão

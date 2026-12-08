@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { escutarComandosFora, escutarSecretarias } from '../lib/dados'
 import { CIENCIA_DESDE, chefeMeMandou, cienciaDoItem, contagem } from '../lib/ciencia'
 import './ciencia.css'
-import { andamento, atrasado, cargoChefe, ehTopo, etiquetaFormato, fechado, type Item, type Membro } from '../lib/modelo'
+import { andamento, atrasado, cargoChefe, euTopo, etiquetaFormato, fechado, type Item, type Membro } from '../lib/modelo'
 import { BotaoRelatorio, relatorioItens } from './Relatorio'
 import { Icone } from '../icones'
 
@@ -59,7 +59,7 @@ export function MeusComandos({ eu, itens, ir, semFora, titulo = 'Meus comandos' 
   const [todos, setTodos] = useState(false)
   const agora = Date.now()
   // B2-13: o topo também vê os comandos que mandou direto para as secretarias
-  const topo = ehTopo(eu) && !semFora
+  const topo = euTopo(eu) && !semFora
   const [fora, setFora] = useState<(Item & { org?: string; org_nome?: string })[]>([])
   useEffect(() => {
     if (!topo) return
