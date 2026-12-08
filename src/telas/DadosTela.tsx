@@ -50,6 +50,8 @@ const FONTES = [
 type Fonte = (typeof FONTES)[number]
 /** Quadro só da área: Educação (INEP) para o Secretário de Educação, DATASUS para o de Saúde; Prefeito, Governador e Gabinete veem todos. */
 const vePara = (f: Fonte, area: string | null) => !('areas' in f) || area == null || (f.areas as readonly string[]).includes(area)
+/** Páginas de dados do painel (dono 08/12: uma página para cada dado, 4, 5, 6...): só as fontes que a pessoa vê, sem as "em breve". */
+export const fontesDados = (area: string | null) => FONTES.filter((f) => !('breve' in f) && vePara(f, area)).map((f) => ({ id: f.id as string, nome: f.nome as string, icone: f.icone as string }))
 
 const num1 = (v: number) => v.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 const pct = (v: number) => v.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
@@ -79,9 +81,9 @@ function useNo<T>(caminho: string) {
   return v
 }
 
-export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina }: { fonte: string; ir: (h: string) => void; area: string | null; nomeOrg: string; /** página 4 do painel: troca de quadro sem sair da página */ naPagina?: boolean }) {
+export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica }: { fonte: string; ir: (h: string) => void; area: string | null; nomeOrg: string; /** página 4 do painel: troca de quadro sem sair da página */ naPagina?: boolean; /** página exclusiva de um dado (dono 08/12): sem os quadros das outras fontes */ unica?: boolean }) {
   const [fonteLocal, setFonteLocal] = useState(fonteRota)
-  const fonte = naPagina ? fonteLocal : fonteRota
+  const fonte = naPagina && !unica ? fonteLocal : fonteRota
   const base = `instituicoes_extensoes/${INST}/indicadores`
   const lugar = useNo<Lugar>(`${base}/lugar`)
   const alfa = useNo<Indicador>(`${base}/alfabetizacao`)
@@ -150,17 +152,18 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina }: { f
   }
   const local = lugar?.nome ? `${lugar.nome}${lugar.tipo === 'municipio' && lugar.uf ? ' · ' + lugar.uf : ''}` : nomeOrg
   return (
-    <div className={'dp-tela' + (cheia ? ' cheia' : '')}>
+    <div className={'dp-tela' + (cheia ? ' cheia' : '') + (unica ? ' dp-unica' : '')}>
       <div className="dp-cab">
         {!naPagina && <button className="dp-bt" onClick={() => { if (cheia) alternarCheia(); ir('#painel') }} aria-label="Voltar ao painel"><Icone n="voltar" t={19} /></button>}
-        <div className="dp-cab-t"><b>Dados públicos<Ajuda chave="dados" /></b><span>{local.toUpperCase()}</span></div>
+        {unica ? <div className="dp-cab-t dp-cab-unica"><i className="dp-cab-ic"><Icone n={FONTES.find((f) => f.id === atual)?.icone ?? 'grafico'} t={24} /></i><div className="dp-cab-tx"><b>{FONTES.find((f) => f.id === atual)?.nome}<Ajuda chave="dados" /></b><span>{local.toUpperCase()}</span></div></div>
+          : <div className="dp-cab-t"><b>Dados públicos<Ajuda chave="dados" /></b><span>{local.toUpperCase()}</span></div>}
         <button className={'dp-bt' + (atualizando.startsWith('Buscando') ? ' girando' : '')} onClick={() => void atualizar()} aria-label="Atualizar agora" title="Atualizar agora"><Icone n="atualizar" t={19} /></button>
         <Ajuda chave="atualizar-dados" />
         <BotaoRelatorioTela classe="dp-bt dp-rel" rotulo={<Icone n="documento" t={19} />} alvo={() => quadroRef.current} titulo={`Dados públicos · ${FONTES.find((f) => f.id === atual)?.nome ?? ''}`} sub={`${local}${area ? ' · área da secretaria' : ''}`} />
         <button className="dp-bt" onClick={alternarCheia} aria-label={cheia ? 'Sair da tela cheia' : 'Tela cheia'}><Icone n={cheia ? 'tela-normal' : 'tela-cheia'} t={19} /></button>
       </div>
       {atualizando && <p className="dp-atualizando" role="status">{atualizando}</p>}
-      <div className="dp-grade">
+      {!unica && <div className="dp-grade">
         {FONTES.filter((f) => vePara(f, area)).map((f) => {
           const breve = 'breve' in f
           return (
@@ -170,9 +173,9 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina }: { f
             </button>
           )
         })}
-      </div>
-      <BotoesAnalise key={atual} quadro={atual} nomeQuadro={FONTES.find((f) => f.id === atual)?.nome ?? ''} area={area} ir={ir} />
-      <div ref={quadroRef}>
+      </div>}
+      <BotoesAnalise key={atual} faixa={unica} quadro={atual} nomeQuadro={FONTES.find((f) => f.id === atual)?.nome ?? ''} area={area} ir={ir} />
+      <div ref={quadroRef} className={unica ? "dp-conteudo" : undefined}>
       {atual === 'ibge' && <><PainelPerfil pf={pf} lugar={lugar} /><PainelIbge lugar={lugar} alfa={alfa} /></>}
       {atual === 'educacao' && <PainelEducacao ed={ed} />}
       {atual === 'datasus' && <PainelDatasus cn={cn} lt={lt} sn={sn} pn={pn} sh={sh} sa={sa} so={so} nv={nv} sc2={sc2} sv={sv} estado={lugar?.tipo === 'estado'} />}

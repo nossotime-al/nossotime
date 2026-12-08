@@ -48,23 +48,34 @@ let ultimaPagina = 1
 /** Foco (banco do painel): só os blocos que pedem ação agora */
 const DE_ACAO = new Set(['cockpit', 'reuniao-agora', 'chefe-mandou', 'gabinete-mandou', 'meus-comandos', 'diligencias', 'pedidos', 'convocacoes', 'bk-contagem', 'bk-cobrancas', 'bk-ciencia', 'bk-risco', 'bk-sumiu', 'bk-gargalos', 'bk-me-cobrou', 'bk-mandei', 'bk-b-foco', 'bk-b-cobrar', 'bk-b-ciencia'])
 
-export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, colClasse, pagina = 1, paginaDados, banco }: {
+export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, colClasse, pagina = 1, paginasDados, banco }: {
   pagina?: number
   /** B3-10: banco do painel (só computador, só chefes); diz o que serve para o cargo e a área */
   banco?: (b: ItemBanco) => boolean
-  /** Página 4 (pedido do dono 06/12): só os Dados públicos, para quem vê os dados */
-  paginaDados?: ReactNode
+  /** Páginas 4, 5, 6... (dono 08/12): uma página exclusiva para cada dado público, para quem vê os dados */
+  paginasDados?: { id: string; nome: string; no: ReactNode }[]
   pecas: Peca[]; classe: string; antes?: ReactNode; depois?: ReactNode; todas: boolean; nomeOrg: string; colClasse?: Partial<Record<Col, string>>
   /** Prefeito, vice, gabinete do prefeito e secretário seguram o bloco para arrastar */
   executivo?: boolean
 }) {
   const cfg = useMeuPainel()
-  const total = paginaDados ? PAGINAS + 1 : PAGINAS
+  const nDados = paginasDados?.length ?? 0
+  const total = PAGINAS + nDados
   // bloqueio de tela: travado = sem arrastar, sem mudar altura, sem virar página deslizando.
   // no celular o painel fica sempre na arrumação normal (uma coluna, todas as páginas juntas)
   const { travado, disp } = useTravado()
   const normal = disp === 'celular'
-  const naDados = Boolean(paginaDados) && pagina > PAGINAS && !normal
+  const naDados = nDados > 0 && pagina > PAGINAS && !normal
+  const paginaDados = naDados ? paginasDados![pagina - PAGINAS - 1] : undefined
+  // lista das páginas de dados: só abre ao clicar em "4 a 10 · Dados" e fecha ao escolher ou clicar fora
+  const [listaDados, setListaDados] = useState<null | { top: number; left: number }>(null)
+  useEffect(() => {
+    if (!listaDados) return
+    const f = (e: Event) => { if (!(e.target as HTMLElement).closest?.('.livro-dados')) setListaDados(null) }
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setListaDados(null) }
+    addEventListener('pointerdown', f); addEventListener('keydown', k)
+    return () => { removeEventListener('pointerdown', f); removeEventListener('keydown', k) }
+  }, [listaDados])
   const [editando, setEditando] = useState(false)
   const [add, setAdd] = useState(false)
   const [lixo, setLixo] = useState(false)
@@ -239,6 +250,22 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
       </div>
     </div>
   )
+  const rotuloDados = nDados === 1 ? `${PAGINAS + 1} · Dados` : `${PAGINAS + 1} a ${total} · Dados`
+  const navPaginas = (
+    <nav className="livro-nav" aria-label="Páginas do painel">
+      <button className="livro-seta" disabled={pagina <= 1} onClick={() => irPagina(pagina - 1)} aria-label="Página anterior">‹</button>
+      {Array.from({ length: PAGINAS }, (_, k) => <button key={k} className={'livro-num' + (k + 1 === pagina ? ' on' : '')} title={'Página ' + (k + 1)} aria-label={'Página ' + (k + 1)} aria-current={k + 1 === pagina ? 'page' : undefined} onClick={() => irPagina(k + 1)}>{k + 1}</button>)}
+      {nDados > 0 && <div className="livro-dados">
+        <button className={'livro-num livro-dados-bt' + (pagina > PAGINAS ? ' on' : '')} aria-haspopup="menu" aria-expanded={Boolean(listaDados)} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setListaDados((v) => (v ? null : { top: r.bottom + 8, left: r.left })) }}>{rotuloDados}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></button>
+        {listaDados && createPortal(<div className="livro-dados"><div className="livro-dados-lista" role="menu" style={{ top: listaDados.top, left: listaDados.left }}>
+          <b>Escolha a página</b>
+          {paginasDados!.map((d, k) => { const n = PAGINAS + 1 + k; return <button key={d.id} role="menuitem" className={n === pagina ? 'on' : ''} aria-current={n === pagina ? 'page' : undefined} onClick={() => { setListaDados(null); irPagina(n) }}><i>{n}</i><span>{d.nome}</span></button> })}
+        </div></div>, document.body)}
+      </div>}
+      <button className="livro-seta" disabled={pagina >= total} onClick={() => irPagina(pagina + 1)} aria-label="Próxima página">›</button>
+      <button className="livro-tela" onClick={alternarCheio}>{cheio ? '✕ Sair da tela cheia' : '⛶ Tela cheia'}</button>
+    </nav>
+  )
   const naCima = (normal ? [] : cfg.topo ?? []).filter((id) => porId.has(id) && !ocultos.has(id))
   const barra = () => (
     <div className={'org-barra' + (editando ? ' on' : '')}>
@@ -246,12 +273,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
           {naCima.map((id) => <div key={id} className={'peca topo-peca' + (arr?.id === id ? ' pega' : '')} data-peca={id} {...maos(id)}><div className="peca-corpo">{porId.get(id)!.no}</div></div>)}
           {!naCima.length && arr && <span className="topo-dica">Solte aqui para fixar na barra de cima</span>}
         </div>
-        {!normal && <nav className="livro-nav" aria-label="Páginas do painel">
-          <button className="livro-seta" disabled={pagina <= 1} onClick={() => irPagina(pagina - 1)} aria-label="Página anterior">‹</button>
-          {Array.from({ length: total }, (_, k) => { const dados = paginaDados && k + 1 > PAGINAS; return <button key={k} className={'livro-num' + (k + 1 === pagina ? ' on' : '')} title={dados ? 'Página ' + (k + 1) + ': Dados públicos' : 'Página ' + (k + 1)} aria-label={dados ? 'Página ' + (k + 1) + ', Dados públicos' : 'Página ' + (k + 1)} aria-current={k + 1 === pagina ? 'page' : undefined} onClick={() => irPagina(k + 1)}>{k + 1}{dados && <small> Dados</small>}</button> })}
-          <button className="livro-seta" disabled={pagina >= total} onClick={() => irPagina(pagina + 1)} aria-label="Próxima página">›</button>
-          <button className="livro-tela" onClick={alternarCheio}>{cheio ? '✕ Sair da tela cheia' : '⛶ Tela cheia'}</button>
-        </nav>}
+        {!normal && !(slotPaginas && !cheio) && navPaginas}
       {editando ? <>
         <span className="org-dica">Arraste pela alça <Ic d={ALCA} /> ou use as setas. Tirar pede a senha.</span>
         <button onClick={() => setAdd(true)}><Ic d="M12 5v14M5 12h14" />Adicionar</button>
@@ -297,6 +319,9 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
   // ganchos antes do "if (max) return": com um bloco maximizado o React quebrava (erro #300)
   useEffect(() => { document.body.classList.toggle('arrastando-bloco', Boolean(arr)); return () => document.body.classList.remove('arrastando-bloco') }, [arr])
   const [slot, setSlot] = useState<HTMLElement | null>(null)
+  // numeração das páginas na barra mais alta do app (dono 08/12)
+  const [slotPaginas, setSlotPaginas] = useState<HTMLElement | null>(null)
+  useEffect(() => { setSlotPaginas(document.getElementById('paginas-slot')) }, [])
   useEffect(() => { setSlot(document.getElementById('lateral-slot')) }, [])
   if (max) return (
     <div className={classe + ' mesa-maximizada'}>
@@ -339,9 +364,11 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
       {arr && pagina < PAGINAS && <div className={'zona-pagina dir' + (arr.zona === 1 ? ' on' : '')} data-zona="1">Página {pagina + 1} →</div>}
       {slot && naBarra.length > 0 && createPortal(<div className="lat-pecas">{naBarra.map((id) => <div key={id} className={'peca lat-peca' + (arr?.id === id ? ' pega' : '')} data-peca={id} {...maos(id)}><div className="peca-corpo">{porId.get(id)!.no}</div></div>)}</div>, slot)}
       {antes}
-      {barra()}
+      {!naDados && barra()}
+      {naDados && cheio && <div className="org-barra">{navPaginas}</div>}
+      {!normal && slotPaginas && !cheio && createPortal(navPaginas, slotPaginas)}
       {foco && <div className="bk-foco-faixa">◎ Foco: só o que pede ação agora está na tela.<button type="button" onClick={() => mudarPainel((c) => ({ ...c, foco: undefined }))}>Sair do foco</button></div>}
-      {naDados ? <div className="pagina-dados">{paginaDados}</div> : COLS.map((c) => (
+      {naDados ? <div className="pagina-dados">{paginaDados?.no}</div> : COLS.map((c) => (
         <div key={c} className={'mesa-col mesa-' + c + (colClasse?.[c] ? ' ' + colClasse[c] : '') + (arr?.col === c && !arr.alvo ? ' alvo-col' : '')} data-col={c}>
           {c === 'meio' && quantos === 0 && <p className="dica pagina-vazia">Página {pagina} em branco. Segure um bloco em outra página e solte na borda “Página {pagina} →” ou “← Página {pagina}”.</p>}
           {colunas[c].filter(mostra).map((id) => {
