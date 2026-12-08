@@ -298,12 +298,12 @@ a.ck-det-a:hover, a.ck-det-a:focus-visible { background:rgba(79,179,242,.14); bo
 .sx-aviso-topo { left:0; right:0; width:100%; transform:none; border-radius:0; border-left:0; border-right:0; padding:.7em 1em }
 .sx-aviso-topo .sx-letreiro { flex:1 }
 
-/* Rodapé ao vivo: reuniões ativas e atrasados, rolando sem parar */
-.sx-rodape { position:fixed; left:0; right:0; bottom:0; z-index:9000; overflow:hidden; background:rgba(8,18,40,.92); border-top:1px solid rgba(160,190,255,.25); padding:.45em 0; white-space:nowrap; pointer-events:none }
-.sx-rodape-faixa { display:inline-block; animation:sx-rodape-rola 40s linear infinite; font-size:clamp(13px,1.1vw,18px); color:#E8EEF8 }
-.sx-rodape-faixa span { padding-right:.4em }
-@keyframes sx-rodape-rola { from { transform:translateX(0) } to { transform:translateX(-50%) } }
-
 /* B2-19: botão Relatório da Sala (canto de baixo, discreto) */
-.sx-rel { position:absolute; left:12px; bottom:44px; z-index:5 } .sx-rel .botao-relatorio { background:rgba(6,22,48,.7); color:#cfe0ff; border-color:rgba(160,190,255,.3) }
+.sx-rel { position:absolute; left:12px; bottom:12px; z-index:5 } .sx-rel .botao-relatorio { background:rgba(6,22,48,.7); color:#cfe0ff; border-color:rgba(160,190,255,.3) }
 @media print { .sx-rel { display:none } }
+
+/* Aviso passando dentro do cartão "Agora" (Cockpit): passa uma vez, para e o cartão volta */
+.sx-frase.sx-frase-aviso { margin:0; border-radius:18px; padding:.9em 1.2em; font-size:1.05em; line-height:1.4; cursor:default }
+.sx-frase.sx-frase-aviso .sx-vivo { color:#ff7b7b; font-size:.85em; letter-spacing:.12em; font-weight:700 }
+.sx-frase.sx-frase-aviso .sx-letreiro b { animation:sx-passa-1 14s linear 1 forwards; font-size:1em; color:#fff }
+@keyframes sx-passa-1 { to { transform:translateX(-100%) } }

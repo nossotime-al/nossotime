@@ -407,14 +407,6 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true, t
   })
   const hhmm = (ms: number) => { const x = new Date(ms - FUSO); return `${String(x.getUTCHours()).padStart(2, '0')}:${String(x.getUTCMinutes()).padStart(2, '0')}` }
   const emReuniao = reus.filter((r) => r.status === 'ativa')
-  // Rodapé ao vivo: reuniões ativas com o tempo de cada uma e atrasados com quem está e há quanto tempo
-  const rodape = useMemo(() => {
-    const reus_ = emReuniao.map((r) => `Reunião "${r.assunto}" · rolando ${ha(r.quando, agora).replace('há ', 'há ')}`)
-    const atrs = itens.filter((i) => !fechado(i) && atrasado(i, agora)).sort((a, b) => a.prazo - b.prazo)
-      .map((i) => `${i.titulo} · ${i.responsavel_nome || 'sem responsável'} · atrasado ${ha(i.prazo, agora)}`)
-    const tudo = [...reus_, ...atrs]
-    return tudo.length ? tudo.join('   ◆   ') : 'Nenhuma reunião ativa e nada atrasado'
-  }, [emReuniao, itens, agora])
   const [aviso, setAviso] = useState<{ t: string; k: number; tom: 'reuniao' | 'atraso' | 'urgente' | 'ritmo' | 'fim' } | null>(null)
   const antes = useRef<{ atr: number; urg: number; ids: string[]; pct: number; nomes: Record<string, string> } | null>(null)
   // roda a cada atualização da sala (sem lista de dependências), para nenhuma mudança passar despercebida
@@ -428,11 +420,11 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true, t
     const novas = ids.filter((i) => !p.ids.includes(i))
     const saiu = p.ids.filter((i) => !ids.includes(i))
     let msg = '', tom: 'reuniao' | 'atraso' | 'urgente' | 'ritmo' | 'fim' | null = null
-    if (novas.length) { msg = `🔴 REUNIÃO COMEÇOU AGORA: ${nomes[novas[0]]}`; tom = 'reuniao' }
+    if (novas.length) { msg = `REUNIÃO COMEÇOU AGORA: ${nomes[novas[0]]}`; tom = 'reuniao' }
     else if (saiu.length) { msg = `Reunião encerrada: ${p.nomes[saiu[0]] ?? ''}`; tom = 'fim' }
-    else if (atual.atr > p.atr) { msg = `⚠ PRAZO ESTOUROU: ${atual.atr - p.atr} ${atual.atr - p.atr === 1 ? 'demanda passou' : 'demandas passaram'} do prazo`; tom = 'atraso' }
-    else if (atual.atr < p.atr) { msg = `✔ Atrasado resolvido: agora são ${atual.atr}`; tom = 'ritmo' }
-    else if (atual.urg > p.urg) { msg = `🚨 NOVA URGÊNCIA: ${atual.urg} no total`; tom = 'urgente' }
+    else if (atual.atr > p.atr) { msg = `PRAZO ESTOUROU: ${atual.atr - p.atr} ${atual.atr - p.atr === 1 ? 'demanda passou' : 'demandas passaram'} do prazo`; tom = 'atraso' }
+    else if (atual.atr < p.atr) { msg = `Atrasado resolvido: agora são ${atual.atr}`; tom = 'ritmo' }
+    else if (atual.urg > p.urg) { msg = `NOVA URGÊNCIA: ${atual.urg} no total`; tom = 'urgente' }
     else if (atual.pct !== p.pct) { msg = `Ritmo da secretaria agora em ${atual.pct}%`; tom = 'ritmo' }
     if (msg && tom) setAviso({ t: msg, k: Date.now(), tom })
   })
@@ -467,9 +459,9 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true, t
     <SalaCtx.Provider value={ctx}><div className={'ck-caixa' + (cheia ? ' cheia' : '') + (movel ? ' movel' : '') + (modelo !== 'classica' ? ' sx-on' : '')} ref={caixa}>
       {/* B2-19: relatório da Sala de Comando (todos os comandos e chamados que a Sala mostra) */}
       <div className="sx-rel"><BotaoRelatorio rotulo={<><Icone n="documento" t={15} /> Relatório</>} gerar={(desde) => relatorioItens([...itens, ...Object.values(outros).flat()], desde, 'Relatório da Sala de Comando', nomeOrg)} /></div>
-      <div className="sx-rodape" aria-label="Ao vivo agora"><div className="sx-rodape-faixa"><span>{rodape}   ◆   </span><span>{rodape}   ◆   </span></div></div>
-      {aviso && <div key={aviso.k} className={'sx-aviso sx-aviso-topo tom-' + aviso.tom} role="status" aria-live="polite"><span className="sx-vivo"><i />AGORA</span><div className="sx-letreiro"><b>{aviso.t}</b></div></div>}
-      {modelo !== 'classica' ? <SalaNova modelo={modelo} d={d} agora={agora} hora={hora} data={data} quem={quem} marca={logoEscuro} nomeOrg={prefeitura ? 'Gabinete' : nomeOrg} prefeitura={prefeitura} emReuniao={emReuniao} agendaHoje={agendaHoje} toque={toque} detAbertos={detAbertos} detUrg={detUrg} detGrupo={detGrupo} /> :
+      {/* No Cockpit o aviso passa dentro do cartão "Agora"; a faixa de cima fica só na Clássica e no Mapa de calor */}
+      {aviso && modelo !== 'cockpit' && <div key={aviso.k} className={'sx-aviso sx-aviso-topo tom-' + aviso.tom} role="status" aria-live="polite"><span className="sx-vivo"><i />AGORA</span><div className="sx-letreiro"><b>{aviso.t}</b></div></div>}
+      {modelo !== 'classica' ? <SalaNova modelo={modelo} d={d} agora={agora} hora={hora} data={data} quem={quem} marca={logoEscuro} nomeOrg={prefeitura ? 'Gabinete' : nomeOrg} prefeitura={prefeitura} aviso={modelo === 'cockpit' ? aviso : null} emReuniao={emReuniao} agendaHoje={agendaHoje} toque={toque} detAbertos={detAbertos} detUrg={detUrg} detGrupo={detGrupo} /> :
       <div className="ck" style={movel ? undefined : { transform: `translate(-50%,-50%) scale(${esc})` }}>
         <div className="ck-top">
           <div className="ck-marca"><img src={logoEscuro} alt="Nosso Time" /><div className="ck-sep" /><div className="ck-org">Nosso Time{!prefeitura && nomeOrg.toLocaleLowerCase('pt-BR').includes(marca.toLocaleLowerCase('pt-BR')) ? '' : ' ' + marca}<small>{prefeitura ? 'Gabinete' : nomeOrg} · Sala de Comando · {quem}</small></div></div>
@@ -660,8 +652,9 @@ function corDoGrupo(g: G) { return g.atrasados ? '#ff5a5a' : g.urgentes ? '#ff9b
 function rotuloDoGrupo(g: G) { return g.atrasados ? `${g.atrasados} atrasado${g.atrasados > 1 ? 's' : ''}` : g.urgentes ? `${g.urgentes} urgente${g.urgentes > 1 ? 's' : ''}` : g.abertos ? `${g.abertos} em dia` : g.resolvidos ? 'tudo entregue' : 'sem demanda' }
 const hhmmS = (ms: number) => new Date(ms).toLocaleTimeString('pt-BR', { timeZone: 'America/Maceio', hour: '2-digit', minute: '2-digit' })
 
-export function SalaNova({ modelo, d: d0, agora, hora, data, quem, marca, nomeOrg, prefeitura, emReuniao, agendaHoje, toque: t0, detAbertos, detUrg, detGrupo }: {
+export function SalaNova({ modelo, d: d0, agora, hora, data, quem, marca, nomeOrg, prefeitura, aviso, emReuniao, agendaHoje, toque: t0, detAbertos, detUrg, detGrupo }: {
   modelo: 'cockpit' | 'calor'; d: object; agora: number; hora: string; data: string; quem: string; marca: string; nomeOrg: string; prefeitura: boolean
+  aviso?: { t: string; k: number; tom: string } | null
   emReuniao: Reuniao[]; agendaHoje: { em: number; lin: Lin }[]; toque: Toque; detAbertos: () => Det; detUrg: () => Det; detGrupo: (g: G, p?: number) => Det
 }) {
   const d = d0 as DadosSala
@@ -671,6 +664,15 @@ export function SalaNova({ modelo, d: d0, agora, hora, data, quem, marca, nomeOr
     emReuniao.length ? `${emReuniao.length === 1 ? 'reunião' : emReuniao.length + ' reuniões'} ao vivo${emReuniao[0] ? ` (${emReuniao[0].assunto})` : ''}` : '',
     d.urgentes ? `${d.urgentes} urgente${d.urgentes > 1 ? 's' : ''}` : 'sem urgentes',
   ].filter(Boolean).join(' · ')
+  // Cartão "Agora" que vira letreiro: quando chega um aviso, ele passa no lugar do cartão (aviso + a frase do Agora),
+  // para, o cartão volta por 8 s e o aviso passa de novo, enquanto o aviso durar (2 min). Sem aviso, fica só o cartão.
+  const [passe, setPasse] = useState(0)
+  useEffect(() => { setPasse(aviso ? Date.now() : 0) }, [aviso?.k])
+  useEffect(() => { if (!aviso || passe) return; const t = setTimeout(() => setPasse(Date.now()), 8000); return () => clearTimeout(t) }, [passe, aviso?.k])
+  const textoPasse = aviso ? `${aviso.t}   ◆   Agora: ${frase}` : ''
+  const cartaoAgora = aviso && passe
+    ? <div key={passe} className={'sx-frase sx-frase-aviso sx-aviso tom-' + aviso.tom} role="status" aria-live="polite"><span className="sx-vivo"><i />AGORA</span><div className="sx-letreiro"><b style={{ animationDuration: Math.max(10, textoPasse.length * 0.12) + 's' }} onAnimationEnd={(e) => { if (e.animationName === 'sx-passa-1') setPasse(0) }}>{textoPasse}</b></div></div>
+    : <button className="sx-frase" {...toque(detAbertos)}><span aria-hidden="true">✦</span><b>Agora:</b> {frase}.</button>
   // Piscar onde mudou: cada bloco da sala que muda de conteúdo acende por 8 s, e os números andam até o novo valor
   const textoAntes = useRef<Map<number, string>>(new Map())
   const numAntes = useRef<Map<number, string[]>>(new Map())
@@ -680,6 +682,7 @@ export function SalaNova({ modelo, d: d0, agora, hora, data, quem, marca, nomeOr
     if (!box) return
     const secoes = Array.from(box.querySelectorAll<HTMLElement>('section.sx-c, .sx-pil, .sx-frase'))
     secoes.forEach((el, i) => {
+      if (el.classList.contains('sx-frase-aviso')) return // o letreiro passando não conta como mudança
       // ignora hora e "há X min", que mudam sozinhos
       const txt = (el.textContent ?? '').replace(/\d{1,2}:\d{2}/g, '').replace(/\bh[áa][^·\n]*/gi, '').replace(/\bdesde [^·\n]*/gi, '').trim()
       const antes = textoAntes.current.get(i)
@@ -787,7 +790,7 @@ export function SalaNova({ modelo, d: d0, agora, hora, data, quem, marca, nomeOr
   return (
     <div className="sx sx-a">
       {topo}
-      <button className="sx-frase" {...toque(detAbertos)}><span aria-hidden="true">✦</span><b>Agora:</b> {frase}.</button>
+      {cartaoAgora}
       <div className="sx-grade-a">
         <div className="sx-pilha">{ritmo}
           <section className="sx-c sx-gar">
