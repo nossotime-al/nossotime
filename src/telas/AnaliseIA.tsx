@@ -1,6 +1,6 @@
 import { Ajuda } from './Ajuda'
 import { useEffect, useRef, useState } from 'react'
-import { limitToLast, onValue, orderByChild, query, ref, set } from 'firebase/database'
+import { limitToLast, onValue, orderByKey, query, ref, set } from 'firebase/database'
 import { auth, db, INST } from '../lib/firebase'
 import { pedirAnalise, pedirReuniao } from '../lib/dados'
 import { Icone } from '../icones'
@@ -27,7 +27,7 @@ const lista = <T,>(v: T[] | Record<string, T> | undefined): T[] => (Array.isArra
 
 function useAnalises(escopo: string, quadro: string) {
   const [l, setL] = useState<Analise[] | null>(null)
-  useEffect(() => onValue(query(ref(db, `instituicoes_extensoes/${INST}/analises_ia/${escopo}/${quadro}`), orderByChild('em'), limitToLast(20)),
+  useEffect(() => onValue(query(ref(db, `instituicoes_extensoes/${INST}/analises_ia/${escopo}/${quadro}`), orderByKey(), limitToLast(20)),
     (s) => { const v = (s.val() ?? {}) as Record<string, Omit<Analise, 'id'>>; setL(Object.entries(v).map(([id, a]) => ({ ...a, id })).sort((a, b) => b.em - a.em)) }, () => setL([])), [escopo, quadro])
   return l
 }

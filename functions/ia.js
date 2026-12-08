@@ -224,7 +224,8 @@ async function analiseDados(u, inst, org, quadro) {
   for (const f of QUADROS[quadro]) { const v = (await base.child(`indicadores/${f}`).get()).val(); if (v) dados[f] = enxuto(v) }
   if (!Object.keys(dados).length) throw Object.assign(new Error('Este quadro ainda não tem dados coletados para analisar.'), { codigo: 409 })
   const hist = base.child(`analises_ia/${escopo}/${quadro}`)
-  const ult = (await hist.orderByChild('em').limitToLast(1).get()).val()
+  // pela chave (push = ordem de criação): orderByChild('em') pede índice nas regras e o servidor dava erro 500
+  const ult = (await hist.orderByKey().limitToLast(1).get()).val()
   const anterior = ult ? Object.values(ult)[0] : null
   const prompt = [
     REGRAS_TEXTO,

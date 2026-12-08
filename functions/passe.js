@@ -36,8 +36,10 @@ functions.http('passeUnico', async (req, res) => {
     const novo = crypto.randomBytes(24).toString('hex')
     await passes.child(novo).set({ uid: u.uid, em: Date.now() })
     // limpa passes velhos que ninguém usou
-    const velhos = await passes.orderByChild('em').endAt(Date.now() - VALIDADE).limitToFirst(50).get()
-    if (velhos.exists()) await passes.update(Object.fromEntries(Object.keys(velhos.val()).map((k) => [k, null])))
+    // sem orderByChild('em'): sem índice nas regras o servidor dava erro e o passe não saía; a lista é pequena (vale 2 min)
+    const todos = (await passes.limitToFirst(200).get()).val() || {}
+    const velhos = Object.keys(todos).filter((k) => !(todos[k] && todos[k].em > Date.now() - VALIDADE)).slice(0, 50)
+    if (velhos.length) await passes.update(Object.fromEntries(velhos.map((k) => [k, null])))
     return res.json({ codigo: novo })
   } catch {
     return res.status(401).json({ erro: 'não autorizado' })
