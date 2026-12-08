@@ -32,6 +32,21 @@ async function fotoParaIA(f: File): Promise<{ mime: string; b64: string } | null
   } catch { return null }
 }
 
+/** Miniatura da foto desenhada num canvas (sem endereço de arquivo na página). */
+function Miniatura({ f }: { f: File }) {
+  const c = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    let vivo = true
+    void createImageBitmap(f).then((b) => {
+      const el = c.current; if (!vivo || !el) return
+      const k = Math.max(64 / b.width, 64 / b.height)
+      el.getContext('2d')?.drawImage(b, (64 - b.width * k) / 2, (64 - b.height * k) / 2, b.width * k, b.height * k)
+    }).catch(() => undefined)
+    return () => { vivo = false }
+  }, [f])
+  return <canvas ref={c} width={64} height={64} aria-label={f.name} />
+}
+
 export function EscolhaComando({ nomeTipo, voz, manual }: { nomeTipo: string; voz: () => void; manual: () => void }) {
   return (
     <div className="cv">
@@ -158,7 +173,7 @@ export function ComandoVoz({ nucleo, nomeTipo, possiveis, minhaSec, online, volt
     <div className="cv-anexos">
       {arquivos.map((f, k) => (
         <span key={k} className="cv-mini">
-          {f.type.startsWith('image/') ? <img src={URL.createObjectURL(f)} alt="" /> : <Icone n="documento" />}
+          {f.type.startsWith('image/') ? <Miniatura f={f} /> : <Icone n="documento" />}
           <button type="button" aria-label="Tirar anexo" onClick={() => setArquivos(arquivos.filter((_, j) => j !== k))}><Icone n="fechar" t={14} /></button>
         </span>
       ))}
