@@ -275,6 +275,19 @@ async function transcrever(audio) {
   return { texto: String(g.texto || '').trim().slice(0, 8000) }
 }
 
+/** Dono 08/12 (Time ADM > Pessoas > Editar): troca o e-mail de ENTRADA de uma pessoa. A senha continua a mesma. */
+async function trocarEmail({ uid, email }) {
+  email = String(email || '').trim().toLowerCase()
+  if (!uid || typeof uid !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { const e = new Error('E-mail inválido.'); e.codigo = 400; throw e }
+  const atual = await admin.auth().getUser(uid)
+  if (atual.email === DONO) { const e = new Error('O e-mail do dono não muda por aqui.'); e.codigo = 403; throw e }
+  if (atual.email === email) return { ok: true }
+  try { await admin.auth().updateUser(uid, { email, emailVerified: false }) } catch (x) {
+    const e = new Error(x.code === 'auth/email-already-exists' ? 'Já existe outra conta com esse e-mail.' : 'Não deu para trocar o e-mail de entrada.'); e.codigo = 400; throw e
+  }
+  return { ok: true }
+}
+
 functions.http('assistenteAdm', async (req, res) => {
   const o = req.get('Origin') || ''
   if (ORIGENS.includes(o) || /^http:\/\/localhost:\d+$/.test(o)) res.set('Access-Control-Allow-Origin', o)
@@ -295,6 +308,7 @@ functions.http('assistenteAdm', async (req, res) => {
     if (corpo.tipo === 'setores') return res.json(await lerSetores(corpo))
     if (corpo.tipo === 'documento') return res.json(await lerDocumento(corpo))
     if (corpo.tipo === 'fabrica') return res.json(await fabrica(corpo))
+    if (corpo.tipo === 'trocar_email') return res.json(await trocarEmail(corpo))
     return res.status(400).json({ erro: 'Pedido inválido.' })
   } catch (e) {
     console.error('assistenteAdm', e.status || '', e.message)
