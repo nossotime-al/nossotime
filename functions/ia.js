@@ -16,7 +16,7 @@
 const functions = require('@google-cloud/functions-framework')
 const admin = require('firebase-admin')
 
-const ORIGENS = ['https://nossotime.site', 'https://www.nossotime.site', 'https://timeoperacao.site', 'https://www.timeoperacao.site', 'https://timeemcampo.site', 'https://www.timeemcampo.site', 'https://timeadm.site', 'https://www.timeadm.site']
+const ORIGENS = ['https://nossotime.site', 'https://www.nossotime.site', 'https://timeoperacao.site', 'https://www.timeoperacao.site', 'https://timeemcampo.site', 'https://www.timeemcampo.site', 'https://timeresolve.site', 'https://www.timeresolve.site', 'https://timeadm.site', 'https://www.timeadm.site']
 const DONO = 'bene.jr84@gmail.com'
 const LIMITE_PADRAO = 50
 const MODELO = process.env.GEMINI_MODELO || 'gemini-3.5-flash-lite'

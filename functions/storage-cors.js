@@ -14,7 +14,7 @@ admin.initializeApp({ credential: admin.credential.cert(conta), storageBucket: p
 
 // 07/12: Time em Campo ganhou domínio novo. Também libera os sites no login (Firebase Auth > Domínios autorizados),
 // sem tirar nenhum dos que já estão lá.
-const DOMINIOS = ['timeemcampo.site', 'www.timeemcampo.site', 'timeoperacao.site', 'www.timeoperacao.site', 'nossotime.site', 'www.nossotime.site', 'timeadm.site', 'www.timeadm.site']
+const DOMINIOS = ['timeemcampo.site', 'www.timeemcampo.site', 'timeresolve.site', 'www.timeresolve.site', 'timeoperacao.site', 'www.timeoperacao.site', 'nossotime.site', 'www.nossotime.site', 'timeadm.site', 'www.timeadm.site']
 async function liberarLogin() {
   const { access_token: t } = await admin.app().options.credential.getAccessToken()
   const url = `https://identitytoolkit.googleapis.com/admin/v2/projects/${conta.project_id}/config`
