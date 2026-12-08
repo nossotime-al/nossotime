@@ -28,7 +28,8 @@ async function whatsappDoAviso(inst, org, uid, aviso) {
   // B2-04 (dono): comando ou monitoramento do chefe vem com o botão "Dar ciência"; a ciência dada no WhatsApp
   // aparece no sistema (carimbo "pelo WhatsApp"). Modelo aviso_ciencia = aviso_pessoa + 1 botão de resposta rápida.
   const { precisaCiencia, botaoCiencia } = require('./whatsapp')
-  if (aviso.item && await precisaCiencia(inst, org, aviso.item, uid)) {
+  // 08/12 (dono): só envio por enquanto; o botão Dar ciência volta com WHATSAPP_BOTOES=1 (após verificar a empresa na Meta)
+  if (process.env.WHATSAPP_BOTOES === '1' && aviso.item && await precisaCiencia(inst, org, aviso.item, uid)) {
     return whatsapp([uid], process.env.WHATSAPP_MODELO_CIENCIA || 'aviso_ciencia', campos, null, null, null,
       (u, fone) => botaoCiencia(u, fone, inst, org, aviso.item))
   }

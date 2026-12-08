@@ -295,6 +295,10 @@ async function whatsDoCadastro(uid, inst) {
   }
   return ''
 }
+/** Botões do WhatsApp só com WHATSAPP_BOTOES=1 (depende da verificação da empresa e do app publicado na Meta). */
+const COM_BOTOES = () => process.env.WHATSAPP_BOTOES === '1'
+const AVISO = () => process.env.WHATSAPP_MODELO_AVISO || 'aviso_pessoa'
+const PAINEL = 'https://nossotime.site/#painel'
 async function whatsapp(uids, modelo, campos, inst, no, alertaId, botoesFn) {
   const { WHATSAPP_LIGADO, WHATSAPP_TOKEN, WHATSAPP_NUMERO_ID } = process.env
   if (WHATSAPP_LIGADO !== '1' || !WHATSAPP_TOKEN || !WHATSAPP_NUMERO_ID) return 0
@@ -304,7 +308,8 @@ async function whatsapp(uids, modelo, campos, inst, no, alertaId, botoesFn) {
     const u = await admin.auth().getUser(uid).catch(() => null)
     const fone = (((u && u.multiFactor && u.multiFactor.enrolledFactors) || []).find((f) => f.phoneNumber) || {}).phoneNumber || (u && u.phoneNumber) || await whatsDoCadastro(uid, inst)
     if (!fone) continue
-    const botoes = botoesFn ? await botoesFn(uid, fone) : inst ? await botoesDoAlerta(uid, fone, inst, no, alertaId) : []
+    // 08/12 (dono): "só envio por enquanto": sem app publicado na Meta os toques nos botões não voltam, então sai sem botão.
+    const botoes = !COM_BOTOES() ? [] : botoesFn ? await botoesFn(uid, fone) : inst ? await botoesDoAlerta(uid, fone, inst, no, alertaId) : []
     const r = await fetch(`https://graph.facebook.com/v21.0/${WHATSAPP_NUMERO_ID}/messages`, {
       method: 'POST', headers: { Authorization: `Bearer ${WHATSAPP_TOKEN}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -339,11 +344,13 @@ async function gerarAlertas(inst, fonteId, antigo, novo) {
     // A mensagem já sai completa para o chefe repassar à equipe técnica.
     if (a.texto) {
       await push(uids, `${saude ? 'Alerta de saúde' : 'Alerta'}: ${a.titulo}`, a.texto)
-      await whatsapp(uids, process.env.WHATSAPP_MODELO_ALERTA || process.env.WHATSAPP_MODELO_SAUDE || 'alerta_dados', [a.titulo, `${a.texto} · ${a.origem || ''}`, alerta.data], inst, noNome, id)
+      if (COM_BOTOES()) await whatsapp(uids, process.env.WHATSAPP_MODELO_ALERTA || process.env.WHATSAPP_MODELO_SAUDE || 'alerta_dados', [a.titulo, `${a.texto} · ${a.origem || ''}`, alerta.data], inst, noNome, id)
+      else await whatsapp(uids, AVISO(), [`${saude ? 'Alerta de saúde' : 'Alerta'}: ${a.titulo}`, `${a.texto} · ${a.origem || ''} · Data do dado: ${alerta.data}`, PAINEL])
     } else {
       const rotulo = a.tipo === 'receita' ? 'Receita nova' : a.tipo === 'emenda' ? 'Emenda paga' : 'Recurso recebido'
       await push(uids, `${rotulo}: ${reais(a.valor)}`, `${a.titulo} · ${a.origem || ''} · ${a.area_nome || ''}`)
-      await whatsapp(uids, process.env.WHATSAPP_MODELO || 'recurso_recebido', [reais(a.valor), a.titulo, a.origem || '-', a.area_nome || '-', alerta.data], inst, noNome, id)
+      if (COM_BOTOES()) await whatsapp(uids, process.env.WHATSAPP_MODELO || 'recurso_recebido', [reais(a.valor), a.titulo, a.origem || '-', a.area_nome || '-', alerta.data], inst, noNome, id)
+      else await whatsapp(uids, AVISO(), [`${rotulo}: ${reais(a.valor)}`, `${a.titulo} · Origem: ${a.origem || '-'} · Área: ${a.area_nome || '-'} · Data: ${alerta.data}`, PAINEL])
     }
   }
   return novos
