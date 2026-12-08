@@ -1,0 +1,37 @@
+name: Diagnóstico da IA (temporário)
+on:
+  push:
+    branches: [claude/project-thread-l0cs79]
+    paths: [.github/workflows/diagnostico-ia.yml]
+permissions:
+  contents: read
+jobs:
+  ver:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: google-github-actions/auth@v2
+        with: { credentials_json: '${{ secrets.FIREBASE_CONTA }}' }
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Erros da função ia (últimas 12 h)
+        run: |
+          gcloud config set project timeoperacao-eb6d2 >/dev/null
+          gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.service_name="ia" AND (severity>=WARNING OR textPayload:"ia ")' \
+            --freshness=12h --limit=40 --format='value(timestamp,severity,textPayload,httpRequest.status,httpRequest.latency)' || true
+          echo ---- pedidos
+          gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.service_name="ia" AND httpRequest.requestMethod="POST"' \
+            --freshness=12h --limit=20 --format='value(timestamp,httpRequest.status,httpRequest.latency)' || true
+          echo ---- config
+          gcloud functions describe ia --region=us-central1 --format='value(state,serviceConfig.timeoutSeconds,updateTime)' || true
+      - name: Teste do modelo Gemini
+        env:
+          K: ${{ secrets.GEMINI_CHAVE }}
+          M: ${{ vars.GEMINI_MODELO }}
+        run: |
+          for m in "${M:-gemini-3.5-flash-lite}" gemini-2.5-flash-lite gemini-2.5-flash; do
+            echo "== $m"
+            curl -s -o r.json -w '%{http_code}\n' -H "x-goog-api-key: $K" -H 'Content-Type: application/json' \
+              -d '{"contents":[{"parts":[{"text":"Responda só: ok"}]}]}' "https://generativelanguage.googleapis.com/v1beta/models/$m:generateContent"
+            jq -c '{erro: .error.message, texto: .candidates[0].content.parts[0].text}' r.json
+          done
+          curl -s -H "x-goog-api-key: $K" 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=200' | jq -r '.models[].name' | grep -i flash | head -30
