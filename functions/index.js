@@ -7,6 +7,7 @@
  */
 const functions = require('@google-cloud/functions-framework')
 const admin = require('firebase-admin')
+const { tokensDe } = require('./aparelhos')
 admin.initializeApp({ databaseURL: 'https://timeoperacao-eb6d2-default-rtdb.firebaseio.com' })
 
 /** B2-03: monta a mensagem completa do aviso (cartão, nível, prazo, descrição) e manda pelo WhatsApp. */
@@ -46,8 +47,7 @@ functions.cloudEvent('avisoPush', async (ev) => {
   // B2-03 (dono): toda notificação da pessoa vai também para o WhatsApp dela, com todos os detalhes.
   // Desligado até a finalização (WHATSAPP_LIGADO=1 e o modelo aviso_pessoa aprovado na Meta).
   await whatsappDoAviso(p[1], p[3], uid, aviso).catch((e) => console.error('whatsapp aviso', e.message))
-  const snap = await admin.database().ref(`push_tokens/${uid}`).get()
-  const lista = Object.entries(snap.val() || {}).filter(([, t]) => t && t.token && t.app !== 'op')
+  const lista = Object.entries(await tokensDe(uid)).filter(([, t]) => t && t.token && t.app !== 'op')
   if (!lista.length) return
   const url = aviso.item ? `./#item/${aviso.item}` : aviso.reuniao ? `./#reuniao/${aviso.reuniao}` : './'
   const texto = String(aviso.texto || '')
@@ -77,8 +77,7 @@ const caminhoDe = (ev) => String(ev.ref || ev.subject || '').replace(/^refs\//, 
 async function enviarOp(uids, msg) {
   const alvo = [...new Set(uids.filter(Boolean))]
   for (const uid of alvo) {
-    const snap = await db().ref(`push_tokens/${uid}`).get()
-    const lista = Object.entries(snap.val() || {}).filter(([, t]) => t && t.token && t.app === 'op')
+    const lista = Object.entries(await tokensDe(uid)).filter(([, t]) => t && t.token && t.app === 'op')
     if (!lista.length) continue
     const r = await admin.messaging().sendEachForMulticast({
       tokens: lista.map(([, t]) => t.token),
@@ -162,8 +161,7 @@ functions.cloudEvent('fixadoPush', async (ev) => {
   const ms = await db().ref(`instituicoes/${inst}/orgaos/${org}/membros`).get()
   const uids = Object.entries(ms.val() || {}).filter(([, m]) => m && m.ativo === true).map(([uid]) => uid)
   for (const uid of uids) {
-    const snap = await db().ref(`push_tokens/${uid}`).get()
-    const lista = Object.entries(snap.val() || {}).filter(([, t]) => t && t.token && t.app !== 'op')
+    const lista = Object.entries(await tokensDe(uid)).filter(([, t]) => t && t.token && t.app !== 'op')
     if (!lista.length) continue
     const r = await admin.messaging().sendEachForMulticast({
       tokens: lista.map(([, t]) => t.token),

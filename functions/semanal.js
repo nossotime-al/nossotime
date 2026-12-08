@@ -9,6 +9,7 @@
  */
 const functions = require('@google-cloud/functions-framework')
 const admin = require('firebase-admin')
+const { tokensDe } = require('./aparelhos')
 
 const db = () => admin.database()
 const DIA = 86400e3
@@ -29,8 +30,7 @@ function numerosDaSemana(itens, agora) {
 }
 
 async function enviarPush(uid, msg) {
-  const snap = await db().ref(`push_tokens/${uid}`).get()
-  const lista = Object.entries(snap.val() || {}).filter(([, t]) => t && t.token && t.app !== 'op')
+  const lista = Object.entries(await tokensDe(uid)).filter(([, t]) => t && t.token && t.app !== 'op')
   if (!lista.length) return 0
   const r = await admin.messaging().sendEachForMulticast({
     tokens: lista.map(([, t]) => t.token),
