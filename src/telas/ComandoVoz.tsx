@@ -1,0 +1,227 @@
+/*
+ * Comando por voz ou manual no celular (dono 08/12, Modelo C).
+ * 1) Dois cartões grandes: Por voz (recomendado) ou Manual (o formulário de sempre).
+ * 2) Por voz: segura o microfone para falar (ou toca para começar e toca de novo para parar), pode escrever,
+ *    anexar arquivo e tirar foto. "Pronto" manda para a IA (Gemini, no limite do cliente).
+ * 3) A IA preenche o formulário (tipo, para quem, título, prazo, urgência, descrição) e o app envia sozinho em
+ *    5 segundos. Tocar em qualquer campo para o envio automático; aí a pessoa confere e toca em Enviar.
+ */
+import { useEffect, useRef, useState } from 'react'
+import { montarComandoVoz, type ComandoMontado } from '../lib/dados'
+import { NIVEIS, doCampo, nomeTipo as nomeDoTipo, paraCampo, type Formato, type Membro, type Nivel } from '../lib/modelo'
+import { Icone } from '../icones'
+import { EscolherPessoas, useAcao } from '../ui'
+import './comando-voz.css'
+
+type Pessoa = Membro & { org?: string; org_nome?: string }
+export type EnvioComando = { formato: Formato; nivel: Nivel; titulo: string; descricao: string; prazo: number; destinos: string[]; responsavel: string; local: string; arquivos: File[] }
+
+const ESPERA = 5
+const paraB64 = (b: Blob) => new Promise<string>((ok, erro) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => erro(new Error('Não consegui ler o arquivo.')); r.readAsDataURL(b) })
+
+/** Foto menor (lado maior 1280 px, JPEG) para a IA olhar; o arquivo original vai inteiro no anexo do comando. */
+async function fotoParaIA(f: File): Promise<{ mime: string; b64: string } | null> {
+  if (!/^image\/(jpeg|png|webp|heic|heif)$/.test(f.type)) return null
+  try {
+    const bmp = await createImageBitmap(f)
+    const k = Math.min(1, 1280 / Math.max(bmp.width, bmp.height))
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k)
+    c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height)
+    const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, 'image/jpeg', 0.75))
+    return blob ? { mime: 'image/jpeg', b64: await paraB64(blob) } : null
+  } catch { return null }
+}
+
+export function EscolhaComando({ nomeTipo, voz, manual }: { nomeTipo: string; voz: () => void; manual: () => void }) {
+  return (
+    <div className="cv">
+      <div className="cv-topo"><button type="button" className="cv-volta" onClick={() => history.back()} aria-label="Voltar"><Icone n="voltar" /></button><b>Novo {nomeTipo.toLowerCase()}</b></div>
+      <p className="cv-sub">Escolha como criar</p>
+      <button type="button" className="cv-cartao voz" onClick={voz}>
+        <span className="cv-ic"><Icone n="mic" t={30} /></span>
+        <b>Por voz</b>
+        <small>Você fala, mostra uma foto ou arquivo, e a IA preenche e envia.</small>
+        <em>Recomendado</em>
+      </button>
+      <button type="button" className="cv-cartao man" onClick={manual}>
+        <span className="cv-ic"><Icone n="lapis" t={30} /></span>
+        <b>Manual</b>
+        <small>O formulário de sempre, campo por campo.</small>
+      </button>
+    </div>
+  )
+}
+
+export function ComandoVoz({ nucleo, nomeTipo, possiveis, minhaSec, online, voltar, enviar }: {
+  nucleo: boolean; nomeTipo: string; possiveis: Pessoa[]; minhaSec: string; online: Set<string>; voltar: () => void; enviar: (d: EnvioComando) => Promise<void>
+}) {
+  const { ocupado, executar, Mensagens, setErro } = useAcao()
+  const [passo, setPasso] = useState<'falar' | 'revisar'>('falar')
+  const [texto, setTexto] = useState('')
+  const [audio, setAudio] = useState<Blob | null>(null)
+  const [gravando, setGravando] = useState(false)
+  const [segundos, setSegundos] = useState(0)
+  const [arquivos, setArquivos] = useState<File[]>([])
+  const gravador = useRef<MediaRecorder | null>(null)
+  const inicio = useRef(0)
+  const soltouCedo = useRef(false)
+
+  // resultado da IA (editável)
+  const [r, setR] = useState<ComandoMontado | null>(null)
+  const [formato, setFormato] = useState<Formato>('simples')
+  const [destinos, setDestinos] = useState<string[]>([])
+  const [resp, setResp] = useState('')
+  const [titulo, setTitulo] = useState('')
+  const [descricao, setDescricao] = useState('')
+  const [prazo, setPrazo] = useState('')
+  const [nivel, setNivel] = useState<Nivel>('normal')
+  const [local, setLocal] = useState('')
+  const [auto, setAuto] = useState(false)
+  const [falta, setFalta] = useState(ESPERA)
+  const enviando = useRef(false)
+
+  useEffect(() => {
+    if (!gravando) return
+    const t = setInterval(() => setSegundos(Math.round((Date.now() - inicio.current) / 1000)), 250)
+    return () => clearInterval(t)
+  }, [gravando])
+  useEffect(() => () => { if (gravador.current?.state === 'recording') gravador.current.stop() }, [])
+
+  async function comecar() {
+    if (gravando) return
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') { setErro('Este aparelho não grava áudio pelo navegador. Escreva o comando na caixa de texto.'); return }
+    const fluxo = await navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => null)
+    if (!fluxo) { setErro('Libere o microfone para falar o comando.'); return }
+    const g = new MediaRecorder(fluxo)
+    const partes: Blob[] = []
+    g.ondataavailable = (e) => { if (e.data.size) partes.push(e.data) }
+    g.onstop = () => {
+      fluxo.getTracks().forEach((t) => t.stop()); setGravando(false)
+      const blob = new Blob(partes, { type: (g.mimeType || 'audio/webm').split(';')[0] })
+      if (blob.size > 800) setAudio(blob)
+    }
+    gravador.current = g; inicio.current = Date.now(); setSegundos(0); setErro('')
+    g.start(); setGravando(true)
+    setTimeout(() => { if (g.state === 'recording') g.stop() }, 180000) // até 3 minutos
+  }
+  const parar = () => { if (gravador.current?.state === 'recording') gravador.current.stop() }
+  // segurar = fala enquanto segura; toque rápido = começa, e outro toque para
+  const apertou = () => { if (gravando) { soltouCedo.current = false; parar(); return } soltouCedo.current = true; void comecar() }
+  const soltou = () => { if (!soltouCedo.current) return; soltouCedo.current = false; if (Date.now() - inicio.current > 600) parar() }
+
+  function pronto() {
+    void executar(async () => {
+      if (gravando) throw new Error('Termine de falar antes (solte ou toque no microfone).')
+      if (!audio && !texto.trim()) throw new Error('Fale ou escreva o que você quer.')
+      const fotos = (await Promise.all(arquivos.slice(0, 4).map(fotoParaIA))).filter((x): x is { mime: string; b64: string } => Boolean(x))
+      const j = await montarComandoVoz({
+        texto: texto.trim(),
+        audio: audio ? { mime: audio.type || 'audio/webm', b64: await paraB64(audio) } : undefined,
+        fotos,
+        pessoas: possiveis.map((m) => ({ id: m.id, nome: m.nome, cargo: m.tipo === 'setor' ? 'Servidor(a) do setor' : nomeDoTipo(m.tipo), setor: m.setor_nome, secretaria: m.org_nome || minhaSec, usuario: m.usuario })),
+        pode_obra: nucleo, nome_tipo: nomeTipo,
+      })
+      setR(j); setFormato(j.formato); setDestinos(j.pessoas); setResp(j.responsavel); setTitulo(j.titulo); setDescricao(j.descricao)
+      setPrazo(paraCampo(j.prazo || Date.now() + 2 * 864e5)); setNivel(j.nivel); setLocal(j.local)
+      const podeSozinho = !j.duvida && j.pessoas.length > 0 && Boolean(j.titulo) && Boolean(j.prazo) && (j.formato !== 'obra' || Boolean(j.local))
+      setFalta(ESPERA); setAuto(podeSozinho); setPasso('revisar')
+    })
+  }
+
+  const escolhidos = possiveis.filter((m) => destinos.includes(m.id))
+  const respFinal = escolhidos.length === 1 ? escolhidos[0].id : escolhidos.some((m) => m.id === resp) ? resp : ''
+  function mandar() {
+    if (enviando.current) return
+    void executar(async () => {
+      if (!titulo.trim()) throw new Error('Escreva o título.')
+      if (!escolhidos.length) throw new Error('Escolha para quem vai.')
+      const p = doCampo(prazo); if (!p) throw new Error('Defina o prazo.')
+      if (!respFinal) throw new Error('Escolha quem é o responsável.')
+      if (formato === 'obra' && !local.trim()) throw new Error('Diga o local da obra.')
+      enviando.current = true
+      try {
+        await enviar({ formato, nivel, titulo: titulo.trim(), descricao: descricao.trim(), prazo: p, destinos: escolhidos.map((m) => m.id), responsavel: respFinal, local: local.trim(), arquivos })
+      } finally { enviando.current = false }
+    })
+  }
+  // contagem do envio automático
+  useEffect(() => {
+    if (passo !== 'revisar' || !auto) return
+    if (falta <= 0) { setAuto(false); mandar(); return }
+    const t = setTimeout(() => setFalta((n) => n - 1), 1000)
+    return () => clearTimeout(t)
+  }, [passo, auto, falta])
+  const pararAuto = () => { if (auto) setAuto(false) }
+
+  const anexar = (lista: FileList | null) => { if (lista?.length) setArquivos((a) => [...a, ...Array.from(lista)].slice(0, 10)) }
+  const miniaturas = arquivos.length > 0 && (
+    <div className="cv-anexos">
+      {arquivos.map((f, k) => (
+        <span key={k} className="cv-mini">
+          {f.type.startsWith('image/') ? <img src={URL.createObjectURL(f)} alt="" /> : <Icone n="documento" />}
+          <button type="button" aria-label="Tirar anexo" onClick={() => setArquivos(arquivos.filter((_, j) => j !== k))}><Icone n="fechar" t={14} /></button>
+        </span>
+      ))}
+    </div>
+  )
+
+  if (passo === 'falar') return (
+    <div className="cv">
+      <div className="cv-topo"><button type="button" className="cv-volta" onClick={voltar} aria-label="Voltar"><Icone n="voltar" /></button><b>Por voz</b></div>
+      <Mensagens />
+      <textarea className="cv-texto" value={texto} onChange={(e) => setTexto(e.target.value)} rows={4} maxLength={3000}
+        placeholder={`Fale no microfone ou escreva aqui. Ex.: “Crie um ${nucleo ? 'comando' : 'tarefa'} para o chefe do almoxarifado da Saúde, levantar o estoque de insulina, até sexta, urgente.”`} />
+      <div className={'cv-onda' + (gravando ? ' on' : '')} aria-hidden="true">{Array.from({ length: 36 }, (_, k) => <i key={k} style={{ animationDelay: `${(k % 9) * 0.09}s` }} />)}</div>
+      {audio && !gravando && <p className="cv-ok"><Icone n="mic" t={16} />Áudio gravado ({segundos}s). Fale de novo para trocar.<button type="button" onClick={() => setAudio(null)}>Apagar</button></p>}
+      {miniaturas}
+      <div className="cv-baixo">
+        <button type="button" className={'cv-mic' + (gravando ? ' on' : '')} disabled={ocupado} aria-label={gravando ? 'Parar de gravar' : 'Segure para falar'}
+          onPointerDown={(e) => { e.preventDefault(); apertou() }} onPointerUp={soltou} onPointerLeave={soltou} onContextMenu={(e) => e.preventDefault()}>
+          <Icone n="mic" t={44} />
+        </button>
+        <p className="cv-dica">{gravando ? `Gravando ${segundos}s · solte ou toque para parar` : 'Segure enquanto fala'}</p>
+        <div className="cv-acoes">
+          <label className="cv-acao"><Icone n="clipe" />Anexar<input type="file" hidden multiple accept="image/*,application/pdf" onChange={(e) => { anexar(e.target.files); e.target.value = '' }} /></label>
+          <label className="cv-acao"><Icone n="camera" />Foto<input type="file" hidden accept="image/*" capture="environment" onChange={(e) => { anexar(e.target.files); e.target.value = '' }} /></label>
+          <button type="button" className="cv-acao pronto" disabled={ocupado || gravando} onClick={pronto}><Icone n="ia" />{ocupado ? 'A IA está montando…' : 'Pronto'}</button>
+        </div>
+      </div>
+    </div>
+  )
+
+  const fmts: [Formato, string][] = [['simples', nomeTipo], ['monitoramento', 'Monitoramento'], ...(nucleo ? [['obra', 'Obras'] as [Formato, string]] : [])]
+  return (
+    <div className="cv" onPointerDownCapture={(e) => { if (!(e.target as HTMLElement).closest('.cv-enviar')) pararAuto() }} onKeyDownCapture={pararAuto}>
+      <div className="cv-topo"><button type="button" className="cv-volta" onClick={() => { setAuto(false); setPasso('falar') }} aria-label="Voltar"><Icone n="voltar" /></button><b>{auto ? `Revise em ${falta} segundos` : 'Confira e envie'}</b></div>
+      <Mensagens />
+      {r?.duvida && <p className="cv-duvida">{r.duvida}</p>}
+      {r?.transcricao && <p className="cv-disse"><small>Você disse</small>“{r.transcricao}”</p>}
+      <div className="cv-seg" role="tablist">{fmts.map(([f, t]) => <button key={f} type="button" className={formato === f ? 'on' : ''} onClick={() => setFormato(f)}>{t}</button>)}</div>
+      <div className="cv-form">
+        <div className="cv-campo"><span>Para quem</span><EscolherPessoas membros={possiveis} escolhidos={destinos} mudar={setDestinos} online={online} /></div>
+        {escolhidos.length > 1 && (
+          <label className="cv-campo"><span>{formato === 'simples' ? 'Responsável' : 'Responsável pela porcentagem'}</span>
+            <select value={respFinal} onChange={(e) => setResp(e.target.value)}>
+              <option value="">Escolha uma das pessoas…</option>
+              {escolhidos.map((m) => <option key={m.id} value={m.id}>{m.nome}{m.org_nome ? ` · ${m.org_nome}` : ''}</option>)}
+            </select>
+          </label>
+        )}
+        <label className="cv-campo ia"><span>Título</span><input value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={140} /></label>
+        <label className="cv-campo ia"><span>Prazo</span><input type="datetime-local" value={prazo} onChange={(e) => setPrazo(e.target.value)} /></label>
+        <div className="cv-campo"><span>Urgência</span><div className="cv-seg">{NIVEIS.map((n) => <button key={n.n} type="button" className={nivel === n.n ? 'on' : ''} onClick={() => setNivel(n.n)}>{n.nome}</button>)}</div></div>
+        {formato === 'obra' && <label className="cv-campo ia"><span>Local da obra</span><input value={local} onChange={(e) => setLocal(e.target.value)} placeholder="Ex.: EM Padre Brandão" /></label>}
+        <label className="cv-campo ia"><span>Descrição</span><textarea value={descricao} onChange={(e) => setDescricao(e.target.value)} rows={4} /></label>
+        {arquivos.length > 0 && <p className="cv-ok"><Icone n="clipe" t={16} />{arquivos.length} anexo(s) vão junto.</p>}
+      </div>
+      {auto ? <>
+        <div className="cv-conta"><i style={{ width: `${((ESPERA - falta) / ESPERA) * 100}%` }} /></div>
+        <p className="cv-dica esq">Enviando sozinho em {falta}s… toque em qualquer campo para mudar</p>
+      </> : <p className="cv-dica esq">{r?.duvida ? 'Complete o que falta e toque em Enviar.' : 'Envio automático parado. Confira e toque em Enviar.'}</p>}
+      <div className="cv-dois">
+        <button type="button" className="cv-btn cinza" onClick={() => { setAuto(false); setPasso('falar') }}>Cancelar</button>
+        <button type="button" className="cv-btn cv-enviar" disabled={ocupado} onClick={() => { setAuto(false); mandar() }}><Icone n="enviar" />{ocupado ? 'Enviando…' : auto ? 'Enviar já' : 'Enviar'}</button>
+      </div>
+    </div>
+  )
+}

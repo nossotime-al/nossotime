@@ -623,3 +623,7 @@ export async function pedirIABanco(pedido: 'previsao' | 'numero' | 'pauta' | 'ex
   if (!j.texto) throw new Error('A IA não respondeu agora. Tente de novo em instantes.')
   return j.texto
 }
+/** Comando por voz (dono 08/12, Modelo C): a IA entende a fala/texto/fotos e devolve o comando montado. Quem cria é o app. */
+export type ComandoMontado = { transcricao: string; formato: 'simples' | 'monitoramento' | 'obra'; pessoas: string[]; responsavel: string; titulo: string; descricao: string; prazo: number; nivel: 'normal' | 'media' | 'urgente'; local: string; duvida: string }
+export const montarComandoVoz = (corpo: { texto: string; audio?: { mime: string; b64: string }; fotos: { mime: string; b64: string }[]; pessoas: { id: string; nome: string; cargo: string; setor?: string; secretaria?: string; usuario?: string }[]; pode_obra: boolean; nome_tipo: string }) =>
+  chamarIA<ComandoMontado>({ tipo: 'comando_voz', ...corpo })
