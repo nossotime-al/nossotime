@@ -1,0 +1,61 @@
+/* Comando por voz ou manual no celular (dono 08/12, Modelo C) */
+.cv { margin:-12px -14px 0; padding:16px 16px 120px; min-height:calc(100vh - 140px); color:#eef3fb; font-family:inherit;
+  background:radial-gradient(120% 60% at 0 0,#16336b 0,transparent 60%),linear-gradient(180deg,#0a1a3a,#050b18 70%) }
+.cv-topo { display:flex; align-items:center; gap:8px; margin-bottom:6px }
+.cv-topo b { font-size:20px; font-weight:800; color:#fff; overflow-wrap:anywhere }
+.cv-volta { background:none; border:0; color:#cfe0f5; padding:6px; min-width:40px; min-height:40px; display:grid; place-items:center }
+.cv-sub { color:#9fb0c8; font-size:15px; margin:0 0 12px }
+.cv-cartao { display:flex; flex-direction:column; align-items:flex-start; gap:8px; width:100%; text-align:left; padding:22px; border-radius:22px; margin-bottom:14px; border:1px solid rgba(255,255,255,.1); color:#fff; cursor:pointer }
+.cv-cartao.voz { background:linear-gradient(135deg,#2563eb,#4fb3f2); border:0; min-height:230px; box-shadow:0 10px 30px rgba(37,99,235,.3) }
+.cv-cartao.man { background:rgba(255,255,255,.06); min-height:170px }
+.cv-ic { width:62px; height:62px; border-radius:18px; display:grid; place-items:center; background:rgba(255,255,255,.2) }
+.cv-cartao.man .cv-ic { background:rgba(255,255,255,.08); color:#9fd2ff }
+.cv-cartao b { font-size:22px; margin-top:6px } .cv-cartao small { font-size:15px; line-height:1.4; color:#e1ecfa }
+.cv-cartao.man small { color:#b6c4da }
+.cv-cartao em { font-style:normal; font-size:12px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; padding:5px 11px; border-radius:99px; background:rgba(255,255,255,.22) }
+.cv-texto { width:100%; box-sizing:border-box; border-radius:18px; padding:14px; font:inherit; font-size:16px; line-height:1.45; color:#fff; background:rgba(255,255,255,.055); border:1px solid rgba(255,255,255,.12); resize:vertical }
+.cv-texto::placeholder { color:#8396b3 }
+.cv-onda { display:flex; gap:4px; justify-content:center; align-items:center; height:36px; margin:12px 0 }
+.cv-onda i { width:4px; height:6px; border-radius:2px; background:#3a5584 }
+.cv-onda.on i { background:#7cc4ff; animation:cv-onda .8s ease-in-out infinite alternate }
+@keyframes cv-onda { from { height:5px } to { height:32px } }
+@media (prefers-reduced-motion: reduce) { .cv-onda.on i { animation:none; height:18px } }
+.cv-ok { display:flex; align-items:center; gap:8px; flex-wrap:wrap; color:#9fe0c2; font-size:14px; margin:6px 0 }
+.cv-ok button { background:none; border:0; color:#ff9b96; font-weight:700; padding:4px }
+.cv-anexos { display:flex; gap:8px; flex-wrap:wrap; margin:8px 0 }
+.cv-mini { position:relative; width:64px; height:64px; border-radius:12px; overflow:hidden; background:rgba(255,255,255,.08); display:grid; place-items:center; color:#9fd2ff }
+.cv-mini canvas { width:100%; height:100%; display:block }
+.cv-mini button { position:absolute; top:3px; right:3px; width:22px; height:22px; border-radius:50%; border:0; background:#e11d48; color:#fff; display:grid; place-items:center; padding:0 }
+.cv-baixo { margin-top:18px; text-align:center }
+.cv-mic { width:110px; height:110px; border-radius:50%; border:0; color:#fff; display:inline-grid; place-items:center; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
+  background:linear-gradient(135deg,#d93a3a,#f2706b); box-shadow:0 0 0 12px rgba(242,112,107,.16),0 0 0 26px rgba(242,112,107,.07) }
+.cv-mic.on { animation:cv-pulsa 1.2s ease-in-out infinite }
+@keyframes cv-pulsa { 50% { box-shadow:0 0 0 18px rgba(242,112,107,.22),0 0 0 36px rgba(242,112,107,.08) } }
+.cv-dica { color:#ff9b96; font-weight:700; margin:18px 0 0; font-size:15px }
+.cv-dica.esq { text-align:left; color:#9fb0c8; font-weight:500; font-size:13.5px; margin:6px 0 12px }
+.cv-acoes { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:16px }
+.cv-acao { display:flex; flex-direction:column; align-items:center; gap:6px; padding:12px 4px; border-radius:14px; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.1); color:#cfe0f5; font-size:14px; font-weight:600; cursor:pointer; min-height:64px; justify-content:center }
+.cv-acao.pronto { background:linear-gradient(135deg,#2563eb,#4fb3f2); color:#fff; border:0; font-weight:800 }
+.cv-acao:disabled { opacity:.6 }
+.cv-duvida { padding:12px 14px; border-radius:14px; background:rgba(227,179,65,.14); border:1px solid rgba(227,179,65,.4); color:#f6dc96; font-size:14.5px; margin:6px 0 }
+.cv-disse { font-size:14px; line-height:1.45; color:#cfe0f5; margin:6px 0 10px } .cv-disse small { display:block; color:#9fb0c8; font-size:12px; text-transform:uppercase; letter-spacing:.08em }
+.cv-seg { display:flex; gap:6px; margin:8px 0 }
+.cv-seg button { flex:1; min-width:0; padding:10px 4px; border-radius:11px; border:0; font-size:13.5px; font-weight:700; background:rgba(255,255,255,.07); color:#b6c4da; overflow-wrap:anywhere }
+.cv-seg button.on { background:#4fb3f2; color:#06233a }
+.cv-form { display:grid; gap:10px }
+.cv-campo { display:block } .cv-campo > span { display:block; font-size:12.5px; color:#9fb0c8; margin-bottom:5px }
+.cv-campo input, .cv-campo textarea, .cv-campo select { width:100%; box-sizing:border-box; padding:11px 12px; border-radius:12px; font:inherit; font-size:16px; color:#fff; background:rgba(255,255,255,.06); border:1px solid rgba(124,196,255,.45) }
+.cv-campo select option { color:#000 }
+.cv-campo .cv-seg { margin:0 }
+.cv-conta { position:relative; height:6px; border-radius:3px; background:rgba(255,255,255,.1); margin:16px 0 4px; overflow:hidden }
+.cv-conta i { position:absolute; left:0; top:0; bottom:0; background:linear-gradient(90deg,#3ccf91,#7fe3b6); transition:width 1s linear }
+.cv-dois { display:grid; grid-template-columns:1fr 1fr; gap:10px }
+.cv-btn { display:flex; align-items:center; justify-content:center; gap:8px; border:0; border-radius:14px; padding:14px; min-height:50px; font-weight:800; font-size:16px; color:#fff; background:linear-gradient(135deg,#2563eb,#4fb3f2) }
+.cv-btn.cinza { background:rgba(255,255,255,.08); color:#cfe0f5 }
+.cv-btn:disabled { opacity:.6 }
+/* pessoas escolhidas no fundo escuro: nome sempre legível */
+.cv .pb-chip, .cv .pb-op { background:rgba(79,179,242,.16); border:1px solid rgba(124,196,255,.45); color:#fff }
+.cv .pb-chip *, .cv .pb-op * { color:inherit }
+.cv .pb-chip small, .cv .pb-op small { color:#b6c4da }
+.cv .pessoas-busca input, .cv .busca { color:#fff }
+.cv .pb-chip .avatar { color:#06233a; background:#7cc4ff }

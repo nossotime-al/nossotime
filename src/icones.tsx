@@ -40,6 +40,11 @@ const P: Record<string, string> = {
   olho: 'M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6',  // B2-26 radar
   agenda: 'M4.5 6.5h15v14h-15zM4.5 10.5h15M8.5 3.5v5M15.5 3.5v5M8 14h3M8 17h6',
   baixar: 'M12 4v11M7 10l5 5 5-5M5 20h14',
+  mic: 'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3',
+  camera: 'M4 8h3l2-3h6l2 3h3v11H4zM12 9.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z',
+  clipe: 'M20 11.5l-8 8a5 5 0 0 1-7-7l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7L9.7 17.2a1.7 1.7 0 0 1-2.4-2.4L15 7',
+  lapis: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4',
+  enviar: 'M4 12l16-8-6 16-2-7z',
 }
 export type NomeIcone = keyof typeof P
 export function Icone({ n, t = 22, className }: { n: string; t?: number; className?: string }) {

@@ -381,6 +381,10 @@ functions.http('ia', async (req, res) => {
       const { transcrever } = require('./iaVistoria')
       return res.json(await transcrever({ u, org, audio, comLimite }))
     }
+    if (tipo === 'comando_voz' && idOk(inst) && idOk(org)) {
+      const { comandoVoz } = require('./comandoVoz')
+      return res.json(await comandoVoz({ u, inst, org, corpo: req.body, comLimite }))
+    }
     if (tipo === 'vistoria' && idOk(org) && idOk(id)) {
       const { notasVistoria } = require('./iaVistoria')
       return res.json(await notasVistoria({ u, org, id, midias, comLimite }))

@@ -5,6 +5,8 @@ import { ORG } from '../lib/firebase'
 import { assinatura, doCampo, ehNucleo, euTopo, NIVEIS, paraCampo, podeMarcar, type Formato, type Membro, type Nivel } from '../lib/modelo'
 import { EscolherArquivos, EscolherPessoas, TextoComArroba, Titulo, marcadosNoTexto, useAcao } from '../ui'
 import { NovoAberto } from './Abertos'
+import { ComandoVoz, EscolhaComando, type EnvioComando } from './ComandoVoz'
+import { dispositivoAgora } from '../lib/bloqueio'
 
 /** Núcleo (Secretário, Gabinete, Assessoria) envia Comando para todos. Setor envia Chamado só para setores. */
 export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Membro; membros: Membro[]; online: Set<string>; ir: (h: string) => void; secretarias?: { org: string; nome: string }[] }) {
@@ -19,6 +21,8 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
   const [pre] = useState<{ titulo?: string; descricao?: string; destino?: string }>(() => {
     try { const x = JSON.parse(sessionStorage.getItem('pre_item') || '{}'); sessionStorage.removeItem('pre_item'); return x } catch { return {} }
   })
+  // Comando por voz (dono 08/12, Modelo C): no celular, o botão Comando abre a escolha Por voz / Manual
+  const [modo, setModo] = useState<'escolha' | 'voz' | 'manual'>(() => (dispositivoAgora() === 'celular' && location.hash === '#novo' && !pre.titulo && !pre.destino ? 'escolha' : 'manual'))
   const [titulo, setTitulo] = useState(pre.titulo ?? '')
   const [descricao, setDescricao] = useState(pre.descricao ?? '')
   const [prazo, setPrazo] = useState(paraCampo(Date.now() + 2 * 864e5))
@@ -46,6 +50,29 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
   // B2-25 (dono, 06/12): todo comando tem responsável. Uma pessoa marcada = ela; várias = o chefe escolhe uma.
   const [respCmd, setRespCmd] = useState('')
   const respDoComando = escolhidos.length === 1 ? escolhidos[0].id : escolhidos.some((m) => m.id === respCmd) ? respCmd : ''
+
+  /** Cria o comando/monitoramento (formulário manual e comando por voz usam o mesmo caminho). */
+  async function criarEnviar(e: EnvioComando) {
+    const marcados = possiveis.filter((m) => e.destinos.includes(m.id))
+    const dados = {
+      tipo, nivel: e.nivel, formato: e.formato, titulo: e.titulo, descricao: e.descricao || undefined, prazo: e.prazo, local: e.local || undefined,
+      ...(e.formato !== 'simples' ? { medida: 'pct' as const, pct_parte: true, responsaveis: [e.responsavel] } : { responsaveis: [e.responsavel] }),
+    }
+    // um comando em cada secretaria de quem foi marcado (o meu órgão fica sem org)
+    const porOrg = new Map<string, typeof marcados>()
+    for (const m of marcados) { const o = m.org && m.org !== ORG ? m.org : ''; porOrg.set(o, [...(porOrg.get(o) ?? []), m]) }
+    let id = ''
+    for (const [o, grupo] of porOrg) {
+      // comando do topo em várias secretarias: cada uma tem o seu responsável (o escolhido, se for de lá; senão o primeiro marcado)
+      const d = { ...dados, responsaveis: [grupo.some((m) => m.id === e.responsavel) ? e.responsavel : grupo[0].id] }
+      const novo = await criarItem(eu, d, grupo, e.arquivos, o || undefined); if (!o) id = novo
+    }
+    if (!id) { ir('#painel'); return }
+    ir('#item/' + id)
+  }
+
+  if (modo === 'escolha') return <EscolhaComando nomeTipo={nomeTipo} voz={() => setModo('voz')} manual={() => setModo('manual')} />
+  if (modo === 'voz') return <ComandoVoz nucleo={nucleo} nomeTipo={nomeTipo} possiveis={possiveis} minhaSec={minhaSec} online={online} voltar={() => setModo('escolha')} enviar={criarEnviar} />
 
   const tipos = (
     <div className="opcoes">
@@ -81,21 +108,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
           const p = doCampo(prazo); if (!p) throw new Error('Defina o prazo.')
           // B2-25/B2-27: todo comando e todo monitoramento tem um responsável (1 marcado = ele; vários = o chefe escolhe)
           if (!respDoComando) throw new Error(formato === 'simples' ? 'Escolha quem é o responsável pelo comando.' : 'Escolha quem é o responsável pela porcentagem.')
-          const dados = {
-            tipo, nivel, formato, titulo: titulo.trim(), descricao: descricao.trim() || undefined, prazo: p, local: local.trim() || undefined,
-            ...(formato !== 'simples' ? { medida: 'pct' as const, pct_parte: true, responsaveis: [respDoComando] } : { responsaveis: [respDoComando] }),
-          }
-          // um comando em cada secretaria de quem foi marcado (o meu órgão fica sem org)
-          const porOrg = new Map<string, typeof escolhidos>()
-          for (const m of escolhidos) { const o = m.org && m.org !== ORG ? m.org : ''; porOrg.set(o, [...(porOrg.get(o) ?? []), m]) }
-          let id = ''
-          for (const [o, grupo] of porOrg) {
-            // comando do topo em várias secretarias: cada uma tem o seu responsável (o escolhido, se for de lá; senão o primeiro marcado)
-            const d = { ...dados, responsaveis: [grupo.some((m) => m.id === respDoComando) ? respDoComando : grupo[0].id] }
-            const novo = await criarItem(eu, d, grupo, arquivos, o || undefined); if (!o) id = novo
-          }
-          if (!id) { ir('#painel'); return }
-          ir('#item/' + id)
+          await criarEnviar({ formato, nivel, titulo: titulo.trim(), descricao: descricao.trim(), prazo: p, destinos: escolhidos.map((m) => m.id), responsavel: respDoComando, local: local.trim(), arquivos })
         })
       }}>
         {secretarias.length > 1 && !topo && (
