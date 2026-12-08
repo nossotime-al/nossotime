@@ -105,6 +105,8 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const sv = useNo<SisvanDados>(`${base}/sisvan`)
   const [atualizando, setAtualizando] = useState('')
   const [cheia, setCheia] = useState(false)
+  // Saúde (modelo A, pedido do dono 08/12): cada informação abre em tela cheia só dela
+  const [itemSaude, setItemSaude] = useState<string | null>(null)
   // B2-19: o relatório leva o quadro aberto, do jeito que está na tela
   const quadroRef = useRef<HTMLDivElement>(null)
   const atual = FONTES.some((f) => f.id === fonte && !('breve' in f) && vePara(f, area)) ? fonte : 'ibge'
@@ -151,6 +153,19 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     setTimeout(() => setAtualizando(''), 6000)
   }
   const local = lugar?.nome ? `${lugar.nome}${lugar.tipo === 'municipio' && lugar.uf ? ' · ' + lugar.uf : ''}` : nomeOrg
+  /** Situação curta de cada informação da Saúde, para o cartão (usa os mesmos dados das telas). */
+  const statusSaude = (k: string): string => {
+    const aguarda = 'aguardando coleta'
+    if (k === 'sinan') return sn === undefined ? aguarda : sn?.acima?.length ? `${sn.acima.join(', ')} acima da média` : 'sem alerta'
+    if (k === 'pni') return pn === undefined ? aguarda : 'cobertura de vacinas'
+    if (k === 'sih') return sh === undefined ? aguarda : sh?.causas_acima?.length ? `${sh.causas_acima.length} causas acima da média` : 'sem alerta'
+    if (k === 'sia') return sa === undefined ? aguarda : sa?.fora_da_media?.length ? sa.fora_da_media[0] : 'dentro da média'
+    if (k === 'sisvan') return sv === undefined ? aguarda : sv?.desnutricao_infantil_subiu ? 'Desnutrição infantil subiu' : 'sem alerta'
+    if (k === 'cnes') return cn ? `${cn.valor} unidades` : aguarda
+    if (k === 'leitos') return lt ? `${lt.valor.toLocaleString('pt-BR')} leitos` : aguarda
+    const dados = { sim: so, sinasc: nv, siscan: sc2 }[k]
+    return dados === undefined ? aguarda : 'dados coletados'
+  }
   return (
     <div className={'dp-tela' + (cheia ? ' cheia' : '') + (unica ? ' dp-unica' : '')}>
       <div className="dp-cab">
@@ -178,7 +193,20 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       <div ref={quadroRef} className={unica ? "dp-conteudo" : undefined}>
       {atual === 'ibge' && <><PainelPerfil pf={pf} lugar={lugar} /><PainelIbge lugar={lugar} alfa={alfa} /></>}
       {atual === 'educacao' && <PainelEducacao ed={ed} />}
-      {atual === 'datasus' && <PainelDatasus cn={cn} lt={lt} sn={sn} pn={pn} sh={sh} sa={sa} so={so} nv={nv} sc2={sc2} sv={sv} estado={lugar?.tipo === 'estado'} />}
+      {atual === 'datasus' && !itemSaude && <div className="dp-cartoes">
+        {CARTOES_SAUDE.map(([k, nome, sigla]) => (
+          <button key={k} className="dp-cartao" onClick={() => setItemSaude(k)}>
+            <span className="dp-cartao-topo"><Icone n="saude" t={20} /><small>{sigla}</small></span>
+            <b>{nome}</b>
+            <span className="dp-cartao-st">{statusSaude(k)}</span>
+            <span className="dp-cartao-abre"><Icone n="tela-cheia" t={15} />Abrir em tela cheia</span>
+          </button>
+        ))}
+      </div>}
+      {atual === 'datasus' && itemSaude && <div className="dp-item-cheia">
+        <div className="dp-fx"><button className="dp-bt" onClick={() => setItemSaude(null)}><Icone n="voltar" t={19} />Voltar para Saúde</button></div>
+        <PainelDatasus cn={cn} lt={lt} sn={sn} pn={pn} sh={sh} sa={sa} so={so} nv={nv} sc2={sc2} sv={sv} estado={lugar?.tipo === 'estado'} only={itemSaude} />
+      </div>}
       {atual === 'assistencia' && <PainelAssistencia cu={cu} estado={lugar?.tipo === 'estado'} />}
       {atual === 'repasses' && <PainelRepasses rp={rp} area={area} local={lugar?.nome || nomeOrg} />}
       {atual === 'siconfi' && <PainelSiconfi sc={sc} area={area} />}
@@ -565,7 +593,8 @@ function Vacinacao({ pn: pnBruto, estado }: { pn: PniDados | null; estado?: bool
     </section>
   )
 }
-function PainelDatasus({ cn, lt, sn, pn, sh, sa, so, nv, sc2, sv, estado }: { cn: CnesDados | null | undefined; lt: LeitosDados | null | undefined; sn: SinanDados | null | undefined; pn: PniDados | null | undefined; sh?: SihDados | null; sa?: SiaDados | null; so?: SimDados | null; nv?: SinascDados | null; sc2?: SiscanDados | null; sv?: SisvanDados | null; estado?: boolean }) {
+function PainelDatasus({ cn, lt, sn, pn, sh, sa, so, nv, sc2, sv, estado, only }: { cn: CnesDados | null | undefined; lt: LeitosDados | null | undefined; sn: SinanDados | null | undefined; pn: PniDados | null | undefined; sh?: SihDados | null; sa?: SiaDados | null; so?: SimDados | null; nv?: SinascDados | null; sc2?: SiscanDados | null; sv?: SisvanDados | null; estado?: boolean; /** tela cheia de uma informação só (modelo A, pedido do dono 08/12) */ only?: string }) {
+  const m = (k: string) => !only || only === k
   const [busca, setBusca] = useState('')
   const [tipo, setTipo] = useState('')
   const [verHosp, setVerHosp] = useState(false)
@@ -577,14 +606,15 @@ function PainelDatasus({ cn, lt, sn, pn, sh, sa, so, nv, sc2, sv, estado }: { cn
   const n = (v: number) => v.toLocaleString('pt-BR')
   return (
     <>
-      <Doencas sn={sn} estado={estado} />
-      {sh !== undefined && <Internacoes sh={sh} estado={estado} />}
-      {sa !== undefined && <Ambulatorial sa={sa} estado={estado} />}
-      {so !== undefined && <Mortalidade so={so} estado={estado} />}
-      {nv !== undefined && <Nascimentos nv={nv} estado={estado} />}
-      {sc2 !== undefined && <Rastreamento sc={sc2} estado={estado} />}
-      {sv !== undefined && <Nutricional sv={sv} estado={estado} />}
-      <Vacinacao pn={pn} estado={estado} />
+      {m('sinan') && <Doencas sn={sn} estado={estado} />}
+      {m('sih') && sh !== undefined && <Internacoes sh={sh} estado={estado} />}
+      {m('sia') && sa !== undefined && <Ambulatorial sa={sa} estado={estado} />}
+      {m('sim') && so !== undefined && <Mortalidade so={so} estado={estado} />}
+      {m('sinasc') && nv !== undefined && <Nascimentos nv={nv} estado={estado} />}
+      {m('siscan') && sc2 !== undefined && <Rastreamento sc={sc2} estado={estado} />}
+      {m('sisvan') && sv !== undefined && <Nutricional sv={sv} estado={estado} />}
+      {m('pni') && <Vacinacao pn={pn} estado={estado} />}
+      {m('cnes') && <>
       <section className="bloco dp-card dp-pagina">
         <p className="dp-sec">SAÚDE · CNES{cn?.rede ? ` · REDE ${cn.rede.toUpperCase()}` : ''}</p>
         <div className="dp-tit"><b>Unidades de saúde</b><small>cadastro oficial do Ministério da Saúde</small></div>
@@ -606,7 +636,8 @@ function PainelDatasus({ cn, lt, sn, pn, sh, sa, so, nv, sc2, sv, estado }: { cn
           <Data em={cn.coletado_em} fonte={cn.fonte} />
         </>}
       </section>
-      <section className="bloco dp-card dp-pagina">
+      </>}
+      {m('leitos') && <section className="bloco dp-card dp-pagina">
         <p className="dp-sec">SAÚDE · LEITOS{lt?.periodo ? ` · ${lt.periodo.toUpperCase()}` : ''}</p>
         <div className="dp-tit"><b>{cn?.rede === 'estadual' ? 'Leitos do estado' : 'Leitos da cidade'}</b><small>todos os hospitais, públicos e particulares</small></div>
         {!lt && <p className="dica">Os leitos aparecem aqui depois da primeira coleta automática (uma vez por semana).</p>}
@@ -629,16 +660,24 @@ function PainelDatasus({ cn, lt, sn, pn, sh, sa, so, nv, sc2, sv, estado }: { cn
           ))}
           <Data em={lt.coletado_em} fonte={lt.fonte} />
         </>}
-      </section>
-      <section className="bloco dp-card dp-pagina">
+      </section>}
+      {!only && <section className="bloco dp-card dp-pagina">
         <div className="dp-tit"><b>Outros sistemas do DATASUS</b><small>cada um entra aqui quando ficar pronto</small></div>
         {SISTEMAS_DATASUS.filter(([nome]) => !['CNES', 'SINAN', 'PNI'].includes(nome)).map(([nome, o]) => (
           <div key={nome} className="dp-item"><span><b>{nome}</b><small>{o}</small></span><span className="dp-v"><small>em breve</small></span></div>
         ))}
-      </section>
+      </section>}
     </>
   )
 }
+
+/** Cartões da Saúde (modelo A escolhido pelo dono): chave, nome e sigla de cada informação. */
+const CARTOES_SAUDE = [
+  ['sinan', 'Doenças de notificação', 'SINAN'], ['pni', 'Vacinação', 'PNI'], ['sih', 'Internações', 'SIH'],
+  ['sia', 'Atendimentos ambulatoriais', 'SIA'], ['sim', 'Mortalidade', 'SIM'], ['sinasc', 'Nascimentos', 'SINASC'],
+  ['siscan', 'Rastreamento de câncer', 'SISCAN'], ['sisvan', 'Situação nutricional', 'SISVAN'],
+  ['cnes', 'Unidades de saúde', 'CNES'], ['leitos', 'Leitos', 'CNES'],
+] as const
 
 /* ------------------------------------------------------------------ B1-12 Assistência Social (CadÚnico e Bolsa Família) */
 type MesCad = { mes: string; familias: number; pessoas: number; pobreza: number; extrema_pobreza: number; bolsa_familias: number; bolsa_valor: number; mes_rotulo?: string; cad_mes_rotulo?: string }

@@ -159,3 +159,15 @@
 .dp-unica .dp-conteudo { display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: 14px; align-items: start }
 .dp-unica .dp-conteudo > .dp-pagina { margin: 0 }
 @media (max-width: 960px) { .dp-unica .dp-conteudo { grid-template-columns: 1fr } }
+
+/* Saúde, modelo A (cartões em grade; tela grande). Pedido do dono 08/12. */
+.dp-cartoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; margin: 14px 0 }
+.dp-cartao { display: flex; flex-direction: column; gap: 6px; text-align: left; padding: 16px; border-radius: 18px; background: var(--cartao); border: 1px solid var(--linha); color: var(--texto); cursor: pointer; min-width: 0 }
+.dp-cartao b { font-size: 15px; line-height: 1.25; overflow-wrap: anywhere }
+.dp-cartao-topo { display: flex; justify-content: space-between; align-items: center; color: var(--acento) }
+.dp-cartao-topo small { font-size: 11px; letter-spacing: .14em; color: var(--suave); font-weight: 700 }
+.dp-cartao-st { font-size: 13px; color: var(--suave); line-height: 1.4; overflow-wrap: anywhere }
+.dp-cartao-abre { display: flex; align-items: center; gap: 7px; margin-top: auto; padding-top: 8px; font-size: 13px; font-weight: 700; color: var(--acento) }
+.dp-item-cheia { display: flex; flex-direction: column; gap: 12px; min-width: 0 }
+.dp-fx { display: flex; gap: 10px; align-items: center }
+@media (max-width: 420px) { .dp-cartoes { grid-template-columns: 1fr } }
