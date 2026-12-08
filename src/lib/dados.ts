@@ -615,8 +615,8 @@ export async function pedirIA(tipo: 'auditoria', item: string): Promise<string> 
   return j.texto
 }
 /** B3-20: "Veja a nossa análise" (dossiê de um quadro) e "Reunião com o time de técnicos". */
-export const pedirAnalise = (quadro: string) => chamarIA<{ id: string }>({ tipo: 'analise', quadro })
-export const pedirReuniao = (quadro: string, id: string) => chamarIA<Record<string, unknown>>({ tipo: 'reuniao', quadro, id })
+export const pedirAnalise = (quadro: string, escopo: string) => chamarIA<{ id: string }>({ tipo: 'analise', quadro, escopo })
+export const pedirReuniao = (quadro: string, id: string, escopo: string) => chamarIA<Record<string, unknown>>({ tipo: 'reuniao', quadro, id, escopo })
 /** B3-10: IA dos cartões e botões do banco do painel (previsão de atraso, explicar um número, pauta, explicar a página). */
 export async function pedirIABanco(pedido: 'previsao' | 'numero' | 'pauta' | 'explicar', fonte?: string): Promise<string> {
   const j = await chamarIA<{ texto?: string }>({ tipo: 'banco', pedido, fonte })

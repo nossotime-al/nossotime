@@ -53,7 +53,7 @@ export function BotoesAnalise({ quadro, nomeQuadro, area, ir }: { quadro: string
   const ultima = analises?.[0]
   const gerar = async () => {
     setOcupado(true); setErro('')
-    try { await pedirAnalise(quadro); setAberta('analise') } catch (e) { setErro((e as Error).message) } finally { setOcupado(false) }
+    try { await pedirAnalise(quadro, escopo); setAberta('analise') } catch (e) { setErro((e as Error).message) } finally { setOcupado(false) }
   }
   const veja = () => {
     if (ultima && hoje(ultima.em)) { marcarVista(escopo, quadro, ultima.em); setAberta('analise') } else void gerar()
@@ -97,7 +97,7 @@ function JanelaAnalise({ quadro, nomeQuadro, escopo, analises, aba, setAba, gera
   const anterior = analises[qual + 1]
   const [sitNome, sitCor] = SIT[a.situacao ?? 'atencao'] ?? SIT.atencao
   const r = a.reuniao
-  const pedirR = async () => { setGerandoR(true); setErroR(''); try { await pedirReuniao(quadro, a.id) } catch (e) { setErroR((e as Error).message) } finally { setGerandoR(false) } }
+  const pedirR = async () => { setGerandoR(true); setErroR(''); try { await pedirReuniao(quadro, a.id, escopo) } catch (e) { setErroR((e as Error).message) } finally { setGerandoR(false) } }
   const comando = (quem: string, oque: string, ate: string) => virarComando(ir, oque, `Da análise da IA de ${nomeQuadro} (${dia(a.em)}): ${oque}. Cobrar de: ${quem}. Até: ${ate}.`)
   return (
     <div className="ai-veu" role="dialog" aria-modal="true" aria-label={'Análise da IA: ' + nomeQuadro}>

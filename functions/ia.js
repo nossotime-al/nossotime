@@ -192,12 +192,27 @@ function enxuto(v, prof = 0) {
   }
   return typeof v === 'string' ? v.slice(0, 300) : v
 }
-/** Escopo de quem pede: prefeito/governador/gabinete/dono = tudo; secretaria com área = só a área dela. */
-async function escopoDe(u, inst, org) {
+/**
+ * Escopo de quem pede (regra do dono: dados por chefe). Topo = Prefeito/Governador, Vice, Gabinete deles, a super secretaria
+ * (governanca_org), o dono e a equipe do Time ADM: veem o lugar inteiro ('todas'). Secretário: só a área da secretaria dele.
+ * O app manda o escopo que está mostrando ('pedido'); o topo pode pedir a área do órgão, mas 'todas' só vale para o topo.
+ */
+async function ehTopoDados(u, inst, org) {
+  if (u.email === DONO && u.email_verified) return true
+  const db = admin.database()
+  if ((await db.ref(`timeadm_admins/${u.uid}/ativo`).get()).val() === true) return true
+  if ((await db.ref(`instituicoes/${inst}/gabinete/${u.uid}`).get()).exists()) return true
+  const m = (await db.ref(`instituicoes/${inst}/orgaos/${org}/membros/${u.uid}`).get()).val()
+  if (!m || m.ativo !== true) return false
+  if (['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(m.tipo)) return true
+  const gov = (await db.ref(`instituicoes/${inst}/config/governanca_org`).get()).val()
+  return Boolean(gov) && gov === org && ['secretario', 'gabinete'].includes(m.tipo)
+}
+async function escopoDe(u, inst, org, pedido) {
   const db = admin.database()
   const nome = (await db.ref(`instituicoes/${inst}/orgaos/${org}/config/nome`).get()).val() || org
-  const gab = (await db.ref(`instituicoes/${inst}/gabinete/${u.uid}`).get()).exists()
-  const area = gab ? null : areaDoOrgao(nome)
+  const areaOrg = areaDoOrgao(nome)
+  const area = (await ehTopoDados(u, inst, org)) ? (pedido && pedido === areaOrg ? areaOrg : null) : areaOrg
   return { area, escopo: area || 'todas', nome }
 }
 async function podeDados(u, inst, org) {
@@ -214,9 +229,9 @@ const REGRAS_TEXTO = [
   'Seja um auxiliar na resolução dos problemas: concreto, com prazos reais e responsáveis por função (ex.: "Diretoria de Atenção Básica"), nunca nomes de pessoas.',
 ].join('\n')
 
-async function analiseDados(u, inst, org, quadro) {
+async function analiseDados(u, inst, org, quadro, pedido) {
   const db = admin.database()
-  const { area, escopo, nome } = await escopoDe(u, inst, org)
+  const { area, escopo, nome } = await escopoDe(u, inst, org, pedido)
   if (area && AREA_QUADRO[quadro] && AREA_QUADRO[quadro] !== area) throw Object.assign(new Error('Este quadro não é da sua área.'), { codigo: 403 })
   const base = db.ref(`instituicoes_extensoes/${inst}`)
   const lugar = (await base.child('indicadores/lugar').get()).val() || {}
@@ -254,9 +269,9 @@ async function analiseDados(u, inst, org, quadro) {
   return { id: ref.key, ...reg }
 }
 
-async function reuniaoTecnicos(u, inst, org, quadro, id) {
+async function reuniaoTecnicos(u, inst, org, quadro, id, pedido) {
   const db = admin.database()
-  const { escopo } = await escopoDe(u, inst, org)
+  const { escopo } = await escopoDe(u, inst, org, pedido)
   const vista = (await db.ref(`instituicoes_extensoes/${inst}/analises_vistas/${u.uid}/${escopo}_${quadro}`).get()).val()
   if (!vista) throw Object.assign(new Error('Abra primeiro "Veja a nossa análise" deste quadro.'), { codigo: 409 })
   const ref = db.ref(`instituicoes_extensoes/${inst}/analises_ia/${escopo}/${quadro}/${id}`)
@@ -341,7 +356,7 @@ functions.http('ia', async (req, res) => {
   try {
     const u = await admin.auth().verifyIdToken((req.get('Authorization') || '').replace(/^Bearer /, ''), true).catch(() => null)
     if (!u) return res.status(401).json({ erro: 'Entre de novo no app.' })
-    const { tipo, inst, org, item, quadro, id, midias, audio, pedido, fonte } = req.body || {}
+    const { tipo, inst, org, item, quadro, id, midias, audio, pedido, fonte, escopo } = req.body || {}
     if (tipo === 'banco' && idOk(inst) && idOk(org) && PEDIDOS_BANCO.includes(pedido) && (pedido !== 'numero' || Object.prototype.hasOwnProperty.call(FONTES_BANCO, fonte))) {
       if (!(await podeDados(u, inst, org))) return res.status(403).json({ erro: 'Só os chefes usam a IA do banco do painel.' })
       return res.json(await iaBanco(u, inst, org, pedido, fonte))
@@ -356,9 +371,9 @@ functions.http('ia', async (req, res) => {
     }
     if ((tipo === 'analise' || tipo === 'reuniao') && idOk(inst) && idOk(org) && Object.prototype.hasOwnProperty.call(QUADROS, quadro)) {
       if (!(await podeDados(u, inst, org))) return res.status(403).json({ erro: 'Só os chefes pedem a análise dos dados públicos.' })
-      if (tipo === 'analise') return res.json(await analiseDados(u, inst, org, quadro))
+      if (tipo === 'analise') return res.json(await analiseDados(u, inst, org, quadro, typeof escopo === 'string' ? escopo : null))
       if (!idOk(id)) return res.status(400).json({ erro: 'Pedido inválido.' })
-      return res.json(await reuniaoTecnicos(u, inst, org, quadro, id))
+      return res.json(await reuniaoTecnicos(u, inst, org, quadro, id, typeof escopo === 'string' ? escopo : null))
     }
     if (tipo !== 'auditoria' || !idOk(inst) || !idOk(org) || !idOk(item)) return res.status(400).json({ erro: 'Pedido inválido.' })
     if (!(await podePedir(u, inst, org, item))) return res.status(403).json({ erro: 'Só o chefe pode pedir esta avaliação.' })
