@@ -19,7 +19,7 @@ import { LembretePerfil } from './telas/LembretePerfil'
 import { HistoricoTrimestre } from './telas/HistoricoTrimestre'
 import { Complementos } from './telas/Complementos'
 import { Entrada } from './telas/Entrada'
-import { Painel, pendentesDeResposta } from './telas/Painel'
+import { Painel, pendentesDeResposta, type PaginasDados } from './telas/Painel'
 import { Ajuda } from './telas/Ajuda'
 import { registrarMeuEmail } from './lib/perfil'
 import { Caixa } from './telas/Caixa'
@@ -56,7 +56,7 @@ import { abrirComPasse } from './lib/passe'
 import { AvisosNaTela, AvisosTela } from './telas/AvisosFixados'
 import { escutarFixados, lerModeloAviso, podeEnviarAviso, type Fixado } from './lib/fixados'
 import { escutarMinhaAntessala, escutarOrgGabinete, escutarOrgGovernanca } from './lib/dados'
-import { DadosTela, areaDoOrgao } from './telas/DadosTela'
+import { DadosTela, areaDoOrgao, fontesDados } from './telas/DadosTela'
 
 const useHash = () => {
   const [h, setH] = useState(location.hash || '#painel')
@@ -238,6 +238,8 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   const nucleo = ehNucleo(eu.tipo)
   // Dados públicos (Bloco 1): todos os chefes (Prefeito, Governador, Vice, Secretário), o Gabinete e o dono
   const veDados = ehChefe(eu.tipo) || ehGabinetePrefeito(eu.tipo) || governanca || Boolean(eu.dono)
+  // dono 08/12: uma página do painel para cada dado público (4, 5, 6...), cada uma exclusiva do dado
+  const paginasDados: PaginasDados | undefined = veDados ? { fontes: fontesDados(areaDados), pagina: (f) => <DadosTela naPagina unica fonte={f} ir={ir} nomeOrg={nomeOrg} area={areaDados} /> } : undefined
   let tela
   if (rota === 'caixa') tela = <Caixa itens={itens} filtro={arg ?? ''} ir={ir} veTudo={veTudo} eu={eu} notificacoes={notificacoes} />
   else if (rota === 'criar-tela') tela = <CriarTela eu={eu} />
@@ -264,8 +266,8 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   else if (rota === 'prefeitura' && modoPrefeitura) tela = <Prefeitura orgaos={orgaos} trocar={trocar} />
   else if (rota === 'prefeitura' && minhaSec) tela = <Secretaria s={{ org: ORG, nome: nomeOrg }} itens={itens} unidades={un.nome} />
   else if (rota === 'premium' && (veTudo || gabinete)) tela = <Painel eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} premium veTudo={veTudo} />
-  else if (rota === 'painel2' || (rota === 'painel' && Number(arg) > 1)) tela = <Painel key={'pg' + (rota === 'painel2' ? 2 : Number(arg))} pagina={rota === 'painel2' ? 2 : Math.min(veDados ? 4 : 3, Number(arg))} eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} veTudo={veTudo} nomeOrg={nomeOrg} todas={modoPrefeitura} dados={veDados ? <DadosTela naPagina fonte="ibge" ir={ir} nomeOrg={nomeOrg} area={areaDados} /> : undefined} />
-  else tela = <Painel eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} veTudo={veTudo} nomeOrg={nomeOrg} todas={modoPrefeitura} dados={veDados ? <DadosTela naPagina fonte="ibge" ir={ir} nomeOrg={nomeOrg} area={areaDados} /> : undefined} />
+  else if (rota === 'painel2' || (rota === 'painel' && Number(arg) > 1)) tela = <Painel key={'pg' + (rota === 'painel2' ? 2 : Number(arg))} pagina={rota === 'painel2' ? 2 : Math.min(3 + (paginasDados?.fontes.length ?? 0), Number(arg))} eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} veTudo={veTudo} nomeOrg={nomeOrg} todas={modoPrefeitura} dados={paginasDados} />
+  else tela = <Painel eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} veTudo={veTudo} nomeOrg={nomeOrg} todas={modoPrefeitura} dados={paginasDados} />
   if (['caixa', 'reunioes', 'reuniao', 'item', 'chat', 'ajustes', 'adm', 'avisos', 'prefeitura', 'complementos', 'ranking', 'historico'].includes(rota)) tela = <Arrastavel key={rota} chave={'tela:' + rota}>{tela}</Arrastavel>
   // Telas que já têm o próprio botão de tela cheia: painel (páginas), Dados públicos e Todas as secretarias
   const temCheiaPropria = !rota || rota === 'painel' || rota === 'painel2' || rota === 'premium' || rota === 'relatorio-semanal' || (rota === 'dados' && veDados) || (rota === 'prefeitura' && Boolean(modoPrefeitura))
@@ -294,6 +296,8 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
           {logo ? <img src={logo} alt="" className="logo-inst" onError={() => setLogo('')} /> : <img src={iconeNT} alt="Nosso Time" className="logo-inst nt" />}
           <span><b>Nosso Time{!cidadeNaOrg && <span className="marca-cidade"> {marca}</span>}</b><small>{nomeOrg}</small></span>
         </a>
+        {/* numeração das páginas do painel (1, 2, 3 e "4 a 10 · Dados") na barra mais alta, só no computador (dono 08/12) */}
+        {(rota === 'painel' || rota === 'painel2') && <div id="paginas-slot" className="paginas-slot" />}
         <div className="topo-acoes">
           {(veTudo || gabinete) && <a href="#sala" className="so-desktop btn sala-btn"><Icone n="sala" t={18} /> Sala de Comando</a>}
           {/* botão Início visível (pedido do dono 30/11: a logo sozinha o usuário não identifica) */}

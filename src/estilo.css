@@ -1005,7 +1005,7 @@ b.arroba { color:var(--acento); font-weight:600 }
 .livro-num small { font-weight:600; font-size:12px }
 .livro-num.on { background:var(--acento); border-color:var(--acento); color:#fff }
 .pagina-dados { grid-column:1 / -1; width:100%; min-width:0 }
-.pd-alertas { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:14px; max-width:760px; margin:0 auto 14px }
+.pd-alertas { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:14px; max-width:1180px; margin:0 auto 14px }
 .pd-alertas:empty { display:none }
 /* B2-27: avaliação inicial da IA (Gemini) na diligência */
 .dil-ia { margin-top:10px; padding:10px 12px; border-radius:10px; background:color-mix(in srgb, var(--cartao) 85%, #7c5cff 15%); border:1px solid color-mix(in srgb, var(--linha) 60%, #7c5cff 40%) }
@@ -1097,9 +1097,25 @@ body.tela-cheia-geral { overflow:hidden }
 .topo-acoes .btn-cheia { padding:6px 9px }
 @media (max-width:420px) { .topo-acoes .btn-cheia { display:none !important } }
 
-/* Análise da IA em tela cheia (dono 08/12) */
-.ai-veu.cheia { padding:0; background:var(--fundo) }
-.ai-veu.cheia .ai-janela { width:100%; max-height:none; height:100vh; height:100dvh; border-radius:0; box-shadow:none }
-.ai-veu.cheia .ai-janela .ai-corpo { flex:1 }
 /* janelas de cima (senha, aviso, toque de aviso) continuam por cima da tela cheia */
 body.tela-cheia-geral .senha-fundo, body.tela-cheia-geral .toast, body.tela-cheia-geral .fx-veu, body.tela-cheia-geral .fx-oficio { z-index:950 }
+
+/* Dono 08/12: numeração das páginas na barra mais alta e uma página exclusiva para cada dado */
+.paginas-slot { display:flex; align-items:center; min-width:0; margin-left:12px; overflow-x:auto }
+.paginas-slot:empty { display:none }
+.paginas-slot .livro-nav { margin-right:0 }
+.paginas-slot .livro-num { color:var(--topo-t); border-color:rgba(127,127,127,.35) }
+.paginas-slot .livro-num.on { color:#fff }
+.paginas-slot .livro-seta, .paginas-slot .livro-tela { color:var(--topo-t); background:transparent; border:1px solid rgba(127,127,127,.35) }
+.livro-dados { position:relative }
+.livro-dados-bt { display:inline-flex; align-items:center; gap:6px; white-space:nowrap }
+.livro-dados-bt svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round }
+.livro-dados-lista { position:fixed; z-index:1000; width:300px; max-height:min(70vh, 520px); overflow-y:auto; padding:10px 8px; border-radius:16px; background:var(--fundo, #0b1d3d); border:1px solid var(--linha); box-shadow:0 18px 50px rgba(0,0,0,.45); display:flex; flex-direction:column; gap:2px }
+.livro-dados-lista > b { font-size:11px; letter-spacing:.16em; text-transform:uppercase; color:var(--suave); padding:4px 8px 8px }
+.livro-dados-lista button { display:flex; align-items:center; gap:10px; width:100%; min-height:40px; padding:7px 8px; border-radius:11px; border:1px solid transparent; background:transparent; color:var(--texto); font-weight:600; font-size:14px; text-align:left; justify-content:flex-start }
+.livro-dados-lista button:hover { background:var(--chip, rgba(127,127,127,.1)) }
+.livro-dados-lista button.on { border-color:var(--acento); background:color-mix(in srgb, var(--acento) 14%, transparent) }
+.livro-dados-lista i { width:28px; height:28px; flex:none; display:grid; place-items:center; border-radius:8px; font-style:normal; font-weight:800; font-size:13px; background:var(--chip, rgba(127,127,127,.12)); color:var(--suave) }
+.livro-dados-lista button.on i { background:var(--acento); color:#fff }
+.ai-veu.cheia { padding:0 } .ai-veu.cheia .ai-janela { width:100%; max-width:none; height:100vh; max-height:100vh; border-radius:0 }
+.painel-cheio-mesa:has(> .pagina-dados) { align-content:start; align-items:start }
