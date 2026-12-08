@@ -43,6 +43,7 @@ import { Ajustes } from './telas/Ajustes'
 import { Suporte } from './telas/Suporte'
 import { Prefeitura, Secretaria } from './telas/Prefeitura'
 import { Icone, unidadesDe } from './icones'
+import { useTelaCheia } from './lib/telaCheia'
 import { Sala } from './telas/Sala'
 import logoPadrao from './assets/nosso-time.svg'
 import iconeNT from './assets/icone-nt.svg'
@@ -217,6 +218,8 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   }, [vermelhos])
 
   // menu na barra lateral no computador: 3 modelos aprovados (A padrão), escolha em Configurações
+  // tela cheia em todas as telas (dono 08/12): Demandas, cartão, reuniões, chat, relatórios etc.
+  const telaCheia = useTelaCheia('tela-cheia-geral')
   const [lateral, setLateral] = useState(lerLateral)
   useEffect(() => { const f = () => setLateral(lerLateral()); addEventListener('nt-lateral', f); return () => removeEventListener('nt-lateral', f) }, [])
   const [largo, setLargo] = useState(() => matchMedia('(min-width:900px)').matches)
@@ -264,6 +267,10 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   else if (rota === 'painel2' || (rota === 'painel' && Number(arg) > 1)) tela = <Painel key={'pg' + (rota === 'painel2' ? 2 : Number(arg))} pagina={rota === 'painel2' ? 2 : Math.min(veDados ? 4 : 3, Number(arg))} eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} veTudo={veTudo} nomeOrg={nomeOrg} todas={modoPrefeitura} dados={veDados ? <DadosTela naPagina fonte="ibge" ir={ir} nomeOrg={nomeOrg} area={areaDados} /> : undefined} />
   else tela = <Painel eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} veTudo={veTudo} nomeOrg={nomeOrg} todas={modoPrefeitura} dados={veDados ? <DadosTela naPagina fonte="ibge" ir={ir} nomeOrg={nomeOrg} area={areaDados} /> : undefined} />
   if (['caixa', 'reunioes', 'reuniao', 'item', 'chat', 'ajustes', 'adm', 'avisos', 'prefeitura', 'complementos', 'ranking', 'historico'].includes(rota)) tela = <Arrastavel key={rota} chave={'tela:' + rota}>{tela}</Arrastavel>
+  // Telas que já têm o próprio botão de tela cheia: painel (páginas), Dados públicos e Todas as secretarias
+  const temCheiaPropria = !rota || rota === 'painel' || rota === 'painel2' || rota === 'premium' || rota === 'relatorio-semanal' || (rota === 'dados' && veDados) || (rota === 'prefeitura' && Boolean(modoPrefeitura))
+  const cheiaGeral = telaCheia.cheia && !temCheiaPropria
+  useEffect(() => { if (temCheiaPropria && telaCheia.cheia) telaCheia.sair() }, [temCheiaPropria])
   if (rota === 'relatorio-semanal') tela = <>{tela}<RelatorioSemanal fechar={() => ir('#painel')} gerar={(d) => relatorioItens(itens, d, 'Relatório da semana', `${tituloChefe(eu)}${eu.nome ? ' · ' + eu.nome : ''}`)} /></>
 
   const aba = (r: string, icone: string, nome: string, extra = 0) => (
@@ -292,6 +299,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
           {/* botão Início visível (pedido do dono 30/11: a logo sozinha o usuário não identifica) */}
           <a href="#painel" className="btn quieto btn-inicio" title="Tela inicial" aria-label="Ir para a tela inicial" onClick={() => { setMenuAberto(false); scrollTo(0, 0) }}><Icone n="painel" t={18} /><span>Início</span></a>
           <SinoNotificacoes uid={eu.id} lista={notificacoes} ir={ir} />
+          {!temCheiaPropria && <button className="btn quieto btn-cheia" onClick={telaCheia.alternar} title="Tela cheia" aria-label="Tela cheia"><Icone n="tela-cheia" t={18} /></button>}
           <BotaoAtualizar className="btn quieto" />
           <button className="btn quieto menu-btn" aria-label="Menu" title="Menu" aria-expanded={menuAberto} onClick={() => setMenuAberto(!menuAberto)}><Icone n="menu" t={20} />{!alertasOk && (suportado() || precisaGuiaIphone()) && <i className="ponto" />}</button>
         </div>
@@ -325,7 +333,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
       <AvisosNaTela eu={eu} lista={fixados} modelo={modeloAviso} rota={rota} marca={marca} nomeOrg={nomeOrg} logo={logo} />
       {guiaIos && <GuiaIphone nome={'Nosso Time ' + marca} fechar={() => setGuiaIos(false)} />}
       {toast && <button className={'toast' + (toast.urgente ? ' urg' : '')} onClick={() => { setToast(null); if (toast.item) ir('#item/' + toast.item); else if (toast.reuniao) ir('#reuniao/' + toast.reuniao) }}><b>{toast.titulo}</b><span>{toast.texto}</span></button>}
-      <main className="conteudo">{eu.visita && <FaixaVisita nomeOrg={nomeOrg} />}{rota !== 'ajustes' && <LembretePerfil eu={eu} ir={ir} />}{tela}</main>
+      <main className={'conteudo' + (cheiaGeral ? ' conteudo-cheio' : '')}>{cheiaGeral && <button className="sair-cheia" onClick={telaCheia.sair} title="Sair da tela cheia" aria-label="Sair da tela cheia"><Icone n="tela-normal" t={19} /><span>Sair da tela cheia</span></button>}{eu.visita && <FaixaVisita nomeOrg={nomeOrg} />}{rota !== 'ajustes' && <LembretePerfil eu={eu} ir={ir} />}{tela}</main>
       <nav className="dock">
         <a href="#painel" className="dock-marca so-lateral"><img src={logo || iconeNT} alt="" /><span><b>Nosso Time{cidadeNaOrg ? '' : ' ' + marca}</b><small>{nomeOrg}</small></span></a>
         {aba('painel', 'painel', 'Painel')}

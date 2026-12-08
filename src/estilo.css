@@ -1087,3 +1087,19 @@ b.arroba { color:var(--acento); font-weight:600 }
 .rk-nome small, .rk-faixa small { opacity: .7; font-size: .78em; }
 .rk-faixa { display: flex; flex-direction: column; align-items: flex-end; font-weight: 700; color: var(--rk); }
 .pe-sub { font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; opacity: .75; margin: 10px 0 6px; }
+
+/* Tela cheia em todas as telas (dono 08/12): some a barra de cima e o menu; a tela ocupa tudo */
+body.tela-cheia-geral .topo, body.tela-cheia-geral .dock { display:none !important }
+body.tela-cheia-geral { overflow:hidden }
+.conteudo.conteudo-cheio, .app[data-lateral] .conteudo.conteudo-cheio { position:fixed; inset:0; z-index:900; max-width:none; margin:0; overflow-y:auto; background:var(--fundo); padding:max(56px, calc(env(safe-area-inset-top) + 50px)) max(16px, env(safe-area-inset-right)) 32px max(16px, env(safe-area-inset-left)) }
+.sair-cheia { position:fixed; top:max(10px, env(safe-area-inset-top)); right:max(12px, env(safe-area-inset-right)); z-index:910; display:inline-flex; align-items:center; gap:6px; min-height:38px; padding:6px 12px; border-radius:999px; background:var(--cartao); color:var(--texto); border:1px solid var(--linha); box-shadow:0 4px 14px rgba(0,0,0,.18); font-weight:650; font-size:13px }
+@media (max-width:480px) { .sair-cheia span { display:none } .sair-cheia { padding:0; width:40px; justify-content:center } }
+.topo-acoes .btn-cheia { padding:6px 9px }
+@media (max-width:420px) { .topo-acoes .btn-cheia { display:none !important } }
+
+/* Análise da IA em tela cheia (dono 08/12) */
+.ai-veu.cheia { padding:0; background:var(--fundo) }
+.ai-veu.cheia .ai-janela { width:100%; max-height:none; height:100vh; height:100dvh; border-radius:0; box-shadow:none }
+.ai-veu.cheia .ai-janela .ai-corpo { flex:1 }
+/* janelas de cima (senha, aviso, toque de aviso) continuam por cima da tela cheia */
+body.tela-cheia-geral .senha-fundo, body.tela-cheia-geral .toast, body.tela-cheia-geral .fx-veu, body.tela-cheia-geral .fx-oficio { z-index:950 }

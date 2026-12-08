@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { limitToLast, onValue, orderByKey, query, ref, set } from 'firebase/database'
 import { auth, db, INST } from '../lib/firebase'
 import { pedirAnalise, pedirReuniao } from '../lib/dados'
+import { useTelaCheia } from '../lib/telaCheia'
 import { Icone } from '../icones'
 import { BotaoRelatorioTela } from './Relatorio'
 
@@ -90,6 +91,8 @@ function JanelaAnalise({ quadro, nomeQuadro, escopo, analises, aba, setAba, gera
   const [gerandoR, setGerandoR] = useState(false)
   const [erroR, setErroR] = useState('')
   const corpo = useRef<HTMLDivElement>(null)
+  // tela cheia da análise (dono 08/12: "a análise da IA precisa ficar em tela cheia também")
+  const tc = useTelaCheia()
   const a = analises[Math.min(qual, analises.length - 1)]
   useEffect(() => { if (a) marcarVista(escopo, quadro, a.em) }, [a?.id])
   useEffect(() => { const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setAba(null) }; addEventListener('keydown', esc); return () => removeEventListener('keydown', esc) }, [])
@@ -100,7 +103,7 @@ function JanelaAnalise({ quadro, nomeQuadro, escopo, analises, aba, setAba, gera
   const pedirR = async () => { setGerandoR(true); setErroR(''); try { await pedirReuniao(quadro, a.id, escopo) } catch (e) { setErroR((e as Error).message) } finally { setGerandoR(false) } }
   const comando = (quem: string, oque: string, ate: string) => virarComando(ir, oque, `Da análise da IA de ${nomeQuadro} (${dia(a.em)}): ${oque}. Cobrar de: ${quem}. Até: ${ate}.`)
   return (
-    <div className="ai-veu" role="dialog" aria-modal="true" aria-label={'Análise da IA: ' + nomeQuadro}>
+    <div className={'ai-veu' + (tc.cheia ? ' cheia' : '')} role="dialog" aria-modal="true" aria-label={'Análise da IA: ' + nomeQuadro}>
       <div className="ai-janela">
         <header className="ai-cab">
           <div><small className="ai-sobre">ANÁLISE DA IA</small><b>{nomeQuadro}</b><small>{hora(a.em)}{qual > 0 ? ' · análise anterior' : ''}</small></div>
@@ -112,6 +115,7 @@ function JanelaAnalise({ quadro, nomeQuadro, escopo, analises, aba, setAba, gera
             <button className="ai-mini" onClick={() => setHist(!hist)}><Icone n="relogio" t={15} />Análises anteriores ({analises.length})</button>
             <BotaoRelatorioTela classe="ai-mini" rotulo={<><Icone n="documento" t={15} />Relatório</>} alvo={() => corpo.current} titulo={`${aba === 'reuniao' ? 'Reunião com o time de técnicos' : 'Análise da IA'} · ${nomeQuadro}`} sub={hora(a.em)} />
             <button className="ai-mini" disabled={ocupado} onClick={() => { setQual(0); void gerar() }}><Icone n="ia" t={15} />{ocupado ? 'Analisando…' : 'Gerar nova análise'}</button>
+            <button className="ai-fechar" onClick={tc.alternar} aria-label={tc.cheia ? 'Sair da tela cheia' : 'Tela cheia'} title={tc.cheia ? 'Sair da tela cheia' : 'Tela cheia'}><Icone n={tc.cheia ? 'tela-normal' : 'tela-cheia'} t={18} /></button>
             <button className="ai-fechar" onClick={() => setAba(null)} aria-label="Fechar"><Icone n="fechar" t={18} /></button>
           </div>
         </header>
