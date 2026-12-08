@@ -13,6 +13,10 @@ on:
         type: choice
         options: [regras, funcoes, ia, dominio, whatsapp, tudo]
         default: regras
+      whatsapp_ligado:
+        description: 'WhatsApp: mandar para as pessoas (desmarcado = publica desligado)'
+        type: boolean
+        default: true
 permissions:
   contents: read
 concurrency:
@@ -61,8 +65,13 @@ jobs:
       - uses: google-github-actions/auth@v2
         with: { credentials_json: '${{ secrets.FIREBASE_CONTA }}' }
       - uses: google-github-actions/setup-gcloud@v2
+      - run: bash functions/whatsapp-perfil.sh
+        env:
+          WHATSAPP_TOKEN: ${{ secrets.WHATSAPP_TOKEN }}
+          WHATSAPP_NUMERO_ID: ${{ secrets.WHATSAPP_NUMERO_ID }}
       - run: bash functions/publicar-whatsapp.sh
         env:
+          WHATSAPP_LIGADO: ${{ inputs.whatsapp_ligado == false && '0' || '1' }}
           WHATSAPP_TOKEN: ${{ secrets.WHATSAPP_TOKEN }}
           WHATSAPP_NUMERO_ID: ${{ secrets.WHATSAPP_NUMERO_ID }}
           WHATSAPP_APP_SECRET: ${{ secrets.WHATSAPP_APP_SECRET }}

@@ -16,10 +16,11 @@ P=timeoperacao-eb6d2
 cd "$(dirname "$0")"
 gcloud config set project $P
 base="--gen2 --region=us-central1 --runtime=nodejs22 --source=. --quiet"
-W="WHATSAPP_LIGADO=1,WHATSAPP_TOKEN=$WHATSAPP_TOKEN,WHATSAPP_NUMERO_ID=$WHATSAPP_NUMERO_ID"
+# WHATSAPP_LIGADO=0 publica os avisos desligados (teste antes); o webhook fica sempre ligado para responder.
+W="WHATSAPP_LIGADO=${WHATSAPP_LIGADO:-1},WHATSAPP_TOKEN=$WHATSAPP_TOKEN,WHATSAPP_NUMERO_ID=$WHATSAPP_NUMERO_ID"
 gcloud functions deploy whatsappWebhook $base --entry-point=whatsappWebhook --memory=256Mi --max-instances=3 --timeout=300s \
   --trigger-http --allow-unauthenticated \
-  --update-env-vars="$W,WHATSAPP_APP_SECRET=$WHATSAPP_APP_SECRET,WHATSAPP_VERIFICA=$WHATSAPP_VERIFICA,PORTAL_TRANSPARENCIA_CHAVE=${PORTAL_TRANSPARENCIA_CHAVE:-}" >/dev/null
+  --update-env-vars="WHATSAPP_LIGADO=1,WHATSAPP_TOKEN=$WHATSAPP_TOKEN,WHATSAPP_NUMERO_ID=$WHATSAPP_NUMERO_ID,WHATSAPP_APP_SECRET=$WHATSAPP_APP_SECRET,WHATSAPP_VERIFICA=$WHATSAPP_VERIFICA,PORTAL_TRANSPARENCIA_CHAVE=${PORTAL_TRANSPARENCIA_CHAVE:-}" >/dev/null
 echo "OK whatsappWebhook"
 gcloud functions deploy avisoPush $base --entry-point=avisoPush --memory=256Mi --max-instances=5 \
   --trigger-location=us-central1 \
