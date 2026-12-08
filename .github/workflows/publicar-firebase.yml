@@ -11,7 +11,7 @@ on:
       o_que:
         description: 'O que publicar'
         type: choice
-        options: [regras, funcoes, ia, dominio, tudo]
+        options: [regras, funcoes, ia, dominio, whatsapp, tudo]
         default: regras
 permissions:
   contents: read
@@ -36,7 +36,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: regras-anteriores, path: "functions/regras-anteriores*", retention-days: 90 }
   funcoes:
-    if: github.event_name == 'workflow_dispatch' && inputs.o_que != 'regras'
+    if: github.event_name == 'workflow_dispatch' && inputs.o_que != 'regras' && inputs.o_que != 'whatsapp'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -49,3 +49,21 @@ jobs:
           GEMINI_CHAVE: ${{ secrets.GEMINI_CHAVE }}
           ANTHROPIC_CHAVE: ${{ secrets.ANTHROPIC_CHAVE }}
           GEMINI_MODELO: ${{ vars.GEMINI_MODELO }}
+  # WhatsApp (08/12): webhook dos botões + avisos de cada pessoa + "Atualizar agora" com as chaves do WhatsApp.
+  whatsapp:
+    # depois das funções (opção tudo), para as chaves do WhatsApp ficarem por último no avisoPush
+    needs: [funcoes]
+    if: always() && github.event_name == 'workflow_dispatch' && (inputs.o_que == 'whatsapp' || inputs.o_que == 'tudo') && needs.funcoes.result != 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with: { credentials_json: '${{ secrets.FIREBASE_CONTA }}' }
+      - uses: google-github-actions/setup-gcloud@v2
+      - run: bash functions/publicar-whatsapp.sh
+        env:
+          WHATSAPP_TOKEN: ${{ secrets.WHATSAPP_TOKEN }}
+          WHATSAPP_NUMERO_ID: ${{ secrets.WHATSAPP_NUMERO_ID }}
+          WHATSAPP_APP_SECRET: ${{ secrets.WHATSAPP_APP_SECRET }}
+          PORTAL_TRANSPARENCIA_CHAVE: ${{ secrets.PORTAL_TRANSPARENCIA_CHAVE }}
