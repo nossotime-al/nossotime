@@ -150,7 +150,7 @@ export const CATALOGO: ModeloFormulario[] = [
  *  Dono 07/12: tudo é editável. Um formulário pronto editado no cliente (mesmo id) vale no lugar do pronto;
  *  um pronto marcado `oculto` sai da lista daquele cliente. Use `comOcultos` no Time ADM para poder voltar. */
 export function formulariosDaArea(area: string | undefined, proprios: ModeloFormulario[] = [], comOcultos = false): ModeloFormulario[] {
-  const a = /sa[uú]de/i.test(area ?? '') ? 'saude' : /infra/i.test(area ?? '') ? 'infraestrutura' : /assist/i.test(area ?? '') ? 'assistencia' : 'educacao'
+  const a = /sa[uú]de/i.test(area ?? '') ? 'saude' : /infra/i.test(area ?? '') ? 'infraestrutura' : /assist/i.test(area ?? '') ? 'assistencia' : /outra/i.test(area ?? '') ? 'outra' : 'educacao'
   const doCliente = new Map(proprios.map((f) => [f.id, f]))
   const prontos = CATALOGO.filter((f) => f.area === a || f.area === 'todas').map((f) => {
     const c = doCliente.get(f.id)

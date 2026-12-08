@@ -38,7 +38,7 @@ const ESQUEMA = obj({
   resposta: txt,
   cliente: nulo(obj({
     nome: nulo(txt), prefeitura: nulo(txt), marca_nome: nulo(txt), ibge_codigo: nulo(txt),
-    area: nulo({ type: 'string', enum: ['educacao', 'saude', 'infraestrutura', 'assistencia'] }),
+    area: nulo({ type: 'string', enum: ['educacao', 'saude', 'infraestrutura', 'assistencia', 'outra'] }),
     ambientes: nulo(lista(txt)),
   })),
   formularios: lista(obj({
@@ -154,7 +154,7 @@ async function conversar(u, corpo) {
 }
 
 /* ------------------------------------------------------------------ novo cliente por texto, foto ou PDF (dono 07/12) */
-const AREAS_ENUM = ['educacao', 'saude', 'infraestrutura', 'assistencia']
+const AREAS_ENUM = ['educacao', 'saude', 'infraestrutura', 'assistencia', 'outra']
 const ESQUEMA_NOVO = obj({
   resposta: txt,
   cliente: nulo(obj({
@@ -170,7 +170,7 @@ estrutura, lista de secretarias) e preencha:
 - prefeitura: nome oficial ("Prefeitura de Arapiraca", "Governo de Alagoas"); no modelo secretaria, o município ou estado.
 - marca_nome: nome curto que vai junto da marca ("Arapiraca", "Alagoas").
 - secretarias: cada secretaria que deve nascer agora, com o nome oficial e a área mais próxima (educacao, saude,
-  infraestrutura, assistencia). O Gabinete do Prefeito/Governador nasce sozinho: NÃO coloque o gabinete na lista.
+  infraestrutura, assistencia). Se não for nenhuma delas (Turismo, Cultura, Fazenda, Esporte, Meio Ambiente...), use 'outra'. O Gabinete do Prefeito/Governador nasce sozinho: NÃO coloque o gabinete na lista.
   ambientes: deixe [] para usar os ambientes padrão da área, ou liste se o documento trouxer os prédios/ambientes.
   setores: se o documento for um organograma ou lei de estrutura, liste os setores (departamentos, diretorias, coordenações)
   de cada secretaria, com o nome oficial curto; senão []. O dono escolhe quais setores ficam ativos.
