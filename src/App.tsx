@@ -10,7 +10,7 @@ import { FaixaVisita } from './telas/Visita'
 import { ehDono, escolherOrgao, linkTimeOperacao, meusOrgaos, type OrgaoNT } from './lib/acesso'
 import { escutarAvisos, escutarConversas, escutarSecretarias, garantirGabinete, escutarSouGabinete, escutarItens, escutarMembros, escutarOnline, escutarReunioes, limparAvisosAntigos, marcarPresenca, type Aviso } from './lib/dados'
 import { alertar, ativos, suportado, ativarAlertas, vibrar } from './lib/alertas'
-import { assinatura, cartao, cargoChefe, definirEsfera, nomeGoverno, nomeTipo, ehChefe, ehGabinetePrefeito, ehNucleo, tituloChefe, type Item, type Membro, type Reuniao } from './lib/modelo'
+import { assinatura, cartao, cargoChefe, definirEsfera, nomeGoverno, nomeTipo, ehChefe, ehGabinetePrefeito, ehNucleo, definirGovernanca, perfilGovernanca, tituloChefe, type Item, type Membro, type Reuniao } from './lib/modelo'
 import { RelatorioSemanal, relatorioItens } from './telas/Relatorio'
 import { RankingMes } from './telas/RankingMes'
 import { LoginTV } from './telas/LoginTV'
@@ -54,7 +54,7 @@ import { AvisoVersao, BotaoAtualizar } from './telas/Atualizar'
 import { abrirComPasse } from './lib/passe'
 import { AvisosNaTela, AvisosTela } from './telas/AvisosFixados'
 import { escutarFixados, lerModeloAviso, podeEnviarAviso, type Fixado } from './lib/fixados'
-import { escutarMinhaAntessala, escutarOrgGabinete } from './lib/dados'
+import { escutarMinhaAntessala, escutarOrgGabinete, escutarOrgGovernanca } from './lib/dados'
 import { DadosTela, areaDoOrgao } from './telas/DadosTela'
 
 const useHash = () => {
@@ -91,7 +91,10 @@ export default function App() {
         if (!emVisita || !vis) return null
         const s = await get(ref(db, `instituicoes/${INST}/orgaos/${vis.volta}/membros/${user.uid}`)).catch(() => null)
         const m = s?.val() as Membro | null
-        return m?.ativo && ehGabinetePrefeito(m.tipo) ? { ...m, id: user.uid, visita: vis.volta } : null
+        if (m?.ativo && ehGabinetePrefeito(m.tipo)) return { ...m, id: user.uid, visita: vis.volta }
+        // super secretaria (dono, 08/12): Secretário e Gabinete dela visitam as outras secretarias como o Governador
+        const gov = (await get(ref(db, `instituicoes/${INST}/config/governanca_org`)).catch(() => null))?.val() as string | null
+        return m?.ativo && gov === vis.volta && perfilGovernanca(m.tipo) ? { ...m, id: user.uid, visita: vis.volta } : null
       }
       // o dono (Time ADM) entra em qualquer cliente como ADM, mesmo sem ser membro (não aparece na equipe)
       const comoDono = (): Membro | null => (ehDono() && user.emailVerified ? { id: user.uid, nome: user.displayName || 'Time ADM', tipo: 'secretario', setor_id: 'gabinete', setor_nome: 'Gabinete', ativo: true, adm: true, visitante: true, dono: true } : null)
@@ -131,7 +134,13 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   useEffect(() => escutarConversas(eu.id, (c) => setChatsNovos(c.filter((x) => !x.lida).length)), [eu.id])
   // Prefeito e Vice veem tudo do Gabinete do Prefeito; o Secretário, tudo da secretaria dele
   const veTudo = ehChefe(eu.tipo) || Boolean(eu.dono) || Boolean(eu.visita)
-  const doGabinete = ehGabinetePrefeito(eu.tipo)
+  // Super secretaria (dono, 08/12): o Secretário e o Gabinete da secretaria marcada no Time ADM como governança têm os
+  // mesmos poderes do Governador/Prefeito (todas as secretarias, todos os dados públicos, comandos e avisos para todas)
+  const [govOrg, setGovOrg] = useState('')
+  useEffect(() => escutarOrgGovernanca(setGovOrg), [])
+  const governanca = Boolean(govOrg) && perfilGovernanca(eu.tipo) && !eu.dono && (eu.visita ? eu.visita === govOrg : ORG === govOrg)
+  definirGovernanca(governanca)
+  const doGabinete = ehGabinetePrefeito(eu.tipo) || governanca
   const adm = Boolean(eu.adm || eu.dono)
   // Modo Prefeitura: o Gabinete da prefeitura (marcado pelo dono) vê todas as secretarias
   const [marcadoGab, setGabinete] = useState(false)
@@ -142,7 +151,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   // B2-16: visitando uma secretaria, o chefe vê a tela dela como o Secretário (sem o Modo Prefeitura)
   const verTodas = !eu.visita && (doGabinete || Boolean(eu.prefeito) || Boolean(eu.dono && eu.visitante))
   const gabinete = doGabinete || (marcadoGab && verTodas)
-  useEffect(() => { void garantirGabinete(eu) }, [eu.id, eu.tipo])
+  useEffect(() => { void garantirGabinete(eu, governanca) }, [eu.id, eu.tipo, governanca])
   const [secs, setSecs] = useState<{ org: string; nome: string }[]>([])
   const nSecs = secs.length
   useEffect(() => escutarSouGabinete(eu.id, setGabinete), [eu.id])
@@ -162,11 +171,11 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   // B2-18: quem cuida da antessala do chefe (convite ou Time ADM); o Gabinete do chefe e o dono também abrem a tela
   const [minhaAntessala, setMinhaAntessala] = useState(false)
   useEffect(() => escutarMinhaAntessala(eu.id, setMinhaAntessala), [eu.id])
-  const veAntessala = Boolean(gabOrg) && (minhaAntessala || Boolean(eu.antessala) || doGabinete || Boolean(eu.dono))
+  const veAntessala = Boolean(gabOrg) && (minhaAntessala || Boolean(eu.antessala) || ehGabinetePrefeito(eu.tipo) || Boolean(eu.dono))
   const [modeloCliente, setModeloCliente] = useState<number | null>(null)
   useEffect(() => onValue(ref(db, `orgaos/${ORG}/config/modelo`), (s) => setModeloCliente(typeof s.val() === 'number' ? (s.val() as number) : null), () => undefined), [])
-  const enviaAvisos = podeEnviarAviso(eu, ORG, gabOrg, modeloCliente)
-  const doGabineteNoOrgao = (doGabinete && ORG === gabOrg) || Boolean(eu.dono && eu.visitante)
+  const enviaAvisos = podeEnviarAviso(eu, ORG, gabOrg, modeloCliente) || (governanca && !eu.visita)
+  const doGabineteNoOrgao = (doGabinete && ORG === gabOrg) || (governanca && !eu.visita) || Boolean(eu.dono && eu.visitante)
   const cargoAviso = eu.dono ? 'Equipe Nosso Time' : ehGabinetePrefeito(eu.tipo) ? nomeTipo(eu.tipo) : `Secretário(a) · ${nomeOrg}`
 
   useEffect(() => escutarItens(eu.id, veTudo, setItens), [eu.id, veTudo])
@@ -221,7 +230,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   const novosParaMim = useMemo(() => itens.filter((i) => i.status === 'aberto' && !i.iniciado_em && i.criador !== eu.id && i.participantes?.[eu.id] && i.participantes[eu.id].aceito !== false).length, [itens, eu.id])
   const nucleo = ehNucleo(eu.tipo)
   // Dados públicos (Bloco 1): todos os chefes (Prefeito, Governador, Vice, Secretário), o Gabinete e o dono
-  const veDados = ehChefe(eu.tipo) || ehGabinetePrefeito(eu.tipo) || Boolean(eu.dono)
+  const veDados = ehChefe(eu.tipo) || ehGabinetePrefeito(eu.tipo) || governanca || Boolean(eu.dono)
   let tela
   if (rota === 'caixa') tela = <Caixa itens={itens} filtro={arg ?? ''} ir={ir} veTudo={veTudo} eu={eu} notificacoes={notificacoes} />
   else if (rota === 'criar-tela') tela = <CriarTela eu={eu} />
@@ -316,7 +325,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
       <nav className="dock">
         <a href="#painel" className="dock-marca so-lateral"><img src={logo || iconeNT} alt="" /><span><b>Nosso Time{cidadeNaOrg ? '' : ' ' + marca}</b><small>{nomeOrg}</small></span></a>
         {aba('painel', 'painel', 'Painel')}
-        {doGabinete && modoPrefeitura ? aba('prefeitura', 'secretarias', 'Secretarias') : aba('caixa', 'demandas', 'Demandas', cartoesNovos)}
+        {ehGabinetePrefeito(eu.tipo) && modoPrefeitura ? aba('prefeitura', 'secretarias', 'Secretarias') : aba('caixa', 'demandas', 'Demandas', cartoesNovos)}
         <a href="#novo" className={'central' + (novosParaMim ? ' pisca-central' : '')} aria-label={nucleo ? 'Novo Comando' : 'Nova Tarefa'}>{novosParaMim > 0 && <b className="contador-central" title="Novos para você">{novosParaMim}</b>}<i><Icone n="mais" t={26} /></i><span>{nucleo ? 'Comando' : 'Tarefa'}</span></a>
         {aba('reunioes', 'reunioes', 'Reuniões', reunioesPend)}
         {aba('chat', 'chat', 'Chat', chatsNovos)}

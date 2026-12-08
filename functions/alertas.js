@@ -251,12 +251,14 @@ SAUDE.sisvan = (antigo, novo) => {
 /* ------------------------------------------------------------------ quem recebe */
 async function destinatarios(inst, area) {
   const orgaos = (await db().ref(`instituicoes/${inst}/orgaos`).get()).val() || {}
+  // super secretaria (dono, 08/12): Secretário e Gabinete da governança recebem todos os alertas, como o Governador
+  const gov = (await db().ref(`instituicoes/${inst}/config/governanca_org`).get()).val()
   const uids = new Set()
-  for (const org of Object.values(orgaos)) {
+  for (const [orgId, org] of Object.entries(orgaos)) {
     const areaOrg = areaDoOrgao((org.config || {}).nome)
     for (const [uid, m] of Object.entries(org.membros || {})) {
       if (!m || !m.ativo) continue
-      const chefe = ['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(m.tipo)
+      const chefe = ['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(m.tipo) || (orgId === gov && ['secretario', 'gabinete'].includes(m.tipo))
       const doSetor = m.tipo === 'secretario' && (area === 'todas' || areaOrg === area)
       if (chefe || doSetor) uids.add(uid)
     }

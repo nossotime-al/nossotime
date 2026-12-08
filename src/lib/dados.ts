@@ -478,12 +478,15 @@ export const escutarAntessala = (f: (l: { id: string; nome: string; org: string 
 /** Qual órgão é o Gabinete do Prefeito desta instituição (o Time ADM grava). */
 export const escutarOrgGabinete = (f: (org: string) => void) =>
   onValue(ref(db, `instituicoes/${INST}/config/gabinete_org`), (s) => f((s.val() as string) || ''), () => f(''))
+/** Super secretaria (dono, 08/12): órgão com os mesmos poderes do Governador/Prefeito (o Time ADM grava). */
+export const escutarOrgGovernanca = (f: (org: string) => void) =>
+  onValue(ref(db, `instituicoes/${INST}/config/governanca_org`), (s) => f((s.val() as string) || ''), () => f(''))
 /**
  * Quem entrou como Prefeito, Vice ou Gabinete do Prefeito pelo convite do órgão Gabinete passa a ver
  * todas as secretarias (as regras só aceitam se a pessoa for membro ativo desse órgão com um desses perfis).
  */
-export async function garantirGabinete(eu: Membro) {
-  if (!ehGabinetePrefeito(eu.tipo) || eu.dono) return
+export async function garantirGabinete(eu: Membro, governanca = false) {
+  if ((!ehGabinetePrefeito(eu.tipo) && !governanca) || eu.dono) return
   const r = ref(db, `instituicoes/${INST}/gabinete/${eu.id}`)
   const s = await get(r).catch(() => null)
   if (s?.val() !== true) await set(r, true).catch(() => undefined)

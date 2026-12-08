@@ -2,7 +2,7 @@ import { Ajuda } from './Ajuda'
 import { useEffect, useState } from 'react'
 import { criarItem, enviarParaSecretaria, escutarPessoasDe, type SecretarioInst } from '../lib/dados'
 import { ORG } from '../lib/firebase'
-import { assinatura, doCampo, ehNucleo, ehTopo, NIVEIS, paraCampo, podeMarcar, type Formato, type Membro, type Nivel } from '../lib/modelo'
+import { assinatura, doCampo, ehNucleo, euTopo, NIVEIS, paraCampo, podeMarcar, type Formato, type Membro, type Nivel } from '../lib/modelo'
 import { EscolherArquivos, EscolherPessoas, TextoComArroba, Titulo, marcadosNoTexto, useAcao } from '../ui'
 import { NovoAberto } from './Abertos'
 
@@ -32,7 +32,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
   const { ocupado, executar, Mensagens } = useAcao()
   // B2-13 (dono, 06/12: comando direto): Prefeito/Governador, Vices e Gabinete deles marcam qualquer pessoa de qualquer
   // secretaria; o comando é criado direto na secretaria de quem recebe (não é pedido, não dá para recusar)
-  const topo = ehTopo(eu)
+  const topo = euTopo(eu)
   const [fora, setFora] = useState<SecretarioInst[]>([])
   const chaveSecs = secretarias.map((s) => s.org).join()
   useEffect(() => (topo ? escutarPessoasDe(secretarias.filter((s) => s.org !== ORG), (l) => setFora(l)) : undefined), [topo, chaveSecs])
