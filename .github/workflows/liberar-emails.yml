@@ -1,0 +1,29 @@
+name: Liberar e-mails de pessoas apagadas
+# Dono 10/12: quem foi apagado no Time ADM antes da correção continuava com a conta de login, e o e-mail ficava preso.
+# Roda só à mão. Apaga a conta de login apenas de quem não tem mais acesso a nada (nenhum app, nenhum cliente).
+on:
+  workflow_dispatch:
+    inputs:
+      simular:
+        description: 'Só mostrar o que faria (desmarque para apagar de verdade)'
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: liberar-emails
+jobs:
+  liberar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --omit=dev --no-audit --no-fund
+        working-directory: functions
+      - run: node liberar-emails-rodar.js
+        working-directory: functions
+        env:
+          FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
+          SIMULAR: ${{ inputs.simular && '1' || '0' }}
