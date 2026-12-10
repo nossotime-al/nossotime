@@ -14,6 +14,10 @@ setTimeout(() => { try { sessionStorage.removeItem(CHAVE) } catch { /* */ } }, 1
 export class Protecao extends Component<{ children: ReactNode }, { erro: string | null }> {
   state = { erro: null as string | null }
   static getDerivedStateFromError(e: unknown) { return { erro: e instanceof Error ? e.message : String(e) } }
+  // troca de tela (voltar, link) tenta abrir de novo, sem precisar recarregar
+  componentDidMount() { addEventListener('hashchange', this.limpar) }
+  componentWillUnmount() { removeEventListener('hashchange', this.limpar) }
+  limpar = () => { if (this.state.erro) this.setState({ erro: null }) }
   render() {
     if (!this.state.erro) return this.props.children
     return (

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { numBR } from '../lib/numero'
 import { onValue, ref } from 'firebase/database'
 import { db, INST } from '../lib/firebase'
 import { Icone } from '../icones'
@@ -14,7 +15,7 @@ export type Indicador = {
   valor: number; unidade?: string; ano?: number; nome?: string; rotulo?: string; fonte?: string; local_nome?: string
   comparar?: { estado?: number; estado_nome?: string; brasil?: number }; coletado_em?: number
 }
-const num = (v: number) => v.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+const num = (v: number) => numBR(v, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 const dia = (t?: number) => (t ? new Date(t).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' }) : '')
 /** "Maceió (AL)" → "Maceió" */
 const curto = (n = '') => n.replace(/\s*\([A-Z]{2}\)\s*$/, '')

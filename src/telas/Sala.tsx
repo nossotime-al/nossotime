@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { numBR } from '../lib/numero'
 import { onValue, ref } from 'firebase/database'
 import { escutarItensDe, escutarSecretarias } from '../lib/dados'
 import { auth, db, no, ORG } from '../lib/firebase'
@@ -396,7 +397,7 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true, t
   const relogio = new Date(agora - FUSO)
   const hora = `${String(relogio.getUTCHours()).padStart(2, '0')}:${String(relogio.getUTCMinutes()).padStart(2, '0')}`
   const data = new Date(agora).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio', weekday: 'long', day: 'numeric', month: 'long' })
-  const fmt = (n: number) => n.toLocaleString('pt-BR')
+  const fmt = (n: number) => numBR(n)
   const corGar = (k: number) => (['#ff5a5a', '#ff9b4d', '#D9A637', '#D9A637'] as const)[k]
   const quem = prefeitura ? cargoChefe() : 'Secretário(a)'
   /** Tudo na Sala é tocável: abre o painel de detalhe por cima. */

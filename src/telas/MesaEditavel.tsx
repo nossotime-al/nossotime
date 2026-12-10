@@ -1,4 +1,5 @@
 import { Ajuda } from './Ajuda'
+import { ProtecaoBloco } from '../ProtecaoBloco'
 import { chaveDaPeca } from '../lib/ajuda'
 import { rolarNoArraste } from '../lib/rolarArraste'
 import { useTravado } from '../lib/bloqueio'
@@ -270,7 +271,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
   const barra = () => (
     <div className={'org-barra' + (editando ? ' on' : '')}>
         <div className={'topo-slot' + (naCima.length ? ' com' : '') + (arr?.cima ? ' alvo' : '')} data-topo-slot aria-label="Barra de cima: solte um bloco aqui">
-          {naCima.map((id) => <div key={id} className={'peca topo-peca' + (arr?.id === id ? ' pega' : '')} data-peca={id} {...maos(id)}><div className="peca-corpo">{porId.get(id)!.no}</div></div>)}
+          {naCima.map((id) => <div key={id} className={'peca topo-peca' + (arr?.id === id ? ' pega' : '')} data-peca={id} {...maos(id)}><div className="peca-corpo"><ProtecaoBloco titulo={porId.get(id)!.titulo}>{porId.get(id)!.no}</ProtecaoBloco></div></div>)}
           {!naCima.length && arr && <span className="topo-dica">Solte aqui para fixar na barra de cima</span>}
         </div>
         {!normal && !(slotPaginas && !cheio) && navPaginas}
@@ -330,7 +331,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
         <button onClick={() => mudarPainel((x) => ({ ...x, max: undefined }))}><Ic d={MIN} />Voltar ao painel</button>
         <button className="quieto" onClick={() => voltarPadrao()}><Ic d="M4 12a8 8 0 1 0 2.3-5.7M4 4v4h4" />Configurar ação padrão</button>
       </div>
-      <div className="peca peca-max" data-peca={max.id}>{max.no}</div>
+      <div className="peca peca-max" data-peca={max.id}><ProtecaoBloco titulo={max.titulo}>{max.no}</ProtecaoBloco></div>
       {depois}{janela}{janelaLixo}
     </div>
   )
@@ -362,13 +363,13 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
       onWheel={(e) => { if (travado || Math.abs(e.deltaX) < 2 * Math.abs(e.deltaY)) return; giro.current += e.deltaX; if (Math.abs(giro.current) > 160) { const d = giro.current > 0 ? 1 : -1; giro.current = 0; irPagina(pagina + d) } }}>
       {arr && pagina > 1 && <div className={'zona-pagina esq' + (arr.zona === -1 ? ' on' : '')} data-zona="-1" style={{ left: (mesaRef.current?.getBoundingClientRect().left ?? 0) + 8 }}>← Página {pagina - 1}</div>}
       {arr && pagina < PAGINAS && <div className={'zona-pagina dir' + (arr.zona === 1 ? ' on' : '')} data-zona="1">Página {pagina + 1} →</div>}
-      {slot && naBarra.length > 0 && createPortal(<div className="lat-pecas">{naBarra.map((id) => <div key={id} className={'peca lat-peca' + (arr?.id === id ? ' pega' : '')} data-peca={id} {...maos(id)}><div className="peca-corpo">{porId.get(id)!.no}</div></div>)}</div>, slot)}
+      {slot && naBarra.length > 0 && createPortal(<div className="lat-pecas">{naBarra.map((id) => <div key={id} className={'peca lat-peca' + (arr?.id === id ? ' pega' : '')} data-peca={id} {...maos(id)}><div className="peca-corpo"><ProtecaoBloco titulo={porId.get(id)!.titulo}>{porId.get(id)!.no}</ProtecaoBloco></div></div>)}</div>, slot)}
       {antes}
       {!naDados && barra()}
       {naDados && cheio && <div className="org-barra">{navPaginas}</div>}
       {!normal && slotPaginas && !cheio && createPortal(navPaginas, slotPaginas)}
       {foco && <div className="bk-foco-faixa">◎ Foco: só o que pede ação agora está na tela.<button type="button" onClick={() => mudarPainel((c) => ({ ...c, foco: undefined }))}>Sair do foco</button></div>}
-      {naDados ? <div className="pagina-dados">{paginaDados?.no}</div> : COLS.map((c) => (
+      {naDados ? <div className="pagina-dados"><ProtecaoBloco titulo={paginaDados?.nome} chave={paginaDados?.id}>{paginaDados?.no}</ProtecaoBloco></div> : COLS.map((c) => (
         <div key={c} className={'mesa-col mesa-' + c + (colClasse?.[c] ? ' ' + colClasse[c] : '') + (arr?.col === c && !arr.alvo ? ' alvo-col' : '')} data-col={c}>
           {c === 'meio' && quantos === 0 && <p className="dica pagina-vazia">Página {pagina} em branco. Segure um bloco em outra página e solte na borda “Página {pagina} →” ou “← Página {pagina}”.</p>}
           {colunas[c].filter(mostra).map((id) => {
@@ -396,7 +397,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
                   </div>}
                 </>}
                 
-                  <CorpoComEfeitos ef={banco ? cfg.efeitos?.[id] : undefined}>{p.no}</CorpoComEfeitos>
+                  <CorpoComEfeitos ef={banco ? cfg.efeitos?.[id] : undefined}><ProtecaoBloco titulo={p.titulo}>{p.no}</ProtecaoBloco></CorpoComEfeitos>
                   {!travado && <div className="peca-redim" role="separator" aria-orientation="horizontal" aria-label={'Mudar altura de ' + p.titulo} title="Puxe para mudar a altura · toque duas vezes para voltar ao normal"
                     onPointerDown={(e) => redimensionar(e, id)} onDoubleClick={(e) => { e.stopPropagation(); salvarAltura(id, undefined) }} />}
               </div>

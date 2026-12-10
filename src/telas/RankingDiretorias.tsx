@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { numBR } from '../lib/numero'
 import { notaMensal, cargaMedia, faixa, ranquear, type Dados } from '../lib/indice'
 import type { Item, Membro } from '../lib/modelo'
 import { atrasado, fechado } from '../lib/modelo'
@@ -48,7 +49,7 @@ export function RankingDiretorias({ itens, membros }: { itens: Item[]; membros: 
             <li key={x.d.id} className={'rk-l rk-' + faixa(x.nota)}>
               <span className="rk-pos">{n + 1}º</span>
               <span className="rk-nome"><b>{x.nome}</b><small>no prazo {x.d.noPrazo} de {x.d.total}{x.d.pendentesVencidos ? ` · ${x.d.pendentesVencidos} atrasado${x.d.pendentesVencidos > 1 ? 's' : ''}` : ''}</small></span>
-              <span className="rk-faixa">{ROTULO[faixa(x.nota)]}<small>nota {x.nota.toFixed(0)}</small></span>
+              <span className="rk-faixa">{ROTULO[faixa(x.nota)]}<small>nota {numBR(x.nota, { maximumFractionDigits: 0 })}</small></span>
             </li>
           ))}
         </ol>
