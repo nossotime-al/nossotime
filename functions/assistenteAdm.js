@@ -9,6 +9,7 @@
  *  - { tipo: 'conversar', cliente_id, tela, mensagens: [{ papel: 'user'|'assistant', texto, anexos?: [{ mime, b64, nome }] }] }
  *    -> { texto, proposta }  (foto e PDF vão direto para o Claude)
  *  - { tipo: 'transcrever', audio: { mime, b64 } } -> { texto }  (a fala vira texto pelo Gemini; o dono vê antes de enviar)
+ *  - { tipo: 'apagar_conta', uid } -> { apagada, motivo }  (depois de apagar a pessoa: libera o e-mail se ela não tem mais acesso a nada)
  * Gasto guardado em timeadm/consumo_claude/{AAAA-MM} (para o contador de gastos do fim do Bloco 3).
  */
 const functions = require('@google-cloud/functions-framework')
@@ -288,6 +289,13 @@ async function trocarEmail({ uid, email }) {
   return { ok: true }
 }
 
+/** Dono 10/12: depois de apagar a pessoa no Time ADM, apaga a conta de login se não sobrou acesso nenhum (o e-mail fica livre). */
+async function apagarConta({ uid }) {
+  if (!idOk(uid)) throw erro('Pedido inválido.', 400)
+  const r = await require('./contas').apagarContaSemAcesso(uid)
+  return { apagada: r.apagada, motivo: r.apagada ? '' : r.motivo }
+}
+
 functions.http('assistenteAdm', async (req, res) => {
   const o = req.get('Origin') || ''
   if (ORIGENS.includes(o) || /^http:\/\/localhost:\d+$/.test(o)) res.set('Access-Control-Allow-Origin', o)
@@ -309,6 +317,7 @@ functions.http('assistenteAdm', async (req, res) => {
     if (corpo.tipo === 'documento') return res.json(await lerDocumento(corpo))
     if (corpo.tipo === 'fabrica') return res.json(await fabrica(corpo))
     if (corpo.tipo === 'trocar_email') return res.json(await trocarEmail(corpo))
+    if (corpo.tipo === 'apagar_conta') return res.json(await apagarConta(corpo))
     return res.status(400).json({ erro: 'Pedido inválido.' })
   } catch (e) {
     console.error('assistenteAdm', e.status || '', e.message)
