@@ -192,3 +192,36 @@ html:root[data-tema-banco="claro"] .cel-btn.cinza { background:rgba(0,0,0,.07); 
 html:root[data-tema-banco][data-modelo] .mesa .peca > .peca-corpo > section:not(.ck-resumo):not(.ck-ritmo-card) { background:var(--tb-cartao); color:var(--tb-texto); border-color:var(--linha) }
 html:root[data-tema-banco][data-modelo] .mesa .peca.com-cor > .peca-corpo > section:not(.ck-resumo):not(.ck-ritmo-card) { background:var(--bloco-fundo, var(--tb-cartao)); color:var(--bloco-texto, var(--tb-texto)) }
 html:root[data-tema-banco][data-modelo] .ck-ritmo-card, html:root[data-tema-banco][data-modelo] .ck-ritmo-anel > div { background:var(--tb-cartao) }
+
+/* Cores (dono 10/12: "colocamos cores novas mas não estão correspondendo"). Só cor: o layout não muda.
+   Telas que tinham azul-marinho fixo passam a seguir a cor escolhida, com a letra legível sobre o fundo. */
+/* botões do topo (Início, sino, atualizar, menu) */
+html:root[data-tema-banco] body .topo-acoes .btn, html:root[data-tema-banco] body .topo-acoes button { background:color-mix(in srgb, var(--tb-acento) 16%, var(--tb-cartao)); color:var(--tb-texto); border-color:color-mix(in srgb, var(--tb-acento) 38%, var(--tb-cartao)) }
+/* menu do topo */
+html:root[data-tema-banco] { --menu:var(--tb-cartao) }
+html:root[data-tema-banco] .menu-item { --menu-item:color-mix(in srgb, var(--tb-acento) 12%, var(--tb-cartao)); color:var(--tb-texto) !important }
+/* Novo comando (por voz ou manual) */
+html:root[data-tema-banco] .cv { color:var(--tb-texto); background:radial-gradient(120% 60% at 0 0, color-mix(in srgb, var(--tb-acento) 26%, transparent) 0, transparent 60%), var(--tb-fundo) }
+html:root[data-tema-banco] .cv :is(.cv-topo b, .cv-volta) { color:var(--tb-texto) }
+html:root[data-tema-banco] .cv :is(.cv-sub, .cv-dica.esq, .cv-campo > span, .cv-disse small, .pb-chip small, .pb-op small) { color:var(--suave) }
+html:root[data-tema-banco] .cv .cv-cartao { color:var(--tb-texto); border-color:color-mix(in srgb, var(--tb-texto) 12%, transparent) }
+html:root[data-tema-banco] .cv .cv-cartao.voz { background:linear-gradient(135deg, var(--tb-acento), color-mix(in srgb, var(--tb-acento) 72%, #000)); color:var(--tb-acento-t, #fff); box-shadow:0 10px 30px color-mix(in srgb, var(--tb-acento) 30%, transparent) }
+html:root[data-tema-banco] .cv .cv-cartao.voz small { color:var(--tb-acento-t, #fff) }
+html:root[data-tema-banco] .cv .cv-cartao.man { background:var(--tb-cartao) }
+html:root[data-tema-banco] .cv .cv-cartao.man small { color:var(--suave) }
+html:root[data-tema-banco] .cv .cv-cartao.man .cv-ic { background:var(--chip); color:var(--tb-acento) }
+html:root[data-tema-banco] .cv :is(.cv-texto, .cv-campo input, .cv-campo textarea, .cv-campo select) { color:var(--tb-texto); background:var(--campo); border-color:color-mix(in srgb, var(--tb-acento) 40%, var(--tb-cartao)) }
+html:root[data-tema-banco] .cv .cv-texto::placeholder { color:var(--suave) }
+html:root[data-tema-banco] .cv .cv-onda i { background:color-mix(in srgb, var(--tb-acento) 40%, var(--tb-cartao)) }
+html:root[data-tema-banco] .cv .cv-onda.on i { background:var(--tb-acento) }
+html:root[data-tema-banco] .cv .cv-mini { background:var(--chip); color:var(--tb-acento) }
+html:root[data-tema-banco] .cv :is(.cv-acao, .cv-btn.cinza, .cv-seg button) { background:var(--chip); border-color:var(--linha); color:var(--tb-texto) }
+html:root[data-tema-banco] .cv :is(.cv-acao.pronto, .cv-btn:not(.cinza), .cv-seg button.on) { background:linear-gradient(135deg, var(--tb-acento), color-mix(in srgb, var(--tb-acento) 72%, #000)); color:var(--tb-acento-t, #fff); border:0 }
+html:root[data-tema-banco] .cv .cv-disse { color:var(--tb-texto) }
+html:root[data-tema-banco] .cv .cv-duvida { color:var(--tb-texto) }
+html:root[data-tema-banco] .cv .cv-ok { color:color-mix(in srgb, #1fae6b 70%, var(--tb-texto)) }
+html:root[data-tema-banco] .cv :is(.cv-dica:not(.esq), .cv-ok button) { color:color-mix(in srgb, #e5484d 75%, var(--tb-texto)) }
+html:root[data-tema-banco] .cv .cv-conta { background:color-mix(in srgb, var(--tb-texto) 10%, transparent) }
+html:root[data-tema-banco] .cv :is(.pb-chip, .pb-op) { background:color-mix(in srgb, var(--tb-acento) 14%, var(--tb-cartao)); border-color:color-mix(in srgb, var(--tb-acento) 40%, var(--tb-cartao)); color:var(--tb-texto) }
+html:root[data-tema-banco] .cv :is(.pessoas-busca input, .busca) { color:var(--tb-texto) }
+html:root[data-tema-banco] .cv .pb-chip .avatar { background:var(--tb-acento); color:var(--tb-acento-t, #fff) }

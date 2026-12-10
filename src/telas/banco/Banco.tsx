@@ -100,6 +100,15 @@ function corDaLogo(url: string): Promise<string | null> {
     img.onerror = () => ok(null); img.src = url
   })
 }
+/** Letra branca ou quase preta, a de maior contraste sobre a cor dada (#rrggbb), medida no meio do degradê (a cor um pouco mais escura). */
+function letraSobre(cor: string) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(cor ?? '')
+  if (!m) return '#fff'
+  const c = [0, 2, 4].map((i) => (parseInt(m[1].slice(i, i + 2), 16) / 255) * 0.86).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4))
+  const l = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+  const branco = 1.05 / (l + 0.05), escuro = (l + 0.05) / (0.0078 + 0.05)
+  return branco >= escuro ? '#fff' : '#0b0f14'
+}
 /** Cores do app (dono 07/12): vale para todos, no computador e no celular, em todas as telas. */
 export function useTemaBanco() {
   const cfg = useMeuPainel()
@@ -115,6 +124,8 @@ export function useTemaBanco() {
     if (!t || !cfg.tema) { el.removeAttribute('data-tema-banco'); el.style.removeProperty('--tb-fundo'); return }
     el.setAttribute('data-tema-banco', t.claro ? 'claro' : 'escuro')
     el.style.setProperty('--tb-fundo', t.fundo); el.style.setProperty('--tb-cartao', t.cartao); el.style.setProperty('--tb-acento', t.acento); el.style.setProperty('--tb-ouro', t.ouro); el.style.setProperty('--tb-texto', t.texto)
+    // cor da letra sobre a cor de destaque: branca ou quase preta, a que se lê melhor (só cor)
+    el.style.setProperty('--tb-acento-t', letraSobre(t.acento))
     return () => { el.removeAttribute('data-tema-banco') }
   }, [cfg.tema, cor])
   void INST
