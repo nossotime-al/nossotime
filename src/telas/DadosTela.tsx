@@ -1,4 +1,5 @@
 import { Ajuda } from './Ajuda'
+import { numBR } from '../lib/numero'
 import { BotoesAnalise } from './AnaliseIA'
 import { useEffect, useRef, useState } from 'react'
 import { onValue, ref } from 'firebase/database'
@@ -53,9 +54,9 @@ const vePara = (f: Fonte, area: string | null) => !('areas' in f) || area == nul
 /** Páginas de dados do painel (dono 08/12: uma página para cada dado, 4, 5, 6...): só as fontes que a pessoa vê, sem as "em breve". */
 export const fontesDados = (area: string | null) => FONTES.filter((f) => !('breve' in f) && vePara(f, area)).map((f) => ({ id: f.id as string, nome: f.nome as string, icone: f.icone as string }))
 
-const num1 = (v: number) => v.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
-const pct = (v: number) => v.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
-const reais = (v: number) => (v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', notation: v >= 1e5 ? 'compact' : 'standard', maximumFractionDigits: v >= 1e5 ? 1 : 0 })
+const num1 = (v: number) => numBR(v, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+const pct = (v: number) => numBR(v, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+const reais = (v: number) => numBR(v || 0, { style: 'currency', currency: 'BRL', notation: v >= 1e5 ? 'compact' : 'standard', maximumFractionDigits: v >= 1e5 ? 1 : 0 })
 const dia = (t?: number) => (t ? new Date(t).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' }) : '')
 const sem = (t: string) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 /** Área (função de governo do Portal da Transparência) da secretaria, pelo nome: "SEMED Maceió" → educacao. */
@@ -119,7 +120,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   useEffect(() => { const f = () => { if (!document.fullscreenElement) setCheia(false) }; document.addEventListener('fullscreenchange', f); return () => document.removeEventListener('fullscreenchange', f) }, [])
   const minhas = area ? (em?.areas?.[area] ?? null) : null
   const statusDe = (id: string) => {
-    if (id === 'ibge') return pf?.local?.populacao ? `${pf.local.populacao.toLocaleString('pt-BR')} habitantes` : alfa ? `1 dado · ${dia(alfa.coletado_em)}` : 'aguardando coleta'
+    if (id === 'ibge') return pf?.local?.populacao ? `${numBR(pf.local.populacao)} habitantes` : alfa ? `1 dado · ${dia(alfa.coletado_em)}` : 'aguardando coleta'
     if (id === 'siconfi') { if (!sc) return 'aguardando coleta'; const a = area ? sc.areas?.[area] : null; return area ? (a?.empenhado != null ? reais(a.empenhado) + ' gastos' : sc.periodo_rotulo ?? '') : sc.periodo_rotulo ?? '' }
     if (id === 'educacao') return ed ? (ed.cidade?.ideb?.iniciais != null ? `IDEB ${num1(ed.cidade.ideb.iniciais)} · ${ed.cidade.escolas ?? 0} escolas` : `${ed.cidade?.escolas ?? 0} escolas`) : 'aguardando coleta'
     if (id === 'datasus' && sv?.desnutricao_infantil_subiu) return 'Desnutrição infantil subiu'
@@ -127,8 +128,8 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (id === 'datasus' && sa?.fora_da_media?.length) return sa.fora_da_media[0]
     if (id === 'datasus' && sh?.causas_acima?.length) return `Internações por ${sh.causas_acima[0].toLowerCase()} acima da média`
     if (id === 'datasus' && sn?.acima?.length) return `${sn.acima.join(', ')} acima da média`
-    if (id === 'datasus') return cn ? `${cn.valor} unidades${lt ? ` · ${lt.valor.toLocaleString('pt-BR')} leitos` : ''}` : 'aguardando coleta'
-    if (id === 'assistencia') return cu?.ultimo ? (cu.ultimo.familias ? `${cu.ultimo.familias.toLocaleString('pt-BR')} famílias no CadÚnico` : `${cu.ultimo.bolsa_familias.toLocaleString('pt-BR')} no Bolsa Família`) : 'aguardando coleta'
+    if (id === 'datasus') return cn ? `${cn.valor} unidades${lt ? ` · ${numBR(lt.valor)} leitos` : ''}` : 'aguardando coleta'
+    if (id === 'assistencia') return cu?.ultimo ? (cu.ultimo.familias ? `${numBR(cu.ultimo.familias)} famílias no CadÚnico` : `${numBR(cu.ultimo.bolsa_familias)} no Bolsa Família`) : 'aguardando coleta'
     if (id === 'repasses') {
       if (!rp) return 'aguardando coleta'
       const a = rp.por_ano?.[String(rp.anos?.[0])]
@@ -162,7 +163,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (k === 'sia') return sa === undefined ? aguarda : sa?.fora_da_media?.length ? sa.fora_da_media[0] : 'dentro da média'
     if (k === 'sisvan') return sv === undefined ? aguarda : sv?.desnutricao_infantil_subiu ? 'Desnutrição infantil subiu' : 'sem alerta'
     if (k === 'cnes') return cn ? `${cn.valor} unidades` : aguarda
-    if (k === 'leitos') return lt ? `${lt.valor.toLocaleString('pt-BR')} leitos` : aguarda
+    if (k === 'leitos') return lt ? `${numBR(lt.valor)} leitos` : aguarda
     const dados = { sim: so, sinasc: nv, siscan: sc2 }[k]
     return dados === undefined ? aguarda : 'dados coletados'
   }
@@ -233,8 +234,8 @@ type Perfil = { local?: Lugar3; estado?: Lugar3; brasil?: Lugar3; ano_pib?: numb
 /** B1-11: população, PIB, renda e escolaridade, comparados (cidade × estado × Brasil, ou estado × Brasil no governo). */
 function PainelPerfil({ pf, lugar }: { pf: Perfil | null | undefined; lugar: Lugar | null | undefined }) {
   if (pf === undefined) return null
-  const n = (v?: number | null) => (v == null ? '-' : v.toLocaleString('pt-BR'))
-  const rs = (v?: number | null) => (v == null ? '-' : v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }))
+  const n = (v?: number | null) => numBR(v)
+  const rs = (v?: number | null) => numBR(v, { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
   const nomeLocal = lugar?.nome || 'Aqui'
   const nomeEstado = UFS[lugar?.uf ?? ''] || 'Estado'
   const quem = (pf ? [['local', nomeLocal], ...(pf.estado ? [['estado', nomeEstado]] : []), ['brasil', 'Brasil']] : []) as ['local' | 'estado' | 'brasil', string][]
@@ -469,7 +470,7 @@ function PainelEducacao({ ed }: { ed: EducacaoInep | null | undefined }) {
       {c && <>
         <div className="dp-kpis">
           {(['iniciais', 'finais', 'medio'] as const).filter((k) => c.ideb?.[k] != null).map((k) => <div key={k}><b>{num1(c.ideb![k]!)}</b><small>IDEB {k === 'iniciais' ? 'anos iniciais' : k === 'finais' ? 'anos finais' : 'ensino médio'}</small></div>)}
-          {c.matriculas != null && <div><b>{c.matriculas.toLocaleString('pt-BR')}</b><small>matrículas</small></div>}
+          {c.matriculas != null && <div><b>{numBR(c.matriculas)}</b><small>matrículas</small></div>}
           {c.escolas != null && <div><b>{c.escolas}</b><small>escolas</small></div>}
         </div>
         {c.rendimento && <><p className="dp-sec">ENSINO FUNDAMENTAL{ed?.anos?.rendimento ? ` · ${ed.anos.rendimento}` : ''}</p>
@@ -528,15 +529,15 @@ function Doencas({ sn, estado }: { sn: SinanDados | null; estado?: boolean }) {
           <div key={id} className={'dp-doenca' + (d.acima ? ' acima' : '')}>
             <div className="dp-doenca-t"><b>{d.nome}</b>{d.acima ? <em>acima da média</em> : <span>dentro da média</span>}</div>
             <div className="dp-doenca-n">
-              <div><b>{u.valor.toLocaleString('pt-BR')}</b><small>casos na semana {u.semana}{u.estimado > u.casos ? ' (estimado)' : ''}</small></div>
-              <div><b>{d.media_ano_anterior != null ? d.media_ano_anterior.toLocaleString('pt-BR') : '-'}</b><small>média por semana em {u.ano - 1}</small></div>
-              <div><b>{(d.total_ano ?? 0).toLocaleString('pt-BR')}</b><small>casos em {u.ano}</small></div>
+              <div><b>{numBR(u.valor)}</b><small>casos na semana {u.semana}{u.estimado > u.casos ? ' (estimado)' : ''}</small></div>
+              <div><b>{numBR(d.media_ano_anterior)}</b><small>média por semana em {u.ano - 1}</small></div>
+              <div><b>{numBR(d.total_ano ?? 0)}</b><small>casos em {u.ano}</small></div>
             </div>
             <div className="dp-semanas" aria-label={`Casos por semana de ${d.nome}`}>
               {sem.map((x) => <i key={x.se} title={`Semana ${Number(x.se.slice(4))}/${x.se.slice(0, 4)}: ${Math.max(x.casos, x.est)} casos`} className={x.se.startsWith(String(u.ano)) ? 'deste' : ''} style={{ height: `${Math.max(3, (Math.max(x.casos, x.est) / max) * 100)}%` }} />)}
               {d.media_ano_anterior != null && <b className="dp-media" style={{ bottom: `${Math.min(100, (d.media_ano_anterior / max) * 100)}%` }} />}
             </div>
-            {d.cidades_acima && d.cidades_acima.length > 0 && <small className="dp-doenca-r"><b>{d.quantas_acima} {d.quantas_acima === 1 ? 'cidade acima' : 'cidades acima'} da própria média:</b> {d.cidades_acima.slice(0, 8).map((c) => `${c.nome} (${c.valor.toLocaleString('pt-BR')})`).join(', ')}{(d.quantas_acima ?? 0) > 8 ? ` e mais ${(d.quantas_acima ?? 0) - 8}` : ''}</small>}
+            {d.cidades_acima && d.cidades_acima.length > 0 && <small className="dp-doenca-r"><b>{d.quantas_acima} {d.quantas_acima === 1 ? 'cidade acima' : 'cidades acima'} da própria média:</b> {d.cidades_acima.slice(0, 8).map((c) => `${c.nome} (${numBR(c.valor)})`).join(', ')}{(d.quantas_acima ?? 0) > 8 ? ` e mais ${(d.quantas_acima ?? 0) - 8}` : ''}</small>}
             <small className="dp-doenca-r">Últimas 52 semanas · linha = média de {u.ano - 1} · nível {NIVEL[u.nivel] || u.nivel} no InfoDengue{d.desatualizado ? ' · não atualizou hoje, mostrando o último número' : ''}</small>
           </div>
         )
@@ -563,7 +564,7 @@ function Vacinacao({ pn: pnBruto, estado }: { pn: PniDados | null; estado?: bool
   const cob = Object.values(pn?.cobertura ?? {}).filter((c) => c.cobertura != null).sort((a, b) => (a.cobertura! - a.meta) - (b.cobertura! - b.meta))
   const semNumero = Object.values(pn?.cobertura ?? {}).filter((c) => c.cobertura == null)
   const abaixo = cob.filter((c) => c.abaixo).length
-  const n = (v: number) => v.toLocaleString('pt-BR')
+  const n = (v: number) => numBR(v)
   return (
     <section className="bloco dp-card dp-pagina">
       <p className="dp-sec">SAÚDE · PNI · VACINAÇÃO{pn && mesAte ? ` · ATÉ ${mesAte.toUpperCase()} DE ${pn.ano}` : pn?.ano ? ` · ${pn.ano}` : ''}</p>
@@ -604,7 +605,7 @@ function PainelDatasus({ cn, lt, sn, pn, sh, sa, so, nv, sc2, sv, estado, only }
   const b = busca.toLowerCase()
   const unidades = Object.values(cn?.unidades ?? {}).filter((u) => (!tipo || u.tipo_codigo === tipo) && (!b || `${u.nome} ${u.bairro ?? ''} ${u.cnes}`.toLowerCase().includes(b)))
     .sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR'))
-  const n = (v: number) => v.toLocaleString('pt-BR')
+  const n = (v: number) => numBR(v)
   return (
     <>
       {m('sinan') && <Doencas sn={sn} estado={estado} />}
@@ -686,7 +687,7 @@ type CadUnico = { ultimo?: MesCad; anterior?: MesCad | null; variacao_extrema?: 
 function PainelAssistencia({ cu, estado }: { cu: CadUnico | null | undefined; estado?: boolean }) {
   const [ver, setVer] = useState<'extrema_pobreza' | 'familias' | 'bolsa_familias'>('extrema_pobreza')
   if (cu === undefined) return null
-  const n = (v: number) => (v || 0).toLocaleString('pt-BR')
+  const n = (v: number) => numBR(v || 0)
   const u = cu?.ultimo
   const serie = (cu?.serie ?? []).filter((m) => (m[ver] || 0) > 0)
   const max = Math.max(1, ...serie.map((m) => m[ver]))
@@ -740,7 +741,7 @@ type MesSih = { mes: string; internacoes: number | null; valor_total: number | n
 type CausaSih = { nome: string; ultimo: number; media: number | null; acima?: boolean }
 type SihDados = { ultimo?: MesSih; mesmo_mes_ano_passado?: MesSih | null; media_taxa_mortalidade?: number | null; mortalidade_acima?: boolean; serie?: MesSih[]; causas?: CausaSih[]; causas_acima?: string[]; aviso?: string; coletado_em?: number; fonte?: string }
 function Internacoes({ sh, estado }: { sh: SihDados | null; estado?: boolean }) {
-  const n = (v?: number | null) => (v ?? 0).toLocaleString('pt-BR')
+  const n = (v?: number | null) => numBR(v ?? 0, undefined, '0')
   const u = sh?.ultimo
   const ap = sh?.mesmo_mes_ano_passado
   const dif = u?.internacoes && ap?.internacoes ? ((u.internacoes - ap.internacoes) / ap.internacoes) * 100 : null
@@ -794,7 +795,7 @@ type GrupoSia = { codigo: string; id: string | null; nome: string; ultimo: numbe
 type SiaDados = { mes?: string; mes_rotulo?: string; ano_passado_rotulo?: string; principais?: GrupoSia[]; grupos?: GrupoSia[]; total_valor?: number | null; fora_da_media?: string[]; aviso?: string; coletado_em?: number; fonte?: string }
 function Ambulatorial({ sa, estado }: { sa: SiaDados | null; estado?: boolean }) {
   const [ver, setVer] = useState(false)
-  const n = (v?: number | null) => (v ?? 0).toLocaleString('pt-BR')
+  const n = (v?: number | null) => numBR(v ?? 0, undefined, '0')
   const comp = (g: GrupoSia) => (g.ano_passado ? ((g.ultimo - g.ano_passado) / g.ano_passado) * 100 : null)
   return (
     <section className="bloco dp-card dp-pagina">
@@ -836,7 +837,7 @@ function Ambulatorial({ sa, estado }: { sa: SiaDados | null; estado?: boolean })
 type CausaSim = { nome: string; ultimo: number; ano_anterior: number | null; media: number | null; acima?: boolean }
 type SimDados = { ano?: number; total?: number; total_ano_anterior?: number | null; causas?: CausaSim[]; causas_acima?: string[]; meses?: { mes: string; n: number }[]; totais?: { ano: number; n: number }[]; aviso?: string; coletado_em?: number; fonte?: string }
 function Mortalidade({ so, estado }: { so: SimDados | null; estado?: boolean }) {
-  const n = (v?: number | null) => (v ?? 0).toLocaleString('pt-BR')
+  const n = (v?: number | null) => numBR(v ?? 0, undefined, '0')
   const d = so?.total && so.total_ano_anterior ? ((so.total - so.total_ano_anterior) / so.total_ano_anterior) * 100 : null
   const causas = (so?.causas ?? []).slice(0, 6)
   const max = Math.max(1, ...causas.map((c) => c.ultimo))
@@ -885,7 +886,7 @@ type AnoSinasc = { ano: number; nascidos: number; baixo_peso_pct: number | null;
 type IndSinasc = { id: string; nome: string; valor: number | null; media: number | null; pior_quando: 'sobe' | 'cai'; fora: boolean }
 type SinascDados = { ano?: number; ultimo?: AnoSinasc; ano_anterior?: AnoSinasc | null; indicadores?: IndSinasc[]; fora_da_media?: string[]; serie?: AnoSinasc[]; aviso?: string; coletado_em?: number; fonte?: string }
 function Nascimentos({ nv, estado }: { nv: SinascDados | null; estado?: boolean }) {
-  const n = (v?: number | null) => (v ?? 0).toLocaleString('pt-BR')
+  const n = (v?: number | null) => numBR(v ?? 0, undefined, '0')
   const u = nv?.ultimo
   const a = nv?.ano_anterior
   const d = u && a?.nascidos ? ((u.nascidos - a.nascidos) / a.nascidos) * 100 : null
@@ -934,7 +935,7 @@ const SISCAN_LINKS = [
   { id: 'citologia', nome: 'Citologias do colo do útero', link: 'http://tabnet.datasus.gov.br/cgi/dhdat.exe?siscan/cito_colo_pacbr.def' },
 ]
 function Rastreamento({ sc, estado }: { sc: SiscanDados | null; estado?: boolean }) {
-  const n = (v?: number | null) => (v ?? 0).toLocaleString('pt-BR')
+  const n = (v?: number | null) => numBR(v ?? 0, undefined, '0')
   const exames = SISCAN_LINKS.map((l) => sc?.exames?.[l.id] ?? { ...l, sem_serie: true })
   return (
     <section className="bloco dp-card dp-pagina">
@@ -979,7 +980,7 @@ const SITUACOES_SV = [
   { id: 'obesidade', nome: 'Obesidade' },
 ] as const
 function Nutricional({ sv, estado }: { sv: SisvanDados | null; estado?: boolean }) {
-  const n = (v?: number | null) => (v ?? 0).toLocaleString('pt-BR')
+  const n = (v?: number | null) => numBR(v ?? 0, undefined, '0')
   const u = sv?.ultimo
   const cri = u?.faixas.find((f) => f.id === 'criancas')
   const cri0 = sv?.anterior?.faixas.find((f) => f.id === 'criancas')

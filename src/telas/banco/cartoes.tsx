@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { numBR } from '../../lib/numero'
 import { onValue, ref } from 'firebase/database'
 import { db, INST } from '../../lib/firebase'
 import { atrasado, cargoChefe, chefeMaior, ehEstado, fechado, tituloChefe, type Item } from '../../lib/modelo'
@@ -21,8 +22,8 @@ const fimEm = (i: Item) => i.fechamento?.em ?? (i.status === 'resolvido' ? i.atu
 const noPrazo = (i: Item) => i.status === 'resolvido' && fimEm(i) <= i.prazo
 const quem = (i: Item) => Object.values(i.responsaveis ?? {})[0] ?? i.responsavel_nome ?? ''
 const respIds = (i: Item) => [...new Set([...Object.keys(i.responsaveis ?? {}), ...(i.responsavel ? [i.responsavel] : []), ...Object.entries(i.participantes ?? {}).filter(([, p]) => p.papel === 'destino').map(([u]) => u)])]
-const n0 = (v: number) => v.toLocaleString('pt-BR')
-const reais = (v: number) => (v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', notation: v >= 1e5 ? 'compact' : 'standard', maximumFractionDigits: v >= 1e5 ? 1 : 0 })
+const n0 = (v: number) => numBR(v)
+const reais = (v: number) => numBR(v || 0, { style: 'currency', currency: 'BRL', notation: v >= 1e5 ? 'compact' : 'standard', maximumFractionDigits: v >= 1e5 ? 1 : 0 })
 const dia = (t: number) => new Date(t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Maceio' })
 const hora = (t: number) => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Maceio' })
 const curto = (t: string, n = 34) => (t.length > n ? t.slice(0, n - 1) + '…' : t)
@@ -58,7 +59,7 @@ export function Anel({ p, t, cor = 'azul' }: { p: number; t?: string; cor?: stri
   return <div className={'bk-anel ' + cor} style={{ ['--p' as string]: Math.max(0, Math.min(100, p)) }}><b>{Math.round(p)}%</b>{t && <small>{t}</small>}</div>
 }
 export function Barra({ p, alvo, t }: { p: number; alvo?: number; t: string }) {
-  return <div className="bk-meta"><div><i style={{ width: `${Math.min(100, Math.max(0, p))}%` }} />{alvo != null && <u style={{ left: `${Math.min(100, alvo)}%` }} />}</div><p><b>{p.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%</b> {t}</p></div>
+  return <div className="bk-meta"><div><i style={{ width: `${Math.min(100, Math.max(0, p))}%` }} />{alvo != null && <u style={{ left: `${Math.min(100, alvo)}%` }} />}</div><p><b>{numBR(p, { maximumFractionDigits: 1 })}%</b> {t}</p></div>
 }
 const Frase = ({ children }: { children: ReactNode }) => <p className="bk-frase">{children}</p>
 const Aguarda = ({ t = 'Os dados aparecem aqui depois da primeira coleta automática.' }: { t?: string }) => <p className="bk-vazio">{t}</p>
@@ -113,7 +114,7 @@ function Sobrecarga(): Saida {
   for (const i of its) if (!fechado(i)) for (const u of respIds(i)) c.set(u, (c.get(u) ?? 0) + 1)
   const med = c.size ? [...c.values()].reduce((a, b) => a + b, 0) / c.size : 0
   const l = [...c].filter(([, n]) => n > med && n > 1).sort((a, b) => b[1] - a[1]).map(([u, n]) => { const m = todosMembros.find((x) => x.id === u); return { t: m?.nome ?? 'Pessoa', s: m?.setor_nome ?? (m as { org_nome?: string } | undefined)?.org_nome, d: `${n} abertos`, c: n > med * 1.8 ? 'verm' : 'ouro' } })
-  return { corpo: <><Lista vazio="Ninguém acima da média agora." l={l} /><p className="bk-dica">Média da equipe: {med.toFixed(1).replace('.', ',')} abertos por pessoa</p></>, alerta: l.length > 0 }
+  return { corpo: <><Lista vazio="Ninguém acima da média agora." l={l} /><p className="bk-dica">Média da equipe: {numBR(med, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} abertos por pessoa</p></>, alerta: l.length > 0 }
 }
 function Sumiu(): Saida {
   const { its, todosMembros, online, eu } = useComandos()
@@ -258,7 +259,7 @@ function Conserto(): Saida {
   const g = new Map<string, number[]>()
   for (const c of cs) if (c.status === 'resolvido' && c.resolvido_em && c.aberto_em) { const k = c.categoria_problema ?? 'Outros'; g.set(k, [...(g.get(k) ?? []), (c.resolvido_em - c.aberto_em) / DIA]) }
   const l = [...g].map(([k, v]) => ({ k, m: v.reduce((a, b) => a + b, 0) / v.length, n: v.length })).sort((a, b) => b.m - a.m)
-  return { corpo: <Lista vazio="Ainda não há chamados resolvidos." l={l.map((x) => ({ t: x.k, s: `${x.n} resolvidos`, d: `${x.m.toFixed(1).replace('.', ',')} dias`, c: x.m > 10 ? 'verm' : x.m > 5 ? 'ouro' : 'verde' }))} /> }
+  return { corpo: <Lista vazio="Ainda não há chamados resolvidos." l={l.map((x) => ({ t: x.k, s: `${x.n} resolvidos`, d: `${numBR(x.m, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} dias`, c: x.m > 10 ? 'verm' : x.m > 5 ? 'ouro' : 'verde' }))} /> }
 }
 function EmCampo(): Saida {
   const { vs, nome } = useVistorias()
@@ -282,7 +283,7 @@ function Fora(): Saida {
   const { feitas, nome, pronto } = useVistorias()
   if (!pronto) return { corpo: <Aguarda t="Carregando…" /> }
   const l = feitas.filter((v) => v.chegada?.fora)
-  return { corpo: <Lista vazio="Todas as vistorias com foto dentro da unidade." l={l.map((v) => ({ t: nome(v), s: `${v.inspector ?? ''} · ${v.inspected_on.split('-').reverse().join('/')}`, d: v.chegada?.distancia_m != null ? (v.chegada.distancia_m >= 1000 ? `${(v.chegada.distancia_m / 1000).toFixed(1).replace('.', ',')} km` : `${Math.round(v.chegada.distancia_m)} m`) : 'fora', c: 'verm' }))} />, alerta: l.length > 0 }
+  return { corpo: <Lista vazio="Todas as vistorias com foto dentro da unidade." l={l.map((v) => ({ t: nome(v), s: `${v.inspector ?? ''} · ${(v.inspected_on ?? '').split('-').reverse().join('/')}`, d: v.chegada?.distancia_m != null ? (v.chegada.distancia_m >= 1000 ? `${(v.chegada.distancia_m / 1000).toFixed(1).replace('.', ',')} km` : `${Math.round(v.chegada.distancia_m)} m`) : 'fora', c: 'verm' }))} />, alerta: l.length > 0 }
 }
 
 /* ---------------- Dados públicos ---------------- */
@@ -332,7 +333,7 @@ function Vacina(): Saida {
 function Escola(): Saida {
   const al = useIndicador<{ valor: number }>('alfabetizacao'), ed = useIndicador<{ cidade?: { rendimento?: { abandono?: number | null } | null; matriculas?: number | null; ideb?: { iniciais?: number } } }>('educacao_inep')
   if (!al && !ed) return { corpo: <Aguarda /> }
-  return { corpo: <Nums l={[...(al ? [{ v: `${al.valor.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`, r: 'alfabetização', c: 'azul' }] : []), ...(ed?.cidade?.rendimento?.abandono != null ? [{ v: `${ed.cidade.rendimento.abandono.toLocaleString('pt-BR')}%`, r: 'abandono', c: 'laranja' }] : []), ...(ed?.cidade?.matriculas ? [{ v: n0(ed.cidade.matriculas), r: 'matrículas', c: 'verde' }] : []), ...(ed?.cidade?.ideb?.iniciais ? [{ v: ed.cidade.ideb.iniciais.toLocaleString('pt-BR'), r: 'IDEB anos iniciais', c: 'ouro' }] : [])].slice(0, 3)} /> }
+  return { corpo: <Nums l={[...(al ? [{ v: `${numBR(al.valor, { maximumFractionDigits: 1 })}%`, r: 'alfabetização', c: 'azul' }] : []), ...(ed?.cidade?.rendimento?.abandono != null ? [{ v: `${numBR(ed.cidade.rendimento.abandono)}%`, r: 'abandono', c: 'laranja' }] : []), ...(ed?.cidade?.matriculas ? [{ v: n0(ed.cidade.matriculas), r: 'matrículas', c: 'verde' }] : []), ...(ed?.cidade?.ideb?.iniciais ? [{ v: numBR(ed.cidade.ideb.iniciais), r: 'IDEB anos iniciais', c: 'ouro' }] : [])].slice(0, 3)} /> }
 }
 function Doencas(): Saida {
   const sn = useIndicador<Sinan>('sinan')

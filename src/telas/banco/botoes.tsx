@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { numBR } from '../../lib/numero'
 import { auth, INST, ORG } from '../../lib/firebase'
 import { avisar, cobrar, criarReuniao } from '../../lib/dados'
 import { atrasado, fechado, type Item } from '../../lib/modelo'
@@ -53,9 +54,9 @@ function useAlertas() {
   const { area } = useBanco()
   const pn = useIndicador<{ valor: number }>('pni'), sc = useIndicador<{ minimos?: { saude?: { aplicado: number } | null; educacao?: { aplicado: number } | null } }>('siconfi'), sn = useIndicador<Sinan>('sinan')
   const l: { t: string; d: string }[] = []
-  if (pn && pn.valor < 95 && (!area || area === 'saude')) l.push({ t: `Vacinação em ${pn.valor.toLocaleString('pt-BR')}% (meta 95%)`, d: 'A cobertura de vacinação está abaixo da meta de 95%.' })
-  if (sc?.minimos?.saude && sc.minimos.saude.aplicado < 15 && (!area || area === 'saude')) l.push({ t: `Saúde: ${sc.minimos.saude.aplicado.toLocaleString('pt-BR')}% aplicado (mínimo 15%)`, d: 'O gasto com saúde está abaixo do mínimo da lei.' })
-  if (sc?.minimos?.educacao && sc.minimos.educacao.aplicado < 25 && (!area || area === 'educacao')) l.push({ t: `Educação: ${sc.minimos.educacao.aplicado.toLocaleString('pt-BR')}% aplicado (mínimo 25%)`, d: 'O gasto com educação está abaixo do mínimo da lei.' })
+  if (pn && pn.valor < 95 && (!area || area === 'saude')) l.push({ t: `Vacinação em ${numBR(pn.valor)}% (meta 95%)`, d: 'A cobertura de vacinação está abaixo da meta de 95%.' })
+  if (sc?.minimos?.saude && sc.minimos.saude.aplicado < 15 && (!area || area === 'saude')) l.push({ t: `Saúde: ${numBR(sc.minimos.saude.aplicado)}% aplicado (mínimo 15%)`, d: 'O gasto com saúde está abaixo do mínimo da lei.' })
+  if (sc?.minimos?.educacao && sc.minimos.educacao.aplicado < 25 && (!area || area === 'educacao')) l.push({ t: `Educação: ${numBR(sc.minimos.educacao.aplicado)}% aplicado (mínimo 25%)`, d: 'O gasto com educação está abaixo do mínimo da lei.' })
   if (!area || area === 'saude') for (const k of sn?.acima ?? []) l.push({ t: `${sn?.doencas?.[k]?.nome ?? k} acima da média`, d: 'Casos acima da média (SINAN).' })
   return l
 }
@@ -73,11 +74,11 @@ function Monitorar() {
   const pn = useIndicador<{ valor: number }>('pni'), sc = useIndicador<{ minimos?: { saude?: { aplicado: number } | null; educacao?: { aplicado: number } | null } }>('siconfi'), sn = useIndicador<Sinan>('sinan'), cu = useIndicador<{ ultimo?: { extrema_pobreza: number } }>('cadunico')
   const { area } = useBanco()
   const ops = ([
-    { k: 'pni', nome: 'Cobertura de vacinação', v: pn?.valor, fmt: (v) => `${v.toLocaleString('pt-BR')}%`, areas: 'saude' },
-    { k: 'saude15', nome: 'Gasto com saúde', v: sc?.minimos?.saude?.aplicado, fmt: (v) => `${v.toLocaleString('pt-BR')}%`, areas: 'saude' },
-    { k: 'educ25', nome: 'Gasto com educação', v: sc?.minimos?.educacao?.aplicado, fmt: (v) => `${v.toLocaleString('pt-BR')}%`, areas: 'educacao' },
+    { k: 'pni', nome: 'Cobertura de vacinação', v: pn?.valor, fmt: (v) => `${numBR(v)}%`, areas: 'saude' },
+    { k: 'saude15', nome: 'Gasto com saúde', v: sc?.minimos?.saude?.aplicado, fmt: (v) => `${numBR(v)}%`, areas: 'saude' },
+    { k: 'educ25', nome: 'Gasto com educação', v: sc?.minimos?.educacao?.aplicado, fmt: (v) => `${numBR(v)}%`, areas: 'educacao' },
     { k: 'doencas', nome: 'Doenças acima da média', v: sn ? (sn.acima ?? []).length : undefined, fmt: (v) => String(v), areas: 'saude' },
-    { k: 'extrema', nome: 'Pessoas em extrema pobreza', v: cu?.ultimo?.extrema_pobreza, fmt: (v) => v.toLocaleString('pt-BR'), areas: 'assistencia-social' },
+    { k: 'extrema', nome: 'Pessoas em extrema pobreza', v: cu?.ultimo?.extrema_pobreza, fmt: (v) => numBR(v), areas: 'assistencia-social' },
   ] as { k: string; nome: string; v: number | undefined; fmt: (v: number) => string; areas?: string }[]).filter((o) => o.v != null && (!area || o.areas === area))
   const mon = cfg.monitorados ?? {}
   const { eu } = useBanco()

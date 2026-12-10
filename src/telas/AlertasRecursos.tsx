@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { numBR } from '../lib/numero'
 import { onValue, ref, set } from 'firebase/database'
 import { auth, db, INST } from '../lib/firebase'
 import { Icone } from '../icones'
@@ -21,9 +22,9 @@ export type Alerta = {
   cientes?: Record<string, { nome?: string; em: number }>
 }
 
-const reais = (v: number) => v >= 1e6 ? `R$ ${(v / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mi`
-  : v >= 1e3 ? `R$ ${Math.round(v / 1e3).toLocaleString('pt-BR')} mil` : v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
-const cheio = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+const reais = (v: number) => v >= 1e6 ? `R$ ${numBR(v / 1e6, { maximumFractionDigits: 1 })} mi`
+  : v >= 1e3 ? `R$ ${Math.round(v / 1e3).toLocaleString('pt-BR')} mil` : numBR(v, { style: 'currency', currency: 'BRL' })
+const cheio = (v: number) => numBR(v, { style: 'currency', currency: 'BRL' })
 const texto = (a: Alerta) => a.texto ? `*Alerta de saúde: ${a.titulo}*\n${a.texto}\n${a.origem || ''}\nData: ${a.data}\n\n_Nosso Time_`
   : `*Recurso recebido: ${cheio(a.valor)}*\n${a.titulo}\nOrigem: ${a.origem || '-'}\nÁrea: ${a.area_nome || '-'}\nData: ${a.data}\n\n_Nosso Time_`
 
