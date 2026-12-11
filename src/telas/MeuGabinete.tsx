@@ -21,7 +21,7 @@ const hora = (n: number) => {
   const h = d.toLocaleTimeString('pt-BR', { timeZone: 'America/Maceio', hour: '2-digit', minute: '2-digit' }).replace(':', 'h')
   return d.toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' }) === hoje ? h : `${dia(n)} ${h}`
 }
-const iniciais = (n: string) => n.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]).join('').toUpperCase()
+const iniciais = (n?: string) => (n ?? '').trim().split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]).join('').toUpperCase()
 const primeiro = (n: string) => (n || '').trim().split(/\s+/)[0]
 const VERBO: Record<string, string> = { comentario: 'comentou em', progresso: 'informou avanço em', fechamento: 'concluiu', cobranca: 'cobrou', entrega: 'registrou entrega em', parte: 'concluiu a parte em', repasse: 'repassou', apoio: 'pediu apoio em' }
 
