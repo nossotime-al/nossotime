@@ -246,6 +246,19 @@ teste('botão Atualizar não estoura o tempo da função', () => {
   for (const t of tempos) assert.ok(pior * 60 <= t, `Atualizar pode levar ${pior} min e a função para em ${t / 60} min`)
 })
 
+teste('emendas: autor que passou a ser conferido não gera aviso de "emenda paga"', () => {
+  // 11/12: a bancada entrou na coleta e as emendas antigas dela viraram aviso de pagamento novo
+  const { COMPARAR, detalhesEmenda } = require('./alertas')
+  const em = (codigo, autor, pago) => ({ codigo, autor, pago, empenhado: 2000, numero: codigo, ano: 2026, cargo: 'Bancada do estado', tipo: 'Emenda de Bancada', destino: 'MACEIÓ - AL' })
+  const antigo = { coletado_em: 1, autores: [{ autor: 'Fulano' }], areas: { s: { nome: 'Saúde', emendas: [em('1', 'Fulano', 0)] } } }
+  const novo = { areas: { s: { nome: 'Saúde', emendas: [em('1', 'Fulano', 500), em('9', 'Bancada de Alagoas', 1400)] } } }
+  const l = COMPARAR.emendas(antigo, novo)
+  assert.deepStrictEqual(l.map((a) => a.origem), ['Fulano'], 'só o pagamento novo de quem já era conferido')
+  const t = detalhesEmenda(l[0], '11/12/2026')
+  assert.ok(/Quem indicou: Fulano/.test(t) && /Para: Maceió \(AL\)/.test(t) && /Total pago/.test(t), 'aviso sem origem e destino: ' + t)
+  assert.ok(!/[\n\t]/.test(t), 'WhatsApp não aceita quebra de linha no campo do modelo')
+})
+
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {
