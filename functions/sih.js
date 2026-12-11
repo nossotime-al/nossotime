@@ -111,7 +111,19 @@ function corpo(form, { linha, coluna, conteudos, arquivos, filtroMunicipio, filt
     partes.push(`${k}=${escolhido ? escolhido.valor : todas.valor}`)
   }
   partes.push('formato=prn', 'mostre=Mostra')
-  return partes.map((p) => p.replace(/ /g, '+')).join('&')
+  return partes.map(latin1).join('&')
+}
+/* O TABNET lê o pedido em latin1, como o navegador manda. Sem isto, "Internações" ia em UTF-8 e o TABNET
+ * não achava a opção e devolvia a tela sem tabela (erro "TABNET não devolveu a tabela", 11/12).
+ * Mantém o que já vem codificado (%E3) e codifica o resto: espaço vira +, acento vira %XX do latin1. */
+function latin1(par) {
+  const i = par.indexOf('=')
+  const cod = (t) => String(t).replace(/%(?![0-9A-Fa-f]{2})|[^A-Za-z0-9_.\-*%/()]/g, (ch) => {
+    if (ch === ' ') return '+'
+    const n = ch.charCodeAt(0)
+    return n < 256 ? '%' + n.toString(16).toUpperCase().padStart(2, '0') : encodeURIComponent(ch)
+  })
+  return i < 0 ? cod(par) : `${cod(par.slice(0, i))}=${cod(par.slice(i + 1))}`
 }
 
 async function coletarSih(lugar) {
@@ -193,4 +205,4 @@ async function coletarSih(lugar) {
   }
 }
 
-module.exports = { coletarSih, lerFormulario, lerTabela, mesDe, corpo, opcao, campo, pegar, TABNET, decod, sem }
+module.exports = { latin1, coletarSih, lerFormulario, lerTabela, mesDe, corpo, opcao, campo, pegar, TABNET, decod, sem }

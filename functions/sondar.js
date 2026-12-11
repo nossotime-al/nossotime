@@ -14,7 +14,7 @@ global.fetch = async (url, op = {}) => {
   const tipo = r.headers.get('content-type') || '', tam = r.headers.get('content-length') || '?'
   let espia = ''
   if (/text|json|html|xml/i.test(tipo) || !tipo) {
-    try { const b = new TextDecoder('latin1').decode(await r.clone().arrayBuffer()); espia = b.replace(/<script[\s\S]*?<\/script>/gi, '').replace(/<style[\s\S]*?<\/style>/gi, '').replace(/\s+/g, ' ').slice(0, Number(process.env.ESPIA || 1500)) } catch {}
+    try { const b = new TextDecoder('latin1').decode(await r.clone().arrayBuffer()); espia = (b.length > 3000 ? b.slice(0, 600) + ' ... ' + b.slice(-1800) : b).replace(/<script[\s\S]*?<\/script>/gi, '').replace(/<style[\s\S]*?<\/style>/gi, '').replace(/\s+/g, ' ').slice(0, Number(process.env.ESPIA || 1500)) } catch {}
   }
   console.log(`  << #${id} ${r.status} ${tipo} ${tam}B ${r.url !== String(url) ? 'final=' + r.url : ''}\n     ${espia}`)
   return r
@@ -37,6 +37,16 @@ const LIM = 6 * 60e3
     ])
     clearTimeout(t)
     console.log(`=> ${id}: ${r}`)
+  }
+  const { lerFormulario, pegar } = require('./sih')
+  for (const u of ['http://tabnet.datasus.gov.br/cgi/dhdat.exe?siscan/mamografia_pacbr.def', 'http://tabnet.datasus.gov.br/cgi/deftohtm.exe?siscan/mamografia_pacbr.def']) {
+    const h = await pegar(u)
+    const f = lerFormulario(h)
+    console.log('\n=== FORM', u, 'acao=', f.acao, 'forms=', (h.match(/<form[^>]*>/gi) || []).join(' | '))
+    for (const [k, v] of Object.entries(f.campos)) console.log('  campo', JSON.stringify(k), v.length, JSON.stringify(v.slice(0, 4)), JSON.stringify(v.slice(-2)))
+    console.log('  inputs:', (h.match(/<input[^>]*>/gi) || []).slice(0, 40).join(' '))
+    console.log('  scripts:', (h.match(/<script[^>]*src=[^>]*>/gi) || []).join(' '), ' fetch/ajax:', (h.match(/(\$\.(ajax|post|get)|XMLHttpRequest|fetch\()[^\n]{0,200}/g) || []).slice(0, 6).join(' || '))
+    if (h.length < 5000) console.log('  CORPO:', h.replace(/\s+/g, ' '))
   }
   console.log('\n================ sisvan: arquivos')
   for (const a of [2026, 2025]) {

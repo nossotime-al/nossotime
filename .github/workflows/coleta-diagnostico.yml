@@ -21,3 +21,14 @@ jobs:
           FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
           PORTAL_TRANSPARENCIA_CHAVE: ${{ secrets.PORTAL_TRANSPARENCIA_CHAVE }}
           LIMITE_MIN: '15'
+          FONTES: sih,sia,sim,sinasc
+          ESPIA: '2600'
+  certificado:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          for h in download.inep.gov.br sisaps.saude.gov.br dadosabertos.saude.gov.br; do
+            echo "=== $h"; timeout 20 openssl s_client -connect $h:443 -servername $h -showcerts </dev/null 2>/dev/null | grep -E '^ *[0-9] s:|i:|Verify return' | head -8
+            echo | timeout 20 openssl s_client -connect $h:443 -servername $h 2>/dev/null | openssl x509 -noout -ext authorityInfoAccess 2>/dev/null
+          done
