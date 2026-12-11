@@ -142,13 +142,18 @@ export async function fecharItem(item: Item, eu: Membro, texto: string, arquivos
     status: 'resolvido', fechamento: { uid: eu.id, nome: eu.nome, em: Date.now(), texto: texto.trim(), anexos }, progresso: 100,
   })
   for (const id of [item.criador, ...Object.keys(item.monitores ?? {})]) if (id !== eu.id) void avisar(id, `Resolvido: ${item.titulo}`, eu.nome, item.id)
+  // quem pediu de outra secretaria (Time em Campo) vê o pedido como resolvido
+  if (item.pedido_externo) await set(ref(db, caminhoPedido(item.pedido_externo)), { em: Date.now(), por: eu.nome }).catch(() => undefined)
 }
 export async function rejeitarItem(item: Item, eu: Membro, texto: string) {
   if (!texto.trim()) throw new Error('A justificativa é obrigatória para rejeitar.')
   await registrar(item, eu, { tipo: 'rejeicao', texto: texto.trim() }, { status: 'rejeitado', rejeicao: { uid: eu.id, nome: eu.nome, em: Date.now(), texto: texto.trim() } })
   for (const id of [item.criador, ...Object.keys(item.monitores ?? {})]) if (id !== eu.id) void avisar(id, `Rejeitado: ${item.titulo}`, eu.nome, item.id)
 }
-export const reabrirItem = (item: Item, eu: Membro) => registrar(item, eu, { tipo: 'reaberto', texto: 'Reaberto' }, { status: 'andamento', fechamento: null, rejeicao: null, cancelamento: null })
+export async function reabrirItem(item: Item, eu: Membro) {
+  await registrar(item, eu, { tipo: 'reaberto', texto: 'Reaberto' }, { status: 'andamento', fechamento: null, rejeicao: null, cancelamento: null })
+  if (item.pedido_externo && item.status === 'resolvido') await set(ref(db, caminhoPedido(item.pedido_externo)), null).catch(() => undefined)
+}
 
 /**
  * Progresso (Monitoramento / Obras). Aumento de % exige foto ou justificativa escrita.
@@ -560,8 +565,12 @@ export function escutarItensDoChefe(chefe: string, orgs: { org: string; nome: st
 export type PedidoExterno = {
   id: string; titulo: string; descricao?: string; nivel: Item['nivel']; prazo: number
   criador: string; criador_nome: string; criador_assinatura: string; de_org: string; de_nome: string; criado_em: number
-  status: 'novo' | 'aceito' | 'recusado'; resposta?: string; respondido_por?: string; item_id?: string
+  status: 'novo' | 'aceito' | 'recusado' | 'cancelado'; resposta?: string; respondido_por?: string; respondido_em?: number; item_id?: string
+  // pedido feito numa vistoria do Time em Campo: fotos da vistoria e o aviso de resolvido que volta para quem pediu
+  origem?: 'timeemcampo'; fotos?: string[]; resolvido?: { em: number; por: string }
 }
+/** Chamado que nasceu de um pedido de outra secretaria: ao fechar ou reabrir, o pedido de lá fica sabendo. */
+const caminhoPedido = (x: NonNullable<Item['pedido_externo']>) => `instituicoes/${INST}/orgaos/${x.org}/pedidos_externos/${x.id}/resolvido`
 /** Quem abre escolhe a secretaria que vai resolver: o pedido cai na entrada dela. */
 export async function enviarParaSecretaria(eu: Membro, dest: string, deNome: string, d: { titulo: string; descricao?: string; nivel: Item['nivel']; prazo: number }) {
   const id = push(ref(db, `instituicoes/${INST}/orgaos/${dest}/pedidos_externos`)).key!
@@ -576,12 +585,19 @@ export const escutarPedidosExternos = (f: (l: PedidoExterno[]) => void) =>
 /** Aceitar: vira um Chamado normal desta secretaria, para mim. */
 export async function aceitarPedido(p: PedidoExterno, eu: Membro) {
   const itemId = await criarItem(eu, { tipo: 'chamado', nivel: p.nivel, formato: 'simples', titulo: p.titulo, descricao: `${p.descricao ? p.descricao + '\n\n' : ''}Pedido de ${p.criador_assinatura} (${p.de_nome}).`, prazo: p.prazo }, [eu], [])
-  await update(no('pedidos_externos', p.id), { status: 'aceito', respondido_por: eu.nome, item_id: itemId })
+  await update(no('pedidos_externos', p.id), { status: 'aceito', respondido_por: eu.nome, respondido_em: Date.now(), item_id: itemId })
+  // o Chamado guarda de onde veio (para avisar quando fechar) e, se veio de uma vistoria, as fotos dela. Falha aqui não desfaz o aceite.
+  try {
+    const mud: Record<string, unknown> = { pedido_externo: { org: ORG, id: p.id } }
+    const fotos = (p.fotos ?? []).filter((u) => typeof u === 'string' && u.startsWith('https://'))
+    if (fotos.length) mud[`registros/${push(no('x')).key!}`] = { uid: eu.id, nome: eu.nome, em: Date.now(), tipo: 'comentario', texto: 'Fotos da vistoria', anexos: fotos.map((url, i) => ({ url, nome: `Foto ${i + 1} da vistoria.jpg`, tipo: 'image/jpeg' })) }
+    await update(no('itens', itemId), mud)
+  } catch { /* o Chamado já existe; só não guarda o vínculo */ }
   return itemId
 }
 export async function recusarPedido(p: PedidoExterno, eu: Membro, texto: string) {
   if (!texto.trim()) throw new Error('A justificativa é obrigatória para recusar.')
-  await update(no('pedidos_externos', p.id), { status: 'recusado', resposta: texto.trim(), respondido_por: eu.nome })
+  await update(no('pedidos_externos', p.id), { status: 'recusado', resposta: texto.trim(), respondido_por: eu.nome, respondido_em: Date.now() })
 }
 /** Meus pedidos para outras secretarias, com a situação de lá. */
 export function escutarMeusPedidos(uid: string, f: (l: (PedidoExterno & { dest: string })[]) => void) {

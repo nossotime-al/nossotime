@@ -32,6 +32,11 @@ const doGabineteFixo = `(${logado} && ${temGabOrg} && ${MG}.child('ativo').val()
 const MGOV = "root.child('instituicoes').child($inst).child('orgaos').child(root.child('instituicoes').child($inst).child('config').child('governanca_org').val() + '').child('membros').child(auth.uid)"
 const temGovOrg = "root.child('instituicoes').child($inst).child('config').child('governanca_org').isString()"
 const daGovernanca = `(${logado} && ${temGovOrg} && ${MGOV}.child('ativo').val() === true && (${MGOV}.child('tipo').val() === 'secretario' || ${MGOV}.child('tipo').val() === 'gabinete'))`
+// Time em Campo (nó "orgaos"): vistoriador ativo da secretaria de origem do pedido, da mesma instituição. O id é conferido antes
+// de virar caminho (um id inválido daria erro e derrubaria a regra inteira).
+const DE = "newData.child('de_org').val()"
+const TC = `root.child('orgaos').child(${DE})`
+const deTimeEmCampo = `(newData.child('de_org').isString() && ${DE}.length <= 80 && ${DE}.matches(/^[A-Za-z0-9_-]+$/) && ${DE} !== $org && ${TC}.child('usuarios').child(auth.uid).child('ativo').val() === true && (${TC}.child('config').child('instituicao').val() === $inst || (!${TC}.child('config').child('instituicao').exists() && $inst === 'prefeitura-maceio')))`
 const doGabinete = `(${doGabineteFixo} || ${daGovernanca})`
 // B2-18: quem cuida da antessala do chefe maior (índice instituicoes/{inst}/antessala/{uid}) mexe na TV e na agenda do Gabinete
 const antessalaGab = `(${logado} && ${temGabOrg} && $org === root.child('instituicoes').child($inst).child('config').child('gabinete_org').val() && root.child('instituicoes').child($inst).child('antessala').child(auth.uid).exists())`
@@ -271,9 +276,16 @@ const nossoTime = {
             '.read': `auth != null && data.child('criador').val() === auth.uid`,
             '.write': ou(
               e(logado, '!data.exists()', `newData.child('criador').val() === auth.uid`, `newData.child('status').val() === 'novo'`, `root.child('nossotime_orgaos').child(auth.uid).child($inst).exists()`),
+              // pedido feito numa vistoria do Time em Campo: quem pede é vistoriador ativo da secretaria de origem (orgaos/{de_org}),
+              // que é da mesma instituição e não é a de destino
+              e(logado, '!data.exists()', `newData.child('criador').val() === auth.uid`, `newData.child('status').val() === 'novo'`, `newData.child('origem').val() === 'timeemcampo'`, deTimeEmCampo),
+              // quem pediu cancela enquanto ninguém respondeu
+              e(logado, 'data.exists()', 'newData.exists()', `data.child('criador').val() === auth.uid`, `data.child('status').val() === 'novo'`, `newData.child('status').val() === 'cancelado'`, `newData.child('criador').val() === auth.uid`),
               e(nucleo, 'data.exists()', 'newData.exists()'),
             ),
             '.validate': `newData.hasChildren(['titulo', 'criador', 'status', 'prazo'])`,
+            // o Chamado aceito foi fechado (ou reaberto) por quem trabalha nele: o pedido de origem fica sabendo
+            resolvido: { '.write': e(ativo, `data.parent().child('status').val() === 'aceito'`), '.validate': `newData.hasChildren(['em', 'por'])` },
           },
         },
         // agenda oficial do Chefe Maior: todos veem; o Núcleo marca

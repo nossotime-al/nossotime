@@ -148,6 +148,8 @@ export type Item = {
   cancelamento?: { uid: string; nome: string; em: number; texto: string }
   /** Quero Monitorar: quem do Núcleo acompanha o item sem ter criado. */
   monitores?: Record<string, string>
+  /** Chamado aceito de um pedido de outra secretaria: onde está o pedido de origem. */
+  pedido_externo?: { org: string; id: string }
   /** B2-26: chefes que puseram o item no radar (uid → "Prefeito(a) João"). */
   radar?: Record<string, string>
   /** B2-04: ciência (carimbo de que viu, não é iniciar): uid → nome e hora. O chefe vê no cartão. */

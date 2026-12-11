@@ -59,7 +59,7 @@ export function PedidosExternos({ eu, ir }: { eu: Membro; ir: (h: string) => voi
         <h3 className="pe-sub">Que você mandou</h3>
           <BotaoRelatorio gerar={(d) => {
             const l = [...meus.map((p) => ({ ...p, sentido: 'Enviado' })), ...entrada.map((p) => ({ ...p, sentido: 'Recebido' }))].filter((p) => !d || p.criado_em >= d)
-            const st = (p: PedidoExterno) => (p.status === 'novo' ? 'Aguardando' : p.status === 'aceito' ? 'Aceito' : 'Recusado')
+            const st = (p: PedidoExterno) => (p.status === 'novo' ? 'Aguardando' : p.status === 'aceito' ? (p.resolvido ? 'Resolvido' : 'Aceito') : p.status === 'cancelado' ? 'Cancelado por quem pediu' : 'Recusado')
             return {
               titulo: 'Tarefas entre secretarias',
               numeros: [{ rotulo: 'Enviados', valor: l.filter((p) => p.sentido === 'Enviado').length }, { rotulo: 'Recebidos', valor: l.filter((p) => p.sentido === 'Recebido').length }, { rotulo: 'Aguardando', valor: l.filter((p) => p.status === 'novo').length, cor: 'ouro' }, { rotulo: 'Recusados', valor: l.filter((p) => p.status === 'recusado').length, cor: 'vermelho' }],
