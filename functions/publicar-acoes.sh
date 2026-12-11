@@ -24,6 +24,17 @@ if [ "$1" = sentinela ]; then
   evento vigiaErros vigiaErros created '/erros_apps/{dia}/{id}' 5
   exit 0
 fi
+# Opção "apagar" (11/12, Time em Campo): publica só a função de apagar vistoria com a senha de 6 dígitos.
+apagar_vistoria() {
+  gcloud functions deploy apagarVistoria $base --entry-point=apagarVistoria --memory=256Mi --max-instances=5 --timeout=30s \
+    --trigger-http --allow-unauthenticated >/dev/null
+  echo "OK apagarVistoria"
+}
+if [ "$1" = apagar ]; then
+  apagar_vistoria
+  echo PUBLICADO_OK
+  exit 0
+fi
 # Opção "dominio" (07/12, Time em Campo): publica de novo só o login único e a IA, com o domínio novo liberado.
 if [ "$1" = dominio ]; then
   gcloud functions deploy passeUnico $base --entry-point=passeUnico --memory=256Mi --max-instances=3 --timeout=20s \
@@ -60,6 +71,7 @@ gcloud scheduler jobs create http relatorio-semanal --location=us-central1 \
   --schedule="0 8 * * 1" --time-zone="America/Maceio" --uri="$URL" --http-method=POST \
   --oidc-service-account-email="$SA" --oidc-token-audience="$URL" >/dev/null
 echo "OK relatorioSemanal (segunda 8h)"
+apagar_vistoria
 fi
 # IA do app (Gemini) com limite de gasto por cliente (functions/ia.js). Sem GEMINI_CHAVE, responde "IA ainda não ligada".
 gcloud functions deploy ia $base --entry-point=ia --memory=256Mi --max-instances=5 --timeout=120s \
