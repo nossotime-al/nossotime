@@ -35,11 +35,14 @@ if [ "$MODO" = vigia ] || [ $((10#$HORA % 4)) = 0 ]; then
   echo "== vigia dos sites =="
   node gcp/vigia.mjs && cp resultado-vigia.json functions/ && (cd functions && ROBO_RESULTADO=resultado-vigia.json node robo-whatsapp-rodar.js)
 fi
+# no teste à mão (MODO=vigia) não dispara nada
+if [ "$MODO" = auto ]; then
 # varredura de 8 em 8 horas; a do meio-dia começa pelo fim, para as rodadas do dia somarem tudo
 [ "$HORA" = 04 ] && disparar varredura-google us-central1
 [ "$HORA" = 12 ] && disparar varredura-google us-central1 '[{"name":"ROBO_INVERTER","value":"1"}]'
 [ "$HORA" = 20 ] && disparar varredura-google us-central1
 [ "$HORA" = 06 ] && disparar coleta-dados-sp southamerica-east1
+fi
 
 GASTO=$(( $(date +%s) - INICIO ))
 baixar "uso/rotina-$MES.txt" uso.txt || echo 0 > uso.txt

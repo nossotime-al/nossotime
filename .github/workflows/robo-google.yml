@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       acao:
-        description: 'instalar | testar (varredura agora, sem avisar) | testar-rotina | ver | ligar | pausar | medir (uso do grátis)'
+        description: 'instalar | testar (varredura agora, sem avisar) | testar-rotina | ver | ligar | pausar | medir (uso do grátis) | cancelar (para as varreduras em andamento)'
         default: 'ver'
 permissions: { contents: read }
 concurrency: { group: robo-google, cancel-in-progress: false }
@@ -74,6 +74,12 @@ jobs:
       - name: Testar a rotina agora (cobranças e vigia)
         if: inputs.acao == 'testar-rotina'
         run: gcloud run jobs execute robo-google --region="$REGIAO" --project="$PROJETO" -q --update-env-vars=MODO=vigia
+      - name: Cancelar varreduras em andamento
+        if: inputs.acao == 'cancelar'
+        run: |
+          for e in $(gcloud run jobs executions list --job=varredura-google --region="$REGIAO" --project="$PROJETO" --filter='NOT status.completionTime:*' --format='value(name)'); do
+            gcloud run jobs executions cancel "$e" --region="$REGIAO" --project="$PROJETO" -q && echo "cancelada: $e"
+          done
       - name: Ligar
         if: inputs.acao == 'ligar'
         run: gcloud scheduler jobs resume robo-google --location="$REGIAO" --project="$PROJETO" -q && echo ligado
