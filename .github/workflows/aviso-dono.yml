@@ -1,0 +1,33 @@
+name: Aviso ao dono
+# Manda um aviso avulso ao dono no WhatsApp do Nosso Time (como tarefa) e no celular. Roda só à mão.
+on:
+  workflow_dispatch:
+    inputs:
+      titulo:
+        description: 'Título curto (ex.: Correção publicada)'
+        required: true
+      texto:
+        description: 'O que aconteceu, em uma ou duas frases'
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: aviso-dono
+jobs:
+  avisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --omit=dev --no-audit --no-fund
+        working-directory: functions
+      - run: node aviso-dono-rodar.js
+        working-directory: functions
+        env:
+          TITULO: ${{ inputs.titulo }}
+          TEXTO: ${{ inputs.texto }}
+          FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
+          WHATSAPP_TOKEN: ${{ secrets.WHATSAPP_TOKEN }}
+          WHATSAPP_NUMERO_ID: ${{ secrets.WHATSAPP_NUMERO_ID }}
