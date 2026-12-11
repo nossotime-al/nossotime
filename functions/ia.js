@@ -238,15 +238,37 @@ const REGRAS_TEXTO = [
   'Seja um auxiliar na resolução dos problemas: concreto, com prazos reais e responsáveis por função (ex.: "Diretoria de Atenção Básica"), nunca nomes de pessoas.',
 ].join('\n')
 
+/** Lê o JSON da resposta da IA (com ou sem ```json, com texto antes ou depois). Devolve null se não der. */
+function lerJson(texto) {
+  const t = String(texto || '').replace(/```(json)?/g, '').trim()
+  for (const c of [t, t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)]) {
+    try { const o = JSON.parse(c); if (o && typeof o === 'object' && !Array.isArray(o)) return o } catch { /* tenta o próximo */ }
+  }
+  return null
+}
+const SEM_DADO_TEXTO = 'Quando uma fonte vier com "sem_dado": true, ela ainda não tem número. Mesmo assim analise: diga o que essa falta ' +
+  'significa para o chefe, o que dá para concluir com o que existe (inclusive só a lista de unidades ou de escolas), quem deve ' +
+  'publicar ou mandar o dado e o que cobrar. Nunca recuse a análise por falta de dado e nunca invente número.'
+/** Dados das fontes de um quadro para a IA. Fonte sem nada coletado entra como { sem_dado: true, motivo }. Nunca vazio. */
+async function dadosDoQuadro(base, fontes) {
+  const dados = {}
+  for (const f of fontes) {
+    const v = (await base.child(`indicadores/${f}`).get()).val()
+    const tem = v && Object.keys(v).some((k) => !['erro', 'tentativa_em', 'nome', 'local_nome', 'local_codigo'].includes(k))
+    dados[f] = tem ? enxuto(v) : { sem_dado: true, motivo: v && v.erro ? `a última busca falhou: ${String(v.erro).slice(0, 200)}` : 'ainda não coletado', ultima_tentativa: v && v.tentativa_em ? new Date(v.tentativa_em).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' }) : null }
+  }
+  return dados
+}
+
 async function analiseDados(u, inst, org, quadro, pedido) {
   const db = admin.database()
   const { area, escopo, nome } = await escopoDe(u, inst, org, pedido)
   if (area && AREA_QUADRO[quadro] && AREA_QUADRO[quadro] !== area) throw Object.assign(new Error('Este quadro não é da sua área.'), { codigo: 403 })
   const base = db.ref(`instituicoes_extensoes/${inst}`)
   const lugar = (await base.child('indicadores/lugar').get()).val() || {}
-  const dados = {}
-  for (const f of QUADROS[quadro]) { const v = (await base.child(`indicadores/${f}`).get()).val(); if (v) dados[f] = enxuto(v) }
-  if (!Object.keys(dados).length) throw Object.assign(new Error('Este quadro ainda não tem dados coletados para analisar.'), { codigo: 409 })
+  // dono 11/12: a IA avalia tudo o que ele mandar, mesmo sem dado coletado. Fonte vazia vai como "sem dado" (com o motivo),
+  // e a IA analisa o que dá para dizer em vez de devolver erro.
+  const dados = await dadosDoQuadro(base, QUADROS[quadro])
   const hist = base.child(`analises_ia/${escopo}/${quadro}`)
   // pela chave (push = ordem de criação): orderByChild('em') pede índice nas regras e o servidor dava erro 500
   const ult = (await hist.orderByKey().limitToLast(1).get()).val()
@@ -266,11 +288,17 @@ async function analiseDados(u, inst, org, quadro, pedido) {
       '"impacto":{"resolver":"","deixar":""},"prioridades":[{"ordem":1,"titulo":"","urgencia":"urgente|alta|normal"}],' +
       '"cobrar":[{"quem":"função ou setor","oque":"","ate":"dd/mm/aaaa"}]}',
     'Use até 8 números principais em "numeros" (eles servem para a próxima comparação). Prioridades em ordem, da mais urgente para a menos.',
+    SEM_DADO_TEXTO,
     'DADOS:', JSON.stringify(dados).slice(0, 60000),
   ].join('\n')
-  const { texto: bruto, modelo } = await comLimite(inst, prompt, 6000, true, { org, parte: 'analise' })
-  let a
-  try { a = JSON.parse(bruto.replace(/^```(json)?|```$/g, '').trim()) } catch { throw Object.assign(new Error('A IA respondeu fora do formato. Tente de novo.'), { codigo: 502 }) }
+  // resposta fora do formato: tenta mais 1 vez antes de avisar
+  let a, modelo
+  for (let tentativa = 0; tentativa < 2 && !a; tentativa++) {
+    const g = await comLimite(inst, prompt, 8000, true, { org, parte: 'analise' })
+    modelo = g.modelo
+    a = lerJson(g.texto)
+  }
+  if (!a) throw Object.assign(new Error('A IA respondeu fora do formato. Tente de novo.'), { codigo: 502 })
   const reg = { ...a, em: Date.now(), por: u.uid, modelo, quadro, escopo, anterior_em: anterior?.em || null }
   const ref = hist.push()
   await ref.set(reg)
@@ -309,7 +337,8 @@ async function reuniaoTecnicos(u, inst, org, quadro, id, pedido) {
   for (let tentativa = 0; tentativa < 2; tentativa++) {
     const g = await comLimite(inst, prompt, 6000, true, { org, parte: 'reuniao' })
     modelo = g.modelo
-    try { r = normal(JSON.parse(g.texto.replace(/^```(json)?|```$/g, '').trim())) } catch { r = null }
+    const o = lerJson(g.texto)
+    r = o ? normal(o) : null
     if (r && completa(r)) break
   }
   if (!r || !completa(r)) throw Object.assign(new Error('A IA não terminou o resumo da reunião. Tente de novo.'), { codigo: 502 })
@@ -332,7 +361,8 @@ async function podePedir(u, inst, org, itemId) {
 
 /* B3-10: IA dos cartões e botões do banco do painel (previsão, explicar número, pauta, explicar a página).
    Só gasta quando o chefe aperta; respeita a área de quem pede (Secretário só a área dele). */
-const FONTES_BANCO = { pni: 'saude', sinan: 'saude', sih: 'saude', siconfi: null, emendas: null, repasses_estado: null, educacao_inep: 'educacao', alfabetizacao: 'educacao', cadunico: 'assistencia-social' }
+const FONTES_BANCO = { pni: 'saude', sinan: 'saude', sih: 'saude', sia: 'saude', sim: 'saude', sinasc: 'saude', siscan: 'saude', sisvan: 'saude', cnes: 'saude', leitos: 'saude',
+  siconfi: null, emendas: null, repasses_estado: null, ibge_perfil: null, educacao_inep: 'educacao', alfabetizacao: 'educacao', cadunico: 'assistencia-social' }
 const PEDIDOS_BANCO = ['previsao', 'numero', 'pauta', 'explicar']
 async function iaBanco(u, inst, org, pedido, fonte) {
   const db = admin.database()
@@ -343,9 +373,8 @@ async function iaBanco(u, inst, org, pedido, fonte) {
   const cab = [REGRAS_TEXTO, `Lugar: ${lugar.nome || nome} (${lugar.tipo === 'estado' ? 'estado inteiro' : 'município'}). Órgão de quem pede: ${nome}.${area ? ` Área: "${area}".` : ''} Hoje: ${hoje}.`]
   if (pedido === 'numero') {
     if (area && FONTES_BANCO[fonte] && FONTES_BANCO[fonte] !== area) throw Object.assign(new Error('Este número não é da sua área.'), { codigo: 403 })
-    const v = (await base.child(`indicadores/${fonte}`).get()).val()
-    if (!v) throw Object.assign(new Error('Este número ainda não tem dados coletados.'), { codigo: 409 })
-    const prompt = [...cab, `Explique ao chefe, em no máximo 6 linhas, o que este indicador ("${fonte}") quer dizer hoje, se está bom ou ruim e o que fazer primeiro.`, 'DADOS:', JSON.stringify(enxuto(v)).slice(0, 30000)].join('\n')
+    const dados = await dadosDoQuadro(base, [fonte])
+    const prompt = [...cab, `Explique ao chefe, em no máximo 6 linhas, o que este indicador ("${fonte}") quer dizer hoje, se está bom ou ruim e o que fazer primeiro.`, SEM_DADO_TEXTO, 'DADOS:', JSON.stringify(dados).slice(0, 30000)].join('\n')
     const { texto } = await comLimite(inst, prompt, 700, false, { org, parte: 'analise' })
     return { texto }
   }
@@ -413,4 +442,4 @@ functions.http('ia', async (req, res) => {
   }
 })
 
-module.exports = { gemini, comLimite }
+module.exports = { gemini, comLimite, QUADROS, FONTES_BANCO, lerJson, dadosDoQuadro, analiseDados, iaBanco }
