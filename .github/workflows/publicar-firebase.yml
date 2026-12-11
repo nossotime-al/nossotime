@@ -11,7 +11,7 @@ on:
       o_que:
         description: 'O que publicar'
         type: choice
-        options: [regras, funcoes, ia, dominio, sentinela, whatsapp, tudo]
+        options: [regras, funcoes, ia, dominio, sentinela, whatsapp, coleta-sp, tudo]
         default: regras
       whatsapp_ligado:
         description: 'WhatsApp: mandar para as pessoas (desmarcado = publica desligado)'
@@ -40,7 +40,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: regras-anteriores, path: "functions/regras-anteriores*", retention-days: 90 }
   funcoes:
-    if: github.event_name == 'workflow_dispatch' && inputs.o_que != 'regras' && inputs.o_que != 'whatsapp'
+    if: github.event_name == 'workflow_dispatch' && inputs.o_que != 'regras' && inputs.o_que != 'whatsapp' && inputs.o_que != 'coleta-sp'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -80,3 +80,23 @@ jobs:
           WHATSAPP_NUMERO_ID: ${{ secrets.WHATSAPP_NUMERO_ID }}
           WHATSAPP_APP_SECRET: ${{ secrets.WHATSAPP_APP_SECRET }}
           PORTAL_TRANSPARENCIA_CHAVE: ${{ secrets.PORTAL_TRANSPARENCIA_CHAVE }}
+  # Coleta em São Paulo (11/12): job do Cloud Run na região do Brasil, para os sites que só abrem daqui; GitHub fica de reserva.
+  coleta-sp:
+    if: github.event_name == 'workflow_dispatch' && inputs.o_que == 'coleta-sp'
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+      - run: node functions/testar-dados-publicos.js
+      - uses: google-github-actions/auth@v2
+        with: { credentials_json: '${{ secrets.FIREBASE_CONTA }}' }
+      - uses: google-github-actions/setup-gcloud@v2
+      - run: bash functions/publicar-coleta-sp.sh
+        env:
+          PORTAL_TRANSPARENCIA_CHAVE: ${{ secrets.PORTAL_TRANSPARENCIA_CHAVE }}
+          WHATSAPP_LIGADO: ${{ secrets.WHATSAPP_LIGADO }}
+          WHATSAPP_TOKEN: ${{ secrets.WHATSAPP_TOKEN }}
+          WHATSAPP_NUMERO_ID: ${{ secrets.WHATSAPP_NUMERO_ID }}
+          WHATSAPP_MODELO: ${{ secrets.WHATSAPP_MODELO }}
+          WHATSAPP_MODELO_SAUDE: ${{ secrets.WHATSAPP_MODELO_SAUDE }}
+          WHATSAPP_MODELO_ALERTA: ${{ secrets.WHATSAPP_MODELO_ALERTA }}
