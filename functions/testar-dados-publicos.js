@@ -204,6 +204,11 @@ teste('coleta diária cabe no tempo: limites somados não passam da trava do Git
   const tabnet = Object.keys(coleta.FILAS).reduce((n, id) => n + lim(id), 0)
   const maior = Math.max(...coleta.FONTES.map((f) => lim(f.id)), lim('sinasc') + lim('pni'), tabnet)
   assert.ok(maior + 5 <= trava, `pior caso ${maior} min não cabe na trava de ${trava} min`)
+  const sp = ler('functions/publicar-coleta-sp.sh')
+  assert.match(sp, /REG=southamerica-east1/, 'coleta do Google tem que ser em São Paulo (sites só abrem do Brasil)')
+  const spMin = Number((sp.match(/--task-timeout=(\d+)m/) || [])[1])
+  assert.ok(maior + 5 <= spMin, `pior caso ${maior} min não cabe no job de São Paulo (${spMin} min)`)
+  assert.match(ler('.github/workflows/coleta-dados.yml'), /RESERVA:/, 'GitHub tem que ficar de reserva para não gastar minutos à toa')
 })
 
 teste('botão Atualizar não estoura o tempo da função', () => {

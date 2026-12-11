@@ -1,9 +1,10 @@
 name: Coleta de dados públicos
-# Bloco 1 (APIs): busca os dados públicos de cada cliente (IBGE alfabetização e as próximas fontes)
-# e grava no banco. Roda sozinho todo dia às 6h de Maceió (9h UTC). Precisa do segredo FIREBASE_CONTA.
+# Bloco 1 (APIs): busca os dados públicos de cada cliente e grava no banco. Precisa do segredo FIREBASE_CONTA.
+# 11/12: a coleta principal roda no Google, em São Paulo, às 6h de Maceió (functions/publicar-coleta-sp.sh).
+# Este aqui é a reserva, às 7h: se São Paulo já rodou nas últimas 20 horas, para em ~1 minuto; senão faz a coleta inteira.
 on:
   schedule:
-    - cron: '0 9 * * *'
+    - cron: '0 10 * * *'
   workflow_dispatch:
     inputs:
       inst:
@@ -29,6 +30,8 @@ jobs:
           FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
           PORTAL_TRANSPARENCIA_CHAVE: ${{ secrets.PORTAL_TRANSPARENCIA_CHAVE }}
           INST: ${{ github.event.inputs.inst }}
+          # reserva só no horário; à mão roda sempre
+          RESERVA: ${{ github.event_name == 'schedule' && '1' || '0' }}
           # B1-07: WhatsApp dos alertas fica desligado até a finalização (WHATSAPP_LIGADO=1 liga)
           WHATSAPP_LIGADO: ${{ secrets.WHATSAPP_LIGADO }}
           WHATSAPP_TOKEN: ${{ secrets.WHATSAPP_TOKEN }}

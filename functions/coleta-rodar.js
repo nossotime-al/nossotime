@@ -1,18 +1,38 @@
 /*
- * Roda o motor de coleta (coleta.js) fora do Google Cloud: no GitHub Actions, todo dia às 6h de Maceió
- * (.github/workflows/coleta-dados.yml). Caminho sem Cloud Shell: precisa só do segredo FIREBASE_CONTA
- * (chave da conta de serviço do Firebase, em JSON). Uso: node functions/coleta-rodar.js [inst]
+ * Roda o motor de coleta (coleta.js) fora das funções HTTP. Dois lugares (11/12):
+ *  - Google Cloud Run em São Paulo (job coleta-dados-sp, publicar-coleta-sp.sh): o principal, todo dia às 6h de Maceió.
+ *    Os sites de vacinação (PNI), nutrição (SISVAN) e o portal de Alagoas só abrem de endereço do Brasil.
+ *    Lá não precisa de chave: usa a conta do próprio projeto.
+ *  - GitHub Actions (.github/workflows/coleta-dados.yml): reserva. Se a de São Paulo já rodou nas últimas 20 horas,
+ *    para na hora (gasta ~1 minuto do GitHub); se não rodou, faz a coleta inteira. Precisa do segredo FIREBASE_CONTA.
+ * Uso: node functions/coleta-rodar.js [inst]   (RESERVA=1: modo reserva)
  */
 const admin = require('firebase-admin')
 const conta = process.env.FIREBASE_CONTA
-if (!conta) { console.log('Falta o segredo FIREBASE_CONTA: coleta não rodou.'); process.exit(1) }
-admin.initializeApp({ credential: admin.credential.cert(JSON.parse(conta)), databaseURL: 'https://timeoperacao-eb6d2-default-rtdb.firebaseio.com' })
+const URL_BANCO = 'https://timeoperacao-eb6d2-default-rtdb.firebaseio.com'
+if (conta) admin.initializeApp({ credential: admin.credential.cert(JSON.parse(conta)), databaseURL: URL_BANCO })
+else if (process.env.CLOUD_RUN_JOB || process.env.K_SERVICE) admin.initializeApp({ credential: admin.credential.applicationDefault(), databaseURL: URL_BANCO })
+else { console.log('Falta o segredo FIREBASE_CONTA: coleta não rodou.'); process.exit(1) }
 const { rodada } = require('./coleta')
+const ONDE = process.env.CLOUD_RUN_JOB ? 'google-sao-paulo' : 'github'
+const inst = process.argv[2] || ''
 const t0 = Date.now()
-console.log('Coleta começou: cada fonte aparece aqui assim que termina.')
-rodada(process.argv[2] || '').then((r) => {
+;(async () => {
+  const marca = admin.database().ref('coleta_status/ultima_rodada')
+  if (process.env.RESERVA === '1' && !inst) {
+    const u = (await marca.get()).val()
+    if (u && u.onde !== 'github' && Date.now() - u.em < 20 * 3600e3) {
+      console.log(`A coleta de São Paulo já rodou às ${new Date(u.em).toISOString()} (${u.minutos} min). Reserva do GitHub não precisa rodar.`)
+      process.exit(0)
+    }
+    console.log('A coleta de São Paulo não rodou nas últimas 20 horas: a reserva do GitHub faz a coleta.')
+  }
+  console.log(`Coleta começou (${ONDE}): cada fonte aparece aqui assim que termina.`)
+  const r = await rodada(inst)
   for (const x of r) console.log(`${x.inst}: ok [${x.ok.join(', ')}]${x.falhou.length ? ' · falhou: ' + x.falhou.join(' | ') : ''}`)
-  console.log(`Coleta terminou em ${Math.round((Date.now() - t0) / 60000)} min.`)
+  const minutos = Math.round((Date.now() - t0) / 60000)
+  console.log(`Coleta terminou em ${minutos} min.`)
+  if (!inst) await marca.set({ em: Date.now(), onde: ONDE, minutos }).catch(() => undefined)
   // process.exit: uma fonte que passou do limite pode ter deixado um download pendurado; não espera por ele
   process.exit(0)
-}).catch((x) => { console.error(x); process.exit(1) })
+})().catch((x) => { console.error(x); process.exit(1) })
