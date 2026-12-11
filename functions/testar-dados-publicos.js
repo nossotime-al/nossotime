@@ -214,6 +214,10 @@ teste('coleta diária cabe no tempo: limites somados não passam da trava do Git
   const spMin = Number((sp.match(/--task-timeout=(\d+)m/) || [])[1])
   assert.ok(maior + 5 <= spMin, `pior caso ${maior} min não cabe no job de São Paulo (${spMin} min)`)
   assert.match(ler('.github/workflows/coleta-dados.yml'), /RESERVA:/, 'GitHub tem que ficar de reserva para não gastar minutos à toa')
+  // o Cloud Scheduler só tem 3 despertadores grátis e já estão em uso: a coleta não cria o seu, quem chama é a rotina dos robôs
+  assert.doesNotMatch(sp, /scheduler jobs (create|update)/, 'coleta de São Paulo não pode criar despertador (passaria dos 3 grátis)')
+  assert.doesNotMatch(sp, /--source=/, 'sem Cloud Build: usa a imagem pública do Node')
+  assert.match(ler('gcp/rotina.sh'), /disparar coleta-dados-sp southamerica-east1/, 'a rotina dos robôs tem que disparar a coleta de São Paulo')
 })
 
 teste('botão Atualizar não estoura o tempo da função', () => {

@@ -2,7 +2,7 @@
  * Roda o motor de coleta (coleta.js) fora das funções HTTP. Dois lugares (11/12):
  *  - Google Cloud Run em São Paulo (job coleta-dados-sp, publicar-coleta-sp.sh): o principal, todo dia às 6h de Maceió.
  *    Os sites de vacinação (PNI), nutrição (SISVAN) e o portal de Alagoas só abrem de endereço do Brasil.
- *    Lá não precisa de chave: usa a conta do próprio projeto.
+ *    Lá não precisa de chave: usa a conta-robô do projeto. Quem chama é a rotina dos robôs (gcp/rotina.sh) às 6h.
  *  - GitHub Actions (.github/workflows/coleta-dados.yml): reserva. Se a de São Paulo já rodou nas últimas 20 horas,
  *    para na hora (gasta ~1 minuto do GitHub); se não rodou, faz a coleta inteira. Precisa do segredo FIREBASE_CONTA.
  * Uso: node functions/coleta-rodar.js [inst]   (RESERVA=1: modo reserva)
@@ -11,7 +11,7 @@ const admin = require('firebase-admin')
 const conta = process.env.FIREBASE_CONTA
 const URL_BANCO = 'https://timeoperacao-eb6d2-default-rtdb.firebaseio.com'
 if (conta) admin.initializeApp({ credential: admin.credential.cert(JSON.parse(conta)), databaseURL: URL_BANCO })
-else if (process.env.CLOUD_RUN_JOB || process.env.K_SERVICE) admin.initializeApp({ credential: admin.credential.applicationDefault(), databaseURL: URL_BANCO })
+else if (process.env.CLOUD_RUN_JOB || process.env.K_SERVICE) admin.initializeApp({ credential: admin.credential.applicationDefault(), projectId: 'timeoperacao-eb6d2', databaseURL: URL_BANCO })
 else { console.log('Falta o segredo FIREBASE_CONTA: coleta não rodou.'); process.exit(1) }
 const { rodada } = require('./coleta')
 const ONDE = process.env.CLOUD_RUN_JOB ? 'google-sao-paulo' : 'github'

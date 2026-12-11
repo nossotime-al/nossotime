@@ -91,6 +91,9 @@ jobs:
       - uses: google-github-actions/auth@v2
         with: { credentials_json: '${{ secrets.FIREBASE_CONTA }}' }
       - uses: google-github-actions/setup-gcloud@v2
+      - name: Conta-robô
+        env: { FC: '${{ secrets.FIREBASE_CONTA }}' }
+        run: echo "CONTA=$(jq -r .client_email <<<"$FC")" >> "$GITHUB_ENV"
       - run: bash functions/publicar-coleta-sp.sh
         env:
           PORTAL_TRANSPARENCIA_CHAVE: ${{ secrets.PORTAL_TRANSPARENCIA_CHAVE }}
