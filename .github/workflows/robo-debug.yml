@@ -6,20 +6,9 @@ permissions: { contents: read }
 jobs:
   d:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - run: npm install --omit=dev --no-audit --no-fund
-        working-directory: functions
-      - run: node robo-cliente-rodar.js
-        working-directory: functions
-        env: { FIREBASE_CONTA: '${{ secrets.FIREBASE_CONTA }}' }
       - run: |
-          npm i --no-save --no-audit --no-fund --prefix .robo-debug playwright@1.63.0
-          npx --prefix .robo-debug playwright install --with-deps chromium
-          mkdir -p shots && node .robo-debug/d.mjs
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: shots, path: shots }
+          curl -s https://nossotime.site/assets/index-BQl4P2pj.js -o a.js
+          curl -s -o /dev/null -w 'map %{http_code}\n' https://nossotime.site/assets/index-BQl4P2pj.js.map
+          sed -n 25p a.js | cut -c14800-15700
