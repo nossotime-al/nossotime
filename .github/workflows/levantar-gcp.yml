@@ -1,0 +1,26 @@
+name: Levantar Google Cloud (só leitura)
+# 11/12: só lê o projeto (cobrança, agendamentos, permissões da conta do robô). Não cria nem muda nada.
+on:
+  push:
+    branches: [levantar-gcp]
+permissions:
+  contents: read
+jobs:
+  ler:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: google-github-actions/auth@v2
+        with: { credentials_json: '${{ secrets.FIREBASE_CONTA }}' }
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Ler
+        run: |
+          P=timeoperacao-eb6d2
+          gcloud config set project $P >/dev/null 2>&1
+          SA=$(gcloud config get-value account 2>/dev/null)
+          echo "== conta do robô: tipo $(echo "$SA" | sed 's/^[^@]*@/…@/')"
+          echo "== cobrança"; gcloud billing projects describe $P --format='value(billingEnabled)' 2>&1 | tail -2
+          echo "== papéis da conta do robô"; gcloud projects get-iam-policy $P --flatten='bindings[].members' --filter="bindings.members:serviceAccount:$SA" --format='value(bindings.role)' 2>&1 | tail -20
+          echo "== agendamentos (Cloud Scheduler)"; gcloud scheduler jobs list --location=us-central1 --format='value(name.basename(),schedule,state)' 2>&1 | tail -20
+          echo "== Cloud Run jobs"; gcloud run jobs list --region=us-central1 --format='value(name)' 2>&1 | tail -10
+          echo "== serviços ligados"; gcloud services list --enabled --format='value(config.name)' 2>&1 | grep -E 'run|scheduler|artifact|cloudbuild|billing' 
