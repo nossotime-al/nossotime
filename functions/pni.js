@@ -60,7 +60,7 @@ async function arquivosDoAno(ano) {
     const busca = await pacote(BUSCA + encodeURIComponent(`doses aplicadas imunizações ${ano}`))
     p = ((busca && busca.results) || []).find((x) => sem(x.title || '').includes('doses aplicadas') && String(x.title || x.name || '').includes(String(ano))) || p
   }
-  if (!p) return null
+  if (!p) return arquivosPelaPagina(ano)
   const out = []
   for (const res of p.resources || []) {
     const t = sem(`${res.name || ''} ${res.url || ''}`)
@@ -69,7 +69,44 @@ async function arquivosDoAno(ano) {
     if (m && res.url && !out.some((x) => x.mes === m)) out.push({ mes: m, url: res.url })
   }
   if (!out.length) motivoLista = `o pacote ${p.name || ''} não tem arquivo CSV por mês`
+  return out.length ? out.sort((a, b) => a.mes - b.mes) : arquivosPelaPagina(ano)
+}
+
+/** Mês do nome do arquivo ("Vacinação - Março 2026", "vacinacao_mar_2026.csv.zip"): 1..12, ou 0. */
+const mesDoNome = (nome) => {
+  const t = sem(nome)
+  return NOMES.findIndex((n) => t.includes(n)) + 1 || MESES.findIndex((n) => new RegExp(`[_\\s-]${n}[_\\s-]`).test(t)) + 1
+}
+
+/** Recursos da página do conjunto: [{ mes, pagina }] (link /dataset/{nome}/resource/{id} e o nome do recurso). */
+function recursosDaPagina(html) {
+  const out = []
+  for (const m of String(html).matchAll(/<a\b[^>]*href="([^"]*\/dataset\/[^"]+\/resource\/[0-9a-f-]{36})"([^>]*)>([\s\S]*?)<\/a>/gi)) {
+    const titulo = (m[2].match(/title="([^"]*)"/) || [])[1] || m[3].replace(/<[^>]+>/g, ' ')
+    const mes = mesDoNome(titulo)
+    if (mes && !out.some((x) => x.mes === mes)) out.push({ mes, pagina: m[1] })
+  }
   return out.sort((a, b) => a.mes - b.mes)
+}
+/** Endereço do arquivo na página de um recurso (o botão de baixar leva ao .zip ou .csv). */
+const arquivoDaPagina = (html) => (String(html).match(/href="(https?:\/\/[^"]+\.(?:zip|csv)(?:\?[^"]*)?)"/i) || [])[1] || null
+
+/** 11/12: de São Paulo a API do portal respondeu 404; a página do conjunto continua no ar. Lê os recursos por ela. */
+async function arquivosPelaPagina(ano) {
+  const site = 'https://dadosabertos.saude.gov.br'
+  const ler = async (u) => {
+    const r = await fetch(u.startsWith('http') ? u : site + u, { signal: AbortSignal.timeout(60000) }).catch(() => null)
+    return r && r.ok ? r.text() : null
+  }
+  const html = await ler(`/dataset/doses-aplicadas-pelo-programa-de-nacional-de-imunizacoes-pni-${ano}`)
+  if (!html) { motivoLista += '; a página do conjunto também não abriu'; return null }
+  const out = []
+  for (const r of recursosDaPagina(html)) {
+    const url = arquivoDaPagina(await ler(r.pagina))
+    if (url) out.push({ mes: r.mes, url })
+  }
+  if (!out.length) motivoLista += '; a página do conjunto não mostrou arquivos por mês'
+  return out
 }
 
 // um arquivo baixado serve para todos os clientes da rodada (cidade e estado leem o mesmo arquivo); apaga no fim
@@ -259,4 +296,4 @@ async function coletarPni(lugar, { mesesFeitos = {}, gravarMes, nascidos } = {})
   }
 }
 
-module.exports = { coletarPni, resumirMes, VACINAS, arquivosDoAno }
+module.exports = { coletarPni, resumirMes, VACINAS, arquivosDoAno, recursosDaPagina, arquivoDaPagina }

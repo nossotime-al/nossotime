@@ -238,6 +238,16 @@ teste('SISVAN não gasta 1 hora todo dia: só aos domingos e com vigia de relóg
   assert.match(ler('functions/sisvan.js'), /setInterval\(/, 'SISVAN precisa do vigia de relógio (leitura travada não manda pedaços)')
 })
 
+teste('vacinas (PNI): sem a API do portal, lê os arquivos pela página do conjunto', () => {
+  const pni = require('./pni')
+  const html = '<li><a class="heading" href="/dataset/doses-aplicadas-pelo-programa-de-nacional-de-imunizacoes-pni-2026/resource/86b38732-e1cb-4f4a-babe-0e4665c42fa2" title="Vacinação - Março 2026">Vacinação - Março 2026<span class="format-label">CSV</span></a></li>' +
+    '<li><a class="heading" href="/dataset/doses-aplicadas-pelo-programa-de-nacional-de-imunizacoes-pni-2026/resource/5299fad5-ff8f-4e24-b5ed-877b3e78a349" title="Vacinação - Abril 2026">Vacinação - Abril 2026</a></li>'
+  const r = pni.recursosDaPagina(html)
+  assert.deepEqual(r.map((x) => x.mes), [3, 4])
+  assert.match(r[0].pagina, /resource\/86b38732/)
+  assert.equal(pni.arquivoDaPagina('<a class="resource-url-analytics" href="https://arquivos.saude.gov.br/pni/vacinacao_mar_2026.csv.zip">Baixar</a>'), 'https://arquivos.saude.gov.br/pni/vacinacao_mar_2026.csv.zip')
+})
+
 teste('botão Atualizar não estoura o tempo da função', () => {
   const src = fs.readFileSync(path.join(__dirname, 'coleta.js'), 'utf8')
   assert.ok(/fator:\s*FATOR_BOTAO/.test(src), 'Atualizar deveria rodar as fontes juntas com limite menor')
