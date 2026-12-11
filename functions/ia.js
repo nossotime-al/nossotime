@@ -201,6 +201,8 @@ function areaDoOrgao(nome) {
 }
 const AREA_QUADRO = { educacao: 'educacao', datasus: 'saude', datasus2: 'saude', assistencia: 'assistencia-social' }
 for (const k of [...Object.keys(ITENS_SAUDE), ...Object.keys(CARTOES_RAIOX)]) AREA_QUADRO['datasus_' + k] = 'saude'
+// Recursos federais (dono 11/12): um quadro por cartão, como a Saúde
+require('./ia-federais').acrescentar(QUADROS, NOMES_QUADRO, AREA_QUADRO)
 /** Corta listas grandes para caber no pedido (a IA recebe o essencial, não a planilha inteira). */
 function enxuto(v, prof = 0) {
   if (Array.isArray(v)) return v.slice(0, prof ? 15 : 40).map((x) => enxuto(x, prof + 1))

@@ -388,46 +388,9 @@ const FONTES = [
     // A chave fica só no segredo PORTAL_TRANSPARENCIA_CHAVE (nunca no código: os repositórios são públicos).
     id: 'emendas',
     nome: 'Emendas parlamentares',
+    // Dono 11/12: deputados federais, senadores e a bancada do estado; no governo, também o que foi para cada cidade (functions/federal.js)
     async coletar(lugar) {
-      const chave = process.env.PORTAL_TRANSPARENCIA_CHAVE
-      if (!chave) throw new Error('Falta a chave do Portal da Transparência (segredo PORTAL_TRANSPARENCIA_CHAVE).')
-      const autores = await parlamentaresDaUf(lugar.uf)
-      const ano = new Date().getFullYear()
-      const anos = [ano, ano - 1]
-      const vistas = new Map()
-      for (const a of anos) for (const autor of autores) {
-        for (let pagina = 1; pagina <= 30; pagina++) {
-          const url = `${PORTAL}/emendas?nomeAutor=${encodeURIComponent(autor.nome)}&ano=${a}&pagina=${pagina}`
-          const lista = await pegarPortal(url, chave)
-          if (!Array.isArray(lista) || !lista.length) break
-          for (const e of lista) {
-            if (!e || !e.codigoEmenda || vistas.has(e.codigoEmenda)) continue
-            if (!destinoBate(e.localidadeDoGasto, lugar)) continue
-            vistas.set(e.codigoEmenda, {
-              codigo: String(e.codigoEmenda), ano: Number(e.ano) || a, numero: String(e.numeroEmenda || ''),
-              autor: titulo(e.nomeAutor || e.autor || autor.nome), cargo: autor.cargo, tipo: String(e.tipoEmenda || ''),
-              area: titulo(e.funcao || 'Outras'), subarea: titulo(e.subfuncao || ''), destino: String(e.localidadeDoGasto || ''),
-              empenhado: valor(e.valorEmpenhado), liquidado: valor(e.valorLiquidado), pago: valor(e.valorPago),
-            })
-          }
-          if (lista.length < 15) break
-        }
-      }
-      const emendas = [...vistas.values()].sort((x, y) => y.empenhado - x.empenhado)
-      const somar = (l) => l.reduce((t, e) => ({ empenhado: t.empenhado + e.empenhado, liquidado: t.liquidado + e.liquidado, pago: t.pago + e.pago, quantidade: t.quantidade + 1 }), { empenhado: 0, liquidado: 0, pago: 0, quantidade: 0 })
-      const porArea = {}
-      for (const e of emendas) (porArea[chaveArea(e.area)] ||= { nome: e.area, lista: [] }).lista.push(e)
-      const areas = {}
-      for (const [k, v] of Object.entries(porArea)) areas[k] = { nome: v.nome, ...somar(v.lista), emendas: v.lista.slice(0, 100) }
-      const porAutor = {}
-      for (const e of emendas) (porAutor[e.autor] ||= { autor: e.autor, cargo: e.cargo, lista: [] }).lista.push(e)
-      return {
-        valor: somar(emendas).empenhado, unidade: 'R$', anos, fonte: 'Portal da Transparência (CGU)',
-        rotulo: `Emendas enviadas para ${lugar.nome}`,
-        total: somar(emendas), areas,
-        autores: Object.values(porAutor).map((x) => ({ autor: x.autor, cargo: x.cargo, ...somar(x.lista) })).sort((a, b) => b.empenhado - a.empenhado),
-        parlamentares_conferidos: autores.length,
-      }
+      return require('./federal').coletarEmendas(lugar, { autores: await parlamentaresDaUf(lugar.uf) })
     },
   },
   {
@@ -700,6 +663,8 @@ const FONTES = [
   // Raio-x da saúde (dono 11/12): hospitais, estrutura, produção, evitáveis, mulheres e crianças, doenças, câncer,
   // atenção primária e planos de saúde (functions/raiox.js). Só dado agregado e público, do lugar do cliente.
   ...require('./raiox').FONTES_RAIOX,
+  // Recursos federais (dono 11/12): transferências da União por ministério, convênios e benefícios federais
+  ...require('./federal').FONTES_FEDERAIS,
 ]
 
 /* ------------------------------------------------------------------ rodada */
@@ -713,7 +678,8 @@ const FILAS = { sinasc: 'tabnet', sih: 'tabnet', sia: 'tabnet', sim: 'tabnet', s
 const DEPOIS = { pni: 'sinasc' } // a vacinação usa os nascidos vivos como população-alvo
 // raio-x: na sonda de 11/12 cada fonte levou de 2 a 90 segundos; o limite dá folga sem passar da trava da coleta diária
 const LIMITE_MIN = { pni: 40, sisvan: 40, educacao_inep: 20, repasses_estado: 15, cadunico: 15, emendas: 15,
-  rx_hospitais: 3, rx_estrutura: 3, rx_producao: 3, rx_evitaveis: 2, rx_vida: 3, rx_doencas: 4, rx_cancer: 2, rx_aps: 3, rx_planos: 3 }
+  rx_hospitais: 3, rx_estrutura: 3, rx_producao: 3, rx_evitaveis: 2, rx_vida: 3, rx_doencas: 4, rx_cancer: 2, rx_aps: 3, rx_planos: 3,
+  transferencias_federais: 8, convenios_federais: 5, beneficios_federais: 5 }
 const LIMITE_PADRAO = 10
 const seg = (t) => `${Math.round((Date.now() - t) / 1000)}s`
 const hora = () => new Date().toISOString().slice(11, 19)
@@ -809,7 +775,8 @@ const FATOR_BOTAO = 0.5
 // Saúde em duas páginas (dono 11/12): 4 = rede e atendimento, 5 = mulheres, crianças e doenças. Mesma lista em functions/ia.js.
 const QUADROS = { ibge: ['alfabetizacao', 'ibge_perfil'], emendas: ['emendas'], siconfi: ['siconfi'], repasses: ['repasses_estado'],
   educacao: ['educacao_inep'], datasus: ['sih', 'sia', 'cnes', 'leitos', 'rx_hospitais', 'rx_estrutura', 'rx_producao', 'rx_evitaveis', 'rx_aps', 'rx_planos'],
-  datasus2: ['sinan', 'pni', 'sim', 'sinasc', 'siscan', 'sisvan', 'rx_vida', 'rx_doencas', 'rx_cancer'], assistencia: ['cadunico'] }
+  datasus2: ['sinan', 'pni', 'sim', 'sinasc', 'siscan', 'sisvan', 'rx_vida', 'rx_doencas', 'rx_cancer'], assistencia: ['cadunico'],
+  transferencias: ['transferencias_federais'], convenios: ['convenios_federais'], beneficios: ['beneficios_federais'] }
 functions.http('atualizarDados', async (req, res) => {
   const o = req.get('Origin') || ''
   if (ORIGENS.includes(o) || /^http:\/\/localhost:\d+$/.test(o)) res.set('Access-Control-Allow-Origin', o)

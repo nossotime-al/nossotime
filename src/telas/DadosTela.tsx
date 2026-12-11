@@ -8,6 +8,7 @@ import { Icone } from '../icones'
 import type { Indicador } from './DadosPublicos'
 import { BotaoRelatorioTela } from './Relatorio'
 import { ASSUNTOS_SAUDE, RAIOX_IDS, RaioxSaude, statusRaiox, useRaiox } from './RaioxSaude'
+import { EmendasDasCidades, PainelBeneficios, PainelConvenios, PainelTransferencias, statusBeneficios, statusConvenios, statusTransferencias, type Beneficios, type Convenios, type Transferencias } from './RecursosFederais'
 import './dados-publicos.css'
 
 /*
@@ -50,6 +51,11 @@ const FONTES = [
   { id: 'repasses', nome: 'Repasses do Estado', icone: 'documento' },
   { id: 'educacao', nome: 'Educação (INEP)', icone: 'escolas', areas: ['educacao'] },
   { id: 'assistencia', nome: 'Assistência Social', icone: 'equipe', areas: ['assistencia-social'] },
+  // Recursos federais (dono 11/12): um assunto por página, no modelo das outras, depois das que já existiam
+  // Secretário vê só a pasta dele (dono 11/12); Prefeito, Governador, Gabinete e super secretaria veem tudo
+  { id: 'transferencias', nome: 'Transferências da União', icone: 'dinheiro', areas: ['saude', 'educacao', 'assistencia-social'] },
+  { id: 'convenios', nome: 'Convênios federais', icone: 'documento', areas: ['saude', 'educacao', 'assistencia-social'] },
+  { id: 'beneficios', nome: 'Benefícios federais', icone: 'equipe', areas: ['assistencia-social', 'educacao', 'agricultura'] },
   { id: 'mais', nome: 'Mais fontes', icone: 'mais', breve: true },
 ] as const
 type Fonte = (typeof FONTES)[number]
@@ -109,6 +115,9 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const sc2 = useNo<SiscanDados>(`${base}/siscan`)
   const sv = useNo<SisvanDados>(`${base}/sisvan`)
   const rx = useRaiox(base)
+  const tf = useNo<Transferencias>(`${base}/transferencias_federais`)
+  const cv = useNo<Convenios>(`${base}/convenios_federais`)
+  const bf = useNo<Beneficios>(`${base}/beneficios_federais`)
   const [atualizando, setAtualizando] = useState('')
   const [cheia, setCheia] = useState(false)
   // Saúde (modelo A, pedido do dono 08/12): cada informação abre em tela cheia só dela
@@ -145,6 +154,9 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       if (!a) return ''
       return reais(area === 'saude' ? a.saude_minimo : area === 'educacao' ? a.educacao_minimo + a.fundeb : a.total) + ` em ${rp.anos?.[0]}`
     }
+    if (id === 'transferencias') return statusTransferencias(tf, area)
+    if (id === 'convenios') return statusConvenios(cv, area)
+    if (id === 'beneficios') return statusBeneficios(bf, area)
     if (id === 'emendas') { const t = area ? minhas : em?.total; return em ? (t ? reais(t.empenhado) : 'nenhuma') : 'aguardando coleta' }
     return 'em breve'
   }
@@ -199,7 +211,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
           )
         })}
       </div>}
-      {!saude && <BotoesAnalise key={atual} faixa={unica} quadro={atual} nomeQuadro={FONTES.find((f) => f.id === atual)?.nome ?? ''} area={area} ir={ir} />}
+      {!saude && !['transferencias', 'convenios', 'beneficios'].includes(atual) && <BotoesAnalise key={atual} faixa={unica} quadro={atual} nomeQuadro={FONTES.find((f) => f.id === atual)?.nome ?? ''} area={area} ir={ir} />}
       <div ref={quadroRef} className={unica ? "dp-conteudo" : undefined}>
       {atual === 'ibge' && <><PainelPerfil pf={pf} lugar={lugar} /><PainelIbge lugar={lugar} alfa={alfa} /></>}
       {atual === 'educacao' && <PainelEducacao ed={ed} />}
@@ -229,6 +241,10 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       {atual === 'repasses' && <PainelRepasses rp={rp} area={area} local={lugar?.nome || nomeOrg} />}
       {atual === 'siconfi' && <PainelSiconfi sc={sc} area={area} />}
       {atual === 'emendas' && <PainelEmendas em={em} area={area} local={lugar?.nome || nomeOrg} />}
+      {atual === 'emendas' && !area && lugar?.tipo === 'estado' && <EmendasDasCidades em={em} />}
+      {atual === 'transferencias' && <PainelTransferencias tf={tf} area={area} estado={lugar?.tipo === 'estado'} ir={ir} />}
+      {atual === 'convenios' && <PainelConvenios cv={cv} area={area} estado={lugar?.tipo === 'estado'} ir={ir} />}
+      {atual === 'beneficios' && <PainelBeneficios bf={bf} area={area} estado={lugar?.tipo === 'estado'} uf={lugar?.uf} ir={ir} />}
       </div>
     </div>
   )

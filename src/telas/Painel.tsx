@@ -364,7 +364,7 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
     <FolhaDetalhe eu={eu} membros={membros} ir={ir} />
   </>
   // Dono 08/12: uma página exclusiva para cada dado (4 IBGE, 5 Emendas...). Os avisos vão para a página do dado a que se referem.
-  const ALERTAS_DA_PAGINA: Record<string, string[]> = { emendas: ['emendas'], siconfi: ['siconfi'], repasses: ['repasses_estado'], assistencia: ['cadunico'] }
+  const ALERTAS_DA_PAGINA: Record<string, string[]> = { emendas: ['emendas'], transferencias: ['transferencias_federais'], convenios: ['convenios_federais'], siconfi: ['siconfi'], repasses: ['repasses_estado'], assistencia: ['cadunico'] }
   const paginasDados = dados?.fontes.map((f) => ({ id: f.id, nome: f.nome, no: <>
     <div className="pd-alertas">
       {ALERTAS_DA_PAGINA[f.id] && <AlertasRecursos eu={eu} todas={dadosTodos} nomeOrg={nomeOrg ?? ''} fontes={ALERTAS_DA_PAGINA[f.id]} />}
