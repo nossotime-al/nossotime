@@ -47,7 +47,7 @@ async function main() {
 
   const uids = {}
   for (const c of CONTAS) {
-    const senha = crypto.randomBytes(18).toString('base64url')
+    const senha = crypto.randomBytes(18).toString('base64url') + 'Aa1!' // regra de senha do login: maiúscula, minúscula, número e símbolo
     mascara(senha)
     let u = await admin.auth().getUserByEmail(c.email).catch(() => null)
     if (!u) u = await admin.auth().createUser({ email: c.email, password: senha, displayName: c.nome, emailVerified: true })
