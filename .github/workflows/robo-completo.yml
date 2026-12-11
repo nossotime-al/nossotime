@@ -6,9 +6,8 @@ name: Robô completo (cliente de teste)
 # 11/12: tocando em tudo, cada rodada leva cerca de 30 minutos. Para caber nos 1.800 minutos, roda uma vez por dia
 # (4h07 em Maceió, cerca de 900 minutos por mês). O que achar de novo vai sozinho para o WhatsApp e o celular do dono
 # (uma vez a cada 24 horas por problema). Se passar para o Google Cloud, pode voltar a rodar mais vezes.
+# 11/12: a rodada agendada passou para o Google Cloud (gcp/robo-job.sh, 3 vezes por dia). Aqui fica só o botão manual, de reserva.
 on:
-  schedule:
-    - cron: '7 7 * * *'
   workflow_dispatch:
     inputs:
       avisar:
