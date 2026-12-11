@@ -214,6 +214,53 @@ async function repassesImpostos(cnpj, ano) {
   }
   return linhas
 }
+/* Plano B dos repasses (11/12): o Portal da Transparência de Alagoas não abre de fora do Brasil (o robô roda nos EUA).
+ * Os mesmos impostos que o Estado repassa (cota-parte do ICMS, do IPVA e do IPI-exportação) estão nas contas que a
+ * própria prefeitura manda ao Tesouro: RREO Anexo 03 (Receita Corrente Líquida), mês a mês. O bimestre p traz os
+ * 12 últimos meses (<MR-11> ... <MR>), e <MR> é o último mês do bimestre: os meses do ano são os 2p últimos. */
+const MESES_NOME = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
+const COTAS = [[/CotaParteDoICMS/i, 'ICMS (cota-parte)'], [/CotaParteDoIPVA/i, 'IPVA (cota-parte)'], [/CotaParteDoIPI/i, 'IPI-exportação (cota-parte)']]
+async function anexo3(ente, ano, periodo) {
+  return siconfi(`rreo?an_exercicio=${ano}&nr_periodo=${periodo}&co_tipo_demonstrativo=RREO&no_anexo=${encodeURIComponent('RREO-Anexo 03')}&co_esfera=M&id_ente=${ente}`)
+}
+function cotasDoAno(itens, periodo) {
+  const meses = 2 * periodo
+  const colunas = new Set(Array.from({ length: meses }, (_, i) => (i === 0 ? '<MR>' : `<MR-${i}>`)))
+  const porTipo = {}
+  for (const it of itens) {
+    const tipo = (COTAS.find(([re]) => re.test(it.cod_conta || '')) || [])[1]
+    if (!tipo || !colunas.has(String(it.coluna || '').trim())) continue
+    porTipo[tipo] = (porTipo[tipo] || 0) + valor(it.valor)
+  }
+  const base = Object.values(porTipo).reduce((n, v) => n + v, 0)
+  return {
+    total: base, base, fundeb: 0, tipos: Object.entries(porTipo).map(([tipo, v]) => ({ tipo, valor: v })).sort((a, b) => b.valor - a.valor),
+    saude_minimo: base * 0.15, educacao_minimo: base * 0.25, ate_mes: meses, periodo_rotulo: `jan a ${MESES_NOME[meses - 1]}`,
+  }
+}
+/** Último bimestre publicado de um ano (do 6º para o 1º). */
+async function ultimoAnexo3(ente, ano, desde = 6) {
+  for (let p = desde; p >= 1; p--) {
+    const itens = await anexo3(ente, ano, p)
+    if (itens.some((i) => COTAS.some(([re]) => re.test(i.cod_conta || '')))) return { periodo: p, itens }
+  }
+  return null
+}
+/** Repasses de impostos do Estado para uma cidade, pelo Tesouro: { ano: separado } dos anos pedidos que existirem. */
+async function repassesTesouro(ente, anos) {
+  const porAno = {}
+  for (const a of anos) {
+    const u = await ultimoAnexo3(ente, a)
+    if (u) porAno[a] = cotasDoAno(u.itens, u.periodo)
+  }
+  return porAno
+}
+/** O portal de Alagoas responde? Uma tentativa curta, para não gastar minutos esperando um site que não abre daqui. */
+async function portalALAbre() {
+  const r = await fetch(`${TRANSP_AL}/`, { signal: AbortSignal.timeout(15000) }).catch(() => null)
+  return !!(r && r.status < 500)
+}
+
 /** GET na API de Alagoas (precisa do cabeçalho X-Requested-With). Tenta 3 vezes. */
 async function getAL(caminho) {
   for (let i = 0; i < 3; i++) {
@@ -459,6 +506,17 @@ const FONTES = [
       if (lugar.tipo === 'municipio') {
         const cnpj = cnpjDe(lugar.codigo)
         if (cnpj.length !== 14) throw new Error('Não achei o CNPJ da prefeitura no Tesouro.')
+        if (!(await portalALAbre())) {
+          // plano B: contas da prefeitura no Tesouro (o último dado publicado, mesmo que de meses atrás)
+          const porAno = await repassesTesouro(lugar.codigo, anos)
+          const tem = anos.filter((a) => porAno[a])
+          if (!tem.length) throw new Error('O portal de Alagoas não abre daqui e a prefeitura ainda não mandou ao Tesouro as contas com os repasses.')
+          return {
+            valor: porAno[tem[0]].total, unidade: 'R$', anos: tem, fonte: 'Tesouro Nacional (Siconfi), contas da prefeitura', cnpj,
+            rotulo: `Repasses do Estado para ${lugar.nome}`, por_ano: porAno, periodo_rotulo: `${porAno[tem[0]].periodo_rotulo} de ${tem[0]}`,
+            aviso_area: 'Impostos que o Estado repassou (ICMS, IPVA e IPI), como a prefeitura informou ao Tesouro. A parte de Saúde (15%) e de Educação (25%) é calculada pela lei. O FUNDEB não entra aqui.',
+          }
+        }
         const porAno = {}
         for (const a of anos) porAno[a] = separarImpostos(await repassesImpostos(cnpj, a))
         // convênios das secretarias estaduais (já vêm por área); falha aqui não derruba os impostos
@@ -472,6 +530,28 @@ const FONTES = [
       }
       // governo: todos os municípios do estado
       const municipios = [...lista.values()].filter((e) => e.uf === lugar.uf && e.esfera === 'M')
+      if (!(await portalALAbre())) {
+        // plano B: contas de cada prefeitura no Tesouro, no último bimestre publicado do ano (ou do ano anterior)
+        const linhas = []
+        let usado = null
+        for (const a of anos) {
+          for (const m of municipios) {
+            const u = await ultimoAnexo3(m.cod_ibge, a, usado && usado.ano === a ? usado.periodo : 6).catch(() => null)
+            if (!u) continue
+            if (!usado) usado = { ano: a, periodo: u.periodo }
+            const r = cotasDoAno(u.itens, u.periodo)
+            linhas.push({ municipio: String(m.ente || '').replace(/^Prefeitura Municipal de /i, ''), cod_ibge: String(m.cod_ibge), total: r.total, saude_minimo: r.saude_minimo, educacao_minimo: r.educacao_minimo, ate_mes: r.ate_mes })
+          }
+          if (linhas.length) break
+        }
+        if (!linhas.length) throw new Error('O portal de Alagoas não abre daqui e as prefeituras ainda não mandaram ao Tesouro as contas com os repasses.')
+        linhas.sort((a, b) => b.total - a.total)
+        return {
+          valor: linhas.reduce((n, l) => n + l.total, 0), unidade: 'R$', anos: [usado.ano], fonte: 'Tesouro Nacional (Siconfi), contas das prefeituras',
+          rotulo: `Repasses do Estado aos municípios de ${lugar.nome}`, municipios: linhas, periodo_rotulo: `até o ${usado.periodo}º bimestre de ${usado.ano}`,
+          aviso_area: `Impostos que o Estado repassou (ICMS, IPVA e IPI), como cada prefeitura informou ao Tesouro. ${municipios.length - linhas.length} prefeitura(s) ainda sem as contas do período.`,
+        }
+      }
       const linhas = []
       for (const m of municipios) {
         const cnpj = String(m.cnpj || '').replace(/\D/g, '')
@@ -620,30 +700,53 @@ const FONTES = [
 ]
 
 /* ------------------------------------------------------------------ rodada */
-async function coletarInstituicao(inst, grupo, agora, soFonte) {
+/* Encurtar a coleta (dono 11/12): antes as 16 fontes rodavam uma depois da outra e uma fonte travada (SISVAN)
+ * segurava todas: a coleta passava de 2 horas e era cortada sem gravar o resto. Agora:
+ *  - as fontes rodam ao mesmo tempo; só as do mesmo site ficam na mesma fila (TABNET do DATASUS: uma de cada vez);
+ *  - cada fonte tem um limite de tempo; passou, fica o último dado bom e o erro diz que demorou;
+ *  - o registro mostra cada fonte terminando, com o tempo dela. */
+const FILAS = { sinasc: 'tabnet', sih: 'tabnet', sia: 'tabnet', sim: 'tabnet', siscan: 'tabnet' }
+const DEPOIS = { pni: 'sinasc' } // a vacinação usa os nascidos vivos como população-alvo
+const LIMITE_MIN = { pni: 40, sisvan: 40, educacao_inep: 20, repasses_estado: 15, cadunico: 15, emendas: 15 }
+const LIMITE_PADRAO = 10
+const seg = (t) => `${Math.round((Date.now() - t) / 1000)}s`
+const hora = () => new Date().toISOString().slice(11, 19)
+
+/** Promessa com limite de tempo: passou, rejeita com uma mensagem simples. */
+function comLimite(p, min, nome) {
+  let t
+  const limite = new Promise((ok, falha) => { t = setTimeout(() => falha(new Error(`${nome} demorou mais de ${min} minutos; ficou o último dado`)), min * 60e3) })
+  return Promise.race([p, limite]).finally(() => clearTimeout(t))
+}
+
+async function coletarInstituicao(inst, grupo, agora, soFontes, { fator = 1, log = console.log, fontes = FONTES, lugarPronto } = {}) {
+  const lista = soFontes ? [].concat(soFontes) : null
   const base = `instituicoes_extensoes/${inst}/indicadores`
-  const resumo = { inst, ok: [], falhou: [] }
+  const resumo = { inst, ok: [], falhou: [], tempos: {} }
   let lugar
-  try { lugar = await acharLugar(grupo) } catch (x) { lugar = { erro: `IBGE fora do ar: ${x.message}` } }
+  try { lugar = lugarPronto || await acharLugar(grupo) } catch (x) { lugar = { erro: `IBGE fora do ar: ${x.message}` } }
   if (lugar.erro) {
     await db().ref(`${base}/lugar`).update({ erro: lugar.erro, tentativa_em: agora })
     resumo.falhou.push(`lugar: ${lugar.erro}`)
     return resumo
   }
   await db().ref(`${base}/lugar`).set({ ...lugar, tentativa_em: agora, achado_em: agora })
-  for (const f of FONTES) {
-    if (soFonte && f.id !== soFonte) continue
+
+  async function uma(f) {
     // fonte que muda pouco (ex.: INEP, uma vez por ano): só roda de novo depois de intervaloDias
-    if (f.intervaloDias && !soFonte) {
+    if (f.intervaloDias && !lista) {
       const ja = (await db().ref(`${base}/${f.id}`).get()).val()
-      if (ja && ja.coletado_em && !ja.erro && agora - ja.coletado_em < f.intervaloDias * 864e5) { resumo.ok.push(`${f.id} (ainda vale)`); continue }
+      if (ja && ja.coletado_em && !ja.erro && agora - ja.coletado_em < f.intervaloDias * 864e5) { resumo.ok.push(`${f.id} (ainda vale)`); return }
     }
+    const t0 = Date.now()
+    const min = Math.max(1, Math.round((LIMITE_MIN[f.id] || LIMITE_PADRAO) * fator))
     try {
       const antigo = (await db().ref(`${base}/${f.id}`).get()).val()
-      const d = await f.coletar(lugar, { grupo, antigo, base, db })
+      const d = await comLimite(f.coletar(lugar, { grupo, antigo, base, db }), min, f.nome)
       // dado bom: grava por cima, com a data da coleta
-      await db().ref(`${base}/${f.id}`).set({ ...d, nome: f.nome, local_nome: lugar.tipo === 'municipio' ? `${lugar.nome} (${lugar.uf})` : lugar.nome, local_codigo: lugar.codigo, coletado_em: agora, tentativa_em: agora })
+      await db().ref(`${base}/${f.id}`).set({ ...d, nome: f.nome, local_nome: lugar.tipo === 'municipio' ? `${lugar.nome} (${lugar.uf})` : lugar.nome, local_codigo: lugar.codigo, coletado_em: Date.now(), tentativa_em: Date.now() })
       resumo.ok.push(f.id)
+      log(`[${hora()}] ${inst} ${f.id}: ok (${seg(t0)})`)
       // B1-07: valor novo pago (emenda, repasse) vira alerta no painel + celular (+ WhatsApp na finalização)
       try {
         const n = await require('./alertas').gerarAlertas(inst, f.id, antigo, d)
@@ -651,37 +754,52 @@ async function coletarInstituicao(inst, grupo, agora, soFonte) {
       } catch (x) { resumo.falhou.push(`alertas ${f.id}: ${x.message}`) }
     } catch (x) {
       // falhou: o último dado bom fica; só marca a tentativa e o erro
-      await db().ref(`${base}/${f.id}`).update({ tentativa_em: agora, erro: String(x.message || x).slice(0, 300) })
-      resumo.falhou.push(`${f.id}: ${x.message}`)
+      const erro = String(x.message || x).slice(0, 300)
+      await db().ref(`${base}/${f.id}`).update({ tentativa_em: Date.now(), erro }).catch(() => undefined)
+      resumo.falhou.push(`${f.id}: ${erro}`)
+      log(`[${hora()}] ${inst} ${f.id}: ERRO (${seg(t0)}) ${erro}`)
     }
+    resumo.tempos[f.id] = Math.round((Date.now() - t0) / 1000)
   }
+
+  // filas: fontes do mesmo site em sequência; filas diferentes ao mesmo tempo
+  const escolhidas = fontes.filter((f) => !lista || lista.includes(f.id))
+  const feitas = {}
+  const filas = {}
+  for (const f of escolhidas) (filas[FILAS[f.id] || f.id] ||= []).push(f)
+  await Promise.all(Object.values(filas).map(async (fila) => {
+    for (const f of fila) {
+      const antes = DEPOIS[f.id] && feitas[DEPOIS[f.id]]
+      feitas[f.id] = (async () => { if (antes) await antes.catch(() => undefined); await uma(f) })()
+      await feitas[f.id]
+    }
+  }))
   return resumo
 }
 
-async function rodada(soInst) {
+async function rodada(soInst, opcoes) {
   const clientes = Object.values((await db().ref('timeadm/clientes').get()).val() || {}).filter((c) => c && c.id && c.status !== 'suspenso')
   const grupos = {}
   for (const c of clientes) (grupos[instituicaoDe(c)] ||= []).push(c)
   const agora = Date.now()
-  const saida = []
-  for (const [inst, grupo] of Object.entries(grupos)) {
-    if (soInst && inst !== soInst) continue
-    saida.push(await coletarInstituicao(inst, grupo, agora))
-  }
-  return saida
+  // instituições ao mesmo tempo também (os arquivos grandes são baixados uma vez só e servem a todas)
+  return Promise.all(Object.entries(grupos).filter(([inst]) => !soInst || inst === soInst)
+    .map(([inst, grupo]) => coletarInstituicao(inst, grupo, agora, null, opcoes)))
 }
 
 /** "Atualizar agora" (botão do WhatsApp, Modelo B): roda só uma fonte de uma instituição, na hora. */
-async function coletarFonteAgora(inst, fonteId) {
+async function coletarFonteAgora(inst, fonteId, opcoes) {
   const clientes = Object.values((await db().ref('timeadm/clientes').get()).val() || {}).filter((c) => c && c.id && c.status !== 'suspenso' && instituicaoDe(c) === inst)
   if (!clientes.length) return { inst, ok: [], falhou: ['cliente não achado'] }
-  return coletarInstituicao(inst, clientes, Date.now(), fonteId)
+  return coletarInstituicao(inst, clientes, Date.now(), fonteId, opcoes)
 }
 
 /* Botão "Atualizar agora" da tela Dados públicos (pedido do dono 06/12). Quem está logado e é membro ativo da
  * instituição pede; roda na hora só as fontes daquele quadro. Uma vez a cada 5 minutos por fonte, para não sobrecarregar
  * os sites do governo. */
 const ORIGENS = ['https://nossotime.site', 'https://www.nossotime.site']
+// no botão, cada fonte pode usar até metade do limite da coleta diária (a função tem 30 minutos no total)
+const FATOR_BOTAO = 0.5
 const QUADROS = { ibge: ['alfabetizacao', 'ibge_perfil'], emendas: ['emendas'], siconfi: ['siconfi'], repasses: ['repasses_estado'],
   educacao: ['educacao_inep'], datasus: ['sinan', 'sih', 'sia', 'sim', 'sinasc', 'siscan', 'sisvan', 'cnes', 'leitos', 'pni'], assistencia: ['cadunico'] }
 functions.http('atualizarDados', async (req, res) => {
@@ -699,12 +817,22 @@ functions.http('atualizarDados', async (req, res) => {
   const membro = Object.values(orgs).some((org) => org && org.membros && org.membros[u.uid] && org.membros[u.uid].ativo)
   const dono = u.email === 'bene.jr84@gmail.com' && u.email_verified
   if (!membro && !dono) return res.status(403).json({ erro: 'sem acesso' })
+  // 11/12: antes as 10 fontes da Saúde rodavam uma depois da outra e passavam dos 9 minutos da função (erro 504,
+  // nada atualizava). Agora rodam juntas (TABNET em fila), cada uma com limite, e cada uma grava assim que chega:
+  // a tela mostra o número novo sem esperar as outras.
   const saida = []
+  const pedir = []
   for (const f of fontes) {
     const ja = (await db().ref(`instituicoes_extensoes/${inst}/indicadores/${f}`).get()).val()
-    if (ja && ja.tentativa_em && Date.now() - ja.tentativa_em < 5 * 60e3) { saida.push({ fonte: f, ok: true, recente: true }); continue }
-    const r = await coletarFonteAgora(inst, f).catch((x) => ({ falhou: [x.message] }))
-    saida.push({ fonte: f, ok: !(r.falhou && r.falhou.length), erro: (r.falhou || [])[0] })
+    if (ja && ja.tentativa_em && Date.now() - ja.tentativa_em < 5 * 60e3) saida.push({ fonte: f, ok: true, recente: true })
+    else pedir.push(f)
+  }
+  if (pedir.length) {
+    const r = await coletarFonteAgora(inst, pedir, { fator: FATOR_BOTAO }).catch((x) => ({ ok: [], falhou: pedir.map((f) => `${f}: ${x.message}`) }))
+    for (const f of pedir) {
+      const erro = (r.falhou || []).find((e) => e.startsWith(`${f}:`))
+      saida.push({ fonte: f, ok: !erro, erro: erro ? erro.slice(f.length + 2) : undefined })
+    }
   }
   res.json({ fontes: saida })
 })
@@ -716,4 +844,4 @@ functions.http('coletaDados', async (req, res) => {
   } catch (x) { console.error(x); res.status(500).send(String(x.message || x)) }
 })
 
-module.exports = { coletarFonteAgora, separarImpostos, nomeDoLugar, ufDoTexto, instituicaoDe, acharLugar, FONTES, rodada, valor, destinoBate, titulo }
+module.exports = { QUADROS, FILAS, LIMITE_MIN, comLimite, coletarInstituicao, cotasDoAno, coletarFonteAgora, separarImpostos, nomeDoLugar, ufDoTexto, instituicaoDe, acharLugar, FONTES, rodada, valor, destinoBate, titulo }

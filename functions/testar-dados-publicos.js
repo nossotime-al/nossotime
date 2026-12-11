@@ -1,0 +1,213 @@
+/* Travas dos Dados públicos (11/12, pedido do dono): estes testes rodam antes de publicar e barram a volta dos erros que já
+ * aconteceram no painel. Não usam internet nem o banco de verdade (banco de mentira em memória).
+ *  - todo quadro que a tela mostra tem análise da IA (nada de erro ao clicar);
+ *  - a IA analisa mesmo sem dado (fonte vazia entra como "sem_dado", nunca erro);
+ *  - leitura do TABNET (acentos, códigos HTML, tabela nova do SISCAN), anos dos arquivos, prematuros, repasses pelo Tesouro;
+ *  - coleta em paralelo: fonte lenta é cortada pelo limite e o último dado bom fica no painel.
+ * Rodar: node functions/testar-dados-publicos.js (sai com código 1 se alguma trava falhar). */
+const Module = require('module')
+const fs = require('fs')
+const path = require('path')
+const assert = require('assert')
+
+/* ---------- banco de mentira e pacotes de mentira (o teste roda sem instalar nada) */
+const dados = {}
+const pegarCaminho = (p) => p.split('/').filter(Boolean).reduce((o, k) => (o == null ? undefined : o[k]), dados)
+function ref(p) {
+  const partes = p.split('/').filter(Boolean)
+  const pai = () => partes.slice(0, -1).reduce((o, k) => (o[k] ||= {}), dados)
+  const r = {
+    get: async () => ({ val: () => (pegarCaminho(p) === undefined ? null : JSON.parse(JSON.stringify(pegarCaminho(p)))), exists: () => pegarCaminho(p) !== undefined }),
+    set: async (v) => { pai()[partes.at(-1)] = JSON.parse(JSON.stringify(v)) },
+    update: async (v) => { const o = (pai()[partes.at(-1)] ||= {}); Object.assign(o, JSON.parse(JSON.stringify(v))) },
+    push: async (v) => { const id = 'id' + Math.random().toString(36).slice(2); await ref(`${p}/${id}`).set(v); return { key: id } },
+    remove: async () => { delete pai()[partes.at(-1)] },
+    child: (c) => ref(`${p}/${c}`),
+    transaction: async (fn) => { const v = fn(pegarCaminho(p) ?? null); await r.set(v); return { committed: true, snapshot: { val: () => v } } },
+    orderByChild: () => r, limitToLast: () => r, equalTo: () => r, startAt: () => r,
+    once: async () => (await r.get()),
+  }
+  return r
+}
+const adminFalso = { initializeApp: () => undefined, apps: [1], database: Object.assign(() => ({ ref }), { ServerValue: { TIMESTAMP: 0, increment: (n) => n } }), auth: () => ({ verifyIdToken: async () => { throw new Error('sem login no teste') } }) }
+const falsos = {
+  'firebase-admin': adminFalso,
+  '@google-cloud/functions-framework': { http: () => undefined, cloudEvent: () => undefined },
+  'adm-zip': function AdmZip() { throw new Error('zip não usado no teste') },
+  yauzl: {},
+  '@anthropic-ai/sdk': function Anthropic() { return {} },
+}
+const carregar = Module._load
+Module._load = function (pedido, ...resto) {
+  if (Object.prototype.hasOwnProperty.call(falsos, pedido)) return falsos[pedido]
+  return carregar.call(this, pedido, ...resto)
+}
+global.fetch = async () => { throw new Error('sem internet no teste') }
+
+/* ---------- testes */
+const testes = []
+const teste = (nome, fn) => testes.push([nome, fn])
+const raiz = path.join(__dirname, '..')
+const ler = (f) => fs.readFileSync(path.join(raiz, f), 'utf8')
+
+const ia = require('./ia')
+const coleta = require('./coleta')
+const sih = require('./sih')
+const sim = require('./sim')
+const sinasc = require('./sinasc')
+const siscan = require('./siscan')
+
+/** Quadros que a tela mostra, lidos do próprio código da tela (se a tela ganhar quadro novo, a trava pega). */
+function quadrosDaTela() {
+  const tela = ler('src/telas/DadosTela.tsx')
+  const bloco = (nome) => { const i = tela.indexOf(`const ${nome} = [`); assert.ok(i >= 0, `não achei ${nome} em DadosTela.tsx`); return tela.slice(i, tela.indexOf('] as const', i)) }
+  const fontes = [...bloco('FONTES').matchAll(/\{ id: '([a-z_]+)'[^}]*\}/g)].filter((m) => !/breve: true/.test(m[0])).map((m) => m[1])
+  const saude = [...bloco('CARTOES_SAUDE').matchAll(/\['([a-z_]+)', '/g)].map((m) => m[1])
+  const cart = ler('src/telas/banco/cartoes.tsx')
+  const i = cart.indexOf('function ResumoNumero')
+  const numero = [...cart.slice(i, cart.indexOf('\n', cart.indexOf('const ops', i))).matchAll(/\['([a-z_]+)', '/g)].map((m) => m[1])
+  return { fontes, saude, numero }
+}
+
+teste('todo quadro da tela tem análise da IA (não dá erro ao clicar)', () => {
+  const { fontes, saude, numero } = quadrosDaTela()
+  assert.ok(fontes.length >= 7 && saude.length >= 10 && numero.length >= 5, 'listas da tela vieram vazias')
+  for (const q of fontes) assert.ok(ia.QUADROS[q], `quadro "${q}" da tela não existe na IA`)
+  for (const k of saude) assert.ok(ia.QUADROS['datasus_' + k], `saúde "${k}" da tela não tem análise própria na IA`)
+  for (const f of numero) assert.ok(Object.prototype.hasOwnProperty.call(ia.FONTES_BANCO, f), `"${f}" do Banco de dados não existe na IA`)
+})
+
+teste('IA e coleta usam os mesmos quadros e toda fonte existe na coleta', () => {
+  const ids = new Set(coleta.FONTES.map((f) => f.id))
+  for (const [q, fs] of Object.entries(coleta.QUADROS)) {
+    assert.deepStrictEqual(ia.QUADROS[q], fs, `quadro "${q}" diferente entre IA e coleta`)
+    for (const f of fs) assert.ok(ids.has(f), `fonte "${f}" do quadro "${q}" não existe na coleta`)
+  }
+  for (const [q, fs] of Object.entries(ia.QUADROS)) for (const f of fs) assert.ok(ids.has(f), `IA pede a fonte "${f}" (${q}) que a coleta não tem`)
+})
+
+teste('IA analisa mesmo sem dado: fonte vazia vira "sem_dado", nunca erro', async () => {
+  dados.instituicoes_extensoes = { t1: { indicadores: { cnes: { unidades: [{ nome: 'UBS A' }], coletado_em: 1 }, pni: { erro: 'site fora', tentativa_em: Date.now() } } } }
+  const base = ref('instituicoes_extensoes/t1')
+  const d = await ia.dadosDoQuadro(base, ia.QUADROS.datasus)
+  assert.ok(d.cnes && !d.cnes.sem_dado, 'CNES com dado deveria ir inteiro')
+  assert.strictEqual(d.pni.sem_dado, true); assert.match(d.pni.motivo, /falhou/)
+  assert.strictEqual(d.sisvan.sem_dado, true); assert.match(d.sisvan.motivo, /ainda não coletado/)
+  assert.strictEqual(Object.keys(d).length, ia.QUADROS.datasus.length)
+  const ia_src = fs.readFileSync(path.join(__dirname, 'ia.js'), 'utf8')
+  assert.ok(!/status\(409\)[^\n]*(sem dado|nenhum dado|sem dados)/i.test(ia_src), 'voltou a recusar análise por falta de dado (409)')
+})
+
+teste('IA entende a resposta mesmo com texto em volta do JSON', () => {
+  assert.deepStrictEqual(ia.lerJson('{"a":1}'), { a: 1 })
+  assert.deepStrictEqual(ia.lerJson('```json\n{"a":1}\n```'), { a: 1 })
+  assert.deepStrictEqual(ia.lerJson('Aqui está: {"a":{"b":2}} fim'), { a: { b: 2 } })
+  assert.strictEqual(ia.lerJson('sem json'), null)
+})
+
+teste('TABNET: pedido vai em latin1 (senão vem "nenhum registro")', () => {
+  assert.strictEqual(sih.latin1('Município=São Paulo'), 'Munic%EDpio=S%E3o+Paulo')
+  assert.strictEqual(sih.latin1('Arquivos=spal2610.dbf'), 'Arquivos=spal2610.dbf')
+  assert.strictEqual(sih.latin1('x=%E1'), 'x=%E1')
+})
+
+teste('TABNET: acentos em código HTML são lidos (colunas não trocam)', () => {
+  assert.strictEqual(sih.entidades('Interna&ccedil;&otilde;es &#233; &Aacute;'), 'Internações é Á')
+  const t = sih.lerTabela('<PRE>"M&ecirc;s";"Interna&ccedil;&otilde;es";"Valor total"\n"2026 Set";7484;15141451,06\n</PRE>')
+  assert.deepStrictEqual(t[0], ['Mês', 'Internações', 'Valor total'])
+  assert.deepStrictEqual(t[1], ['2026 Set', 7484, 15141451.06])
+  assert.throws(() => sih.lerTabela('<p>Nenhum registro selecionado.</p>'), /Nenhum registro/i)
+})
+
+teste('TABNET: opção com espaço no valor é lida inteira', () => {
+  const f = sih.lerFormulario('<form action="/cgi/tabcgi.exe?x"><select name="Linha"><option value="Mês/Ano processamento">M&ecirc;s/Ano</option></select></form>')
+  const op = (f.campos.Linha || [])[0]
+  assert.ok(op, 'opção não lida'); assert.strictEqual(op.valor, 'Mês/Ano processamento'); assert.strictEqual(op.texto, 'Mês/Ano')
+})
+
+teste('SIM/SINASC: arquivo "99" é 1999 e "24" é 2024 (não pega ano errado)', () => {
+  assert.strictEqual(sim.anoArquivo('dobral99.dbf'), 1999)
+  assert.strictEqual(sim.anoArquivo('nval24.dbf'), 2024)
+  assert.strictEqual(sim.anoArquivo('nval2023.dbf'), 2023)
+})
+
+teste('SINASC: prematuros contam 22 a 36 semanas ("De 32 a 36 semanas")', () => {
+  for (const t of ['Menos de 22 semanas', 'De 22 a 27 semanas', 'De 28 a 31 semanas', 'De 32 a 36 semanas']) assert.ok(sinasc.prematuro(sih.sem(t)), t)
+  for (const t of ['De 37 a 41 semanas', '42 semanas e mais', 'Ignorado']) assert.ok(!sinasc.prematuro(sih.sem(t)), t)
+})
+
+teste('SISCAN: tabela da tela nova do TABNET é lida', () => {
+  const t = siscan.lerTabelaHtml('<table><tr><td>x</td></tr></table><table><tr><th>M&ecirc;s/Ano</th><th>Exames</th></tr><tr><td>Mar&ccedil;o/2026</td><td>1.234</td></tr><tr><td>Total</td><td>-</td></tr></table>')
+  assert.deepStrictEqual(t, [['Mês/Ano', 'Exames'], ['Março/2026', 1234], ['Total', 0]])
+  assert.strictEqual(sih.mesDe('MARÇO/2026'), '2026-03')
+})
+
+teste('Repasses pelo Tesouro: soma só os meses do período (cota-parte ICMS e IPVA)', () => {
+  const itens = [
+    { cod_conta: 'RREO3CotaParteDoICMS', coluna: '<MR>', valor: 100 }, { cod_conta: 'RREO3CotaParteDoICMS', coluna: '<MR-1>', valor: 50 },
+    { cod_conta: 'RREO3CotaParteDoICMS', coluna: '<MR-2>', valor: 999 }, { cod_conta: 'RREO3CotaParteDoIPVA', coluna: '<MR>', valor: 10 },
+    { cod_conta: 'RREO3CotaParteDoICMS', coluna: 'TOTAL (ÚLTIMOS 12 MESES)', valor: 5000 }, { cod_conta: 'RREO3OutraReceita', coluna: '<MR>', valor: 7 },
+  ]
+  const r = coleta.cotasDoAno(itens, 1)
+  assert.strictEqual(r.total, 160); assert.strictEqual(r.ate_mes, 2); assert.strictEqual(r.saude_minimo, 24)
+})
+
+teste('limite de tempo: fonte lenta é cortada com mensagem simples', async () => {
+  const lenta = new Promise((ok) => setTimeout(ok, 5000))
+  await assert.rejects(coleta.comLimite(lenta, 0.001, 'Vacinação'), /Vacinação demorou mais de 0.001 minutos; ficou o último dado/)
+  assert.strictEqual(await coleta.comLimite(Promise.resolve(7), 1, 'x'), 7)
+})
+
+teste('coleta em paralelo: TABNET em fila, outras juntas, erro mantém o último dado', async () => {
+  dados.instituicoes_extensoes = { t2: { indicadores: { sih: { internacoes: 99, coletado_em: 1 } } } }
+  const ordem = []
+  const espera = (ms) => new Promise((ok) => setTimeout(ok, ms))
+  const f = (id, ms, falha) => ({ id, nome: id, coletar: async () => { ordem.push(`+${id}`); await espera(ms); ordem.push(`-${id}`); if (falha) throw new Error('site fora'); return { valor: 1 } } })
+  const fontes = [f('sinasc', 30), f('sih', 30, true), f('cnes', 10), f('pni', 5)]
+  const t0 = Date.now()
+  const r = await coleta.coletarInstituicao('t2', [], Date.now(), null, { fontes, lugarPronto: { tipo: 'municipio', nome: 'Teste', uf: 'AL', codigo: '2704302' }, log: () => undefined })
+  // TABNET (sinasc, sih) um de cada vez; CNES junto
+  assert.ok(ordem.indexOf('-sinasc') < ordem.indexOf('+sih'), 'TABNET deveria ir em fila: ' + ordem)
+  assert.ok(ordem.indexOf('+cnes') < ordem.indexOf('-sinasc'), 'CNES deveria rodar junto: ' + ordem)
+  // vacinação espera os nascimentos (população-alvo)
+  assert.ok(ordem.indexOf('-sinasc') < ordem.indexOf('+pni'), 'PNI deveria esperar o SINASC: ' + ordem)
+  assert.ok(Date.now() - t0 < 200, 'demorou como se fosse uma de cada vez')
+  const sihGravado = dados.instituicoes_extensoes.t2.indicadores.sih
+  assert.strictEqual(sihGravado.internacoes, 99, 'erro apagou o último dado bom'); assert.match(sihGravado.erro, /site fora/)
+  assert.ok(r.ok.includes('cnes') && r.falhou.some((x) => x.startsWith('sih')))
+  assert.ok(Object.keys(r.tempos).length === 4, 'faltou o tempo de cada fonte no registro')
+})
+
+teste('coleta diária cabe no tempo: limites somados não passam da trava do GitHub', () => {
+  const wf = ler('.github/workflows/coleta-dados.yml')
+  const trava = Number((wf.match(/timeout-minutes:\s*(\d+)/) || [])[1])
+  assert.ok(trava > 0, 'coleta-dados.yml sem timeout-minutes')
+  // pior caso: a fila mais longa (TABNET) com todas as fontes no limite, ou a maior fonte sozinha (+ PNI depois do SINASC)
+  const lim = (id) => coleta.LIMITE_MIN[id] || 10
+  const tabnet = Object.keys(coleta.FILAS).reduce((n, id) => n + lim(id), 0)
+  const maior = Math.max(...coleta.FONTES.map((f) => lim(f.id)), lim('sinasc') + lim('pni'), tabnet)
+  assert.ok(maior + 5 <= trava, `pior caso ${maior} min não cabe na trava de ${trava} min`)
+})
+
+teste('botão Atualizar não estoura o tempo da função', () => {
+  const src = fs.readFileSync(path.join(__dirname, 'coleta.js'), 'utf8')
+  assert.ok(/fator:\s*FATOR_BOTAO/.test(src), 'Atualizar deveria rodar as fontes juntas com limite menor')
+  const fator = Number((src.match(/const FATOR_BOTAO = ([\d.]+)/) || [])[1])
+  const pub = ler('functions/publicar-acoes.sh') + ler('functions/publicar-whatsapp.sh')
+  const tempos = [...pub.matchAll(/atualizarDados[^\n]*--timeout=(\d+)s/g)].map((m) => Number(m[1]))
+  assert.ok(tempos.length, 'publicação do atualizarDados sem --timeout')
+  const pior = Math.max(...Object.values(coleta.QUADROS).map((fs) => {
+    const tab = fs.filter((id) => coleta.FILAS[id]).reduce((n, id) => n + Math.max(1, Math.round((coleta.LIMITE_MIN[id] || 10) * fator)), 0)
+    return Math.max(tab, ...fs.map((id) => Math.max(1, Math.round((coleta.LIMITE_MIN[id] || 10) * fator))))
+  }))
+  for (const t of tempos) assert.ok(pior * 60 <= t, `Atualizar pode levar ${pior} min e a função para em ${t / 60} min`)
+})
+
+;(async () => {
+  let falhas = 0
+  for (const [nome, fn] of testes) {
+    try { await fn(); console.log(`ok   ${nome}`) } catch (x) { falhas++; console.log(`FALHOU ${nome}\n       ${x.message}`) }
+  }
+  console.log(falhas ? `\n${falhas} trava(s) falharam.` : `\nTodas as ${testes.length} travas passaram.`)
+  process.exit(falhas ? 1 : 0)
+})()

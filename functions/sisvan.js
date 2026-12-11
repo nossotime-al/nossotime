@@ -109,7 +109,7 @@ function resumir(a) {
 
 /**
  * anosFeitos: { ano: resumo já lido, com 'modificado' } (o motor guarda em sisvan_anos). gravarAno(ano, resumo).
- * Lê no máximo 2 arquivos por rodada: o ano mais novo (se mudou) e o anterior (se nunca foi lido), para comparar.
+ * Lê no máximo 1 arquivo por rodada: o ano mais novo (se mudou); senão o anterior (se nunca foi lido), para comparar.
  */
 async function coletarSisvan(lugar, { anosFeitos = {}, gravarAno } = {}) {
   const hoje = new Date().getFullYear()
@@ -124,6 +124,9 @@ async function coletarSisvan(lugar, { anosFeitos = {}, gravarAno } = {}) {
     const r = resumir(await lerAno(alvo.ano, lugar))
     anos[alvo.ano] = { ...r, modificado: alvo.modificado, lugar: `${lugar.tipo}-${lugar.codigo}`, lido_em: Date.now() }
     if (gravarAno) await gravarAno(alvo.ano, anos[alvo.ano])
+    // 11/12: um arquivo enorme por rodada (cada um tem uns 4,6 GB). O outro ano vem na próxima rodada,
+    // e assim a fonte cabe no limite de tempo e não segura a coleta das outras.
+    if (anos[novo.ano]) break
   }
   const ult = anos[novo.ano]
   if (!ult) throw new Error('Não deu para ler o arquivo do SISVAN')

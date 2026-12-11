@@ -19,9 +19,8 @@ const cache = new Map()
 async function baixar(url) {
   if (cache.has(url)) return cache.get(url)
   const p = (async () => {
-    const r = await fetch(url, { signal: AbortSignal.timeout(180000) }).catch(() => null)
-    if (!r || !r.ok) return null
-    return Buffer.from(await r.arrayBuffer())
+    // o site do INEP manda o certificado sem o intermediário: rede.js completa a cadeia (11/12)
+    return require('./rede').baixar(url, { timeout: 180000 })
   })()
   cache.set(url, p)
   return p
