@@ -11,8 +11,9 @@ const admin = require('firebase-admin')
 const crypto = require('crypto')
 const { appendFileSync } = require('fs')
 const conta = process.env.FIREBASE_CONTA
-if (!conta) { console.log('Falta o segredo FIREBASE_CONTA: nada rodou.'); process.exit(0) }
-admin.initializeApp({ credential: admin.credential.cert(JSON.parse(conta)), databaseURL: 'https://timeoperacao-eb6d2-default-rtdb.firebaseio.com' })
+// 11/12: no Google Cloud (gcp/robo-job.sh) entra com a própria conta-robô do job, sem chave
+if (!conta && !process.env.ROBO_NA_NUVEM) { console.log('Falta o segredo FIREBASE_CONTA: nada rodou.'); process.exit(0) }
+admin.initializeApp({ credential: conta ? admin.credential.cert(JSON.parse(conta)) : admin.credential.applicationDefault(), projectId: 'timeoperacao-eb6d2', databaseURL: 'https://timeoperacao-eb6d2-default-rtdb.firebaseio.com' })
 const db = admin.database()
 
 const ID = 'robo-teste' // cliente (órgão) e instituição

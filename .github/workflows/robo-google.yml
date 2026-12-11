@@ -1,0 +1,84 @@
+name: Robôs no Google Cloud (instalar e conferir)
+# Dono 11/12: "veja o tempo tbm pra dividir com o Google Claude e não estourar o GitHub".
+# A varredura completa (tocar em tudo, de 12 em 12 horas) e o vigia dos sites (a cada 4 horas) rodam no Google Cloud,
+# no Cloud Run job "robo-google" (us-central1, 1 vCPU, 2 GiB), chamado pelo Cloud Scheduler. O que o job faz está em
+# gcp/robo-job.sh; ele se limita sozinho para ficar no uso grátis do Google. Este workflow só instala, testa e mostra
+# o resultado (poucos minutos do GitHub). Usa a conta-robô do Firebase (segredo FIREBASE_CONTA); nada pago é ligado.
+on:
+  workflow_dispatch:
+    inputs:
+      acao:
+        description: 'instalar | testar (roda agora, sem avisar) | ver | ligar (agenda a cada 4 horas) | pausar'
+        default: 'ver'
+permissions: { contents: read }
+concurrency: { group: robo-google, cancel-in-progress: false }
+env:
+  PROJETO: timeoperacao-eb6d2
+  REGIAO: us-central1
+  BALDE: timeoperacao-eb6d2-robo
+jobs:
+  google:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with: { credentials_json: '${{ secrets.FIREBASE_CONTA }}' }
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Conta-robô
+        env: { FC: '${{ secrets.FIREBASE_CONTA }}' }
+        run: echo "CONTA=$(jq -r .client_email <<<"$FC")" >> "$GITHUB_ENV"
+      - name: Instalar
+        if: inputs.acao == 'instalar'
+        env:
+          WHATSAPP_TOKEN: ${{ secrets.WHATSAPP_TOKEN }}
+          WHATSAPP_NUMERO_ID: ${{ secrets.WHATSAPP_NUMERO_ID }}
+        run: |
+          set -e
+          gcloud config set project "$PROJETO" -q
+          gcloud services enable run.googleapis.com cloudscheduler.googleapis.com storage.googleapis.com -q
+          # baldinho para guardar só a lista de problemas já avisados, a última rodada e a conta de segundos do mês
+          gcloud storage buckets describe "gs://$BALDE" >/dev/null 2>&1 || \
+            gcloud storage buckets create "gs://$BALDE" --location="$REGIAO" --uniform-bucket-level-access --public-access-prevention -q
+          # o job baixa o código mais novo do GitHub e roda gcp/robo-job.sh
+          gcloud run jobs deploy robo-google --region="$REGIAO" -q \
+            --image=docker.io/library/node:22-bookworm \
+            --cpu=1 --memory=2Gi --task-timeout=60m --max-retries=0 --tasks=1 \
+            --service-account="$CONTA" \
+            --set-env-vars="BALDE=$BALDE,WHATSAPP_TOKEN=$WHATSAPP_TOKEN,WHATSAPP_NUMERO_ID=$WHATSAPP_NUMERO_ID" \
+            --command=bash \
+            --args=-c,"curl -sfL https://raw.githubusercontent.com/nossotime-al/nossotime/main/gcp/robo-job.sh -o /robo-job.sh && bash /robo-job.sh"
+          URI="https://run.googleapis.com/v2/projects/$PROJETO/locations/$REGIAO/jobs/robo-google:run"
+          if gcloud scheduler jobs describe robo-google --location="$REGIAO" >/dev/null 2>&1; then
+            gcloud scheduler jobs update http robo-google --location="$REGIAO" -q --schedule='7 */4 * * *' --time-zone='America/Maceio' \
+              --uri="$URI" --http-method=POST --oauth-service-account-email="$CONTA"
+          else
+            gcloud scheduler jobs create http robo-google --location="$REGIAO" -q --schedule='7 */4 * * *' --time-zone='America/Maceio' \
+              --uri="$URI" --http-method=POST --oauth-service-account-email="$CONTA"
+            # começa pausado: só liga depois de uma rodada limpa (acao=ligar)
+            gcloud scheduler jobs pause robo-google --location="$REGIAO" -q
+          fi
+          echo "instalado"
+      - name: Testar agora (varredura completa, sem avisar o dono)
+        if: inputs.acao == 'testar'
+        run: gcloud run jobs execute robo-google --region="$REGIAO" --project="$PROJETO" -q --update-env-vars=MODO=varredura,AVISAR=nao
+      - name: Ligar
+        if: inputs.acao == 'ligar'
+        run: gcloud scheduler jobs resume robo-google --location="$REGIAO" --project="$PROJETO" -q && echo ligado
+      - name: Pausar
+        if: inputs.acao == 'pausar'
+        run: gcloud scheduler jobs pause robo-google --location="$REGIAO" --project="$PROJETO" -q && echo pausado
+      - name: Ver
+        if: always()
+        run: |
+          gcloud config set project "$PROJETO" -q
+          echo "== agenda =="; gcloud scheduler jobs describe robo-google --location="$REGIAO" --format='value(state,schedule,timeZone,lastAttemptTime)' 2>/dev/null || echo "sem agenda"
+          echo "== rodadas =="; gcloud run jobs executions list --job=robo-google --region="$REGIAO" --limit=8 \
+            --format='table(name,status.startTime,status.completionTime,status.succeededCount,status.failedCount)' 2>/dev/null || echo "sem rodadas"
+          echo "== registro da última rodada =="
+          ULT=$(gcloud run jobs executions list --job=robo-google --region="$REGIAO" --limit=1 --format='value(name)' 2>/dev/null)
+          [ -n "$ULT" ] && gcloud logging read "resource.type=\"cloud_run_job\" AND labels.\"run.googleapis.com/execution_name\"=\"$ULT\"" \
+            --freshness=2d --limit=400 --order=asc --format='value(textPayload)' | grep -v '^$' | tail -200 || true
+          echo "== resultado da última varredura =="
+          gcloud storage cat "gs://$BALDE/ultima/resultado.md" 2>/dev/null | tee -a "$GITHUB_STEP_SUMMARY" | head -80 || echo "ainda não há"
+          gcloud storage ls -l "gs://$BALDE/" 2>/dev/null || true
