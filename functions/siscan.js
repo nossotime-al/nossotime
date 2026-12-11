@@ -46,11 +46,20 @@ function lerTabelaHtml(html) {
 
 /** Campo da tela nova pelo começo do nome ("PAno competencia" → PAno). */
 const chave = (c, ini) => Object.keys(c).find((k) => k === ini || k.startsWith(ini + ' '))
+/** Tela nova (TabnetBD) devolve a tabela dentro de um gráfico do Google: ["MARÇO/2026", {v: 2015.0, f: '2.015'}], ... (11/12). */
+function lerTabelaGoogle(html) {
+  const linhas = [...html.matchAll(/\[\s*"([^"]+)"\s*,((?:\s*\{[^}]*\}\s*,?)+)\]/g)]
+    .map((m) => [entidades(m[1]).trim(), ...[...m[2].matchAll(/\bv\s*:\s*(-?[\d.]+|null)/g)].map((v) => (v[1] === 'null' ? 0 : Number(v[1])))])
+  if (!linhas.length) return null
+  const cab = [...html.matchAll(/addColumn\(\s*'[^']*'\s*,\s*'([^']*)'/g)].map((m) => entidades(m[1]))
+  return [cab.length ? cab : ['Linha', ...linhas[0].slice(1).map((_, i) => `Coluna ${i + 1}`)], ...linhas]
+}
 async function pedirNovo(def, form, lugar) {
   const c = form.campos
   const kAno = chave(c, 'PAno')
   const linha = (c.Linha || []).find((o) => /^mes\/ano/.test(sem(o.texto))) || (c.Linha || []).find((o) => /mes/.test(sem(o.texto)) && /ano/.test(sem(o.texto)))
-  if (!linha) throw new Error('a tela não tem a linha por mês')
+    || (c.Linha || []).find((o) => /^(mes|competencia)/.test(sem(o.texto)))
+  if (!linha) throw new Error(`a tela não tem a linha por mês (tem: ${(c.Linha || []).map((o) => o.texto).join(', ').slice(0, 200)})`)
   const coluna = (c.Coluna || []).find((o) => /nao.?ativa/.test(sem(o.valor))) || (c.Coluna || [])[0]
   const conteudo = (c.Incremento || [])[0]
   if (!conteudo) throw new Error('a tela não tem o conteúdo')
@@ -72,7 +81,8 @@ async function pedirNovo(def, form, lugar) {
   if (!achouLugar) throw new Error(lugar.tipo === 'municipio' ? `a cidade ${cod6} não está na lista de residência` : `o estado ${lugar.uf} não está na lista de residência`)
   partes.push(['nomedef', def], ['grafico', ''])
   const resp = await pegar(`${TABNET}/cgi/webtabx.exe?${def}`, partes.map(([k, v]) => latin1(`${k}=${v}`)).join('&'))
-  return /<pre/i.test(resp) && !/<table/i.test(resp) ? lerTabela(resp) : lerTabelaHtml(resp)
+  if (/<pre/i.test(resp) && !/<table/i.test(resp)) return lerTabela(resp)
+  return lerTabelaGoogle(resp) || lerTabelaHtml(resp)
 }
 
 async function umExame(ex, lugar) {
@@ -155,4 +165,4 @@ async function coletarSiscan(lugar, { antigo } = {}) {
   }
 }
 
-module.exports = { coletarSiscan, EXAMES, lerTabelaHtml }
+module.exports = { coletarSiscan, EXAMES, lerTabelaHtml, lerTabelaGoogle }
