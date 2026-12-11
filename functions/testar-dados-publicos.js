@@ -218,7 +218,8 @@ teste('botão Atualizar não estoura o tempo da função', () => {
   const pub = ler('functions/publicar-acoes.sh') + ler('functions/publicar-whatsapp.sh')
   const tempos = [...pub.matchAll(/atualizarDados[^\n]*--timeout=(\d+)s/g)].map((m) => Number(m[1]))
   assert.ok(tempos.length, 'publicação do atualizarDados sem --timeout')
-  const pior = Math.max(...Object.values(coleta.QUADROS).map((fs) => {
+  assert.match(src, /SO_COLETA_DIARIA = \['sisvan'\]/, 'SISVAN (arquivo de 4,6 GB) não pode rodar pelo botão')
+  const pior = Math.max(...Object.values(coleta.QUADROS).map((fs) => fs.filter((id) => id !== 'sisvan')).map((fs) => {
     const tab = fs.filter((id) => coleta.FILAS[id]).reduce((n, id) => n + Math.max(1, Math.round((coleta.LIMITE_MIN[id] || 10) * fator)), 0)
     return Math.max(tab, ...fs.map((id) => Math.max(1, Math.round((coleta.LIMITE_MIN[id] || 10) * fator))))
   }))

@@ -62,6 +62,18 @@ async function lerAno(ano, lugar) {
   const ini = 30 + cab.readUInt16LE(26) + cab.readUInt16LE(28)
   const inflar = zlib.createInflateRaw()
   inflar.write(cab.subarray(ini))
+  // 11/12: de fora do Brasil o arquivo (uns 4,6 GB) vem devagar e passava os 40 minutos sem terminar, gastando a coleta
+  // à toa. Depois de 3 minutos, se a previsão de leitura passar do limite, para na hora e fica o último dado.
+  const tamanho = Number(r.headers.get('content-length')) || 0, t0 = Date.now(), maxMin = Number(process.env.SISVAN_MAX_MIN || 55)
+  let lidos = cab.length, parou = null
+  corpo.on('data', (p) => {
+    lidos += p.length
+    const min = (Date.now() - t0) / 60e3
+    if (!parou && tamanho && min >= 3) {
+      const previsto = (min * tamanho) / lidos
+      if (previsto > maxMin) { parou = `o arquivo do SISVAN de ${ano} (${(tamanho / 1e9).toFixed(1)} GB) levaria uns ${Math.round(previsto)} minutos daqui; fica o último dado`; corpo.destroy(); inflar.destroy() }
+    }
+  })
   corpo.pipe(inflar)
   const linhas = readline.createInterface({ input: inflar, crlfDelay: Infinity })
 
@@ -70,6 +82,7 @@ async function lerAno(ano, lugar) {
   let col = null, total = 0
   const tab = Object.fromEntries(Object.keys(FAIXAS).map((f) => [f, { total: 0, ...Object.fromEntries(Object.keys(SITUACOES).map((s) => [s, 0])) }]))
   const meses = {}
+  try {
   for await (const l of linhas) {
     if (!col) {
       const h = l.split(';').map((x) => x.replace(/"/g, '').trim())
@@ -96,6 +109,8 @@ async function lerAno(ano, lugar) {
     tab[f].total++
     if (s) tab[f][s]++
   }
+  } catch (x) { if (!parou) throw x }
+  if (parou) throw new Error(parou)
   return { ano, atendimentos: total, faixas: tab, meses: Object.entries(meses).map(([mes, n]) => ({ mes: `${mes.slice(0, 4)}-${mes.slice(4)}`, n })).sort((a, b) => a.mes.localeCompare(b.mes)) }
 }
 
