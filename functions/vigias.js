@@ -174,6 +174,7 @@ functions.cloudEvent('vigiaApagado', async (ev) => {
 
 /* Sentinela (11/12): todo erro que acontece no aparelho de alguém (erros_apps/{dia}/{id}, gravado pelo próprio app)
    é agrupado em erros_resumo/{assinatura} (quantas vezes, onde, quando) e avisa o dono no celular na hora.
+   Também manda no WhatsApp do dono quando as chaves do WhatsApp estão na função.
    O mesmo erro só avisa de novo depois de 6 horas, para o celular não tocar sem parar.
    Guarda 30 dias de erros e apaga os mais velhos sozinho. */
 const APPS = { NT: 'Nosso Time', OP: 'Time em Campo', ADM: 'Time ADM' }
@@ -195,13 +196,22 @@ functions.cloudEvent('vigiaErros', async (ev) => {
   })
   if (avisar) {
     const uid = await uidDoDono()
+    const titulo = `🤖 Erro no ${APPS[x.app] || x.app}`
+    const texto = `${x.tela || 'tela'}${x.org ? ` · ${x.org}` : ''}: ${String(x.msg).slice(0, 140)}`
     const lista = uid ? Object.entries(await tokensDe(uid)).filter(([, t]) => t && t.token) : []
     if (lista.length) {
       await admin.messaging().sendEachForMulticast({
         tokens: lista.map(([, t]) => t.token),
-        data: { titulo: `🤖 Erro no ${APPS[x.app] || x.app}`, texto: `${x.tela || 'tela'}${x.org ? ` · ${x.org}` : ''}: ${String(x.msg).slice(0, 140)}`, url: './', tag: 'erro-' + sig },
+        data: { titulo, texto, url: './', tag: 'erro-' + sig },
         webpush: { headers: { Urgency: 'high', TTL: '86400' } },
       }).catch((e) => console.error('push erro', e.message))
+    }
+    // 11/12 (dono): o mesmo aviso também no WhatsApp do dono, pelo número do Nosso Time (modelo aviso_trabalho:
+    // título e detalhes). Só sai quando a função foi publicada com as chaves do WhatsApp (publicar-whatsapp.sh sentinela).
+    if (uid) {
+      const { whatsapp } = require('./alertas')
+      const n = await whatsapp([uid], process.env.WHATSAPP_MODELO_AVISO || 'aviso_trabalho', [`Erro no ${APPS[x.app] || x.app}`, texto]).catch((e) => { console.error('whatsapp erro', e.message); return 0 })
+      await db().ref(`erros_resumo/${sig}/whatsapp_em`).set(n ? agora : 0).catch(() => {})
     }
   }
   if (Math.random() < 0.02) {
