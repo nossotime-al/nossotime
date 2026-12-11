@@ -20,7 +20,7 @@ global.fetch = async (url, op = {}) => {
   console.log(`  << #${id} ${r.status} ${tipo} ${tam}B ${r.url !== String(url) ? 'final=' + r.url : ''}\n     ${espia}`)
   return r
 }
-const LIM = 6 * 60e3
+const LIM = Number(process.env.LIMITE_MIN || 6) * 60e3
 ;(async () => {
   const inst = 'prefeitura-maceio'
   const clientes = Object.values((await db.ref('timeadm/clientes').get()).val() || {}).filter((x) => x && x.id && c.instituicaoDe(x) === inst)

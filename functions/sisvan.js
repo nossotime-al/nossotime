@@ -64,7 +64,7 @@ async function lerAno(ano, lugar) {
   inflar.write(cab.subarray(ini))
   // 11/12: de fora do Brasil o arquivo (uns 4,6 GB) vem devagar e passava os 40 minutos sem terminar, gastando a coleta
   // à toa. Depois de 3 minutos, se a previsão de leitura passar do limite, para na hora e fica o último dado.
-  const tamanho = Number(r.headers.get('content-length')) || 0, t0 = Date.now(), maxMin = Number(process.env.SISVAN_MAX_MIN || 35)
+  const tamanho = Number(r.headers.get('content-length')) || 0, t0 = Date.now(), maxMin = Number(process.env.SISVAN_MAX_MIN || 55)
   let lidos = cab.length, parou = null
   corpo.on('data', (p) => {
     lidos += p.length

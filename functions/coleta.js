@@ -707,7 +707,7 @@ const FONTES = [
  *  - o registro mostra cada fonte terminando, com o tempo dela. */
 const FILAS = { sinasc: 'tabnet', sih: 'tabnet', sia: 'tabnet', sim: 'tabnet', siscan: 'tabnet' }
 const DEPOIS = { pni: 'sinasc' } // a vacinação usa os nascidos vivos como população-alvo
-const LIMITE_MIN = { pni: 40, sisvan: 40, educacao_inep: 20, repasses_estado: 15, cadunico: 15, emendas: 15 }
+const LIMITE_MIN = { pni: 40, sisvan: 60, educacao_inep: 20, repasses_estado: 15, cadunico: 15, emendas: 15 }
 const LIMITE_PADRAO = 10
 const seg = (t) => `${Math.round((Date.now() - t) / 1000)}s`
 const hora = () => new Date().toISOString().slice(11, 19)
@@ -800,6 +800,7 @@ async function coletarFonteAgora(inst, fonteId, opcoes) {
 const ORIGENS = ['https://nossotime.site', 'https://www.nossotime.site']
 // no botão, cada fonte pode usar até metade do limite da coleta diária (a função tem 30 minutos no total)
 const FATOR_BOTAO = 0.5
+const SO_COLETA_DIARIA = ['sisvan']
 const QUADROS = { ibge: ['alfabetizacao', 'ibge_perfil'], emendas: ['emendas'], siconfi: ['siconfi'], repasses: ['repasses_estado'],
   educacao: ['educacao_inep'], datasus: ['sinan', 'sih', 'sia', 'sim', 'sinasc', 'siscan', 'sisvan', 'cnes', 'leitos', 'pni'], assistencia: ['cadunico'] }
 functions.http('atualizarDados', async (req, res) => {
@@ -825,6 +826,8 @@ functions.http('atualizarDados', async (req, res) => {
   for (const f of fontes) {
     const ja = (await db().ref(`instituicoes_extensoes/${inst}/indicadores/${f}`).get()).val()
     if (ja && ja.tentativa_em && Date.now() - ja.tentativa_em < 5 * 60e3) saida.push({ fonte: f, ok: true, recente: true })
+    // SISVAN: arquivo do Ministério de uns 4,6 GB que muda uma vez por ano; quem lê é a coleta diária, não o botão
+    else if (SO_COLETA_DIARIA.includes(f)) saida.push(ja && ja.coletado_em ? { fonte: f, ok: true, recente: true } : { fonte: f, ok: false, erro: 'atualiza na coleta diária (arquivo grande do Ministério)' })
     else pedir.push(f)
   }
   if (pedir.length) {

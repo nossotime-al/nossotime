@@ -20,6 +20,6 @@ jobs:
         env:
           FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
           PORTAL_TRANSPARENCIA_CHAVE: ${{ secrets.PORTAL_TRANSPARENCIA_CHAVE }}
-          LIMITE_MIN: '15'
+          LIMITE_MIN: '62'
           FONTES: sisvan
           ESPIA: '800'
