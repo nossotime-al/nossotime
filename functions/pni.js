@@ -79,18 +79,36 @@ const mesDoNome = (nome) => {
   return NOMES.findIndex((n) => t.includes(n)) + 1 || MESES.findIndex((n) => new RegExp(`[_\\s-]${n}[_\\s-]`).test(t)) + 1
 }
 
-/** Recursos da página do conjunto: [{ mes, pagina }] (link /dataset/{nome}/resource/{id} e o nome do recurso). */
+/** Recursos da página do conjunto: [{ mes, pagina }].
+ * 11/12: na página nova os links do recurso são botões ("Explorar", ícone); o nome ("Vacinação - Março 2026") e o
+ * formato ficam antes do botão, no mesmo item. Por isso lê o texto entre um recurso e o anterior. Prefere o CSV. */
 function recursosDaPagina(html) {
-  const out = []
-  for (const m of String(html).matchAll(/<a\b[^>]*href="([^"]*\/dataset\/[^"]+\/resource\/[0-9a-f-]{36})"([^>]*)>([\s\S]*?)<\/a>/gi)) {
-    const titulo = (m[2].match(/title="([^"]*)"/) || [])[1] || m[3].replace(/<[^>]+>/g, ' ')
-    const mes = mesDoNome(titulo)
-    if (mes && !out.some((x) => x.mes === mes)) out.push({ mes, pagina: m[1] })
+  const h = String(html)
+  const achados = [...h.matchAll(/<a\b([^>]*?)href="([^"]*\/dataset\/[^"]+\/resource\/([0-9a-f-]{36}))"([^>]*)>([\s\S]*?)<\/a>/gi)]
+  const vistos = new Map()
+  let fim = 0
+  const mesDe = (t) => mesDoNome((t.match(/vacina[^|]{0,40}?(janeiro|fevereiro|mar[çc]o|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)/i) || [])[0] || t)
+  for (const m of achados) {
+    const id = m[3]
+    const antes = h.slice(fim, m.index).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+    fim = m.index + m[0].length
+    if (vistos.has(id)) continue
+    // página antiga: o nome está no próprio link (title ou texto); página nova: antes do botão
+    const proprio = `${(`${m[1]} ${m[4]}`.match(/title="([^"]*)"/) || [])[1] || ''} ${m[5].replace(/<[^>]+>/g, ' ')}`
+    const mes = mesDe(proprio) || mesDe(antes)
+    vistos.set(id, { mes, pagina: m[2], csv: /\bcsv\b/i.test(`${proprio} ${antes}`) })
   }
-  return out.sort((a, b) => a.mes - b.mes)
+  const porMes = {}
+  for (const r of vistos.values()) {
+    if (!r.mes) continue
+    const ja = porMes[r.mes]
+    if (!ja || (!ja.csv && r.csv)) porMes[r.mes] = r
+  }
+  return Object.values(porMes).map(({ mes, pagina }) => ({ mes, pagina })).sort((a, b) => a.mes - b.mes)
 }
 /** Endereço do arquivo na página de um recurso (o botão de baixar leva ao .zip ou .csv). */
-const arquivoDaPagina = (html) => (String(html).match(/href="(https?:\/\/[^"]+\.(?:zip|csv)(?:\?[^"]*)?)"/i) || [])[1] || null
+const arquivoDaPagina = (html) => (String(html).match(/href="(https?:\/\/[^"]+\.(?:zip|csv)(?:\?[^"]*)?)"/i) ||
+  String(html).match(/href="(https?:\/\/[^"]*(?:amazonaws\.com|\/download\/)[^"]*)"/i) || [])[1] || null
 
 /** 11/12: de São Paulo a API do portal respondeu 404; a página do conjunto continua no ar. Lê os recursos por ela. */
 async function arquivosPelaPagina(ano) {
@@ -102,10 +120,17 @@ async function arquivosPelaPagina(ano) {
   const html = await ler(`/dataset/doses-aplicadas-pelo-programa-de-nacional-de-imunizacoes-pni-${ano}`)
   if (!html) { motivoLista += '; a página do conjunto também não abriu'; return null }
   const out = []
-  for (const r of recursosDaPagina(html)) {
-    const url = arquivoDaPagina(await ler(r.pagina))
+  const recursos = recursosDaPagina(html)
+  for (const r of recursos) {
+    const pag = await ler(r.pagina)
+    const url = arquivoDaPagina(pag)
     if (url) out.push({ mes: r.mes, url })
+    else if (pag && !out.length) {
+      const i = pag.search(/baixar|download|\.zip|\.csv/i)
+      console.log(`PNI recurso ${ano}-${r.mes}: sem link do arquivo; trecho: ${pag.slice(Math.max(0, i - 300), i + 300).replace(/\s+/g, ' ')}`)
+    }
   }
+  if (!recursos.length) console.log(`PNI página ${ano}: nenhum recurso com mês no nome`)
   if (!out.length) {
     // pista para o próximo conserto: o que a página trouxe (é dado público; vai só para o registro da coleta)
     const h = String(html)

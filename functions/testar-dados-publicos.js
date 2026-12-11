@@ -245,6 +245,16 @@ teste('vacinas (PNI): sem a API do portal, lê os arquivos pela página do conju
   const r = pni.recursosDaPagina(html)
   assert.deepEqual(r.map((x) => x.mes), [3, 4])
   assert.match(r[0].pagina, /resource\/86b38732/)
+  // página nova (11/12): nome antes, links só em botões "Explorar"; dois formatos do mesmo mês, fica o CSV
+  const slug = '/dataset/doses-aplicadas-pelo-programa-de-nacional-de-imunizacoes-pni-2026/resource/'
+  const item = (id, nome, fmt) => `<li class="item"><div><h4>${nome}</h4><span class="badge">${fmt}</span><p>Doses aplicadas em todo o Brasil, de janeiro em diante</p></div>` +
+    `<div class="ml-auto"><div class="d-none d-md-block"><a class="br-button primary" href="${slug}${id}">Explorar</a></div>` +
+    `<a class="br-button primary circle d-md-none" href="${slug}${id}"><i class="fas fa-eye"></i></a></div></li>`
+  const nova = item('11111111-1111-1111-1111-111111111111', 'Vacinação - Março 2026', 'JSON') + item('22222222-2222-2222-2222-222222222222', 'Vacinação - Março 2026', 'CSV') +
+    item('33333333-3333-3333-3333-333333333333', 'Vacinação - Abril 2026', 'CSV')
+  const rn = pni.recursosDaPagina(nova)
+  assert.deepEqual(rn.map((x) => x.mes), [3, 4], 'página nova: um recurso por mês')
+  assert.match(rn[0].pagina, /2222/, 'página nova: o CSV do mês, não o JSON')
   assert.equal(pni.arquivoDaPagina('<a class="resource-url-analytics" href="https://arquivos.saude.gov.br/pni/vacinacao_mar_2026.csv.zip">Baixar</a>'), 'https://arquivos.saude.gov.br/pni/vacinacao_mar_2026.csv.zip')
 })
 
