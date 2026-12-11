@@ -11,7 +11,7 @@ on:
       o_que:
         description: 'O que publicar'
         type: choice
-        options: [regras, funcoes, ia, dominio, sentinela, whatsapp, coleta-sp, tudo]
+        options: [regras, funcoes, ia, dominio, sentinela, apagar, whatsapp, coleta-sp, tudo]
         default: regras
       whatsapp_ligado:
         description: 'WhatsApp: mandar para as pessoas (desmarcado = publica desligado)'
@@ -50,7 +50,7 @@ jobs:
       - uses: google-github-actions/auth@v2
         with: { credentials_json: '${{ secrets.FIREBASE_CONTA }}' }
       - uses: google-github-actions/setup-gcloud@v2
-      - run: bash functions/publicar-acoes.sh "${{ (inputs.o_que == 'ia' || inputs.o_que == 'dominio' || inputs.o_que == 'sentinela') && inputs.o_que || '' }}"
+      - run: bash functions/publicar-acoes.sh "${{ (inputs.o_que == 'ia' || inputs.o_que == 'dominio' || inputs.o_que == 'sentinela' || inputs.o_que == 'apagar') && inputs.o_que || '' }}"
         env:
           GEMINI_CHAVE: ${{ secrets.GEMINI_CHAVE }}
           ANTHROPIC_CHAVE: ${{ secrets.ANTHROPIC_CHAVE }}
