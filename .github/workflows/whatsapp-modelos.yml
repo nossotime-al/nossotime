@@ -24,6 +24,10 @@ jobs:
               contas="$contas $(curl -s -H "$H" "$G/$b/client_whatsapp_business_accounts?fields=id" | jq -r '.data[]?.id')"
             done
           fi
+          for c in me/assigned_whatsapp_business_accounts me/whatsapp_business_accounts; do
+            contas="$contas $(curl -s -H "$H" "$G/$c?fields=id" | jq -r '.data[]?.id')"
+          done
+          curl -s -H "$H" "$G/debug_token?input_token=$T" | jq -c '{tipo: .data.type, granular: .data.granular_scopes}'
           contas=$(echo $contas | tr ' ' '\n' | sort -u)
           [ -n "$contas" ] || { echo "não achei a conta do WhatsApp pelo token"; curl -s -H "$H" "$G/debug_token?input_token=$T" | jq -c '{erro: .error.message, escopos: [.data.scopes[]?]}'; curl -s -H "$H" "$G/me/businesses" | jq -c '{erro: .error.message}'; exit 0; }
           for w in $contas; do
