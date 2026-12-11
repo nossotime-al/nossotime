@@ -25,9 +25,9 @@ disparar() { # job, região, [env extra em JSON]
 
 mkdir -p /w && cd /w
 curl -sfL https://codeload.github.com/nossotime-al/nossotime/tar.gz/main | tar xz --strip-components=1 nossotime-main/functions nossotime-main/gcp || { echo "não baixou o código"; exit 1; }
-CHAVE=$(sha1sum functions/package-lock.json | cut -c1-12)
+CHAVE=$(sha1sum functions/package.json | cut -c1-12)
 if baixar "cache/nm-$CHAVE.tgz" nm.tgz && tar xzf nm.tgz -C functions; then echo "bibliotecas do pacote guardado"
-else (cd functions && npm ci --omit=dev --no-audit --no-fund --loglevel=error >/dev/null) && tar czf nm.tgz -C functions node_modules && subir "cache/nm-$CHAVE.tgz" nm.tgz && echo "bibliotecas instaladas e guardadas"; fi
+else (cd functions && npm install --omit=dev --no-audit --no-fund --loglevel=error >/dev/null) && tar czf nm.tgz -C functions node_modules && subir "cache/nm-$CHAVE.tgz" nm.tgz && echo "bibliotecas instaladas e guardadas"; fi
 export ROBO_NA_NUVEM=1
 
 echo "== cobranças =="; (cd functions && node cobrancas-rodar.js)
