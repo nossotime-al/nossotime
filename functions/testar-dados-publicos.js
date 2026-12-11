@@ -231,6 +231,13 @@ teste('recursos federais: nome de ação com ponto ou barra não derruba a grava
   assert.ok(chaves.some((k) => /10․973/.test(k)), 'o nome da ação tem que continuar legível')
 })
 
+teste('SISVAN não gasta 1 hora todo dia: só aos domingos e com vigia de relógio', () => {
+  const rodar = ler('functions/coleta-rodar.js')
+  assert.match(rodar, /domingo/, 'SISVAN tem que ficar só para domingo na coleta diária')
+  assert.match(rodar, /f\.id !== 'sisvan'/, 'nos outros dias a coleta tem que rodar sem o SISVAN')
+  assert.match(ler('functions/sisvan.js'), /setInterval\(/, 'SISVAN precisa do vigia de relógio (leitura travada não manda pedaços)')
+})
+
 teste('botão Atualizar não estoura o tempo da função', () => {
   const src = fs.readFileSync(path.join(__dirname, 'coleta.js'), 'utf8')
   assert.ok(/fator:\s*FATOR_BOTAO/.test(src), 'Atualizar deveria rodar as fontes juntas com limite menor')

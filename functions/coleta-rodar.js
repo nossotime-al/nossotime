@@ -13,7 +13,7 @@ const URL_BANCO = 'https://timeoperacao-eb6d2-default-rtdb.firebaseio.com'
 if (conta) admin.initializeApp({ credential: admin.credential.cert(JSON.parse(conta)), databaseURL: URL_BANCO })
 else if (process.env.CLOUD_RUN_JOB || process.env.K_SERVICE) admin.initializeApp({ credential: admin.credential.applicationDefault(), projectId: 'timeoperacao-eb6d2', databaseURL: URL_BANCO })
 else { console.log('Falta o segredo FIREBASE_CONTA: coleta não rodou.'); process.exit(1) }
-const { rodada } = require('./coleta')
+const { rodada, FONTES } = require('./coleta')
 const ONDE = process.env.CLOUD_RUN_JOB ? 'google-sao-paulo' : 'github'
 const inst = process.argv[2] || ''
 const t0 = Date.now()
@@ -28,7 +28,12 @@ const t0 = Date.now()
     console.log('A coleta de São Paulo não rodou nas últimas 20 horas: a reserva do GitHub faz a coleta.')
   }
   console.log(`Coleta começou (${ONDE}): cada fonte aparece aqui assim que termina.`)
-  const r = await rodada(inst)
+  // SISVAN (arquivo de 4,6 GB, sai uma vez por ano): só aos domingos no Google, para o gasto do mês ficar no grátis
+  // (no máximo 4 rodadas de 1 hora). Nunca na reserva do GitHub. SISVAN_HOJE=1 força.
+  const domingo = new Date(Date.now() - 3 * 3600e3).getUTCDay() === 0
+  const comSisvan = process.env.SISVAN_HOJE === '1' || (ONDE !== 'github' && domingo)
+  if (!comSisvan) console.log('Nutrição (SISVAN) fica para domingo: o último dado continua na tela.')
+  const r = await rodada(inst, comSisvan ? undefined : { fontes: FONTES.filter((f) => f.id !== 'sisvan') })
   for (const x of r) console.log(`${x.inst}: ok [${x.ok.join(', ')}]${x.falhou.length ? ' · falhou: ' + x.falhou.join(' | ') : ''}`)
   const minutos = Math.round((Date.now() - t0) / 60000)
   console.log(`Coleta terminou em ${minutos} min.`)

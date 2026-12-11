@@ -74,6 +74,17 @@ async function lerAno(ano, lugar) {
       if (previsto > maxMin) { parou = `o arquivo do SISVAN de ${ano} (${(tamanho / 1e9).toFixed(1)} GB) levaria uns ${Math.round(previsto)} minutos daqui; fica o último dado`; corpo.destroy(); inflar.destroy() }
     }
   })
+  // 11/12 (Google em São Paulo): a leitura chegou a travar sem novos pedaços e só parou no limite de 60 min do motor.
+  // Este vigia olha o relógio a cada 30 s, venham pedaços ou não.
+  const vigia = setInterval(() => {
+    if (parou) return
+    const min = (Date.now() - t0) / 60e3
+    const previsto = lidos > cab.length ? (min * tamanho) / lidos : Infinity
+    if (min >= maxMin || (min >= 3 && tamanho && previsto > maxMin)) {
+      parou = `o arquivo do SISVAN de ${ano} (${(tamanho / 1e9).toFixed(1)} GB) não termina em ${maxMin} minutos; fica o último dado`
+      corpo.destroy(); inflar.destroy()
+    }
+  }, 30000)
   corpo.pipe(inflar)
   const linhas = readline.createInterface({ input: inflar, crlfDelay: Infinity })
 
@@ -109,7 +120,7 @@ async function lerAno(ano, lugar) {
     tab[f].total++
     if (s) tab[f][s]++
   }
-  } catch (x) { if (!parou) throw x }
+  } catch (x) { if (!parou) throw x } finally { clearInterval(vigia) }
   if (parou) throw new Error(parou)
   return { ano, atendimentos: total, faixas: tab, meses: Object.entries(meses).map(([mes, n]) => ({ mes: `${mes.slice(0, 4)}-${mes.slice(4)}`, n })).sort((a, b) => a.mes.localeCompare(b.mes)) }
 }
