@@ -1,0 +1,48 @@
+# Guarda da publicação (11/12): depois de cada publicação feita por mudança no main, abre o site no tamanho de celular
+# (sem entrar em conta nenhuma) e confere se a tela abriu sem erro. Se a versão nova quebrou o site,
+# publica sozinha a última versão que estava boa e avisa o dono (a execução falha e o GitHub manda e-mail).
+name: Guarda da publicação
+on:
+  workflow_run:
+    workflows: ["Publicar site"]
+    types: [completed]
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  group: guarda-publicacao
+  cancel-in-progress: false
+jobs:
+  conferir:
+    # só depois de publicação normal (push); a volta atrás é manual (workflow_dispatch) e não é conferida de novo, para não entrar em laço
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: robo }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Preparar o navegador
+        run: |
+          npm i --no-save --no-audit --no-fund --prefix robo playwright@1.63.0
+          npx --prefix robo playwright install --with-deps chromium
+      - name: Esperar o site atualizar
+        run: sleep 90
+      - name: Conferir o site
+        id: conferir
+        env:
+          GUARDA_URL: https://nossotime.site/
+        run: node robo/guarda.mjs
+      - name: Voltar para a versão anterior
+        if: failure() && steps.conferir.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ATUAL: ${{ github.event.workflow_run.head_sha }}
+          RUN: ${{ github.event.workflow_run.workflow_id }}
+        run: |
+          ANTERIOR=$(gh api "repos/${{ github.repository }}/actions/workflows/$RUN/runs?status=success&per_page=30" \
+            --jq "[.workflow_runs[] | select(.head_sha != \"$ATUAL\")][0].head_sha")
+          if [ -z "$ANTERIOR" ] || [ "$ANTERIOR" = null ]; then echo "::error::Não achei versão anterior boa para voltar."; exit 1; fi
+          gh workflow run publicar.yml -R "${{ github.repository }}" -f versao="$ANTERIOR"
+          { echo "## ⏪ Versão nova quebrou o site: voltando para a anterior"; echo "Quebrada: \`${ATUAL::7}\` · Publicando de novo: \`${ANTERIOR::7}\`"; echo "O main continua com a mudança; corrija antes da próxima publicação."; } >> "$GITHUB_STEP_SUMMARY"

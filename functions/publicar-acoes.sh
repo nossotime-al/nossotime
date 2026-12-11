@@ -19,6 +19,11 @@ evento() { # nome entrada tipo caminho maxinst
     --trigger-event-filters-path-pattern=ref="$4" >/dev/null
   echo "OK $1"
 }
+# Opção "sentinela" (11/12): publica só o vigia de erros dos apps.
+if [ "$1" = sentinela ]; then
+  evento vigiaErros vigiaErros created '/erros_apps/{dia}/{id}' 5
+  exit 0
+fi
 # Opção "dominio" (07/12, Time em Campo): publica de novo só o login único e a IA, com o domínio novo liberado.
 if [ "$1" = dominio ]; then
   gcloud functions deploy passeUnico $base --entry-point=passeUnico --memory=256Mi --max-instances=3 --timeout=20s \
@@ -37,6 +42,7 @@ evento vigiaLixeiraNt vigiaLixeira created '/instituicoes/{inst}/orgaos/{org}/li
 evento vigiaApagadoChamado vigiaApagado deleted '/orgaos/{org}/chamados/{id}' 3
 evento vigiaApagadoInspecao vigiaApagado deleted '/orgaos/{org}/inspecoes/{id}' 3
 evento vigiaApagadoItem vigiaApagado deleted '/instituicoes/{inst}/orgaos/{org}/itens/{id}' 3
+evento vigiaErros vigiaErros created '/erros_apps/{dia}/{id}' 5
 
 # botão "Atualizar agora" da tela Dados públicos
 gcloud functions deploy atualizarDados $base --entry-point=atualizarDados --memory=512Mi --max-instances=2 --timeout=540s \

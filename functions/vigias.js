@@ -172,5 +172,44 @@ functions.cloudEvent('vigiaApagado', async (ev) => {
   await contarExclusao(autor, caminho)
 })
 
+/* Sentinela (11/12): todo erro que acontece no aparelho de alguém (erros_apps/{dia}/{id}, gravado pelo próprio app)
+   é agrupado em erros_resumo/{assinatura} (quantas vezes, onde, quando) e avisa o dono no celular na hora.
+   O mesmo erro só avisa de novo depois de 6 horas, para o celular não tocar sem parar.
+   Guarda 30 dias de erros e apaga os mais velhos sozinho. */
+const APPS = { NT: 'Nosso Time', OP: 'Time em Campo', ADM: 'Time ADM' }
+const SILENCIO_MS = 6 * 3600e3
+const assinaturaDe = (x) => require('crypto').createHash('sha1').update(`${x.app}|${x.tipo}|${String(x.msg || '').replace(/\d+/g, '#')}`).digest('hex').slice(0, 16)
+functions.cloudEvent('vigiaErros', async (ev) => {
+  const caminho = caminhoDe(ev)
+  const x = (await db().ref(caminho).get()).val()
+  if (!x || !x.app || !x.msg) return
+  const sig = assinaturaDe(x)
+  const agora = Date.now()
+  let avisar = false
+  await db().ref(`erros_resumo/${sig}`).transaction((r) => {
+    const n = ((r && r.n) || 0) + 1
+    avisar = !r || !r.avisado_em || agora - r.avisado_em > SILENCIO_MS
+    return { app: x.app, tipo: x.tipo || '', msg: x.msg, tela: x.tela || '', org: x.org || '', versao: x.versao || '',
+      n, primeiro: (r && r.primeiro) || agora, ultimo: agora, avisado_em: avisar ? agora : (r && r.avisado_em) || 0,
+      orgs: { ...((r && r.orgs) || {}), [String(x.org || 'sem').replace(/[.#$/[\]]/g, '_') || 'sem']: true } }
+  })
+  if (avisar) {
+    const uid = await uidDoDono()
+    const lista = uid ? Object.entries(await tokensDe(uid)).filter(([, t]) => t && t.token) : []
+    if (lista.length) {
+      await admin.messaging().sendEachForMulticast({
+        tokens: lista.map(([, t]) => t.token),
+        data: { titulo: `🤖 Erro no ${APPS[x.app] || x.app}`, texto: `${x.tela || 'tela'}${x.org ? ` · ${x.org}` : ''}: ${String(x.msg).slice(0, 140)}`, url: './', tag: 'erro-' + sig },
+        webpush: { headers: { Urgency: 'high', TTL: '86400' } },
+      }).catch((e) => console.error('push erro', e.message))
+    }
+  }
+  if (Math.random() < 0.02) {
+    const corte = new Date(agora - 30 * 864e5).toISOString().slice(0, 10)
+    const velhos = await db().ref('erros_apps').orderByKey().endAt(corte).get()
+    await Promise.all(Object.keys(velhos.val() || {}).map((k) => db().ref(`erros_apps/${k}`).remove()))
+  }
+})
+
 // exportado só para teste local
-module.exports = { autorDe, horaDe, mesDe }
+module.exports = { autorDe, horaDe, mesDe, assinaturaDe }

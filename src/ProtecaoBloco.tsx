@@ -1,4 +1,5 @@
 import { Component, type ReactNode } from 'react'
+import { relatar } from './lib/sentinela'
 
 /* Proteção por bloco e por tela (10/12): se um bloco (ou uma tela do menu) quebrar por um dado
    que veio vazio, só ele mostra o aviso; o resto do app continua aberto.
@@ -10,7 +11,13 @@ export class ProtecaoBloco extends Component<P, { erro: string | null; chave?: s
   static getDerivedStateFromProps(p: P, s: { erro: string | null; chave?: string }) {
     return p.chave !== s.chave ? { erro: null, chave: p.chave } : null
   }
-  componentDidCatch(e: unknown) { console.error('[Nosso Time] bloco quebrou:', this.props.titulo ?? '', e) }
+  tentou = 0
+  // 11/12: anota o erro (sentinela) e tenta abrir o bloco de novo sozinho uma vez, antes de mostrar o aviso
+  componentDidCatch(e: unknown) {
+    console.error('[Nosso Time] bloco quebrou:', this.props.titulo ?? '', e)
+    relatar(this.props.tela ? 'tela' : 'bloco', e, `${location.hash || location.pathname} ${this.props.titulo ?? ''}`.trim())
+    if (Date.now() - this.tentou > 10000) { this.tentou = Date.now(); setTimeout(this.limpar, 250) }
+  }
   componentDidMount() { addEventListener('hashchange', this.limpar) }
   componentWillUnmount() { removeEventListener('hashchange', this.limpar) }
   limpar = () => { if (this.state.erro) this.setState({ erro: null }) }

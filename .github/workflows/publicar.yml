@@ -2,6 +2,11 @@ name: Publicar site
 # Gera o site (Vite) e publica no GitHub Pages (nossotime.site).
 on:
   workflow_dispatch:
+    inputs:
+      versao:
+        description: 'Commit a publicar (vazio = o mais novo). A Guarda da publicação usa para voltar atrás sozinha.'
+        required: false
+        default: ''
   push:
     branches: [main]
 permissions:
@@ -19,6 +24,7 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url || steps.deploy1.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with: { ref: "${{ inputs.versao || github.sha }}" }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci --no-audit --no-fund

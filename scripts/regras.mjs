@@ -519,6 +519,23 @@ const instituicoesExtensoes = {
     config: { '.read': logado, ia_ativa: { '.write': dono, '.validate': 'newData.isBoolean()' } },
   },
 }
-const tudo = { rules: { ...time.rules, timeadm_admins: timeadmAdmins, timeadm_convites: timeadmConvites, instituicoes: nossoTime, nossotime_orgaos: nossotimeOrgaos, push_tokens: pushTokens, auditoria: soDono, seguranca: soDono, pins, paineis, paineis_delegados: paineisDelegados, paineis_arquivo: paineisArquivo, instituicoes_extensoes: instituicoesExtensoes, suporte: { '.read': dono, ...suporteChamado }, suporte_msgs: suporteMensagens } }
+// Sentinela (11/12): cada app anota sozinho os erros que acontecem no aparelho das pessoas (src/lib/sentinela.ts).
+// Qualquer pessoa logada só CRIA (nunca muda nem apaga); só o dono lê. Sem nome nem e-mail: app, tela, órgão, versão, mensagem.
+const txt = (n) => ({ '.validate': `newData.isString() && newData.val().length <= ${n}` })
+const errosApps = {
+  '.read': dono,
+  $dia: {
+    '.validate': "$dia.matches(/^20[0-9]{2}-[0-9]{2}-[0-9]{2}$/)",
+    $id: {
+      '.write': e(logado, '!data.exists()'),
+      '.validate': "newData.hasChildren(['app', 'tipo', 'em', 'msg'])",
+      app: { '.validate': "newData.val() === 'NT' || newData.val() === 'OP' || newData.val() === 'ADM'" },
+      tipo: txt(12), msg: txt(300), tela: txt(80), pilha: txt(600), org: txt(60), versao: txt(40), aparelho: txt(12),
+      em: { '.validate': 'newData.val() === now' },
+      $outro: { '.validate': false },
+    },
+  },
+}
+const tudo = { rules: { ...time.rules, timeadm_admins: timeadmAdmins, timeadm_convites: timeadmConvites, instituicoes: nossoTime, nossotime_orgaos: nossotimeOrgaos, push_tokens: pushTokens, auditoria: soDono, seguranca: soDono, pins, paineis, paineis_delegados: paineisDelegados, paineis_arquivo: paineisArquivo, instituicoes_extensoes: instituicoesExtensoes, suporte: { '.read': dono, ...suporteChamado }, suporte_msgs: suporteMensagens, erros_apps: errosApps, erros_resumo: soDono } }
 writeFileSync(new URL('../firebase/database.rules.json', import.meta.url), JSON.stringify(tudo, null, 2) + '\n')
 console.log('firebase/database.rules.json gerado (Time em Campo + Nosso Time).')
