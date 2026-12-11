@@ -8,31 +8,16 @@ permissions:
 jobs:
   estado:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm install --omit=dev --no-audit --no-fund
         working-directory: functions
-      - run: node coleta-diagnostico.js
+      - run: node sondar.js
         working-directory: functions
         env:
           FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
           PORTAL_TRANSPARENCIA_CHAVE: ${{ secrets.PORTAL_TRANSPARENCIA_CHAVE }}
           LIMITE_MIN: '15'
-  registros:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: google-github-actions/auth@v2
-        with: { credentials_json: '${{ secrets.FIREBASE_CONTA }}' }
-      - uses: google-github-actions/setup-gcloud@v2
-      - name: Erros das funções ia e atualizarDados (7 dias)
-        run: |
-          for s in ia atualizardados; do
-            echo "=== $s: pedidos com erro"
-            gcloud logging read "resource.type=cloud_run_revision AND resource.labels.service_name=$s AND httpRequest.status>=400 AND timestamp>=\"$(date -u -d '7 days ago' +%FT%TZ)\"" --limit=200 --format='value(timestamp,httpRequest.status,httpRequest.latency)' 2>&1 | head -200
-            echo "=== $s: mensagens de erro"
-            gcloud logging read "resource.type=cloud_run_revision AND resource.labels.service_name=$s AND severity>=WARNING AND timestamp>=\"$(date -u -d '7 days ago' +%FT%TZ)\"" --limit=150 --format='value(timestamp,textPayload)' 2>&1 | sed -E 's/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+/[email]/g' | cut -c1-300 | head -150
-          done
