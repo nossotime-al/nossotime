@@ -2,6 +2,7 @@
 const admin = require('firebase-admin')
 admin.initializeApp({ credential: admin.credential.cert(JSON.parse(process.env.FIREBASE_CONTA)), databaseURL: 'https://timeoperacao-eb6d2-default-rtdb.firebaseio.com' })
 const c = require('./coleta')
+const { lerFormulario, pegar, lerTabela } = require('./sih')
 const db = admin.database()
 const orig = global.fetch
 let n = 0
@@ -32,21 +33,18 @@ const LIM = 6 * 60e3
     const antigo = (await db.ref(`${base}/${id}`).get()).val()
     let t
     const r = await Promise.race([
-      f.coletar(lugar, { grupo: clientes, antigo, base, db: falso }).then((d) => 'OK ' + JSON.stringify(d).slice(0, 600)).catch((x) => 'ERRO ' + (x.stack || x).toString().slice(0, 600)),
+      f.coletar(lugar, { grupo: clientes, antigo, base, db: falso }).then((d) => 'OK ' + JSON.stringify(d).slice(0, 1500)).catch((x) => 'ERRO ' + (x.stack || x).toString().slice(0, 600)),
       new Promise((ok) => { t = setTimeout(() => ok('PASSOU DE 6 MIN'), LIM) }),
     ])
     clearTimeout(t)
     console.log(`=> ${id}: ${r}`)
   }
-  const { lerFormulario, pegar } = require('./sih')
-  for (const u of ['http://tabnet.datasus.gov.br/cgi/dhdat.exe?siscan/mamografia_pacbr.def', 'http://tabnet.datasus.gov.br/cgi/deftohtm.exe?siscan/mamografia_pacbr.def']) {
-    const h = await pegar(u)
-    const f = lerFormulario(h)
-    console.log('\n=== FORM', u, 'acao=', f.acao, 'forms=', (h.match(/<form[^>]*>/gi) || []).join(' | '))
-    for (const [k, v] of Object.entries(f.campos)) console.log('  campo', JSON.stringify(k), v.length, JSON.stringify(v.slice(0, 4)), JSON.stringify(v.slice(-2)))
-    console.log('  inputs:', (h.match(/<input[^>]*>/gi) || []).slice(0, 40).join(' '))
-    console.log('  scripts:', (h.match(/<script[^>]*src=[^>]*>/gi) || []).join(' '), ' fetch/ajax:', (h.match(/(\$\.(ajax|post|get)|XMLHttpRequest|fetch\()[^\n]{0,200}/g) || []).slice(0, 6).join(' || '))
-    if (h.length < 5000) console.log('  CORPO:', h.replace(/\s+/g, ' '))
+    {
+    const h = await pegar('http://tabnet.datasus.gov.br/cgi/dhdat.exe?siscan/mamografia_pacbr.def')
+    const i = h.search(/function\s+OnButton1/i)
+    console.log('\n=== OnButton1', i, h.slice(i, i + 4000))
+    const scripts = [...h.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1]).filter((x) => /submit|action|location|tabcgi|dhdat/i.test(x))
+    for (const x of scripts) console.log('--- script', x.length, x.slice(0, 2500))
   }
   console.log('\n================ sisvan: arquivos')
   for (const a of [2026, 2025]) {

@@ -35,6 +35,18 @@ async function pegar(url, corpo) {
   throw erro
 }
 
+/* O TABNET escreve acento como entidade HTML (Interna&ccedil;&otilde;es). Sem traduzir, o robô não achava a coluna pelo
+ * nome e lia o número da coluna errada (11/12). */
+const ENT = { nbsp: ' ', amp: '&', quot: '"', lt: '<', gt: '>', apos: "'", ordf: 'ª', ordm: 'º', deg: '°' }
+for (const [l, b] of [['a', 'aáàâãä'], ['e', 'eéèêẽë'], ['i', 'iíìîĩï'], ['o', 'oóòôõö'], ['u', 'uúùûũü'], ['c', 'cç'], ['n', 'nñ']]) {
+  const nomes = { 1: 'acute', 2: 'grave', 3: 'circ', 4: 'tilde', 5: 'uml' }
+  for (let i = 1; i < b.length; i++) {
+    const nome = l === 'c' ? 'cedil' : l === 'n' ? 'tilde' : nomes[i]
+    ENT[l + nome] = b[i]; ENT[l.toUpperCase() + nome] = b[i].toUpperCase()
+  }
+}
+const entidades = (t) => String(t || '').replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (m, k) => (k[0] === '#' ? String.fromCharCode(k[1].toLowerCase() === 'x' ? parseInt(k.slice(2), 16) : Number(k.slice(1))) : ENT[k] != null ? ENT[k] : m))
+
 /** Lê o formulário: { acao, campos: { nome: [{ valor, texto }] } }. Os valores já vêm codificados como o TABNET quer. */
 function lerFormulario(html) {
   const acao = (html.match(/<form[^>]*action\s*=\s*["']?([^"'\s>]+)/i) || [])[1]
@@ -46,8 +58,9 @@ function lerFormulario(html) {
     const reOp = /<option([^>]*)>([^<]*)/gi
     let o
     while ((o = reOp.exec(m[2]))) {
-      const v = (o[1].match(/value\s*=\s*["']?([^"'>]*?)["'\s>]/i) || o[1].match(/value\s*=\s*["']?([^"'>]*)/i) || [])[1]
-      ops.push({ valor: v != null ? v : o[2].trim(), texto: o[2].replace(/&nbsp;/g, ' ').trim() })
+      // valor entre aspas pode ter espaço ("Munic.de residencia"): lê até a aspa que fecha (11/12)
+      const v = (o[1].match(/value\s*=\s*"([^"]*)"/i) || o[1].match(/value\s*=\s*'([^']*)'/i) || o[1].match(/value\s*=\s*([^"'\s>]+)/i) || [])[1]
+      ops.push({ valor: v != null ? entidades(v) : entidades(o[2]).trim(), texto: entidades(o[2]).trim() })
     }
     campos[m[1]] = ops
   }
@@ -72,7 +85,7 @@ function lerTabela(html) {
     const aviso = (html.replace(/[<>]/g, ' ').match(/(nenhum registro[^.]*|erro[^.]*|não[^.]*selecionad[^.]*)/i) || [])[1]
     throw new Error(aviso ? `TABNET: ${aviso.trim()}` : 'TABNET não devolveu a tabela')
   }
-  const linhas = pre.replace(/[<>]/g, ' ').split(/\r?\n/).map((l) => l.trim()).filter((l) => l.includes(';'))
+  const linhas = entidades(pre.replace(/<[^>]*>/g, ' ')).split(/\r?\n/).map((l) => l.trim()).filter((l) => l.includes(';'))
   const num = (t) => {
     t = String(t).replace(/"/g, '').trim()
     if (t === '-' || t === '') return 0
@@ -205,4 +218,4 @@ async function coletarSih(lugar) {
   }
 }
 
-module.exports = { latin1, coletarSih, lerFormulario, lerTabela, mesDe, corpo, opcao, campo, pegar, TABNET, decod, sem }
+module.exports = { entidades, latin1, coletarSih, lerFormulario, lerTabela, mesDe, corpo, opcao, campo, pegar, TABNET, decod, sem }

@@ -214,6 +214,53 @@ async function repassesImpostos(cnpj, ano) {
   }
   return linhas
 }
+/* Plano B dos repasses (11/12): o Portal da Transparência de Alagoas não abre de fora do Brasil (o robô roda nos EUA).
+ * Os mesmos impostos que o Estado repassa (cota-parte do ICMS, do IPVA e do IPI-exportação) estão nas contas que a
+ * própria prefeitura manda ao Tesouro: RREO Anexo 03 (Receita Corrente Líquida), mês a mês. O bimestre p traz os
+ * 12 últimos meses (<MR-11> ... <MR>), e <MR> é o último mês do bimestre: os meses do ano são os 2p últimos. */
+const MESES_NOME = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
+const COTAS = [[/CotaParteDoICMS/i, 'ICMS (cota-parte)'], [/CotaParteDoIPVA/i, 'IPVA (cota-parte)'], [/CotaParteDoIPI/i, 'IPI-exportação (cota-parte)']]
+async function anexo3(ente, ano, periodo) {
+  return siconfi(`rreo?an_exercicio=${ano}&nr_periodo=${periodo}&co_tipo_demonstrativo=RREO&no_anexo=${encodeURIComponent('RREO-Anexo 03')}&co_esfera=M&id_ente=${ente}`)
+}
+function cotasDoAno(itens, periodo) {
+  const meses = 2 * periodo
+  const colunas = new Set(Array.from({ length: meses }, (_, i) => (i === 0 ? '<MR>' : `<MR-${i}>`)))
+  const porTipo = {}
+  for (const it of itens) {
+    const tipo = (COTAS.find(([re]) => re.test(it.cod_conta || '')) || [])[1]
+    if (!tipo || !colunas.has(String(it.coluna || '').trim())) continue
+    porTipo[tipo] = (porTipo[tipo] || 0) + valor(it.valor)
+  }
+  const base = Object.values(porTipo).reduce((n, v) => n + v, 0)
+  return {
+    total: base, base, fundeb: 0, tipos: Object.entries(porTipo).map(([tipo, v]) => ({ tipo, valor: v })).sort((a, b) => b.valor - a.valor),
+    saude_minimo: base * 0.15, educacao_minimo: base * 0.25, ate_mes: meses, periodo_rotulo: `jan a ${MESES_NOME[meses - 1]}`,
+  }
+}
+/** Último bimestre publicado de um ano (do 6º para o 1º). */
+async function ultimoAnexo3(ente, ano, desde = 6) {
+  for (let p = desde; p >= 1; p--) {
+    const itens = await anexo3(ente, ano, p)
+    if (itens.some((i) => COTAS.some(([re]) => re.test(i.cod_conta || '')))) return { periodo: p, itens }
+  }
+  return null
+}
+/** Repasses de impostos do Estado para uma cidade, pelo Tesouro: { ano: separado } dos anos pedidos que existirem. */
+async function repassesTesouro(ente, anos) {
+  const porAno = {}
+  for (const a of anos) {
+    const u = await ultimoAnexo3(ente, a)
+    if (u) porAno[a] = cotasDoAno(u.itens, u.periodo)
+  }
+  return porAno
+}
+/** O portal de Alagoas responde? Uma tentativa curta, para não gastar minutos esperando um site que não abre daqui. */
+async function portalALAbre() {
+  const r = await fetch(`${TRANSP_AL}/`, { signal: AbortSignal.timeout(15000) }).catch(() => null)
+  return !!(r && r.status < 500)
+}
+
 /** GET na API de Alagoas (precisa do cabeçalho X-Requested-With). Tenta 3 vezes. */
 async function getAL(caminho) {
   for (let i = 0; i < 3; i++) {
@@ -459,6 +506,17 @@ const FONTES = [
       if (lugar.tipo === 'municipio') {
         const cnpj = cnpjDe(lugar.codigo)
         if (cnpj.length !== 14) throw new Error('Não achei o CNPJ da prefeitura no Tesouro.')
+        if (!(await portalALAbre())) {
+          // plano B: contas da prefeitura no Tesouro (o último dado publicado, mesmo que de meses atrás)
+          const porAno = await repassesTesouro(lugar.codigo, anos)
+          const tem = anos.filter((a) => porAno[a])
+          if (!tem.length) throw new Error('O portal de Alagoas não abre daqui e a prefeitura ainda não mandou ao Tesouro as contas com os repasses.')
+          return {
+            valor: porAno[tem[0]].total, unidade: 'R$', anos: tem, fonte: 'Tesouro Nacional (Siconfi), contas da prefeitura', cnpj,
+            rotulo: `Repasses do Estado para ${lugar.nome}`, por_ano: porAno, periodo_rotulo: `${porAno[tem[0]].periodo_rotulo} de ${tem[0]}`,
+            aviso_area: 'Impostos que o Estado repassou (ICMS, IPVA e IPI), como a prefeitura informou ao Tesouro. A parte de Saúde (15%) e de Educação (25%) é calculada pela lei. O FUNDEB não entra aqui.',
+          }
+        }
         const porAno = {}
         for (const a of anos) porAno[a] = separarImpostos(await repassesImpostos(cnpj, a))
         // convênios das secretarias estaduais (já vêm por área); falha aqui não derruba os impostos
@@ -472,6 +530,28 @@ const FONTES = [
       }
       // governo: todos os municípios do estado
       const municipios = [...lista.values()].filter((e) => e.uf === lugar.uf && e.esfera === 'M')
+      if (!(await portalALAbre())) {
+        // plano B: contas de cada prefeitura no Tesouro, no último bimestre publicado do ano (ou do ano anterior)
+        const linhas = []
+        let usado = null
+        for (const a of anos) {
+          for (const m of municipios) {
+            const u = await ultimoAnexo3(m.cod_ibge, a, usado && usado.ano === a ? usado.periodo : 6).catch(() => null)
+            if (!u) continue
+            if (!usado) usado = { ano: a, periodo: u.periodo }
+            const r = cotasDoAno(u.itens, u.periodo)
+            linhas.push({ municipio: String(m.ente || '').replace(/^Prefeitura Municipal de /i, ''), cod_ibge: String(m.cod_ibge), total: r.total, saude_minimo: r.saude_minimo, educacao_minimo: r.educacao_minimo, ate_mes: r.ate_mes })
+          }
+          if (linhas.length) break
+        }
+        if (!linhas.length) throw new Error('O portal de Alagoas não abre daqui e as prefeituras ainda não mandaram ao Tesouro as contas com os repasses.')
+        linhas.sort((a, b) => b.total - a.total)
+        return {
+          valor: linhas.reduce((n, l) => n + l.total, 0), unidade: 'R$', anos: [usado.ano], fonte: 'Tesouro Nacional (Siconfi), contas das prefeituras',
+          rotulo: `Repasses do Estado aos municípios de ${lugar.nome}`, municipios: linhas, periodo_rotulo: `até o ${usado.periodo}º bimestre de ${usado.ano}`,
+          aviso_area: `Impostos que o Estado repassou (ICMS, IPVA e IPI), como cada prefeitura informou ao Tesouro. ${municipios.length - linhas.length} prefeitura(s) ainda sem as contas do período.`,
+        }
+      }
       const linhas = []
       for (const m of municipios) {
         const cnpj = String(m.cnpj || '').replace(/\D/g, '')
@@ -716,4 +796,4 @@ functions.http('coletaDados', async (req, res) => {
   } catch (x) { console.error(x); res.status(500).send(String(x.message || x)) }
 })
 
-module.exports = { coletarFonteAgora, separarImpostos, nomeDoLugar, ufDoTexto, instituicaoDe, acharLugar, FONTES, rodada, valor, destinoBate, titulo }
+module.exports = { cotasDoAno, coletarFonteAgora, separarImpostos, nomeDoLugar, ufDoTexto, instituicaoDe, acharLugar, FONTES, rodada, valor, destinoBate, titulo }
