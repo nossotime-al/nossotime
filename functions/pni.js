@@ -178,6 +178,7 @@ async function fluxoDaRede(url) {
     const ini = 30 + cab.readUInt16LE(26) + cab.readUInt16LE(28)
     if (cab.length < ini) return
     const metodo = cab.readUInt16LE(8)
+    console.log(`PNI zip: primeiro arquivo ${cab.subarray(30, 30 + cab.readUInt16LE(26)).toString('latin1')}, método ${metodo}`)
     if (metodo !== 8 && metodo !== 0) { corpo.destroy(); saida.destroy(new Error('zip do PNI com compressão diferente da esperada')); return }
     pronto = true
     destino = metodo === 8 ? zlib.createInflateRaw() : new PassThrough()
@@ -248,7 +249,7 @@ async function resumirMes(arq, lugar) {
       iSig = coluna(cab, /^sg_vacina$/, /sigla.*vacina/)
       iDose = coluna(cab, /^ds_dose_vacina$/, /dose.*vacina.*(ds|descricao|nome)/, /^ds_dose/, /dose/)
       iIdade = coluna(cab, /^nu_idade_paciente$/, /idade/)
-      if (iVac < 0 && iSig < 0) throw new Error('arquivo do PNI sem coluna de vacina')
+      if (iVac < 0 && iSig < 0) throw new Error(`arquivo do PNI sem coluna de vacina (começo: ${JSON.stringify(String(bruta).slice(0, 300))})`)
       if (iMun < 0 && iMunEst < 0) throw new Error('arquivo do PNI sem coluna de município')
       continue
     }
