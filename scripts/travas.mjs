@@ -9,7 +9,7 @@ const trava = (nome, ok) => { console.log(`${ok ? 'ok   ' : 'FALHA'} ${nome}`); 
 {
   const painel = readFileSync(new URL('../src/telas/Painel.tsx', import.meta.url), 'utf8')
   const i = painel.indexOf('if (celular) return')
-  const trecho = i < 0 ? '' : painel.slice(i, painel.indexOf('\n  }', i) > 0 ? i + 600 : i + 600)
+  const trecho = i < 0 ? '' : painel.slice(i, i + 600)
   trava('Painel do celular abre a folha do item (Abrir/Ver)', i >= 0 && /<InicioCelular[\s\S]*?<FolhaDetalhe/.test(trecho.split('\n').slice(0, 6).join('\n')))
 }
 

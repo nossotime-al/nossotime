@@ -51,4 +51,17 @@ export function ligarSentinela(c: Ctx) {
     relatar(/permission[_ ]denied/i.test(m) ? 'permissao' : 'promessa', e.reason)
   })
   addEventListener('vite:preloadError', (e) => relatar('carga', (e as Event & { payload?: unknown }).payload ?? 'arquivo da versão nova não carregou'))
+  // Dono 11/12: "tudo, sem exceção". Além do que já era anotado, a sentinela pega também:
+  // arquivo da página que não carregou (imagem, script, estilo), o que a trava de segurança do site bloqueou
+  // e todo erro que o próprio app escreve no console.
+  addEventListener('error', (e) => {
+    const t = e.target as (HTMLElement & { src?: string; href?: string }) | null
+    if (t && t !== (window as unknown) && t.tagName) relatar('carga', `não carregou: ${t.tagName.toLowerCase()} ${String(t.src || t.href || '').replace(/[?#].*$/, '')}`)
+  }, true)
+  addEventListener('securitypolicyviolation', (e) => relatar('bloqueio', `${e.violatedDirective} bloqueou ${e.blockedURI || 'código da página'}`))
+  const original = console.error.bind(console)
+  console.error = (...a: unknown[]) => {
+    original(...a)
+    relatar('console', a.map((x) => (x instanceof Error ? x.message : typeof x === 'string' ? x : (() => { try { return JSON.stringify(x) } catch { return String(x) } })())).join(' '))
+  }
 }
