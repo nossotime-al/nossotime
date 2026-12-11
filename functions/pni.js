@@ -238,10 +238,15 @@ async function resumirMes(arq, lugar) {
   const estado = lugar.tipo === 'estado'
   const vacinas = {}, alvo = {}
   let linhas = 0
+  // 11/12: no arquivo novo (2026) o cabeçalho veio quebrado em mais de uma linha ("...;co_etnia" + "_indigena_paciente;...").
+  // Junta as primeiras linhas até aparecer a coluna da vacina.
+  let cabTxt = '', cabPartes = []
   for await (const bruta of rl) {
     if (!cab) {
-      sep = (bruta.match(/;/g) || []).length >= (bruta.match(/,/g) || []).length ? ';' : ','
-      cab = campos(bruta, sep).map(sem)
+      cabTxt += bruta; cabPartes.push(bruta)
+      if (!/vacina/i.test(cabTxt) && cabPartes.length < 4) continue
+      sep = (cabTxt.match(/;/g) || []).length >= (cabTxt.match(/,/g) || []).length ? ';' : ','
+      cab = campos(cabTxt, sep).map(sem)
       iMun = coluna(cab, /^co_municipio_paciente$/, /municipio.*paciente/, /^co_ibge_paciente/)
       iMunEst = coluna(cab, /^co_municipio_estabelecimento$/, /municipio.*estabelecimento/)
       iUf = coluna(cab, /^sg_uf_paciente$/, /uf.*paciente/, /^sg_uf_estabelecimento$/)
@@ -249,7 +254,7 @@ async function resumirMes(arq, lugar) {
       iSig = coluna(cab, /^sg_vacina$/, /sigla.*vacina/)
       iDose = coluna(cab, /^ds_dose_vacina$/, /dose.*vacina.*(ds|descricao|nome)/, /^ds_dose/, /dose/)
       iIdade = coluna(cab, /^nu_idade_paciente$/, /idade/)
-      if (iVac < 0 && iSig < 0) throw new Error(`arquivo do PNI sem coluna de vacina (colunas: ${cab.join(' ').slice(0, 1500)})`)
+      if (iVac < 0 && iSig < 0) throw new Error(`arquivo do PNI sem coluna de vacina (primeiras linhas: ${cabPartes.map((l) => JSON.stringify(l.slice(0, 400))).join(' | ')})`)
       if (iMun < 0 && iMunEst < 0) throw new Error('arquivo do PNI sem coluna de município')
       continue
     }
