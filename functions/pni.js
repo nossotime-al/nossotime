@@ -23,6 +23,7 @@ const path = require('path')
 const readline = require('readline')
 
 const PORTAL = 'https://dadosabertos.saude.gov.br/api/3/action/package_show?id='
+const BUSCA = 'https://dadosabertos.saude.gov.br/api/3/action/package_search?rows=20&q='
 const MAX_MESES = Number(process.env.PNI_MAX_MESES || 3)
 
 /** Vacinas do calendário infantil com a dose que conta para a cobertura e a meta do Ministério. */
@@ -43,17 +44,31 @@ const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'o
 const NOMES = ['janeiro', 'fevereiro', 'marco', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
 
 /** Arquivos do ano no portal: [{ mes: 1..12, url }]. */
-async function arquivosDoAno(ano) {
-  const r = await fetch(PORTAL + `doses-aplicadas-pelo-programa-de-nacional-de-imunizacoes-pni-${ano}`, { signal: AbortSignal.timeout(60000) }).catch(() => null)
-  if (!r || !r.ok) return null
+let motivoLista = ''
+/** Pergunta ao portal (CKAN) o pacote do ano; se o nome do pacote mudou, procura pelo título. Guarda o motivo da falha. */
+async function pacote(url) {
+  const r = await fetch(url, { signal: AbortSignal.timeout(60000) }).catch((e) => ({ ok: false, status: e.cause?.code || e.name }))
+  if (!r.ok) { motivoLista = `o portal respondeu ${r.status}`; return null }
   const j = await r.json().catch(() => null)
+  if (!j || !j.result) { motivoLista = 'o portal não respondeu no formato de sempre'; return null }
+  return j.result
+}
+async function arquivosDoAno(ano) {
+  let p = await pacote(PORTAL + `doses-aplicadas-pelo-programa-de-nacional-de-imunizacoes-pni-${ano}`)
+  if (!p || !(p.resources || []).length) {
+    // o Ministério já trocou o nome do pacote entre anos: procura "doses aplicadas" + ano no título
+    const busca = await pacote(BUSCA + encodeURIComponent(`doses aplicadas imunizações ${ano}`))
+    p = ((busca && busca.results) || []).find((x) => sem(x.title || '').includes('doses aplicadas') && String(x.title || x.name || '').includes(String(ano))) || p
+  }
+  if (!p) return null
   const out = []
-  for (const res of (j && j.result && j.result.resources) || []) {
+  for (const res of p.resources || []) {
     const t = sem(`${res.name || ''} ${res.url || ''}`)
     if (!/csv/.test(t) && !/csv/i.test(res.format || '')) continue
     const m = NOMES.findIndex((n) => t.includes(n)) + 1 || MESES.findIndex((n) => new RegExp(`[_\\s-]${n}[_\\s-]`).test(t)) + 1
     if (m && res.url && !out.some((x) => x.mes === m)) out.push({ mes: m, url: res.url })
   }
+  if (!out.length) motivoLista = `o pacote ${p.name || ''} não tem arquivo CSV por mês`
   return out.sort((a, b) => a.mes - b.mes)
 }
 
@@ -185,7 +200,7 @@ async function coletarPni(lugar, { mesesFeitos = {}, gravarMes, nascidos } = {})
   let lista = await arquivosDoAno(ano)
   let anoUsado = ano
   if (!lista || !lista.length) { lista = await arquivosDoAno(ano - 1); anoUsado = ano - 1 }
-  if (!lista || !lista.length) throw new Error('O portal do Ministério não listou os arquivos de vacinação do ano.')
+  if (!lista || !lista.length) throw new Error(`O portal do Ministério não listou os arquivos de vacinação do ano (${motivoLista || 'lista vazia'}).`)
   const meses = { ...mesesFeitos }
   const ultimoMes = lista[lista.length - 1].mes
   let feitos = 0

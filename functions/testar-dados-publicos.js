@@ -220,6 +220,17 @@ teste('coleta diária cabe no tempo: limites somados não passam da trava do Git
   assert.match(ler('gcp/rotina.sh'), /disparar coleta-dados-sp southamerica-east1/, 'a rotina dos robôs tem que disparar a coleta de São Paulo')
 })
 
+teste('recursos federais: nome de ação com ponto ou barra não derruba a gravação no banco', () => {
+  const federal = require('./federal')
+  const r = federal.resumoMes([{ valor: 10, acao: 'Subvencao Economica (lei N. 10.973, de 2004)' }, { valor: 5, acao: 'Concursos (lei N. 13.756/2018) #$[x]' }],
+    { tipo: 'municipio', codigo: '2704302' }, [])
+  const chaves = []
+  const andar = (o) => { for (const [k, v] of Object.entries(o || {})) { chaves.push(k); if (v && typeof v === 'object') andar(v) } }
+  andar(r.proprio)
+  for (const k of chaves) assert.ok(k && !/[.#$/[\]]/.test(k), `chave proibida no banco: ${k}`)
+  assert.ok(chaves.some((k) => /10․973/.test(k)), 'o nome da ação tem que continuar legível')
+})
+
 teste('botão Atualizar não estoura o tempo da função', () => {
   const src = fs.readFileSync(path.join(__dirname, 'coleta.js'), 'utf8')
   assert.ok(/fator:\s*FATOR_BOTAO/.test(src), 'Atualizar deveria rodar as fontes juntas com limite menor')

@@ -31,5 +31,6 @@ gcloud scheduler jobs list --location="$REG" --format='value(name.basename(),sch
 # primeira coleta agora, para conferir que os sites abrem de São Paulo
 gcloud run jobs execute "$JOB" --region="$REG" --wait -q || { echo "A primeira coleta em São Paulo falhou: veja o registro do job $JOB."; \
   gcloud logging read "resource.type=cloud_run_job AND resource.labels.job_name=$JOB" --limit=80 --format='value(textPayload)' --freshness=2h | tac; exit 1; }
-gcloud logging read "resource.type=cloud_run_job AND resource.labels.job_name=$JOB" --limit=60 --format='value(textPayload)' --freshness=2h | tac || true
+sleep 45 # o registro do Google chega com atraso
+gcloud logging read "resource.type=cloud_run_job AND resource.labels.job_name=$JOB" --limit=400 --format='value(textPayload)' --freshness=2h | tac | grep -E '^\[|Coleta|: ok|falhou' || true
 echo "PRONTO: coleta todo dia às 6h em São Paulo, disparada pela rotina dos robôs; o GitHub fica de reserva."

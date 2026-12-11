@@ -35,6 +35,8 @@ async function vez() {
 
 const sem = (t) => String(t || '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim()
 const titulo = (t) => String(t || '').toLowerCase().replace(/(^|\s)(\p{L})/gu, (m, a, b) => a + b.toUpperCase()).replace(/\s(De|Da|Do|Das|Dos|E)\s/g, (m) => m.toLowerCase())
+/** Nome que vira chave no Realtime Database: troca . e / por sinais parecidos e tira # $ [ ] (o banco recusa esses). */
+const chaveSegura = (t) => (String(t).replace(/\./g, '\u2024').replace(/\//g, '\u2215').replace(/[#$[\]\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200)) || 'Outros'
 /** "1.234.567,89", "1234567.89" ou número → 1234567.89 */
 function valor(v) {
   if (typeof v === 'number') return Number.isFinite(v) ? v : 0
@@ -166,7 +168,8 @@ function resumoMes(itens, lugar, cidades) {
     soma += Math.abs(v)
     if (!v) continue
     const k = ministerioDe(t)
-    const acao = titulo(txt(pega(t, 'acao', 'nomeAcao', 'programa', 'tipoTransferencia')) || 'Outros')
+    // o nome da ação vira chave no banco, que não aceita . # $ / [ ] (ex.: "Lei N. 10.973/2004" derrubava a gravação)
+    const acao = chaveSegura(titulo(txt(pega(t, 'acao', 'nomeAcao', 'programa', 'tipoTransferencia')) || 'Outros'))
     let destino = 'proprio'
     if (lugar.tipo === 'estado') {
       const fav = txt(pega(t, 'favorecido', 'nomeFavorecido'))
@@ -471,5 +474,5 @@ const FONTES_FEDERAIS = [
 
 module.exports = {
   FONTES_FEDERAIS, MINISTERIOS, coletarTransferencias, coletarConvenios, coletarBeneficios, coletarEmendas,
-  ministerioDe, destinoDe, resumoMes, valor, diaIso, mesesAtras, _paraTeste,
+  ministerioDe, destinoDe, resumoMes, chaveSegura, valor, diaIso, mesesAtras, _paraTeste,
 }
