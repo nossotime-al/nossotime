@@ -22,4 +22,13 @@ const trava = (nome, ok) => { console.log(`${ok ? 'ok   ' : 'FALHA'} ${nome}`); 
   trava('Avatar aceita pessoa sem nome (tela do item não quebra)', ok(ui) && ok(gab))
 }
 
+// 3) Chat: abrir uma conversa vazia gravava só "lida" e criava uma conversa sem nome, que derrubava a tela #chat.
+//    Só marca lida com mensagem, a lista ignora a sobra e a busca aceita pessoa sem nome.
+{
+  const chat = readFileSync(new URL('../src/telas/Chat.tsx', import.meta.url), 'utf8')
+  const dados = readFileSync(new URL('../src/lib/dados.ts', import.meta.url), 'utf8')
+  trava('Chat não cria conversa sem nome nem quebra com ela', /if \(m\.length\) void marcarLida/.test(chat)
+    && /const semAcento = \(t\?: string\) => \(t \?\? ''\)/.test(chat) && /filter\(\(\[, v\]\) => v && v\.outro\)/.test(dados))
+}
+
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }

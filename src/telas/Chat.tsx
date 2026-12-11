@@ -44,7 +44,7 @@ export function Chat({ eu, membros, online, com, ir, gabinete, secretarias = [] 
   const candidatos: (Membro & { org?: string; org_nome?: string })[] = [...membros.filter((m) => m.ativo && !m.dono), ...(gabinete ? pessoas : [])]
   const achados = b.length < 2 ? [] : candidatos.filter((m) => m.id !== eu.id && podeIniciarChat(eu, m)
     && [m.nome, m.usuario ?? '', m.setor_nome ?? '', m.org_nome ?? ''].some((t) => semAcento(t).includes(b)))
-    .sort((x, y) => Number(on(y.id)) - Number(on(x.id)) || x.nome.localeCompare(y.nome, 'pt-BR')).slice(0, 12)
+    .sort((x, y) => Number(on(y.id)) - Number(on(x.id)) || (x.nome ?? '').localeCompare(y.nome ?? '', 'pt-BR')).slice(0, 12)
   return (
     <>
       <Titulo sobre={gabinete ? 'PRIVADO 1 A 1 · TODA A ESTRUTURA' : 'PRIVADO 1 A 1'} titulo="Chat"><BotaoRelatorio rotulo={<><Icone n="documento" t={15} /> Relatório</>} gerar={(d) => {
@@ -73,7 +73,7 @@ export function Chat({ eu, membros, online, com, ir, gabinete, secretarias = [] 
     </>
   )
 }
-const semAcento = (t: string) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
+const semAcento = (t?: string) => (t ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 const cargoDe = (m: Membro) => (m.tipo === 'setor' ? m.setor_nome || 'Servidor(a)' : nomeTipo(m.tipo))
 
 function Conversa({ eu, outro, on, ir, org, sub }: { eu: Membro; outro: Membro; on: boolean; ir: (h: string) => void; org?: string; sub?: string }) {
@@ -85,7 +85,8 @@ function Conversa({ eu, outro, on, ir, org, sub }: { eu: Membro; outro: Membro; 
   const gravador = useRef<MediaRecorder | null>(null)
   const fim = useRef<HTMLDivElement>(null)
   const { ocupado, executar, Mensagens } = useAcao()
-  useEffect(() => escutarMensagens(p, (m) => { setMsgs(m); void marcarLida(eu.id, p, org) }, org), [p, eu.id, org])
+  // 11/12: só marca lida quando a conversa já tem mensagem; abrir uma conversa vazia gravava uma conversa sem nome
+  useEffect(() => escutarMensagens(p, (m) => { setMsgs(m); if (m.length) void marcarLida(eu.id, p, org) }, org), [p, eu.id, org])
   useEffect(() => { fim.current?.scrollIntoView({ block: 'end' }) }, [msgs.length])
   const nucleo = ehNucleo(eu.tipo)
 

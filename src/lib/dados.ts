@@ -421,7 +421,8 @@ export async function excluirReuniao(id: string) {
  */
 export type Conversa = { par: string; outro: string; nome: string; ultimo: string; em: number; lida: boolean; org?: string }
 export const escutarConversas = (uid: string, f: (c: Conversa[]) => void, org?: string) =>
-  onValue(noDe(org, 'conversas', uid), (s) => f(Object.entries((s.val() ?? {}) as Record<string, Omit<Conversa, 'par'>>).map(([k, v]) => ({ ...v, par: k, org })).sort((a, b) => b.em - a.em)), () => f([]))
+  // 11/12: entrada sem "outro" é sobra (só o "lida" gravado numa conversa que não existia): não é conversa
+  onValue(noDe(org, 'conversas', uid), (s) => f(Object.entries((s.val() ?? {}) as Record<string, Omit<Conversa, 'par'>>).filter(([, v]) => v && v.outro).map(([k, v]) => ({ ...v, par: k, org })).sort((a, b) => b.em - a.em)), () => f([]))
 export type Msg = { id: string; de: string; texto: string; em: number; anexo?: Anexo }
 export const escutarMensagens = (p: string, f: (m: Msg[]) => void, org?: string) =>
   onValue(noDe(org, 'chats', p, 'msgs'), (s) => f(comId<Msg>(s.val()).sort((a, b) => a.em - b.em)))
