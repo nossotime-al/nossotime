@@ -89,6 +89,26 @@ teste('Pedido sem coluna usa a opção "Não ativa" do próprio formulário', ()
   assert.ok(p.includes('formato=prn'))
 })
 
+teste('Painel novo do DATASUS: tabela lida do gráfico (sem <pre>)', async () => {
+  const html = "<script>var data = new google.visualization.DataTable(); data.addColumn('string','Tempo Tratamento'); data.addColumn('number','Casos'); data.addRows([ [' Total' ,{v: 5151.0 ,f: '5.151'} ] , [\"Até 30 dias\" ,{v: 559.0 ,f: '559'} ] , [\"31 - 60 dias\" ,{v: 268.0 ,f: '268'} ] , [\"Mais de 60\" ,{v: 525.0 ,f: '525'} ] , [\"Sem informação de tratamento\" ,{v: 3799.0 ,f: '3.799'} ] ]);</script>"
+  const t = tn.lerPainel(html)
+  assert.deepStrictEqual(t[0], ['Tempo Tratamento', 'Casos'])
+  assert.deepStrictEqual(t[1], ['Total', 5151])
+  assert.strictEqual(tn.linhas(t, { codigo: false }).length, 4, 'a linha Total não entra')
+  const form = '<script>document.Form1.action = "webtabx.exe?PAINEL_ONCO/PAINEL_ONCOLOGIABR.def"</script><form name="Form1"><select name="Linha"><option value="T">Tempo Tratamento</select>' +
+    '<select name="Coluna"><option value="--Não-Ativa--">Não ativa</select><select name="Incremento"><option value="Casos|= count(*)">Casos</select>' +
+    '<select name="PAno do diagnóstico" multiple><option value="2026|2026|4">2026<option value="2025|2025|4">2025<option value="2024|2024|4">2024</select>' +
+    '<select name="SMunicípio da residência" multiple><option value="TODAS_AS_CATEGORIAS__">Todas<option value="270430 MACEIO|270430|6">270430 MACEIO</select>' +
+    '<select name="SMunicípio do tratamento" multiple><option value="TODAS_AS_CATEGORIAS__">Todas<option value="270430 MACEIO|270430|6">270430 MACEIO</select></form>'
+  let corpo = ''
+  sites([[/dhdat\.exe/, form], [/webtabx\.exe/, (u, b) => { corpo = b; return html }]])
+  const c = await rx.coletarCancer({ tipo: 'municipio', codigo: '2704302', uf: 'AL' })
+  assert.ok(/SMunic%ED%ADpio\+da\+resid%EAncia=270430|SMunic%EDpio\+da\+resid%EAncia=270430/.test(corpo), 'filtra a cidade de quem mora: ' + corpo)
+  assert.strictEqual(c.no_prazo, 827); assert.strictEqual(c.atrasado, 525); assert.strictEqual(c.sem_informacao, 3799)
+  assert.strictEqual(c.valor, 61.17, '% no prazo conta só quem tem data de tratamento')
+  assert.deepStrictEqual(c.periodo, { de: 2025, ate: 2026 })
+})
+
 teste('Câncer: até 60 dias é no prazo; mais de 60 é atraso; sem informação à parte', () => {
   const f = rx.faixaTempo
   assert.deepStrictEqual(['0 a 30 dias', '31 a 60 dias', 'Mais de 60 dias', '61 a 90 dias', 'Sem informação de tratamento'].map(f), ['no_prazo', 'no_prazo', 'atrasado', 'atrasado', 'sem'])

@@ -150,9 +150,29 @@ async function tabular(q) {
   const arquivos = periodos(f, q.anos || q.meses || 12, tipo)
   const filtros = q.semLugar ? {} : { ...filtroLugar(f, q.lugar, q.preferirMunicipio, q.nacional) }
   for (const [campoNome, ...nomes] of q.filtros || []) Object.assign(filtros, filtro(f, campoNome, ...nomes))
-  const t = lerTabela(await pegar(f.acao, pedido(f, { linha, coluna, conteudos, arquivos, filtros })))
+  const html = await pegar(f.acao, pedido(f, { linha, coluna, conteudos, arquivos, filtros }))
+  const t = !/<pre/i.test(html) && /addRows\(/.test(html) ? lerPainel(html) : lerTabela(html)
   await espera(800) // o TABNET é um só para o país inteiro: um pedido por vez, com folga
   return { tabela: t, periodo: rotuloPeriodo(arquivos, tipo) }
+}
+
+/**
+ * Resposta dos painéis novos do DATASUS (webtabx): a tabela vem no JavaScript do gráfico do Google, não em <pre>.
+ * data.addColumn('string','Tempo Tratamento'); data.addRows([[' Total',{v: 5151.0 ,f: '5.151'}], ["Até 30 dias",{v: 559.0 ,f: '559'}]])
+ */
+function lerPainel(html) {
+  const cols = [...html.matchAll(/addColumn\(\s*'[a-z]+'\s*,\s*'([^']*)'\s*\)/gi)].map((m) => entidades(m[1]).trim())
+  const bloco = (html.match(/addRows\(\s*\[([\s\S]*?)\]\s*\)\s*;/) || [])[1]
+  if (!cols.length || bloco == null) throw new Error('TABNET não devolveu a tabela')
+  const linhasP = []
+  const re = /\[\s*(["'])((?:(?!\1).)*)\1((?:\s*,\s*(?:\{[^}]*\}|null|-?[\d.]+))*)\s*\]/g
+  let m
+  while ((m = re.exec(bloco))) {
+    const vals = [...m[3].matchAll(/\{[^}]*?v:\s*(-?[\d.]+)[^}]*\}|null|(-?[\d.]+)/g)].map((x) => Number(x[1] ?? x[2] ?? 0) || 0)
+    linhasP.push([entidades(m[2]).trim(), ...vals])
+  }
+  if (!linhasP.length) throw new Error('TABNET: nenhum registro')
+  return [cols, ...linhasP]
 }
 
 /** Linhas da tabela como objetos { nome, codigo, valores[] } (sem a linha Total). */
@@ -173,4 +193,4 @@ function limpa(t) {
   return s.toLowerCase().split(' ').map((p, i) => (i && baixa.has(p) ? p : /^(ii|iii|iv|vi|vii|viii|ix|uti|upa|caps|samu|ubs|usf|sus|aps|ad|cer|hiv|aids|cid|ti|lt|lta|ltda|sa)$/.test(p) ? p.toUpperCase() : p.charAt(0).toUpperCase() + p.slice(1))).join(' ')
 }
 
-module.exports = { UFS, lerForm, mesTexto, anoTexto, abrir, tabular, linhas, totalDe, limpa, achar, talvez, chave, filtro, filtroLugar, periodos, pedido, anoArquivo, mesArquivo, mesDe, sem, decod }
+module.exports = { UFS, lerForm, lerPainel, mesTexto, anoTexto, abrir, tabular, linhas, totalDe, limpa, achar, talvez, chave, filtro, filtroLugar, periodos, pedido, anoArquivo, mesArquivo, mesDe, sem, decod }
