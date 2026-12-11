@@ -250,11 +250,12 @@ async function resumirMes(arq, lugar) {
       iMun = coluna(cab, /^co_municipio_paciente$/, /municipio.*paciente/, /^co_ibge_paciente/)
       iMunEst = coluna(cab, /^co_municipio_estabelecimento$/, /municipio.*estabelecimento/)
       iUf = coluna(cab, /^sg_uf_paciente$/, /uf.*paciente/, /^sg_uf_estabelecimento$/)
-      iVac = coluna(cab, /^ds_vacina$/, /^no_vacina$/, /descricao.*vacina/, /vacina_nome/)
-      iSig = coluna(cab, /^sg_vacina$/, /sigla.*vacina/)
+      iVac = coluna(cab, /^ds_vacina$/, /^no_vacina$/, /descricao.*vacina/, /vacina_nome/, /^(ds|no)_imunobiologico$/, /imunobiologico.*(ds|desc|nome)/, /^(ds|no)_imuno/)
+      iSig = coluna(cab, /^sg_vacina$/, /sigla.*vacina/, /^sg_imunobiologico$/, /^sg_imuno/)
       iDose = coluna(cab, /^ds_dose_vacina$/, /dose.*vacina.*(ds|descricao|nome)/, /^ds_dose/, /dose/)
       iIdade = coluna(cab, /^nu_idade_paciente$/, /idade/)
-      if (iVac < 0 && iSig < 0) throw new Error(`arquivo do PNI sem coluna de vacina (primeiras linhas: ${cabPartes.map((l) => JSON.stringify(l.slice(0, 400))).join(' | ')})`)
+      if (iVac < 0 && iSig < 0) for (let k = 0; k < cabTxt.length && k < 4000; k += 250) console.log('PNI cabeçalho ' + k + ': ' + cabTxt.slice(k, k + 250))
+      if (iVac < 0 && iSig < 0) throw new Error(`arquivo do PNI sem coluna de vacina (${cab.length} colunas; a lista inteira vai no registro da coleta)`)
       if (iMun < 0 && iMunEst < 0) throw new Error('arquivo do PNI sem coluna de município')
       continue
     }

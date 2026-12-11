@@ -283,6 +283,10 @@ teste('vacinas (PNI) no Google: lê o zip direto da rede, sem guardar na memóri
     globalThis.fetch = async () => new Response(quebrado)
     const r = await pni.resumirMes({ url: 'https://exemplo/v.csv' }, { tipo: 'municipio', codigo: '2704302' })
     assert.equal(r.linhas, 5, 'cabeçalho quebrado em duas linhas tem que ser lido')
+    const imuno = 'co_documento;co_municipio_paciente;sg_uf_paciente;sg_imunobiologico;ds_imunobiologico;ds_dose_vacina;nu_idade_paciente\n' + '1;270430;AL;PENTA;Penta;3a dose;0\n'.repeat(3)
+    globalThis.fetch = async () => new Response(imuno)
+    const r2 = await pni.resumirMes({ url: 'https://exemplo/v.csv' }, { tipo: 'municipio', codigo: '2704302' })
+    assert.equal(r2.linhas, 3, 'arquivo que chama a vacina de imunobiológico tem que ser lido')
   } finally { globalThis.fetch = antigo }
   assert.match(ler('functions/pni.js'), /LER_DA_REDE \? \{ url: a\.url \}/, 'no Google o PNI não pode baixar para a pasta temporária (fica na memória)')
 })
