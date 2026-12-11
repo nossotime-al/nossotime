@@ -1,0 +1,25 @@
+name: Robô (depuração)
+on:
+  push:
+    branches: [robo-debug]
+permissions: { contents: read }
+jobs:
+  d:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --omit=dev --no-audit --no-fund
+        working-directory: functions
+      - run: node robo-cliente-rodar.js
+        working-directory: functions
+        env: { FIREBASE_CONTA: '${{ secrets.FIREBASE_CONTA }}' }
+      - run: |
+          npm i --no-save --no-audit --no-fund --prefix .robo-debug playwright@1.63.0
+          npx --prefix .robo-debug playwright install --with-deps chromium
+          mkdir -p shots && node .robo-debug/d.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots, path: shots }
