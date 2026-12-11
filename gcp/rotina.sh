@@ -1,0 +1,50 @@
+#!/bin/bash
+# Rotina no Google Cloud (11/12). Dono: "Faça a divisão de tudo que temos pra caber certinhos em ambos pra não ter gastos".
+# Cloud Run job "robo-google" (us-central1, 1 vCPU, 512 MiB), chamado de hora em hora pelo único despertador
+# novo (Cloud Scheduler "robo-google"; o grátis é de 3 despertadores e os outros 2 são relatorio-semanal e fechamento-indices).
+#  - Toda hora: reenvio das cobranças não vistas em 2 horas (antes no GitHub, cobrancas.yml).
+#  - A cada 4 horas (00, 04, 08, 12, 16, 20): vigia dos sites (antes no GitHub, vigia-sites.yml do timeadm).
+#  - 04h, 12h e 20h: dispara a varredura completa "varredura-google" (gcp/robo-job.sh); a do meio-dia começa pelo fim.
+#  - 06h: dispara a coleta dos dados públicos em São Paulo ("coleta-dados-sp"), se ela existir.
+# Para ficar de graça, guarda as bibliotecas num pacote no balde (não instala tudo de novo a cada hora).
+set -u
+INICIO=$(date +%s)
+BALDE=${BALDE:-timeoperacao-eb6d2-robo}; PROJETO=timeoperacao-eb6d2
+HORA=$(TZ=America/Maceio date +%H); MES=$(TZ=America/Maceio date +%Y-%m); MODO=${MODO:-auto}
+token() { curl -s -H 'Metadata-Flavor: Google' http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token | node -pe 'JSON.parse(require("fs").readFileSync(0)).access_token'; }
+TOK=$(token)
+enc() { node -pe 'encodeURIComponent(process.argv[1])' "$1"; }
+baixar() { curl -sf -H "Authorization: Bearer $TOK" "https://storage.googleapis.com/storage/v1/b/$BALDE/o/$(enc "$1")?alt=media" -o "$2"; }
+subir() { [ -f "$2" ] && curl -sf -X POST -H "Authorization: Bearer $TOK" -H 'Content-Type: application/octet-stream' --data-binary @"$2" "https://storage.googleapis.com/upload/storage/v1/b/$BALDE/o?uploadType=media&name=$(enc "$1")" >/dev/null; }
+disparar() { # job, região, [env extra em JSON]
+  local corpo='{}'; [ -n "${3:-}" ] && corpo="{\"overrides\":{\"containerOverrides\":[{\"env\":$3}]}}"
+  local cod; cod=$(curl -s -o /tmp/disparo.json -w '%{http_code}' -X POST -H "Authorization: Bearer $TOK" -H 'Content-Type: application/json' \
+    -d "$corpo" "https://run.googleapis.com/v2/projects/$PROJETO/locations/$2/jobs/$1:run")
+  case $cod in 200) echo "disparado: $1";; 404) echo "$1 ainda não existe";; *) echo "não disparou $1 (código $cod)";; esac
+}
+
+mkdir -p /w && cd /w
+curl -sfL https://codeload.github.com/nossotime-al/nossotime/tar.gz/main | tar xz --strip-components=1 nossotime-main/functions nossotime-main/gcp || { echo "não baixou o código"; exit 1; }
+CHAVE=$(sha1sum functions/package.json | cut -c1-12)
+if baixar "cache/nm-$CHAVE.tgz" nm.tgz && tar xzf nm.tgz -C functions; then echo "bibliotecas do pacote guardado"
+else (cd functions && npm install --omit=dev --no-audit --no-fund --loglevel=error >/dev/null) && tar czf nm.tgz -C functions node_modules && subir "cache/nm-$CHAVE.tgz" nm.tgz && echo "bibliotecas instaladas e guardadas"; fi
+export ROBO_NA_NUVEM=1
+
+echo "== cobranças =="; (cd functions && node cobrancas-rodar.js)
+if [ "$MODO" = vigia ] || [ $((10#$HORA % 4)) = 0 ]; then
+  echo "== vigia dos sites =="
+  node gcp/vigia.mjs && cp resultado-vigia.json functions/ && (cd functions && ROBO_RESULTADO=resultado-vigia.json node robo-whatsapp-rodar.js)
+fi
+# no teste à mão (MODO=vigia) não dispara nada
+if [ "$MODO" = auto ]; then
+# varredura de 8 em 8 horas; a do meio-dia começa pelo fim, para as rodadas do dia somarem tudo
+[ "$HORA" = 04 ] && disparar varredura-google us-central1
+[ "$HORA" = 12 ] && disparar varredura-google us-central1 '[{"name":"ROBO_INVERTER","value":"1"}]'
+[ "$HORA" = 20 ] && disparar varredura-google us-central1
+[ "$HORA" = 06 ] && disparar coleta-dados-sp southamerica-east1
+fi
+
+GASTO=$(( $(date +%s) - INICIO ))
+baixar "uso/rotina-$MES.txt" uso.txt || echo 0 > uso.txt
+echo $(( $(cat uso.txt) + GASTO )) > uso.txt; subir "uso/rotina-$MES.txt" uso.txt
+echo "rotina: ${GASTO}s nesta hora; $(cat uso.txt)s no mês"

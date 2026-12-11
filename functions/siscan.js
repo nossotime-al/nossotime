@@ -8,7 +8,7 @@
  * Caiu fora da média = últimos 3 meses 20% abaixo dos mesmos 3 meses do ano anterior (alerta em functions/alertas.js).
  * Se uma tela recusar, o exame fica com o último número. Se nunca veio nada, o quadro fica sem série, com o link.
  */
-const { lerFormulario, lerTabela, mesDe, corpo, opcao, campo, pegar, TABNET, decod, sem } = require('./sih')
+const { lerFormulario, lerTabela, mesDe, corpo, opcao, campo, pegar, TABNET, decod, sem, latin1, entidades } = require('./sih')
 
 const espera = (ms) => new Promise((ok) => setTimeout(ok, ms))
 const MES_NOME = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
@@ -29,7 +29,56 @@ async function abrir(def) {
   return null
 }
 
+/* 11/12: o SISCAN mudou para o tabulador novo do DATASUS (dhdat.exe). O formulário não tem "Arquivos": os anos vêm em
+ * "PAno" (valor "2026|2026|4"), o pedido vai para webtabx.exe e a resposta é uma tabela HTML com ponto no milhar.
+ * O robô faz o que a pessoa faz na tela: linha "Mes/Ano competenc", pacientes, anos mais novos, filtro da residência. */
+function lerTabelaHtml(html) {
+  const tabelas = [...html.matchAll(/<table[\s\S]*?<\/table>/gi)].map((m) => m[0])
+  const linhasDe = (t) => [...t.matchAll(/<tr[\s\S]*?<\/tr>/gi)].map((r) => [...r[0].matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi)].map((c) => entidades(c[1].replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim()))
+  const melhor = tabelas.map(linhasDe).filter((l) => l.length > 1).sort((a, b) => b.length - a.length)[0]
+  if (!melhor) {
+    const aviso = (entidades(html.replace(/<[^>]*>/g, ' ')).match(/(nenhum registro[^.]*|erro[^.]*)/i) || [])[1]
+    throw new Error(aviso ? `TABNET: ${aviso.trim()}` : 'TABNET não devolveu a tabela')
+  }
+  const num = (t) => { t = String(t).trim(); if (t === '-' || t === '') return 0; const n = Number(t.replace(/\./g, '').replace(',', '.')); return Number.isFinite(n) ? n : t }
+  return melhor.map((l, i) => l.map((c, j) => (i === 0 || j === 0 ? c : num(c))))
+}
+
+async function pedirNovo(def, form, lugar) {
+  const c = form.campos
+  const linha = (c.Linha || []).find((o) => /^mes\/ano/.test(sem(o.texto))) || (c.Linha || []).find((o) => /mes/.test(sem(o.texto)) && /ano/.test(sem(o.texto)))
+  if (!linha) throw new Error('a tela não tem a linha por mês')
+  const coluna = (c.Coluna || []).find((o) => /nao.?ativa/.test(sem(o.valor))) || (c.Coluna || [])[0]
+  const conteudo = (c.Incremento || [])[0]
+  if (!conteudo) throw new Error('a tela não tem o conteúdo')
+  const anos = (c.PAno || []).filter((o) => /^\d{4}/.test(o.valor)).sort((a, b) => b.valor.localeCompare(a.valor)).slice(0, 3)
+  if (!anos.length) throw new Error('a tela não tem os anos')
+  const partes = [['Linha', linha.valor], ['Coluna', coluna ? coluna.valor : '--Não-Ativa--'], ['Incremento', conteudo.valor], ...anos.map((a) => ['PAno', a.valor])]
+  const cod6 = String(lugar.codigo).slice(0, 6)
+  const nomeUf = UFS[String(lugar.uf).toUpperCase()] || lugar.nome
+  let achouLugar = false
+  for (const k of Object.keys(c)) {
+    if (!/^[SX]/.test(k) || !c[k].length) continue
+    let escolhido = null
+    if (lugar.tipo === 'municipio' && /munic/.test(sem(k))) escolhido = c[k].find((o) => o.texto.startsWith(cod6))
+    if (lugar.tipo !== 'municipio' && /^suf$/.test(sem(k))) escolhido = c[k].find((o) => sem(o.texto) === sem(nomeUf))
+    if (escolhido) achouLugar = true
+    const todas = c[k].find((o) => /TODAS_AS_CATEGORIAS/i.test(o.valor)) || c[k][0]
+    partes.push([k, (escolhido || todas).valor])
+  }
+  if (!achouLugar) throw new Error(lugar.tipo === 'municipio' ? `a cidade ${cod6} não está na lista de residência` : `o estado ${lugar.uf} não está na lista de residência`)
+  partes.push(['nomedef', def], ['grafico', ''])
+  const resp = await pegar(`${TABNET}/cgi/webtabx.exe?${def}`, partes.map(([k, v]) => latin1(`${k}=${v}`)).join('&'))
+  return /<pre/i.test(resp) && !/<table/i.test(resp) ? lerTabela(resp) : lerTabelaHtml(resp)
+}
+
 async function umExame(ex, lugar) {
+  // tabulador novo (dhdat.exe → webtabx.exe)
+  for (const d of ex.defs) {
+    let f = null
+    try { f = lerFormulario(await pegar(`${TABNET}/cgi/dhdat.exe?${d}`)) } catch { f = null }
+    if (f && f.campos.Linha && f.campos.PAno) return resumirExame(ex, await pedirNovo(d, f, lugar))
+  }
   let form = null, def = null
   for (const d of ex.defs) { form = await abrir(d); if (form) { def = d; break } }
   if (!form) throw new Error('a tela do TABNET não abriu')
@@ -59,7 +108,10 @@ async function umExame(ex, lugar) {
     if (!o) throw new Error(`o estado ${lugar.uf} não está na lista de residência`)
     filtros[k] = o
   }
-  const t = lerTabela(await pegar(acao, corpo(form, { linha, conteudos: [conteudo], arquivos: usar, filtros })))
+  return resumirExame(ex, lerTabela(await pegar(acao, corpo(form, { linha, conteudos: [conteudo], arquivos: usar, filtros }))))
+}
+
+function resumirExame(ex, t) {
   const serie = t.slice(1).map((l) => ({ mes: mesDe(l[0]), n: typeof l[1] === 'number' ? l[1] : 0 })).filter((x) => x.mes)
   const porMes = new Map()
   for (const x of serie) porMes.set(x.mes, (porMes.get(x.mes) || 0) + x.n)
@@ -100,4 +152,4 @@ async function coletarSiscan(lugar, { antigo } = {}) {
   }
 }
 
-module.exports = { coletarSiscan, EXAMES }
+module.exports = { coletarSiscan, EXAMES, lerTabelaHtml }

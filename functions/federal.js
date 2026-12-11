@@ -460,12 +460,8 @@ async function coletarEmendas(lugar, { autores = [], limiteMs = 240000, anos } =
 }
 
 /*
- * Ligação no motor (coleta.js), quando o conserto da coleta estiver no ar:
- *   const { FONTES_FEDERAIS, coletarEmendas } = require('./federal')
- *   FONTES.push(...FONTES_FEDERAIS)
- *   e, na fonte 'emendas': return coletarEmendas(lugar, { autores: await parlamentaresDaUf(lugar.uf) })
- *   e no QUADROS do botão "Atualizar agora":
- *   transferencias: ['transferencias_federais'], convenios: ['convenios_federais'], beneficios: ['beneficios_federais']
+ * Ligação no motor (coleta.js): FONTES inclui ...FONTES_FEDERAIS; a fonte 'emendas' chama coletarEmendas; LIMITE_MIN dá
+ * 8/5/5 minutos às três fontes novas (cada coletor para antes, pelo próprio prazo); QUADROS liga o "Atualizar agora".
  */
 const FONTES_FEDERAIS = [
   { id: 'transferencias_federais', nome: 'Transferências da União', coletar: (lugar, ctx) => coletarTransferencias(lugar, ctx) },

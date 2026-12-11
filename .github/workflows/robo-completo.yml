@@ -3,10 +3,12 @@ name: Robô completo (cliente de teste)
 # com contas próprias de ADM, Servidor e Diretoria, e passa pelo Nosso Time e pelo Time em Campo tocando nos botões.
 # Nunca entra em cliente real. O Time ADM fica de fora porque lá o administrador vê todos os clientes.
 # Dono 11/12: robôs somam no máximo 1.800 minutos de GitHub Actions por mês (pensando nos repositórios privados).
-# Roda a cada 6 horas (cerca de 6 minutos por rodada, 720 por mês). O que achar de novo vai sozinho para o WhatsApp e o celular do dono (uma vez a cada 24 horas por problema).
+# 11/12: tocando em tudo, cada rodada leva cerca de 30 minutos. Para caber nos 1.800 minutos, roda uma vez por dia
+# (4h07 em Maceió, cerca de 900 minutos por mês). O que achar de novo vai sozinho para o WhatsApp e o celular do dono
+# (uma vez a cada 24 horas por problema). Se passar para o Google Cloud, pode voltar a rodar mais vezes.
 on:
   schedule:
-    - cron: '7 */6 * * *'
+    - cron: '7 7 * * *'
   workflow_dispatch:
     inputs:
       avisar:
@@ -23,7 +25,7 @@ concurrency:
 jobs:
   varrer:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -58,7 +60,7 @@ jobs:
           ROBO_CONHECIDAS: conhecidas.json
           # REGRA DO DONO (11/12): "tocar em tudo, sem exceção". Ver timeadm/robo/REGRAS.md
           ROBO_TUDO: '1'
-          ROBO_TUDO_MIN: '12'
+          ROBO_TUDO_MIN: '6'
           ROBO_SITES: NT,OP
           ROBO_URL_NT: https://nossotime.site/?inst=robo-teste&org=robo-teste
           ROBO_URL_OP: https://timeemcampo.site/?orgao=robo-teste

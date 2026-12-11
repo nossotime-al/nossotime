@@ -161,6 +161,11 @@
 @media (max-width: 960px) { .dp-unica .dp-conteudo { grid-template-columns: 1fr } }
 
 /* Saúde, modelo A (cartões em grade; tela grande). Pedido do dono 08/12. */
+.dp-assunto { margin: 18px 0 6px }
+.dp-unica .dp-conteudo > .dp-assunto { grid-column: 1 / -1; margin: 0 }
+.dp-assunto + .dp-assunto { padding-top: 14px; border-top: 1px solid var(--linha) }
+.dp-assunto-t { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 12px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--suave) }
+.dp-assunto-t::before { content: ""; width: 4px; height: 16px; border-radius: 4px; background: var(--acento) }
 .dp-cartoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; margin: 14px 0 }
 .dp-cartao { display: flex; flex-direction: column; gap: 6px; text-align: left; padding: 16px; border-radius: 18px; background: var(--cartao); border: 1px solid var(--linha); color: var(--texto); cursor: pointer; min-width: 0 }
 .dp-cartao b { font-size: 15px; line-height: 1.25; overflow-wrap: anywhere }

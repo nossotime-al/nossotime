@@ -17,7 +17,7 @@ export function useAcao() {
   return { erro, setErro, aviso, setAviso, ocupado, executar, Mensagens }
 }
 
-export const iniciais = (n: string) => n.trim().split(/\s+/).filter(Boolean).map((x) => x[0]).slice(0, 2).join('').toUpperCase()
+export const iniciais = (n?: string) => (n ?? '').trim().split(/\s+/).filter(Boolean).map((x) => x[0]).slice(0, 2).join('').toUpperCase()
 export const Avatar = ({ nome, on }: { nome: string; on?: boolean }) => <span className={'avatar' + (on ? ' on' : '')} title={nome}>{iniciais(nome)}</span>
 
 export function Barra({ pct }: { pct: number }) {

@@ -42,7 +42,7 @@ gcloud functions deploy avisoPush $base --entry-point=avisoPush --memory=256Mi -
   --trigger-event-filters-path-pattern=ref='/instituicoes/{inst}/orgaos/{org}/avisos/{uid}/{k}' \
   --update-env-vars="$W,WHATSAPP_MODELO_AVISO=${WHATSAPP_MODELO_AVISO:-aviso_trabalho},WHATSAPP_MODELO_CIENCIA=${WHATSAPP_MODELO_CIENCIA:-aviso_ciencia}" >/dev/null
 echo "OK avisoPush"
-gcloud functions deploy atualizarDados $base --entry-point=atualizarDados --memory=512Mi --max-instances=2 --timeout=540s \
+gcloud functions deploy atualizarDados $base --entry-point=atualizarDados --memory=1Gi --max-instances=2 --timeout=1800s \
   --trigger-http --allow-unauthenticated --update-env-vars="$W,PORTAL_TRANSPARENCIA_CHAVE=${PORTAL_TRANSPARENCIA_CHAVE:-}" >/dev/null
 echo "OK atualizarDados"
 echo "Endereço do webhook: $(gcloud functions describe whatsappWebhook --gen2 --region=us-central1 --format='value(serviceConfig.uri)')"

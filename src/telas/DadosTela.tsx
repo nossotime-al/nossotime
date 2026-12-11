@@ -7,6 +7,7 @@ import { auth, db, INST } from '../lib/firebase'
 import { Icone } from '../icones'
 import type { Indicador } from './DadosPublicos'
 import { BotaoRelatorioTela } from './Relatorio'
+import { ASSUNTOS_SAUDE, RAIOX_IDS, RaioxSaude, statusRaiox, useRaiox } from './RaioxSaude'
 import { EmendasDasCidades, PainelBeneficios, PainelConvenios, PainelTransferencias, statusBeneficios, statusConvenios, statusTransferencias, type Beneficios, type Convenios, type Transferencias } from './RecursosFederais'
 import './dados-publicos.css'
 
@@ -39,19 +40,22 @@ type EducacaoInep = { rede?: string; fonte?: string; coletado_em?: number; anos?
 type Emendas = { total?: Soma; areas?: Record<string, Soma & { nome: string; emendas?: Emenda[] }>; anos?: number[]; fonte?: string; coletado_em?: number }
 
 const URL_ATUALIZAR = 'https://us-central1-timeoperacao-eb6d2.cloudfunctions.net/atualizarDados'
+// Dono 11/12: "saúde vai ser a página 4 toda, se não caber coloca na 5 ... organize assunto por assunto".
+// Saúde vem primeiro (página 4: rede e atendimento; página 5: mulheres, crianças e doenças), depois as outras fontes.
 const FONTES = [
+  { id: 'datasus', nome: 'Saúde (DATASUS)', icone: 'saude', areas: ['saude'] },
+  { id: 'datasus2', nome: 'Saúde: mulheres, crianças e doenças', icone: 'saude', areas: ['saude'] },
   { id: 'ibge', nome: 'Dados do IBGE', icone: 'grafico' },
   { id: 'emendas', nome: 'Emendas parlamentares', icone: 'dinheiro' },
-  // Recursos federais (dono 11/12): um assunto por página, logo depois das emendas (páginas 6, 7 e 8), no modelo da página 4
+  { id: 'siconfi', nome: 'Contas (Siconfi)', icone: 'contas' },
+  { id: 'repasses', nome: 'Repasses do Estado', icone: 'documento' },
+  { id: 'educacao', nome: 'Educação (INEP)', icone: 'escolas', areas: ['educacao'] },
+  { id: 'assistencia', nome: 'Assistência Social', icone: 'equipe', areas: ['assistencia-social'] },
+  // Recursos federais (dono 11/12): um assunto por página, no modelo das outras, depois das que já existiam
   // Secretário vê só a pasta dele (dono 11/12); Prefeito, Governador, Gabinete e super secretaria veem tudo
   { id: 'transferencias', nome: 'Transferências da União', icone: 'dinheiro', areas: ['saude', 'educacao', 'assistencia-social'] },
   { id: 'convenios', nome: 'Convênios federais', icone: 'documento', areas: ['saude', 'educacao', 'assistencia-social'] },
   { id: 'beneficios', nome: 'Benefícios federais', icone: 'equipe', areas: ['assistencia-social', 'educacao', 'agricultura'] },
-  { id: 'siconfi', nome: 'Contas (Siconfi)', icone: 'contas' },
-  { id: 'repasses', nome: 'Repasses do Estado', icone: 'documento' },
-  { id: 'educacao', nome: 'Educação (INEP)', icone: 'escolas', areas: ['educacao'] },
-  { id: 'datasus', nome: 'Saúde (DATASUS)', icone: 'saude', areas: ['saude'] },
-  { id: 'assistencia', nome: 'Assistência Social', icone: 'equipe', areas: ['assistencia-social'] },
   { id: 'mais', nome: 'Mais fontes', icone: 'mais', breve: true },
 ] as const
 type Fonte = (typeof FONTES)[number]
@@ -110,6 +114,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const nv = useNo<SinascDados>(`${base}/sinasc`)
   const sc2 = useNo<SiscanDados>(`${base}/siscan`)
   const sv = useNo<SisvanDados>(`${base}/sisvan`)
+  const rx = useRaiox(base)
   const tf = useNo<Transferencias>(`${base}/transferencias_federais`)
   const cv = useNo<Convenios>(`${base}/convenios_federais`)
   const bf = useNo<Beneficios>(`${base}/beneficios_federais`)
@@ -120,6 +125,8 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   // B2-19: o relatório leva o quadro aberto, do jeito que está na tela
   const quadroRef = useRef<HTMLDivElement>(null)
   const atual = FONTES.some((f) => f.id === fonte && !('breve' in f) && vePara(f, area)) ? fonte : 'ibge'
+  const saude = atual === 'datasus' || atual === 'datasus2'
+  useEffect(() => setItemSaude(null), [atual])
   const alternarCheia = () => {
     const doc = document as Document & { webkitExitFullscreen?: () => void }
     if (!cheia) void document.documentElement.requestFullscreen?.().catch(() => undefined)
@@ -138,6 +145,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (id === 'datasus' && sh?.causas_acima?.length) return `Internações por ${sh.causas_acima[0].toLowerCase()} acima da média`
     if (id === 'datasus' && sn?.acima?.length) return `${sn.acima.join(', ')} acima da média`
     if (id === 'datasus') return cn ? `${cn.valor} unidades${lt ? ` · ${numBR(lt.valor)} leitos` : ''}` : 'aguardando coleta'
+    if (id === 'datasus2') { const b = statusRaiox('rx_bebes', rx); return b !== 'aguardando coleta' ? b : nv ? 'mulheres, crianças e doenças' : 'aguardando coleta' }
     if (id === 'assistencia') return cu?.ultimo ? (cu.ultimo.familias ? `${numBR(cu.ultimo.familias)} famílias no CadÚnico` : `${numBR(cu.ultimo.bolsa_familias)} no Bolsa Família`) : 'aguardando coleta'
     if (id === 'repasses') {
       if (!rp) return 'aguardando coleta'
@@ -169,6 +177,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   /** Situação curta de cada informação da Saúde, para o cartão (usa os mesmos dados das telas). */
   const statusSaude = (k: string): string => {
     const aguarda = 'aguardando coleta'
+    if (RAIOX_IDS.has(k)) return statusRaiox(k, rx)
     if (k === 'sinan') return sn === undefined ? aguarda : sn?.acima?.length ? `${sn.acima.join(', ')} acima da média` : 'sem alerta'
     if (k === 'pni') return pn === undefined ? aguarda : 'cobertura de vacinas'
     if (k === 'sih') return sh === undefined ? aguarda : sh?.causas_acima?.length ? `${sh.causas_acima.length} causas acima da média` : 'sem alerta'
@@ -202,24 +211,31 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
           )
         })}
       </div>}
-      {!['datasus', 'transferencias', 'convenios', 'beneficios'].includes(atual) && <BotoesAnalise key={atual} faixa={unica} quadro={atual} nomeQuadro={FONTES.find((f) => f.id === atual)?.nome ?? ''} area={area} ir={ir} />}
+      {!saude && !['transferencias', 'convenios', 'beneficios'].includes(atual) && <BotoesAnalise key={atual} faixa={unica} quadro={atual} nomeQuadro={FONTES.find((f) => f.id === atual)?.nome ?? ''} area={area} ir={ir} />}
       <div ref={quadroRef} className={unica ? "dp-conteudo" : undefined}>
       {atual === 'ibge' && <><PainelPerfil pf={pf} lugar={lugar} /><PainelIbge lugar={lugar} alfa={alfa} /></>}
       {atual === 'educacao' && <PainelEducacao ed={ed} />}
-      {atual === 'datasus' && !itemSaude && <div className="dp-cartoes">
-        {CARTOES_SAUDE.map(([k, nome, sigla]) => (
-          <button key={k} className="dp-cartao" onClick={() => setItemSaude(k)}>
-            <span className="dp-cartao-topo"><Icone n="saude" t={20} /><small>{sigla}</small></span>
-            <b>{nome}</b>
-            <span className="dp-cartao-st">{statusSaude(k)}</span>
-            <span className="dp-cartao-abre"><Icone n="tela-cheia" t={15} />Abrir em tela cheia</span>
-          </button>
-        ))}
-      </div>}
-      {atual === 'datasus' && itemSaude && <div className="dp-item-cheia">
+      {saude && !itemSaude && ASSUNTOS_SAUDE.filter((a) => a.pagina === atual).map((a) => (
+        <section key={a.assunto} className="dp-assunto" aria-label={a.assunto}>
+          <h3 className="dp-assunto-t">{a.assunto}</h3>
+          <div className="dp-cartoes">
+            {a.cartoes.map(([k, nome, sigla]) => (
+              <button key={k} className="dp-cartao" onClick={() => setItemSaude(k)}>
+                <span className="dp-cartao-topo"><Icone n="saude" t={20} /><small>{sigla}</small></span>
+                <b>{nome}</b>
+                <span className="dp-cartao-st">{statusSaude(k)}</span>
+                <span className="dp-cartao-abre"><Icone n="tela-cheia" t={15} />Abrir em tela cheia</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      ))}
+      {saude && itemSaude && <div className="dp-item-cheia">
         <div className="dp-fx"><button className="dp-bt" onClick={() => setItemSaude(null)}><Icone n="voltar" t={19} />Voltar para Saúde</button></div>
-        <BotoesAnalise key={itemSaude} faixa quadro={'datasus_' + itemSaude} nomeQuadro={CARTOES_SAUDE.find(([k]) => k === itemSaude)?.[1] ?? ''} area={area} ir={ir} />
-        <PainelDatasus cn={cn} lt={lt} sn={sn} pn={pn} sh={sh} sa={sa} so={so} nv={nv} sc2={sc2} sv={sv} estado={lugar?.tipo === 'estado'} only={itemSaude} />
+        <BotoesAnalise key={itemSaude} faixa quadro={'datasus_' + itemSaude} nomeQuadro={ASSUNTOS_SAUDE.flatMap((a) => a.cartoes).find(([k]) => k === itemSaude)?.[1] ?? ''} area={area} ir={ir} />
+        {RAIOX_IDS.has(itemSaude)
+          ? <RaioxSaude k={itemSaude} d={rx} estado={lugar?.tipo === 'estado'} pop={pf?.local?.populacao} apoio={{ leitosHosp: lt?.hospitais, rede: cn?.unidades, redeNome: cn?.rede }} />
+          : <PainelDatasus cn={cn} lt={lt} sn={sn} pn={pn} sh={sh} sa={sa} so={so} nv={nv} sc2={sc2} sv={sv} estado={lugar?.tipo === 'estado'} only={itemSaude} />}
       </div>}
       {atual === 'assistencia' && <PainelAssistencia cu={cu} estado={lugar?.tipo === 'estado'} />}
       {atual === 'repasses' && <PainelRepasses rp={rp} area={area} local={lugar?.nome || nomeOrg} />}
@@ -689,13 +705,6 @@ function PainelDatasus({ cn, lt, sn, pn, sh, sa, so, nv, sc2, sv, estado, only }
   )
 }
 
-/** Cartões da Saúde (modelo A escolhido pelo dono): chave, nome e sigla de cada informação. */
-const CARTOES_SAUDE = [
-  ['sinan', 'Doenças de notificação', 'SINAN'], ['pni', 'Vacinação', 'PNI'], ['sih', 'Internações', 'SIH'],
-  ['sia', 'Atendimentos ambulatoriais', 'SIA'], ['sim', 'Mortalidade', 'SIM'], ['sinasc', 'Nascimentos', 'SINASC'],
-  ['siscan', 'Rastreamento de câncer', 'SISCAN'], ['sisvan', 'Situação nutricional', 'SISVAN'],
-  ['cnes', 'Unidades de saúde', 'CNES'], ['leitos', 'Leitos', 'CNES'],
-] as const
 
 /* ------------------------------------------------------------------ B1-12 Assistência Social (CadÚnico e Bolsa Família) */
 type MesCad = { mes: string; familias: number; pessoas: number; pobreza: number; extrema_pobreza: number; bolsa_familias: number; bolsa_valor: number; mes_rotulo?: string; cad_mes_rotulo?: string }

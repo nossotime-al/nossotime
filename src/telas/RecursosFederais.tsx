@@ -1,10 +1,11 @@
 /*
  * Recursos federais (pedido do dono 11/12): dinheiro da União que chega à cidade ou ao estado, separado por assunto
- * como a Saúde (cartões; cada um abre em tela cheia só dele). Uma página de dados para cada assunto, no modelo da página 4:
- *   página 5 Emendas (já existia; ganha "para as cidades do estado" no governo),
- *   página 6 Transferências da União (Saúde, Educação, Assistência Social, outros repasses),
- *   página 7 Convênios federais (em vigor, prazo de prestação de contas, por ministério, cidades do estado),
- *   página 8 Benefícios federais (Bolsa Família, BPC, Pé-de-Meia, Gás do Povo, Garantia-Safra, Seguro-Defeso; mapa no estado).
+ * como a Saúde (cartões; cada um abre em tela cheia só dele). Ordem combinada: saúde primeiro (páginas 4 e 5), depois
+ * IBGE, Emendas (ganha "para as cidades do estado" no governo), Siconfi, Repasses, Educação, Assistência e, em seguida, uma
+ * página para cada assunto federal: Transferências da União (Saúde, Educação, Assistência Social, outros repasses),
+ * Convênios federais (em vigor, prazo de prestação de contas, por ministério, cidades do estado) e Benefícios federais
+ * (Bolsa Família, BPC, Pé-de-Meia, Gás do Povo, Garantia-Safra, Seguro-Defeso; mapa no estado). O número da página sai
+ * da lista FONTES de DadosTela; o secretário vê só as páginas e os cartões da pasta dele.
  * Lê o que functions/federal.js guarda em instituicoes_extensoes/{inst}/indicadores. Sem IA na tela (a análise é pelo BotoesAnalise).
  * Usa só as classes que já existem em dados-publicos.css (dp-*), mais o mapa (dp-mapa*).
  */

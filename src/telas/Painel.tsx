@@ -155,7 +155,8 @@ function ReuniaoAgora({ eu, reunioes, ir, solta }: { eu: Membro; reunioes: Reuni
   )
 }
 
-const SAUDE_FONTES = ['sinan', 'pni', 'sih', 'sia', 'sim', 'sinasc', 'siscan', 'sisvan']
+/** Dono 11/12: saúde por assunto. Página 4 (rede e atendimento) e página 5 (mulheres, crianças e doenças): cada aviso na página do seu assunto. */
+const SAUDE_PAGINA: Record<string, string[]> = { datasus: ['sih', 'sia'], datasus2: ['sinan', 'pni', 'sim', 'sinasc', 'siscan', 'sisvan'] }
 
 export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTudo, nomeOrg, todas, dados, pagina = 1 }: P & { pagina?: number }) {
   const blocosSoltos = useBlocosVisiveis(eu)
@@ -367,7 +368,7 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
   const paginasDados = dados?.fontes.map((f) => ({ id: f.id, nome: f.nome, no: <>
     <div className="pd-alertas">
       {ALERTAS_DA_PAGINA[f.id] && <AlertasRecursos eu={eu} todas={dadosTodos} nomeOrg={nomeOrg ?? ''} fontes={ALERTAS_DA_PAGINA[f.id]} />}
-      {f.id === 'datasus' && verSaude && <AlertasRecursos tipo="saude" eu={eu} todas={dadosTodos} nomeOrg={nomeOrg ?? ''} fontes={SAUDE_FONTES} />}
+      {SAUDE_PAGINA[f.id] && verSaude && <AlertasRecursos tipo="saude" eu={eu} todas={dadosTodos} nomeOrg={nomeOrg ?? ''} fontes={SAUDE_PAGINA[f.id]} />}
     </div>
     {dados.pagina(f.id)}
   </> }))
