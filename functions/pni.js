@@ -249,7 +249,7 @@ async function resumirMes(arq, lugar) {
       iSig = coluna(cab, /^sg_vacina$/, /sigla.*vacina/)
       iDose = coluna(cab, /^ds_dose_vacina$/, /dose.*vacina.*(ds|descricao|nome)/, /^ds_dose/, /dose/)
       iIdade = coluna(cab, /^nu_idade_paciente$/, /idade/)
-      if (iVac < 0 && iSig < 0) throw new Error(`arquivo do PNI sem coluna de vacina (começo: ${JSON.stringify(String(bruta).slice(0, 300))})`)
+      if (iVac < 0 && iSig < 0) throw new Error(`arquivo do PNI sem coluna de vacina (colunas: ${cab.join(' ').slice(0, 1500)})`)
       if (iMun < 0 && iMunEst < 0) throw new Error('arquivo do PNI sem coluna de município')
       continue
     }
