@@ -43,9 +43,10 @@ const FONTES = [
   { id: 'ibge', nome: 'Dados do IBGE', icone: 'grafico' },
   { id: 'emendas', nome: 'Emendas parlamentares', icone: 'dinheiro' },
   // Recursos federais (dono 11/12): um assunto por página, logo depois das emendas (páginas 6, 7 e 8), no modelo da página 4
-  { id: 'transferencias', nome: 'Transferências da União', icone: 'dinheiro' },
-  { id: 'convenios', nome: 'Convênios federais', icone: 'documento' },
-  { id: 'beneficios', nome: 'Benefícios federais', icone: 'equipe' },
+  // Secretário vê só a pasta dele (dono 11/12); Prefeito, Governador, Gabinete e super secretaria veem tudo
+  { id: 'transferencias', nome: 'Transferências da União', icone: 'dinheiro', areas: ['saude', 'educacao', 'assistencia-social'] },
+  { id: 'convenios', nome: 'Convênios federais', icone: 'documento', areas: ['saude', 'educacao', 'assistencia-social'] },
+  { id: 'beneficios', nome: 'Benefícios federais', icone: 'equipe', areas: ['assistencia-social', 'educacao', 'agricultura'] },
   { id: 'siconfi', nome: 'Contas (Siconfi)', icone: 'contas' },
   { id: 'repasses', nome: 'Repasses do Estado', icone: 'documento' },
   { id: 'educacao', nome: 'Educação (INEP)', icone: 'escolas', areas: ['educacao'] },
@@ -145,9 +146,9 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       if (!a) return ''
       return reais(area === 'saude' ? a.saude_minimo : area === 'educacao' ? a.educacao_minimo + a.fundeb : a.total) + ` em ${rp.anos?.[0]}`
     }
-    if (id === 'transferencias') return statusTransferencias(tf)
-    if (id === 'convenios') return statusConvenios(cv)
-    if (id === 'beneficios') return statusBeneficios(bf)
+    if (id === 'transferencias') return statusTransferencias(tf, area)
+    if (id === 'convenios') return statusConvenios(cv, area)
+    if (id === 'beneficios') return statusBeneficios(bf, area)
     if (id === 'emendas') { const t = area ? minhas : em?.total; return em ? (t ? reais(t.empenhado) : 'nenhuma') : 'aguardando coleta' }
     return 'em breve'
   }

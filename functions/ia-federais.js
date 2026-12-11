@@ -8,7 +8,7 @@ const ITENS = {
   convenios: { fonte: 'convenios_federais', nome: 'Convênios federais',
     itens: { vigentes: ['Em vigor'], prazo: ['Prazo e prestação de contas'], ministerios: ['Por ministério'], cidades: ['Cidades do estado'] } },
   beneficios: { fonte: 'beneficios_federais', nome: 'Benefícios federais',
-    itens: { bolsa_familia: ['Bolsa Família', 'assistencia-social'], bpc: ['BPC', 'assistencia-social'], pe_de_meia: ['Pé-de-Meia', 'educacao'], gas_do_povo: ['Gás do Povo'], garantia_safra: ['Garantia-Safra'], seguro_defeso: ['Seguro-Defeso'] } },
+    itens: { bolsa_familia: ['Bolsa Família', 'assistencia-social'], bpc: ['BPC', 'assistencia-social'], pe_de_meia: ['Pé-de-Meia', 'educacao'], gas_do_povo: ['Gás do Povo', 'assistencia-social'], garantia_safra: ['Garantia-Safra', 'agricultura'], seguro_defeso: ['Seguro-Defeso', 'agricultura'] } },
 }
 function acrescentar(QUADROS, NOMES_QUADRO, AREA_QUADRO) {
   for (const [q, x] of Object.entries(ITENS)) {

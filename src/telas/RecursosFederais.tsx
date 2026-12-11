@@ -106,14 +106,21 @@ const MIN: Record<string, { sigla: string; icone: string; area: string; texto: s
   assistencia: { sigla: 'MDS · FNAS', icone: 'equipe', area: 'assistencia-social', texto: 'Fundo Nacional de Assistência Social: CRAS, CREAS, proteção social' },
   outras: { sigla: 'UNIÃO', icone: 'dinheiro', area: '', texto: 'Fundo de participação, royalties e os demais ministérios' },
 }
-export const statusTransferencias = (tf: Transferencias | null | undefined) => (tf === undefined || tf === null ? 'aguardando coleta' : `${reais(Object.values(tf.ministerios ?? {}).reduce((t, m) => t + (m.total || 0), 0))} em ${tf.meses ?? 12} meses`)
+/** Ministério da pasta do secretário (null = vê todos: Prefeito, Governador, Gabinete, super secretaria). */
+const pastaDe = (area: string | null) => (area ? Object.keys(MIN).find((k) => MIN[k].area === area) ?? '-' : null)
+export const statusTransferencias = (tf: Transferencias | null | undefined, area: string | null = null) => {
+  if (!tf) return 'aguardando coleta'
+  const p = pastaDe(area)
+  const total = p ? (tf.ministerios?.[p]?.total ?? 0) : Object.values(tf.ministerios ?? {}).reduce((t, m) => t + (m.total || 0), 0)
+  return `${reais(total)} em ${tf.meses ?? 12} meses`
+}
 
 export function PainelTransferencias({ tf, area, estado, ir }: { tf: Transferencias | null | undefined; area: string | null; estado?: boolean; ir: (h: string) => void }) {
   const [item, setItem] = useState<string | null>(null)
   if (tf === undefined) return null
   // Secretário vê só o ministério da área dele; Prefeito, Governador e Gabinete veem todos
-  const ks = Object.keys(MIN).filter((k) => !area || MIN[k].area === area)
-  const lista = ks.length ? ks : Object.keys(MIN)
+  const p = pastaDe(area)
+  const lista = p ? [p].filter((k) => MIN[k]) : Object.keys(MIN)
   if (!tf) return <section className="bloco dp-card dp-pagina"><p className="dp-sec">TRANSFERÊNCIAS DA UNIÃO</p><Aguarda o="As transferências de cada ministério" /></section>
   const m = item ? tf.ministerios?.[item] : null
   if (item) return (
@@ -163,19 +170,28 @@ function MinisterioCheio({ m, k, tf, estado }: { m: Ministerio | null | undefine
 type Convenio = { numero: string; objeto: string; situacao: string; orgao: string; convenente: string; ministerio: string; valor: number; liberado: number; fim?: string; dias?: number }
 type SomaConv = { valor: number; liberado: number; quantos: number }
 export type Convenios = Comum & { total?: SomaConv; vigentes?: SomaConv; terminando?: Convenio[]; lista?: Convenio[]; por_ministerio?: Record<string, SomaConv & { nome: string }>; cidades?: (Cidade & SomaConv & { terminando: number })[]; dia?: string }
-export const statusConvenios = (cv: Convenios | null | undefined) => (!cv ? 'aguardando coleta' : cv.terminando?.length ? `${cv.terminando.length} com prazo em até 90 dias` : `${n(cv.vigentes?.quantos)} em vigor`)
+export const statusConvenios = (cv: Convenios | null | undefined, area: string | null = null) => {
+  if (!cv) return 'aguardando coleta'
+  const p = pastaDe(area)
+  const term = (cv.terminando ?? []).filter((c) => !p || c.ministerio === p).length
+  if (term) return `${term} com prazo em até 90 dias`
+  return p ? `${n(cv.por_ministerio?.[p]?.quantos)} convênios da pasta` : `${n(cv.vigentes?.quantos)} em vigor`
+}
 
 export function PainelConvenios({ cv, area, estado, ir }: { cv: Convenios | null | undefined; area: string | null; estado?: boolean; ir: (h: string) => void }) {
   const [item, setItem] = useState<string | null>(null)
   if (cv === undefined) return null
   if (!cv) return <section className="bloco dp-card dp-pagina"><p className="dp-sec">CONVÊNIOS FEDERAIS</p><Aguarda o="Os convênios com o Governo Federal" /></section>
-  const minha = Object.entries(MIN).find(([, x]) => x.area && x.area === area)?.[0]
+  // Secretário: só os convênios do ministério da pasta dele
+  const minha = pastaDe(area)
   const filtrar = (l: Convenio[] = []) => (minha ? l.filter((c) => c.ministerio === minha) : l)
+  const vig = minha ? (() => { const l = filtrar(cv.lista).filter((c) => !c.fim || c.fim >= (cv.dia ?? '')); return { quantos: l.length, valor: l.reduce((t, c) => t + c.valor, 0), liberado: l.reduce((t, c) => t + c.liberado, 0) } })() : cv.vigentes
+  const term = filtrar(cv.terminando)
   const cartoes: Cartao[] = [
-    { k: 'vigentes', nome: 'Convênios em vigor', sigla: 'VIGÊNCIA', icone: 'documento', st: `${n(cv.vigentes?.quantos)} em vigor · ${reais(cv.vigentes?.valor ?? 0)}` },
-    { k: 'prazo', nome: 'Prazo e prestação de contas', sigla: '90 DIAS', icone: 'relogio', st: cv.terminando?.length ? `${cv.terminando.length} terminam em até 90 dias` : 'nenhum prazo nos próximos 90 dias' },
-    { k: 'ministerios', nome: 'Por ministério', sigla: 'ORIGEM', icone: 'contas', st: `${Object.keys(cv.por_ministerio ?? {}).length} ministérios · ${reais(cv.total?.liberado ?? 0)} liberados` },
-    ...(estado && cv.cidades?.length ? [{ k: 'cidades', nome: 'Convênios das cidades do estado', sigla: 'CIDADES', icone: 'grafico', st: `${cv.cidades.length} cidades com convênio federal` }] : []),
+    { k: 'vigentes', nome: 'Convênios em vigor', sigla: 'VIGÊNCIA', icone: 'documento', st: `${n(vig?.quantos)} em vigor · ${reais(vig?.valor ?? 0)}` },
+    { k: 'prazo', nome: 'Prazo e prestação de contas', sigla: '90 DIAS', icone: 'relogio', st: term.length ? `${term.length} terminam em até 90 dias` : 'nenhum prazo nos próximos 90 dias' },
+    ...(minha ? [] : [{ k: 'ministerios', nome: 'Por ministério', sigla: 'ORIGEM', icone: 'contas', st: `${Object.keys(cv.por_ministerio ?? {}).length} ministérios · ${reais(cv.total?.liberado ?? 0)} liberados` }]),
+    ...(!minha && estado && cv.cidades?.length ? [{ k: 'cidades', nome: 'Convênios das cidades do estado', sigla: 'CIDADES', icone: 'grafico', st: `${cv.cidades.length} cidades com convênio federal` }] : []),
   ]
   const nome = cartoes.find((c) => c.k === item)?.nome ?? ''
   if (item) return (
@@ -185,9 +201,9 @@ export function PainelConvenios({ cv, area, estado, ir }: { cv: Convenios | null
         {item === 'vigentes' && <>
           <div className="dp-tit"><b>{estado ? 'Convênios do Governo do Estado com a União' : 'Convênios da prefeitura com a União'}</b><small>em vigor hoje, do que termina antes para o que termina depois</small></div>
           <div className="dp-kpis">
-            <div><b>{n(cv.vigentes?.quantos)}</b><small>em vigor</small></div>
-            <div><b>{reais(cv.vigentes?.valor ?? 0)}</b><small>valor combinado</small></div>
-            <div><b>{reais(cv.vigentes?.liberado ?? 0)}</b><small>já liberado</small></div>
+            <div><b>{n(vig?.quantos)}</b><small>em vigor{minha ? ' na pasta' : ''}</small></div>
+            <div><b>{reais(vig?.valor ?? 0)}</b><small>valor combinado</small></div>
+            <div><b>{reais(vig?.liberado ?? 0)}</b><small>já liberado</small></div>
           </div>
           <ListaConvenios l={filtrar(cv.lista).filter((c) => !c.fim || c.fim >= (cv.dia ?? ''))} />
         </>}
@@ -230,18 +246,20 @@ function ListaConvenios({ l, prazo }: { l: Convenio[]; prazo?: boolean }) {
 type CidadeBenef = { codigo: string; nome: string; beneficiados: number; valor: number }
 type Programa = { nome: string; quem: string; mes?: string; mes_rotulo?: string; beneficiados?: number; valor?: number; sem_dado?: boolean; cidades?: CidadeBenef[]; cidades_lidas?: number; cidades_total?: number; parcial?: boolean }
 export type Beneficios = Comum & { programas?: Record<string, Programa>; indisponiveis?: string[] }
-const PROG: Record<string, { sigla: string; icone: string }> = {
-  bolsa_familia: { sigla: 'MDS', icone: 'equipe' }, bpc: { sigla: 'INSS · MDS', icone: 'pessoa' }, pe_de_meia: { sigla: 'MEC', icone: 'escolas' },
-  gas_do_povo: { sigla: 'MME', icone: 'dinheiro' }, garantia_safra: { sigla: 'MDA', icone: 'grafico' }, seguro_defeso: { sigla: 'MPA', icone: 'grafico' },
+/** area: pasta que acompanha cada benefício (o secretário vê só os da pasta dele). */
+const PROG: Record<string, { sigla: string; icone: string; area: string }> = {
+  bolsa_familia: { sigla: 'MDS', icone: 'equipe', area: 'assistencia-social' }, bpc: { sigla: 'INSS · MDS', icone: 'pessoa', area: 'assistencia-social' }, pe_de_meia: { sigla: 'MEC', icone: 'escolas', area: 'educacao' },
+  gas_do_povo: { sigla: 'MME', icone: 'dinheiro', area: 'assistencia-social' }, garantia_safra: { sigla: 'MDA', icone: 'grafico', area: 'agricultura' }, seguro_defeso: { sigla: 'MPA', icone: 'grafico', area: 'agricultura' },
 }
-export const statusBeneficios = (bf: Beneficios | null | undefined) => (!bf ? 'aguardando coleta' : `${reais(Object.values(bf.programas ?? {}).reduce((t, p) => t + (p.valor || 0), 0))} no mês`)
+const progsDa = (bf: Beneficios, area: string | null) => Object.entries(bf.programas ?? {}).filter(([k]) => PROG[k] && (!area || PROG[k].area === area))
+export const statusBeneficios = (bf: Beneficios | null | undefined, area: string | null = null) => (!bf ? 'aguardando coleta' : `${reais(progsDa(bf, area).reduce((t, [, p]) => t + (p.valor || 0), 0))} no mês`)
 
 export function PainelBeneficios({ bf, area, estado, uf, ir }: { bf: Beneficios | null | undefined; area: string | null; estado?: boolean; uf?: string; ir: (h: string) => void }) {
   const [item, setItem] = useState<string | null>(null)
   if (bf === undefined) return null
   if (!bf) return <section className="bloco dp-card dp-pagina"><p className="dp-sec">BENEFÍCIOS FEDERAIS</p><Aguarda o="Os benefícios pagos pelo Governo Federal" /></section>
-  const progs = Object.entries(bf.programas ?? {}).filter(([k]) => PROG[k])
-  const p = item ? bf.programas?.[item] : null
+  const progs = progsDa(bf, area)
+  const p = item && progs.some(([k]) => k === item) ? bf.programas?.[item] : null
   if (item && p) return (
     <Cheia voltar={() => setItem(null)} rotuloVolta="Voltar para Benefícios" quadro={'beneficios_' + item} nome={`Benefícios federais: ${p.nome}`} area={area} ir={ir}>
       <section className="bloco dp-card dp-pagina">
