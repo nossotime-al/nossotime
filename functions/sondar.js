@@ -39,14 +39,7 @@ const LIM = 6 * 60e3
     clearTimeout(t)
     console.log(`=> ${id}: ${r}`)
   }
-    {
-    const h = await pegar('http://tabnet.datasus.gov.br/cgi/dhdat.exe?siscan/mamografia_pacbr.def')
-    const i = h.search(/function\s+OnButton1/i)
-    console.log('\n=== OnButton1', i, h.slice(i, i + 4000))
-    const scripts = [...h.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1]).filter((x) => /submit|action|location|tabcgi|dhdat/i.test(x))
-    for (const x of scripts) console.log('--- script', x.length, x.slice(0, 2500))
-  }
-  console.log('\n================ sisvan: arquivos')
+    console.log('\n================ sisvan: arquivos')
   for (const a of [2026, 2025]) {
     const r = await orig(`https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/SISVAN/estado_nutricional/sisvan_estado_nutricional_${a}.zip`, { method: 'HEAD' }).catch((x) => ({ status: x.message, headers: new Map() }))
     console.log(a, r.status, r.headers.get && r.headers.get('content-length'), r.headers.get && r.headers.get('last-modified'))

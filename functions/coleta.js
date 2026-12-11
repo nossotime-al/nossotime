@@ -700,9 +700,29 @@ const FONTES = [
 ]
 
 /* ------------------------------------------------------------------ rodada */
-async function coletarInstituicao(inst, grupo, agora, soFonte) {
+/* Encurtar a coleta (dono 11/12): antes as 16 fontes rodavam uma depois da outra e uma fonte travada (SISVAN)
+ * segurava todas: a coleta passava de 2 horas e era cortada sem gravar o resto. Agora:
+ *  - as fontes rodam ao mesmo tempo; só as do mesmo site ficam na mesma fila (TABNET do DATASUS: uma de cada vez);
+ *  - cada fonte tem um limite de tempo; passou, fica o último dado bom e o erro diz que demorou;
+ *  - o registro mostra cada fonte terminando, com o tempo dela. */
+const FILAS = { sinasc: 'tabnet', sih: 'tabnet', sia: 'tabnet', sim: 'tabnet', siscan: 'tabnet' }
+const DEPOIS = { pni: 'sinasc' } // a vacinação usa os nascidos vivos como população-alvo
+const LIMITE_MIN = { pni: 40, sisvan: 40, educacao_inep: 20, repasses_estado: 15, cadunico: 15, emendas: 15 }
+const LIMITE_PADRAO = 10
+const seg = (t) => `${Math.round((Date.now() - t) / 1000)}s`
+const hora = () => new Date().toISOString().slice(11, 19)
+
+/** Promessa com limite de tempo: passou, rejeita com uma mensagem simples. */
+function comLimite(p, min, nome) {
+  let t
+  const limite = new Promise((ok, falha) => { t = setTimeout(() => falha(new Error(`${nome} demorou mais de ${min} minutos; ficou o último dado`)), min * 60e3) })
+  return Promise.race([p, limite]).finally(() => clearTimeout(t))
+}
+
+async function coletarInstituicao(inst, grupo, agora, soFontes, { fator = 1, log = console.log } = {}) {
+  const lista = soFontes ? [].concat(soFontes) : null
   const base = `instituicoes_extensoes/${inst}/indicadores`
-  const resumo = { inst, ok: [], falhou: [] }
+  const resumo = { inst, ok: [], falhou: [], tempos: {} }
   let lugar
   try { lugar = await acharLugar(grupo) } catch (x) { lugar = { erro: `IBGE fora do ar: ${x.message}` } }
   if (lugar.erro) {
@@ -711,19 +731,22 @@ async function coletarInstituicao(inst, grupo, agora, soFonte) {
     return resumo
   }
   await db().ref(`${base}/lugar`).set({ ...lugar, tentativa_em: agora, achado_em: agora })
-  for (const f of FONTES) {
-    if (soFonte && f.id !== soFonte) continue
+
+  async function uma(f) {
     // fonte que muda pouco (ex.: INEP, uma vez por ano): só roda de novo depois de intervaloDias
-    if (f.intervaloDias && !soFonte) {
+    if (f.intervaloDias && !lista) {
       const ja = (await db().ref(`${base}/${f.id}`).get()).val()
-      if (ja && ja.coletado_em && !ja.erro && agora - ja.coletado_em < f.intervaloDias * 864e5) { resumo.ok.push(`${f.id} (ainda vale)`); continue }
+      if (ja && ja.coletado_em && !ja.erro && agora - ja.coletado_em < f.intervaloDias * 864e5) { resumo.ok.push(`${f.id} (ainda vale)`); return }
     }
+    const t0 = Date.now()
+    const min = Math.max(1, Math.round((LIMITE_MIN[f.id] || LIMITE_PADRAO) * fator))
     try {
       const antigo = (await db().ref(`${base}/${f.id}`).get()).val()
-      const d = await f.coletar(lugar, { grupo, antigo, base, db })
+      const d = await comLimite(f.coletar(lugar, { grupo, antigo, base, db }), min, f.nome)
       // dado bom: grava por cima, com a data da coleta
-      await db().ref(`${base}/${f.id}`).set({ ...d, nome: f.nome, local_nome: lugar.tipo === 'municipio' ? `${lugar.nome} (${lugar.uf})` : lugar.nome, local_codigo: lugar.codigo, coletado_em: agora, tentativa_em: agora })
+      await db().ref(`${base}/${f.id}`).set({ ...d, nome: f.nome, local_nome: lugar.tipo === 'municipio' ? `${lugar.nome} (${lugar.uf})` : lugar.nome, local_codigo: lugar.codigo, coletado_em: Date.now(), tentativa_em: Date.now() })
       resumo.ok.push(f.id)
+      log(`[${hora()}] ${inst} ${f.id}: ok (${seg(t0)})`)
       // B1-07: valor novo pago (emenda, repasse) vira alerta no painel + celular (+ WhatsApp na finalização)
       try {
         const n = await require('./alertas').gerarAlertas(inst, f.id, antigo, d)
@@ -731,37 +754,52 @@ async function coletarInstituicao(inst, grupo, agora, soFonte) {
       } catch (x) { resumo.falhou.push(`alertas ${f.id}: ${x.message}`) }
     } catch (x) {
       // falhou: o último dado bom fica; só marca a tentativa e o erro
-      await db().ref(`${base}/${f.id}`).update({ tentativa_em: agora, erro: String(x.message || x).slice(0, 300) })
-      resumo.falhou.push(`${f.id}: ${x.message}`)
+      const erro = String(x.message || x).slice(0, 300)
+      await db().ref(`${base}/${f.id}`).update({ tentativa_em: Date.now(), erro }).catch(() => undefined)
+      resumo.falhou.push(`${f.id}: ${erro}`)
+      log(`[${hora()}] ${inst} ${f.id}: ERRO (${seg(t0)}) ${erro}`)
     }
+    resumo.tempos[f.id] = Math.round((Date.now() - t0) / 1000)
   }
+
+  // filas: fontes do mesmo site em sequência; filas diferentes ao mesmo tempo
+  const escolhidas = FONTES.filter((f) => !lista || lista.includes(f.id))
+  const feitas = {}
+  const filas = {}
+  for (const f of escolhidas) (filas[FILAS[f.id] || f.id] ||= []).push(f)
+  await Promise.all(Object.values(filas).map(async (fila) => {
+    for (const f of fila) {
+      const antes = DEPOIS[f.id] && feitas[DEPOIS[f.id]]
+      feitas[f.id] = (async () => { if (antes) await antes.catch(() => undefined); await uma(f) })()
+      await feitas[f.id]
+    }
+  }))
   return resumo
 }
 
-async function rodada(soInst) {
+async function rodada(soInst, opcoes) {
   const clientes = Object.values((await db().ref('timeadm/clientes').get()).val() || {}).filter((c) => c && c.id && c.status !== 'suspenso')
   const grupos = {}
   for (const c of clientes) (grupos[instituicaoDe(c)] ||= []).push(c)
   const agora = Date.now()
-  const saida = []
-  for (const [inst, grupo] of Object.entries(grupos)) {
-    if (soInst && inst !== soInst) continue
-    saida.push(await coletarInstituicao(inst, grupo, agora))
-  }
-  return saida
+  // instituições ao mesmo tempo também (os arquivos grandes são baixados uma vez só e servem a todas)
+  return Promise.all(Object.entries(grupos).filter(([inst]) => !soInst || inst === soInst)
+    .map(([inst, grupo]) => coletarInstituicao(inst, grupo, agora, null, opcoes)))
 }
 
 /** "Atualizar agora" (botão do WhatsApp, Modelo B): roda só uma fonte de uma instituição, na hora. */
-async function coletarFonteAgora(inst, fonteId) {
+async function coletarFonteAgora(inst, fonteId, opcoes) {
   const clientes = Object.values((await db().ref('timeadm/clientes').get()).val() || {}).filter((c) => c && c.id && c.status !== 'suspenso' && instituicaoDe(c) === inst)
   if (!clientes.length) return { inst, ok: [], falhou: ['cliente não achado'] }
-  return coletarInstituicao(inst, clientes, Date.now(), fonteId)
+  return coletarInstituicao(inst, clientes, Date.now(), fonteId, opcoes)
 }
 
 /* Botão "Atualizar agora" da tela Dados públicos (pedido do dono 06/12). Quem está logado e é membro ativo da
  * instituição pede; roda na hora só as fontes daquele quadro. Uma vez a cada 5 minutos por fonte, para não sobrecarregar
  * os sites do governo. */
 const ORIGENS = ['https://nossotime.site', 'https://www.nossotime.site']
+// no botão, cada fonte pode usar até metade do limite da coleta diária (a função tem 30 minutos no total)
+const FATOR_BOTAO = 0.5
 const QUADROS = { ibge: ['alfabetizacao', 'ibge_perfil'], emendas: ['emendas'], siconfi: ['siconfi'], repasses: ['repasses_estado'],
   educacao: ['educacao_inep'], datasus: ['sinan', 'sih', 'sia', 'sim', 'sinasc', 'siscan', 'sisvan', 'cnes', 'leitos', 'pni'], assistencia: ['cadunico'] }
 functions.http('atualizarDados', async (req, res) => {
@@ -779,12 +817,22 @@ functions.http('atualizarDados', async (req, res) => {
   const membro = Object.values(orgs).some((org) => org && org.membros && org.membros[u.uid] && org.membros[u.uid].ativo)
   const dono = u.email === 'bene.jr84@gmail.com' && u.email_verified
   if (!membro && !dono) return res.status(403).json({ erro: 'sem acesso' })
+  // 11/12: antes as 10 fontes da Saúde rodavam uma depois da outra e passavam dos 9 minutos da função (erro 504,
+  // nada atualizava). Agora rodam juntas (TABNET em fila), cada uma com limite, e cada uma grava assim que chega:
+  // a tela mostra o número novo sem esperar as outras.
   const saida = []
+  const pedir = []
   for (const f of fontes) {
     const ja = (await db().ref(`instituicoes_extensoes/${inst}/indicadores/${f}`).get()).val()
-    if (ja && ja.tentativa_em && Date.now() - ja.tentativa_em < 5 * 60e3) { saida.push({ fonte: f, ok: true, recente: true }); continue }
-    const r = await coletarFonteAgora(inst, f).catch((x) => ({ falhou: [x.message] }))
-    saida.push({ fonte: f, ok: !(r.falhou && r.falhou.length), erro: (r.falhou || [])[0] })
+    if (ja && ja.tentativa_em && Date.now() - ja.tentativa_em < 5 * 60e3) saida.push({ fonte: f, ok: true, recente: true })
+    else pedir.push(f)
+  }
+  if (pedir.length) {
+    const r = await coletarFonteAgora(inst, pedir, { fator: FATOR_BOTAO }).catch((x) => ({ ok: [], falhou: pedir.map((f) => `${f}: ${x.message}`) }))
+    for (const f of pedir) {
+      const erro = (r.falhou || []).find((e) => e.startsWith(`${f}:`))
+      saida.push({ fonte: f, ok: !erro, erro: erro ? erro.slice(f.length + 2) : undefined })
+    }
   }
   res.json({ fontes: saida })
 })
@@ -796,4 +844,4 @@ functions.http('coletaDados', async (req, res) => {
   } catch (x) { console.error(x); res.status(500).send(String(x.message || x)) }
 })
 
-module.exports = { cotasDoAno, coletarFonteAgora, separarImpostos, nomeDoLugar, ufDoTexto, instituicaoDe, acharLugar, FONTES, rodada, valor, destinoBate, titulo }
+module.exports = { QUADROS, FILAS, LIMITE_MIN, comLimite, coletarInstituicao, cotasDoAno, coletarFonteAgora, separarImpostos, nomeDoLugar, ufDoTexto, instituicaoDe, acharLugar, FONTES, rodada, valor, destinoBate, titulo }

@@ -31,7 +31,7 @@ const soma = (tab, filtro) => { const out = {}; for (const l of tab.linhas.filte
 // peso: "Menos de 500g", "500 a 999g", "1000 a 1499 g", "1500 a 2499 g" são baixo peso
 const baixoPeso = (n) => /menos de 500|^500 a 999|^1\.?000 a 1\.?499|^1\.?500 a 2\.?499/.test(n)
 // gestação: menos de 22, 22 a 27, 28 a 31, 32 a 36 semanas são prematuros
-const prematuro = (n) => /menos de 22|^22 a 27|^28 a 31|^32 a 36/.test(n)
+const prematuro = (n) => /menos de 22|22 a 27|28 a 31|32 a 36/.test(n) // "De 32 a 36 semanas" (sem âncora, 11/12)
 const ignorado = (n) => /ignorad|nao informad/.test(n)
 
 async function coletarSinasc(lugar) {
