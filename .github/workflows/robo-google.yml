@@ -11,6 +11,9 @@ on:
       acao:
         description: 'instalar | testar (varredura agora, sem avisar) | testar-rotina | ver | ligar | pausar | medir (uso do grátis) | cancelar (para as varreduras em andamento)'
         default: 'ver'
+      execucao:
+        description: 'Ver o registro desta rodada (opcional)'
+        default: ''
 permissions: { contents: read }
 concurrency: { group: robo-google, cancel-in-progress: false }
 env:
@@ -134,7 +137,7 @@ jobs:
           for JOB in robo-google varredura-google; do
             echo "== rodadas de $JOB =="; gcloud run jobs executions list --job=$JOB --region="$REGIAO" --limit=6 \
               --format='table(name,status.startTime,status.completionTime,status.succeededCount,status.failedCount)' 2>/dev/null || echo "sem rodadas"
-            ULT=$(gcloud run jobs executions list --job=$JOB --region="$REGIAO" --limit=1 --format='value(name)' 2>/dev/null)
+            ULT=${{ github.event.inputs.execucao || '' }}; [ -n "$ULT" ] && [[ "$ULT" != $JOB-* ]] && ULT=""; [ -z "$ULT" ] && ULT=$(gcloud run jobs executions list --job=$JOB --region="$REGIAO" --limit=1 --format='value(name)' 2>/dev/null)
             echo "== registro da última rodada de $JOB =="
             [ -n "$ULT" ] && gcloud logging read "resource.type=\"cloud_run_job\" AND labels.\"run.googleapis.com/execution_name\"=\"$ULT\"" \
               --freshness=2d --limit=600 --order=asc --format='value(textPayload)' \
