@@ -34,4 +34,37 @@ async function avisarDono(titulo, detalhes, tag = 'erros-resumo') {
   else console.log(`WhatsApp: recusado pela Meta, código ${j.error?.code ?? r.status}${j.error?.error_data?.details ? ` (${j.error.error_data.details})` : ''}`)
   return r.ok
 }
-module.exports = { avisarDono, limpo }
+/** Dono 11/12: o aviso vem em português simples (o que deu errado e se atrapalha o uso), sem texto técnico em inglês. */
+function explicar(codigo = '', detalhe = '') {
+  const c = String(codigo).replace(/^[A-Z]+-/, '')
+  const d = String(detalhe)
+  if (/Content Security Policy/i.test(d)) return 'a trava de segurança do site bloqueia um pequeno código da página. Não atrapalha o uso'
+  if (/permission[_ ]denied|PERMISSAO/i.test(c + d)) return 'o app tentou ler ou gravar um dado sem permissão. A tela pode ficar vazia ou não salvar'
+  if (/quota|resource-exhausted/i.test(d)) return 'o servidor atingiu um limite de uso. Algumas telas podem não carregar'
+  if (/network|offline|Failed to fetch/i.test(d)) return 'falhou a conexão com o servidor naquela hora'
+  if (/chunk|dynamically imported module|preload/i.test(d)) return 'uma parte da tela não carregou depois de uma atualização do site'
+  const mapa = {
+    'ERRO-JS': 'a tela deu erro de programação e pode ter travado',
+    'ERRO-FIREBASE': 'o app deu erro ao falar com o banco de dados',
+    'ERRO-CONSOLE': 'o app registrou um erro ao abrir a tela',
+    'TELA-VAZIA': 'a tela abriu em branco',
+    'CORTE-LATERAL': 'o conteúdo passa da largura do celular',
+    'CORTE-LATERAL-320': 'num celular pequeno, o conteúdo passa da largura da tela',
+    'ABA-NAO-ABRE': 'a aba não abre quando toca nela',
+    'TELA-QUEBROU': 'depois de um toque, a tela caiu no aviso "A tela não abriu direito"',
+    'PEDIDO-FALHOU': 'um pedido ao servidor falhou',
+    'LOGIN-RECUSADO': 'a conta de teste não conseguiu entrar',
+    'LOGIN-2-ETAPAS': 'a conta de teste parou no código por SMS',
+    'SEM-TELA-DE-ENTRADA': 'a tela de entrada não apareceu',
+    'ROBO-TRAVOU': 'o robô não conseguiu abrir a tela até o fim',
+    tela: 'a tela deu erro para um usuário e pode ter travado',
+    bloco: 'uma parte da tela deu erro para um usuário',
+    js: 'o app deu erro de programação para um usuário',
+    promessa: 'uma ação do app falhou para um usuário',
+    carregar: 'uma parte do app não carregou para um usuário',
+  }
+  if (/^HTTP-\d+/.test(c)) return 'o servidor respondeu com erro ao abrir um dado ou arquivo da tela'
+  if (c === 'MENSAGEM-ERRO') return `a tela mostrou a mensagem de erro "${limpo(d).slice(0, 80)}"`
+  return mapa[c] || mapa[codigo] || 'deu um erro técnico na tela'
+}
+module.exports = { avisarDono, limpo, explicar }
