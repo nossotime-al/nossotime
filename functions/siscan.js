@@ -44,16 +44,19 @@ function lerTabelaHtml(html) {
   return melhor.map((l, i) => l.map((c, j) => (i === 0 || j === 0 ? c : num(c))))
 }
 
+/** Campo da tela nova pelo começo do nome ("PAno competencia" → PAno). */
+const chave = (c, ini) => Object.keys(c).find((k) => k === ini || k.startsWith(ini + ' '))
 async function pedirNovo(def, form, lugar) {
   const c = form.campos
+  const kAno = chave(c, 'PAno')
   const linha = (c.Linha || []).find((o) => /^mes\/ano/.test(sem(o.texto))) || (c.Linha || []).find((o) => /mes/.test(sem(o.texto)) && /ano/.test(sem(o.texto)))
   if (!linha) throw new Error('a tela não tem a linha por mês')
   const coluna = (c.Coluna || []).find((o) => /nao.?ativa/.test(sem(o.valor))) || (c.Coluna || [])[0]
   const conteudo = (c.Incremento || [])[0]
   if (!conteudo) throw new Error('a tela não tem o conteúdo')
-  const anos = (c.PAno || []).filter((o) => /^\d{4}/.test(o.valor)).sort((a, b) => b.valor.localeCompare(a.valor)).slice(0, 3)
+  const anos = (c[kAno] || []).filter((o) => /^\d{4}/.test(o.valor)).sort((a, b) => b.valor.localeCompare(a.valor)).slice(0, 3)
   if (!anos.length) throw new Error('a tela não tem os anos')
-  const partes = [['Linha', linha.valor], ['Coluna', coluna ? coluna.valor : '--Não-Ativa--'], ['Incremento', conteudo.valor], ...anos.map((a) => ['PAno', a.valor])]
+  const partes = [['Linha', linha.valor], ['Coluna', coluna ? coluna.valor : '--Não-Ativa--'], ['Incremento', conteudo.valor], ...anos.map((a) => [kAno, a.valor])]
   const cod6 = String(lugar.codigo).slice(0, 6)
   const nomeUf = UFS[String(lugar.uf).toUpperCase()] || lugar.nome
   let achouLugar = false
@@ -61,7 +64,7 @@ async function pedirNovo(def, form, lugar) {
     if (!/^[SX]/.test(k) || !c[k].length) continue
     let escolhido = null
     if (lugar.tipo === 'municipio' && /munic/.test(sem(k))) escolhido = c[k].find((o) => o.texto.startsWith(cod6))
-    if (lugar.tipo !== 'municipio' && /^suf$/.test(sem(k))) escolhido = c[k].find((o) => sem(o.texto) === sem(nomeUf))
+    if (lugar.tipo !== 'municipio' && /^suf\b/.test(sem(k))) escolhido = c[k].find((o) => sem(o.texto) === sem(nomeUf))
     if (escolhido) achouLugar = true
     const todas = c[k].find((o) => /TODAS_AS_CATEGORIAS/i.test(o.valor)) || c[k][0]
     partes.push([k, (escolhido || todas).valor])
@@ -77,7 +80,7 @@ async function umExame(ex, lugar) {
   for (const d of ex.defs) {
     let f = null
     try { f = lerFormulario(await pegar(`${TABNET}/cgi/dhdat.exe?${d}`)) } catch { f = null }
-    if (f && f.campos.Linha && f.campos.PAno) return resumirExame(ex, await pedirNovo(d, f, lugar))
+    if (f && f.campos.Linha && chave(f.campos, 'PAno')) return resumirExame(ex, await pedirNovo(d, f, lugar))
   }
   let form = null, def = null
   for (const d of ex.defs) { form = await abrir(d); if (form) { def = d; break } }

@@ -15,11 +15,11 @@ jobs:
         with: { node-version: 22 }
       - run: npm install --omit=dev --no-audit --no-fund
         working-directory: functions
-      - run: node sonda-siscan.js
+      - run: node sondar.js
         working-directory: functions
         env:
           FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
           PORTAL_TRANSPARENCIA_CHAVE: ${{ secrets.PORTAL_TRANSPARENCIA_CHAVE }}
           LIMITE_MIN: '15'
-          FONTES: siscan,sinasc,sisvan
-          ESPIA: '2500'
+          FONTES: siscan
+          ESPIA: '3000'
