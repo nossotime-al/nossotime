@@ -1,9 +1,9 @@
 name: Robô de telas avisa no WhatsApp
 # Dono 11/12: o que o robô de telas (Time ADM) achar vai sozinho para o WhatsApp e o celular do dono.
 # Lê o resultado da última rodada do robô; cada problema só avisa uma vez a cada 24 horas.
+# Dono 11/12: robôs somam no máximo 1.800 minutos de GitHub Actions por mês (pensando nos repositórios privados).
+# O robô de telas do Time ADM não roda mais sozinho (a varredura completa já avisa); este fica só à mão.
 on:
-  schedule:
-    - cron: '*/10 * * * *'
   workflow_dispatch:
 permissions:
   contents: read

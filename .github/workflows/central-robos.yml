@@ -1,10 +1,10 @@
 name: Central de robôs
+# Dono 11/12: robôs somam no máximo 1.800 minutos de GitHub Actions por mês (pensando nos repositórios privados).
+# Roda a cada mudança no main e em cada PR; o horário fixo de hora em hora saiu.
 on:
   push:
     branches: [main]
   pull_request:
-  schedule:
-    - cron: '0 * * * *'
   workflow_dispatch:
 permissions:
   contents: read

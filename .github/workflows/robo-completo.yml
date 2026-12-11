@@ -2,10 +2,11 @@ name: Robô completo (cliente de teste)
 # Dono 11/12 ("Pode criar"): o robô de telas entra no cliente de teste só dele (Secretaria de Teste do Robô),
 # com contas próprias de ADM, Servidor e Diretoria, e passa pelo Nosso Time e pelo Time em Campo tocando nos botões.
 # Nunca entra em cliente real. O Time ADM fica de fora porque lá o administrador vê todos os clientes.
-# O que achar de novo vai sozinho para o WhatsApp e o celular do dono (uma vez a cada 24 horas por problema).
+# Dono 11/12: robôs somam no máximo 1.800 minutos de GitHub Actions por mês (pensando nos repositórios privados).
+# Roda a cada 6 horas (cerca de 6 minutos por rodada, 720 por mês). O que achar de novo vai sozinho para o WhatsApp e o celular do dono (uma vez a cada 24 horas por problema).
 on:
   schedule:
-    - cron: '*/10 * * * *'
+    - cron: '7 */6 * * *'
   workflow_dispatch:
 permissions:
   contents: read
