@@ -57,7 +57,7 @@ jobs:
   whatsapp:
     # depois das funções (opção tudo), para as chaves do WhatsApp ficarem por último no avisoPush
     needs: [funcoes]
-    if: always() && github.event_name == 'workflow_dispatch' && (inputs.o_que == 'whatsapp' || inputs.o_que == 'tudo') && needs.funcoes.result != 'failure'
+    if: always() && github.event_name == 'workflow_dispatch' && (inputs.o_que == 'whatsapp' || inputs.o_que == 'sentinela' || inputs.o_que == 'tudo') && needs.funcoes.result != 'failure'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -66,10 +66,11 @@ jobs:
         with: { credentials_json: '${{ secrets.FIREBASE_CONTA }}' }
       - uses: google-github-actions/setup-gcloud@v2
       - run: bash functions/whatsapp-perfil.sh
+        if: inputs.o_que != 'sentinela'
         env:
           WHATSAPP_TOKEN: ${{ secrets.WHATSAPP_TOKEN }}
           WHATSAPP_NUMERO_ID: ${{ secrets.WHATSAPP_NUMERO_ID }}
-      - run: bash functions/publicar-whatsapp.sh
+      - run: bash functions/publicar-whatsapp.sh ${{ inputs.o_que == 'sentinela' && 'sentinela' || '' }}
         env:
           WHATSAPP_LIGADO: ${{ inputs.whatsapp_ligado == false && '0' || '1' }}
           WHATSAPP_TOKEN: ${{ secrets.WHATSAPP_TOKEN }}

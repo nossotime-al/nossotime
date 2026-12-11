@@ -18,6 +18,19 @@ gcloud config set project $P
 base="--gen2 --region=us-central1 --runtime=nodejs22 --source=. --quiet"
 # WHATSAPP_LIGADO=0 publica os avisos desligados (teste antes); o webhook fica sempre ligado para responder.
 W="WHATSAPP_LIGADO=${WHATSAPP_LIGADO:-1},WHATSAPP_TOKEN=$WHATSAPP_TOKEN,WHATSAPP_NUMERO_ID=$WHATSAPP_NUMERO_ID"
+# Opção "sentinela" (11/12): publica só o vigia de erros dos apps, com as chaves, para o aviso de erro ir também
+# para o WhatsApp do dono. Não mexe no webhook, nos avisos das pessoas nem na foto do perfil.
+if [ "$1" = sentinela ]; then
+  gcloud functions deploy vigiaErros $base --entry-point=vigiaErros --memory=256Mi --max-instances=5 \
+    --trigger-location=us-central1 \
+    --trigger-event-filters=type=google.firebase.database.ref.v1.created \
+    --trigger-event-filters=instance=$P-default-rtdb \
+    --trigger-event-filters-path-pattern=ref='/erros_apps/{dia}/{id}' \
+    --update-env-vars="$W,WHATSAPP_MODELO_AVISO=${WHATSAPP_MODELO_AVISO:-aviso_trabalho}" >/dev/null
+  echo "OK vigiaErros com WhatsApp"
+  echo PUBLICADO_OK
+  exit 0
+fi
 gcloud functions deploy whatsappWebhook $base --entry-point=whatsappWebhook --memory=256Mi --max-instances=3 --timeout=300s \
   --trigger-http --allow-unauthenticated \
   --update-env-vars="WHATSAPP_LIGADO=1,WHATSAPP_TOKEN=$WHATSAPP_TOKEN,WHATSAPP_NUMERO_ID=$WHATSAPP_NUMERO_ID,WHATSAPP_APP_SECRET=$WHATSAPP_APP_SECRET,WHATSAPP_VERIFICA=$WHATSAPP_VERIFICA,PORTAL_TRANSPARENCIA_CHAVE=${PORTAL_TRANSPARENCIA_CHAVE:-}" >/dev/null

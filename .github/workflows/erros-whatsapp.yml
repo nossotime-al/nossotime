@@ -1,0 +1,31 @@
+name: Mandar erros achados no WhatsApp do dono
+# Dono 11/12: manda de uma vez, no WhatsApp do dono e no celular, o resumo dos erros que os vigias já acharam.
+# Roda só à mão.
+on:
+  workflow_dispatch:
+    inputs:
+      robo:
+        description: 'Achado do robô de telas para juntar no aviso (opcional, sem dado de pessoa)'
+        type: string
+        default: ''
+permissions:
+  contents: read
+concurrency:
+  group: erros-whatsapp
+jobs:
+  mandar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --omit=dev --no-audit --no-fund
+        working-directory: functions
+      - run: node erros-whatsapp-rodar.js
+        working-directory: functions
+        env:
+          FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
+          WHATSAPP_TOKEN: ${{ secrets.WHATSAPP_TOKEN }}
+          WHATSAPP_NUMERO_ID: ${{ secrets.WHATSAPP_NUMERO_ID }}
+          ROBO_ACHADO: ${{ inputs.robo }}
