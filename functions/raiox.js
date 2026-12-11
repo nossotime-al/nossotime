@@ -55,16 +55,10 @@ async function coletarHospitais(lugar) {
       const soma = (k) => unidades.reduce((s, x) => s + x[k], 0)
       return { periodo, eletivas: soma('eletivas'), urgencia: soma('urgencia'), total: soma('total'), unidades: unidades.slice(0, 80) }
     }],
-    ['dinheiro_unidade', async () => {
-      const { tabela, periodo } = await tabular({ def: `recsus/cnv/rp${u}.def`, lugar, linha: ['Estabelecimento'], meses: 12, conteudos: [['Valor bruto', 'Valor']] })
-      const unidades = linhas(tabela).map((l) => ({ cnes: cnesDe(l.codigo), nome: l.nome, valor: l.valores[0] || 0 }))
-        .filter((x) => x.valor > 0).sort((a, b) => b.valor - a.valor)
-      return { periodo, total: unidades.reduce((s, x) => s + x.valor, 0), unidades: unidades.slice(0, 150), total_unidades: unidades.length }
-    }],
   ])
   const i = r.internacoes
   return { valor: i ? i.unidades.reduce((s, x) => s + x.internacoes, 0) : (r.cirurgias || {}).total || 0, unidade: 'internações em 12 meses',
-    fonte: 'DATASUS · TABNET (SIH e repasses do SUS)', local: local(lugar), ...r,
+    fonte: 'DATASUS · TABNET (SIH, internações por hospital)', local: local(lugar), ...r,
     aviso: 'Últimos 12 meses de processamento do SUS; o DATASUS publica com uns 2 meses de atraso.' }
 }
 
@@ -80,14 +74,14 @@ async function coletarEstrutura(lugar) {
   const r = await partes([
     ['leitos', async () => {
       const { tabela, periodo } = await tabular({ def: `cnes/cnv/leiint${u}.def`, lugar, linha: ['Especialidade'], meses: ultimoMes,
-        conteudos: [['Quantidade existente', 'Qtde existente', 'Existentes'], ['Quantidade SUS', 'Qtde SUS', 'SUS'], ['Quantidade não SUS', 'Qtde não SUS', 'Nao SUS']] })
+        conteudos: [['Quantidade existente', 'Qtd existente', 'Qtde existente', 'Existentes'], ['Quantidade SUS', 'Qtd SUS', 'Qtde SUS'], ['Quantidade não SUS', 'Qtd não SUS', 'Qtde não SUS']] })
       const tipos = linhas(tabela).map((l) => ({ nome: l.nome, existentes: l.valores[0] || 0, sus: l.valores[1] || 0, nao_sus: l.valores[2] || 0 })).filter((x) => x.existentes > 0)
       const t = totalDe(tabela) || [0, 0, 0]
       return { periodo, existentes: t[0], sus: t[1], nao_sus: t[2], tipos }
     }],
     ['uti', async () => {
-      const { tabela, periodo } = await tabular({ def: `cnes/cnv/leiutin${u}.def`, lugar, linha: ['Leitos complementares', 'Tipo de leito', 'Especialidade'], meses: ultimoMes,
-        conteudos: [['Quantidade existente', 'Qtde existente', 'Existentes'], ['Quantidade SUS', 'Qtde SUS', 'SUS'], ['Quantidade não SUS', 'Qtde não SUS', 'Nao SUS']] })
+      const { tabela, periodo } = await tabular({ def: `cnes/cnv/leiuti${u}.def`, lugar, linha: ['Leitos complementares', 'Tipo de leito', 'Especialidade'], meses: ultimoMes,
+        conteudos: [['Quantidade existente', 'Qtd existente', 'Qtde existente', 'Existentes'], ['Quantidade SUS', 'Qtd SUS', 'Qtde SUS'], ['Quantidade não SUS', 'Qtd não SUS', 'Qtde não SUS']] })
       const tipos = linhas(tabela).map((l) => ({ nome: l.nome, existentes: l.valores[0] || 0, sus: l.valores[1] || 0, nao_sus: l.valores[2] || 0 })).filter((x) => x.existentes > 0)
       const t = totalDe(tabela) || [0, 0, 0]
       return { periodo, existentes: t[0], sus: t[1], nao_sus: t[2], tipos }
@@ -117,11 +111,14 @@ async function coletarEstrutura(lugar) {
       return { periodo, total: t[0], sus: t[1], categorias: cats, ocupacoes: ocup.filter((x) => x.total > 0).sort((a, b) => b.total - a.total).slice(0, 60) }
     }],
     ['medicos', async () => {
-      const { tabela, periodo } = await tabular({ def: `cnes/cnv/prid02${u}.def`, lugar, linha: ['Médicos', 'Medicos', 'Especialidade'], meses: ultimoMes,
-        conteudos: [['Total'], ['Atende no SUS', 'SUS']] })
-      const esp = linhas(tabela).map((l) => ({ nome: l.nome, total: l.valores[0] || 0, sus: l.valores[1] || 0 })).filter((x) => x.total > 0).sort((a, b) => b.total - a.total)
-      const t = totalDe(tabela) || [0, 0]
-      return { periodo, total: t[0], sus: t[1], especialidades: esp.slice(0, 40) }
+      const def = `cnes/cnv/prid02${u}.def`
+      const q = { def, lugar, linha: ['Médicos', 'Medicos', 'Especialidade'], meses: ultimoMes, conteudos: [['Quantidade', 'Total']] }
+      const { tabela, periodo } = await tabular(q)
+      let sus = null
+      try { sus = (await tabular({ ...q, filtros: [['Atende no SUS', 'Sim']] })).tabela } catch { sus = null }
+      const doSus = new Map(sus ? linhas(sus).map((l) => [l.nome, l.valores[0] || 0]) : [])
+      const esp = linhas(tabela).map((l) => ({ nome: l.nome, total: l.valores[0] || 0, sus: sus ? doSus.get(l.nome) || 0 : null })).filter((x) => x.total > 0).sort((a, b) => b.total - a.total)
+      return { periodo, total: (totalDe(tabela) || [0])[0], sus: sus ? (totalDe(sus) || [0])[0] : null, especialidades: esp.slice(0, 40) }
     }],
   ])
   return { valor: (r.leitos || {}).existentes || (r.unidades || {}).total || 0, unidade: (r.leitos ? 'leitos' : 'unidades'),
@@ -210,7 +207,7 @@ async function coletarVida(lugar) {
     }],
     ['evitaveis', async () => {
       const { tabela, periodo } = await tabular({ def: `sim/cnv/inf10${u}.def`, lugar, linha: ['Causas evitáveis - 0 a 4 anos', 'Causas evitaveis', 'Causas evitáveis'], anos: 3, conteudos: [['Óbitos p/Residênc', 'Obitos p/Residenc', 'Óbitos']], preferirMunicipio: 'resid' })
-      const ls = linhas(tabela, { codigo: false }).map((l) => ({ nome: l.nome.replace(/^\d+(\.\d+)*\s*/, ''), n: l.valores[0] || 0 }))
+      const ls = linhas(tabela, { codigo: false }).map((l) => ({ nome: l.nome.replace(/^[\d.\s]+/, ''), n: l.valores[0] || 0 }))
       const ev = ls.find((x) => /^causas evitaveis/.test(sem(x.nome)))
       const demais = ls.find((x) => /^demais causas/.test(sem(x.nome)))
       const mal = ls.find((x) => /mal definidas/.test(sem(x.nome)))
@@ -237,13 +234,6 @@ async function coletarVida(lugar) {
         return { ano: a, nascidos: tot, sete_ou_mais: sete, nenhuma, pct_sete: tot ? r2((sete / tot) * 100) : null }
       }).filter(Boolean)
       return { periodo, serie }
-    }],
-    ['inicio_prenatal', async () => {
-      const { tabela, periodo } = await tabular({ def: `sinasc/cnv/nv${u}.def`, lugar, linha: ['Mês gestação inic pré-natal', 'Mes gestacao inic pre-natal', 'Início pré-natal', 'Inicio pre-natal'], anos: 1, conteudos: [['Nascim p/resid.mãe', 'Nascim p/resid.mae', 'Nascimentos']], preferirMunicipio: 'resid' })
-      const ls = linhas(tabela)
-      const tot = ls.reduce((s, l) => s + (l.valores[0] || 0), 0)
-      const cedo = ls.filter((l) => /(^|\D)(1|2|3)(\D|$)|1o trimestre|primeiro/.test(sem(l.nome)) && !/ignorad/.test(sem(l.nome))).reduce((s, l) => s + (l.valores[0] || 0), 0)
-      return { periodo, linhas: ls.map((l) => ({ nome: l.nome, n: l.valores[0] || 0 })), pct_ate_3_meses: tot ? r2((cedo / tot) * 100) : null }
     }],
   ])
   // taxa de mortalidade infantil = óbitos de menores de 1 ano / nascidos vivos × 1000 (mesmo ano)
@@ -276,7 +266,6 @@ const DOENCAS = [
   ['leishmaniose', 'Leishmaniose visceral', ['sinannet/cnv/leishv', 'sinannet/cnv/leishvbr']],
   ['peconhentos', 'Acidente com animais peçonhentos', ['sinannet/cnv/animais', 'sinannet/cnv/animaisbr']],
   ['hepatites', 'Hepatites virais', ['sinannet/cnv/hepa', 'sinannet/cnv/hepabr', 'sinannet/cnv/hepatite', 'sinannet/cnv/hepatitebr']],
-  ['aids', 'Aids', ['aids/cnv/aids', 'aids/cnv/aidsbr', 'sinannet/cnv/aids', 'sinannet/cnv/aidsbr']],
 ]
 async function coletarDoencas(lugar) {
   const u = uf(lugar)
@@ -304,24 +293,10 @@ async function coletarDoencas(lugar) {
     aviso: 'Casos notificados por ano. O último ano ainda recebe notificações.' }
 }
 
-/* ---------- 7. Dinheiro federal da saúde por área (item 8) ---------- */
-async function coletarDinheiro(lugar) {
-  const u = uf(lugar)
-  const def = `recsus/cnv/rs${u}.def`
-  const r = await partes([
-    ['por_area', async () => {
-      const { tabela, periodo } = await tabular({ def, lugar, linha: ['Bloco', 'Grupo de despesa', 'Tipo de despesa', 'Subfunção', 'Ação'], meses: 12, conteudos: [['Valor despendido', 'Valor']] })
-      const areas = linhas(tabela).map((l) => ({ nome: l.nome, valor: l.valores[0] || 0 })).filter((x) => x.valor > 0).sort((a, b) => b.valor - a.valor)
-      return { periodo, total: (totalDe(tabela) || [areas.reduce((s, x) => s + x.valor, 0)])[0], areas }
-    }],
-    ['por_mes', async () => {
-      const { tabela, periodo } = await tabular({ def, lugar, linha: ['Ano/mês', 'Ano/mes', 'Competência', 'Mês'], meses: 13, conteudos: [['Valor despendido', 'Valor']] })
-      return { periodo, serie: linhas(tabela).map((l) => ({ mes: require('./tabnet').mesDe(l.nome) || l.nome, valor: l.valores[0] || 0 })).filter((x) => /^\d{4}-\d\d$/.test(x.mes)).sort((a, b) => a.mes.localeCompare(b.mes)) }
-    }],
-  ])
-  return { valor: (r.por_area || {}).total || 0, unidade: 'R$ em 12 meses', fonte: 'DATASUS · TABNET (recursos do SUS)', local: local(lugar), ...r,
-    aviso: 'Dinheiro federal do SUS gasto no lugar (produção e transferências), últimos 12 meses publicados.' }
-}
+/* 7. Dinheiro federal da saúde (item 8): o formulário de recursos do SUS no TABNET parou em 1999 (sondado em 11/12).
+ * O dinheiro federal por área vem do thread de recursos federais ("Transferências da União", área saúde) e o gasto
+ * da própria prefeitura ou do governo com saúde já vem do Siconfi. Por unidade, o valor pago pelo SUS em cada
+ * hospital vem do SIH (coletarHospitais). */
 
 /** Fontes novas, no formato de functions/coleta.js. Ligadas na coleta só depois do conserto (branch dados-publicos-conserto). */
 const FONTES_RAIOX = [
@@ -331,7 +306,6 @@ const FONTES_RAIOX = [
   { id: 'rx_evitaveis', nome: 'Internações evitáveis', intervaloDias: 7, coletar: coletarEvitaveis },
   { id: 'rx_vida', nome: 'Mulheres e crianças', intervaloDias: 30, coletar: coletarVida },
   { id: 'rx_doencas', nome: 'Outras doenças', intervaloDias: 7, coletar: coletarDoencas },
-  { id: 'rx_dinheiro', nome: 'Dinheiro federal da saúde', intervaloDias: 7, coletar: coletarDinheiro },
 ]
 
-module.exports = { FONTES_RAIOX, coletarHospitais, coletarEstrutura, coletarProducao, coletarEvitaveis, coletarVida, coletarDoencas, coletarDinheiro, CATEGORIAS, EVITAVEIS, partes }
+module.exports = { FONTES_RAIOX, coletarHospitais, coletarEstrutura, coletarProducao, coletarEvitaveis, coletarVida, coletarDoencas, CATEGORIAS, EVITAVEIS, partes }
