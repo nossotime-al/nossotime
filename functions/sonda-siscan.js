@@ -1,6 +1,6 @@
 // sonda temporária: estrutura da tela nova do SISCAN e respostas do webtabx
 const { lerFormulario, latin1, TABNET } = require('./sih')
-const def = 'siscan/mamografia_pacbr.def'
+const def = process.env.DEF || 'siscan/cito_colo_pacbr.def'
 async function pegar(url, corpo, ms = 170000) {
   const t = Date.now()
   try {
@@ -13,14 +13,14 @@ async function pegar(url, corpo, ms = 170000) {
 ;(async () => {
   const html = await pegar(`${TABNET}/cgi/dhdat.exe?${def}`)
   const scripts = [...html.matchAll(/<script[\s\S]*?<\/script>/gi)].map((m) => m[0])
-  console.log('SCRIPTS:'); for (const s of scripts) console.log(s.slice(0, 1500).replace(/\s+/g, ' '))
+  
   const form = html.slice(html.search(/<form/i), html.search(/<\/form>/i) + 7)
   console.log('FORM (sem listas):', form.replace(/<option[^>]*>[^<]*/gi, '').replace(/\s+/g, ' ').slice(0, 5000))
   const f = lerFormulario(html)
-  for (const [k, ops] of Object.entries(f.campos)) console.log('CAMPO', k, ops.length, JSON.stringify(ops.slice(0, 4)))
+  for (const [k, ops] of Object.entries(f.campos)) console.log('CAMPO', k, ops.length, JSON.stringify(ops.slice(0, 14).map((o) => o.texto)))
   const c = f.campos
   const mun = Object.keys(c).find((k) => /munic/i.test(k))
-  const maceio = (c[mun] || []).find((o) => o.texto.startsWith('270430'))
+  process.exit(0)
   const linha = c.Linha.find((o) => /^mes\/ano/i.test(o.texto.normalize('NFD').replace(/[̀-ͯ]/g, ''))) || c.Linha[0]
   const ano = c.PAno.filter((o) => /^\d{4}/.test(o.valor)).sort((a, b) => b.valor.localeCompare(a.valor))[0]
   const todas = (k) => (c[k].find((o) => /TODAS_AS_CATEGORIAS/.test(o.valor)) || c[k][0]).valor
@@ -31,7 +31,7 @@ async function pegar(url, corpo, ms = 170000) {
     B_so_cidade: [...base, [mun, maceio.valor], ['nomedef', def], ['grafico', '']],
     C_sem_filtro: [...base, ['nomedef', def], ['grafico', '']],
   }
-  for (const [n, partes] of Object.entries(variantes)) {
+  for (const [n, partes] of []) {
     console.log('\n==== ', n)
     const corpo = partes.map(([k, v]) => latin1(`${k}=${v}`)).join('&')
     console.log('  corpo:', corpo.slice(0, 600))
