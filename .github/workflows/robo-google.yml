@@ -132,8 +132,9 @@ jobs:
             echo "== registro da última rodada de $JOB =="
             [ -n "$ULT" ] && gcloud logging read "resource.type=\"cloud_run_job\" AND labels.\"run.googleapis.com/execution_name\"=\"$ULT\"" \
               --freshness=2d --limit=600 --order=asc --format='value(textPayload)' \
-              | grep -avE '^$|^(Selecting|Preparing|Unpacking|Setting up|Processing|Get:|Fetched|Reading|Building|debconf|update-alternatives)|status (half|unpacked|installed)|^[0-9-]+ [0-9:]+ (install|status|configure|trigproc|startup)' | tail -80 || true
+              | LC_ALL=C grep -a '^[[:print:][:space:]]*$' | grep -avE '^$|^(Selecting|Preparing|Unpacking|Setting up|Processing|Get:|Fetched|Reading|Building|debconf|update-alternatives)|status (half|unpacked|installed)|^[0-9-]+ [0-9:]+ (install|status|configure|trigproc|startup)' | tail -80 || true
           done
           echo "== resultado da última varredura =="
-          gcloud storage cat "gs://$BALDE/ultima/resultado.md" 2>/dev/null | tee -a "$GITHUB_STEP_SUMMARY" | head -80 || echo "ainda não há"
+          gcloud storage cat "gs://$BALDE/ultima/resultado.md" 2>/dev/null >> "$GITHUB_STEP_SUMMARY" || true
+          gcloud storage cat "gs://$BALDE/ultima/resultado.json" 2>/dev/null > r.json && jq -r '"telas: \(.telas // .total // "?")  falhas: \(.falhas|length)  não tocou: \(.nao_tocou|length)", (.falhas[] | "- \(.app) · \(.perfil) · \(.tela): \(.codigo) \(.detalhe|tostring|.[0:200])"), "não tocou, por motivo:", ([.nao_tocou[] | sub(".*: ";"")] | group_by(.) | map("\(length)  \(.[0])")[])' r.json || echo "ainda não há"
           gcloud storage ls -l "gs://$BALDE/" 2>/dev/null || true
