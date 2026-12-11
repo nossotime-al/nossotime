@@ -59,6 +59,8 @@ async function pedirNovo(def, form, lugar) {
   const kAno = chave(c, 'PAno')
   const linha = (c.Linha || []).find((o) => /^mes\/ano/.test(sem(o.texto))) || (c.Linha || []).find((o) => /mes/.test(sem(o.texto)) && /ano/.test(sem(o.texto)))
     || (c.Linha || []).find((o) => /^(mes|competencia)/.test(sem(o.texto)))
+    // citologia só tem o ano (DATASUS não publica por mês nesta tela): pede por ano (11/12)
+    || (c.Linha || []).find((o) => /^ano/.test(sem(o.texto)))
   if (!linha) throw new Error(`a tela não tem a linha por mês (tem: ${(c.Linha || []).map((o) => o.texto).join(', ').slice(0, 200)})`)
   const coluna = (c.Coluna || []).find((o) => /nao.?ativa/.test(sem(o.valor))) || (c.Coluna || [])[0]
   const conteudo = (c.Incremento || [])[0]
@@ -90,7 +92,10 @@ async function umExame(ex, lugar) {
   for (const d of ex.defs) {
     let f = null
     try { f = lerFormulario(await pegar(`${TABNET}/cgi/dhdat.exe?${d}`)) } catch { f = null }
-    if (f && f.campos.Linha && chave(f.campos, 'PAno')) return resumirExame(ex, await pedirNovo(d, f, lugar))
+    if (f && f.campos.Linha && chave(f.campos, 'PAno')) {
+      const t = await pedirNovo(d, f, lugar)
+      return t.slice(1).some((l) => mesDe(l[0])) ? resumirExame(ex, t) : resumirAno(ex, t)
+    }
   }
   let form = null, def = null
   for (const d of ex.defs) { form = await abrir(d); if (form) { def = d; break } }
@@ -124,6 +129,14 @@ async function umExame(ex, lugar) {
   return resumirExame(ex, lerTabela(await pegar(acao, corpo(form, { linha, conteudos: [conteudo], arquivos: usar, filtros }))))
 }
 
+/** Exame que o DATASUS só publica por ano: guarda os totais por ano (o cartão continua com o link; a IA lê os números). */
+function resumirAno(ex, t) {
+  const por_ano = t.slice(1).map((l) => ({ ano: Number(String(l[0]).match(/(?:19|20)\d\d/)?.[0]), n: typeof l[1] === 'number' ? l[1] : 0 }))
+    .filter((x) => x.ano).sort((a, b) => a.ano - b.ano)
+  if (!por_ano.length) throw new Error('a tela não devolveu anos')
+  return { id: ex.id, nome: ex.nome, link: ex.link, sem_serie: true, por_ano, ano: por_ano.at(-1).ano, ultimo_ano: por_ano.at(-1).n,
+    aviso_serie: 'O DATASUS publica este exame só por ano; o ano mais recente pode estar incompleto.' }
+}
 function resumirExame(ex, t) {
   const serie = t.slice(1).map((l) => ({ mes: mesDe(l[0]), n: typeof l[1] === 'number' ? l[1] : 0 })).filter((x) => x.mes)
   const porMes = new Map()
@@ -156,7 +169,7 @@ async function coletarSiscan(lugar, { antigo } = {}) {
       exames[ex.id] = velho ? { ...velho, desatualizado: true } : { id: ex.id, nome: ex.nome, link: ex.link, sem_serie: true }
     }
   }
-  if (Object.values(exames).every((e) => e.sem_serie)) throw new Error(`TABNET do SISCAN: ${erros.join('; ')}`)
+  if (Object.values(exames).every((e) => e.sem_serie && !e.por_ano)) throw new Error(`TABNET do SISCAN: ${erros.join('; ')}`)
   const caiu = Object.values(exames).filter((e) => e.caiu && !e.desatualizado).map((e) => e.nome)
   return {
     valor: Object.values(exames).reduce((s, e) => s + (e.ultimos12 || 0), 0), unidade: 'exames em 12 meses',
@@ -165,4 +178,4 @@ async function coletarSiscan(lugar, { antigo } = {}) {
   }
 }
 
-module.exports = { coletarSiscan, EXAMES, lerTabelaHtml, lerTabelaGoogle }
+module.exports = { coletarSiscan, EXAMES, lerTabelaHtml, lerTabelaGoogle, resumirAno }
