@@ -203,6 +203,7 @@ const AREA_QUADRO = { educacao: 'educacao', datasus: 'saude', datasus2: 'saude',
 for (const k of [...Object.keys(ITENS_SAUDE), ...Object.keys(CARTOES_RAIOX)]) AREA_QUADRO['datasus_' + k] = 'saude'
 // Recursos federais (dono 11/12): um quadro por cartão, como a Saúde
 require('./ia-federais').acrescentar(QUADROS, NOMES_QUADRO, AREA_QUADRO)
+const recortarFederais = require('./ia-federais').recortar // secretário: a IA recebe só a pasta dele
 /** Corta listas grandes para caber no pedido (a IA recebe o essencial, não a planilha inteira). */
 function enxuto(v, prof = 0) {
   if (Array.isArray(v)) return v.slice(0, prof ? 15 : 40).map((x) => enxuto(x, prof + 1))
@@ -264,12 +265,12 @@ const SEM_DADO_TEXTO = 'Quando uma fonte vier com "sem_dado": true, ela ainda n�
   'significa para o chefe, o que dá para concluir com o que existe (inclusive só a lista de unidades ou de escolas), quem deve ' +
   'publicar ou mandar o dado e o que cobrar. Nunca recuse a análise por falta de dado e nunca invente número.'
 /** Dados das fontes de um quadro para a IA. Fonte sem nada coletado entra como { sem_dado: true, motivo }. Nunca vazio. */
-async function dadosDoQuadro(base, fontes) {
+async function dadosDoQuadro(base, fontes, area = null) {
   const dados = {}
   for (const f of fontes) {
     const v = (await base.child(`indicadores/${f}`).get()).val()
     const tem = v && Object.keys(v).some((k) => !['erro', 'tentativa_em', 'nome', 'local_nome', 'local_codigo'].includes(k))
-    dados[f] = tem ? enxuto(v) : { sem_dado: true, motivo: v && v.erro ? `a última busca falhou: ${String(v.erro).slice(0, 200)}` : 'ainda não coletado', ultima_tentativa: v && v.tentativa_em ? new Date(v.tentativa_em).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' }) : null }
+    dados[f] = tem ? enxuto(recortarFederais(f, v, area)) : { sem_dado: true, motivo: v && v.erro ? `a última busca falhou: ${String(v.erro).slice(0, 200)}` : 'ainda não coletado', ultima_tentativa: v && v.tentativa_em ? new Date(v.tentativa_em).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' }) : null }
   }
   return dados
 }
@@ -282,7 +283,7 @@ async function analiseDados(u, inst, org, quadro, pedido) {
   const lugar = (await base.child('indicadores/lugar').get()).val() || {}
   // dono 11/12: a IA avalia tudo o que ele mandar, mesmo sem dado coletado. Fonte vazia vai como "sem dado" (com o motivo),
   // e a IA analisa o que dá para dizer em vez de devolver erro.
-  const dados = await dadosDoQuadro(base, QUADROS[quadro])
+  const dados = await dadosDoQuadro(base, QUADROS[quadro], area)
   const hist = base.child(`analises_ia/${escopo}/${quadro}`)
   // pela chave (push = ordem de criação): orderByChild('em') pede índice nas regras e o servidor dava erro 500
   const ult = (await hist.orderByKey().limitToLast(1).get()).val()
@@ -387,7 +388,7 @@ async function iaBanco(u, inst, org, pedido, fonte) {
   const cab = [REGRAS_TEXTO, `Lugar: ${lugar.nome || nome} (${lugar.tipo === 'estado' ? 'estado inteiro' : 'município'}). Órgão de quem pede: ${nome}.${area ? ` Área: "${area}".` : ''} Hoje: ${hoje}.`]
   if (pedido === 'numero') {
     if (area && FONTES_BANCO[fonte] && FONTES_BANCO[fonte] !== area) throw Object.assign(new Error('Este número não é da sua área.'), { codigo: 403 })
-    const dados = await dadosDoQuadro(base, [fonte])
+    const dados = await dadosDoQuadro(base, [fonte], area)
     const prompt = [...cab, `Explique ao chefe, em no máximo 6 linhas, o que este indicador ("${fonte}") quer dizer hoje, se está bom ou ruim e o que fazer primeiro.`, SEM_DADO_TEXTO, 'DADOS:', JSON.stringify(dados).slice(0, 30000)].join('\n')
     const { texto } = await comLimite(inst, prompt, 700, false, { org, parte: 'analise' })
     return { texto }
