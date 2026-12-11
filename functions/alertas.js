@@ -43,10 +43,17 @@ const COMPARAR = {
   emendas(antigo, novo) {
     const velhas = new Map()
     for (const a of Object.values(antigo.areas || {})) for (const e of a.emendas || []) velhas.set(e.codigo, e)
+    // quem já era conferido antes: autor novo na lista (ex.: a bancada, que entrou em 11/12) não é dinheiro novo, é só
+    // a coleta passando a olhar para ele. Sem isso, a primeira coleta avisaria como "paga" toda emenda antiga dele.
+    const autoresAntes = new Set([...(antigo.autores || []).map((x) => x.autor), ...[...velhas.values()].map((e) => e.autor)])
     const out = []
     for (const [area, a] of Object.entries(novo.areas || {})) for (const e of a.emendas || []) {
-      const diff = (e.pago || 0) - ((velhas.get(e.codigo) || {}).pago || 0)
-      if (diff > 0.5) out.push({ tipo: 'emenda', titulo: `Emenda ${e.numero || e.codigo}`, origem: e.autor, area, area_nome: a.nome, valor: diff, ref: `emenda-${e.codigo}-${Math.round(e.pago)}` })
+      const antes = velhas.get(e.codigo)
+      if (!antes && !autoresAntes.has(e.autor)) continue
+      const diff = (e.pago || 0) - ((antes || {}).pago || 0)
+      if (diff > 0.5) out.push({ tipo: 'emenda', titulo: `Emenda ${e.numero || e.codigo}${e.ano ? '/' + e.ano : ''}`, origem: e.autor, area, area_nome: a.nome, valor: diff,
+        cargo: e.cargo || '', tipo_emenda: e.tipo || '', destino: e.destino || '', subarea: e.subarea || '',
+        pago_total: e.pago || 0, empenhado: e.empenhado || 0, ref: `emenda-${e.codigo}-${Math.round(e.pago)}` })
     }
     return out
   },
@@ -324,6 +331,33 @@ async function whatsapp(uids, modelo, campos, inst, no, alertaId, botoesFn) {
   return enviados
 }
 
+/** Lugar do gasto como o Portal escreve ("MACEIÓ - AL", "ALAGOAS (UF)") em português de gente. */
+function lugarDoGasto(t) {
+  const x = String(t || '').trim()
+  if (!x) return ''
+  const nome = (n) => n.toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase()).replace(/ (De|Da|Do|Das|Dos|E) /g, (m) => m.toLowerCase())
+  let m = x.match(/^(.+?)\s*-\s*([A-Z]{2})$/)
+  if (m) return `${nome(m[1])} (${m[2]})`
+  m = x.match(/^(.+?)\s*\(UF\)$/i)
+  if (m) return `Estado de ${nome(m[1])}`
+  return nome(x)
+}
+/** Aviso de emenda paga (dono 11/12: "tá muito vaga, poderia ter mais detalhes da origem e destino"). Só campos que o
+ *  Portal da Transparência traz: quem indicou, tipo, para onde vai o gasto, área, quanto foi pago agora e no total. */
+function detalhesEmenda(a, data) {
+  const quem = [a.origem, a.cargo && !/bancada/i.test(a.origem || '') ? a.cargo.toLowerCase() : ''].filter(Boolean).join(', ')
+  return [
+    a.titulo + (a.tipo_emenda ? ` (${a.tipo_emenda.toLowerCase()})` : ''),
+    `Quem indicou: ${quem || '-'}`,
+    `Para: ${lugarDoGasto(a.destino) || '-'}`,
+    `Área: ${a.area_nome || '-'}${a.subarea && a.subarea !== a.area_nome ? ', ' + a.subarea : ''}`,
+    `Pago agora: ${reais(a.valor)}`,
+    `Total pago: ${reais(a.pago_total)} de ${reais(a.empenhado)} empenhados`,
+    `Visto em ${data} no Portal da Transparência`,
+    'Detalhes no Painel, página Emendas',
+  ].join(' · ')
+}
+
 /** Compara, grava os alertas novos e avisa. Na primeira coleta de uma fonte não gera alerta (senão viria tudo de uma vez). */
 async function gerarAlertas(inst, fonteId, antigo, novo) {
   const saude = SAUDE[fonteId]
@@ -350,9 +384,9 @@ async function gerarAlertas(inst, fonteId, antigo, novo) {
       else await whatsapp(uids, AVISO(), [`${saude ? 'Alerta de saúde' : 'Alerta'}: ${a.titulo}`, `${a.texto} · ${a.origem || ''} · Data do dado: ${alerta.data}`, PAINEL])
     } else {
       const rotulo = a.tipo === 'receita' ? 'Receita nova' : a.tipo === 'emenda' ? 'Emenda paga' : 'Recurso recebido'
-      await push(uids, `${rotulo}: ${reais(a.valor)}`, `${a.titulo} · ${a.origem || ''} · ${a.area_nome || ''}`)
+      await push(uids, `${rotulo}: ${reais(a.valor)}`, a.tipo === 'emenda' ? detalhesEmenda(a, alerta.data) : `${a.titulo} · ${a.origem || ''} · ${a.area_nome || ''}`)
       if (COM_BOTOES()) await whatsapp(uids, process.env.WHATSAPP_MODELO || 'recurso_recebido', [reais(a.valor), a.titulo, a.origem || '-', a.area_nome || '-', alerta.data], inst, noNome, id)
-      else await whatsapp(uids, AVISO(), [`${rotulo}: ${reais(a.valor)}`, `${a.titulo} · Origem: ${a.origem || '-'} · Área: ${a.area_nome || '-'} · Data: ${alerta.data}`, PAINEL])
+      else await whatsapp(uids, AVISO(), [`${rotulo}: ${reais(a.valor)}`, a.tipo === 'emenda' ? detalhesEmenda(a, alerta.data) : `${a.titulo} · Origem: ${a.origem || '-'} · Área: ${a.area_nome || '-'} · Data: ${alerta.data}`, PAINEL])
     }
   }
   return novos
@@ -360,4 +394,4 @@ async function gerarAlertas(inst, fonteId, antigo, novo) {
 
 // Recursos federais (dono 11/12): transferências da União por ministério e convênios federais
 Object.assign(COMPARAR, require('./alertas-federais'))
-module.exports = { gerarAlertas, COMPARAR, SAUDE, areaDoOrgao, whatsapp }
+module.exports = { gerarAlertas, COMPARAR, SAUDE, areaDoOrgao, whatsapp, detalhesEmenda, lugarDoGasto }
