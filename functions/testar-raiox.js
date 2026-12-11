@@ -117,7 +117,7 @@ teste('Atenção primária: cidade direto, estado soma as cidades, mês sem dado
     [/competencias-cnes$/, ['202609', '202610', '202608']],
     [/cobertura\/aps.*nuCompInicio=202610/, []],
     [/cobertura\/aps.*coMunicipio=270430.*202609/, [cidade('270430', 1000, 600, 10)]],
-    [/cobertura\/aps.*nuCompInicio=202609/, [cidade('270430', 1000, 600, 10), cidade('270030', 1000, 1000, 5)]],
+    [/cobertura\/aps.*nuCompInicio=202609/, [cidade('270430', 1000, 600, 10), cidade('270030', 1000, 1400, 5)]],
     [/cobertura\/acs/, [{ qtPopulacao: '1,000', qtAcsAtivoAb: '50', qtCoberturaAcsAb: '300' }]],
   ])
   const c = await rx.coletarAps({ tipo: 'municipio', codigo: '2704302', uf: 'AL' })
@@ -125,7 +125,7 @@ teste('Atenção primária: cidade direto, estado soma as cidades, mês sem dado
   assert.strictEqual(c.competencia, '2026-09', 'outubro veio vazio: usa setembro')
   assert.strictEqual(c.acs.cobertura, 30, 'número com vírgula de milhar lido certo')
   const e = await rx.coletarAps({ tipo: 'estado', codigo: '27', uf: 'AL' })
-  assert.strictEqual(e.valor, 80, 'estado = (600 + 1000) / 2000')
+  assert.strictEqual(e.valor, 80, 'estado = (600 + 1000) / 2000: cidade com equipe sobrando conta só a própria população')
   assert.strictEqual(e.equipes.esf, 15)
 })
 

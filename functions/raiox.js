@@ -371,16 +371,17 @@ async function coletarAps(lugar) {
   }
   if (!linhasAps) throw new Error('A APS não trouxe a cobertura dos últimos meses')
   const soma = (k) => linhasAps.reduce((s, x) => s + numAps(x[k]), 0)
-  const pop = soma('qtPopulacao'), cap = soma('qtCapacidadeEquipe')
+  // cidade pequena pode ter equipe para mais gente do que mora nela: cada cidade conta no máximo a própria população
+  const pop = soma('qtPopulacao'), cap = linhasAps.reduce((s, x) => s + Math.min(numAps(x.qtCapacidadeEquipe), numAps(x.qtPopulacao)), 0)
   const equipes = { esf: soma('qtEsf'), eap: soma('qtEap20') + soma('qtEap30'), ecr: soma('qtEcr'), prisional: soma('qtEapp20') + soma('qtEapp30') }
   let acs = null
   try {
     const l = await apsGet(`/cobertura/acs?${onde}&nuCompInicio=${comp}&nuCompFim=${comp}`)
     if (Array.isArray(l) && l.length) { const s2 = (k) => l.reduce((s, x) => s + numAps(x[k]), 0); const p = s2('qtPopulacao'); acs = { ativos: s2('qtAcsAtivoAb'), pessoas_cobertas: s2('qtCoberturaAcsAb'), cobertura: p ? r2(Math.min(100, (s2('qtCoberturaAcsAb') / p) * 100)) : null } }
   } catch { /* sem agentes: segue com a cobertura das equipes */ }
-  const cobertura = linhasAps.length === 1 ? numAps(linhasAps[0].qtCobertura) : pop ? r2(Math.min(100, (cap / pop) * 100)) : null
+  const cobertura = linhasAps.length === 1 ? numAps(linhasAps[0].qtCobertura) : pop ? r2((cap / pop) * 100) : null
   return { valor: cobertura, unidade: '% da população coberta pela atenção primária', fonte: 'Ministério da Saúde · Relatório da APS', local: local(lugar),
-    competencia: `${comp.slice(0, 4)}-${comp.slice(4)}`, populacao: pop, pessoas_cobertas: Math.min(cap, pop), equipes, acs,
+    competencia: `${comp.slice(0, 4)}-${comp.slice(4)}`, populacao: pop, pessoas_cobertas: cap, equipes, acs,
     aviso: 'Cobertura estimada pelo Ministério: quantas pessoas as equipes de saúde da família e de atenção primária conseguem acompanhar.' }
 }
 
