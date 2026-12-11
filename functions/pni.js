@@ -54,6 +54,7 @@ async function pacote(url) {
   return j.result
 }
 async function arquivosDoAno(ano) {
+  motivoLista = ''
   let p = await pacote(PORTAL + `doses-aplicadas-pelo-programa-de-nacional-de-imunizacoes-pni-${ano}`)
   if (!p || !(p.resources || []).length) {
     // o Ministério já trocou o nome do pacote entre anos: procura "doses aplicadas" + ano no título
@@ -105,7 +106,13 @@ async function arquivosPelaPagina(ano) {
     const url = arquivoDaPagina(await ler(r.pagina))
     if (url) out.push({ mes: r.mes, url })
   }
-  if (!out.length) motivoLista += '; a página do conjunto não mostrou arquivos por mês'
+  if (!out.length) {
+    // pista para o próximo conserto: o que a página trouxe (é dado público; vai só para o registro da coleta)
+    const h = String(html)
+    const i = h.search(/resource/i)
+    console.log(`PNI página ${ano}: ${h.length} caracteres, título "${(h.match(/<title>([^<]*)/i) || [])[1] || ''}", ${(h.match(/\/resource\//g) || []).length} links de recurso, trecho: ${h.slice(Math.max(0, i - 200), i + 300).replace(/\s+/g, ' ')}`)
+    motivoLista += '; a página do conjunto não mostrou arquivos por mês'
+  }
   return out
 }
 
