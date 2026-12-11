@@ -1,0 +1,76 @@
+name: Robô completo (cliente de teste)
+# Dono 11/12 ("Pode criar"): o robô de telas entra no cliente de teste só dele (Secretaria de Teste do Robô),
+# com contas próprias de ADM, Servidor e Diretoria, e passa pelo Nosso Time e pelo Time em Campo tocando nos botões.
+# Nunca entra em cliente real. O Time ADM fica de fora porque lá o administrador vê todos os clientes.
+# O que achar de novo vai sozinho para o WhatsApp e o celular do dono (uma vez a cada 24 horas por problema).
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: robo-completo
+  cancel-in-progress: false
+jobs:
+  varrer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: nossotime-al/timeadm
+          path: timeadm
+          sparse-checkout: robo
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --omit=dev --no-audit --no-fund
+        working-directory: functions
+      - name: Preparar o cliente de teste e as contas do robô
+        run: node robo-cliente-rodar.js
+        working-directory: functions
+        env:
+          FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
+      - name: Preparar o navegador
+        run: |
+          npm i --no-save --no-audit --no-fund --prefix timeadm/robo playwright@1.63.0
+          npx --prefix timeadm/robo playwright install --with-deps chromium
+      - name: Problemas já conhecidos (rodada anterior)
+        uses: actions/cache/restore@v4
+        with:
+          path: conhecidas.json
+          key: robo-completo-conhecidas-${{ github.run_id }}
+          restore-keys: robo-completo-conhecidas-
+      - name: Varrer as telas
+        id: varrer
+        continue-on-error: true
+        env:
+          ROBO_CONHECIDAS: conhecidas.json
+          ROBO_SITES: NT,OP
+          ROBO_URL_NT: https://nossotime.site/?inst=robo-teste&org=robo-teste
+          ROBO_URL_OP: https://timeemcampo.site/?orgao=robo-teste
+        run: node timeadm/robo/telas.mjs
+      - name: Guardar os problemas desta rodada
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: conhecidas.json
+          key: robo-completo-conhecidas-${{ github.run_id }}
+      - name: Relatório
+        if: always()
+        run: if [ -f resultado.md ]; then cat resultado.md >> "$GITHUB_STEP_SUMMARY"; fi
+      - name: Avisar o dono do que for novo
+        if: always()
+        run: |
+          [ -f resultado.json ] || { echo "sem resultado"; exit 0; }
+          cp resultado.json functions/ && cd functions && node robo-whatsapp-rodar.js
+        env:
+          FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
+          WHATSAPP_TOKEN: ${{ secrets.WHATSAPP_TOKEN }}
+          WHATSAPP_NUMERO_ID: ${{ secrets.WHATSAPP_NUMERO_ID }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: robo-completo
+          path: resultado.json
