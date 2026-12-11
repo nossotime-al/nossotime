@@ -235,6 +235,15 @@ teste('botão Atualizar não estoura o tempo da função', () => {
   for (const t of tempos) assert.ok(pior * 60 <= t, `Atualizar pode levar ${pior} min e a função para em ${t / 60} min`)
 })
 
+teste('transferências federais: nome de ação com ponto ou barra não derruba a gravação', () => {
+  // 11/12: "Lei N. 13.756/2018" virou chave no banco e a coleta falhou (o banco não aceita . # $ / [ ] na chave)
+  const federal = require('./federal')
+  const lugar = { tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' }
+  const reg = (acao) => ({ valor: '10,00', orgaoSuperior: { descricao: 'MINISTERIO DA FAZENDA' }, acao: { descricao: acao } })
+  const r = federal.resumoMes([reg('TRANSFERENCIA DE CONCURSOS DE PROGNOSTICOS (LEI N. 13.756/2018)'), reg('A#B$C[D]E')], lugar, [])
+  for (const k of Object.keys(r.proprio.acoes.outras)) assert.ok(k && !/[.#$/[\]]/.test(k), `chave inválida para o banco: ${k}`)
+})
+
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {

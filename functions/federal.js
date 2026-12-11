@@ -156,6 +156,8 @@ const ehDoEstado = (nome) => /\bestado\b|estadual|governo do|secretaria de estad
 
 /* ------------------------------------------------------------------ 1) transferências da União, por ministério */
 /** Resume os registros de um mês: { ministério: { total, acoes: { nome: valor } } }, do Estado e de cada cidade. */
+const TROCA_CHAVE = { '.': '\u2024', '/': '\u2215', '#': 'nº', '$': 'S', '[': '(', ']': ')' }
+const chaveSegura = (k) => String(k).replace(/[.#$/[\]]/g, (c) => TROCA_CHAVE[c]).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 200) || 'Outros'
 function resumoMes(itens, lugar, cidades) {
   const vazio = () => ({ saude: 0, educacao: 0, assistencia: 0, outras: 0 })
   const proprio = { ...vazio(), acoes: {} }
@@ -166,7 +168,8 @@ function resumoMes(itens, lugar, cidades) {
     soma += Math.abs(v)
     if (!v) continue
     const k = ministerioDe(t)
-    const acao = titulo(txt(pega(t, 'acao', 'nomeAcao', 'programa', 'tipoTransferencia')) || 'Outros')
+    // o nome da ação vira chave no banco, que não aceita . # $ / [ ] ("Lei N. 13.756/2018"): troca por sinais parecidos
+    const acao = chaveSegura(titulo(txt(pega(t, 'acao', 'nomeAcao', 'programa', 'tipoTransferencia')) || 'Outros'))
     let destino = 'proprio'
     if (lugar.tipo === 'estado') {
       const fav = txt(pega(t, 'favorecido', 'nomeFavorecido'))
