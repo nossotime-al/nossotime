@@ -1,15 +1,15 @@
 #!/bin/bash
 # Varredura completa no Google Cloud (11/12). Dono: "Faça a divisão de tudo que temos pra caber certinhos em ambos pra não ter gastos".
-# Cloud Run job "varredura-google" (us-central1, 1 vCPU, 2 GiB), disparado pela rotina (gcp/rotina.sh) às 04h e 16h de Maceió.
+# Cloud Run job "varredura-google" (us-central1, 1 vCPU, 2 GiB), disparado pela rotina (gcp/rotina.sh) às 04h, 12h e 20h de Maceió.
 # REGRA DO DONO (11/12): "tocar em tudo, sem exceção". Ver timeadm/robo/REGRAS.md. Só no cliente de teste robo-teste.
-# A rodada das 16h começa pelo fim (ROBO_INVERTER=1), para as duas do dia somarem tudo.
-# Para ficar de graça: até 3 min por conta em cada site (cerca de 21 min por rodada) e no máximo LIMITE_MES segundos
+# A rodada do meio-dia começa pelo fim (ROBO_INVERTER=1), para as do dia somarem tudo.
+# Para ficar de graça: até 6 min por conta em cada site (cerca de 26 min por rodada) e no máximo LIMITE_MES segundos
 # no mês (gs://$BALDE/uso/varredura-AAAA-MM.txt); passou disso, pula até virar o mês.
 # O código vem direto do GitHub (repositórios públicos), sempre a versão mais nova do main.
 set -u
 INICIO=$(date +%s)
 MODO=${MODO:-auto}; AVISAR=${AVISAR:-sim}; BALDE=${BALDE:-timeoperacao-eb6d2-robo}
-LIMITE_MES=${LIMITE_MES:-72000}
+LIMITE_MES=${LIMITE_MES:-140000}
 HORA=$(TZ=America/Maceio date +%H); MES=$(TZ=America/Maceio date +%Y-%m)
 token() { curl -s -H 'Metadata-Flavor: Google' http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token | node -pe 'JSON.parse(require("fs").readFileSync(0)).access_token'; }
 TOK=$(token)
@@ -34,7 +34,7 @@ if [ $VARRER = 1 ]; then
   npm i --no-save --no-audit --no-fund --loglevel=error --prefix timeadm/robo playwright@1.63.0 >/dev/null
   npx --prefix timeadm/robo playwright install --with-deps --only-shell chromium >/dev/null 2>&1 || { echo "navegador não instalou"; }
   baixar conhecidas.json conhecidas.json || true
-  ROBO_CONHECIDAS=conhecidas.json ROBO_TUDO=1 ROBO_TUDO_MIN=${ROBO_TUDO_MIN:-3} ROBO_SITES=NT,OP \
+  ROBO_CONHECIDAS=conhecidas.json ROBO_TUDO=1 ROBO_TUDO_MIN=${ROBO_TUDO_MIN:-6} ROBO_SITES=NT,OP \
     ROBO_URL_NT='https://nossotime.site/?inst=robo-teste&org=robo-teste' ROBO_URL_OP='https://timeemcampo.site/?orgao=robo-teste' \
     node timeadm/robo/telas.mjs
   subir conhecidas.json conhecidas.json; subir ultima/resultado.json resultado.json; subir ultima/resultado.md resultado.md
