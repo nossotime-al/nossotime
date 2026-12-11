@@ -1,14 +1,15 @@
 name: Robôs no Google Cloud (instalar e conferir)
 # Dono 11/12: "veja o tempo tbm pra dividir com o Google Claude e não estourar o GitHub".
-# A varredura completa (tocar em tudo, de 12 em 12 horas) e o vigia dos sites (a cada 4 horas) rodam no Google Cloud,
-# no Cloud Run job "robo-google" (us-central1, 1 vCPU, 2 GiB), chamado pelo Cloud Scheduler. O que o job faz está em
-# gcp/robo-job.sh; ele se limita sozinho para ficar no uso grátis do Google. Este workflow só instala, testa e mostra
+# Dono 11/12: "Faça a divisão de tudo que temos pra caber certinhos em ambos pra não ter gastos".
+# No Google Cloud, de graça: o despertador "robo-google" chama de hora em hora o job leve "robo-google" (gcp/rotina.sh:
+# cobranças toda hora, vigia dos sites a cada 4 horas, dispara a varredura às 04h e 16h e a coleta de São Paulo às 06h)
+# e o job "varredura-google" (gcp/robo-job.sh, tocar em tudo). Os dois se limitam sozinhos para ficar no grátis. Este workflow só instala, testa e mostra
 # o resultado (poucos minutos do GitHub). Usa a conta-robô do Firebase (segredo FIREBASE_CONTA); nada pago é ligado.
 on:
   workflow_dispatch:
     inputs:
       acao:
-        description: 'instalar | testar (roda agora, sem avisar) | ver | ligar (agenda a cada 4 horas) | pausar | medir (uso do grátis no mês)'
+        description: 'instalar | testar (varredura agora, sem avisar) | testar-rotina | ver | ligar | pausar | medir (uso do grátis)'
         default: 'ver'
 permissions: { contents: read }
 concurrency: { group: robo-google, cancel-in-progress: false }
@@ -40,20 +41,28 @@ jobs:
           # baldinho para guardar só a lista de problemas já avisados, a última rodada e a conta de segundos do mês
           gcloud storage buckets describe "gs://$BALDE" >/dev/null 2>&1 || \
             gcloud storage buckets create "gs://$BALDE" --location="$REGIAO" --uniform-bucket-level-access --public-access-prevention -q
-          # o job baixa o código mais novo do GitHub e roda gcp/robo-job.sh
-          gcloud run jobs deploy robo-google --region="$REGIAO" -q \
+          # varredura (tocar em tudo): baixa o código mais novo do GitHub e roda gcp/robo-job.sh
+          gcloud run jobs deploy varredura-google --region="$REGIAO" -q \
             --image=docker.io/library/node:22-bookworm \
-            --cpu=1 --memory=2Gi --task-timeout=60m --max-retries=0 --tasks=1 \
+            --cpu=1 --memory=2Gi --task-timeout=50m --max-retries=0 --tasks=1 \
             --service-account="$CONTA" \
             --set-env-vars="BALDE=$BALDE,WHATSAPP_TOKEN=$WHATSAPP_TOKEN,WHATSAPP_NUMERO_ID=$WHATSAPP_NUMERO_ID" \
             --command=bash \
             --args=-c,"curl -sfL https://raw.githubusercontent.com/nossotime-al/nossotime/main/gcp/robo-job.sh -o /robo-job.sh && bash /robo-job.sh"
+          # rotina leve de hora em hora: gcp/rotina.sh
+          gcloud run jobs deploy robo-google --region="$REGIAO" -q \
+            --image=docker.io/library/node:22-bookworm \
+            --cpu=1 --memory=512Mi --task-timeout=15m --max-retries=0 --tasks=1 \
+            --service-account="$CONTA" \
+            --set-env-vars="BALDE=$BALDE,WHATSAPP_TOKEN=$WHATSAPP_TOKEN,WHATSAPP_NUMERO_ID=$WHATSAPP_NUMERO_ID" \
+            --command=bash \
+            --args=-c,"curl -sfL https://raw.githubusercontent.com/nossotime-al/nossotime/main/gcp/rotina.sh -o /rotina.sh && bash /rotina.sh"
           URI="https://run.googleapis.com/v2/projects/$PROJETO/locations/$REGIAO/jobs/robo-google:run"
           if gcloud scheduler jobs describe robo-google --location="$REGIAO" >/dev/null 2>&1; then
-            gcloud scheduler jobs update http robo-google --location="$REGIAO" -q --schedule='7 */4 * * *' --time-zone='America/Maceio' \
+            gcloud scheduler jobs update http robo-google --location="$REGIAO" -q --schedule='7 * * * *' --time-zone='America/Maceio' \
               --uri="$URI" --http-method=POST --oauth-service-account-email="$CONTA"
           else
-            gcloud scheduler jobs create http robo-google --location="$REGIAO" -q --schedule='7 */4 * * *' --time-zone='America/Maceio' \
+            gcloud scheduler jobs create http robo-google --location="$REGIAO" -q --schedule='7 * * * *' --time-zone='America/Maceio' \
               --uri="$URI" --http-method=POST --oauth-service-account-email="$CONTA"
             # começa pausado: só liga depois de uma rodada limpa (acao=ligar)
             gcloud scheduler jobs pause robo-google --location="$REGIAO" -q
@@ -61,7 +70,10 @@ jobs:
           echo "instalado"
       - name: Testar agora (varredura completa, sem avisar o dono)
         if: inputs.acao == 'testar'
-        run: gcloud run jobs execute robo-google --region="$REGIAO" --project="$PROJETO" -q --update-env-vars=MODO=varredura,AVISAR=nao
+        run: gcloud run jobs execute varredura-google --region="$REGIAO" --project="$PROJETO" -q --update-env-vars=MODO=varredura,AVISAR=nao
+      - name: Testar a rotina agora (cobranças e vigia)
+        if: inputs.acao == 'testar-rotina'
+        run: gcloud run jobs execute robo-google --region="$REGIAO" --project="$PROJETO" -q --update-env-vars=MODO=vigia
       - name: Ligar
         if: inputs.acao == 'ligar'
         run: gcloud scheduler jobs resume robo-google --location="$REGIAO" --project="$PROJETO" -q && echo ligado
@@ -113,12 +125,15 @@ jobs:
         run: |
           gcloud config set project "$PROJETO" -q
           echo "== agenda =="; gcloud scheduler jobs describe robo-google --location="$REGIAO" --format='value(state,schedule,timeZone,lastAttemptTime)' 2>/dev/null || echo "sem agenda"
-          echo "== rodadas =="; gcloud run jobs executions list --job=robo-google --region="$REGIAO" --limit=8 \
-            --format='table(name,status.startTime,status.completionTime,status.succeededCount,status.failedCount)' 2>/dev/null || echo "sem rodadas"
-          echo "== registro da última rodada =="
-          ULT=$(gcloud run jobs executions list --job=robo-google --region="$REGIAO" --limit=1 --format='value(name)' 2>/dev/null)
-          [ -n "$ULT" ] && gcloud logging read "resource.type=\"cloud_run_job\" AND labels.\"run.googleapis.com/execution_name\"=\"$ULT\"" \
-            --freshness=2d --limit=400 --order=asc --format='value(textPayload)' | grep -av '^$' | tail -200 || true
+          for JOB in robo-google varredura-google; do
+            echo "== rodadas de $JOB =="; gcloud run jobs executions list --job=$JOB --region="$REGIAO" --limit=6 \
+              --format='table(name,status.startTime,status.completionTime,status.succeededCount,status.failedCount)' 2>/dev/null || echo "sem rodadas"
+            ULT=$(gcloud run jobs executions list --job=$JOB --region="$REGIAO" --limit=1 --format='value(name)' 2>/dev/null)
+            echo "== registro da última rodada de $JOB =="
+            [ -n "$ULT" ] && gcloud logging read "resource.type=\"cloud_run_job\" AND labels.\"run.googleapis.com/execution_name\"=\"$ULT\"" \
+              --freshness=2d --limit=600 --order=asc --format='value(textPayload)' \
+              | grep -avE '^$|^(Selecting|Preparing|Unpacking|Setting up|Processing|Get:|Fetched|Reading|Building|debconf|update-alternatives)|status (half|unpacked|installed)|^[0-9-]+ [0-9:]+ (install|status|configure|trigproc|startup)' | tail -80 || true
+          done
           echo "== resultado da última varredura =="
           gcloud storage cat "gs://$BALDE/ultima/resultado.md" 2>/dev/null | tee -a "$GITHUB_STEP_SUMMARY" | head -80 || echo "ainda não há"
           gcloud storage ls -l "gs://$BALDE/" 2>/dev/null || true
