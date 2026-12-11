@@ -13,7 +13,8 @@ const sem = (t) => String(t || '').normalize('NFD').replace(/\p{Diacritic}/gu, '
 const espera = (ms) => new Promise((ok) => setTimeout(ok, ms))
 const anoDe = (t) => { const m = String(t).match(/(?:^|\D)((?:19|20)\d\d)(?:\D|$)/); return m ? Number(m[1]) : null }
 /** Ano do arquivo: obtAL22.dbf → 2022, obtAL2022.dbf → 2022. */
-const anoArquivo = (v) => { const m = String(v).match(/(\d{2,4})\.dbf/i); if (!m) return null; const n = Number(m[1]); return n < 100 ? 2000 + n : n }
+/* "nval24.dbf" = 2024, mas "nval99.dbf" = 1999 (antes virava 2099 e o robô pedia os anos de 1994 a 1999, 11/12). */
+const anoArquivo = (v) => { const m = String(v).match(/(\d{2,4})\.dbf/i); if (!m) return null; const n = Number(m[1]); if (n >= 100) return n; return n <= (new Date().getFullYear() % 100) + 1 ? 2000 + n : 1900 + n }
 
 async function coletarSim(lugar) {
   const uf = String(lugar.uf || '').toLowerCase()

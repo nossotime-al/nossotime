@@ -45,7 +45,7 @@ evento vigiaApagadoItem vigiaApagado deleted '/instituicoes/{inst}/orgaos/{org}/
 evento vigiaErros vigiaErros created '/erros_apps/{dia}/{id}' 5
 
 # botão "Atualizar agora" da tela Dados públicos
-gcloud functions deploy atualizarDados $base --entry-point=atualizarDados --memory=512Mi --max-instances=2 --timeout=540s \
+gcloud functions deploy atualizarDados $base --entry-point=atualizarDados --memory=1Gi --max-instances=2 --timeout=1800s \
   --trigger-http --allow-unauthenticated >/dev/null
 echo "OK atualizarDados"
 
