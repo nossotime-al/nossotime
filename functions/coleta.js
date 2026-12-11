@@ -719,12 +719,12 @@ function comLimite(p, min, nome) {
   return Promise.race([p, limite]).finally(() => clearTimeout(t))
 }
 
-async function coletarInstituicao(inst, grupo, agora, soFontes, { fator = 1, log = console.log } = {}) {
+async function coletarInstituicao(inst, grupo, agora, soFontes, { fator = 1, log = console.log, fontes = FONTES, lugarPronto } = {}) {
   const lista = soFontes ? [].concat(soFontes) : null
   const base = `instituicoes_extensoes/${inst}/indicadores`
   const resumo = { inst, ok: [], falhou: [], tempos: {} }
   let lugar
-  try { lugar = await acharLugar(grupo) } catch (x) { lugar = { erro: `IBGE fora do ar: ${x.message}` } }
+  try { lugar = lugarPronto || await acharLugar(grupo) } catch (x) { lugar = { erro: `IBGE fora do ar: ${x.message}` } }
   if (lugar.erro) {
     await db().ref(`${base}/lugar`).update({ erro: lugar.erro, tentativa_em: agora })
     resumo.falhou.push(`lugar: ${lugar.erro}`)
@@ -763,7 +763,7 @@ async function coletarInstituicao(inst, grupo, agora, soFontes, { fator = 1, log
   }
 
   // filas: fontes do mesmo site em sequência; filas diferentes ao mesmo tempo
-  const escolhidas = FONTES.filter((f) => !lista || lista.includes(f.id))
+  const escolhidas = fontes.filter((f) => !lista || lista.includes(f.id))
   const feitas = {}
   const filas = {}
   for (const f of escolhidas) (filas[FILAS[f.id] || f.id] ||= []).push(f)

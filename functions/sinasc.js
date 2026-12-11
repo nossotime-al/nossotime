@@ -102,4 +102,4 @@ async function coletarSinasc(lugar) {
   }
 }
 
-module.exports = { coletarSinasc, porAno }
+module.exports = { coletarSinasc, porAno, prematuro }
