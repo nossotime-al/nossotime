@@ -358,4 +358,6 @@ async function gerarAlertas(inst, fonteId, antigo, novo) {
   return novos
 }
 
+// Recursos federais (dono 11/12): transferências da União por ministério e convênios federais
+Object.assign(COMPARAR, require('./alertas-federais'))
 module.exports = { gerarAlertas, COMPARAR, SAUDE, areaDoOrgao, whatsapp }
