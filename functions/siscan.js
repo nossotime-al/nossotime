@@ -44,16 +44,30 @@ function lerTabelaHtml(html) {
   return melhor.map((l, i) => l.map((c, j) => (i === 0 || j === 0 ? c : num(c))))
 }
 
+/** Campo da tela nova pelo começo do nome ("PAno competencia" → PAno). */
+const chave = (c, ini) => Object.keys(c).find((k) => k === ini || k.startsWith(ini + ' '))
+/** Tela nova (TabnetBD) devolve a tabela dentro de um gráfico do Google: ["MARÇO/2026", {v: 2015.0, f: '2.015'}], ... (11/12). */
+function lerTabelaGoogle(html) {
+  const linhas = [...html.matchAll(/\[\s*"([^"]+)"\s*,((?:\s*\{[^}]*\}\s*,?)+)\]/g)]
+    .map((m) => [entidades(m[1]).trim(), ...[...m[2].matchAll(/\bv\s*:\s*(-?[\d.]+|null)/g)].map((v) => (v[1] === 'null' ? 0 : Number(v[1])))])
+  if (!linhas.length) return null
+  const cab = [...html.matchAll(/addColumn\(\s*'[^']*'\s*,\s*'([^']*)'/g)].map((m) => entidades(m[1]))
+  return [cab.length ? cab : ['Linha', ...linhas[0].slice(1).map((_, i) => `Coluna ${i + 1}`)], ...linhas]
+}
 async function pedirNovo(def, form, lugar) {
   const c = form.campos
+  const kAno = chave(c, 'PAno')
   const linha = (c.Linha || []).find((o) => /^mes\/ano/.test(sem(o.texto))) || (c.Linha || []).find((o) => /mes/.test(sem(o.texto)) && /ano/.test(sem(o.texto)))
-  if (!linha) throw new Error('a tela não tem a linha por mês')
+    || (c.Linha || []).find((o) => /^(mes|competencia)/.test(sem(o.texto)))
+    // citologia só tem o ano (DATASUS não publica por mês nesta tela): pede por ano (11/12)
+    || (c.Linha || []).find((o) => /^ano/.test(sem(o.texto)))
+  if (!linha) throw new Error(`a tela não tem a linha por mês (tem: ${(c.Linha || []).map((o) => o.texto).join(', ').slice(0, 200)})`)
   const coluna = (c.Coluna || []).find((o) => /nao.?ativa/.test(sem(o.valor))) || (c.Coluna || [])[0]
   const conteudo = (c.Incremento || [])[0]
   if (!conteudo) throw new Error('a tela não tem o conteúdo')
-  const anos = (c.PAno || []).filter((o) => /^\d{4}/.test(o.valor)).sort((a, b) => b.valor.localeCompare(a.valor)).slice(0, 3)
+  const anos = (c[kAno] || []).filter((o) => /^\d{4}/.test(o.valor)).sort((a, b) => b.valor.localeCompare(a.valor)).slice(0, 3)
   if (!anos.length) throw new Error('a tela não tem os anos')
-  const partes = [['Linha', linha.valor], ['Coluna', coluna ? coluna.valor : '--Não-Ativa--'], ['Incremento', conteudo.valor], ...anos.map((a) => ['PAno', a.valor])]
+  const partes = [['Linha', linha.valor], ['Coluna', coluna ? coluna.valor : '--Não-Ativa--'], ['Incremento', conteudo.valor], ...anos.map((a) => [kAno, a.valor])]
   const cod6 = String(lugar.codigo).slice(0, 6)
   const nomeUf = UFS[String(lugar.uf).toUpperCase()] || lugar.nome
   let achouLugar = false
@@ -61,7 +75,7 @@ async function pedirNovo(def, form, lugar) {
     if (!/^[SX]/.test(k) || !c[k].length) continue
     let escolhido = null
     if (lugar.tipo === 'municipio' && /munic/.test(sem(k))) escolhido = c[k].find((o) => o.texto.startsWith(cod6))
-    if (lugar.tipo !== 'municipio' && /^suf$/.test(sem(k))) escolhido = c[k].find((o) => sem(o.texto) === sem(nomeUf))
+    if (lugar.tipo !== 'municipio' && /^suf\b/.test(sem(k))) escolhido = c[k].find((o) => sem(o.texto) === sem(nomeUf))
     if (escolhido) achouLugar = true
     const todas = c[k].find((o) => /TODAS_AS_CATEGORIAS/i.test(o.valor)) || c[k][0]
     partes.push([k, (escolhido || todas).valor])
@@ -69,7 +83,8 @@ async function pedirNovo(def, form, lugar) {
   if (!achouLugar) throw new Error(lugar.tipo === 'municipio' ? `a cidade ${cod6} não está na lista de residência` : `o estado ${lugar.uf} não está na lista de residência`)
   partes.push(['nomedef', def], ['grafico', ''])
   const resp = await pegar(`${TABNET}/cgi/webtabx.exe?${def}`, partes.map(([k, v]) => latin1(`${k}=${v}`)).join('&'))
-  return /<pre/i.test(resp) && !/<table/i.test(resp) ? lerTabela(resp) : lerTabelaHtml(resp)
+  if (/<pre/i.test(resp) && !/<table/i.test(resp)) return lerTabela(resp)
+  return lerTabelaGoogle(resp) || lerTabelaHtml(resp)
 }
 
 async function umExame(ex, lugar) {
@@ -77,7 +92,10 @@ async function umExame(ex, lugar) {
   for (const d of ex.defs) {
     let f = null
     try { f = lerFormulario(await pegar(`${TABNET}/cgi/dhdat.exe?${d}`)) } catch { f = null }
-    if (f && f.campos.Linha && f.campos.PAno) return resumirExame(ex, await pedirNovo(d, f, lugar))
+    if (f && f.campos.Linha && chave(f.campos, 'PAno')) {
+      const t = await pedirNovo(d, f, lugar)
+      return t.slice(1).some((l) => mesDe(l[0])) ? resumirExame(ex, t) : resumirAno(ex, t)
+    }
   }
   let form = null, def = null
   for (const d of ex.defs) { form = await abrir(d); if (form) { def = d; break } }
@@ -111,6 +129,14 @@ async function umExame(ex, lugar) {
   return resumirExame(ex, lerTabela(await pegar(acao, corpo(form, { linha, conteudos: [conteudo], arquivos: usar, filtros }))))
 }
 
+/** Exame que o DATASUS só publica por ano: guarda os totais por ano (o cartão continua com o link; a IA lê os números). */
+function resumirAno(ex, t) {
+  const por_ano = t.slice(1).map((l) => ({ ano: Number(String(l[0]).match(/(?:19|20)\d\d/)?.[0]), n: typeof l[1] === 'number' ? l[1] : 0 }))
+    .filter((x) => x.ano).sort((a, b) => a.ano - b.ano)
+  if (!por_ano.length) throw new Error('a tela não devolveu anos')
+  return { id: ex.id, nome: ex.nome, link: ex.link, sem_serie: true, por_ano, ano: por_ano.at(-1).ano, ultimo_ano: por_ano.at(-1).n,
+    aviso_serie: 'O DATASUS publica este exame só por ano; o ano mais recente pode estar incompleto.' }
+}
 function resumirExame(ex, t) {
   const serie = t.slice(1).map((l) => ({ mes: mesDe(l[0]), n: typeof l[1] === 'number' ? l[1] : 0 })).filter((x) => x.mes)
   const porMes = new Map()
@@ -143,7 +169,7 @@ async function coletarSiscan(lugar, { antigo } = {}) {
       exames[ex.id] = velho ? { ...velho, desatualizado: true } : { id: ex.id, nome: ex.nome, link: ex.link, sem_serie: true }
     }
   }
-  if (Object.values(exames).every((e) => e.sem_serie)) throw new Error(`TABNET do SISCAN: ${erros.join('; ')}`)
+  if (Object.values(exames).every((e) => e.sem_serie && !e.por_ano)) throw new Error(`TABNET do SISCAN: ${erros.join('; ')}`)
   const caiu = Object.values(exames).filter((e) => e.caiu && !e.desatualizado).map((e) => e.nome)
   return {
     valor: Object.values(exames).reduce((s, e) => s + (e.ultimos12 || 0), 0), unidade: 'exames em 12 meses',
@@ -152,4 +178,4 @@ async function coletarSiscan(lugar, { antigo } = {}) {
   }
 }
 
-module.exports = { coletarSiscan, EXAMES, lerTabelaHtml }
+module.exports = { coletarSiscan, EXAMES, lerTabelaHtml, lerTabelaGoogle, resumirAno }
