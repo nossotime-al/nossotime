@@ -16,9 +16,17 @@ jobs:
           T: ${{ secrets.WHATSAPP_TOKEN }}
         run: |
           G=https://graph.facebook.com/v21.0
-          contas=$(curl -s "$G/debug_token?input_token=$T&access_token=$T" | jq -r '[.data.granular_scopes[]? | select(.scope=="whatsapp_business_management" or .scope=="whatsapp_business_messaging") | .target_ids[]?] | unique | .[]')
-          [ -n "$contas" ] || { echo "não achei a conta do WhatsApp pelo token"; exit 0; }
+          H="Authorization: Bearer $T"
+          contas=$(curl -s -H "$H" "$G/debug_token?input_token=$T" | jq -r '[.data.granular_scopes[]? | select(.scope|test("whatsapp")) | .target_ids[]?] | unique | .[]')
+          if [ -z "$contas" ]; then
+            for b in $(curl -s -H "$H" "$G/me/businesses?fields=id" | jq -r '.data[]?.id'); do
+              contas="$contas $(curl -s -H "$H" "$G/$b/owned_whatsapp_business_accounts?fields=id" | jq -r '.data[]?.id')"
+              contas="$contas $(curl -s -H "$H" "$G/$b/client_whatsapp_business_accounts?fields=id" | jq -r '.data[]?.id')"
+            done
+          fi
+          contas=$(echo $contas | tr ' ' '\n' | sort -u)
+          [ -n "$contas" ] || { echo "não achei a conta do WhatsApp pelo token"; curl -s -H "$H" "$G/debug_token?input_token=$T" | jq -c '{erro: .error.message, escopos: [.data.scopes[]?]}'; curl -s -H "$H" "$G/me/businesses" | jq -c '{erro: .error.message}'; exit 0; }
           for w in $contas; do
-            curl -s "$G/$w/message_templates?fields=name,category,status,language,previous_category&limit=100&access_token=$T" \
-              | jq -r '.data[]? | "\(.name) | \(.category) | \(.status) | \(.language) | antes: \(.previous_category // "-")"'
+            curl -s -H "$H" "$G/$w/message_templates?fields=name,category,status,language,previous_category&limit=100" \
+              | jq -r '.error.message // empty, (.data[]? | "\(.name) | \(.category) | \(.status) | \(.language) | antes: \(.previous_category // "-")")'
           done
