@@ -1,0 +1,24 @@
+name: Ver modelos do WhatsApp
+# Mostra só nome, categoria (utilidade ou marketing), situação e idioma dos modelos de mensagem do WhatsApp do Nosso Time.
+on:
+  workflow_dispatch:
+  push:
+    branches: [modelos-meta]
+permissions:
+  contents: read
+jobs:
+  ver:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Modelos
+        env:
+          T: ${{ secrets.WHATSAPP_TOKEN }}
+        run: |
+          G=https://graph.facebook.com/v21.0
+          contas=$(curl -s "$G/debug_token?input_token=$T&access_token=$T" | jq -r '[.data.granular_scopes[]? | select(.scope=="whatsapp_business_management" or .scope=="whatsapp_business_messaging") | .target_ids[]?] | unique | .[]')
+          [ -n "$contas" ] || { echo "não achei a conta do WhatsApp pelo token"; exit 0; }
+          for w in $contas; do
+            curl -s "$G/$w/message_templates?fields=name,category,status,language,previous_category&limit=100&access_token=$T" \
+              | jq -r '.data[]? | "\(.name) | \(.category) | \(.status) | \(.language) | antes: \(.previous_category // "-")"'
+          done
