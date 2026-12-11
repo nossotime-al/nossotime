@@ -4,10 +4,10 @@ name: Travas dos Dados públicos
 # e a coleta roda em paralelo dentro do tempo. Não usa internet nem o banco de verdade.
 on:
   pull_request:
-    paths: [functions/**, src/telas/DadosTela.tsx, src/telas/banco/**, .github/workflows/coleta-dados.yml, .github/workflows/travas-dados.yml]
+    paths: [functions/**, src/telas/DadosTela.tsx, src/telas/RaioxSaude.tsx, src/telas/banco/**, .github/workflows/coleta-dados.yml, .github/workflows/travas-dados.yml]
   push:
     branches: [main]
-    paths: [functions/**, src/telas/DadosTela.tsx, src/telas/banco/**, .github/workflows/coleta-dados.yml, .github/workflows/travas-dados.yml]
+    paths: [functions/**, src/telas/DadosTela.tsx, src/telas/RaioxSaude.tsx, src/telas/banco/**, .github/workflows/coleta-dados.yml, .github/workflows/travas-dados.yml]
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,3 +20,4 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: node functions/testar-dados-publicos.js
+      - run: node functions/testar-raiox.js

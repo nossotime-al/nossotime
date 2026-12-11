@@ -1,0 +1,165 @@
+/* Travas do Raio-x da saúde (11/12, pedido do dono: "toda correção com trava"). Rodam antes de publicar, sem internet
+ * e sem o banco de verdade: os sites do Ministério e da ANS são de mentira, com respostas copiadas do jeito que eles mandam.
+ *  - leitura do TABNET: código só quando começa com número, anos e meses dos arquivos, formulário de painel e da ANS;
+ *  - filtro do lugar: cidade pelo código IBGE, estado pela UF nos formulários do Brasil inteiro;
+ *  - câncer: o que é "no prazo" (até 60 dias) e o que é atraso;
+ *  - planos de saúde: o número da tela é o trimestre mais novo;
+ *  - atenção primária: cidade direto, estado = soma das cidades, mês sem dado tenta o anterior;
+ *  - toda fonte nova está na coleta, no botão Atualizar e na fila do TABNET.
+ * Rodar: node functions/testar-raiox.js (sai com código 1 se alguma trava falhar). */
+const assert = require('assert')
+const fs = require('fs')
+const path = require('path')
+const Module = require('module')
+
+// pacotes do Firebase de mentira (coleta.js pede ao carregar; o teste não instala nada)
+const vazio = new Proxy(function () {}, { get: () => vazio, apply: () => vazio })
+const carregar = Module._load
+Module._load = function (pedido, ...resto) {
+  if (/^(firebase-admin|firebase-functions|@google-cloud\/functions-framework)/.test(pedido)) return vazio
+  return carregar.call(this, pedido, ...resto)
+}
+
+const tn = require('./tabnet')
+const rx = require('./raiox')
+const sih = require('./sih')
+
+let falhas = 0
+const fila = []
+const teste = (nome, fn) => fila.push([nome, fn])
+const ler = (p) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8')
+
+/** Sites de mentira: cada pedido procura a primeira regra que bate no endereço. */
+function sites(regras) {
+  global.fetch = async (url, op = {}) => {
+    const r = regras.find(([re]) => re.test(String(url)))
+    if (!r) throw new Error('sem resposta de mentira para ' + url)
+    const corpo = typeof r[1] === 'function' ? r[1](String(url), op.body) : r[1]
+    const st = corpo && corpo.status ? corpo.status : 200
+    const txt = corpo && corpo.status ? corpo.txt : corpo
+    return { ok: st < 400, status: st, url, text: async () => (typeof txt === 'string' ? txt : JSON.stringify(txt)), json: async () => (typeof txt === 'string' ? JSON.parse(txt) : txt),
+      arrayBuffer: async () => Buffer.from(typeof txt === 'string' ? txt : JSON.stringify(txt), 'latin1') }
+  }
+}
+
+teste('TABNET: código só quando a linha começa com número', () => {
+  const t = [['Estab', 'Internações'], ['2006510 HOSPITAL GERAL DO ESTADO', 10], ['..CENTRO DE SAUDE VILA', 3], ['28 a 364 dias', 4], ['Total', 17]]
+  const l = tn.linhas(t)
+  assert.strictEqual(l.length, 3, 'a linha Total não entra')
+  assert.deepStrictEqual([l[0].codigo, l[0].nome], ['2006510', 'Hospital Geral do Estado'])
+  assert.strictEqual(l[1].codigo, null, '"CENTRO DE SAUDE" não é código')
+  assert.strictEqual(l[1].nome, 'Centro de Saude Vila', 'os pontos da frente saem')
+  assert.strictEqual(tn.linhas(t, { codigo: false })[2].nome, '28 a 364 dias', 'faixa de idade não vira código')
+})
+
+teste('TABNET: anos e meses dos arquivos e dos nomes', () => {
+  assert.strictEqual(tn.anoArquivo('nval99.dbf'), 1999)
+  assert.strictEqual(tn.anoArquivo('obtAL22.dbf'), 2022)
+  assert.strictEqual(tn.mesArquivo('qaAL2410.dbf'), '2024-10')
+  assert.strictEqual(tn.mesArquivo('rsAL9912.dbf'), '1999-12', '99 é 1999, não 2099')
+  assert.strictEqual(tn.mesTexto('Set/2026'), '2026-09')
+  assert.strictEqual(tn.mesTexto('Dez/25'), '2025-12', 'ANS manda o ano com 2 números')
+  assert.strictEqual(tn.anoTexto('2025'), 2025)
+})
+
+teste('Formulário de painel: nome com espaço entre aspas e endereço no JavaScript', () => {
+  const html = '<script>function OnButton1(){ document.Form1.action = "webtabx.exe?PAINEL_ONCO/X.def" }</script><form name="Form1">' +
+    '<select name="Linha"><option value="Tempo|T|1">Tempo Tratamento</select>' +
+    '<select name="SMunicípio da residência" multiple><option value="TODAS">Todas<option value="270430">270430 Maceió</select>' +
+    '<select name="SMunicípio do tratamento" multiple><option value="TODAS">Todas<option value="270430">270430 Maceió</select></form>'
+  const f = tn.lerForm(html)
+  assert.strictEqual(f.acao, 'webtabx.exe?PAINEL_ONCO/X.def')
+  assert.ok(f.campos['SMunicípio da residência'] && f.campos['SMunicípio do tratamento'], 'os dois campos de município ficam separados')
+})
+
+teste('Filtro do lugar: cidade pelo código, estado pela UF nos formulários do Brasil', () => {
+  const op = (t) => ({ valor: t, texto: t })
+  const f = { def: 'sinannet/cnv/tubercbr.def', c: { SMunicípio: [op('TODAS'), op('270030 Arapiraca'), op('270430 Maceió')], SUF_de_notificação: [op('TODAS'), op('26 Pernambuco'), op('27 Alagoas')] } }
+  assert.strictEqual(Object.values(tn.filtroLugar(f, { tipo: 'municipio', codigo: '2704302', uf: 'AL' }))[0][0].texto, '270430 Maceió')
+  assert.strictEqual(Object.values(tn.filtroLugar(f, { tipo: 'estado', codigo: '27', uf: 'AL' }))[0][0].texto, '27 Alagoas', 'governo não pode ver o Brasil inteiro')
+  assert.deepStrictEqual(tn.filtroLugar({ ...f, def: 'sih/cnv/qial.def' }, { tipo: 'estado', codigo: '27', uf: 'AL' }), {}, 'formulário do estado já é do estado')
+  assert.throws(() => tn.filtroLugar(f, { tipo: 'municipio', codigo: '9999999', uf: 'AL' }), /não está na lista/)
+})
+
+teste('Pedido sem coluna usa a opção "Não ativa" do próprio formulário', () => {
+  const op = (v, t = v) => ({ valor: v, texto: t })
+  const f = { c: { Linha: [op('a')], Coluna: [op('--Não-Ativa--', 'Não ativa'), op('b')], Incremento: [op('Casos')], Arquivos: [op('x.dbf')] }, k: { linha: 'Linha', coluna: 'Coluna', inc: 'Incremento', arq: 'Arquivos' } }
+  const p = tn.pedido(f, { linha: op('a'), coluna: null, conteudos: [op('Casos')], arquivos: [op('x.dbf')] })
+  assert.ok(p.includes('Coluna=--N%E3o-Ativa--'), p)
+  assert.ok(p.includes('formato=prn'))
+})
+
+teste('Câncer: até 60 dias é no prazo; mais de 60 é atraso; sem informação à parte', () => {
+  const f = rx.faixaTempo
+  assert.deepStrictEqual(['0 a 30 dias', '31 a 60 dias', 'Mais de 60 dias', '61 a 90 dias', 'Sem informação de tratamento'].map(f), ['no_prazo', 'no_prazo', 'atrasado', 'atrasado', 'sem'])
+})
+
+teste('Planos de saúde: o número da tela é o trimestre mais novo', async () => {
+  const form = '<FORM ACTION="/anstabnet/cgi-bin/tabnet?dados/tabnet_02.def" METHOD=POST><SELECT NAME="Linha"><OPTION VALUE="Município">Município</SELECT>' +
+    '<SELECT NAME="Coluna"><OPTION VALUE="--Não-Ativa--">Não ativa<OPTION VALUE="Competência">Competência</SELECT>' +
+    '<SELECT NAME="Incremento"><OPTION VALUE="Assistência_Médica">Assistência Médica</SELECT>' +
+    '<SELECT NAME="Arquivos" MULTIPLE><OPTION VALUE="tb_br_2609.dbf">Set/2026<OPTION VALUE="tb_br_2606.dbf">Jun/2026<OPTION VALUE="tb_br_2512.dbf">Dez/2025</SELECT>' +
+    '<SELECT NAME="SUF" MULTIPLE><OPTION VALUE="TODAS_AS_CATEGORIAS__">Todas<OPTION VALUE="27">Alagoas</SELECT></FORM>'
+  const tabela = '<pre>"Município";"Set/26";"Jun/26";"Dez/25";"Total"\n"270430 Maceió";284646;289144;285166;858956\n"270030 Arapiraca";1000;900;800;2700\n"Total";285646;290044;285966;861656\n</pre>'
+  let corpo = ''
+  sites([[/tabnet_02\.def$/, (u, b) => { if (b) { corpo = b; return tabela } return form }]])
+  const c = await rx.coletarPlanos({ tipo: 'municipio', codigo: '2704302', uf: 'AL', nome: 'Maceió' })
+  assert.strictEqual(c.valor, 284646, 'pegou um trimestre velho')
+  assert.deepStrictEqual(c.serie.map((x) => x.competencia), ['Dez/25', 'Jun/26', 'Set/26'])
+  assert.ok(/SUF=27/.test(corpo), 'filtra o estado: ' + corpo)
+  const e = await rx.coletarPlanos({ tipo: 'estado', codigo: '27', uf: 'AL', nome: 'Alagoas' })
+  assert.strictEqual(e.valor, 285646, 'estado = linha Total')
+})
+
+teste('Atenção primária: cidade direto, estado soma as cidades, mês sem dado tenta o anterior', async () => {
+  const cidade = (cod, pop, cap, esf) => ({ coMunicipioIbge: cod, qtPopulacao: pop, qtCapacidadeEquipe: cap, qtCobertura: Math.round((cap / pop) * 10000) / 100, qtEsf: esf, qtEap20: 1, qtEap30: 0, qtEcr: 1, qtEapp20: 0, qtEapp30: 0 })
+  sites([
+    [/competencias-cnes$/, ['202609', '202610', '202608']],
+    [/cobertura\/aps.*nuCompInicio=202610/, []],
+    [/cobertura\/aps.*coMunicipio=270430.*202609/, [cidade('270430', 1000, 600, 10)]],
+    [/cobertura\/aps.*nuCompInicio=202609/, [cidade('270430', 1000, 600, 10), cidade('270030', 1000, 1000, 5)]],
+    [/cobertura\/acs/, [{ qtPopulacao: '1,000', qtAcsAtivoAb: '50', qtCoberturaAcsAb: '300' }]],
+  ])
+  const c = await rx.coletarAps({ tipo: 'municipio', codigo: '2704302', uf: 'AL' })
+  assert.strictEqual(c.valor, 60)
+  assert.strictEqual(c.competencia, '2026-09', 'outubro veio vazio: usa setembro')
+  assert.strictEqual(c.acs.cobertura, 30, 'número com vírgula de milhar lido certo')
+  const e = await rx.coletarAps({ tipo: 'estado', codigo: '27', uf: 'AL' })
+  assert.strictEqual(e.valor, 80, 'estado = (600 + 1000) / 2000')
+  assert.strictEqual(e.equipes.esf, 15)
+})
+
+teste('Toda fonte nova está na coleta, no botão Atualizar, na IA e na fila do TABNET', () => {
+  const coleta = require('./coleta')
+  const ia = require('./ia')
+  const ids = new Set(coleta.FONTES.map((f) => f.id))
+  const noBotao = new Set(Object.values(coleta.QUADROS).flat())
+  for (const f of rx.FONTES_RAIOX) {
+    assert.ok(ids.has(f.id), `${f.id} fora da coleta`)
+    assert.ok(noBotao.has(f.id), `${f.id} fora do botão Atualizar`)
+    assert.ok(coleta.LIMITE_MIN[f.id], `${f.id} sem limite de tempo`)
+  }
+  for (const id of ['rx_hospitais', 'rx_estrutura', 'rx_producao', 'rx_evitaveis', 'rx_vida', 'rx_doencas', 'rx_cancer']) assert.strictEqual(coleta.FILAS[id], 'tabnet', `${id} tem de ir na fila do TABNET (um pedido por vez)`)
+  // cartões da tela: todo cartão do raio-x abre a análise da IA com a fonte certa
+  const tela = ler('src/telas/RaioxSaude.tsx')
+  const cartoes = [...tela.slice(tela.indexOf('export const ASSUNTOS_SAUDE'), tela.indexOf('export const RAIOX_IDS')).matchAll(/\['(rx_[a-z]+)', '/g)].map((m) => m[1])
+  assert.ok(cartoes.length >= 15, 'cartões do raio-x sumiram da tela')
+  for (const k of cartoes) assert.ok((ia.QUADROS['datasus_' + k] || []).every((f) => ids.has(f)) && ia.QUADROS['datasus_' + k], `cartão ${k} sem análise na IA`)
+  // páginas: saúde é a 4 e a 5 (dono 11/12)
+  const dados = ler('src/telas/DadosTela.tsx')
+  const ordem = [...dados.slice(dados.indexOf('const FONTES = ['), dados.indexOf('] as const')).matchAll(/id: '([a-z0-9_]+)'/g)].map((m) => m[1])
+  assert.deepStrictEqual(ordem.slice(0, 2), ['datasus', 'datasus2'], 'saúde tem de abrir as páginas de dados (4 e 5)')
+})
+
+teste('Só dado agregado: nenhuma fonte do raio-x pede dado de paciente', () => {
+  const src = fs.readFileSync(path.join(__dirname, 'raiox.js'), 'utf8') + fs.readFileSync(path.join(__dirname, 'tabnet.js'), 'utf8')
+  assert.ok(!/\b(cpf|cns|cart[aã]o sus|nome do paciente|prontu[aá]rio)\b/i.test(src.replace(/\/\*[\s\S]*?\*\//g, '')), 'apareceu campo de paciente')
+})
+
+;(async () => {
+  for (const [nome, fn] of fila) {
+    try { await fn(); console.log('ok  ', nome) } catch (x) { falhas++; console.log('FALHOU', nome, '\n      ', x.message) }
+  }
+  console.log(falhas ? `\n${falhas} trava(s) do raio-x falharam.` : `\nTodas as ${fila.length} travas do raio-x passaram.`)
+  process.exit(falhas ? 1 : 0)
+})()

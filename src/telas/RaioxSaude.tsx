@@ -43,7 +43,8 @@ export type RxVida = {
 export type RxDoencas = { doencas: { id: string; nome: string; serie: Ano[]; ultimo: Ano }[]; faltou?: string[]; aviso?: string; coletado_em?: number; fonte?: string }
 export type RxCancer = { valor: number | null; periodo?: Periodo; casos: number; no_prazo: number; atrasado: number; sem_informacao: number; faixas: { nome: string; casos: number }[]; aviso?: string; coletado_em?: number; fonte?: string }
 export type RxPlanos = { valor: number; competencia?: string; serie: { competencia: string; beneficiarios: number }[]; aviso?: string; coletado_em?: number; fonte?: string }
-export type Raiox = { hosp?: RxHospitais | null; est?: RxEstrutura | null; prod?: RxProducao | null; evit?: RxEvitaveis | null; vida?: RxVida | null; doen?: RxDoencas | null; cancer?: RxCancer | null; planos?: RxPlanos | null }
+export type RxAps = { valor: number | null; competencia?: string; populacao: number; pessoas_cobertas: number; equipes: { esf: number; eap: number; ecr: number; prisional: number }; acs?: { ativos: number; pessoas_cobertas: number; cobertura: number | null } | null; aviso?: string; coletado_em?: number; fonte?: string }
+export type Raiox = { hosp?: RxHospitais | null; est?: RxEstrutura | null; prod?: RxProducao | null; evit?: RxEvitaveis | null; vida?: RxVida | null; doen?: RxDoencas | null; cancer?: RxCancer | null; planos?: RxPlanos | null; aps?: RxAps | null }
 /** Leitos por hospital (fonte "leitos", que já existe) e rede própria (fonte "cnes"), para a ocupação e o selo "rede própria". */
 export type Apoio = { leitosHosp?: { cnes: string; sus: number; existentes: number }[]; rede?: Record<string, unknown>; redeNome?: string }
 
@@ -57,7 +58,7 @@ export function useRaiox(base: string): Raiox {
   return {
     hosp: useNo<RxHospitais>(`${base}/rx_hospitais`), est: useNo<RxEstrutura>(`${base}/rx_estrutura`), prod: useNo<RxProducao>(`${base}/rx_producao`),
     evit: useNo<RxEvitaveis>(`${base}/rx_evitaveis`), vida: useNo<RxVida>(`${base}/rx_vida`), doen: useNo<RxDoencas>(`${base}/rx_doencas`),
-    cancer: useNo<RxCancer>(`${base}/rx_cancer`), planos: useNo<RxPlanos>(`${base}/rx_planos`),
+    cancer: useNo<RxCancer>(`${base}/rx_cancer`), planos: useNo<RxPlanos>(`${base}/rx_planos`), aps: useNo<RxAps>(`${base}/rx_aps`),
   }
 }
 
@@ -73,7 +74,7 @@ const ult = <T,>(l?: T[]) => (l && l.length ? l[l.length - 1] : undefined)
 /** Assuntos e cartões (dono 11/12: "organize assunto por assunto"). Página 4 = datasus, página 5 = datasus2. */
 export const ASSUNTOS_SAUDE: { pagina: 'datasus' | 'datasus2'; assunto: string; cartoes: [string, string, string][] }[] = [
   { pagina: 'datasus', assunto: 'Hospitais e UPAs', cartoes: [['rx_hosp', 'Hospital por hospital', 'SIH'], ['rx_cir', 'Cirurgias marcadas e de urgência', 'SIH'], ['sih', 'Internações', 'SIH'], ['rx_evit', 'Internações que dava para evitar', 'SIH'], ['leitos', 'Leitos', 'CNES'], ['rx_leitos', 'Leitos por tipo e UTI', 'CNES']] },
-  { pagina: 'datasus', assunto: 'Estrutura da rede', cartoes: [['cnes', 'Unidades de saúde', 'CNES'], ['rx_unid', 'CAPS, SAMU, UPAs e outras unidades', 'CNES'], ['rx_apar', 'Aparelhos', 'CNES'], ['rx_prof', 'Profissionais', 'CNES'], ['rx_planos', 'Quem depende só do SUS', 'ANS']] },
+  { pagina: 'datasus', assunto: 'Estrutura da rede', cartoes: [['rx_aps', 'Atenção primária: quem tem equipe', 'APS'], ['cnes', 'Unidades de saúde', 'CNES'], ['rx_unid', 'CAPS, SAMU, UPAs e outras unidades', 'CNES'], ['rx_apar', 'Aparelhos', 'CNES'], ['rx_prof', 'Profissionais', 'CNES'], ['rx_planos', 'Quem depende só do SUS', 'ANS']] },
   { pagina: 'datasus', assunto: 'Atendimento e produção', cartoes: [['sia', 'Atendimentos ambulatoriais', 'SIA'], ['rx_prodprof', 'Produção por profissional', 'SIA'], ['rx_alto', 'Exames e tratamentos de alto custo', 'SIA'], ['rx_remed', 'Remédios de alto custo', 'SIA']] },
   { pagina: 'datasus2', assunto: 'Mulheres e crianças', cartoes: [['rx_prenatal', 'Pré-natal', 'SINASC'], ['rx_bebes', 'Mortes de bebês e de mães', 'SIM'], ['sinasc', 'Nascimentos', 'SINASC'], ['siscan', 'Rastreamento de câncer', 'SISCAN'], ['sisvan', 'Situação nutricional', 'SISVAN'], ['pni', 'Vacinação', 'PNI']] },
   { pagina: 'datasus2', assunto: 'Doenças e mortes', cartoes: [['sinan', 'Dengue e arboviroses', 'SINAN'], ['rx_doen', 'Outras doenças', 'SINAN'], ['rx_cancer', 'Câncer: espera pelo tratamento', 'PAINEL'], ['sim', 'Mortalidade', 'SIM']] },
@@ -83,8 +84,9 @@ export const RAIOX_IDS = new Set(ASSUNTOS_SAUDE.flatMap((a) => a.cartoes.map(([k
 /** Situação curta do cartão. */
 export function statusRaiox(k: string, d: Raiox): string {
   const ag = 'aguardando coleta'
-  const { hosp, est, prod, evit, vida, doen, cancer, planos } = d
+  const { hosp, est, prod, evit, vida, doen, cancer, planos, aps } = d
   switch (k) {
+    case 'rx_aps': return !aps ? ag : aps.valor == null ? `${n(aps.equipes.esf)} equipes de saúde da família` : `${um(aps.valor)}% da população coberta`
     case 'rx_cancer': return !cancer ? ag : cancer.valor == null ? `${n(cancer.casos)} casos` : `${um(cancer.valor)}% começaram em até 60 dias`
     case 'rx_planos': return !planos ? ag : `${n(planos.valor)} com plano de saúde`
     case 'rx_hosp': return hosp === undefined || !hosp?.internacoes ? ag : `${n(hosp.internacoes.total_unidades)} hospitais e UPAs`
@@ -420,6 +422,27 @@ function Doencas2({ d, estado }: { d: RxDoencas | null; estado?: boolean }) {
   )
 }
 
+function Aps({ a, estado }: { a: RxAps | null; estado?: boolean }) {
+  if (!a) return <section className="bloco dp-card dp-pagina"><Cab sec="SAÚDE · ATENÇÃO PRIMÁRIA" tit="Atenção primária" sub="equipes de saúde da família e agentes comunitários" /><Espera o="A cobertura da atenção primária" /></section>
+  const fora = Math.max(0, a.populacao - a.pessoas_cobertas)
+  return (
+    <section className="bloco dp-card dp-pagina">
+      <Cab sec={`SAÚDE · ATENÇÃO PRIMÁRIA${a.competencia ? ` · ${mesAno(a.competencia)}` : ''}`} tit={estado ? 'Atenção primária no estado' : 'Atenção primária na cidade'} sub="quantas pessoas as equipes conseguem acompanhar" />
+      <div className="dp-kpis">
+        {a.valor != null && <div className={a.valor < 70 ? 'ruim' : undefined}><b>{um(a.valor)}%</b><small>da população coberta</small></div>}
+        <div><b>{n(fora)}</b><small>pessoas fora da cobertura</small></div>
+        {a.acs?.cobertura != null && <div><b>{um(a.acs.cobertura)}%</b><small>cobertas por agentes comunitários ({n(a.acs.ativos)} agentes)</small></div>}
+      </div>
+      <p className="dp-sec">EQUIPES</p>
+      <Barra nome="Saúde da família" valor={a.equipes.esf} max={Math.max(1, a.equipes.esf)} texto={n(a.equipes.esf)} />
+      <Barra nome="Atenção primária" valor={a.equipes.eap} max={Math.max(1, a.equipes.esf)} texto={n(a.equipes.eap)} />
+      <Barra nome="Consultório na rua" valor={a.equipes.ecr} max={Math.max(1, a.equipes.esf)} texto={n(a.equipes.ecr)} />
+      {a.equipes.prisional > 0 && <Barra nome="Saúde no presídio" valor={a.equipes.prisional} max={Math.max(1, a.equipes.esf)} texto={n(a.equipes.prisional)} />}
+      <Rodape d={a} />
+    </section>
+  )
+}
+
 function Cancer({ c, estado }: { c: RxCancer | null; estado?: boolean }) {
   if (!c) return <section className="bloco dp-card dp-pagina"><Cab sec="SAÚDE · PAINEL DE ONCOLOGIA" tit="Câncer: espera pelo tratamento" sub="do diagnóstico ao começo do tratamento" /><Espera o="A espera pelo tratamento do câncer" /></section>
   const max = Math.max(1, ...c.faixas.map((x) => x.casos))
@@ -460,8 +483,9 @@ function Planos({ p, pop, estado }: { p: RxPlanos | null; pop?: number | null; e
 
 /** Um cartão do raio-x em tela cheia. */
 export function RaioxSaude({ k, d, apoio, pop, estado }: { k: string; d: Raiox; apoio: Apoio; pop?: number | null; estado?: boolean }) {
-  const { hosp, est, prod, evit, vida, doen, cancer, planos } = d
+  const { hosp, est, prod, evit, vida, doen, cancer, planos, aps } = d
   switch (k) {
+    case 'rx_aps': return aps === undefined ? null : <Aps a={aps} estado={estado} />
     case 'rx_cancer': return cancer === undefined ? null : <Cancer c={cancer} estado={estado} />
     case 'rx_planos': return planos === undefined ? null : <Planos p={planos} pop={pop} estado={estado} />
     case 'rx_hosp': return hosp === undefined ? null : <Hospitais h={hosp} apoio={apoio} estado={estado} />

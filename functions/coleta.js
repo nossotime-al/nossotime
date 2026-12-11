@@ -697,6 +697,9 @@ const FONTES = [
       return require('./cadunico').coletarCadunico(lugar, { antigo, cidades })
     },
   },
+  // Raio-x da saúde (dono 11/12): hospitais, estrutura, produção, evitáveis, mulheres e crianças, doenças, câncer,
+  // atenção primária e planos de saúde (functions/raiox.js). Só dado agregado e público, do lugar do cliente.
+  ...require('./raiox').FONTES_RAIOX,
 ]
 
 /* ------------------------------------------------------------------ rodada */
@@ -705,9 +708,12 @@ const FONTES = [
  *  - as fontes rodam ao mesmo tempo; só as do mesmo site ficam na mesma fila (TABNET do DATASUS: uma de cada vez);
  *  - cada fonte tem um limite de tempo; passou, fica o último dado bom e o erro diz que demorou;
  *  - o registro mostra cada fonte terminando, com o tempo dela. */
-const FILAS = { sinasc: 'tabnet', sih: 'tabnet', sia: 'tabnet', sim: 'tabnet', siscan: 'tabnet' }
+const FILAS = { sinasc: 'tabnet', sih: 'tabnet', sia: 'tabnet', sim: 'tabnet', siscan: 'tabnet',
+  rx_hospitais: 'tabnet', rx_estrutura: 'tabnet', rx_producao: 'tabnet', rx_evitaveis: 'tabnet', rx_vida: 'tabnet', rx_doencas: 'tabnet', rx_cancer: 'tabnet' }
 const DEPOIS = { pni: 'sinasc' } // a vacinação usa os nascidos vivos como população-alvo
-const LIMITE_MIN = { pni: 40, sisvan: 40, educacao_inep: 20, repasses_estado: 15, cadunico: 15, emendas: 15 }
+// raio-x: na sonda de 11/12 cada fonte levou de 2 a 90 segundos; o limite dá folga sem passar da trava da coleta diária
+const LIMITE_MIN = { pni: 40, sisvan: 40, educacao_inep: 20, repasses_estado: 15, cadunico: 15, emendas: 15,
+  rx_hospitais: 3, rx_estrutura: 3, rx_producao: 3, rx_evitaveis: 2, rx_vida: 3, rx_doencas: 4, rx_cancer: 2, rx_aps: 3, rx_planos: 3 }
 const LIMITE_PADRAO = 10
 const seg = (t) => `${Math.round((Date.now() - t) / 1000)}s`
 const hora = () => new Date().toISOString().slice(11, 19)
@@ -800,8 +806,10 @@ async function coletarFonteAgora(inst, fonteId, opcoes) {
 const ORIGENS = ['https://nossotime.site', 'https://www.nossotime.site']
 // no botão, cada fonte pode usar até metade do limite da coleta diária (a função tem 30 minutos no total)
 const FATOR_BOTAO = 0.5
+// Saúde em duas páginas (dono 11/12): 4 = rede e atendimento, 5 = mulheres, crianças e doenças. Mesma lista em functions/ia.js.
 const QUADROS = { ibge: ['alfabetizacao', 'ibge_perfil'], emendas: ['emendas'], siconfi: ['siconfi'], repasses: ['repasses_estado'],
-  educacao: ['educacao_inep'], datasus: ['sinan', 'sih', 'sia', 'sim', 'sinasc', 'siscan', 'sisvan', 'cnes', 'leitos', 'pni'], assistencia: ['cadunico'] }
+  educacao: ['educacao_inep'], datasus: ['sih', 'sia', 'cnes', 'leitos', 'rx_hospitais', 'rx_estrutura', 'rx_producao', 'rx_evitaveis', 'rx_aps', 'rx_planos'],
+  datasus2: ['sinan', 'pni', 'sim', 'sinasc', 'siscan', 'sisvan', 'rx_vida', 'rx_doencas', 'rx_cancer'], assistencia: ['cadunico'] }
 functions.http('atualizarDados', async (req, res) => {
   const o = req.get('Origin') || ''
   if (ORIGENS.includes(o) || /^http:\/\/localhost:\d+$/.test(o)) res.set('Access-Control-Allow-Origin', o)

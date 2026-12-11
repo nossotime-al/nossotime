@@ -62,7 +62,11 @@ function quadrosDaTela() {
   const tela = ler('src/telas/DadosTela.tsx')
   const bloco = (nome) => { const i = tela.indexOf(`const ${nome} = [`); assert.ok(i >= 0, `não achei ${nome} em DadosTela.tsx`); return tela.slice(i, tela.indexOf('] as const', i)) }
   const fontes = [...bloco('FONTES').matchAll(/\{ id: '([a-z_]+)'[^}]*\}/g)].filter((m) => !/breve: true/.test(m[0])).map((m) => m[1])
-  const saude = [...bloco('CARTOES_SAUDE').matchAll(/\['([a-z_]+)', '/g)].map((m) => m[1])
+  // cartões da Saúde por assunto (11/12): src/telas/RaioxSaude.tsx, ASSUNTOS_SAUDE
+  const rx = ler('src/telas/RaioxSaude.tsx')
+  const ia0 = rx.indexOf('export const ASSUNTOS_SAUDE')
+  assert.ok(ia0 >= 0, 'não achei ASSUNTOS_SAUDE em RaioxSaude.tsx')
+  const saude = [...rx.slice(ia0, rx.indexOf('\n]\n', ia0)).matchAll(/\['([a-z_]+)', '/g)].map((m) => m[1])
   const cart = ler('src/telas/banco/cartoes.tsx')
   const i = cart.indexOf('function ResumoNumero')
   const numero = [...cart.slice(i, cart.indexOf('\n', cart.indexOf('const ops', i))).matchAll(/\['([a-z_]+)', '/g)].map((m) => m[1])
@@ -89,11 +93,12 @@ teste('IA e coleta usam os mesmos quadros e toda fonte existe na coleta', () => 
 teste('IA analisa mesmo sem dado: fonte vazia vira "sem_dado", nunca erro', async () => {
   dados.instituicoes_extensoes = { t1: { indicadores: { cnes: { unidades: [{ nome: 'UBS A' }], coletado_em: 1 }, pni: { erro: 'site fora', tentativa_em: Date.now() } } } }
   const base = ref('instituicoes_extensoes/t1')
-  const d = await ia.dadosDoQuadro(base, ia.QUADROS.datasus)
+  const saude = [...ia.QUADROS.datasus, ...(ia.QUADROS.datasus2 || [])] // saúde em duas páginas (11/12)
+  const d = await ia.dadosDoQuadro(base, saude)
   assert.ok(d.cnes && !d.cnes.sem_dado, 'CNES com dado deveria ir inteiro')
   assert.strictEqual(d.pni.sem_dado, true); assert.match(d.pni.motivo, /falhou/)
   assert.strictEqual(d.sisvan.sem_dado, true); assert.match(d.sisvan.motivo, /ainda não coletado/)
-  assert.strictEqual(Object.keys(d).length, ia.QUADROS.datasus.length)
+  assert.strictEqual(Object.keys(d).length, saude.length)
   const ia_src = fs.readFileSync(path.join(__dirname, 'ia.js'), 'utf8')
   assert.ok(!/status\(409\)[^\n]*(sem dado|nenhum dado|sem dados)/i.test(ia_src), 'voltou a recusar análise por falta de dado (409)')
 })

@@ -167,10 +167,12 @@ async function auditoria(inst, org, itemId, uid) {
  * do mesmo quadro vai junto no pedido, e a IA compara e não repete. "Reunião com o time de técnicos": só depois de o chefe
  * abrir a análise (analises_vistas/{uid}). Guardado em instituicoes_extensoes/{inst}/analises_ia/{escopo}/{quadro}/{id}.
  */
+// Saúde em duas páginas (dono 11/12): 4 = rede e atendimento, 5 = mulheres, crianças e doenças. Mesma lista em functions/ia.js.
 const QUADROS = { ibge: ['alfabetizacao', 'ibge_perfil'], emendas: ['emendas'], siconfi: ['siconfi'], repasses: ['repasses_estado'],
-  educacao: ['educacao_inep'], datasus: ['sinan', 'sih', 'sia', 'sim', 'sinasc', 'siscan', 'sisvan', 'cnes', 'leitos', 'pni'], assistencia: ['cadunico'] }
+  educacao: ['educacao_inep'], datasus: ['sih', 'sia', 'cnes', 'leitos', 'rx_hospitais', 'rx_estrutura', 'rx_producao', 'rx_evitaveis', 'rx_aps', 'rx_planos'],
+  datasus2: ['sinan', 'pni', 'sim', 'sinasc', 'siscan', 'sisvan', 'rx_vida', 'rx_doencas', 'rx_cancer'], assistencia: ['cadunico'] }
 const NOMES_QUADRO = { ibge: 'Dados do IBGE (perfil e alfabetização)', emendas: 'Emendas parlamentares', siconfi: 'Contas oficiais (Siconfi)',
-  repasses: 'Repasses e convênios do Estado', educacao: 'Educação (INEP: IDEB, matrículas, rendimento)', datasus: 'Saúde (DATASUS)', assistencia: 'Assistência Social (CadÚnico e Bolsa Família)' }
+  repasses: 'Repasses e convênios do Estado', educacao: 'Educação (INEP: IDEB, matrículas, rendimento)', datasus: 'Saúde: rede e atendimento', datasus2: 'Saúde: mulheres, crianças e doenças', assistencia: 'Assistência Social (CadÚnico e Bolsa Família)' }
 // Saúde por informação (pedido do dono 08/12): cada informação do DATASUS tem a própria análise e reunião (quadro datasus_<item>).
 const ITENS_SAUDE = { sinan: 'Doenças de notificação (SINAN)', pni: 'Vacinação (PNI)', sih: 'Internações (SIH)', sia: 'Atendimentos ambulatoriais (SIA)',
   sim: 'Mortalidade (SIM)', sinasc: 'Nascimentos (SINASC)', siscan: 'Rastreamento de câncer (SISCAN)', sisvan: 'Situação nutricional (SISVAN)',
@@ -178,6 +180,16 @@ const ITENS_SAUDE = { sinan: 'Doenças de notificação (SINAN)', pni: 'Vacinaç
 for (const k of Object.keys(ITENS_SAUDE)) {
   QUADROS['datasus_' + k] = [k]
   NOMES_QUADRO['datasus_' + k] = 'Saúde: ' + ITENS_SAUDE[k]
+}
+// Raio-x da saúde (dono 11/12): cartão da tela → fonte coletada (functions/raiox.js). Mesmos cartões de src/telas/RaioxSaude.tsx.
+const CARTOES_RAIOX = { rx_hosp: ['rx_hospitais', 'Hospital por hospital'], rx_cir: ['rx_hospitais', 'Cirurgias marcadas e de urgência'], rx_evit: ['rx_evitaveis', 'Internações que dava para evitar'],
+  rx_leitos: ['rx_estrutura', 'Leitos por tipo e UTI'], rx_unid: ['rx_estrutura', 'CAPS, SAMU, UPAs e outras unidades'], rx_apar: ['rx_estrutura', 'Aparelhos'], rx_prof: ['rx_estrutura', 'Profissionais'],
+  rx_aps: ['rx_aps', 'Atenção primária'], rx_planos: ['rx_planos', 'Quem depende só do SUS'], rx_prodprof: ['rx_producao', 'Produção por profissional'], rx_alto: ['rx_producao', 'Exames e tratamentos de alto custo'],
+  rx_remed: ['rx_producao', 'Remédios de alto custo'], rx_prenatal: ['rx_vida', 'Pré-natal'], rx_bebes: ['rx_vida', 'Mortes de bebês e de mães'], rx_doen: ['rx_doencas', 'Outras doenças'],
+  rx_cancer: ['rx_cancer', 'Câncer: espera pelo tratamento'] }
+for (const [k, [fonte, nome]] of Object.entries(CARTOES_RAIOX)) {
+  QUADROS['datasus_' + k] = [fonte]
+  NOMES_QUADRO['datasus_' + k] = 'Saúde: ' + nome
 }
 const semAcento = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 function areaDoOrgao(nome) {
@@ -187,8 +199,8 @@ function areaDoOrgao(nome) {
   if (/assist|social/.test(n)) return 'assistencia-social'
   return null
 }
-const AREA_QUADRO = { educacao: 'educacao', datasus: 'saude', assistencia: 'assistencia-social' }
-for (const k of Object.keys(ITENS_SAUDE)) AREA_QUADRO['datasus_' + k] = 'saude'
+const AREA_QUADRO = { educacao: 'educacao', datasus: 'saude', datasus2: 'saude', assistencia: 'assistencia-social' }
+for (const k of [...Object.keys(ITENS_SAUDE), ...Object.keys(CARTOES_RAIOX)]) AREA_QUADRO['datasus_' + k] = 'saude'
 /** Corta listas grandes para caber no pedido (a IA recebe o essencial, não a planilha inteira). */
 function enxuto(v, prof = 0) {
   if (Array.isArray(v)) return v.slice(0, prof ? 15 : 40).map((x) => enxuto(x, prof + 1))
