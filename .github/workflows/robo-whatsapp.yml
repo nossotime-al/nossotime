@@ -1,0 +1,38 @@
+name: Robô de telas avisa no WhatsApp
+# Dono 11/12: o que o robô de telas (Time ADM) achar vai sozinho para o WhatsApp e o celular do dono.
+# Lê o resultado da última rodada do robô; cada problema só avisa uma vez a cada 24 horas.
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: robo-whatsapp
+jobs:
+  avisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pegar o resultado da última rodada do robô
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          run=$(gh api "repos/nossotime-al/timeadm/actions/workflows/robo-telas.yml/runs?status=completed&branch=main&per_page=1" --jq '.workflow_runs[0].id')
+          art=$(gh api "repos/nossotime-al/timeadm/actions/runs/$run/artifacts" --jq '.artifacts[] | select(.name=="robo-telas") | .id' | head -1)
+          if [ -z "$art" ]; then echo "sem resultado na rodada $run"; exit 0; fi
+          gh api "repos/nossotime-al/timeadm/actions/artifacts/$art/zip" > r.zip
+          unzip -o -q r.zip -d functions && echo "rodada $run"
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --omit=dev --no-audit --no-fund
+        working-directory: functions
+      - run: node robo-whatsapp-rodar.js
+        working-directory: functions
+        env:
+          FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
+          WHATSAPP_TOKEN: ${{ secrets.WHATSAPP_TOKEN }}
+          WHATSAPP_NUMERO_ID: ${{ secrets.WHATSAPP_NUMERO_ID }}

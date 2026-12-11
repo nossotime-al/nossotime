@@ -684,6 +684,10 @@
     "erros_resumo": {
       ".read": "((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) || (auth != null && root.child('timeadm_admins').child(auth.uid).child('ativo').val() === true))",
       ".write": false
+    },
+    "robo_avisados": {
+      ".read": "((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) || (auth != null && root.child('timeadm_admins').child(auth.uid).child('ativo').val() === true))",
+      ".write": false
     }
   }
 }
