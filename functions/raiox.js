@@ -8,7 +8,7 @@
  * Cada fonte junta vários pedidos. Se um pedido falhar, os outros continuam e o motivo vai em "faltou";
  * só dá erro (e fica o último dado bom) quando nada vem.
  */
-const { tabular, linhas, totalDe, limpa, sem, UFS } = require('./tabnet')
+const { tabular, linhas, totalDe, limpa, sem, UFS, mesTexto } = require('./tabnet')
 
 const uf = (lugar) => { const u = String(lugar.uf || '').toLowerCase(); if (!u) throw new Error('Sem estado para o TABNET'); return u }
 const local = (lugar) => (lugar.tipo === 'estado' ? 'estado' : 'cidade')
@@ -345,11 +345,43 @@ async function coletarPlanos(lugar) {
     vals = totalDe(tabela)
     if (!vals) throw new Error('A ANS não devolveu o total do estado')
   }
-  const serie = cols.map((c) => ({ competencia: c.h, beneficiarios: vals[c.j] || 0 })).filter((x) => x.beneficiarios > 0)
+  const serie = cols.map((c) => ({ competencia: c.h, mes: mesTexto(c.h) || c.h, beneficiarios: vals[c.j] || 0 })).filter((x) => x.beneficiarios > 0).sort((a, b) => a.mes.localeCompare(b.mes))
   if (!serie.length) throw new Error('A ANS não trouxe beneficiários')
   const ult = serie[serie.length - 1]
   return { valor: ult.beneficiarios, unidade: 'pessoas com plano de saúde médico', fonte: 'ANS · TabNet', local: local(lugar), periodo, competencia: ult.competencia, serie,
     aviso: 'Quem não tem plano depende só do SUS. A conta usa a população do IBGE na tela.' }
+}
+
+/* 10. Atenção primária (item 6): cobertura das equipes de saúde da família e dos agentes comunitários.
+ * API pública do relatório da APS do Ministério (relatorioaps.saude.gov.br). Cidade direto; estado = soma das cidades. */
+const APS = 'https://relatorioaps-prd.saude.gov.br'
+async function apsGet(caminho) {
+  const r = await fetch(APS + caminho, { signal: AbortSignal.timeout(60000), headers: { 'User-Agent': 'Mozilla/5.0 (robo de dados publicos)', Accept: 'application/json' } })
+  if (!r.ok) throw new Error(`APS respondeu ${r.status}`)
+  return r.json()
+}
+const numAps = (v) => (typeof v === 'number' ? v : Number(String(v ?? '').replace(/,/g, '')) || 0)
+async function coletarAps(lugar) {
+  const comps = (await apsGet('/data/competencias-cnes')).filter((c) => /^\d{6}$/.test(c)).sort().reverse()
+  const coUf = String(lugar.codigo).slice(0, 2)
+  const onde = lugar.tipo === 'municipio' ? `unidadeGeografica=MUNICIPIO&coUf=${coUf}&coMunicipio=${String(lugar.codigo).slice(0, 6)}` : `unidadeGeografica=MUNICIPIO&coUf=${coUf}`
+  let linhasAps = null, comp = null
+  for (const c of comps.slice(0, 4)) {
+    try { const l = await apsGet(`/cobertura/aps?${onde}&nuCompInicio=${c}&nuCompFim=${c}`); if (Array.isArray(l) && l.length) { linhasAps = l; comp = c; break } } catch { /* mês ainda sem dado: tenta o anterior */ }
+  }
+  if (!linhasAps) throw new Error('A APS não trouxe a cobertura dos últimos meses')
+  const soma = (k) => linhasAps.reduce((s, x) => s + numAps(x[k]), 0)
+  const pop = soma('qtPopulacao'), cap = soma('qtCapacidadeEquipe')
+  const equipes = { esf: soma('qtEsf'), eap: soma('qtEap20') + soma('qtEap30'), ecr: soma('qtEcr'), prisional: soma('qtEapp20') + soma('qtEapp30') }
+  let acs = null
+  try {
+    const l = await apsGet(`/cobertura/acs?${onde}&nuCompInicio=${comp}&nuCompFim=${comp}`)
+    if (Array.isArray(l) && l.length) { const s2 = (k) => l.reduce((s, x) => s + numAps(x[k]), 0); const p = s2('qtPopulacao'); acs = { ativos: s2('qtAcsAtivoAb'), pessoas_cobertas: s2('qtCoberturaAcsAb'), cobertura: p ? r2(Math.min(100, (s2('qtCoberturaAcsAb') / p) * 100)) : null } }
+  } catch { /* sem agentes: segue com a cobertura das equipes */ }
+  const cobertura = linhasAps.length === 1 ? numAps(linhasAps[0].qtCobertura) : pop ? r2(Math.min(100, (cap / pop) * 100)) : null
+  return { valor: cobertura, unidade: '% da população coberta pela atenção primária', fonte: 'Ministério da Saúde · Relatório da APS', local: local(lugar),
+    competencia: `${comp.slice(0, 4)}-${comp.slice(4)}`, populacao: pop, pessoas_cobertas: Math.min(cap, pop), equipes, acs,
+    aviso: 'Cobertura estimada pelo Ministério: quantas pessoas as equipes de saúde da família e de atenção primária conseguem acompanhar.' }
 }
 
 /* 7. Dinheiro federal da saúde (item 8): o formulário de recursos do SUS no TABNET parou em 1999 (sondado em 11/12).
@@ -366,7 +398,8 @@ const FONTES_RAIOX = [
   { id: 'rx_vida', nome: 'Mulheres e crianças', intervaloDias: 30, coletar: coletarVida },
   { id: 'rx_doencas', nome: 'Outras doenças', intervaloDias: 7, coletar: coletarDoencas },
   { id: 'rx_cancer', nome: 'Câncer: tempo até o tratamento', intervaloDias: 30, coletar: coletarCancer },
+  { id: 'rx_aps', nome: 'Atenção primária: cobertura das equipes e agentes', intervaloDias: 30, coletar: coletarAps },
   { id: 'rx_planos', nome: 'Planos de saúde e quem depende só do SUS', intervaloDias: 30, coletar: coletarPlanos },
 ]
 
-module.exports = { FONTES_RAIOX, coletarHospitais, coletarEstrutura, coletarProducao, coletarEvitaveis, coletarVida, coletarDoencas, coletarCancer, coletarPlanos, faixaTempo, CATEGORIAS, EVITAVEIS, partes }
+module.exports = { FONTES_RAIOX, coletarHospitais, coletarEstrutura, coletarProducao, coletarEvitaveis, coletarVida, coletarDoencas, coletarCancer, coletarPlanos, coletarAps, faixaTempo, CATEGORIAS, EVITAVEIS, partes }

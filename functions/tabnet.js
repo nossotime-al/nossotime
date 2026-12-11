@@ -18,7 +18,7 @@ const anoArquivo = (v) => { const m = String(v).match(/(\d{2,4})\.dbf/i); if (!m
 /** Mês do arquivo mensal: qaAL2410.dbf → 2024-10. */
 const MESES = { jan: 1, fev: 2, mar: 3, abr: 4, mai: 5, jun: 6, jul: 7, ago: 8, set: 9, out: 10, nov: 11, dez: 12 }
 /** Período pelo texto quando o arquivo não diz: "Set/2026" → 2026-09, "2025" → 2025. */
-const mesTexto = (t) => { const m = sem(t).match(/^([a-z]{3})[a-z]*\/(\d{4})$/); return m && MESES[m[1]] ? `${m[2]}-${String(MESES[m[1]]).padStart(2, '0')}` : null }
+const mesTexto = (t) => { const m = sem(t).match(/^([a-z]{3})[a-z]*\/(\d{2}|\d{4})$/); return m && MESES[m[1]] ? `${m[2].length === 2 ? '20' + m[2] : m[2]}-${String(MESES[m[1]]).padStart(2, '0')}` : null }
 const anoTexto = (t) => { const m = String(t).trim().match(/^(\d{4})$/); return m ? Number(m[1]) : null }
 const mesArquivo = (v) => { const m = String(v).match(/(\d{2})(\d{2})\.dbf/i); if (!m) return null; const mm = Number(m[2]); if (mm < 1 || mm > 12) return null; const aa = Number(m[1]); return `${aa <= (new Date().getFullYear() % 100) + 1 ? 20 : 19}${m[1]}-${m[2]}` }
 
@@ -45,7 +45,8 @@ const talvez = (ops, rotulo, ...nomes) => { try { return achar(ops, rotulo, ...n
 
 /** Lê o formulário. Nome do campo pode vir entre aspas e com espaço ("SMunicípio da residência", nos painéis). */
 function lerForm(html) {
-  const acao = (html.match(/<form[^>]*action\s*=\s*(?:"([^"]+)"|'([^']+)'|([^"'\s>]+))/i) || []).slice(1).find(Boolean)
+  // painéis do DATASUS: o endereço vem no JavaScript do botão (document.Form1.action = "webtabx.exe?…")
+  const acao = (html.match(/<form[^>]*action\s*=\s*(?:"([^"]+)"|'([^']+)'|([^"'\s>]+))/i) || html.match(/\.action\s*=\s*"([^"]+)"/i) || []).slice(1).find(Boolean)
   const campos = {}
   const reSel = /<select([^>]*)>([\s\S]*?)<\/select>/gi
   let m
