@@ -206,12 +206,16 @@ async function coletarVida(lugar) {
       const { tabela, periodo } = await tabular({ def: `sim/cnv/inf10${u}.def`, lugar, linha: ['Faixa Etária 1', 'Faixa Etaria 1', 'Faixa etária', 'Idade detalhada'], coluna: anoCol, anos: 5, conteudos: [['Óbitos p/Residênc', 'Obitos p/Residenc', 'Óbitos']], preferirMunicipio: 'resid' })
       const anos = tabela[0].slice(1).map((h) => Number(String(h).match(/\d{4}/)?.[0])).filter(Boolean)
       const tot = totalDe(tabela) || []
-      return { periodo, faixas: linhas(tabela).map((l) => ({ nome: l.nome, serie: anos.map((a, j) => ({ ano: a, n: l.valores[j] || 0 })) })), serie: anos.map((a, j) => ({ ano: a, n: tot[j] || 0 })) }
+      return { periodo, faixas: linhas(tabela, { codigo: false }).map((l) => ({ nome: l.nome, serie: anos.map((a, j) => ({ ano: a, n: l.valores[j] || 0 })) })), serie: anos.map((a, j) => ({ ano: a, n: tot[j] || 0 })) }
     }],
     ['evitaveis', async () => {
       const { tabela, periodo } = await tabular({ def: `sim/cnv/inf10${u}.def`, lugar, linha: ['Causas evitáveis - 0 a 4 anos', 'Causas evitaveis', 'Causas evitáveis'], anos: 3, conteudos: [['Óbitos p/Residênc', 'Obitos p/Residenc', 'Óbitos']], preferirMunicipio: 'resid' })
-      const causas = linhas(tabela).map((l) => ({ nome: l.nome.replace(/^\d+(\.\d+)*\s*/, ''), n: l.valores[0] || 0 })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n)
-      return { periodo, causas: causas.slice(0, 15) }
+      const ls = linhas(tabela, { codigo: false }).map((l) => ({ nome: l.nome.replace(/^\d+(\.\d+)*\s*/, ''), n: l.valores[0] || 0 }))
+      const ev = ls.find((x) => /^causas evitaveis/.test(sem(x.nome)))
+      const demais = ls.find((x) => /^demais causas/.test(sem(x.nome)))
+      const mal = ls.find((x) => /mal definidas/.test(sem(x.nome)))
+      const causas = ls.filter((x) => x !== ev && x !== demais && x !== mal && x.n > 0).sort((a, b) => b.n - a.n)
+      return { periodo, evitaveis: ev ? ev.n : null, demais: demais ? demais.n : null, mal_definidas: mal ? mal.n : null, causas: causas.slice(0, 12) }
     }],
     ['maternas', async () => {
       const { tabela, periodo } = await tabular({ def: `sim/cnv/mat10${u}.def`, lugar, linha: anoCol, anos: 6, conteudos: [['Óbitos maternos', 'Obitos maternos', 'Óbitos']], preferirMunicipio: 'resid' })
@@ -262,17 +266,17 @@ async function coletarVida(lugar) {
 
 /* ---------- 6. Outras doenças de notificação (itens 9, 19) ---------- */
 const DOENCAS = [
-  ['tuberculose', 'Tuberculose', ['sinannet/cnv/tubercbr', 'sinannet/cnv/tuberc']],
-  ['hanseniase', 'Hanseníase', ['sinannet/cnv/hanseniase', 'sinannet/cnv/hanse']],
+  ['tuberculose', 'Tuberculose', ['sinannet/cnv/tuberc', 'sinannet/cnv/tubercbr']],
+  ['hanseniase', 'Hanseníase', ['sinannet/cnv/hansw', 'sinannet/cnv/hanswbr', 'sinannet/cnv/hanseniase', 'sinannet/cnv/hanseniasebr']],
   ['sifilis_gestante', 'Sífilis na gravidez', ['sinannet/cnv/sifilisgestante', 'sinannet/cnv/sifgestante']],
-  ['sifilis_congenita', 'Sífilis no bebê (congênita)', ['sinannet/cnv/sifiliscongenita', 'sinannet/cnv/sifcongenita']],
+  ['sifilis_congenita', 'Sífilis no bebê (congênita)', ['sinannet/cnv/sifilis', 'sinannet/cnv/sifilisbr', 'sinannet/cnv/sifiliscongenita', 'sinannet/cnv/sifiliscongenitabr']],
   ['sifilis_adquirida', 'Sífilis adquirida', ['sinannet/cnv/sifilisadquirida']],
-  ['violencia', 'Violência interpessoal e autoprovocada', ['sinannet/cnv/violebr', 'sinannet/cnv/viole']],
-  ['meningite', 'Meningite', ['sinannet/cnv/meninbr', 'sinannet/cnv/menin']],
-  ['leishmaniose', 'Leishmaniose visceral', ['sinannet/cnv/leishvbr', 'sinannet/cnv/leishv']],
-  ['peconhentos', 'Acidente com animais peçonhentos', ['sinannet/cnv/animaisbr', 'sinannet/cnv/animais']],
-  ['hepatites', 'Hepatites virais', ['sinannet/cnv/hepabr', 'sinannet/cnv/hepa']],
-  ['aids', 'Aids', ['sinannet/cnv/aidsbr', 'sinannet/cnv/aids']],
+  ['violencia', 'Violência interpessoal e autoprovocada', ['sinannet/cnv/viole', 'sinannet/cnv/violebr']],
+  ['meningite', 'Meningite', ['sinannet/cnv/menin', 'sinannet/cnv/meninbr']],
+  ['leishmaniose', 'Leishmaniose visceral', ['sinannet/cnv/leishv', 'sinannet/cnv/leishvbr']],
+  ['peconhentos', 'Acidente com animais peçonhentos', ['sinannet/cnv/animais', 'sinannet/cnv/animaisbr']],
+  ['hepatites', 'Hepatites virais', ['sinannet/cnv/hepa', 'sinannet/cnv/hepabr', 'sinannet/cnv/hepatite', 'sinannet/cnv/hepatitebr']],
+  ['aids', 'Aids', ['aids/cnv/aids', 'aids/cnv/aidsbr', 'sinannet/cnv/aids', 'sinannet/cnv/aidsbr']],
 ]
 async function coletarDoencas(lugar) {
   const u = uf(lugar)
@@ -282,10 +286,11 @@ async function coletarDoencas(lugar) {
     let feito = false
     for (const b of bases) {
       const def = b.endsWith('br') ? `${b}.def` : `${b}${u}.def`
+      if (!b.endsWith('br') && bases.some((x) => x === b + 'br')) { /* tenta a UF antes do Brasil */ }
       try {
         const { tabela, periodo } = await tabular({ def, lugar, linha: ['Ano notificação', 'Ano notificacao', 'Ano Diagnóstico', 'Ano diagnostico', 'Ano 1º Sintoma(s)', 'Ano'], anos: 6,
           conteudos: [['Casos confirmados', 'Casos', 'Frequência', 'Frequencia', 'Notificações']], preferirMunicipio: 'resid' })
-        const serie = linhas(tabela).map((l) => ({ ano: Number(String(l.nome).match(/\d{4}/)?.[0]), n: l.valores[0] || 0 })).filter((x) => x.ano).sort((a, b) => a.ano - b.ano)
+        const serie = linhas(tabela, { codigo: false }).map((l) => ({ ano: Number(String(l.nome).match(/\d{4}/)?.[0]), n: l.valores[0] || 0 })).filter((x) => x.ano && x.ano >= Number(periodo.de)).sort((a, b) => a.ano - b.ano)
         if (!serie.length) throw new Error('sem anos')
         lista.push({ id, nome, def, periodo, serie, ultimo: serie[serie.length - 1] })
         feito = true

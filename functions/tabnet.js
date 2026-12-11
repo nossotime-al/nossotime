@@ -10,12 +10,13 @@
 const { lerFormulario, lerTabela, pegar, TABNET, decod, sem, latin1, mesDe } = require('./sih')
 
 const espera = (ms) => new Promise((ok) => setTimeout(ok, ms))
+const UFS = { AC: 'Acre', AL: 'Alagoas', AP: 'Amapá', AM: 'Amazonas', BA: 'Bahia', CE: 'Ceará', DF: 'Distrito Federal', ES: 'Espírito Santo', GO: 'Goiás', MA: 'Maranhão', MT: 'Mato Grosso', MS: 'Mato Grosso do Sul', MG: 'Minas Gerais', PA: 'Pará', PB: 'Paraíba', PR: 'Paraná', PE: 'Pernambuco', PI: 'Piauí', RJ: 'Rio de Janeiro', RN: 'Rio Grande do Norte', RS: 'Rio Grande do Sul', RO: 'Rondônia', RR: 'Roraima', SC: 'Santa Catarina', SP: 'São Paulo', SE: 'Sergipe', TO: 'Tocantins' }
 const cache = new Map() // def -> formulário (a coleta de um lugar faz vários pedidos no mesmo formulário)
 
 /** Ano do arquivo anual: obtAL22.dbf → 2022, nval99.dbf → 1999. */
 const anoArquivo = (v) => { const m = String(v).match(/(\d{2,4})\.dbf/i); if (!m) return null; const n = Number(m[1]); if (n >= 1900) return n; if (n >= 100) return null; return n <= (new Date().getFullYear() % 100) + 1 ? 2000 + n : 1900 + n }
 /** Mês do arquivo mensal: qaAL2410.dbf → 2024-10. */
-const mesArquivo = (v) => { const m = String(v).match(/(\d{2})(\d{2})\.dbf/i); if (!m) return null; const mm = Number(m[2]); if (mm < 1 || mm > 12) return null; return `20${m[1]}-${m[2]}` }
+const mesArquivo = (v) => { const m = String(v).match(/(\d{2})(\d{2})\.dbf/i); if (!m) return null; const mm = Number(m[2]); if (mm < 1 || mm > 12) return null; const aa = Number(m[1]); return `${aa <= (new Date().getFullYear() % 100) + 1 ? 20 : 19}${m[1]}-${m[2]}` }
 
 /** Campo do formulário pelo nome (sem acento, sem maiúscula, "_" = espaço). Aceita o começo do nome. */
 function chave(c, ...nomes) {
@@ -62,7 +63,17 @@ const rotuloPeriodo = (arqs, tipo = 'mes') => { const de = tipo === 'ano' ? anoA
 
 /** Filtro do lugar: cidade = campo Município (o primeiro, ou o que tiver a palavra preferida). Estado = nada. */
 function filtroLugar(f, lugar, preferir) {
-  if (lugar.tipo !== 'municipio') return {}
+  if (lugar.tipo !== 'municipio') {
+    // formulário do Brasil inteiro (…br.def) no governo: filtra a UF
+    if (!/br\.def$/i.test(f.def)) return {}
+    const ks = Object.keys(f.c).filter((k) => /^suf/.test(sem(decod(k))))
+    if (!ks.length) throw new Error(`${f.def} não tem filtro de estado`)
+    const k = (preferir && ks.find((x) => sem(decod(x)).includes(sem(preferir)))) || ks[0]
+    const nome = sem(UFS[String(lugar.uf).toUpperCase()] || lugar.nome || '')
+    const o = f.c[k].find((x) => x.texto.startsWith(String(lugar.codigo).slice(0, 2)) || sem(x.texto).replace(/^\d+\s*/, '') === nome)
+    if (!o) throw new Error(`Estado ${lugar.uf} não está na lista do TABNET (${f.def})`)
+    return { [k]: [o] }
+  }
   const ks = Object.keys(f.c).filter((k) => sem(decod(k)).startsWith('smunic'))
   if (!ks.length) throw new Error(`${f.def} não tem filtro de município`)
   const k = (preferir && ks.find((x) => sem(decod(x)).includes(sem(preferir)))) || ks[0]
@@ -112,10 +123,11 @@ async function tabular(q) {
 }
 
 /** Linhas da tabela como objetos { nome, codigo, valores[] } (sem a linha Total). */
-function linhas(t) {
+function linhas(t, { codigo = true } = {}) {
   return t.slice(1).filter((l) => !/^total/i.test(String(l[0]))).map((l) => {
-    const txt = String(l[0]).trim()
-    const m = txt.match(/^([0-9A-Z]{2,10})\s+(.+)$/)
+    const txt = String(l[0]).trim().replace(/^[.\s]+/, '')
+    // código = começa com número (CNES 2006510, CBO 225125, grupo 0304); "CENTRO DE SAUDE" não é código
+    const m = codigo ? txt.match(/^(\d[0-9A-Z.]{1,13})\s+(.+)$/) : null
     return { codigo: m ? m[1] : null, nome: limpa(m ? m[2] : txt), valores: l.slice(1).map((v) => (typeof v === 'number' ? v : 0)) }
   })
 }
