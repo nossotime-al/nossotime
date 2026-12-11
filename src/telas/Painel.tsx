@@ -5,7 +5,7 @@ import { semPct, andamento as andamentoDe, atrasado, cartao, tituloChefe, fechad
 import { Barra, CartaoItem, Titulo, useAcao } from '../ui'
 import { InspecaoResumo } from './InspecaoResumo'
 import { CartaoTimeEmCampo } from './TimeEmCampo'
-import { PedidosExternos } from './PedidosExternos'
+import { PedidosExternos, usePedidosEntreSecretarias } from './PedidosExternos'
 import { TimeOperacao } from './TimeOperacao'
 import { RankingDiretorias } from './RankingDiretorias'
 import { Diligencias } from './Diligencias'
@@ -185,6 +185,10 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
   // tarefa da equipe que o chefe marcou "Monitorar" sobe para os comandos dele, em destaque (primeiro da fila)
   const monitoro = (i: Item) => chefe && Boolean(i.monitores?.[eu.id]) && i.criador !== eu.id
   const fila = meusAbertos.filter((i) => !doTopo?.has(i.id)).sort((a, b) => Number(monitoro(b)) - Number(monitoro(a)) || ordenar(a, b))
+  // pedidos entre secretarias (dono, 11/12): o que o secretário monitora e o que veio da super secretaria entram nas prioridades dele
+  const pedidosSec = usePedidosEntreSecretarias(eu)
+  const pedidosFila = chefe ? pedidosSec.prioridades : []
+  const verPedidos = () => { const el = document.getElementById('pedidos-externos'); el?.scrollIntoView({ behavior: 'smooth', block: 'start' }); el?.querySelector<HTMLElement>('h2')?.focus?.() }
   // fila de resolvidas: quem resolveu e o que foi feito (as mais recentes primeiro)
   const resolvidas = chefe ? itens.filter((i) => ehMeu(i) && i.status === 'resolvido' && i.fechamento).sort((a, b) => (b.fechamento?.em ?? 0) - (a.fechamento?.em ?? 0)).slice(0, 5) : []
   const daEquipe = chefe ? abertos.filter((i) => !ehMeu(i)).sort(ordenar) : []
@@ -268,10 +272,17 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
   }} /></div>
   const lista = (
     <section className="bloco mesa-lista">
-      <h2>{chefe ? (estilo && fila.length < meusAbertos.length ? 'Outros comandos e monitoramentos' : 'Meus comandos e monitoramentos') : estilo && fila.length < abertos.length ? 'Outros comandos e tarefas' : 'Comandos e Tarefas'} <small>{fila.length}</small></h2>
+      <h2>{chefe ? (estilo && fila.length < meusAbertos.length ? 'Outros comandos e monitoramentos' : 'Meus comandos e monitoramentos') : estilo && fila.length < abertos.length ? 'Outros comandos e tarefas' : 'Comandos e Tarefas'} <small>{fila.length + pedidosFila.length}</small></h2>
       {chefe && (() => { const c = resumoCiencia(itens, eu.id); return c.total > 0 && <p className={'ci-resumo' + (c.pendentes ? ' pend' : '')}>Ciência dos seus comandos: <b>{c.comTodos} de {c.total}</b> com ciência de todos{c.pendentes ? ` · ${c.pendentes} com ciência pendente` : ''}</p> })()}
-      {!fila.length && <button className="fx-vazio" onClick={() => ir('#novo')}>{chefe ? 'Nenhum comando seu em aberto.' : 'Nada em aberto.'}<small>Toque para criar</small></button>}
-      <div className="mesa-rola">{fila.slice(0, premium ? 50 : 30).map((i) => monitoro(i)
+      {!fila.length && !pedidosFila.length && <button className="fx-vazio" onClick={() => ir('#novo')}>{chefe ? 'Nenhum comando seu em aberto.' : 'Nada em aberto.'}<small>Toque para criar</small></button>}
+      <div className="mesa-rola">{pedidosFila.map((p) => (
+        <div key={'ped-' + p.dest + p.id} className="monitorado"><span className="monitorado-tag">{pedidosSec.daSuper(p) ? 'Super secretaria · pedido para você' : 'Monitorando · pedido entre secretarias'}</span>
+          <button type="button" className={'item' + (pedidosSec.daSuper(p) ? ' urg' : '') + (p.prazo && p.prazo < agora ? ' atr' : '')} onClick={verPedidos}>
+            <span className="l1">{pedidosSec.daSuper(p) && <span className="tag u">SUPER SECRETARIA</span>}{p.prazo && p.prazo < agora && <span className="tag a">ATRASADO</span>}<span className="tag">Pedido</span></span>
+            <strong>{p.titulo}</strong>
+            <small>{p.de_nome} → {pedidosSec.nomeOrg(p.dest, p)}{p.para_nome ? ` · aos cuidados de ${p.para_nome}` : ''} · prazo {quando(p.prazo)}</small>
+          </button></div>))}
+      {fila.slice(0, premium ? 50 : 30).map((i) => monitoro(i)
         ? <div key={i.id} className="monitorado"><span className="monitorado-tag">Monitorando · tarefa da equipe</span><CartaoItem i={i} abrir={() => abrirI(i)} /></div>
         : <CartaoItem key={i.id} i={i} abrir={() => abrirI(i)} />)}</div>
       {resolvidas.length > 0 && <div className="resolvidas">

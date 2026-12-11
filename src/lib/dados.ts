@@ -2,7 +2,7 @@ import {
   equalTo, get, increment, orderByChild, query, onChildAdded, onDisconnect, onValue, push, ref, remove, serverTimestamp, set, update, type Unsubscribe,
 } from 'firebase/database'
 import { getDownloadURL, ref as sref, uploadBytes } from 'firebase/storage'
-import { auth, caminho, db, INST, limpo, no, ORG, storage } from './firebase'
+import { auth, caminho, db, INST, limpo, no, noInst, ORG, storage } from './firebase'
 import { assinatura, chefeDoRadar, rotuloRadar, ehGabinetePrefeito, ehResponsavel, responsaveisDe, temResponsavel, type Anexo, type Cobranca, type Diligencia, type Item, type Membro, type Registro, type Reuniao, par } from './modelo'
 
 /* ---------------------------------------------------------------- escutas */
@@ -142,13 +142,18 @@ export async function fecharItem(item: Item, eu: Membro, texto: string, arquivos
     status: 'resolvido', fechamento: { uid: eu.id, nome: eu.nome, em: Date.now(), texto: texto.trim(), anexos }, progresso: 100,
   })
   for (const id of [item.criador, ...Object.keys(item.monitores ?? {})]) if (id !== eu.id) void avisar(id, `Resolvido: ${item.titulo}`, eu.nome, item.id)
+  // quem pediu de outra secretaria (Time em Campo) vê o pedido como resolvido
+  if (item.pedido_externo) await set(ref(db, caminhoPedido(item.pedido_externo)), { em: Date.now(), por: eu.nome }).catch(() => undefined)
 }
 export async function rejeitarItem(item: Item, eu: Membro, texto: string) {
   if (!texto.trim()) throw new Error('A justificativa é obrigatória para rejeitar.')
   await registrar(item, eu, { tipo: 'rejeicao', texto: texto.trim() }, { status: 'rejeitado', rejeicao: { uid: eu.id, nome: eu.nome, em: Date.now(), texto: texto.trim() } })
   for (const id of [item.criador, ...Object.keys(item.monitores ?? {})]) if (id !== eu.id) void avisar(id, `Rejeitado: ${item.titulo}`, eu.nome, item.id)
 }
-export const reabrirItem = (item: Item, eu: Membro) => registrar(item, eu, { tipo: 'reaberto', texto: 'Reaberto' }, { status: 'andamento', fechamento: null, rejeicao: null, cancelamento: null })
+export async function reabrirItem(item: Item, eu: Membro) {
+  await registrar(item, eu, { tipo: 'reaberto', texto: 'Reaberto' }, { status: 'andamento', fechamento: null, rejeicao: null, cancelamento: null })
+  if (item.pedido_externo && item.status === 'resolvido') await set(ref(db, caminhoPedido(item.pedido_externo)), null).catch(() => undefined)
+}
 
 /**
  * Progresso (Monitoramento / Obras). Aumento de % exige foto ou justificativa escrita.
@@ -560,8 +565,23 @@ export function escutarItensDoChefe(chefe: string, orgs: { org: string; nome: st
 export type PedidoExterno = {
   id: string; titulo: string; descricao?: string; nivel: Item['nivel']; prazo: number
   criador: string; criador_nome: string; criador_assinatura: string; de_org: string; de_nome: string; criado_em: number
-  status: 'novo' | 'aceito' | 'recusado'; resposta?: string; respondido_por?: string; item_id?: string
+  status: 'novo' | 'aceito' | 'recusado' | 'cancelado' | 'fechado'; resposta?: string; respondido_por?: string; respondido_em?: number; item_id?: string
+  // pedido feito numa vistoria do Time em Campo: fotos da vistoria e o aviso de resolvido que volta para quem pediu
+  origem?: 'timeemcampo'; fotos?: string[]; resolvido?: { em: number; por: string }
+  // pedido nos dois secretários e nas pessoas marcadas (dono, 11/12): aos cuidados de quem, quem está marcado (de qual lado),
+  // cobranças e fechamento pelos dois secretários, e quem monitora
+  para?: string; para_nome?: string; dest_nome?: string
+  marcados?: Record<string, { nome: string; lado: 'origem' | 'destino'; por: string; em: number }>
+  cobrancas?: Record<string, { por: string; em: number; uid: string; texto?: string }>
+  fechado?: { por: string; em: number; uid: string; texto?: string }
+  monitores?: Record<string, string>
 }
+/** Pedido com a secretaria que recebeu (onde ele mora no banco). */
+export type PedidoNoBanco = PedidoExterno & { dest: string }
+/** Pedido ainda em aberto: ninguém fechou, recusou ou cancelou, e o Chamado de lá não foi resolvido. */
+export const pedidoAberto = (p: PedidoExterno) => (p.status === 'novo' || p.status === 'aceito') && !p.resolvido && !p.fechado
+/** Chamado que nasceu de um pedido de outra secretaria: ao fechar ou reabrir, o pedido de lá fica sabendo. */
+const caminhoPedido = (x: NonNullable<Item['pedido_externo']>) => `instituicoes/${INST}/orgaos/${x.org}/pedidos_externos/${x.id}/resolvido`
 /** Quem abre escolhe a secretaria que vai resolver: o pedido cai na entrada dela. */
 export async function enviarParaSecretaria(eu: Membro, dest: string, deNome: string, d: { titulo: string; descricao?: string; nivel: Item['nivel']; prazo: number }) {
   const id = push(ref(db, `instituicoes/${INST}/orgaos/${dest}/pedidos_externos`)).key!
@@ -576,13 +596,88 @@ export const escutarPedidosExternos = (f: (l: PedidoExterno[]) => void) =>
 /** Aceitar: vira um Chamado normal desta secretaria, para mim. */
 export async function aceitarPedido(p: PedidoExterno, eu: Membro) {
   const itemId = await criarItem(eu, { tipo: 'chamado', nivel: p.nivel, formato: 'simples', titulo: p.titulo, descricao: `${p.descricao ? p.descricao + '\n\n' : ''}Pedido de ${p.criador_assinatura} (${p.de_nome}).`, prazo: p.prazo }, [eu], [])
-  await update(no('pedidos_externos', p.id), { status: 'aceito', respondido_por: eu.nome, item_id: itemId })
+  await update(no('pedidos_externos', p.id), { status: 'aceito', respondido_por: eu.nome, respondido_em: Date.now(), item_id: itemId })
+  // o Chamado guarda de onde veio (para avisar quando fechar) e, se veio de uma vistoria, as fotos dela. Falha aqui não desfaz o aceite.
+  try {
+    const mud: Record<string, unknown> = { pedido_externo: { org: ORG, id: p.id } }
+    const fotos = (p.fotos ?? []).filter((u) => typeof u === 'string' && u.startsWith('https://'))
+    if (fotos.length) mud[`registros/${push(no('x')).key!}`] = { uid: eu.id, nome: eu.nome, em: Date.now(), tipo: 'comentario', texto: 'Fotos da vistoria', anexos: fotos.map((url, i) => ({ url, nome: `Foto ${i + 1} da vistoria.jpg`, tipo: 'image/jpeg' })) }
+    await update(no('itens', itemId), mud)
+  } catch { /* o Chamado já existe; só não guarda o vínculo */ }
   return itemId
 }
 export async function recusarPedido(p: PedidoExterno, eu: Membro, texto: string) {
   if (!texto.trim()) throw new Error('A justificativa é obrigatória para recusar.')
-  await update(no('pedidos_externos', p.id), { status: 'recusado', resposta: texto.trim(), respondido_por: eu.nome })
+  await update(no('pedidos_externos', p.id), { status: 'recusado', resposta: texto.trim(), respondido_por: eu.nome, respondido_em: Date.now() })
 }
+const refPedido = (p: { dest: string; id: string }, ...resto: string[]) => ref(db, ['instituicoes', INST, 'orgaos', p.dest, 'pedidos_externos', p.id, ...resto].join('/'))
+/** Lista de pedidos a partir de um índice ({id: {org|dest}}), cada um ouvido onde mora. */
+function escutarPorIndice(indice: ReturnType<typeof ref>, destDe: (v: Record<string, unknown>) => unknown, f: (l: PedidoNoBanco[]) => void) {
+  const fins = new Map<string, () => void>()
+  const atual = new Map<string, PedidoNoBanco>()
+  const emitir = () => f([...atual.values()].sort((a, b) => b.criado_em - a.criado_em))
+  const fimLista = onValue(indice, (s) => {
+    const lista = new Map(Object.entries((s.val() ?? {}) as Record<string, Record<string, unknown>>).map(([id, v]) => [id, destDe(v)])
+      .filter((x): x is [string, string] => typeof x[1] === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(x[1])))
+    for (const [id, fim] of fins) if (!lista.has(id)) { fim(); fins.delete(id); atual.delete(id) }
+    for (const [id, dest] of lista) if (!fins.has(id)) fins.set(id, onValue(refPedido({ dest, id }), (q) => {
+      if (q.exists()) atual.set(id, { ...(q.val() as PedidoExterno), id, dest }); else atual.delete(id)
+      emitir()
+    }, () => { atual.delete(id); emitir() }))
+    emitir()
+  }, () => f([]))
+  return () => { fimLista(); fins.forEach((x) => x()) }
+}
+/** Pedidos em que eu fui marcado(a), nas duas secretarias. */
+export const escutarPedidosMarcados = (uid: string, f: (l: PedidoNoBanco[]) => void) =>
+  escutarPorIndice(noInst('pedidos_marcados', uid), (v) => v.org, f)
+/** Pedidos que saíram desta secretaria (o núcleo daqui acompanha). */
+export const escutarPedidosSaida = (f: (l: PedidoNoBanco[]) => void) => escutarPorIndice(no('pedidos_saida'), (v) => v.dest, f)
+/** O núcleo se anota na instituição para ver as pessoas das outras secretarias ao marcar alguém num pedido. */
+export const anotarNucleo = (uid: string) => set(noInst('nucleos', uid), { org: ORG }).catch(() => undefined)
+/** Pessoas ativas de uma secretaria (para marcar num pedido). */
+export async function pessoasDe(org: string, nomeOrg: string): Promise<(Membro & { org: string; org_nome: string })[]> {
+  const s = await get(ref(db, `instituicoes/${INST}/orgaos/${org}/membros`))
+  return comId<Membro>(s.val()).filter((m) => m.ativo && !m.dono).map((m) => ({ ...m, org, org_nome: nomeOrg }))
+}
+/** Aviso de um pedido entre secretarias para quem está marcado nele (as regras conferem o pedido e o lado). */
+function avisarDoPedido(p: PedidoNoBanco, uid: string, titulo: string, texto: string, urgente?: boolean) {
+  const org = p.marcados?.[uid]?.lado === 'origem' ? p.de_org : p.dest
+  return push(ref(db, `instituicoes/${INST}/orgaos/${org}/avisos/${uid}`), limpo({ titulo, texto, urgente: urgente || undefined, pedido: p.id, pedido_org: p.dest, em: Date.now() })).catch(() => undefined)
+}
+/** Os dois secretários marcam pessoas das duas secretarias; cada uma passa a ver o pedido e recebe um aviso. */
+export async function marcarNoPedido(p: PedidoNoBanco, eu: Membro, pessoas: { id: string; nome: string; org: string }[]) {
+  const novos = pessoas.filter((x) => !p.marcados?.[x.id])
+  if (!novos.length) return
+  const em = Date.now()
+  await update(refPedido(p), Object.fromEntries(novos.map((x) => [`marcados/${x.id}`, { nome: x.nome, lado: x.org === p.de_org ? 'origem' : 'destino', por: eu.nome, em }])))
+  const marcados = { ...p.marcados, ...Object.fromEntries(novos.map((x) => [x.id, { nome: x.nome, lado: (x.org === p.de_org ? 'origem' : 'destino') as 'origem' | 'destino', por: eu.nome, em }])) }
+  for (const x of novos) {
+    await set(noInst('pedidos_marcados', x.id, p.id), { org: p.dest }).catch(() => undefined)
+    void avisarDoPedido({ ...p, marcados }, x.id, `Pedido entre secretarias: ${p.titulo}`, `${eu.nome} marcou você num pedido de ${p.de_nome}.`)
+  }
+}
+/** Tirar uma pessoa do pedido: ela deixa de ver. */
+export async function desmarcarNoPedido(p: PedidoNoBanco, uid: string) {
+  await set(refPedido(p, 'marcados', uid), null)
+  await set(noInst('pedidos_marcados', uid, p.id), null).catch(() => undefined)
+}
+/** Cobrar a resolução: fica no pedido e chega com urgência a quem está marcado. */
+export async function cobrarPedido(p: PedidoNoBanco, eu: Membro, texto: string) {
+  const t = texto.trim()
+  await set(push(refPedido(p, 'cobrancas')), limpo({ por: eu.nome, em: Date.now(), uid: eu.id, texto: t || undefined }))
+  const n = Object.keys(p.cobrancas ?? {}).length + 1
+  for (const uid of Object.keys(p.marcados ?? {})) if (uid !== eu.id) void avisarDoPedido(p, uid, `COBRANÇA: ${p.titulo}`, `${eu.nome}${n > 1 ? ` (${n}ª vez)` : ''}${t ? `: "${t}"` : ' cobrou a resolução.'}`, true)
+}
+/** Fechar o pedido (os dois secretários): sai das listas de todos e quem está marcado fica sabendo. */
+export async function fecharPedido(p: PedidoNoBanco, eu: Membro, texto: string) {
+  const t = texto.trim()
+  await update(refPedido(p), { status: 'fechado', fechado: limpo({ por: eu.nome, em: Date.now(), uid: eu.id, texto: t || undefined }) })
+  for (const uid of Object.keys(p.marcados ?? {})) if (uid !== eu.id) void avisarDoPedido(p, uid, `Pedido fechado: ${p.titulo}`, `${eu.nome}${t ? `: ${t}` : ' fechou o pedido.'}`)
+}
+/** Monitorar: o pedido sobe para as prioridades do painel de quem monitora. */
+export const monitorarPedido = (p: PedidoNoBanco, eu: Membro, ligar: boolean) => set(refPedido(p, 'monitores', eu.id), ligar ? eu.nome : null)
+
 /** Meus pedidos para outras secretarias, com a situação de lá. */
 export function escutarMeusPedidos(uid: string, f: (l: (PedidoExterno & { dest: string })[]) => void) {
   const fins: (() => void)[] = []

@@ -272,6 +272,7 @@ html, body { max-width:100%; overflow-x:hidden }
 @keyframes pisca-central { 0%,100% { box-shadow:0 8px 22px rgba(0,0,0,.3), 0 0 0 0 rgba(225,29,72,.55) } 50% { box-shadow:0 8px 22px rgba(0,0,0,.3), 0 0 0 12px rgba(225,29,72,0) } }
 @media (prefers-reduced-motion: reduce) { .pisca-central { animation:none } }
 .pedido-ext { border-top:1px solid var(--linha); padding:10px 0 } .pedido-ext small { color:var(--suave) } .pedido-ext p { margin:0 0 6px }
+.pedido-ext.pe-super { border-left:4px solid var(--alerta); padding-left:10px; border-radius:0 8px 8px 0 }
 .agenda-linha { display:flex; gap:12px; align-items:flex-start; padding:10px 0; border-top:1px solid var(--linha) }
 .agenda-linha.hoje { background:linear-gradient(90deg, rgba(245,166,35,.12), transparent); border-radius:10px; padding-left:8px }
 .agenda-data { display:grid; text-align:center; min-width:58px } .agenda-data b { text-transform:uppercase; font-size:13px } .agenda-data small { color:var(--suave) }

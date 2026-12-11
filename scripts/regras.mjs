@@ -32,6 +32,30 @@ const doGabineteFixo = `(${logado} && ${temGabOrg} && ${MG}.child('ativo').val()
 const MGOV = "root.child('instituicoes').child($inst).child('orgaos').child(root.child('instituicoes').child($inst).child('config').child('governanca_org').val() + '').child('membros').child(auth.uid)"
 const temGovOrg = "root.child('instituicoes').child($inst).child('config').child('governanca_org').isString()"
 const daGovernanca = `(${logado} && ${temGovOrg} && ${MGOV}.child('ativo').val() === true && (${MGOV}.child('tipo').val() === 'secretario' || ${MGOV}.child('tipo').val() === 'gabinete'))`
+// Time em Campo (nó "orgaos"): vistoriador ativo de uma secretaria do Time em Campo, da mesma instituição. O id é conferido antes
+// de virar caminho (um id inválido daria erro e derrubaria a regra inteira).
+const tcDe = (campo) => {
+  const v = `${campo}.val()`, t = `root.child('orgaos').child(${v})`
+  return `(${campo}.isString() && ${v}.length <= 80 && ${v}.matches(/^[A-Za-z0-9_-]+$/) && ${t}.child('usuarios').child(auth.uid).child('ativo').val() === true && (${t}.child('config').child('instituicao').val() === $inst || (!${t}.child('config').child('instituicao').exists() && $inst === 'prefeitura-maceio')))`
+}
+// pedido do Time em Campo: a secretaria de origem não é a de destino
+const deTimeEmCampo = `(${tcDe("newData.child('de_org')")} && newData.child('de_org').val() !== $org)`
+// Pedidos entre secretarias (dono, 11/12): o pedido aparece para os dois secretários (de quem pediu e de quem recebe) e para as pessoas marcadas
+const tiposNucleo = (m) => `(${m}.child('tipo').val() === 'secretario' || ${m}.child('tipo').val() === 'gabinete' || ${m}.child('tipo').val() === 'assessoria' || ${m}.child('tipo').val() === 'prefeito' || ${m}.child('tipo').val() === 'vice_prefeito' || ${m}.child('tipo').val() === 'gabinete_prefeito')`
+const membroDe = (org, uid = 'auth.uid') => `root.child('instituicoes').child($inst).child('orgaos').child(${org}).child('membros').child(${uid})`
+// núcleo (Secretário, Gabinete, Assessoria) da secretaria de origem de um pedido (p = o pedido)
+const nucleoDaOrigem = (p) => `(${logado} && ${p}.child('de_org').isString() && ${p}.child('de_org').val().length <= 80 && ${p}.child('de_org').val().matches(/^[A-Za-z0-9_-]+$/) && ${membroDe(`${p}.child('de_org').val()`)}.child('ativo').val() === true && ${tiposNucleo(membroDe(`${p}.child('de_org').val()`))})`
+// núcleo (Secretário, Gabinete, Assessoria) de uma secretaria org (org = expressão já conferida)
+const nucleoDe = (org) => `(${logado} && ${membroDe(org)}.child('ativo').val() === true && ${tiposNucleo(membroDe(org))})`
+const idOk = (x) => `${x}.isString() && ${x}.val().length <= 80 && ${x}.val().matches(/^[A-Za-z0-9_-]+$/)`
+// secretário cadastrado na instituição (instituicoes/{inst}/nucleos/{uid}): vê as pessoas das outras secretarias para marcar num pedido entre secretarias
+const NI = "root.child('instituicoes').child($inst).child('nucleos').child(auth.uid).child('org')"
+const nucleoDaInst = `(${NI}.isString() && ${nucleoDe(`${NI}.val()`)})`
+// o pedido a que um aviso se refere (pedido_org = secretaria que recebeu o pedido; os dois ids já conferidos)
+const PA = "root.child('instituicoes').child($inst).child('orgaos').child(newData.child('pedido_org').val()).child('pedidos_externos').child(newData.child('pedido').val())"
+// vistoriador ativo do Time em Campo cadastrado na instituição (instituicoes/{inst}/vistoriadores/{uid}): vê a lista de pessoas das secretarias para marcar quem recebe
+const VI = "root.child('instituicoes').child($inst).child('vistoriadores').child(auth.uid).child('org')"
+const vistoriadorDaInst = `(${logado} && ${VI}.isString() && root.child('orgaos').child(${VI}.val()).child('usuarios').child(auth.uid).child('ativo').val() === true)`
 const doGabinete = `(${doGabineteFixo} || ${daGovernanca})`
 // B2-18: quem cuida da antessala do chefe maior (índice instituicoes/{inst}/antessala/{uid}) mexe na TV e na agenda do Gabinete
 const antessalaGab = `(${logado} && ${temGabOrg} && $org === root.child('instituicoes').child($inst).child('config').child('gabinete_org').val() && root.child('instituicoes').child($inst).child('antessala').child(auth.uid).exists())`
@@ -125,6 +149,22 @@ const nossoTime = {
         '.validate': "newData.child('org').isString() && newData.child('nome').isString()",
       },
     },
+    // vistoriador do Time em Campo: a própria pessoa anota de qual secretaria é (só se for vistoriador ativo dela, desta instituição)
+    vistoriadores: { $uid: { '.read': `auth.uid === $uid`, '.write': e(`auth.uid === $uid`, 'newData.exists()', tcDe("newData.child('org')")), '.validate': `newData.hasChildren(['org'])` } },
+    // secretário (núcleo): a própria pessoa anota de qual secretaria é núcleo (só se for mesmo)
+    nucleos: { $uid: { '.read': `auth.uid === $uid`, '.write': e(`auth.uid === $uid`, 'newData.exists()', idOk("newData.child('org')"), nucleoDe("newData.child('org').val()")), '.validate': `newData.hasChildren(['org'])` } },
+    // pedidos em que a pessoa foi marcada: a entrada só existe enquanto o pedido marca essa pessoa
+    pedidos_marcados: {
+      $uid: {
+        '.read': `auth.uid === $uid`,
+        $id: {
+          '.write': e(logado, ou(
+            e('newData.exists()', "newData.child('org').isString()", "newData.child('org').val().length <= 80", "newData.child('org').val().matches(/^[A-Za-z0-9_-]+$/)", "newData.parent().parent().parent().child('orgaos').child(newData.child('org').val()).child('pedidos_externos').child($id).child('marcados').child($uid).exists()"),
+            e('!newData.exists()', "data.child('org').isString()", "data.child('org').val().length <= 80", "data.child('org').val().matches(/^[A-Za-z0-9_-]+$/)", "!newData.parent().parent().parent().child('orgaos').child(data.child('org').val()).child('pedidos_externos').child($id).child('marcados').child($uid).exists()"),
+          )),
+        },
+      },
+    },
     gabinete: { '.read': dono, $uid: { '.read': ou(`auth.uid === $uid`, dono), '.write': ou(dono, e(`auth.uid === $uid`, doGabinete, 'newData.val() === true')), '.validate': 'newData.isBoolean()' } },
     orgaos: {
       $org: {
@@ -132,7 +172,8 @@ const nossoTime = {
         privado: { '.read': false, '.write': false },
         membros: {
           // o Gabinete do Prefeito vê quem é Secretário em cada secretaria (chat ao vivo)
-          '.read': ou(ativo, dono, gabInst),
+          // e o vistoriador do Time em Campo e o núcleo das secretarias da mesma instituição, para marcar pessoas num pedido entre secretarias
+          '.read': ou(ativo, dono, gabInst, vistoriadorDaInst, nucleoDaInst),
           $uid: {
             '.write': ou(
               e(`auth.uid === $uid`, donoReal, `newData.child('dono').val() === true`, `newData.child('ativo').val() === true`),
@@ -268,12 +309,54 @@ const nossoTime = {
         pedidos_externos: {
           '.read': ou(nucleo, dono),
           $id: {
-            '.read': `auth != null && data.child('criador').val() === auth.uid`,
+            // quem pediu, as pessoas marcadas e o núcleo da secretaria de quem pediu
+            '.read': ou(`auth != null && data.child('criador').val() === auth.uid`, `auth != null && data.child('marcados').child(auth.uid).exists()`, nucleoDaOrigem('data')),
             '.write': ou(
               e(logado, '!data.exists()', `newData.child('criador').val() === auth.uid`, `newData.child('status').val() === 'novo'`, `root.child('nossotime_orgaos').child(auth.uid).child($inst).exists()`),
+              // pedido feito numa vistoria do Time em Campo: quem pede é vistoriador ativo da secretaria de origem (orgaos/{de_org}),
+              // que é da mesma instituição e não é a de destino
+              e(logado, '!data.exists()', `newData.child('criador').val() === auth.uid`, `newData.child('status').val() === 'novo'`, `newData.child('origem').val() === 'timeemcampo'`, deTimeEmCampo),
+              // quem pediu cancela enquanto ninguém respondeu
+              e(logado, 'data.exists()', 'newData.exists()', `data.child('criador').val() === auth.uid`, `data.child('status').val() === 'novo'`, `newData.child('status').val() === 'cancelado'`, `newData.child('criador').val() === auth.uid`),
               e(nucleo, 'data.exists()', 'newData.exists()'),
             ),
             '.validate': `newData.hasChildren(['titulo', 'criador', 'status', 'prazo'])`,
+            // a pessoa marcada para resolver (desta secretaria) aceita ou recusa, como o núcleo; o núcleo de quem pediu fecha
+            status: { '.write': ou(
+              e(ativo, `data.parent().child('marcados').child(auth.uid).child('lado').val() === 'destino'`, `data.val() === 'novo'`, `(newData.val() === 'aceito' || newData.val() === 'recusado')`),
+              e(nucleoDaOrigem('data.parent()'), `data.exists()`, `data.val() !== 'cancelado'`, `newData.val() === 'fechado'`),
+            ) },
+            ...Object.fromEntries(['respondido_por', 'respondido_em', 'resposta', 'item_id'].map((k) => [k, { '.write': e(ativo, '!data.exists()', `data.parent().child('marcados').child(auth.uid).child('lado').val() === 'destino'`, `data.parent().child('status').val() === 'novo'`) }])),
+            // o Chamado aceito foi fechado (ou reaberto) por quem trabalha nele: o pedido de origem fica sabendo
+            resolvido: { '.write': e(ativo, `data.parent().child('status').val() === 'aceito'`), '.validate': `newData.hasChildren(['em', 'por'])` },
+            // marcar pessoas (dono, 11/12): os dois secretários marcam (e desmarcam) quem estiver envolvido, das duas secretarias;
+            // lado diz de qual secretaria a pessoa é. Na criação, quem pede marca quem vai receber.
+            marcados: {
+              $uid: {
+                '.write': ou(nucleoDaOrigem('data.parent().parent()'), nucleo),
+                '.validate': ou(
+                  e(`newData.child('lado').val() === 'destino'`, `${membroDe('$org', '$uid')}.child('ativo').val() === true`, ou(nucleo, nucleoDaOrigem('newData.parent().parent()'), '!data.parent().parent().exists()')),
+                  e(`newData.child('lado').val() === 'origem'`, "newData.parent().parent().child('de_org').isString()", `${membroDe("newData.parent().parent().child('de_org').val()", '$uid')}.child('ativo').val() === true`, ou(nucleo, nucleoDaOrigem('newData.parent().parent()'))),
+                ),
+                nome: { '.validate': 'newData.isString() && newData.val().length > 0 && newData.val().length <= 120' },
+              },
+            },
+            // cobrar a resolução: os dois núcleos; cada cobrança fica no pedido
+            cobrancas: { $k: { '.write': e('!data.exists()', ou(nucleo, nucleoDaOrigem('data.parent().parent()'))), '.validate': `newData.hasChildren(['por', 'em']) && newData.child('uid').val() === auth.uid` } },
+            // monitorar (dono, 11/12): cada secretário dos dois lados põe o pedido nas prioridades dele
+            monitores: { $uid: { '.write': e(`auth.uid === $uid`, ou(nucleo, nucleoDaOrigem('data.parent().parent()'))), '.validate': 'newData.isString() && newData.val().length > 0 && newData.val().length <= 120' } },
+            // fechar o pedido: os dois núcleos
+            fechado: { '.write': e('!data.exists()', ou(nucleo, nucleoDaOrigem('data.parent()'))), '.validate': `newData.hasChildren(['por', 'em']) && newData.child('uid').val() === auth.uid` },
+          },
+        },
+        // pedidos que saíram desta secretaria (o núcleo daqui acompanha): a entrada só nasce junto com o pedido de quem pediu
+        pedidos_saida: {
+          '.read': ou(nucleo, dono),
+          $id: {
+            '.write': e(logado, '!data.exists()', "newData.child('dest').isString()", "newData.child('dest').val().length <= 80", "newData.child('dest').val().matches(/^[A-Za-z0-9_-]+$/)", "newData.child('dest').val() !== $org",
+              "newData.parent().parent().parent().child(newData.child('dest').val()).child('pedidos_externos').child($id).child('de_org').val() === $org",
+              "newData.parent().parent().parent().child(newData.child('dest').val()).child('pedidos_externos').child($id).child('criador').val() === auth.uid"),
+            '.validate': `newData.hasChildren(['dest', 'em'])`,
           },
         },
         // agenda oficial do Chefe Maior: todos veem; o Núcleo marca
@@ -383,7 +466,11 @@ const nossoTime = {
           $uid: {
             '.read': `auth.uid === $uid`,
             '.write': `auth.uid === $uid`,
-            $k: { '.write': ou(`auth.uid === $uid`, e(ativo, '!data.exists()'), e(doGabinete, '!data.exists()')) },
+            $k: { '.write': ou(`auth.uid === $uid`, e(ativo, '!data.exists()'), e(doGabinete, '!data.exists()'),
+              // aviso de um pedido entre secretarias (marcar, cobrar, fechar), para quem está marcado nele, vindo do núcleo da outra secretaria do pedido
+              e('!data.exists()', idOk("newData.child('pedido')"), idOk("newData.child('pedido_org')"), `${PA}.child('marcados').child($uid).exists()`,
+                ou(`newData.child('pedido_org').val() === $org`, `${PA}.child('de_org').val() === $org`),
+                ou(nucleoDaOrigem(PA), nucleoDe("newData.child('pedido_org').val()")))) },
           },
         },
       },
