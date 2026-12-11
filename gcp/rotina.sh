@@ -4,7 +4,7 @@
 # novo (Cloud Scheduler "robo-google"; o grátis é de 3 despertadores e os outros 2 são relatorio-semanal e fechamento-indices).
 #  - Toda hora: reenvio das cobranças não vistas em 2 horas (antes no GitHub, cobrancas.yml).
 #  - A cada 4 horas (00, 04, 08, 12, 16, 20): vigia dos sites (antes no GitHub, vigia-sites.yml do timeadm).
-#  - 04h e 16h: dispara a varredura completa "varredura-google" (gcp/robo-job.sh); a das 16h começa pelo fim.
+#  - 04h, 12h e 20h: dispara a varredura completa "varredura-google" (gcp/robo-job.sh); a do meio-dia começa pelo fim.
 #  - 06h: dispara a coleta dos dados públicos em São Paulo ("coleta-dados-sp"), se ela existir.
 # Para ficar de graça, guarda as bibliotecas num pacote no balde (não instala tudo de novo a cada hora).
 set -u
@@ -35,8 +35,10 @@ if [ "$MODO" = vigia ] || [ $((10#$HORA % 4)) = 0 ]; then
   echo "== vigia dos sites =="
   node gcp/vigia.mjs && cp resultado-vigia.json functions/ && (cd functions && ROBO_RESULTADO=resultado-vigia.json node robo-whatsapp-rodar.js)
 fi
+# varredura de 8 em 8 horas; a do meio-dia começa pelo fim, para as rodadas do dia somarem tudo
 [ "$HORA" = 04 ] && disparar varredura-google us-central1
-[ "$HORA" = 16 ] && disparar varredura-google us-central1 '[{"name":"ROBO_INVERTER","value":"1"}]'
+[ "$HORA" = 12 ] && disparar varredura-google us-central1 '[{"name":"ROBO_INVERTER","value":"1"}]'
+[ "$HORA" = 20 ] && disparar varredura-google us-central1
 [ "$HORA" = 06 ] && disparar coleta-dados-sp southamerica-east1
 
 GASTO=$(( $(date +%s) - INICIO ))
