@@ -258,6 +258,29 @@ teste('vacinas (PNI): sem a API do portal, lê os arquivos pela página do conju
   assert.equal(pni.arquivoDaPagina('<a class="resource-url-analytics" href="https://arquivos.saude.gov.br/pni/vacinacao_mar_2026.csv.zip">Baixar</a>'), 'https://arquivos.saude.gov.br/pni/vacinacao_mar_2026.csv.zip')
 })
 
+teste('vacinas (PNI) no Google: lê o zip direto da rede, sem guardar na memória', async () => {
+  const pni = require('./pni')
+  const zlib = require('zlib')
+  const csv = 'municipio;vacina;dose\n270430;PENTA;3a dose\n'.repeat(2000)
+  const dados = zlib.deflateRawSync(Buffer.from(csv)), nome = Buffer.from('vacinacao_mar_2026.csv')
+  const cab = Buffer.alloc(30)
+  cab.writeUInt32LE(0x04034b50, 0); cab.writeUInt16LE(20, 4); cab.writeUInt16LE(8, 8); cab.writeUInt32LE(dados.length, 18)
+  cab.writeUInt32LE(csv.length, 22); cab.writeUInt16LE(nome.length, 26)
+  const zip = Buffer.concat([cab, nome, dados, Buffer.from('PK\u0001\u0002 diretorio do fim')])
+  const antigo = globalThis.fetch
+  globalThis.fetch = async () => new Response(new Blob([zip]).stream())
+  try {
+    let lido = ''
+    for await (const p of await pni.fluxoCsv({ url: 'https://exemplo/vacinacao.zip' })) lido += p
+    assert.equal(lido, csv, 'o CSV de dentro do zip tem que sair inteiro')
+    globalThis.fetch = async () => new Response(csv)
+    lido = ''
+    for await (const p of await pni.fluxoCsv({ url: 'https://exemplo/vacinacao.csv' })) lido += p
+    assert.equal(lido, csv, 'CSV sem zip também')
+  } finally { globalThis.fetch = antigo }
+  assert.match(ler('functions/pni.js'), /LER_DA_REDE \? \{ url: a\.url \}/, 'no Google o PNI não pode baixar para a pasta temporária (fica na memória)')
+})
+
 teste('botão Atualizar não estoura o tempo da função', () => {
   const src = fs.readFileSync(path.join(__dirname, 'coleta.js'), 'utf8')
   assert.ok(/fator:\s*FATOR_BOTAO/.test(src), 'Atualizar deveria rodar as fontes juntas com limite menor')

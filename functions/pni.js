@@ -159,7 +159,40 @@ async function baixarDeVerdade(url) {
 }
 
 /** Fluxo de texto do CSV (de dentro do zip, se for zip). */
+/* 11/12: no Google (Cloud Run) a pasta temporária fica na memória: baixar o arquivo do mês para o disco estourou os
+ * 2 GiB e derrubou a coleta inteira. Lá o arquivo é lido direto da rede, em fluxo, sem guardar nada. */
+const LER_DA_REDE = Boolean(process.env.CLOUD_RUN_JOB || process.env.PNI_FLUXO === '1')
+async function fluxoDaRede(url) {
+  const zlib = require('zlib')
+  const { Readable, PassThrough } = require('stream')
+  const r = await fetch(url, { signal: AbortSignal.timeout(40 * 60000) })
+  if (!r.ok) throw new Error(`arquivo do PNI respondeu ${r.status}`)
+  const corpo = Readable.fromWeb(r.body)
+  const saida = new PassThrough()
+  let cab = Buffer.alloc(0), pronto = false, destino = null
+  corpo.on('data', (p) => {
+    if (pronto) return
+    cab = Buffer.concat([cab, p])
+    if (cab.length < 30) return
+    if (cab.readUInt32LE(0) !== 0x04034b50) { pronto = true; destino = saida; saida.write(cab); corpo.pipe(saida); return } // CSV puro
+    const ini = 30 + cab.readUInt16LE(26) + cab.readUInt16LE(28)
+    if (cab.length < ini) return
+    const metodo = cab.readUInt16LE(8)
+    if (metodo !== 8 && metodo !== 0) { corpo.destroy(); saida.destroy(new Error('zip do PNI com compressão diferente da esperada')); return }
+    pronto = true
+    destino = metodo === 8 ? zlib.createInflateRaw() : new PassThrough()
+    destino.on('error', (e) => saida.destroy(e))
+    destino.pipe(saida)
+    destino.write(cab.subarray(ini))
+    corpo.pipe(destino)
+  })
+  corpo.on('error', (e) => saida.destroy(e))
+  corpo.on('end', () => { if (!pronto) saida.end() })
+  return saida
+}
+
 async function fluxoCsv(arq) {
+  if (arq && typeof arq === 'object' && arq.url) return fluxoDaRede(arq.url)
   if (!arq.endsWith('.zip')) return fs.createReadStream(arq)
   const yauzl = require('yauzl')
   const zip = await new Promise((ok, erro) => yauzl.open(arq, { lazyEntries: true }, (e, z) => (e ? erro(e) : ok(z))))
@@ -278,7 +311,7 @@ async function coletarPni(lugar, { mesesFeitos = {}, gravarMes, nascidos } = {})
     const fechado = meses[chave] && a.mes !== ultimoMes
     if (fechado) continue
     if (feitos >= MAX_MESES) break
-    const arq = await baixarParaDisco(a.url)
+    const arq = LER_DA_REDE ? { url: a.url } : await baixarParaDisco(a.url)
     const r = await resumirMes(arq, lugar)
     meses[chave] = { ...r, url: a.url, lido_em: Date.now() }
     if (gravarMes) await gravarMes(chave, meses[chave])
@@ -328,4 +361,4 @@ async function coletarPni(lugar, { mesesFeitos = {}, gravarMes, nascidos } = {})
   }
 }
 
-module.exports = { coletarPni, resumirMes, VACINAS, arquivosDoAno, recursosDaPagina, arquivoDaPagina }
+module.exports = { coletarPni, resumirMes, VACINAS, arquivosDoAno, recursosDaPagina, arquivoDaPagina, fluxoCsv }
