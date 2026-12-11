@@ -32,7 +32,7 @@ jobs:
       - name: Travas contra erros já corrigidos
         run: node scripts/travas.mjs
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with: { path: dist }
       # o Pages às vezes responde "Deployment failed, try again later" (06/12): espera e tenta de novo, sem novo artefato
       - id: deploy1
