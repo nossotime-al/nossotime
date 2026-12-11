@@ -21,6 +21,8 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npx tsc --noEmit -p .
       - run: npm run build
+      - name: Travas contra erros já corrigidos
+        run: node scripts/travas.mjs
   lixo:
     name: Lixo (código sem uso)
     runs-on: ubuntu-latest

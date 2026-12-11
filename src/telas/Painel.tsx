@@ -357,7 +357,11 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
   // no celular não há página 4: os alertas ficam na tela única (B3-07: celular só para agir)
   const verSaude = dadosTodos || ((eu.tipo === 'secretario' || eu.dono) && areaOrg === 'saude')
   // B3-07 (dono 07/12): no celular a tela é outra, só para agir (3 modelos, escolha em Configurações)
-  if (celular) return <InicioCelular eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} nomeOrg={nomeOrg} alertasTodas={dadosTodos} verSaude={Boolean(verSaude)} />
+  // 11/12: o "Abrir" e o "Ver" da lista do celular abrem a folha do item; sem a folha aqui, o toque não fazia nada
+  if (celular) return <>
+    <InicioCelular eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} nomeOrg={nomeOrg} alertasTodas={dadosTodos} verSaude={Boolean(verSaude)} />
+    <FolhaDetalhe eu={eu} membros={membros} ir={ir} />
+  </>
   // Dono 08/12: uma página exclusiva para cada dado (4 IBGE, 5 Emendas...). Os avisos vão para a página do dado a que se referem.
   const ALERTAS_DA_PAGINA: Record<string, string[]> = { emendas: ['emendas'], siconfi: ['siconfi'], repasses: ['repasses_estado'], assistencia: ['cadunico'] }
   const paginasDados = dados?.fontes.map((f) => ({ id: f.id, nome: f.nome, no: <>
