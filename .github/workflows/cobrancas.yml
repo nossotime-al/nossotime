@@ -1,9 +1,8 @@
 name: Reenviar cobranças não vistas
 # Cobrança séria (dono, 06/12): quem não viu a cobrança em 2 horas recebe o aviso de novo (uma vez).
 # Roda a cada 30 minutos. Sem o segredo FIREBASE_CONTA (até a finalização) só avisa e termina.
+# 11/12: a rodada de hora em hora passou para o Google Cloud (gcp/rotina.sh). Aqui fica só o botão manual, de reserva.
 on:
-  schedule:
-    - cron: '*/30 * * * *'
   workflow_dispatch:
 permissions:
   contents: read
