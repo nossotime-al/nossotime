@@ -8,7 +8,7 @@ const { readFileSync, existsSync } = require('fs')
 const conta = process.env.FIREBASE_CONTA
 if (!conta) { console.log('Falta o segredo FIREBASE_CONTA: nada rodou.'); process.exit(0) }
 admin.initializeApp({ credential: admin.credential.cert(JSON.parse(conta)), databaseURL: 'https://timeoperacao-eb6d2-default-rtdb.firebaseio.com' })
-const { avisarDono, limpo } = require('./dono-aviso')
+const { avisarDono, explicar } = require('./dono-aviso')
 const ARQ = process.env.ROBO_RESULTADO || 'resultado.json'
 const DIA = 864e5
 
@@ -31,10 +31,13 @@ async function main() {
   if (!novos.length) return
   const apps = [...new Set(novos.map(([, g]) => g.app))]
   const titulo = novos.length === 1 ? `Erro no ${apps[0]}` : `Robô de telas: ${novos.length} erros novos${apps.length === 1 ? ` no ${apps[0]}` : ''}`
-  const detalhes = novos.slice(0, 5).map(([, g]) => {
-    const t = [...g.telas]
-    return `${apps.length > 1 ? `${g.app}, ` : ''}${t.slice(0, 2).join(', ')}${t.length > 2 ? ` e mais ${t.length - 2}` : ''}: ${limpo(g.detalhe).slice(0, 140)}`
-  }).join(' · ')
+  // "ADM › Entrada, Servidor › Entrada" vira "tela Entrada (3 perfis)"
+  const ondeDe = (g) => {
+    const telas = [...new Set([...g.telas].map((x) => x.split(' › ').slice(1).join(' › ')))]
+    const perfis = new Set([...g.telas].map((x) => x.split(' › ')[0])).size
+    return `${telas.length === 1 ? `tela ${telas[0]}` : `telas ${telas.slice(0, 3).join(', ')}${telas.length > 3 ? ` e mais ${telas.length - 3}` : ''}`}${perfis > 1 ? ` (${perfis} perfis)` : ''}`
+  }
+  const detalhes = novos.slice(0, 5).map(([, g]) => `${apps.length > 1 ? `${g.app}, ` : ''}${ondeDe(g)}: ${explicar(g.codigo, g.detalhe)}.`).join(' ')
   if (await avisarDono(titulo, detalhes, 'robo-telas')) await ref.update(Object.fromEntries(novos.map(([k]) => [k, agora])))
 }
 main().then(() => process.exit(0), (e) => { console.error('falhou:', e.message); process.exit(1) })

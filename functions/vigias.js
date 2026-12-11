@@ -210,7 +210,9 @@ functions.cloudEvent('vigiaErros', async (ev) => {
     // título e detalhes). Só sai quando a função foi publicada com as chaves do WhatsApp (publicar-whatsapp.sh sentinela).
     if (uid) {
       const { whatsapp } = require('./alertas')
-      const n = await whatsapp([uid], process.env.WHATSAPP_MODELO_AVISO || 'aviso_trabalho', [`Erro no ${APPS[x.app] || x.app}`, texto]).catch((e) => { console.error('whatsapp erro', e.message); return 0 })
+      // 11/12 (dono): no WhatsApp vai em português simples, sem o texto técnico do erro
+      const simples = `tela ${x.tela || 'sem nome'}${x.org ? `, cliente ${x.org}` : ''}: ${require('./dono-aviso').explicar(x.tipo, x.msg)}.`
+      const n = await whatsapp([uid], process.env.WHATSAPP_MODELO_AVISO || 'aviso_trabalho', [`Erro no ${APPS[x.app] || x.app}`, simples]).catch((e) => { console.error('whatsapp erro', e.message); return 0 })
       await db().ref(`erros_resumo/${sig}/whatsapp_em`).set(n ? agora : 0).catch(() => {})
     }
   }
