@@ -8,7 +8,7 @@
  * Cada fonte junta vários pedidos. Se um pedido falhar, os outros continuam e o motivo vai em "faltou";
  * só dá erro (e fica o último dado bom) quando nada vem.
  */
-const { tabular, linhas, totalDe, limpa, sem } = require('./tabnet')
+const { tabular, linhas, totalDe, limpa, sem, UFS } = require('./tabnet')
 
 const uf = (lugar) => { const u = String(lugar.uf || '').toLowerCase(); if (!u) throw new Error('Sem estado para o TABNET'); return u }
 const local = (lugar) => (lugar.tipo === 'estado' ? 'estado' : 'cidade')
@@ -293,6 +293,65 @@ async function coletarDoencas(lugar) {
     aviso: 'Casos notificados por ano. O último ano ainda recebe notificações.' }
 }
 
+/* 8. Câncer: tempo do diagnóstico ao começo do tratamento (item 22, lei dos 60 dias). Painel de Oncologia do DATASUS,
+ * por cidade de quem mora (residência). Governo = a linha do estado na tabela por UF. */
+const PAINEL_ONCO = 'http://tabnet.datasus.gov.br/cgi/dhdat.exe?PAINEL_ONCO/PAINEL_ONCOLOGIABR.def'
+function faixaTempo(nome) {
+  const n = sem(nome)
+  if (/sem |ignor|informa/.test(n)) return 'sem'
+  if (/mais de|acima|> ?60|superior/.test(n)) return 'atrasado'
+  const nums = (n.match(/\d+/g) || []).map(Number)
+  return nums.length && Math.max(...nums) <= 60 ? 'no_prazo' : 'atrasado'
+}
+async function coletarCancer(lugar) {
+  const cidade = lugar.tipo === 'municipio'
+  const { tabela, periodo } = cidade
+    ? await tabular({ def: PAINEL_ONCO, lugar, linha: ['Tempo Tratamento', 'Tempo de tratamento'], conteudos: [['Casos']], anos: 2, preferirMunicipio: 'resid' })
+    : await tabular({ def: PAINEL_ONCO, lugar, semLugar: true, linha: ['UF da residência', 'UF da resid'], coluna: ['Tempo Tratamento', 'Tempo de tratamento'], conteudos: [['Casos']], anos: 2 })
+  let faixas
+  if (cidade) faixas = linhas(tabela, { codigo: false }).map((l) => ({ nome: l.nome, casos: l.valores[0] || 0 }))
+  else {
+    const nome = sem(UFS[String(lugar.uf).toUpperCase()] || lugar.nome)
+    const l = linhas(tabela, { codigo: false }).find((x) => sem(x.nome).replace(/^\d+\s*/, '') === nome || String(x.nome).startsWith(String(lugar.codigo).slice(0, 2)))
+    if (!l) throw new Error(`Estado ${lugar.uf} não veio no painel de oncologia`)
+    faixas = tabela[0].slice(1).map((h, j) => ({ nome: limpa(String(h)), casos: l.valores[j] || 0 })).filter((x) => !/^total/i.test(x.nome))
+  }
+  const soma = (k) => faixas.filter((x) => faixaTempo(x.nome) === k).reduce((s, x) => s + x.casos, 0)
+  const noPrazo = soma('no_prazo'), atrasado = soma('atrasado'), semInfo = soma('sem')
+  const comInfo = noPrazo + atrasado
+  if (!comInfo && !semInfo) throw new Error('Painel de oncologia sem casos para o lugar')
+  return { valor: comInfo ? r2((noPrazo / comInfo) * 100) : null, unidade: '% começou o tratamento em até 60 dias', fonte: 'DATASUS · Painel de Oncologia', local: local(lugar),
+    periodo, casos: comInfo + semInfo, no_prazo: noPrazo, atrasado, sem_informacao: semInfo, faixas,
+    aviso: 'Casos de câncer pelo ano do diagnóstico e pela cidade de quem mora. A lei manda começar o tratamento em até 60 dias.' }
+}
+
+/* 9. Planos de saúde (item 23): quantos têm plano médico; quem não tem depende só do SUS. ANS TabNet, por município. */
+const ANS = 'https://www.ans.gov.br/anstabnet/cgi-bin/dh?dados/tabnet_02.def'
+async function coletarPlanos(lugar) {
+  const nomeUf = UFS[String(lugar.uf).toUpperCase()]
+  const q = { def: ANS, lugar, semLugar: true, linha: ['Município'], coluna: ['Competência'], conteudos: [['Assistência Médica', 'Assistencia medica']], meses: 5 }
+  let r
+  try { r = await tabular({ ...q, filtros: [['UF', nomeUf]] }) } catch (x) { if (!/sem o filtro|sem "/.test(x.message)) throw x; r = await tabular(q) }
+  const { tabela, periodo } = r
+  const cols = tabela[0].slice(1).map((h, j) => ({ h: String(h), j })).filter((x) => !/^total/i.test(x.h))
+  let vals
+  if (lugar.tipo === 'municipio') {
+    const cod6 = String(lugar.codigo).slice(0, 6)
+    const nome = sem(lugar.nome || '')
+    const l = linhas(tabela).find((x) => (x.codigo && x.codigo.startsWith(cod6)) || (nome && sem(x.nome) === nome))
+    if (!l) throw new Error(`Cidade ${cod6} não veio na tabela da ANS`)
+    vals = l.valores
+  } else {
+    vals = totalDe(tabela)
+    if (!vals) throw new Error('A ANS não devolveu o total do estado')
+  }
+  const serie = cols.map((c) => ({ competencia: c.h, beneficiarios: vals[c.j] || 0 })).filter((x) => x.beneficiarios > 0)
+  if (!serie.length) throw new Error('A ANS não trouxe beneficiários')
+  const ult = serie[serie.length - 1]
+  return { valor: ult.beneficiarios, unidade: 'pessoas com plano de saúde médico', fonte: 'ANS · TabNet', local: local(lugar), periodo, competencia: ult.competencia, serie,
+    aviso: 'Quem não tem plano depende só do SUS. A conta usa a população do IBGE na tela.' }
+}
+
 /* 7. Dinheiro federal da saúde (item 8): o formulário de recursos do SUS no TABNET parou em 1999 (sondado em 11/12).
  * O dinheiro federal por área vem do thread de recursos federais ("Transferências da União", área saúde) e o gasto
  * da própria prefeitura ou do governo com saúde já vem do Siconfi. Por unidade, o valor pago pelo SUS em cada
@@ -306,6 +365,8 @@ const FONTES_RAIOX = [
   { id: 'rx_evitaveis', nome: 'Internações evitáveis', intervaloDias: 7, coletar: coletarEvitaveis },
   { id: 'rx_vida', nome: 'Mulheres e crianças', intervaloDias: 30, coletar: coletarVida },
   { id: 'rx_doencas', nome: 'Outras doenças', intervaloDias: 7, coletar: coletarDoencas },
+  { id: 'rx_cancer', nome: 'Câncer: tempo até o tratamento', intervaloDias: 30, coletar: coletarCancer },
+  { id: 'rx_planos', nome: 'Planos de saúde e quem depende só do SUS', intervaloDias: 30, coletar: coletarPlanos },
 ]
 
-module.exports = { FONTES_RAIOX, coletarHospitais, coletarEstrutura, coletarProducao, coletarEvitaveis, coletarVida, coletarDoencas, CATEGORIAS, EVITAVEIS, partes }
+module.exports = { FONTES_RAIOX, coletarHospitais, coletarEstrutura, coletarProducao, coletarEvitaveis, coletarVida, coletarDoencas, coletarCancer, coletarPlanos, faixaTempo, CATEGORIAS, EVITAVEIS, partes }
