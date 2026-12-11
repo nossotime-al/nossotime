@@ -51,18 +51,19 @@ const entidades = (t) => String(t || '').replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (m
 function lerFormulario(html) {
   const acao = (html.match(/<form[^>]*action\s*=\s*["']?([^"'\s>]+)/i) || [])[1]
   const campos = {}
-  const reSel = /<select[^>]*name\s*=\s*["']?([^"'\s>]+)[^>]*>([\s\S]*?)<\/select>/gi
+  // nome entre aspas pode ter espaço ("PAno competencia", "SMunic.de residencia" na tela nova): lê até a aspa (11/12)
+  const reSel = /<select[^>]*\bname\s*=\s*(?:"([^"]*)"|'([^']*)'|([^"'\s>]+))[^>]*>([\s\S]*?)<\/select>/gi
   let m
   while ((m = reSel.exec(html))) {
     const ops = []
     const reOp = /<option([^>]*)>([^<]*)/gi
     let o
-    while ((o = reOp.exec(m[2]))) {
+    while ((o = reOp.exec(m[4]))) {
       // valor entre aspas pode ter espaço ("Munic.de residencia"): lê até a aspa que fecha (11/12)
       const v = (o[1].match(/value\s*=\s*"([^"]*)"/i) || o[1].match(/value\s*=\s*'([^']*)'/i) || o[1].match(/value\s*=\s*([^"'\s>]+)/i) || [])[1]
       ops.push({ valor: v != null ? entidades(v) : entidades(o[2]).trim(), texto: entidades(o[2]).trim() })
     }
-    campos[m[1]] = ops
+    campos[m[1] ?? m[2] ?? m[3]] = ops
   }
   return { acao, campos }
 }

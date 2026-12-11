@@ -125,6 +125,12 @@ teste('TABNET: opção com espaço no valor é lida inteira', () => {
   assert.ok(op, 'opção não lida'); assert.strictEqual(op.valor, 'Mês/Ano processamento'); assert.strictEqual(op.texto, 'Mês/Ano')
 })
 
+teste('TABNET novo: nome de campo com espaço é lido inteiro ("PAno competencia")', () => {
+  const f = sih.lerFormulario('<SELECT NAME="PAno competencia" ID="A" MULTIPLE><option value="2026|2026|4">2026</select><SELECT class="x" NAME="SMunic.de residencia"><option value="270430 MACEIO|270430|6">270430 MACEIO</select><select name=SMunic%EDpio><option value=1>x</select>')
+  assert.deepStrictEqual(Object.keys(f.campos), ['PAno competencia', 'SMunic.de residencia', 'SMunic%EDpio'])
+  assert.strictEqual(sih.latin1('PAno competencia=2026|2026|4'), 'PAno+competencia=2026%7C2026%7C4')
+})
+
 teste('SIM/SINASC: arquivo "99" é 1999 e "24" é 2024 (não pega ano errado)', () => {
   assert.strictEqual(sim.anoArquivo('dobral99.dbf'), 1999)
   assert.strictEqual(sim.anoArquivo('nval24.dbf'), 2024)
@@ -140,6 +146,17 @@ teste('SISCAN: tabela da tela nova do TABNET é lida', () => {
   const t = siscan.lerTabelaHtml('<table><tr><td>x</td></tr></table><table><tr><th>M&ecirc;s/Ano</th><th>Exames</th></tr><tr><td>Mar&ccedil;o/2026</td><td>1.234</td></tr><tr><td>Total</td><td>-</td></tr></table>')
   assert.deepStrictEqual(t, [['Mês/Ano', 'Exames'], ['Março/2026', 1234], ['Total', 0]])
   assert.strictEqual(sih.mesDe('MARÇO/2026'), '2026-03')
+})
+
+teste('SISCAN: tabela que vem dentro do gráfico do Google é lida', () => {
+  const html = "data.addColumn('string', 'Mes/Ano competenc'); data.addColumn('number', 'Pacientes distintos'); data.addRows([ [\"DEZEMBRO/2025\" ,{v: 1965.0 ,f: '1.965'} ] , [\"MAR&Ccedil;O/2026\" ,{v: 2015.0 ,f: '2.015'} ] ]);"
+  assert.deepStrictEqual(siscan.lerTabelaGoogle(html), [['Mes/Ano competenc', 'Pacientes distintos'], ['DEZEMBRO/2025', 1965], ['MARÇO/2026', 2015]])
+  assert.strictEqual(siscan.lerTabelaGoogle('<table></table>'), null)
+})
+
+teste('SISCAN: exame publicado só por ano (citologia) guarda os totais por ano', () => {
+  const r = siscan.resumirAno({ id: 'citologia', nome: 'Citologias', link: 'x' }, [['Ano', 'Pacientes'], ['2025', 900], ['2026', 700], ['Total', 1600]])
+  assert.deepStrictEqual(r.por_ano, [{ ano: 2025, n: 900 }, { ano: 2026, n: 700 }]); assert.strictEqual(r.ano, 2026); assert.strictEqual(r.sem_serie, true)
 })
 
 teste('Repasses pelo Tesouro: soma só os meses do período (cota-parte ICMS e IPVA)', () => {
