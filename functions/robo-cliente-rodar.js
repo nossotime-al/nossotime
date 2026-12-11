@@ -11,8 +11,9 @@ const admin = require('firebase-admin')
 const crypto = require('crypto')
 const { appendFileSync } = require('fs')
 const conta = process.env.FIREBASE_CONTA
-if (!conta) { console.log('Falta o segredo FIREBASE_CONTA: nada rodou.'); process.exit(0) }
-admin.initializeApp({ credential: admin.credential.cert(JSON.parse(conta)), databaseURL: 'https://timeoperacao-eb6d2-default-rtdb.firebaseio.com' })
+// 11/12: no Google Cloud (gcp/robo-job.sh) entra com a própria conta-robô do job, sem chave
+if (!conta && !process.env.ROBO_NA_NUVEM) { console.log('Falta o segredo FIREBASE_CONTA: nada rodou.'); process.exit(0) }
+admin.initializeApp({ credential: conta ? admin.credential.cert(JSON.parse(conta)) : admin.credential.applicationDefault(), projectId: 'timeoperacao-eb6d2', databaseURL: 'https://timeoperacao-eb6d2-default-rtdb.firebaseio.com' })
 const db = admin.database()
 
 const ID = 'robo-teste' // cliente (órgão) e instituição
@@ -80,6 +81,32 @@ async function main() {
     })
     await db.ref().update({ [`instituicoes/${ID}/orgaos/${ID}/caixa/${adm}/${id}`]: agora, [`instituicoes/${ID}/orgaos/${ID}/caixa/${serv}/${id}`]: agora })
     console.log('tarefa de exemplo criada')
+  }
+  // 11/12 (dono: "tocar em tudo"): o robô toca até em Concluir, Apagar e Sair. Para cada rodada achar as telas completas,
+  // as tarefas fixas do robô voltam ao começo a cada rodada (mesmo id, regravadas do zero).
+  {
+    const adm = uids.ADM; const serv = uids.Servidor; const dir = uids.Diretoria
+    const fixa = (id, x) => db.ref(`instituicoes/${ID}/orgaos/${ID}/itens/${id}`).set({
+      tipo: 'comando', nivel: 'normal', formato: 'simples', descricao: 'Dado de mentira para o robô tocar em tudo.',
+      criado_em: agora - 3 * 864e5, atualizado_em: agora, status: 'aberto', teste_robo: true, ...x,
+    })
+    // atrasada, criada pelo próprio Servidor: aparece em "Para resolver agora" com o botão Abrir
+    await fixa('robo-atrasada', {
+      titulo: 'Tarefa atrasada do robô', criador: serv, criador_nome: 'Robô Servidor (teste)', criador_assinatura: 'Robô Servidor (teste)', prazo: agora - 2 * 864e5,
+      participantes: { [serv]: { nome: 'Robô Servidor (teste)', papel: 'destino', adicionado_por: serv, em: agora } },
+      responsaveis: { [serv]: 'Robô Servidor (teste)' }, responsavel: serv, responsavel_nome: 'Robô Servidor (teste)',
+    })
+    // vence hoje, do ADM para a Diretoria
+    await fixa('robo-hoje', {
+      titulo: 'Tarefa do robô para hoje', criador: adm, criador_nome: 'Robô ADM (teste)', criador_assinatura: 'Robô ADM (teste)', prazo: agora + 3 * 36e5,
+      participantes: { [dir]: { nome: 'Robô Diretoria (teste)', papel: 'destino', adicionado_por: adm, em: agora } },
+      responsaveis: { [dir]: 'Robô Diretoria (teste)' }, responsavel: dir, responsavel_nome: 'Robô Diretoria (teste)',
+      ciencias: { [dir]: { nome: 'Robô Diretoria (teste)', em: agora } },
+    })
+    const cx = {}
+    for (const [id, quem] of [['robo-atrasada', [serv]], ['robo-hoje', [adm, dir]]]) for (const u of quem) cx[`instituicoes/${ID}/orgaos/${ID}/caixa/${u}/${id}`] = agora
+    await db.ref().update(cx)
+    console.log('tarefas fixas do robô refeitas')
   }
   console.log('pronto')
 }

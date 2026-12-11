@@ -57,13 +57,21 @@ function explicar(codigo = '', detalhe = '') {
     'LOGIN-2-ETAPAS': 'a conta de teste parou no código por SMS',
     'SEM-TELA-DE-ENTRADA': 'a tela de entrada não apareceu',
     'ROBO-TRAVOU': 'o robô não conseguiu abrir a tela até o fim',
+    'BOTAO-NAO-ABRE': 'tocar no botão não abre nada',
+    'TOQUE-SEM-EFEITO': 'tocar ali não faz nada na tela',
+    'NAO-DA-PARA-TOCAR': 'o robô não conseguiu tocar ali, algo cobre ou trava o botão',
+    console: 'o app registrou um erro para um usuário',
+    bloqueio: 'a trava de segurança do site bloqueou algo para um usuário',
     tela: 'a tela deu erro para um usuário e pode ter travado',
     bloco: 'uma parte da tela deu erro para um usuário',
     js: 'o app deu erro de programação para um usuário',
     promessa: 'uma ação do app falhou para um usuário',
     carregar: 'uma parte do app não carregou para um usuário',
   }
+  // 11/12: o vigia dos sites (gcp/vigia.mjs) já escreve o detalhe em português simples
+  if (/^VIGIA-/.test(codigo)) return limpo(d).slice(0, 200)
   if (/^HTTP-\d+/.test(c)) return 'o servidor respondeu com erro ao abrir um dado ou arquivo da tela'
+  if (c === 'BOTAO-NAO-ABRE' || c === 'TOQUE-SEM-EFEITO') { const n = (d.match(/"([^"]+)"/) || [])[1]; if (n) return c === 'BOTAO-NAO-ABRE' ? `tocar em "${limpo(n).slice(0, 40)}" não abre nada` : `tocar em "${limpo(n).slice(0, 40)}" não faz nada` }
   if (c === 'MENSAGEM-ERRO') return `a tela mostrou a mensagem de erro "${limpo(d).slice(0, 80)}"`
   return mapa[c] || mapa[codigo] || 'deu um erro técnico na tela'
 }
