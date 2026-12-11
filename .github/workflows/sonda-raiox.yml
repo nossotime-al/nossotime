@@ -1,0 +1,16 @@
+name: Sonda do raio-x da saúde (temporária)
+# 11/12: só lê páginas públicas do DATASUS para ensinar os robôs novos. Roda só neste ramo. Apagar ao terminar.
+on:
+  push:
+    branches: [raio-x-sonda]
+permissions:
+  contents: read
+jobs:
+  sonda:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: if [ "$(cat sonda/fase.txt)" = 3 ]; then node sonda/fase3.cjs 3 "$(cat sonda/so.txt 2>/dev/null)"; else node sonda/sonda.cjs "$(cat sonda/fase.txt 2>/dev/null || echo 1)"; fi
