@@ -1,0 +1,141 @@
+/*
+ * Conferência automática da coleta (dono 12/12): "essas coisas tem gerar sozinho viu, não tem que ter comando nem aqui e
+ * nem no Claude, vocês não tem que acionar não, tem que trabalhar só".
+ * Roda sozinha no fim de cada coleta diária (coleta-rodar.js: São Paulo às 6h e a reserva do GitHub). Para cada cliente
+ * de verdade (o cliente de teste do robô fica de fora) confere:
+ *  1. se cada fonte entrou (a que falhou fica com o último dado bom, mas o dono precisa saber);
+ *  2. se os convênios federais são do próprio cliente (prefeitura ou governo, não ONG, universidade ou outra cidade);
+ *  3. se quem recebeu as transferências da União parece mesmo ser o cliente;
+ *  4. se os avisos que saíram nesta coleta trazem os detalhes certos (onde, quem recebe, para quê, valor, datas).
+ * Só manda aviso ao dono (WhatsApp do Nosso Time + celular, como os vigias de erros) quando acha algum problema.
+ * Não grava nada no banco e não muda nenhuma tela. O registro (público no GitHub) só mostra contagens.
+ */
+const sem = (t) => String(t || '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim()
+const ehDoEstado = (n) => /\bestado\b|estadual|governo do|secretaria de estado/.test(sem(n))
+const ehDoMunicipio = (n) => /\bmunicipio\b|prefeitura|\bmunicipal\b/.test(sem(n))
+const reais = (v) => (v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+const curto = (t, n = 90) => { const s = String(t || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s }
+
+/** Cliente de teste (robô de telas e afins): não é cliente de verdade, não entra na conferência. */
+const ehTeste = (grupo) => grupo.length > 0 && grupo.every((c) => c.teste_robo || /(^|-)teste(-|$)/.test(String(c.id || '')))
+
+/** O nome do cliente aparece no começo do lugar? "Maceió (AL)" para a prefeitura de Maceió. */
+const mesmoLugar = (onde, lugar) => !onde || sem(onde).startsWith(sem(lugar.nome))
+
+/** É do próprio cliente? Prefeitura: município, prefeitura, secretaria ou fundo municipal, ou o nome da cidade.
+ *  Governo: estado, governo, secretaria de estado. */
+function doCliente(nome, lugar) {
+  if (!nome) return false
+  if (lugar.tipo === 'estado') return ehDoEstado(nome)
+  return ehDoMunicipio(nome) || sem(nome) === sem(lugar.nome) || sem(nome).endsWith(' ' + sem(lugar.nome))
+}
+
+/** O que um aviso precisa trazer, por tipo. */
+const PEDE = {
+  convenio: [['numero', 'o número'], ['onde', 'onde'], ['convenente', 'quem recebe'], ['objeto', 'para quê'], ['valor_total', 'o valor'], ['fim', 'a data de fim']],
+  prazo_convenio: [['numero', 'o número'], ['onde', 'onde'], ['convenente', 'quem recebe'], ['objeto', 'para quê'], ['valor_total', 'o valor'], ['fim', 'a data de fim']],
+  transferencia: [['para', 'para quem'], ['origem', 'de onde veio'], ['valor', 'o valor']],
+  emenda: [['origem', 'quem indicou'], ['destino', 'para onde'], ['valor', 'o valor pago'], ['area_nome', 'a área']],
+}
+
+/**
+ * Confere um cliente. Não lê o banco: recebe tudo pronto (fácil de testar).
+ * @param {object} p  { nome, resumo: {ok, falhou}, lugar: {tipo, nome, uf}, dados: {fonteId: dado}, avisos: [alerta], fontes: [{id, nome}] }
+ * @returns {string[]} problemas, em português simples, já com o nome do cliente
+ */
+function conferirCliente({ nome, resumo, lugar, dados = {}, avisos = [], fontes = [] }) {
+  const out = []
+  const nomeFonte = (id) => (fontes.find((f) => f.id === id) || {}).nome || id
+  const falhas = resumo.falhou || []
+  const lugarFalhou = falhas.find((f) => /^lugar:/.test(f))
+  if (lugarFalhou) return [`${nome}: não achei a cidade ou o estado do cliente no IBGE, então nenhuma fonte foi atualizada hoje`]
+
+  // 1. fontes que não entraram
+  for (const f of falhas) {
+    const [id, ...resto] = f.split(': ')
+    if (/^alertas /.test(id)) { out.push(`${nome}: os avisos de ${nomeFonte(id.replace(/^alertas /, ''))} não saíram (${curto(resto.join(': '), 70)})`); continue }
+    out.push(`${nome}, ${nomeFonte(id)}: não atualizou hoje e ficou o último dado (${curto(resto.join(': '), 70)})`)
+  }
+  if (!lugar) return out
+
+  // 2. convênios: só os do próprio cliente
+  const conv = dados.convenios_federais
+  if (conv && !conv.erro) {
+    const vistos = new Set()
+    for (const c of [...(conv.lista || []), ...(conv.terminando || [])]) {
+      if (!c || vistos.has(c.numero)) continue
+      vistos.add(c.numero)
+      const outraCidade = lugar.tipo === 'estado' ? !!c.cidade : !mesmoLugar(c.onde, lugar)
+      if (!doCliente(c.convenente, lugar) || outraCidade) out.push(`${nome}, Convênios federais: o convênio ${c.numero || 'sem número'} é de ${curto(c.convenente || 'quem recebe não veio', 60)}${c.onde ? ` (${c.onde})` : ''}, que não parece ser o cliente`)
+    }
+  }
+
+  // 3. transferências: quem recebeu parece ser o cliente?
+  const tr = dados.transferencias_federais
+  if (tr && !tr.erro && Array.isArray(tr.favorecidos)) {
+    const estranhos = tr.favorecidos.filter((f) => f && f.nome && f.nome !== 'Sem nome no Portal' && !doCliente(f.nome, lugar))
+    if (estranhos.length) {
+      const lista = estranhos.slice(0, 3).map((f) => `${curto(f.nome, 50)} (${reais(f.valor)})`).join('; ')
+      out.push(`${nome}, Transferências da União: entrou dinheiro para quem não parece ser o cliente: ${lista}${estranhos.length > 3 ? ` e mais ${estranhos.length - 3}` : ''}`)
+    }
+  }
+
+  // 4. avisos desta coleta: detalhes certos e só do cliente
+  for (const a of avisos) {
+    const pede = PEDE[a.tipo]
+    if (!pede) continue
+    const faltam = pede.filter(([campo]) => a[campo] == null || a[campo] === '' || a[campo] === 0).map(([, rotulo]) => rotulo)
+    const qual = curto(a.titulo || a.tipo, 60)
+    if (faltam.length) out.push(`${nome}: o aviso "${qual}" saiu sem ${faltam.join(', ')}`)
+    if ((a.tipo === 'convenio' || a.tipo === 'prazo_convenio') && a.convenente && !doCliente(a.convenente, lugar)) out.push(`${nome}: o aviso "${qual}" é de ${curto(a.convenente, 60)}, que não parece ser o cliente`)
+  }
+  return out
+}
+
+/** Junta os problemas num aviso só: título e detalhes (sem quebra de linha, a Meta não aceita). */
+function montarAviso(problemas) {
+  if (!problemas.length) return null
+  const n = problemas.length
+  const titulo = `Conferência da coleta de hoje: ${n} problema${n > 1 ? 's' : ''}`
+  let detalhes = ''
+  let usados = 0
+  for (const p of problemas) {
+    const mais = `${usados ? ' · ' : ''}${usados + 1}) ${p}.`
+    if ((detalhes + mais).length > 820) break
+    detalhes += mais
+    usados++
+  }
+  if (usados < n) detalhes += ` · E mais ${n - usados}. Detalhes no Painel, página de cada fonte.`
+  return { titulo, detalhes }
+}
+
+/**
+ * Roda a conferência depois da coleta: lê do banco o que a coleta acabou de gravar e avisa o dono se achar problema.
+ * @param {object} p { db, resultados (o que rodada() devolveu), desde (hora do começo da coleta), FONTES, instituicaoDe, avisar, log,
+ *   extras: problemas já achados antes, como "a coleta de São Paulo não rodou" }
+ */
+async function conferirColeta({ db, resultados, desde, FONTES, instituicaoDe, avisar, log = console.log, extras = [] }) {
+  const clientes = Object.values((await db().ref('timeadm/clientes').get()).val() || {}).filter((c) => c && c.id && c.status !== 'suspenso')
+  const grupos = {}
+  for (const c of clientes) (grupos[instituicaoDe(c)] ||= []).push(c)
+  const problemas = [...extras]
+  let conferidos = 0
+  for (const r of resultados) {
+    const grupo = grupos[r.inst] || []
+    if (ehTeste(grupo)) continue
+    conferidos++
+    const nome = (grupo.find((c) => c.nome) || {}).nome || r.inst
+    const base = `instituicoes_extensoes/${r.inst}`
+    const lugar = (await db().ref(`${base}/indicadores/lugar`).get()).val()
+    const dados = {}
+    for (const id of ['convenios_federais', 'transferencias_federais']) dados[id] = (await db().ref(`${base}/indicadores/${id}`).get()).val()
+    const avisos = Object.values((await db().ref(`${base}/alertas_recursos`).get()).val() || {}).filter((a) => a && a.criado_em >= desde)
+    problemas.push(...conferirCliente({ nome, resumo: r, lugar: lugar && !lugar.erro ? lugar : null, dados, avisos, fontes: FONTES }))
+  }
+  log(`Conferência: ${conferidos} cliente(s) conferido(s), ${problemas.length} problema(s).`)
+  const aviso = montarAviso(problemas)
+  if (aviso) await avisar(aviso.titulo, aviso.detalhes, 'conferencia-coleta')
+  return problemas
+}
+
+module.exports = { conferirColeta, conferirCliente, montarAviso, ehTeste, doCliente }
