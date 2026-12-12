@@ -358,6 +358,25 @@ function detalhesEmenda(a, data) {
   ].join(' · ')
 }
 
+const diaBr = (iso) => (/^\d{4}-\d{2}-\d{2}/.test(iso || '') ? iso.slice(0, 10).split('-').reverse().join('/') : '')
+/** Aviso de convênio (dono 12/12: "não diz onde e nem o local"; só dados do cliente, com os detalhes certos).
+ *  Só campos que o Portal traz: órgão, onde fica quem recebe, quem recebe, objeto, valor, liberado e fim da vigência. */
+function detalhesConvenio(a, data) {
+  const prazo = a.tipo === 'prazo_convenio'
+  return [
+    `Convênio ${a.numero || ''}`.trim(),
+    a.origem || 'Governo Federal',
+    `Onde: ${a.onde || '-'}`,
+    `Quem recebe: ${a.convenente || '-'}`,
+    a.objeto ? `Para quê: ${a.objeto}` : '',
+    prazo ? `Valor: ${reais(a.valor_total)}, liberado ${reais(a.liberado)}` : `Liberado agora: ${reais(a.valor)} (total liberado ${reais(a.liberado)} de ${reais(a.valor_total)})`,
+    a.fim ? `Vigência até ${diaBr(a.fim)}` : '',
+    prazo ? 'Depois do fim vem a prestação de contas ao ministério' : '',
+    `Visto em ${data} no Portal da Transparência`,
+    'Detalhes no Painel, página Convênios federais',
+  ].filter(Boolean).join(' · ')
+}
+
 /** Compara, grava os alertas novos e avisa. Na primeira coleta de uma fonte não gera alerta (senão viria tudo de uma vez). */
 async function gerarAlertas(inst, fonteId, antigo, novo) {
   const saude = SAUDE[fonteId]
@@ -378,15 +397,21 @@ async function gerarAlertas(inst, fonteId, antigo, novo) {
     // regra do dono (06/12): todo alerta vai por todos os canais (painel, celular e WhatsApp)
     // alerta com frase pronta (saúde, metas, mínimos da lei) usa o modelo de 3 campos; dinheiro novo usa o de 5 campos.
     // A mensagem já sai completa para o chefe repassar à equipe técnica.
-    if (a.texto) {
+    const conv = a.tipo === 'convenio' || a.tipo === 'prazo_convenio'
+    if (conv) {
+      const det = detalhesConvenio(a, alerta.data)
+      await push(uids, `Alerta: ${a.titulo}`, det)
+      if (COM_BOTOES()) await whatsapp(uids, process.env.WHATSAPP_MODELO_ALERTA || process.env.WHATSAPP_MODELO_SAUDE || 'alerta_dados', [a.titulo, det, alerta.data], inst, noNome, id)
+      else await whatsapp(uids, AVISO(), [`Alerta: ${a.titulo}`, det, PAINEL])
+    } else if (a.texto) {
       await push(uids, `${saude ? 'Alerta de saúde' : 'Alerta'}: ${a.titulo}`, a.texto)
       if (COM_BOTOES()) await whatsapp(uids, process.env.WHATSAPP_MODELO_ALERTA || process.env.WHATSAPP_MODELO_SAUDE || 'alerta_dados', [a.titulo, `${a.texto} · ${a.origem || ''}`, alerta.data], inst, noNome, id)
       else await whatsapp(uids, AVISO(), [`${saude ? 'Alerta de saúde' : 'Alerta'}: ${a.titulo}`, `${a.texto} · ${a.origem || ''} · Data do dado: ${alerta.data}`, PAINEL])
     } else {
       const rotulo = a.tipo === 'receita' ? 'Receita nova' : a.tipo === 'emenda' ? 'Emenda paga' : 'Recurso recebido'
-      await push(uids, `${rotulo}: ${reais(a.valor)}`, a.tipo === 'emenda' ? detalhesEmenda(a, alerta.data) : `${a.titulo} · ${a.origem || ''} · ${a.area_nome || ''}`)
+      await push(uids, `${rotulo}: ${reais(a.valor)}`, a.tipo === 'emenda' ? detalhesEmenda(a, alerta.data) : `${a.titulo}${a.para ? ` · Para: ${a.para}` : ''} · ${a.origem || ''} · ${a.area_nome || ''}`)
       if (COM_BOTOES()) await whatsapp(uids, process.env.WHATSAPP_MODELO || 'recurso_recebido', [reais(a.valor), a.titulo, a.origem || '-', a.area_nome || '-', alerta.data], inst, noNome, id)
-      else await whatsapp(uids, AVISO(), [`${rotulo}: ${reais(a.valor)}`, a.tipo === 'emenda' ? detalhesEmenda(a, alerta.data) : `${a.titulo} · Origem: ${a.origem || '-'} · Área: ${a.area_nome || '-'} · Data: ${alerta.data}`, PAINEL])
+      else await whatsapp(uids, AVISO(), [`${rotulo}: ${reais(a.valor)}`, a.tipo === 'emenda' ? detalhesEmenda(a, alerta.data) : `${a.titulo}${a.para ? ` · Para: ${a.para}` : ''} · Origem: ${a.origem || '-'} · Área: ${a.area_nome || '-'} · Data: ${alerta.data}`, PAINEL])
     }
   }
   return novos
@@ -394,4 +419,4 @@ async function gerarAlertas(inst, fonteId, antigo, novo) {
 
 // Recursos federais (dono 11/12): transferências da União por ministério e convênios federais
 Object.assign(COMPARAR, require('./alertas-federais'))
-module.exports = { gerarAlertas, COMPARAR, SAUDE, areaDoOrgao, whatsapp, detalhesEmenda, lugarDoGasto }
+module.exports = { gerarAlertas, COMPARAR, SAUDE, areaDoOrgao, whatsapp, detalhesEmenda, detalhesConvenio, lugarDoGasto }
