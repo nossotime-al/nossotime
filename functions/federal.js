@@ -145,7 +145,8 @@ function ministerioDe(reg) {
   const org = sem([txt(pega(reg, 'orgaoSuperior', 'orgaoMaximo')), txt(pega(reg, 'orgao', 'orgaoVinculado', 'unidadeGestora'))].join(' '))
   if (/\bsaude\b|fundo nacional de saude/.test(org)) return 'saude'
   if (/educacao|fnde|fundeb/.test(org)) return 'educacao'
-  if (/assistencia social|desenvolvimento social|desenvolvimento e assistencia|cidadania|fundo nacional de assistencia|\bfnas\b/.test(org)) return 'assistencia'
+  // "cidadania" só o antigo Ministério da Cidadania; o de Direitos Humanos e Cidadania não é Assistência Social (12/12)
+  if (/assistencia social|desenvolvimento social|desenvolvimento e assistencia|ministerio da cidadania|fundo nacional de assistencia|\bfnas\b/.test(org)) return 'assistencia'
   const fn = pega(reg, 'funcao.codigo', 'codigoFuncao')
   const fnome = sem(txt(pega(reg, 'funcao', 'nomeFuncao')))
   if (String(fn) === '10' || fnome === 'saude') return 'saude'
@@ -155,6 +156,11 @@ function ministerioDe(reg) {
 }
 /** Registro do próprio Estado (não de uma cidade): favorecido estadual ou sem cidade. */
 const ehDoEstado = (nome) => /\bestado\b|estadual|governo do|secretaria de estado/.test(sem(nome))
+/** Registro da própria prefeitura: município, prefeitura, secretaria ou fundo municipal (não ONG, universidade ou consórcio).
+ *  Dono 12/12: "não quero saber de outras informações a não ser dos clientes". */
+const ehDoMunicipio = (nome) => /\bmunicipio\b|prefeitura|\bmunicipal\b/.test(sem(nome))
+/** Entidade privada (associação, instituto, fundação, empresa...): nunca conta como dinheiro do cliente. */
+const ehPrivado = (nome) => /\b(associacao|instituto|fundacao|universidade|faculdade|centro universitario|sociedade|cooperativa|sindicato|federacao|confederacao|igreja|paroquia|ltda|eireli|ong|oscip|consorcio|intermunicipal)\b/.test(sem(nome)) && !ehDoEstado(nome) && !ehDoMunicipio(nome)
 
 /* ------------------------------------------------------------------ 1) transferências da União, por ministério */
 /** Resume os registros de um mês: { ministério: { total, acoes: { nome: valor } } }, do Estado e de cada cidade. */
@@ -171,8 +177,10 @@ function resumoMes(itens, lugar, cidades) {
     // o nome da ação vira chave no banco, que não aceita . # $ / [ ] (ex.: "Lei N. 10.973/2004" derrubava a gravação)
     const acao = chaveSegura(titulo(txt(pega(t, 'acao', 'nomeAcao', 'programa', 'tipoTransferencia')) || 'Outros'))
     let destino = 'proprio'
+    const fav = txt(pega(t, 'favorecido', 'nomeFavorecido'))
+    // só o dinheiro do cliente (dono 12/12): repasse a entidade privada da cidade ou do estado não entra
+    if (fav && ehPrivado(fav)) continue
     if (lugar.tipo === 'estado') {
-      const fav = txt(pega(t, 'favorecido', 'nomeFavorecido'))
       const c = cidadeDe(t, cidades, 'municipio.codigoIBGE', 'municipio.codigoIbge', 'codigoIBGE', 'codigoIbge', 'municipio.codigo')
       if (c && !ehDoEstado(fav)) destino = c.codigo
       else if (!c && !ehDoEstado(fav)) {
@@ -249,7 +257,8 @@ function lerConvenio(c, cidades) {
     numero: String(pega(c, 'dimConvenio.numero', 'numero', 'numeroConvenio', 'id') || ''),
     objeto: String(pega(c, 'dimConvenio.objeto', 'objeto') || '').slice(0, 300),
     situacao: titulo(txt(pega(c, 'situacao', 'situacaoConvenio'))),
-    orgao: titulo(txt(pega(c, 'orgao', 'orgaoConcedente', 'orgaoSuperior'))),
+    orgao: titulo(txt(pega(c, 'orgao', 'orgaoConcedente', 'orgaoSuperior'))).replace(/\s*-\s*unidades com v[ií]nculo direto\s*$/i, ''),
+    onde: ondeDe(c),
     convenente: titulo(txt(pega(c, 'convenente', 'nomeConvenente'))),
     ministerio: m,
     valor: valor(pega(c, 'valor', 'valorTotal', 'valorConvenio')),
@@ -259,6 +268,14 @@ function lerConvenio(c, cidades) {
     fim, ultima_liberacao: diaIso(pega(c, 'dataUltimaLiberacao')),
     cidade: cid ? cid.codigo : null,
   }
+}
+/** Cidade e estado de quem recebe, como o Portal dá ("Maceió (AL)"); sem cidade, o estado. */
+function ondeDe(c) {
+  const cid = txt(pega(c, 'municipioConvenente.nomeIBGE', 'municipioConvenente.nome', 'convenente.municipio.nomeIBGE', 'municipio.nomeIBGE'))
+  const uf = txt(pega(c, 'municipioConvenente.uf.sigla', 'convenente.municipio.uf.sigla', 'municipio.uf.sigla', 'uf.sigla', 'uf'))
+  if (cid) return `${titulo(cid)}${uf ? ` (${String(uf).toUpperCase()})` : ''}`
+  const ufNome = UFS[String(uf || '').toUpperCase()]
+  return ufNome ? `Estado de ${ufNome}` : ''
 }
 const encerrado = (s) => /conclu|encerr|cancel|extint|rescind|anulad|arquiv|baixad/.test(sem(s))
 
@@ -299,7 +316,10 @@ async function coletarConvenios(lugar, { limiteMs = PRAZO_PADRAO, hoje = new Dat
       lista: [...vig.sort((a, b) => (a.fim || '9').localeCompare(b.fim || '9')), ...l.filter((c) => !vig.includes(c)).sort((a, b) => (b.fim || '').localeCompare(a.fim || ''))].slice(0, 60),
     }
   }
-  const proprios = estado ? recentes.filter((c) => !c.cidade && ehDoEstado(c.convenente)) : recentes
+  // só os convênios do próprio cliente (dono 12/12): no Estado, o governo; na cidade, a prefeitura (não ONG nem universidade)
+  if (recentes.length && recentes.every((c) => !c.convenente)) throw new Error('O Portal mudou o formato dos convênios (sem quem recebe). O último dado bom continua.')
+  const proprios = estado ? recentes.filter((c) => !c.cidade && ehDoEstado(c.convenente)) : recentes.filter((c) => ehDoMunicipio(c.convenente) || sem(c.convenente) === sem(lugar.nome))
+  for (const c of proprios) if (!c.onde) c.onde = estado ? `Estado de ${UFS[lugar.uf] || lugar.nome}` : `${lugar.nome}${lugar.uf ? ` (${lugar.uf})` : ''}`
   const out = {
     valor: somar(proprios).valor, unidade: 'R$', fonte: 'Portal da Transparência (CGU) · convênios',
     rotulo: estado ? `Convênios federais do ${lugar.nome}` : `Convênios federais de ${lugar.nome}`,
@@ -474,5 +494,5 @@ const FONTES_FEDERAIS = [
 
 module.exports = {
   FONTES_FEDERAIS, MINISTERIOS, coletarTransferencias, coletarConvenios, coletarBeneficios, coletarEmendas,
-  ministerioDe, destinoDe, resumoMes, chaveSegura, valor, diaIso, mesesAtras, _paraTeste,
+  ministerioDe, destinoDe, resumoMes, chaveSegura, ehDoMunicipio, ehPrivado, valor, diaIso, mesesAtras, _paraTeste,
 }

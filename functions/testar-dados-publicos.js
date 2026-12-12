@@ -319,6 +319,31 @@ teste('emendas: autor que passou a ser conferido não gera aviso de "emenda paga
   assert.ok(!/[\n\t]/.test(t), 'WhatsApp não aceita quebra de linha no campo do modelo')
 })
 
+teste('convênios: só os do cliente, na pasta certa, e aviso com onde, quem recebe e fim', async () => {
+  // 12/12: aviso de um convênio do Ministério dos Direitos Humanos chegou sem onde nem quem recebe; dono: "não quero
+  // saber de outras informações a não ser dos clientes"
+  process.env.PORTAL_TRANSPARENCIA_CHAVE ||= 'teste'
+  const federal = require('./federal')
+  const { COMPARAR, detalhesConvenio } = require('./alertas')
+  const conv = (numero, convenente, orgao, fim) => ({ dimConvenio: { numero, objeto: 'APOIO A\nPROJETO' }, situacao: 'EM EXECUÇÃO', valor: 1000, valorLiberado: 400, dataFinalVigencia: fim,
+    orgao: { descricao: orgao }, convenente: { nome: convenente }, municipioConvenente: { codigoIBGE: '2704302', nomeIBGE: 'MACEIÓ', uf: { sigla: 'AL' } } })
+  const itens = [conv('03047/2026', 'ASSOCIACAO BENEFICENTE X', 'MINISTERIO DOS DIREITOS HUMANOS E CIDADANIA - UNIDADES COM VINCULO DIRETO', '2027-01-11'),
+    conv('900001', 'MUNICIPIO DE MACEIO', 'MINISTERIO DOS DIREITOS HUMANOS E CIDADANIA - UNIDADES COM VINCULO DIRETO', '2027-01-11')]
+  federal._paraTeste({ fetch: async (url) => ({ ok: true, status: 200, json: async () => (/pagina=1(&|$)/.test(url) && /convenios/.test(url) ? itens : []) }), espera: async () => {} })
+  const c = await federal.coletarConvenios({ tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' }, { hoje: new Date('2026-12-12T12:00:00Z') })
+  assert.deepStrictEqual(c.lista.map((x) => x.numero), ['900001'], 'convênio de associação da cidade não é da prefeitura')
+  assert.strictEqual(c.lista[0].ministerio, 'outras', 'Direitos Humanos e Cidadania não é Assistência Social')
+  assert.strictEqual(federal.ministerioDe({ orgaoSuperior: { descricao: 'MINISTERIO DA CIDADANIA' } }), 'assistencia')
+  const l = COMPARAR.convenios_federais({ coletado_em: 1, lista: [], terminando: [] }, c)
+  assert.strictEqual(l.length, 1)
+  const t = detalhesConvenio(l[0], '12/12/2026')
+  for (const r of [/Onde: Maceió \(AL\)/, /Quem recebe: Municipio de Maceio/, /Para quê: APOIO A PROJETO/, /Vigência até 11\/01\/2027/, /Valor: R\$/]) assert.match(t, r, 'aviso sem o detalhe: ' + t)
+  assert.ok(!/Vínculo Direto/i.test(t), 'nome do órgão tem que sair limpo: ' + t)
+  assert.ok(!/[\n\t]/.test(t), 'WhatsApp não aceita quebra de linha no campo do modelo')
+  const r = federal.resumoMes([{ valor: 10, favorecido: { descricao: 'ASSOCIACAO X' } }, { valor: 5, favorecido: { descricao: 'FUNDO MUNICIPAL DE SAUDE' } }, { valor: 3 }], { tipo: 'municipio', codigo: '2704302' }, [])
+  assert.strictEqual(r.proprio.outras, 8, 'repasse a entidade privada não é dinheiro da prefeitura')
+})
+
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {
