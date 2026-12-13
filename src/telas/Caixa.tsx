@@ -18,16 +18,21 @@ export function Caixa({ itens, filtro, ir, veTudo, eu, notificacoes = [] }: { it
   const [busca, setBusca] = useState('')
   const f = FILTROS.some((x) => x.f === filtro) ? filtro : 'abertos'
   const b = busca.trim().toLowerCase()
-  const lista = itens.filter((i) => {
+  const passa = (i: Item, filtroDe: string) => {
     if (b && !(`${i.titulo} ${i.descricao ?? ''} ${i.criador_nome} ${Object.values(i.participantes ?? {}).map((p) => p.nome).join(' ')}`.toLowerCase().includes(b))) return false
-    if (f === 'abertos') return !fechado(i)
-    if (f === 'atrasados') return atrasado(i)
-    if (f === 'urgentes') return i.nivel === 'urgente' && !fechado(i)
-    if (f === 'monitoramento') return i.formato === 'monitoramento'
-    if (f === 'obras') return i.formato === 'obra'
-    if (f === 'fechados') return fechado(i)
+    if (filtroDe === 'abertos') return !fechado(i)
+    if (filtroDe === 'atrasados') return atrasado(i)
+    if (filtroDe === 'urgentes') return i.nivel === 'urgente' && !fechado(i)
+    if (filtroDe === 'monitoramento') return i.formato === 'monitoramento'
+    if (filtroDe === 'obras') return i.formato === 'obra'
+    if (filtroDe === 'fechados') return fechado(i)
     return true
-  }).sort(ordenar)
+  }
+  const lista = itens.filter((i) => passa(i, f)).sort(ordenar)
+  // lote 1 (13/12): cada filtro mostra quantos tem, como no desenho aprovado; o filtro em si não mudou
+  const conta = (filtroDe: string) => itens.reduce((t, i) => t + (passa(i, filtroDe) ? 1 : 0), 0)
+  const comNovidade = lista.filter((i) => novidades.has(i.id))
+  const semNovidade = lista.filter((i) => !novidades.has(i.id))
   // dono 07/12: na tela do chefe o nome é "Meus comandos"; tarefas dos servidores aparecem identificadas
   // e a que o chefe monitora ganha a marca "Monitorando"
   const tags = (i: Item) => {
@@ -38,19 +43,28 @@ export function Caixa({ itens, filtro, ir, veTudo, eu, notificacoes = [] }: { it
   }
   const nomeLista = meus ? 'Meus comandos' : 'Minhas tarefas'
   return (
-    <>
+    <div className="dem">
       {meus && eu && (filtro === 'meus' || !filtro) && <><Titulo sobre={veTudo ? 'VISÃO DO SECRETÁRIO' : 'MINHAS DEMANDAS'} titulo="Demandas" /><MeusAbertos eu={eu} lista={abertos} /></>}
       {meus && eu && filtro && filtro !== 'meus' && abertos.some((a) => !a.resolvido_em) && <button className="ab-atalho" onClick={() => ir('#caixa/meus')}>Meus comandos abertos · {abertos.filter((a) => !a.resolvido_em).length}<span>›</span></button>}
       <Titulo sobre={veTudo ? 'VISÃO DO SECRETÁRIO · TUDO' : 'MINHAS DEMANDAS'} titulo={nomeLista}><BotaoRelatorio gerar={(d) => relatorioItens(lista, d, nomeLista, `${FILTROS.find((x) => x.f === f)?.t}${b ? ` · busca: ${busca}` : ''}`)} /></Titulo>
-      <div className="filtros">{FILTROS.map((x) => <button key={x.f} className={'pilula' + (x.f === f ? ' on' : '')} onClick={() => ir('#caixa/' + x.f)}>{x.t}</button>)}</div>
-      <input className="busca" placeholder="Buscar" value={busca} onChange={(e) => setBusca(e.target.value)} />
+      <div className="filtros dem-filtros" role="group" aria-label="Filtrar">{FILTROS.map((x) => <button key={x.f} type="button" aria-pressed={x.f === f} className={'pilula' + (x.f === f ? ' on' : '')} onClick={() => ir('#caixa/' + x.f)}>{x.t}<span className="dem-conta">{conta(x.f)}</span></button>)}</div>
+      <label className="dem-busca">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+        <input className="busca" type="search" placeholder="Buscar" aria-label="Buscar" value={busca} onChange={(e) => setBusca(e.target.value)} />
+      </label>
       {!lista.length && <p className="dica">Nada aqui.</p>}
-      {/* B2-03: cartões com novidade sobem para o topo, com o motivo */}
-      {lista.some((i) => novidades.has(i.id)) && <p className="nt-sec-caixa">COM NOVIDADE ({lista.filter((i) => novidades.has(i.id)).length})</p>}
-      {lista.filter((i) => novidades.has(i.id)).map((i) => { const n = novidades.get(i.id)!; return <CartaoItem key={i.id} i={i} tags={tags(i)} novidade={`${motivoCurto(n)}${n.prazo ? '' : ' · ' + quandoCurto(n.em)}`} abrir={() => ir('#item/' + i.id)} /> })}
-      {lista.some((i) => novidades.has(i.id)) && lista.some((i) => !novidades.has(i.id)) && <p className="nt-sec-caixa">OUTROS</p>}
-      {lista.filter((i) => !novidades.has(i.id)).map((i) => <CartaoItem key={i.id} i={i} tags={tags(i)} abrir={() => ir('#item/' + i.id)} />)}
-    </>
+      <div className={'dem-grupos' + (comNovidade.length && semNovidade.length ? ' dois' : '')}>
+        {/* B2-03: cartões com novidade sobem para o topo, com o motivo */}
+        {comNovidade.length > 0 && <section className="dem-grupo novidade">
+          <p className="nt-sec-caixa">COM NOVIDADE ({comNovidade.length})</p>
+          {comNovidade.map((i) => { const n = novidades.get(i.id)!; return <CartaoItem key={i.id} i={i} tags={tags(i)} novidade={`${motivoCurto(n)}${n.prazo ? '' : ' · ' + quandoCurto(n.em)}`} abrir={() => ir('#item/' + i.id)} /> })}
+        </section>}
+        {semNovidade.length > 0 && <section className="dem-grupo">
+          {comNovidade.length > 0 && <p className="nt-sec-caixa">OUTROS</p>}
+          {semNovidade.map((i) => <CartaoItem key={i.id} i={i} tags={tags(i)} abrir={() => ir('#item/' + i.id)} />)}
+        </section>}
+      </div>
+    </div>
   )
 }
 

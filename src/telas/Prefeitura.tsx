@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { onValue, ref } from 'firebase/database'
 import { escutarItensDe, escutarSecretarias } from '../lib/dados'
 import { db, entrarNaSecretaria } from '../lib/firebase'
@@ -47,7 +47,7 @@ export function Prefeitura(_: { orgaos: OrgaoNT[]; trocar: (o: OrgaoNT) => void 
           const l = dados[s.org]
           const n = l ? numeros(l) : null
           return (
-            <button key={s.org} className="sc-cartao" onClick={() => { setAberta(s.org); scrollTo(0, 0) }}>
+            <button key={s.org} className={'sc-cartao' + (n ? ' com-pct' : '')} data-pct={n ? n.pct : undefined} style={n ? { '--p': n.pct } as CSSProperties : undefined} aria-label={n ? `${s.nome}: ${n.andamento} em aberto, ${n.urgentes} urgentes, ${n.atrasados} atrasados, ${n.pct}% no prazo` : s.nome} onClick={() => { setAberta(s.org); scrollTo(0, 0) }}>
               <span className="sc-nome">{s.nome}<i aria-hidden="true">›</i></span>
               {n ? (
                 <span className="sc-nums">

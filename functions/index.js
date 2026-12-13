@@ -142,6 +142,7 @@ functions.cloudEvent('opInspecao', async (ev) => {
 require('./vigias')
 require('./semanal')
 require('./passe')
+require('./codigoWhats') // dono 13/12: código da segunda etapa do Time ADM pelo WhatsApp
 require('./coleta')
 require('./cobrancas') // cobrança séria: reenvio em 2 horas (função HTTP reenviarCobrancas)
 require('./ia') // IA do app (Gemini) com limite de gasto por cliente
