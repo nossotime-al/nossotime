@@ -7,7 +7,8 @@ import { writeFileSync } from 'node:fs'
 
 const APPS = { timeoperacao: 'Time em Campo', timeadm: 'Time ADM' }
 const PUBLICACOES = ['Publicar interface']
-const PASSO_TRAVA = /^Travas|testar-dados-publicos|testar-raiox|travas\.mjs/i
+// passo de trava: o nome começa com "Travas" ou roda um dos conferidores
+const ehPassoDeTrava = (nome = '') => /^Travas/i.test(nome) || /testar-dados-publicos|testar-raiox|travas\.mjs/i.test(nome)
 // olha as últimas 26 horas: se o GitHub recusar a consulta numa hora (limite de consultas sem conta), a hora seguinte pega;
 // cada publicação barrada avisa uma vez só (o robo-whatsapp-rodar.js não repete o mesmo aviso em 24 horas)
 const JANELA = (Number(process.env.JANELA_HORAS) || 26) * 3600e3
@@ -25,7 +26,7 @@ for (const [repo, app] of Object.entries(APPS)) {
     for (const run of runs) {
       if (!PUBLICACOES.includes(run.name) || Date.now() - Date.parse(run.updated_at) > JANELA) continue
       const { jobs = [] } = await gh(`${repo}/actions/runs/${run.id}/jobs`)
-      const passo = jobs.flatMap((j) => j.steps || []).find((s) => s.conclusion === 'failure' && PASSO_TRAVA.test(s.name))
+      const passo = jobs.flatMap((j) => j.steps || []).find((s) => s.conclusion === 'failure' && ehPassoDeTrava(s.name))
       if (!passo) continue
       falhas.push({ app, perfil: 'publicação', tela: run.name, codigo: 'VIGIA-TRAVA',
         detalhe: `uma trava achou de volta um erro que já tinha sido corrigido, e a publicação de ${quando(run.created_at)} não foi para o ar. ` +
