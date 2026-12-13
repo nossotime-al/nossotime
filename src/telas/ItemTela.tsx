@@ -1,7 +1,7 @@
 import { Ajuda } from './Ajuda'
 import { pedirSenha } from './PedirSenha'
 import { Icone } from '../icones'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import {
   aceitarApoio, adicionarApoio, iniciarItem, recusarApoio, cancelarItem, cobrar, editarItem, monitorar, repassarItem, comentar, concluirParte, definirPctProjeto, pedirIA, encerrarDiligencia, escutarDiligencia, informarMinhaParte, enviarVarios, excluirItem, fecharItem, informarProgresso, reabrirItem, rejeitarItem, validarProgresso, avancar, registrarEntrega,
 } from '../lib/dados'
@@ -91,6 +91,8 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
       )}
       {noRadar(i) && <p className="radar-faixa grande"><Icone n="olho" t={16} />Esta tarefa está no radar do(a) {Object.values(i.radar ?? {}).join(', ')}</p>}
       {i.descricao && <p className="descricao"><ComArroba texto={i.descricao} /></p>}
+      {/* lote 2 (13/12): prazo, andamento e responsável juntos num resumo; mesmas informações de antes */}
+      <section className={'it-resumo' + (i.formato !== 'simples' ? ' com-pct' : '')}>
       <div className="fatos">
         <span>⏱️ Prazo: <b>{quando(i.prazo)}</b> {aberto && <em className={atrasado(i) ? 'alerta' : ''}>({falta(i.prazo)})</em>}</span>
         {i.local && <span>📍 {i.local}</span>}
@@ -99,8 +101,9 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
         {i.medida && <span>{semPct(i) ? '📦 Sem porcentagem (por entregas)' : '📈 Com porcentagem'}</span>}
       </div>
       {i.formato !== 'simples' && (semPct(i)
-        ? <div className="pct-grande"><b>{andamento(i)}</b></div>
-        : <div className="pct-grande"><b>{p}%</b><Barra pct={p} /></div>)}
+        ? <div className="pct-grande sem-pct"><b>{andamento(i)}</b></div>
+        : <div className="pct-grande" style={{ '--p': p } as CSSProperties} role="img" aria-label={`Andamento ${p}%`}><b>{p}%</b><Barra pct={p} /></div>)}
+      </section>
 
       {i.formato === 'obra' && fotos.length > 0 && <section className="bloco"><h2>📸 Fotos da obra</h2><Anexos lista={fotos} /></section>}
 

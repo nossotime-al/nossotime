@@ -350,3 +350,113 @@
 .ap-lista .ap-op[aria-checked="true"] { border-color:var(--acento); box-shadow:0 0 0 3px color-mix(in srgb, var(--acento) 18%, transparent) }
 [data-ap="marca"] .ap-lista .ap-op[aria-checked="true"] { border-color:var(--marca); box-shadow:0 0 0 3px rgba(217,166,55,.2) }
 .ap-lista .ap-op.on { outline:0 }
+
+/* ================================================================== LOTE 2 (aprovado em 13/12): comando aberto, novo comando e reuniões */
+
+/* ---------- comando aberto e reunião aberta (.detalhe) */
+[data-ap] .detalhe { max-width:880px; margin:0 auto }
+[data-ap] .detalhe .voltar { display:inline-flex; gap:6px; min-height:40px; padding:6px 14px 6px 10px; border-radius:999px; border:1px solid var(--linha); background:var(--cartao); color:var(--texto); font-weight:600 }
+[data-ap] .detalhe h1 { font-family:Outfit,Inter,sans-serif; font-size:26px; line-height:1.2; font-weight:600; letter-spacing:-.01em; margin:12px 0 6px }
+[data-ap] .detalhe .descricao { border-radius:var(--raio); padding:14px 16px; line-height:1.5 }
+[data-ap] .detalhe .bloco:not(.painel) { padding:16px; border-radius:var(--raio); background:var(--cartao); border:1px solid var(--linha); box-shadow:var(--sombra) }
+[data-ap] .detalhe .bloco.painel { padding:18px; border-radius:var(--raio); border:1.5px solid var(--acento); background:var(--cartao) }
+[data-ap] .detalhe .pessoa-linha:last-child, [data-ap] .detalhe .registro:last-child { border-bottom:0 }
+[data-ap] .it-resumo { display:grid; gap:14px; align-items:center; margin:14px 0; padding:16px; border-radius:var(--raio); background:var(--cartao); border:1px solid var(--linha); box-shadow:var(--sombra) }
+[data-ap] .it-resumo .fatos { margin:0; gap:8px }
+[data-ap] .it-resumo .fatos > span { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px; padding-bottom:8px; border-bottom:1px solid var(--linha) }
+[data-ap] .it-resumo .fatos > span:last-child { border-bottom:0; padding-bottom:0 }
+[data-ap] .it-resumo .pct-grande { margin:0 }
+[data-ap] .acoes-item .grande { border-radius:16px; font-weight:700 }
+[data-ap] .acoes-item .mais-acoes { border-radius:14px }
+/* histórico em linha do tempo */
+[data-ap] .detalhe .registro { position:relative; padding:10px 0 10px 20px; border-bottom:0 }
+[data-ap] .detalhe .registro::before { content:""; position:absolute; left:4px; top:16px; width:9px; height:9px; border-radius:50%; background:var(--acento) }
+[data-ap] .detalhe .registro::after { content:""; position:absolute; left:8px; top:28px; bottom:-10px; width:1.5px; background:var(--linha) }
+[data-ap] .detalhe .registro:last-child::after { display:none }
+[data-ap] .detalhe .registro.cobranca::before { background:var(--alerta) }
+[data-ap] .detalhe .bloco.destaque .registro::before, [data-ap] .detalhe .bloco.destaque .registro::after { display:none }
+[data-ap] .detalhe .bloco.destaque .registro { padding-left:0 }
+
+/* anel de andamento (Aurora e Marca) */
+[data-ap="aurora"] .it-resumo.com-pct, [data-ap="marca"] .it-resumo.com-pct { grid-template-columns:auto minmax(0,1fr) }
+[data-ap="aurora"] .it-resumo .pct-grande:not(.sem-pct), [data-ap="marca"] .it-resumo .pct-grande:not(.sem-pct) { order:-1; position:relative; width:104px; height:104px; border-radius:50%; display:grid; place-items:center;
+  background:conic-gradient(var(--ap-anel, #2563EB) calc(var(--p, 0) * 1%), var(--chip) 0) }
+[data-ap="aurora"] .it-resumo .pct-grande:not(.sem-pct)::before, [data-ap="marca"] .it-resumo .pct-grande:not(.sem-pct)::before { content:""; position:absolute; inset:10px; border-radius:50%; background:var(--cartao) }
+[data-ap="aurora"] .it-resumo .pct-grande:not(.sem-pct) b, [data-ap="marca"] .it-resumo .pct-grande:not(.sem-pct) b { position:relative; font:600 24px Outfit,Inter,sans-serif; color:var(--texto) }
+[data-ap="aurora"] .it-resumo .pct-grande .barra, [data-ap="marca"] .it-resumo .pct-grande .barra { display:none }
+[data-ap="marca"] .it-resumo { --ap-anel:#C9962B }
+
+[data-ap="aurora"] .detalhe .bloco:not(.painel), [data-ap="aurora"] .it-resumo { background:var(--ap-vidro); border-color:var(--ap-vidro-b); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px) }
+[data-ap="aurora"] .acoes-item .primario.grande { background:var(--ap-grad); box-shadow:0 12px 26px rgba(30,63,174,.28) }
+
+/* Cockpit: números em blocos e barra de andamento em gomos */
+[data-ap="cockpit"] .detalhe h1 { font-weight:500 }
+[data-ap="cockpit"] .it-resumo { border-radius:12px; background:rgba(255,255,255,.03) }
+[data-ap="cockpit"] .it-resumo .fatos { grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:8px }
+[data-ap="cockpit"] .it-resumo .fatos > span { flex-direction:column; align-items:flex-start; gap:2px; padding:10px 12px; border:1px solid var(--linha); border-radius:10px; font-size:12.5px; color:var(--suave) }
+[data-ap="cockpit"] .it-resumo .fatos > span b { color:var(--texto); font-size:15px }
+[data-ap="cockpit"] .it-resumo .pct-grande { display:flex; align-items:center; gap:14px; flex-direction:row-reverse; padding:12px; border-radius:10px; border:1px solid var(--linha) }
+[data-ap="cockpit"] .it-resumo .pct-grande b { font:600 26px Outfit,Inter,sans-serif; color:var(--texto) }
+[data-ap="cockpit"] .it-resumo .pct-grande .barra { flex:1; height:10px; margin:0; border-radius:2px; background:repeating-linear-gradient(90deg,rgba(91,184,245,.16) 0 14px,transparent 14px 18px) }
+[data-ap="cockpit"] .it-resumo .pct-grande .barra i { background:repeating-linear-gradient(90deg,#5BB8F5 0 14px,transparent 14px 18px); box-shadow:none }
+[data-ap="cockpit"] .detalhe .bloco:not(.painel) { border-radius:12px; background:rgba(255,255,255,.03) }
+[data-ap="cockpit"] .acoes-item .primario.grande { border-radius:10px; box-shadow:0 0 22px rgba(91,184,245,.3) }
+[data-ap="cockpit"] .detalhe .registro::before { border-radius:2px }
+
+/* Marca: título na faixa azul-marinho, cartão branco com prazo e anel dourado */
+[data-ap="marca"] .detalhe .voltar { background:#fff }
+[data-ap="marca"] .detalhe > .l1 .tag:not(.u):not(.a):not(.v) { background:#EFE9DB; color:#6B5A2E }
+[data-ap="marca"] .it-resumo { border:0; box-shadow:0 14px 34px rgba(10,37,64,.1) }
+[data-ap="marca"] .acoes-item .primario.grande { background:linear-gradient(135deg,#E2B550,#C9962B); color:#0A2540; box-shadow:0 12px 26px rgba(201,150,43,.32) }
+[data-ap="marca"] .detalhe .registro::before { background:#C9962B }
+[data-ap="marca"] .detalhe .bloco > h2 { color:#8A7A55 }
+
+/* ---------- novo comando: escolha, por voz, revisão e formulário */
+[data-ap] .form .opcoes .opcao { min-height:52px; border-radius:14px; border:1.5px solid var(--linha); background:var(--cartao); text-align:left; font-weight:600 }
+[data-ap] .form .opcoes .opcao.on { outline:0; border-color:var(--acento); background:color-mix(in srgb, var(--acento) 10%, var(--cartao)); box-shadow:0 0 0 3px color-mix(in srgb, var(--acento) 16%, transparent) }
+[data-ap="marca"] .form .opcoes .opcao.on { border-color:#C9962B; background:#FBF3DF; box-shadow:0 0 0 3px rgba(201,150,43,.18) }
+[data-ap] .form .campo input, [data-ap] .form .campo select, [data-ap] .form .campo textarea { min-height:50px; border-radius:14px }
+[data-ap] .form .campo input:focus, [data-ap] .form .campo select:focus, [data-ap] .form .campo textarea:focus { outline:0; border-color:var(--acento); box-shadow:0 0 0 3px color-mix(in srgb, var(--acento) 18%, transparent) }
+[data-ap] .form > .primario.largo { min-height:56px; border-radius:16px; font-size:16px; font-weight:700; background:var(--ap-grad, var(--primario)) }
+[data-ap="marca"] .form > .primario.largo { color:#0A2540 }
+[data-ap="cockpit"] .form > .primario.largo { border-radius:10px; background:#5BB8F5; color:#061630 }
+@media (min-width:760px) { [data-ap] .form { max-width:760px } }
+
+/* tela de voz e escolha (mesmo componente; só cor e forma) */
+[data-ap="aurora"] .cv { background:radial-gradient(420px 320px at 50% 70%,rgba(37,99,235,.12),transparent 65%),transparent; color:#0B1F3F }
+[data-ap="aurora"] .cv-topo b, [data-ap="aurora"] .cv-cartao b { color:#0B1F3F }
+[data-ap="aurora"] .cv-volta { color:#0B1F3F; background:#fff; border-radius:50% }
+[data-ap="aurora"] .cv-sub, [data-ap="aurora"] .cv-dica.esq, [data-ap="aurora"] .cv-campo > span { color:#5B6B86 }
+[data-ap="aurora"] .cv-texto { background:rgba(255,255,255,.8); border-color:rgba(15,40,90,.08); color:#0B1F3F }
+[data-ap="aurora"] .cv-cartao.voz { background:linear-gradient(135deg,#0B1F3F,#1E3FAE 60%,#2563EB) }
+[data-ap="aurora"] .cv-cartao.voz b, [data-ap="aurora"] .cv-cartao.voz small { color:#fff }
+[data-ap="aurora"] .cv-cartao.man { background:rgba(255,255,255,.8); border-color:rgba(15,40,90,.08) } [data-ap="aurora"] .cv-cartao.man small { color:#5B6B86 }
+[data-ap="aurora"] .cv-acao { background:#fff; border-color:rgba(15,40,90,.08); color:#0B1F3F } [data-ap="aurora"] .cv-acao.pronto { background:#0B1F3F; color:#fff }
+[data-ap="aurora"] .cv-seg button { background:#E8EEF9; color:#33415C } [data-ap="aurora"] .cv-seg button.on { background:#0B1F3F; color:#fff }
+[data-ap="aurora"] .cv-mini { background:#E8EEF9; color:#1E3FAE }
+[data-ap="aurora"] .cv-disse { color:#33415C }
+
+[data-ap="cockpit"] .cv { background:transparent }
+[data-ap="cockpit"] .cv-cartao, [data-ap="cockpit"] .cv-acao, [data-ap="cockpit"] .cv-texto { border-radius:12px }
+[data-ap="cockpit"] .cv-cartao.voz { background:linear-gradient(135deg,rgba(91,184,245,.28),rgba(91,184,245,.06)); border:1px solid rgba(91,184,245,.5); box-shadow:0 0 30px rgba(91,184,245,.18) }
+[data-ap="cockpit"] .cv-acao.pronto { background:#5BB8F5; color:#061630 } [data-ap="cockpit"] .cv-seg button.on { background:#5BB8F5; color:#061630 }
+
+[data-ap="marca"] .cv { background:linear-gradient(#0A2540 0 330px,transparent 330px) }
+[data-ap="marca"] .cv-cartao.voz { background:linear-gradient(135deg,#E2B550,#C9962B); color:#0A2540; box-shadow:0 14px 30px rgba(201,150,43,.32) }
+[data-ap="marca"] .cv-cartao.voz b, [data-ap="marca"] .cv-cartao.voz small { color:#0A2540 } [data-ap="marca"] .cv-cartao.voz em { background:rgba(10,37,64,.12) }
+[data-ap="marca"] .cv-cartao.man { background:#fff; border-color:#E6DFCF; color:#0A2540 } [data-ap="marca"] .cv-cartao.man b { color:#0A2540 } [data-ap="marca"] .cv-cartao.man small { color:#6B7385 }
+[data-ap="marca"] .cv-cartao.man .cv-ic { background:#FBF3DF; color:#9A6E00 }
+[data-ap="marca"] .cv-acao.pronto { background:linear-gradient(135deg,#E2B550,#C9962B); color:#0A2540 }
+[data-ap="marca"] .cv-seg button.on { background:#D9A637; color:#0A2540 }
+[data-ap="marca"] .cv-onda.on i { background:#E2B550 }
+
+/* ---------- reuniões: lista e reunião aberta */
+[data-ap] .reuniao-mini { border-radius:var(--raio); padding:14px 16px }
+[data-ap] .reuniao-mini strong { font-size:16px }
+[data-ap="aurora"] .reuniao-mini { background:var(--ap-vidro); border:1px solid var(--ap-vidro-b); border-left:4px solid #2563EB; box-shadow:0 10px 26px rgba(20,45,100,.06) }
+[data-ap="aurora"] .reuniao-mini.vermelho { border-left-color:#E5484D } [data-ap="aurora"] .reuniao-mini.amarelo { border-left-color:#D9A637 }
+[data-ap="cockpit"] .reuniao-mini { border-radius:10px; background:rgba(255,255,255,.03); border:1px solid var(--linha); border-left:3px solid #5BB8F5 }
+[data-ap="cockpit"] .reuniao-mini.vermelho { border-left-color:#FF6B6B } [data-ap="cockpit"] .reuniao-mini.amarelo { border-left-color:#E5B94E }
+[data-ap="cockpit"] .reuniao-mini .tag { border-radius:4px; text-transform:uppercase; letter-spacing:.1em; font-size:10px }
+[data-ap="marca"] .reuniao-mini { background:#fff; border:1px solid #EEE7D7; border-left:5px solid #1B3A8C }
+[data-ap="marca"] .reuniao-mini.vermelho { border-left-color:#C8372D } [data-ap="marca"] .reuniao-mini.amarelo { border-left-color:#D9A637 }
