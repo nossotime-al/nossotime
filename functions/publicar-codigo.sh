@@ -12,14 +12,34 @@ cd "$(dirname "$0")"
 CHAVE=$(python3 -c 'import json;print(json.load(open("../src/firebase.config.json"))["apiKey"])')
 
 WABA="${WHATSAPP_WABA_ID:-}"
+# acha a conta do WhatsApp Business do token: 1) permissões do próprio token; 2) empresas do token.
+# Só escreve o caminho que deu certo ou o código de erro da Meta (nada de token ou número).
+achar() { python3 -c "$1" 2>/dev/null || true; }
 if [ -z "$WABA" ]; then
-  WABA=$(curl -s "$G/debug_token?input_token=$WHATSAPP_TOKEN&access_token=$WHATSAPP_TOKEN" | python3 -c '
+  R=$(curl -s "$G/debug_token?input_token=$WHATSAPP_TOKEN&access_token=$WHATSAPP_TOKEN")
+  WABA=$(echo "$R" | achar '
 import sys, json
-d = json.load(sys.stdin).get("data", {})
-for s in d.get("granular_scopes", []):
-    if s.get("scope") == "whatsapp_business_management" and s.get("target_ids"):
+d = json.load(sys.stdin)
+for s in d.get("data", {}).get("granular_scopes", []):
+    if s.get("scope") in ("whatsapp_business_management", "whatsapp_business_messaging") and s.get("target_ids"):
         print(s["target_ids"][0]); break
-' || true)
+else:
+    sys.stderr.write("debug_token: %s\n" % d.get("error", {}).get("code", "sem lista"))
+')
+  [ -n "$WABA" ] && echo "Conta achada pelas permissões do token"
+fi
+if [ -z "$WABA" ]; then
+  for B in $(curl -s "$G/me/businesses?fields=id" -H "Authorization: Bearer $WHATSAPP_TOKEN" | achar 'import sys,json;print(" ".join(b["id"] for b in json.load(sys.stdin).get("data",[])))'); do
+    for TIPO in owned_whatsapp_business_accounts client_whatsapp_business_accounts; do
+      for W in $(curl -s "$G/$B/$TIPO?fields=id" -H "Authorization: Bearer $WHATSAPP_TOKEN" | achar 'import sys,json;print(" ".join(w["id"] for w in json.load(sys.stdin).get("data",[])))'); do
+        if curl -s "$G/$W/phone_numbers?fields=id" -H "Authorization: Bearer $WHATSAPP_TOKEN" | grep -q "\"$WHATSAPP_NUMERO_ID\""; then WABA=$W; break 3; fi
+      done
+    done
+  done
+  [ -n "$WABA" ] && echo "Conta achada pelas empresas do token"
+fi
+if [ -z "$WABA" ]; then
+  curl -s "$G/me?fields=id" -H "Authorization: Bearer $WHATSAPP_TOKEN" | achar 'import sys,json;d=json.load(sys.stdin);print("me:", "ok" if d.get("id") else d.get("error",{}).get("code"))'
 fi
 if [ -n "$WABA" ]; then
   EXISTE=$(curl -s "$G/$WABA/message_templates?name=$MODELO&fields=name,status,language" -H "Authorization: Bearer $WHATSAPP_TOKEN" | python3 -c '
@@ -29,7 +49,7 @@ print(d[0]["status"] if d else "")')
   if [ -z "$EXISTE" ]; then
     curl -s -X POST "$G/$WABA/message_templates" -H "Authorization: Bearer $WHATSAPP_TOKEN" -H 'Content-Type: application/json' \
       -d "{\"name\":\"$MODELO\",\"language\":\"pt_BR\",\"category\":\"AUTHENTICATION\",\"components\":[{\"type\":\"BODY\",\"add_security_recommendation\":true},{\"type\":\"FOOTER\",\"code_expiration_minutes\":5},{\"type\":\"BUTTONS\",\"buttons\":[{\"type\":\"OTP\",\"otp_type\":\"COPY_CODE\",\"text\":\"Copiar código\"}]}]}" \
-      | python3 -c 'import sys,json;j=json.load(sys.stdin);print("Modelo criado na Meta:", j.get("status") or ("erro " + str(j.get("error",{}).get("code"))))'
+      | python3 -c 'import sys,json;j=json.load(sys.stdin);print("Modelo criado na Meta:", j.get("status") or ("erro " + str(j.get("error",{}).get("code")) + " " + str(j.get("error",{}).get("error_subcode",""))))'
   else
     echo "Modelo $MODELO na Meta: $EXISTE"
   fi
