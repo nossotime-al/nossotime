@@ -166,5 +166,16 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     && (ler('src/telas/BlocoDuasEtapas.tsx').match(/await confirmarSenhaAtual\(u, senha\)/g) ?? []).length >= 2)
 }
 
+// chamada de voz e vídeo (dono 13/12): travas próprias, iguais nos três apps
+// Chamada (13/12): o celular só toca com o app fechado se a chamada existe, é para a pessoa e ainda está tocando;
+// a notificação vale 45 s e não leva nada da conversa.
+{
+  const f = readFileSync(new URL('../functions/chamadas.js', import.meta.url), 'utf8')
+  trava('chamada: aviso no celular confere a chamada antes de tocar', /c\.para !== uid \|\| c\.status !== 'chamando'/.test(f) && /TTL: String\(TEMPO\)/.test(f) && /const TEMPO = 45/.test(f))
+  trava('chamada: servidor da Cloudflare só para quem está logado e para no teto do mês', /await admin\.auth\(\)\.verifyIdToken\(tk\)/.test(f) && /if \(\(Number\(tot\.val\(\)\) \|\| 0\) >= teto\) return res\.json\(\{ iceServers: \[\], motivo: 'teto' \}\)/.test(f) && /const GRATIS_GB = 1000/.test(f))
+  trava('chamada: servidor e contador publicados', /gcloud functions deploy chamadaServidores/.test(readFileSync(new URL('../functions/publicar-acoes.sh', import.meta.url), 'utf8')) && readFileSync(new URL('../functions/publicar-acoes.sh', import.meta.url), 'utf8').includes("evento chamadaUso chamadaUso created '/chamadas_uso/{mes}/{k}'"))
+  trava('chamada: aviso no celular está publicado junto com as funções', readFileSync(new URL('../functions/publicar-acoes.sh', import.meta.url), 'utf8').includes("evento chamadaPush chamadaPush created '/chamadas_para/{uid}/{id}'"))
+}
+await import('../src/chamada/trava.mjs')
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

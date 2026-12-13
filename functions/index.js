@@ -183,3 +183,14 @@ functions.cloudEvent('fixadoPush', async (ev) => {
  */
 const { registrarFechamento } = require('./fechamento-indices.js')
 functions.http('fecharIndices', registrarFechamento())
+
+/* ------------------------------------------------------------------ Chamada de voz e vídeo (13/12)
+ * O celular toca com o app fechado. Ver chamadas.js.
+ */
+const chamadas = require('./chamadas')
+functions.cloudEvent('chamadaPush', async (ev) => {
+  await chamadas.chamadaPush(ev)
+  await chamadas.limparAntigas().catch((e) => console.error('limpar chamadas', e.message))
+})
+functions.http('chamadaServidores', chamadas.chamadaServidores)
+functions.cloudEvent('chamadaUso', chamadas.chamadaUso)
