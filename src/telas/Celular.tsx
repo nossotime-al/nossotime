@@ -8,6 +8,7 @@ import { EquipeOnline } from './EquipeOnline'
 import { AlertasRecursos } from './AlertasRecursos'
 import { abrirFolha } from './Folha'
 import { Ajuda } from './Ajuda'
+import { useAparencia } from '../lib/aparencia'
 import './celular.css'
 
 /*
@@ -36,6 +37,7 @@ export function useTelaCelular(): TelaCelular {
 
 export function InicioCelular({ eu, itens, membros, online, reunioes, ir, nomeOrg, alertasTodas, verSaude }: P) {
   const modelo = useTelaCelular()
+  const ap = useAparencia()
   const chefe = ehChefe(eu.tipo) || Boolean(eu.dono)
   const { ocupado, executar, Mensagens } = useAcao()
   const [chats, setChats] = useState(0)
@@ -115,15 +117,94 @@ export function InicioCelular({ eu, itens, membros, online, reunioes, ir, nomeOr
       {botaoAcao(a)}
     </div>
   )
-  const numeros = chefe
-    ? <div className="cel-dois">
-      <button type="button" className="cel-num" onClick={() => ir('#caixa/atrasados')}><em className="verm">atrasados</em><b>{atrasados.length}</b><small>de {abertos} comandos abertos</small></button>
-      <button type="button" className="cel-num" onClick={() => ir('#chat')}><em className="verde">online</em><b>{on.length}</b><small>pessoas da equipe agora</small></button>
+  const numerosBtns = chefe
+    ? <>
+      <button type="button" className="cel-num n-verm" onClick={() => ir('#caixa/atrasados')}><em className="verm">atrasados</em><b>{atrasados.length}</b><small>de {abertos} comandos abertos</small></button>
+      <button type="button" className="cel-num n-verde" onClick={() => ir('#chat')}><em className="verde">online</em><b>{on.length}</b><small>pessoas da equipe agora</small></button>
+    </>
+    : <>
+      <button type="button" className="cel-num n-verm" onClick={() => ir('#caixa/atrasados')}><em className="verm">atrasadas</em><b>{atrasados.length}</b><small>de {abertos} abertas</small></button>
+      <button type="button" className="cel-num n-verde" onClick={() => ir('#caixa/resolvidos')}><em className="verde">semana</em><b>{concluidas}</b><small>concluídas</small></button>
+    </>
+  const numeros = <div className="cel-dois">{numerosBtns}</div>
+
+  // ---------- Modelo A nas aparências novas (lote 1, 13/12): mesmo conteúdo e mesmas ações, desenho de cada aparência ----------
+  const pedeTxt = n === 0 ? 'Tudo em dia' : `${n} ${n === 1 ? 'coisa' : 'coisas'} ${chefe ? (n === 1 ? 'pede' : 'pedem') + ' você' : 'para hoje'}`
+  const visiveis = acoes.slice(0, todas ? LIMITE_ABERTO : LIMITE)
+  const segmentos = TIPOS_ACAO.map((t) => ({ ...t, q: acoes.filter((a) => tipoDaAcao(a).id === t.id).length })).filter((t) => t.q > 0)
+  const barra = n > 0 && (
+    <div className="ap-seg" aria-hidden="true">
+      <span className="ap-seg-barra">{segmentos.map((t) => <i key={t.id} className={'s-' + t.cor} style={{ flexGrow: t.q }} />)}</span>
+      <span className="ap-seg-leg">{segmentos.map((t) => <small key={t.id}><i className={'s-' + t.cor} />{t.q} {t.nome.toLowerCase()}</small>)}</span>
     </div>
-    : <div className="cel-dois">
-      <button type="button" className="cel-num" onClick={() => ir('#caixa/atrasados')}><em className="verm">atrasadas</em><b>{atrasados.length}</b><small>de {abertos} abertas</small></button>
-      <button type="button" className="cel-num" onClick={() => ir('#caixa/resolvidos')}><em className="verde">semana</em><b>{concluidas}</b><small>concluídas</small></button>
+  )
+  const linhaNova = (a: Acao) => {
+    const t = tipoDaAcao(a)
+    return (
+      <div key={a.k} className={'cel-acao ap-acao ' + a.cor} role="button" tabIndex={0} onClick={a.abrir} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); a.abrir() } }}>
+        <span className="cel-acao-txt"><em className={'ap-tag t-' + t.cor}>{t.nome}</em><b>{a.titulo}</b><small>{a.sub}</small></span>
+        {botaoAcao(a)}
+      </div>
+    )
+  }
+  if (modelo === 'A' && ap === 'aurora') return (
+    <div className="cel ap-ini ap-ini-aurora">
+      {cab}
+      <section className="ap-foco">
+        <div className="ap-foco-t">
+          <Anel n={n} />
+          <span><b>{pedeTxt}</b><small>{n ? 'Para resolver agora' : resumoTxt}</small></span>
+          <Ajuda chave="cel-anel" className="cel-foco-aj" />
+        </div>
+        {barra}
+      </section>
+      <Mensagens />
+      {n > 0 && <Secao ajuda="cel-acoes" titulo="Para resolver agora"><div className="cel-lista">{visiveis.map(linhaNova)}</div><MaisMenos total={n} todas={todas} setTodas={setTodas} ir={ir} /></Secao>}
+      <Secao ajuda={chefe ? 'cel-numeros' : 'cel-tarefas'} titulo={chefe ? 'Seus números' : 'Minhas tarefas'} ver={() => ir('#caixa/abertos')} verTxt={chefe ? 'ver comandos' : 'ver todas'}>{numeros}</Secao>
+      {alertas && <Secao ajuda="cel-alertas" titulo="Alertas">{alertas}</Secao>}
     </div>
+  )
+  if (modelo === 'A' && ap === 'cockpit') return (
+    <div className="cel ap-ini ap-ini-cockpit">
+      {cab}
+      <div className="ap-tiles">
+        <div className="cel-num ap-tile-pede"><em>{chefe ? 'pedem você' : 'para hoje'}</em><b>{n}</b><small>{n ? 'na fila' : 'tudo em dia'}</small><Ajuda chave="cel-anel" className="cel-foco-aj" /></div>
+        {numerosBtns}
+      </div>
+      <Mensagens />
+      <Secao ajuda="cel-acoes" titulo={`Fila de atenção · ${n}`} ver={n > LIMITE ? () => ir('#caixa/abertos') : undefined} verTxt="tudo">
+        {n ? <><div className="cel-lista">{visiveis.map(linhaNova)}</div><MaisMenos total={n} todas={todas} setTodas={setTodas} ir={ir} /></> : <p className="cel-vazio">{resumoTxt}</p>}
+      </Secao>
+      <Secao ajuda={chefe ? 'cel-numeros' : 'cel-tarefas'} titulo={chefe ? 'Meus comandos' : 'Minhas tarefas'} ver={() => ir('#caixa/abertos')} verTxt={chefe ? 'ver comandos' : 'ver todas'}><p className="ap-resumo">{resumoTxt}</p></Secao>
+      {alertas && <Secao ajuda="cel-alertas" titulo="Alertas">{alertas}</Secao>}
+    </div>
+  )
+  if (modelo === 'A' && ap === 'marca') {
+    const [prim, ...resto] = visiveis
+    const tp = prim && tipoDaAcao(prim)
+    return (
+      <div className="cel ap-ini ap-ini-marca">
+        <div className="ap-faixa">
+          {cab}
+          <p className="ap-pede"><b>{pedeTxt}</b><Ajuda chave="cel-anel" className="cel-foco-aj" /></p>
+          <small className="ap-pede-sub">{resumoTxt}</small>
+        </div>
+        <Mensagens />
+        {prim && tp && (
+          <article className={'ap-destaque ' + prim.cor} role="button" tabIndex={0} onClick={prim.abrir} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); prim.abrir() } }}>
+            <span className="ap-destaque-cab"><em className={'ap-tag t-' + tp.cor}>{tp.nome}</em><small>1 de {n}</small><Ajuda chave="cel-acoes" /></span>
+            <h3>{prim.titulo}</h3>
+            <p>{prim.texto || prim.sub}</p>
+            {prim.texto && <small className="ap-destaque-sub">{prim.sub}</small>}
+            <span className="cel-cartao-acoes">{botaoAcao(prim)}{!['Ver', 'Abrir'].includes(prim.botao) && <button type="button" className="cel-btn cinza" onClick={(e) => { e.stopPropagation(); prim.abrir() }}>Abrir</button>}</span>
+          </article>
+        )}
+        {(resto.length > 0 || n > LIMITE) && <Secao titulo="Também para agora"><div className="cel-lista">{resto.map(linhaNova)}</div><MaisMenos total={n} todas={todas} setTodas={setTodas} ir={ir} /></Secao>}
+        <Secao ajuda={chefe ? 'cel-numeros' : 'cel-tarefas'} titulo={chefe ? 'Seus números' : 'Minhas tarefas'} ver={() => ir('#caixa/abertos')} verTxt={chefe ? 'ver comandos' : 'ver todas'}>{numeros}</Secao>
+        {alertas && <Secao ajuda="cel-alertas" titulo="Alertas">{alertas}</Secao>}
+      </div>
+    )
+  }
 
   // ---------- Modelo A · Foco do dia ----------
   if (modelo === 'A') return (
@@ -154,6 +235,15 @@ export function InicioCelular({ eu, itens, membros, online, reunioes, ir, nomeOr
 }
 
 const LIMITE = 3, LIMITE_ABERTO = 10
+/** Tipo de cada coisa que pede você, pela chave que a lista já usa (cb, ci, r, at, hj). Só para o desenho. */
+const TIPOS_ACAO: { id: string; nome: string; cor: 'verm' | 'ouro' | 'azul' }[] = [
+  { id: 'cb', nome: 'Cobrança', cor: 'verm' }, { id: 'ci', nome: 'Ciência', cor: 'ouro' }, { id: 'r', nome: 'Reunião', cor: 'azul' },
+  { id: 'at', nome: 'Atrasado', cor: 'verm' }, { id: 'hj', nome: 'Vence hoje', cor: 'azul' },
+]
+function tipoDaAcao(a: Acao) {
+  const t = TIPOS_ACAO.find((x) => a.k.startsWith(x.id)) ?? TIPOS_ACAO[4]
+  return t.id === 'r' && a.cor === 'verm' ? { ...t, nome: 'Convocação', cor: 'verm' as const } : t
+}
 function MaisMenos({ total, todas, setTodas, ir }: { total: number; todas: boolean; setTodas: (v: boolean) => void; ir: (h: string) => void }) {
   if (total <= LIMITE) return null
   if (!todas) return <button type="button" className="cel-mais" onClick={() => setTodas(true)}>Ver mais ({total - LIMITE})</button>

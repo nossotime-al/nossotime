@@ -7,7 +7,7 @@ import { sair } from '../lib/acesso'
 import { ativarAlertas, alertar, ativos, bloqueados, instalado, instalar, passosInstalacao, podeInstalar, prefs, suportado } from '../lib/alertas'
 import { assinatura, type Membro } from '../lib/modelo'
 import { Titulo, useAcao } from '../ui'
-import { carregarFontes } from '../lib/visual'
+import { APARENCIAS, escolherAparencia, useAparencia } from '../lib/aparencia'
 import { auth } from '../lib/firebase'
 import { temDuasEtapas } from '../lib/duasEtapas'
 import { BlocoDuasEtapas } from './BlocoDuasEtapas'
@@ -20,19 +20,12 @@ import { guardarLayoutPainel, lerLayoutPainel, LAYOUTS_PAINEL } from '../lib/lay
 import { guardarModeloAviso, lerModeloAviso, MODELOS_AVISO } from '../lib/fixados'
 import { lerMeuWhats, limparUsuario, mascaraWhats, normalizarWhats, salvarPerfil, semArroba, sugerirUsuario, usuarioLivre, usuarioValido } from '../lib/perfil'
 
-export const MODELOS = [
-  { id: '4', nome: 'Cockpit · noite (padrão)', cores: ['#061630', '#4FB3F2', '#D9A637'] },
-  { id: '5', nome: 'Cartão premium · claro', cores: ['#0B2A5B', '#2563EB', '#E0A100'] },
-  { id: '6', nome: 'Briefing · as 3 coisas do dia', cores: ['#FBFAF7', '#0A2540', '#b5841f'] },
-]
-/** No máximo 3 aparências (pedido do dono): Noite, Cartão e Briefing. Quem tinha uma antiga volta para a Noite. */
+/**
+ * Estilo da tela = as 3 aparências aprovadas em 13/12 (Aurora, Cockpit, Marca), em src/lib/aparencia.ts.
+ * A escolha antiga (Noite, Cartão, Briefing) continua guardada e decide só quais blocos o painel do
+ * computador mostra no topo, como antes; as cores vêm da aparência.
+ */
 export function modeloAtual(): string { try { const m = localStorage.getItem('nt-modelo') || '4'; return ['4', '5', '6'].includes(m) ? m : '4' } catch { return '4' } }
-export function aplicarModelo(id = modeloAtual()) {
-  document.documentElement.dataset.modelo = id
-  const cor = ({ '2': '#0b1220', '3': '#ffffff', '4': '#061630', '5': '#EEF2F8', '6': '#FBFAF7' } as Record<string, string>)[id] ?? '#103656'
-  if (Number(id) >= 4) carregarFontes()
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', cor)
-}
 
 /**
  * Configurações sem poluição (regra geral do dono, 30/11): a tela mostra só uma lista de botões,
@@ -55,7 +48,7 @@ const IconeCfg = ({ p }: { p: Parte }) => <svg width="22" height="22" viewBox="0
 
 export function Ajustes({ eu, abrir }: { eu: Membro; abrir?: Parte }) {
   const [parte, setParte] = useState<Parte | null>(abrir ?? null)
-  const [modelo, setModelo] = useState(modeloAtual())
+  const ap = useAparencia()
   const [lateral, setLateral] = useState(lerLateral)
   const [telaCel, setTelaCel] = useState(lerTelaCelular)
   const [layoutP, setLayoutP] = useState(lerLayoutPainel)
@@ -68,7 +61,7 @@ export function Ajustes({ eu, abrir }: { eu: Membro; abrir?: Parte }) {
   const { ocupado, executar, setAviso, Mensagens } = useAcao()
   useEffect(() => { window.scrollTo({ top: 0 }) }, [parte])
 
-  const nomeModelo = MODELOS.find((m) => m.id === modelo)?.nome.split(' · ')[0] ?? 'Noite'
+  const nomeModelo = APARENCIAS.find((a) => a.id === ap)?.nome ?? ''
   const nomeAviso = MODELOS_AVISO.find((m) => m.id === avisoM)?.nome.replace(/^\w+\s·\s/, '') ?? ''
   const estadoAlertas = ativos() ? 'Ligados' : bloqueados() ? 'Bloqueados no aparelho' : 'Desligados'
   const duasLigado = temDuasEtapas(auth.currentUser)
@@ -103,11 +96,12 @@ export function Ajustes({ eu, abrir }: { eu: Membro; abrir?: Parte }) {
   let corpo: ReactNode = null
   if (parte === 'tela') corpo = (
     <>
-      <p className="dica">Aparência do app e do painel neste aparelho.</p>
-      <div className="modelos">
-        {MODELOS.map((m) => (
-          <button key={m.id} className={'modelo' + (modelo === m.id ? ' on' : '')} onClick={() => { try { localStorage.setItem('nt-modelo', m.id) } catch { /* */ } aplicarModelo(m.id); setModelo(m.id) }}>
-            <span className="amostra">{m.cores.map((c) => <i key={c} style={{ background: c }} />)}</span>{m.nome}
+      <p className="dica">Aparência do app neste aparelho. Só muda o visual: suas telas, funções e dados continuam iguais.</p>
+      <div className="modelos ap-lista" role="radiogroup" aria-label="Estilo da tela">
+        {APARENCIAS.map((a) => (
+          <button key={a.id} type="button" role="radio" aria-checked={ap === a.id} className={'modelo ap-op' + (ap === a.id ? ' on' : '')} onClick={() => escolherAparencia(a.id)}>
+            <span className="amostra" aria-hidden="true">{a.cores.map((c) => <i key={c} style={{ background: c }} />)}</span>
+            <span className="ap-op-t"><b>{a.numero} · {a.nome}{a.id === 'marca' ? ' (padrão)' : ''}</b><small>{a.dica}</small></span>
           </button>
         ))}
       </div>
