@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { aceitarConvite, ativarDono, carregarSetores, conviteValido, criarContaDoDono, ehDono, entrar, lerConvite, redefinirSenha, reenviarConfirmacao, sair } from '../lib/acesso'
 import { db, DONO, INST, ORG, problemaDaSenha } from '../lib/firebase'
 import { TIPOS, chefeMaior, ehGabinetePrefeito, nomeTipo, type Convite, type Setor, type Tipo } from '../lib/modelo'
@@ -10,6 +10,7 @@ import { get, ref } from 'firebase/database'
 import logo from '../assets/nosso-time.svg'
 import logoNoite from '../assets/nosso-time-escuro.svg'
 import { marcaGuardada } from '../lib/marcaApp'
+import { useAparencia, type Aparencia } from '../lib/aparencia'
 import { limparUsuario, mascaraWhats, normalizarWhats, semArroba, sugerirUsuario, usuarioLivre, usuarioValido } from '../lib/perfil'
 
 const params = new URLSearchParams(location.search)
@@ -32,13 +33,54 @@ function Marca() {
   return <div className="marca"><img className="logo-claro" src={logo} alt="Nosso Time" /><img className="logo-noite" src={logoNoite} alt="Nosso Time" />{nome && <p className="marca-cliente">{nome}</p>}</div>
 }
 
+/*
+ * Moldura das telas públicas nas 3 aparências (lote 1, 13/12): painel da marca + cartão.
+ * Só visual: o que cada tela pede, valida e faz continua igual. Sem dados de cliente além do nome da marca já usado.
+ */
+const TEXTO_MARCA: Record<Aparencia, { sobre: string; titulo: string; sub: string; rodape: string }> = {
+  aurora: { sobre: 'Nosso Time', titulo: 'Seu time, num só lugar.', sub: 'Comandos, equipe e reuniões, do gabinete à escola.', rodape: 'A entrada é só por convite' },
+  cockpit: { sobre: 'Centro de comando', titulo: 'Tudo sob controle.', sub: 'Comandos, prazos e equipe em tempo real.', rodape: 'Entrada só por convite · conexão segura' },
+  marca: { sobre: 'nossotime.', titulo: 'Nosso Time', sub: 'Comandos, equipe e reuniões, do gabinete à escola.', rodape: 'A entrada é só por convite' },
+}
+function Moldura({ children }: { children: ReactNode }) {
+  const ap = useAparencia()
+  const t = TEXTO_MARCA[ap]
+  return (
+    <div className="ent" data-ap-ent={ap}>
+      <header className="ent-lado">
+        <Marca />
+        <p className="ent-sobre">{t.sobre}</p>
+        <h1 className="ent-h">{t.titulo}</h1>
+        <p className="ent-sub">{t.sub}</p>
+        <ul className="ent-familia" aria-label="A família Nosso Time">
+          <li><b>Nosso Time</b><small>gestão e comando</small></li>
+          <li><b>Time em Campo</b><small>vistorias e chamados</small></li>
+        </ul>
+      </header>
+      <div className="ent-corpo">
+        {children}
+        <p className="ent-rodape"><i aria-hidden="true" />{t.rodape}</p>
+      </div>
+    </div>
+  )
+}
+const IcoOlho = ({ fechado }: { fechado: boolean }) => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    {fechado ? <><path d="M3 3l18 18" /><path d="M10.6 5.1A9.8 9.8 0 0 1 12 5c6 0 9.5 7 9.5 7a17 17 0 0 1-3.1 3.9M6.6 6.6C3.9 8.4 2.5 12 2.5 12S6 19 12 19a9.5 9.5 0 0 0 4.4-1.1" /><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" /></>
+      : <><path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7Z" /><circle cx="12" cy="12" r="3" /></>}
+  </svg>
+)
+const IcoCadeado = () => <svg className="ent-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2.5" /><path d="M8 11V7.5a4 4 0 0 1 8 0V11" /></svg>
+const IcoEmail = () => <svg className="ent-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="m4 7 8 6 8-6" /></svg>
+
 function CampoSenha({ valor, mudar, nova, rotulo = 'Senha', semDica }: { valor: string; mudar: (s: string) => void; nova?: boolean; rotulo?: string; semDica?: boolean }) {
   const [ver, setVer] = useState(false)
   return (
     <label className="campo">{rotulo}
       <span className="senha">
+        <IcoCadeado />
         <input type={ver ? 'text' : 'password'} autoComplete={nova ? 'new-password' : 'current-password'} value={valor} onChange={(e) => mudar(e.target.value)} required />
-        <button type="button" className="quieto" onClick={() => setVer(!ver)} aria-label={ver ? 'Esconder senha' : 'Mostrar senha'}>{ver ? '🙈' : '👁️'}</button>
+        <button type="button" className="quieto" onClick={() => setVer(!ver)} aria-label={ver ? 'Esconder senha' : 'Mostrar senha'} aria-pressed={ver}><IcoOlho fechado={ver} /></button>
       </span>
       {nova && !semDica && <small className="dica">Mínimo de 8 caracteres, com 1 letra maiúscula, 1 número e 1 caractere especial.</small>}
     </label>
@@ -74,9 +116,9 @@ function TelaConvite({ aoMudar }: { aoMudar: () => void }) {
       .catch((e) => { setFalha(String((e as { code?: string })?.code ?? (e as Error)?.message ?? 'erro')); setC(null) })
     void carregarSetores().then((l) => setSetores(l.filter((x) => x.ativo !== false))).catch(() => undefined)
   }, [])
-  if (c === undefined) return <section className="cartao entrada"><Marca /><p>Conferindo o convite…</p></section>
+  if (c === undefined) return <Moldura><section className="cartao entrada"><p>Conferindo o convite…</p></section></Moldura>
   if (!conviteValido(c)) return (
-    <section className="cartao entrada"><Marca />
+    <Moldura><section className="cartao entrada">
       <h2>{falha ? 'Não deu para conferir o convite' : 'Convite inválido'}</h2>
       {/* motivo exato (pedido do dono 30/11: "todos dizem que o link venceu") */}
       <p>{falha ? 'O aparelho não conseguiu ler o convite agora. Confira a internet e toque em Tentar de novo.'
@@ -87,14 +129,14 @@ function TelaConvite({ aoMudar }: { aoMudar: () => void }) {
       <p className="dica">Código: {falha || (!c ? 'nao-achado' : c.usado ? 'usado' : c.revogado ? 'cancelado' : 'vencido')} · {INST}/{ORG}</p>
       {falha && <button className="primario" onClick={() => location.reload()}>Tentar de novo</button>}
       <button onClick={() => { limparEndereco(); location.reload() }}>Ir para a entrada</button>
-    </section>
+    </section></Moldura>
   )
   // perfis fixos: Prefeito, Vice e Gabinete ficam no setor "Gabinete do Prefeito"; o Secretário, no "Gabinete". Só o Servidor escolhe setor.
   const setorFixo = c!.setor_id ? setores.find((s) => s.id === c!.setor_id)?.nome ?? c!.setor_id
     : c!.tipo === 'setor' && c!.sem_setor ? 'Sem setor por enquanto (o ADM coloca depois)'
     : ehGabinetePrefeito(c!.tipo) ? `Gabinete do ${chefeMaior()}` : c!.tipo === 'secretario' || c!.tipo === 'gabinete' ? 'Gabinete' : ''
   return (
-    <section className="cartao entrada"><Marca />
+    <Moldura><section className="cartao entrada">
       <h2>Criar seu acesso</h2>
       <p className="dica">Convite para <b>{nomeTipo(c!.tipo)}{c!.master || c!.adm ? ' · ADM' : ''}</b>. Use seu e-mail real: é por ele que você recupera a senha.</p>
       <Mensagens />
@@ -142,7 +184,7 @@ function TelaConvite({ aoMudar }: { aoMudar: () => void }) {
         )}
         <button className="primario" disabled={ocupado}>Criar acesso e entrar</button>
       </form>
-    </section>
+    </section></Moldura>
   )
 }
 
@@ -152,7 +194,7 @@ function TelaDono({ aoMudar }: { aoMudar: () => void }) {
   const [tipo, setTipo] = useState<Tipo>('gabinete')
   const { ocupado, executar, setAviso, Mensagens } = useAcao()
   return (
-    <section className="cartao entrada"><Marca />
+    <Moldura><section className="cartao entrada">
       <h2>Primeiro acesso do dono</h2>
       <p className="dica">Confirme seu e-mail ({DONO}) pelo link que enviamos. Depois toque em <b>Ativar</b>. Isso só acontece uma vez.</p>
       <Mensagens />
@@ -163,7 +205,7 @@ function TelaDono({ aoMudar }: { aoMudar: () => void }) {
         <button disabled={ocupado} onClick={() => void executar(async () => { await reenviarConfirmacao(); setAviso('E-mail de confirmação enviado.') })}>Reenviar e-mail</button>
         <button className="quieto" onClick={() => void sair()}>Sair</button>
       </div>
-    </section>
+    </section></Moldura>
   )
 }
 
@@ -178,15 +220,15 @@ export function Entrada({ sessao, temPerfil, ativo, aoMudar }: { sessao: boolean
   if (tokenConvite && !sessao) return <TelaConvite aoMudar={aoMudar} />
   if (sessao && !temPerfil && ehDono()) return <TelaDono aoMudar={aoMudar} />
   if (sessao && temPerfil && !ativo) return (
-    <section className="cartao entrada"><Marca /><h2>Acesso desativado</h2><p>Seu acesso foi desativado pelo ADM.</p><button onClick={() => void sair()}>Sair</button></section>
+    <Moldura><section className="cartao entrada"><h2>Acesso desativado</h2><p>Seu acesso foi desativado pelo ADM.</p><button onClick={() => void sair()}>Sair</button></section></Moldura>
   )
   if (sessao && !temPerfil) return (
-    <section className="cartao entrada"><Marca /><h2>Sem acesso</h2><p>Esta conta não tem acesso ao Nosso Time. A entrada é só por convite do ADM.</p><button onClick={() => void sair()}>Sair</button></section>
+    <Moldura><section className="cartao entrada"><h2>Sem acesso</h2><p>Esta conta não tem acesso ao Nosso Time. A entrada é só por convite do ADM.</p><button onClick={() => void sair()}>Sair</button></section></Moldura>
   )
 
   if (resolvedor) return (
-    <TelaCodigo marca={<Marca />} destino={celularDoLogin(resolvedor)} enviar={() => mandarCodigoLogin(resolvedor)}
-      confirmar={async (vid, c) => { await confirmarLogin(resolvedor, vid, c); aoMudar() }} voltar={() => setResolvedor(null)} />
+    <Moldura><TelaCodigo marca={null} destino={celularDoLogin(resolvedor)} enviar={() => mandarCodigoLogin(resolvedor)}
+      confirmar={async (vid, c) => { await confirmarLogin(resolvedor, vid, c); aoMudar() }} voltar={() => setResolvedor(null)} /></Moldura>
   )
 
   function enviar(e: FormEvent) {
@@ -198,11 +240,12 @@ export function Entrada({ sessao, temPerfil, ativo, aoMudar }: { sessao: boolean
     })
   }
   return (
-    <section className="cartao entrada"><Marca />
+    <Moldura><section className="cartao entrada ent-login">
+      <h2 className="ent-titulo">{modo === 'senha' ? 'Recuperar a senha' : modo === 'dono' ? 'Conta do dono' : 'Entrar'}</h2>
       <Mensagens />
       {new URLSearchParams(location.search).get('de') === 'op' && <p className="aviso-plat">Você veio do Time em Campo. Entre uma vez com o <b>mesmo e-mail e senha</b>; depois fica salvo neste aparelho.</p>}
       <form onSubmit={enviar}>
-        {modo !== 'dono' && <label className="campo">E-mail<input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>}
+        {modo !== 'dono' && <label className="campo">E-mail<span className="ent-in"><IcoEmail /><input type="email" autoComplete="email" inputMode="email" placeholder="voce@orgao.gov.br" value={email} onChange={(e) => setEmail(e.target.value)} required /></span></label>}
         {modo !== 'senha' && <CampoSenha valor={senha} mudar={setSenha} nova={modo === 'dono'} />}
         <button className="primario" disabled={ocupado}>{modo === 'login' ? 'Entrar' : modo === 'senha' ? 'Enviar link' : 'Criar conta do dono'}</button>
       </form>
@@ -211,6 +254,6 @@ export function Entrada({ sessao, temPerfil, ativo, aoMudar }: { sessao: boolean
           ? <button className="quieto" onClick={() => setModo('senha')}>Esqueci a senha</button>
           : <button className="quieto" onClick={() => setModo('login')}>Voltar</button>}
       </div>
-    </section>
+    </section></Moldura>
   )
 }

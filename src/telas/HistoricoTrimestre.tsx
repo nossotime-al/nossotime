@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { onValue, ref } from 'firebase/database'
 import { db, INST } from '../lib/firebase'
 import { Titulo } from '../ui'
-import { notaTrimestral, type MesFechado } from '../lib/indice'
+import { faixa, notaTrimestral, type MesFechado } from '../lib/indice'
 import type { Membro } from '../lib/modelo'
 import { BotaoRelatorioTela } from './Relatorio'
 
@@ -39,7 +39,7 @@ export function HistoricoTrimestre({ eu, periodo }: { eu: Membro; periodo: strin
   const nomeMes = (p: string) => NOME_MES[Number(p.slice(5, 7)) - 1]
 
   return (
-    <>
+    <div className="ht-tela">
       <Titulo sobre={eu.nome} titulo="Histórico do trimestre"><BotaoRelatorioTela alvo={() => document.querySelector('.conteudo')} titulo="Histórico do trimestre" sub={eu.nome} /></Titulo>
       {orgs.length === 0 && <div className="cartao"><p>Ainda não há fechamentos neste trimestre.</p></div>}
       {orgs.map((org) => {
@@ -49,19 +49,19 @@ export function HistoricoTrimestre({ eu, periodo }: { eu: Membro; periodo: strin
         })
         const tri = notaTrimestral(hist)
         return (
-          <div key={org} className="cartao" style={{ marginBottom: 10 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 600 }}>
-              <span>{org}</span>
-              <span>Trimestral {tri == null ? '—' : Math.round(tri)}</span>
+          <div key={org} className={'cartao ht-org' + (tri == null ? '' : ' ht-' + faixa(tri))}>
+            <div className="ht-topo">
+              <span className="ht-nome">{org}</span>
+              <span className="ht-tri"><small>Trimestral </small><b>{tri == null ? '—' : Math.round(tri)}</b></span>
             </div>
-            <div style={{ fontSize: 12, color: '#555', marginTop: 4 }}>Nota trimestral: 50% do mês atual, 30% do mês anterior, 20% do mês anterior ao anterior.</div>
-            <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+            <div className="ht-regra">Nota trimestral: 50% do mês atual, 30% do mês anterior, 20% do mês anterior ao anterior.</div>
+            <div className="ht-meses">
               {[...meses].reverse().map((m, i) => {
                 const h = hist[meses.length - 1 - i]
                 return (
-                  <div key={m} style={{ flex: 1, textAlign: 'center', background: '#f1f5f9', borderRadius: 8, padding: '8px 4px', fontSize: 12 }}>
+                  <div key={m} className={'ht-mes' + (h.nota == null ? '' : ' ht-' + faixa(h.nota))}>
                     {nomeMes(m)}
-                    <div style={{ fontSize: 18, fontWeight: 700 }}>{h.nota == null ? '—' : Math.round(h.nota)}</div>
+                    <div className="ht-n">{h.nota == null ? '—' : Math.round(h.nota)}</div>
                   </div>
                 )
               })}
@@ -69,6 +69,6 @@ export function HistoricoTrimestre({ eu, periodo }: { eu: Membro; periodo: strin
           </div>
         )
       })}
-    </>
+    </div>
   )
 }

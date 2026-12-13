@@ -20,11 +20,13 @@ export function useNotificacoes(uid: string, itens: Item[]) {
 }
 
 const iniciais = (n?: string) => (n || '').split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]).join('').toUpperCase()
+/** Etiqueta do tipo (aparência Cockpit mostra como selo). */
+const ROTULO: Record<string, string> = { marcacao: 'Marcação', prazo: 'Prazo', concluido: 'Concluído', progresso: 'Andamento', apoio: 'Apoio', cobranca: 'Cobrança', reuniao: 'Reunião', outro: 'Aviso' }
 const COR: Record<string, string> = { marcacao: 'azul', prazo: 'vermelho', concluido: 'verde', progresso: 'ouro', apoio: 'cinza', cobranca: 'vermelho', reuniao: 'azul', outro: 'cinza' }
 
 function Linha({ n, abrir }: { n: Notificacao; abrir: () => void }) {
   return (
-    <button className={'nt-not' + (n.lido ? '' : ' nl')} onClick={abrir}>
+    <button className={'nt-not' + (n.lido ? '' : ' nl')} data-rotulo={ROTULO[n.tipo] ?? 'Aviso'} data-cor={COR[n.tipo] ?? 'cinza'} onClick={abrir}>
       <span className={'nt-av ' + COR[n.tipo]}>{n.tipo === 'prazo' || n.tipo === 'cobranca' ? <Icone n="relogio" t={16} /> : n.tipo === 'concluido' ? <Icone n="adm" t={16} /> : iniciais(n.quem) || <Icone n="alerta" t={16} />}</span>
       <span className="nt-txt"><span>{n.frase}</span><small>{n.prazo ? 'hoje' : quandoCurto(n.em)}{n.urgente ? ' · urgente' : ''}</small></span>
       {!n.lido && <i className="nt-pt" aria-label="não lida" />}
@@ -55,11 +57,12 @@ export function SinoNotificacoes({ uid, lista, ir }: { uid: string; lista: Notif
         <div className="nt-veu" onClick={() => setAberto(false)}>
           <aside className="nt-gaveta" role="dialog" aria-label="Notificações" onClick={(e) => e.stopPropagation()}>
             <header>
-              <h3>Notificações</h3>
+              <h3>Notificações<small className="nt-novas">{naoLidas ? `${naoLidas} ${naoLidas === 1 ? 'nova' : 'novas'} para você` : 'Tudo em dia'}</small></h3>
               {naoLidas > 0 && <button className="nt-link" onClick={() => void marcarTodasLidas(uid, lista)}>Marcar todas como lidas</button>}
               <button className="btn quieto nt-fechar" aria-label="Fechar" onClick={() => setAberto(false)}><Icone n="fechar" t={18} /></button>
             </header>
             <div className="nt-corpo">
+              {novas.length > 0 && <p className="nt-sec nt-sec-novas">NOVAS</p>}
               {!lista.length && <p className="dica nt-vazio">Nenhuma notificação nos últimos 7 dias.</p>}
               {novas.map((n) => <Linha key={n.id} n={n} abrir={() => abrir(n)} />)}
               {antes.length > 0 && <p className="nt-sec">JÁ LIDAS</p>}

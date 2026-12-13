@@ -45,7 +45,7 @@ export function Adm({ eu }: { eu: Membro }) {
   const abertos = convites.filter(conviteValido)
   const texto = `Você foi convidado(a) para o Nosso Time. Crie seu acesso por este link (vale uma vez só, por ${horas} horas): ${link}`
   return (
-    <>
+    <div className="adm-tela">
       <Titulo sobre="ADM PREMIUM" titulo="Acessos e convites"><p className="dica">A entrada é só por convite. Cada link vale uma vez e vence sozinho.</p>
         <BotaoRelatorio semPeriodo rotulo={<><Icone n="documento" t={15} /> Relatório</>} gerar={() => ({
           // B2-19: pessoas, setores e convites; sem e-mail nem senha
@@ -64,7 +64,7 @@ export function Adm({ eu }: { eu: Membro }) {
         <button className="kpi ouro" onClick={() => document.getElementById('adm-convites')?.scrollIntoView({ behavior: 'smooth' })}><span>Convites em aberto</span><b>{abertos.length}</b></button>
       </div>
 
-      <section className="bloco">
+      <section className="bloco adm-novo">
         <h2>➕ Novo convite</h2>
         <label className="campo">Nome da pessoa (opcional)<input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Já aparece preenchido no cadastro" /></label>
         <label className="campo">Função<select value={tipo} onChange={(e) => setTipo(e.target.value as Tipo)}>{opcoesPerfil()}</select></label>
@@ -90,7 +90,7 @@ export function Adm({ eu }: { eu: Membro }) {
         )}
       </section>
 
-      <section className="bloco" id="adm-convites">
+      <section className="bloco adm-convites" id="adm-convites">
         <h2>Convites em aberto ({abertos.length})</h2>
         {!abertos.length && <p className="dica">Nenhum convite esperando uso.</p>}
         {abertos.map((c) => (
@@ -104,7 +104,7 @@ export function Adm({ eu }: { eu: Membro }) {
           ))}</details>}
       </section>
 
-      <section className="bloco" id="adm-pessoas">
+      <section className="bloco adm-pessoas" id="adm-pessoas">
         <h2>Pessoas</h2>
         {membros.map((m) => (
           <div className={'pessoa-adm' + (m.ativo ? '' : ' inativo')} key={m.id}>
@@ -124,7 +124,7 @@ export function Adm({ eu }: { eu: Membro }) {
         ))}
       </section>
 
-      <section className="bloco">
+      <section className="bloco adm-setores">
         <h2>Setores ({setores.length})</h2>
         <p className="dica">Não duplica: "Obras", "obras" e "OBRAS" são o mesmo setor.</p>
         <div className="linha-botoes"><input value={novoSetor} onChange={(e) => setNovoSetor(e.target.value)} placeholder="Nome do setor" />
@@ -132,7 +132,7 @@ export function Adm({ eu }: { eu: Membro }) {
         <div className="chips">{setores.map((s) => <span key={s.id} className="chip">{s.nome}{s.ativo === false ? " (desligado)" : ""}</span>)}</div>
       </section>
 
-      <section className="bloco">
+      <section className="bloco adm-lixeira">
         <h2>🗑️ Lixeira ({lixeira.length})</h2>
         <p className="dica">O que for excluído fica aqui por 30 dias. Restaure se foi engano. Além disso, o banco inteiro tem cópia automática todo dia.</p>
         {lixeira.map((x) => (
@@ -147,6 +147,6 @@ export function Adm({ eu }: { eu: Membro }) {
         {!lixeira.length && <p className="dica">Lixeira vazia.</p>}
       </section>
 
-    </>
+    </div>
   )
 }
