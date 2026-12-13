@@ -4,8 +4,19 @@
 # Baixa o código mais novo do main (repositório público), instala as bibliotecas e roda a coleta.
 set -eu
 mkdir -p /w && cd /w
-curl -sfL https://codeload.github.com/nossotime-al/nossotime/tar.gz/main | tar xz --strip-components=1 nossotime-main/functions \
+# 13/12: baixa o repositório inteiro (pequeno), porque as travas dos Dados públicos conferem também as telas e a rotina
+curl -sfL https://codeload.github.com/nossotime-al/nossotime/tar.gz/main | tar xz --strip-components=1 \
   || { echo "não baixou o código"; exit 1; }
 cd functions
 npm install --omit=dev --no-audit --no-fund --loglevel=error >/dev/null || { echo "npm falhou"; exit 1; }
+# 13/12 (dono: "fazer com que não volte mais"): a coleta usa o main mais novo; antes de gravar qualquer dado, as travas dos
+# Dados públicos (convênios só do cliente, emendas, PNI, conferência...) têm que passar. Se uma falhar, a coleta do dia não roda
+# (os dados de ontem ficam) e o dono é avisado no WhatsApp.
+if ! node testar-dados-publicos.js; then
+  echo "trava dos Dados públicos falhou: coleta de hoje não rodou"
+  node -e 'require("fs").writeFileSync("resultado-travas-coleta.json", JSON.stringify({ falhas: [{ app: "Nosso Time", perfil: "coleta", tela: "Dados públicos", codigo: "VIGIA-TRAVA",
+    detalhe: "uma trava dos Dados públicos achou de volta um erro que já tinha sido corrigido, então a coleta de hoje não rodou e os dados de ontem continuam no painel. Precisa corrigir antes da próxima coleta" }] }))'
+  ROBO_NA_NUVEM=1 ROBO_RESULTADO=resultado-travas-coleta.json node robo-whatsapp-rodar.js || true
+  exit 1
+fi
 exec node coleta-rodar.js

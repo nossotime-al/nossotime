@@ -31,6 +31,13 @@ else (cd functions && npm install --omit=dev --no-audit --no-fund --loglevel=err
 export ROBO_NA_NUVEM=1
 
 echo "== cobranças =="; (cd functions && node cobrancas-rodar.js)
+# 13/12 (dono: "fazer com que não volte mais"): toda hora, vê se uma trava barrou a publicação do Time ADM ou do Time em Campo
+# e, se barrou, avisa o dono no WhatsApp (uma vez por publicação). O Nosso Time avisa no próprio passo da publicação.
+if [ -f gcp/travas-vigia.mjs ]; then
+  echo "== travas das publicações =="
+  node gcp/travas-vigia.mjs && cp resultado-travas.json functions/ && (cd functions && ROBO_RESULTADO=resultado-travas.json node robo-whatsapp-rodar.js)
+fi
+
 if [ "$MODO" = vigia ] || [ $((10#$HORA % 4)) = 0 ]; then
   echo "== vigia dos sites =="
   node gcp/vigia.mjs && cp resultado-vigia.json functions/ && (cd functions && ROBO_RESULTADO=resultado-vigia.json node robo-whatsapp-rodar.js)

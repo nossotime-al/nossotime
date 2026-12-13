@@ -30,6 +30,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+      - name: Travas contra erros já corrigidos
+        id: travas
+        # dono 13/12: se um erro já corrigido voltou, nada é publicado (e o dono é avisado no WhatsApp)
+        run: node scripts/travas.mjs
       - run: node scripts/regras.mjs && git diff --exit-code firebase/database.rules.json
       - run: npm install --omit=dev --no-audit --no-fund
         working-directory: functions
@@ -39,12 +43,29 @@ jobs:
           FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
       - uses: actions/upload-artifact@v4
         with: { name: regras-anteriores, path: "functions/regras-anteriores*", retention-days: 90 }
+      - name: Avisar o dono no WhatsApp quando uma trava barrou a publicação
+        # dono 13/12: o aviso só sai quando uma trava achou um erro já corrigido de volta; nada foi publicado
+        if: failure() && steps.travas.outcome == 'failure'
+        working-directory: functions
+        run: npm install --omit=dev --no-audit --no-fund --loglevel=error >/dev/null && node aviso-dono-rodar.js
+        env:
+          TITULO: Publicação barrada no Nosso Time
+          TEXTO: "Uma trava achou de volta um erro que já tinha sido corrigido (regras e funções). Nada foi para o ar: o app continua na versão anterior, que estava certa. Precisa corrigir antes de publicar de novo"
+          FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
+          WHATSAPP_TOKEN: ${{ secrets.WHATSAPP_TOKEN }}
+          WHATSAPP_NUMERO_ID: ${{ secrets.WHATSAPP_NUMERO_ID }}
   funcoes:
     if: github.event_name == 'workflow_dispatch' && inputs.o_que != 'regras' && inputs.o_que != 'whatsapp' && inputs.o_que != 'coleta-sp' && inputs.o_que != 'codigo-whatsapp'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Travas contra erros já corrigidos
+        id: travas
+        # dono 13/12: se um erro já corrigido voltou, nada é publicado (e o dono é avisado no WhatsApp)
+        run: node scripts/travas.mjs
       # trava dos Dados públicos (11/12): se um erro antigo voltou (IA, coleta, TABNET), não publica
       - run: node functions/testar-dados-publicos.js
       # trava da "Entrar como" (13/12): se uma proteção sumiu do servidor, não publica
@@ -58,12 +79,29 @@ jobs:
           ANTHROPIC_CHAVE: ${{ secrets.ANTHROPIC_CHAVE }}
           GEMINI_MODELO: ${{ vars.GEMINI_MODELO }}
   # Dono 13/12: código da segunda etapa do Time ADM pelo WhatsApp (só esta função e o modelo da Meta).
+      - name: Avisar o dono no WhatsApp quando uma trava barrou a publicação
+        # dono 13/12: o aviso só sai quando uma trava achou um erro já corrigido de volta; nada foi publicado
+        if: failure() && steps.travas.outcome == 'failure'
+        working-directory: functions
+        run: npm install --omit=dev --no-audit --no-fund --loglevel=error >/dev/null && node aviso-dono-rodar.js
+        env:
+          TITULO: Publicação barrada no Nosso Time
+          TEXTO: "Uma trava achou de volta um erro que já tinha sido corrigido (regras e funções). Nada foi para o ar: o app continua na versão anterior, que estava certa. Precisa corrigir antes de publicar de novo"
+          FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
+          WHATSAPP_TOKEN: ${{ secrets.WHATSAPP_TOKEN }}
+          WHATSAPP_NUMERO_ID: ${{ secrets.WHATSAPP_NUMERO_ID }}
   codigo-whatsapp:
     if: github.event_name == 'workflow_dispatch' && inputs.o_que == 'codigo-whatsapp'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Travas contra erros já corrigidos
+        id: travas
+        # dono 13/12: se um erro já corrigido voltou, nada é publicado (e o dono é avisado no WhatsApp)
+        run: node scripts/travas.mjs
       - uses: google-github-actions/auth@v2
         with: { credentials_json: '${{ secrets.FIREBASE_CONTA }}' }
       - uses: google-github-actions/setup-gcloud@v2
@@ -72,6 +110,17 @@ jobs:
           WHATSAPP_TOKEN: ${{ secrets.WHATSAPP_TOKEN }}
           WHATSAPP_NUMERO_ID: ${{ secrets.WHATSAPP_NUMERO_ID }}
   # WhatsApp (08/12): webhook dos botões + avisos de cada pessoa + "Atualizar agora" com as chaves do WhatsApp.
+      - name: Avisar o dono no WhatsApp quando uma trava barrou a publicação
+        # dono 13/12: o aviso só sai quando uma trava achou um erro já corrigido de volta; nada foi publicado
+        if: failure() && steps.travas.outcome == 'failure'
+        working-directory: functions
+        run: npm install --omit=dev --no-audit --no-fund --loglevel=error >/dev/null && node aviso-dono-rodar.js
+        env:
+          TITULO: Publicação barrada no Nosso Time
+          TEXTO: "Uma trava achou de volta um erro que já tinha sido corrigido (regras e funções). Nada foi para o ar: o app continua na versão anterior, que estava certa. Precisa corrigir antes de publicar de novo"
+          FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
+          WHATSAPP_TOKEN: ${{ secrets.WHATSAPP_TOKEN }}
+          WHATSAPP_NUMERO_ID: ${{ secrets.WHATSAPP_NUMERO_ID }}
   whatsapp:
     # depois das funções (opção tudo), para as chaves do WhatsApp ficarem por último no avisoPush
     needs: [funcoes]
@@ -80,6 +129,12 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Travas contra erros já corrigidos
+        id: travas
+        # dono 13/12: se um erro já corrigido voltou, nada é publicado (e o dono é avisado no WhatsApp)
+        run: node scripts/travas.mjs
       - run: node functions/testar-dados-publicos.js
       - uses: google-github-actions/auth@v2
         with: { credentials_json: '${{ secrets.FIREBASE_CONTA }}' }
@@ -97,12 +152,29 @@ jobs:
           WHATSAPP_APP_SECRET: ${{ secrets.WHATSAPP_APP_SECRET }}
           PORTAL_TRANSPARENCIA_CHAVE: ${{ secrets.PORTAL_TRANSPARENCIA_CHAVE }}
   # Coleta em São Paulo (11/12): job do Cloud Run na região do Brasil, para os sites que só abrem daqui; GitHub fica de reserva.
+      - name: Avisar o dono no WhatsApp quando uma trava barrou a publicação
+        # dono 13/12: o aviso só sai quando uma trava achou um erro já corrigido de volta; nada foi publicado
+        if: failure() && steps.travas.outcome == 'failure'
+        working-directory: functions
+        run: npm install --omit=dev --no-audit --no-fund --loglevel=error >/dev/null && node aviso-dono-rodar.js
+        env:
+          TITULO: Publicação barrada no Nosso Time
+          TEXTO: "Uma trava achou de volta um erro que já tinha sido corrigido (regras e funções). Nada foi para o ar: o app continua na versão anterior, que estava certa. Precisa corrigir antes de publicar de novo"
+          FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
+          WHATSAPP_TOKEN: ${{ secrets.WHATSAPP_TOKEN }}
+          WHATSAPP_NUMERO_ID: ${{ secrets.WHATSAPP_NUMERO_ID }}
   coleta-sp:
     if: github.event_name == 'workflow_dispatch' && inputs.o_que == 'coleta-sp'
     runs-on: ubuntu-latest
     timeout-minutes: 100
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Travas contra erros já corrigidos
+        id: travas
+        # dono 13/12: se um erro já corrigido voltou, nada é publicado (e o dono é avisado no WhatsApp)
+        run: node scripts/travas.mjs
       - run: node functions/testar-dados-publicos.js
       - uses: google-github-actions/auth@v2
         with: { credentials_json: '${{ secrets.FIREBASE_CONTA }}' }
@@ -119,3 +191,14 @@ jobs:
           WHATSAPP_MODELO: ${{ secrets.WHATSAPP_MODELO }}
           WHATSAPP_MODELO_SAUDE: ${{ secrets.WHATSAPP_MODELO_SAUDE }}
           WHATSAPP_MODELO_ALERTA: ${{ secrets.WHATSAPP_MODELO_ALERTA }}
+      - name: Avisar o dono no WhatsApp quando uma trava barrou a publicação
+        # dono 13/12: o aviso só sai quando uma trava achou um erro já corrigido de volta; nada foi publicado
+        if: failure() && steps.travas.outcome == 'failure'
+        working-directory: functions
+        run: npm install --omit=dev --no-audit --no-fund --loglevel=error >/dev/null && node aviso-dono-rodar.js
+        env:
+          TITULO: Publicação barrada no Nosso Time
+          TEXTO: "Uma trava achou de volta um erro que já tinha sido corrigido (regras e funções). Nada foi para o ar: o app continua na versão anterior, que estava certa. Precisa corrigir antes de publicar de novo"
+          FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
+          WHATSAPP_TOKEN: ${{ secrets.WHATSAPP_TOKEN }}
+          WHATSAPP_NUMERO_ID: ${{ secrets.WHATSAPP_NUMERO_ID }}

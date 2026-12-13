@@ -30,6 +30,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run build
       - name: Travas contra erros já corrigidos
+        id: travas
         run: node scripts/travas.mjs
       - name: Trava da "Entrar como" (dono 13/12)
         run: node scripts/trava-espelho.mjs
@@ -45,3 +46,14 @@ jobs:
       - id: deploy
         if: steps.deploy1.outcome == 'failure'
         uses: actions/deploy-pages@v4
+      - name: Avisar o dono no WhatsApp quando uma trava barrou a publicação
+        # dono 13/12: o aviso só sai quando uma trava achou um erro já corrigido de volta; nada foi publicado
+        if: failure() && steps.travas.outcome == 'failure'
+        working-directory: functions
+        run: npm install --omit=dev --no-audit --no-fund --loglevel=error >/dev/null && node aviso-dono-rodar.js
+        env:
+          TITULO: Publicação barrada no Nosso Time
+          TEXTO: "Uma trava achou de volta um erro que já tinha sido corrigido (site). Nada foi para o ar: o app continua na versão anterior, que estava certa. Precisa corrigir antes de publicar de novo"
+          FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
+          WHATSAPP_TOKEN: ${{ secrets.WHATSAPP_TOKEN }}
+          WHATSAPP_NUMERO_ID: ${{ secrets.WHATSAPP_NUMERO_ID }}
