@@ -469,7 +469,7 @@ button:active, a.btn:active, [role="button"]:active, .pe-clic:active, .ck-clic:a
 :is(button, a, [role="button"], .pe-clic, .ck-clic):focus-visible { outline:3px solid #4FB3F2; outline-offset:2px }
 @media (prefers-reduced-motion:reduce) { button:active, [role="button"]:active, .pe-clic:active, .ck-clic:active { transform:none } }
 
-/* ---------------------------------------------------------------- 2 etapas (SMS): 3 modelos, A Cartão padrão */
+/* ---------------------------------------------------------------- 2 etapas (WhatsApp ou app autenticador): 3 modelos, A Cartão padrão */
 .e2 { text-align: center; }
 .e2 h2 { margin: 8px 0 6px; }
 .e2 p { line-height: 1.45; }
@@ -505,7 +505,12 @@ button:active, a.btn:active, [role="button"]:active, .pe-clic:active, .ck-clic:a
 .e2-c .e2-link { color: #0B2A5B; }
 .e2-rodape { display: flex; }
 .e2-corpo small { display: block; margin-top: 14px; border-top: 1px solid #e6e1d6; padding-top: 10px; color: #5b6b85; }
-#robo-2e { position: fixed; bottom: 0; right: 0; }
+/* 13/12: app autenticador (QR feito no próprio app, sem serviço de fora; fundo branco para qualquer câmera ler) */
+.e2-app { display: grid; justify-items: center; gap: 10px; margin-bottom: 6px; }
+.e2-qr { width: min(220px, 70vw); height: auto; border-radius: 12px; box-shadow: 0 0 0 1px var(--linha), var(--sombra); }
+.e2-qr rect { fill: #fff; } .e2-qr path { fill: #0B2A5B; } /* fixas de propósito: QR escuro no branco, para qualquer câmera ler */
+.e2-chave { font: 600 15px/1.4 ui-monospace, 'SF Mono', Menlo, Consolas, monospace; letter-spacing: .06em; padding: 8px 12px; border-radius: 10px; background: var(--chip); color: var(--texto); user-select: all; word-break: break-all; }
+.e2-app .e2-link { width: auto; margin-top: 0; }
 
 /* ---------------------------------------------------------------- Complementos do painel (premium, 3 modelos; A Vitrine padrão) */
 .cp { position:fixed; inset:0; z-index:60; color:#E8EEF8; font-family:Inter,system-ui,'NT Status','Noto Emoji',sans-serif; overflow:auto; -webkit-overflow-scrolling:touch }

@@ -4,7 +4,7 @@ import { db, DONO, INST, ORG, problemaDaSenha } from '../lib/firebase'
 import { TIPOS, chefeMaior, ehGabinetePrefeito, nomeTipo, type Convite, type Setor, type Tipo } from '../lib/modelo'
 import { useAcao } from '../ui'
 import { TelaCodigo } from './DuasEtapas'
-import { celularDoLogin, confirmarLogin, mandarCodigoLogin } from '../lib/duasEtapas'
+import { metodosDe, whatsDoLogin, type Metodos } from '../lib/duasEtapas'
 import type { MultiFactorResolver } from 'firebase/auth'
 import { get, ref } from 'firebase/database'
 import logo from '../assets/nosso-time.svg'
@@ -227,8 +227,8 @@ export function Entrada({ sessao, temPerfil, ativo, aoMudar }: { sessao: boolean
   )
 
   if (resolvedor) return (
-    <Moldura><TelaCodigo marca={null} destino={celularDoLogin(resolvedor)} enviar={() => mandarCodigoLogin(resolvedor)}
-      confirmar={async (vid, c) => { await confirmarLogin(resolvedor, vid, c); aoMudar() }} voltar={() => setResolvedor(null)} /></Moldura>
+    <Moldura><TelaCodigo marca={null} destino={whatsDoLogin(resolvedor)} voltar={() => setResolvedor(null)}
+      metodos={depoisDeEntrar(metodosDe(resolvedor, email, senha), aoMudar)} /></Moldura>
   )
 
   function enviar(e: FormEvent) {
@@ -256,4 +256,12 @@ export function Entrada({ sessao, temPerfil, ativo, aoMudar }: { sessao: boolean
       </div>
     </section></Moldura>
   )
+}
+
+/** Depois do código certo (WhatsApp ou app), segue para dentro do app. */
+function depoisDeEntrar(m: Metodos, entrou: () => void): Metodos {
+  return {
+    whats: m.whats && { enviar: m.whats.enviar, confirmar: async (d, c) => { await m.whats!.confirmar(d, c); entrou() } },
+    app: m.app && { confirmar: async (c) => { await m.app!.confirmar(c); entrou() } },
+  }
 }

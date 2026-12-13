@@ -138,7 +138,7 @@ async function liberarTimeOperacao(uid: string, nome: string, email: string, has
   } catch { /* já tinha acesso lá ou o convite de lá venceu: o Nosso Time segue normal */ }
 }
 
-/** Entra. Se a pessoa ligou as 2 etapas, devolve o resolvedor para a tela do código (SMS). */
+/** Entra. Se a pessoa ligou as 2 etapas, devolve o resolvedor para a tela do código (WhatsApp ou app autenticador). */
 export const entrar = (email: string, senha: string) => comTrava(email, async (): Promise<MultiFactorResolver | null> => {
   try { await signInWithEmailAndPassword(auth, email.trim(), senha); return null } catch (e) { if (pedeSegundaEtapa(e)) return resolvedorDe(e); throw e }
 })

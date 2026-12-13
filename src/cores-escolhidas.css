@@ -115,6 +115,7 @@ html[data-tema-banco] .e2-b { background:var(--tb-faixa); color:var(--tb-texto) 
 html[data-tema-banco] .e2-b p { color:var(--tb-acento-texto) }
 html[data-tema-banco] .e2-b .e2-caixas b { background:var(--tb-faixa); color:var(--tb-texto); border-color:var(--linha) }
 html[data-tema-banco] .e2-b .e2-caixas b.on { border-color:var(--tb-ouro); box-shadow:0 0 0 3px color-mix(in srgb, var(--tb-ouro) 27%, transparent) }
+html[data-tema-banco] .e2-qr rect { fill:#fff } html[data-tema-banco] .e2-qr path { fill:#0B2A5B } /* 13/12: o QR fica escuro no branco em qualquer cor, para a câmera ler */
 html[data-tema-banco] .e2-teclado button { background:var(--tb-faixa); color:var(--tb-texto) }
 html[data-tema-banco] .e2-b .e2-link { color:var(--tb-ouro-texto) }
 html[data-tema-banco] .e2-b .e2-modelos button { border-color:var(--linha) }

@@ -11,7 +11,7 @@
  * Modelos de mensagem aprovados na Meta: recurso_recebido (5 campos: valor, tipo, origem, área, data) e
  * alerta_dados (3 campos: título, texto, data; todos os alertas com frase). Os dois com 3 botões de resposta rápida
  * (Sim, incluir / Atualizar agora / Só ciente). Nomes trocáveis por WHATSAPP_MODELO e WHATSAPP_MODELO_ALERTA.
- * O número usado é o celular do cadastro da pessoa (o mesmo do código por SMS das 2 etapas).
+ * O número usado é o celular do cadastro da pessoa (o mesmo do código das 2 etapas pelo WhatsApp).
  */
 const admin = require('firebase-admin')
 const { tokensDe } = require('./aparelhos')
