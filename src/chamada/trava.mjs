@@ -46,6 +46,13 @@ trava('cancelar a escolha da tela não vira erro', /if \(n === 'NotAllowedError'
 trava('Esc da chamada não vaza para o app', conta(tela, "addEventListener('keydown', k, true)") === 2 && conta(tela, 'e.stopPropagation()') >= 3)
 trava('só uma pessoa atende (troca atômica)', /runTransaction\(ref\(db\(\), caminho\(id\)\)/.test(nucleo) && /if \(c\.status !== 'chamando'\) return undefined/.test(nucleo))
 trava('toque para depois de 45 segundos', /export const TEMPO_TOQUE = 45_000/.test(nucleo))
+// dono 13/12 revisou os apagamentos: a chamada só apaga o aviso de que o celular está tocando, nada mais no banco
+{
+  const codigo = readdirSync(aqui).filter((n) => /\.tsx?$/.test(n)).map((n) => ler(n)).join('\n')
+  const apaga = codigo.match(/remove\(ref\(db\(\), `[^`]*`\)\)|onDisconnect\(ref\(db\(\), `[^`]*`\)\)\.remove\(\)/g) ?? []
+  trava('só apaga o aviso de chamada tocando (chamadas_para e suporte_chamando)', conta(codigo, 'remove(') === apaga.length && apaga.length > 0
+    && apaga.every((x) => /`(chamadas_para\/|suporte_chamando\/)/.test(x)) && !/set\([^)]*,\s*null\)|deleteDatabase|localStorage\.clear/.test(codigo))
+}
 
 // 6) O app liga a chamada: a camada está na raiz e o núcleo é configurado.
 trava('camada da chamada está no app', fora.some(([, t]) => t.includes('<CamadaChamada')))
