@@ -3,7 +3,7 @@
  * A segunda etapa continua obrigatória e igual de forte; o SMS segue como opção na mesma tela.
  * 1) "pedir": confere a senha do dono no Firebase (a mesma conferência da tela de entrada). Só com a senha certa
  *    gera um código aleatório de 6 números, guarda só o resumo dele (sha256 com sal) em codigos_whats/{uid}
- *    (nó que o app não lê nem grava) e manda pelo modelo de autenticação da Meta para o celular das 2 etapas
+ *    (nó que o app não lê nem grava) e manda pela mensagem de tarefa (aviso_trabalho) para o celular das 2 etapas
  *    do dono, o mesmo que já recebe os avisos. Nenhum número vem do pedido.
  * 2) "conferir": vale 5 minutos, uso único, no máximo 5 tentativas. Certo: devolve uma entrada (custom token).
  * Limites: 1 envio por minuto e 5 envios por hora. O registro só escreve contagens, nunca código, senha ou telefone.
@@ -40,11 +40,10 @@ async function mandarWhats(fone, codigo) {
   const r = await fetch(`https://graph.facebook.com/v21.0/${WHATSAPP_NUMERO_ID}/messages`, {
     method: 'POST', headers: { Authorization: `Bearer ${WHATSAPP_TOKEN}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ messaging_product: 'whatsapp', to: fone.replace(/\D/g, ''), type: 'template',
-      template: { name: process.env.WHATSAPP_MODELO_CODIGO || 'codigo_acesso', language: { code: 'pt_BR' },
-        components: [
-          { type: 'body', parameters: [{ type: 'text', text: codigo }] },
-          { type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: codigo }] },
-        ] } }),
+      // Dono 13/12: o código vai pela mensagem de tarefa que já chega no WhatsApp dele (modelo aviso_trabalho:
+      // "Sua tarefa {título} foi atualizada. Status atual: {detalhes}"), sem modelo novo na Meta.
+      template: { name: process.env.WHATSAPP_MODELO_AVISO || 'aviso_trabalho', language: { code: 'pt_BR' },
+        components: [{ type: 'body', parameters: ['Código de entrada do Time ADM', `${codigo}. Vale 5 minutos. Não passe para ninguém`].map((text) => ({ type: 'text', text })) }] } }),
   })
   const j = await r.json().catch(() => ({}))
   if (!r.ok) console.log(`codigoWhats: Meta recusou, código ${j.error?.code ?? r.status}`)
