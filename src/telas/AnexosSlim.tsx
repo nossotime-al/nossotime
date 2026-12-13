@@ -16,7 +16,7 @@ export function AnexosSlim({ anexos }: { anexos: Anexo[] }) {
           ))}
         </div>
       )}
-      {arquivos.map((a) => <div key={a.id} style={{ fontSize: 13, color: '#5b6b7d', marginTop: 6 }}>📎 {a.nome}</div>)}
+      {arquivos.map((a) => <div key={a.id} style={{ fontSize: 13, color: 'var(--tx-suave, #5b6b7d)', marginTop: 6 }}>📎 {a.nome}</div>)}
     </div>
   )
 }
