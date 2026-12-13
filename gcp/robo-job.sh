@@ -26,6 +26,14 @@ baixar "uso/varredura-$MES.txt" uso.txt || echo 0 > uso.txt
 USO=$(cat uso.txt 2>/dev/null || echo 0)
 VARRER=1
 if [ "$USO" -gt "$LIMITE_MES" ] && [ "$MODO" != varredura ]; then echo "varredura pulada: ${USO}s usados no mês (limite para ficar no grátis)"; VARRER=0; fi
+# 13/12 (dono: "fazer com que não volte mais"): antes de varrer, as travas do próprio robô (ex.: o aviso de nova versão não
+# conta como falha; tocar em tudo, sem exceção). Se uma voltou, a varredura não roda com o robô errado e o dono é avisado.
+if [ $VARRER = 1 ] && [ -f timeadm/robo/travas.mjs ] && ! node timeadm/robo/travas.mjs; then
+  VARRER=0
+  node -e 'require("fs").writeFileSync("functions/resultado-travas-robo.json", JSON.stringify({ falhas: [{ app: "Time ADM", perfil: "robô", tela: "varredura", codigo: "VIGIA-TRAVA",
+    detalhe: "uma trava do robô de telas achou de volta um erro que já tinha sido corrigido, então a varredura completa não rodou para não dar aviso errado. Precisa corrigir o robô" }] }))'
+  [ "$AVISAR" != nao ] && (cd functions && ROBO_RESULTADO=resultado-travas-robo.json node robo-whatsapp-rodar.js)
+fi
 if [ $VARRER = 1 ]; then
   echo "== robô completo (tocar em tudo) =="
   export GITHUB_ENV=/w/robo.env; : > "$GITHUB_ENV"
