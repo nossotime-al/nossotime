@@ -54,7 +54,7 @@ function explicar(codigo = '', detalhe = '') {
     'TELA-QUEBROU': 'depois de um toque, a tela caiu no aviso "A tela não abriu direito"',
     'PEDIDO-FALHOU': 'um pedido ao servidor falhou',
     'LOGIN-RECUSADO': 'a conta de teste não conseguiu entrar',
-    'LOGIN-2-ETAPAS': 'a conta de teste parou no código por SMS',
+    'LOGIN-2-ETAPAS': 'a conta de teste parou no código das 2 etapas',
     'SEM-TELA-DE-ENTRADA': 'a tela de entrada não apareceu',
     'ROBO-TRAVOU': 'o robô não conseguiu abrir a tela até o fim',
     'BOTAO-NAO-ABRE': 'tocar no botão não abre nada',

@@ -71,7 +71,7 @@ export const AJUDA: Record<string, string> = {
   avisos: 'Mande um aviso que fica fixo na tela de todos até a pessoa fechar. Você vê quem já leu.',
   sino: 'Tudo que aconteceu com você: novos comandos, cobranças, comentários e prazos.',
   bloqueio: 'Trava a tela do computador com a sua senha de 6 dígitos quando você se afastar.',
-  ajustes: 'Seu perfil, @usuário, WhatsApp, código por SMS, cores do app e a tela do celular.',
+  ajustes: 'Seu perfil, @usuário, WhatsApp, código de entrada (WhatsApp ou app autenticador), cores do app e a tela do celular.',
   adm: 'Para o administrador do órgão: convidar pessoas, setores e lixeira.',
   'ir-campo': 'Abre o app das equipes de campo (vistorias e chamados) sem precisar entrar de novo.',
   // celular

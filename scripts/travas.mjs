@@ -130,13 +130,122 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     && r[0].apagada === false && r[1].apagada === false && r[2].apagada === true && apagados.join() === 'saiu')
 }
 
-// 9) Código de entrada do Time ADM pelo WhatsApp (#199 a #201): só para o dono, só com a senha certa, pelo celular das 2 etapas.
+// 9) Segunda etapa sem SMS (dono 13/12: "Mude as segundas etapas por sms e coloque todas por WhatsApp nos 3" e
+//    "Coloque por código autenticador tbm"). Substitui a trava de 13/12 cedo (#199 a #201: WhatsApp só do dono no Time ADM).
+//    O servidor é testado de verdade, com banco, Firebase e WhatsApp falsos: só com a senha certa, só para o número da
+//    própria conta, código guardado só em resumo, 5 minutos, uso único, 5 tentativas, 1 por minuto; ligar o WhatsApp
+//    só com entrada recente, fora do "Entrar como", sem apagar o app autenticador.
 {
-  const t = semComentario(ler('functions/codigoWhats.js'))
-  trava('Código pelo WhatsApp só para o dono, com senha, 5 minutos e limite de tentativas', /if \(email !== DONO\) return res\.status\(403\)/.test(t)
-    && /\(await senhaCerta\(DONO, senha\)\) !== dono\.uid/.test(t) && /crypto\.randomInt\(/.test(t) && /const VALIDADE = 5 \* 60e3/.test(t)
-    && /const TENTATIVAS = 5\b/.test(t) && /const POR_HORA = 5\b/.test(t) && /enrolledFactors/.test(t) && !/b\.(fone|telefone|celular|numero)\b/.test(t)
-    && /'Código de entrada do Time ADM'/.test(t) && /require\('\.\/codigoWhats'\)/.test(ler('functions/index.js')))
+  const crypto = await import('node:crypto')
+  const mundo = { banco: {}, enviados: [], gravados: [], senhaOk: 'Senha!1' }
+  const caminho = (p) => p.split('/').filter(Boolean)
+  const no = (p) => {
+    const k = caminho(p)
+    const pegar = () => k.reduce((o, x) => (o == null ? undefined : o[x]), mundo.banco)
+    const por = (v) => { let o = mundo.banco; for (const x of k.slice(0, -1)) o = o[x] ??= {}; if (v == null) delete o[k[k.length - 1]]; else o[k[k.length - 1]] = JSON.parse(JSON.stringify(v)) }
+    return {
+      child: (c) => no(p + '/' + c),
+      get: async () => ({ val: () => pegar() ?? null }),
+      set: async (v) => por(v),
+      update: async (v) => { const a = { ...(pegar() || {}) }; for (const [x, y] of Object.entries(v)) { if (y == null) delete a[x]; else a[x] = y } por(a) },
+      transaction: async (f) => { por(f(JSON.parse(JSON.stringify(pegar() ?? null)))) },
+    }
+  }
+  const contas = {
+    ana: { uid: 'ana', email: 'ana@x.com', multiFactor: { enrolledFactors: [{ factorId: 'phone', phoneNumber: '+5582999990001' }] } },
+    bia: { uid: 'bia', email: 'bia@x.com', multiFactor: { enrolledFactors: [{ factorId: 'phone', phoneNumber: '+5582999990002' }] } },
+    caio: { uid: 'caio', email: 'caio@x.com', multiFactor: { enrolledFactors: [] } },
+    duda: { uid: 'duda', email: 'duda@x.com', multiFactor: { enrolledFactors: [{ factorId: 'totp' }] } },
+  }
+  const agoraS = () => Math.floor(Date.now() / 1000)
+  const tokens = { caio: { uid: 'caio', email_verified: true, auth_time: agoraS() }, velho: { uid: 'caio', email_verified: true, auth_time: agoraS() - 3600 },
+    espelho: { uid: 'caio', email_verified: true, auth_time: agoraS(), espelho: true }, duda: { uid: 'duda', email_verified: true, auth_time: agoraS() } }
+  const falsos = {
+    '@google-cloud/functions-framework': { http: () => {} },
+    crypto,
+    'firebase-admin': {
+      database: () => ({ ref: (p) => no(p) }),
+      auth: () => ({
+        getUser: async (uid) => contas[uid], getUserByEmail: async (e) => Object.values(contas).find((c) => c.email === e) ?? Promise.reject(new Error('x')),
+        createCustomToken: async (uid) => 'entrada-' + uid, verifyIdToken: async (t) => tokens[t] ?? Promise.reject(new Error('x')),
+        updateUser: async (uid, x) => { mundo.gravados.push([uid, x]) },
+      }),
+    },
+  }
+  const fetchReal = globalThis.fetch
+  const amb = { ...process.env }
+  Object.assign(process.env, { FIREBASE_API_KEY: 'k', WHATSAPP_TOKEN: 't', WHATSAPP_NUMERO_ID: 'n', WHATSAPP_MODELO_CODIGO: '' })
+  globalThis.fetch = async (url, op) => {
+    const b = JSON.parse(op.body)
+    if (/identitytoolkit/.test(url)) {
+      const c = Object.values(contas).find((x) => x.email === b.email)
+      return c && b.password === mundo.senhaOk ? { ok: true, json: async () => ({ localId: c.uid, mfaPendingCredential: 'p' }) } : { ok: false, json: async () => ({ error: { message: 'INVALID_LOGIN_CREDENTIALS' } }) }
+    }
+    const textos = b.template.components.flatMap((x) => x.parameters.map((y) => y.text)).join(' ')
+    mundo.enviados.push({ para: b.to, codigo: (/\b(\d{6})\b/.exec(textos) || [])[1] })
+    return { ok: true, json: async () => ({}) }
+  }
+  const pedir = async (fx, corpo, auth) => {
+    let st = 200, js = null
+    const res = { set() {}, status(n) { st = n; return this }, json(x) { js = x; return this }, send() { return this } }
+    await fx.tratar({ method: 'POST', body: corpo, get: (h) => (h === 'Authorization' ? (auth ? 'Bearer ' + auth : '') : h === 'Origin' ? 'https://timeemcampo.site' : '') }, res)
+    return [st, js || {}]
+  }
+  const ok = []
+  const fx = carregarFuncao('functions/codigoWhats.js', falsos)
+  try {
+    if (!fx || typeof fx.tratar !== 'function') throw new Error('não carregou')
+    // entrar: senha certa, número só da própria conta (o "numero" do pedido é ignorado)
+    let [s, r] = await pedir(fx, { acao: 'pedir', email: 'Ana@x.com', senha: 'Senha!1', numero: '+5511900000000' })
+    const env = mundo.enviados.at(-1)
+    ok.push(s === 200 && r.desafio && env && env.para === '5582999990001' && /^\d{6}$/.test(env.codigo || ''))
+    ok.push(!JSON.stringify(mundo.banco).includes(env?.codigo ?? '______') && !JSON.stringify(r).includes(env?.codigo ?? '______'))
+    ok.push((await pedir(fx, { acao: 'pedir', email: 'ana@x.com', senha: 'Senha!1' }))[1].erro === 'espere')
+    ok.push((await pedir(fx, { acao: 'conferir', email: 'ana@x.com', desafio: r.desafio, codigo: env.codigo === '000000' ? '111111' : '000000' }))[1].erro === 'codigo')
+    ok.push((await pedir(fx, { acao: 'conferir', email: 'ana@x.com', desafio: r.desafio, codigo: env.codigo }))[1].token === 'entrada-ana')
+    ok.push((await pedir(fx, { acao: 'conferir', email: 'ana@x.com', desafio: r.desafio, codigo: env.codigo }))[1].token === undefined)
+    // senha errada não manda nada; conta sem WhatsApp não recebe
+    const n = mundo.enviados.length
+    ok.push((await pedir(fx, { acao: 'pedir', email: 'bia@x.com', senha: 'errada' }))[1].erro === 'senha' && mundo.enviados.length === n)
+    ok.push((await pedir(fx, { acao: 'pedir', email: 'caio@x.com', senha: 'Senha!1' }))[1].erro === 'sem-whats' && mundo.enviados.length === n)
+    // 5 tentativas erradas queimam o código, mesmo que o certo venha depois
+    ;[s, r] = await pedir(fx, { acao: 'pedir', email: 'bia@x.com', senha: 'Senha!1' })
+    const cb = mundo.enviados.at(-1).codigo, errado = cb === '000000' ? '111111' : '000000'
+    for (let i = 0; i < 5; i++) await pedir(fx, { acao: 'conferir', email: 'bia@x.com', desafio: r.desafio, codigo: errado })
+    ok.push((await pedir(fx, { acao: 'conferir', email: 'bia@x.com', desafio: r.desafio, codigo: cb }))[1].token === undefined)
+    // ligar o WhatsApp: só com entrada recente, fora do "Entrar como", sem apagar o app autenticador
+    ok.push((await pedir(fx, { acao: 'ativar-pedir', numero: '82 98888-7777' }))[1].erro === 'entrada')
+    ok.push((await pedir(fx, { acao: 'ativar-pedir', numero: '82 98888-7777' }, 'espelho'))[1].erro === 'entrada')
+    ok.push((await pedir(fx, { acao: 'ativar-pedir', numero: '82 98888-7777' }, 'velho'))[1].erro === 'recente')
+    ok.push((await pedir(fx, { acao: 'ativar-pedir', numero: '82 98888-7777' }, 'duda'))[1].erro === 'tem-app')
+    ;[s, r] = await pedir(fx, { acao: 'ativar-pedir', numero: '82 98888-7777' }, 'caio')
+    const ca = mundo.enviados.at(-1)
+    ok.push(s === 200 && ca.para === '5582988887777')
+    ok.push((await pedir(fx, { acao: 'ativar-conferir', desafio: r.desafio, codigo: ca.codigo }, 'caio'))[1].ok === true
+      && JSON.stringify(mundo.gravados) === JSON.stringify([['caio', { multiFactor: { enrolledFactors: [{ factorId: 'phone', phoneNumber: '+5582988887777', displayName: 'WhatsApp' }] } }]]))
+  } catch { ok.push(false) } finally { globalThis.fetch = fetchReal; for (const k of Object.keys(process.env)) if (!(k in amb)) delete process.env[k]; Object.assign(process.env, amb) }
+  trava(`Segunda etapa pelo WhatsApp: todas as contas, só com a senha, só no número da conta, 5 minutos, uso único, 5 tentativas (${ok.filter(Boolean).length} de ${ok.length})`,
+    ok.length === 15 && ok.every(Boolean) && /require\('\.\/codigoWhats'\)/.test(ler('functions/index.js')))
+
+  const lt = carregarFuncao('functions/ligar-totp.js', { 'firebase-admin': {} })
+  const cfg = tentar(() => lt.configuracaoNova({ multiFactorConfig: { state: 'ENABLED', factorIds: ['phone'] } }))
+  trava('App autenticador ligado no Firebase sem desligar o WhatsApp das 2 etapas', Boolean(cfg) && cfg.multiFactorConfig.factorIds.includes('phone')
+    && cfg.multiFactorConfig.providerConfigs.some((p) => p.state === 'ENABLED' && p.totpProviderConfig)
+    && tentar(() => lt.configuracaoNova({ multiFactorConfig: { state: 'ENABLED', factorIds: ['phone'], providerConfigs: [{ state: 'ENABLED', totpProviderConfig: { adjacentIntervals: 1 } }] } }) === null)
+    && /node ligar-totp\.js/.test(ler('functions/publicar-codigo.sh')))
+
+  const lib = ler('src/lib/duasEtapas.ts')
+  const telas = ['src/telas/DuasEtapas.tsx', 'src/telas/BlocoDuasEtapas.tsx', 'src/telas/BlocoSenha.tsx', 'src/telas/Entrada.tsx'].map(ler).join('\n')
+  trava('Telas das 2 etapas sem SMS, com WhatsApp e app autenticador', lib && !/RecaptchaVerifier|PhoneAuthProvider|verifyPhoneNumber/.test(lib)
+    && /cloudfunctions\.net\/codigoWhats'/.test(lib) && /TotpMultiFactorGenerator\.assertionForSignIn/.test(lib) && /TotpMultiFactorGenerator\.assertionForEnrollment/.test(lib)
+    && !/por SMS|do SMS|pelo SMS/.test(telas + ler('src/lib/ajuda.ts') + ler('src/lib/firebase.ts'))
+    && /Usar o app autenticador/.test(telas) && /Receber pelo WhatsApp/.test(telas) && /metodosDe\(resolvedor, email, senha\)/.test(ler('src/telas/Entrada.tsx')))
+  const qr = await import(raiz + 'src/lib/qr.ts').catch(() => null)
+  const m = tentar(() => qr.gerarQr('otpauth://totp/Nosso%20Time:ana%40x.com?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=Nosso%20Time&algorithm=SHA1&digits=6&period=30'))
+  const olho = (r, c) => [0, 6].every((i) => [0, 1, 2, 3, 4, 5, 6].every((j) => m[r + i][c + j] && m[r + j][c + i])) && m[r + 3][c + 3] && !m[r + 1][c + 1]
+  trava('QR do app autenticador gerado no próprio app (sem serviço de fora)', Array.isArray(m) && m.length >= 21 && (m.length - 17) % 4 === 0
+    && m.every((l) => l.length === m.length) && olho(0, 0) && olho(0, m.length - 7) && olho(m.length - 7, 0)
+    && /gerarQr\(link\)/.test(ler('src/telas/BlocoDuasEtapas.tsx')) && !/api\.qrserver|chart\.googleapis|quickchart/.test(ler('src/telas/BlocoDuasEtapas.tsx')))
 }
 
 // 10) Banco: apagar vistoria só pelo servidor com a senha (#190); IA do secretário só com a pasta dele (#189).
@@ -162,8 +271,11 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   trava('Aviso de cadastro vai para o aparelho da conta certa', /tokensDe/.test(avisos) && !/ref\(`push_tokens\/\$\{uid\}`\)\.(get|once)/.test(avisos) && /async function ultimoDono/.test(ler('functions/aparelhos.js')))
   trava('WhatsApp só com botões quando WHATSAPP_BOTOES=1', /const COM_BOTOES = \(\) => process\.env\.WHATSAPP_BOTOES === '1'/.test(ler('functions/alertas.js')))
   trava('Convite que falha não deixa conta solta', /if \(contaNova\) await user\.delete\(\)/.test(ler('src/lib/acesso.ts')))
+  // 13/12: ligar e desligar (WhatsApp e app) passam todos por pedir(), que confirma a senha antes de qualquer mudança
+  const b2e = ler('src/telas/BlocoDuasEtapas.tsx')
   trava('2 etapas: confirma a senha antes de ligar e desligar', /reauthenticateWithCredential\(u, EmailAuthProvider\.credential/.test(ler('src/lib/duasEtapas.ts'))
-    && (ler('src/telas/BlocoDuasEtapas.tsx').match(/await confirmarSenhaAtual\(u, senha\)/g) ?? []).length >= 2)
+    && /const r = await confirmarSenhaAtual\(u, senha\)/.test(b2e) && (b2e.match(/onClick=\{\(\) => pedir\('(ligar|desligar)-(whats|app)'\)\}/g) ?? []).length >= 4
+    && (b2e.match(/await desligar\(/g) ?? []).length === 1 && (b2e.match(/await segredoDoApp\(/g) ?? []).length === 1)
 }
 
 // chamada de voz e vídeo (dono 13/12): travas próprias, iguais nos três apps

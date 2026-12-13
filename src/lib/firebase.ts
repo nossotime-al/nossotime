@@ -80,7 +80,7 @@ export function traduzirErro(e: unknown): string {
     'auth/user-not-found': 'E-mail ou senha incorretos.',
     'auth/invalid-email': 'E-mail inválido.',
     'auth/too-many-requests': 'Muitas tentativas. Espere alguns minutos e tente de novo.',
-    'auth/invalid-verification-code': 'Código errado. Confira os 6 números do SMS.',
+    'auth/invalid-verification-code': 'Código errado. Confira os 6 números e tente de novo.',
     'auth/code-expired': 'O código venceu. Toque em "Mandar de novo".',
     'auth/invalid-phone-number': 'Celular inválido. Escreva com DDD, ex.: 82 99999-9999.',
     'auth/requires-recent-login': 'Por segurança, saia e entre de novo antes de mudar as 2 etapas.',

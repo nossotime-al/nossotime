@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { updatePassword, type MultiFactorResolver } from 'firebase/auth'
 import { auth, problemaDaSenha } from '../lib/firebase'
 import { redefinirSenha } from '../lib/acesso'
-import { celularDoLogin, confirmarLogin, confirmarSenhaAtual, mandarCodigoLogin } from '../lib/duasEtapas'
+import { confirmarSenhaAtual, metodosDe, whatsDoLogin, type Metodos } from '../lib/duasEtapas'
 import { useAcao } from '../ui'
 import { emEspelho } from '../lib/espelho'
 import { TelaCodigo } from './DuasEtapas'
@@ -20,9 +20,8 @@ export function BlocoSenha() {
   if (emEspelho()) return <p className="dica" role="note">Você está entrando como outra pessoa. A senha dela fica travado aqui; só ela muda.</p>
   const pronto = () => { setAtual(''); setNova(''); setRepete(''); setResolver(null); setAviso('Senha trocada.') }
   if (resolver) return (
-    <TelaCodigo destino={celularDoLogin(resolver)} rotulo="Trocar senha" enviar={() => mandarCodigoLogin(resolver)}
-      confirmar={async (vid, c) => { await confirmarLogin(resolver, vid, c); await updatePassword(auth.currentUser ?? u, nova); pronto() }}
-      voltar={() => setResolver(null)} />
+    <TelaCodigo destino={whatsDoLogin(resolver)} rotulo="Trocar senha" voltar={() => setResolver(null)}
+      metodos={trocarDepois(metodosDe(resolver, u.email ?? '', atual), async () => { await updatePassword(auth.currentUser ?? u, nova); pronto() })} />
   )
   const problema = nova ? problemaDaSenha(nova) : ''
   return (
@@ -45,4 +44,12 @@ export function BlocoSenha() {
       <button className="largo" disabled={ocupado || !u.email} onClick={() => void executar(async () => { await redefinirSenha(u.email ?? ''); setAviso('Mandamos um link para ' + u.email + '.') })}>Receber link por e-mail</button>
     </>
   )
+}
+
+/** Depois do código certo (WhatsApp ou app), a conta está com login recente: troca a senha. */
+function trocarDepois(m: Metodos, entao: () => Promise<void>): Metodos {
+  return {
+    whats: m.whats && { enviar: m.whats.enviar, confirmar: async (d, c) => { await m.whats!.confirmar(d, c); await entao() } },
+    app: m.app && { confirmar: async (c) => { await m.app!.confirmar(c); await entao() } },
+  }
 }
