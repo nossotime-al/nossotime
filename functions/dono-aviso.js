@@ -70,9 +70,18 @@ function explicar(codigo = '', detalhe = '') {
   }
   // 11/12: o vigia dos sites (gcp/vigia.mjs) já escreve o detalhe em português simples
   if (/^VIGIA-/.test(codigo)) return limpo(d).slice(0, 200)
+  // 13/12: tipo "carga" da sentinela = um arquivo da página (imagem, estilo, código) não carregou no aparelho de alguém
+  if (codigo === 'carga') {
+    if (/^não carregou: img\b/i.test(d)) return 'uma imagem (brasão ou foto) não carregou no aparelho de um usuário, quase sempre internet fraca. A tela continua funcionando'
+    if (/^não carregou: link\b/i.test(d)) return 'um arquivo de aparência não carregou no aparelho de um usuário, quase sempre internet fraca. A tela continua funcionando'
+    if (/^não carregou: script\b/i.test(d)) return 'um código de fora do site (por exemplo o do Google) não carregou no aparelho de um usuário. A tela continua aberta'
+    return 'uma parte do app não carregou no aparelho de um usuário'
+  }
   if (/^HTTP-\d+/.test(c)) return 'o servidor respondeu com erro ao abrir um dado ou arquivo da tela'
   if (c === 'BOTAO-NAO-ABRE' || c === 'TOQUE-SEM-EFEITO') { const n = (d.match(/"([^"]+)"/) || [])[1]; if (n) return c === 'BOTAO-NAO-ABRE' ? `tocar em "${limpo(n).slice(0, 40)}" não abre nada` : `tocar em "${limpo(n).slice(0, 40)}" não faz nada` }
   if (c === 'MENSAGEM-ERRO') return `a tela mostrou a mensagem de erro "${limpo(d).slice(0, 80)}"`
   return mapa[c] || mapa[codigo] || 'deu um erro técnico na tela'
 }
-module.exports = { avisarDono, limpo, explicar }
+/** 13/12: o Time ADM não tem endereço por tela, então "/" é qualquer tela do app, não só a inicial */
+const ondeErro = (tela) => (!tela || tela === '/' ? 'uma tela do app' : `tela ${tela}`)
+module.exports = { avisarDono, limpo, explicar, ondeErro }
