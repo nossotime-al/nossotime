@@ -11,6 +11,7 @@ import { sairPorInatividade } from './lib/inatividade'
 import { entrarComPasse } from './lib/passe'
 import './estilo.css'
 import './aparencias.css'
+import './cores-escolhidas.css'
 
 ligarSentinela({ app: 'NT', db, auth, org: () => ORG })
 aplicarAparencia()

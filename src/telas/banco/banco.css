@@ -167,20 +167,20 @@ html:root[data-tema-banco] body, html:root[data-tema-banco] .app { background:va
 html:root[data-tema-banco] .mesa .bloco { background:var(--tb-cartao); color:var(--tb-texto) }
 
 /* Cores do app (dono 07/12): a cor escolhida pinta o app inteiro, no computador e no celular; o layout não muda */
-html:root[data-tema-banco] { --marca:var(--tb-ouro); --central:linear-gradient(135deg, var(--tb-acento), color-mix(in srgb, var(--tb-acento) 55%, #000)); --dock-t:color-mix(in srgb, var(--tb-texto) 60%, var(--tb-fundo)); --sombra:none }
+html:root[data-tema-banco] { --marca:var(--tb-ouro); --central:linear-gradient(135deg, var(--tb-acento), color-mix(in srgb, var(--tb-acento) 80%, #000)); --dock-t:color-mix(in srgb, var(--tb-texto) 60%, var(--tb-fundo)); --sombra:none }
 html:root[data-tema-banco] body { background:radial-gradient(700px 460px at 15% 0%, color-mix(in srgb, var(--tb-acento) 22%, transparent), transparent 60%), var(--tb-fundo) fixed }
 html:root[data-tema-banco] .topo { background:color-mix(in srgb, var(--tb-fundo) 88%, transparent); color:var(--tb-texto) }
 html:root[data-tema-banco] .dock, html:root[data-tema-banco] .app[data-lateral] .dock { background:color-mix(in srgb, var(--tb-cartao) 92%, var(--tb-fundo)); color:var(--tb-texto) }
 html:root[data-tema-banco] .dock a { color:var(--dock-t) }
-html:root[data-tema-banco] .dock a.on, html:root[data-tema-banco] .app[data-lateral] .dock a.on { background:var(--tb-ouro); color:var(--tb-fundo) }
-html:root[data-tema-banco] .dock .central, html:root[data-tema-banco] .app[data-lateral] .dock .central { background:var(--central); color:#fff; box-shadow:0 10px 26px color-mix(in srgb, var(--tb-acento) 40%, transparent) }
+html:root[data-tema-banco] .dock a.on, html:root[data-tema-banco] .app[data-lateral] .dock a.on { background:var(--tb-ouro); color:var(--tb-sobre-ouro, var(--tb-fundo)) }
+html:root[data-tema-banco] .dock .central, html:root[data-tema-banco] .app[data-lateral] .dock .central { background:var(--central); color:var(--tb-sobre-central, #fff); box-shadow:0 10px 26px color-mix(in srgb, var(--tb-acento) 40%, transparent) }
 html:root[data-tema-banco] .item, html:root[data-tema-banco] .kpi, html:root[data-tema-banco] .bloco.destaque, html:root[data-tema-banco] .bloco.painel,
 html:root[data-tema-banco] .ck-ritmo-card, html:root[data-tema-banco] .ck-ritmo-anel > div { background:var(--tb-cartao); color:var(--tb-texto); border-color:var(--linha) }
 html:root[data-tema-banco] .pe-arco { filter:drop-shadow(0 0 6px color-mix(in srgb, var(--tb-acento) 70%, transparent)) }
-html:root[data-tema-banco] button.primario, html:root[data-tema-banco] .btn.primario { background:var(--central); color:#fff; border-color:transparent }
+html:root[data-tema-banco] button.primario, html:root[data-tema-banco] .btn.primario { background:var(--central); color:var(--tb-sobre-central, #fff); border-color:transparent }
 /* celular */
 html:root[data-tema-banco] .cel { --c-fundo:var(--tb-fundo); --c-card:var(--tb-cartao); --c-linha:color-mix(in srgb, var(--tb-texto) 12%, transparent); --c-txt:var(--tb-texto); --c-sub:color-mix(in srgb, var(--tb-texto) 62%, var(--tb-fundo));
-  --c-azul:linear-gradient(135deg, var(--tb-acento), color-mix(in srgb, var(--tb-acento) 60%, #000)); --c-ouro:var(--tb-ouro);
+  --c-azul:linear-gradient(135deg, var(--tb-acento), color-mix(in srgb, var(--tb-acento) 80%, #000)); --c-ouro:var(--tb-ouro);
   background:radial-gradient(120% 60% at 0 0, color-mix(in srgb, var(--tb-acento) 26%, transparent) 0, transparent 60%), var(--tb-fundo); color:var(--tb-texto) }
 html:root[data-tema-banco] .cel-anel::before { background:var(--tb-cartao) }
 html:root[data-tema-banco] .cel-nome { background:linear-gradient(90deg, var(--tb-acento), var(--tb-ouro)); -webkit-background-clip:text; background-clip:text }

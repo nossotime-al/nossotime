@@ -508,7 +508,7 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true, t
         </Espaco>
 
         <Espaco slot="gar" className="ck-vidro ck-gar">
-          <div className="ck-linha-t"><div className="ck-lbl">Gargalos críticos {prefeitura ? 'por secretaria' : 'por unidade e setor'}</div><div className="ck-lbl ck-clic" style={{ color: '#ff7b7b' }} {...toque(detUrg)}>{d.urgentes} urgente{d.urgentes === 1 ? '' : 's'}</div></div>
+          <div className="ck-linha-t"><div className="ck-lbl">Gargalos críticos {prefeitura ? 'por secretaria' : 'por unidade e setor'}</div><div className="ck-lbl ck-clic" style={{ color: 'var(--tx-perigo, #ff7b7b)' }} {...toque(detUrg)}>{d.urgentes} urgente{d.urgentes === 1 ? '' : 's'}</div></div>
           <div className="ck-gl">
             {d.gargalos.map((g, k) => (
               <div className="ck-g ck-clic" key={g.nome} {...toque(() => detGrupo(g))}>
@@ -522,7 +522,7 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true, t
         </Espaco>
 
         <Espaco slot="rank" className="ck-vidro ck-rank">
-          <div className="ck-linha-t"><div className="ck-lbl">Ranking · {prefeitura ? 'secretarias' : 'unidades e setores'}</div><div className="ck-lbl" style={{ color: '#D9A637' }}>% prazo</div></div>
+          <div className="ck-linha-t"><div className="ck-lbl">Ranking · {prefeitura ? 'secretarias' : 'unidades e setores'}</div><div className="ck-lbl" style={{ color: 'var(--tx-ouro, #D9A637)' }}>% prazo</div></div>
           {d.melhores.length ? <>
             <p className="ck-sub verde">Melhores</p>
             {d.melhores.map(({ g, p }, k) => <div className={'ck-r ck-clic' + (k === 0 ? ' um' : '')} key={g.nome} {...toque(() => detGrupo(g, p))}><span className="ck-p">{k + 1}</span><span className="ck-av">{siglas(g.nome)}</span><div className="ck-n">{g.nome}<small>{g.resolvidos} entrega{g.resolvidos === 1 ? '' : 's'} · {g.abertos} em aberto</small></div><div className="ck-s verde">{p}%</div></div>)}
@@ -781,7 +781,7 @@ export function SalaNova({ modelo, d: d0, agora, hora, data, quem, marca, nomeOr
               </button>
             )) : <p className="sx-vazio">Os quadrados aparecem quando houver demandas por setor ou escola.</p>}
           </div>
-          <p className="sx-leg"><span style={{ color: '#ff5a5a' }}>■ atrasado</span><span style={{ color: '#ff9b4d' }}>■ urgente</span><span style={{ color: '#4FB3F2' }}>■ em dia</span><span style={{ color: '#4fe3a1' }}>■ tudo entregue</span></p>
+          <p className="sx-leg"><span style={{ color: 'var(--tx-perigo, #ff5a5a)' }}>■ atrasado</span><span style={{ color: 'var(--tx-alerta, #ff9b4d)' }}>■ urgente</span><span style={{ color: 'var(--tx-acento, #4FB3F2)' }}>■ em dia</span><span style={{ color: 'var(--tx-ok, #4fe3a1)' }}>■ tudo entregue</span></p>
         </section>
         <div className="sx-pilha">{ritmo}{reuniao}{ranking}{acontecendo}</div>
       </div>

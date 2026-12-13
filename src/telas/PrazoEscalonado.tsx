@@ -16,11 +16,11 @@ export function PrazoEscalonado({ eu, prazos, agora = Date.now() }: { eu: Membro
       <Titulo sobre={eu.nome} titulo="Prazos perto de vencer" />
       {proximos.length === 0 && <div className="cartao"><p>Nenhum prazo perto de vencer.</p></div>}
       {proximos.map((p) => (
-        <div key={p.id} className="cartao" style={{ marginBottom: 10, borderLeft: '6px solid #0e7490' }}>
+        <div key={p.id} className="cartao" style={{ marginBottom: 10, borderLeft: '6px solid var(--tx-acento, #0e7490)' }}>
           <b>{p.titulo}</b>
-          <small style={{ display: 'block', color: '#5b6b7d', marginTop: 4 }}>{p.responsavel}{p.escalonadoPara ? ` · chefia avisada (${p.escalonadoPara})` : ''}</small>
-          <div style={{ fontSize: 24, fontWeight: 800, color: '#0e7490', marginTop: 8 }}>{p.dias <= 0 ? 'vence hoje' : `faltam ${p.dias} ${p.dias === 1 ? 'dia' : 'dias'}`}</div>
-          <span style={{ display: 'inline-block', marginTop: 6, fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 999, background: p.escalonadoPara ? '#e2e8f0' : '#e0f2f7', color: p.escalonadoPara ? '#334155' : '#0e7490' }}>
+          <small style={{ display: 'block', color: 'var(--tx-suave, #5b6b7d)', marginTop: 4 }}>{p.responsavel}{p.escalonadoPara ? ` · chefia avisada (${p.escalonadoPara})` : ''}</small>
+          <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--tx-acento, #0e7490)', marginTop: 8 }}>{p.dias <= 0 ? 'vence hoje' : `faltam ${p.dias} ${p.dias === 1 ? 'dia' : 'dias'}`}</div>
+          <span style={{ display: 'inline-block', marginTop: 6, fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 999, background: p.escalonadoPara ? 'var(--tx-chip, #e2e8f0)' : 'var(--tx-acento-f, #e0f2f7)', color: p.escalonadoPara ? 'var(--tx-texto, #334155)' : 'var(--tx-acento, #0e7490)' }}>
             {p.escalonadoPara ? 'Escalonado para a chefia' : 'Aviso ao responsável'}
           </span>
         </div>

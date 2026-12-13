@@ -1,0 +1,192 @@
+[
+{
+"id": "marinho",
+"titulo": "Meia-noite e ouro (padrão)",
+"fundo": "#0b1f3f",
+"cartao": "#10294f",
+"acento": "#2a7de1",
+"ouro": "#d9a637",
+"texto": "#e8eef7",
+"claro": false
+},
+{
+"id": "esmeralda",
+"titulo": "Grafite esmeralda",
+"fundo": "#111417",
+"cartao": "#1d2227",
+"acento": "#19c38a",
+"ouro": "#d9c27a",
+"texto": "#e6ece9",
+"claro": false
+},
+{
+"id": "oceano",
+"titulo": "Oceano turquesa",
+"fundo": "#04232b",
+"cartao": "#0a3440",
+"acento": "#21d4d0",
+"ouro": "#ffd27a",
+"texto": "#e4f6f8",
+"claro": false
+},
+{
+"id": "champanhe",
+"titulo": "Vinho e champanhe",
+"fundo": "#1e0a12",
+"cartao": "#2e1420",
+"acento": "#e0607e",
+"ouro": "#e9cf9a",
+"texto": "#f6e9ec",
+"claro": false
+},
+{
+"id": "aurora",
+"titulo": "Aurora",
+"fundo": "#0b0b1f",
+"cartao": "#17172f",
+"acento": "#7b6cff",
+"ouro": "#22e3c4",
+"texto": "#ecebff",
+"claro": false
+},
+{
+"id": "lima",
+"titulo": "Carbono e lima",
+"fundo": "#08090a",
+"cartao": "#15181b",
+"acento": "#b5f23d",
+"ouro": "#b5f23d",
+"texto": "#eef2ea",
+"claro": false
+},
+{
+"id": "cobre",
+"titulo": "Floresta e cobre",
+"fundo": "#0c1f17",
+"cartao": "#142b21",
+"acento": "#3fbf86",
+"ouro": "#d58a4f",
+"texto": "#e9f3ee",
+"claro": false
+},
+{
+"id": "artico",
+"titulo": "Ártico (claro)",
+"fundo": "#f4f7fb",
+"cartao": "#ffffff",
+"acento": "#2a5bd7",
+"ouro": "#c8901e",
+"texto": "#0f2236",
+"claro": true
+},
+{
+"id": "areia",
+"titulo": "Areia e marinho (claro)",
+"fundo": "#f6f1e8",
+"cartao": "#fffdf8",
+"acento": "#1f3b6e",
+"ouro": "#c2622f",
+"texto": "#1d2433",
+"claro": true
+},
+{
+"id": "eletrico",
+"titulo": "Azul elétrico",
+"fundo": "#030712",
+"cartao": "#0b1426",
+"acento": "#3b82f6",
+"ouro": "#60a5fa",
+"texto": "#e5edff",
+"claro": false
+},
+{
+"id": "grafite",
+"titulo": "Grafite e champanhe",
+"fundo": "#111827",
+"cartao": "#1f2937",
+"acento": "#9ca3af",
+"ouro": "#b8976a",
+"texto": "#f3f4f6",
+"claro": false
+},
+{
+"id": "petroleo",
+"titulo": "Petróleo e verde-água",
+"fundo": "#072f39",
+"cartao": "#0b3d4a",
+"acento": "#2fbf9f",
+"ouro": "#f2c14e",
+"texto": "#e6f4f1",
+"claro": false
+},
+{
+"id": "claro",
+"titulo": "Claro institucional",
+"fundo": "#f3f6fa",
+"cartao": "#ffffff",
+"acento": "#2563eb",
+"ouro": "#d9a637",
+"texto": "#0f2236",
+"claro": true
+},
+{
+"id": "noite",
+"titulo": "Noite profunda",
+"fundo": "#05070d",
+"cartao": "#0e1526",
+"acento": "#3b82f6",
+"ouro": "#fbbf24",
+"texto": "#e2e8f0",
+"claro": false
+},
+{
+"id": "vinho",
+"titulo": "Vinho e areia",
+"fundo": "#2a0a12",
+"cartao": "#3b0d17",
+"acento": "#e7d3b0",
+"ouro": "#e7c07a",
+"texto": "#fbeee6",
+"claro": false
+},
+{
+"id": "mata",
+"titulo": "Verde mata e dourado",
+"fundo": "#0a2216",
+"cartao": "#0f2e1f",
+"acento": "#34d399",
+"ouro": "#d9a637",
+"texto": "#e8f5ee",
+"claro": false
+},
+{
+"id": "ardosia",
+"titulo": "Ardósia e laranja",
+"fundo": "#151d2b",
+"cartao": "#1e293b",
+"acento": "#ea580c",
+"ouro": "#f59e0b",
+"texto": "#e2e8f0",
+"claro": false
+},
+{
+"id": "real",
+"titulo": "Azul real e prata",
+"fundo": "#0a1640",
+"cartao": "#0f1f57",
+"acento": "#93c5fd",
+"ouro": "#cbd5e1",
+"texto": "#eef2ff",
+"claro": false
+},
+{
+"id": "contraste",
+"titulo": "Alto contraste",
+"fundo": "#000000",
+"cartao": "#000000",
+"acento": "#ffd400",
+"ouro": "#ffd400",
+"texto": "#ffffff",
+"claro": false
+}
+]

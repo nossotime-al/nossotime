@@ -4,6 +4,7 @@ import { db, INST, ORG } from '../../lib/firebase'
 import { fechado } from '../../lib/modelo'
 import { BOTOES, CARTOES, EFEITOS, GRUPOS, LAYOUTS, TEMAS, alternarEfeito, itemBanco, porNoBanco, tirarDoBanco, usarLayout, usarTema, type ItemBanco } from '../../lib/banco'
 import { useMeuPainel } from '../../lib/meuPainel'
+import { escurecer, legivel, textoSobre } from '../../lib/corLegivel'
 import { CARTAO, falta, tituloCartao, type Saida } from './cartoes'
 import { BOTAO } from './botoes'
 import { useAgora, useBanco } from './dados'
@@ -115,6 +116,15 @@ export function useTemaBanco() {
     if (!t || !cfg.tema) { el.removeAttribute('data-tema-banco'); el.style.removeProperty('--tb-fundo'); return }
     el.setAttribute('data-tema-banco', t.claro ? 'claro' : 'escuro')
     el.style.setProperty('--tb-fundo', t.fundo); el.style.setProperty('--tb-cartao', t.cartao); el.style.setProperty('--tb-acento', t.acento); el.style.setProperty('--tb-ouro', t.ouro); el.style.setProperty('--tb-texto', t.texto)
+    // dono 13/12: a cor escolhida vale no app todo e nada fica ilegível; estas são só cores calculadas para leitura
+    const escuro = t.claro ? t.texto : t.fundo
+    const leg: Record<string, string> = {
+      '--tb-sobre-acento': textoSobre(t.acento, escuro), '--tb-sobre-central': textoSobre([t.acento, escurecer(t.acento, 0.2)], escuro), '--tb-sobre-ouro': textoSobre(t.ouro, escuro),
+      '--tb-acento-texto': legivel(t.acento, t.cartao, t.texto), '--tb-ouro-texto': legivel(t.ouro, t.cartao, t.texto),
+      '--tb-perigo': legivel(t.claro ? '#c8372d' : '#ff6b6b', t.cartao, t.texto), '--tb-ok': legivel(t.claro ? '#12814f' : '#4fe3a1', t.cartao, t.texto),
+      '--tb-alerta': legivel(t.claro ? '#a8640c' : '#ffc857', t.cartao, t.texto),
+    }
+    for (const [k, v] of Object.entries(leg)) el.style.setProperty(k, v)
     return () => { el.removeAttribute('data-tema-banco') }
   }, [cfg.tema, cor])
   void INST
