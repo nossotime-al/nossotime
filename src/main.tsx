@@ -1,3 +1,5 @@
+// primeiro de tudo: aba aberta pelo Time ADM como outra pessoa (login e escolhas só desta aba)
+import './lib/espelhoAba'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
@@ -9,6 +11,7 @@ import { auth, db, ORG } from './lib/firebase'
 import { ligarSentinela } from './lib/sentinela'
 import { sairPorInatividade } from './lib/inatividade'
 import { entrarComPasse } from './lib/passe'
+import { montarFaixaEspelho } from './telas/FaixaEspelho'
 import './estilo.css'
 import './aparencias.css'
 import './cores-escolhidas.css'
@@ -20,3 +23,4 @@ registrarAplicativo()
 void entrarComPasse()
 sairPorInatividade(auth, 8)
 createRoot(document.getElementById('root')!).render(<StrictMode><Protecao><App /></Protecao></StrictMode>)
+montarFaixaEspelho()

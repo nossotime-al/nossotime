@@ -31,6 +31,8 @@ jobs:
       - run: npm run build
       - name: Travas contra erros já corrigidos
         run: node scripts/travas.mjs
+      - name: Trava da "Entrar como" (dono 13/12)
+        run: node scripts/trava-espelho.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with: { path: dist }

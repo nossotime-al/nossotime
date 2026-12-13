@@ -1,5 +1,6 @@
 import { onValue, update, type Unsubscribe } from 'firebase/database'
 import { no } from './firebase'
+import { emEspelho } from './espelho'
 import { fechado, type Item } from './modelo'
 import type { Aviso } from './dados'
 
@@ -73,6 +74,7 @@ export function prazosDeHoje(itens: Item[], uid: string): Notificacao[] {
 
 export async function marcarNotifLida(uid: string, n: Notificacao) {
   if (n.prazo) { localStorage.setItem(CHAVE_PRAZO, JSON.stringify([...lidosPrazo().filter((x) => x.endsWith(hojeMaceio())), n.id])); dispatchEvent(new Event('nt-notif')); return }
+  if (emEspelho()) return // entrada do dono como outra pessoa: o aviso continua não lido para ela
   await update(no('avisos', uid, n.id), { lido: true }).catch(() => undefined)
 }
 

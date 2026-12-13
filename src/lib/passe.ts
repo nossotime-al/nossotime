@@ -5,6 +5,7 @@
  */
 import { signInWithCustomToken } from 'firebase/auth'
 import { auth } from './firebase'
+import { emEspelho } from './espelho'
 
 const URL_PASSE = 'https://us-central1-timeoperacao-eb6d2.cloudfunctions.net/passeUnico'
 
@@ -26,7 +27,8 @@ export async function abrirComPasse(destino: string) {
     const id = await auth.currentUser?.getIdToken()
     if (id) {
       const { codigo } = await pedir({}, id)
-      if (codigo) alvo = destino.split('#')[0] + '#passe=' + codigo
+      // dentro da entrada do dono como outra pessoa, o outro app também abre nesse modo (faixa e login só da aba)
+      if (codigo) alvo = destino.split('#')[0] + '#passe=' + codigo + (emEspelho() ? '&espelho=1' : '')
     }
   } catch { /* sem passe: o outro app pede a senha */ }
   if (janela) { janela.opener = null; janela.location.href = alvo } else location.href = alvo

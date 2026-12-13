@@ -5,6 +5,7 @@ import { auth, problemaDaSenha } from '../lib/firebase'
 import { redefinirSenha } from '../lib/acesso'
 import { celularDoLogin, confirmarLogin, confirmarSenhaAtual, mandarCodigoLogin } from '../lib/duasEtapas'
 import { useAcao } from '../ui'
+import { emEspelho } from '../lib/espelho'
 import { TelaCodigo } from './DuasEtapas'
 
 export function BlocoSenha() {
@@ -15,6 +16,8 @@ export function BlocoSenha() {
   const [resolver, setResolver] = useState<MultiFactorResolver | null>(null)
   const { ocupado, executar, setAviso, setErro, Mensagens } = useAcao()
   if (!u) return null
+  // entrada do dono como outra pessoa (13/12): a senha e as 2 etapas da pessoa não mudam por aqui
+  if (emEspelho()) return <p className="dica" role="note">Você está entrando como outra pessoa. A senha dela fica travado aqui; só ela muda.</p>
   const pronto = () => { setAtual(''); setNova(''); setRepete(''); setResolver(null); setAviso('Senha trocada.') }
   if (resolver) return (
     <TelaCodigo destino={celularDoLogin(resolver)} rotulo="Trocar senha" enviar={() => mandarCodigoLogin(resolver)}

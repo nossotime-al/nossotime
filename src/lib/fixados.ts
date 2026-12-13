@@ -7,6 +7,7 @@
  */
 import { get, onValue, push, ref, update, type Unsubscribe } from 'firebase/database'
 import { db, INST, limpo, ORG } from './firebase'
+import { emEspelho } from './espelho'
 import { enviarArquivo } from './dados'
 import { ehGabinetePrefeito, type Anexo, type Membro } from './modelo'
 
@@ -32,7 +33,7 @@ export function escutarFixados(f: (l: Fixado[]) => void, org = ORG): Unsubscribe
 /** Os que ainda aparecem para esta pessoa: no ar e não fechados por ela. */
 export const pendentesPara = (l: Fixado[], uid: string) => l.filter((a) => !a.retirado_em && !a.lidos?.[uid])
 
-export const fecharFixado = (a: Fixado, uid: string) => update(ref(db, caminhoFix(a.org_destino, a.id, 'lidos')), { [uid]: Date.now() })
+export const fecharFixado = (a: Fixado, uid: string) => emEspelho() ? Promise.resolve() : update(ref(db, caminhoFix(a.org_destino, a.id, 'lidos')), { [uid]: Date.now() })
 
 /** Quem pode enviar. modelo = orgaos/{ORG}/config/modelo (1 prefeitura, 2 governo, 3 secretaria única). */
 export function podeEnviarAviso(eu: Membro, orgEu: string, gabineteOrg: string, modelo: number | null) {

@@ -147,6 +147,7 @@ require('./coleta')
 require('./cobrancas') // cobrança séria: reenvio em 2 horas (função HTTP reenviarCobrancas)
 require('./ia') // IA do app (Gemini) com limite de gasto por cliente
 require('./apagar') // apagar vistoria só com a senha de 6 dígitos (função apagarVistoria)
+require('./espelho') // dono 13/12: entrar como qualquer cliente ou usuário pelo Time ADM (função entrarComo)
 require('./assistenteAdm') // assistente do dono no Time ADM (Claude)
 require('./whatsapp') // Modelo B do WhatsApp dos chefes (desligado até WHATSAPP_LIGADO=1)
 

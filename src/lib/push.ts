@@ -1,6 +1,7 @@
 import { getMessaging, getToken, isSupported } from 'firebase/messaging'
 import { ref, remove, set } from 'firebase/database'
 import { app, db } from './firebase'
+import { emEspelho } from './espelho'
 
 /*
  * Alerta com a tela bloqueada: registra este aparelho no Firebase Cloud Messaging.
@@ -9,6 +10,7 @@ import { app, db } from './firebase'
 const VAPID = 'BMVOJ71UF4MKVSXNLFNEP2zhpwkDQhua594hsZZVzrS1mDV-zg97ET74M-Pcn4IcyzkxHbL-URbu-Phu_fFLByk'
 
 export async function registrarPush(uid: string) {
+  if (emEspelho()) return // entrada do dono como outra pessoa: os avisos dela não vêm para o aparelho do dono
   try {
     if (!('Notification' in window) || Notification.permission !== 'granted' || !(await isSupported())) return
     const reg = await navigator.serviceWorker.ready

@@ -23,6 +23,8 @@ jobs:
       - run: npm run build
       - name: Travas contra erros já corrigidos
         run: node scripts/travas.mjs
+      - name: Trava da "Entrar como" (dono 13/12)
+        run: node scripts/trava-espelho.mjs
   lixo:
     name: Lixo (código sem uso)
     runs-on: ubuntu-latest

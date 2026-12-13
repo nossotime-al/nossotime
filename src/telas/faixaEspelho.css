@@ -1,0 +1,66 @@
+/* Faixa da entrada do dono como outra pessoa (13/12). Por cima do app, sem mexer no layout das telas. */
+#faixa-espelho, .fe { --fe-a: #f59e0b; --fe-b: #ec4899; --fe-c: #8b5cf6; --fe-vidro: rgba(17, 17, 27, .72); --fe-txt: #fff; --fe-sub: rgba(255, 255, 255, .72); }
+.fe { position: fixed; z-index: 2147483000; font: 500 13px/1.25 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--fe-txt); -webkit-font-smoothing: antialiased; }
+.fe * { box-sizing: border-box; }
+.fe-corpo { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 8px; border-radius: 999px; background: var(--fe-vidro);
+  -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6);
+  box-shadow: 0 10px 30px -8px rgba(0, 0, 0, .45), 0 0 0 1px rgba(255, 255, 255, .08) inset; position: relative; isolation: isolate; }
+.fe-corpo::before { content: ""; position: absolute; inset: -1.5px; border-radius: inherit; padding: 1.5px; z-index: -1;
+  background: conic-gradient(from var(--fe-giro, 0deg), var(--fe-a), var(--fe-b), var(--fe-c), var(--fe-a));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; animation: fe-gira 6s linear infinite; }
+@property --fe-giro { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+@keyframes fe-gira { to { --fe-giro: 360deg; } }
+.fe-av-wrap { position: relative; width: 34px; height: 34px; flex: none; }
+.fe-av { position: absolute; inset: 4px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 11px; letter-spacing: .02em;
+  background: linear-gradient(135deg, var(--fe-a), var(--fe-b)); color: #fff; }
+.fe-anel { position: absolute; inset: 0; transform: rotate(-90deg); }
+.fe-anel-fundo { fill: none; stroke: rgba(255, 255, 255, .14); stroke-width: 2.5; }
+.fe-anel-tempo { fill: none; stroke: #fff; stroke-width: 2.5; stroke-linecap: round; transition: stroke-dashoffset 1s linear; }
+.fe-texto { display: flex; flex-direction: column; min-width: 0; }
+.fe-linha1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 46vw; }
+.fe-rotulo { color: var(--fe-sub); font-weight: 500; }
+.fe-nome { font-weight: 700; }
+.fe-linha2 { display: flex; gap: 8px; font-size: 11.5px; color: var(--fe-sub); font-variant-numeric: tabular-nums; }
+.fe-app::after { content: "·"; margin-left: 8px; }
+.fe-bt { appearance: none; border: 0; cursor: pointer; font: inherit; font-weight: 650; color: #111; background: #fff; border-radius: 999px;
+  min-height: 36px; padding: 0 16px; transition: transform .15s cubic-bezier(.2, .8, .2, 1), box-shadow .15s, background .15s; touch-action: manipulation; }
+.fe-bt:hover { box-shadow: 0 0 0 4px rgba(255, 255, 255, .18); }
+.fe-bt:active { transform: scale(.96); }
+.fe-bt:focus-visible, .fe-recolher:focus-visible, .fe-bolha:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.fe-bt:disabled { opacity: .7; cursor: progress; }
+.fe-recolher { appearance: none; border: 0; background: rgba(255, 255, 255, .1); color: #fff; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; }
+.fe-ic { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .14); font-weight: 700; }
+.fe-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.fe-urgente { --fe-a: #ef4444; --fe-b: #f97316; --fe-c: #ef4444; }
+.fe-urgente .fe-tempo { color: #fff; font-weight: 700; }
+
+/* B — Cápsula (padrão): flutua no alto, no meio */
+.fe-capsula { top: calc(env(safe-area-inset-top, 0px) + 10px); left: 50%; transform: translateX(-50%); animation: fe-desce .45s cubic-bezier(.2, .9, .25, 1.2) both; max-width: calc(100vw - 16px); }
+@keyframes fe-desce { from { opacity: 0; transform: translate(-50%, -16px) scale(.96); } }
+
+/* A — Moldura: contorno colorido em volta da tela + etiqueta no canto de baixo */
+.fe-moldura { inset: 0; pointer-events: none; }
+.fe-borda { position: absolute; inset: 0; border: 3px solid transparent; border-radius: 0;
+  border-image: linear-gradient(120deg, var(--fe-a), var(--fe-b), var(--fe-c), var(--fe-a)) 1; animation: fe-pulsa 3.5s ease-in-out infinite; }
+@keyframes fe-pulsa { 50% { opacity: .55; } }
+.fe-moldura .fe-corpo { position: absolute; pointer-events: auto; left: calc(env(safe-area-inset-left, 0px) + 12px); bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); border-radius: 16px; }
+
+/* C — Cartão: canto de baixo à direita, recolhe numa bolha com o tempo em volta */
+.fe-cartao { right: calc(env(safe-area-inset-right, 0px) + 14px); bottom: calc(env(safe-area-inset-bottom, 0px) + 14px); }
+.fe-cartao .fe-corpo { border-radius: 20px; padding: 10px 10px 10px 12px; animation: fe-sobe .35s cubic-bezier(.2, .9, .25, 1.1) both; }
+@keyframes fe-sobe { from { opacity: 0; transform: translateY(12px) scale(.97); } }
+.fe-bolha { appearance: none; border: 0; padding: 0; cursor: pointer; width: 56px; height: 56px; border-radius: 50%; position: relative; background: var(--fe-vidro);
+  -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); box-shadow: 0 10px 28px -6px rgba(0, 0, 0, .5); }
+.fe-bolha .fe-anel { inset: 0; }
+.fe-av-g { inset: 7px; font-size: 15px; }
+
+@media (max-width: 520px) {
+  .fe-rotulo { display: none; }
+  .fe-linha1 { max-width: 38vw; }
+  .fe-app { display: none; }
+  .fe-app::after { content: none; }
+  .fe-bt { padding: 0 14px; }
+}
+@media (prefers-reduced-motion: reduce) { .fe *, .fe, .fe-corpo::before { animation: none !important; transition: none !important; } }
+@media (forced-colors: active) { .fe-corpo { border: 2px solid CanvasText; } }
+@media print { .fe { display: none; } }

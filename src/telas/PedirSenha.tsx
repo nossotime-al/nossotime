@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { auth, db } from '../lib/firebase'
 import { confirmarPin, criarPin, formatoPin, temPin } from '../lib/pin'
+import { conferirPinDoDono, emEspelho } from '../lib/espelho'
 
 /*
  * Regra geral de segurança (pedido do dono, 30/11): tirar qualquer informação importante do painel
@@ -42,6 +43,8 @@ export function JanelaSenha() {
   useEffect(() => {
     if (!p) return
     setPin(''); setRep(''); setErro(''); setTem(null)
+    // entrada do dono como outra pessoa (13/12): vale a senha DO DONO, conferida no servidor; nunca cria senha para a pessoa
+    if (emEspelho()) { setTem(true); return }
     void temPin(db, uid).then(setTem).catch(() => setTem(false))
   }, [p, uid])
   if (!p) return null
@@ -55,7 +58,8 @@ export function JanelaSenha() {
       if (criar) {
         if (pin !== rep) throw new Error('As duas senhas não são iguais.')
         await criarPin(db, uid, pin)
-      } else await confirmarPin(db, uid, pin)
+      } else if (emEspelho()) await conferirPinDoDono(pin)
+      else await confirmarPin(db, uid, pin)
       fechar(true)
     } catch (e) { setErro((e as Error).message); setPin(''); setRep('') } finally { setOcupado(false) }
   }
@@ -63,7 +67,7 @@ export function JanelaSenha() {
     <div className="fo-fundo senha-fundo" onClick={() => fechar(false)}>
       <form className="senha-janela" role="dialog" aria-modal="true" aria-label="Senha de 6 dígitos" onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); void confirmar() }}>
         <svg viewBox="0 0 24 24" className="senha-ic" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2.5" fill="none" stroke="currentColor" strokeWidth="1.7" /><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" strokeWidth="1.7" /></svg>
-        <b>{criar ? 'Crie sua senha de 6 dígitos' : 'Digite sua senha de 6 dígitos'}</b>
+        <b>{criar ? 'Crie sua senha de 6 dígitos' : emEspelho() ? 'Digite a sua senha de 6 dígitos de dono' : 'Digite sua senha de 6 dígitos'}</b>
         <p className="senha-motivo">{p.motivo}</p>
         {tem === null ? <p className="dica">Conferindo…</p> : <>
           <CaixasPin valor={pin} onChange={setPin} disabled={ocupado} foco />

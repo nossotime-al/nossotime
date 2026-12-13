@@ -56,9 +56,21 @@ async function conviteDoTimeAdm(caminhoConvite, uid) {
 
 const MESES_GUARDADOS = 24 // LGPD: o registro fica 2 anos e depois some sozinho
 
+/** Entrada do dono como outra pessoa aberta agora na conta deste autor (espelho.js), ou null. */
+async function entradaDoDono(autor, em) {
+  if (!autor || !/^[\w-]{1,128}$/.test(autor)) return null
+  const abertas = (await db().ref(`seguranca/espelho_ativo/${autor}`).get()).val() || {}
+  const id = Object.keys(abertas).find((k) => abertas[k] && Number(abertas[k].ate) > em)
+  return id || null
+}
+
 async function registrar(tipo, caminho, autor, resumo) {
   const em = Date.now()
-  await db().ref(`auditoria/${mesDe(em)}`).push({ em, tipo, caminho, autor: autor || '', resumo: resumo || '' })
+  const linha = { em, tipo, caminho, autor: autor || '', resumo: resumo || '' }
+  // feito enquanto o dono estava entrando como esta pessoa: o registro diz isso (pode ter sido o dono ou a própria pessoa)
+  const espelho = await entradaDoDono(autor, em).catch(() => null)
+  if (espelho) { linha.espelho = espelho; linha.resumo = `${linha.resumo} (durante a entrada do dono como esta pessoa)` }
+  await db().ref(`auditoria/${mesDe(em)}`).push(linha)
   if (Math.random() < 0.02) {
     const corte = new Date(em); corte.setUTCMonth(corte.getUTCMonth() - MESES_GUARDADOS)
     const velhos = await db().ref('auditoria').orderByKey().endAt(mesDe(corte.getTime())).get()
@@ -74,7 +86,10 @@ async function derrubarSessoes(uid, caminho) {
 
 async function alertar(titulo, texto, extra) {
   const em = Date.now()
-  await db().ref('seguranca/alertas').push({ em, titulo, texto, ...(extra || {}) })
+  // ação feita na conta de alguém enquanto o dono entrava como essa pessoa: o aviso diz isso
+  const espelho = extra && extra.autor ? await entradaDoDono(extra.autor, em).catch(() => null) : null
+  if (espelho) texto = `${texto} Isso aconteceu enquanto você entrava como essa pessoa pelo Time ADM.`
+  await db().ref('seguranca/alertas').push({ em, titulo, texto, ...(extra || {}), ...(espelho ? { espelho } : {}) })
   const uid = await uidDoDono()
   if (!uid) return
   const lista = Object.entries(await tokensDe(uid)).filter(([, t]) => t && t.token)

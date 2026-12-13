@@ -35,6 +35,29 @@ if [ "$1" = apagar ]; then
   echo PUBLICADO_OK
   exit 0
 fi
+# Opção "espelho" (13/12, dono): entrar como qualquer cliente ou usuário pelo Time ADM.
+# Publica a função entrarComo, o login único que carrega a marca, o apagar com a senha do dono e os vigias que anotam a entrada.
+entrar_como() {
+  gcloud functions deploy entrarComo $base --entry-point=entrarComo --memory=256Mi --max-instances=3 --timeout=20s \
+    --trigger-http --allow-unauthenticated >/dev/null
+  echo "OK entrarComo"
+}
+if [ "$1" = espelho ]; then
+  entrar_como
+  gcloud functions deploy passeUnico $base --entry-point=passeUnico --memory=256Mi --max-instances=3 --timeout=20s \
+    --trigger-http --allow-unauthenticated >/dev/null
+  echo "OK passeUnico"
+  apagar_vistoria
+  evento vigiaUsuarioOp vigiaUsuarioOp written '/orgaos/{org}/usuarios/{uid}' 3
+  evento vigiaMembroNt vigiaMembroNt written '/instituicoes/{inst}/orgaos/{org}/membros/{uid}' 3
+  evento vigiaLixeiraOp vigiaLixeira created '/orgaos/{org}/lixeira/{id}' 3
+  evento vigiaLixeiraNt vigiaLixeira created '/instituicoes/{inst}/orgaos/{org}/lixeira/{id}' 3
+  evento vigiaApagadoChamado vigiaApagado deleted '/orgaos/{org}/chamados/{id}' 3
+  evento vigiaApagadoInspecao vigiaApagado deleted '/orgaos/{org}/inspecoes/{id}' 3
+  evento vigiaApagadoItem vigiaApagado deleted '/instituicoes/{inst}/orgaos/{org}/itens/{id}' 3
+  echo PUBLICADO_OK
+  exit 0
+fi
 # Opção "dominio" (07/12, Time em Campo): publica de novo só o login único e a IA, com o domínio novo liberado.
 if [ "$1" = dominio ]; then
   gcloud functions deploy passeUnico $base --entry-point=passeUnico --memory=256Mi --max-instances=3 --timeout=20s \
@@ -72,6 +95,7 @@ gcloud scheduler jobs create http relatorio-semanal --location=us-central1 \
   --oidc-service-account-email="$SA" --oidc-token-audience="$URL" >/dev/null
 echo "OK relatorioSemanal (segunda 8h)"
 apagar_vistoria
+entrar_como
 fi
 # IA do app (Gemini) com limite de gasto por cliente (functions/ia.js). Sem GEMINI_CHAVE, responde "IA ainda não ligada".
 gcloud functions deploy ia $base --entry-point=ia --memory=256Mi --max-instances=5 --timeout=120s \

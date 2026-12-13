@@ -4,6 +4,7 @@ import { auth } from '../lib/firebase'
 import type { MultiFactorResolver } from 'firebase/auth'
 import { celularCadastrado, celularDoLogin, confirmarAtivar, confirmarLogin, confirmarSenhaAtual, mandarCodigoLogin, desligarDuasEtapas, guardarModelo2E, lerModelo2E, mandarCodigoAtivar, MODELOS_2E, normalizarCelular, temDuasEtapas } from '../lib/duasEtapas'
 import { useAcao } from '../ui'
+import { emEspelho } from '../lib/espelho'
 import { TelaCodigo } from './DuasEtapas'
 
 export function BlocoDuasEtapas() {
@@ -17,6 +18,8 @@ export function BlocoDuasEtapas() {
   const [modelo, setModelo] = useState(lerModelo2E)
   const { ocupado, executar, setAviso, Mensagens } = useAcao()
   if (!u) return null
+  // entrada do dono como outra pessoa (13/12): a senha e as 2 etapas da pessoa não mudam por aqui
+  if (emEspelho()) return <p className="dica" role="note">Você está entrando como outra pessoa. Entrar em 2 etapas dela fica travado aqui; só ela muda.</p>
   if (resolver) return (
     <section className="bloco">
       <TelaCodigo destino={celularDoLogin(resolver)} rotulo="Desligar 2 etapas" enviar={() => mandarCodigoLogin(resolver)}

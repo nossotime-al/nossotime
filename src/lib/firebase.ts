@@ -1,8 +1,9 @@
 import { initializeApp } from 'firebase/app'
-import { connectAuthEmulator, getAuth } from 'firebase/auth'
+import { browserPopupRedirectResolver, browserSessionPersistence, connectAuthEmulator, getAuth, initializeAuth } from 'firebase/auth'
 import { connectDatabaseEmulator, getDatabase, ref, type DatabaseReference } from 'firebase/database'
 import { connectStorageEmulator, getStorage } from 'firebase/storage'
 import cfg from '../firebase.config.json'
+import { ABA_ESPELHO } from './espelhoAba'
 
 /*
  * Firebase compartilhado com o Time em Campo (projeto timeoperacao-eb6d2).
@@ -11,7 +12,8 @@ import cfg from '../firebase.config.json'
  */
 const { _leia: _, ...config } = cfg
 export const app = initializeApp(config)
-export const auth = getAuth(app)
+// Entrada do dono como outra pessoa (13/12): nessa aba o login fica só nela, sem mexer no login guardado no aparelho.
+export const auth = ABA_ESPELHO ? initializeAuth(app, { persistence: browserSessionPersistence, popupRedirectResolver: browserPopupRedirectResolver }) : getAuth(app)
 // Item 28: e-mails de recuperação e de verificação do Firebase saem em português.
 auth.languageCode = 'pt-BR'
 export const db = getDatabase(app)

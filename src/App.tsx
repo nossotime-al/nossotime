@@ -54,6 +54,7 @@ import { lerLateral } from './lib/lateral'
 import { GuiaIphone, precisaGuiaIphone } from './telas/GuiaIphone'
 import { AvisoVersao, BotaoAtualizar } from './telas/Atualizar'
 import { abrirComPasse } from './lib/passe'
+import { useEspelho } from './lib/espelho'
 import { AvisosNaTela, AvisosTela } from './telas/AvisosFixados'
 import { escutarFixados, lerModeloAviso, podeEnviarAviso, type Fixado } from './lib/fixados'
 import { escutarMinhaAntessala, escutarOrgGabinete, escutarOrgGovernanca } from './lib/dados'
@@ -188,6 +189,8 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   useEffect(() => escutarMembros(setMembros), [])
   useEffect(() => escutarReunioes(setReunioes), [])
   useEffect(() => escutarOnline(setOnline), [])
+  // entrada do dono como outra pessoa (13/12): sem janelas que pedem o visto ou a ciência dela
+  const espelho = Boolean(useEspelho().espelho)
   useEffect(() => marcarPresenca(eu.id, eu.nome), [eu.id, eu.nome])
   useEffect(() => onValue(noInst('config', 'logo_url'), (s) => setLogo((s.val() as string) || ''), () => undefined), [])
   useEffect(() => onValue(no('config', 'nome'), (s) => { if (s.val()) setNomeOrg(s.val() as string) }, () => undefined), [])
@@ -286,10 +289,10 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   return (
     <div className="app" data-lateral={lateral}>
       <JanelaSenha />
-      <AvisoVisualizei eu={eu} />
+      {!espelho && <AvisoVisualizei eu={eu} />}
       {/* B2-04: ciência dos comandos do chefe (Modelo B, sem travar; volta ao abrir de novo) */}
-      <JanelaCiencia eu={eu} itens={itens} membros={membros} ir={ir} />
-      <JanelaCobranca eu={eu} itens={itens} ir={ir} />
+      {!espelho && <JanelaCiencia eu={eu} itens={itens} membros={membros} ir={ir} />}
+      {!espelho && <JanelaCobranca eu={eu} itens={itens} ir={ir} />}
       {bloqueioAberto && <BloqueioTela fechar={() => setBloqueioAberto(false)} />}
       {suporteAberto && <Suporte fechar={() => setSuporteAberto(false)} nome={eu.nome} app="Nosso Time" orgao={ORG} />}
       <header className="topo">

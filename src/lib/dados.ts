@@ -3,6 +3,7 @@ import {
 } from 'firebase/database'
 import { getDownloadURL, ref as sref, uploadBytes } from 'firebase/storage'
 import { auth, caminho, db, INST, limpo, no, noInst, ORG, storage } from './firebase'
+import { emEspelho } from './espelho'
 import { assinatura, chefeDoRadar, rotuloRadar, ehGabinetePrefeito, ehResponsavel, responsaveisDe, temResponsavel, type Anexo, type Cobranca, type Diligencia, type Item, type Membro, type Registro, type Reuniao, par } from './modelo'
 
 /* ---------------------------------------------------------------- escutas */
@@ -30,6 +31,8 @@ export const escutarOnline = (f: (ids: Set<string>) => void) => onValue(no('onli
 
 /** Presença: marca "online" enquanto o app estiver aberto. */
 export function marcarPresenca(uid: string, nome: string): Unsubscribe {
+  // entrada do dono como outra pessoa (13/12): o app não faz isso sozinho em nome dela
+  if (emEspelho()) return () => undefined
   const meu = no('online', uid)
   const pres = no('presenca', uid)
   const visto = () => { void set(pres, { online: true, visto_em: serverTimestamp() }).catch(() => undefined) }
@@ -449,7 +452,7 @@ export async function enviarMensagem(eu: Membro, outro: Pick<Membro, 'id' | 'nom
   // só contagem e horário (sem texto nem nomes), para a auditoria do Time ADM
   void update(noDe(org, 'chats_meta', p), { qtd: increment(1), em: serverTimestamp() }).catch(() => undefined)
 }
-export const marcarLida = (uid: string, p: string, org?: string) => set(noDe(org, 'conversas', uid, p, 'lida'), true).catch(() => undefined)
+export const marcarLida = (uid: string, p: string, org?: string) => emEspelho() ? Promise.resolve() : set(noDe(org, 'conversas', uid, p, 'lida'), true).catch(() => undefined)
 
 /* ---------------------------------------------------------------- avisos entre pessoas */
 export type Aviso = { id: string; titulo: string; texto: string; item?: string; reuniao?: string; urgente?: boolean; em: number }
@@ -461,6 +464,7 @@ export function escutarAvisos(uid: string, f: (a: Aviso) => void): Unsubscribe {
   return onChildAdded(no('avisos', uid), (s) => { const a = { ...(s.val() as Aviso), id: s.key! }; if (a.em >= inicio) f(a) })
 }
 export async function limparAvisosAntigos(uid: string) {
+  if (emEspelho()) return // entrada do dono como outra pessoa: não apaga nada dela
   const s = await get(no('avisos', uid))
   const velhos = Object.entries((s.val() ?? {}) as Record<string, Aviso>).filter(([, a]) => a.em < Date.now() - 7 * 864e5)
   if (velhos.length) await update(no('avisos', uid), Object.fromEntries(velhos.map(([k]) => [k, null])))

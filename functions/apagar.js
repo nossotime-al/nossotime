@@ -22,6 +22,17 @@ const idOk = (x) => typeof x === 'string' && /^[\w-]{1,128}$/.test(x)
 const pinOk = (x) => typeof x === 'string' && /^\d{6}$/.test(x)
 const erro = (codigo, msg) => Object.assign(new Error(msg), { codigo })
 
+/**
+ * Dono de quem é a senha de 6 dígitos pedida agora. Na entrada do dono como outra pessoa (marca "espelho",
+ * ver espelho.js) vale a senha DO DONO, não a da pessoa; entrada vencida não apaga nada.
+ */
+function donoDaSenha(u) {
+  const e = u && u.espelho
+  if (!e) return u.uid
+  if (typeof e !== 'object' || !idOk(e.por) || !(Number(e.ate) > Date.now())) throw erro(403, 'A entrada como outra pessoa terminou. Volte ao Time ADM.')
+  return e.por
+}
+
 /** Confere a senha de 6 dígitos no servidor. Lança erro com a frase para a pessoa. */
 async function conferirPin(db, uid, pin) {
   const agora = Date.now()
@@ -65,7 +76,7 @@ async function apagar(db, u, org, id, pin) {
   // a permissão vem antes da senha: quem não pode apagar não gasta tentativa
   if (rascunho && !adm && v.owner !== u.uid) throw erro(403, 'Só quem começou o rascunho (ou o ADM) pode apagar.')
   if (!rascunho && !adm) throw erro(403, 'Só o ADM apaga uma vistoria publicada.')
-  await conferirPin(db, u.uid, pin)
+  await conferirPin(db, donoDaSenha(u), pin)
   const unidade = v.unit_id != null ? (await db.ref(`orgaos/${org}/unidades/${v.unit_id}/name`).get()).val() : null
   const titulo = [unidade || 'Inspeção', dataBr(v.inspected_on), v.inspector].filter(Boolean).join(' · ').slice(0, 200)
   const nome = cad.nome || u.name || u.email || ''
@@ -91,7 +102,7 @@ functions.http('apagarVistoria', async (req, res) => {
     const { tipo, org, id, pin } = req.body || {}
     if (!pinOk(pin)) return res.status(400).json({ erro: 'Digite os 6 números da senha.' })
     const db = admin.database()
-    if (tipo === 'conferir') { await conferirPin(db, u.uid, pin); return res.json({ ok: true }) }
+    if (tipo === 'conferir') { await conferirPin(db, donoDaSenha(u), pin); return res.json({ ok: true }) }
     if (tipo !== 'apagar' || !idOk(org) || !idOk(id)) return res.status(400).json({ erro: 'Pedido inválido.' })
     return res.json(await apagar(db, u, org, id, pin))
   } catch (e) {
@@ -100,4 +111,4 @@ functions.http('apagarVistoria', async (req, res) => {
   }
 })
 
-module.exports = { conferirPin, apagar }
+module.exports = { conferirPin, apagar, donoDaSenha }
