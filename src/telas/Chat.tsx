@@ -46,7 +46,7 @@ export function Chat({ eu, membros, online, com, ir, gabinete, secretarias = [] 
     && [m.nome, m.usuario ?? '', m.setor_nome ?? '', m.org_nome ?? ''].some((t) => semAcento(t).includes(b)))
     .sort((x, y) => Number(on(y.id)) - Number(on(x.id)) || (x.nome ?? '').localeCompare(y.nome ?? '', 'pt-BR')).slice(0, 12)
   return (
-    <>
+    <div className="chat-lista">
       <Titulo sobre={gabinete ? 'PRIVADO 1 A 1 · TODA A ESTRUTURA' : 'PRIVADO 1 A 1'} titulo="Chat"><BotaoRelatorio rotulo={<><Icone n="documento" t={15} /> Relatório</>} gerar={(d) => {
         // B2-19: só números e com quem; o texto das conversas nunca vai para o relatório (privacidade)
         const l = todas.filter((c) => c.em >= (d || 0))
@@ -55,7 +55,7 @@ export function Chat({ eu, membros, online, com, ir, gabinete, secretarias = [] 
       }} /></Titulo>
       <section className="bloco"><h2>Nova conversa</h2>
         {gabinete && <FileiraSecretarios pessoas={candidatos.filter((m) => m.tipo === 'secretario' && m.id !== eu.id && podeIniciarChat(eu, m))} tocar={(m) => ir('#chat/' + m.id)} online={new Set(candidatos.filter((m) => on(m.id)).map((m) => m.id))} />}
-        <input className="busca" placeholder="Digite nome, sobrenome ou @usuário" value={busca} onChange={(e) => setBusca(e.target.value)} />
+        <label className="chat-busca"><Icone n="busca" t={18} /><input className="busca" type="search" aria-label="Buscar pessoa para conversar" placeholder="Digite nome, sobrenome ou @usuário" value={busca} onChange={(e) => setBusca(e.target.value)} /></label>
         {achados.length > 0 && <div className="pessoas-busca"><div className="pb-res">{achados.map((m) => (
           <button key={(m.org ?? '') + m.id} className="pb-li" onClick={() => ir('#chat/' + m.id)}>
             <Avatar nome={m.nome} on={on(m.id)} /><span className="pessoa-nome"><b>{m.nome}</b><small>{cargoDe(m)}{m.org_nome ? ` · ${m.org_nome}` : ''}{m.usuario ? ` · @${m.usuario}` : ''}{on(m.id) ? ' · online' : ''}</small></span>
@@ -70,7 +70,7 @@ export function Chat({ eu, membros, online, com, ir, gabinete, secretarias = [] 
           </button>
         ))}
       </section>}
-    </>
+    </div>
   )
 }
 const semAcento = (t?: string) => (t ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
@@ -121,7 +121,7 @@ function Conversa({ eu, outro, on, ir, org, sub }: { eu: Membro; outro: Membro; 
 
   return (
     <div className="chat">
-      <div className="chat-topo"><button className="quieto" onClick={() => history.back()}>‹</button><Avatar nome={outro.nome} on={on} /><span><strong>{outro.nome}</strong><small>{sub ?? assinatura(outro)}{on ? ' · online' : ''}</small></span></div>
+      <div className="chat-topo"><button className="quieto chat-voltar" aria-label="Voltar" onClick={() => history.back()}><Icone n="voltar" t={20} /></button><Avatar nome={outro.nome} on={on} /><span><strong>{outro.nome}</strong><small>{sub ?? assinatura(outro)}{on ? ' · online' : ''}</small></span></div>
       <div className="msgs">
         {msgs.map((m) => (
           <div key={m.id} className={'msg' + (m.de === eu.id ? ' minha' : '')}>
@@ -136,13 +136,17 @@ function Conversa({ eu, outro, on, ir, org, sub }: { eu: Membro; outro: Membro; 
       <Mensagens />
       {rapidas && <div className="rapidas">{RAPIDAS.map((r) => <button key={r} className="pilula" disabled={ocupado} onClick={() => mandar(r)}>{r}</button>)}</div>}
       <form className="enviar" onSubmit={(e) => { e.preventDefault(); mandar(texto) }}>
-        <button type="button" className="quieto icone" title="Respostas rápidas" onClick={() => setRapidas(!rapidas)}>⚡</button>
-        <label className="quieto icone" title="Foto ou PDF">📎<input hidden type="file" accept="image/*,application/pdf" onChange={(e) => { anexar(e.target.files?.[0]); e.target.value = '' }} /></label>
+        <button type="button" className={'quieto icone' + (rapidas ? ' on' : '')} title="Respostas rápidas" aria-label="Respostas rápidas" aria-pressed={rapidas} onClick={() => setRapidas(!rapidas)}><IcoRaio /></button>
+        <label className="quieto icone" title="Foto ou PDF" aria-label="Anexar foto ou PDF"><Icone n="clipe" t={19} /><input hidden type="file" accept="image/*,application/pdf" onChange={(e) => { anexar(e.target.files?.[0]); e.target.value = '' }} /></label>
         <input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder={gravando ? 'Gravando… toque ⏹ para enviar' : 'Mensagem'} disabled={gravando} />
         {texto.trim()
-          ? <button className="primario" disabled={ocupado}>Enviar</button>
-          : <button type="button" className={'primario' + (gravando ? ' gravando' : '')} disabled={ocupado && !gravando} onClick={() => void audio()} title="Gravar áudio">{gravando ? '⏹' : '🎤'}</button>}
+          ? <button className="primario chat-acao" disabled={ocupado} aria-label="Enviar"><Icone n="enviar" t={19} /><span className="chat-acao-t">Enviar</span></button>
+          : <button type="button" className={'primario chat-acao' + (gravando ? ' gravando' : '')} disabled={ocupado && !gravando} onClick={() => void audio()} title={gravando ? 'Parar e enviar o áudio' : 'Gravar áudio'} aria-label={gravando ? 'Parar e enviar o áudio' : 'Gravar áudio'} aria-pressed={gravando}>{gravando ? <IcoParar /> : <Icone n="mic" t={19} />}</button>}
       </form>
     </div>
   )
 }
+
+/** Ícones de linha do chat (respostas rápidas e parar gravação). */
+const IcoRaio = () => <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z" /></svg>
+const IcoParar = () => <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3" fill="currentColor" /></svg>
