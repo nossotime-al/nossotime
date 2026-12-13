@@ -119,7 +119,7 @@ export function useTemaBanco() {
     // dono 13/12: a cor escolhida vale no app todo e nada fica ilegível; estas são só cores calculadas para leitura
     const escuro = t.claro ? t.texto : t.fundo
     const leg: Record<string, string> = {
-      '--tb-sobre-acento': textoSobre(t.acento, escuro), '--tb-sobre-central': textoSobre([t.acento, escurecer(t.acento, 0.2)], escuro), '--tb-sobre-ouro': textoSobre(t.ouro, escuro),
+      '--tb-sobre-acento': textoSobre(t.acento, escuro), '--tb-sobre-central': textoSobre([t.acento, escurecer(t.acento, 0.2)], escuro), '--tb-sobre-ouro-escuro': textoSobre([t.ouro, escurecer(t.ouro, 0.2)], escuro), '--tb-sobre-ouro': textoSobre(t.ouro, escuro),
       '--tb-acento-texto': legivel(t.acento, t.cartao, t.texto), '--tb-ouro-texto': legivel(t.ouro, t.cartao, t.texto),
       '--tb-perigo': legivel(t.claro ? '#c8372d' : '#ff6b6b', t.cartao, t.texto), '--tb-ok': legivel(t.claro ? '#12814f' : '#4fe3a1', t.cartao, t.texto),
       '--tb-alerta': legivel(t.claro ? '#a8640c' : '#ffc857', t.cartao, t.texto),
