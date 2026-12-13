@@ -77,6 +77,8 @@ evento vigiaApagadoChamado vigiaApagado deleted '/orgaos/{org}/chamados/{id}' 3
 evento vigiaApagadoInspecao vigiaApagado deleted '/orgaos/{org}/inspecoes/{id}' 3
 evento vigiaApagadoItem vigiaApagado deleted '/instituicoes/{inst}/orgaos/{org}/itens/{id}' 3
 evento vigiaErros vigiaErros created '/erros_apps/{dia}/{id}' 5
+evento chamadaPush chamadaPush created '/chamadas_para/{uid}/{id}'
+evento chamadaUso chamadaUso created '/chamadas_uso/{mes}/{k}' 3
 
 # botão "Atualizar agora" da tela Dados públicos
 gcloud functions deploy atualizarDados $base --entry-point=atualizarDados --memory=1Gi --max-instances=2 --timeout=1800s \
@@ -105,4 +107,9 @@ echo "OK ia"
 gcloud functions deploy assistenteAdm $base --entry-point=assistenteAdm --memory=512Mi --max-instances=2 --timeout=300s \
   --trigger-http --allow-unauthenticated --update-env-vars="ANTHROPIC_CHAVE=${ANTHROPIC_CHAVE:-},GEMINI_CHAVE=${GEMINI_CHAVE:-},GEMINI_MODELO=${GEMINI_MODELO:-gemini-3.5-flash-lite}" >/dev/null
 echo "OK assistenteAdm"
+# Chamada de voz e vídeo (13/12): acesso ao servidor da Cloudflare, com teto do mês. Sem CF_TURN_KEY_ID e CF_TURN_TOKEN,
+# a função responde vazio e a chamada segue só pela ligação direta.
+gcloud functions deploy chamadaServidores $base --entry-point=chamadaServidores --memory=256Mi --max-instances=5 --timeout=20s \
+  --trigger-http --allow-unauthenticated --update-env-vars="CF_TURN_KEY_ID=${CF_TURN_KEY_ID:-},CF_TURN_TOKEN=${CF_TURN_TOKEN:-}" >/dev/null
+echo "OK chamadaServidores"
 echo PUBLICADO_OK

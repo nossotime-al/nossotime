@@ -1549,3 +1549,91 @@ html[data-tema-banco] .ab-seg button.on { color:var(--tb-texto) }
 /* ---- de telas/visita.css */
 html[data-tema-banco] .vs-faixa { background:var(--tb-faixa); color:var(--tb-texto) }
 html[data-tema-banco] .vs-faixa button { background:var(--tb-ouro); color:var(--tb-sobre-ouro) }
+
+/* ---- de chamada/chamada.css (chamada de voz e vídeo): as três aparências da chamada seguem a cor escolhida */
+html[data-tema-banco] .ch-aurora,
+html[data-tema-banco] .ch-cockpit,
+html[data-tema-banco] .ch-marca { --ch-fundo:var(--tb-fundo); --ch-tinta:var(--tb-texto); --ch-suave:color-mix(in srgb, var(--tb-texto) 62%, var(--tb-fundo)); --ch-acento:var(--tb-acento-texto); --ch-foco:var(--tb-acento-texto); --ch-cartao:var(--tb-cartao); --ch-borda:color-mix(in srgb, var(--tb-texto) 13%, transparent); --ch-verm:var(--tb-perigo); --ch-verde:var(--tb-ok) }
+html[data-tema-banco] .ch-q-media { color:var(--tb-alerta) }
+html[data-tema-banco] .ch-video { background:#000 }
+html[data-tema-banco] .ch-tela-dela { background:#0b0f17 }
+html[data-tema-banco] .ch-etiqueta { background:rgba(0,0,0,.55); color:#fff }
+html[data-tema-banco] .ch-espelho-dela { background:#0b0f17 }
+html[data-tema-banco] .ch-espelho-dela .replayer-mouse { background:color-mix(in srgb, var(--tb-ouro) 60%, transparent); box-shadow:0 0 0 3px color-mix(in srgb, var(--tb-ouro) 25%, transparent) }
+html[data-tema-banco] .ch-espelho-dela iframe { background:var(--tb-cartao) }
+html[data-tema-banco] .ch-carregando { color:#cbd5e1 }
+html[data-tema-banco] .ch-pip { box-shadow:0 12px 32px rgba(0,0,0,.28) }
+html[data-tema-banco] .ch-aviso,
+html[data-tema-banco] .ch-aviso-tela { background:rgba(10,18,32,.82); color:#fff }
+html[data-tema-banco] .ch-aviso-tela { background:color-mix(in srgb, var(--tb-perigo) 92%, transparent) }
+html[data-tema-banco] .ch-vermelho .ch-b-ic { color:#fff }
+html[data-tema-banco] .ch-verde .ch-b-ic { color:#fff }
+html[data-tema-banco] .ch-tocando { background:rgba(5,12,24,.42) }
+html[data-tema-banco] .ch-tocando-cartao { box-shadow:0 30px 80px rgba(0,0,0,.35) }
+html[data-tema-banco] .ch-bolha { box-shadow:0 16px 40px rgba(0,0,0,.28) }
+html[data-tema-banco] .ch-bolha-b.ch-vermelho { color:#fff }
+html[data-tema-banco] .ch-bolha-tela { box-shadow:0 0 0 2px var(--ch-verm), 0 16px 40px rgba(0,0,0,.28) }
+html[data-tema-banco] .ch-faixa { background:var(--tb-perigo); color:#fff; box-shadow:0 4px 18px color-mix(in srgb, var(--tb-perigo) 35%, transparent) }
+html[data-tema-banco] .ch-faixa-ponto { background:var(--tb-cartao) }
+html[data-tema-banco] .ch-faixa-parar { background:#fff; color:var(--tb-perigo) !important }
+html[data-tema-banco] .ch-folha-fundo { background:rgba(5,12,24,.5) }
+html[data-tema-banco] .ch-folha { box-shadow:0 -20px 60px rgba(0,0,0,.3) }
+html[data-tema-banco] .ch-ligar-erro { background:#1F2937; color:#fff; box-shadow:0 10px 28px rgba(0,0,0,.25) }
+html[data-tema-banco] .ch-aurora.ch-ligar .ch-ligar-b { color:var(--tb-acento-texto) }
+html[data-tema-banco] .ch-cockpit.ch-ligar .ch-ligar-b { color:var(--tb-acento-texto) }
+html[data-tema-banco] .ch-marca.ch-com-rotulo .ch-ligar-b { border-color:color-mix(in srgb, var(--tb-ouro) 55%, transparent) }
+html[data-tema-banco] .ch-aurora .ch-janela { background:radial-gradient(120% 80% at 10% -10%, color-mix(in srgb, var(--tb-texto) 5%, var(--tb-cartao)) 0%, transparent 55%), radial-gradient(90% 70% at 110% 110%, color-mix(in srgb, var(--tb-texto) 5%, var(--tb-cartao)) 0%, transparent 55%), var(--ch-fundo) }
+html[data-tema-banco] .ch-aurora .ch-topo { background:color-mix(in srgb, var(--tb-cartao) 70%, transparent); box-shadow:0 8px 30px color-mix(in srgb, var(--tb-acento) 10%, transparent) }
+html[data-tema-banco] .ch-aurora .ch-palco { background:linear-gradient(160deg, var(--tb-cartao), color-mix(in srgb, var(--tb-texto) 5%, var(--tb-cartao))); box-shadow:inset 0 0 0 1px var(--ch-borda), 0 20px 60px rgba(11,31,63,.10) }
+html[data-tema-banco] .ch-aurora .ch-ini { background:linear-gradient(140deg, var(--tb-acento), var(--tb-acento)); color:var(--tb-sobre-acento); box-shadow:0 20px 50px color-mix(in srgb, var(--tb-acento) 35%, transparent) }
+html[data-tema-banco] .ch-aurora .ch-anel { border-color:var(--tb-acento) }
+html[data-tema-banco] .ch-aurora .ch-pip { border:3px solid var(--tb-cartao) }
+html[data-tema-banco] .ch-aurora .ch-controles { background:color-mix(in srgb, var(--tb-cartao) 78%, transparent); box-shadow:0 18px 50px rgba(11,31,63,.16) }
+html[data-tema-banco] .ch-aurora .ch-ctl .ch-b-ic { background:color-mix(in srgb, var(--tb-texto) 5%, var(--tb-cartao)) }
+html[data-tema-banco] .ch-aurora .ch-ctl:not(:disabled):hover .ch-b-ic { background:color-mix(in srgb, var(--tb-texto) 5%, var(--tb-cartao)) }
+html[data-tema-banco] .ch-aurora .ch-ctl.ch-ativo .ch-b-ic { color:var(--tb-sobre-acento) }
+html[data-tema-banco] .ch-aurora .ch-faixa { background:linear-gradient(90deg, var(--tb-perigo), var(--tb-perigo)) }
+html[data-tema-banco] .ch-cockpit .ch-janela { background:radial-gradient(80% 60% at 50% 40%, var(--tb-fundo) 0%, var(--tb-fundo) 60%, var(--tb-fundo) 100%) }
+html[data-tema-banco] .ch-cockpit .ch-fundo { background-image:linear-gradient(color-mix(in srgb, var(--tb-acento) 5%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--tb-acento) 5%, transparent) 1px, transparent 1px); mask-image:radial-gradient(circle at 50% 45%, #000 30%, transparent 80%) }
+html[data-tema-banco] .ch-cockpit .ch-topo { background:color-mix(in srgb, var(--tb-fundo) 60%, transparent) }
+html[data-tema-banco] .ch-cockpit .ch-tempo { color:var(--tb-ok); text-shadow:0 0 14px color-mix(in srgb, var(--tb-ok) 45%, transparent) }
+html[data-tema-banco] .ch-cockpit .ch-palco { background:color-mix(in srgb, var(--tb-fundo) 60%, transparent) }
+html[data-tema-banco] .ch-cockpit .ch-ini { background:var(--tb-fundo); box-shadow:0 0 40px color-mix(in srgb, var(--tb-acento) 35%, transparent), inset 0 0 30px color-mix(in srgb, var(--tb-acento) 18%, transparent) }
+html[data-tema-banco] .ch-cockpit .ch-pip { box-shadow:0 0 24px color-mix(in srgb, var(--tb-acento) 25%, transparent) }
+html[data-tema-banco] .ch-cockpit .ch-etiqueta { background:color-mix(in srgb, var(--tb-fundo) 85%, transparent) }
+html[data-tema-banco] .ch-cockpit .ch-controles { background:color-mix(in srgb, var(--tb-fundo) 85%, transparent) }
+html[data-tema-banco] .ch-cockpit .ch-ctl .ch-b-ic { background:color-mix(in srgb, var(--tb-acento) 6%, transparent) }
+html[data-tema-banco] .ch-cockpit .ch-ctl:not(:disabled):hover .ch-b-ic { background:color-mix(in srgb, var(--tb-acento) 14%, transparent); box-shadow:0 0 18px color-mix(in srgb, var(--tb-acento) 22%, transparent) }
+html[data-tema-banco] .ch-cockpit .ch-ctl.ch-ativo .ch-b-ic { color:var(--tb-sobre-acento); box-shadow:0 0 20px color-mix(in srgb, var(--tb-acento) 50%, transparent) }
+html[data-tema-banco] .ch-cockpit .ch-vermelho .ch-b-ic { box-shadow:0 0 22px color-mix(in srgb, var(--tb-perigo) 45%, transparent) }
+html[data-tema-banco] .ch-cockpit .ch-verde .ch-b-ic { color:#061630 }
+html[data-tema-banco] .ch-cockpit .ch-bolha-txt span { color:var(--tb-ok) }
+html[data-tema-banco] .ch-marca .ch-topo { background:linear-gradient(180deg, var(--tb-acento) 0%, var(--tb-acento) 100%); color:var(--tb-sobre-acento); border-bottom:3px solid var(--tb-ouro) }
+html[data-tema-banco] .ch-marca .ch-sobre { color:var(--tb-sobre-acento) }
+html[data-tema-banco] .ch-marca .ch-tempo { color:var(--tb-sobre-acento) }
+html[data-tema-banco] .ch-marca .ch-tempo-fraco { color:color-mix(in srgb, var(--tb-sobre-acento) 75%, transparent) }
+html[data-tema-banco] .ch-marca .ch-q { color:var(--tb-sobre-acento) }
+html[data-tema-banco] .ch-marca .ch-q-boa .ch-q-barras { color:var(--tb-ok) }
+html[data-tema-banco] .ch-marca .ch-topo-b { color:var(--tb-sobre-acento); border:1px solid color-mix(in srgb, var(--tb-ouro) 45%, transparent) }
+html[data-tema-banco] .ch-marca .ch-topo-b:hover { background:color-mix(in srgb, var(--tb-ouro) 16%, transparent) }
+html[data-tema-banco] .ch-marca .ch-palco { background:var(--tb-cartao); box-shadow:0 1px 0 rgba(10,37,64,.04), 0 18px 44px rgba(10,37,64,.14) }
+html[data-tema-banco] .ch-marca .ch-ini { background:var(--tb-acento); color:var(--tb-sobre-acento); box-shadow:0 0 0 6px var(--tb-sobre-acento), 0 0 0 8px var(--tb-ouro), 0 22px 50px rgba(10,37,64,.25) }
+html[data-tema-banco] .ch-marca .ch-anel { border-color:var(--tb-ouro) }
+html[data-tema-banco] .ch-marca .ch-pip { border:3px solid var(--tb-ouro) }
+html[data-tema-banco] .ch-marca .ch-controles { background:var(--tb-cartao); border-top:1px solid color-mix(in srgb, var(--tb-ouro) 35%, transparent); box-shadow:0 -12px 40px rgba(10,37,64,.10) }
+html[data-tema-banco] .ch-marca .ch-ctl .ch-b-ic { background:color-mix(in srgb, var(--tb-texto) 5%, var(--tb-cartao)); color:var(--tb-texto); border:1px solid color-mix(in srgb, var(--tb-texto) 10%, transparent) }
+html[data-tema-banco] .ch-marca .ch-ctl:not(:disabled):hover .ch-b-ic { border-color:var(--tb-ouro) }
+html[data-tema-banco] .ch-marca .ch-ctl.ch-ativo .ch-b-ic { background:var(--tb-acento); color:var(--tb-sobre-acento); border-color:var(--tb-texto) }
+html[data-tema-banco] .ch-marca .ch-b-rot { color:var(--tb-texto) }
+html[data-tema-banco] .ch-marca .ch-encerrar { box-shadow:0 10px 26px color-mix(in srgb, var(--tb-perigo) 32%, transparent) }
+html[data-tema-banco] .ch-marca .ch-encerrar .ch-b-rot { color:#fff }
+html[data-tema-banco] .ch-marca .ch-tocando-cartao { background:var(--tb-cartao); border-top:4px solid var(--tb-ouro) }
+html[data-tema-banco] .ch-marca .ch-tocando-txt .ch-sobre { color:var(--tb-ouro-texto) }
+html[data-tema-banco] .ch-marca .ch-folha { background:var(--tb-cartao) }
+html[data-tema-banco] .ch-marca .ch-op-ic { background:var(--tb-acento); color:var(--tb-sobre-acento) }
+html[data-tema-banco] .ch-marca .ch-op:hover { border-color:var(--tb-ouro); background:color-mix(in srgb, var(--tb-ouro) 8%, transparent) }
+html[data-tema-banco] .ch-marca .ch-bolha { background:var(--tb-acento); color:var(--tb-sobre-acento); border-color:color-mix(in srgb, var(--tb-ouro) 45%, transparent) }
+html[data-tema-banco] .ch-marca .ch-bolha-txt span { color:var(--tb-sobre-acento) }
+html[data-tema-banco] .ch-marca .ch-bolha-mini { background:color-mix(in srgb, var(--tb-ouro) 20%, transparent) }
+html[data-tema-banco] .ch-marca .ch-bolha-b { background:color-mix(in srgb, var(--tb-sobre-acento) 10%, transparent) }
+@media (min-width: 768px) { html[data-tema-banco] .ch-marca .ch-controles { border:1px solid color-mix(in srgb, var(--tb-ouro) 35%, transparent) } }

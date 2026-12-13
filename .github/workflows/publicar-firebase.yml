@@ -35,6 +35,10 @@ jobs:
         # dono 13/12: se um erro já corrigido voltou, nada é publicado (e o dono é avisado no WhatsApp)
         run: node scripts/travas.mjs
       - run: node scripts/regras.mjs && git diff --exit-code firebase/database.rules.json
+      # trava (dono 13/12): as regras da chamada de voz e vídeo são testadas no emulador antes de publicar;
+      # se alguém puder ler a chamada do chat, ligar em nome de outro ou atender o que não é seu, a publicação para
+      - run: npm install --no-save --no-audit --no-fund firebase@13
+      - run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node scripts/testar-regras-chamadas.mjs"
       - run: npm install --omit=dev --no-audit --no-fund
         working-directory: functions
       - run: node publicar-regras.js
@@ -78,6 +82,8 @@ jobs:
           GEMINI_CHAVE: ${{ secrets.GEMINI_CHAVE }}
           ANTHROPIC_CHAVE: ${{ secrets.ANTHROPIC_CHAVE }}
           GEMINI_MODELO: ${{ vars.GEMINI_MODELO }}
+          CF_TURN_KEY_ID: ${{ secrets.CF_TURN_KEY_ID }}
+          CF_TURN_TOKEN: ${{ secrets.CF_TURN_TOKEN }}
   # Dono 13/12: código da segunda etapa do Time ADM pelo WhatsApp (só esta função e o modelo da Meta).
       - name: Avisar o dono no WhatsApp quando uma trava barrou a publicação
         # dono 13/12: o aviso só sai quando uma trava achou um erro já corrigido de volta; nada foi publicado
