@@ -1205,3 +1205,268 @@ html[data-ap="marca"]:not([data-tema-banco]) body .menu-painel .menu-titulo { co
 [data-ap="marca"] .antessala .as-tv .as-ligar code { background:rgba(255,255,255,.08); color:#fff }
 [data-ap="marca"] .as-pessoa { background:#FBF3DF; border-color:#EED79A; color:#0A2540 }
 @media (prefers-reduced-motion:reduce) { [data-ap] .as-opcao input, [data-ap] .as-opcao input::after { transition:none } }
+
+/* ==================================================================================================
+ * LOTE 5 (aprovado pelo dono em 13/12/2026): ADM (acessos e convites, pessoas, setores e lixeira),
+ * Monte o seu painel, relatório, ranking do mês, histórico do trimestre e ranking das diretorias.
+ * Só visual: mesmos botões, mesmas informações, mesma ordem.
+ * ================================================================================================== */
+
+/* ranking do mês e histórico: o desenho de antes, agora em classes (antes ficava escrito em cada tela) */
+.rm-per { color:var(--suave); font-size:13px; margin-bottom:12px }
+.rm-pdf { margin-bottom:12px }
+.rm-linha { margin-bottom:10px; background:#1e293b; color:#e2e8f0; border-radius:14px }
+.rm-topo { display:flex; justify-content:space-between; align-items:center; gap:10px; background:#1e3a5f; border-radius:10px; padding:10px 12px; border-bottom:1px solid #e2e8f0 }
+.rm-nome { font-weight:600; font-size:15px; color:#fff; min-width:0 } .rm-pos { font-style:normal }
+.rm-nota { font-size:26px; font-weight:800; color:var(--f); font-variant-numeric:tabular-nums }
+.rm-trilho { height:8px; background:#334155; border-radius:6px; margin:10px 0 6px; overflow:hidden }
+.rm-trilho i { display:block; height:100%; border-radius:6px; background:var(--f) }
+.rm-rod { display:flex; justify-content:space-between; gap:8px; font-size:12px; color:#94a3b8 } .rm-faixa { color:var(--f) }
+.ht-otima { --f:#16a34a } .ht-boa { --f:#2563eb } .ht-media { --f:#d97706 } .ht-atencao { --f:#dc2626 }
+.ht-org { margin-bottom:10px }
+.ht-topo { display:flex; justify-content:space-between; gap:10px; font-weight:600 }
+.ht-tri b { font-variant-numeric:tabular-nums }
+.ht-regra { font-size:12px; color:var(--suave); margin-top:4px }
+.ht-meses { display:flex; gap:8px; margin-top:10px }
+.ht-mes { flex:1; text-align:center; background:var(--chip); border-radius:8px; padding:8px 4px; font-size:12px }
+.ht-n { font-size:18px; font-weight:700; font-variant-numeric:tabular-nums }
+@media print { .rm-linha { background:#fff !important; color:#0f172a !important; border:1px solid #e2e8f0 } .rm-topo { background:#f1f5f9 !important } .rm-nome { color:#0f172a !important } }
+
+/* ------------------------------------------------------------------ ADM: acessos e convites */
+[data-ap] .adm-tela .kpis .kpi b { font-variant-numeric:tabular-nums }
+[data-ap] .adm-tela .pessoa-linha { transition:background-color .15s ease }
+[data-ap="aurora"] .adm-tela .kpis { gap:0; padding:6px; border-radius:24px; background:var(--ap-vidro); border:1px solid var(--ap-vidro-b); box-shadow:0 12px 30px rgba(20,45,100,.08); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px) }
+[data-ap="aurora"] .adm-tela .kpis .kpi { background:transparent; border:0; box-shadow:none; border-radius:18px }
+[data-ap="aurora"] .adm-tela .kpis .kpi + .kpi { border-left:1px solid rgba(15,40,90,.08); border-radius:0 18px 18px 0 }
+[data-ap="aurora"] .adm-tela .kpis .kpi b { font-family:Outfit,Inter,sans-serif; font-size:34px; color:#0B1F3F }
+[data-ap="aurora"] .adm-tela .bloco { border-radius:24px; background:var(--ap-vidro); border:1px solid var(--ap-vidro-b); box-shadow:0 10px 28px rgba(20,45,100,.07); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px) }
+[data-ap="aurora"] .adm-tela .adm-novo > .primario { border:0; border-radius:16px; min-height:50px; background:linear-gradient(120deg,#0B1F3F,#1E3FAE 60%,#2563EB); box-shadow:0 12px 26px rgba(30,63,174,.28) }
+[data-ap="aurora"] .adm-tela .pessoa-linha { border-radius:16px; padding:10px 12px; background:rgba(255,255,255,.7); margin-top:6px }
+[data-ap="aurora"] .adm-tela .mini { border-radius:999px }
+[data-ap="aurora"] .adm-tela .mini.perigo { background:#FDECEC; border-color:transparent; color:#8F1D21 }
+[data-ap="aurora"] .adm-tela .chip { border-radius:999px; background:rgba(255,255,255,.85); border:1px solid rgba(15,40,90,.1) }
+[data-ap="aurora"] .adm-tela .chip::before { content:""; display:inline-block; width:7px; height:7px; margin-right:7px; border-radius:50%; background:#12A671; vertical-align:middle }
+[data-ap="cockpit"] .adm-tela .kpis .kpi { border-radius:10px; background:rgba(255,255,255,.03); border:1px solid rgba(160,190,255,.14); border-left-width:1px; box-shadow:none }
+[data-ap="cockpit"] .adm-tela .kpis .kpi span { text-transform:uppercase; letter-spacing:.12em; font-size:10.5px; color:#8FA6CC }
+[data-ap="cockpit"] .adm-tela .kpis .kpi b { font-family:"JetBrains Mono",ui-monospace,monospace; font-size:26px }
+[data-ap="cockpit"] .adm-tela .kpis .kpi.ouro b { color:#E5B94E }
+[data-ap="cockpit"] .adm-tela .bloco { border-radius:12px; background:rgba(255,255,255,.03); border:1px solid rgba(160,190,255,.14) }
+[data-ap="cockpit"] .adm-tela .bloco > h2 { text-transform:uppercase; letter-spacing:.14em; font-size:11.5px; color:#5BB8F5 }
+[data-ap="cockpit"] .adm-tela .pessoa-linha { padding:10px 2px; border-top:1px solid rgba(160,190,255,.1) }
+[data-ap="cockpit"] .adm-tela .mini { border-radius:8px }
+[data-ap="cockpit"] .adm-tela .chip { border-radius:6px; font-family:"JetBrains Mono",ui-monospace,monospace; font-size:12px }
+[data-ap="marca"] .adm-tela .kpis { padding:14px; gap:10px; border-radius:22px; background:#0A2540; box-shadow:0 14px 34px rgba(10,37,64,.2) }
+[data-ap="marca"] .adm-tela .kpis .kpi { background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.12); border-left-width:1px; border-radius:16px; box-shadow:none; color:#fff }
+[data-ap="marca"] .adm-tela .kpis .kpi span { color:#B9C4D6 }
+[data-ap="marca"] .adm-tela .kpis .kpi b { color:#fff; font-family:Outfit,Inter,sans-serif; font-size:32px }
+[data-ap="marca"] .adm-tela .kpis .kpi.ouro b { color:#E2C77E }
+[data-ap="marca"] .adm-tela .bloco { border-radius:22px; background:#fff; border:1px solid #EEE7D7; box-shadow:0 8px 22px rgba(10,37,64,.06) }
+[data-ap="marca"] .adm-tela .bloco > h2 { color:#0A2540; padding-bottom:8px; background:linear-gradient(90deg,#D9A637 0 40px,#EEE7D7 40px) bottom/100% 2px no-repeat }
+[data-ap="marca"] .adm-tela .adm-novo { border-top:3px solid #D9A637 }
+[data-ap="marca"] .adm-tela .adm-novo > .primario { border:0; border-radius:16px; min-height:50px; background:linear-gradient(135deg,#E2B550,#C9962B); color:#0A2540; font-weight:800; box-shadow:0 10px 22px rgba(201,150,43,.3) }
+[data-ap="marca"] .adm-tela .adm-convites .pessoa-linha { border-radius:16px; padding:10px 12px; background:#FAF7F0; border-left:4px solid #D9A637; margin-top:8px }
+[data-ap="marca"] .adm-tela .mini { border-radius:999px }
+[data-ap="marca"] .adm-tela .mini.perigo { background:#FCEDEB; border-color:transparent; color:#7A1209 }
+[data-ap="marca"] .adm-tela .adm-setores .chips { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px }
+[data-ap="marca"] .adm-tela .chip { border-radius:14px; padding:10px 12px; background:#FAF7F0; border:1px solid #EEE7D7; color:#0A2540; font-weight:600 }
+[data-ap="marca"] .adm-tela .chip::before { content:""; display:inline-block; width:7px; height:7px; margin-right:8px; border-radius:50%; background:#D9A637; vertical-align:middle }
+[data-ap="marca"] .adm-tela .adm-lixeira .pessoa-linha { border-top:1px solid #EEE7D7 }
+@media (min-width:900px) {
+  [data-ap] .adm-tela { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); gap:0 16px; align-items:start }
+  [data-ap] .adm-tela > :not(.adm-convites, .adm-setores, .adm-lixeira, .adm-novo) { grid-column:1 / -1 }
+}
+
+/* ------------------------------------------------------------------ Monte o seu painel (complementos) */
+[data-ap="aurora"] .cp { color:#0B1F3F }
+[data-ap="aurora"] .cp-a { background:radial-gradient(700px 420px at 0% 0%,rgba(37,99,235,.16),transparent 60%),radial-gradient(600px 420px at 100% 20%,rgba(201,147,14,.1),transparent 60%),#F4F7FC }
+[data-ap="aurora"] .cp-t { color:#1E3FAE }
+[data-ap="aurora"] .cp-s, [data-ap="aurora"] .cp-dica, [data-ap="aurora"] .cp-form label, [data-ap="aurora"] :is(.cp-a-card, .cp-linha, .cp-l, .cp-c-card) :is(span, small) { color:#5B6B86 }
+[data-ap="aurora"] .cp-x { background:#fff; border-color:rgba(15,40,90,.1); color:#0B1F3F; box-shadow:0 6px 16px rgba(20,45,100,.1) }
+[data-ap="aurora"] .cp-a-card { background:rgba(255,255,255,.82); border-color:#fff; color:#0B1F3F; box-shadow:0 10px 28px rgba(20,45,100,.08); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px) }
+[data-ap="aurora"] :is(.cp-a-card, .cp-l, .cp-linha, .cp-form h3) i { background:linear-gradient(135deg,#0B1F3F,#2563EB); color:#fff }
+[data-ap="aurora"] .cp-a-card em { background:#0B1F3F; color:#fff }
+[data-ap="aurora"] .cp-a-card.on { border-color:#12A671; box-shadow:0 0 0 1px #12A671, 0 14px 30px rgba(20,45,100,.1) } [data-ap="aurora"] .cp-a-card.on em { color:#0E8A5C; border-color:#12A671; background:#E6F6EF }
+[data-ap="aurora"] .cp-form { background:rgba(255,255,255,.9); border-color:#fff; box-shadow:0 14px 34px rgba(20,45,100,.1) }
+[data-ap="aurora"] .cp-form input { background:#fff; border-color:rgba(15,40,90,.12); color:#0B1F3F }
+[data-ap="aurora"] .cp-quem button { border-color:rgba(15,40,90,.12); border-radius:999px }
+[data-ap="aurora"] .cp-quem button.on { background:#0B1F3F; border-color:#0B1F3F; color:#fff }
+[data-ap="aurora"] .cp-sec { border-color:rgba(15,40,90,.14) }
+[data-ap="aurora"] .cp-ouro { background:linear-gradient(120deg,#0B1F3F,#1E3FAE 60%,#2563EB); color:#fff !important }
+[data-ap="aurora"] .cp-nopainel { padding:16px; border-radius:24px; background:rgba(255,255,255,.82); box-shadow:0 10px 28px rgba(20,45,100,.07) }
+[data-ap="aurora"] .cp-linha { background:transparent; border-bottom:1px solid rgba(15,40,90,.07); border-radius:0; margin:0 }
+[data-ap="aurora"] .cp-linha button { border-color:transparent; background:#FDECEC; color:#8F1D21 }
+[data-ap="aurora"] .cp-modelos { padding:4px; border-radius:999px; background:#fff; width:max-content; box-shadow:0 8px 20px rgba(20,45,100,.1) }
+[data-ap="aurora"] .cp-modelos button { border:0 }
+[data-ap="aurora"] .cp-modelos button.on { background:#0B1F3F; color:#fff }
+[data-ap="cockpit"] .cp-a-card { border-radius:12px; padding:16px }
+[data-ap="cockpit"] .cp-a-card b { font-size:17px }
+[data-ap="cockpit"] .cp-a-card em { border-radius:8px; background:rgba(91,184,245,.14); color:#8ED0FF; border:1px solid rgba(91,184,245,.4) }
+[data-ap="cockpit"] :is(.cp-a-card, .cp-l, .cp-linha, .cp-form h3) i { border-radius:10px; background:rgba(91,184,245,.1); color:#5BB8F5 }
+[data-ap="cockpit"] .cp-linha { border-radius:8px; background:rgba(255,255,255,.03); border:1px solid rgba(160,190,255,.12); margin-top:4px; counter-increment:cp }
+[data-ap="cockpit"] .cp-nopainel { counter-reset:cp }
+[data-ap="cockpit"] .cp-linha::before { content:counter(cp, decimal-leading-zero); font:600 12px "JetBrains Mono",ui-monospace,monospace; color:#5BB8F5 }
+[data-ap="cockpit"] .cp-linha button { border-radius:8px }
+[data-ap="cockpit"] .cp-modelos button { border-radius:8px }
+[data-ap="cockpit"] .cp-modelos button.on { background:rgba(91,184,245,.16); color:#E8F6FF; border-color:#5BB8F5 }
+[data-ap="cockpit"] .cp-t { color:#5BB8F5 }
+[data-ap="cockpit"] .cp-ouro { background:#5BB8F5 }
+@media (max-width:759px) {
+  [data-ap="aurora"] .cp-a-g { grid-template-columns:1fr; gap:10px }
+  [data-ap="aurora"] .cp-a-card { display:grid !important; grid-template-columns:auto minmax(0,1fr); column-gap:14px; padding:16px; border-radius:22px }
+  [data-ap="aurora"] .cp-a-card i { grid-row:1 / span 3; width:48px; height:48px }
+  [data-ap="aurora"] .cp-a-card b { margin-top:0; font-size:17px }
+  [data-ap="aurora"] .cp-a-card em { align-self:flex-start; margin-top:8px; padding:5px 11px; font-size:12px }
+  [data-ap="cockpit"] .cp-a-g { gap:6px; grid-template-columns:1fr }
+  [data-ap="cockpit"] .cp-a-card { display:grid !important; grid-template-columns:auto minmax(0,1fr) auto; column-gap:12px; align-items:center !important; padding:12px }
+  [data-ap="cockpit"] .cp-a-card i { grid-row:1 / span 2; width:40px; height:40px; font-size:18px }
+  [data-ap="cockpit"] .cp-a-card b { margin-top:0; font-size:15px } [data-ap="cockpit"] .cp-a-card span { font-size:12.5px; grid-column:2 }
+  [data-ap="cockpit"] .cp-a-card em { grid-column:3; grid-row:1 / span 2; margin:0; align-self:center; font-size:12px; padding:6px 10px }
+}
+[data-ap="marca"] .cp { color:#0A2540 }
+[data-ap="marca"] .cp-a { background:linear-gradient(180deg,#0A2540 0,#0A2540 300px,#F6F3EC 300px) }
+[data-ap="marca"] .cp-a > :is(.cp-t, h1, .cp-s) { color:#fff } [data-ap="marca"] .cp-a > .cp-t { color:#E2C77E } [data-ap="marca"] .cp-a > .cp-s { color:#B9C4D6 }
+[data-ap="marca"] .cp-x { background:rgba(255,255,255,.08); border-color:rgba(255,255,255,.22); color:#fff }
+[data-ap="marca"] .cp-a-card { background:#fff; border-color:#EEE7D7; color:#0A2540; box-shadow:0 12px 30px rgba(10,37,64,.12) }
+[data-ap="marca"] :is(.cp-a-card, .cp-l, .cp-linha, .cp-form h3) i { border-radius:50%; background:#FBF3DF; color:#C9962B; border:1px solid #EED79A }
+[data-ap="marca"] :is(.cp-a-card, .cp-linha, .cp-l, .cp-c-card) :is(span, small), [data-ap="marca"] .cp-dica, [data-ap="marca"] .cp-form label { color:#6B7385 }
+[data-ap="marca"] .cp-a-card em { background:linear-gradient(135deg,#E2B550,#C9962B); color:#0A2540 }
+[data-ap="marca"] .cp-a-card.on { border-color:#D9A637 } [data-ap="marca"] .cp-a-card.on em { background:#E6F4EC; color:#1F7A4D; border-color:#1F9D63 }
+[data-ap="marca"] .cp-form { background:#fff; border-color:#EEE7D7; border-top:3px solid #D9A637; box-shadow:0 14px 34px rgba(10,37,64,.12) }
+[data-ap="marca"] .cp-form input { background:transparent; border-width:0 0 1.5px; border-radius:0; border-color:#E6DFCF; color:#0A2540; padding-left:0 }
+[data-ap="marca"] .cp-form input:focus { outline:0; border-color:#D9A637 }
+[data-ap="marca"] .cp-quem button { border-color:#E6DFCF; border-radius:999px }
+[data-ap="marca"] .cp-quem button.on { background:#0A2540; border-color:#0A2540; color:#fff }
+[data-ap="marca"] .cp-sec { border-color:#E6DFCF; background:#F1ECDF }
+[data-ap="marca"] .cp-ouro { background:linear-gradient(135deg,#E2B550,#C9962B) }
+[data-ap="marca"] .cp-nopainel { padding:16px; border-radius:22px; background:#fff; border:1px solid #EEE7D7; box-shadow:0 8px 22px rgba(10,37,64,.06) }
+[data-ap="marca"] .cp-nopainel .cp-t { color:#8A7A55 }
+[data-ap="marca"] .cp-linha { background:transparent; border-bottom:1px solid #EEE7D7; border-radius:0; margin:0 }
+[data-ap="marca"] .cp-linha button { border-color:transparent; background:#FCEDEB; color:#7A1209 }
+[data-ap="marca"] .cp-modelos { padding:4px; border-radius:999px; background:#0A2540; width:max-content }
+[data-ap="marca"] .cp-modelos button { border:0; color:#fff }
+[data-ap="marca"] .cp-modelos button.on { background:linear-gradient(135deg,#E2B550,#C9962B); color:#0A2540 }
+@media (max-width:759px) {
+  [data-ap="marca"] .cp-a-g { display:flex; overflow-x:auto; scroll-snap-type:x mandatory; gap:12px; padding:4px 2px 14px; scrollbar-width:none }
+  [data-ap="marca"] .cp-a-g::-webkit-scrollbar { display:none }
+  [data-ap="marca"] .cp-a-card { flex:0 0 72%; scroll-snap-align:start; padding:18px }
+  [data-ap="marca"] .cp-a-card b { font-size:17px }
+}
+
+/* ------------------------------------------------------------------ relatório (prévia do PDF) */
+[data-ap] .rel-acoes button { transition:transform .15s ease, box-shadow .2s ease } [data-ap] .rel-acoes button:active { transform:scale(.98) }
+[data-ap="aurora"] .rel-overlay { background:rgba(11,31,63,.35); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px) }
+[data-ap="aurora"] .rel-acoes { border-radius:22px; background:rgba(255,255,255,.88); border:1px solid #fff; backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px) }
+[data-ap="aurora"] .rel-acoes .primario { border:0; border-radius:16px; background:linear-gradient(120deg,#0B1F3F,#1E3FAE 60%,#2563EB) }
+[data-ap="aurora"] .rel-acoes button:not(.primario) { border-radius:16px }
+[data-ap="aurora"] .rel-periodo { padding:4px; border-radius:999px; background:rgba(255,255,255,.9); width:max-content; max-width:100% }
+[data-ap="aurora"] .rel-periodo .pilula { border:0; background:transparent } [data-ap="aurora"] .rel-periodo .pilula.on { background:#0B1F3F; color:#fff }
+[data-ap="aurora"] .rel-folha { border-radius:22px; box-shadow:0 20px 50px rgba(11,31,63,.18) }
+[data-ap="cockpit"] .rel-overlay { background:rgba(2,8,20,.82) }
+[data-ap="cockpit"] .rel-acoes { border-radius:12px; background:#071a38; border:1px solid rgba(160,190,255,.18) }
+[data-ap="cockpit"] .rel-acoes button { border-radius:10px }
+[data-ap="cockpit"] .rel-periodo { gap:0; border:1px solid rgba(160,190,255,.2); border-radius:10px; overflow:hidden; width:max-content; max-width:100%; background:#071a38 }
+[data-ap="cockpit"] .rel-periodo .pilula { border:0; border-radius:0; background:transparent; color:#8FA6CC } [data-ap="cockpit"] .rel-periodo .pilula.on { background:rgba(91,184,245,.18); color:#E8F6FF }
+[data-ap="cockpit"] .rel-folha { border-radius:8px }
+[data-ap="marca"] .rel-overlay { background:linear-gradient(180deg,#0A2540 0,#0A2540 220px,#F6F3EC 220px) }
+[data-ap="marca"] .rel-acoes { border-radius:20px; background:#fff; box-shadow:0 10px 26px rgba(10,37,64,.2) }
+[data-ap="marca"] .rel-acoes .primario { border:0; border-radius:16px; background:linear-gradient(135deg,#E2B550,#C9962B); color:#0A2540; font-weight:800 }
+[data-ap="marca"] .rel-acoes button:not(.primario) { border-radius:16px; background:#F1ECDF; border-color:#F1ECDF; color:#0A2540 }
+[data-ap="marca"] .rel-periodo .pilula { background:rgba(255,255,255,.1); color:#fff; border-color:rgba(255,255,255,.22) } [data-ap="marca"] .rel-periodo .pilula.on { background:#fff; color:#0A2540 }
+[data-ap="marca"] .rel-folha { border-radius:20px; box-shadow:0 20px 50px rgba(10,37,64,.18); border-top:3px solid #D9A637 }
+
+/* ------------------------------------------------------------------ ranking do mês */
+[data-ap] .rm-trilho i { transition:width .5s ease }
+[data-ap="aurora"] .rm-otima { --f:#12A671 } [data-ap="aurora"] .rm-boa { --f:#2563EB } [data-ap="aurora"] .rm-media { --f:#D98A0B } [data-ap="aurora"] .rm-atencao { --f:#E5484D }
+[data-ap="marca"] .rm-otima { --f:#1F9D63 } [data-ap="marca"] .rm-boa { --f:#1B3A8C } [data-ap="marca"] .rm-media { --f:#B7791F } [data-ap="marca"] .rm-atencao { --f:#C8372D }
+[data-ap="aurora"] .rm-pdf, [data-ap="marca"] .rm-pdf { border-radius:999px }
+[data-ap="aurora"] .rm-lista { padding:8px; border-radius:24px; background:var(--ap-vidro); border:1px solid var(--ap-vidro-b); box-shadow:0 12px 30px rgba(20,45,100,.08); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px) }
+[data-ap="aurora"] .rm-linha { margin:0; padding:12px; background:transparent; color:#0B1F3F; border-radius:18px; box-shadow:none; border:0 }
+[data-ap="aurora"] .rm-linha + .rm-linha { border-top:1px solid rgba(15,40,90,.06); border-radius:0 }
+[data-ap="aurora"] .rm-topo { background:transparent; border:0; padding:0 }
+[data-ap="aurora"] .rm-nome { color:#0B1F3F }
+[data-ap="aurora"] .rm-pos { display:inline-grid; place-items:center; width:28px; height:28px; margin-right:6px; border-radius:50%; background:#E8EEF9; color:#1E3FAE; font-size:12px; font-weight:700 }
+[data-ap="aurora"] .rm-linha:nth-child(-n+3) .rm-pos { background:var(--f); color:#fff }
+[data-ap="aurora"] .rm-nota { font-family:Outfit,Inter,sans-serif }
+[data-ap="aurora"] .rm-trilho { height:7px; background:#E8EEF9; border-radius:99px }
+[data-ap="aurora"] .rm-rod { color:#5B6B86 } [data-ap="aurora"] .rm-faixa { font-weight:700 }
+[data-ap="cockpit"] .rm-lista { border:1px solid rgba(160,190,255,.14); border-radius:12px; overflow:hidden; background:rgba(255,255,255,.02) }
+[data-ap="cockpit"] .rm-linha { margin:0; padding:10px 12px; background:transparent; border-radius:0; border-left:3px solid transparent; box-shadow:none }
+[data-ap="cockpit"] .rm-linha + .rm-linha { border-top:1px solid rgba(160,190,255,.1) }
+[data-ap="cockpit"] .rm-linha:nth-child(-n+3) { border-left-color:var(--f) }
+[data-ap="cockpit"] .rm-topo { background:transparent; border:0; padding:0 }
+[data-ap="cockpit"] .rm-pos { font-family:"JetBrains Mono",ui-monospace,monospace; color:#8FA6CC; margin-right:6px }
+[data-ap="cockpit"] .rm-nota { font-family:"JetBrains Mono",ui-monospace,monospace; font-size:22px; font-weight:600 }
+[data-ap="cockpit"] .rm-trilho { height:6px; border-radius:2px; background:rgba(160,190,255,.08); margin:8px 0 4px }
+[data-ap="cockpit"] .rm-trilho i { border-radius:0; background:repeating-linear-gradient(90deg,var(--f) 0 6px,transparent 6px 9px) }
+[data-ap="cockpit"] .rm-rod { font-size:11.5px; color:#8FA6CC }
+[data-ap="marca"] .rm-linha { background:#fff; color:#0A2540; border:1px solid #EEE7D7; border-radius:18px; box-shadow:0 8px 22px rgba(10,37,64,.06) }
+[data-ap="marca"] .rm-topo { background:transparent; border:0; padding:0 0 2px }
+[data-ap="marca"] .rm-nome { color:#0A2540 }
+[data-ap="marca"] .rm-pos { display:inline-grid; place-items:center; width:28px; height:28px; margin-right:6px; border-radius:50%; background:#F1ECDF; color:#6B7385; font-size:12px; font-weight:700 }
+[data-ap="marca"] .rm-nota { font-family:Outfit,Inter,sans-serif }
+[data-ap="marca"] .rm-trilho { height:7px; background:#F1ECDF; border-radius:99px }
+[data-ap="marca"] .rm-rod { color:#6B7385 } [data-ap="marca"] .rm-faixa { font-weight:700 }
+[data-ap="marca"] .rm-linha[data-pos="1"] { background:#0A2540; border-color:#0A2540; color:#fff; box-shadow:0 14px 34px rgba(10,37,64,.22); padding:16px }
+[data-ap="marca"] .rm-linha[data-pos="1"] .rm-nome { color:#fff; font-size:17px; font-family:Outfit,Inter,sans-serif }
+[data-ap="marca"] .rm-linha[data-pos="1"] .rm-pos { width:34px; height:34px; background:linear-gradient(135deg,#F0CE73,#C9962B); color:#0A2540; box-shadow:0 0 0 3px rgba(217,166,55,.3) }
+[data-ap="marca"] .rm-linha[data-pos="1"] .rm-nota { color:#E2C77E; font-size:32px }
+[data-ap="marca"] .rm-linha[data-pos="1"] .rm-trilho { background:rgba(255,255,255,.12) } [data-ap="marca"] .rm-linha[data-pos="1"] .rm-trilho i { background:linear-gradient(90deg,#E2B550,#C9962B) }
+[data-ap="marca"] .rm-linha[data-pos="1"] .rm-rod { color:#B9C4D6 }
+[data-ap="marca"] .rm-linha[data-pos="2"] .rm-pos { background:#E4E8EF; color:#0A2540 }
+[data-ap="marca"] .rm-linha[data-pos="3"] .rm-pos { background:#F3DCC8; color:#7A4A1F }
+@media (min-width:760px) {
+  [data-ap="aurora"] .rm-lista, [data-ap="marca"] .rm-lista { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
+  [data-ap="marca"] .rm-linha { margin:0 }
+  [data-ap="aurora"] .rm-linha, [data-ap="aurora"] .rm-linha + .rm-linha { border-top:0; border-radius:18px; background:rgba(255,255,255,.7) }
+}
+
+/* ------------------------------------------------------------------ histórico do trimestre */
+[data-ap="aurora"] .ht-otima { --f:#12A671 } [data-ap="aurora"] .ht-boa { --f:#2563EB } [data-ap="aurora"] .ht-media { --f:#D98A0B } [data-ap="aurora"] .ht-atencao { --f:#E5484D }
+[data-ap="cockpit"] .ht-otima { --f:#4FE3A1 } [data-ap="cockpit"] .ht-boa { --f:#5BB8F5 } [data-ap="cockpit"] .ht-media { --f:#E5B94E } [data-ap="cockpit"] .ht-atencao { --f:#FF6B6B }
+[data-ap="marca"] .ht-otima { --f:#1F9D63 } [data-ap="marca"] .ht-boa { --f:#1B3A8C } [data-ap="marca"] .ht-media { --f:#B7791F } [data-ap="marca"] .ht-atencao { --f:#C8372D }
+[data-ap="aurora"] .ht-org { padding:16px; border-radius:24px; background:var(--ap-vidro); border:1px solid var(--ap-vidro-b); box-shadow:0 10px 28px rgba(20,45,100,.07); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px) }
+[data-ap="aurora"] .ht-topo { align-items:center }
+[data-ap="aurora"] .ht-tri { display:flex; align-items:center; gap:6px; color:#5B6B86; font-size:12px }
+[data-ap="aurora"] .ht-tri b { display:grid; place-items:center; width:46px; height:46px; border-radius:50%; border:4px solid var(--f,#E8EEF9); color:#0B1F3F; font:700 16px Outfit,Inter,sans-serif }
+[data-ap="aurora"] .ht-mes { background:rgba(255,255,255,.85); border-radius:16px; color:#5B6B86; box-shadow:inset 0 -3px 0 var(--f,transparent) }
+[data-ap="aurora"] .ht-n { color:#0B1F3F; font-family:Outfit,Inter,sans-serif }
+[data-ap="cockpit"] .ht-tela { counter-reset:ht }
+[data-ap="cockpit"] .ht-org { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:10px; align-items:center; margin:0; padding:10px 12px; border-radius:0; background:rgba(255,255,255,.025); border:1px solid rgba(160,190,255,.12); border-top:0; box-shadow:none }
+[data-ap="cockpit"] .ht-org:first-of-type, [data-ap="cockpit"] .ht-tela > .titulo + .ht-org { border-top:1px solid rgba(160,190,255,.12); border-radius:12px 12px 0 0 }
+[data-ap="cockpit"] .ht-org:last-of-type { border-radius:0 0 12px 12px }
+[data-ap="cockpit"] .ht-topo { display:contents }
+[data-ap="cockpit"] .ht-nome { grid-column:1; grid-row:1; font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+[data-ap="cockpit"] .ht-tri { grid-column:3; grid-row:1; text-align:right }
+[data-ap="cockpit"] .ht-tri small { display:none }
+[data-ap="cockpit"] .ht-tri b { font:600 20px "JetBrains Mono",ui-monospace,monospace; color:var(--f,#E8EEF8) }
+[data-ap="cockpit"] .ht-meses { grid-column:2; grid-row:1; margin:0; gap:4px }
+[data-ap="cockpit"] .ht-mes { width:44px; flex:none; padding:4px 2px; border-radius:6px; font-size:10px; text-transform:uppercase; letter-spacing:.06em; color:#8FA6CC; background:color-mix(in srgb, var(--f,#8FA6CC) 12%, transparent); border:1px solid color-mix(in srgb, var(--f,#8FA6CC) 40%, transparent) }
+[data-ap="cockpit"] .ht-n { font:600 14px "JetBrains Mono",ui-monospace,monospace; color:var(--f,#E8EEF8) }
+[data-ap="cockpit"] .ht-regra { grid-column:1 / -1; grid-row:2; font-size:11.5px; color:#8FA6CC }
+[data-ap="cockpit"] .ht-org:not(:last-of-type) .ht-regra { display:none }
+[data-ap="marca"] .ht-org { margin:0; padding:12px 16px; border-radius:0; background:#fff; border:1px solid #EEE7D7; border-top:0; box-shadow:none }
+[data-ap="marca"] .ht-tela > .titulo + .ht-org, [data-ap="marca"] .ht-org:first-of-type { border-top:3px solid #D9A637; border-radius:20px 20px 0 0 }
+[data-ap="marca"] .ht-org:last-of-type { border-radius:0 0 20px 20px; box-shadow:0 10px 26px rgba(10,37,64,.07) }
+[data-ap="marca"] .ht-topo { align-items:baseline }
+[data-ap="marca"] .ht-nome { color:#0A2540 }
+[data-ap="marca"] .ht-tri small { color:#6B7385; font-weight:500; font-size:12px }
+[data-ap="marca"] .ht-tri b { font:700 24px Outfit,Inter,sans-serif; color:var(--f,#0A2540) }
+[data-ap="marca"] .ht-meses { margin-top:4px; gap:12px }
+[data-ap="marca"] .ht-mes { flex:none; display:flex; gap:4px; align-items:baseline; padding:0; background:transparent; color:#6B7385 }
+[data-ap="marca"] .ht-n { font-size:13px; color:#0A2540 }
+[data-ap="marca"] .ht-org:not(:last-of-type) .ht-regra { display:none }
+[data-ap="marca"] .ht-regra { margin-top:10px }
+
+/* ------------------------------------------------------------------ ranking das diretorias (bloco do painel) */
+[data-ap] .rk-l { transition:background-color .15s ease }
+[data-ap="aurora"] .rk-l { border-left:0; border-radius:16px; padding:10px 12px; background:rgba(255,255,255,.75); box-shadow:inset 0 0 0 1px rgba(15,40,90,.06) }
+[data-ap="aurora"] .rk-pos { display:grid; place-items:center; width:30px; height:30px; border-radius:50%; background:var(--rk); color:#fff; font-size:12px }
+[data-ap="cockpit"] .rk-lista { gap:0; border:1px solid rgba(160,190,255,.14); border-radius:10px; overflow:hidden }
+[data-ap="cockpit"] .rk-l { border-radius:0; border-left-width:3px; background:rgba(255,255,255,.02) }
+[data-ap="cockpit"] .rk-l + .rk-l { border-top:1px solid rgba(160,190,255,.1) }
+[data-ap="cockpit"] .rk-pos, [data-ap="cockpit"] .rk-faixa small { font-family:"JetBrains Mono",ui-monospace,monospace }
+[data-ap="marca"] .rk-l { border-left:0; border-radius:16px; padding:10px 12px; background:#fff; border:1px solid #EEE7D7 }
+[data-ap="marca"] .rk-l:first-child { background:#0A2540; border-color:#0A2540; color:#fff }
+[data-ap="marca"] .rk-l:first-child .rk-pos { background:linear-gradient(135deg,#F0CE73,#C9962B); color:#0A2540 }
+[data-ap="marca"] .rk-l:first-child .rk-faixa { color:#E2C77E }
+[data-ap="marca"] .rk-pos { display:grid; place-items:center; width:30px; height:30px; border-radius:50%; background:#F1ECDF; color:#0A2540; font-size:12px }
