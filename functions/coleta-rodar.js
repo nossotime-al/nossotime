@@ -13,7 +13,11 @@ const URL_BANCO = 'https://timeoperacao-eb6d2-default-rtdb.firebaseio.com'
 if (conta) admin.initializeApp({ credential: admin.credential.cert(JSON.parse(conta)), databaseURL: URL_BANCO })
 else if (process.env.CLOUD_RUN_JOB || process.env.K_SERVICE) admin.initializeApp({ credential: admin.credential.applicationDefault(), projectId: 'timeoperacao-eb6d2', databaseURL: URL_BANCO })
 else { console.log('Falta o segredo FIREBASE_CONTA: coleta não rodou.'); process.exit(1) }
-const { rodada, FONTES } = require('./coleta')
+const { rodada, FONTES, instituicaoDe } = require('./coleta')
+// Dono 12/12: a conferência roda sozinha no fim de cada coleta e só avisa o dono quando acha problema
+const { conferirColeta } = require('./conferencia-coleta')
+const { avisarDono } = require('./dono-aviso')
+const extras = []
 const ONDE = process.env.CLOUD_RUN_JOB ? 'google-sao-paulo' : 'github'
 const inst = process.argv[2] || ''
 const t0 = Date.now()
@@ -26,6 +30,7 @@ const t0 = Date.now()
       process.exit(0)
     }
     console.log('A coleta de São Paulo não rodou nas últimas 20 horas: a reserva do GitHub faz a coleta.')
+    extras.push('a coleta das 6h em São Paulo não rodou hoje; a reserva do GitHub fez a coleta às 7h, mas sem os sites que só abrem do Brasil (vacinação, nutrição e portal de Alagoas)')
   }
   console.log(`Coleta começou (${ONDE}): cada fonte aparece aqui assim que termina.`)
   // SISVAN (arquivo de 4,6 GB, sai uma vez por ano): só aos domingos no Google, para o gasto do mês ficar no grátis
@@ -38,6 +43,16 @@ const t0 = Date.now()
   const minutos = Math.round((Date.now() - t0) / 60000)
   console.log(`Coleta terminou em ${minutos} min.`)
   if (!inst) await marca.set({ em: Date.now(), onde: ONDE, minutos }).catch(() => undefined)
+  // conferência automática (só na coleta inteira, não quando roda um cliente à mão)
+  if (!inst) {
+    await conferirColeta({ db: () => admin.database(), resultados: r, desde: t0, FONTES, instituicaoDe, avisar: avisarDono, extras })
+      .catch((x) => console.log(`Conferência não terminou: ${String(x.message || x).slice(0, 200)}`))
+  }
   // process.exit: uma fonte que passou do limite pode ter deixado um download pendurado; não espera por ele
   process.exit(0)
-})().catch((x) => { console.error(x); process.exit(1) })
+})().catch(async (x) => {
+  console.error(x)
+  // a coleta parou no meio: o dono fica sabendo sem ninguém precisar olhar
+  if (!inst) await avisarDono('A coleta de dados de hoje parou no meio', `Erro: ${String(x.message || x).slice(0, 300)}. O painel continua com os últimos dados bons.`, 'conferencia-coleta').catch(() => undefined)
+  process.exit(1)
+})

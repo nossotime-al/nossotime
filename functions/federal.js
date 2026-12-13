@@ -168,6 +168,8 @@ function resumoMes(itens, lugar, cidades) {
   const vazio = () => ({ saude: 0, educacao: 0, assistencia: 0, outras: 0 })
   const proprio = { ...vazio(), acoes: {} }
   const porCidade = {}
+  // quem recebeu o dinheiro que conta como do cliente: a conferência depois da coleta confere se é mesmo o cliente
+  const favs = {}
   let soma = 0
   for (const t of itens) {
     const v = valor(pega(t, 'valor', 'valorTransferido', 'valorTotal'))
@@ -190,9 +192,14 @@ function resumoMes(itens, lugar, cidades) {
         if (porNome) destino = porNome.codigo
       }
     }
-    if (destino === 'proprio') { proprio[k] += v; (proprio.acoes[k] ||= {})[acao] = (proprio.acoes[k]?.[acao] || 0) + v }
+    if (destino === 'proprio') {
+      proprio[k] += v; (proprio.acoes[k] ||= {})[acao] = (proprio.acoes[k]?.[acao] || 0) + v
+      const nome = titulo(fav || '') || 'Sem nome no Portal'
+      favs[nome] = (favs[nome] || 0) + v
+    }
     else (porCidade[destino] ||= vazio())[k] += v
   }
+  proprio.favorecidos = Object.entries(favs).map(([nome, v]) => ({ nome, valor: Math.round(v * 100) / 100 })).sort((a, b) => b.valor - a.valor).slice(0, 15)
   return { proprio, cidades: porCidade, registros: itens.length, soma }
 }
 
@@ -240,11 +247,15 @@ async function coletarTransferencias(lugar, { base, db, limiteMs } = {}) {
     ministerios[k] = item
   }
   const total = Object.values(ministerios).reduce((t, m) => t + m.total, 0)
+  // quem recebeu, somado nos meses lidos (só para a conferência depois da coleta; a tela não mostra)
+  const porFav = {}
+  for (const mes of comDado) for (const f of resumos[mes].proprio.favorecidos || []) porFav[f.nome] = (porFav[f.nome] || 0) + (f.valor || 0)
+  const favorecidos = Object.entries(porFav).map(([nome, v]) => ({ nome, valor: Math.round(v * 100) / 100 })).sort((a, b) => b.valor - a.valor).slice(0, 20)
   return {
     valor: total, unidade: 'R$', fonte: 'Portal da Transparência (CGU) · transferências da União',
     rotulo: estado ? `Transferências da União para o ${lugar.nome}` : `Transferências da União para ${lugar.nome}`,
     de_mes: comDado[comDado.length - 1], ate_mes: comDado[0], ate_mes_rotulo: mesRotulo(comDado[0]), meses: comDado.length,
-    total, ministerios, ...(parcial ? { parcial: true, aviso: 'Parte dos meses ainda está sendo lida; completa nas próximas rodadas.' } : {}),
+    total, ministerios, favorecidos, ...(parcial ? { parcial: true, aviso: 'Parte dos meses ainda está sendo lida; completa nas próximas rodadas.' } : {}),
   }
 }
 
@@ -494,5 +505,5 @@ const FONTES_FEDERAIS = [
 
 module.exports = {
   FONTES_FEDERAIS, MINISTERIOS, coletarTransferencias, coletarConvenios, coletarBeneficios, coletarEmendas,
-  ministerioDe, destinoDe, resumoMes, chaveSegura, ehDoMunicipio, ehPrivado, valor, diaIso, mesesAtras, _paraTeste,
+  ministerioDe, destinoDe, resumoMes, chaveSegura, ehDoMunicipio, ehDoEstado, ehPrivado, valor, diaIso, mesesAtras, _paraTeste,
 }

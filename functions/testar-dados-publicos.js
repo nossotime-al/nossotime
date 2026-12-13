@@ -344,6 +344,46 @@ teste('convênios: só os do cliente, na pasta certa, e aviso com onde, quem rec
   assert.strictEqual(r.proprio.outras, 8, 'repasse a entidade privada não é dinheiro da prefeitura')
 })
 
+teste('conferência da coleta: roda sozinha, só cliente de verdade, e acha fonte que falhou, dado de outro e aviso incompleto', async () => {
+  // 12/12, dono: "essas coisas tem gerar sozinho... não tem que ter comando nem aqui e nem no Claude"
+  const { conferirCliente, montarAviso, ehTeste } = require('./conferencia-coleta')
+  const fontes = [{ id: 'convenios_federais', nome: 'Convênios federais' }, { id: 'pni', nome: 'Vacinação (PNI)' }]
+  const lugar = { tipo: 'municipio', nome: 'Maceió', uf: 'AL' }
+  const conv = (numero, convenente, onde) => ({ numero, convenente, onde, objeto: 'Obra', valor: 1, fim: '2027-01-01' })
+  // tudo certo: nenhum problema, nenhum aviso
+  const bom = conferirCliente({ nome: 'Prefeitura de Maceió', resumo: { ok: ['convenios_federais'], falhou: [] }, lugar, fontes,
+    dados: { convenios_federais: { lista: [conv('1', 'Municipio de Maceio', 'Maceió (AL)'), conv('2', 'Fundo Municipal de Saude de Maceio', 'Maceió (AL)')] },
+      transferencias_federais: { favorecidos: [{ nome: 'Municipio de Maceio', valor: 10 }, { nome: 'Fundo Municipal de Saude', valor: 5 }] } },
+    avisos: [{ tipo: 'convenio', titulo: 'Convênio 1', numero: '1', onde: 'Maceió (AL)', convenente: 'Municipio de Maceio', objeto: 'Obra', valor_total: 10, fim: '2027-01-01' },
+      { tipo: 'transferencia', titulo: 'Dinheiro da União', para: 'Maceió', origem: 'Ministério da Saúde', valor: 5 }] })
+  assert.deepStrictEqual(bom, [])
+  assert.strictEqual(montarAviso([]), null, 'sem problema, nada de aviso ao dono')
+  // problemas
+  const p = conferirCliente({ nome: 'Prefeitura de Maceió', resumo: { ok: [], falhou: ['pni: o portal respondeu 404'] }, lugar, fontes,
+    dados: { convenios_federais: { lista: [conv('03047/2026', 'Associacao Beneficente X', 'Maceió (AL)'), conv('9', 'Municipio de Arapiraca', 'Arapiraca (AL)')] },
+      transferencias_federais: { favorecidos: [{ nome: 'Universidade Federal de Alagoas', valor: 3 }] } },
+    avisos: [{ tipo: 'prazo_convenio', titulo: 'Convênio 03047/2026 termina em 30 dias', numero: '03047/2026', convenente: 'Associacao Beneficente X', valor_total: 10 },
+      { tipo: 'emenda', titulo: 'Emenda 1', origem: 'Fulano', valor: 5, area_nome: 'Saúde' }] })
+  const t = p.join(' | ')
+  for (const r of [/Vacinação \(PNI\): não atualizou/, /convênio 03047\/2026 é de Associacao Beneficente X/, /convênio 9 é de Municipio de Arapiraca \(Arapiraca \(AL\)\)/,
+    /Universidade Federal de Alagoas/, /saiu sem onde, para quê, a data de fim/, /"Emenda 1" saiu sem para onde/]) assert.match(t, r, 'faltou achar: ' + t)
+  // governo: convênio de cidade ou de universidade não é do governo
+  const g = conferirCliente({ nome: 'Governo de Alagoas', resumo: { ok: [], falhou: [] }, lugar: { tipo: 'estado', nome: 'Governo do Estado de Alagoas', uf: 'AL' }, fontes,
+    dados: { convenios_federais: { lista: [conv('5', 'Estado de Alagoas', 'Estado de Alagoas'), { ...conv('6', 'Municipio de Penedo', 'Penedo (AL)'), cidade: '2706703' }] } } })
+  assert.strictEqual(g.length, 1); assert.match(g[0], /convênio 6/)
+  // lugar não achado: um aviso só, sem repetir cada fonte
+  assert.strictEqual(conferirCliente({ nome: 'X', resumo: { falhou: ['lugar: Não achei a cidade'] }, lugar: null }).length, 1)
+  // cliente de teste fica de fora
+  assert.ok(ehTeste([{ id: 'robo-teste', teste_robo: true }]) && ehTeste([{ id: 'cliente-teste-prefeitura' }]) && !ehTeste([{ id: 'prefeitura-maceio' }]))
+  // aviso ao dono: uma linha só (a Meta não aceita quebra de linha) e dentro do limite do modelo
+  const a = montarAviso(Array.from({ length: 30 }, (_, i) => `problema número ${i} com um texto comprido para encher o limite do WhatsApp`))
+  assert.ok(a.detalhes.length <= 900 && !/[\n\t]/.test(a.detalhes) && /E mais \d+/.test(a.detalhes), a.detalhes)
+  // a coleta das transferências guarda quem recebeu (para a conferência), sem contar entidade privada
+  const r = require('./federal').resumoMes([{ valor: 10, favorecido: { descricao: 'ASSOCIACAO X' } }, { valor: 5, favorecido: { descricao: 'FUNDO MUNICIPAL DE SAUDE' } }], { tipo: 'municipio', codigo: '2704302' }, [])
+  assert.strictEqual(r.proprio.favorecidos.length, 1, 'associação não entra como quem recebeu')
+  assert.match(r.proprio.favorecidos[0].nome, /fundo municipal de sa[uú]de/i)
+})
+
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {
