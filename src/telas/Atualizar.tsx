@@ -137,10 +137,8 @@ export function SeuDiaEmNumeros({ cenas }: { cenas: Cena[] }) {
  * igual ao Time em Campo). Enquanto lê: véu do tema, anel contando 0-100% e as 3 partes ganhando o visto.
  * No fim: explosão do tema e o app recarrega (limpa o que ficou guardado). Substitui o "Seu dia em números".
  */
-// dono 14/12 ("delay na atualização"): mais curta; FIM = quando o véu começa a sair (aa-sai em atualizar-anim.css)
-const LENDO = 1500
-const FIM = 900
-const SAIDA = 650
+const LENDO = 2400
+const FIM = 1400
 const ETAPAS = ['Comandos e tarefas', 'Reuniões e agenda', 'Painel e números']
 const PONTOS = [28, 58, 86]
 const temaAtual = (): 'au' | 'ck' | 'mc' => { const a = document.documentElement.dataset.ap; return a === 'aurora' ? 'au' : a === 'cockpit' ? 'ck' : 'mc' }
@@ -205,11 +203,8 @@ export function useAtualizarComNumeros() {
   const iniciar = () => {
     if (fase) return
     setFase('lendo')
-    // dono 14/12 ("delay na atualização"): os dados já chegam ao vivo; só recarrega o app quando há versão nova
-    // publicada (ou quando não deu para conferir). Sem versão nova, a animação termina e volta à mesma tela.
-    const versao = versaoPublicada()
     setTimeout(() => setFase('feito'), LENDO)
-    setTimeout(() => void versao.then((v) => { if (v && v === __VERSAO__) setTimeout(() => setFase(''), SAIDA); else void atualizarAgora() }), LENDO + FIM)
+    setTimeout(() => void atualizarAgora(), LENDO + FIM)
   }
   // elemento (não um componente novo a cada desenho), para a animação não recomeçar quando chega o fim
   return { ativo: Boolean(fase), iniciar, tela: fase ? <AnimacaoAtualizar feito={fase === 'feito'} /> : null }
