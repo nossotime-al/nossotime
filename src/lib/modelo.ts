@@ -1,4 +1,7 @@
 /* Tipos e regras fixas do Nosso Time (Manual v17.2). Tudo determinístico, sem IA. */
+import type { RepetirItem } from './repeticao'
+import { contaEtapas, type Etapas } from './etapas'
+import type { PedidoPrazo } from './maisPrazo'
 
 /*
  * Perfis (regra do dono, 30/11/2026):
@@ -26,6 +29,8 @@ export const nomeTipo = (t: Tipo) => {
   return TIPOS.find((x) => x.t === t)?.nome ?? t
 }
 export const ehNucleo = (t?: Tipo) => t === 'secretario' || t === 'gabinete' || t === 'assessoria' || ehGabinetePrefeito(t)
+/** Lembrete (dono 14/12): todo perfil cria o seu, inclusive Servidor(a) e os gabinetes. É pessoal: só quem criou vê. */
+export const podeLembrete = (t?: Tipo) => ehNucleo(t) || t === 'setor'
 /** Chefe que vê tudo do próprio órgão: Secretário, Prefeito e Vice. */
 /** Topo da estrutura: Prefeito/Governador, Vices e o Gabinete deles (também o perfil antigo com a marca "prefeito"). */
 export const ehTopo = (m: Pick<Membro, 'tipo'> & { prefeito?: boolean }) => ehGabinetePrefeito(m.tipo) || Boolean(m.prefeito)
@@ -104,13 +109,18 @@ export const NIVEIS: { n: Nivel; nome: string }[] = [
 export type Formato = 'simples' | 'monitoramento' | 'obra'
 export type Status = 'aberto' | 'andamento' | 'resolvido' | 'rejeitado' | 'cancelado'
 
-export type Participante = { nome: string; papel: 'destino' | 'apoio'; adicionado_por: string; em: number; via?: 'arroba'; parte_pct?: number; aceito?: boolean; concluiu?: boolean; justificativa?: string }
+export type Participante = { nome: string; papel: 'destino' | 'apoio'; adicionado_por: string; em: number; via?: 'arroba'; parte_pct?: number; aceito?: boolean; concluiu?: boolean; justificativa?: string
+  /** sugestão 7: entrou no lugar de quem estava de férias (o servidor põe sozinho) */
+  substitui?: string; substitui_nome?: string }
 export type Anexo = { url: string; nome: string; tipo: string }
 export type Registro = {
   id?: string; uid: string; nome: string; em: number
   tipo: 'comentario' | 'progresso' | 'validacao' | 'parte' | 'fechamento' | 'rejeicao' | 'cobranca' | 'apoio' | 'reaberto'
-    | 'cancelamento' | 'edicao' | 'repasse' | 'monitorar' | 'inicio' | 'recusa_apoio' | 'entrega' | 'parte_pct'
+    | 'cancelamento' | 'edicao' | 'repasse' | 'monitorar' | 'inicio' | 'recusa_apoio' | 'entrega' | 'parte_pct' | 'etapa' | 'etapa_desfeita'
+    | 'prazo_pedido' | 'prazo_aprovado' | 'prazo_negado' | 'prazo_retirado' | 'substituto'
   texto?: string; pct?: number; /** avanço informado (ex.: +10) */ inc?: number; anexos?: Anexo[]; pendente?: boolean; validado_por?: string
+  /** sugestão 6: pedido de mais prazo (prazo de antes e o pedido) */
+  de?: number; para?: number
 }
 
 export type Cobranca = { uid: string; nome: string; assinatura?: string; texto: string; em: number; n: number; para: Record<string, string>; vistas?: Record<string, { nome: string; em: number; resposta?: string }>; reenviada?: number }
@@ -139,6 +149,18 @@ export type Item = {
   /** B2-27 (dono, 06/12): % por parte. Cada participante informa a parte dele; quem decide o % do projeto é o responsável. */
   pct_parte?: boolean
   local?: string
+  /** Sugestão 3 (14/12): comando/tarefa que se repete. O robô (functions/repeticoes.js) cria o próximo em `proxima` e passa a regra para ele. */
+  repetir?: RepetirItem
+  /** Sugestão 5 (14/12): cartões e etapas do monitoramento, montados pela IA; cada etapa só se conclui com prova (src/lib/etapas.ts). */
+  etapas?: Etapas
+  /** Sugestão 6 (14/12): pedido de mais prazo aguardando quem mandou (src/lib/maisPrazo.ts). Só um por vez. */
+  pedido_prazo?: PedidoPrazo
+  /** Sugestão 9 (14/12): assuntos do cartão (ids da lista da secretaria, no máximo 3; src/lib/assuntos.ts). */
+  assuntos?: Record<string, true>
+  /** Sugestão 10 (14/12): fechado há mais de 90 dias, com o histórico guardado à parte (src/lib/arquivo.ts). Só o robô marca. */
+  arquivado?: { em: number; fechado_em: number; entregas?: number }
+  /** Cartão anterior da repetição (o robô grava). */
+  repeticao_anterior?: string
   registros?: Record<string, Registro>
   fechamento?: { uid: string; nome: string; em: number; texto: string; anexos?: Anexo[] }
   rejeicao?: { uid: string; nome: string; em: number; texto: string }
@@ -188,7 +210,8 @@ export const temResponsavel = (i: Item) => Object.keys(responsaveisDe(i)).length
 export const nomesResponsaveis = (i: Item) => Object.values(responsaveisDe(i)).filter(Boolean).join(', ')
 /** Monitoramento/Obra sem porcentagem: andamento por entregas. */
 export const semPct = (i: Pick<Item, 'formato' | 'medida'>) => i.formato !== 'simples' && i.medida === 'entrega'
-export const entregas = (i: Item) => Object.values(i.registros ?? {}).filter((r) => r.tipo === 'entrega').length
+// sugestão 10: cartão guardado conta as entregas que o robô anotou ao guardar o histórico
+export const entregas = (i: Item) => Math.max(i.arquivado?.entregas ?? 0, Object.values(i.registros ?? {}).filter((r) => r.tipo === 'entrega').length)
 /** Texto curto do andamento: "30%" ou "3 entregas". */
 export const andamento = (i: Item) => (semPct(i) ? (i.status === 'resolvido' ? 'concluído' : `${entregas(i)} ${entregas(i) === 1 ? 'entrega' : 'entregas'}`) : `${percentual(i)}%`)
 
@@ -201,6 +224,8 @@ export const andamento = (i: Item) => (semPct(i) ? (i.status === 'resolvido' ? '
 export function percentual(i: Item): number {
   if (i.status === 'resolvido') return 100
   if (i.formato === 'simples' || semPct(i)) return 0
+  // sugestão 5: monitoramento com etapas: a % é das etapas concluídas com prova (sobe sozinha)
+  if (contaEtapas(i.etapas).total > 0) return contaEtapas(i.etapas).pct
   if (i.medida === 'pct' || i.responsavel) return Math.max(0, Math.min(100, i.progresso ?? 0))
   const ps = Object.values(i.participantes ?? {})
   if (!ps.length) return 0

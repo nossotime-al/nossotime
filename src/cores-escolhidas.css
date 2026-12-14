@@ -1642,3 +1642,41 @@ html[data-tema-banco] .ch-marca .ch-bolha-txt span { color:var(--tb-sobre-acento
 html[data-tema-banco] .ch-marca .ch-bolha-mini { background:color-mix(in srgb, var(--tb-ouro) 20%, transparent) }
 html[data-tema-banco] .ch-marca .ch-bolha-b { background:color-mix(in srgb, var(--tb-sobre-acento) 10%, transparent) }
 @media (min-width: 768px) { html[data-tema-banco] .ch-marca .ch-controles { border:1px solid color-mix(in srgb, var(--tb-ouro) 35%, transparent) } }
+
+/* 14/12 (sugestão 3): folha do "Repetir" no Novo Comando; o véu e a sombra seguem a cor escolhida */
+html[data-tema-banco] .rpa-fundo { background:color-mix(in srgb, var(--tb-texto) 16%, rgba(0,0,0,.42)) }
+html[data-tema-banco] .rpa-folha { box-shadow:0 -12px 40px rgba(0,0,0,.25), 0 0 0 1px color-mix(in srgb, var(--tb-texto) 8%, transparent) }
+/* ---- de telas/atualizar-anim.css (Atualizar por aparência, 14/12): com cor escolhida, a animação usa as cores escolhidas */
+html[data-tema-banco] .aa-au, html[data-tema-banco] .aa-ck, html[data-tema-banco] .aa-mc,
+html[data-tema-banco] .aa-mc .aa-tit { color:var(--tb-texto) }
+html[data-tema-banco] .aa-au .aa-fundo, html[data-tema-banco] .aa-ck .aa-fundo, html[data-tema-banco] .aa-mc .aa-fundo { background:color-mix(in srgb, var(--tb-fundo) 94%, transparent) }
+html[data-tema-banco] .aa-ck .aa-grade { background-image:linear-gradient(color-mix(in srgb, var(--tb-acento) 10%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--tb-acento) 10%, transparent) 1px, transparent 1px) }
+html[data-tema-banco] .aa-ck .aa-scan { background:linear-gradient(180deg, transparent, color-mix(in srgb, var(--tb-acento) 40%, transparent) 97%, var(--tb-acento) 99%, transparent); box-shadow:0 2px 22px 3px color-mix(in srgb, var(--tb-acento) 50%, transparent) }
+html[data-tema-banco] .aa-ck .aa-radar { background:conic-gradient(from 0deg, color-mix(in srgb, var(--tb-acento) 55%, transparent), transparent 70deg, transparent); -webkit-mask:radial-gradient(circle, var(--tb-texto) 64%, transparent 65%); mask:radial-gradient(circle, var(--tb-texto) 64%, transparent 65%) }
+html[data-tema-banco] .aa-mc .aa-brilho { background:linear-gradient(90deg, transparent, color-mix(in srgb, var(--tb-ouro) 22%, transparent) 50%, transparent) }
+html[data-tema-banco] .aa-au .aa-trilho, html[data-tema-banco] .aa-ck .aa-trilho, html[data-tema-banco] .aa-mc .aa-trilho { stroke:color-mix(in srgb, var(--tb-acento) 16%, transparent) }
+html[data-tema-banco] .aa-au .aa-anel, html[data-tema-banco] .aa-ck .aa-anel, html[data-tema-banco] .aa-mc .aa-anel { stroke:var(--tb-acento); filter:drop-shadow(0 0 10px color-mix(in srgb, var(--tb-acento) 60%, transparent)) }
+html[data-tema-banco] .aa-au.aa-feito .aa-anel, html[data-tema-banco] .aa-ck.aa-feito .aa-anel { stroke:var(--tb-ok); filter:drop-shadow(0 0 10px color-mix(in srgb, var(--tb-ok) 60%, transparent)) }
+html[data-tema-banco] .aa-au .aa-onda, html[data-tema-banco] .aa-au.aa-feito .aa-onda { border:2px solid color-mix(in srgb, var(--tb-acento) 45%, transparent); border-color:color-mix(in srgb, var(--tb-acento) 45%, transparent) }
+html[data-tema-banco] .aa-au .aa-pct { background:linear-gradient(135deg, var(--tb-acento-texto), var(--tb-acento-texto)) }
+html[data-tema-banco] .aa-ck .aa-pct, html[data-tema-banco] .aa-ck .aa-tit, html[data-tema-banco] .aa-ck.aa-feito .aa-tit { color:var(--tb-acento-texto); text-shadow:none }
+html[data-tema-banco] .aa-au .aa-hora, html[data-tema-banco] .aa-ck .aa-hora, html[data-tema-banco] .aa-mc .aa-hora,
+html[data-tema-banco] .aa-ck .aa-etapas li em { color:var(--tx-suave, var(--tb-texto)) }
+html[data-tema-banco] .aa-ck .aa-etapas li span { border-bottom:1px dotted color-mix(in srgb, var(--tb-texto) 30%, transparent) }
+html[data-tema-banco] .aa-ck .aa-etapas li.ok em { color:var(--tb-ok); text-shadow:none }
+html[data-tema-banco] .aa-au .aa-etapas li i, html[data-tema-banco] .aa-ck .aa-etapas li i, html[data-tema-banco] .aa-mc .aa-etapas li i { color:var(--tb-acento-texto) }
+html[data-tema-banco] .aa-au .aa-etapas li.ok i, html[data-tema-banco] .aa-ck .aa-etapas li.ok i, html[data-tema-banco] .aa-mc .aa-etapas li.ok i { background:var(--tb-ok); color:var(--tb-cartao) }
+html[data-tema-banco] .aa-au .aa-ok, html[data-tema-banco] .aa-ck .aa-ok { background:var(--tb-ok); color:var(--tb-cartao); border:0; box-shadow:0 20px 50px -18px color-mix(in srgb, var(--tb-ok) 70%, transparent) }
+html[data-tema-banco] .aa-mc .aa-ok { background:var(--tb-ouro); color:var(--tb-sobre-ouro); box-shadow:0 20px 50px -18px color-mix(in srgb, var(--tb-ouro) 70%, transparent) }
+html[data-tema-banco] .aa-mc .aa-nt em { color:var(--tb-ouro-texto) }
+html[data-tema-banco] .aa-au .aa-raios b, html[data-tema-banco] .aa-ck .aa-raios b { background:var(--tb-ok) }
+html[data-tema-banco] .aa-mc .aa-raios b { background:var(--tb-ouro) }
+html[data-tema-banco] .aa-au .aa-s1, html[data-tema-banco] .aa-au .aa-s2, html[data-tema-banco] .aa-au .aa-s3,
+html[data-tema-banco] .aa-ck .aa-s1, html[data-tema-banco] .aa-ck .aa-s2, html[data-tema-banco] .aa-ck .aa-s3 { stop-color:var(--tb-acento) }
+html[data-tema-banco] .aa-mc .aa-s1, html[data-tema-banco] .aa-mc .aa-s2, html[data-tema-banco] .aa-mc .aa-s3 { stop-color:var(--tb-ouro) }
+html[data-tema-banco] .aa-mc .aa-logo .aa-linha, html[data-tema-banco] .aa-au .aa-logo .aa-linha, html[data-tema-banco] .aa-ck .aa-logo .aa-linha { color:var(--tb-acento) }
+/* 14/12: pergunta da IA no Por voz (reunião sem dia ou sem participantes) */
+html[data-tema-banco] .cv-pergunta small { color:var(--tb-ouro-texto); opacity:.85 }
+html[data-tema-banco] .cv-pergunta button { border:1px solid color-mix(in srgb, var(--tb-ouro) 50%, transparent); color:var(--tb-ouro-texto) }
+/* 14/12: foto do perfil (src/fotoPerfil.css) com a cor escolhida */
+html[data-tema-banco] .fp-bloco, html[data-tema-banco] .fp-fundo { --fp-acento:var(--tb-acento); --fp-sobre-acento:var(--tb-sobre-acento); --fp-texto:var(--tb-texto); --fp-erro:var(--tb-perigo) }

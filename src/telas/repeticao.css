@@ -1,0 +1,30 @@
+/* Comando ou Tarefa que se repete (sugestão 3, 14/12; desenho A escolhido pelo dono). Usa só os tokens das aparências (Aurora, Cockpit, Marca). */
+.rpa { margin:12px 0 }
+.rpa button { transition:background .18s, color .18s, border-color .18s, box-shadow .18s, transform .12s }
+.rpa button:active { transform:scale(.98) }
+.rpa :focus-visible { outline:3px solid var(--acento); outline-offset:2px }
+
+/* A · Linha com folha */
+.rpa-linha { width:100%; justify-content:flex-start; gap:12px; padding:12px 14px; border-radius:var(--raio); text-align:left; font-weight:600 }
+.rpa-linha .rpa-txt { flex:1; display:grid; gap:2px } .rpa-linha small { color:var(--suave); font-weight:400; font-size:13px }
+.rpa-linha > svg { color:var(--suave) }
+.rpa-ic { width:36px; height:36px; border-radius:10px; display:grid; place-items:center; background:var(--chip); color:var(--suave); transition:inherit }
+.rpa-linha.ativa { border-color:var(--acento); box-shadow:0 0 0 1px var(--acento) inset }
+.rpa-linha.ativa .rpa-ic { background:var(--acento); color:var(--primario-t) } .rpa-linha.ativa small { color:var(--acento); font-weight:600 }
+.rpa-fundo { position:fixed; inset:0; z-index:80; background:rgba(8,15,28,.45); backdrop-filter:blur(3px); display:flex; align-items:flex-end; justify-content:center; animation:rp-fade .2s ease-out }
+.rpa-folha { width:100%; max-width:520px; background:var(--cartao); color:var(--texto); border-radius:22px 22px 0 0; padding:10px 18px calc(18px + env(safe-area-inset-bottom)); box-shadow:0 -12px 40px rgba(0,0,0,.25); animation:rp-sobe .26s cubic-bezier(.2,.9,.3,1.1) }
+.rpa-pega { display:block; width:40px; height:5px; border-radius:3px; background:var(--linha); margin:0 auto 10px }
+.rpa-folha h3 { margin:4px 0 12px; font-size:18px }
+.rpa-ops { display:grid; gap:8px }
+.rpa-op { justify-content:flex-start; gap:12px; padding:14px; border-radius:14px; text-align:left }
+.rpa-op i { width:20px; height:20px; border-radius:50%; border:2px solid var(--linha); flex:none; transition:border .18s, box-shadow .18s }
+.rpa-op span { display:grid; gap:2px } .rpa-op small { color:var(--suave); font-weight:400 }
+.rpa-op.on { border-color:var(--acento); background:var(--chip) } .rpa-op.on i { border:6px solid var(--acento) }
+.rpa-ate { display:grid; gap:6px; font-weight:600; font-size:14px; margin:14px 0 4px } .rpa-ate small { color:var(--suave); font-weight:400 }
+.rpa-prox { margin:12px 0 14px; color:var(--suave); font-size:13px; display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap } .rpa-prox b { color:var(--texto) }
+@media (min-width:700px) { .rpa-fundo { align-items:center } .rpa-folha { border-radius:22px; animation:rp-zoom .22s ease-out } .rpa-pega { display:none } }
+
+@keyframes rp-fade { from { opacity:0; transform:translateY(4px) } }
+@keyframes rp-sobe { from { transform:translateY(100%) } }
+@keyframes rp-zoom { from { opacity:0; transform:scale(.96) } }
+@media (prefers-reduced-motion:reduce) { .rpa *, .rpa-fundo, .rpa-folha { animation:none !important; transition:none !important } }

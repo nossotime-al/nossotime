@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { SeloA } from './telas/Assuntos'
+import { assuntosDoItem } from './lib/assuntos'
+import { useAssuntos } from './lib/usarAssuntos'
 import { Ajuda } from './telas/Ajuda'
 import { quemTemEmail } from './lib/perfil'
 import { Icone } from './icones'
+import { FotoOu } from './lib/fotoPerfil'
+import { seloFerias, type Ferias } from './lib/ferias'
 import { traduzirErro } from './lib/firebase'
 import { semPct, andamento, atrasado, nomeTipo, falta, noRadar, nomesResponsaveis, rotuloItem, percentual, type Anexo, type Item, type Membro } from './lib/modelo'
 
@@ -18,7 +23,8 @@ export function useAcao() {
 }
 
 export const iniciais = (n?: string) => (n ?? '').trim().split(/\s+/).filter(Boolean).map((x) => x[0]).slice(0, 2).join('').toUpperCase()
-export const Avatar = ({ nome, on }: { nome: string; on?: boolean }) => <span className={'avatar' + (on ? ' on' : '')} title={nome}>{iniciais(nome)}</span>
+/** Foto do perfil (14/12): com uid, mostra a foto da pessoa; sem foto, as iniciais. */
+export const Avatar = ({ nome, on, uid }: { nome: string; on?: boolean; uid?: string }) => <span className={'avatar' + (on ? ' on' : '')} title={nome}><FotoOu uid={uid}>{iniciais(nome)}</FotoOu></span>
 
 export function Barra({ pct }: { pct: number }) {
   return <div className="barra" aria-label={`${pct}%`}><i style={{ width: `${pct}%` }} /></div>
@@ -30,6 +36,8 @@ export function CartaoItem({ i, abrir, novidade, tags }: { i: Item; abrir: () =>
   const atr = atrasado(i)
   const pct = percentual(i)
   const urg = i.nivel === 'urgente' && i.status !== 'resolvido' && i.status !== 'rejeitado' && i.status !== 'cancelado'
+  // sugestão 9 (14/12, desenho A): etiquetas coloridas dos assuntos na linha das marcas
+  const assuntos = assuntosDoItem(i, useAssuntos())
   return (
     <button className={'item' + (urg ? ' urg' : '') + (atr ? ' atr' : '') + (i.formato === 'obra' ? ' obra' : '') + (novidade ? ' com-novidade' : '')} onClick={abrir}>
       <span className="l1">
@@ -38,6 +46,7 @@ export function CartaoItem({ i, abrir, novidade, tags }: { i: Item; abrir: () =>
         {i.nivel === 'media' && <span className="tag">Média</span>}
         <span className="tag">{rotuloItem(i)}</span>
         {tags}
+        <SeloA lista={assuntos} />
         {i.status === 'resolvido' && <span className="tag v">Resolvido</span>}
         {i.status === 'rejeitado' && <span className="tag">Rejeitado</span>}
         {i.status === 'cancelado' && <span className="tag">Cancelado</span>}
@@ -93,7 +102,7 @@ export function FileiraSecretarios({ pessoas, escolhidos = [], tocar, online }: 
     <div className="fileira-sec" role="list" aria-label="Secretários">
       {pessoas.map((m) => (
         <button type="button" role="listitem" key={m.id} className={'fs-it' + (escolhidos.includes(m.id) ? ' on' : '')} title={`${m.nome} · ${m.org_nome ?? m.setor_nome ?? ''}`} onClick={() => tocar(m)}>
-          <Avatar nome={m.nome} on={online?.has(m.id)} />
+          <Avatar nome={m.nome} uid={m.id} on={online?.has(m.id)} />
           <small>{secCurta(m.org_nome ?? m.setor_nome ?? m.nome)}</small>
         </button>))}
     </div>
@@ -130,7 +139,7 @@ export function TextoComArroba({ valor, mudar, pessoas, placeholder, rows = 3, o
         onSelect={(e) => setCursor(e.currentTarget.selectionStart ?? 0)} />
       {lista.length > 0 && <div className="ta-lista" role="listbox">{lista.map((m) => (
         <button type="button" key={m.id} className="pb-li" onMouseDown={(e) => e.preventDefault()} onClick={() => escolher(m)}>
-          <Avatar nome={m.nome} on={online?.has(m.id)} /><span className="pessoa-nome"><b>{m.nome}</b><small>@{m.usuario} · {cargo(m)}</small></span>
+          <Avatar nome={m.nome} uid={m.id} on={online?.has(m.id)} /><span className="pessoa-nome"><b>{m.nome}</b><small>@{m.usuario} · {cargo(m)}</small></span>
         </button>))}</div>}
       {tk && !lista.length && <small className="dica">Ninguém com esse @ entre quem você pode marcar.</small>}
       {!tk && marc.length > 0 && <small className="dica">Vai marcar: {marc.map((m) => m.nome).join(', ')}. Recebem o alerta e o comando fica no painel até ser resolvido.</small>}
@@ -138,9 +147,11 @@ export function TextoComArroba({ valor, mudar, pessoas, placeholder, rows = 3, o
   )
 }
 
-export function EscolherPessoas({ membros, escolhidos, mudar, online, fixos }: { membros: Membro[]; escolhidos: string[]; mudar: (ids: string[]) => void; online?: Set<string>
+export function EscolherPessoas({ membros, escolhidos, mudar, online, fixos, ferias }: { membros: Membro[]; escolhidos: string[]; mudar: (ids: string[]) => void; online?: Set<string>
   /** secretários fixos numa fileira curta, para o chefe do topo achar rápido */
-  fixos?: Membro[] }) {
+  fixos?: Membro[]
+  /** sugestão 7: férias do órgão; quem está de férias mostra quem recebe junto */
+  ferias?: Record<string, Ferias> }) {
   const [busca, setBusca] = useState('')
   const b = semAcento(busca.trim().replace(/^@/, ''))
   // dono 07/12: sempre com a busca (nome, sobrenome, @usuário ou e-mail); com poucas pessoas, elas também aparecem embaixo
@@ -163,14 +174,14 @@ export function EscolherPessoas({ membros, escolhidos, mudar, online, fixos }: {
     <div className="pessoas pessoas-busca">
       {fixos && <FileiraSecretarios pessoas={fixos} escolhidos={escolhidos} tocar={(m) => alterna(m.id)} online={online} />}
       {sel.length > 0 && <div className="pb-sel">{sel.map((m) => (
-        <span key={m.id} className="pb-chip"><Avatar nome={m.nome} on={online?.has(m.id)} /><span><b>{m.nome}</b><small>{cargo(m)}</small></span>
+        <span key={m.id} className="pb-chip"><Avatar nome={m.nome} uid={m.id} on={online?.has(m.id)} /><span><b>{m.nome}</b><small>{cargo(m)}</small>{seloFerias(ferias?.[m.id]) && <small className="fe-selo">{seloFerias(ferias?.[m.id])}</small>}</span>
           <button type="button" aria-label={'Tirar ' + m.nome} onClick={() => alterna(m.id)}>×</button></span>))}</div>}
       <>
         <input className="busca" placeholder="Nome, sobrenome, @usuário ou e-mail" value={busca} onChange={(e) => setBusca(e.target.value)} autoCapitalize="none" />
         {(achados.length > 0 || setores.length > 0) && <div className="pb-res">
           {achados.map((m) => (
             <button type="button" key={m.id} className="pb-li" onClick={() => escolher([m.id])}>
-              <Avatar nome={m.nome} on={online?.has(m.id)} /><span className="pessoa-nome"><b>{m.nome}</b><small>{cargo(m)}{m.usuario ? ` · @${m.usuario}` : ''}</small></span>
+              <Avatar nome={m.nome} uid={m.id} on={online?.has(m.id)} /><span className="pessoa-nome"><b>{m.nome}</b><small>{cargo(m)}{m.usuario ? ` · @${m.usuario}` : ''}</small>{seloFerias(ferias?.[m.id]) && <small className="fe-selo">{seloFerias(ferias?.[m.id])}</small>}</span>
             </button>))}
           {setores.map((st) => { const ids = membros.filter((m) => m.tipo === 'setor' && m.setor_nome === st).map((m) => m.id); return (
             <button type="button" key={st} className="pb-li pb-setor" onClick={() => escolher(ids)}><span className="pessoa-nome"><b>Todo o setor {st}</b><small>{ids.length} {ids.length === 1 ? 'pessoa' : 'pessoas'}</small></span></button>) })}

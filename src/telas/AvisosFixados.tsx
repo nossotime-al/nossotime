@@ -143,6 +143,7 @@ function NovoAviso({ eu, cargo, destinos, voltar }: { eu: Membro; cargo: string;
   const paraNome = !temSecretarias ? 'Toda a equipe' : todas ? 'Todas as secretarias' : orgs.length ? destinos.filter((d) => escolha.has(d.org)).map((d) => d.nome).join(', ') : 'Só o Gabinete'
   const enviar = () => executar(async () => {
     if (!titulo.trim()) throw new Error('Escreva o título do aviso.')
+    if (!(await pedirSenha(`Mandar o aviso "${titulo.trim()}" para ${paraNome}. Ele fica na tela de cada pessoa.`))) return
     await enviarFixado(eu, cargo, { titulo, texto, urgente, orgs, para_nome: paraNome }, arquivo)
     voltar(true)
   })

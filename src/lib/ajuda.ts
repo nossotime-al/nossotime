@@ -26,7 +26,7 @@ export const AJUDA: Record<string, string> = {
   'ranking-dir': 'As diretorias e setores da secretaria em ordem de entrega: quem resolve mais no prazo fica em cima.',
   obras: 'As obras abertas, com o responsável e a porcentagem feita.',
   'time-em-campo': 'O que as equipes de campo registraram nos formulários (dengue, obras, visitas). Mostra quantas visitas, quantas com problema e abre o mapa.',
-  operacao: 'Os chamados das escolas e unidades: abertos, urgentes e resolvidos, vindos do Time em Campo.',
+  operacao: 'Os chamados das escolas e unidades: abertos, urgentes e resolvidos, vindos do Time Resolve.',
   inspecao: 'As vistorias das escolas e unidades: as melhores, as piores e o que é péssimo para resolver primeiro.',
   recursos: 'Aviso quando entra dinheiro: emendas, repasses do Estado e convênios. Toque no X quando já souber, ou mande pelo WhatsApp.',
   'alertas-saude': 'Aviso quando uma doença (dengue, chikungunya, zika) ou um dado da saúde foge da média.',
@@ -34,7 +34,7 @@ export const AJUDA: Record<string, string> = {
   complementos: 'Coloque blocos extras no painel do órgão (avisos, links, números).',
   // comando, tarefa e monitoramento
   novo: 'Crie um pedido para alguém. Comando é ordem de chefe, com prazo e responsável. Tarefa é o trabalho do dia a dia.',
-  formato: 'Comando: uma entrega com prazo. Monitoramento: algo que anda por porcentagem até 100%. Obra: um monitoramento com local e fotos.',
+  formato: 'Comando: uma entrega com prazo. Monitoramento: algo que anda por porcentagem até 100%. Obra: um monitoramento com local e fotos. Lembrete: uma anotação de trabalho só sua, sem ninguém marcado.',
   responsavel: 'O responsável é quem responde pela entrega e quem pode concluir. Os outros marcados ajudam e informam a parte deles.',
   urgencia: 'Diz a pressa. Urgente fica em vermelho no topo da lista de quem recebe.',
   arroba: 'Escreva @ e o nome para chamar alguém no texto. A pessoa recebe um aviso e passa a fazer parte.',
@@ -73,7 +73,7 @@ export const AJUDA: Record<string, string> = {
   bloqueio: 'Trava a tela do computador com a sua senha de 6 dígitos quando você se afastar.',
   ajustes: 'Seu perfil, @usuário, WhatsApp, código de entrada (WhatsApp ou app autenticador), cores do app e a tela do celular.',
   adm: 'Para o administrador do órgão: convidar pessoas, setores e lixeira.',
-  'ir-campo': 'Abre o app das equipes de campo (vistorias e chamados) sem precisar entrar de novo.',
+  'ir-campo': 'Abre o app das equipes de campo (vistorias) sem precisar entrar de novo.',
   // celular
   'cel-anel': 'Quantas coisas esperam uma ação sua hoje. Quando o anel fecha, você está em dia.',
   'cel-acoes': 'Cada cartão é uma coisa para resolver, com o botão direto (Ver, Dar ciência, Responder, Aceitar). Vermelho é cobrança, amarelo é prazo ou ciência, azul é reunião.',

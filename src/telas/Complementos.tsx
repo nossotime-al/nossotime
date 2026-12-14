@@ -43,6 +43,7 @@ function Formulario({ tipo, fechar }: { tipo: Bloco['tipo']; fechar: () => void 
         <button type="button" className="cp-sec" onClick={fechar}>Cancelar</button>
         <button type="button" className="cp-ouro" disabled={ocupado || !titulo.trim() || !url.trim()} onClick={() => void executar(async () => {
           if (!urlSegura(url)) throw new Error('Use um link que comece com https:// e sem usuário ou senha dentro dele.')
+          if (!(await pedirSenha(`Pôr "${titulo.trim()}" no painel de ${quem === 'nucleo' ? 'todo o Núcleo' : 'todos'}.`))) return
           await push(no('config', 'blocos'), { titulo: titulo.trim().slice(0, 80), url: url.trim().slice(0, 500), tipo, quem, criado_em: Date.now() })
           fechar()
         })}>Colocar no painel</button>

@@ -6,14 +6,15 @@ import { atrasado, fechado, nomeFormato, numeros, quando, type Item } from '../l
 import { chaveFixado, desafixar, fixar, useMeuPainel, type Fixado, type TipoFixado } from '../lib/meuPainel'
 import { abrirFolha, linhaDoItem, type LinhaF } from './Folha'
 import { pedirSenha } from './PedirSenha'
+import { LINK_CHAMADOS, SITE_CAMPO } from '../lib/sites'
 
 /*
  * "Adicionar ao painel" (pedido do dono, 30/11): o Prefeito, o Governador e o Secretário colocam no painel
  * principal e na Sala de Comando qualquer dado de qualquer secretaria que podem ver: o resumo da secretaria,
- * os chamados e as inspeções do Time em Campo, uma unidade (escola, UBS…) ou um comando específico.
+ * os chamados (Time Resolve) e as inspeções do Time em Campo, uma unidade (escola, UBS…) ou um comando específico.
  * Tudo é ao vivo e tocável. Tirar pede a senha de 6 dígitos.
  */
-const OP = 'https://timeemcampo.site/'
+const OP = SITE_CAMPO
 type Ch = { id: string; unidade_id?: number | string; unidade_nome?: string; ambiente?: string; categoria_problema?: string; prioridade?: string; status?: string; prazo?: number; aberto_em?: number; resolvido_em?: number; responsavel_nome?: string }
 type Vis = { id: string; unit_id: number | string; status: string; inspected_on: string; inspector?: string; rooms?: { name?: string; situacao?: string; categoria_problema?: string }[] }
 export type DadosOrg = { itens: Item[] | null; chs: Ch[] | null; vis: Vis[] | null; unid: Record<string, string> }
@@ -48,7 +49,7 @@ const linCh = (c: Ch, agora: number): LinhaF => ({
   t: [c.unidade_nome, c.ambiente].filter(Boolean).join(' · ') || 'Chamado',
   s: [c.categoria_problema, c.prioridade, c.status === 'resolvido' ? 'resolvido' : c.prazo && c.prazo < agora ? 'atrasado' : 'prazo ' + (c.prazo ? quando(c.prazo) : '—'), c.responsavel_nome].filter(Boolean).join(' · '),
   cor: c.status === 'resolvido' ? 'var(--ok)' : c.prazo && c.prazo < agora ? 'var(--alerta)' : c.prioridade === 'Urgente' ? 'var(--ouro)' : 'var(--acento)',
-  fora: OP + '#chamados',
+  fora: LINK_CHAMADOS,
 })
 const dataBR = (d: string) => (d || '').split('-').reverse().join('/')
 const linVis = (v: Vis, nome: string): LinhaF => {
@@ -89,7 +90,7 @@ export function vistaDe(f: Fixado, d: DadosOrg, agora = Date.now()): Vista {
   const vis = doU(d.vis).sort((a, b) => (b.inspected_on || '').localeCompare(a.inspected_on || ''))
   const ab = chs.filter(chAberto), atr = ab.filter((c) => (c.prazo ?? Infinity) < agora), res = chs.filter((c) => c.status === 'resolvido')
   const lc = (l: Ch[]) => l.map((c) => linCh(c, agora)), lv = (l: Vis[]) => l.map((v) => linVis(v, nomeU(v.unit_id)))
-  if (f.tipo === 'chamados') return { ...base, vazio: 'Nenhum chamado em aberto.', linhas: lc(ab), atalho: { t: 'Abrir Chamados no Time em Campo', ir: OP + '#chamados' },
+  if (f.tipo === 'chamados') return { ...base, vazio: 'Nenhum chamado em aberto.', linhas: lc(ab), atalho: { t: 'Abrir Chamados no Time Resolve', ir: LINK_CHAMADOS },
     numeros: [
       { rotulo: 'Abertos', valor: ab.length, cor: 'azul', linhas: lc(ab), vazio: 'Nenhum chamado aberto.' },
       { rotulo: 'Atrasados', valor: atr.length, cor: 'verm', linhas: lc(atr), vazio: 'Nenhum chamado atrasado.' },
@@ -172,7 +173,7 @@ export function AdicionarAoPainel({ fechar, coluna, todas, nomeOrg, aoEscolher }
     return [
       { grupo: 'A secretaria inteira', ops: [
         { tipo: 'secretaria', titulo: `Resumo · ${s}`, sub: 'comandos e tarefas em aberto, atrasados e % no prazo', busca: s },
-        { tipo: 'chamados', titulo: `Chamados · ${s}`, sub: 'Time em Campo: abertos, atrasados e resolvidos', busca: s + ' chamados' },
+        { tipo: 'chamados', titulo: `Chamados · ${s}`, sub: 'Time Resolve: abertos, atrasados e resolvidos', busca: s + ' chamados' },
         { tipo: 'inspecoes', titulo: `Inspeções · ${s}`, sub: 'Time em Campo: visitas, ambientes péssimos', busca: s + ' inspeções inspecao' },
       ] },
       { grupo: `Unidades (${unidades.length})`, ops: unidades.map(([id, n]) => ({ tipo: 'unidade' as const, ref: id, titulo: n, sub: 'chamados e inspeções desta unidade', busca: n })) },

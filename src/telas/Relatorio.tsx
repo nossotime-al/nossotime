@@ -1,11 +1,15 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { get } from 'firebase/database'
+import { buscandoGuardado, pedirGuardado } from '../lib/usarArquivo'
 import logoNT from '../assets/nosso-time.svg'
 import { auth, no, noInst } from '../lib/firebase'
 import { marcaGuardada } from '../lib/marcaApp'
 import { atrasado, fechado, quando, type Diligencia, type Item, type Reuniao } from '../lib/modelo'
 import { Icone } from '../icones'
+import { contarPorAssunto, type Assunto } from '../lib/assuntos'
+import { BotaoPlanilha, paraPlanilha } from './Planilha'
+import { assuntosAgora } from '../lib/usarAssuntos'
 
 /*
  * Relatório em qualquer tela, para todos os perfis: o botão "📄 Relatório" abre uma folha pronta para
@@ -106,6 +110,9 @@ function FolhaRelatorio({ gerar, fechar, semPeriodo, inicial }: { gerar: (desde:
   }, [])
   const d = gerar(desdeDe(p))
   const quemGerou = auth.currentUser?.displayName || auth.currentUser?.email || ''
+  // hora fixa da abertura: assim a planilha só é montada de novo quando os dados ou o período mudam
+  const [geradoEm] = useState(Date.now)
+  const planilha = paraPlanilha(d, semPeriodo ? 'Como está na tela agora' : nomePeriodo(p), quemGerou, geradoEm)
   const totalG = d.grafico ? d.grafico.fatias.reduce((n, f) => n + f.valor, 0) : 0
   useEffect(() => {
     document.body.classList.add('com-relatorio')
@@ -119,6 +126,7 @@ function FolhaRelatorio({ gerar, fechar, semPeriodo, inicial }: { gerar: (desde:
     <div className="rel-overlay" role="dialog" aria-modal="true" aria-label={d.titulo}>
       <div className="rel-acoes">
         <button className="primario" onClick={pdf}>📄 Salvar PDF</button>
+        <BotaoPlanilha dados={planilha} />
         <button onClick={zap}>💬 WhatsApp</button>
         <button className="quieto" onClick={fechar} aria-label="Fechar">✕</button>
       </div>
@@ -205,8 +213,12 @@ const quem = (i: Item) => Object.values(i.participantes ?? {}).filter((p) => p.p
 const dia = (n?: number) => (n ? new Date(n).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' }) : '-')
 
 /** Comandos e chamados: números, atrasados, por pessoa e a lista. */
-export function relatorioItens(itens: Item[], desde: number, titulo = 'Comandos e Tarefas', sub?: string): DadosRelatorio {
+export function relatorioItens(itens: Item[], desde: number, titulo = 'Comandos e Tarefas', sub?: string, assuntos: Assunto[] = assuntosAgora()): DadosRelatorio {
   const doPeriodo = itens.filter((i) => !desde || i.criado_em >= desde || (!fechado(i)) || (i.atualizado_em ?? 0) >= desde)
+  // sugestão 10: cartão fechado há mais de 90 dias traz o histórico guardado (cobranças e fotos) antes de entrar no relatório
+  pedirGuardado(doPeriodo)
+  const buscando = buscandoGuardado(doPeriodo)
+  if (buscando) sub = `${sub ? sub + ' · ' : ''}buscando o histórico guardado de ${buscando} cartão(ões)`
   const abertos = doPeriodo.filter((i) => !fechado(i))
   const atras = doPeriodo.filter((i) => atrasado(i))
   const resolvidos = doPeriodo.filter((i) => i.status === 'resolvido')
@@ -229,7 +241,12 @@ export function relatorioItens(itens: Item[], desde: number, titulo = 'Comandos 
   const totalCob = [...cob.values()].reduce((a, x) => a + x.n, 0)
   const pessoas = [...porPessoa.entries()].sort((a, b) => b[1].t - a[1].t || b[1].a - a[1].a)
   const linha = (i: Item) => [i.titulo, i.tipo === 'comando' ? 'Comando' : 'Tarefa', situacaoItem(i), dia(i.prazo), quem(i), dia(i.criado_em)]
-  const col = ['Assunto', 'Tipo', 'Situação', 'Prazo', 'Com quem', 'Criado em']
+  const col = ['Título', 'Tipo', 'Situação', 'Prazo', 'Com quem', 'Criado em']
+  // sugestão 9 (14/12): quadro por assunto (só aparece quando algum cartão do período tem assunto)
+  const porAssunto = contarPorAssunto(doPeriodo)
+  const linhasAssunto = [...assuntos.filter((a) => porAssunto.has(a.id)).map((a) => [a.nome, porAssunto.get(a.id)!] as const),
+    ...(porAssunto.has('') ? [['Sem assunto', porAssunto.get('')!] as const] : [])].sort((a, b) => b[1].total - a[1].total)
+    .map(([n, x]) => [n, x.total, x.abertos, x.atrasados, x.resolvidos])
   return {
     titulo, sub,
     fotos: doPeriodo.flatMap((i) => fotosDoItem(i, i.titulo)),
@@ -251,9 +268,10 @@ export function relatorioItens(itens: Item[], desde: number, titulo = 'Comandos 
     secoes: [
       { titulo: '⏰ Atrasados', colunas: col, linhas: atras.sort((a, b) => a.prazo - b.prazo).map(linha), vazio: 'Nenhum atrasado. 👏' },
       ...(cob.size ? [{ titulo: 'Cobranças por pessoa', colunas: ['Pessoa', 'Cobranças', 'Vistas', 'Sem ver', 'Tempo até ver'], linhas: [...cob.entries()].sort((a, b) => b[1].n - a[1].n).map(([n, x]) => [n, x.n, x.v, x.n - x.v, tempo(x)]) }] : []),
+      ...(linhasAssunto.length > 1 || (linhasAssunto.length === 1 && linhasAssunto[0][0] !== 'Sem assunto') ? [{ titulo: '🏷️ Por assunto', colunas: ['Assunto', 'Total', 'Em aberto', 'Atrasados', 'Resolvidos'], linhas: linhasAssunto, barra: 1 }] : []),
       { titulo: '👥 Por pessoa', colunas: ['Pessoa', 'Abertos', 'Atrasados', 'Resolvidos'], linhas: pessoas.map(([n, x]) => [n, x.a, x.t, x.r]), barra: 1 },
       { titulo: '📋 Em aberto', colunas: col, linhas: abertos.filter((i) => !atrasado(i)).sort((a, b) => a.prazo - b.prazo).map(linha) },
-      { titulo: '✅ Resolvidos', colunas: ['Assunto', 'Resolvido por', 'Em', 'Como'], linhas: resolvidos.map((i) => [i.titulo, i.fechamento?.nome ?? '-', dia(i.fechamento?.em), (i.fechamento?.texto ?? '').slice(0, 120)]) },
+      { titulo: '✅ Resolvidos', colunas: ['Título', 'Resolvido por', 'Em', 'Como'], linhas: resolvidos.map((i) => [i.titulo, i.fechamento?.nome ?? '-', dia(i.fechamento?.em), (i.fechamento?.texto ?? '').slice(0, 120)]) },
     ],
   }
 }

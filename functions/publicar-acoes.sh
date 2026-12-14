@@ -35,6 +35,18 @@ if [ "$1" = apagar ]; then
   echo PUBLICADO_OK
   exit 0
 fi
+# Opção "senha" (14/12, dono): senha de 6 dígitos só pelo servidor (criar, trocar, conferir, ação padrão do painel).
+# Publicar ANTES das regras que fecham pins/{uid} e antes dos 3 sites novos.
+senha_seis() {
+  gcloud functions deploy senhaSeis $base --entry-point=senhaSeis --memory=256Mi --max-instances=5 --timeout=30s \
+    --trigger-http --allow-unauthenticated >/dev/null
+  echo "OK senhaSeis"
+}
+if [ "$1" = senha ]; then
+  senha_seis
+  echo PUBLICADO_OK
+  exit 0
+fi
 # Opção "espelho" (13/12, dono): entrar como qualquer cliente ou usuário pelo Time ADM.
 # Publica a função entrarComo, o login único que carrega a marca, o apagar com a senha do dono e os vigias que anotam a entrada.
 entrar_como() {
@@ -79,6 +91,7 @@ evento vigiaApagadoItem vigiaApagado deleted '/instituicoes/{inst}/orgaos/{org}/
 evento vigiaErros vigiaErros created '/erros_apps/{dia}/{id}' 5
 evento chamadaPush chamadaPush created '/chamadas_para/{uid}/{id}'
 evento chamadaUso chamadaUso created '/chamadas_uso/{mes}/{k}' 3
+evento feriasCaixa feriasCaixa created '/instituicoes/{inst}/orgaos/{org}/caixa/{uid}/{id}'
 
 # botão "Atualizar agora" da tela Dados públicos
 gcloud functions deploy atualizarDados $base --entry-point=atualizarDados --memory=1Gi --max-instances=2 --timeout=1800s \
@@ -97,6 +110,7 @@ gcloud scheduler jobs create http relatorio-semanal --location=us-central1 \
   --oidc-service-account-email="$SA" --oidc-token-audience="$URL" >/dev/null
 echo "OK relatorioSemanal (segunda 8h)"
 apagar_vistoria
+senha_seis
 entrar_como
 fi
 # IA do app (Gemini) com limite de gasto por cliente (functions/ia.js). Sem GEMINI_CHAVE, responde "IA ainda não ligada".

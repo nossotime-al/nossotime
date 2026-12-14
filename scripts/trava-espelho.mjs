@@ -48,6 +48,7 @@ trava('Faixa da entrada sempre visível, com Sair e prazo', tem('src/telas/Faixa
   const r = spawnSync(process.execPath, [fileURLToPath(new URL('../functions/testar-espelho.mjs', import.meta.url))], { encoding: 'utf8' })
   const ultimas = (r.stdout || '').trim().split('\n').slice(-1)[0] || ''
   trava(`Robô do servidor da "Entrar como" (${ultimas})`, r.status === 0)
+  trava('Robô da "Entrar como" não falha por sorteio (limpeza de meses velhos fica fora do teste)', /Math\.random = \(\) => 0\.5/.test(readFileSync(fileURLToPath(new URL('../functions/testar-espelho.mjs', import.meta.url)), 'utf8')))
   if (r.status !== 0) console.error((r.stdout || '') + (r.stderr || ''))
 }
 

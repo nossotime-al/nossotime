@@ -3,6 +3,8 @@ import { JanelaSenha } from './telas/PedirSenha'
 import { AvisoVisualizei } from './AvisoVisualizei'
 import { useLigarMeuPainel } from './lib/meuPainel'
 import { useEffect, useMemo, useState } from 'react'
+import { comGuardado } from './lib/arquivo'
+import { pedirGuardado, useGuardado } from './lib/usarArquivo'
 import { onAuthStateChanged, type User } from 'firebase/auth'
 import { get, onValue, ref } from 'firebase/database'
 import { auth, db, INST, lerVisita, no, noInst, ORG, sairDaVisita, usarOrgao } from './lib/firebase'
@@ -10,7 +12,7 @@ import { FaixaVisita } from './telas/Visita'
 import { ehDono, escolherOrgao, linkTimeOperacao, meusOrgaos, type OrgaoNT } from './lib/acesso'
 import { escutarAvisos, escutarConversas, escutarSecretarias, garantirGabinete, escutarSouGabinete, escutarItens, escutarMembros, escutarOnline, escutarReunioes, limparAvisosAntigos, marcarPresenca, type Aviso } from './lib/dados'
 import { alertar, ativos, suportado, ativarAlertas, vibrar } from './lib/alertas'
-import { assinatura, cartao, cargoChefe, definirEsfera, nomeGoverno, nomeTipo, ehChefe, ehGabinetePrefeito, ehNucleo, definirGovernanca, perfilGovernanca, tituloChefe, type Item, type Membro, type Reuniao } from './lib/modelo'
+import { assinatura, cartao, cargoChefe, definirEsfera, nomeGoverno, nomeTipo, ehChefe, ehGabinetePrefeito, definirGovernanca, perfilGovernanca, tituloChefe, type Item, type Membro, type Reuniao } from './lib/modelo'
 import { RelatorioSemanal, relatorioItens } from './telas/Relatorio'
 import { RankingMes } from './telas/RankingMes'
 import { LoginTV } from './telas/LoginTV'
@@ -70,20 +72,35 @@ const useHash = () => {
 }
 const ir = (h: string) => { location.hash = h }
 
+/* Perfil guardado no aparelho para abrir sem a espera do logo (só nome/cargo; os dados seguem protegidos pelas regras). */
+const chavePerfil = (uid: string) => `nt_eu:${uid}:${INST}:${ORG}`
+function perfilGuardado(uid: string): Membro | undefined {
+  try { const m = JSON.parse(localStorage.getItem(chavePerfil(uid)) || 'null') as Membro | null; return m && m.ativo && m.id === uid ? m : undefined } catch { return undefined }
+}
+function guardarPerfil(uid: string, m: Membro | null) {
+  try { if (m) localStorage.setItem(chavePerfil(uid), JSON.stringify(m)); else localStorage.removeItem(chavePerfil(uid)) } catch { /* sem armazenamento */ }
+}
+function esquecerPerfis() {
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith('nt_eu:')) localStorage.removeItem(k) } catch { /* */ }
+}
+
 import { useTemaBanco } from './telas/banco/Banco'
+import { FotoOu } from './lib/fotoPerfil'
 export default function App() {
   useTemaBanco()
   const [user, setUser] = useState<User | null | undefined>(undefined)
   const [eu, setEu] = useState<Membro | null | undefined>(undefined)
   const [versao, setVersao] = useState(0)
-  useEffect(() => onAuthStateChanged(auth, (u) => { setUser(u); if (!u) setEu(null) }), [])
+  useEffect(() => onAuthStateChanged(auth, (u) => { setUser(u); if (!u) { setEu(null); esquecerPerfis() } }), [])
   // Governo do Estado (modelo 2 no Time ADM): igual ao Modo Prefeitura, mas com "Governador"
   const [, setEsfera] = useState(0)
   useEffect(() => (user ? onValue(ref(db, `orgaos/${ORG}/config/modelo`), (s) => { definirEsfera(s.val() === 2); setEsfera((n) => n + 1) }, () => undefined) : undefined), [user])
   const [orgaos, setOrgaos] = useState<OrgaoNT[]>([])
   useEffect(() => {
     if (!user) return
-    setEu(undefined)
+    // dono 14/12 ("delay na entrada"): abre direto com o perfil guardado neste aparelho (mesmo cliente e órgão)
+    // enquanto confere no banco; o banco continua mandando (perfil novo, desativado ou trocado de órgão)
+    setEu(lerVisita() ? undefined : perfilGuardado(user.uid))
     let fim = () => {}
     let vivo = true
     void meusOrgaos(user.uid).then((l) => {
@@ -109,7 +126,11 @@ export default function App() {
         if (emVisita) { sairDaVisita(); setVersao((v) => v + 1); return }
         setEu(comoDono())
       })
-      fim = onValue(no('membros', user.uid), (s) => (s.exists() ? setEu({ ...(s.val() as Membro), id: user.uid }) : semPerfil()), semPerfil)
+      fim = onValue(no('membros', user.uid), (s) => {
+        if (!s.exists()) { guardarPerfil(user.uid, null); return semPerfil() }
+        const m = { ...(s.val() as Membro), id: user.uid }
+        guardarPerfil(user.uid, m); setEu(m)
+      }, semPerfil)
     })
     return () => { vivo = false; fim() }
   }, [user, versao])
@@ -122,12 +143,15 @@ export default function App() {
 
 function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar: (o: OrgaoNT) => void }) {
   const hash = useHash()
-  const [itens, setItens] = useState<Item[]>([])
+  const [itensCru, setItens] = useState<Item[]>([])
+  // sugestão 10 (14/12): cartão fechado há mais de 90 dias vem leve; o histórico guardado entra quando foi buscado
+  const guardado = useGuardado()
+  const itens = useMemo(() => comGuardado(itensCru, guardado), [itensCru, guardado])
   const [membros, setMembros] = useState<Membro[]>([])
   const [reunioes, setReunioes] = useState<Reuniao[]>([])
   const [online, setOnline] = useState<Set<string>>(new Set())
   const [logo, setLogo] = useState('')
-  const [nomeOrg, setNomeOrg] = useState('SEMED Maceió')
+  const [nomeOrg, setNomeOrg] = useState('') // vem do cliente (config/nome); nada fixo
   const [toast, setToast] = useState<Aviso | null>(null)
   const [alertasOk, setAlertasOk] = useState(ativos())
   const [guiaIos, setGuiaIos] = useState(false)
@@ -236,6 +260,8 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   const membrosAtivos = useMemo(() => membros.filter((m) => m.ativo), [membros])
   // botão do meio pisca com o número de itens novos para mim (ainda não iniciados)
   const [rota, arg] = hash.slice(1).split('/')
+  const abertoAgora = rota === 'item' ? itensCru.find((i) => i.id === arg) : undefined
+  useEffect(() => { if (abertoAgora?.arquivado) pedirGuardado([abertoAgora]) }, [abertoAgora])
   // B2-03: notificações (sino) e cartões com novidade; abrir o cartão marca as notificações dele como lidas
   const notificacoes = useNotificacoes(eu.id, itens)
   const cartoesNovos = novidadesPorCartao(notificacoes).size
@@ -244,7 +270,6 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
     for (const n of notificacoes) if (!n.lido && n.item === arg) void marcarNotifLida(eu.id, n)
   }, [rota, arg, notificacoes, eu.id])
   const novosParaMim = useMemo(() => itens.filter((i) => i.status === 'aberto' && !i.iniciado_em && i.criador !== eu.id && i.participantes?.[eu.id] && i.participantes[eu.id].aceito !== false).length, [itens, eu.id])
-  const nucleo = ehNucleo(eu.tipo)
   // Dados públicos (Bloco 1): todos os chefes (Prefeito, Governador, Vice, Secretário), o Gabinete e o dono
   const veDados = ehChefe(eu.tipo) || ehGabinetePrefeito(eu.tipo) || governanca || Boolean(eu.dono)
   // dono 08/12: uma página do painel para cada dado público (4, 5, 6...), cada uma exclusiva do dado
@@ -322,7 +347,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
           <div className="menu-fundo" onClick={() => setMenuAberto(false)}>
             <div className="menu-painel" role="menu" onClick={(e) => { e.stopPropagation(); if ((e.target as HTMLElement).closest('a')) setMenuAberto(false) }}>
               <button type="button" className="menu-fechar" aria-label="Fechar menu" onClick={() => setMenuAberto(false)}><Icone n="fechar" t={18} /></button>
-              <p className="menu-quem"><span className="menu-av" aria-hidden="true">{(eu.nome || '').split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]).join('').toUpperCase() || <Icone n="pessoa" t={18} />}</span><span><b>{eu.nome}</b><small>{assinatura(eu)}</small></span></p>
+              <p className="menu-quem"><span className="menu-av" aria-hidden="true"><FotoOu uid={eu.id}>{(eu.nome || '').split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]).join('').toUpperCase() || <Icone n="pessoa" t={18} />}</FotoOu></span><span><b>{eu.nome}</b><small>{assinatura(eu)}</small></span></p>
               {!alertasOk && (suportado() || precisaGuiaIphone()) && <button className="menu-item destaque" onClick={() => { setMenuAberto(false); if (precisaGuiaIphone()) { setGuiaIos(true); return } void ativarAlertas().then(() => setAlertasOk(true)).catch((e) => alert((e as Error).message)) }}><Icone n="alerta" t={20} />Ativar alertas</button>}
               {!noCelular && <button className="menu-item" onClick={() => { setMenuAberto(false); setBloqueioAberto(true) }}><Icone n="cadeado" t={20} />Bloqueio de tela<Ajuda chave="bloqueio" /></button>}
               <button className="menu-item" onClick={() => { setMenuAberto(false); setSuporteAberto(true) }}>💬 Suporte</button>
@@ -353,7 +378,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
         <a href="#painel" className="dock-marca so-lateral"><img src={logo || iconeNT} alt="" /><span><b>Nosso Time{cidadeNaOrg ? '' : ' ' + marca}</b><small>{nomeOrg}</small></span></a>
         {aba('painel', 'painel', 'Painel')}
         {ehGabinetePrefeito(eu.tipo) && modoPrefeitura ? aba('prefeitura', 'secretarias', 'Secretarias') : aba('caixa', 'demandas', 'Demandas', cartoesNovos)}
-        <a href="#novo" className={'central' + (novosParaMim ? ' pisca-central' : '')} aria-label={nucleo ? 'Novo Comando' : 'Nova Tarefa'}>{novosParaMim > 0 && <b className="contador-central" title="Novos para você">{novosParaMim}</b>}<i><Icone n="mais" t={26} /></i><span>{nucleo ? 'Comando' : 'Tarefa'}</span></a>
+        <a href="#novo" className={'central' + (novosParaMim ? ' pisca-central' : '')} aria-label="Criar">{novosParaMim > 0 && <b className="contador-central" title="Novos para você">{novosParaMim}</b>}<i><Icone n="mais" t={26} /></i><span>Criar</span></a>
         {aba('reunioes', 'reunioes', 'Reuniões', reunioesPend)}
         {aba('chat', 'chat', 'Chat', chatsNovos)}
         <div id="lateral-slot" className="lateral-slot so-lateral" data-lateral-slot />

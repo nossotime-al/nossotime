@@ -298,6 +298,592 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     && /\{micBloq && \([\s\S]*?onClick=\{\(\) => void liberarMic\(\)\}[\s\S]*?Liberar microfone/.test(cv)
     && /ondeLiberar\(\)\.map/.test(cv) && /location\.reload\(\)/.test(cv) && /\.cv-libera \{/.test(ler('src/cores-escolhidas.css')))
 }
+// 14/12 (sugestão 1): chamados ficam no Time Resolve. Nenhum atalho do Nosso Time pode mandar para "#chamados" do Time em Campo,
+// que lá não existe mais e cai no início. Todo atalho de chamado passa por LINK_CHAMADOS (src/lib/sites.ts).
+{
+  const { readdirSync, statSync } = await import('node:fs')
+  const arquivos = []
+  const andar = (d) => { for (const n of readdirSync(d)) { const p = d + '/' + n; if (statSync(p).isDirectory()) andar(p); else if (/\.(tsx?|jsx?|mjs)$/.test(n)) arquivos.push(p) } }
+  andar(raiz + 'src')
+  const ruins = []
+  for (const p of arquivos) {
+    const t = semComentario(readFileSync(p, 'utf8'))
+    if (/timeemcampo\.site\/?#chamados|SITE_CAMPO\s*\+\s*['"`]#chamados|\bOP\s*\+\s*['"`]#chamados|Chamados no Time em Campo|chamado no Time em Campo/.test(t)) ruins.push(p.slice(raiz.length))
+  }
+  const sites = ler('src/lib/sites.ts')
+  trava(`Atalhos de chamados abrem o Time Resolve${ruins.length ? ' — ainda no Time em Campo em: ' + ruins.join(', ') : ''}`,
+    ruins.length === 0 && /export const SITE_RESOLVE = 'https:\/\/timeresolve\.site\/'/.test(sites) && /export const LINK_CHAMADOS = SITE_RESOLVE \+ '#chamados'/.test(sites)
+    && (ler('src/telas/TimeOperacao.tsx').match(/LINK_CHAMADOS/g) ?? []).length >= 9 && /LINK_CHAMADOS/.test(ler('src/telas/Fixados.tsx'))
+    && /LINK_CHAMADOS/.test(ler('src/telas/Sala.tsx')) && /LINK_CHAMADOS/.test(ler('src/telas/Prefeitura.tsx')))
+}
+// 14/12 (sugestão 2): o nível do comando aparece no WhatsApp. Todo nível do app (normal, média, urgente) tem texto,
+// e o aviso usa textoNivel, não uma lista própria que esquece algum nível.
+{
+  const niv = carregarFuncao('functions/niveis.js', {})
+  const app = tentar(() => new Function(stripTypeScriptTypes(trecho('src/lib/modelo.ts', 'export const NIVEIS').replace('export ', '')) + '\nreturn NIVEIS')()) || []
+  const sem = niv ? app.filter((x) => !niv.textoNivel(x.n)) : app
+  const idx = semComentario(ler('functions/index.js'))
+  trava(`WhatsApp mostra o nível de todo comando (normal, média, urgente)${sem.length ? ' — sem texto: ' + sem.map((x) => x.nome).join(', ') : ''}`,
+    app.length >= 3 && sem.length === 0 && !!niv && niv.textoNivel('media') === 'prioridade média' && niv.textoNivel('Média') === 'prioridade média'
+    && /require\('\.\/niveis'\)/.test(idx) && /const nivel = textoNivel\(it\.nivel\)/.test(idx))
+}
+// 14/12 (sugestão 3): comando/tarefa que se repete. A conta das datas é a mesma no app e no robô; o robô cria o próximo
+// cartão para as mesmas pessoas, com aviso, e para quando mandam parar, quando cancelam ou quando passa do "até".
+{
+  const rob = carregarFuncao('functions/repeticoes.js', { 'firebase-admin': {}, './coleta': { instituicaoDe: (c) => c.id } })
+  const app = await import(raiz + 'src/lib/repeticao.ts').catch(() => null)
+  const H = 3600e3, D = 24 * H, BR = (a, m, d, h = 17) => Date.UTC(a, m - 1, d, h + 3)
+  const erros = []
+  const ver = (nome, ok) => { if (!ok) erros.push(nome) }
+  if (!rob || !app) erros.push('arquivos')
+  else {
+    // mesma conta nos dois lados, num ano inteiro de prazos (inclui 29, 30, 31 e virada de ano)
+    let igual = true
+    for (let t = BR(2026, 1, 1, 8); t < BR(2027, 1, 1); t += 19 * H) for (const f of ['semana', 'mes']) for (const k of [1, 2, 3, 13]) if (rob.proximo(t, f, k) !== app.proximo(t, f, k)) igual = false
+    ver('mesma conta no app e no robô', igual)
+    ver('dia 31 vira 30 em abril', app.diaCurto(app.proximo(BR(2027, 3, 31), 'mes', 1)) === '30/04' && app.diaCurto(app.proximo(BR(2027, 3, 31), 'mes', 2)) === '31/05')
+    ver('frase da semana', app.frase(BR(2026, 12, 17), { freq: 'semana' }) === 'Toda semana, na quinta-feira' && app.frase(BR(2026, 12, 19), { freq: 'semana' }) === 'Toda semana, no sábado')
+    ver('frase do mês', app.frase(BR(2026, 12, 17), { freq: 'mes' }) === 'Todo mês, no dia 17')
+    const criado = BR(2026, 12, 14, 9), prazo = BR(2026, 12, 17)
+    const r = app.montar({ freq: 'semana' }, prazo, criado)
+    ver('chega com a mesma antecedência', r.antecedencia === prazo - criado && r.proxima === prazo + 7 * D - (prazo - criado))
+    ver('antecedência nunca passa do intervalo', app.montar({ freq: 'semana' }, prazo + 30 * D, criado).antecedencia === 6 * D)
+    const item = { tipo: 'comando', nivel: 'urgente', formato: 'simples', titulo: 'Frequência', criador: 'c1', criador_nome: 'Ana', status: 'resolvido', prazo,
+      responsaveis: { d1: 'Bia' }, participantes: { d1: { nome: 'Bia', papel: 'destino' }, a1: { nome: 'Caio', papel: 'apoio' } }, repetir: r, registros: { x: {} }, fechamento: { texto: 'ok' } }
+    let n = 0
+    const base = 'instituicoes/i/orgaos/o'
+    const plano = (it, agora, dentro = true) => rob.planejar({ base, inst: 'i', org: 'o', id: 'v1', item: it, agora, novoId: 'n1', chave: () => 'k' + n++, criadorNoOrgao: dentro })
+    ver('antes da hora não cria', plano(item, r.proxima - 1) === null)
+    const p = plano(item, r.proxima)
+    const novo = p && p.mud[`${base}/itens/n1`]
+    ver('cria o próximo cartão', !!novo && novo.status === 'aberto' && novo.prazo === prazo + 7 * D && novo.titulo === 'Frequência' && novo.repeticao_anterior === 'v1')
+    ver('sem histórico nem fechamento do anterior', !!novo && !novo.registros && !novo.fechamento)
+    ver('mesmas pessoas (sem o apoio) e mesmo responsável', !!novo && Object.keys(novo.participantes).join() === 'd1' && novo.responsaveis.d1 === 'Bia')
+    ver('a regra passa para o novo e sai do antigo', !!p && p.mud[`${base}/itens/v1/repetir`] === null && novo.repetir.proxima === prazo + 14 * D - r.antecedencia && !('pego' in novo.repetir))
+    ver('caixa, visto e aviso urgente', !!p && p.mud[`${base}/caixa/d1/n1`] && p.mud[`${base}/caixa/c1/n1`] && p.mud['instituicoes/i/visualizacoes/d1/n1'] && Object.entries(p.mud).some(([k, v]) => k.startsWith(`${base}/avisos/d1/`) && v.urgente && v.item === 'n1'))
+    const pf = plano(item, r.proxima, false)
+    ver('quem mandou de fora fica com o "meus comandos"', !!pf && !pf.mud[`${base}/caixa/c1/n1`] && !!pf.mud['instituicoes/i/comandos_enviados/c1/n1'])
+    const can = plano({ ...item, status: 'cancelado' }, r.proxima)
+    ver('cancelado para de repetir', !!can && can.criado === null && can.mud[`${base}/itens/v1/repetir`] === null && Object.keys(can.mud).length === 1)
+    const ate = plano({ ...item, repetir: { ...r, ate: prazo + 3 * D } }, r.proxima)
+    ver('passou do "até" para de repetir', !!ate && ate.criado === null)
+    const mes = plano({ ...item, prazo: BR(2027, 1, 31), repetir: app.montar({ freq: 'mes' }, BR(2027, 1, 31), BR(2027, 1, 29)) }, BR(2027, 2, 27))
+    ver('mês curto: 31/01 vira 28/02', !!mes && app.diaCurto(mes.mud[`${base}/itens/n1`].prazo) === '28/02')
+  }
+  const novoItem = semComentario(ler('src/telas/NovoItem.tsx')), tela = semComentario(ler('src/telas/ItemTela.tsx'))
+  ver('Novo Comando grava a repetição', /repetir: montar\(rep, e\.prazo, Date\.now\(\)\)/.test(novoItem) && /<Repeticao valor=\{rep\}/.test(novoItem))
+  ver('cartão mostra e deixa parar', /i\.repetir && <span/.test(tela) && /pararRepeticao\(i, eu\)/.test(tela))
+  ver('robô roda sozinho de hora em hora', /node repeticoes-rodar\.js/.test(semComentario(ler('gcp/rotina.sh')).replace(/^#.*$/gm, '')))
+  ver('robô testado no banco de teste antes de entrar', /node functions\/testar-repeticoes\.js/.test(ler('.github/workflows/central-robos.yml')) && /duas rodadas juntas criam um só cartão/.test(ler('functions/testar-repeticoes.js')))
+  ver('índice da busca do robô', /'repetir\/proxima'/.test(ler('scripts/regras.mjs')) && ler('firebase/database.rules.json').includes('"repetir/proxima"'))
+  trava(`Comando que se repete: cria o próximo certo e para quando deve${erros.length ? ' — falhou: ' + erros.join(', ') : ''}`, erros.length === 0)
+}
+// 14/12 (sugestão 4, desenho A): modelos de comando. O prazo do modelo vira a data certa no horário de Brasília,
+// cada pessoa só lê e grava os próprios modelos, e o Novo Comando mostra a faixa e o "Salvar como modelo".
+{
+  const c = await import(raiz + 'src/lib/modelosConta.ts').catch(() => null)
+  const erros = []
+  const ver = (nome, ok) => { if (!ok) erros.push(nome) }
+  if (!c) erros.push('arquivos')
+  else {
+    const BR = (a, m, d, h, mi = 0) => Date.UTC(a, m - 1, d, h + 3, mi)
+    ver('prazo daqui a 5 dias', c.prazoDoModelo({ dias: 5, hora: '17:00' }, BR(2026, 12, 14, 10)) === '2026-12-19T17:00')
+    ver('às 22h de Brasília ainda é o mesmo dia', c.prazoDoModelo({ dias: 1, hora: '09:30' }, BR(2026, 12, 31, 22, 30)) === '2027-01-01T09:30')
+    ver('logo depois da meia-noite já é o dia seguinte', c.prazoDoModelo({ dias: 0, hora: '18:00' }, BR(2026, 12, 15, 0, 5)) === '2026-12-15T18:00')
+    ver('hora estragada vira 17:00', c.prazoDoModelo({ dias: 0, hora: 'xx' }, BR(2026, 12, 15, 8)) === '2026-12-15T17:00')
+    const m = c.modeloDe({ titulo: ' Frequência ', descricao: '', nivel: 'media', formato: 'simples', destinos: ['a', 'b', 'a'], prazo: '2026-12-17T16:45', repetir: 'mes' }, ' Freq do mês ', BR(2026, 12, 14, 23))
+    ver('preenchido vira modelo', m.nome === 'Freq do mês' && m.titulo === 'Frequência' && m.dias === 3 && m.hora === '16:45' && m.destinos.join() === 'a,b' && m.repetir === 'mes' && !('descricao' in m) && !('local' in m))
+    ver('ida e volta dá o mesmo prazo', c.prazoDoModelo(m, BR(2026, 12, 14, 23)) === '2026-12-17T16:45')
+    ver('prazo no passado vira hoje', c.modeloDe({ titulo: 't', descricao: '', nivel: 'normal', formato: 'simples', destinos: [], prazo: '2026-12-01T10:00' }, 'x', BR(2026, 12, 14, 9)).dias === 0)
+    ver('último usado primeiro', c.ordenar([{ id: '1', criado_em: 5 }, { id: '2', criado_em: 1, usado_em: 9 }, { id: '3', criado_em: 7 }]).map((x) => x.id).join() === '2,3,1')
+  }
+  const novo = semComentario(ler('src/telas/NovoItem.tsx')), regras = ler('firebase/database.rules.json')
+  ver('Novo Comando mostra a faixa e o Salvar como modelo', /<ModelosFaixa modelos=\{modelos\}/.test(novo) && /<SalvarModelo /.test(novo) && /usouModelo\(eu\.id, modeloAtivo\)/.test(novo))
+  ver('apagar só arquiva (nada some de vez)', /arquivado_em: Date\.now\(\)/.test(semComentario(ler('src/lib/modelosComando.ts'))) && /!m\.arquivado_em/.test(ler('src/lib/modelosComando.ts')) && !/remove\(/.test(semComentario(ler('src/lib/modelosComando.ts'))))
+  ver('regra: só a própria pessoa', /modelos_comando: modelosComando/.test(ler('scripts/regras.mjs')) && regras.includes('"modelos_comando"'))
+  ver('regras testadas no banco de teste antes de entrar', /node scripts\/testar-regras-modelos\.mjs/.test(ler('.github/workflows/central-robos.yml')) && /Bia lê os modelos da Ana/.test(ler('scripts/testar-regras-modelos.mjs')))
+  ver('teste das repetições não manda arquivo pela rede', !/fetch\(/.test(semComentario(ler('functions/testar-repeticoes.js'))) && /demo-trava-default-rtdb/.test(ler('functions/testar-repeticoes.js')))
+  trava(`Modelos de comando: prazo certo e cada um só com os seus${erros.length ? ' — falhou: ' + erros.join(', ') : ''}`, erros.length === 0)
+}
+// 14/12 (sugestão 5, desenho A): etapas do monitoramento. A IA lê o assunto de QUALQUER monitoramento (obra ou não)
+// e monta cartões com etapas; uma etapa só fica concluída com texto (8+ letras) ou foto, e a % vem das etapas provadas.
+{
+  const e = await import(raiz + 'src/lib/etapas.ts').catch(() => null)
+  const { createRequire } = await import('node:module')
+  const f = tentar(() => createRequire(import.meta.url)('../functions/etapas.js'))
+  const erros = []
+  const ver = (nome, ok) => { if (!ok) erros.push(nome) }
+  if (!e || !f) erros.push('arquivos')
+  else {
+    ver('sem prova não vale', !e.provaValida({}) && !e.provaValida({ texto: '   ok    ' }) && !e.provaValida(null))
+    ver('texto ou foto valem', e.provaValida({ texto: 'Chegaram as doses' }) && e.provaValida({ anexos: [{ url: 'x' }] }))
+    const et = { cartoes: { c1: { titulo: 'A', ordem: 1, etapas: { e1: { texto: 'x', ordem: 1, feito: { uid: 'u', nome: 'n', em: 1, prova: { texto: 'feito agora ok' } } }, e2: { texto: 'y', ordem: 2 } } }, c2: { titulo: 'B', ordem: 2, etapas: { e3: { texto: 'z', ordem: 1 } } } } }
+    const c = e.contaEtapas(et)
+    ver('% conta só as provadas e 100 só com tudo', c.total === 3 && c.feitas === 1 && c.pct === 33 && c.proxima?.id === 'e2')
+    ver('IA parada vira erro com tentar de novo', e.situacaoIA({ ia: { estado: 'gerando', em: 0 } }, 3e5) === 'erro' && e.situacaoIA({ ia: { estado: 'pedida', em: 0 } }, 1e4) === 'montando')
+    const l = f.limparEtapas({ cartoes: [{ titulo: 'Compra', etapas: ['Pedir orçamento', 'Pedir orçamento', 'x'] }, { titulo: 'Entrega', etapas: ['Receber o material'] }] })
+    ver('resposta da IA é limpa (sem repetidas nem curtas)', l && Object.keys(l).length === 2 && Object.keys(l.c1.etapas).length === 1)
+    ver('resposta vazia da IA não vira etapa', f.limparEtapas({ cartoes: [] }) === null && f.limparEtapas('lixo') === null)
+    ver('prompt serve pra qualquer assunto', /Assunto: Campanha de vacinação/.test(f.montarPrompt({ titulo: 'Campanha de vacinação', formato: 'monitoramento' })) && !/obra/i.test(f.montarPrompt({ titulo: 'Campanha de vacinação', formato: 'monitoramento' })))
+  }
+  const novo = semComentario(ler('src/telas/NovoItem.tsx')), regras = ler('firebase/database.rules.json'), fn = semComentario(ler('functions/etapas.js'))
+  ver('todo monitoramento pede as etapas à IA (não só obra)', /formato !== 'simples'\) void gerarEtapas\(/.test(novo) && /i\.formato !== 'monitoramento' && i\.formato !== 'obra'/.test(fn))
+  ver('IA atende o pedido de etapas', /tipo === 'etapas'/.test(ler('functions/ia.js')))
+  ver('regra: etapa só concluída com prova', regras.includes('"etapas"') && /prova'\)\.child\('texto'\)\.val\(\)\.length >= 8\) \|\| \(newData\.child\('prova'\)\.child\('anexos'\)/.test(regras))
+  ver('% do monitoramento vem das etapas', /contaEtapas\(i\.etapas\)\.total > 0\) return contaEtapas\(i\.etapas\)\.pct/.test(ler('src/lib/modelo.ts')))
+  ver('regras das etapas testadas no banco de teste antes de entrar', /node scripts\/testar-regras-etapas\.mjs/.test(ler('.github/workflows/central-robos.yml')) && /Pedro conclui sem prova nenhuma/.test(ler('scripts/testar-regras-etapas.mjs')))
+  ver('repetição leva as etapas sem marcar nada', /etapas/.test(ler('functions/repeticoes.js')))
+  const tela = semComentario(ler('src/telas/Etapas.tsx'))
+  ver('foto escolhida aparece num canvas, sem endereço de arquivo na página', !/createObjectURL/.test(tela) && /createImageBitmap\(f\)/.test(tela))
+  ver('prova só abre foto https', /\^https:/.test(tela))
+  trava(`Etapas do monitoramento: só concluem com prova e valem para todo monitoramento${erros.length ? ' — falhou: ' + erros.join(', ') : ''}`, erros.length === 0)
+}
+// 14/12 (sugestão 6, desenho A): pedir mais prazo. Quem está no comando não muda o prazo sozinho: pede uma data nova com
+// justificativa; quem mandou (ou o chefe / ADM) aprova ou nega e tudo fica no histórico.
+{
+  const m = await import(raiz + 'src/lib/maisPrazo.ts').catch(() => null)
+  const erros = []
+  const ver = (nome, ok) => { if (!ok) erros.push(nome) }
+  if (!m) erros.push('arquivos')
+  else {
+    const P = Date.UTC(2026, 11, 20, 20) // 20/12 17h em Maceió
+    ver('dias contam no calendário de Maceió', m.diasEntre(P, P + 3 * 864e5) === 3 && m.diasEntre(Date.UTC(2026, 11, 20, 2), Date.UTC(2026, 11, 20, 4)) === 1)
+    ver('dia escolhido mantém o horário do prazo', m.prazoDoDia('2026-12-27', P) === P + 7 * 864e5 && m.isoDoPrazo(P) === '2026-12-20' && Number.isNaN(m.prazoDoDia('x', P)))
+    const agora = P - 864e5, ok = 'O fornecedor só entrega na segunda'
+    ver('pedido certo passa', m.erroPedido({ de: P, para: P + 3 * 864e5, motivo: ok }, agora) === '')
+    ver('sem justificativa não vai', m.erroPedido({ de: P, para: P + 3 * 864e5, motivo: '  atraso   ' }, agora) !== '')
+    ver('data antes ou igual ao prazo não vai', m.erroPedido({ de: P, para: P, motivo: ok }, agora) !== '' && m.erroPedido({ de: P, para: P - 864e5, motivo: ok }, agora) !== '')
+    ver('data que já passou não vai', m.erroPedido({ de: P - 9 * 864e5, para: P - 2 * 864e5, motivo: ok }, agora) !== '')
+    ver('no máximo 180 dias', m.erroPedido({ de: P, para: P + 181 * 864e5, motivo: ok }, agora) !== '' && m.erroPedido({ de: P, para: P + 180 * 864e5, motivo: ok }, agora) === '')
+    const h = m.historicoPrazo([{ tipo: 'comentario', nome: 'x', em: 1 }, { tipo: 'prazo_aprovado', nome: 'Bia', em: 5, de: P, para: P + 3 * 864e5 }, { tipo: 'prazo_pedido', nome: 'Pedro', em: 3, de: P, para: P + 3 * 864e5 }])
+    ver('histórico em ordem e só do prazo', h.length === 2 && h[0].tipo === 'pedido' && h[1].tipo === 'aprovado')
+    const r = m.resumoPrazo(h, P + 3 * 864e5)
+    ver('mostra quantas vezes esticou e o prazo original', r.vezes === 1 && r.original === P && r.dias === 3)
+  }
+  const dados = semComentario(ler('src/lib/dados.ts')), tela = semComentario(ler('src/telas/ItemTela.tsx')), regras = ler('firebase/database.rules.json')
+  ver('pedir confere a justificativa e não deixa dois pedidos', /const m = motivo\.trim\(\), erro = erroPedido\(/.test(dados) && /if \(item\.pedido_prazo\) throw/.test(dados))
+  ver('aprovar grava o prazo novo; negar pede motivo', /pedido_prazo: null, \.\.\.\(aprovar \? \{ prazo: p\.para \} : \{\}\)/.test(dados) && /!aprovar && t\.length < 5/.test(dados))
+  ver('quem mandou é avisado do pedido e quem pediu, da resposta', /avisar\(item\.criador, `Pedido de mais prazo/.test(dados) && /avisar\(p\.uid, /.test(dados))
+  ver('só quem está no comando pede; só quem gerencia decide', /podeDecidirPrazo = aberto && podeGerir/.test(tela) && /podePedirPrazo = aberto && souPart && !podeGerir && !i\.pedido_prazo/.test(tela) && /<PrazoA /.test(tela))
+  ver('regra: o prazo só muda por quem mandou ou o chefe', /"prazo": \{\s*"\.validate": "\(\(newData\.val\(\) === data\.val\(\)\) \|\| \(!data\.exists\(\)\) \|\| \(data\.parent\(\)\.child\('criador'\)\.val\(\) === auth\.uid\)/.test(regras))
+  ver('regra: pedido em nome próprio, com justificativa de 10 letras', regras.includes('"pedido_prazo"') && regras.includes("newData.child('motivo').val().length >= 10") && regras.includes("newData.child('de').val() === newData.parent().child('prazo').val()"))
+  ver('regra: só quem pediu ou quem decide tira o pedido', regras.includes("data.child('pedido_prazo').child('uid').val() === auth.uid"))
+  ver('regras do prazo testadas no banco de teste antes de entrar', /node scripts\/testar-regras-prazo\.mjs/.test(ler('.github/workflows/central-robos.yml')) && /Pedro muda o prazo direto/.test(ler('scripts/testar-regras-prazo.mjs')))
+  ver('repetição não leva o pedido de prazo', !/pedido_prazo/.test(ler('functions/repeticoes.js')))
+  trava(`Pedir mais prazo: só com justificativa, quem mandou decide e fica no histórico${erros.length ? ' — falhou: ' + erros.join(', ') : ''}`, erros.length === 0)
+}
+// 14/12 (sugestão 7, desenho A): substituto nas férias. A pessoa marca os dias e quem fica no lugar; enquanto durar,
+// o servidor manda ao substituto tudo o que entrar na caixa dela, sem laço, e no último dia volta ao normal sozinho.
+{
+  const m = await import(raiz + 'src/lib/ferias.ts').catch(() => null)
+  const { createRequire } = await import('node:module')
+  const fn = tentar(() => createRequire(import.meta.url)('../functions/ferias.js'))
+  const erros = []
+  const ver = (nome, ok) => { if (!ok) erros.push(nome) }
+  if (!m || !fn) erros.push('arquivos')
+  else {
+    const D = 864e5, agora = Date.UTC(2026, 11, 14, 15) // 14/12 12h em Maceió
+    const de = m.inicioDia('2026-12-20'), ate = m.fimDia('2026-12-29')
+    ver('dias contam no calendário de Maceió, o último dia inteiro', m.isoDia(de) === '2026-12-20' && m.isoDia(ate) === '2026-12-29' && m.diasFerias(de, ate) === 10)
+    ver('marcar certo passa', m.erroFerias({ de, ate, substituto: 'maria' }, 'pedro', agora) === '')
+    ver('sem substituto, ou a própria pessoa, não vai', m.erroFerias({ de, ate, substituto: '' }, 'pedro', agora) !== '' && m.erroFerias({ de, ate, substituto: 'pedro' }, 'pedro', agora) !== '')
+    ver('no máximo 90 dias', m.erroFerias({ de, ate: m.fimDia(m.somarDias('2026-12-20', 90)), substituto: 'maria' }, 'pedro', agora) !== '' && m.erroFerias({ de, ate: m.fimDia(m.somarDias('2026-12-20', 89)), substituto: 'maria' }, 'pedro', agora) === '')
+    ver('datas trocadas ou que já passaram não vão', m.erroFerias({ de: ate, ate: de, substituto: 'maria' }, 'pedro', agora) !== '' && m.erroFerias({ de: de - 30 * D, ate: de - 20 * D, substituto: 'maria' }, 'pedro', agora) !== '')
+    const f = { de, ate, substituto: 'maria', substituto_nome: 'Maria Souza', por: 'pedro', em: 1 }
+    ver('situação: marcada, de férias, acabou', m.situacao(f, agora) === 'marcada' && m.situacao(f, de + 1000) === 'agora' && m.situacao(f, ate + 2000) === 'acabou' && m.situacao(null, agora) === 'sem')
+    ver('selo diz quem recebe junto', /Maria recebe junto/.test(m.seloFerias(f, de + D)) && /Maria vai receber junto/.test(m.seloFerias(f, agora)) && m.seloFerias(f, ate + 2000) === '')
+    const item = { status: 'aberto', criador: 'ana', titulo: 'x', participantes: { pedro: { nome: 'Pedro', papel: 'apoio' } } }
+    const base = { uid: 'pedro', ferias: f, item, substituto: { ativo: true, nome: 'Maria Souza' }, agora: de + D }
+    const r = fn.deveSubstituir(base)
+    ver('servidor: de férias, o substituto entra com o mesmo papel', !!r && r.sub === 'maria' && r.participante.papel === 'apoio' && r.participante.substitui === 'pedro')
+    ver('servidor: fora das férias, nada', !fn.deveSubstituir({ ...base, agora }) && !fn.deveSubstituir({ ...base, agora: ate + 2000 }))
+    ver('servidor: sem laço (substituto já no comando ou quem mandou)', !fn.deveSubstituir({ ...base, item: { ...item, participantes: { ...item.participantes, maria: {} } } }) && !fn.deveSubstituir({ ...base, item: { ...item, criador: 'maria' } }) && !fn.deveSubstituir({ ...base, item: { ...item, criador: 'pedro' } }))
+    ver('servidor: comando fechado ou substituto desativado, nada', !fn.deveSubstituir({ ...base, item: { ...item, status: 'resolvido' } }) && !fn.deveSubstituir({ ...base, substituto: { ativo: false, nome: 'Maria' } }))
+  }
+  const dados = semComentario(ler('src/lib/dados.ts')), regras = ler('firebase/database.rules.json'), idx = semComentario(ler('functions/index.js')), pub = ler('functions/publicar-acoes.sh')
+  ver('marcar confere antes de gravar; encerrar não apaga', /const erro = erroFerias\(f, eu\.id\)/.test(dados) && /export async function encerrarFerias[^}]*update\(no\('ferias', eu\.id\)/.test(dados))
+  ver('servidor ligado: função publicada na caixa', /functions\.cloudEvent\('feriasCaixa', ferias\.feriasCaixa\)/.test(idx) && pub.includes("evento feriasCaixa feriasCaixa created '/instituicoes/{inst}/orgaos/{org}/caixa/{uid}/{id}'"))
+  ver('regra: só a própria pessoa ou o ADM, substituto ativo no órgão, nada de apagar', regras.includes('"ferias"') && regras.includes("newData.val() !== $uid") && regras.includes("child('membros').child(newData.val()).child('ativo').val() === true") && regras.includes('newData.val() - newData.parent().child(\'de\').val() < 7776000000'))
+  ver('Configurações mostram Férias e substituto; quem escolhe pessoas vê o selo', /'ferias', '', 'Férias e substituto'/.test(ler('src/telas/Ajustes.tsx')) && /<BlocoFerias eu=\{eu\} \/>/.test(ler('src/telas/Ajustes.tsx')) && /seloFerias\(ferias\?\.\[m\.id\]\)/.test(ler('src/ui.tsx')) && /ferias=\{ferias\}/.test(ler('src/telas/NovoItem.tsx')))
+  ver('férias testadas no banco de teste antes de entrar', /node scripts\/testar-regras-ferias\.mjs && node functions\/testar-ferias\.js/.test(ler('.github/workflows/central-robos.yml')))
+  ver('repetição não leva quem entrou como substituto para a próxima', /p\.papel === 'destino' && !p\.substitui\)/.test(semComentario(ler('functions/repeticoes.js'))))
+  trava(`Substituto nas férias: só a pessoa marca, o comando chega também ao substituto, sem laço${erros.length ? ' — falhou: ' + erros.join(', ') : ''}`, erros.length === 0)
+}
+// 14/12 (sugestão 9, desenho A): assuntos nos cartões. Lista da secretaria, até 3 por cartão, etiqueta no cartão,
+// filtro em Demandas, quadro no relatório e a repetição leva os mesmos assuntos.
+{
+  const m = await import(raiz + 'src/lib/assuntos.ts').catch(() => null)
+  const rob = carregarFuncao('functions/repeticoes.js', { 'firebase-admin': {}, './coleta': { instituicaoDe: (c) => c.id } })
+  const erros = []
+  const ver = (nome, ok) => { if (!ok) erros.push(nome) }
+  if (!m || !rob) erros.push('arquivos')
+  else {
+    const L = [{ id: 'ob', nome: 'Obras', cor: 'ambar' }, { id: 'im', nome: 'Imprensa', cor: 'azul' }, { id: 'mp', nome: 'Ministério Público', cor: 'vermelho' }, { id: 'ar', nome: 'Antigo', cor: 'cinza', arquivado: true }]
+    ver('no máximo 3 por cartão', m.MAX_ASSUNTOS_ITEM === 3 && m.alternar(['a', 'b', 'c'], 'd').length === 3 && m.alternar(['a', 'b'], 'c').length === 3 && m.alternar(['a', 'b'], 'a').join() === 'b')
+    ver('nome repetido (sem acento ou maiúscula) não vale', m.erroNomeAssunto('obras', L) !== '' && m.erroNomeAssunto('MINISTERIO publico', L) !== '' && m.erroNomeAssunto('Defesa Civil', L) === '')
+    ver('nome curto ou longo demais não vale', m.erroNomeAssunto('O', L) !== '' && m.erroNomeAssunto('x'.repeat(31), L) !== '')
+    ver('arquivado pode voltar com o mesmo nome', m.erroNomeAssunto('antigo', L) === '')
+    ver('sugestão pelo título acha palavra inteira, sem acento', m.sugerirAssuntos('Pedir à imprensa a nota', L).join() === 'im' && m.sugerirAssuntos('Ofício do ministerio publico', L).join() === 'mp' && m.sugerirAssuntos('Manobras na praça', L).length === 0)
+    const it = (a, o = {}) => ({ status: 'aberto', prazo: Date.now() + 864e5, assuntos: a, ...o })
+    const c = m.contarPorAssunto([it({ ob: true }), it({ ob: true, im: true }, { prazo: 1 }), it(undefined), it({ ob: true }, { status: 'resolvido' })])
+    ver('contagem por assunto (aberto, atrasado, resolvido, sem assunto)', c.get('ob').total === 3 && c.get('ob').abertos === 2 && c.get('ob').atrasados === 1 && c.get('ob').resolvidos === 1 && c.get('').total === 1)
+    ver('filtro: todos, só um assunto, sem assunto', m.passaAssunto(it({ ob: true }), '') && m.passaAssunto(it({ ob: true }), 'ob') && !m.passaAssunto(it({ ob: true }), 'im') && m.passaAssunto(it(undefined), '-') && !m.passaAssunto(it({ ob: true }), '-'))
+    ver('cor nova é a menos usada', m.proximaCor(L) === 'verde' && m.CORES_ASSUNTO.length === 8)
+    const prazo = Date.UTC(2026, 11, 17, 20)
+    const item = { tipo: 'comando', nivel: 'normal', formato: 'simples', titulo: 'Nota', criador: 'c1', criador_nome: 'Ana', status: 'aberto', prazo, assuntos: { im: true },
+      participantes: { d1: { nome: 'Bia', papel: 'destino' } }, repetir: { freq: 'semana', antecedencia: 0, proxima: prazo } }
+    const r = rob.planejar({ base: 'b', inst: 'i', org: 'o', id: 'v1', item, agora: prazo + 1000, novoId: 'n1', chave: () => 'k', criadorNoOrgao: true })
+    ver('repetição leva os mesmos assuntos', !!r && JSON.stringify(r.mud['b/itens/n1'].assuntos) === '{"im":true}')
+  }
+  const regras = ler('firebase/database.rules.json'), dados = semComentario(ler('src/lib/dados.ts')), ui = semComentario(ler('src/ui.tsx'))
+  ver('regra: assunto só da lista da secretaria, nome e cor conferidos, nunca se apaga', regras.includes('"assuntos"') && regras.includes("child('assuntos').child($a).child('nome').isString()") && regras.includes('(azul|verde|ambar|vermelho|roxo|teal|coral|cinza)') && /"assuntos"[\s\S]{0,900}"\.write": "[^"]*newData\.exists\(\)/.test(regras.slice(regras.lastIndexOf('"assuntos"'))))
+  ver('criar confere o nome antes de gravar; mudar no cartão fica no histórico', /const erro = erroNomeAssunto\(nome, existentes\)/.test(dados) && /mudarAssuntosItem[\s\S]{0,700}tipo: 'edicao'/.test(dados) && /\.slice\(0, MAX_ASSUNTOS_ITEM\)/.test(dados))
+  ver('etiqueta no cartão, escolha no novo comando, filtro em Demandas, mudar no cartão aberto', /<SeloA lista=\{assuntos\} \/>/.test(ui) && /<EscolherA /.test(ler('src/telas/NovoItem.tsx')) && /<FiltroA /.test(ler('src/telas/Caixa.tsx')) && /<AssuntosNoItem /.test(ler('src/telas/ItemTela.tsx')))
+  ver('assunto não vai para comando em outra secretaria', /!o && meusAssuntos/.test(ler('src/telas/NovoItem.tsx')))
+  ver('relatório ganha o quadro por assunto', /Por assunto/.test(ler('src/telas/Relatorio.tsx')) && /contarPorAssunto\(doPeriodo\)/.test(ler('src/telas/Relatorio.tsx')))
+  ver('regras dos assuntos testadas no banco de teste antes de entrar', /node scripts\/testar-regras-assuntos\.mjs/.test(ler('.github/workflows/central-robos.yml')) && /Maria põe no cartão um assunto que não existe/.test(ler('scripts/testar-regras-assuntos.mjs')))
+  ver('uma escuta só para a lista inteira', /useSyncExternalStore/.test(ler('src/lib/usarAssuntos.ts')))
+  trava(`Assuntos nos cartões: lista da secretaria, até 3 por cartão, filtro e relatório${erros.length ? ' — falhou: ' + erros.join(', ') : ''}`, erros.length === 0)
+}
+// 14/12 (sugestão 10): cartões fechados há mais de 90 dias ficam leves. O robô guarda à parte só o histórico (registros e
+// cobranças); o cartão continua na lista, na busca, nas contas do painel e no relatório. Nada é apagado: copia, confere, tira.
+{
+  const m = await import(raiz + 'src/lib/arquivo.ts').catch(() => null)
+  const rob = carregarFuncao('functions/arquivo.js', { 'firebase-admin': {}, './coleta': { instituicaoDe: (c) => c.id } })
+  const erros = []
+  const ver = (nome, ok) => { if (!ok) erros.push(nome) }
+  if (!m || !rob) erros.push('arquivos')
+  else {
+    const D = 864e5, agora = Date.UTC(2027, 2, 30, 12)
+    const regs = { r1: { tipo: 'entrega', texto: 'a', uid: 'u', nome: 'U', em: 1 }, r2: { tipo: 'comentario', texto: 'b', uid: 'u', nome: 'U', em: 2 } }
+    const it = (status, dias, o = {}) => ({ id: 'x', status, criado_em: agora - 200 * D, atualizado_em: agora - dias * D, fechamento: status === 'resolvido' ? { em: agora - dias * D } : undefined, registros: regs, ...o })
+    ver('mesmos 90 dias no app e no robô', m.ARQUIVO_DIAS === 90 && rob.ARQUIVO_DIAS === 90 && JSON.stringify([...m.CAMPOS_ARQUIVO]) === JSON.stringify(rob.CAMPOS))
+    ver('só fechado há mais de 90 dias vai', m.podeGuardar(it('resolvido', 91), agora) && !m.podeGuardar(it('resolvido', 89), agora) && !m.podeGuardar(it('andamento', 200), agora)
+      && !!rob.planejarGuardar(it('cancelado', 91), agora) && !rob.planejarGuardar(it('resolvido', 89), agora) && !rob.planejarGuardar(it('aberto', 300), agora))
+    ver('app e robô decidem igual', [['resolvido', 91], ['resolvido', 89], ['rejeitado', 120], ['andamento', 300], ['cancelado', 90.5]].every(([s, d]) => m.podeGuardar(it(s, d), agora) === Boolean(rob.planejarGuardar(it(s, d), agora))))
+    ver('já guardado não vai de novo', !m.podeGuardar(it('resolvido', 200, { arquivado: { em: 1, fechado_em: 1 } }), agora) && !rob.planejarGuardar(it('resolvido', 200, { arquivado: { em: 1 } }), agora))
+    const p = rob.passos({ base: 'b', id: 'x', item: it('resolvido', 100), copia: { registros: regs }, agora })
+    ver('só tira do cartão as chaves que copiou (nunca o cartão inteiro)', Object.keys(p.tirar).every((k) => /^b\/itens\/x\/(registros\/r[12]|arquivado)$/.test(k))
+      && Object.keys(p.copiar).filter((k) => k.includes('/registros/')).length === 2 && p.tirar['b/itens/x/arquivado'].entregas === 1)
+    ver('cópia diferente não deixa tirar', rob.copiaConfere({ registros: regs }, { registros: regs }) && !rob.copiaConfere({ registros: regs }, { registros: { r1: regs.r1 } })
+      && !rob.copiaConfere({ registros: regs }, null) && !rob.copiaConfere({ registros: regs }, { registros: { ...regs, r2: { ...regs.r2, texto: 'mudou' } } }))
+    const leve = { ...it('resolvido', 100), registros: { r3: { tipo: 'comentario', texto: 'novo', uid: 'u', nome: 'U', em: 3 }, r2: { ...regs.r2, texto: 'do cartão' } }, arquivado: { em: 1, fechado_em: 1, entregas: 1 } }
+    const junto = m.juntar(leve, { registros: regs })
+    ver('juntar traz tudo e o que está no cartão ganha', Object.keys(junto.registros).sort().join() === 'r1,r2,r3' && junto.registros.r2.texto === 'do cartão')
+    const volta = m.devolver(leve, { registros: regs })
+    ver('devolver só põe o que falta e tira a marca', volta.arquivado === null && 'registros/r1' in volta && !('registros/r2' in volta) && !('registros/r3' in volta))
+    ver('reaberto recebe o histórico pelo robô', (() => { const d = rob.planejarDevolver({ base: 'b', id: 'x', item: { ...leve, status: 'andamento' }, noArquivo: { registros: regs } }); return d && d['b/itens/x/arquivado'] === null && 'b/itens/x/registros/r1' in d && !('b/itens/x/registros/r2' in d) })()
+      && rob.planejarDevolver({ base: 'b', id: 'x', item: leve, noArquivo: { registros: regs } }) === null)
+  }
+  const dados = semComentario(ler('src/lib/dados.ts')), app = semComentario(ler('src/App.tsx')), modelo = semComentario(ler('src/lib/modelo.ts'))
+  const regras = ler('firebase/database.rules.json'), rotina = ler('gcp/rotina.sh')
+  ver('mexer num cartão guardado devolve o histórico na mesma gravação', /const volta = item\.arquivado \? await lerArquivo\(item\.id, org\)/.test(dados) && /limpo\(\{ \.\.\.volta, \[`registros\/\$\{k\}`\]/.test(dados))
+  ver('o app junta o histórico buscado nos itens e busca ao abrir o cartão', /comGuardado\(itensCru, guardado\)/.test(app) && /pedirGuardado\(\[abertoAgora\]\)/.test(app))
+  ver('relatório busca o histórico guardado', /pedirGuardado\(doPeriodo\)/.test(ler('src/telas/Relatorio.tsx')))
+  ver('contagem de entregas segue certa com o cartão leve', /Math\.max\(i\.arquivado\?\.entregas \?\? 0/.test(modelo))
+  ver('arquivo: só o robô grava', /"arquivo": \{\s*"\$id": \{\s*"\.read": "[^"]+",\s*"\.write": false/.test(regras) && /"arquivado\/em"/.test(regras))
+  ver('robô roda sozinho uma vez por dia na rotina', /\[ "\$HORA" = 03 \] && \{ echo "== arquivo dos cartões antigos =="; \(cd functions && node arquivo-rodar\.js\); \}/.test(rotina))
+  ver('robô e regras testados no banco de teste antes de entrar', /node functions\/testar-arquivo\.js/.test(ler('.github/workflows/central-robos.yml')) && /node scripts\/testar-regras-arquivo\.mjs/.test(ler('.github/workflows/central-robos.yml')))
+  { const r = semComentario(ler('functions/arquivo.js')), a = r.indexOf('await db.ref().update(p.copiar)'), b = r.indexOf('if (!copiaConfere(copia, noArquivo))'), c = r.indexOf('await db.ref().update(p.tirar)')
+    ver('robô: copia, confere a cópia e só depois tira', a > 0 && b > a && c > b) }
+  ver('o robô nunca apaga o cartão', !/itens\/\$\{id\}`\]: null|ref\(`\$\{base\}\/itens\/\$\{id\}`\)\.(remove|set)\(/.test(ler('functions/arquivo.js')))
+  trava(`Cartões antigos leves: só o histórico vai à parte, copiado e conferido, e volta quando precisa${erros.length ? ' — falhou: ' + erros.join(', ') : ''}`, erros.length === 0)
+}
+// 14/12 (sugestão 11, desenho A): pôr compromissos da Agenda Oficial e reuniões na agenda do celular.
+// O arquivo de agenda segue o padrão (linhas até 75 bytes, texto escapado, hora em UTC, aviso 30 min antes),
+// o Google abre preenchido, só link https entra, a agenda do aparelho vem primeiro e nada sai sem o toque.
+{
+  const m = await import(raiz + 'src/lib/naAgenda.ts').catch(() => null)
+  const erros = []
+  const ver = (nome, ok) => { if (!ok) erros.push(nome) }
+  if (!m) erros.push('arquivos')
+  else {
+    const ini = Date.UTC(2026, 11, 15, 17, 0)
+    const e = { id: 're-x1', titulo: 'Reunião, com; vírgula\\ e ' + 'ã'.repeat(60), inicio: ini, local: 'Sala 1', descricao: 'linha1\nlinha2', link: 'https://meet.google.com/abc' }
+    const s = m.arquivoIcs([e], Date.UTC(2026, 11, 14))
+    const ls = s.split('\r\n')
+    ver('linhas do arquivo com até 75 bytes e quebra CRLF', s.endsWith('\r\n') && !/[^\r]\n/.test(s) && ls.every((l) => new TextEncoder().encode(l).length <= 75))
+    ver('dobra não parte letra acentuada', !s.includes('\uFFFD') && s.replace(/\r\n /g, '').includes('SUMMARY:Reunião\\, com\\; vírgula\\\\ e ' + 'ã'.repeat(60)))
+    ver('hora em UTC e fim padrão 1 hora depois', s.includes('DTSTART:20261215T170000Z') && s.includes('DTEND:20261215T180000Z'))
+    ver('quebra de linha da pauta escapada', s.includes('DESCRIPTION:linha1\\nlinha2\\n\\nEntrar: https://meet.google.com/abc'))
+    ver('aviso 30 minutos antes', s.includes('BEGIN:VALARM') && s.includes('TRIGGER:-PT30M') && m.AVISO_MIN === 30)
+    ver('mesmo compromisso, mesmo identificador', s.includes('UID:re-x1@' + m.DOMINIO_UID) && m.arquivoIcs([{ ...e, id: 're-x1"<>' }]).includes('UID:re-x1@'))
+    const ruim = m.arquivoIcs([{ ...e, link: 'javascript:alert(1)' }]) + m.linkGoogle({ ...e, link: 'http://x.com' })
+    ver('só link https entra', !/javascript:|URL:http:|http%3A%2F%2Fx/.test(ruim))
+    const g = new URL(m.linkGoogle(e))
+    ver('Google abre preenchido', g.origin === 'https://calendar.google.com' && g.searchParams.get('action') === 'TEMPLATE' && g.searchParams.get('dates') === '20261215T170000Z/20261215T180000Z' && g.searchParams.get('location') === 'Sala 1' && g.searchParams.get('text') === e.titulo)
+    ver('aparelho: iPhone, iPad novo, Android e computador', m.aparelho('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0)') === 'iphone' && m.aparelho('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15)', 5) === 'iphone' && m.aparelho('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15)', 0) === 'outro' && m.aparelho('Mozilla/5.0 (Linux; Android 14)') === 'android')
+    ver('compromisso e reunião viram evento', m.deCompromisso({ id: 'a', titulo: 'T', quando: 5, tipo: 'Visita', obs: 'o' }).descricao === 'Visita · o' && m.deReuniao({ id: 'b', assunto: 'R', quando: 5, pauta: 'p', link: 'https://l' }).link === 'https://l')
+    ver('nome do arquivo sem acento nem símbolo', m.nomeArquivo('Inauguração: EM Padre Brandão!') === 'inauguracao-em-padre-brandao.ics')
+  }
+  const na = semComentario(ler('src/telas/NaAgenda.tsx'))
+  ver('agenda do aparelho primeiro', /return ap === 'iphone' \? \[i, g\] : \[g, i\]/.test(na))
+  ver('folha nativa: prende o foco e Esc fecha', /\.showModal\(\)/.test(na) && /<dialog /.test(na))
+  ver('nada sai sem o toque da pessoa', (na.match(/entregar\(/g) ?? []).length === 2 && /const tocar = \(v: Via\) => \{ if \(feito === v\) return; entregar\(\[evento\], v\)/.test(na))
+  ver('botão em cada compromisso e na reunião aberta', /<NaAgendaA evento=\{deCompromisso\(c\)\} \/>/.test(ler('src/telas/AgendaOficial.tsx')) && /<NaAgendaA evento=\{deReuniao\(r\)\} modo="botao" \/>/.test(ler('src/telas/Reunioes.tsx')))
+  trava(`Pôr na agenda do celular: arquivo no padrão, Google preenchido, só link seguro e nada sai sem o toque${erros.length ? ' — falhou: ' + erros.join(', ') : ''}`, erros.length === 0)
+}
+// 14/12 (sugestão 12, desenho A): baixar o relatório em planilha (.xlsx) pelo botão "Planilha" da barra do relatório.
+// O arquivo é um pacote do Excel válido (zip com CRC certo, comprimido ou não), cada tabela vira uma aba com cabeçalho
+// fixo e filtro, números/datas/porcentagens saem como valor, códigos com zero à esquerda e texto que parece fórmula
+// ficam como texto, nome de aba segue as regras do Excel, e o botão fica entre Salvar PDF e WhatsApp.
+{
+  const m = await import(raiz + 'src/lib/planilha.ts').catch(() => null)
+  const { inflateRawSync } = await import('node:zlib')
+  const erros = []
+  const ver = (nome, ok) => { if (!ok) erros.push(nome) }
+  if (!m) erros.push('arquivos')
+  else {
+    const enc = new TextEncoder()
+    ver('CRC do zip certo (vetor conhecido)', m.crc32(enc.encode('123456789')) === 0xcbf43926)
+    // lê o zip como o Excel lê: diretório central no fim, cada arquivo com nome, método, tamanho e CRC
+    const abrir = (b) => {
+      const v = new DataView(b.buffer, b.byteOffset, b.byteLength), saida = {}
+      const fim = b.length - 22
+      if (v.getUint32(fim, true) !== 0x06054b50) return null
+      let p = v.getUint32(fim + 16, true)
+      for (let k = 0; k < v.getUint16(fim + 10, true); k++) {
+        if (v.getUint32(p, true) !== 0x02014b50) return null
+        const met = v.getUint16(p + 10, true), crc = v.getUint32(p + 16, true), tc = v.getUint32(p + 20, true), tam = v.getUint32(p + 24, true)
+        const nl = v.getUint16(p + 28, true), loc = v.getUint32(p + 42, true)
+        const nome = new TextDecoder().decode(b.subarray(p + 46, p + 46 + nl))
+        if (v.getUint32(loc, true) !== 0x04034b50) return null
+        const ini = loc + 30 + v.getUint16(loc + 26, true) + v.getUint16(loc + 28, true)
+        const cru = b.subarray(ini, ini + tc)
+        const dados = met === 8 ? new Uint8Array(inflateRawSync(cru)) : met === 0 ? cru : null
+        if (!dados || dados.length !== tam || m.crc32(dados) !== crc) return null
+        saida[nome] = new TextDecoder().decode(dados)
+        p += 46 + nl + v.getUint16(p + 30, true) + v.getUint16(p + 32, true)
+      }
+      return saida
+    }
+    const d = {
+      titulo: 'Comandos e Tarefas', sub: 'Secretaria', periodo: 'Últimos 30 dias', geradoEm: Date.UTC(2026, 11, 14, 15), quem: 'José',
+      numeros: [{ rotulo: 'Comandos', valor: 8 }, { rotulo: 'No prazo', valor: '63%' }],
+      tabelas: [
+        { titulo: 'Todos: os/comandos?', colunas: ['Criado em', 'Comando', 'Código', 'Valor', 'Feito', 'Prazo'], linhas: [
+          ['14/12/2026, 09:30', '=HYPERLINK("x")', '0123', '1.234,56', '45%', '31/02/2026'],
+          ['01/12/26', '+soma', '12abc', 7, '100%', '05/01/2027'],
+        ] },
+        { titulo: 'Todos: os/comandos!', colunas: ['A'], linhas: [] },
+      ],
+    }
+    const comp = await m.arquivoXlsx(d), cru = await m.arquivoXlsx(d, false)
+    const a = abrir(comp), b = abrir(cru)
+    ver('pacote do Excel abre (comprimido e sem comprimir)', Boolean(a && b) && JSON.stringify(a) === JSON.stringify(b))
+    const z = a ?? {}
+    const partes = ['[Content_Types].xml', '_rels/.rels', 'docProps/core.xml', 'xl/workbook.xml', 'xl/_rels/workbook.xml.rels', 'xl/styles.xml', 'xl/worksheets/sheet1.xml', 'xl/worksheets/sheet2.xml', 'xl/worksheets/sheet3.xml']
+    ver('todas as partes do pacote, com o tipo certo', partes.every((p) => typeof z[p] === 'string') && Object.keys(z).length === partes.length
+      && /sheet3\.xml" ContentType="application\/vnd\.openxmlformats-officedocument\.spreadsheetml\.worksheet\+xml"/.test(z['[Content_Types].xml'] ?? '')
+      && m.TIPO_XLSX === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    const wb = z['xl/workbook.xml'] ?? '', s2 = z['xl/worksheets/sheet2.xml'] ?? '', s1 = z['xl/worksheets/sheet1.xml'] ?? ''
+    ver('uma aba de resumo e uma por tabela, nomes no padrão do Excel', /<sheet name="Resumo" sheetId="1" r:id="rId1"\/>/.test(wb)
+      && /<sheet name="Todos os comandos" sheetId="2"/.test(wb) && /<sheet name="Todos os comandos!" sheetId="3"/.test(wb))
+    const usados = []
+    const n1 = m.nomeAba('a'.repeat(40), usados), n2 = m.nomeAba('A'.repeat(40), usados), n3 = m.nomeAba("'[x]:*?/\\'", usados)
+    ver('nome de aba: até 31 letras, sem repetir, sem caracteres proibidos', n1.length === 31 && n2.length <= 31 && n2.endsWith(' (2)') && n3 === 'x' && m.nomeAba('', []) === 'Tabela')
+    const cel = (ref) => (s2.match(new RegExp(`<c r="${ref}"[^>]*>(?:<v>[^<]*</v>|<is>.*?</is>)</c>`)) ?? [''])[0]
+    ver('data e hora saem como data', /^<c r="A2" s="3"><v>[\d.]+<\/v>/.test(cel('A2')) && /^<c r="A3" s="2"><v>\d+<\/v>/.test(cel('A3')))
+    ver('número brasileiro sai como número', /<c r="D2" s="6"><v>1234\.56<\/v>/.test(cel('D2')) && /<c r="D3"><v>7<\/v>/.test(cel('D3')))
+    ver('porcentagem sai como porcentagem', /<c r="E2" s="4"><v>0\.45<\/v>/.test(cel('E2')) && /<c r="E3" s="4"><v>1<\/v>/.test(cel('E3')))
+    ver('código com zero à esquerda e data impossível ficam como texto', /t="inlineStr"><is><t xml:space="preserve">0123</.test(cel('C2'))
+      && /t="inlineStr"><is><t xml:space="preserve">12abc</.test(cel('C3')) && /t="inlineStr"><is><t xml:space="preserve">31\/02\/2026</.test(cel('F2')))
+    ver('data ou hora impossível fica como texto', ['31/02/2026', '10/12/2026, 25:00', '10/12/2026, 10:61', '29/02/2027'].every((x) => m.celula(x).t === 's') && m.celula('29/02/2028').t === 'n')
+    ver('texto que parece fórmula fica como texto (nunca vira fórmula)', !/<f>|<f /.test(Object.values(z).join(''))
+      && /t="inlineStr"><is><t xml:space="preserve">=HYPERLINK\(&quot;x&quot;\)</.test(cel('B2')))
+    ver('cabeçalho fixo e filtro em cada coluna', /state="frozen"/.test(s2) && /<autoFilter ref="A1:F3"\/>/.test(s2)
+      && /<definedName name="_xlnm\._FilterDatabase" localSheetId="1" hidden="1">'Todos os comandos'!\$A\$1:\$F\$3<\/definedName>/.test(wb)
+      && !/localSheetId="2"/.test(wb) && /<c r="A1" s="1" t="inlineStr">/.test(s2))
+    ver('resumo com período, quem gerou e os números', /Período/.test(s1) && /Últimos 30 dias/.test(s1) && /José/.test(s1) && /Indicador/.test(s1) && /<v>0\.63<\/v>/.test(s1))
+    const lixo = m.xml('a\u0001b<&>"\'')
+    ver('caractere que o Excel não aceita é tirado e o resto escapado', lixo === 'ab&lt;&amp;&gt;&quot;\'')
+    ver('nome do arquivo sem acento, com a data', m.nomePlanilha('Relatório: Saúde', Date.UTC(2026, 11, 14, 15)) === 'relatorio-saude-2026-12-14.xlsx')
+  }
+  const pl = ler('src/telas/Planilha.tsx'), rel = ler('src/telas/Relatorio.tsx')
+  ver('botão Planilha entre Salvar PDF e WhatsApp', /📄 Salvar PDF<\/button>\s*<BotaoPlanilha dados=\{planilha\} \/>\s*<button onClick=\{zap\}>💬 WhatsApp<\/button>/.test(rel))
+  ver('planilha só é refeita quando os dados mudam (hora fixa da abertura)', /const \[geradoEm\] = useState\(Date\.now\)/.test(rel) && /paraPlanilha\(d, .+, quemGerou, geradoEm\)/.test(rel))
+  ver('celular abre a folha de compartilhar; computador baixa', /navigator\.canShare\?\.\(\{ files: \[arq\] \}\)/.test(pl) && /a\.download = arq\.name/.test(pl) && /if \(!dados\) return null/.test(pl))
+  trava(`Relatório em planilha: arquivo do Excel válido, valores tipados, nada vira fórmula e botão na barra${erros.length ? ' — falhou: ' + erros.join(', ') : ''}`, erros.length === 0)
+}
+// ---- 14/12 (dono: "as correções de falhas... deixe uma trava para não voltar") ----
+// 15) Botão central "Criar" para todos (#226). Já voltou uma vez por engano para "Comando"/"Tarefa" (#224).
+//     As opções ficam com os nomes originais: Comando, Criar Monitoramento, Criar Monitoramento de Obras, Lembrete.
+{
+  const app = semComentario(ler('src/App.tsx')), novo = semComentario(ler('src/telas/NovoItem.tsx'))
+  const central = (app.match(/<a href="#novo" className=\{'central'[\s\S]*?<\/a>/) ?? [''])[0]
+  trava('Botão central diz "Criar" para todos (não volta para Comando/Tarefa)', /aria-label="Criar"/.test(central) && /<span>Criar<\/span>/.test(central)
+    && !/nucleo \? 'Comando' : 'Tarefa'|Novo Comando|Nova Tarefa/.test(central))
+  trava('Opções do Criar com os nomes originais (Criar Monitoramento, Criar Monitoramento de Obras, Lembrete)',
+    /\/> Criar Monitoramento<\/button>/.test(novo) && /\/> Criar Monitoramento de Obras<\/button>/.test(novo) && /\/> Lembrete<\/button>/.test(novo)
+    && !/>\s*Acompanhar( obra)?\s*<|Comando aberto<\/button>/.test(novo))
+}
+// 16) Atualizar (#218 a #221, #225, #228): animação de tela inteira em cada aparência, termina com o nome nossotime.
+//     no meio da tela (leitura de 2,4 s, não pode ficar mais curta) e só recarrega o app quando saiu versão nova.
+{
+  const at = ler('src/telas/Atualizar.tsx'), css = ler('src/telas/atualizar-anim.css'), app = ler('src/App.tsx')
+  const num = (n) => Number((at.match(new RegExp(`const ${n} = (\\d+)`)) ?? [])[1])
+  trava('Atualizar: uma animação por aparência (Aurora, Cockpit, Marca) na tela inteira', /import '\.\/atualizar-anim\.css'/.test(at)
+    && /a === 'aurora' \? 'au' : a === 'cockpit' \? 'ck' : 'mc'/.test(at) && /createPortal\(/.test(at) && /className=\{`aa aa-\$\{tema\}/.test(at)
+    && ['.aa-au', '.aa-ck', '.aa-mc', '.aa-logo'].every((c) => css.includes(c)) && /import \{ AvisoVersao, BotaoAtualizar \} from '\.\/telas\/Atualizar'/.test(app))
+  trava('Atualizar: termina com o nome nossotime. no meio da tela, leitura de 2,4 s', num('LENDO') >= 2400 && num('MARCA') >= 1600
+    && /<div className="aa-logo"><img [^>]*alt="nossotime\."/.test(at) && /setFase\('marca'\)/.test(at))
+  trava('Atualizar: só recarrega com versão nova; sem versão nova a tela volta na hora', /versaoPublicada\(\)\.then\(\(v\) => Boolean\(v && v !== __VERSAO__\)\)/.test(at)
+    && /if \(nova\) \{ void atualizarAgora\(\); return \}/.test(at) && /useAtualizarComNumeros\(true\)/.test(at))
+}
+// 17) Entrada sem cliente fixo (#217 + timeadm #101): nada de "Maceió" nem frase de um cliente; nome e frase vêm do
+//     Time ADM (config/marca_nome e config/marca_frase); sem frase, a frase geral que não cita cidade nem área.
+{
+  const ent = semComentario(ler('src/telas/Entrada.tsx')), app = semComentario(ler('src/App.tsx'))
+  const marca = trecho('src/telas/Entrada.tsx', 'const TEXTO_MARCA', '\n}')
+  trava('Entrada sem cidade fixa: nome e frase vêm de cada cliente', marca.length > 0 && !/Macei|gabinete à escola|SEMED/i.test(marca)
+    && /orgaos\/\$\{ORG\}\/config\/marca_frase/.test(ent) && /orgaos\/\$\{ORG\}\/config\/marca_nome/.test(ent) && /\{frase \|\| t\.sub\}/.test(ent)
+    && !/useState\('SEMED Macei|useState\('[^']*Macei/.test(app + ent))
+}
+// 18) Abertura sem o logo parado (#228): com o perfil guardado no aparelho o app abre direto enquanto confere no banco;
+//     o banco continua mandando e ao sair os perfis guardados são apagados.
+{
+  const app = semComentario(ler('src/App.tsx'))
+  trava('Abertura sem o logo parado: abre com o perfil guardado e o banco confere', /const chavePerfil = \(uid: string\) => `nt_eu:\$\{uid\}:\$\{INST\}:\$\{ORG\}`/.test(app)
+    && /setEu\(lerVisita\(\) \? undefined : perfilGuardado\(user\.uid\)\)/.test(app) && /m && m\.ativo && m\.id === uid \? m : undefined/.test(app)
+    && /if \(!u\) \{ setEu\(null\); esquecerPerfis\(\) \}/.test(app) && /guardarPerfil\(user\.uid, null\); return semPerfil\(\)/.test(app) && /guardarPerfil\(user\.uid, m\); setEu\(m\)/.test(app))
+}
+// 19) Senha de 6 dígitos só pelo servidor (dono 14/12: "Sim para o banco com senha", "Proteger a senha e o botão").
+//     a) "Configurar ação padrão": as telas só chamam a versão com senha, e quem volta o painel ao padrão é o servidor.
+//     b) A função senhaSeis é testada de verdade com banco falso: cria só a primeira senha, troca só com a atual (ou entrada
+//        recente), confere com trava de tentativas, ação padrão só com a senha certa, "Entrar como" nunca cria nem troca.
+//     c) O app não grava pins/{uid} nem lê o resumo da senha: só pede ao servidor.
+{
+  const { readdirSync, statSync } = await import('node:fs')
+  const crypto = await import('node:crypto')
+  const fonte = ler('src/lib/padraoComSenha.ts')
+  const pedidos = []
+  const comp = await tentar(async () => {
+    const corpo = stripTypeScriptTypes(fonte.replace(/^import .*$/gm, '').replace(/export /g, '')) + '\nreturn { voltarPadraoComSenha, voltarPadraoSalaComSenha }'
+    const m = new Function('pedirSenha', 'pedirAoServidor', 'INST', 'perfilDoPainel', corpo)(
+      async (_motivo, executar) => { if (typeof executar !== 'function') return false; await executar('482915'); return true },
+      async (c) => { pedidos.push(c) }, 'prefeitura-x', () => 'secretario')
+    await m.voltarPadraoComSenha(); await m.voltarPadraoSalaComSenha()
+    return JSON.stringify(pedidos) === JSON.stringify([{ acao: 'padrao', pin: '482915', inst: 'prefeitura-x', perfil: 'secretario' }, { acao: 'padraoSala', pin: '482915' }])
+  })
+  const arquivos = []
+  const andar = (d) => { for (const n of readdirSync(d)) { const p = d + '/' + n; if (statSync(p).isDirectory()) andar(p); else if (/\.(tsx?|jsx?)$/.test(n)) arquivos.push(p) } }
+  andar(raiz + 'src')
+  const diretos = [], botoesSemSenha = [], gravaPin = []
+  let botoes = 0
+  for (const p of arquivos) {
+    const rel = p.slice(raiz.length)
+    const t = semComentario(readFileSync(p, 'utf8'))
+    if (rel !== 'src/lib/padraoComSenha.ts' && /\bvoltarPadrao(Sala)?\b/.test(t)) diretos.push(rel)
+    if (/(set|update|remove)\(\s*ref\([^)]*`pins\/|pins\/\$\{[^}]+\}\/(hash|salt|erros)/.test(t)) gravaPin.push(rel)
+    for (const b of t.match(/<button[^>]*>(?:(?!<\/button>)[\s\S])*?Configurar ação padrão\s*<\/button>/g) ?? []) {
+      botoes++
+      if (!/onClick=\{\(\) => void voltarPadrao(Sala)?ComSenha\(\)\}/.test(b)) botoesSemSenha.push(rel)
+    }
+  }
+  trava(`Configurar ação padrão pede a senha e o servidor faz${diretos.length ? ' — sem senha em: ' + diretos.join(', ') : ''}${botoesSemSenha.length ? ' — botão sem senha em: ' + botoesSemSenha.join(', ') : ''}`,
+    comp === true && diretos.length === 0 && botoesSemSenha.length === 0 && botoes >= 4 && /<JanelaSenha \/>/.test(ler('src/App.tsx'))
+    && /else if \(executar\) await executar\(pin\)/.test(ler('src/telas/PedirSenha.tsx')))
+  trava(`App não grava nem lê o resumo da senha de 6 dígitos${gravaPin.length ? ' — em: ' + gravaPin.join(', ') : ''}`, gravaPin.length === 0
+    && /acao: 'conferir'/.test(ler('src/lib/pin.ts')) && /acao: 'criar'/.test(ler('src/lib/pin.ts')) && /pins\/\$\{uid\}\/criado_em/.test(ler('src/lib/pin.ts')))
+
+  // banco falso em memória (caminhos com "/"), com transaction
+  const banco = {}
+  const k = (p) => p.split('/').filter(Boolean)
+  const pegar = (p) => k(p).reduce((o, x) => (o == null ? undefined : o[x]), banco)
+  const por = (p, v) => { const c = k(p); let o = banco; for (const x of c.slice(0, -1)) o = o[x] ??= {}; if (v == null) delete o[c.at(-1)]; else o[c.at(-1)] = JSON.parse(JSON.stringify(v)) }
+  const no = (p) => ({ get: async () => ({ val: () => pegar(p) ?? null, exists: () => pegar(p) != null }), set: async (v) => por(p, v), remove: async () => por(p, null),
+    update: async (v) => { for (const [x, y] of Object.entries(v)) por(p + '/' + x, y) }, transaction: async (f) => { const r = f(JSON.parse(JSON.stringify(pegar(p) ?? null))); if (r !== undefined) por(p, r) } })
+  const agoraS = () => Math.floor(Date.now() / 1000)
+  const tokens = { ana: { uid: 'ana', auth_time: agoraS() - 3600 }, anaNova: { uid: 'ana', auth_time: agoraS() }, esp: { uid: 'ana', auth_time: agoraS(), espelho: { por: 'dono', ate: Date.now() + 60000 } } }
+  const falsos = { '@google-cloud/functions-framework': { http: () => {} }, crypto,
+    'firebase-admin': { database: () => ({ ref: (p) => no(p ?? '') }), auth: () => ({ verifyIdToken: async (t) => tokens[t] ?? Promise.reject(new Error('x')) }) } }
+  const ap = carregarFuncao('functions/apagar.js', falsos)
+  const fx = carregarFuncao('functions/senha.js', { ...falsos, './apagar': ap })
+  const pedir = async (corpo, tk = 'ana') => {
+    let st = 200, js = {}
+    const res = { set() {}, status(n) { st = n; return this }, json(x) { js = x; return this }, send() { return this } }
+    await fx.tratar({ method: 'POST', body: corpo, get: (h) => (h === 'Authorization' ? 'Bearer ' + tk : h === 'Origin' ? 'https://nossotime.site' : '') }, res)
+    return [st, js]
+  }
+  const ok = []
+  try {
+    if (!fx || !ap) throw new Error('não carregou')
+    ok.push((await pedir({ acao: 'criar', pin: '111111' }))[0] === 400)
+    ok.push((await pedir({ acao: 'criar', pin: '482915' }, 'esp'))[0] === 403 && pegar('pins/ana') === undefined)
+    ok.push((await pedir({ acao: 'criar', pin: '482915' }))[0] === 200 && /^[0-9a-f]{64}$/.test(pegar('pins/ana/hash')) && !JSON.stringify(banco).includes('482915'))
+    ok.push((await pedir({ acao: 'criar', pin: '730164' }))[0] === 409)
+    ok.push((await pedir({ acao: 'conferir', pin: '482915' }))[0] === 200)
+    ok.push((await pedir({ acao: 'conferir', pin: '000001' }))[0] === 403)
+    ok.push((await pedir({ acao: 'trocar', nova: '730164' }))[1].codigo === 'entrar-de-novo')
+    ok.push((await pedir({ acao: 'trocar', atual: '000001', nova: '730164' }))[0] === 403)
+    ok.push((await pedir({ acao: 'trocar', nova: '730164' }, 'esp'))[0] === 403)
+    ok.push((await pedir({ acao: 'trocar', atual: '482915', nova: '730164' }))[0] === 200 && (await pedir({ acao: 'conferir', pin: '730164' }))[0] === 200)
+    ok.push((await pedir({ acao: 'trocar', nova: '264019' }, 'anaNova'))[0] === 200 && (await pedir({ acao: 'conferir', pin: '264019' }))[0] === 200)
+    for (let i = 0; i < 5; i++) await pedir({ acao: 'conferir', pin: '000002' })
+    ok.push((await pedir({ acao: 'conferir', pin: '264019' }))[0] === 429)
+    por('seguranca/pin_erros/ana', null)
+    por('paineis/ana', { ocultos: ['a'], ordem: { lado: ['b'] }, fixados: { f1: { tipo: 'item', org: 'o', ref: 'r', id: 'f1' } }, sala: { kpi1: 'f1' }, sala_max: 'kpi1' })
+    por('instituicoes/pm/config/painel_padrao/secretario', { ordem: { lado: ['z'] }, fixados: { p1: { tipo: 'item', org: 'o', ref: 'r', id: 'p1' }, p2: { tipo: 'unidade', org: 'o', ref: 'u', id: 'p2' } } })
+    ok.push((await pedir({ acao: 'padrao', pin: '000003', inst: 'pm', perfil: 'secretario' }))[0] === 403 && pegar('paineis/ana/ocultos')?.[0] === 'a')
+    ok.push((await pedir({ acao: 'padrao', pin: '264019', inst: 'pm', perfil: 'secretario' }))[0] === 200 && pegar('paineis/ana/ocultos') === undefined
+      && pegar('paineis/ana/ordem/lado/0') === 'z' && Object.keys(pegar('paineis/ana/fixados')).sort().join() === 'f1,p2' && pegar('paineis/ana/sala/kpi1') === 'f1')
+    ok.push((await pedir({ acao: 'padraoSala', pin: '264019' }))[0] === 200 && pegar('paineis/ana/sala') === undefined)
+  } catch { ok.push(false) }
+  trava(`Senha de 6 dígitos só pelo servidor: criar, trocar, conferir e ação padrão (${ok.filter(Boolean).length} de ${ok.length})`,
+    ok.length === 15 && ok.every(Boolean) && /require\('\.\/senha'\)/.test(ler('functions/index.js')) && /gcloud functions deploy senhaSeis/.test(ler('functions/publicar-acoes.sh')))
+}
+// Configurações (dono 14/12): só os 3 modelos e as cores; com outra cor escolhida dá para ver e voltar à cor padrão do modelo.
+{
+  const aj = ler('src/telas/Ajustes.tsx')
+  trava('Configurações: só Modelo da tela e Cores do app (sem Tela do celular, Layout do painel e Menu no computador)',
+    !/TELAS_CELULAR|LAYOUTS_PAINEL|MODELOS_LATERAL/.test(aj) && /'Modelo da tela'/.test(aj) && /'Cores do app'/.test(aj))
+  trava('Cores do app: ver e voltar à cor padrão do modelo', />Ver a cor padrão</.test(aj) && />Voltar à cor padrão</.test(aj) && /Cor padrão do modelo \$\{modelo\.nome\}/.test(aj)
+    && /cfg\.tema \|\| padrao\)/.test(ler('src/telas/banco/Banco.tsx')))
+}
+// 20) Regras do banco (dono 14/12, "Proteger a senha"): o aparelho não grava pins/{uid} nem lê o resumo da senha; só vê criado_em.
+{
+  const r = tentar(() => JSON.parse(ler('firebase/database.rules.json')).rules.pins)
+  const texto = JSON.stringify(r ?? null)
+  trava('Banco: senha de 6 dígitos só o servidor grava e lê (pins/{uid})', Boolean(r) && !texto.includes('.write') && !('.read' in r) && !('.read' in (r.$uid ?? {}))
+    && Object.keys(r.$uid ?? {}).join() === 'criado_em' && r.$uid.criado_em['.read'] === 'auth != null && auth.uid === $uid')
+}
+// 21) "Esqueci a senha de 6 dígitos" (dono 14/12): na janela da senha, troca com a senha de entrar (nunca sem ela)
+//     e nunca no "Entrar como".
+{
+  const ps = semComentario(ler('src/telas/PedirSenha.tsx'))
+  trava('Esqueci a senha de 6 dígitos: só com a senha de entrar, nunca no Entrar como', /await confirmarSenhaAtual\(u, senhaLogin\)\s*await trocarPin\(null, pin\)/.test(ps)
+    && /\{!criar && !emEspelho\(\) && <button[\s\S]{0,200}?\{esqueci \? 'Lembrei a senha de 6 dígitos' : 'Esqueci a senha de 6 dígitos'\}/.test(ps)
+    && /\(!esqueci \|\| Boolean\(senhaLogin\)\)/.test(ps))
+}
+// 22) Foto do perfil (dono 14/12, nos 4 apps): cada pessoa coloca a própria foto (recortada e reduzida no aparelho),
+//     ela aparece no avatar e, sem foto, voltam as iniciais. Só a própria pessoa grava (banco e Storage).
+{
+  const f = ler('src/lib/fotoPerfil.tsx')
+  const r = tentar(() => JSON.parse(ler('firebase/database.rules.json')).rules.fotos)
+  const st = ler('firebase/storage.rules')
+  trava('Foto do perfil: recorte e redução no aparelho (512 px, JPEG) e caminho perfis/{uid}', /LADO_FOTO = 512/.test(f) && /toBlob\(ok, 'image\/jpeg'/.test(f) && /`perfis\/\$\{uid\}\/\$\{Date\.now\(\)\}\.jpg`/.test(f) && /ref\(db, `fotos\/\$\{uid\}`\)/.test(f))
+  trava('Foto do perfil: avatar mostra a foto e, sem foto, as iniciais', /<FotoOu uid=\{uid\}>\{iniciais\(nome\)\}<\/FotoOu>/.test(ler('src/ui.tsx')) && /<FotoOu uid=\{eu\.id\}>/.test(ler('src/App.tsx')))
+  trava('Foto do perfil: botão de trocar a foto em Configurações > Meu perfil', /<TrocarFoto uid=\{eu\.id\}/.test(ler('src/telas/Ajustes.tsx')))
+  trava('Banco: só a própria pessoa grava fotos/{uid}; quem entrou lê', Boolean(r) && r['.read'] === 'auth != null' && r.$uid?.['.write'] === 'auth != null && auth.uid === $uid' && !('.write' in r)
+    && /beginsWith\('perfis\/' \+ \$uid \+ '\/'\)/.test(r.$uid?.caminho?.['.validate'] ?? ''))
+  const bloco = st.slice(st.indexOf('match /perfis/{uid}/{arquivo}'), st.indexOf('\n    }', st.indexOf('match /perfis/{uid}/{arquivo}')))
+  trava('Storage: só a própria pessoa grava a foto em perfis/{uid} (até 1 MB, imagem)', /allow create, update: if request\.auth != null && request\.auth\.uid == uid\s+&& request\.resource\.size < 1024 \* 1024/.test(bloco) && /allow get: if request\.auth != null;/.test(bloco))
+}
+// 23) Lembrete no botão Criar (dono 14/12): Servidor(a) e gabinetes também veem e criam lembrete (não só o Núcleo).
+{
+  const mod = ler('src/lib/modelo.ts'), novo = ler('src/telas/NovoItem.tsx'), cx = ler('src/telas/Caixa.tsx')
+  trava('Lembrete no Criar para Servidor(a) e gabinetes (não só o Núcleo)',
+    /export const podeLembrete = \(t\?: Tipo\) => ehNucleo\(t\) \|\| t === 'setor'/.test(mod)
+    && /ehNucleo = \(t\?: Tipo\) => t === 'secretario' \|\| t === 'gabinete' \|\| t === 'assessoria' \|\| ehGabinetePrefeito\(t\)/.test(mod)
+    && /const lembrete = podeLembrete\(eu\.tipo\)/.test(novo) && /\{lembrete && <button[^\n]*> Lembrete<\/button>\}/.test(novo)
+    && /useAbertos\(eu && comLembrete \? eu\.id : ''\)/.test(cx)
+    && /const podeLembrete = true/.test(ler('functions/comandoVoz.js')))
+}
+{
+  const ab = tentar(() => JSON.parse(ler('firebase/database.rules.json')).rules.instituicoes.$inst.orgaos.$org.abertos)
+  const w = ab?.$uid?.['.write'] ?? ''
+  trava('Banco: Servidor grava o próprio lembrete, e só o próprio (abertos/{uid})', w.endsWith('&& (auth.uid === $uid))') && !w.includes("=== 'secretario'") && !String(ab?.['.write'] ?? '').length)
+}
 await import('../src/chamada/trava.mjs')
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

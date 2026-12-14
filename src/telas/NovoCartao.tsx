@@ -1,3 +1,4 @@
+import { pedirSenha } from './PedirSenha'
 import { useState } from 'react'
 import { push } from 'firebase/database'
 import { no } from '../lib/firebase'
@@ -39,8 +40,9 @@ export function NovoCartao({ fechar }: { fechar: () => void }) {
         <div className="cp-acoes">
           <button type="button" className="cp-sec" onClick={fechar}>Cancelar</button>
           <button type="button" className="cp-ouro" disabled={ocupado || !titulo.trim()} onClick={() => void executar(async () => {
-            const anexos = arquivos.length ? await enviarVarios('cartoes', arquivos) : []
             if (link.trim() && !urlSegura(link)) throw new Error('Use um link https sem usuário e senha.')
+            if (!(await pedirSenha(`Pôr o cartão "${titulo.trim()}" no painel de ${quem === 'nucleo' ? 'todo o Núcleo' : 'todos'}.`))) return
+            const anexos = arquivos.length ? await enviarVarios('cartoes', arquivos) : []
             await push(no('config', 'blocos'), { tipo: 'cartao', url: link.trim() ? urlSegura(link) : '', titulo: titulo.trim(), texto: texto.trim(), tamanho, anexos, quem, criado_em: Date.now() })
             fechar()
           })}>Criar cartão</button>

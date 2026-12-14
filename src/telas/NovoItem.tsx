@@ -1,12 +1,20 @@
 import { Ajuda } from './Ajuda'
 import { useEffect, useState } from 'react'
-import { criarItem, enviarParaSecretaria, escutarPessoasDe, type SecretarioInst } from '../lib/dados'
+import { criarAssunto, criarItem, enviarParaSecretaria, gerarEtapas, escutarPessoasDe, type SecretarioInst } from '../lib/dados'
 import { ORG } from '../lib/firebase'
-import { assinatura, doCampo, ehNucleo, euTopo, NIVEIS, paraCampo, podeMarcar, type Formato, type Membro, type Nivel } from '../lib/modelo'
+import { assinatura, doCampo, ehNucleo, podeLembrete, euTopo, NIVEIS, paraCampo, podeMarcar, type Formato, type Membro, type Nivel } from '../lib/modelo'
 import { EscolherArquivos, EscolherPessoas, TextoComArroba, Titulo, marcadosNoTexto, useAcao } from '../ui'
 import { NovoAberto } from './Abertos'
-import { ComandoVoz, EscolhaComando, type EnvioComando } from './ComandoVoz'
+import { ComandoVoz, EscolhaComando, type EnvioComando, type PreLembrete } from './ComandoVoz'
 import { dispositivoAgora } from '../lib/bloqueio'
+import { Icone } from '../icones'
+import { Repeticao } from './Repeticao'
+import { useFeriasOrgao } from '../lib/usarFerias'
+import { useAssuntos } from '../lib/usarAssuntos'
+import { EscolherA } from './Assuntos'
+import { montar, type Repeticao as Rep } from '../lib/repeticao'
+import { ModelosFaixa, SalvarModelo } from './Modelos'
+import { apagarModelo, guardarModelo, modeloDe, prazoDoModelo, useModelos, usouModelo, type ModeloComando } from '../lib/modelosComando'
 
 /** Núcleo (Secretário, Gabinete, Assessoria) envia Comando para todos. Setor envia Chamado só para setores. */
 export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Membro; membros: Membro[]; online: Set<string>; ir: (h: string) => void; secretarias?: { org: string; nome: string }[] }) {
@@ -14,8 +22,12 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
   const tipo: 'comando' | 'chamado' = nucleo ? 'comando' : 'chamado'
   const nomeTipo = nucleo ? 'Comando' : 'Tarefa'
   const [formato, setFormato] = useState<Formato>('simples')
-  // Comando aberto: só o Núcleo; sem responsável, vai para as Demandas de quem criou
-  const [aberto, setAberto] = useState(() => nucleo && location.hash === '#novo/aberto')
+  // Lembrete (antes "Comando aberto"): sem responsável, vai para as Demandas de quem criou.
+  // Dono 14/12: Servidor(a) e gabinetes também criam (antes só o Núcleo)
+  const lembrete = podeLembrete(eu.tipo)
+  const [aberto, setAberto] = useState(() => lembrete && location.hash === '#novo/aberto')
+  // 14/12: lembrete falado no Por voz abre o formulário de Lembrete já preenchido
+  const [preLembrete, setPreLembrete] = useState<PreLembrete | undefined>()
   const [nivel, setNivel] = useState<Nivel>('normal')
   // mensagem do chat convertida em Comando/Chamado (vem pronta)
   const [pre] = useState<{ titulo?: string; descricao?: string; destino?: string }>(() => {
@@ -24,10 +36,16 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
   // Comando por voz (dono 08/12, Modelo C): no celular, o botão Comando abre a escolha Por voz / Manual
   const [modo, setModo] = useState<'escolha' | 'voz' | 'manual'>(() => (dispositivoAgora() === 'celular' && location.hash === '#novo' && !pre.titulo && !pre.destino ? 'escolha' : 'manual'))
   const [titulo, setTitulo] = useState(pre.titulo ?? '')
+  const ferias = useFeriasOrgao()
   const [descricao, setDescricao] = useState(pre.descricao ?? '')
   const [prazo, setPrazo] = useState(paraCampo(Date.now() + 2 * 864e5))
+  // sugestão 3 (14/12): comando/tarefa que se repete toda semana ou todo mês (o dia vem do prazo)
+  const [rep, setRep] = useState<Rep | null>(null)
   const [destinos, setDestinos] = useState<string[]>(pre.destino ? [pre.destino] : [])
   const [local, setLocal] = useState('')
+  // sugestão 9 (14/12, desenho A): assuntos do cartão (lista da minha secretaria; até 3)
+  const todosAssuntos = useAssuntos()
+  const [assuntos, setAssuntos] = useState<string[]>([])
   const [arquivos, setArquivos] = useState<File[]>([])
   // Modo Prefeitura: quem abre escolhe a secretaria que vai resolver
   const [sec, setSec] = useState(ORG)
@@ -50,6 +68,15 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
   // B2-25 (dono, 06/12): todo comando tem responsável. Uma pessoa marcada = ela; várias = o chefe escolhe uma.
   const [respCmd, setRespCmd] = useState('')
   const respDoComando = escolhidos.length === 1 ? escolhidos[0].id : escolhidos.some((m) => m.id === respCmd) ? respCmd : ''
+  // sugestão 4 (14/12, desenho A): modelos de cada pessoa; um toque preenche o formulário
+  const modelos = useModelos(eu.id).filter((m) => nucleo || m.formato !== 'obra')
+  const [modeloAtivo, setModeloAtivo] = useState('')
+  function aplicarModelo(m: ModeloComando) {
+    const ids = new Set(possiveis.map((p) => p.id))
+    setModeloAtivo(m.id); setFormato(m.formato); setNivel(m.nivel); setTitulo(m.titulo); setDescricao(m.descricao ?? '')
+    setDestinos(m.destinos.filter((d) => ids.has(d))); setPrazo(prazoDoModelo(m, Date.now())); setRep(m.repetir ? { freq: m.repetir } : null); setLocal(m.local ?? '')
+  }
+  const nomeDe = (id: string) => possiveis.find((p) => p.id === id)?.nome ?? ''
 
   /** Cria o comando/monitoramento (formulário manual e comando por voz usam o mesmo caminho). */
   async function criarEnviar(e: EnvioComando) {
@@ -57,43 +84,51 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
     const dados = {
       tipo, nivel: e.nivel, formato: e.formato, titulo: e.titulo, descricao: e.descricao || undefined, prazo: e.prazo, local: e.local || undefined,
       ...(e.formato !== 'simples' ? { medida: 'pct' as const, pct_parte: true, responsaveis: [e.responsavel] } : { responsaveis: [e.responsavel] }),
+      ...(rep && modo === 'manual' ? { repetir: montar(rep, e.prazo, Date.now()) } : {}),
     }
+    const meusAssuntos = modo === 'manual' && assuntos.length ? Object.fromEntries(assuntos.map((a) => [a, true as const])) : undefined
     // um comando em cada secretaria de quem foi marcado (o meu órgão fica sem org)
     const porOrg = new Map<string, typeof marcados>()
     for (const m of marcados) { const o = m.org && m.org !== ORG ? m.org : ''; porOrg.set(o, [...(porOrg.get(o) ?? []), m]) }
     let id = ''
     for (const [o, grupo] of porOrg) {
       // comando do topo em várias secretarias: cada uma tem o seu responsável (o escolhido, se for de lá; senão o primeiro marcado)
-      const d = { ...dados, responsaveis: [grupo.some((m) => m.id === e.responsavel) ? e.responsavel : grupo[0].id] }
+      // os assuntos são da lista da minha secretaria: só vão no comando que fica nela
+      const d = { ...dados, responsaveis: [grupo.some((m) => m.id === e.responsavel) ? e.responsavel : grupo[0].id], ...(!o && meusAssuntos ? { assuntos: meusAssuntos } : {}) }
       const novo = await criarItem(eu, d, grupo, e.arquivos, o || undefined); if (!o) id = novo
+      // sugestão 5 (14/12): todo monitoramento, de qualquer assunto, ganha cartões e etapas da IA (roda no servidor; falha não desfaz o item)
+      if (e.formato !== 'simples') void gerarEtapas(novo, o || undefined).catch(() => undefined)
     }
+    if (modeloAtivo && modo === 'manual') void usouModelo(eu.id, modeloAtivo).catch(() => undefined)
     if (!id) { ir('#painel'); return }
     ir('#item/' + id)
   }
 
   if (modo === 'escolha') return <EscolhaComando nomeTipo={nomeTipo} voz={() => setModo('voz')} manual={() => setModo('manual')} />
-  if (modo === 'voz') return <ComandoVoz nucleo={nucleo} nomeTipo={nomeTipo} possiveis={possiveis} minhaSec={minhaSec} online={online} voltar={() => setModo('escolha')} enviar={criarEnviar} />
+  if (modo === 'voz') return <ComandoVoz ferias={ferias} nucleo={nucleo} nomeTipo={nomeTipo} possiveis={possiveis} minhaSec={minhaSec} online={online} voltar={() => setModo('escolha')} enviar={criarEnviar}
+    reuniao={(r) => { sessionStorage.setItem('pre_reuniao', JSON.stringify(r)); ir('#reunioes') }}
+    lembrete={(l) => { setPreLembrete(l); setAberto(true); setSec(ORG); setModo('manual') }} />
 
   const tipos = (
     <div className="opcoes">
       <p className="dica aj-linha" style={{ flexBasis: '100%' }}>O que criar<Ajuda chave="formato" /></p>
-      <button type="button" className={'opcao' + (!aberto && formato === 'simples' ? ' on' : '')} onClick={() => { setAberto(false); setFormato('simples') }}>📣 {nomeTipo}</button>
-      <button type="button" className={'opcao' + (!aberto && formato === 'monitoramento' ? ' on' : '')} onClick={() => { setAberto(false); setFormato('monitoramento') }}>📈 Criar Monitoramento</button>
-      {nucleo && <button type="button" className={'opcao' + (!aberto && formato === 'obra' ? ' on' : '')} onClick={() => { setAberto(false); setFormato('obra') }}>🏗️ Criar Monitoramento de Obras</button>}
-      {nucleo && <button type="button" className={'opcao' + (aberto ? ' on' : '')} onClick={() => { setAberto(true); setSec(ORG) }}>➕ Comando aberto</button>}
+      <button type="button" className={'opcao' + (!aberto && formato === 'simples' ? ' on' : '')} onClick={() => { setAberto(false); setFormato('simples') }}><Icone n="avisos" t={20} /> {nomeTipo}</button>
+      <button type="button" className={'opcao' + (!aberto && formato === 'monitoramento' ? ' on' : '')} onClick={() => { setAberto(false); setFormato('monitoramento') }}><Icone n="grafico" t={20} /> Criar Monitoramento</button>
+      {nucleo && <button type="button" className={'opcao' + (!aberto && formato === 'obra' ? ' on' : '')} onClick={() => { setAberto(false); setFormato('obra') }}><Icone n="unidades" t={20} /> Criar Monitoramento de Obras</button>}
+      {lembrete && <button type="button" className={'opcao' + (aberto ? ' on' : '')} onClick={() => { setAberto(true); setSec(ORG) }}><Icone n="relogio" t={20} /> Lembrete</button>}
     </div>
   )
   if (aberto) return (
     <>
-      <Titulo sobre={assinatura(eu)} titulo="Novo comando aberto" />
+      <Titulo sobre={assinatura(eu)} titulo="Novo lembrete" />
       <div className="form">{tipos}</div>
-      <NovoAberto eu={eu} ir={ir} />
+      <NovoAberto key={preLembrete ? 'voz' : 'manual'} eu={eu} ir={ir} pre={preLembrete} />
     </>
   )
 
   return (
     <>
-      <Titulo sobre={assinatura(eu)} titulo={`Novo ${nomeTipo}`} />
+      <Titulo sobre={assinatura(eu)} titulo={`${nucleo ? "Novo" : "Nova"} ${nomeTipo}`} />
       <Mensagens />
       <form className="form" onSubmit={(e) => {
         e.preventDefault()
@@ -119,17 +154,20 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
             {outraSec && <small className="dica">Vai para a entrada da outra secretaria. Lá eles aceitam (e resolvem) ou recusam com justificativa. Você acompanha no Painel.</small>}
           </label>
         )}
+        {!outraSec && <ModelosFaixa modelos={modelos} aplicar={aplicarModelo} apagar={(id) => { void apagarModelo(eu.id, id); if (id === modeloAtivo) setModeloAtivo('') }} nomeDe={nomeDe} ativo={modeloAtivo} />}
         {!outraSec && tipos}
         <p className="dica aj-linha">Urgência<Ajuda chave="urgencia" /></p>
         <div className="opcoes niveis">
           {NIVEIS.map((n) => <button type="button" key={n.n} className={'opcao nivel-' + n.n + (nivel === n.n ? ' on' : '')} onClick={() => setNivel(n.n)}>{n.nome}</button>)}
         </div>
         <label className="campo">Título<input value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={140} required /></label>
+        {!outraSec && <EscolherA assuntos={todosAssuntos} escolhidos={assuntos} mudar={setAssuntos} texto={`${titulo} ${descricao}`} criar={(nome, cor) => criarAssunto(eu, nome, cor, todosAssuntos)} />}
         <div className="campo"><span className="aj-linha">Descrição<Ajuda chave="arroba" /></span><TextoComArroba valor={descricao} mudar={setDescricao} rows={4} pessoas={outraSec ? [] : possiveis} online={online} placeholder="Use @ para marcar alguém" /></div>
         <label className="campo">Prazo<input type="datetime-local" value={prazo} onChange={(e) => setPrazo(e.target.value)} required /></label>
+        {!outraSec && <Repeticao valor={rep} mudar={setRep} prazo={doCampo(prazo)} nomeTipo={nomeTipo} />}
         {formato === 'obra' && <label className="campo">Local da obra<input value={local} onChange={(e) => setLocal(e.target.value)} placeholder="Ex.: EM Padre Brandão" /></label>}
         {!outraSec && <div className="campo">Para quem{!nucleo && <small className="dica"> (Tarefa vai só para setores)</small>}
-          <EscolherPessoas membros={possiveis} escolhidos={destinos} mudar={setDestinos} online={online} fixos={topo ? possiveis.filter((m) => m.tipo === 'secretario') : undefined} />
+          <EscolherPessoas membros={possiveis} escolhidos={destinos} mudar={setDestinos} online={online} ferias={ferias} fixos={topo ? possiveis.filter((m) => m.tipo === 'secretario') : undefined} />
         </div>}
         {formato !== 'simples' && !outraSec && escolhidos.length > 1 && (
           <label className="campo">Quem é o responsável pela porcentagem?<Ajuda chave="responsavel" />
@@ -143,7 +181,10 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
         {formato !== 'simples' && !outraSec && escolhidos.length === 1 && <p className="dica">Responsável pela porcentagem: <b>{escolhidos[0].nome}</b> (só uma pessoa marcada).</p>}
         {formato !== 'simples' && !outraSec && <p className="dica">Monitoramento é sempre com porcentagem. Sem porcentagem é um {nomeTipo}.</p>}
         {!outraSec && <EscolherArquivos arquivos={arquivos} mudar={setArquivos} />}
-        <button className="primario largo" disabled={ocupado}>{ocupado ? 'Enviando…' : `Enviar ${formato === 'obra' ? 'Monitoramento de Obras' : formato === 'monitoramento' ? 'Monitoramento' : nomeTipo}`}</button>
+        <div className="md-enviar">
+          {!outraSec && <SalvarModelo sugestao={titulo} pode={!!titulo.trim() && destinos.length > 0} salvar={(nome) => guardarModelo(eu.id, modeloDe({ titulo, descricao, nivel, formato, destinos, prazo, repetir: rep?.freq, local: formato === 'obra' ? local : undefined }, nome, Date.now()))} />}
+          <button className="primario largo" disabled={ocupado}>{ocupado ? 'Enviando…' : `Enviar ${formato === 'obra' ? 'Monitoramento de Obras' : formato === 'monitoramento' ? 'Monitoramento' : nomeTipo}`}</button>
+        </div>
       </form>
     </>
   )

@@ -66,3 +66,9 @@
 .cv-libera-bts { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px }
 .cv-libera-bts button { display:inline-flex; align-items:center; gap:6px; min-height:44px; padding:0 14px; border-radius:12px; border:1px solid rgba(255,255,255,.18); background:rgba(255,255,255,.06); color:#e6edf7; font-size:14.5px; font-weight:700 }
 .cv-libera-bts .cv-libera-sim { flex:1 1 180px; justify-content:center; background:#e5534b; border:0; color:#fff }
+
+/* 14/12: pergunta da IA quando falta o dia ou os participantes da reunião */
+.cv-pergunta { display:grid; gap:6px }
+.cv-pergunta b { font-size:15.5px; line-height:1.35; overflow-wrap:anywhere }
+.cv-pergunta small { color:#d9c58f; font-size:13px }
+.cv-pergunta button { justify-self:start; padding:6px 10px; border-radius:9px; border:1px solid rgba(227,179,65,.5); background:transparent; color:#f6dc96; font:inherit; font-size:13px }

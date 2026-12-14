@@ -8,6 +8,7 @@
 const functions = require('@google-cloud/functions-framework')
 const admin = require('firebase-admin')
 const { tokensDe } = require('./aparelhos')
+const { textoNivel } = require('./niveis')
 admin.initializeApp({ databaseURL: 'https://timeoperacao-eb6d2-default-rtdb.firebaseio.com' })
 
 /** B2-03: monta a mensagem completa do aviso (cartão, nível, prazo, descrição) e manda pelo WhatsApp. */
@@ -19,7 +20,7 @@ async function whatsappDoAviso(inst, org, uid, aviso) {
     const it = (await admin.database().ref(`instituicoes/${inst}/orgaos/${org}/itens/${aviso.item}`).get()).val()
     if (it) {
       const prazo = it.prazo ? new Date(it.prazo).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' }) : ''
-      const nivel = { urgente: 'urgente', alta: 'prioridade alta', normal: 'normal', baixa: 'prioridade baixa' }[it.nivel] || ''
+      const nivel = textoNivel(it.nivel) // normal, média e urgente (sugestão 2, 14/12)
       detalhes = [detalhes, [nivel, prazo && `prazo ${prazo}`].filter(Boolean).join(', '), it.descricao && `"${String(it.descricao).slice(0, 300)}"`].filter(Boolean).join(' · ')
     }
   }
@@ -147,6 +148,7 @@ require('./coleta')
 require('./cobrancas') // cobrança séria: reenvio em 2 horas (função HTTP reenviarCobrancas)
 require('./ia') // IA do app (Gemini) com limite de gasto por cliente
 require('./apagar') // apagar vistoria só com a senha de 6 dígitos (função apagarVistoria)
+require('./senha') // dono 14/12: senha de 6 dígitos criada, trocada e conferida só pelo servidor (função senhaSeis)
 require('./espelho') // dono 13/12: entrar como qualquer cliente ou usuário pelo Time ADM (função entrarComo)
 require('./assistenteAdm') // assistente do dono no Time ADM (Claude)
 require('./whatsapp') // Modelo B do WhatsApp dos chefes (desligado até WHATSAPP_LIGADO=1)
@@ -194,3 +196,9 @@ functions.cloudEvent('chamadaPush', async (ev) => {
 })
 functions.http('chamadaServidores', chamadas.chamadaServidores)
 functions.cloudEvent('chamadaUso', chamadas.chamadaUso)
+
+/* ------------------------------------------------------------------ Substituto nas férias (sugestão 7, 14/12)
+ * O que entra na caixa de quem está de férias entra também na caixa do substituto. Ver ferias.js.
+ */
+const ferias = require('./ferias')
+functions.cloudEvent('feriasCaixa', ferias.feriasCaixa)

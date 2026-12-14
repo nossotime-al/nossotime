@@ -228,7 +228,7 @@ const nossoTime = {
         itens: {
           // B2-15: busca dos comandos de um chefe (orderByChild criador + equalTo) por quem pode ver a tela dele
           '.read': ou(veTudo, gabInst, dono, e(`query.orderByChild === 'criador'`, veTelaDe("query.equalTo + ''"))),
-          '.indexOn': ['criado_em', 'criador', 'ultima_cobranca'],
+          '.indexOn': ['criado_em', 'criador', 'ultima_cobranca', 'repetir/proxima', 'arquivado/em'],
           $id: {
             '.read': ou(e(ativo, ou(`data.child('criador').val() === auth.uid`, `data.child('participantes').child(auth.uid).exists()`)), veTelaDe("data.child('criador').val() + ''")),
             '.write': ou(
@@ -247,7 +247,10 @@ const nossoTime = {
               // excluir: só o criador ou o dono
               e(ativo, 'data.exists()', '!newData.exists()', ou(`data.child('criador').val() === auth.uid`, dono)),
             ),
-            '.validate': `newData.hasChildren(['titulo', 'tipo', 'nivel', 'formato', 'criador', 'prazo', 'status'])`,
+            '.validate': e(`newData.hasChildren(['titulo', 'tipo', 'nivel', 'formato', 'criador', 'prazo', 'status'])`,
+              // sugestão 6: o pedido de mais prazo só sai por quem pediu (retirar) ou por quem decide
+              ou(`!data.child('pedido_prazo').exists()`, `newData.child('pedido_prazo').exists()`, `data.child('pedido_prazo').child('uid').val() === auth.uid`,
+                `data.child('criador').val() === auth.uid`, veTudo, adm, doGabinete)),
             tipo: { '.validate': `newData.val() === 'comando' || newData.val() === 'chamado'` },
             nivel: { '.validate': `newData.val() === 'normal' || newData.val() === 'media' || newData.val() === 'urgente'` },
             formato: { '.validate': `newData.val() === 'simples' || newData.val() === 'monitoramento' || newData.val() === 'obra'` },
@@ -270,10 +273,73 @@ const nossoTime = {
                 parte_pct: { '.validate': e('newData.isNumber()', 'newData.val() >= 0', 'newData.val() <= 100', ou('$uid === auth.uid', 'newData.val() === data.val()')) } },
             },
             // B2-27: no monitoramento com % por parte, quem define o % do projeto é o responsável (ou quem criou / chefe)
-            progresso: { '.validate': ou('newData.val() === data.val()', `newData.parent().child('pct_parte').val() !== true`, `newData.parent().child('responsaveis').child(auth.uid).exists()`, `newData.parent().child('criador').val() === auth.uid`, veTudo, adm, doGabinete) },
+            progresso: { '.validate': ou('newData.val() === data.val()', `newData.parent().child('pct_parte').val() !== true`,
+              // sugestão 5 (14/12): com etapas, a % é das etapas com prova e quem conclui uma etapa grava a % junto
+              `newData.parent().child('etapas').child('cartoes').exists()`, `newData.parent().child('responsaveis').child(auth.uid).exists()`, `newData.parent().child('criador').val() === auth.uid`, veTudo, adm, doGabinete) },
             // obra: responsável nomeado obrigatório (e nunca alguém do topo escolhido por outra pessoa)
             responsavel: { '.validate': e('newData.isString()', ou('newData.val() === data.val()', 'newData.val() === auth.uid', dono, marcavel('newData.val()'))) },
+            // sugestão 6 (dono 14/12): pedir mais prazo. O prazo só muda por quem mandou (ou o chefe); quem está no comando
+            // pede uma nova data com justificativa e quem mandou aprova ou nega (aprovar grava o prazo novo)
+            prazo: { '.validate': ou('newData.val() === data.val()', '!data.exists()', `data.parent().child('criador').val() === auth.uid`, veTudo, adm, doGabinete) },
+            pedido_prazo: {
+              '.validate': e(`newData.hasChildren(['uid', 'nome', 'em', 'de', 'para', 'motivo'])`,
+                // novo: só em nome próprio e por quem está no comando; depois, só quem pediu mexe; o ADM restaura da lixeira
+                ou(e('!data.exists()', `newData.child('uid').val() === auth.uid`, `newData.parent().child('participantes').child(auth.uid).exists()`),
+                  e(`newData.child('uid').val() === data.child('uid').val()`, `data.child('uid').val() === auth.uid`), adm),
+                `newData.child('em').isNumber()`, `newData.child('de').isNumber()`, `newData.child('para').isNumber()`,
+                `newData.child('para').val() > newData.child('de').val()`,
+                `newData.child('para').val() <= newData.child('de').val() + 15552000000`,
+                `newData.child('de').val() === newData.parent().child('prazo').val()`,
+                `newData.child('nome').isString()`,
+                `newData.child('motivo').isString() && newData.child('motivo').val().length >= 10 && newData.child('motivo').val().length <= 500`),
+              uid: { '.validate': 'newData.isString()' }, nome: { '.validate': 'newData.isString()' }, em: { '.validate': 'newData.isNumber()' },
+              de: { '.validate': 'newData.isNumber()' }, para: { '.validate': 'newData.isNumber()' }, motivo: { '.validate': 'newData.isString()' },
+              $outro: { '.validate': false },
+            },
+            // sugestão 5 (dono 14/12): etapas do monitoramento. A IA (servidor) monta; uma etapa só se conclui com prova:
+            // texto de pelo menos 8 letras ou uma foto, gravada por quem concluiu (restaurar da lixeira mantém quem foi)
+            etapas: {
+              ia: { estado: { '.validate': `newData.val() === 'pedida' || newData.val() === 'gerando' || newData.val() === 'pronto' || newData.val() === 'erro'` } },
+              cartoes: {
+                $c: {
+                  '.validate': `newData.hasChildren(['titulo', 'ordem'])`,
+                  titulo: { '.validate': `newData.isString() && newData.val().length > 0 && newData.val().length <= 80` },
+                  ordem: { '.validate': 'newData.isNumber()' },
+                  etapas: {
+                    $e: {
+                      '.validate': `newData.hasChildren(['texto', 'ordem'])`,
+                      texto: { '.validate': `newData.isString() && newData.val().length > 0 && newData.val().length <= 200` },
+                      ordem: { '.validate': 'newData.isNumber()' },
+                      feito: {
+                        '.validate': e(`newData.hasChildren(['uid', 'nome', 'em', 'prova'])`, 'newData.child(\'em\').isNumber()',
+                          ou(`newData.child('uid').val() === auth.uid`, `newData.child('uid').val() === data.child('uid').val()`, `!${B}.child('itens').child($id).exists()`),
+                          ou(`newData.child('prova').child('texto').isString() && newData.child('prova').child('texto').val().length >= 8`,
+                            `newData.child('prova').child('anexos').child('0').child('url').isString()`)),
+                      },
+                      criado_por: { '.validate': 'newData.isString()' },
+                      $outro: { '.validate': false },
+                    },
+                  },
+                  $outro: { '.validate': false },
+                },
+              },
+            },
+            // sugestão 9 (14/12): assuntos do cartão, só ids que existem na lista da secretaria
+            assuntos: { $a: { '.validate': e('newData.val() === true', `${B}.child('assuntos').child($a).child('nome').isString()`) } },
+            // sugestão 10 (14/12): só o robô marca o cartão como guardado; no app dá só para manter ou tirar a marca
+            // (o ADM, ao tirar da lixeira um cartão guardado, devolve a marca junto: o histórico continua no arquivo)
+            arquivado: { '.validate': ou(e('data.exists()', ...['em', 'fechado_em', 'entregas'].map((c) => `newData.child('${c}').val() === data.child('${c}').val()`)),
+              e('!data.exists()', adm, `${B}.child('arquivo').child($id).exists()`)) },
             $outro: { '.validate': true },
+          },
+        },
+        // sugestão 10 (14/12): histórico guardado dos cartões fechados há mais de 90 dias. Lê quem lê o cartão; só o robô grava.
+        arquivo: {
+          $id: {
+            '.read': ou(veTudo, gabInst, dono,
+              e(ativo, ou(`${B}.child('itens').child($id).child('criador').val() === auth.uid`, `${B}.child('itens').child($id).child('participantes').child(auth.uid).exists()`)),
+              veTelaDe(`${B}.child('itens').child($id).child('criador').val() + ''`)),
+            '.write': false,
           },
         },
         // B2-27: diligência de auditoria. Só o chefe lê (Secretário(a)/dono, topo, ou quem criou o item); o responsável grava
@@ -361,12 +427,13 @@ const nossoTime = {
         },
         // agenda oficial do Chefe Maior: todos veem; o Núcleo marca
         agenda: { '.read': ou(ativo, dono, antessalaGab), '.write': ou(nucleo, antessalaGab), $id: { '.validate': `newData.hasChildren(['titulo', 'quando'])` } },
-        // Comando aberto: lembrete do Núcleo, sem responsável; só quem criou lê, grava e fecha
+        // Lembrete (antes "Comando aberto"), sem responsável; só quem criou lê, grava e fecha.
+        // Dono 14/12: todo membro ativo grava o seu (Servidor também), não só o Núcleo
         abertos: {
           '.read': dono,
           $uid: {
             '.read': ou(`auth.uid === $uid`, dono),
-            '.write': e(nucleo, `auth.uid === $uid`),
+            '.write': e(ativo, `auth.uid === $uid`),
             $id: { '.validate': `newData.hasChildren(['titulo', 'prioridade', 'data', 'criado_em']) && newData.child('titulo').isString() && newData.child('titulo').val().length <= 140` },
           },
         },
@@ -440,6 +507,42 @@ const nossoTime = {
             $par: { '.write': e(ou(ativo, gabInst), noPar, ou(`$par.beginsWith($uid + '_')`, `$par.endsWith('_' + $uid)`)) },
           },
         },
+        // Sugestão 7 (dono, 14/12): férias e substituto. Só a própria pessoa (ou o ADM) marca; quem está no órgão lê, para o
+        // selo "de férias · Maria recebe junto". O servidor (functions/ferias.js) põe o substituto nos comandos que chegarem.
+        // Nunca se apaga: "Voltei antes" e "Desmarcar" só trazem o último dia para agora.
+        ferias: {
+          '.read': ou(ativo, gabInst),
+          $uid: {
+            '.write': e(ativo, 'newData.exists()', ou('auth.uid === $uid', adm)),
+            '.validate': "newData.hasChildren(['de', 'ate', 'substituto', 'substituto_nome', 'por', 'em'])",
+            de: { '.validate': 'newData.isNumber()' },
+            // até 90 dias, contando o primeiro e o último
+            ate: { '.validate': "newData.isNumber() && newData.parent().child('de').isNumber() && newData.val() > newData.parent().child('de').val() && newData.val() - newData.parent().child('de').val() < 7776000000" },
+            // o substituto é outra pessoa, ativa neste órgão
+            substituto: { '.validate': e('newData.isString()', 'newData.val() !== $uid', "newData.val().matches(/^[A-Za-z0-9_-]{1,128}$/)", `${B}.child('membros').child(newData.val()).child('ativo').val() === true`) },
+            substituto_nome: { '.validate': e(naoVazio('newData'), 'newData.val().length <= 120') },
+            por: { '.validate': 'newData.val() === auth.uid' },
+            em: { '.validate': 'newData.isNumber() && newData.val() <= now + 300000' },
+            $outro: { '.validate': false },
+          },
+        },
+        // Sugestão 9 (dono, 14/12): assuntos dos cartões (Obras, Imprensa, Ministério Público...). Lista da secretaria: quem
+        // está no órgão lê; quem está ativo cria em nome próprio; quem criou (ou o ADM/Secretário) muda nome e cor ou arquiva.
+        // Nunca se apaga, para os cartões antigos não ficarem com assunto sem nome.
+        assuntos: {
+          '.read': ou(ativo, gabInst),
+          $a: {
+            '.write': e(ativo, 'newData.exists()', ou(e('!data.exists()', "newData.child('criado_por').val() === auth.uid"),
+              e('data.exists()', ou("data.child('criado_por').val() === auth.uid", adm, veTudo)))),
+            '.validate': "newData.hasChildren(['nome', 'cor', 'criado_por', 'em'])",
+            nome: { '.validate': 'newData.isString() && newData.val().length >= 2 && newData.val().length <= 30' },
+            cor: { '.validate': "newData.isString() && newData.val().matches(/^(azul|verde|ambar|vermelho|roxo|teal|coral|cinza)$/)" },
+            criado_por: { '.validate': 'newData.val() === data.val() || !data.exists()' },
+            em: { '.validate': 'newData.isNumber() && (newData.val() === data.val() || newData.val() <= now + 300000)' },
+            arquivado: { '.validate': 'newData.isBoolean()' },
+            $outro: { '.validate': false },
+          },
+        },
         online: { '.read': ou(ativo, gabInst), $uid: { '.write': `auth.uid === $uid` } },
         // Criar Tela: telas criadas pela secretaria (lê quem tem acesso ao órgão; grava quem está ativo no órgão)
         telas: {
@@ -495,10 +598,35 @@ const pushTokens = { $uid: { '.read': `auth.uid === $uid`, $id: { '.write': `aut
 // robôs vigias (functions/vigias.js): registro de ações sensíveis e alertas. Só o servidor grava; só o dono lê.
 const soDono = { '.read': dono, '.write': false }
 // senha de 6 dígitos (src/pin.ts nos 3 apps): cada pessoa lê e grava só a própria, valendo em todos os apps
-const pins = { $uid: { '.read': `auth != null && auth.uid === $uid`, '.write': `auth != null && auth.uid === $uid` } }
+// dono 14/12 ("Sim para o banco com senha"): a senha de 6 dígitos só é criada, trocada e conferida pelo servidor
+// (função senhaSeis, functions/senha.js). O aparelho não lê o resumo nem grava nada; só vê se já tem senha (criado_em).
+const pins = { $uid: { criado_em: { '.read': `auth != null && auth.uid === $uid` } } }
+// Foto do perfil (dono 14/12, nos 4 apps; src/lib/fotoPerfil.tsx): quem entrou no app vê a foto de qualquer pessoa;
+// só a própria pessoa grava ou tira a dela. Guarda só o endereço da foto no Storage (perfis/{uid}/...) e a hora.
+const fotos = {
+  '.read': logado,
+  $uid: {
+    '.write': `auth != null && auth.uid === $uid`,
+    '.validate': "newData.hasChildren(['url', 'caminho', 'em'])",
+    url: { '.validate': "newData.isString() && newData.val().length <= 1000 && newData.val().beginsWith('https://firebasestorage.googleapis.com/')" },
+    caminho: { '.validate': "newData.isString() && newData.val().length <= 120 && newData.val().beginsWith('perfis/' + $uid + '/') && newData.val().matches(/^perfis\\/[A-Za-z0-9_-]+\\/[0-9]+\\.jpg$/)" },
+    em: { '.validate': 'newData.val() === now' },
+    $outro: { '.validate': false },
+  },
+}
 // painel do jeito de cada um (ordem, maximizado, itens adicionados, espaços da Sala): só a própria pessoa (src/lib/meuPainel.ts)
 const paineisDelegado = `root.child('paineis_delegados').child($uid).child(auth.uid).val() === true`
 const paineis = { $uid: { '.read': `auth != null && (auth.uid === $uid || ${paineisDelegado} || ${dono})`, '.write': `auth != null && (auth.uid === $uid || ${dono})` } }
+// Modelos de Comando (sugestão 4, 14/12): cada pessoa guarda os seus, por instituição e secretaria (src/lib/modelosComando.ts)
+const modelosComando = {
+  $uid: {
+    '.read': `auth != null && (auth.uid === $uid || ${dono})`,
+    '.write': `auth != null && (auth.uid === $uid || ${dono})`,
+    $inst: { $org: { $id: {
+      '.validate': "newData.hasChildren(['nome', 'titulo', 'nivel', 'formato', 'dias', 'hora', 'criado_em']) && newData.child('nome').isString() && newData.child('nome').val().length > 0 && newData.child('nome').val().length <= 40 && newData.child('titulo').isString() && newData.child('titulo').val().length <= 140 && newData.child('nivel').val().matches(/^(normal|media|urgente)$/) && newData.child('formato').val().matches(/^(simples|monitoramento|obra)$/) && newData.child('dias').isNumber() && newData.child('dias').val() >= 0 && newData.child('dias').val() <= 365 && newData.child('hora').val().matches(/^[0-2][0-9]:[0-5][0-9]$/)",
+    } } },
+  },
+}
 // Delegação (Bloco 1): o chefe dá acesso à própria tela a pessoas específicas; só o chefe ou o dono muda
 const paineisDelegados = {
   $uid_chefe: {
@@ -709,6 +837,6 @@ const errosApps = {
     },
   },
 }
-const tudo = { rules: { ...time.rules, timeadm_admins: timeadmAdmins, timeadm_convites: timeadmConvites, instituicoes: nossoTime, nossotime_orgaos: nossotimeOrgaos, push_tokens: pushTokens, auditoria: soDono, seguranca: soDono, pins, paineis, paineis_delegados: paineisDelegados, paineis_arquivo: paineisArquivo, instituicoes_extensoes: instituicoesExtensoes, suporte: { '.read': dono, ...suporteChamado }, suporte_msgs: suporteMensagens, erros_apps: errosApps, erros_resumo: soDono, robo_avisados: soDono, chamadas, chamadas_para: chamadasPara, suporte_chamando: suporteChamando, chamadas_uso: chamadasUso, chamadas_uso_total: soDono, chamadas_config: chamadasConfig } }
+const tudo = { rules: { ...time.rules, timeadm_admins: timeadmAdmins, timeadm_convites: timeadmConvites, instituicoes: nossoTime, nossotime_orgaos: nossotimeOrgaos, push_tokens: pushTokens, auditoria: soDono, seguranca: soDono, pins, fotos, paineis, modelos_comando: modelosComando, paineis_delegados: paineisDelegados, paineis_arquivo: paineisArquivo, instituicoes_extensoes: instituicoesExtensoes, suporte: { '.read': dono, ...suporteChamado }, suporte_msgs: suporteMensagens, erros_apps: errosApps, erros_resumo: soDono, robo_avisados: soDono, chamadas, chamadas_para: chamadasPara, suporte_chamando: suporteChamando, chamadas_uso: chamadasUso, chamadas_uso_total: soDono, chamadas_config: chamadasConfig } }
 writeFileSync(new URL('../firebase/database.rules.json', import.meta.url), JSON.stringify(tudo, null, 2) + '\n')
 console.log('firebase/database.rules.json gerado (Time em Campo + Nosso Time).')

@@ -60,7 +60,7 @@ export function Chat({ eu, membros, online, com, ir, gabinete, secretarias = [] 
         <label className="chat-busca"><Icone n="busca" t={18} /><input className="busca" type="search" aria-label="Buscar pessoa para conversar" placeholder="Digite nome, sobrenome ou @usuário" value={busca} onChange={(e) => setBusca(e.target.value)} /></label>
         {achados.length > 0 && <div className="pessoas-busca"><div className="pb-res">{achados.map((m) => (
           <button key={(m.org ?? '') + m.id} className="pb-li" onClick={() => ir('#chat/' + m.id)}>
-            <Avatar nome={m.nome} on={on(m.id)} /><span className="pessoa-nome"><b>{m.nome}</b><small>{cargoDe(m)}{m.org_nome ? ` · ${m.org_nome}` : ''}{m.usuario ? ` · @${m.usuario}` : ''}{on(m.id) ? ' · online' : ''}</small></span>
+            <Avatar nome={m.nome} uid={m.id} on={on(m.id)} /><span className="pessoa-nome"><b>{m.nome}</b><small>{cargoDe(m)}{m.org_nome ? ` · ${m.org_nome}` : ''}{m.usuario ? ` · @${m.usuario}` : ''}{on(m.id) ? ' · online' : ''}</small></span>
           </button>))}</div></div>}
         {b.length >= 2 && !achados.length && <p className="dica">Ninguém encontrado entre as pessoas com quem você pode começar conversa.</p>}
         {b.length < 2 && <p className="dica">{gabinete ? 'Você fala com qualquer pessoa da estrutura.' : 'Você começa conversa com quem está no seu nível ou abaixo. Quem está acima fala com você quando precisar.'}</p>}
@@ -68,7 +68,7 @@ export function Chat({ eu, membros, online, com, ir, gabinete, secretarias = [] 
       {todas.length > 0 && <section className="bloco"><h2>Conversas</h2>
         {todas.map((c) => (
           <button key={(c.org ?? '') + c.par} className={'conversa' + (c.lida ? '' : ' nova')} onClick={() => ir('#chat/' + c.outro)}>
-            <Avatar nome={c.nome} on={on(c.outro)} /><span><strong>{c.nome}</strong><small>{c.ultimo}</small></span><em>{quando(c.em)}</em>
+            <Avatar nome={c.nome} uid={c.outro} on={on(c.outro)} /><span><strong>{c.nome}</strong><small>{c.ultimo}</small></span><em>{quando(c.em)}</em>
           </button>
         ))}
       </section>}
@@ -123,7 +123,7 @@ function Conversa({ eu, outro, on, ir, org, sub }: { eu: Membro; outro: Membro; 
 
   return (
     <div className="chat">
-      <div className="chat-topo"><button className="quieto chat-voltar" aria-label="Voltar" onClick={() => history.back()}><Icone n="voltar" t={20} /></button><Avatar nome={outro.nome} on={on} /><span><strong>{outro.nome}</strong><small>{sub ?? assinatura(outro)}{on ? ' · online' : ''}</small></span>
+      <div className="chat-topo"><button className="quieto chat-voltar" aria-label="Voltar" onClick={() => history.back()}><Icone n="voltar" t={20} /></button><Avatar nome={outro.nome} uid={outro.id} on={on} /><span><strong>{outro.nome}</strong><small>{sub ?? assinatura(outro)}{on ? ' · online' : ''}</small></span>
         {/* dono 13/12: chamada de voz e de vídeo no chat (depois da primeira mensagem, quando a conversa existe) */}
         <BotoesLigar className="ch-no-topo" destino={{ origem: 'chat', para: outro.id, nome: outro.nome, inst: INST, org: org || ORG, par: p }} desativado={!msgs.length} /></div>
       <div className="msgs">

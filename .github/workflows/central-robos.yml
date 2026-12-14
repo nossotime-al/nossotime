@@ -25,6 +25,32 @@ jobs:
         run: node scripts/travas.mjs
       - name: Trava da "Entrar como" (dono 13/12)
         run: node scripts/trava-espelho.mjs
+      - name: Trava da senha de 6 dígitos nas ações importantes (dono 14/12)
+        run: node scripts/trava-senha.mjs
+      - name: Robô dos comandos que se repetem, num banco de teste (sugestão 3, 14/12)
+        # o robô roda de hora em hora com o código do main: aqui ele cria, passa a regra e não duplica antes de entrar
+        run: |
+          (cd functions && npm install --omit=dev --no-audit --no-fund --loglevel=error >/dev/null)
+          npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node functions/testar-repeticoes.js"
+      - name: Modelos de comando, regras num banco de teste (sugestão 4, 14/12)
+        # cada pessoa lê e grava só os próprios modelos; modelo estragado é recusado
+        run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node scripts/testar-regras-modelos.mjs"
+      - name: Etapas do monitoramento, regras num banco de teste (sugestão 5, 14/12)
+        # etapa só fica concluída com texto ou foto, em nome de quem marcou e por quem está no item
+        run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node scripts/testar-regras-etapas.mjs"
+      - name: Pedir mais prazo, regras num banco de teste (sugestão 6, 14/12)
+        # quem está no comando não muda o prazo: pede em nome próprio, com justificativa; quem mandou aprova ou nega
+        run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node scripts/testar-regras-prazo.mjs"
+      - name: Férias e substituto, regras e servidor num banco de teste (sugestão 7, 14/12)
+        # só a própria pessoa (ou o ADM) marca; durante as férias o comando chega também ao substituto, sem laço
+        run: |
+          (cd functions && npm install --omit=dev --no-audit --no-fund --loglevel=error >/dev/null)
+          npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node scripts/testar-regras-ferias.mjs && node functions/testar-ferias.js"
+      - name: Assuntos nos cartões, regras num banco de teste (sugestão 9, 14/12)
+        # lista da secretaria: cria em nome próprio, só quem criou muda, nunca se apaga; o cartão só aceita assunto da lista
+        run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node scripts/testar-regras-assuntos.mjs"
+      - name: Cartões antigos leves, robô e regras num banco de teste (sugestão 10, 14/12)
+        run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node functions/testar-arquivo.js && node scripts/testar-regras-arquivo.mjs"
   lixo:
     name: Lixo (código sem uso)
     runs-on: ubuntu-latest

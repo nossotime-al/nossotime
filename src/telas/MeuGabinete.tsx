@@ -7,6 +7,7 @@ import './gabinete.css'
 import './antessala.css'
 import { BotaoRelatorio, relatorioItens } from './Relatorio'
 import { Icone } from '../icones'
+import { FotoOu } from '../lib/fotoPerfil'
 
 /*
  * B2-17 · Modelo C (dono, 06/12): "Meu gabinete" no painel do chefe. Prefeito/Governador e Vice veem o Gabinete
@@ -76,7 +77,7 @@ export function MeuGabinete({ eu, itens, membros, online, ir }: { eu: Membro; it
               const atr = daPessoa(m.id).filter((i) => atrasado(i, agora)).length
               return (
                 <button key={m.id} className={'mg-rosto' + (aberto === m.id ? ' on' : '')} onClick={() => setAberto(aberto === m.id ? '' : m.id)} aria-label={m.nome}>
-                  <span className="mg-av">{iniciais(m.nome)}<i className={online.has(m.id) ? 'on' : ''} />{atr > 0 && <em>{atr}</em>}</span>
+                  <span className="mg-av"><FotoOu uid={m.id}>{iniciais(m.nome)}</FotoOu><i className={online.has(m.id) ? 'on' : ''} />{atr > 0 && <em>{atr}</em>}</span>
                   <small>{primeiro(m.nome)}</small>
                 </button>
               )

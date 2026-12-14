@@ -1,4 +1,4 @@
-import { TEMAS, usarTema } from '../lib/banco'
+import { TEMAS, usarTema, verCorPadrao } from '../lib/banco'
 import { useMeuPainel } from '../lib/meuPainel'
 import { useEffect, useState, type ReactNode } from 'react'
 import { GuiaIphone, precisaGuiaIphone } from './GuiaIphone'
@@ -12,16 +12,17 @@ import { auth } from '../lib/firebase'
 import { temDuasEtapas } from '../lib/duasEtapas'
 import { BlocoDuasEtapas } from './BlocoDuasEtapas'
 import { BlocoSenha } from './BlocoSenha'
-import { Ajuda } from './Ajuda'
+import { BlocoFerias } from './Ferias'
+import { escutarFerias } from '../lib/dados'
+import { seloFerias, type Ferias } from '../lib/ferias'
 import '../visual.css'
-import { guardarTelaCelular, lerTelaCelular, TELAS_CELULAR } from '../lib/telaCelular'
-import { guardarLateral, lerLateral, MODELOS_LATERAL } from '../lib/lateral'
-import { guardarLayoutPainel, lerLayoutPainel, LAYOUTS_PAINEL } from '../lib/layoutPainel'
 import { guardarModeloAviso, lerModeloAviso, MODELOS_AVISO } from '../lib/fixados'
+import { TrocarFoto } from '../lib/fotoPerfil'
 import { lerMeuWhats, limparUsuario, mascaraWhats, normalizarWhats, salvarPerfil, semArroba, sugerirUsuario, usuarioLivre, usuarioValido } from '../lib/perfil'
 
 /**
- * Estilo da tela = as 3 aparências aprovadas em 13/12 (Aurora, Cockpit, Marca), em src/lib/aparencia.ts.
+ * Modelo da tela = as 3 aparências aprovadas em 13/12 (Aurora, Cockpit, Marca), em src/lib/aparencia.ts. Desde 14/12 (dono) é a única
+ * escolha de visual além das Cores do app: Tela do celular, Layout do painel e Menu no computador saíram.
  * A escolha antiga (Noite, Cartão, Briefing) continua guardada e decide só quais blocos o painel do
  * computador mostra no topo, como antes; as cores vêm da aparência.
  */
@@ -31,11 +32,10 @@ export function modeloAtual(): string { try { const m = localStorage.getItem('nt
  * Configurações sem poluição (regra geral do dono, 30/11): a tela mostra só uma lista de botões,
  * um por assunto. Cada botão abre a sua própria tela, com "‹ Configurações" para voltar.
  */
-type Parte = 'tela' | 'cores' | 'celular' | 'avisos' | 'alertas' | 'instalar' | 'duas' | 'senha' | 'nome'
+type Parte = 'tela' | 'cores' | 'avisos' | 'alertas' | 'instalar' | 'duas' | 'senha' | 'nome' | 'ferias'
 
 const ICONES_CFG: Record<Parte, string> = {
   cores: '<path d="M12 3a9 9 0 1 0 0 18c1 0 1.5-.8 1.5-1.6 0-1.2-1-1.4-1-2.4s.8-1.5 1.8-1.5H17a4 4 0 0 0 4-4c0-4.7-4-8.5-9-8.5Z" /><circle cx="7.5" cy="11" r="1.2" /><circle cx="11" cy="7.5" r="1.2" /><circle cx="16" cy="9" r="1.2" />',
-  celular: '<rect x="7" y="2.5" width="10" height="19" rx="2" /><path d="M11 18.5h2" />',
   tela: '<circle cx="12" cy="12" r="9" /><circle cx="8" cy="10" r="1.2" /><circle cx="12" cy="7.5" r="1.2" /><circle cx="16" cy="10" r="1.2" /><path d="M12 21a2 2 0 0 1 0-4h2a2 2 0 0 0 0-4" />',
   avisos: '<path d="M9 3h6l-1 6 3 3H7l3-3-1-6Z" /><path d="M12 12v9" />',
   alertas: '<path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7" /><path d="M10 20a2 2 0 0 0 4 0" />',
@@ -43,6 +43,7 @@ const ICONES_CFG: Record<Parte, string> = {
   duas: '<rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" />',
   senha: '<circle cx="8" cy="15" r="4" /><path d="m11 12 9-9m-4 4 2 2m-4-1 2 2" />',
   nome: '<path d="M4 20h4L19 9l-4-4L4 16v4Z" /><path d="m14 6 4 4" />',
+  ferias: '<rect x="3.5" y="5" width="17" height="15" rx="2" /><path d="M8 3v4m8-4v4M3.5 10h17" /><path d="m9.5 14.5 2 2 3.5-3.5" />',
 }
 const IconeCfg = ({ p }: { p: Parte }) => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: ICONES_CFG[p] }} />
 
@@ -51,9 +52,6 @@ export function Ajustes({ eu, abrir }: { eu: Membro; abrir?: Parte }) {
   const ap = useAparencia()
   const [largo, setLargo] = useState(() => matchMedia('(min-width:760px)').matches)
   useEffect(() => { const m = matchMedia('(min-width:760px)'); const f = () => setLargo(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f) }, [])
-  const [lateral, setLateral] = useState(lerLateral)
-  const [telaCel, setTelaCel] = useState(lerTelaCelular)
-  const [layoutP, setLayoutP] = useState(lerLayoutPainel)
   const [avisoM, setAvisoM] = useState(lerModeloAviso)
   const [vib, setVib] = useState(prefs.vibrar)
   const [som, setSom] = useState(prefs.som)
@@ -62,29 +60,41 @@ export function Ajustes({ eu, abrir }: { eu: Membro; abrir?: Parte }) {
   const cfgP = useMeuPainel()
   const { ocupado, executar, setAviso, Mensagens } = useAcao()
   useEffect(() => { window.scrollTo({ top: 0 }) }, [parte])
+  // "Ver a cor padrão" só vale com a tela de cores aberta: ao sair dela, volta a cor escolhida
+  const [vendoPadrao, setVendoPadrao] = useState(false)
+  const verPadrao = (sim: boolean) => { setVendoPadrao(sim); verCorPadrao(sim) }
 
-  const nomeModelo = APARENCIAS.find((a) => a.id === ap)?.nome ?? ''
+  const modelo = APARENCIAS.find((a) => a.id === ap) ?? APARENCIAS[2]
+  const nomeModelo = modelo.nome
+  const temaId = cfgP.tema ?? 'marinho'
+  const corEscolhida = temaId === 'marinho' ? null : TEMAS.find((t) => t.id === temaId) ?? null
   const nomeAviso = MODELOS_AVISO.find((m) => m.id === avisoM)?.nome.replace(/^\w+\s·\s/, '') ?? ''
   const estadoAlertas = ativos() ? 'Ligados' : bloqueados() ? 'Bloqueados no aparelho' : 'Desligados'
   const duasLigado = temDuasEtapas(auth.currentUser)
+  const [minhasFerias, setMinhasFerias] = useState<Ferias | null>(null)
+  useEffect(() => escutarFerias((t) => setMinhasFerias(t[eu.id] ?? null)), [eu.id])
+  const estadoFerias = seloFerias(minhasFerias) || 'Ninguém no seu lugar'
 
   const itens: [Parte, string, string, string][] = [
-    ['tela', '', 'Estilo da tela', nomeModelo],
-    ['cores', '', 'Cores do app', TEMAS.find((t) => t.id === (cfgP.tema ?? 'marinho'))?.titulo ?? ''],
-    ['celular', '', 'Tela do celular', TELAS_CELULAR.find((t) => t.id === telaCel)?.nome.replace(' (padrão)', '') ?? ''],
+    ['tela', '', 'Modelo da tela', nomeModelo],
+    ['cores', '', 'Cores do app', corEscolhida?.titulo ?? 'Cor padrão do modelo'],
     ['avisos', '', 'Avisos fixados', nomeAviso],
     ['alertas', '', 'Notificações', estadoAlertas],
     ...(!instalado() ? [['instalar', '', 'Instalar como aplicativo', 'Ícone na tela de início'] as [Parte, string, string, string]] : []),
     ['duas', '', 'Entrar em 2 etapas', duasLigado ? 'Ligado' : 'Desligado'],
     ['senha', '', 'Senha', 'Trocar a senha'],
+    // sugestão 7 (14/12): férias e substituto (o visitante do Time ADM não tem férias neste órgão)
+    ...(!eu.visitante ? [['ferias', '', 'Férias e substituto', estadoFerias] as [Parte, string, string, string]] : []),
     ['nome', '', 'Meu perfil', [eu.nome, !semArroba(eu.tipo) && (eu.usuario ? '@' + eu.usuario : 'sem @usuário')].filter(Boolean).join(' · ')],
   ]
   const titulo = (p: Parte) => itens.find((i) => i[0] === p)?.[2] ?? ''
 
   // Aparências (lote 3, aprovado em 13/12): os mesmos itens, na mesma ordem, em grupos; no tablet a lista fica à esquerda e o item aberto à direita
-  const GRUPOS: [string, Parte[]][] = [['Aparência', ['tela', 'cores', 'celular', 'avisos']], ['Avisos e aplicativo', ['alertas', 'instalar']], ['Segurança', ['duas', 'senha']], ['Conta', ['nome']]]
+  const GRUPOS: [string, Parte[]][] = [['Aparência', ['tela', 'cores', 'avisos']], ['Avisos e aplicativo', ['alertas', 'instalar']], ['Segurança', ['duas', 'senha']], ['Conta', ['nome', 'ferias']]]
   const perfilNoTopo = ap !== 'cockpit'
   const aberto = parte ?? (largo ? 'nome' : null)
+  useEffect(() => { if (aberto !== 'cores') verPadrao(false) }, [aberto])
+  useEffect(() => () => verCorPadrao(false), [])
   const lista = (
     <div className={'cfg-tela' + (perfilNoTopo ? ' perfil-topo' : '')}>
       <div className="cfg-cab">
@@ -93,7 +103,7 @@ export function Ajustes({ eu, abrir }: { eu: Membro; abrir?: Parte }) {
       </div>
       {perfilNoTopo && (
         <button type="button" className={'cfg-perfil' + (aberto === 'nome' ? ' on' : '')} aria-current={aberto === 'nome' ? 'true' : undefined} onClick={() => setParte('nome')}>
-          <Avatar nome={eu.nome} /><span><b>{eu.nome}</b><small>Meu perfil · nome e WhatsApp</small></span><em aria-hidden="true">›</em>
+          <Avatar nome={eu.nome} uid={eu.id} /><span><b>{eu.nome}</b><small>Meu perfil · foto, nome e WhatsApp</small></span><em aria-hidden="true">›</em>
         </button>
       )}
       <nav className="cfg-lista" aria-label="Configurações">
@@ -118,8 +128,8 @@ export function Ajustes({ eu, abrir }: { eu: Membro; abrir?: Parte }) {
   let corpo: ReactNode = null
   if (aberto === 'tela') corpo = (
     <>
-      <p className="dica">Aparência do app neste aparelho. Só muda o visual: suas telas, funções e dados continuam iguais.</p>
-      <div className="modelos ap-lista" role="radiogroup" aria-label="Estilo da tela">
+      <p className="dica">Escolha um dos 3 modelos. Só muda o visual deste aparelho: suas telas, funções e dados continuam iguais. As cores ficam em Cores do app.</p>
+      <div className="modelos ap-lista" role="radiogroup" aria-label="Modelo da tela">
         {APARENCIAS.map((a) => (
           <button key={a.id} type="button" role="radio" aria-checked={ap === a.id} className={'modelo ap-op' + (ap === a.id ? ' on' : '')} onClick={() => escolherAparencia(a.id)}>
             <span className="amostra" aria-hidden="true">{a.cores.map((c) => <i key={c} style={{ background: c }} />)}</span>
@@ -127,46 +137,40 @@ export function Ajustes({ eu, abrir }: { eu: Membro; abrir?: Parte }) {
           </button>
         ))}
       </div>
-      <section className="bloco">
-        <h2>Layout do painel</h2>
-        <div className="modelos-lateral">
-          {LAYOUTS_PAINEL.map((m) => (
-            <button key={m.id} className={'modelo' + (layoutP === m.id ? ' on' : '')} aria-pressed={layoutP === m.id} onClick={() => { setLayoutP(m.id); guardarLayoutPainel(m.id) }}>
-              <b>{m.nome}</b><small>{m.desc}</small>
-            </button>
-          ))}
-        </div>
-      </section>
-      <section className="bloco so-desktop-bloco">
-        <h2>Menu no computador</h2>
-        <div className="modelos-lateral">
-          {MODELOS_LATERAL.map((m) => (
-            <button key={m.id} className={'modelo' + (lateral === m.id ? ' on' : '')} aria-pressed={lateral === m.id} onClick={() => { setLateral(m.id); guardarLateral(m.id) }}>
-              <b>{m.nome}</b><small>{m.desc}</small>
-            </button>
-          ))}
-        </div>
-      </section>
     </>
   )
   else if (aberto === 'cores') corpo = (
     <>
-      <p className="dica">As cores valem no computador e no celular, em todas as telas. O layout não muda. Você pode trocar quando quiser.</p>
-      <div className="gb-grade cfg-cores">{TEMAS.map((t) => (
-        <button key={t.id} type="button" className={'gb-cor' + ((cfgP.tema ?? 'marinho') === t.id ? ' on' : '')} aria-pressed={(cfgP.tema ?? 'marinho') === t.id} onClick={() => usarTema(t.id)}>
-          <i style={t.fundo ? { background: t.fundo, color: t.texto } : { background: t.id === 'auto' ? 'linear-gradient(90deg,#f3f6fa 50%,#05070d 50%)' : 'conic-gradient(#c0392b,#f1c40f,#27ae60,#2980b9,#c0392b)' }}><u style={{ background: t.acento || '#888' }} /><u style={{ background: t.ouro || '#ccc', width: '55%' }} /></i><b>{t.titulo}</b></button>))}</div>
-    </>
-  )
-  else if (aberto === 'celular') corpo = (
-    <>
-      <p className="dica">Como o início aparece no seu celular. No computador a tela continua completa.<Ajuda chave="cel-tela" /></p>
-      <div className="modelos-lateral">
-        {TELAS_CELULAR.map((m) => (
-          <button key={m.id} className={'modelo' + (telaCel === m.id ? ' on' : '')} aria-pressed={telaCel === m.id} onClick={() => { setTelaCel(m.id); guardarTelaCelular(m.id) }}>
-            <b>{m.nome}</b><small>{m.desc}</small>
-          </button>
-        ))}
-      </div>
+      <p className="dica">As cores valem no computador e no celular, em todas as telas. O modelo não muda. Você pode trocar quando quiser.</p>
+      {corEscolhida && (
+        <div className={'cfg-padrao' + (vendoPadrao ? ' vendo' : '')} role="status">
+          <span className="amostra" aria-hidden="true">{modelo.cores.map((c) => <i key={c} style={{ background: c }} />)}</span>
+          <p>{vendoPadrao
+            ? <>Você está vendo a <b>cor padrão do modelo {modelo.nome}</b>. Sua escolha, {corEscolhida.titulo}, continua guardada.</>
+            : <>Você está usando a cor <b>{corEscolhida.titulo}</b>. O modelo {modelo.nome} tem a cor padrão dele.</>}</p>
+          <div className="linha-botoes">
+            {vendoPadrao ? <>
+              <button type="button" className="primario" onClick={() => usarTema('marinho')}>Ficar com a cor padrão</button>
+              <button type="button" className="quieto" onClick={() => verPadrao(false)}>Voltar para {corEscolhida.titulo}</button>
+            </> : <>
+              <button type="button" className="quieto" onClick={() => verPadrao(true)}>Ver a cor padrão</button>
+              <button type="button" className="primario" onClick={() => usarTema('marinho')}>Voltar à cor padrão</button>
+            </>}
+          </div>
+        </div>
+      )}
+      <div className="gb-grade cfg-cores">{TEMAS.map((t) => {
+        const padrao = t.id === 'marinho'
+        const on = temaId === t.id
+        // a 1ª opção é a cor padrão do modelo escolhido (sem cor por cima), com a amostra do próprio modelo
+        const i = padrao
+          ? <i style={{ background: modelo.cores[0], color: modelo.cores[2] }}><u style={{ background: modelo.cores[1] }} /><u style={{ background: modelo.cores[2], width: '55%' }} /></i>
+          : <i style={t.fundo ? { background: t.fundo, color: t.texto } : { background: t.id === 'auto' ? 'linear-gradient(90deg,#f3f6fa 50%,#05070d 50%)' : 'conic-gradient(#c0392b,#f1c40f,#27ae60,#2980b9,#c0392b)' }}><u style={{ background: t.acento || '#888' }} /><u style={{ background: t.ouro || '#ccc', width: '55%' }} /></i>
+        return (
+          <button key={t.id} type="button" className={'gb-cor' + (on ? ' on' : '')} aria-pressed={on} onClick={() => usarTema(t.id)}>
+            {i}<b>{padrao ? `Cor padrão do modelo ${modelo.nome}` : t.titulo}</b></button>
+        )
+      })}</div>
     </>
   )
   else if (aberto === 'avisos') corpo = (
@@ -198,6 +202,7 @@ export function Ajustes({ eu, abrir }: { eu: Membro; abrir?: Parte }) {
   else if (aberto === 'duas') corpo = <BlocoDuasEtapas />
   else if (aberto === 'senha') corpo = <BlocoSenha />
   else if (aberto === 'nome') corpo = <MeuPerfil eu={eu} />
+  else if (aberto === 'ferias') corpo = <BlocoFerias eu={eu} />
 
   const parteAberta = (
     <>
@@ -231,6 +236,8 @@ function MeuPerfil({ eu }: { eu: Membro }) {
   return (
     <>
       <Mensagens />
+      {/* dono 14/12: cada pessoa coloca a própria foto (recortada e reduzida no aparelho); vale nos 4 apps */}
+      <TrocarFoto uid={eu.id} nome={nome} aoMudar={setAviso} />
       <div className="campos-col">
         <label className="campo">Nome e sobrenome<input value={nome} onChange={(e) => setNome(e.target.value)} /></label>
         {comArroba ? (
