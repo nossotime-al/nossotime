@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Icone } from '../icones'
 import { createPortal } from 'react-dom'
+import './atualizar-anim.css'
 
 /*
- * Botão 🔄 Atualizar e aviso de versão nova.
+ * Botão Atualizar e aviso de versão nova.
  * Cada publicação gera um número de versão (versao.json). O app confere ao abrir, ao voltar para a tela
  * e a cada 5 minutos; se mudou, mostra "Nova versão disponível". O botão limpa o que ficou guardado e recarrega.
  */
@@ -136,39 +137,107 @@ export function SeuDiaEmNumeros({ cenas }: { cenas: Cena[] }) {
   )
 }
 
-/** Mostra os números e, enquanto isso, limpa o que ficou guardado; recarrega no fim. */
+/*
+ * Atualizar com a animação de cada aparência (dono 14/12: "tá muito fraco"; cada tema com a sua animação,
+ * igual ao Time em Campo). Enquanto lê: véu do tema, anel contando 0-100% e as 3 partes ganhando o visto.
+ * No fim: explosão do tema e o app recarrega (limpa o que ficou guardado). Substitui o "Seu dia em números".
+ */
+const LENDO = 2400
+const FIM = 1400
+const ETAPAS = ['Comandos e tarefas', 'Reuniões e agenda', 'Painel e números']
+const PONTOS = [28, 58, 86]
+const temaAtual = (): 'au' | 'ck' | 'mc' => { const a = document.documentElement.dataset.ap; return a === 'aurora' ? 'au' : a === 'cockpit' ? 'ck' : 'mc' }
+
+function usePorcento(feito: boolean) {
+  const [v, setV] = useState(0)
+  useEffect(() => {
+    if (feito) { setV(100); return }
+    let raf = 0; const t0 = performance.now()
+    const passo = (t: number) => { const k = Math.min(1, (t - t0) / LENDO); setV(Math.round(92 * (1 - Math.pow(1 - k, 2.2)))); if (k < 1) raf = requestAnimationFrame(passo) }
+    raf = requestAnimationFrame(passo); return () => cancelAnimationFrame(raf)
+  }, [feito])
+  return v
+}
+
+export function AnimacaoAtualizar({ feito }: { feito: boolean }) {
+  const [tema] = useState(temaAtual)
+  const pct = usePorcento(feito)
+  const hora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+  useEffect(() => { document.body.dataset.atu = feito ? 'feito' : 'lendo' }, [feito])
+  useEffect(() => () => { delete document.body.dataset.atu }, [])
+  const visto = <svg viewBox="0 0 24 24" aria-hidden="true"><path className="aa-visto" d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+  const titulo = feito ? (tema === 'ck' ? 'SINCRONIZADO' : tema === 'mc' ? 'Tudo em dia' : 'Tudo atualizado') : (tema === 'ck' ? 'LENDO DADOS' : 'Atualizando')
+  return createPortal(
+    <div className={`aa aa-${tema} ${feito ? 'aa-feito' : 'aa-lendo'}`} role="status" aria-live="polite">
+      <i className="aa-fundo" />
+      {tema === 'ck' && <><i className="aa-grade" /><i className="aa-scan" /></>}
+      {tema === 'mc' && <i className="aa-brilho" />}
+      <div className="aa-centro">
+        <div className="aa-roda">
+          {tema === 'au' && <><i className="aa-onda" /><i className="aa-onda o2" /><i className="aa-onda o3" /></>}
+          <svg viewBox="0 0 120 120" aria-hidden="true">
+            <defs><linearGradient id={`aa-g-${tema}`} x1="0" y1="0" x2="1" y2="1">
+              {tema === 'au' ? <><stop offset="0" stopColor="#22C3EE" /><stop offset=".5" stopColor="#3B82F6" /><stop offset="1" stopColor="#7C6CF2" /></>
+                : tema === 'ck' ? <><stop offset="0" stopColor="#38DCFF" /><stop offset="1" stopColor="#7DF9FF" /></>
+                : <><stop offset="0" stopColor="#FFE09A" /><stop offset="1" stopColor="#F4A62A" /></>}
+            </linearGradient></defs>
+            <circle className="aa-trilho" cx="60" cy="60" r="52" />
+            <circle className="aa-anel" cx="60" cy="60" r="52" stroke={`url(#aa-g-${tema})`} style={{ strokeDashoffset: 327 * (1 - pct / 100) }} />
+          </svg>
+          {tema === 'ck' && <i className="aa-radar" />}
+          {feito && <i className="aa-raios">{Array.from({ length: 12 }, (_, i) => <b key={i} style={{ transform: `rotate(${i * 30}deg)` }} />)}</i>}
+          <div className="aa-meio">{feito ? <span className="aa-ok">{visto}</span> : tema === 'mc' ? <span className="aa-nt">nt<em>.</em></span> : <span className="aa-pct">{pct}<small>%</small></span>}</div>
+        </div>
+        <strong className="aa-tit" key={titulo}>{titulo}</strong>
+        <ul className="aa-etapas">
+          {ETAPAS.map((e, i) => {
+            const ok = feito || pct >= PONTOS[i]
+            return <li key={e} className={ok ? 'ok' : pct >= PONTOS[i] - 26 ? 'lendo' : ''}>
+              <i>{ok ? visto : null}</i><span>{tema === 'ck' ? e.toUpperCase() : e}</span>{tema === 'ck' && <em>{ok ? 'OK' : '...'}</em>}
+            </li>
+          })}
+        </ul>
+        <small className="aa-hora">{feito ? `atualizado às ${hora}` : tema === 'mc' ? `${pct}%` : 'buscando dados novos'}</small>
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
+/** Mostra a animação do tema e, enquanto isso, limpa o que ficou guardado; recarrega no fim. */
 export function useAtualizarComNumeros() {
-  const [cenas, setCenas] = useState<Cena[] | null>(null)
+  const [fase, setFase] = useState<'' | 'lendo' | 'feito'>('')
   const iniciar = () => {
-    if (cenas) return
-    const cs = cenasGuardadas()
-    setCenas(cs)
-    setTimeout(() => void atualizarAgora(), Math.max(1200, cs.length * POR_CENA + 300))
+    if (fase) return
+    setFase('lendo')
+    setTimeout(() => setFase('feito'), LENDO)
+    setTimeout(() => void atualizarAgora(), LENDO + FIM)
   }
-  return { ativo: Boolean(cenas), iniciar, Tela: () => (cenas ? <SeuDiaEmNumeros cenas={cenas} /> : null) }
+  // elemento (não um componente novo a cada desenho), para a animação não recomeçar quando chega o fim
+  return { ativo: Boolean(fase), iniciar, tela: fase ? <AnimacaoAtualizar feito={fase === 'feito'} /> : null }
 }
 
 export function BotaoAtualizar({ className = '' }: { className?: string }) {
-  const { ativo, iniciar, Tela } = useAtualizarComNumeros()
+  const { ativo, iniciar, tela } = useAtualizarComNumeros()
   return (
     <>
       <button type="button" className={'btn-atualizar ' + className} title="Atualizar o app" aria-label="Atualizar o app" onClick={iniciar}>
         <span className={ativo ? 'gira' : ''} style={{ display: 'inline-flex' }}><Icone n="atualizar" t={20} /></span>
       </button>
-      <Tela />
+      {tela}
     </>
   )
 }
 
 export function AvisoVersao() {
   const nova = useVersaoNova()
-  const { iniciar, Tela } = useAtualizarComNumeros()
+  const { iniciar, tela } = useAtualizarComNumeros()
   return (
     <>
-      <Tela />
+      {tela}
       {nova && (
         <button type="button" className="aviso-versao" onClick={iniciar}>
-          ✨ Nova versão disponível · <b>Atualizar</b>
+          <Icone n="atualizar" t={16} /> Nova versão disponível · <b>Atualizar</b>
         </button>
       )}
     </>

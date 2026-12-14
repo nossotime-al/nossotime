@@ -1,0 +1,120 @@
+/*
+ * Mesmo desenho do Time em Campo (src/novo/atualizar-anim.css de lá), nas aparências do Nosso Time:
+ * aa-au = Aurora, aa-ck = Cockpit, aa-mc = Marca. No Nosso Time o fim recarrega a página (limpa o que ficou guardado).
+ * Animação do Atualizar por tema, versão forte (dono 14/12: "tá muito fraco"). Tela inteira, sem pegar toque.
+ * Lendo: véu do tema por cima da tela, anel grande contando 0-100% e as 3 coisas lidas ganhando o visto.
+ * Feito: explosão do tema (raios + visto), a camada sai e a tela volta entrando (body[data-atu]).
+ */
+.aa { position: fixed; inset: 0; z-index: 2147483000; pointer-events: none; overflow: hidden; display: grid; place-items: center; font-family: inherit }
+.aa i { position: absolute; display: block; font-style: normal }
+.aa .aa-visto { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 24; stroke-dashoffset: 24; animation: aa-traco .4s .05s cubic-bezier(.6,0,.2,1) forwards }
+@keyframes aa-traco { to { stroke-dashoffset: 0 } }
+.aa-fundo { inset: 0; animation: aa-veu .45s ease both }
+@keyframes aa-veu { from { opacity: 0 } }
+.aa-feito { animation: aa-sai .5s 1.35s cubic-bezier(.6,0,.4,1) forwards }
+@keyframes aa-sai { to { opacity: 0; transform: scale(1.04) } }
+.aa-centro { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; animation: aa-sobe .55s cubic-bezier(.2,.9,.25,1.2) both }
+@keyframes aa-sobe { from { opacity: 0; transform: translateY(26px) scale(.9) } }
+.aa-roda { position: relative; width: 190px; height: 190px; display: grid; place-items: center }
+.aa-roda > svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible }
+.aa-trilho { fill: none; stroke-width: 9 }
+.aa-anel { fill: none; stroke-width: 9; stroke-linecap: round; stroke-dasharray: 327; transition: stroke-dashoffset .25s linear }
+.aa-feito .aa-anel { transition: stroke-dashoffset .35s cubic-bezier(.2,.9,.25,1) }
+.aa-meio { position: relative; display: grid; place-items: center }
+.aa-pct { font-size: 52px; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; line-height: 1 }
+.aa-pct small { font-size: 22px; font-weight: 700; margin-left: 2px }
+.aa-ok { width: 116px; height: 116px; border-radius: 50%; display: grid; place-items: center; animation: aa-pop .5s cubic-bezier(.2,.9,.25,1.5) both }
+.aa-ok svg { width: 64px; height: 64px } .aa-ok .aa-visto { stroke-width: 3 }
+@keyframes aa-pop { from { transform: scale(.2); opacity: 0 } }
+.aa-raios { inset: 0 } .aa-raios b { position: absolute; left: 50%; top: 50%; width: 4px; height: 26px; margin: -13px 0 0 -2px; border-radius: 4px; transform-origin: 50% 50% }
+.aa-raios b::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: inherit; animation: aa-raio .7s cubic-bezier(.2,.8,.3,1) both }
+.aa-raios b { background: transparent }
+@keyframes aa-raio { 0% { transform: translateY(-60px) scaleY(.3); opacity: 0 } 30% { opacity: 1 } 100% { transform: translateY(-150px) scaleY(1); opacity: 0 } }
+.aa-tit { margin-top: 26px; font-size: 26px; font-weight: 800; letter-spacing: -.015em; animation: aa-sobe .4s cubic-bezier(.2,.9,.25,1.2) both }
+.aa-etapas { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 9px; min-width: 230px }
+.aa-etapas li { display: flex; align-items: center; gap: 11px; font-size: 15px; font-weight: 600; opacity: .4; transition: opacity .3s, transform .3s; transform: translateX(-4px) }
+.aa-etapas li.lendo, .aa-etapas li.ok { opacity: 1; transform: none }
+.aa-etapas li i { position: relative; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; flex: none; border: 2px solid currentColor; opacity: .55 }
+.aa-etapas li.lendo i { border-right-color: transparent; animation: aa-gira .7s linear infinite; opacity: 1 }
+.aa-etapas li.ok i { border: 0; opacity: 1; animation: aa-pop .35s cubic-bezier(.2,.9,.25,1.5) both }
+.aa-etapas li i svg { width: 15px; height: 15px }
+@keyframes aa-gira { to { transform: rotate(360deg) } }
+.aa-hora { margin-top: 18px; font-size: 13.5px; font-weight: 600; opacity: .8; font-variant-numeric: tabular-nums }
+
+/* a tela volta entrando quando a camada sai */
+body[data-atu="feito"] #root { animation: aa-entra .55s 1.35s cubic-bezier(.2,.9,.25,1) both }
+@keyframes aa-entra { from { opacity: .2; transform: translateY(18px) scale(.97); filter: blur(6px) } }
+body[data-atu="lendo"] #root { transition: filter .4s, transform .4s; filter: blur(5px) saturate(.8); transform: scale(.97) }
+
+/* ---------- Claro */
+.aa-au { color: #0A1E3C }
+.aa-au .aa-fundo { background: radial-gradient(420px 420px at 50% 45%, rgba(255,255,255,.95), rgba(236,243,255,.88) 60%, rgba(214,228,255,.86)); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px) }
+.aa-au .aa-onda { inset: 0; border-radius: 50%; border: 2px solid rgba(59,130,246,.45); animation: aa-au-onda 1.8s cubic-bezier(.2,.6,.3,1) infinite }
+.aa-au .aa-onda.o2 { animation-delay: .6s } .aa-au .aa-onda.o3 { animation-delay: 1.2s }
+@keyframes aa-au-onda { from { transform: scale(1); opacity: .9 } to { transform: scale(3.2); opacity: 0 } }
+.aa-au .aa-trilho { stroke: rgba(59,130,246,.12) }
+.aa-au .aa-anel { filter: drop-shadow(0 0 10px rgba(59,130,246,.55)) }
+.aa-au.aa-lendo .aa-roda > svg { animation: aa-au-roda 2.4s linear infinite }
+@keyframes aa-au-roda { from { transform: rotate(-90deg) } to { transform: rotate(270deg) } }
+.aa-au .aa-pct { background: linear-gradient(135deg, #1D4ED8, #7C6CF2); -webkit-background-clip: text; background-clip: text; color: transparent }
+.aa-au .aa-ok { background: #10B36A; color: #fff; box-shadow: 0 0 0 0 rgba(16,179,106,.5), 0 24px 50px -18px rgba(16,140,90,.8); animation: aa-pop .5s cubic-bezier(.2,.9,.25,1.5) both, aa-au-pulso 1s .2s ease-out }
+@keyframes aa-au-pulso { to { box-shadow: 0 0 0 40px rgba(16,179,106,0), 0 24px 50px -18px rgba(16,140,90,.8) } }
+.aa-au.aa-feito .aa-anel { stroke: #10B36A } .aa-au.aa-feito .aa-onda { border-color: rgba(16,179,106,.45) }
+.aa-au .aa-raios b { background: #10B36A }
+.aa-au .aa-etapas li i { color: #3B82F6 } .aa-au .aa-etapas li.ok i { background: #10B36A; color: #fff }
+.aa-au .aa-hora { color: #4A5B78 }
+
+/* ---------- Cockpit */
+.aa-ck { color: #E6F4FF; font-family: ui-monospace, 'SF Mono', Menlo, monospace }
+.aa-ck .aa-fundo { background: radial-gradient(420px 420px at 50% 45%, rgba(8,32,72,.9), rgba(3,10,24,.94)); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px) }
+.aa-ck .aa-grade { inset: 0; background-image: linear-gradient(rgba(110,200,255,.08) 1px, transparent 1px), linear-gradient(90deg, rgba(110,200,255,.08) 1px, transparent 1px); background-size: 24px 24px; animation: aa-veu .6s ease both }
+.aa-ck .aa-scan { left: 0; right: 0; top: 0; height: 140px; background: linear-gradient(180deg, transparent, rgba(56,220,255,.1) 70%, rgba(56,220,255,.4) 97%, #7DF9FF 99%, transparent); box-shadow: 0 2px 22px 3px rgba(56,220,255,.55); animation: aa-ck-scan 1.2s cubic-bezier(.55,.05,.4,1) infinite }
+@keyframes aa-ck-scan { from { transform: translateY(-150px) } to { transform: translateY(100vh) } }
+.aa-ck .aa-trilho { stroke: rgba(56,220,255,.14); stroke-dasharray: 3 5 }
+.aa-ck .aa-anel { filter: drop-shadow(0 0 8px rgba(56,220,255,.8)) }
+.aa-ck .aa-radar { inset: 14px; border-radius: 50%; background: conic-gradient(from 0deg, rgba(56,220,255,.55), rgba(56,220,255,0) 70deg, transparent); animation: aa-gira 1.1s linear infinite; -webkit-mask: radial-gradient(circle, #000 64%, transparent 65%); mask: radial-gradient(circle, #000 64%, transparent 65%) }
+.aa-ck .aa-pct { color: #CFF6FF; text-shadow: 0 0 22px rgba(56,220,255,.7); font-weight: 700 }
+.aa-ck .aa-tit { letter-spacing: .16em; font-size: 20px; color: #7DF9FF; text-shadow: 0 0 16px rgba(56,220,255,.6) }
+.aa-ck .aa-etapas { min-width: 260px; gap: 7px }
+.aa-ck .aa-etapas li { font-size: 13px; letter-spacing: .08em; font-weight: 700 }
+.aa-ck .aa-etapas li span { flex: 1; text-align: left; border-bottom: 1px dotted rgba(140,170,255,.35); padding-bottom: 2px }
+.aa-ck .aa-etapas li em { font-style: normal; color: #8FB4E8; min-width: 26px; text-align: right }
+.aa-ck .aa-etapas li.ok em { color: #A3FF6E; text-shadow: 0 0 10px rgba(163,255,110,.7) }
+.aa-ck .aa-etapas li i { border-radius: 4px; width: 18px; height: 18px; color: #38DCFF }
+.aa-ck .aa-etapas li.ok i { background: #A3FF6E; color: #04121F }
+.aa-ck .aa-hora { color: #8FB4E8; letter-spacing: .08em }
+.aa-ck.aa-feito .aa-scan, .aa-ck.aa-feito .aa-radar { display: none }
+.aa-ck.aa-feito .aa-fundo { animation: aa-ck-clarao .6s ease both }
+@keyframes aa-ck-clarao { 0% { box-shadow: inset 0 0 0 100vmax rgba(163,255,110,.35) } 100% { box-shadow: inset 0 0 120px rgba(163,255,110,.25) } }
+.aa-ck.aa-feito .aa-anel { stroke: #A3FF6E; filter: drop-shadow(0 0 12px rgba(163,255,110,.9)) }
+.aa-ck.aa-feito .aa-tit { color: #A3FF6E; text-shadow: 0 0 18px rgba(163,255,110,.7) }
+.aa-ck .aa-ok { color: #A3FF6E; border: 2px solid #A3FF6E; box-shadow: 0 0 30px rgba(163,255,110,.6), inset 0 0 20px rgba(163,255,110,.3) }
+.aa-ck .aa-raios b { background: #A3FF6E; width: 3px }
+
+/* ---------- Marca */
+.aa-mc { color: #fff }
+.aa-mc .aa-fundo { background: radial-gradient(440px 440px at 50% 45%, #14406b, #0B2A45 55%, #061a2e); animation: aa-mc-cortina .55s cubic-bezier(.7,0,.25,1) both }
+@keyframes aa-mc-cortina { from { transform: translateY(-100%) } }
+.aa-mc .aa-centro { animation-delay: .25s }
+.aa-mc.aa-feito { animation: aa-mc-sobe .6s 1.35s cubic-bezier(.7,0,.3,1) forwards }
+@keyframes aa-mc-sobe { to { transform: translateY(-100%) } }
+.aa-mc .aa-brilho { top: -20%; bottom: -20%; width: 160px; left: -240px; transform: skewX(-18deg); background: linear-gradient(90deg, transparent, rgba(255,214,120,.22) 50%, transparent); animation: aa-mc-brilho 1.3s .3s cubic-bezier(.5,0,.3,1) infinite }
+@keyframes aa-mc-brilho { to { left: calc(100% + 240px) } }
+.aa-mc .aa-trilho { stroke: rgba(255,200,87,.16) }
+.aa-mc .aa-anel { filter: drop-shadow(0 0 10px rgba(255,200,87,.75)) }
+.aa-mc .aa-nt { font-size: 64px; font-weight: 800; letter-spacing: -.05em; line-height: 1; animation: aa-mc-bate 1.2s ease-in-out infinite }
+.aa-mc .aa-nt em { font-style: normal; color: #FFC857 }
+@keyframes aa-mc-bate { 50% { transform: scale(1.08) } }
+.aa-mc .aa-tit { color: #fff }
+.aa-mc .aa-etapas li i { color: #FFC857 } .aa-mc .aa-etapas li.ok i { background: #FFC857; color: #0B2A45 }
+.aa-mc .aa-hora { color: #FFD98A; font-size: 15px; font-weight: 700 }
+.aa-mc .aa-ok { background: linear-gradient(145deg, #FFE09A, #F4A62A); color: #0B2A45; box-shadow: 0 0 0 0 rgba(255,200,87,.6), 0 20px 50px -16px rgba(244,166,42,.9); animation: aa-pop .5s cubic-bezier(.2,.9,.25,1.5) both, aa-mc-onda 1s .2s ease-out }
+@keyframes aa-mc-onda { to { box-shadow: 0 0 0 40px rgba(255,200,87,0), 0 20px 50px -16px rgba(244,166,42,.9) } }
+.aa-mc .aa-raios b { background: #FFC857 }
+.aa-mc.aa-feito .aa-brilho { display: none }
+
+@media (prefers-reduced-motion: reduce) {
+  .aa *, .aa, body[data-atu] #root { animation-duration: .01s !important; animation-iteration-count: 1 !important; transition: none !important }
+  body[data-atu="lendo"] #root { filter: none; transform: none }
+  .aa-au .aa-onda, .aa-ck .aa-scan, .aa-ck .aa-radar, .aa-mc .aa-brilho { display: none }
+}
