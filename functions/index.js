@@ -8,6 +8,7 @@
 const functions = require('@google-cloud/functions-framework')
 const admin = require('firebase-admin')
 const { tokensDe } = require('./aparelhos')
+const { textoNivel } = require('./niveis')
 admin.initializeApp({ databaseURL: 'https://timeoperacao-eb6d2-default-rtdb.firebaseio.com' })
 
 /** B2-03: monta a mensagem completa do aviso (cartão, nível, prazo, descrição) e manda pelo WhatsApp. */
@@ -19,7 +20,7 @@ async function whatsappDoAviso(inst, org, uid, aviso) {
     const it = (await admin.database().ref(`instituicoes/${inst}/orgaos/${org}/itens/${aviso.item}`).get()).val()
     if (it) {
       const prazo = it.prazo ? new Date(it.prazo).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' }) : ''
-      const nivel = { urgente: 'urgente', alta: 'prioridade alta', normal: 'normal', baixa: 'prioridade baixa' }[it.nivel] || ''
+      const nivel = textoNivel(it.nivel) // normal, média e urgente (sugestão 2, 14/12)
       detalhes = [detalhes, [nivel, prazo && `prazo ${prazo}`].filter(Boolean).join(', '), it.descricao && `"${String(it.descricao).slice(0, 300)}"`].filter(Boolean).join(' · ')
     }
   }
