@@ -26,8 +26,11 @@ const mesmoLugar = (onde, lugar) => !onde || sem(onde).startsWith(sem(lugar.nome
  *  Governo: estado, governo, secretaria de estado. */
 function doCliente(nome, lugar) {
   if (!nome) return false
-  if (lugar.tipo === 'estado') return ehDoEstado(nome)
-  return ehDoMunicipio(nome) || sem(nome) === sem(lugar.nome) || sem(nome).endsWith(' ' + sem(lugar.nome))
+  if (lugar.tipo === 'estado') return ehDoEstado(nome) && !ehDoMunicipio(nome)
+  // a Câmara e órgão do Estado (ex.: FAPEAL) não são a prefeitura (dono 14/12)
+  if (/\bcamara\b/.test(sem(nome)) || ehDoEstado(nome)) return false
+  const c = sem(lugar.nome)
+  return ehDoMunicipio(nome) || sem(nome) === c || (/\bsecretaria\b/.test(sem(nome)) && sem(nome).endsWith(' ' + c))
 }
 
 /** O que um aviso precisa trazer, por tipo. */

@@ -384,6 +384,33 @@ teste('conferência da coleta: roda sozinha, só cliente de verdade, e acha font
   assert.match(r.proprio.favorecidos[0].nome, /fundo municipal de sa[uú]de/i)
 })
 
+teste('transferências: só o dinheiro do próprio cliente, por lista do que entra (14/12)', async () => {
+  // 14/12: a conferência achou em Maceió repasses para a FAPEAL, um hospital de fundação e um centro social
+  const federal = require('./federal')
+  const f = (nome, valor = 10, extra = {}) => ({ valor, favorecido: { descricao: nome }, ...extra })
+  const maceio = { tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' }
+  const r = federal.resumoMes([f('FUNDACAO DE AMPARO A PESQUISA DO ESTADO DE ALAGOAS', 394645.72), f('FUND HOSPITAL DA AGRO-IND DO ACUCAR E DO ALCOOL DE ALAGOAS', 195391.8),
+    f('CENTRO DE FORMACAO E INCLUSAO SOCIAL INAE', 50000), f('CAMARA MUNICIPAL DE MACEIO'), f('UNIVERSIDADE FEDERAL DE ALAGOAS'), f('CONSORCIO INTERMUNICIPAL DO SUL'),
+    f('MUNICIPIO DE MACEIO', 100), f('FUNDO MUNICIPAL DE SAUDE DE MACEIO', 50), f('PREFEITURA MUNICIPAL DE MACEIO', 20), f('SECRETARIA DE EDUCACAO DE MACEIO', 7), f('MACEIO', 3)], maceio, [])
+  const nomes = r.proprio.favorecidos.map((x) => federal.daPrefeitura(x.nome, 'Maceió'))
+  assert.ok(nomes.length === 5 && nomes.every(Boolean), 'só a prefeitura de Maceió: ' + JSON.stringify(r.proprio.favorecidos))
+  assert.strictEqual(r.proprio.outras, 180, 'terceiros não somam no total da prefeitura')
+  // Estado: governo fica, prefeituras vão para as cidades, terceiros saem
+  const cidades = [{ codigo: '2700300', nome: 'Arapiraca' }]
+  const e = federal.resumoMes([f('ESTADO DE ALAGOAS', 100), f('FUNDO ESTADUAL DE SAUDE', 40), f('FUNDO MUNICIPAL DE SAUDE DE ARAPIRACA', 30), f('HOSPITAL REGIONAL PRIVADO DE ARAPIRACA', 9, { municipio: { codigoIBGE: '2700300' } }),
+    f('UNIVERSIDADE FEDERAL DE ALAGOAS', 9), f('PREFEITURA MUNICIPAL DE ARAPIRACA', 5, { municipio: { codigoIBGE: '2700300' } })], { tipo: 'estado', codigo: '27', nome: 'Governo do Estado de Alagoas', uf: 'AL' }, cidades)
+  assert.strictEqual(e.proprio.outras, 140, 'governo: só estado e fundo estadual')
+  assert.strictEqual(e.cidades['2700300'].outras, 35, 'cidade: só a prefeitura de Arapiraca')
+  // a conferência usa a mesma régua: nada do que a coleta guarda pode ser marcado como "não é o cliente"
+  const { doCliente } = require('./conferencia-coleta')
+  for (const x of r.proprio.favorecidos) assert.ok(doCliente(x.nome, maceio), 'conferência e coleta discordam: ' + x.nome)
+  for (const n of ['Fundacao de Amparo A Pesquisa do Estado de Alagoas', 'Camara Municipal de Maceio', 'Centro de Formacao e Inclusao Social Inae']) assert.ok(!doCliente(n, maceio), n)
+  // mês guardado com a regra antiga é lido de novo (tira do painel o que já tinha entrado)
+  assert.strictEqual(federal.VERSAO_TRANSF, 2)
+  const src = fs.readFileSync(path.join(__dirname, 'federal.js'), 'utf8')
+  assert.match(src, /g\.v === VERSAO_TRANSF/, 'mês guardado sem a versão nova tem que ser relido')
+})
+
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {

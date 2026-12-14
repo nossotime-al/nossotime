@@ -161,6 +161,20 @@ const ehDoEstado = (nome) => /\bestado\b|estadual|governo do|secretaria de estad
 const ehDoMunicipio = (nome) => /\bmunicipio\b|prefeitura|\bmunicipal\b/.test(sem(nome))
 /** Entidade privada (associação, instituto, fundação, empresa...): nunca conta como dinheiro do cliente. */
 const ehPrivado = (nome) => /\b(associacao|instituto|fundacao|universidade|faculdade|centro universitario|sociedade|cooperativa|sindicato|federacao|confederacao|igreja|paroquia|ltda|eireli|ong|oscip|consorcio|intermunicipal)\b/.test(sem(nome)) && !ehDoEstado(nome) && !ehDoMunicipio(nome)
+/** Dinheiro do próprio cliente (dono 12/12 e 14/12): lista do que ENTRA, não do que sai. A conferência de 14/12 achou em
+ *  Maceió repasses para a FAPEAL (fundação do Estado), um hospital de fundação privada e um centro social: a regra antiga só
+ *  tirava nomes de uma lista de entidades privadas, e quem não estava nela contava como da prefeitura.
+ *  Prefeitura: município, prefeitura, secretaria ou fundo municipal (não a Câmara, não órgão do Estado, não consórcio).
+ *  Governo: estado, governo, secretaria ou fundo estadual (não prefeitura). */
+const daPrefeitura = (nome, cidade) => {
+  const s = sem(nome)
+  if (!s || /\bcamara\b/.test(s) || ehDoEstado(nome)) return false
+  const c = sem(cidade)
+  return ehDoMunicipio(nome) || (!!c && (s === c || (/\bsecretaria\b/.test(s) && s.endsWith(' ' + c))))
+}
+const doGoverno = (nome) => !!sem(nome) && ehDoEstado(nome) && !ehDoMunicipio(nome)
+/** Versão da leitura guardada de cada mês: mês guardado com a regra antiga é lido de novo (tira os repasses de terceiros). */
+const VERSAO_TRANSF = 2
 
 /* ------------------------------------------------------------------ 1) transferências da União, por ministério */
 /** Resume os registros de um mês: { ministério: { total, acoes: { nome: valor } } }, do Estado e de cada cidade. */
@@ -180,18 +194,20 @@ function resumoMes(itens, lugar, cidades) {
     const acao = chaveSegura(titulo(txt(pega(t, 'acao', 'nomeAcao', 'programa', 'tipoTransferencia')) || 'Outros'))
     let destino = 'proprio'
     const fav = txt(pega(t, 'favorecido', 'nomeFavorecido'))
-    // só o dinheiro do cliente (dono 12/12): repasse a entidade privada da cidade ou do estado não entra
-    if (fav && ehPrivado(fav)) continue
+    // só o dinheiro do cliente (dono 12/12 e 14/12): quem não é o próprio cliente (ou a prefeitura de uma cidade, no Estado) fica de fora
     if (lugar.tipo === 'estado') {
       const c = cidadeDe(t, cidades, 'municipio.codigoIBGE', 'municipio.codigoIbge', 'codigoIBGE', 'codigoIbge', 'municipio.codigo')
-      if (c && !ehDoEstado(fav)) destino = c.codigo
-      else if (!c && !ehDoEstado(fav)) {
+      if (fav && doGoverno(fav)) destino = 'proprio'
+      else if (fav && !daPrefeitura(fav)) continue // fundação, hospital, ONG, universidade federal, Câmara: não é o governo nem uma prefeitura
+      else if (c) destino = c.codigo
+      else if (fav) {
         // sem código da cidade: tenta pelo nome do favorecido ("FUNDO MUNICIPAL DE SAUDE DE ARAPIRACA")
         const f = sem(fav)
         const porNome = cidades.find((x) => f.endsWith(' ' + sem(x.nome)) || f.includes(` de ${sem(x.nome)}`))
-        if (porNome) destino = porNome.codigo
+        if (!porNome) continue
+        destino = porNome.codigo
       }
-    }
+    } else if (fav && !daPrefeitura(fav, lugar.nome)) continue
     if (destino === 'proprio') {
       proprio[k] += v; (proprio.acoes[k] ||= {})[acao] = (proprio.acoes[k]?.[acao] || 0) + v
       const nome = titulo(fav || '') || 'Sem nome no Portal'
@@ -217,14 +233,15 @@ async function coletarTransferencias(lugar, { base, db, limiteMs } = {}) {
     // mês fechado e já lido fica guardado; o atual e o anterior são relidos (o Portal publica com atraso)
     const recente = meses.indexOf(mes) < 2
     const g = guardados[mes]
-    if (g && (!recente || (estado && Date.now() - (g.lido_em || 0) < 3 * 864e5))) { resumos[mes] = g; continue }
-    if (Date.now() > ate) { parcial = true; continue }
+    if (g && g.v === VERSAO_TRANSF && (!recente || (estado && Date.now() - (g.lido_em || 0) < 3 * 864e5))) { resumos[mes] = g; continue }
+    // no Estado (mais de 3 mil registros por mês), mês antigo que ainda não deu tempo de reler fica até a releitura, para o gráfico não ficar com buraco
+    if (Date.now() > ate) { parcial = true; if (g && estado) resumos[mes] = g; continue }
     const params = estado ? { mesAno: mes, uf: lugar.uf } : { mesAno: mes, codigoIbge: lugar.codigo }
     const { itens, completo } = await paginas('despesas/transferencias', params, { max: estado ? 400 : 60, ate })
     const r = resumoMes(itens, lugar, cidades)
     if (r.registros && !r.soma) throw new Error('O Portal mudou o formato das transferências (valores vieram vazios). O último dado bom continua.')
     if (!completo) { parcial = true; continue }
-    resumos[mes] = { proprio: r.proprio, cidades: r.cidades, registros: r.registros, lido_em: Date.now() }
+    resumos[mes] = { proprio: r.proprio, cidades: r.cidades, registros: r.registros, lido_em: Date.now(), v: VERSAO_TRANSF }
     if (base && db && (!recente || estado)) await db().ref(`${base}/federal_transf_meses/${mes}`).set(resumos[mes])
   }
   const comDado = meses.filter((m) => resumos[m] && resumos[m].registros)
@@ -505,5 +522,5 @@ const FONTES_FEDERAIS = [
 
 module.exports = {
   FONTES_FEDERAIS, MINISTERIOS, coletarTransferencias, coletarConvenios, coletarBeneficios, coletarEmendas,
-  ministerioDe, destinoDe, resumoMes, chaveSegura, ehDoMunicipio, ehDoEstado, ehPrivado, valor, diaIso, mesesAtras, _paraTeste,
+  ministerioDe, destinoDe, resumoMes, chaveSegura, ehDoMunicipio, ehDoEstado, ehPrivado, daPrefeitura, doGoverno, VERSAO_TRANSF, valor, diaIso, mesesAtras, _paraTeste,
 }
