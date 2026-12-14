@@ -152,6 +152,9 @@ falsos['./aparelhos'] = { tokensDe: async () => ({}) }
 auth.getUserByEmail = async () => ({ uid: 'DONO' })
 require('./vigias.js')
 await t('vigia anota a ação feita durante a entrada do dono', async () => {
+  // a limpeza de meses velhos sorteia 2% das vezes e o banco de mentira não filtra por data (apagava tudo): sorteio fixo no teste
+  const sorteio = Math.random; Math.random = () => 0.5
+  try {
   const r = await chamar('entrarComo', { acao: 'abrir', alvo: 'ana', app: 'op', org: 'ORG1', pin: '123456' }, 'tDono')
   const abertas = Object.keys(ler('seguranca/espelho_ativo/ana')); assert.ok(abertas.includes(ler(`passes/${r.json.codigo}`).espelho.id))
   gravar('orgaos/ORG1/usuarios/novo', { nome: 'Carlos', role: 'adm_operacao', ativo: true })
@@ -165,5 +168,6 @@ await t('vigia anota a ação feita durante a entrada do dono', async () => {
   await cloud.vigiaUsuarioOp({ ref: 'orgaos/ORG1/usuarios/novo2', authtype: 'user', authid: 'zeca', data: JSON.stringify({ data: null }) })
   const ult = Object.values(Object.values(ler('auditoria')).at(-1)).at(-1)
   assert.equal(ult.espelho, undefined); assert.doesNotMatch(ult.resumo, /durante/)
+  } finally { Math.random = sorteio }
 })
 console.log(`${ok} testes no total`)

@@ -3,7 +3,7 @@ import { pedirSenha } from './PedirSenha'
 import { Icone } from '../icones'
 import { useEffect, useState, type CSSProperties } from 'react'
 import {
-  aceitarApoio, adicionarApoio, iniciarItem, recusarApoio, cancelarItem, cobrar, editarItem, monitorar, repassarItem, comentar, concluirParte, definirPctProjeto, pedirIA, encerrarDiligencia, escutarDiligencia, informarMinhaParte, enviarVarios, excluirItem, fecharItem, informarProgresso, reabrirItem, rejeitarItem, validarProgresso, avancar, registrarEntrega,
+  aceitarApoio, adicionarApoio, pararRepeticao, iniciarItem, recusarApoio, cancelarItem, cobrar, editarItem, monitorar, repassarItem, comentar, concluirParte, definirPctProjeto, pedirIA, encerrarDiligencia, escutarDiligencia, informarMinhaParte, enviarVarios, excluirItem, fecharItem, informarProgresso, reabrirItem, rejeitarItem, validarProgresso, avancar, registrarEntrega,
 } from '../lib/dados'
 import { andamento, assinatura, noRadar, podeMarcar, atrasado, ehNucleo, ehResponsavel, nomesResponsaveis, semPct, temResponsavel, falta, fechado, NIVEIS, rotuloItem, percentual, quando, type Item, type Membro, type Nivel, type Registro, type Diligencia } from '../lib/modelo'
 import { Anexos, Avatar, Barra, ComArroba, EscolherArquivos, EscolherPessoas, TextoComArroba, marcadosNoTexto, useAcao } from '../ui'
@@ -11,10 +11,14 @@ import { BotaoRelatorio, relatorioAuditoria, relatorioItem } from './Relatorio'
 import { CarimboCiencia } from './Ciencia'
 import { StatusCobrancas } from './Cobranca'
 import { darCiencia } from '../lib/ciencia'
+import { diaCurto, frase } from '../lib/repeticao'
+import { contaEtapas } from '../lib/etapas'
+import { EtapasCartoes } from './Etapas'
+import { adicionarEtapa, concluirEtapa, desfazerEtapa, gerarEtapas, tirarEtapa } from '../lib/dados'
 
 const ROTULO: Record<Registro['tipo'], string> = {
   comentario: '💬', progresso: '📈', validacao: '✅ Validou', parte: '☑️ Concluiu a parte', fechamento: '✅ Resolveu', rejeicao: '⛔ Rejeitou',
-  cobranca: '⏰ Cobrança', apoio: '🤝', reaberto: '↩️', cancelamento: '🚫 Cancelou:', edicao: '✏️ Editou:', repasse: '🔁', monitorar: '👁️', inicio: '▶️', recusa_apoio: '🙅 Recusou o apoio:', entrega: '📦 Entrega:', parte_pct: 'Informou a parte:',
+  cobranca: '⏰ Cobrança', apoio: '🤝', reaberto: '↩️', cancelamento: '🚫 Cancelou:', edicao: '✏️ Editou:', repasse: '🔁', monitorar: '👁️', inicio: '▶️', recusa_apoio: '🙅 Recusou o apoio:', entrega: '📦 Entrega:', parte_pct: 'Informou a parte:', etapa: '✅ Concluiu a etapa:', etapa_desfeita: '↩️ Desfez a etapa:',
 }
 
 type Painel = '' | 'minhaparte' | 'pctprojeto' | 'avanco' | 'entrega' | 'recusar' | 'fechar' | 'rejeitar' | 'apoio' | 'progresso' | 'parte' | 'cobrar' | 'cancelar' | 'editar' | 'repassar'
@@ -32,6 +36,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
   const [ed, setEd] = useState<{ titulo: string; descricao: string; nivel: Nivel; prazo: string }>({ titulo: '', descricao: '', nivel: 'normal', prazo: '' })
   const [de, setDe] = useState('')
   const { ocupado, executar, Mensagens } = useAcao()
+  const [pararConf, setPararConf] = useState(false)
   // B2-27: diligência de auditoria (as regras só deixam o chefe ler; para os outros fica vazio)
   const [dil, setDil] = useState<Diligencia | null>(null)
   useEffect(() => (item?.pct_parte && item.responsavel !== eu.id ? escutarDiligencia(item.id, setDil) : undefined), [item?.id, item?.pct_parte, item?.responsavel, eu.id])
@@ -43,6 +48,9 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
   const pode = souPart || souCriador || veTudo || adm
   const aberto = !fechado(i)
   const p = percentual(i)
+  // sugestão 5: com etapas, a % vem das etapas com prova (o % à mão some); ajustar: quem criou, responsável, chefe e ADM
+  const comEtapas = i.formato !== 'simples' && contaEtapas(i.etapas).total > 0
+  const podeAjustarEtapas = aberto && (souCriador || ehResponsavel(i, eu.id) || veTudo || adm)
   const regs = Object.entries(i.registros ?? {}).map(([id, r]) => ({ ...r, id })).sort((a, b) => a.em - b.em)
   const pendentes = regs.filter((r) => r.tipo === 'progresso' && r.pendente)
   const fotos = regs.flatMap((r) => r.anexos ?? []).filter((a) => a.tipo.startsWith('image/'))
@@ -96,6 +104,8 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
       <div className="fatos">
         <span>⏱️ Prazo: <b>{quando(i.prazo)}</b> {aberto && <em className={atrasado(i) ? 'alerta' : ''}>({falta(i.prazo)})</em>}</span>
         {i.local && <span>📍 {i.local}</span>}
+        {/* sugestão 3 (14/12): comando que se repete; mostra a regra e quando chega o próximo */}
+        {i.repetir && <span className="it-repete">🔁 {frase(i.prazo, i.repetir)} · <b>próximo chega em {diaCurto(i.repetir.proxima)}</b>{i.repetir.ate ? ` · até ${diaCurto(i.repetir.ate)}` : ''}</span>}
         {i.iniciado_em && <Cronometro desde={i.iniciado_em} ate={aberto ? 0 : (i.fechamento?.em ?? i.rejeicao?.em ?? i.cancelamento?.em ?? i.atualizado_em ?? 0)} quem={i.iniciado_nome} />}
         {i.formato !== 'simples' && <span>👤 {Object.keys(i.responsaveis ?? {}).length > 1 ? 'Responsáveis' : 'Responsável'}: <b>{nomesResponsaveis(i) || (i.medida ? 'sem responsável (todos do item informam)' : 'sem responsável (cada um conclui sua parte)')}</b></span>}
         {i.medida && <span>{semPct(i) ? '📦 Sem porcentagem (por entregas)' : '📈 Com porcentagem'}</span>}
@@ -104,6 +114,16 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
         ? <div className="pct-grande sem-pct"><b>{andamento(i)}</b></div>
         : <div className="pct-grande" style={{ '--p': p } as CSSProperties} role="img" aria-label={`Andamento ${p}%`}><b>{p}%</b><Barra pct={p} /></div>)}
       </section>
+
+      {/* sugestão 5 (14/12, desenho A): etapas do monitoramento montadas pela IA; cada etapa só se conclui com prova */}
+      {i.formato !== 'simples' && (comEtapas || podeAjustarEtapas) && (
+        <EtapasCartoes etapas={i.etapas} podeMarcar={aberto && pode} podeEditar={podeAjustarEtapas}
+          concluir={(e, t, f) => concluirEtapa(i, eu, e, t, f)}
+          desfazer={(e) => void executar(() => desfazerEtapa(i, eu, e))}
+          apagar={(e) => void executar(() => tirarEtapa(i, e))}
+          adicionar={(c, t) => void executar(() => adicionarEtapa(i, c, t))}
+          refazerIA={() => void executar(async () => { await gerarEtapas(i.id) })} />
+      )}
 
       {i.formato === 'obra' && fotos.length > 0 && <section className="bloco"><h2>📸 Fotos da obra</h2><Anexos lista={fotos} /></section>}
 
@@ -165,7 +185,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
           ? <span className="aj-par"><button onClick={() => { setPct(i.progresso ?? 0); abrir('pctprojeto') }}>Definir o % do projeto</button><Ajuda chave="pct-projeto" /></span>
           : souPart ? <span className="aj-par"><button onClick={() => { setPct(i.participantes?.[eu.id]?.parte_pct ?? 0); abrir('minhaparte') }}>Informar minha parte{i.participantes?.[eu.id]?.parte_pct != null ? ` (hoje ${i.participantes[eu.id].parte_pct}%)` : ''}</button><Ajuda chave="parte-pct" /></span> : null) : null
         const podeAvancar = souPart || souCriador || ehResponsavel(i, eu.id)
-        const progresso = pctParte ?? (pode && i.formato !== 'simples' && (i.medida ? podeAvancar && (semPct(i)
+        const progresso = comEtapas ? null : pctParte ?? (pode && i.formato !== 'simples' && (i.medida ? podeAvancar && (semPct(i)
           ? <button onClick={() => abrir('entrega')}>📦 Registrar entrega</button>
           : <button onClick={() => abrir('avanco')}>📈 Informar avanço</button>) : i.responsavel ? <button onClick={() => abrir('progresso')}>📈 Informar %</button> : souPart && !i.participantes?.[eu.id]?.concluiu && <button onClick={() => abrir('parte')}>☑️ Concluir minha parte</button>))
         const extras = [
@@ -352,6 +372,8 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
       <div className="linha-botoes rodape">
         <span className="aj-par"><BotaoRelatorio gerar={() => relatorioItem(i)} semPeriodo /><Ajuda chave="relatorio-item" /></span>
         {!aberto && (souPart || souCriador) && <button onClick={() => void executar(() => reabrirItem(i, eu))}>↩️ Reabrir</button>}
+        {/* dois toques: o primeiro pede a confirmação no próprio botão (parar não tem volta: o próximo não é criado) */}
+        {i.repetir && podeGerir && <button className={pararConf ? 'perigo' : 'quieto'} disabled={ocupado} onBlur={() => setPararConf(false)} onClick={() => { if (!pararConf) { setPararConf(true); return } void executar(() => pararRepeticao(i, eu)) }}>{pararConf ? 'Confirmar: parar de repetir' : '🔁 Parar de repetir'}</button>}
         {(souCriador || (eu.dono && veTudo)) && <button className="perigo quieto" onClick={() => void pedirSenha(`Excluir "${i.titulo}". Ele vai para a lixeira e o ADM pode restaurar em até 30 dias.`).then((ok) => { if (ok) void executar(async () => { await excluirItem(i); ir('#caixa') }) })}>Excluir</button>}
       </div>
     </article>

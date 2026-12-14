@@ -1,4 +1,6 @@
 /* Tipos e regras fixas do Nosso Time (Manual v17.2). Tudo determinístico, sem IA. */
+import type { RepetirItem } from './repeticao'
+import { contaEtapas, type Etapas } from './etapas'
 
 /*
  * Perfis (regra do dono, 30/11/2026):
@@ -109,7 +111,7 @@ export type Anexo = { url: string; nome: string; tipo: string }
 export type Registro = {
   id?: string; uid: string; nome: string; em: number
   tipo: 'comentario' | 'progresso' | 'validacao' | 'parte' | 'fechamento' | 'rejeicao' | 'cobranca' | 'apoio' | 'reaberto'
-    | 'cancelamento' | 'edicao' | 'repasse' | 'monitorar' | 'inicio' | 'recusa_apoio' | 'entrega' | 'parte_pct'
+    | 'cancelamento' | 'edicao' | 'repasse' | 'monitorar' | 'inicio' | 'recusa_apoio' | 'entrega' | 'parte_pct' | 'etapa' | 'etapa_desfeita'
   texto?: string; pct?: number; /** avanço informado (ex.: +10) */ inc?: number; anexos?: Anexo[]; pendente?: boolean; validado_por?: string
 }
 
@@ -139,6 +141,12 @@ export type Item = {
   /** B2-27 (dono, 06/12): % por parte. Cada participante informa a parte dele; quem decide o % do projeto é o responsável. */
   pct_parte?: boolean
   local?: string
+  /** Sugestão 3 (14/12): comando/tarefa que se repete. O robô (functions/repeticoes.js) cria o próximo em `proxima` e passa a regra para ele. */
+  repetir?: RepetirItem
+  /** Sugestão 5 (14/12): cartões e etapas do monitoramento, montados pela IA; cada etapa só se conclui com prova (src/lib/etapas.ts). */
+  etapas?: Etapas
+  /** Cartão anterior da repetição (o robô grava). */
+  repeticao_anterior?: string
   registros?: Record<string, Registro>
   fechamento?: { uid: string; nome: string; em: number; texto: string; anexos?: Anexo[] }
   rejeicao?: { uid: string; nome: string; em: number; texto: string }
@@ -201,6 +209,8 @@ export const andamento = (i: Item) => (semPct(i) ? (i.status === 'resolvido' ? '
 export function percentual(i: Item): number {
   if (i.status === 'resolvido') return 100
   if (i.formato === 'simples' || semPct(i)) return 0
+  // sugestão 5: monitoramento com etapas: a % é das etapas concluídas com prova (sobe sozinha)
+  if (contaEtapas(i.etapas).total > 0) return contaEtapas(i.etapas).pct
   if (i.medida === 'pct' || i.responsavel) return Math.max(0, Math.min(100, i.progresso ?? 0))
   const ps = Object.values(i.participantes ?? {})
   if (!ps.length) return 0

@@ -4,6 +4,7 @@ import {
 import { getDownloadURL, ref as sref, uploadBytes } from 'firebase/storage'
 import { auth, caminho, db, INST, limpo, no, noInst, ORG, storage } from './firebase'
 import { emEspelho } from './espelho'
+import { contaEtapas, listaCartoes, MIN_PROVA, provaValida, type EtapaV, type Etapas, type Feito } from './etapas'
 import { assinatura, chefeDoRadar, rotuloRadar, ehGabinetePrefeito, ehResponsavel, responsaveisDe, temResponsavel, type Anexo, type Cobranca, type Diligencia, type Item, type Membro, type Registro, type Reuniao, par } from './modelo'
 
 /* ---------------------------------------------------------------- escutas */
@@ -63,7 +64,7 @@ export const enviarVarios = (pasta: string, arqs: File[]) => Promise.all(arqs.ma
 const noDe = (org: string | undefined, ...p: (string | number)[]) => (org && org !== ORG ? ref(db, ['instituicoes', INST, 'orgaos', org, ...p].join('/')) : no(...p))
 const caminhoDe = (org: string | undefined, ...p: (string | number)[]) => (org && org !== ORG ? ['instituicoes', INST, 'orgaos', org, ...p].join('/') : caminho(...p))
 
-type NovoItem = Pick<Item, 'tipo' | 'nivel' | 'formato' | 'titulo' | 'descricao' | 'prazo' | 'local' | 'medida' | 'pct_parte'> & { responsaveis?: string[] }
+type NovoItem = Pick<Item, 'tipo' | 'nivel' | 'formato' | 'titulo' | 'descricao' | 'prazo' | 'local' | 'medida' | 'pct_parte' | 'repetir'> & { responsaveis?: string[] }
 /** org: B2-13, comando do topo criado direto na secretaria de quem recebe (sem org = o órgão em uso). */
 export async function criarItem(eu: Membro, dados: NovoItem, destinos: Membro[], anexos: File[], org?: string): Promise<string> {
   const fora = Boolean(org && org !== ORG)
@@ -82,6 +83,8 @@ export async function criarItem(eu: Membro, dados: NovoItem, destinos: Membro[],
     ...resto, criador: eu.id, criador_nome: eu.nome, criador_assinatura: assinatura(eu), criado_em: agora, atualizado_em: agora,
     status: 'aberto', participantes, responsaveis, responsavel: resps[0]?.id, responsavel_nome: resps.map((m) => m.nome).join(', ') || undefined,
     progresso: dados.formato === 'simples' || dados.medida === 'entrega' ? undefined : 0, registros,
+    // sugestão 5: monitoramento nasce com as etapas pedidas à IA (a tela mostra que a IA está montando até o servidor responder)
+    ...(dados.formato !== 'simples' ? { etapas: { ia: { estado: 'pedida' as const, em: agora } } } : {}),
   }
   const mud: Record<string, unknown> = { [caminhoDe(org, 'itens', id)]: limpo(item) }
   if (!fora) mud[caminho('caixa', eu.id, id)] = agora
@@ -211,6 +214,60 @@ export async function informarMinhaParte(item: Item, eu: Membro, pct: number, te
   })
   for (const id of Object.keys(responsaveisDe(item))) if (id !== eu.id) void avisar(id, `${eu.nome} informou ${pct}% da parte: ${item.titulo}`, eu.nome, item.id)
 }
+/* ---------------------------------------------------------------- sugestão 5 (14/12): etapas do monitoramento
+ * A IA do sistema monta os cartões e as etapas (functions/etapas.js). Uma etapa só se conclui com prova (texto ou foto):
+ * o app confere aqui e as regras do banco conferem de novo. A % do monitoramento é a das etapas com prova.
+ */
+/** Pede à IA as etapas de um monitoramento (o item pode estar na secretaria de quem recebeu). */
+export const gerarEtapas = (item: string, org?: string) => chamarIA<{ estado: string }>({ tipo: 'etapas', item, org_item: org || ORG })
+/** % das etapas depois de uma mudança (para gravar junto em progresso; a tela calcula das etapas). */
+function pctDepois(item: Item, mudar: (e: Etapas) => void) {
+  const e = JSON.parse(JSON.stringify(item.etapas ?? {})) as Etapas
+  mudar(e)
+  return contaEtapas(e).pct
+}
+/** Conclui uma etapa com a prova: texto de pelo menos MIN_PROVA letras ou foto. */
+export async function concluirEtapa(item: Item, eu: Membro, et: EtapaV, texto: string, fotos: File[]) {
+  const t = texto.trim()
+  if (!provaValida({ texto: t, anexos: fotos.length ? [{ url: 'x', nome: 'x', tipo: 'x' }] : undefined }))
+    throw new Error(`Para concluir a etapa, escreva o que foi feito (pelo menos ${MIN_PROVA} letras) ou anexe uma foto.`)
+  const anexos = fotos.length ? await enviarVarios(`itens/${item.id}`, fotos) : undefined
+  const feito: Feito = limpo({ uid: eu.id, nome: eu.nome, em: Date.now(), prova: { texto: t || undefined, anexos } })
+  const caminhoEt = `etapas/cartoes/${et.cartao}/etapas/${et.id}`
+  const pct = pctDepois(item, (e) => { const x = e.cartoes?.[et.cartao]?.etapas?.[et.id]; if (x) x.feito = feito })
+  await registrar(item, eu, { tipo: 'etapa', pct, texto: `${et.texto}${t ? ': ' + t : ''}`, anexos }, {
+    [`${caminhoEt}/feito`]: feito, progresso: pct, status: item.status === 'aberto' ? 'andamento' : item.status,
+  })
+}
+/** Desfaz uma etapa concluída (a prova continua no histórico do cartão). */
+export async function desfazerEtapa(item: Item, eu: Membro, et: EtapaV) {
+  const pct = pctDepois(item, (e) => { const x = e.cartoes?.[et.cartao]?.etapas?.[et.id]; if (x) delete x.feito })
+  await registrar(item, eu, { tipo: 'etapa_desfeita', pct, texto: et.texto }, { [`etapas/cartoes/${et.cartao}/etapas/${et.id}/feito`]: null, progresso: pct })
+}
+/** Põe uma etapa num cartão (sem cartão ainda: cria o cartão "Etapas"). */
+export async function adicionarEtapa(item: Item, cartao: string, texto: string) {
+  const t = texto.trim().slice(0, 200)
+  if (!t) return
+  const cs = listaCartoes(item.etapas)
+  const mud: Record<string, unknown> = { atualizado_em: Date.now() }
+  let cid = cartao
+  if (!cid || !cs.some((c) => c.id === cid)) {
+    cid = push(no('x')).key!
+    mud[`etapas/cartoes/${cid}`] = { titulo: 'Etapas', ordem: cs.length + 1 }
+  }
+  const ordem = (cs.find((c) => c.id === cid)?.etapas.reduce((m, e) => Math.max(m, e.ordem), 0) ?? 0) + 1
+  mud[`etapas/cartoes/${cid}/etapas/${push(no('x')).key!}`] = { texto: t, ordem }
+  const pct = pctDepois(item, (e) => { e.cartoes ??= {}; e.cartoes[cid] ??= { titulo: 'Etapas', ordem: 1 }; e.cartoes[cid].etapas = { ...e.cartoes[cid].etapas, novo: { texto: t, ordem } } })
+  if (item.formato !== 'simples') mud.progresso = pct
+  await update(no('itens', item.id), mud)
+}
+/** Tira uma etapa ainda sem prova (etapa com prova não sai: desfaça antes). */
+export async function tirarEtapa(item: Item, et: EtapaV) {
+  if (et.feito) throw new Error('Esta etapa já tem prova. Desfaça antes de tirar.')
+  const pct = pctDepois(item, (e) => { delete e.cartoes?.[et.cartao]?.etapas?.[et.id] })
+  await update(no('itens', item.id), { [`etapas/cartoes/${et.cartao}/etapas/${et.id}`]: null, progresso: pct, atualizado_em: Date.now() })
+}
+
 /**
  * B2-27: o responsável decide o % do projeto (vale o que ele disser). Se ficar abaixo do que algum participante declarou,
  * os participantes recebem aviso urgente de que a demanda ainda não foi entregue, e o item entra em diligência de
@@ -283,6 +340,12 @@ export async function cancelarItem(item: Item, eu: Membro, motivo: string) {
   if (motivo.trim().length < 5) throw new Error('Escreva o motivo do cancelamento.')
   await registrar(item, eu, { tipo: 'cancelamento', texto: motivo.trim() }, { status: 'cancelado', cancelamento: { uid: eu.id, nome: eu.nome, em: Date.now(), texto: motivo.trim() } })
   for (const id of interessados(item, eu)) void avisar(id, `Cancelado: ${item.titulo}`, `${eu.nome}: ${motivo.trim()}`, item.id)
+}
+
+/** Sugestão 3 (14/12): para de repetir. O cartão continua; só o próximo não é mais criado. Fica no histórico. */
+export async function pararRepeticao(item: Item, eu: Membro) {
+  if (!item.repetir) return
+  await registrar(item, eu, { tipo: 'edicao', texto: `Parou de repetir (${item.repetir.freq === 'semana' ? 'era toda semana' : 'era todo mês'})` }, { repetir: null })
 }
 
 export type Edicao = Partial<Pick<Item, 'titulo' | 'descricao' | 'nivel' | 'prazo'>>

@@ -438,6 +438,12 @@ functions.http('ia', async (req, res) => {
       const { comandoVoz } = require('./comandoVoz')
       return res.json(await comandoVoz({ u, inst, org, corpo: req.body, comLimite }))
     }
+    if (tipo === 'etapas' && idOk(inst)) {
+      // sugestão 5 (14/12): etapas do monitoramento montadas pela IA (o item pode estar na secretaria de quem recebeu)
+      const { gerarEtapas } = require('./etapas')
+      const onde = idOk(req.body?.org_item) ? req.body.org_item : org
+      return res.json(await gerarEtapas({ u, inst, org: onde, item, comLimite, lerJson }))
+    }
     if (tipo === 'vistoria' && idOk(org) && idOk(id)) {
       const { notasVistoria } = require('./iaVistoria')
       return res.json(await notasVistoria({ u, org, id, midias, comLimite }))

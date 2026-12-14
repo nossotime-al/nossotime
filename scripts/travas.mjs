@@ -288,6 +288,146 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   trava('chamada: servidor e contador publicados', /gcloud functions deploy chamadaServidores/.test(readFileSync(new URL('../functions/publicar-acoes.sh', import.meta.url), 'utf8')) && readFileSync(new URL('../functions/publicar-acoes.sh', import.meta.url), 'utf8').includes("evento chamadaUso chamadaUso created '/chamadas_uso/{mes}/{k}'"))
   trava('chamada: aviso no celular está publicado junto com as funções', readFileSync(new URL('../functions/publicar-acoes.sh', import.meta.url), 'utf8').includes("evento chamadaPush chamadaPush created '/chamadas_para/{uid}/{id}'"))
 }
+// 14/12 (sugestão 1): chamados ficam no Time Resolve. Nenhum atalho do Nosso Time pode mandar para "#chamados" do Time em Campo,
+// que lá não existe mais e cai no início. Todo atalho de chamado passa por LINK_CHAMADOS (src/lib/sites.ts).
+{
+  const { readdirSync, statSync } = await import('node:fs')
+  const arquivos = []
+  const andar = (d) => { for (const n of readdirSync(d)) { const p = d + '/' + n; if (statSync(p).isDirectory()) andar(p); else if (/\.(tsx?|jsx?|mjs)$/.test(n)) arquivos.push(p) } }
+  andar(raiz + 'src')
+  const ruins = []
+  for (const p of arquivos) {
+    const t = semComentario(readFileSync(p, 'utf8'))
+    if (/timeemcampo\.site\/?#chamados|SITE_CAMPO\s*\+\s*['"`]#chamados|\bOP\s*\+\s*['"`]#chamados|Chamados no Time em Campo|chamado no Time em Campo/.test(t)) ruins.push(p.slice(raiz.length))
+  }
+  const sites = ler('src/lib/sites.ts')
+  trava(`Atalhos de chamados abrem o Time Resolve${ruins.length ? ' — ainda no Time em Campo em: ' + ruins.join(', ') : ''}`,
+    ruins.length === 0 && /export const SITE_RESOLVE = 'https:\/\/timeresolve\.site\/'/.test(sites) && /export const LINK_CHAMADOS = SITE_RESOLVE \+ '#chamados'/.test(sites)
+    && (ler('src/telas/TimeOperacao.tsx').match(/LINK_CHAMADOS/g) ?? []).length >= 9 && /LINK_CHAMADOS/.test(ler('src/telas/Fixados.tsx'))
+    && /LINK_CHAMADOS/.test(ler('src/telas/Sala.tsx')) && /LINK_CHAMADOS/.test(ler('src/telas/Prefeitura.tsx')))
+}
+// 14/12 (sugestão 2): o nível do comando aparece no WhatsApp. Todo nível do app (normal, média, urgente) tem texto,
+// e o aviso usa textoNivel, não uma lista própria que esquece algum nível.
+{
+  const niv = carregarFuncao('functions/niveis.js', {})
+  const app = tentar(() => new Function(stripTypeScriptTypes(trecho('src/lib/modelo.ts', 'export const NIVEIS').replace('export ', '')) + '\nreturn NIVEIS')()) || []
+  const sem = niv ? app.filter((x) => !niv.textoNivel(x.n)) : app
+  const idx = semComentario(ler('functions/index.js'))
+  trava(`WhatsApp mostra o nível de todo comando (normal, média, urgente)${sem.length ? ' — sem texto: ' + sem.map((x) => x.nome).join(', ') : ''}`,
+    app.length >= 3 && sem.length === 0 && !!niv && niv.textoNivel('media') === 'prioridade média' && niv.textoNivel('Média') === 'prioridade média'
+    && /require\('\.\/niveis'\)/.test(idx) && /const nivel = textoNivel\(it\.nivel\)/.test(idx))
+}
+// 14/12 (sugestão 3): comando/tarefa que se repete. A conta das datas é a mesma no app e no robô; o robô cria o próximo
+// cartão para as mesmas pessoas, com aviso, e para quando mandam parar, quando cancelam ou quando passa do "até".
+{
+  const rob = carregarFuncao('functions/repeticoes.js', { 'firebase-admin': {}, './coleta': { instituicaoDe: (c) => c.id } })
+  const app = await import(raiz + 'src/lib/repeticao.ts').catch(() => null)
+  const H = 3600e3, D = 24 * H, BR = (a, m, d, h = 17) => Date.UTC(a, m - 1, d, h + 3)
+  const erros = []
+  const ver = (nome, ok) => { if (!ok) erros.push(nome) }
+  if (!rob || !app) erros.push('arquivos')
+  else {
+    // mesma conta nos dois lados, num ano inteiro de prazos (inclui 29, 30, 31 e virada de ano)
+    let igual = true
+    for (let t = BR(2026, 1, 1, 8); t < BR(2027, 1, 1); t += 19 * H) for (const f of ['semana', 'mes']) for (const k of [1, 2, 3, 13]) if (rob.proximo(t, f, k) !== app.proximo(t, f, k)) igual = false
+    ver('mesma conta no app e no robô', igual)
+    ver('dia 31 vira 30 em abril', app.diaCurto(app.proximo(BR(2027, 3, 31), 'mes', 1)) === '30/04' && app.diaCurto(app.proximo(BR(2027, 3, 31), 'mes', 2)) === '31/05')
+    ver('frase da semana', app.frase(BR(2026, 12, 17), { freq: 'semana' }) === 'Toda semana, na quinta-feira' && app.frase(BR(2026, 12, 19), { freq: 'semana' }) === 'Toda semana, no sábado')
+    ver('frase do mês', app.frase(BR(2026, 12, 17), { freq: 'mes' }) === 'Todo mês, no dia 17')
+    const criado = BR(2026, 12, 14, 9), prazo = BR(2026, 12, 17)
+    const r = app.montar({ freq: 'semana' }, prazo, criado)
+    ver('chega com a mesma antecedência', r.antecedencia === prazo - criado && r.proxima === prazo + 7 * D - (prazo - criado))
+    ver('antecedência nunca passa do intervalo', app.montar({ freq: 'semana' }, prazo + 30 * D, criado).antecedencia === 6 * D)
+    const item = { tipo: 'comando', nivel: 'urgente', formato: 'simples', titulo: 'Frequência', criador: 'c1', criador_nome: 'Ana', status: 'resolvido', prazo,
+      responsaveis: { d1: 'Bia' }, participantes: { d1: { nome: 'Bia', papel: 'destino' }, a1: { nome: 'Caio', papel: 'apoio' } }, repetir: r, registros: { x: {} }, fechamento: { texto: 'ok' } }
+    let n = 0
+    const base = 'instituicoes/i/orgaos/o'
+    const plano = (it, agora, dentro = true) => rob.planejar({ base, inst: 'i', org: 'o', id: 'v1', item: it, agora, novoId: 'n1', chave: () => 'k' + n++, criadorNoOrgao: dentro })
+    ver('antes da hora não cria', plano(item, r.proxima - 1) === null)
+    const p = plano(item, r.proxima)
+    const novo = p && p.mud[`${base}/itens/n1`]
+    ver('cria o próximo cartão', !!novo && novo.status === 'aberto' && novo.prazo === prazo + 7 * D && novo.titulo === 'Frequência' && novo.repeticao_anterior === 'v1')
+    ver('sem histórico nem fechamento do anterior', !!novo && !novo.registros && !novo.fechamento)
+    ver('mesmas pessoas (sem o apoio) e mesmo responsável', !!novo && Object.keys(novo.participantes).join() === 'd1' && novo.responsaveis.d1 === 'Bia')
+    ver('a regra passa para o novo e sai do antigo', !!p && p.mud[`${base}/itens/v1/repetir`] === null && novo.repetir.proxima === prazo + 14 * D - r.antecedencia && !('pego' in novo.repetir))
+    ver('caixa, visto e aviso urgente', !!p && p.mud[`${base}/caixa/d1/n1`] && p.mud[`${base}/caixa/c1/n1`] && p.mud['instituicoes/i/visualizacoes/d1/n1'] && Object.entries(p.mud).some(([k, v]) => k.startsWith(`${base}/avisos/d1/`) && v.urgente && v.item === 'n1'))
+    const pf = plano(item, r.proxima, false)
+    ver('quem mandou de fora fica com o "meus comandos"', !!pf && !pf.mud[`${base}/caixa/c1/n1`] && !!pf.mud['instituicoes/i/comandos_enviados/c1/n1'])
+    const can = plano({ ...item, status: 'cancelado' }, r.proxima)
+    ver('cancelado para de repetir', !!can && can.criado === null && can.mud[`${base}/itens/v1/repetir`] === null && Object.keys(can.mud).length === 1)
+    const ate = plano({ ...item, repetir: { ...r, ate: prazo + 3 * D } }, r.proxima)
+    ver('passou do "até" para de repetir', !!ate && ate.criado === null)
+    const mes = plano({ ...item, prazo: BR(2027, 1, 31), repetir: app.montar({ freq: 'mes' }, BR(2027, 1, 31), BR(2027, 1, 29)) }, BR(2027, 2, 27))
+    ver('mês curto: 31/01 vira 28/02', !!mes && app.diaCurto(mes.mud[`${base}/itens/n1`].prazo) === '28/02')
+  }
+  const novoItem = semComentario(ler('src/telas/NovoItem.tsx')), tela = semComentario(ler('src/telas/ItemTela.tsx'))
+  ver('Novo Comando grava a repetição', /repetir: montar\(rep, e\.prazo, Date\.now\(\)\)/.test(novoItem) && /<Repeticao valor=\{rep\}/.test(novoItem))
+  ver('cartão mostra e deixa parar', /i\.repetir && <span/.test(tela) && /pararRepeticao\(i, eu\)/.test(tela))
+  ver('robô roda sozinho de hora em hora', /node repeticoes-rodar\.js/.test(semComentario(ler('gcp/rotina.sh')).replace(/^#.*$/gm, '')))
+  ver('robô testado no banco de teste antes de entrar', /node functions\/testar-repeticoes\.js/.test(ler('.github/workflows/central-robos.yml')) && /duas rodadas juntas criam um só cartão/.test(ler('functions/testar-repeticoes.js')))
+  ver('índice da busca do robô', /'repetir\/proxima'/.test(ler('scripts/regras.mjs')) && ler('firebase/database.rules.json').includes('"repetir/proxima"'))
+  trava(`Comando que se repete: cria o próximo certo e para quando deve${erros.length ? ' — falhou: ' + erros.join(', ') : ''}`, erros.length === 0)
+}
+// 14/12 (sugestão 4, desenho A): modelos de comando. O prazo do modelo vira a data certa no horário de Brasília,
+// cada pessoa só lê e grava os próprios modelos, e o Novo Comando mostra a faixa e o "Salvar como modelo".
+{
+  const c = await import(raiz + 'src/lib/modelosConta.ts').catch(() => null)
+  const erros = []
+  const ver = (nome, ok) => { if (!ok) erros.push(nome) }
+  if (!c) erros.push('arquivos')
+  else {
+    const BR = (a, m, d, h, mi = 0) => Date.UTC(a, m - 1, d, h + 3, mi)
+    ver('prazo daqui a 5 dias', c.prazoDoModelo({ dias: 5, hora: '17:00' }, BR(2026, 12, 14, 10)) === '2026-12-19T17:00')
+    ver('às 22h de Brasília ainda é o mesmo dia', c.prazoDoModelo({ dias: 1, hora: '09:30' }, BR(2026, 12, 31, 22, 30)) === '2027-01-01T09:30')
+    ver('logo depois da meia-noite já é o dia seguinte', c.prazoDoModelo({ dias: 0, hora: '18:00' }, BR(2026, 12, 15, 0, 5)) === '2026-12-15T18:00')
+    ver('hora estragada vira 17:00', c.prazoDoModelo({ dias: 0, hora: 'xx' }, BR(2026, 12, 15, 8)) === '2026-12-15T17:00')
+    const m = c.modeloDe({ titulo: ' Frequência ', descricao: '', nivel: 'media', formato: 'simples', destinos: ['a', 'b', 'a'], prazo: '2026-12-17T16:45', repetir: 'mes' }, ' Freq do mês ', BR(2026, 12, 14, 23))
+    ver('preenchido vira modelo', m.nome === 'Freq do mês' && m.titulo === 'Frequência' && m.dias === 3 && m.hora === '16:45' && m.destinos.join() === 'a,b' && m.repetir === 'mes' && !('descricao' in m) && !('local' in m))
+    ver('ida e volta dá o mesmo prazo', c.prazoDoModelo(m, BR(2026, 12, 14, 23)) === '2026-12-17T16:45')
+    ver('prazo no passado vira hoje', c.modeloDe({ titulo: 't', descricao: '', nivel: 'normal', formato: 'simples', destinos: [], prazo: '2026-12-01T10:00' }, 'x', BR(2026, 12, 14, 9)).dias === 0)
+    ver('último usado primeiro', c.ordenar([{ id: '1', criado_em: 5 }, { id: '2', criado_em: 1, usado_em: 9 }, { id: '3', criado_em: 7 }]).map((x) => x.id).join() === '2,3,1')
+  }
+  const novo = semComentario(ler('src/telas/NovoItem.tsx')), regras = ler('firebase/database.rules.json')
+  ver('Novo Comando mostra a faixa e o Salvar como modelo', /<ModelosFaixa modelos=\{modelos\}/.test(novo) && /<SalvarModelo /.test(novo) && /usouModelo\(eu\.id, modeloAtivo\)/.test(novo))
+  ver('apagar só arquiva (nada some de vez)', /arquivado_em: Date\.now\(\)/.test(semComentario(ler('src/lib/modelosComando.ts'))) && /!m\.arquivado_em/.test(ler('src/lib/modelosComando.ts')) && !/remove\(/.test(semComentario(ler('src/lib/modelosComando.ts'))))
+  ver('regra: só a própria pessoa', /modelos_comando: modelosComando/.test(ler('scripts/regras.mjs')) && regras.includes('"modelos_comando"'))
+  ver('regras testadas no banco de teste antes de entrar', /node scripts\/testar-regras-modelos\.mjs/.test(ler('.github/workflows/central-robos.yml')) && /Bia lê os modelos da Ana/.test(ler('scripts/testar-regras-modelos.mjs')))
+  ver('teste das repetições não manda arquivo pela rede', !/fetch\(/.test(semComentario(ler('functions/testar-repeticoes.js'))) && /demo-trava-default-rtdb/.test(ler('functions/testar-repeticoes.js')))
+  trava(`Modelos de comando: prazo certo e cada um só com os seus${erros.length ? ' — falhou: ' + erros.join(', ') : ''}`, erros.length === 0)
+}
+// 14/12 (sugestão 5, desenho A): etapas do monitoramento. A IA lê o assunto de QUALQUER monitoramento (obra ou não)
+// e monta cartões com etapas; uma etapa só fica concluída com texto (8+ letras) ou foto, e a % vem das etapas provadas.
+{
+  const e = await import(raiz + 'src/lib/etapas.ts').catch(() => null)
+  const { createRequire } = await import('node:module')
+  const f = tentar(() => createRequire(import.meta.url)('../functions/etapas.js'))
+  const erros = []
+  const ver = (nome, ok) => { if (!ok) erros.push(nome) }
+  if (!e || !f) erros.push('arquivos')
+  else {
+    ver('sem prova não vale', !e.provaValida({}) && !e.provaValida({ texto: '   ok    ' }) && !e.provaValida(null))
+    ver('texto ou foto valem', e.provaValida({ texto: 'Chegaram as doses' }) && e.provaValida({ anexos: [{ url: 'x' }] }))
+    const et = { cartoes: { c1: { titulo: 'A', ordem: 1, etapas: { e1: { texto: 'x', ordem: 1, feito: { uid: 'u', nome: 'n', em: 1, prova: { texto: 'feito agora ok' } } }, e2: { texto: 'y', ordem: 2 } } }, c2: { titulo: 'B', ordem: 2, etapas: { e3: { texto: 'z', ordem: 1 } } } } }
+    const c = e.contaEtapas(et)
+    ver('% conta só as provadas e 100 só com tudo', c.total === 3 && c.feitas === 1 && c.pct === 33 && c.proxima?.id === 'e2')
+    ver('IA parada vira erro com tentar de novo', e.situacaoIA({ ia: { estado: 'gerando', em: 0 } }, 3e5) === 'erro' && e.situacaoIA({ ia: { estado: 'pedida', em: 0 } }, 1e4) === 'montando')
+    const l = f.limparEtapas({ cartoes: [{ titulo: 'Compra', etapas: ['Pedir orçamento', 'Pedir orçamento', 'x'] }, { titulo: 'Entrega', etapas: ['Receber o material'] }] })
+    ver('resposta da IA é limpa (sem repetidas nem curtas)', l && Object.keys(l).length === 2 && Object.keys(l.c1.etapas).length === 1)
+    ver('resposta vazia da IA não vira etapa', f.limparEtapas({ cartoes: [] }) === null && f.limparEtapas('lixo') === null)
+    ver('prompt serve pra qualquer assunto', /Assunto: Campanha de vacinação/.test(f.montarPrompt({ titulo: 'Campanha de vacinação', formato: 'monitoramento' })) && !/obra/i.test(f.montarPrompt({ titulo: 'Campanha de vacinação', formato: 'monitoramento' })))
+  }
+  const novo = semComentario(ler('src/telas/NovoItem.tsx')), regras = ler('firebase/database.rules.json'), fn = semComentario(ler('functions/etapas.js'))
+  ver('todo monitoramento pede as etapas à IA (não só obra)', /formato !== 'simples'\) void gerarEtapas\(/.test(novo) && /i\.formato !== 'monitoramento' && i\.formato !== 'obra'/.test(fn))
+  ver('IA atende o pedido de etapas', /tipo === 'etapas'/.test(ler('functions/ia.js')))
+  ver('regra: etapa só concluída com prova', regras.includes('"etapas"') && /prova'\)\.child\('texto'\)\.val\(\)\.length >= 8\) \|\| \(newData\.child\('prova'\)\.child\('anexos'\)/.test(regras))
+  ver('% do monitoramento vem das etapas', /contaEtapas\(i\.etapas\)\.total > 0\) return contaEtapas\(i\.etapas\)\.pct/.test(ler('src/lib/modelo.ts')))
+  ver('regras das etapas testadas no banco de teste antes de entrar', /node scripts\/testar-regras-etapas\.mjs/.test(ler('.github/workflows/central-robos.yml')) && /Pedro conclui sem prova nenhuma/.test(ler('scripts/testar-regras-etapas.mjs')))
+  ver('repetição leva as etapas sem marcar nada', /etapas/.test(ler('functions/repeticoes.js')))
+  const tela = semComentario(ler('src/telas/Etapas.tsx'))
+  ver('foto escolhida aparece num canvas, sem endereço de arquivo na página', !/createObjectURL/.test(tela) && /createImageBitmap\(f\)/.test(tela))
+  ver('prova só abre foto https', /\^https:/.test(tela))
+  trava(`Etapas do monitoramento: só concluem com prova e valem para todo monitoramento${erros.length ? ' — falhou: ' + erros.join(', ') : ''}`, erros.length === 0)
+}
 await import('../src/chamada/trava.mjs')
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

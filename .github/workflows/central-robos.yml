@@ -25,6 +25,17 @@ jobs:
         run: node scripts/travas.mjs
       - name: Trava da "Entrar como" (dono 13/12)
         run: node scripts/trava-espelho.mjs
+      - name: Robô dos comandos que se repetem, num banco de teste (sugestão 3, 14/12)
+        # o robô roda de hora em hora com o código do main: aqui ele cria, passa a regra e não duplica antes de entrar
+        run: |
+          (cd functions && npm install --omit=dev --no-audit --no-fund --loglevel=error >/dev/null)
+          npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node functions/testar-repeticoes.js"
+      - name: Modelos de comando, regras num banco de teste (sugestão 4, 14/12)
+        # cada pessoa lê e grava só os próprios modelos; modelo estragado é recusado
+        run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node scripts/testar-regras-modelos.mjs"
+      - name: Etapas do monitoramento, regras num banco de teste (sugestão 5, 14/12)
+        # etapa só fica concluída com texto ou foto, em nome de quem marcou e por quem está no item
+        run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node scripts/testar-regras-etapas.mjs"
   lixo:
     name: Lixo (código sem uso)
     runs-on: ubuntu-latest
