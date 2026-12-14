@@ -601,6 +601,19 @@ const soDono = { '.read': dono, '.write': false }
 // dono 14/12 ("Sim para o banco com senha"): a senha de 6 dígitos só é criada, trocada e conferida pelo servidor
 // (função senhaSeis, functions/senha.js). O aparelho não lê o resumo nem grava nada; só vê se já tem senha (criado_em).
 const pins = { $uid: { criado_em: { '.read': `auth != null && auth.uid === $uid` } } }
+// Foto do perfil (dono 14/12, nos 4 apps; src/lib/fotoPerfil.tsx): quem entrou no app vê a foto de qualquer pessoa;
+// só a própria pessoa grava ou tira a dela. Guarda só o endereço da foto no Storage (perfis/{uid}/...) e a hora.
+const fotos = {
+  '.read': logado,
+  $uid: {
+    '.write': `auth != null && auth.uid === $uid`,
+    '.validate': "newData.hasChildren(['url', 'caminho', 'em'])",
+    url: { '.validate': "newData.isString() && newData.val().length <= 1000 && newData.val().beginsWith('https://firebasestorage.googleapis.com/')" },
+    caminho: { '.validate': "newData.isString() && newData.val().length <= 120 && newData.val().beginsWith('perfis/' + $uid + '/') && newData.val().matches(/^perfis\\/[A-Za-z0-9_-]+\\/[0-9]+\\.jpg$/)" },
+    em: { '.validate': 'newData.val() === now' },
+    $outro: { '.validate': false },
+  },
+}
 // painel do jeito de cada um (ordem, maximizado, itens adicionados, espaços da Sala): só a própria pessoa (src/lib/meuPainel.ts)
 const paineisDelegado = `root.child('paineis_delegados').child($uid).child(auth.uid).val() === true`
 const paineis = { $uid: { '.read': `auth != null && (auth.uid === $uid || ${paineisDelegado} || ${dono})`, '.write': `auth != null && (auth.uid === $uid || ${dono})` } }
@@ -824,6 +837,6 @@ const errosApps = {
     },
   },
 }
-const tudo = { rules: { ...time.rules, timeadm_admins: timeadmAdmins, timeadm_convites: timeadmConvites, instituicoes: nossoTime, nossotime_orgaos: nossotimeOrgaos, push_tokens: pushTokens, auditoria: soDono, seguranca: soDono, pins, paineis, modelos_comando: modelosComando, paineis_delegados: paineisDelegados, paineis_arquivo: paineisArquivo, instituicoes_extensoes: instituicoesExtensoes, suporte: { '.read': dono, ...suporteChamado }, suporte_msgs: suporteMensagens, erros_apps: errosApps, erros_resumo: soDono, robo_avisados: soDono, chamadas, chamadas_para: chamadasPara, suporte_chamando: suporteChamando, chamadas_uso: chamadasUso, chamadas_uso_total: soDono, chamadas_config: chamadasConfig } }
+const tudo = { rules: { ...time.rules, timeadm_admins: timeadmAdmins, timeadm_convites: timeadmConvites, instituicoes: nossoTime, nossotime_orgaos: nossotimeOrgaos, push_tokens: pushTokens, auditoria: soDono, seguranca: soDono, pins, fotos, paineis, modelos_comando: modelosComando, paineis_delegados: paineisDelegados, paineis_arquivo: paineisArquivo, instituicoes_extensoes: instituicoesExtensoes, suporte: { '.read': dono, ...suporteChamado }, suporte_msgs: suporteMensagens, erros_apps: errosApps, erros_resumo: soDono, robo_avisados: soDono, chamadas, chamadas_para: chamadasPara, suporte_chamando: suporteChamando, chamadas_uso: chamadasUso, chamadas_uso_total: soDono, chamadas_config: chamadasConfig } }
 writeFileSync(new URL('../firebase/database.rules.json', import.meta.url), JSON.stringify(tudo, null, 2) + '\n')
 console.log('firebase/database.rules.json gerado (Time em Campo + Nosso Time).')

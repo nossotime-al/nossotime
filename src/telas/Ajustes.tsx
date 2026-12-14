@@ -17,6 +17,7 @@ import { escutarFerias } from '../lib/dados'
 import { seloFerias, type Ferias } from '../lib/ferias'
 import '../visual.css'
 import { guardarModeloAviso, lerModeloAviso, MODELOS_AVISO } from '../lib/fixados'
+import { TrocarFoto } from '../lib/fotoPerfil'
 import { lerMeuWhats, limparUsuario, mascaraWhats, normalizarWhats, salvarPerfil, semArroba, sugerirUsuario, usuarioLivre, usuarioValido } from '../lib/perfil'
 
 /**
@@ -102,7 +103,7 @@ export function Ajustes({ eu, abrir }: { eu: Membro; abrir?: Parte }) {
       </div>
       {perfilNoTopo && (
         <button type="button" className={'cfg-perfil' + (aberto === 'nome' ? ' on' : '')} aria-current={aberto === 'nome' ? 'true' : undefined} onClick={() => setParte('nome')}>
-          <Avatar nome={eu.nome} /><span><b>{eu.nome}</b><small>Meu perfil · nome e WhatsApp</small></span><em aria-hidden="true">›</em>
+          <Avatar nome={eu.nome} uid={eu.id} /><span><b>{eu.nome}</b><small>Meu perfil · foto, nome e WhatsApp</small></span><em aria-hidden="true">›</em>
         </button>
       )}
       <nav className="cfg-lista" aria-label="Configurações">
@@ -235,6 +236,8 @@ function MeuPerfil({ eu }: { eu: Membro }) {
   return (
     <>
       <Mensagens />
+      {/* dono 14/12: cada pessoa coloca a própria foto (recortada e reduzida no aparelho); vale nos 4 apps */}
+      <TrocarFoto uid={eu.id} nome={nome} aoMudar={setAviso} />
       <div className="campos-col">
         <label className="campo">Nome e sobrenome<input value={nome} onChange={(e) => setNome(e.target.value)} /></label>
         {comArroba ? (
