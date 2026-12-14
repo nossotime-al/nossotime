@@ -63,7 +63,7 @@ export const enviarVarios = (pasta: string, arqs: File[]) => Promise.all(arqs.ma
 const noDe = (org: string | undefined, ...p: (string | number)[]) => (org && org !== ORG ? ref(db, ['instituicoes', INST, 'orgaos', org, ...p].join('/')) : no(...p))
 const caminhoDe = (org: string | undefined, ...p: (string | number)[]) => (org && org !== ORG ? ['instituicoes', INST, 'orgaos', org, ...p].join('/') : caminho(...p))
 
-type NovoItem = Pick<Item, 'tipo' | 'nivel' | 'formato' | 'titulo' | 'descricao' | 'prazo' | 'local' | 'medida' | 'pct_parte'> & { responsaveis?: string[] }
+type NovoItem = Pick<Item, 'tipo' | 'nivel' | 'formato' | 'titulo' | 'descricao' | 'prazo' | 'local' | 'medida' | 'pct_parte' | 'repetir'> & { responsaveis?: string[] }
 /** org: B2-13, comando do topo criado direto na secretaria de quem recebe (sem org = o órgão em uso). */
 export async function criarItem(eu: Membro, dados: NovoItem, destinos: Membro[], anexos: File[], org?: string): Promise<string> {
   const fora = Boolean(org && org !== ORG)
@@ -283,6 +283,12 @@ export async function cancelarItem(item: Item, eu: Membro, motivo: string) {
   if (motivo.trim().length < 5) throw new Error('Escreva o motivo do cancelamento.')
   await registrar(item, eu, { tipo: 'cancelamento', texto: motivo.trim() }, { status: 'cancelado', cancelamento: { uid: eu.id, nome: eu.nome, em: Date.now(), texto: motivo.trim() } })
   for (const id of interessados(item, eu)) void avisar(id, `Cancelado: ${item.titulo}`, `${eu.nome}: ${motivo.trim()}`, item.id)
+}
+
+/** Sugestão 3 (14/12): para de repetir. O cartão continua; só o próximo não é mais criado. Fica no histórico. */
+export async function pararRepeticao(item: Item, eu: Membro) {
+  if (!item.repetir) return
+  await registrar(item, eu, { tipo: 'edicao', texto: `Parou de repetir (${item.repetir.freq === 'semana' ? 'era toda semana' : 'era todo mês'})` }, { repetir: null })
 }
 
 export type Edicao = Partial<Pick<Item, 'titulo' | 'descricao' | 'nivel' | 'prazo'>>

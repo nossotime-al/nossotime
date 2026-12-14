@@ -228,7 +228,7 @@ const nossoTime = {
         itens: {
           // B2-15: busca dos comandos de um chefe (orderByChild criador + equalTo) por quem pode ver a tela dele
           '.read': ou(veTudo, gabInst, dono, e(`query.orderByChild === 'criador'`, veTelaDe("query.equalTo + ''"))),
-          '.indexOn': ['criado_em', 'criador', 'ultima_cobranca'],
+          '.indexOn': ['criado_em', 'criador', 'ultima_cobranca', 'repetir/proxima'],
           $id: {
             '.read': ou(e(ativo, ou(`data.child('criador').val() === auth.uid`, `data.child('participantes').child(auth.uid).exists()`)), veTelaDe("data.child('criador').val() + ''")),
             '.write': ou(
