@@ -6,7 +6,8 @@
  *  1. se cada fonte entrou (a que falhou fica com o último dado bom, mas o dono precisa saber);
  *  2. se os convênios federais são do próprio cliente (prefeitura ou governo, não ONG, universidade ou outra cidade);
  *  3. se quem recebeu as transferências da União parece mesmo ser o cliente;
- *  4. se os avisos que saíram nesta coleta trazem os detalhes certos (onde, quem recebe, para quê, valor, datas).
+ *  4. se os avisos que saíram nesta coleta trazem os detalhes certos (onde, quem recebe, para quê, valor, datas);
+ *  5. compras e contratos do PNCP (sugestão 24): só órgãos do próprio cliente (esfera certa) e todo contrato de um órgão dele.
  * Só manda aviso ao dono (WhatsApp do Nosso Time + celular, como os vigias de erros) quando acha algum problema.
  * Não grava nada no banco e não muda nenhuma tela. O registro (público no GitHub) só mostra contagens.
  */
@@ -83,6 +84,18 @@ function conferirCliente({ nome, resumo, lugar, dados = {}, avisos = [], fontes 
     }
   }
 
+  // 5. compras e contratos (PNCP): órgão de outra esfera, ou contrato de quem não está na lista do cliente
+  const cc = dados.compras_pncp
+  if (cc && !cc.erro && Array.isArray(cc.cnpjs)) {
+    const esfera = lugar.tipo === 'estado' ? 'E' : 'M'
+    const outros = cc.cnpjs.filter((o) => o && o.esfera && o.esfera !== esfera)
+    if (outros.length) out.push(`${nome}, Compras e contratos: entrou órgão que não é ${lugar.tipo === 'estado' ? 'do Governo' : 'da Prefeitura'}: ${outros.slice(0, 3).map((o) => curto(o.nome || o.cnpj, 50)).join('; ')}`)
+    const dele = new Set(cc.cnpjs.map((o) => String((o && o.cnpj) || '')))
+    const soltos = []
+    for (const s of Object.values(cc.secretarias || {})) for (const c of (s && s.contratos) || []) if (c && !dele.has(String(c.id || '').slice(0, 14))) soltos.push(c)
+    if (soltos.length) out.push(`${nome}, Compras e contratos: ${soltos.length} contrato(s) de órgão fora da lista do cliente (ex.: ${curto(soltos[0].objeto || soltos[0].id, 60)})`)
+  }
+
   // 4. avisos desta coleta: detalhes certos e só do cliente
   for (const a of avisos) {
     const pede = PEDE[a.tipo]
@@ -131,7 +144,7 @@ async function conferirColeta({ db, resultados, desde, FONTES, instituicaoDe, av
     const base = `instituicoes_extensoes/${r.inst}`
     const lugar = (await db().ref(`${base}/indicadores/lugar`).get()).val()
     const dados = {}
-    for (const id of ['convenios_federais', 'transferencias_federais']) dados[id] = (await db().ref(`${base}/indicadores/${id}`).get()).val()
+    for (const id of ['convenios_federais', 'transferencias_federais', 'compras_pncp']) dados[id] = (await db().ref(`${base}/indicadores/${id}`).get()).val()
     const avisos = Object.values((await db().ref(`${base}/alertas_recursos`).get()).val() || {}).filter((a) => a && a.criado_em >= desde)
     problemas.push(...conferirCliente({ nome, resumo: r, lugar: lugar && !lugar.erro ? lugar : null, dados, avisos, fontes: FONTES }))
   }

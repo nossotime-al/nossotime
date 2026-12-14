@@ -203,7 +203,11 @@ const AREA_QUADRO = { educacao: 'educacao', datasus: 'saude', datasus2: 'saude',
 for (const k of [...Object.keys(ITENS_SAUDE), ...Object.keys(CARTOES_RAIOX)]) AREA_QUADRO['datasus_' + k] = 'saude'
 // Recursos federais (dono 11/12): um quadro por cartão, como a Saúde
 require('./ia-federais').acrescentar(QUADROS, NOMES_QUADRO, AREA_QUADRO)
-const recortarFederais = require('./ia-federais').recortar // secretário: a IA recebe só a pasta dele
+// Sugestão 24 (dono 14/12): compras e contratos do PNCP, por secretaria (o secretário recebe só a pasta dele)
+QUADROS.compras = ['compras_pncp']
+NOMES_QUADRO.compras = 'Compras e contratos (PNCP), por secretaria'
+// secretário: a IA recebe só a pasta dele (recursos federais e compras do PNCP)
+const recortarFederais = (f, v, area) => (f === 'compras_pncp' ? require('./pncp').recortar(v, area) : require('./ia-federais').recortar(f, v, area))
 /** Corta listas grandes para caber no pedido (a IA recebe o essencial, não a planilha inteira). */
 function enxuto(v, prof = 0) {
   if (Array.isArray(v)) return v.slice(0, prof ? 15 : 40).map((x) => enxuto(x, prof + 1))
@@ -238,6 +242,14 @@ async function escopoDe(u, inst, org, pedido) {
   const areaOrg = areaDoOrgao(nome)
   const area = (await ehTopoDados(u, inst, org)) ? (pedido && pedido === areaOrg ? areaOrg : null) : areaOrg
   return { area, escopo: area || 'todas', nome }
+}
+/** Compras (sugestão 24): as secretarias têm mais áreas que as três da IA (Obras, Cultura, Esporte...). O secretário recebe
+ *  a pasta dele e a análise fica no escopo dela, igual à tela (area de src/App.tsx). Os outros quadros seguem escopoDe. */
+async function escopoMaisAreas(u, inst, org, pedido, quadro) {
+  const e = await escopoDe(u, inst, org, pedido)
+  if (quadro !== 'compras' || e.area || (await ehTopoDados(u, inst, org))) return e
+  const area = require('./pncp').areaDoOrgao(e.nome)
+  return area ? { ...e, area, escopo: area } : e
 }
 async function podeDados(u, inst, org) {
   if (u.email === DONO && u.email_verified) return true
@@ -277,7 +289,7 @@ async function dadosDoQuadro(base, fontes, area = null) {
 
 async function analiseDados(u, inst, org, quadro, pedido) {
   const db = admin.database()
-  const { area, escopo, nome } = await escopoDe(u, inst, org, pedido)
+  const { area, escopo, nome } = await escopoMaisAreas(u, inst, org, pedido, quadro)
   if (area && AREA_QUADRO[quadro] && AREA_QUADRO[quadro] !== area) throw Object.assign(new Error('Este quadro não é da sua área.'), { codigo: 403 })
   const base = db.ref(`instituicoes_extensoes/${inst}`)
   const lugar = (await base.child('indicadores/lugar').get()).val() || {}
@@ -323,7 +335,7 @@ async function analiseDados(u, inst, org, quadro, pedido) {
 
 async function reuniaoTecnicos(u, inst, org, quadro, id, pedido) {
   const db = admin.database()
-  const { escopo } = await escopoDe(u, inst, org, pedido)
+  const { escopo } = await escopoMaisAreas(u, inst, org, pedido, quadro)
   const vista = (await db.ref(`instituicoes_extensoes/${inst}/analises_vistas/${u.uid}/${escopo}_${quadro}`).get()).val()
   if (!vista) throw Object.assign(new Error('Abra primeiro "Veja a nossa análise" deste quadro.'), { codigo: 409 })
   const ref = db.ref(`instituicoes_extensoes/${inst}/analises_ia/${escopo}/${quadro}/${id}`)

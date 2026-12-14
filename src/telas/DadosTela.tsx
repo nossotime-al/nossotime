@@ -10,6 +10,7 @@ import { BotaoRelatorioTela } from './Relatorio'
 import { ASSUNTOS_SAUDE, RAIOX_IDS, RaioxSaude, statusRaiox, useRaiox } from './RaioxSaude'
 import { EmendasDasCidades, PainelBeneficios, PainelConvenios, PainelTransferencias, statusBeneficios, statusConvenios, statusTransferencias, type Beneficios, type Convenios, type Transferencias } from './RecursosFederais'
 import { PainelMetas, indicadoresDeMeta, statusMetas, useMetas } from './Metas'
+import { PainelCompras, statusCompras, type ComprasPncp } from './ComprasContratos'
 import './dados-publicos.css'
 
 /*
@@ -59,6 +60,8 @@ const FONTES = [
   { id: 'transferencias', nome: 'Transferências da União', icone: 'dinheiro', areas: ['saude', 'educacao', 'assistencia-social'] },
   { id: 'convenios', nome: 'Convênios federais', icone: 'documento', areas: ['saude', 'educacao', 'assistencia-social'] },
   { id: 'beneficios', nome: 'Benefícios federais', icone: 'equipe', areas: ['assistencia-social', 'educacao', 'agricultura'] },
+  // Sugestão 24 (dono escolheu a opção A, 14/12): compras e contratos do PNCP. Todos veem; o secretário só a pasta dele.
+  { id: 'compras', nome: 'Compras e contratos', icone: 'sacola' },
   { id: 'mais', nome: 'Mais fontes', icone: 'mais', breve: true },
 ] as const
 type Fonte = (typeof FONTES)[number]
@@ -121,6 +124,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const tf = useNo<Transferencias>(`${base}/transferencias_federais`)
   const cv = useNo<Convenios>(`${base}/convenios_federais`)
   const bf = useNo<Beneficios>(`${base}/beneficios_federais`)
+  const cc = useNo<ComprasPncp>(`${base}/compras_pncp`)
   const metas = useMetas()
   const dadosMetas = { ed, pn, sc, alfa }
   const [atualizando, setAtualizando] = useState('')
@@ -163,6 +167,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (id === 'transferencias') return statusTransferencias(tf, area)
     if (id === 'convenios') return statusConvenios(cv, area)
     if (id === 'beneficios') return statusBeneficios(bf, area)
+    if (id === 'compras') return statusCompras(cc, area)
     if (id === 'emendas') { const t = area ? minhas : em?.total; return em ? (t ? reais(t.empenhado) : 'nenhuma') : 'aguardando coleta' }
     return 'em breve'
   }
@@ -252,6 +257,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       {atual === 'transferencias' && <PainelTransferencias tf={tf} area={area} estado={lugar?.tipo === 'estado'} ir={ir} />}
       {atual === 'convenios' && <PainelConvenios cv={cv} area={area} estado={lugar?.tipo === 'estado'} ir={ir} />}
       {atual === 'beneficios' && <PainelBeneficios bf={bf} area={area} estado={lugar?.tipo === 'estado'} uf={lugar?.uf} ir={ir} />}
+      {atual === 'compras' && <PainelCompras d={cc} area={area} governo={lugar?.tipo === 'estado'} local={lugar?.nome || nomeOrg} />}
       </div>
     </div>
   )
