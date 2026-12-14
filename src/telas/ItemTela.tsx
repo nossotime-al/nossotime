@@ -12,10 +12,13 @@ import { CarimboCiencia } from './Ciencia'
 import { StatusCobrancas } from './Cobranca'
 import { darCiencia } from '../lib/ciencia'
 import { diaCurto, frase } from '../lib/repeticao'
+import { contaEtapas } from '../lib/etapas'
+import { EtapasCartoes } from './Etapas'
+import { adicionarEtapa, concluirEtapa, desfazerEtapa, gerarEtapas, tirarEtapa } from '../lib/dados'
 
 const ROTULO: Record<Registro['tipo'], string> = {
   comentario: '💬', progresso: '📈', validacao: '✅ Validou', parte: '☑️ Concluiu a parte', fechamento: '✅ Resolveu', rejeicao: '⛔ Rejeitou',
-  cobranca: '⏰ Cobrança', apoio: '🤝', reaberto: '↩️', cancelamento: '🚫 Cancelou:', edicao: '✏️ Editou:', repasse: '🔁', monitorar: '👁️', inicio: '▶️', recusa_apoio: '🙅 Recusou o apoio:', entrega: '📦 Entrega:', parte_pct: 'Informou a parte:',
+  cobranca: '⏰ Cobrança', apoio: '🤝', reaberto: '↩️', cancelamento: '🚫 Cancelou:', edicao: '✏️ Editou:', repasse: '🔁', monitorar: '👁️', inicio: '▶️', recusa_apoio: '🙅 Recusou o apoio:', entrega: '📦 Entrega:', parte_pct: 'Informou a parte:', etapa: '✅ Concluiu a etapa:', etapa_desfeita: '↩️ Desfez a etapa:',
 }
 
 type Painel = '' | 'minhaparte' | 'pctprojeto' | 'avanco' | 'entrega' | 'recusar' | 'fechar' | 'rejeitar' | 'apoio' | 'progresso' | 'parte' | 'cobrar' | 'cancelar' | 'editar' | 'repassar'
@@ -45,6 +48,9 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
   const pode = souPart || souCriador || veTudo || adm
   const aberto = !fechado(i)
   const p = percentual(i)
+  // sugestão 5: com etapas, a % vem das etapas com prova (o % à mão some); ajustar: quem criou, responsável, chefe e ADM
+  const comEtapas = i.formato !== 'simples' && contaEtapas(i.etapas).total > 0
+  const podeAjustarEtapas = aberto && (souCriador || ehResponsavel(i, eu.id) || veTudo || adm)
   const regs = Object.entries(i.registros ?? {}).map(([id, r]) => ({ ...r, id })).sort((a, b) => a.em - b.em)
   const pendentes = regs.filter((r) => r.tipo === 'progresso' && r.pendente)
   const fotos = regs.flatMap((r) => r.anexos ?? []).filter((a) => a.tipo.startsWith('image/'))
@@ -109,6 +115,16 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
         : <div className="pct-grande" style={{ '--p': p } as CSSProperties} role="img" aria-label={`Andamento ${p}%`}><b>{p}%</b><Barra pct={p} /></div>)}
       </section>
 
+      {/* sugestão 5 (14/12, desenho A): etapas do monitoramento montadas pela IA; cada etapa só se conclui com prova */}
+      {i.formato !== 'simples' && (comEtapas || podeAjustarEtapas) && (
+        <EtapasCartoes etapas={i.etapas} podeMarcar={aberto && pode} podeEditar={podeAjustarEtapas}
+          concluir={(e, t, f) => concluirEtapa(i, eu, e, t, f)}
+          desfazer={(e) => void executar(() => desfazerEtapa(i, eu, e))}
+          apagar={(e) => void executar(() => tirarEtapa(i, e))}
+          adicionar={(c, t) => void executar(() => adicionarEtapa(i, c, t))}
+          refazerIA={() => void executar(async () => { await gerarEtapas(i.id) })} />
+      )}
+
       {i.formato === 'obra' && fotos.length > 0 && <section className="bloco"><h2>📸 Fotos da obra</h2><Anexos lista={fotos} /></section>}
 
       <section className="bloco">
@@ -169,7 +185,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
           ? <span className="aj-par"><button onClick={() => { setPct(i.progresso ?? 0); abrir('pctprojeto') }}>Definir o % do projeto</button><Ajuda chave="pct-projeto" /></span>
           : souPart ? <span className="aj-par"><button onClick={() => { setPct(i.participantes?.[eu.id]?.parte_pct ?? 0); abrir('minhaparte') }}>Informar minha parte{i.participantes?.[eu.id]?.parte_pct != null ? ` (hoje ${i.participantes[eu.id].parte_pct}%)` : ''}</button><Ajuda chave="parte-pct" /></span> : null) : null
         const podeAvancar = souPart || souCriador || ehResponsavel(i, eu.id)
-        const progresso = pctParte ?? (pode && i.formato !== 'simples' && (i.medida ? podeAvancar && (semPct(i)
+        const progresso = comEtapas ? null : pctParte ?? (pode && i.formato !== 'simples' && (i.medida ? podeAvancar && (semPct(i)
           ? <button onClick={() => abrir('entrega')}>📦 Registrar entrega</button>
           : <button onClick={() => abrir('avanco')}>📈 Informar avanço</button>) : i.responsavel ? <button onClick={() => abrir('progresso')}>📈 Informar %</button> : souPart && !i.participantes?.[eu.id]?.concluiu && <button onClick={() => abrir('parte')}>☑️ Concluir minha parte</button>))
         const extras = [

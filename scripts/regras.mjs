@@ -270,9 +270,39 @@ const nossoTime = {
                 parte_pct: { '.validate': e('newData.isNumber()', 'newData.val() >= 0', 'newData.val() <= 100', ou('$uid === auth.uid', 'newData.val() === data.val()')) } },
             },
             // B2-27: no monitoramento com % por parte, quem define o % do projeto é o responsável (ou quem criou / chefe)
-            progresso: { '.validate': ou('newData.val() === data.val()', `newData.parent().child('pct_parte').val() !== true`, `newData.parent().child('responsaveis').child(auth.uid).exists()`, `newData.parent().child('criador').val() === auth.uid`, veTudo, adm, doGabinete) },
+            progresso: { '.validate': ou('newData.val() === data.val()', `newData.parent().child('pct_parte').val() !== true`,
+              // sugestão 5 (14/12): com etapas, a % é das etapas com prova e quem conclui uma etapa grava a % junto
+              `newData.parent().child('etapas').child('cartoes').exists()`, `newData.parent().child('responsaveis').child(auth.uid).exists()`, `newData.parent().child('criador').val() === auth.uid`, veTudo, adm, doGabinete) },
             // obra: responsável nomeado obrigatório (e nunca alguém do topo escolhido por outra pessoa)
             responsavel: { '.validate': e('newData.isString()', ou('newData.val() === data.val()', 'newData.val() === auth.uid', dono, marcavel('newData.val()'))) },
+            // sugestão 5 (dono 14/12): etapas do monitoramento. A IA (servidor) monta; uma etapa só se conclui com prova:
+            // texto de pelo menos 8 letras ou uma foto, gravada por quem concluiu (restaurar da lixeira mantém quem foi)
+            etapas: {
+              ia: { estado: { '.validate': `newData.val() === 'pedida' || newData.val() === 'gerando' || newData.val() === 'pronto' || newData.val() === 'erro'` } },
+              cartoes: {
+                $c: {
+                  '.validate': `newData.hasChildren(['titulo', 'ordem'])`,
+                  titulo: { '.validate': `newData.isString() && newData.val().length > 0 && newData.val().length <= 80` },
+                  ordem: { '.validate': 'newData.isNumber()' },
+                  etapas: {
+                    $e: {
+                      '.validate': `newData.hasChildren(['texto', 'ordem'])`,
+                      texto: { '.validate': `newData.isString() && newData.val().length > 0 && newData.val().length <= 200` },
+                      ordem: { '.validate': 'newData.isNumber()' },
+                      feito: {
+                        '.validate': e(`newData.hasChildren(['uid', 'nome', 'em', 'prova'])`, 'newData.child(\'em\').isNumber()',
+                          ou(`newData.child('uid').val() === auth.uid`, `newData.child('uid').val() === data.child('uid').val()`, `!${B}.child('itens').child($id).exists()`),
+                          ou(`newData.child('prova').child('texto').isString() && newData.child('prova').child('texto').val().length >= 8`,
+                            `newData.child('prova').child('anexos').child('0').child('url').isString()`)),
+                      },
+                      criado_por: { '.validate': 'newData.isString()' },
+                      $outro: { '.validate': false },
+                    },
+                  },
+                  $outro: { '.validate': false },
+                },
+              },
+            },
             $outro: { '.validate': true },
           },
         },

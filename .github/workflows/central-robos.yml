@@ -33,6 +33,9 @@ jobs:
       - name: Modelos de comando, regras num banco de teste (sugestão 4, 14/12)
         # cada pessoa lê e grava só os próprios modelos; modelo estragado é recusado
         run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node scripts/testar-regras-modelos.mjs"
+      - name: Etapas do monitoramento, regras num banco de teste (sugestão 5, 14/12)
+        # etapa só fica concluída com texto ou foto, em nome de quem marcou e por quem está no item
+        run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node scripts/testar-regras-etapas.mjs"
   lixo:
     name: Lixo (código sem uso)
     runs-on: ubuntu-latest
