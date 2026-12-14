@@ -135,10 +135,14 @@ export function SeuDiaEmNumeros({ cenas }: { cenas: Cena[] }) {
 /*
  * Atualizar com a animação de cada aparência (dono 14/12: "tá muito fraco"; cada tema com a sua animação,
  * igual ao Time em Campo). Enquanto lê: véu do tema, anel contando 0-100% e as 3 partes ganhando o visto.
- * No fim: explosão do tema e o app recarrega (limpa o que ficou guardado). Substitui o "Seu dia em números".
+ * No fim: explosão do tema. Substitui o "Seu dia em números".
+ * Dono 14/12 ("tem um delay na atualização e na entrada"): recarregar o app inteiro fazia a tela de entrada (só o logo)
+ * aparecer enquanto o login e os dados voltavam. Os dados do Nosso Time já chegam ao vivo, então o app só recarrega quando
+ * saiu uma versão nova; sem versão nova, a camada sai e a tela volta na hora, sem passar pela entrada.
  */
-const LENDO = 2400
-const FIM = 1400
+const LENDO = 2000
+/** O fim fica 1,35 s e sai em 0,5 s (atualizar-anim.css); só então a camada é tirada. */
+const FIM = 1900
 const ETAPAS = ['Comandos e tarefas', 'Reuniões e agenda', 'Painel e números']
 const PONTOS = [28, 58, 86]
 const temaAtual = (): 'au' | 'ck' | 'mc' => { const a = document.documentElement.dataset.ap; return a === 'aurora' ? 'au' : a === 'cockpit' ? 'ck' : 'mc' }
@@ -154,7 +158,7 @@ function usePorcento(feito: boolean) {
   return v
 }
 
-export function AnimacaoAtualizar({ feito }: { feito: boolean }) {
+export function AnimacaoAtualizar({ feito, recarrega = false }: { feito: boolean; recarrega?: boolean }) {
   const [tema] = useState(temaAtual)
   const pct = usePorcento(feito)
   const hora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
@@ -163,7 +167,7 @@ export function AnimacaoAtualizar({ feito }: { feito: boolean }) {
   const visto = <svg viewBox="0 0 24 24" aria-hidden="true"><path className="aa-visto" d="M5 12.5l4.5 4.5L19 7.5" /></svg>
   const titulo = feito ? (tema === 'ck' ? 'SINCRONIZADO' : tema === 'mc' ? 'Tudo em dia' : 'Tudo atualizado') : (tema === 'ck' ? 'LENDO DADOS' : 'Atualizando')
   return createPortal(
-    <div className={`aa aa-${tema} ${feito ? 'aa-feito' : 'aa-lendo'}`} role="status" aria-live="polite">
+    <div className={`aa aa-${tema} ${feito ? 'aa-feito' : 'aa-lendo'}${recarrega ? ' aa-fica' : ''}`} role="status" aria-live="polite">
       <i className="aa-fundo" />
       {tema === 'ck' && <><i className="aa-grade" /><i className="aa-scan" /></>}
       {tema === 'mc' && <i className="aa-brilho" />}
@@ -197,17 +201,27 @@ export function AnimacaoAtualizar({ feito }: { feito: boolean }) {
   )
 }
 
-/** Mostra a animação do tema e, enquanto isso, limpa o que ficou guardado; recarrega no fim. */
-export function useAtualizarComNumeros() {
+/**
+ * Mostra a animação do tema. Enquanto ela roda, confere se saiu versão nova: com versão nova (ou pelo aviso de
+ * versão nova, sempre = true), limpa o que ficou guardado e recarrega com a camada ainda na tela; sem versão nova,
+ * a camada sai e a tela volta entrando, sem recarregar (os dados já chegam ao vivo).
+ */
+export function useAtualizarComNumeros(sempre = false) {
   const [fase, setFase] = useState<'' | 'lendo' | 'feito'>('')
+  const [recarrega, setRecarrega] = useState(sempre)
   const iniciar = () => {
     if (fase) return
     setFase('lendo')
-    setTimeout(() => setFase('feito'), LENDO)
-    setTimeout(() => void atualizarAgora(), LENDO + FIM)
+    const conferida = sempre ? Promise.resolve(true) : versaoPublicada().then((v) => Boolean(v && v !== __VERSAO__)).catch(() => false)
+    void navigator.serviceWorker?.getRegistration().then((r) => r?.update()).catch(() => {})
+    setTimeout(() => void conferida.then((nova) => {
+      setRecarrega(nova)
+      setFase('feito')
+      setTimeout(() => { if (nova) void atualizarAgora(); else setFase('') }, nova ? 1200 : FIM)
+    }), LENDO)
   }
   // elemento (não um componente novo a cada desenho), para a animação não recomeçar quando chega o fim
-  return { ativo: Boolean(fase), iniciar, tela: fase ? <AnimacaoAtualizar feito={fase === 'feito'} /> : null }
+  return { ativo: Boolean(fase), iniciar, tela: fase ? <AnimacaoAtualizar feito={fase === 'feito'} recarrega={recarrega} /> : null }
 }
 
 export function BotaoAtualizar({ className = '' }: { className?: string }) {
@@ -224,7 +238,7 @@ export function BotaoAtualizar({ className = '' }: { className?: string }) {
 
 export function AvisoVersao() {
   const nova = useVersaoNova()
-  const { iniciar, tela } = useAtualizarComNumeros()
+  const { iniciar, tela } = useAtualizarComNumeros(true)
   return (
     <>
       {tela}

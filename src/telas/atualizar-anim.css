@@ -118,6 +118,10 @@ body[data-atu="lendo"] #root { transition: filter .4s, transform .4s; filter: bl
 .aa-mc .aa-raios b { background: #FFC857 }
 .aa-mc.aa-feito .aa-brilho { display: none }
 
+/* vai recarregar (versão nova): a camada fica na tela até a página nova abrir, sem mostrar a tela antiga no meio */
+.aa.aa-fica, .aa-mc.aa-fica { animation: none }
+body[data-atu="feito"]:has(.aa-fica) #root { animation: none; filter: blur(5px) saturate(.8); transform: scale(.97) }
+
 @media (prefers-reduced-motion: reduce) {
   .aa *, .aa, body[data-atu] #root { animation-duration: .01s !important; animation-iteration-count: 1 !important; transition: none !important }
   body[data-atu="lendo"] #root { filter: none; transform: none }
