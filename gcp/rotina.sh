@@ -3,6 +3,7 @@
 # Cloud Run job "robo-google" (us-central1, 1 vCPU, 512 MiB), chamado de hora em hora pelo único despertador
 # novo (Cloud Scheduler "robo-google"; o grátis é de 3 despertadores e os outros 2 são relatorio-semanal e fechamento-indices).
 #  - Toda hora: reenvio das cobranças não vistas em 2 horas (antes no GitHub, cobrancas.yml).
+#  - Toda hora: comandos que se repetem (functions/repeticoes.js) criam o próximo cartão.
 #  - A cada 4 horas (00, 04, 08, 12, 16, 20): vigia dos sites (antes no GitHub, vigia-sites.yml do timeadm).
 #  - 04h, 12h e 20h: dispara a varredura completa "varredura-google" (gcp/robo-job.sh); a do meio-dia começa pelo fim.
 #  - 06h: dispara a coleta dos dados públicos em São Paulo ("coleta-dados-sp"), se ela existir.
@@ -31,6 +32,8 @@ else (cd functions && npm install --omit=dev --no-audit --no-fund --loglevel=err
 export ROBO_NA_NUVEM=1
 
 echo "== cobranças =="; (cd functions && node cobrancas-rodar.js)
+# 14/12 (sugestão 3): comandos e tarefas que se repetem toda semana ou todo mês; cria o próximo cartão na hora certa
+echo "== repetições =="; (cd functions && node repeticoes-rodar.js)
 # 13/12 (dono: "fazer com que não volte mais"): toda hora, vê se uma trava barrou a publicação do Time ADM ou do Time em Campo
 # e, se barrou, avisa o dono no WhatsApp (uma vez por publicação). O Nosso Time avisa no próprio passo da publicação.
 if [ -f gcp/travas-vigia.mjs ]; then

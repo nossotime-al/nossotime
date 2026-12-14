@@ -317,6 +317,57 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     app.length >= 3 && sem.length === 0 && !!niv && niv.textoNivel('media') === 'prioridade média' && niv.textoNivel('Média') === 'prioridade média'
     && /require\('\.\/niveis'\)/.test(idx) && /const nivel = textoNivel\(it\.nivel\)/.test(idx))
 }
+// 14/12 (sugestão 3): comando/tarefa que se repete. A conta das datas é a mesma no app e no robô; o robô cria o próximo
+// cartão para as mesmas pessoas, com aviso, e para quando mandam parar, quando cancelam ou quando passa do "até".
+{
+  const rob = carregarFuncao('functions/repeticoes.js', { 'firebase-admin': {}, './coleta': { instituicaoDe: (c) => c.id } })
+  const app = await import(raiz + 'src/lib/repeticao.ts').catch(() => null)
+  const H = 3600e3, D = 24 * H, BR = (a, m, d, h = 17) => Date.UTC(a, m - 1, d, h + 3)
+  const erros = []
+  const ver = (nome, ok) => { if (!ok) erros.push(nome) }
+  if (!rob || !app) erros.push('arquivos')
+  else {
+    // mesma conta nos dois lados, num ano inteiro de prazos (inclui 29, 30, 31 e virada de ano)
+    let igual = true
+    for (let t = BR(2026, 1, 1, 8); t < BR(2027, 1, 1); t += 19 * H) for (const f of ['semana', 'mes']) for (const k of [1, 2, 3, 13]) if (rob.proximo(t, f, k) !== app.proximo(t, f, k)) igual = false
+    ver('mesma conta no app e no robô', igual)
+    ver('dia 31 vira 30 em abril', app.diaCurto(app.proximo(BR(2027, 3, 31), 'mes', 1)) === '30/04' && app.diaCurto(app.proximo(BR(2027, 3, 31), 'mes', 2)) === '31/05')
+    ver('frase da semana', app.frase(BR(2026, 12, 17), { freq: 'semana' }) === 'Toda semana, na quinta-feira' && app.frase(BR(2026, 12, 19), { freq: 'semana' }) === 'Toda semana, no sábado')
+    ver('frase do mês', app.frase(BR(2026, 12, 17), { freq: 'mes' }) === 'Todo mês, no dia 17')
+    const criado = BR(2026, 12, 14, 9), prazo = BR(2026, 12, 17)
+    const r = app.montar({ freq: 'semana' }, prazo, criado)
+    ver('chega com a mesma antecedência', r.antecedencia === prazo - criado && r.proxima === prazo + 7 * D - (prazo - criado))
+    ver('antecedência nunca passa do intervalo', app.montar({ freq: 'semana' }, prazo + 30 * D, criado).antecedencia === 6 * D)
+    const item = { tipo: 'comando', nivel: 'urgente', formato: 'simples', titulo: 'Frequência', criador: 'c1', criador_nome: 'Ana', status: 'resolvido', prazo,
+      responsaveis: { d1: 'Bia' }, participantes: { d1: { nome: 'Bia', papel: 'destino' }, a1: { nome: 'Caio', papel: 'apoio' } }, repetir: r, registros: { x: {} }, fechamento: { texto: 'ok' } }
+    let n = 0
+    const base = 'instituicoes/i/orgaos/o'
+    const plano = (it, agora, dentro = true) => rob.planejar({ base, inst: 'i', org: 'o', id: 'v1', item: it, agora, novoId: 'n1', chave: () => 'k' + n++, criadorNoOrgao: dentro })
+    ver('antes da hora não cria', plano(item, r.proxima - 1) === null)
+    const p = plano(item, r.proxima)
+    const novo = p && p.mud[`${base}/itens/n1`]
+    ver('cria o próximo cartão', !!novo && novo.status === 'aberto' && novo.prazo === prazo + 7 * D && novo.titulo === 'Frequência' && novo.repeticao_anterior === 'v1')
+    ver('sem histórico nem fechamento do anterior', !!novo && !novo.registros && !novo.fechamento)
+    ver('mesmas pessoas (sem o apoio) e mesmo responsável', !!novo && Object.keys(novo.participantes).join() === 'd1' && novo.responsaveis.d1 === 'Bia')
+    ver('a regra passa para o novo e sai do antigo', !!p && p.mud[`${base}/itens/v1/repetir`] === null && novo.repetir.proxima === prazo + 14 * D - r.antecedencia && !('pego' in novo.repetir))
+    ver('caixa, visto e aviso urgente', !!p && p.mud[`${base}/caixa/d1/n1`] && p.mud[`${base}/caixa/c1/n1`] && p.mud['instituicoes/i/visualizacoes/d1/n1'] && Object.entries(p.mud).some(([k, v]) => k.startsWith(`${base}/avisos/d1/`) && v.urgente && v.item === 'n1'))
+    const pf = plano(item, r.proxima, false)
+    ver('quem mandou de fora fica com o "meus comandos"', !!pf && !pf.mud[`${base}/caixa/c1/n1`] && !!pf.mud['instituicoes/i/comandos_enviados/c1/n1'])
+    const can = plano({ ...item, status: 'cancelado' }, r.proxima)
+    ver('cancelado para de repetir', !!can && can.criado === null && can.mud[`${base}/itens/v1/repetir`] === null && Object.keys(can.mud).length === 1)
+    const ate = plano({ ...item, repetir: { ...r, ate: prazo + 3 * D } }, r.proxima)
+    ver('passou do "até" para de repetir', !!ate && ate.criado === null)
+    const mes = plano({ ...item, prazo: BR(2027, 1, 31), repetir: app.montar({ freq: 'mes' }, BR(2027, 1, 31), BR(2027, 1, 29)) }, BR(2027, 2, 27))
+    ver('mês curto: 31/01 vira 28/02', !!mes && app.diaCurto(mes.mud[`${base}/itens/n1`].prazo) === '28/02')
+  }
+  const novoItem = semComentario(ler('src/telas/NovoItem.tsx')), tela = semComentario(ler('src/telas/ItemTela.tsx'))
+  ver('Novo Comando grava a repetição', /repetir: montar\(rep, e\.prazo, Date\.now\(\)\)/.test(novoItem) && /<Repeticao valor=\{rep\}/.test(novoItem))
+  ver('cartão mostra e deixa parar', /i\.repetir && <span/.test(tela) && /pararRepeticao\(i, eu\)/.test(tela))
+  ver('robô roda sozinho de hora em hora', /node repeticoes-rodar\.js/.test(semComentario(ler('gcp/rotina.sh')).replace(/^#.*$/gm, '')))
+  ver('robô testado no banco de teste antes de entrar', /node functions\/testar-repeticoes\.js/.test(ler('.github/workflows/central-robos.yml')) && /duas rodadas juntas criam um só cartão/.test(ler('functions/testar-repeticoes.js')))
+  ver('índice da busca do robô', /'repetir\/proxima'/.test(ler('scripts/regras.mjs')) && ler('firebase/database.rules.json').includes('"repetir/proxima"'))
+  trava(`Comando que se repete: cria o próximo certo e para quando deve${erros.length ? ' — falhou: ' + erros.join(', ') : ''}`, erros.length === 0)
+}
 await import('../src/chamada/trava.mjs')
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

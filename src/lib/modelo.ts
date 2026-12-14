@@ -1,4 +1,5 @@
 /* Tipos e regras fixas do Nosso Time (Manual v17.2). Tudo determinístico, sem IA. */
+import type { RepetirItem } from './repeticao'
 
 /*
  * Perfis (regra do dono, 30/11/2026):
@@ -139,6 +140,10 @@ export type Item = {
   /** B2-27 (dono, 06/12): % por parte. Cada participante informa a parte dele; quem decide o % do projeto é o responsável. */
   pct_parte?: boolean
   local?: string
+  /** Sugestão 3 (14/12): comando/tarefa que se repete. O robô (functions/repeticoes.js) cria o próximo em `proxima` e passa a regra para ele. */
+  repetir?: RepetirItem
+  /** Cartão anterior da repetição (o robô grava). */
+  repeticao_anterior?: string
   registros?: Record<string, Registro>
   fechamento?: { uid: string; nome: string; em: number; texto: string; anexos?: Anexo[] }
   rejeicao?: { uid: string; nome: string; em: number; texto: string }

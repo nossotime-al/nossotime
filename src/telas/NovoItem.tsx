@@ -7,6 +7,8 @@ import { EscolherArquivos, EscolherPessoas, TextoComArroba, Titulo, marcadosNoTe
 import { NovoAberto } from './Abertos'
 import { ComandoVoz, EscolhaComando, type EnvioComando } from './ComandoVoz'
 import { dispositivoAgora } from '../lib/bloqueio'
+import { Repeticao } from './Repeticao'
+import { montar, type Repeticao as Rep } from '../lib/repeticao'
 
 /** Núcleo (Secretário, Gabinete, Assessoria) envia Comando para todos. Setor envia Chamado só para setores. */
 export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Membro; membros: Membro[]; online: Set<string>; ir: (h: string) => void; secretarias?: { org: string; nome: string }[] }) {
@@ -26,6 +28,8 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
   const [titulo, setTitulo] = useState(pre.titulo ?? '')
   const [descricao, setDescricao] = useState(pre.descricao ?? '')
   const [prazo, setPrazo] = useState(paraCampo(Date.now() + 2 * 864e5))
+  // sugestão 3 (14/12): comando/tarefa que se repete toda semana ou todo mês (o dia vem do prazo)
+  const [rep, setRep] = useState<Rep | null>(null)
   const [destinos, setDestinos] = useState<string[]>(pre.destino ? [pre.destino] : [])
   const [local, setLocal] = useState('')
   const [arquivos, setArquivos] = useState<File[]>([])
@@ -57,6 +61,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
     const dados = {
       tipo, nivel: e.nivel, formato: e.formato, titulo: e.titulo, descricao: e.descricao || undefined, prazo: e.prazo, local: e.local || undefined,
       ...(e.formato !== 'simples' ? { medida: 'pct' as const, pct_parte: true, responsaveis: [e.responsavel] } : { responsaveis: [e.responsavel] }),
+      ...(rep && modo === 'manual' ? { repetir: montar(rep, e.prazo, Date.now()) } : {}),
     }
     // um comando em cada secretaria de quem foi marcado (o meu órgão fica sem org)
     const porOrg = new Map<string, typeof marcados>()
@@ -127,6 +132,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
         <label className="campo">Título<input value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={140} required /></label>
         <div className="campo"><span className="aj-linha">Descrição<Ajuda chave="arroba" /></span><TextoComArroba valor={descricao} mudar={setDescricao} rows={4} pessoas={outraSec ? [] : possiveis} online={online} placeholder="Use @ para marcar alguém" /></div>
         <label className="campo">Prazo<input type="datetime-local" value={prazo} onChange={(e) => setPrazo(e.target.value)} required /></label>
+        {!outraSec && <Repeticao valor={rep} mudar={setRep} prazo={doCampo(prazo)} nomeTipo={nomeTipo} />}
         {formato === 'obra' && <label className="campo">Local da obra<input value={local} onChange={(e) => setLocal(e.target.value)} placeholder="Ex.: EM Padre Brandão" /></label>}
         {!outraSec && <div className="campo">Para quem{!nucleo && <small className="dica"> (Tarefa vai só para setores)</small>}
           <EscolherPessoas membros={possiveis} escolhidos={destinos} mudar={setDestinos} online={online} fixos={topo ? possiveis.filter((m) => m.tipo === 'secretario') : undefined} />

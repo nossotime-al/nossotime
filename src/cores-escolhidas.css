@@ -1638,3 +1638,7 @@ html[data-tema-banco] .ch-marca .ch-bolha-txt span { color:var(--tb-sobre-acento
 html[data-tema-banco] .ch-marca .ch-bolha-mini { background:color-mix(in srgb, var(--tb-ouro) 20%, transparent) }
 html[data-tema-banco] .ch-marca .ch-bolha-b { background:color-mix(in srgb, var(--tb-sobre-acento) 10%, transparent) }
 @media (min-width: 768px) { html[data-tema-banco] .ch-marca .ch-controles { border:1px solid color-mix(in srgb, var(--tb-ouro) 35%, transparent) } }
+
+/* 14/12 (sugestão 3): folha do "Repetir" no Novo Comando; o véu e a sombra seguem a cor escolhida */
+html[data-tema-banco] .rpa-fundo { background:color-mix(in srgb, var(--tb-texto) 16%, rgba(0,0,0,.42)) }
+html[data-tema-banco] .rpa-folha { box-shadow:0 -12px 40px rgba(0,0,0,.25), 0 0 0 1px color-mix(in srgb, var(--tb-texto) 8%, transparent) }
