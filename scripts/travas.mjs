@@ -395,6 +395,39 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   ver('teste das repetições não manda arquivo pela rede', !/fetch\(/.test(semComentario(ler('functions/testar-repeticoes.js'))) && /demo-trava-default-rtdb/.test(ler('functions/testar-repeticoes.js')))
   trava(`Modelos de comando: prazo certo e cada um só com os seus${erros.length ? ' — falhou: ' + erros.join(', ') : ''}`, erros.length === 0)
 }
+// 14/12 (sugestão 5, desenho A): etapas do monitoramento. A IA lê o assunto de QUALQUER monitoramento (obra ou não)
+// e monta cartões com etapas; uma etapa só fica concluída com texto (8+ letras) ou foto, e a % vem das etapas provadas.
+{
+  const e = await import(raiz + 'src/lib/etapas.ts').catch(() => null)
+  const { createRequire } = await import('node:module')
+  const f = tentar(() => createRequire(import.meta.url)('../functions/etapas.js'))
+  const erros = []
+  const ver = (nome, ok) => { if (!ok) erros.push(nome) }
+  if (!e || !f) erros.push('arquivos')
+  else {
+    ver('sem prova não vale', !e.provaValida({}) && !e.provaValida({ texto: '   ok    ' }) && !e.provaValida(null))
+    ver('texto ou foto valem', e.provaValida({ texto: 'Chegaram as doses' }) && e.provaValida({ anexos: [{ url: 'x' }] }))
+    const et = { cartoes: { c1: { titulo: 'A', ordem: 1, etapas: { e1: { texto: 'x', ordem: 1, feito: { uid: 'u', nome: 'n', em: 1, prova: { texto: 'feito agora ok' } } }, e2: { texto: 'y', ordem: 2 } } }, c2: { titulo: 'B', ordem: 2, etapas: { e3: { texto: 'z', ordem: 1 } } } } }
+    const c = e.contaEtapas(et)
+    ver('% conta só as provadas e 100 só com tudo', c.total === 3 && c.feitas === 1 && c.pct === 33 && c.proxima?.id === 'e2')
+    ver('IA parada vira erro com tentar de novo', e.situacaoIA({ ia: { estado: 'gerando', em: 0 } }, 3e5) === 'erro' && e.situacaoIA({ ia: { estado: 'pedida', em: 0 } }, 1e4) === 'montando')
+    const l = f.limparEtapas({ cartoes: [{ titulo: 'Compra', etapas: ['Pedir orçamento', 'Pedir orçamento', 'x'] }, { titulo: 'Entrega', etapas: ['Receber o material'] }] })
+    ver('resposta da IA é limpa (sem repetidas nem curtas)', l && Object.keys(l).length === 2 && Object.keys(l.c1.etapas).length === 1)
+    ver('resposta vazia da IA não vira etapa', f.limparEtapas({ cartoes: [] }) === null && f.limparEtapas('lixo') === null)
+    ver('prompt serve pra qualquer assunto', /Assunto: Campanha de vacinação/.test(f.montarPrompt({ titulo: 'Campanha de vacinação', formato: 'monitoramento' })) && !/obra/i.test(f.montarPrompt({ titulo: 'Campanha de vacinação', formato: 'monitoramento' })))
+  }
+  const novo = semComentario(ler('src/telas/NovoItem.tsx')), regras = ler('firebase/database.rules.json'), fn = semComentario(ler('functions/etapas.js'))
+  ver('todo monitoramento pede as etapas à IA (não só obra)', /formato !== 'simples'\) void gerarEtapas\(/.test(novo) && /i\.formato !== 'monitoramento' && i\.formato !== 'obra'/.test(fn))
+  ver('IA atende o pedido de etapas', /tipo === 'etapas'/.test(ler('functions/ia.js')))
+  ver('regra: etapa só concluída com prova', regras.includes('"etapas"') && /prova'\)\.child\('texto'\)\.val\(\)\.length >= 8\) \|\| \(newData\.child\('prova'\)\.child\('anexos'\)/.test(regras))
+  ver('% do monitoramento vem das etapas', /contaEtapas\(i\.etapas\)\.total > 0\) return contaEtapas\(i\.etapas\)\.pct/.test(ler('src/lib/modelo.ts')))
+  ver('regras das etapas testadas no banco de teste antes de entrar', /node scripts\/testar-regras-etapas\.mjs/.test(ler('.github/workflows/central-robos.yml')) && /Pedro conclui sem prova nenhuma/.test(ler('scripts/testar-regras-etapas.mjs')))
+  ver('repetição leva as etapas sem marcar nada', /etapas/.test(ler('functions/repeticoes.js')))
+  const tela = semComentario(ler('src/telas/Etapas.tsx'))
+  ver('foto escolhida aparece num canvas, sem endereço de arquivo na página', !/createObjectURL/.test(tela) && /createImageBitmap\(f\)/.test(tela))
+  ver('prova só abre foto https', /\^https:/.test(tela))
+  trava(`Etapas do monitoramento: só concluem com prova e valem para todo monitoramento${erros.length ? ' — falhou: ' + erros.join(', ') : ''}`, erros.length === 0)
+}
 await import('../src/chamada/trava.mjs')
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')
