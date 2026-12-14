@@ -50,7 +50,7 @@ function Miniatura({ f }: { f: File }) {
 export function EscolhaComando({ nomeTipo, voz, manual }: { nomeTipo: string; voz: () => void; manual: () => void }) {
   return (
     <div className="cv">
-      <div className="cv-topo"><button type="button" className="cv-volta" onClick={() => history.back()} aria-label="Voltar"><Icone n="voltar" /></button><b>Novo {nomeTipo.toLowerCase()}</b></div>
+      <div className="cv-topo"><button type="button" className="cv-volta" onClick={() => history.back()} aria-label="Voltar"><Icone n="voltar" /></button><b>{nomeTipo === "Tarefa" ? "Nova" : "Novo"} {nomeTipo.toLowerCase()}</b></div>
       <p className="cv-sub">Escolha como criar</p>
       <button type="button" className="cv-cartao voz" onClick={voz}>
         <span className="cv-ic"><Icone n="mic" t={30} /></span>
