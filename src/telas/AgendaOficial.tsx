@@ -6,6 +6,8 @@ import { cargoChefe, doCampo, ehNucleo, paraCampo, tituloChefe, type Membro } fr
 import { useAcao } from '../ui'
 import { BotaoRelatorio } from './Relatorio'
 import { Icone } from '../icones'
+import { NaAgendaA } from './NaAgenda'
+import { deCompromisso } from '../lib/naAgenda'
 
 /*
  * Agenda oficial do Chefe Maior (Diretriz v15): compromissos do Secretário/Prefeito que todo o time vê.
@@ -48,6 +50,8 @@ export function AgendaOficial({ eu, org = ORG, podeEditar, titulo: tituloAgenda 
           <div key={c.id} className={'agenda-linha' + (ehHoje ? ' hoje' : '')}>
             <span className="agenda-data"><b>{dia.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })}</b><small>{dia.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</small></span>
             <span className="agenda-txt"><strong>{c.titulo}</strong><small>{c.tipo}{c.local ? ` · ${c.local}` : ''}{ehHoje ? ' · HOJE' : ''}</small>{c.obs && <small>{c.obs}</small>}</span>
+            {/* sugestão 11 (14/12, desenho A): pôr na agenda do celular */}
+            <NaAgendaA evento={deCompromisso(c)} />
             {pode && <button className="mini" disabled={ocupado} title="Tirar da agenda" onClick={() => void pedirSenha(`Tirar "${c.titulo}" da agenda.`).then((ok) => { if (ok) void executar(() => remove(no(c.id))) })}>✕</button>}
           </div>
         )

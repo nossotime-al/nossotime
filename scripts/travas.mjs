@@ -579,6 +579,40 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   ver('o robô nunca apaga o cartão', !/itens\/\$\{id\}`\]: null|ref\(`\$\{base\}\/itens\/\$\{id\}`\)\.(remove|set)\(/.test(ler('functions/arquivo.js')))
   trava(`Cartões antigos leves: só o histórico vai à parte, copiado e conferido, e volta quando precisa${erros.length ? ' — falhou: ' + erros.join(', ') : ''}`, erros.length === 0)
 }
+// 14/12 (sugestão 11, desenho A): pôr compromissos da Agenda Oficial e reuniões na agenda do celular.
+// O arquivo de agenda segue o padrão (linhas até 75 bytes, texto escapado, hora em UTC, aviso 30 min antes),
+// o Google abre preenchido, só link https entra, a agenda do aparelho vem primeiro e nada sai sem o toque.
+{
+  const m = await import(raiz + 'src/lib/naAgenda.ts').catch(() => null)
+  const erros = []
+  const ver = (nome, ok) => { if (!ok) erros.push(nome) }
+  if (!m) erros.push('arquivos')
+  else {
+    const ini = Date.UTC(2026, 11, 15, 17, 0)
+    const e = { id: 're-x1', titulo: 'Reunião, com; vírgula\\ e ' + 'ã'.repeat(60), inicio: ini, local: 'Sala 1', descricao: 'linha1\nlinha2', link: 'https://meet.google.com/abc' }
+    const s = m.arquivoIcs([e], Date.UTC(2026, 11, 14))
+    const ls = s.split('\r\n')
+    ver('linhas do arquivo com até 75 bytes e quebra CRLF', s.endsWith('\r\n') && !/[^\r]\n/.test(s) && ls.every((l) => new TextEncoder().encode(l).length <= 75))
+    ver('dobra não parte letra acentuada', !s.includes('\uFFFD') && s.replace(/\r\n /g, '').includes('SUMMARY:Reunião\\, com\\; vírgula\\\\ e ' + 'ã'.repeat(60)))
+    ver('hora em UTC e fim padrão 1 hora depois', s.includes('DTSTART:20261215T170000Z') && s.includes('DTEND:20261215T180000Z'))
+    ver('quebra de linha da pauta escapada', s.includes('DESCRIPTION:linha1\\nlinha2\\n\\nEntrar: https://meet.google.com/abc'))
+    ver('aviso 30 minutos antes', s.includes('BEGIN:VALARM') && s.includes('TRIGGER:-PT30M') && m.AVISO_MIN === 30)
+    ver('mesmo compromisso, mesmo identificador', s.includes('UID:re-x1@' + m.DOMINIO_UID) && m.arquivoIcs([{ ...e, id: 're-x1"<>' }]).includes('UID:re-x1@'))
+    const ruim = m.arquivoIcs([{ ...e, link: 'javascript:alert(1)' }]) + m.linkGoogle({ ...e, link: 'http://x.com' })
+    ver('só link https entra', !/javascript:|URL:http:|http%3A%2F%2Fx/.test(ruim))
+    const g = new URL(m.linkGoogle(e))
+    ver('Google abre preenchido', g.origin === 'https://calendar.google.com' && g.searchParams.get('action') === 'TEMPLATE' && g.searchParams.get('dates') === '20261215T170000Z/20261215T180000Z' && g.searchParams.get('location') === 'Sala 1' && g.searchParams.get('text') === e.titulo)
+    ver('aparelho: iPhone, iPad novo, Android e computador', m.aparelho('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0)') === 'iphone' && m.aparelho('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15)', 5) === 'iphone' && m.aparelho('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15)', 0) === 'outro' && m.aparelho('Mozilla/5.0 (Linux; Android 14)') === 'android')
+    ver('compromisso e reunião viram evento', m.deCompromisso({ id: 'a', titulo: 'T', quando: 5, tipo: 'Visita', obs: 'o' }).descricao === 'Visita · o' && m.deReuniao({ id: 'b', assunto: 'R', quando: 5, pauta: 'p', link: 'https://l' }).link === 'https://l')
+    ver('nome do arquivo sem acento nem símbolo', m.nomeArquivo('Inauguração: EM Padre Brandão!') === 'inauguracao-em-padre-brandao.ics')
+  }
+  const na = semComentario(ler('src/telas/NaAgenda.tsx'))
+  ver('agenda do aparelho primeiro', /return ap === 'iphone' \? \[i, g\] : \[g, i\]/.test(na))
+  ver('folha nativa: prende o foco e Esc fecha', /\.showModal\(\)/.test(na) && /<dialog /.test(na))
+  ver('nada sai sem o toque da pessoa', (na.match(/entregar\(/g) ?? []).length === 2 && /const tocar = \(v: Via\) => \{ if \(feito === v\) return; entregar\(\[evento\], v\)/.test(na))
+  ver('botão em cada compromisso e na reunião aberta', /<NaAgendaA evento=\{deCompromisso\(c\)\} \/>/.test(ler('src/telas/AgendaOficial.tsx')) && /<NaAgendaA evento=\{deReuniao\(r\)\} modo="botao" \/>/.test(ler('src/telas/Reunioes.tsx')))
+  trava(`Pôr na agenda do celular: arquivo no padrão, Google preenchido, só link seguro e nada sai sem o toque${erros.length ? ' — falhou: ' + erros.join(', ') : ''}`, erros.length === 0)
+}
 // ---- 14/12 (dono: "as correções de falhas... deixe uma trava para não voltar") ----
 // 15) Botão central "Criar" para todos (#226). Já voltou uma vez por engano para "Comando"/"Tarefa" (#224).
 //     As opções ficam com os nomes originais: Comando, Criar Monitoramento, Criar Monitoramento de Obras, Lembrete.
@@ -721,7 +755,15 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   trava('Banco: senha de 6 dígitos só o servidor grava e lê (pins/{uid})', Boolean(r) && !texto.includes('.write') && !('.read' in r) && !('.read' in (r.$uid ?? {}))
     && Object.keys(r.$uid ?? {}).join() === 'criado_em' && r.$uid.criado_em['.read'] === 'auth != null && auth.uid === $uid')
 }
-// 21) Foto do perfil (dono 14/12, nos 4 apps): cada pessoa coloca a própria foto (recortada e reduzida no aparelho),
+// 21) "Esqueci a senha de 6 dígitos" (dono 14/12): na janela da senha, troca com a senha de entrar (nunca sem ela)
+//     e nunca no "Entrar como".
+{
+  const ps = semComentario(ler('src/telas/PedirSenha.tsx'))
+  trava('Esqueci a senha de 6 dígitos: só com a senha de entrar, nunca no Entrar como', /await confirmarSenhaAtual\(u, senhaLogin\)\s*await trocarPin\(null, pin\)/.test(ps)
+    && /\{!criar && !emEspelho\(\) && <button[\s\S]{0,200}?\{esqueci \? 'Lembrei a senha de 6 dígitos' : 'Esqueci a senha de 6 dígitos'\}/.test(ps)
+    && /\(!esqueci \|\| Boolean\(senhaLogin\)\)/.test(ps))
+}
+// 22) Foto do perfil (dono 14/12, nos 4 apps): cada pessoa coloca a própria foto (recortada e reduzida no aparelho),
 //     ela aparece no avatar e, sem foto, voltam as iniciais. Só a própria pessoa grava (banco e Storage).
 {
   const f = ler('src/lib/fotoPerfil.tsx')
