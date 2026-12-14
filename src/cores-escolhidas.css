@@ -1671,3 +1671,6 @@ html[data-tema-banco] .aa-au .aa-s1, html[data-tema-banco] .aa-au .aa-s2, html[d
 html[data-tema-banco] .aa-ck .aa-s1, html[data-tema-banco] .aa-ck .aa-s2, html[data-tema-banco] .aa-ck .aa-s3 { stop-color:var(--tb-acento) }
 html[data-tema-banco] .aa-mc .aa-s1, html[data-tema-banco] .aa-mc .aa-s2, html[data-tema-banco] .aa-mc .aa-s3 { stop-color:var(--tb-ouro) }
 html[data-tema-banco] .aa-mc .aa-logo .aa-linha, html[data-tema-banco] .aa-au .aa-logo .aa-linha, html[data-tema-banco] .aa-ck .aa-logo .aa-linha { color:var(--tb-acento) }
+/* 14/12: pergunta da IA no Por voz (reunião sem dia ou sem participantes) */
+html[data-tema-banco] .cv-pergunta small { color:var(--tb-ouro-texto); opacity:.85 }
+html[data-tema-banco] .cv-pergunta button { border:1px solid color-mix(in srgb, var(--tb-ouro) 50%, transparent); color:var(--tb-ouro-texto) }
