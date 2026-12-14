@@ -5,7 +5,7 @@ import { useEffect, useState, type CSSProperties } from 'react'
 import {
   aceitarApoio, adicionarApoio, pararRepeticao, iniciarItem, recusarApoio, cancelarItem, cobrar, editarItem, monitorar, repassarItem, comentar, concluirParte, definirPctProjeto, pedirIA, encerrarDiligencia, escutarDiligencia, informarMinhaParte, enviarVarios, excluirItem, fecharItem, informarProgresso, reabrirItem, rejeitarItem, validarProgresso, avancar, registrarEntrega,
 } from '../lib/dados'
-import { andamento, assinatura, noRadar, podeMarcar, atrasado, ehNucleo, ehResponsavel, nomesResponsaveis, semPct, temResponsavel, falta, fechado, NIVEIS, rotuloItem, percentual, quando, type Item, type Membro, type Nivel, type Registro, type Diligencia } from '../lib/modelo'
+import { andamento, assinatura, noRadar, podeMarcar, atrasado, ehNucleo, ehResponsavel, nomesResponsaveis, semPct, temResponsavel, falta, fechado, NIVEIS, rotuloItem, percentual, quando, dia, type Item, type Membro, type Nivel, type Registro, type Diligencia } from '../lib/modelo'
 import { Anexos, Avatar, Barra, ComArroba, EscolherArquivos, EscolherPessoas, TextoComArroba, marcadosNoTexto, useAcao } from '../ui'
 import { BotaoRelatorio, relatorioAuditoria, relatorioItem } from './Relatorio'
 import { CarimboCiencia } from './Ciencia'
@@ -14,11 +14,15 @@ import { darCiencia } from '../lib/ciencia'
 import { diaCurto, frase } from '../lib/repeticao'
 import { contaEtapas } from '../lib/etapas'
 import { EtapasCartoes } from './Etapas'
+import { PrazoA } from './MaisPrazo'
+import { diasEntre, historicoPrazo, rotuloDias } from '../lib/maisPrazo'
+import { decidirPrazo, pedirPrazo, retirarPedidoPrazo } from '../lib/dados'
 import { adicionarEtapa, concluirEtapa, desfazerEtapa, gerarEtapas, tirarEtapa } from '../lib/dados'
 
 const ROTULO: Record<Registro['tipo'], string> = {
   comentario: '💬', progresso: '📈', validacao: '✅ Validou', parte: '☑️ Concluiu a parte', fechamento: '✅ Resolveu', rejeicao: '⛔ Rejeitou',
   cobranca: '⏰ Cobrança', apoio: '🤝', reaberto: '↩️', cancelamento: '🚫 Cancelou:', edicao: '✏️ Editou:', repasse: '🔁', monitorar: '👁️', inicio: '▶️', recusa_apoio: '🙅 Recusou o apoio:', entrega: '📦 Entrega:', parte_pct: 'Informou a parte:', etapa: '✅ Concluiu a etapa:', etapa_desfeita: '↩️ Desfez a etapa:',
+  prazo_pedido: '⏳ Pediu mais prazo', prazo_aprovado: '✅ Aprovou o novo prazo', prazo_negado: '⛔ Negou o pedido de prazo', prazo_retirado: '↩️',
 }
 
 type Painel = '' | 'minhaparte' | 'pctprojeto' | 'avanco' | 'entrega' | 'recusar' | 'fechar' | 'rejeitar' | 'apoio' | 'progresso' | 'parte' | 'cobrar' | 'cancelar' | 'editar' | 'repassar'
@@ -66,6 +70,9 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
   // B2-16: o chefe do topo visitando a secretaria acompanha, comenta e cobra; editar, cancelar e repassar ficam com quem criou e o Secretário
   const podeGerir = souCriador || (veTudo && !eu.visita) || adm
   const podeRepassar = podeGerir || souPart
+  // sugestão 6: quem está no comando (e não pode mudar o prazo) pede; quem mandou, o chefe ou o ADM decide
+  const podeDecidirPrazo = aberto && podeGerir
+  const podePedirPrazo = aberto && souPart && !podeGerir && !i.pedido_prazo
   // B2-21: no comentário, @ marca quem você pode marcar (quem já está no comando só recebe o alerta)
   const paraArroba = membros.filter((m) => m.ativo && m.id !== eu.id && !m.dono && m.usuario && (meuNucleo || m.tipo === 'setor' || i.participantes?.[m.id] || m.id === i.criador) && (podeMarcar(eu, m) || i.participantes?.[m.id] || m.id === i.criador))
   const paraRepasse = membros.filter((m) => m.ativo && !i.participantes?.[m.id] && (meuNucleo || m.tipo === 'setor') && podeMarcar(eu, m))
@@ -78,6 +85,8 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
         {i.nivel === 'urgente' && aberto && <span className="tag u">URGENTE</span>}
         {atrasado(i) && <span className="tag a">ATRASADO</span>}
         {i.nivel === 'media' && <span className="tag">Média</span>}
+        {/* sugestão 6: pedido de mais prazo aguardando resposta */}
+        {aberto && i.pedido_prazo && <span className="tag mp-tag">Pediu +{rotuloDias(diasEntre(i.pedido_prazo.de, i.pedido_prazo.para))}</span>}
         <span className="tag">{rotuloItem(i)}</span>
         {i.status === 'resolvido' && <span className="tag v">Resolvido</span>}
         {i.status === 'rejeitado' && <span className="tag">Rejeitado</span>}
@@ -114,6 +123,14 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
         ? <div className="pct-grande sem-pct"><b>{andamento(i)}</b></div>
         : <div className="pct-grande" style={{ '--p': p } as CSSProperties} role="img" aria-label={`Andamento ${p}%`}><b>{p}%</b><Barra pct={p} /></div>)}
       </section>
+      {/* sugestão 6 (14/12, desenho A "prazo na mão"): quem está no comando pede mais prazo; quem mandou, o chefe ou o ADM decide */}
+      {aberto && (i.pedido_prazo || podePedirPrazo || regs.some((r) => r.tipo.startsWith('prazo_'))) && (
+        <PrazoA prazo={i.prazo} criadoEm={i.criado_em} pedido={i.pedido_prazo} historico={historicoPrazo(regs)}
+          quemDecide={i.criador_nome || 'quem mandou'} podePedir={podePedirPrazo} podeDecidir={podeDecidirPrazo} souQuemPediu={i.pedido_prazo?.uid === eu.id}
+          pedir={(para, motivo) => pedirPrazo(i, eu, para, motivo)}
+          decidir={(ok, t) => decidirPrazo(i, eu, ok, t)}
+          retirar={() => retirarPedidoPrazo(i, eu)} />
+      )}
 
       {/* sugestão 5 (14/12, desenho A): etapas do monitoramento montadas pela IA; cada etapa só se conclui com prova */}
       {i.formato !== 'simples' && (comEtapas || podeAjustarEtapas) && (
@@ -351,7 +368,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
         {regs.map((r) => (
           <div key={r.id} className={'registro ' + r.tipo}>
             <small>{quando(r.em)} · <b>{r.nome}</b></small>
-            <p>{ROTULO[r.tipo]} {r.inc != null ? <b>+{r.inc}%{r.pct != null ? ` (total ${r.pct}%)` : ''} </b> : r.pct != null ? <b>{r.pct}% </b> : null}<ComArroba texto={r.texto} />{r.pendente ? ' (aguardando validação)' : ''}{r.validado_por ? ` (validado por ${r.validado_por})` : ''}</p>
+            <p>{ROTULO[r.tipo]} {r.de && r.para && r.tipo.startsWith('prazo_') && r.tipo !== 'prazo_retirado' ? <b>{dia(r.de)} → {dia(r.para)} (+{rotuloDias(diasEntre(r.de, r.para))}) </b> : null}{r.inc != null ? <b>+{r.inc}%{r.pct != null ? ` (total ${r.pct}%)` : ''} </b> : r.pct != null ? <b>{r.pct}% </b> : null}<ComArroba texto={r.texto} />{r.pendente ? ' (aguardando validação)' : ''}{r.validado_por ? ` (validado por ${r.validado_por})` : ''}</p>
             <Anexos lista={r.anexos} />
           </div>
         ))}

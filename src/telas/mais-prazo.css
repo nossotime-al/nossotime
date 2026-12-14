@@ -1,0 +1,80 @@
+/* Pedir mais prazo (sugestão 6, 14/12). Só os tokens das aparências (Aurora, Cockpit, Marca). */
+.mp h2, .mp h3 { margin:0 }
+.mp button { transition:background .18s, color .18s, border-color .18s, box-shadow .18s, transform .12s }
+.mp button:active:not(:disabled) { transform:scale(.97) }
+.mp :focus-visible { outline:3px solid var(--acento); outline-offset:2px }
+.mp q { display:block; margin:0; padding:10px 12px; border-left:3px solid var(--acento); border-radius:0 12px 12px 0; background:var(--chip); font-size:14.5px; line-height:1.45; quotes:none }
+.mp-av { width:34px; height:34px; flex:none; border-radius:50%; display:grid; place-items:center; background:var(--acento); color:var(--primario-t); font-weight:800; font-size:13px; letter-spacing:.02em }
+.mp-link { min-height:0; padding:4px 8px; border:0; border-radius:8px; background:transparent; color:var(--acento); font-weight:700; font-size:13px }
+.mp-link:hover { background:var(--chip) } .mp-link.conf { background:var(--chip); color:var(--alerta) }
+.mp-dupla { display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap } .mp-dupla > * { flex:1 1 140px }
+.mp-dica { margin:0; color:var(--suave); font-size:13px }
+.mp-falhou { margin:0; color:var(--alerta); font-weight:600; font-size:13.5px }
+.mp-gira { width:14px; height:14px; border-radius:50%; border:2px solid currentColor; border-right-color:transparent; display:inline-block; animation:mp-gira .7s linear infinite; margin-right:6px; vertical-align:-2px }
+.mp-x { width:36px; height:36px; min-height:0; padding:0; border-radius:50%; border:0; background:var(--chip); color:var(--texto); display:grid; place-items:center }
+
+/* atalhos de dias */
+.mp-atalhos { display:grid; grid-template-columns:repeat(auto-fit, minmax(92px, 1fr)); gap:8px }
+.mp-atalhos > button, .mp-outra { position:relative; display:grid; gap:2px; justify-items:center; align-content:center; min-height:58px; padding:8px 6px; border-radius:14px; border:1px solid var(--linha); background:var(--cartao); color:var(--texto); font-weight:700; font-size:15px; cursor:pointer }
+.mp-atalhos small { color:var(--suave); font-weight:500; font-size:12px }
+.mp-atalhos > button:hover:not(:disabled), .mp-outra:hover { border-color:color-mix(in srgb, var(--acento) 55%, var(--linha)) }
+.mp-atalhos > button.on, .mp-outra.on { background:color-mix(in srgb, var(--acento) 14%, var(--cartao)); border-color:var(--acento); box-shadow:0 0 0 3px color-mix(in srgb, var(--acento) 16%, transparent) }
+.mp-atalhos > button.on small { color:var(--texto) }
+.mp-atalhos > button:disabled { opacity:.45; cursor:not-allowed }
+.mp-outra { font-size:13.5px } .mp-outra svg { color:var(--acento) }
+.mp-outra input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer }
+.mp-outra:focus-within { outline:3px solid var(--acento); outline-offset:2px }
+
+/* justificativa */
+.mp-motivo { display:grid; gap:6px } .mp-motivo label { font-weight:700; font-size:14px }
+.mp-motivo textarea { width:100%; box-sizing:border-box; min-height:78px; resize:vertical }
+.mp-motivo small { color:var(--suave); font-size:12.5px } .mp-motivo small.ok { color:var(--ok); font-weight:600 }
+.mp-enviar { width:100%; min-height:50px; display:inline-flex; align-items:center; justify-content:center; gap:8px; font-weight:800 }
+
+/* decidir */
+.mp-decidir { display:grid; gap:8px } .mp-decidir textarea { width:100%; box-sizing:border-box; resize:vertical }
+.mp-aprovar { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:48px; font-weight:800 }
+.mp-negar { min-height:48px }
+
+/* histórico */
+.mp-hist { list-style:none; margin:8px 0 0; padding:0; display:grid; gap:2px }
+.mp-hist li { position:relative; display:grid; gap:6px; padding:8px 0 10px 24px }
+.mp-hist li::before { content:''; position:absolute; left:6px; top:22px; bottom:-6px; width:2px; background:var(--linha) } .mp-hist li:last-child::before { display:none }
+.mp-hist li > i { position:absolute; left:0; top:10px; width:14px; height:14px; border-radius:50%; background:var(--cartao); border:3px solid var(--suave) }
+.mp-h-aprovado > i { border-color:var(--ok) !important; background:var(--ok) !important } .mp-h-negado > i { border-color:var(--alerta) !important } .mp-h-pedido > i { border-color:var(--acento) !important }
+.mp-hist p { margin:0; font-size:14px; line-height:1.4 } .mp-hist p small { display:block; color:var(--suave); font-size:12px; margin-top:1px }
+.mp-hist q { font-size:13.5px; padding:7px 10px }
+
+/* ---------- A · prazo na mão ---------- */
+.mp-a { display:grid; gap:10px; margin:-4px 0 14px }
+.mpa-linha { display:flex; flex-wrap:wrap; align-items:center; gap:8px }
+.mpa-pedir { display:inline-flex; align-items:center; gap:7px; min-height:40px; padding:0 14px; border-radius:999px; border:1px solid color-mix(in srgb, var(--acento) 40%, var(--linha)); background:color-mix(in srgb, var(--acento) 8%, var(--cartao)); color:var(--texto); font-weight:700; font-size:14px }
+.mpa-pedir svg { color:var(--acento) } .mpa-pedir:hover { background:color-mix(in srgb, var(--acento) 15%, var(--cartao)) }
+.mpa-aguarda { display:inline-flex; flex-wrap:wrap; align-items:center; gap:6px 8px; padding:8px 12px; border-radius:14px; background:color-mix(in srgb, var(--alerta) 11%, var(--cartao)); border:1px solid color-mix(in srgb, var(--alerta) 35%, var(--linha)); font-size:13.5px; font-weight:600 }
+.mpa-aguarda > i { width:8px; height:8px; border-radius:50%; background:var(--alerta); animation:mp-pulsa 1.8s ease-in-out infinite }
+.mpa-card { display:grid; gap:12px; padding:16px; border-radius:20px; background:var(--cartao); border:1px solid color-mix(in srgb, var(--acento) 45%, var(--linha)); box-shadow:0 0 0 4px color-mix(in srgb, var(--acento) 9%, transparent), 0 10px 30px color-mix(in srgb, var(--texto) 8%, transparent); animation:mp-desce .3s ease-out }
+.mpa-card header { display:flex; gap:12px; align-items:center } .mpa-card header small { color:var(--suave); font-size:12.5px }
+.mpa-card h3 { font-size:18px; line-height:1.25 } .mpa-card h3 em { font-style:normal; color:var(--acento) }
+.mpa-de-para { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:8px; padding:10px; border-radius:14px; background:var(--chip) }
+.mpa-de-para span { display:grid; gap:2px } .mpa-de-para small { color:var(--suave); font-size:11.5px; text-transform:uppercase; letter-spacing:.06em; font-weight:700 }
+.mpa-de-para s { color:var(--suave); font-weight:600 } .mpa-de-para .novo { text-align:right } .mpa-de-para .novo b { font-size:16px }
+.mpa-de-para svg { color:var(--acento) }
+.mpa-folha { border:0; padding:0; margin:auto auto 0; width:100%; max-width:560px; max-height:92dvh; background:transparent; color:var(--texto) }
+.mpa-folha::backdrop { background:color-mix(in srgb, var(--texto) 42%, transparent); backdrop-filter:blur(3px) }
+.mpa-folha[open] .mpa-folha-in { animation:mp-sobe .32s cubic-bezier(.2,.9,.3,1) }
+.mpa-folha-in { display:grid; gap:14px; padding:10px 18px calc(18px + env(safe-area-inset-bottom)); border-radius:24px 24px 0 0; background:var(--fundo); border:1px solid var(--linha); box-shadow:0 -12px 40px color-mix(in srgb, var(--texto) 18%, transparent); overflow:auto; max-height:92dvh; box-sizing:border-box }
+.mpa-pega { justify-self:center; width:42px; height:5px; border-radius:3px; background:var(--linha) }
+.mpa-folha-in > header { display:flex; align-items:center; justify-content:space-between } .mpa-folha-in h3 { font-size:20px }
+.mpa-hoje { margin:0; color:var(--suave); font-size:14px } .mpa-hoje b { color:var(--texto) }
+.mpa-previa { display:flex; align-items:center; gap:8px; min-height:46px; padding:0 14px; border-radius:14px; border:1px dashed var(--linha); color:var(--suave); font-size:14px }
+.mpa-previa.on { border-style:solid; border-color:color-mix(in srgb, var(--acento) 45%, var(--linha)); background:color-mix(in srgb, var(--acento) 7%, var(--cartao)); color:var(--texto); animation:mp-pop .3s ease-out }
+.mpa-previa s { color:var(--suave) } .mpa-previa svg { color:var(--acento) } .mpa-previa em { margin-left:auto; font-style:normal; font-weight:800; color:var(--acento) }
+@media (min-width:700px) { .mpa-folha { margin:auto } .mpa-folha-in { border-radius:24px; padding:18px 22px 22px } .mpa-pega { display:none } .mpa-folha[open] .mpa-folha-in { animation:mp-pop .26s ease-out } }
+
+@keyframes mp-gira { to { transform:rotate(360deg) } }
+@keyframes mp-pulsa { 50% { opacity:.35; transform:scale(.8) } }
+@keyframes mp-desce { from { opacity:0; transform:translateY(-6px) } }
+@keyframes mp-sobe { from { transform:translateY(100%) } }
+@keyframes mp-pop { from { transform:scale(.94); opacity:.4 } }
+@media (prefers-reduced-motion: reduce) { .mp *, .mp *::before, .mp *::after, .mpa-folha-in { animation:none !important; transition:none !important } }
+.tag.mp-tag { background:color-mix(in srgb, var(--alerta) 16%, var(--cartao)); color:var(--texto) }
