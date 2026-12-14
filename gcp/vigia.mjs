@@ -6,7 +6,7 @@
 import { writeFileSync } from 'node:fs'
 import { resolve4 } from 'node:dns/promises'
 
-const SITES = ['https://timeemcampo.site/', 'https://nossotime.site/', 'https://timeadm.site/']
+const SITES = ['https://timeemcampo.site/', 'https://nossotime.site/', 'https://timeadm.site/', 'https://timeresolve.site/']
 const PAGES = new Set(['185.199.108.153', '185.199.109.153', '185.199.110.153', '185.199.111.153'])
 const falhas = []
 const falha = (site, codigo, detalhe) => { falhas.push({ app: 'Sites', perfil: 'Vigia', tela: site.replace(/https?:|\//g, ''), codigo, detalhe }); console.log(`❌ ${site}: ${detalhe}`) }
@@ -32,11 +32,15 @@ for (const site of SITES) {
   if (ruins.length) falha(site, 'VIGIA-ARQUIVO', `no site ${site.replace(/https:|\//g, '')}, ${ruins.length} arquivo(s) da página não abrem: ${ruins.slice(0, 5).join(', ')}`)
   else console.log(`✅ ${site}: ${arqs.length} arquivos da página abrem`)
 }
+// 14/12 (dono: trava para não voltar): timeresolve.site abre o Time Resolve (só chamados), nunca o Time em Campo inteiro
+const resolve = await pegar('https://timeresolve.site/')
+if (resolve.cod === 200 && !/<title>[^<]*Time Resolve/.test(resolve.txt)) falha('https://timeresolve.site/', 'VIGIA-RESOLVE', 'o timeresolve.site está abrindo outro app em vez do Time Resolve (só chamados)')
+else if (resolve.cod === 200) console.log('✅ timeresolve.site abre o Time Resolve')
 const fisc = await pegar('http://timefiscaliza.site/')
 console.log(/timeoperacao\.site|timeemcampo\.site/.test(fisc.url) ? '✅ timefiscaliza.site redireciona' : `⚠️ timefiscaliza.site não redirecionou (${fisc.url})`)
 const antigo = await pegar('http://timeoperacao.site/')
 console.log(/timeemcampo\.site/.test(antigo.url) ? '✅ timeoperacao.site redireciona' : `⚠️ timeoperacao.site não redirecionou (${antigo.url})`)
-for (const dom of ['timeemcampo.site', 'nossotime.site', 'timeadm.site']) {
+for (const dom of ['timeemcampo.site', 'nossotime.site', 'timeadm.site', 'timeresolve.site']) {
   const ips = await resolve4(dom).catch(() => [])
   const fora = ips.filter((ip) => !PAGES.has(ip))
   if (!ips.length) falha(dom, 'VIGIA-DNS', `o domínio ${dom} ficou sem endereço`)
