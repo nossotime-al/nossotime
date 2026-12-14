@@ -98,8 +98,8 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
     <div className="opcoes">
       <p className="dica aj-linha" style={{ flexBasis: '100%' }}>O que criar<Ajuda chave="formato" /></p>
       <button type="button" className={'opcao' + (!aberto && formato === 'simples' ? ' on' : '')} onClick={() => { setAberto(false); setFormato('simples') }}><Icone n="avisos" t={20} /> {nomeTipo}</button>
-      <button type="button" className={'opcao' + (!aberto && formato === 'monitoramento' ? ' on' : '')} onClick={() => { setAberto(false); setFormato('monitoramento') }}><Icone n="grafico" t={20} /> Acompanhar</button>
-      {nucleo && <button type="button" className={'opcao' + (!aberto && formato === 'obra' ? ' on' : '')} onClick={() => { setAberto(false); setFormato('obra') }}><Icone n="unidades" t={20} /> Acompanhar obra</button>}
+      <button type="button" className={'opcao' + (!aberto && formato === 'monitoramento' ? ' on' : '')} onClick={() => { setAberto(false); setFormato('monitoramento') }}><Icone n="grafico" t={20} /> Criar Monitoramento</button>
+      {nucleo && <button type="button" className={'opcao' + (!aberto && formato === 'obra' ? ' on' : '')} onClick={() => { setAberto(false); setFormato('obra') }}><Icone n="unidades" t={20} /> Criar Monitoramento de Obras</button>}
       {nucleo && <button type="button" className={'opcao' + (aberto ? ' on' : '')} onClick={() => { setAberto(true); setSec(ORG) }}><Icone n="relogio" t={20} /> Lembrete</button>}
     </div>
   )

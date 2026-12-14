@@ -34,7 +34,7 @@ export const AJUDA: Record<string, string> = {
   complementos: 'Coloque blocos extras no painel do órgão (avisos, links, números).',
   // comando, tarefa e monitoramento
   novo: 'Crie um pedido para alguém. Comando é ordem de chefe, com prazo e responsável. Tarefa é o trabalho do dia a dia.',
-  formato: 'Comando: uma entrega com prazo. Acompanhar: algo que anda por porcentagem até 100%. Acompanhar obra: o mesmo, com local e fotos. Lembrete: uma anotação de trabalho só sua, sem ninguém marcado.',
+  formato: 'Comando: uma entrega com prazo. Monitoramento: algo que anda por porcentagem até 100%. Obra: um monitoramento com local e fotos. Lembrete: uma anotação de trabalho só sua, sem ninguém marcado.',
   responsavel: 'O responsável é quem responde pela entrega e quem pode concluir. Os outros marcados ajudam e informam a parte deles.',
   urgencia: 'Diz a pressa. Urgente fica em vermelho no topo da lista de quem recebe.',
   arroba: 'Escreva @ e o nome para chamar alguém no texto. A pessoa recebe um aviso e passa a fazer parte.',
