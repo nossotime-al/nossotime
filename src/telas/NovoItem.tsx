@@ -9,6 +9,8 @@ import { ComandoVoz, EscolhaComando, type EnvioComando } from './ComandoVoz'
 import { dispositivoAgora } from '../lib/bloqueio'
 import { Repeticao } from './Repeticao'
 import { montar, type Repeticao as Rep } from '../lib/repeticao'
+import { ModelosFaixa, SalvarModelo } from './Modelos'
+import { apagarModelo, guardarModelo, modeloDe, prazoDoModelo, useModelos, usouModelo, type ModeloComando } from '../lib/modelosComando'
 
 /** Núcleo (Secretário, Gabinete, Assessoria) envia Comando para todos. Setor envia Chamado só para setores. */
 export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Membro; membros: Membro[]; online: Set<string>; ir: (h: string) => void; secretarias?: { org: string; nome: string }[] }) {
@@ -54,6 +56,15 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
   // B2-25 (dono, 06/12): todo comando tem responsável. Uma pessoa marcada = ela; várias = o chefe escolhe uma.
   const [respCmd, setRespCmd] = useState('')
   const respDoComando = escolhidos.length === 1 ? escolhidos[0].id : escolhidos.some((m) => m.id === respCmd) ? respCmd : ''
+  // sugestão 4 (14/12, desenho A): modelos de cada pessoa; um toque preenche o formulário
+  const modelos = useModelos(eu.id).filter((m) => nucleo || m.formato !== 'obra')
+  const [modeloAtivo, setModeloAtivo] = useState('')
+  function aplicarModelo(m: ModeloComando) {
+    const ids = new Set(possiveis.map((p) => p.id))
+    setModeloAtivo(m.id); setFormato(m.formato); setNivel(m.nivel); setTitulo(m.titulo); setDescricao(m.descricao ?? '')
+    setDestinos(m.destinos.filter((d) => ids.has(d))); setPrazo(prazoDoModelo(m, Date.now())); setRep(m.repetir ? { freq: m.repetir } : null); setLocal(m.local ?? '')
+  }
+  const nomeDe = (id: string) => possiveis.find((p) => p.id === id)?.nome ?? ''
 
   /** Cria o comando/monitoramento (formulário manual e comando por voz usam o mesmo caminho). */
   async function criarEnviar(e: EnvioComando) {
@@ -72,6 +83,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
       const d = { ...dados, responsaveis: [grupo.some((m) => m.id === e.responsavel) ? e.responsavel : grupo[0].id] }
       const novo = await criarItem(eu, d, grupo, e.arquivos, o || undefined); if (!o) id = novo
     }
+    if (modeloAtivo && modo === 'manual') void usouModelo(eu.id, modeloAtivo).catch(() => undefined)
     if (!id) { ir('#painel'); return }
     ir('#item/' + id)
   }
@@ -124,6 +136,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
             {outraSec && <small className="dica">Vai para a entrada da outra secretaria. Lá eles aceitam (e resolvem) ou recusam com justificativa. Você acompanha no Painel.</small>}
           </label>
         )}
+        {!outraSec && <ModelosFaixa modelos={modelos} aplicar={aplicarModelo} apagar={(id) => { void apagarModelo(eu.id, id); if (id === modeloAtivo) setModeloAtivo('') }} nomeDe={nomeDe} ativo={modeloAtivo} />}
         {!outraSec && tipos}
         <p className="dica aj-linha">Urgência<Ajuda chave="urgencia" /></p>
         <div className="opcoes niveis">
@@ -149,7 +162,10 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
         {formato !== 'simples' && !outraSec && escolhidos.length === 1 && <p className="dica">Responsável pela porcentagem: <b>{escolhidos[0].nome}</b> (só uma pessoa marcada).</p>}
         {formato !== 'simples' && !outraSec && <p className="dica">Monitoramento é sempre com porcentagem. Sem porcentagem é um {nomeTipo}.</p>}
         {!outraSec && <EscolherArquivos arquivos={arquivos} mudar={setArquivos} />}
-        <button className="primario largo" disabled={ocupado}>{ocupado ? 'Enviando…' : `Enviar ${formato === 'obra' ? 'Monitoramento de Obras' : formato === 'monitoramento' ? 'Monitoramento' : nomeTipo}`}</button>
+        <div className="md-enviar">
+          {!outraSec && <SalvarModelo sugestao={titulo} pode={!!titulo.trim() && destinos.length > 0} salvar={(nome) => guardarModelo(eu.id, modeloDe({ titulo, descricao, nivel, formato, destinos, prazo, repetir: rep?.freq, local: formato === 'obra' ? local : undefined }, nome, Date.now()))} />}
+          <button className="primario largo" disabled={ocupado}>{ocupado ? 'Enviando…' : `Enviar ${formato === 'obra' ? 'Monitoramento de Obras' : formato === 'monitoramento' ? 'Monitoramento' : nomeTipo}`}</button>
+        </div>
       </form>
     </>
   )

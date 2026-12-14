@@ -610,6 +610,19 @@
         ".write": "auth != null && (auth.uid === $uid || ((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) || (auth != null && root.child('timeadm_admins').child(auth.uid).child('ativo').val() === true)))"
       }
     },
+    "modelos_comando": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || ((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) || (auth != null && root.child('timeadm_admins').child(auth.uid).child('ativo').val() === true)))",
+        ".write": "auth != null && (auth.uid === $uid || ((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) || (auth != null && root.child('timeadm_admins').child(auth.uid).child('ativo').val() === true)))",
+        "$inst": {
+          "$org": {
+            "$id": {
+              ".validate": "newData.hasChildren(['nome', 'titulo', 'nivel', 'formato', 'dias', 'hora', 'criado_em']) && newData.child('nome').isString() && newData.child('nome').val().length > 0 && newData.child('nome').val().length <= 40 && newData.child('titulo').isString() && newData.child('titulo').val().length <= 140 && newData.child('nivel').val().matches(/^(normal|media|urgente)$/) && newData.child('formato').val().matches(/^(simples|monitoramento|obra)$/) && newData.child('dias').isNumber() && newData.child('dias').val() >= 0 && newData.child('dias').val() <= 365 && newData.child('hora').val().matches(/^[0-2][0-9]:[0-5][0-9]$/)"
+            }
+          }
+        }
+      }
+    },
     "paineis_delegados": {
       "$uid_chefe": {
         ".read": "auth != null && (auth.uid === $uid_chefe || ((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) || (auth != null && root.child('timeadm_admins').child(auth.uid).child('ativo').val() === true)))",

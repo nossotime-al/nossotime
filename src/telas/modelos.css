@@ -1,0 +1,37 @@
+/* Modelos de Comando (sugestão 4, 14/12; desenho A, faixa de modelos). Usa só os tokens das aparências (Aurora, Cockpit, Marca). */
+.mda button, .md-salvar, .md-nome button { transition:background .18s, color .18s, border-color .18s, box-shadow .18s, transform .12s }
+.mda button:active, .md-salvar:active { transform:scale(.98) }
+.mda :focus-visible, .md-salvar:focus-visible, .md-nome :focus-visible { outline:3px solid var(--acento); outline-offset:2px }
+.md-nivel { width:9px; height:9px; border-radius:50%; flex:none; background:var(--suave) }
+.md-nivel.md-media { background:var(--ouro) } .md-nivel.md-urgente { background:var(--alerta) } .md-nivel.md-normal { background:var(--acento) }
+.md-rep { display:inline-flex; align-items:center; gap:4px; font-size:11px; font-weight:600; color:var(--suave); padding:2px 7px; border-radius:999px; background:var(--chip) }
+.md-rostos { display:inline-flex } .md-rostos i { width:24px; height:24px; border-radius:50%; display:grid; place-items:center; font-style:normal; font-size:10px; font-weight:700; background:var(--chip); color:var(--texto); border:2px solid var(--cartao); margin-left:-7px }
+.md-rostos i:first-child { margin-left:0 } .md-rostos .md-mais { background:var(--linha) }
+.md-salvar { gap:8px; padding:10px 14px; border-radius:var(--raio); font-weight:600; color:var(--suave); background:transparent; border:1px dashed var(--linha) }
+.md-salvar:hover:not(:disabled) { color:var(--acento); border-color:var(--acento) } .md-salvar:disabled { opacity:.5 }
+.md-nome { display:flex; gap:8px; align-items:center; flex-wrap:wrap; animation:md-fade .2s ease-out } .md-nome input { flex:1 1 180px; min-width:0 }
+.md-feito { display:inline-flex; align-items:center; gap:8px; margin:0; padding:10px 0; color:var(--acento); font-weight:600; animation:md-fade .2s ease-out }
+
+/* Linha de baixo: Salvar como modelo ao lado do Enviar (no celular, um em cima do outro) */
+.md-enviar { display:flex; gap:10px; align-items:center; flex-wrap:wrap } .md-enviar > .primario { flex:1 1 220px; margin:0 }
+.md-enviar > .md-salvar, .md-enviar > .md-feito { flex:0 1 auto } .md-enviar > .md-nome { flex:1 1 100% }
+@media (max-width:520px) { .md-enviar > .md-salvar { flex:1 1 100% } }
+
+/* A · Faixa no topo */
+.mda { margin:4px 0 14px }
+.mda-tit { display:flex; align-items:center; gap:6px; margin:0 0 8px; color:var(--suave); font-size:13px; font-weight:600 }
+.mda-faixa { display:flex; gap:10px; overflow-x:auto; scroll-snap-type:x mandatory; padding:2px 2px 8px; margin:0 -2px; scrollbar-width:thin }
+.mda-cartao { position:relative; flex:0 0 min(72%, 230px); scroll-snap-align:start }
+.mda-usar { all:unset; box-sizing:border-box; cursor:pointer; width:100%; height:100%; display:grid; gap:6px; padding:12px 14px; border-radius:16px; background:var(--cartao); border:1px solid var(--linha); color:var(--texto) }
+.mda-usar:hover { border-color:var(--acento) } .mda-cartao.on .mda-usar { border-color:var(--acento); box-shadow:0 0 0 1px var(--acento) inset; background:var(--chip) }
+.mda-usar b { font-size:15px; line-height:1.25; padding-right:22px } .mda-usar small { color:var(--suave); font-size:12.5px }
+.mda-topo { display:flex; align-items:center; gap:8px; min-height:18px }
+.mda-pe { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:2px } .mda-pe em { font-style:normal; color:var(--suave); font-size:12px }
+.mda-mais { position:absolute; top:6px; right:6px; width:30px; height:30px; min-height:0; padding:0; border-radius:9px; background:transparent; border:0; color:var(--suave); font-size:18px; line-height:1 }
+.mda-mais:hover, .mda-mais[aria-expanded=true] { background:var(--chip); color:var(--texto) }
+.mda-menu button { width:100%; justify-content:flex-start }
+.mda-menu { position:absolute; top:38px; right:6px; min-width:170px; z-index:5; background:var(--cartao); border:1px solid var(--linha); border-radius:12px; padding:4px; box-shadow:0 10px 30px color-mix(in srgb, var(--texto) 18%, transparent); animation:md-fade .15s ease-out }
+
+@keyframes md-fade { from { opacity:0; transform:translateY(4px) } }
+@media (prefers-reduced-motion:reduce) { .mda *, .md-nome, .md-feito { animation:none !important; transition:none !important } }
+.md-erro { flex-basis:100%; color:var(--alerta) }
