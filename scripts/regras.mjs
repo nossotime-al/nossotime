@@ -427,12 +427,13 @@ const nossoTime = {
         },
         // agenda oficial do Chefe Maior: todos veem; o Núcleo marca
         agenda: { '.read': ou(ativo, dono, antessalaGab), '.write': ou(nucleo, antessalaGab), $id: { '.validate': `newData.hasChildren(['titulo', 'quando'])` } },
-        // Comando aberto: lembrete do Núcleo, sem responsável; só quem criou lê, grava e fecha
+        // Lembrete (antes "Comando aberto"), sem responsável; só quem criou lê, grava e fecha.
+        // Dono 14/12: todo membro ativo grava o seu (Servidor também), não só o Núcleo
         abertos: {
           '.read': dono,
           $uid: {
             '.read': ou(`auth.uid === $uid`, dono),
-            '.write': e(nucleo, `auth.uid === $uid`),
+            '.write': e(ativo, `auth.uid === $uid`),
             $id: { '.validate': `newData.hasChildren(['titulo', 'prioridade', 'data', 'criado_em']) && newData.child('titulo').isString() && newData.child('titulo').val().length <= 140` },
           },
         },

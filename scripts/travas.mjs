@@ -739,6 +739,11 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     && /useAbertos\(eu && comLembrete \? eu\.id : ''\)/.test(cx)
     && /const podeLembrete = true/.test(ler('functions/comandoVoz.js')))
 }
+{
+  const ab = tentar(() => JSON.parse(ler('firebase/database.rules.json')).rules.instituicoes.$inst.orgaos.$org.abertos)
+  const w = ab?.$uid?.['.write'] ?? ''
+  trava('Banco: Servidor grava o próprio lembrete, e só o próprio (abertos/{uid})', w.endsWith('&& (auth.uid === $uid))') && !w.includes("=== 'secretario'") && !String(ab?.['.write'] ?? '').length)
+}
 await import('../src/chamada/trava.mjs')
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')
