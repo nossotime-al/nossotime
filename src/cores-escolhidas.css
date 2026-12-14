@@ -1366,10 +1366,6 @@ html[data-tema-banco] .cv-dica { color:var(--tb-perigo) }
 html[data-tema-banco] .cv-dica.esq { color:var(--suave) }
 html[data-tema-banco] .cv-acao { background:color-mix(in srgb, var(--tb-texto) 6%, transparent); border:1px solid color-mix(in srgb, var(--tb-texto) 10%, transparent); color:var(--tb-acento-texto) }
 html[data-tema-banco] .cv-acao.pronto { background:linear-gradient(135deg,var(--tb-acento),var(--tb-acento)); color:var(--tb-sobre-acento) }
-html[data-tema-banco] .cv-libera { background:color-mix(in srgb, var(--tb-perigo) 10%, var(--tb-cartao)); border:1px solid color-mix(in srgb, var(--tb-perigo) 45%, transparent); color:var(--tb-texto) }
-html[data-tema-banco] .cv-libera p { color:var(--tb-perigo) }
-html[data-tema-banco] .cv-libera-bts button { background:color-mix(in srgb, var(--tb-texto) 6%, transparent); border:1px solid color-mix(in srgb, var(--tb-texto) 14%, transparent); color:var(--tb-texto) }
-html[data-tema-banco] .cv-libera-bts .cv-libera-sim { background:var(--tb-perigo); border:0; color:#fff }
 html[data-tema-banco] .cv-duvida { background:color-mix(in srgb, var(--tb-ouro) 14%, transparent); border:1px solid color-mix(in srgb, var(--tb-ouro) 40%, transparent); color:var(--tb-ouro-texto) }
 html[data-tema-banco] .cv-disse { color:var(--tb-acento-texto) }
 html[data-tema-banco] .cv-disse small { color:var(--suave) }
