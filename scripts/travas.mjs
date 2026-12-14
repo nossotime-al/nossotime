@@ -389,6 +389,7 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   }
   const novo = semComentario(ler('src/telas/NovoItem.tsx')), regras = ler('firebase/database.rules.json')
   ver('Novo Comando mostra a faixa e o Salvar como modelo', /<ModelosFaixa modelos=\{modelos\}/.test(novo) && /<SalvarModelo /.test(novo) && /usouModelo\(eu\.id, modeloAtivo\)/.test(novo))
+  ver('apagar só arquiva (nada some de vez)', /arquivado_em: Date\.now\(\)/.test(semComentario(ler('src/lib/modelosComando.ts'))) && /!m\.arquivado_em/.test(ler('src/lib/modelosComando.ts')) && !/remove\(/.test(semComentario(ler('src/lib/modelosComando.ts'))))
   ver('regra: só a própria pessoa', /modelos_comando: modelosComando/.test(ler('scripts/regras.mjs')) && regras.includes('"modelos_comando"'))
   ver('regras testadas no banco de teste antes de entrar', /node scripts\/testar-regras-modelos\.mjs/.test(ler('.github/workflows/central-robos.yml')) && /Bia lê os modelos da Ana/.test(ler('scripts/testar-regras-modelos.mjs')))
   ver('teste das repetições não manda arquivo pela rede', !/fetch\(/.test(semComentario(ler('functions/testar-repeticoes.js'))) && /demo-trava-default-rtdb/.test(ler('functions/testar-repeticoes.js')))

@@ -26,6 +26,7 @@ await caso('modelo sem nome', 'ana', (d) => set(ref(d, P('ana', 'm3')), { ...bom
 await caso('modelo com urgência que não existe', 'ana', (d) => set(ref(d, P('ana', 'm4')), { ...bom, nivel: 'altissima' }), false)
 await caso('modelo com prazo de mais de um ano', 'ana', (d) => set(ref(d, P('ana', 'm5')), { ...bom, dias: 900 }), false)
 await caso('modelo com hora errada', 'ana', (d) => set(ref(d, P('ana', 'm6')), { ...bom, hora: '25:99' }), false)
-await caso('Ana apaga o próprio modelo', 'ana', (d) => remove(ref(d, P('ana'))), true)
+await caso('Ana apaga (arquiva) o próprio modelo', 'ana', (d) => update(ref(d, P('ana')), { arquivado_em: 3 }), true)
+await caso('Bia arquiva um modelo da Ana', 'bia', (d) => update(ref(d, P('ana')), { arquivado_em: 4 }), false)
 console.log(falhas ? `${falhas} FALHA(S)` : 'tudo certo')
 process.exit(falhas ? 1 : 0)
