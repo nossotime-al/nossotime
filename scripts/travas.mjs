@@ -721,6 +721,14 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   trava('Banco: senha de 6 dígitos só o servidor grava e lê (pins/{uid})', Boolean(r) && !texto.includes('.write') && !('.read' in r) && !('.read' in (r.$uid ?? {}))
     && Object.keys(r.$uid ?? {}).join() === 'criado_em' && r.$uid.criado_em['.read'] === 'auth != null && auth.uid === $uid')
 }
+// 21) "Esqueci a senha de 6 dígitos" (dono 14/12): na janela da senha, troca com a senha de entrar (nunca sem ela)
+//     e nunca no "Entrar como".
+{
+  const ps = semComentario(ler('src/telas/PedirSenha.tsx'))
+  trava('Esqueci a senha de 6 dígitos: só com a senha de entrar, nunca no Entrar como', /await confirmarSenhaAtual\(u, senhaLogin\)\s*await trocarPin\(null, pin\)/.test(ps)
+    && /\{!criar && !emEspelho\(\) && <button[\s\S]{0,200}?\{esqueci \? 'Lembrei a senha de 6 dígitos' : 'Esqueci a senha de 6 dígitos'\}/.test(ps)
+    && /\(!esqueci \|\| Boolean\(senhaLogin\)\)/.test(ps))
+}
 await import('../src/chamada/trava.mjs')
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')
