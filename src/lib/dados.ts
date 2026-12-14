@@ -868,5 +868,5 @@ export type ComandoMontado = {
   /** 14/12: reunião sem dia ou sem participantes volta com uma pergunta; link da reunião online; prioridade do lembrete */
   pergunta?: string; link?: string; prioridade?: 'baixa' | 'normal' | 'alta' | 'urgente'
 }
-export const montarComandoVoz = (corpo: { antes?: string; texto: string; audio?: { mime: string; b64: string }; fotos: { mime: string; b64: string }[]; pessoas: { id: string; nome: string; cargo: string; setor?: string; secretaria?: string; usuario?: string }[]; pode_obra: boolean; nome_tipo: string }) =>
+export const montarComandoVoz = (corpo: { antes?: string; texto: string; audio?: { mime: string; b64: string }; fotos: { mime: string; b64: string }[]; documentos: { mime: 'application/pdf'; b64: string; nome: string }[]; pessoas: { id: string; nome: string; cargo: string; setor?: string; secretaria?: string; usuario?: string }[]; pode_obra: boolean; nome_tipo: string }) =>
   chamarIA<ComandoMontado>({ tipo: 'comando_voz', ...corpo })

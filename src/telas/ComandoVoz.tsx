@@ -8,6 +8,8 @@
  * 4) 14/12 (dono): quando a fala é uma REUNIÃO, não vira comando: abre o formulário de Reuniões já preenchido
  *    (assunto, dia e hora, participantes, pauta) e a pessoa confere e salva. Se faltar o dia ou os participantes,
  *    a IA pergunta antes e a pessoa responde falando ou escrevendo. Lembrete abre o formulário de Lembrete preenchido.
+ * 5) 14/12 (dono, sugestão 14): ofício, requerimento ou outro PDF anexado vai para a IA ler (até 2, até 6 MB cada) e
+ *    basta o PDF para montar o comando. O PDF continua indo inteiro no anexo do comando. PDF maior não é lido, só anexado.
  */
 import { useEffect, useRef, useState } from 'react'
 import { montarComandoVoz, type ComandoMontado } from '../lib/dados'
@@ -38,6 +40,17 @@ async function fotoParaIA(f: File): Promise<{ mime: string; b64: string } | null
     const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, 'image/jpeg', 0.75))
     return blob ? { mime: 'image/jpeg', b64: await paraB64(blob) } : null
   } catch { return null }
+}
+
+/** PDF que a IA lê: até 2, até 6 MB cada e 9 MB juntos (o servidor confere de novo). O resto vai só no anexo. */
+export const PDF_MAX_BYTES = 6 * 1024 * 1024
+export const PDFS_PARA_IA = 2
+const ehPdf = (f: File) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name)
+export const PDFS_JUNTOS_MAX = 9 * 1024 * 1024
+export const pdfsLidos = (arquivos: File[]) => arquivos.filter((f) => ehPdf(f) && f.size > 0 && f.size <= PDF_MAX_BYTES).slice(0, PDFS_PARA_IA)
+  .filter((_, k, l) => l.slice(0, k + 1).reduce((n, f) => n + f.size, 0) <= PDFS_JUNTOS_MAX)
+async function pdfParaIA(f: File): Promise<{ mime: 'application/pdf'; b64: string; nome: string }> {
+  return { mime: 'application/pdf', b64: await paraB64(f), nome: f.name.slice(0, 120) }
 }
 
 /** Miniatura da foto desenhada num canvas (sem endereço de arquivo na página). */
@@ -139,13 +152,16 @@ export function ComandoVoz({ nucleo, nomeTipo, possiveis, minhaSec, online, volt
   function pronto() {
     void executar(async () => {
       if (gravando) throw new Error('Termine de falar antes (solte ou toque no microfone).')
-      if (!audio && !texto.trim()) throw new Error('Fale ou escreva o que você quer.')
-      const fotos = (await Promise.all(arquivos.slice(0, 4).map(fotoParaIA))).filter((x): x is { mime: string; b64: string } => Boolean(x))
+      const lidos = pdfsLidos(arquivos)
+      if (!audio && !texto.trim() && !lidos.length) throw new Error(arquivos.some(ehPdf) ? 'Este PDF passa de 6 MB e a IA não consegue ler. Fale ou escreva o pedido; o PDF vai anexado.' : 'Fale, escreva ou anexe o ofício em PDF.')
+      const fotos = (await Promise.all(arquivos.filter((f) => !ehPdf(f)).slice(0, 4).map(fotoParaIA))).filter((x): x is { mime: string; b64: string } => Boolean(x))
+      const documentos = await Promise.all(lidos.map(pdfParaIA))
       const j = await montarComandoVoz({
         antes: conversa || undefined,
         texto: texto.trim(),
         audio: audio ? { mime: audio.type || 'audio/webm', b64: await paraB64(audio) } : undefined,
         fotos,
+        documentos,
         pessoas: possiveis.map((m) => ({ id: m.id, nome: m.nome, cargo: m.tipo === 'setor' ? 'Servidor(a) do setor' : nomeDoTipo(m.tipo), setor: m.setor_nome, secretaria: m.org_nome || minhaSec, usuario: m.usuario })),
         pode_obra: nucleo, nome_tipo: nomeTipo,
       })
@@ -202,6 +218,7 @@ export function ComandoVoz({ nucleo, nomeTipo, possiveis, minhaSec, online, volt
       {arquivos.map((f, k) => (
         <span key={k} className="cv-mini">
           {f.type.startsWith('image/') ? <Miniatura f={f} /> : <Icone n="documento" />}
+          {ehPdf(f) && <small className="cv-mini-pdf" title={f.name}>{pdfsLidos(arquivos).includes(f) ? 'PDF' : 'Só anexo'}</small>}
           <button type="button" aria-label="Tirar anexo" onClick={() => setArquivos(arquivos.filter((_, j) => j !== k))}><Icone n="fechar" t={14} /></button>
         </span>
       ))}
@@ -220,7 +237,7 @@ export function ComandoVoz({ nucleo, nomeTipo, possiveis, minhaSec, online, volt
         </div>
       )}
       <textarea className="cv-texto" value={texto} onChange={(e) => setTexto(e.target.value)} rows={4} maxLength={3000}
-        placeholder={pergunta ? 'Sua resposta…' : `Fale no microfone ou escreva aqui. Ex.: “Crie um ${nucleo ? 'comando' : 'tarefa'} para o chefe do almoxarifado da Saúde, levantar o estoque de insulina, até sexta, urgente.” ou “Marque uma reunião com o secretário de Educação na quinta às 10h sobre a merenda.”`} />
+        placeholder={pergunta ? 'Sua resposta…' : `Fale no microfone ou escreva aqui. Ex.: “Crie um ${nucleo ? 'comando' : 'tarefa'} para o chefe do almoxarifado da Saúde, levantar o estoque de insulina, até sexta, urgente.” ou “Marque uma reunião com o secretário de Educação na quinta às 10h sobre a merenda.” Também dá para anexar o ofício em PDF e tocar em Pronto.`} />
       <div className={'cv-onda' + (gravando ? ' on' : '')} aria-hidden="true">{Array.from({ length: 36 }, (_, k) => <i key={k} style={{ animationDelay: `${(k % 9) * 0.09}s` }} />)}</div>
       {audio && !gravando && <p className="cv-ok"><Icone n="mic" t={16} />Áudio gravado ({segundos}s). Fale de novo para trocar.<button type="button" onClick={() => setAudio(null)}>Apagar</button></p>}
       {miniaturas}
@@ -233,7 +250,7 @@ export function ComandoVoz({ nucleo, nomeTipo, possiveis, minhaSec, online, volt
         <div className="cv-acoes">
           <label className="cv-acao"><Icone n="clipe" />Anexar<input type="file" hidden multiple accept="image/*,application/pdf" onChange={(e) => { anexar(e.target.files); e.target.value = '' }} /></label>
           <label className="cv-acao"><Icone n="camera" />Foto<input type="file" hidden accept="image/*" capture="environment" onChange={(e) => { anexar(e.target.files); e.target.value = '' }} /></label>
-          <button type="button" className="cv-acao pronto" disabled={ocupado || gravando} onClick={pronto}><Icone n="ia" />{ocupado ? 'A IA está montando…' : 'Pronto'}</button>
+          <button type="button" className="cv-acao pronto" disabled={ocupado || gravando} onClick={pronto}><Icone n="ia" />{ocupado ? (pdfsLidos(arquivos).length ? 'A IA está lendo o ofício…' : 'A IA está montando…') : 'Pronto'}</button>
         </div>
       </div>
     </div>
