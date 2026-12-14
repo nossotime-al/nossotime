@@ -491,6 +491,25 @@ const nossoTime = {
             $par: { '.write': e(ou(ativo, gabInst), noPar, ou(`$par.beginsWith($uid + '_')`, `$par.endsWith('_' + $uid)`)) },
           },
         },
+        // Sugestão 7 (dono, 14/12): férias e substituto. Só a própria pessoa (ou o ADM) marca; quem está no órgão lê, para o
+        // selo "de férias · Maria recebe junto". O servidor (functions/ferias.js) põe o substituto nos comandos que chegarem.
+        // Nunca se apaga: "Voltei antes" e "Desmarcar" só trazem o último dia para agora.
+        ferias: {
+          '.read': ou(ativo, gabInst),
+          $uid: {
+            '.write': e(ativo, 'newData.exists()', ou('auth.uid === $uid', adm)),
+            '.validate': "newData.hasChildren(['de', 'ate', 'substituto', 'substituto_nome', 'por', 'em'])",
+            de: { '.validate': 'newData.isNumber()' },
+            // até 90 dias, contando o primeiro e o último
+            ate: { '.validate': "newData.isNumber() && newData.parent().child('de').isNumber() && newData.val() > newData.parent().child('de').val() && newData.val() - newData.parent().child('de').val() < 7776000000" },
+            // o substituto é outra pessoa, ativa neste órgão
+            substituto: { '.validate': e('newData.isString()', 'newData.val() !== $uid', "newData.val().matches(/^[A-Za-z0-9_-]{1,128}$/)", `${B}.child('membros').child(newData.val()).child('ativo').val() === true`) },
+            substituto_nome: { '.validate': e(naoVazio('newData'), 'newData.val().length <= 120') },
+            por: { '.validate': 'newData.val() === auth.uid' },
+            em: { '.validate': 'newData.isNumber() && newData.val() <= now + 300000' },
+            $outro: { '.validate': false },
+          },
+        },
         online: { '.read': ou(ativo, gabInst), $uid: { '.write': `auth.uid === $uid` } },
         // Criar Tela: telas criadas pela secretaria (lê quem tem acesso ao órgão; grava quem está ativo no órgão)
         telas: {

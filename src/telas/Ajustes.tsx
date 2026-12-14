@@ -12,6 +12,9 @@ import { auth } from '../lib/firebase'
 import { temDuasEtapas } from '../lib/duasEtapas'
 import { BlocoDuasEtapas } from './BlocoDuasEtapas'
 import { BlocoSenha } from './BlocoSenha'
+import { BlocoFerias } from './Ferias'
+import { escutarFerias } from '../lib/dados'
+import { seloFerias, type Ferias } from '../lib/ferias'
 import { Ajuda } from './Ajuda'
 import '../visual.css'
 import { guardarTelaCelular, lerTelaCelular, TELAS_CELULAR } from '../lib/telaCelular'
@@ -31,7 +34,7 @@ export function modeloAtual(): string { try { const m = localStorage.getItem('nt
  * Configurações sem poluição (regra geral do dono, 30/11): a tela mostra só uma lista de botões,
  * um por assunto. Cada botão abre a sua própria tela, com "‹ Configurações" para voltar.
  */
-type Parte = 'tela' | 'cores' | 'celular' | 'avisos' | 'alertas' | 'instalar' | 'duas' | 'senha' | 'nome'
+type Parte = 'tela' | 'cores' | 'celular' | 'avisos' | 'alertas' | 'instalar' | 'duas' | 'senha' | 'nome' | 'ferias'
 
 const ICONES_CFG: Record<Parte, string> = {
   cores: '<path d="M12 3a9 9 0 1 0 0 18c1 0 1.5-.8 1.5-1.6 0-1.2-1-1.4-1-2.4s.8-1.5 1.8-1.5H17a4 4 0 0 0 4-4c0-4.7-4-8.5-9-8.5Z" /><circle cx="7.5" cy="11" r="1.2" /><circle cx="11" cy="7.5" r="1.2" /><circle cx="16" cy="9" r="1.2" />',
@@ -43,6 +46,7 @@ const ICONES_CFG: Record<Parte, string> = {
   duas: '<rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" />',
   senha: '<circle cx="8" cy="15" r="4" /><path d="m11 12 9-9m-4 4 2 2m-4-1 2 2" />',
   nome: '<path d="M4 20h4L19 9l-4-4L4 16v4Z" /><path d="m14 6 4 4" />',
+  ferias: '<rect x="3.5" y="5" width="17" height="15" rx="2" /><path d="M8 3v4m8-4v4M3.5 10h17" /><path d="m9.5 14.5 2 2 3.5-3.5" />',
 }
 const IconeCfg = ({ p }: { p: Parte }) => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: ICONES_CFG[p] }} />
 
@@ -67,6 +71,9 @@ export function Ajustes({ eu, abrir }: { eu: Membro; abrir?: Parte }) {
   const nomeAviso = MODELOS_AVISO.find((m) => m.id === avisoM)?.nome.replace(/^\w+\s·\s/, '') ?? ''
   const estadoAlertas = ativos() ? 'Ligados' : bloqueados() ? 'Bloqueados no aparelho' : 'Desligados'
   const duasLigado = temDuasEtapas(auth.currentUser)
+  const [minhasFerias, setMinhasFerias] = useState<Ferias | null>(null)
+  useEffect(() => escutarFerias((t) => setMinhasFerias(t[eu.id] ?? null)), [eu.id])
+  const estadoFerias = seloFerias(minhasFerias) || 'Ninguém no seu lugar'
 
   const itens: [Parte, string, string, string][] = [
     ['tela', '', 'Estilo da tela', nomeModelo],
@@ -77,12 +84,14 @@ export function Ajustes({ eu, abrir }: { eu: Membro; abrir?: Parte }) {
     ...(!instalado() ? [['instalar', '', 'Instalar como aplicativo', 'Ícone na tela de início'] as [Parte, string, string, string]] : []),
     ['duas', '', 'Entrar em 2 etapas', duasLigado ? 'Ligado' : 'Desligado'],
     ['senha', '', 'Senha', 'Trocar a senha'],
+    // sugestão 7 (14/12): férias e substituto (o visitante do Time ADM não tem férias neste órgão)
+    ...(!eu.visitante ? [['ferias', '', 'Férias e substituto', estadoFerias] as [Parte, string, string, string]] : []),
     ['nome', '', 'Meu perfil', [eu.nome, !semArroba(eu.tipo) && (eu.usuario ? '@' + eu.usuario : 'sem @usuário')].filter(Boolean).join(' · ')],
   ]
   const titulo = (p: Parte) => itens.find((i) => i[0] === p)?.[2] ?? ''
 
   // Aparências (lote 3, aprovado em 13/12): os mesmos itens, na mesma ordem, em grupos; no tablet a lista fica à esquerda e o item aberto à direita
-  const GRUPOS: [string, Parte[]][] = [['Aparência', ['tela', 'cores', 'celular', 'avisos']], ['Avisos e aplicativo', ['alertas', 'instalar']], ['Segurança', ['duas', 'senha']], ['Conta', ['nome']]]
+  const GRUPOS: [string, Parte[]][] = [['Aparência', ['tela', 'cores', 'celular', 'avisos']], ['Avisos e aplicativo', ['alertas', 'instalar']], ['Segurança', ['duas', 'senha']], ['Conta', ['nome', 'ferias']]]
   const perfilNoTopo = ap !== 'cockpit'
   const aberto = parte ?? (largo ? 'nome' : null)
   const lista = (
@@ -198,6 +207,7 @@ export function Ajustes({ eu, abrir }: { eu: Membro; abrir?: Parte }) {
   else if (aberto === 'duas') corpo = <BlocoDuasEtapas />
   else if (aberto === 'senha') corpo = <BlocoSenha />
   else if (aberto === 'nome') corpo = <MeuPerfil eu={eu} />
+  else if (aberto === 'ferias') corpo = <BlocoFerias eu={eu} />
 
   const parteAberta = (
     <>

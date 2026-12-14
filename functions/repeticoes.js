@@ -39,7 +39,8 @@ function planejar({ base, inst, org, id, item, agora, novoId, chave, criadorNoOr
   if (r.ate && prazo > r.ate) return { mud: fim, criado: null, motivo: 'fim' }
   const novo = { criado_em: agora, atualizado_em: agora, status: 'aberto', prazo, repeticao_anterior: id }
   for (const c of COPIAR) if (item[c] != null) novo[c] = item[c]
-  const destinos = Object.entries(item.participantes || {}).filter(([, p]) => p && p.papel === 'destino').map(([u, p]) => [u, p.nome])
+  // sugestão 7: quem entrou só como substituto nas férias não vai para a próxima (se ainda forem férias, o servidor põe de novo)
+  const destinos = Object.entries(item.participantes || {}).filter(([, p]) => p && p.papel === 'destino' && !p.substitui).map(([u, p]) => [u, p.nome])
   novo.participantes = Object.fromEntries(destinos.map(([u, nome]) => [u, { nome, papel: 'destino', adicionado_por: item.criador, em: agora }]))
   if (item.formato !== 'simples' && item.medida !== 'entrega') novo.progresso = 0
   // sugestão 5 (14/12): o próximo monitoramento leva os mesmos cartões e etapas, todos por fazer (as provas ficam no anterior)

@@ -462,6 +462,43 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   ver('repetição não leva o pedido de prazo', !/pedido_prazo/.test(ler('functions/repeticoes.js')))
   trava(`Pedir mais prazo: só com justificativa, quem mandou decide e fica no histórico${erros.length ? ' — falhou: ' + erros.join(', ') : ''}`, erros.length === 0)
 }
+// 14/12 (sugestão 7, desenho A): substituto nas férias. A pessoa marca os dias e quem fica no lugar; enquanto durar,
+// o servidor manda ao substituto tudo o que entrar na caixa dela, sem laço, e no último dia volta ao normal sozinho.
+{
+  const m = await import(raiz + 'src/lib/ferias.ts').catch(() => null)
+  const { createRequire } = await import('node:module')
+  const fn = tentar(() => createRequire(import.meta.url)('../functions/ferias.js'))
+  const erros = []
+  const ver = (nome, ok) => { if (!ok) erros.push(nome) }
+  if (!m || !fn) erros.push('arquivos')
+  else {
+    const D = 864e5, agora = Date.UTC(2026, 11, 14, 15) // 14/12 12h em Maceió
+    const de = m.inicioDia('2026-12-20'), ate = m.fimDia('2026-12-29')
+    ver('dias contam no calendário de Maceió, o último dia inteiro', m.isoDia(de) === '2026-12-20' && m.isoDia(ate) === '2026-12-29' && m.diasFerias(de, ate) === 10)
+    ver('marcar certo passa', m.erroFerias({ de, ate, substituto: 'maria' }, 'pedro', agora) === '')
+    ver('sem substituto, ou a própria pessoa, não vai', m.erroFerias({ de, ate, substituto: '' }, 'pedro', agora) !== '' && m.erroFerias({ de, ate, substituto: 'pedro' }, 'pedro', agora) !== '')
+    ver('no máximo 90 dias', m.erroFerias({ de, ate: m.fimDia(m.somarDias('2026-12-20', 90)), substituto: 'maria' }, 'pedro', agora) !== '' && m.erroFerias({ de, ate: m.fimDia(m.somarDias('2026-12-20', 89)), substituto: 'maria' }, 'pedro', agora) === '')
+    ver('datas trocadas ou que já passaram não vão', m.erroFerias({ de: ate, ate: de, substituto: 'maria' }, 'pedro', agora) !== '' && m.erroFerias({ de: de - 30 * D, ate: de - 20 * D, substituto: 'maria' }, 'pedro', agora) !== '')
+    const f = { de, ate, substituto: 'maria', substituto_nome: 'Maria Souza', por: 'pedro', em: 1 }
+    ver('situação: marcada, de férias, acabou', m.situacao(f, agora) === 'marcada' && m.situacao(f, de + 1000) === 'agora' && m.situacao(f, ate + 2000) === 'acabou' && m.situacao(null, agora) === 'sem')
+    ver('selo diz quem recebe junto', /Maria recebe junto/.test(m.seloFerias(f, de + D)) && /Maria vai receber junto/.test(m.seloFerias(f, agora)) && m.seloFerias(f, ate + 2000) === '')
+    const item = { status: 'aberto', criador: 'ana', titulo: 'x', participantes: { pedro: { nome: 'Pedro', papel: 'apoio' } } }
+    const base = { uid: 'pedro', ferias: f, item, substituto: { ativo: true, nome: 'Maria Souza' }, agora: de + D }
+    const r = fn.deveSubstituir(base)
+    ver('servidor: de férias, o substituto entra com o mesmo papel', !!r && r.sub === 'maria' && r.participante.papel === 'apoio' && r.participante.substitui === 'pedro')
+    ver('servidor: fora das férias, nada', !fn.deveSubstituir({ ...base, agora }) && !fn.deveSubstituir({ ...base, agora: ate + 2000 }))
+    ver('servidor: sem laço (substituto já no comando ou quem mandou)', !fn.deveSubstituir({ ...base, item: { ...item, participantes: { ...item.participantes, maria: {} } } }) && !fn.deveSubstituir({ ...base, item: { ...item, criador: 'maria' } }) && !fn.deveSubstituir({ ...base, item: { ...item, criador: 'pedro' } }))
+    ver('servidor: comando fechado ou substituto desativado, nada', !fn.deveSubstituir({ ...base, item: { ...item, status: 'resolvido' } }) && !fn.deveSubstituir({ ...base, substituto: { ativo: false, nome: 'Maria' } }))
+  }
+  const dados = semComentario(ler('src/lib/dados.ts')), regras = ler('firebase/database.rules.json'), idx = semComentario(ler('functions/index.js')), pub = ler('functions/publicar-acoes.sh')
+  ver('marcar confere antes de gravar; encerrar não apaga', /const erro = erroFerias\(f, eu\.id\)/.test(dados) && /export async function encerrarFerias[^}]*update\(no\('ferias', eu\.id\)/.test(dados))
+  ver('servidor ligado: função publicada na caixa', /functions\.cloudEvent\('feriasCaixa', ferias\.feriasCaixa\)/.test(idx) && pub.includes("evento feriasCaixa feriasCaixa created '/instituicoes/{inst}/orgaos/{org}/caixa/{uid}/{id}'"))
+  ver('regra: só a própria pessoa ou o ADM, substituto ativo no órgão, nada de apagar', regras.includes('"ferias"') && regras.includes("newData.val() !== $uid") && regras.includes("child('membros').child(newData.val()).child('ativo').val() === true") && regras.includes('newData.val() - newData.parent().child(\'de\').val() < 7776000000'))
+  ver('Configurações mostram Férias e substituto; quem escolhe pessoas vê o selo', /'ferias', '', 'Férias e substituto'/.test(ler('src/telas/Ajustes.tsx')) && /<BlocoFerias eu=\{eu\} \/>/.test(ler('src/telas/Ajustes.tsx')) && /seloFerias\(ferias\?\.\[m\.id\]\)/.test(ler('src/ui.tsx')) && /ferias=\{ferias\}/.test(ler('src/telas/NovoItem.tsx')))
+  ver('férias testadas no banco de teste antes de entrar', /node scripts\/testar-regras-ferias\.mjs && node functions\/testar-ferias\.js/.test(ler('.github/workflows/central-robos.yml')))
+  ver('repetição não leva quem entrou como substituto para a próxima', /p\.papel === 'destino' && !p\.substitui\)/.test(semComentario(ler('functions/repeticoes.js'))))
+  trava(`Substituto nas férias: só a pessoa marca, o comando chega também ao substituto, sem laço${erros.length ? ' — falhou: ' + erros.join(', ') : ''}`, erros.length === 0)
+}
 await import('../src/chamada/trava.mjs')
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

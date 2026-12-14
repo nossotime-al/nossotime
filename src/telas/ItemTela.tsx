@@ -18,17 +18,19 @@ import { PrazoA } from './MaisPrazo'
 import { diasEntre, historicoPrazo, rotuloDias } from '../lib/maisPrazo'
 import { decidirPrazo, pedirPrazo, retirarPedidoPrazo } from '../lib/dados'
 import { adicionarEtapa, concluirEtapa, desfazerEtapa, gerarEtapas, tirarEtapa } from '../lib/dados'
+import { useFeriasOrgao } from '../lib/usarFerias'
 
 const ROTULO: Record<Registro['tipo'], string> = {
   comentario: '💬', progresso: '📈', validacao: '✅ Validou', parte: '☑️ Concluiu a parte', fechamento: '✅ Resolveu', rejeicao: '⛔ Rejeitou',
   cobranca: '⏰ Cobrança', apoio: '🤝', reaberto: '↩️', cancelamento: '🚫 Cancelou:', edicao: '✏️ Editou:', repasse: '🔁', monitorar: '👁️', inicio: '▶️', recusa_apoio: '🙅 Recusou o apoio:', entrega: '📦 Entrega:', parte_pct: 'Informou a parte:', etapa: '✅ Concluiu a etapa:', etapa_desfeita: '↩️ Desfez a etapa:',
-  prazo_pedido: '⏳ Pediu mais prazo', prazo_aprovado: '✅ Aprovou o novo prazo', prazo_negado: '⛔ Negou o pedido de prazo', prazo_retirado: '↩️',
+  prazo_pedido: '⏳ Pediu mais prazo', prazo_aprovado: '✅ Aprovou o novo prazo', prazo_negado: '⛔ Negou o pedido de prazo', prazo_retirado: '↩️', substituto: 'Substituto nas férias:',
 }
 
 type Painel = '' | 'minhaparte' | 'pctprojeto' | 'avanco' | 'entrega' | 'recusar' | 'fechar' | 'rejeitar' | 'apoio' | 'progresso' | 'parte' | 'cobrar' | 'cancelar' | 'editar' | 'repassar'
 
 export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?: Item; eu: Membro; membros: Membro[]; online: Set<string>; veTudo: boolean; adm: boolean; ir: (h: string) => void }) {
   const [painel, setPainel] = useState<Painel>('')
+  const ferias = useFeriasOrgao()
   const [mais, setMais] = useState(false)
   const [texto, setTexto] = useState('')
   const [arquivos, setArquivos] = useState<File[]>([])
@@ -152,7 +154,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
             return (
               <div key={id} className="pessoa-linha">
                 <Avatar nome={x.nome} on={online.has(id)} />
-                <span>{m ? assinatura(m) : x.nome}<small>{x.papel === 'apoio' ? `apoio${x.aceito ? ' · aceitou (prazo compartilhado)' : x.aceito === false ? ' · recusou: ' + (x.justificativa ?? '') : ' · aguardando aceite'}` : 'destino'}{i.formato !== 'simples' && !i.medida && !i.responsavel ? (x.concluiu ? ' · parte concluída' : ' · parte pendente') : ''}{(i.formato === 'simples' || i.pct_parte) && ehResponsavel(i, id) ? ' · RESPONSÁVEL' : ''}{i.pct_parte && x.parte_pct != null ? ` · parte: ${x.parte_pct}%` : ''}{i.formato === 'simples' && temResponsavel(i) && !ehResponsavel(i, id) && x.concluiu ? ' · concluiu a parte' : ''}</small></span>
+                <span>{m ? assinatura(m) : x.nome}<small>{x.substitui_nome ? `no lugar de ${x.substitui_nome}, de férias · ` : ''}{x.papel === 'apoio' ? `apoio${x.aceito ? ' · aceitou (prazo compartilhado)' : x.aceito === false ? ' · recusou: ' + (x.justificativa ?? '') : ' · aguardando aceite'}` : 'destino'}{i.formato !== 'simples' && !i.medida && !i.responsavel ? (x.concluiu ? ' · parte concluída' : ' · parte pendente') : ''}{(i.formato === 'simples' || i.pct_parte) && ehResponsavel(i, id) ? ' · RESPONSÁVEL' : ''}{i.pct_parte && x.parte_pct != null ? ` · parte: ${x.parte_pct}%` : ''}{i.formato === 'simples' && temResponsavel(i) && !ehResponsavel(i, id) && x.concluiu ? ' · concluiu a parte' : ''}</small></span>
               </div>
             )
           })}
@@ -265,7 +267,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
             <label className="campo">Tirar de<select value={de} onChange={(e) => setDe(e.target.value)}>{parts.map(([id, x]) => <option key={id} value={id}>{x.nome}</option>)}</select></label>
           )}
           <p className="rot">Passar para</p>
-          <EscolherPessoas membros={paraRepasse} escolhidos={novos} mudar={(l) => setNovos(l.slice(-1))} online={online} />
+          <EscolherPessoas membros={paraRepasse} escolhidos={novos} mudar={(l) => setNovos(l.slice(-1))} online={online} ferias={ferias} />
           <textarea placeholder="Motivo do repasse (obrigatório)" value={texto} onChange={(e) => setTexto(e.target.value)} />
           <div className="linha-botoes"><button className="primario" disabled={ocupado || !novos.length} onClick={() => void executar(async () => {
             const para = paraRepasse.find((m) => m.id === novos[0]); if (!para) return
@@ -299,7 +301,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
         <section className="bloco painel">
           <h2>Adicionar apoio<Ajuda chave="apoio" /></h2>
           <p className="dica">Quem aceitar compartilha o prazo e também pode fechar e adicionar outros.</p>
-          <EscolherPessoas membros={paraApoio} escolhidos={novos} mudar={setNovos} online={online} />
+          <EscolherPessoas membros={paraApoio} escolhidos={novos} mudar={setNovos} online={online} ferias={ferias} />
           <div className="linha-botoes"><button className="primario" disabled={ocupado || !novos.length} onClick={() => void executar(async () => { await adicionarApoio(i, eu, paraApoio.filter((m) => novos.includes(m.id))); fechar() })}>Adicionar</button><button className="quieto" onClick={fechar}>Cancelar</button></div>
         </section>
       )}

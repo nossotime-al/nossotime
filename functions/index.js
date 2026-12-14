@@ -195,3 +195,9 @@ functions.cloudEvent('chamadaPush', async (ev) => {
 })
 functions.http('chamadaServidores', chamadas.chamadaServidores)
 functions.cloudEvent('chamadaUso', chamadas.chamadaUso)
+
+/* ------------------------------------------------------------------ Substituto nas férias (sugestão 7, 14/12)
+ * O que entra na caixa de quem está de férias entra também na caixa do substituto. Ver ferias.js.
+ */
+const ferias = require('./ferias')
+functions.cloudEvent('feriasCaixa', ferias.feriasCaixa)
