@@ -1,6 +1,6 @@
 import { Ajuda } from './Ajuda'
 import { useEffect, useState } from 'react'
-import { criarItem, enviarParaSecretaria, escutarPessoasDe, type SecretarioInst } from '../lib/dados'
+import { criarItem, enviarParaSecretaria, gerarEtapas, escutarPessoasDe, type SecretarioInst } from '../lib/dados'
 import { ORG } from '../lib/firebase'
 import { assinatura, doCampo, ehNucleo, euTopo, NIVEIS, paraCampo, podeMarcar, type Formato, type Membro, type Nivel } from '../lib/modelo'
 import { EscolherArquivos, EscolherPessoas, TextoComArroba, Titulo, marcadosNoTexto, useAcao } from '../ui'
@@ -82,6 +82,8 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
       // comando do topo em várias secretarias: cada uma tem o seu responsável (o escolhido, se for de lá; senão o primeiro marcado)
       const d = { ...dados, responsaveis: [grupo.some((m) => m.id === e.responsavel) ? e.responsavel : grupo[0].id] }
       const novo = await criarItem(eu, d, grupo, e.arquivos, o || undefined); if (!o) id = novo
+      // sugestão 5 (14/12): todo monitoramento, de qualquer assunto, ganha cartões e etapas da IA (roda no servidor; falha não desfaz o item)
+      if (e.formato !== 'simples') void gerarEtapas(novo, o || undefined).catch(() => undefined)
     }
     if (modeloAtivo && modo === 'manual') void usouModelo(eu.id, modeloAtivo).catch(() => undefined)
     if (!id) { ir('#painel'); return }

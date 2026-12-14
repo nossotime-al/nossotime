@@ -42,6 +42,17 @@ function planejar({ base, inst, org, id, item, agora, novoId, chave, criadorNoOr
   const destinos = Object.entries(item.participantes || {}).filter(([, p]) => p && p.papel === 'destino').map(([u, p]) => [u, p.nome])
   novo.participantes = Object.fromEntries(destinos.map(([u, nome]) => [u, { nome, papel: 'destino', adicionado_por: item.criador, em: agora }]))
   if (item.formato !== 'simples' && item.medida !== 'entrega') novo.progresso = 0
+  // sugestão 5 (14/12): o próximo monitoramento leva os mesmos cartões e etapas, todos por fazer (as provas ficam no anterior)
+  if (item.formato !== 'simples' && item.etapas && item.etapas.cartoes) {
+    const cartoes = {}
+    for (const [cid, c] of Object.entries(item.etapas.cartoes)) {
+      if (!c || typeof c.titulo !== 'string') continue
+      const etapas = {}
+      for (const [eid, e] of Object.entries(c.etapas || {})) if (e && typeof e.texto === 'string') etapas[eid] = { texto: e.texto, ordem: Number(e.ordem) || 0 }
+      cartoes[cid] = { titulo: c.titulo, ordem: Number(c.ordem) || 0, etapas }
+    }
+    novo.etapas = { cartoes, ia: { estado: 'pronto', em: agora, ...(item.etapas.ia && item.etapas.ia.modelo ? { modelo: item.etapas.ia.modelo } : {}) } }
+  }
   const seguinte = proximo(prazo, r.freq, 1)
   novo.repetir = { freq: r.freq, ...(r.ate ? { ate: r.ate } : {}), antecedencia: ant, proxima: seguinte - ant }
   const mud = { ...fim, [`${base}/itens/${novoId}`]: novo }
