@@ -127,7 +127,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   const [reunioes, setReunioes] = useState<Reuniao[]>([])
   const [online, setOnline] = useState<Set<string>>(new Set())
   const [logo, setLogo] = useState('')
-  const [nomeOrg, setNomeOrg] = useState('SEMED Maceió')
+  const [nomeOrg, setNomeOrg] = useState('') // vem do cliente (config/nome); nada fixo
   const [toast, setToast] = useState<Aviso | null>(null)
   const [alertasOk, setAlertasOk] = useState(ativos())
   const [guiaIos, setGuiaIos] = useState(false)
