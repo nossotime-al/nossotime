@@ -54,7 +54,7 @@ function Moldura({ children }: { children: ReactNode }) {
         <p className="ent-sub">{t.sub}</p>
         <ul className="ent-familia" aria-label="A família Nosso Time">
           <li><b>Nosso Time</b><small>gestão e comando</small></li>
-          <li><b>Time em Campo</b><small>vistorias e chamados</small></li>
+          <li><b>Time em Campo</b><small>vistorias</small></li>
         </ul>
       </header>
       <div className="ent-corpo">

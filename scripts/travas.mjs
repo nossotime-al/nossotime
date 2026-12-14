@@ -288,6 +288,24 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   trava('chamada: servidor e contador publicados', /gcloud functions deploy chamadaServidores/.test(readFileSync(new URL('../functions/publicar-acoes.sh', import.meta.url), 'utf8')) && readFileSync(new URL('../functions/publicar-acoes.sh', import.meta.url), 'utf8').includes("evento chamadaUso chamadaUso created '/chamadas_uso/{mes}/{k}'"))
   trava('chamada: aviso no celular está publicado junto com as funções', readFileSync(new URL('../functions/publicar-acoes.sh', import.meta.url), 'utf8').includes("evento chamadaPush chamadaPush created '/chamadas_para/{uid}/{id}'"))
 }
+// 14/12 (sugestão 1): chamados ficam no Time Resolve. Nenhum atalho do Nosso Time pode mandar para "#chamados" do Time em Campo,
+// que lá não existe mais e cai no início. Todo atalho de chamado passa por LINK_CHAMADOS (src/lib/sites.ts).
+{
+  const { readdirSync, statSync } = await import('node:fs')
+  const arquivos = []
+  const andar = (d) => { for (const n of readdirSync(d)) { const p = d + '/' + n; if (statSync(p).isDirectory()) andar(p); else if (/\.(tsx?|jsx?|mjs)$/.test(n)) arquivos.push(p) } }
+  andar(raiz + 'src')
+  const ruins = []
+  for (const p of arquivos) {
+    const t = semComentario(readFileSync(p, 'utf8'))
+    if (/timeemcampo\.site\/?#chamados|SITE_CAMPO\s*\+\s*['"`]#chamados|\bOP\s*\+\s*['"`]#chamados|Chamados no Time em Campo|chamado no Time em Campo/.test(t)) ruins.push(p.slice(raiz.length))
+  }
+  const sites = ler('src/lib/sites.ts')
+  trava(`Atalhos de chamados abrem o Time Resolve${ruins.length ? ' — ainda no Time em Campo em: ' + ruins.join(', ') : ''}`,
+    ruins.length === 0 && /export const SITE_RESOLVE = 'https:\/\/timeresolve\.site\/'/.test(sites) && /export const LINK_CHAMADOS = SITE_RESOLVE \+ '#chamados'/.test(sites)
+    && (ler('src/telas/TimeOperacao.tsx').match(/LINK_CHAMADOS/g) ?? []).length >= 9 && /LINK_CHAMADOS/.test(ler('src/telas/Fixados.tsx'))
+    && /LINK_CHAMADOS/.test(ler('src/telas/Sala.tsx')) && /LINK_CHAMADOS/.test(ler('src/telas/Prefeitura.tsx')))
+}
 await import('../src/chamada/trava.mjs')
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

@@ -12,6 +12,7 @@ import { Icone } from '../icones'
 import { mudarPainel, useMeuPainel, voltarPadraoSala, type Fixado } from '../lib/meuPainel'
 import { AdicionarAoPainel, useVista } from './Fixados'
 import { JanelaSenha, pedirSenha } from './PedirSenha'
+import { LINK_CHAMADOS, SITE_CAMPO } from '../lib/sites'
 
 /**
  * Sala de Comando · "Cockpit" (Modelo 1, escolhido pelo dono em 29/11/2026).
@@ -32,7 +33,7 @@ type Ev = { em: number; cor: string; t: string; s: string; lin: Lin }
 /** Uma linha do painel de detalhe: toque abre o item (ir), o Time em Campo (fora) ou a conversa (quem). */
 type Lin = { t: string; s?: string; cor?: string; ir?: string; fora?: string; fotos?: string[]; quem?: string }
 type Det = { titulo: string; sub?: string; linhas: Lin[]; vazio?: string; atalhos?: { t: string; ir: string }[] }
-const OP = 'https://timeemcampo.site/'
+const OP = SITE_CAMPO
 
 const FUSO = 3 * 3600e3 // Maceió: UTC−3, sem horário de verão
 const diaDe = (ms: number) => new Date(ms - FUSO).toISOString().slice(0, 10)
@@ -67,7 +68,7 @@ function linCh(c: Ch, agora: number, extra = ''): Lin {
     t: (c.prioridade === 'Urgente' && chAberto(c) ? '🔴 ' : '') + ([c.unidade_nome, c.ambiente].filter(Boolean).join(' · ') || 'Chamado da unidade'),
     s: [c.categoria_problema, c.prioridade, ST[c.status ?? ''] ?? c.status, quando, c.status !== 'resolvido' ? c.responsavel_nome : '', extra].filter(Boolean).join(' · '),
     cor: c.status === 'resolvido' ? '#4fe3a1' : atr ? '#ff5a5a' : c.prioridade === 'Urgente' ? '#ff9b4d' : '#4FB3F2',
-    fotos: [c.foto_antes?.url, c.foto_depois?.url].filter(Boolean) as string[], fora: OP + '#chamados',
+    fotos: [c.foto_antes?.url, c.foto_depois?.url].filter(Boolean) as string[], fora: LINK_CHAMADOS,
   }
 }
 /** Ordem do detalhe: atrasados, urgentes, depois o prazo mais perto. */
@@ -487,7 +488,7 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true, t
             arcos={[{ v: d.pct / 100, c: ['#1F4FD1', '#4FB3F2'] }, { v: d.taxaCh, c: ['#18a36a', '#4fe3a1'] }, { v: d.taxaInsp, c: ['#b5841f', '#f3d27a'] }]}
             centro={<><b>{d.pct}<sup>%</sup></b><span>no prazo</span>{d.atrasados ? <i className="mal">{d.atrasados} atrasado{d.atrasados > 1 ? 's' : ''}</i> : <i>nenhum atrasado</i>}</>}
           />
-          <div className="ck-leg"><span className="ck-clic" {...toque(detAbertos)}><em style={{ background: '#4FB3F2' }} />No prazo</span><span className="ck-clic" {...toque(() => ({ titulo: 'Chamados resolvidos', sub: `${Math.round(d.taxaCh * 100)}% dos chamados das unidades`, linhas: d.chResLin, vazio: 'Nenhum chamado resolvido ainda.', atalhos: [{ t: 'Abrir Chamados no Time em Campo', ir: OP + '#chamados' }] }))}><em style={{ background: '#4fe3a1' }} />Chamados resolvidos {Math.round(d.taxaCh * 100)}%</span><span className="ck-clic" {...toque(() => ({ titulo: 'Unidades inspecionadas no mês', sub: `${d.inspMes} de ${d.totalUnid}`, linhas: d.unidLin, vazio: 'Nenhuma unidade cadastrada.', atalhos: [{ t: 'Abrir o Time em Campo', ir: OP + '#painel' }] }))}><em style={{ background: '#D9A637' }} />Unidades inspecionadas {d.inspMes}/{d.totalUnid}</span></div>
+          <div className="ck-leg"><span className="ck-clic" {...toque(detAbertos)}><em style={{ background: '#4FB3F2' }} />No prazo</span><span className="ck-clic" {...toque(() => ({ titulo: 'Chamados resolvidos', sub: `${Math.round(d.taxaCh * 100)}% dos chamados das unidades`, linhas: d.chResLin, vazio: 'Nenhum chamado resolvido ainda.', atalhos: [{ t: 'Abrir Chamados no Time Resolve', ir: LINK_CHAMADOS }] }))}><em style={{ background: '#4fe3a1' }} />Chamados resolvidos {Math.round(d.taxaCh * 100)}%</span><span className="ck-clic" {...toque(() => ({ titulo: 'Unidades inspecionadas no mês', sub: `${d.inspMes} de ${d.totalUnid}`, linhas: d.unidLin, vazio: 'Nenhuma unidade cadastrada.', atalhos: [{ t: 'Abrir o Time em Campo', ir: OP + '#painel' }] }))}><em style={{ background: '#D9A637' }} />Unidades inspecionadas {d.inspMes}/{d.totalUnid}</span></div>
         </Espaco>
 
         <div className="ck-kpis">
