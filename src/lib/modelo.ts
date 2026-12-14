@@ -1,6 +1,7 @@
 /* Tipos e regras fixas do Nosso Time (Manual v17.2). Tudo determinístico, sem IA. */
 import type { RepetirItem } from './repeticao'
 import { contaEtapas, type Etapas } from './etapas'
+import type { PedidoPrazo } from './maisPrazo'
 
 /*
  * Perfis (regra do dono, 30/11/2026):
@@ -112,7 +113,10 @@ export type Registro = {
   id?: string; uid: string; nome: string; em: number
   tipo: 'comentario' | 'progresso' | 'validacao' | 'parte' | 'fechamento' | 'rejeicao' | 'cobranca' | 'apoio' | 'reaberto'
     | 'cancelamento' | 'edicao' | 'repasse' | 'monitorar' | 'inicio' | 'recusa_apoio' | 'entrega' | 'parte_pct' | 'etapa' | 'etapa_desfeita'
+    | 'prazo_pedido' | 'prazo_aprovado' | 'prazo_negado' | 'prazo_retirado'
   texto?: string; pct?: number; /** avanço informado (ex.: +10) */ inc?: number; anexos?: Anexo[]; pendente?: boolean; validado_por?: string
+  /** sugestão 6: pedido de mais prazo (prazo de antes e o pedido) */
+  de?: number; para?: number
 }
 
 export type Cobranca = { uid: string; nome: string; assinatura?: string; texto: string; em: number; n: number; para: Record<string, string>; vistas?: Record<string, { nome: string; em: number; resposta?: string }>; reenviada?: number }
@@ -145,6 +149,8 @@ export type Item = {
   repetir?: RepetirItem
   /** Sugestão 5 (14/12): cartões e etapas do monitoramento, montados pela IA; cada etapa só se conclui com prova (src/lib/etapas.ts). */
   etapas?: Etapas
+  /** Sugestão 6 (14/12): pedido de mais prazo aguardando quem mandou (src/lib/maisPrazo.ts). Só um por vez. */
+  pedido_prazo?: PedidoPrazo
   /** Cartão anterior da repetição (o robô grava). */
   repeticao_anterior?: string
   registros?: Record<string, Registro>

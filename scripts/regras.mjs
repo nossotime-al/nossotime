@@ -247,7 +247,10 @@ const nossoTime = {
               // excluir: só o criador ou o dono
               e(ativo, 'data.exists()', '!newData.exists()', ou(`data.child('criador').val() === auth.uid`, dono)),
             ),
-            '.validate': `newData.hasChildren(['titulo', 'tipo', 'nivel', 'formato', 'criador', 'prazo', 'status'])`,
+            '.validate': e(`newData.hasChildren(['titulo', 'tipo', 'nivel', 'formato', 'criador', 'prazo', 'status'])`,
+              // sugestão 6: o pedido de mais prazo só sai por quem pediu (retirar) ou por quem decide
+              ou(`!data.child('pedido_prazo').exists()`, `newData.child('pedido_prazo').exists()`, `data.child('pedido_prazo').child('uid').val() === auth.uid`,
+                `data.child('criador').val() === auth.uid`, veTudo, adm, doGabinete)),
             tipo: { '.validate': `newData.val() === 'comando' || newData.val() === 'chamado'` },
             nivel: { '.validate': `newData.val() === 'normal' || newData.val() === 'media' || newData.val() === 'urgente'` },
             formato: { '.validate': `newData.val() === 'simples' || newData.val() === 'monitoramento' || newData.val() === 'obra'` },
@@ -275,6 +278,24 @@ const nossoTime = {
               `newData.parent().child('etapas').child('cartoes').exists()`, `newData.parent().child('responsaveis').child(auth.uid).exists()`, `newData.parent().child('criador').val() === auth.uid`, veTudo, adm, doGabinete) },
             // obra: responsável nomeado obrigatório (e nunca alguém do topo escolhido por outra pessoa)
             responsavel: { '.validate': e('newData.isString()', ou('newData.val() === data.val()', 'newData.val() === auth.uid', dono, marcavel('newData.val()'))) },
+            // sugestão 6 (dono 14/12): pedir mais prazo. O prazo só muda por quem mandou (ou o chefe); quem está no comando
+            // pede uma nova data com justificativa e quem mandou aprova ou nega (aprovar grava o prazo novo)
+            prazo: { '.validate': ou('newData.val() === data.val()', '!data.exists()', `data.parent().child('criador').val() === auth.uid`, veTudo, adm, doGabinete) },
+            pedido_prazo: {
+              '.validate': e(`newData.hasChildren(['uid', 'nome', 'em', 'de', 'para', 'motivo'])`,
+                // novo: só em nome próprio e por quem está no comando; depois, só quem pediu mexe; o ADM restaura da lixeira
+                ou(e('!data.exists()', `newData.child('uid').val() === auth.uid`, `newData.parent().child('participantes').child(auth.uid).exists()`),
+                  e(`newData.child('uid').val() === data.child('uid').val()`, `data.child('uid').val() === auth.uid`), adm),
+                `newData.child('em').isNumber()`, `newData.child('de').isNumber()`, `newData.child('para').isNumber()`,
+                `newData.child('para').val() > newData.child('de').val()`,
+                `newData.child('para').val() <= newData.child('de').val() + 15552000000`,
+                `newData.child('de').val() === newData.parent().child('prazo').val()`,
+                `newData.child('nome').isString()`,
+                `newData.child('motivo').isString() && newData.child('motivo').val().length >= 10 && newData.child('motivo').val().length <= 500`),
+              uid: { '.validate': 'newData.isString()' }, nome: { '.validate': 'newData.isString()' }, em: { '.validate': 'newData.isNumber()' },
+              de: { '.validate': 'newData.isNumber()' }, para: { '.validate': 'newData.isNumber()' }, motivo: { '.validate': 'newData.isString()' },
+              $outro: { '.validate': false },
+            },
             // sugestão 5 (dono 14/12): etapas do monitoramento. A IA (servidor) monta; uma etapa só se conclui com prova:
             // texto de pelo menos 8 letras ou uma foto, gravada por quem concluiu (restaurar da lixeira mantém quem foi)
             etapas: {

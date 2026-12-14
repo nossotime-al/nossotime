@@ -36,6 +36,9 @@ jobs:
       - name: Etapas do monitoramento, regras num banco de teste (sugestão 5, 14/12)
         # etapa só fica concluída com texto ou foto, em nome de quem marcou e por quem está no item
         run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node scripts/testar-regras-etapas.mjs"
+      - name: Pedir mais prazo, regras num banco de teste (sugestão 6, 14/12)
+        # quem está no comando não muda o prazo: pede em nome próprio, com justificativa; quem mandou aprova ou nega
+        run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node scripts/testar-regras-prazo.mjs"
   lixo:
     name: Lixo (código sem uso)
     runs-on: ubuntu-latest

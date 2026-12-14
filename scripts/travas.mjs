@@ -428,6 +428,40 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   ver('prova só abre foto https', /\^https:/.test(tela))
   trava(`Etapas do monitoramento: só concluem com prova e valem para todo monitoramento${erros.length ? ' — falhou: ' + erros.join(', ') : ''}`, erros.length === 0)
 }
+// 14/12 (sugestão 6, desenho A): pedir mais prazo. Quem está no comando não muda o prazo sozinho: pede uma data nova com
+// justificativa; quem mandou (ou o chefe / ADM) aprova ou nega e tudo fica no histórico.
+{
+  const m = await import(raiz + 'src/lib/maisPrazo.ts').catch(() => null)
+  const erros = []
+  const ver = (nome, ok) => { if (!ok) erros.push(nome) }
+  if (!m) erros.push('arquivos')
+  else {
+    const P = Date.UTC(2026, 11, 20, 20) // 20/12 17h em Maceió
+    ver('dias contam no calendário de Maceió', m.diasEntre(P, P + 3 * 864e5) === 3 && m.diasEntre(Date.UTC(2026, 11, 20, 2), Date.UTC(2026, 11, 20, 4)) === 1)
+    ver('dia escolhido mantém o horário do prazo', m.prazoDoDia('2026-12-27', P) === P + 7 * 864e5 && m.isoDoPrazo(P) === '2026-12-20' && Number.isNaN(m.prazoDoDia('x', P)))
+    const agora = P - 864e5, ok = 'O fornecedor só entrega na segunda'
+    ver('pedido certo passa', m.erroPedido({ de: P, para: P + 3 * 864e5, motivo: ok }, agora) === '')
+    ver('sem justificativa não vai', m.erroPedido({ de: P, para: P + 3 * 864e5, motivo: '  atraso   ' }, agora) !== '')
+    ver('data antes ou igual ao prazo não vai', m.erroPedido({ de: P, para: P, motivo: ok }, agora) !== '' && m.erroPedido({ de: P, para: P - 864e5, motivo: ok }, agora) !== '')
+    ver('data que já passou não vai', m.erroPedido({ de: P - 9 * 864e5, para: P - 2 * 864e5, motivo: ok }, agora) !== '')
+    ver('no máximo 180 dias', m.erroPedido({ de: P, para: P + 181 * 864e5, motivo: ok }, agora) !== '' && m.erroPedido({ de: P, para: P + 180 * 864e5, motivo: ok }, agora) === '')
+    const h = m.historicoPrazo([{ tipo: 'comentario', nome: 'x', em: 1 }, { tipo: 'prazo_aprovado', nome: 'Bia', em: 5, de: P, para: P + 3 * 864e5 }, { tipo: 'prazo_pedido', nome: 'Pedro', em: 3, de: P, para: P + 3 * 864e5 }])
+    ver('histórico em ordem e só do prazo', h.length === 2 && h[0].tipo === 'pedido' && h[1].tipo === 'aprovado')
+    const r = m.resumoPrazo(h, P + 3 * 864e5)
+    ver('mostra quantas vezes esticou e o prazo original', r.vezes === 1 && r.original === P && r.dias === 3)
+  }
+  const dados = semComentario(ler('src/lib/dados.ts')), tela = semComentario(ler('src/telas/ItemTela.tsx')), regras = ler('firebase/database.rules.json')
+  ver('pedir confere a justificativa e não deixa dois pedidos', /const m = motivo\.trim\(\), erro = erroPedido\(/.test(dados) && /if \(item\.pedido_prazo\) throw/.test(dados))
+  ver('aprovar grava o prazo novo; negar pede motivo', /pedido_prazo: null, \.\.\.\(aprovar \? \{ prazo: p\.para \} : \{\}\)/.test(dados) && /!aprovar && t\.length < 5/.test(dados))
+  ver('quem mandou é avisado do pedido e quem pediu, da resposta', /avisar\(item\.criador, `Pedido de mais prazo/.test(dados) && /avisar\(p\.uid, /.test(dados))
+  ver('só quem está no comando pede; só quem gerencia decide', /podeDecidirPrazo = aberto && podeGerir/.test(tela) && /podePedirPrazo = aberto && souPart && !podeGerir && !i\.pedido_prazo/.test(tela) && /<PrazoA /.test(tela))
+  ver('regra: o prazo só muda por quem mandou ou o chefe', /"prazo": \{\s*"\.validate": "\(\(newData\.val\(\) === data\.val\(\)\) \|\| \(!data\.exists\(\)\) \|\| \(data\.parent\(\)\.child\('criador'\)\.val\(\) === auth\.uid\)/.test(regras))
+  ver('regra: pedido em nome próprio, com justificativa de 10 letras', regras.includes('"pedido_prazo"') && regras.includes("newData.child('motivo').val().length >= 10") && regras.includes("newData.child('de').val() === newData.parent().child('prazo').val()"))
+  ver('regra: só quem pediu ou quem decide tira o pedido', regras.includes("data.child('pedido_prazo').child('uid').val() === auth.uid"))
+  ver('regras do prazo testadas no banco de teste antes de entrar', /node scripts\/testar-regras-prazo\.mjs/.test(ler('.github/workflows/central-robos.yml')) && /Pedro muda o prazo direto/.test(ler('scripts/testar-regras-prazo.mjs')))
+  ver('repetição não leva o pedido de prazo', !/pedido_prazo/.test(ler('functions/repeticoes.js')))
+  trava(`Pedir mais prazo: só com justificativa, quem mandou decide e fica no histórico${erros.length ? ' — falhou: ' + erros.join(', ') : ''}`, erros.length === 0)
+}
 await import('../src/chamada/trava.mjs')
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

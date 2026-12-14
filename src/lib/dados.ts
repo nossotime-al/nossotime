@@ -4,6 +4,7 @@ import {
 import { getDownloadURL, ref as sref, uploadBytes } from 'firebase/storage'
 import { auth, caminho, db, INST, limpo, no, noInst, ORG, storage } from './firebase'
 import { emEspelho } from './espelho'
+import { diasEntre, erroPedido, rotuloDias } from './maisPrazo'
 import { contaEtapas, listaCartoes, MIN_PROVA, provaValida, type EtapaV, type Etapas, type Feito } from './etapas'
 import { assinatura, chefeDoRadar, rotuloRadar, ehGabinetePrefeito, ehResponsavel, responsaveisDe, temResponsavel, type Anexo, type Cobranca, type Diligencia, type Item, type Membro, type Registro, type Reuniao, par } from './modelo'
 
@@ -361,6 +362,30 @@ export async function editarItem(item: Item, eu: Membro, novo: Edicao, motivo: s
   for (const id of interessados(item, eu)) void avisar(id, `Editado: ${novo.titulo ?? item.titulo}`, `${eu.nome}: ${resumo}`, item.id)
 }
 
+/** Sugestão 6 (14/12): pedir mais prazo. Quem está no comando pede uma nova data com justificativa; quem mandou é avisado. */
+export async function pedirPrazo(item: Item, eu: Membro, para: number, motivo: string) {
+  const m = motivo.trim(), erro = erroPedido({ de: item.prazo, para, motivo: m })
+  if (erro) throw new Error(erro)
+  if (item.pedido_prazo) throw new Error('Já tem um pedido de prazo aguardando resposta.')
+  const em = Date.now()
+  await registrar(item, eu, { tipo: 'prazo_pedido', texto: m, de: item.prazo, para }, { pedido_prazo: { uid: eu.id, nome: eu.nome, em, de: item.prazo, para, motivo: m } })
+  const dias = rotuloDias(diasEntre(item.prazo, para))
+  if (item.criador !== eu.id) void avisar(item.criador, `Pedido de mais prazo: ${item.titulo}`, `${eu.nome} pede +${dias} (até ${new Date(para).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' })}): ${m}`, item.id, item.nivel === 'urgente')
+}
+/** Quem mandou (ou o chefe / ADM) aprova ou nega. Aprovar muda o prazo; negar exige o motivo. Fica no histórico. */
+export async function decidirPrazo(item: Item, eu: Membro, aprovar: boolean, texto: string) {
+  const p = item.pedido_prazo, t = texto.trim()
+  if (!p) throw new Error('Esse pedido já foi respondido.')
+  if (!aprovar && t.length < 5) throw new Error('Escreva o motivo para negar.')
+  await registrar(item, eu, { tipo: aprovar ? 'prazo_aprovado' : 'prazo_negado', ...(t ? { texto: t } : {}), de: p.de, para: p.para }, { pedido_prazo: null, ...(aprovar ? { prazo: p.para } : {}) })
+  const data = new Date(p.para).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' })
+  if (p.uid !== eu.id) void avisar(p.uid, `${aprovar ? 'Prazo aprovado' : 'Prazo negado'}: ${item.titulo}`, aprovar ? `${eu.nome} aprovou o novo prazo: ${data}${t ? '. ' + t : ''}` : `${eu.nome} negou o pedido: ${t}`, item.id)
+}
+/** Quem pediu pode retirar o pedido enquanto ninguém respondeu. */
+export async function retirarPedidoPrazo(item: Item, eu: Membro) {
+  if (!item.pedido_prazo) return
+  await registrar(item, eu, { tipo: 'prazo_retirado', texto: 'Retirou o pedido de mais prazo', de: item.pedido_prazo.de, para: item.pedido_prazo.para }, { pedido_prazo: null })
+}
 /** Repassar: troca quem executa. O prazo original continua o mesmo (não zera). */
 export async function repassarItem(item: Item, eu: Membro, de: string, para: Membro, motivo: string) {
   if (motivo.trim().length < 5) throw new Error('Escreva o motivo do repasse.')
