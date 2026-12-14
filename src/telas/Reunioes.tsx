@@ -10,6 +10,8 @@ import { CartaoReuniao } from './Painel'
 import { AgendaOficial } from './AgendaOficial'
 import { BotaoRelatorio, relatorioReunioes } from './Relatorio'
 import type { PreReuniao } from './ComandoVoz'
+import { NaAgendaA } from './NaAgenda'
+import { deReuniao } from '../lib/naAgenda'
 
 /** Reunião falada no botão Criar (Por voz, 14/12): chega pronta e abre o formulário preenchido. */
 function lerPreReuniao(): PreReuniao | undefined {
@@ -101,7 +103,8 @@ export function ReuniaoTela({ r, eu, membros, online, adm, ir }: { r?: Reuniao; 
         <span className="tag">{r.status === 'encerrada' ? 'Encerrada' : r.status === 'ativa' ? 'Ativa agora' : 'Agendada'}</span></div>
       <h1>{r.assunto}</h1>
       <p className="assinatura">{r.criador_nome} · {quando(r.quando)}{r.local ? ' · ' + r.local : ''}</p>
-      {r.link && <p><a className="btn" href={r.link} target="_blank" rel="noopener noreferrer">🔗 Entrar na reunião online</a></p>}
+      {/* sugestão 11 (14/12, desenho A): pôr na agenda do celular, ao lado do link da reunião online */}
+      {(r.link || r.status !== 'encerrada') && <p className="linha-botoes">{r.link && <a className="btn" href={r.link} target="_blank" rel="noopener noreferrer">🔗 Entrar na reunião online</a>}{r.status !== 'encerrada' && <NaAgendaA evento={deReuniao(r)} modo="botao" />}</p>}
       {r.pauta && <p className="descricao">{r.pauta}</p>}
       <Mensagens />
       {meu?.status === 'convidado' && r.status !== 'encerrada' && <CartaoReuniao r={r} eu={eu} ir={ir} />}
