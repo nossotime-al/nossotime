@@ -5,7 +5,7 @@ import { ORG } from '../lib/firebase'
 import { assinatura, doCampo, ehNucleo, euTopo, NIVEIS, paraCampo, podeMarcar, type Formato, type Membro, type Nivel } from '../lib/modelo'
 import { EscolherArquivos, EscolherPessoas, TextoComArroba, Titulo, marcadosNoTexto, useAcao } from '../ui'
 import { NovoAberto } from './Abertos'
-import { ComandoVoz, EscolhaComando, type EnvioComando } from './ComandoVoz'
+import { ComandoVoz, EscolhaComando, type EnvioComando, type PreLembrete } from './ComandoVoz'
 import { dispositivoAgora } from '../lib/bloqueio'
 import { Icone } from '../icones'
 import { Repeticao } from './Repeticao'
@@ -22,6 +22,8 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
   const [formato, setFormato] = useState<Formato>('simples')
   // Lembrete (antes "Comando aberto"): só o Núcleo; sem responsável, vai para as Demandas de quem criou
   const [aberto, setAberto] = useState(() => nucleo && location.hash === '#novo/aberto')
+  // 14/12: lembrete falado no Por voz abre o formulário de Lembrete já preenchido
+  const [preLembrete, setPreLembrete] = useState<PreLembrete | undefined>()
   const [nivel, setNivel] = useState<Nivel>('normal')
   // mensagem do chat convertida em Comando/Chamado (vem pronta)
   const [pre] = useState<{ titulo?: string; descricao?: string; destino?: string }>(() => {
@@ -94,7 +96,9 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
   }
 
   if (modo === 'escolha') return <EscolhaComando nomeTipo={nomeTipo} voz={() => setModo('voz')} manual={() => setModo('manual')} />
-  if (modo === 'voz') return <ComandoVoz ferias={ferias} nucleo={nucleo} nomeTipo={nomeTipo} possiveis={possiveis} minhaSec={minhaSec} online={online} voltar={() => setModo('escolha')} enviar={criarEnviar} />
+  if (modo === 'voz') return <ComandoVoz ferias={ferias} nucleo={nucleo} nomeTipo={nomeTipo} possiveis={possiveis} minhaSec={minhaSec} online={online} voltar={() => setModo('escolha')} enviar={criarEnviar}
+    reuniao={(r) => { sessionStorage.setItem('pre_reuniao', JSON.stringify(r)); ir('#reunioes') }}
+    lembrete={(l) => { setPreLembrete(l); setAberto(true); setSec(ORG); setModo('manual') }} />
 
   const tipos = (
     <div className="opcoes">
@@ -109,7 +113,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
     <>
       <Titulo sobre={assinatura(eu)} titulo="Novo lembrete" />
       <div className="form">{tipos}</div>
-      <NovoAberto eu={eu} ir={ir} />
+      <NovoAberto key={preLembrete ? 'voz' : 'manual'} eu={eu} ir={ir} pre={preLembrete} />
     </>
   )
 
