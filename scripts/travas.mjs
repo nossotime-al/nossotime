@@ -304,18 +304,25 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
 {
   const cv = semComentario(ler('src/telas/ComandoVoz.tsx'))
   const ap = ler('src/aparencias.css')
-  // do começo da função até a linha que chama o getUserMedia (a linha do pedido em si não conta)
-  const corpo = (nome) => { const i = cv.indexOf(nome), j = cv.slice(i).search(/getUserMedia\??\.?\(\{ audio/); return i < 0 || j < 0 ? '' : cv.slice(i, cv.lastIndexOf('\n', i + j)) }
+  // do começo da função até a linha que pede o microfone (a linha do pedido em si não conta)
+  const corpo = (nome) => { const i = cv.indexOf(nome), j = cv.slice(i).search(/await pegarFluxo\(\)/); return i < 0 || j < 0 ? '' : cv.slice(i, cv.lastIndexOf('\n', i + j)) }
   // nada espera antes do pedido: um await antes dele tira o toque e o iPhone recusa sem perguntar
   const direto = ['async function comecar()', 'async function liberarMic()'].every((n) => { const c = corpo(n); return c && !/await|setTimeout|then\(/.test(c) })
+  const lib = semComentario(ler('src/lib/microfone.ts'))
+  const libDireto = (() => { const k = lib.indexOf('export async function pegarFluxo()'), g = lib.indexOf('getUserMedia', k); return k >= 0 && g > k && !/await/.test(lib.slice(k, lib.lastIndexOf('\n', g))) })()
   const mic = tentar(() => new Function(stripTypeScriptTypes(trecho('src/telas/ComandoVoz.tsx', 'export function motivoMic', '\n}').replace('export ', '')
     + '\n' + (cv.match(/export const RECUSA_SEM_PERGUNTAR_MS = \d+/)?.[0] ?? '').replace('export ', '')) + '\nreturn { motivoMic, RECUSA_SEM_PERGUNTAR_MS }')())
   const motivos = mic?.motivoMic && mic.motivoMic('NotFoundError') === 'sem' && mic.motivoMic('NotReadableError') === 'ocupado'
     && mic.motivoMic('AbortError') === 'ocupado' && mic.motivoMic('NotAllowedError') === 'bloqueado' && mic.motivoMic(undefined) === 'bloqueado'
-  trava('Por voz: o toque no microfone pede o Permitir do aparelho direto, sem nada antes', direto
-    && /onPointerDown=\{\(e\) => \{ e\.preventDefault\(\); apertou\(\) \}\}/.test(cv) && /const apertou = \(\) => \{[^\n]*void comecar\(\)/.test(cv))
+  // igual ao Time em Campo (dono 14/12): sem preventDefault no toque, microfone aberto reaproveitado, e o clique do mesmo toque pede de novo
+  trava('Por voz: o toque no microfone pede o Permitir do aparelho direto, igual ao Time em Campo', direto && libDireto
+    && /onPointerDown=\{\(e\) => \{ if \(e\.button === 0\) apertou\(\) \}\}/.test(cv) && !/preventDefault\(\); apertou/.test(cv)
+    && /const apertou = \(\) => \{[^\n]*void comecar\(\)/.test(cv)
+    && /if \(recusaRapida\.current && Date\.now\(\) - recusaRapida\.current < 2000\) \{ recusaRapida\.current = 0; void liberarMic\(\) \}/.test(cv)
+    && /g\.onstop = \(\) => \{\s*soltarDepois\(\)/.test(cv) && !/getTracks\(\)\.forEach\(\(t\) => t\.stop\(\)\)/.test(cv)
+    && /window\.addEventListener\('pagehide', soltarAgora\)/.test(lib))
   trava('Por voz: microfone ocupado por outro app não vira "bloqueado" e recusa sem pergunta já mostra o caminho', Boolean(motivos)
-    && /if \(motivo === 'ocupado'\) \{ setErro\(MSG_OCUPADO\); return \}/.test(cv) && /setMicDeVez\(Date\.now\(\) - pediu < RECUSA_SEM_PERGUNTAR_MS\)/.test(cv)
+    && /if \(motivo === 'ocupado'\) \{ setErro\(MSG_OCUPADO\); return \}/.test(cv) && /const rapida = Date\.now\(\) - pediu < RECUSA_SEM_PERGUNTAR_MS[\s\S]{0,120}setMicDeVez\(rapida\); setMicBloq\(true\)/.test(cv)
     && mic?.RECUSA_SEM_PERGUNTAR_MS > 0 && mic.RECUSA_SEM_PERGUNTAR_MS <= 500)
   trava('Por voz: no app instalado do iPhone o caminho manda fechar e abrir o app (é o que faz o iPhone perguntar de novo)',
     /instalado\s*\?\s*\['Feche o Nosso Time de vez[^\]]*Abra o Nosso Time de novo[^\]]*toque em Permitir/.test(cv.slice(cv.indexOf('function ondeLiberar'), cv.indexOf('if (/Android/'))))
@@ -323,7 +330,12 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   trava('Por voz: aviso do microfone e dúvidas legíveis no fundo claro (Aurora e Marca)', claro('\\.cv-libera', 'color') && claro('\\.cv-libera p', 'color')
     && claro('\\.cv-libera-bts button', 'color') && claro('\\.cv-libera-bts \\.cv-libera-sim', 'background') && claro('\\.cv-duvida', 'color')
     && claro('\\.cv-dica:not\\(\\.esq\\)', 'color') && /\[data-ap="aurora"\] \.cv-ok \{ color:color-mix\(in srgb, var\(--ok\)/.test(ap))
-  trava('Por voz: liberou o microfone, o botão vermelho volta para a vista', /async function liberarMic\(\) \{[\s\S]*?if \(fluxo\) \{[\s\S]*?querySelector\('\.cv-mic'\)\?\.scrollIntoView\(\{ block: 'center'/.test(cv))
+  const rolar = tentar(() => new Function(stripTypeScriptTypes(trecho('src/telas/ComandoVoz.tsx', 'export function quantoRolar', '\n}').replace('export ', '')) + '\nreturn quantoRolar')())
+  const ordem = cv.indexOf('className="cv-libera"'), oMic = cv.indexOf("className={'cv-mic'")
+  trava('Por voz: o botão de gravar nunca fica atrás da barra de baixo e o aviso do microfone vem abaixo dele', Boolean(rolar)
+    && rolar(800, 740, 400) === 72 && rolar(600, 740, 400) === 0 && rolar(1200, 740, 300) === 228
+    && oMic > 0 && ordem > oMic && /ref=\{micRef\}/.test(cv) && /ver\(mic\.bottom\)/.test(cv) && /if \(aviso\) ver\(aviso\.bottom \+ 48\)/.test(cv)
+    && /\}, \[passo, micBloq, micDeVez, micAviso, arquivos\.length, audio, pergunta\]\)/.test(cv) && /'\.dock, \.dock \.central'/.test(cv))
 }
 // 14/12 (sugestão 1): chamados ficam no Time Resolve. Nenhum atalho do Nosso Time pode mandar para "#chamados" do Time em Campo,
 // que lá não existe mais e cai no início. Todo atalho de chamado passa por LINK_CHAMADOS (src/lib/sites.ts).
