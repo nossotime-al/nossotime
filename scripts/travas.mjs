@@ -535,6 +535,48 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   ver('uma escuta só para a lista inteira', /useSyncExternalStore/.test(ler('src/lib/usarAssuntos.ts')))
   trava(`Assuntos nos cartões: lista da secretaria, até 3 por cartão, filtro e relatório${erros.length ? ' — falhou: ' + erros.join(', ') : ''}`, erros.length === 0)
 }
+// ---- 14/12 (dono: "as correções de falhas... deixe uma trava para não voltar") ----
+// 15) Botão central "Criar" para todos (#226). Já voltou uma vez por engano para "Comando"/"Tarefa" (#224).
+//     As opções ficam com os nomes originais: Comando, Criar Monitoramento, Criar Monitoramento de Obras, Lembrete.
+{
+  const app = semComentario(ler('src/App.tsx')), novo = semComentario(ler('src/telas/NovoItem.tsx'))
+  const central = (app.match(/<a href="#novo" className=\{'central'[\s\S]*?<\/a>/) ?? [''])[0]
+  trava('Botão central diz "Criar" para todos (não volta para Comando/Tarefa)', /aria-label="Criar"/.test(central) && /<span>Criar<\/span>/.test(central)
+    && !/nucleo \? 'Comando' : 'Tarefa'|Novo Comando|Nova Tarefa/.test(central))
+  trava('Opções do Criar com os nomes originais (Criar Monitoramento, Criar Monitoramento de Obras, Lembrete)',
+    /\/> Criar Monitoramento<\/button>/.test(novo) && /\/> Criar Monitoramento de Obras<\/button>/.test(novo) && /\/> Lembrete<\/button>/.test(novo)
+    && !/>\s*Acompanhar( obra)?\s*<|Comando aberto<\/button>/.test(novo))
+}
+// 16) Atualizar (#218 a #221, #225, #228): animação de tela inteira em cada aparência, termina com o nome nossotime.
+//     no meio da tela (leitura de 2,4 s, não pode ficar mais curta) e só recarrega o app quando saiu versão nova.
+{
+  const at = ler('src/telas/Atualizar.tsx'), css = ler('src/telas/atualizar-anim.css'), app = ler('src/App.tsx')
+  const num = (n) => Number((at.match(new RegExp(`const ${n} = (\\d+)`)) ?? [])[1])
+  trava('Atualizar: uma animação por aparência (Aurora, Cockpit, Marca) na tela inteira', /import '\.\/atualizar-anim\.css'/.test(at)
+    && /a === 'aurora' \? 'au' : a === 'cockpit' \? 'ck' : 'mc'/.test(at) && /createPortal\(/.test(at) && /className=\{`aa aa-\$\{tema\}/.test(at)
+    && ['.aa-au', '.aa-ck', '.aa-mc', '.aa-logo'].every((c) => css.includes(c)) && /import \{ AvisoVersao, BotaoAtualizar \} from '\.\/telas\/Atualizar'/.test(app))
+  trava('Atualizar: termina com o nome nossotime. no meio da tela, leitura de 2,4 s', num('LENDO') >= 2400 && num('MARCA') >= 1600
+    && /<div className="aa-logo"><img [^>]*alt="nossotime\."/.test(at) && /setFase\('marca'\)/.test(at))
+  trava('Atualizar: só recarrega com versão nova; sem versão nova a tela volta na hora', /versaoPublicada\(\)\.then\(\(v\) => Boolean\(v && v !== __VERSAO__\)\)/.test(at)
+    && /if \(nova\) \{ void atualizarAgora\(\); return \}/.test(at) && /useAtualizarComNumeros\(true\)/.test(at))
+}
+// 17) Entrada sem cliente fixo (#217 + timeadm #101): nada de "Maceió" nem frase de um cliente; nome e frase vêm do
+//     Time ADM (config/marca_nome e config/marca_frase); sem frase, a frase geral que não cita cidade nem área.
+{
+  const ent = semComentario(ler('src/telas/Entrada.tsx')), app = semComentario(ler('src/App.tsx'))
+  const marca = trecho('src/telas/Entrada.tsx', 'const TEXTO_MARCA', '\n}')
+  trava('Entrada sem cidade fixa: nome e frase vêm de cada cliente', marca.length > 0 && !/Macei|gabinete à escola|SEMED/i.test(marca)
+    && /orgaos\/\$\{ORG\}\/config\/marca_frase/.test(ent) && /orgaos\/\$\{ORG\}\/config\/marca_nome/.test(ent) && /\{frase \|\| t\.sub\}/.test(ent)
+    && !/useState\('SEMED Macei|useState\('[^']*Macei/.test(app + ent))
+}
+// 18) Abertura sem o logo parado (#228): com o perfil guardado no aparelho o app abre direto enquanto confere no banco;
+//     o banco continua mandando e ao sair os perfis guardados são apagados.
+{
+  const app = semComentario(ler('src/App.tsx'))
+  trava('Abertura sem o logo parado: abre com o perfil guardado e o banco confere', /const chavePerfil = \(uid: string\) => `nt_eu:\$\{uid\}:\$\{INST\}:\$\{ORG\}`/.test(app)
+    && /setEu\(lerVisita\(\) \? undefined : perfilGuardado\(user\.uid\)\)/.test(app) && /m && m\.ativo && m\.id === uid \? m : undefined/.test(app)
+    && /if \(!u\) \{ setEu\(null\); esquecerPerfis\(\) \}/.test(app) && /guardarPerfil\(user\.uid, null\); return semPerfil\(\)/.test(app) && /guardarPerfil\(user\.uid, m\); setEu\(m\)/.test(app))
+}
 await import('../src/chamada/trava.mjs')
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')
