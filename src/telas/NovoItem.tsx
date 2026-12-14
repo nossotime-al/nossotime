@@ -2,7 +2,7 @@ import { Ajuda } from './Ajuda'
 import { useEffect, useState } from 'react'
 import { criarAssunto, criarItem, enviarParaSecretaria, gerarEtapas, escutarPessoasDe, type SecretarioInst } from '../lib/dados'
 import { ORG } from '../lib/firebase'
-import { assinatura, doCampo, ehNucleo, euTopo, NIVEIS, paraCampo, podeMarcar, type Formato, type Membro, type Nivel } from '../lib/modelo'
+import { assinatura, doCampo, ehNucleo, podeLembrete, euTopo, NIVEIS, paraCampo, podeMarcar, type Formato, type Membro, type Nivel } from '../lib/modelo'
 import { EscolherArquivos, EscolherPessoas, TextoComArroba, Titulo, marcadosNoTexto, useAcao } from '../ui'
 import { NovoAberto } from './Abertos'
 import { ComandoVoz, EscolhaComando, type EnvioComando, type PreLembrete } from './ComandoVoz'
@@ -22,8 +22,10 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
   const tipo: 'comando' | 'chamado' = nucleo ? 'comando' : 'chamado'
   const nomeTipo = nucleo ? 'Comando' : 'Tarefa'
   const [formato, setFormato] = useState<Formato>('simples')
-  // Lembrete (antes "Comando aberto"): só o Núcleo; sem responsável, vai para as Demandas de quem criou
-  const [aberto, setAberto] = useState(() => nucleo && location.hash === '#novo/aberto')
+  // Lembrete (antes "Comando aberto"): sem responsável, vai para as Demandas de quem criou.
+  // Dono 14/12: Servidor(a) e gabinetes também criam (antes só o Núcleo)
+  const lembrete = podeLembrete(eu.tipo)
+  const [aberto, setAberto] = useState(() => lembrete && location.hash === '#novo/aberto')
   // 14/12: lembrete falado no Por voz abre o formulário de Lembrete já preenchido
   const [preLembrete, setPreLembrete] = useState<PreLembrete | undefined>()
   const [nivel, setNivel] = useState<Nivel>('normal')
@@ -113,7 +115,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
       <button type="button" className={'opcao' + (!aberto && formato === 'simples' ? ' on' : '')} onClick={() => { setAberto(false); setFormato('simples') }}><Icone n="avisos" t={20} /> {nomeTipo}</button>
       <button type="button" className={'opcao' + (!aberto && formato === 'monitoramento' ? ' on' : '')} onClick={() => { setAberto(false); setFormato('monitoramento') }}><Icone n="grafico" t={20} /> Criar Monitoramento</button>
       {nucleo && <button type="button" className={'opcao' + (!aberto && formato === 'obra' ? ' on' : '')} onClick={() => { setAberto(false); setFormato('obra') }}><Icone n="unidades" t={20} /> Criar Monitoramento de Obras</button>}
-      {nucleo && <button type="button" className={'opcao' + (aberto ? ' on' : '')} onClick={() => { setAberto(true); setSec(ORG) }}><Icone n="relogio" t={20} /> Lembrete</button>}
+      {lembrete && <button type="button" className={'opcao' + (aberto ? ' on' : '')} onClick={() => { setAberto(true); setSec(ORG) }}><Icone n="relogio" t={20} /> Lembrete</button>}
     </div>
   )
   if (aberto) return (

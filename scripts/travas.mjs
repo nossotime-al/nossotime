@@ -777,6 +777,21 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   const bloco = st.slice(st.indexOf('match /perfis/{uid}/{arquivo}'), st.indexOf('\n    }', st.indexOf('match /perfis/{uid}/{arquivo}')))
   trava('Storage: só a própria pessoa grava a foto em perfis/{uid} (até 1 MB, imagem)', /allow create, update: if request\.auth != null && request\.auth\.uid == uid\s+&& request\.resource\.size < 1024 \* 1024/.test(bloco) && /allow get: if request\.auth != null;/.test(bloco))
 }
+// 23) Lembrete no botão Criar (dono 14/12): Servidor(a) e gabinetes também veem e criam lembrete (não só o Núcleo).
+{
+  const mod = ler('src/lib/modelo.ts'), novo = ler('src/telas/NovoItem.tsx'), cx = ler('src/telas/Caixa.tsx')
+  trava('Lembrete no Criar para Servidor(a) e gabinetes (não só o Núcleo)',
+    /export const podeLembrete = \(t\?: Tipo\) => ehNucleo\(t\) \|\| t === 'setor'/.test(mod)
+    && /ehNucleo = \(t\?: Tipo\) => t === 'secretario' \|\| t === 'gabinete' \|\| t === 'assessoria' \|\| ehGabinetePrefeito\(t\)/.test(mod)
+    && /const lembrete = podeLembrete\(eu\.tipo\)/.test(novo) && /\{lembrete && <button[^\n]*> Lembrete<\/button>\}/.test(novo)
+    && /useAbertos\(eu && comLembrete \? eu\.id : ''\)/.test(cx)
+    && /const podeLembrete = true/.test(ler('functions/comandoVoz.js')))
+}
+{
+  const ab = tentar(() => JSON.parse(ler('firebase/database.rules.json')).rules.instituicoes.$inst.orgaos.$org.abertos)
+  const w = ab?.$uid?.['.write'] ?? ''
+  trava('Banco: Servidor grava o próprio lembrete, e só o próprio (abertos/{uid})', w.endsWith('&& (auth.uid === $uid))') && !w.includes("=== 'secretario'") && !String(ab?.['.write'] ?? '').length)
+}
 await import('../src/chamada/trava.mjs')
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

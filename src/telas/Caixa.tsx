@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { atrasado, ehNucleo, fechado, type Item, type Membro } from '../lib/modelo'
+import { atrasado, ehNucleo, fechado, podeLembrete, type Item, type Membro } from '../lib/modelo'
 import { MeusAbertos, useAbertos } from './Abertos'
 import { CartaoItem, Titulo } from '../ui'
 import { ordenar } from './Painel'
@@ -16,7 +16,9 @@ const FILTROS = [
 
 export function Caixa({ itens, filtro, ir, veTudo, eu, notificacoes = [] }: { itens: Item[]; filtro: string; ir: (h: string) => void; veTudo: boolean; eu?: Membro; notificacoes?: Notificacao[] }) {
   const novidades = novidadesPorCartao(notificacoes)
-  const abertos = useAbertos(eu && ehNucleo(eu.tipo) ? eu.id : '')
+  // Lembretes (dono 14/12): todo perfil que cria lembrete vê a própria lista, inclusive Servidor(a)
+  const comLembrete = Boolean(eu && podeLembrete(eu.tipo))
+  const abertos = useAbertos(eu && comLembrete ? eu.id : '')
   const meus = Boolean(eu && ehNucleo(eu.tipo))
   const [busca, setBusca] = useState('')
   // sugestão 9 (14/12, desenho A): filtro por assunto, junto com o da situação; fica guardado na aba
@@ -56,8 +58,8 @@ export function Caixa({ itens, filtro, ir, veTudo, eu, notificacoes = [] }: { it
   const nomeLista = meus ? 'Meus comandos' : 'Minhas tarefas'
   return (
     <div className="dem">
-      {meus && eu && (filtro === 'meus' || !filtro) && <><Titulo sobre={veTudo ? 'VISÃO DO SECRETÁRIO' : 'MINHAS DEMANDAS'} titulo="Demandas" /><MeusAbertos eu={eu} lista={abertos} /></>}
-      {meus && eu && filtro && filtro !== 'meus' && abertos.some((a) => !a.resolvido_em) && <button className="ab-atalho" onClick={() => ir('#caixa/meus')}>Meus lembretes · {abertos.filter((a) => !a.resolvido_em).length}<span>›</span></button>}
+      {comLembrete && eu && (filtro === 'meus' || !filtro) && <><Titulo sobre={veTudo ? 'VISÃO DO SECRETÁRIO' : 'MINHAS DEMANDAS'} titulo="Demandas" /><MeusAbertos eu={eu} lista={abertos} /></>}
+      {comLembrete && eu && filtro && filtro !== 'meus' && abertos.some((a) => !a.resolvido_em) && <button className="ab-atalho" onClick={() => ir('#caixa/meus')}>Meus lembretes · {abertos.filter((a) => !a.resolvido_em).length}<span>›</span></button>}
       <Titulo sobre={veTudo ? 'VISÃO DO SECRETÁRIO · TUDO' : 'MINHAS DEMANDAS'} titulo={nomeLista}><BotaoRelatorio gerar={(d) => relatorioItens(lista, d, nomeLista, `${FILTROS.find((x) => x.f === f)?.t}${nomeAssunto ? ` · assunto: ${nomeAssunto}` : ''}${b ? ` · busca: ${busca}` : ''}`, todosAssuntos)} /></Titulo>
       <div className="filtros dem-filtros" role="group" aria-label="Filtrar">{FILTROS.map((x) => <button key={x.f} type="button" aria-pressed={x.f === f} className={'pilula' + (x.f === f ? ' on' : '')} onClick={() => ir('#caixa/' + x.f)}>{x.t}<span className="dem-conta">{conta(x.f)}</span></button>)}</div>
       <FiltroA assuntos={todosAssuntos} conta={contaAssuntos} ativo={asF} mudar={mudarAssunto} />

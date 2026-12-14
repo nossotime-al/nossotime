@@ -37,7 +37,7 @@ async function comandoVoz({ u, inst, org, corpo, comLimite }) {
     .map((p) => ({ id: p.id, nome: txt(p.nome, 80), cargo: txt(p.cargo, 80), setor: txt(p.setor, 80), secretaria: txt(p.secretaria, 100), usuario: txt(p.usuario, 40) }))
   if (!pessoas.length) throw Object.assign(new Error('Não há ninguém que você possa marcar agora.'), { codigo: 400 })
   const podeObra = corpo.pode_obra === true
-  const podeLembrete = podeObra // lembrete é só do Núcleo, como no formulário manual
+  const podeLembrete = true // dono 14/12: todo perfil cria lembrete (Servidor e gabinetes também), como no formulário manual
   const antes = txt(corpo.antes, 4000)
   const nomeTipo = corpo.nome_tipo === 'Tarefa' ? 'Tarefa' : 'Comando'
   const agora = new Date()
