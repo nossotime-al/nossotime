@@ -985,6 +985,27 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     && /newData\.child\('por'\)\.val\(\) === auth\.uid/.test(r?.$id?.['.validate'] ?? '') && Boolean(r?.$id?.$outro)
     && /testar-regras-metas\.mjs/.test(ler('.github/workflows/central-robos.yml')))
 }
+// Sugestão 24 (dono escolheu a opção A, 14/12): compras e contratos do PNCP, por secretaria.
+{
+  const cc = ler('src/telas/ComprasContratos.tsx'), dt = ler('src/telas/DadosTela.tsx'), pn = ler('functions/pncp.js')
+  const fx = tentar(() => new Function(stripTypeScriptTypes(trecho('src/telas/ComprasContratos.tsx', 'function siglaDe', '\n}') + '\n' + trecho('src/telas/ComprasContratos.tsx', 'function curto', '\n}')) + '\nreturn { siglaDe, curto }')())
+  trava('Compras: Saúde é SMS, sigla do nome vira pílula, nome sem "Secretaria Municipal de"',
+    Boolean(fx) && fx.siglaDe('Secretaria Municipal de Saude', 'saude') === 'SMS' && fx.siglaDe('Secretaria Municipal de Educacao - Semed', 'educacao') === 'SEMED'
+    && fx.curto('Secretaria Municipal de Infraestrutura') === 'Infraestrutura' && fx.curto('Fundo Municipal de Saude') === 'Saude')
+  trava('Compras: quadro na grade e página do painel, com status e análise da IA',
+    /\{ id: 'compras', nome: 'Compras e contratos', icone: 'sacola' \}/.test(dt) && /if \(id === 'compras'\) return statusCompras\(cc, area\)/.test(dt)
+    && /\{atual === 'compras' && <PainelCompras d=\{cc\} area=\{area\}/.test(dt) && !/'compras'\]\.includes\(atual\)/.test(dt) && /sacola: 'M/.test(ler('src/icones.tsx')))
+  trava('Compras: secretário vê só a pasta dele (secretarias, compras e o número do quadro)',
+    (cc.match(/!area \|\| s\.area === area/g) || []).length >= 2 && /\(!area \|\| c\.area === area\)/.test(cc) && /c\.area === area\)\.length/.test(cc))
+  trava('Compras: botão só para a página oficial do PNCP, em aba nova e sem passar quem abriu',
+    /const linkOk = \(u\?: string\) => Boolean\(u && \/\^https:\\\/\\\/pncp\\\.gov\\\.br\\\/app\\\/\(contratos\|editais\)/.test(cc) && /target="_blank" rel="noopener noreferrer"/.test(cc)
+    && /linkOk\(item\.c\.link\)/.test(cc))
+  trava('Compras: a tela só lê (nada grava no banco) e a folha fecha por ref, devolvendo o foco',
+    !/\b(set|update|push|remove)\(ref\(/.test(cc) && !/from 'firebase\/database'/.test(cc) && /fecharRef\.current = fechar/.test(cc) && /antes\?\.focus\?\.\(\)/.test(cc))
+  trava('Compras: coleta só do cliente (sem Câmara e outra esfera) e mantém o último dado bom',
+    /if \(poder && poder !== 'E'\) return false/.test(pn) && /esfera === 'M'/.test(pn) && /mudou o formato dos contratos/.test(pn) && /voltou vazio para/.test(pn)
+    && /node functions\/testar-dados-publicos\.js/.test(ler('.github/workflows/travas-dados.yml')))
+}
 await import('../src/chamada/trava.mjs')
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

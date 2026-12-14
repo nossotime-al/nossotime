@@ -47,6 +47,8 @@ const P: Record<string, string> = {
   enviar: 'M4 12l16-8-6 16-2-7z',
   // sugestão 22: metas da Prefeitura (alvo)
   alvo: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16.5a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM12 12.6a.6.6 0 1 0 0-1.2.6.6 0 0 0 0 1.2z',
+  // sugestão 24: compras e contratos (sacola)
+  sacola: 'M5 8h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8zM9 8V6.5a3 3 0 0 1 6 0V8',
 }
 export type NomeIcone = keyof typeof P
 export function Icone({ n, t = 22, className }: { n: string; t?: number; className?: string }) {

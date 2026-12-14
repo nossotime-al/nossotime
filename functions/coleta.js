@@ -665,6 +665,18 @@ const FONTES = [
   ...require('./raiox').FONTES_RAIOX,
   // Recursos federais (dono 11/12): transferências da União por ministério, convênios e benefícios federais
   ...require('./federal').FONTES_FEDERAIS,
+  {
+    // Sugestão 24 (dono 14/12, opção A): compras abertas e contratos do cliente no PNCP, separados por secretaria.
+    // Só órgãos do próprio cliente (functions/pncp.js). O CNPJ do ente vem do Tesouro; os fundos e autarquias o PNCP mostra.
+    id: 'compras_pncp',
+    nome: 'Compras e contratos (PNCP)',
+    async coletar(lugar, { antigo, limiteMs }) {
+      const e = (await entes().catch(() => new Map())).get(String(lugar.codigo)) || {}
+      // prazo próprio abaixo do limite da fonte: grava o que já leu (parcial) antes de ser cortado
+      const prazoMs = Math.max(60e3, Math.round((limiteMs || LIMITE_MIN.compras_pncp * 60e3) * 0.75))
+      return require('./pncp').coletarPncp(lugar, { cnpjEnte: e.cnpj, antigo, prazoMs })
+    },
+  },
 ]
 
 /* ------------------------------------------------------------------ rodada */
@@ -679,7 +691,7 @@ const DEPOIS = { pni: 'sinasc' } // a vacinação usa os nascidos vivos como pop
 // raio-x: na sonda de 11/12 cada fonte levou de 2 a 90 segundos; o limite dá folga sem passar da trava da coleta diária
 const LIMITE_MIN = { pni: 40, sisvan: 60, educacao_inep: 20, repasses_estado: 15, cadunico: 15, emendas: 15,
   rx_hospitais: 3, rx_estrutura: 3, rx_producao: 3, rx_evitaveis: 2, rx_vida: 3, rx_doencas: 4, rx_cancer: 2, rx_aps: 3, rx_planos: 3,
-  transferencias_federais: 8, convenios_federais: 5, beneficios_federais: 5 }
+  transferencias_federais: 8, convenios_federais: 5, beneficios_federais: 5, compras_pncp: 8 }
 const LIMITE_PADRAO = 10
 const seg = (t) => `${Math.round((Date.now() - t) / 1000)}s`
 const hora = () => new Date().toISOString().slice(11, 19)
@@ -714,7 +726,7 @@ async function coletarInstituicao(inst, grupo, agora, soFontes, { fator = 1, log
     const min = Math.max(1, Math.round((LIMITE_MIN[f.id] || LIMITE_PADRAO) * fator))
     try {
       const antigo = (await db().ref(`${base}/${f.id}`).get()).val()
-      const d = await comLimite(f.coletar(lugar, { grupo, antigo, base, db }), min, f.nome)
+      const d = await comLimite(f.coletar(lugar, { grupo, antigo, base, db, limiteMs: min * 60e3 }), min, f.nome)
       // dado bom: grava por cima, com a data da coleta
       await db().ref(`${base}/${f.id}`).set({ ...d, nome: f.nome, local_nome: lugar.tipo === 'municipio' ? `${lugar.nome} (${lugar.uf})` : lugar.nome, local_codigo: lugar.codigo, coletado_em: Date.now(), tentativa_em: Date.now() })
       resumo.ok.push(f.id)
@@ -777,7 +789,7 @@ const SO_COLETA_DIARIA = ['sisvan']
 const QUADROS = { ibge: ['alfabetizacao', 'ibge_perfil'], emendas: ['emendas'], siconfi: ['siconfi'], repasses: ['repasses_estado'],
   educacao: ['educacao_inep'], datasus: ['sih', 'sia', 'cnes', 'leitos', 'rx_hospitais', 'rx_estrutura', 'rx_producao', 'rx_evitaveis', 'rx_aps', 'rx_planos'],
   datasus2: ['sinan', 'pni', 'sim', 'sinasc', 'siscan', 'sisvan', 'rx_vida', 'rx_doencas', 'rx_cancer'], assistencia: ['cadunico'],
-  transferencias: ['transferencias_federais'], convenios: ['convenios_federais'], beneficios: ['beneficios_federais'] }
+  transferencias: ['transferencias_federais'], convenios: ['convenios_federais'], beneficios: ['beneficios_federais'], compras: ['compras_pncp'] }
 functions.http('atualizarDados', async (req, res) => {
   const o = req.get('Origin') || ''
   if (ORIGENS.includes(o) || /^http:\/\/localhost:\d+$/.test(o)) res.set('Access-Control-Allow-Origin', o)

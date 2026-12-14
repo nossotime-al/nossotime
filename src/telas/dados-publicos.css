@@ -254,3 +254,52 @@
 .mt-tirar { display: block; width: 100%; margin-top: 6px; padding: 10px; border: 0; background: none; color: var(--alerta); font-weight: 600; cursor: pointer }
 .mt-quem { margin: 12px 0 0; font-size: 12px; color: var(--suave); text-align: center }
 @media (prefers-reduced-motion: reduce) { .mt-trilha i, .mt-folha, .mt-fundo, .mt-aviso, .mt-cartao { transition: none; animation: none } }
+
+/* Sugestão 24 (dono escolheu a opção A, 14/12): compras e contratos do PNCP por secretaria (src/telas/ComprasContratos.tsx) */
+.cc-pil { display:inline-block; font-style:normal; font-size:10.5px; font-weight:800; letter-spacing:.06em; padding:3px 8px; border-radius:99px; color:var(--c); background:color-mix(in srgb, var(--c) 15%, transparent); white-space:nowrap }
+.cc-a .urg, .cc-folha .urg { color:var(--alerta) !important }
+.cc-barra { display:block; height:8px; border-radius:6px; background:var(--chip); overflow:hidden; grid-column:1/-1 }
+.cc-barra i { display:block; height:100%; border-radius:6px; background:linear-gradient(90deg, color-mix(in srgb, var(--c, var(--acento)) 65%, transparent), var(--c, var(--acento))); animation:cc-cresce .9s cubic-bezier(.2,.8,.2,1) both; transform-origin:left }
+@keyframes cc-cresce { from { transform:scaleX(0) } }
+.cc-linha { all:unset; box-sizing:border-box; cursor:pointer; display:flex; gap:12px; align-items:center; width:100%; padding:12px 4px; border-top:1px solid var(--linha); transition:background .15s }
+.cc-linha:hover { background:color-mix(in srgb, var(--acento) 5%, transparent) } .cc-linha:active { transform:scale(.995) }
+.cc-linha-t { flex:1; min-width:0; display:grid; gap:3px; justify-items:start }
+.cc-linha-t b { font-size:14px; color:var(--texto); line-height:1.3; font-weight:600 } .cc-linha-t small { font-size:12px; color:var(--suave) }
+.cc-linha-v { display:grid; justify-items:end; gap:2px; text-align:right; flex:none } .cc-linha-v b { font-size:15px; color:var(--texto); font-variant-numeric:tabular-nums } .cc-linha-v small { font-size:11.5px; color:var(--suave) }
+.cc-a-lista.solta { margin-top:6px }
+/* A */
+.cc-kpis { display:grid; grid-template-columns:1.4fr 1fr 1fr; gap:8px; margin:14px 0 }
+.cc-kpis span { padding:12px; border-radius:16px; background:var(--chip); display:grid; gap:4px } .cc-kpis small { font-size:11.5px; color:var(--suave) } .cc-kpis b { font-size:22px; color:var(--texto); font-variant-numeric:tabular-nums; letter-spacing:-.02em }
+.cc-kpis .urg { background:color-mix(in srgb, var(--alerta) 10%, var(--chip)) } .cc-kpis .urg b { color:var(--alerta) }
+.cc-abas { margin-bottom:6px }
+.cc-a-sec { border-top:1px solid var(--linha) } .cc-a-sec:first-child { border-top:0 }
+.cc-a-sec-b { all:unset; box-sizing:border-box; cursor:pointer; width:100%; display:grid; grid-template-columns:1fr auto; gap:8px 10px; align-items:center; padding:14px 2px }
+.cc-a-sec-t { display:flex; align-items:center; gap:8px; min-width:0 } .cc-a-sec-t b { font-size:14.5px; color:var(--texto) } .cc-a-sec-t small { font-size:12px; color:var(--suave) }
+.cc-a-sec-v { font-size:16px; color:var(--texto); font-variant-numeric:tabular-nums }
+.cc-a-sec.on .cc-a-sec-b { padding-bottom:8px }
+.cc-a-lista { padding-left:10px; border-left:2px solid var(--linha); margin:0 0 12px 4px; animation:cc-abre .25s ease-out } .cc-a-lista.solta { padding-left:0; border:0; margin:6px 0 0 }
+@keyframes cc-abre { from { opacity:0; transform:translateY(-4px) } }
+/* folha */
+.cc-fundo { position:fixed; inset:0; z-index:1000; display:flex; align-items:flex-end; justify-content:center; background:color-mix(in srgb, var(--texto) 38%, transparent); animation:cc-in .2s }
+.cc-folha { width:100%; max-width:560px; max-height:92vh; overflow-y:auto; padding:8px 18px max(18px, env(safe-area-inset-bottom)); border-radius:24px 24px 0 0; background:var(--cartao); color:var(--texto); animation:cc-sobe .32s cubic-bezier(.2,.8,.2,1) }
+.cc-folha:focus { outline:none }
+@media (min-width:700px) { .cc-fundo { align-items:center } .cc-folha { border-radius:24px } }
+@keyframes cc-in { from { opacity:0 } } @keyframes cc-sobe { from { transform:translateY(40px); opacity:0 } }
+.cc-pega { display:block; width:40px; height:5px; border-radius:3px; background:var(--linha); margin:2px auto 10px }
+.cc-folha-cab { display:flex; align-items:center; gap:8px } .cc-folha-cab small { flex:1; color:var(--suave); font-size:12px }
+.cc-folha h2 { font-size:19px; line-height:1.3; margin:12px 0 14px; letter-spacing:-.01em }
+.cc-dois { display:grid; grid-template-columns:1fr 1fr; gap:8px } .cc-dois span { padding:12px; border-radius:14px; background:var(--chip); display:grid; gap:4px } .cc-dois small { font-size:11.5px; color:var(--suave) } .cc-dois b { font-size:14.5px }
+.cc-rot { margin:16px 0 6px; font-size:11px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:var(--suave) }
+.cc-vig { height:10px; border-radius:6px; background:var(--chip); overflow:hidden } .cc-vig i { display:block; height:100%; background:var(--acento); border-radius:6px; animation:cc-cresce .9s cubic-bezier(.2,.8,.2,1) both; transform-origin:left } .cc-vig.urg i { background:var(--alerta) }
+.cc-vig-t { display:flex; justify-content:space-between; margin-top:6px; font-size:12px; color:var(--suave) }
+.cc-situ { display:flex; align-items:center; gap:8px; margin:14px 0 0; font-weight:600; font-size:14px } .cc-situ i { width:9px; height:9px; border-radius:50%; background:var(--ok); box-shadow:0 0 0 4px color-mix(in srgb, var(--ok) 20%, transparent); animation:cc-pulsa 1.6s infinite }
+@keyframes cc-pulsa { 50% { box-shadow:0 0 0 7px color-mix(in srgb, var(--ok) 5%, transparent) } }
+.cc-quem { margin:16px 0 12px; font-size:12.5px; color:var(--suave) }
+.cc-pncp { width:100%; justify-content:space-between; min-height:50px; border-radius:14px }
+
+.cc-a button:focus-visible, .cc-folha button:focus-visible, .cc-folha a:focus-visible { outline:2px solid var(--acento); outline-offset:2px }
+a.cc-pncp { display:flex; align-items:center; gap:8px; padding:0 16px; text-decoration:none; font-weight:700; box-sizing:border-box }
+.cc-mais { margin:6px 0 2px; width:100% ; justify-content:center }
+@media (min-width:700px) { .cc-kpis b { font-size:26px } }
+@media (prefers-reduced-motion:reduce) { .cc-a *, .cc-fundo, .cc-folha, .cc-folha * { animation:none !important; transition:none !important } }
+

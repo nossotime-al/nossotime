@@ -414,6 +414,119 @@ teste('transferências: só o dinheiro do próprio cliente, por lista do que ent
   assert.match(src, /g\.v === VERSAO_TRANSF/, 'mês guardado sem a versão nova tem que ser relido')
 })
 
+/* ---------- Sugestão 24 (dono 14/12): compras e contratos do PNCP, por secretaria, só do cliente */
+const MACEIO = { tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' }
+const ENTE = '12200135000180'
+const FUNDO = '11111111000191'
+function pncpFalso({ zerado = false, vazio = false } = {}) {
+  const resp = (status, corpo) => ({ status, ok: status >= 200 && status < 300, text: async () => (corpo === undefined ? '' : JSON.stringify(corpo)) })
+  const org = (cnpj, razao, esfera = 'M', poder = 'E') => ({ cnpj, razaoSocial: razao, esferaId: esfera, poderId: poder })
+  const un = (nome, cod = '2704302') => ({ nomeUnidade: nome, codigoIbge: cod, municipioNome: 'Maceió', ufSigla: 'AL' })
+  const compras = [
+    { numeroControlePNCP: `${FUNDO}-1-000010/2026`, objetoCompra: 'Merenda escolar', valorTotalEstimado: 900000, modalidadeNome: 'Pregão Eletrônico', dataEncerramentoProposta: '2026-12-20T10:00:00', orgaoEntidade: org(FUNDO, 'FUNDO MUNICIPAL DE EDUCACAO'), unidadeOrgao: un('SECRETARIA MUNICIPAL DE EDUCACAO - SEMED') },
+    { numeroControlePNCP: `${FUNDO}-1-000009/2026`, objetoCompra: 'Já fechou', valorTotalEstimado: 1, dataEncerramentoProposta: '2026-12-01T10:00:00', orgaoEntidade: org(FUNDO, 'FUNDO MUNICIPAL DE EDUCACAO'), unidadeOrgao: un('SEMED') },
+    { numeroControlePNCP: '22222222000100-1-000001/2026', objetoCompra: 'Café da Câmara', valorTotalEstimado: 5000, dataEncerramentoProposta: '2026-12-22', orgaoEntidade: org('22222222000100', 'CAMARA MUNICIPAL DE MACEIO', 'M', 'L'), unidadeOrgao: un('CAMARA') },
+    { numeroControlePNCP: '33333333000100-1-000001/2026', objetoCompra: 'Obra da universidade federal', valorTotalEstimado: 7000, dataEncerramentoProposta: '2026-12-22', orgaoEntidade: org('33333333000100', 'UNIVERSIDADE FEDERAL DE ALAGOAS', 'F'), unidadeOrgao: un('UFAL') },
+  ]
+  const contrato = (cnpj, seq, valor, unidade, razao, fim, extra = {}) => ({ numeroControlePNCP: `${cnpj}-2-${String(seq).padStart(6, '0')}/2026`, objetoContrato: `Contrato ${seq}`, valorGlobal: zerado ? 0 : valor, valorInicial: zerado ? 0 : valor,
+    nomeRazaoSocialFornecedor: 'EMPRESA EXEMPLO LTDA', dataAssinatura: '2026-05-02', dataVigenciaFim: fim, tipoContrato: { nome: 'Contrato' }, orgaoEntidade: org(cnpj, razao), unidadeOrgao: un(unidade), ...extra })
+  const pedidos = []
+  const f = async (url) => {
+    const u = new URL(url)
+    pedidos.push(u.pathname + '?' + u.searchParams.toString())
+    if (u.pathname.endsWith('/v1/contratacoes/proposta')) {
+      if (!u.searchParams.get('codigoModalidadeContratacao')) return resp(400, { message: 'modalidade obrigatória' })
+      return u.searchParams.get('codigoModalidadeContratacao') === '6' && !vazio ? resp(200, { data: compras, totalPaginas: 1 }) : resp(204)
+    }
+    if (u.pathname.endsWith('/v1/contratos')) {
+      if (vazio || u.searchParams.get('dataInicial') !== '20261201') return resp(204)
+      const cnpj = u.searchParams.get('cnpjOrgao')
+      if (cnpj === ENTE) return resp(200, { data: [
+        contrato(ENTE, 1, 550000, 'SECRETARIA MUNICIPAL DE INFRAESTRUTURA', 'MUNICIPIO DE MACEIO', '2027-01-20', { numeroRetificacao: 1 }),
+        contrato(ENTE, 2, 120000, 'PREFEITURA MUNICIPAL DE MACEIO', 'MUNICIPIO DE MACEIO', '2027-09-01'),
+        contrato(ENTE, 1, 500000, 'SECRETARIA MUNICIPAL DE INFRAESTRUTURA', 'MUNICIPIO DE MACEIO', '2027-01-20'),
+      ], totalPaginas: 1 })
+      if (cnpj === FUNDO) return resp(200, { data: [contrato(FUNDO, 3, 300000, 'SECRETARIA MUNICIPAL DE EDUCACAO - SEMED', 'FUNDO MUNICIPAL DE EDUCACAO', '2027-06-30')], totalPaginas: 1 })
+      return resp(204)
+    }
+    return resp(404, {})
+  }
+  return { f, pedidos }
+}
+
+teste('PNCP: compras e contratos só do cliente, separados por secretaria', async () => {
+  const pncp = require('./pncp')
+  const { f, pedidos } = pncpFalso()
+  pncp._paraTeste({ fetch: f, espera: async () => {} })
+  const d = await pncp.coletarPncp(MACEIO, { cnpjEnte: ENTE, agora: Date.parse('2026-12-14T12:00:00Z') })
+  // sem modalidade a API pediu uma: procurou por modalidade
+  assert.ok(pedidos.some((p) => /codigoModalidadeContratacao=6/.test(p)), 'não procurou por modalidade')
+  // compras: a Câmara, a universidade federal e a que já fechou ficam de fora
+  assert.deepStrictEqual(d.compras.map((c) => c.objeto), ['Merenda escolar'])
+  assert.strictEqual(d.compras[0].area, 'educacao')
+  assert.strictEqual(d.compras[0].link, `https://pncp.gov.br/app/editais/${FUNDO}/2026/10`)
+  // o fundo achado na compra entra na lista e os contratos dele são lidos
+  assert.ok(d.cnpjs.some((o) => o.cnpj === FUNDO && o.esfera === 'M'), 'fundo da compra não entrou')
+  assert.ok(!d.cnpjs.some((o) => o.cnpj === '22222222000100' || o.cnpj === '33333333000100'), 'Câmara ou órgão federal entrou')
+  // retificação: fica a versão nova (550 mil), não soma as duas
+  assert.strictEqual(d.total.quantos, 3)
+  assert.strictEqual(d.total.valor, 550000 + 120000 + 300000)
+  assert.strictEqual(d.total.vencem_60, 1)
+  const inf = Object.values(d.secretarias).find((s) => /Infraestrutura/.test(s.nome))
+  assert.ok(inf && inf.area === 'urbanismo' && inf.total === 550000 && inf.vencem_60 === 1, 'Infraestrutura errada')
+  assert.strictEqual(inf.contratos[0].link, `https://pncp.gov.br/app/contratos/${ENTE}/2026/1`)
+  // unidade genérica ("Prefeitura Municipal") vira o nome do órgão
+  assert.ok(Object.values(d.secretarias).some((s) => s.nome === 'Municipio de Maceio' && s.total === 120000), 'unidade genérica não virou o órgão')
+  const edu = Object.values(d.secretarias).find((s) => s.area === 'educacao')
+  assert.ok(edu && edu.total === 300000, 'SEMED sem o contrato do fundo')
+  assert.ok(!d.parcial && !d.pendentes)
+  // secretário: só a pasta dele, na tela e na IA
+  const r = pncp.recortar(d, 'educacao')
+  assert.deepStrictEqual(Object.values(r.secretarias).map((s) => s.area), ['educacao'])
+  assert.strictEqual(r.total.valor, 300000); assert.strictEqual(r.compras.length, 1); assert.ok(!r.cnpjs)
+  assert.strictEqual(pncp.recortar(d, 'saude').total.valor, 0)
+  assert.strictEqual(pncp.recortar(d, null), d)
+  // a conferência aceita o que a coleta guardou e acusa órgão de outra esfera ou contrato solto
+  const { conferirCliente } = require('./conferencia-coleta')
+  const base = { nome: 'Maceió', resumo: { ok: [], falhou: [] }, lugar: MACEIO }
+  assert.deepStrictEqual(conferirCliente({ ...base, dados: { compras_pncp: d } }), [])
+  const ruim = JSON.parse(JSON.stringify(d))
+  ruim.cnpjs.push({ cnpj: '33333333000100', nome: 'Universidade Federal', esfera: 'F' })
+  ruim.secretarias.x = { nome: 'X', contratos: [{ id: '44444444000100-2-000001/2026', objeto: 'solto' }] }
+  const p = conferirCliente({ ...base, dados: { compras_pncp: ruim } })
+  assert.ok(p.some((x) => /não é da Prefeitura/.test(x)) && p.some((x) => /fora da lista/.test(x)), 'conferência não acusou: ' + p.join(' | '))
+})
+
+teste('PNCP: formato mudado, volta vazio ou nada achado mantém o último dado bom', async () => {
+  const pncp = require('./pncp')
+  const agora = Date.parse('2026-12-14T12:00:00Z')
+  pncp._paraTeste({ fetch: pncpFalso({ zerado: true }).f, espera: async () => {} })
+  await assert.rejects(pncp.coletarPncp(MACEIO, { cnpjEnte: ENTE, agora }), /mudou o formato/)
+  pncp._paraTeste({ fetch: pncpFalso({ vazio: true }).f, espera: async () => {} })
+  await assert.rejects(pncp.coletarPncp(MACEIO, { cnpjEnte: ENTE, agora, antigo: { total: { quantos: 40 } } }), /voltou vazio/)
+  await assert.rejects(pncp.coletarPncp(MACEIO, { cnpjEnte: '', agora }), /Não achei a Prefeitura/)
+  // prazo estourado: grava o que tem, marcado parcial, e o CNPJ que faltou vai primeiro na próxima rodada
+  pncp._paraTeste({ fetch: pncpFalso().f, espera: async () => {} })
+  const d = await pncp.coletarPncp(MACEIO, { cnpjEnte: ENTE, agora, prazoMs: -1 })
+  assert.strictEqual(d.parcial, true); assert.deepStrictEqual(d.pendentes, [ENTE])
+  // link só no formato do PNCP (nada montado de texto estranho)
+  assert.strictEqual(pncp.linkPncp('x/../y', 'contrato'), '')
+  assert.strictEqual(pncp.linkPncp(`${ENTE}-2-000123/2026`, 'contrato'), `https://pncp.gov.br/app/contratos/${ENTE}/2026/123`)
+})
+
+teste('PNCP: ligado na coleta, no botão e na IA; régua de área igual à da tela', async () => {
+  const f = coleta.FONTES.find((x) => x.id === 'compras_pncp')
+  assert.ok(f, 'compras_pncp fora da coleta')
+  assert.deepStrictEqual(coleta.QUADROS.compras, ['compras_pncp'])
+  assert.deepStrictEqual(ia.QUADROS.compras, ['compras_pncp'])
+  assert.ok(coleta.LIMITE_MIN.compras_pncp > 0)
+  const corpo = (src, nome) => { const i = src.indexOf(`function ${nome}(`); assert.ok(i >= 0, nome); return src.slice(src.indexOf('{', i), src.indexOf('\n}', i)).replace(/\s+/g, ' ') }
+  assert.strictEqual(corpo(fs.readFileSync(path.join(__dirname, 'pncp.js'), 'utf8'), 'areaDoOrgao'), corpo(ler('src/telas/DadosTela.tsx'), 'areaDoOrgao'), 'área do secretário diferente entre a tela e a IA de compras')
+  const src = fs.readFileSync(path.join(__dirname, 'ia.js'), 'utf8')
+  assert.match(src, /escopoMaisAreas\(u, inst, org, pedido, quadro\)/, 'compras na IA sem a área da tela')
+  assert.match(src, /f === 'compras_pncp' \? require\('\.\/pncp'\)\.recortar/, 'IA de compras sem o recorte do secretário')
+})
+
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {
