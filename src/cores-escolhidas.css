@@ -1670,3 +1670,4 @@ html[data-tema-banco] .aa-mc .aa-raios b { background:var(--tb-ouro) }
 html[data-tema-banco] .aa-au .aa-s1, html[data-tema-banco] .aa-au .aa-s2, html[data-tema-banco] .aa-au .aa-s3,
 html[data-tema-banco] .aa-ck .aa-s1, html[data-tema-banco] .aa-ck .aa-s2, html[data-tema-banco] .aa-ck .aa-s3 { stop-color:var(--tb-acento) }
 html[data-tema-banco] .aa-mc .aa-s1, html[data-tema-banco] .aa-mc .aa-s2, html[data-tema-banco] .aa-mc .aa-s3 { stop-color:var(--tb-ouro) }
+html[data-tema-banco] .aa-mc .aa-logo .aa-linha, html[data-tema-banco] .aa-au .aa-logo .aa-linha, html[data-tema-banco] .aa-ck .aa-logo .aa-linha { color:var(--tb-acento) }
