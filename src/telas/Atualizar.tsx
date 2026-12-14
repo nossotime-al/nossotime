@@ -51,16 +51,14 @@ export function useVersaoNova() {
  * Cada tela chama definirNumeros([...]) com os seus próprios dados; sem dados, mostra só "Atualizando".
  * ---------------------------------------------------------------------------------------------- */
 export type Cena = { rotulo: string; numero: number; sufixo?: string; cor?: string; texto?: string; serie?: number[] }
-let cenasAtuais: Cena[] = []
 let cenasJson = ''
 /** Pode ser chamada a cada desenho da tela: só grava quando os números mudam. */
 export function definirNumeros(cenas: Cena[]) {
   const novas = cenas.filter((c) => Number.isFinite(c.numero)).slice(0, 3)
   const j = JSON.stringify(novas)
   if (j === cenasJson) return
-  cenasAtuais = novas; cenasJson = j
+  cenasJson = j
   try { localStorage.setItem('nt-numeros', j) } catch { /* */ }
-}
 }
 const POR_CENA = 1500
 
