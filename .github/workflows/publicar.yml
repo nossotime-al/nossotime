@@ -34,6 +34,9 @@ jobs:
         run: node scripts/travas.mjs
       - name: Trava da "Entrar como" (dono 13/12)
         run: node scripts/trava-espelho.mjs
+      - name: Trava da senha de 6 dígitos nas ações importantes (dono 14/12)
+        id: travas_senha
+        run: node scripts/trava-senha.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with: { path: dist }
@@ -48,7 +51,7 @@ jobs:
         uses: actions/deploy-pages@v4
       - name: Avisar o dono no WhatsApp quando uma trava barrou a publicação
         # dono 13/12: o aviso só sai quando uma trava achou um erro já corrigido de volta; nada foi publicado
-        if: failure() && steps.travas.outcome == 'failure'
+        if: failure() && (steps.travas.outcome == 'failure' || steps.travas_senha.outcome == 'failure')
         working-directory: functions
         run: npm install --omit=dev --no-audit --no-fund --loglevel=error >/dev/null && node aviso-dono-rodar.js
         env:

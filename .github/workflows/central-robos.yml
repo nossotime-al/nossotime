@@ -25,6 +25,8 @@ jobs:
         run: node scripts/travas.mjs
       - name: Trava da "Entrar como" (dono 13/12)
         run: node scripts/trava-espelho.mjs
+      - name: Trava da senha de 6 dígitos nas ações importantes (dono 14/12)
+        run: node scripts/trava-senha.mjs
       - name: Robô dos comandos que se repetem, num banco de teste (sugestão 3, 14/12)
         # o robô roda de hora em hora com o código do main: aqui ele cria, passa a regra e não duplica antes de entrar
         run: |

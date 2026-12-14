@@ -253,7 +253,7 @@ export function MeusBlocos({ eu }: { eu: Membro }) {
 }
   return (
     <section className="bloco pe-blocos">
-      <h2>Meus blocos {podeCartao && bs.length >= 1 && <button className="mini quieto" onClick={() => setEditando(!editando)}>{editando ? 'Pronto' : 'Editar painel'}</button>}{editando && <button className="mini quieto" onClick={() => { if (window.confirm('Voltar os cartões ao layout normal?')) void remove(no('config', 'posicoes')).catch(() => undefined) }}>Restaurar posições</button>}</h2>
+      <h2>Meus blocos {podeCartao && bs.length >= 1 && <button className="mini quieto" onClick={() => { if (editando) setEditando(false); else void pedirSenha('Editar o painel de todos (mudar nome, ordem, cópia e lugar dos cartões).').then((ok) => { if (ok) setEditando(true) }) }}>{editando ? 'Pronto' : 'Editar painel'}</button>}{editando && <button className="mini quieto" onClick={() => void pedirSenha('Voltar os cartões do painel de todos ao lugar normal.').then((ok) => { if (ok) void remove(no('config', 'posicoes')).catch(() => undefined) })}>Restaurar posições</button>}</h2>
 
       <Arrastavel chave="meus-blocos"><div className="pe-blocos-g">
         {!visiveis.length && <p className="dica" style={{ gridColumn: '1 / -1' }}>Tela em branco. Use ＋ Novo cartão ou ＋ Complementos para começar.</p>}
@@ -291,6 +291,7 @@ export function BlocosAdm() {
       </div>
       <button className="primario largo" disabled={ocupado || !titulo.trim() || !url.trim() || bs.length >= 20} onClick={() => void executar(async () => {
         if (!urlSegura(url)) throw new Error('Use um link que comece com https:// e sem usuário ou senha dentro dele.')
+        if (!(await pedirSenha(`Pôr "${titulo.trim()}" no painel de ${quem === 'nucleo' ? 'todo o Núcleo' : 'todos'}.`))) return
         await push(no('config', 'blocos'), { titulo: titulo.trim().slice(0, 80), url: url.trim().slice(0, 500), tipo, quem, criado_em: Date.now() })
         setTitulo(''); setUrl(''); setAviso('Bloco adicionado ao painel.')
       })}>＋ Adicionar bloco</button>

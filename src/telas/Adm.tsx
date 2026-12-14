@@ -77,7 +77,7 @@ export function Adm({ eu }: { eu: Membro }) {
         <p className="rot">Terá acesso ao Time em Campo? (marque o que a pessoa vai usar, pode ser mais de um)</p>
         <div className="filtros modulos-op">{MODULOS_OP.map((x) => <button key={x.m} type="button" aria-pressed={Boolean(op[x.m])} className={'pilula' + (op[x.m] ? ' on' : '')} onClick={() => setOp({ ...op, [x.m]: !op[x.m] })}>{op[x.m] ? '☑️' : '⬜'} {x.ic} {x.t}</button>)}</div>
         <label className="campo">Validade<select value={horas} onChange={(e) => setHoras(Number(e.target.value) as 48 | 72)}><option value={48}>48 horas</option><option value={72}>72 horas</option></select></label>
-        <button className="primario" disabled={ocupado} onClick={() => void executar(async () => { setLink(await criarConvite(tipo, horas, nome.trim(), tipo === 'setor' ? setorConv : '', op, semSetor)); setNome(''); setSemSetor(false); setSetorConv(''); await carregar() })}>Gerar link de convite</button>
+        <button className="primario" disabled={ocupado} onClick={() => void pedirSenha(`Gerar um convite de acesso (${nomeTipo(tipo)}${nome.trim() ? ' para ' + nome.trim() : ''}).`).then((ok) => { if (ok) void executar(async () => { setLink(await criarConvite(tipo, horas, nome.trim(), tipo === 'setor' ? setorConv : '', op, semSetor)); setNome(''); setSemSetor(false); setSetorConv(''); await carregar() }) })}>Gerar link de convite</button>
         {link && (
           <div className="convite-pronto">
             <p><b>Link pronto.</b> Mande só para a pessoa convidada. Ele não aparece de novo depois que você sair desta tela.</p>
@@ -95,12 +95,12 @@ export function Adm({ eu }: { eu: Membro }) {
         {!abertos.length && <p className="dica">Nenhum convite esperando uso.</p>}
         {abertos.map((c) => (
           <div className="pessoa-linha" key={c.hash}><span><strong>{c.nome_sugerido || 'Convite'}</strong><small>{nomeTipo(c.tipo)}{c.op_modulos ? ' · + Time em Campo (' + nomeModulosOp(c.op_modulos) + ')' : c.op ? ' · + Time em Campo (' + (ACESSOS_OP.find((a) => a.v === c.op)?.t ?? '') + ')' : ''} · vence {quando(c.expira_em)}</small></span>
-            <button className="mini perigo" disabled={ocupado} onClick={() => void executar(async () => { await revogarConvite(c.hash); await carregar(); setAviso('Convite revogado.') })}>Revogar</button></div>
+            <button className="mini perigo" disabled={ocupado} onClick={() => void pedirSenha(`Revogar o convite de ${c.nome_sugerido || 'acesso'}.`).then((ok) => { if (ok) void executar(async () => { await revogarConvite(c.hash); await carregar(); setAviso('Convite revogado.') }) })}>Revogar</button></div>
         ))}
         {convites.length > abertos.length && <details><summary>Usados, vencidos ou revogados ({convites.length - abertos.length})</summary>
           {convites.filter((c) => !conviteValido(c)).map((c) => (
             <div className="pessoa-linha" key={c.hash}><span>{c.nome_sugerido || 'Convite'}<small>{c.usado ? `usado ${quando(c.usado_em)}` : c.revogado ? 'revogado' : `venceu ${quando(c.expira_em)}`}</small></span>
-              <button className="mini" disabled={ocupado} onClick={() => void executar(async () => { await apagarConvite(c.hash); await carregar() })}>Apagar</button></div>
+              <button className="mini" disabled={ocupado} onClick={() => void pedirSenha(`Apagar o registro do convite de ${c.nome_sugerido || 'acesso'}.`).then((ok) => { if (ok) void executar(async () => { await apagarConvite(c.hash); await carregar() }) })}>Apagar</button></div>
           ))}</details>}
       </section>
 
@@ -110,15 +110,15 @@ export function Adm({ eu }: { eu: Membro }) {
           <div className={'pessoa-adm' + (m.ativo ? '' : ' inativo')} key={m.id}>
             <button className="link pessoa-topo" aria-expanded={membroAberto === m.id} onClick={() => setMembroAberto(membroAberto === m.id ? '' : m.id)}><span><strong>{m.nome}</strong>{m.id === eu.id && ' (você)'}{m.dono && ' 👑'}{m.adm && !m.dono && ' · ADM'}{m.antessala && <span className="etq-antessala">Antessala</span>}<small>{assinatura(m)} · {emails[m.id] ?? ''}{m.ativo ? '' : ' · desativado'}</small></span><b className="seta">{membroAberto === m.id ? '▴' : '⚙️'}</b></button>
             {membroAberto === m.id && <div className="linha-botoes">
-              <select aria-label="Função" value={m.tipo} disabled={ocupado || (m.id === eu.id && !eu.dono)} onChange={(e) => void executar(async () => { await mudarMembro(m.id, { tipo: e.target.value as Tipo }); await carregar() })}>
+              <select aria-label="Função" value={m.tipo} disabled={ocupado || (m.id === eu.id && !eu.dono)} onChange={(e) => { const t = e.target.value as Tipo; void pedirSenha(`Mudar a função de ${m.nome} para ${nomeTipo(t)}.`).then((ok) => { if (ok) void executar(async () => { await mudarMembro(m.id, { tipo: t }); await carregar() }) }) }}>
                 {opcoesPerfil(m.tipo)}</select>
-              <select aria-label="Setor" value={m.setor_id ?? ''} disabled={ocupado || (m.id === eu.id && !eu.dono)} onChange={(e) => void executar(async () => { const s = setores.find((x) => x.id === e.target.value); await mudarMembro(m.id, { setor_id: s?.id, setor_nome: s?.nome }); await carregar() })}>
+              <select aria-label="Setor" value={m.setor_id ?? ''} disabled={ocupado || (m.id === eu.id && !eu.dono)} onChange={(e) => { const s = setores.find((x) => x.id === e.target.value); void pedirSenha(`Mudar o setor de ${m.nome} para ${s?.nome ?? 'Sem setor'}.`).then((ok) => { if (ok) void executar(async () => { await mudarMembro(m.id, { setor_id: s?.id, setor_nome: s?.nome }); await carregar() }) }) }}>
                 <option value="">Sem setor</option>{setores.map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}</select>
-              {eu.dono && m.id !== eu.id && <button className="mini" disabled={ocupado} onClick={() => void executar(async () => { await mudarMembro(m.id, { adm: !m.adm }); await carregar() })}>{m.adm ? 'Tirar ADM' : 'Nomear ADM'}</button>}
-              {eu.dono && <button className={'mini' + (gab[m.id] ? ' on' : '')} disabled={ocupado} title={`Gabinete do ${chefeMaior()}: vê todas as secretarias`} onClick={() => void executar(async () => { await marcarGabinete(m.id, !gab[m.id]); if (m.tipo === 'secretario') await mudarMembro(m.id, { prefeito: !gab[m.id] }); setGab((g) => ({ ...g, [m.id]: !g[m.id] })) })}>🏛️ {gab[m.id] ? 'Tirar do Gabinete' : `Gabinete do ${chefeMaior()}`}</button>}
-              {emails[m.id] && <button className="mini" disabled={ocupado} onClick={() => void executar(async () => { await redefinirSenha(emails[m.id]); setAviso(`Link de nova senha enviado para ${emails[m.id]}.`) })}>🔑 Redefinir senha</button>}
-              {m.ativo && <button className={'mini' + (m.tv_antessala ? ' on' : '')} disabled={ocupado} onClick={() => void executar(async () => { await mudarMembro(m.id, { tv_antessala: !m.tv_antessala }); await carregar() })}>📺 {m.tv_antessala ? 'Tirar acesso à TV' : 'Dar acesso à TV'}</button>}
-              {m.id !== eu.id && !m.dono && <button className={'mini' + (m.ativo ? ' perigo' : '')} disabled={ocupado} onClick={() => void (m.ativo ? pedirSenha(`Desativar o acesso de ${m.nome}.`) : Promise.resolve(true)).then((ok) => { if (ok) void executar(async () => { await mudarMembro(m.id, { ativo: !m.ativo }); await carregar() }) })}>{m.ativo ? 'Desativar' : 'Reativar'}</button>}
+              {eu.dono && m.id !== eu.id && <button className="mini" disabled={ocupado} onClick={() => void pedirSenha(m.adm ? `Tirar o ADM de ${m.nome}.` : `Nomear ${m.nome} como ADM.`).then((ok) => { if (ok) void executar(async () => { await mudarMembro(m.id, { adm: !m.adm }); await carregar() }) })}>{m.adm ? 'Tirar ADM' : 'Nomear ADM'}</button>}
+              {eu.dono && <button className={'mini' + (gab[m.id] ? ' on' : '')} disabled={ocupado} title={`Gabinete do ${chefeMaior()}: vê todas as secretarias`} onClick={() => void pedirSenha(gab[m.id] ? `Tirar ${m.nome} do Gabinete do ${chefeMaior()}.` : `Pôr ${m.nome} no Gabinete do ${chefeMaior()} (vê todas as secretarias).`).then((ok) => { if (ok) void executar(async () => { await marcarGabinete(m.id, !gab[m.id]); if (m.tipo === 'secretario') await mudarMembro(m.id, { prefeito: !gab[m.id] }); setGab((g) => ({ ...g, [m.id]: !g[m.id] })) }) })}>🏛️ {gab[m.id] ? 'Tirar do Gabinete' : `Gabinete do ${chefeMaior()}`}</button>}
+              {emails[m.id] && <button className="mini" disabled={ocupado} onClick={() => void pedirSenha(`Mandar link de nova senha de entrar para ${m.nome}.`).then((ok) => { if (ok) void executar(async () => { await redefinirSenha(emails[m.id]); setAviso(`Link de nova senha enviado para ${emails[m.id]}.`) }) })}>🔑 Redefinir senha</button>}
+              {m.ativo && <button className={'mini' + (m.tv_antessala ? ' on' : '')} disabled={ocupado} onClick={() => void pedirSenha(m.tv_antessala ? `Tirar o acesso de ${m.nome} à TV.` : `Dar acesso à TV para ${m.nome}.`).then((ok) => { if (ok) void executar(async () => { await mudarMembro(m.id, { tv_antessala: !m.tv_antessala }); await carregar() }) })}>📺 {m.tv_antessala ? 'Tirar acesso à TV' : 'Dar acesso à TV'}</button>}
+              {m.id !== eu.id && !m.dono && <button className={'mini' + (m.ativo ? ' perigo' : '')} disabled={ocupado} onClick={() => void pedirSenha(m.ativo ? `Desativar o acesso de ${m.nome}.` : `Reativar o acesso de ${m.nome}.`).then((ok) => { if (ok) void executar(async () => { await mudarMembro(m.id, { ativo: !m.ativo }); await carregar() }) })}>{m.ativo ? 'Desativar' : 'Reativar'}</button>}
             </div>}
           </div>
         ))}
@@ -128,7 +128,7 @@ export function Adm({ eu }: { eu: Membro }) {
         <h2>Setores ({setores.length})</h2>
         <p className="dica">Não duplica: "Obras", "obras" e "OBRAS" são o mesmo setor.</p>
         <div className="linha-botoes"><input value={novoSetor} onChange={(e) => setNovoSetor(e.target.value)} placeholder="Nome do setor" />
-          <button disabled={ocupado} onClick={() => void executar(async () => { await criarSetor(novoSetor); setNovoSetor(''); await carregar() })}>Criar</button></div>
+          <button disabled={ocupado} onClick={() => void pedirSenha(`Criar o setor "${novoSetor.trim()}".`).then((ok) => { if (ok) void executar(async () => { await criarSetor(novoSetor); setNovoSetor(''); await carregar() }) })}>Criar</button></div>
         <div className="chips">{setores.map((s) => <span key={s.id} className="chip">{s.nome}{s.ativo === false ? " (desligado)" : ""}</span>)}</div>
       </section>
 
