@@ -10,13 +10,14 @@ import { conferirPinDoDono, emEspelho } from '../lib/espelho'
  *
  *   if (await pedirSenha('Tirar "Chamados da SEMED" do painel')) { ...tira... }
  */
-type Pedido = { motivo: string; fim: (ok: boolean) => void }
+/** executar: a ação feita NO SERVIDOR com a senha digitada (ex.: "Configurar ação padrão"); o servidor confere a senha e faz. */
+type Pedido = { motivo: string; fim: (ok: boolean) => void; executar?: (pin: string) => Promise<void> }
 let atual: Pedido | null = null
 const ouvintes = new Set<() => void>()
 const avisar = () => ouvintes.forEach((o) => o())
 
-export function pedirSenha(motivo: string): Promise<boolean> {
-  return new Promise((fim) => { atual?.fim(false); atual = { motivo, fim }; avisar() })
+export function pedirSenha(motivo: string, executar?: (pin: string) => Promise<void>): Promise<boolean> {
+  return new Promise((fim) => { atual?.fim(false); atual = { motivo, fim, executar }; avisar() })
 }
 
 export function CaixasPin({ valor, onChange, disabled, foco }: { valor: string; onChange: (v: string) => void; disabled?: boolean; foco?: boolean }) {
@@ -48,6 +49,7 @@ export function JanelaSenha() {
     void temPin(db, uid).then(setTem).catch(() => setTem(false))
   }, [p, uid])
   if (!p) return null
+  const executar = p.executar
   const fechar = (ok: boolean) => { const f = p.fim; atual = null; avisar(); f(ok) }
   const criar = tem === false
   const pronto = formatoPin(pin) && (!criar || formatoPin(rep))
@@ -58,7 +60,9 @@ export function JanelaSenha() {
       if (criar) {
         if (pin !== rep) throw new Error('As duas senhas não são iguais.')
         await criarPin(db, uid, pin)
-      } else if (emEspelho()) await conferirPinDoDono(pin)
+        if (executar) await executar(pin)
+      } else if (executar) await executar(pin)
+      else if (emEspelho()) await conferirPinDoDono(pin)
       else await confirmarPin(db, uid, pin)
       fechar(true)
     } catch (e) { setErro((e as Error).message); setPin(''); setRep('') } finally { setOcupado(false) }
