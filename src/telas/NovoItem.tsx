@@ -9,6 +9,7 @@ import { ComandoVoz, EscolhaComando, type EnvioComando } from './ComandoVoz'
 import { dispositivoAgora } from '../lib/bloqueio'
 import { Icone } from '../icones'
 import { Repeticao } from './Repeticao'
+import { useFeriasOrgao } from '../lib/usarFerias'
 import { montar, type Repeticao as Rep } from '../lib/repeticao'
 import { ModelosFaixa, SalvarModelo } from './Modelos'
 import { apagarModelo, guardarModelo, modeloDe, prazoDoModelo, useModelos, usouModelo, type ModeloComando } from '../lib/modelosComando'
@@ -29,6 +30,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
   // Comando por voz (dono 08/12, Modelo C): no celular, o botão Comando abre a escolha Por voz / Manual
   const [modo, setModo] = useState<'escolha' | 'voz' | 'manual'>(() => (dispositivoAgora() === 'celular' && location.hash === '#novo' && !pre.titulo && !pre.destino ? 'escolha' : 'manual'))
   const [titulo, setTitulo] = useState(pre.titulo ?? '')
+  const ferias = useFeriasOrgao()
   const [descricao, setDescricao] = useState(pre.descricao ?? '')
   const [prazo, setPrazo] = useState(paraCampo(Date.now() + 2 * 864e5))
   // sugestão 3 (14/12): comando/tarefa que se repete toda semana ou todo mês (o dia vem do prazo)
@@ -92,7 +94,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
   }
 
   if (modo === 'escolha') return <EscolhaComando nomeTipo={nomeTipo} voz={() => setModo('voz')} manual={() => setModo('manual')} />
-  if (modo === 'voz') return <ComandoVoz nucleo={nucleo} nomeTipo={nomeTipo} possiveis={possiveis} minhaSec={minhaSec} online={online} voltar={() => setModo('escolha')} enviar={criarEnviar} />
+  if (modo === 'voz') return <ComandoVoz ferias={ferias} nucleo={nucleo} nomeTipo={nomeTipo} possiveis={possiveis} minhaSec={minhaSec} online={online} voltar={() => setModo('escolha')} enviar={criarEnviar} />
 
   const tipos = (
     <div className="opcoes">
@@ -151,7 +153,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
         {!outraSec && <Repeticao valor={rep} mudar={setRep} prazo={doCampo(prazo)} nomeTipo={nomeTipo} />}
         {formato === 'obra' && <label className="campo">Local da obra<input value={local} onChange={(e) => setLocal(e.target.value)} placeholder="Ex.: EM Padre Brandão" /></label>}
         {!outraSec && <div className="campo">Para quem{!nucleo && <small className="dica"> (Tarefa vai só para setores)</small>}
-          <EscolherPessoas membros={possiveis} escolhidos={destinos} mudar={setDestinos} online={online} fixos={topo ? possiveis.filter((m) => m.tipo === 'secretario') : undefined} />
+          <EscolherPessoas membros={possiveis} escolhidos={destinos} mudar={setDestinos} online={online} ferias={ferias} fixos={topo ? possiveis.filter((m) => m.tipo === 'secretario') : undefined} />
         </div>}
         {formato !== 'simples' && !outraSec && escolhidos.length > 1 && (
           <label className="campo">Quem é o responsável pela porcentagem?<Ajuda chave="responsavel" />

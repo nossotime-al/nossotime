@@ -5,6 +5,7 @@ import { getDownloadURL, ref as sref, uploadBytes } from 'firebase/storage'
 import { auth, caminho, db, INST, limpo, no, noInst, ORG, storage } from './firebase'
 import { emEspelho } from './espelho'
 import { diasEntre, erroPedido, rotuloDias } from './maisPrazo'
+import { erroFerias, type Ferias } from './ferias'
 import { contaEtapas, listaCartoes, MIN_PROVA, provaValida, type EtapaV, type Etapas, type Feito } from './etapas'
 import { assinatura, chefeDoRadar, rotuloRadar, ehGabinetePrefeito, ehResponsavel, responsaveisDe, temResponsavel, type Anexo, type Cobranca, type Diligencia, type Item, type Membro, type Registro, type Reuniao, par } from './modelo'
 
@@ -541,6 +542,22 @@ export async function enviarMensagem(eu: Membro, outro: Pick<Membro, 'id' | 'nom
   void update(noDe(org, 'chats_meta', p), { qtd: increment(1), em: serverTimestamp() }).catch(() => undefined)
 }
 export const marcarLida = (uid: string, p: string, org?: string) => emEspelho() ? Promise.resolve() : set(noDe(org, 'conversas', uid, p, 'lida'), true).catch(() => undefined)
+
+/* ---------------------------------------------------------------- férias e substituto (sugestão 7, 14/12) */
+/** Todas as férias marcadas no órgão (para o selo ao lado do nome e para a própria pessoa). */
+export const escutarFerias = (f: (m: Record<string, Ferias>) => void) =>
+  onValue(no('ferias'), (s) => f((s.val() ?? {}) as Record<string, Ferias>), () => f({}))
+/** Marca ou muda as férias: a partir do primeiro dia, o servidor manda ao substituto o que chegar (functions/ferias.js). */
+export async function salvarFerias(eu: Membro, f: { de: number; ate: number; substituto: string; substituto_nome: string }) {
+  const erro = erroFerias(f, eu.id)
+  if (erro) throw new Error(erro)
+  await set(no('ferias', eu.id), { de: f.de, ate: f.ate, substituto: f.substituto, substituto_nome: f.substituto_nome.trim().slice(0, 120), por: eu.id, em: Date.now() })
+}
+/** "Voltei antes" ou "Desmarcar": as férias terminam agora (nada é apagado; fica registrado quem encerrou). */
+export async function encerrarFerias(eu: Membro, f: Ferias) {
+  const agora = Date.now()
+  await update(no('ferias', eu.id), { de: Math.min(f.de, agora - 1000), ate: Math.min(f.ate, agora), por: eu.id, em: agora })
+}
 
 /* ---------------------------------------------------------------- avisos entre pessoas */
 export type Aviso = { id: string; titulo: string; texto: string; item?: string; reuniao?: string; urgente?: boolean; em: number }

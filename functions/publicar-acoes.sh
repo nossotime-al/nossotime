@@ -79,6 +79,7 @@ evento vigiaApagadoItem vigiaApagado deleted '/instituicoes/{inst}/orgaos/{org}/
 evento vigiaErros vigiaErros created '/erros_apps/{dia}/{id}' 5
 evento chamadaPush chamadaPush created '/chamadas_para/{uid}/{id}'
 evento chamadaUso chamadaUso created '/chamadas_uso/{mes}/{k}' 3
+evento feriasCaixa feriasCaixa created '/instituicoes/{inst}/orgaos/{org}/caixa/{uid}/{id}'
 
 # botão "Atualizar agora" da tela Dados públicos
 gcloud functions deploy atualizarDados $base --entry-point=atualizarDados --memory=1Gi --max-instances=2 --timeout=1800s \
