@@ -228,7 +228,7 @@ const nossoTime = {
         itens: {
           // B2-15: busca dos comandos de um chefe (orderByChild criador + equalTo) por quem pode ver a tela dele
           '.read': ou(veTudo, gabInst, dono, e(`query.orderByChild === 'criador'`, veTelaDe("query.equalTo + ''"))),
-          '.indexOn': ['criado_em', 'criador', 'ultima_cobranca', 'repetir/proxima'],
+          '.indexOn': ['criado_em', 'criador', 'ultima_cobranca', 'repetir/proxima', 'arquivado/em'],
           $id: {
             '.read': ou(e(ativo, ou(`data.child('criador').val() === auth.uid`, `data.child('participantes').child(auth.uid).exists()`)), veTelaDe("data.child('criador').val() + ''")),
             '.write': ou(
@@ -326,7 +326,20 @@ const nossoTime = {
             },
             // sugestão 9 (14/12): assuntos do cartão, só ids que existem na lista da secretaria
             assuntos: { $a: { '.validate': e('newData.val() === true', `${B}.child('assuntos').child($a).child('nome').isString()`) } },
+            // sugestão 10 (14/12): só o robô marca o cartão como guardado; no app dá só para manter ou tirar a marca
+            // (o ADM, ao tirar da lixeira um cartão guardado, devolve a marca junto: o histórico continua no arquivo)
+            arquivado: { '.validate': ou(e('data.exists()', ...['em', 'fechado_em', 'entregas'].map((c) => `newData.child('${c}').val() === data.child('${c}').val()`)),
+              e('!data.exists()', adm, `${B}.child('arquivo').child($id).exists()`)) },
             $outro: { '.validate': true },
+          },
+        },
+        // sugestão 10 (14/12): histórico guardado dos cartões fechados há mais de 90 dias. Lê quem lê o cartão; só o robô grava.
+        arquivo: {
+          $id: {
+            '.read': ou(veTudo, gabInst, dono,
+              e(ativo, ou(`${B}.child('itens').child($id).child('criador').val() === auth.uid`, `${B}.child('itens').child($id).child('participantes').child(auth.uid).exists()`)),
+              veTelaDe(`${B}.child('itens').child($id).child('criador').val() + ''`)),
+            '.write': false,
           },
         },
         // B2-27: diligência de auditoria. Só o chefe lê (Secretário(a)/dono, topo, ou quem criou o item); o responsável grava

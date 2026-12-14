@@ -3,6 +3,8 @@ import { JanelaSenha } from './telas/PedirSenha'
 import { AvisoVisualizei } from './AvisoVisualizei'
 import { useLigarMeuPainel } from './lib/meuPainel'
 import { useEffect, useMemo, useState } from 'react'
+import { comGuardado } from './lib/arquivo'
+import { pedirGuardado, useGuardado } from './lib/usarArquivo'
 import { onAuthStateChanged, type User } from 'firebase/auth'
 import { get, onValue, ref } from 'firebase/database'
 import { auth, db, INST, lerVisita, no, noInst, ORG, sairDaVisita, usarOrgao } from './lib/firebase'
@@ -140,7 +142,10 @@ export default function App() {
 
 function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar: (o: OrgaoNT) => void }) {
   const hash = useHash()
-  const [itens, setItens] = useState<Item[]>([])
+  const [itensCru, setItens] = useState<Item[]>([])
+  // sugestão 10 (14/12): cartão fechado há mais de 90 dias vem leve; o histórico guardado entra quando foi buscado
+  const guardado = useGuardado()
+  const itens = useMemo(() => comGuardado(itensCru, guardado), [itensCru, guardado])
   const [membros, setMembros] = useState<Membro[]>([])
   const [reunioes, setReunioes] = useState<Reuniao[]>([])
   const [online, setOnline] = useState<Set<string>>(new Set())
@@ -254,6 +259,8 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   const membrosAtivos = useMemo(() => membros.filter((m) => m.ativo), [membros])
   // botão do meio pisca com o número de itens novos para mim (ainda não iniciados)
   const [rota, arg] = hash.slice(1).split('/')
+  const abertoAgora = rota === 'item' ? itensCru.find((i) => i.id === arg) : undefined
+  useEffect(() => { if (abertoAgora?.arquivado) pedirGuardado([abertoAgora]) }, [abertoAgora])
   // B2-03: notificações (sino) e cartões com novidade; abrir o cartão marca as notificações dele como lidas
   const notificacoes = useNotificacoes(eu.id, itens)
   const cartoesNovos = novidadesPorCartao(notificacoes).size

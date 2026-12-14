@@ -20,6 +20,7 @@ import { decidirPrazo, pedirPrazo, retirarPedidoPrazo } from '../lib/dados'
 import { adicionarEtapa, concluirEtapa, desfazerEtapa, gerarEtapas, tirarEtapa } from '../lib/dados'
 import { useFeriasOrgao } from '../lib/usarFerias'
 import { useAssuntos } from '../lib/usarAssuntos'
+import { useGuardado } from '../lib/usarArquivo'
 import { FILTRO_ASSUNTO, assuntosDoItem } from '../lib/assuntos'
 import { AssuntosNoItem } from './Assuntos'
 import { criarAssunto, mudarAssuntosItem } from '../lib/dados'
@@ -36,6 +37,8 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
   const [painel, setPainel] = useState<Painel>('')
   const ferias = useFeriasOrgao()
   const todosAssuntos = useAssuntos()
+  // sugestão 10: cartão fechado há mais de 90 dias, enquanto o histórico guardado não chega
+  const guardado = useGuardado()
   const [mais, setMais] = useState(false)
   const [texto, setTexto] = useState('')
   const [arquivos, setArquivos] = useState<File[]>([])
@@ -383,7 +386,8 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
             <Anexos lista={r.anexos} />
           </div>
         ))}
-        {!regs.length && <p className="dica">Sem registros ainda.</p>}
+        {i.arquivado && !guardado.has(i.id) ? <p className="dica" role="status" aria-live="polite">Buscando o histórico guardado…</p>
+          : !regs.length && <p className="dica">Sem registros ainda.</p>}
         {pode && (
           <div className="comentar">
             <p className="dica aj-linha">Comentar<Ajuda chave="comentar" /> · @ para marcar<Ajuda chave="arroba" /> · anexar<Ajuda chave="anexar" /></p>

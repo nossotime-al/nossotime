@@ -155,6 +155,8 @@ export type Item = {
   pedido_prazo?: PedidoPrazo
   /** Sugestão 9 (14/12): assuntos do cartão (ids da lista da secretaria, no máximo 3; src/lib/assuntos.ts). */
   assuntos?: Record<string, true>
+  /** Sugestão 10 (14/12): fechado há mais de 90 dias, com o histórico guardado à parte (src/lib/arquivo.ts). Só o robô marca. */
+  arquivado?: { em: number; fechado_em: number; entregas?: number }
   /** Cartão anterior da repetição (o robô grava). */
   repeticao_anterior?: string
   registros?: Record<string, Registro>
@@ -206,7 +208,8 @@ export const temResponsavel = (i: Item) => Object.keys(responsaveisDe(i)).length
 export const nomesResponsaveis = (i: Item) => Object.values(responsaveisDe(i)).filter(Boolean).join(', ')
 /** Monitoramento/Obra sem porcentagem: andamento por entregas. */
 export const semPct = (i: Pick<Item, 'formato' | 'medida'>) => i.formato !== 'simples' && i.medida === 'entrega'
-export const entregas = (i: Item) => Object.values(i.registros ?? {}).filter((r) => r.tipo === 'entrega').length
+// sugestão 10: cartão guardado conta as entregas que o robô anotou ao guardar o histórico
+export const entregas = (i: Item) => Math.max(i.arquivado?.entregas ?? 0, Object.values(i.registros ?? {}).filter((r) => r.tipo === 'entrega').length)
 /** Texto curto do andamento: "30%" ou "3 entregas". */
 export const andamento = (i: Item) => (semPct(i) ? (i.status === 'resolvido' ? 'concluído' : `${entregas(i)} ${entregas(i) === 1 ? 'entrega' : 'entregas'}`) : `${percentual(i)}%`)
 
