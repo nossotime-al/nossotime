@@ -70,20 +70,34 @@ const useHash = () => {
 }
 const ir = (h: string) => { location.hash = h }
 
+/* Perfil guardado no aparelho para abrir sem a espera do logo (só nome/cargo; os dados seguem protegidos pelas regras). */
+const chavePerfil = (uid: string) => `nt_eu:${uid}:${INST}:${ORG}`
+function perfilGuardado(uid: string): Membro | undefined {
+  try { const m = JSON.parse(localStorage.getItem(chavePerfil(uid)) || 'null') as Membro | null; return m && m.ativo && m.id === uid ? m : undefined } catch { return undefined }
+}
+function guardarPerfil(uid: string, m: Membro | null) {
+  try { if (m) localStorage.setItem(chavePerfil(uid), JSON.stringify(m)); else localStorage.removeItem(chavePerfil(uid)) } catch { /* sem armazenamento */ }
+}
+function esquecerPerfis() {
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith('nt_eu:')) localStorage.removeItem(k) } catch { /* */ }
+}
+
 import { useTemaBanco } from './telas/banco/Banco'
 export default function App() {
   useTemaBanco()
   const [user, setUser] = useState<User | null | undefined>(undefined)
   const [eu, setEu] = useState<Membro | null | undefined>(undefined)
   const [versao, setVersao] = useState(0)
-  useEffect(() => onAuthStateChanged(auth, (u) => { setUser(u); if (!u) setEu(null) }), [])
+  useEffect(() => onAuthStateChanged(auth, (u) => { setUser(u); if (!u) { setEu(null); esquecerPerfis() } }), [])
   // Governo do Estado (modelo 2 no Time ADM): igual ao Modo Prefeitura, mas com "Governador"
   const [, setEsfera] = useState(0)
   useEffect(() => (user ? onValue(ref(db, `orgaos/${ORG}/config/modelo`), (s) => { definirEsfera(s.val() === 2); setEsfera((n) => n + 1) }, () => undefined) : undefined), [user])
   const [orgaos, setOrgaos] = useState<OrgaoNT[]>([])
   useEffect(() => {
     if (!user) return
-    setEu(undefined)
+    // dono 14/12 ("delay na entrada"): abre direto com o perfil guardado neste aparelho (mesmo cliente e órgão)
+    // enquanto confere no banco; o banco continua mandando (perfil novo, desativado ou trocado de órgão)
+    setEu(lerVisita() ? undefined : perfilGuardado(user.uid))
     let fim = () => {}
     let vivo = true
     void meusOrgaos(user.uid).then((l) => {
@@ -109,7 +123,11 @@ export default function App() {
         if (emVisita) { sairDaVisita(); setVersao((v) => v + 1); return }
         setEu(comoDono())
       })
-      fim = onValue(no('membros', user.uid), (s) => (s.exists() ? setEu({ ...(s.val() as Membro), id: user.uid }) : semPerfil()), semPerfil)
+      fim = onValue(no('membros', user.uid), (s) => {
+        if (!s.exists()) { guardarPerfil(user.uid, null); return semPerfil() }
+        const m = { ...(s.val() as Membro), id: user.uid }
+        guardarPerfil(user.uid, m); setEu(m)
+      }, semPerfil)
     })
     return () => { vivo = false; fim() }
   }, [user, versao])
