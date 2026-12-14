@@ -368,6 +368,32 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   ver('índice da busca do robô', /'repetir\/proxima'/.test(ler('scripts/regras.mjs')) && ler('firebase/database.rules.json').includes('"repetir/proxima"'))
   trava(`Comando que se repete: cria o próximo certo e para quando deve${erros.length ? ' — falhou: ' + erros.join(', ') : ''}`, erros.length === 0)
 }
+// 14/12 (sugestão 4, desenho A): modelos de comando. O prazo do modelo vira a data certa no horário de Brasília,
+// cada pessoa só lê e grava os próprios modelos, e o Novo Comando mostra a faixa e o "Salvar como modelo".
+{
+  const c = await import(raiz + 'src/lib/modelosConta.ts').catch(() => null)
+  const erros = []
+  const ver = (nome, ok) => { if (!ok) erros.push(nome) }
+  if (!c) erros.push('arquivos')
+  else {
+    const BR = (a, m, d, h, mi = 0) => Date.UTC(a, m - 1, d, h + 3, mi)
+    ver('prazo daqui a 5 dias', c.prazoDoModelo({ dias: 5, hora: '17:00' }, BR(2026, 12, 14, 10)) === '2026-12-19T17:00')
+    ver('às 22h de Brasília ainda é o mesmo dia', c.prazoDoModelo({ dias: 1, hora: '09:30' }, BR(2026, 12, 31, 22, 30)) === '2027-01-01T09:30')
+    ver('logo depois da meia-noite já é o dia seguinte', c.prazoDoModelo({ dias: 0, hora: '18:00' }, BR(2026, 12, 15, 0, 5)) === '2026-12-15T18:00')
+    ver('hora estragada vira 17:00', c.prazoDoModelo({ dias: 0, hora: 'xx' }, BR(2026, 12, 15, 8)) === '2026-12-15T17:00')
+    const m = c.modeloDe({ titulo: ' Frequência ', descricao: '', nivel: 'media', formato: 'simples', destinos: ['a', 'b', 'a'], prazo: '2026-12-17T16:45', repetir: 'mes' }, ' Freq do mês ', BR(2026, 12, 14, 23))
+    ver('preenchido vira modelo', m.nome === 'Freq do mês' && m.titulo === 'Frequência' && m.dias === 3 && m.hora === '16:45' && m.destinos.join() === 'a,b' && m.repetir === 'mes' && !('descricao' in m) && !('local' in m))
+    ver('ida e volta dá o mesmo prazo', c.prazoDoModelo(m, BR(2026, 12, 14, 23)) === '2026-12-17T16:45')
+    ver('prazo no passado vira hoje', c.modeloDe({ titulo: 't', descricao: '', nivel: 'normal', formato: 'simples', destinos: [], prazo: '2026-12-01T10:00' }, 'x', BR(2026, 12, 14, 9)).dias === 0)
+    ver('último usado primeiro', c.ordenar([{ id: '1', criado_em: 5 }, { id: '2', criado_em: 1, usado_em: 9 }, { id: '3', criado_em: 7 }]).map((x) => x.id).join() === '2,3,1')
+  }
+  const novo = semComentario(ler('src/telas/NovoItem.tsx')), regras = ler('firebase/database.rules.json')
+  ver('Novo Comando mostra a faixa e o Salvar como modelo', /<ModelosFaixa modelos=\{modelos\}/.test(novo) && /<SalvarModelo /.test(novo) && /usouModelo\(eu\.id, modeloAtivo\)/.test(novo))
+  ver('regra: só a própria pessoa', /modelos_comando: modelosComando/.test(ler('scripts/regras.mjs')) && regras.includes('"modelos_comando"'))
+  ver('regras testadas no banco de teste antes de entrar', /node scripts\/testar-regras-modelos\.mjs/.test(ler('.github/workflows/central-robos.yml')) && /Bia lê os modelos da Ana/.test(ler('scripts/testar-regras-modelos.mjs')))
+  ver('teste das repetições não manda arquivo pela rede', !/fetch\(/.test(semComentario(ler('functions/testar-repeticoes.js'))) && /demo-trava-default-rtdb/.test(ler('functions/testar-repeticoes.js')))
+  trava(`Modelos de comando: prazo certo e cada um só com os seus${erros.length ? ' — falhou: ' + erros.join(', ') : ''}`, erros.length === 0)
+}
 await import('../src/chamada/trava.mjs')
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

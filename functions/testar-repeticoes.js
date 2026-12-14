@@ -6,17 +6,15 @@
  */
 process.env.FIREBASE_DATABASE_EMULATOR_HOST ||= '127.0.0.1:9000'
 const admin = require('firebase-admin')
-admin.initializeApp({ projectId: 'demo-trava', databaseURL: 'http://127.0.0.1:9000?ns=demo-trava' })
+admin.initializeApp({ projectId: 'demo-trava', databaseURL: 'http://127.0.0.1:9000?ns=demo-trava-default-rtdb' })
 const { rodar } = require('./repeticoes')
 const D = 864e5
 const falhas = []
 const ver = (nome, ok) => { console.log(`${ok ? 'ok   ' : 'FALHA'} ${nome}`); if (!ok) falhas.push(nome) }
 ;(async () => {
   const db = admin.database()
-  // as regras de verdade (com o índice repetir/proxima): sem o índice o banco recusa a busca do robô
-  const regras = require('fs').readFileSync(require('path').join(__dirname, '../firebase/database.rules.json'), 'utf8')
-  const r = await fetch('http://127.0.0.1:9000/.settings/rules.json?ns=demo-trava', { method: 'PUT', headers: { Authorization: 'Bearer owner' }, body: regras })
-  ver('regras carregadas', r.ok)
+  // as regras de verdade (com o índice repetir/proxima) vêm do firebase.json, que o emulador carrega sozinho;
+  // sem o índice o banco recusa a busca do robô e o teste falha
   const agora = Date.UTC(2026, 11, 15, 12)
   const prazo = Date.UTC(2026, 11, 17, 20)
   const base = 'instituicoes/i/orgaos/o'

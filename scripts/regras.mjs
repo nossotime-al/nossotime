@@ -499,6 +499,16 @@ const pins = { $uid: { '.read': `auth != null && auth.uid === $uid`, '.write': `
 // painel do jeito de cada um (ordem, maximizado, itens adicionados, espaços da Sala): só a própria pessoa (src/lib/meuPainel.ts)
 const paineisDelegado = `root.child('paineis_delegados').child($uid).child(auth.uid).val() === true`
 const paineis = { $uid: { '.read': `auth != null && (auth.uid === $uid || ${paineisDelegado} || ${dono})`, '.write': `auth != null && (auth.uid === $uid || ${dono})` } }
+// Modelos de Comando (sugestão 4, 14/12): cada pessoa guarda os seus, por instituição e secretaria (src/lib/modelosComando.ts)
+const modelosComando = {
+  $uid: {
+    '.read': `auth != null && (auth.uid === $uid || ${dono})`,
+    '.write': `auth != null && (auth.uid === $uid || ${dono})`,
+    $inst: { $org: { $id: {
+      '.validate': "newData.hasChildren(['nome', 'titulo', 'nivel', 'formato', 'dias', 'hora', 'criado_em']) && newData.child('nome').isString() && newData.child('nome').val().length > 0 && newData.child('nome').val().length <= 40 && newData.child('titulo').isString() && newData.child('titulo').val().length <= 140 && newData.child('nivel').val().matches(/^(normal|media|urgente)$/) && newData.child('formato').val().matches(/^(simples|monitoramento|obra)$/) && newData.child('dias').isNumber() && newData.child('dias').val() >= 0 && newData.child('dias').val() <= 365 && newData.child('hora').val().matches(/^[0-2][0-9]:[0-5][0-9]$/)",
+    } } },
+  },
+}
 // Delegação (Bloco 1): o chefe dá acesso à própria tela a pessoas específicas; só o chefe ou o dono muda
 const paineisDelegados = {
   $uid_chefe: {
@@ -709,6 +719,6 @@ const errosApps = {
     },
   },
 }
-const tudo = { rules: { ...time.rules, timeadm_admins: timeadmAdmins, timeadm_convites: timeadmConvites, instituicoes: nossoTime, nossotime_orgaos: nossotimeOrgaos, push_tokens: pushTokens, auditoria: soDono, seguranca: soDono, pins, paineis, paineis_delegados: paineisDelegados, paineis_arquivo: paineisArquivo, instituicoes_extensoes: instituicoesExtensoes, suporte: { '.read': dono, ...suporteChamado }, suporte_msgs: suporteMensagens, erros_apps: errosApps, erros_resumo: soDono, robo_avisados: soDono, chamadas, chamadas_para: chamadasPara, suporte_chamando: suporteChamando, chamadas_uso: chamadasUso, chamadas_uso_total: soDono, chamadas_config: chamadasConfig } }
+const tudo = { rules: { ...time.rules, timeadm_admins: timeadmAdmins, timeadm_convites: timeadmConvites, instituicoes: nossoTime, nossotime_orgaos: nossotimeOrgaos, push_tokens: pushTokens, auditoria: soDono, seguranca: soDono, pins, paineis, modelos_comando: modelosComando, paineis_delegados: paineisDelegados, paineis_arquivo: paineisArquivo, instituicoes_extensoes: instituicoesExtensoes, suporte: { '.read': dono, ...suporteChamado }, suporte_msgs: suporteMensagens, erros_apps: errosApps, erros_resumo: soDono, robo_avisados: soDono, chamadas, chamadas_para: chamadasPara, suporte_chamando: suporteChamando, chamadas_uso: chamadasUso, chamadas_uso_total: soDono, chamadas_config: chamadasConfig } }
 writeFileSync(new URL('../firebase/database.rules.json', import.meta.url), JSON.stringify(tudo, null, 2) + '\n')
 console.log('firebase/database.rules.json gerado (Time em Campo + Nosso Time).')
