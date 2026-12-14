@@ -83,6 +83,8 @@ export async function salvarFoto(uid: string, foto: Blob, anterior?: string) {
   await set(ref(db, `fotos/${uid}`), { url, caminho, em: serverTimestamp() })
   if (anterior && anterior !== caminho && anterior.startsWith(`perfis/${uid}/`)) await deleteObject(sref(storage, anterior)).catch(() => undefined)
 }
+// Apagamentos revisados pelo dono (14/12): só a própria foto (fotos/{uid} e perfis/{uid}/...); as regras do banco e do
+// Storage barram apagar a foto de outra pessoa. O cache.delete acima só esquece uma escuta na memória do aparelho.
 export async function tirarFoto(uid: string, anterior?: string) {
   await remove(ref(db, `fotos/${uid}`))
   if (anterior && anterior.startsWith(`perfis/${uid}/`)) await deleteObject(sref(storage, anterior)).catch(() => undefined)
