@@ -159,6 +159,8 @@
 [data-ap="marca"] .ent-lado { position:relative; background:radial-gradient(420px 260px at 100% 0%,rgba(217,166,55,.18),transparent 60%),#0A2540; color:#fff; padding-bottom:64px; border-radius:0 0 28px 28px }
 [data-ap="marca"] .ent-lado::after { content:""; display:block; width:48px; height:3px; margin-top:18px; border-radius:3px; background:#D9A637 }
 [data-ap="marca"] .ent-sobre { display:none }
+/* celular: o logo "nossotime." já diz o nome; o título "Nosso Time" embaixo repetia (dono 14/12) */
+@media (max-width:759px) { [data-ap="marca"] .ent-h { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap } [data-ap="marca"] .ent-sub { margin-top:14px } }
 [data-ap="marca"] .ent-sub { color:#C9D4E5 }
 [data-ap="marca"] .ent-lado .marca .logo-claro { display:none } [data-ap="marca"] .ent-lado .marca .logo-noite { display:inline-block }
 [data-ap="marca"] .ent-corpo { margin-top:-46px; position:relative }
@@ -247,6 +249,8 @@
 
 /* Marca */
 .ap-ini-marca { background:transparent; padding-top:0 }
+/* o espaço do dock já vem do .conteudo (120px); os 110px do .cel dobravam o vazio no fim do painel (dono 14/12) */
+.ap-ini-aurora, .ap-ini-cockpit, .ap-ini-marca { padding-bottom:8px }
 .ap-faixa { margin:0 -16px; padding:20px 20px 26px; color:#fff; background:radial-gradient(360px 220px at 100% 0%,rgba(217,166,55,.2),transparent 60%),#0A2540; border-radius:0 0 28px 28px }
 .ap-ini-marca .cel-cab small { color:#C9D4E5; font-size:14px }
 .ap-ini-marca .cel-cab h1 { margin:4px 0 14px; color:#fff; font-weight:400; font-size:24px }
@@ -949,7 +953,7 @@ html[data-ap="marca"]:not([data-tema-banco]) body .menu-painel .menu-titulo { co
 [data-ap="marca"] .dp-cartao-abre .ic, [data-ap="marca"] .dp-cartao-abre svg { color:#C9962B }
 
 /* alertas de saúde e de recursos */
-[data-ap="aurora"] .ar-card { border-radius:24px; background:var(--ap-vidro); border:1px solid var(--ap-vidro-b); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px) }
+[data-ap="aurora"] .ar-card { padding:16px 18px; border-radius:24px; background:var(--ap-vidro); border:1px solid var(--ap-vidro-b); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px) }
 [data-ap="aurora"] .ar-card .ar-sec em { padding:3px 9px; border-radius:999px; background:color-mix(in srgb, var(--ar) 14%, transparent) }
 [data-ap="aurora"] .ar-faixa { border-radius:18px; background:rgba(255,255,255,.85) }
 [data-ap="aurora"] .ar-faixa .ar-ic { border-radius:50% }
@@ -959,7 +963,8 @@ html[data-ap="marca"]:not([data-tema-banco]) body .menu-painel .menu-titulo { co
 [data-ap="cockpit"] .ar-faixa { border-radius:8px; margin-bottom:6px; background:rgba(0,0,0,.18); border-color:rgba(160,190,255,.1); border-left:3px solid var(--ar) }
 [data-ap="cockpit"] .ar-saude .ar-faixa::before { content:"ALERTA"; align-self:center; flex:none; padding:3px 7px; border-radius:5px; background:color-mix(in srgb, var(--ar) 18%, transparent); color:var(--ar); font:700 10px/1.2 "JetBrains Mono",ui-monospace,monospace; letter-spacing:.12em }
 [data-ap="cockpit"] .ar-faixa .ar-ic { display:none }
-[data-ap="marca"] .ar-card { border-radius:22px; background:#0A2540; border:0; color:#fff; box-shadow:0 14px 34px rgba(10,37,64,.2) }
+[data-ap="marca"] .ar-card { border-radius:22px; background:#0A2540; border:0; color:#fff; box-shadow:0 14px 34px rgba(10,37,64,.2); padding:16px 18px }
+[data-ap="marca"] .ar-card .dica { margin:0 }
 [data-ap="marca"] .ar-card .ar-sec { color:#E2C77E }
 [data-ap="marca"] .ar-card .ar-sec em { color:#0A2540; background:linear-gradient(135deg,#E2B550,#C9962B); padding:3px 10px; border-radius:999px }
 [data-ap="marca"] .ar-card .dica { color:#B9C4D6 }

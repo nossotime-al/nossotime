@@ -1,6 +1,6 @@
 import { pedirSenha } from './PedirSenha'
 /*
- * Comando aberto + lista "Meus comandos abertos" nas Demandas (Modelo A · Lista institucional, escolhido em 29/11).
+ * Lembrete (antes "Comando aberto"; nome novo do dono 14/12) + lista "Meus lembretes" nas Demandas (Modelo A · Lista institucional, escolhido em 29/11).
  * O chefe não recebe demandas aqui, só cria: por isso só existem Abertos e Resolvidos.
  * Os 3 modelos ficam como opção (Lista = padrão, Quadro por prioridade, Agenda por data).
  */
@@ -28,7 +28,7 @@ const I = {
   circ: <svg viewBox="0 0 24 24" className="ab-i"><circle cx="12" cy="12" r="9" /><path d="M8 12l3 3 5-6" /></svg>,
 }
 
-/** Formulário do Comando aberto (dentro de "Novo comando"). */
+/** Formulário do Lembrete (dentro de "Novo comando"). */
 export function NovoAberto({ eu, ir }: { eu: Membro; ir: (h: string) => void }) {
   const [titulo, setTitulo] = useState('')
   const [descricao, setDescricao] = useState('')
@@ -55,7 +55,7 @@ export function NovoAberto({ eu, ir }: { eu: Membro; ir: (h: string) => void }) 
       <label className="campo">Data<input type="date" value={data} onChange={(e) => setData(e.target.value)} required /></label>
       <EscolherArquivos arquivos={arquivos} mudar={setArquivos} rotulo="Anexo" />
       <p className="ab-nota">{I.circ}<span>Sem responsável e sem ninguém marcado. Vai para as suas <b>Demandas</b> e só você fecha como resolvido.</span></p>
-      <button className="primario largo" disabled={ocupado}>{ocupado ? 'Criando…' : 'Criar comando aberto'}</button>
+      <button className="primario largo" disabled={ocupado}>{ocupado ? 'Criando…' : 'Criar lembrete'}</button>
     </form>
   )
 }
@@ -97,7 +97,7 @@ export function MeusAbertos({ eu, lista }: { eu: Membro; lista: Aberto[] }) {
             {a.descricao ? <p>{a.descricao}</p> : <p className="ab-sem">Sem descrição.</p>}
             <Anexos lista={a.anexos} />
             <small>Criado em {new Date(a.criado_em).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' })}{a.resolvido_em ? ` · resolvido em ${new Date(a.resolvido_em).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' })}` : ''}</small>
-            <button type="button" className="mini quieto" disabled={ocupado} onClick={() => void pedirSenha(`Apagar o comando aberto "${a.titulo}".`).then((ok) => { if (ok) void executar(() => apagarAberto(eu.id, a.id)) })}>Apagar</button>
+            <button type="button" className="mini quieto" disabled={ocupado} onClick={() => void pedirSenha(`Apagar o lembrete "${a.titulo}".`).then((ok) => { if (ok) void executar(() => apagarAberto(eu.id, a.id)) })}>Apagar</button>
           </div>
         )}
       </div>
@@ -105,7 +105,7 @@ export function MeusAbertos({ eu, lista }: { eu: Membro; lista: Aberto[] }) {
   }
 
   let corpo
-  if (!mostrar.length) corpo = <p className="dica">{aba === 'abertos' ? 'Nenhum comando aberto. Crie um em Novo › Comando aberto.' : 'Nada resolvido ainda.'}</p>
+  if (!mostrar.length) corpo = <p className="dica">{aba === 'abertos' ? 'Nenhum lembrete. Crie um em Novo › Lembrete.' : 'Nada resolvido ainda.'}</p>
   else if (vista === 'quadro') corpo = PRIORIDADES.slice().reverse().map((p) => {
     const it = mostrar.filter((a) => a.prioridade === p.p); if (!it.length) return null
     return <div key={p.p}><div className={'ab-sec ab-p-' + p.p}><span className="ab-pd">{p.nome}</span><span>{it.length}</span></div><div className="ab-caixa">{it.map(linha)}</div></div>
@@ -129,7 +129,7 @@ export function MeusAbertos({ eu, lista }: { eu: Membro; lista: Aberto[] }) {
         </div>
         <div className="ab-vistas" role="group" aria-label="Modelo">{VISTAS.map((x) => <button key={x.v} className={vista === x.v ? 'on' : ''} onClick={() => mudarVista(x.v)}>{x.nome}</button>)}</div>
       </div>
-      <div className="ab-sec"><span>Meus comandos abertos</span><span>{vista === 'agenda' ? 'por data' : 'por prioridade'}</span></div>
+      <div className="ab-sec"><span>Meus lembretes</span><span>{vista === 'agenda' ? 'por data' : 'por prioridade'}</span></div>
       {corpo}
       {mostrar.length > 0 && <p className="ab-dica">Toque num item para ver descrição e anexos</p>}
     </section>

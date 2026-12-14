@@ -25,9 +25,7 @@ const limparEndereco = () => history.replaceState(null, '', location.pathname + 
 function Marca() {
   const [nome, setNome] = useState(marcaGuardada())
   useEffect(() => {
-    let conhecido = new URLSearchParams(location.search).has('org')
-    try { conhecido ||= Boolean(localStorage.getItem('nt_orgao')) } catch { /* */ }
-    if (!conhecido) return
+    if (!clienteConhecido()) return
     void get(ref(db, `orgaos/${ORG}/config/marca_nome`)).then((s) => { const v = (s.val() as string) || ''; if (v) { setNome(v); try { localStorage.setItem('marca_nome', v) } catch { /* */ } } }).catch(() => undefined)
   }, [])
   return <div className="marca"><img className="logo-claro" src={logo} alt="Nosso Time" /><img className="logo-noite" src={logoNoite} alt="Nosso Time" />{nome && <p className="marca-cliente">{nome}</p>}</div>
@@ -37,21 +35,45 @@ function Marca() {
  * Moldura das telas públicas nas 3 aparências (lote 1, 13/12): painel da marca + cartão.
  * Só visual: o que cada tela pede, valida e faz continua igual. Sem dados de cliente além do nome da marca já usado.
  */
+/** Só busca dados do cliente quando ele veio no link ou já foi usado neste aparelho. */
+function clienteConhecido() {
+  let conhecido = new URLSearchParams(location.search).has('org')
+  try { conhecido ||= Boolean(localStorage.getItem('nt_orgao')) } catch { /* */ }
+  return conhecido
+}
+/*
+ * Frase embaixo da marca (dono 14/12: nada fixo, cada cliente é um): vem do Time ADM (orgaos/{org}/config/marca_frase,
+ * leitura pública). Sem frase do cliente, fica a frase geral de cada aparência, que não cita área nem cidade.
+ */
+const lerFraseGuardada = () => { try { return localStorage.getItem('marca_frase') || '' } catch { return '' } }
+function useFraseDoCliente() {
+  const [frase, setFrase] = useState(lerFraseGuardada)
+  useEffect(() => {
+    if (!clienteConhecido()) return
+    void get(ref(db, `orgaos/${ORG}/config/marca_frase`)).then((s) => {
+      const v = ((s.val() as string) || '').trim()
+      setFrase(v)
+      try { if (v) localStorage.setItem('marca_frase', v); else localStorage.removeItem('marca_frase') } catch { /* */ }
+    }).catch(() => undefined)
+  }, [])
+  return frase
+}
 const TEXTO_MARCA: Record<Aparencia, { sobre: string; titulo: string; sub: string; rodape: string }> = {
-  aurora: { sobre: 'Nosso Time', titulo: 'Seu time, num só lugar.', sub: 'Comandos, equipe e reuniões, do gabinete à escola.', rodape: 'A entrada é só por convite' },
+  aurora: { sobre: 'Nosso Time', titulo: 'Seu time, num só lugar.', sub: 'Comandos, equipe e reuniões em tempo real.', rodape: 'A entrada é só por convite' },
   cockpit: { sobre: 'Centro de comando', titulo: 'Tudo sob controle.', sub: 'Comandos, prazos e equipe em tempo real.', rodape: 'Entrada só por convite · conexão segura' },
-  marca: { sobre: 'nossotime.', titulo: 'Nosso Time', sub: 'Comandos, equipe e reuniões, do gabinete à escola.', rodape: 'A entrada é só por convite' },
+  marca: { sobre: 'nossotime.', titulo: 'Nosso Time', sub: 'Comandos, equipe e reuniões num só lugar.', rodape: 'A entrada é só por convite' },
 }
 function Moldura({ children }: { children: ReactNode }) {
   const ap = useAparencia()
   const t = TEXTO_MARCA[ap]
+  const frase = useFraseDoCliente()
   return (
     <div className="ent" data-ap-ent={ap}>
       <header className="ent-lado">
         <Marca />
         <p className="ent-sobre">{t.sobre}</p>
         <h1 className="ent-h">{t.titulo}</h1>
-        <p className="ent-sub">{t.sub}</p>
+        <p className="ent-sub">{frase || t.sub}</p>
         <ul className="ent-familia" aria-label="A família Nosso Time">
           <li><b>Nosso Time</b><small>gestão e comando</small></li>
           <li><b>Time em Campo</b><small>vistorias</small></li>

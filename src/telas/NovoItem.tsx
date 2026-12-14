@@ -7,6 +7,7 @@ import { EscolherArquivos, EscolherPessoas, TextoComArroba, Titulo, marcadosNoTe
 import { NovoAberto } from './Abertos'
 import { ComandoVoz, EscolhaComando, type EnvioComando } from './ComandoVoz'
 import { dispositivoAgora } from '../lib/bloqueio'
+import { Icone } from '../icones'
 import { Repeticao } from './Repeticao'
 import { montar, type Repeticao as Rep } from '../lib/repeticao'
 import { ModelosFaixa, SalvarModelo } from './Modelos'
@@ -18,7 +19,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
   const tipo: 'comando' | 'chamado' = nucleo ? 'comando' : 'chamado'
   const nomeTipo = nucleo ? 'Comando' : 'Tarefa'
   const [formato, setFormato] = useState<Formato>('simples')
-  // Comando aberto: só o Núcleo; sem responsável, vai para as Demandas de quem criou
+  // Lembrete (antes "Comando aberto"): só o Núcleo; sem responsável, vai para as Demandas de quem criou
   const [aberto, setAberto] = useState(() => nucleo && location.hash === '#novo/aberto')
   const [nivel, setNivel] = useState<Nivel>('normal')
   // mensagem do chat convertida em Comando/Chamado (vem pronta)
@@ -96,15 +97,15 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
   const tipos = (
     <div className="opcoes">
       <p className="dica aj-linha" style={{ flexBasis: '100%' }}>O que criar<Ajuda chave="formato" /></p>
-      <button type="button" className={'opcao' + (!aberto && formato === 'simples' ? ' on' : '')} onClick={() => { setAberto(false); setFormato('simples') }}>📣 {nomeTipo}</button>
-      <button type="button" className={'opcao' + (!aberto && formato === 'monitoramento' ? ' on' : '')} onClick={() => { setAberto(false); setFormato('monitoramento') }}>📈 Criar Monitoramento</button>
-      {nucleo && <button type="button" className={'opcao' + (!aberto && formato === 'obra' ? ' on' : '')} onClick={() => { setAberto(false); setFormato('obra') }}>🏗️ Criar Monitoramento de Obras</button>}
-      {nucleo && <button type="button" className={'opcao' + (aberto ? ' on' : '')} onClick={() => { setAberto(true); setSec(ORG) }}>➕ Comando aberto</button>}
+      <button type="button" className={'opcao' + (!aberto && formato === 'simples' ? ' on' : '')} onClick={() => { setAberto(false); setFormato('simples') }}><Icone n="avisos" t={20} /> {nomeTipo}</button>
+      <button type="button" className={'opcao' + (!aberto && formato === 'monitoramento' ? ' on' : '')} onClick={() => { setAberto(false); setFormato('monitoramento') }}><Icone n="grafico" t={20} /> Criar Monitoramento</button>
+      {nucleo && <button type="button" className={'opcao' + (!aberto && formato === 'obra' ? ' on' : '')} onClick={() => { setAberto(false); setFormato('obra') }}><Icone n="unidades" t={20} /> Criar Monitoramento de Obras</button>}
+      {nucleo && <button type="button" className={'opcao' + (aberto ? ' on' : '')} onClick={() => { setAberto(true); setSec(ORG) }}><Icone n="relogio" t={20} /> Lembrete</button>}
     </div>
   )
   if (aberto) return (
     <>
-      <Titulo sobre={assinatura(eu)} titulo="Novo comando aberto" />
+      <Titulo sobre={assinatura(eu)} titulo="Novo lembrete" />
       <div className="form">{tipos}</div>
       <NovoAberto eu={eu} ir={ir} />
     </>
