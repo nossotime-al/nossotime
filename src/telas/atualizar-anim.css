@@ -1,6 +1,6 @@
 /*
  * Mesmo desenho do Time em Campo (src/novo/atualizar-anim.css de lá), nas aparências do Nosso Time:
- * aa-au = Aurora, aa-ck = Cockpit, aa-mc = Marca. No Nosso Time o fim recarrega a página (limpa o que ficou guardado).
+ * aa-au = Aurora, aa-ck = Cockpit, aa-mc = Marca. No fim entra o nome nossotime.; o app só recarrega quando há versão nova.
  * Animação do Atualizar por tema, versão forte (dono 14/12: "tá muito fraco"). Tela inteira, sem pegar toque.
  * Lendo: véu do tema por cima da tela, anel grande contando 0-100% e as 3 coisas lidas ganhando o visto.
  * Feito: explosão do tema (raios + visto), a camada sai e a tela volta entrando (body[data-atu]).
@@ -11,7 +11,7 @@
 @keyframes aa-traco { to { stroke-dashoffset: 0 } }
 .aa-fundo { inset: 0; animation: aa-veu .45s ease both }
 @keyframes aa-veu { from { opacity: 0 } }
-.aa-feito { animation: aa-sai .5s 1.35s cubic-bezier(.6,0,.4,1) forwards }
+.aa-saindo { animation: aa-sai .5s cubic-bezier(.6,0,.4,1) forwards }
 @keyframes aa-sai { to { opacity: 0; transform: scale(1.04) } }
 .aa-centro { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; animation: aa-sobe .55s cubic-bezier(.2,.9,.25,1.2) both }
 @keyframes aa-sobe { from { opacity: 0; transform: translateY(26px) scale(.9) } }
@@ -42,9 +42,9 @@
 .aa-hora { margin-top: 18px; font-size: 13.5px; font-weight: 600; opacity: .8; font-variant-numeric: tabular-nums }
 
 /* a tela volta entrando quando a camada sai */
-body[data-atu="feito"] #root { animation: aa-entra .55s 1.35s cubic-bezier(.2,.9,.25,1) both }
+body[data-atu="saindo"] #root { animation: aa-entra .55s cubic-bezier(.2,.9,.25,1) both }
 @keyframes aa-entra { from { opacity: .2; transform: translateY(18px) scale(.97); filter: blur(6px) } }
-body[data-atu="lendo"] #root { transition: filter .4s, transform .4s; filter: blur(5px) saturate(.8); transform: scale(.97) }
+body[data-atu="lendo"] #root, body[data-atu="feito"] #root, body[data-atu="marca"] #root { transition: filter .4s, transform .4s; filter: blur(5px) saturate(.8); transform: scale(.97) }
 
 /* ---------- cores do anel (degradê), por tema */
 .aa-au .aa-s1 { stop-color: #22C3EE } .aa-au .aa-s2 { stop-color: #3B82F6 } .aa-au .aa-s3 { stop-color: #7C6CF2 }
@@ -101,7 +101,7 @@ body[data-atu="lendo"] #root { transition: filter .4s, transform .4s; filter: bl
 .aa-mc .aa-fundo { background: radial-gradient(440px 440px at 50% 45%, #14406b, #0B2A45 55%, #061a2e); animation: aa-mc-cortina .55s cubic-bezier(.7,0,.25,1) both }
 @keyframes aa-mc-cortina { from { transform: translateY(-100%) } }
 .aa-mc .aa-centro { animation-delay: .25s }
-.aa-mc.aa-feito { animation: aa-mc-sobe .6s 1.35s cubic-bezier(.7,0,.3,1) forwards }
+.aa-mc.aa-saindo { animation: aa-mc-sobe .6s cubic-bezier(.7,0,.3,1) forwards }
 @keyframes aa-mc-sobe { to { transform: translateY(-100%) } }
 .aa-mc .aa-brilho { top: -20%; bottom: -20%; width: 160px; left: -240px; transform: skewX(-18deg); background: linear-gradient(90deg, transparent, rgba(255,214,120,.22) 50%, transparent); animation: aa-mc-brilho 1.3s .3s cubic-bezier(.5,0,.3,1) infinite }
 @keyframes aa-mc-brilho { to { left: calc(100% + 240px) } }
@@ -118,11 +118,18 @@ body[data-atu="lendo"] #root { transition: filter .4s, transform .4s; filter: bl
 .aa-mc .aa-raios b { background: #FFC857 }
 .aa-mc.aa-feito .aa-brilho { display: none }
 
-/* vai recarregar (versão nova): a camada fica na tela até a página nova abrir, sem mostrar a tela antiga no meio */
-.aa.aa-fica, .aa-mc.aa-fica { animation: none }
-body[data-atu="feito"]:has(.aa-fica) #root { animation: none; filter: blur(5px) saturate(.8); transform: scale(.97) }
+/* fim da apresentação (dono 14/12): o visto sai e entra o nome nossotime. no meio da tela */
+.aa-marca .aa-centro, .aa-marca .aa-onda, .aa-marca .aa-grade { animation: aa-some .4s ease forwards }
+@keyframes aa-some { to { opacity: 0; transform: scale(.92) } }
+.aa-logo { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(300px, 76vw); display: flex; flex-direction: column; align-items: center; gap: 16px }
+.aa-logo img { width: 100%; height: auto; display: block; animation: aa-logo-entra .8s .15s cubic-bezier(.2,.9,.25,1) both }
+@keyframes aa-logo-entra { from { opacity: 0; clip-path: inset(0 100% 0 0); transform: scale(.94); filter: blur(4px) } 60% { opacity: 1 } to { clip-path: inset(0 0 0 0) } }
+.aa-logo .aa-linha { position: relative; width: 64px; height: 4px; border-radius: 4px; background: currentColor; opacity: .9; animation: aa-linha .6s .7s cubic-bezier(.2,.9,.25,1) both }
+@keyframes aa-linha { from { transform: scaleX(0); opacity: 0 } }
+.aa-mc .aa-logo .aa-linha { color: #FFC857 } .aa-au .aa-logo .aa-linha { color: #2563EB } .aa-ck .aa-logo .aa-linha { color: #38DCFF }
 
 @media (prefers-reduced-motion: reduce) {
+  .aa-logo img, .aa-logo .aa-linha { animation: none !important }
   .aa *, .aa, body[data-atu] #root { animation-duration: .01s !important; animation-iteration-count: 1 !important; transition: none !important }
   body[data-atu="lendo"] #root { filter: none; transform: none }
   .aa-au .aa-onda, .aa-ck .aa-scan, .aa-ck .aa-radar, .aa-mc .aa-brilho { display: none }
