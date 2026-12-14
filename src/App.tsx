@@ -178,6 +178,9 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   // inteiro (município ou estado); o Secretário vê só a área da secretaria dele. Igual ao escopoDe de functions/ia.js e à
   // regra de analises_ia/todas (gabinete da instituição ou dono).
   const areaDados = doGabinete || Boolean(eu.dono) ? null : areaDoOrgao(nomeOrg)
+  // Sugestão 22: metas nos Dados. Gabinete do Prefeito, super secretaria e o dono põem as de todas as pastas; o Secretário,
+  // só as da área dele (igual à regra de instituicoes_extensoes/{inst}/metas); os outros só olham.
+  const podeMetas = doGabinete || Boolean(eu.dono) ? 'todas' as const : eu.tipo === 'secretario' && areaDados ? 'pasta' as const : null
   // Modo Prefeitura: o Gabinete da prefeitura (marcado pelo dono) vê todas as secretarias
   const [marcadoGab, setGabinete] = useState(false)
   // Prefeito, Vice e Gabinete do Prefeito veem todas as secretarias (perfis fixos, regra do dono 30/11)
@@ -291,7 +294,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   else if (rota === 'chat') tela = <Chat eu={eu} membros={membrosAtivos} online={online} com={arg ?? ''} ir={ir} gabinete={doGabinete} secretarias={secs} />
   else if (rota === 'adm' && adm) tela = <Adm eu={eu} />
   else if (rota === 'complementos' && adm) tela = <Complementos ir={ir} />
-  else if (rota === 'dados' && veDados) tela = <DadosTela fonte={arg ?? 'ibge'} ir={ir} nomeOrg={nomeOrg} area={areaDados} />
+  else if (rota === 'dados' && veDados) tela = <DadosTela fonte={arg ?? 'ibge'} ir={ir} nomeOrg={nomeOrg} area={areaDados} podeMetas={podeMetas} />
   // cartão mãe Time em Campo (dono 07/12): tela cheia dos formulários das equipes
   else if (rota === 'campo' && (veTudo || veDados)) tela = <TimeEmCampoTela key={arg ?? ''} todas={(ehGabinetePrefeito(eu.tipo) || doGabinete || Boolean(modoPrefeitura)) && areaDoOrgao(nomeOrg) == null} form={arg} ir={ir} nomes={Object.fromEntries(secs.map((x) => [x.org, x.nome]))} />
   else if (rota === 'ajustes') tela = <Ajustes key={arg ?? ''} eu={eu} abrir={arg === 'perfil' ? 'nome' : undefined} />

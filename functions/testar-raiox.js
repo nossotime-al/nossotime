@@ -168,7 +168,9 @@ teste('Toda fonte nova está na coleta, no botão Atualizar, na IA e na fila do 
   // páginas: saúde é a 4 e a 5 (dono 11/12)
   const dados = ler('src/telas/DadosTela.tsx')
   const ordem = [...dados.slice(dados.indexOf('const FONTES = ['), dados.indexOf('] as const')).matchAll(/id: '([a-z0-9_]+)'/g)].map((m) => m[1])
-  assert.deepStrictEqual(ordem.slice(0, 2), ['datasus', 'datasus2'], 'saúde tem de abrir as páginas de dados (4 e 5)')
+  // Metas (sugestão 22) fica na grade de Dados públicos e não vira página do painel: fora da conta das páginas
+  assert.ok(/f\.id !== 'metas'/.test(dados.slice(dados.indexOf('export const fontesDados'))), 'Metas virou página do painel e empurrou a saúde')
+  assert.deepStrictEqual(ordem.filter((id) => id !== 'metas').slice(0, 2), ['datasus', 'datasus2'], 'saúde tem de abrir as páginas de dados (4 e 5)')
 })
 
 teste('Só dado agregado: nenhuma fonte do raio-x pede dado de paciente', () => {

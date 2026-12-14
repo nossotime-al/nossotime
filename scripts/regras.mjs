@@ -799,6 +799,17 @@ const instituicoesExtensoes = {
     analises_vistas: { $uid: { '.read': 'auth != null && auth.uid === $uid', $chave: { '.write': 'auth != null && auth.uid === $uid', '.validate': 'newData.isNumber()' } } },
     // dados públicos coletados pelo motor de coleta (functions/coleta.js, Bloco 1): só o servidor grava
     indicadores: { '.read': logado },
+    // Sugestão 22 (dono 14/12): metas da Prefeitura em cima dos dados públicos, uma por indicador. Todos que veem os Dados leem.
+    // Prefeito, Vice, Gabinete do Prefeito, super secretaria e o dono põem metas de todas as pastas; o Secretário só da pasta
+    // dele (org = a secretaria dele, em nucleos/{uid}/org) e não mexe na meta de outra pasta. Nunca se apaga: "tirar" grava tirada_em.
+    metas: {
+      '.read': logado,
+      $id: {
+        '.write': `newData.exists() && $id.matches(/^[a-z0-9_]{1,60}$/) && (${ou(doGabineteFixo, daGovernanca, gabInst, dono)} || (${logado} && ${NI}.isString() && ${NI}.val().length <= 80 && ${NI}.val().matches(/^[A-Za-z0-9_-]+$/) && ${membroDe(`${NI}.val()`)}.child('ativo').val() === true && ${membroDe(`${NI}.val()`)}.child('tipo').val() === 'secretario' && newData.child('org').val() === ${NI}.val() && (!data.exists() || data.child('org').val() === ${NI}.val())))`,
+        '.validate': "newData.hasChildren(['meta', 'ate', 'base', 'desde', 'por', 'em']) && newData.child('meta').isNumber() && newData.child('base').isNumber() && newData.child('ate').isNumber() && newData.child('ate').val() >= 2024 && newData.child('ate').val() <= 2040 && newData.child('desde').isNumber() && newData.child('em').isNumber() && newData.child('por').val() === auth.uid && (!newData.child('org').exists() || (newData.child('org').isString() && newData.child('org').val().length <= 80)) && (!newData.child('tirada_em').exists() || newData.child('tirada_em').isNumber())",
+        $outro: { '.validate': "$outro === 'meta' || $outro === 'ate' || $outro === 'base' || $outro === 'desde' || $outro === 'por' || $outro === 'em' || $outro === 'org' || $outro === 'tirada_em'" },
+      },
+    },
     // B1-07 alertas de recursos recebidos: só o servidor cria; cada pessoa marca "ciente" só em nome próprio
     alertas_recursos: {
       '.read': logado,

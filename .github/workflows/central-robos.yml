@@ -51,6 +51,9 @@ jobs:
         run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node scripts/testar-regras-assuntos.mjs"
       - name: Cartões antigos leves, robô e regras num banco de teste (sugestão 10, 14/12)
         run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node functions/testar-arquivo.js && node scripts/testar-regras-arquivo.mjs"
+      - name: Metas da Prefeitura, regras num banco de teste (sugestão 22, 14/12)
+        # Gabinete põe metas de todas as pastas; o Secretário só da dele e não mexe na do Gabinete; ninguém apaga
+        run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node scripts/testar-regras-metas.mjs"
   lixo:
     name: Lixo (código sem uso)
     runs-on: ubuntu-latest

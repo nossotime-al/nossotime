@@ -9,6 +9,7 @@ import type { Indicador } from './DadosPublicos'
 import { BotaoRelatorioTela } from './Relatorio'
 import { ASSUNTOS_SAUDE, RAIOX_IDS, RaioxSaude, statusRaiox, useRaiox } from './RaioxSaude'
 import { EmendasDasCidades, PainelBeneficios, PainelConvenios, PainelTransferencias, statusBeneficios, statusConvenios, statusTransferencias, type Beneficios, type Convenios, type Transferencias } from './RecursosFederais'
+import { PainelMetas, indicadoresDeMeta, statusMetas, useMetas } from './Metas'
 import './dados-publicos.css'
 
 /*
@@ -43,6 +44,8 @@ const URL_ATUALIZAR = 'https://us-central1-timeoperacao-eb6d2.cloudfunctions.net
 // Dono 11/12: "saúde vai ser a página 4 toda, se não caber coloca na 5 ... organize assunto por assunto".
 // Saúde vem primeiro (página 4: rede e atendimento; página 5: mulheres, crianças e doenças), depois as outras fontes.
 const FONTES = [
+  // Sugestão 22 (dono escolheu a opção A, 14/12): metas da Prefeitura, primeiro quadro da grade. Não vira página do painel.
+  { id: 'metas', nome: 'Metas', icone: 'alvo' },
   { id: 'datasus', nome: 'Saúde (DATASUS)', icone: 'saude', areas: ['saude'] },
   { id: 'datasus2', nome: 'Saúde: mulheres, crianças e doenças', icone: 'saude', areas: ['saude'] },
   { id: 'ibge', nome: 'Dados do IBGE', icone: 'grafico' },
@@ -62,7 +65,7 @@ type Fonte = (typeof FONTES)[number]
 /** Quadro só da área: Educação (INEP) para o Secretário de Educação, DATASUS para o de Saúde; Prefeito, Governador e Gabinete veem todos. */
 const vePara = (f: Fonte, area: string | null) => !('areas' in f) || area == null || (f.areas as readonly string[]).includes(area)
 /** Páginas de dados do painel (dono 08/12: uma página para cada dado, 4, 5, 6...): só as fontes que a pessoa vê, sem as "em breve". */
-export const fontesDados = (area: string | null) => FONTES.filter((f) => !('breve' in f) && vePara(f, area)).map((f) => ({ id: f.id as string, nome: f.nome as string, icone: f.icone as string }))
+export const fontesDados = (area: string | null) => FONTES.filter((f) => !('breve' in f) && f.id !== 'metas' && vePara(f, area)).map((f) => ({ id: f.id as string, nome: f.nome as string, icone: f.icone as string }))
 
 const num1 = (v: number) => numBR(v, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 const pct = (v: number) => numBR(v, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
@@ -92,7 +95,7 @@ function useNo<T>(caminho: string) {
   return v
 }
 
-export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica }: { fonte: string; ir: (h: string) => void; area: string | null; nomeOrg: string; /** página 4 do painel: troca de quadro sem sair da página */ naPagina?: boolean; /** página exclusiva de um dado (dono 08/12): sem os quadros das outras fontes */ unica?: boolean }) {
+export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica, podeMetas = null }: { fonte: string; ir: (h: string) => void; area: string | null; nomeOrg: string; /** sugestão 22: quem põe metas ('todas' = Gabinete; 'pasta' = Secretário) */ podeMetas?: 'todas' | 'pasta' | null; /** página 4 do painel: troca de quadro sem sair da página */ naPagina?: boolean; /** página exclusiva de um dado (dono 08/12): sem os quadros das outras fontes */ unica?: boolean }) {
   const [fonteLocal, setFonteLocal] = useState(fonteRota)
   const fonte = naPagina && !unica ? fonteLocal : fonteRota
   const base = `instituicoes_extensoes/${INST}/indicadores`
@@ -118,6 +121,8 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const tf = useNo<Transferencias>(`${base}/transferencias_federais`)
   const cv = useNo<Convenios>(`${base}/convenios_federais`)
   const bf = useNo<Beneficios>(`${base}/beneficios_federais`)
+  const metas = useMetas()
+  const dadosMetas = { ed, pn, sc, alfa }
   const [atualizando, setAtualizando] = useState('')
   const [cheia, setCheia] = useState(false)
   // Saúde (modelo A, pedido do dono 08/12): cada informação abre em tela cheia só dela
@@ -136,6 +141,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   useEffect(() => { const f = () => { if (!document.fullscreenElement) setCheia(false) }; document.addEventListener('fullscreenchange', f); return () => document.removeEventListener('fullscreenchange', f) }, [])
   const minhas = area ? (em?.areas?.[area] ?? null) : null
   const statusDe = (id: string) => {
+    if (id === 'metas') return statusMetas(metas, indicadoresDeMeta(dadosMetas).filter((i) => area == null || i.area === area))
     if (id === 'ibge') return pf?.local?.populacao ? `${numBR(pf.local.populacao)} habitantes` : alfa ? `1 dado · ${dia(alfa.coletado_em)}` : 'aguardando coleta'
     if (id === 'siconfi') { if (!sc) return 'aguardando coleta'; const a = area ? sc.areas?.[area] : null; return area ? (a?.empenhado != null ? reais(a.empenhado) + ' gastos' : sc.periodo_rotulo ?? '') : sc.periodo_rotulo ?? '' }
     if (id === 'educacao') return ed ? (ed.cidade?.ideb?.iniciais != null ? `IDEB ${num1(ed.cidade.ideb.iniciais)} · ${ed.cidade.escolas ?? 0} escolas` : `${ed.cidade?.escolas ?? 0} escolas`) : 'aguardando coleta'
@@ -206,13 +212,14 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
           return (
             <button key={f.id} className={'dp-quadro' + (f.id === atual ? ' on' : '') + (breve ? ' off' : '')} disabled={breve} onClick={() => (naPagina ? setFonteLocal(f.id) : ir('#dados/' + f.id))}>
               <Icone n={f.icone} t={22} />
-              <span><b>{f.nome}</b><small>{statusDe(f.id)}</small></span>
+              <span><b>{f.id === 'metas' ? (lugar?.tipo === 'estado' ? 'Metas do Governo' : 'Metas da Prefeitura') : f.nome}</b><small>{statusDe(f.id)}</small></span>
             </button>
           )
         })}
       </div>}
-      {!saude && !['transferencias', 'convenios', 'beneficios'].includes(atual) && <BotoesAnalise key={atual} faixa={unica} quadro={atual} nomeQuadro={FONTES.find((f) => f.id === atual)?.nome ?? ''} area={area} ir={ir} />}
+      {!saude && !['transferencias', 'convenios', 'beneficios', 'metas'].includes(atual) && <BotoesAnalise key={atual} faixa={unica} quadro={atual} nomeQuadro={FONTES.find((f) => f.id === atual)?.nome ?? ''} area={area} ir={ir} />}
       <div ref={quadroRef} className={unica ? "dp-conteudo" : undefined}>
+      {atual === 'metas' && <PainelMetas dados={dadosMetas} area={area} pode={podeMetas} governo={lugar?.tipo === 'estado'} abrir={(p) => (naPagina ? setFonteLocal(p) : ir('#dados/' + p))} />}
       {atual === 'ibge' && <><PainelPerfil pf={pf} lugar={lugar} /><PainelIbge lugar={lugar} alfa={alfa} /></>}
       {atual === 'educacao' && <PainelEducacao ed={ed} />}
       {saude && !itemSaude && ASSUNTOS_SAUDE.filter((a) => a.pagina === atual).map((a) => (
