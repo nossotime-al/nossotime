@@ -59,3 +59,9 @@
 .cv .pb-chip small, .cv .pb-op small { color:#b6c4da }
 .cv .pessoas-busca input, .cv .busca { color:#fff }
 .cv .pb-chip .avatar { color:#06233a; background:#7cc4ff }
+
+/* 14/12: pergunta da IA quando falta o dia ou os participantes da reunião */
+.cv-pergunta { display:grid; gap:6px }
+.cv-pergunta b { font-size:15.5px; line-height:1.35; overflow-wrap:anywhere }
+.cv-pergunta small { color:#d9c58f; font-size:13px }
+.cv-pergunta button { justify-self:start; padding:6px 10px; border-radius:9px; border:1px solid rgba(227,179,65,.5); background:transparent; color:#f6dc96; font:inherit; font-size:13px }

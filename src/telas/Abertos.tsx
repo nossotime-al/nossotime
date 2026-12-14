@@ -10,7 +10,8 @@ import type { Membro } from '../lib/modelo'
 import { Anexos, EscolherArquivos, useAcao } from '../ui'
 import './abertos.css'
 
-const hojeCampo = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10)
+const diaCampo = (t: number) => new Date(t - 3 * 3600e3).toISOString().slice(0, 10)
+const hojeCampo = () => diaCampo(Date.now())
 const doDia = (s: string) => Date.parse(s + 'T23:59:00-03:00')
 const inicioDia = (n: number) => { const d = new Date(n - 3 * 3600e3); d.setUTCHours(0, 0, 0, 0); return d.getTime() + 3 * 3600e3 }
 function quando(n: number) {
@@ -29,11 +30,12 @@ const I = {
 }
 
 /** Formulário do Lembrete (dentro de "Novo comando"). */
-export function NovoAberto({ eu, ir }: { eu: Membro; ir: (h: string) => void }) {
-  const [titulo, setTitulo] = useState('')
-  const [descricao, setDescricao] = useState('')
-  const [prioridade, setPrioridade] = useState<Prioridade>('normal')
-  const [data, setData] = useState(hojeCampo())
+export function NovoAberto({ eu, ir, pre }: { eu: Membro; ir: (h: string) => void; pre?: { titulo: string; descricao: string; prioridade: Prioridade; data: number } }) {
+  // pre: lembrete montado pela IA no Por voz (14/12); a pessoa confere e toca em Criar lembrete
+  const [titulo, setTitulo] = useState(pre?.titulo ?? '')
+  const [descricao, setDescricao] = useState(pre?.descricao ?? '')
+  const [prioridade, setPrioridade] = useState<Prioridade>(pre?.prioridade ?? 'normal')
+  const [data, setData] = useState(() => (pre?.data ? diaCampo(pre.data) : hojeCampo()))
   const [arquivos, setArquivos] = useState<File[]>([])
   const { ocupado, executar, Mensagens } = useAcao()
   return (

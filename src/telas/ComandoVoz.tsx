@@ -5,6 +5,9 @@
  *    anexar arquivo e tirar foto. "Pronto" manda para a IA (Gemini, no limite do cliente).
  * 3) A IA preenche o formulário (tipo, para quem, título, prazo, urgência, descrição) e o app envia sozinho em
  *    5 segundos. Tocar em qualquer campo para o envio automático; aí a pessoa confere e toca em Enviar.
+ * 4) 14/12 (dono): quando a fala é uma REUNIÃO, não vira comando: abre o formulário de Reuniões já preenchido
+ *    (assunto, dia e hora, participantes, pauta) e a pessoa confere e salva. Se faltar o dia ou os participantes,
+ *    a IA pergunta antes e a pessoa responde falando ou escrevendo. Lembrete abre o formulário de Lembrete preenchido.
  */
 import { useEffect, useRef, useState } from 'react'
 import { montarComandoVoz, type ComandoMontado } from '../lib/dados'
@@ -15,6 +18,10 @@ import { EscolherPessoas, useAcao } from '../ui'
 import './comando-voz.css'
 
 type Pessoa = Membro & { org?: string; org_nome?: string }
+/** Reunião montada pela IA: o formulário de Reuniões abre com isto preenchido (nada é criado sem a pessoa salvar). */
+export type PreReuniao = { assunto: string; pauta: string; quando: number; local: string; link: string; participantes: string[] }
+/** Lembrete montado pela IA: o formulário de Lembrete abre com isto preenchido. */
+export type PreLembrete = { titulo: string; descricao: string; prioridade: 'baixa' | 'normal' | 'alta' | 'urgente'; data: number }
 export type EnvioComando = { formato: Formato; nivel: Nivel; titulo: string; descricao: string; prazo: number; destinos: string[]; responsavel: string; local: string; arquivos: File[] }
 
 const ESPERA = 5
@@ -56,7 +63,7 @@ export function EscolhaComando({ nomeTipo, voz, manual }: { nomeTipo: string; vo
       <button type="button" className="cv-cartao voz" onClick={voz}>
         <span className="cv-ic"><Icone n="mic" t={30} /></span>
         <b>Por voz</b>
-        <small>Você fala, mostra uma foto ou arquivo, e a IA preenche e envia.</small>
+        <small>Comando, reunião ou lembrete: você fala, mostra uma foto ou arquivo, e a IA preenche.</small>
         <em>Recomendado</em>
       </button>
       <button type="button" className="cv-cartao man" onClick={manual}>
@@ -68,8 +75,9 @@ export function EscolhaComando({ nomeTipo, voz, manual }: { nomeTipo: string; vo
   )
 }
 
-export function ComandoVoz({ nucleo, nomeTipo, possiveis, minhaSec, online, voltar, enviar, ferias }: {
+export function ComandoVoz({ nucleo, nomeTipo, possiveis, minhaSec, online, voltar, enviar, ferias, reuniao, lembrete }: {
   ferias?: Record<string, Ferias>; nucleo: boolean; nomeTipo: string; possiveis: Pessoa[]; minhaSec: string; online: Set<string>; voltar: () => void; enviar: (d: EnvioComando) => Promise<void>
+  reuniao: (r: PreReuniao) => void; lembrete: (l: PreLembrete) => void
 }) {
   const { ocupado, executar, Mensagens, setErro } = useAcao()
   const [passo, setPasso] = useState<'falar' | 'revisar'>('falar')
@@ -81,6 +89,9 @@ export function ComandoVoz({ nucleo, nomeTipo, possiveis, minhaSec, online, volt
   const gravador = useRef<MediaRecorder | null>(null)
   const inicio = useRef(0)
   const soltouCedo = useRef(false)
+  // reunião sem dia ou sem participantes: a IA pergunta e a resposta vai junto com o que já foi dito
+  const [pergunta, setPergunta] = useState('')
+  const [conversa, setConversa] = useState('')
 
   // resultado da IA (editável)
   const [r, setR] = useState<ComandoMontado | null>(null)
@@ -131,13 +142,29 @@ export function ComandoVoz({ nucleo, nomeTipo, possiveis, minhaSec, online, volt
       if (!audio && !texto.trim()) throw new Error('Fale ou escreva o que você quer.')
       const fotos = (await Promise.all(arquivos.slice(0, 4).map(fotoParaIA))).filter((x): x is { mime: string; b64: string } => Boolean(x))
       const j = await montarComandoVoz({
+        antes: conversa || undefined,
         texto: texto.trim(),
         audio: audio ? { mime: audio.type || 'audio/webm', b64: await paraB64(audio) } : undefined,
         fotos,
         pessoas: possiveis.map((m) => ({ id: m.id, nome: m.nome, cargo: m.tipo === 'setor' ? 'Servidor(a) do setor' : nomeDoTipo(m.tipo), setor: m.setor_nome, secretaria: m.org_nome || minhaSec, usuario: m.usuario })),
         pode_obra: nucleo, nome_tipo: nomeTipo,
       })
-      setR(j); setFormato(j.formato); setDestinos(j.pessoas); setResp(j.responsavel); setTitulo(j.titulo); setDescricao(j.descricao)
+      if (j.pergunta) {
+        // falta algo essencial da reunião: guarda o que foi dito, mostra a pergunta e espera a resposta
+        const disse = j.transcricao || texto.trim()
+        setConversa((c) => `${c}${c ? '\n' : ''}A pessoa disse: ${disse}\nO app perguntou: ${j.pergunta}`.slice(-3500))
+        setPergunta(j.pergunta); setTexto(''); setAudio(null)
+        return
+      }
+      if (j.formato === 'reuniao') {
+        reuniao({ assunto: j.titulo, pauta: j.descricao, quando: j.prazo, local: j.local, link: j.link || '', participantes: j.pessoas })
+        return
+      }
+      if (j.formato === 'lembrete') {
+        lembrete({ titulo: j.titulo, descricao: j.descricao, prioridade: j.prioridade || 'normal', data: j.prazo || Date.now() })
+        return
+      }
+      setR(j); setFormato(j.formato as Formato); setDestinos(j.pessoas); setResp(j.responsavel); setTitulo(j.titulo); setDescricao(j.descricao)
       setPrazo(paraCampo(j.prazo || Date.now() + 2 * 864e5)); setNivel(j.nivel); setLocal(j.local)
       const podeSozinho = !j.duvida && j.pessoas.length > 0 && Boolean(j.titulo) && Boolean(j.prazo) && (j.formato !== 'obra' || Boolean(j.local))
       setFalta(ESPERA); setAuto(podeSozinho); setPasso('revisar')
@@ -185,8 +212,15 @@ export function ComandoVoz({ nucleo, nomeTipo, possiveis, minhaSec, online, volt
     <div className="cv">
       <div className="cv-topo"><button type="button" className="cv-volta" onClick={voltar} aria-label="Voltar"><Icone n="voltar" /></button><b>Por voz</b></div>
       <Mensagens />
+      {pergunta && (
+        <div className="cv-duvida cv-pergunta">
+          <b>{pergunta}</b>
+          <small>Responda falando ou escrevendo e toque em Pronto.</small>
+          <button type="button" onClick={() => { setPergunta(''); setConversa('') }}>Começar de novo</button>
+        </div>
+      )}
       <textarea className="cv-texto" value={texto} onChange={(e) => setTexto(e.target.value)} rows={4} maxLength={3000}
-        placeholder={`Fale no microfone ou escreva aqui. Ex.: “Crie um ${nucleo ? 'comando' : 'tarefa'} para o chefe do almoxarifado da Saúde, levantar o estoque de insulina, até sexta, urgente.”`} />
+        placeholder={pergunta ? 'Sua resposta…' : `Fale no microfone ou escreva aqui. Ex.: “Crie um ${nucleo ? 'comando' : 'tarefa'} para o chefe do almoxarifado da Saúde, levantar o estoque de insulina, até sexta, urgente.” ou “Marque uma reunião com o secretário de Educação na quinta às 10h sobre a merenda.”`} />
       <div className={'cv-onda' + (gravando ? ' on' : '')} aria-hidden="true">{Array.from({ length: 36 }, (_, k) => <i key={k} style={{ animationDelay: `${(k % 9) * 0.09}s` }} />)}</div>
       {audio && !gravando && <p className="cv-ok"><Icone n="mic" t={16} />Áudio gravado ({segundos}s). Fale de novo para trocar.<button type="button" onClick={() => setAudio(null)}>Apagar</button></p>}
       {miniaturas}
