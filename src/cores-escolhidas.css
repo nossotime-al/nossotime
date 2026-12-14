@@ -1674,3 +1674,5 @@ html[data-tema-banco] .aa-mc .aa-logo .aa-linha, html[data-tema-banco] .aa-au .a
 /* 14/12: pergunta da IA no Por voz (reunião sem dia ou sem participantes) */
 html[data-tema-banco] .cv-pergunta small { color:var(--tb-ouro-texto); opacity:.85 }
 html[data-tema-banco] .cv-pergunta button { border:1px solid color-mix(in srgb, var(--tb-ouro) 50%, transparent); color:var(--tb-ouro-texto) }
+/* 14/12: foto do perfil (src/fotoPerfil.css) com a cor escolhida */
+html[data-tema-banco] .fp-bloco, html[data-tema-banco] .fp-fundo { --fp-acento:var(--tb-acento); --fp-sobre-acento:var(--tb-sobre-acento); --fp-texto:var(--tb-texto); --fp-erro:var(--tb-perigo) }
