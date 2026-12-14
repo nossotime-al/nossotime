@@ -9,7 +9,8 @@ import logoEscuro from '../assets/nosso-time-escuro.svg'
 import './sala.css'
 import { BotaoRelatorio, relatorioItens } from './Relatorio'
 import { Icone } from '../icones'
-import { mudarPainel, useMeuPainel, voltarPadraoSala, type Fixado } from '../lib/meuPainel'
+import { mudarPainel, useMeuPainel, type Fixado } from '../lib/meuPainel'
+import { voltarPadraoSalaComSenha } from '../lib/padraoComSenha'
 import { AdicionarAoPainel, useVista } from './Fixados'
 import { JanelaSenha, pedirSenha } from './PedirSenha'
 import { LINK_CHAMADOS, SITE_CAMPO } from '../lib/sites'
@@ -547,7 +548,7 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true, t
       <div className="ck-botoes">
         <span className="ck-modelos" role="tablist" aria-label="Modelo da Sala">{([['cockpit', '◉ Cockpit'], ['calor', '▦ Mapa de calor'], ['classica', 'Clássica']] as const).map(([m, t]) => <button key={m} role="tab" aria-selected={modelo === m} className={modelo === m ? 'on' : ''} onClick={() => trocarModelo(m)}>{t}</button>)}</span>
         {modelo === 'classica' && (editando ? <>
-          <button onClick={() => voltarPadraoSala()}>Configurar ação padrão</button>
+          <button onClick={() => void voltarPadraoSalaComSenha()}>Configurar ação padrão</button>
           <button className="on" onClick={() => setEditando(false)}>Pronto</button>
         </> : <button onClick={() => setEditando(true)}>Editar a Sala</button>)}
         {!cheia && <a href="#telao">⛶ Tela cheia</a>}

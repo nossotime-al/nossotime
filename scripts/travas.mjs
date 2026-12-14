@@ -577,6 +577,37 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     && /setEu\(lerVisita\(\) \? undefined : perfilGuardado\(user\.uid\)\)/.test(app) && /m && m\.ativo && m\.id === uid \? m : undefined/.test(app)
     && /if \(!u\) \{ setEu\(null\); esquecerPerfis\(\) \}/.test(app) && /guardarPerfil\(user\.uid, null\); return semPerfil\(\)/.test(app) && /guardarPerfil\(user\.uid, m\); setEu\(m\)/.test(app))
 }
+// 19) "Configurar ação padrão" pede a senha de 6 dígitos (dono 14/12: "hoje qualquer pessoa que clicar ali muda tudo").
+//     Testa de verdade: senha recusada não muda nada, senha certa volta ao padrão. Nenhuma tela chama voltarPadrao direto.
+{
+  const { readdirSync, statSync } = await import('node:fs')
+  const fonte = ler('src/lib/padraoComSenha.ts')
+  const rodar = async (aceita) => {
+    const chamados = []
+    const corpo = stripTypeScriptTypes(fonte.replace(/^import .*$/gm, '').replace(/export /g, '')) + '\nreturn { voltarPadraoComSenha, voltarPadraoSalaComSenha }'
+    const m = new Function('pedirSenha', 'voltarPadrao', 'voltarPadraoSala', corpo)(async () => aceita, () => chamados.push('painel'), () => chamados.push('sala'))
+    await m.voltarPadraoComSenha(); await m.voltarPadraoSalaComSenha()
+    return chamados.join()
+  }
+  const comportamento = fonte ? await rodar(false).then(async (n) => n === '' && (await rodar(true)) === 'painel,sala').catch(() => false) : false
+  const arquivos = []
+  const andar = (d) => { for (const n of readdirSync(d)) { const p = d + '/' + n; if (statSync(p).isDirectory()) andar(p); else if (/\.(tsx?|jsx?)$/.test(n)) arquivos.push(p) } }
+  andar(raiz + 'src')
+  const diretos = [], botoesSemSenha = []
+  let botoes = 0
+  for (const p of arquivos) {
+    const rel = p.slice(raiz.length)
+    if (rel === 'src/lib/meuPainel.ts' || rel === 'src/lib/padraoComSenha.ts') continue
+    const t = semComentario(readFileSync(p, 'utf8'))
+    if (/\bvoltarPadrao(Sala)?\b/.test(t)) diretos.push(rel)
+    for (const b of t.match(/<button[^>]*>(?:(?!<\/button>)[\s\S])*?Configurar ação padrão\s*<\/button>/g) ?? []) {
+      botoes++
+      if (!/onClick=\{\(\) => void voltarPadrao(Sala)?ComSenha\(\)\}/.test(b)) botoesSemSenha.push(rel)
+    }
+  }
+  trava(`Configurar ação padrão pede a senha de 6 dígitos${diretos.length ? ' — sem senha em: ' + diretos.join(', ') : ''}${botoesSemSenha.length ? ' — botão sem senha em: ' + botoesSemSenha.join(', ') : ''}`,
+    comportamento && diretos.length === 0 && botoesSemSenha.length === 0 && botoes >= 4 && /<JanelaSenha \/>/.test(ler('src/App.tsx')))
+}
 await import('../src/chamada/trava.mjs')
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')
