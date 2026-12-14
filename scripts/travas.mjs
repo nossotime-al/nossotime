@@ -423,6 +423,9 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   ver('% do monitoramento vem das etapas', /contaEtapas\(i\.etapas\)\.total > 0\) return contaEtapas\(i\.etapas\)\.pct/.test(ler('src/lib/modelo.ts')))
   ver('regras das etapas testadas no banco de teste antes de entrar', /node scripts\/testar-regras-etapas\.mjs/.test(ler('.github/workflows/central-robos.yml')) && /Pedro conclui sem prova nenhuma/.test(ler('scripts/testar-regras-etapas.mjs')))
   ver('repetição leva as etapas sem marcar nada', /etapas/.test(ler('functions/repeticoes.js')))
+  const tela = semComentario(ler('src/telas/Etapas.tsx'))
+  ver('foto escolhida aparece num canvas, sem endereço de arquivo na página', !/createObjectURL/.test(tela) && /createImageBitmap\(f\)/.test(tela))
+  ver('prova só abre foto https', /\^https:/.test(tela))
   trava(`Etapas do monitoramento: só concluem com prova e valem para todo monitoramento${erros.length ? ' — falhou: ' + erros.join(', ') : ''}`, erros.length === 0)
 }
 await import('../src/chamada/trava.mjs')

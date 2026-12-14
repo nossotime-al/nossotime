@@ -5,7 +5,8 @@
  * Grava em itens/{id}/etapas = { cartoes: { c1: { titulo, ordem, etapas: { e1: { texto, ordem } } } }, ia: { estado, em, modelo } }.
  * Refazer só enquanto nenhuma etapa tiver prova (a prova nunca se perde).
  */
-const admin = require('firebase-admin')
+// firebase-admin só é carregado quando roda de verdade, assim as contas puras podem ser conferidas sem instalar nada
+const admin = { database: () => require('firebase-admin').database() }
 
 const idOk = (x) => typeof x === 'string' && /^[\w-]{1,128}$/.test(x)
 const CHEFES = ['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario', 'gabinete']

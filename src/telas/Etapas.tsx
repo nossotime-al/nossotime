@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { contaEtapas, listaCartoes, MIN_PROVA, pctCartao, situacaoIA, type EtapaV, type Etapas, type Prova } from '../lib/etapas'
 import { Icone } from '../icones'
 import './etapas.css'
@@ -51,10 +51,20 @@ function Esqueleto() {
 }
 
 /** Miniaturas das fotos escolhidas (antes de enviar). */
-function useMiniaturas(fotos: File[]) {
-  const urls = useMemo(() => fotos.map((f) => URL.createObjectURL(f)), [fotos])
-  useEffect(() => () => urls.forEach((u) => URL.revokeObjectURL(u)), [urls])
-  return urls
+/** Miniatura da foto escolhida desenhada num canvas (sem endereço de arquivo na página, como no Comando por voz). */
+function Miniatura({ f, n }: { f: File; n: number }) {
+  const c = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    let vivo = true
+    void createImageBitmap(f).then((b) => {
+      const el = c.current; if (!vivo || !el) { b.close(); return }
+      const k = Math.max(128 / b.width, 128 / b.height)
+      el.getContext('2d')?.drawImage(b, (128 - b.width * k) / 2, (128 - b.height * k) / 2, b.width * k, b.height * k)
+      b.close()
+    }).catch(() => undefined)
+    return () => { vivo = false }
+  }, [f])
+  return <canvas ref={c} width={128} height={128} role="img" aria-label={`Foto ${n} escolhida`} />
 }
 
 /** Prova da etapa: texto e/ou foto. O botão só acende quando há prova. */
@@ -63,7 +73,6 @@ function FormProva({ etapa, concluir, fechar, auto = true }: { etapa: EtapaV; co
   const [fotos, setFotos] = useState<File[]>([])
   const [estado, setEstado] = useState<'' | 'enviando' | 'erro'>('')
   const campo = useRef<HTMLTextAreaElement>(null), dica = useId()
-  const minis = useMiniaturas(fotos)
   useEffect(() => { if (auto) campo.current?.focus({ preventScroll: true }) }, [auto])
   const falta = MIN_PROVA - txt.trim().length
   const ok = fotos.length > 0 || falta <= 0
@@ -77,8 +86,8 @@ function FormProva({ etapa, concluir, fechar, auto = true }: { etapa: EtapaV; co
     <div className="et-prova-form" onKeyDown={(e) => { if (e.key === 'Escape' && fechar) { e.stopPropagation(); fechar() } }}>
       <textarea ref={campo} rows={2} maxLength={1000} value={txt} placeholder="O que foi feito nesta etapa?" aria-label={`Prova da etapa ${etapa.n}: o que foi feito`} aria-describedby={dica}
         onChange={(e) => setTxt(e.target.value)} disabled={estado === 'enviando'} />
-      {minis.length > 0 && <div className="et-minis">{minis.map((u, k) => (
-        <span key={u}><img src={u} alt={`Foto ${k + 1} escolhida`} /><button type="button" aria-label={`Tirar a foto ${k + 1}`} onClick={() => setFotos(fotos.filter((_, j) => j !== k))}>×</button></span>
+      {fotos.length > 0 && <div className="et-minis">{fotos.map((f, k) => (
+        <span key={`${f.name}-${f.size}-${f.lastModified}-${k}`}><Miniatura f={f} n={k + 1} /><button type="button" aria-label={`Tirar a foto ${k + 1}`} onClick={() => setFotos(fotos.filter((_, j) => j !== k))}>×</button></span>
       ))}</div>}
       <div className="et-prova-acoes">
         <label className="et-foto"><Icone n="camera" t={18} />Foto
@@ -102,7 +111,7 @@ function FormProva({ etapa, concluir, fechar, auto = true }: { etapa: EtapaV; co
 function VerProva({ e, compacta }: { e: EtapaV; compacta?: boolean }) {
   if (!e.feito) return null
   const p: Prova = e.feito.prova ?? {}
-  const fotos = (p.anexos ?? []).filter((a) => a.tipo.startsWith('image/'))
+  const fotos = (p.anexos ?? []).filter((a) => typeof a.tipo === 'string' && a.tipo.startsWith('image/') && /^https:\/\//.test(a.url))
   return (
     <div className={'et-prova' + (compacta ? ' compacta' : '')}>
       {fotos.length > 0 && <div className="et-prova-fotos">{fotos.slice(0, compacta ? 3 : 6).map((a, k) => (
