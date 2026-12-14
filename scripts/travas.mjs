@@ -670,6 +670,13 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   trava('Cores do app: ver e voltar à cor padrão do modelo', />Ver a cor padrão</.test(aj) && />Voltar à cor padrão</.test(aj) && /Cor padrão do modelo \$\{modelo\.nome\}/.test(aj)
     && /cfg\.tema \|\| padrao\)/.test(ler('src/telas/banco/Banco.tsx')))
 }
+// 20) Regras do banco (dono 14/12, "Proteger a senha"): o aparelho não grava pins/{uid} nem lê o resumo da senha; só vê criado_em.
+{
+  const r = tentar(() => JSON.parse(ler('firebase/database.rules.json')).rules.pins)
+  const texto = JSON.stringify(r ?? null)
+  trava('Banco: senha de 6 dígitos só o servidor grava e lê (pins/{uid})', Boolean(r) && !texto.includes('.write') && !('.read' in r) && !('.read' in (r.$uid ?? {}))
+    && Object.keys(r.$uid ?? {}).join() === 'criado_em' && r.$uid.criado_em['.read'] === 'auth != null && auth.uid === $uid')
+}
 await import('../src/chamada/trava.mjs')
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

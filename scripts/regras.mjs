@@ -584,7 +584,9 @@ const pushTokens = { $uid: { '.read': `auth.uid === $uid`, $id: { '.write': `aut
 // robôs vigias (functions/vigias.js): registro de ações sensíveis e alertas. Só o servidor grava; só o dono lê.
 const soDono = { '.read': dono, '.write': false }
 // senha de 6 dígitos (src/pin.ts nos 3 apps): cada pessoa lê e grava só a própria, valendo em todos os apps
-const pins = { $uid: { '.read': `auth != null && auth.uid === $uid`, '.write': `auth != null && auth.uid === $uid` } }
+// dono 14/12 ("Sim para o banco com senha"): a senha de 6 dígitos só é criada, trocada e conferida pelo servidor
+// (função senhaSeis, functions/senha.js). O aparelho não lê o resumo nem grava nada; só vê se já tem senha (criado_em).
+const pins = { $uid: { criado_em: { '.read': `auth != null && auth.uid === $uid` } } }
 // painel do jeito de cada um (ordem, maximizado, itens adicionados, espaços da Sala): só a própria pessoa (src/lib/meuPainel.ts)
 const paineisDelegado = `root.child('paineis_delegados').child($uid).child(auth.uid).val() === true`
 const paineis = { $uid: { '.read': `auth != null && (auth.uid === $uid || ${paineisDelegado} || ${dono})`, '.write': `auth != null && (auth.uid === $uid || ${dono})` } }
