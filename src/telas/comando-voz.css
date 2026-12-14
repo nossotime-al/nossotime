@@ -59,6 +59,13 @@
 .cv .pb-chip small, .cv .pb-op small { color:#b6c4da }
 .cv .pessoas-busca input, .cv .busca { color:#fff }
 .cv .pb-chip .avatar { color:#06233a; background:#7cc4ff }
+/* microfone bloqueado (14/12): aviso com botão de liberar e, se bloqueou de vez, o caminho no aparelho */
+.cv-libera { padding:14px; border-radius:14px; background:rgba(239,107,99,.12); border:1px solid rgba(239,107,99,.45); color:#ffd0cd; font-size:14.5px; line-height:1.4; margin:6px 0 10px }
+.cv-libera p { display:flex; align-items:center; gap:8px; margin:0 0 6px; font-size:15.5px }
+.cv-libera ol { margin:6px 0 0; padding-left:20px } .cv-libera li { margin:3px 0 }
+.cv-libera-bts { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px }
+.cv-libera-bts button { display:inline-flex; align-items:center; gap:6px; min-height:44px; padding:0 14px; border-radius:12px; border:1px solid rgba(255,255,255,.18); background:rgba(255,255,255,.06); color:#e6edf7; font-size:14.5px; font-weight:700 }
+.cv-libera-bts .cv-libera-sim { flex:1 1 180px; justify-content:center; background:#e5534b; border:0; color:#fff }
 
 /* 14/12: pergunta da IA quando falta o dia ou os participantes da reunião */
 .cv-pergunta { display:grid; gap:6px }

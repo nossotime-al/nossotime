@@ -25,6 +25,19 @@ export type PreLembrete = { titulo: string; descricao: string; prioridade: 'baix
 export type EnvioComando = { formato: Formato; nivel: Nivel; titulo: string; descricao: string; prazo: number; destinos: string[]; responsavel: string; local: string; arquivos: File[] }
 
 const ESPERA = 5
+/** Onde a pessoa está, para dizer o caminho certo de liberar o microfone quando o aparelho bloqueou de vez. */
+function ondeLiberar(): string[] {
+  const ua = navigator.userAgent
+  const instalado = window.matchMedia?.('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true
+  if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return instalado
+    ? ['Abra os Ajustes do iPhone.', 'Toque em Safari > Microfone e escolha "Perguntar" ou "Permitir".', 'Volte aqui, toque em Recarregar e depois em Permitir.']
+    : ['Toque em "aA" ao lado do endereço do site.', 'Toque em Ajustes do Site > Microfone > Permitir.', 'Toque em Recarregar.']
+  if (/Android/.test(ua)) return instalado
+    ? ['Segure o ícone do Nosso Time na tela do celular.', 'Toque em Informações do app > Permissões > Microfone > Permitir.', 'Volte aqui e toque em Recarregar.']
+    : ['Toque no cadeado ao lado do endereço do site.', 'Toque em Permissões > Microfone > Permitir.', 'Toque em Recarregar.']
+  return ['Clique no cadeado ao lado do endereço do site.', 'Em Microfone, escolha Permitir.', 'Clique em Recarregar.']
+}
+
 const paraB64 = (b: Blob) => new Promise<string>((ok, erro) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => erro(new Error('Não consegui ler o arquivo.')); r.readAsDataURL(b) })
 
 /** Foto menor (lado maior 1280 px, JPEG) para a IA olhar; o arquivo original vai inteiro no anexo do comando. */
@@ -89,6 +102,10 @@ export function ComandoVoz({ nucleo, nomeTipo, possiveis, minhaSec, online, volt
   const gravador = useRef<MediaRecorder | null>(null)
   const inicio = useRef(0)
   const soltouCedo = useRef(false)
+  // microfone sem permissão (dono 14/12): toda vez que tocar e não estiver liberado, aparece o botão de liberar
+  const [micBloq, setMicBloq] = useState(false)
+  const [micDeVez, setMicDeVez] = useState(false)
+  const [micAviso, setMicAviso] = useState('')
   // reunião sem dia ou sem participantes: a IA pergunta e a resposta vai junto com o que já foi dito
   const [pergunta, setPergunta] = useState('')
   const [conversa, setConversa] = useState('')
@@ -117,8 +134,13 @@ export function ComandoVoz({ nucleo, nomeTipo, possiveis, minhaSec, online, volt
   async function comecar() {
     if (gravando) return
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') { setErro('Este aparelho não grava áudio pelo navegador. Escreva o comando na caixa de texto.'); return }
-    const fluxo = await navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => null)
-    if (!fluxo) { setErro('Libere o microfone para falar o comando.'); return }
+    let semMic = false
+    const fluxo = await navigator.mediaDevices.getUserMedia({ audio: true }).catch((e: { name?: string }) => { semMic = e?.name === 'NotFoundError'; return null })
+    if (!fluxo) {
+      if (semMic) { setErro('Não achei microfone neste aparelho. Escreva o comando na caixa de texto.'); return }
+      setErro(''); setMicAviso(''); setMicBloq(true); return
+    }
+    setMicBloq(false); setMicDeVez(false)
     const g = new MediaRecorder(fluxo)
     const partes: Blob[] = []
     g.ondataavailable = (e) => { if (e.data.size) partes.push(e.data) }
@@ -130,6 +152,17 @@ export function ComandoVoz({ nucleo, nomeTipo, possiveis, minhaSec, online, volt
     gravador.current = g; inicio.current = Date.now(); setSegundos(0); setErro('')
     g.start(); setGravando(true)
     setTimeout(() => { if (g.state === 'recording') g.stop() }, 180000) // até 3 minutos
+  }
+  // botão "Liberar microfone": pede a permissão de novo (precisa ser num toque); se o aparelho bloqueou de vez, mostra o caminho
+  async function liberarMic() {
+    setMicAviso('')
+    const fluxo = await navigator.mediaDevices?.getUserMedia?.({ audio: true }).catch(() => null)
+    if (fluxo) {
+      fluxo.getTracks().forEach((t) => t.stop())
+      setMicBloq(false); setMicDeVez(false); setMicAviso('Microfone liberado. Agora segure o botão vermelho e fale.')
+      return
+    }
+    setMicDeVez(true)
   }
   const parar = () => { if (gravador.current?.state === 'recording') gravador.current.stop() }
   // segurar = fala enquanto segura; toque rápido = começa, e outro toque para
@@ -212,6 +245,20 @@ export function ComandoVoz({ nucleo, nomeTipo, possiveis, minhaSec, online, volt
     <div className="cv">
       <div className="cv-topo"><button type="button" className="cv-volta" onClick={voltar} aria-label="Voltar"><Icone n="voltar" /></button><b>Por voz</b></div>
       <Mensagens />
+      {micBloq && (
+        <div className="cv-libera" role="alert">
+          <p><Icone n="cadeado" t={18} /><b>O microfone está bloqueado</b></p>
+          {!micDeVez
+            ? <span>Toque em Liberar microfone e, quando o aparelho perguntar, toque em Permitir.</span>
+            : <><span>O aparelho não deixou pedir de novo. Libere assim:</span><ol>{ondeLiberar().map((t) => <li key={t}>{t}</li>)}</ol></>}
+          <div className="cv-libera-bts">
+            <button type="button" className="cv-libera-sim" onClick={() => void liberarMic()}><Icone n="mic" t={18} />Liberar microfone</button>
+            {micDeVez && <button type="button" onClick={() => location.reload()}><Icone n="atualizar" t={18} />Recarregar</button>}
+            <button type="button" onClick={() => setMicBloq(false)}>Escrever</button>
+          </div>
+        </div>
+      )}
+      {micAviso && !micBloq && <p className="cv-ok"><Icone n="mic" t={16} />{micAviso}</p>}
       {pergunta && (
         <div className="cv-duvida cv-pergunta">
           <b>{pergunta}</b>

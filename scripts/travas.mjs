@@ -288,6 +288,16 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   trava('chamada: servidor e contador publicados', /gcloud functions deploy chamadaServidores/.test(readFileSync(new URL('../functions/publicar-acoes.sh', import.meta.url), 'utf8')) && readFileSync(new URL('../functions/publicar-acoes.sh', import.meta.url), 'utf8').includes("evento chamadaUso chamadaUso created '/chamadas_uso/{mes}/{k}'"))
   trava('chamada: aviso no celular está publicado junto com as funções', readFileSync(new URL('../functions/publicar-acoes.sh', import.meta.url), 'utf8').includes("evento chamadaPush chamadaPush created '/chamadas_para/{uid}/{id}'"))
 }
+// 14/12 (dono): no Criar > Por voz, tocar no microfone sem permissão mostra o botão "Liberar microfone",
+// que pede a permissão de novo; se o aparelho bloqueou de vez, mostra o caminho para liberar e o botão Recarregar.
+{
+  const cv = semComentario(ler('src/telas/ComandoVoz.tsx'))
+  const i = cv.indexOf('async function comecar()'), bloco = i < 0 ? '' : cv.slice(i, cv.indexOf('const parar', i))
+  trava('Por voz: microfone bloqueado mostra o botão de liberar', /if \(!fluxo\) \{[\s\S]*?setMicBloq\(true\)/.test(bloco) && !/Libere o microfone para falar o comando/.test(cv)
+    && /async function liberarMic\(\) \{[\s\S]*?getUserMedia[\s\S]*?setMicDeVez\(true\)/.test(cv)
+    && /\{micBloq && \([\s\S]*?onClick=\{\(\) => void liberarMic\(\)\}[\s\S]*?Liberar microfone/.test(cv)
+    && /ondeLiberar\(\)\.map/.test(cv) && /location\.reload\(\)/.test(cv) && /\.cv-libera \{/.test(ler('src/cores-escolhidas.css')))
+}
 // 14/12 (sugestão 1): chamados ficam no Time Resolve. Nenhum atalho do Nosso Time pode mandar para "#chamados" do Time em Campo,
 // que lá não existe mais e cai no início. Todo atalho de chamado passa por LINK_CHAMADOS (src/lib/sites.ts).
 {
