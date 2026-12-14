@@ -28,32 +28,30 @@ export type PreLembrete = { titulo: string; descricao: string; prioridade: 'baix
 export type EnvioComando = { formato: Formato; nivel: Nivel; titulo: string; descricao: string; prazo: number; destinos: string[]; responsavel: string; local: string; arquivos: File[] }
 
 const ESPERA = 5
-/** Onde a pessoa está, para dizer o caminho certo de liberar o microfone quando o aparelho bloqueou de vez. */
-function ondeLiberar(): string[] {
-  const ua = navigator.userAgent
-  const instalado = window.matchMedia?.('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true
-  if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return instalado
-    ? ['Feche o Nosso Time de vez: deslize de baixo para cima até o meio da tela e arraste o Nosso Time para cima.', 'Abra o Nosso Time de novo e toque no microfone.', 'Quando o iPhone perguntar, toque em Permitir.', 'Se ainda não perguntar: apague o Nosso Time da tela de início e adicione de novo pelo Safari (Compartilhar > Adicionar à Tela de Início). Vai pedir para entrar de novo.']
-    : ['Toque em "aA" ao lado do endereço do site.', 'Toque em Ajustes do Site > Microfone > Permitir.', 'Toque em Recarregar.']
-  if (/Android/.test(ua)) return instalado
-    ? ['Segure o ícone do Nosso Time na tela do celular.', 'Toque em Informações do app > Permissões > Microfone > Permitir.', 'Volte aqui e toque em Recarregar.']
-    : ['Toque no cadeado ao lado do endereço do site.', 'Toque em Permissões > Microfone > Permitir.', 'Toque em Recarregar.']
-  return ['Clique no cadeado ao lado do endereço do site.', 'Em Microfone, escolha Permitir.', 'Clique em Recarregar.']
-}
 
 const paraB64 = (b: Blob) => new Promise<string>((ok, erro) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => erro(new Error('Não consegui ler o arquivo.')); r.readAsDataURL(b) })
 
-/** Por que o aparelho não entregou o microfone. 'ocupado': outro app está usando (ligação, gravação). */
-export function motivoMic(nome: string | undefined): 'sem' | 'ocupado' | 'bloqueado' {
-  if (nome === 'NotFoundError' || nome === 'OverconstrainedError') return 'sem'
-  if (nome === 'NotReadableError' || nome === 'AbortError') return 'ocupado'
-  return 'bloqueado'
-}
-/** Recusa que volta em menos tempo do que alguém leva para tocar em "Não permitir": o aparelho recusou sem perguntar. */
-export const RECUSA_SEM_PERGUNTAR_MS = 350
 /** Quanto rolar para baixo para o alvo ficar acima da barra de baixo, sem o botão de gravar subir para trás do topo. */
 export function quantoRolar(alvoBaixo: number, barraTopo: number, micTopo: number, folga = 12, topoMin = 72): number {
   return Math.max(0, Math.min(alvoBaixo + folga - barraTopo, micTopo - topoMin))
+}
+/** Anel de luz em volta do botão de gravar (36 px quando pulsa): conta como parte do botão. */
+export const ANEL_MIC = 36
+/** Botão de gravar inteiro na tela: anel incluído, abaixo da faixa do relógio do celular e acima da barra de baixo. */
+export function rolagemDoMic(micTopo: number, micBaixo: number, barraTopo: number, topoLivre: number): number {
+  const cortadoEmCima = micTopo - ANEL_MIC - (topoLivre + 8)
+  if (cortadoEmCima < 0) return cortadoEmCima // sobe a tela até o botão aparecer inteiro
+  return quantoRolar(micBaixo + ANEL_MIC, barraTopo, micTopo - ANEL_MIC, 0, topoLivre + 8)
+}
+/** Onde começa a parte livre da tela: abaixo da faixa do relógio (iPhone) e de qualquer barra fixa no topo. */
+function topoLivre(): number {
+  const p = document.createElement('div')
+  p.style.cssText = 'position:fixed;top:0;left:0;width:0;height:env(safe-area-inset-top,0px);visibility:hidden;pointer-events:none'
+  document.body.appendChild(p)
+  const seguro = p.getBoundingClientRect().height
+  document.body.removeChild(p)
+  const barras = [...document.querySelectorAll('.topo, .sair-cheia')].map((b) => b.getBoundingClientRect()).filter((b) => b.height > 0 && b.top <= 1 && b.bottom > 0).map((b) => b.bottom)
+  return Math.max(seguro, ...barras)
 }
 /** Topo da barra de baixo (e do botão Criar, que sobe acima dela); sem barra embaixo, o fim da tela. */
 function topoDaBarra(): number {
@@ -61,7 +59,6 @@ function topoDaBarra(): number {
   const tops = [...document.querySelectorAll('.dock, .dock .central')].map((b) => b.getBoundingClientRect()).filter((b) => b.height > 0 && b.top > h / 2).map((b) => b.top)
   return Math.min(h, ...tops)
 }
-const MSG_OCUPADO = 'Outro app está usando o microfone (uma ligação ou gravação). Encerre e toque no microfone de novo.'
 
 /** Foto menor (lado maior 1280 px, JPEG) para a IA olhar; o arquivo original vai inteiro no anexo do comando. */
 async function fotoParaIA(f: File): Promise<{ mime: string; b64: string } | null> {
@@ -137,13 +134,8 @@ export function ComandoVoz({ nucleo, nomeTipo, possiveis, minhaSec, online, volt
   const inicio = useRef(0)
   const soltouCedo = useRef(false)
   const abrindo = useRef(false)
-  const recusaRapida = useRef(0)
   const micRef = useRef<HTMLButtonElement>(null)
-  const liberaRef = useRef<HTMLParagraphElement>(null)
   // microfone sem permissão (dono 14/12): toda vez que tocar e não estiver liberado, aparece o botão de liberar
-  const [micBloq, setMicBloq] = useState(false)
-  const [micDeVez, setMicDeVez] = useState(false)
-  const [micAviso, setMicAviso] = useState('')
   // reunião sem dia ou sem participantes: a IA pergunta e a resposta vai junto com o que já foi dito
   const [pergunta, setPergunta] = useState('')
   const [conversa, setConversa] = useState('')
@@ -168,38 +160,39 @@ export function ComandoVoz({ nucleo, nomeTipo, possiveis, minhaSec, online, volt
     return () => clearInterval(t)
   }, [gravando])
   useEffect(() => () => { if (gravador.current?.state === 'recording') gravador.current.stop(); soltarDepois() }, [])
-  // o botão de gravar nunca fica atrás da barra de baixo (dono 14/12); o aviso do microfone aparece logo abaixo dele
+  // o botão de gravar fica inteiro na tela (dono 14/12): nem atrás da barra de baixo, nem cortado no topo. Uma rolagem só.
   useEffect(() => {
     if (passo !== 'falar') return
     const q = requestAnimationFrame(() => {
       const mic = micRef.current?.getBoundingClientRect()
       if (!mic) return
-      const ver = (baixo: number) => { const d = quantoRolar(baixo, topoDaBarra(), micRef.current?.getBoundingClientRect().top ?? mic.top); if (d > 0) window.scrollBy({ top: d, behavior: 'smooth' }) }
-      ver(mic.bottom)
-      const aviso = liberaRef.current?.getBoundingClientRect()
-      if (aviso) ver(aviso.bottom + 48)
+      const d = rolagemDoMic(mic.top, mic.bottom, topoDaBarra(), topoLivre())
+      if (d !== 0) window.scrollBy({ top: d, behavior: 'smooth' })
     })
     return () => cancelAnimationFrame(q)
-  }, [passo, micBloq, micDeVez, micAviso, arquivos.length, audio, pergunta])
+  }, [passo, arquivos.length, audio, pergunta])
 
   async function comecar() {
     if (gravando || abrindo.current) return
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') { setErro('Este aparelho não grava áudio pelo navegador. Escreva o comando na caixa de texto.'); return }
-    // igual ao Time em Campo: o pedido sai direto do toque, sem nada esperando antes, e o microfone aberto é reaproveitado
+    // igual ao Time em Campo (useGravador): o contexto de áudio nasce dentro do toque (o iPhone exige) e o pedido
+    // do microfone sai direto, sem checagem antes, sem "negado" guardado e sem cartão
+    const W = window as unknown as { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext }
+    const Ctx = W.AudioContext ?? W.webkitAudioContext
+    const ctx = Ctx ? new Ctx() : null
     abrindo.current = true
-    let motivo = 'bloqueado' as ReturnType<typeof motivoMic>
-    const pediu = Date.now()
-    const fluxo = await pegarFluxo().catch((e: { name?: string }) => { motivo = motivoMic(e?.name); return null })
-    abrindo.current = false
-    if (!fluxo) {
-      if (motivo === 'sem') { setErro('Não achei microfone neste aparelho. Escreva o comando na caixa de texto.'); return }
-      if (motivo === 'ocupado') { setErro(MSG_OCUPADO); return }
-      // recusou sem perguntar: o aparelho guardou um "Não permitir"; mostra logo o caminho para liberar
-      const rapida = Date.now() - pediu < RECUSA_SEM_PERGUNTAR_MS
-      recusaRapida.current = rapida ? Date.now() : 0
-      setErro(''); setMicAviso(''); setMicDeVez(rapida); setMicBloq(true); return
+    let fluxo: MediaStream
+    try { fluxo = await pegarFluxo() } catch (e) {
+      abrindo.current = false
+      void ctx?.close()
+      const n = (e as { name?: string }).name
+      setErro(n === 'NotFoundError' || n === 'OverconstrainedError'
+        ? 'Não achamos um microfone neste aparelho. Use Escrever.'
+        : 'O microfone está bloqueado. Libere o microfone para este site nas permissões do navegador e toque de novo.')
+      return
     }
-    setMicBloq(false); setMicDeVez(false)
+    abrindo.current = false
+    void ctx?.close()
     const g = new MediaRecorder(fluxo)
     const partes: Blob[] = []
     g.ondataavailable = (e) => { if (e.data.size) partes.push(e.data) }
@@ -211,20 +204,6 @@ export function ComandoVoz({ nucleo, nomeTipo, possiveis, minhaSec, online, volt
     gravador.current = g; inicio.current = Date.now(); setSegundos(0); setErro('')
     g.start(); setGravando(true)
     setTimeout(() => { if (g.state === 'recording') g.stop() }, 180000) // até 3 minutos
-  }
-  // botão "Liberar microfone": pede a permissão de novo (precisa ser num toque); se o aparelho bloqueou de vez, mostra o caminho
-  async function liberarMic() {
-    if (!navigator.mediaDevices?.getUserMedia) return
-    let motivo = 'bloqueado' as ReturnType<typeof motivoMic>
-    const fluxo = await pegarFluxo().catch((e: { name?: string }) => { motivo = motivoMic(e?.name); return null })
-    setMicAviso('')
-    if (fluxo) {
-      soltarDepois()
-      setMicBloq(false); setMicDeVez(false); setMicAviso('Microfone liberado. Agora segure o botão vermelho e fale.')
-      return
-    }
-    if (motivo === 'ocupado') { setMicBloq(false); setErro(MSG_OCUPADO); return }
-    setMicDeVez(true)
   }
   const parar = () => { if (gravador.current?.state === 'recording') gravador.current.stop() }
   // segurar = fala enquanto segura; toque rápido = começa, e outro toque para
@@ -311,7 +290,6 @@ export function ComandoVoz({ nucleo, nomeTipo, possiveis, minhaSec, online, volt
     <div className="cv">
       <div className="cv-topo"><button type="button" className="cv-volta" onClick={voltar} aria-label="Voltar"><Icone n="voltar" /></button><b>Por voz</b></div>
       <Mensagens />
-      {micAviso && !micBloq && <p className="cv-ok"><Icone n="mic" t={16} />{micAviso}</p>}
       {pergunta && (
         <div className="cv-duvida cv-pergunta">
           <b>{pergunta}</b>
@@ -326,11 +304,8 @@ export function ComandoVoz({ nucleo, nomeTipo, possiveis, minhaSec, online, volt
       {miniaturas}
       <div className="cv-baixo">
         <button ref={micRef} type="button" className={'cv-mic' + (gravando ? ' on' : '')} disabled={ocupado} aria-label={gravando ? 'Parar de gravar' : 'Segure para falar'}
-          onPointerDown={(e) => { if (e.button === 0) apertou() }} onPointerUp={soltou} onPointerCancel={soltou} onPointerLeave={soltou} onContextMenu={(e) => e.preventDefault()}
-          onClick={(e) => {
-            if (e.detail === 0) { if (gravando) parar(); else void comecar(); return }
-            if (recusaRapida.current && Date.now() - recusaRapida.current < 2000) { recusaRapida.current = 0; void liberarMic() }
-          }}>
+          onPointerDown={(e) => { if (e.button === 0) apertou() }} onPointerUp={soltou} onPointerCancel={soltou} onContextMenu={(e) => e.preventDefault()}
+          onClick={(e) => { if (e.detail === 0) { if (gravando) parar(); else void comecar() } }}>
           <Icone n="mic" t={44} />
         </button>
         <p className="cv-dica">{gravando ? `Gravando ${segundos}s · solte ou toque para parar` : 'Segure enquanto fala'}</p>
@@ -339,19 +314,6 @@ export function ComandoVoz({ nucleo, nomeTipo, possiveis, minhaSec, online, volt
           <label className="cv-acao"><Icone n="camera" />Foto<input type="file" hidden accept="image/*" capture="environment" onChange={(e) => { anexar(e.target.files); e.target.value = '' }} /></label>
           <button type="button" className="cv-acao pronto" disabled={ocupado || gravando} onClick={pronto}><Icone n="ia" />{ocupado ? (pdfsLidos(arquivos).length ? 'A IA está lendo o ofício…' : 'A IA está montando…') : 'Pronto'}</button>
         </div>
-        {micBloq && (
-          <div className="cv-libera" role="alert">
-            <p ref={liberaRef}><Icone n="cadeado" t={18} /><b>O microfone está bloqueado</b></p>
-            {!micDeVez
-              ? <span>Toque em Liberar microfone e, quando o aparelho perguntar, toque em Permitir.</span>
-              : <><span>O aparelho não deixou pedir de novo. Libere assim:</span><ol>{ondeLiberar().map((t) => <li key={t}>{t}</li>)}</ol></>}
-            <div className="cv-libera-bts">
-              <button type="button" className="cv-libera-sim" onClick={() => void liberarMic()}><Icone n="mic" t={18} />Liberar microfone</button>
-              {micDeVez && <button type="button" onClick={() => location.reload()}><Icone n="atualizar" t={18} />Recarregar</button>}
-              <button type="button" onClick={() => setMicBloq(false)}>Escrever</button>
-            </div>
-          </div>
-        )}
       </div>
     </div>
   )
