@@ -49,6 +49,8 @@ jobs:
       - name: Assuntos nos cartões, regras num banco de teste (sugestão 9, 14/12)
         # lista da secretaria: cria em nome próprio, só quem criou muda, nunca se apaga; o cartão só aceita assunto da lista
         run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node scripts/testar-regras-assuntos.mjs"
+      - name: Cartões antigos leves, robô e regras num banco de teste (sugestão 10, 14/12)
+        run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node functions/testar-arquivo.js && node scripts/testar-regras-arquivo.mjs"
   lixo:
     name: Lixo (código sem uso)
     runs-on: ubuntu-latest

@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { get } from 'firebase/database'
+import { buscandoGuardado, pedirGuardado } from '../lib/usarArquivo'
 import logoNT from '../assets/nosso-time.svg'
 import { auth, no, noInst } from '../lib/firebase'
 import { marcaGuardada } from '../lib/marcaApp'
@@ -209,6 +210,10 @@ const dia = (n?: number) => (n ? new Date(n).toLocaleDateString('pt-BR', { timeZ
 /** Comandos e chamados: números, atrasados, por pessoa e a lista. */
 export function relatorioItens(itens: Item[], desde: number, titulo = 'Comandos e Tarefas', sub?: string, assuntos: Assunto[] = assuntosAgora()): DadosRelatorio {
   const doPeriodo = itens.filter((i) => !desde || i.criado_em >= desde || (!fechado(i)) || (i.atualizado_em ?? 0) >= desde)
+  // sugestão 10: cartão fechado há mais de 90 dias traz o histórico guardado (cobranças e fotos) antes de entrar no relatório
+  pedirGuardado(doPeriodo)
+  const buscando = buscandoGuardado(doPeriodo)
+  if (buscando) sub = `${sub ? sub + ' · ' : ''}buscando o histórico guardado de ${buscando} cartão(ões)`
   const abertos = doPeriodo.filter((i) => !fechado(i))
   const atras = doPeriodo.filter((i) => atrasado(i))
   const resolvidos = doPeriodo.filter((i) => i.status === 'resolvido')

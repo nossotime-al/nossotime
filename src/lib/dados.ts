@@ -6,6 +6,7 @@ import { auth, caminho, db, INST, limpo, no, noInst, ORG, storage } from './fire
 import { emEspelho } from './espelho'
 import { diasEntre, erroPedido, rotuloDias } from './maisPrazo'
 import { erroFerias, type Ferias } from './ferias'
+import { devolver, type Guardado } from './arquivo'
 import { CORES_ASSUNTO, MAX_ASSUNTOS_ITEM, erroNomeAssunto, idsDoItem, limparNome, type Assunto, type CorAssunto } from './assuntos'
 import { contaEtapas, listaCartoes, MIN_PROVA, provaValida, type EtapaV, type Etapas, type Feito } from './etapas'
 import { assinatura, chefeDoRadar, rotuloRadar, ehGabinetePrefeito, ehResponsavel, responsaveisDe, temResponsavel, type Anexo, type Cobranca, type Diligencia, type Item, type Membro, type Registro, type Reuniao, par } from './modelo'
@@ -109,8 +110,17 @@ export async function criarItem(eu: Membro, dados: NovoItem, destinos: Membro[],
 
 export async function registrar(item: Item, eu: Membro, r: Omit<Registro, 'uid' | 'nome' | 'em'>, extra: Record<string, unknown> = {}, org?: string) {
   const k = push(noDe(org, 'itens', item.id, 'registros')).key!
-  await update(noDe(org, 'itens', item.id), limpo({ [`registros/${k}`]: { ...r, uid: eu.id, nome: eu.nome, em: Date.now() }, atualizado_em: Date.now(), ...extra }))
+  // sugestão 10: mexer num cartão guardado traz o histórico de volta na mesma gravação (se não der para ler, a marca fica)
+  const volta = item.arquivado ? await lerArquivo(item.id, org).then((g) => (g ? devolver(item, g) : {}), () => ({})) : {}
+  await update(noDe(org, 'itens', item.id), limpo({ ...volta, [`registros/${k}`]: { ...r, uid: eu.id, nome: eu.nome, em: Date.now() }, atualizado_em: Date.now(), ...extra }))
   return k
+}
+/** Sugestão 10: histórico guardado à parte de um cartão fechado há mais de 90 dias (null = nada guardado). */
+export async function lerArquivo(id: string, org?: string): Promise<Guardado | null> {
+  const s = await get(noDe(org, 'arquivo', id))
+  if (!s.exists()) return null
+  const v = s.val() as Guardado
+  return { registros: v.registros, cobrancas: v.cobrancas }
 }
 
 /** Apoio ilimitado: quem está no item adiciona outros; quem aceita compartilha o prazo. */

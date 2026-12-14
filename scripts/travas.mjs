@@ -535,6 +535,50 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   ver('uma escuta só para a lista inteira', /useSyncExternalStore/.test(ler('src/lib/usarAssuntos.ts')))
   trava(`Assuntos nos cartões: lista da secretaria, até 3 por cartão, filtro e relatório${erros.length ? ' — falhou: ' + erros.join(', ') : ''}`, erros.length === 0)
 }
+// 14/12 (sugestão 10): cartões fechados há mais de 90 dias ficam leves. O robô guarda à parte só o histórico (registros e
+// cobranças); o cartão continua na lista, na busca, nas contas do painel e no relatório. Nada é apagado: copia, confere, tira.
+{
+  const m = await import(raiz + 'src/lib/arquivo.ts').catch(() => null)
+  const rob = carregarFuncao('functions/arquivo.js', { 'firebase-admin': {}, './coleta': { instituicaoDe: (c) => c.id } })
+  const erros = []
+  const ver = (nome, ok) => { if (!ok) erros.push(nome) }
+  if (!m || !rob) erros.push('arquivos')
+  else {
+    const D = 864e5, agora = Date.UTC(2027, 2, 30, 12)
+    const regs = { r1: { tipo: 'entrega', texto: 'a', uid: 'u', nome: 'U', em: 1 }, r2: { tipo: 'comentario', texto: 'b', uid: 'u', nome: 'U', em: 2 } }
+    const it = (status, dias, o = {}) => ({ id: 'x', status, criado_em: agora - 200 * D, atualizado_em: agora - dias * D, fechamento: status === 'resolvido' ? { em: agora - dias * D } : undefined, registros: regs, ...o })
+    ver('mesmos 90 dias no app e no robô', m.ARQUIVO_DIAS === 90 && rob.ARQUIVO_DIAS === 90 && JSON.stringify([...m.CAMPOS_ARQUIVO]) === JSON.stringify(rob.CAMPOS))
+    ver('só fechado há mais de 90 dias vai', m.podeGuardar(it('resolvido', 91), agora) && !m.podeGuardar(it('resolvido', 89), agora) && !m.podeGuardar(it('andamento', 200), agora)
+      && !!rob.planejarGuardar(it('cancelado', 91), agora) && !rob.planejarGuardar(it('resolvido', 89), agora) && !rob.planejarGuardar(it('aberto', 300), agora))
+    ver('app e robô decidem igual', [['resolvido', 91], ['resolvido', 89], ['rejeitado', 120], ['andamento', 300], ['cancelado', 90.5]].every(([s, d]) => m.podeGuardar(it(s, d), agora) === Boolean(rob.planejarGuardar(it(s, d), agora))))
+    ver('já guardado não vai de novo', !m.podeGuardar(it('resolvido', 200, { arquivado: { em: 1, fechado_em: 1 } }), agora) && !rob.planejarGuardar(it('resolvido', 200, { arquivado: { em: 1 } }), agora))
+    const p = rob.passos({ base: 'b', id: 'x', item: it('resolvido', 100), copia: { registros: regs }, agora })
+    ver('só tira do cartão as chaves que copiou (nunca o cartão inteiro)', Object.keys(p.tirar).every((k) => /^b\/itens\/x\/(registros\/r[12]|arquivado)$/.test(k))
+      && Object.keys(p.copiar).filter((k) => k.includes('/registros/')).length === 2 && p.tirar['b/itens/x/arquivado'].entregas === 1)
+    ver('cópia diferente não deixa tirar', rob.copiaConfere({ registros: regs }, { registros: regs }) && !rob.copiaConfere({ registros: regs }, { registros: { r1: regs.r1 } })
+      && !rob.copiaConfere({ registros: regs }, null) && !rob.copiaConfere({ registros: regs }, { registros: { ...regs, r2: { ...regs.r2, texto: 'mudou' } } }))
+    const leve = { ...it('resolvido', 100), registros: { r3: { tipo: 'comentario', texto: 'novo', uid: 'u', nome: 'U', em: 3 }, r2: { ...regs.r2, texto: 'do cartão' } }, arquivado: { em: 1, fechado_em: 1, entregas: 1 } }
+    const junto = m.juntar(leve, { registros: regs })
+    ver('juntar traz tudo e o que está no cartão ganha', Object.keys(junto.registros).sort().join() === 'r1,r2,r3' && junto.registros.r2.texto === 'do cartão')
+    const volta = m.devolver(leve, { registros: regs })
+    ver('devolver só põe o que falta e tira a marca', volta.arquivado === null && 'registros/r1' in volta && !('registros/r2' in volta) && !('registros/r3' in volta))
+    ver('reaberto recebe o histórico pelo robô', (() => { const d = rob.planejarDevolver({ base: 'b', id: 'x', item: { ...leve, status: 'andamento' }, noArquivo: { registros: regs } }); return d && d['b/itens/x/arquivado'] === null && 'b/itens/x/registros/r1' in d && !('b/itens/x/registros/r2' in d) })()
+      && rob.planejarDevolver({ base: 'b', id: 'x', item: leve, noArquivo: { registros: regs } }) === null)
+  }
+  const dados = semComentario(ler('src/lib/dados.ts')), app = semComentario(ler('src/App.tsx')), modelo = semComentario(ler('src/lib/modelo.ts'))
+  const regras = ler('firebase/database.rules.json'), rotina = ler('gcp/rotina.sh')
+  ver('mexer num cartão guardado devolve o histórico na mesma gravação', /const volta = item\.arquivado \? await lerArquivo\(item\.id, org\)/.test(dados) && /limpo\(\{ \.\.\.volta, \[`registros\/\$\{k\}`\]/.test(dados))
+  ver('o app junta o histórico buscado nos itens e busca ao abrir o cartão', /comGuardado\(itensCru, guardado\)/.test(app) && /pedirGuardado\(\[abertoAgora\]\)/.test(app))
+  ver('relatório busca o histórico guardado', /pedirGuardado\(doPeriodo\)/.test(ler('src/telas/Relatorio.tsx')))
+  ver('contagem de entregas segue certa com o cartão leve', /Math\.max\(i\.arquivado\?\.entregas \?\? 0/.test(modelo))
+  ver('arquivo: só o robô grava', /"arquivo": \{\s*"\$id": \{\s*"\.read": "[^"]+",\s*"\.write": false/.test(regras) && /"arquivado\/em"/.test(regras))
+  ver('robô roda sozinho uma vez por dia na rotina', /\[ "\$HORA" = 03 \] && \{ echo "== arquivo dos cartões antigos =="; \(cd functions && node arquivo-rodar\.js\); \}/.test(rotina))
+  ver('robô e regras testados no banco de teste antes de entrar', /node functions\/testar-arquivo\.js/.test(ler('.github/workflows/central-robos.yml')) && /node scripts\/testar-regras-arquivo\.mjs/.test(ler('.github/workflows/central-robos.yml')))
+  { const r = semComentario(ler('functions/arquivo.js')), a = r.indexOf('await db.ref().update(p.copiar)'), b = r.indexOf('if (!copiaConfere(copia, noArquivo))'), c = r.indexOf('await db.ref().update(p.tirar)')
+    ver('robô: copia, confere a cópia e só depois tira', a > 0 && b > a && c > b) }
+  ver('o robô nunca apaga o cartão', !/itens\/\$\{id\}`\]: null|ref\(`\$\{base\}\/itens\/\$\{id\}`\)\.(remove|set)\(/.test(ler('functions/arquivo.js')))
+  trava(`Cartões antigos leves: só o histórico vai à parte, copiado e conferido, e volta quando precisa${erros.length ? ' — falhou: ' + erros.join(', ') : ''}`, erros.length === 0)
+}
 // ---- 14/12 (dono: "as correções de falhas... deixe uma trava para não voltar") ----
 // 15) Botão central "Criar" para todos (#226). Já voltou uma vez por engano para "Comando"/"Tarefa" (#224).
 //     As opções ficam com os nomes originais: Comando, Criar Monitoramento, Criar Monitoramento de Obras, Lembrete.
