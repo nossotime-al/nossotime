@@ -45,7 +45,7 @@ export function Caixa({ itens, filtro, ir, veTudo, eu, notificacoes = [] }: { it
   return (
     <div className="dem">
       {meus && eu && (filtro === 'meus' || !filtro) && <><Titulo sobre={veTudo ? 'VISÃO DO SECRETÁRIO' : 'MINHAS DEMANDAS'} titulo="Demandas" /><MeusAbertos eu={eu} lista={abertos} /></>}
-      {meus && eu && filtro && filtro !== 'meus' && abertos.some((a) => !a.resolvido_em) && <button className="ab-atalho" onClick={() => ir('#caixa/meus')}>Meus comandos abertos · {abertos.filter((a) => !a.resolvido_em).length}<span>›</span></button>}
+      {meus && eu && filtro && filtro !== 'meus' && abertos.some((a) => !a.resolvido_em) && <button className="ab-atalho" onClick={() => ir('#caixa/meus')}>Meus lembretes · {abertos.filter((a) => !a.resolvido_em).length}<span>›</span></button>}
       <Titulo sobre={veTudo ? 'VISÃO DO SECRETÁRIO · TUDO' : 'MINHAS DEMANDAS'} titulo={nomeLista}><BotaoRelatorio gerar={(d) => relatorioItens(lista, d, nomeLista, `${FILTROS.find((x) => x.f === f)?.t}${b ? ` · busca: ${busca}` : ''}`)} /></Titulo>
       <div className="filtros dem-filtros" role="group" aria-label="Filtrar">{FILTROS.map((x) => <button key={x.f} type="button" aria-pressed={x.f === f} className={'pilula' + (x.f === f ? ' on' : '')} onClick={() => ir('#caixa/' + x.f)}>{x.t}<span className="dem-conta">{conta(x.f)}</span></button>)}</div>
       <label className="dem-busca">

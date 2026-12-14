@@ -1,4 +1,5 @@
 import { Ajuda } from './Ajuda'
+import { Icone } from '../icones'
 import { ProtecaoBloco } from '../ProtecaoBloco'
 import { chaveDaPeca } from '../lib/ajuda'
 import { rolarNoArraste } from '../lib/rolarArraste'
@@ -264,7 +265,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
         </div></div>, document.body)}
       </div>}
       <button className="livro-seta" disabled={pagina >= total} onClick={() => irPagina(pagina + 1)} aria-label="Próxima página">›</button>
-      <button className="livro-tela" onClick={alternarCheio}>{cheio ? '✕ Sair da tela cheia' : '⛶ Tela cheia'}</button>
+      <button className="livro-tela" onClick={alternarCheio} title={cheio ? 'Sair da tela cheia' : 'Tela cheia'} aria-label={cheio ? 'Sair da tela cheia' : 'Tela cheia'}><Icone n={cheio ? 'tela-normal' : 'tela-cheia'} t={16} /><span>{cheio ? 'Sair da tela cheia' : 'Tela cheia'}</span></button>
     </nav>
   )
   const naCima = (normal ? [] : cfg.topo ?? []).filter((id) => porId.has(id) && !ocultos.has(id))
