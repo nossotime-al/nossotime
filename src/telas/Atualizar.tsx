@@ -61,9 +61,6 @@ export function definirNumeros(cenas: Cena[]) {
   cenasAtuais = novas; cenasJson = j
   try { localStorage.setItem('nt-numeros', j) } catch { /* */ }
 }
-function cenasGuardadas(): Cena[] {
-  if (cenasAtuais.length) return cenasAtuais
-  try { return (JSON.parse(localStorage.getItem('nt-numeros') || '[]') as Cena[]).slice(0, 3) } catch { return [] }
 }
 const POR_CENA = 1500
 
