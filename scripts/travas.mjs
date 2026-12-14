@@ -306,6 +306,17 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     && (ler('src/telas/TimeOperacao.tsx').match(/LINK_CHAMADOS/g) ?? []).length >= 9 && /LINK_CHAMADOS/.test(ler('src/telas/Fixados.tsx'))
     && /LINK_CHAMADOS/.test(ler('src/telas/Sala.tsx')) && /LINK_CHAMADOS/.test(ler('src/telas/Prefeitura.tsx')))
 }
+// 14/12 (sugestão 2): o nível do comando aparece no WhatsApp. Todo nível do app (normal, média, urgente) tem texto,
+// e o aviso usa textoNivel, não uma lista própria que esquece algum nível.
+{
+  const niv = carregarFuncao('functions/niveis.js', {})
+  const app = tentar(() => new Function(stripTypeScriptTypes(trecho('src/lib/modelo.ts', 'export const NIVEIS').replace('export ', '')) + '\nreturn NIVEIS')()) || []
+  const sem = niv ? app.filter((x) => !niv.textoNivel(x.n)) : app
+  const idx = semComentario(ler('functions/index.js'))
+  trava(`WhatsApp mostra o nível de todo comando (normal, média, urgente)${sem.length ? ' — sem texto: ' + sem.map((x) => x.nome).join(', ') : ''}`,
+    app.length >= 3 && sem.length === 0 && !!niv && niv.textoNivel('media') === 'prioridade média' && niv.textoNivel('Média') === 'prioridade média'
+    && /require\('\.\/niveis'\)/.test(idx) && /const nivel = textoNivel\(it\.nivel\)/.test(idx))
+}
 await import('../src/chamada/trava.mjs')
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')
