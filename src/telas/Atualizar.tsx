@@ -177,9 +177,7 @@ export function AnimacaoAtualizar({ feito }: { feito: boolean }) {
           {tema === 'au' && <><i className="aa-onda" /><i className="aa-onda o2" /><i className="aa-onda o3" /></>}
           <svg viewBox="0 0 120 120" aria-hidden="true">
             <defs><linearGradient id={`aa-g-${tema}`} x1="0" y1="0" x2="1" y2="1">
-              {tema === 'au' ? <><stop offset="0" stopColor="#22C3EE" /><stop offset=".5" stopColor="#3B82F6" /><stop offset="1" stopColor="#7C6CF2" /></>
-                : tema === 'ck' ? <><stop offset="0" stopColor="#38DCFF" /><stop offset="1" stopColor="#7DF9FF" /></>
-                : <><stop offset="0" stopColor="#FFE09A" /><stop offset="1" stopColor="#F4A62A" /></>}
+              <stop className="aa-s1" offset="0" /><stop className="aa-s2" offset=".5" /><stop className="aa-s3" offset="1" />
             </linearGradient></defs>
             <circle className="aa-trilho" cx="60" cy="60" r="52" />
             <circle className="aa-anel" cx="60" cy="60" r="52" stroke={`url(#aa-g-${tema})`} style={{ strokeDashoffset: 327 * (1 - pct / 100) }} />
