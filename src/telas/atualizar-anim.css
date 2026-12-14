@@ -11,7 +11,7 @@
 @keyframes aa-traco { to { stroke-dashoffset: 0 } }
 .aa-fundo { inset: 0; animation: aa-veu .45s ease both }
 @keyframes aa-veu { from { opacity: 0 } }
-.aa-feito { animation: aa-sai .5s 1.35s cubic-bezier(.6,0,.4,1) forwards }
+.aa-feito { animation: aa-sai .5s .9s cubic-bezier(.6,0,.4,1) forwards }
 @keyframes aa-sai { to { opacity: 0; transform: scale(1.04) } }
 .aa-centro { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; animation: aa-sobe .55s cubic-bezier(.2,.9,.25,1.2) both }
 @keyframes aa-sobe { from { opacity: 0; transform: translateY(26px) scale(.9) } }
@@ -42,7 +42,7 @@
 .aa-hora { margin-top: 18px; font-size: 13.5px; font-weight: 600; opacity: .8; font-variant-numeric: tabular-nums }
 
 /* a tela volta entrando quando a camada sai */
-body[data-atu="feito"] #root { animation: aa-entra .55s 1.35s cubic-bezier(.2,.9,.25,1) both }
+body[data-atu="feito"] #root { animation: aa-entra .55s .9s cubic-bezier(.2,.9,.25,1) both }
 @keyframes aa-entra { from { opacity: .2; transform: translateY(18px) scale(.97); filter: blur(6px) } }
 body[data-atu="lendo"] #root { transition: filter .4s, transform .4s; filter: blur(5px) saturate(.8); transform: scale(.97) }
 
@@ -101,7 +101,7 @@ body[data-atu="lendo"] #root { transition: filter .4s, transform .4s; filter: bl
 .aa-mc .aa-fundo { background: radial-gradient(440px 440px at 50% 45%, #14406b, #0B2A45 55%, #061a2e); animation: aa-mc-cortina .55s cubic-bezier(.7,0,.25,1) both }
 @keyframes aa-mc-cortina { from { transform: translateY(-100%) } }
 .aa-mc .aa-centro { animation-delay: .25s }
-.aa-mc.aa-feito { animation: aa-mc-sobe .6s 1.35s cubic-bezier(.7,0,.3,1) forwards }
+.aa-mc.aa-feito { animation: aa-mc-sobe .6s .9s cubic-bezier(.7,0,.3,1) forwards }
 @keyframes aa-mc-sobe { to { transform: translateY(-100%) } }
 .aa-mc .aa-brilho { top: -20%; bottom: -20%; width: 160px; left: -240px; transform: skewX(-18deg); background: linear-gradient(90deg, transparent, rgba(255,214,120,.22) 50%, transparent); animation: aa-mc-brilho 1.3s .3s cubic-bezier(.5,0,.3,1) infinite }
 @keyframes aa-mc-brilho { to { left: calc(100% + 240px) } }
