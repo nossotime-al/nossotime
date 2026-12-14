@@ -662,6 +662,14 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   trava(`Senha de 6 dígitos só pelo servidor: criar, trocar, conferir e ação padrão (${ok.filter(Boolean).length} de ${ok.length})`,
     ok.length === 15 && ok.every(Boolean) && /require\('\.\/senha'\)/.test(ler('functions/index.js')) && /gcloud functions deploy senhaSeis/.test(ler('functions/publicar-acoes.sh')))
 }
+// Configurações (dono 14/12): só os 3 modelos e as cores; com outra cor escolhida dá para ver e voltar à cor padrão do modelo.
+{
+  const aj = ler('src/telas/Ajustes.tsx')
+  trava('Configurações: só Modelo da tela e Cores do app (sem Tela do celular, Layout do painel e Menu no computador)',
+    !/TELAS_CELULAR|LAYOUTS_PAINEL|MODELOS_LATERAL/.test(aj) && /'Modelo da tela'/.test(aj) && /'Cores do app'/.test(aj))
+  trava('Cores do app: ver e voltar à cor padrão do modelo', />Ver a cor padrão</.test(aj) && />Voltar à cor padrão</.test(aj) && /Cor padrão do modelo \$\{modelo\.nome\}/.test(aj)
+    && /cfg\.tema \|\| padrao\)/.test(ler('src/telas/banco/Banco.tsx')))
+}
 await import('../src/chamada/trava.mjs')
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

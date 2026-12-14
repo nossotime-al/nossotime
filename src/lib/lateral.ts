@@ -5,9 +5,8 @@ export const MODELOS_LATERAL: { id: Lateral; nome: string; desc: string }[] = [
   { id: 'B', nome: 'B · Trilho fino + detalhe', desc: 'Só ícones; o item abre ao lado da lista' },
   { id: 'C', nome: 'C · Noite executiva', desc: 'Barra escura com degradê, combina com a Sala de Comando' },
 ]
-export function lerLateral(): Lateral {
-  try { const v = localStorage.getItem('nt-lateral'); return v === 'B' || v === 'C' ? v : 'A' } catch { return 'A' }
-}
+/* dono 14/12: "Menu no computador" saiu de Configurações; o menu é sempre o A e segue o modelo escolhido. */
+export function lerLateral(): Lateral { return 'A' }
 export function guardarLateral(l: Lateral) {
   try { localStorage.setItem('nt-lateral', l) } catch { /* sem armazenamento */ }
   dispatchEvent(new Event('nt-lateral'))

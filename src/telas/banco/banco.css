@@ -192,3 +192,12 @@ html:root[data-tema-banco="claro"] .cel-btn.cinza { background:rgba(0,0,0,.07); 
 html:root[data-tema-banco][data-modelo] .mesa .peca > .peca-corpo > section:not(.ck-resumo):not(.ck-ritmo-card) { background:var(--tb-cartao); color:var(--tb-texto); border-color:var(--linha) }
 html:root[data-tema-banco][data-modelo] .mesa .peca.com-cor > .peca-corpo > section:not(.ck-resumo):not(.ck-ritmo-card) { background:var(--bloco-fundo, var(--tb-cartao)); color:var(--bloco-texto, var(--tb-texto)) }
 html:root[data-tema-banco][data-modelo] .ck-ritmo-card, html:root[data-tema-banco][data-modelo] .ck-ritmo-anel > div { background:var(--tb-cartao) }
+/* Ver / voltar à cor padrão do modelo (dono 14/12): aparece em Cores do app quando há outra cor escolhida */
+.cfg-padrao { display:grid; grid-template-columns:auto 1fr; gap:6px 12px; align-items:center; margin:10px 0 4px; padding:12px 14px; border:1px solid var(--linha); border-radius:14px; background:var(--cartao); color:var(--texto) }
+.cfg-padrao.vendo { border-color:var(--acento); box-shadow:0 0 0 2px var(--acento) }
+.cfg-padrao p { margin:0; font-size:14px; line-height:1.4 }
+.cfg-padrao .amostra { display:flex }
+.cfg-padrao .amostra i { width:22px; height:22px; border-radius:50%; margin-left:-6px; border:2px solid var(--cartao) }
+.cfg-padrao .amostra i:first-child { margin-left:0 }
+.cfg-padrao .linha-botoes { grid-column:1 / -1; margin:4px 0 0 }
+.cfg-padrao .linha-botoes button { flex:1 1 150px; min-height:44px }
