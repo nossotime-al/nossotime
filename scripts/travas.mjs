@@ -613,6 +613,88 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   ver('botão em cada compromisso e na reunião aberta', /<NaAgendaA evento=\{deCompromisso\(c\)\} \/>/.test(ler('src/telas/AgendaOficial.tsx')) && /<NaAgendaA evento=\{deReuniao\(r\)\} modo="botao" \/>/.test(ler('src/telas/Reunioes.tsx')))
   trava(`Pôr na agenda do celular: arquivo no padrão, Google preenchido, só link seguro e nada sai sem o toque${erros.length ? ' — falhou: ' + erros.join(', ') : ''}`, erros.length === 0)
 }
+// 14/12 (sugestão 12, desenho A): baixar o relatório em planilha (.xlsx) pelo botão "Planilha" da barra do relatório.
+// O arquivo é um pacote do Excel válido (zip com CRC certo, comprimido ou não), cada tabela vira uma aba com cabeçalho
+// fixo e filtro, números/datas/porcentagens saem como valor, códigos com zero à esquerda e texto que parece fórmula
+// ficam como texto, nome de aba segue as regras do Excel, e o botão fica entre Salvar PDF e WhatsApp.
+{
+  const m = await import(raiz + 'src/lib/planilha.ts').catch(() => null)
+  const { inflateRawSync } = await import('node:zlib')
+  const erros = []
+  const ver = (nome, ok) => { if (!ok) erros.push(nome) }
+  if (!m) erros.push('arquivos')
+  else {
+    const enc = new TextEncoder()
+    ver('CRC do zip certo (vetor conhecido)', m.crc32(enc.encode('123456789')) === 0xcbf43926)
+    // lê o zip como o Excel lê: diretório central no fim, cada arquivo com nome, método, tamanho e CRC
+    const abrir = (b) => {
+      const v = new DataView(b.buffer, b.byteOffset, b.byteLength), saida = {}
+      const fim = b.length - 22
+      if (v.getUint32(fim, true) !== 0x06054b50) return null
+      let p = v.getUint32(fim + 16, true)
+      for (let k = 0; k < v.getUint16(fim + 10, true); k++) {
+        if (v.getUint32(p, true) !== 0x02014b50) return null
+        const met = v.getUint16(p + 10, true), crc = v.getUint32(p + 16, true), tc = v.getUint32(p + 20, true), tam = v.getUint32(p + 24, true)
+        const nl = v.getUint16(p + 28, true), loc = v.getUint32(p + 42, true)
+        const nome = new TextDecoder().decode(b.subarray(p + 46, p + 46 + nl))
+        if (v.getUint32(loc, true) !== 0x04034b50) return null
+        const ini = loc + 30 + v.getUint16(loc + 26, true) + v.getUint16(loc + 28, true)
+        const cru = b.subarray(ini, ini + tc)
+        const dados = met === 8 ? new Uint8Array(inflateRawSync(cru)) : met === 0 ? cru : null
+        if (!dados || dados.length !== tam || m.crc32(dados) !== crc) return null
+        saida[nome] = new TextDecoder().decode(dados)
+        p += 46 + nl + v.getUint16(p + 30, true) + v.getUint16(p + 32, true)
+      }
+      return saida
+    }
+    const d = {
+      titulo: 'Comandos e Tarefas', sub: 'Secretaria', periodo: 'Últimos 30 dias', geradoEm: Date.UTC(2026, 11, 14, 15), quem: 'José',
+      numeros: [{ rotulo: 'Comandos', valor: 8 }, { rotulo: 'No prazo', valor: '63%' }],
+      tabelas: [
+        { titulo: 'Todos: os/comandos?', colunas: ['Criado em', 'Comando', 'Código', 'Valor', 'Feito', 'Prazo'], linhas: [
+          ['14/12/2026, 09:30', '=HYPERLINK("x")', '0123', '1.234,56', '45%', '31/02/2026'],
+          ['01/12/26', '+soma', '12abc', 7, '100%', '05/01/2027'],
+        ] },
+        { titulo: 'Todos: os/comandos!', colunas: ['A'], linhas: [] },
+      ],
+    }
+    const comp = await m.arquivoXlsx(d), cru = await m.arquivoXlsx(d, false)
+    const a = abrir(comp), b = abrir(cru)
+    ver('pacote do Excel abre (comprimido e sem comprimir)', Boolean(a && b) && JSON.stringify(a) === JSON.stringify(b))
+    const z = a ?? {}
+    const partes = ['[Content_Types].xml', '_rels/.rels', 'docProps/core.xml', 'xl/workbook.xml', 'xl/_rels/workbook.xml.rels', 'xl/styles.xml', 'xl/worksheets/sheet1.xml', 'xl/worksheets/sheet2.xml', 'xl/worksheets/sheet3.xml']
+    ver('todas as partes do pacote, com o tipo certo', partes.every((p) => typeof z[p] === 'string') && Object.keys(z).length === partes.length
+      && /sheet3\.xml" ContentType="application\/vnd\.openxmlformats-officedocument\.spreadsheetml\.worksheet\+xml"/.test(z['[Content_Types].xml'] ?? '')
+      && m.TIPO_XLSX === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    const wb = z['xl/workbook.xml'] ?? '', s2 = z['xl/worksheets/sheet2.xml'] ?? '', s1 = z['xl/worksheets/sheet1.xml'] ?? ''
+    ver('uma aba de resumo e uma por tabela, nomes no padrão do Excel', /<sheet name="Resumo" sheetId="1" r:id="rId1"\/>/.test(wb)
+      && /<sheet name="Todos os comandos" sheetId="2"/.test(wb) && /<sheet name="Todos os comandos!" sheetId="3"/.test(wb))
+    const usados = []
+    const n1 = m.nomeAba('a'.repeat(40), usados), n2 = m.nomeAba('A'.repeat(40), usados), n3 = m.nomeAba("'[x]:*?/\\'", usados)
+    ver('nome de aba: até 31 letras, sem repetir, sem caracteres proibidos', n1.length === 31 && n2.length <= 31 && n2.endsWith(' (2)') && n3 === 'x' && m.nomeAba('', []) === 'Tabela')
+    const cel = (ref) => (s2.match(new RegExp(`<c r="${ref}"[^>]*>(?:<v>[^<]*</v>|<is>.*?</is>)</c>`)) ?? [''])[0]
+    ver('data e hora saem como data', /^<c r="A2" s="3"><v>[\d.]+<\/v>/.test(cel('A2')) && /^<c r="A3" s="2"><v>\d+<\/v>/.test(cel('A3')))
+    ver('número brasileiro sai como número', /<c r="D2" s="6"><v>1234\.56<\/v>/.test(cel('D2')) && /<c r="D3"><v>7<\/v>/.test(cel('D3')))
+    ver('porcentagem sai como porcentagem', /<c r="E2" s="4"><v>0\.45<\/v>/.test(cel('E2')) && /<c r="E3" s="4"><v>1<\/v>/.test(cel('E3')))
+    ver('código com zero à esquerda e data impossível ficam como texto', /t="inlineStr"><is><t xml:space="preserve">0123</.test(cel('C2'))
+      && /t="inlineStr"><is><t xml:space="preserve">12abc</.test(cel('C3')) && /t="inlineStr"><is><t xml:space="preserve">31\/02\/2026</.test(cel('F2')))
+    ver('data ou hora impossível fica como texto', ['31/02/2026', '10/12/2026, 25:00', '10/12/2026, 10:61', '29/02/2027'].every((x) => m.celula(x).t === 's') && m.celula('29/02/2028').t === 'n')
+    ver('texto que parece fórmula fica como texto (nunca vira fórmula)', !/<f>|<f /.test(Object.values(z).join(''))
+      && /t="inlineStr"><is><t xml:space="preserve">=HYPERLINK\(&quot;x&quot;\)</.test(cel('B2')))
+    ver('cabeçalho fixo e filtro em cada coluna', /state="frozen"/.test(s2) && /<autoFilter ref="A1:F3"\/>/.test(s2)
+      && /<definedName name="_xlnm\._FilterDatabase" localSheetId="1" hidden="1">'Todos os comandos'!\$A\$1:\$F\$3<\/definedName>/.test(wb)
+      && !/localSheetId="2"/.test(wb) && /<c r="A1" s="1" t="inlineStr">/.test(s2))
+    ver('resumo com período, quem gerou e os números', /Período/.test(s1) && /Últimos 30 dias/.test(s1) && /José/.test(s1) && /Indicador/.test(s1) && /<v>0\.63<\/v>/.test(s1))
+    const lixo = m.xml('a\u0001b<&>"\'')
+    ver('caractere que o Excel não aceita é tirado e o resto escapado', lixo === 'ab&lt;&amp;&gt;&quot;\'')
+    ver('nome do arquivo sem acento, com a data', m.nomePlanilha('Relatório: Saúde', Date.UTC(2026, 11, 14, 15)) === 'relatorio-saude-2026-12-14.xlsx')
+  }
+  const pl = ler('src/telas/Planilha.tsx'), rel = ler('src/telas/Relatorio.tsx')
+  ver('botão Planilha entre Salvar PDF e WhatsApp', /📄 Salvar PDF<\/button>\s*<BotaoPlanilha dados=\{planilha\} \/>\s*<button onClick=\{zap\}>💬 WhatsApp<\/button>/.test(rel))
+  ver('planilha só é refeita quando os dados mudam (hora fixa da abertura)', /const \[geradoEm\] = useState\(Date\.now\)/.test(rel) && /paraPlanilha\(d, .+, quemGerou, geradoEm\)/.test(rel))
+  ver('celular abre a folha de compartilhar; computador baixa', /navigator\.canShare\?\.\(\{ files: \[arq\] \}\)/.test(pl) && /a\.download = arq\.name/.test(pl) && /if \(!dados\) return null/.test(pl))
+  trava(`Relatório em planilha: arquivo do Excel válido, valores tipados, nada vira fórmula e botão na barra${erros.length ? ' — falhou: ' + erros.join(', ') : ''}`, erros.length === 0)
+}
 // ---- 14/12 (dono: "as correções de falhas... deixe uma trava para não voltar") ----
 // 15) Botão central "Criar" para todos (#226). Já voltou uma vez por engano para "Comando"/"Tarefa" (#224).
 //     As opções ficam com os nomes originais: Comando, Criar Monitoramento, Criar Monitoramento de Obras, Lembrete.
