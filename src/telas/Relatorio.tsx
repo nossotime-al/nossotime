@@ -8,6 +8,7 @@ import { marcaGuardada } from '../lib/marcaApp'
 import { atrasado, fechado, quando, type Diligencia, type Item, type Reuniao } from '../lib/modelo'
 import { Icone } from '../icones'
 import { contarPorAssunto, type Assunto } from '../lib/assuntos'
+import { BotaoPlanilha, paraPlanilha } from './Planilha'
 import { assuntosAgora } from '../lib/usarAssuntos'
 
 /*
@@ -109,6 +110,9 @@ function FolhaRelatorio({ gerar, fechar, semPeriodo, inicial }: { gerar: (desde:
   }, [])
   const d = gerar(desdeDe(p))
   const quemGerou = auth.currentUser?.displayName || auth.currentUser?.email || ''
+  // hora fixa da abertura: assim a planilha só é montada de novo quando os dados ou o período mudam
+  const [geradoEm] = useState(Date.now)
+  const planilha = paraPlanilha(d, semPeriodo ? 'Como está na tela agora' : nomePeriodo(p), quemGerou, geradoEm)
   const totalG = d.grafico ? d.grafico.fatias.reduce((n, f) => n + f.valor, 0) : 0
   useEffect(() => {
     document.body.classList.add('com-relatorio')
@@ -122,6 +126,7 @@ function FolhaRelatorio({ gerar, fechar, semPeriodo, inicial }: { gerar: (desde:
     <div className="rel-overlay" role="dialog" aria-modal="true" aria-label={d.titulo}>
       <div className="rel-acoes">
         <button className="primario" onClick={pdf}>📄 Salvar PDF</button>
+        <BotaoPlanilha dados={planilha} />
         <button onClick={zap}>💬 WhatsApp</button>
         <button className="quieto" onClick={fechar} aria-label="Fechar">✕</button>
       </div>

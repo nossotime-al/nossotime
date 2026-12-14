@@ -1,0 +1,14 @@
+/* Sugestão 12 (14/12): baixar o relatório em planilha. O botão usa as cores do tema, sem cor fixa nova. */
+.pl-risco { stroke-dasharray:24; stroke-dashoffset:24; animation:pl-risca .42s .05s cubic-bezier(.2,.8,.2,1) forwards }
+@keyframes pl-risca { to { stroke-dashoffset:0 } }
+@keyframes pl-gira { to { transform:rotate(360deg) } }
+.pl-gira { inline-size:16px; block-size:16px; border-radius:50%; border:2px solid color-mix(in srgb, currentColor 25%, transparent); border-top-color:currentColor; animation:pl-gira .7s linear infinite; flex:none }
+
+/* botão na barra (fica igual aos outros dois: mesma altura, mesmo peso) */
+.pl-a { display:inline-flex; align-items:center; justify-content:center; gap:8px; transition:background .2s, border-color .2s, color .2s }
+.pl-a[aria-busy="true"] { opacity:.75 }
+.pl-a.feito { border-color:color-mix(in srgb, var(--ok) 55%, var(--linha)); background:color-mix(in srgb, var(--ok) 10%, var(--cartao)); color:var(--ok) }
+
+.pl-a:focus-visible { outline:2px solid var(--acento); outline-offset:2px }
+
+@media (prefers-reduced-motion:reduce) { .pl-risco, .pl-gira { animation:none !important } .pl-risco { stroke-dashoffset:0 } }
