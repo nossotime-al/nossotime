@@ -21,7 +21,9 @@ function proximo(prazo, freq, k) {
 }
 const PARADO = ['cancelado', 'rejeitado']
 const COPIAR = ['tipo', 'nivel', 'formato', 'titulo', 'descricao', 'local', 'medida', 'pct_parte', 'responsaveis', 'responsavel', 'responsavel_nome',
-  'criador', 'criador_nome', 'criador_assinatura', 'monitores', 'radar']
+  'criador', 'criador_nome', 'criador_assinatura', 'monitores', 'radar',
+  // sugestão 9 (14/12): o próximo cartão leva os mesmos assuntos
+  'assuntos']
 
 /**
  * Decide o que gravar para um cartão (sem tocar no banco). Devolve null quando ainda não é hora.

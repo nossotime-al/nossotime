@@ -1,6 +1,6 @@
 import { Ajuda } from './Ajuda'
 import { useEffect, useState } from 'react'
-import { criarItem, enviarParaSecretaria, gerarEtapas, escutarPessoasDe, type SecretarioInst } from '../lib/dados'
+import { criarAssunto, criarItem, enviarParaSecretaria, gerarEtapas, escutarPessoasDe, type SecretarioInst } from '../lib/dados'
 import { ORG } from '../lib/firebase'
 import { assinatura, doCampo, ehNucleo, euTopo, NIVEIS, paraCampo, podeMarcar, type Formato, type Membro, type Nivel } from '../lib/modelo'
 import { EscolherArquivos, EscolherPessoas, TextoComArroba, Titulo, marcadosNoTexto, useAcao } from '../ui'
@@ -10,6 +10,8 @@ import { dispositivoAgora } from '../lib/bloqueio'
 import { Icone } from '../icones'
 import { Repeticao } from './Repeticao'
 import { useFeriasOrgao } from '../lib/usarFerias'
+import { useAssuntos } from '../lib/usarAssuntos'
+import { EscolherA } from './Assuntos'
 import { montar, type Repeticao as Rep } from '../lib/repeticao'
 import { ModelosFaixa, SalvarModelo } from './Modelos'
 import { apagarModelo, guardarModelo, modeloDe, prazoDoModelo, useModelos, usouModelo, type ModeloComando } from '../lib/modelosComando'
@@ -37,6 +39,9 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
   const [rep, setRep] = useState<Rep | null>(null)
   const [destinos, setDestinos] = useState<string[]>(pre.destino ? [pre.destino] : [])
   const [local, setLocal] = useState('')
+  // sugestão 9 (14/12, desenho A): assuntos do cartão (lista da minha secretaria; até 3)
+  const todosAssuntos = useAssuntos()
+  const [assuntos, setAssuntos] = useState<string[]>([])
   const [arquivos, setArquivos] = useState<File[]>([])
   // Modo Prefeitura: quem abre escolhe a secretaria que vai resolver
   const [sec, setSec] = useState(ORG)
@@ -77,13 +82,15 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
       ...(e.formato !== 'simples' ? { medida: 'pct' as const, pct_parte: true, responsaveis: [e.responsavel] } : { responsaveis: [e.responsavel] }),
       ...(rep && modo === 'manual' ? { repetir: montar(rep, e.prazo, Date.now()) } : {}),
     }
+    const meusAssuntos = modo === 'manual' && assuntos.length ? Object.fromEntries(assuntos.map((a) => [a, true as const])) : undefined
     // um comando em cada secretaria de quem foi marcado (o meu órgão fica sem org)
     const porOrg = new Map<string, typeof marcados>()
     for (const m of marcados) { const o = m.org && m.org !== ORG ? m.org : ''; porOrg.set(o, [...(porOrg.get(o) ?? []), m]) }
     let id = ''
     for (const [o, grupo] of porOrg) {
       // comando do topo em várias secretarias: cada uma tem o seu responsável (o escolhido, se for de lá; senão o primeiro marcado)
-      const d = { ...dados, responsaveis: [grupo.some((m) => m.id === e.responsavel) ? e.responsavel : grupo[0].id] }
+      // os assuntos são da lista da minha secretaria: só vão no comando que fica nela
+      const d = { ...dados, responsaveis: [grupo.some((m) => m.id === e.responsavel) ? e.responsavel : grupo[0].id], ...(!o && meusAssuntos ? { assuntos: meusAssuntos } : {}) }
       const novo = await criarItem(eu, d, grupo, e.arquivos, o || undefined); if (!o) id = novo
       // sugestão 5 (14/12): todo monitoramento, de qualquer assunto, ganha cartões e etapas da IA (roda no servidor; falha não desfaz o item)
       if (e.formato !== 'simples') void gerarEtapas(novo, o || undefined).catch(() => undefined)
@@ -148,6 +155,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
           {NIVEIS.map((n) => <button type="button" key={n.n} className={'opcao nivel-' + n.n + (nivel === n.n ? ' on' : '')} onClick={() => setNivel(n.n)}>{n.nome}</button>)}
         </div>
         <label className="campo">Título<input value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={140} required /></label>
+        {!outraSec && <EscolherA assuntos={todosAssuntos} escolhidos={assuntos} mudar={setAssuntos} texto={`${titulo} ${descricao}`} criar={(nome, cor) => criarAssunto(eu, nome, cor, todosAssuntos)} />}
         <div className="campo"><span className="aj-linha">Descrição<Ajuda chave="arroba" /></span><TextoComArroba valor={descricao} mudar={setDescricao} rows={4} pessoas={outraSec ? [] : possiveis} online={online} placeholder="Use @ para marcar alguém" /></div>
         <label className="campo">Prazo<input type="datetime-local" value={prazo} onChange={(e) => setPrazo(e.target.value)} required /></label>
         {!outraSec && <Repeticao valor={rep} mudar={setRep} prazo={doCampo(prazo)} nomeTipo={nomeTipo} />}

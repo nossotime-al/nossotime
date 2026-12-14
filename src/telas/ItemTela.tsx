@@ -19,6 +19,10 @@ import { diasEntre, historicoPrazo, rotuloDias } from '../lib/maisPrazo'
 import { decidirPrazo, pedirPrazo, retirarPedidoPrazo } from '../lib/dados'
 import { adicionarEtapa, concluirEtapa, desfazerEtapa, gerarEtapas, tirarEtapa } from '../lib/dados'
 import { useFeriasOrgao } from '../lib/usarFerias'
+import { useAssuntos } from '../lib/usarAssuntos'
+import { FILTRO_ASSUNTO, assuntosDoItem } from '../lib/assuntos'
+import { AssuntosNoItem } from './Assuntos'
+import { criarAssunto, mudarAssuntosItem } from '../lib/dados'
 
 const ROTULO: Record<Registro['tipo'], string> = {
   comentario: '💬', progresso: '📈', validacao: '✅ Validou', parte: '☑️ Concluiu a parte', fechamento: '✅ Resolveu', rejeicao: '⛔ Rejeitou',
@@ -31,6 +35,7 @@ type Painel = '' | 'minhaparte' | 'pctprojeto' | 'avanco' | 'entrega' | 'recusar
 export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?: Item; eu: Membro; membros: Membro[]; online: Set<string>; veTudo: boolean; adm: boolean; ir: (h: string) => void }) {
   const [painel, setPainel] = useState<Painel>('')
   const ferias = useFeriasOrgao()
+  const todosAssuntos = useAssuntos()
   const [mais, setMais] = useState(false)
   const [texto, setTexto] = useState('')
   const [arquivos, setArquivos] = useState<File[]>([])
@@ -97,6 +102,10 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
       </div>
       <h1 className={i.nivel === 'urgente' && aberto ? 'pisca-texto' : ''}>{i.titulo}</h1>
       <p className="assinatura">{i.criador_assinatura} · {quando(i.criado_em)}</p>
+      {/* sugestão 9 (14/12, desenho A): assuntos do cartão; um toque abre as Demandas daquele assunto */}
+      <AssuntosNoItem lista={assuntosDoItem(i, todosAssuntos)} todos={todosAssuntos} pode={pode && !eu.visita} texto={`${i.titulo} ${i.descricao ?? ''}`}
+        salvar={(ids) => mudarAssuntosItem(i, eu, ids, todosAssuntos)} criar={(nome, cor) => criarAssunto(eu, nome, cor, todosAssuntos)}
+        filtrar={(id) => { sessionStorage.setItem(FILTRO_ASSUNTO, id); ir('#caixa/todos') }} />
       {dil?.aberta && (
         <section className="diligencia">
           <p><b>Em diligência de auditoria.</b> {dil.responsavel_nome} (responsável) marcou <b>{dil.pct_responsavel}%</b>; {Object.values(dil.partes).map((x) => `${x.nome} declarou ${x.pct}%`).join(', ')}. Só você (chefe) vê isto.</p>

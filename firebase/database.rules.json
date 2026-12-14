@@ -433,6 +433,11 @@
                     }
                   }
                 },
+                "assuntos": {
+                  "$a": {
+                    ".validate": "((newData.val() === true) && (root.child('instituicoes').child($inst).child('orgaos').child($org).child('assuntos').child($a).child('nome').isString()))"
+                  }
+                },
                 "$outro": {
                   ".validate": true
                 }
@@ -615,6 +620,31 @@
                 },
                 "em": {
                   ".validate": "newData.isNumber() && newData.val() <= now + 300000"
+                },
+                "$outro": {
+                  ".validate": false
+                }
+              }
+            },
+            "assuntos": {
+              ".read": "((((auth != null && root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('ativo').val() === true) || ((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) || (auth != null && root.child('timeadm_admins').child(auth.uid).child('ativo').val() === true)))) || ((auth != null && root.child('instituicoes').child($inst).child('gabinete').child(auth.uid).val() === true)))",
+              "$a": {
+                ".write": "((((auth != null && root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('ativo').val() === true) || ((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) || (auth != null && root.child('timeadm_admins').child(auth.uid).child('ativo').val() === true)))) && (newData.exists()) && (((((!data.exists()) && (newData.child('criado_por').val() === auth.uid))) || (((data.exists()) && (((data.child('criado_por').val() === auth.uid) || ((((auth != null && root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('ativo').val() === true) || ((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) || (auth != null && root.child('timeadm_admins').child(auth.uid).child('ativo').val() === true))) && (root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('adm').val() === true || ((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) || (auth != null && root.child('timeadm_admins').child(auth.uid).child('ativo').val() === true))))) || ((((((auth != null && root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('ativo').val() === true) || ((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) || (auth != null && root.child('timeadm_admins').child(auth.uid).child('ativo').val() === true))) && (root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('tipo').val() === 'secretario' || root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('tipo').val() === 'prefeito' || root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('tipo').val() === 'vice_prefeito')) || ((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) || (auth != null && root.child('timeadm_admins').child(auth.uid).child('ativo').val() === true))) || (((auth != null && root.child('instituicoes').child($inst).child('orgaos').child($org).child('membros').child(auth.uid).child('ativo').val() === true) || ((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) || (auth != null && root.child('timeadm_admins').child(auth.uid).child('ativo').val() === true))) && ((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) || (auth != null && root.child('timeadm_admins').child(auth.uid).child('ativo').val() === true))))))))))))",
+                ".validate": "newData.hasChildren(['nome', 'cor', 'criado_por', 'em'])",
+                "nome": {
+                  ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 30"
+                },
+                "cor": {
+                  ".validate": "newData.isString() && newData.val().matches(/^(azul|verde|ambar|vermelho|roxo|teal|coral|cinza)$/)"
+                },
+                "criado_por": {
+                  ".validate": "newData.val() === data.val() || !data.exists()"
+                },
+                "em": {
+                  ".validate": "newData.isNumber() && (newData.val() === data.val() || newData.val() <= now + 300000)"
+                },
+                "arquivado": {
+                  ".validate": "newData.isBoolean()"
                 },
                 "$outro": {
                   ".validate": false

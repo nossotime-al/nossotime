@@ -153,6 +153,8 @@ export type Item = {
   etapas?: Etapas
   /** Sugestão 6 (14/12): pedido de mais prazo aguardando quem mandou (src/lib/maisPrazo.ts). Só um por vez. */
   pedido_prazo?: PedidoPrazo
+  /** Sugestão 9 (14/12): assuntos do cartão (ids da lista da secretaria, no máximo 3; src/lib/assuntos.ts). */
+  assuntos?: Record<string, true>
   /** Cartão anterior da repetição (o robô grava). */
   repeticao_anterior?: string
   registros?: Record<string, Registro>

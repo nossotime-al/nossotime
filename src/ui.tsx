@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { SeloA } from './telas/Assuntos'
+import { assuntosDoItem } from './lib/assuntos'
+import { useAssuntos } from './lib/usarAssuntos'
 import { Ajuda } from './telas/Ajuda'
 import { quemTemEmail } from './lib/perfil'
 import { Icone } from './icones'
@@ -31,6 +34,8 @@ export function CartaoItem({ i, abrir, novidade, tags }: { i: Item; abrir: () =>
   const atr = atrasado(i)
   const pct = percentual(i)
   const urg = i.nivel === 'urgente' && i.status !== 'resolvido' && i.status !== 'rejeitado' && i.status !== 'cancelado'
+  // sugestão 9 (14/12, desenho A): etiquetas coloridas dos assuntos na linha das marcas
+  const assuntos = assuntosDoItem(i, useAssuntos())
   return (
     <button className={'item' + (urg ? ' urg' : '') + (atr ? ' atr' : '') + (i.formato === 'obra' ? ' obra' : '') + (novidade ? ' com-novidade' : '')} onClick={abrir}>
       <span className="l1">
@@ -39,6 +44,7 @@ export function CartaoItem({ i, abrir, novidade, tags }: { i: Item; abrir: () =>
         {i.nivel === 'media' && <span className="tag">Média</span>}
         <span className="tag">{rotuloItem(i)}</span>
         {tags}
+        <SeloA lista={assuntos} />
         {i.status === 'resolvido' && <span className="tag v">Resolvido</span>}
         {i.status === 'rejeitado' && <span className="tag">Rejeitado</span>}
         {i.status === 'cancelado' && <span className="tag">Cancelado</span>}

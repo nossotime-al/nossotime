@@ -1,0 +1,57 @@
+/* Sugestão 9 (14/12): assuntos nos cartões. Só cores do tema (tokens e color-mix), nas três aparências. */
+.as-azul { --as:var(--acento) } .as-verde { --as:var(--ok) } .as-ambar { --as:var(--ouro) } .as-vermelho { --as:var(--alerta) }
+.as-roxo { --as:color-mix(in oklch, var(--acento) 45%, var(--alerta)) } .as-teal { --as:color-mix(in oklch, var(--ok) 55%, var(--acento)) }
+.as-coral { --as:color-mix(in oklch, var(--alerta) 55%, var(--ouro)) } .as-cinza { --as:var(--suave) }
+.as-ponto { inline-size:9px; block-size:9px; border-radius:50%; background:var(--as, var(--suave)); flex:none; display:inline-block; box-shadow:0 0 0 3px color-mix(in srgb, var(--as, var(--suave)) 18%, transparent) }
+.as-ponto.vazio { background:transparent; box-shadow:inset 0 0 0 2px var(--linha) }
+
+/* peças comuns */
+.as { display:grid; gap:10px }
+.as-cab { display:flex; justify-content:space-between; align-items:center }
+.as-rot { display:inline-flex; align-items:center; gap:7px; font-weight:700 } .as-rot svg { color:var(--suave) }
+.as-contador { font-size:12px; font-weight:700; color:var(--suave); padding:3px 9px; border-radius:999px; background:var(--chip); font-variant-numeric:tabular-nums; transition:background .2s, color .2s }
+.as-contador.cheio { background:color-mix(in srgb, var(--acento) 16%, var(--cartao)); color:var(--acento) }
+.as-novo { display:grid; gap:10px; padding:14px; border-radius:var(--raio); border:1px solid var(--linha); background:var(--cartao); animation:as-entra .22s cubic-bezier(.2,.8,.2,1) }
+.as-novo-t { margin:0; font-size:12px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:var(--suave) }
+.as-novo input { inline-size:100%; padding:12px 14px; border-radius:12px; border:1px solid var(--linha); background:var(--campo); font-size:16px }
+.as-novo input:focus-visible { outline:none; border-color:var(--acento); box-shadow:0 0 0 4px color-mix(in srgb, var(--acento) 18%, transparent) }
+.as-novo input[aria-invalid="true"] { border-color:var(--alerta) }
+.as-cores { display:flex; flex-wrap:wrap; gap:8px }
+.as-cor { inline-size:34px; block-size:34px; min-height:34px; padding:0; border-radius:50%; border:0; background:var(--as); color:var(--cartao); display:grid; place-items:center; transition:transform .15s }
+.as-cor:hover { transform:scale(1.08) } .as-cor[aria-checked="true"] { box-shadow:0 0 0 2px var(--cartao), 0 0 0 4px var(--as) }
+.as-cor:focus-visible { outline:2px solid var(--texto); outline-offset:3px }
+.as-erro { margin:0; min-block-size:1.2em; font-size:12.5px; color:var(--alerta) }
+.as-novo-acoes { display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap }
+.as-novo-acoes .primario { display:inline-flex; align-items:center; gap:8px }
+.as-novo-acoes .primario .as-ponto { box-shadow:0 0 0 2px color-mix(in srgb, var(--primario-t) 70%, transparent) }
+.as-primeiros { display:grid; gap:8px } .as-primeiros p { margin:0; font-size:13px; color:var(--suave) }
+.as-primeiros > div { display:flex; flex-wrap:wrap; gap:6px }
+.as-sug { min-height:36px; padding:6px 12px; border-radius:999px; border:1.5px dashed var(--linha); background:transparent; color:var(--texto); font-size:13.5px }
+.as-sug:hover { border-color:var(--acento); color:var(--acento) } .as-sug[aria-busy="true"] { opacity:.6 }
+@keyframes as-entra { from { transform:translateY(6px); opacity:0 } }
+
+/* ===== A · etiquetas */
+.as-chips { display:flex; flex-wrap:wrap; gap:7px }
+.as-chip { display:inline-flex; align-items:center; gap:7px; min-height:38px; padding:7px 13px; border-radius:999px; border:1px solid var(--linha); background:var(--cartao); font-size:14px; font-weight:600; transition:background .18s, border-color .18s, color .18s, transform .12s }
+.as-chip:active { transform:scale(.97) }
+.as-chip:hover:not(:disabled) { border-color:var(--as, var(--acento)) }
+.as-chip.on { background:color-mix(in srgb, var(--as) 16%, var(--cartao)); border-color:color-mix(in srgb, var(--as) 55%, transparent); color:color-mix(in oklch, var(--as) 70%, var(--texto)) }
+.as-chip.on svg { color:var(--as) }
+.as-chip:disabled { opacity:.42; cursor:not-allowed }
+.as-chip:focus-visible { outline:none; box-shadow:0 0 0 3px color-mix(in srgb, var(--as, var(--acento)) 35%, transparent) }
+.as-chip.as-mais { border-style:dashed; color:var(--suave) } .as-chip.as-mais:hover { color:var(--acento) }
+.as-chip.sug { min-height:30px; padding:4px 10px; font-size:13px; border-style:dashed }
+.as-dica-sug { margin:0; display:flex; align-items:center; flex-wrap:wrap; gap:6px; font-size:13px; color:var(--suave) } .as-dica-sug > svg { color:var(--acento) }
+.as-filtro-a { align-items:center; margin-top:-2px }
+.as-filtro-rot { display:grid; place-items:center; color:var(--suave); padding-inline:2px 0 }
+.as-pil { display:inline-flex; align-items:center; gap:7px }
+.as-pil.on { background:color-mix(in srgb, var(--as, var(--primario)) 18%, var(--cartao)); color:color-mix(in oklch, var(--as, var(--primario)) 70%, var(--texto)); border-color:color-mix(in srgb, var(--as, var(--primario)) 50%, transparent) }
+.as-tag { background:color-mix(in srgb, var(--as) 15%, transparent); color:color-mix(in oklch, var(--as) 72%, var(--texto)) }
+
+/* chips do assunto dentro do cartão aberto */
+.as-no-item { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:2px 0 10px }
+.as-tag-item { min-height:34px; padding:5px 12px; font-size:13px; background:color-mix(in srgb, var(--as) 13%, var(--cartao)); border-color:color-mix(in srgb, var(--as) 40%, transparent); color:color-mix(in oklch, var(--as) 72%, var(--texto)) }
+.as-ed { display:grid; gap:12px; padding:14px; margin:4px 0 12px; border-radius:var(--raio); background:var(--chip) }
+.as-no-item .as-editar { display:inline-flex; align-items:center; gap:6px;  min-height:32px; padding:4px 10px; border-radius:999px; font-size:13px; color:var(--suave); background:transparent; border-style:dashed }
+
+@media (prefers-reduced-motion:reduce) { .as *, .as-novo, .as-chip { animation:none !important; transition:none !important } }

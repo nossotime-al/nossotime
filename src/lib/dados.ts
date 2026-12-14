@@ -6,6 +6,7 @@ import { auth, caminho, db, INST, limpo, no, noInst, ORG, storage } from './fire
 import { emEspelho } from './espelho'
 import { diasEntre, erroPedido, rotuloDias } from './maisPrazo'
 import { erroFerias, type Ferias } from './ferias'
+import { CORES_ASSUNTO, MAX_ASSUNTOS_ITEM, erroNomeAssunto, idsDoItem, limparNome, type Assunto, type CorAssunto } from './assuntos'
 import { contaEtapas, listaCartoes, MIN_PROVA, provaValida, type EtapaV, type Etapas, type Feito } from './etapas'
 import { assinatura, chefeDoRadar, rotuloRadar, ehGabinetePrefeito, ehResponsavel, responsaveisDe, temResponsavel, type Anexo, type Cobranca, type Diligencia, type Item, type Membro, type Registro, type Reuniao, par } from './modelo'
 
@@ -66,7 +67,7 @@ export const enviarVarios = (pasta: string, arqs: File[]) => Promise.all(arqs.ma
 const noDe = (org: string | undefined, ...p: (string | number)[]) => (org && org !== ORG ? ref(db, ['instituicoes', INST, 'orgaos', org, ...p].join('/')) : no(...p))
 const caminhoDe = (org: string | undefined, ...p: (string | number)[]) => (org && org !== ORG ? ['instituicoes', INST, 'orgaos', org, ...p].join('/') : caminho(...p))
 
-type NovoItem = Pick<Item, 'tipo' | 'nivel' | 'formato' | 'titulo' | 'descricao' | 'prazo' | 'local' | 'medida' | 'pct_parte' | 'repetir'> & { responsaveis?: string[] }
+type NovoItem = Pick<Item, 'tipo' | 'nivel' | 'formato' | 'titulo' | 'descricao' | 'prazo' | 'local' | 'medida' | 'pct_parte' | 'repetir' | 'assuntos'> & { responsaveis?: string[] }
 /** org: B2-13, comando do topo criado direto na secretaria de quem recebe (sem org = o órgão em uso). */
 export async function criarItem(eu: Membro, dados: NovoItem, destinos: Membro[], anexos: File[], org?: string): Promise<string> {
   const fora = Boolean(org && org !== ORG)
@@ -560,6 +561,28 @@ export async function encerrarFerias(eu: Membro, f: Ferias) {
 }
 
 /* ---------------------------------------------------------------- avisos entre pessoas */
+/* ---------------------------------------------------------------- sugestão 9 (14/12): assuntos nos cartões */
+export const escutarAssuntos = (f: (l: Assunto[]) => void) =>
+  onValue(no('assuntos'), (s) => f(comId<Assunto>(s.val())), () => f([]))
+/** Cria um assunto na lista da secretaria e devolve o id (nunca se apaga; só se arquiva). */
+export async function criarAssunto(eu: Membro, nome: string, cor: CorAssunto, existentes: Assunto[]): Promise<string> {
+  const erro = erroNomeAssunto(nome, existentes)
+  if (erro) throw new Error(erro)
+  if (!CORES_ASSUNTO.includes(cor)) throw new Error('Escolha uma cor.')
+  const r = push(no('assuntos'))
+  await set(r, { nome: limparNome(nome), cor, criado_por: eu.id, em: Date.now() })
+  return r.key!
+}
+/** Troca os assuntos do cartão (até 3) e deixa no histórico quem mudou e para quais. */
+export async function mudarAssuntosItem(item: Item, eu: Membro, ids: string[], todos: Assunto[]) {
+  const validos = [...new Set(ids)].filter((id) => todos.some((a) => a.id === id && !a.arquivado)).slice(0, MAX_ASSUNTOS_ITEM)
+  const antes = idsDoItem(item)
+  if (validos.length === antes.length && validos.every((id) => antes.includes(id))) return
+  const nomes = validos.map((id) => todos.find((a) => a.id === id)!.nome)
+  await registrar(item, eu, { tipo: 'edicao', texto: nomes.length ? `Assuntos: ${nomes.join(', ')}` : 'Tirou os assuntos' },
+    { assuntos: validos.length ? Object.fromEntries(validos.map((id) => [id, true])) : null })
+}
+
 export type Aviso = { id: string; titulo: string; texto: string; item?: string; reuniao?: string; urgente?: boolean; em: number }
 export function avisar(uid: string, titulo: string, texto: string, item?: string, urgente?: boolean, reuniao?: string, org?: string) {
   return push(noDe(org, 'avisos', uid), limpo({ titulo, texto, item, reuniao, urgente: urgente || undefined, em: Date.now() })).catch(() => undefined)
