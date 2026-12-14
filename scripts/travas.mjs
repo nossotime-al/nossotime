@@ -953,6 +953,38 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   const w = ab?.$uid?.['.write'] ?? ''
   trava('Banco: Servidor grava o próprio lembrete, e só o próprio (abertos/{uid})', w.endsWith('&& (auth.uid === $uid))') && !w.includes("=== 'secretario'") && !String(ab?.['.write'] ?? '').length)
 }
+// Sugestão 22 (dono escolheu a opção A, 14/12): Metas da Prefeitura nos Dados públicos.
+{
+  const mt = ler('src/telas/Metas.tsx'), dt = ler('src/telas/DadosTela.tsx'), app = ler('src/App.tsx')
+  const conta = tentar(() => new Function(stripTypeScriptTypes(trecho('src/telas/Metas.tsx', 'export function contaMeta', '\n}').replace('export ', '')) + '\nreturn contaMeta')())
+  const jan = new Date(2026, 0, 1).getTime(), meio = new Date(2027, 0, 1).getTime()
+  const m = { meta: 6, ate: 2027, base: 5, desde: jan }
+  const c = (atual, sentido = 'subir', mm = m, agora = meio) => conta && conta(mm, atual, sentido, agora)
+  trava('Metas: conta do caminho (no rumo, atrasada, alcançada, sem dado, meta de baixar)',
+    Boolean(conta) && c(5.5).sit === 'rumo' && Math.abs(c(5.5).p - 0.5) < 1e-9 && c(5.1).sit === 'atras' && c(6).sit === 'ok' && c(6.3).p === 1 && c(null).sit === 'sem'
+    && c(4.5).p === 0 && Math.abs(c(5.5).falta - 0.5) < 1e-9
+    && c(2.2, 'descer', { meta: 1.5, ate: 2027, base: 3.1, desde: jan }).sit === 'rumo' && c(1.4, 'descer', { meta: 1.5, ate: 2027, base: 3.1, desde: jan }).sit === 'ok' && c(3, 'descer', { meta: 1.5, ate: 2027, base: 3.1, desde: jan }).sit === 'atras'
+    && c(5.2, 'subir', m, new Date(2028, 5, 1).getTime()).tempo === 1)
+  trava('Metas: quadro na grade dos Dados, fora das páginas do painel, sem análise da IA',
+    /const FONTES = \[\n[^\n]*\n  \{ id: 'metas', nome: 'Metas', icone: 'alvo' \}/.test(dt) && /f\.id !== 'metas' && vePara\(f, area\)/.test(dt)
+    && /'beneficios', 'metas'\]\.includes\(atual\) && <BotoesAnalise/.test(dt) && /\{atual === 'metas' && <PainelMetas /.test(dt)
+    && /if \(id === 'metas'\) return statusMetas\(/.test(dt) && /alvo: 'M/.test(ler('src/icones.tsx')))
+  trava('Metas: Gabinete põe de todas as pastas, Secretário só da dele, os outros só olham',
+    /const podeMetas = doGabinete \|\| Boolean\(eu\.dono\) \? 'todas' as const : eu\.tipo === 'secretario' && areaDados \? 'pasta' as const : null/.test(app)
+    && /area=\{areaDados\} podeMetas=\{podeMetas\} \/>/.test(app)
+    && /pode === 'pasta' \? ind\.filter\(\(i\) => !metas\?\.\[i\.id\] \|\| metas\[i\.id\]\.org === ORG\)/.test(mt)
+    && /if \(pasta\) await anotarNucleo\(uid\)/.test(mt) && /area == null \|\| i\.area === area/.test(mt))
+  trava('Metas: nunca se apagam (tirar grava tirada_em) e as tiradas somem da página',
+    !/\bremove\(|set\([^)]*null\)/.test(mt) && /tirar \? \{ tirada_em: Date\.now\(\) \}/.test(mt) && /!m\.tirada_em/.test(mt))
+  trava('Metas: foco preso na folha não volta a cada tecla (fechar vai por ref)',
+    /fecharRef\.current = fechar/.test(mt) && /return \(\) => \{ removeEventListener\('keydown', k\); antes\?\.focus\?\.\(\) \}\n  \}, \[\]\)/.test(mt))
+  const r = tentar(() => JSON.parse(ler('firebase/database.rules.json')).rules.instituicoes_extensoes.$inst.metas)
+  const w = r?.$id?.['.write'] ?? ''
+  trava('Banco: metas sem apagar, Gabinete ou o Secretário da própria pasta, testadas no emulador',
+    r?.['.read'] === 'auth != null' && w.startsWith('newData.exists() && ') && w.includes("=== 'secretario'") && w.includes("(!data.exists() || data.child('org').val() ===")
+    && /newData\.child\('por'\)\.val\(\) === auth\.uid/.test(r?.$id?.['.validate'] ?? '') && Boolean(r?.$id?.$outro)
+    && /testar-regras-metas\.mjs/.test(ler('.github/workflows/central-robos.yml')))
+}
 await import('../src/chamada/trava.mjs')
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')
