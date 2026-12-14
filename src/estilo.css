@@ -961,6 +961,8 @@ body.painel-cheio { overflow:hidden }
 .pb-chip { display:inline-flex; align-items:center; gap:6px; background:var(--chip); border:1px solid var(--linha); border-radius:999px; padding:3px 4px 3px 3px; max-width:100% }
 .pb-chip > span:not(.avatar) { display:flex; flex-direction:column; min-width:0; line-height:1.15 } .pb-chip b { font-size:13px; overflow-wrap:anywhere } .pb-chip small { font-size:11px; color:var(--suave) }
 .pb-chip button { border:0; background:none; color:var(--suave); font-size:18px; line-height:1; padding:2px 6px; cursor:pointer }
+/* sugestão 7 (14/12): quem está de férias mostra, ao ser escolhido, quem recebe junto */
+.fe-selo, .pb-chip small.fe-selo, .pessoa-nome small.fe-selo { display:inline-block; align-self:flex-start; margin-top:3px; padding:2px 8px; border-radius:999px; background:color-mix(in srgb, var(--ok) 16%, var(--cartao)); color:var(--texto); font-size:11.5px; font-weight:600; line-height:1.35 }
 .pb-res { border:1px solid var(--linha); border-radius:12px; margin-top:6px; overflow:hidden; background:var(--cartao) }
 .pessoas-busca .pb-li { display:flex; align-items:center; justify-content:flex-start; border-radius:0; box-shadow:none; min-height:0; gap:10px; width:100%; text-align:left; background:none; border:0; border-bottom:1px solid var(--linha); padding:9px 10px; font:inherit; color:inherit; cursor:pointer }
 .pb-li:last-child { border-bottom:0 } .pb-li:hover, .pb-li:focus { background:var(--chip) } .pb-setor b { color:var(--acento) }

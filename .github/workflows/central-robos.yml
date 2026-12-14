@@ -39,6 +39,11 @@ jobs:
       - name: Pedir mais prazo, regras num banco de teste (sugestão 6, 14/12)
         # quem está no comando não muda o prazo: pede em nome próprio, com justificativa; quem mandou aprova ou nega
         run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node scripts/testar-regras-prazo.mjs"
+      - name: Férias e substituto, regras e servidor num banco de teste (sugestão 7, 14/12)
+        # só a própria pessoa (ou o ADM) marca; durante as férias o comando chega também ao substituto, sem laço
+        run: |
+          (cd functions && npm install --omit=dev --no-audit --no-fund --loglevel=error >/dev/null)
+          npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node scripts/testar-regras-ferias.mjs && node functions/testar-ferias.js"
   lixo:
     name: Lixo (código sem uso)
     runs-on: ubuntu-latest

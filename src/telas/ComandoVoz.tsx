@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from 'react'
 import { montarComandoVoz, type ComandoMontado } from '../lib/dados'
 import { NIVEIS, doCampo, nomeTipo as nomeDoTipo, paraCampo, type Formato, type Membro, type Nivel } from '../lib/modelo'
 import { Icone } from '../icones'
+import type { Ferias } from '../lib/ferias'
 import { EscolherPessoas, useAcao } from '../ui'
 import './comando-voz.css'
 
@@ -67,8 +68,8 @@ export function EscolhaComando({ nomeTipo, voz, manual }: { nomeTipo: string; vo
   )
 }
 
-export function ComandoVoz({ nucleo, nomeTipo, possiveis, minhaSec, online, voltar, enviar }: {
-  nucleo: boolean; nomeTipo: string; possiveis: Pessoa[]; minhaSec: string; online: Set<string>; voltar: () => void; enviar: (d: EnvioComando) => Promise<void>
+export function ComandoVoz({ nucleo, nomeTipo, possiveis, minhaSec, online, voltar, enviar, ferias }: {
+  ferias?: Record<string, Ferias>; nucleo: boolean; nomeTipo: string; possiveis: Pessoa[]; minhaSec: string; online: Set<string>; voltar: () => void; enviar: (d: EnvioComando) => Promise<void>
 }) {
   const { ocupado, executar, Mensagens, setErro } = useAcao()
   const [passo, setPasso] = useState<'falar' | 'revisar'>('falar')
@@ -213,7 +214,7 @@ export function ComandoVoz({ nucleo, nomeTipo, possiveis, minhaSec, online, volt
       {r?.transcricao && <p className="cv-disse"><small>Você disse</small>“{r.transcricao}”</p>}
       <div className="cv-seg" role="tablist">{fmts.map(([f, t]) => <button key={f} type="button" className={formato === f ? 'on' : ''} onClick={() => setFormato(f)}>{t}</button>)}</div>
       <div className="cv-form">
-        <div className="cv-campo"><span>Para quem</span><EscolherPessoas membros={possiveis} escolhidos={destinos} mudar={setDestinos} online={online} /></div>
+        <div className="cv-campo"><span>Para quem</span><EscolherPessoas membros={possiveis} escolhidos={destinos} mudar={setDestinos} online={online} ferias={ferias} /></div>
         {escolhidos.length > 1 && (
           <label className="cv-campo"><span>{formato === 'simples' ? 'Responsável' : 'Responsável pela porcentagem'}</span>
             <select value={respFinal} onChange={(e) => setResp(e.target.value)}>

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Ajuda } from './telas/Ajuda'
 import { quemTemEmail } from './lib/perfil'
 import { Icone } from './icones'
+import { seloFerias, type Ferias } from './lib/ferias'
 import { traduzirErro } from './lib/firebase'
 import { semPct, andamento, atrasado, nomeTipo, falta, noRadar, nomesResponsaveis, rotuloItem, percentual, type Anexo, type Item, type Membro } from './lib/modelo'
 
@@ -138,9 +139,11 @@ export function TextoComArroba({ valor, mudar, pessoas, placeholder, rows = 3, o
   )
 }
 
-export function EscolherPessoas({ membros, escolhidos, mudar, online, fixos }: { membros: Membro[]; escolhidos: string[]; mudar: (ids: string[]) => void; online?: Set<string>
+export function EscolherPessoas({ membros, escolhidos, mudar, online, fixos, ferias }: { membros: Membro[]; escolhidos: string[]; mudar: (ids: string[]) => void; online?: Set<string>
   /** secretários fixos numa fileira curta, para o chefe do topo achar rápido */
-  fixos?: Membro[] }) {
+  fixos?: Membro[]
+  /** sugestão 7: férias do órgão; quem está de férias mostra quem recebe junto */
+  ferias?: Record<string, Ferias> }) {
   const [busca, setBusca] = useState('')
   const b = semAcento(busca.trim().replace(/^@/, ''))
   // dono 07/12: sempre com a busca (nome, sobrenome, @usuário ou e-mail); com poucas pessoas, elas também aparecem embaixo
@@ -163,14 +166,14 @@ export function EscolherPessoas({ membros, escolhidos, mudar, online, fixos }: {
     <div className="pessoas pessoas-busca">
       {fixos && <FileiraSecretarios pessoas={fixos} escolhidos={escolhidos} tocar={(m) => alterna(m.id)} online={online} />}
       {sel.length > 0 && <div className="pb-sel">{sel.map((m) => (
-        <span key={m.id} className="pb-chip"><Avatar nome={m.nome} on={online?.has(m.id)} /><span><b>{m.nome}</b><small>{cargo(m)}</small></span>
+        <span key={m.id} className="pb-chip"><Avatar nome={m.nome} on={online?.has(m.id)} /><span><b>{m.nome}</b><small>{cargo(m)}</small>{seloFerias(ferias?.[m.id]) && <small className="fe-selo">{seloFerias(ferias?.[m.id])}</small>}</span>
           <button type="button" aria-label={'Tirar ' + m.nome} onClick={() => alterna(m.id)}>×</button></span>))}</div>}
       <>
         <input className="busca" placeholder="Nome, sobrenome, @usuário ou e-mail" value={busca} onChange={(e) => setBusca(e.target.value)} autoCapitalize="none" />
         {(achados.length > 0 || setores.length > 0) && <div className="pb-res">
           {achados.map((m) => (
             <button type="button" key={m.id} className="pb-li" onClick={() => escolher([m.id])}>
-              <Avatar nome={m.nome} on={online?.has(m.id)} /><span className="pessoa-nome"><b>{m.nome}</b><small>{cargo(m)}{m.usuario ? ` · @${m.usuario}` : ''}</small></span>
+              <Avatar nome={m.nome} on={online?.has(m.id)} /><span className="pessoa-nome"><b>{m.nome}</b><small>{cargo(m)}{m.usuario ? ` · @${m.usuario}` : ''}</small>{seloFerias(ferias?.[m.id]) && <small className="fe-selo">{seloFerias(ferias?.[m.id])}</small>}</span>
             </button>))}
           {setores.map((st) => { const ids = membros.filter((m) => m.tipo === 'setor' && m.setor_nome === st).map((m) => m.id); return (
             <button type="button" key={st} className="pb-li pb-setor" onClick={() => escolher(ids)}><span className="pessoa-nome"><b>Todo o setor {st}</b><small>{ids.length} {ids.length === 1 ? 'pessoa' : 'pessoas'}</small></span></button>) })}
