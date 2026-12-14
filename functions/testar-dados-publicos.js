@@ -76,7 +76,10 @@ function quadrosDaTela() {
 teste('todo quadro da tela tem análise da IA (não dá erro ao clicar)', () => {
   const { fontes, saude, numero } = quadrosDaTela()
   assert.ok(fontes.length >= 7 && saude.length >= 10 && numero.length >= 5, 'listas da tela vieram vazias')
-  for (const q of fontes) assert.ok(ia.QUADROS[q], `quadro "${q}" da tela não existe na IA`)
+  // Metas da Prefeitura (sugestão 22, 14/12) não é dado coletado: é a página das metas do cliente, sem botão de análise da IA
+  const tela = ler('src/telas/DadosTela.tsx')
+  assert.ok(/\['transferencias', 'convenios', 'beneficios', 'metas'\]\.includes\(atual\)/.test(tela), 'Metas ganhou botão de análise da IA sem quadro na IA')
+  for (const q of fontes.filter((f) => f !== 'metas')) assert.ok(ia.QUADROS[q], `quadro "${q}" da tela não existe na IA`)
   for (const k of saude) assert.ok(ia.QUADROS['datasus_' + k], `saúde "${k}" da tela não tem análise própria na IA`)
   for (const f of numero) assert.ok(Object.prototype.hasOwnProperty.call(ia.FONTES_BANCO, f), `"${f}" do Banco de dados não existe na IA`)
 })
