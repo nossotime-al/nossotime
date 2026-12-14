@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { onValue, ref } from 'firebase/database'
 import { db, INST, ORG } from '../../lib/firebase'
 import { fechado } from '../../lib/modelo'
-import { BOTOES, CARTOES, EFEITOS, GRUPOS, LAYOUTS, TEMAS, alternarEfeito, itemBanco, porNoBanco, tirarDoBanco, usarLayout, usarTema, type ItemBanco } from '../../lib/banco'
+import { BOTOES, CARTOES, EFEITOS, GRUPOS, LAYOUTS, TEMAS, alternarEfeito, itemBanco, porNoBanco, tirarDoBanco, usarLayout, usarTema, vendoCorPadrao, EVENTO_VER_PADRAO, type ItemBanco } from '../../lib/banco'
 import { useMeuPainel } from '../../lib/meuPainel'
 import { escurecer, legivel, textoSobre } from '../../lib/corLegivel'
 import { CARTAO, falta, tituloCartao, type Saida } from './cartoes'
@@ -106,6 +106,8 @@ export function useTemaBanco() {
   const cfg = useMeuPainel()
   const [logo, setLogo] = useState<string | null>(null)
   const [cor, setCor] = useState<string | null>(null)
+  const [padrao, setPadrao] = useState(vendoCorPadrao)
+  useEffect(() => { const f = () => setPadrao(vendoCorPadrao()); addEventListener(EVENTO_VER_PADRAO, f); return () => removeEventListener(EVENTO_VER_PADRAO, f) }, [])
   useEffect(() => (cfg.tema === 'cliente' ? onValue(ref(db, `orgaos/${ORG}/config/logo_url`), (s) => setLogo((s.val() as string) ?? null), () => setLogo(null)) : undefined), [cfg.tema])
   useEffect(() => { if (logo) void corDaLogo(logo).then(setCor); else setCor(null) }, [logo])
   useEffect(() => {
@@ -113,7 +115,7 @@ export function useTemaBanco() {
     const h = new Date().getHours()
     let t = TEMAS.find((x) => x.id === (cfg.tema === 'auto' ? (h >= 6 && h < 18 ? 'claro' : 'noite') : cfg.tema))
     if (cfg.tema === 'cliente') t = { ...TEMAS[0], id: 'cliente', acento: cor ?? '#2a7de1', ouro: cor ?? '#d9a637' }
-    if (!t || !cfg.tema) { el.removeAttribute('data-tema-banco'); el.style.removeProperty('--tb-fundo'); return }
+    if (!t || !cfg.tema || padrao) { el.removeAttribute('data-tema-banco'); el.style.removeProperty('--tb-fundo'); return }
     el.setAttribute('data-tema-banco', t.claro ? 'claro' : 'escuro')
     el.style.setProperty('--tb-fundo', t.fundo); el.style.setProperty('--tb-cartao', t.cartao); el.style.setProperty('--tb-acento', t.acento); el.style.setProperty('--tb-ouro', t.ouro); el.style.setProperty('--tb-texto', t.texto)
     // dono 13/12: a cor escolhida vale no app todo e nada fica ilegível; estas são só cores calculadas para leitura
@@ -126,7 +128,7 @@ export function useTemaBanco() {
     }
     for (const [k, v] of Object.entries(leg)) el.style.setProperty(k, v)
     return () => { el.removeAttribute('data-tema-banco') }
-  }, [cfg.tema, cor])
+  }, [cfg.tema, cor, padrao])
   void INST
 }
 

@@ -183,7 +183,14 @@ export function alternarEfeito(peca: string, ef: string) {
   })
 }
 export const usarLayout = (id: string) => mudarPainel((c) => ({ ...c, layout: id === 'tres' ? undefined : id }))
-export const usarTema = (id: string) => mudarPainel((c) => ({ ...c, tema: id === 'marinho' ? undefined : id }))
+export const usarTema = (id: string) => { verCorPadrao(false); mudarPainel((c) => ({ ...c, tema: id === 'marinho' ? undefined : id })) }
+
+/* Ver a cor padrão do modelo (dono 14/12): com outra cor escolhida, a pessoa pode olhar a cor padrão do seu modelo
+   (Aurora, Cockpit ou Marca) sem perder a escolha. Só vale enquanto a tela de cores está aberta; nada é gravado. */
+export const EVENTO_VER_PADRAO = 'nt-ver-cor-padrao'
+let vendoPadrao = false
+export const vendoCorPadrao = () => vendoPadrao
+export function verCorPadrao(sim: boolean) { if (vendoPadrao === sim) return; vendoPadrao = sim; dispatchEvent(new Event(EVENTO_VER_PADRAO)) }
 
 /* Comparar períodos (botão 13): os cartões do banco mostram o mês anterior. Vale só nesta aba. */
 let mesAtras = 0
