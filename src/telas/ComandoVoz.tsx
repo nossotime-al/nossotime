@@ -32,7 +32,7 @@ function ondeLiberar(): string[] {
   const ua = navigator.userAgent
   const instalado = window.matchMedia?.('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true
   if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return instalado
-    ? ['Abra os Ajustes do iPhone.', 'Toque em Safari > Microfone e escolha "Perguntar" ou "Permitir".', 'Volte aqui, toque em Recarregar e depois em Permitir.']
+    ? ['Feche o Nosso Time de vez: deslize de baixo para cima até o meio da tela e arraste o Nosso Time para cima.', 'Abra o Nosso Time de novo e toque no microfone.', 'Quando o iPhone perguntar, toque em Permitir. Se não perguntar, veja em Ajustes > Apps > Safari > Microfone se está em "Perguntar".']
     : ['Toque em "aA" ao lado do endereço do site.', 'Toque em Ajustes do Site > Microfone > Permitir.', 'Toque em Recarregar.']
   if (/Android/.test(ua)) return instalado
     ? ['Segure o ícone do Nosso Time na tela do celular.', 'Toque em Informações do app > Permissões > Microfone > Permitir.', 'Volte aqui e toque em Recarregar.']
@@ -41,6 +41,16 @@ function ondeLiberar(): string[] {
 }
 
 const paraB64 = (b: Blob) => new Promise<string>((ok, erro) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => erro(new Error('Não consegui ler o arquivo.')); r.readAsDataURL(b) })
+
+/** Por que o aparelho não entregou o microfone. 'ocupado': outro app está usando (ligação, gravação). */
+export function motivoMic(nome: string | undefined): 'sem' | 'ocupado' | 'bloqueado' {
+  if (nome === 'NotFoundError' || nome === 'OverconstrainedError') return 'sem'
+  if (nome === 'NotReadableError' || nome === 'AbortError') return 'ocupado'
+  return 'bloqueado'
+}
+/** Recusa que volta em menos tempo do que alguém leva para tocar em "Não permitir": o aparelho recusou sem perguntar. */
+export const RECUSA_SEM_PERGUNTAR_MS = 350
+const MSG_OCUPADO = 'Outro app está usando o microfone (uma ligação ou gravação). Encerre e toque no microfone de novo.'
 
 /** Foto menor (lado maior 1280 px, JPEG) para a IA olhar; o arquivo original vai inteiro no anexo do comando. */
 async function fotoParaIA(f: File): Promise<{ mime: string; b64: string } | null> {
@@ -147,11 +157,15 @@ export function ComandoVoz({ nucleo, nomeTipo, possiveis, minhaSec, online, volt
   async function comecar() {
     if (gravando) return
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') { setErro('Este aparelho não grava áudio pelo navegador. Escreva o comando na caixa de texto.'); return }
-    let semMic = false
-    const fluxo = await navigator.mediaDevices.getUserMedia({ audio: true }).catch((e: { name?: string }) => { semMic = e?.name === 'NotFoundError'; return null })
+    // o pedido sai direto do toque, sem nada esperando antes: é o toque que deixa o aparelho perguntar "Permitir?"
+    let motivo = 'bloqueado' as ReturnType<typeof motivoMic>
+    const pediu = Date.now()
+    const fluxo = await navigator.mediaDevices.getUserMedia({ audio: true }).catch((e: { name?: string }) => { motivo = motivoMic(e?.name); return null })
     if (!fluxo) {
-      if (semMic) { setErro('Não achei microfone neste aparelho. Escreva o comando na caixa de texto.'); return }
-      setErro(''); setMicAviso(''); setMicBloq(true); return
+      if (motivo === 'sem') { setErro('Não achei microfone neste aparelho. Escreva o comando na caixa de texto.'); return }
+      if (motivo === 'ocupado') { setErro(MSG_OCUPADO); return }
+      // recusou sem perguntar: o aparelho guardou um "Não permitir"; mostra logo o caminho para liberar
+      setErro(''); setMicAviso(''); setMicDeVez(Date.now() - pediu < RECUSA_SEM_PERGUNTAR_MS); setMicBloq(true); return
     }
     setMicBloq(false); setMicDeVez(false)
     const g = new MediaRecorder(fluxo)
@@ -168,13 +182,17 @@ export function ComandoVoz({ nucleo, nomeTipo, possiveis, minhaSec, online, volt
   }
   // botão "Liberar microfone": pede a permissão de novo (precisa ser num toque); se o aparelho bloqueou de vez, mostra o caminho
   async function liberarMic() {
+    let motivo = 'bloqueado' as ReturnType<typeof motivoMic>
+    const fluxo = await navigator.mediaDevices?.getUserMedia?.({ audio: true }).catch((e: { name?: string }) => { motivo = motivoMic(e?.name); return null })
     setMicAviso('')
-    const fluxo = await navigator.mediaDevices?.getUserMedia?.({ audio: true }).catch(() => null)
     if (fluxo) {
       fluxo.getTracks().forEach((t) => t.stop())
       setMicBloq(false); setMicDeVez(false); setMicAviso('Microfone liberado. Agora segure o botão vermelho e fale.')
+      // o cartão some e o botão vermelho volta para a vista (ele tinha descido para baixo da barra)
+      requestAnimationFrame(() => document.querySelector('.cv-mic')?.scrollIntoView({ block: 'center', behavior: 'smooth' }))
       return
     }
+    if (motivo === 'ocupado') { setMicBloq(false); setErro(MSG_OCUPADO); return }
     setMicDeVez(true)
   }
   const parar = () => { if (gravador.current?.state === 'recording') gravador.current.stop() }
