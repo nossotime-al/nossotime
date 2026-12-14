@@ -499,6 +499,42 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   ver('repetição não leva quem entrou como substituto para a próxima', /p\.papel === 'destino' && !p\.substitui\)/.test(semComentario(ler('functions/repeticoes.js'))))
   trava(`Substituto nas férias: só a pessoa marca, o comando chega também ao substituto, sem laço${erros.length ? ' — falhou: ' + erros.join(', ') : ''}`, erros.length === 0)
 }
+// 14/12 (sugestão 9, desenho A): assuntos nos cartões. Lista da secretaria, até 3 por cartão, etiqueta no cartão,
+// filtro em Demandas, quadro no relatório e a repetição leva os mesmos assuntos.
+{
+  const m = await import(raiz + 'src/lib/assuntos.ts').catch(() => null)
+  const rob = carregarFuncao('functions/repeticoes.js', { 'firebase-admin': {}, './coleta': { instituicaoDe: (c) => c.id } })
+  const erros = []
+  const ver = (nome, ok) => { if (!ok) erros.push(nome) }
+  if (!m || !rob) erros.push('arquivos')
+  else {
+    const L = [{ id: 'ob', nome: 'Obras', cor: 'ambar' }, { id: 'im', nome: 'Imprensa', cor: 'azul' }, { id: 'mp', nome: 'Ministério Público', cor: 'vermelho' }, { id: 'ar', nome: 'Antigo', cor: 'cinza', arquivado: true }]
+    ver('no máximo 3 por cartão', m.MAX_ASSUNTOS_ITEM === 3 && m.alternar(['a', 'b', 'c'], 'd').length === 3 && m.alternar(['a', 'b'], 'c').length === 3 && m.alternar(['a', 'b'], 'a').join() === 'b')
+    ver('nome repetido (sem acento ou maiúscula) não vale', m.erroNomeAssunto('obras', L) !== '' && m.erroNomeAssunto('MINISTERIO publico', L) !== '' && m.erroNomeAssunto('Defesa Civil', L) === '')
+    ver('nome curto ou longo demais não vale', m.erroNomeAssunto('O', L) !== '' && m.erroNomeAssunto('x'.repeat(31), L) !== '')
+    ver('arquivado pode voltar com o mesmo nome', m.erroNomeAssunto('antigo', L) === '')
+    ver('sugestão pelo título acha palavra inteira, sem acento', m.sugerirAssuntos('Pedir à imprensa a nota', L).join() === 'im' && m.sugerirAssuntos('Ofício do ministerio publico', L).join() === 'mp' && m.sugerirAssuntos('Manobras na praça', L).length === 0)
+    const it = (a, o = {}) => ({ status: 'aberto', prazo: Date.now() + 864e5, assuntos: a, ...o })
+    const c = m.contarPorAssunto([it({ ob: true }), it({ ob: true, im: true }, { prazo: 1 }), it(undefined), it({ ob: true }, { status: 'resolvido' })])
+    ver('contagem por assunto (aberto, atrasado, resolvido, sem assunto)', c.get('ob').total === 3 && c.get('ob').abertos === 2 && c.get('ob').atrasados === 1 && c.get('ob').resolvidos === 1 && c.get('').total === 1)
+    ver('filtro: todos, só um assunto, sem assunto', m.passaAssunto(it({ ob: true }), '') && m.passaAssunto(it({ ob: true }), 'ob') && !m.passaAssunto(it({ ob: true }), 'im') && m.passaAssunto(it(undefined), '-') && !m.passaAssunto(it({ ob: true }), '-'))
+    ver('cor nova é a menos usada', m.proximaCor(L) === 'verde' && m.CORES_ASSUNTO.length === 8)
+    const prazo = Date.UTC(2026, 11, 17, 20)
+    const item = { tipo: 'comando', nivel: 'normal', formato: 'simples', titulo: 'Nota', criador: 'c1', criador_nome: 'Ana', status: 'aberto', prazo, assuntos: { im: true },
+      participantes: { d1: { nome: 'Bia', papel: 'destino' } }, repetir: { freq: 'semana', antecedencia: 0, proxima: prazo } }
+    const r = rob.planejar({ base: 'b', inst: 'i', org: 'o', id: 'v1', item, agora: prazo + 1000, novoId: 'n1', chave: () => 'k', criadorNoOrgao: true })
+    ver('repetição leva os mesmos assuntos', !!r && JSON.stringify(r.mud['b/itens/n1'].assuntos) === '{"im":true}')
+  }
+  const regras = ler('firebase/database.rules.json'), dados = semComentario(ler('src/lib/dados.ts')), ui = semComentario(ler('src/ui.tsx'))
+  ver('regra: assunto só da lista da secretaria, nome e cor conferidos, nunca se apaga', regras.includes('"assuntos"') && regras.includes("child('assuntos').child($a).child('nome').isString()") && regras.includes('(azul|verde|ambar|vermelho|roxo|teal|coral|cinza)') && /"assuntos"[\s\S]{0,900}"\.write": "[^"]*newData\.exists\(\)/.test(regras.slice(regras.lastIndexOf('"assuntos"'))))
+  ver('criar confere o nome antes de gravar; mudar no cartão fica no histórico', /const erro = erroNomeAssunto\(nome, existentes\)/.test(dados) && /mudarAssuntosItem[\s\S]{0,700}tipo: 'edicao'/.test(dados) && /\.slice\(0, MAX_ASSUNTOS_ITEM\)/.test(dados))
+  ver('etiqueta no cartão, escolha no novo comando, filtro em Demandas, mudar no cartão aberto', /<SeloA lista=\{assuntos\} \/>/.test(ui) && /<EscolherA /.test(ler('src/telas/NovoItem.tsx')) && /<FiltroA /.test(ler('src/telas/Caixa.tsx')) && /<AssuntosNoItem /.test(ler('src/telas/ItemTela.tsx')))
+  ver('assunto não vai para comando em outra secretaria', /!o && meusAssuntos/.test(ler('src/telas/NovoItem.tsx')))
+  ver('relatório ganha o quadro por assunto', /Por assunto/.test(ler('src/telas/Relatorio.tsx')) && /contarPorAssunto\(doPeriodo\)/.test(ler('src/telas/Relatorio.tsx')))
+  ver('regras dos assuntos testadas no banco de teste antes de entrar', /node scripts\/testar-regras-assuntos\.mjs/.test(ler('.github/workflows/central-robos.yml')) && /Maria põe no cartão um assunto que não existe/.test(ler('scripts/testar-regras-assuntos.mjs')))
+  ver('uma escuta só para a lista inteira', /useSyncExternalStore/.test(ler('src/lib/usarAssuntos.ts')))
+  trava(`Assuntos nos cartões: lista da secretaria, até 3 por cartão, filtro e relatório${erros.length ? ' — falhou: ' + erros.join(', ') : ''}`, erros.length === 0)
+}
 await import('../src/chamada/trava.mjs')
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

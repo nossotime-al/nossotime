@@ -324,6 +324,8 @@ const nossoTime = {
                 },
               },
             },
+            // sugestão 9 (14/12): assuntos do cartão, só ids que existem na lista da secretaria
+            assuntos: { $a: { '.validate': e('newData.val() === true', `${B}.child('assuntos').child($a).child('nome').isString()`) } },
             $outro: { '.validate': true },
           },
         },
@@ -507,6 +509,23 @@ const nossoTime = {
             substituto_nome: { '.validate': e(naoVazio('newData'), 'newData.val().length <= 120') },
             por: { '.validate': 'newData.val() === auth.uid' },
             em: { '.validate': 'newData.isNumber() && newData.val() <= now + 300000' },
+            $outro: { '.validate': false },
+          },
+        },
+        // Sugestão 9 (dono, 14/12): assuntos dos cartões (Obras, Imprensa, Ministério Público...). Lista da secretaria: quem
+        // está no órgão lê; quem está ativo cria em nome próprio; quem criou (ou o ADM/Secretário) muda nome e cor ou arquiva.
+        // Nunca se apaga, para os cartões antigos não ficarem com assunto sem nome.
+        assuntos: {
+          '.read': ou(ativo, gabInst),
+          $a: {
+            '.write': e(ativo, 'newData.exists()', ou(e('!data.exists()', "newData.child('criado_por').val() === auth.uid"),
+              e('data.exists()', ou("data.child('criado_por').val() === auth.uid", adm, veTudo)))),
+            '.validate': "newData.hasChildren(['nome', 'cor', 'criado_por', 'em'])",
+            nome: { '.validate': 'newData.isString() && newData.val().length >= 2 && newData.val().length <= 30' },
+            cor: { '.validate': "newData.isString() && newData.val().matches(/^(azul|verde|ambar|vermelho|roxo|teal|coral|cinza)$/)" },
+            criado_por: { '.validate': 'newData.val() === data.val() || !data.exists()' },
+            em: { '.validate': 'newData.isNumber() && (newData.val() === data.val() || newData.val() <= now + 300000)' },
+            arquivado: { '.validate': 'newData.isBoolean()' },
             $outro: { '.validate': false },
           },
         },
