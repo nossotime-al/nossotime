@@ -577,36 +577,90 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     && /setEu\(lerVisita\(\) \? undefined : perfilGuardado\(user\.uid\)\)/.test(app) && /m && m\.ativo && m\.id === uid \? m : undefined/.test(app)
     && /if \(!u\) \{ setEu\(null\); esquecerPerfis\(\) \}/.test(app) && /guardarPerfil\(user\.uid, null\); return semPerfil\(\)/.test(app) && /guardarPerfil\(user\.uid, m\); setEu\(m\)/.test(app))
 }
-// 19) "Configurar ação padrão" pede a senha de 6 dígitos (dono 14/12: "hoje qualquer pessoa que clicar ali muda tudo").
-//     Testa de verdade: senha recusada não muda nada, senha certa volta ao padrão. Nenhuma tela chama voltarPadrao direto.
+// 19) Senha de 6 dígitos só pelo servidor (dono 14/12: "Sim para o banco com senha", "Proteger a senha e o botão").
+//     a) "Configurar ação padrão": as telas só chamam a versão com senha, e quem volta o painel ao padrão é o servidor.
+//     b) A função senhaSeis é testada de verdade com banco falso: cria só a primeira senha, troca só com a atual (ou entrada
+//        recente), confere com trava de tentativas, ação padrão só com a senha certa, "Entrar como" nunca cria nem troca.
+//     c) O app não grava pins/{uid} nem lê o resumo da senha: só pede ao servidor.
 {
   const { readdirSync, statSync } = await import('node:fs')
+  const crypto = await import('node:crypto')
   const fonte = ler('src/lib/padraoComSenha.ts')
-  const rodar = async (aceita) => {
-    const chamados = []
+  const pedidos = []
+  const comp = await tentar(async () => {
     const corpo = stripTypeScriptTypes(fonte.replace(/^import .*$/gm, '').replace(/export /g, '')) + '\nreturn { voltarPadraoComSenha, voltarPadraoSalaComSenha }'
-    const m = new Function('pedirSenha', 'voltarPadrao', 'voltarPadraoSala', corpo)(async () => aceita, () => chamados.push('painel'), () => chamados.push('sala'))
+    const m = new Function('pedirSenha', 'pedirAoServidor', 'INST', 'perfilDoPainel', corpo)(
+      async (_motivo, executar) => { if (typeof executar !== 'function') return false; await executar('482915'); return true },
+      async (c) => { pedidos.push(c) }, 'prefeitura-x', () => 'secretario')
     await m.voltarPadraoComSenha(); await m.voltarPadraoSalaComSenha()
-    return chamados.join()
-  }
-  const comportamento = fonte ? await rodar(false).then(async (n) => n === '' && (await rodar(true)) === 'painel,sala').catch(() => false) : false
+    return JSON.stringify(pedidos) === JSON.stringify([{ acao: 'padrao', pin: '482915', inst: 'prefeitura-x', perfil: 'secretario' }, { acao: 'padraoSala', pin: '482915' }])
+  })
   const arquivos = []
   const andar = (d) => { for (const n of readdirSync(d)) { const p = d + '/' + n; if (statSync(p).isDirectory()) andar(p); else if (/\.(tsx?|jsx?)$/.test(n)) arquivos.push(p) } }
   andar(raiz + 'src')
-  const diretos = [], botoesSemSenha = []
+  const diretos = [], botoesSemSenha = [], gravaPin = []
   let botoes = 0
   for (const p of arquivos) {
     const rel = p.slice(raiz.length)
-    if (rel === 'src/lib/meuPainel.ts' || rel === 'src/lib/padraoComSenha.ts') continue
     const t = semComentario(readFileSync(p, 'utf8'))
-    if (/\bvoltarPadrao(Sala)?\b/.test(t)) diretos.push(rel)
+    if (rel !== 'src/lib/padraoComSenha.ts' && /\bvoltarPadrao(Sala)?\b/.test(t)) diretos.push(rel)
+    if (/(set|update|remove)\(\s*ref\([^)]*`pins\/|pins\/\$\{[^}]+\}\/(hash|salt|erros)/.test(t)) gravaPin.push(rel)
     for (const b of t.match(/<button[^>]*>(?:(?!<\/button>)[\s\S])*?Configurar ação padrão\s*<\/button>/g) ?? []) {
       botoes++
       if (!/onClick=\{\(\) => void voltarPadrao(Sala)?ComSenha\(\)\}/.test(b)) botoesSemSenha.push(rel)
     }
   }
-  trava(`Configurar ação padrão pede a senha de 6 dígitos${diretos.length ? ' — sem senha em: ' + diretos.join(', ') : ''}${botoesSemSenha.length ? ' — botão sem senha em: ' + botoesSemSenha.join(', ') : ''}`,
-    comportamento && diretos.length === 0 && botoesSemSenha.length === 0 && botoes >= 4 && /<JanelaSenha \/>/.test(ler('src/App.tsx')))
+  trava(`Configurar ação padrão pede a senha e o servidor faz${diretos.length ? ' — sem senha em: ' + diretos.join(', ') : ''}${botoesSemSenha.length ? ' — botão sem senha em: ' + botoesSemSenha.join(', ') : ''}`,
+    comp === true && diretos.length === 0 && botoesSemSenha.length === 0 && botoes >= 4 && /<JanelaSenha \/>/.test(ler('src/App.tsx'))
+    && /else if \(executar\) await executar\(pin\)/.test(ler('src/telas/PedirSenha.tsx')))
+  trava(`App não grava nem lê o resumo da senha de 6 dígitos${gravaPin.length ? ' — em: ' + gravaPin.join(', ') : ''}`, gravaPin.length === 0
+    && /acao: 'conferir'/.test(ler('src/lib/pin.ts')) && /acao: 'criar'/.test(ler('src/lib/pin.ts')) && /pins\/\$\{uid\}\/criado_em/.test(ler('src/lib/pin.ts')))
+
+  // banco falso em memória (caminhos com "/"), com transaction
+  const banco = {}
+  const k = (p) => p.split('/').filter(Boolean)
+  const pegar = (p) => k(p).reduce((o, x) => (o == null ? undefined : o[x]), banco)
+  const por = (p, v) => { const c = k(p); let o = banco; for (const x of c.slice(0, -1)) o = o[x] ??= {}; if (v == null) delete o[c.at(-1)]; else o[c.at(-1)] = JSON.parse(JSON.stringify(v)) }
+  const no = (p) => ({ get: async () => ({ val: () => pegar(p) ?? null, exists: () => pegar(p) != null }), set: async (v) => por(p, v), remove: async () => por(p, null),
+    update: async (v) => { for (const [x, y] of Object.entries(v)) por(p + '/' + x, y) }, transaction: async (f) => { const r = f(JSON.parse(JSON.stringify(pegar(p) ?? null))); if (r !== undefined) por(p, r) } })
+  const agoraS = () => Math.floor(Date.now() / 1000)
+  const tokens = { ana: { uid: 'ana', auth_time: agoraS() - 3600 }, anaNova: { uid: 'ana', auth_time: agoraS() }, esp: { uid: 'ana', auth_time: agoraS(), espelho: { por: 'dono', ate: Date.now() + 60000 } } }
+  const falsos = { '@google-cloud/functions-framework': { http: () => {} }, crypto,
+    'firebase-admin': { database: () => ({ ref: (p) => no(p ?? '') }), auth: () => ({ verifyIdToken: async (t) => tokens[t] ?? Promise.reject(new Error('x')) }) } }
+  const ap = carregarFuncao('functions/apagar.js', falsos)
+  const fx = carregarFuncao('functions/senha.js', { ...falsos, './apagar': ap })
+  const pedir = async (corpo, tk = 'ana') => {
+    let st = 200, js = {}
+    const res = { set() {}, status(n) { st = n; return this }, json(x) { js = x; return this }, send() { return this } }
+    await fx.tratar({ method: 'POST', body: corpo, get: (h) => (h === 'Authorization' ? 'Bearer ' + tk : h === 'Origin' ? 'https://nossotime.site' : '') }, res)
+    return [st, js]
+  }
+  const ok = []
+  try {
+    if (!fx || !ap) throw new Error('não carregou')
+    ok.push((await pedir({ acao: 'criar', pin: '111111' }))[0] === 400)
+    ok.push((await pedir({ acao: 'criar', pin: '482915' }, 'esp'))[0] === 403 && pegar('pins/ana') === undefined)
+    ok.push((await pedir({ acao: 'criar', pin: '482915' }))[0] === 200 && /^[0-9a-f]{64}$/.test(pegar('pins/ana/hash')) && !JSON.stringify(banco).includes('482915'))
+    ok.push((await pedir({ acao: 'criar', pin: '730164' }))[0] === 409)
+    ok.push((await pedir({ acao: 'conferir', pin: '482915' }))[0] === 200)
+    ok.push((await pedir({ acao: 'conferir', pin: '000001' }))[0] === 403)
+    ok.push((await pedir({ acao: 'trocar', nova: '730164' }))[1].codigo === 'entrar-de-novo')
+    ok.push((await pedir({ acao: 'trocar', atual: '000001', nova: '730164' }))[0] === 403)
+    ok.push((await pedir({ acao: 'trocar', nova: '730164' }, 'esp'))[0] === 403)
+    ok.push((await pedir({ acao: 'trocar', atual: '482915', nova: '730164' }))[0] === 200 && (await pedir({ acao: 'conferir', pin: '730164' }))[0] === 200)
+    ok.push((await pedir({ acao: 'trocar', nova: '264019' }, 'anaNova'))[0] === 200 && (await pedir({ acao: 'conferir', pin: '264019' }))[0] === 200)
+    for (let i = 0; i < 5; i++) await pedir({ acao: 'conferir', pin: '000002' })
+    ok.push((await pedir({ acao: 'conferir', pin: '264019' }))[0] === 429)
+    por('seguranca/pin_erros/ana', null)
+    por('paineis/ana', { ocultos: ['a'], ordem: { lado: ['b'] }, fixados: { f1: { tipo: 'item', org: 'o', ref: 'r', id: 'f1' } }, sala: { kpi1: 'f1' }, sala_max: 'kpi1' })
+    por('instituicoes/pm/config/painel_padrao/secretario', { ordem: { lado: ['z'] }, fixados: { p1: { tipo: 'item', org: 'o', ref: 'r', id: 'p1' }, p2: { tipo: 'unidade', org: 'o', ref: 'u', id: 'p2' } } })
+    ok.push((await pedir({ acao: 'padrao', pin: '000003', inst: 'pm', perfil: 'secretario' }))[0] === 403 && pegar('paineis/ana/ocultos')?.[0] === 'a')
+    ok.push((await pedir({ acao: 'padrao', pin: '264019', inst: 'pm', perfil: 'secretario' }))[0] === 200 && pegar('paineis/ana/ocultos') === undefined
+      && pegar('paineis/ana/ordem/lado/0') === 'z' && Object.keys(pegar('paineis/ana/fixados')).sort().join() === 'f1,p2' && pegar('paineis/ana/sala/kpi1') === 'f1')
+    ok.push((await pedir({ acao: 'padraoSala', pin: '264019' }))[0] === 200 && pegar('paineis/ana/sala') === undefined)
+  } catch { ok.push(false) }
+  trava(`Senha de 6 dígitos só pelo servidor: criar, trocar, conferir e ação padrão (${ok.filter(Boolean).length} de ${ok.length})`,
+    ok.length === 15 && ok.every(Boolean) && /require\('\.\/senha'\)/.test(ler('functions/index.js')) && /gcloud functions deploy senhaSeis/.test(ler('functions/publicar-acoes.sh')))
 }
 await import('../src/chamada/trava.mjs')
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }

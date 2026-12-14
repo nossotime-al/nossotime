@@ -50,6 +50,7 @@ export type ConfigPainel = {
 }
 
 let uidAtual = ''
+let perfilAtual = 'servidor'
 let cfg: ConfigPainel = {}
 /** Tela padrão do perfil, montada pelo dono no Time ADM (instituicoes/{inst}/config/painel_padrao/{perfil}). */
 let padrao: ConfigPainel = {}
@@ -69,7 +70,7 @@ function gravarLocal(uid: string, c: ConfigPainel) {
 /** Liga o painel da pessoa (uma vez, no app logado). */
 export function useLigarMeuPainel(uid: string, tipo: Tipo) {
   useEffect(() => {
-    uidAtual = uid; cfg = lerLocal(uid); temProprio = Object.keys(cfg).length > 0; avisar()
+    uidAtual = uid; perfilAtual = perfilPainel(tipo); cfg = lerLocal(uid); temProprio = Object.keys(cfg).length > 0; avisar()
     const fim1 = onValue(ref(db, `paineis/${uid}`), (s) => {
       if (!s.exists()) return
       temProprio = true; cfg = s.val() as ConfigPainel; gravarLocal(uid, cfg); avisar()
@@ -97,16 +98,10 @@ export function mudarPainel(f: (c: ConfigPainel) => ConfigPainel) {
 }
 
 /**
- * "Configurar ação padrão": volta a ordem, o tamanho e os blocos tirados à tela padrão do perfil (Time ADM).
- * O que a pessoa adicionou continua, junto com o que a tela padrão traz.
+ * "Configurar ação padrão": quem faz é o servidor, depois de conferir a senha de 6 dígitos (functions/senha.js,
+ * src/lib/padraoComSenha.ts). Aqui fica só o perfil usado para achar a tela padrão.
  */
-export const voltarPadrao = () => mudarPainel((c) => {
-  // o que a pessoa já tem vale; o que a tela padrão traz igual (mesmo dado) não entra de novo
-  const tem = new Set(Object.values(c.fixados ?? {}).map(chaveFixado))
-  const doPadrao = Object.fromEntries(Object.entries(padrao.fixados ?? {}).filter(([, f]) => !tem.has(chaveFixado(f))))
-  return { ...structuredClone(padrao), fixados: { ...doPadrao, ...(c.fixados ?? {}) }, sala: c.sala ?? padrao.sala }
-})
-export const voltarPadraoSala = () => mudarPainel((c) => ({ ...c, sala: undefined, sala_max: undefined }))
+export const perfilDoPainel = () => perfilAtual
 
 /** O mesmo dado (tipo, órgão e referência) só entra uma vez no painel. */
 export const chaveFixado = (f: Pick<Fixado, 'tipo' | 'org' | 'ref'>) => `${f.tipo}|${f.org}|${f.ref ?? ''}`
