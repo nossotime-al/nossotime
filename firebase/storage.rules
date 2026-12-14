@@ -40,6 +40,14 @@ service firebase.storage {
         && (request.resource.contentType.matches('image/.*') || request.resource.contentType.matches('audio/.*')
             || request.resource.contentType == 'application/pdf');
     }
+    // foto do perfil (dono 14/12, nos 4 apps): quem entrou no app vê; só a própria pessoa grava e apaga a sua.
+    // O aparelho já manda recortada e reduzida (512 px, JPEG): até 1 MB, só imagem.
+    match /perfis/{uid}/{arquivo} {
+      allow get: if request.auth != null;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.size < 1024 * 1024 && request.resource.contentType.matches('image/(jpeg|png|webp)');
+      allow delete: if request.auth != null && (request.auth.uid == uid || dono());
+    }
     // brasões dos clientes: só o dono sobe (Time ADM); qualquer um lê (aparece antes do login)
     match /timeadm/logos/{arquivo} {
       allow get: if true;

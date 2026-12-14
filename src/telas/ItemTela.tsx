@@ -165,7 +165,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
             const m = membros.find((y) => y.id === id)
             return (
               <div key={id} className="pessoa-linha">
-                <Avatar nome={x.nome} on={online.has(id)} />
+                <Avatar nome={x.nome} uid={id} on={online.has(id)} />
                 <span>{m ? assinatura(m) : x.nome}<small>{x.substitui_nome ? `no lugar de ${x.substitui_nome}, de férias · ` : ''}{x.papel === 'apoio' ? `apoio${x.aceito ? ' · aceitou (prazo compartilhado)' : x.aceito === false ? ' · recusou: ' + (x.justificativa ?? '') : ' · aguardando aceite'}` : 'destino'}{i.formato !== 'simples' && !i.medida && !i.responsavel ? (x.concluiu ? ' · parte concluída' : ' · parte pendente') : ''}{(i.formato === 'simples' || i.pct_parte) && ehResponsavel(i, id) ? ' · RESPONSÁVEL' : ''}{i.pct_parte && x.parte_pct != null ? ` · parte: ${x.parte_pct}%` : ''}{i.formato === 'simples' && temResponsavel(i) && !ehResponsavel(i, id) && x.concluiu ? ' · concluiu a parte' : ''}</small></span>
               </div>
             )

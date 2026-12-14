@@ -721,6 +721,20 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   trava('Banco: senha de 6 dígitos só o servidor grava e lê (pins/{uid})', Boolean(r) && !texto.includes('.write') && !('.read' in r) && !('.read' in (r.$uid ?? {}))
     && Object.keys(r.$uid ?? {}).join() === 'criado_em' && r.$uid.criado_em['.read'] === 'auth != null && auth.uid === $uid')
 }
+// 21) Foto do perfil (dono 14/12, nos 4 apps): cada pessoa coloca a própria foto (recortada e reduzida no aparelho),
+//     ela aparece no avatar e, sem foto, voltam as iniciais. Só a própria pessoa grava (banco e Storage).
+{
+  const f = ler('src/lib/fotoPerfil.tsx')
+  const r = tentar(() => JSON.parse(ler('firebase/database.rules.json')).rules.fotos)
+  const st = ler('firebase/storage.rules')
+  trava('Foto do perfil: recorte e redução no aparelho (512 px, JPEG) e caminho perfis/{uid}', /LADO_FOTO = 512/.test(f) && /toBlob\(ok, 'image\/jpeg'/.test(f) && /`perfis\/\$\{uid\}\/\$\{Date\.now\(\)\}\.jpg`/.test(f) && /ref\(db, `fotos\/\$\{uid\}`\)/.test(f))
+  trava('Foto do perfil: avatar mostra a foto e, sem foto, as iniciais', /<FotoOu uid=\{uid\}>\{iniciais\(nome\)\}<\/FotoOu>/.test(ler('src/ui.tsx')) && /<FotoOu uid=\{eu\.id\}>/.test(ler('src/App.tsx')))
+  trava('Foto do perfil: botão de trocar a foto em Configurações > Meu perfil', /<TrocarFoto uid=\{eu\.id\}/.test(ler('src/telas/Ajustes.tsx')))
+  trava('Banco: só a própria pessoa grava fotos/{uid}; quem entrou lê', Boolean(r) && r['.read'] === 'auth != null' && r.$uid?.['.write'] === 'auth != null && auth.uid === $uid' && !('.write' in r)
+    && /beginsWith\('perfis\/' \+ \$uid \+ '\/'\)/.test(r.$uid?.caminho?.['.validate'] ?? ''))
+  const bloco = st.slice(st.indexOf('match /perfis/{uid}/{arquivo}'), st.indexOf('\n    }', st.indexOf('match /perfis/{uid}/{arquivo}')))
+  trava('Storage: só a própria pessoa grava a foto em perfis/{uid} (até 1 MB, imagem)', /allow create, update: if request\.auth != null && request\.auth\.uid == uid\s+&& request\.resource\.size < 1024 \* 1024/.test(bloco) && /allow get: if request\.auth != null;/.test(bloco))
+}
 await import('../src/chamada/trava.mjs')
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { Membro } from '../lib/modelo'
 import { nomeTipo } from '../lib/modelo'
 import { iniciais } from '../ui'
+import { FotoOu } from '../lib/fotoPerfil'
 import { Icone } from '../icones'
 
 /*
@@ -46,7 +47,7 @@ function ListaOnline({ pessoas, ir, fechar }: { pessoas: Membro[]; ir: (h: strin
         <div className="eo-lista">
           {lista.map((m) => (
             <button type="button" key={m.id} className="eo-linha" onClick={() => { fechar(); ir('#chat/' + m.id) }}>
-              <span className="eo-av">{iniciais(m.nome)}</span>
+              <span className="eo-av"><FotoOu uid={m.id}>{iniciais(m.nome)}</FotoOu></span>
               <span className="eo-nome"><b>{m.nome}</b><small>{papel(m)}</small></span>
               <span className="eo-msg">Conversar<Icone n="seta" t={14} /></span>
             </button>

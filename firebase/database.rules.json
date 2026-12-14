@@ -741,6 +741,25 @@
         }
       }
     },
+    "fotos": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['url', 'caminho', 'em'])",
+        "url": {
+          ".validate": "newData.isString() && newData.val().length <= 1000 && newData.val().beginsWith('https://firebasestorage.googleapis.com/')"
+        },
+        "caminho": {
+          ".validate": "newData.isString() && newData.val().length <= 120 && newData.val().beginsWith('perfis/' + $uid + '/') && newData.val().matches(/^perfis\\/[A-Za-z0-9_-]+\\/[0-9]+\\.jpg$/)"
+        },
+        "em": {
+          ".validate": "newData.val() === now"
+        },
+        "$outro": {
+          ".validate": false
+        }
+      }
+    },
     "paineis": {
       "$uid": {
         ".read": "auth != null && (auth.uid === $uid || root.child('paineis_delegados').child($uid).child(auth.uid).val() === true || ((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) || (auth != null && root.child('timeadm_admins').child(auth.uid).child('ativo').val() === true)))",

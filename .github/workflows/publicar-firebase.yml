@@ -39,6 +39,8 @@ jobs:
       # se alguém puder ler a chamada do chat, ligar em nome de outro ou atender o que não é seu, a publicação para
       - run: npm install --no-save --no-audit --no-fund firebase@13
       - run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node scripts/testar-regras-chamadas.mjs"
+      # trava (dono 14/12): foto do perfil, cada pessoa grava só a própria
+      - run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node scripts/testar-regras-fotos.mjs"
       - run: npm install --omit=dev --no-audit --no-fund
         working-directory: functions
       - run: node publicar-regras.js
