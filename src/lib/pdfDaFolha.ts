@@ -6,7 +6,8 @@
  * src/lib/entregarArquivo.ts: no celular abre o Compartilhar com o PDF (Salvar em Arquivos, WhatsApp como arquivo),
  * no computador baixa. Trava: scripts/travas.mjs.
  */
-import { PDFDocument } from 'pdf-lib'
+import { PDFDocument, StandardFonts, degrees, rgb, type PDFFont, type PDFPage } from 'pdf-lib'
+import { carimboDeQuem } from './quemGerou'
 
 const A4 = { w: 595.28, h: 841.89 }
 const MARGEM = 28 // pontos (~10 mm)
@@ -35,8 +36,30 @@ async function svgParaPng(i: HTMLImageElement): Promise<string> {
   } catch { return '' }
 }
 
-/** Fotografa a folha do relatório e monta um PDF A4 com ela. */
-export async function pdfDaFolha(folha: HTMLElement, titulo: string): Promise<Blob> {
+/** Só o que a fonte padrão do PDF escreve (acentos do português passam; emoji e símbolos raros saem). */
+export const textoDoPdf = (t: string) => t.replace(/[^\x20-\x7E\xA0-\xFF]/g, '').replace(/\s+/g, ' ').trim()
+
+/**
+ * Dono 15/12: identificação de quem gerou gravada nas 4 bordas de TODAS as páginas (em cima, embaixo e nas duas laterais).
+ * Trava: scripts/travas.mjs.
+ */
+export function carimbarBordas(pag: PDFPage, fonte: PDFFont, carimbo: string, n: number, total: number) {
+  const { width: w, height: h } = pag.getSize()
+  const cor = rgb(0.36, 0.42, 0.52), t = 6.5
+  const linha = textoDoPdf(carimbo)
+  const caber = (s: string, max: number) => { let x = s; while (x.length > 8 && fonte.widthOfTextAtSize(x, t) > max) x = x.slice(0, -2); return x === s ? s : x.trimEnd() + '...' }
+  const cima = caber(linha, w - 40)
+  pag.drawText(cima, { x: (w - fonte.widthOfTextAtSize(cima, t)) / 2, y: h - 16, size: t, font: fonte, color: cor })
+  const baixo = caber(`${linha} · Página ${n} de ${total}`, w - 40)
+  pag.drawText(baixo, { x: (w - fonte.widthOfTextAtSize(baixo, t)) / 2, y: 10, size: t, font: fonte, color: cor })
+  const lado = caber(linha, h - 60)
+  const l = fonte.widthOfTextAtSize(lado, t)
+  pag.drawText(lado, { x: 14, y: (h - l) / 2, size: t, font: fonte, color: cor, rotate: degrees(90) })
+  pag.drawText(lado, { x: w - 14, y: (h + l) / 2, size: t, font: fonte, color: cor, rotate: degrees(-90) })
+}
+
+/** Fotografa a folha do relatório e monta um PDF A4 com ela; nas bordas de cada página vai quem gerou. */
+export async function pdfDaFolha(folha: HTMLElement, titulo: string, carimbo = carimboDeQuem()): Promise<Blob> {
   const { default: html2canvas } = await import('html2canvas-pro')
   // fotografa com a largura de uma folha A4, sem cantos arredondados
   const antes = folha.getAttribute('style') ?? ''
@@ -74,6 +97,10 @@ export async function pdfDaFolha(folha: HTMLElement, titulo: string): Promise<Bl
       pag.drawImage(img, { x: MARGEM, y: A4.h - MARGEM - h, width: largPt, height: h })
       y = fim
     }
+    const fonte = await doc.embedFont(StandardFonts.Helvetica)
+    const pags = doc.getPages()
+    pags.forEach((pg, i) => carimbarBordas(pg, fonte, carimbo, i + 1, pags.length))
+    doc.setAuthor(textoDoPdf(carimbo.replace(/^Gerado por /, '')))
     return new Blob([(await doc.save()) as BlobPart], { type: 'application/pdf' })
   } finally {
     folha.setAttribute('style', antes)

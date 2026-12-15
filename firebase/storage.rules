@@ -48,6 +48,13 @@ service firebase.storage {
         && request.resource.size < 1024 * 1024 && request.resource.contentType.matches('image/(jpeg|png|webp)');
       allow delete: if request.auth != null && (request.auth.uid == uid || dono());
     }
+    // print enviado ao suporte (dono 15/12): a pessoa só grava a foto da própria tela (JPEG até 4 MB);
+    // ninguém além do dono (suporte, Time ADM) abre, lista ou apaga. A própria pessoa não consegue abrir de volta.
+    match /suporte_prints/{uid}/{arquivo} {
+      allow get, list, delete: if dono();
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.resource.size < 4 * 1024 * 1024 && request.resource.contentType == 'image/jpeg';
+    }
     // brasões dos clientes: só o dono sobe (Time ADM); qualquer um lê (aparece antes do login)
     match /timeadm/logos/{arquivo} {
       allow get: if true;

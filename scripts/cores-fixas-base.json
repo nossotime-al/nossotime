@@ -1639,6 +1639,14 @@
    ".mosaico .tile.v | background",
    ".mosaico .tile.x | background",
    ".mudar-plat | border",
+   ".nt-print-fundo | background",
+   ".nt-print-janela p | color",
+   ".nt-print-janela | background",
+   ".nt-print-janela | border",
+   ".nt-print-janela | box-shadow",
+   ".nt-print-janela | color",
+   ".nt-tela-branca span | color",
+   ".nt-tela-branca | background",
    ".ok-txt | color",
    ".paginas-slot .livro-num | border-color",
    ".paginas-slot .livro-num.on | color",
@@ -1787,6 +1795,9 @@
    ".suporte-bolha.eu | color",
    ".suporte-fundo | background",
    ".suporte-painel | background",
+   ".suporte-print-branco span | color",
+   ".suporte-print-branco | background",
+   ".suporte-print-branco | border",
    ".ta-lista | background",
    ".tag.a | color",
    ".tag.u | color",
@@ -1811,7 +1822,8 @@
    "[data-tema=\"claro\"] .ck-resumo-barra button, .tema-claro .ck-resumo-barra button | background",
    "[data-tema=\"dia\"] .radar-faixa | background",
    "[data-tema=\"dia\"] .radar-faixa | color",
-   "body.com-relatorio | background"
+   "body.com-relatorio | background",
+   "html.nt-protegido body::before | color"
   ],
   "src/telas/abertos.css": [
    ".ab-seg button.on | color"
@@ -2597,6 +2609,7 @@
   "src/telas/RankingMes.tsx": 4,
   "src/telas/Relatorio.tsx": 5,
   "src/telas/Sala.tsx": 70,
-  "src/telas/banco/Banco.tsx": 10
+  "src/telas/banco/Banco.tsx": 10,
+  "src/telas/ProtecaoTela.tsx": 1
  }
 }

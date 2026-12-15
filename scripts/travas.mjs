@@ -1078,8 +1078,9 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   const rel = ler('src/telas/Relatorio.tsx'), pf = ler('src/lib/pdfDaFolha.ts')
   trava('Salvar PDF gera arquivo PDF (não depende da impressão do aparelho)',
     /<button className=\{'primario'[^>]*onClick=\{\(\) => void pdf\(\)\}[^>]*>📄 Salvar PDF<\/button>/.test(rel)
-    && /await entregarArquivo\(await pdfDaFolha\(folha\.current, d\.titulo\), nomeDoPdf\(d\.titulo\), 'application\/pdf'\)/.test(rel)
-    && /<article className="rel-folha" ref=\{folha\}>/.test(rel) && (rel.match(/\bprint\(\)/g) ?? []).length === 1 && /const imprimir = \(\) =>/.test(rel)
+    && /await entregarArquivo\(await pdfDaFolha\(folha\.current, d\.titulo, carimboDeQuem\(geradoEm, quemGerou\)\), nomeDoPdf\(d\.titulo\), 'application\/pdf'\)/.test(rel)
+    // 15/12: a impressão do aparelho saiu de vez (fica bloqueada pela proteção contra prints); se o PDF falhar, aparece o aviso
+    && /<article className="rel-folha" ref=\{folha\}>/.test(rel) && !/\bprint\(\)/.test(rel) && /setErroPdf\('Não deu para gerar o PDF agora/.test(rel)
     && /import\('html2canvas-pro'\)/.test(pf) && /doc\.embedJpg/.test(pf) && /svgParaPng/.test(pf) && /addPage\(\[A4\.w, A4\.h\]\)/.test(pf))
 }
 // Sugestão 27 (dono escolheu a opção A, 15/12): segurança pública do Sinesp, as vidas primeiro (mortes violentas, meses e lista).
@@ -1110,6 +1111,48 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     && /for \(const id of estado \? INDS : DA_CIDADE\)/.test(sn) && /if \(!k\.startsWith\(`\$\{uf\}\|`\)/.test(sn)
     && /'seguranca_sinesp'[^\]]*\]\) dados\[id\]/.test(ler('functions/conferencia-coleta.js'))
     && /Segurança pública: formato mudado/.test(ler('functions/testar-dados-publicos.js')))
+}
+
+// ---- 15/12 (dono: "tire gerar relatórios do chat, proíba prints... identificação de quem gerou nas bordas") ----
+{
+  const chat = semComentario(ler('src/telas/Chat.tsx'))
+  trava('Chat não gera relatório (sem botão Relatório, sem BotaoRelatorio)', chat.length > 0 && !/BotaoRelatorio|Relatório|paraPlanilha|pdfDaFolha/.test(chat))
+  const pdf = ler('src/lib/pdfDaFolha.ts')
+  trava('PDF: quem gerou gravado nas 4 bordas de todas as páginas',
+    /pags\.forEach\(\(pg, i\) => carimbarBordas\(pg, fonte, carimbo, i \+ 1, pags\.length\)\)/.test(pdf)
+    && /y: h - 16/.test(pdf) && /y: 10,/.test(pdf) && /rotate: degrees\(90\)/.test(pdf) && /rotate: degrees\(-90\)/.test(pdf)
+    && /carimbo = carimboDeQuem\(\)/.test(pdf))
+  const pl = ler('src/lib/planilha.ts')
+  trava('Planilha: quem gerou no cabeçalho, no rodapé e no fim de todas as abas',
+    /<headerFooter><oddHeader>/.test(pl) && /<oddFooter>/.test(pl) && /abaXml\(t\.colunas, t\.linhas, true, carimboPlanilha\(d\)\)/.test(pl)
+    && /\$\{bordasXml\(carimboPlanilha\(d\)\)\}<\/worksheet>/.test(pl) && /const rodape = carimbo \?/.test(pl))
+  const rel = ler('src/telas/Relatorio.tsx'), rk = ler('src/telas/RankingMes.tsx')
+  trava('Relatórios: PDF com quem gerou (nome e e-mail) e sem cair na impressão do aparelho',
+    /const quemGerou = quemEsta\(\)/.test(rel) && /pdfDaFolha\(folha\.current, d\.titulo, carimboDeQuem\(geradoEm, quemGerou\)\)/.test(rel)
+    && !/\bprint\(\)/.test(semComentario(rel)) && !/window\.print\(\)/.test(semComentario(rk)) && /pdfDaFolha\(tela\.current/.test(rk))
+  // a montagem de verdade da planilha: confere o XML das bordas
+  const pq = tentar(() => new Function(stripTypeScriptTypes(ler('src/lib/planilha.ts').replace(/^import .*$/gm, '').replace(/export /g, '')) + '\nreturn { partesXlsx }')())
+  trava('Planilha: a montagem carrega para conferir', Boolean(pq && pq.partesXlsx))
+  if (pq && pq.partesXlsx) {
+    const partes = pq.partesXlsx({ titulo: 'T', geradoEm: Date.UTC(2026, 11, 15, 12), quem: 'Ana & Cia · ana@x.com', numeros: [], tabelas: [{ titulo: 'A', colunas: ['x'], linhas: [['1']] }] })
+    const abas = partes.filter(([n]) => /worksheets\/sheet\d+\.xml$/.test(n))
+    trava('Planilha montada: todas as abas com quem gerou nas bordas', abas.length === 2 && abas.every(([, x]) => /<oddHeader>&amp;C&amp;8Gerado por Ana &amp;&amp; Cia · ana@x\.com/.test(x) && /&amp;P de &amp;N/.test(x)))
+  }
+  const pt = ler('src/lib/protecaoTela.ts'), comp = ler('src/telas/ProtecaoTela.tsx'), app = ler('src/App.tsx'), css = ler('src/estilo.css')
+  trava('Prints: tela branca ao sair do app e tecla Print/recorte percebidas no computador',
+    /document\.addEventListener\('visibilitychange', visib\)/.test(pt) && /addEventListener\('blur', blur\)/.test(pt)
+    && /e\.key === 'PrintScreen'\) \{ e\.preventDefault\(\); tentouPrint\(\)/.test(pt) && /apagarAreaDeTransferencia\(\); aoPrint\(\)/.test(pt)
+    && /\(k === 'p' \|\| k === 's'\)/.test(pt) && /addEventListener\('contextmenu', bloquear, true\)/.test(pt) && /addEventListener\('copy', copiar, true\)/.test(pt))
+  trava('Prints: marca d\'água, pergunta do suporte e proteção em todas as telas (menos o dono)',
+    /className="nt-marca-dagua"/.test(comp) && /if \(dono\) return null/.test(comp) && /dono \? undefined : ligarProtecao\(/.test(comp)
+    && /É para mostrar ao suporte\?/.test(comp) && /mandarPrintSuporte\(foto/.test(comp)
+    && /const protecao = <ProtecaoTela dono=\{Boolean\(eu\.dono\) \|\| ehDono\(\)\}/.test(app) && /return <>\{protecao\}<Sala /.test(app)
+    && /<div className="app" data-lateral=\{lateral\}>\s*\{protecao\}/.test(app) && /Mostrar esta tela ao suporte/.test(app)
+    && /@media print \{\s*html\.nt-protegido body > \* \{ display:none !important \}/.test(css) && /html\.nt-protegido body \{ -webkit-user-select:none; user-select:none/.test(css))
+  const sp = ler('src/lib/suporte.ts'), su = ler('src/telas/Suporte.tsx'), st = ler('firebase/storage.rules')
+  trava('Print vai só ao suporte: pessoa vê quadro branco e só o dono abre a foto',
+    /`suporte_prints\/\$\{uid\}\/\$\{agora\}\.jpg`/.test(sp) && /print: caminho/.test(sp) && /m\.print \? <div className="suporte-print-branco"/.test(su)
+    && /match \/suporte_prints\/\{uid\}\/\{arquivo\} \{\s*allow get, list, delete: if dono\(\);\s*allow create: if request\.auth != null && request\.auth\.uid == uid/.test(st))
 }
 await import('../src/chamada/trava.mjs')
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }

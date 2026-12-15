@@ -1,4 +1,6 @@
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { nomeDoPdf, pdfDaFolha } from '../lib/pdfDaFolha'
+import { entregarArquivo } from '../lib/entregarArquivo'
 import { onValue, ref } from 'firebase/database'
 import { db, INST } from '../lib/firebase'
 import { Titulo } from '../ui'
@@ -23,12 +25,20 @@ export function RankingMes({ eu, periodo }: { eu: Membro; periodo: string }) {
     })
   }, [periodo])
 
+  const tela = useRef<HTMLDivElement>(null)
+  const [gerando, setGerando] = useState(false)
+  const gerarPdf = async () => {
+    if (!tela.current || gerando) return
+    setGerando(true)
+    try { await entregarArquivo(await pdfDaFolha(tela.current, `Ranking do mês ${periodo}`), nomeDoPdf(`Ranking do mês ${periodo}`), 'application/pdf') }
+    catch (e) { console.error(e) } finally { setGerando(false) }
+  }
   return (
-    <div className="rm-tela">
+    <div className="rm-tela" ref={tela}>
       <Titulo sobre={eu.nome} titulo="Ranking do mês" />
       <div className="rm-per">{periodo} · Secretarias</div>
-      <button className="btn-sec no-print rm-pdf" onClick={() => window.print()}>Gerar PDF</button>
-      <style>{`@media print { .no-print, .menu, header, nav, aside { display: none !important } body { background: #fff !important } }`}</style>
+      {/* dono 15/12: PDF de verdade com quem gerou nas bordas (a impressão do aparelho fica bloqueada) */}
+      <button className="btn-sec no-print rm-pdf" data-html2canvas-ignore="true" disabled={gerando} onClick={() => void gerarPdf()}>{gerando ? 'Gerando…' : 'Gerar PDF'}</button>
       {linhas.length === 0 && <div className="cartao"><p>Ainda não há fechamento deste mês.</p></div>}
       <div className="rm-lista">
       {linhas.map((l, i) => {

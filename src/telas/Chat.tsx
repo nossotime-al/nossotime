@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { enviarAnexoChat, enviarMensagem, escutarConversas, escutarMensagens, escutarPessoasDe, marcarLida, type Conversa as ConversaT, type Msg, type SecretarioInst } from '../lib/dados'
 import { assinatura, chefeMaior, ehNucleo, nomeTipo, par, podeIniciarChat, quando, type Membro } from '../lib/modelo'
 import { Anexos, Avatar, FileiraSecretarios, Titulo, useAcao } from '../ui'
-import { BotaoRelatorio } from './Relatorio'
 import { Icone } from '../icones'
 import { INST, ORG } from '../lib/firebase'
 import { BotoesLigar } from '../chamada/Chamada'
@@ -49,12 +48,7 @@ export function Chat({ eu, membros, online, com, ir, gabinete, secretarias = [] 
     .sort((x, y) => Number(on(y.id)) - Number(on(x.id)) || (x.nome ?? '').localeCompare(y.nome ?? '', 'pt-BR')).slice(0, 12)
   return (
     <div className="chat-lista">
-      <Titulo sobre={gabinete ? 'PRIVADO 1 A 1 · TODA A ESTRUTURA' : 'PRIVADO 1 A 1'} titulo="Chat"><BotaoRelatorio rotulo={<><Icone n="documento" t={15} /> Relatório</>} gerar={(d) => {
-        // B2-19: só números e com quem; o texto das conversas nunca vai para o relatório (privacidade)
-        const l = todas.filter((c) => c.em >= (d || 0))
-        return { titulo: 'Chat', sub: `${eu.nome} · só números, sem o texto das mensagens`, numeros: [{ rotulo: 'Conversas no período', valor: l.length }, { rotulo: 'Sem ler', valor: l.filter((c) => !c.lida).length }],
-          secoes: [{ titulo: 'Conversas', colunas: ['Com quem', 'Última mensagem em', 'Lida'], linhas: l.map((c) => [c.nome, quando(c.em), c.lida ? 'Sim' : 'Não']) }] }
-      }} /></Titulo>
+      <Titulo sobre={gabinete ? 'PRIVADO 1 A 1 · TODA A ESTRUTURA' : 'PRIVADO 1 A 1'} titulo="Chat" />{/* dono 15/12: o Chat não gera relatório (nem botão, nem PDF, nem planilha) */}
       <section className="bloco"><h2>Nova conversa</h2>
         {gabinete && <FileiraSecretarios pessoas={candidatos.filter((m) => m.tipo === 'secretario' && m.id !== eu.id && podeIniciarChat(eu, m))} tocar={(m) => ir('#chat/' + m.id)} online={new Set(candidatos.filter((m) => on(m.id)).map((m) => m.id))} />}
         <label className="chat-busca"><Icone n="busca" t={18} /><input className="busca" type="search" aria-label="Buscar pessoa para conversar" placeholder="Digite nome, sobrenome ou @usuário" value={busca} onChange={(e) => setBusca(e.target.value)} /></label>
