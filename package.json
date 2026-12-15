@@ -11,17 +11,17 @@
     "regras": "node scripts/regras.mjs"
   },
   "dependencies": {
-    "firebase": "^13.4.0",
+    "firebase": "^13.5.0",
     "html2canvas-pro": "^2.6.6",
     "pdf-lib": "^1.17.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "rrweb": "2.2.2"
+    "rrweb": "2.4.0"
   },
   "devDependencies": {
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "typescript": "^7.0.2",
-    "vite": "^8.3.8"
+    "vite": "^8.4.2"
   }
 }
