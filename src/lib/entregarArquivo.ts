@@ -13,13 +13,16 @@
  */
 export type Entrega = 'compartilhado' | 'baixado' | 'cancelado' | 'cartao'
 
+/** Tira um elemento só da tela (não apaga dado nenhum). */
+const tirarDaTela = (el: Element | null) => { el?.parentNode?.removeChild(el) }
+
 type Nav = Navigator & { canShare?: (d: ShareData) => boolean }
 
 function baixarPorLink(blob: Blob, nome: string) {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url; a.download = nome; a.rel = 'noopener'
-  document.body.appendChild(a); a.click(); a.remove()
+  document.body.appendChild(a); a.click(); tirarDaTela(a)
   setTimeout(() => URL.revokeObjectURL(url), 120_000)
 }
 
@@ -32,7 +35,7 @@ function appDoIphone(): boolean {
 
 /** Cartão com um botão: o toque da pessoa libera o Compartilhar (ou abre o arquivo). */
 function cartaoPronto(blob: Blob, nome: string, arq: File | null) {
-  document.getElementById('entrega-arquivo')?.remove()
+  tirarDaTela(document.getElementById('entrega-arquivo'))
   const fundo = document.createElement('div')
   fundo.id = 'entrega-arquivo'
   fundo.setAttribute('role', 'dialog'); fundo.setAttribute('aria-modal', 'true'); fundo.setAttribute('aria-label', 'Arquivo pronto')
@@ -45,7 +48,7 @@ function cartaoPronto(blob: Blob, nome: string, arq: File | null) {
   salvar.style.cssText = 'display:block;width:100%;min-height:48px;border:0;border-radius:12px;background:#103656;color:#fff;font-weight:700;font-size:16px;cursor:pointer'
   const fechar = document.createElement('button'); fechar.type = 'button'; fechar.textContent = 'Fechar'
   fechar.style.cssText = 'display:block;width:100%;min-height:44px;margin-top:8px;border:0;border-radius:12px;background:#f1f5f9;color:#0f172a;font-size:15px;cursor:pointer'
-  const sair = () => fundo.remove()
+  const sair = () => tirarDaTela(fundo)
   fechar.onclick = sair
   salvar.onclick = async () => {
     const nav = navigator as Nav
