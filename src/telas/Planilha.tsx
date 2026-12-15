@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { arquivoXlsx, nomePlanilha, TIPO_XLSX, type DadosPlanilha } from '../lib/planilha'
 import type { DadosRelatorio } from './Relatorio'
 import './planilha.css'
+import { entregarArquivo } from '../lib/entregarArquivo'
 
 /*
  * Sugestão 12 (14/12): baixar o relatório em planilha (.xlsx) para abrir no Excel, no Google Planilhas ou no Numbers.
@@ -13,17 +14,9 @@ import './planilha.css'
 export type Entregar = (arq: File) => Promise<'ok' | 'cancelou'>
 
 export const entregarDeVerdade: Entregar = async (arq) => {
+  // 14/12: pela entrega única (src/lib/entregarArquivo.ts): no app do iPhone o download por link não fazia nada
   const toque = matchMedia('(pointer: coarse)').matches
-  if (toque && navigator.canShare?.({ files: [arq] })) {
-    try { await navigator.share({ files: [arq], title: arq.name }); return 'ok' }
-    catch (e) { if ((e as DOMException)?.name === 'AbortError') return 'cancelou' }
-  }
-  const url = URL.createObjectURL(arq)
-  const a = document.createElement('a')
-  a.href = url; a.download = arq.name; a.rel = 'noopener'
-  document.body.appendChild(a); a.click(); document.body.removeChild(a)
-  setTimeout(() => URL.revokeObjectURL(url), 60_000)
-  return 'ok'
+  return (await entregarArquivo(arq, arq.name, TIPO_XLSX, { baixar: !toque })) === 'cancelado' ? 'cancelou' : 'ok'
 }
 
 /** monta o arquivo em segundo plano; devolve null enquanto prepara */

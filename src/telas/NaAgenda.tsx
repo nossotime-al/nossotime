@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { aparelho, arquivoIcs, linkGoogle, nomeArquivo, type Aparelho, type Evento } from '../lib/naAgenda'
 import { Icone } from '../icones'
 import './naAgenda.css'
+import { entregarArquivo } from '../lib/entregarArquivo'
 
 /*
  * Sugestão 11 (14/12): pôr compromissos da Agenda Oficial e reuniões na agenda do celular.
@@ -16,12 +17,7 @@ export type Via = 'google' | 'arquivo'
 export function entregar(eventos: Evento[], via: Via) {
   if (!eventos.length) return
   if (via === 'google') { window.open(linkGoogle(eventos[0]), '_blank', 'noopener,noreferrer'); return }
-  const blob = new Blob([arquivoIcs(eventos)], { type: 'text/calendar;charset=utf-8' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url; a.download = eventos.length === 1 ? nomeArquivo(eventos[0].titulo) : 'agenda-nosso-time.ics'; a.rel = 'noopener'
-  document.body.appendChild(a); a.click(); document.body.removeChild(a)
-  setTimeout(() => URL.revokeObjectURL(url), 60_000)
+  void entregarArquivo(new Blob([arquivoIcs(eventos)], { type: 'text/calendar;charset=utf-8' }), eventos.length === 1 ? nomeArquivo(eventos[0].titulo) : 'agenda-nosso-time.ics', 'text/calendar', { baixar: true })
 }
 
 /** o aparelho decide a ordem: no iPhone o Calendário vem primeiro, nos outros o Google */

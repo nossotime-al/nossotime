@@ -727,7 +727,7 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   const pl = ler('src/telas/Planilha.tsx'), rel = ler('src/telas/Relatorio.tsx')
   ver('botão Planilha entre Salvar PDF e WhatsApp', /📄 Salvar PDF<\/button>\s*<BotaoPlanilha dados=\{planilha\} \/>\s*<button onClick=\{zap\}>💬 WhatsApp<\/button>/.test(rel))
   ver('planilha só é refeita quando os dados mudam (hora fixa da abertura)', /const \[geradoEm\] = useState\(Date\.now\)/.test(rel) && /paraPlanilha\(d, .+, quemGerou, geradoEm\)/.test(rel))
-  ver('celular abre a folha de compartilhar; computador baixa', /navigator\.canShare\?\.\(\{ files: \[arq\] \}\)/.test(pl) && /a\.download = arq\.name/.test(pl) && /if \(!dados\) return null/.test(pl))
+  ver('celular abre a folha de compartilhar; computador baixa (pela entrega única, 14/12)', /entregarArquivo\(arq, arq\.name, TIPO_XLSX, \{ baixar: !toque \}\)/.test(pl) && /const toque = matchMedia\('\(pointer: coarse\)'\)\.matches/.test(pl) && /if \(!dados\) return null/.test(pl))
   trava(`Relatório em planilha: arquivo do Excel válido, valores tipados, nada vira fórmula e botão na barra${erros.length ? ' — falhou: ' + erros.join(', ') : ''}`, erros.length === 0)
 }
 // 14/12 (sugestão 14): comando a partir de ofício em PDF. O PDF anexado no Comando por voz vai para a IA ler (até 2,
@@ -937,6 +937,24 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     && /beginsWith\('perfis\/' \+ \$uid \+ '\/'\)/.test(r.$uid?.caminho?.['.validate'] ?? ''))
   const bloco = st.slice(st.indexOf('match /perfis/{uid}/{arquivo}'), st.indexOf('\n    }', st.indexOf('match /perfis/{uid}/{arquivo}')))
   trava('Storage: só a própria pessoa grava a foto em perfis/{uid} (até 1 MB, imagem)', /allow create, update: if request\.auth != null && request\.auth\.uid == uid\s+&& request\.resource\.size < 1024 \* 1024/.test(bloco) && /allow get: if request\.auth != null;/.test(bloco))
+}
+// Revisão de 14/12 (dono: "revise todos os pedidos de salvar ou gerar relatórios... corrija e já crie uma trava"):
+// baixar arquivo (agenda .ics, alerta .txt) passa por src/lib/entregarArquivo.ts; no app do iPhone o download por link não fazia nada.
+{
+  const { readdirSync } = await import('node:fs')
+  const { conferirEntrega } = await import('./trava-entrega.mjs')
+  const lerS = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8')
+  const proibidos = []
+  const varrer = (d) => { for (const f of readdirSync(new URL('../' + d, import.meta.url), { withFileTypes: true })) { const c = `${d}/${f.name}`; if (f.isDirectory()) varrer(c); else if (/\.(ts|tsx)$/.test(f.name) && c !== 'src/lib/entregarArquivo.ts') { const t = lerS(c); if (/\.download\s*=/.test(t) || /navigator\.share\(\{\s*files/.test(t)) proibidos.push(c) } } }
+  varrer('src')
+  if (proibidos.length) console.error('   baixam por conta própria:', proibidos.join(', '))
+  trava('Salvar arquivo: agenda e alertas baixam por src/lib/entregarArquivo.ts', !proibidos.length && /entregarArquivo\(/.test(lerS('src/telas/NaAgenda.tsx')) && /entregarArquivo\(/.test(lerS('src/telas/AlertasRecursos.tsx')))
+  const e = await conferirEntrega(lerS('src/lib/entregarArquivo.ts')); e.forEach((x) => console.error('   ' + x))
+  trava('Salvar arquivo no iPhone: Compartilhar recusado ou app da tela inicial mostra o cartão "Seu arquivo está pronto"', e.length === 0)
+  // relatórios em PDF (Salvar PDF = impressão da folha): a folha fica sozinha e clara na impressão
+  const css = lerS('src/estilo.css'), rel = lerS('src/telas/Relatorio.tsx')
+  trava('Relatório: na impressão só a folha aparece (o resto do app some) e os botões saem', /body\.com-relatorio > \*:not\(\.rel-overlay\) \{ display:none !important \}/.test(css) && /\.rel-acoes, \.rel-periodo \{ display:none !important \}/.test(css)
+    && /document\.body\.classList\.add\('com-relatorio'\)/.test(rel) && /createPortal\(/.test(rel) && /<div className="rel-overlay"/.test(rel))
 }
 // 23) Lembrete no botão Criar (dono 14/12): Servidor(a) e gabinetes também veem e criam lembrete (não só o Núcleo).
 {
