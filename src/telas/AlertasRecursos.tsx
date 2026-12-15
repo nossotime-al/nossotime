@@ -20,24 +20,34 @@ export type Alerta = {
   valor: number; data: string; criado_em: number; fonte: string
   /** B1-09 (alertas de saúde): frase pronta, ex.: "210 casos na semana 47 (média de 126,5 por semana no ano anterior)" */
   texto?: string; media?: number
+  /** dono 15/12: linhas prontas de dinheiro que entrou (de onde veio, quem recebeu, para quê, o que é o valor) */
+  detalhes?: string[]; para?: string; convenente?: string; destino?: string; quem?: { nome: string; valor: number }[]; mes_rotulo?: string
   cientes?: Record<string, { nome?: string; em: number }>
 }
 
 const reais = (v: number) => v >= 1e6 ? `R$ ${numBR(v / 1e6, { maximumFractionDigits: 1 })} mi`
   : v >= 1e3 ? `R$ ${Math.round(v / 1e3).toLocaleString('pt-BR')} mil` : numBR(v, { style: 'currency', currency: 'BRL' })
 const cheio = (v: number) => numBR(v, { style: 'currency', currency: 'BRL' })
-const texto = (a: Alerta) => a.texto ? `*Alerta de saúde: ${a.titulo}*\n${a.texto}\n${a.origem || ''}\nData: ${a.data}\n\n_Nosso Time_`
-  : `*Recurso recebido: ${cheio(a.valor)}*\n${a.titulo}\nOrigem: ${a.origem || '-'}\nÁrea: ${a.area_nome || '-'}\nData: ${a.data}\n\n_Nosso Time_`
+const ROTULO: Record<string, string> = { transferencia: 'Dinheiro novo da União', repasse_estado: 'Repasse do Estado', receita: 'Receita nova', emenda: 'Emenda paga', convenio: 'Convênio: dinheiro liberado', prazo_convenio: 'Convênio perto do fim' }
+/** Aviso só de frase (saúde, metas): sem as linhas de dinheiro. */
+const soFrase = (a: Alerta) => !!a.texto && !a.detalhes?.length
+const rotulo = (a: Alerta) => ROTULO[a.tipo] || 'Recurso recebido'
+/** Linhas do detalhe: as gravadas pelo robô (alertas novos) ou as antigas (título, origem, área). */
+const linhasDe = (a: Alerta) => a.detalhes?.length ? a.detalhes : [a.titulo, `Origem: ${a.origem || '-'}`, `Área: ${a.area_nome || '-'}`]
+/** Para onde foi, curto, para a faixa: o maior que recebeu ou o lugar do cliente. */
+const destino = (a: Alerta) => a.quem?.[0]?.nome || a.convenente || a.para || (a.destino ? a.destino.toLowerCase().replace(/(^|\s)(\p{L})/gu, (_m, x: string, y: string) => x + y.toUpperCase()) : '')
+const texto = (a: Alerta) => soFrase(a) ? `*Alerta de saúde: ${a.titulo}*\n${a.texto}\n${a.origem || ''}\nData: ${a.data}\n\n_Nosso Time_`
+  : `*${rotulo(a)}: ${cheio(a.valor)}*\n${linhasDe(a).join('\n')}\nData do aviso: ${a.data}\n\n_Nosso Time_`
 
 function compartilhar(a: Alerta) {
   const t = texto(a)
-  if (navigator.share) { void navigator.share({ title: a.texto ? 'Alerta de saúde' : 'Recurso recebido', text: t.replace(/[*_]/g, '') }).catch(() => {}); return }
+  if (navigator.share) { void navigator.share({ title: soFrase(a) ? 'Alerta de saúde' : rotulo(a), text: t.replace(/[*_]/g, '') }).catch(() => {}); return }
   window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank', 'noopener')
 }
 function baixar(a: Alerta) {
-  const linhas = a.texto ? ['Alerta de saúde', a.titulo, a.texto, a.origem || '', `Data: ${a.data}`, '', 'Nosso Time']
-    : ['Recurso recebido', `Valor: ${cheio(a.valor)}`, a.titulo, `Origem: ${a.origem || '-'}`, `Área: ${a.area_nome || '-'}`, `Data: ${a.data}`, '', 'Nosso Time']
-  void entregarArquivo(new Blob([linhas.join('\n')], { type: 'text/plain;charset=utf-8' }), `${a.texto ? 'alerta-saude' : 'recurso'}-${a.data.replace(/\//g, '-')}-${a.id.slice(0, 20)}.txt`, undefined, { baixar: true })
+  const linhas = soFrase(a) ? ['Alerta de saúde', a.titulo, a.texto, a.origem || '', `Data: ${a.data}`, '', 'Nosso Time']
+    : [rotulo(a), `Valor: ${cheio(a.valor)}`, ...linhasDe(a), `Data do aviso: ${a.data}`, '', 'Nosso Time']
+  void entregarArquivo(new Blob([linhas.join('\n')], { type: 'text/plain;charset=utf-8' }), `${soFrase(a) ? 'alerta-saude' : 'recurso'}-${a.data.replace(/\//g, '-')}-${a.id.slice(0, 20)}.txt`, undefined, { baixar: true })
 }
 
 /** Lê os alertas e filtra pela área de quem está vendo. */
@@ -59,21 +69,22 @@ function relatorio(lista: Alerta[], desde: number): DadosRelatorio {
     numeros: [{ rotulo: 'Recursos', valor: l.length }, { rotulo: 'Total', valor: cheio(total), cor: '#1f9d6b' }],
     secoes: [{
       titulo: 'Lista', colunas: ['Data', 'Recurso', 'Origem', 'Área', 'Valor', 'Ciente'], barra: undefined,
-      linhas: l.map((a) => [a.data, a.titulo, a.origem || '-', a.area_nome || '-', cheio(a.valor), Object.values(a.cientes || {}).map((c) => c.nome).filter(Boolean).join(', ') || 'ninguém ainda']),
+      linhas: l.map((a) => [a.data, a.detalhes?.length ? `${rotulo(a)}${destino(a) ? ` para ${destino(a)}` : ''}${a.mes_rotulo ? ` (${a.mes_rotulo})` : ''}` : a.titulo, a.origem || '-', a.area_nome || '-', cheio(a.valor), Object.values(a.cientes || {}).map((c) => c.nome).filter(Boolean).join(', ') || 'ninguém ainda']),
       vazio: 'Nenhum recurso recebido no período.',
     }],
   }
 }
 
 function Faixa({ a, eu, noAlertas }: { a: Alerta; eu: { nome: string }; noAlertas: string }) {
+  const [ver, setVer] = useState(false)
   const ciente = () => {
     const uid = auth.currentUser?.uid
     if (uid) void set(ref(db, `instituicoes_extensoes/${INST}/${noAlertas}/${a.id}/cientes/${uid}`), { nome: eu.nome || '', em: Date.now() })
   }
   return (
     <div className={'ar-faixa' + (['abaixo_minimo', 'vacina', 'doenca', 'pobreza_subiu'].includes(a.tipo) ? ' ruim' : ['meta_alcancada', 'normalizou', 'pobreza_caiu'].includes(a.tipo) ? ' bom' : '')}>
-      <span className="ar-ic"><Icone n={a.texto ? 'alerta' : 'dinheiro'} t={18} /></span>
-      {a.texto ? (
+      <span className="ar-ic"><Icone n={soFrase(a) ? 'alerta' : 'dinheiro'} t={18} /></span>
+      {soFrase(a) ? (
         <div className="ar-m">
           <b>{a.titulo}</b>
           <small>{a.texto}</small>
@@ -81,9 +92,23 @@ function Faixa({ a, eu, noAlertas }: { a: Alerta; eu: { nome: string }; noAlerta
         </div>
       ) : (
         <div className="ar-m">
-          <b>{reais(a.valor)}</b>
-          <small>{a.titulo}{a.origem && a.tipo === 'emenda' ? ` · ${a.origem}` : ''}</small>
-          <small>{a.area_nome || 'Todas as áreas'} · pago em {a.data}</small>
+          <b>{reais(a.valor)}{a.detalhes?.length ? <span className="ar-rot"> · {rotulo(a)}</span> : null}</b>
+          {a.detalhes?.length ? (
+            <>
+              <small>{a.origem || '-'}{destino(a) ? <> <span aria-label="para">→</span> {destino(a)}</> : null}</small>
+              <small>{a.area_nome || 'Todas as áreas'} · {a.tipo === 'receita' ? 'entrou no caixa' : a.tipo === 'prazo_convenio' ? 'prazo' : 'já pago'}{a.mes_rotulo ? ` em ${a.mes_rotulo}` : ''} · aviso de {a.data}</small>
+              <button className="ar-ver" aria-expanded={ver} onClick={() => setVer(!ver)}>{ver ? 'Fechar detalhes' : 'Ver de onde veio e para onde foi'}</button>
+              {ver && <ul className="ar-det">{a.detalhes.map((l, i) => {
+                const k = l.indexOf(': ')
+                return <li key={i}>{k > 0 && k < 20 ? <><b>{l.slice(0, k)}:</b> {l.slice(k + 2)}</> : l}</li>
+              })}</ul>}
+            </>
+          ) : (
+            <>
+              <small>{a.titulo}{a.origem && a.tipo === 'emenda' ? ` · ${a.origem}` : ''}</small>
+              <small>{a.area_nome || 'Todas as áreas'} · pago em {a.data}</small>
+            </>
+          )}
         </div>
       )}
       <div className="ar-ac">

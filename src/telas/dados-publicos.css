@@ -69,6 +69,11 @@
 .ar-faixa .ar-m { flex: 1; min-width: 0 }
 .ar-faixa b { display: block; font-size: 16px }
 .ar-faixa small { display: block; font-size: 12px; line-height: 1.35; color: var(--suave); overflow-wrap: anywhere }
+.ar-faixa b .ar-rot { display: inline; font-size: 12.5px; font-weight: 600; color: var(--ar) }
+.ar-faixa .ar-ver { margin-top: 6px; padding: 6px 10px; border-radius: 9px; border: 1px solid color-mix(in srgb, var(--ar) 40%, var(--linha)); background: var(--chip); color: var(--texto); font-size: 12.5px; cursor: pointer; max-width: 100% }
+.ar-faixa .ar-det { margin: 8px 0 0; padding: 10px 12px; list-style: none; border-radius: 10px; background: var(--chip); font-size: 12.5px; line-height: 1.45; overflow-wrap: anywhere }
+.ar-faixa .ar-det li + li { margin-top: 5px }
+.ar-faixa .ar-det b { display: inline; font-size: inherit }
 .ar-faixa .ar-ac { width: 100%; display: flex; justify-content: flex-end; gap: 6px; margin-top: -4px }
 .ar-faixa .ar-ac button { width: 32px; height: 32px; display: grid; place-items: center; padding: 0; border-radius: 9px; border: 1px solid var(--linha); background: var(--chip); color: var(--suave); cursor: pointer }
 .ar-pilha { position: relative; display: block; width: 100%; height: 72px; padding: 0; border: 0; background: none; cursor: pointer; color: inherit; text-align: left }
