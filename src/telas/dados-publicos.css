@@ -304,21 +304,15 @@ a.cc-pncp { display:flex; align-items:center; gap:8px; padding:0 16px; text-deco
 @media (prefers-reduced-motion:reduce) { .cc-a *, .cc-fundo, .cc-folha, .cc-folha * { animation:none !important; transition:none !important } }
 
 
-/* Sugestão 25 (dono escolheu a opção A, 15/12): educação e merenda em dois cartões (src/telas/EducacaoMerenda.tsx) */
+/* Sugestão 25 (dono escolheu a opção B, 15/12): educação e merenda, as regras da lei primeiro (src/telas/EducacaoMerenda.tsx) */
 @keyframes ed-sobe { from { transform:scaleY(0) } }
-@keyframes ed-anel { from { stroke-dasharray:0 999 } }
-.ed-a .urg, .cc-folha .urg { color:var(--alerta) !important }
+@keyframes ed-entra { from { opacity:0; transform:translateY(6px) } }
+.ed-b .urg, .cc-folha .urg { color:var(--alerta) !important }
 .ed-tag { font-size:10.5px; font-weight:800; letter-spacing:.06em; padding:3px 8px; border-radius:99px; color:var(--acento); background:color-mix(in srgb, var(--acento) 14%, transparent); text-transform:uppercase }
-.ed-anel { flex:none; overflow:visible }
-.ed-anel-fundo { fill:none; stroke:var(--chip); stroke-width:10 }
-.ed-anel-v { fill:none; stroke:var(--ok); stroke-width:10; stroke-linecap:round; transition:stroke-dasharray 1s cubic-bezier(.2,.8,.2,1); animation:ed-anel 1.1s cubic-bezier(.2,.8,.2,1) both }
-.ed-anel.abaixo .ed-anel-v { stroke:var(--alerta) } .ed-anel.parcial .ed-anel-v { stroke:var(--ouro) }
-.ed-anel-min { stroke:var(--texto); stroke-width:3; stroke-linecap:round }
-.ed-anel-n { font-size:19px; font-weight:800; text-anchor:middle; fill:var(--texto); letter-spacing:-.03em; font-variant-numeric:tabular-nums }
-.ed-anel-s { font-size:9.5px; text-anchor:middle; fill:var(--suave) }
 .ed-regua { position:relative; display:block; height:8px; border-radius:6px; background:var(--chip); min-width:60px }
 .ed-regua i { display:block; height:100%; max-width:100%; border-radius:6px; background:linear-gradient(90deg, color-mix(in srgb, var(--ok) 60%, transparent), var(--ok)); animation:cc-cresce .9s cubic-bezier(.2,.8,.2,1) both; transform-origin:left }
 .ed-regua.abaixo i { background:linear-gradient(90deg, color-mix(in srgb, var(--alerta) 60%, transparent), var(--alerta)) }
+.ed-b-regra.parcial .ed-regua.abaixo i { background:linear-gradient(90deg, color-mix(in srgb, var(--ouro) 60%, transparent), var(--ouro)) }
 .ed-regua em { position:absolute; top:-4px; bottom:-4px; width:3px; margin-left:-1.5px; border-radius:2px; background:var(--texto) }
 .ed-anos { display:grid; grid-template-columns:repeat(var(--n, 4), 1fr); gap:10px; align-items:end; height:120px; margin-top:6px }
 .ed-ano { position:relative; height:100%; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; gap:4px }
@@ -337,19 +331,27 @@ a.cc-pncp { display:flex; align-items:center; gap:8px; padding:0 16px; text-deco
 .ed-meses i { width:100%; border-radius:5px 5px 2px 2px; background:linear-gradient(180deg, color-mix(in srgb, var(--ok) 70%, var(--cartao)), var(--ok)); transform-origin:bottom; animation:ed-sobe .6s cubic-bezier(.2,.8,.2,1) both; min-height:3px }
 .ed-meses .zero i { background:var(--chip) }
 .ed-meses small { font-size:10px; color:var(--suave); text-transform:uppercase }
-.ed-a-grid { display:grid; gap:12px }
-@media (min-width:700px) { .ed-a-grid { grid-template-columns:1fr 1fr; align-items:start } }
-.ed-a-heroi { all:unset; box-sizing:border-box; cursor:pointer; display:flex; gap:14px; align-items:center; width:100%; margin:12px 0 6px; padding:12px; border-radius:18px; background:var(--chip); transition:transform .12s }
-.ed-a-heroi:active { transform:scale(.985) } .ed-a-heroi > span { display:grid; gap:4px } .ed-a-heroi b { font-size:16px; color:var(--ok) } .ed-a-heroi b.abaixo { color:var(--alerta) } .ed-a-heroi b.parcial { color:var(--ouro) }
-.ed-a-heroi small { font-size:12.5px; line-height:1.4; color:var(--suave) } .ed-a-heroi .ed-agora { font-weight:600; color:var(--texto) } .ed-a-heroi .ed-agora.atencao { color:var(--ouro) }
-.ed-a-linha { all:unset; box-sizing:border-box; cursor:pointer; display:grid; grid-template-columns:1fr 70px auto; gap:12px; align-items:center; width:100%; padding:12px 2px; border-top:1px solid var(--linha); transition:background .15s }
-.ed-a-linha:hover, .ed-a-total:hover { background:color-mix(in srgb, var(--acento) 5%, transparent) }
-.ed-a-linha > span:first-child { display:grid; gap:2px; min-width:0 } .ed-a-linha b { font-size:14px; color:var(--texto) } .ed-a-linha small { font-size:11.5px; color:var(--suave) }
-.ed-a-linha strong { font-size:16px; color:var(--texto); font-variant-numeric:tabular-nums; min-width:62px; text-align:right }
-.ed-a-linha.alerta strong { color:var(--alerta) } .ed-a-linha.alerta b::after { content:''; display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--alerta); margin-left:6px; vertical-align:middle; box-shadow:0 0 0 3px color-mix(in srgb, var(--alerta) 25%, transparent) }
-.ed-a-total { all:unset; box-sizing:border-box; cursor:pointer; display:block; width:100%; margin-top:10px; padding:4px 2px 8px; border-radius:14px; transition:background .15s }
-.ed-a-total > b { font-size:28px; color:var(--texto); letter-spacing:-.03em; font-variant-numeric:tabular-nums } .ed-a-total > small { margin-left:8px; font-size:12px; color:var(--suave) }
-.ed-a-total .ed-meses { height:70px }
-.ed-a > .dp-data { justify-content:center }
-.ed-a button:focus-visible, .ed-a a:focus-visible { outline:2px solid var(--acento); outline-offset:2px }
-@media (prefers-reduced-motion: reduce) { .ed-anel-v, .ed-regua i, .ed-ano i, .ed-meses i { animation:none; transition:none } }
+/* B: placar, regras, dinheiro */
+.ed-b-placar { display:flex; gap:14px; align-items:center; margin-top:12px; padding:14px; border-radius:18px; background:linear-gradient(135deg, color-mix(in srgb, var(--ok) 12%, var(--chip)), var(--chip)) }
+.ed-b-placar.nao { background:linear-gradient(135deg, color-mix(in srgb, var(--alerta) 12%, var(--chip)), var(--chip)) }
+.ed-b-placar.parcial { background:linear-gradient(135deg, color-mix(in srgb, var(--ouro) 14%, var(--chip)), var(--chip)) }
+.ed-b-placar b { display:block; font-size:18px; color:var(--texto); letter-spacing:-.01em } .ed-b-placar small { font-size:12.5px; color:var(--suave) }
+.ed-b-pontos { display:flex; gap:5px } .ed-b-pontos i { width:12px; height:34px; border-radius:6px; transform-origin:bottom; animation:ed-sobe .5s cubic-bezier(.2,.8,.2,1) both } .ed-b-pontos i:nth-child(2) { animation-delay:.1s }
+.ed-b-pontos .ok { background:var(--ok) } .ed-b-pontos .nao { background:var(--alerta) } .ed-b-pontos .parcial { background:var(--ouro) }
+.ed-b-regras { margin-top:8px }
+.ed-b-regra { all:unset; box-sizing:border-box; cursor:pointer; display:flex; gap:12px; align-items:center; width:100%; padding:13px 2px; border-bottom:1px solid var(--linha); animation:ed-entra .35s ease-out both; color:var(--suave); transition:background .15s }
+.ed-b-regra:nth-child(2) { animation-delay:.06s } .ed-b-regra:hover { background:color-mix(in srgb, var(--acento) 5%, transparent) }
+.ed-b-selo { width:30px; height:30px; flex:none; border-radius:50%; display:grid; place-items:center; font-weight:800; font-size:14px; color:var(--ok); background:color-mix(in srgb, var(--ok) 15%, transparent) }
+.ed-b-regra.nao .ed-b-selo { color:var(--alerta); background:color-mix(in srgb, var(--alerta) 15%, transparent) } .ed-b-regra.parcial .ed-b-selo { color:var(--ouro); background:color-mix(in srgb, var(--ouro) 18%, transparent) }
+.ed-b-t { flex:1; min-width:0; display:grid; gap:4px } .ed-b-t b { font-size:14px; color:var(--texto); line-height:1.3 } .ed-b-t small { font-size:12px; color:var(--suave) }
+.ed-b-regra.nao .ed-b-t small { color:var(--alerta) } .ed-b-regra.parcial .ed-b-t small, .ed-b-t .ed-b-agora { color:var(--ouro) } .ed-b-t .ed-regua { margin-top:4px }
+.ed-b-dinheiro { display:grid; grid-template-columns:1fr 1fr; gap:8px }
+.ed-b-dinheiro button { all:unset; box-sizing:border-box; cursor:pointer; padding:12px; border-radius:16px; background:var(--chip); display:grid; gap:4px; align-content:start; transition:transform .12s } .ed-b-dinheiro button:active { transform:scale(.97) }
+.ed-b-dinheiro small { font-size:11.5px; color:var(--suave) } .ed-b-dinheiro b { font-size:21px; color:var(--texto); letter-spacing:-.02em; font-variant-numeric:tabular-nums } .ed-b-dinheiro .ed-b-leg { font-size:10.5px }
+.ed-faisca { width:100%; height:26px; overflow:visible } .ed-faisca polyline { fill:none; stroke:var(--acento); stroke-width:2.5; vector-effect:non-scaling-stroke; stroke-linejoin:round } .ed-faisca circle { fill:var(--acento) }
+.ed-b-mer { all:unset; box-sizing:border-box; cursor:pointer; display:block; width:100%; margin-top:12px; padding:12px; border-radius:16px; border:1px solid var(--linha); transition:background .15s }
+.ed-b-mer:hover { background:color-mix(in srgb, var(--acento) 5%, transparent) }
+.ed-b-mer-t { display:grid; gap:2px } .ed-b-mer-t b { font-size:14px; color:var(--texto) } .ed-b-mer-t small { font-size:12px; color:var(--suave) }
+.ed-b .dp-data { justify-content:center }
+.ed-b button:focus-visible, .cc-folha a:focus-visible { outline:2px solid var(--acento); outline-offset:2px }
+@media (prefers-reduced-motion: reduce) { .ed-regua i, .ed-ano i, .ed-meses i, .ed-b-pontos i, .ed-b-regra { animation:none; transition:none } }

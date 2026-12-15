@@ -1006,7 +1006,7 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     /if \(poder && poder !== 'E'\) return false/.test(pn) && /esfera === 'M'/.test(pn) && /mudou o formato dos contratos/.test(pn) && /voltou vazio para/.test(pn)
     && /node functions\/testar-dados-publicos\.js/.test(ler('.github/workflows/travas-dados.yml')))
 }
-// Sugestão 25 (dono escolheu a opção A, 15/12): gasto com educação (mínimos da lei) e merenda do PNAE, em dois cartões.
+// Sugestão 25 (dono escolheu a opção B, 15/12): gasto com educação e merenda, as regras da lei primeiro (placar e quanto faltou).
 {
   const em = ler('src/telas/EducacaoMerenda.tsx'), dt = ler('src/telas/DadosTela.tsx'), eg = ler('functions/educacao-gasto.js'), co = ler('functions/coleta.js')
   trava('Educação e merenda: quadro na grade (só para quem vê Educação) e página do painel, com status e análise da IA',
@@ -1019,7 +1019,11 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     && /href=\{merenda \? LINKS_EDUC\.pnae : LINKS_EDUC\.siope\} target="_blank" rel="noopener noreferrer"/.test(em))
   trava('Educação e merenda: a tela só lê (nada grava no banco), tudo clicável e a folha fecha por ref, devolvendo o foco',
     !/\b(set|update|push|remove)\(ref\(/.test(em) && !/from 'firebase\/database'/.test(em) && /fecharRef\.current = fechar/.test(em) && /antes\?\.focus\?\.\(\)/.test(em)
-    && (em.match(/onClick=\{\(\) => setQ\('/g) || []).length >= 5 && /role="dialog" aria-modal="true"/.test(em))
+    && (em.match(/onClick=\{\(\) => setQ\(/g) || []).length >= 4 && /role="dialog" aria-modal="true"/.test(em))
+  const fx = tentar(() => new Function(stripTypeScriptTypes(trecho('src/telas/EducacaoMerenda.tsx', 'const cumpre', '\n') + trecho('src/telas/EducacaoMerenda.tsx', 'export function faltouReais', '\n}').replace('export ', '')) + '\nreturn faltouReais')())
+  trava('Educação e merenda: placar das regras da lei no alto e quanto faltou em reais certo (nada inventado quando cumpriu ou sem valor)',
+    /className=\{'ed-b-placar'/.test(em) && /de \{regras\.length\} regra/.test(em) && Boolean(fx) && fx({ aplicado: 20, minimo: 25, valor: 2e6 }) === 500000
+    && fx({ aplicado: 26, minimo: 25, valor: 2e6 }) === null && fx({ aplicado: 20, minimo: 25, valor: null }) === null && fx({ aplicado: 0, minimo: 25, valor: 1 }) === null)
   trava('Educação e merenda: coleta espera as transferências e mantém o último dado bom; nada de agricultura familiar inventada',
     /educacao_gasto: 'transferencias_federais'/.test(co) && /mudou o formato do mínimo da educação/.test(eg) && /Nem o Tesouro/.test(eg) && /negativo ou vazio/.test(eg)
     && !/aplicado_af|agricultura_familiar|percentual_af/.test(eg + em) && /Agricultura familiar não entra/.test(em)
