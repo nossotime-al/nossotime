@@ -1168,6 +1168,70 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   const idx = (f) => { try { return JSON.stringify(JSON.parse(ler(f)).rules.orgaos.$orgao.inspecoes['.indexOn']) === '["unit_id"]' } catch { return false } }
   trava('Time em Campo: índice unit_id nas inspeções (comparar com a visita anterior)', idx('firebase/database.rules.json') && idx('firebase/timeoperacao.rules.json'))
 }
+{
+  // dono 15/12 ("Campo só para avisos", desenho A): o celular dos avisos dos robôs fica em dono_avisos/whatsapp.
+  //   a) regras: só o dono de verdade lê e grava, sem apagar nem esvaziar, só celular +55 DDD 9; último aviso só do servidor
+  //      (o teste completo no emulador é scripts/testar-regras-dono-avisos.mjs, na Central dos robôs);
+  //   b) os robôs usam esse celular primeiro e anotam o último aviso; o teste só o dono manda, um por minuto (banco falso);
+  //   c) Configurações mostra o item só ao dono, com o desenho A; nenhum celular escrito no código.
+  const regra = tentar(() => JSON.parse(ler('firebase/database.rules.json')).rules.dono_avisos) || {}
+  const donoR = "(auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)"
+  trava('Celular dos avisos: só o dono lê e grava, não apaga, só celular válido', regra['.read'] === donoR && regra.whatsapp?.['.write'] === donoR + ' && newData.exists()'
+    && regra.whatsapp?.['.validate'] === 'newData.isString() && newData.val().matches(/^\\+55[0-9]{2}9[0-9]{8}$/)' && regra.ultimo?.['.write'] === false && regra.$outro?.['.validate'] === false
+    && !('.write' in regra) && /testar-regras-dono-avisos\.mjs/.test(ler('.github/workflows/central-robos.yml')))
+  const banco = {}
+  const k = (p) => p.split('/').filter(Boolean)
+  const pegar = (p) => k(p).reduce((o, x) => (o == null ? undefined : o[x]), banco)
+  const por = (p, v) => { const c = k(p); let o = banco; for (const x of c.slice(0, -1)) o = o[x] ??= {}; if (v == null) delete o[c.at(-1)]; else o[c.at(-1)] = JSON.parse(JSON.stringify(v)) }
+  const no = (p) => ({ get: async () => ({ val: () => pegar(p) ?? null }), set: async (v) => por(p, v),
+    transaction: async (f) => { const r = f(pegar(p) ?? null); if (r !== undefined) por(p, r); return { committed: r !== undefined } } })
+  const tokens = { dono: { uid: 'd', email: 'bene.jr84@gmail.com', email_verified: true }, semConfirmar: { uid: 'd', email: 'bene.jr84@gmail.com', email_verified: false },
+    outro: { uid: 'o', email: 'o@x', email_verified: true }, esp: { uid: 'd', email: 'bene.jr84@gmail.com', email_verified: true, espelho: { por: 'd' } } }
+  const rotas = {}
+  const falsos = { '@google-cloud/functions-framework': { http: (n, h) => { rotas[n] = h } }, './aparelhos': { tokensDe: async () => ({}) },
+    'firebase-admin': { database: () => ({ ref: (p) => no(p) }), messaging: () => ({}),
+      auth: () => ({ getUserByEmail: async () => ({ uid: 'd', multiFactor: { enrolledFactors: [{ phoneNumber: '+5582900003333' }] } }), verifyIdToken: async (t) => tokens[t] ?? Promise.reject(new Error('x')) }) } }
+  const enviados = []
+  let metaAceita = true
+  const fetchAntes = globalThis.fetch, envAntes = { ...process.env }, logAntes = console.log
+  const ok = []
+  try {
+    globalThis.fetch = async (_u, o) => { enviados.push(JSON.parse(o.body).to); return { ok: metaAceita, status: metaAceita ? 200 : 400, json: async () => ({}) } }
+    Object.assign(process.env, { WHATSAPP_TOKEN: 't', WHATSAPP_NUMERO_ID: 'n' })
+    console.log = () => {}
+    const da = carregarFuncao('functions/dono-aviso.js', falsos)
+    const at = carregarFuncao('functions/aviso-teste.js', { ...falsos, './dono-aviso': da })
+    if (!da || !at || !rotas.avisoTesteDono) throw new Error('não carregou')
+    por('dono_avisos/whatsapp', '+5511900002222')
+    ok.push(await da.avisarDono('Coleta', 'falhou') === true && enviados.at(-1) === '5511900002222' && pegar('dono_avisos/ultimo/ok') === true && pegar('dono_avisos/ultimo/titulo') === 'Coleta')
+    por('dono_avisos/whatsapp', null)
+    ok.push(await da.avisarDono('Vigia', 'x') === true && enviados.at(-1) === '5582900003333')
+    por('dono_avisos/whatsapp', '3332221111')
+    ok.push(await da.avisarDono('Vigia', 'x') === true && enviados.at(-1) === '5582900003333')
+    por('dono_avisos/whatsapp', '+5511900002222'); metaAceita = false
+    ok.push(await da.avisarDono('Publicação', 'x') === false && pegar('dono_avisos/ultimo/ok') === false); metaAceita = true
+    const pedir = async (tk) => { let st = 200, js = {}; const res = { set() {}, status(n) { st = n; return this }, json(x) { js = x; return this }, send() { return this } }
+      await rotas.avisoTesteDono({ method: 'POST', get: (h) => (h === 'Authorization' ? 'Bearer ' + tk : h === 'Origin' ? 'https://nossotime.site' : '') }, res); return [st, js] }
+    const antes = enviados.length
+    ok.push((await pedir('outro'))[0] === 403 && (await pedir('semConfirmar'))[0] === 403 && (await pedir('esp'))[0] === 403 && (await pedir('nada'))[0] === 401 && enviados.length === antes)
+    const r1 = await pedir('dono')
+    ok.push(r1[0] === 200 && r1[1].ok === true && enviados.at(-1) === '5511900002222' && pegar('dono_avisos/ultimo/titulo') === 'Aviso de teste')
+    ok.push((await pedir('dono'))[0] === 429 && enviados.length === antes + 1)
+  } catch { ok.push(false) } finally { globalThis.fetch = fetchAntes; process.env = envAntes; console.log = logAntes }
+  trava(`Celular dos avisos: robôs usam o celular salvo e o teste é só do dono (${ok.filter(Boolean).length} de ${ok.length})`, ok.length === 7 && ok.every(Boolean)
+    && /require\('\.\/aviso-teste'\)/.test(ler('functions/index.js'))
+    && /if \[ "\$1" = sentinela \]; then[\s\S]*?aviso_teste\n  echo PUBLICADO_OK/.test(ler('functions/publicar-whatsapp.sh')) && /gcloud functions deploy avisoTesteDono[\s\S]*?--update-env-vars="\$W/.test(ler('functions/publicar-whatsapp.sh')))
+  const aj = ler('src/telas/Ajustes.tsx')
+  trava('Configurações › Avisos dos robôs: só o dono vê, com o cartão do canal (desenho A)', /const souDono = ehDono\(\)/.test(aj)
+    && /\.\.\.\(souDono \? \[\['robos', '', 'Avisos dos robôs'/.test(aj) && /\['Avisos e aplicativo', \['alertas', 'robos', 'instalar'\]\]/.test(aj)
+    && /aberto === 'robos'\) corpo = souDono && avisosDono \? <AvisoDono /.test(aj) && /export function AvisoDono\(/.test(ler('src/telas/AvisoDono.tsx'))
+    && /ref\(db, 'dono_avisos\/whatsapp'\)/.test(ler('src/lib/avisoDono.ts')))
+  // nenhum celular de verdade escrito no código (só os de mentira, com 0000, e o exemplo 99999)
+  const escritos = ['src/telas/AvisoDono.tsx', 'src/lib/avisoDono.ts', 'src/telas/Ajustes.tsx', 'functions/dono-aviso.js', 'functions/aviso-teste.js', 'functions/publicar-whatsapp.sh',
+    'scripts/regras.mjs', 'scripts/testar-regras-dono-avisos.mjs', '.github/workflows/central-robos.yml', '.github/workflows/aviso-dono.yml']
+    .flatMap((f) => (ler(f).replace(/\D+/g, ' ').match(/\b(?:55)?\d{2}9\d{8}\b/g) ?? []).filter((x) => !/0000|99999/.test(x)).map(() => f))
+  trava(`Celular dos avisos: nenhum número escrito no código${escritos.length ? ' — em: ' + [...new Set(escritos)].join(', ') : ''}`, escritos.length === 0)
+}
 await import('../src/chamada/trava.mjs')
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

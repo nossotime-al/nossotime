@@ -54,6 +54,9 @@ jobs:
       - name: Metas da Prefeitura, regras num banco de teste (sugestão 22, 14/12)
         # Gabinete põe metas de todas as pastas; o Secretário só da dele e não mexe na do Gabinete; ninguém apaga
         run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node scripts/testar-regras-metas.mjs"
+      - name: Celular dos avisos dos robôs, regras num banco de teste (dono 15/12)
+        # só o dono de verdade lê e grava; não apaga, não esvazia, só celular +55 DDD 9; o último aviso é do servidor
+        run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node scripts/testar-regras-dono-avisos.mjs"
   lixo:
     name: Lixo (código sem uso)
     runs-on: ubuntu-latest
