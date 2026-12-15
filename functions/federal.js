@@ -238,7 +238,9 @@ async function coletarTransferencias(lugar, { base, db, limiteMs } = {}) {
   chave()
   const estado = lugar.tipo === 'estado'
   // o estado inteiro passa de 3 mil registros por mês: prazo maior, e os meses recentes são relidos a cada 3 dias, não todo dia
-  const ate = Date.now() + (limiteMs ?? (estado ? 300000 : PRAZO_PADRAO))
+  // 15/12: o prazo daqui tem que acabar antes do limite da coleta (8 min), senão a coleta corta sem gravar nada
+  // ("demorou mais de 8 minutos" em Alagoas). Com folga de 25%, para a tempo, grava os meses lidos e o resto vem na próxima.
+  const ate = Date.now() + (limiteMs ? Math.max(60e3, Math.round(limiteMs * 0.75)) : (estado ? 300000 : PRAZO_PADRAO))
   const cidades = estado ? await cidadesDaUf(lugar.uf) : []
   const meses = mesesAtras(13) // mês atual + 12 anteriores
   const guardados = base && db ? ((await db().ref(`${base}/federal_transf_meses`).get()).val() || {}) : {}
