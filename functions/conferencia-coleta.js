@@ -3,7 +3,9 @@
  * nem no Claude, vocês não tem que acionar não, tem que trabalhar só".
  * Roda sozinha no fim de cada coleta diária (coleta-rodar.js: São Paulo às 6h e a reserva do GitHub). Para cada cliente
  * de verdade (o cliente de teste do robô fica de fora) confere:
- *  1. se cada fonte entrou (a que falhou fica com o último dado bom, mas o dono precisa saber);
+ *  1. se cada fonte entrou. 15/12 (dono): a que falhou fica com o último dado bom e tenta de novo na próxima coleta;
+ *     o dono só é avisado quando a mesma fonte falha 3 coletas seguidas (e depois a cada 7, se continuar caída),
+ *     com o nome da fonte, desde quando, a hora da última tentativa, o motivo e a data do último dado bom;
  *  2. se os convênios federais são do próprio cliente (prefeitura ou governo, não ONG, universidade ou outra cidade);
  *  3. se quem recebeu as transferências da União parece mesmo ser o cliente;
  *  4. se os avisos que saíram nesta coleta trazem os detalhes certos (onde, quem recebe, para quê, valor, datas);
@@ -19,6 +21,11 @@ const ehDoEstado = (n) => /\bestado\b|estadual|governo do|secretaria de estado/.
 const ehDoMunicipio = (n) => /\bmunicipio\b|prefeitura|\bmunicipal\b/.test(sem(n))
 const reais = (v) => (v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const curto = (t, n = 90) => { const s = String(t || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s }
+
+/** 15/12 (dono): avisa na 3ª coleta seguida com falha; se continuar caída, lembra a cada 7 coletas (10ª, 17ª...). */
+const avisarAgora = (n) => n === 3 || (n > 3 && (n - 3) % 7 === 0)
+const quando = (t) => new Date(t).toLocaleString('pt-BR', { timeZone: 'America/Maceio', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+const diaDe = (t) => new Date(t).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' })
 
 /** Cliente de teste (robô de telas e afins): não é cliente de verdade, não entra na conferência. */
 const ehTeste = (grupo) => grupo.length > 0 && grupo.every((c) => c.teste_robo || /(^|-)teste(-|$)/.test(String(c.id || '')))
@@ -54,14 +61,22 @@ function conferirCliente({ nome, resumo, lugar, dados = {}, avisos = [], fontes 
   const out = []
   const nomeFonte = (id) => (fontes.find((f) => f.id === id) || {}).nome || id
   const falhas = resumo.falhou || []
+  const seguidas = resumo.seguidas || {}
   const lugarFalhou = falhas.find((f) => /^lugar:/.test(f))
-  if (lugarFalhou) return [`${nome}: não achei a cidade ou o estado do cliente no IBGE, então nenhuma fonte foi atualizada hoje`]
+  if (lugarFalhou) {
+    const s = seguidas.lugar
+    return s && !avisarAgora(s.n) ? [] : [`${nome}: não achei a cidade ou o estado do cliente no IBGE${s && s.n > 1 ? ` (${s.n} coletas seguidas, desde ${quando(s.desde)})` : ''}, então nenhuma fonte foi atualizada`]
+  }
 
-  // 1. fontes que não entraram
+  // 1. fontes que não entraram (só avisa na 3ª coleta seguida com falha)
   for (const f of falhas) {
     const [id, ...resto] = f.split(': ')
-    if (/^alertas /.test(id)) { out.push(`${nome}: os avisos de ${nomeFonte(id.replace(/^alertas /, ''))} não saíram (${curto(resto.join(': '), 70)})`); continue }
-    out.push(`${nome}, ${nomeFonte(id)}: não atualizou hoje e ficou o último dado (${curto(resto.join(': '), 70)})`)
+    const motivo = curto(resto.join(': '), 90)
+    if (/^alertas /.test(id)) { out.push(`${nome}: os avisos de ${nomeFonte(id.replace(/^alertas /, ''))} não saíram (${motivo})`); continue }
+    const s = seguidas[id]
+    if (s && !avisarAgora(s.n)) continue
+    if (s) out.push(`${nome}, ${nomeFonte(id)}: falhou ${s.n} coletas seguidas (desde ${quando(s.desde)}; última tentativa ${quando(s.agora || Date.now())}). Motivo: ${motivo}. ${s.ultimo_bom ? `O quadro continua com o dado de ${diaDe(s.ultimo_bom)}` : 'Ainda não há dado bom desta fonte'}`)
+    else out.push(`${nome}, ${nomeFonte(id)}: não atualizou e ficou o último dado (${motivo})`)
   }
   if (!lugar) return out
 
@@ -192,4 +207,4 @@ async function conferirColeta({ db, resultados, desde, FONTES, instituicaoDe, av
   return problemas
 }
 
-module.exports = { conferirColeta, conferirCliente, montarAviso, ehTeste, doCliente }
+module.exports = { conferirColeta, conferirCliente, montarAviso, ehTeste, doCliente, avisarAgora }

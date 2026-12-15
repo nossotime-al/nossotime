@@ -43,6 +43,8 @@ Module._load = function (pedido, ...resto) {
   return carregar.call(this, pedido, ...resto)
 }
 global.fetch = async () => { throw new Error('sem internet no teste') }
+// 15/12: a segunda chance da fonte que caiu espera 1 minuto na coleta de verdade; no teste, nada
+process.env.COLETA_ESPERA_MS = '0'
 
 /* ---------- testes */
 const testes = []
@@ -807,6 +809,83 @@ teste('Segurança pública: ligado na coleta só diária, no quadro da tela, na 
   assert.ok(torto.length === 1 && /negativos ou fora do tamanho em armas/.test(torto[0]), torto.join(' | '))
   const cidades = conf({ ...bom, cidades: [{ nome: 'Maceió', cvli: [4, 3] }, { nome: 'Arapiraca', cvli: [3, 0] }] })
   assert.ok(cidades.length === 1 && /as cidades somam 7 mortes violentas, mais que o estado inteiro \(5\)/.test(cidades[0]), cidades.join(' | '))
+})
+
+
+teste('fonte que cai: segunda chance na mesma rodada, conta as coletas seguidas e só avisa o dono na 3ª (dono 15/12)', async () => {
+  const lugarPronto = { tipo: 'municipio', nome: 'Teste', uf: 'AL', codigo: '2704302' }
+  const rodar = (fontes, so) => coleta.coletarInstituicao('t3', [], Date.now(), so || null, { fontes, lugarPronto, log: () => undefined })
+  // conexão caiu uma vez: a segunda chance pega e não fica erro
+  let vezes = 0
+  const instavel = { id: 'emendas', nome: 'Emendas', coletar: async () => { if (vezes++ === 0) throw new Error('conexão caiu'); return { valor: 5 } } }
+  dados.instituicoes_extensoes = { t3: { indicadores: {} } }
+  let r = await rodar([instavel])
+  assert.ok(r.ok.includes('emendas') && !r.falhou.length && vezes === 2, 'segunda chance não rodou: ' + JSON.stringify(r))
+  // site fora do ar sempre: o dado bom fica, a conta sobe a cada coleta inteira
+  const fora = { id: 'compras_pncp', nome: 'Compras e contratos', coletar: async () => { throw new Error('PNCP fora do ar (503)') } }
+  dados.instituicoes_extensoes.t3.indicadores.compras_pncp = { valor: 7, coletado_em: Date.UTC(2026, 11, 12, 9) }
+  for (let i = 1; i <= 3; i++) {
+    r = await rodar([fora])
+    assert.strictEqual(dados.instituicoes_extensoes.t3.indicadores.compras_pncp.falhas_seguidas, i)
+    assert.strictEqual(r.seguidas.compras_pncp.n, i)
+  }
+  assert.strictEqual(dados.instituicoes_extensoes.t3.indicadores.compras_pncp.valor, 7, 'falha apagou o dado bom')
+  // "Atualizar agora" (só algumas fontes) não conta como coleta seguida
+  await rodar([fora], ['compras_pncp'])
+  assert.strictEqual(dados.instituicoes_extensoes.t3.indicadores.compras_pncp.falhas_seguidas, 3)
+  // voltou: a conta zera
+  await rodar([{ id: 'compras_pncp', nome: 'Compras e contratos', coletar: async () => ({ valor: 8 }) }])
+  const volta = dados.instituicoes_extensoes.t3.indicadores.compras_pncp
+  assert.ok(volta.valor === 8 && !volta.erro && !volta.falhas_seguidas, 'dado bom tem que zerar a conta: ' + JSON.stringify(volta))
+  // limite de tempo não ganha segunda chance (a coleta não pode passar da hora)
+  assert.match(ler('functions/coleta.js'), /!\/demorou mais de\/\.test\(erro\)/)
+
+  // conferência: 1ª e 2ª falha ficam quietas; 3ª avisa com fonte, desde quando, hora, motivo e data do último dado bom
+  const { conferirCliente, avisarAgora } = require('./conferencia-coleta')
+  const fontes = [{ id: 'compras_pncp', nome: 'Compras e contratos' }]
+  const conf = (n) => conferirCliente({ nome: 'Prefeitura de Maceió', resumo: { ok: [], falhou: ['compras_pncp: PNCP fora do ar (503)'],
+    seguidas: { compras_pncp: { n, desde: Date.UTC(2026, 11, 13, 9, 2), agora: Date.UTC(2026, 11, 15, 9, 5), ultimo_bom: Date.UTC(2026, 11, 12, 9) } } }, lugar: null, fontes })
+  assert.deepStrictEqual(conf(1), []); assert.deepStrictEqual(conf(2), [])
+  const t = conf(3).join(' | ')
+  assert.match(t, /Compras e contratos: falhou 3 coletas seguidas \(desde 13\/12, 06:02; última tentativa 15\/12, 06:05\)\. Motivo: PNCP fora do ar \(503\)\. O quadro continua com o dado de 12\/12\/2026/, t)
+  assert.deepStrictEqual(conf(4), [], 'não pode avisar todo dia depois da 3ª')
+  assert.ok(avisarAgora(10) && avisarAgora(17) && !avisarAgora(11), 'lembrete a cada 7 coletas se continuar caída')
+  // o quadro mostra o dado anterior com a data (tela)
+  assert.match(ler('src/telas/Desatualizado.tsx'), /Mostrando o último dado bom, de/)
+  for (const tela of ['DadosTela', 'RecursosFederais', 'ComprasContratos', 'EducacaoMerenda', 'EmpregoFormal', 'SegurancaPublica', 'RaioxSaude', 'DadosPublicos'])
+    assert.match(ler(`src/telas/${tela}.tsx`), /<Desatualizado d=|<Desatualizado \/>|Desatualizado d=\{d\}/, `${tela} sem o aviso de dado anterior`)
+})
+
+
+teste('vigia da coleta: avisa quando a rotina do Google ou a coleta ficam 2 horas paradas, uma vez só (dono 15/12)', async () => {
+  const { conferir, vigiar } = require('./vigia-coleta')
+  const H = 3600e3
+  const as = (dia, h, m = 0) => Date.UTC(2026, 11, dia, h + 3, m) // hora de Maceió
+  const bom = { rotina_google: as(15, 9, 0), por_onde: { 'google-sao-paulo': { em: as(15, 6, 40) } }, ultima_rodada: { em: as(15, 6, 40), onde: 'google-sao-paulo' } }
+  assert.deepStrictEqual(conferir(bom, as(15, 9, 25)), [], 'tudo em dia não pode avisar')
+  // rotina parada há mais de 2 horas
+  const parada = conferir({ ...bom, rotina_google: as(14, 10, 0) }, as(15, 9, 25))
+  assert.ok(parada.some((p) => /Robôs do Google parados/.test(p.titulo) && /14\/12, 10:00/.test(p.texto)), JSON.stringify(parada))
+  // caso de 15/12: a coleta das 6h não rodou (a última foi ontem); às 7h ainda não avisa, às 8h avisa
+  const ontem = { ...bom, por_onde: { 'google-sao-paulo': { em: as(14, 6, 30) } } }
+  assert.deepStrictEqual(conferir(ontem, as(15, 7, 25)).filter((p) => /6h/.test(p.titulo)), [])
+  assert.ok(conferir(ontem, as(15, 8, 25)).some((p) => p.titulo === 'Coleta das 6h não rodou'))
+  // a reserva do GitHub ter rodado não esconde que a principal falhou
+  assert.ok(conferir({ ...ontem, ultima_rodada: { em: as(15, 7, 30), onde: 'github' } }, as(15, 8, 25)).some((p) => p.titulo === 'Coleta das 6h não rodou'))
+  // nenhuma coleta em 26 horas; coleta travada
+  assert.ok(conferir({ ...bom, ultima_rodada: { em: as(14, 6, 0) } }, as(15, 9, 0)).some((p) => /26 horas/.test(p.titulo)))
+  assert.ok(conferir({ ...bom, em_andamento: { em: as(15, 6, 0), onde: 'google-sao-paulo' } }, as(15, 8, 25)).some((p) => /travou/.test(p.titulo)))
+  // uma vez só: depois de avisar, a mesma falha não repete na hora seguinte
+  dados.coleta_status = { ...ontem }
+  const avisos = []
+  const db = () => ({ ref })
+  await vigiar({ db, avisar: async (t) => avisos.push(t), agora: as(15, 8, 25), log: () => undefined })
+  await vigiar({ db, avisar: async (t) => avisos.push(t), agora: as(15, 9, 25), log: () => undefined })
+  assert.deepStrictEqual(avisos, ['Coleta das 6h não rodou'])
+  // ligado nos lugares certos
+  assert.match(ler('.github/workflows/vigia-coleta.yml'), /cron: '25 \* \* \* \*'/)
+  assert.match(ler('gcp/rotina.sh'), /vigia-coleta-rodar\.js --batida/)
+  assert.match(ler('functions/coleta-rodar.js'), /coleta_status\/por_onde\/\$\{ONDE\}/)
 })
 
 ;(async () => {

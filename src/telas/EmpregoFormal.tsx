@@ -8,6 +8,7 @@
  * Só a cidade (ou o estado) do cliente: nada de comparação com outras cidades (regra do dono).
  */
 import { useEffect, useRef, useState } from 'react'
+import { Desatualizado } from './Desatualizado'
 import { Icone } from '../icones'
 import { numBR } from '../lib/numero'
 
@@ -204,6 +205,7 @@ export function PainelEmprego({ d, local }: { d: EmpregoCaged | null | undefined
       </div>
       {d.aviso && <p className="dica">{d.aviso}</p>}
       <p className="dp-data"><Icone n="relogio" t={13} /><span>Coletado {dia(d.coletado_em)} · Novo Caged, Ministério do Trabalho · sai no fim do mês seguinte</span></p>
+      <Desatualizado d={d} />
       {alvo && <Folha alvo={alvo} d={d} local={local} fechar={() => setAlvo(null)} trocar={setAlvo} />}
     </section>
   )

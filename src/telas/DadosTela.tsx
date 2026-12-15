@@ -4,6 +4,7 @@ import { BotoesAnalise } from './AnaliseIA'
 import { useEffect, useRef, useState } from 'react'
 import { onValue, ref } from 'firebase/database'
 import { auth, db, INST } from '../lib/firebase'
+import { Desatualizado, type ComFalha } from './Desatualizado'
 import { Icone } from '../icones'
 import type { Indicador } from './DadosPublicos'
 import { BotaoRelatorioTela } from './Relatorio'
@@ -290,7 +291,7 @@ function Barras({ linhas, u = '%', max = 100 }: { linhas: { nome: string; valor:
     </div>
   ))}</>
 }
-const Data = ({ em, fonte }: { em?: number; fonte?: string }) => <p className="dp-data"><Icone n="relogio" t={13} /><span>Coletado em {dia(em)} · {fonte}</span></p>
+const Data = ({ em, fonte, d }: { em?: number; fonte?: string; d?: ComFalha }) => <><p className="dp-data"><Icone n="relogio" t={13} /><span>Coletado em {dia(em)} · {fonte}</span></p><Desatualizado d={d} /></>
 const UFS: Record<string, string> = { AC: 'Acre', AL: 'Alagoas', AP: 'Amapá', AM: 'Amazonas', BA: 'Bahia', CE: 'Ceará', DF: 'Distrito Federal', ES: 'Espírito Santo', GO: 'Goiás', MA: 'Maranhão', MT: 'Mato Grosso', MS: 'Mato Grosso do Sul', MG: 'Minas Gerais', PA: 'Pará', PB: 'Paraíba', PR: 'Paraná', PE: 'Pernambuco', PI: 'Piauí', RJ: 'Rio de Janeiro', RN: 'Rio Grande do Norte', RS: 'Rio Grande do Sul', RO: 'Rondônia', RR: 'Roraima', SC: 'Santa Catarina', SP: 'São Paulo', SE: 'Sergipe', TO: 'Tocantins' }
 
 type Lugar3 = { pib?: number | null; populacao?: number | null; ano_populacao?: number; pib_per_capita?: number | null; renda_media?: number | null; escolaridade?: { sem_fundamental: number | null; fundamental: number | null; medio: number | null; superior: number | null } }
@@ -334,7 +335,7 @@ function PainelPerfil({ pf, lugar }: { pf: Perfil | null | undefined; lugar: Lug
           ]} />
           {(pf.estado?.escolaridade || pf.brasil?.escolaridade) && <p className="dp-frase">Superior completo: {pct(esc.superior ?? 0)}% {pf.estado?.escolaridade ? `· ${nomeEstado} ${pct(pf.estado.escolaridade.superior ?? 0)}%` : ''} {pf.brasil?.escolaridade ? `· Brasil ${pct(pf.brasil.escolaridade.superior ?? 0)}%` : ''}</p>}
         </>}
-        <Data em={pf.coletado_em} fonte={pf.fonte} />
+        <Data em={pf.coletado_em} fonte={pf.fonte} d={pf} />
       </>}
     </section>
   )
@@ -356,7 +357,7 @@ function PainelIbge({ lugar, alfa }: { lugar: Lugar | null | undefined; alfa: In
       {alfa && <>
         <Barras linhas={[{ nome: nome || 'Aqui', valor: alfa.valor, aqui: true }, ...(est != null ? [{ nome: UFS[alfa.comparar?.estado_nome ?? ''] ?? 'Estado', valor: est }] : []), ...(br != null ? [{ nome: 'Brasil', valor: br }] : [])]} />
         <p className="dp-frase">{frase}</p>
-        <Data em={alfa.coletado_em} fonte={alfa.fonte} />
+        <Data em={alfa.coletado_em} fonte={alfa.fonte} d={alfa} />
       </>}
     </section>
   )
@@ -399,7 +400,7 @@ function PainelEmendas({ em, area, local }: { em: Emendas | null | undefined; ar
           {lista.slice(0, 30).map((e) => (
             <div key={e.codigo} className="dp-item"><span><b>{e.subarea || e.area}</b><small>{e.autor} · {e.ano}{!area && escolha === 'todas' ? ' · ' + e.area : ''}</small></span><span className="dp-v"><b>{reais(e.empenhado)}</b><small>pago {reais(e.pago)}</small></span></div>
           ))}</>}
-        <Data em={em.coletado_em} fonte={em.fonte} />
+        <Data em={em.coletado_em} fonte={em.fonte} d={em} />
       </>}
     </section>
   )
@@ -461,7 +462,7 @@ function PainelSiconfi({ sc, area }: { sc: Siconfi | null | undefined; area: str
           <Barras u="" max={maior} linhas={areas.slice(0, 12).map(([k, a]) => ({ nome: a.nome, valor: a.empenhado ?? 0, aqui: k === 'saude' || k === 'educacao', texto: reais(a.empenhado ?? 0) }))} /></>}
       </>}
       {avisoSaude}
-      {sc && <Data em={sc.coletado_em} fonte={sc.fonte} />}
+      {sc && <Data em={sc.coletado_em} fonte={sc.fonte} d={sc} />}
     </section>
   )
 }
@@ -497,7 +498,7 @@ function PainelRepasses({ rp, area, local }: { rp: Repasses | null | undefined; 
       {rp && area && area !== 'saude' && area !== 'educacao' && <p className="dica">Os impostos que o Estado repassa não vêm separados por área, e a lei só fixa parte mínima para Saúde e Educação. Abaixo, os convênios das secretarias estaduais para a sua área.</p>}
       {rp?.convenios && <ConveniosEstado c={rp.convenios} area={area} />}
       {(area === 'saude' || area === 'educacao' || !area) && aviso}
-      {rp && <Data em={rp.coletado_em} fonte={rp.fonte} />}
+      {rp && <Data em={rp.coletado_em} fonte={rp.fonte} d={rp} />}
     </section>
   )
 }
@@ -508,9 +509,10 @@ function ConveniosEstado({ c, area }: { c: ConveniosAL; area: string | null }) {
   const areas = Object.entries(c.por_area ?? {}).sort(([, a], [, b]) => b.total - a.total)
   return <>
     <p className="dp-sec">CONVÊNIOS DO ESTADO{c.periodo ? ` · ${c.periodo.replace('-', ' a ')}` : ''}</p>
-    {c.erro && <p className="dica">Os convênios não vieram nesta coleta ({c.erro}). Tentamos de novo na próxima.</p>}
-    {!c.erro && !area && areas.length > 0 && <Barras u="" max={areas[0][1].total || 1} linhas={areas.map(([k, a]) => ({ nome: `${a.nome} (${a.quantos})`, valor: a.total, aqui: k === 'saude' || k === 'educacao', texto: reais(a.total) }))} />}
-    {!c.erro && itens.length === 0 && <p className="dica">{area ? 'Nenhum convênio do Estado para a sua área no período.' : 'Nenhum convênio do Estado com a cidade no período.'}</p>}
+    {c.erro && !c.itens && <p className="dica">Os convênios não vieram nesta coleta ({c.erro}). Tentamos de novo na próxima.</p>}
+    {c.erro && c.itens && <p className="dica">Os convênios não vieram nesta coleta. Abaixo, a lista da coleta anterior. Tentamos de novo na próxima.</p>}
+    {!area && areas.length > 0 && <Barras u="" max={areas[0][1].total || 1} linhas={areas.map(([k, a]) => ({ nome: `${a.nome} (${a.quantos})`, valor: a.total, aqui: k === 'saude' || k === 'educacao', texto: reais(a.total) }))} />}
+    {(!c.erro || c.itens) && itens.length === 0 && <p className="dica">{area ? 'Nenhum convênio do Estado para a sua área no período.' : 'Nenhum convênio do Estado com a cidade no período.'}</p>}
     {itens.slice(0, 15).map((i) => <div key={i.convenio + i.recebedor} className="dp-item"><span><b>{i.descricao || 'Convênio ' + i.convenio}</b><small>{i.concedente} → {i.recebedor} · nº {i.convenio}</small></span><span className="dp-v"><b>{reais(i.total)}</b></span></div>)}
     {itens.length > 15 && <p className="dica">E mais {itens.length - 15} convênios.</p>}
   </>
@@ -557,7 +559,7 @@ function PainelEducacao({ ed }: { ed: EducacaoInep | null | undefined }) {
         ))}
         {escolas.length > 60 && <p className="dica">Mostrando 60 de {escolas.length}. Use a busca para achar uma escola.</p>}
       </>}
-      {ed && <Data em={ed.coletado_em} fonte={ed.fonte} />}
+      {ed && <Data em={ed.coletado_em} fonte={ed.fonte} d={ed} />}
     </section>
   )
 }
@@ -613,7 +615,7 @@ function Doencas({ sn, estado }: { sn: SinanDados | null; estado?: boolean }) {
           <a key={id} className="dp-item dp-link" href={d.link} target="_blank" rel="noreferrer"><span><b>{d.nome}</b><small>sem série no app · painel oficial</small></span><span className="dp-v"><Icone n="seta" t={16} /></span></a>
         ))}
       </>}
-      {sn && <Data em={sn.coletado_em} fonte={sn.fonte} />}
+      {sn && <Data em={sn.coletado_em} fonte={sn.fonte} d={sn} />}
     </section>
   )
 }
@@ -654,7 +656,7 @@ function Vacinacao({ pn: pnBruto, estado }: { pn: PniDados | null; estado?: bool
         {verDoses && (pn.vacinas ?? []).map((v) => (
           <div key={v.nome} className="dp-item"><span><b>{v.nome}</b><small>{(v.doses ?? []).slice(0, 4).map((d) => `${d.dose}: ${n(d.n)}`).join(' · ')}</small></span><span className="dp-v"><b>{n(v.total)}</b><small>doses</small></span></div>
         ))}
-        <Data em={pn.coletado_em} fonte={pn.fonte} />
+        <Data em={pn.coletado_em} fonte={pn.fonte} d={pn} />
       </>}
     </section>
   )
@@ -699,7 +701,7 @@ function PainelDatasus({ cn, lt, sn, pn, sh, sa, so, nv, sc2, sv, estado, only }
             <div key={u.cnes} className="dp-item"><span><b>{u.nome}</b><small>{u.tipo} · CNES {u.cnes}{u.bairro ? ` · ${u.bairro}` : ''}</small>{u.endereco && <small>{u.endereco}</small>}</span></div>
           ))}
           {unidades.length > 60 && <p className="dica">Mostrando 60 de {unidades.length}. Use a busca para achar uma unidade.</p>}
-          <Data em={cn.coletado_em} fonte={cn.fonte} />
+          <Data em={cn.coletado_em} fonte={cn.fonte} d={cn} />
         </>}
       </section>
       </>}
@@ -724,7 +726,7 @@ function PainelDatasus({ cn, lt, sn, pn, sh, sa, so, nv, sc2, sv, estado, only }
           {verHosp && (lt.hospitais ?? []).map((h) => (
             <div key={h.cnes} className="dp-item"><span><b>{h.nome}</b><small>{h.publico ? 'Público' : 'Particular'} · {h.sus} SUS · {h.uti} UTI</small></span><span className="dp-v"><b>{n(h.existentes)}</b><small>leitos</small></span></div>
           ))}
-          <Data em={lt.coletado_em} fonte={lt.fonte} />
+          <Data em={lt.coletado_em} fonte={lt.fonte} d={lt} />
         </>}
       </section>}
       {!only && <section className="bloco dp-card dp-pagina">
@@ -787,7 +789,7 @@ function PainelAssistencia({ cu, estado }: { cu: CadUnico | null | undefined; es
           </div>
           <small className="dp-doenca-r">{serie[0].mes.slice(4)}/{serie[0].mes.slice(0, 4)} a {serie[serie.length - 1].mes.slice(4)}/{serie[serie.length - 1].mes.slice(0, 4)} · {n(serie[serie.length - 1][ver])} no último mês</small>
         </>}
-        <Data em={cu?.coletado_em} fonte={cu?.fonte} />
+        <Data em={cu?.coletado_em} fonte={cu?.fonte} d={cu} />
       </>}
     </section>
   )
@@ -841,7 +843,7 @@ function Internacoes({ sh, estado }: { sh: SihDados | null; estado?: boolean }) 
           </div>
           <small className="dp-doenca-r">{serie[0].mes.slice(5)}/{serie[0].mes.slice(0, 4)} a {serie[serie.length - 1].mes.slice(5)}/{serie[serie.length - 1].mes.slice(0, 4)}</small>
         </>}
-        <Data em={sh?.coletado_em} fonte={sh?.fonte} />
+        <Data em={sh?.coletado_em} fonte={sh?.fonte} d={sh} />
       </>}
     </section>
   )
@@ -884,7 +886,7 @@ function Ambulatorial({ sa, estado }: { sa: SiaDados | null; estado?: boolean })
         {ver && (sa.grupos ?? []).filter((g) => !g.id).map((g) => (
           <div key={g.codigo} className="dp-item"><span><b>{g.nome}</b><small>{g.ano_passado ? `${n(g.ano_passado)} em ${sa.ano_passado_rotulo}` : ''}</small></span><span className="dp-v"><b>{n(g.ultimo)}</b><small>no mês</small></span></div>
         ))}
-        <Data em={sa.coletado_em} fonte={sa.fonte} />
+        <Data em={sa.coletado_em} fonte={sa.fonte} d={sa} />
       </>}
     </section>
   )
@@ -932,7 +934,7 @@ function Mortalidade({ so, estado }: { so: SimDados | null; estado?: boolean }) 
           </div>
           <div className="dp-anos-r">{anos.map((a) => <span key={a.ano}>{a.ano}</span>)}</div>
         </>}
-        <Data em={so.coletado_em} fonte={so.fonte} />
+        <Data em={so.coletado_em} fonte={so.fonte} d={so} />
       </>}
     </section>
   )
@@ -978,7 +980,7 @@ function Nascimentos({ nv, estado }: { nv: SinascDados | null; estado?: boolean 
           <div className="dp-anos-r">{serie.map((x) => <span key={x.ano}>{x.ano}</span>)}</div>
         </>}
         <p className="dica">Os nascidos vivos também são a base da cobertura de vacina do bloco de Vacinação, como o Ministério faz.</p>
-        <Data em={nv?.coletado_em} fonte={nv?.fonte} />
+        <Data em={nv?.coletado_em} fonte={nv?.fonte} d={nv} />
       </>}
     </section>
   )
@@ -1021,7 +1023,7 @@ function Rastreamento({ sc, estado }: { sc: SiscanDados | null; estado?: boolean
           </div>
         )
       })}
-      {sc && <Data em={sc.coletado_em} fonte={sc.fonte} />}
+      {sc && <Data em={sc.coletado_em} fonte={sc.fonte} d={sc} />}
     </section>
   )
 }
@@ -1074,7 +1076,7 @@ function Nutricional({ sv, estado }: { sv: SisvanDados | null; estado?: boolean 
           </div>
         ))}
         <small className="dp-doenca-r">Porcentagens sobre os atendimentos com classificação. Crianças e adolescentes pelo IMC para a idade; idosos pela régua do SISVAN, em que sobrepeso inclui obesidade; gestantes pelo IMC por semana de gestação.</small>
-        <Data em={sv?.coletado_em} fonte={sv?.fonte} />
+        <Data em={sv?.coletado_em} fonte={sv?.fonte} d={sv} />
       </>}
     </section>
   )

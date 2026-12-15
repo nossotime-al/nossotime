@@ -1,0 +1,30 @@
+name: Vigia da coleta
+# Dono 15/12: de hora em hora confere se a coleta de dados públicos e a rotina do Google estão rodando
+# (functions/vigia-coleta.js). Duas horas sem rodar = aviso ao dono no celular e no WhatsApp (quando a conta dele
+# tiver celular). Cada problema avisa uma vez. Repositório público: não gasta minutos pagos (~1 minuto por rodada).
+on:
+  schedule:
+    - cron: '25 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: vigia-coleta
+jobs:
+  vigiar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: functions
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --omit=dev --no-audit --no-fund --loglevel=error
+        working-directory: functions
+      - run: node vigia-coleta-rodar.js
+        working-directory: functions
+        env:
+          FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
+          WHATSAPP_TOKEN: ${{ secrets.WHATSAPP_TOKEN }}
+          WHATSAPP_NUMERO_ID: ${{ secrets.WHATSAPP_NUMERO_ID }}

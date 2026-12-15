@@ -8,6 +8,7 @@
  * Agricultura familiar não entra: o FNDE não publica o percentual por cidade num formato que o robô leia sozinho.
  */
 import { useEffect, useRef, useState } from 'react'
+import { Desatualizado } from './Desatualizado'
 import { Icone } from '../icones'
 import { numBR } from '../lib/numero'
 
@@ -232,8 +233,8 @@ export function PainelEducMerenda({ d, local }: { d: EducacaoGasto | null | unde
           <Meses serie={serie} alto={56} />
         </button>
       ) : <p className="dica">Os repasses da merenda aparecem depois da próxima leitura das transferências da União.</p>}
-      {d.erro && <p className="dica">A última busca não deu certo; estes são os dados da busca anterior.</p>}
       <p className="dp-data"><Icone n="relogio" t={13} /><span>Coletado em {dia(d.coletado_em)} · {d.fonte || 'Tesouro Nacional (SIOPE) e Portal da Transparência (PNAE)'}</span></p>
+      <Desatualizado d={d} />
       {q && <Folha q={q} d={d} fechar={() => setQ(null)} local={local} />}
     </section>
   )

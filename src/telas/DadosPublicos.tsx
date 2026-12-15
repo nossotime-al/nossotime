@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { numBR } from '../lib/numero'
 import { onValue, ref } from 'firebase/database'
 import { db, INST } from '../lib/firebase'
+import { Desatualizado } from './Desatualizado'
 import { Icone } from '../icones'
 import './dados-publicos.css'
 
@@ -48,6 +49,7 @@ export function VistaIndicador({ d, titulo, sub, abrir }: { d: Indicador | null;
         </div>
       ))}
       {linhas.length > 0 && <p className="dp-data"><Icone n="relogio" t={13} /><span>Coletado em {dia(d?.coletado_em)} · {d?.fonte ?? 'IBGE'}</span></p>}
+      {linhas.length > 0 && <Desatualizado d={d} />}
     </section>
   )
 }

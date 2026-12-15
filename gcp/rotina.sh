@@ -32,6 +32,8 @@ if baixar "cache/nm-$CHAVE.tgz" nm.tgz && tar xzf nm.tgz -C functions; then echo
 else (cd functions && npm install --omit=dev --no-audit --no-fund --loglevel=error >/dev/null) && tar czf nm.tgz -C functions node_modules && subir "cache/nm-$CHAVE.tgz" nm.tgz && echo "bibliotecas instaladas e guardadas"; fi
 export ROBO_NA_NUVEM=1
 
+# 15/12 (dono): bate o ponto toda hora; o vigia do GitHub (vigia-coleta.yml) avisa se ficar 2 horas sem bater
+[ -f functions/vigia-coleta-rodar.js ] && (cd functions && node vigia-coleta-rodar.js --batida)
 echo "== cobranças =="; (cd functions && node cobrancas-rodar.js)
 # 14/12 (sugestão 3): comandos e tarefas que se repetem toda semana ou todo mês; cria o próximo cartão na hora certa
 echo "== repetições =="; (cd functions && node repeticoes-rodar.js)
