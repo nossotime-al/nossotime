@@ -665,6 +665,44 @@ const FONTES = [
   ...require('./raiox').FONTES_RAIOX,
   // Recursos federais (dono 11/12): transferências da União por ministério, convênios e benefícios federais
   ...require('./federal').FONTES_FEDERAIS,
+  {
+    // Sugestão 24 (dono 14/12, opção A): compras abertas e contratos do cliente no PNCP, separados por secretaria.
+    // Só órgãos do próprio cliente (functions/pncp.js). O CNPJ do ente vem do Tesouro; os fundos e autarquias o PNCP mostra.
+    id: 'compras_pncp',
+    nome: 'Compras e contratos (PNCP)',
+    async coletar(lugar, { antigo, limiteMs }) {
+      const e = (await entes().catch(() => new Map())).get(String(lugar.codigo)) || {}
+      // prazo próprio abaixo do limite da fonte: grava o que já leu (parcial) antes de ser cortado
+      const prazoMs = Math.max(60e3, Math.round((limiteMs || LIMITE_MIN.compras_pncp * 60e3) * 0.75))
+      return require('./pncp').coletarPncp(lugar, { cnpjEnte: e.cnpj, antigo, prazoMs })
+    },
+  },
+  {
+    // Sugestão 25 (dono 15/12, opção A): gasto com educação (mínimos da lei do Anexo 14 do Siconfi, gerado pelo SIOPE,
+    // e gasto por aluno) e merenda escolar (PNAE) mês a mês, que as transferências da União já leram. Fica por último
+    // na lista e espera as transferências (DEPOIS), para pegar a merenda desta mesma rodada (functions/educacao-gasto.js).
+    id: 'educacao_gasto',
+    nome: 'Educação e merenda',
+    async coletar(lugar, { base, db: banco }) {
+      const esfera = lugar.tipo === 'estado' ? 'E' : 'M'
+      // fonte que falhou depois guarda o erro junto do último dado bom: o dado continua valendo
+      const ler = async (id) => (await banco().ref(`${base}/${id}`).get()).val()
+      const [ultimo, inep, transf] = await Promise.all([ultimoRreo(lugar.codigo, esfera).catch(() => null), ler('educacao_inep'), ler('transferencias_federais')])
+      return require('./educacao-gasto').coletarEducacaoGasto(lugar, { siconfi, ultimo, inep, transf })
+    },
+  },
+  {
+    // Sugestão 26 (dono escolheu a opção A, 15/12): emprego com carteira (Novo Caged). Microdados do Brasil inteiro no FTP do
+    // Ministério do Trabalho (functions/caged.js): cada mês é baixado uma vez, serve a todos os clientes e fica guardado por
+    // publicação em .../indicadores/caged_pub/{AAAAMM}. Só na coleta diária.
+    id: 'emprego_caged',
+    nome: 'Emprego formal (Novo Caged)',
+    async coletar(lugar, { base, db: banco, limiteMs }) {
+      const no = (p) => banco().ref(`${base}/caged_pub${p ? '/' + p : ''}`)
+      const guardadas = (await no().get()).val() || {}
+      return require('./caged').coletarCaged(lugar, { guardadas, limiteMs, gravar: (p, v) => no(p).set(v), apagar: (p) => no(p).remove() })
+    },
+  },
 ]
 
 /* ------------------------------------------------------------------ rodada */
@@ -675,11 +713,11 @@ const FONTES = [
  *  - o registro mostra cada fonte terminando, com o tempo dela. */
 const FILAS = { sinasc: 'tabnet', sih: 'tabnet', sia: 'tabnet', sim: 'tabnet', siscan: 'tabnet',
   rx_hospitais: 'tabnet', rx_estrutura: 'tabnet', rx_producao: 'tabnet', rx_evitaveis: 'tabnet', rx_vida: 'tabnet', rx_doencas: 'tabnet', rx_cancer: 'tabnet' }
-const DEPOIS = { pni: 'sinasc' } // a vacinação usa os nascidos vivos como população-alvo
+const DEPOIS = { pni: 'sinasc', educacao_gasto: 'transferencias_federais' } // a vacinação usa os nascidos vivos; a merenda vem das transferências
 // raio-x: na sonda de 11/12 cada fonte levou de 2 a 90 segundos; o limite dá folga sem passar da trava da coleta diária
 const LIMITE_MIN = { pni: 40, sisvan: 60, educacao_inep: 20, repasses_estado: 15, cadunico: 15, emendas: 15,
   rx_hospitais: 3, rx_estrutura: 3, rx_producao: 3, rx_evitaveis: 2, rx_vida: 3, rx_doencas: 4, rx_cancer: 2, rx_aps: 3, rx_planos: 3,
-  transferencias_federais: 8, convenios_federais: 5, beneficios_federais: 5 }
+  transferencias_federais: 8, convenios_federais: 5, beneficios_federais: 5, compras_pncp: 8, educacao_gasto: 5, emprego_caged: 45 }
 const LIMITE_PADRAO = 10
 const seg = (t) => `${Math.round((Date.now() - t) / 1000)}s`
 const hora = () => new Date().toISOString().slice(11, 19)
@@ -714,7 +752,7 @@ async function coletarInstituicao(inst, grupo, agora, soFontes, { fator = 1, log
     const min = Math.max(1, Math.round((LIMITE_MIN[f.id] || LIMITE_PADRAO) * fator))
     try {
       const antigo = (await db().ref(`${base}/${f.id}`).get()).val()
-      const d = await comLimite(f.coletar(lugar, { grupo, antigo, base, db }), min, f.nome)
+      const d = await comLimite(f.coletar(lugar, { grupo, antigo, base, db, limiteMs: min * 60e3 }), min, f.nome)
       // dado bom: grava por cima, com a data da coleta
       await db().ref(`${base}/${f.id}`).set({ ...d, nome: f.nome, local_nome: lugar.tipo === 'municipio' ? `${lugar.nome} (${lugar.uf})` : lugar.nome, local_codigo: lugar.codigo, coletado_em: Date.now(), tentativa_em: Date.now() })
       resumo.ok.push(f.id)
@@ -772,12 +810,12 @@ async function coletarFonteAgora(inst, fonteId, opcoes) {
 const ORIGENS = ['https://nossotime.site', 'https://www.nossotime.site']
 // no botão, cada fonte pode usar até metade do limite da coleta diária (a função tem 30 minutos no total)
 const FATOR_BOTAO = 0.5
-const SO_COLETA_DIARIA = ['sisvan']
+const SO_COLETA_DIARIA = ['sisvan', 'emprego_caged'] // arquivos grandes do Ministério: quem lê é a coleta diária, não o botão
 // Saúde em duas páginas (dono 11/12): 4 = rede e atendimento, 5 = mulheres, crianças e doenças. Mesma lista em functions/ia.js.
 const QUADROS = { ibge: ['alfabetizacao', 'ibge_perfil'], emendas: ['emendas'], siconfi: ['siconfi'], repasses: ['repasses_estado'],
   educacao: ['educacao_inep'], datasus: ['sih', 'sia', 'cnes', 'leitos', 'rx_hospitais', 'rx_estrutura', 'rx_producao', 'rx_evitaveis', 'rx_aps', 'rx_planos'],
   datasus2: ['sinan', 'pni', 'sim', 'sinasc', 'siscan', 'sisvan', 'rx_vida', 'rx_doencas', 'rx_cancer'], assistencia: ['cadunico'],
-  transferencias: ['transferencias_federais'], convenios: ['convenios_federais'], beneficios: ['beneficios_federais'] }
+  transferencias: ['transferencias_federais'], convenios: ['convenios_federais'], beneficios: ['beneficios_federais'], compras: ['compras_pncp'], educmerenda: ['educacao_gasto'], emprego: ['emprego_caged'] }
 functions.http('atualizarDados', async (req, res) => {
   const o = req.get('Origin') || ''
   if (ORIGENS.includes(o) || /^http:\/\/localhost:\d+$/.test(o)) res.set('Access-Control-Allow-Origin', o)
@@ -822,4 +860,4 @@ functions.http('coletaDados', async (req, res) => {
   } catch (x) { console.error(x); res.status(500).send(String(x.message || x)) }
 })
 
-module.exports = { QUADROS, FILAS, LIMITE_MIN, comLimite, coletarInstituicao, cotasDoAno, coletarFonteAgora, separarImpostos, nomeDoLugar, ufDoTexto, instituicaoDe, acharLugar, FONTES, rodada, valor, destinoBate, titulo }
+module.exports = { QUADROS, FILAS, LIMITE_MIN, DEPOIS, SO_COLETA_DIARIA, comLimite, coletarInstituicao, cotasDoAno, coletarFonteAgora, separarImpostos, nomeDoLugar, ufDoTexto, instituicaoDe, acharLugar, FONTES, rodada, valor, destinoBate, titulo }

@@ -219,6 +219,21 @@ function resumoMes(itens, lugar, cidades) {
   return { proprio, cidades: porCidade, registros: itens.length, soma }
 }
 
+/** Ação da merenda escolar (PNAE) no Portal: "Apoio à Alimentação Escolar na Educação Básica". */
+const ehMerenda = (acao) => /alimentacao escolar|\bpnae\b/.test(sem(acao))
+/** Merenda (PNAE) de cada mês lido, do mais velho para o mais novo; total dos 12 meses mais recentes. Sem merenda: null. */
+function merendaDosMeses(comDado, resumos) {
+  const serie = [...comDado].reverse().map((mes) => {
+    const acoes = ((resumos[mes] && resumos[mes].proprio && resumos[mes].proprio.acoes) || {}).educacao || {}
+    const v = Object.entries(acoes).filter(([a]) => ehMerenda(a)).reduce((t, [, x]) => t + (Number(x) || 0), 0)
+    return { mes, mes_rotulo: mesRotulo(mes), valor: Math.round(v * 100) / 100 }
+  })
+  if (!serie.some((x) => x.valor > 0)) return null
+  const doze = serie.slice(-12)
+  const ultimo = [...serie].reverse().find((x) => x.valor > 0)
+  return { serie, total: Math.round(doze.reduce((t, x) => t + x.valor, 0) * 100) / 100, meses: doze.length, ultimo, fonte: 'Portal da Transparência (CGU) · PNAE' }
+}
+
 async function coletarTransferencias(lugar, { base, db, limiteMs } = {}) {
   chave()
   const estado = lugar.tipo === 'estado'
@@ -264,6 +279,8 @@ async function coletarTransferencias(lugar, { base, db, limiteMs } = {}) {
     ministerios[k] = item
   }
   const total = Object.values(ministerios).reduce((t, m) => t + m.total, 0)
+  // Sugestão 25 (dono 15/12): merenda escolar (PNAE) mês a mês, tirada das ações da Educação já lidas (sem consulta nova)
+  const merenda = merendaDosMeses(comDado, resumos)
   // quem recebeu, somado nos meses lidos (só para a conferência depois da coleta; a tela não mostra)
   const porFav = {}
   for (const mes of comDado) for (const f of resumos[mes].proprio.favorecidos || []) porFav[f.nome] = (porFav[f.nome] || 0) + (f.valor || 0)
@@ -272,7 +289,7 @@ async function coletarTransferencias(lugar, { base, db, limiteMs } = {}) {
     valor: total, unidade: 'R$', fonte: 'Portal da Transparência (CGU) · transferências da União',
     rotulo: estado ? `Transferências da União para o ${lugar.nome}` : `Transferências da União para ${lugar.nome}`,
     de_mes: comDado[comDado.length - 1], ate_mes: comDado[0], ate_mes_rotulo: mesRotulo(comDado[0]), meses: comDado.length,
-    total, ministerios, favorecidos, ...(parcial ? { parcial: true, aviso: 'Parte dos meses ainda está sendo lida; completa nas próximas rodadas.' } : {}),
+    total, ministerios, favorecidos, ...(merenda ? { merenda } : {}), ...(parcial ? { parcial: true, aviso: 'Parte dos meses ainda está sendo lida; completa nas próximas rodadas.' } : {}),
   }
 }
 
@@ -522,5 +539,5 @@ const FONTES_FEDERAIS = [
 
 module.exports = {
   FONTES_FEDERAIS, MINISTERIOS, coletarTransferencias, coletarConvenios, coletarBeneficios, coletarEmendas,
-  ministerioDe, destinoDe, resumoMes, chaveSegura, ehDoMunicipio, ehDoEstado, ehPrivado, daPrefeitura, doGoverno, VERSAO_TRANSF, valor, diaIso, mesesAtras, _paraTeste,
+  ministerioDe, destinoDe, resumoMes, ehMerenda, merendaDosMeses, chaveSegura, ehDoMunicipio, ehDoEstado, ehPrivado, daPrefeitura, doGoverno, VERSAO_TRANSF, valor, diaIso, mesesAtras, _paraTeste,
 }

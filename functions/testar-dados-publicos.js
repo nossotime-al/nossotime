@@ -76,7 +76,10 @@ function quadrosDaTela() {
 teste('todo quadro da tela tem análise da IA (não dá erro ao clicar)', () => {
   const { fontes, saude, numero } = quadrosDaTela()
   assert.ok(fontes.length >= 7 && saude.length >= 10 && numero.length >= 5, 'listas da tela vieram vazias')
-  for (const q of fontes) assert.ok(ia.QUADROS[q], `quadro "${q}" da tela não existe na IA`)
+  // Metas da Prefeitura (sugestão 22, 14/12) não é dado coletado: é a página das metas do cliente, sem botão de análise da IA
+  const tela = ler('src/telas/DadosTela.tsx')
+  assert.ok(/\['transferencias', 'convenios', 'beneficios', 'metas'\]\.includes\(atual\)/.test(tela), 'Metas ganhou botão de análise da IA sem quadro na IA')
+  for (const q of fontes.filter((f) => f !== 'metas')) assert.ok(ia.QUADROS[q], `quadro "${q}" da tela não existe na IA`)
   for (const k of saude) assert.ok(ia.QUADROS['datasus_' + k], `saúde "${k}" da tela não tem análise própria na IA`)
   for (const f of numero) assert.ok(Object.prototype.hasOwnProperty.call(ia.FONTES_BANCO, f), `"${f}" do Banco de dados não existe na IA`)
 })
@@ -298,7 +301,8 @@ teste('botão Atualizar não estoura o tempo da função', () => {
   const pub = ler('functions/publicar-acoes.sh') + ler('functions/publicar-whatsapp.sh')
   const tempos = [...pub.matchAll(/atualizarDados[^\n]*--timeout=(\d+)s/g)].map((m) => Number(m[1]))
   assert.ok(tempos.length, 'publicação do atualizarDados sem --timeout')
-  assert.match(src, /SO_COLETA_DIARIA = \['sisvan'\]/, 'SISVAN (arquivo de 4,6 GB) não pode rodar pelo botão')
+  assert.match(src, /SO_COLETA_DIARIA = \['sisvan'(, '[a-z_]+')*\]/, 'SISVAN (arquivo de 4,6 GB) não pode rodar pelo botão')
+  assert.ok(coleta.SO_COLETA_DIARIA.includes('sisvan') && coleta.SO_COLETA_DIARIA.includes('emprego_caged'), 'SISVAN e Novo Caged (arquivos grandes) não podem rodar pelo botão')
   const pior = Math.max(...Object.values(coleta.QUADROS).map((fs) => fs.filter((id) => id !== 'sisvan')).map((fs) => {
     const tab = fs.filter((id) => coleta.FILAS[id]).reduce((n, id) => n + Math.max(1, Math.round((coleta.LIMITE_MIN[id] || 10) * fator)), 0)
     return Math.max(tab, ...fs.map((id) => Math.max(1, Math.round((coleta.LIMITE_MIN[id] || 10) * fator))))
@@ -409,6 +413,304 @@ teste('transferências: só o dinheiro do próprio cliente, por lista do que ent
   assert.strictEqual(federal.VERSAO_TRANSF, 2)
   const src = fs.readFileSync(path.join(__dirname, 'federal.js'), 'utf8')
   assert.match(src, /g\.v === VERSAO_TRANSF/, 'mês guardado sem a versão nova tem que ser relido')
+})
+
+/* ---------- Sugestão 24 (dono 14/12): compras e contratos do PNCP, por secretaria, só do cliente */
+const MACEIO = { tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' }
+const ENTE = '12200135000180'
+const FUNDO = '11111111000191'
+function pncpFalso({ zerado = false, vazio = false } = {}) {
+  const resp = (status, corpo) => ({ status, ok: status >= 200 && status < 300, text: async () => (corpo === undefined ? '' : JSON.stringify(corpo)) })
+  const org = (cnpj, razao, esfera = 'M', poder = 'E') => ({ cnpj, razaoSocial: razao, esferaId: esfera, poderId: poder })
+  const un = (nome, cod = '2704302') => ({ nomeUnidade: nome, codigoIbge: cod, municipioNome: 'Maceió', ufSigla: 'AL' })
+  const compras = [
+    { numeroControlePNCP: `${FUNDO}-1-000010/2026`, objetoCompra: 'Merenda escolar', valorTotalEstimado: 900000, modalidadeNome: 'Pregão Eletrônico', dataEncerramentoProposta: '2026-12-20T10:00:00', orgaoEntidade: org(FUNDO, 'FUNDO MUNICIPAL DE EDUCACAO'), unidadeOrgao: un('SECRETARIA MUNICIPAL DE EDUCACAO - SEMED') },
+    { numeroControlePNCP: `${FUNDO}-1-000009/2026`, objetoCompra: 'Já fechou', valorTotalEstimado: 1, dataEncerramentoProposta: '2026-12-01T10:00:00', orgaoEntidade: org(FUNDO, 'FUNDO MUNICIPAL DE EDUCACAO'), unidadeOrgao: un('SEMED') },
+    { numeroControlePNCP: '22222222000100-1-000001/2026', objetoCompra: 'Café da Câmara', valorTotalEstimado: 5000, dataEncerramentoProposta: '2026-12-22', orgaoEntidade: org('22222222000100', 'CAMARA MUNICIPAL DE MACEIO', 'M', 'L'), unidadeOrgao: un('CAMARA') },
+    { numeroControlePNCP: '33333333000100-1-000001/2026', objetoCompra: 'Obra da universidade federal', valorTotalEstimado: 7000, dataEncerramentoProposta: '2026-12-22', orgaoEntidade: org('33333333000100', 'UNIVERSIDADE FEDERAL DE ALAGOAS', 'F'), unidadeOrgao: un('UFAL') },
+  ]
+  const contrato = (cnpj, seq, valor, unidade, razao, fim, extra = {}) => ({ numeroControlePNCP: `${cnpj}-2-${String(seq).padStart(6, '0')}/2026`, objetoContrato: `Contrato ${seq}`, valorGlobal: zerado ? 0 : valor, valorInicial: zerado ? 0 : valor,
+    nomeRazaoSocialFornecedor: 'EMPRESA EXEMPLO LTDA', dataAssinatura: '2026-05-02', dataVigenciaFim: fim, tipoContrato: { nome: 'Contrato' }, orgaoEntidade: org(cnpj, razao), unidadeOrgao: un(unidade), ...extra })
+  const pedidos = []
+  const f = async (url) => {
+    const u = new URL(url)
+    pedidos.push(u.pathname + '?' + u.searchParams.toString())
+    if (u.pathname.endsWith('/v1/contratacoes/proposta')) {
+      if (!u.searchParams.get('codigoModalidadeContratacao')) return resp(400, { message: 'modalidade obrigatória' })
+      return u.searchParams.get('codigoModalidadeContratacao') === '6' && !vazio ? resp(200, { data: compras, totalPaginas: 1 }) : resp(204)
+    }
+    if (u.pathname.endsWith('/v1/contratos')) {
+      if (vazio || u.searchParams.get('dataInicial') !== '20261201') return resp(204)
+      const cnpj = u.searchParams.get('cnpjOrgao')
+      if (cnpj === ENTE) return resp(200, { data: [
+        contrato(ENTE, 1, 550000, 'SECRETARIA MUNICIPAL DE INFRAESTRUTURA', 'MUNICIPIO DE MACEIO', '2027-01-20', { numeroRetificacao: 1 }),
+        contrato(ENTE, 2, 120000, 'PREFEITURA MUNICIPAL DE MACEIO', 'MUNICIPIO DE MACEIO', '2027-09-01'),
+        contrato(ENTE, 1, 500000, 'SECRETARIA MUNICIPAL DE INFRAESTRUTURA', 'MUNICIPIO DE MACEIO', '2027-01-20'),
+      ], totalPaginas: 1 })
+      if (cnpj === FUNDO) return resp(200, { data: [contrato(FUNDO, 3, 300000, 'SECRETARIA MUNICIPAL DE EDUCACAO - SEMED', 'FUNDO MUNICIPAL DE EDUCACAO', '2027-06-30')], totalPaginas: 1 })
+      return resp(204)
+    }
+    return resp(404, {})
+  }
+  return { f, pedidos }
+}
+
+teste('PNCP: compras e contratos só do cliente, separados por secretaria', async () => {
+  const pncp = require('./pncp')
+  const { f, pedidos } = pncpFalso()
+  pncp._paraTeste({ fetch: f, espera: async () => {} })
+  const d = await pncp.coletarPncp(MACEIO, { cnpjEnte: ENTE, agora: Date.parse('2026-12-14T12:00:00Z') })
+  // sem modalidade a API pediu uma: procurou por modalidade
+  assert.ok(pedidos.some((p) => /codigoModalidadeContratacao=6/.test(p)), 'não procurou por modalidade')
+  // compras: a Câmara, a universidade federal e a que já fechou ficam de fora
+  assert.deepStrictEqual(d.compras.map((c) => c.objeto), ['Merenda escolar'])
+  assert.strictEqual(d.compras[0].area, 'educacao')
+  assert.strictEqual(d.compras[0].link, `https://pncp.gov.br/app/editais/${FUNDO}/2026/10`)
+  // o fundo achado na compra entra na lista e os contratos dele são lidos
+  assert.ok(d.cnpjs.some((o) => o.cnpj === FUNDO && o.esfera === 'M'), 'fundo da compra não entrou')
+  assert.ok(!d.cnpjs.some((o) => o.cnpj === '22222222000100' || o.cnpj === '33333333000100'), 'Câmara ou órgão federal entrou')
+  // retificação: fica a versão nova (550 mil), não soma as duas
+  assert.strictEqual(d.total.quantos, 3)
+  assert.strictEqual(d.total.valor, 550000 + 120000 + 300000)
+  assert.strictEqual(d.total.vencem_60, 1)
+  const inf = Object.values(d.secretarias).find((s) => /Infraestrutura/.test(s.nome))
+  assert.ok(inf && inf.area === 'urbanismo' && inf.total === 550000 && inf.vencem_60 === 1, 'Infraestrutura errada')
+  assert.strictEqual(inf.contratos[0].link, `https://pncp.gov.br/app/contratos/${ENTE}/2026/1`)
+  // unidade genérica ("Prefeitura Municipal") vira o nome do órgão
+  assert.ok(Object.values(d.secretarias).some((s) => s.nome === 'Municipio de Maceio' && s.total === 120000), 'unidade genérica não virou o órgão')
+  const edu = Object.values(d.secretarias).find((s) => s.area === 'educacao')
+  assert.ok(edu && edu.total === 300000, 'SEMED sem o contrato do fundo')
+  assert.ok(!d.parcial && !d.pendentes)
+  // secretário: só a pasta dele, na tela e na IA
+  const r = pncp.recortar(d, 'educacao')
+  assert.deepStrictEqual(Object.values(r.secretarias).map((s) => s.area), ['educacao'])
+  assert.strictEqual(r.total.valor, 300000); assert.strictEqual(r.compras.length, 1); assert.ok(!r.cnpjs)
+  assert.strictEqual(pncp.recortar(d, 'saude').total.valor, 0)
+  assert.strictEqual(pncp.recortar(d, null), d)
+  // a conferência aceita o que a coleta guardou e acusa órgão de outra esfera ou contrato solto
+  const { conferirCliente } = require('./conferencia-coleta')
+  const base = { nome: 'Maceió', resumo: { ok: [], falhou: [] }, lugar: MACEIO }
+  assert.deepStrictEqual(conferirCliente({ ...base, dados: { compras_pncp: d } }), [])
+  const ruim = JSON.parse(JSON.stringify(d))
+  ruim.cnpjs.push({ cnpj: '33333333000100', nome: 'Universidade Federal', esfera: 'F' })
+  ruim.secretarias.x = { nome: 'X', contratos: [{ id: '44444444000100-2-000001/2026', objeto: 'solto' }] }
+  const p = conferirCliente({ ...base, dados: { compras_pncp: ruim } })
+  assert.ok(p.some((x) => /não é da Prefeitura/.test(x)) && p.some((x) => /fora da lista/.test(x)), 'conferência não acusou: ' + p.join(' | '))
+})
+
+teste('PNCP: formato mudado, volta vazio ou nada achado mantém o último dado bom', async () => {
+  const pncp = require('./pncp')
+  const agora = Date.parse('2026-12-14T12:00:00Z')
+  pncp._paraTeste({ fetch: pncpFalso({ zerado: true }).f, espera: async () => {} })
+  await assert.rejects(pncp.coletarPncp(MACEIO, { cnpjEnte: ENTE, agora }), /mudou o formato/)
+  pncp._paraTeste({ fetch: pncpFalso({ vazio: true }).f, espera: async () => {} })
+  await assert.rejects(pncp.coletarPncp(MACEIO, { cnpjEnte: ENTE, agora, antigo: { total: { quantos: 40 } } }), /voltou vazio/)
+  await assert.rejects(pncp.coletarPncp(MACEIO, { cnpjEnte: '', agora }), /Não achei a Prefeitura/)
+  // prazo estourado: grava o que tem, marcado parcial, e o CNPJ que faltou vai primeiro na próxima rodada
+  pncp._paraTeste({ fetch: pncpFalso().f, espera: async () => {} })
+  const d = await pncp.coletarPncp(MACEIO, { cnpjEnte: ENTE, agora, prazoMs: -1 })
+  assert.strictEqual(d.parcial, true); assert.deepStrictEqual(d.pendentes, [ENTE])
+  // link só no formato do PNCP (nada montado de texto estranho)
+  assert.strictEqual(pncp.linkPncp('x/../y', 'contrato'), '')
+  assert.strictEqual(pncp.linkPncp(`${ENTE}-2-000123/2026`, 'contrato'), `https://pncp.gov.br/app/contratos/${ENTE}/2026/123`)
+})
+
+teste('PNCP: ligado na coleta, no botão e na IA; régua de área igual à da tela', async () => {
+  const f = coleta.FONTES.find((x) => x.id === 'compras_pncp')
+  assert.ok(f, 'compras_pncp fora da coleta')
+  assert.deepStrictEqual(coleta.QUADROS.compras, ['compras_pncp'])
+  assert.deepStrictEqual(ia.QUADROS.compras, ['compras_pncp'])
+  assert.ok(coleta.LIMITE_MIN.compras_pncp > 0)
+  const corpo = (src, nome) => { const i = src.indexOf(`function ${nome}(`); assert.ok(i >= 0, nome); return src.slice(src.indexOf('{', i), src.indexOf('\n}', i)).replace(/\s+/g, ' ') }
+  assert.strictEqual(corpo(fs.readFileSync(path.join(__dirname, 'pncp.js'), 'utf8'), 'areaDoOrgao'), corpo(ler('src/telas/DadosTela.tsx'), 'areaDoOrgao'), 'área do secretário diferente entre a tela e a IA de compras')
+  const src = fs.readFileSync(path.join(__dirname, 'ia.js'), 'utf8')
+  assert.match(src, /escopoMaisAreas\(u, inst, org, pedido, quadro\)/, 'compras na IA sem a área da tela')
+  assert.match(src, /f === 'compras_pncp' \? require\('\.\/pncp'\)\.recortar/, 'IA de compras sem o recorte do secretário')
+})
+
+/* ---------- Sugestão 25 (dono escolheu a opção A, 15/12): gasto com educação e merenda */
+const COD_MDE = 'MinimoAnualDasReceitasDeImpostosNaManutencaoEDesenvolvimentoDoEnsinoDemonstrativoSimplificado'
+const COD_FUNDEB = 'MinimoAnualDoFUNDEBNaRemuneracaoDoMagisterioDemonstrativoSimplificado'
+const anexo = (mde, fundeb, valor = 1000000) => [
+  { cod_conta: COD_MDE, coluna: '% Aplicado', valor: mde }, { cod_conta: COD_MDE, coluna: '% Mínimo a Aplicar no Exercício', valor: 25 }, { cod_conta: COD_MDE, coluna: 'Valor Apurado Até o Bimestre', valor },
+  { cod_conta: COD_FUNDEB, coluna: '% Aplicado', valor: fundeb }, { cod_conta: COD_FUNDEB, coluna: '% Mínimo a Aplicar no Exercício', valor: 70 },
+]
+const transfComMerenda = () => {
+  const fed = require('./federal')
+  const meses = ['202612', '202611', '202610', '202609', '202608', '202607', '202606', '202605', '202604', '202603', '202602', '202601']
+  const resumos = Object.fromEntries(meses.map((m, i) => [m, { proprio: { acoes: { educacao: {
+    'Apoio A Alimentacao Escolar Na Educacao Basica': i === 0 ? 0 : 100000,
+    'Apoio Ao Transporte Escolar': 50000,
+  } } } }]))
+  return { merenda: fed.merendaDosMeses(meses, resumos), ministerios: { educacao: { total: 1700000 } } }
+}
+
+teste('Educação e merenda: merenda é só o PNAE, mês a mês, sem consulta nova', async () => {
+  const fed = require('./federal')
+  assert.ok(fed.ehMerenda('Apoio À Alimentação Escolar Na Educação Básica') && fed.ehMerenda('PNAE - Programa Nacional'))
+  assert.ok(!fed.ehMerenda('Apoio ao Transporte Escolar') && !fed.ehMerenda('Dinheiro Direto na Escola'))
+  const m = transfComMerenda().merenda
+  assert.strictEqual(m.total, 1100000, 'transporte entrou na merenda ou faltou mês')
+  assert.strictEqual(m.meses, 12); assert.strictEqual(m.serie[0].mes, '202601'); assert.strictEqual(m.ultimo.mes, '202611')
+  assert.strictEqual(fed.merendaDosMeses(['202601'], { 202601: { proprio: { acoes: { educacao: { 'Apoio Ao Transporte Escolar': 5 } } } } }), null)
+})
+
+teste('Educação e merenda: mínimos da lei por ano, ano em curso e conta por aluno', async () => {
+  const eg = require('./educacao-gasto')
+  const pedidos = []
+  const siconfi = async (c) => { pedidos.push(c); const a = Number(/an_exercicio=(\d+)/.exec(c)[1]); return anexo(24 + (a - 2022), 72, 9000000 + a) }
+  const ultimo = { ano: 2026, periodo: 5, simplificado: anexo(21.5, 68) }
+  const inep = { cidade: { matriculas: 50000 }, anos: { matriculas: 2025 }, rede: 'municipal' }
+  const d = await eg.coletarEducacaoGasto(MACEIO, { siconfi, ultimo, inep, transf: transfComMerenda() })
+  assert.deepStrictEqual(d.educacao.anos.map((l) => l.ano), [2022, 2023, 2024, 2025])
+  assert.ok(pedidos.every((p) => /nr_periodo=6/.test(p) && /co_esfera=M/.test(p) && /id_ente=2704302/.test(p) && /RREO-Anexo%2014/.test(p)), 'pediu o relatório errado')
+  assert.strictEqual(d.educacao.anos[0].mde.aplicado, 24); assert.strictEqual(d.educacao.anos[0].mde.minimo, 25)
+  assert.strictEqual(d.educacao.atual.periodo_rotulo, '2026 até o 5º bimestre'); assert.strictEqual(d.educacao.atual.fundeb.aplicado, 68)
+  assert.strictEqual(d.valor, 21.5, 'o número do quadro tem de ser o relatório mais novo')
+  assert.deepStrictEqual(eg.abaixoDoMinimo(d), ['mde', 'fundeb'])
+  assert.strictEqual(d.educacao.por_aluno.valor, Math.round((9000000 + 2025) / 50000)); assert.strictEqual(d.educacao.por_aluno.ano, 2025)
+  assert.strictEqual(d.merenda.total, 1100000); assert.strictEqual(d.merenda.por_aluno_dia, Math.round((1100000 / 50000 / 200) * 100) / 100)
+  // ano fechado: usa o próprio relatório do 6º bimestre, sem pedir de novo
+  pedidos.length = 0
+  const f = await eg.coletarEducacaoGasto(MACEIO, { siconfi, ultimo: { ano: 2025, periodo: 6, simplificado: anexo(26, 75) }, inep, transf: null })
+  assert.ok(!f.educacao.atual && f.educacao.anos.at(-1).mde.aplicado === 26 && pedidos.length === 3 && !f.merenda)
+  // Censo Escolar velho demais: sem conta por aluno (nada de número inventado)
+  const v = await eg.coletarEducacaoGasto(MACEIO, { siconfi, ultimo, inep: { cidade: { matriculas: 50000 }, anos: { matriculas: 2019 } }, transf: null })
+  assert.strictEqual(v.educacao.por_aluno, null)
+  // estado: esfera E
+  pedidos.length = 0
+  await eg.coletarEducacaoGasto({ tipo: 'estado', codigo: '27', nome: 'Alagoas' }, { siconfi, ultimo, inep: null, transf: null })
+  assert.ok(pedidos.length && pedidos.every((p) => /co_esfera=E/.test(p) && /id_ente=27/.test(p)))
+  // agricultura familiar não é inventada: o FNDE não publica por cidade num formato legível
+  assert.ok(!/agricultura|familiar/i.test(JSON.stringify(d)), 'apareceu agricultura familiar sem fonte')
+})
+
+teste('Educação e merenda: formato mudado ou nada achado mantém o último dado bom', async () => {
+  const eg = require('./educacao-gasto')
+  const ultimo = { ano: 2026, periodo: 5, simplificado: anexo(2150, 68) }
+  await assert.rejects(eg.coletarEducacaoGasto(MACEIO, { siconfi: async () => [], ultimo, inep: null, transf: null }), /mudou o formato/)
+  await assert.rejects(eg.coletarEducacaoGasto(MACEIO, { siconfi: async () => [], ultimo: null, inep: null, transf: null }), /Nem o Tesouro/)
+  const t = transfComMerenda(); t.merenda.serie[3].valor = -1
+  await assert.rejects(eg.coletarEducacaoGasto(MACEIO, { siconfi: async () => [], ultimo: null, inep: null, transf: t }), /negativo ou vazio/)
+  // a conferência aceita o dado certo e acusa percentual fora de 0 a 100 ou merenda maior que toda a Educação
+  const { conferirCliente } = require('./conferencia-coleta')
+  const siconfi = async () => anexo(25.5, 72)
+  const d = await eg.coletarEducacaoGasto(MACEIO, { siconfi, ultimo: { ano: 2026, periodo: 5, simplificado: anexo(21.5, 68) }, inep: null, transf: transfComMerenda() })
+  const base = { nome: 'Maceió', resumo: { ok: [], falhou: [] }, lugar: MACEIO }
+  const tf = transfComMerenda()
+  assert.deepStrictEqual(conferirCliente({ ...base, dados: { educacao_gasto: d, transferencias_federais: tf } }), [])
+  const ruim = JSON.parse(JSON.stringify(d)); ruim.educacao.anos[1].mde.aplicado = 250; ruim.merenda.total = 9e9
+  const p = conferirCliente({ ...base, dados: { educacao_gasto: ruim, transferencias_federais: tf } })
+  assert.ok(p.some((x) => /fora de 0 a 100/.test(x)) && p.some((x) => /passou de todo o dinheiro/.test(x)), 'conferência não acusou: ' + p.join(' | '))
+})
+
+teste('Educação e merenda: ligado na coleta depois das transferências, no botão e na IA', async () => {
+  const ids = coleta.FONTES.map((x) => x.id)
+  assert.ok(ids.includes('educacao_gasto'), 'educacao_gasto fora da coleta')
+  assert.strictEqual(coleta.DEPOIS.educacao_gasto, 'transferencias_federais')
+  assert.ok(ids.indexOf('transferencias_federais') >= 0 && ids.indexOf('transferencias_federais') < ids.indexOf('educacao_gasto'), 'educacao_gasto antes das transferências: a merenda nunca chegaria')
+  assert.deepStrictEqual(coleta.QUADROS.educmerenda, ['educacao_gasto'])
+  assert.deepStrictEqual(ia.QUADROS.educmerenda, ['educacao_gasto'])
+  assert.ok(coleta.LIMITE_MIN.educacao_gasto > 0)
+  // lê o dado guardado mesmo com erro de uma tentativa depois (o último dado bom continua valendo)
+  dados.instituicoes_extensoes = { t: { indicadores: { educacao_inep: { cidade: { matriculas: 10 }, anos: { matriculas: 2025 }, erro: 'x' }, transferencias_federais: { ...transfComMerenda(), erro: 'falhou hoje' } } } }
+  const f = coleta.FONTES.find((x) => x.id === 'educacao_gasto')
+  const r = await f.coletar(MACEIO, { base: 'instituicoes_extensoes/t/indicadores', db: () => ({ ref }), grupo: [], antigo: null, limiteMs: 1 })
+  assert.strictEqual(r.merenda.total, 1100000); assert.strictEqual(r.merenda.matriculas, 10)
+  delete dados.instituicoes_extensoes
+})
+
+
+/* ---------- Sugestão 26 (15/12): emprego formal do Novo Caged (microdados do Ministério do Trabalho) */
+const caged = require('./caged')
+const CAB = '﻿competênciamov;região;uf;município;seção;subclasse;saldomovimentação;salário'
+const linhaC = (comp, uf, mun, secao, mov, sal = '1500,00') => `${comp};2;${uf};${mun};${secao};0;${mov};${sal}`
+async function* deTexto(linhas) { for (const l of linhas) yield l }
+
+teste('Emprego formal: conta contratados, desligados, setores e salário por cidade e estado', async () => {
+  const mov = [CAB,
+    linhaC('202510', '27', '270430', 'G', '1', '2.100,50'), linhaC('202510', '27', '270430', 'G', '-1'), linhaC('202510', '27', '270430', 'F', '1'),
+    linhaC('202510', '27', '270430', 'Q', '1', '0'), linhaC('202510', '27', '270430', 'C', '1', '999999'), linhaC('202510', '27', '270030', 'A', '1'),
+    linhaC('202401', '27', '270430', 'G', '1'), linhaC('202510', '27', '270430', 'G', 'x'), '']
+  const { soma, linhas } = await caged.contarTexto(deTexto(mov), 1, '202409')
+  assert.strictEqual(linhas, 8)
+  const m = caged.doLugar(soma, 'm:270430')['202510']
+  assert.strictEqual(m.a, 4, 'contratados de Maceió'); assert.strictEqual(m.d, 1, 'desligados de Maceió')
+  assert.deepStrictEqual(m.s.comercio, [1, 1]); assert.deepStrictEqual(m.s.construcao, [1, 0]); assert.deepStrictEqual(m.s.servicos, [1, 0]); assert.deepStrictEqual(m.s.industria, [1, 0])
+  assert.strictEqual(m.sn, 2, 'salário zero e salário absurdo não entram na média'); assert.strictEqual(m.ss, 3600.5)
+  assert.ok(!caged.doLugar(soma, 'm:270430')['202401'], 'mês antes da janela entrou')
+  const uf = caged.doLugar(soma, 'uf:27')['202510']
+  assert.strictEqual(uf.a, 5); assert.deepStrictEqual(uf.s.agro, [1, 0])
+  // cancelados (EXC) entram com sinal trocado e não mexem no salário
+  await caged.contarTexto(deTexto([CAB, linhaC('202510', '27', '270430', 'G', '1')]), -1, '202409', soma)
+  const m2 = caged.doLugar(soma, 'm:270430')['202510']
+  assert.strictEqual(m2.a, 3); assert.deepStrictEqual(m2.s.comercio, [0, 1]); assert.strictEqual(m2.sn, 2)
+  assert.strictEqual(caged.chaveDe(MACEIO), 'm:270430')
+  assert.strictEqual(caged.chaveDe({ tipo: 'estado', codigo: '27', uf: 'AL' }), 'uf:27')
+  assert.deepStrictEqual(['A', 'B', 'E', 'F', 'G', 'H', 'U', 'Z'].map(caged.setorDaSecao), ['agro', 'industria', 'industria', 'construcao', 'comercio', 'servicos', 'servicos', null])
+})
+
+teste('Emprego formal: formato mudado ou arquivo vazio dá erro claro (o último dado bom continua)', async () => {
+  await assert.rejects(() => caged.contarTexto(deTexto(['competênciamov;uf;município;seção;salário', linhaC('202510', '27', '270430', 'G', '1')])), /mudou o formato do Novo Caged/)
+  await assert.rejects(() => caged.contarTexto(deTexto(['', ''])), /veio vazio/)
+  const fonte = fs.readFileSync(path.join(__dirname, 'caged.js'), 'utf8')
+  assert.ok(/MIN_LINHAS_MOV = 1e6/.test(fonte) && /linhas < MIN_LINHAS_MOV/.test(fonte), 'arquivo incompleto passaria como mês bom')
+  assert.ok(/tipo !== 'MOV' && x\.codigo === 78/.test(fonte), 'falha de download do arquivo de cancelados seria ignorada')
+  assert.ok(/codigo\) throw/.test(fonte), 'arquivo quebrado no 7z passaria')
+})
+
+teste('Emprego formal: soma as publicações (fora do prazo entra no mês certo) e o acumulado do ano', async () => {
+  const g = {
+    202508: { meses: { 202508: { a: 100, d: 80, ss: 3000, sn: 2, s: { comercio: [60, 50] } } } },
+    202509: { meses: { 202509: { a: 90, d: 100, ss: 0, sn: 0, s: {} }, 202508: { a: 5, d: 1, ss: 0, sn: 0, s: { comercio: [5, 1] } } } },
+    202510: { meses: { 202510: { a: 50, d: 40, ss: 1000, sn: 1, s: {} } } },
+  }
+  const r = caged.montar(g)
+  assert.strictEqual(r.mes_mais_novo, '2025-10')
+  assert.deepStrictEqual(r.meses.map((m) => [m.comp, m.adm, m.des, m.saldo]), [['2025-08', 105, 81, 24], ['2025-09', 90, 100, -10], ['2025-10', 50, 40, 10]])
+  assert.strictEqual(r.meses[0].salario, 1500); assert.strictEqual(r.meses[1].salario, null)
+  assert.deepStrictEqual(r.meses[0].setores.comercio, { adm: 65, des: 51, saldo: 14 })
+  assert.deepStrictEqual(r.ano, { ano: 2025, meses: 3, adm: 245, des: 221, saldo: 24 })
+  assert.strictEqual(caged.montar({}), null)
+  assert.strictEqual(caged.mesAntes('202601', 2), '202511')
+})
+
+teste('Emprego formal: lê só o que falta, apaga mês velho, respeita o tempo e baixa uma vez para todos', async () => {
+  const pubs = ['202510', '202509', '202508', '202507', '202506', '202505', '202504', '202503', '202502', '202501', '202412', '202411', '202410', '202409']
+  const vistos = [], gravados = {}, apagados = []
+  const contar = async (p) => { vistos.push(p); const { soma } = await caged.contarTexto(deTexto([CAB, linhaC(p, '27', '270430', 'G', '1')])); return soma }
+  const r = await caged.coletarCaged(MACEIO, { guardadas: { 202509: { meses: { 202509: { a: 7, d: 0, ss: 0, sn: 0, s: {} } } }, 202301: { meses: {} } },
+    listar: async () => pubs, contar, gravar: async (p, v) => { gravados[p] = v }, apagar: async (p) => apagados.push(p), limiteMs: 60e3 })
+  assert.deepStrictEqual(apagados, ['202301'], 'mês fora da janela ficou no banco')
+  assert.ok(!vistos.includes('202509'), 'baixou de novo mês já guardado'); assert.ok(!vistos.includes('202409'), 'leu mês fora da janela de 13')
+  assert.strictEqual(vistos[0], '202510', 'o mês mais novo vem primeiro')
+  assert.strictEqual(gravados['202510'].meses['202510'].a, 1)
+  assert.strictEqual(r.meses.length, 12); assert.strictEqual(r.mes_mais_novo, '2025-10'); assert.strictEqual(r.faltam_ler, 0)
+  // outra instituição na mesma coleta usa a mesma contagem (não baixa de novo)
+  const antes = vistos.length
+  await caged.coletarCaged({ tipo: 'estado', codigo: '27', uf: 'AL' }, { listar: async () => pubs, contar, limiteMs: 60e3 })
+  assert.deepStrictEqual(vistos.slice(antes), ['202509'], 'baixou de novo para o segundo cliente (só o mês que ele não tinha pode baixar)')
+  // sem tempo: lê só o mais novo agora e avisa que o resto chega depois
+  const lento = await caged.coletarCaged(MACEIO, { listar: async () => ['209912', '209911', '209910'], limiteMs: 1,
+    contar: async (p) => { await new Promise((ok) => setTimeout(ok, 5)); const { soma } = await caged.contarTexto(deTexto([CAB, linhaC(p, '27', '270430', 'G', '1')])); return soma } })
+  assert.strictEqual(lento.publicacoes_lidas, 1); assert.strictEqual(lento.faltam_ler, 2); assert.ok(/Ainda faltam 2/.test(lento.aviso))
+  // nada lido: erro (a coleta mantém o último dado bom)
+  await assert.rejects(() => caged.coletarCaged(MACEIO, { listar: async () => ['209801'], contar: async () => { throw new Error('FTP fora do ar') } }), /FTP fora do ar/)
+})
+
+teste('Emprego formal: ligado na coleta só diária, no quadro da tela, na IA e na conferência', async () => {
+  const f = coleta.FONTES.find((x) => x.id === 'emprego_caged')
+  assert.ok(f, 'emprego_caged fora da coleta')
+  assert.ok(coleta.SO_COLETA_DIARIA.includes('emprego_caged'), 'o botão Atualizar agora baixaria o Novo Caged inteiro')
+  assert.ok(coleta.LIMITE_MIN.emprego_caged >= 30)
+  assert.deepStrictEqual(coleta.QUADROS.emprego, ['emprego_caged']); assert.deepStrictEqual(ia.QUADROS.emprego, ['emprego_caged'])
+  assert.ok(fs.readFileSync(path.join(__dirname, 'coleta-sp.sh'), 'utf8').includes('p7zip-full'), 'a coleta de São Paulo ficaria sem o 7z')
+  const { conferirCliente } = require('./conferencia-coleta')
+  const lugar = { tipo: 'municipio', nome: 'Maceió', uf: 'AL' }
+  const mes = (comp, adm, des, saldo, setorAdm) => ({ comp, adm, des, saldo, setores: { comercio: { adm: setorAdm, des: 0, saldo: setorAdm } } })
+  assert.deepStrictEqual(conferirCliente({ nome: 'Prefeitura de Maceió', resumo: { ok: [], falhou: [] }, lugar, dados: { emprego_caged: { meses: [mes('2025-10', 10, 4, 6, 3)] } } }), [])
+  const ruim = conferirCliente({ nome: 'Prefeitura de Maceió', resumo: { ok: [], falhou: [] }, lugar, dados: { emprego_caged: { meses: [mes('2025-09', 10, 4, 5, 3), mes('2025-10', 10, 4, 6, 11)] } } })
+  assert.strictEqual(ruim.length, 1); assert.ok(/Emprego formal.*2025-09, 2025-10/.test(ruim[0]), ruim[0])
 })
 
 ;(async () => {

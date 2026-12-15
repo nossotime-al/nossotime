@@ -29,6 +29,8 @@ export const nomeTipo = (t: Tipo) => {
   return TIPOS.find((x) => x.t === t)?.nome ?? t
 }
 export const ehNucleo = (t?: Tipo) => t === 'secretario' || t === 'gabinete' || t === 'assessoria' || ehGabinetePrefeito(t)
+/** Lembrete (dono 14/12): todo perfil cria o seu, inclusive Servidor(a) e os gabinetes. É pessoal: só quem criou vê. */
+export const podeLembrete = (t?: Tipo) => ehNucleo(t) || t === 'setor'
 /** Chefe que vê tudo do próprio órgão: Secretário, Prefeito e Vice. */
 /** Topo da estrutura: Prefeito/Governador, Vices e o Gabinete deles (também o perfil antigo com a marca "prefeito"). */
 export const ehTopo = (m: Pick<Membro, 'tipo'> & { prefeito?: boolean }) => ehGabinetePrefeito(m.tipo) || Boolean(m.prefeito)

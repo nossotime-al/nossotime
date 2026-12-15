@@ -439,6 +439,12 @@
 [data-ap="aurora"] .cv-seg button { background:#E8EEF9; color:#33415C } [data-ap="aurora"] .cv-seg button.on { background:#0B1F3F; color:#fff }
 [data-ap="aurora"] .cv-mini { background:#E8EEF9; color:#1E3FAE }
 [data-ap="aurora"] .cv-disse { color:#33415C }
+/* avisos da tela de voz no fundo claro (dono 14/12): as cores de base são do fundo escuro e sumiam aqui */
+html:not([data-tema-banco])[data-ap="aurora"] .cv-ok { color:color-mix(in srgb, var(--ok) 70%, var(--texto)) } html:not([data-tema-banco])[data-ap="aurora"] .cv-ok button { color:var(--verm-t) }
+html:not([data-tema-banco])[data-ap="aurora"] .cv-dica:not(.esq), html:not([data-tema-banco])[data-ap="marca"] .cv-dica:not(.esq) { color:var(--alerta) }
+html:not([data-tema-banco])[data-ap="aurora"] .cv-duvida, html:not([data-tema-banco])[data-ap="marca"] .cv-duvida { background:var(--amar-f); border-color:color-mix(in srgb, var(--ouro) 45%, transparent); color:var(--amar-t) }
+html:not([data-tema-banco])[data-ap="aurora"] .cv-pergunta small, html:not([data-tema-banco])[data-ap="marca"] .cv-pergunta small { color:var(--amar-t) }
+html:not([data-tema-banco])[data-ap="aurora"] .cv-pergunta button, html:not([data-tema-banco])[data-ap="marca"] .cv-pergunta button { border-color:color-mix(in srgb, var(--ouro) 55%, transparent); color:var(--amar-t) }
 
 [data-ap="cockpit"] .cv { background:transparent }
 [data-ap="cockpit"] .cv-cartao, [data-ap="cockpit"] .cv-acao, [data-ap="cockpit"] .cv-texto { border-radius:12px }
