@@ -6,6 +6,7 @@ import { Icone } from '../icones'
 import { BotaoRelatorio, type DadosRelatorio } from './Relatorio'
 import { areaDoOrgao } from './DadosTela'
 import './dados-publicos.css'
+import { entregarArquivo } from '../lib/entregarArquivo'
 
 /*
  * B1-07: alertas de recursos recebidos (Modelo A · Faixas verdes, escolhido pelo dono em 06/12).
@@ -36,9 +37,7 @@ function compartilhar(a: Alerta) {
 function baixar(a: Alerta) {
   const linhas = a.texto ? ['Alerta de saúde', a.titulo, a.texto, a.origem || '', `Data: ${a.data}`, '', 'Nosso Time']
     : ['Recurso recebido', `Valor: ${cheio(a.valor)}`, a.titulo, `Origem: ${a.origem || '-'}`, `Área: ${a.area_nome || '-'}`, `Data: ${a.data}`, '', 'Nosso Time']
-  const url = URL.createObjectURL(new Blob([linhas.join('\n')], { type: 'text/plain;charset=utf-8' }))
-  const el = document.createElement('a'); el.href = url; el.download = `${a.texto ? 'alerta-saude' : 'recurso'}-${a.data.replace(/\//g, '-')}-${a.id.slice(0, 20)}.txt`; el.click()
-  setTimeout(() => URL.revokeObjectURL(url), 2000)
+  void entregarArquivo(new Blob([linhas.join('\n')], { type: 'text/plain;charset=utf-8' }), `${a.texto ? 'alerta-saude' : 'recurso'}-${a.data.replace(/\//g, '-')}-${a.id.slice(0, 20)}.txt`, undefined, { baixar: true })
 }
 
 /** Lê os alertas e filtra pela área de quem está vendo. */
