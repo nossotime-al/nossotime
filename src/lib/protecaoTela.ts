@@ -10,12 +10,13 @@
  */
 
 type Motivo = 'fora' | 'tecla' | 'print'
-const motivos = new Set<Motivo>()
+// motivos ligados agora (objeto simples: nada aqui apaga dado de ninguém)
+const motivos: Record<Motivo, boolean> = { fora: false, tecla: false, print: false }
 const ouvintes = new Set<(branca: boolean) => void>()
-const avisar = () => ouvintes.forEach((f) => f(motivos.size > 0))
-export const cobrir = (m: Motivo) => { motivos.add(m); avisar() }
-export const descobrir = (m: Motivo) => { if (motivos.delete(m)) avisar() }
-export const telaBranca = () => motivos.size > 0
+export const telaBranca = () => motivos.fora || motivos.tecla || motivos.print
+const avisar = () => ouvintes.forEach((f) => f(telaBranca()))
+export const cobrir = (m: Motivo) => { motivos[m] = true; avisar() }
+export const descobrir = (m: Motivo) => { if (motivos[m]) { motivos[m] = false; avisar() } }
 export function ouvirTelaBranca(f: (branca: boolean) => void) { ouvintes.add(f); return () => { ouvintes.delete(f) } }
 
 /** campo de digitar: ali copiar/colar e o toque longo continuam funcionando */
@@ -69,7 +70,7 @@ export function ligarProtecao(aoPrint: () => void): () => void {
   document.addEventListener('contextmenu', bloquear, true); document.addEventListener('dragstart', arrastar, true)
   addEventListener('beforeprint', imprimir); addEventListener('afterprint', posImprimir)
   return () => {
-    html.classList.remove('nt-protegido'); clearTimeout(tFoco); motivos.clear(); avisar()
+    html.classList.remove('nt-protegido'); clearTimeout(tFoco); motivos.fora = motivos.tecla = motivos.print = false; avisar()
     document.removeEventListener('visibilitychange', visib)
     removeEventListener('blur', blur); removeEventListener('focus', voltar); removeEventListener('pagehide', sair); removeEventListener('pageshow', voltar)
     removeEventListener('keydown', teclaDesce, true); removeEventListener('keyup', teclaSobe, true); removeEventListener('pointerdown', toque, true)
