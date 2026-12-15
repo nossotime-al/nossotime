@@ -108,6 +108,7 @@ function areaDoOrgao(nome = '') {
   if (/cultura/.test(n)) return 'cultura'
   if (/esporte|lazer/.test(n)) return 'desporto-e-lazer'
   if (/agricult/.test(n)) return 'agricultura'
+  if (/trabalho|emprego|desenvolvimento econ/.test(n)) return 'trabalho'
   if (/ambient/.test(n)) return 'gestao-ambiental'
   if (/seguranca/.test(n)) return 'seguranca-publica'
   if (/transporte|mobilidade/.test(n)) return 'transporte'

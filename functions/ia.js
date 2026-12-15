@@ -197,6 +197,7 @@ function areaDoOrgao(nome) {
   if (/saude|\bsms\b|sesau|semsa/.test(n)) return 'saude'
   if (/educa|semed|seduc/.test(n)) return 'educacao'
   if (/assist|social/.test(n)) return 'assistencia-social'
+  if (/trabalho|emprego|desenvolvimento econ/.test(n)) return 'trabalho'
   return null
 }
 const AREA_QUADRO = { educacao: 'educacao', datasus: 'saude', datasus2: 'saude', assistencia: 'assistencia-social' }
@@ -210,6 +211,10 @@ NOMES_QUADRO.compras = 'Compras e contratos (PNCP), por secretaria'
 QUADROS.educmerenda = ['educacao_gasto']
 NOMES_QUADRO.educmerenda = 'Gasto com educação e merenda escolar (SIOPE no Siconfi e PNAE)'
 AREA_QUADRO.educmerenda = 'educacao'
+// Sugestão 26 (dono 15/12): emprego com carteira (Novo Caged), da cidade do cliente; é do Trabalho/Desenvolvimento Econômico
+QUADROS.emprego = ['emprego_caged']
+NOMES_QUADRO.emprego = 'Emprego com carteira assinada (Novo Caged, Ministério do Trabalho)'
+AREA_QUADRO.emprego = 'trabalho'
 // secretário: a IA recebe só a pasta dele (recursos federais e compras do PNCP)
 const recortarFederais = (f, v, area) => (f === 'compras_pncp' ? require('./pncp').recortar(v, area) : require('./ia-federais').recortar(f, v, area))
 /** Corta listas grandes para caber no pedido (a IA recebe o essencial, não a planilha inteira). */

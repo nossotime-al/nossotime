@@ -8,6 +8,8 @@ mkdir -p /w && cd /w
 curl -sfL https://codeload.github.com/nossotime-al/nossotime/tar.gz/main | tar xz --strip-components=1 \
   || { echo "não baixou o código"; exit 1; }
 cd functions
+# 15/12 (sugestão 26): o Novo Caged vem em arquivo .7z; a imagem do Node não traz o 7z
+command -v 7z >/dev/null || { apt-get update -qq >/dev/null && apt-get install -y -qq p7zip-full >/dev/null; } || echo "7z não instalou: o emprego formal fica com o último dado"
 npm install --omit=dev --no-audit --no-fund --loglevel=error >/dev/null || { echo "npm falhou"; exit 1; }
 # 13/12 (dono: "fazer com que não volte mais"): a coleta usa o main mais novo; antes de gravar qualquer dado, as travas dos
 # Dados públicos (convênios só do cliente, emendas, PNI, conferência...) têm que passar. Se uma falhar, a coleta do dia não roda

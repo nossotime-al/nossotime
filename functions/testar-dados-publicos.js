@@ -301,7 +301,8 @@ teste('botão Atualizar não estoura o tempo da função', () => {
   const pub = ler('functions/publicar-acoes.sh') + ler('functions/publicar-whatsapp.sh')
   const tempos = [...pub.matchAll(/atualizarDados[^\n]*--timeout=(\d+)s/g)].map((m) => Number(m[1]))
   assert.ok(tempos.length, 'publicação do atualizarDados sem --timeout')
-  assert.match(src, /SO_COLETA_DIARIA = \['sisvan'\]/, 'SISVAN (arquivo de 4,6 GB) não pode rodar pelo botão')
+  assert.match(src, /SO_COLETA_DIARIA = \['sisvan'(, '[a-z_]+')*\]/, 'SISVAN (arquivo de 4,6 GB) não pode rodar pelo botão')
+  assert.ok(coleta.SO_COLETA_DIARIA.includes('sisvan') && coleta.SO_COLETA_DIARIA.includes('emprego_caged'), 'SISVAN e Novo Caged (arquivos grandes) não podem rodar pelo botão')
   const pior = Math.max(...Object.values(coleta.QUADROS).map((fs) => fs.filter((id) => id !== 'sisvan')).map((fs) => {
     const tab = fs.filter((id) => coleta.FILAS[id]).reduce((n, id) => n + Math.max(1, Math.round((coleta.LIMITE_MIN[id] || 10) * fator)), 0)
     return Math.max(tab, ...fs.map((id) => Math.max(1, Math.round((coleta.LIMITE_MIN[id] || 10) * fator))))
@@ -617,6 +618,99 @@ teste('Educação e merenda: ligado na coleta depois das transferências, no bot
   const r = await f.coletar(MACEIO, { base: 'instituicoes_extensoes/t/indicadores', db: () => ({ ref }), grupo: [], antigo: null, limiteMs: 1 })
   assert.strictEqual(r.merenda.total, 1100000); assert.strictEqual(r.merenda.matriculas, 10)
   delete dados.instituicoes_extensoes
+})
+
+
+/* ---------- Sugestão 26 (15/12): emprego formal do Novo Caged (microdados do Ministério do Trabalho) */
+const caged = require('./caged')
+const CAB = '﻿competênciamov;região;uf;município;seção;subclasse;saldomovimentação;salário'
+const linhaC = (comp, uf, mun, secao, mov, sal = '1500,00') => `${comp};2;${uf};${mun};${secao};0;${mov};${sal}`
+async function* deTexto(linhas) { for (const l of linhas) yield l }
+
+teste('Emprego formal: conta contratados, desligados, setores e salário por cidade e estado', async () => {
+  const mov = [CAB,
+    linhaC('202510', '27', '270430', 'G', '1', '2.100,50'), linhaC('202510', '27', '270430', 'G', '-1'), linhaC('202510', '27', '270430', 'F', '1'),
+    linhaC('202510', '27', '270430', 'Q', '1', '0'), linhaC('202510', '27', '270430', 'C', '1', '999999'), linhaC('202510', '27', '270030', 'A', '1'),
+    linhaC('202401', '27', '270430', 'G', '1'), linhaC('202510', '27', '270430', 'G', 'x'), '']
+  const { soma, linhas } = await caged.contarTexto(deTexto(mov), 1, '202409')
+  assert.strictEqual(linhas, 8)
+  const m = caged.doLugar(soma, 'm:270430')['202510']
+  assert.strictEqual(m.a, 4, 'contratados de Maceió'); assert.strictEqual(m.d, 1, 'desligados de Maceió')
+  assert.deepStrictEqual(m.s.comercio, [1, 1]); assert.deepStrictEqual(m.s.construcao, [1, 0]); assert.deepStrictEqual(m.s.servicos, [1, 0]); assert.deepStrictEqual(m.s.industria, [1, 0])
+  assert.strictEqual(m.sn, 2, 'salário zero e salário absurdo não entram na média'); assert.strictEqual(m.ss, 3600.5)
+  assert.ok(!caged.doLugar(soma, 'm:270430')['202401'], 'mês antes da janela entrou')
+  const uf = caged.doLugar(soma, 'uf:27')['202510']
+  assert.strictEqual(uf.a, 5); assert.deepStrictEqual(uf.s.agro, [1, 0])
+  // cancelados (EXC) entram com sinal trocado e não mexem no salário
+  await caged.contarTexto(deTexto([CAB, linhaC('202510', '27', '270430', 'G', '1')]), -1, '202409', soma)
+  const m2 = caged.doLugar(soma, 'm:270430')['202510']
+  assert.strictEqual(m2.a, 3); assert.deepStrictEqual(m2.s.comercio, [0, 1]); assert.strictEqual(m2.sn, 2)
+  assert.strictEqual(caged.chaveDe(MACEIO), 'm:270430')
+  assert.strictEqual(caged.chaveDe({ tipo: 'estado', codigo: '27', uf: 'AL' }), 'uf:27')
+  assert.deepStrictEqual(['A', 'B', 'E', 'F', 'G', 'H', 'U', 'Z'].map(caged.setorDaSecao), ['agro', 'industria', 'industria', 'construcao', 'comercio', 'servicos', 'servicos', null])
+})
+
+teste('Emprego formal: formato mudado ou arquivo vazio dá erro claro (o último dado bom continua)', async () => {
+  await assert.rejects(() => caged.contarTexto(deTexto(['competênciamov;uf;município;seção;salário', linhaC('202510', '27', '270430', 'G', '1')])), /mudou o formato do Novo Caged/)
+  await assert.rejects(() => caged.contarTexto(deTexto(['', ''])), /veio vazio/)
+  const fonte = fs.readFileSync(path.join(__dirname, 'caged.js'), 'utf8')
+  assert.ok(/MIN_LINHAS_MOV = 1e6/.test(fonte) && /linhas < MIN_LINHAS_MOV/.test(fonte), 'arquivo incompleto passaria como mês bom')
+  assert.ok(/tipo !== 'MOV' && x\.codigo === 78/.test(fonte), 'falha de download do arquivo de cancelados seria ignorada')
+  assert.ok(/codigo\) throw/.test(fonte), 'arquivo quebrado no 7z passaria')
+})
+
+teste('Emprego formal: soma as publicações (fora do prazo entra no mês certo) e o acumulado do ano', async () => {
+  const g = {
+    202508: { meses: { 202508: { a: 100, d: 80, ss: 3000, sn: 2, s: { comercio: [60, 50] } } } },
+    202509: { meses: { 202509: { a: 90, d: 100, ss: 0, sn: 0, s: {} }, 202508: { a: 5, d: 1, ss: 0, sn: 0, s: { comercio: [5, 1] } } } },
+    202510: { meses: { 202510: { a: 50, d: 40, ss: 1000, sn: 1, s: {} } } },
+  }
+  const r = caged.montar(g)
+  assert.strictEqual(r.mes_mais_novo, '2025-10')
+  assert.deepStrictEqual(r.meses.map((m) => [m.comp, m.adm, m.des, m.saldo]), [['2025-08', 105, 81, 24], ['2025-09', 90, 100, -10], ['2025-10', 50, 40, 10]])
+  assert.strictEqual(r.meses[0].salario, 1500); assert.strictEqual(r.meses[1].salario, null)
+  assert.deepStrictEqual(r.meses[0].setores.comercio, { adm: 65, des: 51, saldo: 14 })
+  assert.deepStrictEqual(r.ano, { ano: 2025, meses: 3, adm: 245, des: 221, saldo: 24 })
+  assert.strictEqual(caged.montar({}), null)
+  assert.strictEqual(caged.mesAntes('202601', 2), '202511')
+})
+
+teste('Emprego formal: lê só o que falta, apaga mês velho, respeita o tempo e baixa uma vez para todos', async () => {
+  const pubs = ['202510', '202509', '202508', '202507', '202506', '202505', '202504', '202503', '202502', '202501', '202412', '202411', '202410', '202409']
+  const vistos = [], gravados = {}, apagados = []
+  const contar = async (p) => { vistos.push(p); const { soma } = await caged.contarTexto(deTexto([CAB, linhaC(p, '27', '270430', 'G', '1')])); return soma }
+  const r = await caged.coletarCaged(MACEIO, { guardadas: { 202509: { meses: { 202509: { a: 7, d: 0, ss: 0, sn: 0, s: {} } } }, 202301: { meses: {} } },
+    listar: async () => pubs, contar, gravar: async (p, v) => { gravados[p] = v }, apagar: async (p) => apagados.push(p), limiteMs: 60e3 })
+  assert.deepStrictEqual(apagados, ['202301'], 'mês fora da janela ficou no banco')
+  assert.ok(!vistos.includes('202509'), 'baixou de novo mês já guardado'); assert.ok(!vistos.includes('202409'), 'leu mês fora da janela de 13')
+  assert.strictEqual(vistos[0], '202510', 'o mês mais novo vem primeiro')
+  assert.strictEqual(gravados['202510'].meses['202510'].a, 1)
+  assert.strictEqual(r.meses.length, 12); assert.strictEqual(r.mes_mais_novo, '2025-10'); assert.strictEqual(r.faltam_ler, 0)
+  // outra instituição na mesma coleta usa a mesma contagem (não baixa de novo)
+  const antes = vistos.length
+  await caged.coletarCaged({ tipo: 'estado', codigo: '27', uf: 'AL' }, { listar: async () => pubs, contar, limiteMs: 60e3 })
+  assert.deepStrictEqual(vistos.slice(antes), ['202509'], 'baixou de novo para o segundo cliente (só o mês que ele não tinha pode baixar)')
+  // sem tempo: lê só o mais novo agora e avisa que o resto chega depois
+  const lento = await caged.coletarCaged(MACEIO, { listar: async () => ['209912', '209911', '209910'], limiteMs: 1,
+    contar: async (p) => { await new Promise((ok) => setTimeout(ok, 5)); const { soma } = await caged.contarTexto(deTexto([CAB, linhaC(p, '27', '270430', 'G', '1')])); return soma } })
+  assert.strictEqual(lento.publicacoes_lidas, 1); assert.strictEqual(lento.faltam_ler, 2); assert.ok(/Ainda faltam 2/.test(lento.aviso))
+  // nada lido: erro (a coleta mantém o último dado bom)
+  await assert.rejects(() => caged.coletarCaged(MACEIO, { listar: async () => ['209801'], contar: async () => { throw new Error('FTP fora do ar') } }), /FTP fora do ar/)
+})
+
+teste('Emprego formal: ligado na coleta só diária, no quadro da tela, na IA e na conferência', async () => {
+  const f = coleta.FONTES.find((x) => x.id === 'emprego_caged')
+  assert.ok(f, 'emprego_caged fora da coleta')
+  assert.ok(coleta.SO_COLETA_DIARIA.includes('emprego_caged'), 'o botão Atualizar agora baixaria o Novo Caged inteiro')
+  assert.ok(coleta.LIMITE_MIN.emprego_caged >= 30)
+  assert.deepStrictEqual(coleta.QUADROS.emprego, ['emprego_caged']); assert.deepStrictEqual(ia.QUADROS.emprego, ['emprego_caged'])
+  assert.ok(fs.readFileSync(path.join(__dirname, 'coleta-sp.sh'), 'utf8').includes('p7zip-full'), 'a coleta de São Paulo ficaria sem o 7z')
+  const { conferirCliente } = require('./conferencia-coleta')
+  const lugar = { tipo: 'municipio', nome: 'Maceió', uf: 'AL' }
+  const mes = (comp, adm, des, saldo, setorAdm) => ({ comp, adm, des, saldo, setores: { comercio: { adm: setorAdm, des: 0, saldo: setorAdm } } })
+  assert.deepStrictEqual(conferirCliente({ nome: 'Prefeitura de Maceió', resumo: { ok: [], falhou: [] }, lugar, dados: { emprego_caged: { meses: [mes('2025-10', 10, 4, 6, 3)] } } }), [])
+  const ruim = conferirCliente({ nome: 'Prefeitura de Maceió', resumo: { ok: [], falhou: [] }, lugar, dados: { emprego_caged: { meses: [mes('2025-09', 10, 4, 5, 3), mes('2025-10', 10, 4, 6, 11)] } } })
+  assert.strictEqual(ruim.length, 1); assert.ok(/Emprego formal.*2025-09, 2025-10/.test(ruim[0]), ruim[0])
 })
 
 ;(async () => {
