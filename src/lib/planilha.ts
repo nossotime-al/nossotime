@@ -100,7 +100,20 @@ function linhaXml(r: number, cels: Celula[], estiloFixo?: number): string {
 const larguraDe = (linhas: (string | number)[][], i: number) =>
   Math.min(60, Math.max(8, ...linhas.map((l) => String(l[i] ?? '').length + 2)))
 
-function abaXml(colunas: string[], linhas: (string | number)[][], comFiltro: boolean): string {
+/**
+ * Dono 15/12: quem gerou vai gravado nas bordas de TODAS as abas: cabeçalho e rodapé de impressão (com a página)
+ * e uma linha no fim de cada aba. Trava: scripts/travas.mjs.
+ */
+export function carimboPlanilha(d: Pick<DadosPlanilha, 'quem' | 'geradoEm'>): string {
+  const quando = new Date(d.geradoEm).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', '')
+  return `Gerado por ${d.quem || 'pessoa não identificada'} · ${quando}`
+}
+export function bordasXml(carimbo: string): string {
+  const c = xml(carimbo.replace(/&/g, '&&').slice(0, 200))
+  return `<headerFooter><oddHeader>&amp;C&amp;8${c}</oddHeader><oddFooter>&amp;L&amp;8${c}&amp;R&amp;8Página &amp;P de &amp;N</oddFooter></headerFooter>`
+}
+
+function abaXml(colunas: string[], linhas: (string | number)[][], comFiltro: boolean, carimbo = ''): string {
   const ls = linhas.slice(0, MAX_LINHAS_ABA)
   const todas = [colunas, ...ls]
   const nCol = Math.max(colunas.length, ...ls.map((l) => l.length), 1)
@@ -109,7 +122,8 @@ function abaXml(colunas: string[], linhas: (string | number)[][], comFiltro: boo
   const corpo = ls.map((l, k) => linhaXml(k + 2, l.map(celula))).join('')
   const ult = coluna(nCol - 1) + (ls.length + 1)
   const congelar = '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
-  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${congelar}<cols>${cols}</cols><sheetData>${cab}${corpo}</sheetData>${comFiltro && ls.length ? `<autoFilter ref="A1:${ult}"/>` : ''}</worksheet>`
+  const rodape = carimbo ? linhaXml(ls.length + 3, [{ t: 's', v: carimbo }]) : ''
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${congelar}<cols>${cols}</cols><sheetData>${cab}${corpo}${rodape}</sheetData>${comFiltro && ls.length ? `<autoFilter ref="A1:${ult}"/>` : ''}${carimbo ? bordasXml(carimbo) : ''}</worksheet>`
 }
 
 function resumoXml(d: DadosPlanilha): string {
@@ -135,7 +149,7 @@ function resumoXml(d: DadosPlanilha): string {
     for (const t of d.tabelas) ls.push(linhaXml(r++, [{ t: 's', v: t.titulo }, { t: 'n', v: t.linhas.length }]))
   }
   const larg = Math.min(60, Math.max(18, ...d.numeros.map((n) => n.rotulo.length + 2), ...d.tabelas.map((t) => t.titulo.length + 2)))
-  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1" width="${larg}" customWidth="1"/><col min="2" max="2" width="24" customWidth="1"/></cols><sheetData>${ls.join('')}</sheetData></worksheet>`
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1" width="${larg}" customWidth="1"/><col min="2" max="2" width="24" customWidth="1"/></cols><sheetData>${ls.join('')}</sheetData>${bordasXml(carimboPlanilha(d))}</worksheet>`
 }
 
 const ESTILOS = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
@@ -166,7 +180,7 @@ function filtros(nomes: string[], d: DadosPlanilha): string {
 /** os arquivos do pacote, na ordem em que vão para o zip */
 export function partesXlsx(d: DadosPlanilha): [string, string][] {
   const usados: string[] = []
-  const abas = [{ nome: nomeAba('Resumo', usados), corpo: resumoXml(d) }, ...d.tabelas.map((t) => ({ nome: nomeAba(t.titulo, usados), corpo: abaXml(t.colunas, t.linhas, true) }))]
+  const abas = [{ nome: nomeAba('Resumo', usados), corpo: resumoXml(d) }, ...d.tabelas.map((t) => ({ nome: nomeAba(t.titulo, usados), corpo: abaXml(t.colunas, t.linhas, true, carimboPlanilha(d)) }))]
   const iso = new Date(d.geradoEm).toISOString().replace(/\.\d{3}Z$/, 'Z')
   return [
     ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'

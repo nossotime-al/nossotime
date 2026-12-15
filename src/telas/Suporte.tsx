@@ -34,7 +34,8 @@ export function Suporte({ fechar, nome, app, orgao }: { fechar: () => void; nome
           {msgs.map((m) => (
             <div key={m.id} className={'suporte-bolha ' + (m.autor === 'usuario' ? 'eu' : 'adm')}>
               {m.autor === 'adm' && <small>Time ADM</small>}
-              <p>{m.texto}</p>
+              {/* dono 15/12: o print enviado fica só com o suporte; aqui a pessoa vê um quadro branco */}
+              {m.print ? <div className="suporte-print-branco" aria-label="Print enviado ao suporte"><span>Print enviado. Só o suporte vê.</span></div> : <p>{m.texto}</p>}
             </div>
           ))}
           <div ref={fim} />

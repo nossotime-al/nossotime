@@ -3,12 +3,13 @@ import { createPortal } from 'react-dom'
 import { get } from 'firebase/database'
 import { buscandoGuardado, pedirGuardado } from '../lib/usarArquivo'
 import logoNT from '../assets/nosso-time.svg'
-import { auth, no, noInst } from '../lib/firebase'
+import { no, noInst } from '../lib/firebase'
 import { marcaGuardada } from '../lib/marcaApp'
 import { atrasado, fechado, quando, type Diligencia, type Item, type Reuniao } from '../lib/modelo'
 import { Icone } from '../icones'
 import { entregarArquivo } from '../lib/entregarArquivo'
 import { nomeDoPdf, pdfDaFolha } from '../lib/pdfDaFolha'
+import { carimboDeQuem, quemEsta } from '../lib/quemGerou'
 import { contarPorAssunto, type Assunto } from '../lib/assuntos'
 import { BotaoPlanilha, paraPlanilha } from './Planilha'
 import { assuntosAgora } from '../lib/usarAssuntos'
@@ -111,7 +112,8 @@ function FolhaRelatorio({ gerar, fechar, semPeriodo, inicial }: { gerar: (desde:
       .then(([l, o]) => setCli({ logo: (l?.val() as string) || '', org: (o?.val() as string) || '' }))
   }, [])
   const d = gerar(desdeDe(p))
-  const quemGerou = auth.currentUser?.displayName || auth.currentUser?.email || ''
+  // dono 15/12: nome e e-mail de quem gerou (vai nas bordas do PDF e da planilha)
+  const quemGerou = quemEsta()
   // hora fixa da abertura: assim a planilha só é montada de novo quando os dados ou o período mudam
   const [geradoEm] = useState(Date.now)
   const planilha = paraPlanilha(d, semPeriodo ? 'Como está na tela agora' : nomePeriodo(p), quemGerou, geradoEm)
@@ -125,13 +127,13 @@ function FolhaRelatorio({ gerar, fechar, semPeriodo, inicial }: { gerar: (desde:
   // Salvar PDF gera o arquivo PDF de verdade (14/12): no iPhone a impressão não gerava arquivo. Só se falhar, cai na impressão.
   const folha = useRef<HTMLElement>(null)
   const [gerandoPdf, setGerandoPdf] = useState(false)
-  const imprimir = () => { const t = document.title; document.title = `${d.titulo} - ${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}`; print(); document.title = t }
+  // dono 15/12: a impressão do aparelho está bloqueada (sairia sem quem gerou nas bordas); se o PDF falhar, avisa
+  const [erroPdf, setErroPdf] = useState('')
   const pdf = async () => {
-    if (gerandoPdf) return
-    if (!folha.current) { imprimir(); return }
-    setGerandoPdf(true)
-    try { await entregarArquivo(await pdfDaFolha(folha.current, d.titulo), nomeDoPdf(d.titulo), 'application/pdf') }
-    catch (e) { console.error(e); imprimir() }
+    if (gerandoPdf || !folha.current) return
+    setGerandoPdf(true); setErroPdf('')
+    try { await entregarArquivo(await pdfDaFolha(folha.current, d.titulo, carimboDeQuem(geradoEm, quemGerou)), nomeDoPdf(d.titulo), 'application/pdf') }
+    catch (e) { console.error(e); setErroPdf('Não deu para gerar o PDF agora. Tente de novo em instantes.') }
     finally { setGerandoPdf(false) }
   }
   const zap = () => open('https://wa.me/?text=' + encodeURIComponent(textoWhatsApp(d, p)), '_blank', 'noopener')
@@ -143,6 +145,7 @@ function FolhaRelatorio({ gerar, fechar, semPeriodo, inicial }: { gerar: (desde:
         <button onClick={zap}>💬 WhatsApp</button>
         <button className="quieto" onClick={fechar} aria-label="Fechar">✕</button>
       </div>
+      {erroPdf && <p className="erro rel-erro-pdf" role="alert">{erroPdf}</p>}
       {!semPeriodo && <div className="filtros rel-periodo">{PERIODOS.map((x) => <button key={x.p} className={'pilula' + (x.p === p ? ' on' : '')} onClick={() => setP(x.p)}>{x.t}</button>)}</div>}
       <article className="rel-folha" ref={folha}>
         <header className="rel-capa">

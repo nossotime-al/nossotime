@@ -46,6 +46,7 @@ import { Ajustes } from './telas/Ajustes'
 import { Suporte } from './telas/Suporte'
 import { CamadaChamada } from './chamada/Chamada'
 import { ligarChamadas } from './chamada/app'
+import { ProtecaoTela, pedirMostrarAoSuporte } from './telas/ProtecaoTela'
 import './chamada/chamada.css'
 import { Prefeitura, Secretaria } from './telas/Prefeitura'
 import { Icone, unidadesDe } from './icones'
@@ -318,9 +319,12 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
     </a>
   )
   const reunioesPend = pendentesDeResposta(eu, reunioes).length
-  if ((rota === 'telao' || rota === 'sala') && (veTudo || gabinete)) return <Sala key={rota} cheia={rota === 'telao'} itens={itens} membros={membros} marca={marca} nomeOrg={nomeOrg} gabinete={gabinete || Boolean(eu.dono && eu.visitante)} todas={modoPrefeitura} />
+  // dono 15/12: proteção contra prints em todas as telas (menos o dono)
+  const protecao = <ProtecaoTela dono={Boolean(eu.dono) || ehDono()} nome={eu.nome} orgao={ORG} />
+  if ((rota === 'telao' || rota === 'sala') && (veTudo || gabinete)) return <>{protecao}<Sala key={rota} cheia={rota === 'telao'} itens={itens} membros={membros} marca={marca} nomeOrg={nomeOrg} gabinete={gabinete || Boolean(eu.dono && eu.visitante)} todas={modoPrefeitura} /></>
   return (
     <div className="app" data-lateral={lateral}>
+      {protecao}
       <JanelaSenha />
       {!espelho && <AvisoVisualizei eu={eu} />}
       {/* B2-04: ciência dos comandos do chefe (Modelo B, sem travar; volta ao abrir de novo) */}
@@ -354,6 +358,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
               {!alertasOk && (suportado() || precisaGuiaIphone()) && <button className="menu-item destaque" onClick={() => { setMenuAberto(false); if (precisaGuiaIphone()) { setGuiaIos(true); return } void ativarAlertas().then(() => setAlertasOk(true)).catch((e) => alert((e as Error).message)) }}><Icone n="alerta" t={20} />Ativar alertas</button>}
               {!noCelular && <button className="menu-item" onClick={() => { setMenuAberto(false); setBloqueioAberto(true) }}><Icone n="cadeado" t={20} />Bloqueio de tela<Ajuda chave="bloqueio" /></button>}
               <button className="menu-item" onClick={() => { setMenuAberto(false); setSuporteAberto(true) }}>💬 Suporte</button>
+              {!(eu.dono || ehDono()) && <button className="menu-item" onClick={() => { setMenuAberto(false); setTimeout(pedirMostrarAoSuporte, 250) }}><Icone n="documento" t={20} />Mostrar esta tela ao suporte</button>}
               {(veTudo || gabinete) && <a href="#sala" className="menu-item so-desktop"><Icone n="sala" t={20} />Sala de Comando<Ajuda chave="sala" /></a>}
               {modoPrefeitura && <a href="#prefeitura" className="menu-item"><Icone n="secretarias" t={20} />{nomeGoverno()} (todas as secretarias)<Ajuda chave="secretarias" /></a>}
               {minhaSec && <a href="#prefeitura" className="menu-item"><Icone n={un.icone} t={20} />{un.nome} da secretaria</a>}
