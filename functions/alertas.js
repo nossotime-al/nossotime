@@ -65,7 +65,7 @@ const COMPARAR = {
     const rn = (novo.receita || {}).realizada, rv = novo.ano === antigo.ano ? (antigo.receita || {}).realizada || 0 : 0
     if (rn != null && rn - rv > 0.5) {
       out.push({ tipo: 'receita', titulo: `Receita nova · ${novo.periodo_rotulo}`, origem: 'Tesouro Nacional (Siconfi)', area: 'todas', area_nome: 'Todas as áreas',
-        valor: rn - rv, ref: `receita-${novoPer}` })
+        valor: rn - rv, periodo_rotulo: novo.periodo_rotulo, total_ano: rn, ref: `receita-${novoPer}` })
     }
     const NOMES = { saude: ['Saúde', 'saude'], educacao: ['Educação', 'educacao'], fundeb: ['FUNDEB', 'educacao'] }
     for (const [k, [nome, area]] of Object.entries(NOMES)) {
@@ -93,7 +93,8 @@ const COMPARAR = {
     for (const t of novoT) {
       const diff = t.valor - ((velho.find((x) => x.tipo === t.tipo) || {}).valor || 0)
       const fundeb = /fundeb/i.test(t.tipo)
-      if (diff > 0.5) out.push({ tipo: 'repasse_estado', titulo: `Repasse do Estado · ${t.tipo}`, origem: 'Governo do Estado', area: fundeb ? 'educacao' : 'todas', area_nome: fundeb ? 'Educação' : 'Todas as áreas', valor: diff, ref: `estado-${ano}-${t.tipo}-${Math.round(t.valor)}` })
+      if (diff > 0.5) out.push({ tipo: 'repasse_estado', titulo: `Repasse do Estado · ${t.tipo}`, origem: 'Governo do Estado', area: fundeb ? 'educacao' : 'todas', area_nome: fundeb ? 'Educação' : 'Todas as áreas', valor: diff,
+        imposto: t.tipo, ano, total_ano: t.valor, para: String(novo.rotulo || '').replace(/^Repasses do Estado para /, ''), ref: `estado-${ano}-${t.tipo}-${Math.round(t.valor)}` })
     }
     return out
   },
@@ -342,40 +343,87 @@ function lugarDoGasto(t) {
   if (m) return `Estado de ${nome(m[1])}`
   return nome(x)
 }
-/** Aviso de emenda paga (dono 11/12: "tá muito vaga, poderia ter mais detalhes da origem e destino"). Só campos que o
- *  Portal da Transparência traz: quem indicou, tipo, para onde vai o gasto, área, quanto foi pago agora e no total. */
-function detalhesEmenda(a, data) {
+/** Aviso de emenda paga (dono 11/12: "tá muito vaga"; 15/12: mesmo padrão de transparência de todos os repasses).
+ *  Só campos que o Portal da Transparência traz: quem indicou, tipo, para onde vai o gasto, área, pago agora e no total. */
+function linhasEmenda(a, data) {
   const quem = [a.origem, a.cargo && !/bancada/i.test(a.origem || '') ? a.cargo.toLowerCase() : ''].filter(Boolean).join(', ')
   return [
-    a.titulo + (a.tipo_emenda ? ` (${a.tipo_emenda.toLowerCase()})` : ''),
+    `De onde veio: Orçamento da União (Governo Federal), por ${a.titulo}${a.tipo_emenda ? ` (${a.tipo_emenda.toLowerCase()})` : ''}`,
     `Quem indicou: ${quem || '-'}`,
-    `Para: ${lugarDoGasto(a.destino) || '-'}`,
+    `Para onde foi: ${lugarDoGasto(a.destino) || '-'}`,
     `Área: ${a.area_nome || '-'}${a.subarea && a.subarea !== a.area_nome ? ', ' + a.subarea : ''}`,
-    `Pago agora: ${reais(a.valor)}`,
-    `Total pago: ${reais(a.pago_total)} de ${reais(a.empenhado)} empenhados`,
-    `Visto em ${data} no Portal da Transparência`,
+    `O que é: dinheiro da emenda já pago agora (${reais(a.valor)}). Empenhado é o valor reservado no orçamento; pago é o que já saiu`,
+    `Total: ${reais(a.pago_total)} pagos de ${reais(a.empenhado)} empenhados`,
+    `Fonte: Portal da Transparência (CGU), visto em ${data}`,
     'Detalhes no Painel, página Emendas',
-  ].join(' · ')
+  ]
 }
+const detalhesEmenda = (a, data) => linhasEmenda(a, data).join(' · ')
+
+/** Aviso de dinheiro que entrou (dono 15/12: "ainda deixa confuso de onde foi e para onde é o que é").
+ *  Linhas fixas: de onde veio, quem recebeu, para quê, o que é o valor (pago, não promessa), total e fonte.
+ *  Fica gravado no alerta (campo detalhes), e o painel, o celular, o WhatsApp, o Compartilhar e o Baixar usam o mesmo texto. */
+const listaReais = (l) => (l || []).map((x) => `${x.nome} (${reais(x.valor)})`).join('; ')
+function detalhesRecurso(a, data) {
+  if (a.tipo === 'transferencia') {
+    const quem = listaReais(a.quem) || a.para || '-'
+    return [
+      `De onde veio: Governo Federal, ${a.origem || '-'}`,
+      `Quem recebeu: ${quem}${a.para && a.quem && a.quem.length ? ` (${a.para})` : ''}`,
+      `Área: ${a.area_nome || '-'}`,
+      a.acoes && a.acoes.length ? `Para quê: ${listaReais(a.acoes)}` : '',
+      `O que é: dinheiro já transferido (pago) pela União${a.mes_rotulo ? ` em ${a.mes_rotulo}` : ''}. Não é promessa nem empenho`,
+      a.total_mes && a.total_mes - a.valor > 0.5 ? `Total${a.mes_rotulo ? ` de ${a.mes_rotulo}` : ' do mês'} até agora: ${reais(a.total_mes)} (este valor é o que entrou desde a última conferência)` : '',
+      `Fonte: Portal da Transparência (CGU), visto em ${data}`,
+      'Detalhes no Painel, página Transferências da União',
+    ].filter(Boolean)
+  }
+  if (a.tipo === 'repasse_estado') {
+    const fundeb = /fundeb/i.test(a.imposto || '')
+    return [
+      `De onde veio: Governo do Estado de Alagoas, parte do ${a.imposto || 'imposto'} que o Estado arrecada e, por lei, repassa às cidades`,
+      `Quem recebeu: ${a.para || 'a Prefeitura'}`,
+      fundeb ? 'Área: Educação (o FUNDEB só pode ser usado na educação básica)' : 'Área: livre, a Prefeitura decide onde usar (a lei manda pôr pelo menos 15% na Saúde e 25% na Educação)',
+      `O que é: dinheiro já repassado (pago) pelo Estado${a.ano ? ` em ${a.ano}` : ''}. Não é promessa`,
+      a.total_ano && a.total_ano - a.valor > 0.5 ? `Total de ${a.imposto || 'repasse'}${a.ano ? ` em ${a.ano}` : ''} até agora: ${reais(a.total_ano)}` : '',
+      `Fonte: Portal da Transparência de Alagoas, visto em ${data}`,
+      'Detalhes no Painel, página Repasses do Estado',
+    ].filter(Boolean)
+  }
+  if (a.tipo === 'receita') {
+    return [
+      'De onde veio: impostos da própria cidade, repasses da União e do Estado e outras receitas, somados',
+      'Quem recebeu: a Prefeitura (caixa geral, todas as áreas)',
+      `O que é: dinheiro que entrou no caixa (receita realizada) a mais que no relatório anterior${a.periodo_rotulo ? `, até o ${a.periodo_rotulo}` : ''}`,
+      a.total_ano ? `Total que entrou no ano até agora: ${reais(a.total_ano)}` : '',
+      `Fonte: Tesouro Nacional (Siconfi), informado pela própria Prefeitura, visto em ${data}`,
+      'Detalhes no Painel, página Contas (Siconfi)',
+    ].filter(Boolean)
+  }
+  return [a.titulo, `Origem: ${a.origem || '-'}`, `Área: ${a.area_nome || '-'}`, `Data: ${data}`]
+}
+const ROTULO_RECURSO = { transferencia: 'Dinheiro novo da União', repasse_estado: 'Repasse do Estado', receita: 'Receita nova', emenda: 'Emenda paga', convenio: 'Convênio: dinheiro liberado' }
 
 const diaBr = (iso) => (/^\d{4}-\d{2}-\d{2}/.test(iso || '') ? iso.slice(0, 10).split('-').reverse().join('/') : '')
-/** Aviso de convênio (dono 12/12: "não diz onde e nem o local"; só dados do cliente, com os detalhes certos).
+/** Aviso de convênio (dono 12/12: "não diz onde e nem o local"; 15/12: mesmo padrão de todos os repasses).
  *  Só campos que o Portal traz: órgão, onde fica quem recebe, quem recebe, objeto, valor, liberado e fim da vigência. */
-function detalhesConvenio(a, data) {
+function linhasConvenio(a, data) {
   const prazo = a.tipo === 'prazo_convenio'
   return [
-    `Convênio ${a.numero || ''}`.trim(),
-    a.origem || 'Governo Federal',
+    `De onde veio: Governo Federal, ${a.origem || '-'} (convênio ${a.numero || '-'})`,
+    `Quem recebeu: ${a.convenente || '-'}`,
     `Onde: ${a.onde || '-'}`,
-    `Quem recebe: ${a.convenente || '-'}`,
+    `Área: ${a.area_nome || '-'}`,
     a.objeto ? `Para quê: ${a.objeto}` : '',
-    prazo ? `Valor: ${reais(a.valor_total)}, liberado ${reais(a.liberado)}` : `Liberado agora: ${reais(a.valor)} (total liberado ${reais(a.liberado)} de ${reais(a.valor_total)})`,
+    prazo ? 'O que é: aviso de prazo, o convênio está perto do fim. Depois do fim vem a prestação de contas ao ministério'
+      : `O que é: dinheiro do convênio já liberado (pago) agora: ${reais(a.valor)}. Valor do convênio é o combinado; liberado é o que já foi pago`,
+    `Total: ${reais(a.liberado)} liberados de ${reais(a.valor_total)} do convênio (Valor: ${reais(a.valor_total)})`,
     a.fim ? `Vigência até ${diaBr(a.fim)}` : '',
-    prazo ? 'Depois do fim vem a prestação de contas ao ministério' : '',
-    `Visto em ${data} no Portal da Transparência`,
+    `Fonte: Portal da Transparência (CGU), visto em ${data}`,
     'Detalhes no Painel, página Convênios federais',
-  ].filter(Boolean).join(' · ')
+  ].filter(Boolean)
 }
+const detalhesConvenio = (a, data) => linhasConvenio(a, data).join(' · ')
 
 /** Compara, grava os alertas novos e avisa. Na primeira coleta de uma fonte não gera alerta (senão viria tudo de uma vez). */
 async function gerarAlertas(inst, fonteId, antigo, novo) {
@@ -391,6 +439,9 @@ async function gerarAlertas(inst, fonteId, antigo, novo) {
     const no = db().ref(`instituicoes_extensoes/${inst}/${noNome}/${id}`)
     if ((await no.get()).exists()) continue // já avisado
     const alerta = { ...a, fonte: fonteId, data: hoje(), criado_em: Date.now() }
+    // dono 15/12 ("tudo tem que ter mais transparência, todos os repasses"): todo aviso de dinheiro grava as linhas prontas
+    if (a.tipo === 'convenio' || a.tipo === 'prazo_convenio') alerta.detalhes = linhasConvenio(a, alerta.data)
+    else if (!saude && !a.texto) alerta.detalhes = a.tipo === 'emenda' ? linhasEmenda(a, alerta.data) : detalhesRecurso(a, alerta.data)
     await no.set(alerta)
     novos++
     const uids = await destinatarios(inst, a.area)
@@ -399,7 +450,7 @@ async function gerarAlertas(inst, fonteId, antigo, novo) {
     // A mensagem já sai completa para o chefe repassar à equipe técnica.
     const conv = a.tipo === 'convenio' || a.tipo === 'prazo_convenio'
     if (conv) {
-      const det = detalhesConvenio(a, alerta.data)
+      const det = alerta.detalhes.join(' · ')
       await push(uids, `Alerta: ${a.titulo}`, det)
       if (COM_BOTOES()) await whatsapp(uids, process.env.WHATSAPP_MODELO_ALERTA || process.env.WHATSAPP_MODELO_SAUDE || 'alerta_dados', [a.titulo, det, alerta.data], inst, noNome, id)
       else await whatsapp(uids, AVISO(), [`Alerta: ${a.titulo}`, det, PAINEL])
@@ -408,10 +459,11 @@ async function gerarAlertas(inst, fonteId, antigo, novo) {
       if (COM_BOTOES()) await whatsapp(uids, process.env.WHATSAPP_MODELO_ALERTA || process.env.WHATSAPP_MODELO_SAUDE || 'alerta_dados', [a.titulo, `${a.texto} · ${a.origem || ''}`, alerta.data], inst, noNome, id)
       else await whatsapp(uids, AVISO(), [`${saude ? 'Alerta de saúde' : 'Alerta'}: ${a.titulo}`, `${a.texto} · ${a.origem || ''} · Data do dado: ${alerta.data}`, PAINEL])
     } else {
-      const rotulo = a.tipo === 'receita' ? 'Receita nova' : a.tipo === 'emenda' ? 'Emenda paga' : 'Recurso recebido'
-      await push(uids, `${rotulo}: ${reais(a.valor)}`, a.tipo === 'emenda' ? detalhesEmenda(a, alerta.data) : `${a.titulo}${a.para ? ` · Para: ${a.para}` : ''} · ${a.origem || ''} · ${a.area_nome || ''}`)
+      const rotulo = ROTULO_RECURSO[a.tipo] || 'Recurso recebido'
+      const det = alerta.detalhes.join(' · ')
+      await push(uids, `${rotulo}: ${reais(a.valor)}`, det)
       if (COM_BOTOES()) await whatsapp(uids, process.env.WHATSAPP_MODELO || 'recurso_recebido', [reais(a.valor), a.titulo, a.origem || '-', a.area_nome || '-', alerta.data], inst, noNome, id)
-      else await whatsapp(uids, AVISO(), [`${rotulo}: ${reais(a.valor)}`, a.tipo === 'emenda' ? detalhesEmenda(a, alerta.data) : `${a.titulo}${a.para ? ` · Para: ${a.para}` : ''} · Origem: ${a.origem || '-'} · Área: ${a.area_nome || '-'} · Data: ${alerta.data}`, PAINEL])
+      else await whatsapp(uids, AVISO(), [`${rotulo}: ${reais(a.valor)}`, det, PAINEL])
     }
   }
   return novos
@@ -419,4 +471,4 @@ async function gerarAlertas(inst, fonteId, antigo, novo) {
 
 // Recursos federais (dono 11/12): transferências da União por ministério e convênios federais
 Object.assign(COMPARAR, require('./alertas-federais'))
-module.exports = { gerarAlertas, COMPARAR, SAUDE, areaDoOrgao, whatsapp, detalhesEmenda, detalhesConvenio, lugarDoGasto }
+module.exports = { gerarAlertas, COMPARAR, SAUDE, areaDoOrgao, whatsapp, detalhesEmenda, detalhesConvenio, detalhesRecurso, lugarDoGasto }

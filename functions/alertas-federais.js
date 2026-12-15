@@ -14,15 +14,31 @@ const paraQuem = (novo) => String(novo.rotulo || '').replace(/^Transferências d
 /** Campos do convênio que o aviso mostra (dono 12/12: quem recebe, onde, para quê, valor, fim). */
 const doConvenio = (c) => ({ convenente: c.convenente || '', onde: c.onde || '', objeto: String(c.objeto || '').replace(/\s+/g, ' ').trim().slice(0, 140), valor_total: c.valor || 0, liberado: c.liberado || 0, fim: c.fim || '', numero: c.numero })
 
+/** Só o que entrou agora em cada nome (quem recebeu ou programa): novo do mês menos o que já tinha antes.
+ *  Sem a lista de antes (coleta antiga), fica a lista do mês inteiro. */
+function oQueEntrou(nova, velha) {
+  if (!Array.isArray(nova) || !nova.length) return []
+  if (!Array.isArray(velha) || !velha.length) return nova
+  const v = new Map(velha.map((x) => [x.nome, x.valor || 0]))
+  return nova.map((x) => ({ nome: x.nome, valor: Math.round(((x.valor || 0) - (v.get(x.nome) || 0)) * 100) / 100 })).filter((x) => x.valor > 0.5)
+}
+
 function transferencias_federais(antigo, novo) {
   const out = []
   for (const [k, m] of Object.entries(novo.ministerios || {})) {
     const velha = new Map(((((antigo.ministerios || {})[k]) || {}).serie || []).map((x) => [x.mes, x.valor || 0]))
+    const velhaMes = new Map(((((antigo.ministerios || {})[k]) || {}).serie || []).map((x) => [x.mes, x]))
     for (const s of (m.serie || []).slice(-2)) {
       const diff = (s.valor || 0) - (velha.get(s.mes) || 0)
       if (diff > 0.5) {
         const [area, area_nome] = AREA[k] || AREA.outras
-        out.push({ tipo: 'transferencia', titulo: `Dinheiro da União · ${m.nome} · ${s.mes_rotulo || s.mes}`, origem: ORIGEM[k] || m.origem || 'Governo Federal', area, area_nome, valor: diff, para: paraQuem(novo), ref: `uniao-${k}-${s.mes}-${Math.round(s.valor)}` })
+        const antes = velhaMes.get(s.mes) || {}
+        out.push({
+          tipo: 'transferencia', titulo: `Dinheiro da União · ${m.nome} · ${s.mes_rotulo || s.mes}`, origem: ORIGEM[k] || m.origem || 'Governo Federal', area, area_nome, valor: diff, para: paraQuem(novo),
+          // dono 15/12 ("de onde foi e para onde é"): quem recebeu, para qual programa, o mês e o total do mês
+          mes_rotulo: s.mes_rotulo || s.mes, total_mes: s.valor || 0, quem: oQueEntrou(s.quem, antes.quem), acoes: oQueEntrou(s.acoes, antes.acoes),
+          ref: `uniao-${k}-${s.mes}-${Math.round(s.valor)}`,
+        })
       }
     }
   }

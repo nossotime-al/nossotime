@@ -180,7 +180,7 @@ const VERSAO_TRANSF = 2
 /** Resume os registros de um mês: { ministério: { total, acoes: { nome: valor } } }, do Estado e de cada cidade. */
 function resumoMes(itens, lugar, cidades) {
   const vazio = () => ({ saude: 0, educacao: 0, assistencia: 0, outras: 0 })
-  const proprio = { ...vazio(), acoes: {} }
+  const proprio = { ...vazio(), acoes: {}, quem: {} }
   const porCidade = {}
   // quem recebeu o dinheiro que conta como do cliente: a conferência depois da coleta confere se é mesmo o cliente
   const favs = {}
@@ -212,11 +212,20 @@ function resumoMes(itens, lugar, cidades) {
       proprio[k] += v; (proprio.acoes[k] ||= {})[acao] = (proprio.acoes[k]?.[acao] || 0) + v
       const nome = titulo(fav || '') || 'Sem nome no Portal'
       favs[nome] = (favs[nome] || 0) + v
+      // quem recebeu, por ministério (dono 15/12: o aviso tem que dizer para onde foi o dinheiro)
+      const chq = chaveSegura(nome)
+      ;(proprio.quem[k] ||= {})[chq] = (proprio.quem[k]?.[chq] || 0) + v
     }
     else (porCidade[destino] ||= vazio())[k] += v
   }
   proprio.favorecidos = Object.entries(favs).map(([nome, v]) => ({ nome, valor: Math.round(v * 100) / 100 })).sort((a, b) => b.valor - a.valor).slice(0, 15)
   return { proprio, cidades: porCidade, registros: itens.length, soma }
+}
+
+/** Os 3 maiores de um { nome: valor } do mês, como lista { nome, valor } (vazio quando não há nada). */
+function maiores(campo, obj) {
+  const l = Object.entries(obj).filter(([, v]) => v > 0.5).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([nome, v]) => ({ nome, valor: Math.round(v * 100) / 100 }))
+  return l.length ? { [campo]: l } : {}
 }
 
 /** Ação da merenda escolar (PNAE) no Portal: "Apoio à Alimentação Escolar na Educação Básica". */
@@ -265,7 +274,11 @@ async function coletarTransferencias(lugar, { base, db, limiteMs } = {}) {
   if (!comDado.length) throw new Error(parcial ? 'O Portal demorou e nenhum mês foi lido até o fim; tento de novo na próxima rodada.' : 'O Portal não tem transferências da União para este lugar nos últimos 12 meses.')
   const ministerios = {}
   for (const [k, m] of Object.entries(MINISTERIOS)) {
-    const serie = [...comDado].reverse().map((mes) => ({ mes, mes_rotulo: mesRotulo(mes), valor: Math.round(resumos[mes].proprio[k] * 100) / 100 }))
+    const serie = [...comDado].reverse().map((mes) => ({
+      mes, mes_rotulo: mesRotulo(mes), valor: Math.round(resumos[mes].proprio[k] * 100) / 100,
+      // dono 15/12 ("de onde foi e para onde é"): quem recebeu e para qual programa, no próprio mês, para o aviso
+      ...maiores('quem', ((resumos[mes].proprio.quem || {})[k]) || {}), ...maiores('acoes', ((resumos[mes].proprio.acoes || {})[k]) || {}),
+    }))
     const acoes = {}
     for (const mes of comDado) for (const [a, v] of Object.entries((resumos[mes].proprio.acoes || {})[k] || {})) acoes[a] = (acoes[a] || 0) + v
     const item = {

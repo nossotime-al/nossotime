@@ -321,8 +321,31 @@ teste('emendas: autor que passou a ser conferido não gera aviso de "emenda paga
   const l = COMPARAR.emendas(antigo, novo)
   assert.deepStrictEqual(l.map((a) => a.origem), ['Fulano'], 'só o pagamento novo de quem já era conferido')
   const t = detalhesEmenda(l[0], '11/12/2026')
-  assert.ok(/Quem indicou: Fulano/.test(t) && /Para: Maceió \(AL\)/.test(t) && /Total pago/.test(t), 'aviso sem origem e destino: ' + t)
+  assert.ok(/Quem indicou: Fulano/.test(t) && /Para onde foi: Maceió \(AL\)/.test(t) && /pagos de/.test(t) && /De onde veio:/.test(t), 'aviso sem origem e destino: ' + t)
   assert.ok(!/[\n\t]/.test(t), 'WhatsApp não aceita quebra de linha no campo do modelo')
+})
+
+teste('todo aviso de dinheiro diz de onde veio, quem recebeu, o que é o valor e o total (dono 15/12)', () => {
+  // 15/12: "Dinheiro da União · Saúde · Para: Maceió · Origem: Ministério da Saúde" deixava confuso de onde foi e para onde é
+  const { detalhesRecurso, detalhesEmenda, detalhesConvenio } = require('./alertas')
+  const { transferencias_federais } = require('./alertas-federais')
+  const serie = (valor, quem, acoes) => [{ mes: '2026-12', mes_rotulo: 'dezembro de 2026', valor, quem, acoes }]
+  const antigo = { ministerios: { saude: { serie: serie(1000, [{ nome: 'Fundo Municipal de Saude de Maceio', valor: 1000 }], [{ nome: 'Atenção Primária', valor: 1000 }]) } } }
+  const novo = { rotulo: 'Transferências da União para Maceió', ministerios: { saude: { nome: 'Saúde', serie: serie(5000, [{ nome: 'Fundo Municipal de Saude de Maceio', valor: 5000 }], [{ nome: 'Atenção Primária', valor: 1500 }, { nome: 'Média e Alta Complexidade', valor: 3500 }]) } } }
+  const [a] = transferencias_federais(antigo, novo)
+  assert.strictEqual(a.valor, 4000)
+  assert.deepStrictEqual(a.acoes.map((x) => x.valor), [500, 3500], 'Para quê tem que ser só o que entrou agora')
+  const l = detalhesRecurso(a, '15/12/2026')
+  for (const r of [/^De onde veio: Governo Federal, Ministério da Saúde/, /^Quem recebeu: Fundo Municipal de Saude de Maceio/, /^Área: Saúde/, /^Para quê: .*Média e Alta Complexidade/, /^O que é: dinheiro já transferido \(pago\)/, /^Total de dezembro de 2026 até agora/, /^Fonte: Portal da Transparência/])
+    assert.ok(l.some((x) => r.test(x)), 'faltou ' + r + ' em ' + l.join(' | '))
+  const est = detalhesRecurso({ tipo: 'repasse_estado', imposto: 'ICMS', ano: '2026', para: 'Maceió', valor: 10, total_ano: 100 }, '15/12/2026')
+  assert.ok(/^De onde veio: Governo do Estado/.test(est[0]) && est.some((x) => /^Quem recebeu: Maceió/.test(x)) && est.some((x) => /^O que é:/.test(x)) && est.some((x) => /^Total de ICMS/.test(x)), est.join(' | '))
+  const rec = detalhesRecurso({ tipo: 'receita', valor: 10, total_ano: 100, periodo_rotulo: '5º bimestre' }, '15/12/2026')
+  assert.ok(rec.some((x) => /^De onde veio:/.test(x)) && rec.some((x) => /^Quem recebeu:/.test(x)) && rec.some((x) => /^O que é:/.test(x)), rec.join(' | '))
+  for (const t of [detalhesEmenda({ tipo: 'emenda', titulo: 'Emenda 1/2026', origem: 'Fulano', destino: 'MACEIÓ - AL', valor: 5, pago_total: 5, empenhado: 9 }, 'x'),
+    detalhesConvenio({ tipo: 'convenio', numero: '1', origem: 'Ministério X', convenente: 'Município de Maceió', onde: 'Maceió (AL)', valor: 5, liberado: 5, valor_total: 9 }, 'x')])
+    for (const r of [/De onde veio:/, /O que é:/, /Total:/, /Fonte:/]) assert.match(t, r)
+  for (const x of [...l, ...est, ...rec]) assert.ok(!/[\n\t]/.test(x), 'WhatsApp não aceita quebra de linha')
 })
 
 teste('convênios: só os do cliente, na pasta certa, e aviso com onde, quem recebe e fim', async () => {
@@ -343,7 +366,7 @@ teste('convênios: só os do cliente, na pasta certa, e aviso com onde, quem rec
   const l = COMPARAR.convenios_federais({ coletado_em: 1, lista: [], terminando: [] }, c)
   assert.strictEqual(l.length, 1)
   const t = detalhesConvenio(l[0], '12/12/2026')
-  for (const r of [/Onde: Maceió \(AL\)/, /Quem recebe: Municipio de Maceio/, /Para quê: APOIO A PROJETO/, /Vigência até 11\/01\/2027/, /Valor: R\$/]) assert.match(t, r, 'aviso sem o detalhe: ' + t)
+  for (const r of [/Onde: Maceió \(AL\)/, /Quem recebeu: Municipio de Maceio/, /De onde veio: Governo Federal/, /Para quê: APOIO A PROJETO/, /Vigência até 11\/01\/2027/, /Valor: R\$/]) assert.match(t, r, 'aviso sem o detalhe: ' + t)
   assert.ok(!/Vínculo Direto/i.test(t), 'nome do órgão tem que sair limpo: ' + t)
   assert.ok(!/[\n\t]/.test(t), 'WhatsApp não aceita quebra de linha no campo do modelo')
   const r = federal.resumoMes([{ valor: 10, favorecido: { descricao: 'ASSOCIACAO X' } }, { valor: 5, favorecido: { descricao: 'FUNDO MUNICIPAL DE SAUDE' } }, { valor: 3 }], { tipo: 'municipio', codigo: '2704302' }, [])
