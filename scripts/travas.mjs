@@ -1029,6 +1029,31 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     && !/aplicado_af|agricultura_familiar|percentual_af/.test(eg + em) && /Agricultura familiar não entra/.test(em)
     && /Educação e merenda: formato mudado/.test(ler('functions/testar-dados-publicos.js')))
 }
+// Sugestão 26 (dono escolheu a opção A, 15/12): emprego formal do Novo Caged, o mês primeiro (saldo do mês, 12 meses e setores).
+{
+  const ef = ler('src/telas/EmpregoFormal.tsx'), dt = ler('src/telas/DadosTela.tsx'), cg = ler('functions/caged.js'), co = ler('functions/coleta.js'), iaS = ler('functions/ia.js')
+  trava('Emprego formal: quadro na grade (para quem vê Trabalho), página do painel, status e análise da IA',
+    /\{ id: 'emprego', nome: 'Emprego formal', icone: 'maleta', areas: \['trabalho'\] \}/.test(dt) && /if \(id === 'emprego'\) return statusEmprego\(ec\)/.test(dt)
+    && /\{atual === 'emprego' && <PainelEmprego d=\{ec\}/.test(dt) && /useNo<EmpregoCaged>\(`\$\{base\}\/emprego_caged`\)/.test(dt) && /maleta: 'M/.test(ler('src/icones.tsx'))
+    && /QUADROS\.emprego = \['emprego_caged'\]/.test(iaS) && /AREA_QUADRO\.emprego = 'trabalho'/.test(iaS)
+    && [dt, iaS, ler('functions/pncp.js')].every((s) => /if \(\/trabalho\|emprego\|desenvolvimento econ\/\.test\(n\)\) return 'trabalho'/.test(s)))
+  const links = [...ef.matchAll(/https?:\/\/[^'"`\s)]+/g)].map((m) => m[0])
+  trava('Emprego formal: único botão para fora é a página oficial do Novo Caged no gov.br, em aba nova e sem passar quem abriu',
+    links.length === 1 && /^https:\/\/www\.gov\.br\/trabalho-e-emprego\//.test(links[0]) && /href=\{LINK_CAGED\} target="_blank" rel="noopener noreferrer"/.test(ef))
+  trava('Emprego formal: a tela só lê, tudo clicável (mês, setor, ano e o número grande) e a folha fecha por ref, devolvendo o foco',
+    !/\b(set|update|push|remove)\(ref\(/.test(ef) && !/from 'firebase\/database'/.test(ef) && /fecharRef\.current = fechar/.test(ef) && /antes\?\.focus\?\.\(\)/.test(ef)
+    && /role="dialog" aria-modal="true"/.test(ef) && /className="em-a-ano" onClick=\{\(\) => setAlvo\(\{ tipo: 'ano' \}\)\}/.test(ef)
+    && /className=\{'em-a-heroi'[^\n]*onClick=\{\(\) => mes\(ult\)\}/.test(ef) && /className="em-linha" onClick=\{\(\) => abrir\(x\.id\)\}/.test(ef) && /className=\{'em-col'[^\n]*onClick=\{\(\) => abrir\(m\)\}/.test(ef))
+  const fx = tentar(() => new Function(stripTypeScriptTypes(trecho('src/telas/EmpregoFormal.tsx', 'const NOMES_MES', '\n}').replace('export ', '') + '\nconst numBR = (v) => v.toLocaleString("pt-BR")\n' + trecho('src/telas/EmpregoFormal.tsx', 'const n = ', '\n') + trecho('src/telas/EmpregoFormal.tsx', 'export function sinal', '\n').replace('export ', '')) + '\nreturn { nomeMes, sinal }')())
+  trava('Emprego formal: mês escrito por extenso e saldo com sinal de menos de verdade',
+    Boolean(fx) && fx.nomeMes('2026-10') === 'outubro de 2026' && fx.nomeMes('2026-03', true) === 'mar' && fx.nomeMes('xx') === 'xx'
+    && fx.sinal(1284) === '+1.284' && fx.sinal(-567) === '−567' && fx.sinal(0) === '0')
+  trava('Emprego formal: coleta só diária (fora do botão), cidade do cliente e o último dado bom fica quando o formato muda ou o arquivo vem quebrado',
+    /SO_COLETA_DIARIA = \[[^\]]*'emprego_caged'/.test(co) && /emprego: \['emprego_caged'\]/.test(co) && /mudou o formato do Novo Caged/.test(cg)
+    && /linhas < MIN_LINHAS_MOV/.test(cg) && /x\.codigo === 78/.test(cg) && /`m:\$\{String\(lugar\.codigo\)\.slice\(0, 6\)\}`/.test(cg)
+    && /p7zip-full/.test(ler('functions/coleta-sp.sh')) && /'emprego_caged'\]\) dados\[id\]/.test(ler('functions/conferencia-coleta.js'))
+    && /Emprego formal: formato mudado/.test(ler('functions/testar-dados-publicos.js')))
+}
 await import('../src/chamada/trava.mjs')
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

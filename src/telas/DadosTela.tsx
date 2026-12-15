@@ -12,6 +12,7 @@ import { EmendasDasCidades, PainelBeneficios, PainelConvenios, PainelTransferenc
 import { PainelMetas, indicadoresDeMeta, statusMetas, useMetas } from './Metas'
 import { PainelCompras, statusCompras, type ComprasPncp } from './ComprasContratos'
 import { PainelEducMerenda, statusEducMerenda, type EducacaoGasto } from './EducacaoMerenda'
+import { PainelEmprego, statusEmprego, type EmpregoCaged } from './EmpregoFormal'
 import './dados-publicos.css'
 
 /*
@@ -65,6 +66,8 @@ const FONTES = [
   { id: 'beneficios', nome: 'Benefícios federais', icone: 'equipe', areas: ['assistencia-social', 'educacao', 'agricultura'] },
   // Sugestão 24 (dono escolheu a opção A, 14/12): compras e contratos do PNCP. Todos veem; o secretário só a pasta dele.
   { id: 'compras', nome: 'Compras e contratos', icone: 'sacola' },
+  // Sugestão 26 (dono escolheu a opção A, 15/12): emprego com carteira (Novo Caged), o mês primeiro. Gabinete e Trabalho.
+  { id: 'emprego', nome: 'Emprego formal', icone: 'maleta', areas: ['trabalho'] },
   { id: 'mais', nome: 'Mais fontes', icone: 'mais', breve: true },
 ] as const
 type Fonte = (typeof FONTES)[number]
@@ -87,6 +90,7 @@ export function areaDoOrgao(nome = ''): string | null {
   if (/cultura/.test(n)) return 'cultura'
   if (/esporte|lazer/.test(n)) return 'desporto-e-lazer'
   if (/agricult/.test(n)) return 'agricultura'
+  if (/trabalho|emprego|desenvolvimento econ/.test(n)) return 'trabalho'
   if (/ambient/.test(n)) return 'gestao-ambiental'
   if (/seguranca/.test(n)) return 'seguranca-publica'
   if (/transporte|mobilidade/.test(n)) return 'transporte'
@@ -129,6 +133,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const bf = useNo<Beneficios>(`${base}/beneficios_federais`)
   const cc = useNo<ComprasPncp>(`${base}/compras_pncp`)
   const eg = useNo<EducacaoGasto>(`${base}/educacao_gasto`)
+  const ec = useNo<EmpregoCaged>(`${base}/emprego_caged`)
   const metas = useMetas()
   const dadosMetas = { ed, pn, sc, alfa }
   const [atualizando, setAtualizando] = useState('')
@@ -173,6 +178,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (id === 'beneficios') return statusBeneficios(bf, area)
     if (id === 'compras') return statusCompras(cc, area)
     if (id === 'educmerenda') return statusEducMerenda(eg)
+    if (id === 'emprego') return statusEmprego(ec)
     if (id === 'emendas') { const t = area ? minhas : em?.total; return em ? (t ? reais(t.empenhado) : 'nenhuma') : 'aguardando coleta' }
     return 'em breve'
   }
@@ -263,6 +269,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       {atual === 'convenios' && <PainelConvenios cv={cv} area={area} estado={lugar?.tipo === 'estado'} ir={ir} />}
       {atual === 'beneficios' && <PainelBeneficios bf={bf} area={area} estado={lugar?.tipo === 'estado'} uf={lugar?.uf} ir={ir} />}
       {atual === 'educmerenda' && <PainelEducMerenda d={eg} local={lugar?.tipo === 'estado' ? 'Governo do Estado' : `Prefeitura de ${lugar?.nome || nomeOrg}`} />}
+      {atual === 'emprego' && <PainelEmprego d={ec} local={lugar?.tipo === 'estado' ? 'Governo do Estado' : `Prefeitura de ${lugar?.nome || nomeOrg}`} />}
       {atual === 'compras' && <PainelCompras d={cc} area={area} governo={lugar?.tipo === 'estado'} local={lugar?.nome || nomeOrg} />}
       </div>
     </div>
