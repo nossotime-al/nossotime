@@ -886,6 +886,8 @@ teste('vigia da coleta: avisa quando a rotina do Google ou a coleta ficam 2 hora
   assert.match(ler('.github/workflows/vigia-coleta.yml'), /cron: '25 \* \* \* \*'/)
   assert.match(ler('gcp/rotina.sh'), /vigia-coleta-rodar\.js --batida/)
   assert.match(ler('functions/coleta-rodar.js'), /coleta_status\/por_onde\/\$\{ONDE\}/)
+  // 15/12: a reserva atrasada do GitHub (rodou às 4h) achou que o Google tinha parado; a folga tem que ser de 26 horas
+  assert.match(ler('functions/coleta-rodar.js'), /Date\.now\(\) - u\.em < 26 \* 3600e3/, 'reserva com menos de 26 horas dá alarme falso quando o GitHub atrasa')
 })
 
 ;(async () => {

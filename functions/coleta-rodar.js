@@ -25,12 +25,14 @@ const t0 = Date.now()
   const marca = admin.database().ref('coleta_status/ultima_rodada')
   if (process.env.RESERVA === '1' && !inst) {
     const u = (await marca.get()).val()
-    if (u && u.onde !== 'github' && Date.now() - u.em < 20 * 3600e3) {
+    // 15/12: o horário do GitHub atrasa muito (a reserva das 7h chegou a rodar às 4h da madrugada do dia seguinte, antes da
+    // coleta das 6h). Com 20 horas, ela achava que o Google tinha parado quando não tinha. Agora: 26 horas (um dia + folga).
+    if (u && u.onde !== 'github' && Date.now() - u.em < 26 * 3600e3) {
       console.log(`A coleta de São Paulo já rodou às ${new Date(u.em).toISOString()} (${u.minutos} min). Reserva do GitHub não precisa rodar.`)
       process.exit(0)
     }
-    console.log('A coleta de São Paulo não rodou nas últimas 20 horas: a reserva do GitHub faz a coleta.')
-    extras.push('a coleta das 6h em São Paulo não rodou hoje; a reserva do GitHub fez a coleta às 7h, mas sem os sites que só abrem do Brasil (vacinação, nutrição e portal de Alagoas)')
+    console.log('A coleta de São Paulo não rodou nas últimas 26 horas: a reserva do GitHub faz a coleta.')
+    extras.push(`a coleta das 6h em São Paulo não rodou nas últimas 26 horas${u && u.em ? ` (a última foi em ${new Date(u.em).toLocaleString('pt-BR', { timeZone: 'America/Maceio', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })})` : ''}; a reserva do GitHub fez a coleta, mas sem os sites que só abrem do Brasil (vacinação, nutrição e portal de Alagoas)`)
   }
   console.log(`Coleta começou (${ONDE}): cada fonte aparece aqui assim que termina.`)
   // 15/12 (dono): o vigia de hora em hora (vigia-coleta.js) vê se a coleta começou e não terminou
