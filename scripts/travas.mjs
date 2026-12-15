@@ -1069,8 +1069,37 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   trava('Emprego formal: coleta só diária (fora do botão), cidade do cliente e o último dado bom fica quando o formato muda ou o arquivo vem quebrado',
     /SO_COLETA_DIARIA = \[[^\]]*'emprego_caged'/.test(co) && /emprego: \['emprego_caged'\]/.test(co) && /mudou o formato do Novo Caged/.test(cg)
     && /linhas < MIN_LINHAS_MOV/.test(cg) && /x\.codigo === 78/.test(cg) && /`m:\$\{String\(lugar\.codigo\)\.slice\(0, 6\)\}`/.test(cg)
-    && /p7zip-full/.test(ler('functions/coleta-sp.sh')) && /'emprego_caged'\]\) dados\[id\]/.test(ler('functions/conferencia-coleta.js'))
+    && /p7zip-full/.test(ler('functions/coleta-sp.sh')) && /'emprego_caged'[^\]]*\]\) dados\[id\]/.test(ler('functions/conferencia-coleta.js'))
     && /Emprego formal: formato mudado/.test(ler('functions/testar-dados-publicos.js')))
+}
+// Sugestão 27 (dono escolheu a opção A, 15/12): segurança pública do Sinesp, as vidas primeiro (mortes violentas, meses e lista).
+{
+  const sp = ler('src/telas/SegurancaPublica.tsx'), dt = ler('src/telas/DadosTela.tsx'), sn = ler('functions/sinesp.js'), co = ler('functions/coleta.js'), iaS = ler('functions/ia.js')
+  trava('Segurança pública: quadro na grade (para quem vê Segurança), página do painel, status e análise da IA',
+    /\{ id: 'seguranca', nome: 'Segurança pública', icone: 'escudo', areas: \['seguranca-publica'\] \}/.test(dt) && /if \(id === 'seguranca'\) return statusSeguranca\(sg\)/.test(dt)
+    && /\{atual === 'seguranca' && <PainelSeguranca d=\{sg\}/.test(dt) && /useNo<SegurancaSinesp>\(`\$\{base\}\/seguranca_sinesp`\)/.test(dt) && /escudo: 'M/.test(ler('src/icones.tsx'))
+    && /QUADROS\.seguranca = \['seguranca_sinesp'\]/.test(iaS) && /AREA_QUADRO\.seguranca = 'seguranca-publica'/.test(iaS)
+    && [dt, iaS, ler('functions/pncp.js')].every((s) => /if \(\/seguranca\/\.test\(n\)\) return 'seguranca-publica'/.test(s)))
+  const links = [...sp.matchAll(/https?:\/\/[^'"`\s)]+/g)].map((m) => m[0])
+  trava('Segurança pública: único botão para fora é a página oficial do Sinesp no gov.br, em aba nova e sem passar quem abriu',
+    links.length === 1 && /^https:\/\/www\.gov\.br\/mj\//.test(links[0]) && /href=\{LINK_SINESP\} target="_blank" rel="noopener noreferrer"/.test(sp))
+  trava('Segurança pública: a tela só lê, tudo clicável (número grande, mês, indicador e cidade) e a folha fecha por ref, devolvendo o foco',
+    !/\b(set|update|push|remove)\(ref\(/.test(sp) && !/from 'firebase\/database'/.test(sp) && /fecharRef\.current = fechar/.test(sp) && /antes\?\.focus\?\.\(\)/.test(sp)
+    && /role="dialog" aria-modal="true"/.test(sp) && /className="sg-a-heroi" onClick=\{\(\) => setAlvo\(\{ tipo: 'ind', id: 'cvli' \}\)\}/.test(sp)
+    && /className="em-linha sg-a-linha" onClick=\{\(\) => setAlvo\(\{ tipo: 'ind', id: i\.id \}\)\}/.test(sp) && /className="sg-mes" onClick=\{\(\) => abrir\(p\.meses\[k\]\)\}/.test(sp)
+    && /onClick=\{\(\) => trocar\(\{ tipo: 'cidade', nome: c\.nome \}\)\}/.test(sp) && /abrir=\{\(comp\) => setAlvo\(\{ tipo: 'mes', comp \}\)\}/.test(sp))
+  const sx = tentar(() => new Function(stripTypeScriptTypes(trecho('src/telas/SegurancaPublica.tsx', 'const BOM', '\n') + trecho('src/telas/SegurancaPublica.tsx', 'const NOMES_MES', '\n}')
+    + '\n' + trecho('src/telas/SegurancaPublica.tsx', 'const pct = ', '\n') + trecho('src/telas/SegurancaPublica.tsx', 'export function tomDif', '\n}').replace('export ', '')) + '\nreturn { nomeMes, tomDif }')())
+  trava('Segurança pública: crime que cai é bom, arma apreendida e prisão que caem é ruim, e o mês sai por extenso',
+    Boolean(sx) && sx.tomDif('cvli', 752, 807).tom === 'bom' && sx.tomDif('cvli', 752, 807).txt === '−7%' && sx.tomDif('tent_fem', 92, 55).tom === 'ruim'
+    && sx.tomDif('armas', 1295, 1430).tom === 'ruim' && sx.tomDif('mandados', 3434, 3028).tom === 'bom' && sx.tomDif('mandados', 3434, 3028).txt === '+13%'
+    && sx.tomDif('feminicidio', 2, 0).txt === 'novo' && sx.tomDif('feminicidio', 0, 0).tom === 'igual' && sx.nomeMes('2026-10') === 'outubro de 2026' && sx.nomeMes('2026-03', true) === 'mar')
+  trava('Segurança pública: coleta só diária (fora do botão), só as polícias do estado, só o cliente e o último dado bom fica quando o formato muda',
+    /SO_COLETA_DIARIA = \[[^\]]*'seguranca_sinesp'/.test(co) && /seguranca: \['seguranca_sinesp'\]/.test(co) && /r\.abrangencia !== 'Estadual'/.test(sn)
+    && /mudou o formato da base do Sinesp/.test(sn) && /n < MIN_LINHAS/.test(sn) && /Não achei \$\{lugar\.nome\} na base do Sinesp/.test(sn)
+    && /for \(const id of estado \? INDS : DA_CIDADE\)/.test(sn) && /if \(!k\.startsWith\(`\$\{uf\}\|`\)/.test(sn)
+    && /'seguranca_sinesp'[^\]]*\]\) dados\[id\]/.test(ler('functions/conferencia-coleta.js'))
+    && /Segurança pública: formato mudado/.test(ler('functions/testar-dados-publicos.js')))
 }
 await import('../src/chamada/trava.mjs')
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }

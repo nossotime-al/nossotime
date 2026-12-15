@@ -10,6 +10,7 @@
  *  5. compras e contratos do PNCP (sugestão 24): só órgãos do próprio cliente (esfera certa) e todo contrato de um órgão dele.
  *  6. educação e merenda (sugestão 25): percentual da lei entre 0 e 100% e merenda menor que todo o dinheiro da Educação.
  *  7. emprego formal (sugestão 26): contratados, desligados e saldo que fecham, e setores que não passam do total do mês.
+ *  8. segurança pública (sugestão 27): nada negativo, mortes violentas = soma das quatro partes, e as cidades não passam do estado.
  * Só manda aviso ao dono (WhatsApp do Nosso Time + celular, como os vigias de erros) quando acha algum problema.
  * Não grava nada no banco e não muda nenhuma tela. O registro (público no GitHub) só mostra contagens.
  */
@@ -118,6 +119,21 @@ function conferirCliente({ nome, resumo, lugar, dados = {}, avisos = [], fontes 
     if (ruins.length) out.push(`${nome}, Emprego formal: números que não fecham em ${ruins.slice(0, 3).map((m) => m.comp).join(', ')}; a leitura do Novo Caged pode estar errada`)
   }
 
+  // 8. segurança pública (sugestão 27): número negativo ou fora do tamanho, mortes violentas que não fecham com as partes,
+  // ou cidades somando mais que o estado inteiro
+  const sg = dados.seguranca_sinesp
+  if (sg && Array.isArray(sg.meses) && sg.ind) {
+    const nm = sg.meses.length
+    const tortos = Object.entries(sg.ind).filter(([, a]) => !Array.isArray(a) || a.length !== nm || a.some((v) => !(v >= 0))).map(([id]) => id)
+    const partes = ['homicidio', 'feminicidio', 'latrocinio', 'lesao']
+    const naoFecha = tortos.length ? [] : sg.meses.filter((m, k) => Math.abs(((sg.ind.cvli || [])[k] || 0) - partes.reduce((t, p) => t + ((sg.ind[p] || [])[k] || 0), 0)) > 0.5)
+    const cidades = (sg.cidades || []).reduce((t, c) => t + ((c && c.cvli && c.cvli[0]) || 0), 0)
+    const doEstado = sg.resumo && sg.resumo.ind && sg.resumo.ind.cvli ? sg.resumo.ind.cvli[0] : null
+    if (tortos.length) out.push(`${nome}, Segurança pública: números negativos ou fora do tamanho em ${tortos.slice(0, 3).join(', ')}; a leitura do Sinesp pode estar errada`)
+    if (naoFecha.length) out.push(`${nome}, Segurança pública: mortes violentas não fecham com homicídios, feminicídios, latrocínios e lesões em ${naoFecha.slice(0, 3).join(', ')}`)
+    if (doEstado != null && cidades > doEstado + 0.5) out.push(`${nome}, Segurança pública: as cidades somam ${cidades} mortes violentas, mais que o estado inteiro (${doEstado})`)
+  }
+
   // 4. avisos desta coleta: detalhes certos e só do cliente
   for (const a of avisos) {
     const pede = PEDE[a.tipo]
@@ -166,7 +182,7 @@ async function conferirColeta({ db, resultados, desde, FONTES, instituicaoDe, av
     const base = `instituicoes_extensoes/${r.inst}`
     const lugar = (await db().ref(`${base}/indicadores/lugar`).get()).val()
     const dados = {}
-    for (const id of ['convenios_federais', 'transferencias_federais', 'compras_pncp', 'educacao_gasto', 'emprego_caged']) dados[id] = (await db().ref(`${base}/indicadores/${id}`).get()).val()
+    for (const id of ['convenios_federais', 'transferencias_federais', 'compras_pncp', 'educacao_gasto', 'emprego_caged', 'seguranca_sinesp']) dados[id] = (await db().ref(`${base}/indicadores/${id}`).get()).val()
     const avisos = Object.values((await db().ref(`${base}/alertas_recursos`).get()).val() || {}).filter((a) => a && a.criado_em >= desde)
     problemas.push(...conferirCliente({ nome, resumo: r, lugar: lugar && !lugar.erro ? lugar : null, dados, avisos, fontes: FONTES }))
   }
