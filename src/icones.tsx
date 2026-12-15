@@ -50,6 +50,8 @@ const P: Record<string, string> = {
   // sugestão 24: compras e contratos (sacola)
   sacola: 'M5 8h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8zM9 8V6.5a3 3 0 0 1 6 0V8',
   // sugestão 26: emprego formal (maleta de trabalho)
+  // sugestão 27: segurança pública (escudo dividido, sem o visto do ADM)
+  escudo: 'M12 3 4.5 6v5.5c0 4.5 3.2 8 7.5 9.5 4.3-1.5 7.5-5 7.5-9.5V6zM12 3v18M4.5 11.5h15',
   maleta: 'M4.5 7.5h15a1.5 1.5 0 0 1 1.5 1.5v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5V9a1.5 1.5 0 0 1 1.5-1.5zM9 7.5V5.8A1.3 1.3 0 0 1 10.3 4.5h3.4A1.3 1.3 0 0 1 15 5.8v1.7M3 12.5h18M11 12.5v1.8h2v-1.8',
 }
 export type NomeIcone = keyof typeof P

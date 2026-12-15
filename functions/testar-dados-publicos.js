@@ -713,6 +713,102 @@ teste('Emprego formal: ligado na coleta só diária, no quadro da tela, na IA e 
   assert.strictEqual(ruim.length, 1); assert.ok(/Emprego formal.*2025-09, 2025-10/.test(ruim[0]), ruim[0])
 })
 
+const sinesp = require('./sinesp')
+// linha da planilha do Sinesp já com o nome das colunas (o que linhasDaPlanilha entrega)
+const linhaS = (uf, municipio, evento, mes, v, extra = {}) => ({ uf, municipio, evento, data_referencia: String(Math.round((Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5)) - 1, 1) - Date.UTC(1899, 11, 30)) / 864e5)), total_vitima: String(v), abrangencia: 'Estadual', ...extra })
+// enche a planilha até o mínimo de linhas com linhas que não contam (evento fora da lista)
+async function* planilha(linhas, encher = 100000) { for (const l of linhas) yield l; for (let k = 0; k < encher; k++) yield { uf: 'SP', municipio: 'SÃO PAULO', evento: 'Outro evento', data_referencia: '46023', abrangencia: 'Estadual' } }
+
+teste('Segurança pública: lê a linha da planilha (texto embutido, compartilhado e sinais do XML) e a data do Excel', async () => {
+  const row = '<row r="7"><c r="A7" t="inlineStr"><is><t>AL</t></is></c><c r="B7" t="inlineStr"><is><t>OLHO D&apos;ÁGUA DAS FLORES</t></is></c><c r="C7" t="s"><v>1</v></c><c r="D7" s="1" t="n"><v>46266</v></c><c r="K7" t="n"><v>3</v></c><c r="L7"/></row>'
+  assert.deepStrictEqual(sinesp.lerLinha(row, ['x', 'Homicídio doloso']), { A: 'AL', B: "OLHO D'ÁGUA DAS FLORES", C: 'Homicídio doloso', D: '46266', K: '3' })
+  assert.strictEqual(sinesp.mesDoExcel('46023'), '2026-01'); assert.strictEqual(sinesp.mesDoExcel('46296'), '2026-10'); assert.strictEqual(sinesp.mesDoExcel('abc'), null)
+  assert.strictEqual(sinesp.chaveNome("Olho d'Água das Flores"), sinesp.chaveNome("OLHO D'ÁGUA DAS FLORES"))
+  assert.strictEqual(sinesp.tituloCidade('SÃO MIGUEL DOS CAMPOS'), 'São Miguel dos Campos'); assert.strictEqual(sinesp.tituloCidade("OLHO D'ÁGUA DAS FLORES"), "Olho d'Água das Flores")
+  assert.deepStrictEqual(sinesp.mesesEntre('2025-11', '2026-02'), ['2025-11', '2025-12', '2026-01', '2026-02'])
+})
+
+teste('Segurança pública: conta só as polícias do estado, soma as mortes violentas e separa a cidade do estado', async () => {
+  const c = await sinesp.contarLinhas(planilha([
+    linhaS('AL', 'MACEIÓ', 'Homicídio doloso', '2026-10', 5), linhaS('AL', 'MACEIÓ', 'Feminicídio', '2026-10', 1),
+    linhaS('AL', 'MACEIÓ', 'Tentativa de homicídio', '2026-10', 2), linhaS('AL', 'MACEIÓ', 'Tentativa de homicídio', '2026-10', 3),
+    linhaS('AL', 'ARAPIRACA', 'Roubo seguido de morte (latrocínio)', '2026-09', 1),
+    linhaS('AL', 'NÃO INFORMADO', 'Arma de Fogo Apreendida', '2026-10', '', { total: '40' }), linhaS('AL', 'NÃO INFORMADO', 'Estupro de vulnerável', '2026-10', 7),
+    linhaS('AL', 'MACEIÓ', 'Mandado de prisão cumprido', '2026-10', '', { total: '12' }),
+    linhaS('AL', 'MACEIÓ', 'Homicídio doloso', '2026-10', 9, { abrangencia: 'Polícia Federal' }),
+    linhaS('PE', 'RECIFE', 'Homicídio doloso', '2026-10', 30),
+  ]))
+  const al = c.lugares.get('AL|*').ind, mcz = c.lugares.get('AL|MACEIO').ind
+  assert.deepStrictEqual(mcz.cvli, { '2026-10': 6 }, 'mortes violentas = homicídio + feminicídio (+ latrocínio + lesão)')
+  assert.deepStrictEqual(mcz.tent_hom, { '2026-10': 5 }, 'duas linhas do mesmo mês têm que somar')
+  assert.deepStrictEqual(mcz.mandados, { '2026-10': 12 }, 'mandado usa a coluna total')
+  assert.deepStrictEqual(al.cvli, { '2026-10': 6, '2026-09': 1 }); assert.deepStrictEqual(al.armas, { '2026-10': 40 }); assert.deepStrictEqual(al.estupro, { '2026-10': 7 })
+  assert.ok(!c.lugares.has('AL|NAOINFORMADO'), '"NÃO INFORMADO" virou cidade')
+  assert.strictEqual(al.homicidio['2026-10'], 5, 'Polícia Federal entrou como polícia do estado')
+  assert.deepStrictEqual(c.lugares.get('PE|*').ind.cvli, { '2026-10': 30 })
+  assert.ok(c.meses.AL.includes('2026-10') && c.meses.AL.includes('2026-09'))
+})
+
+teste('Segurança pública: formato mudado, planilha curta ou arquivo que não é planilha dá erro claro (o último dado bom continua)', async () => {
+  await assert.rejects(() => sinesp.contarLinhas(planilha([{ uf: 'AL', evento: 'Homicídio doloso', data_referencia: '46023', abrangencia: 'Estadual' }])), /mudou o formato da base do Sinesp \(sem a coluna municipio\)/)
+  await assert.rejects(() => sinesp.contarLinhas(planilha([linhaS('AL', 'MACEIÓ', 'Homicídio doloso', '2026-10', 5)], 10)), /veio incompleta/)
+  await assert.rejects(() => sinesp.linhasDaPlanilha(Buffer.from('<html>página de login</html>')).next(), /não veio como planilha/)
+  const fonte = fs.readFileSync(path.join(__dirname, 'sinesp.js'), 'utf8')
+  assert.ok(/r\.abrangencia !== 'Estadual'/.test(fonte), 'Polícia Federal e PRF entrariam como polícias do estado')
+  assert.ok(/buf\.length < MIN_BYTES \|\| buf\.readUInt32LE\(0\) !== 0x04034b50/.test(fonte), 'página de erro do site passaria como planilha')
+})
+
+teste('Segurança pública: cada cliente pega só o dele, o ano novo sem planilha passa para o anterior e baixa uma vez para todos', async () => {
+  sinesp.esquecerContas()
+  const anos = { 2026: [
+    linhaS('AL', 'MACEIÓ', 'Homicídio doloso', '2026-01', 10), linhaS('AL', 'MACEIÓ', 'Homicídio doloso', '2026-02', 8),
+    linhaS('AL', 'RIO LARGO', 'Homicídio doloso', '2026-02', 2), linhaS('AL', 'NÃO INFORMADO', 'Roubo de veículo', '2026-02', '', { total: '30' }),
+    linhaS('AL', 'MACEIÓ', 'Feminicídio', '2026-02', 0), linhaS('PE', 'RECIFE', 'Homicídio doloso', '2026-03', 50),
+  ], 2025: [
+    linhaS('AL', 'MACEIÓ', 'Homicídio doloso', '2025-01', 12), linhaS('AL', 'MACEIÓ', 'Homicídio doloso', '2025-02', 9), linhaS('AL', 'MACEIÓ', 'Homicídio doloso', '2025-12', 4),
+    linhaS('AL', 'RIO LARGO', 'Homicídio doloso', '2025-02', 5), linhaS('AL', 'NÃO INFORMADO', 'Roubo de veículo', '2025-01', '', { total: '20' }),
+  ] }
+  const baixados = []
+  const baixar = async (ano) => { baixados.push(ano); if (!anos[ano]) { const x = new Error('sem'); x.naoTem = true; throw x } return ano }
+  const op = { baixar, ler: (ano) => planilha(anos[ano]), anos: async () => [2027, 2026, 2025, 2024] }
+  const m = await sinesp.coletarSinesp(MACEIO, op)
+  assert.strictEqual(m.escopo, 'municipio'); assert.strictEqual(m.mes_mais_novo, '2026-02', 'o mês mais novo é o do estado (PE já mandou março)')
+  assert.strictEqual(m.meses[0], '2025-01'); assert.strictEqual(m.meses.length, 14)
+  assert.deepStrictEqual(m.ind.cvli.slice(-2), [10, 8]); assert.strictEqual(m.ind.cvli[1], 9); assert.strictEqual(m.ind.cvli[11], 4)
+  assert.ok(!('roubo_veic' in m.ind) && !m.cidades, 'Prefeitura recebeu dado do estado inteiro ou de outras cidades')
+  assert.deepStrictEqual(m.resumo, { ano: 2026, de: '2026-01', ate: '2026-02', ind: Object.fromEntries(Object.entries(m.resumo.ind)) })
+  assert.deepStrictEqual(m.resumo.ind.cvli, [18, 21], 'jan e fev de 2026 contra jan e fev de 2025')
+  const e = await sinesp.coletarSinesp({ tipo: 'estado', codigo: '27', nome: 'Alagoas', uf: 'AL' }, op)
+  assert.deepStrictEqual(e.resumo.ind.cvli, [20, 26]); assert.deepStrictEqual(e.resumo.ind.roubo_veic, [30, 20])
+  assert.deepStrictEqual(e.cidades.map((c) => [c.nome, c.cvli]), [['Maceió', [18, 21]], ['Rio Largo', [2, 5]]])
+  assert.ok(!e.cidades.some((c) => /Recife/.test(c.nome)), 'cidade de outro estado entrou')
+  assert.deepStrictEqual(baixados, [2027, 2026, 2025], 'baixou de novo para o segundo cliente, ou não passou do ano sem planilha')
+  await assert.rejects(() => sinesp.coletarSinesp({ tipo: 'municipio', nome: 'Cidade Que Não Existe', uf: 'AL' }, op), /Não achei Cidade Que Não Existe/)
+  sinesp.esquecerContas()
+  await assert.rejects(() => sinesp.coletarSinesp(MACEIO, { ...op, baixar: async () => { throw new Error('gov.br fora do ar') } }), /gov\.br fora do ar/)
+  sinesp.esquecerContas()
+})
+
+teste('Segurança pública: ligado na coleta só diária, no quadro da tela, na IA e na conferência', async () => {
+  const f = coleta.FONTES.find((x) => x.id === 'seguranca_sinesp')
+  assert.ok(f, 'seguranca_sinesp fora da coleta')
+  assert.ok(coleta.SO_COLETA_DIARIA.includes('seguranca_sinesp'), 'o botão Atualizar agora baixaria as planilhas do Sinesp')
+  assert.ok(coleta.LIMITE_MIN.seguranca_sinesp >= 10)
+  assert.deepStrictEqual(coleta.QUADROS.seguranca, ['seguranca_sinesp']); assert.deepStrictEqual(ia.QUADROS.seguranca, ['seguranca_sinesp'])
+  assert.ok(/AREA_QUADRO\.seguranca = 'seguranca-publica'/.test(fs.readFileSync(path.join(__dirname, 'ia.js'), 'utf8')), 'o secretário de outra pasta receberia a análise da Segurança')
+  const { conferirCliente } = require('./conferencia-coleta')
+  const lugar = { tipo: 'estado', nome: 'Alagoas', uf: 'AL' }
+  const bom = { meses: ['2026-01', '2026-02'], ind: { cvli: [3, 2], homicidio: [2, 2], feminicidio: [1, 0], latrocinio: [0, 0], lesao: [0, 0] }, resumo: { ind: { cvli: [5, 4] } }, cidades: [{ nome: 'Maceió', cvli: [4, 3] }] }
+  const conf = (sg) => conferirCliente({ nome: 'Governo de Alagoas', resumo: { ok: [], falhou: [] }, lugar, dados: { seguranca_sinesp: sg } })
+  assert.deepStrictEqual(conf(bom), [])
+  const naoFecha = conf({ ...bom, ind: { ...bom.ind, cvli: [3, 9] } })
+  assert.ok(naoFecha.length === 1 && /Segurança pública: mortes violentas não fecham.*2026-02/.test(naoFecha[0]), naoFecha.join(' | '))
+  const torto = conf({ ...bom, ind: { ...bom.ind, armas: [1, -2] } })
+  assert.ok(torto.length === 1 && /negativos ou fora do tamanho em armas/.test(torto[0]), torto.join(' | '))
+  const cidades = conf({ ...bom, cidades: [{ nome: 'Maceió', cvli: [4, 3] }, { nome: 'Arapiraca', cvli: [3, 0] }] })
+  assert.ok(cidades.length === 1 && /as cidades somam 7 mortes violentas, mais que o estado inteiro \(5\)/.test(cidades[0]), cidades.join(' | '))
+})
+
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {

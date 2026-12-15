@@ -198,6 +198,7 @@ function areaDoOrgao(nome) {
   if (/educa|semed|seduc/.test(n)) return 'educacao'
   if (/assist|social/.test(n)) return 'assistencia-social'
   if (/trabalho|emprego|desenvolvimento econ/.test(n)) return 'trabalho'
+  if (/seguranca/.test(n)) return 'seguranca-publica'
   return null
 }
 const AREA_QUADRO = { educacao: 'educacao', datasus: 'saude', datasus2: 'saude', assistencia: 'assistencia-social' }
@@ -215,6 +216,10 @@ AREA_QUADRO.educmerenda = 'educacao'
 QUADROS.emprego = ['emprego_caged']
 NOMES_QUADRO.emprego = 'Emprego com carteira assinada (Novo Caged, Ministério do Trabalho)'
 AREA_QUADRO.emprego = 'trabalho'
+// Sugestão 27 (dono 15/12): segurança pública (Sinesp, polícias do estado), do cliente; é da Segurança
+QUADROS.seguranca = ['seguranca_sinesp']
+NOMES_QUADRO.seguranca = 'Segurança pública (Sinesp, Ministério da Justiça): mortes violentas, tentativas, feminicídios, roubos, armas e prisões'
+AREA_QUADRO.seguranca = 'seguranca-publica'
 // secretário: a IA recebe só a pasta dele (recursos federais e compras do PNCP)
 const recortarFederais = (f, v, area) => (f === 'compras_pncp' ? require('./pncp').recortar(v, area) : require('./ia-federais').recortar(f, v, area))
 /** Corta listas grandes para caber no pedido (a IA recebe o essencial, não a planilha inteira). */
