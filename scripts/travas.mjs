@@ -1163,6 +1163,11 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     && /\.rel-marca-dagua \{ position:absolute; inset:0; z-index:5/.test(css))
   trava('PDF: marca d\'água com quem gerou no meio de todas as páginas', /opacity: 0\.13, rotate: degrees\(24\)/.test(pdf) && /for \(let yy = -60; yy < h \+ 60; yy \+= 120\)/.test(pdf))
 }
+{
+  // sugestão 30 (15/12): o Time em Campo compara a visita com a anterior do mesmo local, lendo as inspeções por unit_id
+  const idx = (f) => { try { return JSON.stringify(JSON.parse(ler(f)).rules.orgaos.$orgao.inspecoes['.indexOn']) === '["unit_id"]' } catch { return false } }
+  trava('Time em Campo: índice unit_id nas inspeções (comparar com a visita anterior)', idx('firebase/database.rules.json') && idx('firebase/timeoperacao.rules.json'))
+}
 await import('../src/chamada/trava.mjs')
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')
