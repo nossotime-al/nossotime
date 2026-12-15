@@ -1,0 +1,89 @@
+/*
+ * "Salvar PDF" de verdade (dono 14/12: "quando clico em salvar, não gera o PDF pra salvar, tá indo pro WhatsApp escrito").
+ * Antes o botão chamava a impressão do aparelho (print). No iPhone, com o app na tela inicial, isso não gera arquivo:
+ * abre a folha do sistema e a pessoa acabava mandando o texto pelo WhatsApp.
+ * Agora a própria folha do relatório vira um arquivo PDF (A4, páginas cortadas entre linhas) e é entregue por
+ * src/lib/entregarArquivo.ts: no celular abre o Compartilhar com o PDF (Salvar em Arquivos, WhatsApp como arquivo),
+ * no computador baixa. Trava: scripts/travas.mjs.
+ */
+import { PDFDocument } from 'pdf-lib'
+
+const A4 = { w: 595.28, h: 841.89 }
+const MARGEM = 28 // pontos (~10 mm)
+const LARGURA_CSS = 794 // largura da folha ao fotografar (A4 a 96 dpi)
+
+/** Pontos (em px CSS, a partir do topo da folha) onde dá para cortar a página sem partir uma linha ao meio. */
+function cortesPossiveis(folha: HTMLElement): number[] {
+  const topo = folha.getBoundingClientRect().top
+  const pts = new Set<number>()
+  folha.querySelectorAll('tr, section, figure, header, footer, p, h1, h2, h3, li, .rel-numeros > div, .rel-tela > *, .rel-capa, .rel-resumo').forEach((e) => {
+    const r = (e as HTMLElement).getBoundingClientRect()
+    if (r.height > 0) pts.add(Math.round(r.bottom - topo))
+  })
+  return [...pts].sort((a, b) => a - b)
+}
+
+async function svgParaPng(i: HTMLImageElement): Promise<string> {
+  try {
+    const w = Math.max(1, i.width || i.naturalWidth), h = Math.max(1, i.height || i.naturalHeight)
+    const c = document.createElement('canvas'); c.width = w * 3; c.height = h * 3
+    const ctx = c.getContext('2d')!
+    const img = new Image(); img.src = i.currentSrc || i.src
+    await img.decode()
+    ctx.drawImage(img, 0, 0, c.width, c.height)
+    return c.toDataURL('image/png')
+  } catch { return '' }
+}
+
+/** Fotografa a folha do relatório e monta um PDF A4 com ela. */
+export async function pdfDaFolha(folha: HTMLElement, titulo: string): Promise<Blob> {
+  const { default: html2canvas } = await import('html2canvas-pro')
+  // fotografa com a largura de uma folha A4, sem cantos arredondados
+  const antes = folha.getAttribute('style') ?? ''
+  folha.setAttribute('style', `${antes};width:${LARGURA_CSS}px;max-width:none;border-radius:0;margin:0`)
+  folha.classList.add('rel-gerando-pdf')
+  try {
+    await Promise.all([...folha.querySelectorAll('img')].map((i) => (i.complete ? null : new Promise((ok) => { i.onload = i.onerror = ok; setTimeout(ok, 6000) }))))
+    const cortes = cortesPossiveis(folha)
+    // logos em SVG saíam em branco na foto da folha: viram PNG antes
+    const imgs = [...folha.querySelectorAll('img')]
+    const trocas = await Promise.all(imgs.map((i) => (/\.svg(\?|$)|^data:image\/svg/.test(i.currentSrc || i.src) ? svgParaPng(i) : Promise.resolve(''))))
+    const escala = Math.min(2, Math.max(1.5, window.devicePixelRatio || 1))
+    const tela = await html2canvas(folha, { scale: escala, useCORS: true, backgroundColor: '#ffffff', logging: false, windowWidth: LARGURA_CSS + 40,
+      onclone: (_d, copia) => { copia.querySelectorAll('img').forEach((i, k) => { if (trocas[k]) i.src = trocas[k] }) } })
+    const doc = await PDFDocument.create()
+    doc.setTitle(titulo); doc.setCreator('Nosso Time'); doc.setProducer('Nosso Time')
+    const largPt = A4.w - 2 * MARGEM, altPt = A4.h - 2 * MARGEM
+    const pxPorPt = tela.width / largPt // px do canvas por ponto do PDF
+    const altPaginaCss = (altPt * pxPorPt) / escala
+    // termina no fim do conteúdo (sem página quase vazia por causa da margem de baixo)
+    const alturaCss = Math.min(tela.height / escala, (cortes[cortes.length - 1] ?? tela.height / escala) + 28)
+    let y = 0
+    while (y < alturaCss - 1) {
+      let fim = Math.min(alturaCss, y + altPaginaCss)
+      if (fim < alturaCss) { const bom = cortes.filter((c) => c > y + altPaginaCss * 0.5 && c <= fim).pop(); if (bom) fim = bom }
+      const pedaco = document.createElement('canvas')
+      pedaco.width = tela.width; pedaco.height = Math.max(1, Math.round((fim - y) * escala))
+      const ctx = pedaco.getContext('2d')!
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, pedaco.width, pedaco.height)
+      ctx.drawImage(tela, 0, Math.round(y * escala), tela.width, pedaco.height, 0, 0, tela.width, pedaco.height)
+      const jpg = await new Promise<Blob>((ok, erro) => pedaco.toBlob((b) => (b ? ok(b) : erro(new Error('sem imagem'))), 'image/jpeg', 0.82))
+      const img = await doc.embedJpg(new Uint8Array(await jpg.arrayBuffer()))
+      const pag = doc.addPage([A4.w, A4.h])
+      const h = pedaco.height / pxPorPt
+      pag.drawImage(img, { x: MARGEM, y: A4.h - MARGEM - h, width: largPt, height: h })
+      y = fim
+    }
+    return new Blob([(await doc.save()) as BlobPart], { type: 'application/pdf' })
+  } finally {
+    folha.setAttribute('style', antes)
+    if (!antes) folha.removeAttribute('style')
+    folha.classList.remove('rel-gerando-pdf')
+  }
+}
+
+/** Nome do arquivo: título e data, sem acento nem símbolo. */
+export function nomeDoPdf(titulo: string): string {
+  const base = titulo.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w\s-]/g, ' ').trim().replace(/\s+/g, '-').toLowerCase().slice(0, 60) || 'relatorio'
+  return `${base}-${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}.pdf`
+}

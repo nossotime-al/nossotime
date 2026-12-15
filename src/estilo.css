@@ -1127,3 +1127,7 @@ body.tela-cheia-geral .senha-fundo, body.tela-cheia-geral .toast, body.tela-chei
 .livro-dados-lista button.on i { background:var(--acento); color:#fff }
 .ai-veu.cheia { padding:0 } .ai-veu.cheia .ai-janela { width:100%; max-width:none; height:100vh; max-height:100vh; border-radius:0 }
 .painel-cheio-mesa:has(> .pagina-dados) { align-content:start; align-items:start }
+/* Salvar PDF gerando o arquivo (14/12): botão mostra que está trabalhando */
+.rel-acoes .rel-gerando { opacity:.75; cursor:progress; position:relative }
+.rel-acoes .rel-gerando::after { content:''; position:absolute; right:8px; top:50%; width:12px; height:12px; margin-top:-6px; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:rel-gira .8s linear infinite }
+@keyframes rel-gira { to { transform:rotate(360deg) } }

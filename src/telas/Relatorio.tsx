@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { get } from 'firebase/database'
 import { buscandoGuardado, pedirGuardado } from '../lib/usarArquivo'
@@ -7,6 +7,8 @@ import { auth, no, noInst } from '../lib/firebase'
 import { marcaGuardada } from '../lib/marcaApp'
 import { atrasado, fechado, quando, type Diligencia, type Item, type Reuniao } from '../lib/modelo'
 import { Icone } from '../icones'
+import { entregarArquivo } from '../lib/entregarArquivo'
+import { nomeDoPdf, pdfDaFolha } from '../lib/pdfDaFolha'
 import { contarPorAssunto, type Assunto } from '../lib/assuntos'
 import { BotaoPlanilha, paraPlanilha } from './Planilha'
 import { assuntosAgora } from '../lib/usarAssuntos'
@@ -120,18 +122,29 @@ function FolhaRelatorio({ gerar, fechar, semPeriodo, inicial }: { gerar: (desde:
     addEventListener('keydown', esc)
     return () => { document.body.classList.remove('com-relatorio'); removeEventListener('keydown', esc) }
   }, [fechar])
-  const pdf = () => { const t = document.title; document.title = `${d.titulo} - ${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}`; print(); document.title = t }
+  // Salvar PDF gera o arquivo PDF de verdade (14/12): no iPhone a impressão não gerava arquivo. Só se falhar, cai na impressão.
+  const folha = useRef<HTMLElement>(null)
+  const [gerandoPdf, setGerandoPdf] = useState(false)
+  const imprimir = () => { const t = document.title; document.title = `${d.titulo} - ${new Date().toLocaleDateString('pt-BR').replace(/\//g, '-')}`; print(); document.title = t }
+  const pdf = async () => {
+    if (gerandoPdf) return
+    if (!folha.current) { imprimir(); return }
+    setGerandoPdf(true)
+    try { await entregarArquivo(await pdfDaFolha(folha.current, d.titulo), nomeDoPdf(d.titulo), 'application/pdf') }
+    catch (e) { console.error(e); imprimir() }
+    finally { setGerandoPdf(false) }
+  }
   const zap = () => open('https://wa.me/?text=' + encodeURIComponent(textoWhatsApp(d, p)), '_blank', 'noopener')
   return createPortal(
     <div className="rel-overlay" role="dialog" aria-modal="true" aria-label={d.titulo}>
       <div className="rel-acoes">
-        <button className="primario" onClick={pdf}>📄 Salvar PDF</button>
+        <button className={'primario' + (gerandoPdf ? ' rel-gerando' : '')} onClick={() => void pdf()} disabled={gerandoPdf} aria-busy={gerandoPdf}>📄 Salvar PDF</button>
         <BotaoPlanilha dados={planilha} />
         <button onClick={zap}>💬 WhatsApp</button>
         <button className="quieto" onClick={fechar} aria-label="Fechar">✕</button>
       </div>
       {!semPeriodo && <div className="filtros rel-periodo">{PERIODOS.map((x) => <button key={x.p} className={'pilula' + (x.p === p ? ' on' : '')} onClick={() => setP(x.p)}>{x.t}</button>)}</div>}
-      <article className="rel-folha">
+      <article className="rel-folha" ref={folha}>
         <header className="rel-capa">
           <div className="rel-marcas"><img src={logoNT} alt="Nosso Time" className="rel-nt" />{cli.logo && <img src={cli.logo} alt="Logo" className="rel-cli" />}</div>
           <p className="rel-org">{[marcaGuardada() && `Nosso Time ${marcaGuardada()}`, cli.org].filter(Boolean).join(' · ') || 'Nosso Time'}</p>

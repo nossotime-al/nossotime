@@ -1072,6 +1072,16 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     && /p7zip-full/.test(ler('functions/coleta-sp.sh')) && /'emprego_caged'[^\]]*\]\) dados\[id\]/.test(ler('functions/conferencia-coleta.js'))
     && /Emprego formal: formato mudado/.test(ler('functions/testar-dados-publicos.js')))
 }
+// 14/12 (dono: "quando clico em salvar, não gera o PDF pra salvar, tá indo pro WhatsApp escrito"):
+// Salvar PDF gera um arquivo PDF de verdade (src/lib/pdfDaFolha.ts) e entrega pelo Compartilhar/download; a impressão só se falhar.
+{
+  const rel = ler('src/telas/Relatorio.tsx'), pf = ler('src/lib/pdfDaFolha.ts')
+  trava('Salvar PDF gera arquivo PDF (não depende da impressão do aparelho)',
+    /<button className=\{'primario'[^>]*onClick=\{\(\) => void pdf\(\)\}[^>]*>📄 Salvar PDF<\/button>/.test(rel)
+    && /await entregarArquivo\(await pdfDaFolha\(folha\.current, d\.titulo\), nomeDoPdf\(d\.titulo\), 'application\/pdf'\)/.test(rel)
+    && /<article className="rel-folha" ref=\{folha\}>/.test(rel) && (rel.match(/\bprint\(\)/g) ?? []).length === 1 && /const imprimir = \(\) =>/.test(rel)
+    && /import\('html2canvas-pro'\)/.test(pf) && /doc\.embedJpg/.test(pf) && /svgParaPng/.test(pf) && /addPage\(\[A4\.w, A4\.h\]\)/.test(pf))
+}
 // Sugestão 27 (dono escolheu a opção A, 15/12): segurança pública do Sinesp, as vidas primeiro (mortes violentas, meses e lista).
 {
   const sp = ler('src/telas/SegurancaPublica.tsx'), dt = ler('src/telas/DadosTela.tsx'), sn = ler('functions/sinesp.js'), co = ler('functions/coleta.js'), iaS = ler('functions/ia.js')
