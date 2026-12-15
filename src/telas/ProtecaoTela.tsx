@@ -9,7 +9,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { fotoDaTela, ligarProtecao, ouvirTelaBranca, cobrir, descobrir, telaBranca } from '../lib/protecaoTela'
 import { mandarPrintSuporte } from '../lib/suporte'
-import { dataHora, quemEsta } from '../lib/quemGerou'
+import { dataHora, fundoMarcaDagua, quemEsta } from '../lib/quemGerou'
 
 export const pedirMostrarAoSuporte = () => dispatchEvent(new Event('nt-mostrar-suporte'))
 
@@ -47,11 +47,7 @@ export function ProtecaoTela({ dono, nome, orgao }: { dono: boolean; nome: strin
   const fechar = () => { setPasso(null); descobrir('print') }
 
   // marca d'água: nome · e-mail · data e hora, em diagonal, repetida pela tela toda
-  const fundo = useMemo(() => {
-    const t = `${quemEsta() || nome} · ${dataHora(minuto * 60000)}`.replace(/[<>&"]/g, '')
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="420" height="220"><text x="0" y="130" transform="rotate(-24 210 110)" font-family="Inter,Arial,sans-serif" font-size="13" fill="rgb(128,128,128)" fill-opacity="0.16">${t}</text></svg>`
-    return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
-  }, [nome, minuto])
+  const fundo = useMemo(() => fundoMarcaDagua(`${quemEsta() || nome} · ${dataHora(minuto * 60000)}`), [nome, minuto])
   if (dono) return null
   return (
     <>
