@@ -1,7 +1,8 @@
 name: Coleta de dados públicos
 # Bloco 1 (APIs): busca os dados públicos de cada cliente e grava no banco. Precisa do segredo FIREBASE_CONTA.
 # 11/12: a coleta principal roda no Google, em São Paulo, às 6h de Maceió (functions/publicar-coleta-sp.sh).
-# Este aqui é a reserva, às 7h: se São Paulo já rodou nas últimas 20 horas, para em ~1 minuto; senão faz a coleta inteira.
+# Este aqui é a reserva, às 7h: se São Paulo já rodou nas últimas 26 horas, para em ~1 minuto; senão faz a coleta inteira.
+# 15/12: o GitHub atrasa o horário em até 21 horas; por isso 26 horas e não 20 (com 20 dava alarme falso de madrugada).
 on:
   schedule:
     - cron: '0 10 * * *'

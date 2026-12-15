@@ -886,6 +886,27 @@ teste('vigia da coleta: avisa quando a rotina do Google ou a coleta ficam 2 hora
   assert.match(ler('.github/workflows/vigia-coleta.yml'), /cron: '25 \* \* \* \*'/)
   assert.match(ler('gcp/rotina.sh'), /vigia-coleta-rodar\.js --batida/)
   assert.match(ler('functions/coleta-rodar.js'), /coleta_status\/por_onde\/\$\{ONDE\}/)
+  // 15/12: a reserva atrasada do GitHub (rodou às 4h) achou que o Google tinha parado; a folga tem que ser de 26 horas
+  assert.match(ler('functions/coleta-rodar.js'), /Date\.now\(\) - u\.em < 26 \* 3600e3/, 'reserva com menos de 26 horas dá alarme falso quando o GitHub atrasa')
+})
+
+
+teste('PNCP no limite (429) espera e tenta de novo; Transferências param antes do corte da coleta (dono 15/12)', async () => {
+  const pncp = require('./pncp')
+  const { f } = pncpFalso()
+  let n429 = 0
+  const esperas = []
+  // os 2 primeiros pedidos de contratos voltam 429, como em 15/12
+  const comLimite = async (url) => (/\/v1\/contratos/.test(url) && n429++ < 2 ? { status: 429, ok: false, headers: { get: () => null }, text: async () => 'Limite de requisições excedido' } : f(url))
+  pncp._paraTeste({ fetch: comLimite, espera: async (ms) => { esperas.push(ms) } })
+  const d = await pncp.coletarPncp(MACEIO, { cnpjEnte: ENTE, agora: Date.parse('2026-12-14T12:00:00Z') })
+  assert.ok(d.total && d.total.quantos > 0, '429 derrubou a coleta do PNCP')
+  assert.ok(esperas.includes(20000) && esperas.includes(40000), 'tem que esperar 20 s e 40 s depois do 429: ' + esperas.filter((x) => x >= 1000))
+  // PNCP no limite o tempo todo: sem nenhum contrato lido, falha (e o último dado bom fica)
+  pncp._paraTeste({ fetch: async (url) => (/\/v1\/contratos/.test(url) ? { status: 429, ok: false, headers: { get: () => '1' }, text: async () => '' } : f(url)), espera: async () => {} })
+  await assert.rejects(pncp.coletarPncp(MACEIO, { cnpjEnte: ENTE, agora: Date.parse('2026-12-14T12:00:00Z') }), /429/)
+  // Transferências: o prazo interno acaba antes do limite da coleta (75%), para gravar os meses lidos em vez de ser cortada
+  assert.match(ler('functions/federal.js'), /limiteMs \? Math\.max\(60e3, Math\.round\(limiteMs \* 0\.75\)\)/)
 })
 
 ;(async () => {

@@ -69,6 +69,12 @@ async function vigiar({ db, avisar, agora = Date.now(), log = console.log }) {
   // limpa as marcas com mais de 7 dias
   for (const [k, em] of Object.entries(st.vigia_avisado || {})) if (agora - Number(em) > 7 * 24 * H) await db().ref(`coleta_status/vigia_avisado/${k}`).remove()
   if (!problemas.length) log('Vigia da coleta: tudo em dia.')
+  // 15/12 (dono): resumo para a leitura diária do Claude (8h30), que avisa no chat do projeto
+  const u = st.ultima_rodada || {}
+  log(`Última coleta: ${u.em ? new Date(u.em).toISOString() : 'nenhuma'} (${u.onde || '-'}, ${u.minutos ?? '-'} min).`)
+  const c = st.ultima_conferencia || {}
+  log(`Conferência da última coleta (${c.em ? new Date(c.em).toISOString() : 'nenhuma'}): ${(c.problemas || []).length} problema(s).`)
+  for (const p of c.problemas || []) log(`  - ${p}`)
   return problemas
 }
 

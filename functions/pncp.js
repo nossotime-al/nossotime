@@ -20,7 +20,10 @@
  *  - prazo próprio (padrão 6 minutos): passou, para e grava o que já tem, marcado "parcial".
  */
 const BASE = 'https://pncp.gov.br/api/consulta'
-const ESPACO_MS = 250
+// 15/12: com 250 ms o PNCP respondeu 429 (limite de requisições) para Maceió e Alagoas na mesma hora.
+// Agora começa em 400 ms e, a cada 429, dobra o intervalo (até 3 s) e espera o tempo que o PNCP pedir.
+const ESPACO_MS = 400
+let espaco = ESPACO_MS
 const PRAZO_PADRAO = 6 * 60e3
 const PAGINA = 50
 const MODALIDADES = { 1: 'Leilão eletrônico', 2: 'Diálogo competitivo', 3: 'Concurso', 4: 'Concorrência eletrônica', 5: 'Concorrência presencial', 6: 'Pregão eletrônico', 7: 'Pregão presencial',
@@ -32,10 +35,10 @@ let buscar = (url, op) => fetch(url, op)
 let esperaReal = (ms) => new Promise((ok) => setTimeout(ok, ms))
 let ultima = 0
 /** Só para os testes: troca a internet e o relógio por versões falsas. */
-function _paraTeste({ fetch: f, espera: e } = {}) { if (f) buscar = f; if (e) esperaReal = e; ultima = 0 }
+function _paraTeste({ fetch: f, espera: e } = {}) { if (f) buscar = f; if (e) esperaReal = e; ultima = 0; espaco = ESPACO_MS }
 async function vez() {
   const agora = Date.now()
-  const esperar = Math.max(0, ultima + ESPACO_MS - agora)
+  const esperar = Math.max(0, ultima + espaco - agora)
   ultima = agora + esperar
   if (esperar) await esperaReal(esperar)
 }
@@ -55,16 +58,25 @@ const diaIso = (t) => { const m = String(t || '').match(/^(\d{4}-\d{2}-\d{2})/);
 const ymd = (d) => d.toISOString().slice(0, 10).replace(/-/g, '')
 const curto = (t, n) => { const s = String(t || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s }
 
-/** GET na API. 204 (sem conteúdo) vira lista vazia. Erro 4xx não repete; 5xx e rede repetem 2 vezes. */
+/** GET na API. 204 (sem conteúdo) vira lista vazia. Erro 4xx não repete; 5xx e rede repetem 2 vezes.
+ *  429 (limite de requisições): espera o que o PNCP pedir (ou 20 s, 40 s...), deixa os pedidos mais espaçados e tenta até 5 vezes. */
 async function api(caminho, params) {
   const u = new URL(BASE + caminho)
   for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== '') u.searchParams.set(k, String(v))
   let erro
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0, limite = 3; i < limite; i++) {
     await vez()
     try {
       const r = await buscar(u.toString(), { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(60000) })
       if (r.status === 204) return { data: [], totalPaginas: 0 }
+      if (r.status === 429) {
+        limite = 5
+        espaco = Math.min(3000, espaco * 2)
+        const pede = Number(r.headers && r.headers.get && r.headers.get('retry-after'))
+        erro = Object.assign(new Error(`PNCP respondeu 429 (limite de requisições) em ${caminho}`), { status: 429 })
+        await esperaReal(Math.min(90e3, pede > 0 ? pede * 1000 : 20e3 * (i + 1)))
+        continue
+      }
       if (r.status >= 400 && r.status < 500) {
         const corpo = await r.text().catch(() => '')
         throw Object.assign(new Error(`PNCP respondeu ${r.status} em ${caminho}: ${curto(corpo, 160)}`), { status: r.status, final: true })
@@ -272,7 +284,14 @@ async function coletarPncp(lugar, { cnpjEnte = '', antigo = null, prazoMs = PRAZ
   const lidos = []
   for (const cnpj of ordem) {
     if (Date.now() > ate) { parcial = true; break }
-    const r = await contratosDoCnpj(cnpj, hoje, ate)
+    let r
+    try { r = await contratosDoCnpj(cnpj, hoje, ate) } catch (x) {
+      // 15/12: PNCP segue no limite mesmo esperando: fica com o que já leu (o resto vai primeiro na próxima rodada);
+      // se ainda não leu nenhum contrato, falha e o último dado bom continua
+      if (x.status !== 429 || !vistos.size) throw x
+      parcial = true
+      break
+    }
     if (!r.parcial) feitos.add(cnpj)
     lidos.push(...r.itens)
     for (const c of r.itens) {
