@@ -17,7 +17,11 @@ token() { curl -s -H 'Metadata-Flavor: Google' http://metadata.google.internal/c
 TOK=$(token)
 enc() { node -pe 'encodeURIComponent(process.argv[1])' "$1"; }
 baixar() { curl -sf -H "Authorization: Bearer $TOK" "https://storage.googleapis.com/storage/v1/b/$BALDE/o/$(enc "$1")?alt=media" -o "$2"; }
-subir() { [ -f "$2" ] && curl -sf -X POST -H "Authorization: Bearer $TOK" -H 'Content-Type: application/octet-stream' --data-binary @"$2" "https://storage.googleapis.com/upload/storage/v1/b/$BALDE/o?uploadType=media&name=$(enc "$1")" >/dev/null; }
+# 15/12: antes falhava calado (curl -sf); desde 11/12 nada foi guardado no balde (resultado da varredura e contador do
+# grátis ficaram velhos). Agora mostra o código e o motivo do Google quando não guarda.
+subir() { [ -f "$2" ] || { echo "não guardou $1: arquivo $2 não existe"; return 1; }
+  local cod; cod=$(curl -s -o /tmp/subir.json -w '%{http_code}' -X POST -H "Authorization: Bearer $TOK" -H 'Content-Type: application/octet-stream' --data-binary @"$2" "https://storage.googleapis.com/upload/storage/v1/b/$BALDE/o?uploadType=media&name=$(enc "$1")")
+  if [ "$cod" = 200 ]; then echo "guardado: $1"; else echo "não guardou $1 (código $cod): $(head -c 300 /tmp/subir.json | tr -d '\n')"; return 1; fi; }
 disparar() { # job, região, [env extra em JSON]
   local corpo='{}'; [ -n "${3:-}" ] && corpo="{\"overrides\":{\"containerOverrides\":[{\"env\":$3}]}}"
   local cod; cod=$(curl -s -o /tmp/disparo.json -w '%{http_code}' -X POST -H "Authorization: Bearer $TOK" -H 'Content-Type: application/json' \

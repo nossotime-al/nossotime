@@ -14,7 +14,11 @@ HORA=$(TZ=America/Maceio date +%H); MES=$(TZ=America/Maceio date +%Y-%m)
 token() { curl -s -H 'Metadata-Flavor: Google' http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token | node -pe 'JSON.parse(require("fs").readFileSync(0)).access_token'; }
 TOK=$(token)
 baixar() { curl -sf -H "Authorization: Bearer $TOK" "https://storage.googleapis.com/storage/v1/b/$BALDE/o/$(node -pe 'encodeURIComponent(process.argv[1])' "$1")?alt=media" -o "$2"; }
-subir() { [ -f "$2" ] && curl -sf -X POST -H "Authorization: Bearer $TOK" -H 'Content-Type: application/octet-stream' --data-binary @"$2" "https://storage.googleapis.com/upload/storage/v1/b/$BALDE/o?uploadType=media&name=$(node -pe 'encodeURIComponent(process.argv[1])' "$1")" >/dev/null && echo "guardado: $1"; }
+# 15/12: antes falhava calado (curl -sf); desde 11/12 nada foi guardado no balde (resultado da varredura e contador do
+# grátis ficaram velhos). Agora mostra o código e o motivo do Google quando não guarda.
+subir() { [ -f "$2" ] || { echo "não guardou $1: arquivo $2 não existe"; return 1; }
+  local cod; cod=$(curl -s -o /tmp/subir.json -w '%{http_code}' -X POST -H "Authorization: Bearer $TOK" -H 'Content-Type: application/octet-stream' --data-binary @"$2" "https://storage.googleapis.com/upload/storage/v1/b/$BALDE/o?uploadType=media&name=$(node -pe 'encodeURIComponent(process.argv[1])' "$1")")
+  if [ "$cod" = 200 ]; then echo "guardado: $1"; else echo "não guardou $1 (código $cod): $(head -c 300 /tmp/subir.json | tr -d '\n')"; return 1; fi; }
 
 mkdir -p /w && cd /w
 curl -sfL https://codeload.github.com/nossotime-al/nossotime/tar.gz/main | tar xz --strip-components=1 || { echo "não baixou o código"; exit 1; }
