@@ -1150,3 +1150,12 @@ html.nt-protegido img { -webkit-user-drag:none }
   html.nt-protegido body > * { display:none !important }
   html.nt-protegido body::before { content:'Impressão bloqueada no Nosso Time. Use os botões de PDF ou planilha.'; display:block; padding:40px; font:16px Arial,sans-serif; color:#333 }
 }
+/* relatório (dono 15/12): quem gerou nas 4 bordas e marca d'água por cima da folha; somem só na foto do PDF (o PDF desenha as dele) */
+.rel-folha { position:relative }
+.rel-marca-dagua { position:absolute; inset:0; z-index:5; pointer-events:none; background-repeat:repeat; background-size:420px 220px; border-radius:inherit }
+.rel-borda-id { position:absolute; z-index:5; pointer-events:none; font:600 9px/1 Inter,Arial,sans-serif; color:#8a94a6; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.rel-bi-topo { top:5px; left:22px; right:22px; text-align:center }
+.rel-bi-base { bottom:5px; left:22px; right:22px; text-align:center }
+.rel-bi-esq, .rel-bi-dir { top:22px; bottom:22px; writing-mode:vertical-rl; text-align:center; max-height:calc(100% - 44px) }
+.rel-bi-esq { left:4px; transform:rotate(180deg) } .rel-bi-dir { right:4px }
+.rel-gerando-pdf .rel-marca-dagua, .rel-gerando-pdf .rel-borda-id { display:none }

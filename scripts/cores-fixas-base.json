@@ -1687,6 +1687,7 @@
    ".radar-faixa | color",
    ".rel-acoes | box-shadow",
    ".rel-barra i | background",
+   ".rel-borda-id | color",
    ".rel-cab small | color",
    ".rel-cab | border-bottom",
    ".rel-capa .rel-sub | color",

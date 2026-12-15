@@ -9,7 +9,7 @@ import { atrasado, fechado, quando, type Diligencia, type Item, type Reuniao } f
 import { Icone } from '../icones'
 import { entregarArquivo } from '../lib/entregarArquivo'
 import { nomeDoPdf, pdfDaFolha } from '../lib/pdfDaFolha'
-import { carimboDeQuem, quemEsta } from '../lib/quemGerou'
+import { carimboDeQuem, fundoMarcaDagua, quemEsta } from '../lib/quemGerou'
 import { contarPorAssunto, type Assunto } from '../lib/assuntos'
 import { BotaoPlanilha, paraPlanilha } from './Planilha'
 import { assuntosAgora } from '../lib/usarAssuntos'
@@ -116,6 +116,7 @@ function FolhaRelatorio({ gerar, fechar, semPeriodo, inicial }: { gerar: (desde:
   const quemGerou = quemEsta()
   // hora fixa da abertura: assim a planilha só é montada de novo quando os dados ou o período mudam
   const [geradoEm] = useState(Date.now)
+  const carimbo = carimboDeQuem(geradoEm, quemGerou)
   const planilha = paraPlanilha(d, semPeriodo ? 'Como está na tela agora' : nomePeriodo(p), quemGerou, geradoEm)
   const totalG = d.grafico ? d.grafico.fatias.reduce((n, f) => n + f.valor, 0) : 0
   useEffect(() => {
@@ -132,7 +133,7 @@ function FolhaRelatorio({ gerar, fechar, semPeriodo, inicial }: { gerar: (desde:
   const pdf = async () => {
     if (gerandoPdf || !folha.current) return
     setGerandoPdf(true); setErroPdf('')
-    try { await entregarArquivo(await pdfDaFolha(folha.current, d.titulo, carimboDeQuem(geradoEm, quemGerou)), nomeDoPdf(d.titulo), 'application/pdf') }
+    try { await entregarArquivo(await pdfDaFolha(folha.current, d.titulo, carimbo), nomeDoPdf(d.titulo), 'application/pdf') }
     catch (e) { console.error(e); setErroPdf('Não deu para gerar o PDF agora. Tente de novo em instantes.') }
     finally { setGerandoPdf(false) }
   }
@@ -148,6 +149,13 @@ function FolhaRelatorio({ gerar, fechar, semPeriodo, inicial }: { gerar: (desde:
       {erroPdf && <p className="erro rel-erro-pdf" role="alert">{erroPdf}</p>}
       {!semPeriodo && <div className="filtros rel-periodo">{PERIODOS.map((x) => <button key={x.p} className={'pilula' + (x.p === p ? ' on' : '')} onClick={() => setP(x.p)}>{x.t}</button>)}</div>}
       <article className="rel-folha" ref={folha}>
+        {/* dono 15/12: quem gerou nas 4 bordas e marca d'água por cima de toda a folha (qualquer print do relatório identifica a pessoa).
+            Ao gerar o PDF estas camadas somem da foto: o próprio PDF desenha bordas e marca d'água em cada página. */}
+        <div className="rel-marca-dagua" aria-hidden="true" style={{ backgroundImage: fundoMarcaDagua(carimbo, 0.22) }} />
+        <div className="rel-borda-id rel-bi-topo" aria-hidden="true">{carimbo}</div>
+        <div className="rel-borda-id rel-bi-base" aria-hidden="true">{carimbo}</div>
+        <div className="rel-borda-id rel-bi-esq" aria-hidden="true">{carimbo}</div>
+        <div className="rel-borda-id rel-bi-dir" aria-hidden="true">{carimbo}</div>
         <header className="rel-capa">
           <div className="rel-marcas"><img src={logoNT} alt="Nosso Time" className="rel-nt" />{cli.logo && <img src={cli.logo} alt="Logo" className="rel-cli" />}</div>
           <p className="rel-org">{[marcaGuardada() && `Nosso Time ${marcaGuardada()}`, cli.org].filter(Boolean).join(' · ') || 'Nosso Time'}</p>

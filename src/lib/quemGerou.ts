@@ -20,3 +20,10 @@ export function quemEsta(): string {
 export function carimboDeQuem(em = Date.now(), quem = quemEsta()): string {
   return `Gerado por ${quem || 'pessoa não identificada'} · ${dataHora(em)}`
 }
+
+/** Fundo de marca d'água (texto em diagonal repetido) para usar em backgroundImage. */
+export function fundoMarcaDagua(texto: string, opacidade = 0.16): string {
+  const t = texto.replace(/[<>&"]/g, '')
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="420" height="220"><text x="0" y="130" transform="rotate(-24 210 110)" font-family="Inter,Arial,sans-serif" font-size="13" fill="rgb(128,128,128)" fill-opacity="${opacidade}">${t}</text></svg>`
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
+}

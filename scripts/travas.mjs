@@ -1078,7 +1078,7 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   const rel = ler('src/telas/Relatorio.tsx'), pf = ler('src/lib/pdfDaFolha.ts')
   trava('Salvar PDF gera arquivo PDF (não depende da impressão do aparelho)',
     /<button className=\{'primario'[^>]*onClick=\{\(\) => void pdf\(\)\}[^>]*>📄 Salvar PDF<\/button>/.test(rel)
-    && /await entregarArquivo\(await pdfDaFolha\(folha\.current, d\.titulo, carimboDeQuem\(geradoEm, quemGerou\)\), nomeDoPdf\(d\.titulo\), 'application\/pdf'\)/.test(rel)
+    && /await entregarArquivo\(await pdfDaFolha\(folha\.current, d\.titulo, carimbo\), nomeDoPdf\(d\.titulo\), 'application\/pdf'\)/.test(rel)
     // 15/12: a impressão do aparelho saiu de vez (fica bloqueada pela proteção contra prints); se o PDF falhar, aparece o aviso
     && /<article className="rel-folha" ref=\{folha\}>/.test(rel) && !/\bprint\(\)/.test(rel) && /setErroPdf\('Não deu para gerar o PDF agora/.test(rel)
     && /import\('html2canvas-pro'\)/.test(pf) && /doc\.embedJpg/.test(pf) && /svgParaPng/.test(pf) && /addPage\(\[A4\.w, A4\.h\]\)/.test(pf))
@@ -1128,7 +1128,7 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     && /\$\{bordasXml\(carimboPlanilha\(d\)\)\}<\/worksheet>/.test(pl) && /const rodape = carimbo \?/.test(pl))
   const rel = ler('src/telas/Relatorio.tsx'), rk = ler('src/telas/RankingMes.tsx')
   trava('Relatórios: PDF com quem gerou (nome e e-mail) e sem cair na impressão do aparelho',
-    /const quemGerou = quemEsta\(\)/.test(rel) && /pdfDaFolha\(folha\.current, d\.titulo, carimboDeQuem\(geradoEm, quemGerou\)\)/.test(rel)
+    /const quemGerou = quemEsta\(\)/.test(rel) && /pdfDaFolha\(folha\.current, d\.titulo, carimbo\)/.test(rel)
     && !/\bprint\(\)/.test(semComentario(rel)) && !/window\.print\(\)/.test(semComentario(rk)) && /pdfDaFolha\(tela\.current/.test(rk))
   // a montagem de verdade da planilha: confere o XML das bordas
   const pq = tentar(() => new Function(stripTypeScriptTypes(ler('src/lib/planilha.ts').replace(/^import .*$/gm, '').replace(/export /g, '')) + '\nreturn { partesXlsx }')())
@@ -1153,6 +1153,15 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   trava('Print vai só ao suporte: pessoa vê quadro branco e só o dono abre a foto',
     /`suporte_prints\/\$\{uid\}\/\$\{agora\}\.jpg`/.test(sp) && /print: caminho/.test(sp) && /m\.print \? <div className="suporte-print-branco"/.test(su)
     && /match \/suporte_prints\/\{uid\}\/\{arquivo\} \{\s*allow get, list, delete: if dono\(\);\s*allow create: if request\.auth != null && request\.auth\.uid == uid/.test(st))
+}
+
+// 15/12 (dono: "dentro do relatório também marca d'água... burlar qualquer print do relatório sem identificação")
+{
+  const rel = ler('src/telas/Relatorio.tsx'), pdf = ler('src/lib/pdfDaFolha.ts'), css = ler('src/estilo.css')
+  trava('Relatório: marca d\'água e quem gerou nas 4 bordas da folha na tela',
+    /className="rel-marca-dagua"[^>]*fundoMarcaDagua\(carimbo/.test(rel) && ['topo', 'base', 'esq', 'dir'].every((b) => rel.includes(`rel-borda-id rel-bi-${b}`))
+    && /\.rel-marca-dagua \{ position:absolute; inset:0; z-index:5/.test(css))
+  trava('PDF: marca d\'água com quem gerou no meio de todas as páginas', /opacity: 0\.13, rotate: degrees\(24\)/.test(pdf) && /for \(let yy = -60; yy < h \+ 60; yy \+= 120\)/.test(pdf))
 }
 await import('../src/chamada/trava.mjs')
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
