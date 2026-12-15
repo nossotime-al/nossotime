@@ -1,0 +1,56 @@
+/* Configurações › Avisos dos robôs (dono 15/12). Só os tokens das aparências (Aurora, Cockpit, Marca). */
+.ad { display:grid; gap:14px }
+.ad button { transition:background .18s, color .18s, border-color .18s, box-shadow .18s, transform .12s }
+.ad button:active:not(:disabled) { transform:scale(.97) }
+.ad :focus-visible { outline:3px solid var(--acento); outline-offset:2px }
+.ad-linha { display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap }
+.ad-gira { width:14px; height:14px; border-radius:50%; border:2px solid currentColor; border-right-color:transparent; display:inline-block; animation:ad-gira .7s linear infinite; margin-right:8px; vertical-align:-2px }
+@keyframes ad-gira { to { transform:rotate(360deg) } }
+.ad-salvar { width:100%; min-height:52px; display:inline-flex; align-items:center; justify-content:center; font-weight:800 }
+.ad-salvo { margin:0; display:flex; align-items:center; gap:8px; color:var(--ok); font-weight:700; font-size:14px; animation:ad-sobe .3s cubic-bezier(.2,.9,.3,1) }
+@keyframes ad-sobe { from { opacity:0; transform:translateY(6px) } }
+.ad-link { display:inline-flex; align-items:center; gap:6px; min-height:44px; padding:0 12px; border:0; border-radius:12px; background:transparent; color:var(--acento); font-weight:700; font-size:14px }
+.ad-link:hover { background:var(--chip) }
+
+/* campo do celular */
+.ad-campo { display:grid; gap:6px }
+.ad-campo > label { font-size:12.5px; font-weight:700; color:var(--suave); letter-spacing:.01em }
+.ad-campo-cx { display:flex; align-items:center; gap:10px; min-height:54px; padding:0 14px; border-radius:16px; border:1.5px solid var(--linha); background:var(--cartao); transition:border-color .18s, box-shadow .18s }
+.ad-campo-cx:focus-within { border-color:var(--acento); box-shadow:0 0 0 4px color-mix(in srgb, var(--acento) 16%, transparent) }
+.ad-campo.ok .ad-campo-cx { border-color:color-mix(in srgb, var(--ok) 60%, var(--linha)) }
+.ad-campo.erro .ad-campo-cx { border-color:var(--alerta); box-shadow:0 0 0 4px color-mix(in srgb, var(--alerta) 12%, transparent); animation:ad-treme .32s }
+@keyframes ad-treme { 25% { transform:translateX(-4px) } 75% { transform:translateX(4px) } }
+.ad-ddi { padding-right:10px; border-right:1px solid var(--linha); color:var(--suave); font-weight:700; font-size:15px }
+.ad-campo-cx input { flex:1; min-width:0; border:0; outline:none; box-shadow:none; background:transparent; padding:0; min-height:50px; color:var(--texto); font-size:18px; font-weight:700; letter-spacing:.02em; font-variant-numeric:tabular-nums }
+.ad-campo-ok { width:24px; height:24px; display:grid; place-items:center; border-radius:50%; color:var(--primario-t) }
+.ad-campo.ok .ad-campo-ok { background:var(--ok); animation:ad-pop .3s cubic-bezier(.2,1.6,.4,1) }
+@keyframes ad-pop { from { transform:scale(.3) } }
+.ad-campo-d { color:var(--suave); font-size:12.5px; min-height:1.2em } .ad-campo.erro .ad-campo-d { color:var(--alerta); font-weight:600 }
+
+/* botão de teste */
+.ad-teste { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:48px; padding:0 16px; border-radius:14px; font-weight:800 }
+.ad-teste.chegou { background:color-mix(in srgb, var(--ok) 16%, var(--cartao)) !important; color:var(--ok) !important; border-color:var(--ok) !important }
+.ad-teste.falhou { background:color-mix(in srgb, var(--alerta) 12%, var(--cartao)) !important; color:var(--alerta) !important; border-color:var(--alerta) !important }
+
+/* ===== A · cartão do canal */
+.ad-a-cartao { position:relative; overflow:hidden; display:grid; gap:10px; padding:20px 18px 16px; border-radius:24px; background:var(--cartao); border:1px solid var(--linha); box-shadow:var(--sombra) }
+.ad-a-cartao::before { content:''; position:absolute; inset:0 0 auto 0; height:4px; background:linear-gradient(90deg, var(--ok), var(--acento)) }
+.ad-a-cartao::after { content:''; position:absolute; right:-60px; top:-60px; width:180px; height:180px; border-radius:50%; background:radial-gradient(circle, color-mix(in srgb, var(--ok) 16%, transparent), transparent 70%); pointer-events:none }
+.ad-a-cartao header { display:flex; align-items:center; justify-content:space-between; gap:10px }
+.ad-a-ico { width:48px; height:48px; flex:none; border-radius:16px; display:grid; place-items:center; background:color-mix(in srgb, var(--ok) 16%, var(--cartao)); color:var(--ok) }
+.ad-a-ico.alerta { background:color-mix(in srgb, var(--alerta) 14%, var(--cartao)); color:var(--alerta) }
+.ad-a-estado { display:inline-flex; align-items:center; gap:8px; padding:6px 12px; border-radius:999px; background:color-mix(in srgb, var(--ok) 12%, var(--cartao)); color:var(--ok); font-weight:800; font-size:13px }
+.ad-a-estado i { width:8px; height:8px; border-radius:50%; background:var(--ok); animation:ad-pulsa 2.2s ease-in-out infinite }
+@keyframes ad-pulsa { 50% { box-shadow:0 0 0 6px color-mix(in srgb, var(--ok) 22%, transparent) } }
+.ad-a-num { margin:6px 0 0; font-size:clamp(26px, 7vw, 34px); font-weight:800; letter-spacing:-.01em; font-variant-numeric:tabular-nums; color:var(--texto) }
+.ad-a-sub { margin:0; color:var(--suave); font-size:14px; line-height:1.45 }
+.ad-a-ult { margin:4px 0 0; display:grid; grid-template-columns:auto 1fr; column-gap:10px; padding:10px 12px; border-radius:14px; background:var(--chip); font-size:13.5px }
+.ad-a-ult span { grid-row:span 2; align-self:center; color:var(--suave); font-weight:700; font-size:12px; text-transform:uppercase; letter-spacing:.06em }
+.ad-a-ult small { color:var(--suave) } .ad-a-ult.falhou small { color:var(--alerta); font-weight:600 }
+.ad-a-acoes { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:4px } .ad-a-acoes .ad-teste { flex:1 1 220px }
+.ad-a-vazio { display:flex; gap:14px; align-items:flex-start; padding:16px; border-radius:20px; border:1.5px dashed color-mix(in srgb, var(--alerta) 55%, var(--linha)); background:color-mix(in srgb, var(--alerta) 6%, var(--cartao)) }
+.ad-a-vazio > span { display:grid; gap:4px } .ad-a-vazio b { font-size:16px } .ad-a-vazio small { color:var(--suave); font-size:13.5px; line-height:1.45 }
+.ad-a-edita { display:grid; gap:10px; padding:14px; border-radius:20px; background:var(--chip); animation:ad-sobe .28s cubic-bezier(.2,.9,.3,1) }
+
+@media (prefers-reduced-motion: reduce) { .ad *, .ad *::before, .ad *::after { animation:none !important; transition:none !important } }
+@media (min-width:760px) { .ad-a-num { font-size:36px } }

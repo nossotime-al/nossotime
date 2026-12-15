@@ -945,6 +945,19 @@
       ".read": "((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) || (auth != null && root.child('timeadm_admins').child(auth.uid).child('ativo').val() === true))",
       ".write": false
     },
+    "dono_avisos": {
+      ".read": "(auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true)",
+      "whatsapp": {
+        ".write": "(auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) && newData.exists()",
+        ".validate": "newData.isString() && newData.val().matches(/^\\+55[0-9]{2}9[0-9]{8}$/)"
+      },
+      "ultimo": {
+        ".write": false
+      },
+      "$outro": {
+        ".validate": false
+      }
+    },
     "chamadas": {
       ".indexOn": [
         "criada_em"

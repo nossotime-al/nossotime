@@ -18,6 +18,13 @@ gcloud config set project $P
 base="--gen2 --region=us-central1 --runtime=nodejs22 --source=. --quiet"
 # WHATSAPP_LIGADO=0 publica os avisos desligados (teste antes); o webhook fica sempre ligado para responder.
 W="WHATSAPP_LIGADO=${WHATSAPP_LIGADO:-1},WHATSAPP_TOKEN=$WHATSAPP_TOKEN,WHATSAPP_NUMERO_ID=$WHATSAPP_NUMERO_ID"
+# dono 15/12: aviso de teste dos robôs (Configurações › Avisos dos robôs), com as chaves do WhatsApp
+aviso_teste() {
+  gcloud functions deploy avisoTesteDono $base --entry-point=avisoTesteDono --memory=256Mi --max-instances=2 --timeout=30s \
+    --trigger-http --allow-unauthenticated \
+    --update-env-vars="$W,WHATSAPP_MODELO_AVISO=${WHATSAPP_MODELO_AVISO:-aviso_trabalho}" >/dev/null
+  echo "OK avisoTesteDono"
+}
 # Opção "sentinela" (11/12): publica só o vigia de erros dos apps, com as chaves, para o aviso de erro ir também
 # para o WhatsApp do dono. Não mexe no webhook, nos avisos das pessoas nem na foto do perfil.
 if [ "$1" = sentinela ]; then
@@ -28,6 +35,7 @@ if [ "$1" = sentinela ]; then
     --trigger-event-filters-path-pattern=ref='/erros_apps/{dia}/{id}' \
     --update-env-vars="$W,WHATSAPP_MODELO_AVISO=${WHATSAPP_MODELO_AVISO:-aviso_trabalho}" >/dev/null
   echo "OK vigiaErros com WhatsApp"
+  aviso_teste
   echo PUBLICADO_OK
   exit 0
 fi
@@ -45,5 +53,6 @@ echo "OK avisoPush"
 gcloud functions deploy atualizarDados $base --entry-point=atualizarDados --memory=1Gi --max-instances=2 --timeout=1800s \
   --trigger-http --allow-unauthenticated --update-env-vars="$W,PORTAL_TRANSPARENCIA_CHAVE=${PORTAL_TRANSPARENCIA_CHAVE:-}" >/dev/null
 echo "OK atualizarDados"
+aviso_teste
 echo "Endereço do webhook: $(gcloud functions describe whatsappWebhook --gen2 --region=us-central1 --format='value(serviceConfig.uri)')"
 echo PUBLICADO_OK

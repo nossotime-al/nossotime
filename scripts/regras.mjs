@@ -597,6 +597,14 @@ const nossotimeOrgaos = {
 const pushTokens = { $uid: { '.read': `auth.uid === $uid`, $id: { '.write': `auth.uid === $uid`, '.validate': `newData.child('token').isString()` } } }
 // robôs vigias (functions/vigias.js): registro de ações sensíveis e alertas. Só o servidor grava; só o dono lê.
 const soDono = { '.read': dono, '.write': false }
+// dono 15/12: celular dos avisos dos robôs. Só o dono de verdade (e-mail confirmado) lê e grava; não deixa apagar
+// (o aviso ficaria sem destino) nem gravar algo que não seja celular +55 DDD 9 NNNN-NNNN. O último aviso é do servidor.
+const donoAvisos = {
+  '.read': donoReal,
+  whatsapp: { '.write': `${donoReal} && newData.exists()`, '.validate': "newData.isString() && newData.val().matches(/^\\+55[0-9]{2}9[0-9]{8}$/)" },
+  ultimo: { '.write': false },
+  $outro: { '.validate': false },
+}
 // senha de 6 dígitos (src/pin.ts nos 3 apps): cada pessoa lê e grava só a própria, valendo em todos os apps
 // dono 14/12 ("Sim para o banco com senha"): a senha de 6 dígitos só é criada, trocada e conferida pelo servidor
 // (função senhaSeis, functions/senha.js). O aparelho não lê o resumo nem grava nada; só vê se já tem senha (criado_em).
@@ -848,6 +856,6 @@ const errosApps = {
     },
   },
 }
-const tudo = { rules: { ...time.rules, timeadm_admins: timeadmAdmins, timeadm_convites: timeadmConvites, instituicoes: nossoTime, nossotime_orgaos: nossotimeOrgaos, push_tokens: pushTokens, auditoria: soDono, seguranca: soDono, pins, fotos, paineis, modelos_comando: modelosComando, paineis_delegados: paineisDelegados, paineis_arquivo: paineisArquivo, instituicoes_extensoes: instituicoesExtensoes, suporte: { '.read': dono, ...suporteChamado }, suporte_msgs: suporteMensagens, erros_apps: errosApps, erros_resumo: soDono, robo_avisados: soDono, chamadas, chamadas_para: chamadasPara, suporte_chamando: suporteChamando, chamadas_uso: chamadasUso, chamadas_uso_total: soDono, chamadas_config: chamadasConfig } }
+const tudo = { rules: { ...time.rules, timeadm_admins: timeadmAdmins, timeadm_convites: timeadmConvites, instituicoes: nossoTime, nossotime_orgaos: nossotimeOrgaos, push_tokens: pushTokens, auditoria: soDono, seguranca: soDono, pins, fotos, paineis, modelos_comando: modelosComando, paineis_delegados: paineisDelegados, paineis_arquivo: paineisArquivo, instituicoes_extensoes: instituicoesExtensoes, suporte: { '.read': dono, ...suporteChamado }, suporte_msgs: suporteMensagens, erros_apps: errosApps, erros_resumo: soDono, robo_avisados: soDono, dono_avisos: donoAvisos, chamadas, chamadas_para: chamadasPara, suporte_chamando: suporteChamando, chamadas_uso: chamadasUso, chamadas_uso_total: soDono, chamadas_config: chamadasConfig } }
 writeFileSync(new URL('../firebase/database.rules.json', import.meta.url), JSON.stringify(tudo, null, 2) + '\n')
 console.log('firebase/database.rules.json gerado (Time em Campo + Nosso Time).')

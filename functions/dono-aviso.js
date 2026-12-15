@@ -20,9 +20,11 @@ async function avisarDono(titulo, detalhes, tag = 'erros-resumo') {
     console.log(`celular: ${r ? r.successCount : 0} de ${lista.length} aparelhos`)
   } else console.log('celular: nenhum aparelho com aviso ligado')
   const { WHATSAPP_TOKEN, WHATSAPP_NUMERO_ID } = process.env
-  if (!WHATSAPP_TOKEN || !WHATSAPP_NUMERO_ID) { console.log('WhatsApp: faltam as chaves do WhatsApp nos segredos'); return false }
-  const fone = ((dono.multiFactor && dono.multiFactor.enrolledFactors) || []).find((f) => f.phoneNumber)?.phoneNumber || dono.phoneNumber || ''
-  if (!fone) { console.log('WhatsApp: a conta do dono não tem celular cadastrado'); return false }
+  if (!WHATSAPP_TOKEN || !WHATSAPP_NUMERO_ID) { console.log('WhatsApp: faltam as chaves do WhatsApp nos segredos'); await anotar(titulo, false); return false }
+  // dono 15/12: primeiro o celular que ele pôs em Configurações › Avisos dos robôs; sem ele, o da entrada em 2 etapas
+  const fone = (await celularDosAvisos()) ||
+    ((dono.multiFactor && dono.multiFactor.enrolledFactors) || []).find((f) => f.phoneNumber)?.phoneNumber || dono.phoneNumber || ''
+  if (!fone) { console.log('WhatsApp: a conta do dono não tem celular cadastrado'); await anotar(titulo, false); return false }
   const r = await fetch(`https://graph.facebook.com/v21.0/${WHATSAPP_NUMERO_ID}/messages`, {
     method: 'POST', headers: { Authorization: `Bearer ${WHATSAPP_TOKEN}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ messaging_product: 'whatsapp', to: fone.replace(/\D/g, ''), type: 'template',
@@ -32,7 +34,20 @@ async function avisarDono(titulo, detalhes, tag = 'erros-resumo') {
   const j = await r.json().catch(() => ({}))
   if (r.ok) console.log(`WhatsApp: aceito pela Meta (celular terminado em ${fone.slice(-4)})`)
   else console.log(`WhatsApp: recusado pela Meta, código ${j.error?.code ?? r.status}${j.error?.error_data?.details ? ` (${j.error.error_data.details})` : ''}`)
+  await anotar(titulo, r.ok)
   return r.ok
+}
+/** dono 15/12: celular de dono_avisos/whatsapp (o banco só aceita +55 DDD 9 NNNN-NNNN). Erro de leitura não impede o aviso. */
+const CELULAR = /^\+55\d{2}9\d{8}$/
+async function celularDosAvisos() {
+  try {
+    const v = (await admin.database().ref('dono_avisos/whatsapp').get()).val()
+    return typeof v === 'string' && CELULAR.test(v) ? v : ''
+  } catch (e) { console.log('WhatsApp: não leu o celular dos avisos (' + (e.code || 'erro') + ')'); return '' }
+}
+/** dono 15/12: o último aviso aparece em Configurações › Avisos dos robôs. Só título, hora e se a Meta aceitou. */
+async function anotar(titulo, ok) {
+  try { await admin.database().ref('dono_avisos/ultimo').set({ em: Date.now(), titulo: String(titulo).slice(0, 120), ok: ok === true }) } catch { /* não impede o aviso */ }
 }
 /** Dono 11/12: o aviso vem em português simples (o que deu errado e se atrapalha o uso), sem texto técnico em inglês. */
 function explicar(codigo = '', detalhe = '') {
