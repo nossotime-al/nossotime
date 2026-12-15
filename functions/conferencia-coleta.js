@@ -8,6 +8,7 @@
  *  3. se quem recebeu as transferências da União parece mesmo ser o cliente;
  *  4. se os avisos que saíram nesta coleta trazem os detalhes certos (onde, quem recebe, para quê, valor, datas);
  *  5. compras e contratos do PNCP (sugestão 24): só órgãos do próprio cliente (esfera certa) e todo contrato de um órgão dele.
+ *  6. educação e merenda (sugestão 25): percentual da lei entre 0 e 100% e merenda menor que todo o dinheiro da Educação.
  * Só manda aviso ao dono (WhatsApp do Nosso Time + celular, como os vigias de erros) quando acha algum problema.
  * Não grava nada no banco e não muda nenhuma tela. O registro (público no GitHub) só mostra contagens.
  */
@@ -96,6 +97,18 @@ function conferirCliente({ nome, resumo, lugar, dados = {}, avisos = [], fontes 
     if (soltos.length) out.push(`${nome}, Compras e contratos: ${soltos.length} contrato(s) de órgão fora da lista do cliente (ex.: ${curto(soltos[0].objeto || soltos[0].id, 60)})`)
   }
 
+  // 6. educação e merenda (sugestão 25): percentual da lei fora de 0 a 100, ou merenda maior que todo o dinheiro da Educação
+  const eg = dados.educacao_gasto
+  if (eg && eg.educacao) {
+    const linhas = [eg.educacao.atual, ...(eg.educacao.anos || [])].filter(Boolean)
+    const fora = linhas.flatMap((l) => ['mde', 'fundeb'].filter((k) => l[k] && !(l[k].aplicado >= 0 && l[k].aplicado <= 100)).map((k) => `${k === 'mde' ? 'educação' : 'Fundeb'} de ${l.ano}`))
+    if (fora.length) out.push(`${nome}, Educação e merenda: percentual da lei fora de 0 a 100% (${fora.slice(0, 3).join('; ')}); o formato do Tesouro pode ter mudado`)
+  }
+  const edu = dados.transferencias_federais && dados.transferencias_federais.ministerios && dados.transferencias_federais.ministerios.educacao
+  if (eg && eg.merenda && edu && Number(eg.merenda.total) > Number(edu.total || 0) * 1.01 + 1) {
+    out.push(`${nome}, Educação e merenda: a merenda (${reais(eg.merenda.total)}) passou de todo o dinheiro da União para a Educação (${reais(edu.total)}); a leitura do PNAE pode estar errada`)
+  }
+
   // 4. avisos desta coleta: detalhes certos e só do cliente
   for (const a of avisos) {
     const pede = PEDE[a.tipo]
@@ -144,7 +157,7 @@ async function conferirColeta({ db, resultados, desde, FONTES, instituicaoDe, av
     const base = `instituicoes_extensoes/${r.inst}`
     const lugar = (await db().ref(`${base}/indicadores/lugar`).get()).val()
     const dados = {}
-    for (const id of ['convenios_federais', 'transferencias_federais', 'compras_pncp']) dados[id] = (await db().ref(`${base}/indicadores/${id}`).get()).val()
+    for (const id of ['convenios_federais', 'transferencias_federais', 'compras_pncp', 'educacao_gasto']) dados[id] = (await db().ref(`${base}/indicadores/${id}`).get()).val()
     const avisos = Object.values((await db().ref(`${base}/alertas_recursos`).get()).val() || {}).filter((a) => a && a.criado_em >= desde)
     problemas.push(...conferirCliente({ nome, resumo: r, lugar: lugar && !lugar.erro ? lugar : null, dados, avisos, fontes: FONTES }))
   }

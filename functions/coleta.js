@@ -677,6 +677,20 @@ const FONTES = [
       return require('./pncp').coletarPncp(lugar, { cnpjEnte: e.cnpj, antigo, prazoMs })
     },
   },
+  {
+    // Sugestão 25 (dono 15/12, opção A): gasto com educação (mínimos da lei do Anexo 14 do Siconfi, gerado pelo SIOPE,
+    // e gasto por aluno) e merenda escolar (PNAE) mês a mês, que as transferências da União já leram. Fica por último
+    // na lista e espera as transferências (DEPOIS), para pegar a merenda desta mesma rodada (functions/educacao-gasto.js).
+    id: 'educacao_gasto',
+    nome: 'Educação e merenda',
+    async coletar(lugar, { base, db: banco }) {
+      const esfera = lugar.tipo === 'estado' ? 'E' : 'M'
+      // fonte que falhou depois guarda o erro junto do último dado bom: o dado continua valendo
+      const ler = async (id) => (await banco().ref(`${base}/${id}`).get()).val()
+      const [ultimo, inep, transf] = await Promise.all([ultimoRreo(lugar.codigo, esfera).catch(() => null), ler('educacao_inep'), ler('transferencias_federais')])
+      return require('./educacao-gasto').coletarEducacaoGasto(lugar, { siconfi, ultimo, inep, transf })
+    },
+  },
 ]
 
 /* ------------------------------------------------------------------ rodada */
@@ -687,11 +701,11 @@ const FONTES = [
  *  - o registro mostra cada fonte terminando, com o tempo dela. */
 const FILAS = { sinasc: 'tabnet', sih: 'tabnet', sia: 'tabnet', sim: 'tabnet', siscan: 'tabnet',
   rx_hospitais: 'tabnet', rx_estrutura: 'tabnet', rx_producao: 'tabnet', rx_evitaveis: 'tabnet', rx_vida: 'tabnet', rx_doencas: 'tabnet', rx_cancer: 'tabnet' }
-const DEPOIS = { pni: 'sinasc' } // a vacinação usa os nascidos vivos como população-alvo
+const DEPOIS = { pni: 'sinasc', educacao_gasto: 'transferencias_federais' } // a vacinação usa os nascidos vivos; a merenda vem das transferências
 // raio-x: na sonda de 11/12 cada fonte levou de 2 a 90 segundos; o limite dá folga sem passar da trava da coleta diária
 const LIMITE_MIN = { pni: 40, sisvan: 60, educacao_inep: 20, repasses_estado: 15, cadunico: 15, emendas: 15,
   rx_hospitais: 3, rx_estrutura: 3, rx_producao: 3, rx_evitaveis: 2, rx_vida: 3, rx_doencas: 4, rx_cancer: 2, rx_aps: 3, rx_planos: 3,
-  transferencias_federais: 8, convenios_federais: 5, beneficios_federais: 5, compras_pncp: 8 }
+  transferencias_federais: 8, convenios_federais: 5, beneficios_federais: 5, compras_pncp: 8, educacao_gasto: 5 }
 const LIMITE_PADRAO = 10
 const seg = (t) => `${Math.round((Date.now() - t) / 1000)}s`
 const hora = () => new Date().toISOString().slice(11, 19)
@@ -789,7 +803,7 @@ const SO_COLETA_DIARIA = ['sisvan']
 const QUADROS = { ibge: ['alfabetizacao', 'ibge_perfil'], emendas: ['emendas'], siconfi: ['siconfi'], repasses: ['repasses_estado'],
   educacao: ['educacao_inep'], datasus: ['sih', 'sia', 'cnes', 'leitos', 'rx_hospitais', 'rx_estrutura', 'rx_producao', 'rx_evitaveis', 'rx_aps', 'rx_planos'],
   datasus2: ['sinan', 'pni', 'sim', 'sinasc', 'siscan', 'sisvan', 'rx_vida', 'rx_doencas', 'rx_cancer'], assistencia: ['cadunico'],
-  transferencias: ['transferencias_federais'], convenios: ['convenios_federais'], beneficios: ['beneficios_federais'], compras: ['compras_pncp'] }
+  transferencias: ['transferencias_federais'], convenios: ['convenios_federais'], beneficios: ['beneficios_federais'], compras: ['compras_pncp'], educmerenda: ['educacao_gasto'] }
 functions.http('atualizarDados', async (req, res) => {
   const o = req.get('Origin') || ''
   if (ORIGENS.includes(o) || /^http:\/\/localhost:\d+$/.test(o)) res.set('Access-Control-Allow-Origin', o)
@@ -834,4 +848,4 @@ functions.http('coletaDados', async (req, res) => {
   } catch (x) { console.error(x); res.status(500).send(String(x.message || x)) }
 })
 
-module.exports = { QUADROS, FILAS, LIMITE_MIN, comLimite, coletarInstituicao, cotasDoAno, coletarFonteAgora, separarImpostos, nomeDoLugar, ufDoTexto, instituicaoDe, acharLugar, FONTES, rodada, valor, destinoBate, titulo }
+module.exports = { QUADROS, FILAS, LIMITE_MIN, DEPOIS, comLimite, coletarInstituicao, cotasDoAno, coletarFonteAgora, separarImpostos, nomeDoLugar, ufDoTexto, instituicaoDe, acharLugar, FONTES, rodada, valor, destinoBate, titulo }

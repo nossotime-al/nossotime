@@ -11,6 +11,7 @@ import { ASSUNTOS_SAUDE, RAIOX_IDS, RaioxSaude, statusRaiox, useRaiox } from './
 import { EmendasDasCidades, PainelBeneficios, PainelConvenios, PainelTransferencias, statusBeneficios, statusConvenios, statusTransferencias, type Beneficios, type Convenios, type Transferencias } from './RecursosFederais'
 import { PainelMetas, indicadoresDeMeta, statusMetas, useMetas } from './Metas'
 import { PainelCompras, statusCompras, type ComprasPncp } from './ComprasContratos'
+import { PainelEducMerenda, statusEducMerenda, type EducacaoGasto } from './EducacaoMerenda'
 import './dados-publicos.css'
 
 /*
@@ -52,6 +53,8 @@ const FONTES = [
   { id: 'ibge', nome: 'Dados do IBGE', icone: 'grafico' },
   { id: 'emendas', nome: 'Emendas parlamentares', icone: 'dinheiro' },
   { id: 'siconfi', nome: 'Contas (Siconfi)', icone: 'contas' },
+  // Sugestão 25 (dono escolheu a opção A, 15/12): gasto com educação (mínimo dos 25% e Fundeb) e merenda do PNAE
+  { id: 'educmerenda', nome: 'Educação e merenda', icone: 'livro', areas: ['educacao'] },
   { id: 'repasses', nome: 'Repasses do Estado', icone: 'documento' },
   { id: 'educacao', nome: 'Educação (INEP)', icone: 'escolas', areas: ['educacao'] },
   { id: 'assistencia', nome: 'Assistência Social', icone: 'equipe', areas: ['assistencia-social'] },
@@ -125,6 +128,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const cv = useNo<Convenios>(`${base}/convenios_federais`)
   const bf = useNo<Beneficios>(`${base}/beneficios_federais`)
   const cc = useNo<ComprasPncp>(`${base}/compras_pncp`)
+  const eg = useNo<EducacaoGasto>(`${base}/educacao_gasto`)
   const metas = useMetas()
   const dadosMetas = { ed, pn, sc, alfa }
   const [atualizando, setAtualizando] = useState('')
@@ -168,6 +172,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (id === 'convenios') return statusConvenios(cv, area)
     if (id === 'beneficios') return statusBeneficios(bf, area)
     if (id === 'compras') return statusCompras(cc, area)
+    if (id === 'educmerenda') return statusEducMerenda(eg)
     if (id === 'emendas') { const t = area ? minhas : em?.total; return em ? (t ? reais(t.empenhado) : 'nenhuma') : 'aguardando coleta' }
     return 'em breve'
   }
@@ -257,6 +262,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       {atual === 'transferencias' && <PainelTransferencias tf={tf} area={area} estado={lugar?.tipo === 'estado'} ir={ir} />}
       {atual === 'convenios' && <PainelConvenios cv={cv} area={area} estado={lugar?.tipo === 'estado'} ir={ir} />}
       {atual === 'beneficios' && <PainelBeneficios bf={bf} area={area} estado={lugar?.tipo === 'estado'} uf={lugar?.uf} ir={ir} />}
+      {atual === 'educmerenda' && <PainelEducMerenda d={eg} local={lugar?.tipo === 'estado' ? 'Governo do Estado' : `Prefeitura de ${lugar?.nome || nomeOrg}`} />}
       {atual === 'compras' && <PainelCompras d={cc} area={area} governo={lugar?.tipo === 'estado'} local={lugar?.nome || nomeOrg} />}
       </div>
     </div>

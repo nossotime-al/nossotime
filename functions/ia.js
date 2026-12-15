@@ -206,6 +206,10 @@ require('./ia-federais').acrescentar(QUADROS, NOMES_QUADRO, AREA_QUADRO)
 // Sugestão 24 (dono 14/12): compras e contratos do PNCP, por secretaria (o secretário recebe só a pasta dele)
 QUADROS.compras = ['compras_pncp']
 NOMES_QUADRO.compras = 'Compras e contratos (PNCP), por secretaria'
+// Sugestão 25 (dono 15/12): gasto com educação (mínimos da lei, por aluno) e merenda escolar (PNAE); é da Educação
+QUADROS.educmerenda = ['educacao_gasto']
+NOMES_QUADRO.educmerenda = 'Gasto com educação e merenda escolar (SIOPE no Siconfi e PNAE)'
+AREA_QUADRO.educmerenda = 'educacao'
 // secretário: a IA recebe só a pasta dele (recursos federais e compras do PNCP)
 const recortarFederais = (f, v, area) => (f === 'compras_pncp' ? require('./pncp').recortar(v, area) : require('./ia-federais').recortar(f, v, area))
 /** Corta listas grandes para caber no pedido (a IA recebe o essencial, não a planilha inteira). */

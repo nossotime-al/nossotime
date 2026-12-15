@@ -527,6 +527,98 @@ teste('PNCP: ligado na coleta, no botão e na IA; régua de área igual à da te
   assert.match(src, /f === 'compras_pncp' \? require\('\.\/pncp'\)\.recortar/, 'IA de compras sem o recorte do secretário')
 })
 
+/* ---------- Sugestão 25 (dono escolheu a opção A, 15/12): gasto com educação e merenda */
+const COD_MDE = 'MinimoAnualDasReceitasDeImpostosNaManutencaoEDesenvolvimentoDoEnsinoDemonstrativoSimplificado'
+const COD_FUNDEB = 'MinimoAnualDoFUNDEBNaRemuneracaoDoMagisterioDemonstrativoSimplificado'
+const anexo = (mde, fundeb, valor = 1000000) => [
+  { cod_conta: COD_MDE, coluna: '% Aplicado', valor: mde }, { cod_conta: COD_MDE, coluna: '% Mínimo a Aplicar no Exercício', valor: 25 }, { cod_conta: COD_MDE, coluna: 'Valor Apurado Até o Bimestre', valor },
+  { cod_conta: COD_FUNDEB, coluna: '% Aplicado', valor: fundeb }, { cod_conta: COD_FUNDEB, coluna: '% Mínimo a Aplicar no Exercício', valor: 70 },
+]
+const transfComMerenda = () => {
+  const fed = require('./federal')
+  const meses = ['202612', '202611', '202610', '202609', '202608', '202607', '202606', '202605', '202604', '202603', '202602', '202601']
+  const resumos = Object.fromEntries(meses.map((m, i) => [m, { proprio: { acoes: { educacao: {
+    'Apoio A Alimentacao Escolar Na Educacao Basica': i === 0 ? 0 : 100000,
+    'Apoio Ao Transporte Escolar': 50000,
+  } } } }]))
+  return { merenda: fed.merendaDosMeses(meses, resumos), ministerios: { educacao: { total: 1700000 } } }
+}
+
+teste('Educação e merenda: merenda é só o PNAE, mês a mês, sem consulta nova', async () => {
+  const fed = require('./federal')
+  assert.ok(fed.ehMerenda('Apoio À Alimentação Escolar Na Educação Básica') && fed.ehMerenda('PNAE - Programa Nacional'))
+  assert.ok(!fed.ehMerenda('Apoio ao Transporte Escolar') && !fed.ehMerenda('Dinheiro Direto na Escola'))
+  const m = transfComMerenda().merenda
+  assert.strictEqual(m.total, 1100000, 'transporte entrou na merenda ou faltou mês')
+  assert.strictEqual(m.meses, 12); assert.strictEqual(m.serie[0].mes, '202601'); assert.strictEqual(m.ultimo.mes, '202611')
+  assert.strictEqual(fed.merendaDosMeses(['202601'], { 202601: { proprio: { acoes: { educacao: { 'Apoio Ao Transporte Escolar': 5 } } } } }), null)
+})
+
+teste('Educação e merenda: mínimos da lei por ano, ano em curso e conta por aluno', async () => {
+  const eg = require('./educacao-gasto')
+  const pedidos = []
+  const siconfi = async (c) => { pedidos.push(c); const a = Number(/an_exercicio=(\d+)/.exec(c)[1]); return anexo(24 + (a - 2022), 72, 9000000 + a) }
+  const ultimo = { ano: 2026, periodo: 5, simplificado: anexo(21.5, 68) }
+  const inep = { cidade: { matriculas: 50000 }, anos: { matriculas: 2025 }, rede: 'municipal' }
+  const d = await eg.coletarEducacaoGasto(MACEIO, { siconfi, ultimo, inep, transf: transfComMerenda() })
+  assert.deepStrictEqual(d.educacao.anos.map((l) => l.ano), [2022, 2023, 2024, 2025])
+  assert.ok(pedidos.every((p) => /nr_periodo=6/.test(p) && /co_esfera=M/.test(p) && /id_ente=2704302/.test(p) && /RREO-Anexo%2014/.test(p)), 'pediu o relatório errado')
+  assert.strictEqual(d.educacao.anos[0].mde.aplicado, 24); assert.strictEqual(d.educacao.anos[0].mde.minimo, 25)
+  assert.strictEqual(d.educacao.atual.periodo_rotulo, '2026 até o 5º bimestre'); assert.strictEqual(d.educacao.atual.fundeb.aplicado, 68)
+  assert.strictEqual(d.valor, 21.5, 'o número do quadro tem de ser o relatório mais novo')
+  assert.deepStrictEqual(eg.abaixoDoMinimo(d), ['mde', 'fundeb'])
+  assert.strictEqual(d.educacao.por_aluno.valor, Math.round((9000000 + 2025) / 50000)); assert.strictEqual(d.educacao.por_aluno.ano, 2025)
+  assert.strictEqual(d.merenda.total, 1100000); assert.strictEqual(d.merenda.por_aluno_dia, Math.round((1100000 / 50000 / 200) * 100) / 100)
+  // ano fechado: usa o próprio relatório do 6º bimestre, sem pedir de novo
+  pedidos.length = 0
+  const f = await eg.coletarEducacaoGasto(MACEIO, { siconfi, ultimo: { ano: 2025, periodo: 6, simplificado: anexo(26, 75) }, inep, transf: null })
+  assert.ok(!f.educacao.atual && f.educacao.anos.at(-1).mde.aplicado === 26 && pedidos.length === 3 && !f.merenda)
+  // Censo Escolar velho demais: sem conta por aluno (nada de número inventado)
+  const v = await eg.coletarEducacaoGasto(MACEIO, { siconfi, ultimo, inep: { cidade: { matriculas: 50000 }, anos: { matriculas: 2019 } }, transf: null })
+  assert.strictEqual(v.educacao.por_aluno, null)
+  // estado: esfera E
+  pedidos.length = 0
+  await eg.coletarEducacaoGasto({ tipo: 'estado', codigo: '27', nome: 'Alagoas' }, { siconfi, ultimo, inep: null, transf: null })
+  assert.ok(pedidos.length && pedidos.every((p) => /co_esfera=E/.test(p) && /id_ente=27/.test(p)))
+  // agricultura familiar não é inventada: o FNDE não publica por cidade num formato legível
+  assert.ok(!/agricultura|familiar/i.test(JSON.stringify(d)), 'apareceu agricultura familiar sem fonte')
+})
+
+teste('Educação e merenda: formato mudado ou nada achado mantém o último dado bom', async () => {
+  const eg = require('./educacao-gasto')
+  const ultimo = { ano: 2026, periodo: 5, simplificado: anexo(2150, 68) }
+  await assert.rejects(eg.coletarEducacaoGasto(MACEIO, { siconfi: async () => [], ultimo, inep: null, transf: null }), /mudou o formato/)
+  await assert.rejects(eg.coletarEducacaoGasto(MACEIO, { siconfi: async () => [], ultimo: null, inep: null, transf: null }), /Nem o Tesouro/)
+  const t = transfComMerenda(); t.merenda.serie[3].valor = -1
+  await assert.rejects(eg.coletarEducacaoGasto(MACEIO, { siconfi: async () => [], ultimo: null, inep: null, transf: t }), /negativo ou vazio/)
+  // a conferência aceita o dado certo e acusa percentual fora de 0 a 100 ou merenda maior que toda a Educação
+  const { conferirCliente } = require('./conferencia-coleta')
+  const siconfi = async () => anexo(25.5, 72)
+  const d = await eg.coletarEducacaoGasto(MACEIO, { siconfi, ultimo: { ano: 2026, periodo: 5, simplificado: anexo(21.5, 68) }, inep: null, transf: transfComMerenda() })
+  const base = { nome: 'Maceió', resumo: { ok: [], falhou: [] }, lugar: MACEIO }
+  const tf = transfComMerenda()
+  assert.deepStrictEqual(conferirCliente({ ...base, dados: { educacao_gasto: d, transferencias_federais: tf } }), [])
+  const ruim = JSON.parse(JSON.stringify(d)); ruim.educacao.anos[1].mde.aplicado = 250; ruim.merenda.total = 9e9
+  const p = conferirCliente({ ...base, dados: { educacao_gasto: ruim, transferencias_federais: tf } })
+  assert.ok(p.some((x) => /fora de 0 a 100/.test(x)) && p.some((x) => /passou de todo o dinheiro/.test(x)), 'conferência não acusou: ' + p.join(' | '))
+})
+
+teste('Educação e merenda: ligado na coleta depois das transferências, no botão e na IA', async () => {
+  const ids = coleta.FONTES.map((x) => x.id)
+  assert.ok(ids.includes('educacao_gasto'), 'educacao_gasto fora da coleta')
+  assert.strictEqual(coleta.DEPOIS.educacao_gasto, 'transferencias_federais')
+  assert.ok(ids.indexOf('transferencias_federais') >= 0 && ids.indexOf('transferencias_federais') < ids.indexOf('educacao_gasto'), 'educacao_gasto antes das transferências: a merenda nunca chegaria')
+  assert.deepStrictEqual(coleta.QUADROS.educmerenda, ['educacao_gasto'])
+  assert.deepStrictEqual(ia.QUADROS.educmerenda, ['educacao_gasto'])
+  assert.ok(coleta.LIMITE_MIN.educacao_gasto > 0)
+  // lê o dado guardado mesmo com erro de uma tentativa depois (o último dado bom continua valendo)
+  dados.instituicoes_extensoes = { t: { indicadores: { educacao_inep: { cidade: { matriculas: 10 }, anos: { matriculas: 2025 }, erro: 'x' }, transferencias_federais: { ...transfComMerenda(), erro: 'falhou hoje' } } } }
+  const f = coleta.FONTES.find((x) => x.id === 'educacao_gasto')
+  const r = await f.coletar(MACEIO, { base: 'instituicoes_extensoes/t/indicadores', db: () => ({ ref }), grupo: [], antigo: null, limiteMs: 1 })
+  assert.strictEqual(r.merenda.total, 1100000); assert.strictEqual(r.merenda.matriculas, 10)
+  delete dados.instituicoes_extensoes
+})
+
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {
