@@ -202,6 +202,8 @@ async function conferirColeta({ db, resultados, desde, FONTES, instituicaoDe, av
     problemas.push(...conferirCliente({ nome, resumo: r, lugar: lugar && !lugar.erro ? lugar : null, dados, avisos, fontes: FONTES }))
   }
   log(`Conferência: ${conferidos} cliente(s) conferido(s), ${problemas.length} problema(s).`)
+  // 15/12 (dono): o vigia de hora em hora mostra esta lista no registro dele, que o Claude lê às 8h30 e resume no chat
+  await db().ref('coleta_status/ultima_conferencia').set({ em: Date.now(), problemas: problemas.map((p) => String(p).slice(0, 400)) }).catch(() => undefined)
   const aviso = montarAviso(problemas)
   if (aviso) await avisar(aviso.titulo, aviso.detalhes, 'conferencia-coleta')
   return problemas
