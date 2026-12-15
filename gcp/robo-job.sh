@@ -16,7 +16,10 @@ TOK=$(token)
 baixar() { curl -sf -H "Authorization: Bearer $TOK" "https://storage.googleapis.com/storage/v1/b/$BALDE/o/$(node -pe 'encodeURIComponent(process.argv[1])' "$1")?alt=media" -o "$2"; }
 # 15/12: antes falhava calado (curl -sf); desde 11/12 nada foi guardado no balde (resultado da varredura e contador do
 # grátis ficaram velhos). Agora mostra o código e o motivo do Google quando não guarda.
+# 15/12: a varredura leva ~35 min e a chave pega no começo já venceu quando chega a hora de guardar (o Google devolve a
+# chave que tem em cache, às vezes com poucos minutos de vida). Por isso pega uma chave nova a cada vez que guarda.
 subir() { [ -f "$2" ] || { echo "não guardou $1: arquivo $2 não existe"; return 1; }
+  TOK=$(token)
   local cod; cod=$(curl -s -o /tmp/subir.json -w '%{http_code}' -X POST -H "Authorization: Bearer $TOK" -H 'Content-Type: application/octet-stream' --data-binary @"$2" "https://storage.googleapis.com/upload/storage/v1/b/$BALDE/o?uploadType=media&name=$(node -pe 'encodeURIComponent(process.argv[1])' "$1")")
   if [ "$cod" = 200 ]; then echo "guardado: $1"; else echo "não guardou $1 (código $cod): $(head -c 300 /tmp/subir.json | tr -d '\n')"; return 1; fi; }
 
