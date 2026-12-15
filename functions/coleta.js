@@ -460,7 +460,7 @@ const FONTES = [
     // Convênios das secretarias estaduais com a prefeitura (já vêm por área): conveniosEstado. No governo, por enquanto só impostos.
     id: 'repasses_estado',
     nome: 'Repasses do Estado',
-    async coletar(lugar) {
+    async coletar(lugar, { antigo } = {}) {
       if (lugar.uf !== 'AL') throw new Error('Por enquanto só o Portal da Transparência de Alagoas está ligado.')
       const ano = new Date().getFullYear()
       const anos = [ano, ano - 1]
@@ -483,7 +483,9 @@ const FONTES = [
         const porAno = {}
         for (const a of anos) porAno[a] = separarImpostos(await repassesImpostos(cnpj, a))
         // convênios das secretarias estaduais (já vêm por área); falha aqui não derruba os impostos
-        const convenios = await conveniosEstado(cnpj, lugar.nome, anos).catch((e) => ({ erro: e.message }))
+        // 15/12 (dono): se o portal cair, fica a lista anterior com o erro ao lado (falha não apaga o dado bom)
+        const velho = antigo && antigo.convenios && antigo.convenios.itens ? antigo.convenios : null
+        const convenios = await conveniosEstado(cnpj, lugar.nome, anos).catch((e) => (velho ? { ...velho, erro: e.message, tentativa_em: Date.now() } : { erro: e.message }))
         return {
           convenios,
           valor: porAno[ano].total, unidade: 'R$', anos, fonte: 'Transparência de Alagoas', cnpj,
@@ -742,17 +744,23 @@ function comLimite(p, min, nome) {
 async function coletarInstituicao(inst, grupo, agora, soFontes, { fator = 1, log = console.log, fontes = FONTES, lugarPronto } = {}) {
   const lista = soFontes ? [].concat(soFontes) : null
   const base = `instituicoes_extensoes/${inst}/indicadores`
-  const resumo = { inst, ok: [], falhou: [], tempos: {} }
+  const resumo = { inst, ok: [], falhou: [], tempos: {}, seguidas: {} }
   let lugar
   try { lugar = lugarPronto || await acharLugar(grupo) } catch (x) { lugar = { erro: `IBGE fora do ar: ${x.message}` } }
   if (lugar.erro) {
-    await db().ref(`${base}/lugar`).update({ erro: lugar.erro, tentativa_em: agora })
+    const jaL = (await db().ref(`${base}/lugar`).get().catch(() => null))?.val() || {}
+    const n = lista ? jaL.falhas_seguidas || 0 : (jaL.falhas_seguidas || 0) + 1
+    await db().ref(`${base}/lugar`).update({ erro: lugar.erro, tentativa_em: agora, falhas_seguidas: n, falhou_desde: jaL.falhou_desde || agora })
     resumo.falhou.push(`lugar: ${lugar.erro}`)
+    resumo.seguidas.lugar = { n, desde: jaL.falhou_desde || agora, ultimo_bom: jaL.achado_em || null }
     return resumo
   }
   await db().ref(`${base}/lugar`).set({ ...lugar, tentativa_em: agora, achado_em: agora })
 
-  async function uma(f) {
+  // 15/12 (dono): fonte que caiu por conexão ou site fora do ar ganha uma segunda chance no fim desta mesma rodada
+  // (só na coleta inteira; limite de tempo não repete, para a coleta não passar da hora)
+  const segunda = []
+  async function uma(f, ultima = false) {
     // fonte que muda pouco (ex.: INEP, uma vez por ano): só roda de novo depois de intervaloDias
     if (f.intervaloDias && !lista) {
       const ja = (await db().ref(`${base}/${f.id}`).get()).val()
@@ -775,9 +783,21 @@ async function coletarInstituicao(inst, grupo, agora, soFontes, { fator = 1, log
     } catch (x) {
       // falhou: o último dado bom fica; só marca a tentativa e o erro
       const erro = String(x.message || x).slice(0, 300)
-      await db().ref(`${base}/${f.id}`).update({ tentativa_em: Date.now(), erro }).catch(() => undefined)
+      if (!lista && !ultima && !/demorou mais de/.test(erro)) {
+        segunda.push(f)
+        log(`[${hora()}] ${inst} ${f.id}: falhou (${seg(t0)}), tenta de novo no fim da rodada: ${erro}`)
+        resumo.tempos[f.id] = Math.round((Date.now() - t0) / 1000)
+        return
+      }
+      // 15/12 (dono): conta as coletas seguidas que falharam; na 3ª a conferência avisa o dono (conferencia-coleta.js).
+      // "Atualizar agora" (só algumas fontes) não conta; o dado bom (set acima) zera a conta.
+      const ja = (await db().ref(`${base}/${f.id}`).get().catch(() => null))?.val() || {}
+      const n = lista ? ja.falhas_seguidas || 0 : (ja.falhas_seguidas || 0) + 1
+      const desde = ja.falhou_desde || Date.now()
+      await db().ref(`${base}/${f.id}`).update({ tentativa_em: Date.now(), erro, ...(lista ? {} : { falhas_seguidas: n, falhou_desde: desde }) }).catch(() => undefined)
       resumo.falhou.push(`${f.id}: ${erro}`)
-      log(`[${hora()}] ${inst} ${f.id}: ERRO (${seg(t0)}) ${erro}`)
+      resumo.seguidas[f.id] = { n, desde, agora: Date.now(), ultimo_bom: ja.coletado_em || null }
+      log(`[${hora()}] ${inst} ${f.id}: ERRO (${seg(t0)}) ${erro}${n ? ` · ${n}ª coleta seguida com falha` : ''}`)
     }
     resumo.tempos[f.id] = Math.round((Date.now() - t0) / 1000)
   }
@@ -794,6 +814,10 @@ async function coletarInstituicao(inst, grupo, agora, soFontes, { fator = 1, log
       await feitas[f.id]
     }
   }))
+  if (segunda.length) {
+    await new Promise((ok) => setTimeout(ok, Number(process.env.COLETA_ESPERA_MS ?? 60e3)))
+    for (const f of segunda) await uma(f, true)
+  }
   return resumo
 }
 

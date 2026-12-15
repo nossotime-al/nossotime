@@ -33,6 +33,8 @@ const t0 = Date.now()
     extras.push('a coleta das 6h em São Paulo não rodou hoje; a reserva do GitHub fez a coleta às 7h, mas sem os sites que só abrem do Brasil (vacinação, nutrição e portal de Alagoas)')
   }
   console.log(`Coleta começou (${ONDE}): cada fonte aparece aqui assim que termina.`)
+  // 15/12 (dono): o vigia de hora em hora (vigia-coleta.js) vê se a coleta começou e não terminou
+  if (!inst) await admin.database().ref('coleta_status/em_andamento').set({ em: t0, onde: ONDE }).catch(() => undefined)
   // SISVAN (arquivo de 4,6 GB, sai uma vez por ano): só aos domingos no Google, para o gasto do mês ficar no grátis
   // (no máximo 4 rodadas de 1 hora). Nunca na reserva do GitHub. SISVAN_HOJE=1 força.
   const domingo = new Date(Date.now() - 3 * 3600e3).getUTCDay() === 0
@@ -42,7 +44,12 @@ const t0 = Date.now()
   for (const x of r) console.log(`${x.inst}: ok [${x.ok.join(', ')}]${x.falhou.length ? ' · falhou: ' + x.falhou.join(' | ') : ''}`)
   const minutos = Math.round((Date.now() - t0) / 60000)
   console.log(`Coleta terminou em ${minutos} min.`)
-  if (!inst) await marca.set({ em: Date.now(), onde: ONDE, minutos }).catch(() => undefined)
+  if (!inst) {
+    await marca.set({ em: Date.now(), onde: ONDE, minutos }).catch(() => undefined)
+    // 15/12: guarda também por lugar, para o vigia saber se a principal (Google) rodou mesmo quando a reserva rodou
+    await admin.database().ref(`coleta_status/por_onde/${ONDE}`).set({ em: Date.now(), minutos }).catch(() => undefined)
+    await admin.database().ref('coleta_status/em_andamento').remove().catch(() => undefined)
+  }
   // conferência automática (só na coleta inteira, não quando roda um cliente à mão)
   if (!inst) {
     await conferirColeta({ db: () => admin.database(), resultados: r, desde: t0, FONTES, instituicaoDe, avisar: avisarDono, extras })
@@ -53,6 +60,7 @@ const t0 = Date.now()
 })().catch(async (x) => {
   console.error(x)
   // a coleta parou no meio: o dono fica sabendo sem ninguém precisar olhar
+  if (!inst) await admin.database().ref('coleta_status/em_andamento').remove().catch(() => undefined)
   if (!inst) await avisarDono('A coleta de dados de hoje parou no meio', `Erro: ${String(x.message || x).slice(0, 300)}. O painel continua com os últimos dados bons.`, 'conferencia-coleta').catch(() => undefined)
   process.exit(1)
 })

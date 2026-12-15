@@ -10,6 +10,7 @@
  * Usa só as classes que já existem em dados-publicos.css (dp-*), mais o mapa (dp-mapa*).
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Desatualizado, type ComFalha } from './Desatualizado'
 import { Icone } from '../icones'
 import { numBR } from '../lib/numero'
 import { BotoesAnalise } from './AnaliseIA'
@@ -18,7 +19,7 @@ const reais = (v: number) => numBR(v || 0, { style: 'currency', currency: 'BRL',
 const n = (v?: number | null) => numBR(v ?? 0, undefined, '0')
 const dia = (t?: number) => (t ? new Date(t).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' }) : '')
 const diaIso = (iso?: string) => (iso ? iso.split('-').reverse().join('/') : '')
-const Data = ({ em, fonte }: { em?: number; fonte?: string }) => <p className="dp-data"><Icone n="relogio" t={13} /><span>Coletado em {dia(em)} · {fonte}</span></p>
+const Data = ({ em, fonte, d }: { em?: number; fonte?: string; d?: ComFalha }) => <><p className="dp-data"><Icone n="relogio" t={13} /><span>Coletado em {dia(em)} · {fonte}</span></p><Desatualizado d={d} /></>
 const Aguarda = ({ o }: { o: string }) => <p className="dica">{o} aparecem aqui depois da primeira coleta automática (todo dia às 6h).</p>
 
 type Comum = { coletado_em?: number; fonte?: string; erro?: string; aviso?: string; parcial?: boolean }
@@ -66,7 +67,7 @@ function ListaCidades({ cidades, titulo, valor = (c: Cidade) => reais(c.valor), 
   </>
 }
 const Avisos = ({ d }: { d: Comum | null | undefined }) => <>
-  {d?.erro && <p className="dp-aviso">A última busca não deu certo ({d.erro}). O dado abaixo é o último que deu certo.</p>}
+  {d?.erro && !d.coletado_em && <p className="dp-aviso">A busca não deu certo ({d.erro}). Tentamos de novo na próxima coleta.</p>}
   {d?.aviso && <p className="dp-aviso">{d.aviso}</p>}
 </>
 
@@ -92,7 +93,7 @@ export function EmendasDasCidades({ em }: { em: EmendasMais | null | undefined }
         {em.autores.map((a) => (
           <div key={a.autor} className="dp-item"><span><b>{a.autor}</b><small>{a.cargo ?? 'Parlamentar'}{a.cidades ? ` · ${a.cidades} ${a.cidades === 1 ? 'cidade' : 'cidades'}` : ''}{a.para_o_estado ? ` · ${reais(a.para_o_estado)} para o Estado` : ''}</small></span><span className="dp-v"><b>{reais(a.empenhado)}</b><small>pago {reais(a.pago)}</small></span></div>
         ))}</>}
-      <Data em={em.coletado_em} fonte={em.fonte} />
+      <Data em={em.coletado_em} fonte={em.fonte} d={em} />
     </section>
   )
 }
@@ -161,7 +162,7 @@ function MinisterioCheio({ m, k, tf, estado }: { m: Ministerio | null | undefine
         {!!m.acoes?.length && <><p className="dp-sec">PARA QUE VEIO</p>
           {m.acoes.map((a) => <div key={a.nome} className="dp-item"><span><b>{a.nome}</b></span><span className="dp-v"><b>{reais(a.valor)}</b></span></div>)}</>}
         {estado && <ListaCidades cidades={m.cidades ?? []} titulo={`${(m.nome ?? '').toUpperCase()} · PARA CADA CIDADE DO ESTADO`} />}
-        <Data em={tf.coletado_em} fonte={tf.fonte} />
+        <Data em={tf.coletado_em} fonte={tf.fonte} d={tf} />
       </>}
     </section>
   )
@@ -223,7 +224,7 @@ export function PainelConvenios({ cv, area, estado, ir }: { cv: Convenios | null
           <div className="dp-tit"><b>Convênios federais das prefeituras do estado</b><small>valor combinado, por cidade</small></div>
           <ListaCidades cidades={(cv.cidades ?? []).map((c) => ({ ...c, valor: c.valor }))} titulo="POR CIDADE" sub={(c) => { const x = cv.cidades!.find((y) => y.codigo === c.codigo)!; return `${x.quantos} convênios${x.terminando ? ` · ${x.terminando} com prazo perto` : ''}` }} />
         </>}
-        <Data em={cv.coletado_em} fonte={cv.fonte} />
+        <Data em={cv.coletado_em} fonte={cv.fonte} d={cv} />
       </section>
     </Cheia>
   )
@@ -277,7 +278,7 @@ export function PainelBeneficios({ bf, area, estado, uf, ir }: { bf: Beneficios 
           {estado && uf && !!p.cidades?.length && <MapaCidades uf={uf} valores={Object.fromEntries(p.cidades.map((c) => [c.codigo, c.beneficiados]))} nomes={Object.fromEntries(p.cidades.map((c) => [c.codigo, c.nome]))} rotulo={p.quem} />}
           {estado && <ListaCidades cidades={(p.cidades ?? []).map((c) => ({ codigo: c.codigo, nome: c.nome, valor: c.beneficiados }))} titulo="POR CIDADE" valor={(c) => `${n(c.valor)} ${p.quem}`} sub={(c) => reais(p.cidades!.find((x) => x.codigo === c.codigo)?.valor ?? 0)} />}
         </>}
-        <Data em={bf.coletado_em} fonte={bf.fonte} />
+        <Data em={bf.coletado_em} fonte={bf.fonte} d={bf} />
       </section>
     </Cheia>
   )

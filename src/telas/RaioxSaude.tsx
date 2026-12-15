@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { onValue, ref } from 'firebase/database'
 import { db } from '../lib/firebase'
 import { numBR } from '../lib/numero'
+import { Desatualizado } from './Desatualizado'
 import { Icone } from '../icones'
 
 /*
@@ -116,6 +117,7 @@ function Cab({ sec, tit, sub, p }: { sec: string; tit: string; sub: string; p?: 
 const Rodape = ({ d }: { d?: { coletado_em?: number; fonte?: string; aviso?: string } | null }) => d ? <>
   {d.aviso && <p className="dp-aviso">{d.aviso}</p>}
   <p className="dp-data"><Icone n="relogio" t={13} /><span>Coletado em {dia(d.coletado_em)} · {d.fonte}</span></p>
+  <Desatualizado d={d} />
 </> : null
 const Espera = ({ o }: { o: string }) => <p className="dica">{o} aparece aqui depois da primeira coleta automática (uma vez por semana).</p>
 function Barra({ nome, valor, max, texto, sub, ruim }: { nome: string; valor: number; max: number; texto: string; sub?: string; ruim?: boolean }) {

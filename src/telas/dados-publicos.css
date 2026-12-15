@@ -434,3 +434,6 @@ a.cc-pncp { display:flex; align-items:center; gap:8px; padding:0 16px; text-deco
 .em-linha .sg-dif { justify-self:end }
 .sg-a-heroi .sg-dif { font-size:12.5px }
 @media (prefers-reduced-motion:reduce) { .sg-mes i, .sg-barra i, .sg-a-heroi, .sg-a-linha { animation:none } }
+/* 15/12: fonte caiu, o quadro mostra o último dado bom com a data dele */
+.dp-card .dp-velho { margin-top: 6px; color: var(--amar-t); align-items: flex-start }
+.dp-card .dp-velho .ic { margin-top: 1px }

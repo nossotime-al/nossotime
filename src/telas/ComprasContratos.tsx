@@ -7,6 +7,7 @@
  * O secretário vê só a pasta dele (mesma régua de area de App.tsx); Prefeito, Governador e Gabinete veem tudo.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { Desatualizado } from './Desatualizado'
 import { Icone } from '../icones'
 import { numBR } from '../lib/numero'
 
@@ -197,8 +198,9 @@ export function PainelCompras({ d, area, governo, local }: { d: ComprasPncp | nu
           })}</div> : <p className="dica">{area ? 'Nenhuma compra da sua pasta' : 'Nenhuma compra'} recebendo propostas agora.</p>
         )}
       </div>
-      {(d.parcial || d.erro) && <p className="dica">{d.erro ? 'A última busca no PNCP não deu certo; estes são os dados da busca anterior.' : 'O PNCP demorou na última busca; parte dos contratos entra na próxima coleta.'}</p>}
+      {d.parcial && !d.erro && <p className="dica">O PNCP demorou na última busca; parte dos contratos entra na próxima coleta.</p>}
       <p className="dp-data"><Icone n="relogio" t={13} /><span>Coletado em {dia(d.coletado_em)} · {d.fonte || 'Portal Nacional de Contratações Públicas (PNCP)'}</span></p>
+      <Desatualizado d={d} />
       {item && <Folha item={item} fechar={() => setItem(null)} local={governo ? 'Governo do Estado' : `Prefeitura de ${local}`} />}
     </section>
   )
