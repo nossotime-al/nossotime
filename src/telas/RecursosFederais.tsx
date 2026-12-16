@@ -41,6 +41,11 @@ function Cartoes({ itens, abrir }: { itens: Cartao[]; abrir: (k: string) => void
     </div>
   )
 }
+/** Dono 16/12 ("todo painel tem que ter análise"): análise da página inteira, acima dos cartões (some ao abrir um cartão,
+ *  que tem a análise própria). Aparece também sem dado coletado: a IA analisa o que dá e diz o que falta. */
+function AnalisePagina({ quadro, nome, area, ir }: { quadro: string; nome: string; area: string | null; ir: (h: string) => void }) {
+  return <BotoesAnalise key={quadro} faixa quadro={quadro} nomeQuadro={nome} area={area} ir={ir} />
+}
 function Cheia({ voltar, rotuloVolta, quadro, nome, area, ir, children }: { voltar: () => void; rotuloVolta: string; quadro: string; nome: string; area: string | null; ir: (h: string) => void; children: ReactNode }) {
   return (
     <div className="dp-item-cheia">
@@ -123,7 +128,8 @@ export function PainelTransferencias({ tf, area, estado, ir }: { tf: Transferenc
   // Secretário vê só o ministério da área dele; Prefeito, Governador e Gabinete veem todos
   const p = pastaDe(area)
   const lista = p ? [p].filter((k) => MIN[k]) : Object.keys(MIN)
-  if (!tf) return <section className="bloco dp-card dp-pagina"><p className="dp-sec">TRANSFERÊNCIAS DA UNIÃO</p><Aguarda o="As transferências de cada ministério" /></section>
+  const topo = <AnalisePagina quadro="transferencias" nome="Transferências da União" area={area} ir={ir} />
+  if (!tf) return <>{topo}<section className="bloco dp-card dp-pagina"><p className="dp-sec">TRANSFERÊNCIAS DA UNIÃO</p><Aguarda o="As transferências de cada ministério" /></section></>
   const m = item ? tf.ministerios?.[item] : null
   if (item) return (
     <Cheia voltar={() => setItem(null)} rotuloVolta="Voltar para Transferências" quadro={'transferencias_' + item} nome={`Transferências da União: ${m?.nome ?? ''}`} area={area} ir={ir}>
@@ -131,6 +137,7 @@ export function PainelTransferencias({ tf, area, estado, ir }: { tf: Transferenc
     </Cheia>
   )
   return <>
+    {topo}
     <Avisos d={tf} />
     <Cartoes abrir={setItem} itens={lista.map((k) => {
       const x = tf.ministerios?.[k]
@@ -183,7 +190,8 @@ export const statusConvenios = (cv: Convenios | null | undefined, area: string |
 export function PainelConvenios({ cv, area, estado, ir }: { cv: Convenios | null | undefined; area: string | null; estado?: boolean; ir: (h: string) => void }) {
   const [item, setItem] = useState<string | null>(null)
   if (cv === undefined) return null
-  if (!cv) return <section className="bloco dp-card dp-pagina"><p className="dp-sec">CONVÊNIOS FEDERAIS</p><Aguarda o="Os convênios com o Governo Federal" /></section>
+  const topo = <AnalisePagina quadro="convenios" nome="Convênios federais" area={area} ir={ir} />
+  if (!cv) return <>{topo}<section className="bloco dp-card dp-pagina"><p className="dp-sec">CONVÊNIOS FEDERAIS</p><Aguarda o="Os convênios com o Governo Federal" /></section></>
   // Secretário: só os convênios do ministério da pasta dele
   const minha = pastaDe(area)
   const filtrar = (l: Convenio[] = []) => (minha ? l.filter((c) => c.ministerio === minha) : l)
@@ -228,7 +236,7 @@ export function PainelConvenios({ cv, area, estado, ir }: { cv: Convenios | null
       </section>
     </Cheia>
   )
-  return <><Avisos d={cv} /><Cartoes abrir={setItem} itens={cartoes} /></>
+  return <>{topo}<Avisos d={cv} /><Cartoes abrir={setItem} itens={cartoes} /></>
 }
 function ListaConvenios({ l, prazo }: { l: Convenio[]; prazo?: boolean }) {
   const [todos, setTodos] = useState(false)
@@ -259,7 +267,8 @@ export const statusBeneficios = (bf: Beneficios | null | undefined, area: string
 export function PainelBeneficios({ bf, area, estado, uf, ir }: { bf: Beneficios | null | undefined; area: string | null; estado?: boolean; uf?: string; ir: (h: string) => void }) {
   const [item, setItem] = useState<string | null>(null)
   if (bf === undefined) return null
-  if (!bf) return <section className="bloco dp-card dp-pagina"><p className="dp-sec">BENEFÍCIOS FEDERAIS</p><Aguarda o="Os benefícios pagos pelo Governo Federal" /></section>
+  const topo = <AnalisePagina quadro="beneficios" nome="Benefícios federais" area={area} ir={ir} />
+  if (!bf) return <>{topo}<section className="bloco dp-card dp-pagina"><p className="dp-sec">BENEFÍCIOS FEDERAIS</p><Aguarda o="Os benefícios pagos pelo Governo Federal" /></section></>
   const progs = progsDa(bf, area)
   const p = item && progs.some(([k]) => k === item) ? bf.programas?.[item] : null
   if (item && p) return (
@@ -283,6 +292,7 @@ export function PainelBeneficios({ bf, area, estado, uf, ir }: { bf: Beneficios 
     </Cheia>
   )
   return <>
+    {topo}
     <Avisos d={bf} />
     <Cartoes abrir={setItem} itens={progs.map(([k, x]) => ({ k, nome: x.nome, sigla: PROG[k].sigla, icone: PROG[k].icone, st: x.sem_dado ? 'sem pagamento aqui nos últimos meses' : `${n(x.beneficiados)} ${x.quem} · ${reais(x.valor ?? 0)} em ${x.mes_rotulo}` }))} />
   </>

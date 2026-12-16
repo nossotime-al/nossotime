@@ -983,9 +983,10 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     && c(4.5).p === 0 && Math.abs(c(5.5).falta - 0.5) < 1e-9
     && c(2.2, 'descer', { meta: 1.5, ate: 2027, base: 3.1, desde: jan }).sit === 'rumo' && c(1.4, 'descer', { meta: 1.5, ate: 2027, base: 3.1, desde: jan }).sit === 'ok' && c(3, 'descer', { meta: 1.5, ate: 2027, base: 3.1, desde: jan }).sit === 'atras'
     && c(5.2, 'subir', m, new Date(2028, 5, 1).getTime()).tempo === 1)
-  trava('Metas: quadro na grade dos Dados, fora das páginas do painel, sem análise da IA',
+  // dono 16/12: "todo painel tem que ter análise": Metas passou a ter (trava "Análise em todo painel" abaixo)
+  trava('Metas: quadro na grade dos Dados, fora das páginas do painel, com análise',
     /const FONTES = \[\n[^\n]*\n  \{ id: 'metas', nome: 'Metas', icone: 'alvo' \}/.test(dt) && /f\.id !== 'metas' && vePara\(f, area\)/.test(dt)
-    && /'beneficios', 'metas'\]\.includes\(atual\) && <BotoesAnalise/.test(dt) && /\{atual === 'metas' && <PainelMetas /.test(dt)
+    && /\['transferencias', 'convenios', 'beneficios'\]\.includes\(atual\) && <BotoesAnalise/.test(dt) && /\{atual === 'metas' && <PainelMetas /.test(dt)
     && /if \(id === 'metas'\) return statusMetas\(/.test(dt) && /alvo: 'M/.test(ler('src/icones.tsx')))
   trava('Metas: Gabinete põe de todas as pastas, Secretário só da dele, os outros só olham',
     /const podeMetas = doGabinete \|\| Boolean\(eu\.dono\) \? 'todas' as const : eu\.tipo === 'secretario' && areaDados \? 'pasta' as const : null/.test(app)
@@ -1231,6 +1232,19 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     'scripts/regras.mjs', 'scripts/testar-regras-dono-avisos.mjs', '.github/workflows/central-robos.yml', '.github/workflows/aviso-dono.yml']
     .flatMap((f) => (ler(f).replace(/\D+/g, ' ').match(/\b(?:55)?\d{2}9\d{8}\b/g) ?? []).filter((x) => !/0000|99999/.test(x)).map(() => f))
   trava(`Celular dos avisos: nenhum número escrito no código${escritos.length ? ' — em: ' + [...new Set(escritos)].join(', ') : ''}`, escritos.length === 0)
+}
+// 16/12 (dono: "Veja a nossa análise" dava "pedido inválido"; "trave para que o erro não volte. Todo painel tem que ter análise"):
+// a função ia no ar era mais velha que os painéis. Agora: todo painel de Dados públicos tem o botão (Metas e Saúde inclusive),
+// a função diz quais quadros conhece e o vigia .github/workflows/ia-em-dia.yml republica sozinho quando falta algum.
+{
+  const tela = ler('src/telas/DadosTela.tsx'), fed = ler('src/telas/RecursosFederais.tsx'), ia = ler('functions/ia.js')
+  trava('Análise em todo painel de Dados públicos (Metas, Saúde e páginas federais inclusive)',
+    /\{!\(saude && itemSaude\) && !\['transferencias', 'convenios', 'beneficios'\]\.includes\(atual\) && <BotoesAnalise/.test(tela)
+    && ['transferencias', 'convenios', 'beneficios'].every((q) => fed.includes(`<AnalisePagina quadro="${q}"`)))
+  trava('Análise: função ia conhece Metas, diz seus quadros e explica quadro desconhecido com código',
+    /QUADROS\.metas = \[/.test(ia) && /tipo === 'quadros'\) return res\.json/.test(ia) && /ainda não tem análise no servidor \(código Q-/.test(ia))
+  const wf = ler('.github/workflows/ia-em-dia.yml')
+  trava('Análise: vigia que republica a função ia quando falta painel (ia-em-dia.yml)', /node functions\/ia-em-dia\.js/.test(wf) && /publicar-acoes\.sh ia/.test(wf) && /cron:/.test(wf))
 }
 // 16/12 (dono): nas telas de dados públicos e análises nenhum texto visível fala em IA, Gemini, gasto ou crédito
 //   ("Veja a análise do time", "Análise do time deste dado"). Por voz (Criar) pode manter a palavra IA (dono concordou).

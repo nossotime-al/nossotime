@@ -1,0 +1,64 @@
+name: Análise em dia (vigia da função ia)
+# Dono 16/12: "Veja a nossa análise" dava "Pedido inválido" porque a função ia no ar era mais velha que os painéis do site.
+# Este vigia confere, a cada mudança no servidor e de hora em hora, se a função no ar conhece todos os quadros do código.
+# Faltou algum: republica só a IA (mesmo passo da opção "ia" de "Publicar regras e funções") e confere de novo.
+# Se ainda faltar depois de republicar, avisa o dono no WhatsApp.
+on:
+  push:
+    branches: [main]
+    paths: ['functions/**']
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ia-em-dia
+  cancel-in-progress: false
+jobs:
+  vigia:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: A função ia no ar conhece todos os quadros?
+        id: confere
+        run: |
+          set +e
+          node functions/ia-em-dia.js
+          c=$?
+          if [ $c -eq 2 ]; then echo "republicar=1" >> "$GITHUB_OUTPUT"; exit 0; fi
+          exit $c
+      # mesmas travas da publicação normal: se um erro antigo voltou, não republica
+      - if: steps.confere.outputs.republicar == '1'
+        run: node scripts/travas.mjs && node functions/testar-dados-publicos.js
+      - if: steps.confere.outputs.republicar == '1'
+        uses: google-github-actions/auth@v2
+        with: { credentials_json: '${{ secrets.FIREBASE_CONTA }}' }
+      - if: steps.confere.outputs.republicar == '1'
+        uses: google-github-actions/setup-gcloud@v2
+      - name: Republicar a função ia
+        if: steps.confere.outputs.republicar == '1'
+        run: bash functions/publicar-acoes.sh ia
+        env:
+          GEMINI_CHAVE: ${{ secrets.GEMINI_CHAVE }}
+          ANTHROPIC_CHAVE: ${{ secrets.ANTHROPIC_CHAVE }}
+          GEMINI_MODELO: ${{ vars.GEMINI_MODELO }}
+          CF_TURN_KEY_ID: ${{ secrets.CF_TURN_KEY_ID }}
+          CF_TURN_TOKEN: ${{ secrets.CF_TURN_TOKEN }}
+      - name: Conferir de novo depois de republicar
+        id: depois
+        if: steps.confere.outputs.republicar == '1'
+        run: sleep 20 && node functions/ia-em-dia.js
+      - name: Avisar o dono no WhatsApp se a análise continua sem algum painel
+        if: failure() && steps.depois.outcome == 'failure'
+        working-directory: functions
+        run: npm install --omit=dev --no-audit --no-fund --loglevel=error >/dev/null && node aviso-dono-rodar.js
+        env:
+          TITULO: Análise dos painéis precisa de atenção
+          TEXTO: "O vigia da análise achou painel que a função no ar não conhece e não conseguiu republicar sozinho. O botão Veja a análise pode dar erro nesse painel até corrigir"
+          FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
+          WHATSAPP_TOKEN: ${{ secrets.WHATSAPP_TOKEN }}
+          WHATSAPP_NUMERO_ID: ${{ secrets.WHATSAPP_NUMERO_ID }}
