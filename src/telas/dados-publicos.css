@@ -76,12 +76,12 @@
 .ar-faixa .ar-det b { display: inline; font-size: inherit }
 .ar-faixa .ar-ac { width: 100%; display: flex; justify-content: flex-end; gap: 6px; margin-top: -4px }
 .ar-faixa .ar-ac button { width: 32px; height: 32px; display: grid; place-items: center; padding: 0; border-radius: 9px; border: 1px solid var(--linha); background: var(--chip); color: var(--suave); cursor: pointer }
-.ar-pilha { position: relative; display: block; width: 100%; height: 72px; padding: 0; border: 0; background: none; cursor: pointer; color: inherit; text-align: left }
+.ar-pilha { position: relative; display: block; width: 100%; min-height: 72px; padding: 0 0 16px; border: 0; background: none; cursor: default; color: inherit; text-align: left }
 .ar-pilha i, .ar-pilha .p1 { position: absolute; left: 0; right: 0; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--ar) 35%, var(--linha)); background: var(--cartao) }
 .ar-pilha i { height: 56px }
 .ar-pilha .p3 { top: 14px; transform: scale(.92); opacity: .5 }
 .ar-pilha .p2 { top: 7px; transform: scale(.96); opacity: .75 }
-.ar-pilha .p1 { top: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 14px; border-left: 4px solid var(--ar) }
+.ar-pilha .p1 { position: relative; top: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 14px; border-left: 4px solid var(--ar) }
 .ar-pilha .p1 > span { flex: 1; min-width: 0 }
 .ar-pilha b { font-size: 15px }
 .ar-pilha small { display: block; font-size: 12px; color: var(--suave) }

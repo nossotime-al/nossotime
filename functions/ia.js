@@ -220,6 +220,10 @@ AREA_QUADRO.emprego = 'trabalho'
 QUADROS.seguranca = ['seguranca_sinesp']
 NOMES_QUADRO.seguranca = 'Segurança pública (Sinesp, Ministério da Justiça): mortes violentas, tentativas, feminicídios, roubos, armas e prisões'
 AREA_QUADRO.seguranca = 'seguranca-publica'
+// Dono 16/12 ("todo painel tem que ter análise, mesmo que os números sejam fixos"): Metas também tem análise. Vão os números
+// que ganham meta (os mesmos de src/telas/Metas.tsx) e, em analiseDados, as metas salvas do cliente.
+QUADROS.metas = ['educacao_inep', 'alfabetizacao', 'pni', 'siconfi']
+NOMES_QUADRO.metas = 'Metas do governo (onde está cada número, a meta e o prazo)'
 // secretário: a IA recebe só a pasta dele (recursos federais e compras do PNCP)
 const recortarFederais = (f, v, area) => (f === 'compras_pncp' ? require('./pncp').recortar(v, area) : require('./ia-federais').recortar(f, v, area))
 /** Corta listas grandes para caber no pedido (a IA recebe o essencial, não a planilha inteira). */
@@ -310,6 +314,12 @@ async function analiseDados(u, inst, org, quadro, pedido) {
   // dono 11/12: a IA avalia tudo o que ele mandar, mesmo sem dado coletado. Fonte vazia vai como "sem dado" (com o motivo),
   // e a IA analisa o que dá para dizer em vez de devolver erro.
   const dados = await dadosDoQuadro(base, QUADROS[quadro], area)
+  if (quadro === 'metas') {
+    const salvas = (await base.child('metas').get()).val() || {}
+    dados.metas_salvas = Object.fromEntries(Object.entries(salvas).filter(([, m]) => m && typeof m.meta === 'number' && !m.tirada_em)
+      .map(([k, m]) => [k, { meta: m.meta, ate: m.ate, base: m.base, desde: new Date(m.desde || m.em || 0).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' }) }]))
+    if (!Object.keys(dados.metas_salvas).length) dados.metas_salvas = { sem_dado: true, motivo: 'nenhuma meta posta ainda: analise os números e sugira metas' }
+  }
   const hist = base.child(`analises_ia/${escopo}/${quadro}`)
   // pela chave (push = ordem de criação): orderByChild('em') pede índice nas regras e o servidor dava erro 500
   const ult = (await hist.orderByKey().limitToLast(1).get()).val()
@@ -448,6 +458,9 @@ functions.http('ia', async (req, res) => {
   res.set('Cache-Control', 'no-store')
   if (req.method === 'OPTIONS') return res.status(204).send('')
   if (req.method !== 'POST') return res.status(405).send('')
+  // Trava 16/12 ("pedido inválido" na análise): o vigia (.github/workflows/ia-em-dia.yml) pergunta quais quadros a função
+  // NO AR conhece. Se faltar algum do código (função não republicada depois de um quadro novo), ele republica sozinho.
+  if ((req.body || {}).tipo === 'quadros') return res.json({ quadros: Object.keys(QUADROS).sort() })
   try {
     const u = await admin.auth().verifyIdToken((req.get('Authorization') || '').replace(/^Bearer /, ''), true).catch(() => null)
     if (!u) return res.status(401).json({ erro: 'Entre de novo no app.' })
@@ -479,6 +492,11 @@ functions.http('ia', async (req, res) => {
       if (tipo === 'analise') return res.json(await analiseDados(u, inst, org, quadro, typeof escopo === 'string' ? escopo : null))
       if (!idOk(id)) return res.status(400).json({ erro: 'Pedido inválido.' })
       return res.json(await reuniaoTecnicos(u, inst, org, quadro, id, typeof escopo === 'string' ? escopo : null))
+    }
+    // 16/12: quadro que o servidor não conhece não cai mais no "Pedido inválido" sem explicação
+    if (tipo === 'analise' || tipo === 'reuniao') {
+      console.error('ia quadro desconhecido', String(quadro).slice(0, 80))
+      return res.status(400).json({ erro: `Este painel ainda não tem análise no servidor (código Q-${String(quadro || 'vazio').replace(/[^\w-]/g, '').slice(0, 40)}). A correção é automática: tente de novo em alguns minutos.` })
     }
     if (tipo !== 'auditoria' || !idOk(inst) || !idOk(org) || !idOk(item)) return res.status(400).json({ erro: 'Pedido inválido.' })
     if (!(await podePedir(u, inst, org, item))) return res.status(403).json({ erro: 'Só o chefe pode pedir esta avaliação.' })

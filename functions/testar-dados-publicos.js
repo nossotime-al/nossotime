@@ -78,12 +78,25 @@ function quadrosDaTela() {
 teste('todo quadro da tela tem análise da IA (não dá erro ao clicar)', () => {
   const { fontes, saude, numero } = quadrosDaTela()
   assert.ok(fontes.length >= 7 && saude.length >= 10 && numero.length >= 5, 'listas da tela vieram vazias')
-  // Metas da Prefeitura (sugestão 22, 14/12) não é dado coletado: é a página das metas do cliente, sem botão de análise da IA
+  // Dono 16/12 ("todo painel tem que ter análise, mesmo que os números sejam fixos"): Metas também tem análise (antes ficava sem)
   const tela = ler('src/telas/DadosTela.tsx')
-  assert.ok(/\['transferencias', 'convenios', 'beneficios', 'metas'\]\.includes\(atual\)/.test(tela), 'Metas ganhou botão de análise da IA sem quadro na IA')
-  for (const q of fontes.filter((f) => f !== 'metas')) assert.ok(ia.QUADROS[q], `quadro "${q}" da tela não existe na IA`)
+  assert.ok(/\{!\(saude && itemSaude\) && !\['transferencias', 'convenios', 'beneficios'\]\.includes\(atual\) && <BotoesAnalise/.test(tela), 'algum painel de Dados públicos ficou sem o botão da análise (Metas, Saúde ou outro)')
+  // as três páginas federais põem a análise da página dentro do próprio painel
+  const fed = ler('src/telas/RecursosFederais.tsx')
+  for (const q of ['transferencias', 'convenios', 'beneficios']) assert.ok(fed.includes(`<AnalisePagina quadro="${q}"`), `a página ${q} ficou sem a análise da página`)
+  for (const q of fontes) assert.ok(ia.QUADROS[q], `quadro "${q}" da tela não existe na IA`)
   for (const k of saude) assert.ok(ia.QUADROS['datasus_' + k], `saúde "${k}" da tela não tem análise própria na IA`)
   for (const f of numero) assert.ok(Object.prototype.hasOwnProperty.call(ia.FONTES_BANCO, f), `"${f}" do Banco de dados não existe na IA`)
+})
+
+teste('análise: quadro desconhecido explica com código e a função diz quais quadros conhece (16/12, "pedido inválido")', async () => {
+  const src = fs.readFileSync(path.join(__dirname, 'ia.js'), 'utf8')
+  assert.ok(/tipo === 'quadros'\) return res\.json\(\{ quadros: Object\.keys\(QUADROS\)/.test(src), 'a função ia não responde mais a lista de quadros: o vigia ia-em-dia.yml fica cego')
+  assert.ok(/ainda não tem análise no servidor \(código Q-/.test(src), 'quadro desconhecido voltou a cair no "Pedido inválido" sem explicação')
+  const wf = fs.readFileSync(path.join(raiz, '.github/workflows/ia-em-dia.yml'), 'utf8')
+  assert.ok(/node functions\/ia-em-dia\.js/.test(wf) && /publicar-acoes\.sh ia/.test(wf) && /cron:/.test(wf), 'o vigia que republica a função ia quando falta quadro sumiu')
+  // Metas: a análise lê os números que ganham meta (e, no servidor, as metas salvas do cliente)
+  assert.deepStrictEqual(ia.QUADROS.metas, ['educacao_inep', 'alfabetizacao', 'pni', 'siconfi'])
 })
 
 teste('IA e coleta usam os mesmos quadros e toda fonte existe na coleta', () => {
@@ -908,6 +921,8 @@ teste('vigia da coleta: avisa quando a rotina do Google ou a coleta ficam 2 hora
   // ligado nos lugares certos
   assert.match(ler('.github/workflows/vigia-coleta.yml'), /cron: '25 \* \* \* \*'/)
   assert.match(ler('gcp/rotina.sh'), /vigia-coleta-rodar\.js --batida/)
+  // 16/12: o GitHub rodou o vigia 1 vez em 24 horas; a rotina do Google (toda hora) também confere
+  assert.match(ler('gcp/rotina.sh'), /node vigia-coleta-rodar\.js\) \|\| true/, 'a rotina do Google tem que rodar o vigia da coleta toda hora')
   // 15/12: a varredura (35 min) não guardava nada no balde desde 11/12: a chave do começo vencia. Pega chave nova ao guardar.
   assert.match(ler('gcp/robo-job.sh'), /subir\(\) \{[^\n]*\n\s*TOK=\$\(token\)/, 'robo-job.sh: subir tem que pegar chave nova')
   assert.doesNotMatch(ler('gcp/robo-job.sh'), /curl -sf -X POST/, 'subir não pode falhar calado')
