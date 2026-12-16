@@ -223,8 +223,6 @@ AREA_QUADRO.seguranca = 'seguranca-publica'
 // Item 1 da varredura (dono 16/12): CAUC do Tesouro, liberado ou não para receber convênio e transferência voluntária; todos veem
 QUADROS.cauc = ['cauc']
 QUADROS.obras = ['obras_federais']
-// Item 3 da varredura (dono 16/12): emendas PIX com plano de ação e prestação de contas (Transferegov)
-QUADROS.emendaspix = ['emendas_pix']
 // Item 4 da varredura (dono 16/12): mortes violentas por bairro (boletim mensal da SSP-AL); Gabinete e Segurança
 QUADROS.mortesbairro = ['mortes_bairro']
 NOMES_QUADRO.mortesbairro = 'Mortes violentas intencionais (CVLI) por bairro e por cidade, do boletim mensal da SSP-AL: mês, acumulado do ano e o mesmo mês do ano anterior'
@@ -239,9 +237,11 @@ QUADROS.contasmandato = ['contas_mandato']
 QUADROS.chuva = ['chuva_defesa_civil']
 NOMES_QUADRO.chuva = 'Chuva e defesa civil: avisos do INMET em vigor (severidade, riscos e o que fazer), alertas do CEMADEN de alagamento e deslizamento, e reconhecimentos federais de situação de emergência ou calamidade (Diário Oficial)'
 NOMES_QUADRO.contasmandato = 'Contas de fim de mandato (Tesouro): dívida consolidada e líquida sobre a receita corrente líquida e os limites do Senado, caixa bruto e líquido, restos a pagar e fontes sem caixa (LRF art. 42), e a nota CAPAG com os 3 indicadores'
-NOMES_QUADRO.emendaspix = 'Emendas PIX (transferências especiais, Transferegov): plano de ação, quem executa, metas, quanto foi executado e relatório de gestão atrasado ou perto do prazo'
 NOMES_QUADRO.obras = 'Obras com dinheiro federal (Obrasgov.br): paradas, inacabadas, atrasadas, em execução e concluídas, por área, com valor e % feito'
 NOMES_QUADRO.cauc = 'Situação no CAUC do Tesouro Nacional: requisitos para receber convênio e transferência voluntária da União (pendências, o que vence logo e há quanto tempo)'
+// Item 3 da varredura (dono 16/12): emendas PIX (transferências especiais), plano de ação, pago e prestação de contas; todos veem
+QUADROS.emendaspix = ['emendas_pix']
+NOMES_QUADRO.emendaspix = 'Emendas PIX (transferências especiais do Transferegov.br): planos de ação, quem indicou, área, valor, o que já foi pago, planos impedidos (e o motivo) e prestação de contas (relatório de gestão) que falta'
 // Dono 16/12 ("todo painel tem que ter análise, mesmo que os números sejam fixos"): Metas também tem análise. Vão os números
 // que ganham meta (os mesmos de src/telas/Metas.tsx) e, em analiseDados, as metas salvas do cliente.
 QUADROS.metas = ['educacao_inep', 'alfabetizacao', 'pni', 'siconfi']

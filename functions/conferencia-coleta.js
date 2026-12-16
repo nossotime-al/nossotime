@@ -51,6 +51,7 @@ const PEDE = {
   prazo_convenio: [['numero', 'o número'], ['onde', 'onde'], ['convenente', 'quem recebe'], ['objeto', 'para quê'], ['valor_total', 'o valor'], ['fim', 'a data de fim']],
   transferencia: [['para', 'para quem'], ['origem', 'de onde veio'], ['valor', 'o valor']],
   emenda: [['origem', 'quem indicou'], ['destino', 'para onde'], ['valor', 'o valor pago'], ['area_nome', 'a área']],
+  emenda_pix: [['origem', 'quem indicou'], ['para', 'quem recebeu'], ['objeto', 'para quê'], ['valor', 'o valor pago'], ['area_nome', 'a área']],
 }
 
 /**
@@ -168,12 +169,12 @@ function conferirCliente({ nome, resumo, lugar, dados = {}, avisos = [], fontes 
     if ((ob.obras || []).some((o) => o && o.percentual != null && !(o.percentual >= 0 && o.percentual <= 100))) out.push(`${nome}, Obras federais: % feito fora de 0 a 100; a leitura do Obrasgov pode estar errada`)
   }
 
-  // 11. emendas PIX (item 3 da varredura, 16/12): soma por área fecha com o total e executado não passa do valor
+  // 11. emendas PIX (item 3 da varredura, 16/12): o resumo fecha com a lista e nenhum plano pagou mais do que vale
   const px = dados.emendas_pix
-  if (px && px.total && px.total.por_area) {
-    const soma = Object.values(px.total.por_area).reduce((t, x) => t + ((x && x.quantos) || 0), 0)
-    if (soma !== px.total.quantos) out.push(`${nome}, Emendas PIX: as áreas somam ${soma} planos e o total diz ${px.total.quantos}`)
-    if ((px.planos || []).some((p) => p && p.executado > p.valor * 1.01 + 1)) out.push(`${nome}, Emendas PIX: plano com executado maior que o valor; a leitura do Transferegov pode estar errada`)
+  if (px && Array.isArray(px.planos) && px.resumo) {
+    if (px.resumo.quantos !== px.planos.length) out.push(`${nome}, Emendas PIX: o resumo diz ${px.resumo.quantos} planos e a lista tem ${px.planos.length}`)
+    const caro = px.planos.find((p) => p && p.valor > 0 && p.pago > p.valor * 1.01)
+    if (caro) out.push(`${nome}, Emendas PIX: o plano ${caro.codigo} aparece com pago maior que o valor; a leitura do Transferegov pode estar errada`)
   }
 
   // 12. mortes por bairro (item 4 da varredura, 16/12): os bairros de uma cidade não passam do total dela no mês

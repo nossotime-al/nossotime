@@ -1,63 +1,70 @@
 /*
- * Item 3 da varredura de dados públicos (dono aprovou em 16/12): emendas PIX (transferências especiais) do Transferegov.
- *  - No alto, quantas emendas estão com o relatório de gestão atrasado (prestação de contas) e o dinheiro delas.
- *  - Filtros: atrasadas, vencem logo, impedidas, em dia, todas; por área para quem vê tudo; por ano.
- *  - Cada emenda mostra o parlamentar, o objeto, o valor e quanto já foi executado; ao tocar, abre a folha com o plano de
- *    ação, quem executa, as metas, o último relatório e o botão da consulta oficial do Transferegov.
- * Secretário vê só as da área dele. Governo do Estado: também as cidades que mais receberam. Só lê o banco.
+ * Item 3 da varredura de dados públicos (dono aprovou em 16/12): emendas PIX (transferências especiais, Transferegov.br).
+ *  - No alto: quanto veio em emendas PIX, quanto já foi pago, quantas estão impedidas e quantas esperam prestação de contas.
+ *  - Filtros: impedidas, sem prestação de contas, pagas, aguardando o dinheiro, todas; para quem vê tudo, também por área.
+ *  - Cada plano mostra quem indicou, a área, o valor e quanto já foi pago; ao tocar, abre a folha com o plano de ação,
+ *    o motivo do impedimento, o relatório de gestão e o botão do site oficial.
+ *  - Ao lado: quem indicou (deputados e senadores) e, no Governo do Estado, as cidades que mais receberam.
+ * Secretário vê só os planos da área dele (regra do dono). Lê instituicoes_extensoes/{inst}/indicadores/emendas_pix. Só lê.
  */
 import { useEffect, useRef, useState } from 'react'
 import { Desatualizado } from './Desatualizado'
-import { Icone } from '../icones'
 import { Referente } from './Referente'
+import { Icone } from '../icones'
 import { numBR } from '../lib/numero'
 
-type Executor = { nome: string; objeto?: string; valor: number; executado: number; relatorio?: string | null; situacao_relatorio?: string | null; metas?: { nome: string; quantidade?: number | null; unidade?: string | null }[] }
+type Relatorio = { data?: string; tipo?: string; situacao?: string; executado?: number; pendente?: number }
 export type PlanoPix = {
-  id: string; plano?: string; emenda?: string; ano?: number | null; parlamentar: string; situacao_plano?: string; objeto: string; area: string
-  valor: number; custeio?: number; investimento?: number; executado: number; pct_executado?: number | null; relatorios?: number; ultimo_relatorio?: string | null
-  prestacao: 'atrasado' | 'vence_logo' | 'impedido' | 'em_dia'; prazo_relatorio?: string | null; dias_prazo?: number; impedimento?: string; executores?: Executor[]
+  id: string; codigo: string; ano?: number | null; situacao: 'ciente' | 'impedido' | 'outra'; situacao_texto?: string; parlamentar: string; emenda?: string
+  valor: number; custeio?: number; investimento?: number; area: string; area_nome: string; objeto?: string; motivo?: string | null; aceite?: string | null
+  executor?: string; empenhado?: number; pago: number; pago_em?: string | null; relatorio?: Relatorio | null
+  prestacao: 'aguardando_dinheiro' | 'falta' | 'em_elaboracao' | 'enviada'
 }
-export type EmendasPixDados = {
-  total?: { quantos: number; valor: number; executado: number; atrasados: number; vence_logo: number; impedidos: number; sem_relatorio: number; por_area?: Record<string, { nome: string; quantos: number; valor: number; atrasados: number }> }
-  planos?: PlanoPix[]; cortados?: number; beneficiario?: string; cidades?: { nome: string; quantos: number; valor: number }[]; parcial?: boolean
-  aviso?: string; coletado_em?: number; erro?: string; periodo_rotulo?: string
+type Soma = { nome?: string; quantos: number; valor: number; pago: number }
+export type EmendasPix = {
+  beneficiario?: { nome?: string; exibir?: string }; resumo?: { quantos: number; valor: number; pago: number; impedidos: number; falta_prestar: number; por_parlamentar?: Record<string, Soma> }
+  planos?: PlanoPix[]; cidades?: { nome: string; quantos: number; valor: number; impedidos: number }[]; parcial?: boolean
+  aviso?: string; coletado_em?: number; erro?: string; fonte?: string
 }
 
-/** Só este endereço oficial vira botão: a consulta pública de planos de ação do Transferegov. */
-export const LINK_PIX = 'https://especiais.transferegov.sistema.gov.br/transferencia-especial/plano-acao/consulta'
+/** Só este endereço oficial vira botão: a página das transferências especiais no portal Transferegov.br. */
+export const LINK_PIX = 'https://www.gov.br/transferegov/pt-br/sobre/transferencias-especiais'
 
-const NOME_AREA: Record<string, string> = { saude: 'Saúde', educacao: 'Educação', 'assistencia-social': 'Assistência Social', saneamento: 'Saneamento', 'desporto-e-lazer': 'Esporte e Lazer',
-  cultura: 'Cultura e Turismo', agricultura: 'Agricultura', habitacao: 'Habitação', transporte: 'Transporte e mobilidade', urbanismo: 'Infraestrutura e Urbanismo', 'seguranca-publica': 'Segurança Pública', outros: 'Outras áreas' }
-const SIT: Record<PlanoPix['prestacao'], string> = { atrasado: 'Relatório atrasado', vence_logo: 'Relatório vence logo', impedido: 'Impedida', em_dia: 'Em dia' }
+const impedido = (p: PlanoPix) => p.situacao === 'impedido'
 const FILTROS = [
-  { id: 'atrasado', nome: 'Relatório atrasado' }, { id: 'vence_logo', nome: 'Vence logo' }, { id: 'impedido', nome: 'Impedidas' }, { id: 'em_dia', nome: 'Em dia' }, { id: 'todas', nome: 'Todas' },
+  { id: 'impedidas', nome: 'Impedidas', f: impedido },
+  { id: 'prestar', nome: 'Sem prestação de contas', f: (p: PlanoPix) => p.prestacao === 'falta' },
+  { id: 'pagas', nome: 'Já pagas', f: (p: PlanoPix) => p.pago > 0 },
+  { id: 'esperando', nome: 'Aguardando o dinheiro', f: (p: PlanoPix) => !impedido(p) && !p.pago },
+  { id: 'todas', nome: 'Todas', f: () => true },
 ] as const
 type FiltroId = (typeof FILTROS)[number]['id']
+const PRESTACAO: Record<PlanoPix['prestacao'], string> = { aguardando_dinheiro: 'ainda não recebeu', falta: 'falta o relatório de gestão', em_elaboracao: 'relatório em elaboração', enviada: 'relatório enviado' }
 
-const reais = (v: number) => (v >= 1e6 ? `R$ ${numBR(v / 1e6, { maximumFractionDigits: 1 })} mi` : numBR(v, { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }))
+const reais = (v: number) => (v >= 1e6 ? `R$ ${numBR(v / 1e6, { maximumFractionDigits: 1 })} mi` : v >= 1e3 ? `R$ ${numBR(Math.round(v / 1e3))} mil` : numBR(v, { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }))
 const cheio = (v: number) => numBR(v, { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
-const br = (iso?: string | null) => (iso ? iso.split('-').reverse().join('/') : '')
+const br = (iso?: string | null) => (iso ? iso.slice(0, 10).split('-').reverse().join('/') : '')
 const dia = (t?: number) => (t ? new Date(t).toLocaleString('pt-BR', { timeZone: 'America/Maceio', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '')
-const tom = (p: PlanoPix) => (p.prestacao === 'atrasado' || p.prestacao === 'impedido' ? 'ruim' : p.prestacao === 'vence_logo' ? 'atencao' : 'bom')
+const tom = (p: PlanoPix) => (impedido(p) ? 'ruim' : p.prestacao === 'falta' ? 'atencao' : p.pago > 0 ? 'bom' : 'neutro')
+const rotulo = (p: PlanoPix) => (impedido(p) ? 'Impedida' : p.prestacao === 'falta' ? 'Sem prestação de contas' : p.pago > 0 ? (p.pago >= p.valor - 0.5 ? 'Paga' : 'Paga em parte') : 'Aguardando o dinheiro')
 
-export function statusEmendasPix(d: EmendasPixDados | null | undefined, area: string | null) {
+export function statusPix(d: EmendasPix | null | undefined, area: string | null) {
   if (d === undefined) return 'carregando'
   if (!d || !d.planos) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
   const l = area ? d.planos.filter((p) => p.area === area) : d.planos
-  const a = l.filter((p) => p.prestacao === 'atrasado').length
-  return a ? `${a} sem relatório de gestão` : `${l.length} ${l.length === 1 ? 'emenda PIX' : 'emendas PIX'}`
+  const imp = l.filter(impedido).length
+  return imp ? `${imp} ${imp === 1 ? 'impedida' : 'impedidas'}` : `${l.length} ${l.length === 1 ? 'emenda' : 'emendas'}`
 }
 
-function Linha({ p, abrir }: { p: PlanoPix; abrir: (p: PlanoPix) => void }) {
-  const pct = p.pct_executado
+function LinhaPlano({ p, abrir }: { p: PlanoPix; abrir: (p: PlanoPix) => void }) {
+  const pct = p.valor > 0 ? Math.min(100, (p.pago / p.valor) * 100) : 0
   return (
-    <button type="button" className={'ob-linha ' + tom(p)} onClick={() => abrir(p)} aria-label={`Emenda de ${p.parlamentar}, ${p.ano ?? ''}: ${SIT[p.prestacao]}, ${cheio(p.valor)}`}>
-      <span className="ob-l-topo"><span className="ob-sit">{SIT[p.prestacao]}</span><small>{NOME_AREA[p.area] ?? p.area}{p.ano ? ` · ${p.ano}` : ''} · {p.parlamentar}</small></span>
-      <b>{p.objeto}</b>
+    <button type="button" className={'ob-linha ' + tom(p)} onClick={() => abrir(p)} aria-label={`Emenda de ${p.parlamentar}, ${p.area_nome}: ${rotulo(p)}, ${cheio(p.valor)}`}>
+      <span className="ob-l-topo"><span className="ob-sit">{rotulo(p)}</span><small>{p.area_nome}{p.ano ? ` · ${p.ano}` : ''}</small></span>
+      <b>{p.parlamentar}{p.objeto ? ` · ${p.objeto}` : ''}</b>
       <span className="ob-l-pe">
-        {pct != null ? <span className="ob-trilho" aria-hidden="true"><i style={{ width: `${Math.max(2, pct)}%` }} /></span> : <span className="ob-sem">executado não informado</span>}
-        {pct != null && <em>{Math.round(pct)}%</em>}
+        {impedido(p) ? <span className="ob-sem">{p.motivo || 'o dinheiro não sai enquanto o plano estiver impedido'}</span> : <span className="ob-trilho" aria-hidden="true"><i style={{ width: `${Math.max(2, pct)}%` }} /></span>}
+        {!impedido(p) && <em>{reais(p.pago)} pagos</em>}
         <strong>{reais(p.valor)}</strong>
         <Icone n="seta" t={14} />
       </span>
@@ -65,8 +72,8 @@ function Linha({ p, abrir }: { p: PlanoPix; abrir: (p: PlanoPix) => void }) {
   )
 }
 
-/** Folha da emenda aberta; Esc e o fundo fecham, o foco volta para quem abriu. */
-function Folha({ p, quem, fechar }: { p: PlanoPix; quem: string; fechar: () => void }) {
+/** Folha do plano aberto; Esc e o fundo fecham, o foco volta para quem abriu. */
+function Folha({ p, para, fechar }: { p: PlanoPix; para: string; fechar: () => void }) {
   const caixa = useRef<HTMLDivElement>(null)
   const fecharRef = useRef(fechar)
   fecharRef.current = fechar
@@ -77,91 +84,95 @@ function Folha({ p, quem, fechar }: { p: PlanoPix; quem: string; fechar: () => v
     addEventListener('keydown', k)
     return () => { removeEventListener('keydown', k); antes?.focus?.() }
   }, [])
+  const r = p.relatorio
   const linhas: [string, string][] = ([
-    ['De onde veio', `Emenda PIX ${p.emenda ?? ''} de ${p.parlamentar}${p.ano ? ` (${p.ano})` : ''}`], ['Quem recebeu', quem],
-    ['O que é o valor', `${cheio(p.valor)} do plano de ação (custeio ${cheio(p.custeio ?? 0)}, investimento ${cheio(p.investimento ?? 0)})`],
-    ['Executado (informado)', `${cheio(p.executado)}${p.pct_executado != null ? ` · ${Math.round(p.pct_executado)}%` : ''}`],
-    ['Último relatório de gestão', p.ultimo_relatorio ? br(p.ultimo_relatorio) : 'nenhum no Transferegov'], ['Prazo do relatório', br(p.prazo_relatorio)],
-    ['Plano de ação', `${p.plano ?? ''}${p.situacao_plano ? ` · ${p.situacao_plano}` : ''}`],
-  ] as [string, string][]).filter(([, v]) => v && v.trim())
+    ['Quem indicou', p.parlamentar], ['Quem recebeu', para], ['Quem executa', p.executor ?? ''], ['Área', p.area_nome], ['Para quê', p.objeto ?? ''],
+    ['Valor do plano', cheio(p.valor)], ['Custeio', p.custeio ? cheio(p.custeio) : ''], ['Investimento', p.investimento ? cheio(p.investimento) : ''],
+    ['Empenhado', p.empenhado ? cheio(p.empenhado) : ''], ['Já pago', p.pago ? `${cheio(p.pago)}${p.pago_em ? ` (último em ${br(p.pago_em)})` : ''}` : 'nada ainda'],
+    ['Plano aceito em', br(p.aceite)], ['Prestação de contas', PRESTACAO[p.prestacao]],
+    ['Relatório de gestão', r ? `${r.tipo || ''} · ${r.situacao || ''}${r.data ? ` · ${br(r.data)}` : ''}` : ''],
+    ['Executado no relatório', r && r.executado ? cheio(r.executado) : ''], ['Pendente no relatório', r && r.pendente ? cheio(r.pendente) : ''],
+  ] as [string, string][]).filter(([, v]) => v)
   return (
     <div className="cc-fundo" onClick={fechar}>
       <div className="cc-folha ca-folha" role="dialog" aria-modal="true" aria-labelledby="px-folha-t" tabIndex={-1} ref={caixa} onClick={(e) => e.stopPropagation()}>
         <span className="cc-pega" aria-hidden="true" />
-        <div className="cc-folha-cab"><span className="ed-tag">Emenda PIX</span><small>Transferegov · {NOME_AREA[p.area] ?? p.area}</small><button type="button" className="dp-bt" aria-label="Fechar" onClick={fechar}><Icone n="fechar" t={18} /></button></div>
-        <h2 id="px-folha-t">{p.objeto}</h2>
-        <p className={'ca-sit ' + tom(p)}><i aria-hidden="true" />{SIT[p.prestacao]}{p.prestacao === 'vence_logo' && p.dias_prazo != null ? `: faltam ${p.dias_prazo} dias` : ''}</p>
-        {p.impedimento ? <p className="em-alerta"><Icone n="alerta" t={16} /><span>Impedimento: {p.impedimento}</span></p> : null}
+        <div className="cc-folha-cab"><span className="ed-tag">Emenda PIX</span><small>Transferegov.br · {p.area_nome}</small><button type="button" className="dp-bt" aria-label="Fechar" onClick={fechar}><Icone n="fechar" t={18} /></button></div>
+        <h2 id="px-folha-t">Plano de ação {p.codigo}</h2>
+        <p className={'ca-sit ' + tom(p)}><i aria-hidden="true" />{rotulo(p)}{p.situacao_texto && impedido(p) ? ` · ${p.situacao_texto}` : ''}</p>
+        {p.motivo ? <p className="em-alerta"><Icone n="alerta" t={16} /><span>Motivo do impedimento: {p.motivo}</span></p> : null}
+        {p.prestacao === 'falta' ? <p className="em-alerta"><Icone n="alerta" t={16} /><span>O dinheiro já foi pago e o relatório de gestão ainda não foi enviado no Transferegov.</span></p> : null}
         <div className="ob-ficha">{linhas.map(([k, v]) => <p key={k}><small>{k}</small><b>{v}</b></p>)}</div>
-        {p.executores?.length ? <>
-          <p className="dp-sec">QUEM EXECUTA E AS METAS</p>
-          <div className="em-lista">{p.executores.map((e, i) => (
-            <div key={i} className="em-linha ob-cid"><span><b>{e.nome}</b><small>{e.objeto}{e.metas?.length ? ` · Metas: ${e.metas.map((m) => `${m.nome}${m.quantidade ? ` (${numBR(m.quantidade)} ${m.unidade ?? ''})` : ''}`).join('; ')}` : ''}</small></span><strong>{reais(e.executado)} de {reais(e.valor)}</strong></div>
-          ))}</div>
-        </> : null}
-        <a className="primario cc-pncp" href={LINK_PIX} target="_blank" rel="noopener noreferrer"><span>Consultar o plano no Transferegov</span><Icone n="seta" t={16} /></a>
+        <p className="cc-quem">{p.emenda ? `Emenda ${p.emenda} · ` : ''}Plano {p.codigo}</p>
+        <a className="primario cc-pncp" href={LINK_PIX} target="_blank" rel="noopener noreferrer"><span>Ver as transferências especiais no Transferegov.br</span><Icone n="seta" t={16} /></a>
       </div>
     </div>
   )
 }
 
-export function PainelEmendasPix({ d, area, estado }: { d: EmendasPixDados | null | undefined; area: string | null; estado: boolean }) {
-  const [filtro, setFiltro] = useState<FiltroId>('atrasado')
+export function PainelEmendasPix({ d, area, estado }: { d: EmendasPix | null | undefined; area: string | null; estado: boolean }) {
+  const [filtro, setFiltro] = useState<FiltroId>('todas')
   const [areaSel, setAreaSel] = useState<string | null>(null)
-  const [aberta, setAberta] = useState<PlanoPix | null>(null)
+  const [aberto, setAberto] = useState<PlanoPix | null>(null)
   const [mais, setMais] = useState(20)
   if (d === undefined) return null
   if (!d || !d.planos) {
     return (
       <section className="bloco dp-card dp-pagina">
-        <div className="dp-tit"><b>Emendas PIX</b><small>plano de ação e prestação de contas no Transferegov</small></div>
-        <p className="dica">{d && d.erro ? 'A busca no Transferegov não deu certo desta vez; ela tenta de novo na próxima coleta automática (todo dia às 6h).' : 'As emendas PIX aparecem aqui depois da primeira coleta automática (todo dia às 6h).'}</p>
+        <div className="dp-tit"><b>Emendas PIX</b><small>transferências especiais, plano de ação e prestação de contas</small></div>
+        <p className="dica">{d && d.erro ? 'A busca no Transferegov.br não deu certo desta vez; ela tenta de novo na próxima coleta automática (todo dia às 6h).' : 'As emendas PIX aparecem aqui depois da primeira coleta automática (todo dia às 6h).'}</p>
       </section>
     )
   }
   const base = area ? d.planos.filter((p) => p.area === area) : d.planos
   const vis = areaSel ? base.filter((p) => p.area === areaSel) : base
-  const atrasadas = vis.filter((p) => p.prestacao === 'atrasado')
-  const valorAtrasado = atrasadas.reduce((t, p) => t + p.valor, 0)
-  const total = vis.reduce((t, p) => t + p.valor, 0), exec = vis.reduce((t, p) => t + p.executado, 0)
-  const passa = (p: PlanoPix, id: FiltroId) => id === 'todas' || p.prestacao === id
-  const lista = vis.filter((p) => passa(p, filtro))
-  const conta = (id: FiltroId) => vis.filter((p) => passa(p, id)).length
-  const areas = area ? [] : [...new Set(d.planos.map((p) => p.area))].map((a) => ({ id: a, n: d.planos!.filter((p) => p.area === a).length })).sort((a, b) => b.n - a.n)
-  const quem = d.beneficiario || 'o cliente'
+  const valor = vis.reduce((t, p) => t + p.valor, 0), pago = vis.reduce((t, p) => t + p.pago, 0)
+  const imp = vis.filter(impedido)
+  const f = FILTROS.find((x) => x.id === filtro)!
+  const lista = vis.filter(f.f)
+  const conta = (id: FiltroId) => vis.filter(FILTROS.find((x) => x.id === id)!.f).length
+  const areas = area ? [] : [...new Map(d.planos.map((p) => [p.area, p.area_nome]))].map(([id, nome]) => ({ id, nome, n: d.planos!.filter((p) => p.area === id).length })).sort((a, b) => b.n - a.n)
+  const porQuem = [...vis.reduce((m, p) => { const x = m.get(p.parlamentar) ?? { nome: p.parlamentar, quantos: 0, valor: 0, pago: 0 }; x.quantos++; x.valor += p.valor; x.pago += p.pago; return m.set(p.parlamentar, x) }, new Map<string, Soma>()).values()].sort((a, b) => b.valor - a.valor)
+  const para = d.beneficiario?.exibir || (d.beneficiario?.nome ? d.beneficiario.nome.toLowerCase().replace(/(^|\s)(\p{L})/gu, (_m, a: string, c: string) => a + c.toUpperCase()).replace(/ (De|Da|Do|Das|Dos|E) /g, (m) => m.toLowerCase()) : '')
   return (
     <section className="bloco dp-card dp-pagina ob-a">
-      <div className="dp-tit"><b>Emendas PIX</b><small>dinheiro direto no caixa{area ? ` · ${NOME_AREA[area] ?? 'da sua área'}` : ''}: plano de ação e prestação de contas</small></div>
-      <div className={'ca-heroi' + (atrasadas.length ? ' ruim' : '')}>
-        <small>{vis.length} {vis.length === 1 ? 'emenda PIX' : 'emendas PIX'} · {reais(total)} recebidos · {reais(exec)} executados (informado)</small>
-        <span className="ca-heroi-l"><b>{atrasadas.length ? `${atrasadas.length} sem relatório` : 'Relatórios em dia'}</b></span>
-        <span>{atrasadas.length ? `${reais(valorAtrasado)} em emendas com o relatório de gestão atrasado no Transferegov.` : 'Nenhuma emenda com o relatório de gestão atrasado.'}</span>
-        <span className="em-a-dois"><em><i className="ca-bola atencao" />{conta('vence_logo')} vencem logo</em><em><i className="ca-bola" />{conta('impedido')} impedidas</em><em><i className="ca-bola bom" />{conta('em_dia')} em dia</em></span>
+      <div className="dp-tit"><b>Emendas PIX</b><small>transferências especiais da União{area ? ' · da sua área' : ''}, com plano de ação e prestação de contas</small></div>
+      <div className="ca-heroi">
+        <small>{vis.length} {vis.length === 1 ? 'plano de ação' : 'planos de ação'} no Transferegov.br{areaSel ? ` · ${areas.find((a) => a.id === areaSel)?.nome ?? ''}` : ''}</small>
+        <span className="ca-heroi-l"><b>{reais(valor)}</b></span>
+        <span>{reais(pago)} já pagos.{imp.length ? <> <b className="px-trava">{imp.length} {imp.length === 1 ? 'impedida' : 'impedidas'}: {reais(imp.reduce((t, p) => t + p.valor, 0))} travados.</b></> : null}</span>
+        <span className="em-a-dois"><em><i className="ca-bola bom" />{conta('pagas')} pagas</em><em><i className="ca-bola atencao" />{conta('prestar')} sem prestação de contas</em><em><i className="ca-bola" />{conta('esperando')} aguardando</em></span>
       </div>
       {areas.length > 1 && <div className="ob-chips" role="group" aria-label="Área">
         <button type="button" className={!areaSel ? 'on' : ''} onClick={() => setAreaSel(null)}>Todas as áreas</button>
-        {areas.map((a) => <button key={a.id} type="button" className={areaSel === a.id ? 'on' : ''} onClick={() => setAreaSel(a.id)}>{NOME_AREA[a.id] ?? a.id} · {a.n}</button>)}
+        {areas.map((a) => <button key={a.id} type="button" className={areaSel === a.id ? 'on' : ''} onClick={() => setAreaSel(a.id)}>{a.nome} · {a.n}</button>)}
       </div>}
-      <div className="ob-chips ob-situ" role="group" aria-label="Prestação de contas">
+      <div className="ob-chips ob-situ" role="group" aria-label="Situação">
         {FILTROS.map((x) => <button key={x.id} type="button" className={filtro === x.id ? 'on' : ''} onClick={() => { setFiltro(x.id); setMais(20) }}>{x.nome} · {conta(x.id)}</button>)}
       </div>
       <div className="ob-grid">
         <div className="ob-lista">
-          {lista.length ? lista.slice(0, mais).map((p) => <Linha key={p.id} p={p} abrir={setAberta} />) : <p className="dica">Nenhuma emenda nesta situação{areaSel ? ` em ${NOME_AREA[areaSel]}` : ''}.</p>}
+          {lista.length ? lista.slice(0, mais).map((p) => <LinhaPlano key={p.id} p={p} abrir={setAberto} />) : <p className="dica">Nenhuma emenda PIX nesta lista.</p>}
           {lista.length > mais && <button type="button" className="em-a-ano" onClick={() => setMais(mais + 40)}><span><b>Ver mais {Math.min(40, lista.length - mais)}</b><small>{lista.length - mais} ainda não mostradas</small></span><Icone n="seta" t={16} /></button>}
         </div>
-        {estado && !area && d.cidades?.length ? <div>
-          <p className="dp-sec">CIDADES QUE MAIS RECEBERAM EMENDA PIX</p>
-          <div className="em-lista">{d.cidades.slice(0, 12).map((c) => (
-            <div key={c.nome} className="em-linha ob-cid"><span><b>{c.nome}</b><small>{c.quantos} {c.quantos === 1 ? 'emenda' : 'emendas'}</small></span><strong>{reais(c.valor)}</strong></div>
+        <div>
+          <p className="dp-sec">QUEM INDICOU</p>
+          <div className="em-lista">{porQuem.slice(0, 12).map((q) => (
+            <div key={q.nome} className="em-linha ob-cid"><span><b>{q.nome}</b><small>{q.quantos} {q.quantos === 1 ? 'plano' : 'planos'} · {reais(q.pago)} pagos</small></span><strong>{reais(q.valor)}</strong></div>
           ))}</div>
-        </div> : null}
+          {estado && !area && d.cidades?.length ? <>
+            <p className="dp-sec">CIDADES QUE MAIS RECEBERAM</p>
+            <div className="em-lista">{d.cidades.slice(0, 12).map((c) => (
+              <div key={c.nome} className="em-linha ob-cid"><span><b>{c.nome}</b><small>{c.quantos} {c.quantos === 1 ? 'plano' : 'planos'}{c.impedidos ? ` · ${c.impedidos} ${c.impedidos === 1 ? 'impedido' : 'impedidos'}` : ''}</small></span><strong>{reais(c.valor)}</strong></div>
+            ))}</div>
+          </> : null}
+        </div>
       </div>
-      {d.aviso && <p className="dica">{d.aviso}{d.parcial ? ' Nesta coleta parte dos relatórios não foi lida; a próxima completa.' : ''}</p>}
+      {d.aviso && <p className="dica">{d.aviso}</p>}
       <Referente d={d as unknown as Record<string, unknown>} />
-      <p className="dp-data"><Icone n="relogio" t={13} /><span>Coletado {dia(d.coletado_em)} · Transferegov, Ministério da Gestão · todo dia às 6h</span></p>
+      <p className="dp-data"><Icone n="relogio" t={13} /><span>Coletado {dia(d.coletado_em)} · Transferegov.br, Ministério da Gestão · todo dia às 6h</span></p>
       <Desatualizado d={d} />
-      {aberta && <Folha p={aberta} quem={quem} fechar={() => setAberta(null)} />}
+      {aberto && <Folha p={aberto} para={para} fechar={() => setAberto(null)} />}
     </section>
   )
 }

@@ -1260,74 +1260,95 @@ teste('Obras federais: formato mudado ou estado sem obra dá erro claro; aviso q
   assert.match(ler('functions/conferencia-coleta.js'), /'cauc', 'obras_federais'[^\]]*\]\) dados\[id\]/)
 })
 
-/* ---------- Item 3 da varredura (dono 16/12): emendas PIX do Transferegov */
-function pixFalso({ benef, planos, execs = [], rels = [], metas = [], formato = 'ok', ignoraFiltro = false }) {
+// Item 3 (16/12): emendas PIX do Transferegov. Formato e números conferidos com Maceió de verdade (beneficiário 3932, plano 4855).
+function pixFalso({ benef, planos, porPlano = {}, formato = 'ok' }) {
   const pedidos = []
+  const pagina = (l) => ({ data: l, total_pages: 1, total_items: l.length, page_number: 1, page_size: l.length })
   const f = async (url) => {
     pedidos.push(url)
-    const u = new URL(url)
-    const pag = Number(u.searchParams.get('pagina') || 1), tam = Number(u.searchParams.get('tamanho_da_pagina') || 200)
-    const filtro = (l, campo) => { const v = u.searchParams.get(campo); if (!v || ignoraFiltro) return l; const q = new Set(v.split(',')); return l.filter((x) => q.has(String(x[campo]))) }
-    const pagina = (l) => ({ data: l.slice((pag - 1) * tam, pag * tam), total_items: l.length, total_pages: Math.max(1, Math.ceil(l.length / tam)) })
-    let corpo
-    if (formato === 'torto') corpo = { resultado: [] }
-    else if (u.pathname.endsWith('/beneficiarios-especiais')) corpo = pagina(filtro(benef, 'uf_beneficiario'))
-    else if (u.pathname.endsWith('/planos-acao-especiais')) corpo = pagina(filtro(planos, 'id_beneficiario'))
-    else if (u.pathname.endsWith('/executores-especiais')) corpo = pagina(filtro(execs, 'id_plano_acao'))
-    else if (u.pathname.endsWith('/relatorios-gestao-novos-especiais')) corpo = pagina(filtro(rels, 'id_plano_acao'))
-    else if (u.pathname.endsWith('/meta-especiais')) corpo = pagina(filtro(metas, 'id_executor'))
-    return { ok: true, status: 200, json: async () => corpo }
+    const u = new URL(url), q = (k) => u.searchParams.get(k)
+    if (formato === 'torto') return { ok: true, status: 200, json: async () => ({ itens: [] }) }
+    let l = []
+    if (u.pathname.endsWith('/beneficiarios-especiais')) l = benef
+    else if (u.pathname.endsWith('/planos-acao-especiais')) l = planos.filter((p) => String(p.id_beneficiario) === q('id_beneficiario'))
+    else if (u.pathname.endsWith('/executores-especiais')) l = (porPlano[q('id_plano_acao')] || {}).exec || []
+    else if (u.pathname.endsWith('/empenhos-especiais')) l = (porPlano[q('id_plano_acao')] || {}).emp || []
+    else if (u.pathname.endsWith('/documentos-habeis-especiais')) l = Object.values(porPlano).flatMap((x) => x.dh || []).filter((d) => String(d.id_empenho) === q('id_empenho'))
+    else if (u.pathname.endsWith('/ordens-pagamentos-ordens-bancarias-especiais')) l = Object.values(porPlano).flatMap((x) => x.ob || []).filter((o) => String(o.id_dh) === q('id_dh'))
+    else if (u.pathname.endsWith('/relatorios-gestao-novos-especiais')) l = Object.values(porPlano).flatMap((x) => x.rel || []).filter((r) => String(r.id_executor) === q('id_executor'))
+    return { ok: true, status: 200, json: async () => pagina(l) }
   }
   return { f, pedidos }
 }
-const BENEF_PIX = [{ id_beneficiario: 10, cnpj_beneficiario: '12200135000180', nome_beneficiario: 'MUNICIPIO DE MACEIO', uf_beneficiario: 'AL' },
-  { id_beneficiario: 11, cnpj_beneficiario: '12198693000158', nome_beneficiario: 'MUNICIPIO DE ARAPIRACA', uf_beneficiario: 'AL' },
-  { id_beneficiario: 12, cnpj_beneficiario: '12200192000169', nome_beneficiario: 'ESTADO DE ALAGOAS', uf_beneficiario: 'AL' },
-  { id_beneficiario: 13, cnpj_beneficiario: '10572048000128', nome_beneficiario: 'MUNICIPIO DE RECIFE', uf_beneficiario: 'PE' }]
-const PLANO_PIX = (id, ben, ano, extra = {}) => ({ id_plano_acao: id, codigo_plano_acao: `09032024-0${id}`, situacao_plano_acao: 'CIENTE', id_beneficiario: ben, ano_emenda_parlamentar_plano_acao: ano,
-  nome_parlamentar_emenda_plano_acao: 'Fulano de Tal', codigo_emenda_parlamentar_formatado_plano_acao: `${ano}2701000${id}-Fulano de Tal`, valor_custeio_plano_acao: 300000, valor_investimento_plano_acao: 700000,
-  nome_objeto: 'Reforma de unidade', detalhamento_objeto: 'Reforma da UBS do Jacintinho', codigo_descricao_areas_politicas_publicas_plano_acao: '10 - Saúde', ...extra })
+const BENEF = [{ id_beneficiario: 3932, uf_beneficiario: 'AL', nome_beneficiario: 'MUNICIPIO DE MACEIO', cnpj_beneficiario: '12200135000180' },
+  { id_beneficiario: 10290, uf_beneficiario: 'AL', nome_beneficiario: 'ESTADO DE ALAGOAS', cnpj_beneficiario: '12200176000176' },
+  { id_beneficiario: 77, uf_beneficiario: 'AL', nome_beneficiario: 'MUNICIPIO DE ARAPIRACA', cnpj_beneficiario: '12198693000158' }]
+const PLANO = (id, benef, extra = {}) => ({ id_plano_acao: id, codigo_plano_acao: `0903-${id}`, ano_plano_acao: 2025, situacao_plano_acao: 'CIENTE', id_beneficiario: benef,
+  nome_parlamentar_emenda_plano_acao: 'Paulão', numero_emenda_parlamentar_plano_acao: '202029730007', valor_custeio_plano_acao: 0.0, valor_investimento_plano_acao: 100000.0,
+  codigo_descricao_areas_politicas_publicas_plano_acao: '19-Ciência e Tecnologia / 572-Desenvolvimento Tecnológico e Engenharia', motivo_impedimento_plano_acao: null, nome_objeto: null, ...extra })
+const PIX_PLANOS = [
+  PLANO(4855, 3932),
+  PLANO(98177, 3932, { ano_plano_acao: 2026, situacao_plano_acao: 'IMPEDIDO', nome_parlamentar_emenda_plano_acao: 'Dra. Eudócia', valor_investimento_plano_acao: 9527125, codigo_descricao_areas_politicas_publicas_plano_acao: null, nome_objeto: 'Custeio do Piso da Atenção Primária', motivo_impedimento_plano_acao: 'Plano de trabalho rejeitado' }),
+  PLANO(75762, 3932, { nome_parlamentar_emenda_plano_acao: 'Rodrigo Cunha', valor_investimento_plano_acao: 4207136.67, codigo_descricao_areas_politicas_publicas_plano_acao: '15-Urbanismo / 451-Infra-Estrutura Urbana', nome_objeto: 'Áreas de lazer' }),
+  PLANO(41494, 10290, { nome_parlamentar_emenda_plano_acao: 'Fernando Collor', valor_custeio_plano_acao: 4492809, valor_investimento_plano_acao: 892157, codigo_descricao_areas_politicas_publicas_plano_acao: '10-Saúde / 302-Assistência Hospitalar e Ambulatorial' }),
+  PLANO(5000, 77, { situacao_plano_acao: 'IMPEDIDO', valor_investimento_plano_acao: 300000 }),
+]
+const PIX_POR_PLANO = {
+  4855: { exec: [{ id_executor: 24004, nome_executor: 'Município de Maceió', objeto_executor: 'Modernização da gestão', id_plano_acao: 4855 }],
+    emp: [{ id_empenho: 5233, valor_empenho: 100000.0, id_plano_acao: 4855 }], dh: [{ id_dh: 22920, valor_dh: 100000.0, id_empenho: 5233 }],
+    ob: [{ id_op_ob: 1766, numero_ordem_bancaria: '2020OB801983', data_emissao_ob: '2020-12-24', id_dh: 22920 }],
+    rel: [{ id_relatorio_gestao_novo: 28589, data_relatorio_gestao_novo: '2026-10-19', tipo_relatorio_gestao_novo: 'Final', valor_executado_relatorio_gestao_novo: 99889.78, valor_pendente_relatorio_gestao_novo: 110.22, situacao_relatorio_gestao_novo: 'Em elaboração', id_executor: 24004 }] },
+  75762: { exec: [{ id_executor: 30001, nome_executor: 'Município de Maceió', id_plano_acao: 75762 }], emp: [{ id_empenho: 7001, valor_empenho: 4207136.67 }],
+    dh: [{ id_dh: 8001, valor_dh: 2000000, id_empenho: 7001 }], ob: [{ numero_ordem_bancaria: '2025OB1', data_emissao_ob: '2025-11-03', id_dh: 8001 }] },
+}
 
-teste('Emendas PIX: só as do cliente, prazo do relatório de gestão (TCU 30/06), área, executado e metas', async () => {
+teste('Emendas PIX: planos da cidade, área pela função ou pelo objeto, pago só com ordem bancária, prestação de contas', async () => {
   const pix = require('./emendas-pix')
-  const planos = [PLANO_PIX(1, 10, 2024), PLANO_PIX(2, 10, 2025, { detalhamento_objeto: 'Construção de creche', codigo_descricao_areas_politicas_publicas_plano_acao: '' }),
-    PLANO_PIX(3, 10, 2026), PLANO_PIX(4, 11, 2025), PLANO_PIX(5, 10, 2019), PLANO_PIX(6, 10, 2024, { motivo_impedimento_plano_acao: 'Conta bancária não informada' })]
-  const execs = [{ id_executor: 100, id_plano_acao: 1, nome_executor: 'FUNDO MUNICIPAL DE SAUDE DE MACEIO', objeto_executor: 'Reforma', vl_custeio_executor: 300000, vl_investimento_executor: 700000 }]
-  const rels = [{ id_relatorio_gestao_novo: 900, id_plano_acao: 1, id_executor: 100, data_relatorio_gestao_novo: '2026-05-20', valor_executado_relatorio_gestao_novo: 400000 }]
-  const metas = [{ id_meta: 7, id_executor: 100, sequencial_meta: 1, nome_meta: 'Reformar 1 UBS', qt_unidade_meta: 1, un_medida_meta: 'unidade' }]
-  pix._paraTeste({ fetch: pixFalso({ benef: BENEF_PIX, planos, execs, rels, metas, ignoraFiltro: true }).f, espera: async () => {}, agora: '2026-12-16T12:00:00Z' })
+  const { f, pedidos } = pixFalso({ benef: BENEF, planos: PIX_PLANOS, porPlano: PIX_POR_PLANO })
+  pix._paraTeste({ fetch: f, espera: async () => {} })
   const d = await pix.coletarEmendasPix({ tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' }, { cnpjEnte: '12200135000180' })
-  assert.deepStrictEqual(d.planos.map((p) => p.id).sort(), ['1', '2', '3', '6'], 'Arapiraca, Recife e emenda de 2019 ficam fora, mesmo com a API ignorando o filtro')
-  assert.strictEqual(d.planos[0].prestacao, 'impedido'); assert.strictEqual(d.planos[1].id, '2'); assert.strictEqual(d.planos[1].prestacao, 'atrasado', 'emenda de 2025 sem relatório depois de 30/06/2026')
-  assert.strictEqual(d.planos[1].area, 'educacao', 'sem área declarada, o objeto decide')
-  const p1 = d.planos.find((p) => p.id === '1')
-  assert.strictEqual(p1.prestacao, 'em_dia'); assert.strictEqual(p1.executado, 400000); assert.strictEqual(p1.pct_executado, 40); assert.strictEqual(p1.area, 'saude')
-  assert.strictEqual(p1.executores[0].metas[0].nome, 'Reformar 1 UBS'); assert.strictEqual(p1.emenda, '202427010001')
-  assert.strictEqual(d.planos.find((p) => p.id === '3').prestacao, 'em_dia', 'emenda do ano ainda não tem prazo')
-  assert.strictEqual(d.total.atrasados, 1); assert.strictEqual(d.total.impedidos, 1); assert.match(d.periodo_rotulo, /2024 a 2026/)
-  assert.strictEqual(pix.prestacao(2025, [], '2026-05-10').situacao, 'vence_logo'); assert.strictEqual(pix.prestacao(2025, [], '2026-03-01').situacao, 'em_dia')
-  assert.strictEqual(pix.prestacao(2024, [{ data_relatorio_gestao_novo: '2025-06-01' }], '2026-12-16').situacao, 'atrasado', 'relatório de 2025 não vale para o prazo de 2026')
-  // estado: as do estado + o resumo das cidades
-  const e = await pix.coletarEmendasPix({ tipo: 'estado', codigo: '27', nome: 'Alagoas', uf: 'AL' }, { cnpjEnte: '12200192000169' })
-  assert.strictEqual(e.planos.length, 0); assert.strictEqual(e.cidades[0].nome, 'MACEIO'); assert.strictEqual(e.cidades.length, 2)
+  assert.strictEqual(d.beneficiario.id, 3932); assert.strictEqual(d.planos.length, 3, 'só os planos de Maceió'); assert.strictEqual(d.periodo_rotulo, 'planos de ação de 2025 a 2026')
+  assert.deepStrictEqual(d.planos.map((p) => p.id), ['98177', '75762', '4855'], 'impedida primeiro, depois sem prestação de contas, depois as outras')
+  const [imp, lazer, ti] = d.planos
+  assert.strictEqual(imp.situacao, 'impedido'); assert.strictEqual(imp.area, 'saude', 'sem função: "Piso da Atenção Primária" é Saúde'); assert.strictEqual(imp.motivo, 'Plano de trabalho rejeitado')
+  assert.ok(!pedidos.some((u) => /id_plano_acao=98177/.test(u)), 'plano impedido não gasta consulta de pagamento')
+  assert.strictEqual(lazer.area, 'urbanismo'); assert.strictEqual(lazer.pago, 2000000); assert.strictEqual(lazer.prestacao, 'falta'); assert.strictEqual(lazer.pago_em, '2025-11-03')
+  assert.strictEqual(ti.area, 'ciencia-e-tecnologia'); assert.strictEqual(ti.area_nome, 'Ciência e Tecnologia'); assert.strictEqual(ti.pago, 100000)
+  assert.strictEqual(ti.prestacao, 'em_elaboracao'); assert.strictEqual(ti.relatorio.executado, 99889.78); assert.strictEqual(ti.executor, 'Município de Maceió')
+  assert.strictEqual(d.resumo.impedidos, 1); assert.strictEqual(d.resumo.falta_prestar, 1); assert.strictEqual(d.resumo.pago, 2100000)
+  assert.strictEqual(Math.round(d.resumo.valor), Math.round(9527125 + 4207136.67 + 100000))
+  // estado: os planos do próprio Estado e quanto cada cidade recebeu
+  const e = await pix.coletarEmendasPix({ tipo: 'estado', codigo: '27', nome: 'Alagoas', uf: 'AL' }, { cnpjEnte: '12200176000176', cidadesIbge: [{ codigo: '2704302', nome: 'Maceió' }, { codigo: '2700300', nome: 'Arapiraca' }] })
+  assert.strictEqual(e.planos.length, 1); assert.strictEqual(e.planos[0].area, 'saude'); assert.strictEqual(e.planos[0].valor, 4492809 + 892157)
+  assert.deepStrictEqual(e.cidades.map((c) => c.nome), ['Maceió', 'Arapiraca']); assert.strictEqual(e.cidades[1].impedidos, 1)
 })
 
-teste('Emendas PIX: formato mudado ou cliente ausente dá erro claro; avisos na 1ª coleta sem repetir, com de onde veio', async () => {
+teste('Emendas PIX: formato mudado ou cliente ausente dá erro claro; pagamento sem tempo fica com o anterior; avisos uma vez', async () => {
   const pix = require('./emendas-pix'), alertas = require('./alertas')
-  pix._paraTeste({ fetch: pixFalso({ benef: [], planos: [], formato: 'torto' }).f, espera: async () => {} })
+  pix._paraTeste({ fetch: pixFalso({ benef: BENEF, planos: [], formato: 'torto' }).f, espera: async () => {} })
   await assert.rejects(pix.coletarEmendasPix({ tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' }, {}), /mudou o formato/)
-  pix._paraTeste({ fetch: pixFalso({ benef: BENEF_PIX, planos: [] }).f })
-  await assert.rejects(pix.coletarEmendasPix({ tipo: 'municipio', codigo: '2700102', nome: 'Água Branca', uf: 'AL' }, { cnpjEnte: '99999999000199' }), /Não achei Água Branca/)
-  const novo = { beneficiario: 'MUNICIPIO DE MACEIO', planos: [{ id: '2', emenda: '202527010002', ano: 2025, parlamentar: 'Fulano', objeto: 'Construção de creche', area: 'educacao', valor: 1e6, executado: 0, prestacao: 'atrasado', prazo_relatorio: '2026-06-30' },
-    { id: '6', ano: 2024, parlamentar: 'Beltrano', objeto: 'Pavimentação', area: 'urbanismo', valor: 5e5, executado: 0, prestacao: 'impedido', impedimento: 'Conta não informada' }] }
+  pix._paraTeste({ fetch: pixFalso({ benef: BENEF.slice(1), planos: PIX_PLANOS }).f })
+  await assert.rejects(pix.coletarEmendasPix({ tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' }, { cnpjEnte: '12200135000180' }), /Não achei Maceió/)
+  // sem tempo: o pago vem da rodada anterior e o aviso diz que é parcial
+  pix._paraTeste({ fetch: pixFalso({ benef: BENEF, planos: PIX_PLANOS, porPlano: PIX_POR_PLANO }).f })
+  const antigo = { planos: [{ id: '75762', pago: 1500000, pago_em: '2025-10-01', executor: 'Município de Maceió', empenhado: 4207136.67, relatorio: null }] }
+  const lento = await pix.coletarEmendasPix({ tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' }, { cnpjEnte: '12200135000180', antigo, prazoMs: -1 })
+  assert.strictEqual(lento.parcial, true); assert.strictEqual(lento.planos.find((p) => p.id === '75762').pago, 1500000)
+  // avisos: pago novo (com as linhas de transparência), ficou impedido, recebeu e não prestou contas; nada repete
+  const novo = await pix.coletarEmendasPix({ tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' }, { cnpjEnte: '12200135000180' })
+  const antes = { coletado_em: 1, planos: novo.planos.map((p) => (p.id === '75762' ? { ...p, pago: 1500000, prestacao: 'enviada' } : p.id === '98177' ? { ...p, situacao: 'ciente' } : p)) }
   const inst = 'pref-pix'
-  assert.strictEqual(await alertas.gerarAlertas(inst, 'emendas_pix', null, novo), 2, 'relatório atrasado avisa já na primeira coleta')
-  assert.strictEqual(await alertas.gerarAlertas(inst, 'emendas_pix', { ...novo, coletado_em: 1 }, novo), 0, 'não pode repetir')
-  const a = dados.instituicoes_extensoes[inst].alertas_recursos['pix-atrasado-2-2026-06-30']
-  assert.ok(a && a.area === 'educacao' && /De onde veio: emenda PIX/.test(a.texto) && /30\/06\/2026/.test(a.texto) && /MUNICIPIO DE MACEIO/.test(a.texto), a && a.texto)
+  assert.strictEqual(await alertas.gerarAlertas(inst, 'emendas_pix', antes, novo), 3)
+  assert.strictEqual(await alertas.gerarAlertas(inst, 'emendas_pix', antes, novo), 0, 'não pode repetir')
+  const al = dados.instituicoes_extensoes[inst].alertas_recursos
+  const pago = al['pix-75762-2000000']
+  assert.ok(pago && pago.valor === 500000 && pago.area === 'urbanismo')
+  assert.ok(pago.detalhes.some((l) => /^De onde veio: .*Rodrigo Cunha/.test(l)) && pago.detalhes.some((l) => /^Quem recebeu: Município de Maceió$/.test(l)) && pago.detalhes.some((l) => /^Total: /.test(l)) && pago.detalhes.some((l) => /^O que é: /.test(l)))
+  assert.ok(/Plano de trabalho rejeitado/.test(al['pix-imp-98177-IMPEDIDO'].texto)); assert.ok(al['pix-prestar-75762'])
+  assert.strictEqual(await alertas.gerarAlertas('pref-pix2', 'emendas_pix', null, novo), 0, 'primeira coleta não avisa')
   const coleta = require('./coleta'), ia = require('./ia')
   assert.ok(coleta.FONTES.some((x) => x.id === 'emendas_pix')); assert.deepStrictEqual(coleta.QUADROS.emendaspix, ['emendas_pix']); assert.deepStrictEqual(ia.QUADROS.emendaspix, ['emendas_pix'])
-  assert.match(ler('functions/conferencia-coleta.js'), /'emendas_pix'[^\]]*\]\) dados\[id\]/)
+  assert.match(ler('functions/conferencia-coleta.js'), /'obras_federais', 'emendas_pix'[^\]]*\]\) dados\[id\]/)
 })
 
 /* ---------- Item 4 da varredura (dono 16/12): mortes violentas por bairro (boletim mensal da SSP-AL) */

@@ -62,33 +62,6 @@ const COMPARAR = {
     }
     return out
   },
-  // Item 3 da varredura (dono 16/12): emendas PIX. Avisa já na primeira coleta (relatório atrasado pode ser antigo) e
-  // depois só o que mudou: relatório de gestão atrasado, prazo em até 60 dias e plano impedido. Um aviso por plano e prazo.
-  emendas_pix(antigo, novo) {
-    const NOME = require('./emendas-pix').NOME_AREA
-    const reais0 = (v) => (v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
-    const br = (iso) => (iso ? iso.split('-').reverse().join('/') : '')
-    const quem = novo.beneficiario || 'o cliente'
-    const out = []
-    for (const p of novo.planos || []) {
-      const base = { origem: `Transferegov, emenda PIX de ${p.parlamentar}`, area: p.area, area_nome: NOME[p.area] || 'Outras áreas', valor: 0 }
-      const deOnde = `De onde veio: emenda PIX ${p.emenda || ''} (${p.ano}) de ${p.parlamentar}, ${reais0(p.valor)} direto no caixa de ${quem}. Para quê: ${p.objeto.slice(0, 140)}. Executado até agora: ${reais0(p.executado)}.`
-      if (p.prestacao === 'atrasado') {
-        out.push({ ...base, tipo: 'pix_relatorio_atrasado', titulo: `Emenda PIX sem relatório de gestão: ${p.parlamentar} (${p.ano})`.slice(0, 160),
-          texto: `O relatório de gestão do prazo de ${br(p.prazo_relatorio)} não está no Transferegov. ${deOnde} Sem o relatório, o TCU e a CGU podem cobrar e o parlamentar pode deixar de mandar novas emendas.`,
-          ref: `pix-atrasado-${p.id}-${p.prazo_relatorio}` })
-      } else if (p.prestacao === 'vence_logo') {
-        out.push({ ...base, tipo: 'pix_relatorio_vence', titulo: `Emenda PIX: relatório de gestão vence em ${p.dias_prazo} dias`.slice(0, 160),
-          texto: `Pôr no Transferegov até ${br(p.prazo_relatorio)} o relatório de gestão da emenda de ${p.parlamentar}. ${deOnde}`,
-          ref: `pix-vence-${p.id}-${p.prazo_relatorio}` })
-      } else if (p.prestacao === 'impedido') {
-        out.push({ ...base, tipo: 'pix_impedido', titulo: `Emenda PIX impedida: ${p.parlamentar} (${p.ano})`.slice(0, 160),
-          texto: `O plano de ação ${p.plano || ''} está com impedimento: ${p.impedimento || 'motivo não informado'}. Enquanto não resolver, o dinheiro não sai. ${deOnde}`,
-          ref: `pix-impedido-${p.id}` })
-      }
-    }
-    return out
-  },
   // Item 4 da varredura (dono 16/12): mortes violentas. Boletim de mês novo: a cidade (ou o estado) com mais mortes que
   // no mesmo mês do ano anterior (pelo menos 20% e 3 a mais) e bairro com 3 ou mais mortes no mês que no ano anterior
   // teve menos da metade disso. Um aviso por mês.
@@ -214,6 +187,27 @@ const COMPARAR = {
       out.push({ tipo: 'cauc_regular', titulo: 'CAUC: tudo em dia', origem: 'Tesouro Nacional (CAUC)', area: 'todas', area_nome: 'Todas as áreas', valor: 0,
         texto: `${ente} ficou sem pendências no CAUC em ${br(novo.data_pesquisa)} e pode voltar a receber convênio e transferência voluntária da União.`,
         ref: `cauc-regular-${novo.data_pesquisa}` })
+    }
+    return out
+  },
+  // Item 3 da varredura (dono 16/12): emenda PIX. Dinheiro pago agora (com as linhas de transparência), plano que ficou
+  // impedido e plano que já recebeu e ainda não tem relatório de gestão (prestação de contas). Uma vez cada.
+  emendas_pix(antigo, novo) {
+    const antes = new Map(((antigo && antigo.planos) || []).map((p) => [p.id, p]))
+    const para = (novo.beneficiario && (novo.beneficiario.exibir || novo.beneficiario.nome)) || ''
+    const out = []
+    for (const p of novo.planos || []) {
+      const a = antes.get(p.id)
+      if (!a) continue // plano que só apareceu agora: o pago dele entra no próximo aviso, não como "tudo de uma vez"
+      const base = { origem: p.parlamentar, area: p.area, area_nome: p.area_nome, para, objeto: p.objeto || '', codigo: p.codigo, ano: p.ano }
+      const diff = (p.pago || 0) - (a.pago || 0)
+      if (diff > 0.5) out.push({ ...base, tipo: 'emenda_pix', titulo: `Emenda PIX ${p.codigo}`, valor: diff, pago_total: p.pago, valor_plano: p.valor, pago_em: p.pago_em || '', ref: `pix-${p.id}-${Math.round(p.pago)}` })
+      if (p.situacao === 'impedido' && a.situacao !== 'impedido') out.push({ ...base, tipo: 'pix_impedido', titulo: `Emenda PIX impedida: ${p.codigo}`, valor: 0,
+        texto: `O plano de ação da emenda de ${p.parlamentar} (${reais(p.valor)}, ${p.area_nome}) ficou impedido no Transferegov: "${p.situacao_texto}"${p.motivo ? `. Motivo: ${p.motivo}` : ''}. Enquanto estiver impedido, o dinheiro não é pago.`,
+        ref: `pix-imp-${p.id}-${p.situacao_texto}` })
+      if (p.prestacao === 'falta' && a.prestacao !== 'falta') out.push({ ...base, tipo: 'pix_prestar', titulo: `Emenda PIX sem prestação de contas: ${p.codigo}`, valor: 0,
+        texto: `${para || 'O cliente'} já recebeu ${reais(p.pago)} da emenda de ${p.parlamentar} (${p.area_nome}) e ainda não enviou o relatório de gestão no Transferegov. Sem o relatório, o ente pode ficar impedido de receber outras emendas PIX.`,
+        ref: `pix-prestar-${p.id}` })
     }
     return out
   },
@@ -538,6 +532,19 @@ function linhasEmenda(a, data) {
   ]
 }
 const detalhesEmenda = (a, data) => linhasEmenda(a, data).join(' · ')
+/** Aviso de emenda PIX paga (item 3, 16/12): mesmo padrão de transparência de todos os repasses. */
+function linhasPix(a, data) {
+  return [
+    `De onde veio: Orçamento da União (Governo Federal), emenda PIX (transferência especial) de ${a.origem || '-'}, plano ${a.codigo || '-'}${a.ano ? ` de ${a.ano}` : ''}`,
+    `Quem recebeu: ${a.para || '-'}`,
+    `Área: ${a.area_nome || '-'}`,
+    a.objeto ? `Para quê: ${a.objeto}` : '',
+    `O que é: dinheiro já pago (ordem bancária emitida) agora: ${reais(a.valor)}. Não é promessa nem empenho`,
+    `Total: ${reais(a.pago_total)} pagos de ${reais(a.valor_plano)} do plano de ação`,
+    `Fonte: Transferegov.br, visto em ${data}`,
+    'Detalhes no Painel, página Emendas PIX',
+  ].filter(Boolean)
+}
 
 /** Aviso de dinheiro que entrou (dono 15/12: "ainda deixa confuso de onde foi e para onde é o que é").
  *  Linhas fixas: de onde veio, quem recebeu, para quê, o que é o valor (pago, não promessa), total e fonte.
@@ -581,7 +588,7 @@ function detalhesRecurso(a, data) {
   }
   return [a.titulo, `Origem: ${a.origem || '-'}`, `Área: ${a.area_nome || '-'}`, `Data: ${data}`]
 }
-const ROTULO_RECURSO = { transferencia: 'Dinheiro novo da União', repasse_estado: 'Repasse do Estado', receita: 'Receita nova', emenda: 'Emenda paga', convenio: 'Convênio: dinheiro liberado' }
+const ROTULO_RECURSO = { transferencia: 'Dinheiro novo da União', repasse_estado: 'Repasse do Estado', receita: 'Receita nova', emenda: 'Emenda paga', convenio: 'Convênio: dinheiro liberado', emenda_pix: 'Emenda PIX paga' }
 
 const diaBr = (iso) => (/^\d{4}-\d{2}-\d{2}/.test(iso || '') ? iso.slice(0, 10).split('-').reverse().join('/') : '')
 /** Aviso de convênio (dono 12/12: "não diz onde e nem o local"; 15/12: mesmo padrão de todos os repasses).
@@ -606,7 +613,7 @@ const detalhesConvenio = (a, data) => linhasConvenio(a, data).join(' · ')
 
 /** Compara, grava os alertas novos e avisa. Na primeira coleta de uma fonte não gera alerta (senão viria tudo de uma vez). */
 // fontes que avisam já na primeira coleta (o problema pode ser antigo): CAUC
-const AVISA_NA_PRIMEIRA = new Set(['cauc', 'emendas_pix', 'chuva_defesa_civil'])
+const AVISA_NA_PRIMEIRA = new Set(['cauc', 'chuva_defesa_civil'])
 async function gerarAlertas(inst, fonteId, antigo, novo) {
   const saude = SAUDE[fonteId]
   const regra = saude || COMPARAR[fonteId]
@@ -622,7 +629,7 @@ async function gerarAlertas(inst, fonteId, antigo, novo) {
     const alerta = { ...a, fonte: fonteId, data: hoje(), criado_em: Date.now() }
     // dono 15/12 ("tudo tem que ter mais transparência, todos os repasses"): todo aviso de dinheiro grava as linhas prontas
     if (a.tipo === 'convenio' || a.tipo === 'prazo_convenio') alerta.detalhes = linhasConvenio(a, alerta.data)
-    else if (!saude && !a.texto) alerta.detalhes = a.tipo === 'emenda' ? linhasEmenda(a, alerta.data) : detalhesRecurso(a, alerta.data)
+    else if (!saude && !a.texto) alerta.detalhes = a.tipo === 'emenda' ? linhasEmenda(a, alerta.data) : a.tipo === 'emenda_pix' ? linhasPix(a, alerta.data) : detalhesRecurso(a, alerta.data)
     await no.set(alerta)
     novos++
     const uids = await destinatarios(inst, a.area)
@@ -652,4 +659,4 @@ async function gerarAlertas(inst, fonteId, antigo, novo) {
 
 // Recursos federais (dono 11/12): transferências da União por ministério e convênios federais
 Object.assign(COMPARAR, require('./alertas-federais'))
-module.exports = { gerarAlertas, COMPARAR, SAUDE, areaDoOrgao, whatsapp, detalhesEmenda, detalhesConvenio, detalhesRecurso, lugarDoGasto }
+module.exports = { gerarAlertas, COMPARAR, SAUDE, areaDoOrgao, whatsapp, detalhesEmenda, linhasPix, detalhesConvenio, detalhesRecurso, lugarDoGasto }

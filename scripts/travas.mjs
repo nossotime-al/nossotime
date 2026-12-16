@@ -1147,6 +1147,23 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     && /mudou o formato da resposta/.test(oj) && /não trouxe nenhuma obra de/.test(oj) && /Obras federais: só as obras da cidade/.test(ler('functions/testar-dados-publicos.js')))
 }
 
+// Item 3 da varredura de dados públicos (dono aprovou 16/12): emendas PIX (Transferegov.br), no assunto Dinheiro que chega.
+{
+  const px = ler('src/telas/EmendasPix.tsx'), dt = ler('src/telas/DadosTela.tsx'), pj = ler('functions/emendas-pix.js'), al = ler('functions/alertas.js')
+  trava('Emendas PIX: quadro em Dinheiro que chega, logo depois das emendas, com status, página, análise e alertas na própria página',
+    dt.indexOf("{ id: 'emendaspix', nome: 'Emendas PIX', icone: 'dinheiro', assunto: 'Dinheiro que chega' }") > dt.indexOf("{ id: 'emendas', nome: 'Emendas parlamentares'")
+    && /if \(id === 'emendaspix'\) return statusPix\(px, area\)/.test(dt) && /\{atual === 'emendaspix' && <PainelEmendasPix d=\{px\} area=\{area\}/.test(dt)
+    && /QUADROS\.emendaspix = \['emendas_pix'\]/.test(ler('functions/ia.js')) && /emendaspix: \['emendas_pix'\]/.test(ler('src/telas/Painel.tsx')))
+  const links = [...px.matchAll(/https?:\/\/[^'"`\s)]+/g)].map((m) => m[0])
+  trava('Emendas PIX: único botão para fora é o Transferegov.br no gov.br; secretário só vê a área dele; a tela só lê',
+    links.length === 1 && /^https:\/\/www\.gov\.br\/transferegov\//.test(links[0]) && /href=\{LINK_PIX\} target="_blank" rel="noopener noreferrer"/.test(px)
+    && /const base = area \? d\.planos\.filter\(\(p\) => p\.area === area\) : d\.planos/.test(px) && !/from 'firebase\/database'/.test(px) && /onClick=\{\(\) => abrir\(p\)\}/.test(px))
+  trava('Emendas PIX: pago só com ordem bancária, impedido não gasta consulta, aviso de dinheiro com as linhas de transparência',
+    /const ob = obs\.find\(\(o\) => o\.numero_ordem_bancaria \|\| o\.data_emissao_ob\)/.test(pj) && /situacaoDo\(p\)\.situacao !== 'impedido' && Date\.now\(\) < ate/.test(pj)
+    && /mudou o formato da resposta/.test(pj) && /a\.tipo === 'emenda_pix' \? linhasPix\(a, alerta\.data\)/.test(al) && /`Quem recebeu: \$\{a\.para \|\| '-'\}`/.test(al)
+    && /Emendas PIX: planos da cidade/.test(ler('functions/testar-dados-publicos.js')))
+}
+
 // ---- 16/12 (dono: "dados por assunto... se no 4 está toda saúde, completa saúde no 5"; faixas 4 a 20, 21 a 30, 31 a 50 para sobrar barra) ----
 {
   const dt = ler('src/telas/DadosTela.tsx'), me = ler('src/telas/MesaEditavel.tsx')
@@ -1328,23 +1345,6 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   trava('Alertas: cartão sem a palavra IA nem gasto', ![ar, ca].some((x) => /\bIA\b|\bGemini\b|cr[eé]dito/.test(semComentario(x))))
 }
 await import('../src/chamada/trava.mjs')
-// Item 3 da varredura de dados públicos (dono aprovou 16/12): emendas PIX (Transferegov), logo depois das emendas.
-{
-  const px = ler('src/telas/EmendasPix.tsx'), dt = ler('src/telas/DadosTela.tsx'), pj = ler('functions/emendas-pix.js'), al = ler('functions/alertas.js')
-  trava('Emendas PIX: quadro logo depois das Emendas (Dinheiro que chega), status, página, análise e alertas na própria página',
-    dt.indexOf("{ id: 'emendaspix', nome: 'Emendas PIX', icone: 'dinheiro', assunto: 'Dinheiro que chega' }") === dt.indexOf("{ id: 'emendas', nome: 'Emendas parlamentares'") + dt.slice(dt.indexOf("{ id: 'emendas', nome: 'Emendas parlamentares'")).indexOf("{ id: 'emendaspix'")
-    && /if \(id === 'emendaspix'\) return statusEmendasPix\(px, area\)/.test(dt) && /\{atual === 'emendaspix' && <PainelEmendasPix d=\{px\} area=\{area\}/.test(dt)
-    && /QUADROS\.emendaspix = \['emendas_pix'\]/.test(ler('functions/ia.js')) && /emendaspix: \['emendas_pix'\]/.test(ler('src/telas/Painel.tsx')))
-  const links = [...px.matchAll(/https?:\/\/[^'"`\s)]+/g)].map((m) => m[0])
-  trava('Emendas PIX: único botão para fora é a consulta do Transferegov, em aba nova; secretário só vê a área dele; tela só lê; Referente',
-    links.length === 1 && /^https:\/\/especiais\.transferegov\.sistema\.gov\.br\//.test(links[0]) && /href=\{LINK_PIX\} target="_blank" rel="noopener noreferrer"/.test(px)
-    && /const base = area \? d\.planos\.filter\(\(p\) => p\.area === area\) : d\.planos/.test(px) && !/from 'firebase\/database'/.test(px) && /<Referente d=/.test(px))
-  trava('Emendas PIX: filtro conferido de novo (a API ignora o que não conhece), prazo de 30/06 do TCU, avisa na 1ª coleta sem repetir',
-    /quero\.has\(String\(x\[campo\]\)\)/.test(pj) && /dia > `\$\{Y\}-06-30`/.test(pj) && /mudou o formato da resposta/.test(pj) && /Não achei \$\{lugar\.nome\} entre os beneficiários/.test(pj)
-    && /AVISA_NA_PRIMEIRA = new Set\(\[[^\]]*'emendas_pix'/.test(al) && /ref: `pix-atrasado-\$\{p\.id\}-\$\{p\.prazo_relatorio\}`/.test(al)
-    && /Emendas PIX: só as do cliente/.test(ler('functions/testar-dados-publicos.js')))
-}
-
 // Item 4 da varredura de dados públicos (dono aprovou 16/12): mortes violentas por bairro (boletim mensal da SSP-AL).
 {
   const mb = ler('src/telas/MortesBairro.tsx'), dt = ler('src/telas/DadosTela.tsx'), mj = ler('functions/mortes-bairro.js')

@@ -18,7 +18,7 @@ import { PainelEmprego, statusEmprego, type EmpregoCaged } from './EmpregoFormal
 import { PainelSeguranca, statusSeguranca, type SegurancaSinesp } from './SegurancaPublica'
 import { PainelCauc, statusCauc, type CaucDados } from './Cauc'
 import { PainelObras, statusObras, type ObrasFederais } from './ObrasFederais'
-import { PainelEmendasPix, statusEmendasPix, type EmendasPixDados } from './EmendasPix'
+import { PainelEmendasPix, statusPix, type EmendasPix } from './EmendasPix'
 import { PainelMortesBairro, statusMortesBairro, type MortesBairroDados } from './MortesBairro'
 import { PainelAprendizagem, statusAprendizagem, type AprendizagemDados, type InepInfra } from './Aprendizagem'
 import { PainelContasMandato, statusContasMandato, type ContasMandatoDados } from './ContasMandato'
@@ -78,7 +78,7 @@ const FONTES = [
   { id: 'mortesbairro', nome: 'Mortes violentas por bairro', icone: 'escudo', areas: ['seguranca-publica'], assunto: 'Segurança' },
   // Dinheiro que chega (recursos federais e do Estado, dono 11/12)
   { id: 'emendas', nome: 'Emendas parlamentares', icone: 'dinheiro', assunto: 'Dinheiro que chega' },
-  // Item 3 da varredura (dono aprovou 16/12): emendas PIX com plano de ação e prestação de contas, logo depois das emendas.
+  // Item 3 da varredura (dono aprovou 16/12): emendas PIX (Transferegov), plano de ação, pago e prestação de contas. Todos veem; o secretário só a área dele.
   { id: 'emendaspix', nome: 'Emendas PIX', icone: 'dinheiro', assunto: 'Dinheiro que chega' },
   { id: 'transferencias', nome: 'Transferências da União', icone: 'dinheiro', areas: ['saude', 'educacao', 'assistencia-social'], assunto: 'Dinheiro que chega' },
   { id: 'convenios', nome: 'Convênios federais', icone: 'documento', areas: ['saude', 'educacao', 'assistencia-social'], assunto: 'Dinheiro que chega' },
@@ -166,7 +166,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const sg = useNo<SegurancaSinesp>(`${base}/seguranca_sinesp`)
   const ca = useNo<CaucDados>(`${base}/cauc`)
   const ob = useNo<ObrasFederais>(`${base}/obras_federais`)
-  const px = useNo<EmendasPixDados>(`${base}/emendas_pix`)
+  const px = useNo<EmendasPix>(`${base}/emendas_pix`)
   const mb = useNo<MortesBairroDados>(`${base}/mortes_bairro`)
   const ap = useNo<AprendizagemDados>(`${base}/educacao_aprendizagem`)
   const cm = useNo<ContasMandatoDados>(`${base}/contas_mandato`)
@@ -219,7 +219,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (id === 'seguranca') return statusSeguranca(sg)
     if (id === 'cauc') return statusCauc(ca)
     if (id === 'obras') return statusObras(ob, area)
-    if (id === 'emendaspix') return statusEmendasPix(px, area)
+    if (id === 'emendaspix') return statusPix(px, area)
     if (id === 'mortesbairro') return statusMortesBairro(mb)
     if (id === 'aprendizagem') return statusAprendizagem(ap)
     if (id === 'contasmandato') return statusContasMandato(cm)

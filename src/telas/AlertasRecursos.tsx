@@ -34,7 +34,7 @@ export const MAX_NA_TELA = 5
 const reais = (v: number) => v >= 1e6 ? `R$ ${numBR(v / 1e6, { maximumFractionDigits: 1 })} mi`
   : v >= 1e3 ? `R$ ${Math.round(v / 1e3).toLocaleString('pt-BR')} mil` : numBR(v, { style: 'currency', currency: 'BRL' })
 const cheio = (v: number) => numBR(v, { style: 'currency', currency: 'BRL' })
-const ROTULO: Record<string, string> = { transferencia: 'Dinheiro novo da União', repasse_estado: 'Repasse do Estado', receita: 'Receita nova', emenda: 'Emenda paga', convenio: 'Convênio: dinheiro liberado', prazo_convenio: 'Convênio perto do fim' }
+const ROTULO: Record<string, string> = { transferencia: 'Dinheiro novo da União', repasse_estado: 'Repasse do Estado', receita: 'Receita nova', emenda: 'Emenda paga', convenio: 'Convênio: dinheiro liberado', prazo_convenio: 'Convênio perto do fim', emenda_pix: 'Emenda PIX paga' }
 /** Aviso só de frase (saúde, metas): sem as linhas de dinheiro. */
 const soFrase = (a: Alerta) => !!a.texto && !a.detalhes?.length
 const rotulo = (a: Alerta) => ROTULO[a.tipo] || 'Recurso recebido'
@@ -52,7 +52,7 @@ const texto = (a: Alerta) => soFrase(a) ? `*${rotuloFrase(a)}: ${a.titulo}*\n${a
   : `*${rotulo(a)}: ${cheio(a.valor)}*\n${linhasDe(a).join('\n')}\nData do aviso: ${a.data}\n\n_Nosso Time_`
 
 const ruim = (a: Alerta) => ['abaixo_minimo', 'vacina', 'doenca', 'pobreza_subiu', 'cauc_pendente', 'cauc_vence', 'obra_parada', 'obra_atrasada',
-  'pix_relatorio_atrasado', 'pix_relatorio_vence', 'pix_impedido', 'cvli_subiu', 'aprendizagem_caiu', 'capag_caiu', 'restos_sem_caixa', 'chuva_alerta', 'emergencia_reconhecida'].includes(a.tipo)
+  'pix_impedido', 'pix_prestar', 'cvli_subiu', 'aprendizagem_caiu', 'capag_caiu', 'restos_sem_caixa', 'chuva_alerta', 'emergencia_reconhecida'].includes(a.tipo)
 const bom = (a: Alerta) => ['meta_alcancada', 'normalizou', 'pobreza_caiu', 'cauc_regular', 'capag_subiu'].includes(a.tipo)
 
 /** O cartão de dinheiro sempre fecha com o total: usa a linha de total do robô ou soma uma. */

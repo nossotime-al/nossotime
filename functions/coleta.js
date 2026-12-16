@@ -736,14 +736,16 @@ const FONTES = [
     },
   },
   {
-    // Item 3 da varredura (dono aprovou 16/12): emendas PIX (transferências especiais) com plano de ação e relatório de
-    // gestão (prestação de contas) do Transferegov. CNPJ do ente (Tesouro) acha o cliente (functions/emendas-pix.js).
+    // Item 3 da varredura (dono aprovou 16/12): emendas PIX (transferências especiais do Transferegov), com plano de ação,
+    // o que já foi pago e a prestação de contas (relatório de gestão). O CNPJ do ente acha o beneficiário certo.
     id: 'emendas_pix',
     nome: 'Emendas PIX (Transferegov)',
-    async coletar(lugar, { limiteMs }) {
+    async coletar(lugar, { limiteMs, antigo }) {
       const e = (await entes().catch(() => new Map())).get(String(lugar.codigo)) || {}
       const prazoMs = Math.max(60e3, Math.round((limiteMs || LIMITE_MIN.emendas_pix * 60e3) * 0.75))
-      return require('./emendas-pix').coletarEmendasPix(lugar, { cnpjEnte: e.cnpj, prazoMs })
+      // no estado, os nomes certos das cidades (com acento) vêm do IBGE; se o IBGE falhar, fica o nome do Transferegov
+      const cidadesIbge = lugar.tipo === 'estado' ? await require('./federal').cidadesDaUf(lugar.uf).catch(() => []) : []
+      return require('./emendas-pix').coletarEmendasPix(lugar, { cnpjEnte: e.cnpj, antigo, prazoMs, cidadesIbge })
     },
   },
   {
