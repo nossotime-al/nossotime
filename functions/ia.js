@@ -228,6 +228,10 @@ NOMES_QUADRO.cauc = 'Situação no CAUC do Tesouro Nacional: requisitos para rec
 // Item 3 da varredura (dono 16/12): emendas PIX (transferências especiais), plano de ação, pago e prestação de contas; todos veem
 QUADROS.emendaspix = ['emendas_pix']
 NOMES_QUADRO.emendaspix = 'Emendas PIX (transferências especiais do Transferegov.br): planos de ação, quem indicou, área, valor, o que já foi pago, planos impedidos (e o motivo) e prestação de contas (relatório de gestão) que falta'
+// Item 4 da varredura (dono 16/12): mortes violentas por bairro (boletim mensal da SSP-AL); Gabinete e Segurança
+QUADROS.cvli = ['cvli_bairros']
+NOMES_QUADRO.cvli = 'Mortes violentas (CVLI) por bairro de Maceió e por cidade de Alagoas, do boletim mensal da Secretaria de Segurança Pública: mês, acumulado do ano, AISP e média de cada bairro'
+AREA_QUADRO.cvli = 'seguranca-publica'
 // Dono 16/12 ("todo painel tem que ter análise, mesmo que os números sejam fixos"): Metas também tem análise. Vão os números
 // que ganham meta (os mesmos de src/telas/Metas.tsx) e, em analiseDados, as metas salvas do cliente.
 QUADROS.metas = ['educacao_inep', 'alfabetizacao', 'pni', 'siconfi']

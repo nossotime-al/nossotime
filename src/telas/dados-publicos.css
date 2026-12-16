@@ -491,3 +491,7 @@ a.cc-pncp { display:flex; align-items:center; gap:8px; padding:0 16px; text-deco
 .ob-cid { cursor:default; grid-template-columns:1fr auto !important }
 @media (prefers-reduced-motion:reduce) { .ob-trilho i { animation:none } }
 .px-trava { color:var(--alerta); font-weight:700 }
+.cv-meses { display:flex; align-items:flex-end; gap:6px; height:120px; margin:6px 0 12px; overflow-x:auto }
+.cv-meses > span { flex:1 0 30px; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%; gap:3px }
+.cv-meses i { display:block; width:70%; background:color-mix(in srgb, var(--alerta) 70%, var(--chip)); border-radius:4px 4px 0 0 }
+.cv-meses b { font-size:12px } .cv-meses small { font-size:10px; color:var(--suave) }

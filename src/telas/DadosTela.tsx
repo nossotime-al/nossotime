@@ -19,6 +19,7 @@ import { PainelSeguranca, statusSeguranca, type SegurancaSinesp } from './Segura
 import { PainelCauc, statusCauc, type CaucDados } from './Cauc'
 import { PainelObras, statusObras, type ObrasFederais } from './ObrasFederais'
 import { PainelEmendasPix, statusPix, type EmendasPix } from './EmendasPix'
+import { PainelCvli, statusCvli, type CvliBairros } from './CvliBairros'
 import './dados-publicos.css'
 
 /*
@@ -68,6 +69,8 @@ const FONTES = [
   { id: 'beneficios', nome: 'Benefícios federais', icone: 'equipe', areas: ['assistencia-social', 'educacao', 'agricultura'], assunto: 'Assistência social' },
   // Sugestão 27 (dono escolheu a opção A, 15/12): segurança pública do Sinesp, as vidas primeiro. Gabinete e Segurança.
   { id: 'seguranca', nome: 'Segurança pública', icone: 'escudo', areas: ['seguranca-publica'], assunto: 'Segurança' },
+  // Item 4 da varredura (dono aprovou 16/12): mortes violentas por bairro de Maceió (boletim mensal da SSP-AL). Gabinete e Segurança.
+  { id: 'cvli', nome: 'Mortes violentas por bairro', icone: 'escudo', areas: ['seguranca-publica'], assunto: 'Segurança' },
   // Dinheiro que chega (recursos federais e do Estado, dono 11/12)
   { id: 'emendas', nome: 'Emendas parlamentares', icone: 'dinheiro', assunto: 'Dinheiro que chega' },
   // Item 3 da varredura (dono aprovou 16/12): emendas PIX (Transferegov), plano de ação, pago e prestação de contas. Todos veem; o secretário só a área dele.
@@ -155,6 +158,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const ca = useNo<CaucDados>(`${base}/cauc`)
   const ob = useNo<ObrasFederais>(`${base}/obras_federais`)
   const px = useNo<EmendasPix>(`${base}/emendas_pix`)
+  const cvb = useNo<CvliBairros>(`${base}/cvli_bairros`)
   const metas = useMetas()
   const dadosMetas = { ed, pn, sc, alfa }
   const [atualizando, setAtualizando] = useState('')
@@ -204,6 +208,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (id === 'cauc') return statusCauc(ca)
     if (id === 'obras') return statusObras(ob, area)
     if (id === 'emendaspix') return statusPix(px, area)
+    if (id === 'cvli') return statusCvli(cvb)
     if (id === 'emendas') { const t = area ? minhas : em?.total; return em ? (t ? reais(t.empenhado) : 'nenhuma') : 'aguardando coleta' }
     return 'em breve'
   }
@@ -299,6 +304,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       {atual === 'emprego' && <PainelEmprego d={ec} local={lugar?.tipo === 'estado' ? 'Governo do Estado' : `Prefeitura de ${lugar?.nome || nomeOrg}`} />}
       {atual === 'obras' && <PainelObras d={ob} area={area} estado={lugar?.tipo === 'estado'} />}
       {atual === 'emendaspix' && <PainelEmendasPix d={px} area={area} estado={lugar?.tipo === 'estado'} />}
+      {atual === 'cvli' && <PainelCvli d={cvb} estado={lugar?.tipo === 'estado'} />}
       {atual === 'cauc' && <PainelCauc d={ca} area={area} local={lugar?.tipo === 'estado' ? (lugar?.nome || nomeOrg) : `Prefeitura de ${lugar?.nome || nomeOrg}`} />}
       {atual === 'seguranca' && <PainelSeguranca d={sg} local={lugar?.tipo === 'estado' ? 'Governo do Estado' : `Prefeitura de ${lugar?.nome || nomeOrg}`} />}
       {atual === 'compras' && <PainelCompras d={cc} area={area} governo={lugar?.tipo === 'estado'} local={lugar?.nome || nomeOrg} />}
