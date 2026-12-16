@@ -192,6 +192,8 @@ async function coletarEmendasPix(lugar, { cnpjEnte, antigo, prazoMs = 8 * 60e3, 
     valor: planos.reduce((t, p) => t + p.valor, 0), unidade: 'R$', fonte: 'Transferegov.br (transferências especiais)', link: LINK,
     beneficiario: { id: eu.id_beneficiario, nome: eu.nome_beneficiario, cnpj: eu.cnpj_beneficiario, exibir: `${estado ? 'Estado de' : 'Município de'} ${String(lugar.nome).replace(/^(estado|governo|prefeitura( municipal)?) d[eoa] /i, '')}` },
     resumo: somar(planos), planos,
+    // "Referente a" (dono 16/12): de que anos são os planos de ação
+    ...(() => { const anos = planos.map((p) => p.ano).filter(Boolean); if (!anos.length) return {}; const de = Math.min(...anos), ate = Math.max(...anos); return { periodo_rotulo: de === ate ? `planos de ação de ${de}` : `planos de ação de ${de} a ${ate}` } })(),
     ...(parcial ? { parcial: true, aviso: 'Parte dos pagamentos fica para a próxima rodada (o Transferegov demorou). O que aparece é o último valor conferido.' } : {}),
   }
   if (estado && Date.now() < ate) {

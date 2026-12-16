@@ -1306,7 +1306,7 @@ teste('Emendas PIX: planos da cidade, área pela função ou pelo objeto, pago s
   const { f, pedidos } = pixFalso({ benef: BENEF, planos: PIX_PLANOS, porPlano: PIX_POR_PLANO })
   pix._paraTeste({ fetch: f, espera: async () => {} })
   const d = await pix.coletarEmendasPix({ tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' }, { cnpjEnte: '12200135000180' })
-  assert.strictEqual(d.beneficiario.id, 3932); assert.strictEqual(d.planos.length, 3, 'só os planos de Maceió')
+  assert.strictEqual(d.beneficiario.id, 3932); assert.strictEqual(d.planos.length, 3, 'só os planos de Maceió'); assert.strictEqual(d.periodo_rotulo, 'planos de ação de 2025 a 2026')
   assert.deepStrictEqual(d.planos.map((p) => p.id), ['98177', '75762', '4855'], 'impedida primeiro, depois sem prestação de contas, depois as outras')
   const [imp, lazer, ti] = d.planos
   assert.strictEqual(imp.situacao, 'impedido'); assert.strictEqual(imp.area, 'saude', 'sem função: "Piso da Atenção Primária" é Saúde'); assert.strictEqual(imp.motivo, 'Plano de trabalho rejeitado')

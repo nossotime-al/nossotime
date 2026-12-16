@@ -9,6 +9,7 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { Desatualizado } from './Desatualizado'
+import { Referente } from './Referente'
 import { Icone } from '../icones'
 import { numBR } from '../lib/numero'
 
@@ -168,6 +169,7 @@ export function PainelEmendasPix({ d, area, estado }: { d: EmendasPix | null | u
         </div>
       </div>
       {d.aviso && <p className="dica">{d.aviso}</p>}
+      <Referente d={d as unknown as Record<string, unknown>} />
       <p className="dp-data"><Icone n="relogio" t={13} /><span>Coletado {dia(d.coletado_em)} · Transferegov.br, Ministério da Gestão · todo dia às 6h</span></p>
       <Desatualizado d={d} />
       {aberto && <Folha p={aberto} para={para} fechar={() => setAberto(null)} />}
