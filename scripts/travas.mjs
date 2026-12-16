@@ -1258,6 +1258,27 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   trava(`Telas de análise sem a palavra IA nem gasto${achados.length ? ' — em: ' + achados.join(', ') : ''}`, achados.length === 0
     && an.includes("'Veja a análise do time'") && an.includes('<b>Análise do time deste dado</b>') && an.includes("'Toque para ver a leitura completa'"))
 }
+// 16/12 (dono): alertas do painel (Recursos e contas, Alertas de saúde) no máximo 5 na tela, contador "+N" embaixo com o total,
+//   e só saem pelo X (ciente gravado no banco). Lista em fila (mais antigo primeiro): alerta novo não tira outro da tela.
+//   Baixar/Compartilhar entregam o cartão em imagem (src/lib/cartaoAlerta.ts), e o de dinheiro leva de onde veio, quem recebeu e o total.
+{
+  const ar = ler('src/telas/AlertasRecursos.tsx'), ca = ler('src/lib/cartaoAlerta.ts')
+  const corpo = ar.slice(ar.indexOf('export function AlertasRecursos'))
+  trava('Alertas: no máximo 5 na tela e contador com o total embaixo', /export const MAX_NA_TELA = 5\b/.test(ar)
+    && /const soltas = novos\.slice\(0, MAX_NA_TELA\)/.test(corpo) && /\{novos\.length\} no total/.test(corpo)
+    && !/setAberto|soltas = aberto|novos\.map\(/.test(corpo))
+  const sets = ar.match(/\bset\(ref\(db,[^\n]*/g) ?? []
+  trava('Alertas: só saem da tela pelo X (ciente no banco, fila do mais antigo)', sets.length === 1 && /\/cientes\/\$\{uid\}`\)/.test(sets[0])
+    && /aria-label="Ciente"[^\n]*onClick=\{ciente\}/.test(ar) && /!\(a\.cientes && a\.cientes\[uid\]\)\)\.sort\(\(x, y\) => x\.criado_em - y\.criado_em\)/.test(corpo)
+    && !/setTimeout|setInterval/.test(ar))
+  trava('Alertas: Baixar e Compartilhar entregam o cartão em imagem com fonte e data',
+    /async function baixar[\s\S]{0,200}cartaoAlertaPng\(dadosCartao/.test(ar) && /async function compartilhar[\s\S]{0,300}cartaoAlertaPng\(dadosCartao/.test(ar)
+    && !/text\/plain/.test(ar) && /`Fonte: \$\{d\.fonte\}`/.test(ca) && /`Aviso de \$\{d\.data\}`/.test(ca) && /'image\/png'/.test(ca))
+  trava('Alertas: cartão de dinheiro mostra de onde veio, quem recebeu, para quê e o total', /linhas: comTotal\(linhasDe\(a\), a\.valor\)/.test(ar) && /\[\.\.\.l, `Total: \$\{cheio\(v\)\}`\]/.test(ar)
+    && /valor: cheio\(a\.valor\)/.test(ar) && /montarLinhas\(c, d, cor, w, y \+ 30, true\)/.test(ca))
+  const semComentario = (x) => x.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/.*$/gm, '$1')
+  trava('Alertas: cartão sem a palavra IA nem gasto', ![ar, ca].some((x) => /\bIA\b|\bGemini\b|cr[eé]dito/.test(semComentario(x))))
+}
 await import('../src/chamada/trava.mjs')
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')
