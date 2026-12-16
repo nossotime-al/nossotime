@@ -921,6 +921,8 @@ teste('vigia da coleta: avisa quando a rotina do Google ou a coleta ficam 2 hora
   // ligado nos lugares certos
   assert.match(ler('.github/workflows/vigia-coleta.yml'), /cron: '25 \* \* \* \*'/)
   assert.match(ler('gcp/rotina.sh'), /vigia-coleta-rodar\.js --batida/)
+  // 16/12: o GitHub rodou o vigia 1 vez em 24 horas; a rotina do Google (toda hora) também confere
+  assert.match(ler('gcp/rotina.sh'), /node vigia-coleta-rodar\.js\) \|\| true/, 'a rotina do Google tem que rodar o vigia da coleta toda hora')
   // 15/12: a varredura (35 min) não guardava nada no balde desde 11/12: a chave do começo vencia. Pega chave nova ao guardar.
   assert.match(ler('gcp/robo-job.sh'), /subir\(\) \{[^\n]*\n\s*TOK=\$\(token\)/, 'robo-job.sh: subir tem que pegar chave nova')
   assert.doesNotMatch(ler('gcp/robo-job.sh'), /curl -sf -X POST/, 'subir não pode falhar calado')

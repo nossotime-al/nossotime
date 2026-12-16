@@ -38,6 +38,9 @@ export ROBO_NA_NUVEM=1
 
 # 15/12 (dono): bate o ponto toda hora; o vigia do GitHub (vigia-coleta.yml) avisa se ficar 2 horas sem bater
 [ -f functions/vigia-coleta-rodar.js ] && (cd functions && node vigia-coleta-rodar.js --batida)
+# 16/12 (dono: "Pode fazer e juntar"): o horário do GitHub atrasa muito (o vigia de hora em hora rodou 1 vez em 24 horas).
+# Aqui a rotina roda toda hora sem falhar: confere a coleta e avisa o dono. O vigia do GitHub fica de reserva (Google parado).
+[ -f functions/vigia-coleta-rodar.js ] && { echo "== vigia da coleta =="; (cd functions && node vigia-coleta-rodar.js) || true; }
 echo "== cobranças =="; (cd functions && node cobrancas-rodar.js)
 # 14/12 (sugestão 3): comandos e tarefas que se repetem toda semana ou todo mês; cria o próximo cartão na hora certa
 echo "== repetições =="; (cd functions && node repeticoes-rodar.js)
