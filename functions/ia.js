@@ -223,6 +223,9 @@ AREA_QUADRO.seguranca = 'seguranca-publica'
 // Item 1 da varredura (dono 16/12): CAUC do Tesouro, liberado ou não para receber convênio e transferência voluntária; todos veem
 QUADROS.cauc = ['cauc']
 QUADROS.obras = ['obras_federais']
+// Item 3 da varredura (dono 16/12): emendas PIX com plano de ação e prestação de contas (Transferegov)
+QUADROS.emendaspix = ['emendas_pix']
+NOMES_QUADRO.emendaspix = 'Emendas PIX (transferências especiais, Transferegov): plano de ação, quem executa, metas, quanto foi executado e relatório de gestão atrasado ou perto do prazo'
 NOMES_QUADRO.obras = 'Obras com dinheiro federal (Obrasgov.br): paradas, inacabadas, atrasadas, em execução e concluídas, por área, com valor e % feito'
 NOMES_QUADRO.cauc = 'Situação no CAUC do Tesouro Nacional: requisitos para receber convênio e transferência voluntária da União (pendências, o que vence logo e há quanto tempo)'
 // Dono 16/12 ("todo painel tem que ter análise, mesmo que os números sejam fixos"): Metas também tem análise. Vão os números

@@ -1127,7 +1127,7 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     && !/from 'firebase\/database'/.test(ca) && /onClick=\{\(\) => abrir\(i\)\}/.test(ca) && /fecharRef\.current = fechar/.test(ca) && /role="dialog" aria-modal="true"/.test(ca))
   trava('CAUC: "!" é pendência, data de hoje é em dia (não vence hoje), folga de 5 dias, avisa na 1ª coleta sem repetir e o dado bom fica',
     /if \(v === '!'\) return \{ situacao: 'pendente'/.test(cj) && /if \(falta < -FOLGA_DIAS\)/.test(cj) && /falta > 0 && falta <= DIAS_AVISO/.test(cj)
-    && /AVISA_NA_PRIMEIRA = new Set\(\['cauc'\]\)/.test(al) && /ref: `cauc-\$\{it\.codigo\}-\$\{it\.pendente_desde\}`/.test(al)
+    && /AVISA_NA_PRIMEIRA = new Set\(\['cauc'[,\]]/.test(al) && /ref: `cauc-\$\{it\.codigo\}-\$\{it\.pendente_desde\}`/.test(al)
     && /mudou o formato do CAUC/.test(cj) && /veio incompleta/.test(cj) && /CAUC: Alagoas com 4 pendências/.test(ler('functions/testar-dados-publicos.js')))
 }
 
@@ -1328,5 +1328,22 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   trava('Alertas: cartão sem a palavra IA nem gasto', ![ar, ca].some((x) => /\bIA\b|\bGemini\b|cr[eé]dito/.test(semComentario(x))))
 }
 await import('../src/chamada/trava.mjs')
+// Item 3 da varredura de dados públicos (dono aprovou 16/12): emendas PIX (Transferegov), logo depois das emendas.
+{
+  const px = ler('src/telas/EmendasPix.tsx'), dt = ler('src/telas/DadosTela.tsx'), pj = ler('functions/emendas-pix.js'), al = ler('functions/alertas.js')
+  trava('Emendas PIX: quadro logo depois das Emendas (Dinheiro que chega), status, página, análise e alertas na própria página',
+    dt.indexOf("{ id: 'emendaspix', nome: 'Emendas PIX', icone: 'dinheiro', assunto: 'Dinheiro que chega' }") === dt.indexOf("{ id: 'emendas', nome: 'Emendas parlamentares'") + dt.slice(dt.indexOf("{ id: 'emendas', nome: 'Emendas parlamentares'")).indexOf("{ id: 'emendaspix'")
+    && /if \(id === 'emendaspix'\) return statusEmendasPix\(px, area\)/.test(dt) && /\{atual === 'emendaspix' && <PainelEmendasPix d=\{px\} area=\{area\}/.test(dt)
+    && /QUADROS\.emendaspix = \['emendas_pix'\]/.test(ler('functions/ia.js')) && /emendaspix: \['emendas_pix'\]/.test(ler('src/telas/Painel.tsx')))
+  const links = [...px.matchAll(/https?:\/\/[^'"`\s)]+/g)].map((m) => m[0])
+  trava('Emendas PIX: único botão para fora é a consulta do Transferegov, em aba nova; secretário só vê a área dele; tela só lê; Referente',
+    links.length === 1 && /^https:\/\/especiais\.transferegov\.sistema\.gov\.br\//.test(links[0]) && /href=\{LINK_PIX\} target="_blank" rel="noopener noreferrer"/.test(px)
+    && /const base = area \? d\.planos\.filter\(\(p\) => p\.area === area\) : d\.planos/.test(px) && !/from 'firebase\/database'/.test(px) && /<Referente d=/.test(px))
+  trava('Emendas PIX: filtro conferido de novo (a API ignora o que não conhece), prazo de 30/06 do TCU, avisa na 1ª coleta sem repetir',
+    /quero\.has\(String\(x\[campo\]\)\)/.test(pj) && /dia > `\$\{Y\}-06-30`/.test(pj) && /mudou o formato da resposta/.test(pj) && /Não achei \$\{lugar\.nome\} entre os beneficiários/.test(pj)
+    && /AVISA_NA_PRIMEIRA = new Set\(\[[^\]]*'emendas_pix'/.test(al) && /ref: `pix-atrasado-\$\{p\.id\}-\$\{p\.prazo_relatorio\}`/.test(al)
+    && /Emendas PIX: só as do cliente/.test(ler('functions/testar-dados-publicos.js')))
+}
+
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

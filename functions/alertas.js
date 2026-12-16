@@ -62,6 +62,33 @@ const COMPARAR = {
     }
     return out
   },
+  // Item 3 da varredura (dono 16/12): emendas PIX. Avisa já na primeira coleta (relatório atrasado pode ser antigo) e
+  // depois só o que mudou: relatório de gestão atrasado, prazo em até 60 dias e plano impedido. Um aviso por plano e prazo.
+  emendas_pix(antigo, novo) {
+    const NOME = require('./emendas-pix').NOME_AREA
+    const reais0 = (v) => (v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
+    const br = (iso) => (iso ? iso.split('-').reverse().join('/') : '')
+    const quem = novo.beneficiario || 'o cliente'
+    const out = []
+    for (const p of novo.planos || []) {
+      const base = { origem: `Transferegov, emenda PIX de ${p.parlamentar}`, area: p.area, area_nome: NOME[p.area] || 'Outras áreas', valor: 0 }
+      const deOnde = `De onde veio: emenda PIX ${p.emenda || ''} (${p.ano}) de ${p.parlamentar}, ${reais0(p.valor)} direto no caixa de ${quem}. Para quê: ${p.objeto.slice(0, 140)}. Executado até agora: ${reais0(p.executado)}.`
+      if (p.prestacao === 'atrasado') {
+        out.push({ ...base, tipo: 'pix_relatorio_atrasado', titulo: `Emenda PIX sem relatório de gestão: ${p.parlamentar} (${p.ano})`.slice(0, 160),
+          texto: `O relatório de gestão do prazo de ${br(p.prazo_relatorio)} não está no Transferegov. ${deOnde} Sem o relatório, o TCU e a CGU podem cobrar e o parlamentar pode deixar de mandar novas emendas.`,
+          ref: `pix-atrasado-${p.id}-${p.prazo_relatorio}` })
+      } else if (p.prestacao === 'vence_logo') {
+        out.push({ ...base, tipo: 'pix_relatorio_vence', titulo: `Emenda PIX: relatório de gestão vence em ${p.dias_prazo} dias`.slice(0, 160),
+          texto: `Pôr no Transferegov até ${br(p.prazo_relatorio)} o relatório de gestão da emenda de ${p.parlamentar}. ${deOnde}`,
+          ref: `pix-vence-${p.id}-${p.prazo_relatorio}` })
+      } else if (p.prestacao === 'impedido') {
+        out.push({ ...base, tipo: 'pix_impedido', titulo: `Emenda PIX impedida: ${p.parlamentar} (${p.ano})`.slice(0, 160),
+          texto: `O plano de ação ${p.plano || ''} está com impedimento: ${p.impedimento || 'motivo não informado'}. Enquanto não resolver, o dinheiro não sai. ${deOnde}`,
+          ref: `pix-impedido-${p.id}` })
+      }
+    }
+    return out
+  },
   // Item 1 da varredura (dono 16/12): CAUC do Tesouro. Avisa já na primeira coleta (a pendência pode ser antiga e o chefe
   // precisa saber), e depois só o que mudou: requisito que ficou pendente, requisito que vence em até 15 dias e a volta
   // a ficar tudo em dia. Cada aviso tem ref própria, então o mesmo problema não repete todo dia.
@@ -478,7 +505,7 @@ const detalhesConvenio = (a, data) => linhasConvenio(a, data).join(' · ')
 
 /** Compara, grava os alertas novos e avisa. Na primeira coleta de uma fonte não gera alerta (senão viria tudo de uma vez). */
 // fontes que avisam já na primeira coleta (o problema pode ser antigo): CAUC
-const AVISA_NA_PRIMEIRA = new Set(['cauc'])
+const AVISA_NA_PRIMEIRA = new Set(['cauc', 'emendas_pix'])
 async function gerarAlertas(inst, fonteId, antigo, novo) {
   const saude = SAUDE[fonteId]
   const regra = saude || COMPARAR[fonteId]

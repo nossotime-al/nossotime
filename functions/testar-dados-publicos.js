@@ -1256,7 +1256,77 @@ teste('Obras federais: formato mudado ou estado sem obra dá erro claro; aviso q
   assert.ok(a && a.area === 'educacao' && a.area_nome === 'Educação' && /Abandono da empresa/.test(a.texto) && /38% feita/.test(a.texto))
   const coleta = require('./coleta'), ia = require('./ia')
   assert.ok(coleta.FONTES.some((x) => x.id === 'obras_federais')); assert.deepStrictEqual(coleta.QUADROS.obras, ['obras_federais']); assert.deepStrictEqual(ia.QUADROS.obras, ['obras_federais'])
-  assert.match(ler('functions/conferencia-coleta.js'), /'cauc', 'obras_federais'\]\) dados\[id\]/)
+  assert.match(ler('functions/conferencia-coleta.js'), /'cauc', 'obras_federais'[^\]]*\]\) dados\[id\]/)
+})
+
+/* ---------- Item 3 da varredura (dono 16/12): emendas PIX do Transferegov */
+function pixFalso({ benef, planos, execs = [], rels = [], metas = [], formato = 'ok', ignoraFiltro = false }) {
+  const pedidos = []
+  const f = async (url) => {
+    pedidos.push(url)
+    const u = new URL(url)
+    const pag = Number(u.searchParams.get('pagina') || 1), tam = Number(u.searchParams.get('tamanho_da_pagina') || 200)
+    const filtro = (l, campo) => { const v = u.searchParams.get(campo); if (!v || ignoraFiltro) return l; const q = new Set(v.split(',')); return l.filter((x) => q.has(String(x[campo]))) }
+    const pagina = (l) => ({ data: l.slice((pag - 1) * tam, pag * tam), total_items: l.length, total_pages: Math.max(1, Math.ceil(l.length / tam)) })
+    let corpo
+    if (formato === 'torto') corpo = { resultado: [] }
+    else if (u.pathname.endsWith('/beneficiarios-especiais')) corpo = pagina(filtro(benef, 'uf_beneficiario'))
+    else if (u.pathname.endsWith('/planos-acao-especiais')) corpo = pagina(filtro(planos, 'id_beneficiario'))
+    else if (u.pathname.endsWith('/executores-especiais')) corpo = pagina(filtro(execs, 'id_plano_acao'))
+    else if (u.pathname.endsWith('/relatorios-gestao-novos-especiais')) corpo = pagina(filtro(rels, 'id_plano_acao'))
+    else if (u.pathname.endsWith('/meta-especiais')) corpo = pagina(filtro(metas, 'id_executor'))
+    return { ok: true, status: 200, json: async () => corpo }
+  }
+  return { f, pedidos }
+}
+const BENEF_PIX = [{ id_beneficiario: 10, cnpj_beneficiario: '12200135000180', nome_beneficiario: 'MUNICIPIO DE MACEIO', uf_beneficiario: 'AL' },
+  { id_beneficiario: 11, cnpj_beneficiario: '12198693000158', nome_beneficiario: 'MUNICIPIO DE ARAPIRACA', uf_beneficiario: 'AL' },
+  { id_beneficiario: 12, cnpj_beneficiario: '12200192000169', nome_beneficiario: 'ESTADO DE ALAGOAS', uf_beneficiario: 'AL' },
+  { id_beneficiario: 13, cnpj_beneficiario: '10572048000128', nome_beneficiario: 'MUNICIPIO DE RECIFE', uf_beneficiario: 'PE' }]
+const PLANO_PIX = (id, ben, ano, extra = {}) => ({ id_plano_acao: id, codigo_plano_acao: `09032024-0${id}`, situacao_plano_acao: 'CIENTE', id_beneficiario: ben, ano_emenda_parlamentar_plano_acao: ano,
+  nome_parlamentar_emenda_plano_acao: 'Fulano de Tal', codigo_emenda_parlamentar_formatado_plano_acao: `${ano}2701000${id}-Fulano de Tal`, valor_custeio_plano_acao: 300000, valor_investimento_plano_acao: 700000,
+  nome_objeto: 'Reforma de unidade', detalhamento_objeto: 'Reforma da UBS do Jacintinho', codigo_descricao_areas_politicas_publicas_plano_acao: '10 - Saúde', ...extra })
+
+teste('Emendas PIX: só as do cliente, prazo do relatório de gestão (TCU 30/06), área, executado e metas', async () => {
+  const pix = require('./emendas-pix')
+  const planos = [PLANO_PIX(1, 10, 2024), PLANO_PIX(2, 10, 2025, { detalhamento_objeto: 'Construção de creche', codigo_descricao_areas_politicas_publicas_plano_acao: '' }),
+    PLANO_PIX(3, 10, 2026), PLANO_PIX(4, 11, 2025), PLANO_PIX(5, 10, 2019), PLANO_PIX(6, 10, 2024, { motivo_impedimento_plano_acao: 'Conta bancária não informada' })]
+  const execs = [{ id_executor: 100, id_plano_acao: 1, nome_executor: 'FUNDO MUNICIPAL DE SAUDE DE MACEIO', objeto_executor: 'Reforma', vl_custeio_executor: 300000, vl_investimento_executor: 700000 }]
+  const rels = [{ id_relatorio_gestao_novo: 900, id_plano_acao: 1, id_executor: 100, data_relatorio_gestao_novo: '2026-05-20', valor_executado_relatorio_gestao_novo: 400000 }]
+  const metas = [{ id_meta: 7, id_executor: 100, sequencial_meta: 1, nome_meta: 'Reformar 1 UBS', qt_unidade_meta: 1, un_medida_meta: 'unidade' }]
+  pix._paraTeste({ fetch: pixFalso({ benef: BENEF_PIX, planos, execs, rels, metas, ignoraFiltro: true }).f, espera: async () => {}, agora: '2026-12-16T12:00:00Z' })
+  const d = await pix.coletarEmendasPix({ tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' }, { cnpjEnte: '12200135000180' })
+  assert.deepStrictEqual(d.planos.map((p) => p.id).sort(), ['1', '2', '3', '6'], 'Arapiraca, Recife e emenda de 2019 ficam fora, mesmo com a API ignorando o filtro')
+  assert.strictEqual(d.planos[0].prestacao, 'impedido'); assert.strictEqual(d.planos[1].id, '2'); assert.strictEqual(d.planos[1].prestacao, 'atrasado', 'emenda de 2025 sem relatório depois de 30/06/2026')
+  assert.strictEqual(d.planos[1].area, 'educacao', 'sem área declarada, o objeto decide')
+  const p1 = d.planos.find((p) => p.id === '1')
+  assert.strictEqual(p1.prestacao, 'em_dia'); assert.strictEqual(p1.executado, 400000); assert.strictEqual(p1.pct_executado, 40); assert.strictEqual(p1.area, 'saude')
+  assert.strictEqual(p1.executores[0].metas[0].nome, 'Reformar 1 UBS'); assert.strictEqual(p1.emenda, '202427010001')
+  assert.strictEqual(d.planos.find((p) => p.id === '3').prestacao, 'em_dia', 'emenda do ano ainda não tem prazo')
+  assert.strictEqual(d.total.atrasados, 1); assert.strictEqual(d.total.impedidos, 1); assert.match(d.periodo_rotulo, /2024 a 2026/)
+  assert.strictEqual(pix.prestacao(2025, [], '2026-05-10').situacao, 'vence_logo'); assert.strictEqual(pix.prestacao(2025, [], '2026-03-01').situacao, 'em_dia')
+  assert.strictEqual(pix.prestacao(2024, [{ data_relatorio_gestao_novo: '2025-06-01' }], '2026-12-16').situacao, 'atrasado', 'relatório de 2025 não vale para o prazo de 2026')
+  // estado: as do estado + o resumo das cidades
+  const e = await pix.coletarEmendasPix({ tipo: 'estado', codigo: '27', nome: 'Alagoas', uf: 'AL' }, { cnpjEnte: '12200192000169' })
+  assert.strictEqual(e.planos.length, 0); assert.strictEqual(e.cidades[0].nome, 'MACEIO'); assert.strictEqual(e.cidades.length, 2)
+})
+
+teste('Emendas PIX: formato mudado ou cliente ausente dá erro claro; avisos na 1ª coleta sem repetir, com de onde veio', async () => {
+  const pix = require('./emendas-pix'), alertas = require('./alertas')
+  pix._paraTeste({ fetch: pixFalso({ benef: [], planos: [], formato: 'torto' }).f, espera: async () => {} })
+  await assert.rejects(pix.coletarEmendasPix({ tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' }, {}), /mudou o formato/)
+  pix._paraTeste({ fetch: pixFalso({ benef: BENEF_PIX, planos: [] }).f })
+  await assert.rejects(pix.coletarEmendasPix({ tipo: 'municipio', codigo: '2700102', nome: 'Água Branca', uf: 'AL' }, { cnpjEnte: '99999999000199' }), /Não achei Água Branca/)
+  const novo = { beneficiario: 'MUNICIPIO DE MACEIO', planos: [{ id: '2', emenda: '202527010002', ano: 2025, parlamentar: 'Fulano', objeto: 'Construção de creche', area: 'educacao', valor: 1e6, executado: 0, prestacao: 'atrasado', prazo_relatorio: '2026-06-30' },
+    { id: '6', ano: 2024, parlamentar: 'Beltrano', objeto: 'Pavimentação', area: 'urbanismo', valor: 5e5, executado: 0, prestacao: 'impedido', impedimento: 'Conta não informada' }] }
+  const inst = 'pref-pix'
+  assert.strictEqual(await alertas.gerarAlertas(inst, 'emendas_pix', null, novo), 2, 'relatório atrasado avisa já na primeira coleta')
+  assert.strictEqual(await alertas.gerarAlertas(inst, 'emendas_pix', { ...novo, coletado_em: 1 }, novo), 0, 'não pode repetir')
+  const a = dados.instituicoes_extensoes[inst].alertas_recursos['pix-atrasado-2-2026-06-30']
+  assert.ok(a && a.area === 'educacao' && /De onde veio: emenda PIX/.test(a.texto) && /30\/06\/2026/.test(a.texto) && /MUNICIPIO DE MACEIO/.test(a.texto), a && a.texto)
+  const coleta = require('./coleta'), ia = require('./ia')
+  assert.ok(coleta.FONTES.some((x) => x.id === 'emendas_pix')); assert.deepStrictEqual(coleta.QUADROS.emendaspix, ['emendas_pix']); assert.deepStrictEqual(ia.QUADROS.emendaspix, ['emendas_pix'])
+  assert.match(ler('functions/conferencia-coleta.js'), /'emendas_pix'[^\]]*\]\) dados\[id\]/)
 })
 
 ;(async () => {
