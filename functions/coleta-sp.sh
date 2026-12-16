@@ -21,4 +21,4 @@ if ! node testar-dados-publicos.js; then
   ROBO_NA_NUVEM=1 ROBO_RESULTADO=resultado-travas-coleta.json node robo-whatsapp-rodar.js || true
   exit 1
 fi
-exec node coleta-rodar.js
+exec node coleta-rodar.js "${INST:-}"

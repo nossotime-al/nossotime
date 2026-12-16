@@ -1,5 +1,8 @@
 #!/bin/bash
 # Publica o motor de coleta de dados públicos (Bloco 1: IBGE alfabetização e as próximas APIs).
+# ANTIGO (16/12): a coleta roda no job de São Paulo (publicar-coleta-sp.sh) e o botão é publicado por publicar-acoes.sh.
+# Este script só fica de registro e não publica nada fora do Brasil.
+echo "Use functions/publicar-coleta-sp.sh (coleta em São Paulo)."; exit 0
 # Roda sozinho todo dia às 6h de Maceió. Rodar no Cloud Shell do projeto timeoperacao-eb6d2.
 set -e
 gcloud config set project timeoperacao-eb6d2

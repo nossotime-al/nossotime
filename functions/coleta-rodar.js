@@ -19,7 +19,12 @@ const { conferirColeta } = require('./conferencia-coleta')
 const { avisarDono } = require('./dono-aviso')
 const extras = []
 const ONDE = process.env.CLOUD_RUN_JOB ? 'google-sao-paulo' : 'github'
-const inst = process.argv[2] || ''
+// 16/12: a coleta só roda dentro do Brasil (job de São Paulo). Fora dele, só com FORA_DO_BRASIL=1 escrito à mão.
+if (!process.env.CLOUD_RUN_JOB && process.env.SO_DECIDIR !== '1' && process.env.FORA_DO_BRASIL !== '1') {
+  console.log('A coleta roda só no Google de São Paulo (dentro do Brasil). Use o workflow "Coleta de dados públicos", que pede a coleta lá.')
+  process.exit(1)
+}
+const inst = process.argv[2] || process.env.INST || ''
 const t0 = Date.now()
 ;(async () => {
   const marca = admin.database().ref('coleta_status/ultima_rodada')
@@ -29,6 +34,13 @@ const t0 = Date.now()
     // coleta das 6h). Com 20 horas, ela achava que o Google tinha parado quando não tinha. Agora: 26 horas (um dia + folga).
     if (u && u.onde !== 'github' && Date.now() - u.em < 26 * 3600e3) {
       console.log(`A coleta de São Paulo já rodou às ${new Date(u.em).toISOString()} (${u.minutos} min). Reserva do GitHub não precisa rodar.`)
+      process.exit(0)
+    }
+    // 16/12 (dono: "nenhum dado vai deixar de rodar dentro do Brasil"): a reserva não coleta daqui (Estados Unidos);
+    // ela pede a coleta ao Google de São Paulo (passo seguinte do coleta-dados.yml) e avisa o dono.
+    if (process.env.SO_DECIDIR === '1') {
+      console.log('A coleta de São Paulo não rodou nas últimas 26 horas: a reserva pede a coleta em São Paulo.')
+      if (process.env.GITHUB_OUTPUT) require('fs').appendFileSync(process.env.GITHUB_OUTPUT, 'precisa=1\n')
       process.exit(0)
     }
     console.log('A coleta de São Paulo não rodou nas últimas 26 horas: a reserva do GitHub faz a coleta.')

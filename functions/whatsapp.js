@@ -269,7 +269,7 @@ function resumoFonte(id, x) {
   const n = (v) => Number(v || 0).toLocaleString('pt-BR')
   if (id === 'sinan') return Object.values(x.doencas || {}).filter((d) => d && d.ultima).map((d) => `${d.nome}: ${n(d.ultima.valor)} casos na semana ${d.ultima.semana}${d.acima ? ' (acima da média)' : ' (dentro da média)'}`).join('\n') || 'Sem casos novos.'
   if (id === 'pni') return Object.values(x.cobertura || {}).filter((c) => c && c.cobertura != null).map((c) => `${c.nome}: ${String(c.cobertura).replace('.', ',')}% (meta ${c.meta}%)`).join('\n')
-  if (id === 'cadunico' && x.ultimo) return `Extrema pobreza: ${n(x.ultimo.extrema_pobreza)} famílias (${x.ultimo.mes_rotulo})\nBolsa Família: ${n(x.ultimo.bolsa_familias)} famílias`
+  if (id === 'cadunico' && x.ultimo) return `Extrema pobreza: ${n(x.ultimo.extrema_pobreza)} ${x.ultimo.medida === 'pessoas' ? 'pessoas' : 'famílias'} (${x.ultimo.cad_mes_rotulo || x.ultimo.mes_rotulo})\nBolsa Família: ${n(x.ultimo.bolsa_familias)} famílias`
   if (id === 'siconfi' && x.minimos) return Object.entries(x.minimos).filter(([, m]) => m).map(([k, m]) => `${k === 'saude' ? 'Saúde' : k === 'educacao' ? 'Educação' : 'FUNDEB'}: ${String(m.aplicado).replace('.', ',')}% (mínimo ${m.minimo}%)`).join('\n')
   if (x.valor != null) return `${n(x.valor)} ${x.unidade || ''}`.trim()
   return 'Dado atualizado no painel.'
@@ -278,7 +278,8 @@ async function atualizarAgora(fone, ref) {
   const alerta = (await db().ref(`instituicoes_extensoes/${ref.inst}/${ref.no}/${ref.alerta}`).get()).val()
   if (!alerta || !alerta.fonte) return texto(fone, 'Esse alerta não existe mais.')
   await texto(fone, 'Buscando o dado agora. Leva alguns segundos.')
-  const r = await require('./coleta').coletarFonteAgora(ref.inst, alerta.fonte)
+  // 16/12 (dono): a busca roda em São Paulo (os sites do governo só abrem do Brasil); este webhook fica nos Estados Unidos
+  const r = await require('./coleta').atualizarNoBrasil(ref.inst, alerta.fonte).catch((x) => ({ ok: [], falhou: [`${alerta.fonte}: ${x.message}`] }))
   const x = (await db().ref(`instituicoes_extensoes/${ref.inst}/indicadores/${alerta.fonte}`).get()).val()
   const hora = new Date().toLocaleTimeString('pt-BR', { timeZone: 'America/Maceio', hour: '2-digit', minute: '2-digit' })
   const falhou = r && r.falhou && r.falhou.length

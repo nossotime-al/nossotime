@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { onValue, ref } from 'firebase/database'
 import { auth, db, INST } from '../lib/firebase'
 import { Desatualizado, type ComFalha } from './Desatualizado'
+import { Referente } from './Referente'
 import { Icone } from '../icones'
 import type { Indicador } from './DadosPublicos'
 import { BotaoRelatorioTela } from './Relatorio'
@@ -48,7 +49,7 @@ type EducacaoInep = { rede?: string; fonte?: string; coletado_em?: number; anos?
   escolas?: Record<string, EscolaInep> }
 type Emendas = { total?: Soma; areas?: Record<string, Soma & { nome: string; emendas?: Emenda[] }>; anos?: number[]; fonte?: string; coletado_em?: number }
 
-const URL_ATUALIZAR = 'https://us-central1-timeoperacao-eb6d2.cloudfunctions.net/atualizarDados'
+const URL_ATUALIZAR = 'https://southamerica-east1-timeoperacao-eb6d2.cloudfunctions.net/atualizarDados'
 // Dono 11/12: "saúde vai ser a página 4 toda, se não caber coloca na 5 ... organize assunto por assunto".
 // Saúde vem primeiro (página 4: rede e atendimento; página 5: mulheres, crianças e doenças), depois as outras fontes.
 const FONTES = [
@@ -314,7 +315,7 @@ function Barras({ linhas, u = '%', max = 100 }: { linhas: { nome: string; valor:
     </div>
   ))}</>
 }
-const Data = ({ em, fonte, d }: { em?: number; fonte?: string; d?: ComFalha }) => <><p className="dp-data"><Icone n="relogio" t={13} /><span>Coletado em {dia(em)} · {fonte}</span></p><Desatualizado d={d} /></>
+const Data = ({ em, fonte, d }: { em?: number; fonte?: string; d?: ComFalha }) => <><Referente d={d as Record<string, unknown>} /><p className="dp-data"><Icone n="relogio" t={13} /><span>Coletado em {dia(em)} · {fonte}</span></p><Desatualizado d={d} /></>
 const UFS: Record<string, string> = { AC: 'Acre', AL: 'Alagoas', AP: 'Amapá', AM: 'Amazonas', BA: 'Bahia', CE: 'Ceará', DF: 'Distrito Federal', ES: 'Espírito Santo', GO: 'Goiás', MA: 'Maranhão', MT: 'Mato Grosso', MS: 'Mato Grosso do Sul', MG: 'Minas Gerais', PA: 'Pará', PB: 'Paraíba', PR: 'Paraná', PE: 'Pernambuco', PI: 'Piauí', RJ: 'Rio de Janeiro', RN: 'Rio Grande do Norte', RS: 'Rio Grande do Sul', RO: 'Rondônia', RR: 'Roraima', SC: 'Santa Catarina', SP: 'São Paulo', SE: 'Sergipe', TO: 'Tocantins' }
 
 type Lugar3 = { pib?: number | null; populacao?: number | null; ano_populacao?: number; pib_per_capita?: number | null; renda_media?: number | null; escolaridade?: { sem_fundamental: number | null; fundamental: number | null; medio: number | null; superior: number | null } }
@@ -642,7 +643,7 @@ function Doencas({ sn, estado }: { sn: SinanDados | null; estado?: boolean }) {
     </section>
   )
 }
-type PniDados = { base_alvo?: string; valor: number; ano: number; ate_mes: number; meses_faltando?: number[]; aviso?: string; aviso_meses?: string; coletado_em?: number; fonte?: string
+type PniDados = { base_alvo?: string; populacao_alvo?: Record<string, number>; meses_lidos?: number[]; valor: number; ano: number; ate_mes: number; meses_faltando?: number[]; aviso?: string; aviso_meses?: string; coletado_em?: number; fonte?: string
   vacinas?: { nome: string; total: number; doses?: { dose: string; n: number }[] }[]; cobertura?: Record<string, { nome: string; meta: number; doses: number; cobertura: number | null; abaixo: boolean }> }
 const MES_NOME = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
 function Vacinacao({ pn: pnBruto, estado }: { pn: PniDados | null; estado?: boolean }) {
@@ -663,7 +664,7 @@ function Vacinacao({ pn: pnBruto, estado }: { pn: PniDados | null; estado?: bool
         {pn.aviso_meses && <p className="dp-aviso">{pn.aviso_meses}</p>}
         {pn.aviso && <p className="dp-aviso">{pn.aviso}</p>}
         <div className="dp-kpis">
-          <div><b>{n(pn.valor)}</b><small>doses aplicadas no ano</small></div>
+          <div><b>{n(pn.valor)}</b><small>{mesAte ? `doses aplicadas de janeiro a ${mesAte} de ${pn.ano}` : 'doses aplicadas no ano'}</small></div>
           {cob.length > 0 && <div><b>{abaixo}</b><small>{abaixo === 1 ? 'vacina abaixo da meta' : 'vacinas abaixo da meta'}</small></div>}
         </div>
         {cob.map((c) => (
@@ -675,6 +676,9 @@ function Vacinacao({ pn: pnBruto, estado }: { pn: PniDados | null; estado?: bool
         ))}
         {semNumero.length > 0 && <p className="dica">Sem doses no arquivo do mês para: {semNumero.map((c) => c.nome).join(', ')}.</p>}
         <p className="dica">Cobertura estimada: doses da dose que completa o esquema, em crianças da idade certa, divididas {pn.base_alvo && pn.base_alvo.startsWith('nascidos') ? `pelos ${pn.base_alvo} ${estado ? 'do estado' : 'da cidade'}, como o Ministério faz` : `pelas crianças ${estado ? 'do estado' : 'da cidade'} no Censo 2022`} (proporcional aos meses do ano).</p>
+        {/* dono 16/12: mostrar a conta inteira, com os números, e explicar quando passa de 100% */}
+        {pn.populacao_alvo && pn.populacao_alvo['0'] > 0 && mesAte && <p className="dica">A conta de {pn.ano}: {n(pn.populacao_alvo['0'])} {pn.base_alvo && pn.base_alvo.startsWith('nascidos') ? `nascidos vivos em um ano (${pn.base_alvo.replace(/^nascidos vivos /, '')})` : 'crianças com menos de 1 ano (Censo 2022)'} × {pn.ate_mes} {pn.ate_mes === 1 ? 'mês' : 'meses'} (janeiro a {mesAte}) ÷ 12 = {n(Math.round(pn.populacao_alvo['0'] * pn.ate_mes / 12))} crianças esperadas nesse período. Cobertura = doses ÷ crianças esperadas.</p>}
+        {cob.some((c) => c.cobertura! > 100) && <p className="dica">Acima de 100% quer dizer que foram aplicadas mais doses do que o número de crianças esperado no período: vacinas em atraso de crianças de meses anteriores ou crianças de fora vacinadas aqui com endereço da cidade.</p>}
         <button className="dp-mais" onClick={() => setVerDoses(!verDoses)}>{verDoses ? 'Esconder doses por vacina' : `Ver doses de todas as ${pn.vacinas?.length ?? 0} vacinas`}</button>
         {verDoses && (pn.vacinas ?? []).map((v) => (
           <div key={v.nome} className="dp-item"><span><b>{v.nome}</b><small>{(v.doses ?? []).slice(0, 4).map((d) => `${d.dose}: ${n(d.n)}`).join(' · ')}</small></span><span className="dp-v"><b>{n(v.total)}</b><small>doses</small></span></div>
@@ -764,14 +768,15 @@ function PainelDatasus({ cn, lt, sn, pn, sh, sa, so, nv, sc2, sv, estado, only }
 
 
 /* ------------------------------------------------------------------ B1-12 Assistência Social (CadÚnico e Bolsa Família) */
-type MesCad = { mes: string; familias: number; pessoas: number; pobreza: number; extrema_pobreza: number; bolsa_familias: number; bolsa_valor: number; mes_rotulo?: string; cad_mes_rotulo?: string }
-type CadUnico = { ultimo?: MesCad; anterior?: MesCad | null; variacao_extrema?: number | null; serie?: MesCad[]; aviso?: string; coletado_em?: number; fonte?: string }
+type MesCad = { mes: string; familias: number; pessoas: number; pobreza: number; extrema_pobreza: number; bolsa_familias: number; bolsa_valor: number; mes_rotulo?: string; cad_mes_rotulo?: string; medida?: 'familias' | 'pessoas' }
+type CadUnico = { ultimo?: MesCad; anterior?: (MesCad & { cad_mes_rotulo?: string }) | null; variacao_extrema?: number | null; serie?: MesCad[]; aviso?: string; coletado_em?: number; fonte?: string }
 function PainelAssistencia({ cu, estado }: { cu: CadUnico | null | undefined; estado?: boolean }) {
   const [ver, setVer] = useState<'extrema_pobreza' | 'familias' | 'bolsa_familias'>('extrema_pobreza')
   if (cu === undefined) return null
   const n = (v: number) => numBR(v || 0)
   const u = cu?.ultimo
-  const serie = (cu?.serie ?? []).filter((m) => (m[ver] || 0) > 0)
+  // famílias (formato antigo) e pessoas (dez/2026) não se misturam no gráfico
+  const serie = (cu?.serie ?? []).filter((m) => (m[ver] || 0) > 0 && (ver === 'bolsa_familias' || (m.medida || 'familias') === (u?.medida || 'familias')))
   const max = Math.max(1, ...serie.map((m) => m[ver]))
   const v = cu?.variacao_extrema
   const rot: Record<typeof ver, string> = { extrema_pobreza: 'Extrema pobreza', familias: 'CadÚnico', bolsa_familias: 'Bolsa Família' }
@@ -783,18 +788,34 @@ function PainelAssistencia({ cu, estado }: { cu: CadUnico | null | undefined; es
       {cu?.aviso && <p className="dp-aviso">{cu.aviso}</p>}
       {u && <>
         {u.familias > 0 && <>
+          {/* 16/12: desde dez/2026 o MDS publica PESSOAS em pobreza e extrema pobreza (perfil do Bolsa Família), não mais famílias */}
+          {u.medida === 'pessoas' ? <>
+          <div className="dp-kpis">
+            <div><b>{n(u.familias)}</b><small>famílias cadastradas em pobreza</small></div>
+            <div><b>{n(u.pobreza)}</b><small>pessoas em pobreza</small></div>
+            <div><b>{n(u.extrema_pobreza)}</b><small>pessoas em extrema pobreza</small></div>
+          </div>
+          {v != null && <p className={'dp-var' + (v > 0 ? ' ruim' : v < 0 ? ' bom' : '')}>Pessoas em extrema pobreza {v > 0 ? 'subiu' : v < 0 ? 'caiu' : 'ficou igual'}{v ? ` ${pct(Math.abs(v))}%` : ''} em relação a {cu?.anterior?.cad_mes_rotulo || cu?.anterior?.mes_rotulo}</p>}
+          <p className="dp-sec">PESSOAS EM POBREZA NO CADÚNICO</p>
+          <Barras max={u.pessoas || u.pobreza + u.extrema_pobreza} linhas={[
+            { nome: 'Extrema pobreza', valor: u.extrema_pobreza, aqui: true, texto: `${n(u.extrema_pobreza)} · ${pct((u.extrema_pobreza / (u.pessoas || 1)) * 100)}%` },
+            { nome: 'Pobreza', valor: u.pobreza, texto: `${n(u.pobreza)} · ${pct((u.pobreza / (u.pessoas || 1)) * 100)}%` },
+          ]} />
+          <p className="dica">O MDS conta pessoas com renda por pessoa de até R$ 218 por mês (perfil do Bolsa Família). O total de famílias de todas as rendas deixou de ser publicado.</p>
+          </> : <>
           <div className="dp-kpis">
             <div><b>{n(u.familias)}</b><small>famílias no CadÚnico</small></div>
             <div><b>{n(u.pobreza)}</b><small>em pobreza</small></div>
             <div><b>{n(u.extrema_pobreza)}</b><small>em extrema pobreza</small></div>
           </div>
-          {v != null && <p className={'dp-var' + (v > 0 ? ' ruim' : v < 0 ? ' bom' : '')}>Extrema pobreza {v > 0 ? 'subiu' : v < 0 ? 'caiu' : 'ficou igual'}{v ? ` ${pct(Math.abs(v))}%` : ''} em relação a {cu?.anterior?.mes_rotulo}</p>}
+          {v != null && <p className={'dp-var' + (v > 0 ? ' ruim' : v < 0 ? ' bom' : '')}>Extrema pobreza {v > 0 ? 'subiu' : v < 0 ? 'caiu' : 'ficou igual'}{v ? ` ${pct(Math.abs(v))}%` : ''} em relação a {cu?.anterior?.cad_mes_rotulo || cu?.anterior?.mes_rotulo}</p>}
           <p className="dp-sec">SITUAÇÃO DAS FAMÍLIAS CADASTRADAS</p>
           <Barras max={u.familias} linhas={[
             { nome: 'Extrema pobreza', valor: u.extrema_pobreza, aqui: true, texto: `${n(u.extrema_pobreza)} · ${pct((u.extrema_pobreza / u.familias) * 100)}%` },
             { nome: 'Pobreza', valor: u.pobreza, texto: `${n(u.pobreza)} · ${pct((u.pobreza / u.familias) * 100)}%` },
             { nome: 'Recebem Bolsa Família', valor: u.bolsa_familias, texto: `${n(u.bolsa_familias)} · ${pct((u.bolsa_familias / u.familias) * 100)}%` },
           ]} />
+          </>}
           {u.cad_mes_rotulo && <p className="dica">Números do CadÚnico de {u.cad_mes_rotulo} (último que o MDS publicou).</p>}
         </>}
         <p className="dp-sec">BOLSA FAMÍLIA</p>

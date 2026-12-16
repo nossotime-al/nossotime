@@ -13,6 +13,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Desatualizado } from './Desatualizado'
 import { Icone } from '../icones'
+import { Referente } from './Referente'
 import { numBR } from '../lib/numero'
 
 type Par = [number, number]
@@ -239,6 +240,7 @@ export function PainelSeguranca({ d, local }: { d: SegurancaSinesp | null | unde
           })}
         </div>
       </div>
+      <Referente d={d as unknown as Record<string, unknown>} />
       <p className="dp-data"><Icone n="relogio" t={13} /><span>Coletado {dia(d.coletado_em)} · Sinesp, Ministério da Justiça · {nomeMes(p.ult)} é o mês mais novo (sai com uns dois meses de atraso)</span></p>
       <Desatualizado d={d} />
       {alvo && <Folha alvo={alvo} d={d} local={local} fechar={() => setAlvo(null)} trocar={setAlvo} />}

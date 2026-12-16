@@ -767,6 +767,14 @@ const LIMITE_PADRAO = 10
 const seg = (t) => `${Math.round((Date.now() - t) / 1000)}s`
 const hora = () => new Date().toISOString().slice(11, 19)
 
+/** Fonte semanal: só pula a coleta se o último dado é bom e COMPLETO. 16/12: antes o dado pela metade (fonte reserva,
+ *  como o Bolsa Família no lugar do CadÚnico, ou cidades ainda sendo lidas, "parcial") ficava 7 dias sem tentar de novo. */
+function precisaColetar(f, ja, agora = Date.now()) {
+  if (!f.intervaloDias) return true
+  if (!ja || !ja.coletado_em || ja.erro || ja.parcial || ja.tentar_amanha) return true
+  return agora - ja.coletado_em >= f.intervaloDias * 864e5
+}
+
 /** Promessa com limite de tempo: passou, rejeita com uma mensagem simples. */
 function comLimite(p, min, nome) {
   let t
@@ -797,7 +805,7 @@ async function coletarInstituicao(inst, grupo, agora, soFontes, { fator = 1, log
     // fonte que muda pouco (ex.: INEP, uma vez por ano): só roda de novo depois de intervaloDias
     if (f.intervaloDias && !lista) {
       const ja = (await db().ref(`${base}/${f.id}`).get()).val()
-      if (ja && ja.coletado_em && !ja.erro && agora - ja.coletado_em < f.intervaloDias * 864e5) { resumo.ok.push(`${f.id} (ainda vale)`); return }
+      if (!precisaColetar(f, ja, agora)) { resumo.ok.push(`${f.id} (ainda vale)`); return }
     }
     const t0 = Date.now()
     const min = Math.max(1, Math.round((LIMITE_MIN[f.id] || LIMITE_PADRAO) * fator))
@@ -868,7 +876,17 @@ async function rodada(soInst, opcoes) {
 async function coletarFonteAgora(inst, fonteId, opcoes) {
   const clientes = Object.values((await db().ref('timeadm/clientes').get()).val() || {}).filter((c) => c && c.id && c.status !== 'suspenso' && instituicaoDe(c) === inst)
   if (!clientes.length) return { inst, ok: [], falhou: ['cliente não achado'] }
-  return coletarInstituicao(inst, clientes, Date.now(), fonteId, opcoes)
+  // 16/12: o botão (site e WhatsApp) roda fora do Brasil; site que só abre do Brasil e já tem dado bom fica para as 6h
+  const pulei = []
+  const lista = []
+  for (const f of [].concat(fonteId)) {
+    const ja = !naBrasil() && SO_DO_BRASIL.includes(f) ? (await db().ref(`instituicoes_extensoes/${inst}/indicadores/${f}`).get()).val() : null
+    if (ja && ja.coletado_em) pulei.push(`${f} (atualiza na coleta das 6h)`); else lista.push(f)
+  }
+  if (!lista.length) return { inst, ok: pulei, falhou: [] }
+  const r = await coletarInstituicao(inst, clientes, Date.now(), lista, opcoes)
+  r.ok.push(...pulei)
+  return r
 }
 
 /* Botão "Atualizar agora" da tela Dados públicos (pedido do dono 06/12). Quem está logado e é membro ativo da
@@ -878,20 +896,63 @@ const ORIGENS = ['https://nossotime.site', 'https://www.nossotime.site']
 // no botão, cada fonte pode usar até metade do limite da coleta diária (a função tem 30 minutos no total)
 const FATOR_BOTAO = 0.5
 const SO_COLETA_DIARIA = ['sisvan', 'emprego_caged', 'seguranca_sinesp'] // arquivos grandes do Ministério: quem lê é a coleta diária, não o botão
+// 16/12 (dono): o botão roda no Google dos Estados Unidos, e estes sites só abrem de endereço do Brasil (vacinação do
+// Ministério, nutrição e portal de Alagoas). Antes o botão tentava, o site recusava (ECONNREFUSED) e a tela mostrava
+// "a fonte não respondeu" sobre um dado que estava certo. Agora o botão não tenta daqui: quem lê é a coleta das 6h,
+// em São Paulo, e o dado bom fica na tela sem aviso de falha.
+const SO_DO_BRASIL = ['pni', 'sisvan', 'repasses_estado']
 // Saúde em duas páginas (dono 11/12): 4 = rede e atendimento, 5 = mulheres, crianças e doenças. Mesma lista em functions/ia.js.
 const QUADROS = { ibge: ['alfabetizacao', 'ibge_perfil'], emendas: ['emendas'], siconfi: ['siconfi'], repasses: ['repasses_estado'],
   educacao: ['educacao_inep'], datasus: ['sih', 'sia', 'cnes', 'leitos', 'rx_hospitais', 'rx_estrutura', 'rx_producao', 'rx_evitaveis', 'rx_aps', 'rx_planos'],
   datasus2: ['sinan', 'pni', 'sim', 'sinasc', 'siscan', 'sisvan', 'rx_vida', 'rx_doencas', 'rx_cancer'], assistencia: ['cadunico'],
   transferencias: ['transferencias_federais'], convenios: ['convenios_federais'], beneficios: ['beneficios_federais'], compras: ['compras_pncp'], educmerenda: ['educacao_gasto'], emprego: ['emprego_caged'], seguranca: ['seguranca_sinesp'], cauc: ['cauc'], obras: ['obras_federais'], emendaspix: ['emendas_pix'] }
+/* 16/12 (dono: "nenhum dado vai deixar de rodar dentro do Brasil"): o botão Atualizar roda no Google de São Paulo
+ * (southamerica-east1), como a coleta das 6h. Os sites de vacinação, nutrição e do portal de Alagoas só abrem do Brasil.
+ * NA_BRASIL=1 vem da publicação em São Paulo; sem ela (publicado em outro lugar por engano) o botão não tenta esses sites. */
+const REGIAO_BRASIL = 'southamerica-east1'
+const URL_ATUALIZAR_BR = `https://${REGIAO_BRASIL}-timeoperacao-eb6d2.cloudfunctions.net/atualizarDados`
+const naBrasil = () => process.env.NA_BRASIL === '1' || Boolean(process.env.CLOUD_RUN_JOB)
+/** Token de identidade do Google da conta-robô do projeto (o WhatsApp pedindo "Atualizar agora")? */
+async function contaDoProjeto(token) {
+  if (!token || token.split('.').length !== 3) return false
+  try {
+    const cab = JSON.parse(Buffer.from(token.split('.')[0], 'base64url').toString())
+    const corpo = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString())
+    // só token do Google (não o do Firebase); a conferência de verdade é a do tokeninfo logo abaixo
+    if (!['https://accounts.google.com', 'accounts.google.com'].includes(corpo.iss) || (cab.typ === 'JWT' && corpo.firebase)) return false
+    const r = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(token)}`, { signal: AbortSignal.timeout(10000) })
+    if (!r.ok) return false
+    const i = await r.json()
+    return i.aud === URL_ATUALIZAR_BR && String(i.email_verified) === 'true' && /(@timeoperacao-eb6d2\.iam\.gserviceaccount\.com|-compute@developer\.gserviceaccount\.com)$/.test(i.email || '')
+  } catch { return false }
+}
+/** Pede ao botão de São Paulo (usado pelo WhatsApp, que roda nos Estados Unidos). */
+async function atualizarNoBrasil(inst, fontes) {
+  const m = await fetch(`http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/identity?audience=${encodeURIComponent(URL_ATUALIZAR_BR)}`, { headers: { 'Metadata-Flavor': 'Google' }, signal: AbortSignal.timeout(10000) })
+  if (!m.ok) throw new Error('sem a conta-robô para pedir a São Paulo')
+  const r = await fetch(URL_ATUALIZAR_BR, { method: 'POST', headers: { Authorization: `Bearer ${await m.text()}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ inst, fontes: [].concat(fontes) }), signal: AbortSignal.timeout(28 * 60e3) })
+  if (!r.ok) throw new Error(`São Paulo respondeu ${r.status}`)
+  return r.json()
+}
+
 functions.http('atualizarDados', async (req, res) => {
   const o = req.get('Origin') || ''
   if (ORIGENS.includes(o) || /^http:\/\/localhost:\d+$/.test(o)) res.set('Access-Control-Allow-Origin', o)
   res.set('Vary', 'Origin'); res.set('Access-Control-Allow-Headers', 'Authorization, Content-Type'); res.set('Access-Control-Allow-Methods', 'POST'); res.set('Cache-Control', 'no-store')
   if (req.method === 'OPTIONS') return res.status(204).send('')
   if (req.method !== 'POST') return res.status(405).send('')
-  let u
-  try { u = await admin.auth().verifyIdToken((req.get('Authorization') || '').replace(/^Bearer /, ''), true) } catch { return res.status(401).json({ erro: 'não autorizado' }) }
+  const token = (req.get('Authorization') || '').replace(/^Bearer /, '')
   const inst = String((req.body && req.body.inst) || '').replace(/[.#$/[\]]/g, '')
+  // 16/12: o "Atualizar agora" do WhatsApp (whatsappWebhook) pede aqui, em São Paulo, com a conta-robô do projeto
+  const robo = await contaDoProjeto(token)
+  if (robo) {
+    const fontes = [].concat((req.body && req.body.fontes) || []).map(String).filter((f) => FONTES.some((x) => x.id === f))
+    if (!inst || !fontes.length) return res.status(400).json({ erro: 'pedido inválido' })
+    const r = await coletarFonteAgora(inst, fontes, { fator: FATOR_BOTAO }).catch((x) => ({ ok: [], falhou: fontes.map((f) => `${f}: ${x.message}`) }))
+    return res.json(r)
+  }
+  let u
+  try { u = await admin.auth().verifyIdToken(token, true) } catch { return res.status(401).json({ erro: 'não autorizado' }) }
   const fontes = QUADROS[String((req.body && req.body.quadro) || '')]
   if (!inst || !fontes) return res.status(400).json({ erro: 'pedido inválido' })
   const orgs = (await db().ref(`instituicoes/${inst}/orgaos`).get()).val() || {}
@@ -907,7 +968,8 @@ functions.http('atualizarDados', async (req, res) => {
     const ja = (await db().ref(`instituicoes_extensoes/${inst}/indicadores/${f}`).get()).val()
     if (ja && ja.tentativa_em && Date.now() - ja.tentativa_em < 5 * 60e3) saida.push({ fonte: f, ok: true, recente: true })
     // SISVAN: arquivo do Ministério de uns 4,6 GB que muda uma vez por ano; quem lê é a coleta diária, não o botão
-    else if (SO_COLETA_DIARIA.includes(f)) saida.push(ja && ja.coletado_em ? { fonte: f, ok: true, recente: true } : { fonte: f, ok: false, erro: 'atualiza na coleta diária (arquivo grande do Ministério)' })
+    else if (!naBrasil() && SO_DO_BRASIL.includes(f) && ja && ja.coletado_em) saida.push({ fonte: f, ok: true, recente: true, nota: 'atualiza na coleta das 6h (o site só abre do Brasil)' })
+    else if (SO_COLETA_DIARIA.includes(f) || (!naBrasil() && SO_DO_BRASIL.includes(f))) saida.push(ja && ja.coletado_em ? { fonte: f, ok: true, recente: true } : { fonte: f, ok: false, erro: 'atualiza na coleta diária (arquivo grande do Ministério)' })
     else pedir.push(f)
   }
   if (pedir.length) {
@@ -921,10 +983,12 @@ functions.http('atualizarDados', async (req, res) => {
 })
 
 functions.http('coletaDados', async (req, res) => {
+  // 16/12: coleta só dentro do Brasil (esta função antiga ficava nos Estados Unidos)
+  if (!naBrasil()) return res.status(409).send('A coleta roda só no Google de São Paulo (job coleta-dados-sp).')
   try {
     const r = await rodada(req.query && req.query.inst ? String(req.query.inst) : '')
     res.status(200).json(r)
   } catch (x) { console.error(x); res.status(500).send(String(x.message || x)) }
 })
 
-module.exports = { QUADROS, FILAS, LIMITE_MIN, DEPOIS, SO_COLETA_DIARIA, comLimite, coletarInstituicao, cotasDoAno, coletarFonteAgora, separarImpostos, nomeDoLugar, ufDoTexto, instituicaoDe, acharLugar, FONTES, rodada, valor, destinoBate, titulo }
+module.exports = { REGIAO_BRASIL, URL_ATUALIZAR_BR, atualizarNoBrasil, contaDoProjeto, naBrasil, QUADROS, FILAS, LIMITE_MIN, DEPOIS, SO_COLETA_DIARIA, SO_DO_BRASIL, precisaColetar, comLimite, coletarInstituicao, cotasDoAno, coletarFonteAgora, separarImpostos, nomeDoLugar, ufDoTexto, instituicaoDe, acharLugar, FONTES, rodada, valor, destinoBate, titulo }

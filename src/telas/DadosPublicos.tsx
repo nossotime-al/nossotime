@@ -4,6 +4,7 @@ import { onValue, ref } from 'firebase/database'
 import { db, INST } from '../lib/firebase'
 import { Desatualizado } from './Desatualizado'
 import { Icone } from '../icones'
+import { Referente } from './Referente'
 import './dados-publicos.css'
 
 /*
@@ -48,6 +49,7 @@ export function VistaIndicador({ d, titulo, sub, abrir }: { d: Indicador | null;
           <div className="dp-trilho"><i style={{ width: `${Math.max(2, Math.min(100, u === '%' ? l.valor : (l.valor / Math.max(...linhas.map((x) => x.valor))) * 100))}%` }} /></div>
         </div>
       ))}
+      {linhas.length > 0 && <Referente d={d as unknown as Record<string, unknown>} />}
       {linhas.length > 0 && <p className="dp-data"><Icone n="relogio" t={13} /><span>Coletado em {dia(d?.coletado_em)} · {d?.fonte ?? 'IBGE'}</span></p>}
       {linhas.length > 0 && <Desatualizado d={d} />}
     </section>

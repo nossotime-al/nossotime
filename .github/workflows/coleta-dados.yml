@@ -1,7 +1,8 @@
 name: Coleta de dados públicos
 # Bloco 1 (APIs): busca os dados públicos de cada cliente e grava no banco. Precisa do segredo FIREBASE_CONTA.
 # 11/12: a coleta principal roda no Google, em São Paulo, às 6h de Maceió (functions/publicar-coleta-sp.sh).
-# Este aqui é a reserva, às 7h: se São Paulo já rodou nas últimas 26 horas, para em ~1 minuto; senão faz a coleta inteira.
+# Este aqui é a reserva, às 7h: se São Paulo já rodou nas últimas 26 horas, para em ~1 minuto; senão PEDE a coleta ao job
+# de São Paulo (16/12, dono: nenhuma coleta fora do Brasil). À mão, também só pede a coleta a São Paulo.
 # 15/12: o GitHub atrasa o horário em até 21 horas; por isso 26 horas e não 20 (com 20 dava alarme falso de madrugada).
 on:
   schedule:
@@ -25,18 +26,26 @@ jobs:
         with: { node-version: 22 }
       - run: npm install --omit=dev --no-audit --no-fund
         working-directory: functions
-      - run: node coleta-rodar.js "$INST"
+      # 16/12 (dono): nenhuma coleta roda fora do Brasil. A reserva só decide se precisa; quem coleta é o job de São Paulo.
+      - id: decidir
+        if: github.event_name == 'schedule'
+        run: node coleta-rodar.js
         working-directory: functions
         env:
           FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
-          PORTAL_TRANSPARENCIA_CHAVE: ${{ secrets.PORTAL_TRANSPARENCIA_CHAVE }}
+          RESERVA: '1'
+          SO_DECIDIR: '1'
+      - uses: google-github-actions/auth@v2
+        if: github.event_name != 'schedule' || steps.decidir.outputs.precisa == '1'
+        with: { credentials_json: '${{ secrets.FIREBASE_CONTA }}' }
+      - uses: google-github-actions/setup-gcloud@v2
+        if: github.event_name != 'schedule' || steps.decidir.outputs.precisa == '1'
+      - name: Coletar no Google de São Paulo (dentro do Brasil)
+        if: github.event_name != 'schedule' || steps.decidir.outputs.precisa == '1'
+        env:
           INST: ${{ github.event.inputs.inst }}
-          # reserva só no horário; à mão roda sempre
-          RESERVA: ${{ github.event_name == 'schedule' && '1' || '0' }}
-          # B1-07: WhatsApp dos alertas fica desligado até a finalização (WHATSAPP_LIGADO=1 liga)
-          WHATSAPP_LIGADO: ${{ secrets.WHATSAPP_LIGADO }}
-          WHATSAPP_TOKEN: ${{ secrets.WHATSAPP_TOKEN }}
-          WHATSAPP_NUMERO_ID: ${{ secrets.WHATSAPP_NUMERO_ID }}
-          WHATSAPP_MODELO: ${{ secrets.WHATSAPP_MODELO }}
-          WHATSAPP_MODELO_SAUDE: ${{ secrets.WHATSAPP_MODELO_SAUDE }}
-          WHATSAPP_MODELO_ALERTA: ${{ secrets.WHATSAPP_MODELO_ALERTA }}
+        run: |
+          gcloud run jobs execute coleta-dados-sp --region=southamerica-east1 --project=timeoperacao-eb6d2 -q \
+            ${INST:+--update-env-vars=INST=$INST} || {
+            echo "Não deu para pedir a coleta em São Paulo."; exit 1; }
+          echo "Coleta pedida em São Paulo. O registro de cada fonte aparece em 'Robôs no Google Cloud' > ver."

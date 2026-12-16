@@ -16,7 +16,11 @@
 const MISOCIAL = 'https://aplicacoes.mds.gov.br/sagi/servicos/misocial'
 const PORTAL = 'https://api.portaldatransparencia.gov.br/api-de-dados'
 const CAMPOS = ['anomes_s', 'codigo_ibge', 'cadunico_tot_fam_i', 'cadunico_tot_pes_i', 'cadunico_tot_fam_pob_i', 'cadunico_tot_fam_ext_pob_i',
-  'qtd_familias_beneficiarias_bolsa_familia_i', 'valor_repassado_bolsa_familia_f']
+  'qtd_familias_beneficiarias_bolsa_familia_i', 'valor_repassado_bolsa_familia_f',
+  // 16/12: quando o MDS voltou ao ar (dez/2026), o total de famílias do CadÚnico sumiu do MI Social. Ficaram as contas do
+  // perfil do Bolsa Família: famílias cadastradas em pobreza e PESSOAS em pobreza e em extrema pobreza.
+  'cadun_qtd_familias_cadastradas_pobreza_pbf_i', 'cadunico_tot_pes_pob_pbf_i', 'cadunico_tot_pes_ext_pob_pbf_i', 'cadunico_tot_pes_pob_e_ext_pob_pbf_i',
+  'qtd_pessoas_beneficiarias_bolsa_familia_i']
 const n = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0)
 const espera = (ms) => new Promise((ok) => setTimeout(ok, ms))
 
@@ -42,9 +46,19 @@ function porMes(docs) {
   for (const d of docs) {
     const k = String(d.anomes_s || '')
     if (!/^\d{6}$/.test(k)) continue
-    const x = m.get(k) || { mes: k, familias: 0, pessoas: 0, pobreza: 0, extrema_pobreza: 0, bolsa_familias: 0, bolsa_valor: 0 }
-    x.familias += n(d.cadunico_tot_fam_i); x.pessoas += n(d.cadunico_tot_pes_i)
-    x.pobreza += n(d.cadunico_tot_fam_pob_i); x.extrema_pobreza += n(d.cadunico_tot_fam_ext_pob_i)
+    const x = m.get(k) || { mes: k, familias: 0, pessoas: 0, pobreza: 0, extrema_pobreza: 0, bolsa_familias: 0, bolsa_valor: 0, bolsa_pessoas: 0 }
+    if (n(d.cadunico_tot_fam_i) > 0) {
+      // formato antigo: famílias no CadÚnico, em pobreza e em extrema pobreza
+      x.medida = 'familias'
+      x.familias += n(d.cadunico_tot_fam_i); x.pessoas += n(d.cadunico_tot_pes_i)
+      x.pobreza += n(d.cadunico_tot_fam_pob_i); x.extrema_pobreza += n(d.cadunico_tot_fam_ext_pob_i)
+    } else if (n(d.cadun_qtd_familias_cadastradas_pobreza_pbf_i) > 0 || n(d.cadunico_tot_pes_ext_pob_pbf_i) > 0) {
+      // formato de dez/2026: famílias cadastradas em pobreza (perfil do Bolsa Família) e PESSOAS em pobreza e extrema pobreza
+      x.medida = 'pessoas'
+      x.familias += n(d.cadun_qtd_familias_cadastradas_pobreza_pbf_i); x.pessoas += n(d.cadunico_tot_pes_pob_e_ext_pob_pbf_i)
+      x.pobreza += n(d.cadunico_tot_pes_pob_pbf_i); x.extrema_pobreza += n(d.cadunico_tot_pes_ext_pob_pbf_i)
+    }
+    x.bolsa_pessoas += n(d.qtd_pessoas_beneficiarias_bolsa_familia_i)
     x.bolsa_familias += n(d.qtd_familias_beneficiarias_bolsa_familia_i); x.bolsa_valor += n(d.valor_repassado_bolsa_familia_f)
     m.set(k, x)
   }
@@ -95,15 +109,27 @@ async function coletarCadunico(lugar, { antigo, cidades = [] } = {}) {
   const ant = meses.length > 1 ? meses[meses.length - 2] : null
   const MES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
   const rotulo = (m) => `${MES[Number(m.slice(4)) - 1]} de ${m.slice(0, 4)}`
-  const variacao = ant && ant.extrema_pobreza && ult.extrema_pobreza ? Math.round(((ult.extrema_pobreza - ant.extrema_pobreza) / ant.extrema_pobreza) * 1000) / 10 : null
-  const manterCad = !ult.familias && antigo && antigo.ultimo && antigo.ultimo.familias
+  // 16/12: o MDS publica o Bolsa Família antes das contas do CadÚnico. O mês mais novo vinha com famílias, pobreza e
+  // extrema pobreza em ZERO e a tela mostrava zero. Agora a parte do CadÚnico vem do mês mais novo que tem esses números.
+  const comCad = meses.filter((m) => m.familias > 0 && m.extrema_pobreza > 0) // mês só com parte das contas não serve
+  const cad = comCad.length ? comCad[comCad.length - 1] : null
+  const cadAnt = comCad.length > 1 && comCad[comCad.length - 2].medida === comCad[comCad.length - 1].medida ? comCad[comCad.length - 2] : null
+  const doCad = cad
+    ? { familias: cad.familias, pessoas: cad.pessoas, pobreza: cad.pobreza, extrema_pobreza: cad.extrema_pobreza, medida: cad.medida || 'familias', cad_mes: cad.mes, ...(cad.mes !== ult.mes ? { cad_mes_rotulo: rotulo(cad.mes) } : {}) }
+    : antigo && antigo.ultimo && antigo.ultimo.familias
+      ? { familias: antigo.ultimo.familias, pessoas: antigo.ultimo.pessoas, pobreza: antigo.ultimo.pobreza, extrema_pobreza: antigo.ultimo.extrema_pobreza, cad_mes: antigo.ultimo.cad_mes || antigo.ultimo.mes, cad_mes_rotulo: antigo.ultimo.cad_mes_rotulo || antigo.ultimo.mes_rotulo }
+      : {}
+  const variacao = cad && cadAnt && cadAnt.extrema_pobreza ? Math.round(((cad.extrema_pobreza - cadAnt.extrema_pobreza) / cadAnt.extrema_pobreza) * 1000) / 10 : null
+  if (!aviso && !doCad.familias) aviso = 'O MDS ainda não publicou as famílias do CadÚnico deste lugar; aparecem quando sair.'
   return {
-    valor: ult.familias || ult.bolsa_familias, unidade: 'famílias', fonte,
-    ultimo: { ...(manterCad ? { ...antigo.ultimo } : {}), ...ult, ...(manterCad ? { familias: antigo.ultimo.familias, pessoas: antigo.ultimo.pessoas, pobreza: antigo.ultimo.pobreza, extrema_pobreza: antigo.ultimo.extrema_pobreza, cad_mes_rotulo: antigo.ultimo.cad_mes_rotulo || antigo.ultimo.mes_rotulo } : {}), mes_rotulo: rotulo(ult.mes) },
-    anterior: ant ? { ...ant, mes_rotulo: rotulo(ant.mes) } : null,
+    valor: doCad.familias || ult.bolsa_familias, unidade: 'famílias', fonte,
+    ultimo: { ...ult, ...doCad, mes_rotulo: rotulo(ult.mes) },
+    anterior: ant ? { ...ant, ...(cadAnt ? { familias: cadAnt.familias, pessoas: cadAnt.pessoas, pobreza: cadAnt.pobreza, extrema_pobreza: cadAnt.extrema_pobreza, cad_mes_rotulo: rotulo(cadAnt.mes) } : {}), mes_rotulo: rotulo(ant.mes) } : null,
     variacao_extrema: variacao,
     serie: meses.slice(-24),
+    // 16/12: veio só da reserva (Bolsa Família): a coleta tenta o MDS de novo amanhã, não daqui a 7 dias
     ...(aviso ? { aviso } : {}),
+    ...(fonte.startsWith('Portal') || !doCad.familias ? { tentar_amanha: true } : {}),
   }
 }
 

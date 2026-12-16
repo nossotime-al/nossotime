@@ -10,6 +10,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Desatualizado } from './Desatualizado'
 import { Icone } from '../icones'
+import { Referente } from './Referente'
 import { numBR } from '../lib/numero'
 
 type Minimo = { aplicado?: number; minimo?: number; valor?: number | null }
@@ -233,6 +234,7 @@ export function PainelEducMerenda({ d, local }: { d: EducacaoGasto | null | unde
           <Meses serie={serie} alto={56} />
         </button>
       ) : <p className="dica">Os repasses da merenda aparecem depois da próxima leitura das transferências da União.</p>}
+      <Referente d={d as unknown as Record<string, unknown>} />
       <p className="dp-data"><Icone n="relogio" t={13} /><span>Coletado em {dia(d.coletado_em)} · {d.fonte || 'Tesouro Nacional (SIOPE) e Portal da Transparência (PNAE)'}</span></p>
       <Desatualizado d={d} />
       {q && <Folha q={q} d={d} fechar={() => setQ(null)} local={local} />}

@@ -94,8 +94,14 @@ evento chamadaUso chamadaUso created '/chamadas_uso/{mes}/{k}' 3
 evento feriasCaixa feriasCaixa created '/instituicoes/{inst}/orgaos/{org}/caixa/{uid}/{id}'
 
 # botão "Atualizar agora" da tela Dados públicos
-gcloud functions deploy atualizarDados $base --entry-point=atualizarDados --memory=1Gi --max-instances=2 --timeout=1800s \
-  --trigger-http --allow-unauthenticated >/dev/null
+VARS_BR="NA_BRASIL=1"
+for k in PORTAL_TRANSPARENCIA_CHAVE WHATSAPP_LIGADO WHATSAPP_TOKEN WHATSAPP_NUMERO_ID; do [ -n "${!k:-}" ] && VARS_BR="$VARS_BR,$k=${!k}"; done
+# 16/12 (dono): o botão "Atualizar agora" roda em São Paulo, dentro do Brasil (os sites do governo só abrem do Brasil).
+# A versão antiga, nos Estados Unidos, sai depois que a de São Paulo está no ar.
+gcloud functions deploy atualizarDados --gen2 --region=southamerica-east1 --runtime=nodejs22 --source=. --quiet \
+  --entry-point=atualizarDados --memory=1Gi --max-instances=2 --timeout=1800s \
+  --trigger-http --allow-unauthenticated --update-env-vars="$VARS_BR" >/dev/null
+gcloud functions delete atualizarDados --gen2 --region=us-central1 --quiet >/dev/null 2>&1 || true
 echo "OK atualizarDados"
 
 # relatório semanal toda segunda às 8h de Maceió

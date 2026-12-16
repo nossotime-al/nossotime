@@ -9,6 +9,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Desatualizado } from './Desatualizado'
 import { Icone } from '../icones'
+import { Referente } from './Referente'
 import { numBR } from '../lib/numero'
 
 export type ContratoPncp = { id: string; objeto?: string; fornecedor?: string; valor?: number; assinado?: string; fim?: string; tipo?: string; link?: string }
@@ -199,6 +200,7 @@ export function PainelCompras({ d, area, governo, local }: { d: ComprasPncp | nu
         )}
       </div>
       {d.parcial && !d.erro && <p className="dica">O PNCP demorou na última busca; parte dos contratos entra na próxima coleta.</p>}
+      <Referente d={d as unknown as Record<string, unknown>} />
       <p className="dp-data"><Icone n="relogio" t={13} /><span>Coletado em {dia(d.coletado_em)} · {d.fonte || 'Portal Nacional de Contratações Públicas (PNCP)'}</span></p>
       <Desatualizado d={d} />
       {item && <Folha item={item} fechar={() => setItem(null)} local={governo ? 'Governo do Estado' : `Prefeitura de ${local}`} />}
