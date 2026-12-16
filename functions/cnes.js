@@ -23,7 +23,12 @@ async function baixar(url) {
     if (!r || !r.ok) return null
     const zip = new AdmZip(Buffer.from(await r.arrayBuffer()))
     const e = zip.getEntries().find((x) => /\.csv$/i.test(x.entryName))
-    return e ? e.getData() : null
+    if (!e) return null
+    const dados = e.getData()
+    // 16/12 (dono: dizer a que data o dado se refere): a data em que o Ministério gerou o arquivo do cadastro
+    const lm = Date.parse(r.headers.get('last-modified') || '')
+    if (Number.isFinite(lm)) dados.atualizado_em = lm
+    return dados
   })()
   cache.set(url, p)
   return p
@@ -112,6 +117,7 @@ async function coletarCnes(lugar) {
   return {
     valor: rede.length, unidade: 'unidades', fonte: 'CNES · Ministério da Saúde',
     rotulo: `Unidades de saúde da rede ${estado ? 'estadual' : 'municipal'}`,
+    ...(buf.atualizado_em ? { dia: new Date(buf.atualizado_em - 3 * 3600e3).toISOString().slice(0, 10) } : {}),
     rede: estado ? 'estadual' : 'municipal',
     total_local: todas.length, por_tipo_local: contar(todas), por_tipo_rede: contar(rede), unidades,
   }

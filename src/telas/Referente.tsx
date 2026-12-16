@@ -32,6 +32,15 @@ const obj = (v: unknown): Qualquer => (v && typeof v === 'object' && !Array.isAr
 export function referenciaDe(d: Qualquer): string | null {
   if (!d) return null
   const u = obj(d.ultimo), p = obj(d.periodo)
+  // educação e merenda: relatório do Tesouro e meses da merenda
+  const ed = obj(d.educacao), me = obj(d.merenda)
+  if (ed || me) {
+    const at = obj(ed?.atual) || (Array.isArray(ed?.anos) ? obj((ed!.anos as unknown[])[(ed!.anos as unknown[]).length - 1]) : null)
+    const serie = Array.isArray(me?.serie) ? (me!.serie as Record<string, unknown>[]) : []
+    const partes = [at?.periodo_rotulo ? `educação: ${at.periodo_rotulo}` : null,
+      serie.length ? `merenda: ${entre(serie[0].mes, serie[serie.length - 1].mes)}` : null].filter(Boolean)
+    if (partes.length) return partes.join('; ')
+  }
   // vacinação: meses lidos do ano
   if (typeof d.ate_mes === 'number' && typeof d.ano === 'number') return d.ate_mes > 1 ? `janeiro a ${MESES[d.ate_mes - 1]} de ${d.ano}` : `janeiro de ${d.ano}`
   if (d.de_mes && d.ate_mes) return entre(d.de_mes, d.ate_mes)
@@ -60,7 +69,7 @@ export function referenciaDe(d: Qualquer): string | null {
   // exames por ano (rastreamento de câncer)
   const ex = obj(d.exames)
   if (ex) { const a = Object.values(ex).map((x) => obj(x)?.ano).filter(Boolean) as number[]; if (a.length) return `até ${Math.max(...a)}` }
-  if (typeof d.dia === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.dia)) return `situação em ${d.dia.slice(8, 10)}/${d.dia.slice(5, 7)}/${d.dia.slice(0, 4)}`
+  if (typeof d.dia === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.dia)) return `${d.unidades ? 'cadastro do CNES de' : 'situação em'} ${d.dia.slice(8, 10)}/${d.dia.slice(5, 7)}/${d.dia.slice(0, 4)}`
   // blocos de dentro (raio-x da saúde, educação e merenda): o primeiro que disser o período
   for (const v of Object.values(d)) {
     const filho = obj(Array.isArray(v) ? v[0] : v)
