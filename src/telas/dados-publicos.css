@@ -442,3 +442,51 @@ a.cc-pncp { display:flex; align-items:center; gap:8px; padding:0 16px; text-deco
 /* 15/12: fonte caiu, o quadro mostra o último dado bom com a data dele */
 .dp-card .dp-velho { margin-top: 6px; color: var(--amar-t); align-items: flex-start }
 .dp-card .dp-velho .ic { margin-top: 1px }
+
+/* Item 1 da varredura (dono aprovou 16/12): situação no CAUC do Tesouro (ca-). Só cores do tema. */
+.ca-grid { display:grid; gap:16px } @media (min-width:900px) { .ca-grid { grid-template-columns:1.2fr 1fr; align-items:start } }
+.ca-heroi { display:grid; gap:4px; padding:16px; border-radius:20px; background:radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--ok) 16%, var(--chip)), var(--chip)); animation:em-entra .4s both }
+.ca-heroi small { font-size:12px; color:var(--suave); font-weight:600 }
+.ca-heroi-l { display:flex; align-items:center; gap:10px; color:var(--ok); margin-top:4px }
+.ca-heroi-l b { font-size:40px; line-height:1.05; letter-spacing:-.03em; font-variant-numeric:tabular-nums }
+.ca-heroi > span:not(.ca-heroi-l):not(.em-a-dois) { font-size:13.5px; color:var(--texto) }
+.ca-heroi.ruim { background:radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--alerta) 14%, var(--chip)), var(--chip)) } .ca-heroi.ruim .ca-heroi-l { color:var(--alerta) }
+.ca-bola { display:inline-block; flex:none; width:10px; height:10px; border-radius:50%; margin-right:6px; vertical-align:middle; background:var(--suave) }
+.ca-bola.bom, .ca-linha.bom .ca-bola { background:var(--ok) }
+.ca-bola.atencao, .ca-linha.atencao .ca-bola { background:var(--ouro) }
+.ca-bola.ruim, .ca-linha.ruim .ca-bola { background:var(--alerta); box-shadow:0 0 0 4px color-mix(in srgb, var(--alerta) 18%, transparent) }
+.ca-linha { grid-template-columns:auto 1fr auto !important }
+.ca-linha > span { display:grid; gap:1px; min-width:0 } .ca-linha b { overflow-wrap:anywhere }
+.ca-linha.ruim small { color:var(--alerta); font-weight:600 } .ca-linha.atencao small { color:var(--ouro); font-weight:600 }
+.ca-sit { display:flex; align-items:center; gap:8px; margin:4px 0 10px; font-weight:700; font-size:14px }
+.ca-sit i { width:10px; height:10px; border-radius:50%; background:var(--suave) }
+.ca-sit.bom { color:var(--ok) } .ca-sit.bom i { background:var(--ok) }
+.ca-sit.atencao { color:var(--ouro) } .ca-sit.atencao i { background:var(--ouro) }
+.ca-sit.ruim { color:var(--alerta) } .ca-sit.ruim i { background:var(--alerta) }
+.ca-a .dp-sec { margin-top:14px }
+@media (prefers-reduced-motion:reduce) { .ca-heroi { animation:none } }
+.ca-folha { -webkit-backdrop-filter:blur(28px) saturate(1.1); backdrop-filter:blur(28px) saturate(1.1) }
+
+/* Item 2 da varredura (dono aprovou 16/12): obras federais do Obrasgov.br (ob-). Só cores do tema. */
+.ob-chips { display:flex; flex-wrap:wrap; gap:8px; margin:14px 0 0 }
+.ob-chips button { all:unset; box-sizing:border-box; cursor:pointer; padding:8px 12px; border-radius:999px; background:var(--chip); color:var(--suave); font-size:13px; font-weight:600; white-space:nowrap }
+.ob-chips button.on { background:color-mix(in srgb, var(--acento) 18%, var(--cartao)); color:color-mix(in oklch, var(--acento) 70%, var(--texto)); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--acento) 55%, transparent) }
+.ob-situ { margin-top:8px }
+.ob-grid { display:grid; gap:16px; margin-top:12px } @media (min-width:900px) { .ob-grid:has(> :nth-child(2)) { grid-template-columns:1.6fr 1fr; align-items:start } }
+.ob-lista { display:grid; gap:8px; min-width:0 }
+.ob-linha { all:unset; box-sizing:border-box; cursor:pointer; display:grid; gap:4px; width:100%; padding:12px 14px; border-radius:16px; background:var(--chip); border-left:4px solid var(--linha); transition:transform .12s, background .15s }
+.ob-linha:hover { background:color-mix(in srgb, var(--acento) 8%, var(--chip)) }
+.ob-linha.ruim { border-left-color:var(--alerta) } .ob-linha.atencao { border-left-color:var(--ouro) } .ob-linha.bom { border-left-color:var(--ok) }
+.ob-linha > b { color:var(--texto); font-size:14px; line-height:1.3; overflow-wrap:anywhere }
+.ob-l-topo { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; min-width:0 } .ob-l-topo small { color:var(--suave); font-size:11.5px; overflow-wrap:anywhere }
+.ob-sit { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--suave) }
+.ob-linha.ruim .ob-sit { color:var(--alerta) } .ob-linha.atencao .ob-sit { color:var(--ouro) } .ob-linha.bom .ob-sit { color:var(--ok) }
+.ob-l-pe { display:grid; grid-template-columns:1fr auto auto 14px; align-items:center; gap:10px; color:var(--suave) }
+.ob-l-pe em { font-style:normal; font-size:12px; font-variant-numeric:tabular-nums } .ob-l-pe strong { color:var(--texto); font-size:13px; font-variant-numeric:tabular-nums; white-space:nowrap }
+.ob-trilho { height:8px; border-radius:6px; background:color-mix(in srgb, var(--linha) 70%, transparent); overflow:hidden } .ob-trilho i { display:block; height:100%; border-radius:6px; background:var(--acento); animation:cc-cresce .9s cubic-bezier(.2,.8,.2,1) both; transform-origin:left }
+.ob-linha.ruim .ob-trilho i { background:var(--alerta) } .ob-linha.bom .ob-trilho i { background:var(--ok) }
+.ob-sem { font-size:11.5px }
+.ob-ficha { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px 16px; margin:10px 0 }
+.ob-ficha p { margin:0; display:grid; gap:2px } .ob-ficha small { color:var(--suave); font-size:11.5px } .ob-ficha b { color:var(--texto); font-size:14px; overflow-wrap:anywhere }
+.ob-cid { cursor:default; grid-template-columns:1fr auto !important }
+@media (prefers-reduced-motion:reduce) { .ob-trilho i { animation:none } }

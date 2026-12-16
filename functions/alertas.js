@@ -40,6 +40,55 @@ function areaDoOrgao(nome = '') {
 
 /* ------------------------------------------------------------------ comparar (uma regra por fonte) */
 const COMPARAR = {
+  // Item 2 da varredura (dono 16/12): obra federal que parou (Paralisada ou Inacabada) ou que passou do prazo, uma vez por obra.
+  obras_federais(antigo, novo) {
+    const antes = new Map(((antigo && antigo.obras) || []).map((o) => [o.id, o]))
+    const reais0 = (v) => (v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
+    const br = (iso) => (iso ? iso.split('-').reverse().join('/') : '')
+    const out = []
+    for (const o of novo.obras || []) {
+      const a = antes.get(o.id)
+      if (!a) continue // obra que só apareceu agora na lista não é "parou agora"
+      const onde = o.cidades && o.cidades.length ? ` em ${o.cidades.join(', ')}` : ''
+      if ((o.situacao === 'Paralisada' || o.situacao === 'Inacabada') && a.situacao !== o.situacao) {
+        out.push({ tipo: 'obra_parada', titulo: `Obra ${o.situacao.toLowerCase()}: ${o.nome}`.slice(0, 160), origem: 'Obrasgov.br', area: o.area, area_nome: require('./obras').NOME_AREA[o.area] || 'Outras áreas', valor: 0,
+          texto: `A obra${onde} (${reais0(o.valor)} previstos${o.percentual != null ? `, ${Math.round(o.percentual)}% feita` : ''}) passou de "${a.situacao}" para "${o.situacao}"${o.motivos ? `. Motivo informado: ${o.motivos.join('; ')}` : ''}.`,
+          ref: `obra-${o.id}-${o.situacao}` })
+      } else if (o.atrasada && !a.atrasada) {
+        out.push({ tipo: 'obra_atrasada', titulo: `Obra passou do prazo: ${o.nome}`.slice(0, 160), origem: 'Obrasgov.br', area: o.area, area_nome: require('./obras').NOME_AREA[o.area] || 'Outras áreas', valor: 0,
+          texto: `A obra${onde} devia terminar em ${br(o.fim_previsto)} e ainda está "${o.situacao}"${o.percentual != null ? ` com ${Math.round(o.percentual)}% feita` : ''}.`,
+          ref: `obra-prazo-${o.id}-${o.fim_previsto}` })
+      }
+    }
+    return out
+  },
+  // Item 1 da varredura (dono 16/12): CAUC do Tesouro. Avisa já na primeira coleta (a pendência pode ser antiga e o chefe
+  // precisa saber), e depois só o que mudou: requisito que ficou pendente, requisito que vence em até 15 dias e a volta
+  // a ficar tudo em dia. Cada aviso tem ref própria, então o mesmo problema não repete todo dia.
+  cauc(antigo, novo) {
+    const out = []
+    const ente = novo.ente || 'o cliente'
+    const br = (iso) => (iso ? iso.split('-').reverse().join('/') : '')
+    const NOME_AREA = { saude: 'Saúde', educacao: 'Educação' }
+    for (const it of novo.itens || []) {
+      const area = it.area || 'todas', area_nome = NOME_AREA[it.area] || 'Todas as áreas'
+      if (it.situacao === 'pendente' || it.situacao === 'vencido') {
+        out.push({ tipo: 'cauc_pendente', titulo: `CAUC: pendência em ${it.nome}`, origem: 'Tesouro Nacional (CAUC)', area, area_nome, valor: 0,
+          texto: `${it.nome} (item ${it.codigo}) está pendente no CAUC desde ${br(it.pendente_desde)}. Enquanto não resolver, ${ente} não recebe convênio nem transferência voluntária da União.`,
+          ref: `cauc-${it.codigo}-${it.pendente_desde}` })
+      } else if (it.situacao === 'vence_logo') {
+        out.push({ tipo: 'cauc_vence', titulo: `CAUC: ${it.nome} vence em ${it.dias} dia${it.dias === 1 ? '' : 's'}`, origem: 'Tesouro Nacional (CAUC)', area, area_nome, valor: 0,
+          texto: `${it.nome} (item ${it.codigo}) vale até ${br(it.validade)}. Renove antes para ${ente} não ficar pendente no CAUC.`,
+          ref: `cauc-vence-${it.codigo}-${it.validade}` })
+      }
+    }
+    if (antigo && antigo.pendentes > 0 && novo.pendentes === 0) {
+      out.push({ tipo: 'cauc_regular', titulo: 'CAUC: tudo em dia', origem: 'Tesouro Nacional (CAUC)', area: 'todas', area_nome: 'Todas as áreas', valor: 0,
+        texto: `${ente} ficou sem pendências no CAUC em ${br(novo.data_pesquisa)} e pode voltar a receber convênio e transferência voluntária da União.`,
+        ref: `cauc-regular-${novo.data_pesquisa}` })
+    }
+    return out
+  },
   emendas(antigo, novo) {
     const velhas = new Map()
     for (const a of Object.values(antigo.areas || {})) for (const e of a.emendas || []) velhas.set(e.codigo, e)
@@ -428,11 +477,13 @@ function linhasConvenio(a, data) {
 const detalhesConvenio = (a, data) => linhasConvenio(a, data).join(' · ')
 
 /** Compara, grava os alertas novos e avisa. Na primeira coleta de uma fonte não gera alerta (senão viria tudo de uma vez). */
+// fontes que avisam já na primeira coleta (o problema pode ser antigo): CAUC
+const AVISA_NA_PRIMEIRA = new Set(['cauc'])
 async function gerarAlertas(inst, fonteId, antigo, novo) {
   const saude = SAUDE[fonteId]
   const regra = saude || COMPARAR[fonteId]
   if (!regra) return 0
-  if (!saude && (!antigo || !antigo.coletado_em)) return 0
+  if (!saude && !AVISA_NA_PRIMEIRA.has(fonteId) && (!antigo || !antigo.coletado_em)) return 0
   const lista = regra(antigo, novo)
   let novos = 0
   for (const a of lista) {

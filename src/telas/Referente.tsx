@@ -69,6 +69,13 @@ export function referenciaDe(d: Qualquer): string | null {
   // exames por ano (rastreamento de câncer)
   const ex = obj(d.exames)
   if (ex) { const a = Object.values(ex).map((x) => obj(x)?.ano).filter(Boolean) as number[]; if (a.length) return `até ${Math.max(...a)}` }
+  // CAUC: a situação é a do dia da pesquisa do Tesouro
+  if (typeof d.data_pesquisa === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.data_pesquisa)) return `situação do CAUC em ${d.data_pesquisa.slice(8, 10)}/${d.data_pesquisa.slice(5, 7)}/${d.data_pesquisa.slice(0, 4)}`
+  // obras: situação mais nova que os responsáveis informaram
+  if (Array.isArray(d.obras)) {
+    const a = (d.obras as unknown[]).map((o) => obj(o)?.atualizado).filter((x): x is string => typeof x === 'string' && /^\d{4}-\d{2}-\d{2}/.test(x)).sort()
+    if (a.length) { const u = a[a.length - 1]; return `situação informada até ${u.slice(8, 10)}/${u.slice(5, 7)}/${u.slice(0, 4)}` }
+  }
   if (typeof d.dia === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.dia)) return `${d.unidades ? 'cadastro do CNES de' : 'situação em'} ${d.dia.slice(8, 10)}/${d.dia.slice(5, 7)}/${d.dia.slice(0, 4)}`
   // blocos de dentro (raio-x da saúde, educação e merenda): o primeiro que disser o período
   for (const v of Object.values(d)) {
