@@ -1054,6 +1054,16 @@ teste('Vacinação: cobertura usa o último ano COMPLETO de nascidos e lê os me
   const sn = [{ ano: 2022, nascidos: 13200 }, { ano: 2023, nascidos: 13100 }, { ano: 2024, nascidos: 12900 }, { ano: 2025, nascidos: 12971 }, { ano: 2026, nascidos: 8177 }]
   assert.strictEqual(sn[anoCompletoSinasc(sn)].ano, 2025, 'ano pela metade (2026) virou base da cobertura: deu 150%')
   assert.strictEqual(sn[anoCompletoSinasc(sn.slice(0, 4))].ano, 2025)
+  // dose em código (arquivo de 2026): 38 é reforço (não 3ª dose), 9 é dose única, VFA é febre amarela
+  const { doseTexto, VACINAS } = require('./pni')
+  const conta = (sigla, cod) => VACINAS.filter((k) => k.busca.test(sigla.toLowerCase()) && k.dose.test(doseTexto(cod).normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase())).map((k) => k.id)
+  assert.deepStrictEqual(conta('PENTA', '38'), [], 'reforço (código 38) contava como 3ª dose da Penta')
+  assert.deepStrictEqual(conta('PENTA', '3'), ['penta'])
+  assert.deepStrictEqual(conta('BCG', '9'), ['bcg'], 'BCG dose única (código 9) não contava')
+  assert.deepStrictEqual(conta('VFA', '9'), ['febre_amarela'], 'febre amarela (VFA) ficava sem número')
+  assert.deepStrictEqual(conta('VFA', '38'), [], 'reforço da febre amarela não é a dose da cobertura')
+  assert.deepStrictEqual(conta('ROTA', '2'), ['rotavirus'])
+  for (const c of ['32', '39', '99']) assert.deepStrictEqual(conta('PENTA', c), [], `código ${c} contava como dose da Penta`)
   const pni = ler('functions/pni.js')
   assert.match(pni, /faltando\.length \? \{ parcial: true \}/, 'meses de vacinação por ler esperavam 7 dias (ficou só janeiro a março)')
   const tela = ler('src/telas/DadosTela.tsx')

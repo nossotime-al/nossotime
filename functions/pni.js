@@ -24,21 +24,28 @@ const readline = require('readline')
 
 const PORTAL = 'https://dadosabertos.saude.gov.br/api/3/action/package_show?id='
 const BUSCA = 'https://dadosabertos.saude.gov.br/api/3/action/package_search?rows=20&q='
+const VERSAO_LEITURA = 2 // sobe quando muda a forma de contar as doses: os meses guardados são lidos de novo
 const MAX_MESES = Number(process.env.PNI_MAX_MESES || 3)
 
 /** Vacinas do calendário infantil com a dose que conta para a cobertura e a meta do Ministério. */
 const VACINAS = [
-  { id: 'bcg', nome: 'BCG', busca: /\bbcg\b/, dose: /unica|dose$|^dose|1/, idade: 0, meta: 90 },
+  { id: 'bcg', nome: 'BCG', busca: /\bbcg\b/, dose: /unica|^dose$|^1/, idade: 0, meta: 90 },
   { id: 'rotavirus', nome: 'Rotavírus', busca: /rota/, dose: /\b2/, idade: 0, meta: 90 },
   { id: 'pneumo10', nome: 'Pneumocócica 10', busca: /pneumo.*10|pncc?10|vpc10/, dose: /\b2/, idade: 0, meta: 95 },
   { id: 'meningo_c', nome: 'Meningocócica C', busca: /meningo.*\bc\b|menc/, dose: /\b2/, idade: 0, meta: 95 },
   { id: 'penta', nome: 'Penta', busca: /penta/, dose: /\b3/, idade: 0, meta: 95 },
   { id: 'polio', nome: 'Poliomielite (VIP)', busca: /\bvip\b|polio.*inativ/, dose: /\b3/, idade: 0, meta: 95 },
-  { id: 'febre_amarela', nome: 'Febre amarela', busca: /febre amarela|\bfa\b/, dose: /\b1|unica|inicial/, idade: 0, meta: 95 },
+  { id: 'febre_amarela', nome: 'Febre amarela', busca: /febre amarela|\bv?fa\b/, dose: /^1|unica|inicial|^dose$/, idade: 0, meta: 95 },
   { id: 'triplice_viral', nome: 'Tríplice viral (1ª dose)', busca: /triplice viral|\bscr\b|sarampo/, dose: /\b1/, idade: 1, meta: 95 },
-  { id: 'hepatite_a', nome: 'Hepatite A', busca: /hepatite a\b|\bhepa\b/, dose: /\b1|unica|dose/, idade: 1, meta: 95 },
+  { id: 'hepatite_a', nome: 'Hepatite A', busca: /hepatite a\b|\bhepa\b|\bha( ?inf| virossomal)?\b/, dose: /^1|unica|^dose$/, idade: 1, meta: 95 },
 ]
 
+/* 16/12: no arquivo de 2026 a dose vem em CÓDIGO ("9", "8", "38"...) e a vacina em sigla ("VFA", "BCG"). Antes o "38"
+ * (reforço) contava como 3ª dose da Penta, o "9" (dose única) da BCG não contava e a febre amarela (VFA) ficava sem número.
+ * Tabela de doses do Ministério (SI-PNI / e-SUS): */
+const DOSE_COD = { 1: '1ª dose', 2: '2ª dose', 3: '3ª dose', 4: '4ª dose', 5: '5ª dose', 6: 'reforço R1', 7: 'reforço R2', 8: 'dose', 9: 'dose única',
+  10: 'revacinação', 36: 'dose inicial', 37: 'dose adicional', 38: 'reforço', 39: 'reforço R3', 40: 'reforço R4', 41: 'reforço R5', 42: 'reforço R6', 57: 'dose zero', 58: 'reforço zero' }
+const doseTexto = (d) => { const t = String(d || '').trim(); return /^\d+$/.test(t) ? DOSE_COD[Number(t)] || 'outra dose' : t }
 const sem = (t) => String(t || '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim()
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
 const NOMES = ['janeiro', 'fevereiro', 'marco', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
@@ -267,7 +274,7 @@ async function resumirMes(arq, lugar) {
     else if (!String(mun).startsWith(cod6)) continue
     linhas++
     const nome = (iVac >= 0 ? v[iVac] : '') || (iSig >= 0 ? v[iSig] : '') || 'Sem nome'
-    const dose = (iDose >= 0 ? v[iDose] : '') || 'Dose'
+    const dose = doseTexto((iDose >= 0 ? v[iDose] : '') || 'Dose')
     const x = (vacinas[nome] ||= { total: 0, doses: {} })
     x.total++
     x.doses[dose] = (x.doses[dose] || 0) + 1
@@ -327,16 +334,17 @@ async function coletarPni(lugar, { mesesFeitos = {}, gravarMes, nascidos } = {})
   let feitos = 0
   for (const a of lista) {
     const chave = `${anoUsado}-${String(a.mes).padStart(2, '0')}`
-    const fechado = meses[chave] && a.mes !== ultimoMes
+    // 16/12: mês lido antes da tabela de códigos de dose (versão 1) é lido de novo
+    const fechado = meses[chave] && meses[chave].versao === VERSAO_LEITURA && a.mes !== ultimoMes
     if (fechado) continue
     if (feitos >= MAX_MESES) break
     const arq = LER_DA_REDE ? { url: a.url } : await baixarParaDisco(a.url)
     const r = await resumirMes(arq, lugar)
-    meses[chave] = { ...r, url: a.url, lido_em: Date.now() }
+    meses[chave] = { ...r, url: a.url, lido_em: Date.now(), versao: VERSAO_LEITURA }
     if (gravarMes) await gravarMes(chave, meses[chave])
     feitos++
   }
-  const doAno = Object.entries(meses).filter(([k]) => k.startsWith(String(anoUsado))).sort()
+  const doAno = Object.entries(meses).filter(([k, m]) => k.startsWith(String(anoUsado)) && m && m.versao === VERSAO_LEITURA).sort()
   if (!doAno.length) throw new Error('Nenhum mês de vacinação lido ainda.')
   const vacinas = {}, alvo = {}
   for (const [, m] of doAno) {
@@ -349,7 +357,7 @@ async function coletarPni(lugar, { mesesFeitos = {}, gravarMes, nascidos } = {})
   }
   const mesesLidos = doAno.map(([k]) => Number(k.slice(5)))
   const ateMes = Math.max(...mesesLidos)
-  const faltando = lista.filter((a) => !meses[`${anoUsado}-${String(a.mes).padStart(2, '0')}`]).map((a) => a.mes)
+  const faltando = lista.filter((a) => { const m = meses[`${anoUsado}-${String(a.mes).padStart(2, '0')}`]; return !m || m.versao !== VERSAO_LEITURA }).map((a) => a.mes)
   // nascidos vivos (SINASC) quando já coletados; senão o Censo 2022
   let pop = {}, base_alvo = 'Censo 2022 (IBGE)'
   const sn = nascidos && Array.isArray(nascidos.serie) ? nascidos.serie.filter((x) => x && x.nascidos) : []
@@ -366,7 +374,8 @@ async function coletarPni(lugar, { mesesFeitos = {}, gravarMes, nascidos } = {})
     const base = pop[k.idade]
     const doses = alvo[k.id] || 0
     // sem nenhuma dose no arquivo: não dá para afirmar cobertura zero (pode ser nome diferente no arquivo); fica sem número
-    const pct = base && doses ? Math.round((doses / (base * (ateMes / 12))) * 1000) / 10 : null
+    // proporcional aos meses que entraram na conta (iguais a janeiro..ateMes quando nenhum faltou)
+    const pct = base && doses ? Math.round((doses / (base * (mesesLidos.length / 12))) * 1000) / 10 : null
     cobertura[k.id] = { nome: k.nome, meta: k.meta, doses, cobertura: pct, abaixo: pct != null && pct < k.meta }
   }
   const temCobertura = Object.values(cobertura).some((c) => c.cobertura != null)
@@ -385,4 +394,4 @@ async function coletarPni(lugar, { mesesFeitos = {}, gravarMes, nascidos } = {})
   }
 }
 
-module.exports = { anoCompletoSinasc, coletarPni, resumirMes, VACINAS, arquivosDoAno, recursosDaPagina, arquivoDaPagina, fluxoCsv }
+module.exports = { doseTexto, anoCompletoSinasc, coletarPni, resumirMes, VACINAS, arquivosDoAno, recursosDaPagina, arquivoDaPagina, fluxoCsv }
