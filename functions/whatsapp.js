@@ -278,7 +278,8 @@ async function atualizarAgora(fone, ref) {
   const alerta = (await db().ref(`instituicoes_extensoes/${ref.inst}/${ref.no}/${ref.alerta}`).get()).val()
   if (!alerta || !alerta.fonte) return texto(fone, 'Esse alerta não existe mais.')
   await texto(fone, 'Buscando o dado agora. Leva alguns segundos.')
-  const r = await require('./coleta').coletarFonteAgora(ref.inst, alerta.fonte)
+  // 16/12 (dono): a busca roda em São Paulo (os sites do governo só abrem do Brasil); este webhook fica nos Estados Unidos
+  const r = await require('./coleta').atualizarNoBrasil(ref.inst, alerta.fonte).catch((x) => ({ ok: [], falhou: [`${alerta.fonte}: ${x.message}`] }))
   const x = (await db().ref(`instituicoes_extensoes/${ref.inst}/indicadores/${alerta.fonte}`).get()).val()
   const hora = new Date().toLocaleTimeString('pt-BR', { timeZone: 'America/Maceio', hour: '2-digit', minute: '2-digit' })
   const falhou = r && r.falhou && r.falhou.length

@@ -20,7 +20,14 @@ jobs:
         working-directory: functions
         env:
           FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
-      - name: Sonda do CadÚnico (temporária)
-        working-directory: functions
+      - uses: google-github-actions/auth@v2
+        with: { credentials_json: '${{ secrets.FIREBASE_CONTA }}' }
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Onde roda cada robô (todo dado tem que ser buscado dentro do Brasil)
         run: |
-          node -e "const c=require('./cadunico');(async()=>{for(const l of [{tipo:'municipio',codigo:'2704302',uf:'AL',nome:'Maceió'},{tipo:'estado',codigo:'27',uf:'AL',nome:'Alagoas'}]){try{const r=await c.coletarCadunico(l,{});console.log(l.nome,r.fonte,JSON.stringify(r.ultimo),r.serie.length,r.aviso||'')}catch(x){console.log(l.nome,'ERRO',x.message)}}})()"
+          echo "== funções de coleta e onde estão =="
+          gcloud functions list --project=timeoperacao-eb6d2 --format='value(name.basename(),region)' 2>/dev/null | grep -Ei 'coleta|atualizar|whatsapp' || true
+          echo "== despertadores =="
+          for loc in us-central1 southamerica-east1; do gcloud scheduler jobs list --location=$loc --project=timeoperacao-eb6d2 --format='value(name.basename(),schedule,state)' 2>/dev/null | sed "s|^|$loc  |"; done
+          echo "== jobs =="
+          gcloud run jobs list --project=timeoperacao-eb6d2 --format='value(metadata.name,region)' 2>/dev/null || true

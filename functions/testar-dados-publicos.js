@@ -935,6 +935,120 @@ teste('PNCP no limite (429) espera e tenta de novo; Transferências param antes 
   assert.match(ler('functions/federal.js'), /limiteMs \? Math\.max\(60e3, Math\.round\(limiteMs \* 0\.75\)\)/)
 })
 
+
+/* ---------- 16/12 (dono): revisão das páginas 4 a 18 */
+teste('Nutrição (SISVAN): lê o arquivo inteiro (não só o 1º pedaço), um download para todos e não trava (16/12)', async () => {
+  const zlib = require('zlib')
+  const { Readable } = require('stream')
+  const sv = require('./sisvan')
+  assert.doesNotMatch(ler('functions/sisvan.js'), /for await \(const \w+ of corpo\)/, 'ler o cabeçalho com "for await ... break" fecha o download (a Nutrição nunca teve dado)')
+  const cab = '"CO_ACOMPANHAMENTO";"CO_MUNICIPIO_IBGE";"SG_UF";NU_FASE_VIDA;"DS_FASE_VIDA";"NU_COMPETENCIA";"CRI. IMC X IDADE";"ADO. IMC X IDADE";"CO_ESTADO_NUTRI_ADULTO";"CO_ESTADO_NUTRI_IDOSO";"CO_ESTADO_NUTRI_IMC_SEMGEST"'
+  const linhas = [cab]
+  for (let i = 0; i < 60000; i++) linhas.push(`"${(i * 2654435761) % 1e9}";` + (i % 3 === 0 ? '"270430";"AL";3;"5 anos a < 7 anos";"202303";"Obesidade";"";"";"";""' : i % 3 === 1 ? '"270030";"AL";7;"Adulto";"202304";"";"";"Eutrófico";"";""' : '"355030";"SP";7;"Adulto";"202304";"";"";"Obesidade";"";""'))
+  const dadosZ = zlib.deflateRawSync(Buffer.from(linhas.join('\n') + '\n'))
+  const nome = Buffer.from('sisvan.csv')
+  const h = Buffer.alloc(30); h.writeUInt32LE(0x04034b50, 0); h.writeUInt16LE(8, 8); h.writeUInt16LE(nome.length, 26); h.writeUInt16LE(0, 28)
+  const zip = Buffer.concat([h, nome, dadosZ])
+  assert.ok(zip.length > 3 * 16384, 'arquivo de teste pequeno demais')
+  let aberturas = 0
+  const abrir = async () => { aberturas++; const ped = []; for (let k = 0; k < zip.length; k += 4096) ped.push(zip.subarray(k, k + 4096)); return { ok: true, headers: { get: () => String(zip.length) }, body: Readable.from(ped) } }
+  process.env.SISVAN_JUNTAR_MS = '20'
+  const [mun, uf] = await Promise.all([sv.lerAnoJunto(2023, { tipo: 'municipio', codigo: '2704302', uf: 'AL' }, { abrir }), sv.lerAnoJunto(2023, { tipo: 'estado', codigo: '27', uf: 'AL' }, { abrir })])
+  assert.strictEqual(mun.atendimentos, 20000, 'não contou todas as linhas da cidade: ' + mun.atendimentos)
+  assert.strictEqual(mun.faixas.criancas.obesidade, 20000)
+  assert.strictEqual(uf.atendimentos, 40000, 'estado tem que somar todas as cidades dele: ' + uf.atendimentos)
+  assert.strictEqual(aberturas, 1, 'cada cliente baixou os 4,6 GB de novo: ' + aberturas)
+  // arquivo que para de chegar: o vigia corta e dá erro claro, sem ficar preso até o limite da coleta
+  process.env.SISVAN_VIGIA_MS = '30'; process.env.SISVAN_MAX_MIN = '0.002'
+  const parado = async () => ({ ok: true, headers: { get: () => '999999999' }, body: new Readable({ read() {} }) })
+  const t0 = Date.now()
+  await assert.rejects(sv.lerAnoLugares(2023, [{ tipo: 'estado', codigo: '27', uf: 'AL' }], { abrir: parado }), /não termina/)
+  assert.ok(Date.now() - t0 < 5000, 'leitura parada travou')
+  delete process.env.SISVAN_VIGIA_MS; delete process.env.SISVAN_MAX_MIN
+})
+
+teste('Assistência (CadÚnico): famílias e pobreza vêm do mês mais novo publicado, nunca zero; reserva tenta amanhã (16/12)', async () => {
+  const cu = require('./cadunico')
+  const docs = [
+    { anomes_s: '202611', codigo_ibge: '270430', cadunico_tot_fam_i: 0, cadunico_tot_fam_ext_pob_i: 0, qtd_familias_beneficiarias_bolsa_familia_i: 105606, valor_repassado_bolsa_familia_f: 82547128 },
+    { anomes_s: '202610', codigo_ibge: '270430', cadunico_tot_fam_i: 210000, cadunico_tot_pes_i: 500000, cadunico_tot_fam_pob_i: 30000, cadunico_tot_fam_ext_pob_i: 90000, qtd_familias_beneficiarias_bolsa_familia_i: 104007, valor_repassado_bolsa_familia_f: 81567295 },
+    { anomes_s: '202609', codigo_ibge: '270430', cadunico_tot_fam_i: 209000, cadunico_tot_pes_i: 499000, cadunico_tot_fam_pob_i: 30500, cadunico_tot_fam_ext_pob_i: 100000, qtd_familias_beneficiarias_bolsa_familia_i: 104306, valor_repassado_bolsa_familia_f: 70855144 },
+  ]
+  const antes = global.fetch
+  global.fetch = async () => ({ ok: true, status: 200, json: async () => ({ response: { docs } }) })
+  try {
+    const d = await cu.coletarCadunico({ tipo: 'municipio', codigo: '2704302', uf: 'AL', nome: 'Maceió' }, {})
+    assert.strictEqual(d.ultimo.familias, 210000, 'famílias do CadÚnico zeradas quando o mês novo só tem Bolsa Família')
+    assert.strictEqual(d.ultimo.extrema_pobreza, 90000)
+    assert.strictEqual(d.ultimo.bolsa_familias, 105606, 'Bolsa Família tem que ser do mês mais novo')
+    assert.ok(d.ultimo.cad_mes_rotulo && /outubro/.test(d.ultimo.cad_mes_rotulo), 'a tela tem que dizer de que mês são os números do CadÚnico')
+    assert.strictEqual(d.variacao_extrema, -10)
+    assert.ok(!d.tentar_amanha, 'dado completo não precisa tentar amanhã')
+  } finally { global.fetch = antes }
+  const { precisaColetar } = require('./coleta')
+  const f = { intervaloDias: 7 }, agora = Date.now()
+  assert.strictEqual(precisaColetar(f, { coletado_em: agora - 864e5 }, agora), false)
+  assert.strictEqual(precisaColetar(f, { coletado_em: agora - 864e5, tentar_amanha: true }, agora), true, 'dado da reserva ficava 7 dias sem tentar o MDS de novo')
+  assert.strictEqual(precisaColetar(f, { coletado_em: agora - 864e5, parcial: true }, agora), true, 'cidades pela metade ficavam 7 dias sem continuar')
+  assert.strictEqual(precisaColetar(f, { coletado_em: agora - 864e5, erro: 'x' }, agora), true)
+})
+
+teste('Tudo dentro do Brasil: botão, WhatsApp, reserva e qualquer fonte nova coletam só em São Paulo (dono 16/12)', () => {
+  const BR = 'https://southamerica-east1-timeoperacao-eb6d2.cloudfunctions.net/atualizarDados'
+  // telas: o botão chama a função de São Paulo
+  const telas = []
+  const andar = (d) => { for (const n of fs.readdirSync(path.join(raiz, d))) { const p = path.join(d, n); if (fs.statSync(path.join(raiz, p)).isDirectory()) andar(p); else if (/\.(tsx?|js)$/.test(n)) telas.push(p) } }
+  andar('src')
+  for (const t of telas) {
+    const c = ler(t)
+    assert.doesNotMatch(c, /https:\/\/(?!southamerica-east1)[a-z0-9-]+-timeoperacao-eb6d2\.cloudfunctions\.net\/(atualizarDados|coletaDados)/, `${t}: botão Atualizar apontando para fora do Brasil`)
+  }
+  assert.ok(ler('src/telas/DadosTela.tsx').includes(BR), 'tela Dados públicos sem o botão de São Paulo')
+  // publicação: atualizarDados só em São Paulo, com NA_BRASIL=1
+  for (const sh of fs.readdirSync(path.join(raiz, 'functions')).filter((n) => /\.sh$/.test(n))) {
+    const c = ler(`functions/${sh}`).replace(/\\\n/g, ' ')
+    for (const m of c.matchAll(/gcloud functions deploy (atualizarDados|coletaDados)[^\n]*/g)) {
+      if (sh === 'publicar-coleta.sh') continue // antigo: sai antes de publicar (exit 0 no começo)
+      assert.match(m[0], /--region=southamerica-east1/, `${sh}: ${m[1]} publicado fora do Brasil`)
+      assert.match(m[0], /NA_BRASIL=1|VARS_BR/, `${sh}: ${m[1]} sem NA_BRASIL=1`)
+    }
+  }
+  assert.match(ler('functions/publicar-coleta.sh'), /^[^#\n]*exit 0/m, 'script antigo publicaria a coleta nos Estados Unidos')
+  assert.match(ler('functions/publicar-coleta-sp.sh'), /REG=southamerica-east1/)
+  // WhatsApp e reserva do GitHub: pedem a São Paulo, não coletam onde estão
+  const w = ler('functions/whatsapp.js')
+  assert.doesNotMatch(w, /coletarFonteAgora|\.rodada\(|coletarInstituicao/, 'WhatsApp coletando nos Estados Unidos')
+  assert.match(w, /atualizarNoBrasil\(/)
+  const y = ler('.github/workflows/coleta-dados.yml')
+  assert.match(y, /SO_DECIDIR: '1'/, 'reserva do GitHub coletando fora do Brasil')
+  assert.match(y, /gcloud run jobs execute coleta-dados-sp --region=southamerica-east1/)
+  assert.doesNotMatch(y.replace(/- id: decidir[\s\S]*?SO_DECIDIR: '1'/, ''), /node coleta-rodar\.js/, 'reserva do GitHub coletando fora do Brasil')
+  const r = ler('functions/coleta-rodar.js')
+  assert.match(r, /!process\.env\.CLOUD_RUN_JOB && process\.env\.SO_DECIDIR !== '1' && process\.env\.FORA_DO_BRASIL !== '1'/, 'coleta-rodar.js sem a trava de fora do Brasil')
+  const c = ler('functions/coleta.js')
+  assert.match(c, /functions\.http\('coletaDados'[\s\S]{0,200}if \(!naBrasil\(\)\)/, 'coletaDados roda fora do Brasil')
+  // fonte nova: todo arquivo que busca em site do governo só pode ser usado pelo motor da coleta (que só roda em São Paulo)
+  const HOST = /https?:\/\/[a-z0-9.-]*(\.gov\.br|saude|datasus|ckan\.saude)/
+  const arquivos = fs.readdirSync(path.join(raiz, 'functions')).filter((n) => /\.js$/.test(n) && !/^testar-|^sondar-|^conferir-/.test(n))
+  const coletores = new Set(arquivos.filter((n) => HOST.test(ler(`functions/${n}`))).map((n) => n.replace(/\.js$/, '')))
+  // quem pode usar um coletor: o próprio motor e os coletores, a coleta de São Paulo, a conferência e a análise (só leem funções puras)
+  const motor = new Set(['coleta'])
+  for (let mudou = true; mudou;) { mudou = false; for (const k of [...motor]) { if (!fs.existsSync(path.join(raiz, `functions/${k}.js`))) continue; for (const m of ler(`functions/${k}.js`).matchAll(/require\('\.\/([\w-]+)'\)/g)) if (!motor.has(m[1])) { motor.add(m[1]); mudou = true } } }
+  const PODE = new Set([...coletores, ...motor, 'coleta-rodar', 'conferencia-coleta', 'ia', 'ia-federais', 'alertas', 'alertas-federais', 'index', 'whatsapp', 'arquivo', 'cobrancas', 'repeticoes'])
+  for (const n of arquivos) {
+    const txt = ler(`functions/${n}`)
+    for (const m of txt.matchAll(/require\('\.\/([\w-]+)'\)/g)) {
+      if (coletores.has(m[1])) assert.ok(PODE.has(n.replace(/\.js$/, '')), `functions/${n} usa o coletor ${m[1]} fora do motor da coleta (rodaria fora do Brasil)`)
+    }
+    const semComent = txt.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
+    if (n !== 'coleta.js' && n !== 'coleta-rodar.js') assert.doesNotMatch(semComent, /\b(coletarFonteAgora|coletarInstituicao|rodada)\(/, `functions/${n} roda a coleta fora do motor de São Paulo`)
+  }
+  // todo coletor novo tem que estar ligado no motor (senão ninguém o roda em São Paulo)
+  for (const k of coletores) if (!['coleta', 'tabnet', 'cobrancas', 'arquivo', 'repeticoes', 'semanal', 'whatsapp', 'ia'].includes(k)) {
+    assert.ok(c.includes(`require('./${k}')`) || [...coletores].some((o) => o !== k && ler(`functions/${o}.js`).includes(`require('./${k}')`)), `coletor ${k} não está no motor da coleta`)
+  }
+})
+
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {

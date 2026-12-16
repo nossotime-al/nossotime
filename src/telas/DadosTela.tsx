@@ -45,7 +45,7 @@ type EducacaoInep = { rede?: string; fonte?: string; coletado_em?: number; anos?
   escolas?: Record<string, EscolaInep> }
 type Emendas = { total?: Soma; areas?: Record<string, Soma & { nome: string; emendas?: Emenda[] }>; anos?: number[]; fonte?: string; coletado_em?: number }
 
-const URL_ATUALIZAR = 'https://us-central1-timeoperacao-eb6d2.cloudfunctions.net/atualizarDados'
+const URL_ATUALIZAR = 'https://southamerica-east1-timeoperacao-eb6d2.cloudfunctions.net/atualizarDados'
 // Dono 11/12: "saúde vai ser a página 4 toda, se não caber coloca na 5 ... organize assunto por assunto".
 // Saúde vem primeiro (página 4: rede e atendimento; página 5: mulheres, crianças e doenças), depois as outras fontes.
 const FONTES = [
