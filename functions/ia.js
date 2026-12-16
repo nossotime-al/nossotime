@@ -223,10 +223,6 @@ AREA_QUADRO.seguranca = 'seguranca-publica'
 // Item 1 da varredura (dono 16/12): CAUC do Tesouro, liberado ou não para receber convênio e transferência voluntária; todos veem
 QUADROS.cauc = ['cauc']
 QUADROS.obras = ['obras_federais']
-// Item 4 da varredura (dono 16/12): mortes violentas por bairro (boletim mensal da SSP-AL); Gabinete e Segurança
-QUADROS.mortesbairro = ['mortes_bairro']
-NOMES_QUADRO.mortesbairro = 'Mortes violentas intencionais (CVLI) por bairro e por cidade, do boletim mensal da SSP-AL: mês, acumulado do ano e o mesmo mês do ano anterior'
-AREA_QUADRO.mortesbairro = 'seguranca-publica'
 // Item 5 da varredura (dono 16/12): alfabetização no 2º ano (meta da rede), notas do SAEB e estrutura das escolas
 QUADROS.aprendizagem = ['educacao_aprendizagem', 'educacao_inep']
 NOMES_QUADRO.aprendizagem = 'Aprendizagem e escolas (INEP): Criança Alfabetizada (% alfabetizados no 2º ano e meta da rede), notas do SAEB por série e disciplina comparadas com o Brasil, e estrutura das escolas (internet, biblioteca, quadra, acessibilidade, água, esgoto, energia)'

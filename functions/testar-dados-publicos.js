@@ -30,11 +30,24 @@ function ref(p) {
   return r
 }
 const adminFalso = { initializeApp: () => undefined, apps: [1], database: Object.assign(() => ({ ref }), { ServerValue: { TIMESTAMP: 0, increment: (n) => n } }), auth: () => ({ verifyIdToken: async () => { throw new Error('sem login no teste') } }) }
+// zip na memória (sem instalar nada): xlsxFalso monta a planilha e o robô lê pelas mesmas funções do adm-zip
+const ZIPS = new Map()
+function AdmZipFalso(buf) {
+  const arquivos = buf ? ZIPS.get(buf.toString()) : new Map()
+  if (!arquivos) throw new Error('zip não usado no teste')
+  const entrada = (nome) => ({ entryName: nome, getData: () => arquivos.get(nome) })
+  return {
+    addFile: (nome, dado) => { arquivos.set(nome, dado) },
+    toBuffer: () => { const id = `zip-falso-${ZIPS.size + 1}`; ZIPS.set(id, arquivos); return Buffer.from(id) },
+    getEntry: (nome) => (arquivos.has(nome) ? entrada(nome) : null),
+    getEntries: () => [...arquivos.keys()].map(entrada),
+  }
+}
 const falsos = {
   'firebase-admin': adminFalso,
   '@google-cloud/functions-framework': { http: () => undefined, cloudEvent: () => undefined },
   // item 5 da varredura (16/12): o teste da alfabetização e do SAEB monta planilhas .xlsx de verdade
-  'adm-zip': require('adm-zip'),
+  'adm-zip': AdmZipFalso,
   yauzl: {},
   '@anthropic-ai/sdk': function Anthropic() { return {} },
 }
@@ -1351,73 +1364,9 @@ teste('Emendas PIX: formato mudado ou cliente ausente dá erro claro; pagamento 
   assert.match(ler('functions/conferencia-coleta.js'), /'obras_federais', 'emendas_pix'[^\]]*\]\) dados\[id\]/)
 })
 
-/* ---------- Item 4 da varredura (dono 16/12): mortes violentas por bairro (boletim mensal da SSP-AL) */
-const BOLETIM_ABR26 = ['ASPECTOS GERAIS', 'Total de CVLI: 65 -21,7%', 'Maceió detém cerca de 38.4% do total de CVLI do estado.', '1ª AISP', 'BAIRRO ABRIL JAN - ABR',
-  'CRUZ DAS ALMAS 0 2 PAJUÇARA 1 1', 'BEBEDOURO 1 3', '2ª AISP', 'BAIRRO ABRIL JAN - ABR', 'JACINTINHO 4 11', 'TOTAL 6 17', 'Arapiraca detém cerca de 7.60% do total', 'BAIRRO ABRIL JAN - ABR', 'CENTRO 2 5',
-  'CVLI POR RISP', 'CIDADE ABRIL JAN - ABR', 'MACEIÓ 25 120 ARAPIRACA 5 20', 'RIO LARGO 2 9', 'DOS HOMICÍDIOS', 'MACEIÓ 22 100 3']
-const BOLETIM_ABR25 = ['Total de CVLI: 83', 'Maceió detém cerca de 40%', '2ª AISP', 'BAIRRO ABRIL JAN - ABR', 'JACINTINHO 1 9', 'CIDADE ABRIL JAN - ABR', 'MACEIÓ 18 110', 'ARAPIRACA 6 22']
-function cvliFalso({ semBoletim = false, pdfTorto = false } = {}) {
-  const res = (ano, mes, nome) => ({ name: `BOLETIM MENSAL CVLI – ${nome} ${ano}`, url: `https://dados.al.gov.br/catalogo/dataset/x/resource/y/download/boletim-mensal-cvli-${nome.toLowerCase()}-${ano}.pdf` })
-  const f = async (url) => {
-    const u = new URL(url)
-    if (u.pathname.endsWith('/package_show')) {
-      const id = u.searchParams.get('id')
-      const r = semBoletim ? [] : id.endsWith('2026') ? [res(2026, 3, 'MARCO'), res(2026, 4, 'ABRIL'), { name: 'BOLETIM ANUAL CVLI 2025', url: 'https://dados.al.gov.br/a.pdf' }]
-        : id.endsWith('2025') ? [res(2025, 4, 'ABRIL'), res(2025, 9, 'SETEMRBO')] : []
-      return { ok: true, status: 200, json: async () => ({ success: true, result: { resources: r } }) }
-    }
-    if (u.pathname.endsWith('/datastore_search')) return { ok: true, status: 200, json: async () => ({ success: true, result: { records: [{ 'DATA DO FATO': '2023-05-02T00:00:00', 'BAIRRO DO FATO': 'Jacintinho' }, { 'DATA DO FATO': '2024-01-02', 'BAIRRO DO FATO': 'JACINTINHO' }] } }) }
-    const ano = /2025/.test(url) ? 2025 : 2026
-    return { ok: true, status: 200, arrayBuffer: async () => Buffer.from(`%PDF-${ano}`) }
-  }
-  const pdf = async (buf) => (pdfTorto ? ['sem tabela nenhuma'] : buf.toString().includes('2025') ? BOLETIM_ABR25 : BOLETIM_ABR26)
-  return { f, pdf }
-}
-
-teste('Mortes por bairro: lê o boletim (tabelas lado a lado, AISP, cidade de cada bairro) e compara com o mesmo mês do ano anterior', async () => {
-  const mb = require('./mortes-bairro')
-  const { f, pdf } = cvliFalso()
-  mb._paraTeste({ fetch: f, pdf, agora: '2026-12-16T12:00:00Z' })
-  const d = await mb.coletarMortesBairro({ tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' })
-  assert.strictEqual(d.mes_rotulo, 'abril de 2026', 'pega o boletim mais novo, não o anual'); assert.strictEqual(d.comparado_com, 'abril de 2025')
-  assert.strictEqual(d.cidade.mes, 25); assert.strictEqual(d.cidade.ano, 120); assert.strictEqual(d.cidade.mes_ano_passado, 18)
-  assert.deepStrictEqual(Object.keys(d.bairros), ['MACEIO'], 'prefeitura vê só os bairros dela')
-  const jac = d.bairros.MACEIO.find((b) => b.nome === 'JACINTINHO')
-  assert.strictEqual(jac.aisp, 2); assert.strictEqual(jac.mes, 4); assert.strictEqual(jac.mes_ano_passado, 1); assert.strictEqual(d.bairros.MACEIO[0].nome, 'JACINTINHO')
-  assert.ok(d.bairros.MACEIO.some((b) => b.nome === 'PAJUÇARA'), 'acento fica no nome mostrado'); assert.ok(!d.bairros.MACEIO.some((b) => b.nome === 'TOTAL'))
-  assert.strictEqual(d.historico.bairros.JACINTINHO['2023'], 1)
-  const e = await mb.coletarMortesBairro({ tipo: 'estado', codigo: '27', nome: 'Alagoas', uf: 'AL' })
-  assert.strictEqual(e.estado.mes, 65); assert.strictEqual(e.estado.mes_ano_passado, 83); assert.strictEqual(e.cidades[0].nome, 'MACEIÓ'); assert.strictEqual(e.cidades.length, 3)
-  assert.deepStrictEqual(Object.keys(e.bairros).sort(), ['ARAPIRACA', 'MACEIO'])
-  const r = await mb.coletarMortesBairro({ tipo: 'municipio', codigo: '2707701', nome: 'Rio Largo', uf: 'AL' })
-  assert.strictEqual(r.cidade.mes, 2); assert.match(r.sem_bairro, /não separa Rio Largo por bairro/)
-})
-
-teste('Mortes por bairro: sem boletim, PDF sem tabela, fora de AL ou cidade ausente dá erro claro; aviso por mês sem repetir', async () => {
-  const mb = require('./mortes-bairro'), alertas = require('./alertas')
-  await assert.rejects(mb.coletarMortesBairro({ tipo: 'municipio', codigo: '2611606', nome: 'Recife', uf: 'PE' }), /só vale para clientes de AL/)
-  let x = cvliFalso({ semBoletim: true }); mb._paraTeste({ fetch: x.f, pdf: x.pdf })
-  await assert.rejects(mb.coletarMortesBairro({ tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' }), /nenhum boletim mensal/)
-  x = cvliFalso({ pdfTorto: true }); mb._paraTeste({ fetch: x.f, pdf: x.pdf })
-  await assert.rejects(mb.coletarMortesBairro({ tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' }), /sem a tabela das cidades/)
-  x = cvliFalso(); mb._paraTeste({ fetch: x.f, pdf: x.pdf })
-  await assert.rejects(mb.coletarMortesBairro({ tipo: 'municipio', codigo: '2700102', nome: 'Água Branca', uf: 'AL' }), /não aparece no boletim/)
-  const d = await mb.coletarMortesBairro({ tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' })
-  const inst = 'pref-cvli'
-  assert.strictEqual(await alertas.gerarAlertas(inst, 'mortes_bairro', { coletado_em: 1, mes_rotulo: 'março de 2026' }, d), 2, 'cidade +7 sobre o ano anterior e Jacintinho 4 contra 1')
-  assert.strictEqual(await alertas.gerarAlertas(inst, 'mortes_bairro', { coletado_em: 1, mes_rotulo: 'março de 2026' }, d), 0, 'não repete')
-  assert.strictEqual(await alertas.gerarAlertas(inst, 'mortes_bairro', { ...d, coletado_em: 1 }, d), 0, 'mesmo mês não avisa de novo')
-  const a = dados.instituicoes_extensoes[inst].alertas_recursos['cvli-2026-4-MACEIO-JACINTINHO']
-  assert.ok(a && a.area === 'seguranca-publica' && /contra 1 em abril de 2025/.test(a.texto), a && a.texto)
-  const coleta = require('./coleta'), ia = require('./ia')
-  assert.ok(coleta.FONTES.some((f) => f.id === 'mortes_bairro')); assert.deepStrictEqual(coleta.QUADROS.mortesbairro, ['mortes_bairro']); assert.deepStrictEqual(ia.QUADROS.mortesbairro, ['mortes_bairro'])
-  assert.match(ler('functions/conferencia-coleta.js'), /'mortes_bairro'[^\]]*\]\) dados\[id\]/)
-})
-
 /* ---------- Item 5 da varredura (dono 16/12): Criança Alfabetizada, SAEB e estrutura das escolas */
 function xlsxFalso(abas) {
-  const AdmZip = require('adm-zip')
-  const z = new AdmZip()
+  const z = new AdmZipFalso()
   const nomes = Object.keys(abas)
   const letra = (i) => String.fromCharCode(65 + i)
   const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;')

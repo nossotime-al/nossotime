@@ -19,7 +19,6 @@ import { PainelSeguranca, statusSeguranca, type SegurancaSinesp } from './Segura
 import { PainelCauc, statusCauc, type CaucDados } from './Cauc'
 import { PainelObras, statusObras, type ObrasFederais } from './ObrasFederais'
 import { PainelEmendasPix, statusPix, type EmendasPix } from './EmendasPix'
-import { PainelMortesBairro, statusMortesBairro, type MortesBairroDados } from './MortesBairro'
 import { PainelAprendizagem, statusAprendizagem, type AprendizagemDados, type InepInfra } from './Aprendizagem'
 import { PainelContasMandato, statusContasMandato, type ContasMandatoDados } from './ContasMandato'
 import { PainelChuva, statusChuva, type ChuvaDados } from './ChuvaDefesaCivil'
@@ -74,8 +73,6 @@ const FONTES = [
   { id: 'beneficios', nome: 'Benefícios federais', icone: 'equipe', areas: ['assistencia-social', 'educacao', 'agricultura'], assunto: 'Assistência social' },
   // Sugestão 27 (dono escolheu a opção A, 15/12): segurança pública do Sinesp, as vidas primeiro. Gabinete e Segurança.
   { id: 'seguranca', nome: 'Segurança pública', icone: 'escudo', areas: ['seguranca-publica'], assunto: 'Segurança' },
-  // Item 4 da varredura (dono aprovou 16/12): mortes violentas por bairro (boletim da SSP-AL), junto da Segurança.
-  { id: 'mortesbairro', nome: 'Mortes violentas por bairro', icone: 'escudo', areas: ['seguranca-publica'], assunto: 'Segurança' },
   // Dinheiro que chega (recursos federais e do Estado, dono 11/12)
   { id: 'emendas', nome: 'Emendas parlamentares', icone: 'dinheiro', assunto: 'Dinheiro que chega' },
   // Item 3 da varredura (dono aprovou 16/12): emendas PIX (Transferegov), plano de ação, pago e prestação de contas. Todos veem; o secretário só a área dele.
@@ -167,7 +164,6 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const ca = useNo<CaucDados>(`${base}/cauc`)
   const ob = useNo<ObrasFederais>(`${base}/obras_federais`)
   const px = useNo<EmendasPix>(`${base}/emendas_pix`)
-  const mb = useNo<MortesBairroDados>(`${base}/mortes_bairro`)
   const ap = useNo<AprendizagemDados>(`${base}/educacao_aprendizagem`)
   const cm = useNo<ContasMandatoDados>(`${base}/contas_mandato`)
   const ch = useNo<ChuvaDados>(`${base}/chuva_defesa_civil`)
@@ -220,7 +216,6 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (id === 'cauc') return statusCauc(ca)
     if (id === 'obras') return statusObras(ob, area)
     if (id === 'emendaspix') return statusPix(px, area)
-    if (id === 'mortesbairro') return statusMortesBairro(mb)
     if (id === 'aprendizagem') return statusAprendizagem(ap)
     if (id === 'contasmandato') return statusContasMandato(cm)
     if (id === 'chuva') return statusChuva(ch)
@@ -319,7 +314,6 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       {atual === 'emprego' && <PainelEmprego d={ec} local={lugar?.tipo === 'estado' ? 'Governo do Estado' : `Prefeitura de ${lugar?.nome || nomeOrg}`} />}
       {atual === 'obras' && <PainelObras d={ob} area={area} estado={lugar?.tipo === 'estado'} />}
       {atual === 'emendaspix' && <PainelEmendasPix d={px} area={area} estado={lugar?.tipo === 'estado'} />}
-      {atual === 'mortesbairro' && <PainelMortesBairro d={mb} estado={lugar?.tipo === 'estado'} />}
       {atual === 'aprendizagem' && <PainelAprendizagem d={ap} inep={ed as unknown as InepInfra} />}
       {atual === 'contasmandato' && <PainelContasMandato d={cm} />}
       {atual === 'chuva' && <PainelChuva d={ch} />}

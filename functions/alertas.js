@@ -62,29 +62,6 @@ const COMPARAR = {
     }
     return out
   },
-  // Item 4 da varredura (dono 16/12): mortes violentas. Boletim de mês novo: a cidade (ou o estado) com mais mortes que
-  // no mesmo mês do ano anterior (pelo menos 20% e 3 a mais) e bairro com 3 ou mais mortes no mês que no ano anterior
-  // teve menos da metade disso. Um aviso por mês.
-  mortes_bairro(antigo, novo) {
-    if (!novo || !novo.mes_rotulo || (antigo && antigo.mes_rotulo === novo.mes_rotulo)) return []
-    const out = []
-    const base = { origem: 'SSP-AL, boletim mensal de CVLI', area: 'seguranca-publica', area_nome: 'Segurança Pública', valor: 0 }
-    const subiu = (agora, antes) => antes != null && agora - antes >= 3 && agora >= antes * 1.2
-    const alvo = novo.cidade || (novo.estado && { nome: 'Alagoas', mes: novo.estado.mes, mes_ano_passado: novo.estado.mes_ano_passado })
-    if (alvo && alvo.mes != null && subiu(alvo.mes, alvo.mes_ano_passado)) {
-      out.push({ ...base, tipo: 'cvli_subiu', titulo: `Mortes violentas subiram em ${alvo.nome}: ${alvo.mes} em ${novo.mes_rotulo}`.slice(0, 160),
-        texto: `${alvo.nome} teve ${alvo.mes} mortes violentas em ${novo.mes_rotulo}, contra ${alvo.mes_ano_passado} em ${novo.comparado_com}.${alvo.ano != null ? ` No ano, ${alvo.ano} até agora.` : ''}`,
-        ref: `cvli-${novo.ano}-${novo.mes}-total` })
-    }
-    for (const [cid, lista] of Object.entries(novo.bairros || {})) for (const b of lista) {
-      if (b.mes >= 3 && (b.mes_ano_passado == null || b.mes_ano_passado * 2 < b.mes)) {
-        out.push({ ...base, tipo: 'cvli_subiu', titulo: `${b.mes} mortes violentas no bairro ${b.nome} (${novo.mes_rotulo})`.slice(0, 160),
-          texto: `O bairro ${b.nome}${cid ? ` (${cid})` : ''} teve ${b.mes} mortes violentas em ${novo.mes_rotulo}${b.mes_ano_passado != null ? `, contra ${b.mes_ano_passado} em ${novo.comparado_com}` : ''}. No ano, ${b.ano}.`,
-          ref: `cvli-${novo.ano}-${novo.mes}-${cid}-${b.nome}` })
-      }
-    }
-    return out
-  },
   // Item 5 da varredura (dono 16/12): resultado novo da Criança Alfabetizada abaixo da meta ou pior que o ano anterior,
   // e SAEB novo com nota abaixo da edição anterior. Só quando sai ano novo (os arquivos são anuais), um aviso por ano.
   educacao_aprendizagem(antigo, novo) {

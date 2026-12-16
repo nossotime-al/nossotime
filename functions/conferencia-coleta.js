@@ -177,16 +177,6 @@ function conferirCliente({ nome, resumo, lugar, dados = {}, avisos = [], fontes 
     if (caro) out.push(`${nome}, Emendas PIX: o plano ${caro.codigo} aparece com pago maior que o valor; a leitura do Transferegov pode estar errada`)
   }
 
-  // 12. mortes por bairro (item 4 da varredura, 16/12): os bairros de uma cidade não passam do total dela no mês
-  const mb = dados.mortes_bairro
-  if (mb && mb.bairros) {
-    for (const [cid, lista] of Object.entries(mb.bairros)) {
-      const soma = (lista || []).reduce((t, b) => t + ((b && b.mes) || 0), 0)
-      const tot = mb.cidade ? mb.cidade.mes : ((mb.cidades || []).find((c) => c.chave === cid) || {}).mes
-      if (tot != null && soma > tot) out.push(`${nome}, Mortes por bairro: os bairros de ${cid} somam ${soma} no mês e a cidade diz ${tot}; a leitura do PDF pode estar errada`)
-    }
-  }
-
   // 13. aprendizagem (item 5 da varredura, 16/12): % entre 0 e 100 e nota do SAEB na escala do INEP (0 a 500)
   const ap = dados.educacao_aprendizagem
   if (ap) {
@@ -259,7 +249,7 @@ async function conferirColeta({ db, resultados, desde, FONTES, instituicaoDe, av
     const base = `instituicoes_extensoes/${r.inst}`
     const lugar = (await db().ref(`${base}/indicadores/lugar`).get()).val()
     const dados = {}
-    for (const id of ['convenios_federais', 'transferencias_federais', 'compras_pncp', 'educacao_gasto', 'emprego_caged', 'seguranca_sinesp', 'cauc', 'obras_federais', 'emendas_pix', 'mortes_bairro', 'educacao_aprendizagem', 'contas_mandato', 'chuva_defesa_civil']) dados[id] = (await db().ref(`${base}/indicadores/${id}`).get()).val()
+    for (const id of ['convenios_federais', 'transferencias_federais', 'compras_pncp', 'educacao_gasto', 'emprego_caged', 'seguranca_sinesp', 'cauc', 'obras_federais', 'emendas_pix', 'educacao_aprendizagem', 'contas_mandato', 'chuva_defesa_civil']) dados[id] = (await db().ref(`${base}/indicadores/${id}`).get()).val()
     const avisos = Object.values((await db().ref(`${base}/alertas_recursos`).get()).val() || {}).filter((a) => a && a.criado_em >= desde)
     problemas.push(...conferirCliente({ nome, resumo: r, lugar: lugar && !lugar.erro ? lugar : null, dados, avisos, fontes: FONTES }))
   }
