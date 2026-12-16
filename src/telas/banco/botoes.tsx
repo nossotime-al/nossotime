@@ -189,8 +189,8 @@ function Atualizar() {
 export const BOTAO: Record<string, () => ReactNode> = {
   'b-cobrar': Cobrar, 'b-ciencia': PedirCiencia, 'b-comando-dado': ComandoDado, 'b-monitorar': Monitorar, 'b-vistoria': Vistoria, 'b-relampago': Relampago,
   'b-whatsapp': WhatsApp, 'b-relatorio': Relatorio, 'b-elogiar': Elogiar, 'b-fechar-dia': FecharDia, 'b-apresentacao': Apresentacao, 'b-foco': Foco,
-  'b-periodo': Periodo, 'b-pauta': () => <PerguntarIA tipo="pauta" rotulo="Preparar reunião com técnicos" dica="A IA monta a pauta com os comandos e os dados da secretaria. Só gasta quando você aperta." />,
-  'b-explicar': () => <PerguntarIA tipo="explicar" rotulo="Explicar esta página" dica="A IA resume o momento da secretaria em poucas linhas. Só gasta quando você aperta." />,
+  'b-periodo': Periodo, 'b-pauta': () => <PerguntarIA tipo="pauta" rotulo="Preparar reunião com técnicos" dica="Monta a pauta com os comandos e os dados da secretaria." />,
+  'b-explicar': () => <PerguntarIA tipo="explicar" rotulo="Explicar esta página" dica="Resume o momento da secretaria em poucas linhas." />,
   'b-atualizar': Atualizar,
 }
 export const cienciaUsada = cienciaDoItem

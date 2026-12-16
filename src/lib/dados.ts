@@ -844,12 +844,12 @@ async function chamarIA<T>(corpo: Record<string, unknown>): Promise<T> {
   if (!token) throw new Error('Entre de novo no app.')
   const r = await fetch(URL_IA, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ ...corpo, inst: INST, org: ORG }) })
   const j = (await r.json().catch(() => ({}))) as T & { erro?: string }
-  if (!r.ok) throw new Error(j.erro || 'A IA não respondeu agora. Tente de novo em instantes.')
+  if (!r.ok) throw new Error(j.erro || 'Não foi possível gerar a análise agora. Tente de novo em instantes.')
   return j
 }
 export async function pedirIA(tipo: 'auditoria', item: string): Promise<string> {
   const j = await chamarIA<{ texto?: string }>({ tipo, item })
-  if (!j.texto) throw new Error('A IA não respondeu agora. Tente de novo em instantes.')
+  if (!j.texto) throw new Error('Não foi possível gerar a análise agora. Tente de novo em instantes.')
   return j.texto
 }
 /** B3-20: "Veja a nossa análise" (dossiê de um quadro) e "Reunião com o time de técnicos". */
@@ -858,7 +858,7 @@ export const pedirReuniao = (quadro: string, id: string, escopo: string) => cham
 /** B3-10: IA dos cartões e botões do banco do painel (previsão de atraso, explicar um número, pauta, explicar a página). */
 export async function pedirIABanco(pedido: 'previsao' | 'numero' | 'pauta' | 'explicar', fonte?: string): Promise<string> {
   const j = await chamarIA<{ texto?: string }>({ tipo: 'banco', pedido, fonte })
-  if (!j.texto) throw new Error('A IA não respondeu agora. Tente de novo em instantes.')
+  if (!j.texto) throw new Error('Não foi possível gerar a análise agora. Tente de novo em instantes.')
   return j.texto
 }
 /** Comando por voz (dono 08/12, Modelo C): a IA entende a fala/texto/fotos e devolve o comando montado. Quem cria é o app. */

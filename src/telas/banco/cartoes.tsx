@@ -168,7 +168,7 @@ function Destaque(): Saida {
 function Previsao(): Saida {
   const { its } = useComandos()
   const abertos = its.filter((i) => !fechado(i) && i.prazo > Date.now()).length
-  return { corpo: <PerguntarIA tipo="previsao" rotulo="Ver a previsão da IA" dica={`${abertos} comandos em aberto com prazo pela frente. A IA só gasta quando você aperta.`} /> }
+  return { corpo: <PerguntarIA tipo="previsao" rotulo="Ver a previsão do time" dica={`${abertos} comandos em aberto com prazo pela frente.`} /> }
 }
 
 /* ---------------- Vistorias e Time em Campo ---------------- */
@@ -382,7 +382,7 @@ function ResumoNumero(): Saida {
   const ops = [['pni', 'Vacinação'], ['sinan', 'Doenças'], ['siconfi', 'Contas'], ['emendas', 'Emendas'], ['repasses_estado', 'Repasses'], ['educacao_inep', 'Educação'], ['alfabetizacao', 'Alfabetização'], ['cadunico', 'Cadastro Único'], ['sih', 'Internações']]
     .filter(([f]) => area == null || ({ pni: 'saude', sinan: 'saude', sih: 'saude', educacao_inep: 'educacao', alfabetizacao: 'educacao', cadunico: 'assistencia-social' } as Record<string, string>)[f] == null || ({ pni: 'saude', sinan: 'saude', sih: 'saude', educacao_inep: 'educacao', alfabetizacao: 'educacao', cadunico: 'assistencia-social' } as Record<string, string>)[f] === area)
   const [f, setF] = useState(ops[0][0])
-  return { corpo: <><select className="bk-sel" value={f} onChange={(e) => setF(e.target.value)} aria-label="Indicador">{ops.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select><PerguntarIA tipo="numero" fonte={f} rotulo="Explicar este número" dica="A IA explica em poucas linhas. Só gasta quando você aperta." /></> }
+  return { corpo: <><select className="bk-sel" value={f} onChange={(e) => setF(e.target.value)} aria-label="Indicador">{ops.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select><PerguntarIA tipo="numero" fonte={f} rotulo="Explicar este número" dica="Explica em poucas linhas." /></> }
 }
 
 /* ---------------- Agenda e reuniões ---------------- */

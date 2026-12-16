@@ -34,12 +34,12 @@ function FaixaIA({ etapas, podeEditar, refazerIA }: Pick<PEtapas, 'etapas' | 'po
   const [conf, setConf] = useState(false)
   useEffect(() => { if (!conf) return; const t = setTimeout(() => setConf(false), 3500); return () => clearTimeout(t) }, [conf])
   if (!sit) return null
-  if (sit === 'montando') return <p className="et-ia lendo" role="status"><IcIA />A IA está lendo o assunto e montando os cartões e as etapas…</p>
+  if (sit === 'montando') return <p className="et-ia lendo" role="status"><IcIA />Lendo o assunto e montando os cartões e as etapas…</p>
   if (sit === 'erro') return (
-    <div className="et-ia erro" role="alert"><span><IcIA />{(etapas?.ia?.estado === 'erro' && etapas.ia.erro) || 'A IA não respondeu agora.'}</span>{podeEditar && !temFeita && <button type="button" className="et-link" onClick={refazerIA}>Tentar de novo</button>}</div>
+    <div className="et-ia erro" role="alert"><span><IcIA />{(etapas?.ia?.estado === 'erro' && etapas.ia.erro) || 'Não foi possível montar as etapas agora.'}</span>{podeEditar && !temFeita && <button type="button" className="et-link" onClick={refazerIA}>Tentar de novo</button>}</div>
   )
   return (
-    <div className="et-ia"><span><IcIA />Criadas pela IA a partir do assunto</span>
+    <div className="et-ia"><span><IcIA />Criadas a partir do assunto</span>
       {podeEditar && !temFeita && <button type="button" className={'et-link' + (conf ? ' conf' : '')} onClick={() => (conf ? (setConf(false), refazerIA()) : setConf(true))}>{conf ? 'Refazer tudo?' : 'Refazer'}</button>}
     </div>
   )
@@ -161,7 +161,7 @@ function Casca({ cls, etapas, podeEditar, refazerIA, adicionar, direita, childre
       <FaixaIA etapas={etapas} podeEditar={podeEditar} refazerIA={refazerIA} />
       {gerando ? <Esqueleto /> : !vazio ? children : podeEditar ? (
         <div className="et-vazio">
-          {!etapas?.ia && <button type="button" className="et-criar" onClick={refazerIA}><IcIA t={16} />Criar as etapas com a IA</button>}
+          {!etapas?.ia && <button type="button" className="et-criar" onClick={refazerIA}><IcIA t={16} />Criar as etapas automaticamente</button>}
           <NovaEtapa cartao="" adicionar={adicionar} rotulo={etapas?.ia ? 'Pôr as etapas à mão' : 'Ou pôr as etapas à mão'} />
         </div>
       ) : <p className="dica">Ainda não há etapas.</p>}
