@@ -6,7 +6,7 @@ import { rolarNoArraste } from '../lib/rolarArraste'
 import { useTravado } from '../lib/bloqueio'
 import { createPortal } from 'react-dom'
 import { remove } from 'firebase/database'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ORG, no } from '../lib/firebase'
 import { desafixar, mudarPainel, semRepetidos, useMeuPainel, type Fixado } from '../lib/meuPainel'
 import { voltarPadraoComSenha } from '../lib/padraoComSenha'
@@ -46,6 +46,8 @@ const MIN = 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5'
 const ALCA = 'M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01'
 
 export const PAGINAS = 3
+/** Faixas das páginas de dados (dono 16/12): 4 a 20, 21 a 30, 31 a 50 e o que passar disso. */
+export const FAIXAS_DADOS: readonly (readonly [number, number])[] = [[PAGINAS + 1, 20], [21, 30], [31, 50], [51, 999]]
 let ultimaPagina = 1
 
 /** Foco (banco do painel): só os blocos que pedem ação agora */
@@ -56,7 +58,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
   /** B3-10: banco do painel (só computador, só chefes); diz o que serve para o cargo e a área */
   banco?: (b: ItemBanco) => boolean
   /** Páginas 4, 5, 6... (dono 08/12): uma página exclusiva para cada dado público, para quem vê os dados */
-  paginasDados?: { id: string; nome: string; no: ReactNode }[]
+  paginasDados?: { id: string; nome: string; assunto?: string; no: ReactNode }[]
   pecas: Peca[]; classe: string; antes?: ReactNode; depois?: ReactNode; todas: boolean; nomeOrg: string; colClasse?: Partial<Record<Col, string>>
   /** Prefeito, vice, gabinete do prefeito e secretário seguram o bloco para arrastar */
   executivo?: boolean
@@ -71,7 +73,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
   const naDados = nDados > 0 && pagina > PAGINAS && !normal
   const paginaDados = naDados ? paginasDados![pagina - PAGINAS - 1] : undefined
   // lista das páginas de dados: só abre ao clicar em "4 a 10 · Dados" e fecha ao escolher ou clicar fora
-  const [listaDados, setListaDados] = useState<null | { top: number; left: number }>(null)
+  const [listaDados, setListaDados] = useState<null | { top: number; left: number; faixa: number }>(null)
   useEffect(() => {
     if (!listaDados) return
     const f = (e: Event) => { if (!(e.target as HTMLElement).closest?.('.livro-dados')) setListaDados(null) }
@@ -253,18 +255,24 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
       </div>
     </div>
   )
-  const rotuloDados = nDados === 1 ? `${PAGINAS + 1} · Dados` : `${PAGINAS + 1} a ${total} · Dados`
+  // Dono 16/12: as páginas de dados vêm em faixas (4 a 20, 21 a 30, 31 a 50...), um botão por faixa, para sobrar espaço na barra.
+  // Dentro de cada faixa, as páginas aparecem agrupadas pelo assunto (Saúde, Educação...).
+  const faixas = FAIXAS_DADOS.map(([ini, fim]) => [ini, Math.min(fim, total)] as const).filter(([ini, fim]) => ini <= fim)
+  const rotuloFaixa = ([ini, fim]: readonly [number, number]) => (ini === fim ? `${ini} · Dados` : `${ini} a ${fim} · Dados`)
   const navPaginas = (
     <nav className="livro-nav" aria-label="Páginas do painel">
       <button className="livro-seta" disabled={pagina <= 1} onClick={() => irPagina(pagina - 1)} aria-label="Página anterior">‹</button>
       {Array.from({ length: PAGINAS }, (_, k) => <button key={k} className={'livro-num' + (k + 1 === pagina ? ' on' : '')} title={'Página ' + (k + 1)} aria-label={'Página ' + (k + 1)} aria-current={k + 1 === pagina ? 'page' : undefined} onClick={() => irPagina(k + 1)}>{k + 1}</button>)}
-      {nDados > 0 && <div className="livro-dados">
-        <button className={'livro-num livro-dados-bt' + (pagina > PAGINAS ? ' on' : '')} aria-haspopup="menu" aria-expanded={Boolean(listaDados)} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setListaDados((v) => (v ? null : { top: r.bottom + 8, left: r.left })) }}>{rotuloDados}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></button>
-        {listaDados && createPortal(<div className="livro-dados"><div className="livro-dados-lista" role="menu" style={{ top: listaDados.top, left: listaDados.left }}>
+      {nDados > 0 && faixas.map(([ini, fim], fx) => <div key={ini} className="livro-dados">
+        <button className={'livro-num livro-dados-bt' + (pagina >= ini && pagina <= fim ? ' on' : '')} aria-haspopup="menu" aria-expanded={listaDados?.faixa === fx} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setListaDados((v) => (v?.faixa === fx ? null : { top: r.bottom + 8, left: r.left, faixa: fx })) }}>{rotuloFaixa([ini, fim])}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></button>
+        {listaDados?.faixa === fx && createPortal(<div className="livro-dados"><div className="livro-dados-lista" role="menu" style={{ top: listaDados.top, left: listaDados.left }}>
           <b>Escolha a página</b>
-          {paginasDados!.map((d, k) => { const n = PAGINAS + 1 + k; return <button key={d.id} role="menuitem" className={n === pagina ? 'on' : ''} aria-current={n === pagina ? 'page' : undefined} onClick={() => { setListaDados(null); irPagina(n) }}><i>{n}</i><span>{d.nome}</span></button> })}
+          {paginasDados!.slice(ini - PAGINAS - 1, fim - PAGINAS).map((d, k, lista) => { const n = ini + k; const novoAssunto = d.assunto && d.assunto !== lista[k - 1]?.assunto; return <Fragment key={d.id}>
+            {novoAssunto && <small className="livro-assunto">{d.assunto}</small>}
+            <button role="menuitem" className={n === pagina ? 'on' : ''} aria-current={n === pagina ? 'page' : undefined} onClick={() => { setListaDados(null); irPagina(n) }}><i>{n}</i><span>{d.nome}</span></button>
+          </Fragment> })}
         </div></div>, document.body)}
-      </div>}
+      </div>)}
       <button className="livro-seta" disabled={pagina >= total} onClick={() => irPagina(pagina + 1)} aria-label="Próxima página">›</button>
       <button className="livro-tela" onClick={alternarCheio} title={cheio ? 'Sair da tela cheia' : 'Tela cheia'} aria-label={cheio ? 'Sair da tela cheia' : 'Tela cheia'}><Icone n={cheio ? 'tela-normal' : 'tela-cheia'} t={16} /><span>{cheio ? 'Sair da tela cheia' : 'Tela cheia'}</span></button>
     </nav>
