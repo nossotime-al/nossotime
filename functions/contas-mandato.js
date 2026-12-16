@@ -151,7 +151,7 @@ async function capag(lugar) {
     ? (iUf >= 0 && sem(l[iUf]) === sem(lugar.uf)) || (iCod >= 0 && String(l[iCod] || '').replace(/\D/g, '') === String(lugar.codigo))
     : iCod >= 0 && String(l[iCod] || '').replace(/\D/g, '').slice(0, 6) === String(lugar.codigo).slice(0, 6)))
   if (!minha) throw new Error(`${lugar.nome} não está na planilha da CAPAG`)
-  const num = (v) => { const t = String(v ?? '').replace('%', '').replace(',', '.').trim(); const n = Number(t); return t && Number.isFinite(n) ? n : null }
+  const num = (v) => { const t = String(v ?? '').replace(/%/g, '').replace(/,/g, '.').trim(); const n = Number(t); return t && Number.isFinite(n) ? n : null }
   const NOMES = ['Endividamento (dívida ÷ receita)', 'Poupança corrente (despesa ÷ receita correntes)', 'Liquidez (obrigações ÷ caixa)']
   const nota = String(minha[iNota] || '').trim().toUpperCase().replace(/^N\.?D\.?$/, 'n.d.')
   return {

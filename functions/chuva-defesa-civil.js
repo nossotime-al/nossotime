@@ -27,7 +27,8 @@ let hoje = () => new Date()
 function _paraTeste({ fetch: f, agora } = {}) { if (f) buscar = f; if (agora) hoje = () => new Date(agora) }
 
 const sem = (t) => String(t || '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim()
-const tirarMarcas = (s) => String(s || '').replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim()
+// só texto puro: tira as marcas, decodifica (&amp; por último, para não decodificar duas vezes) e some com < e > que sobrarem
+const tirarMarcas = (s) => String(s || '').replace(/<[^>]*>/g, ' ').replace(/[<>]/g, '').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim()
 const lista = (v) => (Array.isArray(v) ? v : typeof v === 'string' && v.trim() ? v.split(/\s*[\n;|]\s*|\s*,\s*(?=[A-ZÁÉÍÓÚ])/).filter(Boolean) : [])
 const NOME_UF = { AC: 'Acre', AL: 'Alagoas', AP: 'Amapá', AM: 'Amazonas', BA: 'Bahia', CE: 'Ceará', DF: 'Distrito Federal', ES: 'Espírito Santo', GO: 'Goiás', MA: 'Maranhão',
   MT: 'Mato Grosso', MS: 'Mato Grosso do Sul', MG: 'Minas Gerais', PA: 'Pará', PB: 'Paraíba', PR: 'Paraná', PE: 'Pernambuco', PI: 'Piauí', RJ: 'Rio de Janeiro',
