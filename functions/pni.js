@@ -283,6 +283,18 @@ async function resumirMes(arq, lugar) {
   return { vacinas, alvo, linhas }
 }
 
+/** Posição do último ano completo na série do SINASC: o ano mais novo costuma vir pela metade (o Ministério fecha o ano
+ *  com 1 a 2 anos de atraso). Completo = pelo menos 85% da média dos anos anteriores. */
+function anoCompletoSinasc(sn) {
+  for (let i = sn.length - 1; i >= 0; i--) {
+    const antes = sn.slice(Math.max(0, i - 3), i).map((x) => x.nascidos)
+    if (!antes.length) return i
+    const media = antes.reduce((t, x) => t + x, 0) / antes.length
+    if (sn[i].nascidos >= media * 0.85) return i
+  }
+  return sn.length - 1
+}
+
 /** Crianças com menos de 1 ano e com 1 ano (Censo 2022, SIDRA 9514). */
 async function populacaoAlvo(lugar) {
   const nivel = lugar.tipo === 'estado' ? 'n3' : 'n6'
@@ -342,7 +354,10 @@ async function coletarPni(lugar, { mesesFeitos = {}, gravarMes, nascidos } = {})
   let pop = {}, base_alvo = 'Censo 2022 (IBGE)'
   const sn = nascidos && Array.isArray(nascidos.serie) ? nascidos.serie.filter((x) => x && x.nascidos) : []
   if (sn.length) {
-    const u = sn[sn.length - 1], a = sn.length > 1 ? sn[sn.length - 2] : u
+    // 16/12 (dono): a cobertura passava de 100% (Maceió: rotavírus 154%) porque a conta usava os nascidos de 2026, ano
+    // ainda incompleto no SINASC (8 mil de uns 13 mil). Agora usa o último ano COMPLETO (o ano que chegou perto dos anteriores).
+    const i = anoCompletoSinasc(sn)
+    const u = sn[i], a = i > 0 ? sn[i - 1] : u
     pop = { 0: u.nascidos, 1: a.nascidos }
     base_alvo = `nascidos vivos (SINASC ${u.ano})`
   } else pop = await populacaoAlvo(lugar)
@@ -364,8 +379,10 @@ async function coletarPni(lugar, { mesesFeitos = {}, gravarMes, nascidos } = {})
     fonte: 'SI-PNI · Ministério da Saúde', vacinas: listaVacinas.slice(0, 80), cobertura,
     populacao_alvo: pop, base_alvo,
     ...(temCobertura ? {} : { aviso: 'A cobertura por vacina não veio: falta a população-alvo (nascidos vivos ou Censo). Mostrando só as doses.' }),
+    // 16/12: meses do ano ainda por ler: a coleta continua amanhã (antes esperava 7 dias e ficava em jan a mar)
+    ...(faltando.length ? { parcial: true } : {}),
     ...(faltando.length ? { aviso_meses: `Ainda lendo os arquivos do ano: faltam ${faltando.length} mês(es), que entram nas próximas rodadas.` } : {}),
   }
 }
 
-module.exports = { coletarPni, resumirMes, VACINAS, arquivosDoAno, recursosDaPagina, arquivoDaPagina, fluxoCsv }
+module.exports = { anoCompletoSinasc, coletarPni, resumirMes, VACINAS, arquivosDoAno, recursosDaPagina, arquivoDaPagina, fluxoCsv }

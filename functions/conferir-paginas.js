@@ -9,6 +9,8 @@ const conta = process.env.FIREBASE_CONTA
 if (!conta) { console.log('Falta o segredo FIREBASE_CONTA.'); process.exit(1) }
 admin.initializeApp({ credential: admin.credential.cert(JSON.parse(conta)), databaseURL: 'https://timeoperacao-eb6d2-default-rtdb.firebaseio.com' })
 const { QUADROS, FONTES, instituicaoDe } = require('./coleta')
+let referenciaDe = null
+try { referenciaDe = require('/tmp/referente.js').referenciaDe } catch { /* sem a tela compilada */ }
 const META = new Set(['coletado_em', 'tentativa_em', 'erro', 'falhas_seguidas', 'falhou_desde', 'nome', 'local_nome', 'local_codigo', 'fonte'])
 function contar(v, prof = 0) {
   if (v == null) return 0
@@ -37,6 +39,7 @@ const dia = (t) => (t ? new Date(t).toLocaleString('pt-BR', { timeZone: 'America
         const per = {}
         const olhar = (o, pre) => { for (const [k, v] of Object.entries(o || {})) if (/ano|mes|periodo|competencia|semana|ate|^de_|rotulo|dia/.test(k) && (typeof v !== 'object' || v === null || (v && !Array.isArray(v) && Object.keys(v).length <= 4))) per[pre + k] = v }
         olhar(d, ''); olhar(d.ultimo, 'ultimo.'); olhar(d.periodo, 'periodo.')
+        if (referenciaDe) console.log(`   ${f} TELA: Referente a ${referenciaDe(d) ?? '(sem período)'} · ${d.local_nome ?? '(sem lugar)'}`)
         if (f === 'pni' && d.cobertura) console.log(`   pni COBERTURA ano ${d.ano} até mês ${d.ate_mes} lidos ${JSON.stringify(d.meses_lidos)} base ${d.base_alvo} ${JSON.stringify(d.populacao_alvo)} · ` + Object.values(d.cobertura).map((c) => `${c.nome}: ${c.doses} doses = ${c.cobertura}%`).join(' | '))
         if (f === 'pni' && Array.isArray(d.vacinas)) console.log('   pni NOMES ' + d.vacinas.filter((v) => /bcg|febre|amarela|hepat|\bfa\b|vfa|hep/i.test(v.nome)).map((v) => `${v.nome}: ${(v.doses || []).map((x) => `${x.dose}=${x.n}`).join(',')}`).join(' | ').slice(0, 1500))
         if (process.env.PERIODOS === '1') console.log(`   ${f} PERÍODO ${JSON.stringify(per).slice(0, 500)}`)

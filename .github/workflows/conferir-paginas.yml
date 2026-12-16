@@ -16,6 +16,8 @@ jobs:
         with: { node-version: 22 }
       - run: npm install --omit=dev --no-audit --no-fund --loglevel=error
         working-directory: functions
+      - name: Linha "Referente a" da tela, para conferir com o dado de verdade
+        run: npx -y esbuild@0.24.0 src/telas/Referente.tsx --format=cjs --jsx=automatic --outfile=/tmp/referente.js --log-level=warning
       - run: node conferir-paginas.js
         working-directory: functions
         env:

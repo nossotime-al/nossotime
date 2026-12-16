@@ -1049,6 +1049,32 @@ teste('Tudo dentro do Brasil: botão, WhatsApp, reserva e qualquer fonte nova co
   }
 })
 
+teste('Vacinação: cobertura usa o último ano COMPLETO de nascidos e lê os meses que faltam no dia seguinte (16/12)', () => {
+  const { anoCompletoSinasc } = require('./pni')
+  const sn = [{ ano: 2022, nascidos: 13200 }, { ano: 2023, nascidos: 13100 }, { ano: 2024, nascidos: 12900 }, { ano: 2025, nascidos: 12971 }, { ano: 2026, nascidos: 8177 }]
+  assert.strictEqual(sn[anoCompletoSinasc(sn)].ano, 2025, 'ano pela metade (2026) virou base da cobertura: deu 150%')
+  assert.strictEqual(sn[anoCompletoSinasc(sn.slice(0, 4))].ano, 2025)
+  const pni = ler('functions/pni.js')
+  assert.match(pni, /faltando\.length \? \{ parcial: true \}/, 'meses de vacinação por ler esperavam 7 dias (ficou só janeiro a março)')
+  const tela = ler('src/telas/DadosTela.tsx')
+  assert.match(tela, /crianças esperadas nesse período/, 'tela da vacinação sem a conta da cobertura')
+  assert.match(tela, /Acima de 100% quer dizer/, 'tela da vacinação sem explicar cobertura acima de 100%')
+})
+
+teste('Transparência: todo quadro das páginas 4 a 18 diz a que período e lugar os números se referem (dono 16/12)', () => {
+  const ref = ler('src/telas/Referente.tsx')
+  for (const campo of ['periodo_rotulo', 'mes_rotulo', 'competencia', 'mes_mais_novo', 'ate_mes', 'local_nome']) assert.ok(ref.includes(campo), `Referente sem o campo ${campo}`)
+  for (const t of ['DadosTela', 'RecursosFederais', 'ComprasContratos', 'EducacaoMerenda', 'RaioxSaude', 'EmpregoFormal', 'SegurancaPublica']) {
+    const c = ler(`src/telas/${t}.tsx`)
+    assert.match(c, /<Referente d=/, `${t}.tsx sem a linha "Referente a ..."`)
+    // toda linha "Coletado ..." tem o "Referente a" logo antes
+    const linhas = c.split('\n')
+    linhas.forEach((l, k) => { if (/<span>Coletado/.test(l) && !/<Referente/.test(l)) assert.ok(/<Referente/.test(linhas[k - 1] || ''), `${t}.tsx linha ${k + 1}: "Coletado em" sem o período ao lado`) })
+  }
+  // o motor grava o lugar em toda fonte
+  assert.match(ler('functions/coleta.js'), /local_nome: lugar\.tipo === 'municipio'/, 'coleta parou de gravar o lugar de cada dado')
+})
+
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {
