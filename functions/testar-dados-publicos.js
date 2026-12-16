@@ -950,6 +950,148 @@ teste('PNCP no limite (429) espera e tenta de novo; Transferências param antes 
   assert.match(ler('functions/federal.js'), /limiteMs \? Math\.max\(60e3, Math\.round\(limiteMs \* 0\.75\)\)/)
 })
 
+/* ---------- Item 1 da varredura (dono 16/12): CAUC do Tesouro */
+const CAB_CAUC_M = ['1.1', '1.2', '1.3', '1.4', '1.5', '2.1.1', '2.1.2', '3.1.1', '3.1.2', '3.2.1', '3.2.2', '3.2.3', '3.2.4', '3.3', '3.4.1', '3.4.2', '3.5', '3.6', '3.7', '4.1', '4.2', '5.1', '5.2', '5.3', '5.4', '5.5', '5.6', '5.7']
+const CAB_CAUC_E = [...CAB_CAUC_M.slice(0, 21), '4.3', ...CAB_CAUC_M.slice(21), '5.8']
+function csvCauc({ data, tipo, linhas, extras = 0 }) {
+  const cab = ['UF', 'Nome do Ente Federado', 'Código IBGE', 'Código SIAFI', 'Região', 'População', 'Fonte', ...(tipo === 'estado' ? CAB_CAUC_E : CAB_CAUC_M)]
+  const q = (v) => `"${v}"`
+  const out = [`"Data da Pesquisa: ${data}"`, `"Tipo de Ente: ${tipo === 'estado' ? 'Estados e DF' : 'Municípios'}"`, '"Abrangência: CNPJ principal dos Entes Federados"', cab.map(q).join(';')]
+  for (const l of linhas) out.push(l.map(q).join(';'))
+  for (let i = 0; i < extras; i++) out.push(['XX', `Cidade ${i}`, String(1000000 + i), '1', 'NE', '1000', '', ...CAB_CAUC_M.map(() => '30/01/27')].map(q).join(';'))
+  return Buffer.from(out.join('\r\n'), 'latin1')
+}
+// linhas reais de 15/12 (Maceió) e 16/12 (Alagoas), conferidas no Tesouro Transparente
+const MACEIO_CAUC = ['AL', 'Maceió', '2704302', '2785', 'NE', '932608', '', '21/02/27', 'Desabilitado', '20/12/26', '15/12/26', '15/12/26', '15/12/26', '15/12/26', '30/01/27', '30/01/27', '30/01/27', '30/01/27', '30/01/27', '30/01/27', '30/04/27', '31/12/26', '31/03/27', '15/12/26', '15/12/26', '15/12/26', '30/04/27', '28/05/27', '30/01/27', '15/12/26', '30/01/27', '30/01/27', '30/01/27', '30/01/27', '30/01/27']
+const ALAGOAS_CAUC = ['AL', 'Alagoas', '27', 'AL', 'NE', '3120922', '', '!', '16/12/26', '01/01/27', '16/12/26', '!', '16/12/26', '16/12/26', '30/01/27', '30/01/27', '30/01/27', '30/01/27', '!', '!', '30/04/27', '31/12/26', '31/03/27', '16/12/26', '16/12/26', '16/12/26', '31/05/27', '26/01/27', '16/12/26', '30/01/27', '16/12/26', '30/01/27', '30/01/27', '30/01/27', '30/01/27', '30/01/27', '30/04/27']
+
+teste('CAUC: lê a planilha do Tesouro (Latin-1, aspas, 3 linhas antes do cabeçalho) e acha Maceió liberada', async () => {
+  const cauc = require('./cauc')
+  const p = cauc.lerPlanilha(csvCauc({ data: '15/12/2026', tipo: 'municipio', linhas: [MACEIO_CAUC], extras: 5000 }), 'municipio')
+  assert.strictEqual(p.data, '2026-12-15'); assert.strictEqual(p.codigos.length, 28)
+  const d = cauc.montar(p.entes.get('2704302'), p.data, p.codigos, null)
+  assert.strictEqual(d.liberado, true); assert.strictEqual(d.pendentes, 0); assert.strictEqual(d.ente, 'Maceió')
+  assert.strictEqual(d.itens.find((i) => i.codigo === '1.2').situacao, 'desabilitado')
+  assert.strictEqual(d.itens.find((i) => i.codigo === '1.4').situacao, 'em_dia', 'data de hoje = conferido hoje, não "vence hoje"')
+  assert.strictEqual(d.itens.find((i) => i.codigo === '3.4.1').situacao, 'em_dia', 'matriz até 31/12 (16 dias) ainda não é "vence logo"')
+  assert.strictEqual(cauc.situacao('31/12/26', '2026-12-15').situacao, 'em_dia', '16 dias não é "vence logo"')
+  assert.strictEqual(cauc.situacao('20/12/26', '2026-12-15').situacao, 'vence_logo')
+  assert.strictEqual(cauc.situacao('13/12/26', '2026-12-15').situacao, 'em_dia', 'conferência de 2 dias antes (fim de semana) não é vencido')
+  assert.strictEqual(cauc.situacao('01/12/26', '2026-12-15').situacao, 'vencido')
+})
+
+teste('CAUC: Alagoas com 4 pendências, desde quando, área de cada uma e avisos sem repetir', async () => {
+  const cauc = require('./cauc')
+  const alertas = require('./alertas')
+  const p = cauc.lerPlanilha(csvCauc({ data: '16/12/2026', tipo: 'estado', linhas: [ALAGOAS_CAUC], extras: 30 }), 'estado')
+  const d1 = cauc.montar(p.entes.get('27'), p.data, p.codigos, null)
+  assert.strictEqual(d1.pendentes, 4); assert.strictEqual(d1.liberado, false)
+  assert.deepStrictEqual(d1.itens.filter((i) => i.situacao === 'pendente').map((i) => i.codigo), ['1.1', '1.5', '3.2.3', '3.2.4'])
+  assert.strictEqual(d1.itens.find((i) => i.codigo === '3.2.4').area, 'saude'); assert.strictEqual(d1.itens.find((i) => i.codigo === '3.2.3').area, 'educacao')
+  assert.ok(d1.itens.some((i) => i.codigo === '5.8') && d1.itens.some((i) => i.codigo === '4.3'), 'estado tem 4.3 e 5.8')
+  // no dia seguinte, a pendência continua: lembra desde quando
+  const d2 = cauc.montar(p.entes.get('27'), '2026-12-20', p.codigos, d1)
+  assert.strictEqual(d2.itens.find((i) => i.codigo === '1.1').pendente_desde, '2026-12-16'); assert.strictEqual(d2.itens.find((i) => i.codigo === '1.1').dias_pendente, 4)
+  // avisa na primeira coleta (sem dado antigo) e a ref não muda no dia seguinte (não repete)
+  const inst = 'gov-al-cauc'
+  const n1 = await alertas.gerarAlertas(inst, 'cauc', null, d1)
+  assert.ok(n1 >= 4, 'tem que avisar as 4 pendências já na primeira coleta: ' + n1)
+  const n2 = await alertas.gerarAlertas(inst, 'cauc', { ...d1, coletado_em: 1 }, d2)
+  // em 20/12 só entra o aviso novo da matriz do mês (vale até 31/12, faltam 11 dias); as pendências não repetem
+  assert.strictEqual(n2, 1, 'a mesma pendência não pode avisar de novo')
+  assert.ok(dados.instituicoes_extensoes[inst].alertas_recursos['cauc-vence-3_4_1-2026-12-31'], 'faltou o aviso da matriz que vence em 11 dias')
+  const salvos = Object.values(dados.instituicoes_extensoes[inst].alertas_recursos)
+  const saude = salvos.find((a) => a.ref === 'cauc-3.2.4-2026-12-16')
+  assert.ok(saude && saude.area === 'saude' && /não recebe convênio/.test(saude.texto), 'aviso do SIOPS vai para a Saúde com a frase do que trava')
+  // tudo resolvido: aviso de "tudo em dia" uma vez
+  const ok = cauc.montar({ ...p.entes.get('27'), valores: Object.fromEntries(p.codigos.map((c) => [c, '30/01/27'])) }, '2026-12-22', p.codigos, d2)
+  assert.strictEqual(ok.liberado, true)
+  assert.strictEqual(await alertas.gerarAlertas(inst, 'cauc', { ...d2, coletado_em: 1 }, ok), 1)
+})
+
+teste('CAUC: formato mudado, planilha curta ou cliente ausente dá erro claro (o último dado bom continua)', async () => {
+  const cauc = require('./cauc')
+  assert.throws(() => cauc.lerPlanilha(Buffer.from('<html>erro</html>'), 'municipio'), /mudou o formato do CAUC/)
+  assert.throws(() => cauc.lerPlanilha(csvCauc({ data: '15/12/2026', tipo: 'municipio', linhas: [MACEIO_CAUC] }), 'municipio'), /veio incompleta/)
+  const sem = csvCauc({ data: '15/12/2026', tipo: 'municipio', linhas: [MACEIO_CAUC], extras: 5000 }).toString('latin1').replace('Data da Pesquisa: 15/12/2026', 'Pesquisa')
+  assert.throws(() => cauc.lerPlanilha(Buffer.from(sem, 'latin1'), 'municipio'), /sem a data da pesquisa/)
+  cauc.esquecer()
+  cauc._paraTeste({ baixar: async () => csvCauc({ data: '15/12/2026', tipo: 'municipio', linhas: [MACEIO_CAUC], extras: 5000 }) })
+  await assert.rejects(cauc.coletarCauc({ tipo: 'municipio', codigo: '2700300', nome: 'Arapiraca' }), /Não achei Arapiraca/)
+  const d = await cauc.coletarCauc({ tipo: 'municipio', codigo: '2704302', nome: 'Maceió' })
+  assert.strictEqual(d.liberado, true)
+  // ligado nos lugares certos: coleta, botão Atualizar agora, análise e conferência
+  const coleta = require('./coleta'), ia = require('./ia')
+  assert.ok(coleta.FONTES.some((f) => f.id === 'cauc'), 'cauc fora da coleta')
+  assert.deepStrictEqual(coleta.QUADROS.cauc, ['cauc']); assert.deepStrictEqual(ia.QUADROS.cauc, ['cauc'])
+  assert.match(ler('functions/conferencia-coleta.js'), /'seguranca_sinesp', 'cauc'[^\]]*\]\) dados\[id\]/)
+})
+
+/* ---------- Item 2 da varredura (dono 16/12): obras federais do Obrasgov.br */
+function obrasFalso({ projetos, geos, execs = {}, formato = 'ok' }) {
+  const pedidos = []
+  const f = async (url) => {
+    pedidos.push(url)
+    const u = new URL(url)
+    const pag = Number(u.searchParams.get('pagina') || 1), tam = Number(u.searchParams.get('tamanho_da_pagina') || 50)
+    const pagina = (l) => ({ data: l.slice((pag - 1) * tam, pag * tam), total_pages: Math.max(1, Math.ceil(l.length / tam)), total_items: l.length, page_number: pag, page_size: tam })
+    let corpo
+    if (formato === 'torto') corpo = { resultado: [] }
+    else if (u.pathname.endsWith('/projeto-investimento')) corpo = pagina(projetos)
+    else if (u.pathname.endsWith('/geometria')) corpo = pagina(geos)
+    else if (u.pathname.endsWith('/execucao-fisica')) corpo = pagina(execs[u.searchParams.get('id_projeto_investimento')] || [])
+    return { ok: true, status: 200, json: async () => corpo }
+  }
+  return { f, pedidos }
+}
+const PROJ = (id, nome, situacao, extra = {}) => ({ id_projeto_investimento: id, desc_nome: nome, situacao, uf_principal: 'AL', especie_intervencao: 'Construção',
+  dt_inicial_prevista: '2024-01-10', dt_final_prevista: '2025-06-30', investimentos_previstos: [{ vl_investimento_previsto: 1000000, desc_nome_fonte_recurso: 'Federal' }],
+  repassadores: [{ organizacao_repassador: 'FNDE' }], tomadores: [{ organizacao_tomador: 'MUNICIPIO DE MACEIO', cnpj_tomador: '12.200.135/0001-80' }], ...extra })
+
+teste('Obras federais: só as obras da cidade (mapa ou CNPJ), paradas primeiro, área certa e % feito', async () => {
+  const obras = require('./obras')
+  const projetos = [
+    PROJ('1', 'Construção de creche Proinfância', 'Paralisada'),
+    PROJ('2', 'UBS do bairro Jacintinho', 'Em execução', { repassadores: [{ organizacao_repassador: 'Fundo Nacional de Saúde' }], dt_final_prevista: '2027-12-31' }),
+    PROJ('3', 'Pavimentação em Arapiraca', 'Em execução', { tomadores: [{ organizacao_tomador: 'MUNICIPIO DE ARAPIRACA', cnpj_tomador: '12.198.693/0001-58' }] }),
+    PROJ('4', 'Quadra escolar coberta', 'Em execução', { tomadores: [] }), // sem mapa e sem CNPJ da prefeitura: fica fora da cidade
+    PROJ('5', 'Sistema de esgoto', 'Em execução'), // sem mapa, mas a prefeitura é a tomadora: entra; prazo vencido = atrasada
+    PROJ('6', 'Escola concluída', 'Concluída'),
+  ]
+  const geos = [{ id_projeto_investimento: '1', cod_ibge: 2704302, no_municipio: 'Maceió' }, { id_projeto_investimento: '2', cod_ibge: 2704302, no_municipio: 'Maceió' },
+    { id_projeto_investimento: '3', cod_ibge: 2700300, no_municipio: 'Arapiraca' }, { id_projeto_investimento: '6', cod_ibge: 2704302, no_municipio: 'Maceió' }]
+  const { f } = obrasFalso({ projetos, geos, execs: { 1: [{ percentual_execucao_fisica: 38.5, dt_atualizacao_execucao: '2026-03-01', motivos: [{ descricao_motivo: 'Abandono da empresa' }] }], 2: [{ percentual_execucao_fisica: 140 }] } })
+  obras._paraTeste({ fetch: f, espera: async () => {}, agora: '2026-12-16T12:00:00Z' })
+  const d = await obras.coletarObras({ tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' }, { cnpjEnte: '12200135000180' })
+  assert.deepStrictEqual(d.obras.map((o) => o.id), ['1', '5', '2', '6'], 'ordem: parada, atrasada, em execução, concluída; Arapiraca e a quadra sem dono ficam fora')
+  const creche = d.obras[0]
+  assert.strictEqual(creche.area, 'educacao'); assert.strictEqual(creche.percentual, 38.5); assert.deepStrictEqual(creche.motivos, ['Abandono da empresa'])
+  assert.strictEqual(d.obras.find((o) => o.id === '2').area, 'saude'); assert.strictEqual(d.obras.find((o) => o.id === '2').percentual, 100, '% acima de 100 vira 100')
+  assert.strictEqual(d.obras.find((o) => o.id === '5').area, 'saneamento'); assert.strictEqual(d.obras.find((o) => o.id === '5').atrasada, true)
+  assert.strictEqual(d.total.paradas, 1); assert.strictEqual(d.total.valor_parado, 1000000); assert.strictEqual(d.total.quantas, 4)
+  // estado: todas, com o resumo das cidades
+  const e = await obras.coletarObras({ tipo: 'estado', codigo: '27', nome: 'Alagoas', uf: 'AL' }, {})
+  assert.strictEqual(e.obras.length, 6); assert.strictEqual(e.cidades[0].nome, 'Maceió'); assert.strictEqual(e.cidades[0].paradas, 1)
+})
+
+teste('Obras federais: formato mudado ou estado sem obra dá erro claro; aviso quando a obra para ou passa do prazo, uma vez', async () => {
+  const obras = require('./obras'), alertas = require('./alertas')
+  obras._paraTeste({ fetch: obrasFalso({ projetos: [], geos: [], formato: 'torto' }).f, espera: async () => {} })
+  await assert.rejects(obras.coletarObras({ tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' }, {}), /mudou o formato/)
+  obras._paraTeste({ fetch: obrasFalso({ projetos: [], geos: [] }).f })
+  await assert.rejects(obras.coletarObras({ tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' }, {}), /nenhuma obra de AL/)
+  const antes = { coletado_em: 1, obras: [{ id: '1', nome: 'Creche', situacao: 'Em execução', area: 'educacao', valor: 1e6, cidades: ['Maceió'] }, { id: '2', nome: 'UBS', situacao: 'Em execução', area: 'saude', valor: 5e5, fim_previsto: '2026-12-10', atrasada: false }] }
+  const depois = { obras: [{ ...antes.obras[0], situacao: 'Paralisada', percentual: 38, motivos: ['Abandono da empresa'] }, { ...antes.obras[1], atrasada: true }, { id: '9', nome: 'Nova', situacao: 'Paralisada', area: 'outros', valor: 1 }] }
+  const inst = 'pref-obras'
+  assert.strictEqual(await alertas.gerarAlertas(inst, 'obras_federais', antes, depois), 2, 'obra nova na lista não é "parou agora"')
+  assert.strictEqual(await alertas.gerarAlertas(inst, 'obras_federais', antes, depois), 0, 'não pode repetir')
+  const a = dados.instituicoes_extensoes[inst].alertas_recursos['obra-1-Paralisada']
+  assert.ok(a && a.area === 'educacao' && a.area_nome === 'Educação' && /Abandono da empresa/.test(a.texto) && /38% feita/.test(a.texto))
+  const coleta = require('./coleta'), ia = require('./ia')
+  assert.ok(coleta.FONTES.some((x) => x.id === 'obras_federais')); assert.deepStrictEqual(coleta.QUADROS.obras, ['obras_federais']); assert.deepStrictEqual(ia.QUADROS.obras, ['obras_federais'])
+  assert.match(ler('functions/conferencia-coleta.js'), /'cauc', 'obras_federais'\]\) dados\[id\]/)
+})
+
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {
