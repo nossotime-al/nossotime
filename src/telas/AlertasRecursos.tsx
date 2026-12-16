@@ -43,12 +43,17 @@ const linhasDe = (a: Alerta) => a.detalhes?.length ? a.detalhes : [a.titulo, `Or
 /** Para onde foi, curto, para a faixa: o maior que recebeu ou o lugar do cliente. */
 const destino = (a: Alerta) => a.quem?.[0]?.nome || a.convenente || a.para || (a.destino ? a.destino.toLowerCase().replace(/(^|\s)(\p{L})/gu, (_m, x: string, y: string) => x + y.toUpperCase()) : '')
 /** Rótulo do aviso só de frase: CAUC (dono 16/12) ou saúde. */
-const rotuloFrase = (a: Alerta) => (a.fonte === 'cauc' ? 'Alerta do CAUC' : a.fonte === 'obras_federais' ? 'Alerta de obra' : a.fonte === 'emendas_pix' ? 'Alerta de emenda PIX' : a.fonte === 'cvli_bairros' ? 'Alerta de segurança' : 'Alerta de saúde')
+// Itens 3 a 7 da varredura (dono 16/12): emendas PIX, educação, contas de fim de mandato e chuva
+const FRASE: Record<string, [string, string]> = { cauc: ['Alerta do CAUC', 'alerta-cauc'], obras_federais: ['Alerta de obra', 'alerta-obra'], emendas_pix: ['Alerta de emenda PIX', 'alerta-emenda-pix'], cvli_bairros: ['Alerta de segurança', 'alerta-seguranca'],
+  educacao_aprendizagem: ['Alerta da educação', 'alerta-educacao'], contas_mandato: ['Alerta das contas', 'alerta-contas'],
+  chuva_defesa_civil: ['Alerta de chuva', 'alerta-chuva'] }
+const rotuloFrase = (a: Alerta) => (FRASE[a.fonte ?? '']?.[0] ?? 'Alerta de saúde')
 const texto = (a: Alerta) => soFrase(a) ? `*${rotuloFrase(a)}: ${a.titulo}*\n${a.texto}\n${a.origem || ''}\nData: ${a.data}\n\n_Nosso Time_`
   : `*${rotulo(a)}: ${cheio(a.valor)}*\n${linhasDe(a).join('\n')}\nData do aviso: ${a.data}\n\n_Nosso Time_`
 
-const ruim = (a: Alerta) => ['abaixo_minimo', 'vacina', 'doenca', 'pobreza_subiu', 'cauc_pendente', 'cauc_vence', 'obra_parada', 'obra_atrasada', 'pix_impedido', 'pix_prestar', 'cvli_bairro'].includes(a.tipo)
-const bom = (a: Alerta) => ['meta_alcancada', 'normalizou', 'pobreza_caiu', 'cauc_regular'].includes(a.tipo)
+const ruim = (a: Alerta) => ['abaixo_minimo', 'vacina', 'doenca', 'pobreza_subiu', 'cauc_pendente', 'cauc_vence', 'obra_parada', 'obra_atrasada',
+  'pix_impedido', 'pix_prestar', 'cvli_bairro', 'aprendizagem_caiu', 'capag_caiu', 'restos_sem_caixa', 'chuva_alerta', 'emergencia_reconhecida'].includes(a.tipo)
+const bom = (a: Alerta) => ['meta_alcancada', 'normalizou', 'pobreza_caiu', 'cauc_regular', 'capag_subiu'].includes(a.tipo)
 
 /** O cartão de dinheiro sempre fecha com o total: usa a linha de total do robô ou soma uma. */
 const comTotal = (l: string[], v: number) => l.some((x) => /^Total\b/.test(x)) ? l : [...l, `Total: ${cheio(v)}`]
@@ -59,7 +64,7 @@ export function dadosCartao(a: Alerta, orgao?: string): CartaoAlerta {
   return { rotulo: rotulo(a), titulo: a.detalhes?.length ? `${rotulo(a)}${destino(a) ? ` para ${destino(a)}` : ''}` : a.titulo, valor: cheio(a.valor),
     linhas: comTotal(linhasDe(a), a.valor), fonte, data: a.data, orgao, tom: ruim(a) ? 'ruim' : 'bom' }
 }
-const nomeArq = (a: Alerta) => `${soFrase(a) ? (a.fonte === 'cauc' ? 'alerta-cauc' : a.fonte === 'obras_federais' ? 'alerta-obra' : a.fonte === 'emendas_pix' ? 'alerta-emenda-pix' : a.fonte === 'cvli_bairros' ? 'alerta-seguranca' : 'alerta-saude') : 'recurso'}-${a.data.replace(/\//g, '-')}-${a.id.slice(0, 20)}.png`
+const nomeArq = (a: Alerta) => `${soFrase(a) ? (FRASE[a.fonte ?? '']?.[1] ?? 'alerta-saude') : 'recurso'}-${a.data.replace(/\//g, '-')}-${a.id.slice(0, 20)}.png`
 
 /** Compartilhar: manda o cartão em imagem; onde o aparelho não compartilha imagem, vai o texto pelo WhatsApp. */
 async function compartilhar(a: Alerta, orgao?: string) {

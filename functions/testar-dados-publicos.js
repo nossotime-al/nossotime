@@ -30,10 +30,24 @@ function ref(p) {
   return r
 }
 const adminFalso = { initializeApp: () => undefined, apps: [1], database: Object.assign(() => ({ ref }), { ServerValue: { TIMESTAMP: 0, increment: (n) => n } }), auth: () => ({ verifyIdToken: async () => { throw new Error('sem login no teste') } }) }
+// zip na memória (sem instalar nada): xlsxFalso monta a planilha e o robô lê pelas mesmas funções do adm-zip
+const ZIPS = new Map()
+function AdmZipFalso(buf) {
+  const arquivos = buf ? ZIPS.get(buf.toString()) : new Map()
+  if (!arquivos) throw new Error('zip não usado no teste')
+  const entrada = (nome) => ({ entryName: nome, getData: () => arquivos.get(nome) })
+  return {
+    addFile: (nome, dado) => { arquivos.set(nome, dado) },
+    toBuffer: () => { const id = `zip-falso-${ZIPS.size + 1}`; ZIPS.set(id, arquivos); return Buffer.from(id) },
+    getEntry: (nome) => (arquivos.has(nome) ? entrada(nome) : null),
+    getEntries: () => [...arquivos.keys()].map(entrada),
+  }
+}
 const falsos = {
   'firebase-admin': adminFalso,
   '@google-cloud/functions-framework': { http: () => undefined, cloudEvent: () => undefined },
-  'adm-zip': function AdmZip() { throw new Error('zip não usado no teste') },
+  // item 5 da varredura (16/12): o teste da alfabetização e do SAEB monta planilhas .xlsx de verdade
+  'adm-zip': AdmZipFalso,
   yauzl: {},
   '@anthropic-ai/sdk': function Anthropic() { return {} },
 }
@@ -1463,7 +1477,184 @@ teste('Mortes por bairro: tabela sumida, colunas misturadas ou soma que não bat
   const coleta = require('./coleta'), ia = require('./ia')
   assert.ok(coleta.FONTES.some((x) => x.id === 'cvli_bairros')); assert.ok(coleta.SO_DO_BRASIL.includes('cvli_bairros'), 'dados.al.gov.br só abre do Brasil')
   assert.deepStrictEqual(coleta.QUADROS.cvli, ['cvli_bairros']); assert.deepStrictEqual(ia.QUADROS.cvli, ['cvli_bairros'])
-  assert.match(ler('functions/conferencia-coleta.js'), /'emendas_pix', 'cvli_bairros'\]\) dados\[id\]/)
+  assert.match(ler('functions/conferencia-coleta.js'), /'emendas_pix', 'cvli_bairros'[^\]]*\]\) dados\[id\]/)
+})
+
+/* ---------- Item 5 da varredura (dono 16/12): Criança Alfabetizada, SAEB e estrutura das escolas */
+function xlsxFalso(abas) {
+  const z = new AdmZipFalso()
+  const nomes = Object.keys(abas)
+  const letra = (i) => String.fromCharCode(65 + i)
+  const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+  z.addFile('xl/workbook.xml', Buffer.from(`<workbook><sheets>${nomes.map((n, i) => `<sheet name="${esc(n)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`))
+  z.addFile('xl/_rels/workbook.xml.rels', Buffer.from(`<Relationships>${nomes.map((n, i) => `<Relationship Id="rId${i + 1}" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}</Relationships>`))
+  nomes.forEach((n, i) => z.addFile(`xl/worksheets/sheet${i + 1}.xml`, Buffer.from(`<worksheet><sheetData>${abas[n].map((l, r) => `<row r="${r + 1}">${l.map((v, c) => typeof v === 'number' ? `<c r="${letra(c)}${r + 1}"><v>${v}</v></c>` : `<c r="${letra(c)}${r + 1}" t="inlineStr"><is><t>${esc(v)}</t></is></c>`).join('')}</row>`).join('')}</sheetData></worksheet>`)))
+  return z.toBuffer()
+}
+const ICA = xlsxFalso({ Resultados: [['Resultados e metas 2025'], ['CO_UF', 'CO_MUNICIPIO', 'NO_MUNICIPIO', 'REDE', 'PC_ALUNO_ALFABETIZADO_2024', 'PC_ALUNO_ALFABETIZADO_2025', 'META_FINAL_2025', 'PC_AVALIADOS_LP'],
+  [27, 2704302, 'Maceió', 'Municipal', 58.2, 55.1, 62, 91.5], [27, 2700300, 'Arapiraca', 'Municipal', 70, 74.3, 68, 95], [27, 2704302, 'Maceió', 'Estadual', 50, 51, 60, 90], [26, 2611606, 'Recife', 'Municipal', 60, 61, 65, 90]] })
+const SAEB = xlsxFalso({ Brasil: [['ID', 'DEPENDENCIA_ADM', 'CAPITAL', 'MEDIA_5_LP', 'MEDIA_5_MT'], ['BR', 'Municipal', 'Total', 210.4, 218.9], ['BR', 'Estadual', 'Total', 215, 220]],
+  Estados: [['CO_UF', 'SG_UF', 'DEPENDENCIA_ADM', 'CAPITAL', 'MEDIA_5_LP', 'MEDIA_5_MT', 'MEDIA_9_LP'], [27, 'AL', 'Estadual', 'Total', 205, 207, 250], [27, 'AL', 'Estadual', 'Capital', 1, 1, 1]],
+  Municípios: [['CO_UF', 'CO_MUNICIPIO', 'NO_MUNICIPIO', 'DEPENDENCIA_ADM', 'LOCALIZACAO', 'MEDIA_5_LP', 'MEDIA_5_MT', 'MEDIA_9_LP', 'MEDIA_9_MT'],
+    [27, 2704302, 'Maceió', 'Total - Estadual e Municipal', 'Total', 199, 200, 240, 238], [27, 2704302, 'Maceió', 'Municipal', 'Total', 201.26, 204.9, 241, 236.5], [27, 2704302, 'Maceió', 'Municipal', 'Urbana', 1, 1, 1, 1]] })
+
+teste('Educação: Criança Alfabetizada (revisão mais nova, rede municipal, meta) e SAEB por rede (aba certa) para cidade e estado', async () => {
+  const ea = require('./educacao-aprendizagem')
+  const pedidos = []
+  ea._paraTeste({ ano: 2026, baixar: async (url) => { pedidos.push(url); if (/resultados_e_metas_municipios_2025_3\.xlsx$/.test(url)) return ICA; if (/saeb_2025_brasil_estados_municipios_censitario\.xlsx$/.test(url)) return SAEB; return null } })
+  const d = await ea.coletarAprendizagem({ tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' })
+  assert.ok(pedidos.indexOf(pedidos.find((u) => /_2025_5\.xlsx$/.test(u))) < pedidos.indexOf(pedidos.find((u) => /_2025_3\.xlsx$/.test(u))), 'revisão mais nova primeiro')
+  const a = d.alfabetizacao
+  assert.strictEqual(a.ano, 2025); assert.strictEqual(a.alfabetizados, 55.1); assert.strictEqual(a.meta, 62); assert.strictEqual(a.anterior, 58.2); assert.strictEqual(a.avaliados, 91.5)
+  assert.deepStrictEqual(d.saeb.notas, { '5_LP': 201.3, '5_MT': 204.9, '9_LP': 241, '9_MT': 236.5 }, 'rede municipal, localização total'); assert.strictEqual(d.saeb.brasil['5_LP'], 210.4)
+  assert.strictEqual(d.valor, 55.1); assert.match(d.periodo_rotulo, /Criança Alfabetizada 2025 e SAEB 2025/)
+  const e = await ea.coletarAprendizagem({ tipo: 'estado', codigo: '27', nome: 'Alagoas', uf: 'AL' })
+  assert.deepStrictEqual(e.alfabetizacao.cidades.map((c) => c.municipio), ['Maceió', 'Arapiraca'], 'só cidades de AL, rede municipal, a mais baixa primeiro')
+  assert.strictEqual(e.alfabetizacao.abaixo_meta, 1); assert.deepStrictEqual(e.saeb.notas, { '5_LP': 205, '5_MT': 207, '9_LP': 250 }); assert.strictEqual(e.saeb.brasil['5_LP'], 215)
+  // nenhum arquivo: erro claro
+  ea._paraTeste({ baixar: async () => null })
+  await assert.rejects(ea.coletarAprendizagem({ tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' }), /nenhum arquivo do INEP|Educação \(aprendizagem\)/)
+})
+
+teste('Educação: estrutura das escolas no robô do INEP (vazio não vira "não tem", biblioteca ou sala de leitura) e aviso de ano novo sem repetir', async () => {
+  const inep = require('./inep'), alertas = require('./alertas')
+  const i = inep.infraDaEscola({ IN_INTERNET: '1', IN_BIBLIOTECA: '0', IN_SALA_LEITURA: '1', IN_ACESSIBILIDADE_INEXISTENTE: '1', IN_AGUA_POTAVEL: '', IN_ESGOTO_REDE_PUBLICA: '0' })
+  assert.strictEqual(i.internet, true); assert.strictEqual(i.biblioteca, true); assert.strictEqual(i.acessibilidade, false); assert.strictEqual(i.agua, null); assert.strictEqual(i.esgoto, false)
+  assert.match(ler('functions/inep.js'), /microdados_censo_escolar_\$\{a\}_\.zip/, 'o arquivo de 2025 tem _ no fim')
+  const novo = { campos_saeb: { '5_LP': '5º ano · Português' }, alfabetizacao: { ano: 2025, ano_anterior: 2024, rede: 'municipal', alfabetizados: 55.1, meta: 62, anterior: 58.2 }, saeb: { ano: 2025, rede: 'municipal', notas: { '5_LP': 201 } } }
+  const antigo = { coletado_em: 1, alfabetizacao: { ano: 2024 }, saeb: { ano: 2023, notas: { '5_LP': 205 } } }
+  const inst = 'pref-educ'
+  assert.strictEqual(await alertas.gerarAlertas(inst, 'educacao_aprendizagem', antigo, novo), 2)
+  assert.strictEqual(await alertas.gerarAlertas(inst, 'educacao_aprendizagem', { ...novo, coletado_em: 1 }, novo), 0, 'mesmo ano não avisa de novo')
+  const a = dados.instituicoes_extensoes[inst].alertas_recursos['ica-2025']
+  assert.ok(a && a.area === 'educacao' && /55,1%/.test(a.texto) && /meta: 62%/.test(a.texto), a && a.texto)
+  const coleta = require('./coleta'), ia = require('./ia')
+  assert.ok(coleta.FONTES.some((f) => f.id === 'educacao_aprendizagem')); assert.deepStrictEqual(ia.QUADROS.aprendizagem, ['educacao_aprendizagem', 'educacao_inep'])
+  assert.match(ler('functions/conferencia-coleta.js'), /'educacao_aprendizagem'[^\]]*\]\) dados\[id\]/)
+})
+
+/* ---------- Item 6 da varredura (dono 16/12): contas de fim de mandato (RGF Anexos 2 e 5 do Siconfi e CAPAG) */
+// linhas no formato real do Siconfi (conferido em arquivos do RGF de Roraima, 2016 e 2017)
+const A2 = (coluna, cod_conta, conta, valor) => ({ anexo: 'RGF-Anexo 02', coluna, cod_conta, conta, valor })
+const ANEXO2 = ['SALDO DO EXERCÍCIO ANTERIOR', 'Até o 2º Quadrimestre'].flatMap((c, k) => [
+  A2(c, 'DividaConsolidada', 'DÍVIDA CONSOLIDADA - DC (I)', 1e9 + k * 1e8), A2(c, 'DividaConsolidadaLiquida', 'DÍVIDA CONSOLIDADA LÍQUIDA (DCL) (III) = (I - II)', 4e8 + k * 1e8),
+  A2(c, 'RGF2ReceitaCorrenteLiquida', 'RECEITA CORRENTE LÍQUIDA - RCL', 4e9), A2(c, 'PercentualDaDCLSobreARCL', '% da DCL sobre a RCL (III/RCL)', 10 + k * 2.5),
+  A2(c, 'LimiteDefinidoPorResolucaoDoSenadoFederal', 'LIMITE DEFINIDO POR RESOLUÇÃO DO SENADO FEDERAL', 120), A2(c, 'LimiteDeAlerta', 'LIMITE DE ALERTA (inciso III do § 1º do art. 59 da LRF)', 108)])
+const A5 = (coluna, conta, valor) => ({ anexo: 'RGF-Anexo 05', coluna, cod_conta: 'x', conta, valor })
+const COLS5 = { bruta: 'DISPONIBILIDADE DE CAIXA BRUTA (a)', b: 'De Exercícios Anteriores (b)', c: 'Do Exercício (c)', d: 'Restos a Pagar Empenhados e Não Liquidados de Exercícios Anteriores (d)',
+  e: 'Demais Obrigações Financeiras (e)', f: 'DISPONIBILIDADE DE CAIXA LÍQUIDA (ANTES DA INSCRIÇÃO EM RESTOS A PAGAR NÃO PROCESSADOS DO EXERCÍCIO) (f) = (a - (b + c + d + e))',
+  g: 'RESTOS A PAGAR EMPENHADOS E NÃO LIQUIDADOS DO EXERCÍCIO', h: 'DISPONIBILIDADE DE CAIXA LÍQUIDA (APÓS A INSCRIÇÃO EM RESTOS A PAGAR NÃO PROCESSADOS DO EXERCÍCIO)' }
+const ANEXO5 = [['Total dos Recursos', [500, 50, 100, 30, 20, 300, 350, -50]], ['Transferências do FUNDEB', [100, 0, 50, 0, 0, 50, 80, -30]], ['Total dos Recursos Vinculados', [200, 0, 0, 0, 0, 200, 0, 200]]]
+  .flatMap(([conta, v]) => ['bruta', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((k, i) => A5(COLS5[k], conta, v[i] * 1e6)))
+function contasFalso({ sem2 = false, capagNota = 'C' } = {}) {
+  const f = async (url) => {
+    const u = new URL(url)
+    if (u.hostname === 'apidatalake.tesouro.gov.br') {
+      const anexo = u.searchParams.get('no_anexo'), ano = u.searchParams.get('an_exercicio'), per = u.searchParams.get('in_periodicidade'), nr = u.searchParams.get('nr_periodo')
+      let items = []
+      if (anexo === 'RGF-Anexo 02' && !sem2 && ano === '2026' && per === 'Q' && nr === '2') items = ANEXO2
+      if (anexo === 'RGF-Anexo 05' && ano === '2025' && per === 'Q' && nr === '3') items = ANEXO5
+      return { ok: true, status: 200, json: async () => ({ items, hasMore: false }) }
+    }
+    return { ok: true, status: 200, json: async () => ({ success: true, result: { resources: [{ name: 'CAPAG Municípios - 01/03/2026', url: 'https://www.tesourotransparente.gov.br/ckan/a.csv', format: 'CSV' }, { name: 'CAPAG Municípios - 01/09/2026', url: 'https://www.tesourotransparente.gov.br/ckan/b.csv', format: 'CSV' }] } }) }
+  }
+  const baixar = async (url) => Buffer.from(/b\.csv$/.test(url)
+    ? `Ano Base;Código IBGE;Município;UF;Indicador 1;Nota 1;Indicador 2;Nota 2;Indicador 3;Nota 3;CAPAG\n2025;2704302;Maceió;AL;0,32;A;0,97;C;0,4;A;${capagNota}\n2025;2700300;Arapiraca;AL;0,1;A;0,8;A;0,2;A;A`
+    : 'velho;sem cabeçalho')
+  return { f, baixar }
+}
+
+teste('Contas de fim de mandato: dívida do último quadrimestre, caixa e restos a pagar (total e fontes sem caixa) e CAPAG da edição mais nova', async () => {
+  const cm = require('./contas-mandato')
+  const x = contasFalso()
+  cm._paraTeste({ fetch: x.f, baixar: x.baixar, agora: '2026-12-16T12:00:00Z' })
+  const d = await cm.coletarContasMandato({ tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' })
+  assert.strictEqual(d.divida.periodo_rotulo, '2º quadrimestre de 2026'); assert.strictEqual(d.divida.pct_dcl_rcl, 12.5); assert.strictEqual(d.divida.pct_dcl_rcl_antes, 10)
+  assert.strictEqual(d.divida.limite_senado, 120); assert.strictEqual(d.divida.rcl, 4e9); assert.strictEqual(d.divida.divida_liquida, 5e8)
+  assert.strictEqual(d.caixa.periodo_rotulo, '3º quadrimestre de 2025', 'caixa só sai no último relatório do ano')
+  assert.strictEqual(d.caixa.caixa_bruto, 5e8); assert.strictEqual(d.caixa.obrigacoes, 2e8); assert.strictEqual(d.caixa.caixa_liquido_depois, -5e7); assert.strictEqual(d.caixa.restos_nao_processados_ano, 3.5e8)
+  assert.deepStrictEqual(d.caixa.fontes_sem_caixa, [{ fonte: 'Transferências do FUNDEB', falta: 3e7 }], 'linha "Vinculados" não é fonte')
+  assert.strictEqual(d.capag.nota, 'C'); assert.strictEqual(d.capag.pode_garantia, false); assert.strictEqual(d.capag.indicadores[1].nota, 'C'); assert.strictEqual(d.capag.indicadores[0].valor, 0.32)
+  assert.match(d.capag.edicao, /01\/09\/2026/); assert.match(d.periodo_rotulo, /dívida: 2º quadrimestre de 2026; caixa e restos a pagar: 3º quadrimestre de 2025; CAPAG: ano-base 2025/)
+  // parte que falha fica com o erro e o resto aparece
+  const y = contasFalso({ sem2: true }); cm._paraTeste({ fetch: y.f, baixar: y.baixar })
+  const e = await cm.coletarContasMandato({ tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' })
+  assert.match(e.divida.erro, /Anexo 2/); assert.strictEqual(e.capag.nota, 'C')
+  await assert.rejects(cm.coletarContasMandato({ tipo: 'municipio', codigo: '2700102', nome: 'Água Branca', uf: 'AL' }).then((r) => { if (r.capag.erro) throw new Error(r.capag.erro) }), /não está na planilha da CAPAG/)
+})
+
+teste('Contas de fim de mandato: avisos de CAPAG que mudou, restos a pagar sem caixa e dívida no alerta, uma vez por período', async () => {
+  const cm = require('./contas-mandato'), alertas = require('./alertas')
+  const x = contasFalso({ capagNota: 'C' }); cm._paraTeste({ fetch: x.f, baixar: x.baixar, agora: '2026-12-16T12:00:00Z' })
+  const novo = await cm.coletarContasMandato({ tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' })
+  const antigo = { coletado_em: 1, capag: { nota: 'B', edicao: 'velha' }, caixa: { periodo_rotulo: '3º quadrimestre de 2024' }, divida: { periodo_rotulo: '1º quadrimestre de 2026' } }
+  const inst = 'pref-contas'
+  assert.strictEqual(await alertas.gerarAlertas(inst, 'contas_mandato', antigo, novo), 2, 'CAPAG caiu de B para C e restos sem caixa (dívida longe do alerta)')
+  assert.strictEqual(await alertas.gerarAlertas(inst, 'contas_mandato', antigo, novo), 0, 'não repete')
+  const a = Object.values(dados.instituicoes_extensoes[inst].alertas_recursos).find((z) => z.tipo === 'restos_sem_caixa')
+  assert.ok(a && /faltam R\$\s?50\.000\.000/.test(a.texto) && /art\. 42/.test(a.texto), a && a.texto)
+  const coleta = require('./coleta'), ia = require('./ia')
+  assert.ok(coleta.FONTES.some((f) => f.id === 'contas_mandato')); assert.deepStrictEqual(ia.QUADROS.contasmandato, ['contas_mandato'])
+  assert.match(ler('functions/conferencia-coleta.js'), /'contas_mandato'[^\]]*\]\) dados\[id\]/)
+})
+
+/* ---------- Item 7 da varredura (dono 16/12): chuva e defesa civil (INMET, CEMADEN e Diário Oficial) */
+const INMET_ATIVOS = { hoje: [
+  { id: 56392, descricao: 'Chuvas Intensas', severidade: 'Perigo', aviso_cor: '#FFA500', inicio: '2026-12-16 10:00:00.0', fim: '2026-12-17 10:00:00.0', riscos: ['Chuva entre 30 e 60 mm/h.'], instrucoes: ['Evite enfrentar o mau tempo.', 'Desligue aparelhos elétricos.'],
+    municipios: 'Maceió - AL (2704302), Rio Largo - AL (2707701), Recife - PE (2611606)', geocodes: '2704302,2707701,2611606' },
+  { id: 56393, descricao: 'Acumulado de Chuva', severidade: 'Perigo Potencial', inicio: '2026-12-16 12:00', fim: '2026-12-17 00:00', riscos: [], instrucoes: [], municipios: 'Arapiraca - AL (2700300)', geocodes: '2700300' }],
+  futuro: [{ id: 56392, descricao: 'Chuvas Intensas', severidade: 'Perigo', municipios: 'Maceió - AL', geocodes: '2704302' }] }
+const CEMADEN_ATIVOS = { alertas: [{ cod_alerta: 9001, codibge: 2704302, municipio: 'MACEIÓ', uf: 'AL', evento: 'Movimento de Massa', nivel: 'Alto', status: 1, datahoracriacao: '2026-12-16 08:10' },
+  { cod_alerta: 9002, codibge: 2704302, municipio: 'MACEIÓ', uf: 'AL', evento: 'Risco Hidrológico', nivel: 'Moderado', status: 0 }, { cod_alerta: 9003, codibge: 2611606, municipio: 'RECIFE', uf: 'PE', evento: 'Risco Hidrológico', nivel: 'Muito Alto', status: 1 }] }
+const DOU_HTML = (itens) => `<html><script type="application/json" id="_br_com_seatecnologia_in_buscadou_BuscaDouPortlet_params">${JSON.stringify({ jsonArray: itens })}</script></html>`
+const PORTARIA = (n, onde, data = '10/12/2026') => ({ title: `PORTARIA Nº ${n}, DE 9 DE DEZEMBRO DE 2026`, urlTitle: `portaria-n-${n}`, pubDate: data, hierarchyStr: 'Ministério da Integração e do Desenvolvimento Regional/Secretaria Nacional de Defesa Civil',
+  content: `Reconhece a <span class='highlight'>situação de emergência</span> no Município de ${onde} - AL, em decorrência de chuvas intensas.` })
+function chuvaFalso({ inmetFora = false, cemadenFora = false, dou = [PORTARIA(1, 'Maceió'), PORTARIA(2, 'Arapiraca'), { ...PORTARIA(3, 'Maceió'), hierarchyStr: 'Ministério da Saúde' }] } = {}) {
+  return async (url) => {
+    const u = new URL(url)
+    if (u.hostname === 'apiprevmet3.inmet.gov.br') return inmetFora ? { ok: false, status: 503 } : { ok: true, status: 200, json: async () => INMET_ATIVOS }
+    if (u.hostname === 'painelalertas.cemaden.gov.br') return cemadenFora ? { ok: false, status: 502 } : { ok: true, status: 200, json: async () => CEMADEN_ATIVOS }
+    if (u.hostname === 'www.in.gov.br') return { ok: true, status: 200, text: async () => DOU_HTML(dou) }
+    throw new Error('endereço inesperado ' + url)
+  }
+}
+
+teste('Chuva e defesa civil: avisos do INMET e alertas do CEMADEN da cidade (código IBGE), do estado com as cidades, e portarias de reconhecimento', async () => {
+  const ch = require('./chuva-defesa-civil')
+  ch._paraTeste({ fetch: chuvaFalso(), agora: '2026-12-16T12:00:00Z' })
+  const d = await ch.coletarChuvaDefesaCivil({ tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' })
+  assert.deepStrictEqual(d.inmet.avisos.map((a) => a.id), ['56392'], 'Arapiraca fica fora; o mesmo aviso em hoje e futuro não repete')
+  assert.strictEqual(d.inmet.avisos[0].inicio, '2026-12-16 10:00'); assert.strictEqual(d.inmet.avisos[0].link, 'https://avisos.inmet.gov.br/56392')
+  assert.deepStrictEqual(d.cemaden.alertas.map((a) => a.id), ['9001'], 'só em vigor (status 1) e só da cidade')
+  assert.deepStrictEqual(d.reconhecimentos.itens.map((r) => r.url.split('/').pop()), ['portaria-n-1'], 'só portaria da Defesa Civil e da cidade')
+  assert.strictEqual(d.valor, 2); assert.match(d.periodo_rotulo, /avisos em vigor em 16\/12\/2026/)
+  const e = await ch.coletarChuvaDefesaCivil({ tipo: 'estado', codigo: '27', nome: 'Alagoas', uf: 'AL' })
+  assert.strictEqual(e.inmet.avisos.length, 2); assert.deepStrictEqual(e.inmet.avisos[0].cidades, ['Maceió', 'Rio Largo'], 'só as cidades de AL'); assert.strictEqual(e.inmet.avisos[0].quantas_cidades, 2)
+  assert.strictEqual(e.cemaden.alertas.length, 1)
+  // uma fonte fora: as outras aparecem; as duas fora: erro (o dado bom fica)
+  ch._paraTeste({ fetch: chuvaFalso({ inmetFora: true }) })
+  const p = await ch.coletarChuvaDefesaCivil({ tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' })
+  assert.match(p.inmet.erro, /503/); assert.strictEqual(p.cemaden.alertas.length, 1)
+  ch._paraTeste({ fetch: chuvaFalso({ inmetFora: true, cemadenFora: true }) })
+  await assert.rejects(ch.coletarChuvaDefesaCivil({ tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' }), /Chuva e defesa civil/)
+  assert.throws(() => ch.lerBuscaDou('<html>sem nada</html>'), /mudou de formato/)
+})
+
+teste('Chuva e defesa civil: aviso de Perigo e risco Alto já na primeira coleta, um por aviso; portaria nova só depois da primeira coleta', async () => {
+  const ch = require('./chuva-defesa-civil'), alertas = require('./alertas')
+  ch._paraTeste({ fetch: chuvaFalso(), agora: '2026-12-16T12:00:00Z' })
+  const d = await ch.coletarChuvaDefesaCivil({ tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' })
+  const inst = 'pref-chuva'
+  assert.strictEqual(await alertas.gerarAlertas(inst, 'chuva_defesa_civil', null, d), 2, 'INMET Perigo + CEMADEN Alto; portaria antiga não avisa na primeira coleta')
+  assert.strictEqual(await alertas.gerarAlertas(inst, 'chuva_defesa_civil', { ...d, coletado_em: 1 }, d), 0, 'não repete')
+  ch._paraTeste({ fetch: chuvaFalso({ dou: [PORTARIA(1, 'Maceió'), PORTARIA(7, 'Maceió', '15/12/2026')] }) })
+  const d2 = await ch.coletarChuvaDefesaCivil({ tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' })
+  assert.strictEqual(await alertas.gerarAlertas(inst, 'chuva_defesa_civil', { ...d, coletado_em: 1 }, d2), 1, 'portaria nova avisa')
+  const a = dados.instituicoes_extensoes[inst].alertas_recursos['inmet-56392']
+  assert.ok(a && /O que fazer: Evite enfrentar o mau tempo/.test(a.texto), a && a.texto)
+  const coleta = require('./coleta'), ia = require('./ia')
+  assert.ok(coleta.FONTES.some((f) => f.id === 'chuva_defesa_civil')); assert.deepStrictEqual(ia.QUADROS.chuva, ['chuva_defesa_civil'])
+  assert.match(ler('functions/conferencia-coleta.js'), /'chuva_defesa_civil'[^\]]*\]\) dados\[id\]/)
 })
 
 ;(async () => {

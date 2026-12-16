@@ -223,6 +223,16 @@ AREA_QUADRO.seguranca = 'seguranca-publica'
 // Item 1 da varredura (dono 16/12): CAUC do Tesouro, liberado ou não para receber convênio e transferência voluntária; todos veem
 QUADROS.cauc = ['cauc']
 QUADROS.obras = ['obras_federais']
+// Item 5 da varredura (dono 16/12): alfabetização no 2º ano (meta da rede), notas do SAEB e estrutura das escolas
+QUADROS.aprendizagem = ['educacao_aprendizagem', 'educacao_inep']
+NOMES_QUADRO.aprendizagem = 'Aprendizagem e escolas (INEP): Criança Alfabetizada (% alfabetizados no 2º ano e meta da rede), notas do SAEB por série e disciplina comparadas com o Brasil, e estrutura das escolas (internet, biblioteca, quadra, acessibilidade, água, esgoto, energia)'
+AREA_QUADRO.aprendizagem = 'educacao'
+// Item 6 da varredura (dono 16/12): contas de fim de mandato (dívida, caixa, restos a pagar e CAPAG); todos veem
+QUADROS.contasmandato = ['contas_mandato']
+// Item 7 da varredura (dono 16/12): chuva e defesa civil; todos veem
+QUADROS.chuva = ['chuva_defesa_civil']
+NOMES_QUADRO.chuva = 'Chuva e defesa civil: avisos do INMET em vigor (severidade, riscos e o que fazer), alertas do CEMADEN de alagamento e deslizamento, e reconhecimentos federais de situação de emergência ou calamidade (Diário Oficial)'
+NOMES_QUADRO.contasmandato = 'Contas de fim de mandato (Tesouro): dívida consolidada e líquida sobre a receita corrente líquida e os limites do Senado, caixa bruto e líquido, restos a pagar e fontes sem caixa (LRF art. 42), e a nota CAPAG com os 3 indicadores'
 NOMES_QUADRO.obras = 'Obras com dinheiro federal (Obrasgov.br): paradas, inacabadas, atrasadas, em execução e concluídas, por área, com valor e % feito'
 NOMES_QUADRO.cauc = 'Situação no CAUC do Tesouro Nacional: requisitos para receber convênio e transferência voluntária da União (pendências, o que vence logo e há quanto tempo)'
 // Item 3 da varredura (dono 16/12): emendas PIX (transferências especiais), plano de ação, pago e prestação de contas; todos veem

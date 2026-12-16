@@ -19,6 +19,9 @@ import { PainelSeguranca, statusSeguranca, type SegurancaSinesp } from './Segura
 import { PainelCauc, statusCauc, type CaucDados } from './Cauc'
 import { PainelObras, statusObras, type ObrasFederais } from './ObrasFederais'
 import { PainelEmendasPix, statusPix, type EmendasPix } from './EmendasPix'
+import { PainelAprendizagem, statusAprendizagem, type AprendizagemDados, type InepInfra } from './Aprendizagem'
+import { PainelContasMandato, statusContasMandato, type ContasMandatoDados } from './ContasMandato'
+import { PainelChuva, statusChuva, type ChuvaDados } from './ChuvaDefesaCivil'
 import { PainelCvli, statusCvli, type CvliBairros } from './CvliBairros'
 import './dados-publicos.css'
 
@@ -64,6 +67,8 @@ const FONTES = [
   // Educação. Sugestão 25 (dono escolheu a opção A, 15/12): gasto com educação (mínimo dos 25% e Fundeb) e merenda do PNAE
   { id: 'educacao', nome: 'Educação (INEP)', icone: 'escolas', areas: ['educacao'], assunto: 'Educação' },
   { id: 'educmerenda', nome: 'Educação e merenda', icone: 'livro', areas: ['educacao'], assunto: 'Educação' },
+  // Item 5 da varredura (dono aprovou 16/12): Criança Alfabetizada, SAEB e estrutura das escolas, no fim da Educação.
+  { id: 'aprendizagem', nome: 'Aprendizagem e escolas', icone: 'escolas', areas: ['educacao'], assunto: 'Educação' },
   // Assistência social. Secretário vê só a pasta dele (dono 11/12); Prefeito, Governador, Gabinete e super secretaria veem tudo
   { id: 'assistencia', nome: 'Assistência Social', icone: 'equipe', areas: ['assistencia-social'], assunto: 'Assistência social' },
   { id: 'beneficios', nome: 'Benefícios federais', icone: 'equipe', areas: ['assistencia-social', 'educacao', 'agricultura'], assunto: 'Assistência social' },
@@ -82,9 +87,13 @@ const FONTES = [
   // Sugestão 24 (dono escolheu a opção A, 14/12): compras e contratos do PNCP. Todos veem; o secretário só a pasta dele.
   { id: 'siconfi', nome: 'Contas (Siconfi)', icone: 'contas', assunto: 'Contas e compras' },
   { id: 'cauc', nome: 'Situação no CAUC', icone: 'cadeado-aberto', assunto: 'Contas e compras' },
+  // Item 6 da varredura (dono aprovou 16/12): contas de fim de mandato (caixa, restos a pagar, dívida e CAPAG). Todos veem.
+  { id: 'contasmandato', nome: 'Contas de fim de mandato', icone: 'contas', assunto: 'Contas e compras' },
   { id: 'compras', nome: 'Compras e contratos', icone: 'sacola', assunto: 'Contas e compras' },
   // Item 2 da varredura (dono aprovou 16/12): obras federais (Obrasgov.br). Todos veem; o secretário só as da área dele.
   { id: 'obras', nome: 'Obras federais', icone: 'contas', assunto: 'Obras e cidade' },
+  // Item 7 da varredura (dono aprovou 16/12): chuva e defesa civil (INMET, CEMADEN e reconhecimentos), junto de Obras e cidade.
+  { id: 'chuva', nome: 'Chuva e defesa civil', icone: 'alerta', assunto: 'Obras e cidade' },
   // Sugestão 26 (dono escolheu a opção A, 15/12): emprego com carteira (Novo Caged), o mês primeiro. Gabinete e Trabalho.
   { id: 'emprego', nome: 'Emprego formal', icone: 'maleta', areas: ['trabalho'], assunto: 'Economia e população' },
   { id: 'ibge', nome: 'Dados do IBGE', icone: 'grafico', assunto: 'Economia e população' },
@@ -158,6 +167,9 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const ca = useNo<CaucDados>(`${base}/cauc`)
   const ob = useNo<ObrasFederais>(`${base}/obras_federais`)
   const px = useNo<EmendasPix>(`${base}/emendas_pix`)
+  const ap = useNo<AprendizagemDados>(`${base}/educacao_aprendizagem`)
+  const cm = useNo<ContasMandatoDados>(`${base}/contas_mandato`)
+  const ch = useNo<ChuvaDados>(`${base}/chuva_defesa_civil`)
   const cvb = useNo<CvliBairros>(`${base}/cvli_bairros`)
   const metas = useMetas()
   const dadosMetas = { ed, pn, sc, alfa }
@@ -208,6 +220,9 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (id === 'cauc') return statusCauc(ca)
     if (id === 'obras') return statusObras(ob, area)
     if (id === 'emendaspix') return statusPix(px, area)
+    if (id === 'aprendizagem') return statusAprendizagem(ap)
+    if (id === 'contasmandato') return statusContasMandato(cm)
+    if (id === 'chuva') return statusChuva(ch)
     if (id === 'cvli') return statusCvli(cvb)
     if (id === 'emendas') { const t = area ? minhas : em?.total; return em ? (t ? reais(t.empenhado) : 'nenhuma') : 'aguardando coleta' }
     return 'em breve'
@@ -304,6 +319,9 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       {atual === 'emprego' && <PainelEmprego d={ec} local={lugar?.tipo === 'estado' ? 'Governo do Estado' : `Prefeitura de ${lugar?.nome || nomeOrg}`} />}
       {atual === 'obras' && <PainelObras d={ob} area={area} estado={lugar?.tipo === 'estado'} />}
       {atual === 'emendaspix' && <PainelEmendasPix d={px} area={area} estado={lugar?.tipo === 'estado'} />}
+      {atual === 'aprendizagem' && <PainelAprendizagem d={ap} inep={ed as unknown as InepInfra} />}
+      {atual === 'contasmandato' && <PainelContasMandato d={cm} />}
+      {atual === 'chuva' && <PainelChuva d={ch} />}
       {atual === 'cvli' && <PainelCvli d={cvb} estado={lugar?.tipo === 'estado'} />}
       {atual === 'cauc' && <PainelCauc d={ca} area={area} local={lugar?.tipo === 'estado' ? (lugar?.nome || nomeOrg) : `Prefeitura de ${lugar?.nome || nomeOrg}`} />}
       {atual === 'seguranca' && <PainelSeguranca d={sg} local={lugar?.tipo === 'estado' ? 'Governo do Estado' : `Prefeitura de ${lugar?.nome || nomeOrg}`} />}

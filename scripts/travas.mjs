@@ -1127,7 +1127,7 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     && !/from 'firebase\/database'/.test(ca) && /onClick=\{\(\) => abrir\(i\)\}/.test(ca) && /fecharRef\.current = fechar/.test(ca) && /role="dialog" aria-modal="true"/.test(ca))
   trava('CAUC: "!" é pendência, data de hoje é em dia (não vence hoje), folga de 5 dias, avisa na 1ª coleta sem repetir e o dado bom fica',
     /if \(v === '!'\) return \{ situacao: 'pendente'/.test(cj) && /if \(falta < -FOLGA_DIAS\)/.test(cj) && /falta > 0 && falta <= DIAS_AVISO/.test(cj)
-    && /AVISA_NA_PRIMEIRA = new Set\(\['cauc'\]\)/.test(al) && /ref: `cauc-\$\{it\.codigo\}-\$\{it\.pendente_desde\}`/.test(al)
+    && /AVISA_NA_PRIMEIRA = new Set\(\['cauc'[,\]]/.test(al) && /ref: `cauc-\$\{it\.codigo\}-\$\{it\.pendente_desde\}`/.test(al)
     && /mudou o formato do CAUC/.test(cj) && /veio incompleta/.test(cj) && /CAUC: Alagoas com 4 pendências/.test(ler('functions/testar-dados-publicos.js')))
 }
 
@@ -1361,5 +1361,60 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   trava('Alertas: cartão sem a palavra IA nem gasto', ![ar, ca].some((x) => /\bIA\b|\bGemini\b|cr[eé]dito/.test(semComentario(x))))
 }
 await import('../src/chamada/trava.mjs')
+// Item 5 da varredura de dados públicos (dono aprovou 16/12): Criança Alfabetizada, SAEB e estrutura das escolas.
+{
+  const ap = ler('src/telas/Aprendizagem.tsx'), dt = ler('src/telas/DadosTela.tsx'), ej = ler('functions/educacao-aprendizagem.js'), ij = ler('functions/inep.js')
+  const em = dt.indexOf("{ id: 'educmerenda'")
+  trava('Aprendizagem: quadro no fim da Educação (depois de Educação e merenda), só Gabinete e Educação, status, página, análise e alertas',
+    em > 0 && dt.slice(em).indexOf("{ id: 'aprendizagem', nome: 'Aprendizagem e escolas', icone: 'escolas', areas: ['educacao'], assunto: 'Educação' }") > 0
+    && dt.slice(em).indexOf("{ id: 'aprendizagem'") < dt.slice(em).indexOf("assunto: 'Assistência social'")
+    && /if \(id === 'aprendizagem'\) return statusAprendizagem\(ap\)/.test(dt) && /\{atual === 'aprendizagem' && <PainelAprendizagem d=\{ap\} inep=\{ed/.test(dt)
+    && /QUADROS\.aprendizagem = \['educacao_aprendizagem', 'educacao_inep'\]/.test(ler('functions/ia.js')) && /aprendizagem: \['educacao_aprendizagem'\]/.test(ler('src/telas/Painel.tsx')))
+  const links = [...ap.matchAll(/https?:\/\/[^'"`\s)]+/g)].map((m) => m[0])
+  trava('Aprendizagem: único botão para fora é o INEP no gov.br; tela só lê; Referente; nota do SAEB não é "% de acertos"',
+    links.length === 1 && /^https:\/\/www\.gov\.br\/inep\//.test(links[0]) && /href=\{LINK_APRENDIZAGEM\} target="_blank" rel="noopener noreferrer"/.test(ap) && !/from 'firebase\/database'/.test(ap)
+    && /<Referente d=/.test(ap) && /não é % de acertos/.test(ej))
+  trava('Aprendizagem: revisão mais nova da planilha primeiro, rede certa, aba pelo nome, estrutura sem inventar "não tem" e censo 2025 com _ no fim',
+    /\[5, 4, 3, 2\]\.map/.test(ej) && /lerAba\(f\.buf, aba\)/.test(ej) && /if \(!vs\.length\) \{ out\[k\] = null; continue \}/.test(ij)
+    && /microdados_censo_escolar_\$\{a\}_\.zip/.test(ij) && /Educação: Criança Alfabetizada/.test(ler('functions/testar-dados-publicos.js')))
+}
+
+// Item 6 da varredura de dados públicos (dono aprovou 16/12): contas de fim de mandato (RGF Anexos 2 e 5 e CAPAG).
+{
+  const cm = ler('src/telas/ContasMandato.tsx'), dt = ler('src/telas/DadosTela.tsx'), cj = ler('functions/contas-mandato.js')
+  const ca = dt.indexOf("{ id: 'cauc', nome: 'Situação no CAUC'")
+  trava('Contas de fim de mandato: quadro logo depois do CAUC (Contas e compras), todos veem, status, página, análise e alertas',
+    ca > 0 && dt.slice(ca).indexOf("{ id: 'contasmandato', nome: 'Contas de fim de mandato', icone: 'contas', assunto: 'Contas e compras' }") > 0
+    && dt.slice(ca).indexOf("{ id: 'contasmandato'") < dt.slice(ca).indexOf("{ id: 'compras'")
+    && /if \(id === 'contasmandato'\) return statusContasMandato\(cm\)/.test(dt) && /\{atual === 'contasmandato' && <PainelContasMandato d=\{cm\} \/>\}/.test(dt)
+    && /QUADROS\.contasmandato = \['contas_mandato'\]/.test(ler('functions/ia.js')) && /contasmandato: \['contas_mandato'\]/.test(ler('src/telas/Painel.tsx')))
+  const links = [...cm.matchAll(/https?:\/\/[^'"`\s)]+/g)].map((m) => m[0])
+  trava('Contas de fim de mandato: único botão para fora é o Siconfi do Tesouro; tela só lê; Referente; parte que falha mostra o erro e o resto fica',
+    links.length === 1 && /^https:\/\/siconfi\.tesouro\.gov\.br\//.test(links[0]) && /href=\{LINK_CONTAS\} target="_blank" rel="noopener noreferrer"/.test(cm) && !/from 'firebase\/database'/.test(cm)
+    && /<Referente d=/.test(cm) && /\.catch\(\(x\) => \(\{ erro: x\.message \}\)\)/.test(cj))
+  trava('Contas de fim de mandato: caixa só do último relatório do ano, linha do total (não a dos vinculados), CAPAG da edição mais nova',
+    /soFimDoAno: true/.test(cj) && /!\/vinculad\/\.test\(sem\(n\)\)/.test(cj) && /\(\\d\{2\}\)\\\/\(\\d\{2\}\)\\\/\(\\d\{4\}\)/.test(cj)
+    && /Contas de fim de mandato: dívida do último quadrimestre/.test(ler('functions/testar-dados-publicos.js')))
+}
+
+// Item 7 da varredura de dados públicos (dono aprovou 16/12): chuva e defesa civil (INMET, CEMADEN e Diário Oficial).
+{
+  const ch = ler('src/telas/ChuvaDefesaCivil.tsx'), dt = ler('src/telas/DadosTela.tsx'), cj = ler('functions/chuva-defesa-civil.js'), al = ler('functions/alertas.js')
+  const ob = dt.indexOf("{ id: 'obras', nome: 'Obras federais'")
+  trava('Chuva e defesa civil: quadro junto de Obras e cidade, todos veem, status, página, análise e alertas',
+    ob > 0 && dt.slice(ob).indexOf("{ id: 'chuva', nome: 'Chuva e defesa civil', icone: 'alerta', assunto: 'Obras e cidade' }") > 0
+    && dt.slice(ob).indexOf("{ id: 'chuva'") < dt.slice(ob).indexOf("assunto: 'Economia e população'")
+    && /if \(id === 'chuva'\) return statusChuva\(ch\)/.test(dt) && /\{atual === 'chuva' && <PainelChuva d=\{ch\} \/>\}/.test(dt)
+    && /QUADROS\.chuva = \['chuva_defesa_civil'\]/.test(ler('functions/ia.js')) && /chuva: \['chuva_defesa_civil'\]/.test(ler('src/telas/Painel.tsx')))
+  const links = [...ch.matchAll(/https?:\/\/[^'"`\s)\\]+/g)].map((m) => m[0])
+  trava('Chuva e defesa civil: botões para fora só do INMET e do Diário Oficial, conferidos antes de virar link; tela só lê; Referente',
+    links.length >= 1 && links.every((u) => /^https:\/\/(avisos\.inmet\.gov\.br|www\.in\.gov\.br)\//.test(u)) && /doInmet\(a\.link\) \?/.test(ch) && /doDou\(r\.url\) \?/.test(ch)
+    && !/from 'firebase\/database'/.test(ch) && /<Referente d=/.test(ch))
+  trava('Chuva e defesa civil: só alerta em vigor (status 1), aviso repetido não duplica, portaria só da Defesa Civil, uma fonte fora não apaga as outras',
+    /Number\(a\.status\) === 1/.test(cj) && /vistos\.has\(String\(a\.id\)\)/.test(cj) && /defesa civil/.test(cj) && /if \(av\.erro && ce\.erro\) throw/.test(cj)
+    && /AVISA_NA_PRIMEIRA = new Set\(\[[^\]]*'chuva_defesa_civil'/.test(al) && /ref: `inmet-\$\{a\.id\}`/.test(al)
+    && /Chuva e defesa civil: avisos do INMET/.test(ler('functions/testar-dados-publicos.js')))
+}
+
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

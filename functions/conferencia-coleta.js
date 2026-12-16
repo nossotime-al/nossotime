@@ -185,6 +185,30 @@ function conferirCliente({ nome, resumo, lugar, dados = {}, avisos = [], fontes 
     if (caro) out.push(`${nome}, Emendas PIX: o plano ${caro.codigo} aparece com pago maior que o valor; a leitura do Transferegov pode estar errada`)
   }
 
+  // 13. aprendizagem (item 5 da varredura, 16/12): % entre 0 e 100 e nota do SAEB na escala do INEP (0 a 500)
+  const ap = dados.educacao_aprendizagem
+  if (ap) {
+    const a = ap.alfabetizacao
+    if (a && !a.erro && [a.alfabetizados, a.meta].some((v) => v != null && !(v >= 0 && v <= 100))) out.push(`${nome}, Criança Alfabetizada: percentual fora de 0 a 100; a planilha do INEP pode ter mudado`)
+    const s = ap.saeb
+    if (s && s.notas && Object.values(s.notas).some((v) => !(v > 0 && v < 500))) out.push(`${nome}, SAEB: nota fora da escala (0 a 500); a planilha do INEP pode ter mudado`)
+  }
+
+  // 14. contas de fim de mandato (item 6 da varredura, 16/12): a conta do caixa fecha e a nota CAPAG é uma nota válida
+  const cm = dados.contas_mandato
+  if (cm) {
+    const x = cm.caixa
+    if (x && !x.erro && Math.abs((x.caixa_bruto - x.obrigacoes) - x.caixa_liquido_antes) > Math.max(1000, Math.abs(x.caixa_bruto) * 0.01)) out.push(`${nome}, Contas de fim de mandato: caixa bruto menos obrigações não bate com o caixa líquido; a leitura do Anexo 5 pode estar errada`)
+    const c = cm.capag
+    if (c && !c.erro && !/^(A\+?|B\+?|C|D|n\.d\.)$/.test(c.nota)) out.push(`${nome}, CAPAG: nota "${c.nota}" não é uma nota do Tesouro; a planilha pode ter mudado`)
+  }
+
+  // 15. chuva e defesa civil (item 7 da varredura, 16/12): aviso do INMET sem data ou com fim antes do começo = leitura errada
+  const ch = dados.chuva_defesa_civil
+  if (ch && ch.inmet && Array.isArray(ch.inmet.avisos)) {
+    if (ch.inmet.avisos.some((a) => a && a.inicio && a.fim && a.fim < a.inicio)) out.push(`${nome}, Chuva: aviso do INMET com fim antes do começo; o formato do INMET pode ter mudado`)
+  }
+
   // 4. avisos desta coleta: detalhes certos e só do cliente
   for (const a of avisos) {
     const pede = PEDE[a.tipo]
@@ -233,7 +257,7 @@ async function conferirColeta({ db, resultados, desde, FONTES, instituicaoDe, av
     const base = `instituicoes_extensoes/${r.inst}`
     const lugar = (await db().ref(`${base}/indicadores/lugar`).get()).val()
     const dados = {}
-    for (const id of ['convenios_federais', 'transferencias_federais', 'compras_pncp', 'educacao_gasto', 'emprego_caged', 'seguranca_sinesp', 'cauc', 'obras_federais', 'emendas_pix', 'cvli_bairros']) dados[id] = (await db().ref(`${base}/indicadores/${id}`).get()).val()
+    for (const id of ['convenios_federais', 'transferencias_federais', 'compras_pncp', 'educacao_gasto', 'emprego_caged', 'seguranca_sinesp', 'cauc', 'obras_federais', 'emendas_pix', 'cvli_bairros', 'educacao_aprendizagem', 'contas_mandato', 'chuva_defesa_civil']) dados[id] = (await db().ref(`${base}/indicadores/${id}`).get()).val()
     const avisos = Object.values((await db().ref(`${base}/alertas_recursos`).get()).val() || {}).filter((a) => a && a.criado_em >= desde)
     problemas.push(...conferirCliente({ nome, resumo: r, lugar: lugar && !lugar.erro ? lugar : null, dados, avisos, fontes: FONTES }))
   }

@@ -62,6 +62,84 @@ const COMPARAR = {
     }
     return out
   },
+  // Item 5 da varredura (dono 16/12): resultado novo da Criança Alfabetizada abaixo da meta ou pior que o ano anterior,
+  // e SAEB novo com nota abaixo da edição anterior. Só quando sai ano novo (os arquivos são anuais), um aviso por ano.
+  educacao_aprendizagem(antigo, novo) {
+    const out = []
+    const base = { origem: 'INEP', area: 'educacao', area_nome: 'Educação', valor: 0 }
+    const a = novo.alfabetizacao, a0 = antigo && antigo.alfabetizacao
+    if (a && !a.erro && a.alfabetizados != null && (!a0 || a0.ano !== a.ano)) {
+      const abaixo = a.meta != null && a.alfabetizados < a.meta
+      const piorou = a.anterior != null && a.alfabetizados < a.anterior
+      if (abaixo || piorou) out.push({ ...base, tipo: 'aprendizagem_caiu', titulo: `Criança Alfabetizada ${a.ano}: ${String(a.alfabetizados).replace('.', ',')}% no 2º ano`,
+        texto: `Na rede ${a.rede}, ${String(a.alfabetizados).replace('.', ',')}% dos alunos do 2º ano estão alfabetizados em ${a.ano}${a.meta != null ? ` (meta: ${String(a.meta).replace('.', ',')}%)` : ''}${a.anterior != null ? `; em ${a.ano_anterior} eram ${String(a.anterior).replace('.', ',')}%` : ''}.`,
+        ref: `ica-${a.ano}` })
+    }
+    const s = novo.saeb, s0 = antigo && antigo.saeb
+    if (s && !s.erro && s0 && !s0.erro && s0.ano !== s.ano && s.notas && s0.notas) {
+      const NOME = novo.campos_saeb || {}
+      const caiu = Object.keys(s.notas).filter((k) => s0.notas[k] != null && s.notas[k] < s0.notas[k])
+      if (caiu.length) out.push({ ...base, tipo: 'aprendizagem_caiu', titulo: `SAEB ${s.ano}: nota caiu em ${caiu.length} ${caiu.length === 1 ? 'etapa' : 'etapas'}`,
+        texto: `Rede ${s.rede}: ${caiu.map((k) => `${NOME[k] || k} de ${s0.notas[k]} para ${s.notas[k]}`).join('; ')} (SAEB ${s0.ano} para ${s.ano}).`, ref: `saeb-${s.ano}` })
+    }
+    return out
+  },
+  // Item 6 da varredura (dono 16/12): contas de fim de mandato. Nota CAPAG que mudou (pior ou melhor), relatório novo de
+  // caixa com restos a pagar maiores que o caixa, e dívida que passou do limite de alerta. Um aviso por período/nota.
+  contas_mandato(antigo, novo) {
+    const out = []
+    const base = { origem: 'Tesouro Nacional (Siconfi e CAPAG)', area: 'todas', area_nome: 'Todas as áreas', valor: 0 }
+    const reais0 = (v) => (v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
+    const ORD = { 'A+': 0, A: 1, 'B+': 2, B: 3, C: 4, D: 5 }
+    const c = novo.capag, c0 = antigo && antigo.capag
+    if (c && !c.erro && c0 && !c0.erro && c.nota !== c0.nota && ORD[c.nota] != null && ORD[c0.nota] != null) {
+      const piorou = ORD[c.nota] > ORD[c0.nota]
+      out.push({ ...base, tipo: piorou ? 'capag_caiu' : 'capag_subiu', titulo: `Nota CAPAG ${piorou ? 'caiu' : 'subiu'}: de ${c0.nota} para ${c.nota}`,
+        texto: `O Tesouro mudou a nota de capacidade de pagamento de ${c0.nota} para ${c.nota} (${c.edicao || 'nova edição'}). ${c.pode_garantia ? 'Com A ou B, pode pegar empréstimo com garantia da União.' : 'Com C ou D, não pode pegar empréstimo com garantia da União.'}`,
+        ref: `capag-${c0.nota}-${c.nota}-${c.edicao || ''}` })
+    }
+    const x = novo.caixa, x0 = antigo && antigo.caixa
+    if (x && !x.erro && x.caixa_liquido_depois < 0 && (!x0 || x0.periodo_rotulo !== x.periodo_rotulo)) {
+      out.push({ ...base, tipo: 'restos_sem_caixa', titulo: `Restos a pagar maiores que o caixa (${x.periodo_rotulo})`,
+        texto: `No fim do ${x.periodo_rotulo}, faltam ${reais0(-x.caixa_liquido_depois)} de caixa para pagar o que ficou para o ano seguinte (caixa bruto ${reais0(x.caixa_bruto)}; obrigações e restos a pagar ${reais0(x.obrigacoes + x.restos_nao_processados_ano)}). Em fim de mandato, isso pesa na Lei de Responsabilidade Fiscal (art. 42).`,
+        ref: `restos-${x.periodo_rotulo}` })
+    }
+    const d = novo.divida, d0 = antigo && antigo.divida
+    if (d && !d.erro && d.pct_dcl_rcl != null && d.limite_alerta != null && d.pct_dcl_rcl >= d.limite_alerta && (!d0 || d0.periodo_rotulo !== d.periodo_rotulo)) {
+      out.push({ ...base, tipo: 'restos_sem_caixa', titulo: `Dívida passou do limite de alerta: ${String(d.pct_dcl_rcl).replace('.', ',')}% da receita`,
+        texto: `A dívida consolidada líquida chegou a ${String(d.pct_dcl_rcl).replace('.', ',')}% da receita corrente líquida no ${d.periodo_rotulo} (alerta: ${String(d.limite_alerta).replace('.', ',')}%; limite do Senado: ${String(d.limite_senado ?? '').replace('.', ',')}%).`,
+        ref: `divida-alerta-${d.periodo_rotulo}` })
+    }
+    return out
+  },
+  // Item 7 da varredura (dono 16/12): chuva e defesa civil. Aviso do INMET de Perigo ou Grande Perigo e alerta do CEMADEN
+  // Alto ou Muito Alto, já na primeira coleta (é o que está valendo agora), um por aviso. Reconhecimento federal novo
+  // de situação de emergência ou calamidade, só depois da primeira coleta (os antigos não viram aviso).
+  chuva_defesa_civil(antigo, novo) {
+    const out = []
+    const base = { area: 'todas', area_nome: 'Todas as áreas (Defesa Civil)', valor: 0 }
+    for (const a of (novo.inmet && novo.inmet.avisos) || []) {
+      if (a.peso < 2) continue
+      out.push({ ...base, tipo: 'chuva_alerta', origem: 'INMET', titulo: `${a.severidade}: ${a.evento}`.slice(0, 160),
+        texto: `Aviso do INMET de ${a.inicio || 'agora'} até ${a.fim || 'sem fim informado'}${a.quantas_cidades ? ` em ${a.quantas_cidades} cidades` : ''}.${a.riscos.length ? ` Riscos: ${a.riscos.slice(0, 2).join(' ')}` : ''}${a.instrucoes.length ? ` O que fazer: ${a.instrucoes.slice(0, 2).join(' ')}` : ''}`.slice(0, 700),
+        ref: `inmet-${a.id}` })
+    }
+    for (const a of (novo.cemaden && novo.cemaden.alertas) || []) {
+      if (a.peso < 2) continue
+      out.push({ ...base, tipo: 'chuva_alerta', origem: 'CEMADEN', titulo: `Risco ${a.nivel.toLowerCase()}: ${a.evento} em ${a.municipio}`.slice(0, 160),
+        texto: `O CEMADEN emitiu alerta de ${a.evento.toLowerCase()} com risco ${a.nivel.toLowerCase()} para ${a.municipio}${a.emitido ? ` (${a.emitido})` : ''}. As áreas de risco mapeadas da cidade estão sob ameaça: acione a Defesa Civil.`,
+        ref: `cemaden-${a.id}-${a.nivel}` })
+    }
+    if (antigo && antigo.coletado_em && antigo.reconhecimentos && Array.isArray(antigo.reconhecimentos.itens)) {
+      const ja = new Set(antigo.reconhecimentos.itens.map((i) => i.url))
+      for (const r of (novo.reconhecimentos && novo.reconhecimentos.itens) || []) {
+        if (ja.has(r.url)) continue
+        out.push({ ...base, tipo: 'emergencia_reconhecida', origem: 'Diário Oficial da União (Defesa Civil Nacional)', titulo: `${r.tipo} reconhecida: ${r.titulo}`.slice(0, 160),
+          texto: `${r.trecho.slice(0, 400)} (publicado em ${r.data}). Com o reconhecimento, a cidade pode pedir ajuda federal (recursos de resposta e reconstrução) pelo S2iD.`, ref: `dou-${r.url.split('/').pop()}` })
+      }
+    }
+    return out
+  },
   // Item 1 da varredura (dono 16/12): CAUC do Tesouro. Avisa já na primeira coleta (a pendência pode ser antiga e o chefe
   // precisa saber), e depois só o que mudou: requisito que ficou pendente, requisito que vence em até 15 dias e a volta
   // a ficar tudo em dia. Cada aviso tem ref própria, então o mesmo problema não repete todo dia.
@@ -525,7 +603,7 @@ const detalhesConvenio = (a, data) => linhasConvenio(a, data).join(' · ')
 
 /** Compara, grava os alertas novos e avisa. Na primeira coleta de uma fonte não gera alerta (senão viria tudo de uma vez). */
 // fontes que avisam já na primeira coleta (o problema pode ser antigo): CAUC
-const AVISA_NA_PRIMEIRA = new Set(['cauc'])
+const AVISA_NA_PRIMEIRA = new Set(['cauc', 'chuva_defesa_civil'])
 async function gerarAlertas(inst, fonteId, antigo, novo) {
   const saude = SAUDE[fonteId]
   const regra = saude || COMPARAR[fonteId]

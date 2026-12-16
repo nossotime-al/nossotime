@@ -116,10 +116,36 @@ const distorcao = (o) => o && ({ fundamental: num(col(o, /^FUN_CAT_0$|^FUN_00_CA
 
 /* ------------------------------------------------------------------ matrículas (microdados do Censo Escolar) */
 async function matriculas() {
-  const f = await primeiro((a) => [`${INEP}/dados_abertos/microdados_censo_escolar_${a}.zip`], anosRecentes(new Date().getFullYear() - 1, 3))
+  // 16/12: o arquivo de 2025 saiu como "microdados_censo_escolar_2025_.zip" (com _ no fim); o robô tenta os dois nomes
+  const f = await primeiro((a) => [`${INEP}/dados_abertos/microdados_censo_escolar_${a}.zip`, `${INEP}/dados_abertos/microdados_censo_escolar_${a}_.zip`], anosRecentes(new Date().getFullYear() - 1, 3))
   if (!f) return null
   const linhas = tabela(linhasDoZip(f.buf, /Tabela_Escola_\d{4}\.csv$|microdados_ed_basica_\d{4}\.csv$/i), /^CO_ENTIDADE$/i)
   return { ano: f.ano, linhas }
+}
+
+/*
+ * Item 5 da varredura (dono aprovou 16/12): estrutura das escolas, do mesmo arquivo do Censo Escolar que já é baixado.
+ * Cada recurso conta só as escolas que informaram (1 = tem, 0 = não tem; vazio não vira "não tem").
+ * Biblioteca = biblioteca OU sala de leitura. Acessibilidade = o contrário de "acessibilidade inexistente".
+ * Energia e esgoto = da rede pública. Alimentação = a escola diz que serve (não é o dinheiro do PNAE).
+ */
+const INFRA = [
+  ['internet', 'Internet', ['IN_INTERNET']], ['internet_alunos', 'Internet para os alunos', ['IN_INTERNET_ALUNOS']], ['banda_larga', 'Banda larga', ['IN_BANDA_LARGA']],
+  ['biblioteca', 'Biblioteca ou sala de leitura', ['IN_BIBLIOTECA', 'IN_SALA_LEITURA']], ['quadra', 'Quadra de esportes', ['IN_QUADRA_ESPORTES']],
+  ['lab_informatica', 'Laboratório de informática', ['IN_LABORATORIO_INFORMATICA']], ['acessibilidade', 'Acessibilidade (rampas, banheiro adaptado...)', ['IN_ACESSIBILIDADE_INEXISTENTE'], true],
+  ['agua', 'Água potável', ['IN_AGUA_POTAVEL']], ['esgoto', 'Esgoto da rede pública', ['IN_ESGOTO_REDE_PUBLICA']], ['energia', 'Energia da rede pública', ['IN_ENERGIA_REDE_PUBLICA']],
+  ['alimentacao', 'Alimentação escolar servida', ['IN_ALIMENTACAO']],
+]
+/** { chave: true | false | null } de uma linha do Censo (null = a escola não informou). */
+function infraDaEscola(o) {
+  const out = {}
+  for (const [k, , campos, inverte] of INFRA) {
+    const vs = campos.map((c) => String(o[c] ?? '').trim()).filter((v) => v === '0' || v === '1')
+    if (!vs.length) { out[k] = null; continue }
+    const tem = vs.includes('1')
+    out[k] = inverte ? !tem : tem
+  }
+  return out
 }
 
 /* ------------------------------------------------------------------ montar para um lugar */
@@ -154,13 +180,20 @@ async function coletarInep(lugar) {
     escola(cod, col(o, /^NO_ENTIDADE$|^NO_ESCOLA$/)).distorcao = distorcao(o)
   }
   let totalMat = 0
+  const infra = {}
   for (const o of (mat?.linhas || []).filter(daqui)) {
     const dep = String(col(o, /^TP_DEPENDENCIA$/) || '')
     if (dep !== (rede === 'estadual' ? '2' : '3')) continue
     if (String(col(o, /^TP_SITUACAO_FUNCIONAMENTO$/) || '1') !== '1') continue
     const cod = String(col(o, /^CO_ENTIDADE$/) || ''); const q = num(col(o, /^QT_MAT_BAS$/)); if (!cod || q == null) continue
-    escola(cod, col(o, /^NO_ENTIDADE$/)).matriculas = q
+    const e = escola(cod, col(o, /^NO_ENTIDADE$/))
+    e.matriculas = q
     totalMat += q
+    // estrutura (item 5 da varredura): o que falta em cada escola e a soma da rede
+    const inf = infraDaEscola(o)
+    const falta = INFRA.filter(([k]) => inf[k] === false).map(([k]) => k)
+    if (Object.values(inf).some((v) => v != null)) { e.infra_falta = falta; e.infra_ano = mat.ano }
+    for (const [k] of INFRA) if (inf[k] != null) { const t = (infra[k] ||= { com: 0, consideradas: 0 }); t.consideradas++; if (inf[k]) t.com++ }
   }
   // cidade (ou estado): linha da rede municipal (ou estadual), localização total
   const linhaRede = (linhas) => (linhas || []).filter(daqui).filter((o) => ehDaRede(col(o, /^REDE$|^NO_DEPENDENCIA$/), rede) && !/urbana|rural/i.test(String(col(o, /^NO_LOCALIZACAO$|^LOCALIZACAO$/) || 'total')))
@@ -179,10 +212,11 @@ async function coletarInep(lugar) {
     valor: cidadeIdeb.iniciais ?? cidadeIdeb.finais ?? null, unidade: 'IDEB', fonte: 'INEP (arquivos abertos)', rede,
     rotulo: `Educação na rede ${rede}`,
     anos: { ideb: Object.values(idebMun)[0]?.ano ?? null, rendimento: rendMun?.ano ?? rendEsc?.ano ?? null, distorcao: tdiMun?.ano ?? tdiEsc?.ano ?? null, matriculas: mat?.ano ?? null },
-    cidade: { ideb: cidadeIdeb, rendimento: rm, distorcao: tm, matriculas: totalMat || null, escolas: lista.length },
+    cidade: { ideb: cidadeIdeb, rendimento: rm, distorcao: tm, matriculas: totalMat || null, escolas: lista.length,
+      ...(Object.keys(infra).length ? { infra: Object.fromEntries(INFRA.filter(([k]) => infra[k]).map(([k, nome]) => [k, { nome, ...infra[k] }])), infra_ano: mat.ano } : {}) },
     // chave = código INEP: liga às escolas da inspeção do Time em Campo
     escolas: Object.fromEntries(lista.map((e) => [e.codigo_inep, e])),
   }
 }
 
-module.exports = { coletarInep, lerXlsx, tabela, rendimento, distorcao, num }
+module.exports = { coletarInep, lerXlsx, tabela, rendimento, distorcao, num, infraDaEscola, INFRA, baixar, primeiro, col, INEP }
