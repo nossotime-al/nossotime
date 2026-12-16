@@ -1022,16 +1022,17 @@ teste('Assistência (CadÚnico): famílias e pobreza vêm do mês mais novo publ
 })
 
 teste('Tudo dentro do Brasil: botão, WhatsApp, reserva e qualquer fonte nova coletam só em São Paulo (dono 16/12)', () => {
-  const BR = 'https://southamerica-east1-timeoperacao-eb6d2.cloudfunctions.net/atualizarDados'
   // telas: o botão chama a função de São Paulo
   const telas = []
   const andar = (d) => { for (const n of fs.readdirSync(path.join(raiz, d))) { const p = path.join(d, n); if (fs.statSync(path.join(raiz, p)).isDirectory()) andar(p); else if (/\.(tsx?|js)$/.test(n)) telas.push(p) } }
   andar('src')
   for (const t of telas) {
-    const c = ler(t)
-    assert.doesNotMatch(c, /https:\/\/(?!southamerica-east1)[a-z0-9-]+-timeoperacao-eb6d2\.cloudfunctions\.net\/(atualizarDados|coletaDados)/, `${t}: botão Atualizar apontando para fora do Brasil`)
+    // região de cada endereço do botão: tem que ser São Paulo
+    for (const m of ler(t).matchAll(/'https:\/\/([a-z0-9-]+)-timeoperacao-eb6d2\.cloudfunctions\.net\/(atualizarDados|coletaDados)'/g)) {
+      assert.strictEqual(m[1], 'southamerica-east1', `${t}: botão Atualizar apontando para fora do Brasil (${m[1]})`)
+    }
   }
-  assert.ok(ler('src/telas/DadosTela.tsx').includes(BR), 'tela Dados públicos sem o botão de São Paulo')
+  assert.match(ler('src/telas/DadosTela.tsx'), /^const URL_ATUALIZAR = 'https:\/\/southamerica-east1-timeoperacao-eb6d2\.cloudfunctions\.net\/atualizarDados'$/m, 'tela Dados públicos sem o botão de São Paulo')
   // publicação: atualizarDados só em São Paulo, com NA_BRASIL=1
   for (const sh of fs.readdirSync(path.join(raiz, 'functions')).filter((n) => /\.sh$/.test(n))) {
     const c = ler(`functions/${sh}`).replace(/\\\n/g, ' ')

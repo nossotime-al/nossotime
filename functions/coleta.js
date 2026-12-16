@@ -885,7 +885,8 @@ async function contaDoProjeto(token) {
   try {
     const cab = JSON.parse(Buffer.from(token.split('.')[0], 'base64url').toString())
     const corpo = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString())
-    if (!/accounts\.google\.com/.test(corpo.iss || '') || cab.typ === 'JWT' && corpo.firebase) return false
+    // só token do Google (não o do Firebase); a conferência de verdade é a do tokeninfo logo abaixo
+    if (!['https://accounts.google.com', 'accounts.google.com'].includes(corpo.iss) || (cab.typ === 'JWT' && corpo.firebase)) return false
     const r = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(token)}`, { signal: AbortSignal.timeout(10000) })
     if (!r.ok) return false
     const i = await r.json()
