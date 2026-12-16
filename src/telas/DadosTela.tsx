@@ -239,7 +239,9 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
           )
         })}
       </div>}
-      {!saude && !['transferencias', 'convenios', 'beneficios', 'metas'].includes(atual) && <BotoesAnalise key={atual} faixa={unica} quadro={atual} nomeQuadro={FONTES.find((f) => f.id === atual)?.nome ?? ''} area={area} ir={ir} />}
+      {/* dono 16/12: "todo painel tem que ter análise, mesmo que os números sejam fixos": Metas e a página da Saúde também.
+          Transferências, Convênios e Benefícios põem a análise da página dentro do próprio painel (some ao abrir um cartão). */}
+      {!(saude && itemSaude) && !['transferencias', 'convenios', 'beneficios'].includes(atual) && <BotoesAnalise key={atual} faixa={unica} quadro={atual} nomeQuadro={FONTES.find((f) => f.id === atual)?.nome ?? ''} area={area} ir={ir} />}
       <div ref={quadroRef} className={unica ? "dp-conteudo" : undefined}>
       {atual === 'metas' && <PainelMetas dados={dadosMetas} area={area} pode={podeMetas} governo={lugar?.tipo === 'estado'} abrir={(p) => (naPagina ? setFonteLocal(p) : ir('#dados/' + p))} />}
       {atual === 'ibge' && <><PainelPerfil pf={pf} lugar={lugar} /><PainelIbge lugar={lugar} alfa={alfa} /></>}
