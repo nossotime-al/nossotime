@@ -13,6 +13,7 @@
  *  6. educação e merenda (sugestão 25): percentual da lei entre 0 e 100% e merenda menor que todo o dinheiro da Educação.
  *  7. emprego formal (sugestão 26): contratados, desligados e saldo que fecham, e setores que não passam do total do mês.
  *  8. segurança pública (sugestão 27): nada negativo, mortes violentas = soma das quatro partes, e as cidades não passam do estado.
+ *  9. CAUC (item 1 da varredura, 16/12): todos os requisitos lidos, a conta de pendências fecha e a pesquisa não está velha.
  * Só manda aviso ao dono (WhatsApp do Nosso Time + celular, como os vigias de erros) quando acha algum problema.
  * Não grava nada no banco e não muda nenhuma tela. O registro (público no GitHub) só mostra contagens.
  */
@@ -149,6 +150,16 @@ function conferirCliente({ nome, resumo, lugar, dados = {}, avisos = [], fontes 
     if (doEstado != null && cidades > doEstado + 0.5) out.push(`${nome}, Segurança pública: as cidades somam ${cidades} mortes violentas, mais que o estado inteiro (${doEstado})`)
   }
 
+  // 9. CAUC (item 1 da varredura, 16/12): poucos requisitos = leitura errada; pendências que não batem com os itens;
+  // pesquisa do Tesouro com mais de 10 dias = o arquivo parou de ser atualizado
+  const ca = dados.cauc
+  if (ca && Array.isArray(ca.itens)) {
+    const pend = ca.itens.filter((i) => i && (i.situacao === 'pendente' || i.situacao === 'vencido')).length
+    if (ca.itens.length < 20) out.push(`${nome}, CAUC: só ${ca.itens.length} requisitos lidos; a planilha do Tesouro pode ter mudado`)
+    if (pend !== ca.pendentes) out.push(`${nome}, CAUC: o total de pendências (${ca.pendentes}) não bate com os itens (${pend})`)
+    if (ca.data_pesquisa && Date.now() - Date.parse(ca.data_pesquisa + 'T12:00:00Z') > 10 * 864e5) out.push(`${nome}, CAUC: a planilha do Tesouro é de ${ca.data_pesquisa.split('-').reverse().join('/')}, mais de 10 dias atrás`)
+  }
+
   // 4. avisos desta coleta: detalhes certos e só do cliente
   for (const a of avisos) {
     const pede = PEDE[a.tipo]
@@ -197,7 +208,7 @@ async function conferirColeta({ db, resultados, desde, FONTES, instituicaoDe, av
     const base = `instituicoes_extensoes/${r.inst}`
     const lugar = (await db().ref(`${base}/indicadores/lugar`).get()).val()
     const dados = {}
-    for (const id of ['convenios_federais', 'transferencias_federais', 'compras_pncp', 'educacao_gasto', 'emprego_caged', 'seguranca_sinesp']) dados[id] = (await db().ref(`${base}/indicadores/${id}`).get()).val()
+    for (const id of ['convenios_federais', 'transferencias_federais', 'compras_pncp', 'educacao_gasto', 'emprego_caged', 'seguranca_sinesp', 'cauc']) dados[id] = (await db().ref(`${base}/indicadores/${id}`).get()).val()
     const avisos = Object.values((await db().ref(`${base}/alertas_recursos`).get()).val() || {}).filter((a) => a && a.criado_em >= desde)
     problemas.push(...conferirCliente({ nome, resumo: r, lugar: lugar && !lugar.erro ? lugar : null, dados, avisos, fontes: FONTES }))
   }

@@ -950,6 +950,83 @@ teste('PNCP no limite (429) espera e tenta de novo; Transferências param antes 
   assert.match(ler('functions/federal.js'), /limiteMs \? Math\.max\(60e3, Math\.round\(limiteMs \* 0\.75\)\)/)
 })
 
+/* ---------- Item 1 da varredura (dono 16/12): CAUC do Tesouro */
+const CAB_CAUC_M = ['1.1', '1.2', '1.3', '1.4', '1.5', '2.1.1', '2.1.2', '3.1.1', '3.1.2', '3.2.1', '3.2.2', '3.2.3', '3.2.4', '3.3', '3.4.1', '3.4.2', '3.5', '3.6', '3.7', '4.1', '4.2', '5.1', '5.2', '5.3', '5.4', '5.5', '5.6', '5.7']
+const CAB_CAUC_E = [...CAB_CAUC_M.slice(0, 21), '4.3', ...CAB_CAUC_M.slice(21), '5.8']
+function csvCauc({ data, tipo, linhas, extras = 0 }) {
+  const cab = ['UF', 'Nome do Ente Federado', 'Código IBGE', 'Código SIAFI', 'Região', 'População', 'Fonte', ...(tipo === 'estado' ? CAB_CAUC_E : CAB_CAUC_M)]
+  const q = (v) => `"${v}"`
+  const out = [`"Data da Pesquisa: ${data}"`, `"Tipo de Ente: ${tipo === 'estado' ? 'Estados e DF' : 'Municípios'}"`, '"Abrangência: CNPJ principal dos Entes Federados"', cab.map(q).join(';')]
+  for (const l of linhas) out.push(l.map(q).join(';'))
+  for (let i = 0; i < extras; i++) out.push(['XX', `Cidade ${i}`, String(1000000 + i), '1', 'NE', '1000', '', ...CAB_CAUC_M.map(() => '30/01/27')].map(q).join(';'))
+  return Buffer.from(out.join('\r\n'), 'latin1')
+}
+// linhas reais de 15/12 (Maceió) e 16/12 (Alagoas), conferidas no Tesouro Transparente
+const MACEIO_CAUC = ['AL', 'Maceió', '2704302', '2785', 'NE', '932608', '', '21/02/27', 'Desabilitado', '20/12/26', '15/12/26', '15/12/26', '15/12/26', '15/12/26', '30/01/27', '30/01/27', '30/01/27', '30/01/27', '30/01/27', '30/01/27', '30/04/27', '31/12/26', '31/03/27', '15/12/26', '15/12/26', '15/12/26', '30/04/27', '28/05/27', '30/01/27', '15/12/26', '30/01/27', '30/01/27', '30/01/27', '30/01/27', '30/01/27']
+const ALAGOAS_CAUC = ['AL', 'Alagoas', '27', 'AL', 'NE', '3120922', '', '!', '16/12/26', '01/01/27', '16/12/26', '!', '16/12/26', '16/12/26', '30/01/27', '30/01/27', '30/01/27', '30/01/27', '!', '!', '30/04/27', '31/12/26', '31/03/27', '16/12/26', '16/12/26', '16/12/26', '31/05/27', '26/01/27', '16/12/26', '30/01/27', '16/12/26', '30/01/27', '30/01/27', '30/01/27', '30/01/27', '30/01/27', '30/04/27']
+
+teste('CAUC: lê a planilha do Tesouro (Latin-1, aspas, 3 linhas antes do cabeçalho) e acha Maceió liberada', async () => {
+  const cauc = require('./cauc')
+  const p = cauc.lerPlanilha(csvCauc({ data: '15/12/2026', tipo: 'municipio', linhas: [MACEIO_CAUC], extras: 5000 }), 'municipio')
+  assert.strictEqual(p.data, '2026-12-15'); assert.strictEqual(p.codigos.length, 28)
+  const d = cauc.montar(p.entes.get('2704302'), p.data, p.codigos, null)
+  assert.strictEqual(d.liberado, true); assert.strictEqual(d.pendentes, 0); assert.strictEqual(d.ente, 'Maceió')
+  assert.strictEqual(d.itens.find((i) => i.codigo === '1.2').situacao, 'desabilitado')
+  assert.strictEqual(d.itens.find((i) => i.codigo === '1.4').situacao, 'em_dia', 'data de hoje = conferido hoje, não "vence hoje"')
+  assert.strictEqual(d.itens.find((i) => i.codigo === '3.4.1').situacao, 'em_dia', 'matriz até 31/12 (16 dias) ainda não é "vence logo"')
+  assert.strictEqual(cauc.situacao('31/12/26', '2026-12-15').situacao, 'em_dia', '16 dias não é "vence logo"')
+  assert.strictEqual(cauc.situacao('20/12/26', '2026-12-15').situacao, 'vence_logo')
+  assert.strictEqual(cauc.situacao('13/12/26', '2026-12-15').situacao, 'em_dia', 'conferência de 2 dias antes (fim de semana) não é vencido')
+  assert.strictEqual(cauc.situacao('01/12/26', '2026-12-15').situacao, 'vencido')
+})
+
+teste('CAUC: Alagoas com 4 pendências, desde quando, área de cada uma e avisos sem repetir', async () => {
+  const cauc = require('./cauc')
+  const alertas = require('./alertas')
+  const p = cauc.lerPlanilha(csvCauc({ data: '16/12/2026', tipo: 'estado', linhas: [ALAGOAS_CAUC], extras: 30 }), 'estado')
+  const d1 = cauc.montar(p.entes.get('27'), p.data, p.codigos, null)
+  assert.strictEqual(d1.pendentes, 4); assert.strictEqual(d1.liberado, false)
+  assert.deepStrictEqual(d1.itens.filter((i) => i.situacao === 'pendente').map((i) => i.codigo), ['1.1', '1.5', '3.2.3', '3.2.4'])
+  assert.strictEqual(d1.itens.find((i) => i.codigo === '3.2.4').area, 'saude'); assert.strictEqual(d1.itens.find((i) => i.codigo === '3.2.3').area, 'educacao')
+  assert.ok(d1.itens.some((i) => i.codigo === '5.8') && d1.itens.some((i) => i.codigo === '4.3'), 'estado tem 4.3 e 5.8')
+  // no dia seguinte, a pendência continua: lembra desde quando
+  const d2 = cauc.montar(p.entes.get('27'), '2026-12-20', p.codigos, d1)
+  assert.strictEqual(d2.itens.find((i) => i.codigo === '1.1').pendente_desde, '2026-12-16'); assert.strictEqual(d2.itens.find((i) => i.codigo === '1.1').dias_pendente, 4)
+  // avisa na primeira coleta (sem dado antigo) e a ref não muda no dia seguinte (não repete)
+  const inst = 'gov-al-cauc'
+  const n1 = await alertas.gerarAlertas(inst, 'cauc', null, d1)
+  assert.ok(n1 >= 4, 'tem que avisar as 4 pendências já na primeira coleta: ' + n1)
+  const n2 = await alertas.gerarAlertas(inst, 'cauc', { ...d1, coletado_em: 1 }, d2)
+  // em 20/12 só entra o aviso novo da matriz do mês (vale até 31/12, faltam 11 dias); as pendências não repetem
+  assert.strictEqual(n2, 1, 'a mesma pendência não pode avisar de novo')
+  assert.ok(dados.instituicoes_extensoes[inst].alertas_recursos['cauc-vence-3_4_1-2026-12-31'], 'faltou o aviso da matriz que vence em 11 dias')
+  const salvos = Object.values(dados.instituicoes_extensoes[inst].alertas_recursos)
+  const saude = salvos.find((a) => a.ref === 'cauc-3.2.4-2026-12-16')
+  assert.ok(saude && saude.area === 'saude' && /não recebe convênio/.test(saude.texto), 'aviso do SIOPS vai para a Saúde com a frase do que trava')
+  // tudo resolvido: aviso de "tudo em dia" uma vez
+  const ok = cauc.montar({ ...p.entes.get('27'), valores: Object.fromEntries(p.codigos.map((c) => [c, '30/01/27'])) }, '2026-12-22', p.codigos, d2)
+  assert.strictEqual(ok.liberado, true)
+  assert.strictEqual(await alertas.gerarAlertas(inst, 'cauc', { ...d2, coletado_em: 1 }, ok), 1)
+})
+
+teste('CAUC: formato mudado, planilha curta ou cliente ausente dá erro claro (o último dado bom continua)', async () => {
+  const cauc = require('./cauc')
+  assert.throws(() => cauc.lerPlanilha(Buffer.from('<html>erro</html>'), 'municipio'), /mudou o formato do CAUC/)
+  assert.throws(() => cauc.lerPlanilha(csvCauc({ data: '15/12/2026', tipo: 'municipio', linhas: [MACEIO_CAUC] }), 'municipio'), /veio incompleta/)
+  const sem = csvCauc({ data: '15/12/2026', tipo: 'municipio', linhas: [MACEIO_CAUC], extras: 5000 }).toString('latin1').replace('Data da Pesquisa: 15/12/2026', 'Pesquisa')
+  assert.throws(() => cauc.lerPlanilha(Buffer.from(sem, 'latin1'), 'municipio'), /sem a data da pesquisa/)
+  cauc.esquecer()
+  cauc._paraTeste({ baixar: async () => csvCauc({ data: '15/12/2026', tipo: 'municipio', linhas: [MACEIO_CAUC], extras: 5000 }) })
+  await assert.rejects(cauc.coletarCauc({ tipo: 'municipio', codigo: '2700300', nome: 'Arapiraca' }), /Não achei Arapiraca/)
+  const d = await cauc.coletarCauc({ tipo: 'municipio', codigo: '2704302', nome: 'Maceió' })
+  assert.strictEqual(d.liberado, true)
+  // ligado nos lugares certos: coleta, botão Atualizar agora, análise e conferência
+  const coleta = require('./coleta'), ia = require('./ia')
+  assert.ok(coleta.FONTES.some((f) => f.id === 'cauc'), 'cauc fora da coleta')
+  assert.deepStrictEqual(coleta.QUADROS.cauc, ['cauc']); assert.deepStrictEqual(ia.QUADROS.cauc, ['cauc'])
+  assert.match(ler('functions/conferencia-coleta.js'), /'seguranca_sinesp', 'cauc'\]\) dados\[id\]/)
+})
+
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {

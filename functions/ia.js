@@ -220,6 +220,9 @@ AREA_QUADRO.emprego = 'trabalho'
 QUADROS.seguranca = ['seguranca_sinesp']
 NOMES_QUADRO.seguranca = 'Segurança pública (Sinesp, Ministério da Justiça): mortes violentas, tentativas, feminicídios, roubos, armas e prisões'
 AREA_QUADRO.seguranca = 'seguranca-publica'
+// Item 1 da varredura (dono 16/12): CAUC do Tesouro, liberado ou não para receber convênio e transferência voluntária; todos veem
+QUADROS.cauc = ['cauc']
+NOMES_QUADRO.cauc = 'Situação no CAUC do Tesouro Nacional: requisitos para receber convênio e transferência voluntária da União (pendências, o que vence logo e há quanto tempo)'
 // Dono 16/12 ("todo painel tem que ter análise, mesmo que os números sejam fixos"): Metas também tem análise. Vão os números
 // que ganham meta (os mesmos de src/telas/Metas.tsx) e, em analiseDados, as metas salvas do cliente.
 QUADROS.metas = ['educacao_inep', 'alfabetizacao', 'pni', 'siconfi']

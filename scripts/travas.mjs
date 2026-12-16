@@ -1114,6 +1114,23 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     && /Segurança pública: formato mudado/.test(ler('functions/testar-dados-publicos.js')))
 }
 
+// Item 1 da varredura de dados públicos (dono aprovou 16/12): situação no CAUC do Tesouro.
+{
+  const ca = ler('src/telas/Cauc.tsx'), dt = ler('src/telas/DadosTela.tsx'), cj = ler('functions/cauc.js'), al = ler('functions/alertas.js')
+  trava('CAUC: quadro para todos, página do painel, status, análise e alertas na própria página',
+    /\{ id: 'cauc', nome: 'Situação no CAUC', icone: 'cadeado-aberto' \}/.test(dt) && /if \(id === 'cauc'\) return statusCauc\(ca\)/.test(dt)
+    && /\{atual === 'cauc' && <PainelCauc d=\{ca\} area=\{area\}/.test(dt) && /useNo<CaucDados>\(`\$\{base\}\/cauc`\)/.test(dt)
+    && /QUADROS\.cauc = \['cauc'\]/.test(ler('functions/ia.js')) && /cauc: \['cauc'\] \}/.test(ler('src/telas/Painel.tsx')))
+  const links = [...ca.matchAll(/https?:\/\/[^'"`\s)]+/g)].map((m) => m[0])
+  trava('CAUC: único botão para fora é a página oficial do Tesouro, em aba nova; a tela só lê e cada requisito abre a folha',
+    links.length === 1 && /^https:\/\/www\.gov\.br\/tesouronacional\//.test(links[0]) && /href=\{LINK_CAUC\} target="_blank" rel="noopener noreferrer"/.test(ca)
+    && !/from 'firebase\/database'/.test(ca) && /onClick=\{\(\) => abrir\(i\)\}/.test(ca) && /fecharRef\.current = fechar/.test(ca) && /role="dialog" aria-modal="true"/.test(ca))
+  trava('CAUC: "!" é pendência, data de hoje é em dia (não vence hoje), folga de 5 dias, avisa na 1ª coleta sem repetir e o dado bom fica',
+    /if \(v === '!'\) return \{ situacao: 'pendente'/.test(cj) && /if \(falta < -FOLGA_DIAS\)/.test(cj) && /falta > 0 && falta <= DIAS_AVISO/.test(cj)
+    && /AVISA_NA_PRIMEIRA = new Set\(\['cauc'\]\)/.test(al) && /ref: `cauc-\$\{it\.codigo\}-\$\{it\.pendente_desde\}`/.test(al)
+    && /mudou o formato do CAUC/.test(cj) && /veio incompleta/.test(cj) && /CAUC: Alagoas com 4 pendências/.test(ler('functions/testar-dados-publicos.js')))
+}
+
 // ---- 15/12 (dono: "tire gerar relatórios do chat, proíba prints... identificação de quem gerou nas bordas") ----
 {
   const chat = semComentario(ler('src/telas/Chat.tsx'))

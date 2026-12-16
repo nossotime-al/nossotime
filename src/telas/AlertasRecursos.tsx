@@ -42,22 +42,24 @@ const rotulo = (a: Alerta) => ROTULO[a.tipo] || 'Recurso recebido'
 const linhasDe = (a: Alerta) => a.detalhes?.length ? a.detalhes : [a.titulo, `Origem: ${a.origem || '-'}`, `Área: ${a.area_nome || '-'}`]
 /** Para onde foi, curto, para a faixa: o maior que recebeu ou o lugar do cliente. */
 const destino = (a: Alerta) => a.quem?.[0]?.nome || a.convenente || a.para || (a.destino ? a.destino.toLowerCase().replace(/(^|\s)(\p{L})/gu, (_m, x: string, y: string) => x + y.toUpperCase()) : '')
-const texto = (a: Alerta) => soFrase(a) ? `*Alerta de saúde: ${a.titulo}*\n${a.texto}\n${a.origem || ''}\nData: ${a.data}\n\n_Nosso Time_`
+/** Rótulo do aviso só de frase: CAUC (dono 16/12) ou saúde. */
+const rotuloFrase = (a: Alerta) => (a.fonte === 'cauc' ? 'Alerta do CAUC' : 'Alerta de saúde')
+const texto = (a: Alerta) => soFrase(a) ? `*${rotuloFrase(a)}: ${a.titulo}*\n${a.texto}\n${a.origem || ''}\nData: ${a.data}\n\n_Nosso Time_`
   : `*${rotulo(a)}: ${cheio(a.valor)}*\n${linhasDe(a).join('\n')}\nData do aviso: ${a.data}\n\n_Nosso Time_`
 
-const ruim = (a: Alerta) => ['abaixo_minimo', 'vacina', 'doenca', 'pobreza_subiu'].includes(a.tipo)
-const bom = (a: Alerta) => ['meta_alcancada', 'normalizou', 'pobreza_caiu'].includes(a.tipo)
+const ruim = (a: Alerta) => ['abaixo_minimo', 'vacina', 'doenca', 'pobreza_subiu', 'cauc_pendente', 'cauc_vence'].includes(a.tipo)
+const bom = (a: Alerta) => ['meta_alcancada', 'normalizou', 'pobreza_caiu', 'cauc_regular'].includes(a.tipo)
 
 /** O cartão de dinheiro sempre fecha com o total: usa a linha de total do robô ou soma uma. */
 const comTotal = (l: string[], v: number) => l.some((x) => /^Total\b/.test(x)) ? l : [...l, `Total: ${cheio(v)}`]
 /** Dados do cartão: saúde = título, frase, fonte e data; dinheiro = total e as linhas de onde veio, quem recebeu e para quê. */
 export function dadosCartao(a: Alerta, orgao?: string): CartaoAlerta {
   const fonte = [a.fonte, a.origem].filter(Boolean).join(' · ') || 'Nosso Time'
-  if (soFrase(a)) return { rotulo: 'Alerta de saúde', titulo: a.titulo, frase: a.texto, fonte, data: a.data, orgao, tom: bom(a) ? 'bom' : 'ruim' }
+  if (soFrase(a)) return { rotulo: rotuloFrase(a), titulo: a.titulo, frase: a.texto, fonte, data: a.data, orgao, tom: bom(a) ? 'bom' : 'ruim' }
   return { rotulo: rotulo(a), titulo: a.detalhes?.length ? `${rotulo(a)}${destino(a) ? ` para ${destino(a)}` : ''}` : a.titulo, valor: cheio(a.valor),
     linhas: comTotal(linhasDe(a), a.valor), fonte, data: a.data, orgao, tom: ruim(a) ? 'ruim' : 'bom' }
 }
-const nomeArq = (a: Alerta) => `${soFrase(a) ? 'alerta-saude' : 'recurso'}-${a.data.replace(/\//g, '-')}-${a.id.slice(0, 20)}.png`
+const nomeArq = (a: Alerta) => `${soFrase(a) ? (a.fonte === 'cauc' ? 'alerta-cauc' : 'alerta-saude') : 'recurso'}-${a.data.replace(/\//g, '-')}-${a.id.slice(0, 20)}.png`
 
 /** Compartilhar: manda o cartão em imagem; onde o aparelho não compartilha imagem, vai o texto pelo WhatsApp. */
 async function compartilhar(a: Alerta, orgao?: string) {
@@ -68,7 +70,7 @@ async function compartilhar(a: Alerta, orgao?: string) {
   try { podeImagem = !!png && !!nav.canShare?.({ files: [new File([png], nomeArq(a), { type: 'image/png' })] }) } catch { podeImagem = false }
   if (png && podeImagem) { void entregarArquivo(png, nomeArq(a), 'image/png'); return }
   const t = texto(a)
-  if (navigator.share) { void navigator.share({ title: soFrase(a) ? 'Alerta de saúde' : rotulo(a), text: t.replace(/[*_]/g, '') }).catch(() => {}); return }
+  if (navigator.share) { void navigator.share({ title: soFrase(a) ? rotuloFrase(a) : rotulo(a), text: t.replace(/[*_]/g, '') }).catch(() => {}); return }
   window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank', 'noopener')
 }
 /** Baixar: salva o cartão do alerta em imagem (PNG), pronto para mandar ao time. */
