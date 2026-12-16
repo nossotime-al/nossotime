@@ -1164,6 +1164,22 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     && /Emendas PIX: planos da cidade/.test(ler('functions/testar-dados-publicos.js')))
 }
 
+// Item 4 da varredura de dados públicos (dono aprovou 16/12): mortes violentas por bairro (boletim mensal da SSP-AL), assunto Segurança.
+{
+  const cv = ler('src/telas/CvliBairros.tsx'), dt = ler('src/telas/DadosTela.tsx'), cj = ler('functions/cvli-bairros.js')
+  trava('Mortes por bairro: quadro em Segurança, logo depois do Sinesp, só para quem vê Segurança, com status, página, análise e alertas',
+    dt.indexOf("{ id: 'cvli', nome: 'Mortes violentas por bairro', icone: 'escudo', areas: ['seguranca-publica'], assunto: 'Segurança' }") > dt.indexOf("{ id: 'seguranca', nome: 'Segurança pública'")
+    && /if \(id === 'cvli'\) return statusCvli\(cvb\)/.test(dt) && /\{atual === 'cvli' && <PainelCvli d=\{cvb\}/.test(dt)
+    && /QUADROS\.cvli = \['cvli_bairros'\]/.test(ler('functions/ia.js')) && /cvli: \['cvli_bairros'\]/.test(ler('src/telas/Painel.tsx')))
+  const links = [...cv.matchAll(/https?:\/\/[^'"`\s)]+/g)].map((m) => m[0])
+  trava('Mortes por bairro: único botão para fora é o portal de dados de Alagoas; a tela só lê; bairro clicável',
+    links.length === 1 && /^https:\/\/dados\.al\.gov\.br\//.test(links[0]) && /href=\{LINK_CVLI\} target="_blank" rel="noopener noreferrer"/.test(cv)
+    && !/from 'firebase\/database'/.test(cv) && /onClick=\{\(\) => setAberto\(b\)\}/.test(cv))
+  trava('Mortes por bairro: roda só do Brasil, confere a ordem das colunas e a soma com o total de Maceió (senão fica o último dado bom)',
+    /SO_DO_BRASIL = \[[^\]]*'cvli_bairros'/.test(ler('functions/coleta.js')) && /As colunas do boletim de CVLI mudaram/.test(cj) && /não bate com o total de Maceió/.test(cj)
+    && /sem a tabela de bairros de Maceió/.test(cj) && /Mortes por bairro: acha o boletim mais novo/.test(ler('functions/testar-dados-publicos.js')))
+}
+
 // ---- 16/12 (dono: "dados por assunto... se no 4 está toda saúde, completa saúde no 5"; faixas 4 a 20, 21 a 30, 31 a 50 para sobrar barra) ----
 {
   const dt = ler('src/telas/DadosTela.tsx'), me = ler('src/telas/MesaEditavel.tsx')
