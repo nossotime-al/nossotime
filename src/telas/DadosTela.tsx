@@ -747,14 +747,15 @@ function PainelDatasus({ cn, lt, sn, pn, sh, sa, so, nv, sc2, sv, estado, only }
 
 
 /* ------------------------------------------------------------------ B1-12 Assistência Social (CadÚnico e Bolsa Família) */
-type MesCad = { mes: string; familias: number; pessoas: number; pobreza: number; extrema_pobreza: number; bolsa_familias: number; bolsa_valor: number; mes_rotulo?: string; cad_mes_rotulo?: string }
-type CadUnico = { ultimo?: MesCad; anterior?: MesCad | null; variacao_extrema?: number | null; serie?: MesCad[]; aviso?: string; coletado_em?: number; fonte?: string }
+type MesCad = { mes: string; familias: number; pessoas: number; pobreza: number; extrema_pobreza: number; bolsa_familias: number; bolsa_valor: number; mes_rotulo?: string; cad_mes_rotulo?: string; medida?: 'familias' | 'pessoas' }
+type CadUnico = { ultimo?: MesCad; anterior?: (MesCad & { cad_mes_rotulo?: string }) | null; variacao_extrema?: number | null; serie?: MesCad[]; aviso?: string; coletado_em?: number; fonte?: string }
 function PainelAssistencia({ cu, estado }: { cu: CadUnico | null | undefined; estado?: boolean }) {
   const [ver, setVer] = useState<'extrema_pobreza' | 'familias' | 'bolsa_familias'>('extrema_pobreza')
   if (cu === undefined) return null
   const n = (v: number) => numBR(v || 0)
   const u = cu?.ultimo
-  const serie = (cu?.serie ?? []).filter((m) => (m[ver] || 0) > 0)
+  // famílias (formato antigo) e pessoas (dez/2026) não se misturam no gráfico
+  const serie = (cu?.serie ?? []).filter((m) => (m[ver] || 0) > 0 && (ver === 'bolsa_familias' || (m.medida || 'familias') === (u?.medida || 'familias')))
   const max = Math.max(1, ...serie.map((m) => m[ver]))
   const v = cu?.variacao_extrema
   const rot: Record<typeof ver, string> = { extrema_pobreza: 'Extrema pobreza', familias: 'CadÚnico', bolsa_familias: 'Bolsa Família' }
@@ -766,18 +767,34 @@ function PainelAssistencia({ cu, estado }: { cu: CadUnico | null | undefined; es
       {cu?.aviso && <p className="dp-aviso">{cu.aviso}</p>}
       {u && <>
         {u.familias > 0 && <>
+          {/* 16/12: desde dez/2026 o MDS publica PESSOAS em pobreza e extrema pobreza (perfil do Bolsa Família), não mais famílias */}
+          {u.medida === 'pessoas' ? <>
+          <div className="dp-kpis">
+            <div><b>{n(u.familias)}</b><small>famílias cadastradas em pobreza</small></div>
+            <div><b>{n(u.pobreza)}</b><small>pessoas em pobreza</small></div>
+            <div><b>{n(u.extrema_pobreza)}</b><small>pessoas em extrema pobreza</small></div>
+          </div>
+          {v != null && <p className={'dp-var' + (v > 0 ? ' ruim' : v < 0 ? ' bom' : '')}>Pessoas em extrema pobreza {v > 0 ? 'subiu' : v < 0 ? 'caiu' : 'ficou igual'}{v ? ` ${pct(Math.abs(v))}%` : ''} em relação a {cu?.anterior?.cad_mes_rotulo || cu?.anterior?.mes_rotulo}</p>}
+          <p className="dp-sec">PESSOAS EM POBREZA NO CADÚNICO</p>
+          <Barras max={u.pessoas || u.pobreza + u.extrema_pobreza} linhas={[
+            { nome: 'Extrema pobreza', valor: u.extrema_pobreza, aqui: true, texto: `${n(u.extrema_pobreza)} · ${pct((u.extrema_pobreza / (u.pessoas || 1)) * 100)}%` },
+            { nome: 'Pobreza', valor: u.pobreza, texto: `${n(u.pobreza)} · ${pct((u.pobreza / (u.pessoas || 1)) * 100)}%` },
+          ]} />
+          <p className="dica">O MDS conta pessoas com renda por pessoa de até R$ 218 por mês (perfil do Bolsa Família). O total de famílias de todas as rendas deixou de ser publicado.</p>
+          </> : <>
           <div className="dp-kpis">
             <div><b>{n(u.familias)}</b><small>famílias no CadÚnico</small></div>
             <div><b>{n(u.pobreza)}</b><small>em pobreza</small></div>
             <div><b>{n(u.extrema_pobreza)}</b><small>em extrema pobreza</small></div>
           </div>
-          {v != null && <p className={'dp-var' + (v > 0 ? ' ruim' : v < 0 ? ' bom' : '')}>Extrema pobreza {v > 0 ? 'subiu' : v < 0 ? 'caiu' : 'ficou igual'}{v ? ` ${pct(Math.abs(v))}%` : ''} em relação a {cu?.anterior?.mes_rotulo}</p>}
+          {v != null && <p className={'dp-var' + (v > 0 ? ' ruim' : v < 0 ? ' bom' : '')}>Extrema pobreza {v > 0 ? 'subiu' : v < 0 ? 'caiu' : 'ficou igual'}{v ? ` ${pct(Math.abs(v))}%` : ''} em relação a {cu?.anterior?.cad_mes_rotulo || cu?.anterior?.mes_rotulo}</p>}
           <p className="dp-sec">SITUAÇÃO DAS FAMÍLIAS CADASTRADAS</p>
           <Barras max={u.familias} linhas={[
             { nome: 'Extrema pobreza', valor: u.extrema_pobreza, aqui: true, texto: `${n(u.extrema_pobreza)} · ${pct((u.extrema_pobreza / u.familias) * 100)}%` },
             { nome: 'Pobreza', valor: u.pobreza, texto: `${n(u.pobreza)} · ${pct((u.pobreza / u.familias) * 100)}%` },
             { nome: 'Recebem Bolsa Família', valor: u.bolsa_familias, texto: `${n(u.bolsa_familias)} · ${pct((u.bolsa_familias / u.familias) * 100)}%` },
           ]} />
+          </>}
           {u.cad_mes_rotulo && <p className="dica">Números do CadÚnico de {u.cad_mes_rotulo} (último que o MDS publicou).</p>}
         </>}
         <p className="dp-sec">BOLSA FAMÍLIA</p>

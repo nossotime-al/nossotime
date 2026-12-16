@@ -999,6 +999,19 @@ teste('Assistência (CadÚnico): famílias e pobreza vêm do mês mais novo publ
     assert.ok(d.ultimo.cad_mes_rotulo && /outubro/.test(d.ultimo.cad_mes_rotulo), 'a tela tem que dizer de que mês são os números do CadÚnico')
     assert.strictEqual(d.variacao_extrema, -10)
     assert.ok(!d.tentar_amanha, 'dado completo não precisa tentar amanhã')
+    // formato de dez/2026: o MDS tirou o total de famílias e publica pessoas em pobreza (perfil do Bolsa Família)
+    const novos = [
+      { anomes_s: '202611', codigo_ibge: '270430', qtd_familias_beneficiarias_bolsa_familia_i: 105606, valor_repassado_bolsa_familia_f: 82547128, cadun_qtd_familias_cadastradas_pobreza_pbf_i: 109527 },
+      { anomes_s: '202610', codigo_ibge: '270430', qtd_familias_beneficiarias_bolsa_familia_i: 106811, valor_repassado_bolsa_familia_f: 83433480, cadun_qtd_familias_cadastradas_pobreza_pbf_i: 108641, cadunico_tot_pes_ext_pob_pbf_i: 180788, cadunico_tot_pes_pob_pbf_i: 41836, cadunico_tot_pes_pob_e_ext_pob_pbf_i: 222624 },
+      { anomes_s: '202609', codigo_ibge: '270430', qtd_familias_beneficiarias_bolsa_familia_i: 104306, valor_repassado_bolsa_familia_f: 70855144, cadun_qtd_familias_cadastradas_pobreza_pbf_i: 108000, cadunico_tot_pes_ext_pob_pbf_i: 182660, cadunico_tot_pes_pob_pbf_i: 42444, cadunico_tot_pes_pob_e_ext_pob_pbf_i: 225104 },
+    ]
+    global.fetch = async () => ({ ok: true, status: 200, json: async () => ({ response: { docs: novos } }) })
+    const e = await cu.coletarCadunico({ tipo: 'municipio', codigo: '2704302', uf: 'AL', nome: 'Maceió' }, {})
+    assert.strictEqual(e.ultimo.medida, 'pessoas', 'formato novo do MDS não reconhecido: a tela mostrava zero')
+    assert.strictEqual(e.ultimo.extrema_pobreza, 180788)
+    assert.strictEqual(e.ultimo.familias, 108641, 'famílias e pessoas têm que ser do mesmo mês')
+    assert.ok(e.variacao_extrema != null && e.variacao_extrema < 0)
+    assert.ok(ler('functions/cadunico.js').includes('cadunico_tot_pes_ext_pob_pbf_i'), 'robô sem os campos novos do MDS')
   } finally { global.fetch = antes }
   const { precisaColetar } = require('./coleta')
   const f = { intervaloDias: 7 }, agora = Date.now()
