@@ -70,12 +70,12 @@ async function notasVistoria({ u, org, id, midias, comLimite }) {
 
   const { texto, modelo } = await comLimite(inst, partes, 8000 + falasAudio.size * 600, true, { org, parte: 'vistoria' })
   let j
-  try { j = JSON.parse(texto.replace(/^```(json)?|```$/g, '').trim()) } catch { throw Object.assign(new Error('A IA respondeu fora do formato. Tente de novo.'), { codigo: 502 }) }
+  try { j = JSON.parse(texto.replace(/^```(json)?|```$/g, '').trim()) } catch { throw Object.assign(new Error('A análise veio incompleta. Tente de novo.'), { codigo: 502 }) }
   const porId = new Map((j.ambientes || []).map((a) => [a.id, a]))
   const notas = rooms.map((r) => {
     const a = porId.get(r.id) || {}
     const situacao = SITUACOES.includes(a.situacao) ? a.situacao : 'Regular'
-    const nota = { id: r.id, situacao, descricao: String(a.descricao || 'A IA não conseguiu descrever este ambiente.').slice(0, 800) }
+    const nota = { id: r.id, situacao, descricao: String(a.descricao || 'Não foi possível descrever este ambiente.').slice(0, 800) }
     if (situacao === 'Péssimo') nota.categoria_problema = CATEGORIAS.includes(a.categoria_problema) ? a.categoria_problema : 'Limpeza / Outros'
     return nota
   })

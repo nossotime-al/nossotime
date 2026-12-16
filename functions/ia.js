@@ -30,14 +30,14 @@ const mesDe = (t) => new Date(t).toLocaleDateString('sv-SE', { timeZone: 'Americ
 /** Chama o Gemini. Devolve { texto, entrada, saida }. */
 async function gemini(prompt, maxSaida = 1200, json = false) {
   const chave = process.env.GEMINI_CHAVE
-  if (!chave) throw Object.assign(new Error('A IA ainda não foi ligada (falta a chave do Gemini).'), { codigo: 503 })
+  if (!chave) { console.error('gemini', 'falta a chave GEMINI_CHAVE'); throw Object.assign(new Error('A análise ainda não está disponível. Tente mais tarde.'), { codigo: 503 }) }
   const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODELO}:generateContent`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': chave },
     body: JSON.stringify({ contents: [{ role: 'user', parts: Array.isArray(prompt) ? prompt : [{ text: prompt }] }], generationConfig: { temperature: 0.2, maxOutputTokens: maxSaida, ...(json ? { responseMimeType: 'application/json' } : {}) } }),
   })
   const j = await r.json().catch(() => ({}))
-  if (!r.ok) throw Object.assign(new Error(`Gemini respondeu ${r.status}: ${j.error?.message || ''}`.trim()), { codigo: 502 })
+  if (!r.ok) { console.error('gemini', r.status, j.error?.message || ''); throw Object.assign(new Error('Não foi possível gerar a análise agora. Tente de novo em instantes.'), { codigo: 502 }) }
   const texto = (j.candidates?.[0]?.content?.parts ?? []).map((p) => p.text || '').join('').trim()
   const u = j.usageMetadata || {}
   return { texto, entrada: u.promptTokenCount || 0, saida: (u.candidatesTokenCount || 0) + (u.thoughtsTokenCount || 0) }
@@ -72,10 +72,10 @@ async function claude(prompt, maxSaida) {
   try {
     r = await cli.beta.messages.stream({ ...pedido, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' }).finalMessage()
   } catch (e) {
-    if (!(e instanceof Anthropic.BadRequestError)) throw Object.assign(new Error(`Claude respondeu ${e.status || ''}: ${e.message}`.trim()), { codigo: 502 })
+    if (!(e instanceof Anthropic.BadRequestError)) { console.error('claude', e.status || '', e.message); throw Object.assign(new Error('Não foi possível gerar a análise agora. Tente de novo em instantes.'), { codigo: 502 }) }
     r = await cli.messages.stream(pedido).finalMessage()
   }
-  if (r.stop_reason === 'refusal') throw Object.assign(new Error('A IA (Claude) não quis responder este pedido.'), { codigo: 502 })
+  if (r.stop_reason === 'refusal') { console.error('claude', 'refusal'); throw Object.assign(new Error('Não foi possível responder este pedido. Tente escrever de outro jeito.'), { codigo: 502 }) }
   const texto = r.content.filter((b) => b.type === 'text').map((b) => b.text).join('').trim()
   return { texto, entrada: r.usage?.input_tokens || 0, saida: r.usage?.output_tokens || 0 }
 }
@@ -86,7 +86,7 @@ async function comLimite(inst, prompt, maxSaida, json = false, onde = {}) {
   const [lim, mes] = await Promise.all([base.child('limite_reais').get(), base.child('meses').child(mesDe(Date.now())).get()])
   const limite = typeof lim.val() === 'number' ? lim.val() : LIMITE_PADRAO
   const gasto = mes.val()?.reais || 0
-  if (gasto >= limite) throw Object.assign(new Error(`O limite de gasto com IA deste mês (R$ ${limite.toFixed(2)}) já foi alcançado. Volta no mês que vem ou com um limite maior no Time ADM.`), { codigo: 429 })
+  if (gasto >= limite) throw Object.assign(new Error('As análises deste mês chegaram ao limite combinado. Voltam no mês que vem ou quando o administrador do sistema ampliar o limite.'), { codigo: 429 })
   const qual = await iaEscolhida(onde.org, onde.parte)
   const gastos = [] // [ia, reais, entrada, saida]
   let g, modelo
@@ -349,7 +349,7 @@ async function analiseDados(u, inst, org, quadro, pedido) {
     modelo = g.modelo
     a = lerJson(g.texto)
   }
-  if (!a) throw Object.assign(new Error('A IA respondeu fora do formato. Tente de novo.'), { codigo: 502 })
+  if (!a) throw Object.assign(new Error('A análise veio incompleta. Tente de novo.'), { codigo: 502 })
   const reg = { ...a, em: Date.now(), por: u.uid, modelo, quadro, escopo, anterior_em: anterior?.em || null }
   const ref = hist.push()
   await ref.set(reg)
@@ -361,7 +361,7 @@ async function reuniaoTecnicos(u, inst, org, quadro, id, pedido) {
   const db = admin.database()
   const { escopo } = await escopoMaisAreas(u, inst, org, pedido, quadro)
   const vista = (await db.ref(`instituicoes_extensoes/${inst}/analises_vistas/${u.uid}/${escopo}_${quadro}`).get()).val()
-  if (!vista) throw Object.assign(new Error('Abra primeiro "Veja a nossa análise" deste quadro.'), { codigo: 409 })
+  if (!vista) throw Object.assign(new Error('Abra primeiro "Veja a análise do time" deste quadro.'), { codigo: 409 })
   const ref = db.ref(`instituicoes_extensoes/${inst}/analises_ia/${escopo}/${quadro}/${id}`)
   const a = (await ref.get()).val()
   if (!a) throw Object.assign(new Error('Análise não encontrada.'), { codigo: 404 })
@@ -392,7 +392,7 @@ async function reuniaoTecnicos(u, inst, org, quadro, id, pedido) {
     r = o ? normal(o) : null
     if (r && completa(r)) break
   }
-  if (!r || !completa(r)) throw Object.assign(new Error('A IA não terminou o resumo da reunião. Tente de novo.'), { codigo: 502 })
+  if (!r || !completa(r)) throw Object.assign(new Error('O resumo da reunião veio incompleto. Tente de novo.'), { codigo: 502 })
   const reg = { ...r, em: Date.now(), por: u.uid, modelo }
   await ref.child('reuniao').set(reg)
   return reg
@@ -466,7 +466,7 @@ functions.http('ia', async (req, res) => {
     if (!u) return res.status(401).json({ erro: 'Entre de novo no app.' })
     const { tipo, inst, org, item, quadro, id, midias, audio, pedido, fonte, escopo } = req.body || {}
     if (tipo === 'banco' && idOk(inst) && idOk(org) && PEDIDOS_BANCO.includes(pedido) && (pedido !== 'numero' || Object.prototype.hasOwnProperty.call(FONTES_BANCO, fonte))) {
-      if (!(await podeDados(u, inst, org))) return res.status(403).json({ erro: 'Só os chefes usam a IA do banco do painel.' })
+      if (!(await podeDados(u, inst, org))) return res.status(403).json({ erro: 'Só os chefes usam a análise do banco do painel.' })
       return res.json(await iaBanco(u, inst, org, pedido, fonte))
     }
     if (tipo === 'transcrever' && idOk(org)) {
@@ -503,7 +503,7 @@ functions.http('ia', async (req, res) => {
     return res.json({ texto: await auditoria(inst, org, item, u.uid) })
   } catch (e) {
     console.error('ia', e.message)
-    return res.status(e.codigo || 500).json({ erro: e.codigo ? e.message : 'A IA não respondeu agora. Tente de novo em instantes.' })
+    return res.status(e.codigo || 500).json({ erro: e.codigo ? e.message : 'Não foi possível gerar a análise agora. Tente de novo em instantes.' })
   }
 })
 

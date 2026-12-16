@@ -76,8 +76,8 @@ async function gerarEtapas({ u, inst, org, item, comLimite, lerJson }) {
   const ref = admin.database().ref(`instituicoes/${inst}/orgaos/${org}/itens/${item}`)
   const i = (await ref.get()).val()
   if (!i) throw Object.assign(new Error('Monitoramento não encontrado.'), { codigo: 404 })
-  if (i.formato !== 'monitoramento' && i.formato !== 'obra') throw Object.assign(new Error('As etapas da IA são só para monitoramento.'), { codigo: 400 })
-  if (!(await podeGerar(u, inst, org, i))) throw Object.assign(new Error('Só quem criou, o responsável ou o chefe pedem as etapas à IA.'), { codigo: 403 })
+  if (i.formato !== 'monitoramento' && i.formato !== 'obra') throw Object.assign(new Error('As etapas automáticas são só para monitoramento.'), { codigo: 400 })
+  if (!(await podeGerar(u, inst, org, i))) throw Object.assign(new Error('Só quem criou, o responsável ou o chefe pedem as etapas automáticas.'), { codigo: 403 })
   if (temProva(i.etapas)) throw Object.assign(new Error('Já há etapa concluída com prova: ajuste as etapas à mão.'), { codigo: 409 })
   // já com a IA (outra chamada): não pede duas vezes. 'pedida' é a marca do app ao criar: segue.
   if (i.etapas?.ia?.estado === 'gerando' && Date.now() - (i.etapas.ia.em || 0) < 90e3) return { estado: 'gerando' }
@@ -85,7 +85,7 @@ async function gerarEtapas({ u, inst, org, item, comLimite, lerJson }) {
   try {
     const { texto, modelo } = await comLimite(inst, montarPrompt(i), 1200, true, { org, parte: 'analise' })
     const cartoes = limparEtapas(lerJson(texto))
-    if (!cartoes) throw Object.assign(new Error('A IA respondeu fora do formato. Tente de novo.'), { codigo: 502 })
+    if (!cartoes) throw Object.assign(new Error('As etapas vieram incompletas. Tente de novo.'), { codigo: 502 })
     // se alguém concluiu ou ajustou enquanto a IA pensava, não passa por cima
     const agora = (await ref.child('etapas').get()).val()
     if (agora?.cartoes) return { estado: 'pronto' }
@@ -93,7 +93,7 @@ async function gerarEtapas({ u, inst, org, item, comLimite, lerJson }) {
     await ref.child('atualizado_em').set(Date.now())
     return { estado: 'pronto' }
   } catch (e) {
-    await ref.child('etapas/ia').set({ estado: 'erro', em: Date.now(), erro: e.codigo === 429 || e.codigo === 503 ? e.message : 'A IA não respondeu agora.' })
+    await ref.child('etapas/ia').set({ estado: 'erro', em: Date.now(), erro: e.codigo === 429 || e.codigo === 503 ? e.message : 'Não foi possível montar as etapas agora.' })
     throw e
   }
 }

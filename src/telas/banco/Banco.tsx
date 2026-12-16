@@ -32,7 +32,7 @@ function Moldura({ item, s, ef }: { item: ItemBanco; s: Saida; ef: Set<string> }
   const temVerso = ef.has('virar') || ef.has('carrossel')
   return (
     <section className={'bloco bk' + (s.alerta ? ' bk-alerta' : '')} data-bk={item.id}>
-      <h2>{tituloCartao(item.id, item.titulo)}{item.ia && <em className="bk-ia-tag">IA</em>}{seta && <span className={'bk-seta ' + (s.valor! > s.anterior! ? 'sobe' : 'cai')}>{s.valor! > s.anterior! ? '▲' : '▼'}</span>}{selo && <span className="bk-selo">★ META BATIDA</span>}</h2>
+      <h2>{tituloCartao(item.id, item.titulo)}{item.ia && <em className="bk-ia-tag">Análise</em>}{seta && <span className={'bk-seta ' + (s.valor! > s.anterior! ? 'sobe' : 'cai')}>{s.valor! > s.anterior! ? '▲' : '▼'}</span>}{selo && <span className="bk-selo">★ META BATIDA</span>}</h2>
       <div className={'bk-corpo' + (verso && temVerso ? ' bk-virado' : '')}>
         {verso && temVerso ? (s.verso ?? <p className="bk-dica">{item.texto}</p>) : s.corpo}
       </div>
@@ -51,7 +51,7 @@ export function BancoPeca({ id }: { id: string }) {
   const item = itemBanco(id)
   const ef = new Set(cfg.efeitos?.['bk-' + id] ?? [])
   if (!item) return null
-  if (BOTAO[id]) { const B = BOTAO[id]; return <section className="bloco bk bk-b" data-bk={id}><h2>{item.titulo}{item.ia && <em className="bk-ia-tag">IA</em>}</h2><B />{ef.has('regressiva') && <Regressiva />}</section> }
+  if (BOTAO[id]) { const B = BOTAO[id]; return <section className="bloco bk bk-b" data-bk={id}><h2>{item.titulo}{item.ia && <em className="bk-ia-tag">Análise</em>}</h2><B />{ef.has('regressiva') && <Regressiva />}</section> }
   const fn = CARTAO[id]
   return fn ? <CartaoVivo item={item} fn={fn} ef={ef} /> : null
 }
@@ -150,7 +150,7 @@ export function GavetaBanco({ fechar, pagina, total, pecas, serve, telas, porTel
     return (
       <div className={'gb-it' + (p ? ' posto' : '')}>
         <i className={'gb-ic g-' + b.grupo}>{ICONE[b.grupo]}</i>
-        <span><b>{b.titulo}{b.ia && <em className="bk-ia-tag">IA</em>}</b><small>{b.texto}</small></span>
+        <span><b>{b.titulo}{b.ia && <em className="bk-ia-tag">Análise</em>}</b><small>{b.texto}</small></span>
         {p ? <span className="gb-acoes"><small>Na página {p}</small><button type="button" className="quieto" onClick={() => tirarDoBanco(b.id)}>Tirar</button></span>
           : <button type="button" className="primario" onClick={() => porNoBanco(b.id, pg)}>Pôr na página {pg}</button>}
       </div>
