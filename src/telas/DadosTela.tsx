@@ -20,6 +20,7 @@ import { PainelCauc, statusCauc, type CaucDados } from './Cauc'
 import { PainelObras, statusObras, type ObrasFederais } from './ObrasFederais'
 import { PainelEmendasPix, statusEmendasPix, type EmendasPixDados } from './EmendasPix'
 import { PainelMortesBairro, statusMortesBairro, type MortesBairroDados } from './MortesBairro'
+import { PainelAprendizagem, statusAprendizagem, type AprendizagemDados, type InepInfra } from './Aprendizagem'
 import './dados-publicos.css'
 
 /*
@@ -64,6 +65,8 @@ const FONTES = [
   // Educação. Sugestão 25 (dono escolheu a opção A, 15/12): gasto com educação (mínimo dos 25% e Fundeb) e merenda do PNAE
   { id: 'educacao', nome: 'Educação (INEP)', icone: 'escolas', areas: ['educacao'], assunto: 'Educação' },
   { id: 'educmerenda', nome: 'Educação e merenda', icone: 'livro', areas: ['educacao'], assunto: 'Educação' },
+  // Item 5 da varredura (dono aprovou 16/12): Criança Alfabetizada, SAEB e estrutura das escolas, no fim da Educação.
+  { id: 'aprendizagem', nome: 'Aprendizagem e escolas', icone: 'escolas', areas: ['educacao'], assunto: 'Educação' },
   // Assistência social. Secretário vê só a pasta dele (dono 11/12); Prefeito, Governador, Gabinete e super secretaria veem tudo
   { id: 'assistencia', nome: 'Assistência Social', icone: 'equipe', areas: ['assistencia-social'], assunto: 'Assistência social' },
   { id: 'beneficios', nome: 'Benefícios federais', icone: 'equipe', areas: ['assistencia-social', 'educacao', 'agricultura'], assunto: 'Assistência social' },
@@ -159,6 +162,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const ob = useNo<ObrasFederais>(`${base}/obras_federais`)
   const px = useNo<EmendasPixDados>(`${base}/emendas_pix`)
   const mb = useNo<MortesBairroDados>(`${base}/mortes_bairro`)
+  const ap = useNo<AprendizagemDados>(`${base}/educacao_aprendizagem`)
   const metas = useMetas()
   const dadosMetas = { ed, pn, sc, alfa }
   const [atualizando, setAtualizando] = useState('')
@@ -209,6 +213,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (id === 'obras') return statusObras(ob, area)
     if (id === 'emendaspix') return statusEmendasPix(px, area)
     if (id === 'mortesbairro') return statusMortesBairro(mb)
+    if (id === 'aprendizagem') return statusAprendizagem(ap)
     if (id === 'emendas') { const t = area ? minhas : em?.total; return em ? (t ? reais(t.empenhado) : 'nenhuma') : 'aguardando coleta' }
     return 'em breve'
   }
@@ -305,6 +310,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       {atual === 'obras' && <PainelObras d={ob} area={area} estado={lugar?.tipo === 'estado'} />}
       {atual === 'emendaspix' && <PainelEmendasPix d={px} area={area} estado={lugar?.tipo === 'estado'} />}
       {atual === 'mortesbairro' && <PainelMortesBairro d={mb} estado={lugar?.tipo === 'estado'} />}
+      {atual === 'aprendizagem' && <PainelAprendizagem d={ap} inep={ed as unknown as InepInfra} />}
       {atual === 'cauc' && <PainelCauc d={ca} area={area} local={lugar?.tipo === 'estado' ? (lugar?.nome || nomeOrg) : `Prefeitura de ${lugar?.nome || nomeOrg}`} />}
       {atual === 'seguranca' && <PainelSeguranca d={sg} local={lugar?.tipo === 'estado' ? 'Governo do Estado' : `Prefeitura de ${lugar?.nome || nomeOrg}`} />}
       {atual === 'compras' && <PainelCompras d={cc} area={area} governo={lugar?.tipo === 'estado'} local={lugar?.nome || nomeOrg} />}

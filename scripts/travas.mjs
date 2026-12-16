@@ -1363,5 +1363,23 @@ await import('../src/chamada/trava.mjs')
     && /Mortes por bairro: lê o boletim/.test(ler('functions/testar-dados-publicos.js')))
 }
 
+// Item 5 da varredura de dados públicos (dono aprovou 16/12): Criança Alfabetizada, SAEB e estrutura das escolas.
+{
+  const ap = ler('src/telas/Aprendizagem.tsx'), dt = ler('src/telas/DadosTela.tsx'), ej = ler('functions/educacao-aprendizagem.js'), ij = ler('functions/inep.js')
+  const em = dt.indexOf("{ id: 'educmerenda'")
+  trava('Aprendizagem: quadro no fim da Educação (depois de Educação e merenda), só Gabinete e Educação, status, página, análise e alertas',
+    em > 0 && dt.slice(em).indexOf("{ id: 'aprendizagem', nome: 'Aprendizagem e escolas', icone: 'escolas', areas: ['educacao'], assunto: 'Educação' }") > 0
+    && dt.slice(em).indexOf("{ id: 'aprendizagem'") < dt.slice(em).indexOf("assunto: 'Assistência social'")
+    && /if \(id === 'aprendizagem'\) return statusAprendizagem\(ap\)/.test(dt) && /\{atual === 'aprendizagem' && <PainelAprendizagem d=\{ap\} inep=\{ed/.test(dt)
+    && /QUADROS\.aprendizagem = \['educacao_aprendizagem', 'educacao_inep'\]/.test(ler('functions/ia.js')) && /aprendizagem: \['educacao_aprendizagem'\]/.test(ler('src/telas/Painel.tsx')))
+  const links = [...ap.matchAll(/https?:\/\/[^'"`\s)]+/g)].map((m) => m[0])
+  trava('Aprendizagem: único botão para fora é o INEP no gov.br; tela só lê; Referente; nota do SAEB não é "% de acertos"',
+    links.length === 1 && /^https:\/\/www\.gov\.br\/inep\//.test(links[0]) && /href=\{LINK_APRENDIZAGEM\} target="_blank" rel="noopener noreferrer"/.test(ap) && !/from 'firebase\/database'/.test(ap)
+    && /<Referente d=/.test(ap) && /não é % de acertos/.test(ej))
+  trava('Aprendizagem: revisão mais nova da planilha primeiro, rede certa, aba pelo nome, estrutura sem inventar "não tem" e censo 2025 com _ no fim',
+    /\[5, 4, 3, 2\]\.map/.test(ej) && /lerAba\(f\.buf, aba\)/.test(ej) && /if \(!vs\.length\) \{ out\[k\] = null; continue \}/.test(ij)
+    && /microdados_censo_escolar_\$\{a\}_\.zip/.test(ij) && /Educação: Criança Alfabetizada/.test(ler('functions/testar-dados-publicos.js')))
+}
+
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

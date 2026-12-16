@@ -33,7 +33,8 @@ const adminFalso = { initializeApp: () => undefined, apps: [1], database: Object
 const falsos = {
   'firebase-admin': adminFalso,
   '@google-cloud/functions-framework': { http: () => undefined, cloudEvent: () => undefined },
-  'adm-zip': function AdmZip() { throw new Error('zip não usado no teste') },
+  // item 5 da varredura (16/12): o teste da alfabetização e do SAEB monta planilhas .xlsx de verdade
+  'adm-zip': require('adm-zip'),
   yauzl: {},
   '@anthropic-ai/sdk': function Anthropic() { return {} },
 }
@@ -1390,6 +1391,60 @@ teste('Mortes por bairro: sem boletim, PDF sem tabela, fora de AL ou cidade ause
   const coleta = require('./coleta'), ia = require('./ia')
   assert.ok(coleta.FONTES.some((f) => f.id === 'mortes_bairro')); assert.deepStrictEqual(coleta.QUADROS.mortesbairro, ['mortes_bairro']); assert.deepStrictEqual(ia.QUADROS.mortesbairro, ['mortes_bairro'])
   assert.match(ler('functions/conferencia-coleta.js'), /'mortes_bairro'[^\]]*\]\) dados\[id\]/)
+})
+
+/* ---------- Item 5 da varredura (dono 16/12): Criança Alfabetizada, SAEB e estrutura das escolas */
+function xlsxFalso(abas) {
+  const AdmZip = require('adm-zip')
+  const z = new AdmZip()
+  const nomes = Object.keys(abas)
+  const letra = (i) => String.fromCharCode(65 + i)
+  const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+  z.addFile('xl/workbook.xml', Buffer.from(`<workbook><sheets>${nomes.map((n, i) => `<sheet name="${esc(n)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`))
+  z.addFile('xl/_rels/workbook.xml.rels', Buffer.from(`<Relationships>${nomes.map((n, i) => `<Relationship Id="rId${i + 1}" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}</Relationships>`))
+  nomes.forEach((n, i) => z.addFile(`xl/worksheets/sheet${i + 1}.xml`, Buffer.from(`<worksheet><sheetData>${abas[n].map((l, r) => `<row r="${r + 1}">${l.map((v, c) => typeof v === 'number' ? `<c r="${letra(c)}${r + 1}"><v>${v}</v></c>` : `<c r="${letra(c)}${r + 1}" t="inlineStr"><is><t>${esc(v)}</t></is></c>`).join('')}</row>`).join('')}</sheetData></worksheet>`)))
+  return z.toBuffer()
+}
+const ICA = xlsxFalso({ Resultados: [['Resultados e metas 2025'], ['CO_UF', 'CO_MUNICIPIO', 'NO_MUNICIPIO', 'REDE', 'PC_ALUNO_ALFABETIZADO_2024', 'PC_ALUNO_ALFABETIZADO_2025', 'META_FINAL_2025', 'PC_AVALIADOS_LP'],
+  [27, 2704302, 'Maceió', 'Municipal', 58.2, 55.1, 62, 91.5], [27, 2700300, 'Arapiraca', 'Municipal', 70, 74.3, 68, 95], [27, 2704302, 'Maceió', 'Estadual', 50, 51, 60, 90], [26, 2611606, 'Recife', 'Municipal', 60, 61, 65, 90]] })
+const SAEB = xlsxFalso({ Brasil: [['ID', 'DEPENDENCIA_ADM', 'CAPITAL', 'MEDIA_5_LP', 'MEDIA_5_MT'], ['BR', 'Municipal', 'Total', 210.4, 218.9], ['BR', 'Estadual', 'Total', 215, 220]],
+  Estados: [['CO_UF', 'SG_UF', 'DEPENDENCIA_ADM', 'CAPITAL', 'MEDIA_5_LP', 'MEDIA_5_MT', 'MEDIA_9_LP'], [27, 'AL', 'Estadual', 'Total', 205, 207, 250], [27, 'AL', 'Estadual', 'Capital', 1, 1, 1]],
+  Municípios: [['CO_UF', 'CO_MUNICIPIO', 'NO_MUNICIPIO', 'DEPENDENCIA_ADM', 'LOCALIZACAO', 'MEDIA_5_LP', 'MEDIA_5_MT', 'MEDIA_9_LP', 'MEDIA_9_MT'],
+    [27, 2704302, 'Maceió', 'Total - Estadual e Municipal', 'Total', 199, 200, 240, 238], [27, 2704302, 'Maceió', 'Municipal', 'Total', 201.26, 204.9, 241, 236.5], [27, 2704302, 'Maceió', 'Municipal', 'Urbana', 1, 1, 1, 1]] })
+
+teste('Educação: Criança Alfabetizada (revisão mais nova, rede municipal, meta) e SAEB por rede (aba certa) para cidade e estado', async () => {
+  const ea = require('./educacao-aprendizagem')
+  const pedidos = []
+  ea._paraTeste({ ano: 2026, baixar: async (url) => { pedidos.push(url); if (/resultados_e_metas_municipios_2025_3\.xlsx$/.test(url)) return ICA; if (/saeb_2025_brasil_estados_municipios_censitario\.xlsx$/.test(url)) return SAEB; return null } })
+  const d = await ea.coletarAprendizagem({ tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' })
+  assert.ok(pedidos.indexOf(pedidos.find((u) => /_2025_5\.xlsx$/.test(u))) < pedidos.indexOf(pedidos.find((u) => /_2025_3\.xlsx$/.test(u))), 'revisão mais nova primeiro')
+  const a = d.alfabetizacao
+  assert.strictEqual(a.ano, 2025); assert.strictEqual(a.alfabetizados, 55.1); assert.strictEqual(a.meta, 62); assert.strictEqual(a.anterior, 58.2); assert.strictEqual(a.avaliados, 91.5)
+  assert.deepStrictEqual(d.saeb.notas, { '5_LP': 201.3, '5_MT': 204.9, '9_LP': 241, '9_MT': 236.5 }, 'rede municipal, localização total'); assert.strictEqual(d.saeb.brasil['5_LP'], 210.4)
+  assert.strictEqual(d.valor, 55.1); assert.match(d.periodo_rotulo, /Criança Alfabetizada 2025 e SAEB 2025/)
+  const e = await ea.coletarAprendizagem({ tipo: 'estado', codigo: '27', nome: 'Alagoas', uf: 'AL' })
+  assert.deepStrictEqual(e.alfabetizacao.cidades.map((c) => c.municipio), ['Maceió', 'Arapiraca'], 'só cidades de AL, rede municipal, a mais baixa primeiro')
+  assert.strictEqual(e.alfabetizacao.abaixo_meta, 1); assert.deepStrictEqual(e.saeb.notas, { '5_LP': 205, '5_MT': 207, '9_LP': 250 }); assert.strictEqual(e.saeb.brasil['5_LP'], 215)
+  // nenhum arquivo: erro claro
+  ea._paraTeste({ baixar: async () => null })
+  await assert.rejects(ea.coletarAprendizagem({ tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' }), /nenhum arquivo do INEP|Educação \(aprendizagem\)/)
+})
+
+teste('Educação: estrutura das escolas no robô do INEP (vazio não vira "não tem", biblioteca ou sala de leitura) e aviso de ano novo sem repetir', async () => {
+  const inep = require('./inep'), alertas = require('./alertas')
+  const i = inep.infraDaEscola({ IN_INTERNET: '1', IN_BIBLIOTECA: '0', IN_SALA_LEITURA: '1', IN_ACESSIBILIDADE_INEXISTENTE: '1', IN_AGUA_POTAVEL: '', IN_ESGOTO_REDE_PUBLICA: '0' })
+  assert.strictEqual(i.internet, true); assert.strictEqual(i.biblioteca, true); assert.strictEqual(i.acessibilidade, false); assert.strictEqual(i.agua, null); assert.strictEqual(i.esgoto, false)
+  assert.match(ler('functions/inep.js'), /microdados_censo_escolar_\$\{a\}_\.zip/, 'o arquivo de 2025 tem _ no fim')
+  const novo = { campos_saeb: { '5_LP': '5º ano · Português' }, alfabetizacao: { ano: 2025, ano_anterior: 2024, rede: 'municipal', alfabetizados: 55.1, meta: 62, anterior: 58.2 }, saeb: { ano: 2025, rede: 'municipal', notas: { '5_LP': 201 } } }
+  const antigo = { coletado_em: 1, alfabetizacao: { ano: 2024 }, saeb: { ano: 2023, notas: { '5_LP': 205 } } }
+  const inst = 'pref-educ'
+  assert.strictEqual(await alertas.gerarAlertas(inst, 'educacao_aprendizagem', antigo, novo), 2)
+  assert.strictEqual(await alertas.gerarAlertas(inst, 'educacao_aprendizagem', { ...novo, coletado_em: 1 }, novo), 0, 'mesmo ano não avisa de novo')
+  const a = dados.instituicoes_extensoes[inst].alertas_recursos['ica-2025']
+  assert.ok(a && a.area === 'educacao' && /55,1%/.test(a.texto) && /meta: 62%/.test(a.texto), a && a.texto)
+  const coleta = require('./coleta'), ia = require('./ia')
+  assert.ok(coleta.FONTES.some((f) => f.id === 'educacao_aprendizagem')); assert.deepStrictEqual(ia.QUADROS.aprendizagem, ['educacao_aprendizagem', 'educacao_inep'])
+  assert.match(ler('functions/conferencia-coleta.js'), /'educacao_aprendizagem'[^\]]*\]\) dados\[id\]/)
 })
 
 ;(async () => {

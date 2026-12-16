@@ -229,6 +229,10 @@ QUADROS.emendaspix = ['emendas_pix']
 QUADROS.mortesbairro = ['mortes_bairro']
 NOMES_QUADRO.mortesbairro = 'Mortes violentas intencionais (CVLI) por bairro e por cidade, do boletim mensal da SSP-AL: mês, acumulado do ano e o mesmo mês do ano anterior'
 AREA_QUADRO.mortesbairro = 'seguranca-publica'
+// Item 5 da varredura (dono 16/12): alfabetização no 2º ano (meta da rede), notas do SAEB e estrutura das escolas
+QUADROS.aprendizagem = ['educacao_aprendizagem', 'educacao_inep']
+NOMES_QUADRO.aprendizagem = 'Aprendizagem e escolas (INEP): Criança Alfabetizada (% alfabetizados no 2º ano e meta da rede), notas do SAEB por série e disciplina comparadas com o Brasil, e estrutura das escolas (internet, biblioteca, quadra, acessibilidade, água, esgoto, energia)'
+AREA_QUADRO.aprendizagem = 'educacao'
 NOMES_QUADRO.emendaspix = 'Emendas PIX (transferências especiais, Transferegov): plano de ação, quem executa, metas, quanto foi executado e relatório de gestão atrasado ou perto do prazo'
 NOMES_QUADRO.obras = 'Obras com dinheiro federal (Obrasgov.br): paradas, inacabadas, atrasadas, em execução e concluídas, por área, com valor e % feito'
 NOMES_QUADRO.cauc = 'Situação no CAUC do Tesouro Nacional: requisitos para receber convênio e transferência voluntária da União (pendências, o que vence logo e há quanto tempo)'

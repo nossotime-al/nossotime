@@ -186,6 +186,15 @@ function conferirCliente({ nome, resumo, lugar, dados = {}, avisos = [], fontes 
     }
   }
 
+  // 13. aprendizagem (item 5 da varredura, 16/12): % entre 0 e 100 e nota do SAEB na escala do INEP (0 a 500)
+  const ap = dados.educacao_aprendizagem
+  if (ap) {
+    const a = ap.alfabetizacao
+    if (a && !a.erro && [a.alfabetizados, a.meta].some((v) => v != null && !(v >= 0 && v <= 100))) out.push(`${nome}, Criança Alfabetizada: percentual fora de 0 a 100; a planilha do INEP pode ter mudado`)
+    const s = ap.saeb
+    if (s && s.notas && Object.values(s.notas).some((v) => !(v > 0 && v < 500))) out.push(`${nome}, SAEB: nota fora da escala (0 a 500); a planilha do INEP pode ter mudado`)
+  }
+
   // 4. avisos desta coleta: detalhes certos e só do cliente
   for (const a of avisos) {
     const pede = PEDE[a.tipo]
@@ -234,7 +243,7 @@ async function conferirColeta({ db, resultados, desde, FONTES, instituicaoDe, av
     const base = `instituicoes_extensoes/${r.inst}`
     const lugar = (await db().ref(`${base}/indicadores/lugar`).get()).val()
     const dados = {}
-    for (const id of ['convenios_federais', 'transferencias_federais', 'compras_pncp', 'educacao_gasto', 'emprego_caged', 'seguranca_sinesp', 'cauc', 'obras_federais', 'emendas_pix', 'mortes_bairro']) dados[id] = (await db().ref(`${base}/indicadores/${id}`).get()).val()
+    for (const id of ['convenios_federais', 'transferencias_federais', 'compras_pncp', 'educacao_gasto', 'emprego_caged', 'seguranca_sinesp', 'cauc', 'obras_federais', 'emendas_pix', 'mortes_bairro', 'educacao_aprendizagem']) dados[id] = (await db().ref(`${base}/indicadores/${id}`).get()).val()
     const avisos = Object.values((await db().ref(`${base}/alertas_recursos`).get()).val() || {}).filter((a) => a && a.criado_em >= desde)
     problemas.push(...conferirCliente({ nome, resumo: r, lugar: lugar && !lugar.erro ? lugar : null, dados, avisos, fontes: FONTES }))
   }

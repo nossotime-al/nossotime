@@ -112,6 +112,28 @@ const COMPARAR = {
     }
     return out
   },
+  // Item 5 da varredura (dono 16/12): resultado novo da Criança Alfabetizada abaixo da meta ou pior que o ano anterior,
+  // e SAEB novo com nota abaixo da edição anterior. Só quando sai ano novo (os arquivos são anuais), um aviso por ano.
+  educacao_aprendizagem(antigo, novo) {
+    const out = []
+    const base = { origem: 'INEP', area: 'educacao', area_nome: 'Educação', valor: 0 }
+    const a = novo.alfabetizacao, a0 = antigo && antigo.alfabetizacao
+    if (a && !a.erro && a.alfabetizados != null && (!a0 || a0.ano !== a.ano)) {
+      const abaixo = a.meta != null && a.alfabetizados < a.meta
+      const piorou = a.anterior != null && a.alfabetizados < a.anterior
+      if (abaixo || piorou) out.push({ ...base, tipo: 'aprendizagem_caiu', titulo: `Criança Alfabetizada ${a.ano}: ${String(a.alfabetizados).replace('.', ',')}% no 2º ano`,
+        texto: `Na rede ${a.rede}, ${String(a.alfabetizados).replace('.', ',')}% dos alunos do 2º ano estão alfabetizados em ${a.ano}${a.meta != null ? ` (meta: ${String(a.meta).replace('.', ',')}%)` : ''}${a.anterior != null ? `; em ${a.ano_anterior} eram ${String(a.anterior).replace('.', ',')}%` : ''}.`,
+        ref: `ica-${a.ano}` })
+    }
+    const s = novo.saeb, s0 = antigo && antigo.saeb
+    if (s && !s.erro && s0 && !s0.erro && s0.ano !== s.ano && s.notas && s0.notas) {
+      const NOME = novo.campos_saeb || {}
+      const caiu = Object.keys(s.notas).filter((k) => s0.notas[k] != null && s.notas[k] < s0.notas[k])
+      if (caiu.length) out.push({ ...base, tipo: 'aprendizagem_caiu', titulo: `SAEB ${s.ano}: nota caiu em ${caiu.length} ${caiu.length === 1 ? 'etapa' : 'etapas'}`,
+        texto: `Rede ${s.rede}: ${caiu.map((k) => `${NOME[k] || k} de ${s0.notas[k]} para ${s.notas[k]}`).join('; ')} (SAEB ${s0.ano} para ${s.ano}).`, ref: `saeb-${s.ano}` })
+    }
+    return out
+  },
   // Item 1 da varredura (dono 16/12): CAUC do Tesouro. Avisa já na primeira coleta (a pendência pode ser antiga e o chefe
   // precisa saber), e depois só o que mudou: requisito que ficou pendente, requisito que vence em até 15 dias e a volta
   // a ficar tudo em dia. Cada aviso tem ref própria, então o mesmo problema não repete todo dia.
