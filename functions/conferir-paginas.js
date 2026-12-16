@@ -1,0 +1,42 @@
+/*
+ * Conferência das páginas de dados (dono 16/12: "do 4 ao 18, todos com dados, todas as atualizações em dia").
+ * Só LÊ o banco. Para cada cliente de verdade e cada página de dados (quadro), mostra cada fonte: quando coletou,
+ * se tem erro, quantas coletas seguidas falharam e quantos números com valor ela tem. O registro só mostra contagens.
+ * Uso: node functions/conferir-paginas.js   (precisa do segredo FIREBASE_CONTA)
+ */
+const admin = require('firebase-admin')
+const conta = process.env.FIREBASE_CONTA
+if (!conta) { console.log('Falta o segredo FIREBASE_CONTA.'); process.exit(1) }
+admin.initializeApp({ credential: admin.credential.cert(JSON.parse(conta)), databaseURL: 'https://timeoperacao-eb6d2-default-rtdb.firebaseio.com' })
+const { QUADROS, FONTES, instituicaoDe } = require('./coleta')
+const META = new Set(['coletado_em', 'tentativa_em', 'erro', 'falhas_seguidas', 'falhou_desde', 'nome', 'local_nome', 'local_codigo', 'fonte'])
+function contar(v, prof = 0) {
+  if (v == null) return 0
+  if (typeof v === 'number') return v !== 0 ? 1 : 0
+  if (typeof v !== 'object') return 0
+  let n = 0
+  for (const [k, x] of Object.entries(v)) if (!(prof === 0 && META.has(k))) n += contar(x, prof + 1)
+  return n
+}
+const PAG = ['datasus', 'datasus2', 'ibge', 'emendas', 'siconfi', 'educmerenda', 'repasses', 'educacao', 'assistencia', 'transferencias', 'convenios', 'beneficios', 'compras', 'emprego', 'seguranca']
+const dia = (t) => (t ? new Date(t).toLocaleString('pt-BR', { timeZone: 'America/Maceio', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '-')
+;(async () => {
+  const clientes = Object.values((await admin.database().ref('timeadm/clientes').get()).val() || {}).filter((c) => c && c.id && c.status !== 'suspenso')
+  const insts = [...new Set(clientes.map(instituicaoDe))].filter((i) => !/teste/.test(i))
+  const interv = Object.fromEntries(FONTES.map((f) => [f.id, f.intervaloDias || 1]))
+  for (const inst of insts) {
+    const ind = (await admin.database().ref(`instituicoes_extensoes/${inst}/indicadores`).get()).val() || {}
+    console.log(`\n=== ${inst} ===`)
+    PAG.forEach((q, i) => {
+      console.log(`-- página ${i + 4}: ${q}`)
+      for (const f of QUADROS[q]) {
+        const d = ind[f] || {}
+        const idade = d.coletado_em ? ((Date.now() - d.coletado_em) / 864e5).toFixed(1) : '-'
+        const atraso = d.coletado_em && (Date.now() - d.coletado_em) / 864e5 > interv[f] + 1.5 ? ' ATRASADA' : ''
+        const extras = Object.keys(ind).filter((k) => k.startsWith(f + '_')).map((k) => `${k}:${contar(ind[k])}`).join(' ')
+        console.log(`   ${f.padEnd(24)} coletou ${dia(d.coletado_em)} (${idade} d, a cada ${interv[f]} d)${atraso} · números ${contar(d)} · chaves [${Object.keys(d).filter((k) => !META.has(k)).slice(0, 12).join(',')}]${d.erro ? ' · ERRO: ' + String(d.erro).slice(0, 160) : ''}${d.falhas_seguidas ? ' · seguidas ' + d.falhas_seguidas : ''}${extras ? ' · ' + extras : ''}`)
+      }
+    })
+  }
+  process.exit(0)
+})().catch((x) => { console.error(x); process.exit(1) })

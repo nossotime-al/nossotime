@@ -1,0 +1,22 @@
+name: Conferir páginas de dados (4 a 18)
+# Dono 16/12: confere, só lendo o banco, se cada página de dados tem dado e está em dia (functions/conferir-paginas.js).
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: [functions/conferir-paginas.js, .github/workflows/conferir-paginas.yml]
+permissions:
+  contents: read
+jobs:
+  conferir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --omit=dev --no-audit --no-fund --loglevel=error
+        working-directory: functions
+      - run: node conferir-paginas.js
+        working-directory: functions
+        env:
+          FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
