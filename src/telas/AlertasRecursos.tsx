@@ -44,7 +44,7 @@ const linhasDe = (a: Alerta) => a.detalhes?.length ? a.detalhes : [a.titulo, `Or
 const destino = (a: Alerta) => a.quem?.[0]?.nome || a.convenente || a.para || (a.destino ? a.destino.toLowerCase().replace(/(^|\s)(\p{L})/gu, (_m, x: string, y: string) => x + y.toUpperCase()) : '')
 /** Rótulo do aviso só de frase: CAUC (dono 16/12) ou saúde. */
 // Itens 3 a 7 da varredura (dono 16/12): emendas PIX, educação, contas de fim de mandato e chuva
-const FRASE: Record<string, [string, string]> = { cauc: ['Alerta do CAUC', 'alerta-cauc'], obras_federais: ['Alerta de obra', 'alerta-obra'], emendas_pix: ['Alerta de emenda PIX', 'alerta-emenda-pix'],
+const FRASE: Record<string, [string, string]> = { cauc: ['Alerta do CAUC', 'alerta-cauc'], obras_federais: ['Alerta de obra', 'alerta-obra'], emendas_pix: ['Alerta de emenda PIX', 'alerta-emenda-pix'], cvli_bairros: ['Alerta de segurança', 'alerta-seguranca'],
   educacao_aprendizagem: ['Alerta da educação', 'alerta-educacao'], contas_mandato: ['Alerta das contas', 'alerta-contas'],
   chuva_defesa_civil: ['Alerta de chuva', 'alerta-chuva'] }
 const rotuloFrase = (a: Alerta) => (FRASE[a.fonte ?? '']?.[0] ?? 'Alerta de saúde')
@@ -52,7 +52,7 @@ const texto = (a: Alerta) => soFrase(a) ? `*${rotuloFrase(a)}: ${a.titulo}*\n${a
   : `*${rotulo(a)}: ${cheio(a.valor)}*\n${linhasDe(a).join('\n')}\nData do aviso: ${a.data}\n\n_Nosso Time_`
 
 const ruim = (a: Alerta) => ['abaixo_minimo', 'vacina', 'doenca', 'pobreza_subiu', 'cauc_pendente', 'cauc_vence', 'obra_parada', 'obra_atrasada',
-  'pix_impedido', 'pix_prestar', 'aprendizagem_caiu', 'capag_caiu', 'restos_sem_caixa', 'chuva_alerta', 'emergencia_reconhecida'].includes(a.tipo)
+  'pix_impedido', 'pix_prestar', 'cvli_bairro', 'aprendizagem_caiu', 'capag_caiu', 'restos_sem_caixa', 'chuva_alerta', 'emergencia_reconhecida'].includes(a.tipo)
 const bom = (a: Alerta) => ['meta_alcancada', 'normalizou', 'pobreza_caiu', 'cauc_regular', 'capag_subiu'].includes(a.tipo)
 
 /** O cartão de dinheiro sempre fecha com o total: usa a linha de total do robô ou soma uma. */

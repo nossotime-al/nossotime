@@ -188,6 +188,19 @@ const COMPARAR = {
     }
     return out
   },
+  // Item 4 da varredura (dono 16/12): bairro de Maceió com mortes violentas bem acima da média dele (boletim novo da SSP-AL).
+  // Só com 3 meses de série e pelo menos 3 mortes no mês; uma vez por bairro e mês. Vai para a Segurança e os chefes.
+  cvli_bairros(antigo, novo) {
+    if (!novo.mes_ref || (antigo && antigo.mes_ref === novo.mes_ref)) return []
+    const out = []
+    for (const c of novo.bairros_cidades || []) for (const b of c.bairros || []) {
+      if (b.media == null || b.mes < 3 || b.mes < b.media * 2) continue
+      out.push({ tipo: 'cvli_bairro', titulo: `Mortes violentas acima da média: ${b.nome} (${c.nome})`, origem: 'SSP-AL (boletim mensal de CVLI)', area: 'seguranca-publica', area_nome: 'Segurança Pública', valor: 0,
+        texto: `${b.nome}, em ${c.nome}${b.aisp ? ` (${b.aisp} AISP)` : ''}, teve ${b.mes} mortes violentas em ${novo.mes_rotulo}, mais que o dobro da média dos meses anteriores (${String(b.media).replace('.', ',')} por mês). No ano: ${b.ano}${b.ano_ano_passado != null ? ` (no mesmo período do ano passado: ${b.ano_ano_passado})` : ''}.`,
+        ref: `cvli-${novo.mes_ref}-${c.chave}-${b.chave}` })
+    }
+    return out
+  },
   emendas(antigo, novo) {
     const velhas = new Map()
     for (const a of Object.values(antigo.areas || {})) for (const e of a.emendas || []) velhas.set(e.codigo, e)
