@@ -115,11 +115,11 @@ const COMPARAR = {
   cvli_bairros(antigo, novo) {
     if (!novo.mes_ref || (antigo && antigo.mes_ref === novo.mes_ref)) return []
     const out = []
-    for (const b of novo.bairros || []) {
+    for (const c of novo.bairros_cidades || []) for (const b of c.bairros || []) {
       if (b.media == null || b.mes < 3 || b.mes < b.media * 2) continue
-      out.push({ tipo: 'cvli_bairro', titulo: `Mortes violentas acima da média: ${b.nome}`, origem: 'SSP-AL (boletim mensal de CVLI)', area: 'seguranca-publica', area_nome: 'Segurança Pública', valor: 0,
-        texto: `${b.nome} (${b.aisp} AISP) teve ${b.mes} mortes violentas em ${novo.mes_rotulo}, mais que o dobro da média dos meses anteriores (${String(b.media).replace('.', ',')} por mês). No ano: ${b.ano}.`,
-        ref: `cvli-${novo.mes_ref}-${b.chave}` })
+      out.push({ tipo: 'cvli_bairro', titulo: `Mortes violentas acima da média: ${b.nome} (${c.nome})`, origem: 'SSP-AL (boletim mensal de CVLI)', area: 'seguranca-publica', area_nome: 'Segurança Pública', valor: 0,
+        texto: `${b.nome}, em ${c.nome}${b.aisp ? ` (${b.aisp} AISP)` : ''}, teve ${b.mes} mortes violentas em ${novo.mes_rotulo}, mais que o dobro da média dos meses anteriores (${String(b.media).replace('.', ',')} por mês). No ano: ${b.ano}${b.ano_ano_passado != null ? ` (no mesmo período do ano passado: ${b.ano_ano_passado})` : ''}.`,
+        ref: `cvli-${novo.mes_ref}-${c.chave}-${b.chave}` })
     }
     return out
   },

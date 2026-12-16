@@ -169,12 +169,12 @@ function conferirCliente({ nome, resumo, lugar, dados = {}, avisos = [], fontes 
     if ((ob.obras || []).some((o) => o && o.percentual != null && !(o.percentual >= 0 && o.percentual <= 100))) out.push(`${nome}, Obras federais: % feito fora de 0 a 100; a leitura do Obrasgov pode estar errada`)
   }
 
-  // 12. mortes violentas por bairro (item 4, 16/12): os bairros não passam do total da capital e o mês não passa do ano
+  // 12. mortes violentas por bairro (item 4, 16/12): os bairros não passam do total da cidade e o mês não passa do ano
   const cv = dados.cvli_bairros
-  if (cv && Array.isArray(cv.bairros) && cv.maceio) {
-    const soma = cv.bairros.reduce((t, b) => t + ((b && b.ano) || 0), 0)
-    if (soma > cv.maceio.ano) out.push(`${nome}, Mortes por bairro: os bairros somam ${soma} e Maceió tem ${cv.maceio.ano} no ano`)
-    if (cv.bairros.some((b) => b && b.mes > b.ano)) out.push(`${nome}, Mortes por bairro: algum bairro tem mais mortes no mês que no ano; a leitura do boletim pode estar errada`)
+  for (const c of (cv && Array.isArray(cv.bairros_cidades) ? cv.bairros_cidades : [])) {
+    const soma = (c.bairros || []).reduce((t, b) => t + ((b && b.ano) || 0), 0)
+    if (c.total && soma > c.total.ano) out.push(`${nome}, Mortes por bairro: os bairros de ${c.nome} somam ${soma} e a cidade tem ${c.total.ano} no ano`)
+    if ((c.bairros || []).some((b) => b && b.mes > b.ano)) out.push(`${nome}, Mortes por bairro: algum bairro de ${c.nome} tem mais mortes no mês que no ano; a leitura do boletim pode estar errada`)
   }
 
   // 11. emendas PIX (item 3 da varredura, 16/12): o resumo fecha com a lista e nenhum plano pagou mais do que vale

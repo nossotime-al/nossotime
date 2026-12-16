@@ -4,7 +4,8 @@
  *  - No alto: mortes do mês do boletim e do ano em Maceió (no Governo, também no estado).
  *  - Filtro por AISP (área de segurança). Cada bairro mostra o ano, o mês e a média dele; acima do dobro da média fica marcado.
  *  - Ao tocar num bairro, abre a folha com os meses guardados (cada boletim novo soma um mês) e o botão do site oficial.
- *  - Governo do Estado: as cidades com mais mortes no ano. Outras cidades: só o total delas (o boletim só separa a capital).
+ *  - Governo do Estado: as cidades com mais mortes no ano e os bairros de Maceió e Arapiraca. Outras cidades: só o total delas.
+ *  - "Ano passado" = o mesmo período do ano anterior (boletim do ano passado), quando o catálogo tiver.
  * Lê instituicoes_extensoes/{inst}/indicadores/cvli_bairros. Só lê.
  */
 import { useEffect, useRef, useState } from 'react'
@@ -13,11 +14,12 @@ import { Referente } from './Referente'
 import { Icone } from '../icones'
 import { numBR } from '../lib/numero'
 
-type Bairro = { nome: string; chave: string; aisp: string; mes: number; ano: number; media?: number }
-type Conta = { mes: number; ano: number }
+type Conta = { mes: number; ano: number; mes_ano_passado?: number | null; ano_ano_passado?: number | null }
+type Bairro = Conta & { nome: string; chave: string; aisp?: string | null; media?: number }
+type CidadeBairros = { chave: string; nome: string; total: Conta; bairros: Bairro[]; aisps?: (Conta & { aisp: string; bairros: number })[] }
 export type CvliBairros = {
-  mes_rotulo?: string; periodo_rotulo?: string; mes_ref?: string; maceio?: Conta; estado?: Conta; bairros?: Bairro[]; aisps?: (Conta & { aisp: string; bairros: number })[]
-  serie_bairros?: Record<string, Record<string, number>>; cidades?: (Conta & { nome: string; aisp: string })[]; cidade?: Conta & { nome: string }
+  mes_rotulo?: string; periodo_rotulo?: string; mes_ref?: string; comparado_com?: string | null; estado?: Conta; bairros_cidades?: CidadeBairros[]
+  serie_bairros?: Record<string, Record<string, number>>; cidades?: (Conta & { nome: string })[]; cidade?: Conta & { nome: string }
   boletim?: { nome?: string }; aviso?: string; coletado_em?: number; erro?: string; fonte?: string
 }
 
@@ -28,16 +30,18 @@ const NOMES_MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set'
 const dia = (t?: number) => (t ? new Date(t).toLocaleString('pt-BR', { timeZone: 'America/Maceio', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '')
 const alta = (b: Bairro) => b.media != null && b.mes >= 3 && b.mes >= b.media * 2
 const mortes = (n: number) => `${numBR(n)} ${n === 1 ? 'morte' : 'mortes'}`
+/** "contra 12 no ano passado" (mesmo período do ano anterior), quando o boletim do ano passado foi lido. */
+const antes = (v?: number | null) => (v == null ? '' : ` (ano passado: ${numBR(v)})`)
 
 export function statusCvli(d: CvliBairros | null | undefined) {
   if (d === undefined) return 'carregando'
-  if (!d || (!d.bairros && !d.cidade)) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : d && d.aviso ? 'só para Alagoas' : 'aguardando coleta'
-  const c = d.maceio ?? d.cidade
+  if (!d || (!d.bairros_cidades && !d.cidade)) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : d && d.aviso ? 'só para Alagoas' : 'aguardando coleta'
+  const c = d.cidade ?? d.bairros_cidades?.[0]?.total
   return c ? `${mortes(c.mes)} em ${d.mes_rotulo ?? 'no mês'}` : 'sem dado'
 }
 
 /** Folha do bairro aberto; Esc e o fundo fecham, o foco volta para quem abriu. */
-function Folha({ b, d, fechar }: { b: Bairro; d: CvliBairros; fechar: () => void }) {
+function Folha({ b, c, d, fechar }: { b: Bairro; c: CidadeBairros; d: CvliBairros; fechar: () => void }) {
   const caixa = useRef<HTMLDivElement>(null)
   const fecharRef = useRef(fechar)
   fecharRef.current = fechar
@@ -48,20 +52,20 @@ function Folha({ b, d, fechar }: { b: Bairro; d: CvliBairros; fechar: () => void
     addEventListener('keydown', k)
     return () => { removeEventListener('keydown', k); antes?.focus?.() }
   }, [])
-  const meses = Object.keys(d.serie_bairros ?? {}).sort().map((m) => ({ m, v: d.serie_bairros![m][b.chave] })).filter((x) => typeof x.v === 'number')
+  const meses = Object.keys(d.serie_bairros ?? {}).sort().map((m) => ({ m, v: d.serie_bairros![m][`${c.chave}__${b.chave}`] })).filter((x) => typeof x.v === 'number')
   const max = Math.max(1, ...meses.map((x) => x.v))
   return (
     <div className="cc-fundo" onClick={fechar}>
       <div className="cc-folha ca-folha" role="dialog" aria-modal="true" aria-labelledby="cv-folha-t" tabIndex={-1} ref={caixa} onClick={(e) => e.stopPropagation()}>
         <span className="cc-pega" aria-hidden="true" />
-        <div className="cc-folha-cab"><span className="ed-tag">Bairro</span><small>SSP-AL · {b.aisp} AISP</small><button type="button" className="dp-bt" aria-label="Fechar" onClick={fechar}><Icone n="fechar" t={18} /></button></div>
+        <div className="cc-folha-cab"><span className="ed-tag">Bairro</span><small>SSP-AL · {c.nome}{b.aisp ? ` · ${b.aisp} AISP` : ''}</small><button type="button" className="dp-bt" aria-label="Fechar" onClick={fechar}><Icone n="fechar" t={18} /></button></div>
         <h2 id="cv-folha-t">{b.nome}</h2>
         <p className={'ca-sit ' + (alta(b) ? 'ruim' : b.ano ? 'atencao' : 'bom')}><i aria-hidden="true" />{alta(b) ? 'Acima do dobro da média' : b.ano ? `${mortes(b.ano)} no ano` : 'Nenhuma morte violenta no ano'}</p>
         <div className="ob-ficha">
-          <p><small>{d.mes_rotulo ?? 'Mês do boletim'}</small><b>{mortes(b.mes)}</b></p>
-          <p><small>No ano ({d.periodo_rotulo ?? 'acumulado'})</small><b>{mortes(b.ano)}</b></p>
+          <p><small>{d.mes_rotulo ?? 'Mês do boletim'}</small><b>{mortes(b.mes)}{antes(b.mes_ano_passado)}</b></p>
+          <p><small>No ano ({d.periodo_rotulo ?? 'acumulado'})</small><b>{mortes(b.ano)}{antes(b.ano_ano_passado)}</b></p>
           <p><small>Média dos meses anteriores</small><b>{b.media != null ? `${String(b.media).replace('.', ',')} por mês` : 'ainda sem 3 meses guardados'}</b></p>
-          <p><small>Área de segurança</small><b>{b.aisp} AISP</b></p>
+          {b.aisp ? <p><small>Área de segurança</small><b>{b.aisp} AISP</b></p> : null}
         </div>
         {meses.length > 1 && <>
           <p className="dp-sec">MÊS A MÊS (BOLETINS GUARDADOS)</p>
@@ -77,11 +81,12 @@ function Folha({ b, d, fechar }: { b: Bairro; d: CvliBairros; fechar: () => void
 }
 
 export function PainelCvli({ d, estado }: { d: CvliBairros | null | undefined; estado: boolean }) {
+  const [cidadeSel, setCidadeSel] = useState<string | null>(null)
   const [aisp, setAisp] = useState<string | null>(null)
   const [aberto, setAberto] = useState<Bairro | null>(null)
   const [zeros, setZeros] = useState(false)
   if (d === undefined) return null
-  if (!d || (!d.bairros && !d.cidade)) {
+  if (!d || (!d.bairros_cidades && !d.cidade)) {
     return (
       <section className="bloco dp-card dp-pagina">
         <div className="dp-tit"><b>Mortes violentas por bairro</b><small>boletim mensal da Segurança Pública de Alagoas</small></div>
@@ -90,46 +95,52 @@ export function PainelCvli({ d, estado }: { d: CvliBairros | null | undefined; e
     )
   }
   const rodape = <>
+    {d.comparado_com && <p className="dica">"Ano passado": o mesmo período de {d.comparado_com.replace(/^\S+ de /, '')} (boletim de {d.comparado_com}).</p>}
     {d.aviso && <p className="dica">{d.aviso}</p>}
     <Referente d={d as unknown as Record<string, unknown>} />
     <p className="dp-data"><Icone n="relogio" t={13} /><span>Coletado {dia(d.coletado_em)} · Secretaria de Segurança Pública de Alagoas (boletim mensal) · todo dia às 6h</span></p>
     <Desatualizado d={d} />
   </>
-  if (!d.bairros && d.cidade) {
+  const listaCid = d.bairros_cidades ?? []
+  if (!listaCid.length && d.cidade) {
     return (
       <section className="bloco dp-card dp-pagina ob-a">
         <div className="dp-tit"><b>Mortes violentas</b><small>{d.cidade.nome}, boletim mensal da SSP-AL</small></div>
-        <div className="ca-heroi"><small>{d.mes_rotulo}</small><span className="ca-heroi-l"><b>{mortes(d.cidade.mes)}</b></span><span>{mortes(d.cidade.ano)} no ano ({d.periodo_rotulo}).</span></div>
+        <div className="ca-heroi"><small>{d.mes_rotulo}</small><span className="ca-heroi-l"><b>{mortes(d.cidade.mes)}</b></span><span>{mortes(d.cidade.mes)}{antes(d.cidade.mes_ano_passado)} no mês · {mortes(d.cidade.ano)}{antes(d.cidade.ano_ano_passado)} no ano ({d.periodo_rotulo}).</span></div>
         {rodape}
       </section>
     )
   }
-  const todos = d.bairros ?? []
+  const c = listaCid.find((x) => x.chave === cidadeSel) ?? listaCid[0]
+  const todos = c.bairros
   const vis = aisp ? todos.filter((b) => b.aisp === aisp) : todos
   const comMorte = vis.filter((b) => b.ano > 0), semMorte = vis.filter((b) => b.ano === 0)
   const max = Math.max(1, ...vis.map((b) => b.ano))
   const altas = vis.filter(alta)
-  const m = d.maceio
+  const t = c.total
   return (
     <section className="bloco dp-card dp-pagina ob-a">
-      <div className="dp-tit"><b>Mortes violentas por bairro</b><small>Maceió, boletim mensal da Segurança Pública de Alagoas</small></div>
+      <div className="dp-tit"><b>Mortes violentas por bairro</b><small>{c.nome}, boletim mensal da Segurança Pública de Alagoas</small></div>
+      {listaCid.length > 1 && <div className="ob-chips" role="group" aria-label="Cidade">
+        {listaCid.map((x) => <button key={x.chave} type="button" className={x.chave === c.chave ? 'on' : ''} onClick={() => { setCidadeSel(x.chave); setAisp(null); setZeros(false) }}>{x.nome} · {x.total.ano}</button>)}
+      </div>}
       <div className={'ca-heroi' + (altas.length ? ' ruim' : '')}>
-        <small>Maceió · {d.mes_rotulo}</small>
-        <span className="ca-heroi-l"><b>{m ? mortes(m.mes) : '-'}</b></span>
-        <span>{m ? `${mortes(m.ano)} no ano (${d.periodo_rotulo}).` : ''}{estado && d.estado ? ` No estado: ${mortes(d.estado.mes)} no mês e ${mortes(d.estado.ano)} no ano.` : ''}</span>
+        <small>{c.nome} · {d.mes_rotulo}</small>
+        <span className="ca-heroi-l"><b>{mortes(t.mes)}</b></span>
+        <span>{t.mes_ano_passado != null ? `Ano passado, no mesmo mês: ${mortes(t.mes_ano_passado)}. ` : ''}{mortes(t.ano)} no ano ({d.periodo_rotulo}){antes(t.ano_ano_passado)}.{estado && d.estado ? ` No estado: ${mortes(d.estado.mes)} no mês e ${mortes(d.estado.ano)} no ano${antes(d.estado.ano_ano_passado)}.` : ''}</span>
         <span className="em-a-dois"><em><i className="ca-bola ruim" />{altas.length} {altas.length === 1 ? 'bairro' : 'bairros'} acima do dobro da média</em><em><i className="ca-bola atencao" />{comMorte.length} com mortes no ano</em><em><i className="ca-bola bom" />{semMorte.length} sem mortes no ano</em></span>
       </div>
-      {(d.aisps?.length ?? 0) > 1 && <div className="ob-chips" role="group" aria-label="Área de segurança (AISP)">
+      {(c.aisps?.length ?? 0) > 1 && <div className="ob-chips" role="group" aria-label="Área de segurança (AISP)">
         <button type="button" className={!aisp ? 'on' : ''} onClick={() => setAisp(null)}>Todas as AISP</button>
-        {d.aisps!.map((a) => <button key={a.aisp} type="button" className={aisp === a.aisp ? 'on' : ''} onClick={() => setAisp(a.aisp)}>{a.aisp} AISP · {a.ano}</button>)}
+        {c.aisps!.map((a) => <button key={a.aisp} type="button" className={aisp === a.aisp ? 'on' : ''} onClick={() => setAisp(a.aisp)}>{a.aisp} AISP · {a.ano}</button>)}
       </div>}
       <div className="ob-grid">
         <div className="ob-lista">
           {comMorte.map((b) => (
             <button key={b.chave} type="button" className={'ob-linha ' + (alta(b) ? 'ruim' : 'atencao')} onClick={() => setAberto(b)} aria-label={`${b.nome}: ${mortes(b.ano)} no ano, ${mortes(b.mes)} no mês`}>
-              <span className="ob-l-topo"><span className="ob-sit">{alta(b) ? 'Acima da média' : `${b.aisp} AISP`}</span><small>{d.mes_rotulo}: {mortes(b.mes)}{b.media != null ? ` · média ${String(b.media).replace('.', ',')}` : ''}</small></span>
+              <span className="ob-l-topo"><span className="ob-sit">{alta(b) ? 'Acima da média' : b.aisp ? `${b.aisp} AISP` : c.nome}</span><small>{d.mes_rotulo}: {mortes(b.mes)}{b.media != null ? ` · média ${String(b.media).replace('.', ',')}` : ''}</small></span>
               <b>{b.nome}</b>
-              <span className="ob-l-pe"><span className="ob-trilho" aria-hidden="true"><i style={{ width: `${Math.max(2, (b.ano / max) * 100)}%` }} /></span><strong>{mortes(b.ano)} no ano</strong><Icone n="seta" t={14} /></span>
+              <span className="ob-l-pe"><span className="ob-trilho" aria-hidden="true"><i style={{ width: `${Math.max(2, (b.ano / max) * 100)}%` }} /></span>{b.ano_ano_passado != null && <em>ano passado: {b.ano_ano_passado}</em>}<strong>{mortes(b.ano)} no ano</strong><Icone n="seta" t={14} /></span>
             </button>
           ))}
           {!comMorte.length && <p className="dica">Nenhuma morte violenta no ano{aisp ? ` na ${aisp} AISP` : ''}.</p>}
@@ -137,22 +148,22 @@ export function PainelCvli({ d, estado }: { d: CvliBairros | null | undefined; e
           {zeros && <p className="dica">{semMorte.map((b) => b.nome).join(', ')}.</p>}
         </div>
         <div>
-          {d.aisps?.length ? <>
+          {c.aisps?.length ? <>
             <p className="dp-sec">POR ÁREA DE SEGURANÇA (AISP)</p>
-            <div className="em-lista">{d.aisps.map((a) => (
+            <div className="em-lista">{c.aisps.map((a) => (
               <div key={a.aisp} className="em-linha ob-cid"><span><b>{a.aisp} AISP</b><small>{a.bairros} bairros · {mortes(a.mes)} no mês</small></span><strong>{mortes(a.ano)}</strong></div>
             ))}</div>
           </> : null}
           {estado && d.cidades?.length ? <>
             <p className="dp-sec">CIDADES COM MAIS MORTES NO ANO</p>
-            <div className="em-lista">{d.cidades.slice(0, 12).map((c) => (
-              <div key={c.nome} className="em-linha ob-cid"><span><b>{c.nome}</b><small>{mortes(c.mes)} em {d.mes_rotulo}</small></span><strong>{mortes(c.ano)}</strong></div>
+            <div className="em-lista">{d.cidades.slice(0, 12).map((x) => (
+              <div key={x.nome} className="em-linha ob-cid"><span><b>{x.nome}</b><small>{mortes(x.mes)} em {d.mes_rotulo}{x.ano_ano_passado != null ? ` · ano passado: ${x.ano_ano_passado} no período` : ''}</small></span><strong>{mortes(x.ano)}</strong></div>
             ))}</div>
           </> : null}
         </div>
       </div>
       {rodape}
-      {aberto && <Folha b={aberto} d={d} fechar={() => setAberto(null)} />}
+      {aberto && <Folha b={aberto} c={c} d={d} fechar={() => setAberto(null)} />}
     </section>
   )
 }

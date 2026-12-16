@@ -39,9 +39,9 @@ function mesDoNome(nome) {
   return { ano: Number(ano), mes: MESES.indexOf(m[1]) + 1 }
 }
 
-/** O boletim mensal mais novo no catálogo de dados abertos de Alagoas. */
-async function acharBoletim() {
-  const r = await buscar(`${CATALOGO}?${new URLSearchParams({ q: 'boletim mensal cvli', rows: '50', sort: 'metadata_modified desc' })}`, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(60000) })
+/** Boletins mensais no catálogo de dados abertos de Alagoas, do mais novo para o mais velho. */
+async function acharBoletins() {
+  const r = await buscar(`${CATALOGO}?${new URLSearchParams({ q: 'boletim mensal cvli', rows: '100', sort: 'metadata_modified desc' })}`, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(60000) })
   if (!r.ok) throw new Error(`O catálogo de dados de Alagoas respondeu ${r.status}`)
   const j = await r.json()
   const pacotes = (j && j.result && j.result.results) || null
@@ -54,7 +54,7 @@ async function acharBoletim() {
   }
   if (!achados.length) throw new Error('Não achei nenhum boletim mensal de CVLI no catálogo de dados de Alagoas')
   achados.sort((a, b) => b.ano - a.ano || b.mes - a.mes)
-  return achados[0]
+  return achados
 }
 
 /** Texto do PDF em linhas (palavras na mesma altura viram uma linha, da esquerda para a direita). */
@@ -78,26 +78,40 @@ async function lerPdfReal(buf) {
 }
 
 /**
- * Lê as tabelas das linhas do boletim. Devolve { cidades: [{nome, a, b, aisp}], bairros: [{nome, aisp, a, b}] }
- * com os dois números na ordem em que vieram (a ordem certa é decidida em ordemColunas).
+ * Lê as tabelas das linhas do boletim. Devolve { cidades: [{nome, a, b}], bairros: [{cidade, nome, aisp, a, b}] } com os
+ * dois números na ordem em que vieram (a ordem certa é decidida em ordemColunas).
+ * O que o boletim traz (conferido no de abril de 2026, e pela outra conversa que leu o mesmo PDF):
+ *  - a cidade de cada bloco de bairros vem no título "Bairros de Maceió" ou na frase "Maceió detém cerca de 38,4%...";
+ *    Maceió e Arapiraca têm bairros; cada tabela de bairros vem por AISP ("1ª AISP");
+ *  - às vezes duas tabelas ficam lado a lado e o PDF junta numa linha só ("CRUZ DAS ALMAS 0 2 JACINTINHO 3 10");
+ *  - a tabela das cidades ("CIDADE ABRIL JAN-ABR AISP") tem a AISP no fim da linha ("09ª", "01ª a 08ª").
  */
 function lerTabelas(linhas) {
   const cidades = [], bairros = []
-  let secao = null, aisp = null
-  for (const l of linhas) {
+  let tabela = null, cidade = null, aisp = null
+  for (const bruta of linhas) {
+    const l = String(bruta).replace(/\s+/g, ' ').trim()
     const n = sem(l)
-    if (/^bairros de maceio/.test(n)) { secao = 'bairros'; aisp = null; continue }
-    if (/cvli por risp/.test(n)) { secao = 'cidades'; continue }
-    if (secao === 'bairros') {
-      const a = n.match(/^(\d{1,2})\s*[aª°º]?\s*aisp\b/)
-      if (a) { aisp = `${Number(a[1])}ª`; continue }
-      // outra tabela depois dos bairros (homicídios, vítimas, RISP...): para de ler bairros
-      if (/^(cvli|homicid|feminic|latroc|lesao|morte|obito|vitima|agente|tipo|risp|\d{1,2}\s*[aª°º]?\s*risp)/.test(n)) { secao = /risp/.test(n) ? 'cidades' : null; continue }
-      const m = l.match(/^(.+?)\s+(\d+)\s+(\d+)$/)
-      if (m && aisp && !/^total/i.test(sem(m[1]))) bairros.push({ nome: m[1].trim(), aisp, a: Number(m[2]), b: Number(m[3]) })
-    } else if (secao === 'cidades') {
-      const m = l.match(/^(.+?)\s+(\d+)\s+(\d+)\s+(\d{1,2}ª.*)$/)
-      if (m && !/^total/i.test(sem(m[1]))) cidades.push({ nome: m[1].trim(), a: Number(m[2]), b: Number(m[3]), aisp: m[4].trim() })
+    let m
+    if ((m = n.match(/^bairros de ([a-z ]+)$/))) { cidade = chave(m[1]); aisp = null; tabela = 'bairro'; continue }
+    if ((m = n.match(/^([a-z ]+?) detem cerca de/))) { cidade = chave(m[1]); aisp = null; continue }
+    if (/cvli por risp/.test(n) || /^\d{1,2}\s*[aª°º]?\s*risp\b/.test(n)) { tabela = 'cidade'; continue }
+    if ((m = n.match(/^(\d{1,2})\s*[aª°º]?\s*aisp\b/)) && !/\d+\s+\d+/.test(n)) { aisp = `${Number(m[1])}ª`; if (cidade) tabela = 'bairro'; continue }
+    // cabeçalho é linha sem par de números no fim ("CIDADE UNIVERSITÁRIA 3 9" é bairro de Maceió, não o título da
+    // tabela das cidades; "CIDADE ABRIL/2026 JAN-ABR/2026" é título)
+    const dado = /\s\d{1,5}\s+\d{1,5}(\s|$)/.test(n)
+    if (/^bairro\b/.test(n) && !dado) { tabela = 'bairro'; continue }
+    if (/^(cidade|municipio)\b/.test(n) && !dado) { tabela = 'cidade'; continue }
+    // outra tabela (aspectos gerais, homicídios por local, vítimas, tipos...): para de ler
+    if (/^(dos |aspectos|mortes em|homicid|feminic|latroc|lesao|obito|vitima|agente|tipo|cvli com|cvli por tipo|cvli por dia|instrumento|ambiente|sexo|faixa|raca)/.test(n)) { tabela = null; continue }
+    if (!tabela) continue
+    const sl = tabela === 'cidade' ? l.replace(/\s+\d{1,2}\s*ª(\s*a\s*\d{1,2}\s*ª)?$/u, '') : l
+    const pares = [...sl.matchAll(/(\p{L}[\p{L} .'\-/()]*?)\s+(\d{1,4})\s+(\d{1,5})(?=\s|$)/gu)]
+    if (!pares.length || pares.map((x) => x[0]).join(' ') !== sl) continue
+    for (const p of pares) {
+      if (/^total\b/.test(sem(p[1]))) continue
+      if (tabela === 'cidade') cidades.push({ nome: p[1].trim(), a: Number(p[2]), b: Number(p[3]) })
+      else bairros.push({ cidade: cidade || 'maceio', nome: p[1].trim(), aisp: aisp || null, a: Number(p[2]), b: Number(p[3]) })
     }
   }
   return { cidades, bairros }
@@ -114,23 +128,34 @@ function ordemColunas(linhas, mes) {
 }
 const separar = (x, ordem) => (ordem === 'ano_primeiro' ? { mes: x.b, ano: x.a } : { mes: x.a, ano: x.b })
 
-/** Lê o boletim inteiro e confere as somas. */
+/** Lê o boletim inteiro e confere as somas de cada cidade com bairros. */
 function lerBoletim(linhas, ref) {
   const { cidades, bairros } = lerTabelas(linhas)
-  if (bairros.length < 20) throw new Error(`O boletim de CVLI de ${NOMES_MES[ref.mes - 1]} de ${ref.ano} veio sem a tabela de bairros de Maceió (achei ${bairros.length} bairros). O último dado bom continua.`)
+  const deMaceio = bairros.filter((x) => x.cidade === 'maceio').length
+  if (deMaceio < 20) throw new Error(`O boletim de CVLI de ${NOMES_MES[ref.mes - 1]} de ${ref.ano} veio sem a tabela de bairros de Maceió (achei ${deMaceio} bairros). O último dado bom continua.`)
   const ordem = ordemColunas([...bairros, ...cidades], ref.mes)
-  const bs = bairros.map((x) => ({ nome: titulo(x.nome), chave: chave(x.nome), aisp: x.aisp, ...separar(x, ordem) }))
-  const cs = cidades.map((x) => ({ nome: titulo(x.nome), chave: chave(x.nome), aisp: x.aisp, ...separar(x, ordem) }))
-  const mcz = cs.find((c) => c.chave === 'maceio')
-  const soma = bs.reduce((t, x) => ({ mes: t.mes + x.mes, ano: t.ano + x.ano }), { mes: 0, ano: 0 })
-  // trava: os bairros não podem passar do total de Maceió, nem ficar muito abaixo (bairro "não informado" é pouco)
-  if (mcz && (soma.ano > mcz.ano || soma.ano < mcz.ano * 0.85)) {
-    throw new Error(`No boletim de CVLI, a soma dos bairros (${soma.ano}) não bate com o total de Maceió (${mcz.ano}). O último dado bom continua.`)
+  const cs = []
+  for (const x of cidades) { const k = chave(x.nome); if (!cs.some((c) => c.chave === k)) cs.push({ nome: titulo(x.nome), chave: k, ...separar(x, ordem) }) }
+  const porCidade = {}
+  for (const x of bairros) {
+    const c = (porCidade[x.cidade] ||= { chave: x.cidade, bairros: [] })
+    const k = chave(x.nome)
+    if (!c.bairros.some((b) => b.chave === k)) c.bairros.push({ nome: titulo(x.nome), chave: k, aisp: x.aisp, ...separar(x, ordem) })
   }
-  return { cidades: cs, bairros: bs, maceio: mcz ? { mes: mcz.mes, ano: mcz.ano } : soma, ordem }
+  for (const c of Object.values(porCidade)) {
+    const tot = cs.find((x) => x.chave === c.chave)
+    const soma = c.bairros.reduce((t, x) => ({ mes: t.mes + x.mes, ano: t.ano + x.ano }), { mes: 0, ano: 0 })
+    c.nome = tot ? tot.nome : titulo(c.chave.replace(/-/g, ' '))
+    // trava: os bairros não podem passar do total da cidade, nem ficar muito abaixo (bairro "não informado" é pouco)
+    if (tot && (soma.ano > tot.ano || soma.ano < tot.ano * 0.85)) {
+      throw new Error(`No boletim de CVLI, a soma dos bairros de ${c.nome} (${soma.ano}) não bate com o total da cidade (${tot.ano}). O último dado bom continua.`)
+    }
+    c.total = tot ? { mes: tot.mes, ano: tot.ano } : soma
+  }
+  return { cidades: cs, porCidade, ordem }
 }
 
-/** Junta o mês novo na série de cada bairro (e de cada cidade), guardando até 24 meses. */
+/** Junta o mês novo na série de cada bairro (chave "cidade__bairro"), guardando até 24 meses. */
 function juntarSerie(antiga, chaveMes, itens) {
   const s = { ...(antiga || {}) }
   s[chaveMes] = Object.fromEntries(itens.map((x) => [x.chave, x.mes]))
@@ -142,49 +167,69 @@ function mediaAntes(serie, chaveMes, k) {
   const vs = Object.keys(serie || {}).filter((m) => m < chaveMes).map((m) => serie[m][k]).filter((v) => typeof v === 'number')
   return vs.length >= 3 ? vs.reduce((t, v) => t + v, 0) / vs.length : null
 }
+const nomeCidade = (lugar) => chave(sem(lugar.nome).replace(/^prefeitura (municipal )?de /, ''))
+
+async function baixar(ref) {
+  const r = await buscar(ref.url, { signal: AbortSignal.timeout(120000) })
+  if (!r.ok) throw new Error(`O boletim de CVLI de ${NOMES_MES[ref.mes - 1]} de ${ref.ano} não baixou (o site respondeu ${r.status})`)
+  return lerBoletim(await lerPdf(Buffer.from(await r.arrayBuffer())), ref)
+}
 
 /**
- * Coleta do cliente. lugar = { tipo, codigo, nome, uf }. Só Alagoas tem esse boletim; Maceió tem os bairros,
- * as outras cidades só o total delas; o Governo vê todas as cidades e os bairros da capital.
+ * Coleta do cliente. lugar = { tipo, codigo, nome, uf }. Só Alagoas tem esse boletim. Maceió e Arapiraca têm bairros;
+ * as outras cidades só o total delas; o Governo vê todas as cidades e os bairros das duas. Cada número vem com o do mesmo
+ * mês do ano anterior (boletim do ano passado), quando o catálogo tiver.
  */
 async function coletarCvliBairros(lugar, { antigo } = {}) {
   if (lugar.uf !== 'AL') return { valor: null, aviso: 'O boletim de mortes violentas por bairro é da Segurança Pública de Alagoas; não há um igual para este estado.', fonte: 'SSP-AL' }
-  const ref = await acharBoletim()
+  const lista = await acharBoletins()
+  const ref = lista[0]
   const chaveMes = `${ref.ano}-${String(ref.mes).padStart(2, '0')}`
   // mesmo boletim da última coleta: não baixa de novo
-  if (antigo && antigo.mes_ref === chaveMes && antigo.boletim && antigo.boletim.url === ref.url && Array.isArray(antigo.bairros)) {
+  if (antigo && antigo.mes_ref === chaveMes && antigo.boletim && antigo.boletim.url === ref.url && Array.isArray(antigo.bairros_cidades)) {
     const { coletado_em, tentativa_em, erro, falhas_seguidas, falhou_desde, ...resto } = antigo
     return resto
   }
-  const r = await buscar(ref.url, { signal: AbortSignal.timeout(120000) })
-  if (!r.ok) throw new Error(`O boletim de CVLI não baixou (o site respondeu ${r.status})`)
-  const b = await lerBoletim(await lerPdf(Buffer.from(await r.arrayBuffer())), ref)
+  const b = await baixar(ref)
+  const refVelho = lista.find((x) => x.ano === ref.ano - 1 && x.mes === ref.mes)
+  const velho = refVelho ? await baixar(refVelho).catch(() => null) : null
   const estado = lugar.tipo === 'estado'
-  const ehMaceio = sem(lugar.nome).replace(/^prefeitura (municipal )?de /, '') === 'maceio' || String(lugar.codigo) === '2704302'
-  const serieBairros = juntarSerie(antigo && antigo.serie_bairros, chaveMes, b.bairros)
-  const bairros = b.bairros.map((x) => {
-    const media = mediaAntes(serieBairros, chaveMes, x.chave)
-    return { ...x, ...(media != null ? { media: Math.round(media * 10) / 10 } : {}) }
-  }).sort((x, y) => y.ano - x.ano || y.mes - x.mes || x.nome.localeCompare(y.nome))
-  const porAisp = {}
-  for (const x of bairros) { const a = (porAisp[x.aisp] ||= { aisp: x.aisp, mes: 0, ano: 0, bairros: 0 }); a.mes += x.mes; a.ano += x.ano; a.bairros++ }
+  const minha = nomeCidade(lugar)
+  const comAnterior = (x, anterior) => ({ ...x, mes_ano_passado: anterior ? anterior.mes : null, ano_ano_passado: anterior ? anterior.ano : null })
+  // bairros: as duas cidades (Governo) ou só a do cliente
+  const alvo = Object.values(b.porCidade).filter((c) => estado || c.chave === minha)
+  const todos = alvo.flatMap((c) => c.bairros.map((x) => ({ ...x, chave: `${c.chave}__${x.chave}` })))
+  const serie = juntarSerie(antigo && antigo.serie_bairros, chaveMes, todos)
+  const bairrosCidades = alvo.map((c) => {
+    const vc = velho && velho.porCidade[c.chave]
+    const bairros = c.bairros.map((x) => {
+      const media = mediaAntes(serie, chaveMes, `${c.chave}__${x.chave}`)
+      return { ...comAnterior(x, vc && vc.bairros.find((y) => y.chave === x.chave)), ...(media != null ? { media: Math.round(media * 10) / 10 } : {}) }
+    }).sort((x, y) => y.ano - x.ano || y.mes - x.mes || x.nome.localeCompare(y.nome))
+    const porAisp = {}
+    for (const x of bairros) if (x.aisp) { const a = (porAisp[x.aisp] ||= { aisp: x.aisp, mes: 0, ano: 0, bairros: 0 }); a.mes += x.mes; a.ano += x.ano; a.bairros++ }
+    return { chave: c.chave, nome: c.nome, total: comAnterior(c.total, vc && vc.total), bairros, aisps: Object.values(porAisp).sort((x, y) => x.aisp.localeCompare(y.aisp, 'pt', { numeric: true })) }
+  }).sort((x, y) => (x.chave === 'maceio' ? -1 : y.chave === 'maceio' ? 1 : 0))
+  const cidades = b.cidades.map((c) => comAnterior(c, velho && velho.cidades.find((y) => y.chave === c.chave))).sort((x, y) => y.ano - x.ano || y.mes - x.mes)
   const out = {
     fonte: 'Secretaria de Segurança Pública de Alagoas (boletim mensal de CVLI)', link: LINK,
     boletim: { nome: ref.nome, url: ref.url }, mes_ref: chaveMes,
     mes_rotulo: `${NOMES_MES[ref.mes - 1]} de ${ref.ano}`, periodo_rotulo: ref.mes === 1 ? `janeiro de ${ref.ano}` : `janeiro a ${NOMES_MES[ref.mes - 1]} de ${ref.ano}`,
-  }
-  if (estado || ehMaceio) {
-    Object.assign(out, { valor: b.maceio.mes, unidade: 'mortes no mês', maceio: b.maceio, bairros, aisps: Object.values(porAisp).sort((x, y) => x.aisp.localeCompare(y.aisp, 'pt', { numeric: true })), serie_bairros: serieBairros })
+    comparado_com: velho ? `${NOMES_MES[ref.mes - 1]} de ${ref.ano - 1}` : null,
+    bairros_cidades: bairrosCidades, serie_bairros: serie,
   }
   if (estado) {
-    out.cidades = b.cidades.sort((x, y) => y.ano - x.ano || y.mes - x.mes)
-    out.estado = b.cidades.reduce((t, x) => ({ mes: t.mes + x.mes, ano: t.ano + x.ano }), { mes: 0, ano: 0 })
-  } else if (!ehMaceio) {
-    const c = b.cidades.find((x) => x.chave === chave(sem(lugar.nome).replace(/^prefeitura (municipal )?de /, '')))
+    const soma = (l) => l.reduce((t, x) => ({ mes: t.mes + x.mes, ano: t.ano + x.ano }), { mes: 0, ano: 0 })
+    out.cidades = cidades
+    out.estado = { ...soma(cidades), ...(velho ? { mes_ano_passado: soma(velho.cidades).mes, ano_ano_passado: soma(velho.cidades).ano } : {}) }
+    out.valor = out.estado.mes; out.unidade = 'mortes no mês'
+  } else {
+    const c = cidades.find((x) => x.chave === minha)
     if (!c) throw new Error(`${lugar.nome} não aparece no boletim de CVLI de ${out.mes_rotulo}.`)
-    Object.assign(out, { valor: c.mes, unidade: 'mortes no mês', cidade: c, aviso: 'O boletim da SSP só separa por bairro a capital; aqui aparece o total da cidade.' })
+    Object.assign(out, { valor: c.mes, unidade: 'mortes no mês', cidade: c })
+    if (!bairrosCidades.length) out.aviso = 'O boletim da SSP só separa por bairro Maceió e Arapiraca; aqui aparece o total da cidade.'
   }
-  return out
+  return JSON.parse(JSON.stringify(out))
 }
 
 module.exports = { coletarCvliBairros, mesDoNome, lerTabelas, ordemColunas, lerBoletim, juntarSerie, mediaAntes, LINK, _paraTeste }

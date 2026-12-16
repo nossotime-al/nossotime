@@ -1355,77 +1355,111 @@ teste('Emendas PIX: formato mudado ou cliente ausente dá erro claro; pagamento 
 const BAIRROS_1 = [['CRUZ DAS ALMAS', 0, 2], ['GARÇA TORTA', 0, 0], ['GUAXUMA', 0, 0], ['IPIOCA', 0, 5], ['JACARECICA', 0, 0], ['JARAGUÁ', 0, 0], ['JATIÚCA', 0, 2], ['MANGABEIRAS', 0, 0], ['PAJUÇARA', 0, 0], ['PESCARIA', 0, 0], ['PONTA VERDE', 0, 1], ['RIACHO DOCE', 0, 2]]
 const BAIRROS_2 = [['BENEDITO BENTES', 10, 23], ['ANTARES', 1, 4], ['CIDADE UNIVERSITÁRIA', 3, 9], ['SANTOS DUMONT', 2, 6], ['CLIMA BOM', 1, 5]]
 const BAIRROS_3 = [['TABULEIRO DO MARTINS', 3, 13], ['JACINTINHO', 4, 18], ['FEITOSA', 1, 6], ['SERRARIA', 1, 4], ['VERGEL DO LAGO', 2, 10], ['PONTAL DA BARRA', 0, 1], ['TRAPICHE DA BARRA', 2, 7]]
-function linhasBoletim({ trocar = false, maceioAno = 121, extra = [] } = {}) {
+const ARAPIRACA = [['BAIXA GRANDE', 1, 4], ['CANAFÍSTULA', 0, 2], ['PRIMAVERA', 1, 3], ['OURO PRETO', 0, 1]]
+function linhasBoletim({ trocar = false, maceioAno = 121, maceioMes = 30, extra = [] } = {}) {
   const l = (n, a, b) => (trocar ? `${n} ${b} ${a}` : `${n} ${a} ${b}`)
   const tab = (aisp, lista) => [`${aisp} AISP`, trocar ? 'BAIRRO JAN-ABR ABRIL' : 'BAIRRO ABRIL JAN-ABR', ...lista.map(([n, a, b]) => l(n, a, b)), l('TOTAL', lista.reduce((t, x) => t + x[1], 0), lista.reduce((t, x) => t + x[2], 0))]
-  return ['BOLETIM MENSAL CVLI ABRIL 2026', 'CVLI por RISP', '1ª RISP', 'CIDADE ABRIL JAN-ABR AISP', `MACEIÓ ${trocar ? `${maceioAno} 30` : `30 ${maceioAno}`} 01ª a 08ª`, `${l('RIO LARGO', 2, 9)} 09ª`, `${l('BARRA DE SÃO MIGUEL', 3, 4)} 10ª`,
-    'Bairros de Maceió', ...tab('1ª', BAIRROS_1), ...tab('2ª', BAIRROS_2), ...tab('3ª', BAIRROS_3), ...extra, 'Homicídios por local', 'VIA PÚBLICA 20 70']
+  // Arapiraca: título "ARAPIRACA DETÉM CERCA DE..." e duas tabelas lado a lado, que o PDF junta numa linha só
+  const ara = ['ARAPIRACA DETÉM CERCA DE 7% DAS MORTES DO ESTADO', trocar ? 'BAIRRO JAN-ABR ABRIL BAIRRO JAN-ABR ABRIL' : 'BAIRRO ABRIL JAN-ABR BAIRRO ABRIL JAN-ABR',
+    `${l(...ARAPIRACA[0])} ${l(...ARAPIRACA[1])}`, `${l(...ARAPIRACA[2])} ${l(...ARAPIRACA[3])}`]
+  return ['BOLETIM MENSAL CVLI ABRIL 2026', 'CVLI por RISP', '1ª RISP', 'CIDADE ABRIL JAN-ABR AISP', `MACEIÓ ${trocar ? `${maceioAno} ${maceioMes}` : `${maceioMes} ${maceioAno}`} 01ª a 08ª`, `${l('RIO LARGO', 2, 9)} 09ª`, `${l('BARRA DE SÃO MIGUEL', 3, 4)} 10ª`,
+    '2ª RISP', `${l('ARAPIRACA', 2, 10)} 11ª`,
+    'Bairros de Maceió', ...tab('1ª', BAIRROS_1), ...tab('2ª', BAIRROS_2), ...tab('3ª', BAIRROS_3), ...ara, ...extra, 'Homicídios por local', 'VIA PÚBLICA 20 70']
 }
-function cvliFalso({ linhas, nomes = ['boletim mensal cvli abril 2026', 'boletim cvli mensal marco 2026', 'boletim mensal cvli setemrbo 2025'] }) {
+// O catálogo tem o boletim de abril de 2026 (b0) e o de abril de 2025 (b1), que dá a comparação com o ano anterior.
+// O PDF falso de 2025 tem Maceió com 25 no mês e 125 no ano; o resto igual.
+const NOMES_CVLI = ['boletim mensal cvli abril 2026', 'boletim mensal cvli abril 2025', 'boletim cvli mensal marco 2026', 'boletim mensal cvli setemrbo 2025']
+function cvliFalso({ linhas, velho, nomes = NOMES_CVLI } = {}) {
   const pedidos = []
   const f = async (url) => {
     pedidos.push(url)
     if (/package_search/.test(url)) return { ok: true, status: 200, json: async () => ({ result: { results: [{ resources: nomes.map((n, k) => ({ name: n, format: 'PDF', url: `https://dados.al.gov.br/b${k}.pdf` })) }] } }) }
-    return { ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(8) }
+    const k = Number((url.match(/b(\d+)\.pdf$/) || [])[1] || 0)
+    return { ok: true, status: 200, arrayBuffer: async () => new Uint8Array([k]).buffer }
   }
-  return { f, pedidos, pdf: async () => linhas }
+  return { f, pedidos, pdf: async (buf) => (buf[0] === 1 ? (velho || linhasBoletim({ maceioAno: 125, maceioMes: 25 })) : (linhas || linhasBoletim())) }
 }
+const M_CVLI = { tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' }
+const bairrosDe = (d, c) => (d.bairros_cidades.find((x) => x.chave === c) || {}).bairros
 
-teste('Mortes por bairro: acha o boletim mais novo, lê bairros por AISP e cidades, e confere com o total de Maceió', async () => {
+teste('Mortes por bairro: acha o boletim mais novo, lê bairros de Maceió e Arapiraca, cidades, e compara com o ano anterior', async () => {
   const cv = require('./cvli-bairros')
   assert.deepStrictEqual(cv.mesDoNome('boletim mensal cvli setemrbo 2025'), { ano: 2025, mes: 9 }); assert.deepStrictEqual(cv.mesDoNome('boletim cvli mensal marco 2026'), { ano: 2026, mes: 3 })
   assert.strictEqual(cv.mesDoNome('boletim anual cvli alagoas 2025'), null, 'boletim anual não é o mensal')
-  const fake = cvliFalso({ linhas: linhasBoletim() })
+  const fake = cvliFalso()
   cv._paraTeste({ fetch: fake.f, pdf: fake.pdf })
-  const d = await cv.coletarCvliBairros({ tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' }, {})
+  const d = await cv.coletarCvliBairros(M_CVLI, {})
   assert.ok(fake.pedidos.includes('https://dados.al.gov.br/b0.pdf'), 'baixa o de abril de 2026, o mais novo')
-  assert.strictEqual(d.bairros.length, 24, 'TOTAL e linhas depois da tabela (homicídios por local) não entram')
-  assert.deepStrictEqual(d.bairros[0], { nome: 'Benedito Bentes', chave: 'benedito-bentes', aisp: '2ª', mes: 10, ano: 23 })
-  assert.strictEqual(d.bairros.find((b) => b.chave === 'ipioca').ano, 5); assert.strictEqual(d.bairros.find((b) => b.chave === 'jatiuca').nome, 'Jatiúca')
-  assert.deepStrictEqual(d.maceio, { mes: 30, ano: 121 }); assert.strictEqual(d.mes_rotulo, 'abril de 2026'); assert.strictEqual(d.periodo_rotulo, 'janeiro a abril de 2026')
-  assert.deepStrictEqual(d.aisps.map((a) => [a.aisp, a.ano]), [['1ª', 12], ['2ª', 47], ['3ª', 59]])
-  // colunas na outra ordem (acumulado primeiro): a leitura acerta sozinha
-  cv._paraTeste({ pdf: cvliFalso({ linhas: linhasBoletim({ trocar: true }) }).pdf })
-  const t = await cv.coletarCvliBairros({ tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' }, {})
-  assert.deepStrictEqual(t.bairros[0], d.bairros[0])
-  // Governo: cidades e o estado; outra cidade: só o total dela
+  assert.ok(fake.pedidos.includes('https://dados.al.gov.br/b1.pdf'), 'baixa o de abril de 2025 para comparar')
+  assert.deepStrictEqual(d.bairros_cidades.map((c) => c.chave), ['maceio'], 'Prefeitura de Maceió vê só os bairros dela')
+  const bm = bairrosDe(d, 'maceio')
+  assert.strictEqual(bm.length, 24, 'TOTAL e linhas depois da tabela (homicídios por local) não entram')
+  assert.deepStrictEqual(bm[0], { nome: 'Benedito Bentes', chave: 'benedito-bentes', aisp: '2ª', mes: 10, ano: 23, mes_ano_passado: 10, ano_ano_passado: 23 })
+  assert.strictEqual(bm.find((b) => b.chave === 'cidade-universitaria').ano, 9, 'bairro que começa com "Cidade" não é o título da tabela das cidades')
+  assert.strictEqual(cv.lerTabelas(['CVLI por RISP', 'CIDADE ABRIL/2026 JAN-ABR/2026 AISP', 'RIO LARGO 2 9 09ª']).cidades.length, 1)
+  assert.strictEqual(bm.find((b) => b.chave === 'ipioca').ano, 5); assert.strictEqual(bm.find((b) => b.chave === 'jatiuca').nome, 'Jatiúca')
+  const mc = d.bairros_cidades[0]
+  assert.deepStrictEqual([mc.total.mes, mc.total.ano, mc.total.mes_ano_passado, mc.total.ano_ano_passado], [30, 121, 25, 125])
+  assert.deepStrictEqual([d.cidade.mes, d.cidade.ano, d.cidade.ano_ano_passado], [30, 121, 125]); assert.strictEqual(d.comparado_com, 'abril de 2025')
+  assert.strictEqual(d.mes_rotulo, 'abril de 2026'); assert.strictEqual(d.periodo_rotulo, 'janeiro a abril de 2026')
+  assert.deepStrictEqual(mc.aisps.map((a) => [a.aisp, a.ano]), [['1ª', 12], ['2ª', 47], ['3ª', 59]])
+  // colunas na outra ordem (acumulado primeiro): a leitura acerta sozinha, inclusive nas tabelas lado a lado
+  cv._paraTeste({ pdf: cvliFalso({ linhas: linhasBoletim({ trocar: true }), velho: linhasBoletim({ trocar: true, maceioAno: 125, maceioMes: 25 }) }).pdf })
+  const t = await cv.coletarCvliBairros(M_CVLI, {})
+  assert.deepStrictEqual(bairrosDe(t, 'maceio')[0], bm[0])
+  // Arapiraca: bairros das tabelas lado a lado
   cv._paraTeste({ pdf: fake.pdf })
+  const ar = await cv.coletarCvliBairros({ tipo: 'municipio', codigo: '2700300', nome: 'Arapiraca', uf: 'AL' }, {})
+  assert.deepStrictEqual(bairrosDe(ar, 'arapiraca').map((b) => [b.nome, b.mes, b.ano]), [['Baixa Grande', 1, 4], ['Primavera', 1, 3], ['Canafístula', 0, 2], ['Ouro Preto', 0, 1]])
+  assert.strictEqual(ar.bairros_cidades[0].total.ano, 10); assert.strictEqual(ar.aviso, undefined)
+  // Governo: as cidades, o estado e os bairros das duas cidades
   const e = await cv.coletarCvliBairros({ tipo: 'estado', codigo: '27', nome: 'Alagoas', uf: 'AL' }, {})
-  assert.deepStrictEqual(e.cidades.map((c) => [c.nome, c.ano]), [['Maceió', 121], ['Rio Largo', 9], ['Barra de São Miguel', 4]]); assert.deepStrictEqual(e.estado, { mes: 35, ano: 134 })
+  assert.deepStrictEqual(e.cidades.map((c) => [c.nome, c.ano]), [['Maceió', 121], ['Arapiraca', 10], ['Rio Largo', 9], ['Barra de São Miguel', 4]])
+  assert.deepStrictEqual([e.estado.mes, e.estado.ano, e.estado.mes_ano_passado, e.estado.ano_ano_passado], [37, 144, 32, 148])
+  assert.deepStrictEqual(e.bairros_cidades.map((c) => c.chave), ['maceio', 'arapiraca'])
+  // outra cidade: só o total dela, com aviso
   const rl = await cv.coletarCvliBairros({ tipo: 'municipio', codigo: '2707701', nome: 'Rio Largo', uf: 'AL' }, {})
-  assert.deepStrictEqual([rl.cidade.mes, rl.cidade.ano, rl.bairros], [2, 9, undefined])
+  assert.deepStrictEqual([rl.cidade.mes, rl.cidade.ano, rl.bairros_cidades.length], [2, 9, 0]); assert.ok(/Maceió e Arapiraca/.test(rl.aviso))
   const pe = await cv.coletarCvliBairros({ tipo: 'municipio', codigo: '2611606', nome: 'Recife', uf: 'PE' }, {})
-  assert.ok(/Alagoas/.test(pe.aviso) && pe.bairros === undefined)
+  assert.ok(/Alagoas/.test(pe.aviso) && pe.bairros_cidades === undefined)
+  // sem o boletim do ano anterior no catálogo: tudo igual, só sem a comparação
+  cv._paraTeste({ fetch: cvliFalso({ nomes: ['boletim mensal cvli abril 2026'] }).f })
+  const s = await cv.coletarCvliBairros(M_CVLI, {})
+  assert.strictEqual(s.comparado_com, null); assert.strictEqual(bairrosDe(s, 'maceio')[0].ano_ano_passado, null)
 })
 
 teste('Mortes por bairro: tabela sumida, colunas misturadas ou soma que não bate dá erro claro; mesmo boletim não baixa de novo; aviso do bairro acima da média', async () => {
   const cv = require('./cvli-bairros'), alertas = require('./alertas')
-  const M = { tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' }
-  cv._paraTeste({ fetch: cvliFalso({}).f, pdf: async () => linhasBoletim().slice(0, 12) })
-  await assert.rejects(cv.coletarCvliBairros(M, {}), /sem a tabela de bairros/)
+  cv._paraTeste({ fetch: cvliFalso().f, pdf: async () => linhasBoletim().slice(0, 12) })
+  await assert.rejects(cv.coletarCvliBairros(M_CVLI, {}), /sem a tabela de bairros/)
   cv._paraTeste({ pdf: async () => linhasBoletim({ extra: ['4ª AISP', 'BAIRRO ABRIL JAN-ABR', 'POÇO 9 2'] }) })
-  await assert.rejects(cv.coletarCvliBairros(M, {}), /colunas do boletim de CVLI mudaram/)
+  await assert.rejects(cv.coletarCvliBairros(M_CVLI, {}), /colunas do boletim de CVLI mudaram/)
   cv._paraTeste({ pdf: async () => linhasBoletim({ maceioAno: 200 }) })
-  await assert.rejects(cv.coletarCvliBairros(M, {}), /não bate com o total de Maceió/)
+  await assert.rejects(cv.coletarCvliBairros(M_CVLI, {}), /soma dos bairros de Maceió \(118\) não bate com o total da cidade \(200\)/)
+  // boletim do ano passado com defeito: o deste ano entra sem a comparação
+  const ruim = cvliFalso({ velho: linhasBoletim({ maceioAno: 300 }) })
+  cv._paraTeste({ fetch: ruim.f, pdf: ruim.pdf })
+  assert.strictEqual((await cv.coletarCvliBairros(M_CVLI, {})).comparado_com, null)
   cv._paraTeste({ fetch: cvliFalso({ nomes: ['boletim anual cvli 2025'] }).f })
-  await assert.rejects(cv.coletarCvliBairros(M, {}), /Não achei nenhum boletim mensal/)
+  await assert.rejects(cv.coletarCvliBairros(M_CVLI, {}), /Não achei nenhum boletim mensal/)
   // série: três meses antes com Benedito Bentes baixo; abril com 10 = acima do dobro da média
-  const fake = cvliFalso({ linhas: linhasBoletim() })
+  const fake = cvliFalso()
   cv._paraTeste({ fetch: fake.f, pdf: fake.pdf })
-  const serie = { '2026-01': { 'benedito-bentes': 3, jacintinho: 5 }, '2026-02': { 'benedito-bentes': 2, jacintinho: 4 }, '2026-03': { 'benedito-bentes': 4, jacintinho: 5 } }
-  const antigo = { coletado_em: 1, mes_ref: '2026-03', serie_bairros: serie, bairros: [], boletim: { url: 'https://dados.al.gov.br/velho.pdf' } }
-  const novo = await cv.coletarCvliBairros(M, { antigo })
-  assert.deepStrictEqual(Object.keys(novo.serie_bairros), ['2026-01', '2026-02', '2026-03', '2026-04']); assert.strictEqual(novo.bairros[0].media, 3)
-  assert.strictEqual(novo.bairros.find((b) => b.chave === 'jacintinho').media, 4.7)
+  const serie = { '2026-01': { 'maceio__benedito-bentes': 3, maceio__jacintinho: 5 }, '2026-02': { 'maceio__benedito-bentes': 2, maceio__jacintinho: 4 }, '2026-03': { 'maceio__benedito-bentes': 4, maceio__jacintinho: 5 } }
+  const antigo = { coletado_em: 1, mes_ref: '2026-03', serie_bairros: serie, bairros_cidades: [], boletim: { url: 'https://dados.al.gov.br/velho.pdf' } }
+  const novo = await cv.coletarCvliBairros(M_CVLI, { antigo })
+  assert.deepStrictEqual(Object.keys(novo.serie_bairros), ['2026-01', '2026-02', '2026-03', '2026-04']); assert.strictEqual(bairrosDe(novo, 'maceio')[0].media, 3)
+  assert.strictEqual(novo.serie_bairros['2026-04']['maceio__benedito-bentes'], 10)
+  assert.strictEqual(bairrosDe(novo, 'maceio').find((b) => b.chave === 'jacintinho').media, 4.7)
   const inst = 'pref-cvli'
   assert.strictEqual(await alertas.gerarAlertas(inst, 'cvli_bairros', antigo, novo), 1, 'só Benedito Bentes (10 contra média 3); Jacintinho (4 contra 4,7) não')
   assert.strictEqual(await alertas.gerarAlertas(inst, 'cvli_bairros', antigo, novo), 0, 'não pode repetir')
-  const a = dados.instituicoes_extensoes[inst].alertas_recursos['cvli-2026-04-benedito-bentes']
-  assert.ok(a && a.area === 'seguranca-publica' && /10 mortes violentas em abril de 2026/.test(a.texto))
+  const a = dados.instituicoes_extensoes[inst].alertas_recursos['cvli-2026-04-maceio-benedito-bentes']
+  assert.ok(a && a.area === 'seguranca-publica' && /10 mortes violentas em abril de 2026/.test(a.texto) && /mesmo período do ano passado: 23/.test(a.texto))
   // mesmo boletim: não baixa o PDF de novo e devolve o dado guardado
   const n = fake.pedidos.length
-  const igual = await cv.coletarCvliBairros(M, { antigo: { ...novo, coletado_em: 2 } })
-  assert.strictEqual(fake.pedidos.length, n + 1, 'só consultou o catálogo'); assert.strictEqual(igual.bairros.length, 24); assert.strictEqual(igual.coletado_em, undefined)
+  const igual = await cv.coletarCvliBairros(M_CVLI, { antigo: { ...novo, coletado_em: 2 } })
+  assert.strictEqual(fake.pedidos.length, n + 1, 'só consultou o catálogo'); assert.strictEqual(bairrosDe(igual, 'maceio').length, 24); assert.strictEqual(igual.coletado_em, undefined)
   const coleta = require('./coleta'), ia = require('./ia')
   assert.ok(coleta.FONTES.some((x) => x.id === 'cvli_bairros')); assert.ok(coleta.SO_DO_BRASIL.includes('cvli_bairros'), 'dados.al.gov.br só abre do Brasil')
   assert.deepStrictEqual(coleta.QUADROS.cvli, ['cvli_bairros']); assert.deepStrictEqual(ia.QUADROS.cvli, ['cvli_bairros'])

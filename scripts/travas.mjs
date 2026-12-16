@@ -1175,8 +1175,8 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   trava('Mortes por bairro: único botão para fora é o portal de dados de Alagoas; a tela só lê; bairro clicável',
     links.length === 1 && /^https:\/\/dados\.al\.gov\.br\//.test(links[0]) && /href=\{LINK_CVLI\} target="_blank" rel="noopener noreferrer"/.test(cv)
     && !/from 'firebase\/database'/.test(cv) && /onClick=\{\(\) => setAberto\(b\)\}/.test(cv))
-  trava('Mortes por bairro: roda só do Brasil, confere a ordem das colunas e a soma com o total de Maceió (senão fica o último dado bom)',
-    /SO_DO_BRASIL = \[[^\]]*'cvli_bairros'/.test(ler('functions/coleta.js')) && /As colunas do boletim de CVLI mudaram/.test(cj) && /não bate com o total de Maceió/.test(cj)
+  trava('Mortes por bairro: roda só do Brasil, confere a ordem das colunas e a soma de cada cidade com o total dela (senão fica o último dado bom)',
+    /SO_DO_BRASIL = \[[^\]]*'cvli_bairros'/.test(ler('functions/coleta.js')) && /As colunas do boletim de CVLI mudaram/.test(cj) && /não bate com o total da cidade/.test(cj)
     && /sem a tabela de bairros de Maceió/.test(cj) && /Mortes por bairro: acha o boletim mais novo/.test(ler('functions/testar-dados-publicos.js')))
 }
 
