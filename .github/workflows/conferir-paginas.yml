@@ -28,7 +28,7 @@ jobs:
         run: node -e "const c=require('./cadunico');(async()=>{for(const l of [{tipo:'municipio',codigo:'2704302',uf:'AL',nome:'Maceió'}]){try{const r=await c.coletarCadunico(l,{});console.log('CADUNICO',l.nome,r.fonte,JSON.stringify(r.ultimo),r.variacao_extrema,r.aviso||'')}catch(x){console.log('CADUNICO',l.nome,'ERRO',x.message)}}})()"
       - name: Campos do CadÚnico no MDS (sonda temporária)
         run: |
-          curl -sL -A "Mozilla/5.0" -m 90 "https://aplicacoes.mds.gov.br/sagi/servicos/misocial?q=*&wt=json&rows=40&fq=codigo_ibge:270430&sort=anomes_s+desc" | node -e "let t='';process.stdin.on('data',c=>t+=c).on('end',()=>{const d=JSON.parse(t).response.docs;for(const x of d){const k=Object.entries(x).filter(([k,v])=>/cad|fam|pob/i.test(k)&&v).map(([k,v])=>k+'='+v);console.log('MDS',x.anomes_s,k.length,k.filter(z=>/tot_fam|ext_pob|tot_pes_i|_pob_i/.test(z)).join(' ').slice(0,600))}})"
+          curl -sL -A "Mozilla/5.0" -m 90 "https://aplicacoes.mds.gov.br/sagi/servicos/misocial?q=*&wt=json&rows=3&fq=codigo_ibge:270430&sort=anomes_s+desc" | node -e "let t='';process.stdin.on('data',c=>t+=c).on('end',()=>{const d=JSON.parse(t).response.docs;for(const x of d){const k=Object.entries(x).filter(([k,v])=>/cad|fam|pob/i.test(k)&&v).map(([k,v])=>k+'='+v);console.log('MDS',x.anomes_s,k.length,(x.anomes_s==='202610'||x.anomes_s==='202611'?k.join(' '):'').slice(0,9000))}})"
       - uses: google-github-actions/auth@v2
         with: { credentials_json: '${{ secrets.FIREBASE_CONTA }}' }
       - uses: google-github-actions/setup-gcloud@v2
