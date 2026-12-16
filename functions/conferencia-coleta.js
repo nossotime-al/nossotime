@@ -176,6 +176,16 @@ function conferirCliente({ nome, resumo, lugar, dados = {}, avisos = [], fontes 
     if ((px.planos || []).some((p) => p && p.executado > p.valor * 1.01 + 1)) out.push(`${nome}, Emendas PIX: plano com executado maior que o valor; a leitura do Transferegov pode estar errada`)
   }
 
+  // 12. mortes por bairro (item 4 da varredura, 16/12): os bairros de uma cidade não passam do total dela no mês
+  const mb = dados.mortes_bairro
+  if (mb && mb.bairros) {
+    for (const [cid, lista] of Object.entries(mb.bairros)) {
+      const soma = (lista || []).reduce((t, b) => t + ((b && b.mes) || 0), 0)
+      const tot = mb.cidade ? mb.cidade.mes : ((mb.cidades || []).find((c) => c.chave === cid) || {}).mes
+      if (tot != null && soma > tot) out.push(`${nome}, Mortes por bairro: os bairros de ${cid} somam ${soma} no mês e a cidade diz ${tot}; a leitura do PDF pode estar errada`)
+    }
+  }
+
   // 4. avisos desta coleta: detalhes certos e só do cliente
   for (const a of avisos) {
     const pede = PEDE[a.tipo]
@@ -224,7 +234,7 @@ async function conferirColeta({ db, resultados, desde, FONTES, instituicaoDe, av
     const base = `instituicoes_extensoes/${r.inst}`
     const lugar = (await db().ref(`${base}/indicadores/lugar`).get()).val()
     const dados = {}
-    for (const id of ['convenios_federais', 'transferencias_federais', 'compras_pncp', 'educacao_gasto', 'emprego_caged', 'seguranca_sinesp', 'cauc', 'obras_federais', 'emendas_pix']) dados[id] = (await db().ref(`${base}/indicadores/${id}`).get()).val()
+    for (const id of ['convenios_federais', 'transferencias_federais', 'compras_pncp', 'educacao_gasto', 'emprego_caged', 'seguranca_sinesp', 'cauc', 'obras_federais', 'emendas_pix', 'mortes_bairro']) dados[id] = (await db().ref(`${base}/indicadores/${id}`).get()).val()
     const avisos = Object.values((await db().ref(`${base}/alertas_recursos`).get()).val() || {}).filter((a) => a && a.criado_em >= desde)
     problemas.push(...conferirCliente({ nome, resumo: r, lugar: lugar && !lugar.erro ? lugar : null, dados, avisos, fontes: FONTES }))
   }

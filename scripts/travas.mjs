@@ -1345,5 +1345,23 @@ await import('../src/chamada/trava.mjs')
     && /Emendas PIX: só as do cliente/.test(ler('functions/testar-dados-publicos.js')))
 }
 
+// Item 4 da varredura de dados públicos (dono aprovou 16/12): mortes violentas por bairro (boletim mensal da SSP-AL).
+{
+  const mb = ler('src/telas/MortesBairro.tsx'), dt = ler('src/telas/DadosTela.tsx'), mj = ler('functions/mortes-bairro.js')
+  const seg = dt.indexOf("{ id: 'seguranca', nome: 'Segurança pública'")
+  trava('Mortes por bairro: quadro logo depois da Segurança pública, só Gabinete e Segurança, status, página, análise e alertas',
+    seg > 0 && dt.slice(seg).indexOf("{ id: 'mortesbairro', nome: 'Mortes violentas por bairro', icone: 'escudo', areas: ['seguranca-publica'], assunto: 'Segurança' }") > 0
+    && dt.slice(seg).indexOf("{ id: 'mortesbairro'") < dt.slice(seg).indexOf("{ id: 'emendas'")
+    && /if \(id === 'mortesbairro'\) return statusMortesBairro\(mb\)/.test(dt) && /\{atual === 'mortesbairro' && <PainelMortesBairro d=\{mb\}/.test(dt)
+    && /QUADROS\.mortesbairro = \['mortes_bairro'\]/.test(ler('functions/ia.js')) && /mortesbairro: \['mortes_bairro'\]/.test(ler('src/telas/Painel.tsx')))
+  const links = [...mb.matchAll(/https?:\/\/[^'"`\s)]+/g)].map((m) => m[0])
+  trava('Mortes por bairro: único botão para fora é o portal de dados de Alagoas; tela só lê; Referente; boletim só do dados.al.gov.br',
+    links.length === 1 && /^https:\/\/dados\.al\.gov\.br\//.test(links[0]) && /href=\{LINK_CVLI\} target="_blank" rel="noopener noreferrer"/.test(mb) && !/from 'firebase\/database'/.test(mb)
+    && /<Referente d=/.test(mb) && /\^https:\\\/\\\/dados\\\.al\\\.gov\\\.br\\\//.test(mj))
+  trava('Mortes por bairro: lê tabelas lado a lado, ignora TOTAL e boletim anual, PDF sem tabela das cidades dá erro, compara com o mesmo mês do ano anterior',
+    /matchAll\(/.test(mj) && /\/\^TOTAL\\b\/\.test\(nome\)/.test(mj) && /\/ANUAL\/\.test\(t\)/.test(mj) && /veio sem a tabela das cidades/.test(mj) && /b\.mes === atual\.mes/.test(mj)
+    && /Mortes por bairro: lê o boletim/.test(ler('functions/testar-dados-publicos.js')))
+}
+
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')
