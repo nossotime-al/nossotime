@@ -1120,7 +1120,7 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   trava('CAUC: quadro para todos, página do painel, status, análise e alertas na própria página',
     /\{ id: 'cauc', nome: 'Situação no CAUC', icone: 'cadeado-aberto' \}/.test(dt) && /if \(id === 'cauc'\) return statusCauc\(ca\)/.test(dt)
     && /\{atual === 'cauc' && <PainelCauc d=\{ca\} area=\{area\}/.test(dt) && /useNo<CaucDados>\(`\$\{base\}\/cauc`\)/.test(dt)
-    && /QUADROS\.cauc = \['cauc'\]/.test(ler('functions/ia.js')) && /cauc: \['cauc'\] \}/.test(ler('src/telas/Painel.tsx')))
+    && /QUADROS\.cauc = \['cauc'\]/.test(ler('functions/ia.js')) && /cauc: \['cauc'\]/.test(ler('src/telas/Painel.tsx')))
   const links = [...ca.matchAll(/https?:\/\/[^'"`\s)]+/g)].map((m) => m[0])
   trava('CAUC: único botão para fora é a página oficial do Tesouro, em aba nova; a tela só lê e cada requisito abre a folha',
     links.length === 1 && /^https:\/\/www\.gov\.br\/tesouronacional\//.test(links[0]) && /href=\{LINK_CAUC\} target="_blank" rel="noopener noreferrer"/.test(ca)
@@ -1129,6 +1129,22 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     /if \(v === '!'\) return \{ situacao: 'pendente'/.test(cj) && /if \(falta < -FOLGA_DIAS\)/.test(cj) && /falta > 0 && falta <= DIAS_AVISO/.test(cj)
     && /AVISA_NA_PRIMEIRA = new Set\(\['cauc'\]\)/.test(al) && /ref: `cauc-\$\{it\.codigo\}-\$\{it\.pendente_desde\}`/.test(al)
     && /mudou o formato do CAUC/.test(cj) && /veio incompleta/.test(cj) && /CAUC: Alagoas com 4 pendências/.test(ler('functions/testar-dados-publicos.js')))
+}
+
+// Item 2 da varredura de dados públicos (dono aprovou 16/12): obras federais do Obrasgov.br, página 19 (antes do CAUC, na 20).
+{
+  const ob = ler('src/telas/ObrasFederais.tsx'), dt = ler('src/telas/DadosTela.tsx'), oj = ler('functions/obras.js')
+  trava('Obras federais: quadro antes do CAUC (páginas 19 e 20), status, página, análise e alertas na própria página',
+    dt.indexOf("{ id: 'obras', nome: 'Obras federais', icone: 'contas' }") > 0 && dt.indexOf("{ id: 'obras', nome: 'Obras federais'") < dt.indexOf("{ id: 'cauc', nome: 'Situação no CAUC'")
+    && /if \(id === 'obras'\) return statusObras\(ob, area\)/.test(dt) && /\{atual === 'obras' && <PainelObras d=\{ob\} area=\{area\}/.test(dt)
+    && /QUADROS\.obras = \['obras_federais'\]/.test(ler('functions/ia.js')) && /obras: \['obras_federais'\]/.test(ler('src/telas/Painel.tsx')))
+  const links = [...ob.matchAll(/https?:\/\/[^'"`\s)]+/g)].map((m) => m[0])
+  trava('Obras federais: único botão para fora é o Obrasgov.br no gov.br; secretário só vê a área dele; a tela só lê',
+    links.length === 1 && /^https:\/\/www\.gov\.br\/obrasgov\//.test(links[0]) && /href=\{LINK_OBRAS\} target="_blank" rel="noopener noreferrer"/.test(ob)
+    && /const base = \(area \? d\.obras\.filter\(\(o\) => o\.area === area\) : d\.obras\)/.test(ob) && !/from 'firebase\/database'/.test(ob) && /onClick=\{\(\) => abrir\(o\)\}/.test(ob))
+  trava('Obras federais: só a cidade do cliente (mapa ou CNPJ), nome decide a área antes de quem repassou, formato mudado dá erro',
+    /areaDoTexto\(oQue\) \|\| areaDoTexto\(quem\)/.test(oj) && /c\.codigo\.slice\(0, 6\) === String\(lugar\.codigo\)\.slice\(0, 6\)/.test(oj)
+    && /mudou o formato da resposta/.test(oj) && /não trouxe nenhuma obra de/.test(oj) && /Obras federais: só as obras da cidade/.test(ler('functions/testar-dados-publicos.js')))
 }
 
 // ---- 15/12 (dono: "tire gerar relatórios do chat, proíba prints... identificação de quem gerou nas bordas") ----

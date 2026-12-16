@@ -160,6 +160,14 @@ function conferirCliente({ nome, resumo, lugar, dados = {}, avisos = [], fontes 
     if (ca.data_pesquisa && Date.now() - Date.parse(ca.data_pesquisa + 'T12:00:00Z') > 10 * 864e5) out.push(`${nome}, CAUC: a planilha do Tesouro é de ${ca.data_pesquisa.split('-').reverse().join('/')}, mais de 10 dias atrás`)
   }
 
+  // 10. obras federais (item 2 da varredura, 16/12): a soma por situação fecha com o total e nenhum % fora de 0 a 100
+  const ob = dados.obras_federais
+  if (ob && ob.total && ob.total.por_situacao) {
+    const soma = Object.values(ob.total.por_situacao).reduce((t, x) => t + ((x && x.quantas) || 0), 0)
+    if (soma !== ob.total.quantas) out.push(`${nome}, Obras federais: as situações somam ${soma} obras e o total diz ${ob.total.quantas}`)
+    if ((ob.obras || []).some((o) => o && o.percentual != null && !(o.percentual >= 0 && o.percentual <= 100))) out.push(`${nome}, Obras federais: % feito fora de 0 a 100; a leitura do Obrasgov pode estar errada`)
+  }
+
   // 4. avisos desta coleta: detalhes certos e só do cliente
   for (const a of avisos) {
     const pede = PEDE[a.tipo]
@@ -208,7 +216,7 @@ async function conferirColeta({ db, resultados, desde, FONTES, instituicaoDe, av
     const base = `instituicoes_extensoes/${r.inst}`
     const lugar = (await db().ref(`${base}/indicadores/lugar`).get()).val()
     const dados = {}
-    for (const id of ['convenios_federais', 'transferencias_federais', 'compras_pncp', 'educacao_gasto', 'emprego_caged', 'seguranca_sinesp', 'cauc']) dados[id] = (await db().ref(`${base}/indicadores/${id}`).get()).val()
+    for (const id of ['convenios_federais', 'transferencias_federais', 'compras_pncp', 'educacao_gasto', 'emprego_caged', 'seguranca_sinesp', 'cauc', 'obras_federais']) dados[id] = (await db().ref(`${base}/indicadores/${id}`).get()).val()
     const avisos = Object.values((await db().ref(`${base}/alertas_recursos`).get()).val() || {}).filter((a) => a && a.criado_em >= desde)
     problemas.push(...conferirCliente({ nome, resumo: r, lugar: lugar && !lugar.erro ? lugar : null, dados, avisos, fontes: FONTES }))
   }

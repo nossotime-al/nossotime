@@ -40,6 +40,28 @@ function areaDoOrgao(nome = '') {
 
 /* ------------------------------------------------------------------ comparar (uma regra por fonte) */
 const COMPARAR = {
+  // Item 2 da varredura (dono 16/12): obra federal que parou (Paralisada ou Inacabada) ou que passou do prazo, uma vez por obra.
+  obras_federais(antigo, novo) {
+    const antes = new Map(((antigo && antigo.obras) || []).map((o) => [o.id, o]))
+    const reais0 = (v) => (v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
+    const br = (iso) => (iso ? iso.split('-').reverse().join('/') : '')
+    const out = []
+    for (const o of novo.obras || []) {
+      const a = antes.get(o.id)
+      if (!a) continue // obra que só apareceu agora na lista não é "parou agora"
+      const onde = o.cidades && o.cidades.length ? ` em ${o.cidades.join(', ')}` : ''
+      if ((o.situacao === 'Paralisada' || o.situacao === 'Inacabada') && a.situacao !== o.situacao) {
+        out.push({ tipo: 'obra_parada', titulo: `Obra ${o.situacao.toLowerCase()}: ${o.nome}`.slice(0, 160), origem: 'Obrasgov.br', area: o.area, area_nome: require('./obras').NOME_AREA[o.area] || 'Outras áreas', valor: 0,
+          texto: `A obra${onde} (${reais0(o.valor)} previstos${o.percentual != null ? `, ${Math.round(o.percentual)}% feita` : ''}) passou de "${a.situacao}" para "${o.situacao}"${o.motivos ? `. Motivo informado: ${o.motivos.join('; ')}` : ''}.`,
+          ref: `obra-${o.id}-${o.situacao}` })
+      } else if (o.atrasada && !a.atrasada) {
+        out.push({ tipo: 'obra_atrasada', titulo: `Obra passou do prazo: ${o.nome}`.slice(0, 160), origem: 'Obrasgov.br', area: o.area, area_nome: require('./obras').NOME_AREA[o.area] || 'Outras áreas', valor: 0,
+          texto: `A obra${onde} devia terminar em ${br(o.fim_previsto)} e ainda está "${o.situacao}"${o.percentual != null ? ` com ${Math.round(o.percentual)}% feita` : ''}.`,
+          ref: `obra-prazo-${o.id}-${o.fim_previsto}` })
+      }
+    }
+    return out
+  },
   // Item 1 da varredura (dono 16/12): CAUC do Tesouro. Avisa já na primeira coleta (a pendência pode ser antiga e o chefe
   // precisa saber), e depois só o que mudou: requisito que ficou pendente, requisito que vence em até 15 dias e a volta
   // a ficar tudo em dia. Cada aviso tem ref própria, então o mesmo problema não repete todo dia.

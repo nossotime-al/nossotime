@@ -1024,7 +1024,72 @@ teste('CAUC: formato mudado, planilha curta ou cliente ausente dá erro claro (o
   const coleta = require('./coleta'), ia = require('./ia')
   assert.ok(coleta.FONTES.some((f) => f.id === 'cauc'), 'cauc fora da coleta')
   assert.deepStrictEqual(coleta.QUADROS.cauc, ['cauc']); assert.deepStrictEqual(ia.QUADROS.cauc, ['cauc'])
-  assert.match(ler('functions/conferencia-coleta.js'), /'seguranca_sinesp', 'cauc'\]\) dados\[id\]/)
+  assert.match(ler('functions/conferencia-coleta.js'), /'seguranca_sinesp', 'cauc'[^\]]*\]\) dados\[id\]/)
+})
+
+/* ---------- Item 2 da varredura (dono 16/12): obras federais do Obrasgov.br */
+function obrasFalso({ projetos, geos, execs = {}, formato = 'ok' }) {
+  const pedidos = []
+  const f = async (url) => {
+    pedidos.push(url)
+    const u = new URL(url)
+    const pag = Number(u.searchParams.get('pagina') || 1), tam = Number(u.searchParams.get('tamanho_da_pagina') || 50)
+    const pagina = (l) => ({ data: l.slice((pag - 1) * tam, pag * tam), total_pages: Math.max(1, Math.ceil(l.length / tam)), total_items: l.length, page_number: pag, page_size: tam })
+    let corpo
+    if (formato === 'torto') corpo = { resultado: [] }
+    else if (u.pathname.endsWith('/projeto-investimento')) corpo = pagina(projetos)
+    else if (u.pathname.endsWith('/geometria')) corpo = pagina(geos)
+    else if (u.pathname.endsWith('/execucao-fisica')) corpo = pagina(execs[u.searchParams.get('id_projeto_investimento')] || [])
+    return { ok: true, status: 200, json: async () => corpo }
+  }
+  return { f, pedidos }
+}
+const PROJ = (id, nome, situacao, extra = {}) => ({ id_projeto_investimento: id, desc_nome: nome, situacao, uf_principal: 'AL', especie_intervencao: 'Construção',
+  dt_inicial_prevista: '2024-01-10', dt_final_prevista: '2025-06-30', investimentos_previstos: [{ vl_investimento_previsto: 1000000, desc_nome_fonte_recurso: 'Federal' }],
+  repassadores: [{ organizacao_repassador: 'FNDE' }], tomadores: [{ organizacao_tomador: 'MUNICIPIO DE MACEIO', cnpj_tomador: '12.200.135/0001-80' }], ...extra })
+
+teste('Obras federais: só as obras da cidade (mapa ou CNPJ), paradas primeiro, área certa e % feito', async () => {
+  const obras = require('./obras')
+  const projetos = [
+    PROJ('1', 'Construção de creche Proinfância', 'Paralisada'),
+    PROJ('2', 'UBS do bairro Jacintinho', 'Em execução', { repassadores: [{ organizacao_repassador: 'Fundo Nacional de Saúde' }], dt_final_prevista: '2027-12-31' }),
+    PROJ('3', 'Pavimentação em Arapiraca', 'Em execução', { tomadores: [{ organizacao_tomador: 'MUNICIPIO DE ARAPIRACA', cnpj_tomador: '12.198.693/0001-58' }] }),
+    PROJ('4', 'Quadra escolar coberta', 'Em execução', { tomadores: [] }), // sem mapa e sem CNPJ da prefeitura: fica fora da cidade
+    PROJ('5', 'Sistema de esgoto', 'Em execução'), // sem mapa, mas a prefeitura é a tomadora: entra; prazo vencido = atrasada
+    PROJ('6', 'Escola concluída', 'Concluída'),
+  ]
+  const geos = [{ id_projeto_investimento: '1', cod_ibge: 2704302, no_municipio: 'Maceió' }, { id_projeto_investimento: '2', cod_ibge: 2704302, no_municipio: 'Maceió' },
+    { id_projeto_investimento: '3', cod_ibge: 2700300, no_municipio: 'Arapiraca' }, { id_projeto_investimento: '6', cod_ibge: 2704302, no_municipio: 'Maceió' }]
+  const { f } = obrasFalso({ projetos, geos, execs: { 1: [{ percentual_execucao_fisica: 38.5, dt_atualizacao_execucao: '2026-03-01', motivos: [{ descricao_motivo: 'Abandono da empresa' }] }], 2: [{ percentual_execucao_fisica: 140 }] } })
+  obras._paraTeste({ fetch: f, espera: async () => {}, agora: '2026-12-16T12:00:00Z' })
+  const d = await obras.coletarObras({ tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' }, { cnpjEnte: '12200135000180' })
+  assert.deepStrictEqual(d.obras.map((o) => o.id), ['1', '5', '2', '6'], 'ordem: parada, atrasada, em execução, concluída; Arapiraca e a quadra sem dono ficam fora')
+  const creche = d.obras[0]
+  assert.strictEqual(creche.area, 'educacao'); assert.strictEqual(creche.percentual, 38.5); assert.deepStrictEqual(creche.motivos, ['Abandono da empresa'])
+  assert.strictEqual(d.obras.find((o) => o.id === '2').area, 'saude'); assert.strictEqual(d.obras.find((o) => o.id === '2').percentual, 100, '% acima de 100 vira 100')
+  assert.strictEqual(d.obras.find((o) => o.id === '5').area, 'saneamento'); assert.strictEqual(d.obras.find((o) => o.id === '5').atrasada, true)
+  assert.strictEqual(d.total.paradas, 1); assert.strictEqual(d.total.valor_parado, 1000000); assert.strictEqual(d.total.quantas, 4)
+  // estado: todas, com o resumo das cidades
+  const e = await obras.coletarObras({ tipo: 'estado', codigo: '27', nome: 'Alagoas', uf: 'AL' }, {})
+  assert.strictEqual(e.obras.length, 6); assert.strictEqual(e.cidades[0].nome, 'Maceió'); assert.strictEqual(e.cidades[0].paradas, 1)
+})
+
+teste('Obras federais: formato mudado ou estado sem obra dá erro claro; aviso quando a obra para ou passa do prazo, uma vez', async () => {
+  const obras = require('./obras'), alertas = require('./alertas')
+  obras._paraTeste({ fetch: obrasFalso({ projetos: [], geos: [], formato: 'torto' }).f, espera: async () => {} })
+  await assert.rejects(obras.coletarObras({ tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' }, {}), /mudou o formato/)
+  obras._paraTeste({ fetch: obrasFalso({ projetos: [], geos: [] }).f })
+  await assert.rejects(obras.coletarObras({ tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' }, {}), /nenhuma obra de AL/)
+  const antes = { coletado_em: 1, obras: [{ id: '1', nome: 'Creche', situacao: 'Em execução', area: 'educacao', valor: 1e6, cidades: ['Maceió'] }, { id: '2', nome: 'UBS', situacao: 'Em execução', area: 'saude', valor: 5e5, fim_previsto: '2026-12-10', atrasada: false }] }
+  const depois = { obras: [{ ...antes.obras[0], situacao: 'Paralisada', percentual: 38, motivos: ['Abandono da empresa'] }, { ...antes.obras[1], atrasada: true }, { id: '9', nome: 'Nova', situacao: 'Paralisada', area: 'outros', valor: 1 }] }
+  const inst = 'pref-obras'
+  assert.strictEqual(await alertas.gerarAlertas(inst, 'obras_federais', antes, depois), 2, 'obra nova na lista não é "parou agora"')
+  assert.strictEqual(await alertas.gerarAlertas(inst, 'obras_federais', antes, depois), 0, 'não pode repetir')
+  const a = dados.instituicoes_extensoes[inst].alertas_recursos['obra-1-Paralisada']
+  assert.ok(a && a.area === 'educacao' && a.area_nome === 'Educação' && /Abandono da empresa/.test(a.texto) && /38% feita/.test(a.texto))
+  const coleta = require('./coleta'), ia = require('./ia')
+  assert.ok(coleta.FONTES.some((x) => x.id === 'obras_federais')); assert.deepStrictEqual(coleta.QUADROS.obras, ['obras_federais']); assert.deepStrictEqual(ia.QUADROS.obras, ['obras_federais'])
+  assert.match(ler('functions/conferencia-coleta.js'), /'cauc', 'obras_federais'\]\) dados\[id\]/)
 })
 
 ;(async () => {
