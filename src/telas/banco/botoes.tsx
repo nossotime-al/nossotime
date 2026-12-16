@@ -180,7 +180,7 @@ function Atualizar() {
     fazer={async () => {
       const token = await auth.currentUser?.getIdToken()
       let ok = 0
-      for (const q of QUADROS) { try { const r = await fetch('https://us-central1-timeoperacao-eb6d2.cloudfunctions.net/atualizarDados', { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ inst: INST, quadro: q }) }); if (r.ok) ok++ } catch { /* segue */ } }
+      for (const q of QUADROS) { try { const r = await fetch('https://southamerica-east1-timeoperacao-eb6d2.cloudfunctions.net/atualizarDados', { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ inst: INST, quadro: q }) }); if (r.ok) ok++ } catch { /* segue */ } }
       setTimeout(() => location.reload(), 1500)
       return `${ok} de ${QUADROS.length} quadros atualizados. Recarregando…`
     }} />

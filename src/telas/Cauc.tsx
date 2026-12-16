@@ -10,6 +10,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Desatualizado } from './Desatualizado'
 import { Icone } from '../icones'
+import { Referente } from './Referente'
 
 type Situacao = 'em_dia' | 'vence_logo' | 'vencido' | 'pendente' | 'desabilitado' | 'sem_info'
 export type ItemCauc = { codigo: string; nome: string; oficial: string; area: string | null; grupo: string; situacao: Situacao; validade: string | null; dias?: number; pendente_desde?: string; dias_pendente?: number; valor_original?: string }
@@ -169,6 +170,7 @@ export function PainelCauc({ d, local, area }: { d: CaucDados | null | undefined
         </div>
       </div>
       {d.aviso && <p className="dica">{d.aviso}</p>}
+      <Referente d={d as unknown as Record<string, unknown>} />
       <p className="dp-data"><Icone n="relogio" t={13} /><span>Coletado {dia(d.coletado_em)} · CAUC, Tesouro Nacional · atualizado todo dia útil</span></p>
       <Desatualizado d={d} />
       {aberto && <Folha i={aberto} ente={ente} pesquisa={d.data_pesquisa} fechar={() => setAberto(null)} />}

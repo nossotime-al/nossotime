@@ -9,6 +9,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Desatualizado } from './Desatualizado'
 import { Icone } from '../icones'
+import { Referente } from './Referente'
 import { numBR } from '../lib/numero'
 
 export type Obra = {
@@ -154,6 +155,7 @@ export function PainelObras({ d, area, estado }: { d: ObrasFederais | null | und
         </div> : null}
       </div>
       {d.aviso && <p className="dica">{d.aviso}{d.parcial ? ' Nesta coleta parte das obras ficou sem o % feito; a próxima completa.' : ''}</p>}
+      <Referente d={d as unknown as Record<string, unknown>} />
       <p className="dp-data"><Icone n="relogio" t={13} /><span>Coletado {dia(d.coletado_em)} · Obrasgov.br, Ministério da Gestão · todo dia às 6h</span></p>
       <Desatualizado d={d} />
       {aberta && <Folha o={aberta} fechar={() => setAberta(null)} />}

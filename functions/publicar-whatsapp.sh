@@ -50,8 +50,12 @@ gcloud functions deploy avisoPush $base --entry-point=avisoPush --memory=256Mi -
   --trigger-event-filters-path-pattern=ref='/instituicoes/{inst}/orgaos/{org}/avisos/{uid}/{k}' \
   --update-env-vars="$W,WHATSAPP_MODELO_AVISO=${WHATSAPP_MODELO_AVISO:-aviso_trabalho},WHATSAPP_MODELO_CIENCIA=${WHATSAPP_MODELO_CIENCIA:-aviso_ciencia}" >/dev/null
 echo "OK avisoPush"
-gcloud functions deploy atualizarDados $base --entry-point=atualizarDados --memory=1Gi --max-instances=2 --timeout=1800s \
-  --trigger-http --allow-unauthenticated --update-env-vars="$W,PORTAL_TRANSPARENCIA_CHAVE=${PORTAL_TRANSPARENCIA_CHAVE:-}" >/dev/null
+# 16/12 (dono): o botão "Atualizar agora" roda em São Paulo, dentro do Brasil (os sites do governo só abrem do Brasil).
+# A versão antiga, nos Estados Unidos, sai depois que a de São Paulo está no ar.
+gcloud functions deploy atualizarDados --gen2 --region=southamerica-east1 --runtime=nodejs22 --source=. --quiet \
+  --entry-point=atualizarDados --memory=1Gi --max-instances=2 --timeout=1800s \
+  --trigger-http --allow-unauthenticated --update-env-vars="$W,NA_BRASIL=1,PORTAL_TRANSPARENCIA_CHAVE=${PORTAL_TRANSPARENCIA_CHAVE:-}" >/dev/null
+gcloud functions delete atualizarDados --gen2 --region=us-central1 --quiet >/dev/null 2>&1 || true
 echo "OK atualizarDados"
 aviso_teste
 echo "Endereço do webhook: $(gcloud functions describe whatsappWebhook --gen2 --region=us-central1 --format='value(serviceConfig.uri)')"

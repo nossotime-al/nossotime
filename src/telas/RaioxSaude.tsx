@@ -4,6 +4,7 @@ import { db } from '../lib/firebase'
 import { numBR } from '../lib/numero'
 import { Desatualizado } from './Desatualizado'
 import { Icone } from '../icones'
+import { Referente } from './Referente'
 
 /*
  * Raio-x da Saúde (dono 11/12): "um verdadeiro raio x para o gestor". Cada informação é um cartão da página Saúde, no
@@ -116,6 +117,7 @@ function Cab({ sec, tit, sub, p }: { sec: string; tit: string; sub: string; p?: 
 }
 const Rodape = ({ d }: { d?: { coletado_em?: number; fonte?: string; aviso?: string } | null }) => d ? <>
   {d.aviso && <p className="dp-aviso">{d.aviso}</p>}
+  <Referente d={d as unknown as Record<string, unknown>} />
   <p className="dp-data"><Icone n="relogio" t={13} /><span>Coletado em {dia(d.coletado_em)} · {d.fonte}</span></p>
   <Desatualizado d={d} />
 </> : null
