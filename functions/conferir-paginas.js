@@ -34,7 +34,8 @@ const dia = (t) => (t ? new Date(t).toLocaleString('pt-BR', { timeZone: 'America
         const idade = d.coletado_em ? ((Date.now() - d.coletado_em) / 864e5).toFixed(1) : '-'
         const atraso = d.coletado_em && (Date.now() - d.coletado_em) / 864e5 > interv[f] + 1.5 ? ' ATRASADA' : ''
         const extras = Object.keys(ind).filter((k) => k.startsWith(f + '_')).map((k) => `${k}:${contar(ind[k])}`).join(' ')
-        console.log(`   ${f.padEnd(24)} coletou ${dia(d.coletado_em)} (${idade} d, a cada ${interv[f]} d)${atraso} · números ${contar(d)} · chaves [${Object.keys(d).filter((k) => !META.has(k)).slice(0, 12).join(',')}]${d.erro ? ' · ERRO: ' + String(d.erro).slice(0, 160) : ''}${d.falhas_seguidas ? ' · seguidas ' + d.falhas_seguidas : ''}${extras ? ' · ' + extras : ''}`)
+        const resumo = contar(d) && contar(d) <= 40 ? ' · ' + JSON.stringify(d, (k, v) => (META.has(k) && k !== 'erro' ? undefined : typeof v === 'string' && v.length > 60 ? v.slice(0, 60) + '…' : v)).slice(0, 900) : ''
+        console.log(`   ${f.padEnd(24)} coletou ${dia(d.coletado_em)} (${idade} d, a cada ${interv[f]} d)${atraso} · números ${contar(d)} · chaves [${Object.keys(d).filter((k) => !META.has(k)).slice(0, 12).join(',')}]${d.erro ? ' · ERRO: ' + String(d.erro).slice(0, 160) : ''}${d.falhas_seguidas ? ' · seguidas ' + d.falhas_seguidas : ''}${extras ? ' · ' + extras : ''}${resumo}`)
       }
     })
   }
