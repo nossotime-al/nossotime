@@ -20,7 +20,7 @@ function contar(v, prof = 0) {
   for (const [k, x] of Object.entries(v)) if (!(prof === 0 && META.has(k))) n += contar(x, prof + 1)
   return n
 }
-const PAG = ['datasus', 'datasus2', 'ibge', 'emendas', 'siconfi', 'educmerenda', 'repasses', 'educacao', 'assistencia', 'transferencias', 'convenios', 'beneficios', 'compras', 'emprego', 'seguranca']
+const PAG = ['datasus', 'datasus2', 'educacao', 'educmerenda', 'assistencia', 'beneficios', 'seguranca', 'emendas', 'emendaspix', 'transferencias', 'convenios', 'repasses', 'siconfi', 'cauc', 'compras', 'obras', 'emprego', 'ibge'] // mesma ordem das páginas por assunto (dono 16/12)
 const dia = (t) => (t ? new Date(t).toLocaleString('pt-BR', { timeZone: 'America/Maceio', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '-')
 ;(async () => {
   const clientes = Object.values((await admin.database().ref('timeadm/clientes').get()).val() || {}).filter((c) => c && c.id && c.status !== 'suspenso')

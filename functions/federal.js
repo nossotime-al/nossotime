@@ -554,5 +554,5 @@ const FONTES_FEDERAIS = [
 
 module.exports = {
   FONTES_FEDERAIS, MINISTERIOS, coletarTransferencias, coletarConvenios, coletarBeneficios, coletarEmendas,
-  ministerioDe, destinoDe, resumoMes, ehMerenda, merendaDosMeses, chaveSegura, ehDoMunicipio, ehDoEstado, ehPrivado, daPrefeitura, doGoverno, VERSAO_TRANSF, valor, diaIso, mesesAtras, _paraTeste,
+  cidadesDaUf, ministerioDe, destinoDe, resumoMes, ehMerenda, merendaDosMeses, chaveSegura, ehDoMunicipio, ehDoEstado, ehPrivado, daPrefeitura, doGoverno, VERSAO_TRANSF, valor, diaIso, mesesAtras, _paraTeste,
 }

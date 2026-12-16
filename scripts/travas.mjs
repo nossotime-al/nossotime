@@ -1012,7 +1012,7 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     Boolean(fx) && fx.siglaDe('Secretaria Municipal de Saude', 'saude') === 'SMS' && fx.siglaDe('Secretaria Municipal de Educacao - Semed', 'educacao') === 'SEMED'
     && fx.curto('Secretaria Municipal de Infraestrutura') === 'Infraestrutura' && fx.curto('Fundo Municipal de Saude') === 'Saude')
   trava('Compras: quadro na grade e página do painel, com status e análise da IA',
-    /\{ id: 'compras', nome: 'Compras e contratos', icone: 'sacola' \}/.test(dt) && /if \(id === 'compras'\) return statusCompras\(cc, area\)/.test(dt)
+    /\{ id: 'compras', nome: 'Compras e contratos', icone: 'sacola', assunto: 'Contas e compras' \}/.test(dt) && /if \(id === 'compras'\) return statusCompras\(cc, area\)/.test(dt)
     && /\{atual === 'compras' && <PainelCompras d=\{cc\} area=\{area\}/.test(dt) && !/'compras'\]\.includes\(atual\)/.test(dt) && /sacola: 'M/.test(ler('src/icones.tsx')))
   trava('Compras: secretário vê só a pasta dele (secretarias, compras e o número do quadro)',
     (cc.match(/!area \|\| s\.area === area/g) || []).length >= 2 && /\(!area \|\| c\.area === area\)/.test(cc) && /c\.area === area\)\.length/.test(cc))
@@ -1029,7 +1029,7 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
 {
   const em = ler('src/telas/EducacaoMerenda.tsx'), dt = ler('src/telas/DadosTela.tsx'), eg = ler('functions/educacao-gasto.js'), co = ler('functions/coleta.js')
   trava('Educação e merenda: quadro na grade (só para quem vê Educação) e página do painel, com status e análise da IA',
-    /\{ id: 'educmerenda', nome: 'Educação e merenda', icone: 'livro', areas: \['educacao'\] \}/.test(dt) && /if \(id === 'educmerenda'\) return statusEducMerenda\(eg\)/.test(dt)
+    /\{ id: 'educmerenda', nome: 'Educação e merenda', icone: 'livro', areas: \['educacao'\], assunto: 'Educação' \}/.test(dt) && /if \(id === 'educmerenda'\) return statusEducMerenda\(eg\)/.test(dt)
     && /\{atual === 'educmerenda' && <PainelEducMerenda d=\{eg\}/.test(dt) && /useNo<EducacaoGasto>\(`\$\{base\}\/educacao_gasto`\)/.test(dt)
     && /QUADROS\.educmerenda = \['educacao_gasto'\]/.test(ler('functions/ia.js')) && /AREA_QUADRO\.educmerenda = 'educacao'/.test(ler('functions/ia.js')))
   const links = [...em.matchAll(/https?:\/\/[^'"`\s)]+/g)].map((m) => m[0])
@@ -1052,7 +1052,7 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
 {
   const ef = ler('src/telas/EmpregoFormal.tsx'), dt = ler('src/telas/DadosTela.tsx'), cg = ler('functions/caged.js'), co = ler('functions/coleta.js'), iaS = ler('functions/ia.js')
   trava('Emprego formal: quadro na grade (para quem vê Trabalho), página do painel, status e análise da IA',
-    /\{ id: 'emprego', nome: 'Emprego formal', icone: 'maleta', areas: \['trabalho'\] \}/.test(dt) && /if \(id === 'emprego'\) return statusEmprego\(ec\)/.test(dt)
+    /\{ id: 'emprego', nome: 'Emprego formal', icone: 'maleta', areas: \['trabalho'\], assunto: 'Economia e população' \}/.test(dt) && /if \(id === 'emprego'\) return statusEmprego\(ec\)/.test(dt)
     && /\{atual === 'emprego' && <PainelEmprego d=\{ec\}/.test(dt) && /useNo<EmpregoCaged>\(`\$\{base\}\/emprego_caged`\)/.test(dt) && /maleta: 'M/.test(ler('src/icones.tsx'))
     && /QUADROS\.emprego = \['emprego_caged'\]/.test(iaS) && /AREA_QUADRO\.emprego = 'trabalho'/.test(iaS)
     && [dt, iaS, ler('functions/pncp.js')].every((s) => /if \(\/trabalho\|emprego\|desenvolvimento econ\/\.test\(n\)\) return 'trabalho'/.test(s)))
@@ -1088,7 +1088,7 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
 {
   const sp = ler('src/telas/SegurancaPublica.tsx'), dt = ler('src/telas/DadosTela.tsx'), sn = ler('functions/sinesp.js'), co = ler('functions/coleta.js'), iaS = ler('functions/ia.js')
   trava('Segurança pública: quadro na grade (para quem vê Segurança), página do painel, status e análise da IA',
-    /\{ id: 'seguranca', nome: 'Segurança pública', icone: 'escudo', areas: \['seguranca-publica'\] \}/.test(dt) && /if \(id === 'seguranca'\) return statusSeguranca\(sg\)/.test(dt)
+    /\{ id: 'seguranca', nome: 'Segurança pública', icone: 'escudo', areas: \['seguranca-publica'\], assunto: 'Segurança' \}/.test(dt) && /if \(id === 'seguranca'\) return statusSeguranca\(sg\)/.test(dt)
     && /\{atual === 'seguranca' && <PainelSeguranca d=\{sg\}/.test(dt) && /useNo<SegurancaSinesp>\(`\$\{base\}\/seguranca_sinesp`\)/.test(dt) && /escudo: 'M/.test(ler('src/icones.tsx'))
     && /QUADROS\.seguranca = \['seguranca_sinesp'\]/.test(iaS) && /AREA_QUADRO\.seguranca = 'seguranca-publica'/.test(iaS)
     && [dt, iaS, ler('functions/pncp.js')].every((s) => /if \(\/seguranca\/\.test\(n\)\) return 'seguranca-publica'/.test(s)))
@@ -1118,7 +1118,7 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
 {
   const ca = ler('src/telas/Cauc.tsx'), dt = ler('src/telas/DadosTela.tsx'), cj = ler('functions/cauc.js'), al = ler('functions/alertas.js')
   trava('CAUC: quadro para todos, página do painel, status, análise e alertas na própria página',
-    /\{ id: 'cauc', nome: 'Situação no CAUC', icone: 'cadeado-aberto' \}/.test(dt) && /if \(id === 'cauc'\) return statusCauc\(ca\)/.test(dt)
+    /\{ id: 'cauc', nome: 'Situação no CAUC', icone: 'cadeado-aberto', assunto: 'Contas e compras' \}/.test(dt) && /if \(id === 'cauc'\) return statusCauc\(ca\)/.test(dt)
     && /\{atual === 'cauc' && <PainelCauc d=\{ca\} area=\{area\}/.test(dt) && /useNo<CaucDados>\(`\$\{base\}\/cauc`\)/.test(dt)
     && /QUADROS\.cauc = \['cauc'\]/.test(ler('functions/ia.js')) && /cauc: \['cauc'\]/.test(ler('src/telas/Painel.tsx')))
   const links = [...ca.matchAll(/https?:\/\/[^'"`\s)]+/g)].map((m) => m[0])
@@ -1134,8 +1134,8 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
 // Item 2 da varredura de dados públicos (dono aprovou 16/12): obras federais do Obrasgov.br, página 19 (antes do CAUC, na 20).
 {
   const ob = ler('src/telas/ObrasFederais.tsx'), dt = ler('src/telas/DadosTela.tsx'), oj = ler('functions/obras.js')
-  trava('Obras federais: quadro antes do CAUC (páginas 19 e 20), status, página, análise e alertas na própria página',
-    dt.indexOf("{ id: 'obras', nome: 'Obras federais', icone: 'contas' }") > 0 && dt.indexOf("{ id: 'obras', nome: 'Obras federais'") < dt.indexOf("{ id: 'cauc', nome: 'Situação no CAUC'")
+  trava('Obras federais: quadro no assunto Obras e cidade, status, página, análise e alertas na própria página',
+    dt.indexOf("{ id: 'obras', nome: 'Obras federais', icone: 'contas', assunto: 'Obras e cidade' }") > 0
     && /if \(id === 'obras'\) return statusObras\(ob, area\)/.test(dt) && /\{atual === 'obras' && <PainelObras d=\{ob\} area=\{area\}/.test(dt)
     && /QUADROS\.obras = \['obras_federais'\]/.test(ler('functions/ia.js')) && /obras: \['obras_federais'\]/.test(ler('src/telas/Painel.tsx')))
   const links = [...ob.matchAll(/https?:\/\/[^'"`\s)]+/g)].map((m) => m[0])
@@ -1145,6 +1145,38 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   trava('Obras federais: só a cidade do cliente (mapa ou CNPJ), nome decide a área antes de quem repassou, formato mudado dá erro',
     /areaDoTexto\(oQue\) \|\| areaDoTexto\(quem\)/.test(oj) && /c\.codigo\.slice\(0, 6\) === String\(lugar\.codigo\)\.slice\(0, 6\)/.test(oj)
     && /mudou o formato da resposta/.test(oj) && /não trouxe nenhuma obra de/.test(oj) && /Obras federais: só as obras da cidade/.test(ler('functions/testar-dados-publicos.js')))
+}
+
+// Item 3 da varredura de dados públicos (dono aprovou 16/12): emendas PIX (Transferegov.br), no assunto Dinheiro que chega.
+{
+  const px = ler('src/telas/EmendasPix.tsx'), dt = ler('src/telas/DadosTela.tsx'), pj = ler('functions/emendas-pix.js'), al = ler('functions/alertas.js')
+  trava('Emendas PIX: quadro em Dinheiro que chega, logo depois das emendas, com status, página, análise e alertas na própria página',
+    dt.indexOf("{ id: 'emendaspix', nome: 'Emendas PIX', icone: 'dinheiro', assunto: 'Dinheiro que chega' }") > dt.indexOf("{ id: 'emendas', nome: 'Emendas parlamentares'")
+    && /if \(id === 'emendaspix'\) return statusPix\(px, area\)/.test(dt) && /\{atual === 'emendaspix' && <PainelEmendasPix d=\{px\} area=\{area\}/.test(dt)
+    && /QUADROS\.emendaspix = \['emendas_pix'\]/.test(ler('functions/ia.js')) && /emendaspix: \['emendas_pix'\]/.test(ler('src/telas/Painel.tsx')))
+  const links = [...px.matchAll(/https?:\/\/[^'"`\s)]+/g)].map((m) => m[0])
+  trava('Emendas PIX: único botão para fora é o Transferegov.br no gov.br; secretário só vê a área dele; a tela só lê',
+    links.length === 1 && /^https:\/\/www\.gov\.br\/transferegov\//.test(links[0]) && /href=\{LINK_PIX\} target="_blank" rel="noopener noreferrer"/.test(px)
+    && /const base = area \? d\.planos\.filter\(\(p\) => p\.area === area\) : d\.planos/.test(px) && !/from 'firebase\/database'/.test(px) && /onClick=\{\(\) => abrir\(p\)\}/.test(px))
+  trava('Emendas PIX: pago só com ordem bancária, impedido não gasta consulta, aviso de dinheiro com as linhas de transparência',
+    /const ob = obs\.find\(\(o\) => o\.numero_ordem_bancaria \|\| o\.data_emissao_ob\)/.test(pj) && /situacaoDo\(p\)\.situacao !== 'impedido' && Date\.now\(\) < ate/.test(pj)
+    && /mudou o formato da resposta/.test(pj) && /a\.tipo === 'emenda_pix' \? linhasPix\(a, alerta\.data\)/.test(al) && /`Quem recebeu: \$\{a\.para \|\| '-'\}`/.test(al)
+    && /Emendas PIX: planos da cidade/.test(ler('functions/testar-dados-publicos.js')))
+}
+
+// ---- 16/12 (dono: "dados por assunto... se no 4 está toda saúde, completa saúde no 5"; faixas 4 a 20, 21 a 30, 31 a 50 para sobrar barra) ----
+{
+  const dt = ler('src/telas/DadosTela.tsx'), me = ler('src/telas/MesaEditavel.tsx')
+  const lista = dt.slice(dt.indexOf('const FONTES = ['), dt.indexOf('] as const', dt.indexOf('const FONTES = [')))
+  const assuntos = [...lista.matchAll(/\{ id: '([a-z0-9_]+)'[^\n]*\}/g)].filter((m) => !['metas', 'mais'].includes(m[1])).map((m) => (m[0].match(/assunto: '([^']+)'/) ?? [])[1] ?? '')
+  // cada assunto aparece num bloco só (nada de Saúde, Educação, Saúde de novo) e toda página tem assunto
+  const blocos = assuntos.filter((a, k) => a !== assuntos[k - 1])
+  trava('Dados por assunto: toda página de dados tem assunto e cada assunto fica junto, sem misturar',
+    assuntos.length >= 17 && assuntos.every(Boolean) && new Set(blocos).size === blocos.length
+    && /assunto: \('assunto' in f \? f\.assunto : ''\) as string/.test(dt))
+  trava('Faixas da barra: 4 a 20, 21 a 30, 31 a 50 (um botão por faixa) e a lista separada por assunto',
+    /FAIXAS_DADOS[^=]*= \[\[PAGINAS \+ 1, 20\], \[21, 30\], \[31, 50\], \[51, 999\]\]/.test(me) && /faixas\.map\(\(\[ini, fim\], fx\) =>/.test(me)
+    && /paginasDados!\.slice\(ini - PAGINAS - 1, fim - PAGINAS\)/.test(me) && /className="livro-assunto"/.test(me))
 }
 
 // ---- 15/12 (dono: "tire gerar relatórios do chat, proíba prints... identificação de quem gerou nas bordas") ----
