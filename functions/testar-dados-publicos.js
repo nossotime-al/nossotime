@@ -1089,7 +1089,98 @@ teste('Obras federais: formato mudado ou estado sem obra dá erro claro; aviso q
   assert.ok(a && a.area === 'educacao' && a.area_nome === 'Educação' && /Abandono da empresa/.test(a.texto) && /38% feita/.test(a.texto))
   const coleta = require('./coleta'), ia = require('./ia')
   assert.ok(coleta.FONTES.some((x) => x.id === 'obras_federais')); assert.deepStrictEqual(coleta.QUADROS.obras, ['obras_federais']); assert.deepStrictEqual(ia.QUADROS.obras, ['obras_federais'])
-  assert.match(ler('functions/conferencia-coleta.js'), /'cauc', 'obras_federais'\]\) dados\[id\]/)
+  assert.match(ler('functions/conferencia-coleta.js'), /'cauc', 'obras_federais'[^\]]*\]\) dados\[id\]/)
+})
+
+// Item 3 (16/12): emendas PIX do Transferegov. Formato e números conferidos com Maceió de verdade (beneficiário 3932, plano 4855).
+function pixFalso({ benef, planos, porPlano = {}, formato = 'ok' }) {
+  const pedidos = []
+  const pagina = (l) => ({ data: l, total_pages: 1, total_items: l.length, page_number: 1, page_size: l.length })
+  const f = async (url) => {
+    pedidos.push(url)
+    const u = new URL(url), q = (k) => u.searchParams.get(k)
+    if (formato === 'torto') return { ok: true, status: 200, json: async () => ({ itens: [] }) }
+    let l = []
+    if (u.pathname.endsWith('/beneficiarios-especiais')) l = benef
+    else if (u.pathname.endsWith('/planos-acao-especiais')) l = planos.filter((p) => String(p.id_beneficiario) === q('id_beneficiario'))
+    else if (u.pathname.endsWith('/executores-especiais')) l = (porPlano[q('id_plano_acao')] || {}).exec || []
+    else if (u.pathname.endsWith('/empenhos-especiais')) l = (porPlano[q('id_plano_acao')] || {}).emp || []
+    else if (u.pathname.endsWith('/documentos-habeis-especiais')) l = Object.values(porPlano).flatMap((x) => x.dh || []).filter((d) => String(d.id_empenho) === q('id_empenho'))
+    else if (u.pathname.endsWith('/ordens-pagamentos-ordens-bancarias-especiais')) l = Object.values(porPlano).flatMap((x) => x.ob || []).filter((o) => String(o.id_dh) === q('id_dh'))
+    else if (u.pathname.endsWith('/relatorios-gestao-novos-especiais')) l = Object.values(porPlano).flatMap((x) => x.rel || []).filter((r) => String(r.id_executor) === q('id_executor'))
+    return { ok: true, status: 200, json: async () => pagina(l) }
+  }
+  return { f, pedidos }
+}
+const BENEF = [{ id_beneficiario: 3932, uf_beneficiario: 'AL', nome_beneficiario: 'MUNICIPIO DE MACEIO', cnpj_beneficiario: '12200135000180' },
+  { id_beneficiario: 10290, uf_beneficiario: 'AL', nome_beneficiario: 'ESTADO DE ALAGOAS', cnpj_beneficiario: '12200176000176' },
+  { id_beneficiario: 77, uf_beneficiario: 'AL', nome_beneficiario: 'MUNICIPIO DE ARAPIRACA', cnpj_beneficiario: '12198693000158' }]
+const PLANO = (id, benef, extra = {}) => ({ id_plano_acao: id, codigo_plano_acao: `0903-${id}`, ano_plano_acao: 2025, situacao_plano_acao: 'CIENTE', id_beneficiario: benef,
+  nome_parlamentar_emenda_plano_acao: 'Paulão', numero_emenda_parlamentar_plano_acao: '202029730007', valor_custeio_plano_acao: 0.0, valor_investimento_plano_acao: 100000.0,
+  codigo_descricao_areas_politicas_publicas_plano_acao: '19-Ciência e Tecnologia / 572-Desenvolvimento Tecnológico e Engenharia', motivo_impedimento_plano_acao: null, nome_objeto: null, ...extra })
+const PIX_PLANOS = [
+  PLANO(4855, 3932),
+  PLANO(98177, 3932, { ano_plano_acao: 2026, situacao_plano_acao: 'IMPEDIDO', nome_parlamentar_emenda_plano_acao: 'Dra. Eudócia', valor_investimento_plano_acao: 9527125, codigo_descricao_areas_politicas_publicas_plano_acao: null, nome_objeto: 'Custeio do Piso da Atenção Primária', motivo_impedimento_plano_acao: 'Plano de trabalho rejeitado' }),
+  PLANO(75762, 3932, { nome_parlamentar_emenda_plano_acao: 'Rodrigo Cunha', valor_investimento_plano_acao: 4207136.67, codigo_descricao_areas_politicas_publicas_plano_acao: '15-Urbanismo / 451-Infra-Estrutura Urbana', nome_objeto: 'Áreas de lazer' }),
+  PLANO(41494, 10290, { nome_parlamentar_emenda_plano_acao: 'Fernando Collor', valor_custeio_plano_acao: 4492809, valor_investimento_plano_acao: 892157, codigo_descricao_areas_politicas_publicas_plano_acao: '10-Saúde / 302-Assistência Hospitalar e Ambulatorial' }),
+  PLANO(5000, 77, { situacao_plano_acao: 'IMPEDIDO', valor_investimento_plano_acao: 300000 }),
+]
+const PIX_POR_PLANO = {
+  4855: { exec: [{ id_executor: 24004, nome_executor: 'Município de Maceió', objeto_executor: 'Modernização da gestão', id_plano_acao: 4855 }],
+    emp: [{ id_empenho: 5233, valor_empenho: 100000.0, id_plano_acao: 4855 }], dh: [{ id_dh: 22920, valor_dh: 100000.0, id_empenho: 5233 }],
+    ob: [{ id_op_ob: 1766, numero_ordem_bancaria: '2020OB801983', data_emissao_ob: '2020-12-24', id_dh: 22920 }],
+    rel: [{ id_relatorio_gestao_novo: 28589, data_relatorio_gestao_novo: '2026-10-19', tipo_relatorio_gestao_novo: 'Final', valor_executado_relatorio_gestao_novo: 99889.78, valor_pendente_relatorio_gestao_novo: 110.22, situacao_relatorio_gestao_novo: 'Em elaboração', id_executor: 24004 }] },
+  75762: { exec: [{ id_executor: 30001, nome_executor: 'Município de Maceió', id_plano_acao: 75762 }], emp: [{ id_empenho: 7001, valor_empenho: 4207136.67 }],
+    dh: [{ id_dh: 8001, valor_dh: 2000000, id_empenho: 7001 }], ob: [{ numero_ordem_bancaria: '2025OB1', data_emissao_ob: '2025-11-03', id_dh: 8001 }] },
+}
+
+teste('Emendas PIX: planos da cidade, área pela função ou pelo objeto, pago só com ordem bancária, prestação de contas', async () => {
+  const pix = require('./emendas-pix')
+  const { f, pedidos } = pixFalso({ benef: BENEF, planos: PIX_PLANOS, porPlano: PIX_POR_PLANO })
+  pix._paraTeste({ fetch: f, espera: async () => {} })
+  const d = await pix.coletarEmendasPix({ tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' }, { cnpjEnte: '12200135000180' })
+  assert.strictEqual(d.beneficiario.id, 3932); assert.strictEqual(d.planos.length, 3, 'só os planos de Maceió')
+  assert.deepStrictEqual(d.planos.map((p) => p.id), ['98177', '75762', '4855'], 'impedida primeiro, depois sem prestação de contas, depois as outras')
+  const [imp, lazer, ti] = d.planos
+  assert.strictEqual(imp.situacao, 'impedido'); assert.strictEqual(imp.area, 'saude', 'sem função: "Piso da Atenção Primária" é Saúde'); assert.strictEqual(imp.motivo, 'Plano de trabalho rejeitado')
+  assert.ok(!pedidos.some((u) => /id_plano_acao=98177/.test(u)), 'plano impedido não gasta consulta de pagamento')
+  assert.strictEqual(lazer.area, 'urbanismo'); assert.strictEqual(lazer.pago, 2000000); assert.strictEqual(lazer.prestacao, 'falta'); assert.strictEqual(lazer.pago_em, '2025-11-03')
+  assert.strictEqual(ti.area, 'ciencia-e-tecnologia'); assert.strictEqual(ti.area_nome, 'Ciência e Tecnologia'); assert.strictEqual(ti.pago, 100000)
+  assert.strictEqual(ti.prestacao, 'em_elaboracao'); assert.strictEqual(ti.relatorio.executado, 99889.78); assert.strictEqual(ti.executor, 'Município de Maceió')
+  assert.strictEqual(d.resumo.impedidos, 1); assert.strictEqual(d.resumo.falta_prestar, 1); assert.strictEqual(d.resumo.pago, 2100000)
+  assert.strictEqual(Math.round(d.resumo.valor), Math.round(9527125 + 4207136.67 + 100000))
+  // estado: os planos do próprio Estado e quanto cada cidade recebeu
+  const e = await pix.coletarEmendasPix({ tipo: 'estado', codigo: '27', nome: 'Alagoas', uf: 'AL' }, { cnpjEnte: '12200176000176', cidadesIbge: [{ codigo: '2704302', nome: 'Maceió' }, { codigo: '2700300', nome: 'Arapiraca' }] })
+  assert.strictEqual(e.planos.length, 1); assert.strictEqual(e.planos[0].area, 'saude'); assert.strictEqual(e.planos[0].valor, 4492809 + 892157)
+  assert.deepStrictEqual(e.cidades.map((c) => c.nome), ['Maceió', 'Arapiraca']); assert.strictEqual(e.cidades[1].impedidos, 1)
+})
+
+teste('Emendas PIX: formato mudado ou cliente ausente dá erro claro; pagamento sem tempo fica com o anterior; avisos uma vez', async () => {
+  const pix = require('./emendas-pix'), alertas = require('./alertas')
+  pix._paraTeste({ fetch: pixFalso({ benef: BENEF, planos: [], formato: 'torto' }).f, espera: async () => {} })
+  await assert.rejects(pix.coletarEmendasPix({ tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' }, {}), /mudou o formato/)
+  pix._paraTeste({ fetch: pixFalso({ benef: BENEF.slice(1), planos: PIX_PLANOS }).f })
+  await assert.rejects(pix.coletarEmendasPix({ tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' }, { cnpjEnte: '12200135000180' }), /Não achei Maceió/)
+  // sem tempo: o pago vem da rodada anterior e o aviso diz que é parcial
+  pix._paraTeste({ fetch: pixFalso({ benef: BENEF, planos: PIX_PLANOS, porPlano: PIX_POR_PLANO }).f })
+  const antigo = { planos: [{ id: '75762', pago: 1500000, pago_em: '2025-10-01', executor: 'Município de Maceió', empenhado: 4207136.67, relatorio: null }] }
+  const lento = await pix.coletarEmendasPix({ tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' }, { cnpjEnte: '12200135000180', antigo, prazoMs: -1 })
+  assert.strictEqual(lento.parcial, true); assert.strictEqual(lento.planos.find((p) => p.id === '75762').pago, 1500000)
+  // avisos: pago novo (com as linhas de transparência), ficou impedido, recebeu e não prestou contas; nada repete
+  const novo = await pix.coletarEmendasPix({ tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' }, { cnpjEnte: '12200135000180' })
+  const antes = { coletado_em: 1, planos: novo.planos.map((p) => (p.id === '75762' ? { ...p, pago: 1500000, prestacao: 'enviada' } : p.id === '98177' ? { ...p, situacao: 'ciente' } : p)) }
+  const inst = 'pref-pix'
+  assert.strictEqual(await alertas.gerarAlertas(inst, 'emendas_pix', antes, novo), 3)
+  assert.strictEqual(await alertas.gerarAlertas(inst, 'emendas_pix', antes, novo), 0, 'não pode repetir')
+  const al = dados.instituicoes_extensoes[inst].alertas_recursos
+  const pago = al['pix-75762-2000000']
+  assert.ok(pago && pago.valor === 500000 && pago.area === 'urbanismo')
+  assert.ok(pago.detalhes.some((l) => /^De onde veio: .*Rodrigo Cunha/.test(l)) && pago.detalhes.some((l) => /^Quem recebeu: Município de Maceió$/.test(l)) && pago.detalhes.some((l) => /^Total: /.test(l)) && pago.detalhes.some((l) => /^O que é: /.test(l)))
+  assert.ok(/Plano de trabalho rejeitado/.test(al['pix-imp-98177-IMPEDIDO'].texto)); assert.ok(al['pix-prestar-75762'])
+  assert.strictEqual(await alertas.gerarAlertas('pref-pix2', 'emendas_pix', null, novo), 0, 'primeira coleta não avisa')
+  const coleta = require('./coleta'), ia = require('./ia')
+  assert.ok(coleta.FONTES.some((x) => x.id === 'emendas_pix')); assert.deepStrictEqual(coleta.QUADROS.emendaspix, ['emendas_pix']); assert.deepStrictEqual(ia.QUADROS.emendaspix, ['emendas_pix'])
+  assert.match(ler('functions/conferencia-coleta.js'), /'obras_federais', 'emendas_pix'\]\) dados\[id\]/)
 })
 
 ;(async () => {

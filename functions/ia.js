@@ -225,6 +225,9 @@ QUADROS.cauc = ['cauc']
 QUADROS.obras = ['obras_federais']
 NOMES_QUADRO.obras = 'Obras com dinheiro federal (Obrasgov.br): paradas, inacabadas, atrasadas, em execução e concluídas, por área, com valor e % feito'
 NOMES_QUADRO.cauc = 'Situação no CAUC do Tesouro Nacional: requisitos para receber convênio e transferência voluntária da União (pendências, o que vence logo e há quanto tempo)'
+// Item 3 da varredura (dono 16/12): emendas PIX (transferências especiais), plano de ação, pago e prestação de contas; todos veem
+QUADROS.emendaspix = ['emendas_pix']
+NOMES_QUADRO.emendaspix = 'Emendas PIX (transferências especiais do Transferegov.br): planos de ação, quem indicou, área, valor, o que já foi pago, planos impedidos (e o motivo) e prestação de contas (relatório de gestão) que falta'
 // Dono 16/12 ("todo painel tem que ter análise, mesmo que os números sejam fixos"): Metas também tem análise. Vão os números
 // que ganham meta (os mesmos de src/telas/Metas.tsx) e, em analiseDados, as metas salvas do cliente.
 QUADROS.metas = ['educacao_inep', 'alfabetizacao', 'pni', 'siconfi']

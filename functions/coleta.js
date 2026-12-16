@@ -735,6 +735,19 @@ const FONTES = [
       return require('./obras').coletarObras(lugar, { cnpjEnte: e.cnpj, prazoMs })
     },
   },
+  {
+    // Item 3 da varredura (dono aprovou 16/12): emendas PIX (transferências especiais do Transferegov), com plano de ação,
+    // o que já foi pago e a prestação de contas (relatório de gestão). O CNPJ do ente acha o beneficiário certo.
+    id: 'emendas_pix',
+    nome: 'Emendas PIX (Transferegov)',
+    async coletar(lugar, { limiteMs, antigo }) {
+      const e = (await entes().catch(() => new Map())).get(String(lugar.codigo)) || {}
+      const prazoMs = Math.max(60e3, Math.round((limiteMs || LIMITE_MIN.emendas_pix * 60e3) * 0.75))
+      // no estado, os nomes certos das cidades (com acento) vêm do IBGE; se o IBGE falhar, fica o nome do Transferegov
+      const cidadesIbge = lugar.tipo === 'estado' ? await require('./federal').cidadesDaUf(lugar.uf).catch(() => []) : []
+      return require('./emendas-pix').coletarEmendasPix(lugar, { cnpjEnte: e.cnpj, antigo, prazoMs, cidadesIbge })
+    },
+  },
 ]
 
 /* ------------------------------------------------------------------ rodada */
@@ -749,7 +762,7 @@ const DEPOIS = { pni: 'sinasc', educacao_gasto: 'transferencias_federais' } // a
 // raio-x: na sonda de 11/12 cada fonte levou de 2 a 90 segundos; o limite dá folga sem passar da trava da coleta diária
 const LIMITE_MIN = { pni: 40, sisvan: 60, educacao_inep: 20, repasses_estado: 15, cadunico: 15, emendas: 15,
   rx_hospitais: 3, rx_estrutura: 3, rx_producao: 3, rx_evitaveis: 2, rx_vida: 3, rx_doencas: 4, rx_cancer: 2, rx_aps: 3, rx_planos: 3,
-  transferencias_federais: 8, convenios_federais: 5, beneficios_federais: 5, compras_pncp: 8, educacao_gasto: 5, emprego_caged: 45, seguranca_sinesp: 20, cauc: 5, obras_federais: 12 }
+  transferencias_federais: 8, convenios_federais: 5, beneficios_federais: 5, compras_pncp: 8, educacao_gasto: 5, emprego_caged: 45, seguranca_sinesp: 20, cauc: 5, obras_federais: 12, emendas_pix: 12 }
 const LIMITE_PADRAO = 10
 const seg = (t) => `${Math.round((Date.now() - t) / 1000)}s`
 const hora = () => new Date().toISOString().slice(11, 19)
@@ -869,7 +882,7 @@ const SO_COLETA_DIARIA = ['sisvan', 'emprego_caged', 'seguranca_sinesp'] // arqu
 const QUADROS = { ibge: ['alfabetizacao', 'ibge_perfil'], emendas: ['emendas'], siconfi: ['siconfi'], repasses: ['repasses_estado'],
   educacao: ['educacao_inep'], datasus: ['sih', 'sia', 'cnes', 'leitos', 'rx_hospitais', 'rx_estrutura', 'rx_producao', 'rx_evitaveis', 'rx_aps', 'rx_planos'],
   datasus2: ['sinan', 'pni', 'sim', 'sinasc', 'siscan', 'sisvan', 'rx_vida', 'rx_doencas', 'rx_cancer'], assistencia: ['cadunico'],
-  transferencias: ['transferencias_federais'], convenios: ['convenios_federais'], beneficios: ['beneficios_federais'], compras: ['compras_pncp'], educmerenda: ['educacao_gasto'], emprego: ['emprego_caged'], seguranca: ['seguranca_sinesp'], cauc: ['cauc'], obras: ['obras_federais'] }
+  transferencias: ['transferencias_federais'], convenios: ['convenios_federais'], beneficios: ['beneficios_federais'], compras: ['compras_pncp'], educmerenda: ['educacao_gasto'], emprego: ['emprego_caged'], seguranca: ['seguranca_sinesp'], cauc: ['cauc'], obras: ['obras_federais'], emendaspix: ['emendas_pix'] }
 functions.http('atualizarDados', async (req, res) => {
   const o = req.get('Origin') || ''
   if (ORIGENS.includes(o) || /^http:\/\/localhost:\d+$/.test(o)) res.set('Access-Control-Allow-Origin', o)

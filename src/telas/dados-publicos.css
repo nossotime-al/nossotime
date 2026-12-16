@@ -490,3 +490,4 @@ a.cc-pncp { display:flex; align-items:center; gap:8px; padding:0 16px; text-deco
 .ob-ficha p { margin:0; display:grid; gap:2px } .ob-ficha small { color:var(--suave); font-size:11.5px } .ob-ficha b { color:var(--texto); font-size:14px; overflow-wrap:anywhere }
 .ob-cid { cursor:default; grid-template-columns:1fr auto !important }
 @media (prefers-reduced-motion:reduce) { .ob-trilho i { animation:none } }
+.px-trava { color:var(--alerta); font-weight:700 }

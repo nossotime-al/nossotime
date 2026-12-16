@@ -1147,6 +1147,23 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     && /mudou o formato da resposta/.test(oj) && /não trouxe nenhuma obra de/.test(oj) && /Obras federais: só as obras da cidade/.test(ler('functions/testar-dados-publicos.js')))
 }
 
+// Item 3 da varredura de dados públicos (dono aprovou 16/12): emendas PIX (Transferegov.br), no assunto Dinheiro que chega.
+{
+  const px = ler('src/telas/EmendasPix.tsx'), dt = ler('src/telas/DadosTela.tsx'), pj = ler('functions/emendas-pix.js'), al = ler('functions/alertas.js')
+  trava('Emendas PIX: quadro em Dinheiro que chega, logo depois das emendas, com status, página, análise e alertas na própria página',
+    dt.indexOf("{ id: 'emendaspix', nome: 'Emendas PIX', icone: 'dinheiro', assunto: 'Dinheiro que chega' }") > dt.indexOf("{ id: 'emendas', nome: 'Emendas parlamentares'")
+    && /if \(id === 'emendaspix'\) return statusPix\(px, area\)/.test(dt) && /\{atual === 'emendaspix' && <PainelEmendasPix d=\{px\} area=\{area\}/.test(dt)
+    && /QUADROS\.emendaspix = \['emendas_pix'\]/.test(ler('functions/ia.js')) && /emendaspix: \['emendas_pix'\]/.test(ler('src/telas/Painel.tsx')))
+  const links = [...px.matchAll(/https?:\/\/[^'"`\s)]+/g)].map((m) => m[0])
+  trava('Emendas PIX: único botão para fora é o Transferegov.br no gov.br; secretário só vê a área dele; a tela só lê',
+    links.length === 1 && /^https:\/\/www\.gov\.br\/transferegov\//.test(links[0]) && /href=\{LINK_PIX\} target="_blank" rel="noopener noreferrer"/.test(px)
+    && /const base = area \? d\.planos\.filter\(\(p\) => p\.area === area\) : d\.planos/.test(px) && !/from 'firebase\/database'/.test(px) && /onClick=\{\(\) => abrir\(p\)\}/.test(px))
+  trava('Emendas PIX: pago só com ordem bancária, impedido não gasta consulta, aviso de dinheiro com as linhas de transparência',
+    /const ob = obs\.find\(\(o\) => o\.numero_ordem_bancaria \|\| o\.data_emissao_ob\)/.test(pj) && /situacaoDo\(p\)\.situacao !== 'impedido' && Date\.now\(\) < ate/.test(pj)
+    && /mudou o formato da resposta/.test(pj) && /a\.tipo === 'emenda_pix' \? linhasPix\(a, alerta\.data\)/.test(al) && /`Quem recebeu: \$\{a\.para \|\| '-'\}`/.test(al)
+    && /Emendas PIX: planos da cidade/.test(ler('functions/testar-dados-publicos.js')))
+}
+
 // ---- 16/12 (dono: "dados por assunto... se no 4 está toda saúde, completa saúde no 5"; faixas 4 a 20, 21 a 30, 31 a 50 para sobrar barra) ----
 {
   const dt = ler('src/telas/DadosTela.tsx'), me = ler('src/telas/MesaEditavel.tsx')
