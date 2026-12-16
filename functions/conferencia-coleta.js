@@ -195,6 +195,15 @@ function conferirCliente({ nome, resumo, lugar, dados = {}, avisos = [], fontes 
     if (s && s.notas && Object.values(s.notas).some((v) => !(v > 0 && v < 500))) out.push(`${nome}, SAEB: nota fora da escala (0 a 500); a planilha do INEP pode ter mudado`)
   }
 
+  // 14. contas de fim de mandato (item 6 da varredura, 16/12): a conta do caixa fecha e a nota CAPAG é uma nota válida
+  const cm = dados.contas_mandato
+  if (cm) {
+    const x = cm.caixa
+    if (x && !x.erro && Math.abs((x.caixa_bruto - x.obrigacoes) - x.caixa_liquido_antes) > Math.max(1000, Math.abs(x.caixa_bruto) * 0.01)) out.push(`${nome}, Contas de fim de mandato: caixa bruto menos obrigações não bate com o caixa líquido; a leitura do Anexo 5 pode estar errada`)
+    const c = cm.capag
+    if (c && !c.erro && !/^(A\+?|B\+?|C|D|n\.d\.)$/.test(c.nota)) out.push(`${nome}, CAPAG: nota "${c.nota}" não é uma nota do Tesouro; a planilha pode ter mudado`)
+  }
+
   // 4. avisos desta coleta: detalhes certos e só do cliente
   for (const a of avisos) {
     const pede = PEDE[a.tipo]
@@ -243,7 +252,7 @@ async function conferirColeta({ db, resultados, desde, FONTES, instituicaoDe, av
     const base = `instituicoes_extensoes/${r.inst}`
     const lugar = (await db().ref(`${base}/indicadores/lugar`).get()).val()
     const dados = {}
-    for (const id of ['convenios_federais', 'transferencias_federais', 'compras_pncp', 'educacao_gasto', 'emprego_caged', 'seguranca_sinesp', 'cauc', 'obras_federais', 'emendas_pix', 'mortes_bairro', 'educacao_aprendizagem']) dados[id] = (await db().ref(`${base}/indicadores/${id}`).get()).val()
+    for (const id of ['convenios_federais', 'transferencias_federais', 'compras_pncp', 'educacao_gasto', 'emprego_caged', 'seguranca_sinesp', 'cauc', 'obras_federais', 'emendas_pix', 'mortes_bairro', 'educacao_aprendizagem', 'contas_mandato']) dados[id] = (await db().ref(`${base}/indicadores/${id}`).get()).val()
     const avisos = Object.values((await db().ref(`${base}/alertas_recursos`).get()).val() || {}).filter((a) => a && a.criado_em >= desde)
     problemas.push(...conferirCliente({ nome, resumo: r, lugar: lugar && !lugar.erro ? lugar : null, dados, avisos, fontes: FONTES }))
   }

@@ -763,6 +763,13 @@ const FONTES = [
     intervaloDias: 7,
     coletar: (lugar) => require('./educacao-aprendizagem').coletarAprendizagem(lugar),
   },
+  {
+    // Item 6 da varredura (dono aprovou 16/12): contas de fim de mandato. Dívida (RGF Anexo 2), caixa e restos a pagar
+    // (RGF Anexo 5) do Siconfi e a nota CAPAG do Tesouro (functions/contas-mandato.js). Relatórios quadrimestrais.
+    id: 'contas_mandato',
+    nome: 'Contas de fim de mandato (Tesouro)',
+    coletar: (lugar) => require('./contas-mandato').coletarContasMandato(lugar),
+  },
 ]
 
 /* ------------------------------------------------------------------ rodada */
@@ -777,7 +784,7 @@ const DEPOIS = { pni: 'sinasc', educacao_gasto: 'transferencias_federais' } // a
 // raio-x: na sonda de 11/12 cada fonte levou de 2 a 90 segundos; o limite dá folga sem passar da trava da coleta diária
 const LIMITE_MIN = { pni: 40, sisvan: 60, educacao_inep: 20, repasses_estado: 15, cadunico: 15, emendas: 15,
   rx_hospitais: 3, rx_estrutura: 3, rx_producao: 3, rx_evitaveis: 2, rx_vida: 3, rx_doencas: 4, rx_cancer: 2, rx_aps: 3, rx_planos: 3,
-  transferencias_federais: 8, convenios_federais: 5, beneficios_federais: 5, compras_pncp: 8, educacao_gasto: 5, emprego_caged: 45, seguranca_sinesp: 20, cauc: 5, obras_federais: 12, emendas_pix: 12, mortes_bairro: 5, educacao_aprendizagem: 10 }
+  transferencias_federais: 8, convenios_federais: 5, beneficios_federais: 5, compras_pncp: 8, educacao_gasto: 5, emprego_caged: 45, seguranca_sinesp: 20, cauc: 5, obras_federais: 12, emendas_pix: 12, mortes_bairro: 5, educacao_aprendizagem: 10, contas_mandato: 8 }
 const LIMITE_PADRAO = 10
 const seg = (t) => `${Math.round((Date.now() - t) / 1000)}s`
 const hora = () => new Date().toISOString().slice(11, 19)
@@ -920,7 +927,7 @@ const SO_DO_BRASIL = ['pni', 'sisvan', 'repasses_estado']
 const QUADROS = { ibge: ['alfabetizacao', 'ibge_perfil'], emendas: ['emendas'], siconfi: ['siconfi'], repasses: ['repasses_estado'],
   educacao: ['educacao_inep'], datasus: ['sih', 'sia', 'cnes', 'leitos', 'rx_hospitais', 'rx_estrutura', 'rx_producao', 'rx_evitaveis', 'rx_aps', 'rx_planos'],
   datasus2: ['sinan', 'pni', 'sim', 'sinasc', 'siscan', 'sisvan', 'rx_vida', 'rx_doencas', 'rx_cancer'], assistencia: ['cadunico'],
-  transferencias: ['transferencias_federais'], convenios: ['convenios_federais'], beneficios: ['beneficios_federais'], compras: ['compras_pncp'], educmerenda: ['educacao_gasto'], emprego: ['emprego_caged'], seguranca: ['seguranca_sinesp'], cauc: ['cauc'], obras: ['obras_federais'], emendaspix: ['emendas_pix'], mortesbairro: ['mortes_bairro'], aprendizagem: ['educacao_aprendizagem', 'educacao_inep'] }
+  transferencias: ['transferencias_federais'], convenios: ['convenios_federais'], beneficios: ['beneficios_federais'], compras: ['compras_pncp'], educmerenda: ['educacao_gasto'], emprego: ['emprego_caged'], seguranca: ['seguranca_sinesp'], cauc: ['cauc'], obras: ['obras_federais'], emendaspix: ['emendas_pix'], mortesbairro: ['mortes_bairro'], aprendizagem: ['educacao_aprendizagem', 'educacao_inep'], contasmandato: ['contas_mandato'] }
 /* 16/12 (dono: "nenhum dado vai deixar de rodar dentro do Brasil"): o botão Atualizar roda no Google de São Paulo
  * (southamerica-east1), como a coleta das 6h. Os sites de vacinação, nutrição e do portal de Alagoas só abrem do Brasil.
  * NA_BRASIL=1 vem da publicação em São Paulo; sem ela (publicado em outro lugar por engano) o botão não tenta esses sites. */

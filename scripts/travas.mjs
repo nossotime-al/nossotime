@@ -1381,5 +1381,23 @@ await import('../src/chamada/trava.mjs')
     && /microdados_censo_escolar_\$\{a\}_\.zip/.test(ij) && /Educação: Criança Alfabetizada/.test(ler('functions/testar-dados-publicos.js')))
 }
 
+// Item 6 da varredura de dados públicos (dono aprovou 16/12): contas de fim de mandato (RGF Anexos 2 e 5 e CAPAG).
+{
+  const cm = ler('src/telas/ContasMandato.tsx'), dt = ler('src/telas/DadosTela.tsx'), cj = ler('functions/contas-mandato.js')
+  const ca = dt.indexOf("{ id: 'cauc', nome: 'Situação no CAUC'")
+  trava('Contas de fim de mandato: quadro logo depois do CAUC (Contas e compras), todos veem, status, página, análise e alertas',
+    ca > 0 && dt.slice(ca).indexOf("{ id: 'contasmandato', nome: 'Contas de fim de mandato', icone: 'contas', assunto: 'Contas e compras' }") > 0
+    && dt.slice(ca).indexOf("{ id: 'contasmandato'") < dt.slice(ca).indexOf("{ id: 'compras'")
+    && /if \(id === 'contasmandato'\) return statusContasMandato\(cm\)/.test(dt) && /\{atual === 'contasmandato' && <PainelContasMandato d=\{cm\} \/>\}/.test(dt)
+    && /QUADROS\.contasmandato = \['contas_mandato'\]/.test(ler('functions/ia.js')) && /contasmandato: \['contas_mandato'\]/.test(ler('src/telas/Painel.tsx')))
+  const links = [...cm.matchAll(/https?:\/\/[^'"`\s)]+/g)].map((m) => m[0])
+  trava('Contas de fim de mandato: único botão para fora é o Siconfi do Tesouro; tela só lê; Referente; parte que falha mostra o erro e o resto fica',
+    links.length === 1 && /^https:\/\/siconfi\.tesouro\.gov\.br\//.test(links[0]) && /href=\{LINK_CONTAS\} target="_blank" rel="noopener noreferrer"/.test(cm) && !/from 'firebase\/database'/.test(cm)
+    && /<Referente d=/.test(cm) && /\.catch\(\(x\) => \(\{ erro: x\.message \}\)\)/.test(cj))
+  trava('Contas de fim de mandato: caixa só do último relatório do ano, linha do total (não a dos vinculados), CAPAG da edição mais nova',
+    /soFimDoAno: true/.test(cj) && /!\/vinculad\/\.test\(sem\(n\)\)/.test(cj) && /\(\\d\{2\}\)\\\/\(\\d\{2\}\)\\\/\(\\d\{4\}\)/.test(cj)
+    && /Contas de fim de mandato: dívida do último quadrimestre/.test(ler('functions/testar-dados-publicos.js')))
+}
+
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

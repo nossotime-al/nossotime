@@ -1447,6 +1447,71 @@ teste('Educação: estrutura das escolas no robô do INEP (vazio não vira "não
   assert.match(ler('functions/conferencia-coleta.js'), /'educacao_aprendizagem'[^\]]*\]\) dados\[id\]/)
 })
 
+/* ---------- Item 6 da varredura (dono 16/12): contas de fim de mandato (RGF Anexos 2 e 5 do Siconfi e CAPAG) */
+// linhas no formato real do Siconfi (conferido em arquivos do RGF de Roraima, 2016 e 2017)
+const A2 = (coluna, cod_conta, conta, valor) => ({ anexo: 'RGF-Anexo 02', coluna, cod_conta, conta, valor })
+const ANEXO2 = ['SALDO DO EXERCÍCIO ANTERIOR', 'Até o 2º Quadrimestre'].flatMap((c, k) => [
+  A2(c, 'DividaConsolidada', 'DÍVIDA CONSOLIDADA - DC (I)', 1e9 + k * 1e8), A2(c, 'DividaConsolidadaLiquida', 'DÍVIDA CONSOLIDADA LÍQUIDA (DCL) (III) = (I - II)', 4e8 + k * 1e8),
+  A2(c, 'RGF2ReceitaCorrenteLiquida', 'RECEITA CORRENTE LÍQUIDA - RCL', 4e9), A2(c, 'PercentualDaDCLSobreARCL', '% da DCL sobre a RCL (III/RCL)', 10 + k * 2.5),
+  A2(c, 'LimiteDefinidoPorResolucaoDoSenadoFederal', 'LIMITE DEFINIDO POR RESOLUÇÃO DO SENADO FEDERAL', 120), A2(c, 'LimiteDeAlerta', 'LIMITE DE ALERTA (inciso III do § 1º do art. 59 da LRF)', 108)])
+const A5 = (coluna, conta, valor) => ({ anexo: 'RGF-Anexo 05', coluna, cod_conta: 'x', conta, valor })
+const COLS5 = { bruta: 'DISPONIBILIDADE DE CAIXA BRUTA (a)', b: 'De Exercícios Anteriores (b)', c: 'Do Exercício (c)', d: 'Restos a Pagar Empenhados e Não Liquidados de Exercícios Anteriores (d)',
+  e: 'Demais Obrigações Financeiras (e)', f: 'DISPONIBILIDADE DE CAIXA LÍQUIDA (ANTES DA INSCRIÇÃO EM RESTOS A PAGAR NÃO PROCESSADOS DO EXERCÍCIO) (f) = (a - (b + c + d + e))',
+  g: 'RESTOS A PAGAR EMPENHADOS E NÃO LIQUIDADOS DO EXERCÍCIO', h: 'DISPONIBILIDADE DE CAIXA LÍQUIDA (APÓS A INSCRIÇÃO EM RESTOS A PAGAR NÃO PROCESSADOS DO EXERCÍCIO)' }
+const ANEXO5 = [['Total dos Recursos', [500, 50, 100, 30, 20, 300, 350, -50]], ['Transferências do FUNDEB', [100, 0, 50, 0, 0, 50, 80, -30]], ['Total dos Recursos Vinculados', [200, 0, 0, 0, 0, 200, 0, 200]]]
+  .flatMap(([conta, v]) => ['bruta', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((k, i) => A5(COLS5[k], conta, v[i] * 1e6)))
+function contasFalso({ sem2 = false, capagNota = 'C' } = {}) {
+  const f = async (url) => {
+    const u = new URL(url)
+    if (u.hostname === 'apidatalake.tesouro.gov.br') {
+      const anexo = u.searchParams.get('no_anexo'), ano = u.searchParams.get('an_exercicio'), per = u.searchParams.get('in_periodicidade'), nr = u.searchParams.get('nr_periodo')
+      let items = []
+      if (anexo === 'RGF-Anexo 02' && !sem2 && ano === '2026' && per === 'Q' && nr === '2') items = ANEXO2
+      if (anexo === 'RGF-Anexo 05' && ano === '2025' && per === 'Q' && nr === '3') items = ANEXO5
+      return { ok: true, status: 200, json: async () => ({ items, hasMore: false }) }
+    }
+    return { ok: true, status: 200, json: async () => ({ success: true, result: { resources: [{ name: 'CAPAG Municípios - 01/03/2026', url: 'https://www.tesourotransparente.gov.br/ckan/a.csv', format: 'CSV' }, { name: 'CAPAG Municípios - 01/09/2026', url: 'https://www.tesourotransparente.gov.br/ckan/b.csv', format: 'CSV' }] } }) }
+  }
+  const baixar = async (url) => Buffer.from(/b\.csv$/.test(url)
+    ? `Ano Base;Código IBGE;Município;UF;Indicador 1;Nota 1;Indicador 2;Nota 2;Indicador 3;Nota 3;CAPAG\n2025;2704302;Maceió;AL;0,32;A;0,97;C;0,4;A;${capagNota}\n2025;2700300;Arapiraca;AL;0,1;A;0,8;A;0,2;A;A`
+    : 'velho;sem cabeçalho')
+  return { f, baixar }
+}
+
+teste('Contas de fim de mandato: dívida do último quadrimestre, caixa e restos a pagar (total e fontes sem caixa) e CAPAG da edição mais nova', async () => {
+  const cm = require('./contas-mandato')
+  const x = contasFalso()
+  cm._paraTeste({ fetch: x.f, baixar: x.baixar, agora: '2026-12-16T12:00:00Z' })
+  const d = await cm.coletarContasMandato({ tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' })
+  assert.strictEqual(d.divida.periodo_rotulo, '2º quadrimestre de 2026'); assert.strictEqual(d.divida.pct_dcl_rcl, 12.5); assert.strictEqual(d.divida.pct_dcl_rcl_antes, 10)
+  assert.strictEqual(d.divida.limite_senado, 120); assert.strictEqual(d.divida.rcl, 4e9); assert.strictEqual(d.divida.divida_liquida, 5e8)
+  assert.strictEqual(d.caixa.periodo_rotulo, '3º quadrimestre de 2025', 'caixa só sai no último relatório do ano')
+  assert.strictEqual(d.caixa.caixa_bruto, 5e8); assert.strictEqual(d.caixa.obrigacoes, 2e8); assert.strictEqual(d.caixa.caixa_liquido_depois, -5e7); assert.strictEqual(d.caixa.restos_nao_processados_ano, 3.5e8)
+  assert.deepStrictEqual(d.caixa.fontes_sem_caixa, [{ fonte: 'Transferências do FUNDEB', falta: 3e7 }], 'linha "Vinculados" não é fonte')
+  assert.strictEqual(d.capag.nota, 'C'); assert.strictEqual(d.capag.pode_garantia, false); assert.strictEqual(d.capag.indicadores[1].nota, 'C'); assert.strictEqual(d.capag.indicadores[0].valor, 0.32)
+  assert.match(d.capag.edicao, /01\/09\/2026/); assert.match(d.periodo_rotulo, /dívida: 2º quadrimestre de 2026; caixa e restos a pagar: 3º quadrimestre de 2025; CAPAG: ano-base 2025/)
+  // parte que falha fica com o erro e o resto aparece
+  const y = contasFalso({ sem2: true }); cm._paraTeste({ fetch: y.f, baixar: y.baixar })
+  const e = await cm.coletarContasMandato({ tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' })
+  assert.match(e.divida.erro, /Anexo 2/); assert.strictEqual(e.capag.nota, 'C')
+  await assert.rejects(cm.coletarContasMandato({ tipo: 'municipio', codigo: '2700102', nome: 'Água Branca', uf: 'AL' }).then((r) => { if (r.capag.erro) throw new Error(r.capag.erro) }), /não está na planilha da CAPAG/)
+})
+
+teste('Contas de fim de mandato: avisos de CAPAG que mudou, restos a pagar sem caixa e dívida no alerta, uma vez por período', async () => {
+  const cm = require('./contas-mandato'), alertas = require('./alertas')
+  const x = contasFalso({ capagNota: 'C' }); cm._paraTeste({ fetch: x.f, baixar: x.baixar, agora: '2026-12-16T12:00:00Z' })
+  const novo = await cm.coletarContasMandato({ tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' })
+  const antigo = { coletado_em: 1, capag: { nota: 'B', edicao: 'velha' }, caixa: { periodo_rotulo: '3º quadrimestre de 2024' }, divida: { periodo_rotulo: '1º quadrimestre de 2026' } }
+  const inst = 'pref-contas'
+  assert.strictEqual(await alertas.gerarAlertas(inst, 'contas_mandato', antigo, novo), 2, 'CAPAG caiu de B para C e restos sem caixa (dívida longe do alerta)')
+  assert.strictEqual(await alertas.gerarAlertas(inst, 'contas_mandato', antigo, novo), 0, 'não repete')
+  const a = Object.values(dados.instituicoes_extensoes[inst].alertas_recursos).find((z) => z.tipo === 'restos_sem_caixa')
+  assert.ok(a && /faltam R\$\s?50\.000\.000/.test(a.texto) && /art\. 42/.test(a.texto), a && a.texto)
+  const coleta = require('./coleta'), ia = require('./ia')
+  assert.ok(coleta.FONTES.some((f) => f.id === 'contas_mandato')); assert.deepStrictEqual(ia.QUADROS.contasmandato, ['contas_mandato'])
+  assert.match(ler('functions/conferencia-coleta.js'), /'contas_mandato'[^\]]*\]\) dados\[id\]/)
+})
+
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {

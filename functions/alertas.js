@@ -134,6 +134,34 @@ const COMPARAR = {
     }
     return out
   },
+  // Item 6 da varredura (dono 16/12): contas de fim de mandato. Nota CAPAG que mudou (pior ou melhor), relatório novo de
+  // caixa com restos a pagar maiores que o caixa, e dívida que passou do limite de alerta. Um aviso por período/nota.
+  contas_mandato(antigo, novo) {
+    const out = []
+    const base = { origem: 'Tesouro Nacional (Siconfi e CAPAG)', area: 'todas', area_nome: 'Todas as áreas', valor: 0 }
+    const reais0 = (v) => (v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
+    const ORD = { 'A+': 0, A: 1, 'B+': 2, B: 3, C: 4, D: 5 }
+    const c = novo.capag, c0 = antigo && antigo.capag
+    if (c && !c.erro && c0 && !c0.erro && c.nota !== c0.nota && ORD[c.nota] != null && ORD[c0.nota] != null) {
+      const piorou = ORD[c.nota] > ORD[c0.nota]
+      out.push({ ...base, tipo: piorou ? 'capag_caiu' : 'capag_subiu', titulo: `Nota CAPAG ${piorou ? 'caiu' : 'subiu'}: de ${c0.nota} para ${c.nota}`,
+        texto: `O Tesouro mudou a nota de capacidade de pagamento de ${c0.nota} para ${c.nota} (${c.edicao || 'nova edição'}). ${c.pode_garantia ? 'Com A ou B, pode pegar empréstimo com garantia da União.' : 'Com C ou D, não pode pegar empréstimo com garantia da União.'}`,
+        ref: `capag-${c0.nota}-${c.nota}-${c.edicao || ''}` })
+    }
+    const x = novo.caixa, x0 = antigo && antigo.caixa
+    if (x && !x.erro && x.caixa_liquido_depois < 0 && (!x0 || x0.periodo_rotulo !== x.periodo_rotulo)) {
+      out.push({ ...base, tipo: 'restos_sem_caixa', titulo: `Restos a pagar maiores que o caixa (${x.periodo_rotulo})`,
+        texto: `No fim do ${x.periodo_rotulo}, faltam ${reais0(-x.caixa_liquido_depois)} de caixa para pagar o que ficou para o ano seguinte (caixa bruto ${reais0(x.caixa_bruto)}; obrigações e restos a pagar ${reais0(x.obrigacoes + x.restos_nao_processados_ano)}). Em fim de mandato, isso pesa na Lei de Responsabilidade Fiscal (art. 42).`,
+        ref: `restos-${x.periodo_rotulo}` })
+    }
+    const d = novo.divida, d0 = antigo && antigo.divida
+    if (d && !d.erro && d.pct_dcl_rcl != null && d.limite_alerta != null && d.pct_dcl_rcl >= d.limite_alerta && (!d0 || d0.periodo_rotulo !== d.periodo_rotulo)) {
+      out.push({ ...base, tipo: 'restos_sem_caixa', titulo: `Dívida passou do limite de alerta: ${String(d.pct_dcl_rcl).replace('.', ',')}% da receita`,
+        texto: `A dívida consolidada líquida chegou a ${String(d.pct_dcl_rcl).replace('.', ',')}% da receita corrente líquida no ${d.periodo_rotulo} (alerta: ${String(d.limite_alerta).replace('.', ',')}%; limite do Senado: ${String(d.limite_senado ?? '').replace('.', ',')}%).`,
+        ref: `divida-alerta-${d.periodo_rotulo}` })
+    }
+    return out
+  },
   // Item 1 da varredura (dono 16/12): CAUC do Tesouro. Avisa já na primeira coleta (a pendência pode ser antiga e o chefe
   // precisa saber), e depois só o que mudou: requisito que ficou pendente, requisito que vence em até 15 dias e a volta
   // a ficar tudo em dia. Cada aviso tem ref própria, então o mesmo problema não repete todo dia.
