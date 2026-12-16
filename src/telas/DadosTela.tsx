@@ -54,38 +54,41 @@ const URL_ATUALIZAR = 'https://southamerica-east1-timeoperacao-eb6d2.cloudfuncti
 const FONTES = [
   // Sugestão 22 (dono escolheu a opção A, 14/12): metas da Prefeitura, primeiro quadro da grade. Não vira página do painel.
   { id: 'metas', nome: 'Metas', icone: 'alvo' },
-  { id: 'datasus', nome: 'Saúde (DATASUS)', icone: 'saude', areas: ['saude'] },
-  { id: 'datasus2', nome: 'Saúde: mulheres, crianças e doenças', icone: 'saude', areas: ['saude'] },
-  { id: 'ibge', nome: 'Dados do IBGE', icone: 'grafico' },
-  { id: 'emendas', nome: 'Emendas parlamentares', icone: 'dinheiro' },
-  { id: 'siconfi', nome: 'Contas (Siconfi)', icone: 'contas' },
-  // Sugestão 25 (dono escolheu a opção A, 15/12): gasto com educação (mínimo dos 25% e Fundeb) e merenda do PNAE
-  { id: 'educmerenda', nome: 'Educação e merenda', icone: 'livro', areas: ['educacao'] },
-  { id: 'repasses', nome: 'Repasses do Estado', icone: 'documento' },
-  { id: 'educacao', nome: 'Educação (INEP)', icone: 'escolas', areas: ['educacao'] },
-  { id: 'assistencia', nome: 'Assistência Social', icone: 'equipe', areas: ['assistencia-social'] },
-  // Recursos federais (dono 11/12): um assunto por página, no modelo das outras, depois das que já existiam
-  // Secretário vê só a pasta dele (dono 11/12); Prefeito, Governador, Gabinete e super secretaria veem tudo
-  { id: 'transferencias', nome: 'Transferências da União', icone: 'dinheiro', areas: ['saude', 'educacao', 'assistencia-social'] },
-  { id: 'convenios', nome: 'Convênios federais', icone: 'documento', areas: ['saude', 'educacao', 'assistencia-social'] },
-  { id: 'beneficios', nome: 'Benefícios federais', icone: 'equipe', areas: ['assistencia-social', 'educacao', 'agricultura'] },
-  // Sugestão 24 (dono escolheu a opção A, 14/12): compras e contratos do PNCP. Todos veem; o secretário só a pasta dele.
-  { id: 'compras', nome: 'Compras e contratos', icone: 'sacola' },
-  // Sugestão 26 (dono escolheu a opção A, 15/12): emprego com carteira (Novo Caged), o mês primeiro. Gabinete e Trabalho.
-  { id: 'emprego', nome: 'Emprego formal', icone: 'maleta', areas: ['trabalho'] },
+  // Dono 16/12: PÁGINAS POR ASSUNTO. Cada página é de um assunto só, e o assunto fica junto (Saúde, depois Educação...).
+  // Dado novo entra no fim do próprio assunto, nunca no fim da lista. As páginas seguem numeradas: 4 a 20, 21 a 30, 31 a 50.
+  // Saúde (dono 11/12: página 4 toda saúde; se não couber, continua na 5)
+  { id: 'datasus', nome: 'Saúde (DATASUS)', icone: 'saude', areas: ['saude'], assunto: 'Saúde' },
+  { id: 'datasus2', nome: 'Saúde: mulheres, crianças e doenças', icone: 'saude', areas: ['saude'], assunto: 'Saúde' },
+  // Educação. Sugestão 25 (dono escolheu a opção A, 15/12): gasto com educação (mínimo dos 25% e Fundeb) e merenda do PNAE
+  { id: 'educacao', nome: 'Educação (INEP)', icone: 'escolas', areas: ['educacao'], assunto: 'Educação' },
+  { id: 'educmerenda', nome: 'Educação e merenda', icone: 'livro', areas: ['educacao'], assunto: 'Educação' },
+  // Assistência social. Secretário vê só a pasta dele (dono 11/12); Prefeito, Governador, Gabinete e super secretaria veem tudo
+  { id: 'assistencia', nome: 'Assistência Social', icone: 'equipe', areas: ['assistencia-social'], assunto: 'Assistência social' },
+  { id: 'beneficios', nome: 'Benefícios federais', icone: 'equipe', areas: ['assistencia-social', 'educacao', 'agricultura'], assunto: 'Assistência social' },
   // Sugestão 27 (dono escolheu a opção A, 15/12): segurança pública do Sinesp, as vidas primeiro. Gabinete e Segurança.
-  { id: 'seguranca', nome: 'Segurança pública', icone: 'escudo', areas: ['seguranca-publica'] },
-  // Item 2 da varredura (dono aprovou 16/12): obras federais (Obrasgov.br), página 19. Todos veem; o secretário só as da área dele.
-  { id: 'obras', nome: 'Obras federais', icone: 'contas' },
-  // Item 1 da varredura (dono aprovou 16/12): CAUC do Tesouro, liberado ou não para receber convênio. Todos veem; o secretário vê a área dele primeiro.
-  { id: 'cauc', nome: 'Situação no CAUC', icone: 'cadeado-aberto' },
+  { id: 'seguranca', nome: 'Segurança pública', icone: 'escudo', areas: ['seguranca-publica'], assunto: 'Segurança' },
+  // Dinheiro que chega (recursos federais e do Estado, dono 11/12)
+  { id: 'emendas', nome: 'Emendas parlamentares', icone: 'dinheiro', assunto: 'Dinheiro que chega' },
+  { id: 'transferencias', nome: 'Transferências da União', icone: 'dinheiro', areas: ['saude', 'educacao', 'assistencia-social'], assunto: 'Dinheiro que chega' },
+  { id: 'convenios', nome: 'Convênios federais', icone: 'documento', areas: ['saude', 'educacao', 'assistencia-social'], assunto: 'Dinheiro que chega' },
+  { id: 'repasses', nome: 'Repasses do Estado', icone: 'documento', assunto: 'Dinheiro que chega' },
+  // Contas e compras. Item 1 da varredura (dono aprovou 16/12): CAUC do Tesouro, liberado ou não para receber convênio.
+  // Sugestão 24 (dono escolheu a opção A, 14/12): compras e contratos do PNCP. Todos veem; o secretário só a pasta dele.
+  { id: 'siconfi', nome: 'Contas (Siconfi)', icone: 'contas', assunto: 'Contas e compras' },
+  { id: 'cauc', nome: 'Situação no CAUC', icone: 'cadeado-aberto', assunto: 'Contas e compras' },
+  { id: 'compras', nome: 'Compras e contratos', icone: 'sacola', assunto: 'Contas e compras' },
+  // Item 2 da varredura (dono aprovou 16/12): obras federais (Obrasgov.br). Todos veem; o secretário só as da área dele.
+  { id: 'obras', nome: 'Obras federais', icone: 'contas', assunto: 'Obras e cidade' },
+  // Sugestão 26 (dono escolheu a opção A, 15/12): emprego com carteira (Novo Caged), o mês primeiro. Gabinete e Trabalho.
+  { id: 'emprego', nome: 'Emprego formal', icone: 'maleta', areas: ['trabalho'], assunto: 'Economia e população' },
+  { id: 'ibge', nome: 'Dados do IBGE', icone: 'grafico', assunto: 'Economia e população' },
   { id: 'mais', nome: 'Mais fontes', icone: 'mais', breve: true },
 ] as const
 type Fonte = (typeof FONTES)[number]
 /** Quadro só da área: Educação (INEP) para o Secretário de Educação, DATASUS para o de Saúde; Prefeito, Governador e Gabinete veem todos. */
 const vePara = (f: Fonte, area: string | null) => !('areas' in f) || area == null || (f.areas as readonly string[]).includes(area)
 /** Páginas de dados do painel (dono 08/12: uma página para cada dado, 4, 5, 6...): só as fontes que a pessoa vê, sem as "em breve". */
-export const fontesDados = (area: string | null) => FONTES.filter((f) => !('breve' in f) && f.id !== 'metas' && vePara(f, area)).map((f) => ({ id: f.id as string, nome: f.nome as string, icone: f.icone as string }))
+export const fontesDados = (area: string | null) => FONTES.filter((f) => !('breve' in f) && f.id !== 'metas' && vePara(f, area)).map((f) => ({ id: f.id as string, nome: f.nome as string, icone: f.icone as string, assunto: ('assunto' in f ? f.assunto : '') as string }))
 
 const num1 = (v: number) => numBR(v, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 const pct = (v: number) => numBR(v, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
