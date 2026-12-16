@@ -23,6 +23,9 @@ jobs:
         env:
           FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
           PERIODOS: '1'
+      - name: CadÚnico direto do MDS (só lê, não grava)
+        working-directory: functions
+        run: node -e "const c=require('./cadunico');(async()=>{for(const l of [{tipo:'municipio',codigo:'2704302',uf:'AL',nome:'Maceió'}]){try{const r=await c.coletarCadunico(l,{});console.log('CADUNICO',l.nome,r.fonte,JSON.stringify(r.ultimo),r.variacao_extrema,r.aviso||'')}catch(x){console.log('CADUNICO',l.nome,'ERRO',x.message)}}})()"
       - uses: google-github-actions/auth@v2
         with: { credentials_json: '${{ secrets.FIREBASE_CONTA }}' }
       - uses: google-github-actions/setup-gcloud@v2
