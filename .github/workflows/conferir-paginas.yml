@@ -20,13 +20,7 @@ jobs:
         working-directory: functions
         env:
           FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
-      - name: Sonda das fontes (temporária)
+      - name: Sonda do CadÚnico (temporária)
         working-directory: functions
-        run: >
-          node sondar-fontes.js
-          "https://aplicacoes.mds.gov.br/sagi/servicos/misocial?q=*&wt=json&rows=1&fq=codigo_ibge:270430&sort=anomes_s+desc"
-          "https://aplicacoes.mds.gov.br/sagi/cecad20/tab_cad.php"
-          "https://aplicacoes.mds.gov.br/sagi/vis/data3/data-explorer.php"
-          "https://dados.gov.br/dados/api/publico/conjuntos-dados/familias-inscritas-no-cadastro-unico-por-faixa-de-renda-per-capita"
-          "https://dadosabertos.mds.gov.br/"
-          "https://aplicacoes.cidadania.gov.br/vis/data3/data-explorer.php"
+        run: |
+          node -e "const c=require('./cadunico');(async()=>{for(const l of [{tipo:'municipio',codigo:'2704302',uf:'AL',nome:'Maceió'},{tipo:'estado',codigo:'27',uf:'AL',nome:'Alagoas'}]){try{const r=await c.coletarCadunico(l,{});console.log(l.nome,r.fonte,JSON.stringify(r.ultimo),r.serie.length,r.aviso||'')}catch(x){console.log(l.nome,'ERRO',x.message)}}})()"
