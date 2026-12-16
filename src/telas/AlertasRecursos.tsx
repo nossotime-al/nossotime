@@ -7,12 +7,15 @@ import { BotaoRelatorio, type DadosRelatorio } from './Relatorio'
 import { areaDoOrgao } from './DadosTela'
 import './dados-publicos.css'
 import { entregarArquivo } from '../lib/entregarArquivo'
+import { cartaoAlertaPng, type CartaoAlerta } from '../lib/cartaoAlerta'
 
 /*
  * B1-07: alertas de recursos recebidos (Modelo A · Faixas verdes, escolhido pelo dono em 06/12).
  * O robô da coleta diária (functions/alertas.js) cria cada alerta quando aparece valor novo PAGO
- * (emenda, repasse). No painel: até 3 faixas soltas; o resto empilhado, abre com um toque.
- * O X marca "ciente" (quem e quando). Compartilhar pelo WhatsApp, baixar e relatório. Sem IA.
+ * (emenda, repasse). Dono 16/12: no máximo 5 alertas na tela (MAX_NA_TELA), em fila (o mais antigo primeiro, então
+ * alerta novo nunca empurra outro para fora); embaixo o contador "+N" com o total. Um alerta só sai da tela pelo X,
+ * que marca "ciente" no banco (quem e quando), então vale entre sessões e aparelhos.
+ * Compartilhar e Baixar entregam o cartão do alerta em imagem (src/lib/cartaoAlerta.ts). Sem IA.
  * Secretário vê só a área dele (e o que é de todas as áreas); Prefeito/Governador, Vice e Gabinete veem tudo.
  */
 export type Alerta = {
@@ -24,6 +27,9 @@ export type Alerta = {
   detalhes?: string[]; para?: string; convenente?: string; destino?: string; quem?: { nome: string; valor: number }[]; mes_rotulo?: string
   cientes?: Record<string, { nome?: string; em: number }>
 }
+
+/** Dono 16/12: no máximo 5 alertas na tela ao mesmo tempo; o resto fica no contador embaixo. */
+export const MAX_NA_TELA = 5
 
 const reais = (v: number) => v >= 1e6 ? `R$ ${numBR(v / 1e6, { maximumFractionDigits: 1 })} mi`
   : v >= 1e3 ? `R$ ${Math.round(v / 1e3).toLocaleString('pt-BR')} mil` : numBR(v, { style: 'currency', currency: 'BRL' })
@@ -39,15 +45,36 @@ const destino = (a: Alerta) => a.quem?.[0]?.nome || a.convenente || a.para || (a
 const texto = (a: Alerta) => soFrase(a) ? `*Alerta de saúde: ${a.titulo}*\n${a.texto}\n${a.origem || ''}\nData: ${a.data}\n\n_Nosso Time_`
   : `*${rotulo(a)}: ${cheio(a.valor)}*\n${linhasDe(a).join('\n')}\nData do aviso: ${a.data}\n\n_Nosso Time_`
 
-function compartilhar(a: Alerta) {
+const ruim = (a: Alerta) => ['abaixo_minimo', 'vacina', 'doenca', 'pobreza_subiu'].includes(a.tipo)
+const bom = (a: Alerta) => ['meta_alcancada', 'normalizou', 'pobreza_caiu'].includes(a.tipo)
+
+/** O cartão de dinheiro sempre fecha com o total: usa a linha de total do robô ou soma uma. */
+const comTotal = (l: string[], v: number) => l.some((x) => /^Total\b/.test(x)) ? l : [...l, `Total: ${cheio(v)}`]
+/** Dados do cartão: saúde = título, frase, fonte e data; dinheiro = total e as linhas de onde veio, quem recebeu e para quê. */
+export function dadosCartao(a: Alerta, orgao?: string): CartaoAlerta {
+  const fonte = [a.fonte, a.origem].filter(Boolean).join(' · ') || 'Nosso Time'
+  if (soFrase(a)) return { rotulo: 'Alerta de saúde', titulo: a.titulo, frase: a.texto, fonte, data: a.data, orgao, tom: bom(a) ? 'bom' : 'ruim' }
+  return { rotulo: rotulo(a), titulo: a.detalhes?.length ? `${rotulo(a)}${destino(a) ? ` para ${destino(a)}` : ''}` : a.titulo, valor: cheio(a.valor),
+    linhas: comTotal(linhasDe(a), a.valor), fonte, data: a.data, orgao, tom: ruim(a) ? 'ruim' : 'bom' }
+}
+const nomeArq = (a: Alerta) => `${soFrase(a) ? 'alerta-saude' : 'recurso'}-${a.data.replace(/\//g, '-')}-${a.id.slice(0, 20)}.png`
+
+/** Compartilhar: manda o cartão em imagem; onde o aparelho não compartilha imagem, vai o texto pelo WhatsApp. */
+async function compartilhar(a: Alerta, orgao?: string) {
+  const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean }
+  let png: Blob | null = null
+  try { png = await cartaoAlertaPng(dadosCartao(a, orgao)) } catch { png = null }
+  let podeImagem = false
+  try { podeImagem = !!png && !!nav.canShare?.({ files: [new File([png], nomeArq(a), { type: 'image/png' })] }) } catch { podeImagem = false }
+  if (png && podeImagem) { void entregarArquivo(png, nomeArq(a), 'image/png'); return }
   const t = texto(a)
   if (navigator.share) { void navigator.share({ title: soFrase(a) ? 'Alerta de saúde' : rotulo(a), text: t.replace(/[*_]/g, '') }).catch(() => {}); return }
   window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank', 'noopener')
 }
-function baixar(a: Alerta) {
-  const linhas = soFrase(a) ? ['Alerta de saúde', a.titulo, a.texto, a.origem || '', `Data: ${a.data}`, '', 'Nosso Time']
-    : [rotulo(a), `Valor: ${cheio(a.valor)}`, ...linhasDe(a), `Data do aviso: ${a.data}`, '', 'Nosso Time']
-  void entregarArquivo(new Blob([linhas.join('\n')], { type: 'text/plain;charset=utf-8' }), `${soFrase(a) ? 'alerta-saude' : 'recurso'}-${a.data.replace(/\//g, '-')}-${a.id.slice(0, 20)}.txt`, undefined, { baixar: true })
+/** Baixar: salva o cartão do alerta em imagem (PNG), pronto para mandar ao time. */
+async function baixar(a: Alerta, orgao?: string) {
+  const png = await cartaoAlertaPng(dadosCartao(a, orgao))
+  void entregarArquivo(png, nomeArq(a), 'image/png', { baixar: true })
 }
 
 /** Lê os alertas e filtra pela área de quem está vendo. */
@@ -75,14 +102,14 @@ function relatorio(lista: Alerta[], desde: number): DadosRelatorio {
   }
 }
 
-function Faixa({ a, eu, noAlertas }: { a: Alerta; eu: { nome: string }; noAlertas: string }) {
+function Faixa({ a, eu, noAlertas, orgao }: { a: Alerta; eu: { nome: string }; noAlertas: string; orgao?: string }) {
   const [ver, setVer] = useState(false)
   const ciente = () => {
     const uid = auth.currentUser?.uid
     if (uid) void set(ref(db, `instituicoes_extensoes/${INST}/${noAlertas}/${a.id}/cientes/${uid}`), { nome: eu.nome || '', em: Date.now() })
   }
   return (
-    <div className={'ar-faixa' + (['abaixo_minimo', 'vacina', 'doenca', 'pobreza_subiu'].includes(a.tipo) ? ' ruim' : ['meta_alcancada', 'normalizou', 'pobreza_caiu'].includes(a.tipo) ? ' bom' : '')}>
+    <div className={'ar-faixa' + (ruim(a) ? ' ruim' : bom(a) ? ' bom' : '')}>
       <span className="ar-ic"><Icone n={soFrase(a) ? 'alerta' : 'dinheiro'} t={18} /></span>
       {soFrase(a) ? (
         <div className="ar-m">
@@ -112,8 +139,8 @@ function Faixa({ a, eu, noAlertas }: { a: Alerta; eu: { nome: string }; noAlerta
         </div>
       )}
       <div className="ar-ac">
-        <button aria-label="Compartilhar no WhatsApp" title="Compartilhar" onClick={() => compartilhar(a)}><Icone n="conversa" t={15} /></button>
-        <button aria-label="Baixar" title="Baixar" onClick={() => baixar(a)}><Icone n="baixar" t={15} /></button>
+        <button aria-label="Compartilhar no WhatsApp" title="Compartilhar" onClick={() => void compartilhar(a, orgao)}><Icone n="conversa" t={15} /></button>
+        <button aria-label="Baixar cartão do alerta" title="Baixar cartão para o time" onClick={() => void baixar(a, orgao)}><Icone n="baixar" t={15} /></button>
         <button aria-label="Ciente" title="Ciente (tira do painel)" onClick={ciente}><Icone n="fechar" t={15} /></button>
       </div>
     </div>
@@ -126,10 +153,10 @@ export function AlertasRecursos({ eu, todas, nomeOrg, tipo = 'recursos', fontes 
   const noAlertas = saude ? 'alertas_saude' : 'alertas_recursos'
   const todos = useAlertas(todas, nomeOrg, noAlertas)
   const lista = fontes ? todos.filter((a) => fontes.includes(a.fonte)) : todos
-  const [aberto, setAberto] = useState(false)
   const uid = auth.currentUser?.uid ?? ''
-  const novos = lista.filter((a) => !(a.cientes && a.cientes[uid]))
-  const soltas = aberto ? novos : novos.slice(0, 3)
+  // fila: o mais antigo primeiro, assim um alerta que chega não tira outro da tela; só o X tira (ciente no banco)
+  const novos = lista.filter((a) => !(a.cientes && a.cientes[uid])).sort((x, y) => x.criado_em - y.criado_em)
+  const soltas = novos.slice(0, MAX_NA_TELA)
   const resto = novos.length - soltas.length
   const nome = saude ? ['alerta de saúde', 'alertas de saúde'] : ['recurso recebido', 'recursos recebidos']
   if (fontes && !novos.length) return null
@@ -140,14 +167,13 @@ export function AlertasRecursos({ eu, todas, nomeOrg, tipo = 'recursos', fontes 
         {novos.length > 0 && <em>{novos.length} {novos.length === 1 ? 'novo' : 'novos'}</em>}
       </div>
       {!novos.length && <p className="dica">{saude ? 'Quando dengue, chikungunya ou zika passar da média do ano anterior, ou uma vacina ficar abaixo da meta, aparece aqui.' : 'Quando chegar emenda, repasse ou receita nova, ou um mínimo da lei mudar, aparece aqui (conferido todo dia às 6h).'}</p>}
-      {soltas.map((a) => <Faixa key={a.id} a={a} eu={eu} noAlertas={noAlertas} />)}
+      {soltas.map((a) => <Faixa key={a.id} a={a} eu={eu} noAlertas={noAlertas} orgao={nomeOrg} />)}
       {resto > 0 && (
-        <button className="ar-pilha" onClick={() => setAberto(true)}>
+        <div className="ar-pilha" role="status">
           <i className="p3" /><i className="p2" />
-          <span className="p1"><span><b>+{resto} {resto === 1 ? nome[0] : nome[1]}</b><small>toque para abrir</small></span><Icone n="seta" t={18} /></span>
-        </button>
+          <span className="p1"><span><b>+{resto} {resto === 1 ? nome[0] : nome[1]}</b><small>{novos.length} no total · feche no X para ver o próximo</small></span></span>
+        </div>
       )}
-      {aberto && novos.length > 3 && <button className="ar-menos" onClick={() => setAberto(false)}>Mostrar só os 3 primeiros</button>}
       {lista.length > 0 && <BotaoRelatorio rotulo={<><Icone n="documento" t={15} /> Relatório</>} classe="ar-rel" gerar={(d) => (saude ? relatorioSaude(lista, d) : relatorio(lista, d))} />}
     </section>
   )
