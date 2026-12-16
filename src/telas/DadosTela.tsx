@@ -22,6 +22,7 @@ import { PainelEmendasPix, statusEmendasPix, type EmendasPixDados } from './Emen
 import { PainelMortesBairro, statusMortesBairro, type MortesBairroDados } from './MortesBairro'
 import { PainelAprendizagem, statusAprendizagem, type AprendizagemDados, type InepInfra } from './Aprendizagem'
 import { PainelContasMandato, statusContasMandato, type ContasMandatoDados } from './ContasMandato'
+import { PainelChuva, statusChuva, type ChuvaDados } from './ChuvaDefesaCivil'
 import './dados-publicos.css'
 
 /*
@@ -91,6 +92,8 @@ const FONTES = [
   { id: 'compras', nome: 'Compras e contratos', icone: 'sacola', assunto: 'Contas e compras' },
   // Item 2 da varredura (dono aprovou 16/12): obras federais (Obrasgov.br). Todos veem; o secretário só as da área dele.
   { id: 'obras', nome: 'Obras federais', icone: 'contas', assunto: 'Obras e cidade' },
+  // Item 7 da varredura (dono aprovou 16/12): chuva e defesa civil (INMET, CEMADEN e reconhecimentos), junto de Obras e cidade.
+  { id: 'chuva', nome: 'Chuva e defesa civil', icone: 'alerta', assunto: 'Obras e cidade' },
   // Sugestão 26 (dono escolheu a opção A, 15/12): emprego com carteira (Novo Caged), o mês primeiro. Gabinete e Trabalho.
   { id: 'emprego', nome: 'Emprego formal', icone: 'maleta', areas: ['trabalho'], assunto: 'Economia e população' },
   { id: 'ibge', nome: 'Dados do IBGE', icone: 'grafico', assunto: 'Economia e população' },
@@ -167,6 +170,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const mb = useNo<MortesBairroDados>(`${base}/mortes_bairro`)
   const ap = useNo<AprendizagemDados>(`${base}/educacao_aprendizagem`)
   const cm = useNo<ContasMandatoDados>(`${base}/contas_mandato`)
+  const ch = useNo<ChuvaDados>(`${base}/chuva_defesa_civil`)
   const metas = useMetas()
   const dadosMetas = { ed, pn, sc, alfa }
   const [atualizando, setAtualizando] = useState('')
@@ -219,6 +223,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (id === 'mortesbairro') return statusMortesBairro(mb)
     if (id === 'aprendizagem') return statusAprendizagem(ap)
     if (id === 'contasmandato') return statusContasMandato(cm)
+    if (id === 'chuva') return statusChuva(ch)
     if (id === 'emendas') { const t = area ? minhas : em?.total; return em ? (t ? reais(t.empenhado) : 'nenhuma') : 'aguardando coleta' }
     return 'em breve'
   }
@@ -317,6 +322,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       {atual === 'mortesbairro' && <PainelMortesBairro d={mb} estado={lugar?.tipo === 'estado'} />}
       {atual === 'aprendizagem' && <PainelAprendizagem d={ap} inep={ed as unknown as InepInfra} />}
       {atual === 'contasmandato' && <PainelContasMandato d={cm} />}
+      {atual === 'chuva' && <PainelChuva d={ch} />}
       {atual === 'cauc' && <PainelCauc d={ca} area={area} local={lugar?.tipo === 'estado' ? (lugar?.nome || nomeOrg) : `Prefeitura de ${lugar?.nome || nomeOrg}`} />}
       {atual === 'seguranca' && <PainelSeguranca d={sg} local={lugar?.tipo === 'estado' ? 'Governo do Estado' : `Prefeitura de ${lugar?.nome || nomeOrg}`} />}
       {atual === 'compras' && <PainelCompras d={cc} area={area} governo={lugar?.tipo === 'estado'} local={lugar?.nome || nomeOrg} />}

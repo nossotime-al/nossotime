@@ -235,6 +235,9 @@ NOMES_QUADRO.aprendizagem = 'Aprendizagem e escolas (INEP): Criança Alfabetizad
 AREA_QUADRO.aprendizagem = 'educacao'
 // Item 6 da varredura (dono 16/12): contas de fim de mandato (dívida, caixa, restos a pagar e CAPAG); todos veem
 QUADROS.contasmandato = ['contas_mandato']
+// Item 7 da varredura (dono 16/12): chuva e defesa civil; todos veem
+QUADROS.chuva = ['chuva_defesa_civil']
+NOMES_QUADRO.chuva = 'Chuva e defesa civil: avisos do INMET em vigor (severidade, riscos e o que fazer), alertas do CEMADEN de alagamento e deslizamento, e reconhecimentos federais de situação de emergência ou calamidade (Diário Oficial)'
 NOMES_QUADRO.contasmandato = 'Contas de fim de mandato (Tesouro): dívida consolidada e líquida sobre a receita corrente líquida e os limites do Senado, caixa bruto e líquido, restos a pagar e fontes sem caixa (LRF art. 42), e a nota CAPAG com os 3 indicadores'
 NOMES_QUADRO.emendaspix = 'Emendas PIX (transferências especiais, Transferegov): plano de ação, quem executa, metas, quanto foi executado e relatório de gestão atrasado ou perto do prazo'
 NOMES_QUADRO.obras = 'Obras com dinheiro federal (Obrasgov.br): paradas, inacabadas, atrasadas, em execução e concluídas, por área, com valor e % feito'

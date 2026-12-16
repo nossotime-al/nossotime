@@ -1512,6 +1512,65 @@ teste('Contas de fim de mandato: avisos de CAPAG que mudou, restos a pagar sem c
   assert.match(ler('functions/conferencia-coleta.js'), /'contas_mandato'[^\]]*\]\) dados\[id\]/)
 })
 
+/* ---------- Item 7 da varredura (dono 16/12): chuva e defesa civil (INMET, CEMADEN e Diário Oficial) */
+const INMET_ATIVOS = { hoje: [
+  { id: 56392, descricao: 'Chuvas Intensas', severidade: 'Perigo', aviso_cor: '#FFA500', inicio: '2026-12-16 10:00:00.0', fim: '2026-12-17 10:00:00.0', riscos: ['Chuva entre 30 e 60 mm/h.'], instrucoes: ['Evite enfrentar o mau tempo.', 'Desligue aparelhos elétricos.'],
+    municipios: 'Maceió - AL (2704302), Rio Largo - AL (2707701), Recife - PE (2611606)', geocodes: '2704302,2707701,2611606' },
+  { id: 56393, descricao: 'Acumulado de Chuva', severidade: 'Perigo Potencial', inicio: '2026-12-16 12:00', fim: '2026-12-17 00:00', riscos: [], instrucoes: [], municipios: 'Arapiraca - AL (2700300)', geocodes: '2700300' }],
+  futuro: [{ id: 56392, descricao: 'Chuvas Intensas', severidade: 'Perigo', municipios: 'Maceió - AL', geocodes: '2704302' }] }
+const CEMADEN_ATIVOS = { alertas: [{ cod_alerta: 9001, codibge: 2704302, municipio: 'MACEIÓ', uf: 'AL', evento: 'Movimento de Massa', nivel: 'Alto', status: 1, datahoracriacao: '2026-12-16 08:10' },
+  { cod_alerta: 9002, codibge: 2704302, municipio: 'MACEIÓ', uf: 'AL', evento: 'Risco Hidrológico', nivel: 'Moderado', status: 0 }, { cod_alerta: 9003, codibge: 2611606, municipio: 'RECIFE', uf: 'PE', evento: 'Risco Hidrológico', nivel: 'Muito Alto', status: 1 }] }
+const DOU_HTML = (itens) => `<html><script type="application/json" id="_br_com_seatecnologia_in_buscadou_BuscaDouPortlet_params">${JSON.stringify({ jsonArray: itens })}</script></html>`
+const PORTARIA = (n, onde, data = '10/12/2026') => ({ title: `PORTARIA Nº ${n}, DE 9 DE DEZEMBRO DE 2026`, urlTitle: `portaria-n-${n}`, pubDate: data, hierarchyStr: 'Ministério da Integração e do Desenvolvimento Regional/Secretaria Nacional de Defesa Civil',
+  content: `Reconhece a <span class='highlight'>situação de emergência</span> no Município de ${onde} - AL, em decorrência de chuvas intensas.` })
+function chuvaFalso({ inmetFora = false, cemadenFora = false, dou = [PORTARIA(1, 'Maceió'), PORTARIA(2, 'Arapiraca'), { ...PORTARIA(3, 'Maceió'), hierarchyStr: 'Ministério da Saúde' }] } = {}) {
+  return async (url) => {
+    const u = new URL(url)
+    if (u.hostname === 'apiprevmet3.inmet.gov.br') return inmetFora ? { ok: false, status: 503 } : { ok: true, status: 200, json: async () => INMET_ATIVOS }
+    if (u.hostname === 'painelalertas.cemaden.gov.br') return cemadenFora ? { ok: false, status: 502 } : { ok: true, status: 200, json: async () => CEMADEN_ATIVOS }
+    if (u.hostname === 'www.in.gov.br') return { ok: true, status: 200, text: async () => DOU_HTML(dou) }
+    throw new Error('endereço inesperado ' + url)
+  }
+}
+
+teste('Chuva e defesa civil: avisos do INMET e alertas do CEMADEN da cidade (código IBGE), do estado com as cidades, e portarias de reconhecimento', async () => {
+  const ch = require('./chuva-defesa-civil')
+  ch._paraTeste({ fetch: chuvaFalso(), agora: '2026-12-16T12:00:00Z' })
+  const d = await ch.coletarChuvaDefesaCivil({ tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' })
+  assert.deepStrictEqual(d.inmet.avisos.map((a) => a.id), ['56392'], 'Arapiraca fica fora; o mesmo aviso em hoje e futuro não repete')
+  assert.strictEqual(d.inmet.avisos[0].inicio, '2026-12-16 10:00'); assert.strictEqual(d.inmet.avisos[0].link, 'https://avisos.inmet.gov.br/56392')
+  assert.deepStrictEqual(d.cemaden.alertas.map((a) => a.id), ['9001'], 'só em vigor (status 1) e só da cidade')
+  assert.deepStrictEqual(d.reconhecimentos.itens.map((r) => r.url.split('/').pop()), ['portaria-n-1'], 'só portaria da Defesa Civil e da cidade')
+  assert.strictEqual(d.valor, 2); assert.match(d.periodo_rotulo, /avisos em vigor em 16\/12\/2026/)
+  const e = await ch.coletarChuvaDefesaCivil({ tipo: 'estado', codigo: '27', nome: 'Alagoas', uf: 'AL' })
+  assert.strictEqual(e.inmet.avisos.length, 2); assert.deepStrictEqual(e.inmet.avisos[0].cidades, ['Maceió', 'Rio Largo'], 'só as cidades de AL'); assert.strictEqual(e.inmet.avisos[0].quantas_cidades, 2)
+  assert.strictEqual(e.cemaden.alertas.length, 1)
+  // uma fonte fora: as outras aparecem; as duas fora: erro (o dado bom fica)
+  ch._paraTeste({ fetch: chuvaFalso({ inmetFora: true }) })
+  const p = await ch.coletarChuvaDefesaCivil({ tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' })
+  assert.match(p.inmet.erro, /503/); assert.strictEqual(p.cemaden.alertas.length, 1)
+  ch._paraTeste({ fetch: chuvaFalso({ inmetFora: true, cemadenFora: true }) })
+  await assert.rejects(ch.coletarChuvaDefesaCivil({ tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' }), /Chuva e defesa civil/)
+  assert.throws(() => ch.lerBuscaDou('<html>sem nada</html>'), /mudou de formato/)
+})
+
+teste('Chuva e defesa civil: aviso de Perigo e risco Alto já na primeira coleta, um por aviso; portaria nova só depois da primeira coleta', async () => {
+  const ch = require('./chuva-defesa-civil'), alertas = require('./alertas')
+  ch._paraTeste({ fetch: chuvaFalso(), agora: '2026-12-16T12:00:00Z' })
+  const d = await ch.coletarChuvaDefesaCivil({ tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' })
+  const inst = 'pref-chuva'
+  assert.strictEqual(await alertas.gerarAlertas(inst, 'chuva_defesa_civil', null, d), 2, 'INMET Perigo + CEMADEN Alto; portaria antiga não avisa na primeira coleta')
+  assert.strictEqual(await alertas.gerarAlertas(inst, 'chuva_defesa_civil', { ...d, coletado_em: 1 }, d), 0, 'não repete')
+  ch._paraTeste({ fetch: chuvaFalso({ dou: [PORTARIA(1, 'Maceió'), PORTARIA(7, 'Maceió', '15/12/2026')] }) })
+  const d2 = await ch.coletarChuvaDefesaCivil({ tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' })
+  assert.strictEqual(await alertas.gerarAlertas(inst, 'chuva_defesa_civil', { ...d, coletado_em: 1 }, d2), 1, 'portaria nova avisa')
+  const a = dados.instituicoes_extensoes[inst].alertas_recursos['inmet-56392']
+  assert.ok(a && /O que fazer: Evite enfrentar o mau tempo/.test(a.texto), a && a.texto)
+  const coleta = require('./coleta'), ia = require('./ia')
+  assert.ok(coleta.FONTES.some((f) => f.id === 'chuva_defesa_civil')); assert.deepStrictEqual(ia.QUADROS.chuva, ['chuva_defesa_civil'])
+  assert.match(ler('functions/conferencia-coleta.js'), /'chuva_defesa_civil'[^\]]*\]\) dados\[id\]/)
+})
+
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {

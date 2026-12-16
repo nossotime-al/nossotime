@@ -1399,5 +1399,24 @@ await import('../src/chamada/trava.mjs')
     && /Contas de fim de mandato: dívida do último quadrimestre/.test(ler('functions/testar-dados-publicos.js')))
 }
 
+// Item 7 da varredura de dados públicos (dono aprovou 16/12): chuva e defesa civil (INMET, CEMADEN e Diário Oficial).
+{
+  const ch = ler('src/telas/ChuvaDefesaCivil.tsx'), dt = ler('src/telas/DadosTela.tsx'), cj = ler('functions/chuva-defesa-civil.js'), al = ler('functions/alertas.js')
+  const ob = dt.indexOf("{ id: 'obras', nome: 'Obras federais'")
+  trava('Chuva e defesa civil: quadro junto de Obras e cidade, todos veem, status, página, análise e alertas',
+    ob > 0 && dt.slice(ob).indexOf("{ id: 'chuva', nome: 'Chuva e defesa civil', icone: 'alerta', assunto: 'Obras e cidade' }") > 0
+    && dt.slice(ob).indexOf("{ id: 'chuva'") < dt.slice(ob).indexOf("assunto: 'Economia e população'")
+    && /if \(id === 'chuva'\) return statusChuva\(ch\)/.test(dt) && /\{atual === 'chuva' && <PainelChuva d=\{ch\} \/>\}/.test(dt)
+    && /QUADROS\.chuva = \['chuva_defesa_civil'\]/.test(ler('functions/ia.js')) && /chuva: \['chuva_defesa_civil'\]/.test(ler('src/telas/Painel.tsx')))
+  const links = [...ch.matchAll(/https?:\/\/[^'"`\s)\\]+/g)].map((m) => m[0])
+  trava('Chuva e defesa civil: botões para fora só do INMET e do Diário Oficial, conferidos antes de virar link; tela só lê; Referente',
+    links.length >= 1 && links.every((u) => /^https:\/\/(avisos\.inmet\.gov\.br|www\.in\.gov\.br)\//.test(u)) && /doInmet\(a\.link\) \?/.test(ch) && /doDou\(r\.url\) \?/.test(ch)
+    && !/from 'firebase\/database'/.test(ch) && /<Referente d=/.test(ch))
+  trava('Chuva e defesa civil: só alerta em vigor (status 1), aviso repetido não duplica, portaria só da Defesa Civil, uma fonte fora não apaga as outras',
+    /Number\(a\.status\) === 1/.test(cj) && /vistos\.has\(String\(a\.id\)\)/.test(cj) && /defesa civil/.test(cj) && /if \(av\.erro && ce\.erro\) throw/.test(cj)
+    && /AVISA_NA_PRIMEIRA = new Set\(\[[^\]]*'chuva_defesa_civil'/.test(al) && /ref: `inmet-\$\{a\.id\}`/.test(al)
+    && /Chuva e defesa civil: avisos do INMET/.test(ler('functions/testar-dados-publicos.js')))
+}
+
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

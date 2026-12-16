@@ -162,6 +162,34 @@ const COMPARAR = {
     }
     return out
   },
+  // Item 7 da varredura (dono 16/12): chuva e defesa civil. Aviso do INMET de Perigo ou Grande Perigo e alerta do CEMADEN
+  // Alto ou Muito Alto, já na primeira coleta (é o que está valendo agora), um por aviso. Reconhecimento federal novo
+  // de situação de emergência ou calamidade, só depois da primeira coleta (os antigos não viram aviso).
+  chuva_defesa_civil(antigo, novo) {
+    const out = []
+    const base = { area: 'todas', area_nome: 'Todas as áreas (Defesa Civil)', valor: 0 }
+    for (const a of (novo.inmet && novo.inmet.avisos) || []) {
+      if (a.peso < 2) continue
+      out.push({ ...base, tipo: 'chuva_alerta', origem: 'INMET', titulo: `${a.severidade}: ${a.evento}`.slice(0, 160),
+        texto: `Aviso do INMET de ${a.inicio || 'agora'} até ${a.fim || 'sem fim informado'}${a.quantas_cidades ? ` em ${a.quantas_cidades} cidades` : ''}.${a.riscos.length ? ` Riscos: ${a.riscos.slice(0, 2).join(' ')}` : ''}${a.instrucoes.length ? ` O que fazer: ${a.instrucoes.slice(0, 2).join(' ')}` : ''}`.slice(0, 700),
+        ref: `inmet-${a.id}` })
+    }
+    for (const a of (novo.cemaden && novo.cemaden.alertas) || []) {
+      if (a.peso < 2) continue
+      out.push({ ...base, tipo: 'chuva_alerta', origem: 'CEMADEN', titulo: `Risco ${a.nivel.toLowerCase()}: ${a.evento} em ${a.municipio}`.slice(0, 160),
+        texto: `O CEMADEN emitiu alerta de ${a.evento.toLowerCase()} com risco ${a.nivel.toLowerCase()} para ${a.municipio}${a.emitido ? ` (${a.emitido})` : ''}. As áreas de risco mapeadas da cidade estão sob ameaça: acione a Defesa Civil.`,
+        ref: `cemaden-${a.id}-${a.nivel}` })
+    }
+    if (antigo && antigo.coletado_em && antigo.reconhecimentos && Array.isArray(antigo.reconhecimentos.itens)) {
+      const ja = new Set(antigo.reconhecimentos.itens.map((i) => i.url))
+      for (const r of (novo.reconhecimentos && novo.reconhecimentos.itens) || []) {
+        if (ja.has(r.url)) continue
+        out.push({ ...base, tipo: 'emergencia_reconhecida', origem: 'Diário Oficial da União (Defesa Civil Nacional)', titulo: `${r.tipo} reconhecida: ${r.titulo}`.slice(0, 160),
+          texto: `${r.trecho.slice(0, 400)} (publicado em ${r.data}). Com o reconhecimento, a cidade pode pedir ajuda federal (recursos de resposta e reconstrução) pelo S2iD.`, ref: `dou-${r.url.split('/').pop()}` })
+      }
+    }
+    return out
+  },
   // Item 1 da varredura (dono 16/12): CAUC do Tesouro. Avisa já na primeira coleta (a pendência pode ser antiga e o chefe
   // precisa saber), e depois só o que mudou: requisito que ficou pendente, requisito que vence em até 15 dias e a volta
   // a ficar tudo em dia. Cada aviso tem ref própria, então o mesmo problema não repete todo dia.
@@ -578,7 +606,7 @@ const detalhesConvenio = (a, data) => linhasConvenio(a, data).join(' · ')
 
 /** Compara, grava os alertas novos e avisa. Na primeira coleta de uma fonte não gera alerta (senão viria tudo de uma vez). */
 // fontes que avisam já na primeira coleta (o problema pode ser antigo): CAUC
-const AVISA_NA_PRIMEIRA = new Set(['cauc', 'emendas_pix'])
+const AVISA_NA_PRIMEIRA = new Set(['cauc', 'emendas_pix', 'chuva_defesa_civil'])
 async function gerarAlertas(inst, fonteId, antigo, novo) {
   const saude = SAUDE[fonteId]
   const regra = saude || COMPARAR[fonteId]
