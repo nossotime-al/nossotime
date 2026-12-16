@@ -33,7 +33,7 @@ export const CARTOES: ItemBanco[] = [
   C('comandos', 'gargalos', 'Gargalos', 'Setores onde os comandos mais ficam atrasados.'),
   C('comandos', 'linha', 'Linha do tempo do mês', 'Entregas dia a dia no mês.', { efeitos: ['mini'] }),
   C('comandos', 'destaque', 'Destaque da semana', 'A pessoa e o setor que mais entregaram no prazo nos últimos 7 dias.'),
-  C('comandos', 'previsao', 'Previsão de atraso', 'A IA aponta os comandos com risco de atrasar, antes de atrasar.', { ia: true }),
+  C('comandos', 'previsao', 'Previsão de atraso', 'Aponta os comandos com risco de atrasar, antes de atrasar.', { ia: true }),
   C('campo', 'unidades-nota', 'Unidades por nota', 'Semáforo das unidades pela última vistoria: boas, regulares e péssimas.'),
   C('campo', 'piorou', 'Quem piorou', 'Unidades que caíram de nota desde a vistoria anterior.'),
   C('campo', 'melhorou', 'Quem melhorou', 'Unidades que subiram de nota desde a vistoria anterior.'),
@@ -57,7 +57,7 @@ export const CARTOES: ItemBanco[] = [
   C('dados', 'minimo', 'Gasto mínimo da lei', 'Quanto foi aplicado em saúde (15%) e educação (25%).', { efeitos: ['meta'] }),
   C('dados', 'cadunico', 'Cadastro Único', 'Famílias e pessoas por faixa de renda.', { areas: ['assistencia-social'] }),
   C('dados', 'leitos', 'Leitos e atendimentos', 'Leitos, internações e atendimentos do mês.', { areas: ['saude'] }),
-  C('dados', 'resumo-numero', 'Resumo de um número', 'Escolha um indicador e a IA explica em poucas linhas.', { ia: true }),
+  C('dados', 'resumo-numero', 'Resumo de um número', 'Escolha um indicador e veja a explicação em poucas linhas.', { ia: true }),
   C('agenda', 'proximo', 'Próximo compromisso', 'A próxima reunião, com contagem regressiva.'),
   C('agenda', 'semana', 'Semana em blocos', 'As reuniões da semana numa grade.'),
   C('agenda', 'sem-ata', 'Reuniões sem ata', 'Reuniões que já passaram e ainda não têm ata.'),
@@ -93,8 +93,8 @@ export const BOTOES: ItemBanco[] = [
   C('botoes', 'b-apresentacao', 'Modo apresentação', 'Tela cheia, passando as páginas sozinha (TV ou reunião).'),
   C('botoes', 'b-foco', 'Foco', 'Esconde tudo, menos o que pede ação agora.'),
   C('botoes', 'b-periodo', 'Comparar períodos', 'Os cartões do banco passam a mostrar o mês anterior.'),
-  C('botoes', 'b-pauta', 'Preparar reunião com técnicos', 'A IA monta a pauta com os comandos e os dados da secretaria.', { ia: true }),
-  C('botoes', 'b-explicar', 'Explicar esta página', 'A IA resume o momento da secretaria em poucas linhas.', { ia: true }),
+  C('botoes', 'b-pauta', 'Preparar reunião com técnicos', 'Monta a pauta com os comandos e os dados da secretaria.', { ia: true }),
+  C('botoes', 'b-explicar', 'Explicar esta página', 'Resume o momento da secretaria em poucas linhas.', { ia: true }),
   C('botoes', 'b-atualizar', 'Atualizar tudo', 'Busca de novo os dados públicos e a página.'),
 ]
 export const TODOS_BANCO = [...CARTOES, ...BOTOES]

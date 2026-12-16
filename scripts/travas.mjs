@@ -1232,6 +1232,18 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     .flatMap((f) => (ler(f).replace(/\D+/g, ' ').match(/\b(?:55)?\d{2}9\d{8}\b/g) ?? []).filter((x) => !/0000|99999/.test(x)).map(() => f))
   trava(`Celular dos avisos: nenhum número escrito no código${escritos.length ? ' — em: ' + [...new Set(escritos)].join(', ') : ''}`, escritos.length === 0)
 }
+// 16/12 (dono): nas telas de dados públicos e análises nenhum texto visível fala em IA, Gemini, gasto ou crédito
+//   ("Veja a análise do time", "Análise do time deste dado"). Por voz (Criar) pode manter a palavra IA (dono concordou).
+{
+  const semComentario = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/.*$/gm, '$1')
+  const proibido = /\bIA\b|\bGemini\b|gasta cr[eé]dito|[Ss]ó gasta|Claude respondeu|nossa análise/
+  const arqs = ['src/telas/AnaliseIA.tsx', 'src/lib/dados.ts', 'src/lib/ajuda.ts', 'src/lib/banco.ts', 'src/telas/banco/Banco.tsx', 'src/telas/banco/botoes.tsx',
+    'src/telas/banco/cartoes.tsx', 'src/telas/banco/ia.tsx', 'src/telas/Etapas.tsx', 'src/telas/ItemTela.tsx', 'src/telas/Relatorio.tsx', 'functions/ia.js', 'functions/etapas.js', 'functions/iaVistoria.js']
+  const achados = arqs.filter((f) => semComentario(ler(f)).split('\n').some((l) => proibido.test(l)))
+  const an = ler('src/telas/AnaliseIA.tsx')
+  trava(`Telas de análise sem a palavra IA nem gasto${achados.length ? ' — em: ' + achados.join(', ') : ''}`, achados.length === 0
+    && an.includes("'Veja a análise do time'") && an.includes('<b>Análise do time deste dado</b>') && an.includes("'Toque para ver a leitura completa'"))
+}
 await import('../src/chamada/trava.mjs')
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')
