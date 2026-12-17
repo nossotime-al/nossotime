@@ -17,6 +17,7 @@ jobs:
         run: |
           gcloud config set project $P -q 2>/dev/null
           INI=$(date -u -d '30 days ago' +%Y-%m-%dT%H:%M:%SZ); FIM=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          set +e
           echo "== Cloud Build 30 dias (todas as regiões) =="
           for r in global us-central1 southamerica-east1; do
             gcloud builds list --region=$r --filter="createTime>=\"$INI\"" --limit=5000 --format='value(createTime,finishTime,options.machineType)' 2>/dev/null
@@ -36,7 +37,7 @@ jobs:
           q() { curl -s -G -H "Authorization: Bearer $TOK" "https://monitoring.googleapis.com/v3/projects/$P/timeSeries" \
             --data-urlencode "filter=metric.type=\"$1\"" --data-urlencode "interval.startTime=$INI" --data-urlencode "interval.endTime=$FIM" \
             --data-urlencode "aggregation.alignmentPeriod=2592000s" --data-urlencode "aggregation.perSeriesAligner=$2" \
-            --data-urlencode "aggregation.crossSeriesReducer=REDUCE_SUM" | jq -c '[(.timeSeries // [])[].points[].value | (.int64Value // .doubleValue) | tonumber] | add, (.error.message? // empty)'; }
+            --data-urlencode "aggregation.crossSeriesReducer=REDUCE_SUM" | jq -c '(.error.message // empty), ([(.timeSeries // [])[].points[].value | (.int64Value // .doubleValue) | tonumber] | add)' || true; }
           echo "== RTDB bytes enviados 30d =="; q firebasedatabase.googleapis.com/network/sent_bytes_count ALIGN_SUM
           echo "== RTDB tamanho guardado =="; q firebasedatabase.googleapis.com/storage/total_bytes ALIGN_MAX
           echo "== Firestore leituras 30d =="; q firestore.googleapis.com/document/read_count ALIGN_SUM
