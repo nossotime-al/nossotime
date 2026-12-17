@@ -35,7 +35,7 @@ type Lugar = { tipo?: 'municipio' | 'estado'; codigo?: string; nome?: string; uf
 type Soma = { empenhado: number; liquidado: number; pago: number; quantidade: number }
 type Emenda = { codigo: string; ano: number; autor: string; cargo?: string; area: string; subarea?: string; tipo?: string; empenhado: number; liquidado: number; pago: number }
 type Minimo = { aplicado: number; minimo?: number } | null
-type AreaConta = { nome: string; dotacao?: number; empenhado?: number; liquidado?: number; pago?: number }
+type AreaConta = { nome: string; dotacao?: number; empenhado?: number; liquidado?: number; pago?: number; subfuncoes?: { nome: string; dotacao?: number; empenhado?: number; liquidado?: number }[] }
 type Siconfi = {
   periodo_rotulo?: string; fonte?: string; coletado_em?: number; aviso_saude?: string
   receita?: { prevista?: number; realizada?: number }; despesa?: { dotacao?: number; empenhada?: number; liquidada?: number; paga?: number }
@@ -486,6 +486,10 @@ function PainelSiconfi({ sc, area }: { sc: Siconfi | null | undefined; area: str
       {!sc && <p className="dica">As contas aparecem aqui depois da primeira coleta automática (todo dia às 6h).</p>}
       {sc && area && <>
         {minha ? areaConta(minha) : <p className="dica">O Tesouro não mostra despesa desta área no último relatório.</p>}
+        {minha?.subfuncoes && minha.subfuncoes.length > 1 && <>
+          <p className="dp-sec">POR TIPO DE GASTO (LIQUIDADO)</p>
+          <Barras u="" max={Math.max(1, ...minha.subfuncoes.map((x) => x.liquidado ?? x.empenhado ?? 0))} linhas={minha.subfuncoes.map((x) => ({ nome: x.nome, valor: x.liquidado ?? x.empenhado ?? 0, texto: reais(x.liquidado ?? x.empenhado ?? 0) }))} />
+        </>}
         {area === 'saude' && minimoLinha('Aplicado em saúde (recursos próprios)', sc.minimos?.saude)}
         {area === 'educacao' && <>{minimoLinha('Aplicado no ensino (MDE)', sc.minimos?.educacao)}{minimoLinha('FUNDEB nos salários dos profissionais', sc.minimos?.fundeb)}</>}
       </>}

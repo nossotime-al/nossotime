@@ -184,7 +184,7 @@ for (const k of Object.keys(ITENS_SAUDE)) {
 // Raio-x da saúde (dono 11/12): cartão da tela → fonte coletada (functions/raiox.js). Mesmos cartões de src/telas/RaioxSaude.tsx.
 const CARTOES_RAIOX = { rx_hosp: ['rx_hospitais', 'Hospital por hospital'], rx_cir: ['rx_hospitais', 'Cirurgias marcadas e de urgência'], rx_evit: ['rx_evitaveis', 'Internações que dava para evitar'],
   rx_leitos: ['rx_estrutura', 'Leitos por tipo e UTI'], rx_unid: ['rx_estrutura', 'CAPS, SAMU, UPAs e outras unidades'], rx_apar: ['rx_estrutura', 'Aparelhos'], rx_prof: ['rx_estrutura', 'Profissionais'],
-  rx_aps: ['rx_aps', 'Atenção primária'], rx_nota: ['rx_aps', 'Nota das equipes no pagamento do Ministério'], rx_planos: ['rx_planos', 'Quem depende só do SUS'], rx_prodprof: ['rx_producao', 'Produção por profissional'], rx_alto: ['rx_producao', 'Exames e tratamentos de alto custo'],
+  rx_aps: ['rx_aps', 'Atenção primária'], rx_nota: ['rx_aps', 'Nota das equipes no pagamento do Ministério'], rx_gasto: ['siconfi', 'Gasto da saúde por tipo'], rx_planos: ['rx_planos', 'Quem depende só do SUS'], rx_prodprof: ['rx_producao', 'Produção por profissional'], rx_alto: ['rx_producao', 'Exames e tratamentos de alto custo'],
   rx_remed: ['rx_producao', 'Remédios de alto custo'], rx_prenatal: ['rx_vida', 'Pré-natal'], rx_bebes: ['rx_vida', 'Mortes de bebês e de mães'], rx_doen: ['rx_doencas', 'Outras doenças'],
   rx_adolesc: ['rx_vida', 'Gravidez na adolescência'], rx_mental: ['rx_estrutura', 'Saúde mental'], rx_bucal: ['rx_producao', 'Saúde bucal'],
   rx_cancer: ['rx_cancer', 'Câncer: espera pelo tratamento'] }

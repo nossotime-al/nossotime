@@ -56,7 +56,13 @@ export type NotaAps = {
   bucal: { nota: string | null; qualidade: number }; repasse: number; descontos: number; planos: { nome: string; valor: number }[]
   abaixo_de_bom?: { nome: string; qualidade: string | null; vinculo: string | null }[]
 }
-export type Raiox = { hosp?: RxHospitais | null; est?: RxEstrutura | null; prod?: RxProducao | null; evit?: RxEvitaveis | null; vida?: RxVida | null; doen?: RxDoencas | null; cancer?: RxCancer | null; planos?: RxPlanos | null; aps?: RxAps | null }
+/** Contas oficiais (Siconfi, RREO Anexo 02 e 14): só a parte da saúde. */
+export type ContasSaude = {
+  periodo_rotulo?: string; coletado_em?: number; fonte?: string; ano?: number; periodo?: number
+  areas?: { saude?: { nome: string; dotacao?: number; empenhado?: number; liquidado?: number; subfuncoes?: { nome: string; dotacao?: number; empenhado?: number; liquidado?: number }[] } }
+  minimos?: { saude?: { aplicado: number; minimo: number | null; valor: number | null } | null }
+}
+export type Raiox = { contas?: ContasSaude | null; hosp?: RxHospitais | null; est?: RxEstrutura | null; prod?: RxProducao | null; evit?: RxEvitaveis | null; vida?: RxVida | null; doen?: RxDoencas | null; cancer?: RxCancer | null; planos?: RxPlanos | null; aps?: RxAps | null }
 /** Leitos por hospital (fonte "leitos", que já existe) e rede própria (fonte "cnes"), para a ocupação e o selo "rede própria". */
 export type Apoio = { leitosHosp?: { cnes: string; sus: number; existentes: number }[]; rede?: Record<string, unknown>; redeNome?: string }
 
@@ -71,6 +77,7 @@ export function useRaiox(base: string): Raiox {
     hosp: useNo<RxHospitais>(`${base}/rx_hospitais`), est: useNo<RxEstrutura>(`${base}/rx_estrutura`), prod: useNo<RxProducao>(`${base}/rx_producao`),
     evit: useNo<RxEvitaveis>(`${base}/rx_evitaveis`), vida: useNo<RxVida>(`${base}/rx_vida`), doen: useNo<RxDoencas>(`${base}/rx_doencas`),
     cancer: useNo<RxCancer>(`${base}/rx_cancer`), planos: useNo<RxPlanos>(`${base}/rx_planos`), aps: useNo<RxAps>(`${base}/rx_aps`),
+    contas: useNo<ContasSaude>(`${base}/siconfi`),
   }
 }
 
@@ -86,7 +93,7 @@ const ult = <T,>(l?: T[]) => (l && l.length ? l[l.length - 1] : undefined)
 /** Assuntos e cartões (dono 11/12: "organize assunto por assunto"). Página 4 = datasus, página 5 = datasus2. */
 export const ASSUNTOS_SAUDE: { pagina: 'datasus' | 'datasus2'; assunto: string; cartoes: [string, string, string][] }[] = [
   { pagina: 'datasus', assunto: 'Hospitais e UPAs', cartoes: [['rx_hosp', 'Hospital por hospital', 'SIH'], ['rx_cir', 'Cirurgias marcadas e de urgência', 'SIH'], ['sih', 'Internações', 'SIH'], ['rx_evit', 'Internações que dava para evitar', 'SIH'], ['leitos', 'Leitos', 'CNES'], ['rx_leitos', 'Leitos por tipo e UTI', 'CNES']] },
-  { pagina: 'datasus', assunto: 'Estrutura da rede', cartoes: [['rx_aps', 'Atenção primária: quem tem equipe', 'APS'], ['rx_nota', 'Nota das equipes no pagamento do Ministério', 'APS'], ['cnes', 'Unidades de saúde', 'CNES'], ['rx_unid', 'CAPS, SAMU, UPAs e outras unidades', 'CNES'], ['rx_apar', 'Aparelhos', 'CNES'], ['rx_prof', 'Profissionais', 'CNES'], ['rx_planos', 'Quem depende só do SUS', 'ANS']] },
+  { pagina: 'datasus', assunto: 'Estrutura da rede', cartoes: [['rx_aps', 'Atenção primária: quem tem equipe', 'APS'], ['rx_nota', 'Nota das equipes no pagamento do Ministério', 'APS'], ['rx_gasto', 'Gasto da saúde por tipo', 'SICONFI'], ['cnes', 'Unidades de saúde', 'CNES'], ['rx_unid', 'CAPS, SAMU, UPAs e outras unidades', 'CNES'], ['rx_apar', 'Aparelhos', 'CNES'], ['rx_prof', 'Profissionais', 'CNES'], ['rx_planos', 'Quem depende só do SUS', 'ANS']] },
   { pagina: 'datasus', assunto: 'Atendimento e produção', cartoes: [['sia', 'Atendimentos ambulatoriais', 'SIA'], ['rx_prodprof', 'Produção por profissional', 'SIA'], ['rx_alto', 'Exames e tratamentos de alto custo', 'SIA'], ['rx_remed', 'Remédios de alto custo', 'SIA'], ['rx_mental', 'Saúde mental', 'CNES'], ['rx_bucal', 'Saúde bucal', 'SIA']] },
   { pagina: 'datasus2', assunto: 'Mulheres e crianças', cartoes: [['rx_prenatal', 'Pré-natal', 'SINASC'], ['rx_bebes', 'Mortes de bebês e de mães', 'SIM'], ['rx_adolesc', 'Gravidez na adolescência', 'SINASC'], ['sinasc', 'Nascimentos', 'SINASC'], ['siscan', 'Rastreamento de câncer', 'SISCAN'], ['sisvan', 'Situação nutricional', 'SISVAN'], ['pni', 'Vacinação', 'PNI']] },
   { pagina: 'datasus2', assunto: 'Doenças e mortes', cartoes: [['sinan', 'Dengue e arboviroses', 'SINAN'], ['rx_doen', 'Outras doenças', 'SINAN'], ['rx_cancer', 'Câncer: espera pelo tratamento', 'PAINEL'], ['sim', 'Mortalidade', 'SIM']] },
@@ -96,8 +103,9 @@ export const RAIOX_IDS = new Set(ASSUNTOS_SAUDE.flatMap((a) => a.cartoes.map(([k
 /** Situação curta do cartão. */
 export function statusRaiox(k: string, d: Raiox): string {
   const ag = 'aguardando coleta'
-  const { hosp, est, prod, evit, vida, doen, cancer, planos, aps } = d
+  const { hosp, est, prod, evit, vida, doen, cancer, planos, aps, contas } = d
   switch (k) {
+    case 'rx_gasto': { const s = contas?.areas?.saude; const b = s?.subfuncoes?.find((x) => /aten[cç][aã]o b[aá]sica/i.test(x.nome)); return !s ? ag : b && s.liquidado ? `${um(((b.liquidado ?? 0) / s.liquidado) * 100)}% na atenção básica` : `${reais(s.liquidado ?? s.empenhado ?? 0)} gastos` }
     case 'rx_aps': return !aps ? ag : aps.valor == null ? `${n(aps.equipes.esf)} equipes de saúde da família` : `${um(aps.valor)}% da população coberta`
     case 'rx_nota': { const t = aps?.nota; return !t ? ag : t.qualidade ? `nota ${t.qualidade.toLowerCase()} · ${reais(t.repasse)} no mês` : `${n(t.notas_qualidade.BOM ?? 0)} de ${n(t.cidades)} cidades com nota boa` }
     case 'rx_cancer': return !cancer ? ag : cancer.valor == null ? `${n(cancer.casos)} casos` : `${um(cancer.valor)}% começaram em até 60 dias`
@@ -569,6 +577,31 @@ function NotaEquipes({ a, estado }: { a: RxAps | null; estado?: boolean }) {
   )
 }
 
+const TIPO_GASTO: [RegExp, string][] = [[/aten[cç][aã]o b[aá]sica/i, 'postos, equipes de saúde da família e agentes'], [/hospitalar/i, 'hospitais, UPAs, consultas e exames especializados'],
+  [/profil[aá]tico/i, 'remédios e vacinas'], [/epidemiol/i, 'dengue, vacinação e controle de doenças'], [/sanit[aá]ria/i, 'fiscalização de lojas, alimentos e serviços'], [/administra/i, 'gestão da secretaria'], [/alimenta/i, 'alimentação e nutrição']]
+function GastoSaude({ c, pop, estado }: { c: ContasSaude | null; pop?: number | null; estado?: boolean }) {
+  const s = c?.areas?.saude
+  if (!c || !s) return <section className="bloco dp-card dp-pagina"><Cab sec="SAÚDE · CONTAS OFICIAIS" tit="Gasto da saúde por tipo" sub="atenção básica, hospitais, vigilância e remédios" /><Espera o="O gasto da saúde por tipo" /></section>
+  const subs = s.subfuncoes ?? []
+  const total = s.liquidado ?? s.empenhado ?? 0
+  const max = Math.max(1, ...subs.map((x) => x.liquidado ?? x.empenhado ?? 0))
+  const m = c.minimos?.saude
+  return (
+    <section className="bloco dp-card dp-pagina">
+      <Cab sec={`SAÚDE · CONTAS OFICIAIS${c.periodo_rotulo ? ` · ${c.periodo_rotulo.toUpperCase()}` : ''}`} tit={estado ? 'Gasto da saúde do governo, por tipo' : 'Gasto da saúde da prefeitura, por tipo'} sub="o que já foi entregue (liquidado) no ano, pelo relatório enviado ao Tesouro" />
+      <div className="dp-kpis">
+        <div><b>{reais(total)}</b><small>gastos com saúde no ano{s.dotacao ? ` (${um((total / s.dotacao) * 100)}% do orçamento)` : ''}</small></div>
+        {pop ? <div><b>{reais(total / pop)}</b><small>por habitante</small></div> : null}
+        {m && <div className={m.minimo != null && m.aplicado < m.minimo ? 'ruim' : undefined}><b>{um(m.aplicado)}%</b><small>dos impostos aplicados em saúde (mínimo {m.minimo != null ? `${um(m.minimo)}%` : estado ? '12%' : '15%'})</small></div>}
+      </div>
+      {subs.length > 0 ? <><p className="dp-sec">POR TIPO DE GASTO</p>
+        {subs.map((x) => { const v = x.liquidado ?? x.empenhado ?? 0; const o = TIPO_GASTO.find(([re]) => re.test(x.nome)); return <Barra key={x.nome} nome={x.nome} valor={v} max={max} texto={`${reais(v)} · ${um(total ? (v / total) * 100 : 0)}%`} sub={o?.[1]} /> })}</>
+        : <p className="dica">O último relatório não separou o gasto da saúde por tipo.</p>}
+      <Rodape d={{ ...c, aviso: 'Do relatório bimestral (RREO) que a prefeitura ou o governo manda ao Tesouro, somado desde janeiro. O mínimo da lei vale no fim do ano.' }} />
+    </section>
+  )
+}
+
 function Cancer({ c, estado }: { c: RxCancer | null; estado?: boolean }) {
   if (!c) return <section className="bloco dp-card dp-pagina"><Cab sec="SAÚDE · PAINEL DE ONCOLOGIA" tit="Câncer: espera pelo tratamento" sub="do diagnóstico ao começo do tratamento" /><Espera o="A espera pelo tratamento do câncer" /></section>
   const max = Math.max(1, ...c.faixas.map((x) => x.casos))
@@ -609,8 +642,9 @@ function Planos({ p, pop, estado }: { p: RxPlanos | null; pop?: number | null; e
 
 /** Um cartão do raio-x em tela cheia. */
 export function RaioxSaude({ k, d, apoio, pop, estado }: { k: string; d: Raiox; apoio: Apoio; pop?: number | null; estado?: boolean }) {
-  const { hosp, est, prod, evit, vida, doen, cancer, planos, aps } = d
+  const { hosp, est, prod, evit, vida, doen, cancer, planos, aps, contas } = d
   switch (k) {
+    case 'rx_gasto': return contas === undefined ? null : <GastoSaude c={contas} pop={pop} estado={estado} />
     case 'rx_aps': return aps === undefined ? null : <Aps a={aps} estado={estado} />
     case 'rx_nota': return aps === undefined ? null : <NotaEquipes a={aps} estado={estado} />
     case 'rx_cancer': return cancer === undefined ? null : <Cancer c={cancer} estado={estado} />
