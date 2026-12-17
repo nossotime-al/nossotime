@@ -1731,6 +1731,25 @@ teste('coleta: um número inválido (NaN) em qualquer fonte não derruba o dado 
   assert.match(ler('functions/coleta.js'), /const limpo = semNumeroInvalido\(d\)[\s\S]{0,300}set\(\{ \.\.\.limpo\.valor,/, 'a gravação da coleta tem que passar pela limpeza')
 })
 
+teste('Mapa da gestão (17/12): gasto por tipo (subfunção) do Anexo 02, cada uma na sua área', () => {
+  const L = (conta, col, valor, rotulo = 'Total das Despesas Exceto Intra-Orçamentárias') => ({ rotulo, coluna: col, cod_conta: 'RREO2TotalDespesas', conta, valor })
+  const LIQ = 'DESPESAS LIQUIDADAS ATÉ O BIMESTRE (d)', EMP = 'DESPESAS EMPENHADAS ATÉ O BIMESTRE (b)'
+  const itens = [
+    L('DESPESAS (EXCETO INTRA-ORÇAMENTÁRIAS) (I)', LIQ, 999), L('Saúde', LIQ, 100), L('Atenção Básica', LIQ, 30), L('Assistência Hospitalar e Ambulatorial', LIQ, 60), L('FU10 - Administração Geral', LIQ, 10),
+    L('Educação', LIQ, 50), L('Ensino Fundamental', LIQ, 40), L('FU12 - Demais Subfunções', LIQ, 10),
+    L('Saúde', EMP, 120), L('Atenção Básica', EMP, 35),
+    L('DESPESAS (INTRA-ORÇAMENTÁRIAS) (II)', LIQ, 5), L('Atenção Básica', LIQ, 777, 'Total das Despesas Intra-Orçamentárias'),
+  ]
+  const a = coleta.areasDoAnexo2(itens)
+  assert.deepStrictEqual([a.saude.liquidado, a.saude.empenhado], [100, 120])
+  assert.deepStrictEqual(a.saude.subfuncoes.map((x) => x.nome), ['Assistência Hospitalar e Ambulatorial', 'Atenção Básica', 'Administração Geral'], 'maior primeiro; tira o "FU10 -"')
+  assert.deepStrictEqual([a.saude.subfuncoes[1].liquidado, a.saude.subfuncoes[1].empenhado], [30, 35], 'cada coluna segue a sua função')
+  assert.deepStrictEqual(a.educacao.subfuncoes.map((x) => x.nome), ['Ensino Fundamental', 'Demais Subfunções'], 'subfunção da educação não cai na saúde')
+  assert.ok(!a.saude.subfuncoes.some((x) => x.liquidado === 777), 'linha intra-orçamentária não entra')
+  const tela = ler('src/telas/RaioxSaude.tsx')
+  assert.ok(tela.includes("['rx_gasto',") && tela.includes("case 'rx_gasto': return") && /useNo<ContasSaude>\(`\$\{base\}\/siconfi`\)/.test(tela), 'cartão do gasto da saúde por tipo na página da Saúde')
+})
+
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {

@@ -185,6 +185,45 @@ const achar = (itens, cod, coluna) => {
   return x ? Number(x.valor) : null
 }
 
+/** Despesa por área (função) e, dentro de cada área, por tipo (subfunção), do RREO Anexo 02.
+ * O Tesouro manda as linhas na ordem do relatório: a função e logo abaixo as subfunções dela ("Atenção Básica",
+ * "FU10 - Administração Geral"...). Mapa da gestão 17/12: gasto da saúde por tipo (o SIOPS bloqueia a nuvem). */
+function areasDoAnexo2(a2) {
+  const areas = {}
+  const atual = {} // por coluna: área da última função lida
+  const guardar = (a, c, v) => {
+    if (/DOTA[ÇC][ÃA]O ATUALIZADA/i.test(c) && a.dotacao == null) a.dotacao = v
+    else if (/EMPENHADAS AT[ÉE] O BIMESTRE/i.test(c) && a.empenhado == null) a.empenhado = v
+    else if (/LIQUIDADAS AT[ÉE] O BIMESTRE/i.test(c) && a.liquidado == null) a.liquidado = v
+    else if (/PAGAS AT[ÉE] O BIMESTRE/i.test(c) && a.pago == null) a.pago = v
+  }
+  for (const i of a2) {
+    if (!/exceto intra/i.test(i.rotulo || '') && !/^padr/i.test(i.rotulo || '')) continue
+    const c = String(i.coluna || '')
+    const nome = FUNCOES.find((f) => sem(f) === sem(i.conta))
+    if (nome) {
+      const k = chaveArea(nome)
+      atual[c] = k
+      guardar((areas[k] ||= { nome }), c, Number(i.valor))
+      continue
+    }
+    const conta = String(i.conta || '').trim()
+    if (!atual[c] || !conta || /^(DESPESAS|TOTAL)\b/i.test(conta)) { atual[c] = null; continue }
+    const sub = conta.replace(/^FU\d+\s*-\s*/i, '')
+    const a = areas[atual[c]]
+    const subs = (a._subs ||= {})
+    guardar((subs[sub] ||= { nome: sub }), c, Number(i.valor))
+  }
+  for (const a of Object.values(areas)) {
+    if (!a._subs) continue
+    const l = Object.values(a._subs).filter((x) => x.empenhado || x.liquidado || x.dotacao)
+    l.sort((x, y) => (y.liquidado ?? y.empenhado ?? 0) - (x.liquidado ?? x.empenhado ?? 0))
+    if (l.length) a.subfuncoes = l
+    delete a._subs
+  }
+  return areas
+}
+
 /* ------------------------------------------------------------------ Transparência de Alagoas (repasses do Estado) */
 const TRANSP_AL = 'http://transparencia.al.gov.br'
 let cacheEntes = null
@@ -410,19 +449,7 @@ const FONTES = [
       }
       // despesa por área (função de governo), RREO Anexo 02, do mesmo bimestre
       const a2 = await siconfi(`rreo?an_exercicio=${r.ano}&nr_periodo=${r.periodo}&co_tipo_demonstrativo=RREO&no_anexo=${encodeURIComponent('RREO-Anexo 02')}&co_esfera=${esfera}&id_ente=${lugar.codigo}`)
-      const areas = {}
-      for (const i of a2) {
-        if (!/exceto intra/i.test(i.rotulo || '') && !/^padr/i.test(i.rotulo || '')) continue
-        const nome = FUNCOES.find((f) => sem(f) === sem(i.conta))
-        if (!nome) continue
-        const k = chaveArea(nome)
-        const a = (areas[k] ||= { nome })
-        const c = String(i.coluna || '')
-        if (/DOTA[ÇC][ÃA]O ATUALIZADA/i.test(c) && a.dotacao == null) a.dotacao = Number(i.valor)
-        else if (/EMPENHADAS AT[ÉE] O BIMESTRE/i.test(c) && a.empenhado == null) a.empenhado = Number(i.valor)
-        else if (/LIQUIDADAS AT[ÉE] O BIMESTRE/i.test(c) && a.liquidado == null) a.liquidado = Number(i.valor)
-        else if (/PAGAS AT[ÉE] O BIMESTRE/i.test(c) && a.pago == null) a.pago = Number(i.valor)
-      }
+      const areas = areasDoAnexo2(a2)
       const g = await ultimoRgf(lugar.codigo, esfera).catch(() => null)
       const pessoal = g ? {
         ano: g.ano, quadrimestre: g.periodo,
@@ -1044,4 +1071,4 @@ functions.http('coletaDados', async (req, res) => {
   } catch (x) { console.error(x); res.status(500).send(String(x.message || x)) }
 })
 
-module.exports = { semNumeroInvalido, REGIAO_BRASIL, URL_ATUALIZAR_BR, atualizarNoBrasil, contaDoProjeto, naBrasil, QUADROS, FILAS, LIMITE_MIN, DEPOIS, SO_COLETA_DIARIA, SO_DO_BRASIL, precisaColetar, comLimite, coletarInstituicao, cotasDoAno, coletarFonteAgora, separarImpostos, nomeDoLugar, ufDoTexto, instituicaoDe, acharLugar, FONTES, rodada, valor, destinoBate, titulo }
+module.exports = { semNumeroInvalido, REGIAO_BRASIL, URL_ATUALIZAR_BR, atualizarNoBrasil, contaDoProjeto, naBrasil, QUADROS, FILAS, LIMITE_MIN, DEPOIS, SO_COLETA_DIARIA, SO_DO_BRASIL, precisaColetar, comLimite, coletarInstituicao, cotasDoAno, coletarFonteAgora, separarImpostos, areasDoAnexo2, nomeDoLugar, ufDoTexto, instituicaoDe, acharLugar, FONTES, rodada, valor, destinoBate, titulo }
