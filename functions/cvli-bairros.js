@@ -40,8 +40,24 @@ function comCadeia(fetchFn, baixarFn) {
 }
 let buscar = comCadeia((url, op) => fetch(url, op), (url, op) => require('./rede').baixar(url, op))
 let lerPdf = lerPdfReal
-/** Só para os testes: troca a internet e a leitura do PDF por versões falsas. */
-function _paraTeste({ fetch: f, pdf } = {}) { if (f) buscar = f; if (pdf) lerPdf = pdf }
+/**
+ * 17/12 (dono: "ensine um robô a baixar e coletar do que baixou"): o site de dados de Alagoas corta máquina de nuvem.
+ * Quem vê a página pode enviar o PDF do boletim (baixado no navegador) pelo botão da própria página; ele fica no Storage em
+ * nossotime/{inst}/{org}/boletins_cvli/ e vale para todos os clientes de Alagoas (é dado público). O robô lê o enviado
+ * com a mesma leitura e as mesmas travas do PDF do site.
+ */
+const BUCKET = 'timeoperacao-eb6d2.firebasestorage.app'
+const PASTA_ENVIADOS = 'boletins_cvli'
+async function enviadosReal() {
+  const admin = require('firebase-admin')
+  const [arqs] = await admin.storage().bucket(BUCKET).getFiles({ prefix: 'nossotime/', matchGlob: `nossotime/*/*/${PASTA_ENVIADOS}/*` })
+  return arqs.filter((a) => /\.pdf$/i.test(a.name) || a.metadata.contentType === 'application/pdf')
+    .sort((a, b) => String(b.metadata.timeCreated).localeCompare(String(a.metadata.timeCreated))).slice(0, 40)
+    .map((a) => ({ caminho: a.name, nome: a.name.split('/').pop(), baixar: async () => (await a.download())[0] }))
+}
+let enviados = enviadosReal
+/** Só para os testes: troca a internet, a leitura do PDF e os arquivos enviados por versões falsas. */
+function _paraTeste({ fetch: f, pdf, enviados: e } = {}) { if (f) buscar = f; if (pdf) lerPdf = pdf; if (e) enviados = e }
 
 const sem = (t) => String(t || '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim()
 const titulo = (t) => String(t || '').toLowerCase().replace(/(^|[\s(-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase()).replace(/ (De|Da|Do|Das|Dos|E) /g, (m) => m.toLowerCase())
@@ -55,6 +71,30 @@ function mesDoNome(nome) {
   const m = n.match(/\b(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)[a-z]*\b/)
   if (!ano || !m) return null
   return { ano: Number(ano), mes: MESES.indexOf(m[1]) + 1 }
+}
+
+/** Mês do boletim pelo texto do próprio PDF (arquivo enviado com outro nome): "BOLETIM MENSAL CVLI ABRIL 2026". */
+function mesDoTexto(linhas) {
+  for (const l of linhas.slice(0, 40)) {
+    const n = sem(l)
+    if (!/cvli/.test(n) || /anual/.test(n)) continue
+    const m = mesDoNome(/mensal/.test(n) ? n : `mensal ${n}`)
+    if (m) return m
+  }
+  return null
+}
+
+/** Boletins enviados pela página (PDF lido aqui, para saber o mês). Arquivo que não é boletim mensal de CVLI fica de fora. */
+async function acharEnviados() {
+  const out = []
+  for (const a of await enviados()) {
+    try {
+      const linhas = await lerPdf(await a.baixar())
+      const m = mesDoNome(a.nome.replace(/^\d+-/, '').replace(/[_-]+/g, ' ')) || mesDoTexto(linhas)
+      if (m && !out.some((x) => x.ano === m.ano && x.mes === m.mes)) out.push({ ...m, nome: a.nome.replace(/^\d+-/, ''), url: `enviado:${a.caminho}`, enviado: true, linhas })
+    } catch { /* arquivo estragado: ignora */ }
+  }
+  return out
 }
 
 /** Boletins mensais no catálogo de dados abertos de Alagoas, do mais novo para o mais velho. */
@@ -188,6 +228,7 @@ function mediaAntes(serie, chaveMes, k) {
 const nomeCidade = (lugar) => chave(sem(lugar.nome).replace(/^prefeitura (municipal )?de /, ''))
 
 async function baixar(ref) {
+  if (ref.linhas) return lerBoletim(ref.linhas, ref)
   const r = await buscar(ref.url, { signal: AbortSignal.timeout(120000) })
   if (!r.ok) throw new Error(`O boletim de CVLI de ${NOMES_MES[ref.mes - 1]} de ${ref.ano} não baixou (o site respondeu ${r.status})`)
   return lerBoletim(await lerPdf(Buffer.from(await r.arrayBuffer())), ref)
@@ -200,7 +241,12 @@ async function baixar(ref) {
  */
 async function coletarCvliBairros(lugar, { antigo } = {}) {
   if (lugar.uf !== 'AL') return { valor: null, aviso: 'O boletim de mortes violentas por bairro é da Segurança Pública de Alagoas; não há um igual para este estado.', fonte: 'SSP-AL' }
-  const lista = await acharBoletins()
+  // site de Alagoas + boletins enviados pela página; o mesmo mês enviado vale mais (não depende do site)
+  let site = [], erroSite = null
+  try { site = await acharBoletins() } catch (x) { erroSite = x }
+  const env = await acharEnviados().catch(() => [])
+  const lista = [...env, ...site.filter((x) => !env.some((e) => e.ano === x.ano && e.mes === x.mes))].sort((a, b) => b.ano - a.ano || b.mes - a.mes)
+  if (!lista.length) throw erroSite || new Error('Não achei nenhum boletim mensal de CVLI no catálogo de dados de Alagoas')
   const ref = lista[0]
   const chaveMes = `${ref.ano}-${String(ref.mes).padStart(2, '0')}`
   // mesmo boletim da última coleta: não baixa de novo
@@ -231,7 +277,8 @@ async function coletarCvliBairros(lugar, { antigo } = {}) {
   const cidades = b.cidades.map((c) => comAnterior(c, velho && velho.cidades.find((y) => y.chave === c.chave))).sort((x, y) => y.ano - x.ano || y.mes - x.mes)
   const out = {
     fonte: 'Secretaria de Segurança Pública de Alagoas (boletim mensal de CVLI)', link: LINK,
-    boletim: { nome: ref.nome, url: ref.url }, mes_ref: chaveMes,
+    boletim: { nome: ref.nome, url: ref.url, ...(ref.enviado ? { enviado: true } : {}) }, mes_ref: chaveMes,
+    ...(erroSite ? { site_fora: String(erroSite.message || erroSite).slice(0, 200) } : {}),
     mes_rotulo: `${NOMES_MES[ref.mes - 1]} de ${ref.ano}`, periodo_rotulo: ref.mes === 1 ? `janeiro de ${ref.ano}` : `janeiro a ${NOMES_MES[ref.mes - 1]} de ${ref.ano}`,
     comparado_com: velho ? `${NOMES_MES[ref.mes - 1]} de ${ref.ano - 1}` : null,
     bairros_cidades: bairrosCidades, serie_bairros: serie,
@@ -250,4 +297,4 @@ async function coletarCvliBairros(lugar, { antigo } = {}) {
   return JSON.parse(JSON.stringify(out))
 }
 
-module.exports = { coletarCvliBairros, comCadeia, mesDoNome, lerTabelas, ordemColunas, lerBoletim, juntarSerie, mediaAntes, LINK, _paraTeste }
+module.exports = { coletarCvliBairros, comCadeia, mesDoTexto, PASTA_ENVIADOS, mesDoNome, lerTabelas, ordemColunas, lerBoletim, juntarSerie, mediaAntes, LINK, _paraTeste }
