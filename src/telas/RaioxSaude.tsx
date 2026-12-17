@@ -31,7 +31,7 @@ export type RxProducao = {
   por_profissional?: { periodo?: Periodo; total: number; categorias: Cat[]; ocupacoes: { codigo: string | null; nome: string; quantidade: number }[] }
   alta_complexidade?: { periodo?: Periodo; quantidade: number; valor: number; itens: Item[] }; media_complexidade?: { periodo?: Periodo; quantidade: number; valor: number; itens: Item[] }
   medicamentos?: { periodo?: Periodo; quantidade: number; valor: number; itens: Item[]; total_itens: number }
-  formas?: { periodo?: Periodo } & Record<'caps' | 'hemodialise' | 'quimioterapia' | 'radioterapia' | 'transplante' | 'sangue' | 'tomografia' | 'ressonancia' | 'mamografia' | 'preventivo', Soma>
+  formas?: { periodo?: Periodo } & Record<'caps' | 'bucal' | 'hemodialise' | 'quimioterapia' | 'radioterapia' | 'transplante' | 'sangue' | 'tomografia' | 'ressonancia' | 'mamografia' | 'preventivo', Soma>
   faltou?: string[]; aviso?: string; coletado_em?: number; fonte?: string
 }
 export type RxEvitaveis = { valor: number; periodo?: Periodo; total_internacoes: number; percentual: number | null; valor_gasto: number; causas: { nome: string; internacoes: number; valor: number }[]; aviso?: string; coletado_em?: number; fonte?: string }
@@ -39,6 +39,7 @@ type Ano = { ano: number; n: number }
 export type RxVida = {
   infantil?: { taxa?: { ano: number; obitos: number; nascidos: number; por_mil: number }[] }; evitaveis?: { periodo?: Periodo; evitaveis: number | null; demais: number | null; causas: { nome: string; n: number }[] }
   maternas?: { serie: Ano[]; razao?: { ano: number; obitos: number; por_100mil: number }[] }; nascidos?: { serie: Ano[] }
+  adolescentes?: { periodo?: Periodo; serie: { ano: number; nascidos: number; ate14: number; de15a19: number; adolescentes: number; pct: number | null }[] }
   prenatal?: { serie: { ano: number; nascidos: number; sete_ou_mais: number; nenhuma: number; pct_sete: number | null }[] }; inicio_prenatal?: { pct_ate_3_meses: number | null }
   faltou?: string[]; aviso?: string; coletado_em?: number; fonte?: string
 }
@@ -77,8 +78,8 @@ const ult = <T,>(l?: T[]) => (l && l.length ? l[l.length - 1] : undefined)
 export const ASSUNTOS_SAUDE: { pagina: 'datasus' | 'datasus2'; assunto: string; cartoes: [string, string, string][] }[] = [
   { pagina: 'datasus', assunto: 'Hospitais e UPAs', cartoes: [['rx_hosp', 'Hospital por hospital', 'SIH'], ['rx_cir', 'Cirurgias marcadas e de urgência', 'SIH'], ['sih', 'Internações', 'SIH'], ['rx_evit', 'Internações que dava para evitar', 'SIH'], ['leitos', 'Leitos', 'CNES'], ['rx_leitos', 'Leitos por tipo e UTI', 'CNES']] },
   { pagina: 'datasus', assunto: 'Estrutura da rede', cartoes: [['rx_aps', 'Atenção primária: quem tem equipe', 'APS'], ['cnes', 'Unidades de saúde', 'CNES'], ['rx_unid', 'CAPS, SAMU, UPAs e outras unidades', 'CNES'], ['rx_apar', 'Aparelhos', 'CNES'], ['rx_prof', 'Profissionais', 'CNES'], ['rx_planos', 'Quem depende só do SUS', 'ANS']] },
-  { pagina: 'datasus', assunto: 'Atendimento e produção', cartoes: [['sia', 'Atendimentos ambulatoriais', 'SIA'], ['rx_prodprof', 'Produção por profissional', 'SIA'], ['rx_alto', 'Exames e tratamentos de alto custo', 'SIA'], ['rx_remed', 'Remédios de alto custo', 'SIA']] },
-  { pagina: 'datasus2', assunto: 'Mulheres e crianças', cartoes: [['rx_prenatal', 'Pré-natal', 'SINASC'], ['rx_bebes', 'Mortes de bebês e de mães', 'SIM'], ['sinasc', 'Nascimentos', 'SINASC'], ['siscan', 'Rastreamento de câncer', 'SISCAN'], ['sisvan', 'Situação nutricional', 'SISVAN'], ['pni', 'Vacinação', 'PNI']] },
+  { pagina: 'datasus', assunto: 'Atendimento e produção', cartoes: [['sia', 'Atendimentos ambulatoriais', 'SIA'], ['rx_prodprof', 'Produção por profissional', 'SIA'], ['rx_alto', 'Exames e tratamentos de alto custo', 'SIA'], ['rx_remed', 'Remédios de alto custo', 'SIA'], ['rx_mental', 'Saúde mental', 'CNES'], ['rx_bucal', 'Saúde bucal', 'SIA']] },
+  { pagina: 'datasus2', assunto: 'Mulheres e crianças', cartoes: [['rx_prenatal', 'Pré-natal', 'SINASC'], ['rx_bebes', 'Mortes de bebês e de mães', 'SIM'], ['rx_adolesc', 'Gravidez na adolescência', 'SINASC'], ['sinasc', 'Nascimentos', 'SINASC'], ['siscan', 'Rastreamento de câncer', 'SISCAN'], ['sisvan', 'Situação nutricional', 'SISVAN'], ['pni', 'Vacinação', 'PNI']] },
   { pagina: 'datasus2', assunto: 'Doenças e mortes', cartoes: [['sinan', 'Dengue e arboviroses', 'SINAN'], ['rx_doen', 'Outras doenças', 'SINAN'], ['rx_cancer', 'Câncer: espera pelo tratamento', 'PAINEL'], ['sim', 'Mortalidade', 'SIM']] },
 ]
 export const RAIOX_IDS = new Set(ASSUNTOS_SAUDE.flatMap((a) => a.cartoes.map(([k]) => k)).filter((k) => k.startsWith('rx_')))
@@ -104,6 +105,9 @@ export function statusRaiox(k: string, d: Raiox): string {
     case 'rx_prenatal': { const p = ult(vida?.prenatal?.serie); return !p ? ag : `${um(p.pct_sete)}% com 7 consultas ou mais` }
     case 'rx_bebes': { const t = ult(vida?.infantil?.taxa); return !t ? ag : `${um(t.por_mil)} mortes por mil nascidos` }
     case 'rx_doen': return !doen ? ag : `${doen.doencas.length} doenças acompanhadas`
+    case 'rx_adolesc': { const a = ult(vida?.adolescentes?.serie); return !a ? ag : `${um(a.pct)}% dos bebês de mães até 19 anos` }
+    case 'rx_mental': { const c = capsDe(est); return !est?.unidades ? ag : `${n(c)} CAPS` }
+    case 'rx_bucal': { const b = prod?.formas?.bucal; return !b ? ag : `${n(b.quantidade)} atendimentos em 12 meses` }
     default: return ag
   }
 }
@@ -381,6 +385,73 @@ function Prenatal({ v, estado }: { v: RxVida | null; estado?: boolean }) {
   )
 }
 
+/* Mapa da gestão (17/12): gravidez na adolescência, saúde mental e saúde bucal */
+const capsDe = (s?: RxEstrutura | null) => (s?.unidades?.tipos ?? []).filter((x) => /psicossocial|caps/.test(semAc(x.nome))).reduce((t, x) => t + x.quantidade, 0)
+const porMilHab = (v: number, pop?: number | null) => (pop ? um((v / pop) * 1000) : null)
+
+function Adolescentes({ v, estado }: { v: RxVida | null; estado?: boolean }) {
+  const s = v?.adolescentes?.serie ?? []
+  const u = ult(s)
+  if (!u) return <section className="bloco dp-card dp-pagina"><Cab sec="SAÚDE · SINASC" tit="Gravidez na adolescência" sub="bebês de mães com até 19 anos" /><Espera o="A gravidez na adolescência" /></section>
+  const max = Math.max(1, ...s.map((x) => x.pct ?? 0))
+  return (
+    <section className="bloco dp-card dp-pagina">
+      <Cab sec="SAÚDE · SINASC · ADOLESCÊNCIA" p={v?.adolescentes?.periodo} tit={estado ? 'Gravidez na adolescência no estado' : 'Gravidez na adolescência na cidade'} sub="bebês nascidos de mães com até 19 anos, por residência da mãe" />
+      <div className="dp-kpis">
+        <div className={(u.pct ?? 0) >= 15 ? 'ruim' : ''}><b>{um(u.pct)}%</b><small>dos bebês de {u.ano} são de mães com até 19 anos</small></div>
+        <div className={u.ate14 > 0 ? 'ruim' : ''}><b>{n(u.ate14)}</b><small>bebês de meninas com até 14 anos</small></div>
+        <div><b>{n(u.de15a19)}</b><small>bebês de mães de 15 a 19 anos</small></div>
+      </div>
+      <p className="dp-sec">ANO A ANO</p>
+      {s.map((x) => <Barra key={x.ano} nome={String(x.ano)} valor={x.pct ?? 0} max={max} texto={`${um(x.pct)}%`} sub={`${n(x.adolescentes)} de ${n(x.nascidos)} nascidos`} />)}
+      <p className="dica">Gravidez até os 14 anos é sempre caso para a rede de proteção. O último ano pode ainda estar incompleto.</p>
+      <Rodape d={v} />
+    </section>
+  )
+}
+
+function Mental({ s, p, pop, estado }: { s: RxEstrutura | null; p: RxProducao | null; pop?: number | null; estado?: boolean }) {
+  const caps = (s?.unidades?.tipos ?? []).filter((x) => /psicossocial|caps/.test(semAc(x.nome)))
+  const leitos = (s?.leitos?.tipos ?? []).filter((x) => /psiquiatr|saude mental/.test(semAc(x.nome)))
+  const psi = (s?.profissionais?.categorias ?? []).find((x) => x.id === 'psicologos')
+  const at = p?.formas?.caps
+  if (!s?.unidades && !at) return <section className="bloco dp-card dp-pagina"><Cab sec="SAÚDE · CNES E SIA" tit="Saúde mental" sub="CAPS, leitos e atendimentos" /><Espera o="A saúde mental" /></section>
+  const nLeitos = leitos.reduce((t, x) => t + x.existentes, 0), nLeitosSus = leitos.reduce((t, x) => t + x.sus, 0)
+  return (
+    <section className="bloco dp-card dp-pagina">
+      <Cab sec="SAÚDE · CNES E SIA · SAÚDE MENTAL" p={s?.unidades?.periodo} tit={estado ? 'Saúde mental no estado' : 'Saúde mental na cidade'} sub="a rede de atenção psicossocial" />
+      <div className="dp-kpis">
+        <div><b>{n(capsDe(s))}</b><small>CAPS</small></div>
+        {at && <div><b>{n(at.quantidade)}</b><small>atendimentos nos CAPS em 12 meses ({reais(at.valor)})</small></div>}
+        <div><b>{n(nLeitos)}</b><small>leitos de psiquiatria ({n(nLeitosSus)} no SUS)</small></div>
+        {psi && <div><b>{n(psi.total ?? 0)}</b><small>psicólogos{porMilHab(psi.total ?? 0, pop) ? ` (${porMilHab(psi.total ?? 0, pop)} por mil habitantes)` : ''}</small></div>}
+      </div>
+      {caps.length > 0 && <><p className="dp-sec">CAPS POR TIPO</p>{caps.map((x) => <Barra key={x.nome} nome={x.nome} valor={x.quantidade} max={Math.max(1, ...caps.map((c) => c.quantidade))} texto={n(x.quantidade)} />)}</>}
+      <p className="dica">Leitos e unidades do último mês do CNES; atendimentos aprovados no SUS nos últimos 12 meses.</p>
+      <Rodape d={s ?? p} />
+    </section>
+  )
+}
+
+function Bucal({ s, p, pop, estado }: { s: RxEstrutura | null; p: RxProducao | null; pop?: number | null; estado?: boolean }) {
+  const b = p?.formas?.bucal
+  const dent = (s?.profissionais?.categorias ?? []).find((x) => x.id === 'dentistas')
+  if (!b && !dent) return <section className="bloco dp-card dp-pagina"><Cab sec="SAÚDE · SIA E CNES" tit="Saúde bucal" sub="dentistas e tratamentos" /><Espera o="A saúde bucal" /></section>
+  return (
+    <section className="bloco dp-card dp-pagina">
+      <Cab sec="SAÚDE · SIA E CNES · SAÚDE BUCAL" p={p?.formas?.periodo} tit={estado ? 'Saúde bucal no estado' : 'Saúde bucal na cidade'} sub="tratamentos de dente e dentistas" />
+      <div className="dp-kpis">
+        {b && <div><b>{n(b.quantidade)}</b><small>tratamentos odontológicos no SUS em 12 meses ({reais(b.valor)})</small></div>}
+        {b && porMilHab(b.quantidade, pop) && <div><b>{porMilHab(b.quantidade, pop)}</b><small>tratamentos por mil habitantes</small></div>}
+        {dent && <div><b>{n(dent.total)}</b><small>dentistas ({n(dent.sus)} atendem no SUS)</small></div>}
+      </div>
+      {b?.itens && b.itens.length > 0 && <><p className="dp-sec">O QUE ENTRA NA CONTA</p><p className="dica">{b.itens.join(' · ')}</p></>}
+      <p className="dica">Produção dos dentistas fora dos postos de saúde. O que é feito nas UBS entra pelo sistema da atenção primária.</p>
+      <Rodape d={p ?? s} />
+    </section>
+  )
+}
+
 function Bebes({ v, estado }: { v: RxVida | null; estado?: boolean }) {
   const t = v?.infantil?.taxa ?? [], r = v?.maternas?.razao ?? [], ev = v?.evitaveis
   if (!t.length && !r.length) return <section className="bloco dp-card dp-pagina"><Cab sec="SAÚDE · SIM" tit="Mortes de bebês e de mães" sub="por ano" /><Espera o="Este dado" /></section>
@@ -505,6 +576,9 @@ export function RaioxSaude({ k, d, apoio, pop, estado }: { k: string; d: Raiox; 
     case 'rx_prenatal': return vida === undefined ? null : <Prenatal v={vida} estado={estado} />
     case 'rx_bebes': return vida === undefined ? null : <Bebes v={vida} estado={estado} />
     case 'rx_doen': return doen === undefined ? null : <Doencas2 d={doen} estado={estado} />
+    case 'rx_adolesc': return vida === undefined ? null : <Adolescentes v={vida} estado={estado} />
+    case 'rx_mental': return est === undefined && prod === undefined ? null : <Mental s={est ?? null} p={prod ?? null} pop={pop} estado={estado} />
+    case 'rx_bucal': return prod === undefined && est === undefined ? null : <Bucal s={est ?? null} p={prod ?? null} pop={pop} estado={estado} />
     default: return null
   }
 }

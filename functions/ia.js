@@ -186,11 +186,14 @@ const CARTOES_RAIOX = { rx_hosp: ['rx_hospitais', 'Hospital por hospital'], rx_c
   rx_leitos: ['rx_estrutura', 'Leitos por tipo e UTI'], rx_unid: ['rx_estrutura', 'CAPS, SAMU, UPAs e outras unidades'], rx_apar: ['rx_estrutura', 'Aparelhos'], rx_prof: ['rx_estrutura', 'Profissionais'],
   rx_aps: ['rx_aps', 'Atenção primária'], rx_planos: ['rx_planos', 'Quem depende só do SUS'], rx_prodprof: ['rx_producao', 'Produção por profissional'], rx_alto: ['rx_producao', 'Exames e tratamentos de alto custo'],
   rx_remed: ['rx_producao', 'Remédios de alto custo'], rx_prenatal: ['rx_vida', 'Pré-natal'], rx_bebes: ['rx_vida', 'Mortes de bebês e de mães'], rx_doen: ['rx_doencas', 'Outras doenças'],
+  rx_adolesc: ['rx_vida', 'Gravidez na adolescência'], rx_mental: ['rx_estrutura', 'Saúde mental'], rx_bucal: ['rx_producao', 'Saúde bucal'],
   rx_cancer: ['rx_cancer', 'Câncer: espera pelo tratamento'] }
 for (const [k, [fonte, nome]] of Object.entries(CARTOES_RAIOX)) {
   QUADROS['datasus_' + k] = [fonte]
   NOMES_QUADRO['datasus_' + k] = 'Saúde: ' + nome
 }
+QUADROS.datasus_rx_mental = ['rx_estrutura', 'rx_producao'] // saúde mental usa as duas fontes
+QUADROS.datasus_rx_bucal = ['rx_producao', 'rx_estrutura']
 const semAcento = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 function areaDoOrgao(nome) {
   const n = semAcento(nome)

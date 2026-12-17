@@ -149,6 +149,23 @@ teste('Atenção primária: cidade direto, estado soma as cidades, mês sem dado
   assert.strictEqual(e.equipes.esf, 15)
 })
 
+teste('Mapa da gestão (17/12): gravidez na adolescência por faixa ou idade a idade; saúde mental e bucal na tela', () => {
+  const t = [['Idade mãe', '2023', '2024', 'Total'], ['Menor de 10 anos', 0, 1, 1], ['10 a 14 anos', 30, 25, 55], ['15 a 19 anos', 800, 760, 1560], ['20 a 24 anos', 2000, 1900, 3900], ['Idade ignorada', 3, 2, 5], ['Total', 2833, 2688, 5521]]
+  const s = rx.maesAdolescentes(t)
+  assert.deepStrictEqual(s.map((x) => x.ano), [2023, 2024], 'a coluna Total não vira ano')
+  assert.deepStrictEqual([s[1].ate14, s[1].de15a19, s[1].nascidos], [26, 760, 2688], 'menor de 10 entra nas meninas até 14; a linha Total não soma de novo')
+  const i = rx.maesAdolescentes([['Idade', '2024'], ['14 anos', 5], ['15 anos', 40], ['19 anos', 90], ['20 anos', 300], ['Total', 435]])[0]
+  assert.deepStrictEqual([i.ate14, i.de15a19, i.pct], [5, 130, 31.03], 'idade a idade: 20 anos não é adolescente')
+  const src = fs.readFileSync(path.join(__dirname, 'raiox.js'), 'utf8')
+  assert.ok(/bucal: soma\(pega\(/.test(src), 'a produção separa a saúde bucal')
+  const tela = ler('src/telas/RaioxSaude.tsx'), ia = fs.readFileSync(path.join(__dirname, 'ia.js'), 'utf8')
+  for (const k of ['rx_adolesc', 'rx_mental', 'rx_bucal']) {
+    assert.ok(tela.includes(`['${k}',`), `${k} está nos assuntos da Saúde`)
+    assert.ok(tela.includes(`case '${k}': return`), `${k} tem tela`)
+    assert.ok(ia.includes(`${k}: [`), `${k} tem a análise do time`)
+  }
+})
+
 teste('Toda fonte nova está na coleta, no botão Atualizar, na IA e na fila do TABNET', () => {
   const coleta = require('./coleta')
   const ia = require('./ia')
