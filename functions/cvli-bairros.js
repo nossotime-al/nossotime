@@ -20,7 +20,25 @@ const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'o
 const NOMES_MES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
 const MAX_MESES = 24
 
-let buscar = (url, op) => fetch(url, op)
+/**
+ * 17/12: a 1ª coleta de São Paulo deu só "fetch failed" (o Node esconde o motivo em x.cause). Site do governo costuma mandar
+ * o certificado sem o intermediário (igual ao INEP em 11/12): aí o robô completa a cadeia pelo rede.js, com a verificação
+ * ligada. Qualquer outra falha vira erro com o motivo de verdade (código da rede), para a conferência mostrar.
+ */
+const ERROS_CADEIA = new Set(['UNABLE_TO_VERIFY_LEAF_SIGNATURE', 'UNABLE_TO_GET_ISSUER_CERT_LOCALLY', 'UNABLE_TO_GET_ISSUER_CERT'])
+function comCadeia(fetchFn, baixarFn) {
+  return async (url, op) => {
+    try { return await fetchFn(url, op) } catch (x) {
+      const c = x && x.cause, codigo = (c && (c.code || c.message)) || (x && x.message) || 'sem motivo'
+      if (c && ERROS_CADEIA.has(c.code)) {
+        const corpo = await baixarFn(url, { timeout: 180000 })
+        if (corpo) return { ok: true, status: 200, json: async () => JSON.parse(corpo.toString('utf8')), arrayBuffer: async () => corpo.buffer.slice(corpo.byteOffset, corpo.byteOffset + corpo.byteLength) }
+      }
+      throw new Error(`O site de dados de Alagoas não respondeu (${codigo}). O último dado bom continua.`)
+    }
+  }
+}
+let buscar = comCadeia((url, op) => fetch(url, op), (url, op) => require('./rede').baixar(url, op))
 let lerPdf = lerPdfReal
 /** Só para os testes: troca a internet e a leitura do PDF por versões falsas. */
 function _paraTeste({ fetch: f, pdf } = {}) { if (f) buscar = f; if (pdf) lerPdf = pdf }
@@ -232,4 +250,4 @@ async function coletarCvliBairros(lugar, { antigo } = {}) {
   return JSON.parse(JSON.stringify(out))
 }
 
-module.exports = { coletarCvliBairros, mesDoNome, lerTabelas, ordemColunas, lerBoletim, juntarSerie, mediaAntes, LINK, _paraTeste }
+module.exports = { coletarCvliBairros, comCadeia, mesDoNome, lerTabelas, ordemColunas, lerBoletim, juntarSerie, mediaAntes, LINK, _paraTeste }

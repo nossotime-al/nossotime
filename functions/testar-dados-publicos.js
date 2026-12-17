@@ -1474,6 +1474,12 @@ teste('Mortes por bairro: tabela sumida, colunas misturadas ou soma que não bat
   const n = fake.pedidos.length
   const igual = await cv.coletarCvliBairros(M_CVLI, { antigo: { ...novo, coletado_em: 2 } })
   assert.strictEqual(fake.pedidos.length, n + 1, 'só consultou o catálogo'); assert.strictEqual(bairrosDe(igual, 'maceio').length, 24); assert.strictEqual(igual.coletado_em, undefined)
+  // 17/12: certificado sem o intermediário = completa a cadeia (rede.js); outra falha = erro com o motivo de verdade
+  const falha = (code) => async () => { throw new TypeError('fetch failed', { cause: Object.assign(new Error(code), { code }) }) }
+  const pelaRede = cv.comCadeia(falha('UNABLE_TO_VERIFY_LEAF_SIGNATURE'), async () => Buffer.from('{"result":{"results":[]}}'))
+  assert.deepStrictEqual(await (await pelaRede('https://dados.al.gov.br/x')).json(), { result: { results: [] } })
+  await assert.rejects(cv.comCadeia(falha('ECONNRESET'), async () => null)('https://dados.al.gov.br/x'), /não respondeu \(ECONNRESET\)/)
+  await assert.rejects(cv.comCadeia(falha('UNABLE_TO_VERIFY_LEAF_SIGNATURE'), async () => null)('https://dados.al.gov.br/x'), /UNABLE_TO_VERIFY_LEAF_SIGNATURE/)
   const coleta = require('./coleta'), ia = require('./ia')
   assert.ok(coleta.FONTES.some((x) => x.id === 'cvli_bairros')); assert.ok(coleta.SO_DO_BRASIL.includes('cvli_bairros'), 'dados.al.gov.br só abre do Brasil')
   assert.deepStrictEqual(coleta.QUADROS.cvli, ['cvli_bairros']); assert.deepStrictEqual(ia.QUADROS.cvli, ['cvli_bairros'])
