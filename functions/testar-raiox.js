@@ -149,6 +149,24 @@ teste('Atenção primária: cidade direto, estado soma as cidades, mês sem dado
   assert.strictEqual(e.equipes.esf, 15)
 })
 
+teste('Mapa da gestão (17/12): mortes por aids (SIM, CID B20 a B24) entram nas outras doenças; filtro com outro nome tenta o próximo', async () => {
+  const form = (grupo) => '<FORM ACTION="tabcgi.exe?sim/cnv/obt10al.def" METHOD=POST><SELECT NAME="Linha"><OPTION VALUE="Ano_do_Óbito">Ano do Óbito</SELECT>' +
+    '<SELECT NAME="Coluna"><OPTION VALUE="--Não-Ativa--">Não ativa</SELECT><SELECT NAME="Incremento"><OPTION VALUE="Óbitos_p/Residênc">Óbitos p/Residênc</SELECT>' +
+    '<SELECT NAME="Arquivos" MULTIPLE><OPTION VALUE="obtal24.dbf">2024<OPTION VALUE="obtal23.dbf">2023</SELECT>' +
+    '<SELECT NAME="SMunicípio" MULTIPLE><OPTION VALUE="TODAS_AS_CATEGORIAS__">Todas<OPTION VALUE="270430">270430 Maceió</SELECT>' +
+    `<SELECT NAME="S${grupo}" MULTIPLE><OPTION VALUE="TODAS_AS_CATEGORIAS__">Todas<OPTION VALUE="1">Tuberculose<OPTION VALUE="2">Doença pelo vírus da imunodeficiência humana [HIV]</SELECT></FORM>`
+  const tabela = '<pre>"Ano do Óbito";"Óbitos p/Residênc"\n"2023";61\n"2024";55\n"Total";116\n</pre>'
+  let corpo = ''
+  sites([[/obt10al\.def$/, (u, b) => { if (b) { corpo = b; return tabela } return form('Grupo_CID-10') }]])
+  const x = await rx.obitosAids({ tipo: 'municipio', codigo: '2704302', uf: 'AL', nome: 'Maceió' }, 'al')
+  assert.deepStrictEqual([x.id, x.medida, x.ultimo.ano, x.ultimo.n], ['aids_obitos', 'mortes', 2024, 55])
+  assert.ok(/SGrupo_CID-10=2/.test(corpo) && !/SGrupo_CID-10=1/.test(corpo), 'filtra só o grupo do HIV: ' + corpo)
+  assert.ok(/SMunic%EDpio=270430/.test(corpo), 'filtra a cidade')
+  const tela = ler('src/telas/RaioxSaude.tsx')
+  assert.ok(/\{x\.medida \?\? 'casos'\}/.test(tela), 'a tela diz "mortes" na aids, não "casos"')
+  assert.ok(/obitosAids\(lugar, u\)/.test(fs.readFileSync(path.join(__dirname, 'raiox.js'), 'utf8')), 'aids dentro de coletarDoencas')
+})
+
 teste('Mapa da gestão (17/12): nota das equipes da atenção primária (pagamento do Ministério), cidade e estado', async () => {
   const cid = (nome, q, v, a100, a75) => ({ noMunicipio: nome, dsClassificacaoQualidadeEsfEap: q, dsClassificacaoVinculoEsfEap: v, dsFaixaIndiceEquidadeEsfEap: 'ESTRATO 4',
     qtEsfTotalPgto: a100 + a75, qtEsf100pcPgto: a100, qtEsf75pcPgto: a75, qtEsf50pcPgto: 0, qtEsf25pcPgto: 0, vlFixoEsf: 100, vlVinculoEsf: 50, vlQualidadeEsf: 40, vlTotalEsf: 190,
