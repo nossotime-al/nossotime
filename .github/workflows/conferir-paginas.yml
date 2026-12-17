@@ -26,6 +26,12 @@ jobs:
       - name: CadÚnico direto do MDS (só lê, não grava)
         working-directory: functions
         run: node -e "const c=require('./cadunico');(async()=>{for(const l of [{tipo:'municipio',codigo:'2704302',uf:'AL',nome:'Maceió'}]){try{const r=await c.coletarCadunico(l,{});console.log('CADUNICO',l.nome,r.fonte,JSON.stringify(r.ultimo),r.variacao_extrema,r.aviso||'')}catch(x){console.log('CADUNICO',l.nome,'ERRO',x.message)}}})()"
+      - name: Site de dados de Alagoas abre daqui? (mortes por bairro; só lê)
+        run: |
+          for u in https://dados.al.gov.br/catalogo/api/3/action/package_search?q=boletim+mensal+cvli\&rows=1 http://dados.al.gov.br/catalogo/api/3/action/package_search?q=boletim+mensal+cvli\&rows=1; do
+            curl -sS -m 40 -o /tmp/r.txt -w "$u -> %{http_code} (%{time_total}s)\n" "$u" || echo "$u -> falhou"; head -c 200 /tmp/r.txt 2>/dev/null; echo
+          done
+          node -e "fetch('https://dados.al.gov.br/catalogo/api/3/action/package_search?q=boletim+mensal+cvli&rows=1').then(r=>console.log('node fetch',r.status)).catch(x=>console.log('node fetch falhou',x.cause&&x.cause.code))"
       - uses: google-github-actions/auth@v2
         with: { credentials_json: '${{ secrets.FIREBASE_CONTA }}' }
       - uses: google-github-actions/setup-gcloud@v2
