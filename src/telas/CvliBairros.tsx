@@ -35,11 +35,22 @@ const mortes = (n: number) => `${numBR(n)} ${n === 1 ? 'morte' : 'mortes'}`
 /** "contra 12 no ano passado" (mesmo período do ano anterior), quando o boletim do ano passado foi lido. */
 const antes = (v?: number | null) => (v == null ? '' : ` (ano passado: ${numBR(v)})`)
 
+/**
+ * 17/12 (dono: "deixa o último publicado e avisa que a SSP não publicou mais"): o boletim é mensal e sai com uns 30 dias.
+ * Quando o mais novo lido tem mais de 2 meses, a página avisa desde quando a SSP não publica, e fica o último lido.
+ */
+export function semBoletimNovo(d: CvliBairros | null | undefined, agora = new Date()): string | null {
+  const m = d?.mes_ref?.match(/^(\d{4})-(\d{2})$/)
+  if (!m) return null
+  const meses = (agora.getFullYear() - Number(m[1])) * 12 + (agora.getMonth() + 1 - Number(m[2]))
+  return meses > 2 ? `A Segurança Pública de Alagoas não publica boletim novo desde ${d?.mes_rotulo ?? 'o último lido'}. Aqui fica o último publicado; o robô confere todo dia se saiu um novo.` : null
+}
+
 export function statusCvli(d: CvliBairros | null | undefined) {
   if (d === undefined) return 'carregando'
   if (!d || (!d.bairros_cidades && !d.cidade)) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : d && d.aviso ? 'só para Alagoas' : 'aguardando coleta'
   const c = d.cidade ?? d.bairros_cidades?.[0]?.total
-  return c ? `${mortes(c.mes)} em ${d.mes_rotulo ?? 'no mês'}` : 'sem dado'
+  return c ? `${mortes(c.mes)} em ${d.mes_rotulo ?? 'no mês'}${semBoletimNovo(d) ? ' (último publicado)' : ''}` : 'sem dado'
 }
 
 /** Folha do bairro aberto; Esc e o fundo fecham, o foco volta para quem abriu. */
@@ -131,12 +142,14 @@ export function PainelCvli({ d, estado }: { d: CvliBairros | null | undefined; e
     return (
       <section className="bloco dp-card dp-pagina">
         <div className="dp-tit"><b>Mortes violentas por bairro</b><small>boletim mensal da Segurança Pública de Alagoas</small></div>
-        <p className="dica">{d && d.erro ? 'A busca do boletim da SSP não deu certo desta vez; ela tenta de novo na próxima coleta automática (todo dia às 6h).' : d && d.aviso ? d.aviso : 'Os bairros aparecem aqui depois da primeira coleta automática (todo dia às 6h).'}</p>
+        <p className="dica">{d && d.erro ? 'O site de dados de Alagoas não abriu para o robô hoje; ele tenta de novo todo dia às 6h. Na conferência de dezembro de 2026, o boletim mais novo da SSP era o de abril de 2026: a SSP não publicou outro desde então.' : d && d.aviso ? d.aviso : 'Os bairros aparecem aqui depois da primeira coleta automática (todo dia às 6h).'}</p>
         {!(d && d.aviso) && <EnviarBoletim siteFora={Boolean(d && d.erro)} />}
       </section>
     )
   }
+  const parado = semBoletimNovo(d)
   const rodape = <>
+    {parado && <p className="dica cv-parado" role="note">{parado}</p>}
     {d.comparado_com && <p className="dica">"Ano passado": o mesmo período de {d.comparado_com.replace(/^\S+ de /, '')} (boletim de {d.comparado_com}).</p>}
     {d.aviso && <p className="dica">{d.aviso}</p>}
     <EnviarBoletim siteFora={Boolean(d.site_fora)} />
