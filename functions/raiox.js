@@ -168,7 +168,8 @@ async function coletarProducao(lugar) {
       const itens = linhas(tabela).map((l) => ({ codigo: l.codigo, nome: l.nome, quantidade: l.valores[0] || 0, valor: l.valores[1] || 0 })).filter((x) => x.quantidade > 0)
       const pega = (re) => itens.filter((x) => re.test(sem(x.nome)) || (x.codigo && re.test(x.codigo)))
       const soma = (l) => ({ quantidade: l.reduce((s, x) => s + x.quantidade, 0), valor: l.reduce((s, x) => s + x.valor, 0), itens: l.map((x) => x.nome) })
-      return { periodo, caps: soma(pega(/psicossocial|^030108/)), hemodialise: soma(pega(/dialise|^030501/)), quimioterapia: soma(pega(/quimioterap|^0304(02|03|04|05|06|07|08)/)),
+      // saúde bucal (mapa da gestão 17/12): tratamentos odontológicos (grupo 0307) e cirurgia bucomaxilofacial (0414)
+      return { periodo, caps: soma(pega(/psicossocial|^030108/)), bucal: soma(pega(/odont|dentist|endodont|periodont|^0307|^0414/)), hemodialise: soma(pega(/dialise|^030501/)), quimioterapia: soma(pega(/quimioterap|^0304(02|03|04|05|06|07|08)/)),
         radioterapia: soma(pega(/radioterap|^030401/)), transplante: soma(pega(/transplant|^0505/)), sangue: soma(pega(/hemoterap|sangue|^0306/)),
         tomografia: soma(pega(/tomograf|^0206/)), ressonancia: soma(pega(/ressonancia|^0207/)), mamografia: soma(pega(/mamograf/)), preventivo: soma(pega(/citopatolog|^020302/)) }
     }],
@@ -192,6 +193,34 @@ async function coletarEvitaveis(lugar) {
     total_internacoes: total, percentual: total ? r2((soma / total) * 100) : null, valor_gasto: ev.reduce((s, x) => s + x.valor, 0),
     causas: ev.sort((a, b) => b.internacoes - a.internacoes).slice(0, 20),
     aviso: 'Estimativa pela lista de condições sensíveis à atenção primária (Ministério da Saúde, 2008), agrupada pelas causas do SIH.' }
+}
+
+/** Idade da mãe × ano → por ano: nascidos, de mães com menos de 15 e de 15 a 19 anos (faixas "10 a 14 anos" ou idade a idade). */
+function faixaIdade(nome) {
+  const t = sem(nome)
+  if (/^menor de 1?0|^menos de 1?0/.test(t)) return [0, 9]
+  const r = t.match(/(\d+)\s*a\s*(\d+)/)
+  if (r) return [Number(r[1]), Number(r[2])]
+  const i = t.match(/^(\d+)\s*anos?\b/)
+  return i ? [Number(i[1]), Number(i[1])] : null
+}
+function maesAdolescentes(tabela) {
+  const anos = tabela[0].slice(1).map((h) => Number(String(h).match(/\d{4}/)?.[0]))
+  const ls = linhas(tabela, { codigo: false })
+  return anos.map((a, j) => {
+    if (!a) return null
+    let tot = 0, ate14 = 0, de15a19 = 0
+    for (const l of ls) {
+      const v = l.valores[j] || 0
+      tot += v
+      const f = faixaIdade(l.nome)
+      if (!f) continue
+      if (f[1] <= 14) ate14 += v
+      else if (f[0] >= 15 && f[1] <= 19) de15a19 += v
+    }
+    const ado = ate14 + de15a19
+    return { ano: a, nascidos: tot, ate14, de15a19, adolescentes: ado, pct: tot ? r2((ado / tot) * 100) : null }
+  }).filter((x) => x && x.nascidos > 0).sort((x, y) => x.ano - y.ano)
 }
 
 /* ---------- 5. Mulheres e crianças: mortes de crianças e de mães, pré-natal (itens 10, 20, 21) ---------- */
@@ -221,6 +250,11 @@ async function coletarVida(lugar) {
     ['nascidos', async () => {
       const { tabela, periodo } = await tabular({ def: `sinasc/cnv/nv${u}.def`, lugar, linha: ['Ano do nascimento'], anos: 5, conteudos: [['Nascim p/resid.mãe', 'Nascim p/resid.mae', 'Nascimentos']], preferirMunicipio: 'resid' })
       return { periodo, serie: linhas(tabela).map((l) => ({ ano: Number(String(l.nome).match(/\d{4}/)?.[0]), n: l.valores[0] || 0 })).filter((x) => x.ano).sort((a, b) => a.ano - b.ano) }
+    }],
+    ['adolescentes', async () => {
+      // gravidez na adolescência (mapa da gestão 17/12): bebês de mães com até 19 anos, por ano
+      const { tabela, periodo } = await tabular({ def: `sinasc/cnv/nv${u}.def`, lugar, linha: ['Idade mãe', 'Idade mae', 'Idade da mãe', 'Faixa etária mãe', 'Faixa Etaria mae'], coluna: ['Ano do nascimento'], anos: 5, conteudos: [['Nascim p/resid.mãe', 'Nascim p/resid.mae', 'Nascimentos']], preferirMunicipio: 'resid' })
+      return { periodo, serie: maesAdolescentes(tabela) }
     }],
     ['prenatal', async () => {
       const { tabela, periodo } = await tabular({ def: `sinasc/cnv/nv${u}.def`, lugar, linha: ['Consult pré-natal', 'Consult pre-natal', 'Consultas pré-natal'], coluna: ['Ano do nascimento'], anos: 3, conteudos: [['Nascim p/resid.mãe', 'Nascim p/resid.mae', 'Nascimentos']], preferirMunicipio: 'resid' })
@@ -403,4 +437,4 @@ const FONTES_RAIOX = [
   { id: 'rx_planos', nome: 'Planos de saúde e quem depende só do SUS', intervaloDias: 30, coletar: coletarPlanos },
 ]
 
-module.exports = { FONTES_RAIOX, coletarHospitais, coletarEstrutura, coletarProducao, coletarEvitaveis, coletarVida, coletarDoencas, coletarCancer, coletarPlanos, coletarAps, faixaTempo, CATEGORIAS, EVITAVEIS, partes }
+module.exports = { maesAdolescentes, faixaIdade, FONTES_RAIOX, coletarHospitais, coletarEstrutura, coletarProducao, coletarEvitaveis, coletarVida, coletarDoencas, coletarCancer, coletarPlanos, coletarAps, faixaTempo, CATEGORIAS, EVITAVEIS, partes }
