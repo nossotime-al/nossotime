@@ -1178,6 +1178,8 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     && /PASTA_ENVIADOS = 'boletins_cvli'/.test(cj) && /matchGlob: `nossotime\/\*\/\*\/\$\{PASTA_ENVIADOS\}\/\*`/.test(cj)
     && /site de Alagoas fora \(corta máquina de nuvem\) \+ boletim enviado pela página/.test(ler('functions/testar-dados-publicos.js'))
     && /match \/nossotime\/\{inst\}\/\{org\}\/\{pasta\}\/\{allPaths=\*\*\}/.test(ler('firebase/storage.rules')))
+  trava('Mortes por bairro: boletim com mais de 2 meses = aviso de que a SSP não publica desde o mês dele, e fica o último publicado (dono 17/12)',
+    /export function semBoletimNovo\(/.test(cv) && /meses > 2 \?/.test(cv) && /não publica boletim novo desde/.test(cv) && /\{parado && <p className="dica cv-parado"/.test(cv) && /\(último publicado\)/.test(cv))
   trava('Mortes por bairro: único botão para fora é o portal de dados de Alagoas; a tela só lê; bairro clicável',
     links.length === 1 && /^https:\/\/dados\.al\.gov\.br\//.test(links[0]) && /href=\{LINK_CVLI\} target="_blank" rel="noopener noreferrer"/.test(cv)
     && !/from 'firebase\/database'/.test(cv) && /onClick=\{\(\) => setAberto\(b\)\}/.test(cv))
