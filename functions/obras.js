@@ -33,6 +33,27 @@ function _paraTeste({ fetch: f, espera: e, agora } = {}) { if (f) buscar = f; if
 const sem = (t) => String(t || '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 const soNum = (t) => String(t || '').replace(/\D/g, '')
 const num = (v) => { const n = typeof v === 'number' ? v : Number(String(v ?? '').replace(/\./g, '').replace(',', '.')); return Number.isFinite(n) ? n : 0 }
+/** 17/12 (dono: "Pode consertar"): o Obrasgov às vezes manda a coordenada como texto ("-35,7353", com espaço, com grau
+ * ou quebrada). Number() dava NaN e o banco recusava a obra inteira ("value argument contains NaN"). Agora a coordenada
+ * só entra se for um número de verdade dentro do Brasil; senão a obra fica sem ponto no mapa e o resto da coleta segue. */
+const BRASIL = { lat: [-34, 6], lng: [-74.5, -28] }
+function coord(v) {
+  if (typeof v === 'number') return Number.isFinite(v) ? v : null
+  const m = String(v ?? '').trim().match(/^-?\d{1,3}(?:[.,]\d+)?/)
+  if (!m) return null
+  const n = Number(m[0].replace(',', '.'))
+  return Number.isFinite(n) ? n : null
+}
+const dentro = (n, [a, b]) => n != null && n >= a && n <= b && n !== 0
+function pontoDaObra(pins) {
+  for (const x of pins || []) {
+    if (!x) continue
+    const lat = coord(x.latitude), lng = coord(x.longitude)
+    if (dentro(lat, BRASIL.lat) && dentro(lng, BRASIL.lng)) return { lat, lng }
+    if (dentro(lng, BRASIL.lat) && dentro(lat, BRASIL.lng)) return { lat: lng, lng: lat } // vieram trocadas
+  }
+  return null
+}
 
 async function pedir(caminho, params, tentativas = 3) {
   const url = `${API}${caminho}?${new URLSearchParams(params)}`
@@ -93,7 +114,7 @@ function montarObra(p, cidades, ex) {
   const fim = p.dt_final_efetiva || p.dt_final_prevista || null
   const agora = hoje().toISOString().slice(0, 10)
   const atrasada = ABERTAS.has(p.situacao) && p.situacao !== 'Cadastrada' && !!p.dt_final_prevista && p.dt_final_prevista.slice(0, 10) < agora
-  const pin = (p.pins || []).find((x) => x && x.latitude && x.longitude)
+  const pin = pontoDaObra(p.pins)
   const o = {
     id: String(p.id_projeto_investimento), nome: String(p.desc_nome || 'Obra sem nome').trim().slice(0, 200), situacao: p.situacao || 'Sem situação',
     especie: p.especie_intervencao || '', area: areaDaObra(p), valor,
@@ -104,7 +125,7 @@ function montarObra(p, cidades, ex) {
     inicio: (p.dt_inicial_efetiva || p.dt_inicial_prevista || '').slice(0, 10) || null, fim_previsto: (p.dt_final_prevista || '').slice(0, 10) || null,
     fim_efetivo: (p.dt_final_efetiva || '').slice(0, 10) || null, atrasada, cidades: cidades.slice(0, 5),
     populacao: num(p.populacao_beneficiada) || null, empregos: num(p.qtd_empregos_gerados) || null,
-    ...(pin ? { lat: Number(pin.latitude), lng: Number(pin.longitude) } : {}),
+    ...(pin || {}),
   }
   if (!fim) delete o.fim_efetivo
   if (ex) {
@@ -192,4 +213,4 @@ async function coletarObras(lugar, { cnpjEnte, prazoMs = 6 * 60e3 } = {}) {
   return out
 }
 
-module.exports = { coletarObras, areaDaObra, montarObra, somar, NOME_AREA, PARADAS, LINK, _paraTeste }
+module.exports = { coletarObras, areaDaObra, montarObra, pontoDaObra, somar, NOME_AREA, PARADAS, LINK, _paraTeste }

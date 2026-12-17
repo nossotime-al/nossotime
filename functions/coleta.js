@@ -795,6 +795,24 @@ const LIMITE_MIN = { pni: 40, sisvan: 60, educacao_inep: 20, repasses_estado: 15
   rx_hospitais: 3, rx_estrutura: 3, rx_producao: 3, rx_evitaveis: 2, rx_vida: 3, rx_doencas: 4, rx_cancer: 2, rx_aps: 3, rx_planos: 3,
   transferencias_federais: 8, convenios_federais: 5, beneficios_federais: 5, compras_pncp: 8, educacao_gasto: 5, emprego_caged: 45, seguranca_sinesp: 20, cauc: 5, obras_federais: 12, emendas_pix: 12, cvli_bairros: 5, educacao_aprendizagem: 10, contas_mandato: 8, chuva_defesa_civil: 3 }
 const LIMITE_PADRAO = 10
+/** 17/12 (dono: "Pode consertar", obras federais): um único número inválido (NaN ou infinito) em qualquer fonte fazia o
+ * banco recusar o dado inteiro ("value argument contains NaN") e a fonte ficava sem atualizar. Antes de gravar, todo número
+ * inválido vira vazio (null) e o registro conta quantos foram tirados; o resto do dado bom é gravado. */
+function semNumeroInvalido(v) {
+  let n = 0
+  const limpar = (x) => {
+    if (typeof x === 'number') { if (Number.isFinite(x)) return x; n++; return null }
+    if (Array.isArray(x)) return x.map(limpar)
+    if (x && typeof x === 'object' && Object.getPrototypeOf(x) === Object.prototype) {
+      const o = {}
+      for (const [k, y] of Object.entries(x)) o[k] = limpar(y)
+      return o
+    }
+    return x
+  }
+  const valor = limpar(v)
+  return { valor, trocados: n }
+}
 const seg = (t) => `${Math.round((Date.now() - t) / 1000)}s`
 const hora = () => new Date().toISOString().slice(11, 19)
 
@@ -844,12 +862,14 @@ async function coletarInstituicao(inst, grupo, agora, soFontes, { fator = 1, log
       const antigo = (await db().ref(`${base}/${f.id}`).get()).val()
       const d = await comLimite(f.coletar(lugar, { grupo, antigo, base, db, limiteMs: min * 60e3 }), min, f.nome)
       // dado bom: grava por cima, com a data da coleta
-      await db().ref(`${base}/${f.id}`).set({ ...d, nome: f.nome, local_nome: lugar.tipo === 'municipio' ? `${lugar.nome} (${lugar.uf})` : lugar.nome, local_codigo: lugar.codigo, coletado_em: Date.now(), tentativa_em: Date.now() })
+      const limpo = semNumeroInvalido(d)
+      if (limpo.trocados) log(`[${hora()}] ${inst} ${f.id}: ${limpo.trocados} número(s) inválido(s) da fonte ficaram vazios`)
+      await db().ref(`${base}/${f.id}`).set({ ...limpo.valor, nome: f.nome, local_nome: lugar.tipo === 'municipio' ? `${lugar.nome} (${lugar.uf})` : lugar.nome, local_codigo: lugar.codigo, coletado_em: Date.now(), tentativa_em: Date.now() })
       resumo.ok.push(f.id)
       log(`[${hora()}] ${inst} ${f.id}: ok (${seg(t0)})`)
       // B1-07: valor novo pago (emenda, repasse) vira alerta no painel + celular (+ WhatsApp na finalização)
       try {
-        const n = await require('./alertas').gerarAlertas(inst, f.id, antigo, d)
+        const n = await require('./alertas').gerarAlertas(inst, f.id, antigo, limpo.valor)
         if (n) resumo.ok.push(`${f.id}: ${n} alerta(s) de recurso`)
       } catch (x) { resumo.falhou.push(`alertas ${f.id}: ${x.message}`) }
     } catch (x) {
@@ -1022,4 +1042,4 @@ functions.http('coletaDados', async (req, res) => {
   } catch (x) { console.error(x); res.status(500).send(String(x.message || x)) }
 })
 
-module.exports = { REGIAO_BRASIL, URL_ATUALIZAR_BR, atualizarNoBrasil, contaDoProjeto, naBrasil, QUADROS, FILAS, LIMITE_MIN, DEPOIS, SO_COLETA_DIARIA, SO_DO_BRASIL, precisaColetar, comLimite, coletarInstituicao, cotasDoAno, coletarFonteAgora, separarImpostos, nomeDoLugar, ufDoTexto, instituicaoDe, acharLugar, FONTES, rodada, valor, destinoBate, titulo }
+module.exports = { semNumeroInvalido, REGIAO_BRASIL, URL_ATUALIZAR_BR, atualizarNoBrasil, contaDoProjeto, naBrasil, QUADROS, FILAS, LIMITE_MIN, DEPOIS, SO_COLETA_DIARIA, SO_DO_BRASIL, precisaColetar, comLimite, coletarInstituicao, cotasDoAno, coletarFonteAgora, separarImpostos, nomeDoLugar, ufDoTexto, instituicaoDe, acharLugar, FONTES, rodada, valor, destinoBate, titulo }
