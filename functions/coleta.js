@@ -1017,7 +1017,9 @@ functions.http('atualizarDados', async (req, res) => {
   const pedir = []
   for (const f of fontes) {
     const ja = (await db().ref(`instituicoes_extensoes/${inst}/indicadores/${f}`).get()).val()
-    if (ja && ja.tentativa_em && Date.now() - ja.tentativa_em < 5 * 60e3) saida.push({ fonte: f, ok: true, recente: true })
+    // 17/12: boletim de CVLI recém-enviado pela página lê na hora, mesmo com tentativa recente
+    const enviado = req.body && req.body.enviado === true && f === 'cvli_bairros'
+    if (!enviado && ja && ja.tentativa_em && Date.now() - ja.tentativa_em < 5 * 60e3) saida.push({ fonte: f, ok: true, recente: true })
     // SISVAN: arquivo do Ministério de uns 4,6 GB que muda uma vez por ano; quem lê é a coleta diária, não o botão
     else if (!naBrasil() && SO_DO_BRASIL.includes(f) && ja && ja.coletado_em) saida.push({ fonte: f, ok: true, recente: true, nota: 'atualiza na coleta das 6h (o site só abre do Brasil)' })
     else if (SO_COLETA_DIARIA.includes(f) || (!naBrasil() && SO_DO_BRASIL.includes(f))) saida.push(ja && ja.coletado_em ? { fonte: f, ok: true, recente: true } : { fonte: f, ok: false, erro: 'atualiza na coleta diária (arquivo grande do Ministério)' })

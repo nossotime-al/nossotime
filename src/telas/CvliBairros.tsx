@@ -13,6 +13,8 @@ import { Desatualizado } from './Desatualizado'
 import { Referente } from './Referente'
 import { Icone } from '../icones'
 import { numBR } from '../lib/numero'
+import { auth, INST } from '../lib/firebase'
+import { enviarArquivo } from '../lib/dados'
 
 type Conta = { mes: number; ano: number; mes_ano_passado?: number | null; ano_ano_passado?: number | null }
 type Bairro = Conta & { nome: string; chave: string; aisp?: string | null; media?: number }
@@ -20,7 +22,7 @@ type CidadeBairros = { chave: string; nome: string; total: Conta; bairros: Bairr
 export type CvliBairros = {
   mes_rotulo?: string; periodo_rotulo?: string; mes_ref?: string; comparado_com?: string | null; estado?: Conta; bairros_cidades?: CidadeBairros[]
   serie_bairros?: Record<string, Record<string, number>>; cidades?: (Conta & { nome: string })[]; cidade?: Conta & { nome: string }
-  boletim?: { nome?: string }; aviso?: string; coletado_em?: number; erro?: string; fonte?: string
+  boletim?: { nome?: string }; aviso?: string; coletado_em?: number; erro?: string; fonte?: string; site_fora?: string
 }
 
 /** Só este endereço oficial vira botão: a busca dos boletins mensais de CVLI no portal de dados abertos de Alagoas. */
@@ -80,6 +82,45 @@ function Folha({ b, c, d, fechar }: { b: Bairro; c: CidadeBairros; d: CvliBairro
   )
 }
 
+const URL_ATUALIZAR = 'https://southamerica-east1-timeoperacao-eb6d2.cloudfunctions.net/atualizarDados'
+/**
+ * 17/12 (dono: "ensine um robô a baixar e coletar do que baixou"): o site de dados de Alagoas recusa máquina de nuvem.
+ * Quem vê a página baixa o PDF do boletim no navegador e envia aqui; o robô (em São Paulo) lê na hora, com as mesmas travas.
+ * O arquivo vai para nossotime/{inst}/{org}/boletins_cvli/ (regra que já existe: quem entrou no app, só PDF ou foto, 15 MB).
+ */
+function EnviarBoletim({ siteFora }: { siteFora: boolean }) {
+  const [msg, setMsg] = useState('')
+  const [indo, setIndo] = useState(false)
+  const entrada = useRef<HTMLInputElement>(null)
+  const enviar = async (f: File | undefined) => {
+    if (!f || indo) return
+    if (f.type !== 'application/pdf') { setMsg('Envie o PDF do boletim mensal de CVLI.'); return }
+    setIndo(true); setMsg('Enviando o boletim…')
+    try {
+      await enviarArquivo('boletins_cvli', f)
+      setMsg('Recebido. Lendo o boletim agora…')
+      const token = await auth.currentUser?.getIdToken()
+      const r = await fetch(URL_ATUALIZAR, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ inst: INST, quadro: 'cvli', enviado: true }) })
+      const j = (await r.json().catch(() => ({}))) as { fontes?: { ok: boolean; erro?: string }[] }
+      const e = (j.fontes ?? []).find((x) => !x.ok)
+      setMsg(!r.ok ? 'Boletim guardado. Os números entram na próxima coleta automática (6h).' : e ? `O boletim não pôde ser lido: ${e.erro ?? 'formato diferente'}. O último dado continua.` : 'Pronto: números do boletim atualizados.')
+    } catch (x) { setMsg(x instanceof Error ? x.message : 'Não deu para enviar agora.') }
+    setIndo(false)
+    if (entrada.current) entrada.current.value = ''
+  }
+  return (
+    <div className="cv-enviar">
+      <p className="dica">{siteFora ? 'O site de dados de Alagoas não abre para o robô. ' : ''}Baixou o boletim mensal de CVLI no site da SSP? Envie o PDF aqui e o robô lê sozinho.</p>
+      <a className="cv-enviar-link" href={LINK_CVLI} target="_blank" rel="noopener noreferrer">1. Baixar o boletim no site da SSP</a>
+      <label className={'dp-bt cv-enviar-bt' + (indo ? ' ocupado' : '')}>
+        <Icone n="enviar" t={16} /><span>{indo ? 'Enviando…' : '2. Enviar boletim (PDF)'}</span>
+        <input ref={entrada} type="file" accept="application/pdf" hidden disabled={indo} onChange={(e) => enviar(e.target.files?.[0])} />
+      </label>
+      {msg && <p className="dica" role="status">{msg}</p>}
+    </div>
+  )
+}
+
 export function PainelCvli({ d, estado }: { d: CvliBairros | null | undefined; estado: boolean }) {
   const [cidadeSel, setCidadeSel] = useState<string | null>(null)
   const [aisp, setAisp] = useState<string | null>(null)
@@ -91,12 +132,14 @@ export function PainelCvli({ d, estado }: { d: CvliBairros | null | undefined; e
       <section className="bloco dp-card dp-pagina">
         <div className="dp-tit"><b>Mortes violentas por bairro</b><small>boletim mensal da Segurança Pública de Alagoas</small></div>
         <p className="dica">{d && d.erro ? 'A busca do boletim da SSP não deu certo desta vez; ela tenta de novo na próxima coleta automática (todo dia às 6h).' : d && d.aviso ? d.aviso : 'Os bairros aparecem aqui depois da primeira coleta automática (todo dia às 6h).'}</p>
+        {!(d && d.aviso) && <EnviarBoletim siteFora={Boolean(d && d.erro)} />}
       </section>
     )
   }
   const rodape = <>
     {d.comparado_com && <p className="dica">"Ano passado": o mesmo período de {d.comparado_com.replace(/^\S+ de /, '')} (boletim de {d.comparado_com}).</p>}
     {d.aviso && <p className="dica">{d.aviso}</p>}
+    <EnviarBoletim siteFora={Boolean(d.site_fora)} />
     <Referente d={d as unknown as Record<string, unknown>} />
     <p className="dp-data"><Icone n="relogio" t={13} /><span>Coletado {dia(d.coletado_em)} · Secretaria de Segurança Pública de Alagoas (boletim mensal) · todo dia às 6h</span></p>
     <Desatualizado d={d} />
