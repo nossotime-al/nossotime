@@ -43,7 +43,7 @@ export type RxVida = {
   prenatal?: { serie: { ano: number; nascidos: number; sete_ou_mais: number; nenhuma: number; pct_sete: number | null }[] }; inicio_prenatal?: { pct_ate_3_meses: number | null }
   faltou?: string[]; aviso?: string; coletado_em?: number; fonte?: string
 }
-export type RxDoencas = { doencas: { id: string; nome: string; serie: Ano[]; ultimo: Ano }[]; faltou?: string[]; aviso?: string; coletado_em?: number; fonte?: string }
+export type RxDoencas = { doencas: { id: string; nome: string; medida?: string; serie: Ano[]; ultimo: Ano }[]; faltou?: string[]; aviso?: string; coletado_em?: number; fonte?: string }
 export type RxCancer = { valor: number | null; periodo?: Periodo; casos: number; no_prazo: number; atrasado: number; sem_informacao: number; faixas: { nome: string; casos: number }[]; aviso?: string; coletado_em?: number; fonte?: string }
 export type RxPlanos = { valor: number; competencia?: string; serie: { competencia: string; beneficiarios: number }[]; aviso?: string; coletado_em?: number; fonte?: string }
 export type RxAps = { valor: number | null; competencia?: string; populacao: number; pessoas_cobertas: number; equipes: { esf: number; eap: number; ecr: number; prisional: number }; acs?: { ativos: number; pessoas_cobertas: number; cobertura: number | null } | null; nota?: NotaAps | null; aviso?: string; coletado_em?: number; fonte?: string }
@@ -494,10 +494,10 @@ function Bebes({ v, estado }: { v: RxVida | null; estado?: boolean }) {
 }
 
 function Doencas2({ d, estado }: { d: RxDoencas | null; estado?: boolean }) {
-  if (!d) return <section className="bloco dp-card dp-pagina"><Cab sec="SAÚDE · SINAN" tit="Outras doenças" sub="tuberculose, sífilis, violência e outras" /><Espera o="As outras doenças" /></section>
+  if (!d) return <section className="bloco dp-card dp-pagina"><Cab sec="SAÚDE · SINAN" tit="Outras doenças" sub="tuberculose, sífilis, aids, violência e outras" /><Espera o="As outras doenças" /></section>
   return (
     <section className="bloco dp-card dp-pagina">
-      <Cab sec="SAÚDE · SINAN · NOTIFICAÇÕES" tit={estado ? 'Outras doenças no estado' : 'Outras doenças na cidade'} sub="casos notificados por ano" />
+      <Cab sec="SAÚDE · SINAN · NOTIFICAÇÕES" tit={estado ? 'Outras doenças no estado' : 'Outras doenças na cidade'} sub="casos notificados por ano (aids: mortes por ano)" />
       {d.doencas.map((x) => {
         const ant = x.serie.find((y) => y.ano === x.ultimo.ano - 1)
         const max = Math.max(1, ...x.serie.map((y) => y.n))
@@ -505,7 +505,7 @@ function Doencas2({ d, estado }: { d: RxDoencas | null; estado?: boolean }) {
         return (
           <div key={x.id} className="dp-item"><span style={{ flex: 1 }}>
             <b>{x.nome}</b>
-            <small>{n(x.ultimo.n)} casos em {x.ultimo.ano}{ant ? ` · ${n(ant.n)} em ${ant.ano}` : ''}{sobe ? ' · subiu' : ''}</small>
+            <small>{n(x.ultimo.n)} {x.medida ?? 'casos'} em {x.ultimo.ano}{ant ? ` · ${n(ant.n)} em ${ant.ano}` : ''}{sobe ? ' · subiu' : ''}</small>
             <div className="dp-semanas dp-meses" aria-label={`${x.nome} por ano`}>{x.serie.map((y, i) => <i key={y.ano} title={`${y.ano}: ${n(y.n)}`} className={i === x.serie.length - 1 ? 'deste' : ''} style={{ height: `${Math.max(3, (y.n / max) * 100)}%` }} />)}</div>
           </span></div>
         )

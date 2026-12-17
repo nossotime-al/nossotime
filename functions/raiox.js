@@ -322,9 +322,29 @@ async function coletarDoencas(lugar) {
     }
     if (!feito && !faltou.find((f) => f.startsWith(id))) faltou.push(`${id}: não achei o formulário`)
   }
+  // Mapa da gestão (17/12): HIV/aids. O painel de HIV do Ministério bloqueia a nuvem; as mortes por aids (CID B20 a B24)
+  // vêm do SIM no TABNET, pela cidade de quem morreu.
+  try { lista.push(await obitosAids(lugar, u)) } catch (x) { faltou.push(`aids: ${String(x.message).slice(0, 140)}`) }
   if (!lista.length) throw new Error(faltou.join(' · '))
-  return { valor: lista.length, unidade: 'doenças acompanhadas', fonte: 'DATASUS · TABNET (SINAN)', local: local(lugar), doencas: lista, ...(faltou.length ? { faltou } : {}),
+  return { valor: lista.length, unidade: 'doenças acompanhadas', fonte: 'DATASUS · TABNET (SINAN e SIM)', local: local(lugar), doencas: lista, ...(faltou.length ? { faltou } : {}),
     aviso: 'Casos notificados por ano. O último ano ainda recebe notificações.' }
+}
+
+// Cada opção do filtro tem de existir; por isso tenta um pedido por vez (o nome da opção muda entre versões do TABNET).
+const FILTROS_AIDS = [['Grupo CID-10', 'imunodef'], ['Grupo CID-10', 'HIV'], ['Categoria CID-10', 'B20', 'B21', 'B22', 'B23', 'B24']]
+async function obitosAids(lugar, u) {
+  const def = `sim/cnv/obt10${u}.def`
+  let erro = null
+  for (const f of FILTROS_AIDS) {
+    try {
+      const { tabela, periodo } = await tabular({ def, lugar, linha: ['Ano do Óbito', 'Ano do Obito'], anos: 6, conteudos: [['Óbitos p/Residênc', 'Obitos p/Residenc', 'Óbitos']],
+        filtros: [f], preferirMunicipio: 'resid' })
+      const serie = linhas(tabela, { codigo: false }).map((l) => ({ ano: Number(String(l.nome).match(/\d{4}/)?.[0]), n: l.valores[0] || 0 })).filter((x) => x.ano).sort((a, b) => a.ano - b.ano)
+      if (!serie.length) throw new Error('sem anos')
+      return { id: 'aids_obitos', nome: 'Mortes por aids (HIV)', medida: 'mortes', def, periodo, serie, ultimo: serie[serie.length - 1] }
+    } catch (x) { erro = x }
+  }
+  throw erro
 }
 
 /* 8. Câncer: tempo do diagnóstico ao começo do tratamento (item 22, lei dos 60 dias). Painel de Oncologia do DATASUS,
@@ -488,4 +508,4 @@ const FONTES_RAIOX = [
   { id: 'rx_planos', nome: 'Planos de saúde e quem depende só do SUS', intervaloDias: 30, coletar: coletarPlanos },
 ]
 
-module.exports = { maesAdolescentes, faixaIdade, FONTES_RAIOX, coletarHospitais, coletarEstrutura, coletarProducao, coletarEvitaveis, coletarVida, coletarDoencas, coletarCancer, coletarPlanos, coletarAps, coletarNotaAps, resumirNotaAps, NOTAS, faixaTempo, CATEGORIAS, EVITAVEIS, partes }
+module.exports = { maesAdolescentes, faixaIdade, FONTES_RAIOX, coletarHospitais, coletarEstrutura, coletarProducao, coletarEvitaveis, coletarVida, coletarDoencas, coletarCancer, coletarPlanos, coletarAps, coletarNotaAps, resumirNotaAps, obitosAids, NOTAS, faixaTempo, CATEGORIAS, EVITAVEIS, partes }
