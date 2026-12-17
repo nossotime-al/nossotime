@@ -597,6 +597,21 @@ const transfComMerenda = () => {
   return { merenda: fed.merendaDosMeses(meses, resumos), ministerios: { educacao: { total: 1700000 } } }
 }
 
+teste('Mapa da gestão (17/12): dinheiro da Saúde por bloco do SUS, pelo nome da ação; obra e remédio da atenção primária não viram atenção primária', () => {
+  const fed = require('./federal')
+  assert.strictEqual(fed.blocoSaudeDe('Piso Da Atenção Primária À Saúde'), 'primaria')
+  assert.strictEqual(fed.blocoSaudeDe('Estruturação Da Rede De Serviços De Atenção Primária À Saúde'), 'estruturacao')
+  assert.strictEqual(fed.blocoSaudeDe('Promoção Da Assistência Farmacêutica E Insumos Estratégicos Na Atenção Primária Em Saúde'), 'farmacia')
+  assert.strictEqual(fed.blocoSaudeDe('Atenção À Saúde Da População Para Procedimentos Em Média E Alta Complexidade'), 'mac')
+  assert.strictEqual(fed.blocoSaudeDe('Serviço De Atendimento Móvel De Urgência - Samu 192'), 'mac')
+  const r = fed.blocosSaudeDosMeses(['202601', '202602'], { 202601: { proprio: { acoes: { saude: { 'Piso Da Atenção Primária À Saúde': 100, 'Algo Novo': 10 }, educacao: { 'Pnae': 999 } } } }, 202602: { proprio: { acoes: { saude: { 'Vigilância Em Saúde': 90 } } } } })
+  assert.strictEqual(r.total, 200, 'só a Saúde entra, somando os meses')
+  assert.deepStrictEqual(r.blocos.map((b) => b.id), ['primaria', 'vigilancia', 'outros'])
+  assert.deepStrictEqual(r.outros, [{ nome: 'Algo Novo', valor: 10 }], 'o que não se encaixa aparece para o conserto')
+  assert.strictEqual(fed.blocosSaudeDosMeses(['202601'], { 202601: { proprio: { acoes: {} } } }), null)
+  assert.ok(ler('src/telas/RecursosFederais.tsx').includes('tf.saude_blocos'), 'a tela da Saúde mostra os blocos')
+})
+
 teste('Educação e merenda: merenda é só o PNAE, mês a mês, sem consulta nova', async () => {
   const fed = require('./federal')
   assert.ok(fed.ehMerenda('Apoio À Alimentação Escolar Na Educação Básica') && fed.ehMerenda('PNAE - Programa Nacional'))
