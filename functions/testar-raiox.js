@@ -149,6 +149,36 @@ teste('Atenção primária: cidade direto, estado soma as cidades, mês sem dado
   assert.strictEqual(e.equipes.esf, 15)
 })
 
+teste('Mapa da gestão (17/12): nota das equipes da atenção primária (pagamento do Ministério), cidade e estado', async () => {
+  const cid = (nome, q, v, a100, a75) => ({ noMunicipio: nome, dsClassificacaoQualidadeEsfEap: q, dsClassificacaoVinculoEsfEap: v, dsFaixaIndiceEquidadeEsfEap: 'ESTRATO 4',
+    qtEsfTotalPgto: a100 + a75, qtEsf100pcPgto: a100, qtEsf75pcPgto: a75, qtEsf50pcPgto: 0, qtEsf25pcPgto: 0, vlFixoEsf: 100, vlVinculoEsf: 50, vlQualidadeEsf: 40, vlTotalEsf: 190,
+    dsClassificacaoQualidadeEmulti: 'BOM', dsClassificacaoQualidadeEsb40h: 'ÓTIMO; BOM', vlPagamentoEsb40hQualidade: 10, vlPagamentoEsbChDifQualidade: 5 })
+  const resumo = [{ dsPlanoOrcamentario: 'Agentes Comunitários de Saúde', vlEfetivoRepasse: 300, vlDesconto: 0 }, { dsPlanoOrcamentario: 'Equipes eSF', vlEfetivoRepasse: 900, vlDesconto: -20 }, { dsPlanoOrcamentario: 'Incentivo', vlEfetivoRepasse: 0, vlDesconto: 0 }]
+  let pedidos = []
+  sites([
+    [/data\/anos$/, [2025, 2026]],
+    [/parcelas\?ano=2026/, ['202611', '202610', 'xx']],
+    [/pagamento\?.*nuParcelaInicio=202611/, (u) => { pedidos.push(u); return { pagamentos: [], resumosPlanosOrcamentarios: [] } }],
+    [/pagamento\?.*coMunicipio=270430.*202610/, (u) => { pedidos.push(u); return { pagamentos: [cid('MACEIO', 'BOM', 'BOM', 10, 2)], resumosPlanosOrcamentarios: resumo } }],
+    [/pagamento\?.*202610/, { pagamentos: [cid('MACEIO', 'BOM', 'BOM', 10, 2), cid('ARAPIRACA', 'REGULAR', 'BOM', 5, 0), cid('PENEDO', 'ÓTIMO', 'SUFICIENTE', 3, 0)], resumosPlanosOrcamentarios: resumo }],
+  ])
+  const c = await rx.coletarNotaAps({ tipo: 'municipio', codigo: '2704302' })
+  assert.strictEqual(c.parcela, '2026-10', 'parcela de novembro veio vazia: usa outubro')
+  assert.ok(pedidos.every((u) => /coMunicipio=270430&/.test(u)), 'cidade pede só a cidade (código de 6 dígitos)')
+  assert.deepStrictEqual([c.qualidade, c.vinculo, c.esf.a100, c.esf.a75], ['BOM', 'BOM', 10, 2])
+  assert.deepStrictEqual([c.repasse, c.descontos], [1200, 20], 'repasse soma os planos; desconto vem positivo')
+  assert.deepStrictEqual(c.planos.map((x) => x.nome), ['Equipes eSF', 'Agentes Comunitários de Saúde'], 'plano com zero sai; maior primeiro')
+  assert.strictEqual(c.bucal.qualidade, 15)
+  const e = await rx.coletarNotaAps({ tipo: 'estado', codigo: '27' })
+  assert.strictEqual(e.qualidade, null, 'estado não tem uma nota só')
+  assert.deepStrictEqual(e.notas_qualidade, { BOM: 1, REGULAR: 1, 'ÓTIMO': 1 })
+  assert.deepStrictEqual(e.abaixo_de_bom.map((x) => x.nome), ['ARAPIRACA', 'PENEDO'], 'cidade com qualidade OU vínculo abaixo de bom aparece')
+  assert.strictEqual(e.esf.pagas, 20)
+  const tela = ler('src/telas/RaioxSaude.tsx'), ia = fs.readFileSync(path.join(__dirname, 'ia.js'), 'utf8')
+  assert.ok(tela.includes("['rx_nota',") && tela.includes("case 'rx_nota': return") && ia.includes("rx_nota: ['rx_aps'"), 'cartão da nota na tela e na análise do time')
+  assert.ok(/nota = await coletarNotaAps\(lugar\)/.test(fs.readFileSync(path.join(__dirname, 'raiox.js'), 'utf8')), 'a nota vem junto da cobertura da APS')
+})
+
 teste('Mapa da gestão (17/12): gravidez na adolescência por faixa ou idade a idade; saúde mental e bucal na tela', () => {
   const t = [['Idade mãe', '2023', '2024', 'Total'], ['Menor de 10 anos', 0, 1, 1], ['10 a 14 anos', 30, 25, 55], ['15 a 19 anos', 800, 760, 1560], ['20 a 24 anos', 2000, 1900, 3900], ['Idade ignorada', 3, 2, 5], ['Total', 2833, 2688, 5521]]
   const s = rx.maesAdolescentes(t)

@@ -413,10 +413,61 @@ async function coletarAps(lugar) {
     const l = await apsGet(`/cobertura/acs?${onde}&nuCompInicio=${comp}&nuCompFim=${comp}`)
     if (Array.isArray(l) && l.length) { const s2 = (k) => l.reduce((s, x) => s + numAps(x[k]), 0); const p = s2('qtPopulacao'); acs = { ativos: s2('qtAcsAtivoAb'), pessoas_cobertas: s2('qtCoberturaAcsAb'), cobertura: p ? r2(Math.min(100, (s2('qtCoberturaAcsAb') / p) * 100)) : null } }
   } catch { /* sem agentes: segue com a cobertura das equipes */ }
+  let nota = null
+  try { nota = await coletarNotaAps(lugar) } catch { /* sem a nota do pagamento: segue com a cobertura */ }
   const cobertura = linhasAps.length === 1 ? numAps(linhasAps[0].qtCobertura) : pop ? r2((cap / pop) * 100) : null
   return { valor: cobertura, unidade: '% da população coberta pela atenção primária', fonte: 'Ministério da Saúde · Relatório da APS', local: local(lugar),
-    competencia: `${comp.slice(0, 4)}-${comp.slice(4)}`, populacao: pop, pessoas_cobertas: cap, equipes, acs,
+    competencia: `${comp.slice(0, 4)}-${comp.slice(4)}`, populacao: pop, pessoas_cobertas: cap, equipes, acs, nota,
     aviso: 'Cobertura estimada pelo Ministério: quantas pessoas as equipes de saúde da família e de atenção primária conseguem acompanhar.' }
+}
+
+/* 10b. Nota das equipes (mapa da gestão, 17/12): o Ministério paga a atenção primária pela nota de cada cidade
+ * (qualidade e vínculo: ÓTIMO, BOM, SUFICIENTE, REGULAR) e pelas equipes que recebem 100%, 75%, 50% ou 25%.
+ * Relatório de pagamento da APS, parcela mais recente. Cidade direto; estado = soma das cidades e quantas tiraram cada nota. */
+const NOTAS = ['ÓTIMO', 'BOM', 'SUFICIENTE', 'REGULAR']
+const notaDe = (v) => { const t = String(v ?? '').trim().toUpperCase(); return !t || t === '-' ? null : t }
+function contarNotas(linhas, campo) {
+  const c = {}
+  for (const x of linhas) { const v = notaDe(x[campo]); if (v) for (const p of v.split(/\s*;\s*/)) c[p] = (c[p] || 0) + 1 }
+  return c
+}
+function resumirNotaAps(pagamentos, resumos, parcela) {
+  const soma = (k, l = pagamentos) => r2(l.reduce((s, x) => s + numAps(x[k]), 0))
+  const uma = pagamentos.length === 1 ? pagamentos[0] : null
+  const planos = {}
+  for (const r of resumos || []) { const k = String(r.dsPlanoOrcamentario || 'Outros').trim(); planos[k] = r2((planos[k] || 0) + numAps(r.vlEfetivoRepasse)) }
+  const ruins = uma ? [] : pagamentos
+    .filter((x) => /SUFICIENTE|REGULAR/.test(String(x.dsClassificacaoQualidadeEsfEap)) || /SUFICIENTE|REGULAR/.test(String(x.dsClassificacaoVinculoEsfEap)))
+    .map((x) => ({ nome: String(x.noMunicipio || x.coMunicipioIbge), qualidade: notaDe(x.dsClassificacaoQualidadeEsfEap), vinculo: notaDe(x.dsClassificacaoVinculoEsfEap) }))
+  return {
+    parcela: `${parcela.slice(0, 4)}-${parcela.slice(4)}`, cidades: pagamentos.length,
+    qualidade: uma ? notaDe(uma.dsClassificacaoQualidadeEsfEap) : null, vinculo: uma ? notaDe(uma.dsClassificacaoVinculoEsfEap) : null,
+    equidade: uma ? notaDe(uma.dsFaixaIndiceEquidadeEsfEap) : null,
+    notas_qualidade: contarNotas(pagamentos, 'dsClassificacaoQualidadeEsfEap'), notas_vinculo: contarNotas(pagamentos, 'dsClassificacaoVinculoEsfEap'),
+    esf: { pagas: soma('qtEsfTotalPgto'), a100: soma('qtEsf100pcPgto'), a75: soma('qtEsf75pcPgto'), a50: soma('qtEsf50pcPgto'), a25: soma('qtEsf25pcPgto'),
+      fixo: soma('vlFixoEsf'), vinculo: soma('vlVinculoEsf'), qualidade: soma('vlQualidadeEsf'), total: soma('vlTotalEsf') },
+    eap: { pagas: soma('qtEapTotalPgto'), qualidade: soma('vlQualidadeEap'), total: soma('vlTotalEap') },
+    emulti: { pagas: soma('qtEmultiPagas'), nota: uma ? notaDe(uma.dsClassificacaoQualidadeEmulti) : null, qualidade: soma('vlPagamentoEmultiQualidade'), total: soma('vlTotalEmulti') },
+    bucal: { nota: uma ? notaDe(uma.dsClassificacaoQualidadeEsb40h) : null, qualidade: r2(soma('vlPagamentoEsb40hQualidade') + soma('vlPagamentoEsbChDifQualidade')) },
+    repasse: r2(Object.values(planos).reduce((a, b) => a + b, 0)), descontos: r2(-(resumos || []).reduce((s, x) => s + numAps(x.vlDesconto), 0)),
+    planos: Object.entries(planos).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).map(([nome, valor]) => ({ nome, valor })),
+    abaixo_de_bom: ruins,
+  }
+}
+async function coletarNotaAps(lugar) {
+  const anos = (await apsGet('/data/anos')).map(Number).filter(Boolean).sort((a, b) => b - a)
+  const coUf = String(lugar.codigo).slice(0, 2)
+  const onde = lugar.tipo === 'municipio' ? `unidadeGeografica=MUNICIPIO&coUf=${coUf}&coMunicipio=${String(lugar.codigo).slice(0, 6)}` : `unidadeGeografica=MUNICIPIO&coUf=${coUf}`
+  for (const ano of anos.slice(0, 2)) {
+    const parcelas = (await apsGet(`/data/parcelas?ano=${ano}`)).filter((p) => /^\d{6}$/.test(p)).sort().reverse()
+    for (const p of parcelas.slice(0, 3)) {
+      let d = null
+      try { d = await apsGet(`/financiamento/pagamento?${onde}&nuParcelaInicio=${p}&nuParcelaFim=${p}&tipoRelatorio=COMPLETO`) } catch { continue }
+      const pag = (d && d.pagamentos) || []
+      if (pag.length) return resumirNotaAps(pag, d.resumosPlanosOrcamentarios, p)
+    }
+  }
+  throw new Error('O relatório de pagamento da APS não trouxe parcela recente')
 }
 
 /* 7. Dinheiro federal da saúde (item 8): o formulário de recursos do SUS no TABNET parou em 1999 (sondado em 11/12).
@@ -433,8 +484,8 @@ const FONTES_RAIOX = [
   { id: 'rx_vida', nome: 'Mulheres e crianças', intervaloDias: 30, coletar: coletarVida },
   { id: 'rx_doencas', nome: 'Outras doenças', intervaloDias: 7, coletar: coletarDoencas },
   { id: 'rx_cancer', nome: 'Câncer: tempo até o tratamento', intervaloDias: 30, coletar: coletarCancer },
-  { id: 'rx_aps', nome: 'Atenção primária: cobertura das equipes e agentes', intervaloDias: 30, coletar: coletarAps },
+  { id: 'rx_aps', nome: 'Atenção primária: cobertura, equipes, agentes e nota do Ministério', intervaloDias: 30, coletar: coletarAps },
   { id: 'rx_planos', nome: 'Planos de saúde e quem depende só do SUS', intervaloDias: 30, coletar: coletarPlanos },
 ]
 
-module.exports = { maesAdolescentes, faixaIdade, FONTES_RAIOX, coletarHospitais, coletarEstrutura, coletarProducao, coletarEvitaveis, coletarVida, coletarDoencas, coletarCancer, coletarPlanos, coletarAps, faixaTempo, CATEGORIAS, EVITAVEIS, partes }
+module.exports = { maesAdolescentes, faixaIdade, FONTES_RAIOX, coletarHospitais, coletarEstrutura, coletarProducao, coletarEvitaveis, coletarVida, coletarDoencas, coletarCancer, coletarPlanos, coletarAps, coletarNotaAps, resumirNotaAps, NOTAS, faixaTempo, CATEGORIAS, EVITAVEIS, partes }
