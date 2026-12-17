@@ -13,13 +13,19 @@ const assert = require('assert')
 /* ---------- banco de mentira e pacotes de mentira (o teste roda sem instalar nada) */
 const dados = {}
 const pegarCaminho = (p) => p.split('/').filter(Boolean).reduce((o, k) => (o == null ? undefined : o[k]), dados)
+// 17/12: como o banco de verdade, o falso recusa número inválido (NaN ou infinito) em set, update e push
+function comoBanco(v, onde = 'value') {
+  if (typeof v === 'number' && !Number.isFinite(v)) throw new Error(`set failed: value argument contains NaN in property '${onde}'`)
+  if (v && typeof v === 'object') for (const [k, y] of Object.entries(v)) comoBanco(y, `${onde}.${k}`)
+  return v
+}
 function ref(p) {
   const partes = p.split('/').filter(Boolean)
   const pai = () => partes.slice(0, -1).reduce((o, k) => (o[k] ||= {}), dados)
   const r = {
     get: async () => ({ val: () => (pegarCaminho(p) === undefined ? null : JSON.parse(JSON.stringify(pegarCaminho(p)))), exists: () => pegarCaminho(p) !== undefined }),
-    set: async (v) => { pai()[partes.at(-1)] = JSON.parse(JSON.stringify(v)) },
-    update: async (v) => { const o = (pai()[partes.at(-1)] ||= {}); Object.assign(o, JSON.parse(JSON.stringify(v))) },
+    set: async (v) => { comoBanco(v, p.replace(/\//g, '.')); pai()[partes.at(-1)] = JSON.parse(JSON.stringify(v)) },
+    update: async (v) => { comoBanco(v, p.replace(/\//g, '.')); const o = (pai()[partes.at(-1)] ||= {}); Object.assign(o, JSON.parse(JSON.stringify(v))) },
     push: async (v) => { const id = 'id' + Math.random().toString(36).slice(2); await ref(`${p}/${id}`).set(v); return { key: id } },
     remove: async () => { delete pai()[partes.at(-1)] },
     child: (c) => ref(`${p}/${c}`),
@@ -1661,6 +1667,42 @@ teste('Chuva e defesa civil: aviso de Perigo e risco Alto já na primeira coleta
   const coleta = require('./coleta'), ia = require('./ia')
   assert.ok(coleta.FONTES.some((f) => f.id === 'chuva_defesa_civil')); assert.deepStrictEqual(ia.QUADROS.chuva, ['chuva_defesa_civil'])
   assert.match(ler('functions/conferencia-coleta.js'), /'chuva_defesa_civil'[^\]]*\]\) dados\[id\]/)
+})
+
+// 17/12 (dono: "Pode consertar"): o Obrasgov mandou coordenada que virava NaN e o banco recusava as obras inteiras nos dois clientes
+teste('Obras federais: coordenada torta não derruba a coleta (fica sem ponto no mapa) e número inválido nunca chega ao banco', async () => {
+  const obras = require('./obras')
+  assert.deepStrictEqual(obras.pontoDaObra([{ latitude: '-9,6658', longitude: '-35,7353' }]), { lat: -9.6658, lng: -35.7353 }, 'vírgula decimal')
+  assert.deepStrictEqual(obras.pontoDaObra([{ latitude: ' -9.6658 ', longitude: '-35.7353°' }]), { lat: -9.6658, lng: -35.7353 }, 'espaço e grau')
+  assert.deepStrictEqual(obras.pontoDaObra([{ latitude: -35.7353, longitude: -9.6658 }]), { lat: -9.6658, lng: -35.7353 }, 'trocadas')
+  assert.strictEqual(obras.pontoDaObra([{ latitude: '-9.66', longitude: 'abc' }]), null, 'texto que não é número')
+  assert.strictEqual(obras.pontoDaObra([{ latitude: NaN, longitude: -35.7 }]), null, 'NaN')
+  assert.strictEqual(obras.pontoDaObra([{ latitude: 0, longitude: 0 }]), null, 'zero não é ponto')
+  assert.strictEqual(obras.pontoDaObra([{ latitude: 48.85, longitude: 2.35 }]), null, 'fora do Brasil')
+  assert.deepStrictEqual(obras.pontoDaObra([{ latitude: 'x', longitude: 'y' }, { latitude: '-9.6', longitude: '-35.7' }]), { lat: -9.6, lng: -35.7 }, 'usa o próximo ponto bom')
+  const projetos = [PROJ('1', 'Creche', 'Paralisada', { pins: [{ latitude: '-9.66', longitude: '-35,73.1' }] }), PROJ('2', 'UBS', 'Em execução', { pins: [{ latitude: '-9.6', longitude: 'n/d' }] })]
+  const geos = [{ id_projeto_investimento: '1', cod_ibge: 2704302, no_municipio: 'Maceió' }, { id_projeto_investimento: '2', cod_ibge: 2704302, no_municipio: 'Maceió' }]
+  obras._paraTeste({ fetch: obrasFalso({ projetos, geos }).f, espera: async () => {}, agora: '2026-12-17T12:00:00Z' })
+  const lugarPronto = { tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' }
+  const fonte = coleta.FONTES.find((f) => f.id === 'obras_federais')
+  const r = await coleta.coletarInstituicao('t-obras', [], Date.now(), null, { fontes: [fonte], lugarPronto, log: () => undefined })
+  assert.ok(r.ok.includes('obras_federais'), 'obras não gravou: ' + r.falhou.join(' | '))
+  const g = dados.instituicoes_extensoes['t-obras'].indicadores.obras_federais.obras
+  for (const o of g) for (const k of ['lat', 'lng']) if (k in o) assert.ok(Number.isFinite(o[k]), `obra ${o.id} com ${k} inválido`)
+  assert.strictEqual(g.find((o) => o.id === '2').lat, undefined, 'sem longitude boa a obra fica sem ponto')
+})
+
+teste('coleta: um número inválido (NaN) em qualquer fonte não derruba o dado inteiro; o resto é gravado', async () => {
+  const fontes = [{ id: 'cnes', nome: 'cnes', coletar: async () => ({ valor: 7, taxa: NaN, lista: [{ a: 1, b: Infinity }], fundo: { c: -Infinity, d: 2 } }) }]
+  const lugarPronto = { tipo: 'municipio', nome: 'Teste', uf: 'AL', codigo: '2704302' }
+  const linhas = []
+  const r = await coleta.coletarInstituicao('t-nan', [], Date.now(), null, { fontes, lugarPronto, log: (l) => linhas.push(l) })
+  assert.ok(r.ok.includes('cnes'), 'fonte com NaN não gravou: ' + r.falhou.join(' | '))
+  const g = dados.instituicoes_extensoes['t-nan'].indicadores.cnes
+  assert.strictEqual(g.valor, 7); assert.strictEqual(g.fundo.d, 2); assert.strictEqual(g.lista[0].a, 1)
+  assert.ok(!('taxa' in g) || g.taxa === null)
+  assert.ok(linhas.some((l) => /3 número\(s\) inválido\(s\)/.test(l)), 'registro não contou os números tirados')
+  assert.match(ler('functions/coleta.js'), /const limpo = semNumeroInvalido\(d\)[\s\S]{0,300}set\(\{ \.\.\.limpo\.valor,/, 'a gravação da coleta tem que passar pela limpeza')
 })
 
 ;(async () => {
