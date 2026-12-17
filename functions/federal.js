@@ -243,6 +243,40 @@ function merendaDosMeses(comDado, resumos) {
   return { serie, total: Math.round(doze.reduce((t, x) => t + x.valor, 0) * 100) / 100, meses: doze.length, ultimo, fonte: 'Portal da Transparência (CGU) · PNAE' }
 }
 
+/* Mapa da gestão (17/12): o dinheiro da Saúde separado pelos blocos do SUS, pelo nome da ação no Portal
+ * (regra do dono: dado que não vem por área ganha um robô que separa). Sem consulta nova: usa as ações já lidas. */
+// a ordem importa: obra e remédio da atenção primária contam como obra e remédio
+const BLOCOS_SAUDE = [
+  ['estruturacao', 'Obras e equipamentos (estruturação da rede)', /estrutura[cç]ao|construcao|ampliacao|reforma|aquisicao de equipamento|equipamentos? e material permanente|investimento/],
+  ['farmacia', 'Remédios (assistência farmacêutica)', /farmaceutic|medicament|insumos estrategicos/],
+  ['vigilancia', 'Vigilância em saúde', /vigilancia|epidemiolog|imuniza|vacina|combate.*(dengue|arbovir)|endemias/],
+  ['gestao', 'Gestão do SUS', /gestao do sus|qualificacao da gestao|educacao permanente|regulacao|auditoria/],
+  ['primaria', 'Atenção primária', /aten[cç]ao primaria|atencao basica|piso da atencao|saude da familia|agentes? comunitari|mais medicos|provimento|saude bucal|equipes? multiprofission/],
+  ['mac', 'Média e alta complexidade (hospitais, UPA, SAMU)', /media e alta complexidade|\bmac\b|assistencia hospitalar|ambulatorial e hospitalar|hospita|samu|atendimento movel|upa\b|pronto atendimento|urgencia|teto/],
+]
+function blocoSaudeDe(acao) {
+  const a = sem(acao)
+  const b = BLOCOS_SAUDE.find(([, , re]) => re.test(a))
+  return b ? b[0] : 'outros'
+}
+/** Saúde por bloco nos meses lidos: total de cada bloco, a fatia de cada um e as ações que caíram em "outros". */
+function blocosSaudeDosMeses(comDado, resumos) {
+  const tot = {}, outrasAcoes = {}
+  for (const mes of comDado) {
+    for (const [acao, v] of Object.entries(((resumos[mes] && resumos[mes].proprio && resumos[mes].proprio.acoes) || {}).saude || {})) {
+      const b = blocoSaudeDe(acao)
+      tot[b] = (tot[b] || 0) + (Number(v) || 0)
+      if (b === 'outros') outrasAcoes[acao] = (outrasAcoes[acao] || 0) + (Number(v) || 0)
+    }
+  }
+  const soma = Object.values(tot).reduce((t, v) => t + v, 0)
+  if (!(soma > 0)) return null
+  const nomes = Object.fromEntries([...BLOCOS_SAUDE.map(([id, nome]) => [id, nome]), ['outros', 'Outros repasses da Saúde']])
+  const blocos = Object.entries(tot).filter(([, v]) => v > 0.5).map(([id, v]) => ({ id, nome: nomes[id], valor: Math.round(v * 100) / 100, pct: Math.round((v / soma) * 1000) / 10 })).sort((x, y) => y.valor - x.valor)
+  const outros = Object.entries(outrasAcoes).sort((x, y) => y[1] - x[1]).slice(0, 5).map(([nome, v]) => ({ nome, valor: Math.round(v * 100) / 100 }))
+  return { blocos, total: Math.round(soma * 100) / 100, meses: comDado.length, ...(outros.length ? { outros } : {}), fonte: 'Portal da Transparência (CGU) · ações do Fundo Nacional de Saúde' }
+}
+
 async function coletarTransferencias(lugar, { base, db, limiteMs } = {}) {
   chave()
   const estado = lugar.tipo === 'estado'
@@ -296,6 +330,7 @@ async function coletarTransferencias(lugar, { base, db, limiteMs } = {}) {
   const total = Object.values(ministerios).reduce((t, m) => t + m.total, 0)
   // Sugestão 25 (dono 15/12): merenda escolar (PNAE) mês a mês, tirada das ações da Educação já lidas (sem consulta nova)
   const merenda = merendaDosMeses(comDado, resumos)
+  const saudeBlocos = blocosSaudeDosMeses(comDado, resumos)
   // quem recebeu, somado nos meses lidos (só para a conferência depois da coleta; a tela não mostra)
   const porFav = {}
   for (const mes of comDado) for (const f of resumos[mes].proprio.favorecidos || []) porFav[f.nome] = (porFav[f.nome] || 0) + (f.valor || 0)
@@ -304,7 +339,7 @@ async function coletarTransferencias(lugar, { base, db, limiteMs } = {}) {
     valor: total, unidade: 'R$', fonte: 'Portal da Transparência (CGU) · transferências da União',
     rotulo: estado ? `Transferências da União para o ${lugar.nome}` : `Transferências da União para ${lugar.nome}`,
     de_mes: comDado[comDado.length - 1], ate_mes: comDado[0], ate_mes_rotulo: mesRotulo(comDado[0]), meses: comDado.length,
-    total, ministerios, favorecidos, ...(merenda ? { merenda } : {}), ...(parcial ? { parcial: true, aviso: 'Parte dos meses ainda está sendo lida; completa nas próximas rodadas.' } : {}),
+    total, ministerios, favorecidos, ...(merenda ? { merenda } : {}), ...(saudeBlocos ? { saude_blocos: saudeBlocos } : {}), ...(parcial ? { parcial: true, aviso: 'Parte dos meses ainda está sendo lida; completa nas próximas rodadas.' } : {}),
   }
 }
 
@@ -552,7 +587,7 @@ const FONTES_FEDERAIS = [
   { id: 'beneficios_federais', nome: 'Benefícios federais', intervaloDias: 7, coletar: (lugar, ctx) => coletarBeneficios(lugar, ctx) },
 ]
 
-module.exports = {
+module.exports = { blocoSaudeDe, blocosSaudeDosMeses,
   FONTES_FEDERAIS, MINISTERIOS, coletarTransferencias, coletarConvenios, coletarBeneficios, coletarEmendas,
   cidadesDaUf, ministerioDe, destinoDe, resumoMes, ehMerenda, merendaDosMeses, chaveSegura, ehDoMunicipio, ehDoEstado, ehPrivado, daPrefeitura, doGoverno, VERSAO_TRANSF, valor, diaIso, mesesAtras, _paraTeste,
 }
