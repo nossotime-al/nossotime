@@ -1762,7 +1762,13 @@ teste('Mapa da gestão (19/12): Educação: alunos por turma, horas-aula e forma
   const src = ler('functions/inep.js')
   assert.ok(/QT_MAT_EJA/.test(src) && /QT_MAT_ESP\$/.test(src) && /QT_MAT_FUND_INT/.test(src), 'EJA, especial e integral somados do Censo Escolar')
   assert.ok(/coletarTurma\(lugar\)\.catch/.test(src), 'falha na turma não derruba o resto do INEP')
+  const ce = require('./censo-educacao')
+  const ls = [{ chave: 'local', codigo: '2704302' }, { chave: 'estado', codigo: '27' }, { chave: 'brasil', codigo: '1' }]
+  const f = ce.porLugar([{ D1C: '2704302', D4C: '99749', V: '23.60' }, { D1C: '27', D4C: '99749', V: '27.75' }, { D1C: '2704302', D4C: '2792', V: '83.98' }, { D1C: '9', D4C: '2792', V: '1' }, { D1C: '1', D4C: '99749', V: '..' }], ls, ce.FAIXAS_ESCOLA, 'D4C')
+  assert.deepStrictEqual(f, { local: { de0a3: 23.6, de15a17: 83.98 }, estado: { de0a3: 27.75 } }, 'Censo: faixa e lugar certos; ".." do IBGE fica de fora')
+  assert.ok(/censo-educacao'\)\.coletarCensoEducacao\(lugar\)\.catch/.test(src), 'Censo dentro da coleta da Educação, sem derrubar o INEP')
   const tela = ler('src/telas/DadosTela.tsx')
+  assert.ok(/CRIANÇAS E JOVENS NA ESCOLA/.test(tela) && /QUEM SABE LER E ESCREVER, POR IDADE/.test(tela), 'quadros do Censo na Educação')
   assert.ok(/PROFESSORES COM FORMAÇÃO ADEQUADA/.test(tela) && /ALUNOS POR TURMA/.test(tela) && /HORAS DE AULA POR DIA/.test(tela) && /TEMPO INTEGRAL/.test(tela), 'quadros novos na página da Educação')
 })
 

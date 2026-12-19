@@ -202,8 +202,8 @@ async function coletarTurma(lugar) {
 async function coletarInep(lugar) {
   const rede = lugar.tipo === 'estado' ? 'estadual' : 'municipal'
   const daqui = filtroLocal(lugar)
-  const [idebEsc, idebMun, rendEsc, rendMun, tdiEsc, tdiMun, mat, turma] = await Promise.all([
-    ideb('escolas'), ideb('municipios'), indicador('rend', 'escolas'), indicador('rend', 'municipios'), indicador('tdi', 'escolas'), indicador('tdi', 'municipios'), matriculas(), coletarTurma(lugar).catch(() => null),
+  const [idebEsc, idebMun, rendEsc, rendMun, tdiEsc, tdiMun, mat, turma, censo] = await Promise.all([
+    ideb('escolas'), ideb('municipios'), indicador('rend', 'escolas'), indicador('rend', 'municipios'), indicador('tdi', 'escolas'), indicador('tdi', 'municipios'), matriculas(), coletarTurma(lugar).catch(() => null), require('./censo-educacao').coletarCensoEducacao(lugar).catch(() => null),
   ])
   const escolas = {}
   const escola = (cod, nome) => (escolas[cod] ||= { codigo_inep: cod, nome: nome || '' })
@@ -265,6 +265,8 @@ async function coletarInep(lugar) {
       ...(Object.keys(infra).length ? { infra: Object.fromEntries(INFRA.filter(([k]) => infra[k]).map(([k, nome]) => [k, { nome, ...infra[k] }])), infra_ano: mat.ano } : {}) },
     // chave = código INEP: liga às escolas da inspeção do Time em Campo
     escolas: Object.fromEntries(lista.map((e) => [e.codigo_inep, e])),
+    // Censo 2022 (IBGE): crianças e jovens na escola por idade e alfabetização por idade (mapa da gestão 19/12)
+    ...(censo ? { censo } : {}),
   }
 }
 

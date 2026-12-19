@@ -53,7 +53,8 @@ const ETAPAS_INEP: [keyof EtapasInep, string][] = [['creche', 'Creche'], ['pre',
 type EducacaoInep = { rede?: string; fonte?: string; coletado_em?: number; anos?: { ideb?: number; rendimento?: number; distorcao?: number; matriculas?: number }
   cidade?: { ideb?: { iniciais?: number; finais?: number; medio?: number }; rendimento?: Rend; distorcao?: { fundamental?: number | null; medio?: number | null } | null; matriculas?: number | null; escolas?: number
     turma?: Partial<Record<'alunos_turma' | 'horas_aula' | 'formacao_adequada', { ano: number; rede: EtapasInep; todas?: EtapasInep | null }>>; modalidades?: { eja: number; especial: number; integral: number }; modalidades_ano?: number }
-  escolas?: Record<string, EscolaInep> }
+  escolas?: Record<string, EscolaInep>
+  censo?: { ano: number; frequencia?: Record<'local' | 'estado' | 'brasil', Record<string, number>>; alfabetizacao?: Record<'local' | 'estado' | 'brasil', Record<string, number>> } }
 type Emendas = { total?: Soma; areas?: Record<string, Soma & { nome: string; emendas?: Emenda[] }>; anos?: number[]; fonte?: string; coletado_em?: number }
 
 const URL_ATUALIZAR = 'https://southamerica-east1-timeoperacao-eb6d2.cloudfunctions.net/atualizarDados'
@@ -615,6 +616,14 @@ function PainelEducacao({ ed }: { ed: EducacaoInep | null | undefined }) {
             <div><b>{numBR(c.modalidades.especial)}</b><small>alunos da educação especial</small></div>
             <div><b>{numBR(c.modalidades.eja)}</b><small>matrículas na EJA (jovens e adultos)</small></div>
           </div></>}
+        {ed?.censo?.frequencia?.local && (() => { const f = ed.censo!.frequencia!; const comp = (k: string) => [f.estado?.[k] != null ? `estado ${pct(f.estado[k])}%` : '', f.brasil?.[k] != null ? `Brasil ${pct(f.brasil[k])}%` : ''].filter(Boolean).join(' · '); return <>
+          <p className="dp-sec">CRIANÇAS E JOVENS NA ESCOLA · CENSO {ed.censo!.ano}</p>
+          <Barras linhas={[['de0a3', 'De 0 a 3 anos na creche'], ['de4a5', 'De 4 a 5 anos na pré-escola'], ['de6a14', 'De 6 a 14 anos na escola'], ['de15a17', 'De 15 a 17 anos na escola']].filter(([k]) => f.local[k] != null).map(([k, nome]) => ({ nome, valor: f.local[k], aqui: true, texto: `${pct(f.local[k])}% (fora: ${pct(100 - f.local[k])}%)${comp(k) ? ` · ${comp(k)}` : ''}` }))} />
+          <p className="dica">De 4 a 17 anos a escola é obrigatória. Todas as redes, pela cidade onde a criança mora.</p></> })()}
+        {ed?.censo?.alfabetizacao?.local && (() => { const a = ed.censo!.alfabetizacao!; const faixas = ['15 a 17', '18 e 19', '20 a 24', '25 a 34', '35 a 44', '45 a 54', '55 a 64', '65 ou mais'].filter((k) => a.local[k] != null); return <>
+          <p className="dp-sec">QUEM SABE LER E ESCREVER, POR IDADE · CENSO {ed.censo!.ano}</p>
+          {a.local.total != null && <p className="dica">{pct(a.local.total)}% das pessoas de 15 anos ou mais sabem ler e escrever{a.estado?.total != null ? ` (estado ${pct(a.estado.total)}%)` : ''}{a.brasil?.total != null ? ` (Brasil ${pct(a.brasil.total)}%)` : ''}.</p>}
+          <Barras linhas={faixas.map((k) => ({ nome: `${k} anos`, valor: a.local[k], aqui: a.local[k] < 85, texto: `${pct(a.local[k])}%${a.brasil?.[k] != null ? ` · Brasil ${pct(a.brasil[k])}%` : ''}` }))} /></> })()}
         <p className="dp-sec">ESCOLAS ({escolas.length})</p>
         <input className="dp-busca" placeholder="Buscar escola ou código INEP" value={busca} onChange={(e) => setBusca(e.target.value)} />
         <div className="dp-chips">
