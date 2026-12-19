@@ -26,6 +26,8 @@ const PORTAL = 'https://dadosabertos.saude.gov.br/api/3/action/package_show?id='
 const BUSCA = 'https://dadosabertos.saude.gov.br/api/3/action/package_search?rows=20&q='
 const VERSAO_LEITURA = 2 // sobe quando muda a forma de contar as doses: os meses guardados são lidos de novo
 const MAX_MESES = Number(process.env.PNI_MAX_MESES || 3)
+const MAX_VACINAS = 1500 // o PNI tem umas 100 a 300 vacinas; mais que isso é coluna trocada
+const MAX_MEMORIA = Number(process.env.PNI_MAX_MEMORIA || 2.2e9) // o job da coleta tem 4 GiB
 
 /** Vacinas do calendário infantil com a dose que conta para a cobertura e a meta do Ministério. */
 const VACINAS = [
@@ -244,10 +246,11 @@ async function resumirMes(arq, lugar) {
   const cod6 = String(lugar.codigo).slice(0, 6)
   const estado = lugar.tipo === 'estado'
   const vacinas = {}, alvo = {}
-  let linhas = 0
+  let linhas = 0, nVacinas = 0
   // 11/12: no arquivo novo (2026) o cabeçalho veio quebrado em mais de uma linha ("...;co_etnia" + "_indigena_paciente;...").
   // Junta as primeiras linhas até aparecer a coluna da vacina.
   let cabTxt = '', cabPartes = []
+  try {
   for await (const bruta of rl) {
     if (!cab) {
       cabTxt += bruta; cabPartes.push(bruta)
@@ -273,9 +276,14 @@ async function resumirMes(arq, lugar) {
     if (estado) { if (!(iUf >= 0 ? v[iUf] === lugar.uf : String(mun).startsWith(String(lugar.codigo)))) continue }
     else if (!String(mun).startsWith(cod6)) continue
     linhas++
-    const nome = (iVac >= 0 ? v[iVac] : '') || (iSig >= 0 ? v[iSig] : '') || 'Sem nome'
-    const dose = doseTexto((iDose >= 0 ? v[iDose] : '') || 'Dose')
+    const nome = String((iVac >= 0 ? v[iVac] : '') || (iSig >= 0 ? v[iSig] : '') || 'Sem nome').slice(0, 120)
+    const dose = doseTexto((iDose >= 0 ? v[iDose] : '') || 'Dose').slice(0, 80)
+    // 19/12: a coleta inteira morreu sem memória lendo o PNI do estado (jan/2026). Coluna trocada faz cada linha virar uma
+    // "vacina" nova e a memória cresce sem fim. Trava: vacina/dose demais ou memória alta = erro claro só desta fonte.
+    if (!vacinas[nome] && ++nVacinas > MAX_VACINAS) throw new Error(`arquivo do PNI com mais de ${MAX_VACINAS} vacinas diferentes: colunas trocadas (vacina = "${nome.slice(0, 40)}")`)
+    if ((linhas & 0xffff) === 0 && process.memoryUsage().rss > MAX_MEMORIA) throw new Error(`leitura do PNI passou de ${Math.round(MAX_MEMORIA / 1e9 * 10) / 10} GB de memória; parou para não derrubar a coleta`)
     const x = (vacinas[nome] ||= { total: 0, doses: {} })
+    if (!(dose in x.doses) && Object.keys(x.doses).length >= 60) throw new Error(`arquivo do PNI com doses demais na vacina "${nome.slice(0, 40)}": colunas trocadas`)
     x.total++
     x.doses[dose] = (x.doses[dose] || 0) + 1
     // dose que conta para a cobertura, na idade certa
@@ -287,6 +295,7 @@ async function resumirMes(arq, lugar) {
       alvo[k.id] = (alvo[k.id] || 0) + 1
     }
   }
+  } finally { if (!bruto.destroyed) bruto.destroy() } // parou no meio: para de baixar
   return { vacinas, alvo, linhas }
 }
 

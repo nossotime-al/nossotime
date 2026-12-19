@@ -325,6 +325,14 @@ teste('vacinas (PNI) no Google: lê o zip direto da rede, sem guardar na memóri
     globalThis.fetch = async () => new Response(imuno)
     const r2 = await pni.resumirMes({ url: 'https://exemplo/v.csv' }, { tipo: 'municipio', codigo: '2704302' })
     assert.equal(r2.linhas, 3, 'arquivo que chama a vacina de imunobiológico tem que ser lido')
+    // 19/12: a coleta inteira morreu sem memória no PNI do estado. Coluna trocada (cada linha uma "vacina" nova) vira erro
+    // claro só desta fonte, e o download para; memória alta também.
+    let trocado = 'co_municipio_paciente;sg_uf_paciente;ds_vacina;ds_dose_vacina\n'
+    for (let i = 0; i < 3000; i++) trocado += `270430;AL;doc-${i};1a dose\n`
+    globalThis.fetch = async () => new Response(trocado)
+    await assert.rejects(pni.resumirMes({ url: 'https://exemplo/v.csv' }, { tipo: 'estado', codigo: '27', uf: 'AL' }), /colunas trocadas/, 'coluna trocada não pode encher a memória')
+    assert.match(ler('functions/pni.js'), /process\.memoryUsage\(\)\.rss > MAX_MEMORIA/, 'o PNI tem que parar antes de derrubar a coleta por memória')
+    assert.match(ler('functions/pni.js'), /finally \{ if \(!bruto\.destroyed\) bruto\.destroy\(\) \}/, 'leitura que para no meio tem que parar o download')
   } finally { globalThis.fetch = antigo }
   assert.match(ler('functions/pni.js'), /LER_DA_REDE \? \{ url: a\.url \}/, 'no Google o PNI não pode baixar para a pasta temporária (fica na memória)')
 })
