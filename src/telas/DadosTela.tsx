@@ -829,7 +829,9 @@ const NOMES_SUAS: Record<string, string> = { cras: 'CRAS', creas: 'CREAS', centr
   secretaria: 'Secretaria (gestão)', psb: 'Proteção básica (CRAS e PAIF)', pse: 'Proteção especial (CREAS e acolhimento)', pcf: 'Criança Feliz', gestao_pbf: 'Gestão do Bolsa Família e do CadÚnico',
   gestao_suas: 'Gestão do SUAS', programas: 'Programas', outros: 'Outros' }
 const mesBR = (m?: string) => (m && /^\d{6}$/.test(m) ? `${m.slice(4)}/${m.slice(0, 4)}` : '')
-type CadUnico = { suas?: Suas; ultimo?: MesCad; anterior?: (MesCad & { cad_mes_rotulo?: string }) | null; variacao_extrema?: number | null; serie?: MesCad[]; aviso?: string; coletado_em?: number; fonte?: string }
+type FaixaDef = { pessoas?: number; com_deficiencia?: number; pct?: number }
+type CensoAssist = { ano: number; deficiencia?: Partial<Record<'local' | 'estado' | 'brasil', Partial<Record<'total' | 'de2a14' | 'de15a59' | 'de60mais', FaixaDef>>>> }
+type CadUnico = { censo?: CensoAssist; suas?: Suas; ultimo?: MesCad; anterior?: (MesCad & { cad_mes_rotulo?: string }) | null; variacao_extrema?: number | null; serie?: MesCad[]; aviso?: string; coletado_em?: number; fonte?: string }
 function PainelAssistencia({ cu, estado }: { cu: CadUnico | null | undefined; estado?: boolean }) {
   const [ver, setVer] = useState<'extrema_pobreza' | 'familias' | 'bolsa_familias'>('extrema_pobreza')
   if (cu === undefined) return null
@@ -893,6 +895,13 @@ function PainelAssistencia({ cu, estado }: { cu: CadUnico | null | undefined; es
           </div>
           <small className="dp-doenca-r">{serie[0].mes.slice(4)}/{serie[0].mes.slice(0, 4)} a {serie[serie.length - 1].mes.slice(4)}/{serie[serie.length - 1].mes.slice(0, 4)} · {n(serie[serie.length - 1][ver])} no último mês</small>
         </>}
+        {cu?.censo?.deficiencia?.local && (() => { const d = cu.censo!.deficiencia!; const l = d.local!; const comp = d.estado ?? d.brasil; return <>
+          <p className="dp-sec">IDOSOS E PESSOAS COM DEFICIÊNCIA · CENSO {cu.censo!.ano}</p>
+          <div className="dp-kpis">
+            {l.de60mais?.pessoas != null && <div><b>{numBR(l.de60mais.pessoas)}</b><small>pessoas com 60 anos ou mais{l.total?.pessoas ? ` (${pct((l.de60mais.pessoas / l.total.pessoas) * 100)}%)` : ''}</small></div>}
+            {l.total?.com_deficiencia != null && <div><b>{numBR(l.total.com_deficiencia)}</b><small>pessoas com deficiência ({pct(l.total.pct ?? 0)}%{comp?.total?.pct != null ? `; ${d.estado ? 'estado' : 'Brasil'} ${pct(comp.total.pct)}%` : ''})</small></div>}
+          </div>
+          <Barras linhas={([['de2a14', 'Crianças (2 a 14 anos)'], ['de15a59', 'Adultos (15 a 59 anos)'], ['de60mais', 'Idosos (60 anos ou mais)']] as const).filter(([k]) => l[k]?.pct != null).map(([k, nome]) => ({ nome: `${nome} com deficiência`, valor: l[k]!.pct!, aqui: k === 'de60mais', texto: `${pct(l[k]!.pct!)}% · ${numBR(l[k]!.com_deficiencia ?? 0)} pessoas` }))} /></> })()}
         {cu?.suas && <RedeSuas s={cu.suas} estado={estado} />}
         <Data em={cu?.coletado_em} fonte={cu?.fonte} d={cu} />
       </>}

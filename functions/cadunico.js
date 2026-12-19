@@ -179,6 +179,8 @@ async function coletarCadunico(lugar, { antigo, cidades = [] } = {}) {
   }
   let suas = null
   try { suas = await coletarSuas(lugar) } catch { /* sem a rede do SUAS: segue com o CadÚnico */ }
+  let censo = null
+  try { censo = await require('./censo-educacao').coletarCensoAssistencia(lugar) } catch { /* sem o Censo: segue */ }
   const ult = meses[meses.length - 1]
   const ant = meses.length > 1 ? meses[meses.length - 2] : null
   const MES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
@@ -202,6 +204,7 @@ async function coletarCadunico(lugar, { antigo, cidades = [] } = {}) {
     variacao_extrema: variacao,
     serie: meses.slice(-24),
     ...(suas ? { suas } : {}),
+    ...(censo ? { censo } : {}),
     // 16/12: veio só da reserva (Bolsa Família): a coleta tenta o MDS de novo amanhã, não daqui a 7 dias
     ...(aviso ? { aviso } : {}),
     ...(fonte.startsWith('Portal') || !doCad.familias ? { tentar_amanha: true } : {}),

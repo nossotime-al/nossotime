@@ -1807,6 +1807,11 @@ teste('Mapa da gestão (19/12): Assistência: rede e equipe do SUAS, BPC, IGD-M,
   const est = c.resumoSuas(docs, { hoje })
   assert.deepStrictEqual([est.rede.cras, est.cidades, est.igd.valor, est.igd.piores[0].nome], [25, 2, 0.81, 'MACEIÓ'], 'estado soma as cidades; IGD-M é a média e mostra as piores')
   assert.ok(!c.CAMPOS_SUAS.includes('pbf_qtd_familias_sit_rua_benef_i'), 'situação de rua do MI Social não fecha (Penedo 1.810): fora até conferir')
+  const ce = require('./censo-educacao')
+  const dd = ce.porLugarVar([{ D1C: '2704302', D2C: '12785', D5C: '3302', V: '32695' }, { D1C: '2704302', D2C: '13403', D5C: '3302', V: '25.3' }, { D1C: '27', D2C: '11852', D5C: '95253', V: '3040036' }, { D1C: '2704302', D2C: '999', D5C: '3302', V: '1' }],
+    [{ chave: 'local', codigo: '2704302' }, { chave: 'estado', codigo: '27' }])
+  assert.deepStrictEqual(dd, { local: { de60mais: { com_deficiencia: 32695, pct: 25.3 } }, estado: { total: { pessoas: 3040036 } } }, 'Censo: deficiência e idosos por faixa e lugar')
+  assert.ok(/coletarCensoAssistencia\(lugar\)/.test(ler('functions/cadunico.js')) && /IDOSOS E PESSOAS COM DEFICIÊNCIA/.test(ler('src/telas/DadosTela.tsx')), 'Censo na Assistência')
   assert.ok(/suas = await coletarSuas\(lugar\)/.test(ler('functions/cadunico.js')) && /<RedeSuas s=\{cu\.suas\}/.test(ler('src/telas/DadosTela.tsx')), 'na coleta (sem derrubar o CadÚnico) e na tela da Assistência')
 })
 
