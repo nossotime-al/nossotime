@@ -62,7 +62,20 @@ export type ContasSaude = {
   areas?: { saude?: { nome: string; dotacao?: number; empenhado?: number; liquidado?: number; subfuncoes?: { nome: string; dotacao?: number; empenhado?: number; liquidado?: number }[] } }
   minimos?: { saude?: { aplicado: number; minimo: number | null; valor: number | null } | null }
 }
-export type Raiox = { contas?: ContasSaude | null; hosp?: RxHospitais | null; est?: RxEstrutura | null; prod?: RxProducao | null; evit?: RxEvitaveis | null; vida?: RxVida | null; doen?: RxDoencas | null; cancer?: RxCancer | null; planos?: RxPlanos | null; aps?: RxAps | null }
+/** Boletins da Secretaria de Saúde do estado, lidos dos PDFs pelo robô de arquivos (functions/boletins-sesau.js). */
+type DoencaBol = { id: string; nome: string; casos: number; variacao: number | null; obitos: number | null; gestantes: number | null; incidencia: number | null; periodos?: { rotulo: string; casos: number }[]; estagio?: string }
+type PctVirus = { nome: string; pct: number }
+export type BoletimSesau = {
+  orgao?: string; pagina?: string
+  arboviroses?: { numero: number | null; se_de: number | null; se_ate: number | null; ano: number | null; tabulado_em?: string | null; url?: string; doencas: DoencaBol[] } | null
+  respiratorios?: { numero: number | null; se_ate: number | null; ano: number | null; url?: string
+    covid: { casos: number; incidencia: number | null; obitos: number | null; letalidade: number | null; variacao: number | null; periodos?: { rotulo: string; casos: number; obitos: number }[] }
+    laboratorio?: { mes: string | null; exames: number | null; positivos?: PctVirus[] }
+    srag?: { casos: number | null; obitos: number | null; recente?: { rotulo: string | null; casos: number; casos_com_virus: number; obitos: number; obitos_com_virus: number } | null; predominio_casos?: PctVirus[]; predominio_obitos?: PctVirus[] }
+    sentinela?: { total: number | null; virus?: PctVirus[] } } | null
+  aviso?: string; coletado_em?: number; fonte?: string; periodo_rotulo?: string
+}
+export type Raiox = { bol?: BoletimSesau | null; contas?: ContasSaude | null; hosp?: RxHospitais | null; est?: RxEstrutura | null; prod?: RxProducao | null; evit?: RxEvitaveis | null; vida?: RxVida | null; doen?: RxDoencas | null; cancer?: RxCancer | null; planos?: RxPlanos | null; aps?: RxAps | null }
 /** Leitos por hospital (fonte "leitos", que já existe) e rede própria (fonte "cnes"), para a ocupação e o selo "rede própria". */
 export type Apoio = { leitosHosp?: { cnes: string; sus: number; existentes: number }[]; rede?: Record<string, unknown>; redeNome?: string }
 
@@ -77,7 +90,7 @@ export function useRaiox(base: string): Raiox {
     hosp: useNo<RxHospitais>(`${base}/rx_hospitais`), est: useNo<RxEstrutura>(`${base}/rx_estrutura`), prod: useNo<RxProducao>(`${base}/rx_producao`),
     evit: useNo<RxEvitaveis>(`${base}/rx_evitaveis`), vida: useNo<RxVida>(`${base}/rx_vida`), doen: useNo<RxDoencas>(`${base}/rx_doencas`),
     cancer: useNo<RxCancer>(`${base}/rx_cancer`), planos: useNo<RxPlanos>(`${base}/rx_planos`), aps: useNo<RxAps>(`${base}/rx_aps`),
-    contas: useNo<ContasSaude>(`${base}/siconfi`),
+    contas: useNo<ContasSaude>(`${base}/siconfi`), bol: useNo<BoletimSesau>(`${base}/boletins_sesau`),
   }
 }
 
@@ -96,15 +109,16 @@ export const ASSUNTOS_SAUDE: { pagina: 'datasus' | 'datasus2'; assunto: string; 
   { pagina: 'datasus', assunto: 'Estrutura da rede', cartoes: [['rx_aps', 'Atenção primária: quem tem equipe', 'APS'], ['rx_nota', 'Nota das equipes no pagamento do Ministério', 'APS'], ['rx_gasto', 'Gasto da saúde por tipo', 'SICONFI'], ['cnes', 'Unidades de saúde', 'CNES'], ['rx_unid', 'CAPS, SAMU, UPAs e outras unidades', 'CNES'], ['rx_apar', 'Aparelhos', 'CNES'], ['rx_prof', 'Profissionais', 'CNES'], ['rx_planos', 'Quem depende só do SUS', 'ANS']] },
   { pagina: 'datasus', assunto: 'Atendimento e produção', cartoes: [['sia', 'Atendimentos ambulatoriais', 'SIA'], ['rx_prodprof', 'Produção por profissional', 'SIA'], ['rx_alto', 'Exames e tratamentos de alto custo', 'SIA'], ['rx_remed', 'Remédios de alto custo', 'SIA'], ['rx_mental', 'Saúde mental', 'CNES'], ['rx_bucal', 'Saúde bucal', 'SIA']] },
   { pagina: 'datasus2', assunto: 'Mulheres e crianças', cartoes: [['rx_prenatal', 'Pré-natal', 'SINASC'], ['rx_bebes', 'Mortes de bebês e de mães', 'SIM'], ['rx_adolesc', 'Gravidez na adolescência', 'SINASC'], ['sinasc', 'Nascimentos', 'SINASC'], ['siscan', 'Rastreamento de câncer', 'SISCAN'], ['sisvan', 'Situação nutricional', 'SISVAN'], ['pni', 'Vacinação', 'PNI']] },
-  { pagina: 'datasus2', assunto: 'Doenças e mortes', cartoes: [['sinan', 'Dengue e arboviroses', 'SINAN'], ['rx_doen', 'Outras doenças', 'SINAN'], ['rx_cancer', 'Câncer: espera pelo tratamento', 'PAINEL'], ['sim', 'Mortalidade', 'SIM']] },
+  { pagina: 'datasus2', assunto: 'Doenças e mortes', cartoes: [['sinan', 'Dengue e arboviroses', 'SINAN'], ['rx_doen', 'Outras doenças', 'SINAN'], ['rx_cancer', 'Câncer: espera pelo tratamento', 'PAINEL'], ['sim', 'Mortalidade', 'SIM'], ['rx_boletim', 'Boletim da Secretaria de Saúde do estado', 'SESAU']] },
 ]
 export const RAIOX_IDS = new Set(ASSUNTOS_SAUDE.flatMap((a) => a.cartoes.map(([k]) => k)).filter((k) => k.startsWith('rx_')))
 
 /** Situação curta do cartão. */
 export function statusRaiox(k: string, d: Raiox): string {
   const ag = 'aguardando coleta'
-  const { hosp, est, prod, evit, vida, doen, cancer, planos, aps, contas } = d
+  const { hosp, est, prod, evit, vida, doen, cancer, planos, aps, contas, bol } = d
   switch (k) {
+    case 'rx_boletim': { const g = bol?.arboviroses?.doencas.find((x) => x.id === 'dengue'); return !bol ? ag : g ? `${n(g.casos)} casos de dengue no estado${g.estagio ? ` · ${g.estagio.toLowerCase()}` : ''}` : bol.respiratorios ? `${n(bol.respiratorios.covid.casos)} casos de covid no estado` : ag }
     case 'rx_gasto': { const s = contas?.areas?.saude; const b = s?.subfuncoes?.find((x) => /aten[cç][aã]o b[aá]sica/i.test(x.nome)); return !s ? ag : b && s.liquidado ? `${um(((b.liquidado ?? 0) / s.liquidado) * 100)}% na atenção básica` : `${reais(s.liquidado ?? s.empenhado ?? 0)} gastos` }
     case 'rx_aps': return !aps ? ag : aps.valor == null ? `${n(aps.equipes.esf)} equipes de saúde da família` : `${um(aps.valor)}% da população coberta`
     case 'rx_nota': { const t = aps?.nota; return !t ? ag : t.qualidade ? `nota ${t.qualidade.toLowerCase()} · ${reais(t.repasse)} no mês` : `${n(t.notas_qualidade.BOM ?? 0)} de ${n(t.cidades)} cidades com nota boa` }
@@ -640,10 +654,72 @@ function Planos({ p, pop, estado }: { p: RxPlanos | null; pop?: number | null; e
   )
 }
 
+const semanas = (b?: { se_de?: number | null; se_ate?: number | null; ano?: number | null; numero?: number | null } | null) =>
+  !b ? '' : `${b.numero ? `BOLETIM Nº ${b.numero} · ` : ''}${b.se_ate ? `SEMANAS ${b.se_de ?? 1} A ${b.se_ate}` : ''}${b.ano ? ` DE ${b.ano}` : ''}`
+const sinal = (v?: number | null) => (v == null ? '-' : `${v > 0 ? '+' : ''}${um(v)}%`)
+const ESTAGIO_RUIM = /alerta|emerg|crise/i
+/** Boletim da Secretaria de Saúde do estado (robô de arquivos: baixa o PDF, lê, apaga). Os números são do estado inteiro. */
+function BoletimEstado({ b }: { b: BoletimSesau | null }) {
+  const orgao = b?.orgao ?? 'Secretaria de Saúde do estado'
+  if (!b) return <section className="bloco dp-card dp-pagina"><Cab sec="SAÚDE · BOLETIM DO ESTADO" tit="Boletim da Secretaria de Saúde do estado" sub="dengue, arboviroses e vírus respiratórios" /><Espera o="O boletim da Secretaria de Saúde" /></section>
+  const a = b.arboviroses, r = b.respiratorios
+  const maxLab = Math.max(1, ...(r?.laboratorio?.positivos ?? []).map((x) => x.pct))
+  const maxSrag = Math.max(1, ...(r?.srag?.predominio_casos ?? []).map((x) => x.pct))
+  return (
+    <section className="bloco dp-card dp-pagina">
+      <Cab sec={`SAÚDE · ${orgao.toUpperCase()}`} tit={`Boletim da ${orgao}: números do estado inteiro`} sub="lidos dos boletins em PDF que a secretaria publica; o arquivo é apagado depois de lido" />
+      {a && <>
+        <p className="dp-sec">DENGUE, CHIKUNGUNYA E ZIKA · {semanas(a)}</p>
+        {a.doencas.map((d) => (
+          <div key={d.id}>
+            <p className="dica"><b>{d.nome}</b>{d.estagio ? ` · estágio do plano estadual: ${d.estagio}` : ''}</p>
+            <div className="dp-kpis">
+              <div><b>{n(d.casos)}</b><small>casos prováveis no ano</small></div>
+              <div className={(d.variacao ?? 0) > 0 ? 'ruim' : undefined}><b>{sinal(d.variacao)}</b><small>nas últimas 4 semanas, contra as 4 anteriores</small></div>
+              {d.gestantes != null ? <div><b>{n(d.gestantes)}</b><small>gestantes com caso provável</small></div> : <div className={(d.obitos ?? 0) > 0 ? 'ruim' : undefined}><b>{n(d.obitos)}</b><small>mortes confirmadas</small></div>}
+              <div><b>{um(d.incidencia)}</b><small>casos por 100 mil habitantes</small></div>
+            </div>
+            {d.estagio && ESTAGIO_RUIM.test(d.estagio) && <p className="dp-aviso">{d.nome}: o estado está em {d.estagio.toLowerCase()} no plano de enfrentamento.</p>}
+            {(d.periodos ?? []).map((p) => <p key={p.rotulo} className="dica">{p.rotulo}: {n(p.casos)} casos</p>)}
+          </div>
+        ))}
+        {a.tabulado_em && <p className="dica">Dados do SINAN contados em {a.tabulado_em}.</p>}
+      </>}
+      {r && <>
+        <p className="dp-sec">COVID-19 · {semanas(r)}</p>
+        <div className="dp-kpis">
+          <div><b>{n(r.covid.casos)}</b><small>casos no ano</small></div>
+          <div className={(r.covid.variacao ?? 0) > 0 ? 'ruim' : undefined}><b>{sinal(r.covid.variacao)}</b><small>últimas 4 semanas, contra as 4 anteriores</small></div>
+          <div><b>{n(r.covid.obitos)}</b><small>mortes{r.covid.letalidade != null ? ` (${um(r.covid.letalidade)}% dos casos)` : ''}</small></div>
+          <div><b>{um(r.covid.incidencia)}</b><small>casos por 100 mil habitantes</small></div>
+        </div>
+        {r.srag && <>
+          <p className="dp-sec">SRAG (SÍNDROME RESPIRATÓRIA AGUDA GRAVE)</p>
+          <div className="dp-kpis">
+            <div><b>{n(r.srag.casos)}</b><small>casos no ano</small></div>
+            <div className={(r.srag.obitos ?? 0) > 0 ? 'ruim' : undefined}><b>{n(r.srag.obitos)}</b><small>mortes no ano</small></div>
+            {r.srag.recente && <div><b>{n(r.srag.recente.casos)}</b><small>casos nas {r.srag.recente.rotulo ?? 'últimas semanas'} ({n(r.srag.recente.obitos)} mortes)</small></div>}
+          </div>
+          {(r.srag.predominio_casos ?? []).length > 0 && <><p className="dica">Vírus achado nos casos de SRAG das últimas semanas:</p>
+            {(r.srag.predominio_casos ?? []).map((x) => <Barra key={x.nome} nome={x.nome} valor={x.pct} max={maxSrag} texto={`${um(x.pct)}%`} />)}</>}
+        </>}
+        {r.laboratorio && (r.laboratorio.positivos ?? []).length > 0 && <>
+          <p className="dp-sec">EXAMES DO LABORATÓRIO{r.laboratorio.mes ? ` · ${r.laboratorio.mes.toUpperCase()}` : ''}</p>
+          {r.laboratorio.exames != null && <p className="dica">{n(r.laboratorio.exames)} exames de painel viral; quanto deu positivo para cada vírus:</p>}
+          {(r.laboratorio.positivos ?? []).map((x) => <Barra key={x.nome} nome={x.nome} valor={x.pct} max={maxLab} texto={`${um(x.pct)}%`} />)}
+        </>}
+      </>}
+      <p className="dica">{[a?.url && <a key="a" href={a.url} target="_blank" rel="noopener noreferrer">Abrir o boletim das arboviroses</a>, r?.url && <a key="r" href={r.url} target="_blank" rel="noopener noreferrer">Abrir o boletim dos vírus respiratórios</a>].filter(Boolean).reduce<React.ReactNode[]>((l, x, i) => (i ? [...l, ' · ', x] : [x]), [])}</p>
+      <Rodape d={b} />
+    </section>
+  )
+}
+
 /** Um cartão do raio-x em tela cheia. */
 export function RaioxSaude({ k, d, apoio, pop, estado }: { k: string; d: Raiox; apoio: Apoio; pop?: number | null; estado?: boolean }) {
-  const { hosp, est, prod, evit, vida, doen, cancer, planos, aps, contas } = d
+  const { hosp, est, prod, evit, vida, doen, cancer, planos, aps, contas, bol } = d
   switch (k) {
+    case 'rx_boletim': return bol === undefined ? null : <BoletimEstado b={bol} />
     case 'rx_gasto': return contas === undefined ? null : <GastoSaude c={contas} pop={pop} estado={estado} />
     case 'rx_aps': return aps === undefined ? null : <Aps a={aps} estado={estado} />
     case 'rx_nota': return aps === undefined ? null : <NotaEquipes a={aps} estado={estado} />
