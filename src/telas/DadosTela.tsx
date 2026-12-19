@@ -48,8 +48,11 @@ type ConveniosAL = { periodo?: string; total?: number; por_area?: Record<string,
 type Repasses = { convenios?: ConveniosAL; anos?: number[]; fonte?: string; coletado_em?: number; aviso_area?: string; por_ano?: Record<string, ImpostosAno>; municipios?: { municipio: string; total: number; saude_minimo: number; educacao_minimo: number }[] }
 type Rend = { aprovacao?: number | null; reprovacao?: number | null; abandono?: number | null } | null
 type EscolaInep = { codigo_inep: string; nome: string; ideb?: { iniciais?: number; finais?: number; medio?: number }; ideb_ano?: number; rendimento?: Rend; distorcao?: { fundamental?: number | null } | null; matriculas?: number }
+type EtapasInep = Partial<Record<'infantil' | 'creche' | 'pre' | 'fundamental' | 'iniciais' | 'finais' | 'medio', number>>
+const ETAPAS_INEP: [keyof EtapasInep, string][] = [['creche', 'Creche'], ['pre', 'Pré-escola'], ['iniciais', 'Fundamental, anos iniciais'], ['finais', 'Fundamental, anos finais'], ['medio', 'Ensino médio']]
 type EducacaoInep = { rede?: string; fonte?: string; coletado_em?: number; anos?: { ideb?: number; rendimento?: number; distorcao?: number; matriculas?: number }
-  cidade?: { ideb?: { iniciais?: number; finais?: number; medio?: number }; rendimento?: Rend; distorcao?: { fundamental?: number | null; medio?: number | null } | null; matriculas?: number | null; escolas?: number }
+  cidade?: { ideb?: { iniciais?: number; finais?: number; medio?: number }; rendimento?: Rend; distorcao?: { fundamental?: number | null; medio?: number | null } | null; matriculas?: number | null; escolas?: number
+    turma?: Partial<Record<'alunos_turma' | 'horas_aula' | 'formacao_adequada', { ano: number; rede: EtapasInep; todas?: EtapasInep | null }>>; modalidades?: { eja: number; especial: number; integral: number }; modalidades_ano?: number }
   escolas?: Record<string, EscolaInep> }
 type Emendas = { total?: Soma; areas?: Record<string, Soma & { nome: string; emendas?: Emenda[] }>; anos?: number[]; fonte?: string; coletado_em?: number }
 
@@ -598,6 +601,20 @@ function PainelEducacao({ ed }: { ed: EducacaoInep | null | undefined }) {
             ...(c.rendimento.abandono != null ? [{ nome: 'Abandono', valor: c.rendimento.abandono }] : []),
             ...(c.distorcao?.fundamental != null ? [{ nome: 'Distorção idade-série', valor: c.distorcao.fundamental }] : []),
           ]} /></>}
+        {c.turma?.formacao_adequada && <><p className="dp-sec">PROFESSORES COM FORMAÇÃO ADEQUADA · {c.turma.formacao_adequada.ano}</p>
+          <Barras linhas={ETAPAS_INEP.filter(([k]) => c.turma!.formacao_adequada!.rede[k] != null).map(([k, nome]) => ({ nome, valor: c.turma!.formacao_adequada!.rede[k]!, aqui: true, texto: `${pct(c.turma!.formacao_adequada!.rede[k]!)}%${c.turma!.formacao_adequada!.todas?.[k] != null ? ` (todas as redes: ${pct(c.turma!.formacao_adequada!.todas[k]!)}%)` : ''}` }))} />
+          <p className="dica">Professor com licenciatura na mesma matéria que ensina.</p></>}
+        {c.turma?.alunos_turma && <><p className="dp-sec">ALUNOS POR TURMA · {c.turma.alunos_turma.ano}</p>
+          <Barras u="" max={40} linhas={ETAPAS_INEP.filter(([k]) => c.turma!.alunos_turma!.rede[k] != null).map(([k, nome]) => ({ nome, valor: c.turma!.alunos_turma!.rede[k]!, texto: `${num1(c.turma!.alunos_turma!.rede[k]!)}${c.turma!.alunos_turma!.todas?.[k] != null ? ` (todas as redes: ${num1(c.turma!.alunos_turma!.todas[k]!)})` : ''}` }))} /></>}
+        {c.turma?.horas_aula && <><p className="dp-sec">HORAS DE AULA POR DIA · {c.turma.horas_aula.ano}</p>
+          <Barras u="" max={10} linhas={ETAPAS_INEP.filter(([k]) => c.turma!.horas_aula!.rede[k] != null).map(([k, nome]) => ({ nome, valor: c.turma!.horas_aula!.rede[k]!, texto: `${num1(c.turma!.horas_aula!.rede[k]!)} h${c.turma!.horas_aula!.todas?.[k] != null ? ` (todas as redes: ${num1(c.turma!.horas_aula!.todas[k]!)} h)` : ''}` }))} />
+          <p className="dica">Tempo integral é a partir de 7 horas por dia.</p></>}
+        {c.modalidades && <><p className="dp-sec">EJA, EDUCAÇÃO ESPECIAL E TEMPO INTEGRAL{c.modalidades_ano ? ` · CENSO ESCOLAR ${c.modalidades_ano}` : ''}</p>
+          <div className="dp-kpis">
+            <div><b>{numBR(c.modalidades.integral)}</b><small>matrículas em tempo integral{c.matriculas ? ` (${pct((c.modalidades.integral / c.matriculas) * 100)}%)` : ''}</small></div>
+            <div><b>{numBR(c.modalidades.especial)}</b><small>alunos da educação especial</small></div>
+            <div><b>{numBR(c.modalidades.eja)}</b><small>matrículas na EJA (jovens e adultos)</small></div>
+          </div></>}
         <p className="dp-sec">ESCOLAS ({escolas.length})</p>
         <input className="dp-busca" placeholder="Buscar escola ou código INEP" value={busca} onChange={(e) => setBusca(e.target.value)} />
         <div className="dp-chips">

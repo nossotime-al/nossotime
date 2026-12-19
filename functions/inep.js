@@ -155,11 +155,55 @@ const filtroLocal = (lugar) => (o) => {
   return lugar.tipo === 'estado' ? (m.slice(0, 2) === lugar.codigo || String(col(o, /^SG_UF$/) || '') === lugar.uf) : m === lugar.codigo
 }
 
+/* ------------------------------------------------------------------ turma, horas-aula e formação dos professores
+ * Mapa da gestão (19/12): indicadores educacionais do INEP, mesma pasta das taxas de rendimento.
+ * ATU = média de alunos por turma, HAD = horas-aula por dia, AFD = % de professores com formação adequada
+ * (grupo 1: licenciatura na mesma disciplina que dá). Cidade: arquivo de municípios; estado: arquivo das UFs. */
+const NOMES_UF = { 11: 'Rondônia', 12: 'Acre', 13: 'Amazonas', 14: 'Roraima', 15: 'Pará', 16: 'Amapá', 17: 'Tocantins', 21: 'Maranhão', 22: 'Piauí', 23: 'Ceará',
+  24: 'Rio Grande do Norte', 25: 'Paraíba', 26: 'Pernambuco', 27: 'Alagoas', 28: 'Sergipe', 29: 'Bahia', 31: 'Minas Gerais', 32: 'Espírito Santo', 33: 'Rio de Janeiro',
+  35: 'São Paulo', 41: 'Paraná', 42: 'Santa Catarina', 43: 'Rio Grande do Sul', 50: 'Mato Grosso do Sul', 51: 'Mato Grosso', 52: 'Goiás', 53: 'Distrito Federal' }
+const semAc = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
+const ETAPAS_TURMA = [['infantil', 'ED_INF'], ['creche', 'CRE'], ['pre', 'PRE'], ['fundamental', 'FUN'], ['iniciais', 'FUN_AI'], ['finais', 'FUN_AF'], ['medio', 'MED']]
+async function indicadorTurma(tipo, uf) {
+  const D = `${INEP}/informacoes_estatisticas/indicadores_educacionais`
+  const f = await primeiro((a) => uf ? [`${D}/${a}/${tipo}_${a}_BRASIL_REGIOES_UFS.zip`, `${D}/${a}/${tipo}_${a}_BRASIL_REGIOES_UF.zip`] : [`${D}/${a}/${tipo}_${a}_MUNICIPIOS.zip`], anosRecentes(new Date().getFullYear(), 4))
+  if (!f) return null
+  return { ano: f.ano, linhas: tabela(linhasDoZip(f.buf, /\.(xlsx|csv)$/i), uf ? /^UNIDGEO$/i : /^CO_MUNICIPIO$/i) }
+}
+/** Valores de uma linha por etapa: ATU e HAD usam _CAT_0; AFD usa _CAT_1 (grupo 1, formação adequada). */
+function etapasDaLinha(o, tipo) {
+  if (!o) return null
+  const cat = tipo === 'AFD' ? 1 : 0
+  const out = {}
+  for (const [k, pre] of ETAPAS_TURMA) { const v = num(col(o, new RegExp(`^${pre}_CAT_${cat}$`))); if (v != null) out[k] = Math.round(v * 10) / 10 }
+  return Object.keys(out).length ? out : null
+}
+/** Linha do lugar: localização Total, dependência pedida (Municipal, Estadual, Total). */
+function linhaTurma(d, lugar, dep) {
+  if (!d) return null
+  const nomeUf = semAc(NOMES_UF[String(lugar.codigo).slice(0, 2)])
+  return d.linhas.find((o) => (lugar.tipo === 'estado' ? semAc(col(o, /^UNIDGEO$/)) === nomeUf : String(col(o, /^CO_MUNICIPIO$/) || '') === String(lugar.codigo)) &&
+    /^total$/i.test(String(col(o, /^NO_CATEGORIA$/) || '').trim()) && semAc(col(o, /^NO_DEPENDENCIA$/)) === semAc(dep)) || null
+}
+async function coletarTurma(lugar) {
+  const uf = lugar.tipo === 'estado'
+  const rede = uf ? 'Estadual' : 'Municipal'
+  const out = {}
+  for (const [tipo, k] of [['ATU', 'alunos_turma'], ['HAD', 'horas_aula'], ['AFD', 'formacao_adequada']]) {
+    let d = null
+    try { d = await indicadorTurma(tipo, uf) } catch { d = null }
+    const r = etapasDaLinha(linhaTurma(d, lugar, rede), tipo)
+    if (!r) continue
+    out[k] = { ano: d.ano, rede: r, todas: etapasDaLinha(linhaTurma(d, lugar, 'Total'), tipo) }
+  }
+  return Object.keys(out).length ? out : null
+}
+
 async function coletarInep(lugar) {
   const rede = lugar.tipo === 'estado' ? 'estadual' : 'municipal'
   const daqui = filtroLocal(lugar)
-  const [idebEsc, idebMun, rendEsc, rendMun, tdiEsc, tdiMun, mat] = await Promise.all([
-    ideb('escolas'), ideb('municipios'), indicador('rend', 'escolas'), indicador('rend', 'municipios'), indicador('tdi', 'escolas'), indicador('tdi', 'municipios'), matriculas(),
+  const [idebEsc, idebMun, rendEsc, rendMun, tdiEsc, tdiMun, mat, turma] = await Promise.all([
+    ideb('escolas'), ideb('municipios'), indicador('rend', 'escolas'), indicador('rend', 'municipios'), indicador('tdi', 'escolas'), indicador('tdi', 'municipios'), matriculas(), coletarTurma(lugar).catch(() => null),
   ])
   const escolas = {}
   const escola = (cod, nome) => (escolas[cod] ||= { codigo_inep: cod, nome: nome || '' })
@@ -181,6 +225,9 @@ async function coletarInep(lugar) {
   }
   let totalMat = 0
   const infra = {}
+  // EJA, educação especial e tempo integral (mapa da gestão 19/12): colunas do mesmo arquivo do Censo Escolar
+  const modal = { eja: 0, especial: 0, integral: 0 }
+  const MODAL = { eja: [/^QT_MAT_EJA$/], especial: [/^QT_MAT_ESP$/], integral: [/^QT_MAT_INF_INT$/, /^QT_MAT_FUND_INT$/, /^QT_MAT_MED_INT$/] }
   for (const o of (mat?.linhas || []).filter(daqui)) {
     const dep = String(col(o, /^TP_DEPENDENCIA$/) || '')
     if (dep !== (rede === 'estadual' ? '2' : '3')) continue
@@ -189,6 +236,7 @@ async function coletarInep(lugar) {
     const e = escola(cod, col(o, /^NO_ENTIDADE$/))
     e.matriculas = q
     totalMat += q
+    for (const [k, res] of Object.entries(MODAL)) for (const re of res) { const v = num(col(o, re)); if (v != null) modal[k] += v }
     // estrutura (item 5 da varredura): o que falta em cada escola e a soma da rede
     const inf = infraDaEscola(o)
     const falta = INFRA.filter(([k]) => inf[k] === false).map(([k]) => k)
@@ -212,11 +260,12 @@ async function coletarInep(lugar) {
     valor: cidadeIdeb.iniciais ?? cidadeIdeb.finais ?? null, unidade: 'IDEB', fonte: 'INEP (arquivos abertos)', rede,
     rotulo: `Educação na rede ${rede}`,
     anos: { ideb: Object.values(idebMun)[0]?.ano ?? null, rendimento: rendMun?.ano ?? rendEsc?.ano ?? null, distorcao: tdiMun?.ano ?? tdiEsc?.ano ?? null, matriculas: mat?.ano ?? null },
-    cidade: { ideb: cidadeIdeb, rendimento: rm, distorcao: tm, matriculas: totalMat || null, escolas: lista.length,
+    cidade: { ideb: cidadeIdeb, rendimento: rm, distorcao: tm, matriculas: totalMat || null, escolas: lista.length, ...(turma ? { turma } : {}),
+      ...(Object.values(modal).some((v) => v) ? { modalidades: modal, modalidades_ano: mat.ano } : {}),
       ...(Object.keys(infra).length ? { infra: Object.fromEntries(INFRA.filter(([k]) => infra[k]).map(([k, nome]) => [k, { nome, ...infra[k] }])), infra_ano: mat.ano } : {}) },
     // chave = código INEP: liga às escolas da inspeção do Time em Campo
     escolas: Object.fromEntries(lista.map((e) => [e.codigo_inep, e])),
   }
 }
 
-module.exports = { coletarInep, lerXlsx, tabela, rendimento, distorcao, num, infraDaEscola, INFRA, baixar, primeiro, col, INEP }
+module.exports = { coletarTurma, etapasDaLinha, linhaTurma, NOMES_UF, coletarInep, lerXlsx, tabela, rendimento, distorcao, num, infraDaEscola, INFRA, baixar, primeiro, col, INEP }

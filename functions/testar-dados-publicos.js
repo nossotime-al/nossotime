@@ -1750,6 +1750,22 @@ teste('Mapa da gestão (17/12): gasto por tipo (subfunção) do Anexo 02, cada u
   assert.ok(tela.includes("['rx_gasto',") && tela.includes("case 'rx_gasto': return") && /useNo<ContasSaude>\(`\$\{base\}\/siconfi`\)/.test(tela), 'cartão do gasto da saúde por tipo na página da Saúde')
 })
 
+teste('Mapa da gestão (19/12): Educação: alunos por turma, horas-aula e formação dos professores do INEP, rede da cidade ou do estado', () => {
+  const inep = require('./inep')
+  const L = (o) => ({ NO_CATEGORIA: 'Total', NO_DEPENDENCIA: 'Municipal', ...o })
+  const mun = { ano: 2025, linhas: [L({ CO_MUNICIPIO: '2704302', NO_CATEGORIA: 'Urbana', FUN_AI_CAT_0: '99' }), L({ CO_MUNICIPIO: '2704302', NO_DEPENDENCIA: 'Estadual', FUN_AI_CAT_0: '50' }),
+    L({ CO_MUNICIPIO: '2704302', CRE_CAT_0: '17.6', FUN_AI_CAT_0: '23', MED_CAT_0: '--' }), L({ CO_MUNICIPIO: '2700300', FUN_AI_CAT_0: '10' })] }
+  assert.deepStrictEqual(inep.etapasDaLinha(inep.linhaTurma(mun, { tipo: 'municipio', codigo: '2704302' }, 'Municipal'), 'ATU'), { creche: 17.6, iniciais: 23 }, 'rede municipal, localização Total; "--" fica de fora')
+  const uf = { ano: 2025, linhas: [{ UNIDGEO: 'Pernambuco', NO_CATEGORIA: 'Total', NO_DEPENDENCIA: 'Estadual', MED_CAT_1: '60' }, { UNIDGEO: 'Alagoas', NO_CATEGORIA: 'Total', NO_DEPENDENCIA: 'Estadual', MED_CAT_0: '30', MED_CAT_1: '77.6' }] }
+  assert.deepStrictEqual(inep.etapasDaLinha(inep.linhaTurma(uf, { tipo: 'estado', codigo: '27' }, 'Estadual'), 'AFD'), { medio: 77.6 }, 'formação adequada = grupo 1 (_CAT_1), estado pelo nome da UF')
+  assert.strictEqual(Object.keys(inep.NOMES_UF).length, 27, 'as 27 UFs (para clonar o cliente em outro estado)')
+  const src = ler('functions/inep.js')
+  assert.ok(/QT_MAT_EJA/.test(src) && /QT_MAT_ESP\$/.test(src) && /QT_MAT_FUND_INT/.test(src), 'EJA, especial e integral somados do Censo Escolar')
+  assert.ok(/coletarTurma\(lugar\)\.catch/.test(src), 'falha na turma não derruba o resto do INEP')
+  const tela = ler('src/telas/DadosTela.tsx')
+  assert.ok(/PROFESSORES COM FORMAÇÃO ADEQUADA/.test(tela) && /ALUNOS POR TURMA/.test(tela) && /HORAS DE AULA POR DIA/.test(tela) && /TEMPO INTEGRAL/.test(tela), 'quadros novos na página da Educação')
+})
+
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {
