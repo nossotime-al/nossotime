@@ -254,28 +254,45 @@ const BLOCOS_SAUDE = [
   ['primaria', 'Atenção primária', /aten[cç]ao primaria|atencao basica|piso da atencao|saude da familia|agentes? comunitari|mais medicos|provimento|saude bucal|equipes? multiprofission/],
   ['mac', 'Média e alta complexidade (hospitais, UPA, SAMU)', /media e alta complexidade|\bmac\b|assistencia hospitalar|ambulatorial e hospitalar|hospita|samu|atendimento movel|upa\b|pronto atendimento|urgencia|teto/],
 ]
-function blocoSaudeDe(acao) {
+function blocoSaudeDe(acao) { return blocoDe(BLOCOS_SAUDE, acao) }
+/* Mapa da gestão (19/12): dinheiro da Educação por programa do FNDE, pelo nome da ação (mesma leitura, sem consulta nova).
+ * A ordem importa: o primeiro que bater leva. PNLD (livros) é pago às editoras e quase nunca aparece como repasse. */
+const PROGRAMAS_EDUCACAO = [
+  ['fundeb', 'Complementação da União ao Fundeb', /fundeb|complementacao da uniao/],
+  ['salario_educacao', 'Salário-educação (cota do município ou do estado)', /salario.?educacao/],
+  ['pnae', 'Merenda escolar (PNAE)', /alimentacao escolar|\bpnae\b/],
+  ['pnate', 'Transporte escolar (PNATE)', /transporte (do )?escolar|\bpnate\b|caminho da escola/],
+  ['pdde', 'Dinheiro Direto na Escola (PDDE)', /dinheiro direto|\bpdde\b/],
+  ['pnld', 'Livros didáticos (PNLD)', /livro|material didatico|\bpnld\b/],
+  ['integral', 'Escola em tempo integral', /tempo integral/],
+  ['obras', 'Creches, escolas e quadras (obras e equipamentos)', /proinfancia|infraestrutura|construcao|reforma|ampliacao|equipamento|mobiliario|quadra/],
+]
+function blocoDe(regras, acao) {
   const a = sem(acao)
-  const b = BLOCOS_SAUDE.find(([, , re]) => re.test(a))
+  const b = regras.find(([, , re]) => re.test(a))
   return b ? b[0] : 'outros'
 }
-/** Saúde por bloco nos meses lidos: total de cada bloco, a fatia de cada um e as ações que caíram em "outros". */
-function blocosSaudeDosMeses(comDado, resumos) {
+/** Total de cada bloco de uma área nos meses lidos, a fatia de cada um e as ações que caíram em "outros". */
+function blocosDosMeses(area, regras, nomeOutros, fonte, comDado, resumos) {
   const tot = {}, outrasAcoes = {}
   for (const mes of comDado) {
-    for (const [acao, v] of Object.entries(((resumos[mes] && resumos[mes].proprio && resumos[mes].proprio.acoes) || {}).saude || {})) {
-      const b = blocoSaudeDe(acao)
+    for (const [acao, v] of Object.entries(((resumos[mes] && resumos[mes].proprio && resumos[mes].proprio.acoes) || {})[area] || {})) {
+      const b = blocoDe(regras, acao)
       tot[b] = (tot[b] || 0) + (Number(v) || 0)
       if (b === 'outros') outrasAcoes[acao] = (outrasAcoes[acao] || 0) + (Number(v) || 0)
     }
   }
   const soma = Object.values(tot).reduce((t, v) => t + v, 0)
   if (!(soma > 0)) return null
-  const nomes = Object.fromEntries([...BLOCOS_SAUDE.map(([id, nome]) => [id, nome]), ['outros', 'Outros repasses da Saúde']])
+  const nomes = Object.fromEntries([...regras.map(([id, nome]) => [id, nome]), ['outros', nomeOutros]])
   const blocos = Object.entries(tot).filter(([, v]) => v > 0.5).map(([id, v]) => ({ id, nome: nomes[id], valor: Math.round(v * 100) / 100, pct: Math.round((v / soma) * 1000) / 10 })).sort((x, y) => y.valor - x.valor)
   const outros = Object.entries(outrasAcoes).sort((x, y) => y[1] - x[1]).slice(0, 5).map(([nome, v]) => ({ nome, valor: Math.round(v * 100) / 100 }))
-  return { blocos, total: Math.round(soma * 100) / 100, meses: comDado.length, ...(outros.length ? { outros } : {}), fonte: 'Portal da Transparência (CGU) · ações do Fundo Nacional de Saúde' }
+  return { blocos, total: Math.round(soma * 100) / 100, meses: comDado.length, ...(outros.length ? { outros } : {}), fonte }
 }
+/** Saúde por bloco nos meses lidos. */
+const blocosSaudeDosMeses = (comDado, resumos) => blocosDosMeses('saude', BLOCOS_SAUDE, 'Outros repasses da Saúde', 'Portal da Transparência (CGU) · ações do Fundo Nacional de Saúde', comDado, resumos)
+/** Educação por programa do FNDE nos meses lidos. */
+const programasEducacaoDosMeses = (comDado, resumos) => blocosDosMeses('educacao', PROGRAMAS_EDUCACAO, 'Outros repasses da Educação', 'Portal da Transparência (CGU) · ações do FNDE', comDado, resumos)
 
 async function coletarTransferencias(lugar, { base, db, limiteMs } = {}) {
   chave()
@@ -330,6 +347,7 @@ async function coletarTransferencias(lugar, { base, db, limiteMs } = {}) {
   const total = Object.values(ministerios).reduce((t, m) => t + m.total, 0)
   // Sugestão 25 (dono 15/12): merenda escolar (PNAE) mês a mês, tirada das ações da Educação já lidas (sem consulta nova)
   const merenda = merendaDosMeses(comDado, resumos)
+  const educProgramas = programasEducacaoDosMeses(comDado, resumos)
   const saudeBlocos = blocosSaudeDosMeses(comDado, resumos)
   // quem recebeu, somado nos meses lidos (só para a conferência depois da coleta; a tela não mostra)
   const porFav = {}
@@ -339,7 +357,7 @@ async function coletarTransferencias(lugar, { base, db, limiteMs } = {}) {
     valor: total, unidade: 'R$', fonte: 'Portal da Transparência (CGU) · transferências da União',
     rotulo: estado ? `Transferências da União para o ${lugar.nome}` : `Transferências da União para ${lugar.nome}`,
     de_mes: comDado[comDado.length - 1], ate_mes: comDado[0], ate_mes_rotulo: mesRotulo(comDado[0]), meses: comDado.length,
-    total, ministerios, favorecidos, ...(merenda ? { merenda } : {}), ...(saudeBlocos ? { saude_blocos: saudeBlocos } : {}), ...(parcial ? { parcial: true, aviso: 'Parte dos meses ainda está sendo lida; completa nas próximas rodadas.' } : {}),
+    total, ministerios, favorecidos, ...(merenda ? { merenda } : {}), ...(saudeBlocos ? { saude_blocos: saudeBlocos } : {}), ...(educProgramas ? { educacao_programas: educProgramas } : {}), ...(parcial ? { parcial: true, aviso: 'Parte dos meses ainda está sendo lida; completa nas próximas rodadas.' } : {}),
   }
 }
 
@@ -589,5 +607,5 @@ const FONTES_FEDERAIS = [
 
 module.exports = { blocoSaudeDe, blocosSaudeDosMeses,
   FONTES_FEDERAIS, MINISTERIOS, coletarTransferencias, coletarConvenios, coletarBeneficios, coletarEmendas,
-  cidadesDaUf, ministerioDe, destinoDe, resumoMes, ehMerenda, merendaDosMeses, chaveSegura, ehDoMunicipio, ehDoEstado, ehPrivado, daPrefeitura, doGoverno, VERSAO_TRANSF, valor, diaIso, mesesAtras, _paraTeste,
+  cidadesDaUf, ministerioDe, destinoDe, resumoMes, ehMerenda, merendaDosMeses, programasEducacaoDosMeses, PROGRAMAS_EDUCACAO, chaveSegura, ehDoMunicipio, ehDoEstado, ehPrivado, daPrefeitura, doGoverno, VERSAO_TRANSF, valor, diaIso, mesesAtras, _paraTeste,
 }

@@ -1756,6 +1756,40 @@ teste('Mapa da gestão (17/12): gasto por tipo (subfunção) do Anexo 02, cada u
   assert.ok(tela.includes("['rx_gasto',") && tela.includes("case 'rx_gasto': return") && /useNo<ContasSaude>\(`\$\{base\}\/siconfi`\)/.test(tela), 'cartão do gasto da saúde por tipo na página da Saúde')
 })
 
+teste('Mapa da gestão (19/12): Educação: alunos por turma, horas-aula e formação dos professores do INEP, rede da cidade ou do estado', () => {
+  const inep = require('./inep')
+  const L = (o) => ({ NO_CATEGORIA: 'Total', NO_DEPENDENCIA: 'Municipal', ...o })
+  const mun = { ano: 2025, linhas: [L({ CO_MUNICIPIO: '2704302', NO_CATEGORIA: 'Urbana', FUN_AI_CAT_0: '99' }), L({ CO_MUNICIPIO: '2704302', NO_DEPENDENCIA: 'Estadual', FUN_AI_CAT_0: '50' }),
+    L({ CO_MUNICIPIO: '2704302', CRE_CAT_0: '17.6', FUN_AI_CAT_0: '23', MED_CAT_0: '--' }), L({ CO_MUNICIPIO: '2700300', FUN_AI_CAT_0: '10' })] }
+  assert.deepStrictEqual(inep.etapasDaLinha(inep.linhaTurma(mun, { tipo: 'municipio', codigo: '2704302' }, 'Municipal'), 'ATU'), { creche: 17.6, iniciais: 23 }, 'rede municipal, localização Total; "--" fica de fora')
+  const uf = { ano: 2025, linhas: [{ UNIDGEO: 'Pernambuco', NO_CATEGORIA: 'Total', NO_DEPENDENCIA: 'Estadual', MED_CAT_1: '60' }, { UNIDGEO: 'Alagoas', NO_CATEGORIA: 'Total', NO_DEPENDENCIA: 'Estadual', MED_CAT_0: '30', MED_CAT_1: '77.6' }] }
+  assert.deepStrictEqual(inep.etapasDaLinha(inep.linhaTurma(uf, { tipo: 'estado', codigo: '27' }, 'Estadual'), 'AFD'), { medio: 77.6 }, 'formação adequada = grupo 1 (_CAT_1), estado pelo nome da UF')
+  assert.strictEqual(Object.keys(inep.NOMES_UF).length, 27, 'as 27 UFs (para clonar o cliente em outro estado)')
+  const src = ler('functions/inep.js')
+  assert.ok(/QT_MAT_EJA/.test(src) && /QT_MAT_ESP\$/.test(src) && /QT_MAT_FUND_INT/.test(src), 'EJA, especial e integral somados do Censo Escolar')
+  assert.ok(/coletarTurma\(lugar\)\.catch/.test(src), 'falha na turma não derruba o resto do INEP')
+  const ce = require('./censo-educacao')
+  const ls = [{ chave: 'local', codigo: '2704302' }, { chave: 'estado', codigo: '27' }, { chave: 'brasil', codigo: '1' }]
+  const f = ce.porLugar([{ D1C: '2704302', D4C: '99749', V: '23.60' }, { D1C: '27', D4C: '99749', V: '27.75' }, { D1C: '2704302', D4C: '2792', V: '83.98' }, { D1C: '9', D4C: '2792', V: '1' }, { D1C: '1', D4C: '99749', V: '..' }], ls, ce.FAIXAS_ESCOLA, 'D4C')
+  assert.deepStrictEqual(f, { local: { de0a3: 23.6, de15a17: 83.98 }, estado: { de0a3: 27.75 } }, 'Censo: faixa e lugar certos; ".." do IBGE fica de fora')
+  assert.ok(/censo-educacao'\)\.coletarCensoEducacao\(lugar\)\.catch/.test(src), 'Censo dentro da coleta da Educação, sem derrubar o INEP')
+  const tela = ler('src/telas/DadosTela.tsx')
+  assert.ok(/CRIANÇAS E JOVENS NA ESCOLA/.test(tela) && /QUEM SABE LER E ESCREVER, POR IDADE/.test(tela), 'quadros do Censo na Educação')
+  assert.ok(/PROFESSORES COM FORMAÇÃO ADEQUADA/.test(tela) && /ALUNOS POR TURMA/.test(tela) && /HORAS DE AULA POR DIA/.test(tela) && /TEMPO INTEGRAL/.test(tela), 'quadros novos na página da Educação')
+})
+
+teste('Mapa da gestão (19/12): Educação por programa do FNDE (Fundeb, salário-educação, merenda, PNATE, PDDE), sem misturar com a Saúde', () => {
+  const f = require('./federal')
+  const resumos = { '202611': { proprio: { acoes: { educacao: { 'Complementação da União ao Fundo de Manutenção e Desenvolvimento da Educação Básica - FUNDEB': 1000, 'Transferência da Cota-Parte do Salário-Educação': 300,
+    'Apoio à Alimentação Escolar na Educação Básica': 200, 'Apoio ao Transporte Escolar na Educação Básica': 100, 'Dinheiro Direto na Escola para a Educação Básica': 50, 'Ação nova sem nome conhecido': 10 }, saude: { 'Atenção Primária': 999 } } } } }
+  const r = f.programasEducacaoDosMeses(['202611'], resumos)
+  assert.deepStrictEqual(r.blocos.map((b) => b.id), ['fundeb', 'salario_educacao', 'pnae', 'pnate', 'pdde', 'outros'])
+  assert.strictEqual(r.total, 1660, 'só a Educação entra na conta')
+  assert.deepStrictEqual(r.outros.map((x) => x.nome), ['Ação nova sem nome conhecido'], 'ação que não bate aparece para a gente ajustar')
+  assert.strictEqual(f.blocosSaudeDosMeses(['202611'], resumos).total, 999, 'saúde continua igual')
+  assert.ok(/educacao_programas: educProgramas/.test(ler('functions/federal.js')) && /POR PROGRAMA DO FNDE/.test(ler('src/telas/RecursosFederais.tsx')), 'gravado e na tela da Educação')
+})
+
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {

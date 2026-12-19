@@ -108,7 +108,7 @@ export function EmendasDasCidades({ em }: { em: EmendasMais | null | undefined }
 type MesValor = { mes: string; mes_rotulo?: string; valor: number }
 type SaudeBlocos = { blocos: { id: string; nome: string; valor: number; pct: number }[]; total: number; meses: number; outros?: { nome: string; valor: number }[] }
 type Ministerio = { nome: string; origem?: string; total: number; serie?: MesValor[]; acoes?: { nome: string; valor: number }[]; cidades?: Cidade[]; cidades_total?: number }
-export type Transferencias = Comum & { ministerios?: Record<string, Ministerio>; ate_mes_rotulo?: string; meses?: number; saude_blocos?: SaudeBlocos }
+export type Transferencias = Comum & { ministerios?: Record<string, Ministerio>; ate_mes_rotulo?: string; meses?: number; saude_blocos?: SaudeBlocos; educacao_programas?: SaudeBlocos }
 const MIN: Record<string, { sigla: string; icone: string; area: string; texto: string }> = {
   saude: { sigla: 'MS · FNS', icone: 'saude', area: 'saude', texto: 'Fundo Nacional de Saúde: atenção básica, média e alta complexidade, vigilância, remédios' },
   educacao: { sigla: 'MEC · FNDE', icone: 'escolas', area: 'educacao', texto: 'FNDE e Fundeb: merenda, transporte escolar, dinheiro direto na escola' },
@@ -171,6 +171,9 @@ function MinisterioCheio({ m, k, tf, estado }: { m: Ministerio | null | undefine
         {k === 'saude' && !!tf.saude_blocos?.blocos.length && <><p className="dp-sec">POR BLOCO DO SUS</p>
           {tf.saude_blocos.blocos.map((b) => <div key={b.id} className="dp-item"><span><b>{b.nome}</b><small> · {String(b.pct).replace('.', ',')}%</small></span><span className="dp-v"><b>{reais(b.valor)}</b></span></div>)}
           <p className="dica">Separado pelo nome de cada repasse do Fundo Nacional de Saúde, nos últimos {tf.saude_blocos.meses} meses.</p></>}
+        {k === 'educacao' && !!tf.educacao_programas?.blocos.length && <><p className="dp-sec">POR PROGRAMA DO FNDE</p>
+          {tf.educacao_programas.blocos.map((b) => <div key={b.id} className="dp-item"><span><b>{b.nome}</b><small> · {String(b.pct).replace('.', ',')}%</small></span><span className="dp-v"><b>{reais(b.valor)}</b></span></div>)}
+          <p className="dica">Separado pelo nome de cada repasse do FNDE e do MEC (Fundeb, salário-educação, merenda, transporte, PDDE e outros), nos últimos {tf.educacao_programas.meses} meses.</p></>}
         {!!m.acoes?.length && <><p className="dp-sec">PARA QUE VEIO</p>
           {m.acoes.map((a) => <div key={a.nome} className="dp-item"><span><b>{a.nome}</b></span><span className="dp-v"><b>{reais(a.valor)}</b></span></div>)}</>}
         {estado && <ListaCidades cidades={m.cidades ?? []} titulo={`${(m.nome ?? '').toUpperCase()} · PARA CADA CIDADE DO ESTADO`} />}
