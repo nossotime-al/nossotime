@@ -24,7 +24,7 @@ gcloud run jobs deploy "$JOB" --region="$REG" -q \
   --tasks=1 --max-retries=0 --task-timeout=90m --cpu=1 --memory=2Gi \
   --service-account="$SA" --set-env-vars="$VARS" \
   --command=bash \
-  --args=-c,"curl -sfL https://raw.githubusercontent.com/nossotime-al/nossotime/main/functions/coleta-sp.sh -o /coleta-sp.sh && bash /coleta-sp.sh"
+  --args=-c,"$(bash gcp/partida.sh functions/coleta-sp.sh)"
 echo "Despertadores no projeto (o grátis é 3; a coleta não ganha um próprio):"
 gcloud scheduler jobs list --location=us-central1 --format='value(name.basename(),schedule,state)' 2>/dev/null || true
 gcloud scheduler jobs list --location="$REG" --format='value(name.basename(),schedule,state)' 2>/dev/null || true

@@ -30,7 +30,8 @@ disparar() { # job, região, [env extra em JSON]
 }
 
 mkdir -p /w && cd /w
-curl -sfL https://codeload.github.com/nossotime-al/nossotime/tar.gz/main | tar xz --strip-components=1 nossotime-main/functions nossotime-main/gcp || { echo "não baixou o código"; exit 1; }
+# 19/12: repositórios privados; o código vem do balde do Google (gcp/partida.sh já baixou em /c)
+cp -r /c/functions /c/gcp . 2>/dev/null || { baixar codigo/nossotime.tgz codigo.tgz && tar xzf codigo.tgz functions gcp; } || { echo "não achou o código no balde (codigo/nossotime.tgz)"; exit 1; }
 CHAVE=$(sha1sum functions/package.json | cut -c1-12)
 if baixar "cache/nm-$CHAVE.tgz" nm.tgz && tar xzf nm.tgz -C functions; then echo "bibliotecas do pacote guardado"
 else (cd functions && npm install --omit=dev --no-audit --no-fund --loglevel=error >/dev/null) && tar czf nm.tgz -C functions node_modules && subir "cache/nm-$CHAVE.tgz" nm.tgz && echo "bibliotecas instaladas e guardadas"; fi
