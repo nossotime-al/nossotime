@@ -21,4 +21,17 @@ if ! node testar-dados-publicos.js; then
   ROBO_NA_NUVEM=1 ROBO_RESULTADO=resultado-travas-coleta.json node robo-whatsapp-rodar.js || true
   exit 1
 fi
-exec node coleta-rodar.js "${INST:-}"
+# 19/12 (dono: "isso tem que rodar só", "crie trava nas falhas"): a coleta das 6h morreu por falta de memória (o limite do
+# Node era 1 GB). Agora o job tem 4 GiB e o Node pode usar 3 GB. Se mesmo assim morrer, tira a marca "em andamento", avisa o
+# dono e a rotina do Google (gcp/rotina.sh + coleta-recuperar.js) dispara a coleta de novo na próxima hora, sozinha.
+rm -rf /c
+export NODE_OPTIONS="--max-old-space-size=3072 ${NODE_OPTIONS:-}"
+set +e
+node coleta-rodar.js "${INST:-}"; COD=$?
+set -e
+# código 1 = a própria coleta já avisou e tirou a marca; outro código = o Node morreu (memória etc.)
+if [ "$COD" != 0 ] && [ "$COD" != 1 ] && [ -z "${INST:-}" ]; then
+  echo "a coleta morreu (código $COD): a rotina tenta de novo na próxima hora"
+  node coleta-recuperar.js --caiu "$COD" || true
+fi
+exit "$COD"

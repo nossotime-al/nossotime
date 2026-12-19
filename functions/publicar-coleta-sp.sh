@@ -2,7 +2,7 @@
 # Coleta de dados públicos no Google, em São Paulo (11/12, pedido do dono): o GitHub fica só de reserva.
 # Dono: "veja o tempo tbm pra dividir com o Google Claude e não estourar o git hub"; aprovado na tabela de gastos ("Pode ligar").
 # Por que São Paulo: os sites de vacinação (PNI), nutrição (SISVAN) e o portal de Alagoas recusam acesso de fora do Brasil.
-# O que cria: só o job "coleta-dados-sp" do Cloud Run (1 CPU, 2 GiB, até 90 min). NÃO cria despertador: quem dispara
+# O que cria: só o job "coleta-dados-sp" do Cloud Run (1 CPU, 4 GiB desde 19/12, até 90 min; com 2 GiB a coleta morreu sem memória). NÃO cria despertador: quem dispara
 # às 6h é a rotina dos robôs (gcp/rotina.sh), porque o Cloud Scheduler só tem 3 despertadores grátis e os 3 já estão em uso.
 # Sem Cloud Build nem Artifact Registry: usa a imagem pública do Node e baixa o código do GitHub na hora (functions/coleta-sp.sh).
 # Custo esperado: 5 a 8 min por dia (uns 60 min no dia em que sai arquivo novo do SISVAN), bem dentro do grátis do Cloud Run.
@@ -21,7 +21,7 @@ for k in WHATSAPP_TOKEN WHATSAPP_NUMERO_ID WHATSAPP_MODELO WHATSAPP_MODELO_SAUDE
 done
 gcloud run jobs deploy "$JOB" --region="$REG" -q \
   --image=docker.io/library/node:22-bookworm \
-  --tasks=1 --max-retries=0 --task-timeout=90m --cpu=1 --memory=2Gi \
+  --tasks=1 --max-retries=0 --task-timeout=90m --cpu=1 --memory=4Gi \
   --service-account="$SA" --set-env-vars="$VARS" \
   --command=bash \
   --args=-c,"$(bash gcp/partida.sh functions/coleta-sp.sh)"
