@@ -1772,6 +1772,18 @@ teste('Mapa da gestão (19/12): Educação: alunos por turma, horas-aula e forma
   assert.ok(/PROFESSORES COM FORMAÇÃO ADEQUADA/.test(tela) && /ALUNOS POR TURMA/.test(tela) && /HORAS DE AULA POR DIA/.test(tela) && /TEMPO INTEGRAL/.test(tela), 'quadros novos na página da Educação')
 })
 
+teste('Mapa da gestão (19/12): Educação por programa do FNDE (Fundeb, salário-educação, merenda, PNATE, PDDE), sem misturar com a Saúde', () => {
+  const f = require('./federal')
+  const resumos = { '202611': { proprio: { acoes: { educacao: { 'Complementação da União ao Fundo de Manutenção e Desenvolvimento da Educação Básica - FUNDEB': 1000, 'Transferência da Cota-Parte do Salário-Educação': 300,
+    'Apoio à Alimentação Escolar na Educação Básica': 200, 'Apoio ao Transporte Escolar na Educação Básica': 100, 'Dinheiro Direto na Escola para a Educação Básica': 50, 'Ação nova sem nome conhecido': 10 }, saude: { 'Atenção Primária': 999 } } } } }
+  const r = f.programasEducacaoDosMeses(['202611'], resumos)
+  assert.deepStrictEqual(r.blocos.map((b) => b.id), ['fundeb', 'salario_educacao', 'pnae', 'pnate', 'pdde', 'outros'])
+  assert.strictEqual(r.total, 1660, 'só a Educação entra na conta')
+  assert.deepStrictEqual(r.outros.map((x) => x.nome), ['Ação nova sem nome conhecido'], 'ação que não bate aparece para a gente ajustar')
+  assert.strictEqual(f.blocosSaudeDosMeses(['202611'], resumos).total, 999, 'saúde continua igual')
+  assert.ok(/educacao_programas: educProgramas/.test(ler('functions/federal.js')) && /POR PROGRAMA DO FNDE/.test(ler('src/telas/RecursosFederais.tsx')), 'gravado e na tela da Educação')
+})
+
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {
