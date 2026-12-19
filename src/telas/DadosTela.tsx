@@ -823,7 +823,13 @@ function PainelDatasus({ cn, lt, sn, pn, sh, sa, so, nv, sc2, sv, estado, only }
 
 /* ------------------------------------------------------------------ B1-12 Assistência Social (CadÚnico e Bolsa Família) */
 type MesCad = { mes: string; familias: number; pessoas: number; pobreza: number; extrema_pobreza: number; bolsa_familias: number; bolsa_valor: number; mes_rotulo?: string; cad_mes_rotulo?: string; medida?: 'familias' | 'pessoas' }
-type CadUnico = { ultimo?: MesCad; anterior?: (MesCad & { cad_mes_rotulo?: string }) | null; variacao_extrema?: number | null; serie?: MesCad[]; aviso?: string; coletado_em?: number; fonte?: string }
+type Suas = { rede?: Record<string, number>; equipe?: Record<string, number>; rede_mes?: string; bpc?: { idosos?: number; idosos_valor?: number; pcd?: number; pcd_valor?: number; judicial?: number }; bpc_mes?: string
+  saldo?: Record<string, number>; saldo_mes?: string; repasses?: Record<string, number> & { de?: string; ate?: string }; igd?: { valor: number; mes?: string; piores?: { nome: string; valor: number }[] }; atualizacao_cadastral?: number; cidades?: number }
+const NOMES_SUAS: Record<string, string> = { cras: 'CRAS', creas: 'CREAS', centro_pop: 'Centro POP (população de rua)', acolhimento: 'Unidades de acolhimento', convivencia: 'Centros de convivência', centro_dia: 'Centros-dia',
+  secretaria: 'Secretaria (gestão)', psb: 'Proteção básica (CRAS e PAIF)', pse: 'Proteção especial (CREAS e acolhimento)', pcf: 'Criança Feliz', gestao_pbf: 'Gestão do Bolsa Família e do CadÚnico',
+  gestao_suas: 'Gestão do SUAS', programas: 'Programas', outros: 'Outros' }
+const mesBR = (m?: string) => (m && /^\d{6}$/.test(m) ? `${m.slice(4)}/${m.slice(0, 4)}` : '')
+type CadUnico = { suas?: Suas; ultimo?: MesCad; anterior?: (MesCad & { cad_mes_rotulo?: string }) | null; variacao_extrema?: number | null; serie?: MesCad[]; aviso?: string; coletado_em?: number; fonte?: string }
 function PainelAssistencia({ cu, estado }: { cu: CadUnico | null | undefined; estado?: boolean }) {
   const [ver, setVer] = useState<'extrema_pobreza' | 'familias' | 'bolsa_familias'>('extrema_pobreza')
   if (cu === undefined) return null
@@ -887,10 +893,42 @@ function PainelAssistencia({ cu, estado }: { cu: CadUnico | null | undefined; es
           </div>
           <small className="dp-doenca-r">{serie[0].mes.slice(4)}/{serie[0].mes.slice(0, 4)} a {serie[serie.length - 1].mes.slice(4)}/{serie[serie.length - 1].mes.slice(0, 4)} · {n(serie[serie.length - 1][ver])} no último mês</small>
         </>}
+        {cu?.suas && <RedeSuas s={cu.suas} estado={estado} />}
         <Data em={cu?.coletado_em} fonte={cu?.fonte} d={cu} />
       </>}
     </section>
   )
+}
+/** Mapa da gestão (19/12): rede e equipe do SUAS, BPC, IGD-M, atualização do cadastro, repasses do FNAS e saldo parado (MI Social). */
+function RedeSuas({ s, estado }: { s: Suas; estado?: boolean }) {
+  const n = (v?: number) => numBR(v || 0)
+  const rede = Object.entries(s.rede ?? {})
+  const rep = Object.entries(s.repasses ?? {}).filter(([k]) => !['total', 'de', 'ate'].includes(k)).sort((a, b) => Number(b[1]) - Number(a[1]))
+  const saldo = Object.entries(s.saldo ?? {}).filter(([k, v]) => k !== 'total' && Number(v) > 0).sort((a, b) => b[1] - a[1])
+  return <>
+    {rede.length > 0 && <><p className="dp-sec">REDE DO SUAS E EQUIPES{s.rede_mes ? ` · ${mesBR(s.rede_mes)}` : ''}</p>
+      {rede.map(([k, v]) => <div key={k} className="dp-item"><span><b>{NOMES_SUAS[k] ?? k}</b>{s.equipe?.[k] != null && <small> · {n(s.equipe[k])} profissionais</small>}</span><span className="dp-v"><b>{n(v)}</b></span></div>)}
+      {s.equipe?.secretaria != null && <p className="dica">Mais {n(s.equipe.secretaria)} profissionais na gestão da secretaria. Fonte: CadSUAS.</p>}</>}
+    {(s.igd || s.atualizacao_cadastral != null) && <><p className="dp-sec">GESTÃO QUE MEXE NO DINHEIRO{s.igd?.mes ? ` · ${mesBR(s.igd.mes)}` : ''}</p>
+      <div className="dp-kpis">
+        {s.igd && <div className={s.igd.valor < 0.55 ? 'ruim' : undefined}><b>{s.igd.valor.toFixed(2).replace('.', ',')}</b><small>IGD-M{estado ? ' (média das cidades)' : ''}: quanto maior, mais o MDS repassa para a gestão (vai de 0 a 1)</small></div>}
+        {s.atualizacao_cadastral != null && <div><b>{pct(s.atualizacao_cadastral)}%</b><small>dos cadastros do CadÚnico atualizados</small></div>}
+      </div>
+      {s.igd?.piores?.length ? <p className="dica">Menor IGD-M: {s.igd.piores.map((x) => `${x.nome.charAt(0) + x.nome.slice(1).toLowerCase()} ${x.valor.toFixed(2).replace('.', ',')}`).join(' · ')}.</p> : null}</>}
+    {s.bpc && <><p className="dp-sec">BPC (BENEFÍCIO DE PRESTAÇÃO CONTINUADA){s.bpc_mes ? ` · ${mesBR(s.bpc_mes)}` : ''}</p>
+      <div className="dp-kpis">
+        {s.bpc.idosos != null && <div><b>{n(s.bpc.idosos)}</b><small>idosos recebendo{s.bpc.idosos_valor ? ` (${reais(s.bpc.idosos_valor)} no mês)` : ''}</small></div>}
+        {s.bpc.pcd != null && <div><b>{n(s.bpc.pcd)}</b><small>pessoas com deficiência recebendo{s.bpc.pcd_valor ? ` (${reais(s.bpc.pcd_valor)} no mês)` : ''}</small></div>}
+        {s.bpc.judicial != null && <div><b>{n(s.bpc.judicial)}</b><small>benefícios conseguidos na Justiça</small></div>}
+      </div></>}
+    {rep.length > 0 && <><p className="dp-sec">DINHEIRO DO FUNDO NACIONAL DE ASSISTÊNCIA SOCIAL{s.repasses?.de ? ` · ${mesBR(String(s.repasses.de))} A ${mesBR(String(s.repasses.ate))}` : ''}</p>
+      <Barras u="" max={Math.max(1, ...rep.map(([, v]) => Number(v)))} linhas={rep.map(([k, v]) => ({ nome: NOMES_SUAS[k] ?? k, valor: Number(v), texto: reais(Number(v)) }))} />
+      {s.repasses?.total != null && <p className="dica">Total: {reais(Number(s.repasses.total))}.</p>}</>}
+    {s.saldo?.total != null && s.saldo.total > 0 && <><p className="dp-sec">DINHEIRO PARADO NA CONTA DO FUNDO{s.saldo_mes ? ` · ${mesBR(s.saldo_mes)}` : ''}</p>
+      <div className="dp-kpis"><div className="ruim"><b>{reais(s.saldo.total)}</b><small>de saldo sem gastar{estado ? ' (soma das cidades)' : ''}</small></div></div>
+      {saldo.length > 0 && <Barras u="" max={Math.max(1, ...saldo.map(([, v]) => v))} linhas={saldo.map(([k, v]) => ({ nome: NOMES_SUAS[k] ?? k, valor: v, texto: reais(v) }))} />}
+      <p className="dica">Saldo alto parado pode fazer o MDS reduzir os próximos repasses.</p></>}
+  </>
 }
 
 /* ------------------------------------------------------------------ B1-13 Internações (SIH, robô do TABNET) */
