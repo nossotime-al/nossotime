@@ -1815,6 +1815,57 @@ teste('Mapa da gestão (19/12): Assistência: rede e equipe do SUAS, BPC, IGD-M,
   assert.ok(/suas = await coletarSuas\(lugar\)/.test(ler('functions/cadunico.js')) && /<RedeSuas s=\{cu\.suas\}/.test(ler('src/telas/DadosTela.tsx')), 'na coleta (sem derrubar o CadÚnico) e na tela da Assistência')
 })
 
+
+teste('Robô de arquivos (dono 19/12): baixa, lê e APAGA o arquivo (mesmo se a leitura falhar); boletim da SESAU lido pelo resumo', async () => {
+  const fs = require('fs')
+  const r = require('./robo-arquivos')
+  const falso = async () => ({ ok: true, status: 200, arrayBuffer: async () => new TextEncoder().encode('%PDF falso').buffer })
+  let caminho = null
+  const v = await r.baixarLerApagar({ fonte: 'teste', url: 'https://exemplo.gov.br/a/b/arquivo.pdf', buscar: falso, tentativas: 1, ler: async (buf, c) => { caminho = c; assert.ok(fs.existsSync(c)); return { n: buf.length } } })
+  assert.strictEqual(v.n, 10)
+  assert.ok(caminho && !fs.existsSync(caminho), 'o arquivo foi apagado depois de lido')
+  await assert.rejects(r.baixarLerApagar({ fonte: 'teste', url: 'https://exemplo.gov.br/x.pdf', buscar: falso, tentativas: 1, ler: async (b, c) => { caminho = c; throw new Error('formato mudou') } }), /formato mudou/)
+  assert.ok(!fs.existsSync(caminho), 'apagado também quando a leitura falha')
+  fs.mkdirSync(r.PASTA, { recursive: true })
+  const velho = require('path').join(r.PASTA, 'sobrou.pdf')
+  fs.writeFileSync(velho, 'x'); fs.utimesSync(velho, new Date(Date.now() - 2 * 3600e3), new Date(Date.now() - 2 * 3600e3))
+  assert.ok(r.limparPasta() >= 1 && !fs.existsSync(velho), 'sobra de rodada que caiu é apagada na próxima')
+
+  const b = require('./boletins-sesau')
+  // pedaços (texto, x, y) como o pdfjs devolve a 1ª página do Informe das arboviroses Nº 7 (SE 01–24/2026)
+  const P = (l) => l.map(([s, x, y]) => ({ pagina: 1, s, x, y }))
+  const arbo = P([['Nº', 513, 735], ['7', 554, 735], ['Alagoas | SE 01–24 | 2026', 224, 699], ['Dengue', 29, 651], ['SE 17 a 20', 178, 609], ['873', 264, 609], ['SE 21 a 24', 178, 594], ['1051', 261, 594],
+    ['3.042', 34, 573], ['20,4%', 178, 573], ['2', 359, 573], ['97,3', 483, 573], ['Casos', 41, 555], ['Óbitos', 347, 555], ['Prováveis', 32, 540], ['Confirmados', 330, 540],
+    ['Zika', 29, 330], ['SE 21 a 24', 178, 285], ['3', 269, 285], ['38', 47, 255], ['-25,0%', 137, 255], ['5', 359, 255], ['1,2', 488, 255], ['Casos', 41, 237], ['Gestantes', 337, 237],
+    ['Fonte: SINAN Online e Net. Dados tabulados em 30 de junho de 2026. Sujeitos à alteração.', 109, 156],
+    ['Estágio Operacional do Estado conforme o Plano Estadual de Enfrentamento das Arboviroses', 88, 138], ['Dengue', 104, 105], ['Zika', 367, 102], ['Alerta', 109, 63], ['Normalidade', 342, 60]])
+  const a = b.lerArboviroses(arbo)
+  assert.deepStrictEqual([a.numero, a.se_ate, a.ano, a.tabulado_em], [7, 24, 2026, '30 de junho de 2026'])
+  const [dg, zk] = a.doencas
+  assert.deepStrictEqual([dg.casos, dg.variacao, dg.obitos, dg.incidencia, dg.estagio, dg.periodos[1].casos], [3042, 20.4, 2, 97.3, 'Alerta', 1051], 'dengue: número com ponto de milhar e vírgula')
+  assert.deepStrictEqual([zk.casos, zk.variacao, zk.obitos, zk.gestantes, zk.estagio], [38, -25, null, 5, 'Normalidade'], 'zika: 3º número é de gestantes, não de óbitos')
+  assert.throws(() => b.lerArboviroses(P([['Outro boletim', 10, 700]])), /mudou de formato/, 'formato novo não grava número errado')
+  // vírus respiratórios Nº 8 (SE 01 a 35): laboratório com % à esquerda do vírus, sentinela com % à direita
+  const resp = b.lerRespiratorios(P([['Nº', 489, 738], ['8', 525, 738], ['VÍRUS RESPIRATÓRIOS EM ALAGOAS - SE 01 a 35 / 2026', 161, 702], ['Covid-19', 255, 648],
+    ['2.518', 93, 630], ['78,2', 191, 630], ['3', 387, 630], ['0,1%', 468, 630], ['SE 28 a 31', 89, 579], ['SE 32 a 35', 182, 579], ['SE 28 a 31', 368, 579], ['SE 32 a 35', 462, 579],
+    ['61', 106, 561], ['17', 199, 561], ['0', 388, 561], ['0', 481, 561], ['-72,1%', 95, 534], ['Vigilância Laboratorial', 189, 486], ['Percentual de exames positivos painel viral / Agosto de 2026', 225, 462],
+    ['654', 99, 441], ['SARS-CoV-2', 268, 441], ['VSR*', 454, 441], ['0,8 %', 219, 438], ['2,3 %', 406, 438], ['12,1 %', 214, 408], ['Influenza B', 268, 408], ['28,0 %', 400, 408], ['Rinovírus', 454, 408],
+    ['SRAG', 268, 360], ['1.749', 140, 342], ['74', 430, 342], ['Casos SE 32 a 35 - 2026', 86, 321], ['193', 72, 297], ['Casos', 93, 297], ['39', 144, 297], ['9', 357, 297], ['1', 423, 297],
+    ['48,7%', 81, 195], ['SRAG por Rinovírus', 121, 195], ['100,0%', 355, 195], ['SRAG por Rinovírus', 402, 195],
+    ['Vigilância Sentinela de Síndrome Gripal', 127, 141], ['SARS-COV-2', 146, 114], ['5,9%', 286, 114], ['Influenza A', 363, 114], ['37,8%', 501, 114], ['1.811', 78, 105]]))
+  assert.deepStrictEqual([resp.numero, resp.se_ate, resp.covid.casos, resp.covid.letalidade, resp.covid.variacao, resp.covid.periodos[1].casos], [8, 35, 2518, 0.1, -72.1, 17])
+  assert.deepStrictEqual(resp.laboratorio.positivos.map((x) => [x.nome, x.pct]), [['SARS-CoV-2', 0.8], ['VSR', 2.3], ['Influenza B', 12.1], ['Rinovírus', 28]], '% certo de cada vírus')
+  assert.deepStrictEqual([resp.srag.casos, resp.srag.obitos, resp.srag.recente.casos, resp.srag.recente.obitos, resp.srag.predominio_casos[0].pct, resp.srag.predominio_obitos[0].pct], [1749, 74, 193, 9, 48.7, 100])
+  assert.deepStrictEqual([resp.sentinela.total, resp.sentinela.virus.map((x) => x.pct)], [1811, [5.9, 37.8]])
+  // a página do site lista do mais velho para o mais novo: ordena pela pasta de envio e pelo número
+  const h = b.acharBoletins('<a href="https://www.saude.al.gov.br/wp-content/uploads/2025/09/INFORME-ARBOVIROSES-no-16-de-2025.pdf">x</a><a href="https://www.saude.al.gov.br/wp-content/uploads/2026/10/INFORME-VIRUS-RESPIRATORIOS-No-07-10-08-2026.pdf">'
+    + '<a href="https://www.saude.al.gov.br/wp-content/uploads/2026/10/INFORME-ARBOVIROSES-7.xlsx-INFORME-ARBOVIROSES-7.pdf"><a href="https://www.saude.al.gov.br/wp-content/uploads/2026/10/INFORME-VIRUS-RESPIRATORIOS-No-08-08-09-2026.pdf">')
+  assert.ok(/ARBOVIROSES-7/.test(h.arboviroses[0].url) && /No-08/.test(h.respiratorios[0].url))
+  const co = ler('functions/coleta.js')
+  assert.ok(/id: 'boletins_sesau'/.test(co) && /SO_DO_BRASIL = \[[^\]]*'boletins_sesau'/.test(co) && /datasus2: \[[^\]]*'boletins_sesau'/.test(co) && /datasus2: \[[^\]]*'boletins_sesau'/.test(ler('functions/ia.js')), 'na coleta no Brasil, na página da Saúde e na análise')
+  assert.ok(/'rx_boletim'/.test(ler('src/telas/RaioxSaude.tsx')) && /<BoletimEstado b=\{bol\}/.test(ler('src/telas/RaioxSaude.tsx')), 'cartão do boletim na Saúde')
+  assert.ok(/timeadm\/robo_arquivos/.test(ler('functions/robo-arquivos.js')), 'registro do robô no Time ADM')
+})
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {

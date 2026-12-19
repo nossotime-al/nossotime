@@ -170,7 +170,7 @@ async function auditoria(inst, org, itemId, uid) {
 // Saúde em duas páginas (dono 11/12): 4 = rede e atendimento, 5 = mulheres, crianças e doenças. Mesma lista em functions/ia.js.
 const QUADROS = { ibge: ['alfabetizacao', 'ibge_perfil'], emendas: ['emendas'], siconfi: ['siconfi'], repasses: ['repasses_estado'],
   educacao: ['educacao_inep'], datasus: ['sih', 'sia', 'cnes', 'leitos', 'rx_hospitais', 'rx_estrutura', 'rx_producao', 'rx_evitaveis', 'rx_aps', 'rx_planos'],
-  datasus2: ['sinan', 'pni', 'sim', 'sinasc', 'siscan', 'sisvan', 'rx_vida', 'rx_doencas', 'rx_cancer'], assistencia: ['cadunico'] }
+  datasus2: ['sinan', 'pni', 'sim', 'sinasc', 'siscan', 'sisvan', 'rx_vida', 'rx_doencas', 'rx_cancer', 'boletins_sesau'], assistencia: ['cadunico'] }
 const NOMES_QUADRO = { ibge: 'Dados do IBGE (perfil e alfabetização)', emendas: 'Emendas parlamentares', siconfi: 'Contas oficiais (Siconfi)',
   repasses: 'Repasses e convênios do Estado', educacao: 'Educação (INEP: IDEB, matrículas, rendimento)', datasus: 'Saúde: rede e atendimento', datasus2: 'Saúde: mulheres, crianças e doenças', assistencia: 'Assistência Social (CadÚnico e Bolsa Família)' }
 // Saúde por informação (pedido do dono 08/12): cada informação do DATASUS tem a própria análise e reunião (quadro datasus_<item>).
@@ -187,7 +187,7 @@ const CARTOES_RAIOX = { rx_hosp: ['rx_hospitais', 'Hospital por hospital'], rx_c
   rx_aps: ['rx_aps', 'Atenção primária'], rx_nota: ['rx_aps', 'Nota das equipes no pagamento do Ministério'], rx_gasto: ['siconfi', 'Gasto da saúde por tipo'], rx_planos: ['rx_planos', 'Quem depende só do SUS'], rx_prodprof: ['rx_producao', 'Produção por profissional'], rx_alto: ['rx_producao', 'Exames e tratamentos de alto custo'],
   rx_remed: ['rx_producao', 'Remédios de alto custo'], rx_prenatal: ['rx_vida', 'Pré-natal'], rx_bebes: ['rx_vida', 'Mortes de bebês e de mães'], rx_doen: ['rx_doencas', 'Outras doenças'],
   rx_adolesc: ['rx_vida', 'Gravidez na adolescência'], rx_mental: ['rx_estrutura', 'Saúde mental'], rx_bucal: ['rx_producao', 'Saúde bucal'],
-  rx_cancer: ['rx_cancer', 'Câncer: espera pelo tratamento'] }
+  rx_cancer: ['rx_cancer', 'Câncer: espera pelo tratamento'], rx_boletim: ['boletins_sesau', 'Boletim da Secretaria de Saúde do estado (dengue, arboviroses, vírus respiratórios)'] }
 for (const [k, [fonte, nome]] of Object.entries(CARTOES_RAIOX)) {
   QUADROS['datasus_' + k] = [fonte]
   NOMES_QUADRO['datasus_' + k] = 'Saúde: ' + nome
