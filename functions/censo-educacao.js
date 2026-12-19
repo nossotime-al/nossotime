@@ -55,4 +55,25 @@ async function coletarCensoEducacao(lugar) {
   return out.frequencia || out.alfabetizacao ? out : null
 }
 
-module.exports = { coletarCensoEducacao, porLugar, FAIXAS_ESCOLA, FAIXAS_ALFA }
+/* Assistência social (mapa da gestão 19/12): pessoas com deficiência e idosos, Censo 2022, tabela 10125
+ * (pessoas de 2 anos ou mais: 11852 total, 12785 com deficiência, 13403 %), por grupo de idade. 60 anos ou mais = idosos.
+ * Conferido em 19/12: Maceió 87.305 pessoas com deficiência (9,4%), 129.111 com 60 anos ou mais, 25,3% delas com deficiência. */
+const VAR_DEF = { 11852: 'pessoas', 12785: 'com_deficiencia', 13403: 'pct' }
+const FAIXAS_DEF = { 95253: 'total', 73770: 'de2a14', 104578: 'de15a59', 3302: 'de60mais' }
+function porLugarVar(linhas, ls) {
+  const out = {}
+  for (const r of linhas) {
+    const l = ls.find((x) => String(x.codigo) === String(r.D1C)); const v = VAR_DEF[r.D2C]; const f = FAIXAS_DEF[r.D5C]
+    if (!l || !v || !f || num(r.V) == null) continue
+    ;((out[l.chave] ||= {})[f] ||= {})[v] = num(r.V)
+  }
+  return out
+}
+async function coletarCensoAssistencia(lugar) {
+  const ls = lugares(lugar)
+  const t = ls.map((x) => `/${x.nivel}/${x.codigo}`).join('')
+  const d = porLugarVar(await sidra(`/t/10125${t}/v/${Object.keys(VAR_DEF).join(',')}/p/2022/c2/6794/c58/${Object.keys(FAIXAS_DEF).join(',')}`), ls)
+  return d.local ? { ano: 2022, fonte: 'IBGE · Censo 2022 (SIDRA 10125)', deficiencia: d } : null
+}
+
+module.exports = { coletarCensoEducacao, coletarCensoAssistencia, porLugar, porLugarVar, FAIXAS_ESCOLA, FAIXAS_ALFA }

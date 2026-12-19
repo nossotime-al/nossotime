@@ -1790,6 +1790,31 @@ teste('Mapa da gestão (19/12): Educação por programa do FNDE (Fundeb, salári
   assert.ok(/educacao_programas: educProgramas/.test(ler('functions/federal.js')) && /POR PROGRAMA DO FNDE/.test(ler('src/telas/RecursosFederais.tsx')), 'gravado e na tela da Educação')
 })
 
+teste('Mapa da gestão (19/12): Assistência: rede e equipe do SUAS, BPC, IGD-M, repasses do FNAS e saldo parado; estado soma as cidades', () => {
+  const c = require('./cadunico')
+  const docs = [
+    { anomes_s: '202611', codigo_ibge: 270430, municipio: 'MACEIÓ', cadsuas_qtd_cras_i: 19, cadsuas_qtd_profissionais_cras_i: 388, igdm_f: 0 },
+    { anomes_s: '202610', codigo_ibge: 270430, municipio: 'MACEIÓ', cadsuas_qtd_cras_i: 18, igdm_f: 0.79, suas_repasse_mun_vl_psb_f: 100, suas_saldo_cc_mun_vl_total_geral_f: 0 },
+    { anomes_s: '202606', codigo_ibge: 270430, municipio: 'MACEIÓ', suas_saldo_cc_mun_vl_total_geral_f: 17383050, suas_repasse_mun_vl_psb_f: 50 },
+    { anomes_s: '202410', codigo_ibge: 270430, municipio: 'MACEIÓ', suas_repasse_mun_vl_psb_f: 999 },
+    { anomes_s: '202611', codigo_ibge: 270030, municipio: 'ARAPIRACA', cadsuas_qtd_cras_i: 6, igdm_f: 0.83 },
+  ]
+  const hoje = new Date(2026, 11, 19)
+  const cid = c.resumoSuas(docs.filter((d) => d.codigo_ibge === 270430), { hoje })
+  assert.deepStrictEqual([cid.rede.cras, cid.equipe.cras, cid.rede_mes], [19, 388, '202611'], 'o número mais novo de cada campo')
+  assert.deepStrictEqual([cid.igd.valor, cid.saldo.total, cid.saldo_mes], [0.79, 17383050, '202606'], 'zero do mês novo não apaga o último número publicado')
+  assert.strictEqual(cid.repasses.psb, 150, 'repasse soma só os últimos 12 meses')
+  const est = c.resumoSuas(docs, { hoje })
+  assert.deepStrictEqual([est.rede.cras, est.cidades, est.igd.valor, est.igd.piores[0].nome], [25, 2, 0.81, 'MACEIÓ'], 'estado soma as cidades; IGD-M é a média e mostra as piores')
+  assert.ok(!c.CAMPOS_SUAS.includes('pbf_qtd_familias_sit_rua_benef_i'), 'situação de rua do MI Social não fecha (Penedo 1.810): fora até conferir')
+  const ce = require('./censo-educacao')
+  const dd = ce.porLugarVar([{ D1C: '2704302', D2C: '12785', D5C: '3302', V: '32695' }, { D1C: '2704302', D2C: '13403', D5C: '3302', V: '25.3' }, { D1C: '27', D2C: '11852', D5C: '95253', V: '3040036' }, { D1C: '2704302', D2C: '999', D5C: '3302', V: '1' }],
+    [{ chave: 'local', codigo: '2704302' }, { chave: 'estado', codigo: '27' }])
+  assert.deepStrictEqual(dd, { local: { de60mais: { com_deficiencia: 32695, pct: 25.3 } }, estado: { total: { pessoas: 3040036 } } }, 'Censo: deficiência e idosos por faixa e lugar')
+  assert.ok(/coletarCensoAssistencia\(lugar\)/.test(ler('functions/cadunico.js')) && /IDOSOS E PESSOAS COM DEFICIÊNCIA/.test(ler('src/telas/DadosTela.tsx')), 'Censo na Assistência')
+  assert.ok(/suas = await coletarSuas\(lugar\)/.test(ler('functions/cadunico.js')) && /<RedeSuas s=\{cu\.suas\}/.test(ler('src/telas/DadosTela.tsx')), 'na coleta (sem derrubar o CadÚnico) e na tela da Assistência')
+})
+
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {
