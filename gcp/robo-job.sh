@@ -24,8 +24,10 @@ subir() { [ -f "$2" ] || { echo "não guardou $1: arquivo $2 não existe"; retur
   if [ "$cod" = 200 ]; then echo "guardado: $1"; else echo "não guardou $1 (código $cod): $(head -c 300 /tmp/subir.json | tr -d '\n')"; return 1; fi; }
 
 mkdir -p /w && cd /w
-curl -sfL https://codeload.github.com/nossotime-al/nossotime/tar.gz/main | tar xz --strip-components=1 || { echo "não baixou o código"; exit 1; }
-mkdir -p timeadm && curl -sfL https://codeload.github.com/nossotime-al/timeadm/tar.gz/main | tar xz -C timeadm --strip-components=1 timeadm-main/robo || { echo "não baixou o robô"; exit 1; }
+# 19/12: repositórios privados; o código vem do balde do Google (gcp/partida.sh já baixou em /c). O robô de telas é a
+# cópia robo-telas/ (o timeadm privado não chega ao Google): ver robo-telas/LEIA-ME.md
+cp -r /c/. . 2>/dev/null || { baixar codigo/nossotime.tgz codigo.tgz && tar xzf codigo.tgz; } || { echo "não achou o código no balde (codigo/nossotime.tgz)"; exit 1; }
+mkdir -p timeadm && cp -r robo-telas timeadm/robo || { echo "não achou o robô (robo-telas)"; exit 1; }
 (cd functions && npm install --omit=dev --no-audit --no-fund --loglevel=error >/dev/null) || { echo "npm falhou"; exit 1; }
 export ROBO_NA_NUVEM=1
 

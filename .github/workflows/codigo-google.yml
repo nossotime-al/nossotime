@@ -1,0 +1,49 @@
+name: Código para o Google
+# Dono 19/12 ("Manter privado e consertar"): os repositórios ficaram privados, e os robôs do Google (rotina de hora em hora,
+# coleta das 6h, varredura das telas) não conseguem mais baixar o código do GitHub. A cada publicação no main, este workflow
+# manda o código para o balde do Google (gs://timeoperacao-eb6d2-robo/codigo/nossotime.tgz), e os jobs leem de lá
+# (gcp/partida.sh). Não precisa de chave nova: usa a conta-robô do segredo FIREBASE_CONTA. Se não conseguir, avisa o dono.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: codigo-google
+  cancel-in-progress: true
+jobs:
+  enviar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Empacotar o código
+        run: |
+          git archive --format=tar.gz -o /tmp/nossotime.tgz HEAD
+          echo "$GITHUB_SHA $(date -u +%FT%TZ)" > /tmp/versao.txt
+          ls -l /tmp/nossotime.tgz
+          # trava: o pacote tem que ter o que os jobs do Google rodam
+          tar tzf /tmp/nossotime.tgz | grep -qx 'gcp/rotina.sh' && tar tzf /tmp/nossotime.tgz | grep -qx 'functions/coleta-sp.sh' \
+            && tar tzf /tmp/nossotime.tgz | grep -qx 'robo-telas/telas.mjs'
+      - uses: google-github-actions/auth@v2
+        with: { credentials_json: '${{ secrets.FIREBASE_CONTA }}' }
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Mandar para o balde do Google
+        run: |
+          gcloud storage cp /tmp/nossotime.tgz gs://timeoperacao-eb6d2-robo/codigo/nossotime.tgz -q
+          gcloud storage cp /tmp/versao.txt gs://timeoperacao-eb6d2-robo/codigo/versao.txt -q
+          gcloud storage cat gs://timeoperacao-eb6d2-robo/codigo/versao.txt
+      - uses: actions/setup-node@v4
+        if: failure()
+        with: { node-version: 22 }
+      - name: Avisar o dono se não deu certo
+        if: failure()
+        working-directory: functions
+        env:
+          FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
+          WHATSAPP_TOKEN: ${{ secrets.WHATSAPP_TOKEN }}
+          WHATSAPP_NUMERO_ID: ${{ secrets.WHATSAPP_NUMERO_ID }}
+          TITULO: Robôs do Google sem código novo
+          TEXTO: O GitHub não conseguiu mandar o código para o Google. Os robôs seguem com a versão anterior; sem ela, a coleta e a rotina param.
+        run: npm install --omit=dev --no-audit --no-fund --loglevel=error && node aviso-dono-rodar.js

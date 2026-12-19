@@ -5,8 +5,8 @@
 set -eu
 mkdir -p /w && cd /w
 # 13/12: baixa o repositório inteiro (pequeno), porque as travas dos Dados públicos conferem também as telas e a rotina
-curl -sfL https://codeload.github.com/nossotime-al/nossotime/tar.gz/main | tar xz --strip-components=1 \
-  || { echo "não baixou o código"; exit 1; }
+# 19/12: repositórios privados; o código vem do balde do Google (gcp/partida.sh já baixou em /c)
+cp -r /c/. . || { echo "não achou o código (gcp/partida.sh baixa codigo/nossotime.tgz do balde)"; exit 1; }
 cd functions
 # 15/12 (sugestão 26): o Novo Caged vem em arquivo .7z; a imagem do Node não traz o 7z
 command -v 7z >/dev/null || { apt-get update -qq >/dev/null && apt-get install -y -qq p7zip-full >/dev/null; } || echo "7z não instalou: o emprego formal fica com o último dado"

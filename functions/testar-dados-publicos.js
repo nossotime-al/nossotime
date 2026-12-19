@@ -956,6 +956,12 @@ teste('vigia da coleta: avisa quando a rotina do Google ou a coleta ficam 2 hora
   // ligado nos lugares certos
   assert.match(ler('.github/workflows/vigia-coleta.yml'), /cron: '25 \* \* \* \*'/)
   assert.match(ler('gcp/rotina.sh'), /vigia-coleta-rodar\.js --batida/)
+  // 19/12: repositórios privados; nenhum job do Google pode baixar código do GitHub sem chave (parou a coleta e a rotina)
+  for (const f of ['gcp/rotina.sh', 'gcp/robo-job.sh', 'functions/coleta-sp.sh', 'functions/publicar-coleta-sp.sh', '.github/workflows/robo-google.yml'])
+    assert.doesNotMatch(ler(f), /codeload\.github\.com|raw\.githubusercontent\.com/, `${f} baixa do GitHub (repositório privado): use o balde (gcp/partida.sh)`)
+  assert.match(ler('gcp/partida.sh'), /codigo%2Fnossotime\.tgz/)
+  assert.match(ler('.github/workflows/codigo-google.yml'), /gs:\/\/timeoperacao-eb6d2-robo\/codigo\/nossotime\.tgz/)
+  assert.ok(fs.existsSync(path.join(raiz, 'robo-telas/telas.mjs')), 'falta a cópia do robô de telas (robo-telas/)')
   // 16/12: o GitHub rodou o vigia 1 vez em 24 horas; a rotina do Google (toda hora) também confere
   assert.match(ler('gcp/rotina.sh'), /node vigia-coleta-rodar\.js\) \|\| true/, 'a rotina do Google tem que rodar o vigia da coleta toda hora')
   // 15/12: a varredura (35 min) não guardava nada no balde desde 11/12: a chave do começo vencia. Pega chave nova ao guardar.

@@ -51,7 +51,7 @@ jobs:
             --service-account="$CONTA" \
             --set-env-vars="BALDE=$BALDE,WHATSAPP_TOKEN=$WHATSAPP_TOKEN,WHATSAPP_NUMERO_ID=$WHATSAPP_NUMERO_ID" \
             --command=bash \
-            --args=-c,"curl -sfL https://raw.githubusercontent.com/nossotime-al/nossotime/main/gcp/robo-job.sh -o /robo-job.sh && bash /robo-job.sh"
+            --args=-c,"$(bash gcp/partida.sh gcp/robo-job.sh)"
           # rotina leve de hora em hora: gcp/rotina.sh
           gcloud run jobs deploy robo-google --region="$REGIAO" -q \
             --image=docker.io/library/node:22-bookworm \
@@ -59,7 +59,7 @@ jobs:
             --service-account="$CONTA" \
             --set-env-vars="BALDE=$BALDE,WHATSAPP_TOKEN=$WHATSAPP_TOKEN,WHATSAPP_NUMERO_ID=$WHATSAPP_NUMERO_ID" \
             --command=bash \
-            --args=-c,"curl -sfL https://raw.githubusercontent.com/nossotime-al/nossotime/main/gcp/rotina.sh -o /rotina.sh && bash /rotina.sh"
+            --args=-c,"$(bash gcp/partida.sh gcp/rotina.sh)"
           URI="https://run.googleapis.com/v2/projects/$PROJETO/locations/$REGIAO/jobs/robo-google:run"
           if gcloud scheduler jobs describe robo-google --location="$REGIAO" >/dev/null 2>&1; then
             gcloud scheduler jobs update http robo-google --location="$REGIAO" -q --schedule='7 * * * *' --time-zone='America/Maceio' \
