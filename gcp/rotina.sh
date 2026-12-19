@@ -65,6 +65,13 @@ if [ "$MODO" = auto ]; then
 [ "$HORA" = 12 ] && disparar varredura-google us-central1 '[{"name":"ROBO_INVERTER","value":"1"}]'
 [ "$HORA" = 20 ] && disparar varredura-google us-central1
 [ "$HORA" = 06 ] && disparar coleta-dados-sp southamerica-east1
+# 19/12 (dono: "isso tem que rodar só"): se a coleta de hoje caiu ou não terminou, tenta de novo sozinha (7h às 20h,
+# até 3 vezes por dia; functions/coleta-recuperar.js decide e avisa o dono)
+if [ "$HORA" != 06 ] && [ -f functions/coleta-recuperar.js ]; then
+  echo "== recuperar coleta =="
+  (cd functions && node coleta-recuperar.js) | tee /tmp/recuperar.txt
+  grep -q '^DISPARAR$' /tmp/recuperar.txt && disparar coleta-dados-sp southamerica-east1
+fi
 fi
 
 GASTO=$(( $(date +%s) - INICIO ))

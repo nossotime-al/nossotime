@@ -928,6 +928,36 @@ teste('fonte que cai: segunda chance na mesma rodada, conta as coletas seguidas 
 })
 
 
+teste('coleta que cai se recupera sozinha: 4 GiB, rotina tenta de novo até 3 vezes no dia e avisa o dono (dono 19/12)', async () => {
+  const { decidir, rodar } = require('./coleta-recuperar')
+  const as = (dia, h, m = 0) => Date.UTC(2026, 11, dia, h + 3, m) // hora de Maceió
+  // caso de 19/12: a coleta das 6h morreu sem memória; a última boa foi ontem
+  const caiu = { por_onde: { 'google-sao-paulo': { em: as(18, 6, 16) } }, em_andamento: { em: as(19, 6, 8) } }
+  assert.strictEqual(decidir(caiu, as(19, 7, 7)).disparar, false, 'coleta com menos de 2 horas pode estar rodando: espera')
+  assert.strictEqual(decidir(caiu, as(19, 9, 7)).disparar, true, 'coleta caída (marca velha) tem que ser disparada de novo')
+  assert.strictEqual(decidir({ ...caiu, em_andamento: null }, as(19, 7, 7)).disparar, true, 'sem marca (a coleta avisou que caiu): tenta já')
+  assert.strictEqual(decidir({ por_onde: { 'google-sao-paulo': { em: as(19, 6, 20) } } }, as(19, 9, 7)).disparar, false, 'coleta de hoje já terminou')
+  assert.strictEqual(decidir({ por_onde: {} }, as(19, 5, 7)).disparar, false, 'antes das 7h não mexe (a das 6h ainda vai rodar)')
+  assert.strictEqual(decidir({ por_onde: {}, recuperar: { '2026-12-19': 3 } }, as(19, 15, 7)).disparar, false, 'no máximo 3 por dia')
+  // conta a tentativa e manda disparar; o --caiu tira a marca e avisa o dono
+  dados.coleta_status = { ...caiu, em_andamento: null }
+  const db = () => ({ ref })
+  const avisos = []
+  assert.strictEqual(await rodar({ db, avisar: async (t) => avisos.push(t), agora: as(19, 7, 7), log: () => undefined, argv: [] }), 'DISPARAR')
+  assert.strictEqual(dados.coleta_status.recuperar['2026-12-19'], 1)
+  dados.coleta_status.em_andamento = { em: as(19, 7, 8) }
+  assert.strictEqual(await rodar({ db, avisar: async (t) => avisos.push(t), agora: as(19, 7, 20), log: () => undefined, argv: ['--caiu', '134'] }), 'CAIU')
+  assert.ok(!dados.coleta_status.em_andamento, 'coleta que caiu tem que tirar a marca "em andamento"')
+  assert.deepStrictEqual(avisos, ['A coleta de dados caiu'])
+  // ligado nos lugares certos
+  assert.match(ler('functions/publicar-coleta-sp.sh'), /--memory=4Gi/, 'com 2 GiB a coleta morreu sem memória (19/12)')
+  assert.match(ler('functions/coleta-sp.sh'), /--max-old-space-size=3072/, 'o Node tem que poder usar a memória do job')
+  assert.match(ler('functions/coleta-sp.sh'), /node coleta-recuperar\.js --caiu/, 'coleta que morre tem que avisar e liberar a nova tentativa')
+  assert.doesNotMatch(ler('functions/coleta-sp.sh'), /exec node coleta-rodar/, 'com exec o script não vê a coleta morrer')
+  assert.match(ler('gcp/rotina.sh'), /node coleta-recuperar\.js\)[^\n]*\n[^\n]*DISPARAR[^\n]*disparar coleta-dados-sp/, 'a rotina de hora em hora tem que disparar a coleta caída de novo')
+})
+
+
 teste('vigia da coleta: avisa quando a rotina do Google ou a coleta ficam 2 horas paradas, uma vez só (dono 15/12)', async () => {
   const { conferir, vigiar } = require('./vigia-coleta')
   const H = 3600e3
