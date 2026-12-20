@@ -1941,6 +1941,12 @@ teste('Robô lê o mapa do boletim por cidade (dono 19/12: "tirar print e separa
   assert.throws(() => m.lerMapa(img, geo, ['a', 'b', 'c']), /legenda do mapa tem 4 faixas/, 'legenda diferente da esperada: não grava')
   assert.ok(/lerMapasArbo\(buf, malha\)/.test(ler('functions/boletins-sesau.js')) && /<MapasPorCidade a=\{a\}/.test(ler('src/telas/RaioxSaude.tsx')), 'mapas na coleta do boletim e no cartão')
 })
+
+teste('Mapa da rede de saúde (17/12: unidades e SAMU): pontos do CNES no cartão das unidades, SAMU/UPA em destaque', () => {
+  const r = ler('src/telas/RaioxSaude.tsx')
+  assert.ok(/<MapaRede rede=\{apoio\?\.rede\}/.test(r) && /<Unidades s=\{est\} prod=\{prod \?\? null\} estado=\{estado\} apoio=\{apoio\} \/>/.test(r), 'mapa dentro do cartão das unidades')
+  assert.ok(/'42', '73'/.test(r) && /lat: num\(r\.NU_LATITUDE\)/.test(ler('functions/cnes.js')), 'SAMU (42) e UPA (73) no grupo de urgência; o CNES guarda o ponto')
+})
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {

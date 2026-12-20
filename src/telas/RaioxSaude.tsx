@@ -5,6 +5,7 @@ import { numBR } from '../lib/numero'
 import { Desatualizado } from './Desatualizado'
 import { Icone } from '../icones'
 import { Referente } from './Referente'
+import { Mapa } from './TimeEmCampo'
 
 /*
  * Raio-x da Saúde (dono 11/12): "um verdadeiro raio x para o gestor". Cada informação é um cartão da página Saúde, no
@@ -282,7 +283,32 @@ function LeitosTipo({ s, estado }: { s: RxEstrutura | null; estado?: boolean }) 
   )
 }
 
-function Unidades({ s, prod, estado }: { s: RxEstrutura | null; prod: RxProducao | null; estado?: boolean }) {
+/** Mapa da rede própria (CNES: latitude e longitude de cada unidade). Dono 17/12: mapa das unidades e do SAMU. */
+type UnidRede = { cnes?: string; nome?: string; tipo?: string; tipo_codigo?: string; bairro?: string; lat?: number; lng?: number }
+const GRUPOS_MAPA: { id: string; nome: string; tipos: string[] }[] = [
+  { id: 'todas', nome: 'Todas', tipos: [] },
+  { id: 'urgencia', nome: 'SAMU, UPA e pronto-socorro', tipos: ['20', '21', '42', '73', '76'] },
+  { id: 'basica', nome: 'Postos e UBS', tipos: ['1', '2', '71'] },
+  { id: 'hospital', nome: 'Hospitais', tipos: ['5', '7', '15', '62'] },
+  { id: 'caps', nome: 'CAPS', tipos: ['70'] },
+]
+function MapaRede({ rede, nomeRede, estado }: { rede?: Record<string, unknown>; nomeRede?: string; estado?: boolean }) {
+  const [g, setG] = useState('todas')
+  const todas = Object.values(rede ?? {}) as UnidRede[]
+  if (!todas.length) return null
+  const urg = GRUPOS_MAPA[1].tipos
+  const grupo = GRUPOS_MAPA.find((x) => x.id === g)!
+  const lista = todas.filter((u) => g === 'todas' || grupo.tipos.includes(String(u.tipo_codigo)))
+  const pontos = lista.filter((u) => Number.isFinite(u.lat) && Number.isFinite(u.lng)).map((u) => ({ lat: u.lat!, lng: u.lng!, ruim: urg.includes(String(u.tipo_codigo)), titulo: `${u.nome ?? ''} · ${u.tipo ?? ''}${u.bairro ? ` · ${u.bairro}` : ''}` }))
+  return <>
+    <p className="dp-sec">MAPA DA REDE {estado ? 'ESTADUAL' : 'MUNICIPAL'}{nomeRede ? ` (${nomeRede.toUpperCase()})` : ''}</p>
+    <div className="dp-chips">{GRUPOS_MAPA.map((x) => <button key={x.id} className={g === x.id ? 'on' : ''} onClick={() => setG(x.id)}>{x.nome}</button>)}</div>
+    <Mapa pontos={pontos} vazio="Nenhuma unidade deste tipo com endereço no mapa." />
+    <p className="dica">{n(pontos.length)} de {n(lista.length)} unidades com o ponto no mapa (cadastro do CNES). Em vermelho: SAMU, UPA e pronto-socorro.</p>
+  </>
+}
+
+function Unidades({ s, prod, estado, apoio }: { s: RxEstrutura | null; prod: RxProducao | null; estado?: boolean; apoio?: Apoio }) {
   const u = s?.unidades
   if (!u) return <section className="bloco dp-card dp-pagina"><Cab sec="SAÚDE · CNES" tit="CAPS, SAMU, UPAs e outras unidades" sub="quantas existem" /><Espera o="As unidades por tipo" /></section>
   const max = Math.max(1, ...u.tipos.map((x) => x.quantidade))
@@ -296,6 +322,7 @@ function Unidades({ s, prod, estado }: { s: RxEstrutura | null; prod: RxProducao
       {caps && caps.quantidade > 0 && <p className="dp-var">Os CAPS fizeram {n(caps.quantidade)} atendimentos psicossociais em 12 meses ({reais(caps.valor)}).</p>}
       <p className="dp-sec">TODOS OS TIPOS</p>
       <Lista itens={u.tipos} chave={(x) => x.nome} linha={(x) => <Barra nome={x.nome} valor={x.quantidade} max={max} texto={n(x.quantidade)} />} />
+      <MapaRede rede={apoio?.rede} nomeRede={apoio?.redeNome} estado={estado} />
       <Rodape d={s} />
     </section>
   )
@@ -756,7 +783,7 @@ export function RaioxSaude({ k, d, apoio, pop, estado }: { k: string; d: Raiox; 
     case 'rx_cir': return hosp === undefined ? null : <Cirurgias h={hosp} estado={estado} />
     case 'rx_evit': return evit === undefined ? null : <Evitaveis e={evit} estado={estado} />
     case 'rx_leitos': return est === undefined ? null : <LeitosTipo s={est} estado={estado} />
-    case 'rx_unid': return est === undefined ? null : <Unidades s={est} prod={prod ?? null} estado={estado} />
+    case 'rx_unid': return est === undefined ? null : <Unidades s={est} prod={prod ?? null} estado={estado} apoio={apoio} />
     case 'rx_apar': return est === undefined ? null : <Aparelhos s={est} estado={estado} />
     case 'rx_prof': return est === undefined ? null : <Profissionais s={est} pop={pop} estado={estado} />
     case 'rx_prodprof': return prod === undefined ? null : <ProducaoProf p={prod} estado={estado} />
