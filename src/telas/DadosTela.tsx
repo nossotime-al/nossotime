@@ -50,6 +50,7 @@ import { PainelPrevidencia, statusPrevidencia, type PrevidenciaDados } from './P
 import { PainelIfgf, statusIfgf, type IfgfDados } from './Ifgf'
 import { EstruturaMunic, statusEstrutura, type EstruturaDados } from './EstruturaMunic'
 import { PainelFavelas, statusFavelas, type FavelasDados, PainelSaneamento, statusSaneamento, type SaneamentoDados, PainelPrecarios, statusPrecarios, type PrecariosDados } from './CensoMoradia'
+import { PainelMcmv, statusMcmv, type McmvDados } from './Mcmv'
 import { PainelCvli, statusCvli, type CvliBairros } from './CvliBairros'
 import './dados-publicos.css'
 
@@ -156,6 +157,7 @@ const FONTES = [
   // Mapa da gestão, Habitação e Saneamento (20/12): Censo 2022
   { id: 'favelas', nome: 'Favelas e comunidades urbanas', icone: 'equipe', assunto: 'Habitação' },
   { id: 'moradia', nome: 'Moradia precária', icone: 'equipe', assunto: 'Habitação' },
+  { id: 'mcmv', nome: 'Minha Casa, Minha Vida', icone: 'equipe', assunto: 'Habitação' },
   { id: 'saneamento', nome: 'Água, esgoto e lixo nas casas', icone: 'grafico', assunto: 'Saneamento' },
   { id: 'aguaesgoto', nome: 'Água e esgoto da rede', icone: 'grafico', assunto: 'Saneamento' },
   { id: 'lixo', nome: 'Lixo e limpeza urbana', icone: 'grafico', assunto: 'Saneamento' },
@@ -277,6 +279,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const tr = useNo<HomicidiosDados>(`${base}/transito_obitos`)
   const fv = useNo<FavelasDados>(`${base}/censo_favelas`)
   const prc = useNo<PrecariosDados>(`${base}/censo_precarios`)
+  const mcv = useNo<McmvDados>(`${base}/mcmv`)
   const sanea = useNo<SaneamentoDados>(`${base}/censo_saneamento`)
   const metas = useMetas()
   const dadosMetas = { ed, pn, sc, alfa }
@@ -364,6 +367,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (id === 'transito') return statusHomicidios(tr)
     if (id === 'favelas') return statusFavelas(fv)
     if (id === 'moradia') return statusPrecarios(prc)
+    if (id === 'mcmv') return statusMcmv(mcv)
     if (id === 'saneamento') return statusSaneamento(sanea)
     if (id === 'emendas') { const t = area ? minhas : em?.total; return em ? (t ? reais(t.empenhado) : 'nenhuma') : 'aguardando coleta' }
     return 'em breve'
@@ -500,6 +504,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       {atual === 'favelas' && <PainelFavelas d={fv} />}
       {atual === 'favelas' && <EstruturaMunic d={est} blocos={['habitacao']} />}
       {atual === 'moradia' && <PainelPrecarios d={prc} />}
+      {atual === 'mcmv' && <PainelMcmv d={mcv} />}
       {atual === 'saneamento' && <PainelSaneamento d={sanea} />}
       {atual === 'saneamento' && <EstruturaMunic d={est} blocos={['meio_ambiente']} />}
       {atual === 'aguaesgoto' && <PainelAguaEsgoto d={age} />}

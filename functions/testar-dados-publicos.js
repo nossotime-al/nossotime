@@ -2404,6 +2404,19 @@ teste('crédito rural (SICOR, 20/12): soma finalidades até o mês, Pronaf = pro
   assert.deepStrictEqual(Object.keys(c.MACEIO.produtos), ['Cana-de-açúcar', 'Outros'])
 })
 
+teste('Minha Casa, Minha Vida (20/12): número com ponto de milhar, código IBGE "270.430", não concluídos e FGTS por ano', () => {
+  const m = require('./mcmv')
+  const rows = m.lerCsv('"cod_ibge";"txt_nome_municipio";"txt_sigla_uf";"dt_assinatura";"txt_nome_empreendimento";"txt_modalidade";"txt_situacao_empreendimento";"qtd_uh";"qtd_uh_entregues";"qtd_uh_vigentes";"qtd_uh_distratadas";"val_contratado_total";"val_desembolsado"\r\n' +
+    '270.430;Maceió;AL;"05/08/2010";A;FAR;Concluído;3.900;3.900;0;0;1.000,50;1.000,50\r\n270.430;Maceió;AL;"01/02/2024";B;FAR;Não Concluído;288;0;288;0;48.960.000;0\r\n270.030;Arapiraca;AL;"01/02/2012";C;RURAL;Não Concluído;10;5;5;0;10;10')
+  const c = m.lerEmpreendimentos(rows, { tipo: 'municipio', codigo: '2704302' }, new Date('2026-12-20'))
+  assert.strictEqual(c.contratadas, 4188); assert.strictEqual(c.entregues, 3900); assert.strictEqual(c.em_obra, 288); assert.strictEqual(c.desde_2023, 1); assert.strictEqual(c.atrasados_4_anos, 0)
+  const e = m.lerEmpreendimentos(rows, { tipo: 'estado', codigo: '27' }, new Date('2026-12-20'))
+  assert.strictEqual(e.empreendimentos, 3); assert.strictEqual(e.atrasados_4_anos, 1); assert.strictEqual(e.cidades[0].nome, 'Maceió')
+  assert.ok(e.modalidades.some((x) => x.nome === 'Rural'), 'RURAL e Rural juntos')
+  const f = m.lerFgts(m.lerCsv('"cod_ibge";"txt_uf";"num_ano_financiamento";"qtd_uh_financiadas";"vlr_financiamento";"vlr_subsidio"\n"270430";AL;"2025";4.208;714.450.696,27;75.483'), { tipo: 'municipio', codigo: '2704302' })
+  assert.deepStrictEqual(f, [{ ano: 2025, uh: 4208, valor: 714450696.27, subsidio: 75483 }])
+})
+
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {
