@@ -2167,10 +2167,21 @@ teste('estrutura por área (MUNIC/ESTADIC, 20/12): nada pessoal do gestor, Sim/N
   assert.strictEqual(g[0].titulo, 'Órgão gestor da cultura')
   assert.ok(!JSON.stringify(g).includes('Feminino'), 'perfil pessoal do gestor vazou para a tela')
   assert.deepStrictEqual(g[1].itens, [{ q: 'Existem no município', a: 'Museus · Cinemas' }])
-  for (const q of ['direitos', 'cultura', 'esporte', 'agro']) assert.deepStrictEqual(ia.QUADROS[q], ['munic_estrutura'])
+  for (const q of ['direitos', 'cultura', 'esporte']) assert.deepStrictEqual(ia.QUADROS[q], ['munic_estrutura'])
+  assert.deepStrictEqual(ia.QUADROS.agro, ['producao_agro', 'munic_estrutura'])
   for (const bs of Object.values(ia.BLOCOS_QUADRO)) for (const b of bs) assert.ok(m.BLOCOS[b], `bloco "${b}" não existe`)
   const tela = fs.readFileSync(path.join(__dirname, '../src/telas/DadosTela.tsx'), 'utf8')
   for (const [q, bs] of Object.entries(ia.BLOCOS_QUADRO)) assert.ok(tela.includes(`atual === '${q}' && <EstruturaMunic d={est} blocos={${JSON.stringify(bs).replace(/"/g, "'").replace(/,/g, ', ')}}`), `página "${q}" não mostra ${bs.join(', ')}`)
+})
+
+teste('produção do campo (IBGE PAM/PPM, 20/12): valor em R$ (IBGE manda em mil), subgrupo de rebanho não conta duas vezes', () => {
+  const m = require('./producao-agro')
+  const L = (D2C, D3C, D4C, D4N, V, MN) => ({ D2C, D3C, D4C, D4N, V, MN })
+  const p = m.porProduto([L('214', '2025', '1', 'Cana-de-açúcar', '100', 'Toneladas'), L('215', '2025', '1', 'Cana-de-açúcar', '5', 'Mil Reais'), L('215', '2024', '1', 'Cana-de-açúcar', '4', 'Mil Reais'), L('215', '2025', '2', 'Milho', '-', 'Mil Reais')], 214, 215)
+  const l = m.lista(p, 2025, 2024)
+  assert.deepStrictEqual(l.map((x) => [x.nome, x.valor, x.valor_ant, x.qtd]), [['Cana-de-açúcar', 5000, 4000, 100]])
+  assert.strictEqual(m.bonito('Suíno - total'), 'Porcos')
+  assert.ok(/DENTRO = \/\^\(Suíno - matrizes\|Galináceos - galinhas\)\//.test(fs.readFileSync(path.join(__dirname, 'producao-agro.js'), 'utf8')), 'matrizes e galinhas iam somar duas vezes')
 })
 
 ;(async () => {
