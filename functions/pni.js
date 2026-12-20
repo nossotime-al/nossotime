@@ -345,6 +345,27 @@ async function populacaoAlvo(lugar) {
 }
 
 /**
+ * 19/12: no Google cada mês é lido num processo filho (pni-mes.js) com memória própria. Passou de MAX_MEMORIA, travou
+ * mais de 20 minutos ou morreu: só o filho morre e a mensagem diz "de memória" (o mês fica de fora 7 dias).
+ */
+function lerMesSeparado(arq, lugar, { limite = MAX_MEMORIA, prazoMs = 20 * 60e3 } = {}) {
+  const { fork } = require('child_process')
+  const mb = Math.max(256, Math.round(limite / 1e6))
+  return new Promise((ok, falha) => {
+    const filho = fork(path.join(__dirname, 'pni-mes.js'), [], { execArgv: [`--max-old-space-size=${mb}`], env: { ...process.env, PNI_MAX_MEMORIA: String(limite) }, stdio: ['ignore', 'inherit', 'inherit', 'ipc'] })
+    let fim = false
+    const acabar = (f) => { if (fim) return; fim = true; clearInterval(vigia); clearTimeout(prazo); if (filho.exitCode === null) filho.kill('SIGKILL'); f() }
+    const memDoFilho = () => { try { return Number((fs.readFileSync(`/proc/${filho.pid}/status`, 'utf8').match(/VmRSS:\s+(\d+)/) || [])[1] || 0) * 1024 } catch { return 0 } }
+    const vigia = setInterval(() => { const m = memDoFilho(); if (m > limite) acabar(() => falha(new Error(`leitura do PNI passou de ${Math.round(limite / 1e8) / 10} GB de memória (processo separado); parou para não derrubar a coleta`))) }, 1000)
+    const prazo = setTimeout(() => acabar(() => falha(new Error('leitura do PNI travou 20 minutos sem memória livre; parou para não derrubar a coleta'))), prazoMs)
+    filho.on('message', (m) => acabar(() => (m && m.ok ? ok(m.ok) : falha(new Error((m && m.erro) || 'leitura do PNI sem resposta')))))
+    filho.on('exit', (cod, sinal) => acabar(() => falha(new Error(`leitura do PNI caiu sem memória (processo separado, ${sinal || cod}); parou para não derrubar a coleta`))))
+    filho.on('error', (e) => acabar(() => falha(e)))
+    filho.send({ arq, lugar })
+  })
+}
+
+/**
  * coletar(lugar, { antigo, gravarMes, mesesFeitos }): o motor passa os meses já resumidos para não baixar de novo.
  */
 async function coletarPni(lugar, { mesesFeitos = {}, gravarMes, nascidos } = {}) {
@@ -367,7 +388,7 @@ async function coletarPni(lugar, { mesesFeitos = {}, gravarMes, nascidos } = {})
     if (feitos >= MAX_MESES) break
     const arq = LER_DA_REDE ? { url: a.url } : await baixarParaDisco(a.url)
     let r
-    try { r = await resumirMes(arq, lugar) } catch (x) {
+    try { r = LER_DA_REDE ? await lerMesSeparado(arq, lugar) : await resumirMes(arq, lugar) } catch (x) {
       if (!/de memória/.test(String(x.message))) throw x
       console.log(`PNI ${chave} (${lugar.uf || lugar.codigo}) pulado por 7 dias: ${x.message}`)
       meses[chave] = { pulado_em: Date.now(), erro: String(x.message).slice(0, 200), url: a.url }
@@ -428,4 +449,4 @@ async function coletarPni(lugar, { mesesFeitos = {}, gravarMes, nascidos } = {})
   }
 }
 
-module.exports = { doseTexto, anoCompletoSinasc, coletarPni, resumirMes, VACINAS, arquivosDoAno, recursosDaPagina, arquivoDaPagina, fluxoCsv }
+module.exports = { lerMesSeparado, doseTexto, anoCompletoSinasc, coletarPni, resumirMes, VACINAS, arquivosDoAno, recursosDaPagina, arquivoDaPagina, fluxoCsv }

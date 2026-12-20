@@ -346,6 +346,20 @@ teste('vacinas (PNI) no Google: lê o zip direto da rede, sem guardar na memóri
     // 19/12 (3ª queda): mês que estoura a memória fica de fora por 7 dias e não tem 2ª chance na rodada
     assert.match(ler('functions/pni.js'), /pulado_em && Date\.now\(\) - meses\[chave\]\.pulado_em < 7 \* 86400e3\) continue/, 'mês que estoura a memória tem que ser pulado')
     assert.match(ler('functions/coleta.js'), /!\/demorou mais de\|de memória\/\.test\(erro\)/, 'falta de memória não pode ganhar 2ª chance na mesma rodada')
+    // 19/12 (4ª queda): mesmo cortando, a memória não voltava. No Google cada mês é lido num processo separado
+    globalThis.fetch = antigo
+    const csvPeq = 'co_municipio_paciente;sg_uf_paciente;ds_vacina;ds_dose_vacina\n' + '270430;AL;PENTA;1a dose\n'.repeat(10)
+    const url = 'data:text/csv;base64,' + Buffer.from(csvPeq).toString('base64')
+    const rSep = await pniBaixo.lerMesSeparado({ url }, { tipo: 'estado', codigo: '27', uf: 'AL' }, { limite: 800e6 })
+    assert.equal(rSep.linhas, 10, 'o processo separado tem que devolver o mês lido')
+    // arquivo que chega devagar e o filho acima do limite: para com erro de memória (o pai segue vivo)
+    const http = require('http')
+    const srv = http.createServer((q, res) => { res.write('co_municipio_paciente;sg_uf_paciente;ds_vacina;ds_dose_vacina\n'); const t = setInterval(() => res.write('270430;AL;PENTA;1a dose\n'), 100); res.on('close', () => clearInterval(t)) })
+    await new Promise((ok) => srv.listen(0, '127.0.0.1', ok))
+    try {
+      await assert.rejects(pniBaixo.lerMesSeparado({ url: `http://127.0.0.1:${srv.address().port}/v.csv` }, { tipo: 'estado', codigo: '27', uf: 'AL' }, { limite: 1 }), /de memória/, 'processo separado acima do limite tem que parar com erro de memória')
+    } finally { srv.closeAllConnections(); srv.close() }
+    assert.match(ler('functions/pni.js'), /LER_DA_REDE \? await lerMesSeparado\(arq, lugar\)/, 'no Google o mês do PNI tem que ser lido em processo separado')
   } finally { globalThis.fetch = antigo }
   assert.match(ler('functions/pni.js'), /LER_DA_REDE \? \{ url: a\.url \}/, 'no Google o PNI não pode baixar para a pasta temporária (fica na memória)')
 })
@@ -1155,7 +1169,9 @@ teste('Tudo dentro do Brasil: botão, WhatsApp, reserva e qualquer fonte nova co
   // quem pode usar um coletor: o próprio motor e os coletores, a coleta de São Paulo, a conferência e a análise (só leem funções puras)
   const motor = new Set(['coleta'])
   for (let mudou = true; mudou;) { mudou = false; for (const k of [...motor]) { if (!fs.existsSync(path.join(raiz, `functions/${k}.js`))) continue; for (const m of ler(`functions/${k}.js`).matchAll(/require\('\.\/([\w-]+)'\)/g)) if (!motor.has(m[1])) { motor.add(m[1]); mudou = true } } }
-  const PODE = new Set([...coletores, ...motor, 'coleta-rodar', 'conferencia-coleta', 'ia', 'ia-federais', 'alertas', 'alertas-federais', 'index', 'whatsapp', 'arquivo', 'cobrancas', 'repeticoes'])
+  const PODE = new Set([...coletores, ...motor, 'coleta-rodar', 'conferencia-coleta', 'ia', 'ia-federais', 'alertas', 'alertas-federais', 'index', 'whatsapp', 'arquivo', 'cobrancas', 'repeticoes',
+    // 19/12: pni-mes.js é o processo separado que o próprio pni.js abre (fork) dentro da coleta de São Paulo
+    'pni-mes'])
   for (const n of arquivos) {
     const txt = ler(`functions/${n}`)
     for (const m of txt.matchAll(/require\('\.\/([\w-]+)'\)/g)) {
