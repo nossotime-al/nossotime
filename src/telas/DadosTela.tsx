@@ -40,6 +40,7 @@ import { PainelLixo, statusLixo, type LixoDados } from './LixoSinisa'
 import { PainelDividaAtiva, statusDividaAtiva, type DividaAtivaDados } from './DividaAtiva'
 import { PainelRoyalties, statusRoyalties, type RoyaltiesDados } from './Royalties'
 import { PainelVaar, statusVaar, type VaarDados } from './Vaar'
+import { PainelCadastur, statusCadastur, type CadasturDados } from './Cadastur'
 import { PainelDespesaEstado, statusDespesaEstado, type DespesaEstadoDados } from './DespesaEstado'
 import { PainelServidores, statusServidores, type ServidoresDados } from './Servidores'
 import { PainelProducaoAgro, statusProducaoAgro, type ProducaoAgroDados } from './ProducaoAgro'
@@ -178,6 +179,7 @@ const FONTES = [
   { id: 'empresas', nome: 'Empresas e salário médio', icone: 'maleta', areas: ['trabalho'], assunto: 'Economia e população' },
   { id: 'exportacoes', nome: 'Exportações e importações', icone: 'grafico', areas: ['trabalho'], assunto: 'Economia e população' },
   { id: 'aeroporto', nome: 'Aeroporto: passageiros e voos', icone: 'grafico', areas: ['trabalho'], assunto: 'Economia e população' },
+  { id: 'turismo', nome: 'Turismo: hotéis, agências e guias', icone: 'grafico', areas: ['trabalho'], assunto: 'Economia e população' },
   { id: 'ibge', nome: 'Dados do IBGE', icone: 'grafico', assunto: 'Economia e população' },
   { id: 'mais', nome: 'Mais fontes', icone: 'mais', breve: true },
 ] as const
@@ -280,6 +282,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const faf = useNo<FundoDados>(`${base}/fundo_a_fundo`)
   const roy = useNo<RoyaltiesDados>(`${base}/royalties`)
   const vaa = useNo<VaarDados>(`${base}/vaar`)
+  const cad = useNo<CadasturDados>(`${base}/cadastur`)
   const prop = useNo<PropostasDados>(`${base}/propostas_convenio`)
   const prev = useNo<PrevidenciaDados>(`${base}/previdencia_isp`)
   const ifg = useNo<IfgfDados>(`${base}/ifgf`)
@@ -367,6 +370,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (id === 'fundoafundo') return statusFundo(faf)
     if (id === 'royalties') return statusRoyalties(roy)
     if (id === 'vaar') return statusVaar(vaa)
+    if (id === 'turismo') return statusCadastur(cad)
     if (id === 'propostas') return statusPropostas(prop)
     if (id === 'previdencia') return statusPrevidencia(prev)
     if (id === 'ifgf') return statusIfgf(ifg)
@@ -504,6 +508,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       {atual === 'fundoafundo' && <PainelFundo d={faf} />}
       {atual === 'royalties' && <PainelRoyalties d={roy} />}
       {atual === 'vaar' && <PainelVaar d={vaa} />}
+      {atual === 'turismo' && <PainelCadastur d={cad} />}
       {atual === 'propostas' && <PainelPropostas d={prop} />}
       {atual === 'previdencia' && <PainelPrevidencia d={prev} />}
       {atual === 'ifgf' && <PainelIfgf d={ifg} />}
