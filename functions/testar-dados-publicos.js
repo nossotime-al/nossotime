@@ -2417,6 +2417,17 @@ teste('Minha Casa, Minha Vida (20/12): número com ponto de milhar, código IBGE
   assert.deepStrictEqual(f, [{ ano: 2025, uh: 4208, valor: 714450696.27, subsidio: 75483 }])
 })
 
+teste('aeroporto (ANAC, 20/12): soma embarcados e desembarcados, voos só na origem, mesmo período do ano anterior', async () => {
+  const m = require('./aeroporto')
+  const cab = '"EMPRESA_NOME";"ANO";"MES";"AEROPORTO_DE_ORIGEM_SIGLA";"AEROPORTO_DE_ORIGEM_NOME";"AEROPORTO_DE_ORIGEM_UF";"AEROPORTO_DE_DESTINO_SIGLA";"AEROPORTO_DE_DESTINO_NOME";"AEROPORTO_DE_DESTINO_UF";"NATUREZA";"PASSAGEIROS_PAGOS";"PASSAGEIROS_GRATIS";"CARGA_PAGA_KG";"CARGA_GRATIS_KG";"CORREIO_KG";"DECOLAGENS"'
+  const l = (ano, mes, o, d, pax, voos) => `"AZUL";"${ano}";"${mes}";"${o}";"${o === 'SBMO' ? 'RIO LARGO' : 'GUARULHOS'}";"${o === 'SBMO' ? 'AL' : 'SP'}";"${d}";"${d === 'SBMO' ? 'RIO LARGO' : 'GUARULHOS'}";"${d === 'SBMO' ? 'AL' : 'SP'}";"DOMÉSTICA";"${pax}";"0";"10";"0";"0";"${voos}"`
+  const txt = ['Atualizado em: 2026-12-20', cab, l(2026, 1, 'SBMO', 'SBGR', 100, 2), l(2026, 1, 'SBGR', 'SBMO', 120, 2), l(2025, 1, 'SBMO', 'SBGR', 50, 1), l(2025, 2, 'SBMO', 'SBGR', 999, 1)].join('\r\n')
+  const acc = await m.lerFluxo([Buffer.from(txt.slice(0, 100)), Buffer.from(txt.slice(100))], 'AL', '202501')
+  const r = m.resumir(acc.aeroportos.SBMO, acc.ultimo)
+  assert.strictEqual(acc.ultimo, '202601'); assert.strictEqual(r.no_ano.pax, 220); assert.strictEqual(r.no_ano.voos, 2)
+  assert.strictEqual(r.mesmo_periodo_anterior.pax, 50, 'só janeiro do ano anterior'); assert.strictEqual(r.nome, 'Rio Largo')
+})
+
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {
