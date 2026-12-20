@@ -30,6 +30,7 @@ import { PainelSeca, statusSeca, type SecaDados } from './Seca'
 import { PainelFrota, statusFrota, type FrotaDados } from './Frota'
 import { PainelArrecadacao, statusArrecadacao, type ArrecadacaoDados } from './Arrecadacao'
 import { PainelServidores, statusServidores, type ServidoresDados } from './Servidores'
+import { PainelProducaoAgro, statusProducaoAgro, type ProducaoAgroDados } from './ProducaoAgro'
 import { EstruturaMunic, statusEstrutura, type EstruturaDados } from './EstruturaMunic'
 import { PainelFavelas, statusFavelas, type FavelasDados, PainelSaneamento, statusSaneamento, type SaneamentoDados } from './CensoMoradia'
 import { PainelCvli, statusCvli, type CvliBairros } from './CvliBairros'
@@ -129,7 +130,7 @@ const FONTES = [
   // Mapa da gestão (20/12): cultura, esporte e agropecuária pela MUNIC/ESTADIC do IBGE
   { id: 'cultura', nome: 'Cultura: órgão, plano, conselho e fundo', icone: 'livro', assunto: 'Cultura e esporte' },
   { id: 'esporte', nome: 'Esporte: órgão, programas e estrutura', icone: 'alvo', assunto: 'Cultura e esporte' },
-  { id: 'agro', nome: 'Agropecuária: apoio ao produtor', icone: 'grafico', areas: ['agricultura'], assunto: 'Agricultura' },
+  { id: 'agro', nome: 'Agropecuária: produção e apoio ao produtor', icone: 'grafico', areas: ['agricultura'], assunto: 'Agricultura' },
   { id: 'emprego', nome: 'Emprego formal', icone: 'maleta', areas: ['trabalho'], assunto: 'Economia e população' },
   { id: 'ibge', nome: 'Dados do IBGE', icone: 'grafico', assunto: 'Economia e população' },
   { id: 'mais', nome: 'Mais fontes', icone: 'mais', breve: true },
@@ -215,6 +216,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const arr = useNo<ArrecadacaoDados>(`${base}/arrecadacao_propria`)
   const srv = useNo<ServidoresDados>(`${base}/servidores_vinculo`)
   const est = useNo<EstruturaDados>(`${base}/munic_estrutura`)
+  const agp = useNo<ProducaoAgroDados>(`${base}/producao_agro`)
   const tr = useNo<HomicidiosDados>(`${base}/transito_obitos`)
   const fv = useNo<FavelasDados>(`${base}/censo_favelas`)
   const sanea = useNo<SaneamentoDados>(`${base}/censo_saneamento`)
@@ -282,7 +284,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (id === 'direitos') return statusEstrutura(est, ['mulheres', 'direitos_humanos', 'primeira_infancia'])
     if (id === 'cultura') return statusEstrutura(est, ['cultura'])
     if (id === 'esporte') return statusEstrutura(est, ['esporte'])
-    if (id === 'agro') return statusEstrutura(est, ['agropecuaria'])
+    if (id === 'agro') return agp ? statusProducaoAgro(agp) : statusEstrutura(est, ['agropecuaria'])
     if (id === 'transito') return statusHomicidios(tr)
     if (id === 'favelas') return statusFavelas(fv)
     if (id === 'saneamento') return statusSaneamento(sanea)
@@ -398,6 +400,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       {atual === 'direitos' && <EstruturaMunic d={est} blocos={['mulheres', 'direitos_humanos', 'primeira_infancia']} titulo="Mulheres, direitos humanos e infância" />}
       {atual === 'cultura' && <EstruturaMunic d={est} blocos={['cultura']} titulo="Cultura" />}
       {atual === 'esporte' && <EstruturaMunic d={est} blocos={['esporte']} titulo="Esporte" />}
+      {atual === 'agro' && <PainelProducaoAgro d={agp} />}
       {atual === 'agro' && <EstruturaMunic d={est} blocos={['agropecuaria']} titulo="Agropecuária" />}
       {atual === 'servidores' && <EstruturaMunic d={est} blocos={['governanca', 'planejamento']} />}
       {atual === 'transito' && <PainelHomicidios d={tr} estado={lugar?.tipo === 'estado'} tipo="transito" />}
