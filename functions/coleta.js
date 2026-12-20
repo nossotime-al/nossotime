@@ -814,6 +814,14 @@ const FONTES = [
     nome: 'Boletins da Secretaria de Saúde do estado',
     coletar: (lugar, { antigo }) => require('./boletins-sesau').coletarBoletinsSesau(lugar, { antigo }),
   },
+  {
+    // Mapa da gestão, Segurança (19/12): presos, vagas e superlotação dos presídios. Planilha semestral do Sisdepen
+    // (Senappen), baixada, lida e apagada pelo robô de arquivos (functions/presidios.js). Muda por semestre: a cada 7 dias.
+    id: 'presidios',
+    nome: 'Presídios: presos e vagas (Senappen)',
+    intervaloDias: 7,
+    coletar: (lugar, { antigo }) => require('./presidios').coletarPresidios(lugar, { antigo }),
+  },
 ]
 
 /* ------------------------------------------------------------------ rodada */
@@ -828,7 +836,7 @@ const DEPOIS = { pni: 'sinasc', educacao_gasto: 'transferencias_federais' } // a
 // raio-x: na sonda de 11/12 cada fonte levou de 2 a 90 segundos; o limite dá folga sem passar da trava da coleta diária
 const LIMITE_MIN = { pni: 40, sisvan: 60, educacao_inep: 20, repasses_estado: 15, cadunico: 15, emendas: 15,
   rx_hospitais: 3, rx_estrutura: 3, rx_producao: 3, rx_evitaveis: 2, rx_vida: 3, rx_doencas: 4, rx_cancer: 2, rx_aps: 3, rx_planos: 3,
-  transferencias_federais: 8, convenios_federais: 5, beneficios_federais: 5, compras_pncp: 8, educacao_gasto: 5, emprego_caged: 45, seguranca_sinesp: 20, cauc: 5, obras_federais: 12, emendas_pix: 12, cvli_bairros: 5, educacao_aprendizagem: 10, contas_mandato: 8, chuva_defesa_civil: 3, boletins_sesau: 12 }
+  transferencias_federais: 8, convenios_federais: 5, beneficios_federais: 5, compras_pncp: 8, educacao_gasto: 5, emprego_caged: 45, seguranca_sinesp: 20, cauc: 5, obras_federais: 12, emendas_pix: 12, cvli_bairros: 5, educacao_aprendizagem: 10, contas_mandato: 8, chuva_defesa_civil: 3, boletins_sesau: 12, presidios: 6 }
 const LIMITE_PADRAO = 10
 /** 17/12 (dono: "Pode consertar", obras federais): um único número inválido (NaN ou infinito) em qualquer fonte fazia o
  * banco recusar o dado inteiro ("value argument contains NaN") e a fonte ficava sem atualizar. Antes de gravar, todo número
@@ -992,7 +1000,7 @@ const SO_DO_BRASIL = ['pni', 'sisvan', 'repasses_estado', 'cvli_bairros', 'bolet
 const QUADROS = { ibge: ['alfabetizacao', 'ibge_perfil'], emendas: ['emendas'], siconfi: ['siconfi'], repasses: ['repasses_estado'],
   educacao: ['educacao_inep'], datasus: ['sih', 'sia', 'cnes', 'leitos', 'rx_hospitais', 'rx_estrutura', 'rx_producao', 'rx_evitaveis', 'rx_aps', 'rx_planos'],
   datasus2: ['sinan', 'pni', 'sim', 'sinasc', 'siscan', 'sisvan', 'rx_vida', 'rx_doencas', 'rx_cancer', 'boletins_sesau'], assistencia: ['cadunico'],
-  transferencias: ['transferencias_federais'], convenios: ['convenios_federais'], beneficios: ['beneficios_federais'], compras: ['compras_pncp'], educmerenda: ['educacao_gasto'], emprego: ['emprego_caged'], seguranca: ['seguranca_sinesp'], cauc: ['cauc'], obras: ['obras_federais'], emendaspix: ['emendas_pix'], cvli: ['cvli_bairros'], aprendizagem: ['educacao_aprendizagem', 'educacao_inep'], contasmandato: ['contas_mandato'], chuva: ['chuva_defesa_civil'] }
+  transferencias: ['transferencias_federais'], convenios: ['convenios_federais'], beneficios: ['beneficios_federais'], compras: ['compras_pncp'], educmerenda: ['educacao_gasto'], emprego: ['emprego_caged'], seguranca: ['seguranca_sinesp'], cauc: ['cauc'], obras: ['obras_federais'], emendaspix: ['emendas_pix'], cvli: ['cvli_bairros'], presidios: ['presidios'], aprendizagem: ['educacao_aprendizagem', 'educacao_inep'], contasmandato: ['contas_mandato'], chuva: ['chuva_defesa_civil'] }
 /* 16/12 (dono: "nenhum dado vai deixar de rodar dentro do Brasil"): o botão Atualizar roda no Google de São Paulo
  * (southamerica-east1), como a coleta das 6h. Os sites de vacinação, nutrição e do portal de Alagoas só abrem do Brasil.
  * NA_BRASIL=1 vem da publicação em São Paulo; sem ela (publicado em outro lugar por engano) o botão não tenta esses sites. */
