@@ -1263,6 +1263,34 @@ teste('IVS e IDHM (IPEA, 20/12): ano mais novo com dado, IVS menor = melhor, cid
   assert.match(ler('src/telas/DadosTela.tsx'), /<PainelIvs d=\{ivs\} \/>/)
 })
 
+teste('Insegurança alimentar (20/12): Brasil e região Norte (mesmo código 1) não se misturam, ano mais novo, CadÚnico da cidade', async () => {
+  const m = require('./seguranca-alimentar')
+  const l = (NC, D1C, ano, cat, v, sit = '6795', vr = '9784') => ({ NC, D1C, D2C: vr, D3C: ano, D4C: sit, D5C: cat, V: String(v) })
+  const linhas = [{ NC: 'cab' }]
+  for (const ano of ['2023', '2024']) {
+    linhas.push(l('3', '27', ano, '109102', ano === '2024' ? 5 : 5.7), l('3', '27', ano, '109099', ano === '2024' ? 35 : 36.4))
+    linhas.push(l('1', '1', ano, '109102', 3.2), l('1', '1', ano, '109099', 24.2), l('2', '1', ano, '109102', 9.9), l('2', '2', ano, '109102', 4.8))
+    for (let i = 0; i < 40; i++) linhas.push(l('3', String(11 + (i % 5)), ano, '109099', 10 + i))
+  }
+  const buscar = async (url, op) => {
+    if (url.includes('apisidra')) return { ok: true, json: async () => linhas }
+    const fq = new URLSearchParams(op.body).getAll('fq')
+    const docs = fq[0] === 'codigo_ibge:270430' ? [{ codigo_ibge: 270430, anomes_s: '202401', sisan_prop_fam_insan_grave_atualiz_cadun_d: 18.79 }]
+      : [{ codigo_ibge: 270430, sisan_prop_fam_insan_grave_atualiz_cadun_d: 18.79 }, { codigo_ibge: 270030, sisan_prop_fam_insan_grave_atualiz_cadun_d: 9 }, { codigo_ibge: 27, sisan_prop_fam_insan_grave_atualiz_cadun_d: 1 }]
+    return { ok: true, json: async () => ({ response: { docs } }) }
+  }
+  const r = await m.coletarSegurancaAlimentar({ tipo: 'municipio', nome: 'Maceió', uf: 'AL', codigo: '2704302' }, { buscar })
+  assert.strictEqual(r.estado.ano, 2024)
+  assert.strictEqual(r.estado.total.grave.pct_domicilios, 5)
+  assert.strictEqual(r.estado.anterior.total.grave.pct_domicilios, 5.7)
+  assert.strictEqual(r.brasil.total.grave.pct_domicilios, 3.2, 'Brasil não pode virar a região Norte')
+  assert.strictEqual(r.regiao.total.grave.pct_domicilios, 4.8)
+  assert.strictEqual(r.cidade_cadunico.grave_pct, 18.79)
+  assert.strictEqual(r.cidade_cadunico.posicao, 2, 'só cidades (código de 6 números) entram na posição')
+  assert.strictEqual(r.cidade_cadunico.cidades, 2)
+  assert.match(ler('src/telas/DadosTela.tsx'), /<PainelFome d=\{fome\} \/>/)
+})
+
 teste('robô das escolas (INEP) guarda só o estado do cliente e lê cada tabela uma vez (dono 20/12)', async () => {
   // 20/12: o IDEB de todas as escolas do Brasil usava 1,7 GB (a cidade e o estado ao mesmo tempo: o dobro) e a coleta morria
   const inep = require('./inep')
