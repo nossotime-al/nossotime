@@ -12,6 +12,7 @@ export type ProducaoAgroDados = {
   total: number; total_ant: number | null; variacao: number | null; ano: number; ano_anterior: number | null; lavouras_total?: number
   lavouras?: Produto[]; rebanhos?: Produto[]; origem?: Produto[]; aquicultura?: Produto[]; peixes?: Produto[]
   cidades?: { codigo: string; nome: string; valor: number }[]
+  censo?: { ano: number; estabelecimentos: number; familiar: number | null; pct_familiar: number | null; orientacao: number | null; pct_orientacao: number | null; orientacao_governo: number | null; pct_governo: number | null }
   aviso?: string; erro?: string; coletado_em?: number; fonte?: string; periodo_rotulo?: string
 }
 const n = (v?: number | null) => numBR(v ?? 0, undefined, '0')
@@ -88,6 +89,14 @@ export function PainelProducaoAgro({ d }: { d: ProducaoAgroDados | null | undefi
             <div className="dp-trilho"><i style={{ width: `${Math.max(1, (c.valor / maiorCid) * 100)}%` }} /></div>
           </div>
         ))}
+      </>}
+      {d.censo && <>
+        <p className="dp-sec">QUEM PRODUZ (CENSO AGROPECUÁRIO {d.censo.ano})</p>
+        <div className="dp-kpis">
+          <div><b>{n(d.censo.estabelecimentos)}</b><small>estabelecimentos no campo</small></div>
+          <div><b>{um(d.censo.pct_familiar)}%</b><small>de agricultura familiar ({n(d.censo.familiar)})</small></div>
+          <div className={(d.censo.pct_orientacao ?? 100) < 20 ? 'ruim' : undefined}><b>{um(d.censo.pct_orientacao)}%</b><small>recebem orientação técnica ({um(d.censo.pct_governo)}% do governo)</small></div>
+        </div>
       </>}
       {d.aviso && <p className="dica">{d.aviso}</p>}
       <Referente d={d as unknown as Record<string, unknown>} />

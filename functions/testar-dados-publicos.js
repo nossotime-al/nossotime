@@ -2193,6 +2193,21 @@ teste('economia (IBGE CEMPRE e PNAD, 20/12): campos pelo código da variável e 
   for (const [q, f] of [['empresas', 'empresas_cempre'], ['desemprego', 'desemprego_pnad']]) assert.deepStrictEqual(ia.QUADROS[q], [f])
 })
 
+teste('exportações (Comex Stat, 20/12): mesmos meses nos dois anos, nome do produto curto, cidade pela /cities', async () => {
+  const m = require('./exportacoes')
+  const pedidos = []
+  const buscar = async (url, o) => {
+    if (url.endsWith('/general/dates/updated')) return { ok: true, json: async () => ({ data: { year: '2026', monthNumber: '11' } }) }
+    const b = JSON.parse(o.body); pedidos.push([url, b])
+    return { ok: true, json: async () => ({ data: { list: b.details.length ? [{ heading: 'Açúcares de cana; outros', country: 'China', metricFOB: '10' }] : [{ metricFOB: b.period.from.startsWith('2026') ? '120' : '100' }] } }) }
+  }
+  const d = await m.coletarExportacoes({ tipo: 'cidade', codigo: '2704302', nome: 'Maceió' }, { buscar })
+  assert.strictEqual(d.var_exportacoes, 20)
+  assert.ok(pedidos.every(([u, b]) => u.endsWith('/cities') && b.period.to.endsWith('-11') && b.filters[0].values[0] === 2704302), 'período ou lugar errado')
+  assert.strictEqual(d.produtos[0].nome, 'Açúcares de cana')
+  assert.ok(m.curto('x'.repeat(200)).length <= 70)
+})
+
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {

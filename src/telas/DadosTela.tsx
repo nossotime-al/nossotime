@@ -32,6 +32,7 @@ import { PainelArrecadacao, statusArrecadacao, type ArrecadacaoDados } from './A
 import { PainelServidores, statusServidores, type ServidoresDados } from './Servidores'
 import { PainelProducaoAgro, statusProducaoAgro, type ProducaoAgroDados } from './ProducaoAgro'
 import { PainelEmpresas, statusEmpresas, type EmpresasDados, PainelDesemprego, statusDesemprego, type DesempregoDados } from './EconomiaIbge'
+import { PainelComex, statusComex, type ComexDados } from './Exportacoes'
 import { EstruturaMunic, statusEstrutura, type EstruturaDados } from './EstruturaMunic'
 import { PainelFavelas, statusFavelas, type FavelasDados, PainelSaneamento, statusSaneamento, type SaneamentoDados } from './CensoMoradia'
 import { PainelCvli, statusCvli, type CvliBairros } from './CvliBairros'
@@ -136,6 +137,7 @@ const FONTES = [
   // Mapa da gestão, Economia (20/12): IBGE CEMPRE e PNAD Contínua
   { id: 'desemprego', nome: 'Desemprego do trimestre', icone: 'maleta', areas: ['trabalho'], assunto: 'Economia e população' },
   { id: 'empresas', nome: 'Empresas e salário médio', icone: 'maleta', areas: ['trabalho'], assunto: 'Economia e população' },
+  { id: 'exportacoes', nome: 'Exportações e importações', icone: 'grafico', areas: ['trabalho'], assunto: 'Economia e população' },
   { id: 'ibge', nome: 'Dados do IBGE', icone: 'grafico', assunto: 'Economia e população' },
   { id: 'mais', nome: 'Mais fontes', icone: 'mais', breve: true },
 ] as const
@@ -223,6 +225,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const agp = useNo<ProducaoAgroDados>(`${base}/producao_agro`)
   const emp = useNo<EmpresasDados>(`${base}/empresas_cempre`)
   const desemp = useNo<DesempregoDados>(`${base}/desemprego_pnad`)
+  const cx = useNo<ComexDados>(`${base}/comex`)
   const tr = useNo<HomicidiosDados>(`${base}/transito_obitos`)
   const fv = useNo<FavelasDados>(`${base}/censo_favelas`)
   const sanea = useNo<SaneamentoDados>(`${base}/censo_saneamento`)
@@ -290,6 +293,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (id === 'direitos') return statusEstrutura(est, ['mulheres', 'direitos_humanos', 'primeira_infancia'])
     if (id === 'empresas') return statusEmpresas(emp)
     if (id === 'desemprego') return statusDesemprego(desemp)
+    if (id === 'exportacoes') return statusComex(cx)
     if (id === 'cultura') return statusEstrutura(est, ['cultura'])
     if (id === 'esporte') return statusEstrutura(est, ['esporte'])
     if (id === 'agro') return agp ? statusProducaoAgro(agp) : statusEstrutura(est, ['agropecuaria'])
@@ -411,6 +415,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       {atual === 'agro' && <PainelProducaoAgro d={agp} />}
       {atual === 'empresas' && <PainelEmpresas d={emp} />}
       {atual === 'desemprego' && <PainelDesemprego d={desemp} />}
+      {atual === 'exportacoes' && <PainelComex d={cx} />}
       {atual === 'agro' && <EstruturaMunic d={est} blocos={['agropecuaria']} titulo="Agropecuária" />}
       {atual === 'servidores' && <EstruturaMunic d={est} blocos={['governanca', 'planejamento']} />}
       {atual === 'transito' && <PainelHomicidios d={tr} estado={lugar?.tipo === 'estado'} tipo="transito" />}
