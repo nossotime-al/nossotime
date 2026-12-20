@@ -44,6 +44,7 @@ import { PainelServidores, statusServidores, type ServidoresDados } from './Serv
 import { PainelProducaoAgro, statusProducaoAgro, type ProducaoAgroDados } from './ProducaoAgro'
 import { PainelEmpresas, statusEmpresas, type EmpresasDados, PainelDesemprego, statusDesemprego, type DesempregoDados } from './EconomiaIbge'
 import { PainelComex, statusComex, type ComexDados } from './Exportacoes'
+import { PainelAeroporto, statusAeroporto, type AeroportoDados } from './Aeroporto'
 import { PainelFundo, statusFundo, type FundoDados } from './FundoAFundo'
 import { PainelPropostas, statusPropostas, type PropostasDados } from './PropostasConvenio'
 import { PainelPrevidencia, statusPrevidencia, type PrevidenciaDados } from './Previdencia'
@@ -173,6 +174,7 @@ const FONTES = [
   { id: 'desemprego', nome: 'Desemprego do trimestre', icone: 'maleta', areas: ['trabalho'], assunto: 'Economia e população' },
   { id: 'empresas', nome: 'Empresas e salário médio', icone: 'maleta', areas: ['trabalho'], assunto: 'Economia e população' },
   { id: 'exportacoes', nome: 'Exportações e importações', icone: 'grafico', areas: ['trabalho'], assunto: 'Economia e população' },
+  { id: 'aeroporto', nome: 'Aeroporto: passageiros e voos', icone: 'grafico', areas: ['trabalho'], assunto: 'Economia e população' },
   { id: 'ibge', nome: 'Dados do IBGE', icone: 'grafico', assunto: 'Economia e população' },
   { id: 'mais', nome: 'Mais fontes', icone: 'mais', breve: true },
 ] as const
@@ -271,6 +273,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const emp = useNo<EmpresasDados>(`${base}/empresas_cempre`)
   const desemp = useNo<DesempregoDados>(`${base}/desemprego_pnad`)
   const cx = useNo<ComexDados>(`${base}/comex`)
+  const aer = useNo<AeroportoDados>(`${base}/aeroporto`)
   const faf = useNo<FundoDados>(`${base}/fundo_a_fundo`)
   const roy = useNo<RoyaltiesDados>(`${base}/royalties`)
   const prop = useNo<PropostasDados>(`${base}/propostas_convenio`)
@@ -356,6 +359,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (id === 'empresas') return statusEmpresas(emp)
     if (id === 'desemprego') return statusDesemprego(desemp)
     if (id === 'exportacoes') return statusComex(cx)
+    if (id === 'aeroporto') return statusAeroporto(aer)
     if (id === 'fundoafundo') return statusFundo(faf)
     if (id === 'royalties') return statusRoyalties(roy)
     if (id === 'propostas') return statusPropostas(prop)
@@ -491,6 +495,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       {atual === 'empresas' && <PainelEmpresas d={emp} />}
       {atual === 'desemprego' && <PainelDesemprego d={desemp} />}
       {atual === 'exportacoes' && <PainelComex d={cx} />}
+      {atual === 'aeroporto' && <PainelAeroporto d={aer} />}
       {atual === 'fundoafundo' && <PainelFundo d={faf} />}
       {atual === 'royalties' && <PainelRoyalties d={roy} />}
       {atual === 'propostas' && <PainelPropostas d={prop} />}
