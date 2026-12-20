@@ -45,6 +45,7 @@ import { PainelCadastur, statusCadastur, type CadasturDados } from './Cadastur'
 import { PainelRouanet, statusRouanet, type RouanetDados } from './Rouanet'
 import { PainelConab, statusConab, type ConabDados } from './Conab'
 import { PainelDisque100, statusDisque100, type Disque100Dados } from './Disque100'
+import { PainelIvs, statusIvs, type IvsDados } from './Ivs'
 import { PainelIps, statusIps, type IpsDados } from './IpsBrasil'
 import { PainelEmpresasCnpj, statusEmpresasCnpj, type EmpresasCnpjDados } from './EmpresasCnpj'
 import { PainelTempoAbertura, statusTempoAbertura, type TempoAberturaDados } from './TempoAbertura'
@@ -123,6 +124,7 @@ const FONTES = [
   // Mapa da gestão (20/12): mulheres, direitos humanos e primeira infância pela MUNIC/ESTADIC do IBGE
   { id: 'direitos', nome: 'Mulheres, direitos humanos e infância', icone: 'equipe', areas: ['assistencia-social'], assunto: 'Assistência social' },
   { id: 'disque100', nome: 'Disque 100: denúncias', icone: 'equipe', areas: ['assistencia-social'], assunto: 'Assistência social' },
+  { id: 'ivs', nome: 'Vulnerabilidade social (IVS) e IDHM', icone: 'equipe', areas: ['assistencia-social'], assunto: 'Assistência social' },
   { id: 'beneficios', nome: 'Benefícios federais', icone: 'equipe', areas: ['assistencia-social', 'educacao', 'agricultura'], assunto: 'Assistência social' },
   // Sugestão 27 (dono escolheu a opção A, 15/12): segurança pública do Sinesp, as vidas primeiro. Gabinete e Segurança.
   { id: 'seguranca', nome: 'Segurança pública', icone: 'escudo', areas: ['seguranca-publica'], assunto: 'Segurança' },
@@ -306,6 +308,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const rou = useNo<RouanetDados>(`${base}/rouanet`)
   const cnb = useNo<ConabDados>(`${base}/conab_agro`)
   const d100 = useNo<Disque100Dados>(`${base}/disque100`)
+  const ivs = useNo<IvsDados>(`${base}/ivs_idhm`)
   const ips = useNo<IpsDados>(`${base}/ips_brasil`)
   const empCnpj = useNo<EmpresasCnpjDados>(`${base}/empresas_cnpj`)
   const abertura = useNo<TempoAberturaDados>(`${base}/tempo_abertura`)
@@ -402,6 +405,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (id === 'rouanet') return statusRouanet(rou)
     if (id === 'precosagro') return statusConab(cnb)
     if (id === 'disque100') return statusDisque100(d100)
+    if (id === 'ivs') return statusIvs(ivs)
     if (id === 'ips') return statusIps(ips)
     if (id === 'empresascnpj') return statusEmpresasCnpj(empCnpj)
     if (id === 'abertura') return statusTempoAbertura(abertura)
@@ -548,6 +552,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       {atual === 'rouanet' && <PainelRouanet d={rou} />}
       {atual === 'precosagro' && <PainelConab d={cnb} />}
       {atual === 'disque100' && <PainelDisque100 d={d100} />}
+      {atual === 'ivs' && <PainelIvs d={ivs} />}
       {atual === 'ips' && <PainelIps d={ips} />}
       {atual === 'empresascnpj' && <PainelEmpresasCnpj d={empCnpj} />}
       {atual === 'abertura' && <PainelTempoAbertura d={abertura} />}
