@@ -36,6 +36,7 @@ import { PainelAgriculturaFamiliar, statusAgriculturaFamiliar, type AgriculturaF
 import { PainelAguaEsgoto, statusAguaEsgoto, type AguaEsgotoDados } from './AguaEsgoto'
 import { PainelLixo, statusLixo, type LixoDados } from './LixoSinisa'
 import { PainelDividaAtiva, statusDividaAtiva, type DividaAtivaDados } from './DividaAtiva'
+import { PainelRoyalties, statusRoyalties, type RoyaltiesDados } from './Royalties'
 import { PainelDespesaEstado, statusDespesaEstado, type DespesaEstadoDados } from './DespesaEstado'
 import { PainelServidores, statusServidores, type ServidoresDados } from './Servidores'
 import { PainelProducaoAgro, statusProducaoAgro, type ProducaoAgroDados } from './ProducaoAgro'
@@ -121,6 +122,7 @@ const FONTES = [
   { id: 'propostas', nome: 'Propostas de convênio em andamento', icone: 'documento', assunto: 'Dinheiro que chega' },
   { id: 'programas', nome: 'Programas federais abertos', icone: 'dinheiro', assunto: 'Dinheiro que chega' },
   { id: 'fundoafundo', nome: 'Fundo a fundo por programa', icone: 'dinheiro', assunto: 'Dinheiro que chega' },
+  { id: 'royalties', nome: 'Royalties e compensações', icone: 'dinheiro', assunto: 'Dinheiro que chega' },
   { id: 'repasses', nome: 'Repasses do Estado', icone: 'documento', assunto: 'Dinheiro que chega' },
   // Contas e compras. Item 1 da varredura (dono aprovou 16/12): CAUC do Tesouro, liberado ou não para receber convênio.
   // Sugestão 24 (dono escolheu a opção A, 14/12): compras e contratos do PNCP. Todos veem; o secretário só a pasta dele.
@@ -262,6 +264,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const desemp = useNo<DesempregoDados>(`${base}/desemprego_pnad`)
   const cx = useNo<ComexDados>(`${base}/comex`)
   const faf = useNo<FundoDados>(`${base}/fundo_a_fundo`)
+  const roy = useNo<RoyaltiesDados>(`${base}/royalties`)
   const prop = useNo<PropostasDados>(`${base}/propostas_convenio`)
   const prev = useNo<PrevidenciaDados>(`${base}/previdencia_isp`)
   const ifg = useNo<IfgfDados>(`${base}/ifgf`)
@@ -343,6 +346,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (id === 'desemprego') return statusDesemprego(desemp)
     if (id === 'exportacoes') return statusComex(cx)
     if (id === 'fundoafundo') return statusFundo(faf)
+    if (id === 'royalties') return statusRoyalties(roy)
     if (id === 'propostas') return statusPropostas(prop)
     if (id === 'previdencia') return statusPrevidencia(prev)
     if (id === 'ifgf') return statusIfgf(ifg)
@@ -475,6 +479,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       {atual === 'desemprego' && <PainelDesemprego d={desemp} />}
       {atual === 'exportacoes' && <PainelComex d={cx} />}
       {atual === 'fundoafundo' && <PainelFundo d={faf} />}
+      {atual === 'royalties' && <PainelRoyalties d={roy} />}
       {atual === 'propostas' && <PainelPropostas d={prop} />}
       {atual === 'previdencia' && <PainelPrevidencia d={prev} />}
       {atual === 'ifgf' && <PainelIfgf d={ifg} />}

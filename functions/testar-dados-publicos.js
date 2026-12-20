@@ -2368,6 +2368,18 @@ teste('gasto do Estado (Transparência AL, 20/12): soma por órgão, separa a fo
   assert.ok(/SO_DO_BRASIL = \[[^\]]*'despesa_estado'/.test(co), 'o portal de AL só abre do Brasil')
 })
 
+teste('royalties (Siconfi DCA I-C, 20/12): plano novo e antigo, receita bruta, uma vez cada conta', () => {
+  const m = require('./royalties')
+  const b = (cod_conta, valor, coluna = 'Receitas Brutas Realizadas') => ({ cod_conta, valor, coluna })
+  const novo = m.lerAno([b('RO1.7.1.2.00.0.0', 30), b('RO1.7.1.2.52.0.0', 25), b('RO1.7.1.2.52.0.0', 25), b('RO1.7.1.2.52.0.0', 5, 'Deduções - FUNDEB'),
+    b('RO1.7.1.2.51.0.0', 5), b('RO1.7.1.2.52.4.0', 18), b('RO1.0.0.0.00.0.0', 3000)])
+  assert.strictEqual(novo.total, 30); assert.strictEqual(novo.petroleo, 25); assert.strictEqual(novo.minerais, 5); assert.strictEqual(novo.pct, 1)
+  assert.deepStrictEqual(novo.detalhe, [{ nome: 'Fundo Especial do Petróleo (FEP)', valor: 18 }])
+  const velho = m.lerAno([b('RO1.7.1.8.02.0.0', 21), b('RO1.7.1.8.02.2.0', 1), b('RO1.7.1.8.02.3.0', 9), b('RO1.7.1.8.02.6.0', 11), b('RO1.7.2.8.02.0.0', 2), b('RO1.7.2.8.02.3.0', 2)])
+  assert.strictEqual(velho.total, 23); assert.strictEqual(velho.petroleo, 22); assert.strictEqual(velho.minerais, 1)
+  assert.strictEqual(m.lerAno([]), null)
+})
+
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {
