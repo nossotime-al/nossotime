@@ -1,7 +1,7 @@
 import { Ajuda } from './Ajuda'
 import { numBR } from '../lib/numero'
 import { BotoesAnalise } from './AnaliseIA'
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { onValue, ref } from 'firebase/database'
 import { auth, db, INST } from '../lib/firebase'
 import { Desatualizado, type ComFalha } from './Desatualizado'
@@ -33,6 +33,7 @@ import { PainelServidores, statusServidores, type ServidoresDados } from './Serv
 import { PainelProducaoAgro, statusProducaoAgro, type ProducaoAgroDados } from './ProducaoAgro'
 import { PainelEmpresas, statusEmpresas, type EmpresasDados, PainelDesemprego, statusDesemprego, type DesempregoDados } from './EconomiaIbge'
 import { PainelComex, statusComex, type ComexDados } from './Exportacoes'
+import { PainelFundo, statusFundo, type FundoDados } from './FundoAFundo'
 import { EstruturaMunic, statusEstrutura, type EstruturaDados } from './EstruturaMunic'
 import { PainelFavelas, statusFavelas, type FavelasDados, PainelSaneamento, statusSaneamento, type SaneamentoDados } from './CensoMoradia'
 import { PainelCvli, statusCvli, type CvliBairros } from './CvliBairros'
@@ -104,6 +105,8 @@ const FONTES = [
   { id: 'emendaspix', nome: 'Emendas PIX', icone: 'dinheiro', assunto: 'Dinheiro que chega' },
   { id: 'transferencias', nome: 'Transferências da União', icone: 'dinheiro', areas: ['saude', 'educacao', 'assistencia-social'], assunto: 'Dinheiro que chega' },
   { id: 'convenios', nome: 'Convênios federais', icone: 'documento', areas: ['saude', 'educacao', 'assistencia-social'], assunto: 'Dinheiro que chega' },
+  // Mapa da gestão (20/12): fundo a fundo do Transferegov (segurança, presídios, cultura/PNAB, trabalho)
+  { id: 'fundoafundo', nome: 'Fundo a fundo por programa', icone: 'dinheiro', assunto: 'Dinheiro que chega' },
   { id: 'repasses', nome: 'Repasses do Estado', icone: 'documento', assunto: 'Dinheiro que chega' },
   // Contas e compras. Item 1 da varredura (dono aprovou 16/12): CAUC do Tesouro, liberado ou não para receber convênio.
   // Sugestão 24 (dono escolheu a opção A, 14/12): compras e contratos do PNCP. Todos veem; o secretário só a pasta dele.
@@ -147,23 +150,6 @@ const vePara = (f: Fonte, area: string | null) => !('areas' in f) || area == nul
 /** Páginas de dados do painel (dono 08/12: uma página para cada dado, 4, 5, 6...): só as fontes que a pessoa vê, sem as "em breve". */
 export const fontesDados = (area: string | null) => FONTES.filter((f) => !('breve' in f) && f.id !== 'metas' && vePara(f, area)).map((f) => ({ id: f.id as string, nome: f.nome as string, icone: f.icone as string, assunto: ('assunto' in f ? f.assunto : '') as string }))
 
-/** Dono 20/12 ("vamos deixar somente 4 páginas de dados"): os dados ficam em 4 páginas por tema. Em cada página, os
- * quadros dos assuntos do tema aparecem em grade (agrupados pelo assunto) e o quadro escolhido abre logo abaixo, em tela cheia.
- * Assunto que não estiver em nenhum tema vai para o último, para nenhum dado sumir. */
-export const TEMAS = [
-  { id: 'tema-social', nome: 'Social: saúde, educação e assistência', icone: 'saude', assuntos: ['Saúde', 'Educação', 'Assistência social'] },
-  { id: 'tema-cidade', nome: 'Segurança e cidade', icone: 'escudo', assuntos: ['Segurança', 'Obras e cidade', 'Mobilidade', 'Habitação', 'Saneamento'] },
-  { id: 'tema-dinheiro', nome: 'Dinheiro e contas', icone: 'dinheiro', assuntos: ['Dinheiro que chega', 'Contas e compras'] },
-  { id: 'tema-economia', nome: 'Economia, campo, cultura e esporte', icone: 'grafico', assuntos: ['Cultura e esporte', 'Agricultura', 'Economia e população'] },
-] as const
-export const temasDados = (area: string | null) => {
-  const fontes = fontesDados(area)
-  const conhecidos = new Set<string>(TEMAS.flatMap((t) => [...t.assuntos]))
-  return TEMAS.map((t, i) => ({ id: t.id, nome: t.nome, icone: t.icone,
-    ids: fontes.filter((f) => (t.assuntos as readonly string[]).includes(f.assunto) || (i === TEMAS.length - 1 && !conhecidos.has(f.assunto))).map((f) => f.id) }))
-    .filter((t) => t.ids.length)
-}
-
 const num1 = (v: number) => numBR(v, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 const pct = (v: number) => numBR(v, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 const reais = (v: number) => numBR(v || 0, { style: 'currency', currency: 'BRL', notation: v >= 1e5 ? 'compact' : 'standard', maximumFractionDigits: v >= 1e5 ? 1 : 0 })
@@ -193,7 +179,7 @@ function useNo<T>(caminho: string) {
   return v
 }
 
-export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica, podeMetas = null, tema, temaNome }: { /** página de tema (dono 20/12): só os quadros destas fontes */ tema?: string[]; temaNome?: string; fonte: string; ir: (h: string) => void; area: string | null; nomeOrg: string; /** sugestão 22: quem põe metas ('todas' = Gabinete; 'pasta' = Secretário) */ podeMetas?: 'todas' | 'pasta' | null; /** página 4 do painel: troca de quadro sem sair da página */ naPagina?: boolean; /** página exclusiva de um dado (dono 08/12): sem os quadros das outras fontes */ unica?: boolean }) {
+export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica, podeMetas = null }: { fonte: string; ir: (h: string) => void; area: string | null; nomeOrg: string; /** sugestão 22: quem põe metas ('todas' = Gabinete; 'pasta' = Secretário) */ podeMetas?: 'todas' | 'pasta' | null; /** página 4 do painel: troca de quadro sem sair da página */ naPagina?: boolean; /** página exclusiva de um dado (dono 08/12): sem os quadros das outras fontes */ unica?: boolean }) {
   const [fonteLocal, setFonteLocal] = useState(fonteRota)
   const fonte = naPagina && !unica ? fonteLocal : fonteRota
   const base = `instituicoes_extensoes/${INST}/indicadores`
@@ -243,6 +229,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const emp = useNo<EmpresasDados>(`${base}/empresas_cempre`)
   const desemp = useNo<DesempregoDados>(`${base}/desemprego_pnad`)
   const cx = useNo<ComexDados>(`${base}/comex`)
+  const faf = useNo<FundoDados>(`${base}/fundo_a_fundo`)
   const tr = useNo<HomicidiosDados>(`${base}/transito_obitos`)
   const fv = useNo<FavelasDados>(`${base}/censo_favelas`)
   const sanea = useNo<SaneamentoDados>(`${base}/censo_saneamento`)
@@ -311,6 +298,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (id === 'empresas') return statusEmpresas(emp)
     if (id === 'desemprego') return statusDesemprego(desemp)
     if (id === 'exportacoes') return statusComex(cx)
+    if (id === 'fundoafundo') return statusFundo(faf)
     if (id === 'cultura') return statusEstrutura(est, ['cultura'])
     if (id === 'esporte') return statusEstrutura(est, ['esporte'])
     if (id === 'agro') return agp ? statusProducaoAgro(agp) : statusEstrutura(est, ['agropecuaria'])
@@ -353,7 +341,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       <div className="dp-cab">
         {!naPagina && <button className="dp-bt" onClick={() => { if (cheia) alternarCheia(); ir('#painel') }} aria-label="Voltar ao painel"><Icone n="voltar" t={19} /></button>}
         {unica ? <div className="dp-cab-t dp-cab-unica"><i className="dp-cab-ic"><Icone n={FONTES.find((f) => f.id === atual)?.icone ?? 'grafico'} t={24} /></i><div className="dp-cab-tx"><b>{FONTES.find((f) => f.id === atual)?.nome}<Ajuda chave="dados" /></b><span>{local.toUpperCase()}</span></div></div>
-          : <div className="dp-cab-t"><b>{temaNome ?? 'Dados públicos'}<Ajuda chave="dados" /></b><span>{local.toUpperCase()}</span></div>}
+          : <div className="dp-cab-t"><b>Dados públicos<Ajuda chave="dados" /></b><span>{local.toUpperCase()}</span></div>}
         <button className={'dp-bt' + (atualizando.startsWith('Buscando') ? ' girando' : '')} onClick={() => void atualizar()} aria-label="Atualizar agora" title="Atualizar agora"><Icone n="atualizar" t={19} /></button>
         <Ajuda chave="atualizar-dados" />
         <BotaoRelatorioTela classe="dp-bt dp-rel" rotulo={<Icone n="documento" t={19} />} alvo={() => quadroRef.current} titulo={`Dados públicos · ${FONTES.find((f) => f.id === atual)?.nome ?? ''}`} sub={`${local}${area ? ' · área da secretaria' : ''}`} />
@@ -361,16 +349,14 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       </div>
       {atualizando && <p className="dp-atualizando" role="status">{atualizando}</p>}
       {!unica && <div className="dp-grade">
-        {FONTES.filter((f) => vePara(f, area) && (!tema || tema.includes(f.id))).map((f, k, lista) => {
+        {FONTES.filter((f) => vePara(f, area)).map((f) => {
           const breve = 'breve' in f
-          const assunto = 'assunto' in f ? f.assunto : ''
-          return (<Fragment key={f.id}>
-            {tema && assunto && assunto !== ((lista[k - 1] && 'assunto' in lista[k - 1]) ? (lista[k - 1] as { assunto: string }).assunto : '') && <h3 className="dp-grade-assunto">{assunto}</h3>}
-            <button className={'dp-quadro' + (f.id === atual ? ' on' : '') + (breve ? ' off' : '')} disabled={breve} onClick={() => { if (naPagina) { setFonteLocal(f.id); if (tema) setTimeout(() => quadroRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50) } else ir('#dados/' + f.id) }}>
+          return (
+            <button key={f.id} className={'dp-quadro' + (f.id === atual ? ' on' : '') + (breve ? ' off' : '')} disabled={breve} onClick={() => (naPagina ? setFonteLocal(f.id) : ir('#dados/' + f.id))}>
               <Icone n={f.icone} t={22} />
               <span><b>{f.id === 'metas' ? (lugar?.tipo === 'estado' ? 'Metas do Governo' : 'Metas da Prefeitura') : f.nome}</b><small>{statusDe(f.id)}</small></span>
             </button>
-          </Fragment>)
+          )
         })}
       </div>}
       {/* dono 16/12: "todo painel tem que ter análise, mesmo que os números sejam fixos": Metas e a página da Saúde também.
@@ -435,6 +421,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       {atual === 'empresas' && <PainelEmpresas d={emp} />}
       {atual === 'desemprego' && <PainelDesemprego d={desemp} />}
       {atual === 'exportacoes' && <PainelComex d={cx} />}
+      {atual === 'fundoafundo' && <PainelFundo d={faf} />}
       {atual === 'agro' && <EstruturaMunic d={est} blocos={['agropecuaria']} titulo="Agropecuária" />}
       {atual === 'servidores' && <EstruturaMunic d={est} blocos={['governanca', 'planejamento']} />}
       {atual === 'transito' && <PainelHomicidios d={tr} estado={lugar?.tipo === 'estado'} tipo="transito" />}

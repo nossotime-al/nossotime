@@ -64,7 +64,7 @@ import { useEspelho } from './lib/espelho'
 import { AvisosNaTela, AvisosTela } from './telas/AvisosFixados'
 import { escutarFixados, lerModeloAviso, podeEnviarAviso, type Fixado } from './lib/fixados'
 import { escutarMinhaAntessala, escutarOrgGabinete, escutarOrgGovernanca } from './lib/dados'
-import { DadosTela, areaDoOrgao, temasDados } from './telas/DadosTela'
+import { DadosTela, areaDoOrgao, fontesDados } from './telas/DadosTela'
 
 const useHash = () => {
   const [h, setH] = useState(location.hash || '#painel')
@@ -277,9 +277,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   // Dados públicos (Bloco 1): todos os chefes (Prefeito, Governador, Vice, Secretário), o Gabinete e o dono
   const veDados = ehChefe(eu.tipo) || ehGabinetePrefeito(eu.tipo) || governanca || Boolean(eu.dono)
   // dono 08/12: uma página do painel para cada dado público (4, 5, 6...), cada uma exclusiva do dado
-  // Dono 20/12: só 4 páginas de dados, por tema; cada página mostra os quadros do tema e abre o escolhido abaixo
-  const temas = temasDados(areaDados)
-  const paginasDados: PaginasDados | undefined = veDados ? { fontes: temas.map((t) => ({ id: t.id, nome: t.nome, icone: t.icone, assunto: 'Dados públicos', ids: t.ids })), pagina: (f) => { const t = temas.find((x) => x.id === f); return t ? <DadosTela naPagina tema={t.ids} temaNome={t.nome} fonte={t.ids[0]} ir={ir} nomeOrg={nomeOrg} area={areaDados} /> : null } } : undefined
+  const paginasDados: PaginasDados | undefined = veDados ? { fontes: fontesDados(areaDados), pagina: (f) => <DadosTela naPagina unica fonte={f} ir={ir} nomeOrg={nomeOrg} area={areaDados} /> } : undefined
   let tela
   if (rota === 'caixa') tela = <Caixa itens={itens} filtro={arg ?? ''} ir={ir} veTudo={veTudo} eu={eu} notificacoes={notificacoes} />
   else if (rota === 'criar-tela') tela = <CriarTela eu={eu} />

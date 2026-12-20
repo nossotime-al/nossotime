@@ -2208,6 +2208,17 @@ teste('exportações (Comex Stat, 20/12): mesmos meses nos dois anos, nome do pr
   assert.ok(m.curto('x'.repeat(200)).length <= 70)
 })
 
+teste('fundo a fundo (Transferegov, 20/12): Prefeitura só o ente municipal da cidade; Governo os entes estaduais; saldo zero em tudo vira sem informação', async () => {
+  const m = require('./fundo-a-fundo')
+  const P = (id, tipo, cod, fim, valor) => ({ id_plano_acao: id, id_programa: 1, descricao_tipo_unidade_ente_plano_acao: tipo, codigo_ibge_municipio_ente_recebedor_plano_acao: cod, data_fim_vigencia_plano_acao: fim, valor_total_plano_acao: valor, situacao_plano_acao: 'AUTORIZADO', objetivos_plano_acao: 'x' })
+  const planos = [P(1, 'Ente Municipal', 2704302, '2029-12-31', 10), P(2, 'Ente Estadual/Distrital', 2704302, '2029-12-31', 20), P(3, 'Ente Municipal', 2700300, '2029-12-31', 30)]
+  const buscar = async (url) => ({ ok: true, json: async () => (url.includes('/planos-acao?') ? { data: planos, total_pages: 1 } : url.includes('/programas') ? { data: [{ nome_programa: 'PNAB', ano_programa: 2025 }] } : { data: [{ saldo_final_dado_bancario: 0 }] }) })
+  const c = await m.coletarFundoAFundo({ tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' }, { buscar, hoje: new Date('2026-12-20') })
+  assert.deepStrictEqual([c.planos, c.valor, c.saldo_conta], [1, 10, null])
+  const e = await m.coletarFundoAFundo({ tipo: 'estado', codigo: '27', nome: 'Alagoas', uf: 'AL' }, { buscar, hoje: new Date('2026-12-20') })
+  assert.deepStrictEqual([e.planos, e.valor], [1, 20])
+})
+
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {
