@@ -2480,6 +2480,23 @@ teste('Lei Rouanet (SALIC, 20/12): ano "26" vira 2026, cidade pelo nome sem acen
   assert.strictEqual(e.projetos, 3); assert.strictEqual(e.cidades[1].nome, 'Vicosa'); assert.strictEqual(e.segmentos[0].nome, 'Música')
 })
 
+teste('Conab (20/12): número com vírgula ou ponto, insumo fora, troca de unidade não vira alta de 500%, cana do estado', () => {
+  const m = require('./conab')
+  assert.strictEqual(m.num('298,7'), 298.7); assert.strictEqual(m.num('19675.8'), 19675.8); assert.strictEqual(m.num(''), null)
+  const rows = m.lerTxt('produto;classificao_produto;id_produto;nom_municipio;cod_ibge;uf;regiao;ano;mes;dsc_nivel_comercializacao;valor_produto_kg\n' +
+    'ARROZ    ;LONGO FINO ;1;MACEIO-AL ;2704302 ;AL ;NE ;2025;11;VAREJO ;5,00\nARROZ    ;LONGO FINO ;1;MACEIO-AL ;2704302 ;AL ;NE ;2026;10;VAREJO ;5,50\nARROZ    ;LONGO FINO ;1;MACEIO-AL ;2704302 ;AL ;NE ;2026;11;VAREJO ;6,00\n' +
+    'BANANA   ;NANICA ;2;MACEIO-AL ;2704302 ;AL ;NE ;2025;12;VAREJO ;0,80\nBANANA   ;NANICA ;2;MACEIO-AL ;2704302 ;AL ;NE ;2026;11;VAREJO ;5,32\n' +
+    'UREIA    ;NÃO INFORMADO ;3;MACEIO-AL ;2704302 ;AL ;NE ;2026;11;PREÇO PAGO PELO PRODUTOR ;3,00\nMILHO ;EM GRÃOS ;4;MACEIO-AL ;2704302 ;AL ;NE ;2026;11;PREÇO RECEBIDO P/ PRODUTOR ;1,33')
+  const p = m.resumirPrecos(rows, { tipo: 'municipio', codigo: '2704302' })
+  assert.strictEqual(p.ultimo_mes, 202611); assert.strictEqual(p.varejo.length, 2); assert.strictEqual(p.produtor.length, 1, 'adubo (pago pelo produtor) fica fora')
+  const arroz = p.varejo.find((x) => x.produto === 'Arroz')
+  assert.strictEqual(arroz.var_base, 20); assert.strictEqual(arroz.base, 202511); assert.strictEqual(arroz.var_mes, 9.1)
+  assert.strictEqual(p.varejo.find((x) => x.produto === 'Banana').var_base, null, 'troca de unidade não aparece como alta')
+  const c = m.resumirCana(m.lerTxt('ano_agricola;dsc_safra_previsao;uf;produto;id_produto;area_plantada_mil_ha;producao_mil_t;dsc_situacao_levantamento;producao_acucar_mil_t;producao_etanol_anidro_mil_l;producao_etanol_hidratado_mil_l;producao_etanol_total_mil_l;produtcao_atr_kg_t\n2026/27 ;UNICA ;AL;CANA ;4238;311,8;18777.3;PREVISAO ;1481;1;2;512032.8;128.2\n2025/26 ;UNICA ;AL;CANA ;4238;293,1;18232;PREVISAO ;1539.5;1;2;496657.7;130.2'),
+    m.lerTxt('ano_agricola;dsc_safra_previsao;uf;produto;id_produto;dsc_levantamento;id_levantamento;area_plantada_mil_ha;producao_mil_t;producao_acucar_mil_t;producao_etanol_anidro_mil_l;producao_etanol_hidratado_mil_l;producao_etanol_total_mil_l;produtcao_atr_kg_t\n2026/27 ;UNICA ;AL;CANA ;4238;2º LEV ;2;311.8;18777.3;1481;1;2;512032.8;128.2\n2026/27 ;UNICA ;AL;CANA ;4238;1º LEV ;1;292.5;18501.3;1648.3;1;2;447530.5;128.2'), 'AL')
+  assert.strictEqual(c.serie[0].safra, '2025/26'); assert.strictEqual(c.serie[1].area_mil_ha, 311.8); assert.strictEqual(c.levantamento.numero, 2)
+})
+
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {
