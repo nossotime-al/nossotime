@@ -18,7 +18,7 @@ export const NOME_BLOCO: Record<string, string> = {
   cultura: 'Cultura', esporte: 'Esporte', mulheres: 'Políticas para mulheres', direitos_humanos: 'Direitos humanos',
   primeira_infancia: 'Primeira infância', governanca: 'Governança e controle', planejamento: 'Planejamento urbano e leis', agropecuaria: 'Agropecuária',
 }
-const cor = (a: string) => (/^sim\b/i.test(a) ? 'dp-bom' : /^(n[ãa]o|nenhum)/i.test(a) ? 'dp-ruim' : undefined)
+const cor = (a: string) => (/^sim\b/i.test(a) ? 'dp-var bom' : /^(n[ãa]o|nenhum)/i.test(a) ? 'dp-var ruim' : undefined)
 
 export function statusEstrutura(d: EstruturaDados | null | undefined, blocos: string[]) {
   if (d === undefined) return 'carregando'
