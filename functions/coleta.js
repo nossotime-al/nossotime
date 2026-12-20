@@ -899,6 +899,10 @@ async function coletarInstituicao(inst, grupo, agora, soFontes, { fator = 1, log
   // (só na coleta inteira; limite de tempo não repete, para a coleta não passar da hora)
   const segunda = []
   async function uma(f, ultima = false) {
+    EM_CURSO.set(`${inst} ${f.id}`, Date.now())
+    try { return await umaDeVerdade(f, ultima) } finally { EM_CURSO.delete(`${inst} ${f.id}`) }
+  }
+  async function umaDeVerdade(f, ultima) {
     // fonte que muda pouco (ex.: INEP, uma vez por ano): só roda de novo depois de intervaloDias
     if (f.intervaloDias && !lista) {
       const ja = (await db().ref(`${base}/${f.id}`).get()).val()
@@ -962,6 +966,9 @@ async function coletarInstituicao(inst, grupo, agora, soFontes, { fator = 1, log
   return resumo
 }
 
+// 20/12: a coleta morreu sem memória 6 vezes em 19/12 e o PNI (lido à parte) não era o culpado. Para achar a fonte:
+// EM_CURSO diz o que está rodando; coleta-rodar.js escreve a memória e essa lista a cada 15 s.
+const EM_CURSO = new Map()
 async function rodada(soInst, opcoes) {
   const clientes = Object.values((await db().ref('timeadm/clientes').get()).val() || {}).filter((c) => c && c.id && c.status !== 'suspenso')
   const grupos = {}
@@ -1118,4 +1125,4 @@ functions.http('coletaDados', async (req, res) => {
   } catch (x) { console.error(x); res.status(500).send(String(x.message || x)) }
 })
 
-module.exports = { semNumeroInvalido, REGIAO_BRASIL, URL_ATUALIZAR_BR, atualizarNoBrasil, contaDoProjeto, naBrasil, QUADROS, FILAS, LIMITE_MIN, DEPOIS, SO_COLETA_DIARIA, SO_DO_BRASIL, precisaColetar, comLimite, coletarInstituicao, cotasDoAno, coletarFonteAgora, separarImpostos, areasDoAnexo2, nomeDoLugar, ufDoTexto, instituicaoDe, acharLugar, FONTES, rodada, valor, destinoBate, titulo }
+module.exports = { EM_CURSO, semNumeroInvalido, REGIAO_BRASIL, URL_ATUALIZAR_BR, atualizarNoBrasil, contaDoProjeto, naBrasil, QUADROS, FILAS, LIMITE_MIN, DEPOIS, SO_COLETA_DIARIA, SO_DO_BRASIL, precisaColetar, comLimite, coletarInstituicao, cotasDoAno, coletarFonteAgora, separarImpostos, areasDoAnexo2, nomeDoLugar, ufDoTexto, instituicaoDe, acharLugar, FONTES, rodada, valor, destinoBate, titulo }

@@ -13,7 +13,7 @@ const URL_BANCO = 'https://timeoperacao-eb6d2-default-rtdb.firebaseio.com'
 if (conta) admin.initializeApp({ credential: admin.credential.cert(JSON.parse(conta)), databaseURL: URL_BANCO })
 else if (process.env.CLOUD_RUN_JOB || process.env.K_SERVICE) admin.initializeApp({ credential: admin.credential.applicationDefault(), projectId: 'timeoperacao-eb6d2', databaseURL: URL_BANCO })
 else { console.log('Falta o segredo FIREBASE_CONTA: coleta não rodou.'); process.exit(1) }
-const { rodada, FONTES, instituicaoDe } = require('./coleta')
+const { rodada, FONTES, instituicaoDe, EM_CURSO } = require('./coleta')
 // Dono 12/12: a conferência roda sozinha no fim de cada coleta e só avisa o dono quando acha problema
 const { conferirColeta } = require('./conferencia-coleta')
 const { avisarDono } = require('./dono-aviso')
@@ -47,6 +47,12 @@ const t0 = Date.now()
     extras.push(`a coleta das 6h em São Paulo não rodou nas últimas 26 horas${u && u.em ? ` (a última foi em ${new Date(u.em).toLocaleString('pt-BR', { timeZone: 'America/Maceio', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })})` : ''}; a reserva do GitHub fez a coleta, mas sem os sites que só abrem do Brasil (vacinação, nutrição e portal de Alagoas)`)
   }
   console.log(`Coleta começou (${ONDE}): cada fonte aparece aqui assim que termina.`)
+  // 20/12: memória e fontes rodando a cada 15 s (a coleta morreu sem memória em 19/12; acha a fonte culpada)
+  setInterval(() => {
+    const mb = Math.round(process.memoryUsage().rss / 1e6)
+    const agoraM = Date.now()
+    console.log(`memória: ${mb} MB · rodando: ${[...EM_CURSO].map(([k, t]) => `${k} (${Math.round((agoraM - t) / 1000)}s)`).join(', ') || 'nada'}`)
+  }, 15000).unref()
   // 15/12 (dono): o vigia de hora em hora (vigia-coleta.js) vê se a coleta começou e não terminou
   if (!inst) await admin.database().ref('coleta_status/em_andamento').set({ em: t0, onde: ONDE }).catch(() => undefined)
   // SISVAN (arquivo de 4,6 GB, sai uma vez por ano): só aos domingos no Google, para o gasto do mês ficar no grátis
