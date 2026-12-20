@@ -26,7 +26,9 @@ async function json(url) {
 
 /** Arquivos do controle mensal (parâmetros básicos), do ano mais novo para o mais velho. */
 async function arquivos() {
-  const j = await json(`${BUSCA}${encodeURIComponent('sisagua controle mensal')}`)
+  // 20/12: de São Paulo a API do portal respondeu 404 (como no PNI em 11/12): aí lê as páginas do site
+  const j = await json(`${BUSCA}${encodeURIComponent('sisagua controle mensal')}`).catch((e) => { if (/404/.test(e.message)) return null; throw e })
+  if (!j) return arquivosPelasPaginas()
   const pacotes = ((j && j.result && j.result.results) || []).filter((p) => /controle/.test(sem(p.title || p.name)) && /mensal/.test(sem(p.title || p.name)) && /basic/.test(sem(p.title || p.name)))
   const out = []
   for (const p of pacotes) for (const r of p.resources || []) {
@@ -34,6 +36,37 @@ async function arquivos() {
     if (ano && /\.(csv|zip)(\?|$)/i.test(r.url || '')) out.push({ ano, url: r.url, nome: r.name, alterado: r.last_modified || r.metadata_modified || '' })
   }
   if (!out.length) throw new Error(`o portal da Saúde não listou o controle mensal do SISAGUA (pacotes achados: ${((j && j.result && j.result.results) || []).map((p) => p.name).slice(0, 8).join(', ') || 'nenhum'})`)
+  return out.sort((a, b) => b.ano - a.ano)
+}
+
+const SITE = 'https://dadosabertos.saude.gov.br'
+async function pagina(u) {
+  const r = await fetch(u.startsWith('http') ? u : SITE + u, { signal: AbortSignal.timeout(60000) }).catch(() => null)
+  return r && r.ok ? r.text() : null
+}
+/** Sem a API: procura o conjunto na busca do site, abre a página dele e acha o arquivo de cada ano. */
+async function arquivosPelasPaginas() {
+  const busca = await pagina(`/dataset/?q=${encodeURIComponent('sisagua controle mensal')}`)
+  if (!busca) throw new Error('o portal da Saúde respondeu 404 na API e a busca do site não abriu')
+  const conjuntos = [...new Set([...busca.matchAll(/href="(\/dataset\/[a-z0-9-]+)"/gi)].map((m) => m[1]))]
+    .filter((c) => /controle/.test(c) && /mensal/.test(c) && /basic/.test(c))
+  if (!conjuntos.length) throw new Error(`o portal da Saúde não mostrou o controle mensal do SISAGUA (conjuntos achados: ${[...new Set([...busca.matchAll(/href="\/dataset\/([a-z0-9-]+)"/gi)].map((m) => m[1]))].slice(0, 8).join(', ') || 'nenhum'})`)
+  const { arquivoDaPagina } = require('./pni')
+  const out = []
+  for (const c of conjuntos) {
+    const html = await pagina(c)
+    if (!html) continue
+    const recursos = [...new Set([...html.matchAll(/href="(\/dataset\/[^"]+\/resource\/[a-z0-9-]+)"/gi)].map((m) => m[1]))]
+    for (const rp of recursos) {
+      const i = html.indexOf(rp)
+      const trecho = html.slice(i, i + 600)
+      const ano = Number((trecho.match(/(20\d{2})/) || rp.match(/(20\d{2})/) || [])[1])
+      if (!ano) continue
+      const url = arquivoDaPagina(await pagina(rp))
+      if (url) out.push({ ano, url, nome: `SISAGUA ${ano}`, alterado: '' })
+    }
+  }
+  if (!out.length) throw new Error(`a página do SISAGUA no portal da Saúde não mostrou arquivo por ano (${conjuntos.join(', ')})`)
   return out.sort((a, b) => b.ano - a.ano)
 }
 
