@@ -2219,6 +2219,18 @@ teste('fundo a fundo (Transferegov, 20/12): Prefeitura só o ente municipal da c
   assert.deepStrictEqual([e.planos, e.valor], [1, 20])
 })
 
+teste('propostas de convênio (Transferegov, 20/12): só o próprio governo, grupos certos e proposta de teste "xxxx" fora', async () => {
+  const m = require('./propostas-convenio')
+  assert.deepStrictEqual(['Em Complementação pelo Estado/Município', 'Em Análise pelo Órgão Concedente', 'Aprovadas', 'Rejeitadas'].map(m.GRUPO), ['complementar', 'analise', 'aprovada', 'rejeitada'])
+  const urls = []
+  const P = (g, v, obj = 'obra') => ({ nr_proposta: g + v, sit_proposta_grupo: g, vl_repasse_prop: String(v), vl_contrapartida_prop: '0', objeto_proposta: obj })
+  const buscar = async (u) => { urls.push(u); return { ok: true, json: async () => ({ data: u.includes('ano_prop=2026') ? [P('Em Complementação pelo Estado/Município', 10), P('Aprovadas', 5), P('Aprovadas', 7, 'xxxxxxxx')] : [], total_pages: 1 }) } }
+  const d = await m.coletarPropostas({ tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' }, { buscar, hoje: new Date('2026-12-20') })
+  assert.deepStrictEqual([d.total, d.valor, d.complementar.length], [2, 10, 1])
+  assert.ok(urls.filter((u) => u.includes('/propostas?')).every((u) => u.includes('cod_munic_ibge=2704302') && u.includes(encodeURIComponent('Administração Pública Municipal'))), 'pegaria ONG ou outra cidade')
+  assert.ok(urls.filter((u) => u.includes('/proponentes?')).every((u) => u.includes('cod_municipio_ibge=2704302') && u.includes(encodeURIComponent('Administração Pública Municipal'))), 'Novo PAC pegaria proponente de fora')
+})
+
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {
