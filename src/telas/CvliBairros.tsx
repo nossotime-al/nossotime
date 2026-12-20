@@ -99,19 +99,26 @@ const URL_ATUALIZAR = 'https://southamerica-east1-timeoperacao-eb6d2.cloudfuncti
  * Quem vê a página baixa o PDF do boletim no navegador e envia aqui; o robô (em São Paulo) lê na hora, com as mesmas travas.
  * O arquivo vai para nossotime/{inst}/{org}/boletins_cvli/ (regra que já existe: quem entrou no app, só PDF ou foto, 15 MB).
  */
-function EnviarBoletim({ siteFora }: { siteFora: boolean }) {
+type Envio = { pasta: string; quadro: string; link: string; pedir: string; baixar: string; foraTxt: string; errado: string }
+const ENVIO_CVLI: Envio = {
+  pasta: 'boletins_cvli', quadro: 'cvli', link: LINK_CVLI, foraTxt: 'O site de dados de Alagoas não abre para o robô. ',
+  pedir: 'Baixou o boletim mensal de CVLI no site da SSP? Envie o PDF aqui e o robô lê sozinho.',
+  baixar: '1. Baixar o boletim no site da SSP', errado: 'Envie o PDF do boletim mensal de CVLI.',
+}
+/** 20/12: o mesmo botão serve para outro boletim que só sai atrás de trava (ex.: Mapa de Empresas, TempoAbertura.tsx). */
+export function EnviarBoletim({ siteFora, envio = ENVIO_CVLI }: { siteFora: boolean; envio?: Envio }) {
   const [msg, setMsg] = useState('')
   const [indo, setIndo] = useState(false)
   const entrada = useRef<HTMLInputElement>(null)
   const enviar = async (f: File | undefined) => {
     if (!f || indo) return
-    if (f.type !== 'application/pdf') { setMsg('Envie o PDF do boletim mensal de CVLI.'); return }
+    if (f.type !== 'application/pdf') { setMsg(envio.errado); return }
     setIndo(true); setMsg('Enviando o boletim…')
     try {
-      await enviarArquivo('boletins_cvli', f)
+      await enviarArquivo(envio.pasta, f)
       setMsg('Recebido. Lendo o boletim agora…')
       const token = await auth.currentUser?.getIdToken()
-      const r = await fetch(URL_ATUALIZAR, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ inst: INST, quadro: 'cvli', enviado: true }) })
+      const r = await fetch(URL_ATUALIZAR, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ inst: INST, quadro: envio.quadro, enviado: true }) })
       const j = (await r.json().catch(() => ({}))) as { fontes?: { ok: boolean; erro?: string }[] }
       const e = (j.fontes ?? []).find((x) => !x.ok)
       setMsg(!r.ok ? 'Boletim guardado. Os números entram na próxima coleta automática (6h).' : e ? `O boletim não pôde ser lido: ${e.erro ?? 'formato diferente'}. O último dado continua.` : 'Pronto: números do boletim atualizados.')
@@ -121,8 +128,8 @@ function EnviarBoletim({ siteFora }: { siteFora: boolean }) {
   }
   return (
     <div className="cv-enviar">
-      <p className="dica">{siteFora ? 'O site de dados de Alagoas não abre para o robô. ' : ''}Baixou o boletim mensal de CVLI no site da SSP? Envie o PDF aqui e o robô lê sozinho.</p>
-      <a className="cv-enviar-link" href={LINK_CVLI} target="_blank" rel="noopener noreferrer">1. Baixar o boletim no site da SSP</a>
+      <p className="dica">{siteFora ? envio.foraTxt : ''}{envio.pedir}</p>
+      <a className="cv-enviar-link" href={envio.link} target="_blank" rel="noopener noreferrer">{envio.baixar}</a>
       <label className={'dp-bt cv-enviar-bt' + (indo ? ' ocupado' : '')}>
         <Icone n="enviar" t={16} /><span>{indo ? 'Enviando…' : '2. Enviar boletim (PDF)'}</span>
         <input ref={entrada} type="file" accept="application/pdf" hidden disabled={indo} onChange={(e) => enviar(e.target.files?.[0])} />

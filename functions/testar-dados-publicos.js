@@ -1150,6 +1150,46 @@ teste('Empresas pela base do CNPJ: abertas, fechadas, MEI e setores só do estad
 })
 
 
+teste('Tempo para abrir empresa (Mapa de Empresas, 20/12): lê estados, capitais e Brasil do boletim enviado, série por quadrimestre', async () => {
+  const m = require('./mapa-empresas')
+  const { UF_NOME } = require('./ips-brasil')
+  assert.strictEqual(m.horas('1 dia e 13 horas'), 37)
+  assert.strictEqual(m.horas('5 horas'), 5)
+  assert.strictEqual(m.horas('30 minutos'), 0.5)
+  const ufs = Object.keys(UF_NOME)
+  const boletim = (quad, hMaceio, hAl) => {
+    const l = [`Boletim do ${quad}º quadrimestre de 2026`, 'GERAL | 4 horas | 20 horas | 1 dia | -10,0%']
+    ufs.forEach((uf, i) => l.push(`${i + 1}° | ${UF_NOME[uf]} | 1 hora | ${uf === 'AL' ? hAl - 1 : 10 + i} horas | ${uf === 'AL' ? hAl : 11 + i} horas | -5,0%`))
+    ufs.forEach((uf, i) => {
+      const nome = uf === 'AL' ? 'Maceió' : `Capital ${uf}`
+      if (uf === 'AP') { l.push(`${i + 1}° | ${nome}/${uf}`); l.push('1 hora | 7 horas | 8 horas | 0,0%') } // linha quebrada em duas
+      else l.push(`${i + 1}° | ${nome}/${uf} | 1 hora | ${uf === 'AL' ? hMaceio - 1 : 2 + i} horas | ${uf === 'AL' ? hMaceio : 3 + i} horas | -25,0%`)
+    })
+    ufs.forEach((uf) => l.push(`${UF_NOME[uf].toUpperCase()} | 212.227 | 16.461 | 10.484 | 5.977`))
+    l.push('GERAL* | 1.000.000 | 50.000 | 40.000 | 10.000')
+    return l
+  }
+  const pdfs = { q1: boletim(1, 10, 19), q2: boletim(2, 6, 12) }
+  m._paraTeste({ enviados: async () => [{ nome: 'b2.pdf', baixar: async () => 'q2' }, { nome: 'lixo.pdf', baixar: async () => 'x' }, { nome: 'b1.pdf', baixar: async () => 'q1' }], pdf: async (b) => pdfs[b] || ['outro pdf'] })
+  const c = await m.coletarTempoAbertura({ tipo: 'municipio', nome: 'Maceió', uf: 'AL' })
+  assert.strictEqual(c.quadrimestre, '2026-Q2', 'o boletim mais novo manda')
+  assert.strictEqual(c.cidade.total_h, 6)
+  assert.strictEqual(c.cidade.capitais, 27, 'capital com linha quebrada também entra')
+  assert.strictEqual(c.estado.total_h, 12)
+  assert.strictEqual(c.estado.movimento.abertas, 16461)
+  assert.strictEqual(c.brasil.total_h, 24)
+  assert.deepStrictEqual(c.serie.map((x) => [x.cidade_h, x.estado_h]), [[10, 19], [6, 12]])
+  const a = await m.coletarTempoAbertura({ tipo: 'municipio', nome: 'Arapiraca', uf: 'AL' })
+  assert.strictEqual(a.cidade, null, 'cidade que não é capital usa o tempo do estado')
+  assert.ok(a.aviso)
+  assert.throws(() => m.lerBoletim(['GERAL | 1 hora | 1 hora | 2 horas | 0,0%']), /formato diferente/)
+  m._paraTeste({ enviados: async () => [] })
+  await assert.rejects(() => m.coletarTempoAbertura({ tipo: 'estado', nome: 'Alagoas', uf: 'AL' }), /nenhum boletim/)
+  assert.match(ler('functions/coleta.js'), /\['cvli_bairros', 'tempo_abertura'\]\.includes\(f\)/, 'boletim enviado é lido na hora')
+  assert.match(ler('src/telas/TempoAbertura.tsx'), /pasta: 'boletins_mapa_empresas', quadro: 'abertura'/)
+  assert.match(ler('src/telas/DadosTela.tsx'), /<PainelTempoAbertura d=\{abertura\} \/>/)
+})
+
 teste('robô das escolas (INEP) guarda só o estado do cliente e lê cada tabela uma vez (dono 20/12)', async () => {
   // 20/12: o IDEB de todas as escolas do Brasil usava 1,7 GB (a cidade e o estado ao mesmo tempo: o dobro) e a coleta morria
   const inep = require('./inep')
