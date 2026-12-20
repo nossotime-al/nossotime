@@ -41,6 +41,7 @@ import { PainelDividaAtiva, statusDividaAtiva, type DividaAtivaDados } from './D
 import { PainelRoyalties, statusRoyalties, type RoyaltiesDados } from './Royalties'
 import { PainelVaar, statusVaar, type VaarDados } from './Vaar'
 import { PainelCadastur, statusCadastur, type CadasturDados } from './Cadastur'
+import { PainelRouanet, statusRouanet, type RouanetDados } from './Rouanet'
 import { PainelDespesaEstado, statusDespesaEstado, type DespesaEstadoDados } from './DespesaEstado'
 import { PainelServidores, statusServidores, type ServidoresDados } from './Servidores'
 import { PainelProducaoAgro, statusProducaoAgro, type ProducaoAgroDados } from './ProducaoAgro'
@@ -169,6 +170,7 @@ const FONTES = [
   // Sugestão 26 (dono escolheu a opção A, 15/12): emprego com carteira (Novo Caged), o mês primeiro. Gabinete e Trabalho.
   // Mapa da gestão (20/12): cultura, esporte e agropecuária pela MUNIC/ESTADIC do IBGE
   { id: 'cultura', nome: 'Cultura: órgão, plano, conselho e fundo', icone: 'livro', assunto: 'Cultura e esporte' },
+  { id: 'rouanet', nome: 'Lei Rouanet: projetos culturais', icone: 'livro', assunto: 'Cultura e esporte' },
   { id: 'esporte', nome: 'Esporte: órgão, programas e estrutura', icone: 'alvo', assunto: 'Cultura e esporte' },
   { id: 'agro', nome: 'Agropecuária: produção e apoio ao produtor', icone: 'grafico', areas: ['agricultura'], assunto: 'Agricultura' },
   { id: 'paa', nome: 'Agricultura familiar: PAA e cisternas', icone: 'grafico', areas: ['agricultura'], assunto: 'Agricultura' },
@@ -283,6 +285,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const roy = useNo<RoyaltiesDados>(`${base}/royalties`)
   const vaa = useNo<VaarDados>(`${base}/vaar`)
   const cad = useNo<CadasturDados>(`${base}/cadastur`)
+  const rou = useNo<RouanetDados>(`${base}/rouanet`)
   const prop = useNo<PropostasDados>(`${base}/propostas_convenio`)
   const prev = useNo<PrevidenciaDados>(`${base}/previdencia_isp`)
   const ifg = useNo<IfgfDados>(`${base}/ifgf`)
@@ -371,6 +374,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (id === 'royalties') return statusRoyalties(roy)
     if (id === 'vaar') return statusVaar(vaa)
     if (id === 'turismo') return statusCadastur(cad)
+    if (id === 'rouanet') return statusRouanet(rou)
     if (id === 'propostas') return statusPropostas(prop)
     if (id === 'previdencia') return statusPrevidencia(prev)
     if (id === 'ifgf') return statusIfgf(ifg)
@@ -509,6 +513,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       {atual === 'royalties' && <PainelRoyalties d={roy} />}
       {atual === 'vaar' && <PainelVaar d={vaa} />}
       {atual === 'turismo' && <PainelCadastur d={cad} />}
+      {atual === 'rouanet' && <PainelRouanet d={rou} />}
       {atual === 'propostas' && <PainelPropostas d={prop} />}
       {atual === 'previdencia' && <PainelPrevidencia d={prev} />}
       {atual === 'ifgf' && <PainelIfgf d={ifg} />}
