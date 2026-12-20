@@ -18,7 +18,7 @@ const path = require('path')
 
 const PASTA = path.join(os.tmpdir(), 'robo-arquivos')
 const MAX_REGISTRO = 200
-const LIMITE_BYTES = 80 * 1024 * 1024
+const LIMITE_BYTES = 150 * 1024 * 1024 // 20/12: a cobertura do MapBiomas por cidade já tem 78 MB
 
 function banco() {
   try {
