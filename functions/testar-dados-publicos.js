@@ -1331,6 +1331,28 @@ teste('Água de beber (SISAGUA, 20/12): colunas pelo nome, padrão da Portaria 8
   assert.match(ler('src/telas/DadosTela.tsx'), /<PainelSisagua d=\{sag\} \/>/)
 })
 
+teste('Empregos públicos (Atlas do Estado, IPEA, 20/12): estado por esfera e Poder, cidade por mil habitantes, RAIS incompleta vira alerta', async () => {
+  const m = require('./empregos-publicos')
+  const uf = m.tabela('ano;codigo;uf;vinculos_executivo_federal;vinculos_executivo_estadual;vinculos_executivo_municipal;vinculos_legislativo_federal;vinculos_legislativo_estadual;vinculos_legislativo_municipal;vinculos_judiciario_federal;vinculos_judiciario_estadual\n' +
+    '2011;27;AL;100;400;1000;0;10;50;20;30\n2021;27;AL;100;500;2000;0;10;60;20;30\n2021;26;PE;300;900;3000;0;20;90;40;60')
+  const e = m.resumirEstado(uf, 'AL')
+  assert.strictEqual(e.ano, 2021)
+  assert.strictEqual(e.total, 2720)
+  assert.deepStrictEqual(e.nivel, { federal: 120, estadual: 540, municipal: 2060 })
+  assert.strictEqual(e.ano_comparar, 2011)
+  assert.strictEqual(e.posicao, 2)
+  assert.strictEqual(m.num('2920.43'), 2920.43)
+  assert.strictEqual(m.num('5439,31'), 5439.31)
+  const cid = m.tabela('codigo;nome_municipio;ano;faixa;publico;federal;estadual;municipal;legislativo;executivo;judiciario\n2704302;Maceió;2021;5;1000;100;850;50;0;1000;0\n2700300;Arapiraca;2021;3;800;0;0;800;0;800;0\n2611606;Recife;2021;5;9;0;0;9;0;9;0')
+  const c = m.resumirCidades(cid, '27', '2704302', { 270430: 100000, 270030: 20000 })
+  assert.strictEqual(c.cidades_estado, 2, 'só as cidades do estado')
+  assert.strictEqual(c.cidade.municipal_por_mil, 0.5)
+  assert.strictEqual(c.cidade.posicao_municipal_por_mil, 2)
+  assert.strictEqual(c.mais_por_mil[0].nome, 'Arapiraca')
+  const fonte = require('fs').readFileSync(require('path').join(__dirname, 'empregos-publicos.js'), 'utf8')
+  assert.ok(/alerta_rais/.test(fonte) && /get-opcoes-download-serie/.test(fonte), 'acha o arquivo pela lista da série e avisa RAIS incompleta')
+})
+
 teste('robô das escolas (INEP) guarda só o estado do cliente e lê cada tabela uma vez (dono 20/12)', async () => {
   // 20/12: o IDEB de todas as escolas do Brasil usava 1,7 GB (a cidade e o estado ao mesmo tempo: o dobro) e a coleta morria
   const inep = require('./inep')

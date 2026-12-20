@@ -54,6 +54,7 @@ import { PainelTempoAbertura, statusTempoAbertura, type TempoAberturaDados } fro
 import { PainelIdsc, statusIdsc, type IdscDados } from './Idsc'
 import { PainelDespesaEstado, statusDespesaEstado, type DespesaEstadoDados } from './DespesaEstado'
 import { PainelServidores, statusServidores, type ServidoresDados } from './Servidores'
+import { PainelEmpregosPublicos, statusEmpregosPublicos, type EmpregosPublicosDados } from './EmpregosPublicos'
 import { PainelProducaoAgro, statusProducaoAgro, type ProducaoAgroDados } from './ProducaoAgro'
 import { PainelEmpresas, statusEmpresas, type EmpresasDados, PainelDesemprego, statusDesemprego, type DesempregoDados } from './EconomiaIbge'
 import { PainelComex, statusComex, type ComexDados } from './Exportacoes'
@@ -161,6 +162,8 @@ const FONTES = [
   { id: 'contasmandato', nome: 'Contas de fim de mandato', icone: 'contas', assunto: 'Contas e compras' },
   // Mapa da gestão, Pessoas (20/12): servidores por vínculo (IBGE MUNIC e ESTADIC)
   { id: 'servidores', nome: 'Servidores por vínculo', icone: 'equipe', assunto: 'Contas e compras' },
+  // Mapa da gestão (dono 20/12): empregos públicos por cidade e esfera, ano a ano (IPEA, Atlas do Estado)
+  { id: 'empregospublicos', nome: 'Empregos públicos', icone: 'equipe', assunto: 'Contas e compras' },
   // Mapa da gestão (20/12): previdência própria dos servidores (ISP do Ministério da Previdência)
   { id: 'ifgf', nome: 'Gestão fiscal (índice Firjan)', icone: 'contas', assunto: 'Contas e compras' },
   { id: 'previdencia', nome: 'Previdência dos servidores', icone: 'equipe', assunto: 'Contas e compras' },
@@ -299,6 +302,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const dva = useNo<DividaAtivaDados>(`${base}/divida_ativa`)
   const dpe = useNo<DespesaEstadoDados>(`${base}/despesa_estado`)
   const srv = useNo<ServidoresDados>(`${base}/servidores_vinculo`)
+  const epu = useNo<EmpregosPublicosDados>(`${base}/empregos_publicos`)
   const est = useNo<EstruturaDados>(`${base}/munic_estrutura`)
   const agp = useNo<ProducaoAgroDados>(`${base}/producao_agro`)
   const emp = useNo<EmpresasDados>(`${base}/empresas_cempre`)
@@ -399,6 +403,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (id === 'dividaativa') return statusDividaAtiva(dva)
     if (id === 'despesaestado') return statusDespesaEstado(dpe)
     if (id === 'servidores') return statusServidores(srv)
+    if (id === 'empregospublicos') return statusEmpregosPublicos(epu)
     if (id === 'direitos') return statusEstrutura(est, ['mulheres', 'direitos_humanos', 'primeira_infancia'])
     if (id === 'empresas') return statusEmpresas(emp)
     if (id === 'desemprego') return statusDesemprego(desemp)
@@ -544,6 +549,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       {atual === 'dividaativa' && <PainelDividaAtiva d={dva} />}
       {atual === 'despesaestado' && <PainelDespesaEstado d={dpe} />}
       {atual === 'servidores' && <PainelServidores d={srv} />}
+      {atual === 'empregospublicos' && <PainelEmpregosPublicos d={epu} />}
       {atual === 'direitos' && <EstruturaMunic d={est} blocos={['mulheres', 'direitos_humanos', 'primeira_infancia']} titulo="Mulheres, direitos humanos e infância" />}
       {atual === 'cultura' && <EstruturaMunic d={est} blocos={['cultura']} titulo="Cultura" />}
       {atual === 'esporte' && <EstruturaMunic d={est} blocos={['esporte']} titulo="Esporte" />}
