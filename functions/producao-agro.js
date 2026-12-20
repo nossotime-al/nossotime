@@ -79,6 +79,20 @@ async function coletarProducaoAgro(lugar, { buscar = fetch } = {}) {
     periodo_rotulo: `${ano}${ant ? ` (comparado com ${ant})` : ''} · ${lugar.nome}`,
     aviso: 'O IBGE fecha a produção do ano no segundo semestre do ano seguinte. Valor da produção é o que o produtor recebeu, não o lucro. A pesca no mar não entra (o IBGE só mede a criação, a aquicultura).',
   }
+  // Censo Agropecuário 2017 (6778 e 6779): estabelecimentos, agricultura familiar e quem recebe orientação técnica
+  try {
+    const fam = await sidra(`/t/6778${aqui}/v/183/p/all/c829/46302,46304/c309/10969/c218/46502/c12553/46523/c12517/113601/c220/110085`, buscar)
+    const ori = await sidra(`/t/6779${aqui}/v/183/p/all/c829/46302/c12567/41151,113111,112647/c12564/41145/c218/46502/c12771/45951/c800/41147`, buscar)
+    const v = (l, k, nome) => num(l.find((x) => x[k] === nome)?.V)
+    const total = v(fam, 'D4N', 'Total')
+    if (total) {
+      const familiar = v(fam, 'D4N', 'Agricultura familiar - sim')
+      const recebe = v(ori, 'D5N', 'Recebe')
+      const governo = v(ori, 'D5N', 'Governo (federal, estadual ou municipal)')
+      const pct = (a) => (a == null ? null : Math.round((a / total) * 1000) / 10)
+      r.censo = { ano: Number(fam[0]?.D3C) || 2017, estabelecimentos: total, familiar, pct_familiar: pct(familiar), orientacao: recebe, pct_orientacao: pct(recebe), orientacao_governo: governo, pct_governo: pct(governo) }
+    }
+  } catch { /* o Censo Agro é extra: se falhar, o resto segue */ }
   if (lugar.tipo === 'estado') {
     const cid = await sidra(`/t/5457/n6/in%20n3%20${String(lugar.codigo).slice(0, 2)}/v/215/p/${ano}/c782/0`, buscar).catch(() => [])
     r.cidades = cid.map((x) => ({ codigo: x.D1C, nome: nomeCidade(x.D1N), valor: (num(x.V) || 0) * 1000 })).filter((x) => x.valor > 0).sort((a, b) => b.valor - a.valor).slice(0, 15)
