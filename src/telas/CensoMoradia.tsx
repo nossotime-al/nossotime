@@ -117,3 +117,49 @@ export function PainelSaneamento({ d }: { d: SaneamentoDados | null | undefined 
     </section>
   )
 }
+
+/* Moradia precária (20/12): paredes, cortiço/degradada, muita gente por quarto, aluguel e cedidos (Censo 2022). */
+type Prec = { domicilios: number; paredes_ruins: number; paredes_ruins_pct: number; cortico_degradado: number; cortico_degradado_pct: number; adensado: number; adensado_pct: number; alugados: number; alugados_pct: number; cedidos: number; cedidos_pct: number }
+export type PrecariosDados = Prec & { local?: string; moradores_improvisados?: number | null; cidades?: (Prec & { codigo: string; nome: string })[]; aviso?: string; erro?: string; coletado_em?: number; fonte?: string; periodo_rotulo?: string }
+
+export function statusPrecarios(d: PrecariosDados | null | undefined) {
+  if (d === undefined) return 'carregando'
+  if (!d || d.domicilios == null) return d && d.erro ? 'a busca falhou; tenta de novo às 6h' : 'aguardando coleta'
+  return `${n(d.adensado)} casas com muita gente por quarto`
+}
+export function PainelPrecarios({ d }: { d: PrecariosDados | null | undefined }) {
+  const [todas, setTodas] = useState(false)
+  if (d === undefined) return null
+  if (!d || d.domicilios == null) return <Vazio tit="Moradia precária" d={d} />
+  const cidades = d.cidades ?? []
+  const vis = todas ? cidades : cidades.slice(0, 10)
+  const maior = Math.max(1, ...cidades.map((c) => c.adensado_pct))
+  return (
+    <section className="bloco dp-card dp-pagina">
+      <div className="dp-tit"><b>Moradia precária</b><small>Censo 2022, {n(d.domicilios)} casas ocupadas</small></div>
+      <div className="dp-kpis">
+        <div><b>{n(d.adensado)}</b><small>casas com mais de 3 pessoas por quarto ({um(d.adensado_pct)}%)</small></div>
+        <div><b>{n(d.paredes_ruins)}</b><small>casas com paredes precárias ({um(d.paredes_ruins_pct)}%)</small></div>
+        <div><b>{n(d.cortico_degradado)}</b><small>em cortiço ou prédio degradado ({um(d.cortico_degradado_pct)}%)</small></div>
+      </div>
+      <div className="dp-kpis">
+        <div><b>{um(d.alugados_pct)}%</b><small>das casas são alugadas ({n(d.alugados)})</small></div>
+        <div><b>{um(d.cedidos_pct)}%</b><small>moram em casa cedida ou emprestada ({n(d.cedidos)})</small></div>
+        {d.moradores_improvisados != null && <div><b>{n(d.moradores_improvisados)}</b><small>pessoas em moradia improvisada (barraca, rua, veículo)</small></div>}
+      </div>
+      {cidades.length > 0 && <>
+        <p className="dp-sec">CIDADES (MAIS GENTE POR QUARTO PRIMEIRO)</p>
+        {vis.map((c) => (
+          <div key={c.codigo} className="dp-linha">
+            <div className="dp-t"><span>{c.nome}</span><b>{um(c.adensado_pct)}%</b></div>
+            <div className="dp-trilho"><i style={{ width: `${Math.max(1, (c.adensado_pct / maior) * 100)}%` }} /></div>
+            <small className="dp-doenca-r">{n(c.adensado)} casas · paredes precárias {um(c.paredes_ruins_pct)}% · alugadas {um(c.alugados_pct)}%</small>
+          </div>
+        ))}
+        {cidades.length > 10 && <button className="dp-mais" onClick={() => setTodas(!todas)}>{todas ? 'Mostrar menos' : `Ver as ${n(cidades.length)} cidades`}</button>}
+      </>}
+      {d.aviso && <p className="dica">{d.aviso}</p>}
+      <Rodape d={d} />
+    </section>
+  )
+}

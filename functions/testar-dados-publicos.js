@@ -2265,6 +2265,16 @@ teste('impostos comparados (DCA, 20/12): usa a receita BRUTA (não a dedução d
   assert.strictEqual(Object.keys(m.ESTADOS).length, 27, 'faltou estado')
 })
 
+teste('moradia precária (Censo 2022, 20/12): soma só as paredes precárias e conta "mais de 3 por quarto"', () => {
+  const m = require('./censo-moradia')
+  const L = (cat, v) => ({ D1C: '1', D1N: 'X (AL)', D4C: cat, V: String(v) })
+  const r = m.lerPrecarios([L('13233', 1000), L('73073', 900), L('73074', 10), L('73076', 5), L('13226', 5)], [L('71975', 2), L('71977', 1), L('3247', 50)], [L('73090', 40), L('73089', 100)], [L('1055', 300), L('73553', 20), L('73126', 600)])
+  assert.strictEqual(r['1'].paredes_ruins, 20)
+  assert.strictEqual(r['1'].cortico_degradado, 3)
+  assert.strictEqual(r['1'].adensado_pct, 4)
+  assert.strictEqual(r['1'].alugados_pct, 30)
+})
+
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {
