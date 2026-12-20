@@ -70,11 +70,21 @@ async function arquivosPelasPaginas() {
   return out.sort((a, b) => b.ano - a.ano)
 }
 
+/** No arquivo resumido: o campo é o total de amostras analisadas ou o de amostras fora do padrão? Outro campo: ignora. */
+function tipoCampo(campo) {
+  if (!/amostra/.test(campo)) return null
+  if (/ausen|dentro|conform|satisf(?!.*insatisf)/.test(campo) && !/insatisf|fora|presen/.test(campo)) return null
+  if (/fora|insatisf|presen|acima|superior|inferior|abaixo|nao atend|em desacordo/.test(campo)) return 'fora'
+  if (/analisad|realizad|total|^numero de amostras$|^n.? ?de amostras$|quantidade de amostras$/.test(campo)) return 'total'
+  return null
+}
+
 const num = (v) => { const n = Number(String(v).replace(/\./g, '').replace(',', '.')); return Number.isFinite(n) ? n : null }
 
 /** Lê o CSV (em fluxo) e conta amostras e fora do padrão por cidade do estado, parâmetro e mês. */
 async function contar(linhas, uf) {
   let cab = null, idx = null, sep = ';'
+  const campos = new Map()
   const cidades = {}, meses = {}
   let lidas = 0
   for await (const l of linhas) {
@@ -83,7 +93,7 @@ async function contar(linhas, uf) {
       cab = l.replace(/^\uFEFF/, '').split(sep).map((c) => sem(c.replace(/^"|"$/g, '')))
       const acha = (...re) => { for (const r of re) { const i = cab.findIndex((c) => r.test(c)); if (i >= 0) return i } return -1 }
       idx = {
-        uf: acha(/^uf$/, /^sg_uf$/, /sigla.*uf/, /^estado$/), ibge: acha(/codigo.*ibge/, /^cod.*ibge/, /^co_?municipio/, /^ibge/), mun: acha(/^municipio$/, /nome.*municipio/),
+        uf: acha(/^uf$/, /^sg_uf$/, /sigla.*uf/, /^estado$/), ibge: acha(/codigo.*ibge/, /^cod.*ibge/, /^co_?municipio/, /^ibge/), mun: acha(/^municipio$/, /^no_municipio$/, /nome.*municipio/), campo: acha(/^campo$/),
         parametro: acha(/^parametro$/, /^no_parametro$/, /parametro/), resultado: acha(/^resultado$/, /^(ds|vl|de)_resultado$/, /resultado/, /^valor$/), mes: acha(/mes de referencia/, /^mes/, /(^|_)mes(_|$)/, /mes_referencia/), ano: acha(/ano de referencia/, /^ano$/, /(^|_)ano(_|$)/, /ano_referencia/),
       }
       console.log(`SISAGUA cabeçalho: ${cab.join(' | ').slice(0, 2500)} · usadas ${JSON.stringify(idx)}`)
@@ -94,15 +104,31 @@ async function contar(linhas, uf) {
     if (c[idx.uf] !== uf) continue
     const par = PARAMETROS.find((p) => p.busca.test(sem(c[idx.parametro])))
     if (!par) continue
+    // 20/12: o arquivo real vem RESUMIDO: cada linha é um "campo" (ex.: amostras analisadas, amostras fora do padrão) e
+    // o "valor" é a quantidade. Sem a coluna campo, cada linha é uma análise (formato antigo).
+    let soma = 1, fora
+    if (idx.campo >= 0) {
+      const campo = sem(c[idx.campo])
+      if (campos.size < 80) campos.set(`${par.id}: ${campo}`, (campos.get(`${par.id}: ${campo}`) || 0) + 1)
+      const tipo = tipoCampo(campo)
+      if (!tipo) continue
+      const n = num(c[idx.resultado])
+      if (n == null || n < 0) continue
+      soma = n; fora = tipo === 'fora'
+    } else {
+      const v = sem(c[idx.resultado]), n = num(c[idx.resultado])
+      fora = par.fora(v, n)
+    }
     lidas++
-    const v = sem(c[idx.resultado]), n = num(c[idx.resultado])
-    const fora = par.fora(v, n)
     const cod = String(c[idx.ibge] || '').slice(0, 6)
     const cid = (cidades[cod] ||= { nome: idx.mun >= 0 ? c[idx.mun] : cod, total: 0, fora: 0, par: {} })
     const mes = idx.mes >= 0 ? String(c[idx.mes]).padStart(2, '0') : ''
-    for (const alvo of [cid, (meses[`${cod}|${mes}`] ||= { total: 0, fora: 0 })]) { alvo.total++; if (fora) alvo.fora++ }
-    const p = (cid.par[par.id] ||= { total: 0, fora: 0 }); p.total++; if (fora) p.fora++
+    const p = (cid.par[par.id] ||= { total: 0, fora: 0 })
+    for (const alvo of [cid, (meses[`${cod}|${mes}`] ||= { total: 0, fora: 0 }), p]) {
+      if (idx.campo >= 0) { if (fora) alvo.fora += soma; else alvo.total += soma } else { alvo.total++; if (fora) alvo.fora++ }
+    }
   }
+  if (campos.size) console.log(`SISAGUA campos (${uf}): ${[...campos].map(([k, n]) => `${k} (${n})`).join(' · ').slice(0, 3000)}`)
   if (!cab) throw new Error('o arquivo do SISAGUA veio vazio')
   return { cidades, meses, lidas }
 }
@@ -156,4 +182,4 @@ async function coletarSisagua(lugar, { antigo } = {}) {
   throw erro || new Error('nenhum arquivo do SISAGUA lido')
 }
 
-module.exports = { coletarSisagua, contar, resumir, arquivos, PARAMETROS, _paraTeste }
+module.exports = { coletarSisagua, contar, resumir, arquivos, tipoCampo, PARAMETROS, _paraTeste }

@@ -1190,7 +1190,7 @@ const FONTES = [
     id: 'sisagua',
     nome: 'Qualidade da água de beber (SISAGUA)',
     intervaloDias: 7,
-    versao: 1,
+    versao: 2, // 20/12: arquivo resumido (campo e valor)
     coletar: (lugar, { antigo }) => require('./sisagua').coletarSisagua(lugar, { antigo }),
   },
 ]
