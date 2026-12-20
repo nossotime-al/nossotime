@@ -90,4 +90,64 @@ async function coletarSaneamentoCenso(lugar, { buscar = fetch } = {}) {
   return { ...base, local: 'estado', valor: v.esgoto_rede, ...v, cidades }
 }
 
-module.exports = { coletarFavelas, coletarSaneamentoCenso, lerPercentuais, nomeCidade, ITENS }
+/* ------------------------------------------------------------------ moradia precária (20/12) */
+// 9928: paredes e tipo do domicílio; 9933: moradores por dormitório; 9867: moradores em domicílio improvisado (só estado)
+const PAREDE_RUIM = ['73074', '73076', '2876', '13226'] // taipa sem revestimento, madeira aproveitada, outro material, sem parede
+const TIPO_RUIM = ['71975', '71977'] // casa de cômodos ou cortiço, estrutura residencial degradada
+
+/** Linhas do SIDRA por lugar (D1C) e categoria (D4C) → { lugar: { categoria: valor } }. */
+function porLugarCategoria(linhas, col = 'D4C') {
+  const o = {}
+  for (const x of linhas) { const l = (o[x.D1C] = o[x.D1C] || { nome: nomeCidade(x.D1N) }); l[x[col]] = num(x.V) || 0 }
+  return o
+}
+/** Junta as três tabelas num resumo por lugar. */
+function lerPrecarios(paredes, tipos, dorm, ocup) {
+  const P = porLugarCategoria(paredes), T = porLugarCategoria(tipos), D = porLugarCategoria(dorm), O = porLugarCategoria(ocup)
+  const saida = {}
+  for (const [cod, p] of Object.entries(P)) {
+    const total = p['13233'] || 0
+    if (!total) continue
+    const pct = (v) => Math.round((v / total) * 1000) / 10
+    const t = T[cod] || {}, d = D[cod] || {}, o = O[cod] || {}
+    const paredes_ruins = PAREDE_RUIM.reduce((s, c) => s + (p[c] || 0), 0)
+    const cortico = TIPO_RUIM.reduce((s, c) => s + (t[c] || 0), 0)
+    saida[cod] = {
+      nome: p.nome, domicilios: total,
+      paredes_ruins, paredes_ruins_pct: pct(paredes_ruins),
+      cortico_degradado: cortico, cortico_degradado_pct: pct(cortico),
+      adensado: d['73090'] || 0, adensado_pct: pct(d['73090'] || 0),
+      alugados: o['1055'] || 0, alugados_pct: pct(o['1055'] || 0),
+      cedidos: o['73553'] || 0, cedidos_pct: pct(o['73553'] || 0),
+    }
+  }
+  return saida
+}
+async function precarios(nivel, buscar) {
+  const base = `/v/381/p/2022`
+  const paredes = await sidra(`/t/9928${nivel}${base}/c137/all/c63/95826/c125/2932`, buscar)
+  const tipos = await sidra(`/t/9928${nivel}${base}/c137/13233/c63/95826/c125/all`, buscar)
+  const dorm = await sidra(`/t/9933${nivel}${base}/c1975/all/c63/95826/c125/2932`, buscar)
+  const ocup = await sidra(`/t/9928${nivel}${base}/c137/13233/c63/all/c125/2932`, buscar)
+  // A coluna da categoria que varia é a D4 nas paredes, D6 nos tipos, D4 no dormitório e D5 na ocupação
+  const fix = (linhas, col) => linhas.map((x) => ({ ...x, D4C: x[col] }))
+  return lerPrecarios(fix(paredes, 'D4C'), fix(tipos, 'D6C'), fix(dorm, 'D4C'), fix(ocup, 'D5C'))
+}
+
+async function coletarPrecarios(lugar, { buscar = fetch } = {}) {
+  const meu = Object.values(await precarios(onde(lugar), buscar))[0]
+  if (!meu) throw new Error('O IBGE não trouxe os domicílios do Censo 2022 para o lugar')
+  const base = { fonte: 'IBGE · Censo 2022 (características dos domicílios)', periodo_rotulo: `Censo 2022 · ${lugar.nome}`, unidade: 'domicílios com mais de 3 moradores por dormitório',
+    aviso: 'Em casas ocupadas no Censo 2022. Paredes precárias = taipa sem reboco, madeira aproveitada, outro material ou sem parede. Muita gente por quarto = mais de 3 moradores por dormitório (o IBGE e a Fundação João Pinheiro usam essa medida no déficit habitacional).' }
+  const { nome, ...v } = meu
+  if (lugar.tipo !== 'estado') return { ...base, local: 'cidade', valor: v.adensado, ...v }
+  let improvisados = null
+  try {
+    const im = await sidra(`/t/9867${onde(lugar)}/v/13064/p/2022/c125/2932/c58/95253/c2/6794`, buscar)
+    improvisados = num(im[0]?.V)
+  } catch { improvisados = null }
+  const cidades = Object.entries(await precarios(cidadesDe(lugar), buscar)).map(([codigo, x]) => ({ codigo, ...x })).sort((a, b) => b.adensado_pct - a.adensado_pct)
+  return { ...base, local: 'estado', valor: v.adensado, ...v, moradores_improvisados: improvisados, cidades }
+}
+
+module.exports = { coletarFavelas, coletarSaneamentoCenso, coletarPrecarios, lerPrecarios, lerPercentuais, nomeCidade, ITENS }

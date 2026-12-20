@@ -40,7 +40,7 @@ import { PainelPropostas, statusPropostas, type PropostasDados } from './Propost
 import { PainelPrevidencia, statusPrevidencia, type PrevidenciaDados } from './Previdencia'
 import { PainelIfgf, statusIfgf, type IfgfDados } from './Ifgf'
 import { EstruturaMunic, statusEstrutura, type EstruturaDados } from './EstruturaMunic'
-import { PainelFavelas, statusFavelas, type FavelasDados, PainelSaneamento, statusSaneamento, type SaneamentoDados } from './CensoMoradia'
+import { PainelFavelas, statusFavelas, type FavelasDados, PainelSaneamento, statusSaneamento, type SaneamentoDados, PainelPrecarios, statusPrecarios, type PrecariosDados } from './CensoMoradia'
 import { PainelCvli, statusCvli, type CvliBairros } from './CvliBairros'
 import './dados-publicos.css'
 
@@ -141,6 +141,7 @@ const FONTES = [
   { id: 'transito', nome: 'Mortes no trânsito', icone: 'alerta', assunto: 'Mobilidade' },
   // Mapa da gestão, Habitação e Saneamento (20/12): Censo 2022
   { id: 'favelas', nome: 'Favelas e comunidades urbanas', icone: 'equipe', assunto: 'Habitação' },
+  { id: 'moradia', nome: 'Moradia precária', icone: 'equipe', assunto: 'Habitação' },
   { id: 'saneamento', nome: 'Água, esgoto e lixo nas casas', icone: 'grafico', assunto: 'Saneamento' },
   // Sugestão 26 (dono escolheu a opção A, 15/12): emprego com carteira (Novo Caged), o mês primeiro. Gabinete e Trabalho.
   // Mapa da gestão (20/12): cultura, esporte e agropecuária pela MUNIC/ESTADIC do IBGE
@@ -248,6 +249,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const ifg = useNo<IfgfDados>(`${base}/ifgf`)
   const tr = useNo<HomicidiosDados>(`${base}/transito_obitos`)
   const fv = useNo<FavelasDados>(`${base}/censo_favelas`)
+  const prc = useNo<PrecariosDados>(`${base}/censo_precarios`)
   const sanea = useNo<SaneamentoDados>(`${base}/censo_saneamento`)
   const metas = useMetas()
   const dadosMetas = { ed, pn, sc, alfa }
@@ -325,6 +327,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (id === 'agro') return agp ? statusProducaoAgro(agp) : statusEstrutura(est, ['agropecuaria'])
     if (id === 'transito') return statusHomicidios(tr)
     if (id === 'favelas') return statusFavelas(fv)
+    if (id === 'moradia') return statusPrecarios(prc)
     if (id === 'saneamento') return statusSaneamento(sanea)
     if (id === 'emendas') { const t = area ? minhas : em?.total; return em ? (t ? reais(t.empenhado) : 'nenhuma') : 'aguardando coleta' }
     return 'em breve'
@@ -453,6 +456,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       {atual === 'transito' && <PainelHomicidios d={tr} estado={lugar?.tipo === 'estado'} tipo="transito" />}
       {atual === 'favelas' && <PainelFavelas d={fv} />}
       {atual === 'favelas' && <EstruturaMunic d={est} blocos={['habitacao']} />}
+      {atual === 'moradia' && <PainelPrecarios d={prc} />}
       {atual === 'saneamento' && <PainelSaneamento d={sanea} />}
       {atual === 'saneamento' && <EstruturaMunic d={est} blocos={['meio_ambiente']} />}
       {atual === 'cauc' && <PainelCauc d={ca} area={area} local={lugar?.tipo === 'estado' ? (lugar?.nome || nomeOrg) : `Prefeitura de ${lugar?.nome || nomeOrg}`} />}
