@@ -1295,6 +1295,8 @@ teste('Água de beber (SISAGUA, 20/12): colunas pelo nome, padrão da Portaria 8
   const m = require('./sisagua')
   const fonteSis = require('fs').readFileSync(require('path').join(__dirname, 'sisagua.js'), 'utf8')
   assert.ok(/arquivosPelasPaginas\(\)/.test(fonteSis) && /404/.test(fonteSis), 'API do portal com 404 tem que cair na leitura das páginas do site (20/12)')
+  // 20/12: o arquivo real vem com nomes de banco (sg_uf, co_municipio_ibge, no_municipio...)
+  { const r = await m.contar(['no_regiao;sg_uf;co_municipio_ibge;no_municipio;nu_ano;nu_mes;no_parametro;ds_resultado', 'NE;AL;270430;Maceió;2026;1;Turbidez;9'], 'AL'); assert.ok(r && JSON.stringify(r).includes('270430'), 'colunas com nome de banco (sg_uf) têm que ser lidas') }
   const cab = 'Região;UF;Código IBGE;Município;Ano de referência;Mês de referência;Parâmetro;Resultado'
   const l = (uf, cod, mun, mes, par, res) => `NE;${uf};${cod};${mun};2026;${mes};${par};${res}`
   const linhas = [cab]
