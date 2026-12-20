@@ -39,6 +39,7 @@ import { PainelAguaEsgoto, statusAguaEsgoto, type AguaEsgotoDados } from './Agua
 import { PainelLixo, statusLixo, type LixoDados } from './LixoSinisa'
 import { PainelDividaAtiva, statusDividaAtiva, type DividaAtivaDados } from './DividaAtiva'
 import { PainelRoyalties, statusRoyalties, type RoyaltiesDados } from './Royalties'
+import { PainelVaar, statusVaar, type VaarDados } from './Vaar'
 import { PainelDespesaEstado, statusDespesaEstado, type DespesaEstadoDados } from './DespesaEstado'
 import { PainelServidores, statusServidores, type ServidoresDados } from './Servidores'
 import { PainelProducaoAgro, statusProducaoAgro, type ProducaoAgroDados } from './ProducaoAgro'
@@ -103,6 +104,8 @@ const FONTES = [
   { id: 'educmerenda', nome: 'Educação e merenda', icone: 'livro', areas: ['educacao'], assunto: 'Educação' },
   // Item 5 da varredura (dono aprovou 16/12): Criança Alfabetizada, SAEB e estrutura das escolas, no fim da Educação.
   { id: 'aprendizagem', nome: 'Aprendizagem e escolas', icone: 'escolas', areas: ['educacao'], assunto: 'Educação' },
+  // Mapa da gestão (20/12): VAAR do Fundeb, condições e valor.
+  { id: 'vaar', nome: 'VAAR do Fundeb', icone: 'dinheiro', areas: ['educacao'], assunto: 'Educação' },
   // Assistência social. Secretário vê só a pasta dele (dono 11/12); Prefeito, Governador, Gabinete e super secretaria veem tudo
   { id: 'assistencia', nome: 'Assistência Social', icone: 'equipe', areas: ['assistencia-social'], assunto: 'Assistência social' },
   { id: 'convivencia', nome: 'Serviço de convivência dos CRAS', icone: 'equipe', areas: ['assistencia-social'], assunto: 'Assistência social' },
@@ -276,6 +279,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const aer = useNo<AeroportoDados>(`${base}/aeroporto`)
   const faf = useNo<FundoDados>(`${base}/fundo_a_fundo`)
   const roy = useNo<RoyaltiesDados>(`${base}/royalties`)
+  const vaa = useNo<VaarDados>(`${base}/vaar`)
   const prop = useNo<PropostasDados>(`${base}/propostas_convenio`)
   const prev = useNo<PrevidenciaDados>(`${base}/previdencia_isp`)
   const ifg = useNo<IfgfDados>(`${base}/ifgf`)
@@ -362,6 +366,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (id === 'aeroporto') return statusAeroporto(aer)
     if (id === 'fundoafundo') return statusFundo(faf)
     if (id === 'royalties') return statusRoyalties(roy)
+    if (id === 'vaar') return statusVaar(vaa)
     if (id === 'propostas') return statusPropostas(prop)
     if (id === 'previdencia') return statusPrevidencia(prev)
     if (id === 'ifgf') return statusIfgf(ifg)
@@ -498,6 +503,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       {atual === 'aeroporto' && <PainelAeroporto d={aer} />}
       {atual === 'fundoafundo' && <PainelFundo d={faf} />}
       {atual === 'royalties' && <PainelRoyalties d={roy} />}
+      {atual === 'vaar' && <PainelVaar d={vaa} />}
       {atual === 'propostas' && <PainelPropostas d={prop} />}
       {atual === 'previdencia' && <PainelPrevidencia d={prev} />}
       {atual === 'ifgf' && <PainelIfgf d={ifg} />}

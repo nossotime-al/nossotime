@@ -230,6 +230,9 @@ QUADROS.obras = ['obras_federais']
 QUADROS.aprendizagem = ['educacao_aprendizagem', 'educacao_inep']
 NOMES_QUADRO.aprendizagem = 'Aprendizagem e escolas (INEP): Criança Alfabetizada (% alfabetizados no 2º ano e meta da rede), notas do SAEB por série e disciplina comparadas com o Brasil, e estrutura das escolas (internet, biblioteca, quadra, acessibilidade, água, esgoto, energia)'
 AREA_QUADRO.aprendizagem = 'educacao'
+QUADROS.vaar = ['vaar']
+NOMES_QUADRO.vaar = 'VAAR do Fundeb (FNDE): se a rede cumpre as 5 condições da lei (diretor por mérito, 80% nas provas do SAEB, redução das desigualdades, ICMS ligado à aprendizagem, currículo da BNCC), se evoluiu nos indicadores de atendimento e aprendizagem, valor previsto no ano e no anterior, e as cidades do estado que recebem e as que ficaram de fora com o motivo'
+AREA_QUADRO.vaar = 'educacao'
 // Item 6 da varredura (dono 16/12): contas de fim de mandato (dívida, caixa, restos a pagar e CAPAG); todos veem
 QUADROS.contasmandato = ['contas_mandato']
 // Item 7 da varredura (dono 16/12): chuva e defesa civil; todos veem
