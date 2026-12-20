@@ -1300,7 +1300,8 @@ teste('Água de beber (SISAGUA, 20/12): colunas pelo nome, padrão da Portaria 8
   { const r = await m.contar(['no_regiao;sg_uf;co_municipio_ibge;no_municipio;nu_ano;nu_mes;no_parametro;ds_resultado', 'NE;AL;270430;Maceió;2026;1;Turbidez;9'], 'AL'); assert.ok(r && JSON.stringify(r).includes('270430'), 'colunas com nome de banco (sg_uf) têm que ser lidas') }
   { // 20/12: arquivo resumido (parametro | campo | valor): soma as quantidades, total x fora
     const r = await m.contar(['sg_uf;co_municipio_ibge;no_municipio;nu_ano;nu_mes;parametro;campo;valor',
-      'AL;270430;Maceió;2026;1;Turbidez;Número de amostras analisadas;100', 'AL;270430;Maceió;2026;1;Turbidez;Número de amostras fora do padrão;7',
+      'AL;270430;Maceió;2026;1;Turbidez;Número de amostras analisadas;100', 'AL;270430;Maceió;2026;1;Turbidez;Número de dados > 5,0 uT;7',
+      'AL;270430;Maceió;2026;1;Turbidez;Número de dados > 1,0 uT;30', 'AL;270430;Maceió;2026;1;Turbidez;Número de dados <= 5,0 uT;93',
       'AL;270430;Maceió;2026;1;Turbidez;Mediana;0,8'], 'AL')
     const c = r.cidades['270430']
     assert.ok(c && c.total === 100 && c.fora === 7 && c.nome === 'Maceió', 'arquivo resumido do SISAGUA: soma amostras analisadas e fora do padrão')
