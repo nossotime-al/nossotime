@@ -23,7 +23,7 @@ function contar(v, prof = 0) {
 const PAG = ['datasus', 'datasus2', 'educacao', 'educmerenda', 'aprendizagem', 'enem', 'vaar', 'assistencia', 'convivencia', 'direitos', 'disque100', 'ivs', 'fome', 'beneficios', 'seguranca', 'cvli', 'presidios', 'homicidios', 'guarda', 'emendas', 'emendaspix', 'transferencias', 'convenios', 'propostas', 'programas', 'fundoafundo', 'royalties', 'repasses', 'siconfi', 'arrecadacao', 'impostoscomp', 'dividaativa', 'despesaestado', 'cauc', 'contasmandato', 'servidores', 'empregospublicos', 'previdencia', 'ifgf', 'compras', 'obras', 'chuva', 'risco', 'seca', 'queimadas', 'mapbiomas', 'frota', 'transito', 'rodovias', 'favelas', 'moradia', 'mcmv', 'saneamento', 'aguaesgoto', 'agua', 'lixo', 'cultura', 'rouanet', 'esporte', 'agro', 'paa', 'credito', 'precosagro', 'emprego', 'desemprego', 'empresas', 'empresascnpj', 'abertura', 'exportacoes', 'aeroporto', 'turismo', 'ibge', 'ips', 'idsc'] // mesma ordem das páginas por assunto (dono 16/12)
 const dia = (t) => (t ? new Date(t).toLocaleString('pt-BR', { timeZone: 'America/Maceio', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '-')
 ;(async () => {
-  const clientes = Object.values((await admin.database().ref('timeadm/clientes').get()).val() || {}).filter((c) => c && c.id && c.status !== 'suspenso')
+  const clientes = Object.values((await admin.database().ref('timeadm/clientes').get()).val() || {}).filter((c) => c && c.id && c.status !== 'suspenso' && !c.demo)
   const insts = [...new Set(clientes.map(instituicaoDe))].filter((i) => !/teste/.test(i))
   const interv = Object.fromEntries(FONTES.map((f) => [f.id, f.intervaloDias || 1]))
   for (const inst of insts) {

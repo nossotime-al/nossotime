@@ -12,7 +12,7 @@ const H = 3600e3
 async function reenviar(agora = Date.now()) {
   const db = admin.database()
   // instituições pelos clientes do Time ADM (sem baixar o banco inteiro)
-  const clientes = Object.values((await db.ref('timeadm/clientes').get()).val() || {}).filter((c) => c && c.id && c.status !== 'suspenso')
+  const clientes = Object.values((await db.ref('timeadm/clientes').get()).val() || {}).filter((c) => c && c.id && c.status !== 'suspenso' && !c.demo)
   const insts = [...new Set(clientes.map(instituicaoDe))]
   let n = 0
   for (const inst of insts) {
