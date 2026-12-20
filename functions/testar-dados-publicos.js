@@ -1403,6 +1403,27 @@ teste('MapBiomas (20/12): acha as 2 planilhas na página, lê só o estado, cobe
   assert.deepStrictEqual(linhas, [{ state: 'Alagoas', geocode: '2704302', y2025: '12.5' }], 'só as linhas do estado')
 })
 
+teste('Patrimônio tombado (IPHAN, 20/12): cabeçalho na 2ª linha, tombado x em andamento x negado, cidade e posição do estado', async () => {
+  const m = require('./patrimonio-iphan')
+  const linhas = [['TRAMITAÇÃO', null, 'INFORMAÇÕES SOBRE O BEM'],
+    ['Localização processo', 'Processo administrativo', 'UF', 'Município', 'Classificação', 'Nome atribuído', 'Processo "T"', 'Ano de abertura', 'Estágio da Instrução (Portaria 11/86)', 'Código SICG', 'x', 'x', 'x', 'x', 'x', 'Ano tombamento (inscrição)'],
+    ['A', null, 'AL', 'Penedo', 'Edificação', 'Igreja A', '1', '1941', 'TOMBADO', 'c', null, null, null, null, null, '1941'],
+    ['A', null, 'AL', 'Maceió', 'Conjunto Urbano', 'Vila B', '2', '1987', 'INSTRUÇÃO'],
+    ['A', null, 'AL', 'Maceió', 'Edificação', 'Teatro C', '3', '1963', 'INDEFERIDO'],
+    ['A', null, 'AL', 'Maceió', 'Acervo', 'Coleção D', '4', '2020', 'HOMOLOGADO'],
+    ['A', null, 'AL', 'Maceió', 'Edificação', 'Casa E', '5', '1970', 'TOMBAMENTO CANCELADO'],
+    ['A', null, 'PE', 'Recife', 'Edificação', 'Igreja F', '6', '1938', 'TOMBADO', 'c', null, null, null, null, null, '1938'],
+    ['A', null, 'PE', 'Olinda', 'Edificação', 'Igreja G', '7', '1938', 'TOMBADO', 'c', null, null, null, null, null, '1938']]
+  const r = m.resumir(m.bens(linhas), 'AL', 'Maceió')
+  assert.strictEqual(r.brasil_tombados, 3)
+  assert.strictEqual(r.estado.tombados, 1)
+  assert.strictEqual(r.estado.posicao, 2)
+  assert.strictEqual(r.cidade.tombados, 0)
+  assert.strictEqual(r.cidade.em_andamento, 2, 'instrução e homologado contam como andamento; cancelado e negado não')
+  assert.strictEqual(r.cidade.outros.length, 2)
+  assert.strictEqual(r.estado.bens[0].ano, 1941)
+})
+
 teste('robô das escolas (INEP) guarda só o estado do cliente e lê cada tabela uma vez (dono 20/12)', async () => {
   // 20/12: o IDEB de todas as escolas do Brasil usava 1,7 GB (a cidade e o estado ao mesmo tempo: o dobro) e a coleta morria
   const inep = require('./inep')

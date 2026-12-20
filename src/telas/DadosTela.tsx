@@ -45,6 +45,7 @@ import { PainelVaar, statusVaar, type VaarDados } from './Vaar'
 import { PainelEnem, statusEnem, type EnemDados } from './Enem'
 import { PainelCadastur, statusCadastur, type CadasturDados } from './Cadastur'
 import { PainelRouanet, statusRouanet, type RouanetDados } from './Rouanet'
+import { PainelPatrimonio, statusPatrimonio, type PatrimonioDados } from './Patrimonio'
 import { PainelConab, statusConab, type ConabDados } from './Conab'
 import { PainelDisque100, statusDisque100, type Disque100Dados } from './Disque100'
 import { PainelIvs, statusIvs, type IvsDados } from './Ivs'
@@ -196,6 +197,8 @@ const FONTES = [
   // Mapa da gestão (20/12): cultura, esporte e agropecuária pela MUNIC/ESTADIC do IBGE
   { id: 'cultura', nome: 'Cultura: órgão, plano, conselho e fundo', icone: 'livro', assunto: 'Cultura e esporte' },
   { id: 'rouanet', nome: 'Lei Rouanet: projetos culturais', icone: 'livro', assunto: 'Cultura e esporte' },
+  // Mapa da gestão (dono 20/12): patrimônio tombado pelo IPHAN
+  { id: 'patrimonio', nome: 'Patrimônio tombado (IPHAN)', icone: 'livro', assunto: 'Cultura e esporte' },
   { id: 'esporte', nome: 'Esporte: órgão, programas e estrutura', icone: 'alvo', assunto: 'Cultura e esporte' },
   { id: 'agro', nome: 'Agropecuária: produção e apoio ao produtor', icone: 'grafico', areas: ['agricultura'], assunto: 'Agricultura' },
   { id: 'paa', nome: 'Agricultura familiar: PAA e cisternas', icone: 'grafico', areas: ['agricultura'], assunto: 'Agricultura' },
@@ -322,6 +325,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const enem = useNo<EnemDados>(`${base}/enem_escolas`)
   const cad = useNo<CadasturDados>(`${base}/cadastur`)
   const rou = useNo<RouanetDados>(`${base}/rouanet`)
+  const pat = useNo<PatrimonioDados>(`${base}/patrimonio_iphan`)
   const cnb = useNo<ConabDados>(`${base}/conab_agro`)
   const d100 = useNo<Disque100Dados>(`${base}/disque100`)
   const ivs = useNo<IvsDados>(`${base}/ivs_idhm`)
@@ -424,6 +428,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (id === 'enem') return statusEnem(enem)
     if (id === 'turismo') return statusCadastur(cad)
     if (id === 'rouanet') return statusRouanet(rou)
+    if (id === 'patrimonio') return statusPatrimonio(pat)
     if (id === 'precosagro') return statusConab(cnb)
     if (id === 'disque100') return statusDisque100(d100)
     if (id === 'ivs') return statusIvs(ivs)
@@ -575,6 +580,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       {atual === 'enem' && <PainelEnem d={enem} />}
       {atual === 'turismo' && <PainelCadastur d={cad} />}
       {atual === 'rouanet' && <PainelRouanet d={rou} />}
+      {atual === 'patrimonio' && <PainelPatrimonio d={pat} />}
       {atual === 'precosagro' && <PainelConab d={cnb} />}
       {atual === 'disque100' && <PainelDisque100 d={d100} />}
       {atual === 'ivs' && <PainelIvs d={ivs} />}
