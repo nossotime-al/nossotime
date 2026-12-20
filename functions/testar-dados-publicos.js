@@ -1424,6 +1424,26 @@ teste('Patrimônio tombado (IPHAN, 20/12): cabeçalho na 2ª linha, tombado x em
   assert.strictEqual(r.estado.bens[0].ano, 1941)
 })
 
+teste('Calendário de plantio (ZARC, 20/12): fluxo filtra o estado, menor risco entre solos, janelas legíveis, safra certa', async () => {
+  const z = require('./zarc')
+  const decs = (a) => Array.from({ length: 36 }, (_, i) => a[i] ?? '').join(';')
+  const h = 'Nome_cultura;SafraIni;SafraFin;Cod_Cultura;Cod_Ciclo;Cod_Solo;geocodigo;UF;municipio;Cod_Outros_Manejos;Nome_Outros_Manejos;Cod_Clima;Nome_Clima;Cod_Munic;Cod_Meso;Cod_Micro;Portaria;' + Array.from({ length: 36 }, (_, i) => 'dec' + (i + 1)).join(';')
+  const r = (c, solo, geo, uf, mun, d) => `${c};2026;2027;1;20;${solo};${geo};${uf};${mun};1;Sequeiro;0;x;1;1;1;Portaria 10;` + decs(d)
+  const a = Array(36).fill(''); for (let i = 9; i < 18; i++) a[i] = i < 12 ? 40 : 20
+  const b = Array(36).fill(''); for (let i = 10; i < 15; i++) b[i] = 30
+  const txt = [h, r('Milho', 1, '2704302', 'AL', 'Maceió', a), r('Milho', 2, '2704302', 'AL', 'Maceió', b), r('Feijão', 1, '2700300', 'AL', 'Arapiraca', a), r('Milho', 1, '2611606', 'PE', 'Recife', a)].join('\r\n')
+  const lido = await z.lerFluxo([Buffer.from(txt, 'latin1')], 'AL', '2704302', '27')
+  const res = z.resumir(lido, { ini: 2026, fim: 2027 })
+  assert.strictEqual(res.estado.cidades, 2, 'Recife (PE) fica fora')
+  assert.strictEqual(res.cidade.lista.length, 1)
+  assert.strictEqual(res.cidade.lista[0].decs, '---------433222222------------------', 'menor risco de cada decêndio entre os solos')
+  assert.deepStrictEqual(res.cidade.lista[0].janelas20, ['1º dec. de mai a 3º dec. de jun'])
+  assert.ok(res.estado.lista.some((x) => x.cultura === 'Feijão'), 'acento do latin-1 preservado')
+  assert.strictEqual(z.risco('2'), 30)
+  const s = z.escolherSafra([{ name: 'Safra 2025/2026', url: 'https://x/b-2025-2026.csv' }, { name: 'Safra 2026/2027', url: 'https://x/a-2026-2027.csv' }, { name: 'Safra 2027/2028', url: 'https://x/c-2027-2028.csv' }], new Date('2026-12-20'))
+  assert.strictEqual(s.ini, 2026, 'safra que já começou, não a do ano que vem')
+})
+
 teste('robô das escolas (INEP) guarda só o estado do cliente e lê cada tabela uma vez (dono 20/12)', async () => {
   // 20/12: o IDEB de todas as escolas do Brasil usava 1,7 GB (a cidade e o estado ao mesmo tempo: o dobro) e a coleta morria
   const inep = require('./inep')
