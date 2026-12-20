@@ -1904,6 +1904,33 @@ teste('Robô de arquivos (dono 19/12): baixa, lê e APAGA o arquivo (mesmo se a 
   assert.ok(/'rx_boletim'/.test(ler('src/telas/RaioxSaude.tsx')) && /<BoletimEstado b=\{bol\}/.test(ler('src/telas/RaioxSaude.tsx')), 'cartão do boletim na Saúde')
   assert.ok(/timeadm\/robo_arquivos/.test(ler('functions/robo-arquivos.js')), 'registro do robô no Time ADM')
 })
+
+teste('Robô lê o mapa do boletim por cidade (dono 19/12: "tirar print e separar por cidade"): encaixa o mapa do IBGE e lê a cor de cada cidade', () => {
+  const m = require('./mapas-pdf')
+  // 5 cidades de formatos diferentes (não dá para encaixar em outra posição)
+  const R = (codigo, x0, x1, y0, y1) => ({ codigo, aneis: [[[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]]] })
+  const geo = [R('1', -36, -35.7, -9, -9.4), R('2', -35.7, -35, -9, -9.4), R('3', -36, -35.4, -9.4, -10), R('4', -35.4, -35, -9.4, -9.7), R('5', -35.4, -35, -9.7, -10)]
+  const cores = [[255, 255, 255], [190, 212, 125], [255, 253, 140], [255, 125, 125]]
+  const faixa = { 1: 0, 2: 1, 3: 2, 4: 3, 5: 1 }
+  const W = 420, H = 330, s = 260, tx = 30, ty = 12
+  const k = Math.cos((-9.5 * Math.PI) / 180)
+  const px = Buffer.alloc(W * H * 3, 255)
+  const pinta = (x, y, c) => { if (x >= 0 && y >= 0 && x < W && y < H) { const i = (y * W + x) * 3; px[i] = c[0]; px[i + 1] = c[1]; px[i + 2] = c[2] } }
+  const X = (lon) => Math.round((lon * k - -36 * k) * s + tx), Y = (lat) => Math.round((-lat - 9) * s + ty)
+  for (const c of geo) {
+    const [[x0, y0], [x1], [, y1]] = [c.aneis[0][0], c.aneis[0][1], c.aneis[0][2]]
+    for (let y = Y(y0); y <= Y(y1); y++) for (let x = X(x0); x <= X(x1); x++) pinta(x, y, (y === Y(y0) || y === Y(y1) || x === X(x0) || x === X(x1)) ? [70, 70, 70] : cores[faixa[c.codigo]])
+  }
+  // legenda: caixinhas com borda escura no canto de baixo, de cima para baixo
+  cores.forEach((c, i) => { const y0 = 230 + i * 22; for (let y = y0; y <= y0 + 12; y++) for (let x = 6; x <= 36; x++) pinta(x, y, (y === y0 || y === y0 + 12 || x === 6 || x === 36) ? [40, 40, 40] : c) })
+  const img = m.comoImagem(W, H, px, 3)
+  assert.deepStrictEqual(m.legenda(img), cores, 'legenda: as 4 cores na ordem')
+  const r = m.lerMapa(img, geo, ['a', 'b', 'c', 'd'])
+  assert.ok(r.nota > 0.8, `encaixe ${r.nota}`)
+  assert.deepStrictEqual(Object.fromEntries(r.cidades.map((c) => [c.codigo, c.faixa])), faixa, 'faixa certa de cada cidade')
+  assert.throws(() => m.lerMapa(img, geo, ['a', 'b', 'c']), /legenda do mapa tem 4 faixas/, 'legenda diferente da esperada: não grava')
+  assert.ok(/lerMapasArbo\(buf, malha\)/.test(ler('functions/boletins-sesau.js')) && /<MapasPorCidade a=\{a\}/.test(ler('src/telas/RaioxSaude.tsx')), 'mapas na coleta do boletim e no cartão')
+})
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {

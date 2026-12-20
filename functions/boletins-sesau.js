@@ -15,10 +15,12 @@
  * Outro estado: acrescentar em BOLETINS_UF a página e os padrões dos nomes dos arquivos (regra de clonar cliente).
  */
 const { baixarLerApagar, pedacosDoPdf, baixar } = require('./robo-arquivos')
+const mapas = require('./mapas-pdf')
 
 const BOLETINS_UF = {
   AL: {
     orgao: 'SESAU-AL',
+    uf_codigo: '27',
     pagina: 'https://www.saude.al.gov.br/boletins/',
     tipos: {
       arboviroses: /INFORME[\W_]*(DAS[\W_]*)?ARBOVIROSES/i,
@@ -178,6 +180,41 @@ function lerRespiratorios(pedacos) {
   return { ...cab, covid, laboratorio: { mes: mesLab, exames, positivos }, srag: sragD, sentinela: { total: totalSent, virus: virusSent } }
 }
 
+/* ------------------------------------------------------------------ mapas por cidade */
+// Mapa de incidência das últimas 4 semanas (Figura 3 de cada doença): a mesma legenda de 4 faixas em dengue,
+// chikungunya e zika (conferido no Nº 7 de 2026). A legenda é conferida pela cor das caixinhas antes de ler.
+const FAIXAS_INCIDENCIA = ['até 0,0', '0,1 a 99,9', '100 a 299,9', '300 ou mais']
+const CORES_INCIDENCIA = [[255, 255, 255], [190, 212, 125], [255, 253, 140], [255, 125, 125]]
+const perto = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 60
+/**
+ * Lê os mapas de incidência por cidade (dono 19/12: "o robô não consegue tirar print e separar por cidade?").
+ * Devolve { dengue: { faixas, cidades: { codigoIbge: faixa } }, ... } com as doenças que deu para ler.
+ */
+async function lerMapasArbo(buf, malha) {
+  const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs')
+  const doc = await getDocument({ data: new Uint8Array(buf), isEvalSupported: false, useSystemFonts: false, verbosity: 0 }).promise
+  const saida = {}
+  const erros = []
+  for (let pg = 2; pg <= Math.min(doc.numPages, 6); pg++) {
+    const tc = await (await doc.getPage(pg)).getTextContent()
+    // a doença da página: o título com o nome sozinho, o mais alto da página
+    const titulo = tc.items.filter((i) => DOENCAS_ARBO.some(([, n]) => semAc(n) === semAc(String(i.str).trim()))).sort((a, b) => b.transform[5] - a.transform[5])[0]
+    const doenca = titulo && DOENCAS_ARBO.find(([, n]) => semAc(n) === semAc(String(titulo.str).trim()))
+    if (!doenca || saida[doenca[0]]) continue
+    for (const img of await mapas.imagensDaPagina(doc, pg)) {
+      const cores = mapas.legenda(img)
+      if (cores.length !== CORES_INCIDENCIA.length || !cores.every((c, i) => perto(c, CORES_INCIDENCIA[i]))) continue
+      try {
+        const r = mapas.lerMapa(img, malha, FAIXAS_INCIDENCIA)
+        saida[doenca[0]] = { faixas: FAIXAS_INCIDENCIA, cidades: Object.fromEntries(r.cidades.map((c) => [c.codigo, c.faixa])), acerto: r.nota }
+      } catch (x) { erros.push(`${doenca[1]}: ${x.message}`) }
+      break
+    }
+  }
+  if (erros.length) saida.erros = erros
+  return saida
+}
+
 /* ------------------------------------------------------------------ coleta */
 // a página e os PDFs são do estado: baixados uma vez por rodada (servem à prefeitura e ao governo)
 let cache = null
@@ -187,7 +224,20 @@ async function boletinsDoEstado(uf, antigo, buscar = fetch) {
   const html = (await baixar(cfg.pagina, { tentativas: 8, prazoMs: 60000, buscar }).catch((x) => { throw new Error(`O site da ${cfg.orgao} não abriu: ${x.message}`) })).toString('utf8')
   const achados = acharBoletins(html, uf)
   const saida = { orgao: cfg.orgao, pagina: cfg.pagina }
-  const leitores = { arboviroses: lerArboviroses, respiratorios: lerRespiratorios }
+  // malha das cidades do estado (IBGE) para ler os mapas; sem ela, o boletim é lido sem os mapas
+  const malha = await mapas.malhaDoEstado(cfg.uf_codigo, buscar).catch(() => null)
+  const leitores = {
+    arboviroses: async (buf) => {
+      const d = lerArboviroses(await pedacosDoPdf(buf, { paginas: 1 }))
+      if (malha) {
+        const m = await lerMapasArbo(buf, malha).catch((x) => ({ erros: [x.message] }))
+        if (m.erros) { d.aviso_mapas = `Mapa por cidade não lido: ${m.erros.join('; ')}`; delete m.erros }
+        if (Object.keys(m).length) d.mapas = m
+      }
+      return d
+    },
+    respiratorios: async (buf) => lerRespiratorios(await pedacosDoPdf(buf, { paginas: 1 })),
+  }
   const erros = []
   const ordem = (d) => (d && d.ano ? d.ano * 100 + (d.se_ate || 0) : 0)
   for (const tipo of Object.keys(leitores)) {
@@ -201,7 +251,7 @@ async function boletinsDoEstado(uf, antigo, buscar = fetch) {
     for (const c of novos) {
       try {
         const lido = await baixarLerApagar({ fonte: `boletins_sesau_${tipo}`, url: c.url, buscar,
-          ler: async (buf) => leitores[tipo](await pedacosDoPdf(buf, { paginas: 1 })),
+          ler: (buf) => leitores[tipo](buf),
           resumo: (d) => `Nº ${d.numero ?? '?'} · semanas ${d.se_de ?? '?'} a ${d.se_ate ?? '?'} de ${d.ano ?? '?'}` })
         vistos.add(c.url)
         // nunca troca um boletim mais novo por um mais velho
@@ -224,6 +274,13 @@ async function coletarBoletinsSesau(lugar, { antigo, buscar } = {}) {
   let d
   try { d = await cache.p } catch (x) { cache = null; throw x }
   const dengue = d.arboviroses && d.arboviroses.doencas.find((x) => x.id === 'dengue')
+  // nomes das cidades que aparecem nos mapas nas faixas mais altas (a tela do Governador lista essas)
+  const ms = (d.arboviroses && d.arboviroses.mapas) || {}
+  const codigos = new Set(Object.values(ms).flatMap((m) => Object.entries(m.cidades || {}).filter(([, f]) => f >= 2).map(([c]) => c)))
+  if (codigos.size) {
+    const lista = await require('./federal').cidadesDaUf(uf).catch(() => [])
+    d.nomes_cidades = Object.fromEntries(lista.filter((c) => codigos.has(c.codigo)).map((c) => [c.codigo, c.nome]))
+  }
   return {
     ...d,
     valor: dengue ? dengue.casos : d.respiratorios ? d.respiratorios.covid.casos : null,
@@ -234,4 +291,4 @@ async function coletarBoletinsSesau(lugar, { antigo, buscar } = {}) {
   }
 }
 
-module.exports = { coletarBoletinsSesau, acharBoletins, lerArboviroses, lerRespiratorios, linhas, num, BOLETINS_UF, _limparCache: () => { cache = null } }
+module.exports = { lerMapasArbo, FAIXAS_INCIDENCIA, coletarBoletinsSesau, acharBoletins, lerArboviroses, lerRespiratorios, linhas, num, BOLETINS_UF, _limparCache: () => { cache = null } }
