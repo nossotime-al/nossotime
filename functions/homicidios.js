@@ -58,12 +58,28 @@ function jovens(idades) {
   return n
 }
 
-async function coletarHomicidios(lugar, { buscar = fetch, tab = tabular } = {}) {
+/* Mapa da gestão, Mobilidade (20/12): mortes no trânsito pelo mesmo caminho (acidentes de transporte, CID-10 V01 a V99).
+ * O TABNET não tem um grupo só para V01-V99: tenta o "Grande Grupo" e, se não houver, junta os grupos de cada vítima. */
+const GRUPOS_TRANSPORTE = ['Pedestre', 'Ciclista', 'Motociclista', 'triciclo', 'automóvel', 'caminhonete', 'transporte pesado', 'ônibus',
+  'Outros acidentes de transporte terrestre', 'transporte por água', 'transporte aéreo', 'Outros acidentes de transporte e']
+const HOMICIDIOS = {
+  filtros: FILTROS, unidade: 'homicídios por 100 mil habitantes', fonte: 'DATASUS · TABNET (SIM) e IBGE (população)',
+  criterio: 'Óbitos por agressão (CID-10 X85 a Y09) e por intervenção legal (Y35 e Y36), pela cidade onde a pessoa morava. Mesmo critério do Atlas da Violência (IPEA).',
+}
+const TRANSITO = {
+  filtros: [['Grande Grupo CID10', 'Acidentes de transporte'], ['Grande Grupo CID-10', 'Acidentes de transporte'], ['Grupo CID-10', ...GRUPOS_TRANSPORTE]],
+  unidade: 'mortes no trânsito por 100 mil habitantes', fonte: 'DATASUS · TABNET (SIM) e IBGE (população)', porVitima: true,
+  criterio: 'Óbitos por acidente de transporte (CID-10 V01 a V99: pedestre, ciclista, motociclista, carro, ônibus e outros), pela cidade onde a pessoa morava.',
+}
+const coletarHomicidios = (lugar, deps) => coletarObitosPorCausa(lugar, HOMICIDIOS, deps)
+const coletarTransito = (lugar, deps) => coletarObitosPorCausa(lugar, TRANSITO, deps)
+
+async function coletarObitosPorCausa(lugar, cfg, { buscar = fetch, tab = tabular } = {}) {
   const u = String(lugar.uf || '').toLowerCase()
   if (!u) throw new Error('Sem estado para o TABNET')
   const def = `sim/cnv/obt10${u}.def`
   let filtro = null, base = null, erro = null
-  for (const f of FILTROS) {
+  for (const f of cfg.filtros) {
     try {
       base = await tab({ def, lugar, linha: ['Ano do Óbito', 'Ano do Obito'], coluna: ['Sexo'], anos: 30, conteudos: [OBITOS], filtros: [f], preferirMunicipio: 'resid' })
       filtro = f
@@ -72,7 +88,7 @@ async function coletarHomicidios(lugar, { buscar = fetch, tab = tabular } = {}) 
   }
   if (!base) throw erro
   const serie = serieDaTabela(base.tabela)
-  if (serie.length < 3) throw new Error('TABNET devolveu menos de 3 anos de homicídios')
+  if (serie.length < 3) throw new Error('TABNET devolveu menos de 3 anos de óbitos')
   const pop = await populacoes(lugar, buscar)
   for (const s of serie) { s.populacao = popDoAno(pop, s.ano); s.taxa = taxa(s.total, s.populacao) }
   const ult = serie[serie.length - 1]
@@ -81,7 +97,9 @@ async function coletarHomicidios(lugar, { buscar = fetch, tab = tabular } = {}) 
   const pico = serie.reduce((m, s) => ((s.taxa ?? 0) > (m.taxa ?? 0) ? s : m), serie[0])
   // Perfil do último ano (idade e cor). Se o TABNET recusar, a série fica e o perfil sai sem.
   const perfis = {}
-  for (const [k, nomes] of [['idade', ['Faixa Etária', 'Faixa Etaria']], ['cor', ['Cor/raça', 'Cor/raca']]]) {
+  const perfisPedidos = [['idade', ['Faixa Etária', 'Faixa Etaria']], ['cor', ['Cor/raça', 'Cor/raca']]]
+  if (cfg.porVitima) perfisPedidos.push(['vitima', ['Grupo CID-10']])
+  for (const [k, nomes] of perfisPedidos) {
     try {
       const t = await tab({ def, lugar, linha: nomes, anos: 1, conteudos: [OBITOS], filtros: [filtro], preferirMunicipio: 'resid' })
       perfis[k] = perfil(t.tabela)
@@ -89,7 +107,7 @@ async function coletarHomicidios(lugar, { buscar = fetch, tab = tabular } = {}) 
   }
   const nomeLugar = lugar.tipo === 'estado' ? (UFS[String(lugar.uf).toUpperCase()] || lugar.nome) : lugar.nome
   return {
-    valor: ult.taxa, unidade: 'homicídios por 100 mil habitantes', fonte: 'DATASUS · TABNET (SIM) e IBGE (população)',
+    valor: ult.taxa, unidade: cfg.unidade, fonte: cfg.fonte,
     local: lugar.tipo === 'estado' ? 'estado' : 'cidade',
     ano: ult.ano, total: ult.total, taxa: ult.taxa, mulheres: ult.mulheres,
     ano_anterior: ant ? { ano: ant.ano, total: ant.total, taxa: ant.taxa } : null,
@@ -98,10 +116,11 @@ async function coletarHomicidios(lugar, { buscar = fetch, tab = tabular } = {}) 
     serie,
     ...(perfis.idade ? { idades: perfis.idade, jovens_15_29: jovens(perfis.idade), pct_jovens: ult.total ? Math.round((jovens(perfis.idade) / ult.total) * 1000) / 10 : null } : {}),
     ...(perfis.cor ? { cores: perfis.cor } : {}),
+    ...(perfis.vitima ? { vitimas: perfis.vitima.map((v) => ({ ...v, nome: v.nome.replace(/\s*traumatizado.*$/i, '').replace(/^Ocupante\s+/i, 'Ocupante de ') })) } : {}),
     periodo_rotulo: `${serie[0].ano} a ${ult.ano} · ${nomeLugar}`,
-    criterio: 'Óbitos por agressão (CID-10 X85 a Y09) e por intervenção legal (Y35 e Y36), pela cidade onde a pessoa morava. Mesmo critério do Atlas da Violência (IPEA).',
+    criterio: cfg.criterio,
     aviso: `O Ministério da Saúde fecha os óbitos de cada ano com 1 a 2 anos de atraso. O último ano disponível é ${ult.ano}${ult.ano >= new Date().getFullYear() - 1 ? ' (ainda preliminar)' : ''}.`,
   }
 }
 
-module.exports = { coletarHomicidios, serieDaTabela, popDoAno, taxa, perfil, jovens, populacoes }
+module.exports = { coletarHomicidios, coletarTransito, coletarObitosPorCausa, TRANSITO, serieDaTabela, popDoAno, taxa, perfil, jovens, populacoes }
