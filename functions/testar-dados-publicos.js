@@ -2184,6 +2184,15 @@ teste('produção do campo (IBGE PAM/PPM, 20/12): valor em R$ (IBGE manda em mil
   assert.ok(/DENTRO = \/\^\(Suíno - matrizes\|Galináceos - galinhas\)\//.test(fs.readFileSync(path.join(__dirname, 'producao-agro.js'), 'utf8')), 'matrizes e galinhas iam somar duas vezes')
 })
 
+teste('economia (IBGE CEMPRE e PNAD, 20/12): campos pelo código da variável e só as seções da CNAE', () => {
+  const m = require('./economia-ibge')
+  const j = m.juntar([{ D2C: '707', D3C: '2024', D4N: 'G Comércio', V: '10' }, { D2C: '10143', D3C: '2024', D4N: 'G Comércio', V: '2000.5' }, { D2C: '367', D3C: '2024', V: '-' }])
+  assert.deepStrictEqual(j, { 'Comércio': { 2024: { ocupados: 10, salario: 2000.5 } } })
+  const src = fs.readFileSync(path.join(__dirname, 'economia-ibge.js'), 'utf8')
+  assert.ok(src.includes("filter((x) => /^[A-Z]\\s/.test(x.D4N || ''))"), 'divisões da CNAE iam somar junto com as seções')
+  for (const [q, f] of [['empresas', 'empresas_cempre'], ['desemprego', 'desemprego_pnad']]) assert.deepStrictEqual(ia.QUADROS[q], [f])
+})
+
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {
