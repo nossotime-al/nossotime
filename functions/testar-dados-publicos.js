@@ -2004,6 +2004,31 @@ teste('Botão Atualizar atualiza toda fonte, inclusive arquivo grande (19/12: "i
   assert.ok(/if \(f\.intervaloDias && !lista\)/.test(co), 'botão ignora o "a cada 7 dias"')
   assert.ok(/x\.pedido\)/.test(ler('src/telas/DadosTela.tsx')), 'a tela avisa que o arquivo grande chega em alguns minutos')
 })
+teste('Homicídios (mapa da gestão, Segurança, 20/12): série por ano e sexo do SIM, taxa por 100 mil com população que falta entre os vizinhos', () => {
+  const h = require('./homicidios')
+  const s = h.serieDaTabela([['Ano do Óbito', 'Masc', 'Fem', 'Ign', 'Total'], ['2021', 900, 60, 0, 960], ['2023', 800, 40, 0, 840], ['Total', 1, 1, 1, 1]])
+  assert.deepStrictEqual(s.map((x) => [x.ano, x.total, x.mulheres]), [[2021, 960, 60], [2023, 840, 40]], 'linha Total fora, mulheres pela coluna Feminino')
+  assert.strictEqual(h.popDoAno({ 2021: 1000, 2024: 1300 }, 2022), 1100, 'ano sem estimativa = reta entre os vizinhos')
+  assert.strictEqual(h.taxa(84, 1000000), 8.4)
+  assert.strictEqual(h.jovens([{ nome: '15 a 19 anos', n: 10 }, { nome: '20 a 29 anos', n: 30 }, { nome: '30 a 39 anos', n: 99 }]), 40, 'jovens = 15 a 29')
+  assert.ok(/Y35/.test(ler('functions/homicidios.js')) && /homicidios: 'tabnet'/.test(ler('functions/coleta.js')), 'critério do Atlas e na fila do TABNET (um pedido por vez)')
+  assert.ok(/<PainelHomicidios d=\{hm\}/.test(ler('src/telas/DadosTela.tsx')) && /QUADROS\.homicidios/.test(ler('functions/ia.js')), 'na página e na análise')
+})
+
+teste('Guarda municipal (MUNIC, 20/12): acha as perguntas pelo nome, conserta "Năo" e separa o ano de criação da guarda do conselho', () => {
+  const g = require('./guarda-municipal')
+  const ind = [{ id: 1, indicador: 'Segurança Pública', children: [
+    { id: 2, indicador: 'Conselho municipal de segurança pública - existência', children: [{ id: 3, indicador: 'Ano de criação' }] },
+    { id: 4, indicador: 'Guarda municipal', children: [{ id: 5, indicador: 'Guarda municipal - existência', children: [
+      { id: 6, indicador: 'Ano de criação' }, { id: 7, indicador: 'Efetivo em 31 de dezembro de 2022:', children: [{ id: 8, indicador: 'Homens' }, { id: 9, indicador: 'Mulheres' }, { id: 10, indicador: 'Total' }] },
+      { id: 11, indicador: 'Principais atividades:', children: [{ id: 12, indicador: '  Ronda escolar' }, { id: 13, indicador: 'Proteção ao patrimônio' }] }] }] }] }]
+  const m = g.mapear(ind)
+  assert.deepStrictEqual([m.ids.guarda, m.ids.ano_criacao, m.ids.efetivo, m.ids.conselho], [5, 6, 10, 2], 'ano de criação da guarda, não do conselho')
+  const c = g.daCidade(m, { 2: 'Năo', 5: 'Sim', 6: '1989', 10: '647', 8: '523', 9: '124', 12: 'Sim', 13: 'Năo' })
+  assert.deepStrictEqual([c.guarda, c.conselho, c.efetivo, c.ano_criacao, c.atividades], [true, false, 647, 1989, ['Ronda escolar']])
+  assert.strictEqual(g.conserta('Năo'), 'Não')
+  assert.ok(/<PainelGuarda d=\{gm\}/.test(ler('src/telas/DadosTela.tsx')) && /QUADROS\.guarda/.test(ler('functions/ia.js')) && /'guarda'/.test(ler('functions/conferir-paginas.js')), 'na página, na análise e na conferência')
+})
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {
