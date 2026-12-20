@@ -2464,6 +2464,22 @@ teste('Cadastur (Turismo, 20/12): escolhe o trimestre mais novo pelo nome, conta
   assert.ok(!JSON.stringify(r).includes('@'), 'nada de contato ou nome de prestador no banco')
 })
 
+teste('Lei Rouanet (SALIC, 20/12): ano "26" vira 2026, cidade pelo nome sem acento, proponente não vai para o banco', () => {
+  const m = require('./rouanet')
+  assert.strictEqual(m.anoCheio('26'), 2026); assert.strictEqual(m.anoCheio(''), null)
+  const l = [
+    { PRONAC: '1', nome: 'A', municipio: 'Maceió', ano_projeto: '26', valor_aprovado: 100, valor_captado: 0, situacao: 'Autorizada', segmento: 'Música', proponente: 'FULANO DE TAL', cgccpf: '12345678900' },
+    { PRONAC: '2', nome: 'B', municipio: 'MACEIO', ano_projeto: '25', valor_aprovado: 50, valor_captado: 20, situacao: 'Autorizada', segmento: 'Teatro' },
+    { PRONAC: '3', nome: 'C', municipio: 'VICOSA', ano_projeto: '26', valor_aprovado: 10, valor_captado: 1, situacao: 'Arquivado', segmento: 'Música' },
+  ]
+  const c = m.resumir(l, { tipo: 'municipio', nome: 'Maceió' }, new Date('2026-12-20'))
+  assert.strictEqual(c.projetos, 2); assert.strictEqual(c.projetos_ano, 1); assert.strictEqual(c.aprovado_ano, 100); assert.strictEqual(c.captado_ano_anterior, 20)
+  assert.strictEqual(c.posicao_no_estado, 1); assert.strictEqual(c.maiores[0].pronac, '1')
+  assert.ok(!JSON.stringify(c).includes('FULANO') && !JSON.stringify(c).includes('12345678900'), 'proponente e CPF ficam fora')
+  const e = m.resumir(l, { tipo: 'estado', nome: 'Alagoas' }, new Date('2026-12-20'))
+  assert.strictEqual(e.projetos, 3); assert.strictEqual(e.cidades[1].nome, 'Vicosa'); assert.strictEqual(e.segmentos[0].nome, 'Música')
+})
+
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {
