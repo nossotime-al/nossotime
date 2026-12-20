@@ -2275,6 +2275,15 @@ teste('moradia precária (Censo 2022, 20/12): soma só as paredes precárias e c
   assert.strictEqual(r['1'].alugados_pct, 30)
 })
 
+teste('programas abertos (Transferegov, 20/12): só DISPONIBILIZADO com prazo aberto hoje, um por programa, voluntária primeiro', () => {
+  const m = require('./programas-abertos')
+  const L = (id, sit, ini, fim, e1, e2) => ({ id_programa: id, sit_programa: sit, nome_programa: 'P' + id, desc_orgao_sup_programa: 'M', dt_prog_ini_receb_prop: ini, dt_prog_fim_receb_prop: fim, dt_prog_ini_emenda_par: e1, dt_prog_fim_emenda_par: e2 })
+  const r = m.abertos([L(1, 'DISPONIBILIZADO', null, null, '2026-01-01', '2026-12-31'), L(2, 'DISPONIBILIZADO', '2026-01-01', '2026-12-31'), L(2, 'DISPONIBILIZADO', '2026-01-01', '2026-12-31'),
+    L(3, 'CADASTRADO', '2026-01-01', '2026-12-31'), L(4, 'DISPONIBILIZADO', '2026-01-01', '2026-06-30')], new Date('2026-12-20T12:00:00Z'))
+  assert.deepStrictEqual(r.map((p) => p.id), [2, 1])
+  assert.strictEqual(r[0].janelas.length, 1)
+})
+
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {
