@@ -83,10 +83,11 @@ async function contar(linhas, uf) {
       cab = l.replace(/^\uFEFF/, '').split(sep).map((c) => sem(c.replace(/^"|"$/g, '')))
       const acha = (...re) => { for (const r of re) { const i = cab.findIndex((c) => r.test(c)); if (i >= 0) return i } return -1 }
       idx = {
-        uf: acha(/^uf$/, /sigla.*uf/, /^estado$/), ibge: acha(/codigo.*ibge/, /^cod.*ibge/, /^co_?municipio/, /^ibge/), mun: acha(/^municipio$/, /nome.*municipio/),
-        parametro: acha(/^parametro$/, /parametro/), resultado: acha(/^resultado$/, /resultado/, /^valor$/), mes: acha(/mes de referencia/, /^mes/), ano: acha(/ano de referencia/, /^ano$/),
+        uf: acha(/^uf$/, /^sg_uf$/, /sigla.*uf/, /^estado$/), ibge: acha(/codigo.*ibge/, /^cod.*ibge/, /^co_?municipio/, /^ibge/), mun: acha(/^municipio$/, /nome.*municipio/),
+        parametro: acha(/^parametro$/, /^no_parametro$/, /parametro/), resultado: acha(/^resultado$/, /^(ds|vl|de)_resultado$/, /resultado/, /^valor$/), mes: acha(/mes de referencia/, /^mes/, /(^|_)mes(_|$)/, /mes_referencia/), ano: acha(/ano de referencia/, /^ano$/, /(^|_)ano(_|$)/, /ano_referencia/),
       }
-      if (idx.uf < 0 || idx.parametro < 0 || idx.resultado < 0) throw new Error(`as colunas do SISAGUA não foram reconhecidas; cabeçalho: ${cab.slice(0, 40).join(' | ').slice(0, 900)}`)
+      console.log(`SISAGUA cabeçalho: ${cab.join(' | ').slice(0, 2500)} · usadas ${JSON.stringify(idx)}`)
+      if (idx.uf < 0 || idx.parametro < 0 || idx.resultado < 0) throw new Error(`as colunas do SISAGUA não foram reconhecidas; cabeçalho: ${cab.join(' | ').slice(0, 2500)}`)
       continue
     }
     const c = l.split(sep).map((x) => x.replace(/^"|"$/g, '').trim())
