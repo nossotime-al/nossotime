@@ -277,9 +277,10 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   // Dados públicos (Bloco 1): todos os chefes (Prefeito, Governador, Vice, Secretário), o Gabinete e o dono
   const veDados = ehChefe(eu.tipo) || ehGabinetePrefeito(eu.tipo) || governanca || Boolean(eu.dono)
   // dono 08/12: uma página do painel para cada dado público (4, 5, 6...), cada uma exclusiva do dado
-  // Dono 20/12: só 4 páginas de dados, por tema; cada página mostra os quadros do tema e abre o escolhido abaixo
+  // Dono 20/12: só 4 páginas de dados, por tema, "mantendo a forma que estava": cada dado continua com o seu quadro
+  // completo de antes (cabeçalho, análise, Atualizar), um embaixo do outro dentro da página do tema
   const temas = temasDados(areaDados)
-  const paginasDados: PaginasDados | undefined = veDados ? { fontes: temas.map((t) => ({ id: t.id, nome: t.nome, icone: t.icone, assunto: 'Dados públicos', ids: t.ids })), pagina: (f) => { const t = temas.find((x) => x.id === f); return t ? <DadosTela naPagina tema={t.ids} temaNome={t.nome} fonte={t.ids[0]} ir={ir} nomeOrg={nomeOrg} area={areaDados} /> : null } } : undefined
+  const paginasDados: PaginasDados | undefined = veDados ? { fontes: temas.map((t) => ({ id: t.id, nome: t.nome, icone: t.icone, assunto: 'Dados públicos', ids: t.ids })), pagina: (f) => { const t = temas.find((x) => x.id === f); return t ? <div className="pd-tema">{t.ids.map((id) => <DadosTela key={id} naPagina unica fonte={id} ir={ir} nomeOrg={nomeOrg} area={areaDados} />)}</div> : null } } : undefined
   let tela
   if (rota === 'caixa') tela = <Caixa itens={itens} filtro={arg ?? ''} ir={ir} veTudo={veTudo} eu={eu} notificacoes={notificacoes} />
   else if (rota === 'criar-tela') tela = <CriarTela eu={eu} />
