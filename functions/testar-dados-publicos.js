@@ -325,6 +325,11 @@ teste('vacinas (PNI) no Google: lê o zip direto da rede, sem guardar na memóri
     globalThis.fetch = async () => new Response(imuno)
     const r2 = await pni.resumirMes({ url: 'https://exemplo/v.csv' }, { tipo: 'municipio', codigo: '2704302' })
     assert.equal(r2.linhas, 3, 'arquivo que chama a vacina de imunobiológico tem que ser lido')
+    // 20/12: o mês de Maceió veio em PDF no lugar da planilha; erro claro (o mês fica de fora 1 dia) e PDF nem entra na lista
+    globalThis.fetch = async () => new Response('%PDF-1.5%\u00b5\u00b5\n1 0 obj<</Type/Catalog>>\n')
+    await assert.rejects(pni.resumirMes({ url: 'https://exemplo/v.csv' }, { tipo: 'municipio', codigo: '2704302' }), /é um PDF/, 'PDF no lugar do CSV: erro claro')
+    assert.ok(pni.ehPdf({ format: 'CSV', url: 'https://s3/x/dicionario.pdf' }) && !pni.ehPdf({ format: 'CSV', url: 'https://s3/x/vacinacao_mar_2026.csv.zip' }), 'recurso PDF fica fora da lista')
+    assert.match(ler('functions/pni.js'), /const pdf = \/é um PDF\/[\s\S]{0,200}!pdf\) throw x/, 'mês em PDF não derruba a fonte: os outros meses seguem')
     // 19/12: a coleta inteira morreu sem memória no PNI do estado. Coluna trocada (cada linha uma "vacina" nova) vira erro
     // claro só desta fonte, e o download para; memória alta também.
     let trocado = 'co_municipio_paciente;sg_uf_paciente;ds_vacina;ds_dose_vacina\n'
@@ -2125,6 +2130,18 @@ teste('Mortes no trânsito (Mobilidade, 20/12): mesmo robô dos homicídios com 
   assert.deepStrictEqual([r.taxa, r.vitimas[0].nome, r.vitimas[0].pct], [36, 'Motociclista', 66.7])
   assert.ok(pedidos.includes('Grupo CID-10') && /V01 a V99/.test(r.criterio), 'sem o grande grupo, junta os grupos de cada vítima')
   assert.ok(/transito_obitos: 'tabnet'/.test(ler('functions/coleta.js')) && /tipo="transito"/.test(ler('src/telas/DadosTela.tsx')), 'na fila do TABNET e na página')
+})
+teste('Mortes no trânsito (trava 20/12): nome de grupo diferente no TABNET real não derruba a fonte; junta todo grupo de transporte, sem sequela', () => {
+  const tb = require('./tabnet'), h = require('./homicidios')
+  const ops = ['Todas as categorias', 'Agressões', 'Pedestre traum acid transp', 'Ocupante veíc transp pesado traum acid transp', 'Ocupante ônibus traumat acid transp',
+    'Motociclista traum acid transp', 'Acidentes de transporte por água', 'Seqüelas de acidentes de transporte', 'Afogamento e submersão acidentais']
+    .map((texto, i) => ({ texto, valor: i ? String(i) : 'TODAS_AS_CATEGORIAS__' }))
+  const f = { def: 'sim/cnv/obt10al.def', c: { 'SGrupo_CID-10': ops } }
+  const pegou = Object.values(tb.filtro(f, 'Grupo CID-10', h.GRUPO_TRANSPORTE))[0].map((o) => o.texto)
+  assert.deepStrictEqual(pegou, ops.slice(2, 7).map((o) => o.texto), 'pega as 5 vítimas de transporte; fora agressão, sequela, afogamento e "todas"')
+  assert.throws(() => tb.filtro(f, 'Grupo CID-10', /^nada$/), /sem opção/)
+  const t = h.TRANSITO.filtros.map((x) => x[1])
+  assert.ok(t.indexOf(h.GRUPO_TRANSPORTE) > 0 && t.indexOf(h.GRUPO_TRANSPORTE) < h.TRANSITO.filtros.length - 1, 'a busca pelo texto vem antes da lista de nomes fixos')
 })
 teste('Censo 2022 (Habitação e Saneamento, 20/12): esgoto e lixo somam as categorias pelo nome; nome da cidade sem a UF', () => {
   const c = require('./censo-moradia')
