@@ -332,7 +332,17 @@ teste('vacinas (PNI) no Google: lê o zip direto da rede, sem guardar na memóri
     globalThis.fetch = async () => new Response(trocado)
     await assert.rejects(pni.resumirMes({ url: 'https://exemplo/v.csv' }, { tipo: 'estado', codigo: '27', uf: 'AL' }), /colunas trocadas/, 'coluna trocada não pode encher a memória')
     assert.match(ler('functions/pni.js'), /process\.memoryUsage\(\)\.rss > MAX_MEMORIA/, 'o PNI tem que parar antes de derrubar a coleta por memória')
-    assert.match(ler('functions/pni.js'), /finally \{ if \(!bruto\.destroyed\) bruto\.destroy\(\) \}/, 'leitura que para no meio tem que parar o download')
+    assert.match(ler('functions/pni.js'), /finally \{ clearInterval\(vigia\); if \(!bruto\.destroyed\) bruto\.destroy\(\) \}/, 'leitura que para no meio tem que parar o download')
+    // 19/12 (2ª queda): a memória cresce fora do laço; vigia de relógio corta o arquivo e o download
+    assert.match(ler('functions/pni.js'), /const vigia = setInterval\([\s\S]{0,300}rss > MAX_MEMORIA/, 'o PNI precisa do vigia de memória por relógio')
+    assert.match(ler('functions/pni.js'), /saida\.on\('close', \(\) => \{ if \(!corpo\.destroyed\) corpo\.destroy\(\) \}\)/, 'leitura cortada tem que parar o download')
+    process.env.PNI_MAX_MEMORIA = '1'
+    delete require.cache[require.resolve('./pni')]
+    const pniBaixo = require('./pni')
+    globalThis.fetch = async () => new Response(new ReadableStream({ pull(c) { return new Promise((ok) => setTimeout(() => { try { c.enqueue(new TextEncoder().encode('')) } catch {} ok() }, 50)) } }))
+    await assert.rejects(pniBaixo.resumirMes({ url: 'https://exemplo/v.csv' }, { tipo: 'estado', codigo: '27', uf: 'AL' }), /GB de memória/, 'memória alta tem que cortar mesmo sem linha nova')
+    delete process.env.PNI_MAX_MEMORIA
+    delete require.cache[require.resolve('./pni')]
   } finally { globalThis.fetch = antigo }
   assert.match(ler('functions/pni.js'), /LER_DA_REDE \? \{ url: a\.url \}/, 'no Google o PNI não pode baixar para a pasta temporária (fica na memória)')
 })
