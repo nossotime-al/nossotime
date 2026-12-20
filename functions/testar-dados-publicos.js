@@ -1947,6 +1947,25 @@ teste('Mapa da rede de saúde (17/12: unidades e SAMU): pontos do CNES no cartã
   assert.ok(/<MapaRede rede=\{apoio\?\.rede\}/.test(r) && /<Unidades s=\{est\} prod=\{prod \?\? null\} estado=\{estado\} apoio=\{apoio\} \/>/.test(r), 'mapa dentro do cartão das unidades')
   assert.ok(/'42', '73'/.test(r) && /lat: num\(r\.NU_LATITUDE\)/.test(ler('functions/cnes.js')), 'SAMU (42) e UPA (73) no grupo de urgência; o CNES guarda o ponto')
 })
+
+teste('Presídios (mapa da gestão, Segurança): planilha do Sisdepen lida pelo robô; superlotação só com cela; cidade x estado', () => {
+  const p = require('./presidios')
+  const cab = ['ciclo', 'Referência', 'Tipo do Estabelecimento', 'Nome do Estabelecimento', 'UF', 'Município', 'Código IBGE', '1.3 Capacidade do estabelecimento | Masculino | Total', '1.3 Capacidade do estabelecimento | Feminino | Total', '4.1 População prisional | Presos provisórios (sem condenação) | Total', '4.1 População prisional | Total']
+  const csv = [cab.join(';'), '19;2025/2;Cela física;"PRESÍDIO A; ""NOVO""";AL;Maceió;2704302.0;400.0;0.0;300.0;600',
+    '19;2025/2;Cela física;PRESÍDIO B;AL;Arapiraca;2700300.0;100.0;20.0;10.0;60', '19;2025/2;Domiciliar com monitoramento;"MONITORAMENTO\nELETRÔNICO";AL;Maceió;2704302.0;0;0;0;900',
+    '19;2025/2;Cela física;OUTRO ESTADO;PE;Recife;2611606.0;10;0;0;50'].join('\n')
+  const u = p.lerBase(csv)
+  assert.strictEqual(u.length, 4, 'aspas com ; e quebra de linha dentro do campo')
+  assert.strictEqual(u[0].nome, 'PRESÍDIO A; "NOVO"')
+  const e = p.resumo(u, { tipo: 'estado', uf: 'AL', codigo: '27' })
+  assert.deepStrictEqual([e.unidades_cela, e.vagas, e.presos, e.ocupacao, e.falta_vagas, e.domiciliar.presos, e.domiciliar.monitorados, e.lista[0].nome], [2, 520, 660, 126.9, 140, 900, 900, 'PRESÍDIO A; "NOVO"'], 'estado: só celas na lotação, mais lotada primeiro')
+  const m = p.resumo(u, { tipo: 'municipio', uf: 'AL', codigo: '2704302' })
+  assert.deepStrictEqual([m.unidades_cela, m.ocupacao, m.pct_provisorios], [1, 150, 50], 'cidade: só as unidades da cidade')
+  const c = p.acharCiclos('<a href="https://www.gov.br/senappen/pt-br/servicos/sisdepen/bases-de-dados/2025/18o-ciclo-base-de-dados-2025-1-semestre-retificado.csv/@@download/file">x</a><a href="/senappen/pt-br/servicos/sisdepen/bases-de-dados/2025/19o-ciclo-base-de-dados-2025-2-semestre.csv/@@download/file">')
+  assert.deepStrictEqual([c[0].ciclo, c[0].url.startsWith('https://www.gov.br/'), c.length], [19, true, 2], 'o ciclo mais novo primeiro')
+  assert.throws(() => p.lerBase('a;b\n1;2'), /mudou/, 'planilha com outro formato não grava número errado')
+  assert.ok(/id: 'presidios'/.test(ler('functions/coleta.js')) && /QUADROS\.presidios/.test(ler('functions/ia.js')) && /<PainelPresidios d=\{pr\}/.test(ler('src/telas/DadosTela.tsx')), 'na coleta, na análise e na página da Segurança')
+})
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {

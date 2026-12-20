@@ -22,6 +22,7 @@ import { PainelEmendasPix, statusPix, type EmendasPix } from './EmendasPix'
 import { PainelAprendizagem, statusAprendizagem, type AprendizagemDados, type InepInfra } from './Aprendizagem'
 import { PainelContasMandato, statusContasMandato, type ContasMandatoDados } from './ContasMandato'
 import { PainelChuva, statusChuva, type ChuvaDados } from './ChuvaDefesaCivil'
+import { PainelPresidios, statusPresidios, type PresidiosDados } from './Presidios'
 import { PainelCvli, statusCvli, type CvliBairros } from './CvliBairros'
 import './dados-publicos.css'
 
@@ -80,6 +81,7 @@ const FONTES = [
   { id: 'seguranca', nome: 'Segurança pública', icone: 'escudo', areas: ['seguranca-publica'], assunto: 'Segurança' },
   // Item 4 da varredura (dono aprovou 16/12): mortes violentas por bairro de Maceió (boletim mensal da SSP-AL). Gabinete e Segurança.
   { id: 'cvli', nome: 'Mortes violentas por bairro', icone: 'escudo', areas: ['seguranca-publica'], assunto: 'Segurança' },
+  { id: 'presidios', nome: 'Presídios: presos e vagas', icone: 'escudo', areas: ['seguranca-publica'], assunto: 'Segurança' },
   // Dinheiro que chega (recursos federais e do Estado, dono 11/12)
   { id: 'emendas', nome: 'Emendas parlamentares', icone: 'dinheiro', assunto: 'Dinheiro que chega' },
   // Item 3 da varredura (dono aprovou 16/12): emendas PIX (Transferegov), plano de ação, pago e prestação de contas. Todos veem; o secretário só a área dele.
@@ -175,6 +177,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const cm = useNo<ContasMandatoDados>(`${base}/contas_mandato`)
   const ch = useNo<ChuvaDados>(`${base}/chuva_defesa_civil`)
   const cvb = useNo<CvliBairros>(`${base}/cvli_bairros`)
+  const pr = useNo<PresidiosDados>(`${base}/presidios`)
   const metas = useMetas()
   const dadosMetas = { ed, pn, sc, alfa }
   const [atualizando, setAtualizando] = useState('')
@@ -228,6 +231,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (id === 'contasmandato') return statusContasMandato(cm)
     if (id === 'chuva') return statusChuva(ch)
     if (id === 'cvli') return statusCvli(cvb)
+    if (id === 'presidios') return statusPresidios(pr)
     if (id === 'emendas') { const t = area ? minhas : em?.total; return em ? (t ? reais(t.empenhado) : 'nenhuma') : 'aguardando coleta' }
     return 'em breve'
   }
@@ -327,6 +331,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       {atual === 'contasmandato' && <PainelContasMandato d={cm} />}
       {atual === 'chuva' && <PainelChuva d={ch} />}
       {atual === 'cvli' && <PainelCvli d={cvb} estado={lugar?.tipo === 'estado'} />}
+      {atual === 'presidios' && <PainelPresidios d={pr} estado={lugar?.tipo === 'estado'} />}
       {atual === 'cauc' && <PainelCauc d={ca} area={area} local={lugar?.tipo === 'estado' ? (lugar?.nome || nomeOrg) : `Prefeitura de ${lugar?.nome || nomeOrg}`} />}
       {atual === 'seguranca' && <PainelSeguranca d={sg} local={lugar?.tipo === 'estado' ? 'Governo do Estado' : `Prefeitura de ${lugar?.nome || nomeOrg}`} />}
       {atual === 'compras' && <PainelCompras d={cc} area={area} governo={lugar?.tipo === 'estado'} local={lugar?.nome || nomeOrg} />}

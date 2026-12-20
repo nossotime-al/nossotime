@@ -245,6 +245,10 @@ NOMES_QUADRO.emendaspix = 'Emendas PIX (transferências especiais do Transferego
 QUADROS.cvli = ['cvli_bairros']
 NOMES_QUADRO.cvli = 'Mortes violentas (CVLI) por bairro de Maceió e por cidade de Alagoas, do boletim mensal da Secretaria de Segurança Pública: mês, acumulado do ano, AISP e média de cada bairro'
 AREA_QUADRO.cvli = 'seguranca-publica'
+// Mapa da gestão (19/12): presídios do Sisdepen (planilha lida pelo robô de arquivos)
+QUADROS.presidios = ['presidios']
+NOMES_QUADRO.presidios = 'Presídios (Senappen/Sisdepen, por semestre): presos, vagas, % de ocupação, presos acima das vagas, % de presos sem condenação, unidade por unidade, e quem cumpre pena em casa (com tornozeleira)'
+AREA_QUADRO.presidios = 'seguranca-publica'
 // Dono 16/12 ("todo painel tem que ter análise, mesmo que os números sejam fixos"): Metas também tem análise. Vão os números
 // que ganham meta (os mesmos de src/telas/Metas.tsx) e, em analiseDados, as metas salvas do cliente.
 QUADROS.metas = ['educacao_inep', 'alfabetizacao', 'pni', 'siconfi']
