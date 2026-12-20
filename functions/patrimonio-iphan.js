@@ -29,7 +29,8 @@ async function acharLista(buscar = fetch) {
   if (!alvo) throw new Error('a lista do IPHAN não tem o endereço do arquivo')
   alvo = alvo.replace('${portal_url}', 'https://www.gov.br/iphan')
   // arquivo do próprio site: o download é em /@@download/file
-  if (/www\.gov\.br\/iphan\//.test(alvo) && /\.xlsx?$/i.test(alvo)) alvo += '/@@download/file'
+  const u = new URL(alvo)
+  if (u.hostname === 'www.gov.br' && u.pathname.startsWith('/iphan/') && /\.xlsx?$/i.test(u.pathname)) alvo += '/@@download/file'
   return { url: alvo, titulo: item.title, atualizado: item.modified || null }
 }
 
