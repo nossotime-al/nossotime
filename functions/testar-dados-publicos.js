@@ -2380,6 +2380,19 @@ teste('royalties (Siconfi DCA I-C, 20/12): plano novo e antigo, receita bruta, u
   assert.strictEqual(m.lerAno([]), null)
 })
 
+teste('queimadas (INPE, 20/12): só o satélite de referência, cidade pelo código no mensal e pelo nome no anual, mesmo período', async () => {
+  const m = require('./queimadas')
+  const lugar = { tipo: 'municipio', codigo: '2704302', nome: 'Maceió' }
+  assert.ok(m.doLugarMensal({ satelite: 'AQUA_M-T', municipio_id: '2704302', estado_id: '27' }, lugar))
+  assert.ok(!m.doLugarMensal({ satelite: 'NOAA-21', municipio_id: '2704302', estado_id: '27' }, lugar), 'outro satélite não conta')
+  assert.ok(m.doLugarAnual({ estado: 'ALAGOAS', municipio: 'MACEIÓ' }, lugar) && !m.doLugarAnual({ estado: 'PERNAMBUCO', municipio: 'MACEIÓ' }, lugar))
+  const linhas = []
+  for await (const l of m.linhasCsv([Buffer.from('id,data_pas\r\n1,2025-01-0'), Buffer.from('5 10:00:00\n2,2025-03-01 10:00:00\n')])) linhas.push(l)
+  assert.deepStrictEqual(linhas.map((l) => l.data_pas), ['2025-01-05 10:00:00', '2025-03-01 10:00:00'])
+  const c = m.novo(); m.contar(c, '2025-01-05', null); m.contar(c, '2025-03-01', null)
+  assert.strictEqual(m.ateODia(c, '0228'), 1); assert.strictEqual(m.juntar([c, c]).meses[2], 2)
+})
+
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {
