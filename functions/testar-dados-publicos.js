@@ -1969,6 +1969,16 @@ teste('Presídios (mapa da gestão, Segurança): planilha do Sisdepen lida pelo 
   assert.throws(() => p.lerBase('a;b\n1;2'), /mudou/, 'planilha com outro formato não grava número errado')
   assert.ok(/id: 'presidios'/.test(ler('functions/coleta.js')) && /QUADROS\.presidios/.test(ler('functions/ia.js')) && /<PainelPresidios d=\{pr\}/.test(ler('src/telas/DadosTela.tsx')), 'na coleta, na análise e na página da Segurança')
 })
+
+teste('Robô com dado novo coleta na próxima rodada mesmo sendo semanal (19/12: "não vejo nada que já entrou")', () => {
+  const c = require('./coleta')
+  const f = { id: 'x', intervaloDias: 7, versao: 'v2' }
+  const agora = Date.now()
+  assert.strictEqual(c.precisaColetar(f, { coletado_em: agora - 3600e3, versao_robo: 'v1' }, agora), true, 'versão mudou: coleta já')
+  assert.strictEqual(c.precisaColetar(f, { coletado_em: agora - 3600e3, versao_robo: 'v2' }, agora), false, 'mesma versão: espera os 7 dias')
+  assert.ok(c.FONTES.find((x) => x.id === 'cadunico').versao && c.FONTES.find((x) => x.id === 'educacao_inep').versao, 'CadÚnico e INEP com versão')
+  assert.ok(/versao_robo: f\.versao/.test(ler('functions/coleta.js')), 'a versão é gravada junto do dado')
+})
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {

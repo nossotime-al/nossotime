@@ -565,6 +565,7 @@ const FONTES = [
     id: 'educacao_inep',
     nome: 'Educação (INEP)',
     intervaloDias: 7,
+    versao: '2026-12-19 turma, professores, EJA e Censo',
     coletar: (lugar) => require('./inep').coletarInep(lugar),
   },
   {
@@ -682,6 +683,7 @@ const FONTES = [
     id: 'cadunico',
     nome: 'Assistência Social (CadÚnico)',
     intervaloDias: 7,
+    versao: '2026-12-19 SUAS, BPC, IGD-M e Censo',
     async coletar(lugar, { antigo }) {
       const cidades = lugar.tipo === 'estado'
         ? (await municipios()).filter((m) => m['UF-sigla'] === lugar.uf).map((m) => ({ codigo: String(m['municipio-id']), nome: m['municipio-nome'] }))
@@ -861,9 +863,12 @@ const hora = () => new Date().toISOString().slice(11, 19)
 
 /** Fonte semanal: só pula a coleta se o último dado é bom e COMPLETO. 16/12: antes o dado pela metade (fonte reserva,
  *  como o Bolsa Família no lugar do CadÚnico, ou cidades ainda sendo lidas, "parcial") ficava 7 dias sem tentar de novo. */
+/* 19/12 (dono: "não vejo nada que já entrou"): robô que ganhou dado novo e só roda a cada 7 dias deixava o cartão
+ * novo vazio por até uma semana. Cada fonte pode ter uma versão (versao); mudou a versão, coleta na próxima rodada. */
 function precisaColetar(f, ja, agora = Date.now()) {
   if (!f.intervaloDias) return true
   if (!ja || !ja.coletado_em || ja.erro || ja.parcial || ja.tentar_amanha) return true
+  if (f.versao && ja.versao_robo !== f.versao) return true
   return agora - ja.coletado_em >= f.intervaloDias * 864e5
 }
 
@@ -907,7 +912,7 @@ async function coletarInstituicao(inst, grupo, agora, soFontes, { fator = 1, log
       // dado bom: grava por cima, com a data da coleta
       const limpo = semNumeroInvalido(d)
       if (limpo.trocados) log(`[${hora()}] ${inst} ${f.id}: ${limpo.trocados} número(s) inválido(s) da fonte ficaram vazios`)
-      await db().ref(`${base}/${f.id}`).set({ ...limpo.valor, nome: f.nome, local_nome: lugar.tipo === 'municipio' ? `${lugar.nome} (${lugar.uf})` : lugar.nome, local_codigo: lugar.codigo, coletado_em: Date.now(), tentativa_em: Date.now() })
+      await db().ref(`${base}/${f.id}`).set({ ...limpo.valor, nome: f.nome, local_nome: lugar.tipo === 'municipio' ? `${lugar.nome} (${lugar.uf})` : lugar.nome, local_codigo: lugar.codigo, ...(f.versao ? { versao_robo: f.versao } : {}), coletado_em: Date.now(), tentativa_em: Date.now() })
       resumo.ok.push(f.id)
       log(`[${hora()}] ${inst} ${f.id}: ok (${seg(t0)})`)
       // B1-07: valor novo pago (emenda, repasse) vira alerta no painel + celular (+ WhatsApp na finalização)
