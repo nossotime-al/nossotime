@@ -150,23 +150,6 @@ const vePara = (f: Fonte, area: string | null) => !('areas' in f) || area == nul
 /** Páginas de dados do painel (dono 08/12: uma página para cada dado, 4, 5, 6...): só as fontes que a pessoa vê, sem as "em breve". */
 export const fontesDados = (area: string | null) => FONTES.filter((f) => !('breve' in f) && f.id !== 'metas' && vePara(f, area)).map((f) => ({ id: f.id as string, nome: f.nome as string, icone: f.icone as string, assunto: ('assunto' in f ? f.assunto : '') as string }))
 
-/** Dono 20/12 ("vamos deixar somente 4 páginas de dados ... manter da forma que estava"): os dados ficam em 4 páginas por
- * tema; dentro da página, cada dado aparece no formato de antes (quadro completo), um embaixo do outro (App.tsx).
- * Assunto que não estiver em nenhum tema vai para o último, para nenhum dado sumir. */
-export const TEMAS = [
-  { id: 'tema-social', nome: 'Social: saúde, educação e assistência', icone: 'saude', assuntos: ['Saúde', 'Educação', 'Assistência social'] },
-  { id: 'tema-cidade', nome: 'Segurança e cidade', icone: 'escudo', assuntos: ['Segurança', 'Obras e cidade', 'Mobilidade', 'Habitação', 'Saneamento'] },
-  { id: 'tema-dinheiro', nome: 'Dinheiro e contas', icone: 'dinheiro', assuntos: ['Dinheiro que chega', 'Contas e compras'] },
-  { id: 'tema-economia', nome: 'Economia, campo, cultura e esporte', icone: 'grafico', assuntos: ['Cultura e esporte', 'Agricultura', 'Economia e população'] },
-] as const
-export const temasDados = (area: string | null) => {
-  const fontes = fontesDados(area)
-  const conhecidos = new Set<string>(TEMAS.flatMap((t) => [...t.assuntos]))
-  return TEMAS.map((t, i) => ({ id: t.id, nome: t.nome, icone: t.icone,
-    ids: fontes.filter((f) => (t.assuntos as readonly string[]).includes(f.assunto) || (i === TEMAS.length - 1 && !conhecidos.has(f.assunto))).map((f) => f.id) }))
-    .filter((t) => t.ids.length)
-}
-
 const num1 = (v: number) => numBR(v, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 const pct = (v: number) => numBR(v, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 const reais = (v: number) => numBR(v || 0, { style: 'currency', currency: 'BRL', notation: v >= 1e5 ? 'compact' : 'standard', maximumFractionDigits: v >= 1e5 ? 1 : 0 })

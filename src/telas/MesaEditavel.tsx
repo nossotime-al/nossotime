@@ -47,7 +47,8 @@ const ALCA = 'M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01'
 
 export const PAGINAS = 3
 /** Faixas das páginas de dados (dono 16/12): 4 a 20, 21 a 30, 31 a 50 e o que passar disso. */
-export const FAIXAS_DADOS: readonly (readonly [number, number])[] = [[PAGINAS + 1, 20], [21, 30], [31, 50], [51, 999]]
+// Dono 20/12: "faça de 4 a 28, 29 a tal e siga até 130": só 4 botões na barra para os ~130 dados (uma página por dado)
+export const FAIXAS_DADOS: readonly (readonly [number, number])[] = [[PAGINAS + 1, 28], [29, 62], [63, 96], [97, 999]]
 let ultimaPagina = 1
 
 /** Foco (banco do painel): só os blocos que pedem ação agora */

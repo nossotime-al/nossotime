@@ -1198,8 +1198,8 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   trava('Dados por assunto: toda página de dados tem assunto e cada assunto fica junto, sem misturar',
     assuntos.length >= 17 && assuntos.every(Boolean) && new Set(blocos).size === blocos.length
     && /assunto: \('assunto' in f \? f\.assunto : ''\) as string/.test(dt))
-  trava('Faixas da barra: 4 a 20, 21 a 30, 31 a 50 (um botão por faixa) e a lista separada por assunto',
-    /FAIXAS_DADOS[^=]*= \[\[PAGINAS \+ 1, 20\], \[21, 30\], \[31, 50\], \[51, 999\]\]/.test(me) && /faixas\.map\(\(\[ini, fim\], fx\) =>/.test(me)
+  trava('Faixas da barra (dono 20/12): só 4 botões, 4 a 28, 29 a 62, 63 a 96 e 97 a 130, e a lista separada por assunto',
+    /FAIXAS_DADOS[^=]*= \[\[PAGINAS \+ 1, 28\], \[29, 62\], \[63, 96\], \[97, 999\]\]/.test(me) && /faixas\.map\(\(\[ini, fim\], fx\) =>/.test(me)
     && /paginasDados!\.slice\(ini - PAGINAS - 1, fim - PAGINAS\)/.test(me) && /className="livro-assunto"/.test(me))
 }
 

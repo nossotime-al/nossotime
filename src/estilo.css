@@ -1161,5 +1161,3 @@ html.nt-protegido img { -webkit-user-drag:none }
 .rel-bi-esq, .rel-bi-dir { top:22px; bottom:22px; writing-mode:vertical-rl; text-align:center; max-height:calc(100% - 44px) }
 .rel-bi-esq { left:4px; transform:rotate(180deg) } .rel-bi-dir { right:4px }
 .rel-gerando-pdf .rel-marca-dagua, .rel-gerando-pdf .rel-borda-id { display:none }
-/* Página de tema (dono 20/12): os dados do tema, cada um no formato de antes, um embaixo do outro */
-.pd-tema { display:grid; gap:28px }
