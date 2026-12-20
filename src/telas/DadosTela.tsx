@@ -45,6 +45,7 @@ import { PainelRouanet, statusRouanet, type RouanetDados } from './Rouanet'
 import { PainelConab, statusConab, type ConabDados } from './Conab'
 import { PainelDisque100, statusDisque100, type Disque100Dados } from './Disque100'
 import { PainelIps, statusIps, type IpsDados } from './IpsBrasil'
+import { PainelEmpresasCnpj, statusEmpresasCnpj, type EmpresasCnpjDados } from './EmpresasCnpj'
 import { PainelIdsc, statusIdsc, type IdscDados } from './Idsc'
 import { PainelDespesaEstado, statusDespesaEstado, type DespesaEstadoDados } from './DespesaEstado'
 import { PainelServidores, statusServidores, type ServidoresDados } from './Servidores'
@@ -185,6 +186,8 @@ const FONTES = [
   // Mapa da gestão, Economia (20/12): IBGE CEMPRE e PNAD Contínua
   { id: 'desemprego', nome: 'Desemprego do trimestre', icone: 'maleta', areas: ['trabalho'], assunto: 'Economia e população' },
   { id: 'empresas', nome: 'Empresas e salário médio', icone: 'maleta', areas: ['trabalho'], assunto: 'Economia e população' },
+  // Mapa da gestão (dono 20/12): empresas abertas, fechadas e MEI pela base mensal do CNPJ da Receita
+  { id: 'empresascnpj', nome: 'Empresas abertas, fechadas e MEI', icone: 'maleta', areas: ['trabalho'], assunto: 'Economia e população' },
   { id: 'exportacoes', nome: 'Exportações e importações', icone: 'grafico', areas: ['trabalho'], assunto: 'Economia e população' },
   { id: 'aeroporto', nome: 'Aeroporto: passageiros e voos', icone: 'grafico', areas: ['trabalho'], assunto: 'Economia e população' },
   { id: 'turismo', nome: 'Turismo: hotéis, agências e guias', icone: 'grafico', areas: ['trabalho'], assunto: 'Economia e população' },
@@ -298,6 +301,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const cnb = useNo<ConabDados>(`${base}/conab_agro`)
   const d100 = useNo<Disque100Dados>(`${base}/disque100`)
   const ips = useNo<IpsDados>(`${base}/ips_brasil`)
+  const empCnpj = useNo<EmpresasCnpjDados>(`${base}/empresas_cnpj`)
   const idsc = useNo<IdscDados>(`${base}/idsc`)
   const prop = useNo<PropostasDados>(`${base}/propostas_convenio`)
   const prev = useNo<PrevidenciaDados>(`${base}/previdencia_isp`)
@@ -391,6 +395,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (id === 'precosagro') return statusConab(cnb)
     if (id === 'disque100') return statusDisque100(d100)
     if (id === 'ips') return statusIps(ips)
+    if (id === 'empresascnpj') return statusEmpresasCnpj(empCnpj)
     if (id === 'idsc') return statusIdsc(idsc)
     if (id === 'propostas') return statusPropostas(prop)
     if (id === 'previdencia') return statusPrevidencia(prev)
@@ -534,6 +539,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       {atual === 'precosagro' && <PainelConab d={cnb} />}
       {atual === 'disque100' && <PainelDisque100 d={d100} />}
       {atual === 'ips' && <PainelIps d={ips} />}
+      {atual === 'empresascnpj' && <PainelEmpresasCnpj d={empCnpj} />}
       {atual === 'idsc' && <PainelIdsc d={idsc} />}
       {atual === 'propostas' && <PainelPropostas d={prop} />}
       {atual === 'previdencia' && <PainelPrevidencia d={prev} />}

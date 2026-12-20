@@ -1110,6 +1110,46 @@ teste('IDSC-BR: robô abre a base da página oficial e guarda só a cidade ou o 
 })
 
 
+teste('Empresas pela base do CNPJ: abertas, fechadas, MEI e setores só do estado, sem guardar CNPJ (dono 20/12)', async () => {
+  const m = require('./empresas-cnpj')
+  const est = (basico, mf, sit, dataSit, inicio, cnae, uf, mun) => `"${basico}";"0001";"00";"${mf}";"FANTASIA";"${sit}";"${dataSit}";"00";"";"";"${inicio}";"${cnae}";"";"RUA";"X";"1";"";"CENTRO";"57000000";"${uf}";"${mun}";"";"";"";"";"";"";"";"";""`
+  const arq1 = [
+    est('11111111', '1', '02', '20260105', '20260105', '4711301', 'AL', '2785'), // aberta em 2026, comércio, ativa, MEI
+    est('22222222', '1', '02', '20250310', '20250310', '5611201', 'AL', '2785'), // aberta em 2025, restaurante
+    est('33333333', '1', '08', '20260220', '20190101', '4120400', 'AL', '2785'), // baixada em 2026
+    est('44444444', '2', '02', '20240101', '20240101', '8630501', 'AL', '2785'), // filial ativa
+    est('55555555', '1', '02', '20260301', '20260301', '0111301', 'AL', '2703'), // outra cidade
+    est('66666666', '1', '02', '20260301', '20260301', '4711301', 'PE', '2531'), // outro estado: fora
+    est('77777777', '1', '04', '20260101', '20200101', '4711301', 'AL', '2785'), // inapta
+  ]
+  async function* arquivos() { yield arq1 }
+  const simples = ['"11111111";"S";"20260105";"00000000";"S";"20260105";"00000000"', '"22222222";"S";"20250310";"00000000";"S";"20250310";"20251231"', '"66666666";"N";"";"";"S";"20260301";"00000000"']
+  const mun = new Map([['2785', 'MACEIO'], ['2703', 'ARAPIRACA']])
+  const cid = await m.contar('AL', mun, arquivos(), async () => simples, { mesRef: '2026-12' })
+  assert.ok(!JSON.stringify(cid).includes('11111111'), 'nenhum CNPJ fica guardado')
+  assert.strictEqual(Object.keys(cid).length, 2, 'só cidades do estado')
+  const r = m.resumir(cid, { tipo: 'municipio', nome: 'Maceió', uf: 'AL' }, { mesRef: '2026-12', pasta: '2026-12', nomes: new Map([['MACEIO', 'Maceió']]) })
+  assert.strictEqual(r.ativas, 3)
+  assert.strictEqual(r.filiais, 1)
+  assert.strictEqual(r.mei, 1, 'MEI excluído não conta')
+  assert.strictEqual(r.abertas_ano, 1)
+  assert.strictEqual(r.fechadas_ano, 1)
+  assert.strictEqual(r.inaptas, 1)
+  assert.strictEqual(r.posicao_uf, 1)
+  assert.strictEqual(r.cidades_uf[0].nome, 'Maceió', 'nome do IBGE com acento')
+  assert.ok(r.setores.some((s) => s.nome === 'Comércio') && r.setores.some((s) => s.nome === 'Hotéis e restaurantes'))
+  assert.ok(r.meses.every((x) => x.mes < '2026-12'), 'o mês da base (pela metade) não entra')
+  const e = m.resumir(cid, { tipo: 'estado', nome: 'Alagoas', uf: 'AL' }, { mesRef: '2026-12', pasta: '2026-12' })
+  assert.strictEqual(e.ativas, 4)
+  assert.strictEqual(e.abertas_ano, 2)
+  await assert.rejects(() => m.contar('AL', mun, (async function* () { yield [est('1', '1', '02', '', '', '4711301', 'SP', '7107')] })(), async () => [], { mesRef: '2026-12' }), /formato mudou/)
+  assert.deepStrictEqual(m.pastasDoMes([{ nome: '2026-11' }, { nome: '2026-12' }, { nome: 'leia-me.txt' }]), ['2026-12', '2026-11'])
+  assert.ok(!m.pastaCompleta([{ nome: 'Estabelecimentos0.zip', tamanho: 9 }, { nome: 'Simples.zip' }, { nome: 'Municipios.zip' }]), 'pasta pela metade espera')
+  assert.ok(coleta.PESADAS.includes('empresas_cnpj') && coleta.SO_COLETA_DIARIA.includes('empresas_cnpj'), 'arquivo grande: isolado e, no botão, vai para o job de São Paulo')
+  assert.match(ler('src/telas/DadosTela.tsx'), /<PainelEmpresasCnpj d=\{empCnpj\} \/>/)
+})
+
+
 teste('robô das escolas (INEP) guarda só o estado do cliente e lê cada tabela uma vez (dono 20/12)', async () => {
   // 20/12: o IDEB de todas as escolas do Brasil usava 1,7 GB (a cidade e o estado ao mesmo tempo: o dobro) e a coleta morria
   const inep = require('./inep')
