@@ -41,12 +41,21 @@ const anosRecentes = (desde = new Date().getFullYear() - 1, n = 4) => Array.from
 /* ------------------------------------------------------------------ leitura de planilha (xlsx) e csv, sem biblioteca pesada */
 const xml = (t) => t.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&')
 function colNum(ref) { let n = 0; for (const c of ref.replace(/\d+/g, '')) n = n * 26 + (c.charCodeAt(0) - 64); return n - 1 }
-/** Linhas (arrays de texto) da primeira planilha de um .xlsx. */
-function lerXlsx(buf, manter) {
+/** Arquivo da aba pelo nome (20/12, previdência: a planilha do ISP tem 14 abas). */
+function folhaDaAba(z, aba) {
+  const wb = z.getEntry('xl/workbook.xml')?.getData().toString('utf8') || ''
+  const rels = z.getEntry('xl/_rels/workbook.xml.rels')?.getData().toString('utf8') || ''
+  const s = [...wb.matchAll(/<sheet [^>]*name="([^"]+)"[^>]*r:id="([^"]+)"/g)].find((m) => aba.test(xml(m[1])))
+  if (!s) return null
+  const alvo = (rels.match(new RegExp(`Id="${s[2]}"[^>]*Target="([^"]+)"`)) || rels.match(new RegExp(`Target="([^"]+)"[^>]*Id="${s[2]}"`)) || [])[1]
+  return alvo ? z.getEntry('xl/' + alvo.replace(/^\/?xl\//, '')) : null
+}
+/** Linhas (arrays de texto) da primeira planilha de um .xlsx (ou da aba cujo nome bate com `aba`). */
+function lerXlsx(buf, manter, aba) {
   const z = new AdmZip(buf)
   const ss = z.getEntry('xl/sharedStrings.xml')
   const textos = ss ? [...ss.getData().toString('utf8').matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) => xml([...m[1].matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map((t) => t[1]).join(''))) : []
-  const folha = z.getEntries().find((e) => /^xl\/worksheets\/sheet\d*\.xml$/.test(e.entryName))
+  const folha = aba ? folhaDaAba(z, aba) : z.getEntries().find((e) => /^xl\/worksheets\/sheet\d*\.xml$/.test(e.entryName))
   if (!folha) return []
   const linhas = []
   for (const m of folha.getData().toString('utf8').matchAll(/<row[^>]*>([\s\S]*?)<\/row>/g)) {
