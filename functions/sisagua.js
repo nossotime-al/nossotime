@@ -163,6 +163,7 @@ let linhasDe = async function* (url) { const s = await require('./pni').fluxoCsv
 let arquivosDe = arquivos
 function _paraTeste({ linhas, lista } = {}) { if (linhas) linhasDe = linhas; if (lista) arquivosDe = lista }
 
+const LEITURA = 2 // sobe quando muda a forma de contar: o arquivo já lido é lido de novo (20/12: arquivo resumido)
 const lidos = new Map()
 async function coletarSisagua(lugar, { antigo } = {}) {
   if (!lugar || !lugar.uf) throw new Error('lugar sem estado')
@@ -170,13 +171,13 @@ async function coletarSisagua(lugar, { antigo } = {}) {
   let erro = null
   for (const a of lista.slice(0, 2)) { // ano corrente pode estar vazio no começo do ano
     const chave = `${a.url}|${a.alterado}`
-    if (antigo && antigo.arquivo === chave && antigo.ano === a.ano) return { ...antigo }
+    if (antigo && antigo.arquivo === chave && antigo.ano === a.ano && antigo.leitura === LEITURA) return { ...antigo }
     try {
       const k = `${chave}|${lugar.uf}`
       if (!lidos.has(k)) { lidos.set(k, contar(linhasDe(a.url), lugar.uf)); setTimeout(() => lidos.delete(k), 30 * 60e3).unref() }
       const t = await lidos.get(k).catch((x) => { lidos.delete(k); throw x })
       if (!t.lidas) { erro = new Error(`o SISAGUA ${a.ano} não tem análises deste estado ainda`); continue }
-      return resumir(t, lugar, { ano: a.ano, arquivo: chave })
+      return { ...resumir(t, lugar, { ano: a.ano, arquivo: chave }), leitura: LEITURA }
     } catch (x) { erro = x; if (/colunas do SISAGUA/.test(x.message)) throw x }
   }
   throw erro || new Error('nenhum arquivo do SISAGUA lido')
