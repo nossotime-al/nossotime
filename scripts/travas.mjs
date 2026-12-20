@@ -1174,7 +1174,7 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   // 17/12: o envio do boletim chama a coleta do próprio sistema (atualizarDados em São Paulo); fora isso, só o portal de AL
   const links = [...cv.matchAll(/https?:\/\/[^'"`\s)]+/g)].map((m) => m[0]).filter((u) => u !== 'https://southamerica-east1-timeoperacao-eb6d2.cloudfunctions.net/atualizarDados')
   trava('Mortes por bairro: o site de Alagoas recusa o robô, então a página aceita o PDF do boletim e o robô lê o enviado (pasta boletins_cvli)',
-    /enviarArquivo\('boletins_cvli', f\)/.test(cv) && /accept="application\/pdf"/.test(cv) && /quadro: 'cvli'/.test(cv)
+    /enviarArquivo\(envio\.pasta, f\)/.test(cv) && /pasta: 'boletins_cvli'/.test(cv) && /envio = ENVIO_CVLI/.test(cv) && /accept="application\/pdf"/.test(cv) && /quadro: 'cvli'/.test(cv)
     && /PASTA_ENVIADOS = 'boletins_cvli'/.test(cj) && /matchGlob: `nossotime\/\*\/\*\/\$\{PASTA_ENVIADOS\}\/\*`/.test(cj)
     && /site de Alagoas fora \(corta máquina de nuvem\) \+ boletim enviado pela página/.test(ler('functions/testar-dados-publicos.js'))
     && /match \/nossotime\/\{inst\}\/\{org\}\/\{pasta\}\/\{allPaths=\*\*\}/.test(ler('firebase/storage.rules')))
