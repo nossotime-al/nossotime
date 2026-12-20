@@ -994,7 +994,7 @@ teste('robô das escolas (INEP) guarda só o estado do cliente e lê cada tabela
     assert.ok(src.includes(`umaVez(\`${k}-\${uf}\``), `${k}: tabela tem que ser lida uma vez só para a cidade e o estado`)
   assert.match(src, /linhasDoZip\(f\.buf, undefined, lugar && doEstado\(lugar\)\)/, 'IDEB e indicadores têm que filtrar o estado na leitura')
   assert.match(src, /Tabela_Escola_\\d\{4\}\(_v\\d\+\)\?\\\.csv\$/, 'o Censo 2025 chama Tabela_Escola_2025_V2.csv')
-  assert.match(src, /setTimeout\(\(\) => cache\.delete\(url\), 15 \* 60e3\)/, 'arquivo grande do INEP não pode ficar na memória a coleta inteira')
+  assert.match(src, /setTimeout\(\(\) => cache\.delete\(url\), 3 \* 60e3\)/, 'arquivo grande do INEP não pode ficar na memória a coleta inteira')
   let n = 0
   const a = await Promise.all([inep.umaVez('t-x', async () => ++n), inep.umaVez('t-x', async () => ++n)])
   assert.deepEqual(a, [1, 1], 'umaVez lê uma vez só')
@@ -1023,8 +1023,8 @@ teste('coleta que cai se recupera sozinha: 4 GiB, rotina tenta de novo até 3 ve
   assert.ok(!dados.coleta_status.em_andamento, 'coleta que caiu tem que tirar a marca "em andamento"')
   assert.deepStrictEqual(avisos, ['A coleta de dados caiu'])
   // ligado nos lugares certos
-  assert.match(ler('functions/publicar-coleta-sp.sh'), /--memory=4Gi/, 'com 2 GiB a coleta morreu sem memória (19/12)')
-  assert.match(ler('functions/coleta-sp.sh'), /--max-old-space-size=3072/, 'o Node tem que poder usar a memória do job')
+  assert.match(ler('functions/publicar-coleta-sp.sh'), /--cpu=2 --memory=8Gi/, 'com 2 GiB (19/12) e 4 GiB (20/12, domingo com escolas e SISVAN) a coleta morreu sem memória')
+  assert.match(ler('functions/coleta-sp.sh'), /--max-old-space-size=6144/, 'o Node tem que poder usar a memória do job')
   assert.match(ler('functions/coleta-sp.sh'), /node coleta-recuperar\.js --caiu/, 'coleta que morre tem que avisar e liberar a nova tentativa')
   assert.doesNotMatch(ler('functions/coleta-sp.sh'), /exec node coleta-rodar/, 'com exec o script não vê a coleta morrer')
   // 20/12: memória e fontes rodando a cada 15 s no registro, para achar a fonte que enche a memória
