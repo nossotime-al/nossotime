@@ -2497,6 +2497,29 @@ teste('Conab (20/12): número com vírgula ou ponto, insumo fora, troca de unida
   assert.strictEqual(c.serie[0].safra, '2025/26'); assert.strictEqual(c.serie[1].area_mil_ha, 311.8); assert.strictEqual(c.levantamento.numero, 2)
 })
 
+teste('Disque 100 (20/12): conta denúncia uma vez (várias linhas por hash), filtra a cidade, chave sem ponto ou barra, cache por publicação', async () => {
+  const m = require('./disque100')
+  assert.strictEqual(m.publicacaoDoNome('disque100-terceiro-trimestre-2026').chave, 202609)
+  assert.strictEqual(m.publicacaoDoNome('segundo-semestre-de-2023').chave, 202312)
+  const pubs = m.acharPublicacoes('"dados-abertos/disque100/primeiro-semestre-2024" "dados-abertos/disque100/disque100-terceiro-trimestre-2026" "dados-abertos/disque100/disque100-primeiro-semestre-2026"', 2)
+  assert.deepStrictEqual(pubs.map((p) => p.slug), ['disque100-terceiro-trimestre-2026', 'disque100-primeiro-semestre-2026'])
+  const cab = 'hash;Data_de_cadastro;UF;Município;Grupo_vulnerável;Cenário_da_violação;Relação_vítima_suspeito;Gênero_da_vítima;violacao'
+  const txt = '\uFEFF' + [cab,
+    'A;2026-07-01 10:00;AL;2704302 | MACEIÓ;VIOLÊNCIA CONTRA PESSOA IDOSA;ÓRGÃO/INSTITUIÇÃO;FILHO(A);FEMININO;INTEGRIDADE>FÍSICA>MAUS TRATOS',
+    'A;2026-07-01 10:00;AL;2704302 | MACEIÓ;VIOLÊNCIA CONTRA PESSOA IDOSA;ÓRGÃO/INSTITUIÇÃO;FILHO(A);FEMININO;INTEGRIDADE>PSÍQUICA>AMEAÇA',
+    'B;2026-08-02 10:00;AL;2700300 | ARAPIRACA;VIOLÊNCIA CONTRA A MULHER;CASA DA VÍTIMA;OUTROS;FEMININO;INTEGRIDADE>FÍSICA>LESÃO',
+    'C;2026-08-02 10:00;PE;2611606 | RECIFE;VIOLÊNCIA CONTRA A MULHER;CASA DA VÍTIMA;OUTROS;FEMININO;INTEGRIDADE>FÍSICA>LESÃO'].join('\r\n')
+  const a = await m.lerFluxo([Buffer.from(txt.slice(0, 50)), Buffer.from(txt.slice(50))], 'AL', '2704302')
+  assert.strictEqual(a.total, 1, 'duas linhas do mesmo hash = 1 denúncia'); assert.strictEqual(a.violacoes, 2)
+  assert.strictEqual(a.cidades['2700300'].denuncias, 1, 'ranking do estado conta as outras cidades')
+  assert.ok(Object.keys(a.cenarios).every((k) => !/[.#$/[\]]/.test(k)), 'chave aceita pelo banco')
+  const r = m.resumir([{ ...a, rotulo: 'x' }], { tipo: 'municipio', codigo: '2704302' })
+  assert.strictEqual(r.denuncias_ano, 1); assert.strictEqual(r.grupos[0].nome, 'Violência contra pessoa idosa'); assert.strictEqual(r.tipos[0].nome, 'Integridade > Física')
+  assert.strictEqual(r.variacao, null, 'sem o ano anterior inteiro não compara')
+  const e = await m.lerFluxo([Buffer.from(txt)], 'AL', null)
+  assert.strictEqual(e.total, 2)
+})
+
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {
