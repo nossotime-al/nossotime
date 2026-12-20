@@ -2053,6 +2053,15 @@ teste('Avisos de mau tempo no mar (Marinha, 20/12): só a área da costa do esta
   assert.strictEqual(c.AREA_MAR.AL, 'ECHO', 'Alagoas fica na área ECHO (Salvador a Natal)')
   assert.throws(() => c.lerAvisosMar('<p>nada</p>'), /mudou/, 'página mudada dá erro claro')
 })
+teste('Seca do mês (Monitor de Secas da ANA, 20/12): faixas acumuladas, pior grau e resumo da região do estado', () => {
+  const m = require('./seca-monitor')
+  const x = m.lerMes({ mapa: { ano: 2026, mes: 11, final: true, sumario: '<p>Geral.</p>Na Região Nordeste, chuva abaixo da média.</p>Na Região Sul, chuva.</p>' },
+    areas: [{ categoria: 'S4', area: 0 }, { categoria: 'S2', area: 4364 }, { categoria: 'S1', area: 10000 }, { categoria: 'S0', area: 10000 }, { categoria: 'S2', area: 1 }] })
+  assert.deepStrictEqual([x.pct.S2, x.pct.S1, x.pct.S3, x.pior, x.so.S1, x.sem_seca], [43.64, 100, 0, 'S2', 56.36, 0], 'centésimos viram %, categoria repetida fica a 1ª, falta = 0')
+  assert.strictEqual(m.trechoDaRegiao(x.sumario, '27'), 'Na Região Nordeste, chuva abaixo da média.', 'Alagoas (27) = Nordeste')
+  assert.strictEqual(m.lerMes({ mapa: {} }), null)
+  assert.ok(/<PainelSeca d=\{sec\}/.test(ler('src/telas/DadosTela.tsx')) && /QUADROS\.seca/.test(ler('functions/ia.js')) && /'seca'/.test(ler('functions/conferir-paginas.js')), 'na página, na análise e na conferência')
+})
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {

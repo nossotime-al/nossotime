@@ -26,6 +26,7 @@ import { PainelPresidios, statusPresidios, type PresidiosDados } from './Presidi
 import { PainelHomicidios, statusHomicidios, type HomicidiosDados } from './Homicidios'
 import { PainelGuarda, statusGuarda, type GuardaDados } from './GuardaMunicipal'
 import { PainelRisco, statusRisco, type RiscoDados } from './RiscoGeologico'
+import { PainelSeca, statusSeca, type SecaDados } from './Seca'
 import { PainelCvli, statusCvli, type CvliBairros } from './CvliBairros'
 import './dados-publicos.css'
 
@@ -106,6 +107,7 @@ const FONTES = [
   // Item 7 da varredura (dono aprovou 16/12): chuva e defesa civil (INMET, CEMADEN e reconhecimentos), junto de Obras e cidade.
   { id: 'chuva', nome: 'Chuva e defesa civil', icone: 'alerta', assunto: 'Obras e cidade' },
   { id: 'risco', nome: 'Áreas de risco (deslizamento e inundação)', icone: 'alerta', assunto: 'Obras e cidade' },
+  { id: 'seca', nome: 'Seca do mês', icone: 'alerta', assunto: 'Obras e cidade' },
   // Sugestão 26 (dono escolheu a opção A, 15/12): emprego com carteira (Novo Caged), o mês primeiro. Gabinete e Trabalho.
   { id: 'emprego', nome: 'Emprego formal', icone: 'maleta', areas: ['trabalho'], assunto: 'Economia e população' },
   { id: 'ibge', nome: 'Dados do IBGE', icone: 'grafico', assunto: 'Economia e população' },
@@ -187,6 +189,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const hm = useNo<HomicidiosDados>(`${base}/homicidios`)
   const gm = useNo<GuardaDados>(`${base}/guarda_municipal`)
   const rg = useNo<RiscoDados>(`${base}/risco_geologico`)
+  const sec = useNo<SecaDados>(`${base}/seca_monitor`)
   const metas = useMetas()
   const dadosMetas = { ed, pn, sc, alfa }
   const [atualizando, setAtualizando] = useState('')
@@ -244,6 +247,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (id === 'homicidios') return statusHomicidios(hm)
     if (id === 'guarda') return statusGuarda(gm)
     if (id === 'risco') return statusRisco(rg)
+    if (id === 'seca') return statusSeca(sec)
     if (id === 'emendas') { const t = area ? minhas : em?.total; return em ? (t ? reais(t.empenhado) : 'nenhuma') : 'aguardando coleta' }
     return 'em breve'
   }
@@ -347,6 +351,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       {atual === 'homicidios' && <PainelHomicidios d={hm} estado={lugar?.tipo === 'estado'} />}
       {atual === 'guarda' && <PainelGuarda d={gm} />}
       {atual === 'risco' && <PainelRisco d={rg} />}
+      {atual === 'seca' && <PainelSeca d={sec} />}
       {atual === 'cauc' && <PainelCauc d={ca} area={area} local={lugar?.tipo === 'estado' ? (lugar?.nome || nomeOrg) : `Prefeitura de ${lugar?.nome || nomeOrg}`} />}
       {atual === 'seguranca' && <PainelSeguranca d={sg} local={lugar?.tipo === 'estado' ? 'Governo do Estado' : `Prefeitura de ${lugar?.nome || nomeOrg}`} />}
       {atual === 'compras' && <PainelCompras d={cc} area={area} governo={lugar?.tipo === 'estado'} local={lugar?.nome || nomeOrg} />}
