@@ -43,6 +43,7 @@ import { PainelVaar, statusVaar, type VaarDados } from './Vaar'
 import { PainelCadastur, statusCadastur, type CadasturDados } from './Cadastur'
 import { PainelRouanet, statusRouanet, type RouanetDados } from './Rouanet'
 import { PainelConab, statusConab, type ConabDados } from './Conab'
+import { PainelDisque100, statusDisque100, type Disque100Dados } from './Disque100'
 import { PainelDespesaEstado, statusDespesaEstado, type DespesaEstadoDados } from './DespesaEstado'
 import { PainelServidores, statusServidores, type ServidoresDados } from './Servidores'
 import { PainelProducaoAgro, statusProducaoAgro, type ProducaoAgroDados } from './ProducaoAgro'
@@ -114,6 +115,7 @@ const FONTES = [
   { id: 'convivencia', nome: 'Serviço de convivência dos CRAS', icone: 'equipe', areas: ['assistencia-social'], assunto: 'Assistência social' },
   // Mapa da gestão (20/12): mulheres, direitos humanos e primeira infância pela MUNIC/ESTADIC do IBGE
   { id: 'direitos', nome: 'Mulheres, direitos humanos e infância', icone: 'equipe', areas: ['assistencia-social'], assunto: 'Assistência social' },
+  { id: 'disque100', nome: 'Disque 100: denúncias', icone: 'equipe', areas: ['assistencia-social'], assunto: 'Assistência social' },
   { id: 'beneficios', nome: 'Benefícios federais', icone: 'equipe', areas: ['assistencia-social', 'educacao', 'agricultura'], assunto: 'Assistência social' },
   // Sugestão 27 (dono escolheu a opção A, 15/12): segurança pública do Sinesp, as vidas primeiro. Gabinete e Segurança.
   { id: 'seguranca', nome: 'Segurança pública', icone: 'escudo', areas: ['seguranca-publica'], assunto: 'Segurança' },
@@ -289,6 +291,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const cad = useNo<CadasturDados>(`${base}/cadastur`)
   const rou = useNo<RouanetDados>(`${base}/rouanet`)
   const cnb = useNo<ConabDados>(`${base}/conab_agro`)
+  const d100 = useNo<Disque100Dados>(`${base}/disque100`)
   const prop = useNo<PropostasDados>(`${base}/propostas_convenio`)
   const prev = useNo<PrevidenciaDados>(`${base}/previdencia_isp`)
   const ifg = useNo<IfgfDados>(`${base}/ifgf`)
@@ -379,6 +382,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (id === 'turismo') return statusCadastur(cad)
     if (id === 'rouanet') return statusRouanet(rou)
     if (id === 'precosagro') return statusConab(cnb)
+    if (id === 'disque100') return statusDisque100(d100)
     if (id === 'propostas') return statusPropostas(prop)
     if (id === 'previdencia') return statusPrevidencia(prev)
     if (id === 'ifgf') return statusIfgf(ifg)
@@ -519,6 +523,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       {atual === 'turismo' && <PainelCadastur d={cad} />}
       {atual === 'rouanet' && <PainelRouanet d={rou} />}
       {atual === 'precosagro' && <PainelConab d={cnb} />}
+      {atual === 'disque100' && <PainelDisque100 d={d100} />}
       {atual === 'propostas' && <PainelPropostas d={prop} />}
       {atual === 'previdencia' && <PainelPrevidencia d={prev} />}
       {atual === 'ifgf' && <PainelIfgf d={ifg} />}
