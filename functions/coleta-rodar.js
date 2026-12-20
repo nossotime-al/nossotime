@@ -54,7 +54,10 @@ const t0 = Date.now()
   const domingo = new Date(Date.now() - 3 * 3600e3).getUTCDay() === 0
   const comSisvan = process.env.SISVAN_HOJE === '1' || (ONDE !== 'github' && domingo)
   if (!comSisvan) console.log('Nutrição (SISVAN) fica para domingo: o último dado continua na tela.')
-  const r = await rodada(inst, comSisvan ? undefined : { fontes: FONTES.filter((f) => f.id !== 'sisvan') })
+  // 19/12: botão Atualizar com arquivo grande (functions/coleta.js pedirJobBrasil): só as fontes pedidas, daquele cliente
+  const so = String(process.env.FONTES || '').split(',').filter((f) => FONTES.some((x) => x.id === f))
+  const r = so.length && inst ? [await require('./coleta').coletarFonteAgora(inst, so)]
+    : await rodada(inst, comSisvan ? undefined : { fontes: FONTES.filter((f) => f.id !== 'sisvan') })
   for (const x of r) console.log(`${x.inst}: ok [${x.ok.join(', ')}]${x.falhou.length ? ' · falhou: ' + x.falhou.join(' | ') : ''}`)
   const minutos = Math.round((Date.now() - t0) / 60000)
   console.log(`Coleta terminou em ${minutos} min.`)

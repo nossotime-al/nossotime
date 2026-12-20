@@ -1985,6 +1985,25 @@ teste('Presídios (mapa da gestão, Segurança): planilha do Sisdepen lida pelo 
   assert.throws(() => p.lerBase('a;b\n1;2'), /mudou/, 'planilha com outro formato não grava número errado')
   assert.ok(/id: 'presidios'/.test(ler('functions/coleta.js')) && /QUADROS\.presidios/.test(ler('functions/ia.js')) && /<PainelPresidios d=\{pr\}/.test(ler('src/telas/DadosTela.tsx')), 'na coleta, na análise e na página da Segurança')
 })
+
+teste('Robô com dado novo coleta na próxima rodada mesmo sendo semanal (19/12: "não vejo nada que já entrou")', () => {
+  const c = require('./coleta')
+  const f = { id: 'x', intervaloDias: 7, versao: 'v2' }
+  const agora = Date.now()
+  assert.strictEqual(c.precisaColetar(f, { coletado_em: agora - 3600e3, versao_robo: 'v1' }, agora), true, 'versão mudou: coleta já')
+  assert.strictEqual(c.precisaColetar(f, { coletado_em: agora - 3600e3, versao_robo: 'v2' }, agora), false, 'mesma versão: espera os 7 dias')
+  assert.ok(c.FONTES.find((x) => x.id === 'cadunico').versao && c.FONTES.find((x) => x.id === 'educacao_inep').versao, 'CadÚnico e INEP com versão')
+  assert.ok(/versao_robo: f\.versao/.test(ler('functions/coleta.js')), 'a versão é gravada junto do dado')
+})
+
+teste('Botão Atualizar atualiza toda fonte, inclusive arquivo grande (19/12: "independente de qual dia o dado vai atualizar")', () => {
+  const co = ler('functions/coleta.js')
+  assert.ok(/grandes\.push\(f\)/.test(co) && /await pedirJobBrasil\(inst, grandes\)/.test(co), 'arquivo grande: o botão pede ao job de São Paulo em vez de pular')
+  assert.ok(!/SO_COLETA_DIARIA\.includes\(f\)[^\n]*recente: true/.test(co), 'não volta a dizer "já estava atualizado" sem atualizar')
+  assert.ok(/process\.env\.FONTES/.test(ler('functions/coleta-rodar.js')), 'o job roda só as fontes pedidas daquele cliente')
+  assert.ok(/if \(f\.intervaloDias && !lista\)/.test(co), 'botão ignora o "a cada 7 dias"')
+  assert.ok(/x\.pedido\)/.test(ler('src/telas/DadosTela.tsx')), 'a tela avisa que o arquivo grande chega em alguns minutos')
+})
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {
