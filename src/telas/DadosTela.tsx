@@ -28,6 +28,7 @@ import { PainelGuarda, statusGuarda, type GuardaDados } from './GuardaMunicipal'
 import { PainelRisco, statusRisco, type RiscoDados } from './RiscoGeologico'
 import { PainelSeca, statusSeca, type SecaDados } from './Seca'
 import { PainelFrota, statusFrota, type FrotaDados } from './Frota'
+import { PainelArrecadacao, statusArrecadacao, type ArrecadacaoDados } from './Arrecadacao'
 import { PainelFavelas, statusFavelas, type FavelasDados, PainelSaneamento, statusSaneamento, type SaneamentoDados } from './CensoMoradia'
 import { PainelCvli, statusCvli, type CvliBairros } from './CvliBairros'
 import './dados-publicos.css'
@@ -100,6 +101,8 @@ const FONTES = [
   // Contas e compras. Item 1 da varredura (dono aprovou 16/12): CAUC do Tesouro, liberado ou não para receber convênio.
   // Sugestão 24 (dono escolheu a opção A, 14/12): compras e contratos do PNCP. Todos veem; o secretário só a pasta dele.
   { id: 'siconfi', nome: 'Contas (Siconfi)', icone: 'contas', assunto: 'Contas e compras' },
+  // Mapa da gestão, Arrecadação própria (20/12): IPTU, ISS, ITBI (cidade) ou ICMS, IPVA, ITCD (estado) mês a mês
+  { id: 'arrecadacao', nome: 'Arrecadação própria', icone: 'dinheiro', assunto: 'Contas e compras' },
   { id: 'cauc', nome: 'Situação no CAUC', icone: 'cadeado-aberto', assunto: 'Contas e compras' },
   // Item 6 da varredura (dono aprovou 16/12): contas de fim de mandato (caixa, restos a pagar, dívida e CAPAG). Todos veem.
   { id: 'contasmandato', nome: 'Contas de fim de mandato', icone: 'contas', assunto: 'Contas e compras' },
@@ -199,6 +202,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const rg = useNo<RiscoDados>(`${base}/risco_geologico`)
   const sec = useNo<SecaDados>(`${base}/seca_monitor`)
   const fr = useNo<FrotaDados>(`${base}/frota_veiculos`)
+  const arr = useNo<ArrecadacaoDados>(`${base}/arrecadacao_propria`)
   const tr = useNo<HomicidiosDados>(`${base}/transito_obitos`)
   const fv = useNo<FavelasDados>(`${base}/censo_favelas`)
   const sanea = useNo<SaneamentoDados>(`${base}/censo_saneamento`)
@@ -261,6 +265,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (id === 'risco') return statusRisco(rg)
     if (id === 'seca') return statusSeca(sec)
     if (id === 'frota') return statusFrota(fr)
+    if (id === 'arrecadacao') return statusArrecadacao(arr)
     if (id === 'transito') return statusHomicidios(tr)
     if (id === 'favelas') return statusFavelas(fv)
     if (id === 'saneamento') return statusSaneamento(sanea)
@@ -369,6 +374,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       {atual === 'risco' && <PainelRisco d={rg} />}
       {atual === 'seca' && <PainelSeca d={sec} />}
       {atual === 'frota' && <PainelFrota d={fr} />}
+      {atual === 'arrecadacao' && <PainelArrecadacao d={arr} />}
       {atual === 'transito' && <PainelHomicidios d={tr} estado={lugar?.tipo === 'estado'} tipo="transito" />}
       {atual === 'favelas' && <PainelFavelas d={fv} />}
       {atual === 'saneamento' && <PainelSaneamento d={sanea} />}

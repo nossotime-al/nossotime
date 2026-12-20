@@ -2096,6 +2096,17 @@ teste('Censo 2022 (Habitação e Saneamento, 20/12): esgoto e lixo somam as cate
   assert.strictEqual(c.nomeCidade('Olho d\'Água Grande (AL)'), "Olho d'Água Grande")
   assert.ok(/<PainelSaneamento d=\{sanea\}/.test(ler('src/telas/DadosTela.tsx')) && /<PainelFavelas d=\{fv\}/.test(ler('src/telas/DadosTela.tsx')) && /QUADROS\.favelas/.test(ler('functions/ia.js')), 'nas páginas e na análise')
 })
+teste('Arrecadação própria (20/12): 12 meses do RREO Anexo 03 na ordem certa, por código da conta, cidade e estado', () => {
+  const a = require('./arrecadacao')
+  const it = []
+  for (let i = 0; i <= 11; i++) it.push({ cod_conta: 'IPTULiquidoExcetoTransferenciasEFUNDEB', coluna: i ? `<MR-${i}>` : '<MR>', valor: 100 - i })
+  it.push({ cod_conta: 'IPTULiquidoExcetoTransferenciasEFUNDEB', coluna: 'TOTAL (ÚLTIMOS 12 MESES)', valor: 1134 }, { cod_conta: 'ReceitaTributariaLiquidaExcetoTransferenciasEFUNDEB', coluna: 'TOTAL (ÚLTIMOS 12 MESES)', valor: 5000 })
+  const r = a.lerAnexo(it, 'municipio', { ano: 2026, mes: 10 })
+  assert.deepStrictEqual([r.iptu.meses[0], r.iptu.meses[11], r.iptu.total12, r.total.total12], [{ mes: '2025-11', valor: 89 }, { mes: '2026-10', valor: 100 }, 1134, 5000], 'MR-11 = 11 meses antes; MR = último mês')
+  assert.ok(!r.icms && a.IMPOSTOS.estado.some(([k]) => k === 'icms'), 'cidade não lê ICMS; estado lê')
+  assert.throws(() => a.lerAnexo([], 'municipio', { ano: 2026, mes: 10 }), /mudou/)
+  assert.ok(/<PainelArrecadacao d=\{arr\}/.test(ler('src/telas/DadosTela.tsx')) && /QUADROS\.arrecadacao/.test(ler('functions/ia.js')) && /'arrecadacao'/.test(ler('functions/conferir-paginas.js')), 'na página, na análise e na conferência')
+})
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {

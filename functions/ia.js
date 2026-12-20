@@ -264,6 +264,9 @@ QUADROS.frota = ['frota_veiculos']
 NOMES_QUADRO.frota = 'Frota de veículos da Senatran (mês mais novo): total, crescimento em um ano, carros, motos, ônibus e caminhões, % de motos, veículos por mil moradores; no Governo, as cidades do estado'
 QUADROS.transito = ['transito_obitos']
 // Mapa da gestão, Habitação e Saneamento (20/12): Censo 2022
+// Mapa da gestão, Arrecadação própria (20/12)
+QUADROS.arrecadacao = ['arrecadacao_propria']
+NOMES_QUADRO.arrecadacao = 'Arrecadação própria (Siconfi, RREO Anexo 03): impostos do próprio governo mês a mês nos últimos 12 meses (IPTU, ISS, ITBI na cidade; ICMS, IPVA, ITCD no estado), total, comparação com os 12 meses do ano anterior, previsão do ano e valor por habitante'
 QUADROS.favelas = ['censo_favelas']
 NOMES_QUADRO.favelas = 'Favelas e comunidades urbanas no Censo 2022 (IBGE): quantas, quantas pessoas moram nelas e % da população; no Governo, as cidades do estado'
 QUADROS.saneamento = ['censo_saneamento']
