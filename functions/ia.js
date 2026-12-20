@@ -263,6 +263,11 @@ QUADROS.seca = ['seca_monitor']
 QUADROS.frota = ['frota_veiculos']
 NOMES_QUADRO.frota = 'Frota de veículos da Senatran (mês mais novo): total, crescimento em um ano, carros, motos, ônibus e caminhões, % de motos, veículos por mil moradores; no Governo, as cidades do estado'
 QUADROS.transito = ['transito_obitos']
+// Mapa da gestão, Habitação e Saneamento (20/12): Censo 2022
+QUADROS.favelas = ['censo_favelas']
+NOMES_QUADRO.favelas = 'Favelas e comunidades urbanas no Censo 2022 (IBGE): quantas, quantas pessoas moram nelas e % da população; no Governo, as cidades do estado'
+QUADROS.saneamento = ['censo_saneamento']
+NOMES_QUADRO.saneamento = 'Água, esgoto e lixo nas casas no Censo 2022 (IBGE), em % dos domicílios: água da rede, esgoto na rede, fossa séptica, esgoto em fossa rudimentar/vala/rio, sem banheiro, lixo coletado, queimado ou jogado; no Governo, as cidades do estado (menos esgoto primeiro)'
 NOMES_QUADRO.transito = 'Mortes no trânsito por ano (SIM, CID-10 V01 a V99, pela residência), taxa por 100 mil, mulheres, pior ano, comparação com 10 anos antes e perfil do último ano (tipo de vítima: motociclista, pedestre etc., idade, cor/raça)'
 NOMES_QUADRO.seca = 'Seca do mês pelo Monitor de Secas da ANA (por estado): parte do estado em seca fraca, moderada, grave, extrema e excepcional (acumulado), mês a mês, comparação com o mesmo mês do ano anterior e resumo da região'
 NOMES_QUADRO.risco = 'Áreas de risco do Serviço Geológico do Brasil: setores de risco alto e muito alto (deslizamento, inundação, enxurrada, erosão), pessoas e moradias em cada setor, ano do mapeamento; no Governo, as cidades do estado'

@@ -2088,6 +2088,14 @@ teste('Mortes no trânsito (Mobilidade, 20/12): mesmo robô dos homicídios com 
   assert.ok(pedidos.includes('Grupo CID-10') && /V01 a V99/.test(r.criterio), 'sem o grande grupo, junta os grupos de cada vítima')
   assert.ok(/transito_obitos: 'tabnet'/.test(ler('functions/coleta.js')) && /tipo="transito"/.test(ler('src/telas/DadosTela.tsx')), 'na fila do TABNET e na página')
 })
+teste('Censo 2022 (Habitação e Saneamento, 20/12): esgoto e lixo somam as categorias pelo nome; nome da cidade sem a UF', () => {
+  const c = require('./censo-moradia')
+  const v = c.lerPercentuais({ 6805: [{ D1C: '1', D1N: 'Maceió - AL', D4N: 'Rede geral, rede pluvial ou fossa ligada à rede', V: '48.29' }, { D1C: '1', D1N: 'Maceió - AL', D4N: 'Rede geral ou pluvial', V: '40.9' },
+    { D1C: '1', D1N: 'Maceió - AL', D4N: 'Fossa rudimentar ou buraco', V: '25.18' }, { D1C: '1', D1N: 'Maceió - AL', D4N: 'Vala', V: '2.64' }], 6892: [{ D1C: '1', D1N: 'Maceió - AL', D4N: 'Coletado', V: '97.69' }, { D1C: '1', D1N: 'Maceió - AL', D4N: 'Coletado no domicílio por serviço de limpeza', V: '90' }] })
+  assert.deepStrictEqual([v['1'].nome, v['1'].esgoto_rede, v['1'].esgoto_ruim, v['1'].lixo_coletado], ['Maceió', 48.29, 27.82, 97.69], 'subcategoria não soma duas vezes')
+  assert.strictEqual(c.nomeCidade('Olho d\'Água Grande (AL)'), "Olho d'Água Grande")
+  assert.ok(/<PainelSaneamento d=\{sanea\}/.test(ler('src/telas/DadosTela.tsx')) && /<PainelFavelas d=\{fv\}/.test(ler('src/telas/DadosTela.tsx')) && /QUADROS\.favelas/.test(ler('functions/ia.js')), 'nas páginas e na análise')
+})
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {

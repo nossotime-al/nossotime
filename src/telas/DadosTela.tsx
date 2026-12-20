@@ -28,6 +28,7 @@ import { PainelGuarda, statusGuarda, type GuardaDados } from './GuardaMunicipal'
 import { PainelRisco, statusRisco, type RiscoDados } from './RiscoGeologico'
 import { PainelSeca, statusSeca, type SecaDados } from './Seca'
 import { PainelFrota, statusFrota, type FrotaDados } from './Frota'
+import { PainelFavelas, statusFavelas, type FavelasDados, PainelSaneamento, statusSaneamento, type SaneamentoDados } from './CensoMoradia'
 import { PainelCvli, statusCvli, type CvliBairros } from './CvliBairros'
 import './dados-publicos.css'
 
@@ -112,6 +113,9 @@ const FONTES = [
   // Mapa da gestão, Mobilidade (20/12)
   { id: 'frota', nome: 'Frota de veículos', icone: 'grafico', assunto: 'Mobilidade' },
   { id: 'transito', nome: 'Mortes no trânsito', icone: 'alerta', assunto: 'Mobilidade' },
+  // Mapa da gestão, Habitação e Saneamento (20/12): Censo 2022
+  { id: 'favelas', nome: 'Favelas e comunidades urbanas', icone: 'equipe', assunto: 'Habitação' },
+  { id: 'saneamento', nome: 'Água, esgoto e lixo nas casas', icone: 'grafico', assunto: 'Saneamento' },
   // Sugestão 26 (dono escolheu a opção A, 15/12): emprego com carteira (Novo Caged), o mês primeiro. Gabinete e Trabalho.
   { id: 'emprego', nome: 'Emprego formal', icone: 'maleta', areas: ['trabalho'], assunto: 'Economia e população' },
   { id: 'ibge', nome: 'Dados do IBGE', icone: 'grafico', assunto: 'Economia e população' },
@@ -196,6 +200,8 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const sec = useNo<SecaDados>(`${base}/seca_monitor`)
   const fr = useNo<FrotaDados>(`${base}/frota_veiculos`)
   const tr = useNo<HomicidiosDados>(`${base}/transito_obitos`)
+  const fv = useNo<FavelasDados>(`${base}/censo_favelas`)
+  const sanea = useNo<SaneamentoDados>(`${base}/censo_saneamento`)
   const metas = useMetas()
   const dadosMetas = { ed, pn, sc, alfa }
   const [atualizando, setAtualizando] = useState('')
@@ -256,6 +262,8 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (id === 'seca') return statusSeca(sec)
     if (id === 'frota') return statusFrota(fr)
     if (id === 'transito') return statusHomicidios(tr)
+    if (id === 'favelas') return statusFavelas(fv)
+    if (id === 'saneamento') return statusSaneamento(sanea)
     if (id === 'emendas') { const t = area ? minhas : em?.total; return em ? (t ? reais(t.empenhado) : 'nenhuma') : 'aguardando coleta' }
     return 'em breve'
   }
@@ -362,6 +370,8 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       {atual === 'seca' && <PainelSeca d={sec} />}
       {atual === 'frota' && <PainelFrota d={fr} />}
       {atual === 'transito' && <PainelHomicidios d={tr} estado={lugar?.tipo === 'estado'} tipo="transito" />}
+      {atual === 'favelas' && <PainelFavelas d={fv} />}
+      {atual === 'saneamento' && <PainelSaneamento d={sanea} />}
       {atual === 'cauc' && <PainelCauc d={ca} area={area} local={lugar?.tipo === 'estado' ? (lugar?.nome || nomeOrg) : `Prefeitura de ${lugar?.nome || nomeOrg}`} />}
       {atual === 'seguranca' && <PainelSeguranca d={sg} local={lugar?.tipo === 'estado' ? 'Governo do Estado' : `Prefeitura de ${lugar?.nome || nomeOrg}`} />}
       {atual === 'compras' && <PainelCompras d={cc} area={area} governo={lugar?.tipo === 'estado'} local={lugar?.nome || nomeOrg} />}
