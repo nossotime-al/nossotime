@@ -1033,6 +1033,83 @@ teste('fonte que estoura a memória ou quebra não derruba a coleta inteira (don
 })
 
 
+teste('IPS Brasil: robô lê capitais, estados e Brasil do PDF do relatório geral (dono 20/12)', async () => {
+  const m = require('./ips-brasil')
+  const rel = m.acharRelatorio('<a href="/relatorios/download/IPSBrasil2026_RMETODOLOGICO_PT_DIGITAL.pdf"> <a href="/relatorios/download/IPSBrasil2025_Relatorio%20Geral.pdf"> <a href="/relatorios/download/IPSBrasil2026_Relatorio%20Geral.pdf"> <a href="/relatorios/download/SPI-Brazil2026_EN_digital.pdf">')
+  assert.strictEqual(rel.ano, 2026, 'pega o relatório geral mais novo')
+  assert.match(rel.url, /IPSBrasil2026_Relatorio%20Geral\.pdf$/)
+  const ped = []
+  const linha = (pagina, y, partes) => partes.forEach((s, k) => ped.push({ pagina, s, x: 50 + k * 80, y }))
+  linha(5, 700, ['Quadro 3. Principais pontuações'])
+  linha(5, 650, ['IPS BRASIL 2026', '68,37', '64,21', '61,89', '59,83', '57,93', '55,80', '53,44', '50,56', '46,50', '63,40'])
+  linha(34, 700, ['Quadro 5.', 'Pontuações das capitais'])
+  const ufs = Object.keys(m.UF_NOME)
+  ufs.forEach((uf, k) => linha(34, 650 - k * 12, [String(k + 1), uf === 'AL' ? 'Maceió' : `Capital ${uf}`, uf, (70 - k / 2).toFixed(2).replace('.', ','), String(1 + Math.floor(k / 6))]))
+  linha(39, 700, ['Quadro 11', 'Pontuação do IPS Brasil 2026 para as unidades federativas.'])
+  ufs.forEach((uf, k) => linha(39, 650 - k * 12, [String(k + 1), m.UF_NOME[uf], (65 - k / 4).toFixed(2).replace('.', ',')]))
+  const lido = m.lerRelatorio(ped)
+  assert.strictEqual(lido.brasil, 63.4)
+  assert.strictEqual(lido.capitais.length, 27)
+  assert.strictEqual(lido.estados.length, 27)
+  const cid = m.resumir(lido, { tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' }, rel)
+  assert.strictEqual(cid.cidade.nome, 'Maceió')
+  assert.strictEqual(cid.estado.uf, 'AL')
+  assert.ok(cid.capitais_regiao.every((c) => m.REGIAO[c.uf] === 'Nordeste') && cid.capitais_regiao.length === 9)
+  const outra = m.resumir(lido, { tipo: 'municipio', codigo: '2700300', nome: 'Arapiraca', uf: 'AL' }, rel)
+  assert.strictEqual(outra.cidade, null, 'cidade que não é capital não ganha a nota da capital')
+  assert.match(outra.ficha_cidade, /scorecard\/2700300$/)
+  const est = m.resumir(lido, { tipo: 'estado', codigo: '27', nome: 'Alagoas', uf: 'AL' }, rel)
+  assert.strictEqual(est.cidade, null)
+  assert.strictEqual(est.estado.de, 27)
+  assert.throws(() => m.lerRelatorio(ped.filter((p) => p.pagina !== 34)), /mudou de formato/, 'formato mudado dá erro claro (fica o último dado bom)')
+})
+
+
+teste('IDSC-BR: robô abre a base da página oficial e guarda só a cidade ou o estado (dono 20/12)', async () => {
+  const m = require('./idsc')
+  const zlib = require('zlib')
+  const ods = Array.from({ length: 17 }, (_, k) => ({ n: k + 1, label: `ODS ${k + 1}` }))
+  const ind = [{ ods: 1, n: 'Pobreza', u: '%', alvo: 0 }, { ods: 3, n: 'Vacina', u: '%', alvo: 95 }]
+  const cid = [], val = [], serOds = [], hist = []
+  for (let i = 0; i < 5100; i++) {
+    const uf = i === 1 ? 'PE' : i < 103 ? 'AL' : i < 300 ? 'PE' : 'SP'
+    const cod = i === 0 ? 2704302 : i === 1 ? 2611606 : 3500000 + i
+    const nota = i === 0 ? 42.5 : i === 1 ? 60 : 30 + (i % 50)
+    cid.push([cod, i === 0 ? 'Maceió' : `Cidade ${i}`, uf, 1000, nota, 0, 0, ods.map(() => nota), 0, 1, 0])
+    val.push('12.5~A~r;97~B~g')
+    serOds.push(ods.map(() => `${nota - 10},${nota}`).join(';'))
+    hist.push(`2025,${nota - 1},10;2026,${nota},5`)
+  }
+  ;[...cid].sort((a, b) => b[4] - a[4]).forEach((c, k) => { c[5] = k + 1 })
+  const base = { base: { cid, ind, ods, meta: { edicao: 2026, anos: [2024, 2025], fonte: 'IDSC-BR 2026' }, edicoes: [2025, 2026] }, val, serOds, hist, malha: '{}' }
+  const html = `<script>const PAYLOAD_B64="${zlib.gzipSync(JSON.stringify(base)).toString('base64')}";</script>`
+  const d = m.abrirBase(html)
+  assert.ok(!d.malha, 'o mapa sai da memória')
+  const c = m.resumir(d, { tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' }).cidade
+  assert.strictEqual(c.idsc, 42.5)
+  assert.strictEqual(c.nivel, 'Baixo')
+  assert.strictEqual(c.posicao_capitais, 2, 'Maceió atrás de Recife entre as capitais da base')
+  assert.deepStrictEqual(c.contagem, { g: 1, y: 0, o: 0, r: 1, sem: 0 })
+  assert.strictEqual(c.grandes_desafios[0].nome, 'Pobreza')
+  assert.strictEqual(c.grandes_desafios[0].ano, 2024, 'ano do indicador vem da letra (A = 1º ano)')
+  assert.strictEqual(c.ods[0].anterior, 32.5, 'ODS comparado com a edição anterior, não com a primeira')
+  assert.strictEqual(c.historico.length, 2)
+  const e = m.resumir(d, { tipo: 'estado', codigo: '27', nome: 'Alagoas', uf: 'AL' }).estado
+  assert.strictEqual(e.cidades, 102)
+  assert.strictEqual(e.capital.nome, 'Maceió')
+  assert.strictEqual(e.melhores.length, 5)
+  assert.strictEqual(e.ufs, 3)
+  assert.throws(() => m.abrirBase('<html>sem base</html>'), /mudou/, 'página mudada dá erro claro (fica o último dado bom)')
+  // ligado na coleta, na tela, na análise e na conferência
+  for (const f of ['ips_brasil', 'idsc']) assert.ok(coleta.FONTES.some((x) => x.id === f) && coleta.PESADAS.includes(f), `${f} na coleta e entre as pesadas`)
+  assert.deepStrictEqual([coleta.QUADROS.ips, coleta.QUADROS.idsc], [['ips_brasil'], ['idsc']])
+  const tela = ler('src/telas/DadosTela.tsx')
+  assert.match(tela, /<PainelIps d=\{ips\} \/>/)
+  assert.match(tela, /<PainelIdsc d=\{idsc\} \/>/)
+  assert.match(ler('functions/conferir-paginas.js'), /'ibge', 'ips', 'idsc'/)
+})
+
+
 teste('robô das escolas (INEP) guarda só o estado do cliente e lê cada tabela uma vez (dono 20/12)', async () => {
   // 20/12: o IDEB de todas as escolas do Brasil usava 1,7 GB (a cidade e o estado ao mesmo tempo: o dobro) e a coleta morria
   const inep = require('./inep')
