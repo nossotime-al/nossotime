@@ -31,6 +31,7 @@ import { PainelFrota, statusFrota, type FrotaDados } from './Frota'
 import { PainelArrecadacao, statusArrecadacao, type ArrecadacaoDados } from './Arrecadacao'
 import { PainelImpostosComparados, statusImpostosComparados, type ImpostosComparadosDados } from './ImpostosComparados'
 import { PainelProgramasAbertos, statusProgramasAbertos, type ProgramasAbertosDados } from './ProgramasAbertos'
+import { PainelAgriculturaFamiliar, statusAgriculturaFamiliar, type AgriculturaFamiliarDados } from './AgriculturaFamiliar'
 import { PainelAguaEsgoto, statusAguaEsgoto, type AguaEsgotoDados } from './AguaEsgoto'
 import { PainelLixo, statusLixo, type LixoDados } from './LixoSinisa'
 import { PainelDividaAtiva, statusDividaAtiva, type DividaAtivaDados } from './DividaAtiva'
@@ -154,6 +155,7 @@ const FONTES = [
   { id: 'cultura', nome: 'Cultura: órgão, plano, conselho e fundo', icone: 'livro', assunto: 'Cultura e esporte' },
   { id: 'esporte', nome: 'Esporte: órgão, programas e estrutura', icone: 'alvo', assunto: 'Cultura e esporte' },
   { id: 'agro', nome: 'Agropecuária: produção e apoio ao produtor', icone: 'grafico', areas: ['agricultura'], assunto: 'Agricultura' },
+  { id: 'paa', nome: 'Agricultura familiar: PAA e cisternas', icone: 'grafico', areas: ['agricultura'], assunto: 'Agricultura' },
   { id: 'emprego', nome: 'Emprego formal', icone: 'maleta', areas: ['trabalho'], assunto: 'Economia e população' },
   // Mapa da gestão, Economia (20/12): IBGE CEMPRE e PNAD Contínua
   { id: 'desemprego', nome: 'Desemprego do trimestre', icone: 'maleta', areas: ['trabalho'], assunto: 'Economia e população' },
@@ -243,6 +245,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const arr = useNo<ArrecadacaoDados>(`${base}/arrecadacao_propria`)
   const imc = useNo<ImpostosComparadosDados>(`${base}/impostos_comparados`)
   const pga = useNo<ProgramasAbertosDados>(`${base}/programas_abertos`)
+  const paa = useNo<AgriculturaFamiliarDados>(`${base}/agricultura_familiar`)
   const age = useNo<AguaEsgotoDados>(`${base}/sinisa_agua_esgoto`)
   const lxo = useNo<LixoDados>(`${base}/sinisa_residuos`)
   const dva = useNo<DividaAtivaDados>(`${base}/divida_ativa`)
@@ -322,6 +325,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (id === 'arrecadacao') return statusArrecadacao(arr)
     if (id === 'impostoscomp') return statusImpostosComparados(imc)
     if (id === 'programas') return statusProgramasAbertos(pga)
+    if (id === 'paa') return statusAgriculturaFamiliar(paa)
     if (id === 'aguaesgoto') return statusAguaEsgoto(age)
     if (id === 'lixo') return statusLixo(lxo)
     if (id === 'dividaativa') return statusDividaAtiva(dva)
@@ -465,6 +469,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       {atual === 'previdencia' && <PainelPrevidencia d={prev} />}
       {atual === 'ifgf' && <PainelIfgf d={ifg} />}
       {atual === 'agro' && <EstruturaMunic d={est} blocos={['agropecuaria']} titulo="Agropecuária" />}
+      {atual === 'paa' && <PainelAgriculturaFamiliar d={paa} />}
       {atual === 'servidores' && <EstruturaMunic d={est} blocos={['governanca', 'planejamento']} />}
       {atual === 'transito' && <PainelHomicidios d={tr} estado={lugar?.tipo === 'estado'} tipo="transito" />}
       {atual === 'favelas' && <PainelFavelas d={fv} />}
