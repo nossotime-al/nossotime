@@ -31,6 +31,7 @@ import { PainelFrota, statusFrota, type FrotaDados } from './Frota'
 import { PainelArrecadacao, statusArrecadacao, type ArrecadacaoDados } from './Arrecadacao'
 import { PainelImpostosComparados, statusImpostosComparados, type ImpostosComparadosDados } from './ImpostosComparados'
 import { PainelProgramasAbertos, statusProgramasAbertos, type ProgramasAbertosDados } from './ProgramasAbertos'
+import { PainelConvivencia, statusConvivencia, type ConvivenciaDados } from './Convivencia'
 import { PainelAgriculturaFamiliar, statusAgriculturaFamiliar, type AgriculturaFamiliarDados } from './AgriculturaFamiliar'
 import { PainelAguaEsgoto, statusAguaEsgoto, type AguaEsgotoDados } from './AguaEsgoto'
 import { PainelLixo, statusLixo, type LixoDados } from './LixoSinisa'
@@ -98,6 +99,7 @@ const FONTES = [
   { id: 'aprendizagem', nome: 'Aprendizagem e escolas', icone: 'escolas', areas: ['educacao'], assunto: 'Educação' },
   // Assistência social. Secretário vê só a pasta dele (dono 11/12); Prefeito, Governador, Gabinete e super secretaria veem tudo
   { id: 'assistencia', nome: 'Assistência Social', icone: 'equipe', areas: ['assistencia-social'], assunto: 'Assistência social' },
+  { id: 'convivencia', nome: 'Serviço de convivência dos CRAS', icone: 'equipe', areas: ['assistencia-social'], assunto: 'Assistência social' },
   // Mapa da gestão (20/12): mulheres, direitos humanos e primeira infância pela MUNIC/ESTADIC do IBGE
   { id: 'direitos', nome: 'Mulheres, direitos humanos e infância', icone: 'equipe', areas: ['assistencia-social'], assunto: 'Assistência social' },
   { id: 'beneficios', nome: 'Benefícios federais', icone: 'equipe', areas: ['assistencia-social', 'educacao', 'agricultura'], assunto: 'Assistência social' },
@@ -245,6 +247,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const arr = useNo<ArrecadacaoDados>(`${base}/arrecadacao_propria`)
   const imc = useNo<ImpostosComparadosDados>(`${base}/impostos_comparados`)
   const pga = useNo<ProgramasAbertosDados>(`${base}/programas_abertos`)
+  const scf = useNo<ConvivenciaDados>(`${base}/convivencia_scfv`)
   const paa = useNo<AgriculturaFamiliarDados>(`${base}/agricultura_familiar`)
   const age = useNo<AguaEsgotoDados>(`${base}/sinisa_agua_esgoto`)
   const lxo = useNo<LixoDados>(`${base}/sinisa_residuos`)
@@ -325,6 +328,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (id === 'arrecadacao') return statusArrecadacao(arr)
     if (id === 'impostoscomp') return statusImpostosComparados(imc)
     if (id === 'programas') return statusProgramasAbertos(pga)
+    if (id === 'convivencia') return statusConvivencia(scf)
     if (id === 'paa') return statusAgriculturaFamiliar(paa)
     if (id === 'aguaesgoto') return statusAguaEsgoto(age)
     if (id === 'lixo') return statusLixo(lxo)
@@ -429,6 +433,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
           : <PainelDatasus cn={cn} lt={lt} sn={sn} pn={pn} sh={sh} sa={sa} so={so} nv={nv} sc2={sc2} sv={sv} estado={lugar?.tipo === 'estado'} only={itemSaude} />}
       </div>}
       {atual === 'assistencia' && <PainelAssistencia cu={cu} estado={lugar?.tipo === 'estado'} />}
+      {atual === 'convivencia' && <PainelConvivencia d={scf} />}
       {atual === 'repasses' && <PainelRepasses rp={rp} area={area} local={lugar?.nome || nomeOrg} />}
       {atual === 'siconfi' && <PainelSiconfi sc={sc} area={area} />}
       {atual === 'emendas' && <PainelEmendas em={em} area={area} local={lugar?.nome || nomeOrg} />}
