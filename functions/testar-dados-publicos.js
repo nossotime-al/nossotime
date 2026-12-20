@@ -2428,6 +2428,27 @@ teste('aeroporto (ANAC, 20/12): soma embarcados e desembarcados, voos só na ori
   assert.strictEqual(r.mesmo_periodo_anterior.pax, 50, 'só janeiro do ano anterior'); assert.strictEqual(r.nome, 'Rio Largo')
 })
 
+teste('VAAR do Fundeb (FNDE, 20/12): lê a lista com as 5 condições, fica com a portaria mais nova e acha a rede certa', () => {
+  const m = require('./vaar')
+  const lista = m.lerLista(m.linhasCsv('Lista;;;\r\nUF;Código IBGE;Entidade;Cond. I;Cond. II;Cond. III;Cond. IV;Cond. V;Habilitados?;Evoluiu Indicador de Atendimento?;Evoluiu Indicador de Aprendizagem?;Beneficiário?;Pendência Identificada\r\n' +
+    'AL;2704302;MACEIO; Sim ; Sim ; Não ; Sim ; Sim ; Não Habilitado ; Sim ; Não ; Não Beneficiário ; Não cumprimento do art. 14, § 1º, III\r\nAL;2707701;RIO LARGO; Sim ; Sim ; Sim ; Sim ; Sim ; Habilitado ; Sim ; Sim ; Beneficiário ;\r\nAL;27;GOVERNO DO ESTADO; Sim ; Sim ; Sim ; Sim ; Sim ; Habilitado ; Não ; Sim ; Beneficiário ;'))
+  assert.strictEqual(lista.length, 3)
+  assert.deepStrictEqual(lista[0].condicoes, [true, true, false, true, true]); assert.strictEqual(lista[0].habilitado, false); assert.strictEqual(lista[0].beneficiario, false)
+  assert.strictEqual(lista[2].habilitado, true); assert.strictEqual(lista[2].beneficiario, true); assert.strictEqual(lista[2].evoluiu_atendimento, false)
+  const cab = m.linhasCsv('Anexo VI;;;;\nPortaria Interministerial nº 11, de 28 de Agosto de 2026;;;;\nUF;Ente;Código IBGE;"Coef\nAL;ALAGOAS;27;0,0078;59.884.942,2\nAL;RIO LARGO;2707701;0,0015;11.882.613,3')
+  assert.strictEqual(m.dataDaPortaria(cab).chave, 20260828)
+  const redes = { ...m.dataDaPortaria(cab), redes: m.lerRedes(cab) }
+  assert.strictEqual(redes.redes['27'].valor, 59884942.2); assert.strictEqual(m.num('59427771.4'), 59427771.4); assert.strictEqual(m.num(' -   '), 0)
+  const c = m.resumir({ lugar: { tipo: 'municipio', codigo: '2704302', nome: 'Maceió' }, ano: 2026, lista, indicadores: { 2704302: { atendimento: 0.97, aprendizagem: 1.56 } }, redes, nomes: { 2704302: 'Maceió' } })
+  assert.strictEqual(c.beneficiario, false); assert.strictEqual(c.valor_previsto, 0); assert.strictEqual(c.condicoes[2].ok, false); assert.strictEqual(c.indicador_atendimento, 0.97)
+  assert.strictEqual(c.estado.beneficiarias, 2); assert.strictEqual(c.estado.falhas_por_condicao.III, 1); assert.strictEqual(c.cidades_que_nao_recebem[0].nome, 'Maceió')
+  assert.deepStrictEqual(c.cidades_que_nao_recebem[0].falhou, ['III']); assert.strictEqual(c.cidades_que_recebem[0].nome, 'Rio Largo')
+  const e = m.resumir({ lugar: { tipo: 'estado', codigo: '27', nome: 'Alagoas' }, ano: 2026, lista, redes })
+  assert.strictEqual(e.valor_previsto, 59884942.2); assert.strictEqual(e.rede, 'Rede estadual')
+  const l = m.acharLinks('<a href="/fnde/x/listaentesbeneficiariosenaobeneficiariosacomplementacaovaardofundeb2026-iii.xlsx/@@download/file"></a><a href="/fnde/x/listaentesbeneficiariosenaobeneficiariosacomplementacaovaardofundeb2026-ii.csv/@@download/file"></a><a href="/fnde/x/6.RedesbeneficiadascoeficientesdedistribuioecomplementaoVAAR.csv/@@download/file"></a>')
+  assert.ok(/\.csv\//.test(l.lista), 'prefere CSV'); assert.strictEqual(l.redes.length, 1); assert.ok(l.lista.startsWith('https://www.gov.br/'))
+})
+
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {
