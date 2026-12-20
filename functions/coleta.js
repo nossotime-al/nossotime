@@ -1181,6 +1181,7 @@ async function coletarInstituicao(inst, grupo, agora, soFontes, { fator = 1, log
   const lista = soFontes ? [].concat(soFontes) : null
   const base = `instituicoes_extensoes/${inst}/indicadores`
   const resumo = { inst, ok: [], falhou: [], tempos: {}, seguidas: {} }
+  if (!lista) RESUMOS.set(inst, resumo)
   let lugar
   try { lugar = lugarPronto || await acharLugar(grupo) } catch (x) { lugar = { erro: `IBGE fora do ar: ${x.message}` } }
   if (lugar.erro) {
@@ -1191,7 +1192,7 @@ async function coletarInstituicao(inst, grupo, agora, soFontes, { fator = 1, log
     resumo.seguidas.lugar = { n, desde: jaL.falhou_desde || agora, ultimo_bom: jaL.achado_em || null }
     return resumo
   }
-  await db().ref(`${base}/lugar`).set({ ...lugar, tentativa_em: agora, achado_em: agora })
+  await db().ref(`${base}/lugar`).set({ ...lugar, tentativa_em: agora, achado_em: agora }).catch(() => undefined)
 
   // 15/12 (dono): fonte que caiu por conexão ou site fora do ar ganha uma segunda chance no fim desta mesma rodada
   // (só na coleta inteira; limite de tempo não repete, para a coleta não passar da hora)
@@ -1201,19 +1202,24 @@ async function coletarInstituicao(inst, grupo, agora, soFontes, { fator = 1, log
     const pesada = PESADAS.includes(f.id)
     if (pesada) await vagaPesada()
     EM_CURSO.set(`${inst} ${f.id}`, Date.now())
-    try { return await umaDeVerdade(f, ultima) } finally { EM_CURSO.delete(`${inst} ${f.id}`); if (pesada) soltarPesada() }
+    // 20/12: nada que aconteça numa fonte (nem erro fora do esperado) sobe e para as outras
+    try { return await umaDeVerdade(f, ultima) }
+    catch (x) { resumo.falhou.push(`${f.id}: ${String(x && x.message || x).slice(0, 300)}`); log(`[${hora()}] ${inst} ${f.id}: ERRO fora do esperado ${x && x.message}`) }
+    finally { EM_CURSO.delete(`${inst} ${f.id}`); if (pesada) soltarPesada() }
   }
   async function umaDeVerdade(f, ultima) {
     // fonte que muda pouco (ex.: INEP, uma vez por ano): só roda de novo depois de intervaloDias
     if (f.intervaloDias && !lista) {
-      const ja = (await db().ref(`${base}/${f.id}`).get()).val()
+      const ja = (await db().ref(`${base}/${f.id}`).get().catch(() => null))?.val()
       if (!precisaColetar(f, ja, agora)) { resumo.ok.push(`${f.id} (ainda vale)`); return }
     }
     const t0 = Date.now()
     const min = Math.max(1, Math.round((LIMITE_MIN[f.id] || LIMITE_PADRAO) * fator))
     try {
       const antigo = (await db().ref(`${base}/${f.id}`).get()).val()
-      const d = await comLimite(f.coletar(lugar, { grupo, antigo, base, db, limiteMs: min * 60e3 }), min, f.nome)
+      const ctx = { grupo, antigo, base, db, limiteMs: min * 60e3 }
+      const tarefa = ISOLAR() && PESADAS.includes(f.id) ? noFilho(f, lugar, ctx) : f.coletar(lugar, ctx)
+      const d = await comLimite(tarefa, min, f.nome).catch((x) => { if (tarefa.parar && /demorou mais de/.test(x.message)) tarefa.parar(); throw x })
       // dado bom: grava por cima, com a data da coleta
       const limpo = semNumeroInvalido(d)
       if (limpo.trocados) log(`[${hora()}] ${inst} ${f.id}: ${limpo.trocados} número(s) inválido(s) da fonte ficaram vazios`)
@@ -1274,20 +1280,73 @@ const EM_CURSO = new Map()
 // (vacinação, nutrição, escolas, segurança, emprego, CadÚnico, CNES...) enchiam os 4 GiB em 2 minutos e a coleta morria.
 // Agora essas rodam no máximo 2 de cada vez (as pequenas continuam juntas). Fonte nova que baixa arquivo grande entra aqui.
 const PESADAS = ['pni', 'sisvan', 'educacao_inep', 'educacao_aprendizagem', 'seguranca_sinesp', 'emprego_caged', 'cadunico',
-  'cnes', 'leitos', 'boletins_sesau', 'obras_federais', 'cvli_bairros', 'sinasc', 'emendas', 'repasses_estado', 'presidios']
+  'cnes', 'leitos', 'boletins_sesau', 'obras_federais', 'cvli_bairros', 'sinasc', 'emendas', 'repasses_estado', 'presidios',
+  // 20/12: as fontes novas do mapa que baixam arquivo grande (Disque 100 ~2 GB, ANAC 360 MB, INPE, Senatran, SINISA, MCMV...)
+  'disque100', 'aeroporto', 'queimadas', 'frota_veiculos', 'mcmv', 'sinisa_residuos', 'sinisa_agua_esgoto', 'ifgf', 'cadastur', 'conab_agro']
 const PESADAS_JUNTAS = Number(process.env.COLETA_PESADAS_JUNTAS || 2)
 let pesadasRodando = 0
 const filaPesadas = []
 const vagaPesada = () => (pesadasRodando < PESADAS_JUNTAS ? (pesadasRodando++, Promise.resolve()) : new Promise((ok) => filaPesadas.push(ok)))
 const soltarPesada = () => { const prox = filaPesadas.shift(); if (prox) prox(); else pesadasRodando-- }
+/* 20/12 (dono: "não deixe nenhuma coleta derrubar o resto da coleta inteira durante a coleta"): no domingo a coleta de
+ * São Paulo morreu (código 137, falta de memória) com escolas + SISVAN + CadÚnico baixando juntos, e TODAS as fontes
+ * que ainda faltavam ficaram para a hora seguinte. Agora, no job, cada fonte de arquivo grande roda num processo separado
+ * (coleta-filho.js, um por fonte, que serve as instituições e guarda o download para todas). Se esse processo estourar a
+ * memória ou quebrar, só aquela fonte falha (fica o último dado bom); o processo principal e as outras fontes seguem. */
+const ISOLAR = () => process.env.COLETA_ISOLAR === '1' && process.env.COLETA_FILHO !== '1'
+const FILHOS = new Map()
+let pedidoN = 0
+function filhoDa(id) {
+  let c = FILHOS.get(id)
+  if (c && c.vivo) return c
+  const { fork } = require('child_process')
+  const env = { ...process.env, COLETA_FILHO: '1', NODE_OPTIONS: '' }
+  const proc = fork(require('path').join(__dirname, 'coleta-filho.js'), [id], {
+    env, serialization: 'advanced', execArgv: [`--max-old-space-size=${Number(process.env.COLETA_FILHO_MB || 3072)}`] })
+  c = { proc, vivo: true, pendentes: new Map() }
+  proc.on('message', (m) => {
+    const p = m && c.pendentes.get(m.n)
+    if (!p) return
+    c.pendentes.delete(m.n)
+    if (m.erro !== undefined) p.falha(new Error(m.erro)); else p.ok(m.dado)
+  })
+  proc.on('exit', (cod, sinal) => {
+    c.vivo = false
+    if (FILHOS.get(id) === c) FILHOS.delete(id)
+    const memoria = sinal === 'SIGKILL' || cod === 137 || cod === 134 || sinal === 'SIGABRT'
+    const msg = memoria ? 'a fonte passou do limite de memória e parou sozinha; as outras fontes continuaram'
+      : `o processo da fonte parou (código ${cod ?? sinal}); as outras fontes continuaram`
+    for (const p of c.pendentes.values()) p.falha(new Error(msg))
+    c.pendentes.clear()
+  })
+  proc.on('error', () => undefined)
+  FILHOS.set(id, c)
+  return c
+}
+function noFilho(f, lugar, ctx) {
+  const c = filhoDa(f.id)
+  const n = ++pedidoN
+  const p = new Promise((ok, falha) => c.pendentes.set(n, { ok, falha }))
+  try { c.proc.send({ n, lugar, grupo: ctx.grupo, antigo: ctx.antigo, base: ctx.base, limiteMs: ctx.limiteMs }) }
+  catch (x) { c.pendentes.delete(n); return Promise.reject(new Error(`não abriu o processo da fonte: ${x.message}`)) }
+  p.parar = () => { if (c.pendentes.size <= 1 && c.vivo) { try { c.proc.kill('SIGKILL') } catch { /* já parou */ } } }
+  return p
+}
+/** Fim da coleta: fecha os processos das fontes (um download pendurado não segura o job). */
+function fecharFilhos() { for (const c of FILHOS.values()) { try { c.proc.kill('SIGKILL') } catch { /* já parou */ } } FILHOS.clear() }
+// resumo de cada instituição desde o começo: se o job chegar perto do limite de tempo, coleta-rodar.js fecha com o que já tem
+const RESUMOS = new Map()
+
 async function rodada(soInst, opcoes) {
   const clientes = Object.values((await db().ref('timeadm/clientes').get()).val() || {}).filter((c) => c && c.id && c.status !== 'suspenso')
   const grupos = {}
   for (const c of clientes) (grupos[instituicaoDe(c)] ||= []).push(c)
   const agora = Date.now()
   // instituições ao mesmo tempo também (os arquivos grandes são baixados uma vez só e servem a todas)
+  // 20/12: uma instituição que quebrar não derruba a das outras
   return Promise.all(Object.entries(grupos).filter(([inst]) => !soInst || inst === soInst)
-    .map(([inst, grupo]) => coletarInstituicao(inst, grupo, agora, null, opcoes)))
+    .map(([inst, grupo]) => coletarInstituicao(inst, grupo, agora, null, opcoes)
+      .catch((x) => ({ inst, ok: [], falhou: [`coleta da instituição: ${String(x && x.message || x).slice(0, 300)}`], tempos: {}, seguidas: {} }))))
 }
 
 /** "Atualizar agora" (botão do WhatsApp, Modelo B): roda só uma fonte de uma instituição, na hora. */
@@ -1436,4 +1495,4 @@ functions.http('coletaDados', async (req, res) => {
   } catch (x) { console.error(x); res.status(500).send(String(x.message || x)) }
 })
 
-module.exports = { PESADAS, PESADAS_JUNTAS, EM_CURSO, semNumeroInvalido, REGIAO_BRASIL, URL_ATUALIZAR_BR, atualizarNoBrasil, contaDoProjeto, naBrasil, QUADROS, FILAS, LIMITE_MIN, DEPOIS, SO_COLETA_DIARIA, SO_DO_BRASIL, precisaColetar, comLimite, coletarInstituicao, cotasDoAno, coletarFonteAgora, separarImpostos, areasDoAnexo2, nomeDoLugar, ufDoTexto, instituicaoDe, acharLugar, FONTES, rodada, valor, destinoBate, titulo }
+module.exports = { PESADAS, PESADAS_JUNTAS, EM_CURSO, RESUMOS, fecharFilhos, noFilho, semNumeroInvalido, REGIAO_BRASIL, URL_ATUALIZAR_BR, atualizarNoBrasil, contaDoProjeto, naBrasil, QUADROS, FILAS, LIMITE_MIN, DEPOIS, SO_COLETA_DIARIA, SO_DO_BRASIL, precisaColetar, comLimite, coletarInstituicao, cotasDoAno, coletarFonteAgora, separarImpostos, areasDoAnexo2, nomeDoLugar, ufDoTexto, instituicaoDe, acharLugar, FONTES, rodada, valor, destinoBate, titulo }
