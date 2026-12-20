@@ -910,7 +910,8 @@ async function coletarInstituicao(inst, grupo, agora, soFontes, { fator = 1, log
     } catch (x) {
       // falhou: o último dado bom fica; só marca a tentativa e o erro
       const erro = String(x.message || x).slice(0, 300)
-      if (!lista && !ultima && !/demorou mais de/.test(erro)) {
+      // 19/12: falta de memória também não repete (a 2ª tentativa derrubava a coleta inteira)
+      if (!lista && !ultima && !/demorou mais de|de memória/.test(erro)) {
         segunda.push(f)
         log(`[${hora()}] ${inst} ${f.id}: falhou (${seg(t0)}), tenta de novo no fim da rodada: ${erro}`)
         resumo.tempos[f.id] = Math.round((Date.now() - t0) / 1000)

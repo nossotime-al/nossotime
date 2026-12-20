@@ -343,6 +343,9 @@ teste('vacinas (PNI) no Google: lê o zip direto da rede, sem guardar na memóri
     await assert.rejects(pniBaixo.resumirMes({ url: 'https://exemplo/v.csv' }, { tipo: 'estado', codigo: '27', uf: 'AL' }), /GB de memória/, 'memória alta tem que cortar mesmo sem linha nova')
     delete process.env.PNI_MAX_MEMORIA
     delete require.cache[require.resolve('./pni')]
+    // 19/12 (3ª queda): mês que estoura a memória fica de fora por 7 dias e não tem 2ª chance na rodada
+    assert.match(ler('functions/pni.js'), /pulado_em && Date\.now\(\) - meses\[chave\]\.pulado_em < 7 \* 86400e3\) continue/, 'mês que estoura a memória tem que ser pulado')
+    assert.match(ler('functions/coleta.js'), /!\/demorou mais de\|de memória\/\.test\(erro\)/, 'falta de memória não pode ganhar 2ª chance na mesma rodada')
   } finally { globalThis.fetch = antigo }
   assert.match(ler('functions/pni.js'), /LER_DA_REDE \? \{ url: a\.url \}/, 'no Google o PNI não pode baixar para a pasta temporária (fica na memória)')
 })
@@ -927,7 +930,7 @@ teste('fonte que cai: segunda chance na mesma rodada, conta as coletas seguidas 
   const volta = dados.instituicoes_extensoes.t3.indicadores.compras_pncp
   assert.ok(volta.valor === 8 && !volta.erro && !volta.falhas_seguidas, 'dado bom tem que zerar a conta: ' + JSON.stringify(volta))
   // limite de tempo não ganha segunda chance (a coleta não pode passar da hora)
-  assert.match(ler('functions/coleta.js'), /!\/demorou mais de\/\.test\(erro\)/)
+  assert.match(ler('functions/coleta.js'), /!\/demorou mais de(\|de memória)?\/\.test\(erro\)/)
 
   // conferência: 1ª e 2ª falha ficam quietas; 3ª avisa com fonte, desde quando, hora, motivo e data do último dado bom
   const { conferirCliente, avisarAgora } = require('./conferencia-coleta')

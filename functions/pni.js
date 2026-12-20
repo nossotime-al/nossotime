@@ -27,7 +27,7 @@ const BUSCA = 'https://dadosabertos.saude.gov.br/api/3/action/package_search?row
 const VERSAO_LEITURA = 2 // sobe quando muda a forma de contar as doses: os meses guardados são lidos de novo
 const MAX_MESES = Number(process.env.PNI_MAX_MESES || 3)
 const MAX_VACINAS = 1500 // o PNI tem umas 100 a 300 vacinas; mais que isso é coluna trocada
-const MAX_MEMORIA = Number(process.env.PNI_MAX_MEMORIA || 2.2e9) // o job da coleta tem 4 GiB
+const MAX_MEMORIA = Number(process.env.PNI_MAX_MEMORIA || 1.2e9) // o job da coleta tem 4 GiB; corta cedo para sobrar para as outras fontes
 
 /** Vacinas do calendário infantil com a dose que conta para a cobertura e a meta do Ministério. */
 const VACINAS = [
@@ -254,15 +254,14 @@ async function resumirMes(arq, lugar) {
   // 19/12: mesmo com a trava por linha, a coleta morreu (137) 2 minutos depois de abrir o PNI do estado de jan/2026: a memória
   // cresce fora do laço (download mais rápido que a leitura). Vigia de relógio: a cada segundo confere a memória do processo e
   // corta só este arquivo; a cada 15 s escreve no registro quanto já leu, para achar a causa.
-  let lidas = 0, falhaMem = null
-  const t0 = Date.now()
+  let lidas = 0, falhaMem = null, tique = 0
   const vigia = setInterval(() => {
     const rss = process.memoryUsage().rss
     if (rss > MAX_MEMORIA && !falhaMem) {
       falhaMem = new Error(`leitura do PNI passou de ${Math.round(MAX_MEMORIA / 1e9 * 10) / 10} GB de memória (${lidas} linhas lidas); parou para não derrubar a coleta`)
       rl.close(); entrada.destroy(); bruto.destroy()
     }
-    if ((Date.now() - t0) % 15000 < 1000) console.log(`PNI ${lugar.uf || lugar.codigo}: ${Math.round(rss / 1e6)} MB, ${lidas} linhas lidas, ${linhas} do lugar`)
+    if (++tique % 15 === 0) console.log(`PNI ${lugar.uf || lugar.codigo}: ${Math.round(rss / 1e6)} MB, ${lidas} linhas lidas, ${linhas} do lugar`)
   }, 1000)
   try {
   for await (const bruta of rl) {
@@ -363,9 +362,18 @@ async function coletarPni(lugar, { mesesFeitos = {}, gravarMes, nascidos } = {})
     // 16/12: mês lido antes da tabela de códigos de dose (versão 1) é lido de novo
     const fechado = meses[chave] && meses[chave].versao === VERSAO_LEITURA && a.mes !== ultimoMes
     if (fechado) continue
+    // 19/12: mês que estourou a memória fica de fora por 7 dias (os outros meses seguem); a coleta não cai por causa dele
+    if (meses[chave] && meses[chave].pulado_em && Date.now() - meses[chave].pulado_em < 7 * 86400e3) continue
     if (feitos >= MAX_MESES) break
     const arq = LER_DA_REDE ? { url: a.url } : await baixarParaDisco(a.url)
-    const r = await resumirMes(arq, lugar)
+    let r
+    try { r = await resumirMes(arq, lugar) } catch (x) {
+      if (!/de memória/.test(String(x.message))) throw x
+      console.log(`PNI ${chave} (${lugar.uf || lugar.codigo}) pulado por 7 dias: ${x.message}`)
+      meses[chave] = { pulado_em: Date.now(), erro: String(x.message).slice(0, 200), url: a.url }
+      if (gravarMes) await gravarMes(chave, meses[chave])
+      continue
+    }
     meses[chave] = { ...r, url: a.url, lido_em: Date.now(), versao: VERSAO_LEITURA }
     if (gravarMes) await gravarMes(chave, meses[chave])
     feitos++
