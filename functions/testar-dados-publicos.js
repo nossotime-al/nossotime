@@ -1371,6 +1371,38 @@ teste('Acidentes nas rodovias federais (PRF, 20/12): link do ano pela página, "
   assert.strictEqual(r.mesmo_periodo_antes.mortos, 2, 'compara só até a mesma data do ano anterior')
 })
 
+teste('MapBiomas (20/12): acha as 2 planilhas na página, lê só o estado, cobertura natural sem água, desmatamento primário x secundário', async () => {
+  const m = require('./mapbiomas')
+  const html = '<tr><td>Cobertura</td><td>Biomas e Estados</td><td><a href="https://drive.google.com/uc?id=XXXXXXXXXXXXXXXXXXXXXXXX&#038;export=download">x</a></td></tr>' +
+    '<tr><td>Cobertura</td><td>Biomas, Estados e Municípios</td><td><a href="https://drive.google.com/uc?id=1otOqymHuixvkRGVl65zTTNyfaHo46Gqk&#038;export=download">x</a></td></tr>' +
+    '<tr><td>Idade da vegetação secundária</td><td>Municípios</td><td><a href="https://drive.google.com/uc?id=YYYYYYYYYYYYYYYYYYYYYYYY&#038;export=download">x</a></td></tr>' +
+    '<a href="https://brasil.mapbiomas.org/wp-content/uploads/sites/3/2026/10/MAPBIOMAS-BRAZIL-DEFORESTATION-ANNUAL-MUNICIPALITY-COLLECTION_11.xlsx">x</a>'
+  const l = m.linksDaPagina(html)
+  assert.ok(/id=1otOqymHuixvkRGVl65zTTNyfaHo46Gqk/.test(l.cobertura), 'cobertura por município, não a de estados nem a idade da vegetação')
+  assert.ok(/DEFORESTATION-ANNUAL-MUNICIPALITY/.test(l.desmatamento))
+  const cob = [
+    { class_level_0: 'Natural', class_level_1: '1. Forest', class_level_2: '1.1. Forest Formation', class_level_4: '1.1. Forest Formation', y1985: '100', y2025: '80' },
+    { class_level_0: 'Natural', class_level_1: '5. Water', class_level_2: '5.1. River, Lake and Ocean', class_level_4: '5.1. River, Lake and Ocean', y1985: '50', y2025: '50' },
+    { class_level_0: 'Antropic', class_level_1: '4. Non vegetated area', class_level_2: '4.2. Urban Area', class_level_4: '4.2. Urban Area', y1985: '10', y2025: '30' },
+    { class_level_0: 'Antropic', class_level_1: '3. Farming', class_level_2: '3.1. Pasture', class_level_4: '3.1. Pasture', y1985: '40', y2025: '40' }]
+  const c = m.resumirCobertura(cob)
+  assert.strictEqual(c.natural_ha, 80, 'água não conta como vegetação nativa')
+  assert.strictEqual(c.urbano_inicio_ha, 10)
+  assert.strictEqual(c.classes[0].nome, 'Floresta')
+  const d = m.resumirDesmatamento([{ transition_class_name: 'Perda de Veg. Primária', class_level_4: '1.1. Forest Formation', y2024: '3', y2025: '2' }, { transition_class_name: 'Perda de Veg. Secundária', class_level_4: '1.1. Forest Formation', y2024: '1', y2025: '5' }])
+  assert.deepStrictEqual([d.ano, d.total, d.primaria, d.secundaria, d.anterior.total], [2025, 7, 2, 5, 4])
+  const AdmZip = require('adm-zip')
+  const z = new AdmZip()
+  z.addFile('xl/workbook.xml', Buffer.from('<workbook><sheets><sheet name="READ_ME" sheetId="1" r:id="rId1"/><sheet name="COVERAGE_11" sheetId="2" r:id="rId2"/></sheets></workbook>'))
+  z.addFile('xl/_rels/workbook.xml.rels', Buffer.from('<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Target="worksheets/sheet2.xml"/></Relationships>'))
+  z.addFile('xl/sharedStrings.xml', Buffer.from('<sst><si><t>state</t></si><si><t>geocode</t></si><si><t>Alagoas</t></si><si><t>Pernambuco</t></si><si><t>y2025</t></si></sst>'))
+  z.addFile('xl/worksheets/sheet1.xml', Buffer.from('<sheetData></sheetData>'))
+  z.addFile('xl/worksheets/sheet2.xml', Buffer.from('<sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c><c r="C1" t="s"><v>4</v></c></row>' +
+    '<row r="2"><c r="A2" t="s"><v>2</v></c><c r="B2"><v>2704302</v></c><c r="C2"><v>12.5</v></c></row><row r="3"><c r="A3" t="s"><v>3</v></c><c r="B3"><v>2611606</v></c><c r="C3"><v>9</v></c></row></sheetData>'))
+  const linhas = m.linhasDoEstado(z.toBuffer(), /^COVERAGE/i, 'Alagoas')
+  assert.deepStrictEqual(linhas, [{ state: 'Alagoas', geocode: '2704302', y2025: '12.5' }], 'só as linhas do estado')
+})
+
 teste('robô das escolas (INEP) guarda só o estado do cliente e lê cada tabela uma vez (dono 20/12)', async () => {
   // 20/12: o IDEB de todas as escolas do Brasil usava 1,7 GB (a cidade e o estado ao mesmo tempo: o dobro) e a coleta morria
   const inep = require('./inep')

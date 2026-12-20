@@ -28,6 +28,7 @@ import { PainelGuarda, statusGuarda, type GuardaDados } from './GuardaMunicipal'
 import { PainelRisco, statusRisco, type RiscoDados } from './RiscoGeologico'
 import { PainelSeca, statusSeca, type SecaDados } from './Seca'
 import { PainelQueimadas, statusQueimadas, type QueimadasDados } from './Queimadas'
+import { PainelMapbiomas, statusMapbiomas, type MapbiomasDados } from './Mapbiomas'
 import { PainelFrota, statusFrota, type FrotaDados } from './Frota'
 import { PainelArrecadacao, statusArrecadacao, type ArrecadacaoDados } from './Arrecadacao'
 import { PainelImpostosComparados, statusImpostosComparados, type ImpostosComparadosDados } from './ImpostosComparados'
@@ -176,6 +177,8 @@ const FONTES = [
   { id: 'risco', nome: 'Áreas de risco (deslizamento e inundação)', icone: 'alerta', assunto: 'Obras e cidade' },
   { id: 'seca', nome: 'Seca do mês', icone: 'alerta', assunto: 'Obras e cidade' },
   { id: 'queimadas', nome: 'Focos de queimada', icone: 'alerta', assunto: 'Obras e cidade' },
+  // Mapa da gestão (dono 20/12): cobertura do solo e desmatamento por cidade (MapBiomas)
+  { id: 'mapbiomas', nome: 'Cobertura do solo e desmatamento', icone: 'alerta', assunto: 'Obras e cidade' },
   // Mapa da gestão, Mobilidade (20/12)
   { id: 'frota', nome: 'Frota de veículos', icone: 'grafico', assunto: 'Mobilidade' },
   { id: 'transito', nome: 'Mortes no trânsito', icone: 'alerta', assunto: 'Mobilidade' },
@@ -292,6 +295,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const rg = useNo<RiscoDados>(`${base}/risco_geologico`)
   const sec = useNo<SecaDados>(`${base}/seca_monitor`)
   const qmd = useNo<QueimadasDados>(`${base}/queimadas`)
+  const mbi = useNo<MapbiomasDados>(`${base}/mapbiomas`)
   const fr = useNo<FrotaDados>(`${base}/frota_veiculos`)
   const arr = useNo<ArrecadacaoDados>(`${base}/arrecadacao_propria`)
   const imc = useNo<ImpostosComparadosDados>(`${base}/impostos_comparados`)
@@ -394,6 +398,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (id === 'risco') return statusRisco(rg)
     if (id === 'seca') return statusSeca(sec)
     if (id === 'queimadas') return statusQueimadas(qmd)
+    if (id === 'mapbiomas') return statusMapbiomas(mbi)
     if (id === 'frota') return statusFrota(fr)
     if (id === 'arrecadacao') return statusArrecadacao(arr)
     if (id === 'impostoscomp') return statusImpostosComparados(imc)
@@ -546,6 +551,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       {atual === 'risco' && <EstruturaMunic d={est} blocos={['riscos']} />}
       {atual === 'seca' && <PainelSeca d={sec} />}
       {atual === 'queimadas' && <PainelQueimadas d={qmd} />}
+      {atual === 'mapbiomas' && <PainelMapbiomas d={mbi} />}
       {atual === 'frota' && <PainelFrota d={fr} />}
       {atual === 'frota' && <EstruturaMunic d={est} blocos={['transporte']} />}
       {atual === 'arrecadacao' && <PainelArrecadacao d={arr} />}
