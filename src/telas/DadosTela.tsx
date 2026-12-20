@@ -29,6 +29,7 @@ import { PainelRisco, statusRisco, type RiscoDados } from './RiscoGeologico'
 import { PainelSeca, statusSeca, type SecaDados } from './Seca'
 import { PainelFrota, statusFrota, type FrotaDados } from './Frota'
 import { PainelArrecadacao, statusArrecadacao, type ArrecadacaoDados } from './Arrecadacao'
+import { PainelServidores, statusServidores, type ServidoresDados } from './Servidores'
 import { PainelFavelas, statusFavelas, type FavelasDados, PainelSaneamento, statusSaneamento, type SaneamentoDados } from './CensoMoradia'
 import { PainelCvli, statusCvli, type CvliBairros } from './CvliBairros'
 import './dados-publicos.css'
@@ -106,6 +107,8 @@ const FONTES = [
   { id: 'cauc', nome: 'Situação no CAUC', icone: 'cadeado-aberto', assunto: 'Contas e compras' },
   // Item 6 da varredura (dono aprovou 16/12): contas de fim de mandato (caixa, restos a pagar, dívida e CAPAG). Todos veem.
   { id: 'contasmandato', nome: 'Contas de fim de mandato', icone: 'contas', assunto: 'Contas e compras' },
+  // Mapa da gestão, Pessoas (20/12): servidores por vínculo (IBGE MUNIC e ESTADIC)
+  { id: 'servidores', nome: 'Servidores por vínculo', icone: 'equipe', assunto: 'Contas e compras' },
   { id: 'compras', nome: 'Compras e contratos', icone: 'sacola', assunto: 'Contas e compras' },
   // Item 2 da varredura (dono aprovou 16/12): obras federais (Obrasgov.br). Todos veem; o secretário só as da área dele.
   { id: 'obras', nome: 'Obras federais', icone: 'contas', assunto: 'Obras e cidade' },
@@ -203,6 +206,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const sec = useNo<SecaDados>(`${base}/seca_monitor`)
   const fr = useNo<FrotaDados>(`${base}/frota_veiculos`)
   const arr = useNo<ArrecadacaoDados>(`${base}/arrecadacao_propria`)
+  const srv = useNo<ServidoresDados>(`${base}/servidores_vinculo`)
   const tr = useNo<HomicidiosDados>(`${base}/transito_obitos`)
   const fv = useNo<FavelasDados>(`${base}/censo_favelas`)
   const sanea = useNo<SaneamentoDados>(`${base}/censo_saneamento`)
@@ -266,6 +270,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (id === 'seca') return statusSeca(sec)
     if (id === 'frota') return statusFrota(fr)
     if (id === 'arrecadacao') return statusArrecadacao(arr)
+    if (id === 'servidores') return statusServidores(srv)
     if (id === 'transito') return statusHomicidios(tr)
     if (id === 'favelas') return statusFavelas(fv)
     if (id === 'saneamento') return statusSaneamento(sanea)
@@ -375,6 +380,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       {atual === 'seca' && <PainelSeca d={sec} />}
       {atual === 'frota' && <PainelFrota d={fr} />}
       {atual === 'arrecadacao' && <PainelArrecadacao d={arr} />}
+      {atual === 'servidores' && <PainelServidores d={srv} />}
       {atual === 'transito' && <PainelHomicidios d={tr} estado={lugar?.tipo === 'estado'} tipo="transito" />}
       {atual === 'favelas' && <PainelFavelas d={fv} />}
       {atual === 'saneamento' && <PainelSaneamento d={sanea} />}

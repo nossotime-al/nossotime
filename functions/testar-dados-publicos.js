@@ -2107,6 +2107,17 @@ teste('Arrecadação própria (20/12): 12 meses do RREO Anexo 03 na ordem certa,
   assert.throws(() => a.lerAnexo([], 'municipio', { ano: 2026, mes: 10 }), /mudou/)
   assert.ok(/<PainelArrecadacao d=\{arr\}/.test(ler('src/telas/DadosTela.tsx')) && /QUADROS\.arrecadacao/.test(ler('functions/ia.js')) && /'arrecadacao'/.test(ler('functions/conferir-paginas.js')), 'na página, na análise e na conferência')
 })
+teste('Servidores por vínculo (Pessoas, 20/12): acha o bloco de RH pelo nome, com o Total dentro ou logo depois do grupo', () => {
+  const s = require('./servidores')
+  const filhos = [{ id: 2, indicador: 'Estatutários' }, { id: 3, indicador: 'Somente comissionados' }, { id: 4, indicador: 'Sem vínculo permanente' }]
+  const dentro = s.mapearRh([{ indicador: 'RECURSOS HUMANOS POR VÍNCULO', children: [{ id: 1, indicador: 'Composição do quadro de pessoal da administração direta', children: [...filhos, { id: 5, indicador: 'Total' }] },
+    { id: 6, indicador: 'Composição do quadro de pessoal da administração indireta', children: [{ id: 7, indicador: 'Administração indireta - existência' }, { id: 8, indicador: 'Total' }] }] }])
+  assert.deepStrictEqual([dentro.estatutarios, dentro.comissionados, dentro.sem_vinculo, dentro.total, dentro.indireta], [2, 3, 4, 5, 8])
+  const depois = s.mapearRh([{ indicador: 'RECURSOS HUMANOS POR VÍNCULO', children: [{ id: 1, indicador: 'Composição do quadro de pessoal da administração direta', children: filhos }, { id: 9, indicador: 'Total' }] }])
+  assert.strictEqual(depois.total, 9, 'ESTADIC 2024: Total logo depois do grupo')
+  assert.strictEqual(s.mapearRh([{ indicador: 'Outra coisa' }]), null)
+  assert.ok(/<PainelServidores d=\{srv\}/.test(ler('src/telas/DadosTela.tsx')) && /QUADROS\.servidores/.test(ler('functions/ia.js')) && /'servidores'/.test(ler('functions/conferir-paginas.js')), 'na página, na análise e na conferência')
+})
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {

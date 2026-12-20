@@ -267,6 +267,8 @@ QUADROS.transito = ['transito_obitos']
 // Mapa da gestão, Arrecadação própria (20/12)
 QUADROS.arrecadacao = ['arrecadacao_propria']
 NOMES_QUADRO.arrecadacao = 'Arrecadação própria (Siconfi, RREO Anexo 03): impostos do próprio governo mês a mês nos últimos 12 meses (IPTU, ISS, ITBI na cidade; ICMS, IPVA, ITCD no estado), total, comparação com os 12 meses do ano anterior, previsão do ano e valor por habitante'
+QUADROS.servidores = ['servidores_vinculo']
+NOMES_QUADRO.servidores = 'Servidores da administração direta por vínculo (IBGE MUNIC na cidade, ESTADIC no estado): estatutários, celetistas, só comissionados, estagiários, sem vínculo permanente, % sem concurso, administração indireta e evolução nas últimas edições'
 QUADROS.favelas = ['censo_favelas']
 NOMES_QUADRO.favelas = 'Favelas e comunidades urbanas no Censo 2022 (IBGE): quantas, quantas pessoas moram nelas e % da população; no Governo, as cidades do estado'
 QUADROS.saneamento = ['censo_saneamento']
