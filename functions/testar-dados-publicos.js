@@ -2328,6 +2328,18 @@ teste('água e esgoto (SINISA, 20/12): coluna pelo código do indicador, acha os
   assert.ok(require('./package.json').dependencies['node-unrar-js'], 'sem o leitor de .rar')
 })
 
+teste('agricultura familiar (MI Social, 20/12): PAA do ano = último mês acumulado de cada cidade; cisternas são estoque (não soma meses)', () => {
+  const m = require('./agricultura-familiar')
+  const r = m.resumir([
+    { anomes_s: '202609', codigo_ibge: '1', recur_pagos_agricul_paa_f: 10, agricultores_fornec_paa_i: 2 }, { anomes_s: '202610', codigo_ibge: '1', recur_pagos_agricul_paa_f: 30, agricultores_fornec_paa_i: 3 },
+    { anomes_s: '202610', codigo_ibge: '2', recur_pagos_agricul_paa_f: 5, agricultores_fornec_paa_i: 1 },
+    { anomes_s: '202511', codigo_ibge: '1', qtd_cisternas_entregues_consumo_mds_i: 90 }, { anomes_s: '202611', codigo_ibge: '1', qtd_cisternas_entregues_consumo_mds_i: 100 }, { anomes_s: '202610', codigo_ibge: '1', qtd_cisternas_entregues_consumo_mds_i: 99 },
+  ])
+  assert.deepStrictEqual(r.anos.map((a) => [a.ano, a.valor, a.agricultores]), [[2026, 35, 4]])
+  assert.strictEqual(r.cisternas.beber, 100)
+  assert.strictEqual(r.cisternas.beber_12m_antes, 90)
+})
+
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {

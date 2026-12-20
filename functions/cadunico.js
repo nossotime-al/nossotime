@@ -211,4 +211,4 @@ async function coletarCadunico(lugar, { antigo, cidades = [] } = {}) {
   }
 }
 
-module.exports = { coletarCadunico, porMes, coletarSuas, resumoSuas, CAMPOS_SUAS }
+module.exports = { coletarCadunico, porMes, coletarSuas, resumoSuas, CAMPOS_SUAS, miSocial }
