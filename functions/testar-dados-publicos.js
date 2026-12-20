@@ -2245,6 +2245,18 @@ teste('IFGF (Firjan, 20/12): usa o arquivo ativo (não o comentado) e os conceit
   assert.deepStrictEqual([0.85, 0.7, 0.5, 0.2].map((v) => m.conceito(v)[0]), ['A', 'B', 'C', 'D'])
 })
 
+teste('dívida ativa (DCA, 20/12): soma curto e longo prazo pelo código da conta e não conta a linha "Consolidação" duas vezes', () => {
+  const m = require('./divida-ativa')
+  const ab = [
+    { cod_conta: 'P1.1.2.5.0.00.00', valor: 100 }, { cod_conta: 'P1.1.2.5.1.00.00', valor: 100 },
+    { cod_conta: 'P1.2.1.1.1.04.00', valor: 900 }, { cod_conta: 'P1.1.2.6.0.00.00', valor: 5 }, { cod_conta: 'P1.2.1.1.1.05.00', valor: 5 },
+    { cod_conta: 'P1.2.1.1.1.99.00', valor: 700 },
+  ]
+  const ic = [{ cod_conta: 'RO1.1.0.0.00.0.0', coluna: 'Receitas Brutas Realizadas', valor: 500 }, { cod_conta: 'RO1.1.0.0.00.0.0', coluna: 'Deduções - FUNDEB', valor: 80 }]
+  assert.deepStrictEqual(m.lerAno(ab, ic), { tributaria: 1000, nao_tributaria: 10, total: 1010, impostos_ano: 500 })
+  assert.strictEqual(m.lerAno([], ic), null)
+})
+
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {
