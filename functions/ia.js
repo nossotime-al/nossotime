@@ -249,6 +249,13 @@ AREA_QUADRO.cvli = 'seguranca-publica'
 QUADROS.presidios = ['presidios']
 NOMES_QUADRO.presidios = 'Presídios (Senappen/Sisdepen, por semestre): presos, vagas, % de ocupação, presos acima das vagas, % de presos sem condenação, unidade por unidade, e quem cumpre pena em casa (com tornozeleira)'
 AREA_QUADRO.presidios = 'seguranca-publica'
+// Mapa da gestão (20/12): série longa de homicídios (SIM + IBGE) e guarda municipal (MUNIC)
+QUADROS.homicidios = ['homicidios']
+NOMES_QUADRO.homicidios = 'Homicídios por ano desde o início da série do SIM (agressão X85-Y09 e intervenção legal Y35-Y36, pela residência), taxa por 100 mil habitantes, homicídios de mulheres, pico da série, comparação com 10 anos antes e perfil do último ano (idade, jovens de 15 a 29, cor/raça)'
+AREA_QUADRO.homicidios = 'seguranca-publica'
+QUADROS.guarda = ['guarda_municipal']
+NOMES_QUADRO.guarda = 'Guarda municipal e estrutura de segurança da cidade (IBGE MUNIC): efetivo, guardas por 10 mil habitantes, armas, registro de ocorrências, atividades, capacitação, corregedoria e ouvidoria, conselho, plano e fundo municipal de segurança, delegacias existentes; no Governo, as cidades do estado'
+AREA_QUADRO.guarda = 'seguranca-publica'
 // Dono 16/12 ("todo painel tem que ter análise, mesmo que os números sejam fixos"): Metas também tem análise. Vão os números
 // que ganham meta (os mesmos de src/telas/Metas.tsx) e, em analiseDados, as metas salvas do cliente.
 QUADROS.metas = ['educacao_inep', 'alfabetizacao', 'pni', 'siconfi']

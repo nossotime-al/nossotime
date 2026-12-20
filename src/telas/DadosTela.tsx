@@ -23,6 +23,8 @@ import { PainelAprendizagem, statusAprendizagem, type AprendizagemDados, type In
 import { PainelContasMandato, statusContasMandato, type ContasMandatoDados } from './ContasMandato'
 import { PainelChuva, statusChuva, type ChuvaDados } from './ChuvaDefesaCivil'
 import { PainelPresidios, statusPresidios, type PresidiosDados } from './Presidios'
+import { PainelHomicidios, statusHomicidios, type HomicidiosDados } from './Homicidios'
+import { PainelGuarda, statusGuarda, type GuardaDados } from './GuardaMunicipal'
 import { PainelCvli, statusCvli, type CvliBairros } from './CvliBairros'
 import './dados-publicos.css'
 
@@ -82,6 +84,8 @@ const FONTES = [
   // Item 4 da varredura (dono aprovou 16/12): mortes violentas por bairro de Maceió (boletim mensal da SSP-AL). Gabinete e Segurança.
   { id: 'cvli', nome: 'Mortes violentas por bairro', icone: 'escudo', areas: ['seguranca-publica'], assunto: 'Segurança' },
   { id: 'presidios', nome: 'Presídios: presos e vagas', icone: 'escudo', areas: ['seguranca-publica'], assunto: 'Segurança' },
+  { id: 'homicidios', nome: 'Homicídios: série longa e taxa', icone: 'escudo', areas: ['seguranca-publica'], assunto: 'Segurança' },
+  { id: 'guarda', nome: 'Guarda municipal e estrutura', icone: 'escudo', areas: ['seguranca-publica'], assunto: 'Segurança' },
   // Dinheiro que chega (recursos federais e do Estado, dono 11/12)
   { id: 'emendas', nome: 'Emendas parlamentares', icone: 'dinheiro', assunto: 'Dinheiro que chega' },
   // Item 3 da varredura (dono aprovou 16/12): emendas PIX (Transferegov), plano de ação, pago e prestação de contas. Todos veem; o secretário só a área dele.
@@ -178,6 +182,8 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const ch = useNo<ChuvaDados>(`${base}/chuva_defesa_civil`)
   const cvb = useNo<CvliBairros>(`${base}/cvli_bairros`)
   const pr = useNo<PresidiosDados>(`${base}/presidios`)
+  const hm = useNo<HomicidiosDados>(`${base}/homicidios`)
+  const gm = useNo<GuardaDados>(`${base}/guarda_municipal`)
   const metas = useMetas()
   const dadosMetas = { ed, pn, sc, alfa }
   const [atualizando, setAtualizando] = useState('')
@@ -232,6 +238,8 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (id === 'chuva') return statusChuva(ch)
     if (id === 'cvli') return statusCvli(cvb)
     if (id === 'presidios') return statusPresidios(pr)
+    if (id === 'homicidios') return statusHomicidios(hm)
+    if (id === 'guarda') return statusGuarda(gm)
     if (id === 'emendas') { const t = area ? minhas : em?.total; return em ? (t ? reais(t.empenhado) : 'nenhuma') : 'aguardando coleta' }
     return 'em breve'
   }
@@ -332,6 +340,8 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       {atual === 'chuva' && <PainelChuva d={ch} />}
       {atual === 'cvli' && <PainelCvli d={cvb} estado={lugar?.tipo === 'estado'} />}
       {atual === 'presidios' && <PainelPresidios d={pr} estado={lugar?.tipo === 'estado'} />}
+      {atual === 'homicidios' && <PainelHomicidios d={hm} estado={lugar?.tipo === 'estado'} />}
+      {atual === 'guarda' && <PainelGuarda d={gm} />}
       {atual === 'cauc' && <PainelCauc d={ca} area={area} local={lugar?.tipo === 'estado' ? (lugar?.nome || nomeOrg) : `Prefeitura de ${lugar?.nome || nomeOrg}`} />}
       {atual === 'seguranca' && <PainelSeguranca d={sg} local={lugar?.tipo === 'estado' ? 'Governo do Estado' : `Prefeitura de ${lugar?.nome || nomeOrg}`} />}
       {atual === 'compras' && <PainelCompras d={cc} area={area} governo={lugar?.tipo === 'estado'} local={lugar?.nome || nomeOrg} />}
