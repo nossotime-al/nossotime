@@ -44,6 +44,8 @@ import { PainelCadastur, statusCadastur, type CadasturDados } from './Cadastur'
 import { PainelRouanet, statusRouanet, type RouanetDados } from './Rouanet'
 import { PainelConab, statusConab, type ConabDados } from './Conab'
 import { PainelDisque100, statusDisque100, type Disque100Dados } from './Disque100'
+import { PainelIps, statusIps, type IpsDados } from './IpsBrasil'
+import { PainelIdsc, statusIdsc, type IdscDados } from './Idsc'
 import { PainelDespesaEstado, statusDespesaEstado, type DespesaEstadoDados } from './DespesaEstado'
 import { PainelServidores, statusServidores, type ServidoresDados } from './Servidores'
 import { PainelProducaoAgro, statusProducaoAgro, type ProducaoAgroDados } from './ProducaoAgro'
@@ -187,6 +189,9 @@ const FONTES = [
   { id: 'aeroporto', nome: 'Aeroporto: passageiros e voos', icone: 'grafico', areas: ['trabalho'], assunto: 'Economia e população' },
   { id: 'turismo', nome: 'Turismo: hotéis, agências e guias', icone: 'grafico', areas: ['trabalho'], assunto: 'Economia e população' },
   { id: 'ibge', nome: 'Dados do IBGE', icone: 'grafico', assunto: 'Economia e população' },
+  // Mapa da gestão (dono 20/12): índices de qualidade de vida e desenvolvimento sustentável, robôs dos relatórios oficiais
+  { id: 'ips', nome: 'Índice de Progresso Social', icone: 'grafico', assunto: 'Economia e população' },
+  { id: 'idsc', nome: 'Desenvolvimento sustentável (ODS)', icone: 'grafico', assunto: 'Economia e população' },
   { id: 'mais', nome: 'Mais fontes', icone: 'mais', breve: true },
 ] as const
 type Fonte = (typeof FONTES)[number]
@@ -292,6 +297,8 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const rou = useNo<RouanetDados>(`${base}/rouanet`)
   const cnb = useNo<ConabDados>(`${base}/conab_agro`)
   const d100 = useNo<Disque100Dados>(`${base}/disque100`)
+  const ips = useNo<IpsDados>(`${base}/ips_brasil`)
+  const idsc = useNo<IdscDados>(`${base}/idsc`)
   const prop = useNo<PropostasDados>(`${base}/propostas_convenio`)
   const prev = useNo<PrevidenciaDados>(`${base}/previdencia_isp`)
   const ifg = useNo<IfgfDados>(`${base}/ifgf`)
@@ -383,6 +390,8 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (id === 'rouanet') return statusRouanet(rou)
     if (id === 'precosagro') return statusConab(cnb)
     if (id === 'disque100') return statusDisque100(d100)
+    if (id === 'ips') return statusIps(ips)
+    if (id === 'idsc') return statusIdsc(idsc)
     if (id === 'propostas') return statusPropostas(prop)
     if (id === 'previdencia') return statusPrevidencia(prev)
     if (id === 'ifgf') return statusIfgf(ifg)
@@ -524,6 +533,8 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       {atual === 'rouanet' && <PainelRouanet d={rou} />}
       {atual === 'precosagro' && <PainelConab d={cnb} />}
       {atual === 'disque100' && <PainelDisque100 d={d100} />}
+      {atual === 'ips' && <PainelIps d={ips} />}
+      {atual === 'idsc' && <PainelIdsc d={idsc} />}
       {atual === 'propostas' && <PainelPropostas d={prop} />}
       {atual === 'previdencia' && <PainelPrevidencia d={prev} />}
       {atual === 'ifgf' && <PainelIfgf d={ifg} />}
