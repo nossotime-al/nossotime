@@ -1190,6 +1190,42 @@ teste('Tempo para abrir empresa (Mapa de Empresas, 20/12): lê estados, capitais
   assert.match(ler('src/telas/DadosTela.tsx'), /<PainelTempoAbertura d=\{abertura\} \/>/)
 })
 
+teste('ENEM por escola (20/12): só concluintes com escola, média das 5 notas de quem fez os dois dias, escola com 10+ alunos, sem dado de participante', async () => {
+  const m = require('./enem')
+  const cab = 'NU_SEQUENCIAL;NU_ANO;CO_ESCOLA;CO_MUNICIPIO_ESC;NO_MUNICIPIO_ESC;CO_UF_ESC;SG_UF_ESC;TP_DEPENDENCIA_ADM_ESC;TP_LOCALIZACAO_ESC;TP_SIT_FUNC_ESC;CO_MUNICIPIO_PROVA;NO_MUNICIPIO_PROVA;CO_UF_PROVA;SG_UF_PROVA;TP_PRESENCA_CN;TP_PRESENCA_CH;TP_PRESENCA_LC;TP_PRESENCA_MT;CO_PROVA_CN;CO_PROVA_CH;CO_PROVA_LC;CO_PROVA_MT;NU_NOTA_CN;NU_NOTA_CH;NU_NOTA_LC;NU_NOTA_MT;X;NU_NOTA_REDACAO'
+  const l = (seq, esc, mun, nomeMun, uf, rede, pres, notas, red) => `${seq};2025;${esc};${mun};${nomeMun};27;${uf};${rede};1;1;${mun};X;27;${uf};${pres};${pres};${pres};${pres};1;1;1;1;${notas.join(';')};;${red}`
+  const linhas = [cab]
+  for (let i = 0; i < 12; i++) linhas.push(l(i, '27001', '2704302', 'Maceió', 'AL', '2', '1', [500, 500, 500, 500], 500)) // escola estadual de Maceió, média 500
+  for (let i = 0; i < 10; i++) linhas.push(l(100 + i, '27002', '2704302', 'Maceió', 'AL', '4', '1', [700, 700, 700, 700], 1000)) // privada, média 760
+  for (let i = 0; i < 5; i++) linhas.push(l(200 + i, '27003', '2704302', 'Maceió', 'AL', '3', '1', [400, 400, 400, 400], 400)) // municipal com 5: fora da lista
+  linhas.push(l(300, '27001', '2704302', 'Maceió', 'AL', '2', '0', ['', '', '', ''], '')) // faltou: só inscrito
+  linhas.push(l(301, '', '', '', '', '', '1', [900, 900, 900, 900], 900)) // não informou escola: fora de tudo
+  for (let i = 0; i < 1000; i++) linhas.push(l(400 + i, '35001', '3550308', 'São Paulo', 'SP', '2', '1', [550, 550, 550, 550], 550))
+  async function* gerar() { for (const x of linhas) yield x }
+  m._paraTeste({ edicao: async () => ({ ano: 2025, total: 1, data: 'x', entrada: {} }), linhas: () => gerar(), nomes: async () => new Map([['27002', 'COLEGIO X']]) })
+  const r = await m.coletarEnem({ tipo: 'municipio', nome: 'Maceió', uf: 'AL', codigo: '2704302' })
+  assert.ok(!JSON.stringify(r).includes('NU_SEQUENCIAL') && !/"(seq|sequencial)"/.test(JSON.stringify(r)), 'nenhum participante guardado')
+  assert.strictEqual(r.cidade.participantes, 27)
+  assert.strictEqual(r.cidade.inscritos, 28, 'quem faltou conta como inscrito')
+  assert.strictEqual(r.escolas.length, 2, 'escola com menos de 10 alunos fica fora')
+  assert.strictEqual(r.escolas[0].nome, 'COLEGIO X')
+  assert.strictEqual(r.escolas[0].media, 760)
+  assert.strictEqual(r.escolas[1].nome, 'Escola 27001', 'sem nome no INEP: mostra o código')
+  assert.strictEqual(r.escolas[0].redacao_1000, 10)
+  assert.strictEqual(r.estado.posicao, 1)
+  assert.strictEqual(r.rede_cliente.rede, 'Municipal')
+  assert.ok(r.cidade.por_rede.some((x) => x.rede === 'Privada' && x.media === 760))
+  assert.strictEqual(r.brasil.participantes, 1027, 'Brasil só com quem informou a escola')
+  const e = await m.coletarEnem({ tipo: 'estado', nome: 'Alagoas', uf: 'AL', codigo: '27' }, { antigo: { serie: [{ ano: 2024, estado: 500 }] } })
+  assert.strictEqual(e.rede_cliente.rede, 'Estadual')
+  assert.deepStrictEqual(e.serie.map((s) => s.ano), [2024, 2025], 'série guarda o ano anterior')
+  const mesmo = await m.coletarEnem({ tipo: 'estado', nome: 'Alagoas', uf: 'AL' }, { antigo: { ...e, coletado_em: 1 } })
+  assert.strictEqual(mesmo.coletado_em, 1, 'mesmo arquivo: não baixa de novo')
+  await assert.rejects(() => m.contar((async function* () { yield 'A;B;C' })(), 'AL'), /colunas do ENEM mudaram/)
+  assert.ok(coleta.PESADAS.includes('enem_escolas') && coleta.SO_COLETA_DIARIA.includes('enem_escolas'))
+  assert.match(ler('src/telas/DadosTela.tsx'), /<PainelEnem d=\{enem\} \/>/)
+})
+
 teste('robô das escolas (INEP) guarda só o estado do cliente e lê cada tabela uma vez (dono 20/12)', async () => {
   // 20/12: o IDEB de todas as escolas do Brasil usava 1,7 GB (a cidade e o estado ao mesmo tempo: o dobro) e a coleta morria
   const inep = require('./inep')

@@ -40,6 +40,7 @@ import { PainelLixo, statusLixo, type LixoDados } from './LixoSinisa'
 import { PainelDividaAtiva, statusDividaAtiva, type DividaAtivaDados } from './DividaAtiva'
 import { PainelRoyalties, statusRoyalties, type RoyaltiesDados } from './Royalties'
 import { PainelVaar, statusVaar, type VaarDados } from './Vaar'
+import { PainelEnem, statusEnem, type EnemDados } from './Enem'
 import { PainelCadastur, statusCadastur, type CadasturDados } from './Cadastur'
 import { PainelRouanet, statusRouanet, type RouanetDados } from './Rouanet'
 import { PainelConab, statusConab, type ConabDados } from './Conab'
@@ -112,6 +113,8 @@ const FONTES = [
   { id: 'educmerenda', nome: 'Educação e merenda', icone: 'livro', areas: ['educacao'], assunto: 'Educação' },
   // Item 5 da varredura (dono aprovou 16/12): Criança Alfabetizada, SAEB e estrutura das escolas, no fim da Educação.
   { id: 'aprendizagem', nome: 'Aprendizagem e escolas', icone: 'escolas', areas: ['educacao'], assunto: 'Educação' },
+  // Mapa da gestão (20/12): ENEM por escola (microdados do INEP).
+  { id: 'enem', nome: 'ENEM por escola', icone: 'escolas', areas: ['educacao'], assunto: 'Educação' },
   // Mapa da gestão (20/12): VAAR do Fundeb, condições e valor.
   { id: 'vaar', nome: 'VAAR do Fundeb', icone: 'dinheiro', areas: ['educacao'], assunto: 'Educação' },
   // Assistência social. Secretário vê só a pasta dele (dono 11/12); Prefeito, Governador, Gabinete e super secretaria veem tudo
@@ -298,6 +301,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const faf = useNo<FundoDados>(`${base}/fundo_a_fundo`)
   const roy = useNo<RoyaltiesDados>(`${base}/royalties`)
   const vaa = useNo<VaarDados>(`${base}/vaar`)
+  const enem = useNo<EnemDados>(`${base}/enem_escolas`)
   const cad = useNo<CadasturDados>(`${base}/cadastur`)
   const rou = useNo<RouanetDados>(`${base}/rouanet`)
   const cnb = useNo<ConabDados>(`${base}/conab_agro`)
@@ -393,6 +397,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (id === 'fundoafundo') return statusFundo(faf)
     if (id === 'royalties') return statusRoyalties(roy)
     if (id === 'vaar') return statusVaar(vaa)
+    if (id === 'enem') return statusEnem(enem)
     if (id === 'turismo') return statusCadastur(cad)
     if (id === 'rouanet') return statusRouanet(rou)
     if (id === 'precosagro') return statusConab(cnb)
@@ -538,6 +543,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       {atual === 'fundoafundo' && <PainelFundo d={faf} />}
       {atual === 'royalties' && <PainelRoyalties d={roy} />}
       {atual === 'vaar' && <PainelVaar d={vaa} />}
+      {atual === 'enem' && <PainelEnem d={enem} />}
       {atual === 'turismo' && <PainelCadastur d={cad} />}
       {atual === 'rouanet' && <PainelRouanet d={rou} />}
       {atual === 'precosagro' && <PainelConab d={cnb} />}
