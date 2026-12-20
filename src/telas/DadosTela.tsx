@@ -54,6 +54,7 @@ import { PainelTempoAbertura, statusTempoAbertura, type TempoAberturaDados } fro
 import { PainelIdsc, statusIdsc, type IdscDados } from './Idsc'
 import { PainelDespesaEstado, statusDespesaEstado, type DespesaEstadoDados } from './DespesaEstado'
 import { PainelServidores, statusServidores, type ServidoresDados } from './Servidores'
+import { PainelAcidentesPrf, statusAcidentesPrf, type AcidentesPrfDados } from './AcidentesPrf'
 import { PainelEmpregosPublicos, statusEmpregosPublicos, type EmpregosPublicosDados } from './EmpregosPublicos'
 import { PainelProducaoAgro, statusProducaoAgro, type ProducaoAgroDados } from './ProducaoAgro'
 import { PainelEmpresas, statusEmpresas, type EmpresasDados, PainelDesemprego, statusDesemprego, type DesempregoDados } from './EconomiaIbge'
@@ -178,6 +179,8 @@ const FONTES = [
   // Mapa da gestão, Mobilidade (20/12)
   { id: 'frota', nome: 'Frota de veículos', icone: 'grafico', assunto: 'Mobilidade' },
   { id: 'transito', nome: 'Mortes no trânsito', icone: 'alerta', assunto: 'Mobilidade' },
+  // Mapa da gestão (dono 20/12): acidentes nas rodovias federais (PRF, dados abertos)
+  { id: 'rodovias', nome: 'Acidentes nas rodovias federais', icone: 'alerta', assunto: 'Mobilidade' },
   // Mapa da gestão, Habitação e Saneamento (20/12): Censo 2022
   { id: 'favelas', nome: 'Favelas e comunidades urbanas', icone: 'equipe', assunto: 'Habitação' },
   { id: 'moradia', nome: 'Moradia precária', icone: 'equipe', assunto: 'Habitação' },
@@ -327,6 +330,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const prev = useNo<PrevidenciaDados>(`${base}/previdencia_isp`)
   const ifg = useNo<IfgfDados>(`${base}/ifgf`)
   const tr = useNo<HomicidiosDados>(`${base}/transito_obitos`)
+  const prf = useNo<AcidentesPrfDados>(`${base}/acidentes_prf`)
   const fv = useNo<FavelasDados>(`${base}/censo_favelas`)
   const prc = useNo<PrecariosDados>(`${base}/censo_precarios`)
   const mcv = useNo<McmvDados>(`${base}/mcmv`)
@@ -430,6 +434,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (id === 'esporte') return statusEstrutura(est, ['esporte'])
     if (id === 'agro') return agp ? statusProducaoAgro(agp) : statusEstrutura(est, ['agropecuaria'])
     if (id === 'transito') return statusHomicidios(tr)
+    if (id === 'rodovias') return statusAcidentesPrf(prf)
     if (id === 'favelas') return statusFavelas(fv)
     if (id === 'moradia') return statusPrecarios(prc)
     if (id === 'mcmv') return statusMcmv(mcv)
@@ -580,6 +585,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       {atual === 'credito' && <PainelCreditoRural d={crd} />}
       {atual === 'servidores' && <EstruturaMunic d={est} blocos={['governanca', 'planejamento']} />}
       {atual === 'transito' && <PainelHomicidios d={tr} estado={lugar?.tipo === 'estado'} tipo="transito" />}
+      {atual === 'rodovias' && <PainelAcidentesPrf d={prf} />}
       {atual === 'favelas' && <PainelFavelas d={fv} />}
       {atual === 'favelas' && <EstruturaMunic d={est} blocos={['habitacao']} />}
       {atual === 'moradia' && <PainelPrecarios d={prc} />}
