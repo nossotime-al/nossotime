@@ -197,6 +197,7 @@ async function fluxoDaRede(url) {
     corpo.pipe(destino)
   })
   corpo.on('error', (e) => saida.destroy(e))
+  saida.on('close', () => { if (!corpo.destroyed) corpo.destroy() }) // leitura cortada: para o download também
   corpo.on('end', () => { if (!pronto) saida.end() })
   return saida
 }
@@ -250,8 +251,23 @@ async function resumirMes(arq, lugar) {
   // 11/12: no arquivo novo (2026) o cabeçalho veio quebrado em mais de uma linha ("...;co_etnia" + "_indigena_paciente;...").
   // Junta as primeiras linhas até aparecer a coluna da vacina.
   let cabTxt = '', cabPartes = []
+  // 19/12: mesmo com a trava por linha, a coleta morreu (137) 2 minutos depois de abrir o PNI do estado de jan/2026: a memória
+  // cresce fora do laço (download mais rápido que a leitura). Vigia de relógio: a cada segundo confere a memória do processo e
+  // corta só este arquivo; a cada 15 s escreve no registro quanto já leu, para achar a causa.
+  let lidas = 0, falhaMem = null
+  const t0 = Date.now()
+  const vigia = setInterval(() => {
+    const rss = process.memoryUsage().rss
+    if (rss > MAX_MEMORIA && !falhaMem) {
+      falhaMem = new Error(`leitura do PNI passou de ${Math.round(MAX_MEMORIA / 1e9 * 10) / 10} GB de memória (${lidas} linhas lidas); parou para não derrubar a coleta`)
+      rl.close(); entrada.destroy(); bruto.destroy()
+    }
+    if ((Date.now() - t0) % 15000 < 1000) console.log(`PNI ${lugar.uf || lugar.codigo}: ${Math.round(rss / 1e6)} MB, ${lidas} linhas lidas, ${linhas} do lugar`)
+  }, 1000)
   try {
   for await (const bruta of rl) {
+    lidas++
+    if (falhaMem) throw falhaMem
     if (!cab) {
       cabTxt += bruta; cabPartes.push(bruta)
       if (!/vacina/i.test(cabTxt) && cabPartes.length < 4) continue
@@ -295,7 +311,8 @@ async function resumirMes(arq, lugar) {
       alvo[k.id] = (alvo[k.id] || 0) + 1
     }
   }
-  } finally { if (!bruto.destroyed) bruto.destroy() } // parou no meio: para de baixar
+  } finally { clearInterval(vigia); if (!bruto.destroyed) bruto.destroy() } // parou no meio: para de baixar
+  if (falhaMem) throw falhaMem
   return { vacinas, alvo, linhas }
 }
 
