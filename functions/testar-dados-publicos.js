@@ -963,6 +963,44 @@ teste('fonte que cai: segunda chance na mesma rodada, conta as coletas seguidas 
 })
 
 
+teste('fontes de arquivo grande rodam no máximo 2 de cada vez, somando as instituições (dono 20/12)', async () => {
+  // 20/12: ~30 fontes ao mesmo tempo encheram os 4 GiB em 2 minutos (registro de memória do PR 296)
+  assert.ok(coleta.PESADAS_JUNTAS <= 2, 'no máximo 2 fontes pesadas juntas')
+  const ids = coleta.FONTES.map((f) => f.id)
+  for (const id of coleta.PESADAS) assert.ok(ids.includes(id), `PESADAS tem ${id}, que não é fonte`)
+  for (const id of ['pni', 'sisvan', 'educacao_inep', 'seguranca_sinesp', 'emprego_caged', 'cadunico', 'cnes', 'boletins_sesau'])
+    assert.ok(coleta.PESADAS.includes(id), `${id} baixa arquivo grande e tem que esperar a vez`)
+  let agora = 0, pico = 0, leves = 0, picoLeves = 0
+  const pesada = (id) => ({ id, nome: id, coletar: async () => { agora++; pico = Math.max(pico, agora); await new Promise((ok) => setTimeout(ok, 30)); agora--; return { valor: 1 } } })
+  const leve = (id) => ({ id, nome: id, coletar: async () => { leves++; picoLeves = Math.max(picoLeves, leves); await new Promise((ok) => setTimeout(ok, 30)); leves--; return { valor: 1 } } })
+  const fontes = [pesada('pni'), pesada('sisvan'), pesada('cadunico'), pesada('cnes'), leve('alfabetizacao'), leve('siconfi'), leve('cauc')]
+  const lugarPronto = { tipo: 'municipio', nome: 'Teste', uf: 'AL', codigo: '2704302' }
+  const rs = await Promise.all(['t-pes1', 't-pes2'].map((i) => coleta.coletarInstituicao(i, [], Date.now(), null, { fontes, lugarPronto, log: () => undefined })))
+  assert.ok(pico <= 2, `rodaram ${pico} fontes pesadas juntas`)
+  assert.ok(picoLeves >= 3, 'as fontes pequenas continuam juntas')
+  for (const r of rs) assert.equal(r.ok.length, 7, JSON.stringify(r))
+})
+
+
+teste('robô das escolas (INEP) guarda só o estado do cliente e lê cada tabela uma vez (dono 20/12)', async () => {
+  // 20/12: o IDEB de todas as escolas do Brasil usava 1,7 GB (a cidade e o estado ao mesmo tempo: o dobro) e a coleta morria
+  const inep = require('./inep')
+  const manter = inep.doEstado({ tipo: 'estado', codigo: '27', uf: 'AL' })
+  assert.ok(manter(['2', 'Nordeste', 'AL', '2704302', 'Maceió']), 'linha de Alagoas fica')
+  assert.ok(manter(['27012345', 'ESCOLA X']), 'escola de Alagoas (código começa com 27) fica')
+  assert.ok(!manter(['3550308', 'São Paulo', 'SP', '35012345']), 'linha de outro estado sai')
+  const src = ler('functions/inep.js')
+  for (const k of ['ideb-e', 'ideb-m', 'rend-e', 'rend-m', 'tdi-e', 'tdi-m', 'mat'])
+    assert.ok(src.includes(`umaVez(\`${k}-\${uf}\``), `${k}: tabela tem que ser lida uma vez só para a cidade e o estado`)
+  assert.match(src, /linhasDoZip\(f\.buf, undefined, lugar && doEstado\(lugar\)\)/, 'IDEB e indicadores têm que filtrar o estado na leitura')
+  assert.match(src, /Tabela_Escola_\\d\{4\}\(_v\\d\+\)\?\\\.csv\$/, 'o Censo 2025 chama Tabela_Escola_2025_V2.csv')
+  assert.match(src, /setTimeout\(\(\) => cache\.delete\(url\), 15 \* 60e3\)/, 'arquivo grande do INEP não pode ficar na memória a coleta inteira')
+  let n = 0
+  const a = await Promise.all([inep.umaVez('t-x', async () => ++n), inep.umaVez('t-x', async () => ++n)])
+  assert.deepEqual(a, [1, 1], 'umaVez lê uma vez só')
+})
+
+
 teste('coleta que cai se recupera sozinha: 4 GiB, rotina tenta de novo até 3 vezes no dia e avisa o dono (dono 19/12)', async () => {
   const { decidir, rodar } = require('./coleta-recuperar')
   const as = (dia, h, m = 0) => Date.UTC(2026, 11, dia, h + 3, m) // hora de Maceió

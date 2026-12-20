@@ -23,6 +23,9 @@ async function baixar(url) {
     return require('./rede').baixar(url, { timeout: 180000 })
   })()
   cache.set(url, p)
+  // 20/12: arquivo grande não fica na memória a coleta inteira (o Censo Escolar tem 537 MB); as duas instituições
+  // usam o mesmo download e depois de 15 minutos ele sai da memória
+  setTimeout(() => cache.delete(url), 15 * 60e3).unref()
   return p
 }
 /** Primeiro arquivo que existir, do ano mais novo para o mais velho. */
@@ -39,7 +42,7 @@ const anosRecentes = (desde = new Date().getFullYear() - 1, n = 4) => Array.from
 const xml = (t) => t.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&')
 function colNum(ref) { let n = 0; for (const c of ref.replace(/\d+/g, '')) n = n * 26 + (c.charCodeAt(0) - 64); return n - 1 }
 /** Linhas (arrays de texto) da primeira planilha de um .xlsx. */
-function lerXlsx(buf) {
+function lerXlsx(buf, manter) {
   const z = new AdmZip(buf)
   const ss = z.getEntry('xl/sharedStrings.xml')
   const textos = ss ? [...ss.getData().toString('utf8').matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) => xml([...m[1].matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map((t) => t[1]).join(''))) : []
@@ -54,19 +57,35 @@ function lerXlsx(buf) {
       const is = ((c[3] || '').match(/<t[^>]*>([\s\S]*?)<\/t>/) || [])[1]
       linha[colNum(c[1])] = tipo === 's' ? textos[Number(v)] : tipo === 'inlineStr' ? xml(is || '') : v != null ? xml(v) : ''
     }
-    linhas.push(linha)
+    if (!manter || linhas.length < 30 || manter(linha)) linhas.push(linha)
   }
   return linhas
 }
 /** Abre o zip e lê a primeira planilha (.xlsx) ou o csv que bater com o filtro. */
-function linhasDoZip(buf, filtro = /\.(xlsx|csv)$/i) {
+function linhasDoZip(buf, filtro = /\.(xlsx|csv)$/i, manter) {
   const z = new AdmZip(buf)
   const e = z.getEntries().filter((x) => filtro.test(x.entryName) && !/^__MACOSX/.test(x.entryName)).sort((a, b) => b.header.size - a.header.size)[0]
   if (!e) return []
-  if (/\.xlsx$/i.test(e.entryName)) return lerXlsx(e.getData())
+  if (/\.xlsx$/i.test(e.entryName)) return lerXlsx(e.getData(), manter)
   const txt = e.getData().toString('latin1')
   const sep = (txt.slice(0, 2000).match(/;/g) || []).length > (txt.slice(0, 2000).match(/,/g) || []).length ? ';' : ','
-  return txt.split(/\r?\n/).map((l) => l.split(sep).map((x) => x.replace(/^"|"$/g, '')))
+  // 20/12: o arquivo é do Brasil inteiro; com filtro, só vira tabela o cabeçalho e as linhas do estado
+  const out = []
+  let n = 0
+  for (const l of txt.split(/\r?\n/)) {
+    const linha = l.split(sep).map((x) => x.replace(/^"|"$/g, ''))
+    if (!manter || n++ < 30 || manter(linha)) out.push(linha)
+  }
+  return out
+}
+/**
+ * 20/12 (dono: "ache o problema"): o robô das escolas montava a tabela do Brasil inteiro (IDEB de todas as escolas chegou
+ * a 1,7 GB; o robô inteiro, 5,7 GB) e derrubava a coleta. Agora só fica a linha que é do estado do cliente: código de
+ * município (7 números) ou de escola (8 números) que começa com o código do estado, ou a sigla do estado.
+ */
+const doEstado = (lugar) => {
+  const cod = String(lugar.codigo || '').slice(0, 2), uf = String(lugar.uf || '').toUpperCase()
+  return (linha) => linha.some((c) => { const t = String(c ?? '').trim(); return (uf && t.toUpperCase() === uf) || (/^\d{7,8}$/.test(t) && t.startsWith(cod)) || t === NOMES_UF[cod] })
 }
 /** Acha a linha do cabeçalho (a que tem a coluna-chave) e devolve objetos { COLUNA: valor }. */
 function tabela(linhas, chave) {
@@ -85,27 +104,27 @@ const col = (o, re) => { const k = Object.keys(o).find((x) => re.test(x)); retur
 
 /* ------------------------------------------------------------------ IDEB */
 const ETAPAS = [['anos_iniciais', 'iniciais'], ['anos_finais', 'finais'], ['ensino_medio', 'medio']]
-async function ideb(nivel) {
+async function ideb(nivel, lugar) {
   const out = {}
   for (const [arq, etapa] of ETAPAS) {
     const f = await primeiro((a) => [`${INEP}/ideb/resultados/divulgacao_${arq}_${nivel}_${a}.zip`, `${INEP}/educacao_basica/portal_ideb/planilhas_para_download/${a}/divulgacao_${arq}_${nivel}_${a}.zip`], anosRecentes(new Date().getFullYear() - 1, 5).filter((a) => a % 2 === 1))
     if (!f) continue
     const chave = nivel === 'escolas' ? /^ID_ESCOLA$|^CO_ENTIDADE$/i : /^CO_MUNICIPIO$/i
-    out[etapa] = { ano: f.ano, linhas: tabela(linhasDoZip(f.buf), chave) }
+    out[etapa] = { ano: f.ano, linhas: tabela(linhasDoZip(f.buf, undefined, lugar && doEstado(lugar)), chave) }
   }
   return out
 }
 const notaIdeb = (o, ano) => num(col(o, new RegExp(`^VL_OBSERVADO_${ano}$`))) ?? num(col(o, /^VL_OBSERVADO_\d{4}$/))
 
 /* ------------------------------------------------------------------ taxas de rendimento e distorção */
-async function indicador(tipo, nivel) {
+async function indicador(tipo, nivel, lugar) {
   const N = nivel === 'escolas' ? 'escolas' : 'municipios'
   const f = await primeiro((a) => tipo === 'rend'
     ? [`${INEP}/informacoes_estatisticas/indicadores_educacionais/${a}/tx_rend_${N}_${a}.zip`]
     : [`${INEP}/informacoes_estatisticas/indicadores_educacionais/${a}/TDI_${a}_${N.toUpperCase()}.zip`, `${INEP}/informacoes_estatisticas/indicadores_educacionais/${a}/tdi_${N}_${a}.zip`], anosRecentes())
   if (!f) return null
   const chave = nivel === 'escolas' ? /^CO_ENTIDADE$|^ID_ESCOLA$/i : /^CO_MUNICIPIO$/i
-  return { ano: f.ano, linhas: tabela(linhasDoZip(f.buf), chave) }
+  return { ano: f.ano, linhas: tabela(linhasDoZip(f.buf, undefined, lugar && doEstado(lugar)), chave) }
 }
 /** Taxas do ensino fundamental e médio: 1_CAT = aprovação, 2_CAT = reprovação, 3_CAT = abandono. */
 const rendimento = (o) => o && ({
@@ -115,11 +134,12 @@ const rendimento = (o) => o && ({
 const distorcao = (o) => o && ({ fundamental: num(col(o, /^FUN_CAT_0$|^FUN_00_CAT_0$/)), medio: num(col(o, /^MED_CAT_0$|^MED_00_CAT_0$/)) })
 
 /* ------------------------------------------------------------------ matrículas (microdados do Censo Escolar) */
-async function matriculas() {
+async function matriculas(lugar) {
   // 16/12: o arquivo de 2025 saiu como "microdados_censo_escolar_2025_.zip" (com _ no fim); o robô tenta os dois nomes
   const f = await primeiro((a) => [`${INEP}/dados_abertos/microdados_censo_escolar_${a}.zip`, `${INEP}/dados_abertos/microdados_censo_escolar_${a}_.zip`], anosRecentes(new Date().getFullYear() - 1, 3))
   if (!f) return null
-  const linhas = tabela(linhasDoZip(f.buf, /Tabela_Escola_\d{4}\.csv$|microdados_ed_basica_\d{4}\.csv$/i), /^CO_ENTIDADE$/i)
+  // 20/12: o arquivo de 2025 chama Tabela_Escola_2025_V2.csv (o robô procurava sem o _V2 e não achava)
+  const linhas = tabela(linhasDoZip(f.buf, /Tabela_Escola_\d{4}(_v\d+)?\.csv$|microdados_ed_basica_\d{4}\.csv$/i, lugar && doEstado(lugar)), /^CO_ENTIDADE$/i)
   return { ano: f.ano, linhas }
 }
 
@@ -199,11 +219,19 @@ async function coletarTurma(lugar) {
   return Object.keys(out).length ? out : null
 }
 
+// 20/12: a cidade e o estado do mesmo estado leem as mesmas tabelas (já filtradas pelo estado): lê uma vez só e as duas usam
+// (antes cada uma montava a sua ao mesmo tempo e a memória dobrava). Sai da memória depois de 15 minutos.
+const lidas = new Map()
+function umaVez(chave, ler) {
+  if (!lidas.has(chave)) { lidas.set(chave, ler().catch((e) => { lidas.delete(chave); throw e })); setTimeout(() => lidas.delete(chave), 15 * 60e3).unref() }
+  return lidas.get(chave)
+}
 async function coletarInep(lugar) {
+  const uf = String(lugar.codigo || '').slice(0, 2)
   const rede = lugar.tipo === 'estado' ? 'estadual' : 'municipal'
   const daqui = filtroLocal(lugar)
   const [idebEsc, idebMun, rendEsc, rendMun, tdiEsc, tdiMun, mat, turma, censo] = await Promise.all([
-    ideb('escolas'), ideb('municipios'), indicador('rend', 'escolas'), indicador('rend', 'municipios'), indicador('tdi', 'escolas'), indicador('tdi', 'municipios'), matriculas(), coletarTurma(lugar).catch(() => null), require('./censo-educacao').coletarCensoEducacao(lugar).catch(() => null),
+    umaVez(`ideb-e-${uf}`, () => ideb('escolas', lugar)), umaVez(`ideb-m-${uf}`, () => ideb('municipios', lugar)), umaVez(`rend-e-${uf}`, () => indicador('rend', 'escolas', lugar)), umaVez(`rend-m-${uf}`, () => indicador('rend', 'municipios', lugar)), umaVez(`tdi-e-${uf}`, () => indicador('tdi', 'escolas', lugar)), umaVez(`tdi-m-${uf}`, () => indicador('tdi', 'municipios', lugar)), umaVez(`mat-${uf}`, () => matriculas(lugar)), coletarTurma(lugar).catch(() => null), require('./censo-educacao').coletarCensoEducacao(lugar).catch(() => null),
   ])
   const escolas = {}
   const escola = (cod, nome) => (escolas[cod] ||= { codigo_inep: cod, nome: nome || '' })
@@ -270,4 +298,4 @@ async function coletarInep(lugar) {
   }
 }
 
-module.exports = { coletarTurma, etapasDaLinha, linhaTurma, NOMES_UF, coletarInep, lerXlsx, tabela, rendimento, distorcao, num, infraDaEscola, INFRA, baixar, primeiro, col, INEP }
+module.exports = { doEstado, umaVez, coletarTurma, etapasDaLinha, linhaTurma, NOMES_UF, coletarInep, lerXlsx, tabela, rendimento, distorcao, num, infraDaEscola, INFRA, baixar, primeiro, col, INEP }
