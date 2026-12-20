@@ -2449,6 +2449,21 @@ teste('VAAR do Fundeb (FNDE, 20/12): lê a lista com as 5 condições, fica com 
   assert.ok(/\.csv\//.test(l.lista), 'prefere CSV'); assert.strictEqual(l.redes.length, 1); assert.ok(l.lista.startsWith('https://www.gov.br/'))
 })
 
+teste('Cadastur (Turismo, 20/12): escolhe o trimestre mais novo pelo nome, conta por cidade, soma leitos e não compara com planilha pela metade', () => {
+  const m = require('./cadastur')
+  assert.deepStrictEqual(m.trimestreDoNome('Terceiro Trimestre de 2026'), { ano: 2026, tri: 3, chave: 20263 })
+  assert.strictEqual(m.trimestreDoNome('2015').chave, 20154)
+  const e = m.escolherRecursos([{ name: 'Terceiro Trimestre 2025', url: 'a/x.xlsx' }, { name: 'Primeiro Trimestre 2023', url: 'b/x.xls' }, { name: 'Terceiro Trimestre 2026', url: 'c/x.xlsx' }, { name: 'Segundo Trimestre 2026', url: 'd/x.xlsx' }])
+  assert.strictEqual(e.atual.url, 'c/x.xlsx'); assert.strictEqual(e.anterior.url, 'a/x.xlsx')
+  const l = [['Atividade Turística', 'UF', 'Município', 'Tipo de Hospedagem', 'Unidade Habitacionais', 'Leitos'], ['MH', 'AL', 'Maceió', 'Hotel', '10', '20'], ['MH', 'AL', 'Maceió', 'Pousada', '5', '12'], ['MH', 'AL', 'Maragogi', 'Pousada', '3', '6'], ['MH', 'SP', 'Santos', 'Hotel', '9', '9']]
+  const c = m.contar(l, 'AL')
+  assert.strictEqual(c.brasil, 4); assert.strictEqual(c.estado, 3); assert.strictEqual(c.cidades.MACEIO.leitos, 32); assert.strictEqual(c.cidades.MACEIO.tipos.Pousada, 1)
+  const r = m.resumir({ tipo: 'municipio', nome: 'Maceió' }, [{ id: 'mh', nome: 'Hospedagem', hospedagem: true, atual: c, anterior: m.contar(l.slice(0, 2), 'AL'), periodo: 'x' }, { id: 'g', nome: 'Guias', atual: m.contar(l.slice(0, 3), 'AL'), anterior: null, periodo: 'x' }])
+  assert.strictEqual(r.total, 4); assert.strictEqual(r.total_anterior, 1); assert.strictEqual(r.comparavel, 2); assert.strictEqual(r.variacao, 100, 'só compara atividade com planilha do ano anterior')
+  assert.strictEqual(r.hospedagem.leitos, 32); assert.strictEqual(r.posicao_no_estado, 1); assert.strictEqual(r.cidades[0].nome, 'Maceió')
+  assert.ok(!JSON.stringify(r).includes('@'), 'nada de contato ou nome de prestador no banco')
+})
+
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {
