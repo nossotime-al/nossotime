@@ -35,6 +35,7 @@ import { PainelEmpresas, statusEmpresas, type EmpresasDados, PainelDesemprego, s
 import { PainelComex, statusComex, type ComexDados } from './Exportacoes'
 import { PainelFundo, statusFundo, type FundoDados } from './FundoAFundo'
 import { PainelPropostas, statusPropostas, type PropostasDados } from './PropostasConvenio'
+import { PainelPrevidencia, statusPrevidencia, type PrevidenciaDados } from './Previdencia'
 import { EstruturaMunic, statusEstrutura, type EstruturaDados } from './EstruturaMunic'
 import { PainelFavelas, statusFavelas, type FavelasDados, PainelSaneamento, statusSaneamento, type SaneamentoDados } from './CensoMoradia'
 import { PainelCvli, statusCvli, type CvliBairros } from './CvliBairros'
@@ -120,6 +121,8 @@ const FONTES = [
   { id: 'contasmandato', nome: 'Contas de fim de mandato', icone: 'contas', assunto: 'Contas e compras' },
   // Mapa da gestão, Pessoas (20/12): servidores por vínculo (IBGE MUNIC e ESTADIC)
   { id: 'servidores', nome: 'Servidores por vínculo', icone: 'equipe', assunto: 'Contas e compras' },
+  // Mapa da gestão (20/12): previdência própria dos servidores (ISP do Ministério da Previdência)
+  { id: 'previdencia', nome: 'Previdência dos servidores', icone: 'equipe', assunto: 'Contas e compras' },
   { id: 'compras', nome: 'Compras e contratos', icone: 'sacola', assunto: 'Contas e compras' },
   // Item 2 da varredura (dono aprovou 16/12): obras federais (Obrasgov.br). Todos veem; o secretário só as da área dele.
   { id: 'obras', nome: 'Obras federais', icone: 'contas', assunto: 'Obras e cidade' },
@@ -233,6 +236,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const cx = useNo<ComexDados>(`${base}/comex`)
   const faf = useNo<FundoDados>(`${base}/fundo_a_fundo`)
   const prop = useNo<PropostasDados>(`${base}/propostas_convenio`)
+  const prev = useNo<PrevidenciaDados>(`${base}/previdencia_isp`)
   const tr = useNo<HomicidiosDados>(`${base}/transito_obitos`)
   const fv = useNo<FavelasDados>(`${base}/censo_favelas`)
   const sanea = useNo<SaneamentoDados>(`${base}/censo_saneamento`)
@@ -303,6 +307,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (id === 'exportacoes') return statusComex(cx)
     if (id === 'fundoafundo') return statusFundo(faf)
     if (id === 'propostas') return statusPropostas(prop)
+    if (id === 'previdencia') return statusPrevidencia(prev)
     if (id === 'cultura') return statusEstrutura(est, ['cultura'])
     if (id === 'esporte') return statusEstrutura(est, ['esporte'])
     if (id === 'agro') return agp ? statusProducaoAgro(agp) : statusEstrutura(est, ['agropecuaria'])
@@ -427,6 +432,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       {atual === 'exportacoes' && <PainelComex d={cx} />}
       {atual === 'fundoafundo' && <PainelFundo d={faf} />}
       {atual === 'propostas' && <PainelPropostas d={prop} />}
+      {atual === 'previdencia' && <PainelPrevidencia d={prev} />}
       {atual === 'agro' && <EstruturaMunic d={est} blocos={['agropecuaria']} titulo="Agropecuária" />}
       {atual === 'servidores' && <EstruturaMunic d={est} blocos={['governanca', 'planejamento']} />}
       {atual === 'transito' && <PainelHomicidios d={tr} estado={lugar?.tipo === 'estado'} tipo="transito" />}

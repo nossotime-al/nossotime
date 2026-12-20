@@ -2231,6 +2231,13 @@ teste('propostas de convênio (Transferegov, 20/12): só o próprio governo, gru
   assert.ok(urls.filter((u) => u.includes('/proponentes?')).every((u) => u.includes('cod_municipio_ibge=2704302') && u.includes(encodeURIComponent('Administração Pública Municipal'))), 'Novo PAC pegaria proponente de fora')
 })
 
+teste('previdência (ISP, 20/12): pega o resultado FINAL mais novo, nunca o preliminar; acha a aba pelo nome', () => {
+  const m = require('./previdencia-isp')
+  const html = '<a href="https://www.gov.br/x/ISP2026ResultadoFinal_17_12_2026.xlsx"></a><a href="https://www.gov.br/x/ISPVALIDAO_DE_DADOS_2026.xlsx"></a><a href="https://www.gov.br/x/resultado-final-isp-2025-_-publicado.xlsx"></a><a href="https://www.gov.br/x/ISP_2024RESULTADOPRELIMINARdivulgao.xlsx"></a>'
+  assert.deepStrictEqual(m.acharPlanilha(html), { url: 'https://www.gov.br/x/ISP2026ResultadoFinal_17_12_2026.xlsx', ano: 2026 })
+  assert.ok(/function folhaDaAba\(z, aba\)/.test(fs.readFileSync(path.join(__dirname, 'inep.js'), 'utf8')), 'leitor de planilha perdeu a escolha da aba')
+})
+
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {
