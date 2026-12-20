@@ -31,6 +31,7 @@ import { PainelFrota, statusFrota, type FrotaDados } from './Frota'
 import { PainelArrecadacao, statusArrecadacao, type ArrecadacaoDados } from './Arrecadacao'
 import { PainelImpostosComparados, statusImpostosComparados, type ImpostosComparadosDados } from './ImpostosComparados'
 import { PainelProgramasAbertos, statusProgramasAbertos, type ProgramasAbertosDados } from './ProgramasAbertos'
+import { PainelLixo, statusLixo, type LixoDados } from './LixoSinisa'
 import { PainelDividaAtiva, statusDividaAtiva, type DividaAtivaDados } from './DividaAtiva'
 import { PainelServidores, statusServidores, type ServidoresDados } from './Servidores'
 import { PainelProducaoAgro, statusProducaoAgro, type ProducaoAgroDados } from './ProducaoAgro'
@@ -145,6 +146,7 @@ const FONTES = [
   { id: 'favelas', nome: 'Favelas e comunidades urbanas', icone: 'equipe', assunto: 'Habitação' },
   { id: 'moradia', nome: 'Moradia precária', icone: 'equipe', assunto: 'Habitação' },
   { id: 'saneamento', nome: 'Água, esgoto e lixo nas casas', icone: 'grafico', assunto: 'Saneamento' },
+  { id: 'lixo', nome: 'Lixo e limpeza urbana', icone: 'grafico', assunto: 'Saneamento' },
   // Sugestão 26 (dono escolheu a opção A, 15/12): emprego com carteira (Novo Caged), o mês primeiro. Gabinete e Trabalho.
   // Mapa da gestão (20/12): cultura, esporte e agropecuária pela MUNIC/ESTADIC do IBGE
   { id: 'cultura', nome: 'Cultura: órgão, plano, conselho e fundo', icone: 'livro', assunto: 'Cultura e esporte' },
@@ -239,6 +241,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const arr = useNo<ArrecadacaoDados>(`${base}/arrecadacao_propria`)
   const imc = useNo<ImpostosComparadosDados>(`${base}/impostos_comparados`)
   const pga = useNo<ProgramasAbertosDados>(`${base}/programas_abertos`)
+  const lxo = useNo<LixoDados>(`${base}/sinisa_residuos`)
   const dva = useNo<DividaAtivaDados>(`${base}/divida_ativa`)
   const srv = useNo<ServidoresDados>(`${base}/servidores_vinculo`)
   const est = useNo<EstruturaDados>(`${base}/munic_estrutura`)
@@ -316,6 +319,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (id === 'arrecadacao') return statusArrecadacao(arr)
     if (id === 'impostoscomp') return statusImpostosComparados(imc)
     if (id === 'programas') return statusProgramasAbertos(pga)
+    if (id === 'lixo') return statusLixo(lxo)
     if (id === 'dividaativa') return statusDividaAtiva(dva)
     if (id === 'servidores') return statusServidores(srv)
     if (id === 'direitos') return statusEstrutura(est, ['mulheres', 'direitos_humanos', 'primeira_infancia'])
@@ -464,6 +468,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       {atual === 'moradia' && <PainelPrecarios d={prc} />}
       {atual === 'saneamento' && <PainelSaneamento d={sanea} />}
       {atual === 'saneamento' && <EstruturaMunic d={est} blocos={['meio_ambiente']} />}
+      {atual === 'lixo' && <PainelLixo d={lxo} />}
       {atual === 'cauc' && <PainelCauc d={ca} area={area} local={lugar?.tipo === 'estado' ? (lugar?.nome || nomeOrg) : `Prefeitura de ${lugar?.nome || nomeOrg}`} />}
       {atual === 'seguranca' && <PainelSeguranca d={sg} local={lugar?.tipo === 'estado' ? 'Governo do Estado' : `Prefeitura de ${lugar?.nome || nomeOrg}`} />}
       {atual === 'compras' && <PainelCompras d={cc} area={area} governo={lugar?.tipo === 'estado'} local={lugar?.nome || nomeOrg} />}
