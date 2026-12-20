@@ -977,8 +977,11 @@ async function coletarInstituicao(inst, grupo, agora, soFontes, { fator = 1, log
   // (só na coleta inteira; limite de tempo não repete, para a coleta não passar da hora)
   const segunda = []
   async function uma(f, ultima = false) {
+    // 20/12: fonte de arquivo grande espera a vez (no máximo PESADAS_JUNTAS ao mesmo tempo, somando as instituições)
+    const pesada = PESADAS.includes(f.id)
+    if (pesada) await vagaPesada()
     EM_CURSO.set(`${inst} ${f.id}`, Date.now())
-    try { return await umaDeVerdade(f, ultima) } finally { EM_CURSO.delete(`${inst} ${f.id}`) }
+    try { return await umaDeVerdade(f, ultima) } finally { EM_CURSO.delete(`${inst} ${f.id}`); if (pesada) soltarPesada() }
   }
   async function umaDeVerdade(f, ultima) {
     // fonte que muda pouco (ex.: INEP, uma vez por ano): só roda de novo depois de intervaloDias
@@ -1047,6 +1050,16 @@ async function coletarInstituicao(inst, grupo, agora, soFontes, { fator = 1, log
 // 20/12: a coleta morreu sem memória 6 vezes em 19/12 e o PNI (lido à parte) não era o culpado. Para achar a fonte:
 // EM_CURSO diz o que está rodando; coleta-rodar.js escreve a memória e essa lista a cada 15 s.
 const EM_CURSO = new Map()
+// 20/12 (dono: "ache o problema", "crie trava nas falhas"): com ~30 fontes ao mesmo tempo, as que baixam arquivo grande
+// (vacinação, nutrição, escolas, segurança, emprego, CadÚnico, CNES...) enchiam os 4 GiB em 2 minutos e a coleta morria.
+// Agora essas rodam no máximo 2 de cada vez (as pequenas continuam juntas). Fonte nova que baixa arquivo grande entra aqui.
+const PESADAS = ['pni', 'sisvan', 'educacao_inep', 'educacao_aprendizagem', 'seguranca_sinesp', 'emprego_caged', 'cadunico',
+  'cnes', 'leitos', 'boletins_sesau', 'obras_federais', 'cvli_bairros', 'sinasc', 'emendas', 'repasses_estado', 'presidios']
+const PESADAS_JUNTAS = Number(process.env.COLETA_PESADAS_JUNTAS || 2)
+let pesadasRodando = 0
+const filaPesadas = []
+const vagaPesada = () => (pesadasRodando < PESADAS_JUNTAS ? (pesadasRodando++, Promise.resolve()) : new Promise((ok) => filaPesadas.push(ok)))
+const soltarPesada = () => { const prox = filaPesadas.shift(); if (prox) prox(); else pesadasRodando-- }
 async function rodada(soInst, opcoes) {
   const clientes = Object.values((await db().ref('timeadm/clientes').get()).val() || {}).filter((c) => c && c.id && c.status !== 'suspenso')
   const grupos = {}
@@ -1203,4 +1216,4 @@ functions.http('coletaDados', async (req, res) => {
   } catch (x) { console.error(x); res.status(500).send(String(x.message || x)) }
 })
 
-module.exports = { EM_CURSO, semNumeroInvalido, REGIAO_BRASIL, URL_ATUALIZAR_BR, atualizarNoBrasil, contaDoProjeto, naBrasil, QUADROS, FILAS, LIMITE_MIN, DEPOIS, SO_COLETA_DIARIA, SO_DO_BRASIL, precisaColetar, comLimite, coletarInstituicao, cotasDoAno, coletarFonteAgora, separarImpostos, areasDoAnexo2, nomeDoLugar, ufDoTexto, instituicaoDe, acharLugar, FONTES, rodada, valor, destinoBate, titulo }
+module.exports = { PESADAS, PESADAS_JUNTAS, EM_CURSO, semNumeroInvalido, REGIAO_BRASIL, URL_ATUALIZAR_BR, atualizarNoBrasil, contaDoProjeto, naBrasil, QUADROS, FILAS, LIMITE_MIN, DEPOIS, SO_COLETA_DIARIA, SO_DO_BRASIL, precisaColetar, comLimite, coletarInstituicao, cotasDoAno, coletarFonteAgora, separarImpostos, areasDoAnexo2, nomeDoLugar, ufDoTexto, instituicaoDe, acharLugar, FONTES, rodada, valor, destinoBate, titulo }
