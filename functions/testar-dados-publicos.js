@@ -1293,6 +1293,8 @@ teste('Insegurança alimentar (20/12): Brasil e região Norte (mesmo código 1) 
 
 teste('Água de beber (SISAGUA, 20/12): colunas pelo nome, padrão da Portaria 888, só o estado, cabeçalho estranho vira aviso', async () => {
   const m = require('./sisagua')
+  const fonteSis = require('fs').readFileSync(require('path').join(__dirname, 'sisagua.js'), 'utf8')
+  assert.ok(/arquivosPelasPaginas\(\)/.test(fonteSis) && /404/.test(fonteSis), 'API do portal com 404 tem que cair na leitura das páginas do site (20/12)')
   const cab = 'Região;UF;Código IBGE;Município;Ano de referência;Mês de referência;Parâmetro;Resultado'
   const l = (uf, cod, mun, mes, par, res) => `NE;${uf};${cod};${mun};2026;${mes};${par};${res}`
   const linhas = [cab]
