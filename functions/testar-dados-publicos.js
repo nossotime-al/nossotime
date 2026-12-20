@@ -2340,6 +2340,15 @@ teste('agricultura familiar (MI Social, 20/12): PAA do ano = último mês acumul
   assert.strictEqual(r.cisternas.beber_12m_antes, 90)
 })
 
+teste('convivência (SISC, 20/12): usa só os meses com usuários e soma as cidades do mesmo mês', () => {
+  const m = require('./convivencia')
+  const r = m.resumir([{ anomes_s: '202609', codigo_ibge: '1' }, { anomes_s: '202608', codigo_ibge: '1', sisc_qtd_total_usuarios_i: 10, sisc_qtd_usuarios_trabalho_infantil_i: 2 },
+    { anomes_s: '202608', codigo_ibge: '2', sisc_qtd_total_usuarios_i: 5 }, { anomes_s: '202611', codigo_ibge: '1', cadsuas_qtd_cras_i: 3 }])
+  assert.deepStrictEqual(r.serie.map((x) => [x.mes, x.total]), [['202608', 15]])
+  assert.strictEqual(r.serie[0].situacoes.usuarios_trabalho_infantil_i, 2)
+  assert.strictEqual(r.cras, 3)
+})
+
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {
