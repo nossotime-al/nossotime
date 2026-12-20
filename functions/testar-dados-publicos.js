@@ -1291,6 +1291,33 @@ teste('Insegurança alimentar (20/12): Brasil e região Norte (mesmo código 1) 
   assert.match(ler('src/telas/DadosTela.tsx'), /<PainelFome d=\{fome\} \/>/)
 })
 
+teste('Água de beber (SISAGUA, 20/12): colunas pelo nome, padrão da Portaria 888, só o estado, cabeçalho estranho vira aviso', async () => {
+  const m = require('./sisagua')
+  const cab = 'Região;UF;Código IBGE;Município;Ano de referência;Mês de referência;Parâmetro;Resultado'
+  const l = (uf, cod, mun, mes, par, res) => `NE;${uf};${cod};${mun};2026;${mes};${par};${res}`
+  const linhas = [cab]
+  for (let i = 0; i < 20; i++) linhas.push(l('AL', '270430', 'Maceió', '1', 'Coliformes totais', i < 2 ? 'PRESENÇA' : 'AUSÊNCIA'))
+  for (let i = 0; i < 10; i++) linhas.push(l('AL', '270430', 'Maceió', '2', 'Turbidez (uT)', i < 1 ? '7,5' : '0,8'))
+  for (let i = 0; i < 10; i++) linhas.push(l('AL', '270430', 'Maceió', '2', 'Cloro residual livre (mg/L)', i < 3 ? '0,1' : '1,2'))
+  for (let i = 0; i < 40; i++) linhas.push(l('AL', '270030', 'Arapiraca', '1', 'Escherichia coli', i < 20 ? 'Presença' : 'Ausência'))
+  linhas.push(l('PE', '261160', 'Recife', '1', 'Coliformes totais', 'PRESENÇA'))
+  linhas.push(l('AL', '270430', 'Maceió', '1', 'Fluoreto', '9'))
+  m._paraTeste({ lista: async () => [{ ano: 2026, url: 'u', alterado: 'x' }], linhas: () => (async function* () { yield* linhas })() })
+  const r = await m.coletarSisagua({ tipo: 'municipio', nome: 'Maceió', uf: 'AL', codigo: '2704302' })
+  assert.strictEqual(r.amostras, 40, 'outro estado e parâmetro fora da lista não entram')
+  assert.strictEqual(r.fora, 6)
+  assert.strictEqual(r.parametros.find((p) => p.id === 'cloro').fora, 3, 'cloro abaixo de 0,2 está fora')
+  assert.strictEqual(r.parametros.find((p) => p.id === 'turbidez').fora, 1)
+  assert.strictEqual(r.posicao, 2)
+  assert.strictEqual(r.cidades_com_mais_problema[0].nome, 'Arapiraca')
+  const e = await m.coletarSisagua({ tipo: 'estado', nome: 'Alagoas', uf: 'AL', codigo: '27' })
+  assert.strictEqual(e.amostras, 80)
+  m._paraTeste({ lista: async () => [{ ano: 2026, url: 'v', alterado: 'y' }], linhas: () => (async function* () { yield 'A;B;C'; yield '1;2;3' })() })
+  await assert.rejects(() => m.coletarSisagua({ tipo: 'estado', nome: 'Alagoas', uf: 'AL', codigo: '27' }), /cabeçalho: a \| b \| c/)
+  assert.ok(coleta.SO_DO_BRASIL.includes('sisagua') && coleta.PESADAS.includes('sisagua'), 'portal da Saúde só abre do Brasil; arquivo grande')
+  assert.match(ler('src/telas/DadosTela.tsx'), /<PainelSisagua d=\{sag\} \/>/)
+})
+
 teste('robô das escolas (INEP) guarda só o estado do cliente e lê cada tabela uma vez (dono 20/12)', async () => {
   // 20/12: o IDEB de todas as escolas do Brasil usava 1,7 GB (a cidade e o estado ao mesmo tempo: o dobro) e a coleta morria
   const inep = require('./inep')

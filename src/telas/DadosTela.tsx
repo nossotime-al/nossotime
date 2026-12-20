@@ -36,6 +36,7 @@ import { PainelConvivencia, statusConvivencia, type ConvivenciaDados } from './C
 import { PainelCreditoRural, statusCreditoRural, type CreditoRuralDados } from './CreditoRural'
 import { PainelAgriculturaFamiliar, statusAgriculturaFamiliar, type AgriculturaFamiliarDados } from './AgriculturaFamiliar'
 import { PainelAguaEsgoto, statusAguaEsgoto, type AguaEsgotoDados } from './AguaEsgoto'
+import { PainelSisagua, statusSisagua, type SisaguaDados } from './Sisagua'
 import { PainelLixo, statusLixo, type LixoDados } from './LixoSinisa'
 import { PainelDividaAtiva, statusDividaAtiva, type DividaAtivaDados } from './DividaAtiva'
 import { PainelRoyalties, statusRoyalties, type RoyaltiesDados } from './Royalties'
@@ -180,6 +181,7 @@ const FONTES = [
   { id: 'mcmv', nome: 'Minha Casa, Minha Vida', icone: 'equipe', assunto: 'Habitação' },
   { id: 'saneamento', nome: 'Água, esgoto e lixo nas casas', icone: 'grafico', assunto: 'Saneamento' },
   { id: 'aguaesgoto', nome: 'Água e esgoto da rede', icone: 'grafico', assunto: 'Saneamento' },
+  { id: 'agua', nome: 'Qualidade da água de beber', icone: 'grafico', assunto: 'Saneamento' },
   { id: 'lixo', nome: 'Lixo e limpeza urbana', icone: 'grafico', assunto: 'Saneamento' },
   // Sugestão 26 (dono escolheu a opção A, 15/12): emprego com carteira (Novo Caged), o mês primeiro. Gabinete e Trabalho.
   // Mapa da gestão (20/12): cultura, esporte e agropecuária pela MUNIC/ESTADIC do IBGE
@@ -292,6 +294,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const paa = useNo<AgriculturaFamiliarDados>(`${base}/agricultura_familiar`)
   const crd = useNo<CreditoRuralDados>(`${base}/credito_rural`)
   const age = useNo<AguaEsgotoDados>(`${base}/sinisa_agua_esgoto`)
+  const sag = useNo<SisaguaDados>(`${base}/sisagua`)
   const lxo = useNo<LixoDados>(`${base}/sinisa_residuos`)
   const dva = useNo<DividaAtivaDados>(`${base}/divida_ativa`)
   const dpe = useNo<DespesaEstadoDados>(`${base}/despesa_estado`)
@@ -391,6 +394,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (id === 'paa') return statusAgriculturaFamiliar(paa)
     if (id === 'credito') return statusCreditoRural(crd)
     if (id === 'aguaesgoto') return statusAguaEsgoto(age)
+    if (id === 'agua') return statusSisagua(sag)
     if (id === 'lixo') return statusLixo(lxo)
     if (id === 'dividaativa') return statusDividaAtiva(dva)
     if (id === 'despesaestado') return statusDespesaEstado(dpe)
@@ -577,6 +581,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       {atual === 'saneamento' && <PainelSaneamento d={sanea} />}
       {atual === 'saneamento' && <EstruturaMunic d={est} blocos={['meio_ambiente']} />}
       {atual === 'aguaesgoto' && <PainelAguaEsgoto d={age} />}
+      {atual === 'agua' && <PainelSisagua d={sag} />}
       {atual === 'lixo' && <PainelLixo d={lxo} />}
       {atual === 'cauc' && <PainelCauc d={ca} area={area} local={lugar?.tipo === 'estado' ? (lugar?.nome || nomeOrg) : `Prefeitura de ${lugar?.nome || nomeOrg}`} />}
       {atual === 'seguranca' && <PainelSeguranca d={sg} local={lugar?.tipo === 'estado' ? 'Governo do Estado' : `Prefeitura de ${lugar?.nome || nomeOrg}`} />}
