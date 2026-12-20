@@ -2393,6 +2393,17 @@ teste('queimadas (INPE, 20/12): só o satélite de referência, cidade pelo cód
   assert.strictEqual(m.ateODia(c, '0228'), 1); assert.strictEqual(m.juntar([c, c]).meses[2], 2)
 })
 
+teste('crédito rural (SICOR, 20/12): soma finalidades até o mês, Pronaf = programa 0001, cidade pelo nome sem acento', () => {
+  const m = require('./credito-rural')
+  const e = m.lerEstado([{ MesEmissao: '01', cdPrograma: '0001', nomePrograma: 'PRONAF - PROGRAMA NA...', VlCusteio: 10, QtdCusteio: 2, VlInvestimento: 5, QtdInvestimento: 1 },
+    { MesEmissao: '02', cdPrograma: '0999', VlComercializacao: 20, QtdComercializacao: 1 }, { MesEmissao: '03', cdPrograma: '0001', VlCusteio: 100 }], 2)
+  assert.strictEqual(e.total, 35); assert.strictEqual(e.pronaf, 15); assert.strictEqual(e.contratos, 4)
+  assert.strictEqual(e.programas[0].nome, 'Sem programa (crédito comum)')
+  const c = m.lerCidades([{ Municipio: 'MACEIÓ', MesEmissao: '01', cdPrograma: '0001', VlCusteio: 7, nomeProduto: '"CANA-DE-AÇÚCAR"' }], [{ Municipio: 'MACEIÓ', MesEmissao: '02', cdPrograma: '0999', VlInvest: 3 }], 12)
+  assert.strictEqual(c.MACEIO.total, 10); assert.strictEqual(c.MACEIO.pronaf, 7); assert.strictEqual(c.MACEIO.nome, 'Maceió')
+  assert.deepStrictEqual(Object.keys(c.MACEIO.produtos), ['Cana-de-açúcar', 'Outros'])
+})
+
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {
