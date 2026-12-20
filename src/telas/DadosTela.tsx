@@ -242,9 +242,9 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     try {
       const token = await auth.currentUser?.getIdToken()
       const r = await fetch(URL_ATUALIZAR, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ inst: INST, quadro: atual }) })
-      const j = (await r.json().catch(() => ({}))) as { fontes?: { ok: boolean; recente?: boolean }[] }
+      const j = (await r.json().catch(() => ({}))) as { fontes?: { ok: boolean; recente?: boolean; pedido?: boolean }[] }
       const l = j.fontes ?? []
-      setAtualizando(!r.ok ? 'Não deu para atualizar agora. O último dado continua na tela.' : l.every((x) => x.recente) ? 'Já estava atualizado há poucos minutos.' : l.some((x) => !x.ok) ? 'Parte das fontes não respondeu; o último dado delas continua.' : 'Atualizado agora.')
+      setAtualizando(!r.ok ? 'Não deu para atualizar agora. O último dado continua na tela.' : l.some((x) => x.pedido) ? 'Atualizando. Esta fonte é um arquivo grande do governo: o número novo aparece aqui em alguns minutos.' : l.every((x) => x.recente) ? 'Já estava atualizado há poucos minutos.' : l.some((x) => !x.ok) ? 'Parte das fontes não respondeu; o último dado delas continua.' : 'Atualizado agora.')
     } catch { setAtualizando('Sem conexão com o servidor. O último dado continua na tela.') }
     setTimeout(() => setAtualizando(''), 6000)
   }

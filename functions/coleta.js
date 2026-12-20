@@ -1027,6 +1027,23 @@ async function contaDoProjeto(token) {
   } catch { return false }
 }
 /** Pede ao botão de São Paulo (usado pelo WhatsApp, que roda nos Estados Unidos). */
+/* 19/12 (dono: "quando se clicar em atualizar tem que atualizar os dados, independente de qual dia"): os arquivos
+ * grandes (SISVAN, Caged, Sinesp) não cabem nos 30 minutos da função do botão. Antes o botão pulava esses e dizia
+ * "já estava atualizado". Agora ele pede ao job de São Paulo (até 90 minutos) para rodar só essas fontes daquele cliente. */
+async function pedirJobBrasil(inst, fontes) {
+  const t = await fetch('http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token', { headers: { 'Metadata-Flavor': 'Google' }, signal: AbortSignal.timeout(10000) })
+  if (!t.ok) throw new Error('sem a conta-robô para pedir ao job de São Paulo')
+  const { access_token: tk } = await t.json()
+  const env = [{ name: 'INST', value: inst }, { name: 'FONTES', value: [].concat(fontes).join(',') }]
+  if ([].concat(fontes).includes('sisvan')) env.push({ name: 'SISVAN_HOJE', value: '1' })
+  const r = await fetch(`https://run.googleapis.com/v2/projects/timeoperacao-eb6d2/locations/${REGIAO_BRASIL}/jobs/coleta-dados-sp:run`, {
+    method: 'POST', headers: { Authorization: `Bearer ${tk}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ overrides: { containerOverrides: [{ env }] } }), signal: AbortSignal.timeout(30000),
+  })
+  if (!r.ok) throw new Error(`o job de São Paulo respondeu ${r.status}`)
+  return true
+}
+
 async function atualizarNoBrasil(inst, fontes) {
   const m = await fetch(`http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/identity?audience=${encodeURIComponent(URL_ATUALIZAR_BR)}`, { headers: { 'Metadata-Flavor': 'Google' }, signal: AbortSignal.timeout(10000) })
   if (!m.ok) throw new Error('sem a conta-robô para pedir a São Paulo')
@@ -1064,6 +1081,7 @@ functions.http('atualizarDados', async (req, res) => {
   // a tela mostra o número novo sem esperar as outras.
   const saida = []
   const pedir = []
+  const grandes = []
   for (const f of fontes) {
     const ja = (await db().ref(`instituicoes_extensoes/${inst}/indicadores/${f}`).get()).val()
     // 17/12: boletim de CVLI recém-enviado pela página lê na hora, mesmo com tentativa recente
@@ -1071,8 +1089,15 @@ functions.http('atualizarDados', async (req, res) => {
     if (!enviado && ja && ja.tentativa_em && Date.now() - ja.tentativa_em < 5 * 60e3) saida.push({ fonte: f, ok: true, recente: true })
     // SISVAN: arquivo do Ministério de uns 4,6 GB que muda uma vez por ano; quem lê é a coleta diária, não o botão
     else if (!naBrasil() && SO_DO_BRASIL.includes(f) && ja && ja.coletado_em) saida.push({ fonte: f, ok: true, recente: true, nota: 'atualiza na coleta das 6h (o site só abre do Brasil)' })
-    else if (SO_COLETA_DIARIA.includes(f) || (!naBrasil() && SO_DO_BRASIL.includes(f))) saida.push(ja && ja.coletado_em ? { fonte: f, ok: true, recente: true } : { fonte: f, ok: false, erro: 'atualiza na coleta diária (arquivo grande do Ministério)' })
+    else if (SO_COLETA_DIARIA.includes(f) || (!naBrasil() && SO_DO_BRASIL.includes(f))) grandes.push(f)
     else pedir.push(f)
+  }
+  if (grandes.length) {
+    const ok = await pedirJobBrasil(inst, grandes).catch((x) => { console.error(`pedir job ${inst} ${grandes}: ${x.message}`); return false })
+    for (const f of grandes) {
+      if (ok) await db().ref(`instituicoes_extensoes/${inst}/indicadores/${f}`).update({ tentativa_em: Date.now() }).catch(() => undefined)
+      saida.push(ok ? { fonte: f, ok: true, pedido: true } : { fonte: f, ok: false, erro: 'não deu para pedir agora; atualiza na coleta das 6h' })
+    }
   }
   if (pedir.length) {
     const r = await coletarFonteAgora(inst, pedir, { fator: FATOR_BOTAO }).catch((x) => ({ ok: [], falhou: pedir.map((f) => `${f}: ${x.message}`) }))

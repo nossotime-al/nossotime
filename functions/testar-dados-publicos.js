@@ -1979,6 +1979,15 @@ teste('Robô com dado novo coleta na próxima rodada mesmo sendo semanal (19/12:
   assert.ok(c.FONTES.find((x) => x.id === 'cadunico').versao && c.FONTES.find((x) => x.id === 'educacao_inep').versao, 'CadÚnico e INEP com versão')
   assert.ok(/versao_robo: f\.versao/.test(ler('functions/coleta.js')), 'a versão é gravada junto do dado')
 })
+
+teste('Botão Atualizar atualiza toda fonte, inclusive arquivo grande (19/12: "independente de qual dia o dado vai atualizar")', () => {
+  const co = ler('functions/coleta.js')
+  assert.ok(/grandes\.push\(f\)/.test(co) && /await pedirJobBrasil\(inst, grandes\)/.test(co), 'arquivo grande: o botão pede ao job de São Paulo em vez de pular')
+  assert.ok(!/SO_COLETA_DIARIA\.includes\(f\)[^\n]*recente: true/.test(co), 'não volta a dizer "já estava atualizado" sem atualizar')
+  assert.ok(/process\.env\.FONTES/.test(ler('functions/coleta-rodar.js')), 'o job roda só as fontes pedidas daquele cliente')
+  assert.ok(/if \(f\.intervaloDias && !lista\)/.test(co), 'botão ignora o "a cada 7 dias"')
+  assert.ok(/x\.pedido\)/.test(ler('src/telas/DadosTela.tsx')), 'a tela avisa que o arquivo grande chega em alguns minutos')
+})
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {
