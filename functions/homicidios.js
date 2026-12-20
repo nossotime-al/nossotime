@@ -62,12 +62,17 @@ function jovens(idades) {
  * O TABNET não tem um grupo só para V01-V99: tenta o "Grande Grupo" e, se não houver, junta os grupos de cada vítima. */
 const GRUPOS_TRANSPORTE = ['Pedestre', 'Ciclista', 'Motociclista', 'triciclo', 'automóvel', 'caminhonete', 'transporte pesado', 'ônibus',
   'Outros acidentes de transporte terrestre', 'transporte por água', 'transporte aéreo', 'Outros acidentes de transporte e']
+/** Texto sem acento e minúsculo (sem() do tabnet.js) de um grupo V01-V99; sequela de acidente (Y85) fica de fora. */
+const GRUPO_TRANSPORTE = /^(?!.*seq)(?=.*(transp|pedestre|ciclista|motocic|tricic|automov|caminhon|onibus|veic))/
 const HOMICIDIOS = {
   filtros: FILTROS, unidade: 'homicídios por 100 mil habitantes', fonte: 'DATASUS · TABNET (SIM) e IBGE (população)',
   criterio: 'Óbitos por agressão (CID-10 X85 a Y09) e por intervenção legal (Y35 e Y36), pela cidade onde a pessoa morava. Mesmo critério do Atlas da Violência (IPEA).',
 }
 const TRANSITO = {
-  filtros: [['Grande Grupo CID10', 'Acidentes de transporte'], ['Grande Grupo CID-10', 'Acidentes de transporte'], ['Grupo CID-10', ...GRUPOS_TRANSPORTE]],
+  // 20/12: o TABNET real não tinha um dos nomes da lista ("transporte pesado") e a fonte caiu; agora, depois do
+  // grande grupo, pega TODO grupo de acidente de transporte pelo texto (V01 a V99), fora as sequelas (Y85).
+  filtros: [['Grande Grupo CID10', 'Acidentes de transporte'], ['Grande Grupo CID-10', 'Acidentes de transporte'],
+    ['Grupo CID-10', GRUPO_TRANSPORTE], ['Grupo CID10', GRUPO_TRANSPORTE], ['Grupo CID-10', ...GRUPOS_TRANSPORTE]],
   unidade: 'mortes no trânsito por 100 mil habitantes', fonte: 'DATASUS · TABNET (SIM) e IBGE (população)', porVitima: true,
   criterio: 'Óbitos por acidente de transporte (CID-10 V01 a V99: pedestre, ciclista, motociclista, carro, ônibus e outros), pela cidade onde a pessoa morava.',
 }
@@ -123,4 +128,4 @@ async function coletarObitosPorCausa(lugar, cfg, { buscar = fetch, tab = tabular
   }
 }
 
-module.exports = { coletarHomicidios, coletarTransito, coletarObitosPorCausa, TRANSITO, serieDaTabela, popDoAno, taxa, perfil, jovens, populacoes }
+module.exports = { coletarHomicidios, coletarTransito, GRUPO_TRANSPORTE, coletarObitosPorCausa, TRANSITO, serieDaTabela, popDoAno, taxa, perfil, jovens, populacoes }

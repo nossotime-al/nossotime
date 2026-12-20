@@ -118,6 +118,12 @@ function filtroLugar(f, lugar, preferir, nacional) {
 function filtro(f, campoNome, ...nomes) {
   const k = chave(f.c, 'S' + campoNome)
   if (!k) throw new Error(`TABNET sem o filtro "${campoNome}" em ${f.def}. Tem: ${Object.keys(f.c).filter((x) => /^S/.test(x)).map(decod).join(' | ')}`)
+  // Expressão no lugar do nome = todas as opções que batem (nome de opção muda entre versões do TABNET; dono 20/12)
+  if (nomes.length === 1 && nomes[0] instanceof RegExp) {
+    const ops = f.c[k].filter((o) => !/TODAS_AS_CATEGORIAS/i.test(o.valor) && nomes[0].test(sem(o.texto)))
+    if (!ops.length) throw new Error(`TABNET sem opção de ${campoNome} que bata com ${nomes[0]}. Tem: ${f.c[k].slice(0, 40).map((x) => x.texto).join(' | ')}`)
+    return { [k]: ops }
+  }
   return { [k]: nomes.map((n) => achar(f.c[k], campoNome, n)) }
 }
 

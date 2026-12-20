@@ -75,12 +75,17 @@ async function arquivosDoAno(ano) {
   for (const res of p.resources || []) {
     const t = sem(`${res.name || ''} ${res.url || ''}`)
     if (!/csv/.test(t) && !/csv/i.test(res.format || '')) continue
+    // 20/12: um recurso "CSV" do mês apontava para um PDF (Maceió caiu 2 coletas); PDF nunca entra na lista
+    if (ehPdf(res)) continue
     const m = NOMES.findIndex((n) => t.includes(n)) + 1 || MESES.findIndex((n) => new RegExp(`[_\\s-]${n}[_\\s-]`).test(t)) + 1
     if (m && res.url && !out.some((x) => x.mes === m)) out.push({ mes: m, url: res.url })
   }
   if (!out.length) motivoLista = `o pacote ${p.name || ''} não tem arquivo CSV por mês`
   return out.length ? out.sort((a, b) => a.mes - b.mes) : arquivosPelaPagina(ano)
 }
+
+/** Recurso que é PDF (formato, nome ou endereço terminando em .pdf), mesmo marcado como CSV no portal. */
+const ehPdf = (res) => /pdf/i.test(res.format || '') || /\.pdf(\?|$)/i.test(String(res.url || '')) || /\.pdf\b/i.test(String(res.name || ''))
 
 /** Mês do nome do arquivo ("Vacinação - Março 2026", "vacinacao_mar_2026.csv.zip"): 1..12, ou 0. */
 const mesDoNome = (nome) => {
@@ -117,7 +122,7 @@ function recursosDaPagina(html) {
 }
 /** Endereço do arquivo na página de um recurso (o botão de baixar leva ao .zip ou .csv). */
 const arquivoDaPagina = (html) => (String(html).match(/href="(https?:\/\/[^"]+\.(?:zip|csv)(?:\?[^"]*)?)"/i) ||
-  String(html).match(/href="(https?:\/\/[^"]*(?:amazonaws\.com|\/download\/)[^"]*)"/i) || [])[1] || null
+  [...String(html).matchAll(/href="(https?:\/\/[^"]*(?:amazonaws\.com|\/download\/)[^"]*)"/gi)].find((m) => !ehPdf({ url: m[1] })) || [])[1] || null
 
 /** 11/12: de São Paulo a API do portal respondeu 404; a página do conjunto continua no ar. Lê os recursos por ela. */
 async function arquivosPelaPagina(ano) {
@@ -269,6 +274,7 @@ async function resumirMes(arq, lugar) {
     if (falhaMem) throw falhaMem
     if (!cab) {
       cabTxt += bruta; cabPartes.push(bruta)
+      if (/^\s*%PDF/.test(cabTxt)) throw new Error('o arquivo do PNI deste mês é um PDF, não a planilha (o Ministério trocou o arquivo)')
       if (!/vacina/i.test(cabTxt) && cabPartes.length < 4) continue
       sep = (cabTxt.match(/;/g) || []).length >= (cabTxt.match(/,/g) || []).length ? ';' : ','
       cab = campos(cabTxt, sep).map(sem)
@@ -389,9 +395,11 @@ async function coletarPni(lugar, { mesesFeitos = {}, gravarMes, nascidos } = {})
     const arq = LER_DA_REDE ? { url: a.url } : await baixarParaDisco(a.url)
     let r
     try { r = LER_DA_REDE ? await lerMesSeparado(arq, lugar) : await resumirMes(arq, lugar) } catch (x) {
-      if (!/de memória/.test(String(x.message))) throw x
-      console.log(`PNI ${chave} (${lugar.uf || lugar.codigo}) pulado por 7 dias: ${x.message}`)
-      meses[chave] = { pulado_em: Date.now(), erro: String(x.message).slice(0, 200), url: a.url }
+      // 20/12: mês que veio em PDF também fica de fora (1 dia, o Ministério pode corrigir); os outros meses seguem
+      const pdf = /é um PDF/.test(String(x.message))
+      if (!/de memória/.test(String(x.message)) && !pdf) throw x
+      console.log(`PNI ${chave} (${lugar.uf || lugar.codigo}) pulado por ${pdf ? '1 dia' : '7 dias'}: ${x.message}`)
+      meses[chave] = { pulado_em: Date.now() - (pdf ? 6 * 86400e3 : 0), erro: String(x.message).slice(0, 200), url: a.url }
       if (gravarMes) await gravarMes(chave, meses[chave])
       continue
     }
@@ -449,4 +457,4 @@ async function coletarPni(lugar, { mesesFeitos = {}, gravarMes, nascidos } = {})
   }
 }
 
-module.exports = { lerMesSeparado, doseTexto, anoCompletoSinasc, coletarPni, resumirMes, VACINAS, arquivosDoAno, recursosDaPagina, arquivoDaPagina, fluxoCsv }
+module.exports = { ehPdf, lerMesSeparado, doseTexto, anoCompletoSinasc, coletarPni, resumirMes, VACINAS, arquivosDoAno, recursosDaPagina, arquivoDaPagina, fluxoCsv }
