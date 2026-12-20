@@ -2032,6 +2032,27 @@ teste('Guarda municipal (MUNIC, 20/12): acha as perguntas pelo nome, conserta "N
   assert.strictEqual(g.conserta('Năo'), 'Não')
   assert.ok(/<PainelGuarda d=\{gm\}/.test(ler('src/telas/DadosTela.tsx')) && /QUADROS\.guarda/.test(ler('functions/ia.js')) && /'guarda'/.test(ler('functions/conferir-paginas.js')), 'na página, na análise e na conferência')
 })
+teste('Áreas de risco (Defesa civil, 20/12): setores do Serviço Geológico, muito alto primeiro, soma de pessoas e tipos', () => {
+  const r = require('./risco-geologico')
+  assert.strictEqual(r.nomeSgb('Maceió', 'al'), 'MACEIÓ (AL)', 'nome da cidade como o SGB grava')
+  assert.strictEqual(r.bonito('SÃO JOSÉ DA LAJE (AL)'), 'São José da Laje')
+  const ls = [{ num_setor: 'a', local: 'Grota', tipolo_g1: 'Deslizamento', grau_risco: 'Muito alto', num_pess: 60, num_domi: 9 }, { num_setor: 'b', local: 'Rio', tipolo_g1: 'Inundação', tipolo_g2: 'Deslizamento', grau_risco: 'Alto', num_pess: null, num_domi: 5 }].map(r.setor)
+  assert.deepStrictEqual([ls[0].peso, ls[1].peso, ls[1].pessoas, ls[1].tipos], [2, 1, 0, ['Inundação', 'Deslizamento']], 'vazio vira 0, vários tipos no setor')
+  const t = r.somar(ls)
+  assert.deepStrictEqual([t.setores, t.muito_alto, t.pessoas, t.moradias, t.por_tipo[0]], [2, 1, 60, 14, { tipo: 'Deslizamento', setores: 2 }])
+  assert.ok(/<PainelRisco d=\{rg\}/.test(ler('src/telas/DadosTela.tsx')) && /QUADROS\.risco/.test(ler('functions/ia.js')) && /'risco'/.test(ler('functions/conferir-paginas.js')), 'na página, na análise e na conferência')
+})
+
+teste('Avisos de mau tempo no mar (Marinha, 20/12): só a área da costa do estado e só o texto em português', () => {
+  const c = require('./chuva-defesa-civil')
+  const html = '<p>ÁREA ECHO</p><p>AVISO NR 870/2026</p><p> AVISO DE RESSACA</p><p> EMITIDO ÀS 1200Z - SÁB - 19/DEZ/2026</p><p> LITORAL ENTRE SALVADOR E NATAL. ONDAS DE 2.5 METROS.</p><p> VÁLIDO ATÉ 211200Z.</p>' +
+    '<p>ÁREA SUL OCEÂNICA</p><p>AVISO NR 862/2026</p><p> AVISO DE VENTO MUITO FORTE</p><p> EMITIDO ÀS 1700Z - SEX - 18/DEZ/2026</p><p> ÁREA OCEÂNICA.</p><p> VÁLIDO ATÉ 220000Z.</p><p>ECHO AREA</p><p>WARNING NR 870/2026</p>'
+  const a = c.lerAvisosMar(html)
+  assert.deepStrictEqual(Object.keys(a), ['ECHO', 'SUL OCEANICA'], 'área com acento não se junta à anterior; inglês fica de fora')
+  assert.deepStrictEqual([a.ECHO[0].numero, a.ECHO[0].tipo, a.ECHO[0].valido_ate], ['870/2026', 'RESSACA', '211200Z'])
+  assert.strictEqual(c.AREA_MAR.AL, 'ECHO', 'Alagoas fica na área ECHO (Salvador a Natal)')
+  assert.throws(() => c.lerAvisosMar('<p>nada</p>'), /mudou/, 'página mudada dá erro claro')
+})
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {

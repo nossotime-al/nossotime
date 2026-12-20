@@ -11,15 +11,18 @@ import { Referente } from './Referente'
 
 type AvisoInmet = { id: string; evento: string; severidade: string; peso: number; inicio?: string | null; fim?: string | null; riscos?: string[]; instrucoes?: string[]; link: string; quantas_cidades?: number }
 type AlertaCemaden = { id: string; evento: string; nivel: string; peso: number; municipio: string; emitido?: string | null }
+type AvisoMar = { numero: string; tipo: string; emitido: string; texto: string; valido_ate: string; ate?: number | null }
 type Reconhecimento = { titulo: string; url: string; data: string; tipo: string; trecho: string }
 export type ChuvaDados = {
   inmet?: { avisos?: AvisoInmet[]; erro?: string }; cemaden?: { alertas?: AlertaCemaden[]; erro?: string }; reconhecimentos?: { itens?: Reconhecimento[]; erro?: string }
+  mar?: { area?: string; avisos?: AvisoMar[]; link?: string; erro?: string }
   aviso?: string; coletado_em?: number; erro?: string; periodo_rotulo?: string
 }
 
 /** Endereços oficiais que viram botão: a página de avisos do INMET e cada aviso dela; as portarias no Diário Oficial. */
 export const LINK_CHUVA = 'https://avisos.inmet.gov.br/'
 const doInmet = (u: string) => /^https:\/\/avisos\.inmet\.gov\.br\//.test(u)
+const doMarinha = (u?: string) => !!u && /^https:\/\/www\.marinha\.mil\.br\//.test(u)
 const doDou = (u: string) => /^https:\/\/www\.in\.gov\.br\/web\/dou\//.test(u)
 
 const dia = (t?: number) => (t ? new Date(t).toLocaleString('pt-BR', { timeZone: 'America/Maceio', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '')
@@ -69,6 +72,14 @@ export function PainelChuva({ d }: { d: ChuvaDados | null | undefined }) {
           <div key={a.id} className={'em-linha ob-cid ' + tom(a.peso)}><span><b>{a.evento} · {a.municipio}</b><small>{a.emitido ? `emitido ${data(a.emitido)}` : ''}</small></span><strong className={a.peso >= 2 ? 'urg' : ''}>{a.nivel}</strong></div>
         ))}</div>
       </> : null}
+      {d.mar && <>
+        <p className="dp-sec">MAR: AVISOS DA MARINHA NA COSTA DO ESTADO</p>
+        {d.mar.erro ? <p className="dica">A busca dos avisos da Marinha falhou desta vez: {d.mar.erro}.</p>
+          : d.mar.avisos?.length ? <div className="em-lista">{d.mar.avisos.map((a) => (
+            <div key={a.numero} className="em-linha ob-cid atencao"><span><b>{a.tipo.charAt(0) + a.tipo.slice(1).toLowerCase()}</b><small>{a.texto.slice(0, 200)}{a.ate ? ` · até ${dia(a.ate)}` : ''}</small></span><strong>Aviso {a.numero}</strong></div>
+          ))}</div> : <p className="dica">Nenhum aviso de mau tempo no mar em vigor para a costa do estado.</p>}
+        {doMarinha(d.mar.link) && <p className="dica"><a href={d.mar.link} target="_blank" rel="noopener noreferrer">Ver os avisos da Marinha</a></p>}
+      </>}
       <p className="dp-sec">RECONHECIMENTOS FEDERAIS (ÚLTIMOS 12 MESES)</p>
       {recs.length ? <div className="em-lista">{recs.map((r) => (
         <div key={r.url} className="em-linha ob-cid">
@@ -80,7 +91,7 @@ export function PainelChuva({ d }: { d: ChuvaDados | null | undefined }) {
       {d.aviso && <p className="dica">{d.aviso}</p>}
       <a className="primario cc-pncp" href={LINK_CHUVA} target="_blank" rel="noopener noreferrer"><span>Ver o mapa de avisos do INMET</span><Icone n="seta" t={16} /></a>
       <Referente d={d as unknown as Record<string, unknown>} />
-      <p className="dp-data"><Icone n="relogio" t={13} /><span>Coletado {dia(d.coletado_em)} · INMET, CEMADEN e Diário Oficial da União · todo dia às 6h e no Atualizar agora</span></p>
+      <p className="dp-data"><Icone n="relogio" t={13} /><span>Coletado {dia(d.coletado_em)} · INMET, CEMADEN, Marinha e Diário Oficial da União · todo dia às 6h e no Atualizar agora</span></p>
       <Desatualizado d={d} />
     </section>
   )

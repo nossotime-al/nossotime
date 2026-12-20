@@ -256,6 +256,9 @@ AREA_QUADRO.homicidios = 'seguranca-publica'
 QUADROS.guarda = ['guarda_municipal']
 NOMES_QUADRO.guarda = 'Guarda municipal e estrutura de segurança da cidade (IBGE MUNIC): efetivo, guardas por 10 mil habitantes, armas, registro de ocorrências, atividades, capacitação, corregedoria e ouvidoria, conselho, plano e fundo municipal de segurança, delegacias existentes; no Governo, as cidades do estado'
 AREA_QUADRO.guarda = 'seguranca-publica'
+// Mapa da gestão (20/12): áreas de risco do Serviço Geológico do Brasil (Defesa civil)
+QUADROS.risco = ['risco_geologico']
+NOMES_QUADRO.risco = 'Áreas de risco do Serviço Geológico do Brasil: setores de risco alto e muito alto (deslizamento, inundação, enxurrada, erosão), pessoas e moradias em cada setor, ano do mapeamento; no Governo, as cidades do estado'
 // Dono 16/12 ("todo painel tem que ter análise, mesmo que os números sejam fixos"): Metas também tem análise. Vão os números
 // que ganham meta (os mesmos de src/telas/Metas.tsx) e, em analiseDados, as metas salvas do cliente.
 QUADROS.metas = ['educacao_inep', 'alfabetizacao', 'pni', 'siconfi']
