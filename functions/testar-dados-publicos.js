@@ -989,6 +989,9 @@ teste('coleta que cai se recupera sozinha: 4 GiB, rotina tenta de novo até 3 ve
   assert.match(ler('functions/coleta-sp.sh'), /--max-old-space-size=3072/, 'o Node tem que poder usar a memória do job')
   assert.match(ler('functions/coleta-sp.sh'), /node coleta-recuperar\.js --caiu/, 'coleta que morre tem que avisar e liberar a nova tentativa')
   assert.doesNotMatch(ler('functions/coleta-sp.sh'), /exec node coleta-rodar/, 'com exec o script não vê a coleta morrer')
+  // 20/12: memória e fontes rodando a cada 15 s no registro, para achar a fonte que enche a memória
+  assert.match(ler('functions/coleta-rodar.js'), /memória: \$\{mb\} MB · rodando:/)
+  assert.match(ler('functions/coleta.js'), /EM_CURSO\.set\(`\$\{inst\} \$\{f\.id\}`/)
   assert.match(ler('gcp/rotina.sh'), /node coleta-recuperar\.js\)[^\n]*\n[^\n]*DISPARAR[^\n]*disparar coleta-dados-sp/, 'a rotina de hora em hora tem que disparar a coleta caída de novo')
 })
 
