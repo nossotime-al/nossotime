@@ -2238,6 +2238,13 @@ teste('previdência (ISP, 20/12): pega o resultado FINAL mais novo, nunca o prel
   assert.ok(/function folhaDaAba\(z, aba\)/.test(fs.readFileSync(path.join(__dirname, 'inep.js'), 'utf8')), 'leitor de planilha perdeu a escolha da aba')
 })
 
+teste('IFGF (Firjan, 20/12): usa o arquivo ativo (não o comentado) e os conceitos A a D da Firjan', () => {
+  const m = require('./ifgf')
+  const html = "$.ajax({\n  //url: '/data/files/5E/x/dados-2025.json',\n  url: '/data/files/E0/y/dados-2025-final.json',\n})"
+  assert.strictEqual(m.acharJson(html), 'https://portal.firjan.com.br/data/files/E0/y/dados-2025-final.json')
+  assert.deepStrictEqual([0.85, 0.7, 0.5, 0.2].map((v) => m.conceito(v)[0]), ['A', 'B', 'C', 'D'])
+})
+
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {
