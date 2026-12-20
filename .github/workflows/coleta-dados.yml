@@ -12,6 +12,9 @@ on:
       inst:
         description: 'Só um cliente (ex.: prefeitura-maceio). Vazio = todos.'
         required: false
+      fontes:
+        description: 'Só estas fontes, separadas por vírgula (precisa do cliente; ex.: empresas_cnpj). Vazio = todas.'
+        required: false
 permissions:
   contents: read
 concurrency:
@@ -44,8 +47,12 @@ jobs:
         if: github.event_name != 'schedule' || steps.decidir.outputs.precisa == '1'
         env:
           INST: ${{ github.event.inputs.inst }}
+          FONTES: ${{ github.event.inputs.fontes }}
         run: |
+          # 20/12: com cliente e fontes, roda só essas (mesmo caminho do botão Atualizar para arquivo grande). ^@^ troca o
+          # separador do gcloud para @, porque a lista de fontes usa vírgula.
+          VARS="${INST:+INST=$INST}"; [ -n "$INST" ] && [ -n "$FONTES" ] && VARS="$VARS@FONTES=$FONTES"
           gcloud run jobs execute coleta-dados-sp --region=southamerica-east1 --project=timeoperacao-eb6d2 -q \
-            ${INST:+--update-env-vars=INST=$INST} || {
+            ${VARS:+--update-env-vars=^@^$VARS} || {
             echo "Não deu para pedir a coleta em São Paulo."; exit 1; }
           echo "Coleta pedida em São Paulo. O registro de cada fonte aparece em 'Robôs no Google Cloud' > ver."
