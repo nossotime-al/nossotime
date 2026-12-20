@@ -268,11 +268,27 @@ QUADROS.transito = ['transito_obitos']
 QUADROS.arrecadacao = ['arrecadacao_propria']
 NOMES_QUADRO.arrecadacao = 'Arrecadação própria (Siconfi, RREO Anexo 03): impostos do próprio governo mês a mês nos últimos 12 meses (IPTU, ISS, ITBI na cidade; ICMS, IPVA, ITCD no estado), total, comparação com os 12 meses do ano anterior, previsão do ano e valor por habitante'
 QUADROS.servidores = ['servidores_vinculo']
+/* Mapa da gestão (20/12): a estrutura de cada área (IBGE MUNIC/ESTADIC, fonte munic_estrutura) entra na análise só com
+ * os blocos do assunto do quadro (BLOCOS_QUADRO), para não encher a análise com as outras áreas. */
+const BLOCOS_QUADRO = { direitos: ['mulheres', 'direitos_humanos', 'primeira_infancia'], cultura: ['cultura'], esporte: ['esporte'], agro: ['agropecuaria'],
+  risco: ['riscos'], frota: ['transporte'], favelas: ['habitacao'], saneamento: ['meio_ambiente'], servidores: ['governanca', 'planejamento'] }
+QUADROS.direitos = ['munic_estrutura']
+NOMES_QUADRO.direitos = 'Mulheres, direitos humanos e primeira infância (IBGE MUNIC na cidade, ESTADIC no estado): órgão gestor, plano, conselho, fundo, serviços e programas que o próprio governo disse ter'
+AREA_QUADRO.direitos = 'assistencia-social'
+QUADROS.cultura = ['munic_estrutura']
+NOMES_QUADRO.cultura = 'Cultura (IBGE MUNIC/ESTADIC): órgão gestor, plano, conselho, fundo, conferência, equipamentos culturais e ações'
+QUADROS.esporte = ['munic_estrutura']
+NOMES_QUADRO.esporte = 'Esporte (IBGE MUNIC/ESTADIC): órgão gestor, plano, conselho, fundo, programas e estrutura esportiva'
+QUADROS.agro = ['munic_estrutura']
+NOMES_QUADRO.agro = 'Agropecuária (IBGE MUNIC/ESTADIC): apoio ao produtor, assistência técnica, inspeção, associações e programas'
+AREA_QUADRO.agro = 'agricultura'
 NOMES_QUADRO.servidores = 'Servidores da administração direta por vínculo (IBGE MUNIC na cidade, ESTADIC no estado): estatutários, celetistas, só comissionados, estagiários, sem vínculo permanente, % sem concurso, administração indireta e evolução nas últimas edições'
 QUADROS.favelas = ['censo_favelas']
 NOMES_QUADRO.favelas = 'Favelas e comunidades urbanas no Censo 2022 (IBGE): quantas, quantas pessoas moram nelas e % da população; no Governo, as cidades do estado'
 QUADROS.saneamento = ['censo_saneamento']
 NOMES_QUADRO.saneamento = 'Água, esgoto e lixo nas casas no Censo 2022 (IBGE), em % dos domicílios: água da rede, esgoto na rede, fossa séptica, esgoto em fossa rudimentar/vala/rio, sem banheiro, lixo coletado, queimado ou jogado; no Governo, as cidades do estado (menos esgoto primeiro)'
+// cada página do assunto leva junto o bloco da estrutura (IBGE) daquela área
+for (const q of ['risco', 'frota', 'favelas', 'saneamento', 'servidores']) QUADROS[q].push('munic_estrutura')
 NOMES_QUADRO.transito = 'Mortes no trânsito por ano (SIM, CID-10 V01 a V99, pela residência), taxa por 100 mil, mulheres, pior ano, comparação com 10 anos antes e perfil do último ano (tipo de vítima: motociclista, pedestre etc., idade, cor/raça)'
 NOMES_QUADRO.seca = 'Seca do mês pelo Monitor de Secas da ANA (por estado): parte do estado em seca fraca, moderada, grave, extrema e excepcional (acumulado), mês a mês, comparação com o mesmo mês do ano anterior e resumo da região'
 NOMES_QUADRO.risco = 'Áreas de risco do Serviço Geológico do Brasil: setores de risco alto e muito alto (deslizamento, inundação, enxurrada, erosão), pessoas e moradias em cada setor, ano do mapeamento; no Governo, as cidades do estado'
@@ -351,10 +367,11 @@ const SEM_DADO_TEXTO = 'Quando uma fonte vier com "sem_dado": true, ela ainda n�
   'significa para o chefe, o que dá para concluir com o que existe (inclusive só a lista de unidades ou de escolas), quem deve ' +
   'publicar ou mandar o dado e o que cobrar. Nunca recuse a análise por falta de dado e nunca invente número.'
 /** Dados das fontes de um quadro para a IA. Fonte sem nada coletado entra como { sem_dado: true, motivo }. Nunca vazio. */
-async function dadosDoQuadro(base, fontes, area = null) {
+async function dadosDoQuadro(base, fontes, area = null, quadro = null) {
   const dados = {}
   for (const f of fontes) {
-    const v = (await base.child(`indicadores/${f}`).get()).val()
+    let v = (await base.child(`indicadores/${f}`).get()).val()
+    if (f === 'munic_estrutura' && v && v.blocos) v = { ...v, blocos: Object.fromEntries(Object.entries(v.blocos).filter(([b]) => (BLOCOS_QUADRO[quadro] || []).includes(b))) }
     const tem = v && Object.keys(v).some((k) => !['erro', 'tentativa_em', 'nome', 'local_nome', 'local_codigo'].includes(k))
     dados[f] = tem ? enxuto(recortarFederais(f, v, area)) : { sem_dado: true, motivo: v && v.erro ? `a última busca falhou: ${String(v.erro).slice(0, 200)}` : 'ainda não coletado', ultima_tentativa: v && v.tentativa_em ? new Date(v.tentativa_em).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' }) : null }
   }
@@ -369,7 +386,7 @@ async function analiseDados(u, inst, org, quadro, pedido) {
   const lugar = (await base.child('indicadores/lugar').get()).val() || {}
   // dono 11/12: a IA avalia tudo o que ele mandar, mesmo sem dado coletado. Fonte vazia vai como "sem dado" (com o motivo),
   // e a IA analisa o que dá para dizer em vez de devolver erro.
-  const dados = await dadosDoQuadro(base, QUADROS[quadro], area)
+  const dados = await dadosDoQuadro(base, QUADROS[quadro], area, quadro)
   if (quadro === 'metas') {
     const salvas = (await base.child('metas').get()).val() || {}
     dados.metas_salvas = Object.fromEntries(Object.entries(salvas).filter(([, m]) => m && typeof m.meta === 'number' && !m.tirada_em)
@@ -563,4 +580,4 @@ functions.http('ia', async (req, res) => {
   }
 })
 
-module.exports = { gemini, comLimite, QUADROS, FONTES_BANCO, lerJson, dadosDoQuadro, analiseDados, iaBanco }
+module.exports = { gemini, comLimite, QUADROS, BLOCOS_QUADRO, FONTES_BANCO, lerJson, dadosDoQuadro, analiseDados, iaBanco }

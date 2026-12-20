@@ -30,6 +30,7 @@ import { PainelSeca, statusSeca, type SecaDados } from './Seca'
 import { PainelFrota, statusFrota, type FrotaDados } from './Frota'
 import { PainelArrecadacao, statusArrecadacao, type ArrecadacaoDados } from './Arrecadacao'
 import { PainelServidores, statusServidores, type ServidoresDados } from './Servidores'
+import { EstruturaMunic, statusEstrutura, type EstruturaDados } from './EstruturaMunic'
 import { PainelFavelas, statusFavelas, type FavelasDados, PainelSaneamento, statusSaneamento, type SaneamentoDados } from './CensoMoradia'
 import { PainelCvli, statusCvli, type CvliBairros } from './CvliBairros'
 import './dados-publicos.css'
@@ -84,6 +85,8 @@ const FONTES = [
   { id: 'aprendizagem', nome: 'Aprendizagem e escolas', icone: 'escolas', areas: ['educacao'], assunto: 'Educação' },
   // Assistência social. Secretário vê só a pasta dele (dono 11/12); Prefeito, Governador, Gabinete e super secretaria veem tudo
   { id: 'assistencia', nome: 'Assistência Social', icone: 'equipe', areas: ['assistencia-social'], assunto: 'Assistência social' },
+  // Mapa da gestão (20/12): mulheres, direitos humanos e primeira infância pela MUNIC/ESTADIC do IBGE
+  { id: 'direitos', nome: 'Mulheres, direitos humanos e infância', icone: 'equipe', areas: ['assistencia-social'], assunto: 'Assistência social' },
   { id: 'beneficios', nome: 'Benefícios federais', icone: 'equipe', areas: ['assistencia-social', 'educacao', 'agricultura'], assunto: 'Assistência social' },
   // Sugestão 27 (dono escolheu a opção A, 15/12): segurança pública do Sinesp, as vidas primeiro. Gabinete e Segurança.
   { id: 'seguranca', nome: 'Segurança pública', icone: 'escudo', areas: ['seguranca-publica'], assunto: 'Segurança' },
@@ -123,6 +126,10 @@ const FONTES = [
   { id: 'favelas', nome: 'Favelas e comunidades urbanas', icone: 'equipe', assunto: 'Habitação' },
   { id: 'saneamento', nome: 'Água, esgoto e lixo nas casas', icone: 'grafico', assunto: 'Saneamento' },
   // Sugestão 26 (dono escolheu a opção A, 15/12): emprego com carteira (Novo Caged), o mês primeiro. Gabinete e Trabalho.
+  // Mapa da gestão (20/12): cultura, esporte e agropecuária pela MUNIC/ESTADIC do IBGE
+  { id: 'cultura', nome: 'Cultura: órgão, plano, conselho e fundo', icone: 'livro', assunto: 'Cultura e esporte' },
+  { id: 'esporte', nome: 'Esporte: órgão, programas e estrutura', icone: 'alvo', assunto: 'Cultura e esporte' },
+  { id: 'agro', nome: 'Agropecuária: apoio ao produtor', icone: 'grafico', areas: ['agricultura'], assunto: 'Agricultura' },
   { id: 'emprego', nome: 'Emprego formal', icone: 'maleta', areas: ['trabalho'], assunto: 'Economia e população' },
   { id: 'ibge', nome: 'Dados do IBGE', icone: 'grafico', assunto: 'Economia e população' },
   { id: 'mais', nome: 'Mais fontes', icone: 'mais', breve: true },
@@ -207,6 +214,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const fr = useNo<FrotaDados>(`${base}/frota_veiculos`)
   const arr = useNo<ArrecadacaoDados>(`${base}/arrecadacao_propria`)
   const srv = useNo<ServidoresDados>(`${base}/servidores_vinculo`)
+  const est = useNo<EstruturaDados>(`${base}/munic_estrutura`)
   const tr = useNo<HomicidiosDados>(`${base}/transito_obitos`)
   const fv = useNo<FavelasDados>(`${base}/censo_favelas`)
   const sanea = useNo<SaneamentoDados>(`${base}/censo_saneamento`)
@@ -271,6 +279,10 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (id === 'frota') return statusFrota(fr)
     if (id === 'arrecadacao') return statusArrecadacao(arr)
     if (id === 'servidores') return statusServidores(srv)
+    if (id === 'direitos') return statusEstrutura(est, ['mulheres', 'direitos_humanos', 'primeira_infancia'])
+    if (id === 'cultura') return statusEstrutura(est, ['cultura'])
+    if (id === 'esporte') return statusEstrutura(est, ['esporte'])
+    if (id === 'agro') return statusEstrutura(est, ['agropecuaria'])
     if (id === 'transito') return statusHomicidios(tr)
     if (id === 'favelas') return statusFavelas(fv)
     if (id === 'saneamento') return statusSaneamento(sanea)
@@ -377,13 +389,22 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       {atual === 'homicidios' && <PainelHomicidios d={hm} estado={lugar?.tipo === 'estado'} />}
       {atual === 'guarda' && <PainelGuarda d={gm} />}
       {atual === 'risco' && <PainelRisco d={rg} />}
+      {atual === 'risco' && <EstruturaMunic d={est} blocos={['riscos']} />}
       {atual === 'seca' && <PainelSeca d={sec} />}
       {atual === 'frota' && <PainelFrota d={fr} />}
+      {atual === 'frota' && <EstruturaMunic d={est} blocos={['transporte']} />}
       {atual === 'arrecadacao' && <PainelArrecadacao d={arr} />}
       {atual === 'servidores' && <PainelServidores d={srv} />}
+      {atual === 'direitos' && <EstruturaMunic d={est} blocos={['mulheres', 'direitos_humanos', 'primeira_infancia']} titulo="Mulheres, direitos humanos e infância" />}
+      {atual === 'cultura' && <EstruturaMunic d={est} blocos={['cultura']} titulo="Cultura" />}
+      {atual === 'esporte' && <EstruturaMunic d={est} blocos={['esporte']} titulo="Esporte" />}
+      {atual === 'agro' && <EstruturaMunic d={est} blocos={['agropecuaria']} titulo="Agropecuária" />}
+      {atual === 'servidores' && <EstruturaMunic d={est} blocos={['governanca', 'planejamento']} />}
       {atual === 'transito' && <PainelHomicidios d={tr} estado={lugar?.tipo === 'estado'} tipo="transito" />}
       {atual === 'favelas' && <PainelFavelas d={fv} />}
+      {atual === 'favelas' && <EstruturaMunic d={est} blocos={['habitacao']} />}
       {atual === 'saneamento' && <PainelSaneamento d={sanea} />}
+      {atual === 'saneamento' && <EstruturaMunic d={est} blocos={['meio_ambiente']} />}
       {atual === 'cauc' && <PainelCauc d={ca} area={area} local={lugar?.tipo === 'estado' ? (lugar?.nome || nomeOrg) : `Prefeitura de ${lugar?.nome || nomeOrg}`} />}
       {atual === 'seguranca' && <PainelSeguranca d={sg} local={lugar?.tipo === 'estado' ? 'Governo do Estado' : `Prefeitura de ${lugar?.nome || nomeOrg}`} />}
       {atual === 'compras' && <PainelCompras d={cc} area={area} governo={lugar?.tipo === 'estado'} local={lugar?.nome || nomeOrg} />}

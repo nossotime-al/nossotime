@@ -501,3 +501,10 @@ a.cc-pncp { display:flex; align-items:center; gap:8px; padding:0 16px; text-deco
 .cv-enviar-bt.ocupado { opacity:.6; cursor:progress }
 .cv-enviar-link { color:var(--acento); font-weight:700; text-decoration:underline; text-underline-offset:3px; min-height:32px; display:inline-flex; align-items:center }
 .cv-parado { border-left:3px solid var(--ouro); padding:8px 12px; background:color-mix(in srgb, var(--cartao) 92%, var(--texto)); border-radius:8px }
+/* Como a área está organizada (IBGE MUNIC/ESTADIC, 20/12): respostas longas quebram linha; Sim verde, Não vermelho */
+.dp-grupo { border-top: 1px solid var(--borda, rgba(0,0,0,.08)) }
+.dp-grupo > summary { cursor: pointer; list-style: revert }
+.dp-grupo .dp-t { padding: 4px 0 }
+.dp-grupo .dp-t b { white-space: normal; text-align: right; max-width: 55%; font-size: 13.5px }
+.dp-grupo .dp-t b.dp-bom { color: var(--ok, #1fae7a) }
+.dp-grupo .dp-t b.dp-ruim { color: var(--verm-t, #c0392b) }
