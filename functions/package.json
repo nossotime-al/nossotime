@@ -10,6 +10,7 @@
     "@google-cloud/functions-framework": "^3.4.0",
     "adm-zip": "^0.5.16",
     "firebase-admin": "^12.7.0",
+    "node-unrar-js": "^2.0.2",
     "pdfjs-dist": "^6.5.438",
     "yauzl": "^3.4.0"
   }
