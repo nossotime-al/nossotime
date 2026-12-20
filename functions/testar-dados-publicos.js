@@ -1353,6 +1353,24 @@ teste('Empregos públicos (Atlas do Estado, IPEA, 20/12): estado por esfera e Po
   assert.ok(/alerta_rais/.test(fonte) && /get-opcoes-download-serie/.test(fonte), 'acha o arquivo pela lista da série e avisa RAIS incompleta')
 })
 
+teste('Acidentes nas rodovias federais (PRF, 20/12): link do ano pela página, ";" dentro de aspas, só o estado, mesmo período do ano anterior', async () => {
+  const m = require('./acidentes-prf')
+  const html = 'CSV de Acidentes 2026 (Agrupados por ocorrência) <a href="https://drive.google.com/file/d/AAAAAAAAAAAAAAAAAAAAAAAA/view">Baixar</a> CSV de Acidentes 2026 (Agrupados por pessoa) <a href="https://drive.google.com/file/d/BBBBBBBBBBBBBBBBBBBBBBBB/view">x</a> Acidentes 2025 (Agrupados por ocorrência) <a href="https://drive.google.com/file/d/CCCCCCCCCCCCCCCCCCCCCCCC/view">x</a>'
+  assert.deepStrictEqual(m.linksDaPagina(html), { 2026: 'AAAAAAAAAAAAAAAAAAAAAAAA', 2025: 'CCCCCCCCCCCCCCCCCCCCCCCC' })
+  assert.deepStrictEqual(m.partes('1;"a;b";"c"'), ['1', 'a;b', 'c'])
+  const AdmZip = require('adm-zip')
+  const csv = '"id";"data_inversa";"uf";"br";"km";"municipio";"causa_acidente";"tipo_acidente";"classificacao_acidente";"tracado_via";"mortos";"feridos_graves";"feridos"\r\n' +
+    '1;2026-01-05;"AL";101;95,5;"MACEIÓ";"Velocidade";"Colisão";"x";"Aclive;Reta";1;2;3\r\n2;2026-02-01;"PE";101;1;"RECIFE";"x";"x";"x";"x";5;0;0\r\n3;05/03/2026;"AL";104;10;"RIO LARGO";"x";"x";"x";"x";0;1;1'
+  const z = new AdmZip(); z.addFile('datatran2026.csv', Buffer.from(csv, 'latin1'))
+  const l = m.lerAno(z.toBuffer(), 'AL')
+  assert.strictEqual(l.length, 2, 'só o estado do cliente')
+  assert.strictEqual(l[0].mun, 'MACEIO')
+  assert.strictEqual(l[1].d, '2026-03-05', 'data DD/MM/AAAA também')
+  const r = m.resumir({ 2025: [{ d: '2025-01-10', mortos: 2, graves: 0, feridos: 0, br: '101', km: 1, mun: 'X' }, { d: '2025-12-10', mortos: 9, graves: 0, feridos: 0, br: '101', km: 1, mun: 'X' }], 2026: l }, () => true)
+  assert.strictEqual(r.mortos, 1)
+  assert.strictEqual(r.mesmo_periodo_antes.mortos, 2, 'compara só até a mesma data do ano anterior')
+})
+
 teste('robô das escolas (INEP) guarda só o estado do cliente e lê cada tabela uma vez (dono 20/12)', async () => {
   // 20/12: o IDEB de todas as escolas do Brasil usava 1,7 GB (a cidade e o estado ao mesmo tempo: o dobro) e a coleta morria
   const inep = require('./inep')
