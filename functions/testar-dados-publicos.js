@@ -2062,6 +2062,32 @@ teste('Seca do mês (Monitor de Secas da ANA, 20/12): faixas acumuladas, pior gr
   assert.strictEqual(m.lerMes({ mapa: {} }), null)
   assert.ok(/<PainelSeca d=\{sec\}/.test(ler('src/telas/DadosTela.tsx')) && /QUADROS\.seca/.test(ler('functions/ia.js')) && /'seca'/.test(ler('functions/conferir-paginas.js')), 'na página, na análise e na conferência')
 })
+teste('Frota de veículos (Mobilidade, 20/12): acha a planilha do mês pelo nome que muda todo ano e soma carros e motos', () => {
+  const f = require('./frota')
+  const p = f.acharPlanilhas('<a href="/x/Frota_por_municipio_e_tipo_Outubro_2026.xlsx/@@download/file"><a href="/x/Frota_por_municipio_e_tipo_Maro_2026.xlsx/@@download/file"><a href="/x/F_Frota_por_UF_Municipio_ANO_FAB_MOD_Outubro_2026.xlsx/@@download/file"><a href="/x/copy_of_FrotaporMunicpioeTipoSETEMBRO2026.xlsx/@@download/file">', 2026)
+  assert.deepStrictEqual(p.map((x) => x.mes), [10, 9, 3], 'mês mais novo primeiro; "Maro" é março; planilha de ano de fabricação fica de fora')
+  const cab = ['UF', 'MUNICIPIO', 'TOTAL', 'AUTOMOVEL', 'MOTOCICLETA', 'MOTONETA', 'ONIBUS', 'MICRO-ONIBUS']
+  const linhas = [['Frota...'], cab, cab, ...Array.from({ length: 1000 }, (_, i) => ['XX', 'C' + i, 1, 1, 0, 0, 0, 0]), ['AL', 'MACEIO', 100, 50, 30, 10, 5, 5]]
+  const ls = f.lerFrota(linhas)
+  const m = ls.find((l) => l.cidade === 'MACEIO')
+  assert.deepStrictEqual([m.total, f.agrupar(m.tipos).motos, f.agrupar(m.tipos).onibus], [100, 40, 10], 'cabeçalho repetido pulado; MICRO-ONIBUS conta como ônibus')
+  assert.throws(() => f.lerFrota([['a', 'b']]), /mudou/)
+  assert.throws(() => f.lerFrota([cab, ['AL', 'MACEIO', 1]]), /curta/, 'planilha curta não grava número errado')
+  assert.ok(/<PainelFrota d=\{fr\}/.test(ler('src/telas/DadosTela.tsx')) && /QUADROS\.frota/.test(ler('functions/ia.js')), 'na página e na análise')
+})
+
+teste('Mortes no trânsito (Mobilidade, 20/12): mesmo robô dos homicídios com acidentes de transporte (V01 a V99) e tipo de vítima', async () => {
+  const h = require('./homicidios')
+  const t = [['Ano do Óbito', 'Masc', 'Fem', 'Total'], ['2021', 300, 60, 360], ['2022', 310, 55, 365], ['2023', 320, 40, 360]]
+  const pedidos = []
+  const tab = async (q) => { pedidos.push(q.filtros[0][0]); if (/^Grande/.test(q.filtros[0][0])) throw new Error('sem'); if (q.coluna) return { tabela: t }
+    if (q.linha[0] === 'Grupo CID-10') return { tabela: [['G', 'Óbitos'], ['Motociclista traumatizado em um acidente de transporte', 200], ['Pedestre traumatizado em um acidente de transporte', 100], ['Total', 300]] }
+    return { tabela: [['x', 'Óbitos'], ['20 a 29 anos', 10], ['Total', 10]] } }
+  const r = await h.coletarTransito({ tipo: 'municipio', codigo: '2704302', uf: 'AL', nome: 'Maceió' }, { tab, buscar: async () => ({ ok: true, json: async () => [{}, { D3N: '2021', V: '1000000' }, { D3N: '2023', V: '1000000' }] }) })
+  assert.deepStrictEqual([r.taxa, r.vitimas[0].nome, r.vitimas[0].pct], [36, 'Motociclista', 66.7])
+  assert.ok(pedidos.includes('Grupo CID-10') && /V01 a V99/.test(r.criterio), 'sem o grande grupo, junta os grupos de cada vítima')
+  assert.ok(/transito_obitos: 'tabnet'/.test(ler('functions/coleta.js')) && /tipo="transito"/.test(ler('src/telas/DadosTela.tsx')), 'na fila do TABNET e na página')
+})
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {

@@ -259,6 +259,11 @@ AREA_QUADRO.guarda = 'seguranca-publica'
 // Mapa da gestão (20/12): áreas de risco do Serviço Geológico do Brasil (Defesa civil)
 QUADROS.risco = ['risco_geologico']
 QUADROS.seca = ['seca_monitor']
+// Mapa da gestão, Mobilidade (20/12)
+QUADROS.frota = ['frota_veiculos']
+NOMES_QUADRO.frota = 'Frota de veículos da Senatran (mês mais novo): total, crescimento em um ano, carros, motos, ônibus e caminhões, % de motos, veículos por mil moradores; no Governo, as cidades do estado'
+QUADROS.transito = ['transito_obitos']
+NOMES_QUADRO.transito = 'Mortes no trânsito por ano (SIM, CID-10 V01 a V99, pela residência), taxa por 100 mil, mulheres, pior ano, comparação com 10 anos antes e perfil do último ano (tipo de vítima: motociclista, pedestre etc., idade, cor/raça)'
 NOMES_QUADRO.seca = 'Seca do mês pelo Monitor de Secas da ANA (por estado): parte do estado em seca fraca, moderada, grave, extrema e excepcional (acumulado), mês a mês, comparação com o mesmo mês do ano anterior e resumo da região'
 NOMES_QUADRO.risco = 'Áreas de risco do Serviço Geológico do Brasil: setores de risco alto e muito alto (deslizamento, inundação, enxurrada, erosão), pessoas e moradias em cada setor, ano do mapeamento; no Governo, as cidades do estado'
 // Dono 16/12 ("todo painel tem que ter análise, mesmo que os números sejam fixos"): Metas também tem análise. Vão os números
