@@ -2315,6 +2315,19 @@ teste('lixo (SINISA, 20/12): acha a coluna pelo código do indicador e a média 
   assert.strictEqual(m.acharZip('<a href="https://www.gov.br/x/2026/sinisa_residuos_planilhas_2025.zip">', 'https://www.gov.br/x/2026'), 'https://www.gov.br/x/2026/sinisa_residuos_planilhas_2025.zip')
 })
 
+teste('água e esgoto (SINISA, 20/12): coluna pelo código do indicador, acha os dois .rar e o .rar abre sem programa externo', () => {
+  const m = require('./sinisa-agua-esgoto')
+  const linhas = [['x'], ['cod_IBGE', 'Macrorregião', 'Município', 'UF', 'Capital', 'RM', 'CAD0002', 'CAD0003', 'CAD0005', 'CAD0006', 'IES0001', 'IES0007'],
+    ['2704302', 'Nordeste', 'Maceió', 'AL', 'Sim', '', '', '', '', 'CASAL | BRK RMM', '40,39', '33.36']]
+  const c = m.lerPlanilha(linhas, 'esgoto')['2704302']
+  assert.strictEqual(c.esgoto_total, 40.39)
+  assert.strictEqual(c.esgoto_tratado_domicilios, 33.36)
+  assert.strictEqual(c.prestador_esgoto, 'CASAL e BRK RMM')
+  const r = m.acharRars('<a href="/x/2026/PlanilhasAgua.rar"></a><a href="/x/2026/PlanilhasEsgotamentoSanitrio.rar"></a>', 'https://www.gov.br/x/2026')
+  assert.ok(r.agua.endsWith('PlanilhasAgua.rar') && r.esgoto.endsWith('PlanilhasEsgotamentoSanitrio.rar'))
+  assert.ok(require('./package.json').dependencies['node-unrar-js'], 'sem o leitor de .rar')
+})
+
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {
