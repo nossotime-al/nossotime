@@ -29,6 +29,7 @@ import { PainelRisco, statusRisco, type RiscoDados } from './RiscoGeologico'
 import { PainelSeca, statusSeca, type SecaDados } from './Seca'
 import { PainelFrota, statusFrota, type FrotaDados } from './Frota'
 import { PainelArrecadacao, statusArrecadacao, type ArrecadacaoDados } from './Arrecadacao'
+import { PainelImpostosComparados, statusImpostosComparados, type ImpostosComparadosDados } from './ImpostosComparados'
 import { PainelDividaAtiva, statusDividaAtiva, type DividaAtivaDados } from './DividaAtiva'
 import { PainelServidores, statusServidores, type ServidoresDados } from './Servidores'
 import { PainelProducaoAgro, statusProducaoAgro, type ProducaoAgroDados } from './ProducaoAgro'
@@ -118,6 +119,7 @@ const FONTES = [
   { id: 'siconfi', nome: 'Contas (Siconfi)', icone: 'contas', assunto: 'Contas e compras' },
   // Mapa da gestão, Arrecadação própria (20/12): IPTU, ISS, ITBI (cidade) ou ICMS, IPVA, ITCD (estado) mês a mês
   { id: 'arrecadacao', nome: 'Arrecadação própria', icone: 'dinheiro', assunto: 'Contas e compras' },
+  { id: 'impostoscomp', nome: 'Impostos por habitante: comparação', icone: 'dinheiro', assunto: 'Contas e compras' },
   { id: 'dividaativa', nome: 'Dívida ativa', icone: 'dinheiro', assunto: 'Contas e compras' },
   { id: 'cauc', nome: 'Situação no CAUC', icone: 'cadeado-aberto', assunto: 'Contas e compras' },
   // Item 6 da varredura (dono aprovou 16/12): contas de fim de mandato (caixa, restos a pagar, dívida e CAPAG). Todos veem.
@@ -232,6 +234,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const sec = useNo<SecaDados>(`${base}/seca_monitor`)
   const fr = useNo<FrotaDados>(`${base}/frota_veiculos`)
   const arr = useNo<ArrecadacaoDados>(`${base}/arrecadacao_propria`)
+  const imc = useNo<ImpostosComparadosDados>(`${base}/impostos_comparados`)
   const dva = useNo<DividaAtivaDados>(`${base}/divida_ativa`)
   const srv = useNo<ServidoresDados>(`${base}/servidores_vinculo`)
   const est = useNo<EstruturaDados>(`${base}/munic_estrutura`)
@@ -306,6 +309,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (id === 'seca') return statusSeca(sec)
     if (id === 'frota') return statusFrota(fr)
     if (id === 'arrecadacao') return statusArrecadacao(arr)
+    if (id === 'impostoscomp') return statusImpostosComparados(imc)
     if (id === 'dividaativa') return statusDividaAtiva(dva)
     if (id === 'servidores') return statusServidores(srv)
     if (id === 'direitos') return statusEstrutura(est, ['mulheres', 'direitos_humanos', 'primeira_infancia'])
@@ -430,6 +434,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       {atual === 'frota' && <PainelFrota d={fr} />}
       {atual === 'frota' && <EstruturaMunic d={est} blocos={['transporte']} />}
       {atual === 'arrecadacao' && <PainelArrecadacao d={arr} />}
+      {atual === 'impostoscomp' && <PainelImpostosComparados d={imc} />}
       {atual === 'dividaativa' && <PainelDividaAtiva d={dva} />}
       {atual === 'servidores' && <PainelServidores d={srv} />}
       {atual === 'direitos' && <EstruturaMunic d={est} blocos={['mulheres', 'direitos_humanos', 'primeira_infancia']} titulo="Mulheres, direitos humanos e infância" />}

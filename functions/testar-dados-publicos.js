@@ -2257,6 +2257,14 @@ teste('dívida ativa (DCA, 20/12): soma curto e longo prazo pelo código da cont
   assert.strictEqual(m.lerAno([], ic), null)
 })
 
+teste('impostos comparados (DCA, 20/12): usa a receita BRUTA (não a dedução do FUNDEB) e compara só com a mesma região', () => {
+  const m = require('./impostos-comparados')
+  const it = [{ cod_conta: 'RO1.1.0.0.00.0.0', coluna: 'Deduções - FUNDEB', valor: 9 }, { cod_conta: 'RO1.1.0.0.00.0.0', coluna: 'Receitas Brutas Realizadas', valor: 100 }, { cod_conta: 'RO1.1.1.2.50.0.0', coluna: 'Receitas Brutas Realizadas', valor: 30 }]
+  assert.deepStrictEqual(m.lerReceitas(it, 'municipio'), { total: 100, iptu: 30, iss: 0, itbi: 0 })
+  assert.strictEqual(Object.keys(m.CAPITAIS).filter((c) => c[0] === '2').length, 9, 'faltou capital do Nordeste')
+  assert.strictEqual(Object.keys(m.ESTADOS).length, 27, 'faltou estado')
+})
+
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {
