@@ -2156,6 +2156,23 @@ teste('Servidores por vínculo (Pessoas, 20/12): acha o bloco de RH pelo nome, c
   assert.strictEqual(s.mapearRh([{ indicador: 'Outra coisa' }]), null)
   assert.ok(/<PainelServidores d=\{srv\}/.test(ler('src/telas/DadosTela.tsx')) && /QUADROS\.servidores/.test(ler('functions/ia.js')) && /'servidores'/.test(ler('functions/conferir-paginas.js')), 'na página, na análise e na conferência')
 })
+teste('estrutura por área (MUNIC/ESTADIC, 20/12): nada pessoal do gestor, Sim/Não vira uma linha, cada página só o seu bloco', () => {
+  const m = require('./munic-estrutura')
+  for (const q of ['Sexo do(a) titular do órgão gestor', 'Idade do(a) titular', 'Cor/raça do(a) titular', 'Escolaridade do(a) titular do órgão gestor']) assert.ok(m.PESSOAL.test(q.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()), `"${q}" iria para a tela`)
+  const bloco = { id: 1, indicador: 'Cultura', children: [
+    { id: 2, indicador: 'Órgão gestor da cultura e perfil do gestor', children: [{ id: 3, indicador: 'Caracterização do órgão gestor' }, { id: 4, indicador: 'Sexo do(a) titular do órgão gestor' }] },
+    { id: 5, indicador: 'Equipamentos', children: [{ id: 6, indicador: 'Existem no município:', children: [{ id: 7, indicador: 'Museus' }, { id: 8, indicador: 'Teatros' }, { id: 9, indicador: 'Cinemas' }] }] },
+  ] }
+  const g = m.montar(bloco, { 3: 'Secretaria exclusiva', 4: 'Feminino', 7: 'Sim', 8: 'Não', 9: 'Sim' })
+  assert.strictEqual(g[0].titulo, 'Órgão gestor da cultura')
+  assert.ok(!JSON.stringify(g).includes('Feminino'), 'perfil pessoal do gestor vazou para a tela')
+  assert.deepStrictEqual(g[1].itens, [{ q: 'Existem no município', a: 'Museus · Cinemas' }])
+  for (const q of ['direitos', 'cultura', 'esporte', 'agro']) assert.deepStrictEqual(ia.QUADROS[q], ['munic_estrutura'])
+  for (const bs of Object.values(ia.BLOCOS_QUADRO)) for (const b of bs) assert.ok(m.BLOCOS[b], `bloco "${b}" não existe`)
+  const tela = fs.readFileSync(path.join(__dirname, '../src/telas/DadosTela.tsx'), 'utf8')
+  for (const [q, bs] of Object.entries(ia.BLOCOS_QUADRO)) assert.ok(tela.includes(`atual === '${q}' && <EstruturaMunic d={est} blocos={${JSON.stringify(bs).replace(/"/g, "'").replace(/,/g, ', ')}}`), `página "${q}" não mostra ${bs.join(', ')}`)
+})
+
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {
