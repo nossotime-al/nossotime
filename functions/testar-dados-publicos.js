@@ -987,6 +987,52 @@ teste('fontes de arquivo grande rodam no máximo 2 de cada vez, somando as insti
 })
 
 
+teste('fonte que estoura a memória ou quebra não derruba a coleta inteira (dono 20/12)', async () => {
+  // 20/12: no domingo a coleta de São Paulo morreu (137) com escolas + SISVAN + CadÚnico juntos e todo o resto ficou sem rodar
+  const os = require('os'), path = require('path'), fs = require('fs')
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'filho-'))
+  const mod = path.join(dir, 'fontes.js')
+  fs.writeFileSync(mod, `module.exports = [
+    { id: 'pni', coletar: async () => { const a = []; for (;;) a.push(new Array(1e6).fill(Math.random())) } },
+    { id: 'sisvan', coletar: async (l) => ({ valor: 7, lugar: l.codigo }) },
+    { id: 'cadunico', coletar: async () => { setTimeout(() => { throw new Error('stream quebrou') }, 5); return new Promise(() => undefined) } },
+  ]`)
+  const antes = { ...process.env }
+  Object.assign(process.env, { COLETA_ISOLAR: '1', COLETA_FILHO_FONTES: mod, COLETA_FILHO_MB: '48' })
+  try {
+    const nome = (id) => ({ id, nome: id, coletar: async () => { throw new Error('não devia rodar no processo principal') } })
+    const leve = { id: 'alfabetizacao', nome: 'alfabetizacao', coletar: async () => ({ valor: 1 }) }
+    const lugarPronto = { tipo: 'municipio', nome: 'Teste', uf: 'AL', codigo: '2704302' }
+    const limite = { ...coleta.LIMITE_MIN }
+    coleta.LIMITE_MIN.cadunico = 0.02 // 1,2 s (o limite mínimo é 1 min: usa fator)
+    const r = await coleta.coletarInstituicao('t-filho', [], Date.now(), ['pni', 'sisvan', 'alfabetizacao'], { fontes: [nome('pni'), nome('sisvan'), leve], lugarPronto, log: () => undefined })
+    Object.assign(coleta.LIMITE_MIN, limite)
+    assert.deepStrictEqual(r.ok.sort(), ['alfabetizacao', 'sisvan'], JSON.stringify(r))
+    assert.match(r.falhou.join(' | '), /pni: a fonte passou do limite de memória e parou sozinha; as outras fontes continuaram/)
+    // erro solto dentro do processo da fonte não derruba esse processo (o pedido termina pelo limite de tempo)
+    const p = coleta.noFilho({ id: 'cadunico' }, lugarPronto, { limiteMs: 1000 })
+    const ganhou = await Promise.race([p.then(() => 'respondeu', () => 'falhou'), new Promise((ok) => setTimeout(() => ok('vivo'), 800))])
+    assert.equal(ganhou, 'vivo')
+    p.parar()
+    const s = await coleta.noFilho({ id: 'sisvan' }, lugarPronto, {})
+    assert.equal(s.valor, 7, 'processo da fonte responde depois de outro processo morrer')
+  } finally {
+    coleta.fecharFilhos()
+    for (const k of ['COLETA_ISOLAR', 'COLETA_FILHO_FONTES', 'COLETA_FILHO_MB']) if (antes[k] === undefined) delete process.env[k]; else process.env[k] = antes[k]
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+  // o principal: cada fonte isolada, erro solto registrado e não fatal, prazo antes do limite do job
+  const rodar = ler('functions/coleta-rodar.js')
+  assert.match(rodar, /process\.env\.COLETA_ISOLAR = '1'/)
+  assert.match(rodar, /process\.on\('uncaughtException'/)
+  assert.match(rodar, /Promise\.race\(\[trabalho, fimDoPrazo\]\)/)
+  assert.ok(Number((rodar.match(/COLETA_PRAZO_MIN \|\| (\d+)/) || [])[1]) < 90, 'prazo tem que fechar antes dos 90 min do job')
+  assert.match(ler('functions/coleta-filho.js'), /oom_score_adj', '1000'/, 'sem memória, morre o processo da fonte, não o principal')
+  for (const id of ['disque100', 'aeroporto', 'queimadas'])
+    assert.ok(coleta.PESADAS.includes(id), `${id} baixa arquivo grande: roda isolada e espera a vez`)
+})
+
+
 teste('robô das escolas (INEP) guarda só o estado do cliente e lê cada tabela uma vez (dono 20/12)', async () => {
   // 20/12: o IDEB de todas as escolas do Brasil usava 1,7 GB (a cidade e o estado ao mesmo tempo: o dobro) e a coleta morria
   const inep = require('./inep')
@@ -1217,7 +1263,9 @@ teste('Tudo dentro do Brasil: botão, WhatsApp, reserva e qualquer fonte nova co
   for (let mudou = true; mudou;) { mudou = false; for (const k of [...motor]) { if (!fs.existsSync(path.join(raiz, `functions/${k}.js`))) continue; for (const m of ler(`functions/${k}.js`).matchAll(/require\('\.\/([\w-]+)'\)/g)) if (!motor.has(m[1])) { motor.add(m[1]); mudou = true } } }
   const PODE = new Set([...coletores, ...motor, 'coleta-rodar', 'conferencia-coleta', 'ia', 'ia-federais', 'alertas', 'alertas-federais', 'index', 'whatsapp', 'arquivo', 'cobrancas', 'repeticoes',
     // 19/12: pni-mes.js é o processo separado que o próprio pni.js abre (fork) dentro da coleta de São Paulo
-    'pni-mes'])
+    'pni-mes',
+    // 20/12: coleta-filho.js é o processo separado que o próprio motor (coleta.js, noFilho) abre no job de São Paulo
+    'coleta-filho'])
   for (const n of arquivos) {
     const txt = ler(`functions/${n}`)
     for (const m of txt.matchAll(/require\('\.\/([\w-]+)'\)/g)) {

@@ -13,7 +13,17 @@ const URL_BANCO = 'https://timeoperacao-eb6d2-default-rtdb.firebaseio.com'
 if (conta) admin.initializeApp({ credential: admin.credential.cert(JSON.parse(conta)), databaseURL: URL_BANCO })
 else if (process.env.CLOUD_RUN_JOB || process.env.K_SERVICE) admin.initializeApp({ credential: admin.credential.applicationDefault(), projectId: 'timeoperacao-eb6d2', databaseURL: URL_BANCO })
 else { console.log('Falta o segredo FIREBASE_CONTA: coleta não rodou.'); process.exit(1) }
-const { rodada, FONTES, instituicaoDe, EM_CURSO } = require('./coleta')
+const { rodada, FONTES, instituicaoDe, EM_CURSO, RESUMOS, fecharFilhos } = require('./coleta')
+// 20/12 (dono: "não deixe nenhuma coleta derrubar o resto da coleta inteira durante a coleta"):
+//  - no job de São Paulo, cada fonte de arquivo grande roda em processo separado (coleta-filho.js): se estourar a memória,
+//    só ela falha e as outras seguem;
+//  - erro solto de uma fonte (download que quebra fora do lugar esperado) é registrado e a coleta continua;
+//  - perto do limite do job (90 min), a coleta fecha com o que já terminou, grava a rodada e faz a conferência,
+//    em vez de ser cortada sem registro.
+if (process.env.CLOUD_RUN_JOB && process.env.COLETA_ISOLAR === undefined) process.env.COLETA_ISOLAR = '1'
+process.on('uncaughtException', (x) => console.error(`erro solto de uma fonte (a coleta continua): ${String((x && x.stack) || x).slice(0, 500)}`))
+process.on('unhandledRejection', (x) => console.error(`promessa sem tratamento de uma fonte (a coleta continua): ${String((x && x.message) || x).slice(0, 300)}`))
+const PRAZO_MIN = Number(process.env.COLETA_PRAZO_MIN || 84)
 // Dono 12/12: a conferência roda sozinha no fim de cada coleta e só avisa o dono quando acha problema
 const { conferirColeta } = require('./conferencia-coleta')
 const { avisarDono } = require('./dono-aviso')
@@ -62,8 +72,19 @@ const t0 = Date.now()
   if (!comSisvan) console.log('Nutrição (SISVAN) fica para domingo: o último dado continua na tela.')
   // 19/12: botão Atualizar com arquivo grande (functions/coleta.js pedirJobBrasil): só as fontes pedidas, daquele cliente
   const so = String(process.env.FONTES || '').split(',').filter((f) => FONTES.some((x) => x.id === f))
-  const r = so.length && inst ? [await require('./coleta').coletarFonteAgora(inst, so)]
-    : await rodada(inst, comSisvan ? undefined : { fontes: FONTES.filter((f) => f.id !== 'sisvan') })
+  let prazo
+  const fimDoPrazo = new Promise((ok) => { prazo = setTimeout(() => ok('prazo'), Math.max(1, PRAZO_MIN * 60e3 - (Date.now() - t0))) })
+  const trabalho = so.length && inst ? require('./coleta').coletarFonteAgora(inst, so).then((x) => [x])
+    : rodada(inst, comSisvan ? undefined : { fontes: FONTES.filter((f) => f.id !== 'sisvan') })
+  let r = await Promise.race([trabalho, fimDoPrazo])
+  clearTimeout(prazo)
+  if (r === 'prazo') {
+    const faltaram = [...EM_CURSO.keys()]
+    console.log(`A coleta chegou a ${PRAZO_MIN} min (o job para em 90): fecha com o que terminou. Não terminaram: ${faltaram.join(', ') || 'nada'}`)
+    r = [...RESUMOS.values()].map((x) => ({ ...x, falhou: [...x.falhou, ...faltaram.filter((k) => k.startsWith(`${x.inst} `)).map((k) => `${k.slice(x.inst.length + 1)}: não terminou antes do limite do job; ficou o último dado bom`)] }))
+    extras.push(`a coleta chegou perto do limite de 90 minutos e fechou com o que já tinha terminado (${faltaram.length} fonte(s) ficaram com o último dado bom)`)
+  }
+  fecharFilhos()
   for (const x of r) console.log(`${x.inst}: ok [${x.ok.join(', ')}]${x.falhou.length ? ' · falhou: ' + x.falhou.join(' | ') : ''}`)
   const minutos = Math.round((Date.now() - t0) / 60000)
   console.log(`Coleta terminou em ${minutos} min.`)
