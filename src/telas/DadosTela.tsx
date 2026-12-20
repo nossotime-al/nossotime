@@ -46,6 +46,7 @@ import { PainelEnem, statusEnem, type EnemDados } from './Enem'
 import { PainelCadastur, statusCadastur, type CadasturDados } from './Cadastur'
 import { PainelRouanet, statusRouanet, type RouanetDados } from './Rouanet'
 import { PainelPatrimonio, statusPatrimonio, type PatrimonioDados } from './Patrimonio'
+import { PainelZarc, statusZarc, type ZarcDados } from './Zarc'
 import { PainelConab, statusConab, type ConabDados } from './Conab'
 import { PainelDisque100, statusDisque100, type Disque100Dados } from './Disque100'
 import { PainelIvs, statusIvs, type IvsDados } from './Ivs'
@@ -204,6 +205,8 @@ const FONTES = [
   { id: 'paa', nome: 'Agricultura familiar: PAA e cisternas', icone: 'grafico', areas: ['agricultura'], assunto: 'Agricultura' },
   { id: 'credito', nome: 'Crédito rural (Pronaf e outros)', icone: 'dinheiro', areas: ['agricultura'], assunto: 'Agricultura' },
   { id: 'precosagro', nome: 'Preços agrícolas e cana', icone: 'grafico', areas: ['agricultura'], assunto: 'Agricultura' },
+  // Mapa da gestão (20/12): calendário de plantio com risco climático (ZARC)
+  { id: 'zarc', nome: 'Calendário de plantio (ZARC)', icone: 'grafico', areas: ['agricultura'], assunto: 'Agricultura' },
   { id: 'emprego', nome: 'Emprego formal', icone: 'maleta', areas: ['trabalho'], assunto: 'Economia e população' },
   // Mapa da gestão, Economia (20/12): IBGE CEMPRE e PNAD Contínua
   { id: 'desemprego', nome: 'Desemprego do trimestre', icone: 'maleta', areas: ['trabalho'], assunto: 'Economia e população' },
@@ -326,6 +329,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const cad = useNo<CadasturDados>(`${base}/cadastur`)
   const rou = useNo<RouanetDados>(`${base}/rouanet`)
   const pat = useNo<PatrimonioDados>(`${base}/patrimonio_iphan`)
+  const zar = useNo<ZarcDados>(`${base}/zarc`)
   const cnb = useNo<ConabDados>(`${base}/conab_agro`)
   const d100 = useNo<Disque100Dados>(`${base}/disque100`)
   const ivs = useNo<IvsDados>(`${base}/ivs_idhm`)
@@ -429,6 +433,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (id === 'turismo') return statusCadastur(cad)
     if (id === 'rouanet') return statusRouanet(rou)
     if (id === 'patrimonio') return statusPatrimonio(pat)
+    if (id === 'zarc') return statusZarc(zar)
     if (id === 'precosagro') return statusConab(cnb)
     if (id === 'disque100') return statusDisque100(d100)
     if (id === 'ivs') return statusIvs(ivs)
@@ -581,6 +586,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       {atual === 'turismo' && <PainelCadastur d={cad} />}
       {atual === 'rouanet' && <PainelRouanet d={rou} />}
       {atual === 'patrimonio' && <PainelPatrimonio d={pat} />}
+      {atual === 'zarc' && <PainelZarc d={zar} />}
       {atual === 'precosagro' && <PainelConab d={cnb} />}
       {atual === 'disque100' && <PainelDisque100 d={d100} />}
       {atual === 'ivs' && <PainelIvs d={ivs} />}
