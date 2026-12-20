@@ -30,6 +30,7 @@ import { PainelSeca, statusSeca, type SecaDados } from './Seca'
 import { PainelFrota, statusFrota, type FrotaDados } from './Frota'
 import { PainelArrecadacao, statusArrecadacao, type ArrecadacaoDados } from './Arrecadacao'
 import { PainelImpostosComparados, statusImpostosComparados, type ImpostosComparadosDados } from './ImpostosComparados'
+import { PainelProgramasAbertos, statusProgramasAbertos, type ProgramasAbertosDados } from './ProgramasAbertos'
 import { PainelDividaAtiva, statusDividaAtiva, type DividaAtivaDados } from './DividaAtiva'
 import { PainelServidores, statusServidores, type ServidoresDados } from './Servidores'
 import { PainelProducaoAgro, statusProducaoAgro, type ProducaoAgroDados } from './ProducaoAgro'
@@ -112,6 +113,7 @@ const FONTES = [
   { id: 'convenios', nome: 'Convênios federais', icone: 'documento', areas: ['saude', 'educacao', 'assistencia-social'], assunto: 'Dinheiro que chega' },
   // Mapa da gestão (20/12): fundo a fundo do Transferegov (segurança, presídios, cultura/PNAB, trabalho)
   { id: 'propostas', nome: 'Propostas de convênio em andamento', icone: 'documento', assunto: 'Dinheiro que chega' },
+  { id: 'programas', nome: 'Programas federais abertos', icone: 'dinheiro', assunto: 'Dinheiro que chega' },
   { id: 'fundoafundo', nome: 'Fundo a fundo por programa', icone: 'dinheiro', assunto: 'Dinheiro que chega' },
   { id: 'repasses', nome: 'Repasses do Estado', icone: 'documento', assunto: 'Dinheiro que chega' },
   // Contas e compras. Item 1 da varredura (dono aprovou 16/12): CAUC do Tesouro, liberado ou não para receber convênio.
@@ -236,6 +238,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const fr = useNo<FrotaDados>(`${base}/frota_veiculos`)
   const arr = useNo<ArrecadacaoDados>(`${base}/arrecadacao_propria`)
   const imc = useNo<ImpostosComparadosDados>(`${base}/impostos_comparados`)
+  const pga = useNo<ProgramasAbertosDados>(`${base}/programas_abertos`)
   const dva = useNo<DividaAtivaDados>(`${base}/divida_ativa`)
   const srv = useNo<ServidoresDados>(`${base}/servidores_vinculo`)
   const est = useNo<EstruturaDados>(`${base}/munic_estrutura`)
@@ -312,6 +315,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (id === 'frota') return statusFrota(fr)
     if (id === 'arrecadacao') return statusArrecadacao(arr)
     if (id === 'impostoscomp') return statusImpostosComparados(imc)
+    if (id === 'programas') return statusProgramasAbertos(pga)
     if (id === 'dividaativa') return statusDividaAtiva(dva)
     if (id === 'servidores') return statusServidores(srv)
     if (id === 'direitos') return statusEstrutura(est, ['mulheres', 'direitos_humanos', 'primeira_infancia'])
@@ -438,6 +442,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       {atual === 'frota' && <EstruturaMunic d={est} blocos={['transporte']} />}
       {atual === 'arrecadacao' && <PainelArrecadacao d={arr} />}
       {atual === 'impostoscomp' && <PainelImpostosComparados d={imc} />}
+      {atual === 'programas' && <PainelProgramasAbertos d={pga} />}
       {atual === 'dividaativa' && <PainelDividaAtiva d={dva} />}
       {atual === 'servidores' && <PainelServidores d={srv} />}
       {atual === 'direitos' && <EstruturaMunic d={est} blocos={['mulheres', 'direitos_humanos', 'primeira_infancia']} titulo="Mulheres, direitos humanos e infância" />}
