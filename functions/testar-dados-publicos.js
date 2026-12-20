@@ -1444,6 +1444,30 @@ teste('Calendário de plantio (ZARC, 20/12): fluxo filtra o estado, menor risco 
   assert.strictEqual(s.ini, 2026, 'safra que já começou, não a do ano que vem')
 })
 
+teste('Empresas punidas (CGU, 20/12): CSV com ";" e quebra dentro de aspas, só sanções em vigor, Justiça fora do Executivo, nenhum nome guardado', async () => {
+  const m = require('./cgu-sancoes')
+  const AdmZip = require('adm-zip')
+  const cab = '"CADASTRO";"CÓDIGO DA SANÇÃO";"TIPO DE PESSOA";"CPF OU CNPJ DO SANCIONADO";"NOME DO SANCIONADO";"CATEGORIA DA SANÇÃO";"DATA INÍCIO SANÇÃO";"DATA FINAL SANÇÃO";"ÓRGÃO SANCIONADOR";"UF ÓRGÃO SANCIONADOR";"ESFERA ÓRGÃO SANCIONADOR";"OBSERVAÇÕES"'
+  const l = (tipo, cat, ini, fim, org, uf, esf) => `"CEIS";"1";"${tipo}";"123";"FULANO";"${cat}";"${ini}";"${fim}";"${org}";"${uf}";"${esf}";"linha 1\r\nlinha; 2"`
+  const csv = [cab, l('J', 'Suspensão', '01/02/2026', '01/02/2027', 'Prefeitura Municipal de Maceió', 'AL', 'MUNICIPAL'),
+    l('J', 'Suspensão', '01/02/2020', '01/02/2021', 'Prefeitura Municipal de Maceió', 'AL', 'MUNICIPAL'),
+    l('F', 'Impedimento', '01/03/2025', '', 'Tribunal de Justiça do Estado de Alagoas / MACEIÓ', 'AL', 'ESTADUAL'),
+    l('J', 'Impedimento', '01/03/2025', '01/03/2030', 'Secretaria de Estado da Saúde', 'AL', 'ESTADUAL'),
+    l('J', 'Impedimento', '01/03/2025', '01/03/2030', 'Prefeitura de Recife', 'PE', 'MUNICIPAL'),
+    l('J', 'Impedimento', '01/03/2025', '01/03/2030', 'Prefeitura de Olinda', 'PE', 'MUNICIPAL')].join('\r\n')
+  const z = new AdmZip(); z.addFile('20261218_CEIS.csv', Buffer.from(csv, 'latin1'))
+  const lista = m.sancoes(z.toBuffer())
+  assert.strictEqual(lista.length, 6, 'quebra de linha e ";" dentro das aspas não partem a linha')
+  assert.ok(!JSON.stringify(lista).includes('FULANO') && !JSON.stringify(lista).includes('"123"'), 'nome e documento do punido não são guardados')
+  const r = m.resumir(lista, { uf: 'AL', cidade: 'Maceió', hoje: new Date('2026-12-20') })
+  assert.strictEqual(r.estado.ativas, 3, 'sanção vencida fica fora; sem data final conta como em vigor')
+  assert.strictEqual(r.estado.executivo_estadual, 1, 'Tribunal de Justiça não é o Executivo')
+  assert.strictEqual(r.cidade.prefeitura, 1)
+  assert.strictEqual(r.cidade.orgaos_da_cidade, 2)
+  assert.strictEqual(r.estado.posicao, 1, 'AL tem 3 sanções de órgãos estaduais e municipais, PE 2')
+  assert.strictEqual(r.estado.estados, 2)
+})
+
 teste('robô das escolas (INEP) guarda só o estado do cliente e lê cada tabela uma vez (dono 20/12)', async () => {
   // 20/12: o IDEB de todas as escolas do Brasil usava 1,7 GB (a cidade e o estado ao mesmo tempo: o dobro) e a coleta morria
   const inep = require('./inep')
