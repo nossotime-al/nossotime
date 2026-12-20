@@ -1,0 +1,134 @@
+/*
+ * Mapa da gestão, Contas (20/12): gasto do Governo de Alagoas por secretaria (órgão), por área (função de governo) e a
+ * folha (grupo "Pessoal e encargos sociais") de cada órgão, pelo Portal da Transparência de Alagoas (CGE-AL, API
+ * pública sem chave, transparencia.al.gov.br). Consulta avançada de despesas:
+ *   GET /despesa/json-despesa-avancada-filtro/?data_registro_dti_=dd/mm/aaaa&data_registro_dtf_=dd/mm/aaaa
+ *       &visualizar=<campo>&visualizar=<campo>...&valor=empenhado&valor=liquidado&valor=pago&limit=&offset=
+ *   Resposta { rows: [...], total } com uma linha por combinação dos campos de "visualizar" e os valores somados.
+ * Campos usados: orgao_descricao, descricao_natureza2 e descricao_natureza3 (um deles traz o grupo "PESSOAL E
+ * ENCARGOS SOCIAIS": a folha), pt_funcao_id__descricao_funcao (área). Só totais: nenhum nome de servidor.
+ * O portal só abre de dentro do Brasil: roda na coleta de São Paulo (SO_DO_BRASIL em coleta.js).
+ * Prefeitura: esta página é do Estado (volta { so_estado: true }); o gasto da prefeitura por área está na página Contas (Siconfi).
+ */
+const BASE = 'http://transparencia.al.gov.br'
+const CAMINHO = '/despesa/json-despesa-avancada-filtro/'
+const LINK = 'https://transparencia.al.gov.br/despesa/despesas-por-orgao/'
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
+const espera = (ms) => new Promise((ok) => setTimeout(ok, ms))
+
+/** "1.234.567,89" ou 1234567.89 → 1234567.89 */
+function num(v) {
+  if (typeof v === 'number') return Number.isFinite(v) ? v : 0
+  const t = String(v ?? '').replace(/[^\d,.-]/g, '')
+  const n = Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t)
+  return Number.isFinite(n) ? n : 0
+}
+const limpo = (t) => String(t ?? '').replace(/\s+/g, ' ').trim()
+const sem = (t) => limpo(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()
+/** Tira o código da frente: "21000 - SECRETARIA DE ESTADO DA SAÚDE" → "SECRETARIA DE ESTADO DA SAÚDE". */
+const semCodigo = (t) => limpo(t).replace(/^[\d.]+\s*[-–]\s*/, '')
+const titulo = (t) => semCodigo(t).toLowerCase().replace(/(^|[\s(/-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase())
+  .replace(/\s(De|Da|Do|Das|Dos|E|Em|Para|A|O)\s/g, (m) => m.toLowerCase())
+  .replace(/\b(Sesau|Seduc|Seplag|Sefaz|Seades|Seinfra|Ssp|Pm|Pc|Detran|Der|Casal|Uncisal|Uneal|Fapeal|Iteral|Ima|Adeal|Emater|Arsal)\b/g, (m) => m.toUpperCase())
+
+/** Valor de um campo na linha, pelo nome exato ou por um nome parecido (o portal às vezes troca o prefixo). */
+function campo(l, nome, parecido) {
+  if (l[nome] != null) return l[nome]
+  const k = Object.keys(l).find((x) => parecido.test(x))
+  return k ? l[k] : undefined
+}
+const valores = (l) => ({ empenhado: num(campo(l, 'empenhado', /empenhad/i)), liquidado: num(campo(l, 'liquidado', /liquidad/i)), pago: num(campo(l, 'pago', /^(valor_)?pago/i)) })
+const somar = (a, b) => { a.empenhado += b.empenhado; a.liquidado += b.liquidado; a.pago += b.pago; return a }
+const zero = () => ({ empenhado: 0, liquidado: 0, pago: 0 })
+const ehPessoal = (t) => /PESSOAL E ENCARGOS/.test(sem(t))
+
+/**
+ * Linhas por órgão e natureza → { orgaos: [{ nome, empenhado, liquidado, pago, pessoal: {..} }], total, pessoal }.
+ * A folha é o grupo "Pessoal e encargos sociais", que pode vir em descricao_natureza2 ou descricao_natureza3.
+ */
+function lerOrgaos(rows) {
+  const por = new Map()
+  const total = zero(), pessoal = zero()
+  for (const l of rows || []) {
+    const nome = semCodigo(campo(l, 'orgao_descricao', /orgao/i))
+    if (!nome) continue
+    const v = valores(l)
+    const o = por.get(sem(nome)) || { nome: titulo(nome), ...zero(), pessoal: zero() }
+    somar(o, v); somar(total, v)
+    if (ehPessoal(l.descricao_natureza2) || ehPessoal(l.descricao_natureza3)) { somar(o.pessoal, v); somar(pessoal, v) }
+    por.set(sem(nome), o)
+  }
+  const orgaos = [...por.values()].filter((o) => o.empenhado || o.pago).sort((a, b) => b.pago - a.pago || b.empenhado - a.empenhado)
+  return { orgaos, total, pessoal }
+}
+/** Linhas por função de governo → [{ nome, empenhado, liquidado, pago }]. */
+function lerFuncoes(rows) {
+  const por = new Map()
+  for (const l of rows || []) {
+    const nome = semCodigo(campo(l, 'pt_funcao_id__descricao_funcao', /funcao/i))
+    if (!nome) continue
+    const o = por.get(sem(nome)) || { nome: titulo(nome), ...zero() }
+    somar(o, valores(l)); por.set(sem(nome), o)
+  }
+  return [...por.values()].filter((o) => o.empenhado || o.pago).sort((a, b) => b.pago - a.pago || b.empenhado - a.empenhado)
+}
+
+/** Monta a URL da consulta avançada (parâmetros repetidos para cada campo e valor). */
+function urlConsulta(de, ate, campos, limit, offset) {
+  const p = new URLSearchParams()
+  p.set('data_registro_dti_', de); p.set('data_registro_dtf_', ate)
+  for (const c of campos) p.append('visualizar', c)
+  for (const v of ['empenhado', 'liquidado', 'pago']) p.append('valor', v)
+  p.set('limit', String(limit)); p.set('offset', String(offset))
+  return `${BASE}${CAMINHO}?${p}`
+}
+async function consultar(de, ate, campos, buscar) {
+  const rows = []
+  for (let offset = 0; offset < 50000; offset += 5000) {
+    let j = null
+    for (let i = 0; i < 4 && !j; i++) {
+      const r = await buscar(urlConsulta(de, ate, campos, 5000, offset), { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, signal: AbortSignal.timeout(90000) }).catch(() => null)
+      if (r && r.ok) j = await r.json().catch(() => null)
+      if (!j) await espera(4000 * (i + 1))
+    }
+    if (!j) throw new Error('O Portal da Transparência de Alagoas não respondeu (ele só abre de dentro do Brasil)')
+    const lote = Array.isArray(j) ? j : j.rows || []
+    rows.push(...lote)
+    if (lote.length < 5000) break
+  }
+  return rows
+}
+const dd = (d) => `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`
+const pct = (a, b) => (b ? Math.round(((a - b) / b) * 1000) / 10 : null)
+
+async function coletarDespesaEstado(lugar, { buscar = fetch, hoje = new Date() } = {}) {
+  // Prefeitura: não é falha (não pode virar aviso de fonte parada); a tela manda para a página Contas
+  if (lugar.tipo !== 'estado') return { so_estado: true, valor: null, unidade: 'página do Governo do Estado', fonte: 'Portal da Transparência de Alagoas (CGE-AL)', local: 'cidade', periodo_rotulo: `não se aplica à prefeitura · ${lugar.nome}` }
+  if (lugar.uf !== 'AL') throw new Error('Por enquanto só o Portal da Transparência de Alagoas está ligado.')
+  // até ontem (o dia de hoje ainda está entrando); em 1º de janeiro, o ano anterior inteiro
+  const fim = new Date(hoje.getTime() - 86400000)
+  const ano = fim.getFullYear()
+  const ini = new Date(ano, 0, 1)
+  const fimAntes = new Date(ano - 1, fim.getMonth(), fim.getMonth() === 1 ? Math.min(fim.getDate(), 28) : fim.getDate())
+  const [ro, rf, roAntes] = [
+    await consultar(dd(ini), dd(fim), ['orgao_descricao', 'descricao_natureza2', 'descricao_natureza3'], buscar),
+    await consultar(dd(ini), dd(fim), ['pt_funcao_id__descricao_funcao'], buscar),
+    await consultar(dd(new Date(ano - 1, 0, 1)), dd(fimAntes), ['orgao_descricao', 'descricao_natureza2', 'descricao_natureza3'], buscar).catch(() => []),
+  ]
+  const { orgaos, total, pessoal } = lerOrgaos(ro)
+  if (!orgaos.length || !total.empenhado) throw new Error('O Portal de Alagoas não trouxe despesas deste ano')
+  const antes = lerOrgaos(roAntes)
+  const doAntes = new Map(antes.orgaos.map((o) => [sem(o.nome), o]))
+  const ate = `${fim.getDate()} de ${MESES[fim.getMonth()]} de ${ano}`
+  return {
+    valor: total.pago, unidade: 'reais pagos pelo Governo do Estado no ano', ano, fonte: 'Portal da Transparência de Alagoas (CGE-AL)', link: LINK, local: 'estado',
+    ate, total, pessoal, pessoal_pct: total.pago ? Math.round((pessoal.pago / total.pago) * 1000) / 10 : null,
+    total_ano_anterior: antes.total.empenhado ? antes.total : null, variacao_pago: antes.total.pago ? pct(total.pago, antes.total.pago) : null,
+    orgaos: orgaos.slice(0, 80).map((o) => { const a = doAntes.get(sem(o.nome)); return { ...o, pago_ano_anterior: a ? a.pago : null, variacao: a && a.pago ? pct(o.pago, a.pago) : null } }),
+    funcoes: lerFuncoes(rf).slice(0, 30),
+    periodo_rotulo: `1º de janeiro a ${ate} (comparado com o mesmo período de ${ano - 1}) · ${lugar.nome}`,
+    aviso: 'Empenhado é o gasto comprometido; liquidado, o serviço ou a compra entregue; pago, o dinheiro que saiu. A folha é o grupo "Pessoal e encargos sociais" de cada órgão (salários, encargos e aposentadorias pagas pelo órgão), sem nome de servidor.',
+  }
+}
+
+module.exports = { coletarDespesaEstado, lerOrgaos, lerFuncoes, urlConsulta, semCodigo, titulo }

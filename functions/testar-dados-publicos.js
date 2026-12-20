@@ -2349,6 +2349,25 @@ teste('convivência (SISC, 20/12): usa só os meses com usuários e soma as cida
   assert.strictEqual(r.cras, 3)
 })
 
+teste('gasto do Estado (Transparência AL, 20/12): soma por órgão, separa a folha e lê a área; prefeitura não é falha', async () => {
+  const m = require('./despesa-estado')
+  const r = m.lerOrgaos([
+    { orgao_descricao: '21000 - SECRETARIA DE ESTADO DA SAÚDE', descricao_natureza2: '1 - PESSOAL E ENCARGOS SOCIAIS', empenhado: '100,00', liquidado: '90,00', pago: '80,00' },
+    { orgao_descricao: '21000 - SECRETARIA DE ESTADO DA SAÚDE', descricao_natureza2: '3 - OUTRAS DESPESAS CORRENTES', empenhado: 50, liquidado: 40, pago: 20 },
+    { orgao_descricao: 'SECRETARIA DE ESTADO DA EDUCAÇÃO', descricao_natureza3: 'PESSOAL E ENCARGOS SOCIAIS', empenhado: 10, liquidado: 10, pago: 10 },
+  ])
+  assert.strictEqual(r.orgaos[0].nome, 'Secretaria de Estado da Saúde')
+  assert.strictEqual(r.orgaos[0].pago, 100); assert.strictEqual(r.orgaos[0].pessoal.pago, 80)
+  assert.strictEqual(r.pessoal.pago, 90); assert.strictEqual(r.total.empenhado, 160)
+  assert.deepStrictEqual(m.lerFuncoes([{ pt_funcao_id__descricao_funcao: '10 - SAÚDE', pago: '1.000,50' }]).map((f) => [f.nome, f.pago]), [['Saúde', 1000.5]])
+  const u = m.urlConsulta('01/01/2026', '19/12/2026', ['orgao_descricao', 'descricao_natureza2'], 5000, 0)
+  assert.ok(/visualizar=orgao_descricao&visualizar=descricao_natureza2/.test(u) && /valor=empenhado&valor=liquidado&valor=pago/.test(u))
+  const p = await m.coletarDespesaEstado({ tipo: 'municipio', nome: 'Maceió', uf: 'AL', codigo: '2704302' })
+  assert.strictEqual(p.so_estado, true)
+  const co = ler('functions/coleta.js')
+  assert.ok(/SO_DO_BRASIL = \[[^\]]*'despesa_estado'/.test(co), 'o portal de AL só abre do Brasil')
+})
+
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {

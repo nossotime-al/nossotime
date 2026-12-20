@@ -36,6 +36,7 @@ import { PainelAgriculturaFamiliar, statusAgriculturaFamiliar, type AgriculturaF
 import { PainelAguaEsgoto, statusAguaEsgoto, type AguaEsgotoDados } from './AguaEsgoto'
 import { PainelLixo, statusLixo, type LixoDados } from './LixoSinisa'
 import { PainelDividaAtiva, statusDividaAtiva, type DividaAtivaDados } from './DividaAtiva'
+import { PainelDespesaEstado, statusDespesaEstado, type DespesaEstadoDados } from './DespesaEstado'
 import { PainelServidores, statusServidores, type ServidoresDados } from './Servidores'
 import { PainelProducaoAgro, statusProducaoAgro, type ProducaoAgroDados } from './ProducaoAgro'
 import { PainelEmpresas, statusEmpresas, type EmpresasDados, PainelDesemprego, statusDesemprego, type DesempregoDados } from './EconomiaIbge'
@@ -128,6 +129,7 @@ const FONTES = [
   { id: 'arrecadacao', nome: 'Arrecadação própria', icone: 'dinheiro', assunto: 'Contas e compras' },
   { id: 'impostoscomp', nome: 'Impostos por habitante: comparação', icone: 'dinheiro', assunto: 'Contas e compras' },
   { id: 'dividaativa', nome: 'Dívida ativa', icone: 'dinheiro', assunto: 'Contas e compras' },
+  { id: 'despesaestado', nome: 'Gasto do Estado por secretaria', icone: 'dinheiro', assunto: 'Contas e compras' },
   { id: 'cauc', nome: 'Situação no CAUC', icone: 'cadeado-aberto', assunto: 'Contas e compras' },
   // Item 6 da varredura (dono aprovou 16/12): contas de fim de mandato (caixa, restos a pagar, dívida e CAPAG). Todos veem.
   { id: 'contasmandato', nome: 'Contas de fim de mandato', icone: 'contas', assunto: 'Contas e compras' },
@@ -252,6 +254,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const age = useNo<AguaEsgotoDados>(`${base}/sinisa_agua_esgoto`)
   const lxo = useNo<LixoDados>(`${base}/sinisa_residuos`)
   const dva = useNo<DividaAtivaDados>(`${base}/divida_ativa`)
+  const dpe = useNo<DespesaEstadoDados>(`${base}/despesa_estado`)
   const srv = useNo<ServidoresDados>(`${base}/servidores_vinculo`)
   const est = useNo<EstruturaDados>(`${base}/munic_estrutura`)
   const agp = useNo<ProducaoAgroDados>(`${base}/producao_agro`)
@@ -333,6 +336,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (id === 'aguaesgoto') return statusAguaEsgoto(age)
     if (id === 'lixo') return statusLixo(lxo)
     if (id === 'dividaativa') return statusDividaAtiva(dva)
+    if (id === 'despesaestado') return statusDespesaEstado(dpe)
     if (id === 'servidores') return statusServidores(srv)
     if (id === 'direitos') return statusEstrutura(est, ['mulheres', 'direitos_humanos', 'primeira_infancia'])
     if (id === 'empresas') return statusEmpresas(emp)
@@ -461,6 +465,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       {atual === 'impostoscomp' && <PainelImpostosComparados d={imc} />}
       {atual === 'programas' && <PainelProgramasAbertos d={pga} />}
       {atual === 'dividaativa' && <PainelDividaAtiva d={dva} />}
+      {atual === 'despesaestado' && <PainelDespesaEstado d={dpe} />}
       {atual === 'servidores' && <PainelServidores d={srv} />}
       {atual === 'direitos' && <EstruturaMunic d={est} blocos={['mulheres', 'direitos_humanos', 'primeira_infancia']} titulo="Mulheres, direitos humanos e infância" />}
       {atual === 'cultura' && <EstruturaMunic d={est} blocos={['cultura']} titulo="Cultura" />}
