@@ -21,7 +21,7 @@ for k in WHATSAPP_TOKEN WHATSAPP_NUMERO_ID WHATSAPP_MODELO WHATSAPP_MODELO_SAUDE
 done
 gcloud run jobs deploy "$JOB" --region="$REG" -q \
   --image=docker.io/library/node:22-bookworm \
-  --tasks=1 --max-retries=0 --task-timeout=90m --cpu=1 --memory=4Gi \
+  --tasks=1 --max-retries=0 --task-timeout=90m --cpu=2 --memory=8Gi \
   --service-account="$SA" --set-env-vars="$VARS" \
   --command=bash \
   --args=-c,"$(bash gcp/partida.sh functions/coleta-sp.sh)"

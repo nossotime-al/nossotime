@@ -24,8 +24,8 @@ async function baixar(url) {
   })()
   cache.set(url, p)
   // 20/12: arquivo grande não fica na memória a coleta inteira (o Censo Escolar tem 537 MB); as duas instituições
-  // usam o mesmo download e depois de 15 minutos ele sai da memória
-  setTimeout(() => cache.delete(url), 15 * 60e3).unref()
+  // usam o mesmo download e depois de 3 minutos ele sai da memória
+  setTimeout(() => cache.delete(url), 3 * 60e3).unref()
   return p
 }
 /** Primeiro arquivo que existir, do ano mais novo para o mais velho. */

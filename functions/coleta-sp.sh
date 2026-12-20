@@ -22,10 +22,10 @@ if ! node testar-dados-publicos.js; then
   exit 1
 fi
 # 19/12 (dono: "isso tem que rodar só", "crie trava nas falhas"): a coleta das 6h morreu por falta de memória (o limite do
-# Node era 1 GB). Agora o job tem 4 GiB e o Node pode usar 3 GB. Se mesmo assim morrer, tira a marca "em andamento", avisa o
+# Node era 1 GB). Agora o job tem 8 GiB e 2 CPUs (20/12: com 4 GiB caiu no domingo, com escolas + SISVAN) e o Node pode usar 6 GB. Se mesmo assim morrer, tira a marca "em andamento", avisa o
 # dono e a rotina do Google (gcp/rotina.sh + coleta-recuperar.js) dispara a coleta de novo na próxima hora, sozinha.
 rm -rf /c
-export NODE_OPTIONS="--max-old-space-size=3072 ${NODE_OPTIONS:-}"
+export NODE_OPTIONS="--max-old-space-size=6144 ${NODE_OPTIONS:-}"
 set +e
 node coleta-rodar.js "${INST:-}"; COD=$?
 set -e
