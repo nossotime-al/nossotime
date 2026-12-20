@@ -35,6 +35,17 @@ if [ "$1" = apagar ]; then
   echo PUBLICADO_OK
   exit 0
 fi
+# Opção "demo" (20/12, dono, sugestão 46): cliente de demonstração para vendas (função demoCliente, só o dono).
+demo_cliente() {
+  gcloud functions deploy demoCliente $base --entry-point=demoCliente --memory=256Mi --max-instances=2 --timeout=60s \
+    --trigger-http --allow-unauthenticated >/dev/null
+  echo "OK demoCliente"
+}
+if [ "$1" = demo ]; then
+  demo_cliente
+  echo PUBLICADO_OK
+  exit 0
+fi
 # Opção "senha" (14/12, dono): senha de 6 dígitos só pelo servidor (criar, trocar, conferir, ação padrão do painel).
 # Publicar ANTES das regras que fecham pins/{uid} e antes dos 3 sites novos.
 senha_seis() {
@@ -118,6 +129,7 @@ echo "OK relatorioSemanal (segunda 8h)"
 apagar_vistoria
 senha_seis
 entrar_como
+demo_cliente
 fi
 # IA do app (Gemini) com limite de gasto por cliente (functions/ia.js). Sem GEMINI_CHAVE, responde "IA ainda não ligada".
 gcloud functions deploy ia $base --entry-point=ia --memory=256Mi --max-instances=5 --timeout=120s \

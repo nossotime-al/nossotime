@@ -244,7 +244,7 @@ function montarAviso(problemas) {
  *   extras: problemas já achados antes, como "a coleta de São Paulo não rodou" }
  */
 async function conferirColeta({ db, resultados, desde, FONTES, instituicaoDe, avisar, log = console.log, extras = [] }) {
-  const clientes = Object.values((await db().ref('timeadm/clientes').get()).val() || {}).filter((c) => c && c.id && c.status !== 'suspenso')
+  const clientes = Object.values((await db().ref('timeadm/clientes').get()).val() || {}).filter((c) => c && c.id && c.status !== 'suspenso' && !c.demo)
   const grupos = {}
   for (const c of clientes) (grupos[instituicaoDe(c)] ||= []).push(c)
   const problemas = [...extras]

@@ -1442,7 +1442,7 @@ function fecharFilhos() { for (const c of FILHOS.values()) { try { c.proc.kill('
 const RESUMOS = new Map()
 
 async function rodada(soInst, opcoes) {
-  const clientes = Object.values((await db().ref('timeadm/clientes').get()).val() || {}).filter((c) => c && c.id && c.status !== 'suspenso')
+  const clientes = Object.values((await db().ref('timeadm/clientes').get()).val() || {}).filter((c) => c && c.id && c.status !== 'suspenso' && !c.demo)
   const grupos = {}
   for (const c of clientes) (grupos[instituicaoDe(c)] ||= []).push(c)
   const agora = Date.now()
@@ -1455,7 +1455,7 @@ async function rodada(soInst, opcoes) {
 
 /** "Atualizar agora" (botão do WhatsApp, Modelo B): roda só uma fonte de uma instituição, na hora. */
 async function coletarFonteAgora(inst, fonteId, opcoes) {
-  const clientes = Object.values((await db().ref('timeadm/clientes').get()).val() || {}).filter((c) => c && c.id && c.status !== 'suspenso' && instituicaoDe(c) === inst)
+  const clientes = Object.values((await db().ref('timeadm/clientes').get()).val() || {}).filter((c) => c && c.id && c.status !== 'suspenso' && !c.demo && instituicaoDe(c) === inst)
   if (!clientes.length) return { inst, ok: [], falhou: ['cliente não achado'] }
   // 16/12: o botão (site e WhatsApp) roda fora do Brasil; site que só abre do Brasil e já tem dado bom fica para as 6h
   const pulei = []

@@ -57,6 +57,11 @@ jobs:
       - name: Celular dos avisos dos robôs, regras num banco de teste (dono 15/12)
         # só o dono de verdade lê e grava; não apaga, não esvazia, só celular +55 DDD 9; o último aviso é do servidor
         run: npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node scripts/testar-regras-dono-avisos.mjs"
+      - name: Cliente de demonstração, criar e apagar num banco de teste (sugestão 46, 20/12)
+        # só o dono; cria as 4 partes, cada pessoa onde o "Entrar como" procura; apagar some com tudo e não toca cliente real
+        run: |
+          (cd functions && npm install --omit=dev --no-audit --no-fund --loglevel=error >/dev/null)
+          npx -y firebase-tools@13 emulators:exec --only database --project demo-trava "node functions/testar-demo.js"
   lixo:
     name: Lixo (código sem uso)
     runs-on: ubuntu-latest

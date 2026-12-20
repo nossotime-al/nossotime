@@ -1368,6 +1368,19 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   const semComentario = (x) => x.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/.*$/gm, '$1')
   trava('Alertas: cartão sem a palavra IA nem gasto', ![ar, ca].some((x) => /\bIA\b|\bGemini\b|cr[eé]dito/.test(semComentario(x))))
 }
+{
+  // sugestão 46 (dono 20/12, desenho C): cliente de demonstração. Só o dono chama; os caminhos são fixos (demonstracao, demo-*),
+  // o apagar não alcança cliente real; os robôs da coleta e das cobranças pulam a demonstração; a função é publicada.
+  const d = ler('functions/demo.js')
+  trava('Cliente de demonstração: só o dono, caminhos fixos, contas sem senha, teste no banco de teste e publicação ligada',
+    /if \(!ehDono\(u\)\) return res\.status\(403\)/.test(d) && /const INST = 'demonstracao'/.test(d) && /\/\^demo-\[a-z0-9-\]\{1,60\}\$\//.test(d)
+    && !/password/.test(d) && /require\('\.\/demo'\)/.test(ler('functions/index.js')) && /gcloud functions deploy demoCliente/.test(ler('functions/publicar-acoes.sh'))
+    && /entrar_como\ndemo_cliente\nfi/.test(ler('functions/publicar-acoes.sh')) && /inputs\.o_que == 'demo'\) && inputs\.o_que/.test(ler('.github/workflows/publicar-firebase.yml'))
+    && /node functions\/testar-demo\.js/.test(ler('.github/workflows/central-robos.yml')))
+  const robos = ['functions/coleta.js', 'functions/conferencia-coleta.js', 'functions/cobrancas.js', 'functions/conferir-paginas.js']
+  trava('Cliente de demonstração: coleta, conferência da coleta, cobranças e conferência de páginas pulam a demonstração',
+    robos.every((f) => (ler(f).match(/c\.status !== 'suspenso'/g) ?? []).length === (ler(f).match(/c\.status !== 'suspenso' && !c\.demo/g) ?? []).length && /!c\.demo/.test(ler(f))))
+}
 await import('../src/chamada/trava.mjs')
 // Item 5 da varredura de dados públicos (dono aprovou 16/12): Criança Alfabetizada, SAEB e estrutura das escolas.
 {
