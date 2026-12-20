@@ -67,12 +67,13 @@ type DoencaBol = { id: string; nome: string; casos: number; variacao: number | n
 type PctVirus = { nome: string; pct: number }
 export type BoletimSesau = {
   orgao?: string; pagina?: string
-  arboviroses?: { numero: number | null; se_de: number | null; se_ate: number | null; ano: number | null; tabulado_em?: string | null; url?: string; doencas: DoencaBol[] } | null
+  arboviroses?: { numero: number | null; se_de: number | null; se_ate: number | null; ano: number | null; tabulado_em?: string | null; url?: string; doencas: DoencaBol[]; mapas?: Record<string, { faixas: string[]; cidades: Record<string, number> }>; aviso_mapas?: string } | null
   respiratorios?: { numero: number | null; se_ate: number | null; ano: number | null; url?: string
     covid: { casos: number; incidencia: number | null; obitos: number | null; letalidade: number | null; variacao: number | null; periodos?: { rotulo: string; casos: number; obitos: number }[] }
     laboratorio?: { mes: string | null; exames: number | null; positivos?: PctVirus[] }
     srag?: { casos: number | null; obitos: number | null; recente?: { rotulo: string | null; casos: number; casos_com_virus: number; obitos: number; obitos_com_virus: number } | null; predominio_casos?: PctVirus[]; predominio_obitos?: PctVirus[] }
     sentinela?: { total: number | null; virus?: PctVirus[] } } | null
+  nomes_cidades?: Record<string, string>; local_codigo?: string
   aviso?: string; coletado_em?: number; fonte?: string; periodo_rotulo?: string
 }
 export type Raiox = { bol?: BoletimSesau | null; contas?: ContasSaude | null; hosp?: RxHospitais | null; est?: RxEstrutura | null; prod?: RxProducao | null; evit?: RxEvitaveis | null; vida?: RxVida | null; doen?: RxDoencas | null; cancer?: RxCancer | null; planos?: RxPlanos | null; aps?: RxAps | null }
@@ -659,7 +660,32 @@ const semanas = (b?: { se_de?: number | null; se_ate?: number | null; ano?: numb
 const sinal = (v?: number | null) => (v == null ? '-' : `${v > 0 ? '+' : ''}${um(v)}%`)
 const ESTAGIO_RUIM = /alerta|emerg|crise/i
 /** Boletim da Secretaria de Saúde do estado (robô de arquivos: baixa o PDF, lê, apaga). Os números são do estado inteiro. */
-function BoletimEstado({ b }: { b: BoletimSesau | null }) {
+/** Faixa de cada cidade lida do mapa do boletim (robô: print do mapa + mapa do IBGE por cima). */
+function MapasPorCidade({ a, b, estado }: { a: NonNullable<BoletimSesau['arboviroses']>; b: BoletimSesau; estado?: boolean }) {
+  const ms = Object.entries(a.mapas ?? {})
+  if (!ms.length) return a.aviso_mapas ? <p className="dica">{a.aviso_mapas}</p> : null
+  const nomeDoenca = (id: string) => a.doencas.find((d) => d.id === id)?.nome ?? id
+  return <>
+    <p className="dp-sec">POR CIDADE · CASOS POR 100 MIL HABITANTES NAS ÚLTIMAS 4 SEMANAS</p>
+    <p className="dica">Lido do mapa do boletim, cidade por cidade. O mapa mostra a faixa, não o número exato.</p>
+    {!estado && b.local_codigo && ms.map(([id, m]) => {
+      const f = m.cidades[b.local_codigo!]
+      return f == null ? null : <div key={id} className={'dp-linha' + (f >= 2 ? ' ruim' : '')}><div className="dp-t"><span>{nomeDoenca(id)}</span><b>{m.faixas[f]}</b></div></div>
+    })}
+    {estado && ms.map(([id, m]) => {
+      const altas = Object.entries(m.cidades).filter(([, f]) => f >= 2).sort((x, y) => y[1] - x[1])
+      const conta = m.faixas.map((_, i) => Object.values(m.cidades).filter((f) => f === i).length)
+      return (
+        <div key={id}>
+          <p className="dica"><b>{nomeDoenca(id)}</b>: {m.faixas.map((r, i) => `${n(conta[i])} cidades com ${r}`).join(' · ')}</p>
+          {altas.map(([c, f]) => <div key={c} className="dp-linha ruim"><div className="dp-t"><span>{b.nomes_cidades?.[c] ?? c}</span><b>{m.faixas[f]}</b></div></div>)}
+        </div>
+      )
+    })}
+  </>
+}
+
+function BoletimEstado({ b, estado }: { b: BoletimSesau | null; estado?: boolean }) {
   const orgao = b?.orgao ?? 'Secretaria de Saúde do estado'
   if (!b) return <section className="bloco dp-card dp-pagina"><Cab sec="SAÚDE · BOLETIM DO ESTADO" tit="Boletim da Secretaria de Saúde do estado" sub="dengue, arboviroses e vírus respiratórios" /><Espera o="O boletim da Secretaria de Saúde" /></section>
   const a = b.arboviroses, r = b.respiratorios
@@ -667,7 +693,7 @@ function BoletimEstado({ b }: { b: BoletimSesau | null }) {
   const maxSrag = Math.max(1, ...(r?.srag?.predominio_casos ?? []).map((x) => x.pct))
   return (
     <section className="bloco dp-card dp-pagina">
-      <Cab sec={`SAÚDE · ${orgao.toUpperCase()}`} tit={`Boletim da ${orgao}: números do estado inteiro`} sub="lidos dos boletins em PDF que a secretaria publica; o arquivo é apagado depois de lido" />
+      <Cab sec={`SAÚDE · ${orgao.toUpperCase()}`} tit={`Boletim da ${orgao}: números do estado inteiro`} sub="lidos dos boletins em PDF que a secretaria publica, com a faixa de cada cidade tirada do mapa; o arquivo é apagado depois de lido" />
       {a && <>
         <p className="dp-sec">DENGUE, CHIKUNGUNYA E ZIKA · {semanas(a)}</p>
         {a.doencas.map((d) => (
@@ -683,6 +709,7 @@ function BoletimEstado({ b }: { b: BoletimSesau | null }) {
             {(d.periodos ?? []).map((p) => <p key={p.rotulo} className="dica">{p.rotulo}: {n(p.casos)} casos</p>)}
           </div>
         ))}
+        <MapasPorCidade a={a} b={b} estado={estado} />
         {a.tabulado_em && <p className="dica">Dados do SINAN contados em {a.tabulado_em}.</p>}
       </>}
       {r && <>
@@ -719,7 +746,7 @@ function BoletimEstado({ b }: { b: BoletimSesau | null }) {
 export function RaioxSaude({ k, d, apoio, pop, estado }: { k: string; d: Raiox; apoio: Apoio; pop?: number | null; estado?: boolean }) {
   const { hosp, est, prod, evit, vida, doen, cancer, planos, aps, contas, bol } = d
   switch (k) {
-    case 'rx_boletim': return bol === undefined ? null : <BoletimEstado b={bol} />
+    case 'rx_boletim': return bol === undefined ? null : <BoletimEstado b={bol} estado={estado} />
     case 'rx_gasto': return contas === undefined ? null : <GastoSaude c={contas} pop={pop} estado={estado} />
     case 'rx_aps': return aps === undefined ? null : <Aps a={aps} estado={estado} />
     case 'rx_nota': return aps === undefined ? null : <NotaEquipes a={aps} estado={estado} />
