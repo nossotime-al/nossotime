@@ -2284,6 +2284,20 @@ teste('programas abertos (Transferegov, 20/12): só DISPONIBILIZADO com prazo ab
   assert.strictEqual(r[0].janelas.length, 1)
 })
 
+teste('lixo (SINISA, 20/12): acha a coluna pelo código do indicador e a média do estado é pesada pela população', () => {
+  const m = require('./sinisa-residuos')
+  const linhas = [['título'], ['RESPONDEU', 'CÓDIGO DO IBGE', 'MUNICÍPIO', 'UF', 'POPULAÇÃO TOTAL', 'IRS0002', 'IRS0001', 'IRS3002'],
+    ['Sim', '2704302', 'Maceió', 'AL', '900', '100', '99', '0'], ['Sim', '2700102', 'Água Branca', 'AL', '100', '50', '9', '40'], ['Não', '2700201', 'Anadia', 'AL', '50', 'null', '', '']]
+  const c = m.lerIndicadores(linhas)
+  assert.strictEqual(c['2704302'].coleta_total, 99)
+  assert.strictEqual(c['2700201'].coleta_total, null)
+  const r = m.resumoEstado(Object.values(c))
+  assert.strictEqual(r.coleta_total, 90)
+  assert.deepStrictEqual(r.cidades_destino_inadequado.map((x) => x.nome), ['Água Branca'])
+  assert.deepStrictEqual(r.nao_responderam, ['Anadia'])
+  assert.strictEqual(m.acharZip('<a href="https://www.gov.br/x/2026/sinisa_residuos_planilhas_2025.zip">', 'https://www.gov.br/x/2026'), 'https://www.gov.br/x/2026/sinisa_residuos_planilhas_2025.zip')
+})
+
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {
