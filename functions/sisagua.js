@@ -70,12 +70,15 @@ async function arquivosPelasPaginas() {
   return out.sort((a, b) => b.ano - a.ano)
 }
 
-/** No arquivo resumido: o campo é o total de amostras analisadas ou o de amostras fora do padrão? Outro campo: ignora. */
-function tipoCampo(campo) {
-  if (!/amostra/.test(campo)) return null
-  if (/ausen|dentro|conform|satisf(?!.*insatisf)/.test(campo) && !/insatisf|fora|presen/.test(campo)) return null
-  if (/fora|insatisf|presen|acima|superior|inferior|abaixo|nao atend|em desacordo/.test(campo)) return 'fora'
-  if (/analisad|realizad|total|^numero de amostras$|^n.? ?de amostras$|quantidade de amostras$/.test(campo)) return 'total'
+/** No arquivo resumido: o campo é o total de amostras analisadas ou o de amostras fora do padrão? Outro campo: ignora.
+ * 20/12, nomes reais: "numero de amostras analisadas"; coliformes/E. coli "n de amostras com presenca ..."; turbidez e cloro
+ * vêm em faixas ("numero de dados > 5,0 ut", "numero de dados < 0,2 mg/l", "numero de dados > 5,0 mg/l"). */
+function tipoCampo(campo, par) {
+  const c = String(campo).replace(/\s+/g, '')
+  if (/amostrasanalisadas/.test(c)) return 'total'
+  if (par === 'coliformes' || par === 'ecoli') return /presen/.test(c) ? 'fora' : null
+  if (par === 'turbidez') return /dados>5,0ut$/.test(c) ? 'fora' : null
+  if (par === 'cloro') return /dados<0,2mg\/l$|dados>5,0mg\/l$/.test(c) ? 'fora' : null
   return null
 }
 
@@ -110,7 +113,7 @@ async function contar(linhas, uf) {
     if (idx.campo >= 0) {
       const campo = sem(c[idx.campo])
       if (campos.size < 80) campos.set(`${par.id}: ${campo}`, (campos.get(`${par.id}: ${campo}`) || 0) + 1)
-      const tipo = tipoCampo(campo)
+      const tipo = tipoCampo(campo, par.id)
       if (!tipo) continue
       const n = num(c[idx.resultado])
       if (n == null || n < 0) continue
@@ -163,7 +166,7 @@ let linhasDe = async function* (url) { const s = await require('./pni').fluxoCsv
 let arquivosDe = arquivos
 function _paraTeste({ linhas, lista } = {}) { if (linhas) linhasDe = linhas; if (lista) arquivosDe = lista }
 
-const LEITURA = 2 // sobe quando muda a forma de contar: o arquivo já lido é lido de novo (20/12: arquivo resumido)
+const LEITURA = 3 // sobe quando muda a forma de contar: o arquivo já lido é lido de novo (20/12: arquivo resumido)
 const lidos = new Map()
 async function coletarSisagua(lugar, { antigo } = {}) {
   if (!lugar || !lugar.uf) throw new Error('lugar sem estado')
@@ -177,7 +180,9 @@ async function coletarSisagua(lugar, { antigo } = {}) {
       if (!lidos.has(k)) { lidos.set(k, contar(linhasDe(a.url), lugar.uf)); setTimeout(() => lidos.delete(k), 30 * 60e3).unref() }
       const t = await lidos.get(k).catch((x) => { lidos.delete(k); throw x })
       if (!t.lidas) { erro = new Error(`o SISAGUA ${a.ano} não tem análises deste estado ainda`); continue }
-      return { ...resumir(t, lugar, { ano: a.ano, arquivo: chave }), leitura: LEITURA }
+      const r = { ...resumir(t, lugar, { ano: a.ano, arquivo: chave }), leitura: LEITURA }
+      console.log(`SISAGUA ${lugar.nome} ${a.ano}: ${r.amostras} análises, ${r.fora} fora (${r.fora_pct}%) · ${r.parametros.map((p) => `${p.id} ${p.fora}/${p.amostras}`).join(', ')} · posição ${r.posicao || '-'} de ${r.cidades_com_dado}`)
+      return r
     } catch (x) { erro = x; if (/colunas do SISAGUA/.test(x.message)) throw x }
   }
   throw erro || new Error('nenhum arquivo do SISAGUA lido')
