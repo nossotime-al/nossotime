@@ -80,9 +80,9 @@ export function CartaoTimeEmCampo({ todas, ir }: { todas: boolean; ir: (h: strin
 /* ------------------------------------------------------------------ mapa simples (OpenStreetMap), sem biblioteca */
 const lon2x = (lon: number, z: number) => ((lon + 180) / 360) * 2 ** z * 256
 const lat2y = (lat: number, z: number) => { const r = (lat * Math.PI) / 180; return ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * 2 ** z * 256 }
-function Mapa({ pontos }: { pontos: { lat: number; lng: number; ruim: boolean; titulo: string }[] }) {
+export function Mapa({ pontos, vazio = 'Nenhuma visita com GPS no período.' }: { pontos: { lat: number; lng: number; ruim: boolean; titulo: string }[]; vazio?: string }) {
   const L = 640, A = 320
-  if (!pontos.length) return <p className="dica">Nenhuma visita com GPS no período.</p>
+  if (!pontos.length) return <p className="dica">{vazio}</p>
   const lats = pontos.map((p) => p.lat), lngs = pontos.map((p) => p.lng)
   let z = 17
   while (z > 3 && (lon2x(Math.max(...lngs), z) - lon2x(Math.min(...lngs), z) > L - 60 || lat2y(Math.min(...lats), z) - lat2y(Math.max(...lats), z) > A - 60)) z--
