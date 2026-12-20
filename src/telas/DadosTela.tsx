@@ -34,6 +34,7 @@ import { PainelProducaoAgro, statusProducaoAgro, type ProducaoAgroDados } from '
 import { PainelEmpresas, statusEmpresas, type EmpresasDados, PainelDesemprego, statusDesemprego, type DesempregoDados } from './EconomiaIbge'
 import { PainelComex, statusComex, type ComexDados } from './Exportacoes'
 import { PainelFundo, statusFundo, type FundoDados } from './FundoAFundo'
+import { PainelPropostas, statusPropostas, type PropostasDados } from './PropostasConvenio'
 import { EstruturaMunic, statusEstrutura, type EstruturaDados } from './EstruturaMunic'
 import { PainelFavelas, statusFavelas, type FavelasDados, PainelSaneamento, statusSaneamento, type SaneamentoDados } from './CensoMoradia'
 import { PainelCvli, statusCvli, type CvliBairros } from './CvliBairros'
@@ -106,6 +107,7 @@ const FONTES = [
   { id: 'transferencias', nome: 'Transferências da União', icone: 'dinheiro', areas: ['saude', 'educacao', 'assistencia-social'], assunto: 'Dinheiro que chega' },
   { id: 'convenios', nome: 'Convênios federais', icone: 'documento', areas: ['saude', 'educacao', 'assistencia-social'], assunto: 'Dinheiro que chega' },
   // Mapa da gestão (20/12): fundo a fundo do Transferegov (segurança, presídios, cultura/PNAB, trabalho)
+  { id: 'propostas', nome: 'Propostas de convênio em andamento', icone: 'documento', assunto: 'Dinheiro que chega' },
   { id: 'fundoafundo', nome: 'Fundo a fundo por programa', icone: 'dinheiro', assunto: 'Dinheiro que chega' },
   { id: 'repasses', nome: 'Repasses do Estado', icone: 'documento', assunto: 'Dinheiro que chega' },
   // Contas e compras. Item 1 da varredura (dono aprovou 16/12): CAUC do Tesouro, liberado ou não para receber convênio.
@@ -230,6 +232,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const desemp = useNo<DesempregoDados>(`${base}/desemprego_pnad`)
   const cx = useNo<ComexDados>(`${base}/comex`)
   const faf = useNo<FundoDados>(`${base}/fundo_a_fundo`)
+  const prop = useNo<PropostasDados>(`${base}/propostas_convenio`)
   const tr = useNo<HomicidiosDados>(`${base}/transito_obitos`)
   const fv = useNo<FavelasDados>(`${base}/censo_favelas`)
   const sanea = useNo<SaneamentoDados>(`${base}/censo_saneamento`)
@@ -299,6 +302,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (id === 'desemprego') return statusDesemprego(desemp)
     if (id === 'exportacoes') return statusComex(cx)
     if (id === 'fundoafundo') return statusFundo(faf)
+    if (id === 'propostas') return statusPropostas(prop)
     if (id === 'cultura') return statusEstrutura(est, ['cultura'])
     if (id === 'esporte') return statusEstrutura(est, ['esporte'])
     if (id === 'agro') return agp ? statusProducaoAgro(agp) : statusEstrutura(est, ['agropecuaria'])
@@ -422,6 +426,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       {atual === 'desemprego' && <PainelDesemprego d={desemp} />}
       {atual === 'exportacoes' && <PainelComex d={cx} />}
       {atual === 'fundoafundo' && <PainelFundo d={faf} />}
+      {atual === 'propostas' && <PainelPropostas d={prop} />}
       {atual === 'agro' && <EstruturaMunic d={est} blocos={['agropecuaria']} titulo="Agropecuária" />}
       {atual === 'servidores' && <EstruturaMunic d={est} blocos={['governanca', 'planejamento']} />}
       {atual === 'transito' && <PainelHomicidios d={tr} estado={lugar?.tipo === 'estado'} tipo="transito" />}
