@@ -1226,6 +1226,43 @@ teste('ENEM por escola (20/12): só concluintes com escola, média das 5 notas d
   assert.match(ler('src/telas/DadosTela.tsx'), /<PainelEnem d=\{enem\} \/>/)
 })
 
+teste('IVS e IDHM (IPEA, 20/12): ano mais novo com dado, IVS menor = melhor, cidade do Censo 2010 guardada, sem desenho do mapa', async () => {
+  const m = require('./ivs')
+  const pedidos = []
+  const ANOS = [{ id_ano: 14, label_ano: 2010, sigla: 'censo' }, { id_ano: 16, label_ano: 2023, sigla: 'pnad' }, { id_ano: 17, label_ano: 2024, sigla: 'pnad' }, { id_ano: 18, label_ano: 2025, sigla: 'pnad' }]
+  const valor = (cod, ano, ind) => ({ '27': 0.25, '26': 0.22, '35': 0.15, '76': 0.19, '2704302': 0.39, '2700300': 0.45, '2611606': 0.35 })[cod] + (ano === 16 ? 0.01 : 0) + (ind >= 100 ? 0.5 : 0)
+  const buscar = async (url, op) => {
+    const b = JSON.parse(op.body)
+    pedidos.push(b)
+    if (url.endsWith('getAnos')) return { ok: true, json: async () => ANOS }
+    const cods = b.tabela === 'estado' ? ['27', '26', '35', ...Array.from({ length: 20 }, (_, i) => String(50 + i))] : b.tabela === 'pais' ? ['76'] : ['2704302', '2700300', '2611606']
+    const features = b.id_ano === 18 ? cods.map((c) => ({ properties: { codigo_ibge: c, valor: -1 } }))
+      : cods.map((c) => ({ geometry: { coordinates: [[1, 2]] }, properties: { codigo_ibge: c, nome: c, sigla: c === '27' ? 'AL' : c, valor: String(valor(c, b.id_ano, b.cod_indicadores) || 0.3) } }))
+    return { ok: true, json: async () => ({ shapesCamadaFeatures: [{ features }] }) }
+  }
+  const r = await m.coletarIvs({ tipo: 'municipio', nome: 'Maceió', uf: 'AL', codigo: '2704302' }, { buscar })
+  assert.strictEqual(r.estado.ano, 2024, '2025 sem dado (-1): fica com 2024')
+  assert.strictEqual(r.estado.ano_anterior, 2023)
+  assert.strictEqual(r.estado.ivs, 0.25)
+  assert.strictEqual(r.estado.ivs_anterior, 0.26)
+  assert.strictEqual(r.estado.ivs_faixa, 'Baixa')
+  assert.ok(r.estado.ivs_posicao > 1, 'IVS: quem tem menor fica na frente')
+  assert.strictEqual(r.estado.ivs_ranking[0].sigla, '35')
+  assert.strictEqual(r.cidade.ivs, 0.39)
+  assert.strictEqual(r.cidade.ivs_posicao_estado, 1)
+  assert.strictEqual(r.cidade.ivs_cidades_estado, 2)
+  assert.strictEqual(r.cidade.ivs_posicao_capitais, 2, 'Recife (0,35) antes de Maceió (0,39)')
+  assert.ok(!JSON.stringify(r).includes('coordinates'), 'desenho do mapa não vai para o banco')
+  assert.deepStrictEqual(r.serie.map((s) => s.ano), [2023, 2024])
+  const antes = pedidos.filter((p) => p.tabela === 'municipio').length
+  const r2 = await m.coletarIvs({ tipo: 'municipio', nome: 'Maceió', uf: 'AL', codigo: '2704302' }, { buscar, antigo: r })
+  assert.strictEqual(pedidos.filter((p) => p.tabela === 'municipio').length, antes, 'cidade do Censo 2010 não baixa de novo')
+  assert.strictEqual(r2.cidade.ivs, 0.39)
+  const g = await m.coletarIvs({ tipo: 'estado', nome: 'Alagoas', uf: 'AL', codigo: '27' }, { buscar })
+  assert.strictEqual(g.cidade, null)
+  assert.match(ler('src/telas/DadosTela.tsx'), /<PainelIvs d=\{ivs\} \/>/)
+})
+
 teste('robô das escolas (INEP) guarda só o estado do cliente e lê cada tabela uma vez (dono 20/12)', async () => {
   // 20/12: o IDEB de todas as escolas do Brasil usava 1,7 GB (a cidade e o estado ao mesmo tempo: o dobro) e a coleta morria
   const inep = require('./inep')
