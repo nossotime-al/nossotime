@@ -37,7 +37,11 @@ async function arquivos() {
   if (!out.length) throw new Error('o portal da Saúde não listou os arquivos de SRAG')
   // por ano, o mais recente (o portal deixa versões com datas no nome)
   const porAno = new Map()
-  for (const a of out.sort((x, y) => String(y.alterado || y.url).localeCompare(String(x.alterado || x.url)))) if (!porAno.has(a.ano)) porAno.set(a.ano, a)
+  // os outros arquivos do mesmo ano ficam de reserva (link velho do portal volta erro XML do S3)
+  for (const a of out.sort((x, y) => String(y.alterado || y.url).localeCompare(String(x.alterado || x.url)))) {
+    if (!porAno.has(a.ano)) porAno.set(a.ano, { ...a, reservas: [] })
+    else if (porAno.get(a.ano).url !== a.url) porAno.get(a.ano).reservas.push(a)
+  }
   return [...porAno.values()].sort((a, b) => b.ano - a.ano)
 }
 async function arquivosPelasPaginas() {
@@ -83,6 +87,7 @@ async function contar(linhas, uf) {
   for await (const bruta of linhas) {
     const linha = bruta.replace(/^\uFEFF/, '')
     if (!ix) {
+      if (/^\s*</.test(linha)) throw new Error('link quebrado: o portal devolveu uma página de erro em vez do arquivo')
       sep = (linha.match(/;/g) || []).length >= (linha.match(/,/g) || []).length ? ';' : ','
       const h = campos(linha, sep).map((x) => x.replace(/"/g, '').trim().toUpperCase())
       const p = (n) => h.indexOf(n)
@@ -129,6 +134,14 @@ let linhasDe = async function* (url) { const s = await require('./pni').fluxoCsv
 let arquivosDe = arquivos
 function _paraTeste({ linhas, lista } = {}) { if (linhas) linhasDe = linhas; if (lista) arquivosDe = lista }
 const lidos = new Map()
+/** Lê o arquivo do ano; se o link estiver quebrado, tenta os outros do mesmo ano. Devolve { t, a } com o que deu certo. */
+async function lerAno(a, uf) {
+  let erro = null
+  for (const c of [a, ...(a.reservas || [])]) {
+    try { return { t: await lerUmaVez(c, uf), a: c } } catch (x) { erro = erro || new Error(`${x.message} (${String(c.url).replace(/^https?:\/\//, '').slice(0, 90)})`) }
+  }
+  throw erro
+}
 function lerUmaVez(a, uf) {
   const k = `${a.url}|${a.alterado}|${uf}`
   if (!lidos.has(k)) { lidos.set(k, contar(linhasDe(a.url), uf)); setTimeout(() => lidos.delete(k), 30 * 60e3).unref() }
@@ -141,7 +154,7 @@ async function coletarSrag(lugar, { antigo } = {}) {
   const atual = lista[0]
   const chave = `${atual.url}|${atual.alterado}`
   if (antigo && antigo.arquivo === chave && antigo.leitura === LEITURA && antigo.local) return { ...antigo }
-  const t = await lerUmaVez(atual, lugar.uf)
+  const { t } = await lerAno(atual, lugar.uf)
   if (!t.lidas) throw new Error(`o arquivo de SRAG de ${atual.ano} não tem casos de ${lugar.uf}`)
   const ultima = Math.max(0, ...Object.keys(t.estado.semanas).map(Number))
   // ano anterior até a mesma semana (se o arquivo existir); falha aqui não derruba o ano atual
@@ -151,7 +164,7 @@ async function coletarSrag(lugar, { antigo } = {}) {
     const reaproveita = antigo && antigo.antes && antigo.antes.arquivo === `${ant.url}|${ant.alterado}` && antigo.antes.ate === ultima
     if (reaproveita) antes = antigo.antes
     else {
-      const tA = await lerUmaVez(ant, lugar.uf).catch(() => null)
+      const tA = await lerAno(ant, lugar.uf).then((x) => x.t).catch(() => null)
       if (tA) {
         const cod = String(lugar.codigo || '').slice(0, 6)
         const alvo = lugar.tipo === 'municipio' ? tA.cidades[cod] : tA.estado
@@ -175,4 +188,4 @@ async function coletarSrag(lugar, { antigo } = {}) {
   }
 }
 
-module.exports = { coletarSrag, contar, resumo, arquivos, campos, CLASSES, _paraTeste }
+module.exports = { lerAno, coletarSrag, contar, resumo, arquivos, campos, CLASSES, _paraTeste }
