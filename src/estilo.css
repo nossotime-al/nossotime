@@ -1166,3 +1166,15 @@ html.nt-protegido img { -webkit-user-drag:none }
 .rel-bi-esq, .rel-bi-dir { top:22px; bottom:22px; writing-mode:vertical-rl; text-align:center; max-height:calc(100% - 44px) }
 .rel-bi-esq { left:4px; transform:rotate(180deg) } .rel-bi-dir { right:4px }
 .rel-gerando-pdf .rel-marca-dagua, .rel-gerando-pdf .rel-borda-id { display:none }
+
+/* Dono 21/12: o "Tela cheia" do painel saiu da contagem e foi para os botões do topo (cheia-slot), longe do sino.
+   Os botões do topo nunca encolhem nem ficam por baixo da contagem; a contagem se aperta em degraus (data-aperto, MesaEditavel). */
+.topo-acoes { flex:none; position:relative; z-index:2 }
+.paginas-slot { flex:0 1 auto }
+.cheia-slot { display:contents }
+.paginas-slot[data-aperto="1"] .livro-nav { gap:4px } .paginas-slot[data-aperto="1"] .livro-dados-rot, .paginas-slot[data-aperto="1"] .livro-seta { display:none }
+.paginas-slot[data-aperto="2"] .livro-nav, .paginas-slot[data-aperto="3"] .livro-nav { gap:2px }
+.paginas-slot[data-aperto="2"] .livro-dados-rot, .paginas-slot[data-aperto="2"] .livro-seta, .paginas-slot[data-aperto="3"] .livro-dados-rot, .paginas-slot[data-aperto="3"] .livro-seta { display:none }
+.paginas-slot[data-aperto="2"] .livro-nav .livro-num { min-width:28px; padding-left:5px; padding-right:5px; font-size:11.5px }
+.paginas-slot[data-aperto="3"] .livro-nav .livro-num { min-width:24px; min-height:28px; padding-left:3px; padding-right:3px; font-size:11px } .paginas-slot[data-aperto="3"] .livro-dados-bt svg { display:none }
+.menu-conta { margin-left:auto; min-width:22px; padding:1px 7px; border-radius:999px; background:var(--chip); font-size:12px; font-weight:700; text-align:center }

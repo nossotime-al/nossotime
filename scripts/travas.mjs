@@ -1477,5 +1477,14 @@ await import('../src/chamada/trava.mjs')
     && /className="livro-dados-rot"/.test(me) && /\.paginas-slot \.livro-dados-rot \{ display:none \}/.test(css))
 }
 
+// Dono 21/12: Lixeira saiu da barra do painel (fica no menu) e o "Tela cheia" do painel não briga mais com o sino no topo
+{
+  const app = ler('src/App.tsx'), css = ler('src/estilo.css'), me = ler('src/telas/MesaEditavel.tsx')
+  trava('Painel: Lixeira só no menu do topo e Tela cheia separada do sino',
+    !/className="org-lixo"|botaoLixo/.test(me) && /abrirLixeiraPainel\(\)/.test(app) && /Lixeira do painel/.test(app)
+    && /id="cheia-slot"/.test(app) && /createPortal\(navPaginas\(true\), slotPaginas\)/.test(me) && /\{!noTopo && botaoCheia\(\)\}/.test(me)
+    && /\.topo-acoes \{ flex:none; position:relative; z-index:2 \}/.test(css) && /dataset\.aperto/.test(me))
+}
+
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')
