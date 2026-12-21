@@ -52,6 +52,7 @@ import { PainelTransparencia, statusTransparencia, type TransparenciaDados } fro
 import { PainelAnuario, statusAnuario, type AnuarioDados } from './Anuario'
 import { PainelPesca, statusPesca, type PescaDados } from './Pesca'
 import { PainelSancoes, statusSancoes, type SancoesDados } from './Sancoes'
+import { PainelFarmaciaPopular, statusFarmaciaPopular, type FarmaciaPopularDados } from './FarmaciaPopular'
 import { PainelSrag, statusSrag, type SragDados } from './Srag'
 import { PainelVigitel, statusVigitel, type VigitelDados } from './Vigitel'
 import { PainelIndiceIcms, statusIndiceIcms, type IndiceIcmsDados } from './IndiceIcms'
@@ -128,6 +129,8 @@ const FONTES = [
   { id: 'vigitel', nome: 'Fatores de risco: obesidade, pressão, diabetes, fumo', icone: 'saude', areas: ['saude'], assunto: 'Saúde' },
   // Mapa da gestão (21/12): internações e mortes por síndrome respiratória grave (SIVEP-Gripe)
   { id: 'srag', nome: 'Síndrome respiratória grave (SRAG)', icone: 'saude', areas: ['saude'], assunto: 'Saúde' },
+  // Mapa da gestão (21/12): Farmácia Popular e Dignidade Menstrual (por estado)
+  { id: 'farmacia', nome: 'Farmácia Popular', icone: 'saude', areas: ['saude'], assunto: 'Saúde' },
   // Educação. Sugestão 25 (dono escolheu a opção A, 15/12): gasto com educação (mínimo dos 25% e Fundeb) e merenda do PNAE
   { id: 'educacao', nome: 'Educação (INEP)', icone: 'escolas', areas: ['educacao'], assunto: 'Educação' },
   { id: 'educmerenda', nome: 'Educação e merenda', icone: 'livro', areas: ['educacao'], assunto: 'Educação' },
@@ -358,6 +361,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const icm = useNo<IndiceIcmsDados>(`${base}/indice_icms`)
   const vig = useNo<VigitelDados>(`${base}/vigitel`)
   const srg = useNo<SragDados>(`${base}/srag`)
+  const fpo = useNo<FarmaciaPopularDados>(`${base}/farmacia_popular`)
   const pes = useNo<PescaDados>(`${base}/rgp_pesca`)
   const anu = useNo<AnuarioDados>(`${base}/anuario_fbsp`)
   const tpn = useNo<TransparenciaDados>(`${base}/transparencia_pntp`)
@@ -470,6 +474,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (id === 'icms') return statusIndiceIcms(icm)
     if (id === 'vigitel') return statusVigitel(vig)
     if (id === 'srag') return statusSrag(srg)
+    if (id === 'farmacia') return statusFarmaciaPopular(fpo)
     if (id === 'pesca') return statusPesca(pes)
     if (id === 'anuario') return statusAnuario(anu)
     if (id === 'transparencia') return statusTransparencia(tpn)
@@ -631,6 +636,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       {atual === 'icms' && <PainelIndiceIcms d={icm} />}
       {atual === 'vigitel' && <PainelVigitel d={vig} />}
       {atual === 'srag' && <PainelSrag d={srg} />}
+      {atual === 'farmacia' && <PainelFarmaciaPopular d={fpo} />}
       {atual === 'pesca' && <PainelPesca d={pes} />}
       {atual === 'anuario' && <PainelAnuario d={anu} />}
       {atual === 'transparencia' && <PainelTransparencia d={tpn} />}

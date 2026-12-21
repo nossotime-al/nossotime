@@ -1612,6 +1612,24 @@ teste('SRAG (21/12): conta por residência no estado e na cidade, mortes, vírus
   await assert.rejects(() => m.contar(ruim(), 'AL'), /colunas do SRAG/)
 })
 
+teste('Farmácia Popular (21/12): boletins por mês, tabela estado × ano pela posição, boletim só com imagem é pulado', async () => {
+  const m = require('./farmacia-popular')
+  const html = '<a href="https://www.gov.br/saude/pt-br/x/publicacoes/boletim-outubro-de-2026.pdf/view"></a><a href="https://www.gov.br/saude/pt-br/x/publicacoes/boletim-mensal-novembro-2026.pdf/view"></a>'
+  const l = m.listarBoletins(html)
+  assert.deepStrictEqual(l.map((b) => [b.mes, b.ano]), [[11, 2026], [10, 2026]])
+  assert.ok(!/view$/.test(l[0].url))
+  const ufs = ['AC', 'AL', 'AM', 'AP', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MG', 'MS', 'MT', 'PA', 'PB', 'PE', 'PI', 'PR', 'RJ', 'RN', 'RO', 'RR', 'RS', 'SC', 'SE', 'SP', 'TO']
+  const ped = [{ pagina: 2, s: 'Quantidade de pessoas atendidas por região e estado', x: 30, y: 693 }, { pagina: 2, s: '2025', x: 412, y: 672 }, { pagina: 2, s: '2026', x: 498, y: 672 }, { pagina: 2, s: '2024', x: 327, y: 672 }]
+  ufs.forEach((u, i) => { const y = 600 - i * 18; ped.push({ pagina: 2, s: u, x: 65, y }, { pagina: 2, s: '1.000', x: 319, y }, { pagina: 2, s: u === 'AL' ? '278.704' : '2.000', x: 403, y }, { pagina: 2, s: u === 'AL' ? '286.348' : '3.000', x: 492, y }) })
+  const lido = m.lerBoletim(ped)
+  assert.strictEqual(lido.programa.porUf.AL[2026], 286348)
+  assert.strictEqual(lido.programa.porUf.AL[2025], 278704)
+  assert.strictEqual(lido.programa.porUf.BA[2024], 1000)
+  const r = m.resumir(lido, 'AL', { AL: 3200000, BA: 14000000 })
+  assert.strictEqual(r.pessoas, 286348); assert.strictEqual(r.posicao, 1)
+  assert.strictEqual(m.lerBoletim([]).programa, null)
+})
+
 teste('robô das escolas (INEP) guarda só o estado do cliente e lê cada tabela uma vez (dono 20/12)', async () => {
   // 20/12: o IDEB de todas as escolas do Brasil usava 1,7 GB (a cidade e o estado ao mesmo tempo: o dobro) e a coleta morria
   const inep = require('./inep')
