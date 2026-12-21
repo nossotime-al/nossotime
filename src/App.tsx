@@ -9,7 +9,7 @@ import { onAuthStateChanged, type User } from 'firebase/auth'
 import { get, onValue, ref } from 'firebase/database'
 import { auth, db, INST, lerVisita, no, noInst, ORG, sairDaVisita, usarOrgao } from './lib/firebase'
 import { FaixaVisita } from './telas/Visita'
-import { ehDono, escolherOrgao, linkTimeOperacao, meusOrgaos, type OrgaoNT } from './lib/acesso'
+import { escolherOrgao, linkTimeOperacao, meusOrgaos, type OrgaoNT } from './lib/acesso'
 import { escutarAvisos, escutarConversas, escutarSecretarias, garantirGabinete, escutarSouGabinete, escutarItens, escutarMembros, escutarOnline, escutarReunioes, limparAvisosAntigos, marcarPresenca, type Aviso } from './lib/dados'
 import { alertar, ativos, suportado, ativarAlertas, vibrar } from './lib/alertas'
 import { assinatura, cartao, cargoChefe, definirEsfera, nomeGoverno, nomeTipo, ehChefe, ehGabinetePrefeito, definirGovernanca, perfilGovernanca, tituloChefe, type Item, type Membro, type Reuniao } from './lib/modelo'
@@ -65,7 +65,7 @@ import { lerLateral } from './lib/lateral'
 import { GuiaIphone, precisaGuiaIphone } from './telas/GuiaIphone'
 import { AvisoVersao, BotaoAtualizar } from './telas/Atualizar'
 import { abrirComPasse } from './lib/passe'
-import { useEspelho } from './lib/espelho'
+import { marcaVisitaAdm, useEspelho } from './lib/espelho'
 import { AvisosNaTela, AvisosTela } from './telas/AvisosFixados'
 import { escutarFixados, lerModeloAviso, podeEnviarAviso, type Fixado } from './lib/fixados'
 import { escutarMinhaAntessala, escutarOrgGabinete, escutarOrgGovernanca } from './lib/dados'
@@ -127,12 +127,16 @@ export default function App() {
         const gov = (await get(ref(db, `instituicoes/${INST}/config/governanca_org`)).catch(() => null))?.val() as string | null
         return m?.ativo && gov === vis.volta && perfilGovernanca(m.tipo) ? { ...m, id: user.uid, visita: vis.volta } : null
       }
-      // o dono (Time ADM) entra em qualquer cliente como ADM, mesmo sem ser membro (não aparece na equipe)
-      const comoDono = (): Membro | null => (ehDono() && user.emailVerified ? { id: user.uid, nome: user.displayName || 'Time ADM', tipo: 'secretario', setor_id: 'gabinete', setor_nome: 'Gabinete', ativo: true, adm: true, visitante: true, dono: true } : null)
-      const semPerfil = () => void comoTopo().then((m) => {
+      // Pacotão (dono 21/12): só o clique no Time ADM (entrada marcada, aba própria) abre o cliente como ADM, vendo tudo como o chefe.
+      // A conta do dono logada direto aqui é um usuário como qualquer outro: entra só onde tem cadastro, sem superioridade.
+      const comoDono = async (): Promise<Membro | null> => {
+        const claims = await user.getIdTokenResult().then((t) => t.claims as Record<string, unknown>).catch(() => undefined)
+        return marcaVisitaAdm(claims, INST, ORG) ? { id: user.uid, nome: 'Time ADM', tipo: 'secretario', setor_id: 'gabinete', setor_nome: 'Gabinete', ativo: true, adm: true, visitante: true, dono: true } : null
+      }
+      const semPerfil = () => void comoTopo().then(async (m) => {
         if (m) return setEu(m)
         if (emVisita) { sairDaVisita(); setVersao((v) => v + 1); return }
-        setEu(comoDono())
+        setEu(await comoDono())
       })
       fim = onValue(no('membros', user.uid), (s) => {
         if (!s.exists()) { guardarPerfil(user.uid, null); return semPerfil() }
@@ -338,7 +342,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   )
   const reunioesPend = pendentesDeResposta(eu, reunioes).length
   // dono 15/12: proteção contra prints em todas as telas (menos o dono)
-  const protecao = <ProtecaoTela dono={Boolean(eu.dono) || ehDono()} nome={eu.nome} orgao={ORG} />
+  const protecao = <ProtecaoTela dono={Boolean(eu.dono)} nome={eu.nome} orgao={ORG} />
   if ((rota === 'telao' || rota === 'sala') && (veTudo || gabinete)) return <>{protecao}<Sala key={rota} cheia={rota === 'telao'} itens={itens} membros={membros} marca={marca} nomeOrg={nomeOrg} gabinete={gabinete || Boolean(eu.dono && eu.visitante)} todas={modoPrefeitura} /></>
   return (
     <div className="app" data-lateral={lateral}>
@@ -378,7 +382,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
               {!alertasOk && (suportado() || precisaGuiaIphone()) && <button className="menu-item destaque" onClick={() => { setMenuAberto(false); if (precisaGuiaIphone()) { setGuiaIos(true); return } void ativarAlertas().then(() => setAlertasOk(true)).catch((e) => alert((e as Error).message)) }}><Icone n="alerta" t={20} />Ativar alertas</button>}
               {!noCelular && <button className="menu-item" onClick={() => { setMenuAberto(false); setBloqueioAberto(true) }}><Icone n="cadeado" t={20} />Bloqueio de tela<Ajuda chave="bloqueio" /></button>}
               <button className="menu-item" onClick={() => { setMenuAberto(false); setSuporteAberto(true) }}>💬 Suporte</button>
-              {!(eu.dono || ehDono()) && <button className="menu-item" onClick={() => { setMenuAberto(false); setTimeout(pedirMostrarAoSuporte, 250) }}><Icone n="documento" t={20} />Mostrar esta tela ao suporte</button>}
+              {!eu.dono && <button className="menu-item" onClick={() => { setMenuAberto(false); setTimeout(pedirMostrarAoSuporte, 250) }}><Icone n="documento" t={20} />Mostrar esta tela ao suporte</button>}
               {(veTudo || gabinete) && <a href="#sala" className="menu-item so-desktop"><Icone n="sala" t={20} />Sala de Comando<Ajuda chave="sala" /></a>}
               {modoPrefeitura && <a href="#prefeitura" className="menu-item"><Icone n="secretarias" t={20} />{nomeGoverno()} (todas as secretarias)<Ajuda chave="secretarias" /></a>}
               {minhaSec && <a href="#prefeitura" className="menu-item"><Icone n={un.icone} t={20} />{un.nome} da secretaria</a>}

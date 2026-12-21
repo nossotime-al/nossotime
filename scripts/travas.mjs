@@ -1239,7 +1239,7 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   trava('Prints: pergunta do suporte e proteção em todas as telas (menos o dono)',
     /if \(dono\) return null/.test(comp) && /dono \? undefined : ligarProtecao\(/.test(comp)
     && /É para mostrar ao suporte\?/.test(comp) && /mandarPrintSuporte\(foto/.test(comp)
-    && /const protecao = <ProtecaoTela dono=\{Boolean\(eu\.dono\) \|\| ehDono\(\)\}/.test(app) && /return <>\{protecao\}<Sala /.test(app)
+    && /const protecao = <ProtecaoTela dono=\{Boolean\(eu\.dono\)\} /.test(app) && /return <>\{protecao\}<Sala /.test(app)
     && /<div className="app" data-lateral=\{lateral\}>\s*\{protecao\}/.test(app) && /Mostrar esta tela ao suporte/.test(app)
     && /@media print \{\s*html\.nt-protegido body > \* \{ display:none !important \}/.test(css) && /html\.nt-protegido body \{ -webkit-user-select:none; user-select:none/.test(css))
   const sp = ler('src/lib/suporte.ts'), su = ler('src/telas/Suporte.tsx'), st = ler('firebase/storage.rules')
@@ -1315,7 +1315,7 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     && /require\('\.\/aviso-teste'\)/.test(ler('functions/index.js'))
     && /if \[ "\$1" = sentinela \]; then[\s\S]*?aviso_teste\n  echo PUBLICADO_OK/.test(ler('functions/publicar-whatsapp.sh')) && /gcloud functions deploy avisoTesteDono[\s\S]*?--update-env-vars="\$W/.test(ler('functions/publicar-whatsapp.sh')))
   const aj = ler('src/telas/Ajustes.tsx')
-  trava('Configurações › Avisos dos robôs: só o dono vê, com o cartão do canal (desenho A)', /const souDono = ehDono\(\)/.test(aj)
+  trava('Configurações › Avisos dos robôs: só o dono vê, com o cartão do canal (desenho A)', /const souDono = Boolean\(eu\.dono\)/.test(aj)
     && /\.\.\.\(souDono \? \[\['robos', '', 'Avisos dos robôs'/.test(aj) && /\['Avisos e aplicativo', \['alertas', 'robos', 'instalar'\]\]/.test(aj)
     && /aberto === 'robos'\) corpo = souDono && avisosDono \? <AvisoDono /.test(aj) && /export function AvisoDono\(/.test(ler('src/telas/AvisoDono.tsx'))
     && /ref\(db, 'dono_avisos\/whatsapp'\)/.test(ler('src/lib/avisoDono.ts')))
@@ -1582,6 +1582,17 @@ await import('../src/chamada/trava.mjs')
   trava('Plano: nenhum texto fala em "IA" (quem analisa é o Nosso Time)', pt.length > 1000 && !/\bIA\b|intelig[eê]ncia artificial/i.test(pt.replace(/^\s*(\/\/|\*|\/\*).*$/gm, '')) && !/\bIA\b/.test(fp.replace(/^\s*(\/\/|\*|\/\*).*$/gm, '').replace(/['"`]ia['"`]/g, '')))
   trava('Plano: tela ligada no menu (computador) e guardada nas regras do banco', /rota === 'plano' && \(veTudo \|\| gabinete\)\) tela = <PlanoTela/.test(app) && /!noCelular && \(veTudo \|\| gabinete\) && <a href="#plano"/.test(app)
     && /planos:/.test(rg) && /montando.*proposta.*valendo/.test(rg))
+}
+
+// Pacotão (dono 21/12, item 1): "Só vou ter acesso com e-mail e senha dos clientes... Eu não vou ter superioridade em nada."
+// Logada direto, a conta do dono é um usuário comum (só onde tem cadastro). A visão de ADM só vem do clique no Time ADM
+// (entrada marcada adm, aba própria, registrada), que o servidor dá só ao dono e só para um cliente que existe.
+{
+  const app = ler('src/App.tsx'), ac = ler('src/lib/acesso.ts'), en = ler('src/telas/Entrada.tsx'), es = ler('src/lib/espelho.ts'), aj = ler('src/telas/Ajustes.tsx'), fn = ler('functions/espelho.js')
+  const cliente = (() => { const a = fn.indexOf('async function cliente('); return a < 0 ? '' : fn.slice(a, fn.indexOf('\n}\n', a)) })()
+  trava('Dono sem superioridade: logado direto não vira ADM de cliente nenhum', !/ehDono\(\)/.test(app) && !/ehDono\(\)/.test(en) && !/function escolherOrgao[\s\S]{0,200}ehDono\(\)/.test(ac)
+    && /marcaVisitaAdm\(claims, INST, ORG\)/.test(app) && /e\.adm === true && e\.app === 'nt' && e\.org === org/.test(es) && !/function TelaDono/.test(en) && /const souDono = Boolean\(eu\.dono\)/.test(aj))
+  trava('Time ADM entra no cliente só pela entrada marcada do servidor', /if \(!ehDono\(u\)\) throw erro\(403/.test(cliente) && /adm: true/.test(cliente) && /seguranca\/espelho\/\$\{id\}/.test(cliente) && /corpo\.acao === 'cliente'/.test(fn))
 }
 
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
