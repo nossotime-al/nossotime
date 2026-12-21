@@ -82,25 +82,68 @@ export function useApresentacoes() {
   return l
 }
 
+/** Lista de textos que o chefe edita antes de aprovar: muda, apaga e acrescenta (dono 21/12). */
+function ListaEd({ t, l, mudar, dica }: { t: string; l: string[]; mudar: (l: string[]) => void; dica: string }) {
+  return (
+    <div className="apx-ed-bl">
+      <h5>{t}<small>{l.length}</small></h5>
+      {l.map((x, i) => (
+        <div key={i} className="apx-ed-li">
+          <textarea rows={1} aria-label={`${t} ${i + 1}`} value={x} onChange={(e) => mudar(l.map((y, k) => (k === i ? e.target.value : y)))} />
+          <button type="button" className="apx-ed-x" aria-label={`Apagar de ${t}: ${x}`} title="Apagar" onClick={() => mudar(l.filter((_, k) => k !== i))}><Icone n="lixo" t={16} /></button>
+        </div>
+      ))}
+      <button type="button" className="apx-ed-mais" onClick={() => mudar([...l, ''])}>+ {dica}</button>
+    </div>
+  )
+}
+const limpa = (l: string[]) => l.map((x) => x.trim()).filter(Boolean)
+type ItemAcao = { acao: string; tecnico: string; vai: boolean; para: string; prazo: string }
+
 /** Primeiro quadro da aba Reunião: o briefing. */
-export function BriefingApresentacao({ a, r, quadro, escopo, nome, ir }: { a: Analise; r: Reuniao; quadro: string; escopo: string; nome: string; ir: (h: string) => void }) {
-  const rot = roteiro(a, r)
+export function BriefingApresentacao({ a: a0, r: r0, quadro, escopo, nome, ir }: { a: Analise; r: Reuniao; quadro: string; escopo: string; nome: string; ir: (h: string) => void }) {
+  // dono 21/12: "não pode ser um modelo pronto e engolir o que tá ali sem poder mexer": antes de aprovar, tudo é editável e apagável.
+  // As mudanças ficam só nesta apresentação (a análise original continua como veio).
+  const [resumo, setResumo] = useState(a0.resumo ?? '')
+  const [numeros, setNumeros] = useState(() => lista(a0.numeros).map((n) => ({ ...n })))
+  const [mudou, setMudou] = useState(() => lista(a0.mudou))
+  const [prioridades, setPrioridades] = useState(() => lista(a0.prioridades).sort((x, y) => x.ordem - y.ordem).map((p) => p.titulo))
+  const [seNao, setSeNao] = useState(a0.se_nao_melhorar ?? '')
+  const [quadroAtual, setQuadroAtual] = useState(r0.quadro_atual ?? '')
+  const [manter, setManter] = useState(() => lista(r0.manter))
+  const [corrigir, setCorrigir] = useState(() => lista(r0.corrigir))
+  const [naoEsperar, setNaoEsperar] = useState(() => lista(r0.nao_esperar))
+  const [cobrar, setCobrar] = useState(() => lista(r0.cobrar_proxima))
+  const prioOrig = lista(a0.prioridades)
+  const a: Analise = {
+    ...a0, resumo: resumo.trim(), se_nao_melhorar: seNao.trim(), mudou,
+    numeros: numeros.map((n) => ({ indicador: n.indicador.trim(), valor: n.valor.trim() })).filter((n) => n.indicador || n.valor),
+    prioridades: limpa(prioridades).map((titulo, i) => ({ ordem: i + 1, titulo, urgencia: prioOrig.find((p) => p.titulo === titulo)?.urgencia ?? (i === 0 ? 'alta' : 'normal') })),
+  }
+
   const [tira, setTira] = useState<string[]>([])
   const [ajustar, setAjustar] = useState(false)
   const [estilo, setEstilo] = useState<'C' | 'B'>('C')
   const [aberta, setAberta] = useState<Apresentacao | null>(null)
   const [erro, setErro] = useState('')
-  const telas = rot.filter((x) => x.ok && !tira.includes(x.id)).map((x) => x.id)
   // dono 21/12: ao aprovar, os comandos das ações já saem para os técnicos e a próxima reunião já fica marcada
   const { eu, membros } = useEquipe()
   const possiveis = eu ? membros.filter((m) => m.id !== eu.id && podeMarcar(eu, m)) : []
-  const acoes = lista(r.acoes)
-  const [envio, setEnvio] = useState(() => acoes.map((x) => ({ vai: true, para: acharPessoa(x.tecnico, possiveis)?.id ?? '', prazo: paraCampo(prazoDe(x.prazo, Date.now())) })))
-  useEffect(() => { setEnvio((l) => l.map((e, i) => (e.para ? e : { ...e, para: acharPessoa(acoes[i]?.tecnico ?? '', possiveis)?.id ?? '' }))) }, [possiveis.length])
+  const [itens, setItens] = useState<ItemAcao[]>(() => lista(r0.acoes).map((x) => ({ acao: x.acao, tecnico: x.tecnico, vai: true, para: acharPessoa(x.tecnico, possiveis)?.id ?? '', prazo: paraCampo(prazoDe(x.prazo, Date.now())) })))
+  useEffect(() => { setItens((l) => l.map((e) => (e.para ? e : { ...e, para: acharPessoa(e.tecnico, possiveis)?.id ?? '' }))) }, [possiveis.length])
+  const mudaItem = (i: number, p: Partial<ItemAcao>) => setItens(itens.map((y, k) => (k === i ? { ...y, ...p } : y)))
+  const prazoTxt = (e: ItemAcao) => { const t = doCampo(e.prazo); return t ? diaMes(t) : '' }
+  const validos = itens.filter((e) => e.acao.trim())
+  const r: Reuniao = {
+    ...r0, quadro_atual: quadroAtual.trim(), manter: limpa(manter), corrigir: limpa(corrigir), nao_esperar: limpa(naoEsperar), cobrar_proxima: limpa(cobrar),
+    acoes: validos.map((e) => ({ acao: e.acao.trim(), tecnico: e.tecnico.trim() || (possiveis.find((p) => p.id === e.para)?.nome ?? ''), prazo: prazoTxt(e) })),
+  }
+  const rot = roteiro(a, r)
+  const telas = rot.filter((x) => x.ok && !tira.includes(x.id)).map((x) => x.id)
   const [marcar, setMarcar] = useState(true)
   const [quando, setQuando] = useState(() => paraCampo(proximaSemana(Date.now())))
   const [enviando, setEnviando] = useState(false)
-  const vaoSair = envio.filter((e) => e.vai && e.para).length
+  const vaoSair = validos.filter((e) => e.vai && e.para).length
   // dono 21/12: "e se quiser só salvar no momento?": guarda sem enviar comandos, sem marcar reunião e sem abrir
   const [salva, setSalva] = useState(false)
   const soSalvar = async () => {
@@ -115,15 +158,16 @@ export function BriefingApresentacao({ a, r, quadro, escopo, nome, ir }: { a: An
     let proxima: Apresentacao['proxima']
     const falhas: string[] = []
     if (eu) {
-      for (const [i, e] of envio.entries()) {
-        const x = acoes[i], m = possiveis.find((p) => p.id === e.para)
-        if (!e.vai || !x || !m) continue
-        const prazo = doCampo(e.prazo) ?? prazoDe(x.prazo, Date.now())
+      for (const e of validos) {
+        const m = possiveis.find((p) => p.id === e.para)
+        if (!e.vai || !m) continue
+        const acao = e.acao.trim(), tecnico = e.tecnico.trim() || m.nome
+        const prazo = doCampo(e.prazo) ?? prazoDe('', Date.now())
         try {
-          const id = await criarItem(eu, { tipo: 'comando', nivel: 'normal', formato: 'simples', titulo: x.acao.slice(0, 140), prazo, responsaveis: [m.id],
-            descricao: `Da reunião com o time de técnicos de ${nome}: ${x.acao}. Técnico: ${x.tecnico}. Prazo: ${x.prazo}.` }, [m], [])
-          enviados.push({ acao: x.acao, tecnico: x.tecnico, para: m.nome, prazo, item: id })
-        } catch { falhas.push(x.tecnico) }
+          const id = await criarItem(eu, { tipo: 'comando', nivel: 'normal', formato: 'simples', titulo: acao.slice(0, 140), prazo, responsaveis: [m.id],
+            descricao: `Da reunião com o time de técnicos de ${nome}: ${acao}. Técnico: ${tecnico}. Prazo: ${diaMes(prazo)}.` }, [m], [])
+          enviados.push({ acao, tecnico, para: m.nome, prazo, item: id })
+        } catch { falhas.push(tecnico) }
       }
       const q = doCampo(quando)
       if (marcar && q) {
@@ -133,6 +177,7 @@ export function BriefingApresentacao({ a, r, quadro, escopo, nome, ir }: { a: An
           proxima = { quando: q }
         } catch { falhas.push('a reunião') }
       }
+      // marca "✓ Já virou comando" nas linhas da análise que saíram (pelo texto original)
       marcarFeitas(a.id, enviados.map((x) => x.tecnico + '|' + x.acao))
     }
     const d: Omit<Apresentacao, 'id'> = { em: Date.now(), quadro, escopo, nome, analise: semReuniao, reuniao: r, telas, estilo, quem: eu?.nome, enviados, proxima }
@@ -143,43 +188,91 @@ export function BriefingApresentacao({ a, r, quadro, escopo, nome, ir }: { a: An
   }
   return (
     <section className="apx-brief ai-l3">
-      <div className="apx-brief-top"><span>BRIEFING DA APRESENTAÇÃO ESPECIAL</span><b>PRONTO PARA MONTAR</b></div>
+      <div className="apx-brief-top"><span>BRIEFING DA APRESENTAÇÃO ESPECIAL</span><b>{ajustar ? 'AJUSTANDO' : 'PRONTO PARA MONTAR'}</b></div>
       <h3>{nome}: <span>reunião com o time de técnicos</span></h3>
-      <p>O time montou este roteiro com os dados desta análise. Se você concordar, a apresentação abre em tela cheia para passar na reunião e fica guardada em Apresentações salvas.</p>
+      <p>O time montou este roteiro com os dados desta análise. Antes de aprovar, você pode mudar ou apagar o que quiser em "Ajustar o conteúdo". Se concordar, a apresentação abre em tela cheia e fica guardada em Apresentações salvas.</p>
       <div className="apx-rot">
         {rot.filter((x) => x.ok).map((x, i) => {
           const fora = tira.includes(x.id)
           return (
             <label key={x.id} className={fora ? 'fora' : ''}>
-              {ajustar && x.id !== 'abertura' && <input type="checkbox" checked={!fora} onChange={() => setTira(fora ? tira.filter((k) => k !== x.id) : [...tira, x.id])} />}
+              {ajustar && x.id !== 'abertura' && <input type="checkbox" aria-label={'Mostrar a tela ' + x.t} checked={!fora} onChange={() => setTira(fora ? tira.filter((k) => k !== x.id) : [...tira, x.id])} />}
               <small>{String(i + 1).padStart(2, '0')}</small><b>{x.t}</b><span>{x.s}</span>
             </label>
           )
         })}
       </div>
-      {(acoes.length > 0 || lista(r.cobrar_proxima).length > 0) && eu && (
-        <div className="apx-antes">
-          <div className="apx-antes-t"><b>Antes da reunião, já vai junto</b><span>Ao aprovar, os comandos saem para os técnicos e a próxima reunião fica marcada. Na apresentação eles já aparecem como enviados.</span></div>
-          {acoes.map((x, i) => {
-            const e = envio[i]
-            if (!e) return null
-            return (
-              <div key={i} className={'apx-env' + (e.vai ? '' : ' fora')}>
-                <label className="apx-env-ok"><input type="checkbox" checked={e.vai} onChange={() => setEnvio(envio.map((y, k) => (k === i ? { ...y, vai: !y.vai } : y)))} /><span><b>{x.acao}</b><small>Técnico: {x.tecnico}</small></span></label>
-                <select aria-label={'Para quem vai: ' + x.acao} value={e.para} disabled={!e.vai} onChange={(ev) => setEnvio(envio.map((y, k) => (k === i ? { ...y, para: ev.target.value } : y)))}>
-                  <option value="">Escolha quem recebe…</option>
-                  {possiveis.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}
-                </select>
-                <input type="datetime-local" aria-label="Prazo" value={e.prazo} disabled={!e.vai} onChange={(ev) => setEnvio(envio.map((y, k) => (k === i ? { ...y, prazo: ev.target.value } : y)))} />
+      {ajustar && (
+        <div className="apx-ed">
+          <div className="apx-antes-t"><b>Ajuste o conteúdo antes de aprovar</b><span>Mude o texto, apague com a lixeira ou acrescente. Desmarque acima as telas que não quer. A análise original não muda.</span></div>
+          <div className="apx-ed-bl">
+            <h5>Resumo da abertura</h5>
+            <textarea rows={3} aria-label="Resumo da abertura" value={resumo} onChange={(e) => setResumo(e.target.value)} />
+          </div>
+          <div className="apx-ed-bl">
+            <h5>Números (Onde estamos)<small>{numeros.length}</small></h5>
+            {numeros.map((n, i) => (
+              <div key={i} className="apx-ed-li apx-ed-num">
+                <input aria-label={`Indicador ${i + 1}`} placeholder="Indicador" value={n.indicador} onChange={(e) => setNumeros(numeros.map((y, k) => (k === i ? { ...y, indicador: e.target.value } : y)))} />
+                <input aria-label={`Valor ${i + 1}`} placeholder="Valor" value={n.valor} onChange={(e) => setNumeros(numeros.map((y, k) => (k === i ? { ...y, valor: e.target.value } : y)))} />
+                <button type="button" className="apx-ed-x" aria-label={`Apagar o número ${n.indicador}`} title="Apagar" onClick={() => setNumeros(numeros.filter((_, k) => k !== i))}><Icone n="lixo" t={16} /></button>
               </div>
-            )
-          })}
+            ))}
+            <button type="button" className="apx-ed-mais" onClick={() => setNumeros([...numeros, { indicador: '', valor: '' }])}>+ Acrescentar número</button>
+          </div>
+          <div className="apx-ed-bl">
+            <h5>Quadro atual</h5>
+            <textarea rows={2} aria-label="Quadro atual" value={quadroAtual} onChange={(e) => setQuadroAtual(e.target.value)} />
+          </div>
+          {mudou.length > 0 && (
+            <div className="apx-ed-bl">
+              <h5>O que mudou<small>{mudou.length}</small></h5>
+              {mudou.map((m, i) => (
+                <div key={i} className="apx-ed-li">
+                  <span className="apx-ed-fixo"><b>{m.indicador}</b> {m.antes} → {m.agora}</span>
+                  <button type="button" className="apx-ed-x" aria-label={`Apagar de O que mudou: ${m.indicador}`} title="Apagar" onClick={() => setMudou(mudou.filter((_, k) => k !== i))}><Icone n="lixo" t={16} /></button>
+                </div>
+              ))}
+            </div>
+          )}
+          <ListaEd t="Prioridades (em ordem)" l={prioridades} mudar={setPrioridades} dica="Acrescentar prioridade" />
+          <ListaEd t="Manter (dando certo)" l={manter} mudar={setManter} dica="Acrescentar" />
+          <ListaEd t="Corrigir (dando errado)" l={corrigir} mudar={setCorrigir} dica="Acrescentar" />
+          <ListaEd t="Não pode esperar" l={naoEsperar} mudar={setNaoEsperar} dica="Acrescentar" />
+          <div className="apx-ed-bl">
+            <h5>Se não melhorar</h5>
+            <textarea rows={2} aria-label="Se não melhorar" value={seNao} onChange={(e) => setSeNao(e.target.value)} />
+          </div>
+          <ListaEd t="O que cobrar na próxima reunião" l={cobrar} mudar={setCobrar} dica="Acrescentar" />
+        </div>
+      )}
+      <div className="apx-antes">
+        <div className="apx-antes-t"><b>Ações por técnico{eu ? ': antes da reunião, já vai junto' : ''}</b><span>{eu ? 'Mude a ação, o técnico, quem recebe e o prazo, ou apague. Ao aprovar, os comandos marcados saem para os técnicos e a próxima reunião fica marcada.' : 'Mude a ação, o técnico e o prazo, ou apague.'}</span></div>
+        {itens.map((e, i) => (
+          <div key={i} className={'apx-env apx-env-ed' + (e.vai ? '' : ' fora')}>
+            {eu && <input type="checkbox" className="apx-env-vai" aria-label={'Enviar: ' + e.acao} title="Enviar este comando" checked={e.vai} onChange={() => mudaItem(i, { vai: !e.vai })} />}
+            <div className="apx-env-txt">
+              <textarea rows={1} aria-label={`Ação ${i + 1}`} placeholder="O que fazer" value={e.acao} onChange={(ev) => mudaItem(i, { acao: ev.target.value })} />
+              <input aria-label={`Técnico da ação ${i + 1}`} placeholder="Técnico ou cargo" value={e.tecnico} onChange={(ev) => mudaItem(i, { tecnico: ev.target.value })} />
+            </div>
+            {eu && (
+              <select aria-label={'Para quem vai: ' + e.acao} value={e.para} disabled={!e.vai} onChange={(ev) => mudaItem(i, { para: ev.target.value })}>
+                <option value="">Escolha quem recebe…</option>
+                {possiveis.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}
+              </select>
+            )}
+            <input type="datetime-local" aria-label={`Prazo da ação ${i + 1}`} value={e.prazo} disabled={!e.vai} onChange={(ev) => mudaItem(i, { prazo: ev.target.value })} />
+            <button type="button" className="apx-ed-x" aria-label={'Apagar a ação: ' + e.acao} title="Apagar" onClick={() => setItens(itens.filter((_, k) => k !== i))}><Icone n="lixo" t={16} /></button>
+          </div>
+        ))}
+        <button type="button" className="apx-ed-mais" onClick={() => setItens([...itens, { acao: '', tecnico: '', vai: true, para: '', prazo: paraCampo(prazoDe('', Date.now())) }])}>+ Acrescentar ação</button>
+        {eu && (
           <div className="apx-env apx-env-reu">
             <label className="apx-env-ok"><input type="checkbox" checked={marcar} onChange={() => setMarcar(!marcar)} /><span><b>Marcar a próxima reunião</b><small>Convida quem recebeu comando; a pauta é o que vamos cobrar</small></span></label>
             <input type="datetime-local" aria-label="Data da próxima reunião" value={quando} disabled={!marcar} onChange={(ev) => setQuando(ev.target.value)} />
           </div>
-        </div>
-      )}
+        )}
+      </div>
       <div className="apx-brief-lin">
         <div className="apx-est" role="group" aria-label="Estilo">
           <button type="button" className={estilo === 'C' ? 'on' : ''} onClick={() => setEstilo('C')}>Sala de comando</button>
@@ -187,9 +280,9 @@ export function BriefingApresentacao({ a, r, quadro, escopo, nome, ir }: { a: An
         </div>
         <div className="apx-bts">
           <button type="button" className="s" onClick={() => ir('#apresentacoes')}><Icone n="documento" t={16} />Apresentações salvas</button>
-          <button type="button" className="s" onClick={() => setAjustar(!ajustar)}>{ajustar ? 'Pronto' : 'Ajustar o roteiro'}</button>
+          <button type="button" className={ajustar ? 'p' : 's'} onClick={() => setAjustar(!ajustar)}>{ajustar ? 'Pronto, terminei de ajustar' : 'Ajustar o conteúdo'}</button>
           <button type="button" className="s" disabled={salva} onClick={() => void soSalvar()}>{salva ? '✓ Salva' : 'Só salvar por agora'}</button>
-          <button type="button" className="p" disabled={enviando} onClick={() => void montar()}>{enviando ? 'Enviando os comandos…' : vaoSair || marcar ? `Concordo: enviar ${vaoSair ? vaoSair + (vaoSair === 1 ? ' comando' : ' comandos') : ''}${vaoSair && marcar ? ', marcar a reunião' : marcar ? 'marcar a reunião' : ''} e montar` : 'Concordo, montar a apresentação'}</button>
+          <button type="button" className="p" disabled={enviando} onClick={() => void montar()}>{enviando ? 'Enviando os comandos…' : eu && (vaoSair || marcar) ? `Concordo: enviar ${vaoSair ? vaoSair + (vaoSair === 1 ? ' comando' : ' comandos') : ''}${vaoSair && marcar ? ', marcar a reunião' : marcar ? 'marcar a reunião' : ''} e montar` : 'Concordo, montar a apresentação'}</button>
         </div>
       </div>
       <p className="apx-nota">{erro || (salva ? 'Salva em Apresentações salvas, sem enviar comandos nem marcar reunião. ' : '') + `${telas.length} telas · setas do teclado, toque ou passa sozinha${ajustar ? ' · desmarque as telas que não quer' : ''}`}</p>

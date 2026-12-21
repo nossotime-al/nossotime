@@ -1458,5 +1458,13 @@ await import('../src/chamada/trava.mjs')
     && /<FaixaVoltaAnalise rota=\{rota\}/.test(app) && (novo.match(/comandoCriado\(\)/g) ?? []).length >= 2 && /saudeParaReabrir\(\)/.test(dt))
 }
 
+{
+  // dono 21/12: antes de aprovar a apresentação e dar os comandos, o chefe muda e apaga o que quiser (não é modelo pronto)
+  const ap = ler('src/telas/Apresentacao.tsx')
+  trava('Briefing da apresentação: tudo editável e apagável antes de aprovar (ações, técnicos, prazos, números, listas)',
+    /Ajustar o conteúdo/.test(ap) && /function ListaEd/.test(ap) && (ap.match(/<ListaEd /g) ?? []).length >= 5
+    && /Apagar a ação/.test(ap) && /Acrescentar ação/.test(ap) && /Apagar o número/.test(ap) && /reuniao: r, telas/.test(ap))
+}
+
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')
