@@ -3276,6 +3276,60 @@ teste('pente-fino dos contratos (21/12): alertas certos, secretário só a pasta
   assert.ok(/return \{ valor: itens\.length, unidade: 'compras conferidas'/.test(src), 'indicadores/pente_fino só recebe a contagem')
 })
 
+teste('pente-fino, portal do próprio cliente (21/12): contratos e pagamentos viram alertas certos, sem acusar contrato antigo', () => {
+  const ok = (c, m) => assert.ok(c, m)
+  const pt = require('./pente-fino-portal')
+  const pf = require('./pente-fino')
+  const lugar = { tipo: 'municipio', nome: 'Maceió', uf: 'AL', codigo: '2704302' }
+  ok(pt.portalDe(lugar) && pt.portalDe(lugar).tipo === 'maceio', 'Maceió tem portal configurado')
+  ok(pt.portalDe({ tipo: 'estado', codigo: '27' }).tipo === 'alagoas', 'Estado de AL tem portal configurado')
+  ok(pt.documentoNoNome('BCA PROPAGANDA LTDA, CNPJ 03.598.189/0002-35').doc === '03598189000235', 'acha o CNPJ dentro do nome do credor')
+  ok(pt.documentoNoNome('JOÃO DA SILVA - CPF Nº 903.274.384-87').tipo === 'cpf', 'acha CPF')
+  const portal = {
+    ok: true, link: 'https://portal', nome: 'Portal',
+    contratos: [
+      { cod: 1, numero: '10', ano: 2026, credor: 'BCA PROPAGANDA LTDA, CNPJ 03.598.189/0002-35', objeto: 'PUBLICIDADE INSTITUCIONAL', ini: '2026-02-26', fim: '2027-02-25', assinado: '2026-02-26', valor: 7e7, orgao: 'SECRETARIA MUNICIPAL DE COMUNICACAO - SECOM', fiscal: 'FULANO' },
+      { cod: 2, numero: '11', ano: 2026, credor: 'PJ REFEIÇÕES COLETIVAS LTDA', objeto: 'SERVIÇOS DE BUFFET', ini: '2026-08-04', fim: '2027-08-04', assinado: '2026-08-04', valor: 36488, orgao: 'SECRETARIA MUNICIPAL DE TURISMO - SEMTUR', fiscal: '' },
+      { cod: 3, numero: '12', ano: 2026, credor: 'OBRAS XYZ LTDA', objeto: 'Construção de UBS', ini: '2026-01-01', fim: '2027-01-01', assinado: '2026-01-01', valor: 1e6, orgao: 'SECRETARIA MUNICIPAL DE SAUDE - SMS', fiscal: 'BELTRANO' },
+      { cod: 4, numero: '13', ano: 2026, credor: 'GRAFICA DA CAMARA LTDA', objeto: 'Impressos', ini: '2026-01-01', fim: '2027-01-01', assinado: '2026-01-01', valor: 1e5, orgao: 'CAMARA MUNICIPAL DE MACEIO', fiscal: '' },
+    ],
+    antigos: [{ credor: 'LIMPEZA ANTIGA LTDA', valor: 5e7, fim: '2024-01-01' }],
+    pagos: { '2026-11': { linhas: [
+      { credor: 'AGENCIA UM BCA PROPAGANDA LTDA', ug: 'SECOM', valor: 2e6, n: 3 },
+      { credor: 'SEM CONTRATO SERVICOS LTDA', ug: 'FUNDO MUNICIPAL DE SAUDE', valor: 3e6, n: 5 },
+      { credor: 'LIMPEZA ANTIGA LTDA', ug: 'ALURB', valor: 9e6, n: 2 },
+      { credor: 'OBRAS XYZ LTDA', ug: 'SMS', valor: 2e6, n: 2 },
+      { credor: 'Folha de Pagamento do Municipio de Maceio', ug: 'SEMGE', valor: 9e7, n: 1 },
+      { credor: 'EQUATORIAL ALAGOAS DISTRIBUIDORA DE ENERGIA S.A.', ug: 'SEMGE', valor: 5e6, n: 1 },
+      { credor: 'EMPRESA DA CAMARA LTDA', ug: 'CAMARA MUNICIPAL DE MACEIO', valor: 5e6, n: 1 },
+    ] } },
+  }
+  const { compras, vencedores } = pt.comprasDoPortal(portal, lugar, {})
+  const itens = pf.analisar(compras, vencedores, {}, lugar, { agora: Date.parse('2026-12-21') })
+  const de = (t) => itens.find((i) => i.objeto.includes(t))
+  const nomes = (i) => (i ? i.flags.map((f) => f.nome) : [])
+  ok(nomes(de('PUBLICIDADE')).includes('Publicidade'), 'publicidade de R$ 70 mi vira alerta')
+  ok(nomes(de('BUFFET')).includes('Festa, evento ou buffet') && nomes(de('BUFFET')).includes('Contrato sem fiscal informado'), 'buffet sem fiscal: 2 alertas')
+  ok(de('UBS') && !de('UBS').flags.length, 'obra com fiscal e paga dentro do contrato fica sem alerta')
+  ok(!itens.some((i) => /camara/i.test(i.objeto + i.sec_nome + (i.fornecedor || ''))), 'Câmara Municipal fica de fora (não é da Prefeitura)')
+  ok(nomes(de('SEM CONTRATO')).includes('Pago sem contrato publicado no portal'), 'pago a empresa sem contrato no portal vira alerta')
+  ok(!itens.some((i) => i.objeto.startsWith('Pagamentos a AGENCIA UM BCA')), 'casa "AGENCIA UM BCA PROPAGANDA" com o contrato da "BCA PROPAGANDA"')
+  ok(!de('LIMPEZA ANTIGA'), 'empresa com contrato antigo não é acusada de "sem contrato"')
+  ok(!de('Folha de Pagamento') && !de('EQUATORIAL'), 'folha e conta de luz não entram como compra')
+  ok(vencedores['portal-1'] && vencedores['portal-1'].res[0].cnpj === '03598189000235', 'CNPJ do contrato vai para a checagem de empresas punidas')
+  const v1 = pt.vigia({ ok: false, nome: 'Portal AL', link: 'x', erro: 'fechado', tentado_em: 200 }, { fechado_desde: 100, lido_em: 50 })
+  ok(v1.fechado_desde === 100 && v1.lido_em === 50 && v1.ok === false, 'vigia guarda desde quando o portal está fechado')
+  const src = require('fs').readFileSync(__dirname + '/pente-fino.js', 'utf8')
+  ok(src.includes('portal.coletarPortal(') && src.includes('portal: vigia'), 'o robô do pente-fino lê o portal do cliente e grava o vigia')
+  const tela = require('fs').readFileSync(__dirname + '/../src/telas/PenteFino.tsx', 'utf8')
+  ok(tela.includes('pedirSenha(') && tela.includes('URL_PENTE_FINO') && !/localStorage|sessionStorage/.test(tela), 'tela abre só com a senha e não guarda nada no aparelho')
+  ok(!/\bIA\b|intelig[eê]ncia artificial/i.test(tela.replace(/\/\*[\s\S]*?\*\//g, '')), 'tela não fala em IA')
+  const mesa = require('fs').readFileSync(__dirname + '/../src/telas/MesaEditavel.tsx', 'utf8')
+  ok(/nDados > 0 && <button className="livro-num livro-cofre"[^\n]*#pentefino/.test(mesa), 'botão "Contratos" com cadeado na contagem das páginas, só para quem vê dados')
+  const app = require('fs').readFileSync(__dirname + '/../src/App.tsx', 'utf8')
+  ok(/rota === 'pentefino' && veDados/.test(app), 'rota #pentefino só para quem vê dados')
+})
+
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {

@@ -28,6 +28,7 @@ const { linhasCsv, dataDoArquivo } = require('./cgu-sancoes')
 const { baixarLerApagar } = require('./robo-arquivos')
 const { conferirPin, donoDaSenha } = require('./apagar')
 const { coletarGastos, itemChamaAtencao } = require('./pente-fino-gastos')
+const portal = require('./pente-fino-portal')
 
 const BASE = 'https://pncp.gov.br/api'
 const CGU = 'https://portaldatransparencia.gov.br/download-de-dados'
@@ -221,6 +222,8 @@ function analisar(compras, vencedores, sancoes, lugar, { agora = Date.now() } = 
     const o = sem(c.objeto)
     const fl = []
     const add = (peso, nivel, nome, texto) => fl.push({ peso: PESO[peso], nivel, nome, texto })
+    // alertas que já vêm prontos (contratos e pagamentos do portal do próprio cliente: pente-fino-portal.js)
+    for (const f of c.extra || []) fl.push({ peso: f.peso, nivel: f.nivel, nome: f.nome, texto: f.texto })
     const ano = Number(c.dia.slice(0, 4))
     const eleicao = anoDeEleicao(ano, lugar.tipo) ? diaEleicao(ano).toISOString().slice(0, 10) : null
     const perto = eleicao && c.dia >= new Date(Date.parse(eleicao) - 92 * 864e5).toISOString().slice(0, 10) && c.dia <= eleicao
@@ -266,7 +269,8 @@ function analisar(compras, vencedores, sancoes, lugar, { agora = Date.now() } = 
       if (vale) add('punida_vale', 'grave', 'Empresa impedida de contratar', `${r.nome}: ${desc}. A punição já valia para ${lugar.tipo === 'estado' ? 'o Governo' : 'a Prefeitura'} no dia da compra (Lei 14.133, art. 156).`)
       else add('punida_outra', 'atencao', 'Empresa punida por outro órgão', `${r.nome}: ${desc}. A punição não impede esta compra, mas é histórico ruim: conferir a entrega com cuidado.`)
     }
-    itens.push({ ...c, valor: v, link: linkDe(c), classe: classe(c.objeto), flags: fl, fornecedores: fornecedores.slice(0, 3) })
+    const { extra: _x, ...semExtra } = c
+    itens.push({ ...semExtra, valor: v, link: c.link || linkDe(c), classe: classe(c.objeto), flags: fl, fornecedores: fornecedores.slice(0, 3) })
   }
   // 8) emergência repetida e possível fracionamento (mesmo órgão, mesmo assunto)
   const STOP = new Set(['contratacao', 'emergencial', 'emergencia', 'empresa', 'especializada', 'prestacao', 'servicos', 'servico', 'continuos', 'aquisicao', 'terceirizada', 'unidades', 'termos', 'anexos', 'destinados', 'atender', 'referencia', 'conforme', 'execucao', 'material', 'materiais', 'equipamentos', 'hospitalares', 'estado', 'municipio', 'secretaria', 'complexo', 'postos', 'atividades', 'objeto', 'presente', 'necessidade', 'demanda'])
@@ -379,9 +383,16 @@ async function coletarPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agora
     if (Date.now() > ate) { parcial = true; break }
     try { vencedores[chave(c.id)] = await vencedoresDe(c) } catch { parcial = true; break }
   }
-  await db.ref(`pentefino_cache/${inst}`).set(JSON.parse(JSON.stringify({ meses, compras, vencedores, gravado_em: Date.now() })))
-  // 3) empresas punidas (CEIS e CNEP do dia), só dos CNPJs que venceram
-  const cnpjs = new Set(Object.values(vencedores).flatMap((v) => (v.res || []).map((r) => r.cnpj)))
+  await db.ref(`pentefino_cache/${inst}`).set(JSON.parse(JSON.stringify({ meses, compras, vencedores, portal_pagos: cache.portal_pagos || null, gravado_em: Date.now() })))
+  // 3) portal da transparência do próprio cliente (dono 21/12: "estado do estado, prefeitura da prefeitura")
+  const pt = await portal.coletarPortal(lugar, { buscar, cachePagos: cache.portal_pagos || {}, agora, ate: Math.max(ate, Date.now() + 4 * 60e3) })
+  const vigiaAntes = (await db.ref(`pentefino/${inst}/portal`).get()).val()
+  const vigia = portal.vigia(pt, vigiaAntes)
+  const eleicaoMun = anoDeEleicao(hoje.getUTCFullYear(), lugar.tipo) ? diaEleicao(hoje.getUTCFullYear()).toISOString().slice(0, 10) : null
+  const doPortal = portal.comprasDoPortal(pt, lugar, { eleicao: eleicaoMun })
+  if (pt && pt.ok && pt.pagos) await db.ref(`pentefino_cache/${inst}/portal_pagos`).set(JSON.parse(JSON.stringify(pt.pagos)))
+  // 4) empresas punidas (CEIS e CNEP do dia), só dos CNPJs que venceram
+  const cnpjs = new Set(Object.values({ ...vencedores, ...doPortal.vencedores }).flatMap((v) => (v.res || []).map((r) => r.cnpj)))
   const sancoes = {}
   let semCgu = null
   try {
@@ -391,20 +402,20 @@ async function coletarPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agora
       for (const [k, l] of Object.entries(s)) (sancoes[k] ||= []).push(...l)
     }
   } catch (x) { semCgu = `Os cadastros de empresas punidas da CGU não abriram hoje (${curto(x.message, 120)}).` }
-  // 4) gastos por tipo (balanço anual no Siconfi) comparados com os pares e com o ano anterior
+  // 5) gastos por tipo (balanço anual no Siconfi) comparados com os pares e com o ano anterior
   let gastos = null
   try { gastos = await coletarGastos(lugar, { buscar }) } catch (x) { gastos = { erro: `O balanço anual não abriu hoje (${curto(x.message, 120)}). Fica o último.` } }
   if (gastos.erro) { const velho = (await db.ref(`pentefino/${inst}/gastos`).get()).val(); if (velho && !velho.erro) gastos = { ...velho, aviso: gastos.erro } }
-  // 5) análise
-  const itens = analisar(lista, vencedores, sancoes, lugar, { agora })
+  // 6) análise
+  const itens = analisar([...lista, ...doPortal.compras], { ...vencedores, ...doPortal.vencedores }, sancoes, lugar, { agora })
   const comAlerta = itens.filter((i) => i.flags.length).sort((a, b) => b.risco - a.risco || b.valor - a.valor)
   const maiores = itens.filter((i) => !i.flags.length).sort((a, b) => b.valor - a.valor).slice(0, 40)
   const guardar = [...comAlerta.slice(0, 600), ...maiores].map(({ cnpj: _c, ano: _a, seq: _s, estimado: _e, homologado: _h, amparo_txt: _t, ...i }) => i)
   const pf = {
     lugar: { tipo: lugar.tipo, nome: lugar.nome, uf: lugar.uf },
-    resumo: resumir(itens), itens: guardar, gastos,
+    resumo: resumir(itens), itens: guardar, gastos, portal: vigia,
     regua: REGUA.map(({ id, nome, valor, fonte }) => ({ id, nome, valor, fonte })),
-    fonte: 'Portal Nacional de Contratações Públicas (PNCP), CGU (CEIS e CNEP) e Tesouro Nacional (Siconfi)',
+    fonte: `Portal Nacional de Contratações Públicas (PNCP), CGU (CEIS e CNEP), Tesouro Nacional (Siconfi)${vigia ? ' e ' + vigia.nome : ''}`,
     periodo: '12 meses', coletado_em: Date.now(),
     aviso: 'Os alertas são sinais para conferir, não acusação. Cada um diz de onde saiu. O PNCP só mostra o que o órgão publicou lá.',
     ...(semCgu ? { aviso_cgu: semCgu } : {}), ...(parcial ? { parcial: true } : {}),
