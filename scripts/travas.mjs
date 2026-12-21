@@ -1467,6 +1467,22 @@ await import('../src/chamada/trava.mjs')
     && (ler('src/telas/Celular.tsx').match(/<SeloCobrado i=\{/g) ?? []).length >= 4 && (ler('src/telas/ChefeMandou.tsx').match(/<SeloCobrado i=\{/g) ?? []).length >= 2)
 }
 
+// Dono 21/12: comando criado pelo "Virar comando" da Análise do time / Reunião com o time de técnicos tem "Voltar"
+{
+  const an = ler('src/telas/AnaliseIA.tsx'), app = ler('src/App.tsx'), novo = ler('src/telas/NovoItem.tsx'), dt = ler('src/telas/DadosTela.tsx')
+  trava('Virar comando da análise/reunião guarda a volta, mostra "Voltar à reunião/análise" e reabre a janela',
+    /guardarVolta\(/.test(an) && /pegarReabrir\(quadro, escopo\)/.test(an) && /Voltar à reunião/.test(an) && /Voltar à análise/.test(an)
+    && /<FaixaVoltaAnalise rota=\{rota\}/.test(app) && (novo.match(/comandoCriado\(\)/g) ?? []).length >= 2 && /saudeParaReabrir\(\)/.test(dt))
+}
+
+{
+  // dono 21/12: antes de aprovar a apresentação e dar os comandos, o chefe muda e apaga o que quiser (não é modelo pronto)
+  const ap = ler('src/telas/Apresentacao.tsx')
+  trava('Briefing da apresentação: tudo editável e apagável antes de aprovar (ações, técnicos, prazos, números, listas)',
+    /Ajustar o conteúdo/.test(ap) && /function ListaEd/.test(ap) && (ap.match(/<ListaEd /g) ?? []).length >= 5
+    && /Apagar a ação/.test(ap) && /Acrescentar ação/.test(ap) && /Apagar o número/.test(ap) && /reuniao: r, telas/.test(ap))
+}
+
 // Dono 21/12: a contagem das páginas fica fixa no topo, sem barra de rolar; "Sala de Comando" e "Início" saem do topo (Sala segue no menu)
 {
   const app = ler('src/App.tsx'), css = ler('src/estilo.css'), me = ler('src/telas/MesaEditavel.tsx')

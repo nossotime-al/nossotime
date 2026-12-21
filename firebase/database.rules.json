@@ -836,6 +836,15 @@
             }
           }
         },
+        "apresentacoes": {
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid",
+            "$id": {
+              ".write": "auth != null && auth.uid === $uid",
+              ".validate": "!newData.exists() || (newData.child('em').isNumber() && newData.child('nome').isString() && newData.child('nome').val().length <= 200 && newData.child('quadro').isString())"
+            }
+          }
+        },
         "indicadores": {
           ".read": "auth != null"
         },
