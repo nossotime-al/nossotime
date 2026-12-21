@@ -1,0 +1,208 @@
+/*
+ * Pente-fino, Diário Oficial do Estado de Alagoas (dono 21/12: "se tiver outros dados também de outros sites que tem
+ * essa transparência, coloque também"; "inclua o Diário Oficial"). O portal da transparência de AL não entregou a lista
+ * de contratos com fiscal; o Diário Oficial publica os extratos dos contratos e as portarias que nomeiam o fiscal.
+ *
+ * Fonte pública, sem chave: diario.imprensaoficial.al.gov.br/apinova/api/editions/downloadPdf/{id} (uma edição por id,
+ * ids em sequência). Roda na coleta de São Paulo, como o portal de AL.
+ *
+ * Leitura em partes (dono 21/12: "a porcentagem que leu, tal dia que leu, em tantos dias termina"): cada rodada lê as
+ * edições novas e, no tempo que sobrar, as mais antigas dos 12 meses, da mais nova para a mais velha. Cada edição lida
+ * fica guardada só com o que interessa (extratos e fiscais), então nunca é baixada de novo.
+ */
+const BASE = 'https://diario.imprensaoficial.al.gov.br/apinova/api/editions'
+const LINK = 'https://diario.imprensaoficial.al.gov.br/'
+const SEMENTE = 51503 // edição de 17/04/2026 (conferida): ponto de partida para achar a mais nova
+const MESES = ['janeiro', 'fevereiro', 'marco', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
+const espera = (ms) => new Promise((ok) => setTimeout(ok, ms))
+const sem = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim()
+const curto = (t, n) => { const s = String(t ?? '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s }
+const reaisNum = (t) => { const m = String(t || '').match(/R\$\s*([\d.]+,\d{2})/); return m ? Number(m[1].replace(/\./g, '').replace(',', '.')) : 0 }
+
+/** A edição existe? Só os cabeçalhos: o corpo não é baixado. */
+async function existe(id, buscar) {
+  try {
+    const r = await buscar(`${BASE}/downloadPdf/${id}`, { signal: AbortSignal.timeout(30e3), headers: { 'User-Agent': 'Mozilla/5.0 (painel de gestao)' } })
+    try { if (r.body && r.body.cancel) await r.body.cancel() } catch { /* nada */ }
+    return r.ok && !/html|json/i.test(String(r.headers && r.headers.get ? r.headers.get('content-type') : ''))
+  } catch { return false }
+}
+/** Id da edição mais nova: anda para frente dobrando o passo e depois aperta (aceita buracos de até 8 ids). */
+async function maisNova(desde, buscar) {
+  let ok = desde
+  let passo = 16
+  for (let k = 0; k < 14; k++) {
+    let achou = false
+    for (let b = 0; b < 8 && !achou; b++) if (await existe(ok + passo + b, buscar)) { ok = ok + passo + b; achou = true }
+    if (!achou) break
+    passo *= 2
+  }
+  // aperta de 1 em 1 até 8 ids seguidos sem edição
+  for (let falhas = 0, id = ok + 1; falhas < 8; id++) { if (await existe(id, buscar)) { ok = id; falhas = 0 } else falhas++ }
+  return ok
+}
+
+/** Texto do PDF inteiro (todas as páginas). */
+async function textoDoPdf(buf) {
+  const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs')
+  const doc = await getDocument({ data: new Uint8Array(buf), isEvalSupported: false, useSystemFonts: false, verbosity: 0 }).promise
+  const partes = []
+  for (let pg = 1; pg <= doc.numPages; pg++) {
+    const tc = await (await doc.getPage(pg)).getTextContent()
+    partes.push(tc.items.map((i) => (i.str || '') + (i.hasEOL ? '\n' : ' ')).join(''))
+  }
+  await doc.destroy()
+  return partes.join('\n')
+}
+
+/** Data da edição pelo cabeçalho ("Maceió - quinta-feira, 26 de março de 2026"). */
+function dataDaEdicao(texto) {
+  const m = sem(texto.slice(0, 4000)).toLowerCase().match(/(\d{1,2})\s+de\s+(janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\s+de\s+(20\d\d)/)
+  if (!m) return null
+  return `${m[3]}-${String(MESES.indexOf(m[2]) + 1).padStart(2, '0')}-${String(m[1]).padStart(2, '0')}`
+}
+
+/** Rótulos que encerram um campo do extrato (lista fechada: nome de empresa em maiúsculas não corta o campo). */
+const ROTULOS = 'CONTRATANTE|CONTRATADA|CONTRATADO|EMPRESA CONTRATADA|FORNECEDOR|OBJETO|VALOR GLOBAL|VALOR TOTAL|VALOR|VIGÊNCIA|VIGENCIA|PRAZO|FISCAL DO CONTRATO|GESTOR E FISCAL|GESTOR/FISCAL|FISCAL|GESTOR|DATA DA ASSINATURA|DATA|FUNDAMENTO LEGAL|FUNDAMENTAÇÃO|DOTAÇÃO ORÇAMENTÁRIA|DOTAÇÃO|PROCESSO|SIGNATÁRIOS|ASSINATURA|ÓRGÃO|ORGAO|FONTE|PROGRAMA DE TRABALHO|ELEMENTO DE DESPESA'
+/** Campo "RÓTULO: valor" dentro de um bloco, até o próximo rótulo conhecido. */
+function campo(bloco, rotulos) {
+  for (const r of rotulos) {
+    const m = bloco.match(new RegExp(`(?:^|\\s)${r}\\s*[:\\-–]\\s*([\\s\\S]{2,600}?)(?=\\s(?:${ROTULOS})\\s*[:\\-–]|$)`, 'i'))
+    if (m) return curto(m[1], 400)
+  }
+  return ''
+}
+
+/**
+ * Extratos de contrato e de aditivo, e portarias que nomeiam fiscal, de uma edição.
+ * Devolve { extratos: [{ tipo, numero, contratante, contratada, cnpj, objeto, valor, vigencia, fiscal }], fiscais: [{ contrato, nome }] }.
+ */
+function lerEdicao(texto) {
+  const t = String(texto || '').replace(/\r/g, '')
+  const extratos = []
+  const re = /EXTRATO\s+(?:DO|DE|DA)\s+(CONTRATO|TERMO\s+ADITIVO|[0-9ºª]+\s*TERMO\s+ADITIVO|ADITIVO)/gi
+  const inicios = []
+  for (let m; (m = re.exec(t));) inicios.push({ i: m.index, tipo: /ADITIVO/i.test(m[1]) ? 'aditivo' : 'contrato' })
+  for (let k = 0; k < inicios.length; k++) {
+    const fim = Math.min(k + 1 < inicios.length ? inicios[k + 1].i : t.length, inicios[k].i + 3000)
+    const bloco = t.slice(inicios[k].i, fim).replace(/\s+/g, ' ')
+    const num = (bloco.match(/(?:CONTRATO|ADITIVO)\s*(?:N[º°o.]*\s*)?([\d]{1,6}\s*\/\s*20\d\d)/i) || [])[1] || ''
+    const contratada = campo(bloco, ['CONTRATADA', 'CONTRATADO', 'EMPRESA CONTRATADA', 'FORNECEDOR'])
+    if (!contratada) continue
+    const cnpj = ((bloco.match(/\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}/) || [])[0] || '').replace(/\D/g, '')
+    const valorTxt = campo(bloco, ['VALOR GLOBAL', 'VALOR TOTAL', 'VALOR'])
+    extratos.push({
+      tipo: inicios[k].tipo, numero: num.replace(/\s+/g, ''),
+      contratante: campo(bloco, ['CONTRATANTE', 'ÓRGÃO', 'ORGAO']),
+      contratada: curto(contratada.split(/,?\s*(?:CNPJ|inscrit)/i)[0], 140), cnpj,
+      objeto: campo(bloco, ['OBJETO']), valor: reaisNum(valorTxt || bloco), vigencia: campo(bloco, ['VIGÊNCIA', 'VIGENCIA', 'PRAZO']),
+      fiscal: curto(campo(bloco, ['FISCAL DO CONTRATO', 'FISCAL', 'GESTOR E FISCAL', 'GESTOR/FISCAL']).split(/,?\s*(?:matr|cpf)/i)[0], 100),
+    })
+  }
+  // portarias: "... designar FULANO DE TAL, matrícula ..., para atuar como fiscal do Contrato nº 12/2026"
+  const fiscais = []
+  const rf = /designa[r]?\s*(?:o\s+servidor|a\s+servidora|os\s+servidores)?\s*([A-ZÁÉÍÓÚÂÊÔÃÕÇ][A-ZÁÉÍÓÚÂÊÔÃÕÇ' ]{5,80}?)[, ]+(?:matr[ií]cula|cpf|ocupante|para)[\s\S]{0,300}?fiscal[\s\S]{0,80}?contrato\s*(?:n[º°o.]*\s*)?(\d{1,6}\s*\/\s*20\d\d)/gi
+  for (let m; (m = rf.exec(t));) fiscais.push({ contrato: m[2].replace(/\s+/g, ''), nome: curto(m[1], 100) })
+  return { extratos, fiscais }
+}
+
+/**
+ * Lê o Diário Oficial em partes. cache = { mais_nova, mais_velha_janela, edicoes: { id: { dia, extratos, fiscais } } }.
+ * Nunca lança: devolve { ok, erro } para o vigia, como o portal.
+ */
+async function coletarDiario({ buscar = fetch, cache = {}, agora = Date.now(), ate = Infinity, baixar, _texto } = {}) {
+  const lerTexto = _texto || textoDoPdf
+  const tentado_em = Date.now()
+  const base = { nome: 'Diário Oficial do Estado de Alagoas', link: LINK, tentado_em }
+  const pegar = baixar || (async (id) => {
+    const r = await buscar(`${BASE}/downloadPdf/${id}`, { signal: AbortSignal.timeout(180e3), headers: { 'User-Agent': 'Mozilla/5.0 (painel de gestao)' } })
+    if (!r.ok) throw new Error(`HTTP ${r.status}`)
+    return Buffer.from(await r.arrayBuffer())
+  })
+  const edicoes = { ...(cache.edicoes || {}) }
+  const limite = new Date(agora - 365 * 864e5).toISOString().slice(0, 10)
+  let lidasAgora = 0
+  let falhas = 0
+  let parcial = false
+  try {
+    const nova = await maisNova(Math.max(Number(cache.mais_nova) || 0, SEMENTE), buscar)
+    // janela de 12 meses: começa do ponto já conhecido; senão, estima (2 edições por dia útil) e confere a data
+    let velha = Number(cache.mais_velha_janela) || 0
+    if (!velha) {
+      velha = Math.max(1, nova - 760)
+      for (let k = 0; k < 8 && Date.now() < ate; k++) {
+        let dia = null
+        try { const tx = await lerTexto(await pegar(velha)); dia = dataDaEdicao(tx) } catch { /* buraco: anda um */ }
+        if (!dia) { velha++; continue }
+        if (dia < limite) { velha += Math.max(1, Math.round((Date.parse(limite) - Date.parse(dia)) / 864e5 * 1.5)); continue }
+        if (Date.parse(dia) - Date.parse(limite) > 20 * 864e5) { velha = Math.max(1, velha - Math.round((Date.parse(dia) - Date.parse(limite)) / 864e5 * 1.5)); continue }
+        break
+      }
+    }
+    // da mais nova para a mais velha; o que já foi lido não é baixado de novo
+    for (let id = nova; id >= velha; id--) {
+      if (edicoes[id]) continue
+      if (Date.now() > ate) { parcial = true; break }
+      try {
+        const tx = await lerTexto(await pegar(id))
+        const dia = dataDaEdicao(tx)
+        if (dia && dia < limite) { velha = id + 1; break }
+        const r = lerEdicao(tx)
+        edicoes[id] = { dia: dia || '', extratos: r.extratos, fiscais: r.fiscais }
+        lidasAgora++
+      } catch (e) {
+        if (/HTTP 404/.test(String(e && e.message))) edicoes[id] = { dia: '', vazio: true }
+        else { parcial = true; falhas++ }
+      }
+      await espera(200)
+    }
+    if (!lidasAgora && falhas && !Object.keys(edicoes).length) throw new Error('nenhuma edição abriu')
+    // edições que saíram da janela de 12 meses
+    for (const [id, e] of Object.entries(edicoes)) if (Number(id) < velha || (e.dia && e.dia < limite)) delete edicoes[id]
+    const total = Math.max(1, nova - velha + 1)
+    const lidas = Object.keys(edicoes).filter((id) => Number(id) >= velha && Number(id) <= nova).length
+    const extratos = Object.values(edicoes).flatMap((e) => e.extratos || [])
+    const fiscais = Object.values(edicoes).flatMap((e) => e.fiscais || [])
+    console.log(`[pente_fino] Diário Oficial de AL: edições ${velha} a ${nova}, ${lidas} de ${total} lidas (${lidasAgora} nesta rodada), ${extratos.length} extratos, ${fiscais.length} fiscais nomeados${parcial ? ', parcial' : ''}`)
+    return { ...base, ok: true, mais_nova: nova, mais_velha_janela: velha, edicoes, total, lidas, lidas_agora: lidasAgora, parcial, extratos, fiscais }
+  } catch (e) {
+    return { ...base, ok: false, erro: `O Diário Oficial não respondeu (${curto((e && e.message) || e, 80)}).`, edicoes, lidas_agora: 0 }
+  }
+}
+
+/**
+ * Extratos viram contratos no formato do portal (comprasDoPortal), com o fiscal da portaria quando o extrato não traz.
+ * Aditivos somam ao contrato da mesma empresa e número. Contrato sem fiscal achado no Diário fica marcado, mas não
+ * vira alerta "sem fiscal" (a portaria pode ter saído antes dos 12 meses): só o portal confirma falta de fiscal.
+ */
+function contratosDoDiario(d) {
+  if (!d || !d.ok) return []
+  const fiscal = new Map(d.fiscais.map((f) => [f.contrato, f.nome]))
+  const porChave = new Map()
+  for (const e of d.extratos) {
+    const k = `${e.numero}|${sem(e.contratada).toLowerCase()}`
+    const c = porChave.get(k) || { cod: `doe-${e.numero || porChave.size}`, numero: e.numero, ano: (e.numero.split('/')[1] || ''), credor: e.contratada + (e.cnpj ? `, CNPJ ${e.cnpj}` : ''), objeto: e.objeto, ini: '', fim: '', assinado: '', valor: 0, orgao: e.contratante || 'Outros órgãos', fiscal: '', fiscal_desconhecido: true, fonte: 'diario' }
+    c.valor += e.valor || 0
+    if (!c.objeto && e.objeto) c.objeto = e.objeto
+    const f = e.fiscal || fiscal.get(e.numero) || ''
+    if (f) { c.fiscal = f; c.fiscal_desconhecido = false }
+    porChave.set(k, c)
+  }
+  return [...porChave.values()]
+}
+
+/** O que a página mostra do Diário: abriu, quanto já foi lido (leitura em partes) e o que achou. */
+function vigiaDiario(d, antes) {
+  if (!d) return null
+  if (!d.ok) return { nome: d.nome, link: d.link, ok: false, tentado_em: d.tentado_em, erro: d.erro, fechado_desde: (antes && antes.fechado_desde) || d.tentado_em, lido_em: antes && antes.lido_em }
+  const rodadas = [...((antes && antes.leitura && antes.leitura.rodadas) || []), { dia: d.tentado_em, edicoes: d.lidas_agora }].slice(-15)
+  const ritmo = rodadas.slice(-5).map((r) => r.edicoes).filter((n) => n > 0)
+  const porDia = ritmo.length ? ritmo.reduce((a, b) => a + b, 0) / ritmo.length : 0
+  const faltam = Math.max(0, d.total - d.lidas)
+  return {
+    nome: d.nome, link: d.link, ok: true, tentado_em: d.tentado_em, lido_em: d.tentado_em, contratos: d.extratos.length, fiscais: d.fiscais.length, parcial: d.parcial,
+    leitura: { unidade: 'edições', total: d.total, lidos: d.lidas, pct: Math.round((d.lidas / d.total) * 100), pct_dia: Math.round((porDia / d.total) * 100), rodadas: rodadas.map((r) => ({ dia: r.dia, meses: r.edicoes })), dias_para_terminar: faltam <= 0 ? 0 : porDia > 0 ? Math.ceil(faltam / porDia) : null },
+  }
+}
+
+module.exports = { coletarDiario, lerEdicao, dataDaEdicao, contratosDoDiario, vigiaDiario, maisNova, LINK }

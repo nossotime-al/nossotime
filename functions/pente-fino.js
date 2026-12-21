@@ -29,6 +29,7 @@ const { baixarLerApagar } = require('./robo-arquivos')
 const { conferirPin, donoDaSenha } = require('./apagar')
 const { coletarGastos, itemChamaAtencao } = require('./pente-fino-gastos')
 const portal = require('./pente-fino-portal')
+const diario = require('./pente-fino-diario')
 
 const BASE = 'https://pncp.gov.br/api'
 const CGU = 'https://portaldatransparencia.gov.br/download-de-dados'
@@ -386,8 +387,19 @@ async function coletarPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agora
   await db.ref(`pentefino_cache/${inst}`).set(JSON.parse(JSON.stringify({ meses, compras, vencedores, portal_pagos: cache.portal_pagos || null, gravado_em: Date.now() })))
   // 3) portal da transparência do próprio cliente (dono 21/12: "estado do estado, prefeitura da prefeitura")
   const pt = await portal.coletarPortal(lugar, { buscar, cachePagos: cache.portal_pagos || {}, agora, ate: Math.max(ate, Date.now() + 4 * 60e3) })
+  // 3b) Diário Oficial do Estado (dono 21/12: "inclua o Diário Oficial"): extratos de contratos e fiscais nomeados,
+  // lidos em partes pela coleta de São Paulo. Só o Estado de AL por enquanto (o Diário de cada cliente entra aqui).
+  let dio = null
+  if (lugar.tipo === 'estado' && String(lugar.codigo).slice(0, 2) === '27') {
+    const cacheD = (await db.ref(`pentefino_cache/${inst}/diario`).get()).val() || {}
+    dio = await diario.coletarDiario({ buscar, cache: cacheD, agora, ate: Math.max(ate, Date.now() + 5 * 60e3) })
+    if (dio.ok) await db.ref(`pentefino_cache/${inst}/diario`).set(JSON.parse(JSON.stringify({ mais_nova: dio.mais_nova, mais_velha_janela: dio.mais_velha_janela, edicoes: dio.edicoes })))
+    const doDiario = diario.contratosDoDiario(dio)
+    if (pt && pt.ok && doDiario.length) { pt.contratos = [...(pt.contratos || []), ...doDiario]; pt.somar_pncp = true; pt.fontes_contrato = 'no portal, no Diário Oficial nem no PNCP' }
+  }
   const vigiaAntes = (await db.ref(`pentefino/${inst}/portal`).get()).val()
   const vigia = portal.vigia(pt, vigiaAntes)
+  const vigiaDio = dio ? diario.vigiaDiario(dio, (await db.ref(`pentefino/${inst}/diario`).get()).val()) : null
   const eleicaoMun = anoDeEleicao(hoje.getUTCFullYear(), lugar.tipo) ? diaEleicao(hoje.getUTCFullYear()).toISOString().slice(0, 10) : null
   const doPortal = portal.comprasDoPortal(pt, lugar, { eleicao: eleicaoMun, contratadosPncp: Object.values(vencedores).flatMap((v) => v.res || []) })
   if (pt && pt.ok && pt.pagos) await db.ref(`pentefino_cache/${inst}/portal_pagos`).set(JSON.parse(JSON.stringify(pt.pagos)))
@@ -413,7 +425,7 @@ async function coletarPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agora
   const guardar = [...comAlerta.slice(0, 600), ...maiores].map(({ cnpj: _c, ano: _a, seq: _s, estimado: _e, homologado: _h, amparo_txt: _t, ...i }) => i)
   const pf = {
     lugar: { tipo: lugar.tipo, nome: lugar.nome, uf: lugar.uf },
-    resumo: resumir(itens), itens: guardar, gastos, portal: vigia,
+    resumo: resumir(itens), itens: guardar, gastos, portal: vigia, diario: vigiaDio,
     regua: REGUA.map(({ id, nome, valor, fonte }) => ({ id, nome, valor, fonte })),
     fonte: `Portal Nacional de Contratações Públicas (PNCP), CGU (CEIS e CNEP), Tesouro Nacional (Siconfi)${vigia ? ' e ' + vigia.nome : ''}`,
     periodo: '12 meses', coletado_em: Date.now(),

@@ -84,17 +84,29 @@ function urlConsulta(de, ate, campos, limit, offset) {
 }
 async function consultar(de, ate, campos, buscar) {
   const rows = []
-  for (let offset = 0; offset < 50000; offset += 5000) {
+  for (let offset = 0; offset < 50000; offset += 1000) {
     let j = null
     for (let i = 0; i < 4 && !j; i++) {
-      const r = await buscar(urlConsulta(de, ate, campos, 5000, offset), { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, signal: AbortSignal.timeout(90000) }).catch(() => null)
+      const r = await buscar(urlConsulta(de, ate, campos, 1000, offset), { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, signal: AbortSignal.timeout(150000) }).catch(() => null)
       if (r && r.ok) j = await r.json().catch(() => null)
       if (!j) await espera(4000 * (i + 1))
     }
     if (!j) throw new Error('O Portal da Transparência de Alagoas não respondeu (ele só abre de dentro do Brasil)')
     const lote = Array.isArray(j) ? j : j.rows || []
     rows.push(...lote)
-    if (lote.length < 5000) break
+    if (lote.length < 1000) break
+  }
+  return rows
+}
+/**
+ * Dono 21/12 ("corrija todas as falhas com trava"): a consulta do ano inteiro passou de 80 s e o portal derrubou a
+ * coleta das 6h. Agora pede um mês por vez (1.000 linhas por pedido) e soma: o portal aguenta pedidos pequenos.
+ */
+async function consultarPorMes(de, ate, campos, buscar) {
+  const rows = []
+  for (let m = new Date(de.getFullYear(), de.getMonth(), 1); m <= ate; m = new Date(m.getFullYear(), m.getMonth() + 1, 1)) {
+    const fimMes = new Date(m.getFullYear(), m.getMonth() + 1, 0)
+    rows.push(...await consultar(dd(m < de ? de : m), dd(fimMes > ate ? ate : fimMes), campos, buscar))
   }
   return rows
 }
@@ -111,9 +123,9 @@ async function coletarDespesaEstado(lugar, { buscar = fetch, hoje = new Date() }
   const ini = new Date(ano, 0, 1)
   const fimAntes = new Date(ano - 1, fim.getMonth(), fim.getMonth() === 1 ? Math.min(fim.getDate(), 28) : fim.getDate())
   const [ro, rf, roAntes] = [
-    await consultar(dd(ini), dd(fim), ['orgao_descricao', 'descricao_natureza2', 'descricao_natureza3'], buscar),
-    await consultar(dd(ini), dd(fim), ['pt_funcao_id__descricao_funcao'], buscar),
-    await consultar(dd(new Date(ano - 1, 0, 1)), dd(fimAntes), ['orgao_descricao', 'descricao_natureza2', 'descricao_natureza3'], buscar).catch(() => []),
+    await consultarPorMes(ini, fim, ['orgao_descricao', 'descricao_natureza2', 'descricao_natureza3'], buscar),
+    await consultarPorMes(ini, fim, ['pt_funcao_id__descricao_funcao'], buscar),
+    await consultarPorMes(new Date(ano - 1, 0, 1), fimAntes, ['orgao_descricao', 'descricao_natureza2', 'descricao_natureza3'], buscar).catch(() => []),
   ]
   const { orgaos, total, pessoal } = lerOrgaos(ro)
   if (!orgaos.length || !total.empenhado) throw new Error('O Portal de Alagoas não trouxe despesas deste ano')
@@ -131,4 +143,4 @@ async function coletarDespesaEstado(lugar, { buscar = fetch, hoje = new Date() }
   }
 }
 
-module.exports = { coletarDespesaEstado, lerOrgaos, lerFuncoes, urlConsulta, semCodigo, titulo }
+module.exports = { consultarPorMes, coletarDespesaEstado, lerOrgaos, lerFuncoes, urlConsulta, semCodigo, titulo }

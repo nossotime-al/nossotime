@@ -24,11 +24,22 @@ type Item = {
 }
 type Gasto = { elemento: number; nome: string; nome_oficial: string; valor: number; por_habitante: number; mediana: number; posicao: number | null; de: number; variacao: number | null; sinais: string[]; nivel: 'grave' | 'atencao' | 'ok'; explica: string | null }
 /** Leitura em partes do portal (dono 21/12): quanto já foi lido, o que cada dia leu e em quantos dias termina. */
-type Leitura = { total: number; lidos: number; pct: number; pct_dia: number; dias_para_terminar: number | null; rodadas: { dia: number; meses: number }[] }
+type Leitura = { unidade?: string; total: number; lidos: number; pct: number; pct_dia: number; dias_para_terminar: number | null; rodadas: { dia: number; meses: number }[] }
 function textoLeitura(l: Leitura) {
-  if (l.pct >= 100) return 'Leitura completa: 100% dos 12 meses.'
+  const de = l.unidade === 'edições' ? 'das edições dos 12 meses' : 'dos 12 meses'
+  if (l.pct >= 100) return `Leitura completa: 100% ${de}.`
   const fim = l.dias_para_terminar ? ` No ritmo de ${l.pct_dia}% por dia, termina em ${l.dias_para_terminar} ${l.dias_para_terminar === 1 ? 'dia' : 'dias'}.` : ''
-  return `Dados grandes, lidos em partes: ${l.pct}% dos 12 meses já lidos.${fim}`
+  return `Dados grandes, lidos em partes: ${l.pct}% ${de} já lidos.${fim}`
+}
+/** Barra da leitura em partes, com a data e a parte que cada rodada leu. */
+function LeituraEmPartes({ l }: { l: Leitura }) {
+  return (
+    <div className="pf-leit" aria-label={`Leitura: ${l.pct}% lido`}>
+      <div className="pf-leit-barra" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={l.pct}><span style={{ width: `${l.pct}%` }} /></div>
+      <p className="pf-sub">{textoLeitura(l)}</p>
+      <div className="pf-leit-dias">{l.rodadas.slice(-7).map((r) => <span key={r.dia} className="pf-chip n">{quando(r.dia)}: +{Math.round((r.meses / l.total) * 100)}%</span>)}</div>
+    </div>
+  )
 }
 type Vigia = { nome: string; link: string; ok: boolean; tentado_em: number; lido_em?: number; contratos?: number; meses_pagos?: number; erro?: string; fechado_desde?: number; aviso?: string; parcial?: boolean; leitura?: Leitura }
 export type PenteFinoDados = {
@@ -36,7 +47,7 @@ export type PenteFinoDados = {
   lugar: { tipo: 'estado' | 'municipio'; nome: string; uf: string }
   resumo: { compras: number; valor: number; graves: number; atencao: number; sem_alerta: number; valor_graves: number; pode_esperar: { n: number; valor: number; daria: Eq[] }; por_alerta: { nome: string; n: number; valor: number }[]; secretarias: { sec: string; nome: string; n: number; valor: number; graves: number; alertas: number }[] }
   itens: Item[]; gastos: null | { ano: number; grupo: string; comparados: number; total: number; itens: Gasto[]; alertas: number; fonte: string; erro?: string; aviso?: string }
-  portal?: Vigia | null; regua: { id: string; nome: string; valor: number; fonte: string }[]
+  portal?: Vigia | null; diario?: Vigia | null; regua: { id: string; nome: string; valor: number; fonte: string }[]
   fonte: string; periodo: string; coletado_em: number; aviso: string; aviso_cgu?: string; parcial?: boolean
 }
 
@@ -304,6 +315,7 @@ function Fontes({ d }: { d: PenteFinoDados }) {
     ['Nota de risco', 'Cada sinal pesa na nota de 0 a 100. Grave: o que a lei proíbe ou já deu errado. De olho: o que merece pergunta.'],
   ]
   const v = d.portal
+  const dio = d.diario
   return (
     <section className="pf-fontes">
       <div className="pf-passos">{passos.map(([t, x], k) => <div key={t} className="pf-cart pf-passo"><i>{k + 1}</i><b>{t}</b><p>{x}</p></div>)}</div>
@@ -314,11 +326,10 @@ function Fontes({ d }: { d: PenteFinoDados }) {
         <div className="pf-vig"><span className={'pf-chip ' + (d.gastos?.erro ? 'atencao' : 'ok')}>{d.gastos?.erro ? 'Não abriu' : 'Abriu'}</span><b>Tesouro Nacional, balanço anual</b><span className="pf-sub">{d.gastos?.erro ?? d.gastos?.aviso ?? (d.gastos ? `ano ${d.gastos.ano}` : 'só o chefe vê')}</span></div>
         {v && <div className="pf-vig"><span className={'pf-chip ' + (v.ok ? 'ok' : 'grave')}>{v.ok ? 'Abriu' : 'Fechado'}</span><b><a href={v.link} target="_blank" rel="noopener noreferrer">{v.nome}</a></b>
           <span className="pf-sub">{v.ok ? `${num(v.contratos ?? 0)} contratos e ${v.meses_pagos ?? 0} meses de pagamentos lidos em ${quando(v.lido_em)}${v.parcial ? ' · o resto entra na próxima rodada' : ''}${v.aviso ? ` · ${v.aviso}` : ''}` : `${v.erro} Tentando todo dia desde ${quando(v.fechado_desde)}${v.lido_em ? `; última leitura em ${quando(v.lido_em)}` : ''}.`}</span></div>}
-        {v?.ok && v.leitura && <div className="pf-leit" aria-label={`Leitura do portal: ${v.leitura.pct}% lido`}>
-          <div className="pf-leit-barra" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={v.leitura.pct}><span style={{ width: `${v.leitura.pct}%` }} /></div>
-          <p className="pf-sub">{textoLeitura(v.leitura)}</p>
-          <div className="pf-leit-dias">{v.leitura.rodadas.slice(-7).map((r) => <span key={r.dia} className="pf-chip n">{quando(r.dia)}: +{Math.round((r.meses / v.leitura!.total) * 100)}%</span>)}</div>
-        </div>}
+        {v?.ok && v.leitura && <LeituraEmPartes l={v.leitura} />}
+        {dio && <div className="pf-vig"><span className={'pf-chip ' + (dio.ok ? 'ok' : 'grave')}>{dio.ok ? 'Abriu' : 'Fechado'}</span><b><a href={dio.link} target="_blank" rel="noopener noreferrer">{dio.nome}</a></b>
+          <span className="pf-sub">{dio.ok ? `${num(dio.contratos ?? 0)} extratos de contratos lidos em ${quando(dio.lido_em)}${dio.parcial ? ' · o resto entra na próxima rodada' : ''}` : `${dio.erro} Tentando todo dia desde ${quando(dio.fechado_desde)}.`}</span></div>}
+        {dio?.ok && dio.leitura && <LeituraEmPartes l={dio.leitura} />}
       </div>
       <div className="pf-cart pf-lst">
         <h3>Régua do "daria para"</h3>
