@@ -3474,6 +3474,7 @@ PORTARIA Nº 99 O Secretário resolve designar JOSE DOS SANTOS, matrícula 456, 
   ok(r429.lidas_agora === 1, 'pedido limitado (HTTP 429) espera e tenta de novo')
   ok(/page\.cleanup\(\)/.test(require('fs').readFileSync(__dirname + '/pente-fino-diario.js', 'utf8')), 'cada página do PDF sai da memória depois de lida')
   ok(/Date\.now\(\) \+ 20 \* 60e3/.test(src) && /salvar: guardarDiario/.test(src), 'o Diário tem no máximo 20 minutos por rodada e guarda no caminho')
+  ok(src.indexOf('diario.coletarDiario(') > 0 && src.indexOf('diario.coletarDiario(') < src.indexOf('await comprasDoMes(') && src.indexOf('diario.coletarDiario(') < src.indexOf('portal.coletarPortal('), 'o Diário vai primeiro na rodada do Estado (no fim só sobravam 5 minutos)')
   ok(src.includes('diario.coletarDiario(') && src.includes('diario: vigiaDio'), 'o robô do pente-fino lê o Diário e grava o vigia')
 })
 

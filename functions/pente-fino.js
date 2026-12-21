@@ -359,6 +359,17 @@ async function coletarPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agora
   const vencedores = cache.vencedores || {}
   const hoje = new Date(agora)
   let parcial = false
+  // 0) Diário Oficial do Estado (dono 21/12: "inclua o Diário Oficial"; "lê o que der para ler hoje"): extratos de
+  // contratos e fiscais nomeados, lidos em partes pela coleta de São Paulo. Vai PRIMEIRO, com o prazo da rodada
+  // (18 min), porque no fim só sobravam 5 min (21/12: 26 edições). Compras e portal guardam o que leram e continuam.
+  let dio = null
+  if (lugar.tipo === 'estado' && String(lugar.codigo).slice(0, 2) === '27') {
+    const cacheD = (await db.ref(`pentefino_cache/${inst}/diario`).get()).val() || {}
+    const guardarDiario = (x) => db.ref(`pentefino_cache/${inst}/diario`).set(JSON.parse(JSON.stringify({ mais_nova: x.mais_nova, mais_velha_janela: x.mais_velha_janela, edicoes: x.edicoes })))
+    // até 20 minutos por rodada, guardando a cada 10 edições
+    dio = await diario.coletarDiario({ buscar, cache: cacheD, agora, ate: Math.min(ate, Date.now() + 20 * 60e3), salvar: guardarDiario })
+    if (dio.ok) await guardarDiario(dio)
+  }
   // 1) compras dos 12 meses: os 2 meses mais novos sempre de novo; os outros só se ainda não foram lidos
   const validos = new Set()
   for (let m = 0; m < 12; m++) {
@@ -387,18 +398,9 @@ async function coletarPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agora
   await db.ref(`pentefino_cache/${inst}`).set(JSON.parse(JSON.stringify({ meses, compras, vencedores, portal_pagos: cache.portal_pagos || null, gravado_em: Date.now() })))
   // 3) portal da transparência do próprio cliente (dono 21/12: "estado do estado, prefeitura da prefeitura")
   const pt = await portal.coletarPortal(lugar, { buscar, cachePagos: cache.portal_pagos || {}, agora, ate: Math.max(ate, Date.now() + 4 * 60e3) })
-  // 3b) Diário Oficial do Estado (dono 21/12: "inclua o Diário Oficial"): extratos de contratos e fiscais nomeados,
-  // lidos em partes pela coleta de São Paulo. Só o Estado de AL por enquanto (o Diário de cada cliente entra aqui).
-  let dio = null
-  if (lugar.tipo === 'estado' && String(lugar.codigo).slice(0, 2) === '27') {
-    const cacheD = (await db.ref(`pentefino_cache/${inst}/diario`).get()).val() || {}
-    const guardarDiario = (x) => db.ref(`pentefino_cache/${inst}/diario`).set(JSON.parse(JSON.stringify({ mais_nova: x.mais_nova, mais_velha_janela: x.mais_velha_janela, edicoes: x.edicoes })))
-    // até 20 minutos por rodada (o resto da coleta não pode esperar), guardando a cada 10 edições
-    dio = await diario.coletarDiario({ buscar, cache: cacheD, agora, ate: Math.min(Math.max(ate, Date.now() + 5 * 60e3), Date.now() + 20 * 60e3), salvar: guardarDiario })
-    if (dio.ok) await guardarDiario(dio)
-    const doDiario = diario.contratosDoDiario(dio)
-    if (pt && pt.ok && doDiario.length) { pt.contratos = [...(pt.contratos || []), ...doDiario]; pt.somar_pncp = true; pt.fontes_contrato = 'no portal, no Diário Oficial nem no PNCP' }
-  }
+  // 3b) o Diário já foi lido no começo da rodada; os contratos dele entram junto com os do portal
+  const doDiario = dio ? diario.contratosDoDiario(dio) : []
+  if (pt && pt.ok && doDiario.length) { pt.contratos = [...(pt.contratos || []), ...doDiario]; pt.somar_pncp = true; pt.fontes_contrato = 'no portal, no Diário Oficial nem no PNCP' }
   const vigiaAntes = (await db.ref(`pentefino/${inst}/portal`).get()).val()
   const vigia = portal.vigia(pt, vigiaAntes)
   const vigiaDio = dio ? diario.vigiaDiario(dio, (await db.ref(`pentefino/${inst}/diario`).get()).val()) : null
