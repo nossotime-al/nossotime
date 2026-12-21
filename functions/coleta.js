@@ -793,6 +793,18 @@ const FONTES = [
     },
   },
   {
+    // Pente-fino dos contratos (dono 21/12): página exclusiva dos chefes, com senha. O pente-fino inteiro fica em
+    // pentefino/{inst} (fechado no banco; só a função penteFino entrega, depois da senha e do cargo). Aqui volta só a
+    // contagem de compras conferidas (functions/pente-fino.js).
+    id: 'pente_fino',
+    nome: 'Pente-fino dos contratos',
+    async coletar(lugar, { base, db: banco, limiteMs }) {
+      const inst = String(base).split('/')[1]
+      const prazoMs = Math.max(60e3, Math.round((limiteMs || LIMITE_MIN.pente_fino * 60e3) * 0.8))
+      return require('./pente-fino').coletarPenteFino(lugar, { db: banco(), inst, prazoMs })
+    },
+  },
+  {
     // Sugestão 25 (dono 15/12, opção A): gasto com educação (mínimos da lei do Anexo 14 do Siconfi, gerado pelo SIOPE,
     // e gasto por aluno) e merenda escolar (PNAE) mês a mês, que as transferências da União já leram. Fica por último
     // na lista e espera as transferências (DEPOIS), para pegar a merenda desta mesma rodada (functions/educacao-gasto.js).
@@ -1420,7 +1432,7 @@ const DEPOIS = { pni: 'sinasc', educacao_gasto: 'transferencias_federais' } // a
 // raio-x: na sonda de 11/12 cada fonte levou de 2 a 90 segundos; o limite dá folga sem passar da trava da coleta diária
 const LIMITE_MIN = { indice_icms: 25, pni: 40, sisvan: 60, educacao_inep: 20, repasses_estado: 15, cadunico: 15, emendas: 15,
   rx_hospitais: 3, rx_estrutura: 3, rx_producao: 3, rx_evitaveis: 2, rx_vida: 3, rx_doencas: 4, rx_cancer: 2, rx_aps: 3, rx_planos: 3,
-  transferencias_federais: 8, convenios_federais: 5, beneficios_federais: 5, compras_pncp: 8, educacao_gasto: 5, emprego_caged: 45, seguranca_sinesp: 20, cauc: 5, obras_federais: 12, emendas_pix: 12, cvli_bairros: 5, educacao_aprendizagem: 10, contas_mandato: 8, chuva_defesa_civil: 3, boletins_sesau: 12, presidios: 6, homicidios: 3, guarda_municipal: 4, risco_geologico: 3, seca_monitor: 2, frota_veiculos: 4, transito_obitos: 3, censo_favelas: 3, censo_saneamento: 3, arrecadacao_propria: 3, servidores_vinculo: 3, munic_estrutura: 5, producao_agro: 3, empresas_cempre: 3, desemprego_pnad: 2, comex: 4, fundo_a_fundo: 6, propostas_convenio: 6, previdencia_isp: 4, ifgf: 5, divida_ativa: 4, impostos_comparados: 6, censo_precarios: 4, programas_abertos: 8, sinisa_residuos: 6, sinisa_agua_esgoto: 8, agricultura_familiar: 5, convivencia_scfv: 5, despesa_estado: 8, royalties: 4, queimadas: 10, credito_rural: 8, mcmv: 5, aeroporto: 25, vaar: 5, cadastur: 10, rouanet: 5, conab_agro: 5, disque100: 45, ips_brasil: 6, idsc: 5, empresas_cnpj: 55, tempo_abertura: 4, enem_escolas: 50, ivs_idhm: 20, seguranca_alimentar: 5, sisagua: 45, empregos_publicos: 5, acidentes_prf: 15, mapbiomas: 20, patrimonio_iphan: 4, zarc: 30, sancoes_cgu: 6, rgp_pesca: 10, anuario_fbsp: 6, transparencia_pntp: 8, balneabilidade: 10 }
+  transferencias_federais: 8, convenios_federais: 5, beneficios_federais: 5, compras_pncp: 8, pente_fino: 25, educacao_gasto: 5, emprego_caged: 45, seguranca_sinesp: 20, cauc: 5, obras_federais: 12, emendas_pix: 12, cvli_bairros: 5, educacao_aprendizagem: 10, contas_mandato: 8, chuva_defesa_civil: 3, boletins_sesau: 12, presidios: 6, homicidios: 3, guarda_municipal: 4, risco_geologico: 3, seca_monitor: 2, frota_veiculos: 4, transito_obitos: 3, censo_favelas: 3, censo_saneamento: 3, arrecadacao_propria: 3, servidores_vinculo: 3, munic_estrutura: 5, producao_agro: 3, empresas_cempre: 3, desemprego_pnad: 2, comex: 4, fundo_a_fundo: 6, propostas_convenio: 6, previdencia_isp: 4, ifgf: 5, divida_ativa: 4, impostos_comparados: 6, censo_precarios: 4, programas_abertos: 8, sinisa_residuos: 6, sinisa_agua_esgoto: 8, agricultura_familiar: 5, convivencia_scfv: 5, despesa_estado: 8, royalties: 4, queimadas: 10, credito_rural: 8, mcmv: 5, aeroporto: 25, vaar: 5, cadastur: 10, rouanet: 5, conab_agro: 5, disque100: 45, ips_brasil: 6, idsc: 5, empresas_cnpj: 55, tempo_abertura: 4, enem_escolas: 50, ivs_idhm: 20, seguranca_alimentar: 5, sisagua: 45, empregos_publicos: 5, acidentes_prf: 15, mapbiomas: 20, patrimonio_iphan: 4, zarc: 30, sancoes_cgu: 6, rgp_pesca: 10, anuario_fbsp: 6, transparencia_pntp: 8, balneabilidade: 10 }
 const LIMITE_PADRAO = 10
 /** 17/12 (dono: "Pode consertar", obras federais): um único número inválido (NaN ou infinito) em qualquer fonte fazia o
  * banco recusar o dado inteiro ("value argument contains NaN") e a fonte ficava sem atualizar. Antes de gravar, todo número
@@ -1622,7 +1634,13 @@ function fecharFilhos() { for (const c of FILHOS.values()) { try { c.proc.kill('
 // resumo de cada instituição desde o começo: se o job chegar perto do limite de tempo, coleta-rodar.js fecha com o que já tem
 const RESUMOS = new Map()
 
+// Fontes com robô próprio (não rodam na coleta geral das 6h; têm workflow só delas). Dono 21/12: o pente-fino dos
+// contratos "tem que ter um robô só pra isso" (.github/workflows/pente-fino.yml pede ao job de São Paulo FONTES=pente_fino).
+const ROBO_PROPRIO = ['pente_fino']
 async function rodada(soInst, opcoes) {
+  const pedidas = (opcoes && opcoes.fontes) || FONTES
+  opcoes = { ...(opcoes || {}), fontes: pedidas.filter((f) => (opcoes && opcoes.comRoboProprio) || !ROBO_PROPRIO.includes(f.id)) }
+  delete opcoes.comRoboProprio
   const clientes = Object.values((await db().ref('timeadm/clientes').get()).val() || {}).filter((c) => c && c.id && c.status !== 'suspenso' && !c.demo)
   const grupos = {}
   for (const c of clientes) (grupos[instituicaoDe(c)] ||= []).push(c)
@@ -1780,4 +1798,4 @@ functions.http('coletaDados', async (req, res) => {
   } catch (x) { console.error(x); res.status(500).send(String(x.message || x)) }
 })
 
-module.exports = { indicesDe, icmsDasLinhas, PESADAS, PESADAS_JUNTAS, EM_CURSO, RESUMOS, fecharFilhos, noFilho, semNumeroInvalido, REGIAO_BRASIL, URL_ATUALIZAR_BR, atualizarNoBrasil, contaDoProjeto, naBrasil, QUADROS, FILAS, LIMITE_MIN, DEPOIS, SO_COLETA_DIARIA, SO_DO_BRASIL, precisaColetar, comLimite, coletarInstituicao, cotasDoAno, coletarFonteAgora, separarImpostos, areasDoAnexo2, nomeDoLugar, ufDoTexto, instituicaoDe, acharLugar, FONTES, rodada, valor, destinoBate, titulo }
+module.exports = { ROBO_PROPRIO, indicesDe, icmsDasLinhas, PESADAS, PESADAS_JUNTAS, EM_CURSO, RESUMOS, fecharFilhos, noFilho, semNumeroInvalido, REGIAO_BRASIL, URL_ATUALIZAR_BR, atualizarNoBrasil, contaDoProjeto, naBrasil, QUADROS, FILAS, LIMITE_MIN, DEPOIS, SO_COLETA_DIARIA, SO_DO_BRASIL, precisaColetar, comLimite, coletarInstituicao, cotasDoAno, coletarFonteAgora, separarImpostos, areasDoAnexo2, nomeDoLugar, ufDoTexto, instituicaoDe, acharLugar, FONTES, rodada, valor, destinoBate, titulo }

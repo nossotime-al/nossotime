@@ -1,0 +1,269 @@
+/*
+ * Pente-fino, parte do PORTAL DA TRANSPARÊNCIA do próprio cliente (dono 21/12: "tem que consultar no portal da
+ * transparência de cada estrutura também, estado do estado, prefeitura da prefeitura"; "incluir tudo que der, do
+ * portal deles e de fora se for preciso, mas que isso não deixe de ser pego, tem que ser super vigiado").
+ *
+ * Cada cliente tem o seu portal em PORTAIS (pelo código IBGE). Para um cliente novo, somar a entrada dele aqui.
+ *
+ * Prefeitura de Maceió (portal novo, portal.transparencia.maceio.al.gov.br, que busca os dados em
+ * api.transparencia.maceio.al.gov.br/transparencia-api/api/transparencia; os mesmos pedidos que a página faz):
+ *  - POST /contrato/ {anoContrato}            contratos do ano (credor, objeto, vigência, valor, órgão, fiscal);
+ *  - GET  /credores_pago/?anoSchema&periodoInicial=AAAA-MM-DD&periodoFinal=   pagamentos do período (um por
+ *    ordem de pagamento: credor, unidade gestora, valor pago e anulado). ~40 s por mês: cada mês fechado é lido
+ *    uma vez e guardado somado por credor (pentefino_cache/{inst}/portal_pagos/{AAAA-MM}).
+ * Governo de Alagoas (transparencia.al.gov.br): o portal não abre de máquinas de nuvem, nem da coleta em São Paulo.
+ * O robô tenta todo dia e o vigia mostra na página desde quando está fechado (nada é inventado no lugar).
+ *
+ * Alertas que saem daqui (mesma régua da página: sinal para conferir, não acusação):
+ *  - Contrato sem fiscal informado (Lei 14.133, art. 117);
+ *  - Publicidade (mais de R$ 1 mi) e, em ano de eleição do cliente, perto do voto;
+ *  - Festa, evento, show ou buffet;
+ *  - Aluguel alto pago a pessoa física;
+ *  - Pago a empresa sem contrato publicado no portal (R$ 1 mi ou mais em 12 meses);
+ *  - Pago acima do valor dos contratos publicados da empresa.
+ */
+const { secretariaDe } = require('./pncp')
+
+const PORTAIS = {
+  2704302: {
+    nome: 'Portal da Transparência da Prefeitura de Maceió',
+    tipo: 'maceio',
+    base: 'https://api.transparencia.maceio.al.gov.br/transparencia-api/api/transparencia',
+    link: 'https://portal.transparencia.maceio.al.gov.br/portal/compras/contratos-vigentes',
+  },
+  27: {
+    nome: 'Portal da Transparência do Governo de Alagoas',
+    tipo: 'alagoas',
+    base: 'http://transparencia.al.gov.br',
+    link: 'https://transparencia.al.gov.br/despesa/despesas-por-contratos/',
+  },
+}
+const portalDe = (lugar) => PORTAIS[lugar.tipo === 'estado' ? String(lugar.codigo).slice(0, 2) : String(lugar.codigo)] || null
+
+const sem = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim()
+const curto = (t, n) => { const s = String(t ?? '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s }
+const reais = (v) => (v >= 1e9 ? `R$ ${(v / 1e9).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} bi` : v >= 1e6 ? `R$ ${(v / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mi` : `R$ ${Math.round(v).toLocaleString('pt-BR')}`)
+const espera = (ms) => new Promise((ok) => setTimeout(ok, ms))
+const so = (t) => String(t || '').replace(/\D/g, '')
+
+/** CNPJ ou CPF escrito no meio do nome do credor ("EMPRESA X, CNPJ 03.598.189/0002-35"). */
+function documentoNoNome(t) {
+  const s = String(t || '')
+  const cnpj = s.match(/\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}/)
+  if (cnpj) return { tipo: 'cnpj', doc: so(cnpj[0]) }
+  if (/\bcpf\b/i.test(s) || /\d{3}\.\d{3}\.\d{3}-\d{2}/.test(s)) return { tipo: 'cpf', doc: '' }
+  return null
+}
+/** Nome do credor sem o documento e sem o que vem depois ("(Contrato nº...)", ", inscrita no CNPJ..."). */
+function nomeCredor(t) {
+  return curto(String(t || '').split(/,|\s[-–—]\s*(cpf|cnpj)|\(|\binscrit|\bcnpj\b|\bcpf\b/i)[0].replace(/^\s*(o|a)\s+/i, ''), 120)
+}
+/** Chave de comparação do credor: sem acento, sem "ltda/me/epp/s.a." e só as 4 primeiras palavras. */
+function chaveCredor(t) {
+  return sem(nomeCredor(t)).replace(/[^a-z0-9 ]/g, ' ').replace(/\b(ltda|me|epp|eireli|s ?a|cia|e|de|da|do|das|dos)\b/g, ' ').split(/\s+/).filter(Boolean).slice(0, 4).join(' ')
+}
+const PALAVRA_FRACA = new Set(['ltda', 'me', 'epp', 'eireli', 'sa', 'cia', 'de', 'da', 'do', 'das', 'dos', 'e', 'em', 'servicos', 'servico', 'comercio', 'empresa', 'agencia', 'grupo', 'brasil', 'maceio', 'alagoas', 'nordeste', 'construcoes', 'engenharia', 'distribuidora'])
+/** Palavras fortes do nome do credor (para casar "AGENCIA UM BCA PROPAGANDA LTDA" com "BCA PROPAGANDA LTDA"). */
+const palavras = (t) => new Set(sem(nomeCredor(t)).replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter((w) => w.length >= 3 && !PALAVRA_FRACA.has(w)))
+function mesmoCredor(a, b) {
+  const x = palavras(a), y = palavras(b)
+  const [m, M] = x.size <= y.size ? [x, y] : [y, x]
+  if (!m.size) return false
+  let n = 0
+  for (const w of m) if (M.has(w)) n++
+  return m.size === 1 ? n === 1 && M.size <= 2 : n >= Math.min(2, m.size) && n / m.size >= 0.66
+}
+// quem recebe pagamento que não é compra (folha, imposto, conta de consumo, outro órgão público, banco)
+const NAO_COMPRA = /estagiar|servidor|pensionist|aposentad|folha|consignac|inss|previd|fgts|receita federal|imposto|tribut|sindicat|banco|caixa economica|equatorial|eletrobras|energia|brk|casal|saneamento de alagoas|correios|telemar|\boi\b|claro|vivo|tim |municipio|prefeitura|governo|secretaria|fundo |fundacao|camara|tribunal|ministerio|instituto de previdencia|conselho|universidade|uncisal|detran|autarquia|servico social autonomo|consorcio publico|associacao dos municipios/
+const EMPRESA = /\bltda\b|\bs\/?\.?a\.?$|\bs\.a\b|\beireli\b|\bepp\b|\bme\b|servicos|comercio|construt|engenharia|distribuid|tecnologia|consultoria|empreend|industria|locac|transport|propaganda|publicidade|eventos|produc/
+// a Câmara e o Tribunal aparecem no portal, mas não são da Prefeitura nem do Governo
+const FORA_DO_EXECUTIVO = /camara municipal|assembleia|tribunal|ministerio publico|defensoria/
+const FESTA = /\bshows?\b|artist|festiv|\bfesta|festejo|patrocin|camarote|\bbanda\b|carnaval|reveillon|buffet|coquetel|evento/
+const PUBLI = /publicidade|propaganda|divulgac|comunicacao visual|marketing/
+const ALUGUEL = /locac[a-z]* d[eo] imove|aluguel/
+
+async function pedir(url, { buscar = fetch, metodo = 'GET', corpo, tentativas = 3, tempo = 120e3 } = {}) {
+  let ult
+  for (let k = 0; k < tentativas; k++) {
+    try {
+      const r = await buscar(url, {
+        method: metodo, signal: AbortSignal.timeout(tempo),
+        headers: { Accept: 'application/json', ...(corpo ? { 'Content-Type': 'application/json' } : {}), 'User-Agent': 'Mozilla/5.0 (painel de gestao)' },
+        ...(corpo ? { body: JSON.stringify(corpo) } : {}),
+      })
+      if (!r.ok) throw new Error(`HTTP ${r.status}`)
+      return await r.json()
+    } catch (e) { ult = e; await espera(3000 * (k + 1)) }
+  }
+  throw ult
+}
+
+/* ---------- Maceió ---------- */
+const ymd = (d) => d.toISOString().slice(0, 10)
+/** Soma os pagamentos de um mês por credor e unidade gestora (o mês inteiro vira poucas linhas). */
+function somarPagos(linhas) {
+  const m = new Map()
+  for (const l of linhas || []) {
+    const v = (Number(l.valorPago) || 0) - (Number(l.valorAnulado) || 0)
+    if (!v) continue
+    const k = `${l.nomeCredor}|${l.descricaoUnidadeGestora}`
+    const x = m.get(k) || { credor: curto(l.nomeCredor, 140), ug: curto(l.descricaoUnidadeGestora, 120), valor: 0, n: 0 }
+    x.valor += v; x.n++
+    m.set(k, x)
+  }
+  return [...m.values()].map((x) => ({ ...x, valor: Math.round(x.valor * 100) / 100 }))
+}
+
+async function coletarMaceio(p, { buscar, cachePagos = {}, agora = Date.now(), ate = Infinity }) {
+  const hoje = new Date(agora)
+  const ano = hoje.getUTCFullYear()
+  // contratos dos últimos 7 anos: os que valeram nos últimos 12 meses entram na análise; os mais velhos só servem
+  // para saber que a empresa tem contrato (não acusar "pago sem contrato" quem tem contrato antigo ainda pagando)
+  const inicio12 = new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() - 11, 1)).toISOString().slice(0, 10)
+  const contratos = []
+  const antigos = []
+  for (let a = ano; a >= ano - 6; a--) {
+    let l
+    try { l = await pedir(`${p.base}/contrato/`, { buscar, metodo: 'POST', corpo: { anoContrato: a } }) } catch (e) { if (a >= ano - 1) throw e; continue }
+    if (!Array.isArray(l)) throw new Error('a lista de contratos veio em outro formato')
+    for (const c of l) {
+      const fim = String(c.dataVigenciaFinal || '')
+      if (a >= ano - 1 || fim >= inicio12) contratos.push(c)
+      else antigos.push({ credor: curto(c.nomeCredor, 140), valor: Number(c.valorContrato) || 0, fim })
+    }
+  }
+  // pagamentos dos últimos 12 meses: o mês atual e o anterior sempre de novo; os outros só se faltam
+  const pagos = { ...cachePagos }
+  const validos = new Set()
+  let parcial = false
+  for (let m = 0; m < 12; m++) {
+    const ini = new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() - m, 1))
+    const fim = m === 0 ? hoje : new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() - m + 1, 0))
+    const mes = ymd(ini).slice(0, 7)
+    validos.add(mes)
+    if (m >= 2 && pagos[mes]) continue
+    if (Date.now() > ate) { parcial = true; continue }
+    try {
+      const l = await pedir(`${p.base}/credores_pago/?anoSchema=${ini.getUTCFullYear()}&periodoInicial=${ymd(ini)}&periodoFinal=${ymd(fim)}`, { buscar, tempo: 170e3, tentativas: 2 })
+      pagos[mes] = { em: Date.now(), linhas: somarPagos(Array.isArray(l) ? l : l.content) }
+    } catch { parcial = true }
+  }
+  for (const k of Object.keys(pagos)) if (!validos.has(k)) delete pagos[k]
+  return {
+    contratos: contratos.map((c) => ({
+      cod: c.codContrato, numero: String(c.numeroContrato || ''), ano: c.anoContrato, credor: String(c.nomeCredor || ''),
+      objeto: curto(c.objetivo, 400), ini: c.dataVigenciaInicial || '', fim: c.dataVigenciaFinal || '', assinado: c.dataAssinatura || '',
+      valor: Number(c.valorContrato) || 0, orgao: (c.orgaoTransparenciaDTO && c.orgaoTransparenciaDTO.orgNome) || 'Outros órgãos',
+      fiscal: String(c.fiscaisDoContratoPorExtenso || '').replace(/[-–]?\s*cpf:?\s*$/i, '').trim(),
+    })),
+    antigos, pagos, parcial,
+  }
+}
+
+/* ---------- Alagoas: tenta todo dia; o portal fecha para máquinas de nuvem ---------- */
+async function coletarAlagoas(p, { buscar }) {
+  const hoje = new Date()
+  const d = (x) => `${String(x.getUTCDate()).padStart(2, '0')}/${String(x.getUTCMonth() + 1).padStart(2, '0')}/${x.getUTCFullYear()}`
+  const q = `data_registro_dti_=01/01/${hoje.getUTCFullYear()}&data_registro_dtf_=${d(hoje)}&visualizar=orgao_descricao&valor=pago&limit=1&offset=0`
+  await pedir(`${p.base}/despesa/json-despesa-avancada-filtro/?${q}`, { buscar, tentativas: 2, tempo: 40e3 })
+  // abriu: a leitura completa dos contratos do Estado entra aqui quando o portal deixar a coleta entrar
+  return { contratos: [], pagos: {}, parcial: false, so_abriu: true }
+}
+
+/** Lê o portal do cliente. Nunca lança: devolve { ok, erro } para o vigia. */
+async function coletarPortal(lugar, { buscar = fetch, cachePagos, agora, ate } = {}) {
+  const p = portalDe(lugar)
+  if (!p) return null
+  const base = { nome: p.nome, link: p.link, tentado_em: Date.now() }
+  try {
+    const r = p.tipo === 'maceio' ? await coletarMaceio(p, { buscar, cachePagos, agora, ate }) : await coletarAlagoas(p, { buscar })
+    return { ...base, ok: true, ...r }
+  } catch (e) {
+    const msg = String((e && e.message) || e)
+    const fechado = /HTTP 403|HTTP 503|ECONN|ETIMEDOUT|UND_ERR|fetch failed|aborted|timeout/i.test(msg)
+    return { ...base, ok: false, erro: fechado ? 'O portal não deixou o robô entrar hoje (fecha para acessos de fora).' : `O portal respondeu com erro (${curto(msg, 100)}).` }
+  }
+}
+
+/**
+ * Vira os contratos e pagamentos do portal em "compras" no formato do pente-fino (analisar() de pente-fino.js
+ * completa nota, necessidade, impacto e empresa punida). Os alertas próprios do portal vão em extra.
+ */
+function comprasDoPortal(portal, lugar, { eleicao = null } = {}) {
+  if (!portal || !portal.ok || !Array.isArray(portal.contratos)) return { compras: [], vencedores: {} }
+  const compras = []
+  const vencedores = {}
+  const doCredor = new Map() // chave do credor → soma dos contratos
+  const nomes = new Map()
+  for (const c of portal.contratos) {
+    if (FORA_DO_EXECUTIVO.test(sem(c.orgao))) continue
+    const s = secretariaDe({ unidadeOrgao: { nomeUnidade: c.orgao }, orgaoEntidade: { razaoSocial: c.orgao } })
+    const o = sem(c.objeto)
+    const doc = documentoNoNome(c.credor)
+    const k = chaveCredor(c.credor)
+    if (k) doCredor.set(k, (doCredor.get(k) || 0) + c.valor)
+    if (k) nomes.set(k, c.credor)
+    const extra = []
+    const perto = eleicao && c.assinado >= new Date(Date.parse(eleicao) - 92 * 864e5).toISOString().slice(0, 10) && c.assinado <= eleicao
+    if (!c.fiscal || c.fiscal.length < 4) extra.push({ peso: 22, nivel: 'atencao', nome: 'Contrato sem fiscal informado', texto: 'O portal não mostra quem fiscaliza este contrato. Todo contrato precisa de fiscal designado (Lei 14.133, art. 117).' })
+    if (PUBLI.test(o) && c.valor >= 1e6) {
+      if (perto) extra.push({ peso: 40, nivel: 'grave', nome: 'Publicidade perto da eleição', texto: 'Contrato de publicidade assinado a menos de 3 meses da eleição (Lei 9.504/97, art. 73, VI, b).' })
+      else extra.push({ peso: 20, nivel: 'atencao', nome: 'Publicidade', texto: `Contrato de divulgação de ${reais(c.valor)}. Pedir o plano de mídia, o que já foi pago e o resultado medido.` })
+    }
+    if (FESTA.test(o)) extra.push({ peso: 20, nivel: 'atencao', nome: 'Festa, evento ou buffet', texto: 'Não é serviço que a população usa todo dia. Pedir a justificativa, o público e o que foi entregue.' })
+    if (ALUGUEL.test(o) && doc && doc.tipo === 'cpf' && c.valor >= 1e6) extra.push({ peso: 18, nivel: 'atencao', nome: 'Aluguel alto de pessoa física', texto: `Aluguel de ${reais(c.valor)} pago a pessoa física. Conferir o laudo de avaliação do imóvel e o preço de mercado.` })
+    const id = `portal-${c.cod}`
+    compras.push({
+      id, origem: 'portal', sec: s.chave, sec_nome: s.nome, area: s.area,
+      objeto: c.objeto, mod: 0, modalidade: `Contrato nº ${c.numero}${c.numero.includes('/') ? '' : '/' + c.ano}`, amparo: '',
+      estimado: c.valor, homologado: c.valor, dia: c.assinado || c.ini, srp: false, link: portal.link,
+      fornecedor: nomeCredor(c.credor), vigencia: [c.ini, c.fim], fiscal: c.fiscal ? curto(c.fiscal, 80) : '', extra,
+    })
+    if (doc && doc.tipo === 'cnpj' && doc.doc.length === 14) vencedores[id.replace(/[./#$[\]]/g, '_')] = { itens: [], res: [{ cnpj: doc.doc, nome: nomeCredor(c.credor), valor: c.valor }] }
+  }
+  // pagamentos dos 12 meses somados por credor e órgão
+  const pagos = new Map()
+  for (const mes of Object.values(portal.pagos || {})) for (const l of mes.linhas || []) {
+    const k = chaveCredor(l.credor)
+    if (!k) continue
+    const x = pagos.get(k) || { credor: l.credor, valor: 0, n: 0, ugs: new Map() }
+    x.valor += l.valor; x.n += l.n
+    x.ugs.set(l.ug, (x.ugs.get(l.ug) || 0) + l.valor)
+    pagos.set(k, x)
+  }
+  for (const [k, x] of pagos) {
+    const n = sem(x.credor)
+    if (x.valor < 1e6 || NAO_COMPRA.test(n) || !EMPRESA.test(n)) continue
+    let contratado = doCredor.get(k) || 0
+    if (!contratado) for (const [ck, v] of doCredor) if (mesmoCredor(nomes.get(ck), x.credor)) contratado += v
+    const temAntigo = !contratado && (portal.antigos || []).some((c) => mesmoCredor(c.credor, x.credor))
+    if (temAntigo) continue
+    const ug = [...x.ugs.entries()].sort((a, b) => b[1] - a[1])[0][0]
+    if (FORA_DO_EXECUTIVO.test(sem(ug))) continue
+    const s = secretariaDe({ unidadeOrgao: { nomeUnidade: ug }, orgaoEntidade: { razaoSocial: ug } })
+    const extra = []
+    if (!contratado) extra.push({ peso: 30, nivel: 'atencao', nome: 'Pago sem contrato publicado no portal', texto: `${reais(x.valor)} pagos em 12 meses (${x.n} pagamentos) e nenhum contrato desta empresa aparece no portal (contratos de 7 anos conferidos). Pedir o contrato, ata ou credenciamento e conferir se foi publicado (Lei 14.133, art. 94).` })
+    else if (x.valor > 1.25 * contratado) extra.push({ peso: 30, nivel: 'grave', nome: 'Pago acima do contrato', texto: `${reais(x.valor)} pagos em 12 meses contra ${reais(contratado)} nos contratos publicados desta empresa. Conferir aditivos e contratos antigos.` })
+    if (!extra.length) continue
+    compras.push({
+      id: `pago-${k.replace(/\s+/g, '-')}`, origem: 'pagamentos', sec: s.chave, sec_nome: s.nome, area: s.area,
+      objeto: `Pagamentos a ${curto(x.credor, 100)}`, mod: 0, modalidade: 'Pagamentos (12 meses)', amparo: '',
+      estimado: x.valor, homologado: x.valor, dia: new Date().toISOString().slice(0, 10), srp: false, link: portal.link,
+      fornecedor: curto(x.credor, 120), extra,
+    })
+  }
+  return { compras, vencedores }
+}
+
+/** O que a página mostra do vigia: por portal, se abriu, desde quando está fechado e o que foi lido. */
+function vigia(portal, antes) {
+  if (!portal) return null
+  const fechadoDesde = portal.ok ? null : (antes && antes.fechado_desde) || portal.tentado_em
+  return {
+    nome: portal.nome, link: portal.link, ok: portal.ok, tentado_em: portal.tentado_em,
+    ...(portal.ok ? { lido_em: portal.tentado_em, contratos: (portal.contratos || []).length, meses_pagos: Object.keys(portal.pagos || {}).length, parcial: Boolean(portal.parcial) } : { erro: portal.erro, fechado_desde: fechadoDesde, lido_em: antes && antes.lido_em }),
+    ...(portal.so_abriu ? { aviso: 'O portal abriu, mas a leitura dos contratos do Estado ainda não está ligada.' } : {}),
+  }
+}
+
+module.exports = { PORTAIS, portalDe, coletarPortal, comprasDoPortal, vigia, somarPagos, chaveCredor, nomeCredor, documentoNoNome }

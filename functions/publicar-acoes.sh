@@ -53,6 +53,17 @@ senha_seis() {
     --trigger-http --allow-unauthenticated >/dev/null
   echo "OK senhaSeis"
 }
+# Opção "pentefino" (21/12, dono): página exclusiva Pente-fino dos contratos (função penteFino, só depois da senha e do cargo).
+pente_fino() {
+  gcloud functions deploy penteFino $base --entry-point=penteFino --memory=256Mi --max-instances=5 --timeout=30s \
+    --trigger-http --allow-unauthenticated >/dev/null
+  echo "OK penteFino"
+}
+if [ "$1" = pentefino ]; then
+  pente_fino
+  echo PUBLICADO_OK
+  exit 0
+fi
 if [ "$1" = senha ]; then
   senha_seis
   echo PUBLICADO_OK
@@ -128,6 +139,7 @@ gcloud scheduler jobs create http relatorio-semanal --location=us-central1 \
 echo "OK relatorioSemanal (segunda 8h)"
 apagar_vistoria
 senha_seis
+pente_fino
 entrar_como
 demo_cliente
 fi
