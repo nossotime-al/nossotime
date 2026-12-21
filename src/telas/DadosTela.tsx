@@ -47,6 +47,7 @@ import { PainelCadastur, statusCadastur, type CadasturDados } from './Cadastur'
 import { PainelRouanet, statusRouanet, type RouanetDados } from './Rouanet'
 import { PainelPatrimonio, statusPatrimonio, type PatrimonioDados } from './Patrimonio'
 import { PainelZarc, statusZarc, type ZarcDados } from './Zarc'
+import { PainelTransparencia, statusTransparencia, type TransparenciaDados } from './TransparenciaPntp'
 import { PainelAnuario, statusAnuario, type AnuarioDados } from './Anuario'
 import { PainelPesca, statusPesca, type PescaDados } from './Pesca'
 import { PainelSancoes, statusSancoes, type SancoesDados } from './Sancoes'
@@ -179,6 +180,8 @@ const FONTES = [
   { id: 'compras', nome: 'Compras e contratos', icone: 'sacola', assunto: 'Contas e compras' },
   // Mapa da gestão (20/12): empresas punidas e impedidas (CGU, CEIS e CNEP)
   { id: 'sancoes', nome: 'Empresas punidas e impedidas (CGU)', icone: 'cadeado-aberto', assunto: 'Contas e compras' },
+  // Mapa da gestão (20/12): ranking de transparência (PNTP)
+  { id: 'transparencia', nome: 'Ranking de transparência (PNTP)', icone: 'contas', assunto: 'Contas e compras' },
   // Item 2 da varredura (dono aprovou 16/12): obras federais (Obrasgov.br). Todos veem; o secretário só as da área dele.
   { id: 'obras', nome: 'Obras federais', icone: 'contas', assunto: 'Obras e cidade' },
   // Item 7 da varredura (dono aprovou 16/12): chuva e defesa civil (INMET, CEMADEN e reconhecimentos), junto de Obras e cidade.
@@ -342,6 +345,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const snc = useNo<SancoesDados>(`${base}/sancoes_cgu`)
   const pes = useNo<PescaDados>(`${base}/rgp_pesca`)
   const anu = useNo<AnuarioDados>(`${base}/anuario_fbsp`)
+  const tpn = useNo<TransparenciaDados>(`${base}/transparencia_pntp`)
   const cnb = useNo<ConabDados>(`${base}/conab_agro`)
   const d100 = useNo<Disque100Dados>(`${base}/disque100`)
   const ivs = useNo<IvsDados>(`${base}/ivs_idhm`)
@@ -449,6 +453,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (id === 'sancoes') return statusSancoes(snc)
     if (id === 'pesca') return statusPesca(pes)
     if (id === 'anuario') return statusAnuario(anu)
+    if (id === 'transparencia') return statusTransparencia(tpn)
     if (id === 'precosagro') return statusConab(cnb)
     if (id === 'disque100') return statusDisque100(d100)
     if (id === 'ivs') return statusIvs(ivs)
@@ -605,6 +610,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       {atual === 'sancoes' && <PainelSancoes d={snc} />}
       {atual === 'pesca' && <PainelPesca d={pes} />}
       {atual === 'anuario' && <PainelAnuario d={anu} />}
+      {atual === 'transparencia' && <PainelTransparencia d={tpn} />}
       {atual === 'precosagro' && <PainelConab d={cnb} />}
       {atual === 'disque100' && <PainelDisque100 d={d100} />}
       {atual === 'ivs' && <PainelIvs d={ivs} />}

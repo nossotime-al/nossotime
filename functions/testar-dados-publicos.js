@@ -1511,6 +1511,25 @@ teste('Anuário de Segurança (FBSP, 20/12): cabeçalho mesclado em 3 linhas nã
   assert.strictEqual(r[0].principal.estados, 3)
 })
 
+teste('Ranking de transparência (PNTP, 20/12): texto "Macei√≥" consertado, capital pelo estado (Campo Grande de AL não é capital), posição e ciclo anterior', async () => {
+  const m = require('./pntp')
+  assert.strictEqual(m.conserta('Prefeitura Municipal de Macei√≥'), 'Prefeitura Municipal de Maceió')
+  assert.strictEqual(m.conserta('Intermedi√°rio'), 'Intermediário')
+  const cab = ['ano_exercicio', 'questionario_id', 'entidade_id', 'nome', 'uf', 'poder', 'esfera', 'indice_final', 'nivel_final']
+  const l = (nome, uf, poder, esfera, ind, niv) => ['2026', '1', '1', nome, uf, poder, esfera, String(ind), niv]
+  const linhas = [cab, l('Prefeitura Municipal de Macei√≥', 'AL', 'Executivo', 'Municipal', 87.91, 'Elevado'), l('Prefeitura Municipal de Campo Grande', 'AL', 'Executivo', 'Municipal', 13, 'Inicial'),
+    l('Prefeitura Municipal de Campo Grande', 'MS', 'Executivo', 'Municipal', 99, 'Diamante'), l('Prefeitura Municipal de Arapiraca', 'AL', 'Executivo', 'Municipal', 90, 'Ouro'),
+    l('C√¢mara Municipal de Macei√≥', 'AL', 'Legislativo', 'Municipal', 67, 'Intermedi√°rio'), l('Governo do Estado de Alagoas', 'AL', 'Executivo', 'Estadual', 61.9, 'Intermedi√°rio'), l('Governo do Estado de Goiás', 'GO', 'Executivo', 'Estadual', 100, 'Diamante')]
+  const atual = m.orgaos(linhas)
+  const r = m.resumir(atual, { uf: 'AL', cidade: 'Maceió', anterior: [{ ...atual[0], indice: 56.87 }] })
+  assert.strictEqual(r.prefeitura.posicao_estado, 2)
+  assert.strictEqual(r.prefeitura.de_capitais, 2, 'Campo Grande de AL não entra entre as capitais')
+  assert.strictEqual(r.prefeitura.posicao_capitais, 2)
+  assert.strictEqual(r.prefeitura.anterior, 56.87)
+  assert.deepStrictEqual(r.outros.map((o) => o.nome), ['Câmara Municipal de Maceió'])
+  assert.strictEqual(r.governo.posicao, 2)
+})
+
 teste('robô das escolas (INEP) guarda só o estado do cliente e lê cada tabela uma vez (dono 20/12)', async () => {
   // 20/12: o IDEB de todas as escolas do Brasil usava 1,7 GB (a cidade e o estado ao mesmo tempo: o dobro) e a coleta morria
   const inep = require('./inep')
