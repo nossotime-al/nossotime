@@ -1140,7 +1140,6 @@ body.tela-cheia-geral .senha-fundo, body.tela-cheia-geral .toast, body.tela-chei
 @keyframes rel-gira { to { transform:rotate(360deg) } }
 
 /* ---- Proteção das telas (dono 15/12): marca d'água, tela branca, janela do print, sem imprimir/copiar ---- */
-.nt-marca-dagua { position:fixed; inset:0; z-index:2147483000; pointer-events:none; background-repeat:repeat; background-size:420px 220px }
 .nt-tela-branca { position:fixed; inset:0; z-index:2147483600; background:#fff; display:grid; place-items:center }
 .nt-tela-branca span { color:#c3c9d3; font:600 14px Inter,system-ui,sans-serif; letter-spacing:.04em }
 .nt-print-fundo { position:fixed; inset:0; z-index:2147483646; background:#fff; display:grid; place-items:center; padding:20px }
