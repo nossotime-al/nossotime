@@ -45,17 +45,19 @@ async function maisNova(desde, buscar) {
 /** Texto do PDF inteiro (todas as páginas). */
 async function textoDoPdf(buf) {
   const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs')
-  const doc = await getDocument({ data: new Uint8Array(buf), isEvalSupported: false, useSystemFonts: false, verbosity: 0 }).promise
-  const partes = []
-  for (let pg = 1; pg <= doc.numPages; pg++) {
-    const page = await doc.getPage(pg)
-    const tc = await page.getTextContent()
-    partes.push(tc.items.map((i) => (i.str || '') + (i.hasEOL ? '\n' : ' ')).join(''))
-    page.cleanup() // solta a página da memória (a rodada de 21/12 passou de 5 GB lendo edições)
-  }
-  try { await doc.cleanup() } catch { /* nada */ }
-  await doc.destroy()
-  return partes.join('\n')
+  // pdfjs 6: o documento não tem mais destroy(); quem fecha é a tarefa de abrir (21/12: 395 edições falharam assim)
+  const tarefa = getDocument({ data: new Uint8Array(buf), isEvalSupported: false, useSystemFonts: false, verbosity: 0 })
+  const doc = await tarefa.promise
+  try {
+    const partes = []
+    for (let pg = 1; pg <= doc.numPages; pg++) {
+      const page = await doc.getPage(pg)
+      const tc = await page.getTextContent()
+      partes.push(tc.items.map((i) => (i.str || '') + (i.hasEOL ? '\n' : ' ')).join(''))
+      page.cleanup() // solta a página da memória (a rodada de 21/12 passou de 5 GB lendo edições)
+    }
+    return partes.join('\n')
+  } finally { await tarefa.destroy() }
 }
 
 /** Data da edição pelo cabeçalho ("Maceió - quinta-feira, 26 de março de 2026"). */
@@ -115,7 +117,7 @@ function lerEdicao(texto) {
  */
 /** Memória usada pela coleta (MB). A coleta de São Paulo tem 8 GB; o Diário para antes de 5,5 GB e continua amanhã. */
 const memoriaMb = () => Math.round(process.memoryUsage().rss / 1048576)
-async function coletarDiario({ buscar = fetch, cache = {}, agora = Date.now(), ate = Infinity, baixar, _texto, salvar, memMax = 5500, _mem = memoriaMb } = {}) {
+async function coletarDiario({ buscar = fetch, cache = {}, agora = Date.now(), ate = Infinity, baixar, _texto, salvar, memMax = 5500, _mem = memoriaMb, pausa429 = 30e3, pausa = 800 } = {}) {
   const lerTexto = _texto || textoDoPdf
   const tentado_em = Date.now()
   const base = { nome: 'Diário Oficial do Estado de Alagoas', link: LINK, tentado_em }
@@ -145,7 +147,12 @@ async function coletarDiario({ buscar = fetch, cache = {}, agora = Date.now(), a
       if (_mem() > memMax) { parcial = true; motivos.set('memória cheia, continua amanhã', 1); break }
       try {
         const t0 = Date.now()
-        const buf = await pegar(id)
+        let buf
+        try { buf = await pegar(id) } catch (e) {
+          // o Diário limita pedidos seguidos (HTTP 429): espera 30 s e tenta de novo uma vez
+          if (!/HTTP 429/.test(String(e && e.message))) throw e
+          await espera(pausa429); buf = await pegar(id)
+        }
         msBaixar += Date.now() - t0
         const tx = await lerTexto(buf)
         const dia = dataDaEdicao(tx)
@@ -162,7 +169,7 @@ async function coletarDiario({ buscar = fetch, cache = {}, agora = Date.now(), a
         if (/HTTP 404/.test(String(e && e.message))) edicoes[id] = { dia: '', vazio: true }
         else { parcial = true; falhas++; const m = curto((e && e.message) || e, 60); motivos.set(m, (motivos.get(m) || 0) + 1) }
       }
-      await espera(200)
+      await espera(pausa)
     }
     if (!lidasAgora && falhas && !Object.keys(edicoes).length) throw new Error('nenhuma edição abriu')
     // edições que saíram da janela de 12 meses
@@ -213,4 +220,4 @@ function vigiaDiario(d, antes) {
   }
 }
 
-module.exports = { coletarDiario, lerEdicao, dataDaEdicao, contratosDoDiario, vigiaDiario, maisNova, LINK }
+module.exports = { textoDoPdf, coletarDiario, lerEdicao, dataDaEdicao, contratosDoDiario, vigiaDiario, maisNova, LINK }

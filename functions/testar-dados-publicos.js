@@ -3448,10 +3448,23 @@ PORTARIA Nº 99 O Secretário resolve designar JOSE DOS SANTOS, matrícula 456, 
   const salvos = []
   const bus30 = async (url) => { const id = Number(url.split('/').pop()); const e = id <= 52097; return { ok: e, status: e ? 200 : 404, headers: { get: () => 'application/pdf' }, body: { cancel: async () => {} } } }
   const ed30 = Object.fromEntries(Array.from({ length: 30 }, (_, k) => [52097 - k, 'Maceió - segunda-feira, 21 de dezembro de 2026\nEXTRATO DE CONTRATO']))
-  const rs = await mod.coletarDiario({ buscar: bus30, baixar: async (id) => ({ texto: ed30[id] || '' }), cache: { mais_nova: 52097, mais_velha_janela: 52068 }, agora: Date.parse('2026-12-21'), ate: Date.now() + 60e3, _texto: (b) => b.texto, salvar: async (x) => { salvos.push(Object.keys(x.edicoes).length) } })
+  const rs = await mod.coletarDiario({ buscar: bus30, baixar: async (id) => ({ texto: ed30[id] || '' }), cache: { mais_nova: 52097, mais_velha_janela: 52068 }, agora: Date.parse('2026-12-21'), ate: Date.now() + 60e3, _texto: (b) => b.texto, salvar: async (x) => { salvos.push(Object.keys(x.edicoes).length) }, pausa: 0 })
   ok(salvos.length >= 2 && salvos[0] === 10, `o Diário guarda o que leu a cada 10 edições (${salvos.join(', ')}), não só no fim`)
-  const cheia = await mod.coletarDiario({ buscar: bus30, baixar: async (id) => ({ texto: ed30[id] || '' }), cache: { mais_nova: 52097, mais_velha_janela: 52068 }, agora: Date.parse('2026-12-21'), ate: Date.now() + 60e3, _texto: (b) => b.texto, memMax: 100, _mem: () => 6000 })
+  const cheia = await mod.coletarDiario({ buscar: bus30, baixar: async (id) => ({ texto: ed30[id] || '' }), cache: { mais_nova: 52097, mais_velha_janela: 52068 }, agora: Date.parse('2026-12-21'), ate: Date.now() + 60e3, _texto: (b) => b.texto, memMax: 100, _mem: () => 6000, pausa: 0 })
   ok(cheia.ok && cheia.parcial && cheia.lidas_agora === 0, 'com a memória cheia o Diário para, guarda e continua amanhã (não derruba a coleta)')
+  // 21/12: 395 edições falharam com "doc.destroy is not a function" (pdfjs 6). O leitor de verdade lê um PDF de verdade.
+  const pdfFalso = (txt) => { const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>', null, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>']
+    const st = `BT /F1 12 Tf 40 700 Td (${txt}) Tj ET`; objs[3] = `<< /Length ${st.length} >>\nstream\n${st}\nendstream`
+    let b = '%PDF-1.4\n'; const off = []; objs.forEach((x, k) => { off.push(b.length); b += `${k + 1} 0 obj\n${x}\nendobj\n` })
+    const x = b.length; b += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + off.map((n) => String(n).padStart(10, '0') + ' 00000 n \n').join('') + `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${x}\n%%EOF`
+    return Buffer.from(b, 'latin1') }
+  const txPdf = await mod.textoDoPdf(pdfFalso('Maceio - segunda-feira, 21 de dezembro de 2026'))
+  ok(/21 de dezembro de 2026/.test(txPdf), 'o leitor de PDF de verdade abre, lê e fecha a edição (pdfjs 6)')
+  const real = await mod.coletarDiario({ buscar: bus30, baixar: async () => pdfFalso('Maceio - segunda-feira, 21 de dezembro de 2026'), cache: { mais_nova: 52097, mais_velha_janela: 52095 }, agora: Date.parse('2026-12-21'), ate: Date.now() + 60e3, pausa: 0 })
+  ok(real.ok && real.lidas_agora === 3 && !/falha/.test(JSON.stringify(real.erro || '')), `edições lidas com o leitor de verdade: ${real.lidas_agora} de 3`)
+  let pedidos429 = 0
+  const r429 = await mod.coletarDiario({ buscar: bus30, baixar: async () => { pedidos429++; if (pedidos429 === 1) throw new Error('HTTP 429'); return { texto: 'Maceió - segunda-feira, 21 de dezembro de 2026' } }, cache: { mais_nova: 52097, mais_velha_janela: 52097 }, agora: Date.parse('2026-12-21'), ate: Date.now() + 60e3, _texto: (b) => b.texto, pausa: 0, pausa429: 10 })
+  ok(r429.lidas_agora === 1, 'pedido limitado (HTTP 429) espera e tenta de novo')
   ok(/page\.cleanup\(\)/.test(require('fs').readFileSync(__dirname + '/pente-fino-diario.js', 'utf8')), 'cada página do PDF sai da memória depois de lida')
   ok(/Date\.now\(\) \+ 20 \* 60e3/.test(src) && /salvar: guardarDiario/.test(src), 'o Diário tem no máximo 20 minutos por rodada e guarda no caminho')
   ok(src.includes('diario.coletarDiario(') && src.includes('diario: vigiaDio'), 'o robô do pente-fino lê o Diário e grava o vigia')
