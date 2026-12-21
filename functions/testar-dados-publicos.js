@@ -1490,6 +1490,27 @@ teste('Pescadores do RGP (20/12): estado só no alto da 1ª página, número da 
   assert.strictEqual(r.estado.posicao, 1)
 })
 
+teste('Anuário de Segurança (FBSP, 20/12): cabeçalho mesclado em 3 linhas não invade a coluna vizinha, taxa do ano mais novo, posição entre os estados', async () => {
+  const m = require('./fbsp')
+  const linhas = [['TABELA 01'], ['Mortes violentas intencionais (1)'], ['Brasil e UFs'], [],
+    ['Brasil e Unidades da Federação', 'CVLI', '', '', '', 'Mortes Violentas Intencionais - MVI ', '', '', '', ''],
+    ['', 'Homicídio Doloso', '', 'Latrocínio', '', '', '', '', '', ''],
+    ['', 'Ns. Absolutos', '', 'Ns. Absolutos', '', 'Ns. Absolutos', '', 'Taxa (2)', '', 'Variação (%)'],
+    ['', '2024 (3)', '2025', '2024 (3)', '2025', '2024 (3)', '2025', '2024 (3)', '2025', ''],
+    ['Brasil', '100', '90', '5', '4', '110', '99', '20.8', '19.1', '-8.1'],
+    ['Alagoas', '10', '9', '-', '1', '11', '10', '35.4', '33.1', '-6.6'],
+    ['Bahia', '20', '19', '1', '1', '22', '20', '40', '36', '-10'],
+    ['Pernambuco', '5', '5', '1', '1', '6', '6', '10', '9', '-10']]
+  const t = m.lerTabela(linhas)
+  assert.ok(t.colunas[8].startsWith('Mortes Violentas Intencionais - MVI · Taxa · 2025'), t.colunas[8])
+  assert.ok(!t.colunas[6].includes('Latrocínio'), 'subtítulo do CVLI não invade a coluna do MVI: ' + t.colunas[6])
+  assert.strictEqual(t.dados.AL[3], null, '"-" vira vazio')
+  const r = m.resumir([{ id: 'mvi', ...t }], 'AL')
+  assert.strictEqual(r[0].principal.uf, 33.1)
+  assert.strictEqual(r[0].principal.posicao, 2)
+  assert.strictEqual(r[0].principal.estados, 3)
+})
+
 teste('robô das escolas (INEP) guarda só o estado do cliente e lê cada tabela uma vez (dono 20/12)', async () => {
   // 20/12: o IDEB de todas as escolas do Brasil usava 1,7 GB (a cidade e o estado ao mesmo tempo: o dobro) e a coleta morria
   const inep = require('./inep')

@@ -47,6 +47,7 @@ import { PainelCadastur, statusCadastur, type CadasturDados } from './Cadastur'
 import { PainelRouanet, statusRouanet, type RouanetDados } from './Rouanet'
 import { PainelPatrimonio, statusPatrimonio, type PatrimonioDados } from './Patrimonio'
 import { PainelZarc, statusZarc, type ZarcDados } from './Zarc'
+import { PainelAnuario, statusAnuario, type AnuarioDados } from './Anuario'
 import { PainelPesca, statusPesca, type PescaDados } from './Pesca'
 import { PainelSancoes, statusSancoes, type SancoesDados } from './Sancoes'
 import { PainelConab, statusConab, type ConabDados } from './Conab'
@@ -143,6 +144,8 @@ const FONTES = [
   { id: 'presidios', nome: 'Presídios: presos e vagas', icone: 'escudo', areas: ['seguranca-publica'], assunto: 'Segurança' },
   { id: 'homicidios', nome: 'Homicídios: série longa e taxa', icone: 'escudo', areas: ['seguranca-publica'], assunto: 'Segurança' },
   { id: 'guarda', nome: 'Guarda municipal e estrutura', icone: 'escudo', areas: ['seguranca-publica'], assunto: 'Segurança' },
+  // Mapa da gestão (20/12): Anuário Brasileiro de Segurança Pública (FBSP)
+  { id: 'anuario', nome: 'Anuário de Segurança Pública (FBSP)', icone: 'escudo', areas: ['seguranca-publica'], assunto: 'Segurança' },
   // Dinheiro que chega (recursos federais e do Estado, dono 11/12)
   { id: 'emendas', nome: 'Emendas parlamentares', icone: 'dinheiro', assunto: 'Dinheiro que chega' },
   // Item 3 da varredura (dono aprovou 16/12): emendas PIX (Transferegov), plano de ação, pago e prestação de contas. Todos veem; o secretário só a área dele.
@@ -338,6 +341,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const zar = useNo<ZarcDados>(`${base}/zarc`)
   const snc = useNo<SancoesDados>(`${base}/sancoes_cgu`)
   const pes = useNo<PescaDados>(`${base}/rgp_pesca`)
+  const anu = useNo<AnuarioDados>(`${base}/anuario_fbsp`)
   const cnb = useNo<ConabDados>(`${base}/conab_agro`)
   const d100 = useNo<Disque100Dados>(`${base}/disque100`)
   const ivs = useNo<IvsDados>(`${base}/ivs_idhm`)
@@ -444,6 +448,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (id === 'zarc') return statusZarc(zar)
     if (id === 'sancoes') return statusSancoes(snc)
     if (id === 'pesca') return statusPesca(pes)
+    if (id === 'anuario') return statusAnuario(anu)
     if (id === 'precosagro') return statusConab(cnb)
     if (id === 'disque100') return statusDisque100(d100)
     if (id === 'ivs') return statusIvs(ivs)
@@ -599,6 +604,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       {atual === 'zarc' && <PainelZarc d={zar} />}
       {atual === 'sancoes' && <PainelSancoes d={snc} />}
       {atual === 'pesca' && <PainelPesca d={pes} />}
+      {atual === 'anuario' && <PainelAnuario d={anu} />}
       {atual === 'precosagro' && <PainelConab d={cnb} />}
       {atual === 'disque100' && <PainelDisque100 d={d100} />}
       {atual === 'ivs' && <PainelIvs d={ivs} />}
