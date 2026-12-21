@@ -337,7 +337,7 @@ function comprasDoPortal(portal, lugar, { eleicao = null, contratadosPncp = [] }
     if (k) nomes.set(k, c.credor)
     const extra = []
     const perto = eleicao && c.assinado >= new Date(Date.parse(eleicao) - 92 * 864e5).toISOString().slice(0, 10) && c.assinado <= eleicao
-    if (!c.fiscal || c.fiscal.length < 4) extra.push({ peso: 22, nivel: 'atencao', nome: 'Contrato sem fiscal informado', texto: 'O portal não mostra quem fiscaliza este contrato. Todo contrato precisa de fiscal designado (Lei 14.133, art. 117).' })
+    if ((!c.fiscal || c.fiscal.length < 4) && !c.fiscal_desconhecido) extra.push({ peso: 22, nivel: 'atencao', nome: 'Contrato sem fiscal informado', texto: 'O portal não mostra quem fiscaliza este contrato. Todo contrato precisa de fiscal designado (Lei 14.133, art. 117).' })
     if (PUBLI.test(o) && c.valor >= 1e6) {
       if (perto) extra.push({ peso: 40, nivel: 'grave', nome: 'Publicidade perto da eleição', texto: 'Contrato de publicidade assinado a menos de 3 meses da eleição (Lei 9.504/97, art. 73, VI, b).' })
       else extra.push({ peso: 20, nivel: 'atencao', nome: 'Publicidade', texto: `Contrato de divulgação de ${reais(c.valor)}. Pedir o plano de mídia, o que já foi pago e o resultado medido.` })
@@ -365,13 +365,13 @@ function comprasDoPortal(portal, lugar, { eleicao = null, contratadosPncp = [] }
   }
   // Estado sem a lista de contratos no portal: confere com quem ganhou compras no PNCP (12 meses), para não acusar à toa
   const semPortal = Boolean(portal.sem_contratos_no_portal)
-  if (semPortal) for (const r of contratadosPncp || []) {
+  if (semPortal || portal.somar_pncp) for (const r of contratadosPncp || []) {
     const k = chaveCredor(r.nome)
     if (!k) continue
     doCredor.set(k, (doCredor.get(k) || 0) + (Number(r.valor) || 0))
     nomes.set(k, r.nome)
   }
-  const onde = semPortal ? 'no PNCP' : 'no portal'
+  const onde = portal.fontes_contrato || (semPortal ? 'no PNCP' : 'no portal')
   for (const [k, x] of pagos) {
     const n = sem(x.credor)
     if (x.valor < 1e6 || NAO_COMPRA.test(n) || !EMPRESA.test(n)) continue
@@ -383,7 +383,7 @@ function comprasDoPortal(portal, lugar, { eleicao = null, contratadosPncp = [] }
     if (FORA_DO_EXECUTIVO.test(sem(ug))) continue
     const s = secretariaDe({ unidadeOrgao: { nomeUnidade: ug }, orgaoEntidade: { razaoSocial: ug } })
     const extra = []
-    if (!contratado) extra.push({ peso: 30, nivel: 'atencao', nome: `Pago sem contrato publicado ${onde}`, texto: `${reais(x.valor)} pagos em 12 meses (${x.n} pagamentos) e nenhum contrato desta empresa aparece ${onde}${semPortal ? ' (compras dos últimos 12 meses conferidas)' : ' (contratos de 7 anos conferidos)'}. Pedir o contrato, ata ou credenciamento e conferir se foi publicado (Lei 14.133, art. 94).` })
+    if (!contratado) extra.push({ peso: 30, nivel: 'atencao', nome: `Pago sem contrato publicado ${onde.replace(/^no portal, no Diário Oficial nem no PNCP$/, 'em nenhuma fonte')}`, texto: `${reais(x.valor)} pagos em 12 meses (${x.n} pagamentos) e nenhum contrato desta empresa aparece ${onde}${portal.fontes_contrato ? ' (12 meses conferidos)' : semPortal ? ' (compras dos últimos 12 meses conferidas)' : ' (contratos de 7 anos conferidos)'}. Pedir o contrato, ata ou credenciamento e conferir se foi publicado (Lei 14.133, art. 94).` })
     else if (x.valor > 1.25 * contratado) extra.push({ peso: 30, nivel: 'grave', nome: 'Pago acima do contrato', texto: `${reais(x.valor)} pagos em 12 meses contra ${reais(contratado)} nos contratos publicados ${onde} desta empresa. Conferir aditivos e contratos antigos.` })
     if (!extra.length) continue
     compras.push({

@@ -3391,6 +3391,73 @@ teste('pente-fino, portal de Alagoas por São Paulo (dono 21/12): um mês por ve
   ok(fora && fora.ok === false && /não deixou o robô entrar|não mostrou o campo|nenhum mês/.test(fora.erro), 'portal fora do ar vira aviso claro, sem dado inventado')
 })
 
+teste('pente-fino, Diário Oficial de AL (dono 21/12): extratos, fiscais, leitura em partes e nada derruba a coleta', async () => {
+  const ok = (c, m) => assert.ok(c, m)
+  const d = require('./pente-fino-diario')
+  const pt = require('./pente-fino-portal')
+  const texto = `DIÁRIO OFICIAL ESTADO DE ALAGOAS Maceió - quinta-feira, 10 de dezembro de 2026
+SECRETARIA DE ESTADO DA SAÚDE
+EXTRATO DO CONTRATO Nº 45/2026 CONTRATANTE: SECRETARIA DE ESTADO DA SAÚDE - SESAU CONTRATADA: LIMPA TUDO SERVIÇOS LTDA, CNPJ 12.345.678/0001-90 OBJETO: Prestação de serviços de limpeza nas unidades. VALOR GLOBAL: R$ 1.200.000,00 VIGÊNCIA: 12 meses FISCAL DO CONTRATO: MARIA DA SILVA, matrícula 123
+EXTRATO DO 1º TERMO ADITIVO AO CONTRATO Nº 45/2026 CONTRATANTE: SECRETARIA DE ESTADO DA SAÚDE CONTRATADA: LIMPA TUDO SERVIÇOS LTDA OBJETO: Acréscimo de 25%. VALOR: R$ 300.000,00
+EXTRATO DO CONTRATO Nº 7/2026 CONTRATANTE: SECRETARIA DE ESTADO DO TURISMO CONTRATADA: SHOW E EVENTOS LTDA OBJETO: Show artístico na festa de São João. VALOR: R$ 500.000,00
+PORTARIA Nº 99 O Secretário resolve designar JOSE DOS SANTOS, matrícula 456, para atuar como fiscal do Contrato nº 7/2026.`
+  ok(d.dataDaEdicao(texto) === '2026-12-10', 'lê a data da edição no cabeçalho')
+  const r = d.lerEdicao(texto)
+  ok(r.extratos.length === 3, 'acha os 3 extratos (2 contratos e 1 aditivo)')
+  ok(r.extratos[0].contratada === 'LIMPA TUDO SERVIÇOS LTDA' && r.extratos[0].cnpj === '12345678000190' && r.extratos[0].valor === 1200000, 'empresa, CNPJ e valor do extrato')
+  ok(/MARIA DA SILVA/.test(r.extratos[0].fiscal), 'fiscal escrito no extrato')
+  ok(r.fiscais.length === 1 && r.fiscais[0].contrato === '7/2026' && /JOSE DOS SANTOS/.test(r.fiscais[0].nome), 'fiscal nomeado em portaria')
+  const contratos = d.contratosDoDiario({ ok: true, extratos: r.extratos, fiscais: r.fiscais })
+  const limpeza = contratos.find((c) => c.numero === '45/2026')
+  ok(limpeza && limpeza.valor === 1500000, 'aditivo soma ao contrato da mesma empresa e número')
+  ok(/JOSE DOS SANTOS/.test(contratos.find((c) => c.numero === '7/2026').fiscal), 'fiscal da portaria entra no contrato')
+  // leitura em partes: edições falsas 100 a 109; a 104 está fora do ar; 2 rodadas
+  const edicoes = { 105: texto, 106: texto.replace('10 de dezembro', '11 de dezembro'), 107: texto, 108: texto, 109: texto }
+  const buscar = async (url) => {
+    const id = Number(url.split('/').pop())
+    const existe = id >= 51503 && id <= 51509
+    return { ok: existe, status: existe ? 200 : 404, headers: { get: () => 'application/pdf' }, body: { cancel: async () => {} } }
+  }
+  // o PDF falso é texto puro: troca o leitor de PDF só no teste
+  const compras0 = (cs) => pt.comprasDoPortal({ ok: true, link: 'x', contratos: cs, antigos: [], pagos: {} }, { tipo: 'estado', nome: 'Alagoas', uf: 'AL', codigo: '27' }, {}).compras
+  const mod = require('./pente-fino-diario')
+  const r1 = await mod.coletarDiario({ buscar, baixar: async (id) => { const t = edicoes[id - 51400]; if (!t) throw new Error('HTTP 404'); return { texto: t } }, cache: { mais_nova: 51503, mais_velha_janela: 51503 }, agora: Date.parse('2026-12-21'), ate: Date.now() + 60e3, _texto: (b) => b.texto })
+  ok(r1.ok && r1.mais_nova === 51509, 'acha a edição mais nova andando para frente')
+  ok(r1.lidas === r1.total && r1.total === 7, 'lê da mais nova até a mais velha da janela, guardando cada edição')
+  ok(r1.extratos.length === 15, '5 edições com 3 extratos cada (as que não existem ficam marcadas e não voltam)')
+  const pedidos = []
+  await mod.coletarDiario({ buscar, baixar: async (id) => { pedidos.push(id); return { texto: edicoes[id - 51400] || '' } }, cache: { mais_nova: r1.mais_nova, mais_velha_janela: r1.mais_velha_janela, edicoes: r1.edicoes }, agora: Date.parse('2026-12-21'), ate: Date.now() + 60e3, _texto: (b) => b.texto })
+  ok(pedidos.length === 0, 'na rodada seguinte não baixa de novo o que já leu (só edições novas)')
+  const v = mod.vigiaDiario({ ...r1, lidas_agora: 7 }, null)
+  ok(v.leitura.pct === 100 && v.leitura.unidade === 'edições', 'a página mostra quanto do Diário já foi lido')
+  const caiu = await mod.coletarDiario({ buscar: async () => { throw new Error('ECONNRESET') }, baixar: async () => { throw new Error('ECONNRESET') }, cache: {}, agora: Date.parse('2026-12-21'), ate: Date.now() + 5e3, _texto: (b) => b.texto })
+  ok(caiu && caiu.ok === false && /não respondeu/.test(caiu.erro), 'Diário fora do ar não derruba o pente-fino (vira aviso)')
+  ok(!compras0(contratos).some((c) => c.origem === 'portal' && /LIMPA TUDO/.test(c.fornecedor) && c.extra.some((e) => e.nome === 'Contrato sem fiscal informado')), 'contrato do Diário com fiscal não vira "sem fiscal"')
+  // Diário + PNCP no "pago sem contrato": quem aparece em qualquer fonte não é acusado
+  const lugar = { tipo: 'estado', nome: 'Alagoas', uf: 'AL', codigo: '27' }
+  const portal = { ok: true, link: 'x', contratos: contratos, somar_pncp: true, fontes_contrato: 'no portal, no Diário Oficial nem no PNCP', antigos: [], pagos: { '2026-12': { linhas: [
+    { credor: 'LIMPA TUDO SERVIÇOS LTDA', ug: 'SECRETARIA DE ESTADO DA SAUDE', valor: 1.4e6, n: 2 },
+    { credor: 'NINGUEM SABE LTDA', ug: 'SECRETARIA DE ESTADO DA SAUDE', valor: 2e6, n: 1 },
+  ] } } }
+  const { compras } = pt.comprasDoPortal(portal, lugar, { contratadosPncp: [] })
+  ok(!compras.some((c) => /LIMPA TUDO/.test(c.objeto) && c.origem === 'pagamentos'), 'pago dentro do contrato do Diário não é acusado')
+  ok(compras.some((c) => /NINGUEM SABE/.test(c.objeto) && c.extra.some((e) => /em nenhuma fonte/.test(e.nome))), 'pago sem contrato em nenhuma fonte vira alerta')
+  ok(compras.some((c) => /SHOW/.test(c.fornecedor) && c.extra.some((e) => /Festa/.test(e.nome))), 'show em festa do Diário vira alerta')
+  const src = require('fs').readFileSync(__dirname + '/pente-fino.js', 'utf8')
+  ok(src.includes('diario.coletarDiario(') && src.includes('diario: vigiaDio'), 'o robô do pente-fino lê o Diário e grava o vigia')
+})
+
+teste('gasto do Estado (dono 21/12): consulta mês a mês, porque o ano inteiro de uma vez derrubava a coleta', async () => {
+  const m = require('./despesa-estado')
+  const pedidos = []
+  const buscar = async (url) => { pedidos.push(new URL(url)); return { ok: true, json: async () => ({ rows: [{ orgao_descricao: '21000 - SECRETARIA DE ESTADO DA SAÚDE', empenhado: 10, liquidado: 5, pago: 2 }] }) } }
+  const rows = await m.consultarPorMes(new Date(2026, 0, 1), new Date(2026, 2, 20), ['orgao_descricao'], buscar)
+  assert.strictEqual(pedidos.length, 3, 'janeiro a março: 3 pedidos, um por mês')
+  assert.ok(pedidos.every((u) => Number(u.searchParams.get('limit')) <= 1000), 'no máximo 1.000 linhas por pedido')
+  assert.strictEqual(pedidos[2].searchParams.get('data_registro_dtf_'), '20/03/2026', 'o último mês para no dia pedido')
+  assert.strictEqual(m.lerOrgaos(rows).total.pago, 6, 'soma os meses')
+})
+
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {
