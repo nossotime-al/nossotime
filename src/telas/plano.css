@@ -1,0 +1,136 @@
+/* Plano da gestão (pacotão item 9, desenho Cockpit, tela grande). Cores só pelas variáveis do app: fica legível nos três modelos. */
+.pl { --pl-nome: 300px; --pl-est: 110px; display: grid; gap: 14px; max-width: 1500px; margin: 0 auto; padding: 4px 0 24px; color: var(--texto) }
+.pl-cab { display: flex; gap: 20px; align-items: flex-end; justify-content: space-between; flex-wrap: wrap }
+.pl-cab h1 { margin: 4px 0 2px; font-size: clamp(20px, 2.2vw, 28px); line-height: 1.2; overflow-wrap: anywhere }
+.pl-sup, .pl-rot { font-size: 11px; font-weight: 700; letter-spacing: .08em; color: var(--acento); text-transform: uppercase; margin: 0 }
+.pl-rot { color: var(--suave); margin-bottom: 10px }
+.pl-mut { color: var(--suave); font-size: 12.5px }
+.pl-painel { background: var(--cartao); border: 1px solid var(--linha); border-radius: var(--raio); padding: 16px; box-shadow: var(--sombra); position: relative; min-width: 0 }
+
+/* novo objetivo */
+.pl-comp { display: flex; align-items: center; gap: 8px; flex: 1 1 520px; max-width: 720px; background: var(--cartao); border: 1px solid color-mix(in srgb, var(--acento) 55%, var(--linha)); border-radius: 16px; padding: 6px 6px 6px 14px; color: var(--acento) }
+.pl-comp input:not([type=date]) { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--texto); font: inherit; font-size: 14px; padding: 8px 4px; outline: none }
+.pl-comp input::placeholder { color: var(--suave) }
+.pl-prazo { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--suave) }
+.pl-prazo input { border: 1px solid var(--linha); background: var(--chip); color: var(--texto); border-radius: 10px; padding: 6px 8px; font: inherit; font-size: 12.5px }
+.pl-mic { width: 38px; height: 38px; border-radius: 12px; border: 1px solid var(--linha); background: var(--chip); color: var(--acento); display: grid; place-items: center; cursor: pointer; transition: transform .15s ease, background-color .2s ease }
+.pl-mic.on { background: var(--alerta); color: var(--fundo); animation: pl-pulso 1.2s ease-in-out infinite }
+.pl-ir { border: 0; border-radius: 12px; background: var(--primario); color: var(--primario-t); font: inherit; font-weight: 700; font-size: 13.5px; padding: 10px 16px; cursor: pointer; white-space: nowrap; transition: transform .15s ease, filter .2s ease }
+.pl-ir:hover:not(:disabled), .pl-mic:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.06) }
+.pl-ir:disabled { opacity: .5; cursor: default }
+.pl-sec { border: 1px solid var(--linha); background: transparent; color: var(--texto); border-radius: 12px; padding: 10px 16px; font: inherit; font-weight: 600; cursor: pointer }
+.pl :is(button, input):focus-visible { outline: 2px solid var(--acento); outline-offset: 2px }
+
+/* objetivos */
+.pl-objs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px }
+.pl-objs button { flex: 0 0 auto; max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 1px solid var(--linha); background: var(--cartao); color: var(--texto); border-radius: 999px; padding: 7px 14px; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer }
+.pl-objs button.on { background: var(--primario); border-color: var(--primario); color: var(--primario-t) }
+
+/* números */
+.pl-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px }
+.pl-kpi { text-align: left; background: var(--cartao); border: 1px solid var(--linha); border-radius: var(--raio); padding: 12px 14px; color: var(--texto); font: inherit; cursor: pointer; display: grid; gap: 2px; min-width: 0; transition: border-color .2s ease, transform .15s ease }
+.pl-kpi:hover:not(:disabled) { border-color: var(--acento); transform: translateY(-1px) }
+.pl-kpi small { font-size: 10.5px; font-weight: 700; letter-spacing: .08em; color: var(--suave) }
+.pl-kpi b { font-size: 26px; line-height: 1.1 }
+.pl-kpi span { font-size: 12px; color: var(--suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.pl-ouro { color: var(--ouro) } .pl-acento { color: var(--acento) } .pl-ruim { color: var(--alerta) } .pl-bom { color: var(--ok) }
+
+/* aviso */
+.pl-alerta { display: flex; gap: 12px; align-items: flex-start; width: 100%; text-align: left; font: inherit; color: var(--texto); background: color-mix(in srgb, var(--ouro) 12%, var(--cartao)); border: 1px solid color-mix(in srgb, var(--ouro) 55%, var(--linha)); border-radius: var(--raio); padding: 12px 14px; cursor: pointer }
+.pl-alerta > svg:first-child { color: var(--ouro); flex: 0 0 auto; margin-top: 1px }
+.pl-alerta div { display: grid; gap: 2px; flex: 1; min-width: 0 }
+.pl-alerta b { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ouro) }
+.pl-alerta span { font-size: 13.5px; overflow-wrap: anywhere }
+.pl-alerta.pl-neutro { cursor: default; background: color-mix(in srgb, var(--acento) 10%, var(--cartao)); border-color: color-mix(in srgb, var(--acento) 45%, var(--linha)) }
+.pl-alerta.pl-neutro > svg:first-child, .pl-alerta.pl-neutro b { color: var(--acento) }
+
+/* linha do tempo + orçamento */
+.pl-grade { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 14px; align-items: start }
+.pl-meses { display: grid; grid-template-columns: var(--pl-nome) 1fr var(--pl-est); align-items: center; margin-bottom: 6px }
+.pl-meses > div { position: relative; height: 16px }
+.pl-meses > div span { position: absolute; transform: translateX(-2px); font-size: 11px; font-weight: 700; color: var(--suave) }
+.pl-prog { margin: 12px 0 4px; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--acento) }
+.pl-linha-l { display: grid; grid-template-columns: var(--pl-nome) 1fr var(--pl-est); align-items: center; width: 100%; min-height: 56px; background: transparent; border: 0; border-top: 1px solid var(--linha); color: var(--texto); font: inherit; text-align: left; padding: 6px 0; cursor: pointer; border-radius: 8px; transition: background-color .2s ease }
+.pl-linha-l:hover { background: color-mix(in srgb, var(--acento) 6%, transparent) }
+.pl-nome { display: grid; grid-template-columns: 12px 1fr; column-gap: 8px; align-items: center; padding-right: 14px; min-width: 0 }
+.pl-nome b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.pl-nome small { grid-column: 2; font-size: 11.5px; color: var(--suave) }
+.pl-bola { width: 9px; height: 9px; border-radius: 50%; background: var(--ok) }
+.pl-trilho { position: relative; height: 16px }
+.pl-barra { position: absolute; top: 0; height: 16px; border-radius: 8px; background: var(--chip); border: 1px solid var(--linha); overflow: hidden; min-width: 18px }
+.pl-feito { display: block; height: 100%; border-radius: 8px; background: var(--ok); transition: width .6s cubic-bezier(.2,.8,.2,1) }
+.pl-est { font-size: 12px; font-weight: 700; padding-left: 12px; color: var(--ok) }
+.e-bom { color: var(--ok) } .e-reg { color: var(--ouro) } .e-pes { color: var(--alerta) }
+.pl-bola.e-bom, .pl-feito.e-bom { background: var(--ok) } .pl-bola.e-reg, .pl-feito.e-reg { background: var(--ouro) } .pl-bola.e-pes, .pl-feito.e-pes { background: var(--alerta) }
+.pl-linha { padding-bottom: 30px }
+.pl-hoje { position: absolute; top: 40px; bottom: 26px; width: 0; border-left: 1.5px dashed var(--alerta); margin-left: 16px; pointer-events: none }
+.pl-hoje i { position: absolute; bottom: -22px; left: -20px; width: 40px; text-align: center; font-style: normal; font-size: 10.5px; font-weight: 700; color: var(--fundo); background: var(--alerta); border-radius: 999px; padding: 1px 0 }
+.pl-fin-l { display: grid; gap: 3px; width: 100%; text-align: left; background: transparent; border: 0; border-top: 1px solid var(--linha); padding: 10px 0; color: var(--texto); font: inherit; cursor: pointer }
+.pl-fin-l b { font-size: 13.5px; overflow-wrap: anywhere }
+.pl-trilho2 { height: 7px; border-radius: 4px; background: var(--chip); overflow: hidden; margin-top: 4px }
+.pl-trilho2 span { display: block; height: 100%; background: var(--acento); border-radius: 4px }
+
+/* próximas entregas */
+.pl-entregas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px }
+.pl-entrega { display: grid; gap: 4px; align-content: start; text-align: left; background: var(--chip); border: 1px solid var(--linha); border-radius: 12px; padding: 12px 14px; color: var(--texto); font: inherit; cursor: pointer; min-height: 104px; transition: border-color .2s ease }
+.pl-entrega:hover { border-color: var(--acento) }
+.pl-entrega b { font-size: 13.5px; overflow-wrap: anywhere }
+.pl-entrega-p { display: flex; justify-content: space-between; gap: 8px; margin-top: auto; font-size: 12px; font-weight: 700 }
+
+/* proposta */
+.pl-prop { display: grid; gap: 12px }
+.pl-prop-l { display: grid; grid-template-columns: 1fr auto; column-gap: 10px; row-gap: 2px; border-top: 1px solid var(--linha); padding: 10px 0 }
+.pl-prop-l input { grid-column: 1; border: 1px solid transparent; background: transparent; color: var(--texto); font: inherit; font-weight: 700; font-size: 14.5px; padding: 4px 6px; margin-left: -6px; border-radius: 8px }
+.pl-prop-l input:hover, .pl-prop-l input:focus { border-color: var(--linha); background: var(--chip) }
+.pl-prop-l > span, .pl-prop-l > small { grid-column: 1 }
+.pl-x { grid-column: 2; grid-row: 1 / span 3; align-self: center; width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--linha); background: transparent; color: var(--suave); display: grid; place-items: center; cursor: pointer }
+.pl-x:hover { color: var(--alerta); border-color: var(--alerta) }
+.pl-acoes { display: flex; gap: 10px; flex-wrap: wrap }
+
+/* vazio / montando */
+.pl-vazio { padding: 30px 0; text-align: center }
+.pl-vazio-c { display: grid; justify-items: center; gap: 10px; text-align: center; padding: 48px 20px; color: var(--acento) }
+.pl-vazio-c b { color: var(--texto); font-size: 17px }
+.pl-vazio-c .pl-mut { max-width: 560px }
+.pl-pulso { width: 14px; height: 14px; border-radius: 50%; background: var(--acento); animation: pl-pulso 1.2s ease-in-out infinite }
+@keyframes pl-pulso { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--acento) 50%, transparent) } 50% { box-shadow: 0 0 0 10px transparent } }
+/* ferramentas: simular "e se" e resumo para a reunião (dono 21/12 "Incluir as duas") */
+.pl-ferr { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end }
+.pl-ferr .pl-sec { display: inline-flex; align-items: center; gap: 8px; transition: border-color .2s ease, background-color .2s ease }
+.pl-ferr .pl-sec:hover { border-color: var(--acento) }
+.pl-ferr .pl-sec.on { background: color-mix(in srgb, var(--acento) 16%, transparent); border-color: var(--acento); color: var(--texto) }
+.pl-sec:focus-visible, .pl-ir:focus-visible, .pl-arrasto input:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px }
+.pl-resumo p:not(.pl-rot) { margin: 0 0 8px; font-size: 15px; line-height: 1.55; max-width: 78ch; overflow-wrap: anywhere }
+.pl-resumo .pl-acoes { margin-top: 6px }
+.pl-alerta.pl-sim { cursor: default; align-items: center; background: color-mix(in srgb, var(--acento) 10%, var(--cartao)); border-color: color-mix(in srgb, var(--acento) 50%, var(--linha)) }
+.pl-alerta.pl-sim > svg:first-child, .pl-alerta.pl-sim b { color: var(--acento) }
+.pl-alerta.pl-sim.ruim { background: color-mix(in srgb, var(--alerta) 10%, var(--cartao)); border-color: color-mix(in srgb, var(--alerta) 50%, var(--linha)) }
+.pl-alerta.pl-sim.ruim > svg:first-child, .pl-alerta.pl-sim.ruim b { color: var(--alerta) }
+.pl-alerta.pl-sim .pl-acoes { flex: 0 0 auto }
+.pl-linha.simulando .pl-linha-l { cursor: default }
+.pl-linha.simulando .pl-linha-l:hover { background: transparent }
+.pl-arrasto { position: relative; display: block }
+.pl-arrasto input[type=range] { position: absolute; top: -6px; height: 28px; margin: 0; background: transparent; -webkit-appearance: none; appearance: none; cursor: ew-resize }
+.pl-arrasto input[type=range]::-webkit-slider-runnable-track { background: transparent; height: 28px }
+.pl-arrasto input[type=range]::-moz-range-track { background: transparent; height: 28px }
+.pl-arrasto input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 26px; border-radius: 7px; background: var(--acento); border: 2px solid var(--cartao); box-shadow: var(--sombra) }
+.pl-arrasto input[type=range]::-moz-range-thumb { width: 14px; height: 26px; border-radius: 7px; background: var(--acento); border: 2px solid var(--cartao) }
+.pl-barra.pl-fantasma { background: transparent; border-style: dashed; opacity: .7 }
+.pl-barra.mexida { border-color: var(--acento) }
+.pl-meta { position: absolute; top: 40px; bottom: 26px; width: 0; border-left: 1.5px solid var(--ok); margin-left: 16px; pointer-events: none }
+.pl-meta i { position: absolute; top: -18px; left: -50px; width: 100px; text-align: center; font-style: normal; font-size: 10.5px; font-weight: 700; color: var(--ok) }
+
+@media (prefers-reduced-motion: reduce) { .pl-mic.on, .pl-pulso { animation: none } .pl-feito { transition: none } }
+
+/* tablet deitado */
+@media (max-width: 1200px) { .pl { --pl-nome: 240px } .pl-grade { grid-template-columns: 1fr } }
+/* celular: só o que resolve o imediato (dono 21/12): números, o aviso, a lista de projetos e as próximas entregas */
+@media (max-width: 760px) {
+  .pl { --pl-nome: 1fr; --pl-est: auto }
+  .pl-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .pl-meses, .pl-trilho, .pl-hoje, .pl-fin, .pl-meta, .pl-arrasto, .pl-ferr .pl-sec[aria-pressed] { display: none }
+  .pl-linha-l { grid-template-columns: 1fr auto }
+  .pl-entregas { grid-template-columns: 1fr }
+  .pl-comp { flex-wrap: wrap }
+  .pl-prazo { order: 3 }
+}

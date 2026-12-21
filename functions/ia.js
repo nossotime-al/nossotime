@@ -660,6 +660,11 @@ functions.http('ia', async (req, res) => {
       const { comandoVoz } = require('./comandoVoz')
       return res.json(await comandoVoz({ u, inst, org, corpo: req.body, comLimite }))
     }
+    if (tipo === 'plano' && idOk(inst) && idOk(org)) {
+      // pacotão item 9 (dono 21/12): o Nosso Time monta a proposta do Plano da gestão a partir do objetivo
+      const { montarPlano } = require('./plano')
+      return res.json(await montarPlano({ u, inst, org, corpo: req.body, comLimite, lerJson }))
+    }
     if (tipo === 'etapas' && idOk(inst)) {
       // sugestão 5 (14/12): etapas do monitoramento montadas pela IA (o item pode estar na secretaria de quem recebeu)
       const { gerarEtapas } = require('./etapas')

@@ -228,6 +228,16 @@ const nossoTime = {
             '.validate': `newData.child('nome').isString() && newData.child('nome').val().length > 1`,
           },
         },
+        // Plano da gestão (pacotão item 9, dono 21/12): objetivo, programas e projetos (os projetos são itens Monitoramento).
+        // Vê e mexe o núcleo da secretaria (secretário, gabinete, assessoria) e o topo; a proposta é montada pelo servidor.
+        planos: {
+          '.read': ou(nucleo, veTudo, doGabinete, gabInst),
+          $pid: {
+            '.write': ou(nucleo, doGabinete, gabInst),
+            '.validate': e(`newData.child('objetivo').isString()`, `newData.child('objetivo').val().length >= 8`, `newData.child('objetivo').val().length <= 300`, `newData.child('prazo').isNumber()`),
+            estado: { '.validate': `newData.val() === 'montando' || newData.val() === 'proposta' || newData.val() === 'valendo' || newData.val() === 'erro' || newData.val() === 'arquivado'` },
+          },
+        },
         itens: {
           // B2-15: busca dos comandos de um chefe (orderByChild criador + equalTo) por quem pode ver a tela dele
           '.read': ou(veTudo, gabInst, dono, e(`query.orderByChild === 'criador'`, veTelaDe("query.equalTo + ''"))),
