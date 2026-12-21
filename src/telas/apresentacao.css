@@ -240,3 +240,23 @@
 .apx-salvas .apx-mini-hud { width: 100% }
 .apx-salvas .apx-mini-t { display: block; max-width: 56%; margin: auto 0 }
 .apx-salvas .apx-mini-n { top: auto }
+
+/* dono 21/12: antes da reunião, os comandos já saem e a próxima reunião já fica marcada */
+.apx-antes { border: 1px solid color-mix(in srgb, var(--apx-or) 40%, transparent); background: color-mix(in srgb, var(--apx-or) 6%, transparent); border-radius: 14px; padding: 14px 16px; margin: 0 0 16px; display: grid; gap: 4px }
+.apx-antes-t b { display: block; font: 700 16px 'Inter Tight', Inter, sans-serif; color: var(--apx-or) }
+.apx-antes-t span { font-size: 13.5px; color: var(--apx-mut) }
+.apx-env { display: grid; grid-template-columns: minmax(0, 1fr) minmax(150px, 220px) 200px; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--apx-pb) }
+.apx-env:last-child { border-bottom: 0 }
+.apx-env.fora .apx-env-ok span { opacity: .45 }
+.apx-env-reu { grid-template-columns: minmax(0, 1fr) 200px }
+.apx-env-ok { display: flex; gap: 10px; align-items: flex-start; cursor: pointer }
+.apx-env-ok input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--apx-or); flex: none }
+.apx-env-ok b { display: block; font-size: 14.5px; font-weight: 600; color: var(--apx-ink) }
+.apx-env-ok small { font-size: 12.5px; color: var(--apx-mut) }
+.apx-env select, .apx-env input[type=datetime-local] { min-height: 42px; border-radius: 10px; border: 1px solid var(--apx-pb); background: var(--apx-bg); color: var(--apx-ink); padding: 6px 10px; font-size: 16px; width: 100% }
+.apx-env select:disabled, .apx-env input:disabled { opacity: .4 }
+.apx-bts button:disabled { opacity: .6; cursor: default }
+.apx-env-chip { display: block; color: var(--apx-gr); margin-top: 2px }
+.apx-quem { display: block; font-size: 12px; color: var(--apx-mut) }
+.apx-card-env { font-size: 12.5px; color: var(--apx-mut) }
+@media (max-width: 760px) { .apx-env, .apx-env-reu { grid-template-columns: minmax(0, 1fr) } }

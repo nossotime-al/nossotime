@@ -33,6 +33,7 @@ import { marcarNotifLida, novidadesPorCartao } from './lib/notificacoes'
 import { NovoItem } from './telas/NovoItem'
 import { FaixaVoltaAnalise } from './telas/AnaliseIA'
 import { ApresentacoesSalvas } from './telas/Apresentacao'
+import { definirEquipe } from './lib/equipeAtual'
 import { CriarTela } from './telas/CriarTela'
 import { ArquivoTelas } from './telas/ArquivoTelas'
 import { BloqueioTela } from './telas/BloqueioTela'
@@ -264,6 +265,8 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   const [largo, setLargo] = useState(() => matchMedia('(min-width:900px)').matches)
   useEffect(() => { const m = matchMedia('(min-width:900px)'); const f = () => setLargo(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f) }, [])
   const membrosAtivos = useMemo(() => membros.filter((m) => m.ativo), [membros])
+  // dono 21/12: o briefing da apresentação manda os comandos e marca a reunião; ele lê a equipe daqui
+  useEffect(() => definirEquipe(eu, membrosAtivos), [eu, membrosAtivos])
   // botão do meio pisca com o número de itens novos para mim (ainda não iniciados)
   const [rota, arg] = hash.slice(1).split('/')
   const abertoAgora = rota === 'item' ? itensCru.find((i) => i.id === arg) : undefined

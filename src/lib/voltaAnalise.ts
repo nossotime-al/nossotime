@@ -48,3 +48,10 @@ export function pegarReabrir(quadro: string, escopo: string): 'analise' | 'reuni
 }
 /** Quadro da Saúde que estava aberto em tela cheia quando saiu para criar o comando. */
 export const saudeParaReabrir = () => ler<{ saude?: string | null }>(sessionStorage, REABRIR)?.saude ?? null
+
+/** Dono 21/12: comandos enviados pelo briefing da apresentação também ficam marcados na tabela. */
+export function marcarFeitas(analise: string, linhas: string[]) {
+  const f = ler<Record<string, string[]>>(localStorage, FEITAS) ?? {}
+  f[analise] = [...new Set([...(f[analise] ?? []), ...linhas])]
+  gravar(localStorage, FEITAS, f)
+}
