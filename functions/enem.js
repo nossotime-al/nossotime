@@ -31,13 +31,15 @@ async function agenteInep() {
   if (agente) return agente
   const pems = await require('./rede').completarCadeia('download.inep.gov.br').catch(() => [])
   const extra = process.env.NODE_EXTRA_CA_CERTS ? [fs.readFileSync(process.env.NODE_EXTRA_CA_CERTS, 'utf8')] : []
-  agente = new https.Agent({ ca: [...tls.rootCertificates, ...extra, ...pems], keepAlive: true })
-  return agente
+  const a = new https.Agent({ ca: [...tls.rootCertificates, ...extra, ...pems], keepAlive: true })
+  // 21/12: sem o intermediário não guarda o agente (a próxima tentativa busca de novo)
+  if (pems.length || extra.length) agente = a
+  return a
 }
 /** Pedido com Range. Devolve a resposta (stream) ou lança. */
 async function pedaco(url, ini, fim, { tentativas = 3 } = {}) {
-  const agent = await agenteInep()
   for (let t = 1; ; t++) {
+    const agent = await agenteInep()
     try {
       return await new Promise((ok, falha) => {
         const req = https.get(url, { agent, timeout: 120000, headers: { Range: `bytes=${ini}-${fim}`, 'User-Agent': 'Mozilla/5.0 (robo de dados publicos)' } }, (r) => {
@@ -48,7 +50,11 @@ async function pedaco(url, ini, fim, { tentativas = 3 } = {}) {
         req.on('timeout', () => req.destroy(new Error('o INEP demorou demais')))
         req.on('error', falha)
       })
-    } catch (x) { if (x.code === 404 || t >= tentativas) throw x; await new Promise((ok) => setTimeout(ok, 5000 * t)) }
+    } catch (x) {
+      if (x.code === 404 || t >= tentativas) throw x.code && /CERT|SIGNATURE|ISSUER/.test(x.code) ? new Error(`certificado do INEP sem o intermediário (${x.code})`) : x
+      if (x.code && /CERT|SIGNATURE|ISSUER/.test(x.code)) agente = null
+      await new Promise((ok) => setTimeout(ok, 5000 * t))
+    }
   }
 }
 async function bytes(url, ini, fim) {

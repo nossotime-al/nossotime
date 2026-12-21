@@ -153,7 +153,16 @@ async function coletarAneel(lugar, { antigo } = {}) {
   if (antigo && antigo.arquivo === chave && antigo.leitura === LEITURA && antigo.distribuidora === alvo && a.alterado) return { ...antigo }
   const anoMin = new Date().getFullYear() - 7
   const k = `${chave}|${alvo}`
-  if (!lidos.has(k)) { lidos.set(k, ler(linhasDe(a.url), alvo, anoMin)); setTimeout(() => lidos.delete(k), 30 * 60e3).unref() }
+  // 21/12: a ANEEL respondeu 502 uma vez na atualização geral; tenta 3 vezes antes de desistir
+  const lerComTentativas = async () => {
+    for (let t = 1; ; t++) {
+      try { return await ler(linhasDe(a.url), alvo, anoMin) } catch (x) {
+        if (t >= 3 || /colunas da ANEEL/.test(x.message)) throw new Error(String(x.message).replace(/arquivo do PNI/, 'arquivo da ANEEL'))
+        await new Promise((ok) => setTimeout(ok, 15000 * t))
+      }
+    }
+  }
+  if (!lidos.has(k)) { lidos.set(k, lerComTentativas()); setTimeout(() => lidos.delete(k), 30 * 60e3).unref() }
   const lido = await lidos.get(k).catch((x) => { lidos.delete(k); throw x })
   const r = resumir(lido, alvo)
   return {

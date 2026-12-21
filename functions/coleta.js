@@ -1429,10 +1429,11 @@ function semNumeroInvalido(v) {
   let n = 0
   const limpar = (x) => {
     if (typeof x === 'number') { if (Number.isFinite(x)) return x; n++; return null }
-    if (Array.isArray(x)) return x.map(limpar)
+    if (Array.isArray(x)) return x.map((y) => (y === undefined ? null : limpar(y)))
     if (x && typeof x === 'object' && Object.getPrototypeOf(x) === Object.prototype) {
       const o = {}
-      for (const [k, y] of Object.entries(x)) o[k] = limpar(y)
+      // 21/12: campo undefined (ex.: cidades só no governo) derrubava a gravação ("value argument contains undefined")
+      for (const [k, y] of Object.entries(x)) if (y !== undefined) o[k] = limpar(y)
       return o
     }
     return x
