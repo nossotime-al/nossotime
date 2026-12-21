@@ -1109,9 +1109,14 @@ body.tela-cheia-geral { overflow:hidden }
 body.tela-cheia-geral .senha-fundo, body.tela-cheia-geral .toast, body.tela-cheia-geral .fx-veu, body.tela-cheia-geral .fx-oficio { z-index:950 }
 
 /* Dono 08/12: numeração das páginas na barra mais alta e uma página exclusiva para cada dado */
-.paginas-slot { display:flex; align-items:center; min-width:0; margin-left:12px; overflow-x:auto }
+.paginas-slot { display:flex; align-items:center; min-width:0; margin-left:12px; overflow:visible } /* dono 21/12: contagem fixa, sem barra de rolar */
 .paginas-slot:empty { display:none }
 .paginas-slot .livro-nav { margin-right:0 }
+/* dono 21/12: a contagem das páginas fica fixa no topo, sem barra de rolar; em tela menor ela se aperta */
+.paginas-slot .livro-nav { flex-wrap:nowrap; white-space:nowrap }
+@media (max-width:1365px) { .paginas-slot .livro-nav { gap:5px } .paginas-slot .livro-dados-rot { display:none } .paginas-slot .livro-tela span { display:none } }
+@media (max-width:1099px) { .paginas-slot { margin-left:6px } .paginas-slot .livro-nav { gap:3px } .paginas-slot .livro-seta { display:none } }
+@media (max-width:959px) { .paginas-slot .livro-nav { gap:2px } .paginas-slot .livro-nav .livro-num { min-width:28px; padding-left:5px; padding-right:5px; font-size:11.5px; letter-spacing:-.2px } .paginas-slot .livro-dados-bt svg { width:10px } }
 .paginas-slot .livro-num { color:var(--topo-t); border-color:rgba(127,127,127,.35) }
 .paginas-slot .livro-num.on { color:#fff }
 .paginas-slot .livro-seta, .paginas-slot .livro-tela { color:var(--topo-t); background:transparent; border:1px solid rgba(127,127,127,.35) }

@@ -1458,5 +1458,15 @@ await import('../src/chamada/trava.mjs')
     && (ler('src/telas/Celular.tsx').match(/<SeloCobrado i=\{/g) ?? []).length >= 4 && (ler('src/telas/ChefeMandou.tsx').match(/<SeloCobrado i=\{/g) ?? []).length >= 2)
 }
 
+// Dono 21/12: a contagem das páginas fica fixa no topo, sem barra de rolar; "Sala de Comando" e "Início" saem do topo (Sala segue no menu)
+{
+  const app = ler('src/App.tsx'), css = ler('src/estilo.css'), me = ler('src/telas/MesaEditavel.tsx')
+  const topo = app.slice(app.indexOf('<div className="topo-acoes">'), app.indexOf('</header>'))
+  trava('Topo do painel: contagem das páginas fixa, sem barra de rolar e sem os botões Sala de Comando e Início',
+    topo.length > 0 && !/sala-btn|btn-inicio|href="#sala"/.test(topo) && /href="#sala" className="menu-item/.test(app)
+    && /\.paginas-slot \{[^}]*overflow:visible/.test(css) && !/\.paginas-slot \{[^}]*overflow-x:auto/.test(css)
+    && /className="livro-dados-rot"/.test(me) && /\.paginas-slot \.livro-dados-rot \{ display:none \}/.test(css))
+}
+
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

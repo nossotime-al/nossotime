@@ -258,7 +258,8 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
   // Dono 16/12: as páginas de dados vêm em faixas (4 a 20, 21 a 30, 31 a 50...), um botão por faixa, para sobrar espaço na barra.
   // Dentro de cada faixa, as páginas aparecem agrupadas pelo assunto (Saúde, Educação...).
   const faixas = FAIXAS_DADOS.map(([ini, fim]) => [ini, Math.min(fim, total)] as const).filter(([ini, fim]) => ini <= fim)
-  const rotuloFaixa = ([ini, fim]: readonly [number, number]) => (ini === fim ? `${ini} · Dados` : `${ini} a ${fim} · Dados`)
+  // dono 21/12: em tela menor some o " · Dados" para a contagem caber fixa no topo, sem barra de rolar
+  const rotuloFaixa = ([ini, fim]: readonly [number, number]) => <>{ini === fim ? `${ini}` : `${ini} a ${fim}`}<span className="livro-dados-rot"> · Dados</span></>
   const navPaginas = (
     <nav className="livro-nav" aria-label="Páginas do painel">
       <button className="livro-seta" disabled={pagina <= 1} onClick={() => irPagina(pagina - 1)} aria-label="Página anterior">‹</button>
