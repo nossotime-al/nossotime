@@ -232,6 +232,8 @@ export async function informarMinhaParte(item: Item, eu: Membro, pct: number, te
  * o app confere aqui e as regras do banco conferem de novo. A % do monitoramento é a das etapas com prova.
  */
 /** Pede à IA as etapas de um monitoramento (o item pode estar na secretaria de quem recebeu). */
+/** Pacotão item 9 (dono 21/12): o Nosso Time monta a proposta do Plano da gestão a partir do objetivo. */
+export const montarPlano = (objetivo: string, prazo: number, pid?: string) => chamarIA<{ pid: string; estado: string }>({ tipo: 'plano', objetivo, prazo, pid })
 export const gerarEtapas = (item: string, org?: string) => chamarIA<{ estado: string }>({ tipo: 'etapas', item, org_item: org || ORG })
 /** % das etapas depois de uma mudança (para gravar junto em progresso; a tela calcula das etapas). */
 function pctDepois(item: Item, mudar: (e: Etapas) => void) {

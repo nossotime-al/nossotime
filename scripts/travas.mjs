@@ -1560,5 +1560,29 @@ await import('../src/chamada/trava.mjs')
   trava('Central: pente-fino e cartões não são lidos como reunião', /else if \(c\.tipo === 'reuniao'\)/.test(ct) && /function LeitorTela/.test(ct) && !/\n\s*else \{ const x = reunioes\.find/.test(ct))
 }
 
+// Pacotão item 9, peça 1 (dono 21/12): Plano da gestão no modelo Cockpit. "Incluir as duas": simular "e se" (nada gravado
+// até confirmar) e o resumo em três frases. Sem "IA" nos textos (quem analisa é o Nosso Time) e sem cargo fixo
+// (o Nosso Time tem vários clientes: o resumo é "para a reunião", serve a governador, prefeito ou secretário).
+{
+  const pt = ler('src/telas/Plano.tsx'), pl = ler('src/lib/plano.ts'), app = ler('src/App.tsx'), rg = ler('scripts/regras.mjs'), fp = ler('functions/plano.js')
+  const fns = tentar(() => new Function(stripTypeScriptTypes('const DIA = 864e5\n' + trecho('src/lib/plano.ts', 'export function fimNoRitmo', '\n}').replace('export ', '')
+    + '\n' + trecho('src/lib/plano.ts', 'export function simular', '\n}').replace('export ', '')
+    + '\n' + (pl.match(/const dataBr = [^\n]+/)?.[0] ?? '')
+    + '\n' + trecho('src/lib/plano.ts', 'export function resumoPlano', '\n}').replace('export ', '')) + '\nreturn { simular, resumoPlano }')())
+  const D = 864e5, t0 = Date.UTC(2027, 0, 1)
+  // projeto começou há 50 dias, está com 50%: no ritmo termina em 100 dias. Prazo do objetivo daqui a 80 dias.
+  const lista = [{ id: 'a', titulo: 'A', inicio: t0 - 50 * D, prazo: t0 + 40 * D, feito: 50 }]
+  const s0 = fns && fns.simular(lista, t0 + 80 * D, {}, t0), s1 = fns && fns.simular(lista, t0 + 80 * D, { a: t0 + 90 * D }, t0)
+  const r = fns && fns.resumoPlano('Zerar a fila', t0 + 30 * D, [{ titulo: 'A', feito: 40, previsto: 60, atraso: 12, e: 'pes' }, { titulo: 'B', feito: 80, previsto: 70, atraso: 0, e: 'bom' }], { texto: 'Licitar', projeto: 'A' }, t0)
+  trava('Plano: a simulação mostra o efeito no objetivo sem gravar nada', Boolean(fns)
+    && s0.projetos[0].atraso === 10 && s0.folga === 30 && s1.projetos[0].prazo === t0 + 90 * D && s1.folga === -10 && lista[0].prazo === t0 + 40 * D
+    && (pt.match(/registrar\(/g) ?? []).length === 1 && /const confirmar = async \(\) => \{[\s\S]{0,200}registrar\(x\.i, eu/.test(pt) && /nada é gravado até você confirmar/.test(pt))
+  trava('Plano: resumo para a reunião em três frases, sem cargo fixo', Array.isArray(r) && r.length === 3 && /60% feito, contra 65% previsto/.test(r[0]) && /1 de 2 projetos está no ritmo/.test(r[1]) && /atrasa 12 dias/.test(r[1]) && /"Licitar"/.test(r[2])
+    && /Resumo para a reunião/.test(pt) && !/governador|prefeito|secret[aá]ri[oa]\b/i.test(pt + r.join(' ')))
+  trava('Plano: nenhum texto fala em "IA" (quem analisa é o Nosso Time)', pt.length > 1000 && !/\bIA\b|intelig[eê]ncia artificial/i.test(pt.replace(/^\s*(\/\/|\*|\/\*).*$/gm, '')) && !/\bIA\b/.test(fp.replace(/^\s*(\/\/|\*|\/\*).*$/gm, '').replace(/['"`]ia['"`]/g, '')))
+  trava('Plano: tela ligada no menu (computador) e guardada nas regras do banco', /rota === 'plano' && \(veTudo \|\| gabinete\)\) tela = <PlanoTela/.test(app) && /!noCelular && \(veTudo \|\| gabinete\) && <a href="#plano"/.test(app)
+    && /planos:/.test(rg) && /montando.*proposta.*valendo/.test(rg))
+}
+
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

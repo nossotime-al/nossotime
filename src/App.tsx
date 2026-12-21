@@ -70,6 +70,7 @@ import { AvisosNaTela, AvisosTela } from './telas/AvisosFixados'
 import { escutarFixados, lerModeloAviso, podeEnviarAviso, type Fixado } from './lib/fixados'
 import { escutarMinhaAntessala, escutarOrgGabinete, escutarOrgGovernanca } from './lib/dados'
 import { DadosTela, areaDoOrgao, fontesDados } from './telas/DadosTela'
+import { PlanoTela } from './telas/Plano'
 import { PenteFino } from './telas/PenteFino'
 
 const useHash = () => {
@@ -306,6 +307,8 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   // dono 21/12: apresentações especiais salvas (da Reunião com o time de técnicos)
   else if (rota === 'apresentacoes' && veDados) tela = <ApresentacoesSalvas ir={ir} />
   // dono 21/12: Pente-fino dos contratos e gastos, página exclusiva dos chefes (senha de 6 dígitos; o servidor confere o cargo)
+  // pacotão item 9, peça 1 (dono 21/12): Plano da gestão, modelo Cockpit, pensado para tela grande
+  else if (rota === 'plano' && (veTudo || gabinete)) tela = <PlanoTela eu={eu} itens={itens} nomeOrg={nomeOrg} ir={ir} />
   else if (rota === 'pentefino' && veDados) tela = <PenteFino key={INST + ORG} inst={INST} org={ORG} nomeOrg={nomeOrg} eu={eu} />
   else if (rota === 'dados' && veDados) tela = <DadosTela fonte={arg ?? 'ibge'} ir={ir} nomeOrg={nomeOrg} area={areaDados} podeMetas={podeMetas} />
   // cartão mãe Time em Campo (dono 07/12): tela cheia dos formulários das equipes
@@ -379,6 +382,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
               {(veTudo || gabinete) && <a href="#sala" className="menu-item so-desktop"><Icone n="sala" t={20} />Sala de Comando<Ajuda chave="sala" /></a>}
               {modoPrefeitura && <a href="#prefeitura" className="menu-item"><Icone n="secretarias" t={20} />{nomeGoverno()} (todas as secretarias)<Ajuda chave="secretarias" /></a>}
               {minhaSec && <a href="#prefeitura" className="menu-item"><Icone n={un.icone} t={20} />{un.nome} da secretaria</a>}
+              {!noCelular && (veTudo || gabinete) && <a href="#plano" className="menu-item"><Icone n="alvo" t={20} />Plano da gestão</a>}
               {veDados && <a href="#apresentacoes" className="menu-item"><Icone n="tv" t={20} />Apresentações salvas</a>}
               {!noCelular && veDados && <a href="#dados/ibge" className="menu-item"><Icone n="grafico" t={20} />Dados públicos<Ajuda chave="dados" /></a>}
               {!noCelular && adm && <a href="#adm" className="menu-item"><Icone n="adm" t={20} />ADM<Ajuda chave="adm" /></a>}
