@@ -1,4 +1,6 @@
 import { Ajuda } from './Ajuda'
+import { BotaoCentral, nomeQuem } from './NaCentral'
+import { lerItem, temCentral } from '../lib/central'
 import { SeloCobrado } from './SeloCobrado'
 import { pedirSenha } from './PedirSenha'
 import { Icone } from '../icones'
@@ -207,7 +209,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
         </section>
       )}
 
-      {aberto && !painel && (pode || podeGerir || podeRepassar || veTudo) && (() => {
+      {aberto && !painel && (pode || podeGerir || podeRepassar || veTudo || temCentral(eu)) && (() => {
         // Só o essencial à vista: a ação principal grande; o resto fica em "Mais ações".
         // B2-25: comando com responsável: só o responsável e quem criou fecham; os outros concluem a parte
         const comResp = (i.formato === 'simples' || Boolean(i.pct_parte)) && temResponsavel(i)
@@ -227,6 +229,8 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
           podeRepassar && <span key="re" className="aj-par"><button onClick={() => abrir('repassar')}>🔁 Repassar</button><Ajuda chave="repassar" /></span>,
           podeGerir && <span key="ed" className="aj-par"><button onClick={() => abrir('editar')}>✏️ Editar</button><Ajuda chave="editar" /></span>,
           veTudo && !souCriador && <span key="mo" className="aj-par"><button className={monitorando ? 'on' : ''} disabled={ocupado} onClick={() => void executar(() => monitorar(i, eu, !monitorando))}>👁️ {monitorando ? 'Monitorando' : 'Quero monitorar'}</button><Ajuda chave="monitorar" /></span>,
+          temCentral(eu) && <BotaoCentral key="ct" onde="item" quem={nomeQuem(eu.nome)} ler={() => lerItem(i)}
+            base={{ tipo: 'item', ref: i.id, nome: i.titulo, origem: `Prazo ${new Date(i.prazo).toLocaleDateString('pt-BR')}${i.responsavel_nome ? ' · ' + i.responsavel_nome : ''}` }} />,
           pode && (souPart || souCriador) && <button key="rj" className="perigo quieto" onClick={() => abrir('rejeitar')}>⛔ Rejeitar</button>,
           podeGerir && <span key="ca" className="aj-par"><button className="perigo quieto" onClick={() => abrir('cancelar')}>🚫 Cancelar item</button><Ajuda chave="cancelar" /></span>,
         ].filter(Boolean)
