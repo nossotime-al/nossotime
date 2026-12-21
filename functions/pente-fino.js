@@ -27,6 +27,7 @@ const { doCliente, noLugar, secretariaDe, areaDoOrgao } = require('./pncp')
 const { linhasCsv, dataDoArquivo } = require('./cgu-sancoes')
 const { baixarLerApagar } = require('./robo-arquivos')
 const { conferirPin, donoDaSenha } = require('./apagar')
+const { coletarGastos, itemChamaAtencao } = require('./pente-fino-gastos')
 
 const BASE = 'https://pncp.gov.br/api'
 const CGU = 'https://portaldatransparencia.gov.br/download-de-dados'
@@ -135,7 +136,7 @@ async function vencedoresDe(c) {
   const itens = (await api(base, { pagina: 1, tamanhoPagina: 50 })) || []
   const out = { itens: [], res: [] }
   for (const it of (Array.isArray(itens) ? itens : []).slice(0, 4)) {
-    out.itens.push({ n: num(it.numeroItem), q: num(it.quantidade), vu: num(it.valorUnitarioEstimado), vt: num(it.valorTotal) })
+    out.itens.push({ n: num(it.numeroItem), q: num(it.quantidade), vu: num(it.valorUnitarioEstimado), vt: num(it.valorTotal), d: curto(it.descricao, 120) })
     if (!it.temResultado) continue
     const rs = (await api(`${base}/${num(it.numeroItem)}/resultados`)) || []
     for (const r of (Array.isArray(rs) ? rs : [])) {
@@ -206,7 +207,7 @@ const IMPACTO = {
 function equivalencias(v) {
   return REGUA.map((r) => ({ id: r.id, n: Math.floor(v / r.valor), nome: r.nome, um: r.um })).filter((e) => e.n >= 1).slice(0, 3)
 }
-const PESO = { valor_errado: 45, punida_vale: 60, punida_outra: 18, show_eleicao: 50, show: 25, publicidade_eleicao: 40, publicidade: 20, emergencia: 18, emergencia_repetida: 35, sem_desconto: 25, ata_gigante: 20, fracionada: 30 }
+const PESO = { item_festa: 15, item_propaganda: 22, item_propaganda_eleicao: 40, valor_errado: 45, punida_vale: 60, punida_outra: 18, show_eleicao: 50, show: 25, publicidade_eleicao: 40, publicidade: 20, emergencia: 18, emergencia_repetida: 35, sem_desconto: 25, ata_gigante: 20, fracionada: 30 }
 
 /** Junta tudo e devolve o pente-fino. Função pura (testável com dados de teste). */
 function analisar(compras, vencedores, sancoes, lugar, { agora = Date.now() } = {}) {
@@ -242,7 +243,16 @@ function analisar(compras, vencedores, sancoes, lugar, { agora = Date.now() } = 
     if ([4, 5, 6, 7].includes(c.mod) && c.estimado > 1e6 && c.homologado >= 0.98 * c.estimado) add('sem_desconto', 'atencao', 'Licitação sem desconto', `Fechou em ${Math.round((c.homologado / c.estimado) * 100)}% do preço estimado.${descontoMedio != null ? ` A média das licitações foi ${descontoMedio}% de desconto.` : ''} Pode indicar pouca disputa ou preço estimado alto.`)
     // 5) ata de registro de preço gigante
     if (c.srp && v > 1e8) add('ata_gigante', 'atencao', 'Registro de preço muito grande', `Ata de ${reais(v)}. Pedir quanto de fato vai ser usado e com base em quê foi calculada a quantidade.`)
-    // 6) empresa punida
+    // 6) itens comprados que chamam atenção (festa, propaganda, brinde), pela descrição do item no PNCP
+    const chamam = ((vc && vc.itens) || []).map((it) => ({ it, tipo: itemChamaAtencao(it.d) })).filter((x) => x.tipo)
+    if (chamam.length) {
+      const lista = chamam.slice(0, 3).map((x) => `${x.it.d} (${reais(x.it.vt)})`).join('; ')
+      const prop = chamam.some((x) => x.tipo === 'propaganda')
+      if (prop && perto) add('item_propaganda_eleicao', 'grave', 'Item de propaganda perto da eleição', `Comprou ${lista}. Material de divulgação a menos de 3 meses da eleição (Lei 9.504/97, art. 73, VI, b).`)
+      else if (prop) add('item_propaganda', 'atencao', 'Item de propaganda ou brinde', `Comprou ${lista}. Pedir para que serve e quem recebe.`)
+      else add('item_festa', 'atencao', 'Item de festa ou luxo', `Comprou ${lista}. Não é material do dia a dia do serviço: pedir a justificativa.`)
+    }
+    // 7) empresa punida
     const fornecedores = []
     for (const r of (vc && vc.res) || []) {
       const ja = fornecedores.find((f) => f.cnpj === r.cnpj)
@@ -258,7 +268,7 @@ function analisar(compras, vencedores, sancoes, lugar, { agora = Date.now() } = 
     }
     itens.push({ ...c, valor: v, link: linkDe(c), classe: classe(c.objeto), flags: fl, fornecedores: fornecedores.slice(0, 3) })
   }
-  // 7) emergência repetida e possível fracionamento (mesmo órgão, mesmo assunto)
+  // 8) emergência repetida e possível fracionamento (mesmo órgão, mesmo assunto)
   const STOP = new Set(['contratacao', 'emergencial', 'emergencia', 'empresa', 'especializada', 'prestacao', 'servicos', 'servico', 'continuos', 'aquisicao', 'terceirizada', 'unidades', 'termos', 'anexos', 'destinados', 'atender', 'referencia', 'conforme', 'execucao', 'material', 'materiais', 'equipamentos', 'hospitalares', 'estado', 'municipio', 'secretaria', 'complexo', 'postos', 'atividades', 'objeto', 'presente', 'necessidade', 'demanda'])
   const assunto = (t) => (sem(t).match(/[a-z]{5,}/g) || []).find((w) => !STOP.has(w)) || ''
   const grupos = new Map()
@@ -331,7 +341,8 @@ function recortar(pf, area) {
   if (!pf || !Array.isArray(pf.itens)) return pf
   if (area === null) return pf
   const itens = pf.itens.filter((i) => i.area === area)
-  return { ...pf, itens, resumo: resumir(itens), recorte: area }
+  // os gastos por tipo são do governo ou da prefeitura inteira: o secretário não vê (regra do dono: só a pasta dele)
+  return { ...pf, itens, resumo: resumir(itens), gastos: null, recorte: area }
 }
 
 /* ---------- Coleta (roda junto da coleta diária, fonte pente_fino) ---------- */
@@ -380,16 +391,20 @@ async function coletarPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agora
       for (const [k, l] of Object.entries(s)) (sancoes[k] ||= []).push(...l)
     }
   } catch (x) { semCgu = `Os cadastros de empresas punidas da CGU não abriram hoje (${curto(x.message, 120)}).` }
-  // 4) análise
+  // 4) gastos por tipo (balanço anual no Siconfi) comparados com os pares e com o ano anterior
+  let gastos = null
+  try { gastos = await coletarGastos(lugar, { buscar }) } catch (x) { gastos = { erro: `O balanço anual não abriu hoje (${curto(x.message, 120)}). Fica o último.` } }
+  if (gastos.erro) { const velho = (await db.ref(`pentefino/${inst}/gastos`).get()).val(); if (velho && !velho.erro) gastos = { ...velho, aviso: gastos.erro } }
+  // 5) análise
   const itens = analisar(lista, vencedores, sancoes, lugar, { agora })
   const comAlerta = itens.filter((i) => i.flags.length).sort((a, b) => b.risco - a.risco || b.valor - a.valor)
   const maiores = itens.filter((i) => !i.flags.length).sort((a, b) => b.valor - a.valor).slice(0, 40)
   const guardar = [...comAlerta.slice(0, 600), ...maiores].map(({ cnpj: _c, ano: _a, seq: _s, estimado: _e, homologado: _h, amparo_txt: _t, ...i }) => i)
   const pf = {
     lugar: { tipo: lugar.tipo, nome: lugar.nome, uf: lugar.uf },
-    resumo: resumir(itens), itens: guardar,
+    resumo: resumir(itens), itens: guardar, gastos,
     regua: REGUA.map(({ id, nome, valor, fonte }) => ({ id, nome, valor, fonte })),
-    fonte: 'Portal Nacional de Contratações Públicas (PNCP) e CGU (CEIS e CNEP)',
+    fonte: 'Portal Nacional de Contratações Públicas (PNCP), CGU (CEIS e CNEP) e Tesouro Nacional (Siconfi)',
     periodo: '12 meses', coletado_em: Date.now(),
     aviso: 'Os alertas são sinais para conferir, não acusação. Cada um diz de onde saiu. O PNCP só mostra o que o órgão publicou lá.',
     ...(semCgu ? { aviso_cgu: semCgu } : {}), ...(parcial ? { parcial: true } : {}),

@@ -34,7 +34,11 @@ if (!process.env.CLOUD_RUN_JOB && process.env.SO_DECIDIR !== '1' && process.env.
   console.log('A coleta roda só no Google de São Paulo (dentro do Brasil). Use o workflow "Coleta de dados públicos", que pede a coleta lá.')
   process.exit(1)
 }
-const inst = process.argv[2] || process.env.INST || ''
+const instPedida = process.argv[2] || process.env.INST || ''
+// 21/12: robô próprio (ex.: pente-fino dos contratos): FONTES sem cliente roda só essas fontes em TODOS os clientes,
+// sem mexer na marca da coleta geral nem na conferência dela
+const soRobo = !instPedida && String(process.env.FONTES || '').split(',').some((f) => require('./coleta').ROBO_PROPRIO.includes(f))
+const inst = instPedida
 const t0 = Date.now()
 ;(async () => {
   const marca = admin.database().ref('coleta_status/ultima_rodada')
@@ -64,7 +68,7 @@ const t0 = Date.now()
     console.log(`memória: ${mb} MB · rodando: ${[...EM_CURSO].map(([k, t]) => `${k} (${Math.round((agoraM - t) / 1000)}s)`).join(', ') || 'nada'}`)
   }, 15000).unref()
   // 15/12 (dono): o vigia de hora em hora (vigia-coleta.js) vê se a coleta começou e não terminou
-  if (!inst) await admin.database().ref('coleta_status/em_andamento').set({ em: t0, onde: ONDE }).catch(() => undefined)
+  if (!inst && !soRobo) await admin.database().ref('coleta_status/em_andamento').set({ em: t0, onde: ONDE }).catch(() => undefined)
   // SISVAN (arquivo de 4,6 GB, sai uma vez por ano): só aos domingos no Google, para o gasto do mês ficar no grátis
   // (no máximo 4 rodadas de 1 hora). Nunca na reserva do GitHub. SISVAN_HOJE=1 força.
   const domingo = new Date(Date.now() - 3 * 3600e3).getUTCDay() === 0
@@ -75,6 +79,7 @@ const t0 = Date.now()
   let prazo
   const fimDoPrazo = new Promise((ok) => { prazo = setTimeout(() => ok('prazo'), Math.max(1, PRAZO_MIN * 60e3 - (Date.now() - t0))) })
   const trabalho = so.length && inst ? require('./coleta').coletarFonteAgora(inst, so).then((x) => [x])
+    : soRobo ? rodada('', { fontes: FONTES.filter((f) => so.includes(f.id)), comRoboProprio: true })
     : rodada(inst, comSisvan ? undefined : { fontes: FONTES.filter((f) => f.id !== 'sisvan') })
   let r = await Promise.race([trabalho, fimDoPrazo])
   clearTimeout(prazo)
@@ -88,14 +93,16 @@ const t0 = Date.now()
   for (const x of r) console.log(`${x.inst}: ok [${x.ok.join(', ')}]${x.falhou.length ? ' · falhou: ' + x.falhou.join(' | ') : ''}`)
   const minutos = Math.round((Date.now() - t0) / 60000)
   console.log(`Coleta terminou em ${minutos} min.`)
-  if (!inst) {
+  if (soRobo) {
+    await admin.database().ref(`coleta_status/robos/${so.join('_')}`).set({ em: Date.now(), minutos, ok: r.reduce((n, x) => n + x.ok.length, 0), falhou: r.reduce((n, x) => n + x.falhou.length, 0) }).catch(() => undefined)
+  } else if (!inst) {
     await marca.set({ em: Date.now(), onde: ONDE, minutos }).catch(() => undefined)
     // 15/12: guarda também por lugar, para o vigia saber se a principal (Google) rodou mesmo quando a reserva rodou
     await admin.database().ref(`coleta_status/por_onde/${ONDE}`).set({ em: Date.now(), minutos }).catch(() => undefined)
     await admin.database().ref('coleta_status/em_andamento').remove().catch(() => undefined)
   }
-  // conferência automática (só na coleta inteira, não quando roda um cliente à mão)
-  if (!inst) {
+  // conferência automática (só na coleta inteira, não quando roda um cliente à mão nem um robô próprio)
+  if (!inst && !soRobo) {
     await conferirColeta({ db: () => admin.database(), resultados: r, desde: t0, FONTES, instituicaoDe, avisar: avisarDono, extras })
       .catch((x) => console.log(`Conferência não terminou: ${String(x.message || x).slice(0, 200)}`))
   }

@@ -1634,7 +1634,13 @@ function fecharFilhos() { for (const c of FILHOS.values()) { try { c.proc.kill('
 // resumo de cada instituição desde o começo: se o job chegar perto do limite de tempo, coleta-rodar.js fecha com o que já tem
 const RESUMOS = new Map()
 
+// Fontes com robô próprio (não rodam na coleta geral das 6h; têm workflow só delas). Dono 21/12: o pente-fino dos
+// contratos "tem que ter um robô só pra isso" (.github/workflows/pente-fino.yml pede ao job de São Paulo FONTES=pente_fino).
+const ROBO_PROPRIO = ['pente_fino']
 async function rodada(soInst, opcoes) {
+  const pedidas = (opcoes && opcoes.fontes) || FONTES
+  opcoes = { ...(opcoes || {}), fontes: pedidas.filter((f) => (opcoes && opcoes.comRoboProprio) || !ROBO_PROPRIO.includes(f.id)) }
+  delete opcoes.comRoboProprio
   const clientes = Object.values((await db().ref('timeadm/clientes').get()).val() || {}).filter((c) => c && c.id && c.status !== 'suspenso' && !c.demo)
   const grupos = {}
   for (const c of clientes) (grupos[instituicaoDe(c)] ||= []).push(c)
@@ -1792,4 +1798,4 @@ functions.http('coletaDados', async (req, res) => {
   } catch (x) { console.error(x); res.status(500).send(String(x.message || x)) }
 })
 
-module.exports = { indicesDe, icmsDasLinhas, PESADAS, PESADAS_JUNTAS, EM_CURSO, RESUMOS, fecharFilhos, noFilho, semNumeroInvalido, REGIAO_BRASIL, URL_ATUALIZAR_BR, atualizarNoBrasil, contaDoProjeto, naBrasil, QUADROS, FILAS, LIMITE_MIN, DEPOIS, SO_COLETA_DIARIA, SO_DO_BRASIL, precisaColetar, comLimite, coletarInstituicao, cotasDoAno, coletarFonteAgora, separarImpostos, areasDoAnexo2, nomeDoLugar, ufDoTexto, instituicaoDe, acharLugar, FONTES, rodada, valor, destinoBate, titulo }
+module.exports = { ROBO_PROPRIO, indicesDe, icmsDasLinhas, PESADAS, PESADAS_JUNTAS, EM_CURSO, RESUMOS, fecharFilhos, noFilho, semNumeroInvalido, REGIAO_BRASIL, URL_ATUALIZAR_BR, atualizarNoBrasil, contaDoProjeto, naBrasil, QUADROS, FILAS, LIMITE_MIN, DEPOIS, SO_COLETA_DIARIA, SO_DO_BRASIL, precisaColetar, comLimite, coletarInstituicao, cotasDoAno, coletarFonteAgora, separarImpostos, areasDoAnexo2, nomeDoLugar, ufDoTexto, instituicaoDe, acharLugar, FONTES, rodada, valor, destinoBate, titulo }
