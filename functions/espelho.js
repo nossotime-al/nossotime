@@ -86,6 +86,29 @@ async function abrir(db, u, corpo) {
   return { codigo, ate: espelho.ate, nome, ativo: cad.ativo }
 }
 
+/**
+ * Pacotão (dono 21/12): o Time ADM clica num cliente e entra direto, vendo tudo como o chefe (governador/prefeito), sem senha
+ * e sem login. A conta do dono logada direto nos apps não tem mais visão de ADM: só esta entrada marcada (adm: true) tem.
+ * { acao: 'cliente', app: 'nt'|'op', org, inst? } -> passe de 1 uso para a própria conta do dono, com a marca e o prazo.
+ */
+async function cliente(db, u, corpo) {
+  const { app, org, inst } = corpo
+  if (!ehDono(u)) throw erro(403, 'Só o Time ADM entra nos clientes.')
+  if (!idOk(org) || (app !== 'nt' && app !== 'op') || (app === 'nt' && !idOk(inst))) throw erro(400, 'Pedido inválido.')
+  const existe = app === 'nt' ? (await db.ref(`instituicoes/${inst}/orgaos/${org}/config`).get()).exists() : (await db.ref(`orgaos/${org}/config`).get()).exists()
+  if (!existe) throw erro(404, 'Este cliente não existe mais.')
+  const agora = Date.now()
+  const id = db.ref('seguranca/espelho').push().key
+  const espelho = { por: u.uid, id, ate: agora + DURACAO, app, org, nome: 'Time ADM', adm: true, ...(app === 'nt' ? { inst } : {}) }
+  const codigo = crypto.randomBytes(24).toString('hex')
+  await db.ref().update({
+    [`passes/${codigo}`]: { uid: u.uid, em: agora, espelho },
+    [`seguranca/espelho/${id}`]: { em: agora, ate: espelho.ate, por: u.uid, por_email: u.email, alvo: u.uid, alvo_nome: 'Time ADM (cliente)', alvo_email: '', papel: 'adm', ativo: true, app, org, inst: app === 'nt' ? inst : null },
+    [`seguranca/espelho_ativo/${u.uid}/${id}`]: { ate: espelho.ate, por: u.uid, app, org },
+  })
+  return { codigo, ate: espelho.ate, nome: 'Time ADM' }
+}
+
 async function sair(db, u) {
   const e = u && u.espelho
   if (!e || !idOk(e.id)) throw erro(400, 'Você não está entrando como outra pessoa.')
@@ -111,6 +134,7 @@ functions.http('entrarComo', async (req, res) => {
     const corpo = req.body || {}
     const db = admin.database()
     if (corpo.acao === 'abrir') return res.json(await abrir(db, u, corpo))
+    if (corpo.acao === 'cliente') return res.json(await cliente(db, u, corpo))
     if (corpo.acao === 'sair') return res.json(await sair(db, u))
     if (corpo.acao === 'pin') {
       const e = espelhoValido(u)
@@ -126,4 +150,4 @@ functions.http('entrarComo', async (req, res) => {
   }
 })
 
-module.exports = { ehDono, espelhoValido, DURACAO }
+module.exports = { ehDono, espelhoValido, DURACAO, cliente }
