@@ -191,3 +191,11 @@
   .pf-s-caso { grid-template-columns: 1fr; }
   .pf-medidor b { font-size: 22px; }
 }
+
+/* leitura em partes do portal (dono 21/12) */
+.pf-leit { padding: 4px 0 10px 108px; display: grid; gap: 6px; }
+.pf-leit-barra { height: 6px; border-radius: 999px; background: color-mix(in srgb, var(--pf-o) 14%, transparent); overflow: hidden; }
+.pf-leit-barra > span { display: block; height: 100%; border-radius: inherit; background: var(--pf-o); transition: width .6s cubic-bezier(.2,.8,.2,1); }
+.pf-leit-dias { display: flex; gap: 6px; flex-wrap: wrap; }
+@media (max-width: 640px) { .pf-leit { padding-left: 0; } }
+@media (prefers-reduced-motion: reduce) { .pf-leit-barra > span { transition: none; } }
