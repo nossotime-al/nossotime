@@ -183,13 +183,20 @@ export function AdicionarAoPainel({ fechar, coluna, todas, nomeOrg, aoEscolher }
   const sem = (x: string) => x.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
   const filtro = sem(busca.trim())
   const cfgP = useMeuPainel()
-  // dono 21/12: todo cartão, ao pôr no painel (ou num espaço da Sala), pede a senha de 6 dígitos
-  const escolher = async (o: Opcao) => {
-    const ja = Object.values(cfgP.fixados ?? {}).some((x) => chaveFixado(x) === chaveFixado({ tipo: o.tipo, org: sec.org, ref: o.ref }))
-    if ((aoEscolher || !ja) && !(await pedirSenha(aoEscolher ? `Pôr "${o.titulo}" neste espaço da Sala de Comando.` : `Pôr "${o.titulo}" no seu painel.`))) return
+  // dono 21/12 (19h51): a senha é para ENTRAR aqui (quem abre esta janela já passou pela senha). Lá dentro, cada item
+  // tem Pôr e Tirar, como no Banco, sem pedir senha de novo; nada fica preso no painel e o cartão não ganha X
+  const noPainel = (o: Opcao) => Object.values(cfgP.fixados ?? {}).find((x) => chaveFixado(x) === chaveFixado({ tipo: o.tipo, org: sec.org, ref: o.ref }))
+  const escolher = (o: Opcao) => {
+    const ja = noPainel(o)
     const id = fixar({ tipo: o.tipo, org: sec.org, ref: o.ref, titulo: o.titulo, sub: lista.length > 1 || o.tipo === 'unidade' || o.tipo === 'item' ? sec.nome : '' }, coluna)
     if (aoEscolher) { aoEscolher(id); fechar(); return }
     setFeito(ja ? `"${o.titulo}" já está no seu painel.` : `"${o.titulo}" foi para o seu painel.`)
+  }
+  const tirar = (o: Opcao) => {
+    const ja = noPainel(o)
+    if (!ja) return
+    desafixar(ja.id)
+    setFeito(`"${o.titulo}" saiu do seu painel.`)
   }
   return (
     <div className="fo-fundo" onClick={fechar}>
@@ -206,10 +213,17 @@ export function AdicionarAoPainel({ fechar, coluna, todas, nomeOrg, aoEscolher }
             return (
               <div key={g.grupo} className="add-grupo">
                 <p className="fo-sub">{g.grupo}</p>
-                <div className="fo-lista">{ops.slice(0, filtro ? 60 : 30).map((o) => (
+                <div className="fo-lista">{ops.slice(0, filtro ? 60 : 30).map((o) => aoEscolher ? (
                   <button key={o.tipo + (o.ref ?? '')} className="fo-l" onClick={() => escolher(o)}>
                     <IconeFixado tipo={o.tipo} /><span><b>{o.titulo}</b><small>{o.sub}</small></span><i aria-hidden="true">＋</i>
                   </button>
+                ) : (
+                  <div key={o.tipo + (o.ref ?? '')} className={'fo-l add-op' + (noPainel(o) ? ' posto' : '')}>
+                    <IconeFixado tipo={o.tipo} /><span><b>{o.titulo}</b><small>{o.sub}</small></span>
+                    {noPainel(o)
+                      ? <span className="add-acoes"><small>No painel</small><button type="button" className="quieto" onClick={() => tirar(o)} aria-label={`Tirar ${o.titulo} do painel`}>Tirar</button></span>
+                      : <button type="button" className="primario" onClick={() => escolher(o)} aria-label={`Pôr ${o.titulo} no painel`}>Pôr</button>}
+                  </div>
                 ))}</div>
               </div>
             )

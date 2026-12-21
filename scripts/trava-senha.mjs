@@ -49,14 +49,14 @@ const acoes = [
   ['Apagar lembrete', A + 'Abertos.tsx', /apagarAberto\(/],
   ['Travar/destravar a tela', A + 'BloqueioTela.tsx', /\$\{vai \? 'Travar' : 'Destravar'\}/],
   ['Tirar do painel e da Sala', A + 'Fixados.tsx', /desafixar\(f\.id\)/],
-  // dono 21/12: "todo cartão, ao colocar ou tirar do painel, tem que ter senha. O acesso ao banco também."
+  // dono 21/12 (19h51): "não precisa mais ter senha para tirar ou colocar um cartão do banco. A senha vai ser no próprio
+  // banco... Mesma coisa do adicionar ao painel". A senha é para ENTRAR no Banco e no "Adicionar ao painel" (e no de cada
+  // espaço da Sala); pôr e tirar lá dentro não pedem senha (trava própria em scripts/travas.mjs).
   ['Banco: abrir o Banco do painel', A + 'MesaEditavel.tsx', /setGaveta\(true\)/],
-  ['Banco: pôr cartão na página', A + 'banco/Banco.tsx', /porNoBanco\(b\.id/],
-  ['Banco: tirar cartão do painel', A + 'banco/Banco.tsx', /tirarDoBanco\(b\.id\)/],
-  ['Banco: pôr tela na página', A + 'banco/Banco.tsx', /porTela\(t\.id, pg\)/],
+  ['Adicionar ao painel: abrir', A + 'MesaEditavel.tsx', /\) setAdd\(true\)/],
+  ['Adicionar ao painel do espaço da Sala: abrir', A + 'Sala.tsx', /\) setTrocando\(slot\)/],
   ['Painel: tirar bloco (vai para o Banco ou lixeira)', A + 'MesaEditavel.tsx', /ocultos: \[\.\.\.\(x\.ocultos \?\? \[\]\), p\.id\]/],
   ['Painel: devolver da lixeira', A + 'MesaEditavel.tsx', /devolver\(id\) \}\}>/],
-  ['Adicionar ao painel / espaço da Sala: pôr cartão', A + 'Fixados.tsx', /const id = fixar\(/],
 ]
 for (const [nome, arq, re] of acoes) trava(`${nome} pede a senha de 6 dígitos`, comSenha(arq, re))
 
