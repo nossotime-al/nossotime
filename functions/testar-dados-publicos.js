@@ -1610,6 +1610,12 @@ teste('SRAG (21/12): conta por residência no estado e na cidade, mortes, vírus
   assert.strictEqual(m.resumo(t.estado, 2).classes.find((c) => c.classe === 'Não especificado').casos, 1)
   async function* ruim() { yield 'A;B;C' }
   await assert.rejects(() => m.contar(ruim(), 'AL'), /colunas do SRAG/)
+  // link velho do portal devolve XML do S3: erro claro e usa outro arquivo do mesmo ano
+  async function* xml() { yield '<?xml version="1.0" encoding="UTF-8"?><Error><Code>AccessDenied</Code></Error>' }
+  await assert.rejects(() => m.contar(xml(), 'AL'), /link quebrado/)
+  m._paraTeste({ linhas: (u) => (/quebrado/.test(u) ? xml() : linhas()) })
+  const ok = await m.lerAno({ ano: 2026, url: 'https://x/quebrado.csv', reservas: [{ ano: 2026, url: 'https://x/bom.csv' }] }, 'AL')
+  assert.strictEqual(ok.a.url, 'https://x/bom.csv'); assert.strictEqual(ok.t.lidas, 3)
 })
 
 teste('Farmácia Popular (21/12): boletins por mês, tabela estado × ano pela posição, boletim só com imagem é pulado', async () => {
@@ -1649,6 +1655,33 @@ teste('Internet fixa da Anatel (21/12): densidade com buracos fora da série, ra
   assert.strictEqual(ac.mes, '2026-02'); assert.strictEqual(ac.total, 25)
   assert.strictEqual(ac.fibra_pct, 80); assert.strictEqual(ac.empresas, 2); assert.strictEqual(ac.maiores[0].nome, 'TELECOM AMERICAS')
   assert.deepStrictEqual(ac.inicio_ano, { mes: '2026-01', total: 15 })
+})
+
+teste('Falta de luz ANEEL (21/12): média pesada por consumidores, ano = soma dos 12 meses, ranking das distribuidoras e conjuntos', async () => {
+  const m = require('./aneel')
+  async function* linhas() {
+    yield '"DatGeracaoConjuntoDados";"IdeConjUndConsumidoras";"DscConjUndConsumidoras";"SigAgente";"NumCNPJ";"SigIndicador";"AnoIndice";"NumPeriodoIndice";"VlrIndiceEnviado"'
+    yield ''
+    for (let mes = 1; mes <= 12; mes++) {
+      for (const [ag, id, nome, dec, n] of [['EQUATORIAL AL', '1', 'PAJUÇARA', '1,00', '100'], ['EQUATORIAL AL', '2', 'CORURIPE II', '4,00', '300'], ['COSERN', '9', 'NATAL', ',50', '1000'], ['CERAL-DIS', '7', 'X', '99,00', '10']]) {
+        yield `"2026-12-05";"${id}";"${nome}";"${ag.padEnd(20)}";"0";"DEC";"2025";"${mes}";"${dec}"`
+        yield `"2026-12-05";"${id}";"${nome}";"${ag.padEnd(20)}";"0";"FEC";"2025";"${mes}";",50"`
+        yield `"2026-12-05";"${id}";"${nome}";"${ag.padEnd(20)}";"0";"NumCon";"2025";"${mes}";"${n}"`
+        yield `"2026-12-05";"${id}";"${nome}";"${ag.padEnd(20)}";"0";"DECXP";"2025";"${mes}";"7,00"`
+      }
+    }
+  }
+  const lido = await m.ler(linhas(), 'EQUATORIAL AL', 2019)
+  const r = m.resumir(lido, 'EQUATORIAL AL')
+  // mês: (1×100 + 4×300)/400 = 3,25 h; ano: 12 × 3,25 = 39
+  assert.strictEqual(r.no_ano.dec, 39); assert.strictEqual(r.no_ano.fec, 6)
+  assert.strictEqual(r.ano, 2025); assert.deepStrictEqual(r.ultimo, { ano: 2025, mes: 12 })
+  assert.strictEqual(r.de, 2) // cooperativa fora; só as distribuidoras dos estados
+  assert.strictEqual(r.posicao, 2); assert.strictEqual(r.melhor.distribuidora, 'COSERN')
+  assert.strictEqual(r.conjuntos[0].nome, 'Coruripe II'); assert.strictEqual(r.conjuntos[0].dec, 48)
+  assert.strictEqual(r.consumidores, 400)
+  async function* ruim() { yield '"A";"B"' }
+  await assert.rejects(() => m.ler(ruim(), 'EQUATORIAL AL', 2019), /colunas da ANEEL/)
 })
 
 teste('robô das escolas (INEP) guarda só o estado do cliente e lê cada tabela uma vez (dono 20/12)', async () => {
