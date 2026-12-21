@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { SeloCobrado } from './SeloCobrado'
 import { escutarComandosFora, escutarSecretarias } from '../lib/dados'
 import { atrasado, fechado, type Item, type Membro } from '../lib/modelo'
 import { cienciaDoItem, CIENCIA_DESDE } from '../lib/ciencia'
@@ -105,6 +106,7 @@ export function MeuGabinete({ eu, itens, membros, online, ir }: { eu: Membro; it
                 <button key={(i.org ?? '') + i.id} className={'mg-cm ' + (atrasado(i, agora) ? 'urg' : CL[i.nivel] ?? 'nor')} onClick={() => ir(i.org ? `#fora/${i.org}/${i.id}` : '#item/' + i.id)}>
                   <b>{i.titulo}</b>
                   <small>{primeiro(i.criador_nome)} → {i.org_nome ?? paraQuem(i)} · {atrasado(i, agora) ? 'atrasado' : `prazo ${dia(i.prazo)} · ${situacao(i)}`}{c.total > 0 && i.criado_em >= CIENCIA_DESDE ? ` · ciência ${c.deram.length} de ${c.total}` : ''}</small>
+                  <SeloCobrado i={i} />
                 </button>
               )
             })}
