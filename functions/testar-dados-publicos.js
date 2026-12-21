@@ -3444,6 +3444,16 @@ PORTARIA Nº 99 O Secretário resolve designar JOSE DOS SANTOS, matrícula 456, 
   ok(compras.some((c) => /NINGUEM SABE/.test(c.objeto) && c.extra.some((e) => /em nenhuma fonte/.test(e.nome))), 'pago sem contrato em nenhuma fonte vira alerta')
   ok(compras.some((c) => /SHOW/.test(c.fornecedor) && c.extra.some((e) => /Festa/.test(e.nome))), 'show em festa do Diário vira alerta')
   const src = require('fs').readFileSync(__dirname + '/pente-fino.js', 'utf8')
+  // 21/12: a rodada inteira lia o Diário sem guardar nada até o fim e a memória subia até 5 GB: 0 edições no cache.
+  const salvos = []
+  const bus30 = async (url) => { const id = Number(url.split('/').pop()); const e = id <= 52097; return { ok: e, status: e ? 200 : 404, headers: { get: () => 'application/pdf' }, body: { cancel: async () => {} } } }
+  const ed30 = Object.fromEntries(Array.from({ length: 30 }, (_, k) => [52097 - k, 'Maceió - segunda-feira, 21 de dezembro de 2026\nEXTRATO DE CONTRATO']))
+  const rs = await mod.coletarDiario({ buscar: bus30, baixar: async (id) => ({ texto: ed30[id] || '' }), cache: { mais_nova: 52097, mais_velha_janela: 52068 }, agora: Date.parse('2026-12-21'), ate: Date.now() + 60e3, _texto: (b) => b.texto, salvar: async (x) => { salvos.push(Object.keys(x.edicoes).length) } })
+  ok(salvos.length >= 2 && salvos[0] === 10, `o Diário guarda o que leu a cada 10 edições (${salvos.join(', ')}), não só no fim`)
+  const cheia = await mod.coletarDiario({ buscar: bus30, baixar: async (id) => ({ texto: ed30[id] || '' }), cache: { mais_nova: 52097, mais_velha_janela: 52068 }, agora: Date.parse('2026-12-21'), ate: Date.now() + 60e3, _texto: (b) => b.texto, memMax: 100, _mem: () => 6000 })
+  ok(cheia.ok && cheia.parcial && cheia.lidas_agora === 0, 'com a memória cheia o Diário para, guarda e continua amanhã (não derruba a coleta)')
+  ok(/page\.cleanup\(\)/.test(require('fs').readFileSync(__dirname + '/pente-fino-diario.js', 'utf8')), 'cada página do PDF sai da memória depois de lida')
+  ok(/Date\.now\(\) \+ 20 \* 60e3/.test(src) && /salvar: guardarDiario/.test(src), 'o Diário tem no máximo 20 minutos por rodada e guarda no caminho')
   ok(src.includes('diario.coletarDiario(') && src.includes('diario: vigiaDio'), 'o robô do pente-fino lê o Diário e grava o vigia')
 })
 

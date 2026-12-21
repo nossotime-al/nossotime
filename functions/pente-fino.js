@@ -392,8 +392,10 @@ async function coletarPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agora
   let dio = null
   if (lugar.tipo === 'estado' && String(lugar.codigo).slice(0, 2) === '27') {
     const cacheD = (await db.ref(`pentefino_cache/${inst}/diario`).get()).val() || {}
-    dio = await diario.coletarDiario({ buscar, cache: cacheD, agora, ate: Math.max(ate, Date.now() + 5 * 60e3) })
-    if (dio.ok) await db.ref(`pentefino_cache/${inst}/diario`).set(JSON.parse(JSON.stringify({ mais_nova: dio.mais_nova, mais_velha_janela: dio.mais_velha_janela, edicoes: dio.edicoes })))
+    const guardarDiario = (x) => db.ref(`pentefino_cache/${inst}/diario`).set(JSON.parse(JSON.stringify({ mais_nova: x.mais_nova, mais_velha_janela: x.mais_velha_janela, edicoes: x.edicoes })))
+    // até 20 minutos por rodada (o resto da coleta não pode esperar), guardando a cada 10 edições
+    dio = await diario.coletarDiario({ buscar, cache: cacheD, agora, ate: Math.min(Math.max(ate, Date.now() + 5 * 60e3), Date.now() + 20 * 60e3), salvar: guardarDiario })
+    if (dio.ok) await guardarDiario(dio)
     const doDiario = diario.contratosDoDiario(dio)
     if (pt && pt.ok && doDiario.length) { pt.contratos = [...(pt.contratos || []), ...doDiario]; pt.somar_pncp = true; pt.fontes_contrato = 'no portal, no Diário Oficial nem no PNCP' }
   }

@@ -48,9 +48,12 @@ async function textoDoPdf(buf) {
   const doc = await getDocument({ data: new Uint8Array(buf), isEvalSupported: false, useSystemFonts: false, verbosity: 0 }).promise
   const partes = []
   for (let pg = 1; pg <= doc.numPages; pg++) {
-    const tc = await (await doc.getPage(pg)).getTextContent()
+    const page = await doc.getPage(pg)
+    const tc = await page.getTextContent()
     partes.push(tc.items.map((i) => (i.str || '') + (i.hasEOL ? '\n' : ' ')).join(''))
+    page.cleanup() // solta a página da memória (a rodada de 21/12 passou de 5 GB lendo edições)
   }
+  try { await doc.cleanup() } catch { /* nada */ }
   await doc.destroy()
   return partes.join('\n')
 }
@@ -110,7 +113,9 @@ function lerEdicao(texto) {
  * Lê o Diário Oficial em partes. cache = { mais_nova, mais_velha_janela, edicoes: { id: { dia, extratos, fiscais } } }.
  * Nunca lança: devolve { ok, erro } para o vigia, como o portal.
  */
-async function coletarDiario({ buscar = fetch, cache = {}, agora = Date.now(), ate = Infinity, baixar, _texto } = {}) {
+/** Memória usada pela coleta (MB). A coleta de São Paulo tem 8 GB; o Diário para antes de 5,5 GB e continua amanhã. */
+const memoriaMb = () => Math.round(process.memoryUsage().rss / 1048576)
+async function coletarDiario({ buscar = fetch, cache = {}, agora = Date.now(), ate = Infinity, baixar, _texto, salvar, memMax = 5500, _mem = memoriaMb } = {}) {
   const lerTexto = _texto || textoDoPdf
   const tentado_em = Date.now()
   const base = { nome: 'Diário Oficial do Estado de Alagoas', link: LINK, tentado_em }
@@ -137,6 +142,7 @@ async function coletarDiario({ buscar = fetch, cache = {}, agora = Date.now(), a
     for (let id = nova; id >= velha; id--) {
       if (edicoes[id]) continue
       if (Date.now() > ate) { parcial = true; break }
+      if (_mem() > memMax) { parcial = true; motivos.set('memória cheia, continua amanhã', 1); break }
       try {
         const t0 = Date.now()
         const buf = await pegar(id)
@@ -147,6 +153,11 @@ async function coletarDiario({ buscar = fetch, cache = {}, agora = Date.now(), a
         const r = lerEdicao(tx)
         edicoes[id] = { dia: dia || '', extratos: r.extratos, fiscais: r.fiscais }
         lidasAgora++
+        // guarda o que já leu a cada 10 edições: se a coleta cair no meio, amanhã não começa do zero (21/12: 0 edições)
+        if (salvar && lidasAgora % 10 === 0) {
+          console.log(`[pente_fino] Diário Oficial de AL: ${lidasAgora} edições lidas nesta rodada (até a ${id}), ${_mem()} MB`)
+          try { await salvar({ mais_nova: nova, mais_velha_janela: velha, edicoes }) } catch { /* salva no fim */ }
+        }
       } catch (e) {
         if (/HTTP 404/.test(String(e && e.message))) edicoes[id] = { dia: '', vazio: true }
         else { parcial = true; falhas++; const m = curto((e && e.message) || e, 60); motivos.set(m, (motivos.get(m) || 0) + 1) }
