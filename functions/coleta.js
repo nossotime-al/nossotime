@@ -392,6 +392,90 @@ function separarImpostos(linhas) {
 }
 
 /* ------------------------------------------------------------------ fontes (uma por item do Bloco 1) */
+/* Mapa da gestão, Arrecadação (21/12): índice do ICMS de cada município (parte da cidade na cota-parte do ICMS que o
+ * Estado divide entre as prefeituras). O índice oficial só sai em portaria no Diário Oficial (PDF), então o robô calcula
+ * o índice efetivo: ICMS que cada prefeitura do estado recebeu no ano ÷ ICMS de todas. Fonte: Transparência de Alagoas
+ * (repasse por CNPJ, todas as prefeituras); se o portal não abrir, as contas das prefeituras no Tesouro (RREO Anexo 03,
+ * últimos 12 meses do bimestre mais novo). Ano atual e o anterior, para ver se a cidade ganhou ou perdeu parte. */
+const ICMS_PURO = (t) => /icms/i.test(t) && !/fundeb/i.test(t)
+function icmsDasLinhas(linhas) {
+  const s = separarImpostos(linhas)
+  const puro = s.tipos.filter((t) => ICMS_PURO(t.tipo)).reduce((n, t) => n + t.valor, 0)
+  return puro || s.tipos.filter((t) => /icms/i.test(t.tipo)).reduce((n, t) => n + t.valor, 0)
+}
+function indicesDe(valores) {
+  const total = valores.reduce((n, v) => n + v.icms, 0)
+  if (!(total > 0)) return null
+  const lista = valores.filter((v) => v.icms > 0).map((v) => ({ ...v, indice: (100 * v.icms) / total })).sort((a, b) => b.icms - a.icms)
+  lista.forEach((v, i) => { v.posicao = i + 1 })
+  return { total, lista }
+}
+async function indiceIcms(lugar) {
+  if (lugar.uf !== 'AL') throw new Error('Por enquanto só o Portal da Transparência de Alagoas está ligado.')
+  const ano = new Date().getFullYear()
+  const todos = await entes()
+  const municipios = [...todos.values()].filter((e) => e.uf === lugar.uf && e.esfera === 'M')
+  const nome = (m) => String(m.ente || '').replace(/^Prefeitura Municipal de /i, '')
+  const porAno = {}
+  let fonte, periodo_rotulo, aviso
+  if (await portalALAbre()) {
+    fonte = 'Transparência de Alagoas (repasses do ICMS a cada prefeitura)'
+    for (const a of [ano, ano - 1]) {
+      const valores = []
+      for (const m of municipios) {
+        const cnpj = String(m.cnpj || '').replace(/\D/g, '')
+        if (cnpj.length !== 14) continue
+        valores.push({ cod_ibge: String(m.cod_ibge), municipio: nome(m), icms: icmsDasLinhas(await repassesImpostos(cnpj, a)) })
+      }
+      porAno[a] = indicesDe(valores)
+    }
+    periodo_rotulo = `${ano} até hoje, comparado com ${ano - 1} inteiro`
+  } else {
+    fonte = 'Tesouro Nacional (Siconfi), contas das prefeituras (RREO Anexo 03)'
+    const meses = (n) => new Set(Array.from({ length: n }, (_, i) => (i === 0 ? '<MR>' : `<MR-${i}>`)))
+    for (const a of [ano, ano - 1, ano - 2]) {
+      if (Object.values(porAno).filter((r) => r && r.cidades >= 0.9 * r.de).length >= 2) break
+      let usado = null
+      const valores = []
+      for (const m of municipios) {
+        const u = await ultimoAnexo3(m.cod_ibge, a, usado ? usado : 6).catch(() => null)
+        if (!u || (usado && u.periodo !== usado)) continue
+        if (!usado) usado = u.periodo
+        const col = meses(2 * u.periodo)
+        const icms = u.itens.filter((it) => /CotaParteDoICMS/i.test(it.cod_conta || '') && col.has(String(it.coluna || '').trim())).reduce((n, it) => n + valor(it.valor), 0)
+        valores.push({ cod_ibge: String(m.cod_ibge), municipio: nome(m), icms })
+      }
+      const r = indicesDe(valores)
+      if (r) porAno[a] = { ...r, periodo: usado, cidades: valores.length, de: municipios.length }
+    }
+    // ano com quase todas as prefeituras (contas que faltam inflam a parte das outras); o anterior serve de comparação
+    const tem = [ano, ano - 1, ano - 2].filter((a) => porAno[a])
+    const cob = (a) => porAno[a].cidades / porAno[a].de
+    const a = tem.find((x) => cob(x) >= 0.9) || tem.sort((x, y) => cob(y) - cob(x))[0]
+    for (const x of [ano, ano - 1, ano - 2]) if (x !== a && x !== a - 1) delete porAno[x]
+    if (a && porAno[a].cidades < porAno[a].de) aviso = `${porAno[a].de - porAno[a].cidades} prefeitura(s) ainda não mandaram as contas ao Tesouro; sem elas, a parte das outras fica um pouco maior.`
+    periodo_rotulo = a ? `jan a ${MESES_NOME[2 * porAno[a].periodo - 1]} de ${a}` : ''
+  }
+  const anos = Object.keys(porAno).map(Number).filter((a) => porAno[a]).sort((x, y) => y - x)
+  const anoAtual = anos[0]
+  const atual = porAno[anoAtual]
+  if (!atual) throw new Error('Nenhum repasse de ICMS encontrado para as prefeituras do estado.')
+  const antes = porAno[anos[1]] && anos[1] === anoAtual - 1 ? porAno[anos[1]] : null
+  const deAntes = new Map(((antes || {}).lista || []).map((v) => [v.cod_ibge, v]))
+  const lista = atual.lista.map((v) => {
+    const o = deAntes.get(v.cod_ibge)
+    return { cod_ibge: v.cod_ibge, municipio: v.municipio, icms: v.icms, indice: v.indice, posicao: v.posicao, indice_antes: o ? o.indice : null, posicao_antes: o ? o.posicao : null }
+  })
+  const base = { unidade: '%', fonte, aviso, ano: anoAtual, ano_antes: antes ? anoAtual - 1 : null, periodo_rotulo, total_icms: atual.total, cidades: lista.length, de: municipios.length, lista }
+  if (lugar.tipo === 'municipio') {
+    const eu = lista.find((v) => v.cod_ibge === String(lugar.codigo))
+    if (!eu) throw new Error(`Não achei repasse de ICMS para ${lugar.nome} no período.`)
+    return { ...base, valor: eu.indice, cidade: eu, rotulo: `Índice do ICMS de ${lugar.nome}`, lista: lista.slice(0, 15) }
+  }
+  const top10 = lista.slice(0, 10).reduce((n, v) => n + v.indice, 0)
+  return { ...base, valor: atual.total, unidade: 'R$', concentracao_top10: top10, rotulo: `ICMS repartido entre as prefeituras de ${lugar.nome}` }
+}
+
 const FONTES = [
   {
     // B1-01: alfabetização por município (ou estado), Censo 2022, IBGE (SIDRA, tabela 9543, variável 2513)
@@ -1274,6 +1358,14 @@ const FONTES = [
     intervaloDias: 1,
     coletar: (lugar, { antigo } = {}) => require('./balneabilidade').coletarBalneabilidade(lugar, { antigo }),
   },
+  {
+    // Mapa da gestão, Arrecadação (21/12): índice efetivo do ICMS (parte de cada prefeitura no ICMS repartido), ranking
+    // das cidades do estado e comparação com o ano anterior. Toca todas as prefeituras: uma vez por semana.
+    id: 'indice_icms',
+    nome: 'Índice do ICMS dos municípios',
+    intervaloDias: 7,
+    coletar: (lugar) => indiceIcms(lugar),
+  },
 ]
 
 /* ------------------------------------------------------------------ rodada */
@@ -1286,7 +1378,7 @@ const FILAS = { sinasc: 'tabnet', sih: 'tabnet', sia: 'tabnet', sim: 'tabnet', s
   rx_hospitais: 'tabnet', rx_estrutura: 'tabnet', rx_producao: 'tabnet', rx_evitaveis: 'tabnet', rx_vida: 'tabnet', rx_doencas: 'tabnet', rx_cancer: 'tabnet', homicidios: 'tabnet', transito_obitos: 'tabnet' }
 const DEPOIS = { pni: 'sinasc', educacao_gasto: 'transferencias_federais' } // a vacinação usa os nascidos vivos; a merenda vem das transferências
 // raio-x: na sonda de 11/12 cada fonte levou de 2 a 90 segundos; o limite dá folga sem passar da trava da coleta diária
-const LIMITE_MIN = { pni: 40, sisvan: 60, educacao_inep: 20, repasses_estado: 15, cadunico: 15, emendas: 15,
+const LIMITE_MIN = { indice_icms: 25, pni: 40, sisvan: 60, educacao_inep: 20, repasses_estado: 15, cadunico: 15, emendas: 15,
   rx_hospitais: 3, rx_estrutura: 3, rx_producao: 3, rx_evitaveis: 2, rx_vida: 3, rx_doencas: 4, rx_cancer: 2, rx_aps: 3, rx_planos: 3,
   transferencias_federais: 8, convenios_federais: 5, beneficios_federais: 5, compras_pncp: 8, educacao_gasto: 5, emprego_caged: 45, seguranca_sinesp: 20, cauc: 5, obras_federais: 12, emendas_pix: 12, cvli_bairros: 5, educacao_aprendizagem: 10, contas_mandato: 8, chuva_defesa_civil: 3, boletins_sesau: 12, presidios: 6, homicidios: 3, guarda_municipal: 4, risco_geologico: 3, seca_monitor: 2, frota_veiculos: 4, transito_obitos: 3, censo_favelas: 3, censo_saneamento: 3, arrecadacao_propria: 3, servidores_vinculo: 3, munic_estrutura: 5, producao_agro: 3, empresas_cempre: 3, desemprego_pnad: 2, comex: 4, fundo_a_fundo: 6, propostas_convenio: 6, previdencia_isp: 4, ifgf: 5, divida_ativa: 4, impostos_comparados: 6, censo_precarios: 4, programas_abertos: 8, sinisa_residuos: 6, sinisa_agua_esgoto: 8, agricultura_familiar: 5, convivencia_scfv: 5, despesa_estado: 8, royalties: 4, queimadas: 10, credito_rural: 8, mcmv: 5, aeroporto: 25, vaar: 5, cadastur: 10, rouanet: 5, conab_agro: 5, disque100: 45, ips_brasil: 6, idsc: 5, empresas_cnpj: 55, tempo_abertura: 4, enem_escolas: 50, ivs_idhm: 20, seguranca_alimentar: 5, sisagua: 45, empregos_publicos: 5, acidentes_prf: 15, mapbiomas: 20, patrimonio_iphan: 4, zarc: 30, sancoes_cgu: 6, rgp_pesca: 10, anuario_fbsp: 6, transparencia_pntp: 8, balneabilidade: 10 }
 const LIMITE_PADRAO = 10
@@ -1529,12 +1621,12 @@ const SO_COLETA_DIARIA = ['sisvan', 'emprego_caged', 'seguranca_sinesp', 'empres
 // Ministério, nutrição e portal de Alagoas). Antes o botão tentava, o site recusava (ECONNREFUSED) e a tela mostrava
 // "a fonte não respondeu" sobre um dado que estava certo. Agora o botão não tenta daqui: quem lê é a coleta das 6h,
 // em São Paulo, e o dado bom fica na tela sem aviso de falha.
-const SO_DO_BRASIL = ['pni', 'sisvan', 'repasses_estado', 'cvli_bairros', 'boletins_sesau', 'despesa_estado', 'sisagua', 'zarc']
+const SO_DO_BRASIL = ['pni', 'sisvan', 'repasses_estado', 'cvli_bairros', 'boletins_sesau', 'despesa_estado', 'sisagua', 'zarc', 'indice_icms']
 // Saúde em duas páginas (dono 11/12): 4 = rede e atendimento, 5 = mulheres, crianças e doenças. Mesma lista em functions/ia.js.
 const QUADROS = { ibge: ['alfabetizacao', 'ibge_perfil'], emendas: ['emendas'], siconfi: ['siconfi'], repasses: ['repasses_estado'],
   educacao: ['educacao_inep'], datasus: ['sih', 'sia', 'cnes', 'leitos', 'rx_hospitais', 'rx_estrutura', 'rx_producao', 'rx_evitaveis', 'rx_aps', 'rx_planos'],
   datasus2: ['sinan', 'pni', 'sim', 'sinasc', 'siscan', 'sisvan', 'rx_vida', 'rx_doencas', 'rx_cancer', 'boletins_sesau'], assistencia: ['cadunico'],
-  transferencias: ['transferencias_federais'], convenios: ['convenios_federais'], beneficios: ['beneficios_federais'], compras: ['compras_pncp'], sancoes: ['sancoes_cgu'], transparencia: ['transparencia_pntp'], educmerenda: ['educacao_gasto'], emprego: ['emprego_caged'], seguranca: ['seguranca_sinesp'], cauc: ['cauc'], obras: ['obras_federais'], emendaspix: ['emendas_pix'], cvli: ['cvli_bairros'], presidios: ['presidios'], homicidios: ['homicidios'], guarda: ['guarda_municipal'], anuario: ['anuario_fbsp'], aprendizagem: ['educacao_aprendizagem', 'educacao_inep'], vaar: ['vaar'], contasmandato: ['contas_mandato'], chuva: ['chuva_defesa_civil'], risco: ['risco_geologico', 'munic_estrutura'], seca: ['seca_monitor'], queimadas: ['queimadas'], mapbiomas: ['mapbiomas'], frota: ['frota_veiculos', 'munic_estrutura'], transito: ['transito_obitos'], rodovias: ['acidentes_prf'], favelas: ['censo_favelas', 'munic_estrutura'], moradia: ['censo_precarios'], mcmv: ['mcmv'], saneamento: ['censo_saneamento', 'munic_estrutura'], lixo: ['sinisa_residuos'], aguaesgoto: ['sinisa_agua_esgoto'], arrecadacao: ['arrecadacao_propria'], dividaativa: ['divida_ativa'], despesaestado: ['despesa_estado'], impostoscomp: ['impostos_comparados'], servidores: ['servidores_vinculo', 'munic_estrutura'], empregospublicos: ['empregos_publicos'], direitos: ['munic_estrutura'], disque100: ['disque100'], cultura: ['munic_estrutura'], rouanet: ['rouanet'], patrimonio: ['patrimonio_iphan'], esporte: ['munic_estrutura'], agro: ['producao_agro', 'munic_estrutura'], paa: ['agricultura_familiar'], credito: ['credito_rural'], precosagro: ['conab_agro'], zarc: ['zarc'], pesca: ['rgp_pesca'], convivencia: ['convivencia_scfv'], empresas: ['empresas_cempre'], desemprego: ['desemprego_pnad'], exportacoes: ['comex'], aeroporto: ['aeroporto'], turismo: ['cadastur'], fundoafundo: ['fundo_a_fundo'], royalties: ['royalties'], propostas: ['propostas_convenio'], programas: ['programas_abertos'], previdencia: ['previdencia_isp'], ifgf: ['ifgf'], ips: ['ips_brasil'], idsc: ['idsc'], empresascnpj: ['empresas_cnpj'], abertura: ['tempo_abertura'], enem: ['enem_escolas'], ivs: ['ivs_idhm'], fome: ['seguranca_alimentar'], agua: ['sisagua'], praias: ['balneabilidade'] }
+  transferencias: ['transferencias_federais'], convenios: ['convenios_federais'], beneficios: ['beneficios_federais'], compras: ['compras_pncp'], sancoes: ['sancoes_cgu'], transparencia: ['transparencia_pntp'], educmerenda: ['educacao_gasto'], emprego: ['emprego_caged'], seguranca: ['seguranca_sinesp'], cauc: ['cauc'], obras: ['obras_federais'], emendaspix: ['emendas_pix'], cvli: ['cvli_bairros'], presidios: ['presidios'], homicidios: ['homicidios'], guarda: ['guarda_municipal'], anuario: ['anuario_fbsp'], aprendizagem: ['educacao_aprendizagem', 'educacao_inep'], vaar: ['vaar'], contasmandato: ['contas_mandato'], chuva: ['chuva_defesa_civil'], risco: ['risco_geologico', 'munic_estrutura'], seca: ['seca_monitor'], queimadas: ['queimadas'], mapbiomas: ['mapbiomas'], frota: ['frota_veiculos', 'munic_estrutura'], transito: ['transito_obitos'], rodovias: ['acidentes_prf'], favelas: ['censo_favelas', 'munic_estrutura'], moradia: ['censo_precarios'], mcmv: ['mcmv'], saneamento: ['censo_saneamento', 'munic_estrutura'], lixo: ['sinisa_residuos'], aguaesgoto: ['sinisa_agua_esgoto'], arrecadacao: ['arrecadacao_propria'], dividaativa: ['divida_ativa'], despesaestado: ['despesa_estado'], impostoscomp: ['impostos_comparados'], servidores: ['servidores_vinculo', 'munic_estrutura'], empregospublicos: ['empregos_publicos'], direitos: ['munic_estrutura'], disque100: ['disque100'], cultura: ['munic_estrutura'], rouanet: ['rouanet'], patrimonio: ['patrimonio_iphan'], esporte: ['munic_estrutura'], agro: ['producao_agro', 'munic_estrutura'], paa: ['agricultura_familiar'], credito: ['credito_rural'], precosagro: ['conab_agro'], zarc: ['zarc'], pesca: ['rgp_pesca'], convivencia: ['convivencia_scfv'], empresas: ['empresas_cempre'], desemprego: ['desemprego_pnad'], exportacoes: ['comex'], aeroporto: ['aeroporto'], turismo: ['cadastur'], fundoafundo: ['fundo_a_fundo'], royalties: ['royalties'], propostas: ['propostas_convenio'], programas: ['programas_abertos'], previdencia: ['previdencia_isp'], ifgf: ['ifgf'], ips: ['ips_brasil'], idsc: ['idsc'], empresascnpj: ['empresas_cnpj'], abertura: ['tempo_abertura'], enem: ['enem_escolas'], ivs: ['ivs_idhm'], fome: ['seguranca_alimentar'], agua: ['sisagua'], praias: ['balneabilidade'], icms: ['indice_icms'] }
 /* 16/12 (dono: "nenhum dado vai deixar de rodar dentro do Brasil"): o botão Atualizar roda no Google de São Paulo
  * (southamerica-east1), como a coleta das 6h. Os sites de vacinação, nutrição e do portal de Alagoas só abrem do Brasil.
  * NA_BRASIL=1 vem da publicação em São Paulo; sem ela (publicado em outro lugar por engano) o botão não tenta esses sites. */
@@ -1647,4 +1739,4 @@ functions.http('coletaDados', async (req, res) => {
   } catch (x) { console.error(x); res.status(500).send(String(x.message || x)) }
 })
 
-module.exports = { PESADAS, PESADAS_JUNTAS, EM_CURSO, RESUMOS, fecharFilhos, noFilho, semNumeroInvalido, REGIAO_BRASIL, URL_ATUALIZAR_BR, atualizarNoBrasil, contaDoProjeto, naBrasil, QUADROS, FILAS, LIMITE_MIN, DEPOIS, SO_COLETA_DIARIA, SO_DO_BRASIL, precisaColetar, comLimite, coletarInstituicao, cotasDoAno, coletarFonteAgora, separarImpostos, areasDoAnexo2, nomeDoLugar, ufDoTexto, instituicaoDe, acharLugar, FONTES, rodada, valor, destinoBate, titulo }
+module.exports = { indicesDe, icmsDasLinhas, PESADAS, PESADAS_JUNTAS, EM_CURSO, RESUMOS, fecharFilhos, noFilho, semNumeroInvalido, REGIAO_BRASIL, URL_ATUALIZAR_BR, atualizarNoBrasil, contaDoProjeto, naBrasil, QUADROS, FILAS, LIMITE_MIN, DEPOIS, SO_COLETA_DIARIA, SO_DO_BRASIL, precisaColetar, comLimite, coletarInstituicao, cotasDoAno, coletarFonteAgora, separarImpostos, areasDoAnexo2, nomeDoLugar, ufDoTexto, instituicaoDe, acharLugar, FONTES, rodada, valor, destinoBate, titulo }

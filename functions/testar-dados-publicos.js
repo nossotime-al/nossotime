@@ -1549,6 +1549,17 @@ teste('Praias do IMA (20/12): palavra partida no PDF ("Própri a"), região pela
   assert.strictEqual(res.serie[0].data, '2026-12-07', 'série do mais velho para o mais novo')
 })
 
+teste('Índice do ICMS (21/12): só o ICMS sem FUNDEB, parte de cada cidade no total e ranking', async () => {
+  const c = require('./coleta')
+  const linhas = [{ descricao_tipo_imposto: 'ICMS', total_valor: '1.000,00' }, { descricao_tipo_imposto: 'ICMS - FUNDEB', total_valor: '250,00' }, { descricao_tipo_imposto: 'IPVA', total_valor: '500,00' }]
+  assert.strictEqual(c.icmsDasLinhas(linhas), 1000)
+  assert.strictEqual(c.icmsDasLinhas([{ descricao_tipo_imposto: 'ICMS FUNDEB', total_valor: 80 }]), 80)
+  const r = c.indicesDe([{ cod_ibge: '1', icms: 100 }, { cod_ibge: '2', icms: 300 }, { cod_ibge: '3', icms: 0 }])
+  assert.strictEqual(r.total, 400)
+  assert.deepStrictEqual(r.lista.map((v) => [v.cod_ibge, v.indice, v.posicao]), [['2', 75, 1], ['1', 25, 2]])
+  assert.strictEqual(c.indicesDe([{ cod_ibge: '1', icms: 0 }]), null)
+})
+
 teste('robô das escolas (INEP) guarda só o estado do cliente e lê cada tabela uma vez (dono 20/12)', async () => {
   // 20/12: o IDEB de todas as escolas do Brasil usava 1,7 GB (a cidade e o estado ao mesmo tempo: o dobro) e a coleta morria
   const inep = require('./inep')
