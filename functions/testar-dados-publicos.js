@@ -3232,6 +3232,50 @@ teste('Disque 100 (20/12): conta denúncia uma vez (várias linhas por hash), fi
   assert.strictEqual(e.total, 2)
 })
 
+teste('pente-fino dos contratos (21/12): alertas certos, secretário só a pasta, nada exclusivo em indicadores', () => {
+  const pf = require('./pente-fino')
+  const lugar = { tipo: 'estado', nome: 'Alagoas', uf: 'AL', codigo: '27' }
+  const c = (id, o) => ({ id, cnpj: '12200184000112', ano: 2026, seq: Number(id), sec: o.sec || 'gab', sec_nome: o.sec_nome || 'Gabinete Civil', area: o.area || null, objeto: o.objeto, mod: o.mod, modalidade: o.modalidade || 'Inexigibilidade', amparo: o.amparo || 'Lei 14.133/2021, Art. 74, caput', estimado: o.estimado || 0, homologado: o.homologado || 0, dia: o.dia, srp: !!o.srp })
+  const compras = [
+    c('1', { objeto: 'Apresentações artísticas na festa de emancipação de Viçosa', mod: 9, homologado: 1450000, dia: '2026-09-15' }),
+    c('2', { objeto: 'Show no São João', mod: 9, homologado: 300000, dia: '2026-05-10' }),
+    c('3', { objeto: 'Manutenção do sistema da folha', mod: 9, homologado: 1651650000, dia: '2026-03-18' }),
+    c('4', { objeto: 'Motoristas terceirizados', mod: 8, modalidade: 'Dispensa', amparo: 'Lei 14.133/2021, Art. 75, VIII', homologado: 2.8e6, dia: '2026-11-26', sec: 'pc', sec_nome: 'Polícia Científica', area: 'seguranca-publica' }),
+    c('5', { objeto: 'Motoristas terceirizados', mod: 8, modalidade: 'Dispensa', amparo: 'Lei 14.133/2021, Art. 75, VIII', homologado: 2.9e6, dia: '2026-11-27', sec: 'pc', sec_nome: 'Polícia Científica', area: 'seguranca-publica' }),
+    c('6', { objeto: 'Medicamentos para hospital', mod: 6, modalidade: 'Pregão', amparo: 'Lei 14.133/2021, Art. 28, I', estimado: 5e6, homologado: 4e6, dia: '2026-06-01', sec: 'sesau', sec_nome: 'Secretaria de Saúde', area: 'saude' }),
+    c('7', { objeto: 'Kits de limpeza', mod: 8, modalidade: 'Dispensa', amparo: 'Lei 14.133/2021, Art. 75, II', homologado: 28000, dia: '2026-05-08', sec: 'sesau', sec_nome: 'Secretaria de Saúde', area: 'saude' }),
+  ]
+  const venc = { 7: { itens: [], res: [{ cnpj: '20483193000100', nome: 'Empresa X', valor: 28000 }] } }
+  const sancoes = { 20483193000100: [{ tipo: 'Declaração de Inidoneidade com prazo determinado', ini: '29/03/2022', fim: '', quem: 'Governo do Estado da Bahia', uf: 'BA', esfera: 'ESTADUAL', abr: 'Todas as Esferas em todos os Poderes' }] }
+  const itens = pf.analisar(compras, venc, sancoes, lugar, { agora: Date.parse('2026-12-21T12:00:00Z') })
+  const de = (id) => itens.find((i) => i.id === id)
+  const nomes = (id) => de(id).flags.map((f) => f.nome)
+  assert.deepStrictEqual(nomes('1'), ['Show ou patrocínio perto da eleição'], 'show a 19 dias da eleição de 2026 é grave')
+  assert.strictEqual(de('1').nivel, 'grave')
+  assert.deepStrictEqual(nomes('2'), ['Show, festa ou patrocínio sem licitação'], 'show longe da eleição é atenção')
+  assert.ok(nomes('3').includes('Valor fora do normal'), 'R$ 1,65 bi de manutenção é erro de cadastro')
+  assert.ok(nomes('4').includes('Emergência repetida') && nomes('5').includes('Emergência repetida'), 'duas emergências iguais no mesmo órgão')
+  assert.deepStrictEqual(nomes('6'), [], 'pregão com 20% de desconto e remédio não tem alerta')
+  assert.strictEqual(de('6').classe, 'essencial')
+  assert.ok(nomes('7').includes('Empresa impedida de contratar'), 'inidônea vale em todas as esferas')
+  assert.strictEqual(pf.diaEleicao(2026).toISOString().slice(0, 10), '2026-10-04')
+  assert.ok(pf.anoDeEleicao(2026, 'estado') && !pf.anoDeEleicao(2026, 'municipio') && pf.anoDeEleicao(2028, 'municipio'))
+  assert.ok(de('1').daria.some((e) => e.id === 'ambulancia' && e.n === 5), 'R$ 1,45 mi = 5 ambulâncias')
+  assert.deepStrictEqual(de('3').daria, [], 'valor errado não vira equivalência')
+  const r = pf.resumir(itens)
+  assert.strictEqual(r.pode_esperar.valor, 1750000, 'pode esperar = shows e patrocínios')
+  // secretário da Saúde só vê a pasta dele
+  const s = pf.recortar({ itens, resumo: r }, 'saude')
+  assert.ok(s.itens.length === 2 && s.itens.every((i) => i.area === 'saude'))
+  assert.strictEqual(pf.recortar({ itens, resumo: r }, null).itens.length, itens.length, 'chefe vê tudo')
+  // exclusivo: o pente-fino fica em pentefino/{inst}, que as regras do banco não abrem; a fonte só devolve a contagem
+  const regras = JSON.parse(ler('firebase/database.rules.json')).rules
+  assert.ok(!regras.pentefino && !regras.pentefino_cache, 'pentefino/ não pode ganhar regra de leitura (fica fechado)')
+  const src = ler('functions/pente-fino.js')
+  assert.ok(/conferirPin\(db, donoDaSenha\(u\), b\.pin\)/.test(src), 'a função penteFino tem que conferir a senha de 6 dígitos')
+  assert.ok(/return \{ valor: itens\.length, unidade: 'compras conferidas'/.test(src), 'indicadores/pente_fino só recebe a contagem')
+})
+
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {

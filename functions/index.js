@@ -150,6 +150,7 @@ require('./ia') // IA do app (Gemini) com limite de gasto por cliente
 require('./apagar') // apagar vistoria só com a senha de 6 dígitos (função apagarVistoria)
 require('./aviso-teste') // dono 15/12: aviso de teste dos robôs no WhatsApp do dono (função avisoTesteDono)
 require('./senha') // dono 14/12: senha de 6 dígitos criada, trocada e conferida só pelo servidor (função senhaSeis)
+require('./pente-fino') // dono 21/12: página exclusiva Pente-fino dos contratos (função penteFino, depois da senha e do cargo)
 require('./demo') // dono 20/12 (sugestão 46): cliente de demonstração para vendas (função demoCliente)
 require('./espelho') // dono 13/12: entrar como qualquer cliente ou usuário pelo Time ADM (função entrarComo)
 require('./assistenteAdm') // assistente do dono no Time ADM (Claude)
