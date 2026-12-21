@@ -3313,6 +3313,7 @@ teste('pente-fino, portal do próprio cliente (21/12): contratos e pagamentos vi
   ok(de('UBS') && !de('UBS').flags.length, 'obra com fiscal e paga dentro do contrato fica sem alerta')
   ok(!itens.some((i) => /camara/i.test(i.objeto + i.sec_nome + (i.fornecedor || ''))), 'Câmara Municipal fica de fora (não é da Prefeitura)')
   ok(nomes(de('SEM CONTRATO')).includes('Pago sem contrato publicado no portal'), 'pago a empresa sem contrato no portal vira alerta')
+  ok(!/so_abriu/.test(require('fs').readFileSync(__dirname + '/pente-fino-portal.js', 'utf8')), 'Estado não fica mais só no "abriu": a leitura do portal de AL está ligada (dono 21/12)')
   ok(!itens.some((i) => i.objeto.startsWith('Pagamentos a AGENCIA UM BCA')), 'casa "AGENCIA UM BCA PROPAGANDA" com o contrato da "BCA PROPAGANDA"')
   ok(!de('LIMPEZA ANTIGA'), 'empresa com contrato antigo não é acusada de "sem contrato"')
   ok(!de('Folha de Pagamento') && !de('EQUATORIAL'), 'folha e conta de luz não entram como compra')
@@ -3328,6 +3329,59 @@ teste('pente-fino, portal do próprio cliente (21/12): contratos e pagamentos vi
   ok(/nDados > 0 && <button className="livro-num livro-cofre"[^\n]*#pentefino/.test(mesa), 'botão "Contratos" com cadeado na contagem das páginas, só para quem vê dados')
   const app = require('fs').readFileSync(__dirname + '/../src/App.tsx', 'utf8')
   ok(/rota === 'pentefino' && veDados/.test(app), 'rota #pentefino só para quem vê dados')
+})
+
+teste('pente-fino, portal de Alagoas por São Paulo (dono 21/12): um mês por vez, campo do credor lido da página, sem acusar à toa', async () => {
+  const ok = (c, m) => assert.ok(c, m)
+  const pt = require('./pente-fino-portal')
+  const pf = require('./pente-fino')
+  const lugar = { tipo: 'estado', nome: 'Alagoas', uf: 'AL', codigo: '27' }
+  const pedidos = []
+  const resp = (corpo, status = 200) => ({ ok: status < 400, status, json: async () => corpo, text: async () => (typeof corpo === 'string' ? corpo : JSON.stringify(corpo)) })
+  const buscar = async (url) => {
+    pedidos.push(url)
+    if (url.endsWith('/despesa/despesas-por-contratos/')) return resp('<select name="visualizar"><option value="orgao_descricao">Órgão</option><option value="credor_descricao">Credor</option></select><script>fetch("/despesa/json-despesa-contratos/")</script>')
+    if (/\/despesa\/(consulta-avancada|despesas-por-favorecido|despesas-por-credor)\//.test(url)) return resp('', 404)
+    if (url.includes('json-despesa-avancada-filtro')) {
+      const u = new URL(url)
+      ok(u.searchParams.getAll('visualizar').includes('credor_descricao'), 'usa o campo do credor que a página oferece')
+      ok(Number(u.searchParams.get('limit')) <= 500, 'pedaço pequeno: no máximo 500 linhas por pedido')
+      const off = Number(u.searchParams.get('offset'))
+      if (off > 0) return resp({ rows: [] })
+      return resp({ rows: [
+        { orgao_descricao: 'SECRETARIA DE ESTADO DA SAUDE', credor_descricao: 'SEM CONTRATO SERVICOS LTDA', pago: '250.000,00' },
+        { orgao_descricao: 'SECRETARIA DE ESTADO DA SAUDE', credor_descricao: 'GANHOU NO PNCP LTDA', pago: 100000 },
+      ] })
+    }
+    if (url.includes('json-despesa-contratos')) return resp({ rows: [] })
+    throw new Error('endereço inesperado ' + url)
+  }
+  const r = await pt.coletarPortal(lugar, { buscar, agora: Date.parse('2026-12-21T12:00:00Z') })
+  ok(r && r.ok, 'portal de AL lido')
+  ok(Object.keys(r.pagos).length === 12, '12 meses de pagamentos, um por vez')
+  const meses = pedidos.filter((u) => u.includes('json-despesa-avancada-filtro')).map((u) => new URL(u).searchParams.get('data_registro_dti_'))
+  ok(new Set(meses).size === 12, 'cada pedido de pagamento cobre um mês só')
+  ok(r.sem_contratos_no_portal && r.campo_credor === 'credor_descricao', 'sem lista de contratos: avisa e diz o campo usado')
+  // segunda rodada: meses fechados não são lidos de novo (só o atual e o anterior)
+  pedidos.length = 0
+  await pt.coletarPortal(lugar, { buscar, cachePagos: r.pagos, agora: Date.parse('2026-12-21T12:00:00Z') })
+  ok(pedidos.filter((u) => u.includes('json-despesa-avancada-filtro') && new URL(u).searchParams.get('offset') === '0').length === 2, 'mês fechado fica guardado: só o mês atual e o anterior são lidos de novo')
+  const { compras, vencedores } = pt.comprasDoPortal(r, lugar, { contratadosPncp: [{ cnpj: '1', nome: 'GANHOU NO PNCP LTDA', valor: 5e6 }] })
+  const itens = pf.analisar(compras, vencedores, {}, lugar, { agora: Date.parse('2026-12-21') })
+  const nomes = (t) => ((itens.find((i) => i.objeto.includes(t)) || {}).flags || []).map((f) => f.nome)
+  ok(nomes('SEM CONTRATO').includes('Pago sem contrato publicado no PNCP'), 'Estado: pago sem contrato conferido com as compras do PNCP')
+  ok(!itens.some((i) => i.objeto.includes('GANHOU NO PNCP')), 'quem ganhou no PNCP e foi pago dentro do valor não é acusado')
+  ok(/conferidos com as compras do PNCP/.test(pt.vigia(r, null).aviso || ''), 'a página diz que os contratos do portal não abriram e com o que foi conferido')
+  const vg = pt.vigia({ ...r, tentado_em: 1, lidos_agora: 3, pagos: { a: 1, b: 1, c: 1 } }, null)
+  ok(vg.leitura.pct === 25 && vg.leitura.pct_dia === 25 && vg.leitura.dias_para_terminar === 3, 'leitura em partes: 3 de 12 meses = 25%, 25% por dia, termina em 3 dias')
+  const vg2 = pt.vigia({ ...r, tentado_em: 2, lidos_agora: 3, pagos: Object.fromEntries([...'abcdef'].map((k) => [k, 1])) }, vg)
+  ok(vg2.leitura.pct === 50 && vg2.leitura.rodadas.length === 2 && vg2.leitura.dias_para_terminar === 2, 'cada dia soma a sua parte e guarda a data de cada leitura')
+  ok((require('fs').readFileSync(__dirname + '/pente-fino-portal.js', 'utf8').match(/lidosAgora\+\+/g) || []).length === 2, 'Maceió e Estado contam o que cada rodada leu (mesma leitura em partes)')
+  const tela = require('fs').readFileSync(__dirname + '/../src/telas/PenteFino.tsx', 'utf8')
+  ok(tela.includes('textoLeitura(') && tela.includes('role="progressbar"'), 'a página mostra quanto já foi lido, por dia, e quando termina')
+  // portal que não responde: erro claro, nada inventado
+  const fora = await pt.coletarPortal(lugar, { buscar: async () => { throw new Error('fetch failed') }, agora: Date.parse('2026-12-21T12:00:00Z') })
+  ok(fora && fora.ok === false && /não deixou o robô entrar|não mostrou o campo|nenhum mês/.test(fora.erro), 'portal fora do ar vira aviso claro, sem dado inventado')
 })
 
 ;(async () => {
