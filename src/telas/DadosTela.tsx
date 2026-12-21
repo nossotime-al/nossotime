@@ -52,6 +52,7 @@ import { PainelTransparencia, statusTransparencia, type TransparenciaDados } fro
 import { PainelAnuario, statusAnuario, type AnuarioDados } from './Anuario'
 import { PainelPesca, statusPesca, type PescaDados } from './Pesca'
 import { PainelSancoes, statusSancoes, type SancoesDados } from './Sancoes'
+import { PainelVigitel, statusVigitel, type VigitelDados } from './Vigitel'
 import { PainelIndiceIcms, statusIndiceIcms, type IndiceIcmsDados } from './IndiceIcms'
 import { PainelConab, statusConab, type ConabDados } from './Conab'
 import { PainelDisque100, statusDisque100, type Disque100Dados } from './Disque100'
@@ -122,6 +123,8 @@ const FONTES = [
   // Saúde (dono 11/12: página 4 toda saúde; se não couber, continua na 5)
   { id: 'datasus', nome: 'Saúde (DATASUS)', icone: 'saude', areas: ['saude'], assunto: 'Saúde' },
   { id: 'datasus2', nome: 'Saúde: mulheres, crianças e doenças', icone: 'saude', areas: ['saude'], assunto: 'Saúde' },
+  // Mapa da gestão (21/12): fatores de risco de doenças crônicas na capital (Vigitel)
+  { id: 'vigitel', nome: 'Fatores de risco: obesidade, pressão, diabetes, fumo', icone: 'saude', areas: ['saude'], assunto: 'Saúde' },
   // Educação. Sugestão 25 (dono escolheu a opção A, 15/12): gasto com educação (mínimo dos 25% e Fundeb) e merenda do PNAE
   { id: 'educacao', nome: 'Educação (INEP)', icone: 'escolas', areas: ['educacao'], assunto: 'Educação' },
   { id: 'educmerenda', nome: 'Educação e merenda', icone: 'livro', areas: ['educacao'], assunto: 'Educação' },
@@ -350,6 +353,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const zar = useNo<ZarcDados>(`${base}/zarc`)
   const snc = useNo<SancoesDados>(`${base}/sancoes_cgu`)
   const icm = useNo<IndiceIcmsDados>(`${base}/indice_icms`)
+  const vig = useNo<VigitelDados>(`${base}/vigitel`)
   const pes = useNo<PescaDados>(`${base}/rgp_pesca`)
   const anu = useNo<AnuarioDados>(`${base}/anuario_fbsp`)
   const tpn = useNo<TransparenciaDados>(`${base}/transparencia_pntp`)
@@ -460,6 +464,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (id === 'zarc') return statusZarc(zar)
     if (id === 'sancoes') return statusSancoes(snc)
     if (id === 'icms') return statusIndiceIcms(icm)
+    if (id === 'vigitel') return statusVigitel(vig)
     if (id === 'pesca') return statusPesca(pes)
     if (id === 'anuario') return statusAnuario(anu)
     if (id === 'transparencia') return statusTransparencia(tpn)
@@ -619,6 +624,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       {atual === 'zarc' && <PainelZarc d={zar} />}
       {atual === 'sancoes' && <PainelSancoes d={snc} />}
       {atual === 'icms' && <PainelIndiceIcms d={icm} />}
+      {atual === 'vigitel' && <PainelVigitel d={vig} />}
       {atual === 'pesca' && <PainelPesca d={pes} />}
       {atual === 'anuario' && <PainelAnuario d={anu} />}
       {atual === 'transparencia' && <PainelTransparencia d={tpn} />}
