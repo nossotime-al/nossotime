@@ -849,8 +849,9 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
       if (!/onClick=\{\(\) => void voltarPadrao(Sala)?ComSenha\(\)\}/.test(b)) botoesSemSenha.push(rel)
     }
   }
-  trava(`Configurar ação padrão pede a senha e o servidor faz${diretos.length ? ' — sem senha em: ' + diretos.join(', ') : ''}${botoesSemSenha.length ? ' — botão sem senha em: ' + botoesSemSenha.join(', ') : ''}`,
-    comp === true && diretos.length === 0 && botoesSemSenha.length === 0 && botoes >= 4 && /<JanelaSenha \/>/.test(ler('src/App.tsx'))
+  // dono 21/12: botão "Configurar ação padrão" RETIRADO do painel e da Sala para todos os perfis; não pode voltar.
+  trava(`Botão Configurar ação padrão retirado (dono 21/12)${botoes ? ' — voltou em: ' + botoesSemSenha.concat(arquivos.filter((p) => /Configurar ação padrão\s*</.test(semComentario(readFileSync(p, 'utf8')))).map((p) => p.slice(raiz.length))).join(', ') : ''}`,
+    comp === true && diretos.length === 0 && botoes === 0 && /<JanelaSenha \/>/.test(ler('src/App.tsx'))
     && /else if \(executar\) await executar\(pin\)/.test(ler('src/telas/PedirSenha.tsx')))
   trava(`App não grava nem lê o resumo da senha de 6 dígitos${gravaPin.length ? ' — em: ' + gravaPin.join(', ') : ''}`, gravaPin.length === 0
     && /acao: 'conferir'/.test(ler('src/lib/pin.ts')) && /acao: 'criar'/.test(ler('src/lib/pin.ts')) && /pins\/\$\{uid\}\/criado_em/.test(ler('src/lib/pin.ts')))
