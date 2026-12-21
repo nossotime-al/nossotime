@@ -51,16 +51,21 @@ function enderecosAia(host) {
 async function completarCadeia(host) {
   if (intermediarios.has(host)) return intermediarios.get(host)
   const pems = []
-  for (const a of await enderecosAia(host)) {
-    try {
-      const r = await pegarBruto(a, { timeout: 30000 })
-      if (r.status !== 200) continue
-      const txt = r.corpo.toString('latin1')
-      const pem = txt.includes('BEGIN CERTIFICATE') ? txt : new X509Certificate(r.corpo).toString()
-      pems.push(pem)
-    } catch { /* tenta o próximo */ }
+  // 21/12: no job de São Paulo o ENEM falhou com "unable to verify the first certificate": uma falha passageira
+  // aqui guardava a lista vazia para sempre. Agora tenta 3 vezes e só guarda quando achou o intermediário.
+  for (let t = 1; t <= 3 && !pems.length; t++) {
+    for (const a of await enderecosAia(host)) {
+      try {
+        const r = await pegarBruto(a, { timeout: 30000 })
+        if (r.status !== 200) continue
+        const txt = r.corpo.toString('latin1')
+        const pem = txt.includes('BEGIN CERTIFICATE') ? txt : new X509Certificate(r.corpo).toString()
+        pems.push(pem)
+      } catch { /* tenta o próximo */ }
+    }
+    if (!pems.length && t < 3) await new Promise((ok) => setTimeout(ok, 3000 * t))
   }
-  intermediarios.set(host, pems)
+  if (pems.length) intermediarios.set(host, pems)
   return pems
 }
 

@@ -1684,6 +1684,19 @@ teste('Falta de luz ANEEL (21/12): média pesada por consumidores, ano = soma do
   await assert.rejects(() => m.ler(ruim(), 'EQUATORIAL AL', 2019), /colunas da ANEEL/)
 })
 
+teste('gravação (21/12): campo undefined some antes de gravar (MCMV e queimadas falharam na atualização geral)', () => {
+  const { semNumeroInvalido } = require('./coleta')
+  const r = semNumeroInvalido({ a: 1, cidades: undefined, l: [1, undefined], o: { x: undefined, y: NaN } })
+  assert.deepStrictEqual(r.valor, { a: 1, l: [1, null], o: { y: null } })
+})
+
+teste('certificado do INEP (21/12): falha passageira ao buscar o intermediário não fica guardada (ENEM no job de SP)', () => {
+  const rede = require('fs').readFileSync(require('path').join(__dirname, 'rede.js'), 'utf8')
+  assert.ok(/if \(pems\.length\) intermediarios\.set\(host, pems\)/.test(rede), 'rede.js só guarda a cadeia achada')
+  const enem = require('fs').readFileSync(require('path').join(__dirname, 'enem.js'), 'utf8')
+  assert.ok(/if \(pems\.length \|\| extra\.length\) agente = a/.test(enem), 'enem.js não guarda agente sem o intermediário')
+})
+
 teste('robô das escolas (INEP) guarda só o estado do cliente e lê cada tabela uma vez (dono 20/12)', async () => {
   // 20/12: o IDEB de todas as escolas do Brasil usava 1,7 GB (a cidade e o estado ao mesmo tempo: o dobro) e a coleta morria
   const inep = require('./inep')
