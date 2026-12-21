@@ -33,6 +33,9 @@ import { JanelaCiencia } from './telas/Ciencia'
 import { JanelaCobranca } from './telas/Cobranca'
 import { marcarNotifLida, novidadesPorCartao } from './lib/notificacoes'
 import { NovoItem } from './telas/NovoItem'
+import { FaixaVoltaAnalise } from './telas/AnaliseIA'
+import { ApresentacoesSalvas } from './telas/Apresentacao'
+import { definirEquipe } from './lib/equipeAtual'
 import { CriarTela } from './telas/CriarTela'
 import { ArquivoTelas } from './telas/ArquivoTelas'
 import { BloqueioTela } from './telas/BloqueioTela'
@@ -264,6 +267,8 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   const [largo, setLargo] = useState(() => matchMedia('(min-width:900px)').matches)
   useEffect(() => { const m = matchMedia('(min-width:900px)'); const f = () => setLargo(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f) }, [])
   const membrosAtivos = useMemo(() => membros.filter((m) => m.ativo), [membros])
+  // dono 21/12: o briefing da apresentação manda os comandos e marca a reunião; ele lê a equipe daqui
+  useEffect(() => definirEquipe(eu, membrosAtivos), [eu, membrosAtivos])
   // botão do meio pisca com o número de itens novos para mim (ainda não iniciados)
   const [rota, arg] = hash.slice(1).split('/')
   const abertoAgora = rota === 'item' ? itensCru.find((i) => i.id === arg) : undefined
@@ -297,6 +302,8 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   else if (rota === 'chat') tela = <Chat eu={eu} membros={membrosAtivos} online={online} com={arg ?? ''} ir={ir} gabinete={doGabinete} secretarias={secs} />
   else if (rota === 'adm' && adm) tela = <Adm eu={eu} />
   else if (rota === 'complementos' && adm) tela = <Complementos ir={ir} />
+  // dono 21/12: apresentações especiais salvas (da Reunião com o time de técnicos)
+  else if (rota === 'apresentacoes' && veDados) tela = <ApresentacoesSalvas ir={ir} />
   else if (rota === 'dados' && veDados) tela = <DadosTela fonte={arg ?? 'ibge'} ir={ir} nomeOrg={nomeOrg} area={areaDados} podeMetas={podeMetas} />
   // cartão mãe Time em Campo (dono 07/12): tela cheia dos formulários das equipes
   else if (rota === 'campo' && (veTudo || veDados)) tela = <TimeEmCampoTela key={arg ?? ''} todas={(ehGabinetePrefeito(eu.tipo) || doGabinete || Boolean(modoPrefeitura)) && areaDoOrgao(nomeOrg) == null} form={arg} ir={ir} nomes={Object.fromEntries(secs.map((x) => [x.org, x.nome]))} />
@@ -348,6 +355,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
         <div className="topo-acoes">
           {/* dono 21/12: saem do topo os botões "Sala de Comando" e "Início" para a contagem das páginas caber fixa, sem barra de rolar.
               A Sala de Comando segue no menu; o início segue na marca (logo) do topo. */}
+          {veDados && <a href="#apresentacoes" className="so-desktop btn quieto btn-apres" title="Apresentações salvas"><Icone n="tv" t={18} /><span>Apresentações</span></a>}
           <SinoNotificacoes uid={eu.id} lista={notificacoes} ir={ir} />
           {/* dono 21/12: no painel, o botão de tela cheia fica aqui (cheia-slot), separado do sino, e não mais na contagem das páginas */}
           {(rota === 'painel' || rota === 'painel2') && <span id="cheia-slot" className="cheia-slot" />}
@@ -368,6 +376,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
               {(veTudo || gabinete) && <a href="#sala" className="menu-item so-desktop"><Icone n="sala" t={20} />Sala de Comando<Ajuda chave="sala" /></a>}
               {modoPrefeitura && <a href="#prefeitura" className="menu-item"><Icone n="secretarias" t={20} />{nomeGoverno()} (todas as secretarias)<Ajuda chave="secretarias" /></a>}
               {minhaSec && <a href="#prefeitura" className="menu-item"><Icone n={un.icone} t={20} />{un.nome} da secretaria</a>}
+              {veDados && <a href="#apresentacoes" className="menu-item"><Icone n="tv" t={20} />Apresentações salvas</a>}
               {!noCelular && veDados && <a href="#dados/ibge" className="menu-item"><Icone n="grafico" t={20} />Dados públicos<Ajuda chave="dados" /></a>}
               {!noCelular && adm && <a href="#adm" className="menu-item"><Icone n="adm" t={20} />ADM<Ajuda chave="adm" /></a>}
               {outraPlataforma && !noCelular && <a className="menu-item" href={outraPlataforma} target="_blank" rel="noopener" onClick={(e) => { e.preventDefault(); void abrirComPasse(outraPlataforma) }}><Icone n="trocar" t={20} />Ir para o Time em Campo<Ajuda chave="ir-campo" /></a>}
@@ -389,7 +398,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
       <AvisosNaTela eu={eu} lista={fixados} modelo={modeloAviso} rota={rota} marca={marca} nomeOrg={nomeOrg} logo={logo} />
       {guiaIos && <GuiaIphone nome={'Nosso Time ' + marca} fechar={() => setGuiaIos(false)} />}
       {toast && <button className={'toast' + (toast.urgente ? ' urg' : '')} onClick={() => { setToast(null); if (toast.item) ir('#item/' + toast.item); else if (toast.reuniao) ir('#reuniao/' + toast.reuniao) }}><b>{toast.titulo}</b><span>{toast.texto}</span></button>}
-      <main className={'conteudo' + (cheiaGeral ? ' conteudo-cheio' : '')}>{cheiaGeral && <button className="sair-cheia" onClick={telaCheia.sair} title="Sair da tela cheia" aria-label="Sair da tela cheia"><Icone n="tela-normal" t={19} /><span>Sair da tela cheia</span></button>}{eu.visita && <FaixaVisita nomeOrg={nomeOrg} />}{rota !== 'ajustes' && <LembretePerfil eu={eu} ir={ir} />}<ProtecaoBloco tela chave={hash}>{tela}</ProtecaoBloco></main>
+      <main className={'conteudo' + (cheiaGeral ? ' conteudo-cheio' : '')}>{cheiaGeral && <button className="sair-cheia" onClick={telaCheia.sair} title="Sair da tela cheia" aria-label="Sair da tela cheia"><Icone n="tela-normal" t={19} /><span>Sair da tela cheia</span></button>}{eu.visita && <FaixaVisita nomeOrg={nomeOrg} />}{rota !== 'ajustes' && <LembretePerfil eu={eu} ir={ir} />}<FaixaVoltaAnalise rota={rota} ir={ir} /><ProtecaoBloco tela chave={hash}>{tela}</ProtecaoBloco></main>
       <nav className="dock">
         <a href="#painel" className="dock-marca so-lateral"><img src={logo || iconeNT} alt="" /><span><b>Nosso Time{cidadeNaOrg ? '' : ' ' + marca}</b><small>{nomeOrg}</small></span></a>
         {aba('painel', 'painel', 'Painel')}

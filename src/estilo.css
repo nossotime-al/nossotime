@@ -586,6 +586,12 @@ button:active, a.btn:active, [role="button"]:active, .pe-clic:active, .ck-clic:a
 .organizando .peca:has(> .peca-corpo:empty) { display:block }
 .peca-max-b { position:absolute; top:6px; right:6px; z-index:3; min-height:30px; width:30px; padding:0; border-radius:8px; background:var(--cartao); color:var(--suave); opacity:.75; box-shadow:var(--sombra) }
 .peca-max-b:hover, .peca-max-b:focus-visible { opacity:1; color:var(--acento) }
+/* dono 21/12: botão de tirar do painel em todo bloco (ao lado do maximizar e da cor) */
+.peca-tira-b { position:absolute; top:6px; right:72px; z-index:8; min-height:30px; width:30px; padding:0; border-radius:8px; background:var(--cartao); color:var(--suave); opacity:.75; box-shadow:var(--sombra); display:grid; place-items:center }
+.peca-tira-b svg { width:15px; height:15px }
+.peca-tira-b:hover, .peca-tira-b:focus-visible { opacity:1; color:var(--alerta) }
+@media (pointer:coarse) { .peca-tira-b { right:74px; opacity:.85 } }
+.lat-peca .peca-tira-b, .topo-peca .peca-tira-b { display:none }
 .peca .bloco > h2, .peca .mesa-lista > h2 { padding-right:36px; cursor:pointer }
 .peca-ed { display:flex; align-items:center; gap:6px; background:var(--acento); color:#fff; border-radius:10px 10px 0 0; padding:4px 6px; font-size:13px }
 .peca-ed b { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
@@ -1140,7 +1146,6 @@ body.tela-cheia-geral .senha-fundo, body.tela-cheia-geral .toast, body.tela-chei
 @keyframes rel-gira { to { transform:rotate(360deg) } }
 
 /* ---- Proteção das telas (dono 15/12): marca d'água, tela branca, janela do print, sem imprimir/copiar ---- */
-.nt-marca-dagua { position:fixed; inset:0; z-index:2147483000; pointer-events:none; background-repeat:repeat; background-size:420px 220px }
 .nt-tela-branca { position:fixed; inset:0; z-index:2147483600; background:#fff; display:grid; place-items:center }
 .nt-tela-branca span { color:#c3c9d3; font:600 14px Inter,system-ui,sans-serif; letter-spacing:.04em }
 .nt-print-fundo { position:fixed; inset:0; z-index:2147483646; background:#fff; display:grid; place-items:center; padding:20px }
@@ -1166,6 +1171,15 @@ html.nt-protegido img { -webkit-user-drag:none }
 .rel-bi-esq, .rel-bi-dir { top:22px; bottom:22px; writing-mode:vertical-rl; text-align:center; max-height:calc(100% - 44px) }
 .rel-bi-esq { left:4px; transform:rotate(180deg) } .rel-bi-dir { right:4px }
 .rel-gerando-pdf .rel-marca-dagua, .rel-gerando-pdf .rel-borda-id { display:none }
+/* dono 21/12: linha da análise/reunião que já virou comando */
+.ai-cmd.feito { border-color:var(--ok); color:var(--ok); background:color-mix(in srgb, var(--acento) 10%, transparent) }
+.volta-analise { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:0 0 12px; padding:10px 12px; border-radius:12px; border:1px solid var(--acento); background:color-mix(in srgb, var(--acento) 8%, transparent) }
+.volta-analise > span { display:flex; flex-direction:column; flex:1 1 180px; min-width:0 }
+.volta-analise > span small { opacity:.8; overflow-wrap:anywhere }
+.volta-analise-bts { display:flex; gap:6px; flex-wrap:wrap; align-items:center }
+.volta-analise-bts button { display:inline-flex; align-items:center; gap:6px; min-height:36px; padding:6px 12px; border-radius:10px; border:1px solid var(--primario); background:var(--primario); color:var(--primario-t); font-weight:600; white-space:nowrap }
+.volta-analise-bts button.sec { background:transparent; color:var(--primario) }
+.volta-analise-bts button.x { background:transparent; color:inherit; border-color:transparent; padding:6px }
 
 /* Dono 21/12: o "Tela cheia" do painel saiu da contagem e foi para os botões do topo (cheia-slot), longe do sino.
    Os botões do topo nunca encolhem nem ficam por baixo da contagem; a contagem se aperta em degraus (data-aperto, MesaEditavel). */

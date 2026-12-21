@@ -1,6 +1,7 @@
 import { Ajuda } from './Ajuda'
 import { numBR } from '../lib/numero'
 import { BotoesAnalise } from './AnaliseIA'
+import { saudeParaReabrir } from '../lib/voltaAnalise'
 import { useEffect, useRef, useState } from 'react'
 import { onValue, ref } from 'firebase/database'
 import { auth, db, INST } from '../lib/firebase'
@@ -396,12 +397,14 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const [atualizando, setAtualizando] = useState('')
   const [cheia, setCheia] = useState(false)
   // Saúde (modelo A, pedido do dono 08/12): cada informação abre em tela cheia só dela
-  const [itemSaude, setItemSaude] = useState<string | null>(null)
+  // dono 21/12: voltando de um comando criado pela análise de um item da Saúde, o item abre de novo
+  const [itemSaude, setItemSaude] = useState<string | null>(() => saudeParaReabrir())
+  const primeira = useRef(true)
   // B2-19: o relatório leva o quadro aberto, do jeito que está na tela
   const quadroRef = useRef<HTMLDivElement>(null)
   const atual = FONTES.some((f) => f.id === fonte && !('breve' in f) && vePara(f, area)) ? fonte : 'ibge'
   const saude = atual === 'datasus' || atual === 'datasus2'
-  useEffect(() => setItemSaude(null), [atual])
+  useEffect(() => { if (primeira.current) { primeira.current = false; return } setItemSaude(null) }, [atual])
   const alternarCheia = () => {
     const doc = document as Document & { webkitExitFullscreen?: () => void }
     if (!cheia) void document.documentElement.requestFullscreen?.().catch(() => undefined)

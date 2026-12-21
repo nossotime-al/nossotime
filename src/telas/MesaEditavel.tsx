@@ -421,6 +421,9 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
                   </div>
                 ) : <>
                   {chaveDaPeca(id) && <Ajuda chave={chaveDaPeca(id)} className="peca-ajuda-b" />}
+                  {/* dono 21/12: nada que entrou no painel fica preso. Todo bloco tem o botão de tirar (com a senha):
+                      o que foi posto pelo "Adicionar ao painel" vai para a lixeira; as telas do painel voltam para o Banco */}
+                  {!travado && !p.fixa && (criado(id) || !normal) && <button className="peca-tira-b" aria-label={'Tirar ' + p.titulo + ' do painel'} title="Tirar do painel" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); void tirar(p) }}><Ic d="M6 6l12 12M18 6L6 18" /></button>}
                   <button className="peca-max-b" aria-label={'Maximizar ' + p.titulo} title="Maximizar" onClick={(e) => { e.stopPropagation(); maximizar(id) }}><Ic d={MAX} /></button>
                   {!travado && <button className="peca-cor-b" aria-label={'Mudar a cor de ' + p.titulo} title="Mudar a cor" style={cfg.cores?.[id] ? { background: CORES_BLOCO.find((c) => c.id === cfg.cores![id])?.fundo } : undefined} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); setCorDe(corDe === id ? '' : id) }} />}
                   {corDe === id && <div className="peca-cores" role="menu" aria-label="Cor do bloco" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>

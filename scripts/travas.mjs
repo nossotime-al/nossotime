@@ -1234,8 +1234,10 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     /document\.addEventListener\('visibilitychange', visib\)/.test(pt) && /addEventListener\('blur', blur\)/.test(pt)
     && /e\.key === 'PrintScreen'\) \{ e\.preventDefault\(\); tentouPrint\(\)/.test(pt) && /apagarAreaDeTransferencia\(\); aoPrint\(\)/.test(pt)
     && /\(k === 'p' \|\| k === 's'\)/.test(pt) && /addEventListener\('contextmenu', bloquear, true\)/.test(pt) && /addEventListener\('copy', copiar, true\)/.test(pt))
-  trava('Prints: marca d\'água, pergunta do suporte e proteção em todas as telas (menos o dono)',
-    /className="nt-marca-dagua"/.test(comp) && /if \(dono\) return null/.test(comp) && /dono \? undefined : ligarProtecao\(/.test(comp)
+  // 21/12 (dono: "tire a marca d'água dos painéis... de todos os perfis"): nenhuma marca d'água por cima das telas
+  trava('Telas sem marca d\'água em todos os perfis (não volta)', !/marca-dagua|fundoMarcaDagua/.test(comp) && !/\.nt-marca-dagua/.test(css) && !/nt-marca-dagua/.test(app))
+  trava('Prints: pergunta do suporte e proteção em todas as telas (menos o dono)',
+    /if \(dono\) return null/.test(comp) && /dono \? undefined : ligarProtecao\(/.test(comp)
     && /É para mostrar ao suporte\?/.test(comp) && /mandarPrintSuporte\(foto/.test(comp)
     && /const protecao = <ProtecaoTela dono=\{Boolean\(eu\.dono\) \|\| ehDono\(\)\}/.test(app) && /return <>\{protecao\}<Sala /.test(app)
     && /<div className="app" data-lateral=\{lateral\}>\s*\{protecao\}/.test(app) && /Mostrar esta tela ao suporte/.test(app)
@@ -1467,6 +1469,22 @@ await import('../src/chamada/trava.mjs')
     && (ler('src/telas/Celular.tsx').match(/<SeloCobrado i=\{/g) ?? []).length >= 4 && (ler('src/telas/ChefeMandou.tsx').match(/<SeloCobrado i=\{/g) ?? []).length >= 2)
 }
 
+// Dono 21/12: comando criado pelo "Virar comando" da Análise do time / Reunião com o time de técnicos tem "Voltar"
+{
+  const an = ler('src/telas/AnaliseIA.tsx'), app = ler('src/App.tsx'), novo = ler('src/telas/NovoItem.tsx'), dt = ler('src/telas/DadosTela.tsx')
+  trava('Virar comando da análise/reunião guarda a volta, mostra "Voltar à reunião/análise" e reabre a janela',
+    /guardarVolta\(/.test(an) && /pegarReabrir\(quadro, escopo\)/.test(an) && /Voltar à reunião/.test(an) && /Voltar à análise/.test(an)
+    && /<FaixaVoltaAnalise rota=\{rota\}/.test(app) && (novo.match(/comandoCriado\(\)/g) ?? []).length >= 2 && /saudeParaReabrir\(\)/.test(dt))
+}
+
+{
+  // dono 21/12: antes de aprovar a apresentação e dar os comandos, o chefe muda e apaga o que quiser (não é modelo pronto)
+  const ap = ler('src/telas/Apresentacao.tsx')
+  trava('Briefing da apresentação: tudo editável e apagável antes de aprovar (ações, técnicos, prazos, números, listas)',
+    /Ajustar o conteúdo/.test(ap) && /function ListaEd/.test(ap) && (ap.match(/<ListaEd /g) ?? []).length >= 5
+    && /Apagar a ação/.test(ap) && /Acrescentar ação/.test(ap) && /Apagar o número/.test(ap) && /reuniao: r, telas/.test(ap))
+}
+
 // Dono 21/12: a contagem das páginas fica fixa no topo, sem barra de rolar; "Sala de Comando" e "Início" saem do topo (Sala segue no menu)
 {
   const app = ler('src/App.tsx'), css = ler('src/estilo.css'), me = ler('src/telas/MesaEditavel.tsx')
@@ -1495,6 +1513,16 @@ await import('../src/chamada/trava.mjs')
     && /const COLUNAS: Estado\[\] = \['pes', 'reg', 'bom'\]/.test(ct) && /pisca pisca-/.test(ct) && /darCiente\(/.test(ct) && /alternarFixado\(/.test(ct) && /function Historico\(/.test(ct)
     && /@keyframes ct-pisca/.test(css) && /useVigiaCentral\(comCentral/.test(pa) && /export function registrarLeituras\(/.test(lc) && /MAX_EVENTOS = 400/.test(lc)
     && /Number\(Boolean\(b\.fixado\)\) - Number\(Boolean\(a\.fixado\)\)/.test(lc) && /pedirSenha\(`Tirar/.test(ct))
+}
+
+// Dono 21/12: o que entrou pelo "Adicionar ao painel" não pode ficar preso. Todo bloco tem o botão de tirar (com senha),
+// fora do modo Organizar; na Sala, o que foi posto num espaço tem "Tirar" em qualquer modelo
+{
+  const me = ler('src/telas/MesaEditavel.tsx'), sala = ler('src/telas/Sala.tsx'), css = ler('src/estilo.css')
+  trava('Painel: todo bloco adicionado tem o botão Tirar do painel (e a Sala tem Tirar no espaço)',
+    /!travado && !p\.fixa && \(criado\(id\) \|\| !normal\) && <button className="peca-tira-b"[^\n]*?onClick=\{\(e\) => \{ e\.stopPropagation\(\); void tirar\(p\) \}\}/.test(me)
+    && /const tirar = async[\s\S]{0,200}pedirSenha/.test(me) && /\.peca-tira-b \{/.test(css)
+    && /tirar=\{\(\) => c\.padrao\(slot\)\}/.test(sala) && /\{tirar && <button className="ck-fx-max ck-fx-tira"/.test(sala))
 }
 
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }

@@ -156,6 +156,7 @@ a.ck-det-a:hover, a.ck-det-a:focus-visible { background:rgba(79,179,242,.14); bo
 .ck-fx { position:absolute; inset:0; padding:22px 26px; display:flex; flex-direction:column; gap:14px; cursor:pointer; overflow:hidden }
 .ck-fx .ck-lbl small { opacity:.7; text-transform:none; letter-spacing:0 }
 .ck-fx-max { font:600 14px Inter,sans-serif; color:#cfe3ff; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.2); border-radius:10px; padding:6px 12px; cursor:pointer }
+.ck-fx-bts { display:flex; gap:8px; flex:none }
 .ck-fx-n { display:flex; gap:28px } .ck-fx-n > div { display:grid; cursor:pointer } .ck-fx-n b { font:600 48px/1 Outfit,Inter,sans-serif } .ck-fx-n small { font:500 15px Inter,sans-serif; color:#a8b8d0 }
 .ck-fx-l { display:grid; gap:8px; overflow:hidden }
 .ck-fx.grande .ck-fx-n b { font-size:84px } .ck-fx.grande .ck-fx-l { grid-template-columns:1fr 1fr; gap:10px 28px }
