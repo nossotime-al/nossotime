@@ -89,6 +89,8 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
   }, [listaDados])
   const [editando, setEditando] = useState(false)
   const [add, setAdd] = useState(false)
+  // dono 21/12 (19h51): a senha é para entrar no "Adicionar ao painel"; lá dentro, pôr e tirar não pedem senha
+  const abrirAdicionar = async () => { if (await pedirSenha('Abrir o Adicionar ao painel.')) setAdd(true) }
   const [lixo, setLixo] = useState(false)
   const [gaveta, setGaveta] = useState(false)
   // modo apresentação: tela cheia, passa as páginas a cada 20 s; qualquer toque ou tecla para
@@ -303,11 +305,11 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
         {!normal && !(slotPaginas && !cheio) && navPaginas()}
       {editando ? <>
         <span className="org-dica">Arraste pela alça <Ic d={ALCA} /> ou use as setas. Tirar pede a senha.</span>
-        <button onClick={() => setAdd(true)}><Ic d="M12 5v14M5 12h14" />Adicionar</button>
+        <button onClick={abrirAdicionar}><Ic d="M12 5v14M5 12h14" />Adicionar</button>
         <button onClick={() => { if (window.confirm("Voltar os blocos principais ao layout normal?")) mudarPainel((c) => ({ ...c, pos: {} })) }}>Restaurar posições</button>
         <button className="primario" onClick={() => setEditando(false)}>Pronto</button>
       </> : <>
-        <button onClick={() => setAdd(true)}><Ic d="M12 5v14M5 12h14" />Adicionar ao painel</button>
+        <button onClick={abrirAdicionar}><Ic d="M12 5v14M5 12h14" />Adicionar ao painel</button>
         {!normal && !travado && <button onClick={async () => { if (await pedirSenha('Abrir o Banco do painel.')) setGaveta(true) }}><Ic d="M4 6h16M4 12h16M4 18h10M18 16v4M16 18h4" />Banco</button>}
       </>}
     </div>
@@ -423,9 +425,6 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
                   </div>
                 ) : <>
                   {chaveDaPeca(id) && <Ajuda chave={chaveDaPeca(id)} className="peca-ajuda-b" />}
-                  {/* dono 21/12: nada que entrou no painel fica preso. Todo bloco tem o botão de tirar (com a senha):
-                      o que foi posto pelo "Adicionar ao painel" vai para a lixeira; as telas do painel voltam para o Banco */}
-                  {!travado && !p.fixa && (criado(id) || !normal) && <button className="peca-tira-b" aria-label={'Tirar ' + p.titulo + ' do painel'} title="Tirar do painel" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); void tirar(p) }}><Ic d="M6 6l12 12M18 6L6 18" /></button>}
                   <button className="peca-max-b" aria-label={'Maximizar ' + p.titulo} title="Maximizar" onClick={(e) => { e.stopPropagation(); maximizar(id) }}><Ic d={MAX} /></button>
                   {!travado && <button className="peca-cor-b" aria-label={'Mudar a cor de ' + p.titulo} title="Mudar a cor" style={cfg.cores?.[id] ? { background: CORES_BLOCO.find((c) => c.id === cfg.cores![id])?.fundo } : undefined} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); setCorDe(corDe === id ? '' : id) }} />}
                   {corDe === id && <div className="peca-cores" role="menu" aria-label="Cor do bloco" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>

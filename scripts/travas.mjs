@@ -1515,16 +1515,6 @@ await import('../src/chamada/trava.mjs')
     && /Number\(Boolean\(b\.fixado\)\) - Number\(Boolean\(a\.fixado\)\)/.test(lc) && /pedirSenha\(`Tirar/.test(ct))
 }
 
-// Dono 21/12: o que entrou pelo "Adicionar ao painel" não pode ficar preso. Todo bloco tem o botão de tirar (com senha),
-// fora do modo Organizar; na Sala, o que foi posto num espaço tem "Tirar" em qualquer modelo
-{
-  const me = ler('src/telas/MesaEditavel.tsx'), sala = ler('src/telas/Sala.tsx'), css = ler('src/estilo.css')
-  trava('Painel: todo bloco adicionado tem o botão Tirar do painel (e a Sala tem Tirar no espaço)',
-    /!travado && !p\.fixa && \(criado\(id\) \|\| !normal\) && <button className="peca-tira-b"[^\n]*?onClick=\{\(e\) => \{ e\.stopPropagation\(\); void tirar\(p\) \}\}/.test(me)
-    && /const tirar = async[\s\S]{0,200}pedirSenha/.test(me) && /\.peca-tira-b \{/.test(css)
-    && /tirar=\{\(\) => c\.padrao\(slot\)\}/.test(sala) && /\{tirar && <button className="ck-fx-max ck-fx-tira"/.test(sala))
-}
-
 // Dono 21/12: a tela do Pente-fino da SEMED não abriu ("Cannot read properties of undefined (reading 'length')").
 // O banco não guarda lista vazia: item sem alerta chega sem flags, pasta sem dado chega sem itens. A tela tem de aceitar.
 {
@@ -1544,6 +1534,19 @@ await import('../src/chamada/trava.mjs')
   const pf = ler('src/telas/PenteFino.tsx').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '')
   const fn = ler('functions/pente-fino.js')
   trava('Pente-fino: a tela não expõe a regra interna de quem vê o quê', pf.length > 1000 && !/Governador|Prefeito|só a pasta/i.test(pf) && !/erro\(403, '[^']*(Governador|Prefeito)/.test(fn))
+}
+
+// Dono 21/12 (19h51): o X de tirar nos cartões mexeu no layout e saiu. Pôr e tirar ficam só no "Adicionar ao painel"
+// (cada item com Pôr/Tirar, como no Banco). A senha é para ENTRAR no Banco e no "Adicionar ao painel"; lá dentro, não.
+{
+  const me = ler('src/telas/MesaEditavel.tsx'), sala = ler('src/telas/Sala.tsx'), fx = ler('src/telas/Fixados.tsx'), bc = ler('src/telas/banco/Banco.tsx'), css = ler('src/estilo.css')
+  const janela = (() => { const a = fx.indexOf('export function AdicionarAoPainel'); return a < 0 ? '' : fx.slice(a, fx.indexOf('\n}\n', a)) })()
+  trava('Painel: sem X nos cartões; Pôr e Tirar dentro do "Adicionar ao painel"', !/peca-tira-b|ck-fx-tira/.test(me + sala + css)
+    && /className="quieto" onClick=\{\(\) => tirar\(o\)\}[^>]*>Tirar</.test(janela) && /className="primario" onClick=\{\(\) => escolher\(o\)\}[^>]*>Pôr</.test(janela) && /desafixar\(ja\.id\)/.test(janela))
+  trava('Senha só para entrar no Banco e no "Adicionar ao painel" (lá dentro, pôr e tirar sem senha)', !/pedirSenha/.test(janela) && !/pedirSenha/.test(bc)
+    && /const abrirAdicionar = async \(\) => \{ if \(await pedirSenha\([^)]*\)\) setAdd\(true\) \}/.test(me) && !/onClick=\{\(\) => setAdd\(true\)\}/.test(me)
+    && /trocar: async \(slot\) => \{ if \(await pedirSenha\([^)]*\)\) setTrocando\(slot\) \}/.test(sala)
+    && /if \(await pedirSenha\('Abrir o Banco do painel\.'\)\) setGaveta\(true\)/.test(me))
 }
 
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }

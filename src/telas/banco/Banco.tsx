@@ -9,7 +9,6 @@ import { CARTAO, falta, tituloCartao, type Saida } from './cartoes'
 import { BOTAO } from './botoes'
 import { useAgora, useBanco } from './dados'
 import { CARTAO_CAMPO, CartaoFormulario, useFormsCampo } from './campo'
-import { pedirSenha } from '../PedirSenha'
 import './banco.css'
 
 /* ---------------------------------------------------------------- um item do banco na página */
@@ -147,7 +146,7 @@ export function GavetaBanco({ fechar, pagina, total, pecas, serve, telas, porTel
   const [busca, setBusca] = useState('')
   const naPagina = (id: string) => cfg.banco?.[id] ? (cfg.paginas?.['bk-' + id] ?? 1) : 0
   const filtra = (l: ItemBanco[]) => l.filter((b) => (serve ? serve(b) : false)).filter((b) => !busca || (b.titulo + ' ' + b.texto).toLowerCase().includes(busca.toLowerCase()))
-  // dono 21/12: todo cartão, ao pôr ou tirar do painel, pede a senha de 6 dígitos
+  // dono 21/12 (19h51): a senha é para entrar no Banco; lá dentro, pôr e tirar não pedem mais senha
   const Linha = ({ b }: { b: ItemBanco }) => {
     const p = naPagina(b.id)
     const nomeGuardado = ehFormCampo(b.id) ? b.titulo : undefined
@@ -155,8 +154,8 @@ export function GavetaBanco({ fechar, pagina, total, pecas, serve, telas, porTel
       <div className={'gb-it' + (p ? ' posto' : '')}>
         <i className={'gb-ic g-' + (b.grupo === 'timecampo' ? 'campo' : b.grupo === 'resolve' ? 'cargo' : b.grupo)}>{ICONE[b.grupo]}</i>
         <span><b>{b.titulo}{b.ia && <em className="bk-ia-tag">Análise</em>}</b><small>{b.texto}</small></span>
-        {p ? <span className="gb-acoes"><small>Na página {p}</small><button type="button" className="quieto" onClick={async () => { if (await pedirSenha(`Tirar "${b.titulo}" do seu painel. Ele volta para o Banco.`)) tirarDoBanco(b.id) }}>Tirar</button></span>
-          : <button type="button" className="primario" onClick={async () => { if (await pedirSenha(`Pôr "${b.titulo}" na página ${pg} do seu painel.`)) porNoBanco(b.id, pg, nomeGuardado) }}>Pôr na página {pg}</button>}
+        {p ? <span className="gb-acoes"><small>Na página {p}</small><button type="button" className="quieto" onClick={() => tirarDoBanco(b.id)}>Tirar</button></span>
+          : <button type="button" className="primario" onClick={() => porNoBanco(b.id, pg, nomeGuardado)}>Pôr na página {pg}</button>}
       </div>
     )
   }
@@ -178,7 +177,7 @@ export function GavetaBanco({ fechar, pagina, total, pecas, serve, telas, porTel
                 <i className="gb-ic g-comandos">▣</i>
                 <span><b>{t.titulo}</b><small>{t.pagina ? 'Tela principal do painel' : 'Guardada no banco'}</small></span>
                 {t.pagina ? <span className="gb-acoes"><small>Na página {t.pagina}</small><button type="button" className="quieto" onClick={() => tirarTela(t.id)}>Tirar</button></span>
-                  : <button type="button" className="primario" onClick={async () => { if (await pedirSenha(`Pôr a tela "${t.titulo}" na página ${pg} do seu painel.`)) porTela(t.id, pg) }}>Pôr na página {pg}</button>}
+                  : <button type="button" className="primario" onClick={() => porTela(t.id, pg)}>Pôr na página {pg}</button>}
               </div>
             )
             return <>

@@ -586,12 +586,6 @@ button:active, a.btn:active, [role="button"]:active, .pe-clic:active, .ck-clic:a
 .organizando .peca:has(> .peca-corpo:empty) { display:block }
 .peca-max-b { position:absolute; top:6px; right:6px; z-index:3; min-height:30px; width:30px; padding:0; border-radius:8px; background:var(--cartao); color:var(--suave); opacity:.75; box-shadow:var(--sombra) }
 .peca-max-b:hover, .peca-max-b:focus-visible { opacity:1; color:var(--acento) }
-/* dono 21/12: botão de tirar do painel em todo bloco (ao lado do maximizar e da cor) */
-.peca-tira-b { position:absolute; top:6px; right:72px; z-index:8; min-height:30px; width:30px; padding:0; border-radius:8px; background:var(--cartao); color:var(--suave); opacity:.75; box-shadow:var(--sombra); display:grid; place-items:center }
-.peca-tira-b svg { width:15px; height:15px }
-.peca-tira-b:hover, .peca-tira-b:focus-visible { opacity:1; color:var(--alerta) }
-@media (pointer:coarse) { .peca-tira-b { right:74px; opacity:.85 } }
-.lat-peca .peca-tira-b, .topo-peca .peca-tira-b { display:none }
 .peca .bloco > h2, .peca .mesa-lista > h2 { padding-right:36px; cursor:pointer }
 .peca-ed { display:flex; align-items:center; gap:6px; background:var(--acento); color:#fff; border-radius:10px 10px 0 0; padding:4px 6px; font-size:13px }
 .peca-ed b { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
@@ -617,7 +611,10 @@ button:active, a.btn:active, [role="button"]:active, .pe-clic:active, .ck-clic:a
 .fx-lin { display:grid; gap:6px }
 .fx-l { display:flex; gap:10px; align-items:flex-start; justify-content:flex-start; text-align:left; width:100%; padding:8px 10px; min-height:44px }
 .fx-l em { width:9px; height:9px; border-radius:50%; margin-top:5px; flex:none } .fx-l span { display:grid } .fx-l small { color:var(--suave); font-weight:500; font-size:12px }
-.add-janela .fo-l { width:100% } .add-janela .fo-l .fx-ic { margin-top:2px }
+.add-janela .fo-l { width:100% }
+/* dono 21/12 (19h51): Pôr e Tirar em cada item, como no Banco */
+.add-op > button { flex:none; white-space:nowrap } .add-acoes { display:flex; flex-direction:column; align-items:flex-end; gap:4px; flex:none } .add-acoes small { color:var(--ok); font-weight:600 }
+.add-op.posto { border-color:color-mix(in srgb, var(--ok) 45%, var(--linha)) } .add-janela .fo-l .fx-ic { margin-top:2px }
 .add-secs { display:flex; gap:6px; flex-wrap:wrap; margin:6px 0 } .add-secs button { min-height:36px; padding:6px 12px; font-size:13px } .add-secs .on { background:var(--primario); color:var(--primario-t) }
 .add-busca { width:100%; margin:6px 0 4px; padding:10px 12px; border-radius:10px; border:1px solid var(--linha); background:var(--campo) }
 .add-grupo { margin-top:6px }

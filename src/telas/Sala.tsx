@@ -455,7 +455,8 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true, t
   }
   const ctx: CtxSala = { fxDe, editando, nomes: NOMES, abrir: setDet,
     // dono 21/12: a senha é pedida ao escolher o que entra no espaço (AdicionarAoPainel), uma vez só
-    trocar: async (slot) => { setTrocando(slot) },
+    // dono 21/12 (19h51): a senha é para entrar no "Adicionar ao painel" (aqui, o de cada espaço)
+    trocar: async (slot) => { if (await pedirSenha('Abrir o Adicionar ao painel.')) setTrocando(slot) },
     padrao: (slot) => void padraoNo(slot), maximizar: (slot) => mudarPainel((c) => ({ ...c, sala_max: slot })) }
   const maxFx = cfgP.sala_max ? fxDe(cfgP.sala_max) : undefined
   return (
@@ -605,7 +606,7 @@ function Espaco({ slot, className, extra, children }: { slot: string; className:
   const fx = c.fxDe(slot)
   return (
     <div className={className + (fx ? ' ck-fx-on' : '') + (c.editando ? ' ck-ed' : '')} {...(fx || c.editando ? {} : extra)}>
-      {fx ? <SlotFx f={fx} abrir={c.abrir} maximizar={() => c.maximizar(slot)} tirar={() => c.padrao(slot)} /> : children}
+      {fx ? <SlotFx f={fx} abrir={c.abrir} maximizar={() => c.maximizar(slot)} /> : children}
       {c.editando && <div className="ck-ed-cam" onClick={(e) => e.stopPropagation()}>
         <span>{fx ? fx.titulo : c.nomes[slot]}</span>
         <button onClick={() => c.trocar(slot)}>Trocar o que aparece aqui</button>
@@ -619,7 +620,7 @@ const corSala = (c?: string) => (c ?? '').replace('var(--alerta)', '#ff5a5a').re
 const linSala = (l: { t: string; s?: string; cor?: string; item?: Item; fora?: string }): Lin => ({ t: l.t, s: l.s, cor: corSala(l.cor), ir: l.item ? '#item/' + l.item.id : undefined, fora: l.item ? undefined : l.fora })
 
 /** O que foi colocado num espaço da Sala: título, números tocáveis e a lista ao vivo. */
-function SlotFx({ f, abrir, maximizar, grande, tirar }: { f: Fixado; abrir: (d: Det) => void; maximizar: () => void; grande?: boolean; tirar?: () => void }) {
+function SlotFx({ f, abrir, maximizar, grande }: { f: Fixado; abrir: (d: Det) => void; maximizar: () => void; grande?: boolean }) {
   const v = useVista(f)
   const at = v.atalho ? [v.atalho] : []
   const tudo = () => abrir({ titulo: v.titulo, sub: v.sub, linhas: v.linhas.map(linSala), vazio: v.carregando ? 'Carregando…' : v.vazio, atalhos: at })
@@ -627,11 +628,7 @@ function SlotFx({ f, abrir, maximizar, grande, tirar }: { f: Fixado; abrir: (d: 
   return (
     <div className={'ck-fx' + (grande ? ' grande' : '')} role="button" tabIndex={0} onClick={(e) => { e.stopPropagation(); tudo() }}>
       <div className="ck-linha-t"><div className="ck-lbl">{v.titulo}{v.sub && <small> · {v.sub}</small>}</div>
-        <span className="ck-fx-bts">
-          {/* dono 21/12: o que foi adicionado num espaço da Sala sai quando quiser (em qualquer modelo) e o espaço volta ao padrão */}
-          {tirar && <button className="ck-fx-max ck-fx-tira" onClick={(e) => { e.stopPropagation(); tirar() }}>Tirar</button>}
-          <button className="ck-fx-max" onClick={(e) => { e.stopPropagation(); maximizar() }}>{grande ? 'Diminuir' : 'Maximizar'}</button>
-        </span></div>
+        <button className="ck-fx-max" onClick={(e) => { e.stopPropagation(); maximizar() }}>{grande ? 'Diminuir' : 'Maximizar'}</button></div>
       {v.numeros.length > 0 && <div className="ck-fx-n">{v.numeros.map((n) => (
         <div key={n.rotulo} className="ck-clic" onClick={(e) => { e.stopPropagation(); abrir({ titulo: `${v.titulo} · ${n.rotulo}`, sub: v.sub, linhas: n.linhas.map(linSala), vazio: n.vazio, atalhos: at }) }}>
           <b style={{ color: cores[n.cor ?? 'azul'] }}>{n.valor}</b><small>{n.rotulo}</small></div>
