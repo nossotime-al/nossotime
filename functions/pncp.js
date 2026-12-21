@@ -177,7 +177,14 @@ function contratoDe(c) {
     fim: diaIso(c.dataVigenciaFim),
     tipo: curto((c.tipoContrato && c.tipoContrato.nome) || '', 60),
     link: linkPncp(c.numeroControlePNCP, 'contrato'),
+    // 21/12 (mapa da gestão, contratos de obra): categoria do PNCP "Obras" ou "Serviços de Engenharia", ou obra no cadastro de
+    // investimentos (CIPI)
+    ...(ehObra(c) ? { obra: true } : {}),
   }
+}
+function ehObra(c) {
+  const cat = sem(c && c.categoriaProcesso && c.categoriaProcesso.nome)
+  return /\bobras?\b|engenharia/.test(cat) || !!(c && c.identificadorCipi)
 }
 /** Compra (contratação) da API → item guardado. */
 function compraDe(p) {
@@ -321,7 +328,9 @@ async function coletarPncp(lugar, { cnpjEnte = '', antigo = null, prazoMs = PRAZ
     const s = (secretarias[c.sec] ||= { nome: c.sec_nome, area: c.area || null, total: 0, quantos: 0, vencem_60: 0, contratos: [] })
     s.total += c.valor; s.quantos++
     if (vence(c)) s.vencem_60++
-    if (s.contratos.length < 60) s.contratos.push(c)
+    if (c.obra) { s.obras = (s.obras || 0) + 1; s.obras_total = (s.obras_total || 0) + c.valor }
+    // as obras entram na lista mesmo depois das 60 maiores (aba Obras da tela)
+    if (s.contratos.length < 60 || (c.obra && s.contratos.length < 120)) s.contratos.push(c)
   }
   for (const c of compras) if (!secretarias[c.sec]) secretarias[c.sec] = { nome: c.sec_nome, area: c.area || null, total: 0, quantos: 0, vencem_60: 0, contratos: [] }
   for (const s of Object.values(secretarias)) s.contratos = s.contratos.map(({ sec: _s, sec_nome: _n, area: _a, ...c }) => c)
@@ -349,4 +358,4 @@ function recortar(v, area) {
   return { ...resto, secretarias, compras: (Array.isArray(v.compras) ? v.compras : []).filter((c) => c && c.area === area), total, valor: total.valor, recorte: `só a pasta (${area})` }
 }
 
-module.exports = { coletarPncp, recortar, areaDoOrgao, doCliente, noLugar, areaDe, secretariaDe, linkPncp, contratoDe, compraDe, generica, valor, _paraTeste, MODALIDADES }
+module.exports = { ehObra, coletarPncp, recortar, areaDoOrgao, doCliente, noLugar, areaDe, secretariaDe, linkPncp, contratoDe, compraDe, generica, valor, _paraTeste, MODALIDADES }

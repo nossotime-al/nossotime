@@ -12,9 +12,9 @@ import { Icone } from '../icones'
 import { Referente } from './Referente'
 import { numBR } from '../lib/numero'
 
-export type ContratoPncp = { id: string; objeto?: string; fornecedor?: string; valor?: number; assinado?: string; fim?: string; tipo?: string; link?: string }
+export type ContratoPncp = { id: string; objeto?: string; fornecedor?: string; valor?: number; assinado?: string; fim?: string; tipo?: string; link?: string; obra?: boolean }
 export type CompraPncp = { id: string; sec?: string; sec_nome?: string; area?: string | null; objeto?: string; modalidade?: string; estimado?: number; propostas_ate?: string; situacao?: string; link?: string }
-export type SecretariaPncp = { nome?: string; area?: string | null; total?: number; quantos?: number; vencem_60?: number; contratos?: ContratoPncp[] }
+export type SecretariaPncp = { nome?: string; area?: string | null; total?: number; quantos?: number; vencem_60?: number; obras?: number; obras_total?: number; contratos?: ContratoPncp[] }
 export type ComprasPncp = {
   total?: { valor?: number; quantos?: number; vencem_60?: number }; secretarias?: Record<string, SecretariaPncp>; compras?: CompraPncp[]
   coletado_em?: number; fonte?: string; erro?: string; aviso?: string; parcial?: boolean
@@ -132,7 +132,7 @@ export function statusCompras(d: ComprasPncp | null | undefined, area: string | 
 }
 
 export function PainelCompras({ d, area, governo, local }: { d: ComprasPncp | null | undefined; area: string | null; governo: boolean; local: string }) {
-  const [aba, setAba] = useState<'contratos' | 'compras'>('contratos')
+  const [aba, setAba] = useState<'contratos' | 'compras' | 'obras'>('contratos')
   const [aberta, setAberta] = useState<string | null>(null)
   const [item, setItem] = useState<Item | null>(null)
   const quem = governo ? 'o Governo' : 'a Prefeitura'
@@ -160,6 +160,10 @@ export function PainelCompras({ d, area, governo, local }: { d: ComprasPncp | nu
   const quantos = comContrato.reduce((t, s) => t + (s.quantos || 0), 0)
   const vencem = comContrato.reduce((t, s) => t + (s.vencem_60 || 0), 0)
   const max = Math.max(1, ...comContrato.map((s) => s.total || 0))
+  // mapa da gestão (21/12): contratos de obra (categoria Obras ou Serviços de Engenharia no PNCP)
+  const nObras = comContrato.reduce((t, s) => t + (s.obras || 0), 0)
+  const vObras = comContrato.reduce((t, s) => t + (s.obras_total || 0), 0)
+  const obras = comContrato.flatMap((s) => (s.contratos ?? []).filter((c) => c && c.obra).map((c) => ({ c, s }))).sort((a, b) => (b.c.valor || 0) - (a.c.valor || 0))
   const secDaCompra = (c: CompraPncp): Sec => secs.find((s) => s.id === c.sec) ?? { id: c.sec || 'x', nome: c.sec_nome || 'Outros órgãos', area: c.area, cor: (c.area && CORES[c.area]) || RESTO[0], sigla: siglaDe(c.sec_nome, c.area) }
   return (
     <section className="bloco dp-card dp-pagina cc-a">
@@ -172,9 +176,20 @@ export function PainelCompras({ d, area, governo, local }: { d: ComprasPncp | nu
       <div className="dp-chips cc-abas" role="tablist" aria-label="Ver">
         <button role="tab" id="cc-aba-contratos" aria-controls="cc-painel" aria-selected={aba === 'contratos'} className={aba === 'contratos' ? 'on' : ''} onClick={() => setAba('contratos')}>Contratos por secretaria</button>
         <button role="tab" id="cc-aba-compras" aria-controls="cc-painel" aria-selected={aba === 'compras'} className={aba === 'compras' ? 'on' : ''} onClick={() => setAba('compras')}>Compras abertas · {compras.length}</button>
+        <button role="tab" id="cc-aba-obras" aria-controls="cc-painel" aria-selected={aba === 'obras'} className={aba === 'obras' ? 'on' : ''} onClick={() => setAba('obras')}>Obras · {numBR(nObras)}</button>
       </div>
-      <div id="cc-painel" role="tabpanel" aria-labelledby={aba === 'contratos' ? 'cc-aba-contratos' : 'cc-aba-compras'}>
-        {aba === 'contratos' ? (
+      <div id="cc-painel" role="tabpanel" aria-labelledby={`cc-aba-${aba}`}>
+        {aba === 'obras' ? (
+          obras.length ? <>
+            <p className="dica">{numBR(nObras)} contrato{nObras === 1 ? '' : 's'} de obra e serviço de engenharia em 12 meses, {reais(vObras)} no total.</p>
+            <div className="cc-a-lista solta">{obras.map(({ c, s }) => (
+              <button key={c.id} className="cc-linha" onClick={() => setItem({ tipo: 'contrato', c, s })}>
+                <span className="cc-linha-t"><Pilula s={s} /><b>{c.objeto || 'Sem descrição no PNCP'}</b><small>{[c.fornecedor, c.assinado ? `assinado em ${data(c.assinado)}` : ''].filter(Boolean).join(' · ')}</small></span>
+                <span className="cc-linha-v"><b>{reais(c.valor)}</b><small>{c.fim ? `termina ${faltam(c.fim)}` : ''}</small></span>
+              </button>
+            ))}</div>
+          </> : <p className="dica">{area ? 'Nenhum contrato de obra da sua pasta' : 'Nenhum contrato de obra'} publicado no PNCP nos últimos 12 meses.</p>
+        ) : aba === 'contratos' ? (
           comContrato.length ? <div className="cc-a-secs">
             {comContrato.map((s) => (
               <div key={s.id} className={'cc-a-sec' + (aberta === s.id ? ' on' : '')}>

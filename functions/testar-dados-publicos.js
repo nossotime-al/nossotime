@@ -1560,6 +1560,16 @@ teste('Índice do ICMS (21/12): só o ICMS sem FUNDEB, parte de cada cidade no t
   assert.strictEqual(c.indicesDe([{ cod_ibge: '1', icms: 0 }]), null)
 })
 
+teste('PNCP (21/12): contrato de obra pela categoria (Obras, Serviços de Engenharia) ou pelo cadastro de investimentos (CIPI)', async () => {
+  const p = require('./pncp')
+  assert.strictEqual(p.ehObra({ categoriaProcesso: { nome: 'Obras' } }), true)
+  assert.strictEqual(p.ehObra({ categoriaProcesso: { nome: 'Serviços de Engenharia' } }), true)
+  assert.strictEqual(p.ehObra({ categoriaProcesso: { nome: 'Compras' } }), false)
+  assert.strictEqual(p.ehObra({ categoriaProcesso: { nome: 'Compras' }, identificadorCipi: '12.34' }), true)
+  assert.strictEqual(p.contratoDe({ numeroControlePNCP: 'x', categoriaProcesso: { nome: 'Obras' }, valorGlobal: 10 }).obra, true)
+  assert.strictEqual('obra' in p.contratoDe({ numeroControlePNCP: 'y', categoriaProcesso: { nome: 'Serviços' }, valorGlobal: 10 }), false)
+})
+
 teste('robô das escolas (INEP) guarda só o estado do cliente e lê cada tabela uma vez (dono 20/12)', async () => {
   // 20/12: o IDEB de todas as escolas do Brasil usava 1,7 GB (a cidade e o estado ao mesmo tempo: o dobro) e a coleta morria
   const inep = require('./inep')
