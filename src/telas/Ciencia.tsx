@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { SeloCobrado } from './SeloCobrado'
 import { createPortal } from 'react-dom'
 import { CIENCIA_DESDE, contagem, darCiencia, semCiencia, cienciaDoItem } from '../lib/ciencia'
 import { etiquetaFormato, quando, type Item, type Membro } from '../lib/modelo'
@@ -36,7 +37,7 @@ export function JanelaCiencia({ eu, itens, membros, ir }: { eu: Membro; itens: I
           {lista.map((i) => (
             <div key={i.id} className="ci-li">
               <button className="ci-abrir" onClick={() => { setDepois(true); ir('#item/' + i.id) }}>
-                <span className="cm-tags"><span className={'ci-tag ' + (NIVEL[i.nivel] ?? NIVEL.normal).c}>{(NIVEL[i.nivel] ?? NIVEL.normal).t}</span>{i.formato !== 'simples' && <span className="ci-tag fmt">{etiquetaFormato(i)}</span>}</span>
+                <span className="cm-tags"><span className={'ci-tag ' + (NIVEL[i.nivel] ?? NIVEL.normal).c}>{(NIVEL[i.nivel] ?? NIVEL.normal).t}</span>{i.formato !== 'simples' && <span className="ci-tag fmt">{etiquetaFormato(i)}</span>}<SeloCobrado i={i} curto /></span>
                 <b>{i.titulo}</b>
                 <small>{i.criador_assinatura || i.criador_nome} · prazo {dia(i.prazo)}</small>
               </button>

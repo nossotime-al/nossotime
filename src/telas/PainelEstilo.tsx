@@ -1,4 +1,5 @@
 import { NovoCartao } from './NovoCartao'
+import { SeloCobrado } from './SeloCobrado'
 import { Arrastavel } from './Arrastavel'
 import { pedirSenha } from './PedirSenha'
 import { EquipeOnline } from './EquipeOnline'
@@ -78,6 +79,7 @@ function Prioridade({ i, n, agora }: { i: Item; n?: number; ir?: (h: string) => 
         <small>{atr ? falta(i.prazo, agora).toUpperCase() : 'URGENTE · ' + falta(i.prazo, agora).toUpperCase()}</small>
         <b>{i.titulo}</b>
         <em>{nomeFormato(i)}{quem ? ' · ' + quem : ''}{i.formato !== 'simples' ? ` · ${andamento(i)}` : ''}</em>
+        <SeloCobrado i={i} />
       </span>
       <span className="pe-pri-acao">{atr ? '✍️ Cobrar' : 'Abrir'}</span>
     </button>
