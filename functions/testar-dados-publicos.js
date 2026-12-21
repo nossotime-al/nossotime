@@ -1468,6 +1468,28 @@ teste('Empresas punidas (CGU, 20/12): CSV com ";" e quebra dentro de aspas, só 
   assert.strictEqual(r.estado.estados, 2)
 })
 
+teste('Pescadores do RGP (20/12): estado só no alto da 1ª página, número da página antes do nome, cabeçalho repetido, 3 tabelas juntas por cidade', async () => {
+  const m = require('./rgp')
+  const pg = (n, arr) => arr.map((s) => ({ pagina: n, s }))
+  const ped = [
+    ...pg(1, ['Sumário', 'Alagoas', '16']),
+    ...pg(2, ['Alagoas', '2', 'Alagoas', 'Dados pessoais', 'Tabela 4 - Quantidade', 'Município', 'Número de registros', 'Feminino', 'Masculino', 'Idade', 'Alfabetizado', 'Capacitação', 'Maceió', '2055', '1288', '767', '51', '942', '134']),
+    ...pg(3, ['3', 'Piaçabuçu', '3667', '1951', '1716', '45', '1000', '10']),
+    ...pg(4, ['Alagoas', '4', 'Atividade pesqueira', 'Município', 'Artesanal', 'Industrial', 'Embarcado', 'Desembarcado', 'Doce', 'Salgada', 'Peixes', 'Crustáceos', 'Moluscos', 'Mariscos', 'Algas', 'Répteis', 'Quelônios',
+      'Maceió', '2056', '0', '139', '1917', '1586', '757', '1287', '1304', '1000', '1507', '0', '0', '1', 'Piaçabuçu', '3666', '0', '0', '3666', '3000', '666', '3600', '1', '0', '0', '0', '0', '0']),
+    ...pg(5, ['5', 'Ceará', 'Dados pessoais', 'Município', 'Número de registros', 'Feminino', 'Masculino', 'Idade', 'Alfabetizado', 'Capacitação', 'Acaraú', '1601', '573', '1028', '40', '900', '10']),
+    ...pg(6, ['6', 'Município', 'Número de registros', 'Feminino', 'Masculino', 'Idade', 'Alfabetizado', 'Capacitação', 'Barro', '44', '11', '33', '52', '14', '0']),
+  ]
+  const t = m.lerTabelas(ped)
+  assert.deepStrictEqual(Object.keys(t.AL).sort(), ['Maceió', 'Piaçabuçu'], 'cabeçalho e nome do estado não viram cidade')
+  assert.deepStrictEqual(Object.keys(t.CE).sort(), ['Acaraú', 'Barro'], 'página sem o nome do estado continua no estado anterior')
+  assert.strictEqual(t.AL['Maceió'].artesanal, 2056)
+  const r = m.resumir(t, 'AL', 'Maceió')
+  assert.strictEqual(r.estado.registros, 5722)
+  assert.strictEqual(r.cidade.posicao, 2)
+  assert.strictEqual(r.estado.posicao, 1)
+})
+
 teste('robô das escolas (INEP) guarda só o estado do cliente e lê cada tabela uma vez (dono 20/12)', async () => {
   // 20/12: o IDEB de todas as escolas do Brasil usava 1,7 GB (a cidade e o estado ao mesmo tempo: o dobro) e a coleta morria
   const inep = require('./inep')
