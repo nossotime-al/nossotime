@@ -1618,5 +1618,11 @@ await import('../src/chamada/trava.mjs')
     && /\.dock\.seis a:not\(\.central\)/.test(css))
 }
 
+// Dono 21/12 (20h40): o robô do pente-fino roda sozinho 3 vezes por dia (6h, 13h e 20h de Maceió), sem rotina do Claude.
+{
+  const pf = ler('.github/workflows/pente-fino.yml')
+  trava('Pente-fino roda sozinho às 6h, 13h e 20h de Maceió', ['0 9 * * *', '0 16 * * *', '0 23 * * *'].every((c) => pf.includes(`cron: '${c}'`)) && /FONTES=pente_fino/.test(pf))
+}
+
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')
