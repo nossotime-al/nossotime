@@ -1630,6 +1630,27 @@ teste('Farmácia Popular (21/12): boletins por mês, tabela estado × ano pela p
   assert.strictEqual(m.lerBoletim([]).programa, null)
 })
 
+teste('Internet fixa da Anatel (21/12): densidade com buracos fora da série, ranking no estado, % fibra e empresas', async () => {
+  const a = require('./anatel')
+  const dens = ['Ano;Mês;UF;Município;Código IBGE;Densidade;Nível Geográfico Densidade',
+    '2026;10;Brasil;Brasil;0000000;26,6;Brasil', '2026;10;AL;AL;2700000;12,7;UF',
+    '2026;10;AL;Maceió;2704302;22,9;Municipio', '2026;10;AL;"Olho d\'Água";2705606;46,9;Municipio', '2026;10;AL;Anadia;2700201;3,3;Municipio',
+    '2025;12;AL;Maceió;2704302;0,0002;Municipio', '2022;12;AL;Maceió;2704302;18,6;Municipio', '2026;10;PE;Recife;2611606;30;Municipio'].join('\n')
+  const d = a.lerDensidade(dens, 'AL', '2704302')
+  assert.strictEqual(d.cidade, 22.9); assert.strictEqual(d.posicao, 2); assert.strictEqual(d.cidades, 3)
+  assert.strictEqual(d.estado, 12.7); assert.strictEqual(d.brasil, 26.6)
+  assert.deepStrictEqual(d.serie.map((p) => p.ano), [2022, 2026])
+  assert.strictEqual(d.maiores[0].nome, "Olho d'Água")
+  const col = ['CNPJ;Velocidade;Município;UF;Faixa de Velocidade;Tecnologia;Empresa;Porte da Prestadora;Tipo de Pessoa;Tipo de Produto;Código IBGE Município;Grupo Econômico;Meio de Acesso;2026-01;2026-02;2026-03',
+    'x;100;Maceió;AL;> 34Mbps;FTTH;Claro;Grande;PF;INTERNET;2704302;TELECOM AMERICAS;Fibra;10;20;',
+    'x;10;Maceió;AL;12Mbps a 34Mbps;CABLE;Loja;Pequeno;PF;INTERNET;2704302;OUTROS;Cabo Coaxial;5;5;',
+    'x;10;Recife;PE;> 34Mbps;FTTH;Y;Pequeno;PF;INTERNET;2611606;OUTROS;Fibra;99;99;'].join('\n')
+  const ac = a.lerAcessos(col, 'AL', '2704302')
+  assert.strictEqual(ac.mes, '2026-02'); assert.strictEqual(ac.total, 25)
+  assert.strictEqual(ac.fibra_pct, 80); assert.strictEqual(ac.empresas, 2); assert.strictEqual(ac.maiores[0].nome, 'TELECOM AMERICAS')
+  assert.deepStrictEqual(ac.inicio_ano, { mes: '2026-01', total: 15 })
+})
+
 teste('robô das escolas (INEP) guarda só o estado do cliente e lê cada tabela uma vez (dono 20/12)', async () => {
   // 20/12: o IDEB de todas as escolas do Brasil usava 1,7 GB (a cidade e o estado ao mesmo tempo: o dobro) e a coleta morria
   const inep = require('./inep')

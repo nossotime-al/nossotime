@@ -52,6 +52,7 @@ import { PainelTransparencia, statusTransparencia, type TransparenciaDados } fro
 import { PainelAnuario, statusAnuario, type AnuarioDados } from './Anuario'
 import { PainelPesca, statusPesca, type PescaDados } from './Pesca'
 import { PainelSancoes, statusSancoes, type SancoesDados } from './Sancoes'
+import { PainelInternetAnatel, statusInternetAnatel, type InternetAnatelDados } from './InternetAnatel'
 import { PainelFarmaciaPopular, statusFarmaciaPopular, type FarmaciaPopularDados } from './FarmaciaPopular'
 import { PainelSrag, statusSrag, type SragDados } from './Srag'
 import { PainelVigitel, statusVigitel, type VigitelDados } from './Vigitel'
@@ -243,6 +244,8 @@ const FONTES = [
   { id: 'abertura', nome: 'Tempo para abrir empresa', icone: 'relogio', areas: ['trabalho'], assunto: 'Economia e população' },
   { id: 'exportacoes', nome: 'Exportações e importações', icone: 'grafico', areas: ['trabalho'], assunto: 'Economia e população' },
   { id: 'aeroporto', nome: 'Aeroporto: passageiros e voos', icone: 'grafico', areas: ['trabalho'], assunto: 'Economia e população' },
+  // Mapa da gestão (21/12): internet fixa (Anatel)
+  { id: 'internet', nome: 'Internet fixa (banda larga)', icone: 'grafico', areas: ['trabalho'], assunto: 'Economia e população' },
   { id: 'turismo', nome: 'Turismo: hotéis, agências e guias', icone: 'grafico', areas: ['trabalho'], assunto: 'Economia e população' },
   { id: 'ibge', nome: 'Dados do IBGE', icone: 'grafico', assunto: 'Economia e população' },
   // Mapa da gestão (dono 20/12): índices de qualidade de vida e desenvolvimento sustentável, robôs dos relatórios oficiais
@@ -362,6 +365,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const vig = useNo<VigitelDados>(`${base}/vigitel`)
   const srg = useNo<SragDados>(`${base}/srag`)
   const fpo = useNo<FarmaciaPopularDados>(`${base}/farmacia_popular`)
+  const net = useNo<InternetAnatelDados>(`${base}/internet_anatel`)
   const pes = useNo<PescaDados>(`${base}/rgp_pesca`)
   const anu = useNo<AnuarioDados>(`${base}/anuario_fbsp`)
   const tpn = useNo<TransparenciaDados>(`${base}/transparencia_pntp`)
@@ -475,6 +479,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (id === 'vigitel') return statusVigitel(vig)
     if (id === 'srag') return statusSrag(srg)
     if (id === 'farmacia') return statusFarmaciaPopular(fpo)
+    if (id === 'internet') return statusInternetAnatel(net)
     if (id === 'pesca') return statusPesca(pes)
     if (id === 'anuario') return statusAnuario(anu)
     if (id === 'transparencia') return statusTransparencia(tpn)
@@ -637,6 +642,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       {atual === 'vigitel' && <PainelVigitel d={vig} />}
       {atual === 'srag' && <PainelSrag d={srg} />}
       {atual === 'farmacia' && <PainelFarmaciaPopular d={fpo} />}
+      {atual === 'internet' && <PainelInternetAnatel d={net} />}
       {atual === 'pesca' && <PainelPesca d={pes} />}
       {atual === 'anuario' && <PainelAnuario d={anu} />}
       {atual === 'transparencia' && <PainelTransparencia d={tpn} />}
