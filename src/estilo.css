@@ -616,7 +616,7 @@ button:active, a.btn:active, [role="button"]:active, .pe-clic:active, .ck-clic:a
 .add-busca { width:100%; margin:6px 0 4px; padding:10px 12px; border-radius:10px; border:1px solid var(--linha); background:var(--campo) }
 .add-grupo { margin-top:6px }
 /* senha de 6 dígitos (Modelo A, Caixinhas) */
-.senha-fundo { align-items:center !important; justify-content:center !important; z-index:90 }
+.senha-fundo { align-items:center !important; justify-content:center !important; z-index:1000 } /* 21/12: acima da gaveta do Banco (900) */
 .senha-janela { background:var(--cartao); color:var(--texto); border-radius:20px; padding:22px 20px 16px; width:min(380px, calc(100% - 32px)); display:grid; gap:8px; justify-items:center; text-align:center; box-shadow:0 20px 60px rgba(0,0,0,.35) }
 .senha-ic { width:34px; height:34px; color:var(--acento) } .senha-janela > b { font-size:18px } .senha-motivo { margin:0; color:var(--suave); font-size:14px }
 .senha-janela .linha-botoes { width:100%; justify-content:flex-end }

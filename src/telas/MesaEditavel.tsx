@@ -247,7 +247,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
           })
           return (
             <div key={id} className="lixo-item">
-              <button className="fo-l" onClick={() => devolver(id)}><span><b>{porId.get(id)!.titulo}</b><small>Toque para devolver ao painel</small></span><i aria-hidden="true">↩</i></button>
+              <button className="fo-l" onClick={async () => { if (await pedirSenha(`Pôr "${porId.get(id)!.titulo}" de volta no seu painel.`)) devolver(id) }}><span><b>{porId.get(id)!.titulo}</b><small>Toque para devolver ao painel</small></span><i aria-hidden="true">↩</i></button>
               {(fx || criado) && <button className="mini perigo" onClick={apagar}>Apagar para sempre</button>}
             </div>
           )
@@ -293,7 +293,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
         {botaoLixo}
       </> : <>
         <button onClick={() => setAdd(true)}><Ic d="M12 5v14M5 12h14" />Adicionar ao painel</button>
-        {!normal && !travado && <button onClick={() => setGaveta(true)}><Ic d="M4 6h16M4 12h16M4 18h10M18 16v4M16 18h4" />Banco</button>}
+        {!normal && !travado && <button onClick={async () => { if (await pedirSenha('Abrir o Banco do painel.')) setGaveta(true) }}><Ic d="M4 6h16M4 12h16M4 18h10M18 16v4M16 18h4" />Banco</button>}
         {botaoLixo}
       </>}
     </div>

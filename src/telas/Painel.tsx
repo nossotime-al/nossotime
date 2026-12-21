@@ -419,8 +419,8 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
     ...(celular && verSaude ? [{ id: 'alertas-saude', titulo: 'Alertas de saúde', col: 'lado' as const, no: <AlertasRecursos tipo="saude" eu={eu} todas={dadosTodos} nomeOrg={nomeOrg ?? ''} /> }] : []),
     ...blocosSoltos.map((b) => ({ id: 'bloco-' + b.id, titulo: b.titulo, col: 'lado' as const, no: <BlocoSolto b={b} /> })),
     ...(podeCartao ? [{ id: 'novo-cartao', titulo: 'Novo cartão', col: 'lado' as const, no: <AddCartao /> }] : []),
-    ...(comBanco ? Object.keys(cfgPainel.banco ?? {}).filter((k) => { const b = itemBanco(k); return b && servePara(b, areaOrg, cargoBanco(eu.tipo), ehEstado()) }).map((k) => {
-      const b = itemBanco(k)!; const botao = BOTOES.includes(b)
+    ...(comBanco ? Object.keys(cfgPainel.banco ?? {}).filter((k) => { const b = itemBanco(k, cfgPainel.banco?.[k]?.titulo); return b && servePara(b, areaOrg, cargoBanco(eu.tipo), ehEstado()) }).map((k) => {
+      const b = itemBanco(k, cfgPainel.banco?.[k]?.titulo)!; const botao = BOTOES.includes(b)
       return { id: 'bk-' + k, titulo: botao ? b.titulo : tituloCartao(k, b.titulo), col: (b.col ?? (botao ? 'resumo' : 'lado')) as Peca['col'], no: <BancoPeca id={k} /> }
     }) : []),
     ...((eu.adm || eu.dono) ? [{ id: 'complementos', titulo: 'Complementos do painel', col: 'lado' as const, no: <AddComplementos /> }] : []),

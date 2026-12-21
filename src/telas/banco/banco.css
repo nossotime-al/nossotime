@@ -201,3 +201,6 @@ html:root[data-tema-banco][data-modelo] .ck-ritmo-card, html:root[data-tema-banc
 .cfg-padrao .amostra i:first-child { margin-left:0 }
 .cfg-padrao .linha-botoes { grid-column:1 / -1; margin:4px 0 0 }
 .cfg-padrao .linha-botoes button { flex:1 1 150px; min-height:44px }
+
+/* aba Time em Campo (21/12) */
+.gb-campo-dica { margin:4px 0 2px }

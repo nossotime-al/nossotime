@@ -62,7 +62,7 @@ export function Barra({ p, alvo, t }: { p: number; alvo?: number; t: string }) {
   return <div className="bk-meta"><div><i style={{ width: `${Math.min(100, Math.max(0, p))}%` }} />{alvo != null && <u style={{ left: `${Math.min(100, alvo)}%` }} />}</div><p><b>{numBR(p, { maximumFractionDigits: 1 })}%</b> {t}</p></div>
 }
 const Frase = ({ children }: { children: ReactNode }) => <p className="bk-frase">{children}</p>
-const Aguarda = ({ t = 'Os dados aparecem aqui depois da primeira coleta automática.' }: { t?: string }) => <p className="bk-vazio">{t}</p>
+export const Aguarda = ({ t = 'Os dados aparecem aqui depois da primeira coleta automática.' }: { t?: string }) => <p className="bk-vazio">{t}</p>
 
 /* ---------------- ajudas de dados ---------------- */
 function useComandos() {
@@ -172,15 +172,15 @@ function Previsao(): Saida {
 }
 
 /* ---------------- Vistorias e Time em Campo ---------------- */
-type Amb = { name: string; situacao?: string; categoria_problema?: string }
-type Vis = { unit_id: number; status: string; inspected_on: string; inspector?: string; rooms?: Amb[]; summary?: { pontos?: number; imediatas?: number }; chegada?: { lat?: number; lng?: number; fora?: boolean; distancia_m?: number }; criado_em?: number; atualizado_em?: number }
+export type Amb = { name: string; situacao?: string; categoria_problema?: string }
+export type Vis = { unit_id: number; status: string; inspected_on: string; inspector?: string; rooms?: Amb[]; summary?: { pontos?: number; imediatas?: number }; chegada?: { lat?: number; lng?: number; fora?: boolean; distancia_m?: number }; criado_em?: number; atualizado_em?: number }
 type Ch = { unidade_nome: string; categoria_problema?: string; status: string; prazo: number; aberto_em?: number; resolvido_em?: number; reincidencias?: Record<string, unknown>; foto_antes?: { url?: string }; foto_depois?: { url?: string }; ambiente?: string }
-const indice = (v: Vis) => { const r = v.rooms ?? []; const aval = r.filter((a) => a.situacao).length; if (!aval) return v.summary?.pontos ?? 0; return Math.round(((r.filter((a) => a.situacao === 'Regular').length + 2 * r.filter((a) => a.situacao === 'Péssimo').length) / (2 * aval)) * 100) }
-const notaDe = (p: number) => (p <= 20 ? 'Boa' : p <= 50 ? 'Regular' : 'Péssima')
-const corNota = (p: number) => (p <= 20 ? 'verde' : p <= 50 ? 'ouro' : 'verm')
-function useVistorias() {
+export const indice = (v: Vis) => { const r = v.rooms ?? []; const aval = r.filter((a) => a.situacao).length; if (!aval) return v.summary?.pontos ?? 0; return Math.round(((r.filter((a) => a.situacao === 'Regular').length + 2 * r.filter((a) => a.situacao === 'Péssimo').length) / (2 * aval)) * 100) }
+export const notaDe = (p: number) => (p <= 20 ? 'Boa' : p <= 50 ? 'Regular' : 'Péssima')
+export const corNota = (p: number) => (p <= 20 ? 'verde' : p <= 50 ? 'ouro' : 'verm')
+export function useVistorias() {
   const vs = useDosOrgaos<Vis>('inspecoes')
-  const us = useDosOrgaos<{ name?: string }>('unidades')
+  const us = useDosOrgaos<{ name?: string; district?: string; arquivada?: boolean }>('unidades')
   const nome = (v: { unit_id: number; org: string }) => us?.find((u) => u.org === v.org && u._id === String(v.unit_id))?.name || `Unidade ${v.unit_id}`
   const feitas = (vs ?? []).filter((v) => v.status === 'completed').sort((a, b) => b.inspected_on.localeCompare(a.inspected_on))
   const porUnidade = new Map<string, typeof feitas>()
