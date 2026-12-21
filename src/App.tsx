@@ -32,6 +32,7 @@ import { JanelaCobranca } from './telas/Cobranca'
 import { marcarNotifLida, novidadesPorCartao } from './lib/notificacoes'
 import { NovoItem } from './telas/NovoItem'
 import { FaixaVoltaAnalise } from './telas/AnaliseIA'
+import { ApresentacoesSalvas } from './telas/Apresentacao'
 import { CriarTela } from './telas/CriarTela'
 import { ArquivoTelas } from './telas/ArquivoTelas'
 import { BloqueioTela } from './telas/BloqueioTela'
@@ -296,6 +297,8 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   else if (rota === 'chat') tela = <Chat eu={eu} membros={membrosAtivos} online={online} com={arg ?? ''} ir={ir} gabinete={doGabinete} secretarias={secs} />
   else if (rota === 'adm' && adm) tela = <Adm eu={eu} />
   else if (rota === 'complementos' && adm) tela = <Complementos ir={ir} />
+  // dono 21/12: apresentações especiais salvas (da Reunião com o time de técnicos)
+  else if (rota === 'apresentacoes' && veDados) tela = <ApresentacoesSalvas ir={ir} />
   else if (rota === 'dados' && veDados) tela = <DadosTela fonte={arg ?? 'ibge'} ir={ir} nomeOrg={nomeOrg} area={areaDados} podeMetas={podeMetas} />
   // cartão mãe Time em Campo (dono 07/12): tela cheia dos formulários das equipes
   else if (rota === 'campo' && (veTudo || veDados)) tela = <TimeEmCampoTela key={arg ?? ''} todas={(ehGabinetePrefeito(eu.tipo) || doGabinete || Boolean(modoPrefeitura)) && areaDoOrgao(nomeOrg) == null} form={arg} ir={ir} nomes={Object.fromEntries(secs.map((x) => [x.org, x.nome]))} />
@@ -343,6 +346,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
         {(rota === 'painel' || rota === 'painel2') && <div id="paginas-slot" className="paginas-slot" />}
         <div className="topo-acoes">
           {(veTudo || gabinete) && <a href="#sala" className="so-desktop btn sala-btn"><Icone n="sala" t={18} /> Sala de Comando</a>}
+          {veDados && <a href="#apresentacoes" className="so-desktop btn quieto btn-apres" title="Apresentações salvas"><Icone n="tv" t={18} /><span>Apresentações</span></a>}
           {/* botão Início visível (pedido do dono 30/11: a logo sozinha o usuário não identifica) */}
           <a href="#painel" className="btn quieto btn-inicio" title="Tela inicial" aria-label="Ir para a tela inicial" onClick={() => { setMenuAberto(false); scrollTo(0, 0) }}><Icone n="painel" t={18} /><span>Início</span></a>
           <SinoNotificacoes uid={eu.id} lista={notificacoes} ir={ir} />
@@ -363,6 +367,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
               {(veTudo || gabinete) && <a href="#sala" className="menu-item so-desktop"><Icone n="sala" t={20} />Sala de Comando<Ajuda chave="sala" /></a>}
               {modoPrefeitura && <a href="#prefeitura" className="menu-item"><Icone n="secretarias" t={20} />{nomeGoverno()} (todas as secretarias)<Ajuda chave="secretarias" /></a>}
               {minhaSec && <a href="#prefeitura" className="menu-item"><Icone n={un.icone} t={20} />{un.nome} da secretaria</a>}
+              {veDados && <a href="#apresentacoes" className="menu-item"><Icone n="tv" t={20} />Apresentações salvas</a>}
               {!noCelular && veDados && <a href="#dados/ibge" className="menu-item"><Icone n="grafico" t={20} />Dados públicos<Ajuda chave="dados" /></a>}
               {!noCelular && adm && <a href="#adm" className="menu-item"><Icone n="adm" t={20} />ADM<Ajuda chave="adm" /></a>}
               {outraPlataforma && !noCelular && <a className="menu-item" href={outraPlataforma} target="_blank" rel="noopener" onClick={(e) => { e.preventDefault(); void abrirComPasse(outraPlataforma) }}><Icone n="trocar" t={20} />Ir para o Time em Campo<Ajuda chave="ir-campo" /></a>}

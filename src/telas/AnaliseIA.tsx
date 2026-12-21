@@ -5,6 +5,7 @@ import { auth, db, INST } from '../lib/firebase'
 import { pedirAnalise, pedirReuniao } from '../lib/dados'
 import { Icone } from '../icones'
 import { BotaoRelatorioTela } from './Relatorio'
+import { BriefingApresentacao } from './Apresentacao'
 import { esquecerVolta, guardarVolta, lerVolta, linhasFeitas, pegarReabrir, voltar } from '../lib/voltaAnalise'
 
 /*
@@ -172,6 +173,8 @@ function JanelaAnalise({ quadro, nomeQuadro, escopo, analises, aba, setAba, gera
               <button className="ai-bt g" disabled={gerandoR} onClick={() => void pedirR()}><Icone n="equipe" t={16} />{gerandoR ? 'Preparando…' : 'Preparar o resumo da reunião'}</button>{erroR && <p className="ai-erro">{erroR}</p>}</div>
           ) : (
             <div className="ai-grade">
+              {/* dono 21/12: o primeiro quadro da reunião é o briefing da apresentação especial */}
+              <BriefingApresentacao a={a} r={r} quadro={quadro} escopo={escopo} nome={nomeQuadro} ir={ir} />
               <section className="ai-c ai-l3"><h3>QUADRO ATUAL</h3><p>{r.quadro_atual}</p></section>
               <section className="ai-c"><h3>O QUE ESTÁ DANDO CERTO (MANTER)</h3>{lista(r.manter).map((t) => <p key={t} className="sobe">{t}</p>)}</section>
               <section className="ai-c"><h3>O QUE ESTÁ DANDO ERRADO (CORRIGIR)</h3>{lista(r.corrigir).map((t) => <p key={t} className="desce">{t}</p>)}</section>

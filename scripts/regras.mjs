@@ -805,6 +805,8 @@ const instituicoesExtensoes = {
     },
     // quem já abriu a análise de cada quadro (libera a "Reunião com o time de técnicos"): cada um marca só o seu
     analises_vistas: { $uid: { '.read': 'auth != null && auth.uid === $uid', $chave: { '.write': 'auth != null && auth.uid === $uid', '.validate': 'newData.isNumber()' } } },
+    // dono 21/12: apresentação especial da reunião com o time de técnicos, salva por chefe (só a própria pessoa lê e grava)
+    apresentacoes: { $uid: { '.read': 'auth != null && auth.uid === $uid', $id: { '.write': 'auth != null && auth.uid === $uid', '.validate': "!newData.exists() || (newData.child('em').isNumber() && newData.child('nome').isString() && newData.child('nome').val().length <= 200 && newData.child('quadro').isString())" } } },
     // dados públicos coletados pelo motor de coleta (functions/coleta.js, Bloco 1): só o servidor grava
     indicadores: { '.read': logado },
     // Sugestão 22 (dono 14/12): metas da Prefeitura em cima dos dados públicos, uma por indicador. Todos que veem os Dados leem.
