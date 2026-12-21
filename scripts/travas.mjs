@@ -1486,5 +1486,15 @@ await import('../src/chamada/trava.mjs')
     && /\.topo-acoes \{ flex:none; position:relative; z-index:2 \}/.test(css) && /dataset\.aperto/.test(me))
 }
 
+// Dono 21/12: o que entrou pelo "Adicionar ao painel" não pode ficar preso. Todo bloco tem o botão de tirar (com senha),
+// fora do modo Organizar; na Sala, o que foi posto num espaço tem "Tirar" em qualquer modelo
+{
+  const me = ler('src/telas/MesaEditavel.tsx'), sala = ler('src/telas/Sala.tsx'), css = ler('src/estilo.css')
+  trava('Painel: todo bloco adicionado tem o botão Tirar do painel (e a Sala tem Tirar no espaço)',
+    /!travado && !p\.fixa && \(criado\(id\) \|\| !normal\) && <button className="peca-tira-b"[^\n]*?onClick=\{\(e\) => \{ e\.stopPropagation\(\); void tirar\(p\) \}\}/.test(me)
+    && /const tirar = async[\s\S]{0,200}pedirSenha/.test(me) && /\.peca-tira-b \{/.test(css)
+    && /tirar=\{\(\) => c\.padrao\(slot\)\}/.test(sala) && /\{tirar && <button className="ck-fx-max ck-fx-tira"/.test(sala))
+}
+
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

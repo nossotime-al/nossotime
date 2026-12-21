@@ -586,6 +586,12 @@ button:active, a.btn:active, [role="button"]:active, .pe-clic:active, .ck-clic:a
 .organizando .peca:has(> .peca-corpo:empty) { display:block }
 .peca-max-b { position:absolute; top:6px; right:6px; z-index:3; min-height:30px; width:30px; padding:0; border-radius:8px; background:var(--cartao); color:var(--suave); opacity:.75; box-shadow:var(--sombra) }
 .peca-max-b:hover, .peca-max-b:focus-visible { opacity:1; color:var(--acento) }
+/* dono 21/12: botão de tirar do painel em todo bloco (ao lado do maximizar e da cor) */
+.peca-tira-b { position:absolute; top:6px; right:72px; z-index:8; min-height:30px; width:30px; padding:0; border-radius:8px; background:var(--cartao); color:var(--suave); opacity:.75; box-shadow:var(--sombra); display:grid; place-items:center }
+.peca-tira-b svg { width:15px; height:15px }
+.peca-tira-b:hover, .peca-tira-b:focus-visible { opacity:1; color:var(--alerta) }
+@media (pointer:coarse) { .peca-tira-b { right:74px; opacity:.85 } }
+.lat-peca .peca-tira-b, .topo-peca .peca-tira-b { display:none }
 .peca .bloco > h2, .peca .mesa-lista > h2 { padding-right:36px; cursor:pointer }
 .peca-ed { display:flex; align-items:center; gap:6px; background:var(--acento); color:#fff; border-radius:10px 10px 0 0; padding:4px 6px; font-size:13px }
 .peca-ed b { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
