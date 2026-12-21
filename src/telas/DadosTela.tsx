@@ -47,6 +47,7 @@ import { PainelCadastur, statusCadastur, type CadasturDados } from './Cadastur'
 import { PainelRouanet, statusRouanet, type RouanetDados } from './Rouanet'
 import { PainelPatrimonio, statusPatrimonio, type PatrimonioDados } from './Patrimonio'
 import { PainelZarc, statusZarc, type ZarcDados } from './Zarc'
+import { PainelPraias, statusPraias, type PraiasDados } from './Praias'
 import { PainelTransparencia, statusTransparencia, type TransparenciaDados } from './TransparenciaPntp'
 import { PainelAnuario, statusAnuario, type AnuarioDados } from './Anuario'
 import { PainelPesca, statusPesca, type PescaDados } from './Pesca'
@@ -203,6 +204,8 @@ const FONTES = [
   { id: 'saneamento', nome: 'Água, esgoto e lixo nas casas', icone: 'grafico', assunto: 'Saneamento' },
   { id: 'aguaesgoto', nome: 'Água e esgoto da rede', icone: 'grafico', assunto: 'Saneamento' },
   { id: 'agua', nome: 'Qualidade da água de beber', icone: 'grafico', assunto: 'Saneamento' },
+  // Mapa da gestão (20/12): praias próprias e impróprias para banho (IMA-AL)
+  { id: 'praias', nome: 'Praias próprias para banho', icone: 'grafico', assunto: 'Saneamento' },
   { id: 'lixo', nome: 'Lixo e limpeza urbana', icone: 'grafico', assunto: 'Saneamento' },
   // Sugestão 26 (dono escolheu a opção A, 15/12): emprego com carteira (Novo Caged), o mês primeiro. Gabinete e Trabalho.
   // Mapa da gestão (20/12): cultura, esporte e agropecuária pela MUNIC/ESTADIC do IBGE
@@ -346,6 +349,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const pes = useNo<PescaDados>(`${base}/rgp_pesca`)
   const anu = useNo<AnuarioDados>(`${base}/anuario_fbsp`)
   const tpn = useNo<TransparenciaDados>(`${base}/transparencia_pntp`)
+  const pra = useNo<PraiasDados>(`${base}/balneabilidade`)
   const cnb = useNo<ConabDados>(`${base}/conab_agro`)
   const d100 = useNo<Disque100Dados>(`${base}/disque100`)
   const ivs = useNo<IvsDados>(`${base}/ivs_idhm`)
@@ -454,6 +458,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (id === 'pesca') return statusPesca(pes)
     if (id === 'anuario') return statusAnuario(anu)
     if (id === 'transparencia') return statusTransparencia(tpn)
+    if (id === 'praias') return statusPraias(pra)
     if (id === 'precosagro') return statusConab(cnb)
     if (id === 'disque100') return statusDisque100(d100)
     if (id === 'ivs') return statusIvs(ivs)
@@ -611,6 +616,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       {atual === 'pesca' && <PainelPesca d={pes} />}
       {atual === 'anuario' && <PainelAnuario d={anu} />}
       {atual === 'transparencia' && <PainelTransparencia d={tpn} />}
+      {atual === 'praias' && <PainelPraias d={pra} />}
       {atual === 'precosagro' && <PainelConab d={cnb} />}
       {atual === 'disque100' && <PainelDisque100 d={d100} />}
       {atual === 'ivs' && <PainelIvs d={ivs} />}
