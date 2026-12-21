@@ -1438,6 +1438,14 @@ await import('../src/chamada/trava.mjs')
     && /Chuva e defesa civil: avisos do INMET/.test(ler('functions/testar-dados-publicos.js')))
 }
 
+// Dono 21/12: criar com IA (Por voz) é só dos gabinetes e chefes; Servidor(a) não vê nem consegue pela função
+{
+  const ni = ler('src/telas/NovoItem.tsx'), cv = ler('functions/comandoVoz.js')
+  trava('Criar com IA: Servidor(a) não vê o Por voz (vai direto ao manual) e a função recusa quem não é gabinete ou chefe',
+    /const comIa = nucleo/.test(ni) && /\(\) => \(comIa && dispositivoAgora\(\) === 'celular'/.test(ni) && /modo === 'voz' && comIa/.test(ni)
+    && /NUCLEO\.has\(m\.tipo\)/.test(cv) && !/NUCLEO = new Set\(\[[^\]]*'setor'/.test(cv))
+}
+
 // Selo de cobrado (dono, 21/12): todo cartão aberto já cobrado mostra o selo, em todos os painéis e perfis.
 {
   const mo = ler('src/lib/modelo.ts'), se = ler('src/telas/SeloCobrado.tsx')
