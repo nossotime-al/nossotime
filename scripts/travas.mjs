@@ -100,7 +100,7 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   const dt = ler('src/telas/DadosTela.tsx'), me = ler('src/telas/MesaEditavel.tsx'), pr = ler('src/Protecao.tsx'), mn = ler('src/main.tsx')
   trava('Vacinação (PNI) abre mesmo sem mês no dado', /const pn = pnBruto && typeof pnBruto\.valor === 'number' \? pnBruto : null/.test(dt) && /MES_NOME\[\(Number\(pn\.ate_mes\) \|\| 0\) - 1\]/.test(dt) && !/MES_NOME\[pn\.ate_mes - 1\]\.toUpperCase/.test(dt))
   const iSlot = me.indexOf("setSlot(document.getElementById('lateral-slot'))"), iMax = me.indexOf('if (max) return (')
-  trava('Mesa: bloco na barra de cima e bloco maximizado não quebram a tela', /\{!naDados && barra\(\)\}/.test(me) && !/\{barra\}/.test(me) && iSlot > 0 && iMax > iSlot)
+  trava('Mesa: bloco na barra de cima e bloco maximizado não quebram a tela', /\{!naDados(?: && !naCentral)? && barra\(\)\}/.test(me) && !/\{barra\}/.test(me) && iSlot > 0 && iMax > iSlot)
   trava('Nunca tela branca: recarrega depois de publicar, sentinela e proteção ligadas', /addEventListener\('vite:preloadError'/.test(pr) && /location\.reload\(\)/.test(pr)
     && /ligarSentinela\(/.test(mn) && /<Protecao>/.test(mn) && /className="aviso-versao"|aviso-versao/.test(ler('src/estilo.css')))
 }
@@ -1484,6 +1484,17 @@ await import('../src/chamada/trava.mjs')
     !/className="org-lixo"|botaoLixo/.test(me) && /abrirLixeiraPainel\(\)/.test(app) && /Lixeira do painel/.test(app)
     && /id="cheia-slot"/.test(app) && /createPortal\(navPaginas\(true\), slotPaginas\)/.test(me) && /\{!noTopo && botaoCheia\(\)\}/.test(me)
     && /\.topo-acoes \{ flex:none; position:relative; z-index:2 \}/.test(css) && /dataset\.aperto/.test(me))
+}
+
+// Dono 21/12: Central de monitoramento (Modelo B, três colunas): cartões de dados públicos, atas e monitoramentos com bom, regular e
+// péssimo; pisca quando muda até o Ciente; Fixar; histórico completo de cada cartão; vigia grava as mudanças com a central fechada.
+{
+  const ct = ler('src/telas/Central.tsx'), lc = ler('src/lib/central.ts'), me = ler('src/telas/MesaEditavel.tsx'), pa = ler('src/telas/Painel.tsx'), app = ler('src/App.tsx'), css = ler('src/telas/central.css')
+  trava('Central de monitoramento: botão Central depois da página 3, três colunas, pisca até o Ciente, Fixar e histórico completo',
+    /export const PAGINA_CENTRAL = 0/.test(me) && /livro-central/.test(me) && /'#painel\/central'/.test(me) && /arg === 'central'/.test(app)
+    && /const COLUNAS: Estado\[\] = \['pes', 'reg', 'bom'\]/.test(ct) && /pisca pisca-/.test(ct) && /darCiente\(/.test(ct) && /alternarFixado\(/.test(ct) && /function Historico\(/.test(ct)
+    && /@keyframes ct-pisca/.test(css) && /useVigiaCentral\(comCentral/.test(pa) && /export function registrarLeituras\(/.test(lc) && /MAX_EVENTOS = 400/.test(lc)
+    && /Number\(Boolean\(b\.fixado\)\) - Number\(Boolean\(a\.fixado\)\)/.test(lc) && /pedirSenha\(`Tirar/.test(ct))
 }
 
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }

@@ -46,6 +46,8 @@ const MIN = 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5'
 const ALCA = 'M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01'
 
 export const PAGINAS = 3
+/** A Central de monitoramento não tem número: fica entre a página 3 e os dados, sem mudar a numeração (dono 21/12). */
+export const PAGINA_CENTRAL = 0
 /** Faixas das páginas de dados (dono 16/12): 4 a 20, 21 a 30, 31 a 50 e o que passar disso. */
 // Dono 20/12: "faça de 4 a 28, 29 a tal e siga até 130": só 4 botões na barra para os ~130 dados (uma página por dado)
 export const FAIXAS_DADOS: readonly (readonly [number, number])[] = [[PAGINAS + 1, 28], [29, 62], [63, 96], [97, 999]]
@@ -54,8 +56,10 @@ let ultimaPagina = 1
 /** Foco (banco do painel): só os blocos que pedem ação agora */
 const DE_ACAO = new Set(['cockpit', 'reuniao-agora', 'chefe-mandou', 'gabinete-mandou', 'meus-comandos', 'diligencias', 'pedidos', 'convocacoes', 'bk-contagem', 'bk-cobrancas', 'bk-ciencia', 'bk-risco', 'bk-sumiu', 'bk-gargalos', 'bk-me-cobrou', 'bk-mandei', 'bk-b-foco', 'bk-b-cobrar', 'bk-b-ciencia'])
 
-export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, colClasse, pagina = 1, paginasDados, banco }: {
+export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, colClasse, pagina = 1, paginasDados, banco, central }: {
   pagina?: number
+  /** Central de monitoramento (dono 21/12): botão "Central" logo depois da página 3; abre em #painel/central (pagina = PAGINA_CENTRAL) */
+  central?: ReactNode
   /** B3-10: banco do painel (só computador, só chefes); diz o que serve para o cargo e a área */
   banco?: (b: ItemBanco) => boolean
   /** Páginas 4, 5, 6... (dono 08/12): uma página exclusiva para cada dado público, para quem vê os dados */
@@ -73,6 +77,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
   const normal = disp === 'celular'
   const naDados = nDados > 0 && pagina > PAGINAS && !normal
   const paginaDados = naDados ? paginasDados![pagina - PAGINAS - 1] : undefined
+  const naCentral = Boolean(central) && pagina === PAGINA_CENTRAL && !normal
   // lista das páginas de dados: só abre ao clicar em "4 a 10 · Dados" e fecha ao escolher ou clicar fora
   const [listaDados, setListaDados] = useState<null | { top: number; left: number; faixa: number }>(null)
   useEffect(() => {
@@ -271,6 +276,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
     <nav className="livro-nav" aria-label="Páginas do painel">
       <button className="livro-seta" disabled={pagina <= 1} onClick={() => irPagina(pagina - 1)} aria-label="Página anterior">‹</button>
       {Array.from({ length: PAGINAS }, (_, k) => <button key={k} className={'livro-num' + (k + 1 === pagina ? ' on' : '')} title={'Página ' + (k + 1)} aria-label={'Página ' + (k + 1)} aria-current={k + 1 === pagina ? 'page' : undefined} onClick={() => irPagina(k + 1)}>{k + 1}</button>)}
+      {central && <button className={'livro-num livro-central' + (naCentral ? ' on' : '')} title="Central de monitoramento" aria-label="Central de monitoramento" aria-current={naCentral ? 'page' : undefined} onClick={() => { ultimaPagina = pagina; location.hash = '#painel/central' }}><Icone n="olho" t={15} /><span className="livro-central-rot">Central</span></button>}
       {nDados > 0 && faixas.map(([ini, fim], fx) => <div key={ini} className="livro-dados">
         <button className={'livro-num livro-dados-bt' + (pagina >= ini && pagina <= fim ? ' on' : '')} aria-haspopup="menu" aria-expanded={listaDados?.faixa === fx} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setListaDados((v) => (v?.faixa === fx ? null : { top: r.bottom + 8, left: r.left, faixa: fx })) }}>{rotuloFaixa([ini, fim])}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></button>
         {listaDados?.faixa === fx && createPortal(<div className="livro-dados"><div className="livro-dados-lista" role="menu" style={{ top: listaDados.top, left: listaDados.left }}>
@@ -390,12 +396,12 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
       {arr && pagina < PAGINAS && <div className={'zona-pagina dir' + (arr.zona === 1 ? ' on' : '')} data-zona="1">Página {pagina + 1} →</div>}
       {slot && naBarra.length > 0 && createPortal(<div className="lat-pecas">{naBarra.map((id) => <div key={id} className={'peca lat-peca' + (arr?.id === id ? ' pega' : '')} data-peca={id} {...maos(id)}><div className="peca-corpo"><ProtecaoBloco titulo={porId.get(id)!.titulo}>{porId.get(id)!.no}</ProtecaoBloco></div></div>)}</div>, slot)}
       {antes}
-      {!naDados && barra()}
-      {naDados && cheio && <div className="org-barra">{navPaginas()}</div>}
+      {!naDados && !naCentral && barra()}
+      {(naDados || naCentral) && cheio && <div className="org-barra">{navPaginas()}</div>}
       {!normal && slotPaginas && !cheio && createPortal(navPaginas(true), slotPaginas)}
       {!normal && slotPaginas && slotCheia && !cheio && createPortal(botaoCheia(true), slotCheia)}
       {foco && <div className="bk-foco-faixa">◎ Foco: só o que pede ação agora está na tela.<button type="button" onClick={() => mudarPainel((c) => ({ ...c, foco: undefined }))}>Sair do foco</button></div>}
-      {naDados ? <div className="pagina-dados"><ProtecaoBloco titulo={paginaDados?.nome} chave={paginaDados?.id}>{paginaDados?.no}</ProtecaoBloco></div> : COLS.map((c) => (
+      {naCentral ? <div className="pagina-dados pagina-central">{central}</div> : naDados ? <div className="pagina-dados"><ProtecaoBloco titulo={paginaDados?.nome} chave={paginaDados?.id}>{paginaDados?.no}</ProtecaoBloco></div> : COLS.map((c) => (
         <div key={c} className={'mesa-col mesa-' + c + (colClasse?.[c] ? ' ' + colClasse[c] : '') + (arr?.col === c && !arr.alvo ? ' alvo-col' : '')} data-col={c}>
           {c === 'meio' && quantos === 0 && <p className="dica pagina-vazia">Página {pagina} em branco. Segure um bloco em outra página e solte na borda “Página {pagina} →” ou “← Página {pagina}”.</p>}
           {colunas[c].filter(mostra).map((id) => {

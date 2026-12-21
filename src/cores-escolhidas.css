@@ -1678,3 +1678,6 @@ html[data-tema-banco] .cv-pergunta button { border:1px solid color-mix(in srgb, 
 html[data-tema-banco] .fp-bloco, html[data-tema-banco] .fp-fundo { --fp-acento:var(--tb-acento); --fp-sobre-acento:var(--tb-sobre-acento); --fp-texto:var(--tb-texto); --fp-erro:var(--tb-perigo) }
 /* Selo de cobrado (21/12): acompanha a cor de perigo da cor escolhida */
 html[data-tema-banco] .selo-cobrado { background:color-mix(in srgb, var(--tb-perigo) 80%, #000) !important; color:#fff !important }
+/* Central de monitoramento (dono 21/12): fundo da janela "Colocar na central" na cor escolhida */
+html[data-tema-banco] .ct-fundo { background:color-mix(in srgb, var(--tb-fundo) 72%, transparent) }
+html[data-tema-banco] .ct-janela { box-shadow:0 24px 60px color-mix(in srgb, var(--tb-fundo) 60%, transparent) }

@@ -44,6 +44,8 @@ export type ConfigPainel = {
   tema?: string
   metas?: { prazo?: number }
   monitorados?: Record<string, { nome: string; valor: number; em: number; texto: string }>
+  /** Central de monitoramento (dono 21/12): cartões que a pessoa acompanha, com todo o histórico (src/lib/central.ts) */
+  central?: Record<string, import('./central').CartaoCentral>
   foco?: boolean
   /** onde a arrumação fica travada (true = travado) */
   bloqueio?: Partial<Record<'celular' | 'tablet' | 'computador', boolean>>
