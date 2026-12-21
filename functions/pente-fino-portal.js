@@ -136,6 +136,7 @@ async function coletarMaceio(p, { buscar, cachePagos = {}, agora = Date.now(), a
   const pagos = { ...cachePagos }
   const validos = new Set()
   let parcial = false
+  let lidosAgora = 0 // dono 21/12: mesma leitura em partes de AL ("a mesma estratégia para Maceió")
   for (let m = 0; m < 12; m++) {
     const ini = new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() - m, 1))
     const fim = m === 0 ? hoje : new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() - m + 1, 0))
@@ -146,6 +147,7 @@ async function coletarMaceio(p, { buscar, cachePagos = {}, agora = Date.now(), a
     try {
       const l = await pedir(`${p.base}/credores_pago/?anoSchema=${ini.getUTCFullYear()}&periodoInicial=${ymd(ini)}&periodoFinal=${ymd(fim)}`, { buscar, tempo: 170e3, tentativas: 2 })
       pagos[mes] = { em: Date.now(), linhas: somarPagos(Array.isArray(l) ? l : l.content) }
+      lidosAgora++
     } catch { parcial = true }
   }
   for (const k of Object.keys(pagos)) if (!validos.has(k)) delete pagos[k]
@@ -156,7 +158,7 @@ async function coletarMaceio(p, { buscar, cachePagos = {}, agora = Date.now(), a
       valor: Number(c.valorContrato) || 0, orgao: (c.orgaoTransparenciaDTO && c.orgaoTransparenciaDTO.orgNome) || 'Outros órgãos',
       fiscal: String(c.fiscaisDoContratoPorExtenso || '').replace(/[-–]?\s*cpf:?\s*$/i, '').trim(),
     })),
-    antigos, pagos, parcial,
+    antigos, pagos, parcial, lidos_agora: lidosAgora,
   }
 }
 

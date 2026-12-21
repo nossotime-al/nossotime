@@ -3376,6 +3376,7 @@ teste('pente-fino, portal de Alagoas por São Paulo (dono 21/12): um mês por ve
   ok(vg.leitura.pct === 25 && vg.leitura.pct_dia === 25 && vg.leitura.dias_para_terminar === 3, 'leitura em partes: 3 de 12 meses = 25%, 25% por dia, termina em 3 dias')
   const vg2 = pt.vigia({ ...r, tentado_em: 2, lidos_agora: 3, pagos: Object.fromEntries([...'abcdef'].map((k) => [k, 1])) }, vg)
   ok(vg2.leitura.pct === 50 && vg2.leitura.rodadas.length === 2 && vg2.leitura.dias_para_terminar === 2, 'cada dia soma a sua parte e guarda a data de cada leitura')
+  ok((require('fs').readFileSync(__dirname + '/pente-fino-portal.js', 'utf8').match(/lidosAgora\+\+/g) || []).length === 2, 'Maceió e Estado contam o que cada rodada leu (mesma leitura em partes)')
   const tela = require('fs').readFileSync(__dirname + '/../src/telas/PenteFino.tsx', 'utf8')
   ok(tela.includes('textoLeitura(') && tela.includes('role="progressbar"'), 'a página mostra quanto já foi lido, por dia, e quando termina')
   // portal que não responde: erro claro, nada inventado
