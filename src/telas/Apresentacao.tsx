@@ -296,6 +296,7 @@ export function ApresentacoesSalvas({ ir }: { ir: (h: string) => void }) {
   const l = useApresentacoes()
   const [aberta, setAberta] = useState<Apresentacao | null>(null)
   // dono 21/12 escolheu o Modelo C (mini telas) entre os 3 modelos
+  // apagar revisado com o dono 21/12: só a própria pessoa apaga a sua (regra do banco libera só o próprio uid) e com a senha de 6 dígitos
   const apagar = async (x: Apresentacao) => {
     const uid = auth.currentUser?.uid
     if (!uid) return
