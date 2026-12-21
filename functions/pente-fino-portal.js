@@ -186,7 +186,14 @@ function urlAvancada(base, de, ate, campos, limit, offset) {
   q.set('limit', String(limit)); q.set('offset', String(offset))
   return `${base}/despesa/json-despesa-avancada-filtro/?${q}`
 }
-const linhasDe = (r) => (Array.isArray(r) ? r : (r && (r.rows || r.results || r.data)) || [])
+/** Linhas da resposta: lista pura, rows/results/data, ou a primeira lista que aparecer dentro do objeto. */
+const linhasDe = (r) => {
+  if (Array.isArray(r)) return r
+  if (!r || typeof r !== 'object') return []
+  for (const k of ['rows', 'results', 'data', 'content', 'items', 'contratos']) if (Array.isArray(r[k])) return r[k]
+  const l = Object.values(r).find((v) => Array.isArray(v))
+  return l || []
+}
 const numAL = (v) => { if (typeof v === 'number') return v; const t = String(v ?? '').replace(/[^\d,.-]/g, ''); const n = Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t); return Number.isFinite(n) ? n : 0 }
 /** Primeiro campo da linha cujo nome bate com a regra. */
 const campoDa = (l, re) => { for (const [k, v] of Object.entries(l || {})) if (re.test(k) && v != null && v !== '') return v; return null }
@@ -263,21 +270,36 @@ async function coletarAlagoas(p, { buscar, cachePagos = {}, agora = Date.now(), 
   }
   for (const k of Object.keys(pagos)) if (!validos.has(k)) delete pagos[k]
   if (!Object.keys(pagos).length) throw new Error('o portal não deixou ler nenhum mês de pagamentos (demorou demais)')
-  // 4) contratos com fiscal, se a página mostrar o endereço deles
+  // 4) contratos com fiscal, se a página mostrar o endereço deles. O portal não diz o filtro: tenta por data de
+  // registro, por ano e sem filtro, e fica com o primeiro jeito que trouxer linhas (o registro diz qual foi).
   let contratos = []
+  let jeitoContratos = ''
+  let camposContrato = ''
   const endContratos = [...jsons].find((j) => /contrat/i.test(j))
   if (endContratos && Date.now() <= ate) {
-    try {
-      const de = new Date(Date.UTC(hoje.getUTCFullYear() - 1, 0, 1))
-      for (let off = 0, k = 0; k < 20; k++, off += 500) {
-        const l = linhasDe(await pedir(`${p.base}${endContratos}?data_registro_dti_=${dmy(de)}&data_registro_dtf_=${dmy(hoje)}&limit=500&offset=${off}`, { buscar, tentativas: 2, tempo: 150e3 }))
-        contratos.push(...l.map(contratoAL).filter((c) => c.credor))
-        if (l.length < 500) break
-      }
-    } catch { parcial = true; contratos = [] }
+    const de = new Date(Date.UTC(hoje.getUTCFullYear() - 1, 0, 1))
+    const jeitos = [
+      ['data', `data_registro_dti_=${dmy(de)}&data_registro_dtf_=${dmy(hoje)}&`],
+      ['ano', `ano=${hoje.getUTCFullYear()}&`],
+      ['sem filtro', ''],
+    ]
+    for (const [nome, filtro] of jeitos) {
+      if (contratos.length || Date.now() > ate) break
+      try {
+        for (let off = 0, k = 0; k < 20; k++, off += 500) {
+          const l = linhasDe(await pedir(`${p.base}${endContratos}?${filtro}limit=500&offset=${off}`, { buscar, tentativas: 2, tempo: 150e3 }))
+          if (!camposContrato && l[0]) camposContrato = Object.keys(l[0]).slice(0, 30).join(',')
+          contratos.push(...l.map(contratoAL).filter((c) => c.credor))
+          if (l.length < 500) break
+        }
+        if (contratos.length) jeitoContratos = nome
+      } catch { parcial = true }
+    }
   }
-  console.log(`[pente_fino] portal de AL: credor pelo campo "${credor}", ${Object.keys(pagos).length} meses de pagamentos, ${contratos.length} contratos${endContratos ? ` (${endContratos})` : ' (endereço de contratos não achado na página)'}${parcial ? ', parcial' : ''}`)
-  return { contratos, antigos: [], pagos, parcial, lidos_agora: lidosAgora, sem_contratos_no_portal: !contratos.length, campo_credor: credor }
+  const pagoLido = Object.values(pagos).reduce((t, m) => t + (m.linhas || []).reduce((a, x) => a + x.valor, 0), 0)
+  const linhasLidas = Object.values(pagos).reduce((t, m) => t + (m.linhas || []).length, 0)
+  console.log(`[pente_fino] portal de AL: credor pelo campo "${credor}", ${Object.keys(pagos).length} meses de pagamentos (${linhasLidas} credores por órgão, ${reais(pagoLido)} pagos), ${contratos.length} contratos${endContratos ? ` (${endContratos}${jeitoContratos ? `, filtro: ${jeitoContratos}` : ''}${camposContrato ? `, campos: ${camposContrato}` : ''})` : ' (endereço de contratos não achado na página)'}${parcial ? ', parcial' : ''}`)
+  return { contratos, antigos: [], pagos, parcial, lidos_agora: lidosAgora, sem_contratos_no_portal: !contratos.length, campo_credor: credor, pago_lido: Math.round(pagoLido) }
 }
 
 /** Lê o portal do cliente. Nunca lança: devolve { ok, erro } para o vigia. */
@@ -398,7 +420,7 @@ function vigia(portal, antes) {
   const fechadoDesde = portal.ok ? null : (antes && antes.fechado_desde) || portal.tentado_em
   return {
     nome: portal.nome, link: portal.link, ok: portal.ok, tentado_em: portal.tentado_em,
-    ...(portal.ok ? { lido_em: portal.tentado_em, contratos: (portal.contratos || []).length, meses_pagos: Object.keys(portal.pagos || {}).length, parcial: Boolean(portal.parcial), leitura: leituraEmPartes(portal, antes) } : { erro: portal.erro, fechado_desde: fechadoDesde, lido_em: antes && antes.lido_em }),
+    ...(portal.ok ? { lido_em: portal.tentado_em, contratos: (portal.contratos || []).length, meses_pagos: Object.keys(portal.pagos || {}).length, parcial: Boolean(portal.parcial), leitura: leituraEmPartes(portal, antes), ...(portal.pago_lido != null ? { pago_lido: portal.pago_lido } : {}) } : { erro: portal.erro, fechado_desde: fechadoDesde, lido_em: antes && antes.lido_em }),
     ...(portal.ok && portal.sem_contratos_no_portal ? { aviso: 'Pagamentos lidos do portal. A lista de contratos com fiscal não abriu; os pagamentos foram conferidos com as compras do PNCP.' } : {}),
   }
 }

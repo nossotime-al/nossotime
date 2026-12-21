@@ -3353,7 +3353,12 @@ teste('pente-fino, portal de Alagoas por São Paulo (dono 21/12): um mês por ve
         { orgao_descricao: 'SECRETARIA DE ESTADO DA SAUDE', credor_descricao: 'GANHOU NO PNCP LTDA', pago: 100000 },
       ] })
     }
-    if (url.includes('json-despesa-contratos')) return resp({ rows: [] })
+    if (url.includes('json-despesa-contratos')) {
+      // o filtro por data não traz nada; o filtro por ano traz (o robô tenta os jeitos e fica com o que trouxe)
+      if (url.includes('data_registro')) return resp({ rows: [] })
+      if (url.includes('ano=') && !url.includes('offset=500')) return resp({ total: 1, lista: [{ numero_contrato: '7/2026', credor_descricao: 'OBRA AL LTDA', objeto: 'Reforma de escola', valor_global: '1.000.000,00', orgao_descricao: 'SECRETARIA DE ESTADO DA EDUCACAO', fiscal_nome: 'FULANO' }] })
+      return resp({ rows: [] })
+    }
     throw new Error('endereço inesperado ' + url)
   }
   const r = await pt.coletarPortal(lugar, { buscar, agora: Date.parse('2026-12-21T12:00:00Z') })
@@ -3361,18 +3366,20 @@ teste('pente-fino, portal de Alagoas por São Paulo (dono 21/12): um mês por ve
   ok(Object.keys(r.pagos).length === 12, '12 meses de pagamentos, um por vez')
   const meses = pedidos.filter((u) => u.includes('json-despesa-avancada-filtro')).map((u) => new URL(u).searchParams.get('data_registro_dti_'))
   ok(new Set(meses).size === 12, 'cada pedido de pagamento cobre um mês só')
-  ok(r.sem_contratos_no_portal && r.campo_credor === 'credor_descricao', 'sem lista de contratos: avisa e diz o campo usado')
+  ok(r.campo_credor === 'credor_descricao', 'diz o campo do credor usado')
+  ok(r.contratos.length === 1 && r.contratos[0].fiscal === 'FULANO' && r.contratos[0].valor === 1e6 && !r.sem_contratos_no_portal, 'contratos do Estado: tenta outro filtro quando a data não traz nada e lê fiscal e valor')
+  ok(r.pago_lido === 4200000, 'registra o total pago lido, para conferir que os valores vieram (12 meses x R$ 350 mil)')
   // segunda rodada: meses fechados não são lidos de novo (só o atual e o anterior)
   pedidos.length = 0
   await pt.coletarPortal(lugar, { buscar, cachePagos: r.pagos, agora: Date.parse('2026-12-21T12:00:00Z') })
   ok(pedidos.filter((u) => u.includes('json-despesa-avancada-filtro') && new URL(u).searchParams.get('offset') === '0').length === 2, 'mês fechado fica guardado: só o mês atual e o anterior são lidos de novo')
-  const { compras, vencedores } = pt.comprasDoPortal(r, lugar, { contratadosPncp: [{ cnpj: '1', nome: 'GANHOU NO PNCP LTDA', valor: 5e6 }] })
+  const { compras, vencedores } = pt.comprasDoPortal({ ...r, contratos: [], sem_contratos_no_portal: true }, lugar, { contratadosPncp: [{ cnpj: '1', nome: 'GANHOU NO PNCP LTDA', valor: 5e6 }] })
   const itens = pf.analisar(compras, vencedores, {}, lugar, { agora: Date.parse('2026-12-21') })
   const nomes = (t) => ((itens.find((i) => i.objeto.includes(t)) || {}).flags || []).map((f) => f.nome)
   ok(nomes('SEM CONTRATO').includes('Pago sem contrato publicado no PNCP'), 'Estado: pago sem contrato conferido com as compras do PNCP')
   ok(!itens.some((i) => i.objeto.includes('GANHOU NO PNCP')), 'quem ganhou no PNCP e foi pago dentro do valor não é acusado')
-  ok(/conferidos com as compras do PNCP/.test(pt.vigia(r, null).aviso || ''), 'a página diz que os contratos do portal não abriram e com o que foi conferido')
-  const vg = pt.vigia({ ...r, tentado_em: 1, lidos_agora: 3, pagos: { a: 1, b: 1, c: 1 } }, null)
+  ok(/conferidos com as compras do PNCP/.test(pt.vigia({ ...r, sem_contratos_no_portal: true }, null).aviso || ''), 'a página diz que os contratos do portal não abriram e com o que foi conferido')
+  const vg = pt.vigia({ ...r, sem_contratos_no_portal: true, tentado_em: 1, lidos_agora: 3, pagos: { a: 1, b: 1, c: 1 } }, null)
   ok(vg.leitura.pct === 25 && vg.leitura.pct_dia === 25 && vg.leitura.dias_para_terminar === 3, 'leitura em partes: 3 de 12 meses = 25%, 25% por dia, termina em 3 dias')
   const vg2 = pt.vigia({ ...r, tentado_em: 2, lidos_agora: 3, pagos: Object.fromEntries([...'abcdef'].map((k) => [k, 1])) }, vg)
   ok(vg2.leitura.pct === 50 && vg2.leitura.rodadas.length === 2 && vg2.leitura.dias_para_terminar === 2, 'cada dia soma a sua parte e guarda a data de cada leitura')
