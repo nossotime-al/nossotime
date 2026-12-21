@@ -21,6 +21,7 @@ import { ChefeMandou, MeusComandos } from './ChefeMandou'
 import { definirNumeros } from './Atualizar'
 import { cargoChefe, doChefe, ehChefe, ehNucleo, numeros } from '../lib/modelo'
 import { MesaEditavel, type Peca } from './MesaEditavel'
+import { Central, useVigiaCentral } from './Central'
 import { BancoPeca } from './banco/Banco'
 import { BancoDados } from './banco/dados'
 import { tituloCartao } from './banco/cartoes'
@@ -166,6 +167,10 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
   // B3-10: banco do painel (só computador, só chefes e gabinetes, e o dono)
   const cfgPainel = useMeuPainel()
   const comBanco = !celular && !premium && (Boolean(eu.dono) || ['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario', 'gabinete'].includes(eu.tipo))
+  // Central de monitoramento (dono 21/12): dos chefes e gabinetes, no computador; o vigia grava cada mudança no histórico
+  const comCentral = !premium && (Boolean(eu.dono) || ['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario', 'gabinete'].includes(eu.tipo))
+  const areaCentral = (Boolean(todas) || Boolean(eu.dono) || ['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(eu.tipo)) && areaDoOrgao(nomeOrg ?? '') == null ? null : areaDoOrgao(nomeOrg ?? '')
+  useVigiaCentral(comCentral, areaCentral, itens, reunioes)
   const agora = Date.now()
   const estilo = premium ? null : estiloDoModelo(modeloAtual())
   const abertos = itens.filter((i) => !fechado(i))
@@ -430,7 +435,7 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
   const serveBanco = comBanco ? (b: Parameters<typeof servePara>[0]) => servePara(b, areaOrg, cargoBanco(eu.tipo), ehEstado()) : undefined
   return (
     <BancoDados base={{ eu, itens, membros, reunioes, online, ir, todas: topoBanco, area: areaOrg, nomeOrg: nomeOrg ?? '' }}>
-    <MesaEditavel banco={serveBanco} pagina={pagina} paginasDados={paginasDados} pecas={pecas} todas={Boolean(todas)} executivo={['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario'].includes(eu.tipo)} nomeOrg={nomeOrg ?? ''} colClasse={{ meio: equipe ? 'com-equipe' : '' }}
+    <MesaEditavel banco={serveBanco} pagina={pagina} central={comCentral ? <Central eu={eu} itens={itens} reunioes={reunioes} ir={ir} area={areaCentral} podeMetas={Boolean(eu.dono) || ['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(eu.tipo) || eu.tipo === 'secretario'} /> : undefined} paginasDados={paginasDados} pecas={pecas} todas={Boolean(todas)} executivo={['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario'].includes(eu.tipo)} nomeOrg={nomeOrg ?? ''} colClasse={{ meio: equipe ? 'com-equipe' : '' }}
       classe={'mesa' + (estilo ? ' mesa-' + estilo : ' mesa-classico')}
       depois={<FolhaDetalhe eu={eu} membros={membros} ir={ir} />} />
     </BancoDados>
