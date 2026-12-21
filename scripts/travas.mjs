@@ -1438,5 +1438,14 @@ await import('../src/chamada/trava.mjs')
     && /Chuva e defesa civil: avisos do INMET/.test(ler('functions/testar-dados-publicos.js')))
 }
 
+// Dono 21/12: só pede (cobra) apoio pelo Time em Campo quem tem a autoridade dada no Time ADM (Acessos > Cobrar apoio) ou é ADM da secretaria.
+{
+  const rg = ler('scripts/regras.mjs'), to = ler('firebase/timeoperacao.rules.json')
+  trava('Pedido de apoio do Time em Campo só com a autoridade de cobrar apoio (cobra_apoio) ou ADM da secretaria; ninguém se dá a autoridade pelo convite',
+    /const deTimeEmCampo = `\(\$\{tcDe\("newData\.child\('de_org'\)"\)\} && newData\.child\('de_org'\)\.val\(\) !== \$org && \$\{cobraApoio\}\)`/.test(rg)
+    && /child\('cobra_apoio'\)\.val\(\) === true \|\| \$\{tcEu\}\.child\('role'\)\.val\(\) === 'adm_operacao'/.test(rg)
+    && to.includes("!newData.child('cobra_apoio').exists()") && ler('scripts/testar-regras-cobrar-apoio.mjs').includes('vistoriador SEM autoridade pede apoio'))
+}
+
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

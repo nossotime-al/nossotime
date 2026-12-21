@@ -39,7 +39,10 @@ const tcDe = (campo) => {
   return `(${campo}.isString() && ${v}.length <= 80 && ${v}.matches(/^[A-Za-z0-9_-]+$/) && ${t}.child('usuarios').child(auth.uid).child('ativo').val() === true && (${t}.child('config').child('instituicao').val() === $inst || (!${t}.child('config').child('instituicao').exists() && $inst === 'prefeitura-maceio')))`
 }
 // pedido do Time em Campo: a secretaria de origem não é a de destino
-const deTimeEmCampo = `(${tcDe("newData.child('de_org')")} && newData.child('de_org').val() !== $org)`
+// dono 21/12: só pede (cobra) apoio quem tem a autoridade dada no Time ADM (Acessos > Cobrar apoio: orgaos/{de_org}/usuarios/{uid}/cobra_apoio) ou é ADM da secretaria de origem
+const tcEu = "root.child('orgaos').child(newData.child('de_org').val()).child('usuarios').child(auth.uid)"
+const cobraApoio = `(${tcEu}.child('cobra_apoio').val() === true || ${tcEu}.child('role').val() === 'adm_operacao')`
+const deTimeEmCampo = `(${tcDe("newData.child('de_org')")} && newData.child('de_org').val() !== $org && ${cobraApoio})`
 // Pedidos entre secretarias (dono, 11/12): o pedido aparece para os dois secretários (de quem pediu e de quem recebe) e para as pessoas marcadas
 const tiposNucleo = (m) => `(${m}.child('tipo').val() === 'secretario' || ${m}.child('tipo').val() === 'gabinete' || ${m}.child('tipo').val() === 'assessoria' || ${m}.child('tipo').val() === 'prefeito' || ${m}.child('tipo').val() === 'vice_prefeito' || ${m}.child('tipo').val() === 'gabinete_prefeito')`
 const membroDe = (org, uid = 'auth.uid') => `root.child('instituicoes').child($inst).child('orgaos').child(${org}).child('membros').child(${uid})`
