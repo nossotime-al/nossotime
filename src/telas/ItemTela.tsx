@@ -1,4 +1,5 @@
 import { Ajuda } from './Ajuda'
+import { SeloCobrado } from './SeloCobrado'
 import { pedirSenha } from './PedirSenha'
 import { Icone } from '../icones'
 import { useEffect, useState, type CSSProperties } from 'react'
@@ -104,6 +105,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
         {Object.keys(i.monitores ?? {}).length > 0 && <span className="tag">👁️ Monitorado</span>}
       </div>
       <h1 className={i.nivel === 'urgente' && aberto ? 'pisca-texto' : ''}>{i.titulo}</h1>
+      <SeloCobrado i={i} />
       <p className="assinatura">{i.criador_assinatura} · {quando(i.criado_em)}</p>
       {/* sugestão 9 (14/12, desenho A): assuntos do cartão; um toque abre as Demandas daquele assunto */}
       <AssuntosNoItem lista={assuntosDoItem(i, todosAssuntos)} todos={todosAssuntos} pode={pode && !eu.visita} texto={`${i.titulo} ${i.descricao ?? ''}`}

@@ -192,6 +192,20 @@ export type Diligencia = { titulo: string; criador: string; responsavel: string;
 export const doChefe = (i: Item, uid?: string) => i.tipo === 'comando' || i.formato !== 'simples' || Boolean(uid && i.monitores?.[uid])
 export const fechado = (i: Item) => i.status === 'resolvido' || i.status === 'rejeitado' || i.status === 'cancelado'
 export const atrasado = (i: Item, agora = Date.now()) => !fechado(i) && i.prazo < agora
+/**
+ * Selo de cobrado (dono, 21/12): quantas vezes o cartão aberto já foi cobrado e quando foi a última.
+ * Conta as cobranças do cartão (cobrancas) e as antigas que só ficaram no histórico (registros tipo cobranca); vale o maior.
+ * Cartão fechado ou nunca cobrado: null (sem selo). Vale para todos os perfis.
+ */
+export function cobrado(i: Pick<Item, 'status' | 'cobrancas' | 'registros' | 'ultima_cobranca'>): { n: number; ultima: number } | null {
+  if (fechado(i as Item)) return null
+  const cs = Object.values(i.cobrancas ?? {})
+  const rs = Object.values(i.registros ?? {}).filter((r) => r.tipo === 'cobranca')
+  const n = Math.max(cs.length, rs.length)
+  if (!n && !i.ultima_cobranca) return null
+  const ultima = Math.max(i.ultima_cobranca ?? 0, ...cs.map((c) => c.em ?? 0), ...rs.map((r) => r.em ?? 0))
+  return { n: Math.max(1, n), ultima }
+}
 /** B2-07 (dono): monitoramento (de obra ou não) mandado por chefe entra para o time como comando: "Comando · Monitoramento". */
 export const rotuloItem = (i: Pick<Item, 'formato' | 'tipo'>) =>
   i.tipo === 'comando' && i.formato !== 'simples' ? `Comando · ${i.formato === 'obra' ? 'Obra' : 'Monitoramento'}` : nomeFormato(i)

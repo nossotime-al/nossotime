@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { SeloCobrado } from './SeloCobrado'
 import { EquipeOnline } from './EquipeOnline'
 import { cobrar, monitorar, responderReuniao } from '../lib/dados'
 import { semPct, andamento as andamentoDe, atrasado, cartao, tituloChefe, fechado, nomeFormato, percentual, quando, type Item, type Membro, type Reuniao } from '../lib/modelo'
@@ -96,7 +97,7 @@ function Radar({ eu, itens, ir }: { eu: Membro; itens: Item[]; ir: (h: string) =
       {atr.map((i) => (
         <div key={i.id} className="radar-linha">
           <button className="link radar-abre" onClick={() => ir('#item/' + i.id)}><strong>{i.titulo}</strong>
-          <small>{nomeFormato(i)} · prazo {quando(i.prazo)} · {Object.values(i.participantes ?? {}).map((p) => p.nome.split(' ')[0]).join(', ')}{i.ultima_cobranca ? ` · última cobrança ${quando(i.ultima_cobranca)}` : ''}</small></button>
+          <small>{nomeFormato(i)} · prazo {quando(i.prazo)} · {Object.values(i.participantes ?? {}).map((p) => p.nome.split(' ')[0]).join(', ')}</small><SeloCobrado i={i} /></button>
           {aberto === i.id ? (
             <>
               <textarea placeholder="Cobrança escrita de follow-up" value={texto} onChange={(e) => setTexto(e.target.value)} />

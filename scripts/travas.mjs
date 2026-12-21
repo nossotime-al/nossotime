@@ -1446,5 +1446,17 @@ await import('../src/chamada/trava.mjs')
     && /NUCLEO\.has\(m\.tipo\)/.test(cv) && !/NUCLEO = new Set\(\[[^\]]*'setor'/.test(cv))
 }
 
+// Selo de cobrado (dono, 21/12): todo cartão aberto já cobrado mostra o selo, em todos os painéis e perfis.
+{
+  const mo = ler('src/lib/modelo.ts'), se = ler('src/telas/SeloCobrado.tsx')
+  trava('Selo de cobrado: conta cobranças do cartão e as antigas do histórico, some no cartão fechado',
+    /export function cobrado\(/.test(mo) && /if \(fechado\(i as Item\)\) return null/.test(mo) && /r\.tipo === 'cobranca'/.test(mo) && /Math\.max\(cs\.length, rs\.length\)/.test(mo)
+    && /const c = cobrado\(i\)/.test(se) && /if \(!c\) return null/.test(se) && /import '\.\/selo-cobrado\.css'/.test(ler('src/main.tsx')))
+  const onde = ['src/ui.tsx', 'src/telas/PainelEstilo.tsx', 'src/telas/Painel.tsx', 'src/telas/Prefeitura.tsx', 'src/telas/ChefeMandou.tsx', 'src/telas/MeuGabinete.tsx', 'src/telas/Ciencia.tsx', 'src/telas/Folha.tsx', 'src/telas/ItemTela.tsx', 'src/telas/Celular.tsx']
+  const faltam = onde.filter((f) => !/<SeloCobrado i=\{/.test(ler(f)))
+  trava(`Selo de cobrado: aparece nos cartões, painel, radar, prefeitura, comandos do chefe, gabinete, ciência, folha, tela do item e celular${faltam.length ? ' (falta em ' + faltam.join(', ') + ')' : ''}`, !faltam.length
+    && (ler('src/telas/Celular.tsx').match(/<SeloCobrado i=\{/g) ?? []).length >= 4 && (ler('src/telas/ChefeMandou.tsx').match(/<SeloCobrado i=\{/g) ?? []).length >= 2)
+}
+
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { SeloCobrado } from './telas/SeloCobrado'
 import { SeloA } from './telas/Assuntos'
 import { assuntosDoItem } from './lib/assuntos'
 import { useAssuntos } from './lib/usarAssuntos'
@@ -43,6 +44,7 @@ export function CartaoItem({ i, abrir, novidade, tags }: { i: Item; abrir: () =>
       <span className="l1">
         {urg && <span className="tag u">URGENTE</span>}
         {atr && <span className="tag a">ATRASADO</span>}
+        <SeloCobrado i={i} />
         {i.nivel === 'media' && <span className="tag">Média</span>}
         <span className="tag">{rotuloItem(i)}</span>
         {tags}
