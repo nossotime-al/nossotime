@@ -69,7 +69,29 @@ async function buscar(inst: string, org: string, pin: string): Promise<PenteFino
     .catch(() => { throw new Error('Sem conexão. Confira a internet e tente de novo.') })
   const j = await r.json().catch(() => ({}))
   if (!r.ok) throw new Error((j as { erro?: string }).erro || 'Não deu para abrir agora. Tente de novo em instantes.')
-  return j as PenteFinoDados
+  return normalizar(j)
+}
+
+/**
+ * Dono 21/12 (tela da SEMED não abriu: "Cannot read properties of undefined (reading 'length')"): o banco não guarda
+ * lista vazia, então um item sem alerta chega sem "flags", uma pasta sem dado chega sem "itens". Toda lista que a tela
+ * lê passa por aqui e vira [] quando falta. Trava em scripts/travas.mjs.
+ */
+const lista = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : v && typeof v === 'object' ? (Object.values(v) as T[]) : [])
+export function normalizar(j: unknown): PenteFinoDados {
+  const d = (j && typeof j === 'object' ? j : {}) as Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
+  const r = (d.resumo && typeof d.resumo === 'object' ? d.resumo : {}) as Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
+  const pe = (r.pode_esperar && typeof r.pode_esperar === 'object' ? r.pode_esperar : {}) as Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
+  const leit = (v: any) => (v && v.leitura ? { ...v, leitura: { ...v.leitura, rodadas: lista(v.leitura.rodadas) } } : v) // eslint-disable-line @typescript-eslint/no-explicit-any
+  return {
+    ...d,
+    itens: lista<any>(d.itens).map((i) => ({ ...i, flags: lista(i?.flags), daria: lista(i?.daria), fornecedores: lista(i?.fornecedores), objeto: String(i?.objeto ?? ''), sec_nome: String(i?.sec_nome ?? '') })), // eslint-disable-line @typescript-eslint/no-explicit-any
+    resumo: { compras: 0, valor: 0, graves: 0, atencao: 0, sem_alerta: 0, valor_graves: 0, ...r, pode_esperar: { n: 0, valor: 0, ...pe, daria: lista(pe.daria) }, por_alerta: lista(r.por_alerta), secretarias: lista(r.secretarias) },
+    gastos: d.gastos ? { ...d.gastos, itens: lista<any>(d.gastos.itens).map((g) => ({ ...g, sinais: lista(g?.sinais) })) } : null, // eslint-disable-line @typescript-eslint/no-explicit-any
+    regua: lista(d.regua),
+    portal: leit(d.portal) ?? null,
+    diario: leit(d.diario) ?? null,
+  } as PenteFinoDados
 }
 
 function Nota({ v, nivel, g = false }: { v: number; nivel: Item['nivel']; g?: boolean }) {

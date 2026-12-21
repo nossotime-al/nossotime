@@ -1525,5 +1525,19 @@ await import('../src/chamada/trava.mjs')
     && /tirar=\{\(\) => c\.padrao\(slot\)\}/.test(sala) && /\{tirar && <button className="ck-fx-max ck-fx-tira"/.test(sala))
 }
 
+// Dono 21/12: a tela do Pente-fino da SEMED não abriu ("Cannot read properties of undefined (reading 'length')").
+// O banco não guarda lista vazia: item sem alerta chega sem flags, pasta sem dado chega sem itens. A tela tem de aceitar.
+{
+  const pf = ler('src/telas/PenteFino.tsx')
+  const fn = tentar(() => new Function(stripTypeScriptTypes(trecho('src/telas/PenteFino.tsx', 'const lista = <T,>', '\n}').replace('export ', '')).replace(/\/\/ eslint-disable-line[^\n]*/g, '') + '\nreturn normalizar')())
+  const vazio = fn && fn({ itens: { a: { objeto: 'x' } }, resumo: {}, gastos: { itens: [{ nome: 'g' }] }, portal: { leitura: { pct: 10 } } })
+  const nada = fn && fn({})
+  trava('Pente-fino: tela abre mesmo com listas faltando (item sem alerta, pasta sem dado, Diário vazio)', Boolean(vazio && nada)
+    && Array.isArray(vazio.itens) && vazio.itens[0].flags.length === 0 && vazio.itens[0].daria.length === 0
+    && vazio.resumo.secretarias.length === 0 && vazio.resumo.pode_esperar.daria.length === 0 && vazio.gastos.itens[0].sinais.length === 0
+    && vazio.portal.leitura.rodadas.length === 0 && nada.itens.length === 0 && nada.regua.length === 0 && nada.gastos === null
+    && /return normalizar\(j\)/.test(pf))
+}
+
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')
