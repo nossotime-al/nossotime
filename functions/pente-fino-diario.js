@@ -158,7 +158,8 @@ async function coletarDiario({ buscar = fetch, cache = {}, agora = Date.now(), a
     for (const [id, e] of Object.entries(edicoes)) if (Number(id) < velha || (e.dia && e.dia < limite)) delete edicoes[id]
     const total = Math.max(1, nova - velha + 1)
     const lidas = Object.keys(edicoes).filter((id) => Number(id) >= velha && Number(id) <= nova).length
-    const extratos = Object.values(edicoes).flatMap((e) => e.extratos || [])
+    // cada extrato leva o número da edição, para a página abrir o PDF original no site do Diário (dono 21/12)
+    const extratos = Object.entries(edicoes).flatMap(([id, e]) => (e.extratos || []).map((x) => ({ ...x, edicao: Number(id), dia: e.dia || '' })))
     const fiscais = Object.values(edicoes).flatMap((e) => e.fiscais || [])
     console.log(`[pente_fino] Diário Oficial de AL: edições ${velha} a ${nova}, ${lidas} de ${total} lidas (${lidasAgora} nesta rodada), ${extratos.length} extratos, ${fiscais.length} fiscais nomeados${lidasAgora ? `, ${Math.round(msBaixar / lidasAgora / 1000)} s por edição para baixar` : ''}${falhas ? `, ${falhas} falhas (${[...motivos].slice(0, 3).map(([m, n]) => `${n}x ${m}`).join('; ')})` : ''}${parcial ? ', parcial' : ''}`)
     return { ...base, ok: true, mais_nova: nova, mais_velha_janela: velha, edicoes, total, lidas, lidas_agora: lidasAgora, parcial, extratos, fiscais }
@@ -178,7 +179,7 @@ function contratosDoDiario(d) {
   const porChave = new Map()
   for (const e of d.extratos) {
     const k = `${e.numero}|${sem(e.contratada).toLowerCase()}`
-    const c = porChave.get(k) || { cod: `doe-${e.numero || porChave.size}`, numero: e.numero, ano: (e.numero.split('/')[1] || ''), credor: e.contratada + (e.cnpj ? `, CNPJ ${e.cnpj}` : ''), objeto: e.objeto, ini: '', fim: '', assinado: '', valor: 0, orgao: e.contratante || 'Outros órgãos', fiscal: '', fiscal_desconhecido: true, fonte: 'diario' }
+    const c = porChave.get(k) || { cod: `doe-${e.numero || porChave.size}`, numero: e.numero, ano: (e.numero.split('/')[1] || ''), credor: e.contratada + (e.cnpj ? `, CNPJ ${e.cnpj}` : ''), objeto: e.objeto, ini: '', fim: '', assinado: '', valor: 0, orgao: e.contratante || 'Outros órgãos', fiscal: '', fiscal_desconhecido: true, fonte: 'diario', link: e.edicao ? `${BASE}/viewPdf/${e.edicao}` : LINK, assinado: e.dia || '' }
     c.valor += e.valor || 0
     if (!c.objeto && e.objeto) c.objeto = e.objeto
     const f = e.fiscal || fiscal.get(e.numero) || ''
@@ -202,4 +203,4 @@ function vigiaDiario(d, antes) {
   }
 }
 
-module.exports = { coletarDiario, lerEdicao, dataDaEdicao, contratosDoDiario, vigiaDiario, maisNova, LINK }
+module.exports = { BASE, coletarDiario, lerEdicao, dataDaEdicao, contratosDoDiario, vigiaDiario, maisNova, LINK }

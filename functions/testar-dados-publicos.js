@@ -3411,6 +3411,9 @@ PORTARIA Nº 99 O Secretário resolve designar JOSE DOS SANTOS, matrícula 456, 
   const limpeza = contratos.find((c) => c.numero === '45/2026')
   ok(limpeza && limpeza.valor === 1500000, 'aditivo soma ao contrato da mesma empresa e número')
   ok(/JOSE DOS SANTOS/.test(contratos.find((c) => c.numero === '7/2026').fiscal), 'fiscal da portaria entra no contrato')
+  const comEdicao = d.contratosDoDiario({ ok: true, extratos: r.extratos.map((x) => ({ ...x, edicao: 51600 })), fiscais: r.fiscais })
+  ok(comEdicao.every((c) => c.link === `${d.BASE}/viewPdf/51600`), 'cada extrato abre o PDF original da edição no site do Diário')
+  ok(pt.comprasDoPortal({ ok: true, link: 'portal', contratos: comEdicao, antigos: [], pagos: {} }, { tipo: 'estado', nome: 'Alagoas', uf: 'AL', codigo: '27' }, {}).compras.every((c) => c.link.includes('/viewPdf/51600')), 'o item da página aponta para a edição, não para o portal')
   // leitura em partes: edições falsas 100 a 109; a 104 está fora do ar; 2 rodadas
   const edicoes = { 105: texto, 106: texto.replace('10 de dezembro', '11 de dezembro'), 107: texto, 108: texto, 109: texto }
   const buscar = async (url) => {

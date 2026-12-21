@@ -348,7 +348,7 @@ function comprasDoPortal(portal, lugar, { eleicao = null, contratadosPncp = [] }
     compras.push({
       id, origem: 'portal', sec: s.chave, sec_nome: s.nome, area: s.area,
       objeto: c.objeto, mod: 0, modalidade: `Contrato nº ${c.numero}${c.numero.includes('/') ? '' : '/' + c.ano}`, amparo: '',
-      estimado: c.valor, homologado: c.valor, dia: c.assinado || c.ini, srp: false, link: portal.link,
+      estimado: c.valor, homologado: c.valor, dia: c.assinado || c.ini, srp: false, link: c.link || portal.link,
       fornecedor: nomeCredor(c.credor), vigencia: [c.ini, c.fim], fiscal: c.fiscal ? curto(c.fiscal, 80) : '', extra,
     })
     if (doc && doc.tipo === 'cnpj' && doc.doc.length === 14) vencedores[id.replace(/[./#$[\]]/g, '_')] = { itens: [], res: [{ cnpj: doc.doc, nome: nomeCredor(c.credor), valor: c.valor }] }
