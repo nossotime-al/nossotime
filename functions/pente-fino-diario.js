@@ -123,28 +123,25 @@ async function coletarDiario({ buscar = fetch, cache = {}, agora = Date.now(), a
   const limite = new Date(agora - 365 * 864e5).toISOString().slice(0, 10)
   let lidasAgora = 0
   let falhas = 0
+  const motivos = new Map()
+  let msBaixar = 0
   let parcial = false
   try {
     const nova = await maisNova(Math.max(Number(cache.mais_nova) || 0, SEMENTE), buscar)
     // janela de 12 meses: começa do ponto já conhecido; senão, estima (2 edições por dia útil) e confere a data
+    // janela de 12 meses: começa do ponto já conhecido; senão, estima pelo ritmo do Diário (~2,4 edições por dia:
+    // 51503 = 17/04/2026 e 52097 = 21/12/2026, conferidos) sem baixar nada; a data de cada edição lida acerta o fim
     let velha = Number(cache.mais_velha_janela) || 0
-    if (!velha) {
-      velha = Math.max(1, nova - 760)
-      for (let k = 0; k < 8 && Date.now() < ate; k++) {
-        let dia = null
-        try { const tx = await lerTexto(await pegar(velha)); dia = dataDaEdicao(tx) } catch { /* buraco: anda um */ }
-        if (!dia) { velha++; continue }
-        if (dia < limite) { velha += Math.max(1, Math.round((Date.parse(limite) - Date.parse(dia)) / 864e5 * 1.5)); continue }
-        if (Date.parse(dia) - Date.parse(limite) > 20 * 864e5) { velha = Math.max(1, velha - Math.round((Date.parse(dia) - Date.parse(limite)) / 864e5 * 1.5)); continue }
-        break
-      }
-    }
+    if (!velha) velha = Math.max(1, nova - 880)
     // da mais nova para a mais velha; o que já foi lido não é baixado de novo
     for (let id = nova; id >= velha; id--) {
       if (edicoes[id]) continue
       if (Date.now() > ate) { parcial = true; break }
       try {
-        const tx = await lerTexto(await pegar(id))
+        const t0 = Date.now()
+        const buf = await pegar(id)
+        msBaixar += Date.now() - t0
+        const tx = await lerTexto(buf)
         const dia = dataDaEdicao(tx)
         if (dia && dia < limite) { velha = id + 1; break }
         const r = lerEdicao(tx)
@@ -152,7 +149,7 @@ async function coletarDiario({ buscar = fetch, cache = {}, agora = Date.now(), a
         lidasAgora++
       } catch (e) {
         if (/HTTP 404/.test(String(e && e.message))) edicoes[id] = { dia: '', vazio: true }
-        else { parcial = true; falhas++ }
+        else { parcial = true; falhas++; const m = curto((e && e.message) || e, 60); motivos.set(m, (motivos.get(m) || 0) + 1) }
       }
       await espera(200)
     }
@@ -163,7 +160,7 @@ async function coletarDiario({ buscar = fetch, cache = {}, agora = Date.now(), a
     const lidas = Object.keys(edicoes).filter((id) => Number(id) >= velha && Number(id) <= nova).length
     const extratos = Object.values(edicoes).flatMap((e) => e.extratos || [])
     const fiscais = Object.values(edicoes).flatMap((e) => e.fiscais || [])
-    console.log(`[pente_fino] Diário Oficial de AL: edições ${velha} a ${nova}, ${lidas} de ${total} lidas (${lidasAgora} nesta rodada), ${extratos.length} extratos, ${fiscais.length} fiscais nomeados${parcial ? ', parcial' : ''}`)
+    console.log(`[pente_fino] Diário Oficial de AL: edições ${velha} a ${nova}, ${lidas} de ${total} lidas (${lidasAgora} nesta rodada), ${extratos.length} extratos, ${fiscais.length} fiscais nomeados${lidasAgora ? `, ${Math.round(msBaixar / lidasAgora / 1000)} s por edição para baixar` : ''}${falhas ? `, ${falhas} falhas (${[...motivos].slice(0, 3).map(([m, n]) => `${n}x ${m}`).join('; ')})` : ''}${parcial ? ', parcial' : ''}`)
     return { ...base, ok: true, mais_nova: nova, mais_velha_janela: velha, edicoes, total, lidas, lidas_agora: lidasAgora, parcial, extratos, fiscais }
   } catch (e) {
     return { ...base, ok: false, erro: `O Diário Oficial não respondeu (${curto((e && e.message) || e, 80)}).`, edicoes, lidas_agora: 0 }
