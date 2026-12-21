@@ -1590,6 +1590,28 @@ teste('Vigitel (21/12): prevalência com peso, posição entre capitais (1ª = m
   assert.strictEqual(v.capitalDe({ tipo: 'municipio', codigo: '2700300' }), null)
 })
 
+teste('SRAG (21/12): conta por residência no estado e na cidade, mortes, vírus, idade e semana; colunas sumidas dão erro claro', async () => {
+  const m = require('./srag')
+  async function* linhas() {
+    yield '\uFEFF"DT_NOTIFIC";"SEM_PRI";"SG_UF";"CO_MUN_RES";"TP_IDADE";"NU_IDADE_N";"CLASSI_FIN";"EVOLUCAO"'
+    yield '"01/01/2026";"1";"AL";"270430";"3";"70";"5";"2"'
+    yield '"02/01/2026";"2";"AL";"270430";"2";"6";"1";"1"'
+    yield '"02/01/2026";"2";"AL";"270030";"3";"30";"";"1"'
+    yield '"02/01/2026";"2";"PE";"261160";"3";"30";"5";"2"'
+  }
+  const t = await m.contar(linhas(), 'AL')
+  assert.strictEqual(t.lidas, 3)
+  assert.strictEqual(t.estado.casos, 3); assert.strictEqual(t.estado.obitos, 1)
+  const r = m.resumo(t.cidades['270430'], 1)
+  assert.strictEqual(r.casos, 2); assert.strictEqual(r.obitos, 1); assert.strictEqual(r.letalidade, 50)
+  assert.deepStrictEqual(r.idades, { ate4: 1, de5a59: 0, mais60: 1 })
+  assert.deepStrictEqual(r.ate_semana, [1, 1])
+  assert.strictEqual(r.classes.find((c) => c.classe === 'Covid-19').obitos, 1)
+  assert.strictEqual(m.resumo(t.estado, 2).classes.find((c) => c.classe === 'Não especificado').casos, 1)
+  async function* ruim() { yield 'A;B;C' }
+  await assert.rejects(() => m.contar(ruim(), 'AL'), /colunas do SRAG/)
+})
+
 teste('robô das escolas (INEP) guarda só o estado do cliente e lê cada tabela uma vez (dono 20/12)', async () => {
   // 20/12: o IDEB de todas as escolas do Brasil usava 1,7 GB (a cidade e o estado ao mesmo tempo: o dobro) e a coleta morria
   const inep = require('./inep')
