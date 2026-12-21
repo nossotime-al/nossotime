@@ -9,7 +9,6 @@ import { remove } from 'firebase/database'
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ORG, no } from '../lib/firebase'
 import { desafixar, mudarPainel, semRepetidos, useMeuPainel, type Fixado } from '../lib/meuPainel'
-import { voltarPadraoComSenha } from '../lib/padraoComSenha'
 import { AdicionarAoPainel, CartaoFixado, IconeFixado } from './Fixados'
 import { pedirSenha } from './PedirSenha'
 import { CorpoComEfeitos, GavetaBanco } from './banco/Banco'
@@ -20,7 +19,7 @@ import type { ItemBanco } from '../lib/banco'
  *  - cada bloco tem "Maximizar": só aquele bloco na tela toda (fica assim até tocar em "Voltar ao painel");
  *  - "Organizar": arrastar os blocos pela alça (dedo, caneta ou mouse) ou usar as setas; tirar um bloco pede a senha;
  *  - "＋ Adicionar": qualquer secretaria, unidade, chamado, inspeção ou comando vira um bloco ao vivo;
- *  - "Configurar ação padrão" volta a ordem e os tamanhos do começo; pede a senha de 6 dígitos (dono 14/12).
+ *  - "Configurar ação padrão" foi RETIRADO do painel para todos os perfis (dono 21/12); não volta (trava 19 em scripts/travas.mjs).
  * Tocar no título de qualquer bloco também maximiza.
  */
 export type Col = 'resumo' | 'meio' | 'lado'
@@ -289,7 +288,6 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
       {editando ? <>
         <span className="org-dica">Arraste pela alça <Ic d={ALCA} /> ou use as setas. Tirar pede a senha.</span>
         <button onClick={() => setAdd(true)}><Ic d="M12 5v14M5 12h14" />Adicionar</button>
-        <button onClick={() => void voltarPadraoComSenha()}><Ic d="M4 12a8 8 0 1 0 2.3-5.7M4 4v4h4" />Configurar ação padrão</button>
         <button onClick={() => { if (window.confirm("Voltar os blocos principais ao layout normal?")) mudarPainel((c) => ({ ...c, pos: {} })) }}>Restaurar posições</button>
         <button className="primario" onClick={() => setEditando(false)}>Pronto</button>
         {botaoLixo}
@@ -297,7 +295,6 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
         <button onClick={() => setAdd(true)}><Ic d="M12 5v14M5 12h14" />Adicionar ao painel</button>
         {!normal && !travado && <button onClick={() => setGaveta(true)}><Ic d="M4 6h16M4 12h16M4 18h10M18 16v4M16 18h4" />Banco</button>}
         {botaoLixo}
-        {(cfg.ordem || cfg.ocultos?.length) && <button className="quieto" onClick={() => void voltarPadraoComSenha()}><Ic d="M4 12a8 8 0 1 0 2.3-5.7M4 4v4h4" />Configurar ação padrão</button>}
       </>}
     </div>
   )
@@ -340,7 +337,6 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
       <div className="org-barra max">
         <b className="org-max-t">{max.titulo}</b>
         <button onClick={() => mudarPainel((x) => ({ ...x, max: undefined }))}><Ic d={MIN} />Voltar ao painel</button>
-        <button className="quieto" onClick={() => void voltarPadraoComSenha()}><Ic d="M4 12a8 8 0 1 0 2.3-5.7M4 4v4h4" />Configurar ação padrão</button>
       </div>
       <div className="peca peca-max" data-peca={max.id}><ProtecaoBloco titulo={max.titulo}>{max.no}</ProtecaoBloco></div>
       {depois}{janela}{janelaLixo}
