@@ -87,7 +87,9 @@ async function api(caminho, params) {
       const j = JSON.parse(txt)
       return Array.isArray(j) ? { data: j, totalPaginas: 1 } : { ...j, data: Array.isArray(j.data) ? j.data : [] }
     } catch (x) {
-      erro = x
+      // 21/12: "fetch failed" sozinho não diz nada; junta o motivo da rede (ex.: ECONNRESET, UND_ERR_CONNECT_TIMEOUT)
+      const motivo = x && x.cause && (x.cause.code || x.cause.message)
+      erro = motivo && !String(x.message).includes(motivo) ? Object.assign(new Error(`${x.message} (${motivo}) em ${caminho}`), { status: x.status, final: x.final }) : x
       if (x.final) throw x
       await esperaReal(1500 * (i + 1))
     }

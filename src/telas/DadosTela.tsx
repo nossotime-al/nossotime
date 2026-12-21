@@ -52,6 +52,7 @@ import { PainelTransparencia, statusTransparencia, type TransparenciaDados } fro
 import { PainelAnuario, statusAnuario, type AnuarioDados } from './Anuario'
 import { PainelPesca, statusPesca, type PescaDados } from './Pesca'
 import { PainelSancoes, statusSancoes, type SancoesDados } from './Sancoes'
+import { PainelIndiceIcms, statusIndiceIcms, type IndiceIcmsDados } from './IndiceIcms'
 import { PainelConab, statusConab, type ConabDados } from './Conab'
 import { PainelDisque100, statusDisque100, type Disque100Dados } from './Disque100'
 import { PainelIvs, statusIvs, type IvsDados } from './Ivs'
@@ -166,6 +167,8 @@ const FONTES = [
   // Mapa da gestão, Arrecadação própria (20/12): IPTU, ISS, ITBI (cidade) ou ICMS, IPVA, ITCD (estado) mês a mês
   { id: 'arrecadacao', nome: 'Arrecadação própria', icone: 'dinheiro', assunto: 'Contas e compras' },
   { id: 'impostoscomp', nome: 'Impostos por habitante: comparação', icone: 'dinheiro', assunto: 'Contas e compras' },
+  // Mapa da gestão (21/12): índice do ICMS (parte de cada prefeitura no ICMS repartido)
+  { id: 'icms', nome: 'Índice do ICMS dos municípios', icone: 'dinheiro', assunto: 'Contas e compras' },
   { id: 'dividaativa', nome: 'Dívida ativa', icone: 'dinheiro', assunto: 'Contas e compras' },
   { id: 'despesaestado', nome: 'Gasto do Estado por secretaria', icone: 'dinheiro', assunto: 'Contas e compras' },
   { id: 'cauc', nome: 'Situação no CAUC', icone: 'cadeado-aberto', assunto: 'Contas e compras' },
@@ -346,6 +349,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const pat = useNo<PatrimonioDados>(`${base}/patrimonio_iphan`)
   const zar = useNo<ZarcDados>(`${base}/zarc`)
   const snc = useNo<SancoesDados>(`${base}/sancoes_cgu`)
+  const icm = useNo<IndiceIcmsDados>(`${base}/indice_icms`)
   const pes = useNo<PescaDados>(`${base}/rgp_pesca`)
   const anu = useNo<AnuarioDados>(`${base}/anuario_fbsp`)
   const tpn = useNo<TransparenciaDados>(`${base}/transparencia_pntp`)
@@ -455,6 +459,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     if (id === 'patrimonio') return statusPatrimonio(pat)
     if (id === 'zarc') return statusZarc(zar)
     if (id === 'sancoes') return statusSancoes(snc)
+    if (id === 'icms') return statusIndiceIcms(icm)
     if (id === 'pesca') return statusPesca(pes)
     if (id === 'anuario') return statusAnuario(anu)
     if (id === 'transparencia') return statusTransparencia(tpn)
@@ -613,6 +618,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       {atual === 'patrimonio' && <PainelPatrimonio d={pat} />}
       {atual === 'zarc' && <PainelZarc d={zar} />}
       {atual === 'sancoes' && <PainelSancoes d={snc} />}
+      {atual === 'icms' && <PainelIndiceIcms d={icm} />}
       {atual === 'pesca' && <PainelPesca d={pes} />}
       {atual === 'anuario' && <PainelAnuario d={anu} />}
       {atual === 'transparencia' && <PainelTransparencia d={tpn} />}
