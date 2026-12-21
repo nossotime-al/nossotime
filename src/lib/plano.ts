@@ -106,6 +106,22 @@ export async function aprovarPlano(p: Plano, eu: Membro, programas: ProgramaProp
   await update(ref(db), mud)
   return ids
 }
+/**
+ * Dono 21/12 (item 9): um monitoramento solto (gestão do dia a dia) pode entrar num objetivo do Plano, na criação ou depois.
+ * Não perde nada: o início continua sendo quando ele foi criado, então o previsto x realizado conta desde o começo.
+ */
+export async function ligarAoPlano(item: { id: string; criado_em: number }, pid: string, programa: string) {
+  const b = `instituicoes/${INST}/orgaos/${ORG}`
+  await update(ref(db), {
+    [`${b}/itens/${item.id}/plano`]: { pid, programa, inicio: item.criado_em },
+    [`${b}/planos/${pid}/programas/${programa}/itens/${item.id}`]: true,
+  })
+}
+/** Opções "Objetivo · Programa" dos planos valendo, para escolher onde o monitoramento entra. */
+export function destinosNoPlano(planos: Plano[]): { pid: string; programa: string; rotulo: string }[] {
+  return planos.filter((p) => p.estado === 'valendo').flatMap((p) => Object.entries(p.programas ?? {})
+    .sort((a, b) => a[1].ordem - b[1].ordem).map(([k, pr]) => ({ pid: p.id, programa: k, rotulo: `${p.objetivo} · ${pr.nome}` })))
+}
 export async function arquivarPlano(p: Plano) {
   await update(ref(db, `instituicoes/${INST}/orgaos/${ORG}/planos/${p.id}`), { estado: 'arquivado' })
 }

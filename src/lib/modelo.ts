@@ -121,6 +121,8 @@ export type Registro = {
   texto?: string; pct?: number; /** avanço informado (ex.: +10) */ inc?: number; anexos?: Anexo[]; pendente?: boolean; validado_por?: string
   /** sugestão 6: pedido de mais prazo (prazo de antes e o pedido) */
   de?: number; para?: number
+  /** obra (dono 21/12): localização do aparelho de quem atualizou */
+  local?: { lat: number; lng: number; prec: number; em: number }
 }
 
 export type Cobranca = { uid: string; nome: string; assinatura?: string; texto: string; em: number; n: number; para: Record<string, string>; vistas?: Record<string, { nome: string; em: number; resposta?: string }>; reenviada?: number }

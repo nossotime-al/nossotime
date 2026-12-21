@@ -1,3 +1,4 @@
+import type { Local } from './posicao'
 import {
   equalTo, get, increment, orderByChild, query, onChildAdded, onDisconnect, onValue, push, ref, remove, serverTimestamp, set, update, type Unsubscribe,
 } from 'firebase/database'
@@ -199,30 +200,30 @@ export async function validarProgresso(item: Item, eu: Membro, regId: string, ju
  * Monitoramento com porcentagem: cada avanço (ex.: +10%) vem com descrição obrigatória e anexo opcional.
  * Responsável (ou qualquer pessoa do item, se não houver responsável) soma direto; os demais propõem e um responsável valida.
  */
-export async function avancar(item: Item, eu: Membro, inc: number, texto: string, fotos: File[]) {
+export async function avancar(item: Item, eu: Membro, inc: number, texto: string, fotos: File[], local?: Local) {
   if (!(inc > 0)) throw new Error('Escolha quanto avançou.')
   if (!texto.trim()) throw new Error('Descreva o que foi entregue neste avanço.')
   const anexos = fotos.length ? await enviarVarios(`itens/${item.id}`, fotos) : undefined
   const direto = ehResponsavel(item, eu.id) || !temResponsavel(item)
   const total = Math.min(100, (item.progresso ?? 0) + inc)
   const st = item.status === 'aberto' ? 'andamento' : item.status
-  await registrar(item, eu, { tipo: 'progresso', inc, pct: direto ? total : undefined, texto: texto.trim(), anexos, pendente: !direto },
+  await registrar(item, eu, { tipo: 'progresso', inc, pct: direto ? total : undefined, texto: texto.trim(), anexos, pendente: !direto, local },
     direto ? { progresso: total, status: st } : { status: st })
   if (!direto) for (const id of Object.keys(responsaveisDe(item))) void avisar(id, `Validar +${inc}%: ${item.titulo}`, eu.nome, item.id)
   else for (const id of [item.criador, ...Object.keys(item.monitores ?? {})]) if (id !== eu.id) void avisar(id, `${item.titulo}: ${total}%`, `${eu.nome}: ${texto.trim()}`, item.id)
 }
 /** Monitoramento sem porcentagem: entrega com descrição (obrigatória) e anexo. */
-export async function registrarEntrega(item: Item, eu: Membro, texto: string, fotos: File[]) {
+export async function registrarEntrega(item: Item, eu: Membro, texto: string, fotos: File[], local?: Local) {
   if (!texto.trim()) throw new Error('Descreva a entrega.')
   const anexos = fotos.length ? await enviarVarios(`itens/${item.id}`, fotos) : undefined
-  await registrar(item, eu, { tipo: 'entrega', texto: texto.trim(), anexos }, { status: item.status === 'aberto' ? 'andamento' : item.status })
+  await registrar(item, eu, { tipo: 'entrega', texto: texto.trim(), anexos, local }, { status: item.status === 'aberto' ? 'andamento' : item.status })
   for (const id of [item.criador, ...Object.keys(item.monitores ?? {})]) if (id !== eu.id) void avisar(id, `Entrega: ${item.titulo}`, `${eu.nome}: ${texto.trim()}`, item.id)
 }
 /** B2-27: participante informa o % da parte dele (texto obrigatório, anexo opcional). Não muda o % do projeto. */
-export async function informarMinhaParte(item: Item, eu: Membro, pct: number, texto: string, fotos: File[]) {
+export async function informarMinhaParte(item: Item, eu: Membro, pct: number, texto: string, fotos: File[], local?: Local) {
   if (!texto.trim()) throw new Error('Escreva o que foi feito na sua parte.')
   const anexos = fotos.length ? await enviarVarios(`itens/${item.id}`, fotos) : undefined
-  await registrar(item, eu, { tipo: 'parte_pct', pct, texto: texto.trim(), anexos }, {
+  await registrar(item, eu, { tipo: 'parte_pct', pct, texto: texto.trim(), anexos, local }, {
     [`participantes/${eu.id}/parte_pct`]: pct, status: item.status === 'aberto' ? 'andamento' : item.status,
   })
   for (const id of Object.keys(responsaveisDe(item))) if (id !== eu.id) void avisar(id, `${eu.nome} informou ${pct}% da parte: ${item.titulo}`, eu.nome, item.id)
@@ -242,7 +243,7 @@ function pctDepois(item: Item, mudar: (e: Etapas) => void) {
   return contaEtapas(e).pct
 }
 /** Conclui uma etapa com a prova: texto de pelo menos MIN_PROVA letras ou foto. */
-export async function concluirEtapa(item: Item, eu: Membro, et: EtapaV, texto: string, fotos: File[]) {
+export async function concluirEtapa(item: Item, eu: Membro, et: EtapaV, texto: string, fotos: File[], local?: Local) {
   const t = texto.trim()
   if (!provaValida({ texto: t, anexos: fotos.length ? [{ url: 'x', nome: 'x', tipo: 'x' }] : undefined }))
     throw new Error(`Para concluir a etapa, escreva o que foi feito (pelo menos ${MIN_PROVA} letras) ou anexe uma foto.`)
@@ -250,7 +251,7 @@ export async function concluirEtapa(item: Item, eu: Membro, et: EtapaV, texto: s
   const feito: Feito = limpo({ uid: eu.id, nome: eu.nome, em: Date.now(), prova: { texto: t || undefined, anexos } })
   const caminhoEt = `etapas/cartoes/${et.cartao}/etapas/${et.id}`
   const pct = pctDepois(item, (e) => { const x = e.cartoes?.[et.cartao]?.etapas?.[et.id]; if (x) x.feito = feito })
-  await registrar(item, eu, { tipo: 'etapa', pct, texto: `${et.texto}${t ? ': ' + t : ''}`, anexos }, {
+  await registrar(item, eu, { tipo: 'etapa', pct, texto: `${et.texto}${t ? ': ' + t : ''}`, anexos, local }, {
     [`${caminhoEt}/feito`]: feito, progresso: pct, status: item.status === 'aberto' ? 'andamento' : item.status,
   })
 }
