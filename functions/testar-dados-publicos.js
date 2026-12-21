@@ -1530,6 +1530,25 @@ teste('Ranking de transparência (PNTP, 20/12): texto "Macei√≥" consertado, 
   assert.strictEqual(r.governo.posicao, 2)
 })
 
+teste('Praias do IMA (20/12): palavra partida no PDF ("Própri a"), região pela página, local até a coordenada, semanas seguidas impróprio', async () => {
+  const m = require('./balneabilidade')
+  const pg = (n, arr) => arr.map((s) => ({ pagina: n, s }))
+  const ped = [...pg(1, ['REAB Nº/ANO:', '50/2026', 'DATA DE COLETA', ': 14/12/2026', 'PRAIAS DE MACEÍÓ / LOCAL DE COLETA', 'C', 'ATEGORIA',
+    '23', 'Praia da Avenida/Av. da Paz, frente ao Posto SHELL', '-', '09°40’15,99”S; 035°44’25,40”W', 'Não', '27,0', '09:08', 'h', 'Imprópria',
+    '24', 'Praia', 'da', 'Pajuçara/Av. Dr Antônio', '-', '09°40’13,56”S', 'Sim', '27,4', '09', ':1', 'h', 'Própri', 'a'])]
+  const r = m.lerPontos(ped)
+  assert.strictEqual(r.numero, '50/2026')
+  assert.strictEqual(r.pontos.length, 2)
+  assert.deepStrictEqual(r.pontos.map((p) => [p.ponto, p.regiao, p.propria]), [['23', 'Maceió', false], ['24', 'Maceió', true]])
+  assert.strictEqual(r.pontos[0].local, 'Praia da Avenida/Av. da Paz, frente ao Posto SHELL')
+  assert.strictEqual(r.pontos[1].chuva, true)
+  const antes = { ...r, pontos: r.pontos.map((p) => ({ ...p })) }
+  const res = m.resumir([{ ...r, data: '2026-12-14' }, { ...antes, data: '2026-12-07' }], 'Maceió')
+  assert.strictEqual(res.cidade.improprios, 1)
+  assert.strictEqual(res.pontos[0].semanas_impropria, 2)
+  assert.strictEqual(res.serie[0].data, '2026-12-07', 'série do mais velho para o mais novo')
+})
+
 teste('robô das escolas (INEP) guarda só o estado do cliente e lê cada tabela uma vez (dono 20/12)', async () => {
   // 20/12: o IDEB de todas as escolas do Brasil usava 1,7 GB (a cidade e o estado ao mesmo tempo: o dobro) e a coleta morria
   const inep = require('./inep')
