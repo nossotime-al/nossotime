@@ -4,13 +4,17 @@ import { useMeuPainel } from '../lib/meuPainel'
 import { fechado, quando, type Item, type Membro, type Reuniao } from '../lib/modelo'
 import {
   alternarFixado, anotarNaCentral, colocarNaCentral, csvHistorico, darCiente, diasPorEstado, faixaPadrao, jaNaCentral, lerDado, lerItem, lerReuniao,
-  mudarFaixa, mudouDesdeVisto, NOME_ESTADO, NOME_TIPO, ordemCentral, registrarLeituras, textoValor, tirarDaCentral,
+  lerTela, mudarFaixa, mudouDesdeVisto, NOME_ESTADO, NOME_TIPO, ordemCentral, registrarLeituras, textoValor, tirarDaCentral,
   type CartaoCentral, type Estado, type Leitura, type TipoCentral,
 } from '../lib/central'
 import { useIndicador } from './banco/dados'
 import { contaMeta, fraseMeta, indicadoresDeMeta, useMetas, type DadosMetas, type Indicador } from './Metas'
 import { pedirSenha } from './PedirSenha'
 import { entregarArquivo } from '../lib/entregarArquivo'
+import { BancoPeca } from './banco/Banco'
+import { CARTAO } from './banco/cartoes'
+import { CARTAO_CAMPO, CartaoFormulario } from './banco/campo'
+import { ehFormCampo } from '../lib/banco'
 import './central.css'
 
 /*
@@ -33,7 +37,8 @@ function leituras(central: Record<string, CartaoCentral>, ind: Indicador[], iten
   for (const c of Object.values(central)) {
     if (c.tipo === 'dado') { const i = ind.find((x) => x.id === c.ref); if (i && i.atual != null) r[c.id] = lerDado(c, i) }
     else if (c.tipo === 'item') { const i = itens.find((x) => x.id === c.ref); if (i) r[c.id] = lerItem(i) }
-    else { const x = reunioes.find((y) => y.id === c.ref); if (x) r[c.id] = lerReuniao(x) }
+    else if (c.tipo === 'reuniao') { const x = reunioes.find((y) => y.id === c.ref); if (x) r[c.id] = lerReuniao(x) }
+    // pente (exclusivo, fica a leitura do dia em que entrou) e tela (lida pelo LeitorTela) não passam por aqui
   }
   return r
 }
@@ -51,8 +56,16 @@ export function useVigiaCentral(liga: boolean, area: string | null, itens: Item[
 }
 
 const COLUNAS: Estado[] = ['pes', 'reg', 'bom']
+/** Cartão do painel na central: lê o próprio cartão (valor e alerta) e grava a mudança no histórico. */
+function LeitorTela({ c }: { c: CartaoCentral }) {
+  const fn = CARTAO[c.ref] ?? CARTAO_CAMPO[c.ref] ?? (ehFormCampo(c.ref) ? () => CartaoFormulario({ form: c.ref.slice(4) }) : undefined)
+  const s = fn ? fn() : null
+  const l = lerTela(s)
+  useEffect(() => { if (s) registrarLeituras({ [c.id]: c }, { [c.id]: l }) }, [c, l.txt, l.e]) // eslint-disable-line react-hooks/exhaustive-deps
+  return null
+}
 const cartaoDoEndereco = () => { const p = location.hash.slice(1).split('/'); return p[0] === 'painel' && p[1] === 'central' && p[2] ? decodeURIComponent(p[2]) : null }
-const ICONE: Record<TipoCentral, string> = { dado: 'grafico', item: 'demandas', reuniao: 'reunioes' }
+const ICONE: Record<TipoCentral, string> = { dado: 'grafico', item: 'demandas', reuniao: 'reunioes', pente: 'busca', tela: 'painel' }
 const nomeCurto = (eu: Membro) => (eu.nome || '').trim().split(/\s+/)[0] || 'Você'
 const data = (t: number) => new Date(t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })
 const dataHora = (t: number) => new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
@@ -88,8 +101,8 @@ export function Central({ eu, itens, reunioes, ir, area, podeMetas }: { eu: Memb
         </div>
       </div>
       <div className="ct-filtros" role="tablist" aria-label="Filtrar">
-        {(['todos', 'dado', 'reuniao', 'item'] as const).map((f) => <button key={f} role="tab" aria-selected={filtro === f} className={filtro === f ? 'on' : ''} onClick={() => setFiltro(f)}>
-          {f === 'todos' ? 'Todos' : f === 'dado' ? 'Dados públicos' : f === 'reuniao' ? 'Atas e reuniões' : 'Monitoramentos e comandos'} · {f === 'todos' ? todos.length : contar(f)}</button>)}
+        {(['todos', 'dado', 'reuniao', 'item', ...(contar('pente') ? ['pente'] as const : []), ...(contar('tela') ? ['tela'] as const : [])] as const).map((f) => <button key={f} role="tab" aria-selected={filtro === f} className={filtro === f ? 'on' : ''} onClick={() => setFiltro(f)}>
+          {f === 'todos' ? 'Todos' : f === 'dado' ? 'Dados públicos' : f === 'reuniao' ? 'Atas e reuniões' : f === 'pente' ? 'Pente-fino' : f === 'tela' ? 'Cartões do painel' : 'Monitoramentos e comandos'} · {f === 'todos' ? todos.length : contar(f)}</button>)}
       </div>
       {!todos.length ? <div className="ct-vazio"><Icone n="olho" t={34} /><b>A sua central ainda está vazia</b><p>Toque em “Colocar na central” e escolha um dado público, um monitoramento ou uma reunião. Daí em diante tudo o que acontecer com ele fica guardado aqui.</p><button className="primario" onClick={() => setAdd(true)}><Icone n="mais" t={18} />Colocar na central</button></div>
         : <div className="ct-cols">
@@ -100,6 +113,7 @@ export function Central({ eu, itens, reunioes, ir, area, podeMetas }: { eu: Memb
               {l.map((c) => <Cartao key={c.id} c={c} abrir={() => setAberto(c.id)} quem={quem} />)}
             </section>) })}
         </div>}
+      {todos.filter((c) => c.tipo === 'tela').map((c) => <LeitorTela key={c.id} c={c} />)}
       {add && <Colocar fechar={() => setAdd(false)} central={central} ind={ind} itens={itens} reunioes={reunioes} quem={quem} />}
     </div>
   )
@@ -213,7 +227,7 @@ function Historico({ c, ind, item, reuniao, quem, voltar, ir, podeMetas }: { c: 
     ir('#novo')
   }
   const tirar = async () => { if (await pedirSenha(`Tirar “${c.nome}” da central. O histórico dele é apagado.`)) { tirarDaCentral(c.id); voltar() } }
-  const abrirOrigem = () => ir(c.tipo === 'item' ? '#item/' + c.ref : c.tipo === 'reuniao' ? '#reuniao/' + c.ref : '#dados/' + (ind?.painel ?? 'ibge'))
+  const abrirOrigem = () => ir(c.tipo === 'item' ? '#item/' + c.ref : c.tipo === 'reuniao' ? '#reuniao/' + c.ref : c.tipo === 'pente' ? '#pentefino' : c.tipo === 'tela' ? '#painel' : '#dados/' + (ind?.painel ?? 'ibge'))
   return (
     <div className="ct ct-hist">
       <button className="link ct-voltar" onClick={voltar}><Icone n="voltar" t={16} />Voltar à central</button>
@@ -235,7 +249,8 @@ function Historico({ c, ind, item, reuniao, quem, voltar, ir, podeMetas }: { c: 
         <div>
           <div className="ct-box">
             <div className="ct-box-cab"><div><h2>Histórico completo</h2>{c.faixa && <p>Fundo verde = Bom, amarelo = Regular, vermelho = Péssimo.</p>}</div><span className={'ct-est ct-est-' + est}><i />{NOME_ESTADO[est]}</span></div>
-            {c.tipo === 'dado' ? <Grafico c={c} meta={meta?.meta} /> : <div className="ct-agora"><strong>{c.ultimo?.txt ?? '—'}</strong><button className="link" onClick={abrirOrigem}>Abrir {c.tipo === 'item' ? 'o cartão' : 'a reunião'}</button></div>}
+            {c.tipo === 'dado' ? <Grafico c={c} meta={meta?.meta} /> : <div className="ct-agora"><strong>{c.ultimo?.txt ?? '—'}</strong><button className="link" onClick={abrirOrigem}>Abrir {c.tipo === 'item' ? 'o cartão' : c.tipo === 'pente' ? 'o pente-fino' : c.tipo === 'tela' ? 'o painel' : 'a reunião'}</button></div>}
+            {c.tipo === 'tela' && <BancoPeca id={c.ref} />}
             <div className="ct-num">
               <div><small>Hoje</small><b className={'ct-t-' + est}>{c.ultimo?.txt ?? '—'}</b></div>
               <div><small>Quando entrou</small><b>{c.entrada != null && c.tipo === 'dado' ? textoValor(c, c.entrada) : (c.eventos ?? []).at(-1)?.txt.match(/partida (.*) \(/)?.[1] ?? '—'}</b></div>

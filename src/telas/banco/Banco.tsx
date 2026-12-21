@@ -9,6 +9,8 @@ import { CARTAO, falta, tituloCartao, type Saida } from './cartoes'
 import { BOTAO } from './botoes'
 import { useAgora, useBanco } from './dados'
 import { CARTAO_CAMPO, CartaoFormulario, useFormsCampo } from './campo'
+import { BotaoCentral } from '../NaCentral'
+import { lerTela } from '../../lib/central'
 import './banco.css'
 
 /* ---------------------------------------------------------------- um item do banco na página */
@@ -156,6 +158,7 @@ export function GavetaBanco({ fechar, pagina, total, pecas, serve, telas, porTel
         <span><b>{b.titulo}{b.ia && <em className="bk-ia-tag">Análise</em>}</b><small>{b.texto}</small></span>
         {p ? <span className="gb-acoes"><small>Na página {p}</small><button type="button" className="quieto" onClick={() => tirarDoBanco(b.id)}>Tirar</button></span>
           : <button type="button" className="primario" onClick={() => porNoBanco(b.id, pg, nomeGuardado)}>Pôr na página {pg}</button>}
+        {(CARTAO[b.id] || CARTAO_CAMPO[b.id] || ehFormCampo(b.id)) && <BotaoCentral classe="quieto" onde="banco" quem="Você" ler={() => lerTela(null)} base={{ tipo: 'tela', ref: b.id, nome: b.titulo, origem: 'Cartão do painel' }} />}
       </div>
     )
   }

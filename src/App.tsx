@@ -306,7 +306,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   // dono 21/12: apresentações especiais salvas (da Reunião com o time de técnicos)
   else if (rota === 'apresentacoes' && veDados) tela = <ApresentacoesSalvas ir={ir} />
   // dono 21/12: Pente-fino dos contratos e gastos, página exclusiva dos chefes (senha de 6 dígitos; o servidor confere o cargo)
-  else if (rota === 'pentefino' && veDados) tela = <PenteFino key={INST + ORG} inst={INST} org={ORG} nomeOrg={nomeOrg} />
+  else if (rota === 'pentefino' && veDados) tela = <PenteFino key={INST + ORG} inst={INST} org={ORG} nomeOrg={nomeOrg} eu={eu} />
   else if (rota === 'dados' && veDados) tela = <DadosTela fonte={arg ?? 'ibge'} ir={ir} nomeOrg={nomeOrg} area={areaDados} podeMetas={podeMetas} />
   // cartão mãe Time em Campo (dono 07/12): tela cheia dos formulários das equipes
   else if (rota === 'campo' && (veTudo || veDados)) tela = <TimeEmCampoTela key={arg ?? ''} todas={(ehGabinetePrefeito(eu.tipo) || doGabinete || Boolean(modoPrefeitura)) && areaDoOrgao(nomeOrg) == null} form={arg} ir={ir} nomes={Object.fromEntries(secs.map((x) => [x.org, x.nome]))} />

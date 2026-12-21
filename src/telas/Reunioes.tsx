@@ -1,4 +1,6 @@
 import { pedirSenha } from './PedirSenha'
+import { BotaoCentral, nomeQuem } from './NaCentral'
+import { lerReuniao, temCentral } from '../lib/central'
 import { useState } from 'react'
 import { criarReuniao, excluirReuniao, mudarReuniao, responderReuniao } from '../lib/dados'
 import { cartao, doCampo, paraCampo, quando, type Membro, type Reuniao } from '../lib/modelo'
@@ -161,11 +163,12 @@ export function ReuniaoTela({ r, eu, membros, online, adm, ir }: { r?: Reuniao; 
         </section>
       )}
 
-      {dono && r.status !== 'encerrada' && (
+      {((dono && r.status !== 'encerrada') || temCentral(eu)) && (
         <div className="linha-botoes rodape">
-          {r.status === 'agendada' && <button disabled={ocupado} onClick={() => void executar(() => mudarReuniao(r.id, { status: 'ativa' }))}>▶️ Iniciar agora</button>}
-          <button onClick={() => setEditar(true)}>✏️ Editar</button>
-          <button className="perigo quieto" onClick={() => void pedirSenha('Excluir esta reunião. Ela vai para a lixeira e o ADM pode restaurar em até 30 dias.').then((ok) => { if (ok) void executar(async () => { await excluirReuniao(r.id); ir('#reunioes') }) })}>Excluir</button>
+          {dono && r.status !== 'encerrada' && r.status === 'agendada' && <button disabled={ocupado} onClick={() => void executar(() => mudarReuniao(r.id, { status: 'ativa' }))}>▶️ Iniciar agora</button>}
+          {dono && r.status !== 'encerrada' && <button onClick={() => setEditar(true)}>✏️ Editar</button>}
+          {dono && r.status !== 'encerrada' && <button className="perigo quieto" onClick={() => void pedirSenha('Excluir esta reunião. Ela vai para a lixeira e o ADM pode restaurar em até 30 dias.').then((ok) => { if (ok) void executar(async () => { await excluirReuniao(r.id); ir('#reunioes') }) })}>Excluir</button>}
+          {temCentral(eu) && <BotaoCentral onde="reuniao" quem={nomeQuem(eu.nome)} ler={() => lerReuniao(r)} base={{ tipo: 'reuniao', ref: r.id, nome: r.assunto, origem: `Reunião de ${new Date(r.quando).toLocaleDateString('pt-BR')}` }} />}
         </div>
       )}
     </article>

@@ -1549,5 +1549,16 @@ await import('../src/chamada/trava.mjs')
     && /if \(await pedirSenha\('Abrir o Banco do painel\.'\)\) setGaveta\(true\)/.test(me))
 }
 
+// Dono 21/12 (19h42): "Tudo tem uma opção, colocar na central. Tudo, sem exceção." Sem layout novo: a opção entra
+// entre as opções que cada coisa já tem (comando/monitoramento, reunião, contrato e tipo de gasto do pente-fino, cartões do Banco).
+{
+  const lc = ler('src/lib/central.ts'), ct = ler('src/telas/Central.tsx'), nc = ler('src/telas/NaCentral.tsx')
+  const onde = { item: 'src/telas/ItemTela.tsx', reuniao: 'src/telas/Reunioes.tsx', 'pente-contrato': 'src/telas/PenteFino.tsx', 'pente-gasto': 'src/telas/PenteFino.tsx', banco: 'src/telas/banco/Banco.tsx' }
+  const falta = Object.entries(onde).filter(([o, f]) => !new RegExp(`<BotaoCentral[^>]*onde="${o}"`).test(ler(f))).map(([o]) => o)
+  trava('Central: tudo tem a opção "Colocar na central" (' + (falta.join(', ') || 'todos') + ')', !falta.length
+    && /'dado' \| 'item' \| 'reuniao' \| 'pente' \| 'tela'/.test(lc) && /Colocar na central/.test(nc) && /Tirar da central/.test(nc) && /tirarDaCentral\(ja\.id\)/.test(nc))
+  trava('Central: pente-fino e cartões não são lidos como reunião', /else if \(c\.tipo === 'reuniao'\)/.test(ct) && /function LeitorTela/.test(ct) && !/\n\s*else \{ const x = reunioes\.find/.test(ct))
+}
+
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

@@ -10,7 +10,8 @@ import type { Indicador } from '../telas/Metas'
  * Fica no painel da pessoa (paineis/{uid}.central), a mesma regra do banco que o painel já usa.
  */
 export type Estado = 'bom' | 'reg' | 'pes'
-export type TipoCentral = 'dado' | 'item' | 'reuniao'
+/** dono 21/12 (19h42): TUDO pode ir para a central. pente = achado do pente-fino (contrato ou tipo de gasto); tela = cartão do Banco do painel (dados, gastos, despesas). */
+export type TipoCentral = 'dado' | 'item' | 'reuniao' | 'pente' | 'tela'
 export type Leitura = { v: number | null; txt: string; e: Estado; ref?: string }
 export type EventoCentral = { em: number; t: 'entrou' | 'valor' | 'estado' | 'ciente' | 'fixou' | 'desfixou' | 'faixa' | 'meta' | 'comando'; txt: string; v?: number | null; e?: Estado }
 export type Faixa = { bom: number; pes: number }
@@ -28,7 +29,9 @@ export type CartaoCentral = {
 export const MAX_EVENTOS = 400
 export const MAX_PONTOS = 400
 export const NOME_ESTADO: Record<Estado, string> = { bom: 'Bom', reg: 'Regular', pes: 'Péssimo' }
-export const NOME_TIPO: Record<TipoCentral, string> = { dado: 'Dados públicos', item: 'Monitoramento', reuniao: 'Ata da reunião' }
+export const NOME_TIPO: Record<TipoCentral, string> = { dado: 'Dados públicos', item: 'Monitoramento', reuniao: 'Ata da reunião', pente: 'Pente-fino', tela: 'Cartão do painel' }
+/** Quem tem a Central de monitoramento (a mesma regra do painel): dono, prefeito, vice, gabinetes e secretários. */
+export const temCentral = (eu: { dono?: unknown; tipo?: string } | null | undefined) => Boolean(eu) && (Boolean(eu!.dono) || ['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario', 'gabinete'].includes(eu!.tipo ?? ''))
 
 /* ------------------------------------------------------------------ estados */
 
@@ -75,6 +78,16 @@ export function lerReuniao(r: Reuniao | undefined, agora = Date.now()): Leitura 
   const recusas = ps.filter((p) => p.status === 'recusado').length
   const txt = ps.length ? `${sim} de ${ps.length} confirmados` : r.status === 'ativa' ? 'Acontecendo agora' : 'Marcada'
   return { v: ps.length ? sim : null, txt, e: recusas > 0 || (r.quando - agora < DIA && ps.length > 0 && sim < ps.length) ? 'reg' : 'bom' }
+}
+/** Pente-fino: grave = péssimo, atenção = regular, sem indício = bom. Os dados são exclusivos: a leitura fica a do dia em que entrou. */
+export function lerPente(nivel: 'grave' | 'atencao' | 'ok', txt: string): Leitura {
+  return { v: null, txt, e: nivel === 'grave' ? 'pes' : nivel === 'atencao' ? 'reg' : 'bom' }
+}
+/** Cartão do painel: com alerta = péssimo; sem alerta = bom. O valor do cartão vira o número do histórico. */
+export function lerTela(s: { valor?: number; alerta?: boolean } | null | undefined): Leitura {
+  if (!s) return { v: null, txt: 'aguardando', e: 'reg' }
+  const txt = s.valor != null ? s.valor.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + (s.alerta ? ' · com alerta' : '') : s.alerta ? 'Com alerta' : 'Sem alerta'
+  return { v: s.valor ?? null, txt, e: s.alerta ? 'pes' : 'bom' }
 }
 export function lerDado(c: CartaoCentral, i: Indicador | undefined): Leitura {
   if (!i || i.atual == null) return { v: null, txt: 'aguardando coleta', e: c.ultimo?.e ?? 'reg' }

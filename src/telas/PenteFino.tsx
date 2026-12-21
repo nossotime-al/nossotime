@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { auth } from '../lib/firebase'
 import { pedirSenha } from './PedirSenha'
 import { Icone } from '../icones'
+import { BotaoCentral, nomeQuem } from './NaCentral'
+import { lerPente, temCentral } from '../lib/central'
 import './pente-fino.css'
 
 /*
@@ -104,7 +106,11 @@ const Eqs = ({ l, grande = false }: { l: Eq[]; grande?: boolean }) => (
 )
 
 /* ---------- Tela ---------- */
-export function PenteFino({ inst, org, nomeOrg }: { inst: string; org: string; nomeOrg: string }) {
+/** Quem abriu a página e se tem a Central (para a opção "Colocar na central" em cada contrato e cada tipo de gasto). */
+type QuemCentral = { quem: string } | null
+let quemCentral: QuemCentral = null
+export function PenteFino({ inst, org, nomeOrg, eu }: { inst: string; org: string; nomeOrg: string; eu?: { nome?: string; dono?: unknown; tipo?: string } }) {
+  quemCentral = temCentral(eu) ? { quem: nomeQuem(eu?.nome) } : null
   const [d, setD] = useState<PenteFinoDados | null>(null)
   const [erro, setErro] = useState('')
   const [aba, setAba] = useState<'capa' | 'mesa' | 'gastos' | 'fontes'>('capa')
@@ -290,6 +296,8 @@ ${i.daria.length ? `<h2>Com esse dinheiro daria para</h2><p>${i.daria.map((e) =>
       <div className="pf-acoes">
         {i.link && <a className="pf-btn" href={i.link} target="_blank" rel="noopener noreferrer"><Icone n="documento" t={16} />Ver na fonte oficial</a>}
         <button className="pf-btn" onClick={imprimir}><Icone n="baixar" t={16} />Baixar dossiê</button>
+        {quemCentral && <BotaoCentral classe="pf-btn" onde="pente-contrato" quem={quemCentral.quem} ler={() => lerPente(i.nivel, `${reais(i.valor)} · nota ${i.risco}`)}
+          base={{ tipo: 'pente', ref: 'c:' + i.id, nome: i.objeto, origem: `Pente-fino · ${cap(i.sec_nome)}` }} />}
       </div>
     </article>
   )
@@ -317,6 +325,8 @@ function Gastos({ d }: { d: PenteFinoDados }) {
             {x.posicao && <p className="pf-sub">{x.posicao}º maior por habitante entre {x.de}</p>}
             {x.sinais.length > 0 && <p className="pf-gc-s">{x.sinais.join(' · ')}</p>}
             {x.explica && <p className="pf-sub">{x.explica}</p>}
+            {quemCentral && <BotaoCentral classe="pf-btn" onde="pente-gasto" quem={quemCentral.quem} ler={() => lerPente(x.nivel, `${reais(x.valor)} em ${g.ano}`)}
+              base={{ tipo: 'pente', ref: 'g:' + x.elemento, nome: x.nome, origem: `Pente-fino · gastos de ${g.ano}` }} />}
           </div>
         })}
       </div>
