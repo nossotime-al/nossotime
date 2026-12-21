@@ -37,7 +37,7 @@ async function podeCriar(u, inst, org) {
 }
 
 async function comandoVoz({ u, inst, org, corpo, comLimite }) {
-  if (!(await podeCriar(u, inst, org))) throw Object.assign(new Error('Criar com IA é só para os gabinetes e os chefes.'), { codigo: 403 })
+  if (!(await podeCriar(u, inst, org))) throw Object.assign(new Error('Criar por voz é só para os gabinetes e os chefes.'), { codigo: 403 })
   const texto = txt(corpo.texto, 3000)
   const audio = corpo.audio && AUD.test(String(corpo.audio.mime)) && typeof corpo.audio.b64 === 'string' && corpo.audio.b64.length < MAX_B64 ? corpo.audio : null
   const fotos = (Array.isArray(corpo.fotos) ? corpo.fotos : []).filter((f) => f && IMG.test(String(f.mime)) && typeof f.b64 === 'string' && f.b64.length < MAX_B64 / 2).slice(0, 4)
