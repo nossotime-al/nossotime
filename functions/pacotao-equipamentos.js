@@ -40,6 +40,7 @@ async function escolas() {
   const [cab, ...resto] = txt.split(/\r?\n/)
   const c = cab.split(';').map((x) => x.replace(/"/g, '').trim().toUpperCase())
   const i = (n) => c.indexOf(n)
+  console.log('ESCOLAS colunas de endereço', c.filter((x) => /END|LOGR|BAIRRO|CEP|TELEF|DDD|LAT|LON/.test(x)).join(','))
   const out = []
   for (const l of resto) {
     if (!l.includes(';AL;') && !l.includes(';27')) continue
@@ -72,7 +73,9 @@ async function assistencia() {
     console.log('SUAS exemplo', JSON.stringify(docs[0]).slice(0, 600))
     const esferas = {}
     for (const d of docs) { const k = String(d.esfera_s || d.esfera || d.tp_esfera || d.natureza || '?'); esferas[k] = (esferas[k] || 0) + 1 }
-    console.log('SUAS esferas', JSON.stringify(esferas), 'total', docs.length)
+    const tipos = {}; for (const d of docs) tipos[d.tipo_equipamento] = (tipos[d.tipo_equipamento] || 0) + 1
+    console.log('SUAS tipos', JSON.stringify(tipos), 'total', docs.length)
+    console.log('SUAS estaduais pelo nome', JSON.stringify(docs.filter((d) => /ESTAD|SEADES|GOVERNO/i.test(d.nome || '')).map((d) => [d.tipo_equipamento, d.nome, d.cidade]).slice(0, 60)))
     return docs.filter((d) => /estad/i.test(String(d.esfera_s || d.esfera || d.tp_esfera || ''))).map((d) => ({
       chave: 'suas:' + (d.id || d.co_equipamento || d.nome), name: titulo(d.nome || d.no_equipamento || ''), cnes: '', kind: d.tipo_equipamento || d.tipo || 'Equipamento do SUAS',
       district: titulo(d.municipio || d.no_municipio || ''), address: titulo([d.endereco, d.bairro, d.municipio].filter(Boolean).join(' · ')), origem: 'lista',
