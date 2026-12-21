@@ -153,7 +153,6 @@ function Portao({ abrir, erro, nomeOrg }: { abrir: () => void; erro: string; nom
         <h1>Pente-fino dos contratos e gastos</h1>
         <p>Cada compra, contrato e pagamento de {nomeOrg || 'sua gestão'} passa por uma conferência todo dia às 6h: indícios, se é necessário de fato, o impacto e o que daria para fazer com o dinheiro em outra área.</p>
         <ul>
-          <li><Icone n="cadeado" t={16} />Só Governador, Prefeito e secretários. O secretário vê só a pasta dele.</li>
           <li><Icone n="olho" t={16} />Abre com a sua senha de 6 dígitos. Nada fica guardado no aparelho.</li>
         </ul>
         <button className="pf-btn p g" onClick={abrir}><Icone n="cadeado-aberto" t={18} />Abrir com a senha</button>

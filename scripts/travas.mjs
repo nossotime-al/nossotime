@@ -1539,5 +1539,12 @@ await import('../src/chamada/trava.mjs')
     && /return normalizar\(j\)/.test(pf))
 }
 
+// Dono 21/12: quem vê o quê (Governador, Prefeito, secretário só a pasta) é regra interna; não aparece na tela do cliente
+{
+  const pf = ler('src/telas/PenteFino.tsx').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '')
+  const fn = ler('functions/pente-fino.js')
+  trava('Pente-fino: a tela não expõe a regra interna de quem vê o quê', pf.length > 1000 && !/Governador|Prefeito|só a pasta/i.test(pf) && !/erro\(403, '[^']*(Governador|Prefeito)/.test(fn))
+}
+
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')
