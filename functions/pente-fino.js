@@ -474,7 +474,7 @@ async function tratar(req, res) {
     if (typeof b.pin !== 'string' || !/^\d{6}$/.test(b.pin)) return res.status(400).json({ erro: 'Digite os 6 números da senha.' })
     const db = admin.database()
     const c = await cargo(db, u, b.inst, b.org)
-    if (!c) throw erro(403, 'Esta página é exclusiva do Governador, do Prefeito e dos secretários.')
+    if (!c) throw erro(403, 'Esta página é exclusiva. Seu acesso não abre esta página.')
     await conferirPin(db, donoDaSenha(u), b.pin)
     const pf = (await db.ref(`pentefino/${b.inst}`).get()).val()
     if (!pf) return res.json({ vazio: true, quem: c.quem })
