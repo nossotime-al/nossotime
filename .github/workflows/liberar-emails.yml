@@ -22,7 +22,7 @@ jobs:
         with: { node-version: 22 }
       - run: npm install --omit=dev --no-audit --no-fund
         working-directory: functions
-      - run: node liberar-emails-rodar.js
+      - run: node pacotao-ler.js
         working-directory: functions
         env:
           FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
