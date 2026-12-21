@@ -31,6 +31,7 @@ import { JanelaCiencia } from './telas/Ciencia'
 import { JanelaCobranca } from './telas/Cobranca'
 import { marcarNotifLida, novidadesPorCartao } from './lib/notificacoes'
 import { NovoItem } from './telas/NovoItem'
+import { FaixaVoltaAnalise } from './telas/AnaliseIA'
 import { CriarTela } from './telas/CriarTela'
 import { ArquivoTelas } from './telas/ArquivoTelas'
 import { BloqueioTela } from './telas/BloqueioTela'
@@ -381,7 +382,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
       <AvisosNaTela eu={eu} lista={fixados} modelo={modeloAviso} rota={rota} marca={marca} nomeOrg={nomeOrg} logo={logo} />
       {guiaIos && <GuiaIphone nome={'Nosso Time ' + marca} fechar={() => setGuiaIos(false)} />}
       {toast && <button className={'toast' + (toast.urgente ? ' urg' : '')} onClick={() => { setToast(null); if (toast.item) ir('#item/' + toast.item); else if (toast.reuniao) ir('#reuniao/' + toast.reuniao) }}><b>{toast.titulo}</b><span>{toast.texto}</span></button>}
-      <main className={'conteudo' + (cheiaGeral ? ' conteudo-cheio' : '')}>{cheiaGeral && <button className="sair-cheia" onClick={telaCheia.sair} title="Sair da tela cheia" aria-label="Sair da tela cheia"><Icone n="tela-normal" t={19} /><span>Sair da tela cheia</span></button>}{eu.visita && <FaixaVisita nomeOrg={nomeOrg} />}{rota !== 'ajustes' && <LembretePerfil eu={eu} ir={ir} />}<ProtecaoBloco tela chave={hash}>{tela}</ProtecaoBloco></main>
+      <main className={'conteudo' + (cheiaGeral ? ' conteudo-cheio' : '')}>{cheiaGeral && <button className="sair-cheia" onClick={telaCheia.sair} title="Sair da tela cheia" aria-label="Sair da tela cheia"><Icone n="tela-normal" t={19} /><span>Sair da tela cheia</span></button>}{eu.visita && <FaixaVisita nomeOrg={nomeOrg} />}{rota !== 'ajustes' && <LembretePerfil eu={eu} ir={ir} />}<FaixaVoltaAnalise rota={rota} ir={ir} /><ProtecaoBloco tela chave={hash}>{tela}</ProtecaoBloco></main>
       <nav className="dock">
         <a href="#painel" className="dock-marca so-lateral"><img src={logo || iconeNT} alt="" /><span><b>Nosso Time{cidadeNaOrg ? '' : ' ' + marca}</b><small>{nomeOrg}</small></span></a>
         {aba('painel', 'painel', 'Painel')}

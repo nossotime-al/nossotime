@@ -1450,5 +1450,13 @@ await import('../src/chamada/trava.mjs')
     && (ler('src/telas/Celular.tsx').match(/<SeloCobrado i=\{/g) ?? []).length >= 4 && (ler('src/telas/ChefeMandou.tsx').match(/<SeloCobrado i=\{/g) ?? []).length >= 2)
 }
 
+// Dono 21/12: comando criado pelo "Virar comando" da Análise do time / Reunião com o time de técnicos tem "Voltar"
+{
+  const an = ler('src/telas/AnaliseIA.tsx'), app = ler('src/App.tsx'), novo = ler('src/telas/NovoItem.tsx'), dt = ler('src/telas/DadosTela.tsx')
+  trava('Virar comando da análise/reunião guarda a volta, mostra "Voltar à reunião/análise" e reabre a janela',
+    /guardarVolta\(/.test(an) && /pegarReabrir\(quadro, escopo\)/.test(an) && /Voltar à reunião/.test(an) && /Voltar à análise/.test(an)
+    && /<FaixaVoltaAnalise rota=\{rota\}/.test(app) && (novo.match(/comandoCriado\(\)/g) ?? []).length >= 2 && /saudeParaReabrir\(\)/.test(dt))
+}
+
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

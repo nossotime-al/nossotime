@@ -5,6 +5,7 @@ import { auth, db, INST } from '../lib/firebase'
 import { pedirAnalise, pedirReuniao } from '../lib/dados'
 import { Icone } from '../icones'
 import { BotaoRelatorioTela } from './Relatorio'
+import { esquecerVolta, guardarVolta, lerVolta, linhasFeitas, pegarReabrir, voltar } from '../lib/voltaAnalise'
 
 /*
  * B3-20 (pedido do dono 06/12, Modelo B escolhido): em cada quadro de Dados públicos, "Veja a nossa análise" (dossiê da IA)
@@ -48,7 +49,8 @@ export function BotoesAnalise({ quadro, nomeQuadro, area, ir, faixa }: { quadro:
   const escopo = area ?? 'todas'
   const analises = useAnalises(escopo, quadro)
   const vista = useVista(escopo, quadro)
-  const [aberta, setAberta] = useState<null | 'analise' | 'reuniao'>(null)
+  // dono 21/12: voltando de um comando criado daqui, a janela abre de novo na mesma aba
+  const [aberta, setAberta] = useState<null | 'analise' | 'reuniao'>(() => pegarReabrir(quadro, escopo))
   const [ocupado, setOcupado] = useState(false)
   const [erro, setErro] = useState('')
   const ultima = analises?.[0]
@@ -78,8 +80,11 @@ export function BotoesAnalise({ quadro, nomeQuadro, area, ir, faixa }: { quadro:
   )
 }
 
-const virarComando = (ir: (h: string) => void, titulo: string, descricao: string) => {
+const chaveLinha = (quem: string, oque: string) => quem + '|' + oque
+// dono 21/12: guarda de onde o comando veio, para o formulário e o comando criado mostrarem "Voltar"
+const virarComando = (ir: (h: string) => void, titulo: string, descricao: string, volta: { quadro: string; escopo: string; aba: 'analise' | 'reuniao'; nome: string; analise: string; linha: string }) => {
   try { sessionStorage.setItem('pre_item', JSON.stringify({ titulo: titulo.slice(0, 80), descricao })) } catch { /* */ }
+  guardarVolta({ ...volta, hash: location.hash || '#painel', saude: volta.quadro.startsWith('datasus_') ? volta.quadro.slice(8) : null })
   ir('#novo')
 }
 const SIT = { bom: ['Bom', 'verde'], atencao: ['Atenção', 'laranja'], critico: ['Crítico', 'vermelho'] } as const
@@ -113,7 +118,13 @@ function JanelaAnalise({ quadro, nomeQuadro, escopo, analises, aba, setAba, gera
   const [sitNome, sitCor] = SIT[a.situacao ?? 'atencao'] ?? SIT.atencao
   const r = a.reuniao
   const pedirR = async () => { setGerandoR(true); setErroR(''); try { await pedirReuniao(quadro, a.id, escopo) } catch (e) { setErroR((e as Error).message) } finally { setGerandoR(false) } }
-  const comando = (quem: string, oque: string, ate: string) => virarComando(ir, oque, `Da análise do time de ${nomeQuadro} (${dia(a.em)}): ${oque}. Cobrar de: ${quem}. Até: ${ate}.`)
+  const feitas = linhasFeitas(a.id)
+  const comando = (quem: string, oque: string, ate: string) => virarComando(ir, oque,
+    `${aba === 'reuniao' ? 'Da reunião com o time de técnicos' : 'Da análise do time'} de ${nomeQuadro} (${dia(a.em)}): ${oque}. ${aba === 'reuniao' ? 'Técnico' : 'Cobrar de'}: ${quem}. ${aba === 'reuniao' ? 'Prazo' : 'Até'}: ${ate}.`,
+    { quadro, escopo, aba, nome: nomeQuadro, analise: a.id, linha: chaveLinha(quem, oque) })
+  const botaoCmd = (quem: string, oque: string, ate: string) => feitas.has(chaveLinha(quem, oque))
+    ? <button className="ai-cmd feito" title="Já virou comando. Toque para criar outro." onClick={() => comando(quem, oque, ate)}>✓ Já virou comando</button>
+    : <button className="ai-cmd" onClick={() => comando(quem, oque, ate)}>Virar comando</button>
   return (
     <div className={'ai-veu' + (cheia ? ' cheia' : '')} role="dialog" aria-modal="true" aria-label={'Análise do time: ' + nomeQuadro}>
       <div className="ai-janela">
@@ -153,7 +164,7 @@ function JanelaAnalise({ quadro, nomeQuadro, escopo, analises, aba, setAba, gera
               <section className="ai-c"><h3>PRIORIDADES</h3>{lista(a.prioridades).sort((x, y) => x.ordem - y.ordem).map((p) => <div key={p.ordem} className="ai-pr"><span className={'n ' + (p.urgencia === 'urgente' ? 'r' : p.urgencia === 'alta' ? 'o' : 'b')}>{p.ordem}</span><p>{p.titulo}</p></div>)}</section>
               <section className="ai-c ai-l3"><h3>O QUE COBRAR</h3>
                 <table><thead><tr><th>De quem</th><th>O quê</th><th>Até</th><th /></tr></thead>
-                  <tbody>{lista(a.cobrar).map((c) => <tr key={c.quem + c.oque}><td>{c.quem}</td><td>{c.oque}</td><td>{c.ate}</td><td><button className="ai-cmd" onClick={() => comando(c.quem, c.oque, c.ate)}>Virar comando</button></td></tr>)}</tbody></table>
+                  <tbody>{lista(a.cobrar).map((c) => <tr key={c.quem + c.oque}><td>{c.quem}</td><td>{c.oque}</td><td>{c.ate}</td><td>{botaoCmd(c.quem, c.oque, c.ate)}</td></tr>)}</tbody></table>
                 <p className="ai-aviso">A análise é um auxílio. A decisão é do chefe.</p></section>
             </div>
           ) : !r ? (
@@ -167,12 +178,39 @@ function JanelaAnalise({ quadro, nomeQuadro, escopo, analises, aba, setAba, gera
               <section className="ai-c"><h3>NÃO PODE FICAR PARA DEPOIS</h3>{lista(r.nao_esperar).map((t) => <p key={t}><b>{t}</b></p>)}</section>
               <section className="ai-c ai-l3"><h3>AÇÕES PARA CADA TÉCNICO</h3>
                 <table><thead><tr><th>Técnico</th><th>Ação</th><th>Prazo</th><th /></tr></thead>
-                  <tbody>{lista(r.acoes).map((x) => <tr key={x.tecnico + x.acao}><td>{x.tecnico}</td><td>{x.acao}</td><td>{x.prazo}</td><td><button className="ai-cmd" onClick={() => comando(x.tecnico, x.acao, x.prazo)}>Virar comando</button></td></tr>)}</tbody></table></section>
+                  <tbody>{lista(r.acoes).map((x) => <tr key={x.tecnico + x.acao}><td>{x.tecnico}</td><td>{x.acao}</td><td>{x.prazo}</td><td>{botaoCmd(x.tecnico, x.acao, x.prazo)}</td></tr>)}</tbody></table></section>
               <section className="ai-c ai-l3"><h3>O QUE COBRAR NA PRÓXIMA REUNIÃO</h3>{lista(r.cobrar_proxima).map((t) => <p key={t}>{t}</p>)}
                 <p className="ai-aviso">Preparado em {hora(r.em)}. <button className="ai-link" disabled={gerandoR} onClick={() => void pedirR()}>{gerandoR ? 'Preparando…' : 'Preparar de novo'}</button>{erroR && ' ' + erroR}</p></section>
             </div>
           )}
         </div>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Dono 21/12: faixa "Voltar" no formulário do comando e no comando criado, quando ele veio do "Virar comando"
+ * da Análise do time ou da Reunião com o time de técnicos. Volta e reabre a janela, para criar os outros comandos.
+ */
+export function FaixaVoltaAnalise({ rota, ir }: { rota: string; ir: (h: string) => void }) {
+  const [v, setV] = useState(() => lerVolta())
+  useEffect(() => {
+    const atual = lerVolta()
+    // saiu para outra tela sem voltar: esquece a volta
+    if (atual && rota !== 'novo' && rota !== 'item') { esquecerVolta(); setV(null) } else setV(atual)
+  }, [rota])
+  if (!v || (rota === 'item' && !v.criado)) return null
+  const deReuniao = v.aba === 'reuniao'
+  const origem = deReuniao ? 'Reunião com o time de técnicos' : 'Análise do time'
+  return (
+    <div className="volta-analise" role="region" aria-label="Voltar para a análise">
+      <Icone n={deReuniao ? 'equipe' : 'ia'} t={20} />
+      <span><b>{v.criado ? 'Comando criado.' : `Este comando vem da ${origem}.`}</b><small>{v.nome}{v.criado ? ' · volte para criar os outros comandos' : ''}</small></span>
+      <div className="volta-analise-bts">
+        {deReuniao && <button onClick={() => voltar(ir, 'reuniao')}><Icone n="voltar" t={16} />Voltar à reunião</button>}
+        <button className={deReuniao ? 'sec' : ''} onClick={() => voltar(ir, 'analise')}><Icone n="voltar" t={16} />Voltar à análise</button>
+        <button className="x" aria-label="Fechar" onClick={() => { esquecerVolta(); setV(null) }}><Icone n="fechar" t={16} /></button>
       </div>
     </div>
   )

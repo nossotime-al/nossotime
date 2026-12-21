@@ -8,6 +8,7 @@ import { NovoAberto } from './Abertos'
 import { ComandoVoz, EscolhaComando, type EnvioComando, type PreLembrete } from './ComandoVoz'
 import { dispositivoAgora } from '../lib/bloqueio'
 import { Icone } from '../icones'
+import { comandoCriado } from '../lib/voltaAnalise'
 import { Repeticao } from './Repeticao'
 import { useFeriasOrgao } from '../lib/usarFerias'
 import { useAssuntos } from '../lib/usarAssuntos'
@@ -100,6 +101,8 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
       if (e.formato !== 'simples') void gerarEtapas(novo, o || undefined).catch(() => undefined)
     }
     if (modeloAtivo && modo === 'manual') void usouModelo(eu.id, modeloAtivo).catch(() => undefined)
+    // dono 21/12: veio do "Virar comando" da análise/reunião: marca a linha e mantém o "Voltar" no comando criado
+    comandoCriado()
     if (!id) { ir('#painel'); return }
     ir('#item/' + id)
   }
@@ -137,6 +140,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
           if (outraSec) {
             const p0 = doCampo(prazo); if (!p0) throw new Error('Defina o prazo.')
             await enviarParaSecretaria(eu, sec, minhaSec, { titulo: titulo.trim(), descricao: descricao.trim() || undefined, nivel, prazo: p0 })
+            comandoCriado()
             ir('#painel'); return
           }
           if (!escolhidos.length) throw new Error('Escolha para quem vai.')
