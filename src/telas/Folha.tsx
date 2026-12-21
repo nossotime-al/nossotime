@@ -1,4 +1,5 @@
 import { resumoCobrancas } from './Cobranca'
+import { SeloCobrado } from './SeloCobrado'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { cobrar, responderReuniao } from '../lib/dados'
 import { semPct, andamento, atrasado, falta, fechado, nomeFormato, percentual, quando, type Item, type Membro, type Reuniao } from '../lib/modelo'
@@ -64,7 +65,7 @@ function DetalheItem({ i, eu, membros, ir }: { i: Item; eu: Membro; membros: Mem
   if (cobr) campos.push(['Cobranças', `${cobr} cobrança${cobr > 1 ? 's' : ''}${i.ultima_cobranca ? ', a última em ' + quando(i.ultima_cobranca) : ''}${rc.total ? `. Tempo médio até ver: ${rc.mediaTexto}${rc.semVer ? ` · ${rc.semVer} ainda sem ver` : ''}` : ''}`])
   return (
     <>
-      <div className="fo-t"><small style={{ color: atr ? 'var(--alerta)' : undefined }}>{atr ? 'ATRASADO' : i.nivel === 'urgente' && !fechado(i) ? 'URGENTE' : nomeFormato(i).toUpperCase()}</small><b>{i.titulo}</b></div>
+      <div className="fo-t"><small style={{ color: atr ? 'var(--alerta)' : undefined }}>{atr ? 'ATRASADO' : i.nivel === 'urgente' && !fechado(i) ? 'URGENTE' : nomeFormato(i).toUpperCase()}</small><b>{i.titulo}</b><SeloCobrado i={i} /></div>
       {i.formato !== 'simples' && !semPct(i) && <div className="fo-barra"><i style={{ width: percentual(i) + '%' }} /></div>}
       <dl className="fo-campos">{campos.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
       {i.descricao && <p className="fo-desc">{i.descricao}</p>}

@@ -1,4 +1,5 @@
 import { entrarNaSecretaria } from '../lib/firebase'
+import { SeloCobrado } from './SeloCobrado'
 import { useEffect, useState } from 'react'
 import { escutarComandosFora, escutarSecretarias } from '../lib/dados'
 import { CIENCIA_DESDE, chefeMeMandou, cienciaDoItem, contagem } from '../lib/ciencia'
@@ -31,7 +32,7 @@ export function ChefeMandou({ eu, itens, membros, ir, de = 'chefe' }: { eu: Memb
       {lista.length > 0 && <div className="ci-cont cm-cont">{contagem(lista).map((c) => <span key={c.k} className={CL[c.k]}>{c.t(c.n)}</span>)}</div>}
       {ver.map((i) => (
         <button key={i.id} className={'cm-it ' + CL[i.nivel]} onClick={() => ir('#item/' + i.id)}>
-          <span className="cm-tags"><span className={'ci-tag ' + CL[i.nivel]}>{ROT[i.nivel]}</span>{i.formato !== 'simples' && <span className="ci-tag fmt">{etiquetaFormato(i)}</span>}</span>
+          <span className="cm-tags"><span className={'ci-tag ' + CL[i.nivel]}>{ROT[i.nivel]}</span>{i.formato !== 'simples' && <span className="ci-tag fmt">{etiquetaFormato(i)}</span>}<SeloCobrado i={i} curto /></span>
           <b>{i.titulo}</b>
           <small>{i.criador_assinatura || i.criador_nome} · prazo {dia(i.prazo)} · {i.ciencias?.[eu.id] ? <em className="cm-ok">ciência dada</em> : <em className="cm-sem">sem ciência</em>}</small>
         </button>
@@ -83,7 +84,7 @@ export function MeusComandos({ eu, itens, ir, semFora, titulo = 'Meus comandos' 
         const c = cienciaDoItem(i), atr = atrasado(i, agora)
         return (
           <button key={(i.org ?? '') + i.id} className={'cm-it ' + CL[i.nivel]} onClick={() => (i.org && !semFora && topo ? abrirNaSecretaria(i.org, i.id) : ir(i.org ? `#fora/${i.org}/${i.id}` : '#item/' + i.id))}>
-            <span className="cm-tags"><span className={'ci-tag ' + CL[i.nivel]}>{ROT[i.nivel]}</span>{atr && <span className="ci-tag atr">ATRASADO</span>}{i.formato !== 'simples' && <span className="ci-tag fmt">{etiquetaFormato(i)}</span>}</span>
+            <span className="cm-tags"><span className={'ci-tag ' + CL[i.nivel]}>{ROT[i.nivel]}</span>{atr && <span className="ci-tag atr">ATRASADO</span>}{i.formato !== 'simples' && <span className="ci-tag fmt">{etiquetaFormato(i)}</span>}<SeloCobrado i={i} curto /></span>
             <b>{i.titulo}</b>
             <small>Para {paraQuem(i)}{i.org_nome ? ` (${i.org_nome})` : ''} · prazo {dia(i.prazo)} · {situacao(i)}</small>
             {c.total > 0 && i.criado_em >= CIENCIA_DESDE && <small>Ciência: <em className={c.faltam.length ? 'cm-sem' : 'cm-ok'}>{c.deram.length} de {c.total}</em>{c.faltam.length > 0 && c.faltam.length <= 2 ? ` · falta ${c.faltam.map((n) => n.split(' ')[0]).join(' e ')}` : ''}</small>}

@@ -1,0 +1,12 @@
+/* Selo de cobrado (dono, 21/12, Modelo A): pílula vermelha abaixo do título, em todos os temas e perfis. */
+.selo-cobrado { display:inline-flex !important; align-items:center; gap:5px; width:auto !important; max-width:100%; margin:6px 0 0; padding:3px 9px; border-radius:999px;
+  background:#d1343a !important; color:#fff !important; font-size:11px; line-height:1.3; font-weight:700; letter-spacing:0; text-transform:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; vertical-align:middle; flex:none }
+.selo-cobrado b { font-weight:700; color:inherit !important; display:inline !important; font-size:inherit !important; margin:0 !important }
+.selo-cobrado i { font-style:normal; font-weight:500; opacity:.88; color:inherit !important; display:inline !important }
+.selo-cobrado .ic { flex:none; stroke:currentColor }
+/* em linha com outras etiquetas (l1 do cartão, cm-tags) não ganha margem de cima */
+.l1 .selo-cobrado, .cm-tags .selo-cobrado { margin:0 }
+/* quando fica sozinho numa linha de texto (pe-pri-t, cel-acao-txt, sc-linha) vira um bloco próprio */
+.pe-pri-t .selo-cobrado, .cel-acao-txt .selo-cobrado, .radar-abre .selo-cobrado, .sc-linha .selo-cobrado, .mg-cm .selo-cobrado, .fo-t .selo-cobrado, .resolvida .selo-cobrado { display:flex !important; width:max-content !important }
+@media (max-width: 380px) { .selo-cobrado i { display:none !important } }
+.ap-destaque > .selo-cobrado, .cel-cartao > .selo-cobrado { display:flex !important; width:max-content !important; margin:0 0 8px }

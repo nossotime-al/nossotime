@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { SeloCobrado } from './SeloCobrado'
 import { atrasado, cartao, ehChefe, fechado, quando, tituloChefe, nomeTipo, type Item, type Membro, type Reuniao } from '../lib/modelo'
 import { cobrancasPendentes, escutarConversas, responderReuniao } from '../lib/dados'
 import { chefeMeMandou, darCiencia, semCiencia } from '../lib/ciencia'
@@ -21,7 +22,7 @@ type P = {
   nomeOrg?: string; alertasTodas: boolean; verSaude: boolean
 }
 type Cor = 'verm' | 'ouro' | 'azul'
-type Acao = { k: string; cor: Cor; titulo: string; sub: string; botao: string; botaoCor: 'verm' | 'azul' | 'cinza'; agir: () => void | Promise<void>; abrir: () => void; texto?: string }
+type Acao = { k: string; cor: Cor; titulo: string; sub: string; botao: string; botaoCor: 'verm' | 'azul' | 'cinza'; agir: () => void | Promise<void>; abrir: () => void; texto?: string; item?: Item }
 
 const FUSO = 'America/Maceio'
 const dia = (ms: number) => new Date(ms).toLocaleDateString('pt-BR', { timeZone: FUSO })
@@ -75,12 +76,12 @@ export function InicioCelular({ eu, itens, membros, online, reunioes, ir, nomeOr
   const atrasados = meus.filter((i) => atrasado(i, agora)).sort((a, b) => a.prazo - b.prazo)
   for (const i of atrasados) if (!jaListado.has(i.id)) acoes.push({
     k: 'at' + i.id, cor: 'verm', titulo: i.titulo, sub: `Atrasado ${ha(i.prazo)}${i.responsavel_nome ? ' · ' + primeiro(i.responsavel_nome) : ''}`,
-    texto: i.descricao, botao: chefe ? 'Ver' : 'Abrir', botaoCor: 'verm', agir: () => abrirI(i), abrir: () => abrirI(i),
+    texto: i.descricao, botao: chefe ? 'Ver' : 'Abrir', botaoCor: 'verm', agir: () => abrirI(i), abrir: () => abrirI(i), item: i,
   })
   const hoje = meus.filter((i) => !atrasado(i, agora) && i.prazo && dia(i.prazo) === dia(agora))
   for (const i of hoje) if (!jaListado.has(i.id)) acoes.push({
     k: 'hj' + i.id, cor: 'azul', titulo: i.titulo, sub: `Vence hoje às ${hora(i.prazo)}${i.responsavel === eu.id ? ' · você é o responsável' : ''}`,
-    texto: i.descricao, botao: 'Abrir', botaoCor: 'azul', agir: () => abrirI(i), abrir: () => abrirI(i),
+    texto: i.descricao, botao: 'Abrir', botaoCor: 'azul', agir: () => abrirI(i), abrir: () => abrirI(i), item: i,
   })
 
   // ---------- números ----------
@@ -113,7 +114,7 @@ export function InicioCelular({ eu, itens, membros, online, reunioes, ir, nomeOr
   )
   const linhaAcao = (a: Acao) => (
     <div key={a.k} className={'cel-acao ' + a.cor} role="button" tabIndex={0} onClick={a.abrir} onKeyDown={(e) => { if (e.key === 'Enter') a.abrir() }}>
-      <span className="cel-acao-txt"><b>{a.titulo}</b><small>{a.sub}</small></span>
+      <span className="cel-acao-txt"><b>{a.titulo}</b><small>{a.sub}</small>{a.item && <SeloCobrado i={a.item} />}</span>
       {botaoAcao(a)}
     </div>
   )
@@ -142,7 +143,7 @@ export function InicioCelular({ eu, itens, membros, online, reunioes, ir, nomeOr
     const t = tipoDaAcao(a)
     return (
       <div key={a.k} className={'cel-acao ap-acao ' + a.cor} role="button" tabIndex={0} onClick={a.abrir} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); a.abrir() } }}>
-        <span className="cel-acao-txt"><em className={'ap-tag t-' + t.cor}>{t.nome}</em><b>{a.titulo}</b><small>{a.sub}</small></span>
+        <span className="cel-acao-txt"><em className={'ap-tag t-' + t.cor}>{t.nome}</em><b>{a.titulo}</b><small>{a.sub}</small>{a.item && <SeloCobrado i={a.item} />}</span>
         {botaoAcao(a)}
       </div>
     )
@@ -194,6 +195,7 @@ export function InicioCelular({ eu, itens, membros, online, reunioes, ir, nomeOr
           <article className={'ap-destaque ' + prim.cor} role="button" tabIndex={0} onClick={prim.abrir} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); prim.abrir() } }}>
             <span className="ap-destaque-cab"><em className={'ap-tag t-' + tp.cor}>{tp.nome}</em><small>1 de {n}</small><Ajuda chave="cel-acoes" /></span>
             <h3>{prim.titulo}</h3>
+            {prim.item && <SeloCobrado i={prim.item} />}
             <p>{prim.texto || prim.sub}</p>
             {prim.texto && <small className="ap-destaque-sub">{prim.sub}</small>}
             <span className="cel-cartao-acoes">{botaoAcao(prim)}{!['Ver', 'Abrir'].includes(prim.botao) && <button type="button" className="cel-btn cinza" onClick={(e) => { e.stopPropagation(); prim.abrir() }}>Abrir</button>}</span>
@@ -303,6 +305,7 @@ function ModeloB({ cab, chefe, acoes, botaoAcao, Mensagens, lista, abrirI, alert
             <article key={a.k} className={'cel-cartao ' + a.cor}>
               <small className="cel-cont">{k + 1} DE {Math.min(acoes.length, LIMITE_ABERTO)}</small>
               <h3>{a.titulo}</h3>
+              {a.item && <SeloCobrado i={a.item} />}
               <p>{a.texto || a.sub}</p>
               <span className="cel-cartao-acoes">{botaoAcao(a)}{!['Ver', 'Abrir'].includes(a.botao) && <button type="button" className="cel-btn cinza" onClick={a.abrir}>Abrir</button>}</span>
             </article>
