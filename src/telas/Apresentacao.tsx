@@ -291,17 +291,11 @@ export function BriefingApresentacao({ a: a0, r: r0, quadro, escopo, nome, ir }:
   )
 }
 
-const meses = (l: Apresentacao[]) => {
-  const m = new Map<string, Apresentacao[]>()
-  for (const x of l) { const k = new Date(x.em).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio', month: 'long', year: 'numeric' }).toUpperCase(); m.set(k, [...(m.get(k) ?? []), x]) }
-  return [...m]
-}
 /** Tela "Apresentações salvas" (#apresentacoes). */
 export function ApresentacoesSalvas({ ir }: { ir: (h: string) => void }) {
   const l = useApresentacoes()
   const [aberta, setAberta] = useState<Apresentacao | null>(null)
-  // 3 modelos da tela para o dono escolher (21/12); fica o escolhido
-  const modelo = (() => { try { return localStorage.getItem('apx_modelo') || 'A' } catch { return 'A' } })()
+  // dono 21/12 escolheu o Modelo C (mini telas) entre os 3 modelos
   const apagar = async (x: Apresentacao) => {
     const uid = auth.currentUser?.uid
     if (!uid) return
@@ -316,25 +310,6 @@ export function ApresentacoesSalvas({ ir }: { ir: (h: string) => void }) {
       {l === null ? <p className="dica">Carregando…</p> : !l.length ? (
         <div className="apx-vazio"><Icone n="documento" t={28} /><b>Nenhuma apresentação salva ainda</b><p>Abra a análise de um dado, vá em "Reunião com o time de técnicos" e toque em "Concordo, montar a apresentação".</p></div>
       ) : (
-        modelo === 'B' ? (
-          <div className="apx-tempo">
-            {meses(l).map(([mes, xs]) => (
-              <section key={mes}>
-                <h3>{mes}</h3>
-                {xs.map((x) => {
-                  const sit = x.analise?.situacao ?? 'atencao'
-                  return (
-                    <article key={x.id} className="apx-linha">
-                      <div className="apx-quando"><b>{new Date(x.em).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio', day: '2-digit' })}</b><small>{new Date(x.em).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio', month: 'short' }).replace('.', '').toUpperCase()}</small><small>{new Date(x.em).toLocaleTimeString('pt-BR', { timeZone: 'America/Maceio', hour: '2-digit', minute: '2-digit' })}</small></div>
-                      <button className="apx-linha-abre" onClick={() => setAberta(x)}><span className={'apx-chip c-' + sit}>{sit === 'bom' ? 'BOM' : sit === 'critico' ? 'CRÍTICO' : 'ATENÇÃO'}</span><b>{x.nome}</b><span className="apx-card-res">{x.analise?.resumo}</span><span className="apx-card-pe">Criada em {dataHora(x.em)} · {x.telas?.length ?? 0} telas</span><span className="apx-card-env">{lista(x.enviados).length ? `${lista(x.enviados).length} comandos enviados` : 'Comandos não enviados'}{x.proxima ? ` · próxima reunião ${dataHora(x.proxima.quando)}` : ''}</span></button>
-                      <div className="apx-card-bts"><button className="p" onClick={() => setAberta(x)}><Icone n="play" t={15} />Apresentar</button><button onClick={() => void apagar(x)}><Icone n="lixo" t={15} />Apagar</button></div>
-                    </article>
-                  )
-                })}
-              </section>
-            ))}
-          </div>
-        ) : modelo === 'C' ? (
           <div className="apx-grade apx-estante">
             {l.map((x) => {
               const sit = x.analise?.situacao ?? 'atencao', n0 = lista(x.analise?.numeros)[0]
@@ -351,28 +326,6 @@ export function ApresentacoesSalvas({ ir }: { ir: (h: string) => void }) {
               )
             })}
           </div>
-        ) : (
-        <div className="apx-grade">
-          {l.map((x) => {
-            const sit = x.analise?.situacao ?? 'atencao'
-            return (
-              <article key={x.id} className="apx-card">
-                <button className="apx-card-abre" onClick={() => setAberta(x)} aria-label={`Abrir a apresentação ${x.nome}`}>
-                  <span className={'apx-chip c-' + sit}>{sit === 'bom' ? 'BOM' : sit === 'critico' ? 'CRÍTICO' : 'ATENÇÃO'}</span>
-                  <b>{x.nome}</b>
-                  <span className="apx-card-res">{x.analise?.resumo}</span>
-                  <span className="apx-card-pe"><Icone n="relogio" t={14} />Criada em {dataHora(x.em)} · {x.telas?.length ?? 0} telas</span>
-                  <span className="apx-card-env">{lista(x.enviados).length ? `${lista(x.enviados).length} comandos enviados` : 'Comandos não enviados'}{x.proxima ? ` · próxima reunião ${dataHora(x.proxima.quando)}` : ''}</span>
-                </button>
-                <div className="apx-card-bts">
-                  <button className="p" onClick={() => setAberta(x)}><Icone n="play" t={15} />Apresentar</button>
-                  <button onClick={() => void apagar(x)} aria-label="Apagar"><Icone n="lixo" t={15} />Apagar</button>
-                </div>
-              </article>
-            )
-          })}
-        </div>
-        )
       )}
       {aberta && <TelaApresentacao d={aberta} fechar={() => setAberta(null)} />}
     </div>
