@@ -38,7 +38,7 @@ export type ConfigPainel = {
   /** altura escolhida para cada bloco (px), puxando a borda de baixo */
   alturas?: Record<string, number>
   /** B3-10: itens do banco postos no painel (item -> quando), efeitos por bloco, layout, cores, metas e números monitorados */
-  banco?: Record<string, { em: number }>
+  banco?: Record<string, { em: number; titulo?: string }>
   efeitos?: Record<string, string[]>
   layout?: string
   tema?: string

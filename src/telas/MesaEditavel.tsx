@@ -13,6 +13,7 @@ import { AdicionarAoPainel, CartaoFixado, IconeFixado } from './Fixados'
 import { pedirSenha } from './PedirSenha'
 import { CorpoComEfeitos, GavetaBanco } from './banco/Banco'
 import type { ItemBanco } from '../lib/banco'
+import { EVENTO_LIXEIRA, avisarQtdLixeira } from '../lib/lixeiraPainel'
 
 /*
  * Painel do jeito do cliente (pedido do dono, 30/11):
@@ -231,11 +232,14 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
 
   // Lixeira do painel (02/12): os blocos tirados ficam aqui, sempre à mão, para devolver com um toque
   const tirados = [...ocultos].filter((id) => porId.has(id) && criado(id))
-  const botaoLixo = <button className="org-lixo" onClick={() => setLixo(true)} aria-label={`Lixeira do painel, ${tirados.length} ${tirados.length === 1 ? 'bloco' : 'blocos'}`}>🗑️ Lixeira{tirados.length ? ` (${tirados.length})` : ''}</button>
+  // dono 21/12: o botão Lixeira saiu da barra do painel (para ganhar espaço) e foi para o menu (☰) do topo: "Lixeira do painel".
+  // O menu avisa com o evento abaixo; a contagem dos tirados vai junto para o menu mostrar.
+  useEffect(() => { const abre = () => setLixo(true); addEventListener(EVENTO_LIXEIRA, abre); return () => removeEventListener(EVENTO_LIXEIRA, abre) }, [])
+  useEffect(() => { avisarQtdLixeira(tirados.length); return () => avisarQtdLixeira(null) }, [tirados.length])
   const janelaLixo = lixo && (
     <div className="lixo-fundo" onClick={() => setLixo(false)}>
       <div className="lixo-caixa" role="dialog" aria-modal="true" aria-label="Lixeira do painel" onClick={(e) => e.stopPropagation()}>
-        <div className="lixo-t"><b>🗑️ Lixeira do painel</b><button onClick={() => setLixo(false)} aria-label="Fechar">✕</button></div>
+        <div className="lixo-t"><b><Icone n="lixeira" t={18} /> Lixeira do painel</b><button onClick={() => setLixo(false)} aria-label="Fechar">✕</button></div>
         <p className="lixo-dica">Os blocos e cartões que você tirou do painel. Toque para colocar de volta.</p>
         {tirados.length === 0 ? <p className="lixo-vazio">A lixeira está vazia.</p> : tirados.map((id) => {
           const fx = cfg.fixados?.[id]
@@ -247,7 +251,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
           })
           return (
             <div key={id} className="lixo-item">
-              <button className="fo-l" onClick={() => devolver(id)}><span><b>{porId.get(id)!.titulo}</b><small>Toque para devolver ao painel</small></span><i aria-hidden="true">↩</i></button>
+              <button className="fo-l" onClick={async () => { if (await pedirSenha(`Pôr "${porId.get(id)!.titulo}" de volta no seu painel.`)) devolver(id) }}><span><b>{porId.get(id)!.titulo}</b><small>Toque para devolver ao painel</small></span><i aria-hidden="true">↩</i></button>
               {(fx || criado) && <button className="mini perigo" onClick={apagar}>Apagar para sempre</button>}
             </div>
           )
@@ -258,8 +262,12 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
   // Dono 16/12: as páginas de dados vêm em faixas (4 a 20, 21 a 30, 31 a 50...), um botão por faixa, para sobrar espaço na barra.
   // Dentro de cada faixa, as páginas aparecem agrupadas pelo assunto (Saúde, Educação...).
   const faixas = FAIXAS_DADOS.map(([ini, fim]) => [ini, Math.min(fim, total)] as const).filter(([ini, fim]) => ini <= fim)
-  const rotuloFaixa = ([ini, fim]: readonly [number, number]) => (ini === fim ? `${ini} · Dados` : `${ini} a ${fim} · Dados`)
-  const navPaginas = (
+  // dono 21/12: em tela menor some o " · Dados" para a contagem caber fixa no topo, sem barra de rolar
+  const rotuloFaixa = ([ini, fim]: readonly [number, number]) => <>{ini === fim ? `${ini}` : `${ini} a ${fim}`}<span className="livro-dados-rot"> · Dados</span></>
+  // dono 21/12: o "Tela cheia" brigava com o sino no topo; quando a contagem está no topo, o botão vai para o grupo
+  // de botões do topo (cheia-slot, no lugar do botão de tela cheia das outras telas) e sai da contagem
+  const botaoCheia = (curto = false) => <button className={curto ? 'btn quieto btn-cheia' : 'livro-tela'} onClick={alternarCheio} title={cheio ? 'Sair da tela cheia' : 'Tela cheia'} aria-label={cheio ? 'Sair da tela cheia' : 'Tela cheia'}><Icone n={cheio ? 'tela-normal' : 'tela-cheia'} t={curto ? 18 : 16} />{!curto && <span>{cheio ? 'Sair da tela cheia' : 'Tela cheia'}</span>}</button>
+  const navPaginas = (noTopo = false) => (
     <nav className="livro-nav" aria-label="Páginas do painel">
       <button className="livro-seta" disabled={pagina <= 1} onClick={() => irPagina(pagina - 1)} aria-label="Página anterior">‹</button>
       {Array.from({ length: PAGINAS }, (_, k) => <button key={k} className={'livro-num' + (k + 1 === pagina ? ' on' : '')} title={'Página ' + (k + 1)} aria-label={'Página ' + (k + 1)} aria-current={k + 1 === pagina ? 'page' : undefined} onClick={() => irPagina(k + 1)}>{k + 1}</button>)}
@@ -274,7 +282,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
         </div></div>, document.body)}
       </div>)}
       <button className="livro-seta" disabled={pagina >= total} onClick={() => irPagina(pagina + 1)} aria-label="Próxima página">›</button>
-      <button className="livro-tela" onClick={alternarCheio} title={cheio ? 'Sair da tela cheia' : 'Tela cheia'} aria-label={cheio ? 'Sair da tela cheia' : 'Tela cheia'}><Icone n={cheio ? 'tela-normal' : 'tela-cheia'} t={16} /><span>{cheio ? 'Sair da tela cheia' : 'Tela cheia'}</span></button>
+      {!noTopo && botaoCheia()}
     </nav>
   )
   const naCima = (normal ? [] : cfg.topo ?? []).filter((id) => porId.has(id) && !ocultos.has(id))
@@ -284,17 +292,15 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
           {naCima.map((id) => <div key={id} className={'peca topo-peca' + (arr?.id === id ? ' pega' : '')} data-peca={id} {...maos(id)}><div className="peca-corpo"><ProtecaoBloco titulo={porId.get(id)!.titulo}>{porId.get(id)!.no}</ProtecaoBloco></div></div>)}
           {!naCima.length && arr && <span className="topo-dica">Solte aqui para fixar na barra de cima</span>}
         </div>
-        {!normal && !(slotPaginas && !cheio) && navPaginas}
+        {!normal && !(slotPaginas && !cheio) && navPaginas()}
       {editando ? <>
         <span className="org-dica">Arraste pela alça <Ic d={ALCA} /> ou use as setas. Tirar pede a senha.</span>
         <button onClick={() => setAdd(true)}><Ic d="M12 5v14M5 12h14" />Adicionar</button>
         <button onClick={() => { if (window.confirm("Voltar os blocos principais ao layout normal?")) mudarPainel((c) => ({ ...c, pos: {} })) }}>Restaurar posições</button>
         <button className="primario" onClick={() => setEditando(false)}>Pronto</button>
-        {botaoLixo}
       </> : <>
         <button onClick={() => setAdd(true)}><Ic d="M12 5v14M5 12h14" />Adicionar ao painel</button>
-        {!normal && !travado && <button onClick={() => setGaveta(true)}><Ic d="M4 6h16M4 12h16M4 18h10M18 16v4M16 18h4" />Banco</button>}
-        {botaoLixo}
+        {!normal && !travado && <button onClick={async () => { if (await pedirSenha('Abrir o Banco do painel.')) setGaveta(true) }}><Ic d="M4 6h16M4 12h16M4 18h10M18 16v4M16 18h4" />Banco</button>}
       </>}
     </div>
   )
@@ -331,6 +337,18 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
   // numeração das páginas na barra mais alta do app (dono 08/12)
   const [slotPaginas, setSlotPaginas] = useState<HTMLElement | null>(null)
   useEffect(() => { setSlotPaginas(document.getElementById('paginas-slot')) }, [])
+  const [slotCheia, setSlotCheia] = useState<HTMLElement | null>(null)
+  useEffect(() => { setSlotCheia(document.getElementById('cheia-slot')) }, [])
+  // dono 21/12: a contagem nunca passa por cima do sino; se não couber, ela se aperta em degraus (1 a 3)
+  useEffect(() => {
+    const sl = slotPaginas; if (!sl || normal || cheio) return
+    const ajustar = () => {
+      for (let d = 0; d <= 3; d++) { sl.dataset.aperto = String(d); if (sl.scrollWidth <= sl.clientWidth + 1) return }
+    }
+    ajustar()
+    const ro = new ResizeObserver(ajustar); ro.observe(sl.parentElement ?? sl)
+    return () => { ro.disconnect(); delete sl.dataset.aperto }
+  }, [slotPaginas, normal, cheio, total, pagina])
   useEffect(() => { setSlot(document.getElementById('lateral-slot')) }, [])
   if (max) return (
     <div className={classe + ' mesa-maximizada'}>
@@ -373,8 +391,9 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
       {slot && naBarra.length > 0 && createPortal(<div className="lat-pecas">{naBarra.map((id) => <div key={id} className={'peca lat-peca' + (arr?.id === id ? ' pega' : '')} data-peca={id} {...maos(id)}><div className="peca-corpo"><ProtecaoBloco titulo={porId.get(id)!.titulo}>{porId.get(id)!.no}</ProtecaoBloco></div></div>)}</div>, slot)}
       {antes}
       {!naDados && barra()}
-      {naDados && cheio && <div className="org-barra">{navPaginas}</div>}
-      {!normal && slotPaginas && !cheio && createPortal(navPaginas, slotPaginas)}
+      {naDados && cheio && <div className="org-barra">{navPaginas()}</div>}
+      {!normal && slotPaginas && !cheio && createPortal(navPaginas(true), slotPaginas)}
+      {!normal && slotPaginas && slotCheia && !cheio && createPortal(botaoCheia(true), slotCheia)}
       {foco && <div className="bk-foco-faixa">◎ Foco: só o que pede ação agora está na tela.<button type="button" onClick={() => mudarPainel((c) => ({ ...c, foco: undefined }))}>Sair do foco</button></div>}
       {naDados ? <div className="pagina-dados"><ProtecaoBloco titulo={paginaDados?.nome} chave={paginaDados?.id}>{paginaDados?.no}</ProtecaoBloco></div> : COLS.map((c) => (
         <div key={c} className={'mesa-col mesa-' + c + (colClasse?.[c] ? ' ' + colClasse[c] : '') + (arr?.col === c && !arr.alvo ? ' alvo-col' : '')} data-col={c}>

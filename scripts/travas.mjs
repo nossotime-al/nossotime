@@ -1438,6 +1438,23 @@ await import('../src/chamada/trava.mjs')
     && /Chuva e defesa civil: avisos do INMET/.test(ler('functions/testar-dados-publicos.js')))
 }
 
+// Dono 21/12: só pede (cobra) apoio pelo Time em Campo quem tem a autoridade dada no Time ADM (Acessos > Cobrar apoio) ou é ADM da secretaria.
+{
+  const rg = ler('scripts/regras.mjs'), to = ler('firebase/timeoperacao.rules.json')
+  trava('Pedido de apoio do Time em Campo só com a autoridade de cobrar apoio (cobra_apoio) ou ADM da secretaria; ninguém se dá a autoridade pelo convite',
+    /const deTimeEmCampo = `\(\$\{tcDe\("newData\.child\('de_org'\)"\)\} && newData\.child\('de_org'\)\.val\(\) !== \$org && \$\{cobraApoio\}\)`/.test(rg)
+    && /child\('cobra_apoio'\)\.val\(\) === true \|\| \$\{tcEu\}\.child\('role'\)\.val\(\) === 'adm_operacao'/.test(rg)
+    && to.includes("!newData.child('cobra_apoio').exists()") && ler('scripts/testar-regras-cobrar-apoio.mjs').includes('vistoriador SEM autoridade pede apoio'))
+}
+
+// Dono 21/12: criar com IA (Por voz) é só dos gabinetes e chefes; Servidor(a) não vê nem consegue pela função
+{
+  const ni = ler('src/telas/NovoItem.tsx'), cv = ler('functions/comandoVoz.js')
+  trava('Criar com IA: Servidor(a) não vê o Por voz (vai direto ao manual) e a função recusa quem não é gabinete ou chefe',
+    /const comIa = nucleo/.test(ni) && /\(\) => \(comIa && dispositivoAgora\(\) === 'celular'/.test(ni) && /modo === 'voz' && comIa/.test(ni)
+    && /NUCLEO\.has\(m\.tipo\)/.test(cv) && !/NUCLEO = new Set\(\[[^\]]*'setor'/.test(cv))
+}
+
 // Selo de cobrado (dono, 21/12): todo cartão aberto já cobrado mostra o selo, em todos os painéis e perfis.
 {
   const mo = ler('src/lib/modelo.ts'), se = ler('src/telas/SeloCobrado.tsx')
@@ -1464,6 +1481,25 @@ await import('../src/chamada/trava.mjs')
   trava('Briefing da apresentação: tudo editável e apagável antes de aprovar (ações, técnicos, prazos, números, listas)',
     /Ajustar o conteúdo/.test(ap) && /function ListaEd/.test(ap) && (ap.match(/<ListaEd /g) ?? []).length >= 5
     && /Apagar a ação/.test(ap) && /Acrescentar ação/.test(ap) && /Apagar o número/.test(ap) && /reuniao: r, telas/.test(ap))
+}
+
+// Dono 21/12: a contagem das páginas fica fixa no topo, sem barra de rolar; "Sala de Comando" e "Início" saem do topo (Sala segue no menu)
+{
+  const app = ler('src/App.tsx'), css = ler('src/estilo.css'), me = ler('src/telas/MesaEditavel.tsx')
+  const topo = app.slice(app.indexOf('<div className="topo-acoes">'), app.indexOf('</header>'))
+  trava('Topo do painel: contagem das páginas fixa, sem barra de rolar e sem os botões Sala de Comando e Início',
+    topo.length > 0 && !/sala-btn|btn-inicio|href="#sala"/.test(topo) && /href="#sala" className="menu-item/.test(app)
+    && /\.paginas-slot \{[^}]*overflow:visible/.test(css) && !/\.paginas-slot \{[^}]*overflow-x:auto/.test(css)
+    && /className="livro-dados-rot"/.test(me) && /\.paginas-slot \.livro-dados-rot \{ display:none \}/.test(css))
+}
+
+// Dono 21/12: Lixeira saiu da barra do painel (fica no menu) e o "Tela cheia" do painel não briga mais com o sino no topo
+{
+  const app = ler('src/App.tsx'), css = ler('src/estilo.css'), me = ler('src/telas/MesaEditavel.tsx')
+  trava('Painel: Lixeira só no menu do topo e Tela cheia separada do sino',
+    !/className="org-lixo"|botaoLixo/.test(me) && /abrirLixeiraPainel\(\)/.test(app) && /Lixeira do painel/.test(app)
+    && /id="cheia-slot"/.test(app) && /createPortal\(navPaginas\(true\), slotPaginas\)/.test(me) && /\{!noTopo && botaoCheia\(\)\}/.test(me)
+    && /\.topo-acoes \{ flex:none; position:relative; z-index:2 \}/.test(css) && /dataset\.aperto/.test(me))
 }
 
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }

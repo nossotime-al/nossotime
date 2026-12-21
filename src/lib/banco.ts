@@ -6,14 +6,14 @@ import { mudarPainel } from './meuPainel'
  * Fica guardado no painel da pessoa (paineis/{uid}): banco, efeitos, layout, tema, metas e monitorados.
  * Só no computador: o celular tem a tela própria (dono 07/12: celular fechado).
  */
-export type GrupoBanco = 'comandos' | 'campo' | 'dados' | 'agenda' | 'chefe' | 'cargo' | 'botoes'
+export type GrupoBanco = 'comandos' | 'campo' | 'timecampo' | 'resolve' | 'dados' | 'agenda' | 'chefe' | 'cargo' | 'botoes'
 /** topo = Prefeito/Governador, Vice e o Gabinete deles; vice = só os Vices; sec = Secretário(a) e o Gabinete dele */
 export type Cargo = 'topo' | 'vice' | 'sec'
 export type ItemBanco = { id: string; titulo: string; texto: string; grupo: GrupoBanco; ia?: boolean; areas?: string[]; col?: 'resumo' | 'meio' | 'lado'; cargos?: Cargo[]; esfera?: 'estado' | 'municipio'; efeitos?: string[] }
 
 export const GRUPOS: { id: GrupoBanco; nome: string }[] = [
   { id: 'comandos', nome: 'Comandos e equipe' },
-  { id: 'campo', nome: 'Vistorias e Time em Campo' },
+  { id: 'resolve', nome: 'Chamados (Time Resolve)' },
   { id: 'dados', nome: 'Dados públicos' },
   { id: 'agenda', nome: 'Agenda e reuniões' },
   { id: 'chefe', nome: 'Visão do chefe' },
@@ -40,9 +40,9 @@ export const CARTOES: ItemBanco[] = [
   C('campo', 'mapa-vistorias', 'Mapa das vistorias', 'Onde foram as vistorias, com a cor da nota.'),
   C('campo', 'ambientes', 'Ambientes mais ruins', 'Os ambientes que mais aparecem como péssimos.'),
   C('campo', 'sem-vistoria', 'Unidades sem vistoria', 'Unidades sem visita há mais de 30, 60 ou 90 dias.'),
-  C('campo', 'reincidentes', 'Chamados reincidentes', 'O mesmo problema voltando na mesma unidade.'),
-  C('campo', 'antes-depois', 'Antes e depois', 'Fotos dos chamados resolvidos, passando sozinhas.'),
-  C('campo', 'conserto', 'Tempo de conserto', 'Média de dias até resolver um chamado, por tipo de problema.'),
+  C('resolve', 'reincidentes', 'Chamados reincidentes', 'O mesmo problema voltando na mesma unidade.'),
+  C('resolve', 'antes-depois', 'Antes e depois', 'Fotos dos chamados resolvidos, passando sozinhas.'),
+  C('resolve', 'conserto', 'Tempo de conserto', 'Média de dias até resolver um chamado, por tipo de problema.'),
   C('campo', 'em-campo', 'Equipes em campo hoje', 'Quem fez vistoria ou visita hoje.'),
   C('campo', 'formularios', 'Formulários do mês', 'Visitas de cada formulário das equipes e quantas deram problema.'),
   C('campo', 'fora', 'Vistorias fora da unidade', 'Vistorias com a foto de chegada tirada longe da unidade.'),
@@ -79,6 +79,34 @@ export const CARTOES: ItemBanco[] = [
   C('cargo', 'me-cobrou', 'O que o chefe me cobrou', 'Cobranças do Prefeito ou do Governador para você.', { cargos: ['sec'] }),
 ]
 
+/*
+ * Parte "Time em Campo" do banco (dono 21/12): um lugar só dela, numa aba própria da gaveta.
+ * Grupos dentro da aba: o que o Painel da rede do Time em Campo mostrava, os formulários e a visão do chefe.
+ * Os cartões de vistoria que já existiam ('campo') também ficam nesta aba.
+ */
+export const GRUPOS_CAMPO: { id: string; nome: string; ids: string[] }[] = [
+  { id: 'rede', nome: 'Situação da rede (inspeção)', ids: ['tc-ranking', 'tc-resolver', 'tc-problemas', 'tc-regioes', 'tc-faltam', 'tc-visitadas', 'tc-relatorios'] },
+  { id: 'vistorias', nome: 'Vistorias', ids: ['unidades-nota', 'piorou', 'melhorou', 'mapa-vistorias', 'ambientes', 'sem-vistoria', 'em-campo', 'fora'] },
+  { id: 'equipe', nome: 'Equipes e o seu painel', ids: ['tc-secretarias', 'tc-vistoriadores', 'tc-meu-painel', 'tc-formularios', 'formularios'] },
+]
+const T = (id: string, titulo: string, texto: string, extra: Partial<ItemBanco> = {}) => C('timecampo', id, titulo, texto, extra)
+export const CARTOES_CAMPO: ItemBanco[] = [
+  T('tc-ranking', 'Ranking das unidades', 'Unidades da pior para a melhor, pela última inspeção: péssimas, regulares e boas.'),
+  T('tc-resolver', 'O que resolver primeiro', 'Ambientes péssimos na última inspeção de cada unidade.'),
+  T('tc-problemas', 'Principais problemas', 'Os tipos de problema que mais aparecem nos ambientes (elétrica, telhado, limpeza...).'),
+  T('tc-regioes', 'Situação por região', 'Média de cada região (bairro, RA ou distrito), da pior para a melhor.'),
+  T('tc-faltam', 'Unidades que faltam', 'Unidades que nunca tiveram inspeção e quanto da rede já foi visitada.'),
+  T('tc-visitadas', 'Visitas do mês', 'Vistorias concluídas no mês, unidades e vistoriadores.', { efeitos: ['mini'] }),
+  T('tc-relatorios', 'Relatórios das vistorias', 'As últimas vistorias concluídas, com o relatório no Time em Campo.'),
+  T('tc-secretarias', 'Secretarias em campo', 'Cada secretaria: vistorias e formulários do mês e unidades péssimas.', { cargos: ['topo'] }),
+  T('tc-vistoriadores', 'Quem foi a campo', 'Vistorias e formulários de cada pessoa no mês.'),
+  T('tc-meu-painel', 'Meu painel do Time em Campo', 'O que você fixou dentro do Time em Campo, aqui no painel.'),
+  T('tc-formularios', 'Formulários configurados', 'Os formulários que cada secretaria tem no Time em Campo e os que ficaram parados no mês.'),
+]
+/** Cartão de um formulário do Time em Campo: id "tcf-{formulário}". O nome vem de quem pôs (fica guardado no painel). */
+export const ehFormCampo = (id: string) => id.startsWith('tcf-')
+export const itemFormCampo = (form: string, nome: string, area?: string): ItemBanco => T('tcf-' + form, nome, `Formulário do Time em Campo${area ? ' · ' + area : ''}: visitas do mês, quantas deram problema e os índices.`)
+
 export const BOTOES: ItemBanco[] = [
   C('botoes', 'b-cobrar', 'Cobrar todos os atrasados', 'Manda cobrança para cada responsável atrasado.'),
   C('botoes', 'b-ciencia', 'Pedir ciência de quem falta', 'Reenvia o aviso para quem ainda não deu ciência.'),
@@ -97,8 +125,9 @@ export const BOTOES: ItemBanco[] = [
   C('botoes', 'b-explicar', 'Explicar esta página', 'Resume o momento da secretaria em poucas linhas.', { ia: true }),
   C('botoes', 'b-atualizar', 'Atualizar tudo', 'Busca de novo os dados públicos e a página.'),
 ]
-export const TODOS_BANCO = [...CARTOES, ...BOTOES]
-export const itemBanco = (id: string) => TODOS_BANCO.find((x) => x.id === id)
+export const TODOS_BANCO = [...CARTOES, ...CARTOES_CAMPO, ...BOTOES]
+/** titulo: o nome guardado no painel (cartões de formulário, que não estão na lista fixa). */
+export const itemBanco = (id: string, titulo?: string) => TODOS_BANCO.find((x) => x.id === id) ?? (ehFormCampo(id) ? itemFormCampo(id.slice(4), titulo || 'Formulário do Time em Campo') : undefined)
 /** O Secretário vê só os itens da área dele; Prefeito, Governador e Gabinete veem todos. */
 export function servePara(b: ItemBanco, area: string | null, cargo: Cargo, estado: boolean) {
   if (b.areas && area != null && !b.areas.includes(area)) return false
@@ -159,11 +188,11 @@ export const TEMAS: { id: string; titulo: string; fundo: string; cartao: string;
 ]
 
 /** Põe um item do banco numa página (1, 2 ou 3). */
-export function porNoBanco(item: string, pagina: number) {
+export function porNoBanco(item: string, pagina: number, titulo?: string) {
   const id = 'bk-' + item
   mudarPainel((c) => ({
     ...c,
-    banco: { ...(c.banco ?? {}), [item]: { em: Date.now() } },
+    banco: { ...(c.banco ?? {}), [item]: titulo ? { em: Date.now(), titulo } : { em: Date.now() } },
     paginas: { ...(c.paginas ?? {}), [id]: pagina },
     ocultos: (c.ocultos ?? []).filter((x) => x !== id),
   }))

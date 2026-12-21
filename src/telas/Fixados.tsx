@@ -183,8 +183,10 @@ export function AdicionarAoPainel({ fechar, coluna, todas, nomeOrg, aoEscolher }
   const sem = (x: string) => x.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
   const filtro = sem(busca.trim())
   const cfgP = useMeuPainel()
-  const escolher = (o: Opcao) => {
+  // dono 21/12: todo cartão, ao pôr no painel (ou num espaço da Sala), pede a senha de 6 dígitos
+  const escolher = async (o: Opcao) => {
     const ja = Object.values(cfgP.fixados ?? {}).some((x) => chaveFixado(x) === chaveFixado({ tipo: o.tipo, org: sec.org, ref: o.ref }))
+    if ((aoEscolher || !ja) && !(await pedirSenha(aoEscolher ? `Pôr "${o.titulo}" neste espaço da Sala de Comando.` : `Pôr "${o.titulo}" no seu painel.`))) return
     const id = fixar({ tipo: o.tipo, org: sec.org, ref: o.ref, titulo: o.titulo, sub: lista.length > 1 || o.tipo === 'unidade' || o.tipo === 'item' ? sec.nome : '' }, coluna)
     if (aoEscolher) { aoEscolher(id); fechar(); return }
     setFeito(ja ? `"${o.titulo}" já está no seu painel.` : `"${o.titulo}" foi para o seu painel.`)

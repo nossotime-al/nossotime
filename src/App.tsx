@@ -16,6 +16,7 @@ import { assinatura, cartao, cargoChefe, definirEsfera, nomeGoverno, nomeTipo, e
 import { RelatorioSemanal, relatorioItens } from './telas/Relatorio'
 import { RankingMes } from './telas/RankingMes'
 import { LoginTV } from './telas/LoginTV'
+import { abrirLixeiraPainel, useQtdLixeira } from './lib/lixeiraPainel'
 import { Antessala } from './telas/Antessala'
 import { LembretePerfil } from './telas/LembretePerfil'
 import { HistoricoTrimestre } from './telas/HistoricoTrimestre'
@@ -315,6 +316,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   else tela = <Painel eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} veTudo={veTudo} nomeOrg={nomeOrg} todas={modoPrefeitura} dados={paginasDados} />
   if (['caixa', 'reunioes', 'reuniao', 'item', 'chat', 'ajustes', 'adm', 'avisos', 'prefeitura', 'complementos', 'ranking', 'historico'].includes(rota)) tela = <Arrastavel key={rota} chave={'tela:' + rota}>{tela}</Arrastavel>
   // Telas que já têm o próprio botão de tela cheia: painel (páginas), Dados públicos e Todas as secretarias
+  const qtdLixeira = useQtdLixeira()
   const temCheiaPropria = !rota || rota === 'painel' || rota === 'painel2' || rota === 'premium' || rota === 'relatorio-semanal' || (rota === 'dados' && veDados) || (rota === 'prefeitura' && Boolean(modoPrefeitura))
   const cheiaGeral = telaCheia.cheia && !temCheiaPropria
   useEffect(() => { if (temCheiaPropria && telaCheia.cheia) telaCheia.sair() }, [temCheiaPropria])
@@ -348,11 +350,12 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
         {/* numeração das páginas do painel (1, 2, 3 e "4 a 10 · Dados") na barra mais alta, só no computador (dono 08/12) */}
         {(rota === 'painel' || rota === 'painel2') && <div id="paginas-slot" className="paginas-slot" />}
         <div className="topo-acoes">
-          {(veTudo || gabinete) && <a href="#sala" className="so-desktop btn sala-btn"><Icone n="sala" t={18} /> Sala de Comando</a>}
+          {/* dono 21/12: saem do topo os botões "Sala de Comando" e "Início" para a contagem das páginas caber fixa, sem barra de rolar.
+              A Sala de Comando segue no menu; o início segue na marca (logo) do topo. */}
           {veDados && <a href="#apresentacoes" className="so-desktop btn quieto btn-apres" title="Apresentações salvas"><Icone n="tv" t={18} /><span>Apresentações</span></a>}
-          {/* botão Início visível (pedido do dono 30/11: a logo sozinha o usuário não identifica) */}
-          <a href="#painel" className="btn quieto btn-inicio" title="Tela inicial" aria-label="Ir para a tela inicial" onClick={() => { setMenuAberto(false); scrollTo(0, 0) }}><Icone n="painel" t={18} /><span>Início</span></a>
           <SinoNotificacoes uid={eu.id} lista={notificacoes} ir={ir} />
+          {/* dono 21/12: no painel, o botão de tela cheia fica aqui (cheia-slot), separado do sino, e não mais na contagem das páginas */}
+          {(rota === 'painel' || rota === 'painel2') && <span id="cheia-slot" className="cheia-slot" />}
           {!temCheiaPropria && <button className="btn quieto btn-cheia" onClick={telaCheia.alternar} title="Tela cheia" aria-label="Tela cheia"><Icone n="tela-cheia" t={18} /></button>}
           <BotaoAtualizar className="btn quieto" />
           <button className="btn quieto menu-btn" aria-label="Menu" title="Menu" aria-expanded={menuAberto} onClick={() => setMenuAberto(!menuAberto)}><Icone n="menu" t={20} />{!alertasOk && (suportado() || precisaGuiaIphone()) && <i className="ponto" />}</button>
@@ -380,6 +383,8 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
               </>}
               {!noCelular && veAntessala && <a href="#antessala" className="menu-item"><Icone n="tv" t={20} />Antessala do(a) {cargoChefe()}<Ajuda chave="antessala" /></a>}
               {enviaAvisos && <a href="#avisos" className="menu-item"><Icone n="avisos" t={20} />Avisos<Ajuda chave="avisos" /></a>}
+              {/* dono 21/12: a Lixeira saiu da barra do painel para ganhar espaço na tela; fica aqui no menu */}
+              {(rota === 'painel' || rota === 'painel2') && qtdLixeira !== null && <button className="menu-item" onClick={() => { setMenuAberto(false); abrirLixeiraPainel() }}><Icone n="lixeira" t={20} />Lixeira do painel{qtdLixeira > 0 && <span className="menu-conta">{qtdLixeira}</span>}</button>}
               <a href="#ajustes" className="menu-item"><Icone n="config" t={20} />Configurações<Ajuda chave="ajustes" /></a>
               {/* B3-07 (dono 07/12, Modelo A): o celular é só para agir; dados, ADM e antessala ficam no computador */}
               {noCelular && (veDados || adm || veAntessala) && <p className="balao-pc">Para mais configurações e dados, acesse pela tela do seu computador.<Ajuda chave="cel-pc" /></p>}

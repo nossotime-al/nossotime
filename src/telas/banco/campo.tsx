@@ -1,0 +1,236 @@
+import { useEffect, useState } from 'react'
+import { onValue, ref } from 'firebase/database'
+import { db } from '../../lib/firebase'
+import { numBR } from '../../lib/numero'
+import { mesBanco } from '../../lib/banco'
+import { formulariosDaArea, indicesDe, respostaRuim, type ModeloFormulario, type Resposta } from '../../lib/formulariosCatalogo'
+import { areaDoOrgao } from '../DadosTela'
+import { Aguarda, Barras, Lista, Nums, corNota, indice, notaDe, useVistorias, type Saida, type Vis } from './cartoes'
+import { useBanco, useDosOrgaos } from './dados'
+
+/*
+ * Banco do painel, parte "Time em Campo" (dono 21/12): cartões só do Time em Campo, para o Governador, o Prefeito e o
+ * Secretário porem e tirarem quando quiserem. Mostram o que cada chefe já tem no Time em Campo:
+ *  - o que o antigo Painel da rede do Time em Campo mostrava (ranking, problemas, ambientes péssimos, por região, faltam,
+ *    visitadas, relatórios), que saiu de lá em 08/12 (Time em Campo só coleta);
+ *  - os formulários configurados para cada secretaria no Time ADM (um cartão por formulário);
+ *  - o "Meu painel" que a pessoa montou dentro do Time em Campo.
+ * Regra dos 4 chefes: Governador/Prefeito e o Gabinete veem todas as secretarias; o Secretário só a dele (useBanco().orgs).
+ * Sem chamados aqui: chamados são do Time Resolve (dono 08/12).
+ */
+const SITE = 'https://timeemcampo.site'
+const abrirCampo = (h = '') => window.open(SITE + h, '_blank', 'noopener')
+const dataBR = (d?: string) => (d ?? '').split('-').reverse().join('/')
+const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0)
+const curto = (t: string, n = 34) => (t.length > n ? t.slice(0, n - 1) + '…' : t)
+const mesIso = () => { const m = mesBanco(); const f = (t: number) => new Date(t).toLocaleDateString('sv-SE', { timeZone: 'America/Maceio' }); return { ...m, de: f(m.ini), ate: f(m.fim - 1) } }
+
+/** Última vistoria concluída de cada unidade (o que o ranking do Time em Campo usava). */
+function useUltimas() {
+  const v = useVistorias()
+  const ult = [...v.porUnidade.values()].map((l) => l[0])
+  return { ...v, ult }
+}
+
+function Ranking(): Saida {
+  const { ult, nome, pronto } = useUltimas()
+  const { orgs } = useBanco()
+  if (!pronto) return { corpo: <Aguarda t="Carregando as vistorias…" /> }
+  const l = [...ult].sort((a, b) => indice(b) - indice(a))
+  const conta = (n: string) => l.filter((v) => notaDe(indice(v)) === n).length
+  return {
+    corpo: <><Nums l={[{ v: conta('Péssima'), r: 'péssimas', c: 'verm' }, { v: conta('Regular'), r: 'regulares', c: 'ouro' }, { v: conta('Boa'), r: 'boas', c: 'verde' }]} />
+      <Lista vazio="Nenhuma vistoria concluída ainda." l={l.map((v) => ({ t: nome(v), s: [orgs.length > 1 ? v.org_nome : '', dataBR(v.inspected_on)].filter(Boolean).join(' · '), d: notaDe(indice(v)), c: corNota(indice(v)) }))} /></>,
+    valor: conta('Péssima'), alerta: conta('Péssima') > 0,
+  }
+}
+
+/** Categorias de problema (ambientes regulares ou péssimos) na última vistoria de cada unidade. */
+function Problemas(): Saida {
+  const { ult, pronto } = useUltimas()
+  if (!pronto) return { corpo: <Aguarda t="Carregando as vistorias…" /> }
+  const c = new Map<string, number>()
+  for (const v of ult) for (const a of v.rooms ?? []) if (a.situacao === 'Péssimo' || a.situacao === 'Regular') { const k = a.categoria_problema || 'Sem categoria'; c.set(k, (c.get(k) ?? 0) + 1) }
+  const l = [...c].sort((a, b) => b[1] - a[1])
+  return {
+    corpo: l.length ? <Barras cor="ouro" l={l.slice(0, 6).map(([r, v]) => ({ r: curto(r, 12), v }))} /> : <p className="bk-vazio">Nenhum problema na última vistoria das unidades.</p>,
+    verso: <Lista vazio="Nenhum problema." l={l.map(([t, n]) => ({ t, d: `${n} ambiente${n > 1 ? 's' : ''}`, c: 'ouro' }))} />,
+  }
+}
+
+/** Ambientes péssimos na última vistoria: o que resolver primeiro. */
+function Resolver(): Saida {
+  const { ult, nome, pronto } = useUltimas()
+  const { orgs } = useBanco()
+  if (!pronto) return { corpo: <Aguarda t="Carregando as vistorias…" /> }
+  const l = ult.flatMap((v) => (v.rooms ?? []).filter((a) => a.situacao === 'Péssimo').map((a) => ({ v, a })))
+  return {
+    corpo: <><Nums l={[{ v: l.length, r: 'ambientes péssimos', c: 'verm' }, { v: new Set(l.map((x) => x.v.org + x.v.unit_id)).size, r: 'unidades', c: 'ouro' }]} />
+      <Lista vazio="Nenhum ambiente péssimo. Bom sinal." l={l.map(({ v, a }) => ({ t: `${nome(v)} · ${a.name}`, s: [a.categoria_problema, orgs.length > 1 ? v.org_nome : ''].filter(Boolean).join(' · '), d: dataBR(v.inspected_on), c: 'verm' }))} /></>,
+    alerta: l.length > 0,
+  }
+}
+
+/** Situação por região (bairro, RA ou distrito da unidade): média do índice, pior primeiro. */
+function Regioes(): Saida {
+  const { ult, us, pronto } = useUltimas()
+  if (!pronto || !us) return { corpo: <Aguarda t="Carregando as unidades…" /> }
+  const reg = (v: Vis & { org: string }) => us.find((u) => u.org === v.org && u._id === String(v.unit_id))?.district || 'Sem região'
+  const g = new Map<string, number[]>()
+  for (const v of ult) g.set(reg(v), [...(g.get(reg(v)) ?? []), indice(v)])
+  const l = [...g].map(([r, ps]) => ({ r, m: ps.reduce((a, b) => a + b, 0) / ps.length, n: ps.length })).sort((a, b) => b.m - a.m)
+  return { corpo: <Lista vazio="Nenhuma vistoria concluída ainda." l={l.map((x) => ({ t: x.r, s: `${x.n} unidade${x.n > 1 ? 's' : ''} vistoriada${x.n > 1 ? 's' : ''}`, d: notaDe(x.m), c: corNota(x.m) }))} />, alerta: l.some((x) => x.m > 50) }
+}
+
+/** Visitas do mês (todas as vistorias concluídas, a mesma unidade pode ter várias). */
+function Visitadas(): Saida {
+  const { feitas, nome, pronto } = useVistorias()
+  if (!pronto) return { corpo: <Aguarda t="Carregando as vistorias…" /> }
+  const m = mesIso()
+  const l = feitas.filter((v) => v.inspected_on >= m.de && v.inspected_on <= m.ate)
+  return {
+    corpo: <><Nums l={[{ v: l.length, r: `visitas em ${m.nome}`, c: 'azul' }, { v: new Set(l.map((v) => v.org + v.unit_id)).size, r: 'unidades', c: 'verde' }, { v: new Set(l.map((v) => v.inspector ?? '')).size, r: 'vistoriadores', c: 'ouro' }]} />
+      <Lista vazio={`Nenhuma visita em ${m.nome} ainda.`} l={l.map((v) => ({ t: nome(v), s: v.inspector, d: dataBR(v.inspected_on), c: corNota(indice(v)) }))} /></>,
+    valor: l.length,
+  }
+}
+
+/** Unidades que nunca tiveram vistoria. */
+function Faltam(): Saida {
+  const { us, porUnidade, pronto } = useVistorias()
+  const { orgs } = useBanco()
+  if (!pronto || !us) return { corpo: <Aguarda t="Carregando as unidades…" /> }
+  const ativas = us.filter((u) => !u.arquivada)
+  const l = ativas.filter((u) => !porUnidade.has(u.org + '|' + u._id))
+  return {
+    corpo: <><Nums l={[{ v: l.length, r: 'nunca vistoriadas', c: l.length ? 'verm' : 'verde' }, { v: `${pct(ativas.length - l.length, ativas.length)}%`, r: 'da rede já visitada', c: 'azul' }]} />
+      <Lista vazio="Todas as unidades já tiveram vistoria." l={l.map((u) => ({ t: u.name ?? 'Unidade', s: [u.district, orgs.length > 1 ? u.org_nome : ''].filter(Boolean).join(' · '), c: 'verm' }))} /></>,
+    alerta: l.length > 0,
+  }
+}
+
+/** Relatórios das últimas vistorias concluídas: abre o relatório no Time em Campo. */
+function Relatorios(): Saida {
+  const { feitas, nome, pronto } = useVistorias()
+  if (!pronto) return { corpo: <Aguarda t="Carregando os relatórios…" /> }
+  return { corpo: <>
+    <Lista vazio="Nenhuma vistoria concluída ainda." abrir={() => abrirCampo('/#relatorios')} l={feitas.slice(0, 10).map((v) => ({ t: nome(v), s: `${v.inspector ?? ''} · ${notaDe(indice(v))}`, d: dataBR(v.inspected_on), c: corNota(indice(v)), id: v._id }))} />
+    <button type="button" className="bk-mais" onClick={() => abrirCampo('/#relatorios')}>Abrir os relatórios no Time em Campo</button>
+  </> }
+}
+
+/* ---------------------------------------------------------------- formulários configurados (Time ADM) */
+type Rsp = Resposta & { org: string; org_nome: string }
+/** Formulários de cada secretaria visível, como o Time ADM configurou (prontos da área + próprios do cliente, sem os tirados). */
+export function useFormsCampo() {
+  const { orgs } = useBanco()
+  const proprios = useDosOrgaos<ModeloFormulario>('formularios_modelos')
+  const respostas = useDosOrgaos<Record<string, Resposta>>('formularios_respostas')
+  const [areas, setAreas] = useState<Record<string, string>>({})
+  const chave = orgs.map((o) => o.org).join(',')
+  useEffect(() => {
+    const fins = orgs.map((o) => onValue(ref(db, `orgaos/${o.org}/config/area`), (s) => setAreas((x) => ({ ...x, [o.org]: (s.val() as string) || '' })), () => undefined))
+    return () => fins.forEach((f) => f())
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chave])
+  const porOrg = orgs.map((o) => {
+    const area = areas[o.org] || areaDoOrgao(o.nome) || ''
+    // Gabinete e órgãos sem área de campo não têm formulários prontos: só os próprios, se houver
+    const meus = (proprios ?? []).filter((f) => f.org === o.org).map((f) => ({ ...f, id: f._id }))
+    const forms = area || meus.length ? formulariosDaArea(area, meus) : []
+    return { ...o, area, forms }
+  })
+  const todos = new Map<string, { f: ModeloFormulario; orgs: string[] }>()
+  for (const o of porOrg) for (const f of o.forms) { const x = todos.get(f.id) ?? { f, orgs: [] }; x.orgs.push(o.nome); todos.set(f.id, x) }
+  const doForm = (id: string): Rsp[] => (respostas ?? []).filter((p) => p._id === id).flatMap((p) => Object.entries(p).filter(([k, r]) => !['org', 'org_nome', '_id'].includes(k) && r && typeof r === 'object').map(([k, r]) => ({ ...(r as Resposta), id: k, org: p.org, org_nome: p.org_nome })))
+  return { pronto: proprios !== null && respostas !== null, porOrg, todos: [...todos.values()], doForm }
+}
+const temProblema = (f: ModeloFormulario, r: Resposta) => f.perguntas.some((p) => respostaRuim(p, r.r?.[p.id])) || Boolean(r.entrada?.fora)
+
+/** Os formulários que cada secretaria tem no Time em Campo, com as visitas do mês. */
+function FormsConfigurados(): Saida {
+  const { pronto, porOrg, doForm } = useFormsCampo()
+  if (!pronto) return { corpo: <Aguarda t="Carregando os formulários…" /> }
+  const m = mesBanco()
+  const l = porOrg.flatMap((o) => o.forms.map((f) => ({ o, f, n: doForm(f.id).filter((r) => r.org === o.org && r.em >= m.ini && r.em < m.fim).length })))
+  const usados = l.filter((x) => x.n > 0).length
+  return {
+    corpo: <><Nums l={[{ v: l.length, r: 'formulários configurados', c: 'azul' }, { v: usados, r: `usados em ${m.nome}`, c: 'verde' }, { v: l.length - usados, r: 'parados no mês', c: l.length - usados ? 'ouro' : 'verde' }]} />
+      <Lista vazio="Nenhum formulário configurado. O Time ADM libera os formulários de cada secretaria." l={l.sort((a, b) => b.n - a.n).map((x) => ({ t: x.f.nome, s: porOrg.length > 1 ? x.o.nome : undefined, d: `${x.n} visita${x.n === 1 ? '' : 's'}`, c: x.n ? 'azul' : 'ouro' }))} /></>,
+  }
+}
+
+/** Um cartão por formulário (posto pelo banco com o id "tcf-{formulário}"). */
+export function CartaoFormulario({ form }: { form: string }): Saida {
+  const { pronto, todos, doForm } = useFormsCampo()
+  const m = mesBanco()
+  if (!pronto) return { corpo: <Aguarda t="Carregando o formulário…" /> }
+  const x = todos.find((t) => t.f.id === form)
+  if (!x) return { corpo: <p className="bk-vazio">Este formulário não está mais configurado para você no Time em Campo.</p> }
+  const rs = doForm(form).filter((r) => r.em >= m.ini && r.em < m.fim).sort((a, b) => b.em - a.em)
+  const ruins = rs.filter((r) => temProblema(x.f, r)).length
+  const ind = indicesDe(x.f, rs)
+  return {
+    corpo: <><Nums l={[{ v: rs.length, r: `visitas em ${m.nome}`, c: 'azul' }, { v: ruins, r: `com problema (${pct(ruins, rs.length)}%)`, c: ruins ? 'verm' : 'verde' }, { v: new Set(rs.map((r) => r.por)).size, r: 'técnicos', c: 'ouro' }]} />
+      {rs.length ? <Lista vazio="" l={ind.map((i) => ({ t: i.pergunta.texto, d: i.texto, c: i.ruim ? 'verm' : 'azul' }))} /> : <p className="bk-vazio">Nenhuma visita deste formulário em {m.nome}.</p>}</>,
+    verso: <Lista vazio="Nenhuma visita no mês." l={rs.map((r) => ({ t: r.unidade_nome ?? r.entrada?.endereco ?? r.endereco ?? 'Visita', s: `${r.por_nome ?? 'técnico'}${x.orgs.length > 1 ? ' · ' + r.org_nome : ''}`, d: new Date(r.em).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Maceio' }), c: temProblema(x.f, r) ? 'verm' : 'verde' }))} />,
+    valor: rs.length, alerta: ruins > 0,
+  }
+}
+
+/* ---------------------------------------------------------------- "Meu painel" montado dentro do Time em Campo */
+type FixCampo = { id: string; titulo: string; tela: string; secao?: string; em: string; ordem?: number }
+function MeuPainelCampo(): Saida {
+  const { orgs, eu } = useBanco()
+  const [v, setV] = useState<Record<string, FixCampo[]>>({})
+  const [pronto, setPronto] = useState(false)
+  const chave = orgs.map((o) => o.org).join(',')
+  useEffect(() => {
+    const fins = orgs.map((o) => onValue(ref(db, `orgaos/${o.org}/painel_fixados/${eu.id}`), (s) => { setV((x) => ({ ...x, [o.org]: Object.values((s.val() ?? {}) as Record<string, FixCampo>) })); setPronto(true) }, () => setPronto(true)))
+    return () => fins.forEach((f) => f())
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chave, eu.id])
+  if (!pronto) return { corpo: <Aguarda t="Carregando o seu painel do Time em Campo…" /> }
+  const l = Object.entries(v).flatMap(([org, fs]) => fs.map((f) => ({ ...f, org }))).sort((a, b) => (a.ordem ?? 0) - (b.ordem ?? 0))
+  return { corpo: <>
+    <Lista vazio="Você ainda não fixou nada no Time em Campo." abrir={() => abrirCampo()} l={l.map((f) => ({ t: f.titulo, s: orgs.length > 1 ? orgs.find((o) => o.org === f.org)?.nome : undefined, d: 'Fixado', c: 'azul', id: f.id }))} />
+    <button type="button" className="bk-mais" onClick={() => abrirCampo()}>Abrir o Time em Campo</button>
+  </> }
+}
+
+/** Prefeito e Governador: cada secretaria no Time em Campo, lado a lado. */
+function SecretariasCampo(): Saida {
+  const { ult, feitas, us, pronto } = useUltimas()
+  const { orgs } = useBanco()
+  const fs = useFormsCampo()
+  if (!pronto || !fs.pronto) return { corpo: <Aguarda t="Carregando as secretarias…" /> }
+  const m = mesIso(), mb = mesBanco()
+  const l = orgs.map((o) => {
+    const vis = feitas.filter((v) => v.org === o.org && v.inspected_on >= m.de && v.inspected_on <= m.ate).length
+    const pess = ult.filter((v) => v.org === o.org && indice(v) > 50).length
+    const unid = (us ?? []).filter((u) => u.org === o.org && !u.arquivada).length
+    const forms = (fs.porOrg.find((p) => p.org === o.org)?.forms ?? []).reduce((s, f) => s + fs.doForm(f.id).filter((r) => r.org === o.org && r.em >= mb.ini && r.em < mb.fim).length, 0)
+    return { o, vis, pess, unid, forms }
+  }).filter((x) => x.unid || x.vis || x.forms)
+  return { corpo: <Lista vazio="Nenhuma secretaria com unidades ou formulários no Time em Campo." l={l.sort((a, b) => b.pess - a.pess || b.vis - a.vis).map((x) => ({ t: x.o.nome, s: `${x.vis} vistoria${x.vis === 1 ? '' : 's'} e ${x.forms} formulário${x.forms === 1 ? '' : 's'} em ${m.nome} · ${x.unid} unidades`, d: x.pess ? `${x.pess} péssima${x.pess > 1 ? 's' : ''}` : 'sem péssimas', c: x.pess ? 'verm' : 'verde' }))} />, alerta: l.some((x) => x.pess > 0) }
+}
+
+/** Quem foi a campo no mês: vistorias + formulários por pessoa. */
+function Vistoriadores(): Saida {
+  const { feitas, pronto } = useVistorias()
+  const fs = useFormsCampo()
+  if (!pronto || !fs.pronto) return { corpo: <Aguarda t="Carregando…" /> }
+  const m = mesIso(), mb = mesBanco()
+  const c = new Map<string, { v: number; f: number }>()
+  for (const v of feitas) if (v.inspected_on >= m.de && v.inspected_on <= m.ate) { const k = v.inspector || 'Vistoriador'; const x = c.get(k) ?? { v: 0, f: 0 }; x.v++; c.set(k, x) }
+  for (const { f } of fs.todos) for (const r of fs.doForm(f.id)) if (r.em >= mb.ini && r.em < mb.fim) { const k = r.por_nome || 'Técnico'; const x = c.get(k) ?? { v: 0, f: 0 }; x.f++; c.set(k, x) }
+  const l = [...c].sort((a, b) => b[1].v + b[1].f - a[1].v - a[1].f)
+  return { corpo: <Lista vazio={`Ninguém foi a campo em ${m.nome} ainda.`} l={l.map(([p, x]) => ({ t: p, s: [x.v ? `${x.v} vistoria${x.v > 1 ? 's' : ''}` : '', x.f ? `${x.f} formulário${x.f > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · '), d: numBR(x.v + x.f), c: 'azul' }))} /> }
+}
+
+/** Cartões fixos da parte Time em Campo do banco. Os de formulário ("tcf-…") são montados por CartaoFormulario. */
+export const CARTAO_CAMPO: Record<string, () => Saida> = {
+  'tc-ranking': Ranking, 'tc-problemas': Problemas, 'tc-resolver': Resolver, 'tc-regioes': Regioes, 'tc-visitadas': Visitadas,
+  'tc-faltam': Faltam, 'tc-relatorios': Relatorios, 'tc-formularios': FormsConfigurados, 'tc-meu-painel': MeuPainelCampo,
+  'tc-secretarias': SecretariasCampo, 'tc-vistoriadores': Vistoriadores,
+}

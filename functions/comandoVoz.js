@@ -22,6 +22,7 @@ const MAX_PDFS = 2
 const MAX_PDFS_B64 = 12.3 * 1024 * 1024 // os PDFs juntos até 9 MB: com áudio e fotos o pedido fica abaixo dos 20 MB que o Gemini aceita
 const NIVEIS = ['normal', 'media', 'urgente']
 const FORMATOS = ['simples', 'monitoramento', 'obra', 'reuniao', 'lembrete']
+const NUCLEO = new Set(['secretario', 'gabinete', 'assessoria', 'prefeito', 'vice_prefeito', 'gabinete_prefeito'])
 const PRIOR = ['baixa', 'normal', 'alta', 'urgente']
 const txt = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n)
 
@@ -30,11 +31,13 @@ async function podeCriar(u, inst, org) {
   const db = admin.database()
   if ((await db.ref(`timeadm_admins/${u.uid}/ativo`).get()).val() === true) return true
   if ((await db.ref(`instituicoes/${inst}/gabinete/${u.uid}`).get()).exists()) return true
-  return (await db.ref(`instituicoes/${inst}/orgaos/${org}/membros/${u.uid}/ativo`).get()).val() === true
+  // Dono 21/12: criar com IA é só dos gabinetes e chefes; Servidor(a) (tipo setor) não usa
+  const m = (await db.ref(`instituicoes/${inst}/orgaos/${org}/membros/${u.uid}`).get()).val()
+  return Boolean(m && m.ativo === true && NUCLEO.has(m.tipo))
 }
 
 async function comandoVoz({ u, inst, org, corpo, comLimite }) {
-  if (!(await podeCriar(u, inst, org))) throw Object.assign(new Error('Você não faz parte desta equipe.'), { codigo: 403 })
+  if (!(await podeCriar(u, inst, org))) throw Object.assign(new Error('Criar por voz é só para os gabinetes e os chefes.'), { codigo: 403 })
   const texto = txt(corpo.texto, 3000)
   const audio = corpo.audio && AUD.test(String(corpo.audio.mime)) && typeof corpo.audio.b64 === 'string' && corpo.audio.b64.length < MAX_B64 ? corpo.audio : null
   const fotos = (Array.isArray(corpo.fotos) ? corpo.fotos : []).filter((f) => f && IMG.test(String(f.mime)) && typeof f.b64 === 'string' && f.b64.length < MAX_B64 / 2).slice(0, 4)

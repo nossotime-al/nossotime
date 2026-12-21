@@ -454,7 +454,8 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true, t
     if (await pedirSenha(`Tirar "${fxDe(slot)?.titulo ?? ''}" deste espaço da Sala e voltar ao padrão (${NOMES[slot]}).`)) mudarPainel((c) => { const x = { ...(c.sala ?? {}) }; delete x[slot]; return { ...c, sala: x, sala_max: c.sala_max === slot ? undefined : c.sala_max } })
   }
   const ctx: CtxSala = { fxDe, editando, nomes: NOMES, abrir: setDet,
-    trocar: async (slot) => { const fx = fxDe(slot); if (!fx || await pedirSenha(`Trocar "${fx.titulo}" por outra informação neste espaço da Sala.`)) setTrocando(slot) },
+    // dono 21/12: a senha é pedida ao escolher o que entra no espaço (AdicionarAoPainel), uma vez só
+    trocar: async (slot) => { setTrocando(slot) },
     padrao: (slot) => void padraoNo(slot), maximizar: (slot) => mudarPainel((c) => ({ ...c, sala_max: slot })) }
   const maxFx = cfgP.sala_max ? fxDe(cfgP.sala_max) : undefined
   return (

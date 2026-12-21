@@ -2,12 +2,14 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { onValue, ref } from 'firebase/database'
 import { db, INST, ORG } from '../../lib/firebase'
 import { fechado } from '../../lib/modelo'
-import { BOTOES, CARTOES, EFEITOS, GRUPOS, LAYOUTS, TEMAS, alternarEfeito, itemBanco, porNoBanco, tirarDoBanco, usarLayout, usarTema, vendoCorPadrao, EVENTO_VER_PADRAO, type ItemBanco } from '../../lib/banco'
+import { BOTOES, CARTOES, CARTOES_CAMPO, GRUPOS_CAMPO, EFEITOS, GRUPOS, LAYOUTS, ehFormCampo, itemFormCampo, TEMAS, alternarEfeito, itemBanco, porNoBanco, tirarDoBanco, usarLayout, usarTema, vendoCorPadrao, EVENTO_VER_PADRAO, type ItemBanco } from '../../lib/banco'
 import { useMeuPainel } from '../../lib/meuPainel'
 import { escurecer, legivel, textoSobre } from '../../lib/corLegivel'
 import { CARTAO, falta, tituloCartao, type Saida } from './cartoes'
 import { BOTAO } from './botoes'
 import { useAgora, useBanco } from './dados'
+import { CARTAO_CAMPO, CartaoFormulario, useFormsCampo } from './campo'
+import { pedirSenha } from '../PedirSenha'
 import './banco.css'
 
 /* ---------------------------------------------------------------- um item do banco na página */
@@ -48,11 +50,11 @@ function CartaoVivo({ item, fn, ef }: { item: ItemBanco; fn: () => Saida; ef: Se
 }
 export function BancoPeca({ id }: { id: string }) {
   const cfg = useMeuPainel()
-  const item = itemBanco(id)
+  const item = itemBanco(id, cfg.banco?.[id]?.titulo)
   const ef = new Set(cfg.efeitos?.['bk-' + id] ?? [])
   if (!item) return null
   if (BOTAO[id]) { const B = BOTAO[id]; return <section className="bloco bk bk-b" data-bk={id}><h2>{item.titulo}{item.ia && <em className="bk-ia-tag">Análise</em>}</h2><B />{ef.has('regressiva') && <Regressiva />}</section> }
-  const fn = CARTAO[id]
+  const fn = CARTAO[id] ?? CARTAO_CAMPO[id] ?? (ehFormCampo(id) ? () => CartaoFormulario({ form: id.slice(4) }) : undefined)
   return fn ? <CartaoVivo item={item} fn={fn} ef={ef} /> : null
 }
 
@@ -133,10 +135,10 @@ export function useTemaBanco() {
 }
 
 /* ---------------------------------------------------------------- a gaveta (Modelo A) */
-type Aba = 'telas' | 'cartoes' | 'botoes' | 'efeitos' | 'layouts' | 'cores'
+type Aba = 'telas' | 'campo' | 'cartoes' | 'botoes' | 'efeitos' | 'layouts' | 'cores'
 /** Tela mãe do painel: na página N (pagina > 0) ou guardada no banco (pagina = 0). */
 export type TelaMae = { id: string; titulo: string; pagina: number }
-const ICONE: Record<string, string> = { comandos: '◆', campo: '⌂', dados: '▦', agenda: '◷', chefe: '★', cargo: '♦', botoes: '●' }
+const ICONE: Record<string, string> = { comandos: '◆', campo: '⌂', timecampo: '⌂', resolve: '⚒', dados: '▦', agenda: '◷', chefe: '★', cargo: '♦', botoes: '●' }
 export function GavetaBanco({ fechar, pagina, total, pecas, serve, telas, porTela, tirarTela }: { fechar: () => void; pagina: number; total: number; pecas: { id: string; titulo: string }[]; serve?: (b: ItemBanco) => boolean; telas: TelaMae[]; porTela: (id: string, pg: number) => void; tirarTela: (id: string) => void }) {
   const cfg = useMeuPainel()
   const [aba, setAba] = useState<Aba>('telas')
@@ -145,14 +147,16 @@ export function GavetaBanco({ fechar, pagina, total, pecas, serve, telas, porTel
   const [busca, setBusca] = useState('')
   const naPagina = (id: string) => cfg.banco?.[id] ? (cfg.paginas?.['bk-' + id] ?? 1) : 0
   const filtra = (l: ItemBanco[]) => l.filter((b) => (serve ? serve(b) : false)).filter((b) => !busca || (b.titulo + ' ' + b.texto).toLowerCase().includes(busca.toLowerCase()))
+  // dono 21/12: todo cartão, ao pôr ou tirar do painel, pede a senha de 6 dígitos
   const Linha = ({ b }: { b: ItemBanco }) => {
     const p = naPagina(b.id)
+    const nomeGuardado = ehFormCampo(b.id) ? b.titulo : undefined
     return (
       <div className={'gb-it' + (p ? ' posto' : '')}>
-        <i className={'gb-ic g-' + b.grupo}>{ICONE[b.grupo]}</i>
+        <i className={'gb-ic g-' + (b.grupo === 'timecampo' ? 'campo' : b.grupo === 'resolve' ? 'cargo' : b.grupo)}>{ICONE[b.grupo]}</i>
         <span><b>{b.titulo}{b.ia && <em className="bk-ia-tag">Análise</em>}</b><small>{b.texto}</small></span>
-        {p ? <span className="gb-acoes"><small>Na página {p}</small><button type="button" className="quieto" onClick={() => tirarDoBanco(b.id)}>Tirar</button></span>
-          : <button type="button" className="primario" onClick={() => porNoBanco(b.id, pg)}>Pôr na página {pg}</button>}
+        {p ? <span className="gb-acoes"><small>Na página {p}</small><button type="button" className="quieto" onClick={async () => { if (await pedirSenha(`Tirar "${b.titulo}" do seu painel. Ele volta para o Banco.`)) tirarDoBanco(b.id) }}>Tirar</button></span>
+          : <button type="button" className="primario" onClick={async () => { if (await pedirSenha(`Pôr "${b.titulo}" na página ${pg} do seu painel.`)) porNoBanco(b.id, pg, nomeGuardado) }}>Pôr na página {pg}</button>}
       </div>
     )
   }
@@ -162,8 +166,8 @@ export function GavetaBanco({ fechar, pagina, total, pecas, serve, telas, porTel
     <div className="gb-fundo" onClick={fechar}>
       <aside className="gb" role="dialog" aria-modal="true" aria-label="Banco do painel" onClick={(e) => e.stopPropagation()}>
         <header><b>Banco do painel</b><small>{quantos} {quantos === 1 ? 'item' : 'itens'} no seu painel</small><button type="button" className="gb-x" onClick={fechar} aria-label="Fechar">✕</button></header>
-        <nav className="gb-abas">{([['telas', 'Telas do painel'], ...(serve ? [['cartoes', 'Cartões'], ['botoes', 'Botões'], ['efeitos', 'Efeitos'], ['layouts', 'Layouts'], ['cores', 'Cores']] : [])] as [Aba, string][]).map(([k, t]) => <button key={k} type="button" className={aba === k ? 'on' : ''} onClick={() => setAba(k)}>{t}</button>)}</nav>
-        {(aba === 'cartoes' || aba === 'botoes' || aba === 'telas') && <div className="gb-topo"><input placeholder="Procurar no banco" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Procurar no banco" />
+        <nav className="gb-abas">{([['telas', 'Telas do painel'], ...(serve ? [['campo', 'Time em Campo'], ['cartoes', 'Cartões'], ['botoes', 'Botões'], ['efeitos', 'Efeitos'], ['layouts', 'Layouts'], ['cores', 'Cores']] : [])] as [Aba, string][]).map(([k, t]) => <button key={k} type="button" className={aba === k ? 'on' : ''} onClick={() => setAba(k)}>{t}</button>)}</nav>
+        {(aba === 'cartoes' || aba === 'campo' || aba === 'botoes' || aba === 'telas') && <div className="gb-topo"><input placeholder="Procurar no banco" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Procurar no banco" />
           <label>Pôr na página <select value={pg} onChange={(e) => setPg(Number(e.target.value))}>{Array.from({ length: total }, (_, k) => <option key={k} value={k + 1}>{k + 1}</option>)}</select></label></div>}
         <div className="gb-lista">
           {aba === 'telas' && (() => {
@@ -174,7 +178,7 @@ export function GavetaBanco({ fechar, pagina, total, pecas, serve, telas, porTel
                 <i className="gb-ic g-comandos">▣</i>
                 <span><b>{t.titulo}</b><small>{t.pagina ? 'Tela principal do painel' : 'Guardada no banco'}</small></span>
                 {t.pagina ? <span className="gb-acoes"><small>Na página {t.pagina}</small><button type="button" className="quieto" onClick={() => tirarTela(t.id)}>Tirar</button></span>
-                  : <button type="button" className="primario" onClick={() => porTela(t.id, pg)}>Pôr na página {pg}</button>}
+                  : <button type="button" className="primario" onClick={async () => { if (await pedirSenha(`Pôr a tela "${t.titulo}" na página ${pg} do seu painel.`)) porTela(t.id, pg) }}>Pôr na página {pg}</button>}
               </div>
             )
             return <>
@@ -182,6 +186,7 @@ export function GavetaBanco({ fechar, pagina, total, pecas, serve, telas, porTel
               <section><h3>Nas páginas <small>{postas.length}</small></h3>{postas.map(L)}</section>
             </>
           })()}
+          {aba === 'campo' && <AbaCampo filtra={filtra} Linha={Linha} busca={busca} />}
           {aba === 'cartoes' && GRUPOS.map((g) => { const l = filtra(CARTOES.filter((c) => c.grupo === g.id)); return l.length ? <section key={g.id}><h3>{g.nome} <small>{l.length}</small></h3>{l.map((b) => <Linha key={b.id} b={b} />)}</section> : null })}
           {aba === 'botoes' && <section><h3>Botões inteligentes <small>mostram antes o que vão fazer</small></h3>{filtra(BOTOES).map((b) => <Linha key={b.id} b={b} />)}</section>}
           {aba === 'efeitos' && <section>
@@ -200,4 +205,26 @@ export function GavetaBanco({ fechar, pagina, total, pecas, serve, telas, porTel
       </aside>
     </div>
   )
+}
+
+/* ---------------------------------------------------------------- aba "Time em Campo" (dono 21/12) */
+/** Lugar do banco só do Time em Campo: os cartões fixos por grupo e um cartão para cada formulário configurado. */
+function AbaCampo({ filtra, Linha, busca }: { filtra: (l: ItemBanco[]) => ItemBanco[]; Linha: (p: { b: ItemBanco }) => ReactNode; busca: string }) {
+  const { porOrg, pronto } = useFormsCampo()
+  const varias = porOrg.length > 1
+  const visto = new Set<string>()
+  const forms = porOrg.flatMap((o) => o.forms.map((f) => ({ f, o }))).filter(({ f }) => !visto.has(f.id) && Boolean(visto.add(f.id)))
+  const lf = filtra(forms.map(({ f, o }) => itemFormCampo(f.id, f.nome, varias ? o.nome : undefined)))
+  return <>
+    <p className="bk-dica gb-campo-dica">Cartões do Time em Campo para o seu painel: o que as equipes fazem na rua, com os dados {varias ? 'de todas as secretarias' : 'da sua secretaria'}. Pôr ou tirar pede a sua senha de 6 dígitos.</p>
+    {GRUPOS_CAMPO.map((g) => {
+      const l = filtra(g.ids.map((id) => CARTOES_CAMPO.find((c) => c.id === id) ?? CARTOES.find((c) => c.id === id)).filter((b): b is ItemBanco => Boolean(b)))
+      return l.length ? <section key={g.id}><h3>{g.nome} <small>{l.length}</small></h3>{l.map((b) => <Linha key={b.id} b={b} />)}</section> : null
+    })}
+    <section><h3>Um cartão para cada formulário <small>{pronto ? lf.length : '…'}</small></h3>
+      {!pronto ? <p className="bk-vazio">Carregando os formulários do Time em Campo…</p>
+        : lf.length ? lf.map((b) => <Linha key={b.id} b={b} />)
+          : <p className="bk-vazio">{busca ? 'Nenhum formulário com esse nome.' : 'Nenhum formulário configurado no Time em Campo. O Time ADM libera os formulários de cada secretaria.'}</p>}
+    </section>
+  </>
 }
