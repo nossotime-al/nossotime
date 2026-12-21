@@ -1,7 +1,8 @@
 import { initializeApp } from 'firebase/app'
 import { getDatabase, connectDatabaseEmulator, ref, get, set, update, remove, query, orderByChild, equalTo } from 'firebase/database'
-const ns = 't'
-const app = (n, sub) => { const a = initializeApp({ databaseURL: `http://localhost:9000?ns=${ns}`, projectId: 'x' }, n); const d = getDatabase(a); connectDatabaseEmulator(d, 'localhost', 9000, { mockUserToken: { sub, email: sub + '@x' } }); return d }
+// pacotão item 2 (21/12): namespace do emulador que carrega as regras do firebase.json (com 't' o banco ficava aberto)
+const ns = 'demo-trava-default-rtdb'
+const app = (n, sub) => { const a = initializeApp({ databaseURL: `http://localhost:9000?ns=${ns}`, projectId: 'demo-trava' }, n); const d = getDatabase(a); connectDatabaseEmulator(d, 'localhost', 9000, { mockUserToken: { sub, email: sub + '@x' } }); return d }
 const it = (criador) => ({ titulo: 't', tipo: 'comando', nivel: 'normal', formato: 'simples', criador, prazo: 1, status: 'aberto' })
 await fetch(`http://localhost:9000/.json?ns=${ns}`, { method: 'PUT', headers: { Authorization: 'Bearer owner' }, body: JSON.stringify({
   instituicoes: { mcz: { config: { gabinete_org: 'gab' }, acesso_telas: { asse: { pref: { nome: 'P', org: 'gab' } } }, comandos_enviados: { pref: { c9: { org: 'semed' } } }, orgaos: {
