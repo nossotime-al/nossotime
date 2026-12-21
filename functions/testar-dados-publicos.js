@@ -1570,6 +1570,26 @@ teste('PNCP (21/12): contrato de obra pela categoria (Obras, Serviços de Engenh
   assert.strictEqual('obra' in p.contratoDe({ numeroControlePNCP: 'y', categoriaProcesso: { nome: 'Serviços' }, valorGlobal: 10 }), false)
 })
 
+teste('Vigitel (21/12): prevalência com peso, posição entre capitais (1ª = melhor), capital do estado no governo', async () => {
+  const v = require('./vigitel')
+  assert.strictEqual(v.acharZip('<a href="vigitel-2006-2023-peso-rake-csv.zip"></a><a href="vigitel-2006-2024-peso-rake-csv.zip"></a>').ate, 2024)
+  assert.deepStrictEqual(v.campos('1,"a,b",3'), ['1', 'a,b', '3'])
+  async function* linhas() {
+    yield 'ano,cidade,obesid_i,flvreco,pesorake2025'
+    yield '2024,13,1,0,2'; yield '2024,13,0,1,2'; yield '2024,13,0,1,4' // Maceió: obesidade 2/8 = 25%, frutas 75%
+    yield '2024,1,1,0,1'; yield '2024,1,1,1,1' // Aracaju: obesidade 100%, frutas 50%
+    yield '2010,13,1,1,1' // fora da janela
+  }
+  const soma = await v.somar(linhas(), 2015)
+  const r = v.resumir(soma, 13)
+  const ob = r.indicadores.find((i) => i.id === 'obesid_i'), fr = r.indicadores.find((i) => i.id === 'flvreco')
+  assert.strictEqual(ob.valor, 25); assert.strictEqual(ob.posicao, 1); assert.strictEqual(ob.de, 2)
+  assert.strictEqual(fr.valor, 75); assert.strictEqual(fr.posicao, 1)
+  assert.strictEqual(ob.capitais, 40) // (2 + 2) / (8 + 2)
+  assert.strictEqual(v.capitalDe({ tipo: 'estado', codigo: '27' }).nome, 'Maceió')
+  assert.strictEqual(v.capitalDe({ tipo: 'municipio', codigo: '2700300' }), null)
+})
+
 teste('robô das escolas (INEP) guarda só o estado do cliente e lê cada tabela uma vez (dono 20/12)', async () => {
   // 20/12: o IDEB de todas as escolas do Brasil usava 1,7 GB (a cidade e o estado ao mesmo tempo: o dobro) e a coleta morria
   const inep = require('./inep')

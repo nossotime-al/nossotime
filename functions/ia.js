@@ -299,6 +299,8 @@ QUADROS.transparencia = ['transparencia_pntp']
 NOMES_QUADRO.transparencia = 'Ranking de transparência do PNTP (Atricon e tribunais de contas): índice de 0 a 100 e nível do portal da prefeitura ou do governo, comparação com o ciclo anterior, posição entre as prefeituras do estado, entre as capitais ou entre os governos estaduais, e índice dos outros órgãos (Câmara, Tribunal de Justiça, Ministério Público...)'
 QUADROS.praias = ['balneabilidade']
 NOMES_QUADRO.praias = 'Balneabilidade das praias de Alagoas (relatório semanal do IMA-AL): pontos próprios e impróprios para banho na cidade e no estado, por região, há quantas semanas cada ponto está impróprio e a série das últimas semanas'
+QUADROS.vigitel = ['vigitel']
+NOMES_QUADRO.vigitel = 'Fatores de risco de doenças crônicas nos adultos da capital (Vigitel, Ministério da Saúde, inquérito por telefone com peso): obesidade, excesso de peso, pressão alta, diabetes, depressão, fumo, álcool, refrigerante, frutas e hortaliças, atividade física e saúde ruim; comparação com o conjunto das capitais, posição entre as 27 (1ª = melhor) e série dos últimos anos'
 QUADROS.icms = ['indice_icms']
 NOMES_QUADRO.icms = 'Índice do ICMS dos municípios (Transparência de Alagoas): parte de cada prefeitura no ICMS que o Estado reparte (cota-parte de 25%), calculada pelo que cada uma recebeu no ano, ranking das cidades do estado e mudança desde o ano anterior; a parte depende do valor adicionado (economia formal) e dos critérios estaduais'
 QUADROS.zarc = ['zarc']
