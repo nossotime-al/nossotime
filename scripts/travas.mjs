@@ -1234,8 +1234,10 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     /document\.addEventListener\('visibilitychange', visib\)/.test(pt) && /addEventListener\('blur', blur\)/.test(pt)
     && /e\.key === 'PrintScreen'\) \{ e\.preventDefault\(\); tentouPrint\(\)/.test(pt) && /apagarAreaDeTransferencia\(\); aoPrint\(\)/.test(pt)
     && /\(k === 'p' \|\| k === 's'\)/.test(pt) && /addEventListener\('contextmenu', bloquear, true\)/.test(pt) && /addEventListener\('copy', copiar, true\)/.test(pt))
-  trava('Prints: marca d\'água, pergunta do suporte e proteção em todas as telas (menos o dono)',
-    /className="nt-marca-dagua"/.test(comp) && /if \(dono\) return null/.test(comp) && /dono \? undefined : ligarProtecao\(/.test(comp)
+  // 21/12 (dono: "tire a marca d'água dos painéis... de todos os perfis"): nenhuma marca d'água por cima das telas
+  trava('Telas sem marca d\'água em todos os perfis (não volta)', !/marca-dagua|fundoMarcaDagua/.test(comp) && !/\.nt-marca-dagua/.test(css) && !/nt-marca-dagua/.test(app))
+  trava('Prints: pergunta do suporte e proteção em todas as telas (menos o dono)',
+    /if \(dono\) return null/.test(comp) && /dono \? undefined : ligarProtecao\(/.test(comp)
     && /É para mostrar ao suporte\?/.test(comp) && /mandarPrintSuporte\(foto/.test(comp)
     && /const protecao = <ProtecaoTela dono=\{Boolean\(eu\.dono\) \|\| ehDono\(\)\}/.test(app) && /return <>\{protecao\}<Sala /.test(app)
     && /<div className="app" data-lateral=\{lateral\}>\s*\{protecao\}/.test(app) && /Mostrar esta tela ao suporte/.test(app)

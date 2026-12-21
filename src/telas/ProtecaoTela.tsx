@@ -1,15 +1,14 @@
 /*
  * Proteção das telas (dono 15/12, Modelo "Proteção completa no site"):
- *  - marca d'água fraca com nome, e-mail, data e hora em TODAS as telas (menos o dono);
+ *  - SEM marca d'água nas telas (dono 21/12: "tire a marca d'água... de todos os perfis"); PDF e folha do relatório seguem com quem gerou;
  *  - tela branca quando sai do app / tenta print (src/lib/protecaoTela.ts);
  *  - ao tentar print: "É para mostrar ao suporte?". Sim: o app tira a foto e manda SÓ ao suporte; a pessoa fica sem a imagem.
  *  - menu "Mostrar ao suporte" dispara o mesmo envio (evento nt-mostrar-suporte).
  * O dono (Time ADM) não tem nada disso: pode tirar print para corrigir falhas. Trava: scripts/travas.mjs.
  */
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { fotoDaTela, ligarProtecao, ouvirTelaBranca, cobrir, descobrir, telaBranca } from '../lib/protecaoTela'
 import { mandarPrintSuporte } from '../lib/suporte'
-import { dataHora, fundoMarcaDagua, quemEsta } from '../lib/quemGerou'
 
 export const pedirMostrarAoSuporte = () => dispatchEvent(new Event('nt-mostrar-suporte'))
 
@@ -21,10 +20,8 @@ export function ProtecaoTela({ dono, nome, orgao }: { dono: boolean; nome: strin
   const [branca, setBranca] = useState(telaBranca())
   const [passo, setPasso] = useState<Passo>(null)
   const [fotografando, setFotografando] = useState(false)
-  const [minuto, setMinuto] = useState(() => Math.floor(Date.now() / 60000))
   useEffect(() => ouvirTelaBranca(setBranca), [])
   useEffect(() => (dono ? undefined : ligarProtecao(() => setPasso((p) => (p === 'enviando' ? p : 'pergunta')))), [dono])
-  useEffect(() => { const t = setInterval(() => setMinuto(Math.floor(Date.now() / 60000)), 30000); return () => clearInterval(t) }, [])
 
   const enviar = async () => {
     setPasso('enviando')
@@ -46,12 +43,9 @@ export function ProtecaoTela({ dono, nome, orgao }: { dono: boolean; nome: strin
   }, [dono])
   const fechar = () => { setPasso(null); descobrir('print') }
 
-  // marca d'água: nome · e-mail · data e hora, em diagonal, repetida pela tela toda
-  const fundo = useMemo(() => fundoMarcaDagua(`${quemEsta() || nome} · ${dataHora(minuto * 60000)}`), [nome, minuto])
   if (dono) return null
   return (
     <>
-      <div className="nt-marca-dagua" aria-hidden="true" style={{ backgroundImage: fundo }} />
       {branca && !fotografando && <div className="nt-tela-branca" data-sem-foto aria-hidden="true"><span>Tela protegida</span></div>}
       {passo && !fotografando && (
         <div className="nt-print-fundo" data-sem-foto role="dialog" aria-modal="true" aria-label="Print da tela">
