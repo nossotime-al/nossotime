@@ -1609,5 +1609,14 @@ await import('../src/chamada/trava.mjs')
     && (it.match(/i\.formato === 'obra' \? await posicao\(\) : undefined/g) ?? []).length >= 3 && /Última localização/.test(it))
 }
 
+// Pacotão item 3 (dono 21/12, "Só o item 3"): o gabinete do Governador/Prefeito tem o botão Demandas; o Secretarias não toma o lugar dele.
+{
+  const app = ler('src/App.tsx'), css = ler('src/estilo.css')
+  const dock = (app.match(/<nav className=\{'dock'[\s\S]*?<\/nav>/) ?? [''])[0]
+  trava('Gabinete do Governador/Prefeito com Demandas e Secretarias na barra', /\{aba\('caixa', 'demandas', 'Demandas', cartoesNovos\)\}/.test(dock)
+    && !/\? aba\('prefeitura', 'secretarias', 'Secretarias'\) : aba\('caixa'/.test(dock) && /modoPrefeitura && aba\('prefeitura', 'secretarias', 'Secretarias'\)/.test(dock)
+    && /\.dock\.seis a:not\(\.central\)/.test(css))
+}
+
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')
