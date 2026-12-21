@@ -1316,12 +1316,10 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     && /require\('\.\/aviso-teste'\)/.test(ler('functions/index.js'))
     && /if \[ "\$1" = sentinela \]; then[\s\S]*?aviso_teste\n  echo PUBLICADO_OK/.test(ler('functions/publicar-whatsapp.sh')) && /gcloud functions deploy avisoTesteDono[\s\S]*?--update-env-vars="\$W/.test(ler('functions/publicar-whatsapp.sh')))
   const aj = ler('src/telas/Ajustes.tsx')
-  trava('Configurações › Avisos dos robôs: só o dono vê, com o cartão do canal (desenho A)', /const souDono = Boolean\(eu\.dono\)/.test(aj)
-    && /\.\.\.\(souDono \? \[\['robos', '', 'Avisos dos robôs'/.test(aj) && /\['Avisos e aplicativo', \['alertas', 'robos', 'instalar'\]\]/.test(aj)
-    && /aberto === 'robos'\) corpo = souDono && avisosDono \? <AvisoDono /.test(aj) && /export function AvisoDono\(/.test(ler('src/telas/AvisoDono.tsx'))
-    && /ref\(db, 'dono_avisos\/whatsapp'\)/.test(ler('src/lib/avisoDono.ts')))
+  // pacotão (dono 21/12): os Avisos dos robôs saíram das Configurações do Nosso Time; ficam no Time ADM, aba Robôs (trava lá)
+  trava('Avisos dos robôs fora das Configurações do Nosso Time (ficam no Time ADM)', !/'robos'|AvisoDono|avisoDono|Avisos dos robôs/.test(aj) && !existsSync(raiz + 'src/telas/AvisoDono.tsx') && !existsSync(raiz + 'src/lib/avisoDono.ts'))
   // nenhum celular de verdade escrito no código (só os de mentira, com 0000, e o exemplo 99999)
-  const escritos = ['src/telas/AvisoDono.tsx', 'src/lib/avisoDono.ts', 'src/telas/Ajustes.tsx', 'functions/dono-aviso.js', 'functions/aviso-teste.js', 'functions/publicar-whatsapp.sh',
+  const escritos = ['src/telas/Ajustes.tsx', 'functions/dono-aviso.js', 'functions/aviso-teste.js', 'functions/publicar-whatsapp.sh',
     'scripts/regras.mjs', 'scripts/testar-regras-dono-avisos.mjs', '.github/workflows/central-robos.yml', '.github/workflows/aviso-dono.yml']
     .flatMap((f) => (ler(f).replace(/\D+/g, ' ').match(/\b(?:55)?\d{2}9\d{8}\b/g) ?? []).filter((x) => !/0000|99999/.test(x)).map(() => f))
   trava(`Celular dos avisos: nenhum número escrito no código${escritos.length ? ' — em: ' + [...new Set(escritos)].join(', ') : ''}`, escritos.length === 0)
@@ -1592,7 +1590,7 @@ await import('../src/chamada/trava.mjs')
   const app = ler('src/App.tsx'), ac = ler('src/lib/acesso.ts'), en = ler('src/telas/Entrada.tsx'), es = ler('src/lib/espelho.ts'), aj = ler('src/telas/Ajustes.tsx'), fn = ler('functions/espelho.js')
   const cliente = (() => { const a = fn.indexOf('async function cliente('); return a < 0 ? '' : fn.slice(a, fn.indexOf('\n}\n', a)) })()
   trava('Dono sem superioridade: logado direto não vira ADM de cliente nenhum', !/ehDono\(\)/.test(app) && !/ehDono\(\)/.test(en) && !/function escolherOrgao[\s\S]{0,200}ehDono\(\)/.test(ac)
-    && /marcaVisitaAdm\(claims, INST, ORG\)/.test(app) && /e\.adm === true && e\.app === 'nt' && e\.org === org/.test(es) && !/function TelaDono/.test(en) && /const souDono = Boolean\(eu\.dono\)/.test(aj))
+    && /marcaVisitaAdm\(claims, INST, ORG\)/.test(app) && /e\.adm === true && e\.app === 'nt' && e\.org === org/.test(es) && !/function TelaDono/.test(en) && !/souDono = [^\n]*ehDono/.test(aj))
   trava('Time ADM entra no cliente só pela entrada marcada do servidor', /if \(!ehDono\(u\)\) throw erro\(403/.test(cliente) && /adm: true/.test(cliente) && /seguranca\/espelho\/\$\{id\}/.test(cliente) && /corpo\.acao === 'cliente'/.test(fn))
 }
 

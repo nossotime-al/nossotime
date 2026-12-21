@@ -4,8 +4,6 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { GuiaIphone, precisaGuiaIphone } from './GuiaIphone'
 import { marcaGuardada } from '../lib/marcaApp'
 import { sair } from '../lib/acesso'
-import { escutarAvisosDono, salvarCelularDono, testarAvisoDono, type AvisosDono } from '../lib/avisoDono'
-import { AvisoDono } from './AvisoDono'
 import { ativarAlertas, alertar, ativos, bloqueados, instalado, instalar, passosInstalacao, podeInstalar, prefs, suportado } from '../lib/alertas'
 import { assinatura, type Membro } from '../lib/modelo'
 import { Avatar, Titulo, useAcao } from '../ui'
@@ -34,14 +32,13 @@ export function modeloAtual(): string { try { const m = localStorage.getItem('nt
  * Configurações sem poluição (regra geral do dono, 30/11): a tela mostra só uma lista de botões,
  * um por assunto. Cada botão abre a sua própria tela, com "‹ Configurações" para voltar.
  */
-type Parte = 'tela' | 'cores' | 'avisos' | 'alertas' | 'robos' | 'instalar' | 'duas' | 'senha' | 'nome' | 'ferias'
+type Parte = 'tela' | 'cores' | 'avisos' | 'alertas' | 'instalar' | 'duas' | 'senha' | 'nome' | 'ferias'
 
 const ICONES_CFG: Record<Parte, string> = {
   cores: '<path d="M12 3a9 9 0 1 0 0 18c1 0 1.5-.8 1.5-1.6 0-1.2-1-1.4-1-2.4s.8-1.5 1.8-1.5H17a4 4 0 0 0 4-4c0-4.7-4-8.5-9-8.5Z" /><circle cx="7.5" cy="11" r="1.2" /><circle cx="11" cy="7.5" r="1.2" /><circle cx="16" cy="9" r="1.2" />',
   tela: '<circle cx="12" cy="12" r="9" /><circle cx="8" cy="10" r="1.2" /><circle cx="12" cy="7.5" r="1.2" /><circle cx="16" cy="10" r="1.2" /><path d="M12 21a2 2 0 0 1 0-4h2a2 2 0 0 0 0-4" />',
   avisos: '<path d="M9 3h6l-1 6 3 3H7l3-3-1-6Z" /><path d="M12 12v9" />',
   alertas: '<path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7" /><path d="M10 20a2 2 0 0 0 4 0" />',
-  robos: '<path d="M4 20l1.3-3.9A8 8 0 1 1 8 18.9L4 20Z" /><path d="M12 8v4" /><path d="M12 15.5v.01" />',
   instalar: '<rect x="7" y="3" width="10" height="18" rx="2" /><path d="M12 8v6m-3-3 3 3 3-3" />',
   duas: '<rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" />',
   senha: '<circle cx="8" cy="15" r="4" /><path d="m11 12 9-9m-4 4 2 2m-4-1 2 2" />',
@@ -77,17 +74,13 @@ export function Ajustes({ eu, abrir }: { eu: Membro; abrir?: Parte }) {
   const [minhasFerias, setMinhasFerias] = useState<Ferias | null>(null)
   useEffect(() => escutarFerias((t) => setMinhasFerias(t[eu.id] ?? null)), [eu.id])
   const estadoFerias = seloFerias(minhasFerias) || 'Ninguém no seu lugar'
-  // dono 15/12: o celular dos avisos dos robôs (só o dono vê)
-  const souDono = Boolean(eu.dono)
-  const [avisosDono, setAvisosDono] = useState<AvisosDono | null>(null)
-  useEffect(() => (souDono ? escutarAvisosDono(setAvisosDono) : undefined), [souDono])
+  // pacotão (dono 21/12): o celular dos avisos do dono saiu daqui e fica no Time ADM, aba Robôs
 
   const itens: [Parte, string, string, string][] = [
     ['tela', '', 'Modelo da tela', nomeModelo],
     ['cores', '', 'Cores do app', corEscolhida?.titulo ?? 'Cor padrão do modelo'],
     ['avisos', '', 'Avisos fixados', nomeAviso],
     ['alertas', '', 'Notificações', estadoAlertas],
-    ...(souDono ? [['robos', '', 'Avisos dos robôs', !avisosDono ? 'Conferindo…' : avisosDono.fone ? `WhatsApp terminado em ${avisosDono.fone.slice(-4)}` : 'Sem celular: os avisos não chegam'] as [Parte, string, string, string]] : []),
     ...(!instalado() ? [['instalar', '', 'Instalar como aplicativo', 'Ícone na tela de início'] as [Parte, string, string, string]] : []),
     ['duas', '', 'Entrar em 2 etapas', duasLigado ? 'Ligado' : 'Desligado'],
     ['senha', '', 'Senha', 'Trocar a senha'],
@@ -98,7 +91,7 @@ export function Ajustes({ eu, abrir }: { eu: Membro; abrir?: Parte }) {
   const titulo = (p: Parte) => itens.find((i) => i[0] === p)?.[2] ?? ''
 
   // Aparências (lote 3, aprovado em 13/12): os mesmos itens, na mesma ordem, em grupos; no tablet a lista fica à esquerda e o item aberto à direita
-  const GRUPOS: [string, Parte[]][] = [['Aparência', ['tela', 'cores', 'avisos']], ['Avisos e aplicativo', ['alertas', 'robos', 'instalar']], ['Segurança', ['duas', 'senha']], ['Conta', ['nome', 'ferias']]]
+  const GRUPOS: [string, Parte[]][] = [['Aparência', ['tela', 'cores', 'avisos']], ['Avisos e aplicativo', ['alertas', 'instalar']], ['Segurança', ['duas', 'senha']], ['Conta', ['nome', 'ferias']]]
   const perfilNoTopo = ap !== 'cockpit'
   const aberto = parte ?? (largo ? 'nome' : null)
   useEffect(() => { if (aberto !== 'cores') verPadrao(false) }, [aberto])
@@ -206,7 +199,6 @@ export function Ajustes({ eu, abrir }: { eu: Membro; abrir?: Parte }) {
       <label className="troca"><input type="checkbox" checked={som} onChange={(e) => { prefs.som = e.target.checked; setSom(e.target.checked) }} /> Som</label>
     </>
   )
-  else if (aberto === 'robos') corpo = souDono && avisosDono ? <AvisoDono fone={avisosDono.fone} ultimo={avisosDono.ultimo} salvar={salvarCelularDono} testar={testarAvisoDono} /> : <p className="dica">Conferindo…</p>
   else if (aberto === 'instalar') corpo = podeInstalar() ? <button className="primario largo" onClick={() => void instalar()}>Instalar</button> : <p className="dica">{passosInstalacao()}</p>
   else if (aberto === 'duas') corpo = <BlocoDuasEtapas />
   else if (aberto === 'senha') corpo = <BlocoSenha />
