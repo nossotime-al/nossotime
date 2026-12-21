@@ -1,3 +1,4 @@
+import { destinosNoPlano, escutarPlanos, ligarAoPlano, type Plano } from '../lib/plano'
 import { Ajuda } from './Ajuda'
 import { useEffect, useState } from 'react'
 import { criarAssunto, criarItem, enviarParaSecretaria, gerarEtapas, escutarPessoasDe, type SecretarioInst } from '../lib/dados'
@@ -46,6 +47,11 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
   const [rep, setRep] = useState<Rep | null>(null)
   const [destinos, setDestinos] = useState<string[]>(pre.destino ? [pre.destino] : [])
   const [local, setLocal] = useState('')
+  // dono 21/12 (item 9): o monitoramento pode entrar num objetivo do Plano da gestão já na criação (ou fica solto)
+  const [planos, setPlanos] = useState<Plano[]>([])
+  const [noPlano, setNoPlano] = useState('')
+  useEffect(() => (nucleo ? escutarPlanos(setPlanos) : undefined), [nucleo])
+  const destinosPlano = destinosNoPlano(planos)
   // sugestão 9 (14/12, desenho A): assuntos do cartão (lista da minha secretaria; até 3)
   const todosAssuntos = useAssuntos()
   const [assuntos, setAssuntos] = useState<string[]>([])
@@ -102,6 +108,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
       // sugestão 5 (14/12): todo monitoramento, de qualquer assunto, ganha cartões e etapas da IA (roda no servidor; falha não desfaz o item)
       if (e.formato !== 'simples') void gerarEtapas(novo, o || undefined).catch(() => undefined)
     }
+    if (id && e.formato !== 'simples' && noPlano && modo === 'manual') { const [pid, pr] = noPlano.split('|'); await ligarAoPlano({ id, criado_em: Date.now() }, pid, pr).catch(() => undefined) }
     if (modeloAtivo && modo === 'manual') void usouModelo(eu.id, modeloAtivo).catch(() => undefined)
     // dono 21/12: veio do "Virar comando" da análise/reunião: marca a linha e mantém o "Voltar" no comando criado
     comandoCriado()
@@ -118,8 +125,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
     <div className="opcoes">
       <p className="dica aj-linha" style={{ flexBasis: '100%' }}>O que criar<Ajuda chave="formato" /></p>
       <button type="button" className={'opcao' + (!aberto && formato === 'simples' ? ' on' : '')} onClick={() => { setAberto(false); setFormato('simples') }}><Icone n="avisos" t={20} /> {nomeTipo}</button>
-      <button type="button" className={'opcao' + (!aberto && formato === 'monitoramento' ? ' on' : '')} onClick={() => { setAberto(false); setFormato('monitoramento') }}><Icone n="grafico" t={20} /> Criar Monitoramento</button>
-      {nucleo && <button type="button" className={'opcao' + (!aberto && formato === 'obra' ? ' on' : '')} onClick={() => { setAberto(false); setFormato('obra') }}><Icone n="unidades" t={20} /> Criar Monitoramento de Obras</button>}
+      <button type="button" className={'opcao' + (!aberto && formato !== 'simples' ? ' on' : '')} onClick={() => { setAberto(false); if (formato === 'simples') setFormato('monitoramento') }}><Icone n="grafico" t={20} /> Criar Monitoramento</button>
       {lembrete && <button type="button" className={'opcao' + (aberto ? ' on' : '')} onClick={() => { setAberto(true); setSec(ORG) }}><Icone n="relogio" t={20} /> Lembrete</button>}
     </div>
   )
@@ -171,7 +177,23 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
         <div className="campo"><span className="aj-linha">Descrição<Ajuda chave="arroba" /></span><TextoComArroba valor={descricao} mudar={setDescricao} rows={4} pessoas={outraSec ? [] : possiveis} online={online} placeholder="Use @ para marcar alguém" /></div>
         <label className="campo">Prazo<input type="datetime-local" value={prazo} onChange={(e) => setPrazo(e.target.value)} required /></label>
         {!outraSec && <Repeticao valor={rep} mudar={setRep} prazo={doCampo(prazo)} nomeTipo={nomeTipo} />}
+        {/* dono 21/12 (item 9): obra deixou de ser um botão à parte; é um tipo de monitoramento */}
+        {formato !== 'simples' && !outraSec && nucleo && (
+          <div className="ob-tipo">
+            <label className="troca"><input type="checkbox" checked={formato === 'obra'} onChange={(e) => setFormato(e.target.checked ? 'obra' : 'monitoramento')} /> É uma obra</label>
+            {formato === 'obra' && <small className="dica">Quem for marcado atualiza a obra no painel dele, com fotos, % feito e a localização do aparelho na hora. A obra aparece no mapa do Plano da gestão.</small>}
+          </div>
+        )}
         {formato === 'obra' && <label className="campo">Local da obra<input value={local} onChange={(e) => setLocal(e.target.value)} placeholder="Ex.: EM Padre Brandão" /></label>}
+        {formato !== 'simples' && !outraSec && nucleo && destinosPlano.length > 0 && (
+          <label className="campo">Faz parte de um objetivo do Plano da gestão?
+            <select value={noPlano} onChange={(e) => setNoPlano(e.target.value)}>
+              <option value="">Não, fica solto (gestão do dia a dia)</option>
+              {destinosPlano.map((o) => <option key={o.pid + o.programa} value={o.pid + '|' + o.programa}>{o.rotulo}</option>)}
+            </select>
+            <small className="dica">Dá para ligar depois também, sem perder o que já foi feito.</small>
+          </label>
+        )}
         {!outraSec && <div className="campo">Para quem{!nucleo && <small className="dica"> (Tarefa vai só para setores)</small>}
           <EscolherPessoas membros={possiveis} escolhidos={destinos} mudar={setDestinos} online={online} ferias={ferias} fixos={topo ? possiveis.filter((m) => m.tipo === 'secretario') : undefined} />
         </div>}

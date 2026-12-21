@@ -1,0 +1,10 @@
+/* dono 21/12 (item 9): previsto x realizado de todo monitoramento; só as variáveis do tema (Aurora, Cockpit e Marca) */
+.it-ritmo { display: grid; grid-template-columns: auto auto 1fr; gap: 10px 22px; align-items: center; background: var(--cartao); border: 1px solid var(--linha); border-radius: var(--raio); padding: 12px 16px; margin: 10px 0 }
+.it-ritmo-n { display: grid; line-height: 1.1 }
+.it-ritmo-n b { font-size: 22px; font-weight: 800; color: var(--texto) }
+.it-ritmo-n span { font-size: 11.5px; color: var(--suave) }
+.it-ritmo p { margin: 0; padding-left: 14px; border-left: 3px solid var(--linha); font-size: 14px; color: var(--texto); overflow-wrap: anywhere }
+.lp { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center }
+.lp select { max-width: 360px; min-height: 40px }
+.ob-local { margin-top: 8px }
+@media (max-width: 560px) { .it-ritmo { grid-template-columns: auto auto } .it-ritmo p { grid-column: 1 / -1; padding-left: 10px } }

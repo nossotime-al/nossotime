@@ -782,8 +782,9 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   const central = (app.match(/<a href="#novo" className=\{'central'[\s\S]*?<\/a>/) ?? [''])[0]
   trava('Botão central diz "Criar" para todos (não volta para Comando/Tarefa)', /aria-label="Criar"/.test(central) && /<span>Criar<\/span>/.test(central)
     && !/nucleo \? 'Comando' : 'Tarefa'|Novo Comando|Nova Tarefa/.test(central))
-  trava('Opções do Criar com os nomes originais (Criar Monitoramento, Criar Monitoramento de Obras, Lembrete)',
-    /\/> Criar Monitoramento<\/button>/.test(novo) && /\/> Criar Monitoramento de Obras<\/button>/.test(novo) && /\/> Lembrete<\/button>/.test(novo)
+  // dono 21/12 (item 9, "sim"): a obra deixou de ser um botão à parte; é a opção "É uma obra" dentro do Monitoramento
+  trava('Opções do Criar com os nomes originais (Criar Monitoramento, Lembrete; obra é opção dentro do Monitoramento)',
+    /\/> Criar Monitoramento<\/button>/.test(novo) && !/Criar Monitoramento de Obra/.test(novo) && /\/> É uma obra<\/label>/.test(novo) && /\/> Lembrete<\/button>/.test(novo)
     && !/>\s*Acompanhar( obra)?\s*<|Comando aberto<\/button>/.test(novo))
 }
 // 16) Atualizar (#218 a #221, #225, #228): animação de tela inteira em cada aparência, termina com o nome nossotime.
@@ -1593,6 +1594,19 @@ await import('../src/chamada/trava.mjs')
   trava('Dono sem superioridade: logado direto não vira ADM de cliente nenhum', !/ehDono\(\)/.test(app) && !/ehDono\(\)/.test(en) && !/function escolherOrgao[\s\S]{0,200}ehDono\(\)/.test(ac)
     && /marcaVisitaAdm\(claims, INST, ORG\)/.test(app) && /e\.adm === true && e\.app === 'nt' && e\.org === org/.test(es) && !/function TelaDono/.test(en) && /const souDono = Boolean\(eu\.dono\)/.test(aj))
   trava('Time ADM entra no cliente só pela entrada marcada do servidor', /if \(!ehDono\(u\)\) throw erro\(403/.test(cliente) && /adm: true/.test(cliente) && /seguranca\/espelho\/\$\{id\}/.test(cliente) && /corpo\.acao === 'cliente'/.test(fn))
+}
+
+// Dono 21/12 (item 9, "sim" às 23:21): o Monitoramento é a gestão do dia a dia e pode entrar num objetivo do Plano (na criação
+// ou depois) sem perder o histórico; todo monitoramento mostra o feito x previsto e avisa antes de atrasar; quem atualiza
+// uma obra manda a localização do aparelho, que vai para o mapa do Plano.
+{
+  const novo = ler('src/telas/NovoItem.tsx'), it = ler('src/telas/ItemTela.tsx'), rm = ler('src/telas/RitmoMonitoramento.tsx'), pl = ler('src/lib/plano.ts'), dd = ler('src/lib/dados.ts'), ct = ler('src/lib/central.ts'), ps = ler('src/lib/posicao.ts')
+  trava('Monitoramento: entra no Plano na criação ou depois, contando desde o início', /ligarAoPlano\(\{ id, criado_em: Date\.now\(\) \}, pid, pr\)/.test(novo) && /Não, fica solto/.test(novo)
+    && /<LigarAoPlano key="lp" i=\{i\} \/>/.test(it) && /\[`\$\{b\}\/itens\/\$\{item\.id\}\/plano`\]: \{ pid, programa, inicio: item\.criado_em \}/.test(pl) && /planos\/\$\{pid\}\/programas\/\$\{programa\}\/itens\/\$\{item\.id\}`\]: true/.test(pl))
+  trava('Monitoramento: todo monitoramento mostra feito x previsto e avisa antes de atrasar', /<RitmoDoMonitoramento i=\{i\} \/>/.test(it) && /lerProjeto\(i\)/.test(rm) && /previsto para hoje/.test(rm)
+    && /if \(i\.plano \|\| i\.formato !== 'simples'\) \{ const p = lerProjeto/.test(ct) && !/\bIA\b/.test(rm))
+  trava('Obra: quem atualiza manda a localização do aparelho', /getCurrentPosition/.test(ps) && ['avancar', 'registrarEntrega', 'concluirEtapa', 'informarMinhaParte'].every((f) => new RegExp(`function ${f}\\([^)]*local\\?: Local\\)`).test(dd))
+    && (it.match(/i\.formato === 'obra' \? await posicao\(\) : undefined/g) ?? []).length >= 3 && /Última localização/.test(it))
 }
 
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }

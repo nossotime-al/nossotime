@@ -27,6 +27,8 @@ import { useGuardado } from '../lib/usarArquivo'
 import { FILTRO_ASSUNTO, assuntosDoItem } from '../lib/assuntos'
 import { AssuntosNoItem } from './Assuntos'
 import { criarAssunto, mudarAssuntosItem } from '../lib/dados'
+import { posicao, ultimaPosicao } from '../lib/posicao'
+import { LigarAoPlano, RitmoDoMonitoramento } from './RitmoMonitoramento'
 
 const ROTULO: Record<Registro['tipo'], string> = {
   comentario: '💬', progresso: '📈', validacao: '✅ Validou', parte: '☑️ Concluiu a parte', fechamento: '✅ Resolveu', rejeicao: '⛔ Rejeitou',
@@ -141,6 +143,8 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
         ? <div className="pct-grande sem-pct"><b>{andamento(i)}</b></div>
         : <div className="pct-grande" style={{ '--p': p } as CSSProperties} role="img" aria-label={`Andamento ${p}%`}><b>{p}%</b><Barra pct={p} /></div>)}
       </section>
+      {/* dono 21/12 (item 9): todo monitoramento mostra o previsto x realizado pela data e avisa antes de atrasar */}
+      {i.formato !== 'simples' && aberto && <RitmoDoMonitoramento i={i} />}
       {/* sugestão 6 (14/12, desenho A "prazo na mão"): quem está no comando pede mais prazo; quem mandou, o chefe ou o ADM decide */}
       {aberto && (i.pedido_prazo || podePedirPrazo || regs.some((r) => r.tipo.startsWith('prazo_'))) && (
         <PrazoA prazo={i.prazo} criadoEm={i.criado_em} pedido={i.pedido_prazo} historico={historicoPrazo(regs)}
@@ -153,14 +157,19 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
       {/* sugestão 5 (14/12, desenho A): etapas do monitoramento montadas pela IA; cada etapa só se conclui com prova */}
       {i.formato !== 'simples' && (comEtapas || podeAjustarEtapas) && (
         <EtapasCartoes etapas={i.etapas} podeMarcar={aberto && pode} podeEditar={podeAjustarEtapas}
-          concluir={(e, t, f) => concluirEtapa(i, eu, e, t, f)}
+          concluir={async (e, t, f) => concluirEtapa(i, eu, e, t, f, i.formato === 'obra' ? await posicao() : undefined)}
           desfazer={(e) => void executar(() => desfazerEtapa(i, eu, e))}
           apagar={(e) => void executar(() => tirarEtapa(i, e))}
           adicionar={(c, t) => void executar(() => adicionarEtapa(i, c, t))}
           refazerIA={() => void executar(async () => { await gerarEtapas(i.id) })} />
       )}
 
-      {i.formato === 'obra' && fotos.length > 0 && <section className="bloco"><h2>📸 Fotos da obra</h2><Anexos lista={fotos} /></section>}
+      {i.formato === 'obra' && (fotos.length > 0 || ultimaPosicao(regs)) && (() => {
+        // dono 21/12: quem atualiza a obra manda a localização do aparelho; ela vai para o mapa do Plano da gestão
+        const u = ultimaPosicao(regs)
+        return <section className="bloco"><h2>📸 Fotos da obra</h2>{fotos.length > 0 && <Anexos lista={fotos} />}
+          {u && <p className="dica ob-local">📍 Última localização: enviada por {u.nome.split(' ')[0]} em {quando(u.local.em)} (precisão de {u.local.prec} m). Ela marca a obra no mapa do Plano da gestão.</p>}</section>
+      })()}
 
       <section className="bloco">
         <h2>Equipe e apoio</h2>
@@ -229,6 +238,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
           podeRepassar && <span key="re" className="aj-par"><button onClick={() => abrir('repassar')}>🔁 Repassar</button><Ajuda chave="repassar" /></span>,
           podeGerir && <span key="ed" className="aj-par"><button onClick={() => abrir('editar')}>✏️ Editar</button><Ajuda chave="editar" /></span>,
           veTudo && !souCriador && <span key="mo" className="aj-par"><button className={monitorando ? 'on' : ''} disabled={ocupado} onClick={() => void executar(() => monitorar(i, eu, !monitorando))}>👁️ {monitorando ? 'Monitorando' : 'Quero monitorar'}</button><Ajuda chave="monitorar" /></span>,
+          veTudo && i.formato !== 'simples' && !i.plano && <LigarAoPlano key="lp" i={i} />,
           temCentral(eu) && <BotaoCentral key="ct" onde="item" quem={nomeQuem(eu.nome)} ler={() => lerItem(i)}
             base={{ tipo: 'item', ref: i.id, nome: i.titulo, origem: `Prazo ${new Date(i.prazo).toLocaleDateString('pt-BR')}${i.responsavel_nome ? ' · ' + i.responsavel_nome : ''}` }} />,
           pode && (souPart || souCriador) && <button key="rj" className="perigo quieto" onClick={() => abrir('rejeitar')}>⛔ Rejeitar</button>,
@@ -359,7 +369,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
           <textarea placeholder="O que foi feito neste avanço (obrigatório)" value={texto} onChange={(e) => setTexto(e.target.value)} />
           <EscolherArquivos arquivos={arquivos} mudar={setArquivos} rotulo="Anexo (opcional)" camera={i.formato === 'obra'} />
           {temResponsavel(i) && !ehResponsavel(i, eu.id) && <p className="dica">Um responsável ({nomesResponsaveis(i)}) vai validar.</p>}
-          <div className="linha-botoes"><button className="primario" disabled={ocupado || !texto.trim()} onClick={() => void executar(async () => { await avancar(i, eu, pct, texto, arquivos); fechar() })}>Enviar +{pct}%</button><button className="quieto" onClick={fechar}>Cancelar</button></div>
+          <div className="linha-botoes"><button className="primario" disabled={ocupado || !texto.trim()} onClick={() => void executar(async () => { await avancar(i, eu, pct, texto, arquivos, i.formato === 'obra' ? await posicao() : undefined); fechar() })}>Enviar +{pct}%</button><button className="quieto" onClick={fechar}>Cancelar</button></div>
         </section>
       )}
       {painel === 'entrega' && (
@@ -367,7 +377,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
           <h2>Registrar entrega</h2>
           <textarea placeholder="Descreva a entrega (obrigatório)" value={texto} onChange={(e) => setTexto(e.target.value)} />
           <EscolherArquivos arquivos={arquivos} mudar={setArquivos} rotulo="Anexo" camera={i.formato === 'obra'} />
-          <div className="linha-botoes"><button className="primario" disabled={ocupado || !texto.trim()} onClick={() => void executar(async () => { await registrarEntrega(i, eu, texto, arquivos); fechar() })}>Registrar</button><button className="quieto" onClick={fechar}>Cancelar</button></div>
+          <div className="linha-botoes"><button className="primario" disabled={ocupado || !texto.trim()} onClick={() => void executar(async () => { await registrarEntrega(i, eu, texto, arquivos, i.formato === 'obra' ? await posicao() : undefined); fechar() })}>Registrar</button><button className="quieto" onClick={fechar}>Cancelar</button></div>
         </section>
       )}
       {painel === 'parte' && (
