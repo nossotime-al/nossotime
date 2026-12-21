@@ -3458,10 +3458,17 @@ PORTARIA Nº 99 O Secretário resolve designar JOSE DOS SANTOS, matrícula 456, 
     let b = '%PDF-1.4\n'; const off = []; objs.forEach((x, k) => { off.push(b.length); b += `${k + 1} 0 obj\n${x}\nendobj\n` })
     const x = b.length; b += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + off.map((n) => String(n).padStart(10, '0') + ' 00000 n \n').join('') + `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${x}\n%%EOF`
     return Buffer.from(b, 'latin1') }
-  const txPdf = await mod.textoDoPdf(pdfFalso('Maceio - segunda-feira, 21 de dezembro de 2026'))
-  ok(/21 de dezembro de 2026/.test(txPdf), 'o leitor de PDF de verdade abre, lê e fecha a edição (pdfjs 6)')
-  const real = await mod.coletarDiario({ buscar: bus30, baixar: async () => pdfFalso('Maceio - segunda-feira, 21 de dezembro de 2026'), cache: { mais_nova: 52097, mais_velha_janela: 52095 }, agora: Date.parse('2026-12-21'), ate: Date.now() + 60e3, pausa: 0 })
-  ok(real.ok && real.lidas_agora === 3 && !/falha/.test(JSON.stringify(real.erro || '')), `edições lidas com o leitor de verdade: ${real.lidas_agora} de 3`)
+  // o leitor de verdade precisa do pdfjs (instalado na coleta e aqui no computador; a conferência do GitHub não instala)
+  let temPdfjs = true
+  try { require.resolve('pdfjs-dist/package.json', { paths: [__dirname] }) } catch { temPdfjs = false }
+  const fonteDio = require('fs').readFileSync(__dirname + '/pente-fino-diario.js', 'utf8')
+  ok(/await tarefa\.destroy\(\)/.test(fonteDio) && !/doc\.destroy\(/.test(fonteDio), 'o PDF é fechado pela tarefa de abrir (pdfjs 6 não tem doc.destroy)')
+  if (temPdfjs) {
+    const txPdf = await mod.textoDoPdf(pdfFalso('Maceio - segunda-feira, 21 de dezembro de 2026'))
+    ok(/21 de dezembro de 2026/.test(txPdf), 'o leitor de PDF de verdade abre, lê e fecha a edição (pdfjs 6)')
+    const real = await mod.coletarDiario({ buscar: bus30, baixar: async () => pdfFalso('Maceio - segunda-feira, 21 de dezembro de 2026'), cache: { mais_nova: 52097, mais_velha_janela: 52095 }, agora: Date.parse('2026-12-21'), ate: Date.now() + 60e3, pausa: 0 })
+    ok(real.ok && real.lidas_agora === 3 && !/falha/.test(JSON.stringify(real.erro || '')), `edições lidas com o leitor de verdade: ${real.lidas_agora} de 3`)
+  }
   let pedidos429 = 0
   const r429 = await mod.coletarDiario({ buscar: bus30, baixar: async () => { pedidos429++; if (pedidos429 === 1) throw new Error('HTTP 429'); return { texto: 'Maceió - segunda-feira, 21 de dezembro de 2026' } }, cache: { mais_nova: 52097, mais_velha_janela: 52097 }, agora: Date.parse('2026-12-21'), ate: Date.now() + 60e3, _texto: (b) => b.texto, pausa: 0, pausa429: 10 })
   ok(r429.lidas_agora === 1, 'pedido limitado (HTTP 429) espera e tenta de novo')
