@@ -3,7 +3,7 @@ import { useMeuPainel } from '../lib/meuPainel'
 import { useEffect, useState, type ReactNode } from 'react'
 import { GuiaIphone, precisaGuiaIphone } from './GuiaIphone'
 import { marcaGuardada } from '../lib/marcaApp'
-import { ehDono, sair } from '../lib/acesso'
+import { sair } from '../lib/acesso'
 import { escutarAvisosDono, salvarCelularDono, testarAvisoDono, type AvisosDono } from '../lib/avisoDono'
 import { AvisoDono } from './AvisoDono'
 import { ativarAlertas, alertar, ativos, bloqueados, instalado, instalar, passosInstalacao, podeInstalar, prefs, suportado } from '../lib/alertas'
@@ -78,7 +78,7 @@ export function Ajustes({ eu, abrir }: { eu: Membro; abrir?: Parte }) {
   useEffect(() => escutarFerias((t) => setMinhasFerias(t[eu.id] ?? null)), [eu.id])
   const estadoFerias = seloFerias(minhasFerias) || 'Ninguém no seu lugar'
   // dono 15/12: o celular dos avisos dos robôs (só o dono vê)
-  const souDono = ehDono()
+  const souDono = Boolean(eu.dono)
   const [avisosDono, setAvisosDono] = useState<AvisosDono | null>(null)
   useEffect(() => (souDono ? escutarAvisosDono(setAvisosDono) : undefined), [souDono])
 

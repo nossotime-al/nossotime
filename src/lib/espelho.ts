@@ -12,7 +12,7 @@ import { onIdTokenChanged, signOut } from 'firebase/auth'
 import { auth } from './firebase'
 import { ABA_ESPELHO, esquecerAbaEspelho } from './espelhoAba'
 
-export type Espelho = { por: string; id: string; ate: number; app: 'nt' | 'op'; org: string; nome: string }
+export type Espelho = { por: string; id: string; ate: number; app: 'nt' | 'op'; org: string; nome: string; /** pacotão 21/12: o Time ADM entrou no cliente (vê tudo como o chefe) */ adm?: boolean; inst?: string }
 type Estado = { carregando: boolean; espelho: Espelho | null; terminou: boolean }
 
 const URL_ENTRAR_COMO = 'https://us-central1-timeoperacao-eb6d2.cloudfunctions.net/entrarComo'
@@ -46,6 +46,12 @@ onIdTokenChanged(auth, async (u) => {
 // voltou a olhar a aba depois do prazo (o relógio do navegador para em aba escondida)
 if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (estado.espelho && estado.espelho.ate <= Date.now()) void sairDoEspelho('prazo') })
 
+/** Pacotão (dono 21/12): o Time ADM entrou neste cliente pelo clique (marca "espelho" com adm). Só assim a conta do
+ *  dono tem a visão de ADM; logada direto no app, ela é um usuário como qualquer outro (só onde tem cadastro). */
+export const marcaVisitaAdm = (claims: Record<string, unknown> | undefined, inst: string, org: string) => {
+  const e = lerMarca(claims?.espelho)
+  return Boolean(e && e.adm === true && e.app === 'nt' && e.org === org && (!e.inst || e.inst === inst) && e.ate > Date.now())
+}
 /** A aba está (ou está entrando) numa entrada do dono como outra pessoa. */
 export const emEspelho = () => Boolean(estado.espelho) || (ABA_ESPELHO && estado.carregando)
 export const lerEspelho = () => estado

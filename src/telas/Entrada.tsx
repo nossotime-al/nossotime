@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { aceitarConvite, ativarDono, carregarSetores, conviteValido, criarContaDoDono, ehDono, entrar, lerConvite, redefinirSenha, reenviarConfirmacao, sair } from '../lib/acesso'
-import { db, DONO, INST, ORG, problemaDaSenha } from '../lib/firebase'
-import { TIPOS, chefeMaior, ehGabinetePrefeito, nomeTipo, type Convite, type Setor, type Tipo } from '../lib/modelo'
+import { aceitarConvite, carregarSetores, conviteValido, criarContaDoDono, entrar, lerConvite, redefinirSenha, sair } from '../lib/acesso'
+import { db, INST, ORG, problemaDaSenha } from '../lib/firebase'
+import { chefeMaior, ehGabinetePrefeito, nomeTipo, type Convite, type Setor } from '../lib/modelo'
 import { useAcao } from '../ui'
 import { TelaCodigo } from './DuasEtapas'
 import { metodosDe, whatsDoLogin, type Metodos } from '../lib/duasEtapas'
@@ -210,27 +210,6 @@ function TelaConvite({ aoMudar }: { aoMudar: () => void }) {
   )
 }
 
-/** Primeiro acesso do dono: confirmação por e-mail só desta vez. */
-function TelaDono({ aoMudar }: { aoMudar: () => void }) {
-  const [nome, setNome] = useState('')
-  const [tipo, setTipo] = useState<Tipo>('gabinete')
-  const { ocupado, executar, setAviso, Mensagens } = useAcao()
-  return (
-    <Moldura><section className="cartao entrada">
-      <h2>Primeiro acesso do dono</h2>
-      <p className="dica">Confirme seu e-mail ({DONO}) pelo link que enviamos. Depois toque em <b>Ativar</b>. Isso só acontece uma vez.</p>
-      <Mensagens />
-      <label className="campo">Seu nome completo<input value={nome} onChange={(e) => setNome(e.target.value)} /></label>
-      <label className="campo">Sua função<select value={tipo} onChange={(e) => setTipo(e.target.value as Tipo)}>{TIPOS.map((t) => <option key={t.t} value={t.t}>{t.nome}</option>)}</select></label>
-      <div className="linha-botoes">
-        <button className="primario" disabled={ocupado} onClick={() => void executar(async () => { await ativarDono(nome, tipo); aoMudar() })}>Ativar</button>
-        <button disabled={ocupado} onClick={() => void executar(async () => { await reenviarConfirmacao(); setAviso('E-mail de confirmação enviado.') })}>Reenviar e-mail</button>
-        <button className="quieto" onClick={() => void sair()}>Sair</button>
-      </div>
-    </section></Moldura>
-  )
-}
-
 /** Tela pública: só E-mail, Senha, Entrar e Esqueci a senha. Sem lista de clientes, sem seletor, sem pedir acesso. */
 export function Entrada({ sessao, temPerfil, ativo, aoMudar }: { sessao: boolean; temPerfil: boolean; ativo: boolean; aoMudar: () => void }) {
   const [modo, setModo] = useState<'login' | 'senha' | 'dono'>('login')
@@ -240,7 +219,6 @@ export function Entrada({ sessao, temPerfil, ativo, aoMudar }: { sessao: boolean
   const [resolvedor, setResolvedor] = useState<MultiFactorResolver | null>(null)
 
   if (tokenConvite && !sessao) return <TelaConvite aoMudar={aoMudar} />
-  if (sessao && !temPerfil && ehDono()) return <TelaDono aoMudar={aoMudar} />
   if (sessao && temPerfil && !ativo) return (
     <Moldura><section className="cartao entrada"><h2>Acesso desativado</h2><p>Seu acesso foi desativado pelo ADM.</p><button onClick={() => void sair()}>Sair</button></section></Moldura>
   )
