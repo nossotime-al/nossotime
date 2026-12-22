@@ -2160,7 +2160,7 @@ await import('../src/chamada/trava.mjs')
     && ler('.github/workflows/publicar-funcoes-senha.yml').includes('functions/conexoes.js') && /demo_cliente\nconexoes\nfi/.test(ler('functions/publicar-acoes.sh'))
     && ['conexoesAdm', 'apiNossoTime', 'conexoesBuscar'].every((f) => ler('functions/publicar-acoes.sh').includes('deploy ' + f)) && /require\('\.\/conexoes'\)/.test(ler('functions/index.js'))
     && /functions\/conexoesBuscar/.test(ler('gcp/rotina.sh')))
-  trava('Conexões: o registro de erros da busca não leva quebra de linha (alerta de log do GitHub)', /console\.error\('conexoes busca', String\(id\)\.replace\(\/\[\^\\w-\]\/g, ''\), String\(e\.message\)\.replace\(\/\[\\r\\n\]\+\/g, ' '\)/.test(cx))
+  trava('Conexões: o registro de erros da busca não leva quebra de linha nem o id da conexão (alerta de log do GitHub)', /console\.error\('conexoes busca falhou:', String\(e\.message\)\.replace\(\/\[\\r\\n\]\+\/g, ' '\)/.test(cx) && !/console\.error\([^)]*\bid\b/.test(cx.slice(cx.indexOf('async function buscarEntrada'), cx.indexOf('async function buscarTodas'))))
   trava('Conexões: a busca dos outros sistemas confere o IP na hora de ligar (sem rede interna)', /lookup: lookupSeguro/.test(cx) && /function conferirEndereco/.test(cx))
   const rg = JSON.parse(readFileSync(new URL('../firebase/database.rules.json', import.meta.url), 'utf8')).rules
   trava('Conexões: nenhum app lê nem grava chaves, impressões e segredos; o resto só o servidor grava',
