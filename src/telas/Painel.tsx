@@ -21,7 +21,8 @@ import { ChefeMandou, MeusComandos } from './ChefeMandou'
 import { definirNumeros } from './Atualizar'
 import { cargoChefe, doChefe, ehChefe, ehNucleo, numeros } from '../lib/modelo'
 import { MesaEditavel, type Peca } from './MesaEditavel'
-import { Central, useVigiaCentral } from './Central'
+import { useVigiaCentral } from './Central'
+import { SalaGestao } from './Gestao'
 import { BancoPeca } from './banco/Banco'
 import { BancoDados } from './banco/dados'
 import { tituloCartao } from './banco/cartoes'
@@ -436,7 +437,7 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
   const serveBanco = comBanco ? (b: Parameters<typeof servePara>[0]) => servePara(b, areaOrg, cargoBanco(eu.tipo), ehEstado()) : undefined
   return (
     <BancoDados base={{ eu, itens, membros, reunioes, online, ir, todas: topoBanco, area: areaOrg, nomeOrg: nomeOrg ?? '' }}>
-    <MesaEditavel banco={serveBanco} pagina={pagina} central={comCentral ? <Central eu={eu} itens={itens} reunioes={reunioes} ir={ir} area={areaCentral} podeMetas={Boolean(eu.dono) || ['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(eu.tipo) || eu.tipo === 'secretario'} /> : undefined} paginasDados={paginasDados} pecas={pecas} todas={Boolean(todas)} executivo={['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario'].includes(eu.tipo)} nomeOrg={nomeOrg ?? ''} colClasse={{ meio: equipe ? 'com-equipe' : '' }}
+    <MesaEditavel banco={serveBanco} pagina={pagina} central={comCentral ? <SalaGestao eu={eu} itens={itens} reunioes={reunioes} ir={ir} area={areaCentral} membros={membros} nomeOrg={nomeOrg ?? ''} podeMetas={Boolean(eu.dono) || ['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(eu.tipo) || eu.tipo === 'secretario'} /> : undefined} paginasDados={paginasDados} pecas={pecas} todas={Boolean(todas)} executivo={['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario'].includes(eu.tipo)} nomeOrg={nomeOrg ?? ''} colClasse={{ meio: equipe ? 'com-equipe' : '' }}
       classe={'mesa' + (estilo ? ' mesa-' + estilo : ' mesa-classico')}
       depois={<FolhaDetalhe eu={eu} membros={membros} ir={ir} />} />
     </BancoDados>

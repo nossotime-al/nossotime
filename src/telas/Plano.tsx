@@ -14,6 +14,7 @@ import { aprovarPlano, arquivarPlano, escutarPlanos, lerProjeto, resumoPlano, si
 import { colocarNaCentral } from '../lib/central'
 import { listaCartoes } from '../lib/etapas'
 import type { Item, Membro } from '../lib/modelo'
+import { IndicadorObjetivo, ListaProjetos, PainelProjeto, PromessasGestao, QuadroProjetos, type ExtrasPlano } from './Gestao'
 import './plano.css'
 
 const DIA = 864e5
@@ -88,7 +89,13 @@ function Proposta({ p, eu, voltar }: { p: TPlano; eu: Membro; voltar: () => void
 
 /* --------------------------------------------------------------- plano valendo (Cockpit) */
 type Proj = { i: Item; programa: string; l: ReturnType<typeof lerProjeto>; ini: number; orc?: number }
-function Valendo({ p, itens, eu, ir }: { p: TPlano; itens: Item[]; eu: Membro; ir: (h: string) => void }) {
+function Valendo({ p, itens, eu, ir, extras }: { p: TPlano; itens: Item[]; eu: Membro; ir: (h: string) => void; extras?: ExtrasPlano }) {
+  // Central da gestão (dono 22/12, Sala de Situação): três jeitos de ver o mesmo plano e o painel do projeto ao lado
+  const [vista, setVista] = useState<'linha' | 'quadro' | 'lista'>('linha')
+  const [selId, setSelId] = useState<string | null>(null)
+  const doProjeto = extras?.projs.filter((x) => x.plano.id === p.id) ?? []
+  const selG = doProjeto.find((x) => x.i.id === selId) ?? doProjeto.find((x) => x.l.e === 'pes') ?? doProjeto[0]
+  const abrirProjeto = (id: string) => (extras ? setSelId(id) : ir('#item/' + id))
   const agora = Date.now()
   const projs: Proj[] = useMemo(() => {
     const ids = new Map<string, string>()
@@ -96,7 +103,7 @@ function Valendo({ p, itens, eu, ir }: { p: TPlano; itens: Item[]; eu: Membro; i
     return itens.filter((i) => ids.has(i.id) && i.status !== 'cancelado').map((i) => ({ i, programa: ids.get(i.id)!, l: lerProjeto(i, agora), ini: i.plano?.inicio ?? i.criado_em, orc: i.plano?.orcamento }))
   }, [p, itens, agora])
   // simular "e se": os prazos mudados ficam só aqui na tela até "Confirmar"
-  const [simulando, setSimulando] = useState(false)
+  const [simulando, setSimulando] = useState(() => { try { const v = sessionStorage.getItem('nt-plano-simular') === '1'; sessionStorage.removeItem('nt-plano-simular'); return v } catch { return false } })
   const [mud, setMud] = useState<Record<string, number>>({})
   const [gravando, setGravando] = useState(false)
   const [erro, setErro] = useState('')
@@ -127,7 +134,7 @@ function Valendo({ p, itens, eu, ir }: { p: TPlano; itens: Item[]; eu: Membro; i
   const confirmar = async () => {
     setGravando(true); setErro('')
     try {
-      for (const x of mudados) await registrar(x.i, eu, { tipo: 'comentario', texto: `Prazo mudado no Plano da gestão: de ${data(x.i.prazo)} para ${data(mud[x.i.id])}.` }, { prazo: mud[x.i.id] })
+      for (const x of mudados) await registrar(x.i, eu, { tipo: 'comentario', texto: `Prazo mudado no Plano da gestão: de ${data(x.i.prazo)} para ${data(mud[x.i.id])}.`, de: x.i.prazo, para: mud[x.i.id] }, { prazo: mud[x.i.id] })
       sairSim()
     } catch (e) { setErro((e as Error).message || 'Não deu para gravar os prazos agora.') } finally { setGravando(false) }
   }
@@ -143,7 +150,8 @@ function Valendo({ p, itens, eu, ir }: { p: TPlano; itens: Item[]; eu: Membro; i
   return (
     <>
       <div className="pl-ferr" role="toolbar" aria-label="Ferramentas do plano">
-        <button type="button" className={'pl-sec' + (simulando ? ' on' : '')} aria-pressed={simulando} onClick={() => (simulando ? sairSim() : setSimulando(true))}><Icone n="relogio" t={16} />{simulando ? 'Sair da simulação' : 'Simular "e se"'}</button>
+        {extras && <span className="pl-vistas" role="tablist" aria-label="Jeito de ver">{(['linha', 'quadro', 'lista'] as const).map((v) => <button key={v} type="button" role="tab" aria-selected={vista === v} className={vista === v ? 'on' : ''} onClick={() => { setVista(v); if (v !== 'linha') setSimulando(false) }}>{v === 'linha' ? 'Linha do tempo' : v === 'quadro' ? 'Quadro' : 'Lista'}</button>)}</span>}
+        <button type="button" className={'pl-sec' + (simulando ? ' on' : '')} aria-pressed={simulando} onClick={() => { setVista('linha'); if (simulando) sairSim(); else setSimulando(true) }}><Icone n="relogio" t={16} />{simulando ? 'Sair da simulação' : 'Simular "e se"'}</button>
         <button type="button" className="pl-sec" onClick={abrirResumo}><Icone n="documento" t={16} />Resumo para a reunião</button>
       </div>
       {resumo && (
@@ -177,7 +185,11 @@ function Valendo({ p, itens, eu, ir }: { p: TPlano; itens: Item[]; eu: Membro; i
           <Icone n="seta" t={16} />
         </button>
       )}
-      <div className="pl-grade">
+      <div className={extras ? 'pl-com-painel' : ''}>
+      <div>
+      {extras && vista === 'quadro' && <QuadroProjetos projs={doProjeto} sel={selG?.i.id ?? null} escolher={setSelId} />}
+      {extras && vista === 'lista' && <ListaProjetos projs={doProjeto} sel={selG?.i.id ?? null} escolher={setSelId} />}
+      {(!extras || vista === 'linha') && <div className="pl-grade">
         <section id="pl-linha" className={'pl-painel pl-linha' + (simulando ? ' simulando' : '')} aria-label="Linha do tempo">
           <div className="pl-meses"><span className="pl-rot">LINHA DO TEMPO</span><div>{meses.map((m) => <span key={m} style={{ left: pos(m) }}>{MES[new Date(m).getMonth()]}</span>)}</div></div>
           {programas.map((pr) => (
@@ -189,12 +201,13 @@ function Valendo({ p, itens, eu, ir }: { p: TPlano; itens: Item[]; eu: Membro; i
                 const trilho = (
                   <span className="pl-trilho">
                     {mexido && <span className="pl-barra pl-fantasma" style={{ left: pos(x.ini), width: `calc(${pos(x.i.prazo)} - ${pos(x.ini)})` }} />}
+                    {!mexido && extras && (() => { const b = doProjeto.find((y) => y.i.id === x.i.id)?.base; return b && Math.abs(b - x.i.prazo) > DIA ? <span className="pl-barra pl-base" title={`Linha de base: ${data(b)}`} style={{ left: pos(x.ini), width: `calc(${pos(b)} - ${pos(x.ini)})` }} /> : null })()}
                     <span className={'pl-barra' + (mexido ? ' mexida' : '')} style={{ left: pos(x.ini), width: `calc(${pos(pz)} - ${pos(x.ini)})` }}><span className={'pl-feito e-' + l.e} style={{ width: `${Math.max(4, l.feito)}%` }} /></span>
                   </span>
                 )
                 const est = <span className={'pl-est e-' + l.e}>{NOME_E[l.e]}{l.atraso ? ` · +${l.atraso}d` : ''}</span>
                 if (!simulando) return (
-                  <button key={x.i.id} type="button" className="pl-linha-l" onClick={() => ir('#item/' + x.i.id)} aria-label={`${x.i.titulo}: ${l.feito}% feito, previsto ${l.previsto}%, ${NOME_E[l.e]}`}>{nome}{trilho}{est}</button>
+                  <button key={x.i.id} type="button" className={'pl-linha-l' + (extras && selG?.i.id === x.i.id ? ' sel' : '')} onClick={() => abrirProjeto(x.i.id)} aria-label={`${x.i.titulo}: ${l.feito}% feito, previsto ${l.previsto}%, ${NOME_E[l.e]}`}>{nome}{trilho}{est}</button>
                 )
                 const min = Math.max(agora + DIA, x.ini + 7 * DIA)
                 return (
@@ -215,7 +228,7 @@ function Valendo({ p, itens, eu, ir }: { p: TPlano; itens: Item[]; eu: Membro; i
           {simulando && <span className="pl-meta" style={{ left: `calc(var(--pl-nome) + (100% - var(--pl-nome) - var(--pl-est)) * ${(Math.max(0, Math.min(1, (p.prazo - ini) / (fim - ini || 1)))).toFixed(4)})` }}><i>prazo do objetivo</i></span>}
           <span className="pl-hoje" style={{ left: `calc(var(--pl-nome) + (100% - var(--pl-nome) - var(--pl-est)) * ${(Math.max(0, Math.min(1, (agora - ini) / (fim - ini || 1)))).toFixed(4)})` }}><i>hoje</i></span>
         </section>
-        <section id="pl-fin" className="pl-painel pl-fin" aria-label="Orçamento previsto por projeto">
+        {!extras && <section id="pl-fin" className="pl-painel pl-fin" aria-label="Orçamento previsto por projeto">
           <p className="pl-rot">ORÇAMENTO PREVISTO POR PROJETO</p>
           {projs.map((x) => (
             <button key={x.i.id} type="button" className="pl-fin-l" onClick={() => ir('#item/' + x.i.id)}>
@@ -224,8 +237,8 @@ function Valendo({ p, itens, eu, ir }: { p: TPlano; itens: Item[]; eu: Membro; i
               <span className="pl-trilho2"><span style={{ width: `${orcTotal && x.orc ? Math.round((x.orc / orcTotal) * 100) : 0}%` }} /></span>
             </button>
           ))}
-        </section>
-      </div>
+        </section>}
+      </div>}
       {proximas.length > 0 && (
         <section className="pl-painel" aria-label="Próximas entregas">
           <p className="pl-rot">PRÓXIMAS ENTREGAS</p>
@@ -239,14 +252,19 @@ function Valendo({ p, itens, eu, ir }: { p: TPlano; itens: Item[]; eu: Membro; i
           </div>
         </section>
       )}
+      </div>
+      {extras && selG && <aside className="pl-painel pl-lado" aria-label="Projeto selecionado"><PainelProjeto key={selG.i.id} x={selG} extras={extras} ir={ir} /></aside>}
+      </div>
+      {extras && <div className="pl-extras"><IndicadorObjetivo p={p} extras={extras} ir={ir} /><PromessasGestao extras={extras} /></div>}
     </>
   )
 }
 
 /* --------------------------------------------------------------- tela */
-export function PlanoTela({ eu, itens, nomeOrg, ir }: { eu: Membro; itens: Item[]; nomeOrg: string; ir: (h: string) => void }) {
+export function PlanoTela({ eu, itens, nomeOrg, ir, embutido, extras }: { eu: Membro; itens: Item[]; nomeOrg: string; ir: (h: string) => void; embutido?: boolean; extras?: ExtrasPlano }) {
   const [planos, setPlanos] = useState<TPlano[] | null>(null)
-  const [sel, setSel] = useState('')
+  // a Situação da Central abre o objetivo tocado direto aqui
+  const [sel, setSel] = useState(() => { try { const v = sessionStorage.getItem('nt-plano-sel') ?? ''; sessionStorage.removeItem('nt-plano-sel'); return v } catch { return '' } })
   const [ocupado, setOcupado] = useState(false)
   const [erro, setErro] = useState('')
   useEffect(() => escutarPlanos(setPlanos), [])
@@ -257,7 +275,7 @@ export function PlanoTela({ eu, itens, nomeOrg, ir }: { eu: Membro; itens: Item[
     try { const r = await montarPlano(objetivo, prazo, pid); setSel(r.pid) } catch (x) { setErro((x as Error).message) } finally { setOcupado(false) }
   }
   return (
-    <div className="pl" data-tela="plano">
+    <div className={'pl' + (embutido ? ' pl-embutido' : '')} data-tela="plano">
       <header className="pl-cab">
         <div>
           <small className="pl-sup">PLANO DA GESTÃO · {nomeOrg.toUpperCase()}</small>
@@ -283,7 +301,7 @@ export function PlanoTela({ eu, itens, nomeOrg, ir }: { eu: Membro; itens: Item[
         : p.estado === 'montando' ? <div className="pl-painel pl-vazio-c"><span className="pl-pulso" aria-hidden="true" /><b>O Nosso Time está montando o plano…</b><span className="pl-mut">Leva menos de um minuto. Pode sair desta tela.</span></div>
         : p.estado === 'erro' ? <div className="pl-painel pl-vazio-c"><b>{p.erro || 'Não deu para montar o plano agora.'}</b><button type="button" className="pl-ir" onClick={() => void montar(p.objetivo, p.prazo, p.id)} disabled={ocupado}>Tentar de novo</button></div>
         : p.estado === 'proposta' ? <Proposta key={p.id + p.em} p={p} eu={eu} voltar={() => setSel(p.id)} />
-        : <Valendo key={p.id} p={p} itens={itens} eu={eu} ir={ir} />}
+        : <Valendo key={p.id} p={p} itens={itens} eu={eu} ir={ir} extras={extras} />}
     </div>
   )
 }

@@ -152,7 +152,7 @@ export type Item = {
   pct_parte?: boolean
   local?: string
   /** Plano da gestão (pacotão item 9): o monitoramento é um projeto do plano (src/lib/plano.ts). */
-  plano?: { pid: string; programa: string; inicio: number; orcamento?: number }
+  plano?: { pid: string; programa: string; inicio: number; orcamento?: number; fim_base?: number; lei?: { acao: string; previsto?: number; confirmado_por?: string; em?: number }; convenio?: { numero: string; objeto?: string; valor?: number; liberado?: number; fim?: string; confirmado_por?: string; em?: number } }
   /** Sugestão 3 (14/12): comando/tarefa que se repete. O robô (functions/repeticoes.js) cria o próximo em `proxima` e passa a regra para ele. */
   repetir?: RepetirItem
   /** Sugestão 5 (14/12): cartões e etapas do monitoramento, montados pela IA; cada etapa só se conclui com prova (src/lib/etapas.ts). */

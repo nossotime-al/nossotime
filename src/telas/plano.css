@@ -132,3 +132,17 @@
   .pl-comp { flex-wrap: wrap }
   .pl-prazo { order: 3 }
 }
+
+/* Central da gestão (dono 22/12, Sala de Situação): o Plano mora na aba Plano, com três jeitos de ver e o painel do projeto */
+.pl-embutido .pl-sup { display: none }
+.pl-vistas { display: inline-flex; gap: 2px; background: var(--chip); border-radius: 999px; padding: 3px; margin-right: 6px }
+.pl-vistas button { border: 0; background: transparent; color: var(--suave); font: inherit; font-size: 12.5px; font-weight: 700; padding: 7px 14px; border-radius: 999px; cursor: pointer }
+.pl-vistas button.on { background: var(--primario); color: var(--primario-t) }
+.pl-com-painel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 400px); gap: 14px; align-items: start }
+.pl-com-painel > div { display: grid; gap: 14px; min-width: 0 }
+.pl-lado { position: sticky; top: 12px }
+@media (max-width: 1150px) { .pl-com-painel { grid-template-columns: 1fr } .pl-lado { position: static } }
+.pl-barra.pl-base { background: transparent; border: 1.5px dashed color-mix(in srgb, var(--suave) 70%, transparent); top: -7px; height: 6px; opacity: .9 }
+.pl-linha-l.sel { background: color-mix(in srgb, var(--acento) 12%, transparent); outline: 1px solid color-mix(in srgb, var(--acento) 45%, transparent); border-radius: 10px }
+.pl-extras { display: grid; grid-template-columns: 1fr 1fr; gap: 14px }
+@media (max-width: 1150px) { .pl-extras { grid-template-columns: 1fr } }
