@@ -3490,7 +3490,8 @@ PORTARIA Nº 99 O Secretário resolve designar JOSE DOS SANTOS, matrícula 456, 
   // 22/12: com o Diário primeiro, o portal ficou sem tempo e a página perdeu os alertas do portal e do Diário
   const srcT = require('fs').readFileSync(__dirname + '/pente-fino.js', 'utf8')
   ok(/Date\.now\(\) \+ 12 \* 60e3/.test(srcT) && /ate: Math\.max\(ate, Date\.now\(\) \+ 15 \* 60e3\)/.test(srcT), 'Diário com até 12 minutos e portal com no mínimo 15 por rodada')
-  ok(/const ptUso = pt && pt\.ok \? pt : cache\.portal_pagos/.test(srcT) && /comprasDoPortal\(ptUso,/.test(srcT), 'portal fora do ar: ficam os pagamentos da última leitura boa e os extratos do Diário')
+  ok(/const ptUso = pt && pt\.ok \? pt : \{ ok: true,/.test(srcT) && /pagos: cache\.portal_pagos \|\| \{\}/.test(srcT) && /comprasDoPortal\(ptUso,/.test(srcT), 'portal fora do ar: ficam os pagamentos da última leitura boa e os extratos do Diário, mesmo sem leitura boa')
+  ok(!/db\.ref\(`pentefino_cache\/\$\{inst\}`\)\.set\(/.test(srcT), 'gravar as compras não apaga o Diário nem o campo do credor guardados (update, não set)')
   ok(/credorGuardado/.test(srcT) && /\[pente_fino\] resumo/.test(srcT), 'o campo do credor fica guardado e o registro termina com o resumo')
   // 22/12 (dono): histórico desde 01/12/2025; a janela não apaga mais o que passou dos 12 meses
   ok(pt.mesesDoHistorico(new Date(Date.UTC(2026, 11, 21))) === 13 && pt.mesesDoHistorico(new Date(Date.UTC(2027, 5, 1))) === 19 && pt.mesesDoHistorico(new Date(Date.UTC(2026, 0, 5))) === 12, 'meses lidos: de dez/2025 até hoje')
