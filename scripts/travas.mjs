@@ -1785,7 +1785,7 @@ await import('../src/chamada/trava.mjs')
     // proposta A (dono 22/12): a tabela virou lista limpa; cada linha segue com nota, o que foi comprado, pasta, alerta principal e valor
     && ['<Nota v={i.risco} nivel={i.nivel} />', '{frase(i.objeto)}', '{nomeOrgao(i.sec_nome)}', '{i.flags[0]?.nome}', 'reais(noPeriodo(i, periodo[0], periodo[1]) ?? i.valor)'].every((t) => mesa.includes(t))
     && /<aside className="pf-gaveta"/.test(mesa) && ['aria-label="Caso anterior"', 'aria-label="Próximo caso"', 'aria-label="Fechar o caso"'].every((t) => mesa.includes(t)) && /e\.key === 'ArrowDown'/.test(mesa)
-    && ['É necessário?', 'Impacto', 'Com esse dinheiro, em outra área, daria para', 'Quem recebe', 'Ver na fonte oficial', 'Baixar dossiê', '<MaisExplicacao '].every((t) => dos.includes(t)) && /className="pf-tri-ind"/.test(dos)
+    && ['É necessário?', 'Impacto', 'Com esse dinheiro daria para', 'Quem recebe', 'Ver na fonte oficial', 'Baixar dossiê', '<MaisExplicacao '].every((t) => dos.includes(t)) && /className="pf-tri-ind"/.test(dos)
     && /\.pf-gaveta \{ position: fixed;[^}]*background: var\(--janela, var\(--cartao\)\)/.test(css) && /@media \(max-width: 1100px\) \{\n  \.pf-tri \{ grid-template-columns: 1fr;/.test(css) && /@media \(max-width: 720px\) \{\n  \.pf-tri-it/.test(css))
 }
 
@@ -2044,6 +2044,30 @@ await import('../src/chamada/trava.mjs')
   trava('Dado público: a análise é um botão só no topo e os cartões não repetem "Abrir em tela cheia"',
     !/ai-faixa|Análise do time deste dado/.test(an + dt + rf) && !/Abrir em tela cheia/.test(dt + rf) && (an.match(/'Veja a análise do time'/g) ?? []).length === 1
     && (rf.match(/<NoTopo><BotoesAnalise /g) ?? []).length === 2 && /className="ai-veu cheia"/.test(an) && /vaiSair\(\); ir\('#painel'\)/.test(an))
+}
+// Dono 22/12: "daria para comprar 92 ambulância do SAMU, e o gasto com profissional para manter isso e toda logística?
+// ... pensando sempre na economia e não em mais despesas" e "isso é em todas as comparações do Nosso Time onde tiver".
+// Comparações em functions/pente-fino-comparar.js: custo de manter com período, usos de uma vez, por área, com fonte.
+{
+  const { createRequire } = await import('node:module')
+  const req = createRequire(import.meta.url)
+  const cm = tentar(() => req('../functions/pente-fino-comparar.js'))
+  const fn = ler('functions/pente-fino.js'), pf = ler('src/telas/PenteFino.tsx')
+  const lugar = { tipo: 'estado', nome: 'Alagoas', uf: 'AL' }
+  const regua = (cm && cm.REGUA) || []
+  trava('Comparações: nenhuma ambulância, UBS ou escola sem o custo de manter e o período (só reforma do que já existe)', regua.length >= 6
+    && regua.every((r) => r.fonte && r.nota && (!r.aprox || /aproximado/.test(r.fonte)))
+    && regua.filter((r) => /ambul/i.test(r.nome)).every((r) => /1 ano/.test(r.nome) && /por m[eê]s/.test(r.nota))
+    && regua.filter((r) => /\bUBS\b|escola|creche/i.test(r.nome)).every((r) => /já existe/.test(r.nome)))
+  const orto = cm && cm.categoria('Pagamentos a NOTNUCLEO DE ORTOPEDIA E TRAUMATOLOGIA LTDA', 'Secretaria de Estado da Saúde', 'saude')
+  trava('Comparações: ortopedia na Saúde é saúde especializada (não "Apoio", nem "mantém a máquina funcionando")', orto === 'saude_especializada'
+    && cm.TEXTOS[orto].rotulo !== 'Apoio' && Object.values(cm.TEXTOS).every((t) => !/mantém a máquina/i.test(t.impacto + t.texto))
+    && cm.comparar(26.8e6, orto, { objeto: 'ortopedia', lugar })[0].id === 'cirurgia_orto')
+  trava('Comparações: cada tipo de contrato tem a sua lista (nunca o mesmo trio para tudo)', !!cm
+    && new Set(Object.keys(cm.ORDEM).map((k) => cm.comparar(26.8e6, k, { lugar }).map((e) => e.id).join(','))).size >= 6)
+  trava('Comparações: pente-fino, capa, dossiê e Mais explicação usam a mesma régua realista', /require\('\.\/pente-fino-comparar'\)/.test(fn)
+    && !/valor: 289e3, fonte/.test(fn) && /equivalencias\(vAdiavel, 'festa'/.test(fn) && /com_esse_dinheiro: \(it\.daria/.test(fn) && /quanto custa manter e por quanto tempo/.test(fn)
+    && /<Eqs l=\{i\.daria\} conta \/>/.test(pf) && /sem criar gasto fixo novo, daria para/.test(pf) && /e\.aprox \? ' \(aproximado\)'/.test(pf))
 }
 
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
