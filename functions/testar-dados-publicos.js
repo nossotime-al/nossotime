@@ -4189,6 +4189,14 @@ teste('robô do computador: conta antes da vírgula fica entre parênteses (dono
   assert.ok(/foreach \(\$ano in @\(\(\(Get-Date\)\.Year - 1\), \(Get-Date\)\.Year\)\)/.test(ps), 'os anos das diretas e atas: o passado e o atual')
 })
 
+teste('pente-fino: pasta abre mesmo com item sem alerta (dono 22/12: Saúde de Maceió pelo Time ADM "Não deu para abrir agora")', async () => {
+  const { recortar, resumir } = require('./pente-fino')
+  const pf = { lugar: { tipo: 'municipio', nome: 'Maceió' }, itens: [{ area: 'saude', valor: 1000, nivel: 'grave', sec: 'sms', sec_nome: 'Saúde', flags: [{ nome: 'Show', peso: 3 }] }, { area: 'saude', valor: 500, nivel: 'ok', sec: 'sms', sec_nome: 'Saúde' }, { area: 'educacao', valor: 9, sec: 'semed', sec_nome: 'Educação' }] }
+  const v = recortar(pf, 'saude')
+  assert.ok(v.itens.length === 2 && v.itens.every((i) => Array.isArray(i.flags)) && v.resumo && v.filtro === null, 'o banco não guarda lista vazia: item sem "flags" não derruba a pasta')
+  assert.doesNotThrow(() => resumir([{ valor: 1, nivel: 'ok' }], null), 'o resumo aguenta item sem alerta')
+})
+
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {
