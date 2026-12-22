@@ -12,11 +12,11 @@ const trava = (nome, ok) => { console.log(`${ok ? 'ok   ' : 'FALHA'} ${nome}`); 
  * Confere que toda linha (fora dos imports) onde a ação é chamada tem pedirSenha na mesma linha
  * ou nas 2 linhas logo acima (forma "if (!(await pedirSenha(...))) return"). Precisa achar a ação pelo menos uma vez.
  */
-function comSenha(arquivo, chamada) {
+function comSenha(arquivo, chamada, painel = false) {
   const linhas = ler(arquivo).split('\n')
   const achadas = linhas.map((l, i) => [l, i]).filter(([l]) => chamada.test(l) && !/^\s*import\b/.test(l) && !/^\s*(\/\/|\*)/.test(l))
   if (!achadas.length) return false
-  return achadas.every(([, i]) => linhas.slice(Math.max(0, i - 2), i + 1).some((l) => /pedirSenha\(/.test(l)))
+  return achadas.every(([, i]) => linhas.slice(Math.max(0, i - 2), i + 1).some((l) => (painel ? /pedirSenha\(|senhaDoPainel\(/ : /pedirSenha\(/).test(l)))
 }
 
 const A = 'src/telas/'
@@ -52,14 +52,17 @@ const acoes = [
   // dono 21/12 (19h51): "não precisa mais ter senha para tirar ou colocar um cartão do banco. A senha vai ser no próprio
   // banco... Mesma coisa do adicionar ao painel". A senha é para ENTRAR no Banco e no "Adicionar ao painel" (e no de cada
   // espaço da Sala); pôr e tirar lá dentro não pedem senha (trava própria em scripts/travas.mjs).
-  ['Banco: abrir o Banco do painel', A + 'MesaEditavel.tsx', /setGaveta\(true\)/],
-  ['Adicionar ao painel: abrir', A + 'MesaEditavel.tsx', /\) setAdd\(true\)/],
-  ['Adicionar ao painel do espaço da Sala: abrir', A + 'Sala.tsx', /\) setTrocando\(slot\)/],
-  ['Painel: tirar bloco (vai para o Banco ou lixeira)', A + 'MesaEditavel.tsx', /ocultos: \[\.\.\.\(x\.ocultos \?\? \[\]\), p\.id\]/],
-  ['Painel: devolver da lixeira', A + 'MesaEditavel.tsx', /devolver\(id\) \}\}>/],
+  ['Banco: abrir o Banco do painel', A + 'MesaEditavel.tsx', /setGaveta\(true\)/, true],
+  ['Adicionar ao painel: abrir', A + 'MesaEditavel.tsx', /\) setAdd\(true\)/, true],
+  ['Adicionar ao painel do espaço da Sala: abrir', A + 'Sala.tsx', /\) setTrocando\(slot\)/, true],
+  ['Painel: tirar bloco (vai para o Banco ou lixeira)', A + 'MesaEditavel.tsx', /ocultos: \[\.\.\.\(x\.ocultos \?\? \[\]\), p\.id\]/, true],
+  ['Painel: devolver da lixeira', A + 'MesaEditavel.tsx', /devolver\(id\) \}\}>/, true],
 ]
-for (const [nome, arq, re] of acoes) trava(`${nome} pede a senha de 6 dígitos`, comSenha(arq, re))
+// dono 22/12 (17h25): no Banco e no painel vale senhaDoPainel (pede a senha ao entrar e de novo após 2 min sem uso)
+for (const [nome, arq, re, painel] of acoes) trava(`${nome} pede a senha de 6 dígitos`, comSenha(arq, re, painel))
 
+// senhaDoPainel não pode virar "sempre sim": bloqueado, pede a senha de verdade
+trava('Banco e painel: senhaDoPainel pede a senha quando bloqueado', /const ok = await pedirSenha\(motivo\)/.test(ler('src/lib/senhaPainel.ts')))
 // a janela da senha tem de estar no app, senão pedirSenha nunca responde
 trava('Janela da senha montada no app', /<JanelaSenha \/>/.test(ler('src/App.tsx')))
 // a senha não pode virar "sempre sim"

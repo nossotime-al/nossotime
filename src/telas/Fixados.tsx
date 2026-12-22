@@ -6,6 +6,7 @@ import { atrasado, fechado, nomeFormato, numeros, quando, type Item } from '../l
 import { chaveFixado, desafixar, fixar, useMeuPainel, type Fixado, type TipoFixado } from '../lib/meuPainel'
 import { abrirFolha, linhaDoItem, type LinhaF } from './Folha'
 import { pedirSenha } from './PedirSenha'
+import { senhaDoPainel, useUsoDoPainel } from '../lib/senhaPainel'
 import { LINK_CHAMADOS, SITE_CAMPO } from '../lib/sites'
 
 /*
@@ -186,15 +187,19 @@ export function AdicionarAoPainel({ fechar, coluna, todas, nomeOrg, aoEscolher }
   // dono 21/12 (19h51): a senha é para ENTRAR aqui (quem abre esta janela já passou pela senha). Lá dentro, cada item
   // tem Pôr e Tirar, como no Banco, sem pedir senha de novo; nada fica preso no painel e o cartão não ganha X
   const noPainel = (o: Opcao) => Object.values(cfgP.fixados ?? {}).find((x) => chaveFixado(x) === chaveFixado({ tipo: o.tipo, org: sec.org, ref: o.ref }))
-  const escolher = (o: Opcao) => {
+  useUsoDoPainel()
+  // dono 22/12 (17h25): pôr e tirar aqui não pedem senha; só se o bloqueio voltou (2 min sem uso)
+  const escolher = async (o: Opcao) => {
+    if (!(await senhaDoPainel(`Pôr "${o.titulo}" no seu painel.`))) return
     const ja = noPainel(o)
     const id = fixar({ tipo: o.tipo, org: sec.org, ref: o.ref, titulo: o.titulo, sub: lista.length > 1 || o.tipo === 'unidade' || o.tipo === 'item' ? sec.nome : '' }, coluna)
     if (aoEscolher) { aoEscolher(id); fechar(); return }
     setFeito(ja ? `"${o.titulo}" já está no seu painel.` : `"${o.titulo}" foi para o seu painel.`)
   }
-  const tirar = (o: Opcao) => {
+  const tirar = async (o: Opcao) => {
     const ja = noPainel(o)
     if (!ja) return
+    if (!(await senhaDoPainel(`Tirar "${o.titulo}" do seu painel.`))) return
     desafixar(ja.id)
     setFeito(`"${o.titulo}" saiu do seu painel.`)
   }

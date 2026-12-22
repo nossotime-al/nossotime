@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { onValue, ref } from 'firebase/database'
 import { db, INST, ORG } from '../../lib/firebase'
 import { fechado } from '../../lib/modelo'
+import { senhaDoPainel, useUsoDoPainel } from '../../lib/senhaPainel'
 import { BOTOES, CARTOES, CARTOES_CAMPO, GRUPOS_CAMPO, EFEITOS, GRUPOS, LAYOUTS, ehFormCampo, itemFormCampo, TEMAS, alternarEfeito, itemBanco, porNoBanco, tirarDoBanco, usarLayout, usarTema, vendoCorPadrao, EVENTO_VER_PADRAO, type ItemBanco } from '../../lib/banco'
 import { useMeuPainel } from '../../lib/meuPainel'
 import { escurecer, legivel, textoSobre } from '../../lib/corLegivel'
@@ -148,7 +149,9 @@ export function GavetaBanco({ fechar, pagina, total, pecas, serve, telas, porTel
   const [busca, setBusca] = useState('')
   const naPagina = (id: string) => cfg.banco?.[id] ? (cfg.paginas?.['bk-' + id] ?? 1) : 0
   const filtra = (l: ItemBanco[]) => l.filter((b) => (serve ? serve(b) : false)).filter((b) => !busca || (b.titulo + ' ' + b.texto).toLowerCase().includes(busca.toLowerCase()))
-  // dono 21/12 (19h51): a senha é para entrar no Banco; lá dentro, pôr e tirar não pedem mais senha
+  // dono 21/12 (19h51) e 22/12 (17h25): a senha é para entrar no Banco; lá dentro, pôr e tirar não pedem senha.
+  // Só voltam a pedir se o bloqueio voltou: 2 minutos sem uso (cada toque aqui dentro renova; lib/senhaPainel)
+  useUsoDoPainel()
   const Linha = ({ b }: { b: ItemBanco }) => {
     const p = naPagina(b.id)
     const nomeGuardado = ehFormCampo(b.id) ? b.titulo : undefined
@@ -156,8 +159,8 @@ export function GavetaBanco({ fechar, pagina, total, pecas, serve, telas, porTel
       <div className={'gb-it' + (p ? ' posto' : '')}>
         <i className={'gb-ic g-' + (b.grupo === 'timecampo' ? 'campo' : b.grupo === 'resolve' ? 'cargo' : b.grupo)}>{ICONE[b.grupo]}</i>
         <span><b>{b.titulo}{b.ia && <em className="bk-ia-tag">Análise</em>}</b><small>{b.texto}</small></span>
-        {p ? <span className="gb-acoes"><small>Na página {p}</small><button type="button" className="quieto" onClick={() => tirarDoBanco(b.id)}>Tirar</button></span>
-          : <button type="button" className="primario" onClick={() => porNoBanco(b.id, pg, nomeGuardado)}>Pôr na página {pg}</button>}
+        {p ? <span className="gb-acoes"><small>Na página {p}</small><button type="button" className="quieto" onClick={() => void senhaDoPainel(`Tirar "${b.titulo}" do painel.`).then((ok) => { if (ok) tirarDoBanco(b.id) })}>Tirar</button></span>
+          : <button type="button" className="primario" onClick={() => void senhaDoPainel(`Pôr "${b.titulo}" na página ${pg}.`).then((ok) => { if (ok) porNoBanco(b.id, pg, nomeGuardado) })}>Pôr na página {pg}</button>}
         {(CARTAO[b.id] || CARTAO_CAMPO[b.id] || ehFormCampo(b.id)) && <BotaoCentral classe="quieto" onde="banco" quem="Você" ler={() => lerTela(null)} base={{ tipo: 'tela', ref: b.id, nome: b.titulo, origem: 'Cartão do painel' }} />}
       </div>
     )
@@ -180,7 +183,7 @@ export function GavetaBanco({ fechar, pagina, total, pecas, serve, telas, porTel
                 <i className="gb-ic g-comandos">▣</i>
                 <span><b>{t.titulo}</b><small>{t.pagina ? 'Tela principal do painel' : 'Guardada no banco'}</small></span>
                 {t.pagina ? <span className="gb-acoes"><small>Na página {t.pagina}</small><button type="button" className="quieto" onClick={() => tirarTela(t.id)}>Tirar</button></span>
-                  : <button type="button" className="primario" onClick={() => porTela(t.id, pg)}>Pôr na página {pg}</button>}
+                  : <button type="button" className="primario" onClick={() => void senhaDoPainel(`Pôr "${t.titulo}" na página ${pg}.`).then((ok) => { if (ok) porTela(t.id, pg) })}>Pôr na página {pg}</button>}
               </div>
             )
             return <>
@@ -218,7 +221,7 @@ function AbaCampo({ filtra, Linha, busca }: { filtra: (l: ItemBanco[]) => ItemBa
   const forms = porOrg.flatMap((o) => o.forms.map((f) => ({ f, o }))).filter(({ f }) => !visto.has(f.id) && Boolean(visto.add(f.id)))
   const lf = filtra(forms.map(({ f, o }) => itemFormCampo(f.id, f.nome, varias ? o.nome : undefined)))
   return <>
-    <p className="bk-dica gb-campo-dica">Cartões do Time em Campo para o seu painel: o que as equipes fazem na rua, com os dados {varias ? 'de todas as secretarias' : 'da sua secretaria'}. Pôr ou tirar pede a sua senha de 6 dígitos.</p>
+    <p className="bk-dica gb-campo-dica">Cartões do Time em Campo para o seu painel: o que as equipes fazem na rua, com os dados {varias ? 'de todas as secretarias' : 'da sua secretaria'}. </p>
     {GRUPOS_CAMPO.map((g) => {
       const l = filtra(g.ids.map((id) => CARTOES_CAMPO.find((c) => c.id === id) ?? CARTOES.find((c) => c.id === id)).filter((b): b is ItemBanco => Boolean(b)))
       return l.length ? <section key={g.id}><h3>{g.nome} <small>{l.length}</small></h3>{l.map((b) => <Linha key={b.id} b={b} />)}</section> : null
