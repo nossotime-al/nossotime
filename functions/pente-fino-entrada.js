@@ -9,6 +9,10 @@
  * e órgão), "contratos" (uma parte da lista) e, para o robô de filtro (dono 22/12: "Pode montar"), "tipos" (um mês de
  * pagamentos por órgão, elemento e subelemento), "diretas" e "atas" (uma parte das contratações diretas e dos usos de ata). Os dados vão para pentefino_cache, fechado no banco, e a rodada do
  * pente-fino usa como a leitura do portal.
+ * Filtro forte (dono 22/12): "itens" (um mês lido dia a dia: por órgão, empresa e subelemento, com os dias de pagamento, o
+ * maior dia e os dias perto do limite da dispensa), "estado" (o que já está guardado, para o robô ler só o que falta) e
+ * "lista" (listas a mais do portal: restos a pagar, emendas, convênios, imóveis e mobiliário; só guardadas por enquanto,
+ * nenhuma regra de alerta sai delas sem o dono aprovar).
  */
 const crypto = require('crypto')
 const { mesesDoHistorico, contratoAL } = require('./pente-fino-portal')
@@ -18,6 +22,8 @@ const RESUMO_CHAVE = '7c5dffaafbd9b5a6db71cfe8f2ce228b026eb26b37b01065753e0cb086
 const INST = 'governo-de-alagoas'
 const MES = /^20\d\d-(0[1-9]|1[0-2])$/
 const curto = (t, n) => { const s = String(t ?? '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s }
+const LISTAS = ['restos_a_pagar', 'restos_pagos', 'emendas', 'convenios', 'imoveis', 'mobiliario']
+const numero = (v) => typeof v === 'number' && Number.isFinite(v)
 const numAL = (v) => typeof v === 'number' ? v : Number(String(v ?? '').replace(/\./g, '').replace(',', '.')) || 0
 
 function chaveConfere(chave) {
@@ -98,7 +104,72 @@ async function entrada(db, chave, b, agora = Date.now()) {
     }
     return { status: 200, corpo: { ok: true, parte, linhas: lista.length } }
   }
+  if (b.acao === 'itens') {
+    const linhasOk = (l, n, txt) => Array.isArray(l) && l.length === n && l.every((x, i) => (txt.includes(i) ? typeof x === 'string' : numero(x)))
+    if (!MES.test(String(b.mes)) || typeof b.completo !== 'boolean' || !Array.isArray(b.itens) || b.itens.length > 30000 || !Array.isArray(b.pagos) || b.pagos.length > 20000
+      || !b.itens.every((l) => linhasOk(l, 6, [0, 1, 2, 3])) || !b.pagos.every((l) => linhasOk(l, 6, [0, 1])))
+      return { status: 400, corpo: { erro: 'mês ou linhas inválidos' } }
+    const r2 = (v) => Math.round(v * 100) / 100
+    const itens = b.itens.map(([o, c, el, sub, t, d]) => [curto(o, 120), curto(c, 140), curto(el, 120), curto(sub, 140), r2(t), Math.round(d)]).filter((l) => l[1] && l[4])
+    const linhas = b.pagos.map(([o, c, t, d, mx, q]) => ({ credor: curto(c, 140), ug: curto(o, 120), valor: r2(t), n: Math.round(d), max: r2(mx), quase: Math.round(q) })).filter((l) => l.credor && l.valor)
+    // os tipos de despesa do mês saem somados dos itens (o filtro de antes continua igual)
+    const tipos = new Map()
+    for (const [o, , el, sub, t] of itens) { const k = `${o}|${el}|${sub}`; tipos.set(k, (tipos.get(k) || 0) + t) }
+    const por = 'computador do dono'
+    await db.ref(`${base}/portal_itens/${b.mes}`).set({ em: agora, completo: b.completo, itens, por })
+    await db.ref(`${base}/portal_pagos/${b.mes}`).set({ em: agora, linhas, por })
+    await db.ref(`${base}/portal_tipos/${b.mes}`).set({ em: agora, linhas: [...tipos.entries()].map(([k, v]) => [...k.split('|'), r2(v)]), por })
+    await db.ref(`${base}/portal_itens_indice/${b.mes}`).set({ em: agora, completo: b.completo })
+    return { status: 200, corpo: { ok: true, mes: b.mes, completo: b.completo, itens: itens.length, pagos: linhas.length, total: Math.round(linhas.reduce((t, x) => t + x.valor, 0)) } }
+  }
+  if (b.acao === 'estado') {
+    // leituras pequenas: o índice dos meses e as datas de cada lista (nunca o cache inteiro)
+    const val = (p) => db.ref(`${base}/${p}`).get().then((x) => x.val())
+    // meses de pagamentos: só o "em" de cada mês desde dez/2025 (o mês inteiro é grande)
+    const hoje = new Date(agora - 3 * 3600e3)
+    const mesesPagos = Array.from({ length: mesesDoHistorico(hoje) }, (_, m) => new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() - m, 1)).toISOString().slice(0, 7)).filter((m) => m >= '2025-12').sort()
+    const [indice, contratos, diretas, atas, ...resto] = await Promise.all(['portal_itens_indice', 'portal_contratos/em', 'portal_diretas/em', 'portal_atas/em', ...LISTAS.map((n) => `portal_listas/${n}/em`), ...mesesPagos.map((m) => `portal_pagos/${m}/em`)].map(val))
+    const listas = resto.slice(0, LISTAS.length), pagosEm = resto.slice(LISTAS.length)
+    const itens = {}
+    for (const [m, x] of Object.entries(indice || {})) if (MES.test(m)) itens[m] = { em: (x && x.em) || 0, completo: Boolean(x && x.completo) }
+    return { status: 200, corpo: { itens, pagos_meses: mesesPagos.filter((m, i) => pagosEm[i]), contratos_em: contratos || 0, diretas_em: diretas || 0, atas_em: atas || 0, listas: Object.fromEntries(LISTAS.map((n, i) => [n, listas[i] || 0])) } }
+  }
+  if (b.acao === 'lista') {
+    // o erro nunca diz "desconhecida": o robô usa essa palavra para saber se a ação existe (teste com nome 'x' e parte -1)
+    const parte = Number(b.parte)
+    if (!LISTAS.includes(b.nome)) return { status: 400, corpo: { erro: 'lista inválida' } }
+    if (!Number.isInteger(parte) || parte < 0 || parte > 400 || !Array.isArray(b.linhas) || b.linhas.length > 1000) return { status: 400, corpo: { erro: 'parte inválida' } }
+    const lista = b.linhas.map(limparLinha).filter((x) => Object.keys(x).length)
+    const ref = `${base}/portal_listas/${b.nome}`
+    await db.ref(`${ref}/partes/${parte}`).set(lista)
+    await db.ref(`${ref}/contagem/${parte}`).set(lista.length)
+    if (b.ultima) {
+      const cont = (await db.ref(`${ref}/contagem`).get()).val() || {}
+      let n = 0
+      for (const [k, v] of Object.entries(cont)) {
+        if (Number(k) > parte) { await db.ref(`${ref}/partes/${k}`).remove(); await db.ref(`${ref}/contagem/${k}`).remove() } else n += Number(v) || 0
+      }
+      await db.ref(`${ref}/n`).set(n)
+      await db.ref(`${ref}/em`).set(agora)
+    }
+    return { status: 200, corpo: { ok: true, nome: b.nome, parte, linhas: lista.length } }
+  }
   return { status: 400, corpo: { erro: 'ação desconhecida' } }
+}
+
+/** Uma linha das listas a mais do portal: até 40 campos, texto até 300 letras, números como vieram (nada mais). */
+function limparLinha(x) {
+  const out = {}
+  if (!x || typeof x !== 'object' || Array.isArray(x)) return out
+  for (const [k, v] of Object.entries(x)) {
+    if (Object.keys(out).length >= 40) break
+    const chave = String(k).replace(/[.#$/[\]\s]/g, '_').slice(0, 60)
+    if (!chave) continue
+    if (typeof v === 'string') out[chave] = curto(v, 300)
+    else if (numero(v)) out[chave] = v
+    else if (typeof v === 'boolean') out[chave] = v
+  }
+  return out
 }
 
 /** Um mês de pagamentos por órgão, elemento e subelemento: [órgão, elemento, subelemento, valor], somados. */
@@ -118,16 +189,26 @@ function limparLista(x) {
     orgao__descricao_orgao: curto(x && x.orgao__descricao_orgao, 120), numero_pregao: curto(x && x.numero_pregao, 40) }
 }
 
-/** O que o computador do dono mandou para o robô de filtro (tipos, diretas e atas), no formato de pente-fino-filtro.js. */
+/**
+ * O que o computador do dono mandou para o robô de filtro (tipos, itens, diretas e atas), no formato de pente-fino-filtro.js,
+ * mais a contagem das listas a mais (só para a página dizer que foram lidas). O maior dia e os dias perto do limite da
+ * dispensa ficam nas linhas de portal_pagos (max e quase), que a rodada já lê.
+ */
 async function leituraDoFiltro(db, inst) {
   if (inst !== INST) return null
   const base = `pentefino_cache/${INST}`
-  const [t, dir, at] = await Promise.all(['portal_tipos', 'portal_diretas', 'portal_atas'].map((k) => db.ref(`${base}/${k}`).get().then((s) => s.val())))
+  const [t, it, dir, at] = await Promise.all(['portal_tipos', 'portal_itens', 'portal_diretas', 'portal_atas'].map((k) => db.ref(`${base}/${k}`).get().then((s) => s.val())))
+  const ls = await Promise.all(LISTAS.map((n) => Promise.all([db.ref(`${base}/portal_listas/${n}/n`).get(), db.ref(`${base}/portal_listas/${n}/em`).get()]).then(([a, b]) => ({ n: Number(a.val()) || 0, em: Number(b.val()) || 0 }))))
+  const listas = {}
+  LISTAS.forEach((n, i) => { if (ls[i].em) listas[n] = ls[i] })
   const tipos = {}
   for (const [m, x] of Object.entries(t || {})) tipos[m] = (x && x.linhas) || []
+  const itens = {}
+  for (const [m, x] of Object.entries(it || {})) itens[m] = (x && x.itens) || []
   const partes = (x) => Object.values((x && x.partes) || {}).flat().filter(Boolean)
-  if (!Object.keys(tipos).length && !dir && !at) return null
-  return { tipos, diretas: partes(dir), atas: partes(at), em: Math.max(0, ...Object.values(t || {}).map((x) => (x && x.em) || 0), (dir && dir.em) || 0, (at && at.em) || 0) }
+  if (!Object.keys(tipos).length && !Object.keys(itens).length && !dir && !at && !Object.keys(listas).length) return null
+  return { tipos, itens, diretas: partes(dir), atas: partes(at), listas,
+    em: Math.max(0, ...Object.values(t || {}).map((x) => (x && x.em) || 0), ...Object.values(it || {}).map((x) => (x && x.em) || 0), (dir && dir.em) || 0, (at && at.em) || 0) }
 }
 
 /** Os contratos e pagamentos que o computador do dono mandou, no formato da leitura do portal (para a rodada). */
@@ -139,4 +220,4 @@ async function leituraDoComputador(db, inst) {
   return { em: c.em, todos }
 }
 
-module.exports = { INST, chaveConfere, mesesParaLer, somarLinhas, somarTipos, entrada, leituraDoComputador, leituraDoFiltro }
+module.exports = { INST, LISTAS, limparLinha, chaveConfere, mesesParaLer, somarLinhas, somarTipos, entrada, leituraDoComputador, leituraDoFiltro }

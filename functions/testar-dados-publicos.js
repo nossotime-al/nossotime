@@ -3650,7 +3650,7 @@ teste('pente-fino: robô de filtro acha luxo, fora da função, tipo de gasto qu
   const ent = require('fs').readFileSync(__dirname + '/pente-fino-entrada.js', 'utf8'), ps = require('fs').readFileSync(__dirname + '/../robo-computador/robo-portal-al.ps1', 'utf8')
   ok(/b\.acao === 'tipos'/.test(ent) && /b\.acao === 'diretas' \|\| b\.acao === 'atas'/.test(ent) && /acao = 'tipos'/.test(ps) && /json-contratacoes-diretas/.test(ps) && /json-utilizacoes-arp/.test(ps) && !/-Method (Post|Put|Delete)[^\n]*\$portal/.test(ps), 'o robô do computador lê os tipos, as diretas e as atas e só escreve na entrada do Nosso Time')
   const pf = require('fs').readFileSync(__dirname + '/pente-fino.js', 'utf8')
-  ok(/gastos: null, filtro: null, recorte: area/.test(pf), 'secretário não vê o robô de filtro do governo inteiro')
+  ok(/gastos: null, filtro: null, curva: null, sem_regra: null, recorte: area/.test(pf), 'secretário não vê o robô de filtro, o fora da curva nem a lista sem regra do governo inteiro')
 })
 
 teste('pente-fino: contratos do Estado com os nomes de campo do portal de hoje (amostra pelo Chrome do dono, 22/12)', async () => {
@@ -3732,7 +3732,8 @@ teste('pente-fino: entrada protegida do robô do computador do dono (dono 22/12:
   ok(/json-despesa-contratos\/\?limit=500/.test(ps) && /nome_favorecido/.test(ps) && /valor_pago/.test(ps), 'o robô usa os campos do portal de hoje')
   const bat = require('fs').readFileSync(__dirname + '/../robo-computador/instalar.bat', 'utf8')
   ok(/Programs\\Startup/.test(bat) && !/schtasks \/Create/.test(bat) && /RandomNumberGenerator/.test(bat) && /Get-FileHash -Algorithm SHA256/.test(bat), 'sem horário (dono 22/12): o robô roda quando o Windows abre, sem Agendador e sem administrador; a chave nasce no computador do dono')
-  ok(/-AoLigar/.test(bat) && /ultima-leitura\.txt/.test(ps) && /-eq \$hoje/.test(ps), 'ao ligar, lê uma vez por dia; se já leu hoje, não repete')
+  // dono 22/12: "enquanto meu computador estiver ligado ele pode ficar rodando e revisando" e "já ver qual foi a última data coletada"
+  ok(/-AoLigar/.test(bat) && /ultima-leitura\.txt/.test(ps) && /while \(\$true\)/.test(ps) && /INTERVALO_HORAS \* 3600/.test(ps) && /Mutex/.test(ps) && /acao = 'meses'/.test(ps), 'ao ligar, lê o que falta desde a última leitura e depois revisa de tempos em tempos enquanto o computador está ligado (uma leitura por vez)')
   ok(/robo-portal-al\.ps1"\r?\n/.test(bat) && /type "%PASTA%\\robo-portal-al\.log"/.test(bat), 'a instalação já faz a primeira leitura e mostra o resultado')
   ok(!e.chaveConfere('qualquer-chave-de-teste-123456789'), 'chave qualquer não entra, só a do computador do dono')
   const { problemasDaRodada } = require('./pente-fino-conferir')
@@ -3817,6 +3818,189 @@ teste('gasto do Estado (dono 21/12): consulta mês a mês, porque o ano inteiro 
   assert.ok(pedidos.every((u) => Number(u.searchParams.get('limit')) <= 1000), 'no máximo 1.000 linhas por pedido')
   assert.strictEqual(pedidos[2].searchParams.get('data_registro_dtf_'), '20/03/2026', 'o último mês para no dia pedido')
   assert.strictEqual(m.lerOrgaos(rows).total.pago, 6, 'soma os meses')
+})
+
+
+teste('pente-fino: filtro forte (dono 22/12): objeto do contrato, empresa, quantidade, 4 critérios da curva, 2x e R$ 50 mil, cruzamentos do portal', async () => {
+  const ok = (c, m) => assert.ok(c, m)
+  const fl = require('./pente-fino-filtro'), cv = require('./pente-fino-curva'), pt = require('./pente-fino-portal'), pfm = require('./pente-fino')
+  const lugar = { tipo: 'estado', nome: 'Alagoas', uf: 'AL', codigo: '27' }
+  const agora = Date.parse('2026-12-22T12:00:00Z')
+  const K = (cod, objeto, orgao, valor, credor = 'FORNECEDORA X LTDA', extra = {}) => ({ cod: String(cod), numero: String(cod), ano: '2026', credor, objeto, ini: '', fim: '', assinado: '2026-03-10', valor, orgao, fiscal: '', fiscal_desconhecido: true, processo: '', ...extra })
+  // contratos: luxo e fora da função pelo objeto, preço e quantidade fora do normal
+  const pickup = (cod, q, valor) => K(cod, `AQUISICAO DE ${q.toLocaleString('pt-BR')} UNIDADES DE VEICULOS TIPO PICKUP 4X4`, 'SECRETARIA DE ESTADO DA AGRICULTURA', valor, `LOCADORA ${cod} LTDA`)
+  const contratos = [
+    K(1, 'AQUISICAO DE CESTAS NATALINAS PARA SERVIDORES', 'SECRETARIA DE ESTADO DA FAZENDA', 300000),
+    K(2, 'LOCACAO DE HELICOPTERO PARA TRANSPORTE', 'SECRETARIA DE ESTADO DA FAZENDA', 900000),
+    K(3, 'LOCACAO DE HELICOPTERO PARA RESGATE', 'POLICIA MILITAR DE ALAGOAS', 900000),
+    K(4, 'RELOGIO DE PONTO BIOMETRICO', 'SECRETARIA DE ESTADO DA FAZENDA', 90000),
+    K(5, 'VINHOS FINOS', 'SECRETARIA DE ESTADO DA FAZENDA', 90000, 'X LTDA', { assinado: '2025-05-01' }),
+    K(6, 'AQUISICAO DE ABADAS PARA O CARNAVAL', 'SECRETARIA DE ESTADO DA FAZENDA', 90000),
+    pickup(11, 10, 2.5e6), pickup(12, 10, 2.4e6), pickup(13, 12, 3e6), pickup(14, 8, 2e6), pickup(15, 10, 2.6e6),
+    pickup(16, 10, 1.5e7), pickup(17, 1000, 2.5e8),
+  ]
+  // pagamentos por empresa e subelemento (robô do computador do dono)
+  const itens = { '2026-03': [
+    ['SECRETARIA DE ESTADO DA SAUDE', 'JOALHERIA OURO FINO LTDA', 'MATERIAL DE CONSUMO', 'GENEROS ALIMENTICIOS', 80000, 5],
+    ['SECRETARIA DE ESTADO DA SAUDE', 'RESTAURANTE SABOR LTDA', 'MATERIAL DE CONSUMO', 'GENEROS ALIMENTICIOS', 80000, 5],
+    ['SECRETARIA DE ESTADO DA SAUDE', 'BUFFET FESTA BOA EVENTOS LTDA', 'MATERIAL DE CONSUMO', 'GENEROS ALIMENTICIOS', 80000, 5],
+    ['SECRETARIA DE ESTADO DA SAUDE', 'GRAFICA ALFA LTDA', 'MATERIAL DE CONSUMO', 'GENEROS ALIMENTICIOS', 60000, 3],
+    ['SECRETARIA DE ESTADO DA SAUDE', 'GRAFICA ALFA LTDA', 'MATERIAL DE CONSUMO', 'COMBUSTIVEIS E LUBRIFICANTES AUTOMOTIVOS', 60000, 3],
+    ['SECRETARIA DE ESTADO DA SAUDE', 'GRAFICA ALFA LTDA', 'OUTROS SERVICOS DE TERCEIROS PESSOA JURIDICA', 'SERVICOS DE PROCESSAMENTO DE DADOS', 60000, 3],
+    ['SECRETARIA DE ESTADO DA SAUDE', 'JOALHERIA OURO FINO LTDA', 'VENCIMENTOS E VANTAGENS FIXAS', 'VENCIMENTOS', 900000, 1],
+  ] }
+  // tipo de gasto que disparou: 2 vezes e R$ 50 mil a mais (mar/2026 de 100 mil para 250 mil; abr/2026 só 30 mil a mais)
+  const tipos = {}
+  for (const m of ['2025-12', '2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06']) tipos[m] = [
+    ['SECRETARIA DE ESTADO DA SAUDE', 'MATERIAL DE CONSUMO', 'MATERIAL DE EXPEDIENTE', m === '2026-03' ? 250000 : 100000],
+    ['SECRETARIA DE ESTADO DA CULTURA', 'MATERIAL DE CONSUMO', 'MATERIAL GRAFICO', m === '2026-04' ? 50000 : 20000],
+    ['SECRETARIA DE ESTADO DA EDUCACAO', 'MATERIAL DE CONSUMO', 'GENEROS DE ALIMENTACAO', m === '2025-12' ? 400000 : 100000],
+  ]
+  const r = fl.filtrar({ tipos, itens, contratos }, lugar, { agora })
+  const ab = (re, regra) => r.absurdos.filter((a) => (!regra || a.regra === regra) && re.test(`${a.titulo} ${a.credor || ''}`))
+  ok(ab(/CESTAS NATALINAS/, 'luxo').length === 1 && ab(/CESTAS NATALINAS/)[0].fonte === 'contrato' && ab(/CESTAS NATALINAS/)[0].contrato === '1', 'cesta natalina no objeto do contrato é luxo (fonte contrato, com o número do contrato)')
+  ok(ab(/HELICOPTERO PARA TRANSPORTE/, 'funcao').length === 1 && !ab(/HELICOPTERO PARA RESGATE/).length, 'helicóptero na Fazenda é fora da função; na Polícia Militar não')
+  ok(ab(/ABADAS/).length === 1 && ab(/ABADAS/)[0].regra === 'luxo', 'abadá na Fazenda: um cartão só (luxo), sem repetir como fora da função')
+  ok(!ab(/RELOGIO DE PONTO/).length && !ab(/VINHOS/).length, 'relógio de ponto não é luxo; contrato de antes de dez/2025 não entra')
+  ok(ab(/./, 'preco').length === 1 && ab(/./, 'preco')[0].contrato === '16' && /por unidade/.test(ab(/./, 'preco')[0].detalhe) && ab(/./, 'preco')[0].comparados === 6, 'preço por unidade 5 vezes o normal do mesmo item vira gasto absurdo')
+  ok(ab(/./, 'quantidade').length === 1 && ab(/./, 'quantidade')[0].contrato === '17', 'quantidade 10 vezes o normal do mesmo item vira gasto absurdo')
+  ok(ab(/JOALHERIA/, 'fornecedor').length === 1 && /Empresa de joias recebeu R\$ 80 mil por GENEROS ALIMENTICIOS de SECRETARIA DE ESTADO DA SAUDE/.test(ab(/JOALHERIA/, 'fornecedor')[0].detalhe), 'joalheria paga por gêneros alimentícios: fornecedor que não combina')
+  ok(!ab(/RESTAURANTE|BUFFET/, 'fornecedor').length && !ab(/VENCIMENTOS/).length, 'restaurante e buffet com comida combinam; folha não é compra')
+  const emTudo = r.mesa.find((a) => a.regra === 'mesma_empresa')
+  ok(emTudo && /GRAFICA ALFA/.test(emTudo.credor) && emTudo.ramos.length === 3 && !ab(/GRAFICA ALFA/).length, 'mesma empresa em 3 ramos sem relação vai para a Mesa, e o fornecedor que não combina dela não se repete nos absurdos')
+  ok(r.curva.length === 2 && r.curva.some((c) => /EXPEDIENTE em mar\/2026/.test(c.titulo)) && r.curva.some((c) => c.mes === '2025-12') && !r.curva.some((c) => /GRAFICO/.test(c.titulo)), 'tipo de gasto que disparou: 2 vezes e R$ 50 mil a mais (30 mil a mais não entra)')
+  ok(fl.VEZES_CURVA === 2 && fl.MIN_CURVA === 50e3 && cv.VEZES === 2 && cv.MINIMO.estado === 50e3 && cv.MINIMO.municipio === 50e3, 'régua do dono: 2 vezes e R$ 50 mil no Estado e na cidade')
+  // cruzamento do calendário: dezembro = corrida de fim de ano; 3 meses antes da eleição = perto da eleição (graves)
+  const perto = (mes) => { const a = Number(mes.slice(0, 4)), m = Number(mes.slice(5, 7)); if (!pfm.anoDeEleicao(a, 'estado')) return false; const d = pfm.diaEleicao(a).getTime(); return Date.UTC(a, m - 1, 1) <= d && Date.UTC(a, m, 0) >= d - 92 * 864e5 }
+  const cal = cv.marcarCalendario([...r.curva, { regra: 'empresa', orgao: 'SAUDE', credor: 'Y LTDA', mes: '2026-08', sinais: [], explica: '' }, { regra: 'empresa', orgao: 'SAUDE', credor: 'Z LTDA', mes: '2026-05', sinais: [] }], perto)
+  ok(cal.find((c) => c.mes === '2025-12').regra === 'fim_de_ano' && cal.find((c) => c.mes === '2025-12').nivel === 'grave' && cal.find((c) => c.mes === '2025-12').criterio === 'tipo_disparou', 'tipo de gasto que disparou em dezembro vira corrida de fim de ano (grave)')
+  ok(cal.find((c) => c.credor === 'Y LTDA').regra === 'eleicao' && cal.find((c) => c.credor === 'Z LTDA').regra === 'empresa' && !perto('2027-08'), 'empresa que disparou nos 3 meses antes da eleição vira "perto da eleição"; fora disso continua')
+  ok(cv.marcarCalendario([{ regra: 'empresa', orgao: 'A', credor: 'B', mes: '2026-12' }, { regra: 'nova', orgao: 'A', credor: 'B', mes: '2026-12' }]).length === 1, 'um caso só por órgão, mês e empresa')
+  // fora da curva da empresa com a régua nova (2 vezes, R$ 50 mil)
+  const pagosC = {}
+  for (const m of ['2025-12', '2026-01', '2026-02', '2026-03', '2026-04']) pagosC[m] = { linhas: [{ credor: 'DISPAROU LTDA', ug: 'SECRETARIA DE ESTADO DA SAUDE', valor: m === '2025-12' ? 260000 : 100000, n: 1 }] }
+  const fc = cv.foraDaCurva(pagosC, [], lugar, { agora })
+  ok(fc.itens.some((i) => i.regra === 'empresa' && i.mes === '2025-12'), 'empresa que recebeu 2,6 vezes o normal num mês dispara (antes era 3 vezes e R$ 100 mil)')
+  ok(cv.marcarCalendario(fc.itens).some((i) => i.regra === 'fim_de_ano' && i.criterio === 'empresa'), 'e em dezembro vira corrida de fim de ano')
+  // Mesa: compra picada pelos dias, por contratos, pago por órgão sem contrato, contrato que cresceu, mesma empresa em tudo
+  const portal = { ok: true, link: 'https://portal', antigos: [], contratos: [
+    ...[1, 2, 3].map((k) => K(`m${k}`, 'AQUISICAO DE GENEROS ALIMENTICIOS PARA A MERENDA ESCOLAR', 'SECRETARIA DE ESTADO DA EDUCACAO', 40000, 'MERENDA BOA LTDA', { processo: '900/2026' })),
+    K('e1', 'SERVICOS DE LIMPEZA', 'SECRETARIA DE ESTADO DA EDUCACAO', 2e6, 'CONTRATADA SERVICOS LTDA'),
+    K('c1', 'CONSTRUCAO DA ESCOLA', 'SECRETARIA DE ESTADO DA INFRAESTRUTURA', 500000, 'OBRAS BETA LTDA', { processo: '123/2026', assinado: '2026-01-10' }),
+    K('c2', 'AMPLIACAO DA ESCOLA', 'SECRETARIA DE ESTADO DA INFRAESTRUTURA', 400000, 'OBRAS BETA LTDA', { processo: '123/2026', assinado: '2026-05-10' }),
+    ...[1, 2, 3, 4, 5].map((k) => K(`n${k}`, 'MATERIAL DE ESCRITORIO', 'SECRETARIA DE ESTADO DO TURISMO', 100000, `PAPELARIA ${k} LTDA`)),
+    K('n6', 'CONSULTORIA', 'SECRETARIA DE ESTADO DO TURISMO', 900000, 'CONSULTORIA GRANDE LTDA'),
+    K('s1', 'SERVICOS GERAIS', 'SECRETARIA DE ESTADO DA SAUDE', 6e6, 'SEM CASO NENHUM LTDA'),
+  ], pagos: {
+    '2026-03': { linhas: [
+      { credor: 'PICADA COMERCIO LTDA', ug: 'SECRETARIA DE ESTADO DA SAUDE', valor: 150000, n: 4, max: 45000, quase: 4 },
+      { credor: 'GRANDE NUM DIA LTDA', ug: 'SECRETARIA DE ESTADO DA SAUDE', valor: 150000, n: 4, max: 80000, quase: 3 },
+      { credor: 'CONTRATADA SERVICOS LTDA', ug: 'SECRETARIA DE ESTADO DA FAZENDA', valor: 300000, n: 2, max: 150000, quase: 0 },
+      { credor: 'CONTRATADA SERVICOS LTDA', ug: 'SECRETARIA DE ESTADO DA EDUCACAO', valor: 900000, n: 2, max: 450000, quase: 0 },
+      { credor: 'GRAFICA ALFA LTDA', ug: 'SECRETARIA DE ESTADO DA SAUDE', valor: 180000, n: 9, max: 30000, quase: 0 },
+      { credor: 'SEM CASO NENHUM LTDA', ug: 'SECRETARIA DE ESTADO DA SAUDE', valor: 5e6, n: 2, max: 2.5e6, quase: 0 },
+    ] },
+  } }
+  const { compras } = pt.comprasDoPortal(portal, lugar, { filtroMesa: r.mesa.concat([{ id: 'dispensa-repetida-x', regra: 'dispensa_repetida', orgao: 'SECRETARIA X', titulo: 'AQUISICAO DE AGUA', ano: '2026', vezes: 3, numeros: ['1', '2', '3'], detalhe: '3 dispensas.' }]) })
+  const flags = (re) => compras.filter((c) => re.test(`${c.objeto} ${c.fornecedor}`)).flatMap((c) => c.extra.map((f) => f.nome))
+  const picada = compras.find((c) => /PICADA/.test(c.fornecedor))
+  ok(picada && picada.extra.length === 1 && picada.extra[0].nome === 'Possível compra picada' && picada.extra[0].nivel === 'grave' && /4 dias/.test(picada.extra[0].texto) && /75, §1º/.test(picada.extra[0].texto), 'compra picada pelos dias entra na Mesa mesmo abaixo de R$ 1 mi (grave, com a lei)')
+  ok(!flags(/GRANDE NUM DIA/).length && !flags(/./).includes('Muitos pagamentos pequenos'), 'um dia acima do limite não é compra picada; com a leitura dia a dia a regra de antes não se repete')
+  ok(compras.filter((c) => /^portal-m/.test(c.id)).every((c) => c.extra.some((f) => f.nome === 'Possível compra picada' && /3 contratos parecidos/.test(f.texto))), 'três contratos de R$ 40 mil do mesmo objeto, mesmo órgão e mesma empresa: compra picada nos três')
+  ok(!compras.filter((c) => /^portal-m/.test(c.id)).some((c) => c.extra.some((f) => /cresceu/.test(f.nome))), 'grupo que é compra picada não vira também "contrato que cresceu"')
+  ok(flags(/CONTRATADA SERVICOS/).includes('Pago por órgão sem contrato com ele') && /FAZENDA/.test(compras.find((c) => c.origem === 'pagamentos' && /CONTRATADA/.test(c.fornecedor || '')).extra.find((f) => /sem contrato com ele/.test(f.nome)).texto) && !/EDUCACAO pagou/.test(compras.find((c) => c.origem === 'pagamentos' && /CONTRATADA/.test(c.fornecedor || '')).extra.find((f) => /sem contrato com ele/.test(f.nome)).texto), 'empresa com contrato na Educação, paga pela Fazenda sem contrato: ponto de atenção só da Fazenda')
+  ok(compras.filter((c) => /^portal-c/.test(c.id)).every((c) => c.extra.some((f) => f.nome === 'Contrato que cresceu no mesmo processo' && /80% a mais/.test(f.texto))), 'contratos do mesmo processo que passam de 1,25 vez o primeiro e R$ 100 mil a mais')
+  const gr = compras.filter((c) => /GRAFICA ALFA/.test(c.fornecedor || ''))
+  ok(gr.length === 1 && gr[0].extra.some((f) => f.nome === 'Mesma empresa em ramos sem relação') && gr[0].origem === 'pagamentos', 'mesma empresa em tudo: um item só, de pagamentos, na Mesa')
+  ok(compras.some((c) => c.id === 'filtro-dispensa-repetida-x' && c.extra[0].nome === 'Dispensa repetida no mesmo órgão'), 'dispensa repetida vira item da Mesa com código estável')
+  // uma aba só: a empresa que está na Mesa não aparece no fornecedor que não combina, nem no fora da curva
+  const naMesa = pt.empresasComCaso(compras.filter((c) => c.extra.length).map((c) => c.fornecedor))
+  ok(naMesa('GRAFICA ALFA LTDA') && !naMesa('JOALHERIA OURO FINO LTDA') && !r.absurdos.some((a) => a.regra === 'fornecedor' && naMesa(a.credor)), 'cada caso aparece numa aba só (a Mesa ganha)')
+  // lista do que nenhuma regra pegou
+  const itensMesa = compras.map((c) => ({ ...c, flags: c.extra }))
+  const sr = pt.semRegra(portal, { itensMesa, curva: [], absurdos: r.absurdos })
+  ok(sr.itens.some((i) => i.tipo === 'pagamento' && /SEM CASO NENHUM/.test(i.credor) && i.motivo === 'Maior pagamento do órgão sem alerta'), 'maior pagamento do órgão sem caso entra na lista sem regra')
+  ok(!sr.itens.some((i) => /PICADA|GRAFICA ALFA/.test(i.credor)), 'empresa com caso não entra na lista sem regra')
+  ok(sr.itens.some((i) => i.tipo === 'contrato' && i.contrato === 'n6' && /9 vezes maior que o normal do órgão/.test(i.motivo)), 'contrato 9 vezes o normal do órgão, sem caso, entra na lista sem regra')
+  ok(!sr.itens.some((i) => /^m\d/.test(i.contrato || '')), 'contrato com caso na Mesa não entra')
+  // códigos estáveis e únicos
+  const todos = [...r.absurdos, ...r.curva, ...r.mesa, ...fc.itens, ...sr.itens]
+  ok(todos.every((a) => /^[a-z0-9-]{1,120}$/.test(a.id)), 'todo caso tem código só com a-z, 0-9 e hífen, até 120 letras')
+  const vistos = new Set(); for (const l of [r.absurdos, r.curva, r.mesa, fc.itens, sr.itens]) fl.codigosUnicos(l, vistos)
+  ok(new Set(todos.map((a) => a.id)).size === todos.length, 'códigos únicos no cliente')
+  ok(fl.filtrar({ tipos, itens, contratos }, lugar, { agora }).absurdos.map((a) => a.id).join() === r.absurdos.map((a) => a.id).join(), 'o mesmo dado dá o mesmo código (estável entre rodadas)')
+  ok(fl.idDe('x'.repeat(300)).length <= 120, 'código longo é cortado com um resumo')
+  // a rodada liga tudo e o secretário da pasta não vê
+  const src = require('fs').readFileSync(__dirname + '/pente-fino.js', 'utf8')
+  ok(/filtroMod\.filtrar\(\{ \.\.\.\(lf \|\| \{\}\), contratos: ptUso\.contratos \|\| \[\] \}/.test(src) && /filtroMesa: filtro \? filtro\.mesa : \[\]/.test(src) && /curvaMod\.foraDaCurva\(ptUso\.pagos/.test(src) && /marcarCalendario\(fc\.itens, pertoDaEleicao\)/.test(src) && /portal\.semRegra\(ptUso/.test(src) && /sem_regra: semRegra/.test(src) && /curva: null, sem_regra: null, recorte: area/.test(src), 'a rodada roda o filtro (Estado e Maceió), a curva, o calendário e a lista sem regra; pasta não vê')
+  ok(src.indexOf('filtroMod.filtrar(') < src.indexOf('portal.comprasDoPortal(ptUso'), 'o filtro roda antes da Mesa para os casos dele entrarem nela')
+  // Maceió: sem a leitura dia a dia, a regra de antes continua (muitos pagamentos pequenos)
+  const credor = (n, valor) => ({ credor: 'X', valor, n, ugs: new Map([['A', valor]]), meses: new Map() })
+  ok(/Muitos pagamentos pequenos/.test(pt.regrasDespesa(credor(40, 1.2e6), 0).map((f) => f.nome).join()) && !pt.regrasDespesa({ ...credor(40, 1.2e6), temDia: true, picada: [] }, 0).length, 'sem a leitura dia a dia fica a regra de antes; com ela, só a compra picada')
+  ok(pt.contratoAL({ contrato: '1', nome_favorecido: 'X LTDA', numero_processo: '540573-287/2018', val_total: '1,00', descricao_ug: 'A' }).processo === '540573-287/2018', 'o contrato do Estado traz o número do processo')
+})
+
+teste('pente-fino: entrada do computador do dono com itens por dia, estado e listas a mais (dono 22/12: filtro forte)', async () => {
+  const ok = (c, m) => assert.ok(c, m)
+  const crypto = require('crypto')
+  const dados = {}
+  const pega = (p) => p.split('/').reduce((o, k) => (o == null ? undefined : o[k]), dados)
+  const poe = (p, v) => { const ks = p.split('/'); let o = dados; for (const k of ks.slice(0, -1)) o = o[k] = o[k] || {}; if (v == null) delete o[ks[ks.length - 1]]; else o[ks[ks.length - 1]] = JSON.parse(JSON.stringify(v)) }
+  const lidos = []
+  const db = { ref: (p) => ({ get: async () => { lidos.push(p); return { val: () => pega(p) ?? null } }, set: async (v) => poe(p, v), remove: async () => poe(p, null) }) }
+  const chave = 'chave-de-teste-' + 'y'.repeat(30)
+  const src = require('fs').readFileSync(__dirname + '/pente-fino-entrada.js', 'utf8').replace(/RESUMO_CHAVE = '[0-9a-f]{0,64}'/, `RESUMO_CHAVE = '${crypto.createHash('sha256').update(chave).digest('hex')}'`)
+  const m = { exports: {} }; new Function('require', 'module', 'exports', '__dirname', src)(require, m, m.exports, __dirname)
+  const e = m.exports
+  const ent = (b) => e.entrada(db, chave, { inst: e.INST, ...b }, Date.parse('2026-12-22T12:00:00Z'))
+  const itens = [['SECRETARIA DE ESTADO DA SAUDE', 'X LTDA', 'MATERIAL DE CONSUMO', 'GENEROS ALIMENTICIOS', 1000.5, 3], ['SECRETARIA DE ESTADO DA SAUDE', 'Y LTDA', 'MATERIAL DE CONSUMO', 'GENEROS ALIMENTICIOS', 500, 1], ['SECRETARIA DE ESTADO DA SAUDE', 'X LTDA', 'MATERIAL DE CONSUMO', 'MATERIAL DE LIMPEZA', 200, 1]]
+  const pagos = [['SECRETARIA DE ESTADO DA SAUDE', 'X LTDA', 1200.5, 4, 600, 0], ['SECRETARIA DE ESTADO DA SAUDE', 'Y LTDA', 500, 1, 500, 0]]
+  const r = await ent({ acao: 'itens', mes: '2026-03', completo: true, itens, pagos })
+  const c = dados.pentefino_cache[e.INST]
+  ok(r.status === 200 && c.portal_itens['2026-03'].itens.length === 3 && c.portal_itens['2026-03'].completo === true && c.portal_itens['2026-03'].por === 'computador do dono', 'itens do mês guardados com "completo" e de onde vieram')
+  ok(c.portal_pagos['2026-03'].linhas[0].credor === 'X LTDA' && c.portal_pagos['2026-03'].linhas[0].ug === 'SECRETARIA DE ESTADO DA SAUDE' && c.portal_pagos['2026-03'].linhas[0].n === 4 && c.portal_pagos['2026-03'].linhas[0].max === 600 && c.portal_pagos['2026-03'].linhas[0].quase === 0, 'pagamentos do mês no formato da rodada, com o maior dia e os dias perto do limite')
+  ok(c.portal_tipos['2026-03'].linhas.length === 2 && c.portal_tipos['2026-03'].linhas.find((l) => l[2] === 'GENEROS ALIMENTICIOS')[3] === 1500.5, 'tipos de despesa do mês somados dos itens (o filtro de antes continua)')
+  ok(c.portal_itens_indice['2026-03'].completo === true && c.portal_itens_indice['2026-03'].em > 0, 'índice pequeno do mês para o "estado"')
+  for (const [b, msg] of [
+    [{ acao: 'itens', mes: '2026-03', itens, pagos }, 'sem "completo"'],
+    [{ acao: 'itens', mes: '26-03', completo: true, itens, pagos }, 'mês inválido'],
+    [{ acao: 'itens', mes: '2026-03', completo: true, itens: [['A', 'B', 'C', 'D', '1.000,00', 1]], pagos }, 'valor em texto'],
+    [{ acao: 'itens', mes: '2026-03', completo: true, itens: [['A', 'B', 'C', 'D', NaN, 1]], pagos }, 'valor que não é número'],
+    [{ acao: 'itens', mes: '2026-03', completo: true, itens: [['A', 'B', 'C', 1000, 1]], pagos }, 'linha curta'],
+    [{ acao: 'itens', mes: '2026-03', completo: true, itens, pagos: 'x' }, 'pagos que não é lista'],
+    [{ acao: 'itens', mes: '2026-03', completo: true, itens: Array(30001).fill(itens[0]), pagos }, 'mais de 30 mil itens'],
+    [{ acao: 'itens', mes: '2026-03', completo: true, itens, pagos: Array(20001).fill(pagos[0]) }, 'mais de 20 mil pagos'],
+  ]) ok((await ent(b)).status === 400, `recusa ${msg}`)
+  ok(dados.pentefino_cache[e.INST].portal_itens['2026-03'].itens.length === 3, 'pedido recusado não grava nada')
+  // o teste do robô (Aceita): {teste, mes 'x', parte -1, nome 'x', linhas []} é recusado sem gravar, e o erro não diz "desconhecida" nem "chave"
+  const antes = JSON.stringify(dados)
+  for (const acao of ['itens', 'lista']) {
+    const t = await ent({ acao, teste: true, mes: 'x', parte: -1, nome: 'x', linhas: [] })
+    ok(t.status === 400 && !/desconhecida|chave/i.test(t.corpo.erro), `o teste do robô para "${acao}" é recusado sem dizer "desconhecida" (o robô entende que já existe)`)
+  }
+  ok(JSON.stringify(dados) === antes, 'o teste do robô não grava nada')
+  ok(/desconhecida/.test((await ent({ acao: 'nao-existe' })).corpo.erro), 'ação que não existe continua dizendo "desconhecida"')
+  await ent({ acao: 'itens', mes: '2026-04', completo: false, itens, pagos })
+  // listas a mais: só as 6 do dono, até 40 campos, texto até 300 letras, só número, texto e sim/não
+  ok((await ent({ acao: 'lista', nome: 'folha', parte: 0, linhas: [] })).corpo.erro === 'lista inválida' && (await ent({ acao: 'lista', nome: 'emendas', parte: -1, linhas: [] })).corpo.erro === 'parte inválida' && (await ent({ acao: 'lista', nome: 'emendas', parte: 401, linhas: [] })).status === 400 && (await ent({ acao: 'lista', nome: 'emendas', parte: 0, linhas: Array(1001).fill({}) })).status === 400, 'só as listas do dono, partes de 0 a 400, até 1.000 linhas')
+  const larga = Object.fromEntries(Array.from({ length: 50 }, (_, i) => [`campo_${i}`, i]))
+  await ent({ acao: 'lista', nome: 'emendas', parte: 0, linhas: [{ ...larga }, { texto: 'a'.repeat(500), 'com.ponto': 1, obj: { x: 1 }, sim: true }] })
+  await ent({ acao: 'lista', nome: 'emendas', parte: 1, linhas: [{ a: 1 }] })
+  await ent({ acao: 'lista', nome: 'emendas', parte: 2, linhas: [{ a: 1 }] })
+  await ent({ acao: 'lista', nome: 'emendas', parte: 1, ultima: true, linhas: [{ a: 2 }, { a: 3 }] })
+  const em = dados.pentefino_cache[e.INST].portal_listas.emendas
+  ok(Object.keys(em.partes[0][0]).length === 40 && em.partes[0][1].texto.length === 300 && em.partes[0][1].com_ponto === 1 && !('obj' in em.partes[0][1]) && em.partes[0][1].sim === true, 'linha limpa: 40 campos, texto até 300, chave sem ponto, sem objeto dentro')
+  ok(!em.partes[2] && em.n === 4 && em.em > 0, 'na última parte apaga as velhas depois dela e conta as linhas')
+  // estado: o que já está guardado, com leituras pequenas
+  lidos.length = 0
+  const st = await ent({ acao: 'estado' })
+  ok(st.corpo.pagos_meses.join() === '2026-03,2026-04', 'estado diz os meses de pagamentos já guardados')
+  ok(st.status === 200 && st.corpo.itens['2026-03'].completo === true && st.corpo.itens['2026-04'].completo === false && st.corpo.listas.emendas > 0 && st.corpo.listas.imoveis === 0 && 'contratos_em' in st.corpo && 'diretas_em' in st.corpo && 'atas_em' in st.corpo, 'estado diz cada mês guardado (completo ou não), contratos, diretas, atas e listas')
+  ok(lidos.every((p) => !/portal_itens$|portal_pagos(\/20\d\d-\d\d)?$|portal_listas\/[a-z_]+$|portal_listas\/[a-z_]+\/partes/.test(p)), 'estado não lê o cache grande (só o índice e as datas)')
+  const lf = await e.leituraDoFiltro(db, e.INST)
+  ok(lf.itens['2026-03'].length === 3 && lf.tipos['2026-03'].length === 2 && lf.listas.emendas.n === 4 && !lf.listas.imoveis, 'a rodada recebe os itens por mês e a contagem das listas')
+  ok(e.LISTAS.join() === 'restos_a_pagar,restos_pagos,emendas,convenios,imoveis,mobiliario', 'as 6 listas a mais do dono')
+  ok((await ent({ acao: 'tipos', mes: '2026-05', linhas: [['A', 'E', 'S', '10,00']] })).status === 200 && (await ent({ acao: 'meses' })).status === 200, 'as ações de antes continuam')
 })
 
 ;(async () => {
