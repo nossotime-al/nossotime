@@ -2101,5 +2101,16 @@ await import('../src/chamada/trava.mjs')
     && /<Eqs l=\{i\.daria\} conta \/>/.test(pf) && /sem criar gasto fixo novo, daria para/.test(pf) && /e\.aprox \? ' \(aproximado\)'/.test(pf))
 }
 
+// Dono 22/12: o fundo do Cockpit (grade + brilho azul) é o mesmo na página e em tela cheia (página, painel, secretaria); antes a tela cheia ficava lisa
+{
+  const ap = ler('src/aparencias.css')
+  const def = (ap.match(/\[data-ap="cockpit"\] \{\s*--fundo-cockpit:([^;]+);/) ?? [])[1] ?? ''
+  const cheia = ap.match(/\[data-ap="cockpit"\]:not\(\[data-tema-banco\]\) body :is\(([^)]*)\) \{ background:var\(--fundo-cockpit\) \}/)
+  trava('Cockpit: tela cheia usa o mesmo fundo da página (grade), não a cor lisa',
+    /linear-gradient\(90deg,rgba\(91,184,245,\.05\) 1px/.test(def) && /#12336e/.test(def)
+    && /\[data-ap="cockpit"\]:not\(\[data-tema-banco\]\) body \{ background:var\(--fundo-cockpit\)/.test(ap)
+    && !!cheia && ['.conteudo.conteudo-cheio', '.painel-cheio-mesa', '.sc-cheia'].every((c) => cheia[1].includes(c)))
+}
+
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')
