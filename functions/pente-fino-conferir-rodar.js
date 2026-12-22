@@ -17,7 +17,8 @@ admin.initializeApp({ credential: admin.credential.cert(JSON.parse(conta)), data
   const { problemasDaRodada } = require('./pente-fino-conferir')
   const ps = problemasDaRodada(vigias, desde)
   for (const inst of insts) { const p = vigias[inst].portal; if (p) console.log(`${inst}: portal ${p.ok ? `ok, ${p.meses_pagos || 0} meses de pagamentos, ${p.contratos || 0} contratos` : `fechado (${p.motivo || p.erro})`}`) }
-  if (!ps.length) { console.log('conferência: todos os portais abriram nesta rodada'); process.exit(0) }
+  const lidos = insts.filter((i) => vigias[i].portal && vigias[i].portal.tentado_em >= desde).length
+  if (!ps.length) { console.log(lidos ? `conferência: os ${lidos} portais lidos nesta rodada abriram` : 'conferência: nenhum portal foi lido nesta rodada'); process.exit(lidos ? 0 : 1) }
   const { avisarDono } = require('./dono-aviso')
   for (const p of ps) { console.log(`aviso: ${p.titulo}`); await avisarDono(p.titulo, p.detalhe, 'pente-fino-portal').catch((e) => console.log('aviso falhou:', String(e.message).slice(0, 120))) }
   process.exit(1)
