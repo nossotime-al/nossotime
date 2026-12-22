@@ -1756,6 +1756,10 @@ functions.http('atualizarDados', async (req, res) => {
   const membro = Object.values(orgs).some((org) => org && org.membros && org.membros[u.uid] && org.membros[u.uid].ativo)
   const dono = u.email === 'bene.jr84@gmail.com' && u.email_verified
   if (!membro && !dono) return res.status(403).json({ erro: 'sem acesso' })
+  // Corte de gasto 1 (dono 22/12): o robô de telas aperta "Atualizar agora" e "Atualizar tudo" no cliente de teste três vezes
+  // por dia; cada aperto rodava a coleta em São Paulo (e as grandes pediam o job de 8 GB). No cliente de teste (id com
+  // "teste") a resposta diz que já está atualizado, sem coletar. Cliente real segue igual. Trava: functions/testar-custo.js.
+  if (/(^|-)teste(-|$)/.test(inst)) return res.json({ fontes: fontes.map((f) => ({ fonte: f, ok: true, recente: true, nota: 'cliente de teste: sem coleta' })) })
   // 11/12: antes as 10 fontes da Saúde rodavam uma depois da outra e passavam dos 9 minutos da função (erro 504,
   // nada atualizava). Agora rodam juntas (TABNET em fila), cada uma com limite, e cada uma grava assim que chega:
   // a tela mostra o número novo sem esperar as outras.

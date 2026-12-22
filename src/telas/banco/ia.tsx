@@ -10,7 +10,7 @@ export function PerguntarIA({ tipo, fonte, rotulo, dica }: { tipo: 'previsao' | 
   const [erro, setErro] = useState('')
   const pedir = async () => {
     setOcupado(true); setErro('')
-    try { const texto = await pedirIABanco(tipo, fonte); const x = { texto, em: Date.now() }; memoria.set(chave, x); setR(x) } catch (e) { setErro((e as Error).message) } finally { setOcupado(false) }
+    try { const texto = await pedirIABanco(tipo, fonte, Boolean(r)); const x = { texto, em: Date.now() }; memoria.set(chave, x); setR(x) } catch (e) { setErro((e as Error).message) } finally { setOcupado(false) }
   }
   return (
     <div className="bk-ia">
