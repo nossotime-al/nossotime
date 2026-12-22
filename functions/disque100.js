@@ -108,7 +108,7 @@ function resumir(pubs, lugar) {
     cenarios: top(juntar('cenarios'), 6),
     relacoes: top(juntar('relacoes'), 6),
     generos: top(juntar('generos'), 4),
-    cidades: ranking.slice(0, 10).map(({ codigo, ...c }) => ({ ...c, nome: c.nome.toLowerCase().replace(/(^|\s)(\p{L})/gu, (x, a, b) => a + b.toUpperCase()).replace(/\s(De|Da|Do|Das|Dos)\s/g, (x) => x.toLowerCase()) })),
+    cidades: ranking.map(({ codigo, ...c }) => ({ ...c, nome: c.nome.toLowerCase().replace(/(^|\s)(\p{L})/gu, (x, a, b) => a + b.toUpperCase()).replace(/\s(De|Da|Do|Das|Dos)\s/g, (x) => x.toLowerCase()) })),
     posicao_no_estado: pos < 0 ? null : pos + 1,
     publicacoes: pubs.map((p) => p.rotulo),
   }

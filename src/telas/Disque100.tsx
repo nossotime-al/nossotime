@@ -1,3 +1,4 @@
+import { VerTodos } from '../lib/verTodos'
 import { numBR } from '../lib/numero'
 import { Desatualizado } from './Desatualizado'
 import { Icone } from '../icones'
@@ -26,18 +27,18 @@ export function statusDisque100(d: Disque100Dados | null | undefined) {
   return `${int(d.denuncias_ano)} denúncias em ${d.ano}`
 }
 
-function Barras({ titulo, l }: { titulo: string; l?: Item[] }) {
+function Barras({ titulo, l, nome = 'linhas' }: { titulo: string; l?: Item[]; nome?: string }) {
   const x = l ?? []
   if (!x.length) return null
   const maior = Math.max(1, ...x.map((i) => i.total))
   return <>
     <p className="dp-sec">{titulo}</p>
-    {x.map((i) => (
+    <VerTodos lista={x} primeiros={12} nome={nome} art="a">{(vis) => vis.map((i) => (
       <div key={i.nome} className="dp-linha">
         <div className="dp-t"><span>{i.nome}</span><b>{int(i.total)}</b></div>
         <div className="dp-trilho"><i style={{ width: `${Math.max(1, (i.total / maior) * 100)}%` }} /></div>
       </div>
-    ))}
+    ))}</VerTodos>
   </>
 }
 
@@ -67,7 +68,7 @@ export function PainelDisque100({ d }: { d: Disque100Dados | null | undefined })
       <Barras titulo="TIPO DE VIOLAÇÃO (UMA DENÚNCIA PODE TER VÁRIAS)" l={d.tipos} />
       <Barras titulo="ONDE ACONTECEU" l={d.cenarios} />
       <Barras titulo="QUEM É O SUSPEITO PARA A VÍTIMA" l={d.relacoes} />
-      {cidades.length > 1 && <Barras titulo="CIDADES DO ESTADO COM MAIS DENÚNCIAS (PERÍODO LIDO)" l={cidades} />}
+      {cidades.length > 1 && <Barras titulo="CIDADES DO ESTADO COM MAIS DENÚNCIAS (PERÍODO LIDO)" l={cidades} nome="cidades" />}
       <p className="dica">Contagem de denúncias feitas ao Disque 100, pelo lugar onde a violação aconteceu. Não mostra dado de nenhuma vítima. Denúncia é relato: nem toda vira caso confirmado.{(d.publicacoes ?? []).length ? ` Arquivos lidos: ${(d.publicacoes ?? []).join(', ')}.` : ''}</p>
       {d.aviso && <p className="dica">{d.aviso}</p>}
       <Referente d={d as unknown as Record<string, unknown>} />

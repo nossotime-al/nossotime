@@ -1,3 +1,4 @@
+import { VerTodos } from '../lib/verTodos'
 /*
  * Item 3 da varredura de dados públicos (dono aprovou em 16/12): emendas PIX (transferências especiais, Transferegov.br).
  *  - No alto: quanto veio em emendas PIX, quanto já foi pago, quantas estão impedidas e quantas esperam prestação de contas.
@@ -157,14 +158,14 @@ export function PainelEmendasPix({ d, area, estado }: { d: EmendasPix | null | u
         </div>
         <div>
           <p className="dp-sec">QUEM INDICOU</p>
-          <div className="em-lista">{porQuem.slice(0, 12).map((q) => (
+          <VerTodos lista={porQuem} primeiros={12} nome="parlamentares" art="o">{(vis) => <div className="em-lista">{vis.map((q) => (
             <div key={q.nome} className="em-linha ob-cid"><span><b>{q.nome}</b><small>{q.quantos} {q.quantos === 1 ? 'plano' : 'planos'} · {reais(q.pago)} pagos</small></span><strong>{reais(q.valor)}</strong></div>
-          ))}</div>
+          ))}</div>}</VerTodos>
           {estado && !area && d.cidades?.length ? <>
             <p className="dp-sec">CIDADES QUE MAIS RECEBERAM</p>
-            <div className="em-lista">{d.cidades.slice(0, 12).map((c) => (
+            <VerTodos lista={d.cidades} primeiros={12} nome="cidades" art="a">{(vis) => <div className="em-lista">{vis.map((c) => (
               <div key={c.nome} className="em-linha ob-cid"><span><b>{c.nome}</b><small>{c.quantos} {c.quantos === 1 ? 'plano' : 'planos'}{c.impedidos ? ` · ${c.impedidos} ${c.impedidos === 1 ? 'impedido' : 'impedidos'}` : ''}</small></span><strong>{reais(c.valor)}</strong></div>
-            ))}</div>
+            ))}</div>}</VerTodos>
           </> : null}
         </div>
       </div>

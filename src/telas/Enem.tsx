@@ -1,3 +1,4 @@
+import { VerTodos } from '../lib/verTodos'
 import { useState } from 'react'
 import { numBR } from '../lib/numero'
 import { Desatualizado } from './Desatualizado'
@@ -110,11 +111,11 @@ export function PainelEnem({ d }: { d: EnemDados | null | undefined }) {
       </>}
       {cidades.length > 0 && <>
         <p className="dp-sec">CIDADES DO ESTADO COM AS MAIORES MÉDIAS</p>
-        <table className="tabela">
+        <VerTodos lista={cidades} primeiros={15} nome="cidades" art="a">{(vis) => <table className="tabela">
           <tbody>
-            {cidades.slice(0, 15).map((c, i) => <tr key={c.codigo}><td>{i + 1}</td><td>{c.nome}</td><td>{nota(c.media)}</td><td>{n(c.participantes)} alunos</td></tr>)}
+            {vis.map((c, i) => <tr key={c.codigo}><td>{i + 1}</td><td>{c.nome}</td><td>{nota(c.media)}</td><td>{n(c.participantes)} alunos</td></tr>)}
           </tbody>
-        </table>
+        </table>}</VerTodos>
       </>}
       {serie.length > 1 && <>
         <p className="dp-sec">ANO A ANO</p>

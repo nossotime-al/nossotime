@@ -1,3 +1,4 @@
+import { VerTodos } from '../lib/verTodos'
 /*
  * Item 4 da varredura de dados públicos (dono aprovou em 16/12): mortes violentas (CVLI) por bairro de Maceió, do boletim
  * mensal da Secretaria de Segurança Pública de Alagoas.
@@ -219,9 +220,9 @@ export function PainelCvli({ d, estado }: { d: CvliBairros | null | undefined; e
           </> : null}
           {estado && d.cidades?.length ? <>
             <p className="dp-sec">CIDADES COM MAIS MORTES NO ANO</p>
-            <div className="em-lista">{d.cidades.slice(0, 12).map((x) => (
+            <VerTodos lista={d.cidades} primeiros={12} nome="cidades" art="a">{(vis) => <div className="em-lista">{vis.map((x) => (
               <div key={x.nome} className="em-linha ob-cid"><span><b>{x.nome}</b><small>{mortes(x.mes)} em {d.mes_rotulo}{x.ano_ano_passado != null ? ` · ano passado: ${x.ano_ano_passado} no período` : ''}</small></span><strong>{mortes(x.ano)}</strong></div>
-            ))}</div>
+            ))}</div>}</VerTodos>
           </> : null}
         </div>
       </div>

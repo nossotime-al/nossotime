@@ -158,7 +158,7 @@ async function coletarMapbiomas(lugar, { buscar = fetch } = {}) {
   const uf = { cobertura: resumirCobertura(cob || []), desmatamento: resumirDesmatamento(desm || []) }
   const ano = (cidade && cidade.cobertura && cidade.cobertura.ano) || (uf.cobertura && uf.cobertura.ano) || (uf.desmatamento && uf.desmatamento.ano)
   return {
-    estado: uf, cidade, cidades_desmatamento: ranking.slice(0, 10), cidades_estado: ranking.length,
+    estado: uf, cidade, cidades_desmatamento: ranking, cidades_estado: ranking.length,
     periodo_rotulo: `${ano} (Coleção 11, mapas de satélite de 1985 a ${ano})`, fonte: 'MapBiomas, Coleção 11 (cobertura e desmatamento por município)',
     aviso: 'Áreas estimadas por imagens de satélite (pixel de 30 m). Desmatamento = perda de vegetação nativa (primária: nunca tinha sido desmatada; secundária: vegetação que tinha voltado).',
   }

@@ -125,7 +125,7 @@ function resumir(lugar, por) {
     variacao: totalAnt ? Math.round(((comparavel - totalAnt) / totalAnt) * 1000) / 10 : null,
     atividades: atividades.sort((a, b) => b.total - a.total),
     hospedagem: hosp,
-    cidades: ranking.slice(0, 10),
+    cidades: ranking, // dono 22/12: lista inteira, a tela abre todas
     posicao_no_estado: estado || pos < 0 ? null : pos + 1,
     cidades_no_estado: ranking.length,
   }

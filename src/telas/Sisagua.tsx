@@ -1,3 +1,4 @@
+import { VerTodos } from '../lib/verTodos'
 import { numBR } from '../lib/numero'
 import { Desatualizado } from './Desatualizado'
 import { Icone } from '../icones'
@@ -59,11 +60,11 @@ export function PainelSisagua({ d }: { d: SisaguaDados | null | undefined }) {
       </>}
       {cidades.length > 0 && <>
         <p className="dp-sec">CIDADES DO ESTADO COM MAIS AMOSTRAS FORA DO PADRÃO ({d.cidades_com_dado} COM DADO)</p>
-        <table className="tabela">
+        <VerTodos lista={cidades} primeiros={15} nome="cidades" art="a">{(vis) => <table className="tabela">
           <tbody>
-            {cidades.map((c, i) => <tr key={c.codigo}><td>{i + 1}ª</td><td>{c.nome}</td><td>{pct(c.fora_pct)}</td><td>{n(c.amostras)} amostras</td></tr>)}
+            {vis.map((c, i) => <tr key={c.codigo}><td>{i + 1}ª</td><td>{c.nome}</td><td>{pct(c.fora_pct)}</td><td>{n(c.amostras)} amostras</td></tr>)}
           </tbody>
-        </table>
+        </table>}</VerTodos>
       </>}
       <Referente d={d as unknown as Record<string, unknown>} />
       <p className="dp-data"><Icone n="relogio" t={13} /><span>Coletado {dia(d.coletado_em)} · {d.fonte ?? 'SISAGUA'} · mensal</span></p>

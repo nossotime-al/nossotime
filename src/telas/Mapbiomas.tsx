@@ -1,3 +1,4 @@
+import { VerTodos } from '../lib/verTodos'
 import { numBR } from '../lib/numero'
 import { Desatualizado } from './Desatualizado'
 import { Icone } from '../icones'
@@ -94,11 +95,11 @@ export function PainelMapbiomas({ d }: { d: MapbiomasDados | null | undefined })
       {e.desmatamento && <><p className="dp-sec">DESMATAMENTO NO ESTADO</p><Desm d={e.desmatamento} onde="no estado" /></>}
       {(d.cidades_desmatamento ?? []).length > 0 && <>
         <p className="dp-sec">CIDADES QUE MAIS DESMATARAM ({e.desmatamento?.ano})</p>
-        <table className="tabela">
+        <VerTodos lista={(d.cidades_desmatamento ?? [])} primeiros={10} nome="cidades" art="a">{(vis) => <table className="tabela">
           <tbody>
-            {(d.cidades_desmatamento ?? []).map((x, i) => <tr key={x.codigo}><td>{i + 1}ª</td><td>{x.nome}</td><td>{um(x.total)} ha</td></tr>)}
+            {vis.map((x, i) => <tr key={x.codigo}><td>{i + 1}ª</td><td>{x.nome}</td><td>{um(x.total)} ha</td></tr>)}
           </tbody>
-        </table>
+        </table>}</VerTodos>
       </>}
       {e.cobertura && <><p className="dp-sec">O CHÃO DO ESTADO</p><Cob c={e.cobertura} onde="do estado" /></>}
       {d.aviso && <p className="dica">{d.aviso}</p>}
