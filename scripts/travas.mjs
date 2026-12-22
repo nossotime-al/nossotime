@@ -1752,5 +1752,17 @@ await import('../src/chamada/trava.mjs')
     && /@media \(max-width: 760px\) \{ \.fe-capsula \{ bottom: calc\(env\(safe-area-inset-bottom, 0px\) \+ 84px\)/.test(fe) && !/\.fe-capsula \{[^}]*\btop:/.test(fe))
 }
 
+// Pacotão item 11 (dono 21/12): "nao quero que mencione ia em nada, tudo e nosso time, nosso time analisa". Nenhum texto que
+// aparece na tela (telas, mensagens de erro do servidor) fala em "IA"; quem faz é o Nosso Time. Comentário no código pode.
+{
+  const { readdirSync, statSync } = await import('node:fs')
+  const { join } = await import('node:path')
+  const andar = (d) => readdirSync(join(raiz, d)).flatMap((f) => { const p = d + '/' + f; return statSync(join(raiz, p)).isDirectory() ? andar(p) : /\.(tsx?|html)$/.test(f) ? [p] : [] })
+  const semComentario = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/[^\n]*/g, '$1')
+  const visivel = (t) => semComentario(t).replace(/className="[^"]*"|n="ia"|\bIA\w|\w+IA\b/g, '')
+  const comIa = [...andar('src'), 'functions/comandoVoz.js', 'functions/espelho.js', 'functions/etapas.js'].filter((f) => /\bIA\b|[Ii]ntelig[eê]ncia [Aa]rtificial/.test(visivel(ler(f))))
+  trava('Nenhum texto da tela fala em "IA" (quem faz é o Nosso Time)' + (comIa.length ? ' — em: ' + comIa.join(', ') : ''), comIa.length === 0)
+}
+
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')
