@@ -94,8 +94,8 @@ const autores = ['Dep. Ana Lima', 'Dep. Paulo Rocha', 'Sen. Marta Dias', 'Dep. J
 const ems = Array.from({ length: 40 }, (_, k) => ({ codigo: 'E' + (1000 + k), ano: 2026, autor: autores[k % 4], cargo: 'Deputado federal', area: 'Saúde', subarea: ['Atenção Básica', 'Hospital', 'Vigilância'][k % 3], empenhado: 900e3 - k * 15e3, liquidado: 500e3 - k * 9e3, pago: 400e3 - k * 8e3 }))
 const soma = { empenhado: ems.reduce((t, e) => t + e.empenhado, 0), liquidado: ems.reduce((t, e) => t + e.liquidado, 0), pago: ems.reduce((t, e) => t + e.pago, 0), quantidade: 40 }
 m[`${X}/indicadores/emendas`] = { total: soma, areas: { saude: { nome: 'Saúde', ...soma, emendas: ems } }, anos: [2026], fonte: 'Portal da Transparência', coletado_em: agora }
-m[`${B}/planos/demo-p2/dados/emendas`] = { nome: 'Emendas parlamentares', resumo: 'R$ 23,1 mi empenhados', em: agora }
 await db.ref().update(m)
+await db.ref(`${B}/planos/demo-p2/dados/emendas`).set({ nome: 'Emendas parlamentares', resumo: 'R$ 23,1 mi empenhados', em: agora })
 console.log('dados de mentira prontos:', Object.keys(m).length, 'caminhos')
 
 /* ---------- app e fotos ---------- */
