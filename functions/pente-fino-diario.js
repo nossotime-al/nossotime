@@ -61,6 +61,14 @@ async function textoDoPdf(buf) {
 }
 
 /** Data da edição pelo cabeçalho ("Maceió - quinta-feira, 26 de março de 2026"). */
+/**
+ * Data esperada pela numeração (52097 = 21/12/2026 e 51503 = 17/04/2026, conferidos: ~2,4 edições por dia).
+ * 22/12: uma edição com outra data no começo do texto (uma lei citada, por exemplo) encurtou a janela dos 12 meses
+ * para 201 edições. Agora a data lida só vale se bate com a numeração (até 45 dias de diferença).
+ */
+const DIA_MS = 864e5
+const diaEsperado = (id) => new Date(Date.UTC(2026, 11, 21) - ((52097 - id) / 2.4) * DIA_MS).toISOString().slice(0, 10)
+const dataConfere = (id, dia) => Boolean(dia) && Math.abs(Date.parse(dia) - Date.parse(diaEsperado(id))) <= 45 * DIA_MS
 function dataDaEdicao(texto) {
   const m = sem(texto.slice(0, 4000)).toLowerCase().match(/(\d{1,2})\s+de\s+(janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\s+de\s+(20\d\d)/)
   if (!m) return null
@@ -139,7 +147,9 @@ async function coletarDiario({ buscar = fetch, cache = {}, agora = Date.now(), a
     // janela de 12 meses: começa do ponto já conhecido; senão, estima pelo ritmo do Diário (~2,4 edições por dia:
     // 51503 = 17/04/2026 e 52097 = 21/12/2026, conferidos) sem baixar nada; a data de cada edição lida acerta o fim
     let velha = Number(cache.mais_velha_janela) || 0
-    if (!velha) velha = Math.max(1, nova - 880)
+    // janela guardada curta demais (12 meses são ~880 edições) veio de uma data errada: volta para a estimativa
+    // (as janelas guardadas depois da correção levam janela_conferida e ficam como estão)
+    if (!velha || (!cache.janela_conferida && nova - velha < 700)) velha = Math.max(1, nova - 880)
     // da mais nova para a mais velha; o que já foi lido não é baixado de novo
     for (let id = nova; id >= velha; id--) {
       if (edicoes[id]) continue
@@ -156,14 +166,14 @@ async function coletarDiario({ buscar = fetch, cache = {}, agora = Date.now(), a
         msBaixar += Date.now() - t0
         const tx = await lerTexto(buf)
         const dia = dataDaEdicao(tx)
-        if (dia && dia < limite) { velha = id + 1; break }
+        if (dia && dia < limite && dataConfere(id, dia)) { velha = id + 1; break }
         const r = lerEdicao(tx)
-        edicoes[id] = { dia: dia || '', extratos: r.extratos, fiscais: r.fiscais }
+        edicoes[id] = { dia: dia && dataConfere(id, dia) ? dia : '', extratos: r.extratos, fiscais: r.fiscais }
         lidasAgora++
         // guarda o que já leu a cada 10 edições: se a coleta cair no meio, amanhã não começa do zero (21/12: 0 edições)
         if (salvar && lidasAgora % 10 === 0) {
           console.log(`[pente_fino] Diário Oficial de AL: ${lidasAgora} edições lidas nesta rodada (até a ${id}), ${_mem()} MB`)
-          try { await salvar({ mais_nova: nova, mais_velha_janela: velha, edicoes }) } catch { /* salva no fim */ }
+          try { await salvar({ mais_nova: nova, mais_velha_janela: velha, janela_conferida: true, edicoes }) } catch { /* salva no fim */ }
         }
       } catch (e) {
         if (/HTTP 404/.test(String(e && e.message))) edicoes[id] = { dia: '', vazio: true }
@@ -173,13 +183,13 @@ async function coletarDiario({ buscar = fetch, cache = {}, agora = Date.now(), a
     }
     if (!lidasAgora && falhas && !Object.keys(edicoes).length) throw new Error('nenhuma edição abriu')
     // edições que saíram da janela de 12 meses
-    for (const [id, e] of Object.entries(edicoes)) if (Number(id) < velha || (e.dia && e.dia < limite)) delete edicoes[id]
+    for (const [id, e] of Object.entries(edicoes)) if (Number(id) < velha || (e.dia && e.dia < limite && dataConfere(Number(id), e.dia))) delete edicoes[id]
     const total = Math.max(1, nova - velha + 1)
     const lidas = Object.keys(edicoes).filter((id) => Number(id) >= velha && Number(id) <= nova).length
     const extratos = Object.values(edicoes).flatMap((e) => e.extratos || [])
     const fiscais = Object.values(edicoes).flatMap((e) => e.fiscais || [])
     console.log(`[pente_fino] Diário Oficial de AL: edições ${velha} a ${nova}, ${lidas} de ${total} lidas (${lidasAgora} nesta rodada), ${extratos.length} extratos, ${fiscais.length} fiscais nomeados${lidasAgora ? `, ${Math.round(msBaixar / lidasAgora / 1000)} s por edição para baixar` : ''}${falhas ? `, ${falhas} falhas (${[...motivos].slice(0, 3).map(([m, n]) => `${n}x ${m}`).join('; ')})` : ''}${parcial ? ', parcial' : ''}`)
-    return { ...base, ok: true, mais_nova: nova, mais_velha_janela: velha, edicoes, total, lidas, lidas_agora: lidasAgora, parcial, extratos, fiscais }
+    return { ...base, ok: true, mais_nova: nova, mais_velha_janela: velha, janela_conferida: true, edicoes, total, lidas, lidas_agora: lidasAgora, parcial, extratos, fiscais }
   } catch (e) {
     return { ...base, ok: false, erro: `O Diário Oficial não respondeu (${curto((e && e.message) || e, 80)}).`, edicoes, lidas_agora: 0 }
   }
@@ -220,4 +230,4 @@ function vigiaDiario(d, antes) {
   }
 }
 
-module.exports = { textoDoPdf, coletarDiario, lerEdicao, dataDaEdicao, contratosDoDiario, vigiaDiario, maisNova, LINK }
+module.exports = { textoDoPdf, diaEsperado, dataConfere, coletarDiario, lerEdicao, dataDaEdicao, contratosDoDiario, vigiaDiario, maisNova, LINK }
