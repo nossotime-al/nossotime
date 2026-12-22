@@ -3703,6 +3703,48 @@ teste('pente-fino do Estado: contrato sem data não puxa punição antiga nem en
   ok(/alertas de \$\{lugar\.nome\} por tipo/.test(src), 'o registro da rodada conta os alertas por tipo (para achar ruído)')
 })
 
+teste('pente-fino: Diário do TCE-AL com decisões sobre o cliente (dono 22/12: "Só o 1")', async () => {
+  const ok = (c, m) => assert.ok(c, m)
+  const t = require('./pente-fino-tce')
+  const est = { tipo: 'estado', nome: 'Alagoas', uf: 'AL', codigo: '27' }
+  const mcz = { tipo: 'municipio', nome: 'Maceió', uf: 'AL', codigo: '2704302' }
+  const texto = `Maceió, 10 de dezembro de 2026
+ACÓRDÃO: ACOPLE-CARAB-130/2026
+Processo: TC/34.015829/2026
+Assunto: Representação
+Interessado: Empresa Alfa LTDA.
+Jurisdicionado: Agência de Modernização da Gestão de Processos - AMGESP
+REPRESENTAÇÃO COM PEDIDO DE MEDIDA CAUTELAR. Pregão Eletrônico nº 90.207/2026, valor estimado R$ 84.117.812,70. Decide DEFERIR a medida cautelar e determinar a SUSPENSÃO do certame.
+PROCESSO: N.º TC-11165/2026
+UNIDADE: PREFEITURA MUNICIPAL DE MACEIÓ
+ASSUNTO: PRESTAÇÃO DE CONTAS DE GESTÃO.
+Julgar IRREGULARES as contas e aplicar multa ao gestor.
+PROCESSO: N.º TC-2000/2026
+UNIDADE: PREFEITURA MUNICIPAL DE PENEDO
+ASSUNTO: DENÚNCIA sobre licitação.
+PROCESSO: N.º TC-3000/2026
+UNIDADE: SECRETARIA DE ESTADO DA SAÚDE
+ASSUNTO: Aposentadoria. Registro do ato.`
+  const e1 = t.lerEdicaoTce(texto, est)
+  ok(e1.length === 1 && e1[0].nome === 'TCE suspendeu ou mandou parar' && e1[0].valor === 84117812.7 && /AMGESP/.test(e1[0].jurisdicionado), 'Estado: cautelar que suspende pregão da AMGESP entra como grave, com valor')
+  const e2 = t.lerEdicaoTce(texto, mcz)
+  ok(e2.length === 1 && e2[0].nome === 'TCE julgou irregular', 'Maceió: contas irregulares da Prefeitura entram; Penedo e aposentadoria ficam de fora')
+  ok(!t.doCliente('PREFEITURA MUNICIPAL DE PENEDO', est) && t.doCliente('SECRETARIA DE ESTADO DA SAÚDE', est) && !t.doCliente('SECRETARIA DE ESTADO DA SAÚDE', mcz), 'cada cliente só vê o que é dele')
+  const resp = (ok2, corpo) => ({ ok: ok2, status: ok2 ? 200 : 404, headers: { get: () => 'application/pdf' }, body: { cancel: async () => {} }, arrayBuffer: async () => new ArrayBuffer(1) })
+  const buscar = async (url) => { const id = Number(url.split('/').pop()); return resp(id >= 10290 && id <= 10295) }
+  const r = await t.coletarTce(est, { buscar, baixar: async (id) => ({ id }), _texto: (b) => b.id === 10290 ? 'Maceió, 06 de novembro de 2025' : texto, pausa: 0 })
+  ok(r.ok && r.decisoes.length === 5 && r.decisoes.every((d) => d.link.endsWith(`/viewPdf/${d.edicao}`)), 'lê da edição mais nova até dez/2025 e cada decisão abre a edição na fonte')
+  const fora = await t.coletarTce(est, { buscar: async () => { throw new Error('ECONNRESET') }, pausa: 0 })
+  ok(!fora.ok && /não abriu/.test(fora.erro), 'se o site do TCE recusar a coleta, vira aviso no vigia e nada é contornado')
+  const { secretariaDe } = require('./pncp')
+  const its = t.comprasDoTce(r, secretariaDe)
+  ok(its.length === 5 && its.every((i) => i.origem === 'tce' && i.extra[0].nivel === 'grave'), 'decisões viram itens da Mesa com etiqueta TCE-AL')
+  const src = require('fs').readFileSync(__dirname + '/pente-fino.js', 'utf8')
+  ok(/tce\.coletarTce\(lugar/.test(src) && /Date\.now\(\) \+ 5 \* 60e3/.test(src) && /\.\.\.doTce\]/.test(src), 'a rodada lê o TCE com até 5 minutos e põe as decisões na Mesa')
+  const tela = require('fs').readFileSync(__dirname + '/../src/telas/PenteFino.tsx', 'utf8')
+  ok(/i\.origem === 'tce' && <span className="pf-chip n">TCE-AL<\/span>/.test(tela) && /d\.tce\.nome/.test(tela), 'a tela mostra a etiqueta TCE-AL e o vigia do TCE')
+})
+
 teste('gasto do Estado (dono 21/12): consulta mês a mês, porque o ano inteiro de uma vez derrubava a coleta', async () => {
   const m = require('./despesa-estado')
   const pedidos = []

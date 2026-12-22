@@ -32,6 +32,7 @@ const portal = require('./pente-fino-portal')
 const diario = require('./pente-fino-diario')
 const sigpub = require('./pente-fino-sigpub')
 const entradaPc = require('./pente-fino-entrada')
+const tce = require('./pente-fino-tce')
 
 const BASE = 'https://pncp.gov.br/api'
 const CGU = 'https://portaldatransparencia.gov.br/download-de-dados'
@@ -384,6 +385,14 @@ async function coletarPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agora
     dio = await sigpub.coletarSigpub(entidade, { buscar, cache: cacheM, agora, ate: Math.min(ate, Date.now() + 10 * 60e3), salvar: guardarDom })
     if (dio.ok) await guardarDom(dio)
   }
+  // 0c) Diário do Tribunal de Contas de Alagoas (dono 22/12: "Só o 1"): decisões sobre o cliente, até 5 minutos por rodada
+  let tceL = null
+  if (String(lugar.codigo).slice(0, 2) === '27') {
+    const cacheT = (await db.ref(`pentefino_cache/${inst}/tce`).get()).val() || {}
+    const guardarTce = (x) => db.ref(`pentefino_cache/${inst}/tce`).set(JSON.parse(JSON.stringify({ mais_nova: x.mais_nova, mais_velha: x.mais_velha || 0, edicoes: x.edicoes })))
+    tceL = await tce.coletarTce(lugar, { buscar, cache: cacheT, ate: Math.min(ate, Date.now() + 5 * 60e3), salvar: guardarTce })
+    if (tceL.ok) await guardarTce(tceL)
+  }
   // 1) compras desde dez/2025 (histórico, dono 22/12): os 2 meses mais novos sempre de novo; os outros só se faltam
   const validos = new Set()
   for (let m = 0, total = portal.mesesDoHistorico(hoje); m < total; m++) {
@@ -458,13 +467,14 @@ async function coletarPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agora
   try { gastos = await coletarGastos(lugar, { buscar }) } catch (x) { gastos = { erro: `O balanço anual não abriu hoje (${curto(x.message, 120)}). Fica o último.` } }
   if (gastos.erro) { const velho = (await db.ref(`pentefino/${inst}/gastos`).get()).val(); if (velho && !velho.erro) gastos = { ...velho, aviso: gastos.erro } }
   // 6) análise
-  const itens = analisar([...lista, ...doPortal.compras], { ...vencedores, ...doPortal.vencedores }, sancoes, lugar, { agora })
+  const doTce = tce.comprasDoTce(tceL, secretariaDe)
+  const itens = analisar([...lista, ...doPortal.compras, ...doTce], { ...vencedores, ...doPortal.vencedores }, sancoes, lugar, { agora })
   const comAlerta = itens.filter((i) => i.flags.length).sort((a, b) => b.risco - a.risco || b.valor - a.valor)
   const maiores = itens.filter((i) => !i.flags.length).sort((a, b) => b.valor - a.valor).slice(0, 40)
   const guardar = [...comAlerta.slice(0, 600), ...maiores].map(({ cnpj: _c, ano: _a, seq: _s, estimado: _e, homologado: _h, amparo_txt: _t, ...i }) => i)
   const pf = {
     lugar: { tipo: lugar.tipo, nome: lugar.nome, uf: lugar.uf },
-    resumo: resumir(itens), itens: guardar, gastos, portal: vigia, diario: vigiaDio,
+    resumo: resumir(itens), itens: guardar, gastos, portal: vigia, diario: vigiaDio, tce: tceL ? diario.vigiaDiario(tceL, (await db.ref(`pentefino/${inst}/tce`).get()).val()) : null,
     regua: REGUA.map(({ id, nome, valor, fonte }) => ({ id, nome, valor, fonte })),
     fonte: `Portal Nacional de Contratações Públicas (PNCP), CGU (CEIS e CNEP), Tesouro Nacional (Siconfi)${vigia ? ' e ' + vigia.nome : ''}`,
     periodo: 'desde dezembro de 2025', inicio: portal.INICIO_HISTORICO, coletado_em: Date.now(),
@@ -475,7 +485,7 @@ async function coletarPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agora
   // resumo no fim do registro da coleta (22/12: as linhas do portal sumiam no meio do registro)
   const porOrigem = (o) => itens.filter((i) => i.flags.length && i.origem === o).length
   { const porNome = new Map(); for (const it of comAlerta) for (const f of it.flags) porNome.set(f.nome, (porNome.get(f.nome) || 0) + 1); console.log(`[pente_fino] alertas de ${lugar.nome} por tipo: ${[...porNome].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([n, k]) => `${k} ${n}`).join('; ')}`) }
-  console.log(`[pente_fino] resumo ${lugar.nome}: portal ${pt ? (pt.ok ? `ok, ${Object.keys(pt.pagos || {}).length} meses de pagamentos (${Math.round(Object.values(pt.pagos || {}).reduce((t, m) => t + (m.linhas || []).reduce((a, x) => a + (x.valor || 0), 0), 0) / 1e6)} mi, ${Object.values(pt.pagos || {}).reduce((t, m) => t + (m.linhas || []).reduce((a, x) => a + (x.n || 0), 0), 0)} pagamentos), ${(pt.contratos || []).length} contratos` : `falhou (${pt.erro})${ptUso ? ', ficou a última leitura boa' : ''}`) : 'sem portal'}; alertas: ${porOrigem('pagamentos')} de despesas, ${porOrigem('portal')} de contratos do portal, ${porOrigem('diario')} do Diário, ${comAlerta.length} no total`)
+  console.log(`[pente_fino] resumo ${lugar.nome}: portal ${pt ? (pt.ok ? `ok, ${Object.keys(pt.pagos || {}).length} meses de pagamentos (${Math.round(Object.values(pt.pagos || {}).reduce((t, m) => t + (m.linhas || []).reduce((a, x) => a + (x.valor || 0), 0), 0) / 1e6)} mi, ${Object.values(pt.pagos || {}).reduce((t, m) => t + (m.linhas || []).reduce((a, x) => a + (x.n || 0), 0), 0)} pagamentos), ${(pt.contratos || []).length} contratos` : `falhou (${pt.erro})${ptUso ? ', ficou a última leitura boa' : ''}`) : 'sem portal'}; alertas: ${porOrigem('pagamentos')} de despesas, ${porOrigem('portal')} de contratos do portal, ${porOrigem('diario')} do Diário, ${porOrigem('tce')} do TCE-AL, ${comAlerta.length} no total`)
   // o que vai para indicadores (todo logado lê): só a contagem, nenhum alerta
   return { valor: itens.length, unidade: 'compras conferidas', fonte: pf.fonte, rotulo: 'Pente-fino dos contratos (exclusivo, com senha)', privado: true, ...(parcial ? { parcial: true } : {}) }
 }
@@ -557,7 +567,7 @@ function textoParaExplicar(v, k) {
     const tipo = it.origem === 'pagamentos' ? 'despesa (pagamentos do ano a uma empresa)' : 'contrato ou compra'
     return { tipo, dados: { objeto: it.objeto, secretaria: it.sec_nome, modalidade: it.modalidade, valor: it.valor, data: it.dia, fornecedor: it.fornecedor || (it.fornecedores || []).map((f) => f.nome).join(', '),
       vigencia: it.vigencia, fiscal: it.fiscal, nota_de_risco: it.risco, nivel: it.nivel, alertas: (it.flags || []).map((f) => `${f.nome}: ${f.texto}`),
-      pagamentos: it.pagamentos, orgaos_que_pagaram: it.orgaos, contratado_publicado: it.contratado, e_necessario: it.necessidade, impacto: it.impacto, fonte: it.origem === 'diario' ? (v.diario && v.diario.fonte_nome) || 'Diário Oficial' : it.origem === 'pagamentos' ? 'portal da transparência (pagamentos)' : it.origem === 'portal' ? 'portal da transparência (contratos)' : 'PNCP' }, link: it.link || '' }
+      pagamentos: it.pagamentos, orgaos_que_pagaram: it.orgaos, contratado_publicado: it.contratado, e_necessario: it.necessidade, impacto: it.impacto, fonte: it.origem === 'tce' ? 'Diário Oficial do Tribunal de Contas de Alagoas (TCE-AL)' : it.origem === 'diario' ? (v.diario && v.diario.fonte_nome) || 'Diário Oficial' : it.origem === 'pagamentos' ? 'portal da transparência (pagamentos)' : it.origem === 'portal' ? 'portal da transparência (contratos)' : 'PNCP' }, link: it.link || '' }
   }
   const g = String(k).startsWith('g:') && v.gastos ? (v.gastos.itens || []).find((x) => 'g:' + x.elemento === k) : null
   if (g) return { tipo: 'tipo de gasto do ano (balanço)', dados: { tipo_de_gasto: g.nome, nome_oficial: g.nome_oficial, valor: g.valor, por_habitante: g.por_habitante, comum_entre_os_pares: g.mediana, posicao: g.posicao, de: g.de, variacao_1_ano: g.variacao, sinais: g.sinais, explica: g.explica, ano: v.gastos.ano, comparado_com: v.gastos.grupo }, link: '' }

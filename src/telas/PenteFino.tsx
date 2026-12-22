@@ -24,7 +24,7 @@ type Item = {
   id: string; sec: string; sec_nome: string; area: string | null; objeto: string; mod: number; modalidade: string; amparo?: string
   valor: number; dia: string; srp?: boolean; link: string; classe: string; flags: Flag[]; fornecedores?: { cnpj: string; nome: string; valor: number }[]
   risco: number; nivel: 'grave' | 'atencao' | 'ok'; necessidade: { rotulo: string; texto: string }; impacto: string; daria: Eq[]
-  origem?: 'portal' | 'pagamentos' | 'diario'; fornecedor?: string; vigencia?: [string, string]; fiscal?: string
+  origem?: 'portal' | 'pagamentos' | 'diario' | 'tce'; fornecedor?: string; vigencia?: [string, string]; fiscal?: string
   /** despesas (pagamentos do ano): quantos pagamentos, quais órgãos pagaram e quanto há de contrato publicado */
   pagamentos?: number; orgaos?: { nome: string; valor: number }[]; n_orgaos?: number; contratado?: number
   /** despesas: quanto foi pago em cada mês (AAAA-MM), para o filtro de período */
@@ -55,7 +55,7 @@ export type PenteFinoDados = {
   lugar: { tipo: 'estado' | 'municipio'; nome: string; uf: string }
   resumo: { compras: number; valor: number; graves: number; atencao: number; sem_alerta: number; valor_graves: number; pode_esperar: { n: number; valor: number; daria: Eq[] }; por_alerta: { nome: string; n: number; valor: number }[]; secretarias: { sec: string; nome: string; n: number; valor: number; graves: number; alertas: number }[] }
   itens: Item[]; gastos: null | { ano: number; grupo: string; comparados: number; total: number; itens: Gasto[]; alertas: number; fonte: string; erro?: string; aviso?: string }
-  portal?: Vigia | null; diario?: Vigia | null; regua: { id: string; nome: string; valor: number; fonte: string }[]
+  portal?: Vigia | null; diario?: Vigia | null; tce?: Vigia | null; regua: { id: string; nome: string; valor: number; fonte: string }[]
   fonte: string; periodo: string; coletado_em: number; aviso: string; aviso_cgu?: string; parcial?: boolean
 }
 
@@ -99,6 +99,7 @@ export function normalizar(j: unknown): PenteFinoDados {
     regua: lista(d.regua),
     portal: leit(d.portal) ?? null,
     diario: leit(d.diario) ?? null,
+    tce: leit(d.tce) ?? null,
   } as PenteFinoDados
 }
 
@@ -324,7 +325,7 @@ ${i.link ? `<h2>Fonte</h2><p>${esc(i.link)}</p>` : ''}${extra ? `<h2>Mais explic
       <div className="pf-dossie-cab">
         <Nota v={i.risco} nivel={i.nivel} g />
         <div>
-          <div className="pf-chips"><Chip n={i.nivel} /><span className="pf-chip n">{i.modalidade}</span>{i.origem === 'portal' && <span className="pf-chip n">Portal da transparência</span>}{i.origem === 'diario' && <span className="pf-chip n">Diário Oficial</span>}</div>
+          <div className="pf-chips"><Chip n={i.nivel} /><span className="pf-chip n">{i.modalidade}</span>{i.origem === 'portal' && <span className="pf-chip n">Portal da transparência</span>}{i.origem === 'diario' && <span className="pf-chip n">Diário Oficial</span>}{i.origem === 'tce' && <span className="pf-chip n">TCE-AL</span>}</div>
           <h2>{i.objeto}</h2>
           <p className="pf-sub"><button type="button" className="pf-clique pf-link" onClick={() => irMesa({ sec: i.sec })} title="Tudo desta pasta">{cap(i.sec_nome)}</button> · {i.origem === 'pagamentos' ? 'desde dez/2025' : diaBr(i.dia)} · <b className="pf-valor">{reaisCheio(i.valor)}</b></p>
         </div>
@@ -507,6 +508,9 @@ function Fontes({ d }: { d: PenteFinoDados }) {
         {dio && <div className="pf-vig"><span className={'pf-chip ' + (dio.ok ? 'ok' : 'grave')}>{dio.ok ? 'Abriu' : 'Fechado'}</span><b><a href={dio.link} target="_blank" rel="noopener noreferrer">{dio.nome}</a></b>
           <span className="pf-sub">{dio.ok ? `${num(dio.contratos ?? 0)} extratos de contratos lidos em ${quando(dio.lido_em)}${dio.parcial ? ' · o resto entra na próxima rodada' : ''}` : `${dio.erro} Tentando todo dia desde ${quando(dio.fechado_desde)}.`}</span></div>}
         {dio?.ok && dio.leitura && <LeituraEmPartes l={dio.leitura} />}
+        {d.tce && <div className="pf-vig"><span className={'pf-chip ' + (d.tce.ok ? 'ok' : 'grave')}>{d.tce.ok ? 'Abriu' : 'Fechado'}</span><b><a href={d.tce.link} target="_blank" rel="noopener noreferrer">{d.tce.nome}</a></b>
+          <span className="pf-sub">{d.tce.ok ? `${num(d.tce.contratos ?? 0)} decisões sobre o cliente lidas em ${quando(d.tce.lido_em)}${d.tce.parcial ? ' · o resto entra na próxima rodada' : ''}` : `${d.tce.erro} Tentando todo dia desde ${quando(d.tce.fechado_desde)}.`}</span></div>}
+        {d.tce?.ok && d.tce.leitura && <LeituraEmPartes l={d.tce.leitura} />}
       </div>
       <div className="pf-cart pf-lst">
         <h3>Régua do "daria para"</h3>
