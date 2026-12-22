@@ -123,6 +123,7 @@ function Valendo({ p, itens, eu, ir, extras }: { p: TPlano; itens: Item[]; eu: M
   const fim = Math.max(p.prazo, ...projs.map((x) => Math.max(x.i.prazo, prazoDe(x)))) + (simulando ? 60 * DIA : 0)
   const meses: number[] = []
   for (let d = new Date(new Date(ini).getFullYear(), new Date(ini).getMonth(), 1); d.getTime() <= fim; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) meses.push(d.getTime())
+  if (meses.length > 1 && meses[0] < ini) meses.shift() // mês que começou antes do plano não encavala no seguinte
   const pos = (t: number) => `${Math.max(0, Math.min(100, ((t - ini) / (fim - ini || 1)) * 100))}%`
   const programas = [...new Set(projs.map((x) => x.programa))]
   const proximas = projs.flatMap((x) => {

@@ -1589,6 +1589,9 @@ await import('../src/chamada/trava.mjs')
 // Abas Situação, Plano, Dinheiro, Riscos, Território e Relatórios; contas puras em src/lib/gestao.ts conferidas aqui.
 {
   const gt = ler('src/telas/Gestao.tsx'), gl = ler('src/lib/gestao.ts'), pa = ler('src/telas/Painel.tsx'), rg = ler('scripts/regras.mjs'), css = ler('src/telas/gestao.css'), pt = ler('src/telas/Plano.tsx')
+  trava('Central da gestão: próximos 30 dias em alfinetes clicáveis, sem nome encavalado nem saindo da tela', /className=\{'gs-30-p e-' \+ m\.e\}/.test(gt) && /onClick=\{\(\) => ir\('#item\/' \+ m\.id\)\}/.test(gt) && /fim\.findIndex\(\(x\) => x < pos - LARG\)/.test(gt)
+    && /\.gs-30-p button\.fim \{ left: auto; right: 0/.test(css) && /\.gs-30-p button b \{[^}]*text-overflow: ellipsis/.test(css))
+  trava('Plano embutido na Central: linha do tempo usa a largura toda e meses não encavalam', /\.pl-embutido \.pl-grade \{ grid-template-columns: minmax\(0, 1fr\) \}/.test(ler('src/telas/plano.css')) && /if \(meses\.length > 1 && meses\[0\] < ini\) meses\.shift\(\)/.test(pt))
   const pega = (nome) => trecho('src/lib/gestao.ts', nome, '\n}').replace(/^export /, '')
   const fns = tentar(() => new Function(stripTypeScriptTypes(['const DIA = 864e5', pega('export function linhaDeBase'), pega('export function lerObjetivo'), pega('export function indiceGestao'), pega('export function fimPrevisto'),
     pega('export function chanceDoPrazo'), pega('export function riscosDe'), (gl.match(/export const corDaNota = [^\n]+/)?.[0] ?? '').replace('export ', ''), pega('export function decisoesDeHoje'),
