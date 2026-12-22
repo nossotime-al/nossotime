@@ -321,7 +321,8 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   // pacotão item 9, peça 1 (dono 21/12): Plano da gestão, modelo Cockpit, pensado para tela grande
   // Central da gestão (dono 22/12, Sala de Situação): o Plano saiu do menu e mora na aba Plano da Central; o endereço antigo leva para lá
   else if (rota === 'plano' && (veTudo || gabinete)) { if (typeof location !== 'undefined') location.replace('#painel/central/plano'); tela = null }
-  else if (rota === 'pentefino' && veDados) tela = <PenteFino key={INST + ORG} inst={INST} org={ORG} nomeOrg={nomeOrg} eu={eu} />
+  // o Pente-fino abre na tela toda, sem o menu e as barras do app (mais abaixo, antes do return do app)
+  else if (rota === 'pentefino' && veDados) tela = null
   else if (rota === 'dados' && veDados) tela = <DadosTela fonte={arg ?? 'ibge'} ir={ir} nomeOrg={nomeOrg} area={areaDados} podeMetas={podeMetas} podePlano={podePlano} />
   // cartão mãe Time em Campo (dono 07/12): tela cheia dos formulários das equipes
   else if (rota === 'campo' && (veTudo || veDados)) tela = <TimeEmCampoTela key={arg ?? ''} todas={(ehGabinetePrefeito(eu.tipo) || doGabinete || Boolean(modoPrefeitura)) && areaDoOrgao(nomeOrg) == null} form={arg} ir={ir} nomes={Object.fromEntries(secs.map((x) => [x.org, x.nome]))} />
@@ -351,6 +352,11 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   const reunioesPend = pendentesDeResposta(eu, reunioes).length
   // dono 15/12: proteção contra prints em todas as telas (menos o dono)
   const protecao = <ProtecaoTela dono={Boolean(eu.dono)} nome={eu.nome} orgao={ORG} />
+  // dono 22/12 ("Aplica a A", proposta Trilho lateral): "Isso tem que abrir a tela toda, não tem que aparecer outras configurações do
+  // app nem barras". O Pente-fino abre sem o menu lateral e sem a barra do topo do app; só o trilho dele, com "← Nosso Time".
+  // Ficam a proteção de tela, a janela da senha, as chamadas, a faixa de quem está dentro de outra secretaria e a faixa do Time ADM
+  // (montada à parte, em src/telas/FaixaEspelho.tsx). Trava em scripts/travas.mjs.
+  if (rota === 'pentefino' && veDados) return <>{protecao}<JanelaSenha /><CamadaChamada />{eu.visita && <FaixaVisita nomeOrg={nomeOrg} />}<ProtecaoBloco tela chave={hash}><PenteFino key={INST + ORG} inst={INST} org={ORG} nomeOrg={nomeOrg} eu={eu} /></ProtecaoBloco></>
   if ((rota === 'telao' || rota === 'sala') && (veTudo || gabinete)) return <>{protecao}<Sala key={rota} cheia={rota === 'telao'} itens={itens} membros={membros} marca={marca} nomeOrg={nomeOrg} gabinete={gabinete || admNoTopo} todas={modoPrefeitura} /></>
   return (
     <div className="app" data-lateral={lateral}>

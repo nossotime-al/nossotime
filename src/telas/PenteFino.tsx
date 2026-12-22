@@ -79,6 +79,30 @@ const num = (n: number) => n.toLocaleString('pt-BR')
 /** Nome da pasta como veio da fonte, com a primeira letra maiúscula ("gabinete Civil" → "Gabinete Civil"). */
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
 const NIVEL = { grave: 'Grave', atencao: 'De olho', ok: 'Sem alerta' } as const
+/** Palavras curtas que, num texto todo em maiúsculas, são palavras comuns e não siglas (o resto até 4 letras fica como sigla: SES, AL, UTI). */
+const COMUNS = new Set(('a à ao aos as às até cada com da das de do dos e é em na nas no nos o os ou para pela pelas pelo pelos por que se sem seu seus sua suas sob '
+  + 'um uma uns umas lote rede obra sala área sede novo nova meio uso via vias tipo fase item gás água luz mês ano anos dia dias kit kits bem bens peça café óleo '
+  + 'pão mão leite ar fim sul mar rio vale casa são rua mesa vida paz boa bom alto alta nome real mil meta base data hora cor aço sal mel gel chá pó soro gaze '
+  + 'cama mãe pai filho arte mais vez ida volta capa fita cabo tubo copo prato saco caixa ver ser ter dar ir fio fios peso fogo gado').split(' '))
+/**
+ * Dono 22/12 (proposta A): o portal manda o objeto e o órgão TODO EM MAIÚSCULAS. Para ler, vira frase normal ("Aquisição de
+ * medicamentos para a SES"), guardando as siglas de até 4 letras e os números romanos. Texto que já vem normal fica como está.
+ */
+export function frase(t: string): string {
+  const letras = String(t ?? '').replace(/[^A-Za-zÀ-ÖØ-öø-ÿ]/g, '')
+  if (letras.length < 4 || letras.replace(/[^A-ZÀ-ÖØ-Þ]/g, '').length / letras.length < 0.7) return String(t ?? '')
+  let primeira = true
+  return String(t).replace(/[A-Za-zÀ-ÖØ-öø-ÿ0-9]+/g, (w) => {
+    const min = w.toLocaleLowerCase('pt-BR')
+    const sigla = /\d/.test(w) || /^[IVX]{1,4}$/.test(w) || (/^[A-ZÀ-ÖØ-Þ]{2,4}$/.test(w) && !COMUNS.has(min))
+    const fora = min === 'ltda' ? 'Ltda' : sigla ? w : min
+    if (!primeira) return fora
+    primeira = false
+    return fora.charAt(0).toLocaleUpperCase('pt-BR') + fora.slice(1)
+  })
+}
+/** Nome de pasta ou órgão para ler: frase normal com a primeira letra maiúscula. */
+const nomeOrgao = (t: string) => cap(frase(t))
 
 /** Pede o pente-fino ao servidor com a senha. Lança Error com a frase para a pessoa. */
 async function buscar(inst: string, org: string, pin: string): Promise<PenteFinoDados> {
@@ -137,6 +161,28 @@ type Aba = 'capa' | 'mesa' | 'gastos' | 'absurdos' | 'outras' | 'salvos' | 'font
 const ABAS: readonly [Aba, string, string][] = [['capa', 'Capa', 'M4 5h16v14H4zM4 10h16'], ['mesa', 'Mesa de investigação', 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5 20 20'],
   ['gastos', 'Fora da curva', 'M3 17l5-5 4 3 8-9M15 6h5v5'], ['absurdos', 'Gastos absurdos', 'M12 3l9.5 17h-19zM12 10v4M12 17.2v.1'],
   ['outras', 'Outras fontes', 'M4 6h16M4 12h16M4 18h10'], ['salvos', 'Salvos', 'M6 3h12v18l-6-4-6 4z'], ['fontes', 'Como funciona', 'M12 3v3M12 18v3M3 12h3M18 12h3M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z']]
+/** Nome curto no trilho e na barra do celular (o nome inteiro fica no título da seção). */
+const CURTO: Partial<Record<Aba, string>> = { mesa: 'Mesa', absurdos: 'Absurdos' }
+/** No celular a barra de baixo leva as 4 seções principais; as outras 3 ficam em "Mais". */
+const NA_BARRA: readonly Aba[] = ['capa', 'mesa', 'gastos', 'absurdos']
+const IC_APRESENTAR = 'M3 5h18v11H3zM8 21h8M12 16v5M10 8.5v4l3.5-2z'
+const IC_VOLTAR = 'M19 12H5M11 6l-6 6 6 6'
+/** Volta ao Nosso Time (o pente-fino abre na tela toda, sem o menu do app). */
+const voltarAoApp = () => { location.hash = '#painel' }
+function Volta({ classe = 'pf-volta' }: { classe?: string }) {
+  return <button type="button" className={classe} onClick={voltarAoApp} aria-label="Voltar ao Nosso Time" title="Voltar ao Nosso Time"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={IC_VOLTAR} /></svg><span>Nosso Time</span></button>
+}
+/** Linha discreta do topo: lugar, hora da conferência e de quanto em quanto tempo o robô revê. */
+const linhaBase = (d: PenteFinoDados) => `${d.lugar.nome} · conferido em ${quando(d.coletado_em)} · ${d.lugar.tipo === 'estado' ? 'revê a cada 2 horas enquanto o computador do robô estiver ligado' : 'revê às 6h, 13h e 20h'}`
+/** Cabeçalho compacto de cada seção: título, uma linha discreta e, à direita, a busca e o período quando a seção tem. */
+function Cabecalho({ titulo, linha, children }: { titulo: string; linha?: ReactNode; children?: ReactNode }) {
+  return (
+    <header className="pf-cab">
+      <div className="pf-cab-t"><h1>{titulo}</h1>{linha && <p className="pf-sub">{linha}</p>}</div>
+      {children && <div className="pf-cab-ctl">{children}</div>}
+    </header>
+  )
+}
 /** Quem abriu a página e se tem a Central (para a opção "Colocar na central" em cada contrato e cada tipo de gasto). */
 type QuemCentral = { quem: string } | null
 let quemCentral: QuemCentral = null
@@ -146,14 +192,6 @@ export function PenteFino({ inst, org, nomeOrg, eu }: { inst: string; org: strin
   quemCentral = temCentral(eu) ? { quem: nomeQuem(eu?.nome) } : null
   const [d, setD] = useState<PenteFinoDados | null>(null)
   const [erro, setErro] = useState('')
-  const [aba, setAba] = useState<Aba>('capa')
-  const [fonte, setFonte] = useState<Fonte>('pncp')
-  const irFonte = (f: Fonte) => { setFonte(f); setAba('outras'); scrollTo({ top: 0, behavior: 'smooth' }) }
-  // pacotão item 13 (dono 22/12): tudo clicável; cada número, pasta, alerta, empresa e fiscal abre a mesa já filtrada
-  const [foco, setFoco] = useState<Foco>({})
-  const irMesa = (f: Foco) => { setFoco({ ...f, n: (foco.n ?? 0) + 1 }); setAba('mesa'); scrollTo({ top: 0, behavior: 'smooth' }) }
-  const [show, setShow] = useState(false)
-  const marcasV = useMarcasEstado(d)
   async function abrir() {
     setErro('')
     let dados: PenteFinoDados | null = null
@@ -166,34 +204,67 @@ export function PenteFino({ inst, org, nomeOrg, eu }: { inst: string; org: strin
   const esp = useEspelho()
   const visita = Boolean(esp.espelho)
   useEffect(() => { if (visita && !d) void abrir().catch((e) => setErro((e as Error).message)) }, [visita]) // eslint-disable-line react-hooks/exhaustive-deps
-  if (!d && (visita || esp.carregando)) return <div className="pf pf-vazio" role="status">{erro ? <><h2>Não deu para abrir agora</h2><p className="erro" role="alert">{erro}</p><button className="pf-btn p" onClick={() => void abrir().catch((e) => setErro((e as Error).message))}>Tentar de novo</button></> : <><Icone n="relogio" t={28} /><h2>Abrindo o Pente-fino…</h2></>}</div>
+  if (!d && (visita || esp.carregando)) return <div className="pf pf-tela pf-vazio" role="status"><Volta classe="pf-volta pf-volta-solta" />{erro ? <><h2>Não deu para abrir agora</h2><p className="erro" role="alert">{erro}</p><button className="pf-btn p" onClick={() => void abrir().catch((e) => setErro((e as Error).message))}>Tentar de novo</button></> : <><Icone n="relogio" t={28} /><h2>Abrindo o Pente-fino…</h2></>}</div>
   if (!d) return <Portao abrir={() => void abrir().catch((e) => setErro((e as Error).message))} erro={erro} nomeOrg={nomeOrg} />
-  if (d.vazio) return <div className="pf pf-vazio"><Icone n="relogio" t={28} /><h2>O primeiro pente-fino ainda está sendo montado</h2><p>O robô roda às 6h, 13h e 20h e a cada leitura nova do portal. Volte depois da próxima rodada.</p></div>
-  const pasta = d.quem === 'pasta'
-  const nCurva = (d.curva?.itens.length ?? 0) + (d.filtro?.curva.length ?? 0)
+  if (d.vazio) return <div className="pf pf-tela pf-vazio"><Volta classe="pf-volta pf-volta-solta" /><Icone n="relogio" t={28} /><h2>O primeiro pente-fino ainda está sendo montado</h2><p>O robô roda às 6h, 13h e 20h e a cada leitura nova do portal. Volte depois da próxima rodada.</p></div>
+  return <PaginaPente d={d} />
+}
+
+/**
+ * Proposta A "Trilho lateral" (dono 22/12: "Aplica a A"; antes: "muito poluído e coisas muito apertadas na tela implorando pra
+ * aparecer e botões não cabendo na tela toda" e "Isso tem que abrir a tela toda, não tem que aparecer outras configurações do app
+ * nem barras"). A página abre na tela toda, sem o menu e as barras do app (src/App.tsx), com um trilho fino à esquerda: as 7 seções,
+ * "← Nosso Time" no alto e "Apresentar" embaixo. No celular o trilho vira a barra de baixo com 4 seções e "Mais". Trava em scripts/travas.mjs.
+ */
+export function PaginaPente({ d, abaInicial = 'capa', enviar }: { d: PenteFinoDados; abaInicial?: Aba; enviar?: EnviarMarca }) {
+  const [aba, setAbaCru] = useState<Aba>(abaInicial)
+  const [fonte, setFonte] = useState<Fonte>('pncp')
+  const [verMais, setVerMais] = useState(false)
+  const setAba = (a: Aba) => { setAbaCru(a); setVerMais(false); scrollTo({ top: 0 }) }
+  const irFonte = (f: Fonte) => { setFonte(f); setAba('outras') }
+  // pacotão item 13 (dono 22/12): tudo clicável; cada número, pasta, alerta, empresa e fiscal abre a mesa já filtrada
+  const [foco, setFoco] = useState<Foco>({})
+  const irMesa = (f: Foco) => { setFoco({ ...f, n: (foco.n ?? 0) + 1 }); setAba('mesa') }
+  const [show, setShow] = useState(false)
+  const marcasV = useMarcasEstado(d, enviar)
+  useEffect(() => { if (!verMais) return; const t = (e: KeyboardEvent) => { if (e.key === 'Escape') setVerMais(false) }; addEventListener('keydown', t); return () => removeEventListener('keydown', t) }, [verMais])
+  const secao = (id: Aba, nome: string, ic: string, classe: string) => (
+    <button key={id} type="button" className={classe + (aba === id ? ' on' : '')} aria-current={aba === id ? 'page' : undefined} onClick={() => setAba(id)} title={nome}>
+      <span className="pf-tr-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ic} /></svg>{id === 'mesa' && d.resumo.graves > 0 && <i className="pf-tr-ponto" aria-hidden="true" />}</span>
+      <span className="pf-tr-n">{CURTO[id] ?? nome}</span>{id === 'mesa' && d.resumo.graves > 0 && <span className="pf-sr">, {num(d.resumo.graves)} graves</span>}
+    </button>
+  )
+  const apresentar = (classe: string) => <button type="button" className={classe} onClick={() => { setVerMais(false); setShow(true) }} aria-label="Modo apresentação" title="Modo apresentação"><span className="pf-tr-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={IC_APRESENTAR} /></svg></span><span className="pf-tr-n">Apresentar</span></button>
+  const naBarra = NA_BARRA.includes(aba)
   return (
     <MarcasCtx.Provider value={marcasV}>
-    <div className="pf">
-      <header className="pf-topo">
-        <div className="pf-tit">
-          <span className="pf-kick"><Icone n="cadeado" t={14} />Exclusivo · {pasta ? 'só a sua pasta' : d.lugar.tipo === 'estado' ? 'Governo do Estado' : 'Prefeitura'}</span>
-          <h1>Pente-fino dos contratos e gastos</h1>
-          <p className="pf-sub">{d.lugar.nome} · {d.periodo === '12 meses' ? 'últimos 12 meses' : d.periodo} · conferido em {quando(d.coletado_em)} · {d.lugar.tipo === 'estado' ? 'revê a cada 2 horas enquanto o computador do robô estiver ligado' : 'revê às 6h, 13h e 20h'}</p>
-        </div>
-        <button className="pf-btn p" onClick={() => setShow(true)} aria-label="Modo apresentação" title="Modo apresentação"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v11H3zM8 21h8M12 16v5M10 8.5v4l3.5-2z" /></svg><span>Modo apresentação</span></button>
-      </header>
-      <nav className="pf-abas" role="tablist">
-        {ABAS.map(([id, nome, ic]) => { const n = id === 'mesa' ? d.resumo.graves : id === 'gastos' ? nCurva : id === 'absurdos' ? (d.filtro?.absurdos.length ?? 0) : id === 'salvos' ? Object.keys(marcasV.salvos).length : 0
-          return <button key={id} role="tab" aria-selected={aba === id} className={aba === id ? 'on' : ''} onClick={() => setAba(id)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ic} /></svg><span>{nome}</span>{n > 0 && <i className={id === 'salvos' ? 'n' : undefined}>{num(n)}</i>}</button> })}
+    <div className="pf pf-tela pf-tc">
+      <nav className="pf-trilho" aria-label="Seções do pente-fino">
+        <Volta classe="pf-volta pf-tr-volta" />
+        <div className="pf-tr-secoes">{ABAS.map(([id, nome, ic]) => secao(id, nome, ic, 'pf-tr-b'))}</div>
+        {apresentar('pf-tr-b pf-tr-apres')}
       </nav>
-      {aba === 'capa' && <Capa d={d} ir={setAba} irMesa={irMesa} irFonte={irFonte} />}
-      {aba === 'mesa' && <Mesa key={foco.n ?? 0} d={d} foco={foco} irMesa={irMesa} />}
-      {aba === 'gastos' && <ForaDaCurva d={d} />}
-      {aba === 'absurdos' && <Absurdos d={d} />}
-      {aba === 'outras' && <OutrasFontes d={d} fonte={fonte} mudar={setFonte} irMesa={irMesa} />}
-      {aba === 'salvos' && <Salvos d={d} irMesa={irMesa} />}
-      {aba === 'fontes' && <Fontes d={d} />}
-      <p className="pf-rodape">{d.portal?.ok && d.portal.leitura && d.portal.leitura.pct < 100 ? `${textoLeitura(d.portal.leitura)} ` : ''}{d.aviso} Fonte: {d.fonte}.</p>
+      <main className="pf-pagina">
+        {aba === 'capa' && <Capa d={d} ir={setAba} irMesa={irMesa} irFonte={irFonte} />}
+        {aba === 'mesa' && <Mesa key={foco.n ?? 0} d={d} foco={foco} irMesa={irMesa} />}
+        {aba === 'gastos' && <ForaDaCurva d={d} />}
+        {aba === 'absurdos' && <Absurdos d={d} />}
+        {aba === 'outras' && <OutrasFontes d={d} fonte={fonte} mudar={setFonte} irMesa={irMesa} />}
+        {aba === 'salvos' && <Salvos d={d} irMesa={irMesa} />}
+        {aba === 'fontes' && <Fontes d={d} />}
+        <p className="pf-rodape">{d.portal?.ok && d.portal.leitura && d.portal.leitura.pct < 100 ? `${textoLeitura(d.portal.leitura)} ` : ''}{d.aviso} Fonte: {d.fonte}.</p>
+      </main>
+      <nav className="pf-barra-cel" aria-label="Seções do pente-fino">
+        {ABAS.filter(([id]) => NA_BARRA.includes(id)).map(([id, nome, ic]) => secao(id, nome, ic, 'pf-cel-b'))}
+        <button type="button" className={'pf-cel-b' + (!naBarra || verMais ? ' on' : '')} aria-expanded={verMais} aria-controls="pf-cel-folha" onClick={() => setVerMais(!verMais)}><span className="pf-tr-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" /></svg></span><span className="pf-tr-n">Mais</span></button>
+      </nav>
+      {verMais && <div className="pf-cel-fundo" onClick={() => setVerMais(false)}>
+        <div id="pf-cel-folha" className="pf-cel-folha" role="dialog" aria-label="Mais seções" onClick={(e) => e.stopPropagation()}>
+          {ABAS.filter(([id]) => !NA_BARRA.includes(id)).map(([id, nome, ic]) => secao(id, nome, ic, 'pf-cel-l'))}
+          {apresentar('pf-cel-l')}
+          <Volta classe="pf-volta pf-cel-l" />
+        </div>
+      </div>}
       {show && <Apresentacao d={d} fechar={() => setShow(false)} />}
     </div>
     </MarcasCtx.Provider>
@@ -202,7 +273,8 @@ export function PenteFino({ inst, org, nomeOrg, eu }: { inst: string; org: strin
 
 function Portao({ abrir, erro, nomeOrg }: { abrir: () => void; erro: string; nomeOrg: string }) {
   return (
-    <div className="pf pf-portao">
+    <div className="pf pf-tela pf-portao">
+      <Volta classe="pf-volta pf-volta-solta" />
       <div className="pf-portao-c">
         <svg viewBox="0 0 24 24" className="pf-portao-ic" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2.5" /><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14.5v2.5" /></svg>
         <span className="pf-kick">Página exclusiva</span>
@@ -229,6 +301,7 @@ function Capa({ d, ir, irMesa, irFonte }: { d: PenteFinoDados; ir: (a: 'mesa') =
   const gastosRuins = (d.gastos?.itens ?? []).filter((g) => g.sinais.length).slice(0, 4)
   return (
     <section className="pf-capa">
+      <Cabecalho titulo="Pente-fino dos contratos e gastos" linha={linhaBase(d)} />
       <div className="pf-hero pf-cart">
         <div>
           <span className="pf-kick">O que o robô conferiu</span>
@@ -252,7 +325,7 @@ function Capa({ d, ir, irMesa, irFonte }: { d: PenteFinoDados; ir: (a: 'mesa') =
       <div className="pf-grade">
         <div className="pf-cart pf-lst">
           <h3>Onde mais acende alerta</h3>
-          {topSec.map((s) => <button type="button" key={s.sec} className="pf-row pf-clique" onClick={() => irMesa({ sec: s.sec })}><span className="pf-row-n">{cap(s.nome)}</span><span className="pf-row-b"><i style={{ width: `${(s.alertas / maxSec) * 100}%` }} className={s.graves ? 'grave' : 'atencao'} /></span><span className="pf-row-v">{s.alertas} alerta{s.alertas === 1 ? '' : 's'}{s.graves ? ` · ${s.graves} grave${s.graves === 1 ? '' : 's'}` : ''}</span></button>)}
+          {topSec.map((s) => <button type="button" key={s.sec} className="pf-row pf-clique" onClick={() => irMesa({ sec: s.sec })}><span className="pf-row-n">{nomeOrgao(s.nome)}</span><span className="pf-row-b"><i style={{ width: `${(s.alertas / maxSec) * 100}%` }} className={s.graves ? 'grave' : 'atencao'} /></span><span className="pf-row-v">{s.alertas} alerta{s.alertas === 1 ? '' : 's'}{s.graves ? ` · ${s.graves} grave${s.graves === 1 ? '' : 's'}` : ''}</span></button>)}
           {!topSec.length && <p className="pf-sub">Nenhuma pasta com alerta.</p>}
         </div>
         <div className="pf-cart pf-lst">
@@ -350,7 +423,7 @@ function Mesa({ d, foco = {}, irMesa }: { d: PenteFinoDados; foco?: Foco; irMesa
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
       if (semAlerta || (e.target as HTMLElement)?.closest?.('input, select, textarea')) return
-      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); ir(e.key === 'ArrowDown' ? 1 : -1) } else if (e.key === 'Escape') setAberto(false)
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); ir(e.key === 'ArrowDown' ? 1 : -1) } else if (e.key === 'Escape') { if (verPeriodo) setVerPeriodo(false); else setAberto(false) }
     }
     addEventListener('keydown', tecla)
     return () => removeEventListener('keydown', tecla)
@@ -359,38 +432,43 @@ function Mesa({ d, foco = {}, irMesa }: { d: PenteFinoDados; foco?: Foco; irMesa
   const titulo = filtro === 'grave' ? `${num(lista.length)} grave${lista.length === 1 ? '' : 's'}` : filtro === 'atencao' ? `${num(lista.length)} de olho` : filtro === 'pagamentos' ? `${num(lista.length)} ${lista.length === 1 ? 'pagamento' : 'pagamentos'}` : `${num(lista.length)} com alerta`
   const nomePeriodo = PERIODOS.find(([, , f]) => { const [x, y] = f(); return x === periodo[0] && y === periodo[1] })?.[1] ?? `${diaBr(periodo[0])} a ${diaBr(periodo[1])}`
   const mostrar = todasPastas ? pastas : pastas.slice(0, 5)
+  const periodoBotao = (
+    <div className="pf-per">
+      <button type="button" className="pf-per-b" aria-expanded={verPeriodo} aria-haspopup="dialog" onClick={() => setVerPeriodo(!verPeriodo)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4" /></svg><span>{nomePeriodo}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d={verPeriodo ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'} /></svg></button>
+      {verPeriodo && <div className="pf-per-pop" role="dialog" aria-label="Escolher o período"><FiltroPeriodo de={periodo[0]} ate={periodo[1]} mudar={(a, b) => setPeriodo([a, b])} /><button type="button" className="pf-tri-tudo" onClick={() => setVerPeriodo(false)}>Pronto</button></div>}
+    </div>
+  )
+  const comGaveta = Boolean(semAlerta ? atualSem : aberto && atual)
   return (
-    <section className={'pf-mesa pf-tri' + ((semAlerta ? atualSem : aberto && atual) ? ' com-gaveta' : '')}>
+    <section className={'pf-mesa pf-tri' + (comGaveta ? ' com-gaveta' : '')}>
+      <div className="pf-tri-corpo">
+        <Cabecalho titulo="Mesa de investigação" linha={linhaBase(d)}>
+          <label className="pf-tri-busca"><Icone n="busca" t={16} /><input type="search" placeholder="Empresa, objeto ou fiscal" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar empresa, objeto ou fiscal" /></label>
+          {periodoBotao}
+        </Cabecalho>
+        <div className="pf-tri-grade">
       <aside className="pf-tri-l" aria-label="Filtros">
-        <label className="pf-tri-busca"><Icone n="busca" t={16} /><input type="search" placeholder="Empresa, objeto ou fiscal" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar empresa, objeto ou fiscal" /></label>
         <div className="pf-tri-nums">
           <button type="button" className={'pf-tri-n grave' + (filtro === 'grave' && !semAlerta ? ' on' : '')} aria-pressed={filtro === 'grave'} onClick={() => escolher('grave')}><span>Graves</span><b>{num(conta.grave)}</b></button>
           <button type="button" className={'pf-tri-n atencao' + (filtro === 'atencao' && !semAlerta ? ' on' : '')} aria-pressed={filtro === 'atencao'} onClick={() => escolher('atencao')}><span>De olho</span><b>{num(conta.atencao)}</b></button>
           {temPagamentos && <button type="button" className={'pf-tri-n pagamentos' + (filtro === 'pagamentos' && !semAlerta ? ' on' : '')} aria-pressed={filtro === 'pagamentos'} onClick={() => escolher('pagamentos')}><span>Pagamentos</span><b>{num(conta.pagamentos)}</b></button>}
         </div>
-        {nSemRegra > 0 && <button type="button" className={'pf-tri-sem' + (semAlerta ? ' on' : '')} aria-pressed={semAlerta} onClick={() => { setSemAlerta(!semAlerta); setSelSem(null) }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" /></svg><span>Sem alerta, para você olhar</span><small>({num(nSemRegra)})</small></button>}
+        {nSemRegra > 0 && <button type="button" className={'pf-tri-sem' + (semAlerta ? ' on' : '')} aria-pressed={semAlerta} onClick={() => { setSemAlerta(!semAlerta); setSelSem(null) }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" /></svg><span>Sem alerta, para você olhar</span><small>{num(nSemRegra)}</small></button>}
         {pastas.length > 1 && <div className="pf-tri-pastas">
           <h4>Pastas</h4>
-          {mostrar.map(([k, p]) => <button type="button" key={k} className={'pf-tri-p' + (sec === k ? ' on' : '')} aria-pressed={sec === k} onClick={() => setSec(sec === k ? '' : k)}><span>{cap(p.nome)}</span><small>{sec === k ? '✕' : p.n}</small></button>)}
-          {sec && !mostrar.some(([k]) => k === sec) && <button type="button" className="pf-tri-p on" onClick={() => setSec('')}><span>{cap(doPortal.find((i) => i.sec === sec)?.sec_nome ?? sec)}</span><small>✕</small></button>}
+          {mostrar.map(([k, p]) => <button type="button" key={k} className={'pf-tri-p' + (sec === k ? ' on' : '')} aria-pressed={sec === k} onClick={() => setSec(sec === k ? '' : k)}><span>{nomeOrgao(p.nome)}</span><small>{sec === k ? '✕' : p.n}</small></button>)}
+          {sec && !mostrar.some(([k]) => k === sec) && <button type="button" className="pf-tri-p on" onClick={() => setSec('')}><span>{nomeOrgao(doPortal.find((i) => i.sec === sec)?.sec_nome ?? sec)}</span><small>✕</small></button>}
           {pastas.length > 5 && <button type="button" className="pf-tri-mais" onClick={() => setTodasPastas(!todasPastas)}>{todasPastas ? 'Mostrar menos' : `Ver todas as ${pastas.length}`}</button>}
         </div>}
-        <div className="pf-tri-per">
-          <button type="button" className="pf-tri-perb" aria-expanded={verPeriodo} onClick={() => setVerPeriodo(!verPeriodo)}><span>{nomePeriodo}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d={verPeriodo ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'} /></svg></button>
-          {verPeriodo && <FiltroPeriodo de={periodo[0]} ate={periodo[1]} mudar={(a, b) => setPeriodo([a, b])} />}
-        </div>
       </aside>
       {semAlerta ? <div className="pf-tri-m">
         <div className="pf-tri-cab">
           <h2>{num(semRegra.length)} sem alerta, para você olhar</h2><span className="pf-sub">o que nenhuma regra pegou: os maiores pagamentos e contratos fora do comum de cada órgão</span>
           <button type="button" className="pf-tri-tudo" onClick={() => { setSemAlerta(false); setSelSem(null) }}>Voltar aos alertas</button>
         </div>
-        <div className="pf-tri-th pf-sem-th" aria-hidden="true"><span>O que é</span><span>Órgão</span><span>Por que olhar</span><span>Valor</span></div>
         <div className="pf-lista pf-tri-lista" role="listbox" aria-label="Pagamentos e contratos sem alerta">
           {semRegra.slice(0, 300).map((x) => <button key={x.id} id={'pf-sem-' + x.id} type="button" role="option" aria-selected={atualSem?.id === x.id} className={'pf-it pf-tri-it pf-sem-it' + (atualSem?.id === x.id ? ' on' : '')} onClick={() => setSelSem(x.id)}>
-            <span className="pf-tri-o">{x.titulo}</span>
-            <span className="pf-tri-s">{cap(x.orgao)}</span>
-            <span className="pf-tri-s pf-sem-m">{x.motivo}</span>
+            <span className="pf-tri-t"><span className="pf-tri-o" title={x.titulo}>{frase(x.titulo)}</span><span className="pf-tri-s">{nomeOrgao(x.orgao)}<i> · </i>{x.motivo}</span></span>
             <span className="pf-it-v">{reais(x.valor)}</span>
           </button>)}
           {!semRegra.length && <p className="pf-sub pf-tri-nada">Nada com essa busca.</p>}
@@ -401,18 +479,17 @@ function Mesa({ d, foco = {}, irMesa }: { d: PenteFinoDados; foco?: Foco; irMesa
           {alerta && <button type="button" className="pf-chip-b on" onClick={() => setAlerta('')} aria-label={`Tirar o filtro ${alerta}`}>{alerta} ✕</button>}
           {filtro !== 'todos' && <button type="button" className="pf-tri-tudo" onClick={() => setFiltro('todos')}>Ver todos os alertas</button>}
         </div>
-        <div className="pf-tri-th" aria-hidden="true"><span>Nota</span><span>O que foi comprado</span><span>Pasta</span><span>Alerta principal</span><span>Valor</span></div>
         <div className="pf-lista pf-tri-lista" role="listbox" aria-label="Compras, contratos e pagamentos com alerta">
           {lista.slice(0, 300).map((i) => <button key={i.id} id={'pf-l-' + i.id} role="option" aria-selected={atual?.id === i.id} className={'pf-it pf-tri-it' + (atual?.id === i.id && aberto ? ' on' : '')} onClick={() => { setSel(i.id); setAberto(true) }}>
             <Nota v={i.risco} nivel={i.nivel} />
-            <span className="pf-tri-o">{i.objeto}</span>
-            <span className="pf-tri-s">{cap(i.sec_nome)}</span>
-            <span className="pf-tri-a"><span className={'pf-chip ' + i.nivel}>{i.flags[0]?.nome}</span>{i.flags.length > 1 && <small>+{i.flags.length - 1}</small>}</span>
+            <span className="pf-tri-t"><span className="pf-tri-o" title={i.objeto}>{frase(i.objeto)}</span><span className="pf-tri-s">{nomeOrgao(i.sec_nome)}<i> · </i><span className="pf-tri-a">{i.flags[0]?.nome}{i.flags.length > 1 && <small> +{i.flags.length - 1}</small>}</span></span></span>
             <span className="pf-it-v">{reais(noPeriodo(i, periodo[0], periodo[1]) ?? i.valor)}</span>
           </button>)}
           {!lista.length && <p className="pf-sub pf-tri-nada">Nada com esse filtro.</p>}
         </div>
       </div>}
+        </div>
+      </div>
       {atualSem && <Gaveta pos={posSem} total={semRegra.length} ir={irSem} fechar={() => setSelSem(null)}><CasoSemRegra x={atualSem} d={d} /></Gaveta>}
       {!semAlerta && aberto && atual && <aside className="pf-gaveta" aria-label="Caso aberto">
         <div className="pf-gaveta-topo">
@@ -450,8 +527,8 @@ ${i.link ? `<h2>Fonte</h2><p>${esc(i.link)}</p>` : ''}${extra ? `<h2>Mais explic
         <Nota v={i.risco} nivel={i.nivel} g />
         <div>
           <div className="pf-chips"><Chip n={i.nivel} /><span className="pf-chip n">{i.modalidade}</span>{i.origem === 'portal' && <span className="pf-chip n">Portal da transparência</span>}{i.origem === 'diario' && <span className="pf-chip n">Diário Oficial</span>}{i.origem === 'tce' && <span className="pf-chip n">TCE-AL</span>}</div>
-          <h2>{i.objeto}</h2>
-          <p className="pf-sub"><button type="button" className="pf-clique pf-link" onClick={() => irMesa({ sec: i.sec })} title="Tudo desta pasta">{cap(i.sec_nome)}</button> · {i.origem === 'pagamentos' ? 'desde dez/2025' : diaBr(i.dia)}</p>
+          <h2 title={i.objeto}>{frase(i.objeto)}</h2>
+          <p className="pf-sub"><button type="button" className="pf-clique pf-link" onClick={() => irMesa({ sec: i.sec })} title="Tudo desta pasta">{nomeOrgao(i.sec_nome)}</button> · {i.origem === 'pagamentos' ? 'desde dez/2025' : diaBr(i.dia)}</p>
         </div>
       </div>
       <div className="pf-tri-valor"><b className="pf-valor">{reaisCheio(i.valor)}</b>{forn[0] && <p className="pf-sub">{i.origem === 'pagamentos' ? 'pagos a ' : 'para '}<button type="button" className="pf-clique pf-link" onClick={() => irMesa({ busca: forn[0].nome })} title="Tudo desta empresa">{forn[0].nome}</button>{forn.length > 1 ? ` e mais ${forn.length - 1}` : ''}</p>}</div>
@@ -467,13 +544,15 @@ ${i.link ? `<h2>Fonte</h2><p>${esc(i.link)}</p>` : ''}${extra ? `<h2>Mais explic
         {i.vigencia && i.vigencia[0] && <p className="pf-sub">Vale de {diaBr(i.vigencia[0])} a {diaBr(i.vigencia[1])}</p>}
         {i.fiscal && <p className="pf-sub">Fiscal: <button type="button" className="pf-clique pf-link" onClick={() => irMesa({ busca: i.fiscal })} title="Tudo deste fiscal">{i.fiscal}</button></p>}
       </details>}
-      <AcoesCaso c={refItem(i)} />
-      <MaisExplicacao key={i.id} chave={i.id} titulo={i.objeto} link={i.link} dossie={imprimir} nivel={i.nivel} valor={`${reais(i.valor)} · nota ${i.risco}`} base={{ tipo: 'pente', ref: 'c:' + i.id, nome: i.objeto, origem: `Pente-fino · ${cap(i.sec_nome)}` }} />
-      <div className="pf-acoes pf-tri-acoes">
-        {i.link && <a className="pf-btn" href={i.link} target="_blank" rel="noopener noreferrer"><Icone n="documento" t={16} />Ver na fonte oficial</a>}
-        <button className="pf-btn" onClick={() => imprimir()}><Icone n="baixar" t={16} />Baixar dossiê</button>
-        {quemCentral && <BotaoCentral classe="pf-btn" onde="pente-contrato" quem={quemCentral.quem} ler={() => lerPente(i.nivel, `${reais(i.valor)} · nota ${i.risco}`)}
-          base={{ tipo: 'pente', ref: 'c:' + i.id, nome: i.objeto, origem: `Pente-fino · ${cap(i.sec_nome)}` }} />}
+      <div className="pf-caso-acoes">
+        <MaisExplicacao key={i.id} chave={i.id} titulo={i.objeto} link={i.link} dossie={imprimir} nivel={i.nivel} valor={`${reais(i.valor)} · nota ${i.risco}`} base={{ tipo: 'pente', ref: 'c:' + i.id, nome: i.objeto, origem: `Pente-fino · ${cap(i.sec_nome)}` }} />
+        <div className="pf-caso-grade">
+          <AcoesCaso c={refItem(i)} />
+          <button className="pf-btn" onClick={() => imprimir()}><Icone n="baixar" t={16} />Baixar dossiê</button>
+          {quemCentral && <BotaoCentral classe="pf-btn pf-btn-central" onde="pente-contrato" quem={quemCentral.quem} ler={() => lerPente(i.nivel, `${reais(i.valor)} · nota ${i.risco}`)}
+            base={{ tipo: 'pente', ref: 'c:' + i.id, nome: i.objeto, origem: `Pente-fino · ${cap(i.sec_nome)}` }} />}
+          {i.link && <a className="pf-btn" href={i.link} target="_blank" rel="noopener noreferrer"><Icone n="documento" t={16} />Ver na fonte oficial</a>}
+        </div>
       </div>
     </article>
   )
@@ -714,16 +793,16 @@ function ForaDaCurva({ d }: { d: PenteFinoDados }) {
   const pos = lista.findIndex((c) => c.id === sel)
   const atual = pos >= 0 ? lista[pos] : null
   const ir = (k: number) => { const n = lista[Math.max(0, Math.min(lista.length - 1, pos + k))]; if (n) setSel(n.id) }
-  if (!todos.length) return <section className="pf-cc"><div className="pf-cart pf-cc-vazio"><Icone n="relogio" t={26} /><p>O robô ainda não trouxe os pagamentos mês a mês do portal.</p></div></section>
+  if (!todos.length) return <section className="pf-cc"><Cabecalho titulo="Fora da curva" linha={linhaBase(d)} /><div className="pf-cart pf-cc-vazio"><Icone n="relogio" t={26} /><p>O robô ainda não trouxe os pagamentos mês a mês do portal.</p></div></section>
   const aMais = todos.reduce((t, c) => t + c.a_mais, 0)
   return (
     <section className="pf-cc">
-      <div className="pf-cc-cab"><h2>Fora da curva</h2><p className="pf-sub">{num(todos.length)} {todos.length === 1 ? 'caso' : 'casos'} no portal da transparência · {reais(aMais)} pagos acima do normal</p></div>
+      <Cabecalho titulo="Fora da curva" linha={`${num(todos.length)} ${todos.length === 1 ? 'caso' : 'casos'} no portal da transparência · ${reais(aMais)} pagos acima do normal`} />
       <Filtros nomes={REGRA_CURVA} conta={contar(todos)} total={todos.length} sel={regra} mudar={(k) => { setRegra(k); setSel(null) }} />
       <div className="pf-cc-grade">
         {lista.map((c) => <article key={c.id} className={'pf-cc-c ' + c.nivel + (atual?.id === c.id ? ' on' : '')}>
           <span className="pf-cc-regra">{REGRA_CURVA[c.regra]}</span>
-          <h3 title={tituloCurva(c)}>{tituloCurva(c)}</h3>
+          <h3 title={tituloCurva(c)}>{frase(tituloCurva(c))}</h3>
           <div className="pf-cc-num"><b>{numeroCurva(c)}</b><span>{reais(c.valor)}</span></div>
           <LinhaMeses c={c} />
           <div className="pf-cc-pe"><span>{rodapeCurva(c)}</span><button type="button" className="pf-cc-ver" onClick={() => setSel(c.id)} aria-label={`Ver o caso ${tituloCurva(c)}`}>Ver<Icone n="seta" t={14} /></button></div>
@@ -734,19 +813,19 @@ function ForaDaCurva({ d }: { d: PenteFinoDados }) {
   )
 }
 function CasoCurva({ c, d }: { c: Curva; d: PenteFinoDados }) {
-  const linhas: [string, string][] = [['Órgão', cap(c.orgao)], ['Empresa', c.credor ?? ''], ['Mês', c.regra === 'nova' ? `começou em ${mesBr(c.mes)}` : mesBr(c.mes)], ['Valor', reaisCheio(c.valor)],
+  const linhas: [string, string][] = [['Órgão', nomeOrgao(c.orgao)], ['Empresa', c.credor ?? ''], ['Mês', c.regra === 'nova' ? `começou em ${mesBr(c.mes)}` : mesBr(c.mes)], ['Valor', reaisCheio(c.valor)],
     ['Regra de base', c.criterio && c.criterio in REGRA_CURVA ? REGRA_CURVA[c.criterio as keyof typeof REGRA_CURVA] : ''], ['Média', c.media > 0 ? reaisCheio(c.media) : ''], ['Vezes o normal', c.regra === 'nova' ? numeroCurva(c) : c.vezes > 0 ? `${vezesBr(c.vezes)}x` : ''], ['Acima do normal', c.a_mais > 0 ? reaisCheio(c.a_mais) : '']]
   const base = { tipo: 'pente' as const, ref: 'cv:' + c.id, nome: tituloCurva(c), origem: 'Pente-fino · fora da curva' }
   return (
     <article className="pf-dossie pf-tri-dossie" aria-live="polite">
       <div className="pf-chips"><span className={'pf-chip ' + c.nivel}>{NIVEL[c.nivel]}</span><span className="pf-chip n">{REGRA_CURVA[c.regra]}</span><span className="pf-chip n">Portal da transparência</span></div>
-      <h2>{tituloCurva(c)}</h2>
+      <h2>{frase(tituloCurva(c))}</h2>
       <div className="pf-tri-valor"><b className={'pf-valor pf-cc-grande ' + c.nivel}>{numeroCurva(c)}</b><p className="pf-sub">{reaisCheio(c.valor)}{c.media > 0 ? ` · ${c.regra === 'empresa' ? 'costuma' : 'média'} ${reais(c.media)}` : ''}</p></div>
       <LinhaMeses c={c} />
       <dl className="pf-caso-dl">{linhas.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
       {(c.sinais.length > 0 || c.explica) && <div className="pf-tri-ind"><h3>Por que chamou atenção</h3><ul>{c.sinais.map((t) => <li key={t} className={c.nivel}><b>{t}</b></li>)}{c.explica && <li><span>{c.explica}</span></li>}</ul></div>}
-      <AcoesCaso c={refCurva(c)} />
-      <div className="pf-acoes pf-tri-acoes">
+      <div className="pf-caso-grade">
+        <AcoesCaso c={refCurva(c)} />
         <button className="pf-btn" onClick={() => imprimirCaso(d, tituloCurva(c), linhas, [['Por que chamou atenção', [...c.sinais, c.explica].filter(Boolean).join('. ')]])}><Icone n="baixar" t={16} />Baixar dossiê</button>
         {quemCentral && <BotaoCentral classe="pf-btn" onde="pente-gasto" quem={quemCentral.quem} ler={() => lerPente(c.nivel, `${reais(c.valor)} · ${numeroCurva(c)}`)} base={base} />}
       </div>
@@ -771,17 +850,17 @@ function Absurdos({ d }: { d: PenteFinoDados }) {
   const pos = lista.findIndex((a) => a.id === sel)
   const atual = pos >= 0 ? lista[pos] : null
   const ir = (k: number) => { const n = lista[Math.max(0, Math.min(lista.length - 1, pos + k))]; if (n) setSel(n.id) }
-  if (!todos.length) return <section className="pf-cc"><div className="pf-cart pf-cc-vazio"><Icone n="olho" t={26} /><p>Nenhum gasto absurdo achado até agora. O robô confere de novo na próxima rodada.</p></div></section>
+  if (!todos.length) return <section className="pf-cc"><Cabecalho titulo="Gastos absurdos" linha={linhaBase(d)} /><div className="pf-cart pf-cc-vazio"><Icone n="olho" t={26} /><p>Nenhum gasto absurdo achado até agora. O robô confere de novo na próxima rodada.</p></div></section>
   const total = todos.reduce((t, a) => t + a.v, 0)
   return (
     <section className="pf-cc pf-ab">
-      <div className="pf-cc-cab"><h2>{num(todos.length)} {todos.length === 1 ? 'gasto que não devia ter sido feito' : 'gastos que não deviam ter sido feitos'}</h2><p className="pf-sub">{reais(total)} no período · do mais absurdo para o menos</p></div>
+      <Cabecalho titulo="Gastos absurdos" linha={`${num(todos.length)} ${todos.length === 1 ? 'gasto que não devia ter sido feito' : 'gastos que não deviam ter sido feitos'} · ${reais(total)} no período · do mais absurdo para o menos`} />
       <Filtros nomes={REGRA_ABS} conta={contar(todos)} total={todos.length} sel={regra} mudar={(k) => { setRegra(k); setSel(null) }} />
       <div className="pf-cc-grade">
         {lista.map((a) => <article key={a.id} className={'pf-ab-c ' + a.regra + (atual?.id === a.id ? ' on' : '')}>
           <span className="pf-ab-tag">{REGRA_ABS[a.regra]}</span>
-          <h3 title={a.titulo}>{a.titulo}</h3>
-          <p className="pf-sub pf-ab-org">{cap(a.orgao)}</p>
+          <h3 title={a.titulo}>{frase(a.titulo)}</h3>
+          <p className="pf-sub pf-ab-org">{nomeOrgao(a.orgao)}</p>
           <b className="pf-ab-num">{a.palavra || (a.v ? reais(a.v) : REGRA_ABS[a.regra])}</b>
           <div className="pf-cc-pe"><button type="button" className="pf-cc-ver" onClick={() => setSel(a.id)} aria-label={`Ver o caso ${a.titulo}`}>Ver o caso<Icone n="seta" t={14} /></button>{a.palavra && a.v > 0 && <span className="pf-ab-v">{reais(a.v)}</span>}</div>
         </article>)}
@@ -791,17 +870,17 @@ function Absurdos({ d }: { d: PenteFinoDados }) {
   )
 }
 function CasoAbsurdo({ a, d }: { a: CasoAbs; d: PenteFinoDados }) {
-  const linhas: [string, string][] = [['Órgão', cap(a.orgao)], ['O que chama atenção', a.palavra ?? ''], ['Valor', a.v ? reaisCheio(a.v) : ''], ['Processo', a.processo ?? ''], ['Fonte', a.fonte ?? '']]
+  const linhas: [string, string][] = [['Órgão', nomeOrgao(a.orgao)], ['O que chama atenção', a.palavra ?? ''], ['Valor', a.v ? reaisCheio(a.v) : ''], ['Processo', a.processo ?? ''], ['Fonte', a.fonte ?? '']]
   const base = { tipo: 'pente' as const, ref: 'ab:' + a.id, nome: a.titulo, origem: 'Pente-fino · gastos absurdos' }
   return (
     <article className={'pf-dossie pf-tri-dossie pf-ab-caso ' + a.regra} aria-live="polite">
       <div className="pf-chips"><span className="pf-ab-tag">{REGRA_ABS[a.regra]}</span></div>
-      <h2>{a.titulo}</h2>
+      <h2>{frase(a.titulo)}</h2>
       <div className="pf-tri-valor"><b className="pf-valor pf-ab-num">{a.palavra || (a.v ? reaisCheio(a.v) : REGRA_ABS[a.regra])}</b>{a.palavra && a.v > 0 && <p className="pf-sub">{reaisCheio(a.v)}</p>}</div>
       <dl className="pf-caso-dl">{linhas.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
       {a.detalhe && <div className="pf-tri-ind"><h3>Por que chamou atenção</h3><ul><li className="grave"><span>{a.detalhe}</span></li></ul></div>}
-      <AcoesCaso c={refAbs(a)} />
-      <div className="pf-acoes pf-tri-acoes">
+      <div className="pf-caso-grade">
+        <AcoesCaso c={refAbs(a)} />
         <button className="pf-btn" onClick={() => imprimirCaso(d, a.titulo, [['Tipo', REGRA_ABS[a.regra]], ...linhas], [['Por que chamou atenção', a.detalhe]])}><Icone n="baixar" t={16} />Baixar dossiê</button>
         {quemCentral && <BotaoCentral classe="pf-btn" onde="pente-gasto" quem={quemCentral.quem} ler={() => lerPente('grave', a.v ? reais(a.v) : REGRA_ABS[a.regra])} base={base} />}
       </div>
@@ -831,6 +910,8 @@ function OutrasFontes({ d, fonte, mudar, irMesa }: { d: PenteFinoDados; fonte: F
   const ir = (k: number) => { const n = lista[Math.max(0, Math.min(lista.length - 1, pos + k))]; if (n) { setSel(n.id); setTimeout(() => document.getElementById('pf-of-' + n.id)?.scrollIntoView({ block: 'nearest' }), 20) } }
   const [, nome, , desc] = FONTES.find(([f]) => f === fonte) ?? FONTES[0]
   return (
+    <>
+    <Cabecalho titulo="Outras fontes" linha="PNCP, Diário Oficial, Tribunal de Contas e Tesouro, uma fonte de cada vez" />
     <section className="pf-of">
       <nav className="pf-of-l" aria-label="Fontes">
         {FONTES.map(([f, n, sub]) => <button type="button" key={f} className={'pf-of-f ' + f + (fonte === f ? ' on' : '')} aria-pressed={fonte === f} onClick={() => { mudar(f); setSel(null) }}>
@@ -842,7 +923,7 @@ function OutrasFontes({ d, fonte, mudar, irMesa }: { d: PenteFinoDados; fonte: F
         {fonte === 'tesouro' ? <Gastos d={d} /> : <div className="pf-of-lista" role="listbox" aria-label={`Casos de ${nome}`}>
           {lista.slice(0, 300).map((i) => <button key={i.id} id={'pf-of-' + i.id} type="button" role="option" aria-selected={atual?.id === i.id} className={'pf-of-it' + (atual?.id === i.id ? ' on' : '')} onClick={() => setSel(i.id)}>
             <Nota v={i.risco} nivel={i.nivel} />
-            <span className="pf-of-t"><b>{i.objeto}</b><small>{cap(i.sec_nome)}</small></span>
+            <span className="pf-of-t"><b title={i.objeto}>{frase(i.objeto)}</b><small>{nomeOrgao(i.sec_nome)}</small></span>
             <span className="pf-of-a"><span className={'pf-chip ' + i.nivel}>{i.flags[0]?.nome}</span>{i.flags.length > 1 && <small>+{i.flags.length - 1}</small>}</span>
             <span className="pf-it-v">{reais(i.valor)}</span>
           </button>)}
@@ -851,6 +932,7 @@ function OutrasFontes({ d, fonte, mudar, irMesa }: { d: PenteFinoDados; fonte: F
       </div>
       {atual && <Gaveta pos={pos} total={lista.length} ir={ir} fechar={() => setSel(null)}><Dossie i={atual} d={d} irMesa={irMesa} /></Gaveta>}
     </section>
+    </>
   )
 }
 
@@ -923,16 +1005,16 @@ function AcoesCaso({ c }: { c: CasoRef }) {
 
 /* ---------- Sem alerta, para você olhar (dono 22/12): o que nenhuma regra pegou ---------- */
 function CasoSemRegra({ x, d }: { x: SemRegra; d: PenteFinoDados }) {
-  const linhas: [string, string][] = [['Órgão', cap(x.orgao)], ['Empresa', x.credor ?? ''], ['Contrato', x.contrato ?? ''], ['Processo', x.processo ?? ''], ['Valor', reaisCheio(x.valor)]]
+  const linhas: [string, string][] = [['Órgão', nomeOrgao(x.orgao)], ['Empresa', x.credor ?? ''], ['Contrato', x.contrato ?? ''], ['Processo', x.processo ?? ''], ['Valor', reaisCheio(x.valor)]]
   return (
     <article className="pf-dossie pf-tri-dossie" aria-live="polite">
       <div className="pf-chips"><span className="pf-chip ok">Sem alerta</span><span className="pf-chip n">{x.tipo === 'contrato' ? 'Contrato' : 'Pagamento'}</span><span className="pf-chip n">Portal da transparência</span></div>
-      <h2>{x.titulo}</h2>
+      <h2>{frase(x.titulo)}</h2>
       <div className="pf-tri-valor"><b className="pf-valor">{reaisCheio(x.valor)}</b>{x.credor && <p className="pf-sub">para {x.credor}</p>}</div>
       <dl className="pf-caso-dl">{linhas.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
       {x.motivo && <div className="pf-tri-ind pf-sem-ind"><h3>Por que olhar</h3><ul><li><span>{x.motivo}</span></li></ul></div>}
-      <AcoesCaso c={refSem(x)} />
-      <div className="pf-acoes pf-tri-acoes">
+      <div className="pf-caso-grade">
+        <AcoesCaso c={refSem(x)} />
         <button className="pf-btn" onClick={() => imprimirCaso(d, x.titulo, [['Tipo', x.tipo === 'contrato' ? 'Contrato' : 'Pagamento'], ...linhas], [['Por que olhar', x.motivo]])}><Icone n="baixar" t={16} />Baixar dossiê</button>
       </div>
     </article>
@@ -959,10 +1041,10 @@ function Salvos({ d, irMesa }: { d: PenteFinoDados; irMesa: (f: Foco) => void })
   const pos = abriveis.findIndex((l) => l.id === sel)
   const atual = pos >= 0 ? abriveis[pos] : null
   const ir = (k: number) => { const n = abriveis[Math.max(0, Math.min(abriveis.length - 1, pos + k))]; if (n) setSel(n.id) }
-  if (!m || !linhas.length) return <section className="pf-cc"><div className="pf-cart pf-cc-vazio"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d={IC_SALVO} /></svg><p>Nada salvo ainda. Abra um caso e toque em Salvar para monitorar.</p></div></section>
+  if (!m || !linhas.length) return <section className="pf-cc"><Cabecalho titulo="Salvos" linha="O que você guardou para monitorar, com o valor de quando salvou e o de agora" /><div className="pf-cart pf-cc-vazio"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d={IC_SALVO} /></svg><p>Nada salvo ainda. Abra um caso e toque em Salvar para monitorar.</p></div></section>
   return (
     <section className="pf-cc pf-sv">
-      <div className="pf-cc-cab"><h2>{num(linhas.length)} {linhas.length === 1 ? 'gasto salvo' : 'gastos salvos'} para monitorar</h2><p className="pf-sub">O valor de agora vem da última rodada do robô, conferida em {quando(d.coletado_em)}.</p></div>
+      <Cabecalho titulo="Salvos" linha={`${num(linhas.length)} ${linhas.length === 1 ? 'gasto salvo' : 'gastos salvos'} para monitorar · o valor de agora vem da última rodada, conferida em ${quando(d.coletado_em)}`} />
       <div className="pf-sv-th" aria-hidden="true"><span>De onde</span><span>O que é</span><span>Quando salvou</span><span>Agora</span><span>Salvo em</span><span /></div>
       <div className="pf-sv-lista">
         {linhas.map(({ id, s, agora }) => {
@@ -970,7 +1052,7 @@ function Salvos({ d, irMesa }: { d: PenteFinoDados; irMesa: (f: Foco) => void })
           const quem = `${s.salvo_em ? diaBr(new Date(s.salvo_em).toISOString()) : ''}${s.por ? ` · ${s.por}` : ''}`
           return <div key={id} className={'pf-sv-it' + (atual?.id === id ? ' on' : '') + (agora ? '' : ' fora')}>
             <span className="pf-sv-aba"><span className="pf-chip n">{NOME_ABA[s.aba] ?? 'Pente-fino'}</span></span>
-            <span className="pf-sv-t"><b>{s.titulo}</b><small>{[s.orgao, s.credor].filter(Boolean).join(' · ')}</small><small className="pf-sv-quem">salvo em {quem}</small></span>
+            <span className="pf-sv-t"><b title={s.titulo}>{frase(s.titulo)}</b><small>{[s.orgao, s.credor].filter(Boolean).join(' · ')}</small><small className="pf-sv-quem">salvo em {quem}</small></span>
             <span className="pf-sv-v">{reais(Number(s.valor) || 0)}</span>
             <span className="pf-sv-agora">{!agora ? <small className="pf-sv-sumiu">não aparece mais na última rodada</small> : <><b>{reais(agora.valor)}</b>{Math.abs(dif) >= 1 ? <small className={dif > 0 ? 'sobe' : 'desce'}>{dif > 0 ? '+' : '−'}{reais(Math.abs(dif))} desde que salvou</small> : <small>sem mudança</small>}</>}</span>
             <span className="pf-sv-em">{quem}</span>
@@ -1001,6 +1083,7 @@ function Fontes({ d }: { d: PenteFinoDados }) {
   const dio = d.diario
   return (
     <section className="pf-fontes">
+      <Cabecalho titulo="Como funciona" linha={linhaBase(d)} />
       <div className="pf-passos">{passos.map(([t, x], k) => <div key={t} className="pf-cart pf-passo"><i>{k + 1}</i><b>{t}</b><p>{x}</p></div>)}</div>
       <div className="pf-cart pf-lst">
         <h3>Vigia das fontes</h3>
@@ -1035,9 +1118,9 @@ function Apresentacao({ d, fechar }: { d: PenteFinoDados; fechar: () => void }) 
   const slides: { kick: string; tit: string; corpo: ReactNode }[] = [
     { kick: 'Pente-fino · ' + d.lugar.nome, tit: `${num(r.compras)} compras conferidas, ${reais(r.valor)}`, corpo: <div className="pf-s-cols"><div className="pf-s-card grave"><b>{num(r.graves)}</b><span>graves</span></div><div className="pf-s-card atencao"><b>{num(r.atencao)}</b><span>de olho</span></div><div className="pf-s-card ok"><b>{num(r.sem_alerta)}</b><span>sem alerta</span></div></div> },
     { kick: 'Dinheiro que pode esperar', tit: `${reais(r.pode_esperar.valor)} em shows, festas, patrocínios e publicidade`, corpo: <><p className="pf-s-sub">Com esse dinheiro daria para:</p><Eqs l={r.pode_esperar.daria} grande /></> },
-    ...graves.map((i, k) => ({ kick: `Caso grave ${k + 1} de ${graves.length} · ${cap(i.sec_nome)}`, tit: i.objeto.slice(0, 140), corpo: <div className="pf-s-caso"><div><Nota v={i.risco} nivel={i.nivel} g /><b className="pf-s-valor">{reais(i.valor)}</b></div><ul>{i.flags.map((f) => <li key={f.nome}><b>{f.nome}.</b> {f.texto}</li>)}</ul></div> })),
+    ...graves.map((i, k) => ({ kick: `Caso grave ${k + 1} de ${graves.length} · ${nomeOrgao(i.sec_nome)}`, tit: frase(i.objeto).slice(0, 140), corpo: <div className="pf-s-caso"><div><Nota v={i.risco} nivel={i.nivel} g /><b className="pf-s-valor">{reais(i.valor)}</b></div><ul>{i.flags.map((f) => <li key={f.nome}><b>{f.nome}.</b> {f.texto}</li>)}</ul></div> })),
     ...(gastos.length ? [{ kick: `Gastos fora da curva · ${d.gastos!.ano}`, tit: `Comparado com ${d.gastos!.grupo}`, corpo: <div className="pf-s-cols">{gastos.map((g) => <div key={g.elemento} className={'pf-s-card ' + g.nivel}><span>{g.nome}</span><b>{reais(g.valor)}</b><small>{g.sinais.join(' · ')}</small></div>)}</div> }] : []),
-    { kick: 'Onde agir primeiro', tit: 'As pastas com mais alertas', corpo: <div className="pf-s-lista">{r.secretarias.slice(0, 5).map((s) => <div key={s.sec}><b>{cap(s.nome)}</b><span>{s.alertas} alertas · {s.graves} graves · {reais(s.valor)}</span></div>)}</div> },
+    { kick: 'Onde agir primeiro', tit: 'As pastas com mais alertas', corpo: <div className="pf-s-lista">{r.secretarias.slice(0, 5).map((s) => <div key={s.sec}><b>{nomeOrgao(s.nome)}</b><span>{s.alertas} alertas · {s.graves} graves · {reais(s.valor)}</span></div>)}</div> },
   ]
   const [k, setK] = useState(0)
   useEffect(() => {

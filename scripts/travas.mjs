@@ -1781,10 +1781,11 @@ await import('../src/chamada/trava.mjs')
   const dos = trecho('src/telas/PenteFino.tsx', 'function Dossie(', '\n/* ---------- Mais explicação')
   trava('Pente-fino: Mesa no modelo Triagem com todas as funções', /className=\{'pf-mesa pf-tri'/.test(mesa) && /<aside className="pf-tri-l"/.test(mesa)
     && ["escolher('grave')", "escolher('atencao')", "escolher('pagamentos')", 'setSec(sec === k', '<FiltroPeriodo ', 'setAlerta(\'\')', 'aria-label="Buscar empresa, objeto ou fiscal"'].every((t) => mesa.includes(t))
-    && ['Nota', 'O que foi comprado', 'Pasta', 'Alerta principal', 'Valor'].every((t) => mesa.includes(`<span>${t}</span>`))
+    // proposta A (dono 22/12): a tabela virou lista limpa; cada linha segue com nota, o que foi comprado, pasta, alerta principal e valor
+    && ['<Nota v={i.risco} nivel={i.nivel} />', '{frase(i.objeto)}', '{nomeOrgao(i.sec_nome)}', '{i.flags[0]?.nome}', 'reais(noPeriodo(i, periodo[0], periodo[1]) ?? i.valor)'].every((t) => mesa.includes(t))
     && /<aside className="pf-gaveta"/.test(mesa) && ['aria-label="Caso anterior"', 'aria-label="Próximo caso"', 'aria-label="Fechar o caso"'].every((t) => mesa.includes(t)) && /e\.key === 'ArrowDown'/.test(mesa)
     && ['É necessário?', 'Impacto', 'Com esse dinheiro, em outra área, daria para', 'Quem recebe', 'Ver na fonte oficial', 'Baixar dossiê', '<MaisExplicacao '].every((t) => dos.includes(t)) && /className="pf-tri-ind"/.test(dos)
-    && /\.pf-gaveta \{ position: fixed;[^}]*background: var\(--janela, var\(--cartao\)\)/.test(css) && /@media \(max-width: 1100px\) \{\n  \.pf-tri \{ grid-template-columns: 1fr;/.test(css) && /@media \(max-width: 720px\) \{\n  \.pf-tri-th/.test(css))
+    && /\.pf-gaveta \{ position: fixed;[^}]*background: var\(--janela, var\(--cartao\)\)/.test(css) && /@media \(max-width: 1100px\) \{\n  \.pf-tri \{ grid-template-columns: 1fr;/.test(css) && /@media \(max-width: 720px\) \{\n  \.pf-tri-it/.test(css))
 }
 
 // Dono 22/12: abas novas aprovadas. "Fora da curva" (modelo C, Cartões) só com o portal; "Gastos absurdos" (modelo A, Mural);
@@ -1828,13 +1829,13 @@ await import('../src/chamada/trava.mjs')
     && ['<AcoesCaso c={refItem(i)} />', '<AcoesCaso c={refCurva(c)} />', '<AcoesCaso c={refAbs(a)} />', '<AcoesCaso c={refSem(x)} />'].every((t) => pf.includes(t))
     && /\['salvos', 'Salvos', '[^']+'\], \['fontes', 'Como funciona'/.test(abas) && /\{aba === 'salvos' && <Salvos d=\{d\} irMesa=\{irMesa\} \/>\}/.test(pf)
     && ['Nada salvo ainda. Abra um caso e toque em Salvar para monitorar.', 'não aparece mais na última rodada', 'desde que salvou', '>Abrir</button>', '>Tirar</button>', '<span>Quando salvou</span>', '<span>Agora</span>', '<span>Salvo em</span>'].every((t) => sv.includes(t))
-    && /<span>Sem alerta, para você olhar<\/span><small>\(\{num\(nSemRegra\)\}\)<\/small>/.test(mesa) && /d\.sem_regra\?\.itens/.test(mesa) && ['O que é', 'Órgão', 'Por que olhar', 'Valor'].every((t) => mesa.includes(`<span>${t}</span>`)) && /<CasoSemRegra x=\{atualSem\}/.test(mesa)
+    && /<span>Sem alerta, para você olhar<\/span><small>\{num\(nSemRegra\)\}<\/small>/.test(mesa) && /d\.sem_regra\?\.itens/.test(mesa) && ['{frase(x.titulo)}', '{nomeOrgao(x.orgao)}', '{x.motivo}', '{reais(x.valor)}'].every((t) => mesa.includes(t)) && /<CasoSemRegra x=\{atualSem\}/.test(mesa)
     && /fim_de_ano: 'Corrida de fim de ano', eleicao: 'Perto da eleição'/.test(pf)
     && pos("if (b.acao != null) return res.json(await marcas.acao(db, { u, inst: b.inst, org: b.org, quem: c.quem, v }, b))") > pos('conferirSenhaDe(db, u, b.pin)') && pos('if (b.acao != null)') > pos('const v = recortar(pf, c.area)')
     && /marcas\.lerDoCliente\(db, b\.inst, \{ quem: c\.quem, uid: u\.uid, v \}\)/.test(fn)
     && ["b.acao === 'salvar'", "b.acao === 'tirar'", "b.acao === 'marcar'", 'pentefino_salvos/${inst}', 'pentefino_marcas/${inst}', 'const LIMITE_SALVOS = 2000', 'const ID_RE = /^[a-z0-9-]{1,120}$/', 'if (!ver.has(id))'].every((t) => mk.includes(t))
     && id(pf) !== '' && id(pf) === id(mk) && !regras.pentefino_salvos && !regras.pentefino_marcas
-    && ['.pf-marca {', '.pf-tri-sem {', '.pf-sv-it {'].every((t) => css.includes(t)) && /@media \(max-width: 720px\) \{[^}]*\.pf-tri \.pf-sem-th/.test(css))
+    && ['.pf-marca {', '.pf-tri-sem {', '.pf-sv-it {'].every((t) => css.includes(t)) && /@media \(max-width: 720px\) \{[^}]*\.pf-tri \.pf-sem-it/.test(css))
 }
 
 // Pacotão item 13 (dono 22/12): "no pente fino tbm tudo clicavel". Números da capa, pastas, alertas, empresas, fiscal e a pasta
@@ -1925,6 +1926,52 @@ await import('../src/chamada/trava.mjs')
     /const visita = Boolean\(esp\.espelho\)/.test(pf) && /if \(visita && !d\) void abrir\(\)/.test(pf)
     && /if \(!d && \(visita \|\| esp\.carregando\)\) return [^\n]*Abrindo o Pente-fino/.test(pf)
     && pf.indexOf('if (!d && (visita || esp.carregando))') < pf.indexOf('if (!d) return <Portao'))
+}
+
+// Dono 22/12 ("Aplica a A", proposta "Trilho lateral"): "muito poluído e coisas muito apertadas na tela implorando pra aparecer e
+// botões não cabendo na tela toda" e "Isso tem que abrir a tela toda, não tem que aparecer outras configurações do app nem barras".
+// O Pente-fino abre sem o menu e as barras do app; trilho fino com as 7 seções em ordem, "← Nosso Time" no alto e "Apresentar"
+// embaixo; nenhuma fileira de abas; títulos em frase e sem corte com reticências na Mesa, nos Absurdos e no Fora da curva; os
+// botões do caso numa grade 2×2 que sempre cabe; no celular o trilho vira a barra de baixo (4 seções e "Mais").
+{
+  const app = ler('src/App.tsx'), pf = ler('src/telas/PenteFino.tsx'), css = ler('src/telas/pente-fino.css'), ap = ler('src/aparencias.css')
+  const linhaPf = (app.match(/\n  if \(rota === 'pentefino' && veDados\) return [^\n]*/) || [''])[0]
+  const pag = trecho('src/telas/PenteFino.tsx', 'export function PaginaPente(', '\n}\n')
+  const dos = trecho('src/telas/PenteFino.tsx', 'function Dossie(', '\n/* ---------- Mais explicação')
+  const abas = [...((pf.match(/const ABAS[^\n]*\n[^\n]*\n[^\n]*\n[^\n]*/) || [''])[0]).matchAll(/\['(\w+)', '([^']+)'/g)].map((m) => [m[1], m[2]])
+  const curto = tentar(() => new Function('return ' + (pf.match(/const CURTO: [^=]+= (\{[^}]*\})/) || [])[1])()) || {}
+  const regras = (sel) => [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => m[1].split(',').some((x) => x.trim().endsWith(sel))).map((m) => m[2])
+  const titulos = ['.pf-tri-o', '.pf-cc-c h3', '.pf-ab-c h3', '.pf-of-t b', '.pf-sv-t b']
+  const cortados = titulos.filter((t) => regras(t).some((r) => /text-overflow:\s*ellipsis|white-space:\s*nowrap|line-clamp:\s*[3-9]/.test(r)) || !regras(t).length)
+  const frase = tentar(() => new Function(stripTypeScriptTypes(trecho('src/telas/PenteFino.tsx', 'const cap = ', '\n') + trecho('src/telas/PenteFino.tsx', 'const COMUNS = ', "split(' '))") + '\n' + trecho('src/telas/PenteFino.tsx', 'export function frase', '\n}').replace('export ', '')) + '\nreturn frase')())
+  const cel = (css.match(/@media \(max-width: 720px\) \{\n  \.pf-tela \{[\s\S]*?\n\}/) || [''])[0]
+  trava('Pente-fino: tela cheia com trilho lateral (proposta A), sem o menu e as barras do app' + (cortados.length ? ' — título cortado em: ' + cortados.join(', ') : ''),
+    // a rota abre fora da casca do app (sem a barra do topo, o menu lateral e o menu do app), antes do return do app
+    linhaPf.includes('<PenteFino key={INST + ORG}') && !/className="topo"|className=\{'dock|nav className|menu-painel|AvisosNaTela/.test(linhaPf)
+    && app.indexOf(linhaPf) > 0 && app.indexOf(linhaPf) < app.indexOf('<div className="app" data-lateral={lateral}>') && /rota === 'pentefino' && veDados\) tela = null/.test(app)
+    && /createRoot\(el\)\.render\(<FaixaEspelho \/>\)/.test(ler('src/telas/FaixaEspelho.tsx'))
+    // trilho: ← Nosso Time, as 7 seções nesta ordem e Apresentar embaixo; ponto (não número) quando há graves na Mesa
+    && abas.map(([id, n]) => curto[id] ?? n).join('|') === 'Capa|Mesa|Fora da curva|Absurdos|Outras fontes|Salvos|Como funciona'
+    && /<nav className="pf-trilho"/.test(pag) && pag.indexOf('<Volta classe="pf-volta pf-tr-volta" />') < pag.indexOf("ABAS.map(([id, nome, ic]) => secao(id, nome, ic, 'pf-tr-b'))") && pag.indexOf("ABAS.map(([id, nome, ic]) => secao(id, nome, ic, 'pf-tr-b'))") < pag.indexOf("apresentar('pf-tr-b pf-tr-apres')")
+    && /const voltarAoApp = \(\) => \{ location\.hash = '#painel' \}/.test(pf) && /<span>Nosso Time<\/span>/.test(pf) && /<span className="pf-tr-n">Apresentar<\/span>/.test(pag) && /onClick=\{\(\) => \{ setVerMais\(false\); setShow\(true\) \}\}/.test(pag)
+    && /id === 'mesa' && d\.resumo\.graves > 0 && <i className="pf-tr-ponto"/.test(pag) && /\.pf-trilho \{ position: sticky; top: 0; height: 100vh;/.test(css) && /\.pf-tr-b\.on::before \{[^}]*background: var\(--pf-ativo\)/.test(css)
+    // nenhuma fileira de abas nem o bloco grande do topo da página
+    && !/pf-abas|pf-topo|role="tablist"|role="tab"/.test(pf + css)
+    // títulos em frase (o portal manda tudo em maiúsculas), sem corte com reticências
+    && cortados.length === 0 && typeof frase === 'function' && frase('AQUISIÇÃO EMERGENCIAL DE MEDICAMENTOS PARA A SES/AL - LOTE II') === 'Aquisição emergencial de medicamentos para a SES/AL - lote II'
+    && frase('Serviços de limpeza da SEDUC') === 'Serviços de limpeza da SEDUC' && frase('UNCISAL') === 'Uncisal'
+    // os botões do caso: "Mais explicação" na largura toda e, embaixo, a grade 2×2 (salvar, dossiê, central, fonte)
+    && /<div className="pf-caso-acoes">\n\s*<MaisExplicacao [^\n]*\n\s*<div className="pf-caso-grade">\n\s*<AcoesCaso c=\{refItem\(i\)\} \/>\n\s*<button className="pf-btn" onClick=\{\(\) => imprimir\(\)\}>[^\n]*Baixar dossiê<\/button>\n\s*\{quemCentral && <BotaoCentral [^\n]*\n[^\n]*\n\s*\{i\.link && <a [^\n]*Ver na fonte oficial<\/a>\}/.test(dos)
+    && ['<AcoesCaso c={refCurva(c)} />', '<AcoesCaso c={refAbs(a)} />', '<AcoesCaso c={refSem(x)} />'].every((t) => pf.includes('<div className="pf-caso-grade">\n        ' + t))
+    && /\.pf-caso-grade \{ display: grid; grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/.test(css) && /\.pf-caso-grade \.pf-marca \{ display: contents; \}/.test(css) && /\.pf-caso-grade \.pf-btn \{[^}]*min-width: 0;[^}]*white-space: normal;/.test(css)
+    // caso ao lado da lista na tela grande; por cima no tablet; filtros do Fora da curva e dos Absurdos numa fileira que rola
+    && /@media \(min-width: 1400px\) \{\n  \.pf-tri\.com-gaveta \{ grid-template-columns: minmax\(0, 1fr\) 470px;/.test(css) && /\.pf-cc-filt \{[^}]*flex-wrap: nowrap; overflow-x: auto;/.test(css)
+    // celular: o trilho vira a barra de baixo com Capa, Mesa, Fora da curva, Absurdos e "Mais" (Outras fontes, Salvos, Como funciona)
+    && /const NA_BARRA: readonly Aba\[\] = \['capa', 'mesa', 'gastos', 'absurdos'\]/.test(pf) && /<nav className="pf-barra-cel"/.test(pag) && /<span className="pf-tr-n">Mais<\/span>/.test(pag)
+    && /ABAS\.filter\(\(\[id\]\) => !NA_BARRA\.includes\(id\)\)\.map/.test(pag) && /\.pf-trilho \{ display: none; \}/.test(cel) && /\.pf-barra-cel \{ position: fixed; left: 0; right: 0; bottom: 0;/.test(cel)
+    && /\.pf-barra-cel, \.pf-cel-fundo \{ display: none; \}/.test(css) && ['.pf-per-pop', '.pf-cel-folha', '.pf-barra-cel'].every((t) => ap.includes(t + ', '))
+    // portão da senha, "abrindo" e "ainda montando" também na tela toda, com a volta ao Nosso Time
+    && (pf.match(/<Volta classe="pf-volta pf-volta-solta" \/>/g) || []).length === 3 && /<div className="pf pf-tela pf-portao">/.test(pf))
 }
 
 // Dono 22/12: "Item 4: cada secretaria só com a própria pasta. isso nao ta funcionando". Causa: a entrada do Time ADM no cliente
