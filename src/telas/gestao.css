@@ -54,7 +54,7 @@
 .gs-chip-m i { width: 8px; height: 8px; border-radius: 50%; background: var(--alerta) }
 .gs-chip-ok { background: color-mix(in srgb, var(--ok) 16%, transparent) }
 .gs-chip-off { background: color-mix(in srgb, var(--ouro) 22%, transparent) }
-.gs-busca { position: relative; display: flex; gap: 8px; align-items: center; border: 1px solid var(--linha); background: var(--chip); border-radius: 999px; padding: 0 14px; color: var(--suave); max-width: 420px }
+.gs-busca { position: relative; display: flex; gap: 8px; align-items: center; border: 1px solid var(--linha); background: var(--chip); border-radius: 999px; padding: 0 14px; color: var(--suave); max-width: 420px; min-width: 250px }
 .gs-busca input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--texto); font: inherit; font-size: 13px; padding: 9px 0; outline: none }
 .gs-busca input::placeholder { color: var(--suave) }
 .gs-busca-r { position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 30; background: var(--cartao); border: 1px solid var(--linha); border-radius: 14px; box-shadow: var(--sombra); padding: 6px; max-height: 360px; overflow: auto; min-width: 340px }
@@ -257,3 +257,4 @@
 .gs-folha h2 { margin: 18px 0 6px; font-size: 16px; border-bottom: 1px solid silver; padding-bottom: 4px }
 .gs-folha small { letter-spacing: .08em; font-weight: 700; color: dimgray }
 .gs-folha p { margin: 4px 0 }
+.gs-prom-l { display: grid; gap: 4px } .gs-prom-l span { color: var(--suave); font-size: 13px }
