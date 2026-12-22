@@ -211,6 +211,11 @@ const numAL = (v) => { if (typeof v === 'number') return v; const t = String(v ?
 const campoDa = (l, re) => { for (const [k, v] of Object.entries(l || {})) if (re.test(k) && v != null && v !== '') return v; return null }
 
 /** Contratos do Estado pelo endereço json de contratos que a página usa (formato lido pelo nome dos campos). */
+/**
+ * Contrato que não vale mais desde dez/2025: acabou antes, ou (22/12) não tem data nenhuma e é de antes de 2025
+ * (no portal do Estado muitos vêm só com o ano; sem isso, 16 mil contratos velhos entravam como se fossem de agora).
+ */
+const antigoAL = (c) => (c.fim && c.fim < INICIO_HISTORICO && (!c.assinado || c.assinado < INICIO_HISTORICO)) || (!c.fim && !c.ini && !c.assinado && Number(c.ano) > 0 && Number(c.ano) < 2025)
 /** Data do portal (dd/mm/aaaa ou aaaa-mm-dd) em aaaa-mm-dd; vazio se não tiver. */
 function isoDe(v) {
   const t = String(v ?? '').trim()
@@ -365,7 +370,7 @@ async function coletarAlagoas(p, { buscar, cachePagos = {}, credorGuardado = '',
     }
   }
   // contratos que acabaram antes de dez/2025 não viram item: ficam só para não acusar "pago sem contrato" à toa
-  const antigos = contratos.filter((c) => c.fim && c.fim < INICIO_HISTORICO && (!c.assinado || c.assinado < INICIO_HISTORICO))
+  const antigos = contratos.filter(antigoAL)
   contratos = contratos.filter((c) => !antigos.includes(c))
   // trava (22/12): o portal mudou o nome dos campos e o robô leu valor zero; se a maioria vier sem valor ou sem órgão, avisa
   const todos = [...contratos, ...antigos]
@@ -537,4 +542,4 @@ function vigia(portal, antes) {
   }
 }
 
-module.exports = { contratoAL, isoDe, motivo, abrirAL, INICIO_HISTORICO, mesesDoHistorico, regrasDespesa, leituraEmPartes, PORTAIS, portalDe, coletarPortal, comprasDoPortal, vigia, somarPagos, chaveCredor, nomeCredor, documentoNoNome }
+module.exports = { antigoAL, contratoAL, isoDe, motivo, abrirAL, INICIO_HISTORICO, mesesDoHistorico, regrasDespesa, leituraEmPartes, PORTAIS, portalDe, coletarPortal, comprasDoPortal, vigia, somarPagos, chaveCredor, nomeCredor, documentoNoNome }

@@ -3688,6 +3688,21 @@ teste('pente-fino: entrada protegida do robô do computador do dono (dono 22/12:
   ok(problemasDaRodada({ al: { lugar: { nome: 'Alagoas' }, portal: { ok: true, tentado_em: 100 * 3600e3, meses_pagos: 13, por_computador_em: 50 * 3600e3 } } }, 0).some((x) => /computador não mandou/.test(x.titulo)), 'se o computador não mandar leitura por mais de um dia, avisa no WhatsApp')
 })
 
+teste('pente-fino do Estado: contrato sem data não puxa punição antiga nem entra como de agora (22/12: 1.790 alertas)', async () => {
+  const ok = (c, m) => assert.ok(c, m)
+  const pt = require('./pente-fino-portal')
+  ok(pt.antigoAL({ ano: '2018', fim: '', ini: '', assinado: '' }) && !pt.antigoAL({ ano: '2026', fim: '', ini: '', assinado: '' }) && !pt.antigoAL({ ano: '2018', fim: '2027-01-01' }), 'sem data nenhuma e de antes de 2025 = antigo; com vigência até depois de dez/2025 continua valendo')
+  const pf = require('./pente-fino')
+  const lugar = { tipo: 'estado', nome: 'Alagoas', uf: 'AL', codigo: '27' }
+  const compras = [{ id: 'portal-1', origem: 'portal', sec: 'x', sec_nome: 'X', objeto: 'LIMPEZA', mod: 0, modalidade: 'Contrato nº 1/2026', amparo: '', estimado: 1e5, homologado: 1e5, dia: '', srp: false, fornecedor: 'EMPRESA X LTDA', vigencia: ['', ''], extra: [] }]
+  const venc = { 'portal-1': { itens: [], res: [{ cnpj: '11222333000144', nome: 'EMPRESA X LTDA', valor: 1e5 }] } }
+  const sancoes = { 11222333000144: [{ tipo: 'Suspensão', quem: 'Outro órgão', ini: '01/01/2019', fim: '01/01/2020' }] }
+  const itens = pf.analisar(compras, venc, sancoes, lugar, { agora: Date.parse('2026-12-22') })
+  ok(!itens[0].flags.some((f) => /punida/i.test(f.nome)), 'punição que acabou em 2020 não vira alerta num contrato sem data')
+  const src = require('fs').readFileSync(__dirname + '/pente-fino.js', 'utf8')
+  ok(/alertas de \$\{lugar\.nome\} por tipo/.test(src), 'o registro da rodada conta os alertas por tipo (para achar ruído)')
+})
+
 teste('gasto do Estado (dono 21/12): consulta mês a mês, porque o ano inteiro de uma vez derrubava a coleta', async () => {
   const m = require('./despesa-estado')
   const pedidos = []
