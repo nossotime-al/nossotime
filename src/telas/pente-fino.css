@@ -381,8 +381,8 @@ button.pf-big { margin: 8px 0 2px; }
 .pf-caso-dl dd { margin: 0; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
 /* gastos absurdos: uma cor por regra, sempre a partir das cores do tema */
 .pf-ab-c, .pf-ab-caso { --c: var(--pf-g); }
-:is(.pf-ab-c, .pf-ab-caso).luxo { --c: color-mix(in srgb, var(--pf-g) 62%, var(--acento)); }
-:is(.pf-ab-c, .pf-ab-caso).funcao { --c: color-mix(in srgb, var(--acento) 50%, var(--pf-g)); }
+:is(.pf-ab-c, .pf-ab-caso).luxo { --c: color-mix(in oklch, var(--pf-g) 62%, var(--acento)); }
+:is(.pf-ab-c, .pf-ab-caso).funcao { --c: color-mix(in oklch, var(--acento) 58%, var(--pf-g)); }
 :is(.pf-ab-c, .pf-ab-caso).preco { --c: var(--pf-g); }
 :is(.pf-ab-c, .pf-ab-caso).quantidade { --c: var(--pf-a); }
 :is(.pf-ab-c, .pf-ab-caso).fornecedor { --c: var(--acento); }
@@ -399,15 +399,15 @@ button.pf-big { margin: 8px 0 2px; }
 /* outras fontes: coluna das fontes e a lista da fonte escolhida */
 .pf-of { --gav: min(560px, 100vw); display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 32px; align-items: start; }
 .pf-of-l { position: sticky; top: 10px; display: grid; gap: 12px; }
-.pf-of-f { --c: var(--acento); display: grid; gap: 6px; width: 100%; text-align: left; padding: 16px 18px; border-radius: 14px; border: 1px solid var(--linha); background: var(--cartao); color: var(--texto); cursor: pointer; min-height: 0; transition: border-color .18s, background .18s; }
-.pf-of-f.diario { --c: color-mix(in srgb, var(--acento) 50%, var(--pf-g)); } .pf-of-f.tce { --c: var(--pf-g); } .pf-of-f.tesouro { --c: var(--pf-o); }
+.pf-of-f { --c: var(--acento); display: grid; gap: 6px; width: 100%; text-align: left; padding: 16px 18px; border-radius: 14px; border: 1px solid var(--linha); background: var(--cartao); color: var(--texto); cursor: pointer; min-height: 0; justify-content: stretch; justify-items: stretch; transition: border-color .18s, background .18s; }
+.pf-of-f.diario { --c: color-mix(in oklch, var(--acento) 58%, var(--pf-g)); } .pf-of-f.tce { --c: var(--pf-g); } .pf-of-f.tesouro { --c: var(--pf-o); }
 .pf-of-f:hover { border-color: color-mix(in srgb, var(--c) 45%, var(--linha)); }
 .pf-of-f.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 8%, var(--cartao)); box-shadow: 0 0 0 1px var(--c) inset; }
-.pf-of-fn { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; }
+.pf-of-fn { width: 100%; display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; }
 .pf-of-fn i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); flex: none; }
 .pf-of-fn b { margin-left: auto; color: var(--suave); font-variant-numeric: tabular-nums; }
 .pf-of-f.on .pf-of-fn b { color: var(--texto); }
-.pf-of-f small { color: var(--suave); font-size: 12.5px; padding-left: 20px; }
+.pf-of-f small { color: var(--suave); font-size: 12.5px; font-weight: 500; padding-left: 20px; text-align: left; }
 .pf-of-m { min-width: 0; }
 .pf-of-m .pf-gastos .pf-cart.pf-lst:first-child { margin-bottom: 0; }
 .pf-of-lista { display: grid; }
