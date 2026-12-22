@@ -1,0 +1,17 @@
+name: Estudo dos gastos absurdos (temporário, só lê)
+on:
+  push:
+    branches: [claude/absurdos-estudo]
+permissions: { contents: read }
+jobs:
+  estudo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --omit=dev --no-audit --no-fund --loglevel=error
+        working-directory: functions
+      - run: node --max-old-space-size=6000 scripts/estudo/absurdos.js
+        env:
+          FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
