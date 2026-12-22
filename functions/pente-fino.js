@@ -47,13 +47,10 @@ const MAIORES_COM_VENCEDOR = 200
 // o PNCP marca alguns órgãos de controle e da Justiça como Executivo: não são do governo nem da prefeitura
 const NAO_EXECUTIVO = /ministerio publico|procuradoria geral de justica|defensoria|tribunal|assembleia|camara municipal/
 
-/* Régua de custo para "com esse dinheiro daria para" (valores oficiais; quando mudar, trocar aqui e a data). */
-const REGUA = [
-  { id: 'ambulancia', nome: 'ambulâncias do SAMU', um: 'ambulância do SAMU', valor: 289e3, fonte: 'Ministério da Saúde, Novo PAC, renovação de frota (R$ 289 mil cada), mar/2025' },
-  { id: 'professor', nome: 'professores por 1 ano', um: 'professor por 1 ano', valor: 5130.63 * (13 + 1 / 3), fonte: 'Piso do magistério 2026 (R$ 5.130,63), com 13º e 1/3 de férias, sem encargos' },
-  { id: 'ubs', nome: 'UBS', um: 'UBS', valor: 2.2e6, fonte: 'Novo PAC Saúde 2025: R$ 1,78 bi para 800 UBS (média R$ 2,2 mi)' },
-  { id: 'creche', nome: 'creches', um: 'creche', valor: 3.5e6, fonte: 'Novo PAC Educação 2025: R$ 1,77 bi para 505 creches (média R$ 3,5 mi)' },
-]
+/* Régua do "com esse dinheiro daria para", tipos de contrato, "É necessário?" e "Impacto": functions/pente-fino-comparar.js
+   (dono 22/12: comparações realistas, contando o custo de manter, pensando na economia e não em mais despesa). */
+const comparar = require('./pente-fino-comparar')
+const { REGUA } = comparar
 /* Limites da dispensa por valor (Lei 14.133, art. 75, I e II), atualizados todo ano por decreto. */
 const LIMITE_DISPENSA = { 2025: [125451.15, 62725.59], 2026: [130984.2, 65492.11] }
 
@@ -192,29 +189,10 @@ function valeParaCliente(s, lugar) {
 /* ---------- Análise ---------- */
 const FESTA = /\bshows?\b|apresentac[a-z]* artist|artistas?\b|festiv|\bfesta|festejo|patrocin|camarote|\bbanda\b|cantor|carnaval|reveillon|emancipac/
 const PUBLI = /publicidade|propaganda|divulgac|visibilidade|marca do (estado|municipio)/
-const ESSENCIAL = /medicament|hospital|curativ|correlat|hemodial|insumo|vacina|aliment|merenda|leite|escola|ensino|aula|estudant|seguranca|policia|viatura|municao|colete|ambulanc|saude|\buti\b|leito|cirurg|exame|laborator|oxigenio|\bagua\b|sanea|presidi|enxoval/
-const ADIAVEL = /moveis planejados|mobiliario|decorac|buffet|coquetel|brinde|evento|feira|convencao|gramado|estadio|passagens|agenciamento de viagens|veiculos executivos|trofeu|medalha/
-function classe(objeto) {
-  const o = sem(objeto)
-  if (FESTA.test(o) || PUBLI.test(o)) return 'adiavel'
-  if (ESSENCIAL.test(o)) return 'essencial'
-  if (ADIAVEL.test(o)) return 'adiavel'
-  return 'meio'
-}
-const NECESSIDADE = {
-  essencial: { rotulo: 'Necessário', texto: 'Ligado a atendimento direto (saúde, escola, segurança ou comida). Conferir só se a quantidade e o preço batem.' },
-  meio: { rotulo: 'Apoio', texto: 'Serviço de apoio ao funcionamento. Conferir se a quantidade bate com o que foi usado no ano anterior.' },
-  adiavel: { rotulo: 'Pode esperar', texto: 'Não é serviço que a população usa todo dia. Pedir à pasta o resultado medido do que já foi gasto antes de repetir.' },
-}
-const IMPACTO = {
-  essencial: 'Se faltar, para atendimento à população. Prioridade alta.',
-  meio: 'Mantém a máquina funcionando. Atraso não para o atendimento na hora.',
-  adiavel: 'Nenhum atendimento direto à população.',
-}
-/** "Com esse dinheiro daria para": até 3 equivalências que dão pelo menos 1 inteiro. */
-function equivalencias(v) {
-  return REGUA.map((r) => ({ id: r.id, n: Math.floor(v / r.valor), nome: r.nome, um: r.um })).filter((e) => e.n >= 1).slice(0, 3)
-}
+/** Grupo do contrato (essencial, meio ou adiável), pelo tipo de functions/pente-fino-comparar.js. */
+function classe(objeto, secNome, area) { return comparar.CLASSE[comparar.categoria(objeto, secNome, area)] }
+/** "Com esse dinheiro daria para": até 3 usos que economizam ou zeram fila, com conta, período e fonte. */
+function equivalencias(v, cat = 'a_conferir', op = {}) { return comparar.comparar(v, cat, op) }
 const PESO = { item_festa: 15, item_propaganda: 22, item_propaganda_eleicao: 40, valor_errado: 45, punida_vale: 60, punida_outra: 18, show_eleicao: 50, show: 25, publicidade_eleicao: 40, publicidade: 20, emergencia: 18, emergencia_repetida: 35, sem_desconto: 25, ata_gigante: 20, fracionada: 30 }
 
 /** Junta tudo e devolve o pente-fino. Função pura (testável com dados de teste). */
@@ -279,7 +257,7 @@ function analisar(compras, vencedores, sancoes, lugar, { agora = Date.now() } = 
       else add('punida_outra', 'atencao', 'Empresa punida por outro órgão', `${r.nome}: ${desc}. A punição não impede esta compra, mas é histórico ruim: conferir a entrega com cuidado.`)
     }
     const { extra: _x, ...semExtra } = c
-    itens.push({ ...semExtra, valor: v, link: c.link || linkDe(c), classe: classe(c.objeto), flags: fl, fornecedores: fornecedores.slice(0, 3) })
+    itens.push({ ...semExtra, valor: v, link: c.link || linkDe(c), categoria: comparar.categoria(c.objeto, c.sec_nome, c.area), classe: classe(c.objeto, c.sec_nome, c.area), flags: fl, fornecedores: fornecedores.slice(0, 3) })
   }
   // 8) emergência repetida e possível fracionamento (mesmo órgão, mesmo assunto)
   const STOP = new Set(['contratacao', 'emergencial', 'emergencia', 'empresa', 'especializada', 'prestacao', 'servicos', 'servico', 'continuos', 'aquisicao', 'terceirizada', 'unidades', 'termos', 'anexos', 'destinados', 'atender', 'referencia', 'conforme', 'execucao', 'material', 'materiais', 'equipamentos', 'hospitalares', 'estado', 'municipio', 'secretaria', 'complexo', 'postos', 'atividades', 'objeto', 'presente', 'necessidade', 'demanda'])
@@ -316,16 +294,17 @@ function analisar(compras, vencedores, sancoes, lugar, { agora = Date.now() } = 
     const soma = it.flags.reduce((t, f) => t + f.peso, 0)
     it.risco = it.flags.length ? Math.min(100, Math.round(soma + Math.min(15, Math.max(0, Math.log10(Math.max(it.valor, 1)) - 4) * 4))) : 0
     it.nivel = it.flags.some((f) => f.nivel === 'grave') ? 'grave' : it.flags.length ? 'atencao' : 'ok'
-    it.necessidade = NECESSIDADE[it.classe]
-    it.impacto = IMPACTO[it.classe]
-    it.daria = it.valor < 1e9 ? equivalencias(it.valor) : []
+    const tx = comparar.TEXTOS[it.categoria]
+    it.necessidade = { rotulo: tx.rotulo, texto: tx.texto }
+    it.impacto = tx.impacto
+    it.daria = it.valor < 1e9 ? equivalencias(it.valor, it.categoria, { objeto: `${it.objeto} ${it.fornecedor || ''}`, lugar }) : []
     it.flags = it.flags.map(({ peso: _p, ...f }) => f)
   }
   return itens
 }
 
 /** Resumo de um conjunto de itens (todo o cliente ou uma pasta). */
-function resumir(itens) {
+function resumir(itens, lugar = null) {
   const val = (l) => l.reduce((t, x) => t + (x.valor < 1e9 ? x.valor : 0), 0)
   const graves = itens.filter((i) => i.nivel === 'grave')
   const atencao = itens.filter((i) => i.nivel === 'atencao')
@@ -343,7 +322,7 @@ function resumir(itens) {
   const vAdiavel = val(adiavel)
   return {
     compras: itens.length, valor: val(itens), graves: graves.length, atencao: atencao.length, sem_alerta: itens.length - graves.length - atencao.length,
-    valor_graves: val(graves), pode_esperar: { n: adiavel.length, valor: vAdiavel, daria: equivalencias(vAdiavel) },
+    valor_graves: val(graves), pode_esperar: { n: adiavel.length, valor: vAdiavel, daria: equivalencias(vAdiavel, 'festa', { lugar }) },
     por_alerta: Object.values(porAlerta).sort((a, b) => b.n - a.n),
     secretarias: Object.values(porSec).filter((s) => s.alertas).sort((a, b) => b.graves - a.graves || b.alertas - a.alertas).slice(0, 40),
   }
@@ -355,7 +334,7 @@ function recortar(pf, area) {
   if (area === null) return pf
   const itens = pf.itens.filter((i) => i.area === area)
   // os gastos por tipo são do governo ou da prefeitura inteira: o secretário não vê (regra do dono: só a pasta dele)
-  return { ...pf, itens, resumo: resumir(itens), gastos: null, filtro: null, curva: null, sem_regra: null, recorte: area } // robô de filtro, fora da curva e sem regra: do governo inteiro, só o chefe
+  return { ...pf, itens, resumo: resumir(itens, pf.lugar || null), gastos: null, filtro: null, curva: null, sem_regra: null, recorte: area } // robô de filtro, fora da curva e sem regra: do governo inteiro, só o chefe
 }
 
 /* ---------- Coleta (roda junto da coleta diária, fonte pente_fino) ---------- */
@@ -512,8 +491,8 @@ async function coletarPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agora
   { const vistos = new Set(); for (const l of [filtro && filtro.absurdos, filtro && filtro.curva, filtro && filtro.mesa, curva && curva.itens, semRegra && semRegra.itens]) if (l) filtroMod.codigosUnicos(l, vistos) }
   const pf = {
     lugar: { tipo: lugar.tipo, nome: lugar.nome, uf: lugar.uf },
-    resumo: resumir(itens), itens: guardar, gastos, portal: vigia, diario: vigiaDio, tce: tceL ? diario.vigiaDiario(tceL, (await db.ref(`pentefino/${inst}/tce`).get()).val()) : null,
-    regua: REGUA.map(({ id, nome, valor, fonte }) => ({ id, nome, valor, fonte })),
+    resumo: resumir(itens, lugar), itens: guardar, gastos, portal: vigia, diario: vigiaDio, tce: tceL ? diario.vigiaDiario(tceL, (await db.ref(`pentefino/${inst}/tce`).get()).val()) : null,
+    regua: REGUA.map(({ id, nome, valor, fonte, nota }) => ({ id, nome, valor, fonte, nota })),
     fonte: `Portal Nacional de Contratações Públicas (PNCP), CGU (CEIS e CNEP), Tesouro Nacional (Siconfi)${vigia ? ' e ' + vigia.nome : ''}`,
     periodo: 'desde dezembro de 2025', inicio: portal.INICIO_HISTORICO, coletado_em: Date.now(),
     aviso: 'Os alertas são sinais para conferir, não acusação. Cada um diz de onde saiu. O PNCP só mostra o que o órgão publicou lá.',
@@ -607,7 +586,8 @@ function textoParaExplicar(v, k) {
     const tipo = it.origem === 'pagamentos' ? 'despesa (pagamentos do ano a uma empresa)' : 'contrato ou compra'
     return { tipo, dados: { objeto: it.objeto, secretaria: it.sec_nome, modalidade: it.modalidade, valor: it.valor, data: it.dia, fornecedor: it.fornecedor || (it.fornecedores || []).map((f) => f.nome).join(', '),
       vigencia: it.vigencia, fiscal: it.fiscal, nota_de_risco: it.risco, nivel: it.nivel, alertas: (it.flags || []).map((f) => `${f.nome}: ${f.texto}`),
-      pagamentos: it.pagamentos, orgaos_que_pagaram: it.orgaos, contratado_publicado: it.contratado, e_necessario: it.necessidade, impacto: it.impacto, fonte: it.origem === 'tce' ? 'Diário Oficial do Tribunal de Contas de Alagoas (TCE-AL)' : it.origem === 'diario' ? (v.diario && v.diario.fonte_nome) || 'Diário Oficial' : it.origem === 'pagamentos' ? 'portal da transparência (pagamentos)' : it.origem === 'portal' ? 'portal da transparência (contratos)' : 'PNCP' }, link: it.link || '' }
+      pagamentos: it.pagamentos, orgaos_que_pagaram: it.orgaos, contratado_publicado: it.contratado, e_necessario: it.necessidade, impacto: it.impacto,
+      com_esse_dinheiro: (it.daria || []).map((e) => ({ quanto: e.n, o_que: e.n === 1 ? e.um : e.nome, conta: e.nota, fonte: e.fonte, aproximado: !!e.aprox })), fonte: it.origem === 'tce' ? 'Diário Oficial do Tribunal de Contas de Alagoas (TCE-AL)' : it.origem === 'diario' ? (v.diario && v.diario.fonte_nome) || 'Diário Oficial' : it.origem === 'pagamentos' ? 'portal da transparência (pagamentos)' : it.origem === 'portal' ? 'portal da transparência (contratos)' : 'PNCP' }, link: it.link || '' }
   }
   const g = String(k).startsWith('g:') && v.gastos ? (v.gastos.itens || []).find((x) => 'g:' + x.elemento === k) : null
   if (g) return { tipo: 'tipo de gasto do ano (balanço)', dados: { tipo_de_gasto: g.nome, nome_oficial: g.nome_oficial, valor: g.valor, por_habitante: g.por_habitante, comum_entre_os_pares: g.mediana, posicao: g.posicao, de: g.de, variacao_1_ano: g.variacao, sinais: g.sinais, explica: g.explica, ano: v.gastos.ano, comparado_com: v.gastos.grupo }, link: '' }
@@ -623,6 +603,7 @@ async function explicar(db, inst, org, v, k, nova) {
   const ia = require('./ia')
   const prompt = `Você é o analista do Nosso Time, sistema de gestão pública. Explique para o chefe (governador, prefeito ou secretário), em português simples e direto, este ${alvo.tipo} que o pente-fino separou.
 Regras: use só os dados abaixo; não invente número, nome, lei ou fato; quando faltar dado, diga o que falta. Um alerta é um ponto para conferir, nunca prova de irregularidade: não acuse ninguém. Não fale de inteligência artificial.
+Se falar do que daria para fazer com o dinheiro, use só a lista com_esse_dinheiro (cada item já tem a conta e a fonte) e pense na economia, não em mais despesa: nunca sugira comprar ou construir algo que precise de equipe, combustível ou manutenção sem dizer quanto custa manter e por quanto tempo; prefira o que é gasto de uma vez e economiza ou zera fila, primeiro na mesma área do contrato. Diga "aproximado" quando o item for aproximado. Fale como gente, sem frase pronta.
 Responda só com JSON, sem texto fora dele, neste formato:
 {"resumo":"2 frases: o que é e por que vale olhar","o_que_e":"o objeto sem juridiquês","quem_recebe":"quem recebeu e quanto","por_que_atencao":["um item por alerta, com a regra em palavras simples"],"comparacao":"comparado com o normal, só se os dados permitirem; senão diga que não dá para comparar","o_que_pedir":["3 a 5 perguntas para a secretaria responder"],"o_que_fazer":[{"quem":"quem deve agir","oque":"ação concreta","ate":"prazo sugerido"}],"falta_saber":["o que os dados não mostram"]}
 Dados: ${JSON.stringify(alvo.dados)}`
