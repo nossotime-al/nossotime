@@ -12,7 +12,7 @@ import { RankingDiretorias } from './RankingDiretorias'
 import { Diligencias } from './Diligencias'
 import { AddCartao, AddComplementos, AgoraEAgenda, BlocoSolto, destaquesDoTopo, estiloDoModelo, MeusBlocos, PosItem, PARTES_TOPO, TopoPainel, useBlocosVisiveis, type ParteTopo } from './PainelEstilo'
 import { onValue, set } from 'firebase/database'
-import { no } from '../lib/firebase'
+import { no, ORG } from '../lib/firebase'
 import { abrirFolha, FolhaDetalhe } from './Folha'
 import { modeloAtual } from './Ajustes'
 import { BotaoRelatorio, relatorioItens, relatorioReunioes } from './Relatorio'
@@ -30,7 +30,7 @@ import { useMeuPainel } from '../lib/meuPainel'
 import { ehEstado } from '../lib/modelo'
 import { Arrastavel } from './Arrastavel'
 import { AlertasRecursos } from './AlertasRecursos'
-import { areaDoOrgao } from './DadosTela'
+import { areaDaPasta, areaDoOrgao } from './DadosTela'
 import { CardAlfabetizacao } from './DadosPublicos'
 import { useTravado } from '../lib/bloqueio'
 import { InicioCelular } from './Celular'
@@ -169,7 +169,8 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
   const comBanco = !celular && !premium && (Boolean(eu.dono) || ['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario', 'gabinete'].includes(eu.tipo))
   // Central de monitoramento (dono 21/12): dos chefes e gabinetes, no computador; o vigia grava cada mudança no histórico
   const comCentral = !premium && (Boolean(eu.dono) || ['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario', 'gabinete'].includes(eu.tipo))
-  const areaCentral = (Boolean(todas) || Boolean(eu.dono) || ['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(eu.tipo)) && areaDoOrgao(nomeOrg ?? '') == null ? null : areaDoOrgao(nomeOrg ?? '')
+  // pacotão item 4: fora do topo, a central e os dados ficam na pasta (secretaria sem área pelo nome não vê o lugar inteiro)
+  const areaCentral = (Boolean(todas) || Boolean(eu.dono) || ['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(eu.tipo)) && areaDoOrgao(nomeOrg ?? '') == null ? null : areaDaPasta(nomeOrg ?? '', ORG)
   useVigiaCentral(comCentral, areaCentral, itens, reunioes)
   const agora = Date.now()
   const estilo = premium ? null : estiloDoModelo(modeloAtual())
@@ -367,8 +368,8 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
   const podeCartao = eu.adm || eu.dono || ehChefe(eu.tipo)
   // Dados públicos: dentro de uma secretaria com área (SEMED = Educação, SMS = Saúde), todos veem só a área dela,
   // até o dono (pedido do dono 06/12). Tudo junto só no Gabinete do Prefeito/Governador.
-  const areaOrg = areaDoOrgao(nomeOrg ?? '')
-  const dadosTodos = areaOrg == null && (Boolean(todas) || Boolean(eu.dono) || ['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(eu.tipo))
+  const areaOrg = areaCentral
+  const dadosTodos = areaOrg == null
   // Pedido do dono (06/12): páginas 1 a 3 só com as telas operacionais dos chefes. Da página 4 em diante, os
   // Dados públicos (e o que vier depois): recursos e contas (B1-07), alertas de saúde (B1-09) e os quadros das fontes.
   // A alfabetização (B1-01) fica no quadro "Dados do IBGE".

@@ -69,7 +69,7 @@ import { marcaVisitaAdm, useEspelho } from './lib/espelho'
 import { AvisosNaTela, AvisosTela } from './telas/AvisosFixados'
 import { escutarFixados, lerModeloAviso, podeEnviarAviso, type Fixado } from './lib/fixados'
 import { escutarMinhaAntessala, escutarOrgGabinete, escutarOrgGovernanca } from './lib/dados'
-import { DadosTela, areaDoOrgao, fontesDados } from './telas/DadosTela'
+import { DadosTela, areaDaPasta, areaDoOrgao, fontesDados } from './telas/DadosTela'
 import { PlanoTela } from './telas/Plano'
 import { PenteFino } from './telas/PenteFino'
 
@@ -189,7 +189,8 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   // Dados públicos (regra do dono, SEMPRE): Prefeito/Governador, Vice, Gabinete deles, super secretaria e o dono veem o lugar
   // inteiro (município ou estado); o Secretário vê só a área da secretaria dele. Igual ao escopoDe de functions/ia.js e à
   // regra de analises_ia/todas (gabinete da instituição ou dono).
-  const areaDados = doGabinete || Boolean(eu.dono) ? null : areaDoOrgao(nomeOrg)
+  // pacotão item 4 (dono 21/12): secretaria comum vê só a própria pasta, mesmo quando o nome não bate com uma área
+  const areaDados = doGabinete || Boolean(eu.dono) ? null : areaDaPasta(nomeOrg, ORG)
   // Sugestão 22: metas nos Dados. Gabinete do Prefeito, super secretaria e o dono põem as de todas as pastas; o Secretário,
   // só as da área dele (igual à regra de instituicoes_extensoes/{inst}/metas); os outros só olham.
   const podeMetas = doGabinete || Boolean(eu.dono) ? 'todas' as const : eu.tipo === 'secretario' && areaDados ? 'pasta' as const : null

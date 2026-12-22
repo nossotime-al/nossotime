@@ -440,7 +440,8 @@ async function escopoDe(u, inst, org, pedido) {
   const db = admin.database()
   const nome = (await db.ref(`instituicoes/${inst}/orgaos/${org}/config/nome`).get()).val() || org
   const areaOrg = areaDoOrgao(nome)
-  const area = (await ehTopoDados(u, inst, org)) ? (pedido && pedido === areaOrg ? areaOrg : null) : areaOrg
+  // pacotão item 4 (dono 21/12): fora do topo, a análise fica na pasta; secretaria sem área pelo nome não analisa o lugar inteiro
+  const area = (await ehTopoDados(u, inst, org)) ? (pedido && pedido === areaOrg ? areaOrg : null) : (areaOrg || require('./pncp').areaDoOrgao(nome) || `org:${org}`)
   return { area, escopo: area || 'todas', nome }
 }
 /** Compras (sugestão 24): as secretarias têm mais áreas que as três da IA (Obras, Cultura, Esporte...). O secretário recebe

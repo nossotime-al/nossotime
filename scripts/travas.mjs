@@ -1622,5 +1622,16 @@ await import('../src/chamada/trava.mjs')
   trava('Pente-fino roda sozinho às 6h, 13h e 20h de Maceió', ['0 9 * * *', '0 16 * * *', '0 23 * * *'].every((c) => pf.includes(`cron: '${c}'`)) && /FONTES=pente_fino/.test(pf))
 }
 
+// Pacotão item 4 (dono 21/12, "aprovo"): cada secretaria só com a própria pasta. Secretaria cujo nome não bate com uma área
+// não volta a ver o lugar inteiro (dados públicos, central, banco e análise); o topo continua vendo tudo.
+{
+  const app = ler('src/App.tsx'), pa = ler('src/telas/Painel.tsx'), ia = ler('functions/ia.js')
+  const fn = tentar(() => new Function(stripTypeScriptTypes("const sem = (t) => t.normalize('NFD').replace(/\\p{Diacritic}/gu, '').toLowerCase()\n" + trecho('src/telas/DadosTela.tsx', 'export function areaDoOrgao', '\n}').replace('export ', '') + '\n' + trecho('src/telas/DadosTela.tsx', 'export function areaDaPasta', '\n}').replace('export ', '')) + '\nreturn areaDaPasta')())
+  trava('Secretaria só com a própria pasta (nome sem área não vê o lugar inteiro)', Boolean(fn) && fn('Secretaria de Estado de Governança', 'gov') === 'org:gov' && fn('SEMED Maceió', 'semed') === 'educacao'
+    && /const areaDados = doGabinete \|\| Boolean\(eu\.dono\) \? null : areaDaPasta\(nomeOrg, ORG\)/.test(app)
+    && /\? null : areaDaPasta\(nomeOrg \?\? '', ORG\)/.test(pa) && /const areaOrg = areaCentral\n  const dadosTodos = areaOrg == null/.test(pa)
+    && /: \(areaOrg \|\| require\('\.\/pncp'\)\.areaDoOrgao\(nome\) \|\| `org:\$\{org\}`\)/.test(ia))
+}
+
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')
