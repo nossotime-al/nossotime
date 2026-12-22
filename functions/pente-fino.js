@@ -352,7 +352,7 @@ function recortar(pf, area) {
   if (area === null) return pf
   const itens = pf.itens.filter((i) => i.area === area)
   // os gastos por tipo são do governo ou da prefeitura inteira: o secretário não vê (regra do dono: só a pasta dele)
-  return { ...pf, itens, resumo: resumir(itens), gastos: null, recorte: area }
+  return { ...pf, itens, resumo: resumir(itens), gastos: null, filtro: null, recorte: area } // robô de filtro: do governo inteiro, só o chefe
 }
 
 /* ---------- Coleta (roda junto da coleta diária, fonte pente_fino) ---------- */
@@ -472,6 +472,16 @@ async function coletarPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agora
   const comAlerta = itens.filter((i) => i.flags.length).sort((a, b) => b.risco - a.risco || b.valor - a.valor)
   const maiores = itens.filter((i) => !i.flags.length).sort((a, b) => b.valor - a.valor).slice(0, 40)
   const guardar = [...comAlerta.slice(0, 600), ...maiores].map(({ cnpj: _c, ano: _a, seq: _s, estimado: _e, homologado: _h, amparo_txt: _t, ...i }) => i)
+  // 6b) robô de filtro (dono 22/12: "Pode montar"): o que o portal mostra a mais (tipo de despesa, contratações diretas e usos
+  // de ata). Fica guardado para as abas novas; nada se repete entre elas (pente-fino-filtro.js)
+  let filtro = null
+  try {
+    const lf = await entradaPc.leituraDoFiltro(db, inst)
+    if (lf) {
+      filtro = { ...require('./pente-fino-filtro').filtrar(lf, lugar, { agora }), lido_em: lf.em }
+      console.log(`[pente_fino] robô de filtro de ${lugar.nome}: ${filtro.absurdos.length} gastos absurdos, ${filtro.curva.length} fora da curva, ${filtro.mesa.length} para a Mesa (${filtro.meses} meses, ${filtro.diretas} contratações diretas, ${filtro.atas} usos de ata)`)
+    }
+  } catch (x) { console.log(`[pente_fino] robô de filtro de ${lugar.nome} não rodou: ${curto(x.message, 160)}`) }
   const pf = {
     lugar: { tipo: lugar.tipo, nome: lugar.nome, uf: lugar.uf },
     resumo: resumir(itens), itens: guardar, gastos, portal: vigia, diario: vigiaDio, tce: tceL ? diario.vigiaDiario(tceL, (await db.ref(`pentefino/${inst}/tce`).get()).val()) : null,
@@ -479,7 +489,7 @@ async function coletarPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agora
     fonte: `Portal Nacional de Contratações Públicas (PNCP), CGU (CEIS e CNEP), Tesouro Nacional (Siconfi)${vigia ? ' e ' + vigia.nome : ''}`,
     periodo: 'desde dezembro de 2025', inicio: portal.INICIO_HISTORICO, coletado_em: Date.now(),
     aviso: 'Os alertas são sinais para conferir, não acusação. Cada um diz de onde saiu. O PNCP só mostra o que o órgão publicou lá.',
-    ...(semCgu ? { aviso_cgu: semCgu } : {}), ...(parcial ? { parcial: true } : {}),
+    ...(semCgu ? { aviso_cgu: semCgu } : {}), ...(parcial ? { parcial: true } : {}), ...(filtro ? { filtro } : {}),
   }
   await db.ref(`pentefino/${inst}`).set(JSON.parse(JSON.stringify(pf)))
   // resumo no fim do registro da coleta (22/12: as linhas do portal sumiam no meio do registro)

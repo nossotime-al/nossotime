@@ -3619,6 +3619,40 @@ teste('pente-fino: rodada que não roda avisa o dono e é pedida de novo (22/12,
   assert.ok(d3.disparar && /20h/.test(d3.motivo), 'a das 20h que não rodou também avisa (passa da meia-noite UTC)')
 })
 
+teste('pente-fino: robô de filtro acha luxo, fora da função, tipo de gasto que disparou, dispensa repetida e ata de muitos (dono 22/12: "Pode montar")', async () => {
+  const ok = (c, m) => assert.ok(c, m)
+  const { filtrar } = require('./pente-fino-filtro')
+  const tipos = {}
+  for (const m of ['2025-12', '2026-01', '2026-02', '2026-03', '2026-04', '2026-05']) tipos[m] = [
+    ['SECRETARIA DA FAZENDA', 'MATERIAL DE CONSUMO', 'BRINQUEDOS E INFLAVEIS', 5000],
+    ['GABINETE DO GOVERNADOR', 'MATERIAL DE CONSUMO', 'GENEROS ALIMENTICIOS  BEBIDAS ALCOOLICAS', 8000],
+    ['SECRETARIA DA SAUDE', 'OUTROS SERVICOS DE TERCEIROS  PESSOA JURIDICA', 'LOCACAO DE VEICULOS', m === '2026-03' ? 2000000 : 200000],
+    ['SECRETARIA DE EDUCACAO', 'MATERIAL DE CONSUMO', 'BRINQUEDOS E INFLAVEIS', 9000],
+    ['ALAGOAS PREVIDENCIA', 'APOSENTADORIAS', 'APOSENTADORIAS E REFORMAS', m === '2026-01' ? 9e7 : 1e7],
+  ]
+  const diretas = [1, 2, 3].map((k) => ({ ano: '2026', tipo: 'DISPENSA', numero: 'P' + k, objeto: 'AQUISICAO DE AGUA MINERAL PARA O GABINETE DO SECRETARIO', orgao__descricao_orgao: 'SECRETARIA X' }))
+    .concat([1, 2, 3].map((k) => ({ ano: '2026', tipo: 'DISPENSA', numero: 'R' + k, objeto: 'REFERENTE AO PAGAMENTO DA NOTA FISCAL DO MES', orgao__descricao_orgao: 'SECRETARIA Y' })))
+    .concat([{ ano: '2026', tipo: 'DISPENSA', numero: 'L1', objeto: 'CONTRATACAO DE SERVICO DE BUFFET COM LAGOSTA PARA EVENTO', orgao__descricao_orgao: 'CASA CIVIL' }, { ano: '2019', tipo: 'DISPENSA', numero: 'V', objeto: 'VINHOS', orgao__descricao_orgao: 'VELHO' }])
+  const atas = ['A', 'B', 'C', 'D', 'E'].map((o) => ({ ano: '2026', numero_pregao: '12/2026', objeto: 'MATERIAL DE EXPEDIENTE', orgao__sigla: o }))
+  const r = filtrar({ tipos, diretas, atas }, { tipo: 'estado' }, { agora: Date.parse('2026-06-15T12:00:00Z') })
+  ok(r.absurdos.some((a) => a.regra === 'funcao' && /FAZENDA/.test(a.orgao)) && !r.absurdos.some((a) => a.regra === 'funcao' && /EDUCACAO/.test(a.orgao)), 'brinquedo na Fazenda é fora da função; na Educação não')
+  ok(r.absurdos.some((a) => a.regra === 'luxo' && /BEBIDAS ALCOOLICAS/.test(a.titulo)), 'bebida alcoólica no tipo de despesa é luxo')
+  ok(r.absurdos.some((a) => a.regra === 'luxo' && /LAGOSTA/.test(a.titulo) && a.fonte === 'contratação direta'), 'lagosta no objeto da contratação direta é luxo')
+  ok(!r.absurdos.some((a) => /VINHOS/.test(a.titulo)), 'contratação de 2019 não entra (só desde dez/2025)')
+  ok(r.curva.length === 1 && r.curva[0].vezes >= 9 && /mar\/2026/.test(r.curva[0].titulo), 'tipo de gasto que disparou num mês vai para o Fora da curva')
+  ok(!r.curva.some((a) => /APOSENTADORIAS/.test(a.titulo)), 'aposentadoria, salário e dívida não são compra: não entram no "disparou"')
+  ok(!r.mesa.some((a) => /SECRETARIA Y/.test(a.orgao)), 'objeto que só descreve um pagamento não conta como dispensa repetida')
+  ok(r.mesa.some((a) => a.regra === 'dispensa_repetida' && a.vezes === 3) && r.mesa.some((a) => a.regra === 'ata_muitos' && a.vezes === 5), 'dispensa repetida e ata de 5 órgãos vão para a Mesa')
+  const chaves = [...r.absurdos, ...r.curva, ...r.mesa].map((a) => `${a.regra}|${a.orgao}|${a.titulo}`)
+  ok(new Set(chaves).size === chaves.length, 'nada se repete')
+  const e = require('./pente-fino-entrada')
+  ok(e.somarTipos([['A', 'E', 'S', '1.000,50'], ['A', 'E', 'S', '10,00'], ['', 'E', 'S', '5,00']]).length === 1 && e.somarTipos([['A', 'E', 'S', '1.000,50'], ['A', 'E', 'S', '10,00']])[0][3] === 1010.5, 'a entrada soma os tipos de despesa do mês')
+  const ent = require('fs').readFileSync(__dirname + '/pente-fino-entrada.js', 'utf8'), ps = require('fs').readFileSync(__dirname + '/../robo-computador/robo-portal-al.ps1', 'utf8')
+  ok(/b\.acao === 'tipos'/.test(ent) && /b\.acao === 'diretas' \|\| b\.acao === 'atas'/.test(ent) && /acao = 'tipos'/.test(ps) && /json-contratacoes-diretas/.test(ps) && /json-utilizacoes-arp/.test(ps) && !/-Method (Post|Put|Delete)[^\n]*\$portal/.test(ps), 'o robô do computador lê os tipos, as diretas e as atas e só escreve na entrada do Nosso Time')
+  const pf = require('fs').readFileSync(__dirname + '/pente-fino.js', 'utf8')
+  ok(/gastos: null, filtro: null, recorte: area/.test(pf), 'secretário não vê o robô de filtro do governo inteiro')
+})
+
 teste('pente-fino: contratos do Estado com os nomes de campo do portal de hoje (amostra pelo Chrome do dono, 22/12)', async () => {
   const ok = (c, m) => assert.ok(c, m)
   const pt = require('./pente-fino-portal')

@@ -58,6 +58,35 @@ try {
     $resp = Manda @{ inst = $inst; acao = 'pagos'; mes = $mes; linhas = $linhas }
     Anota "pagamentos $mes`: $($linhas.Count) linhas lidas, $($resp.linhas) empresas por órgão, total $($resp.total)"
   }
+  # 1b) robô de filtro (dono 22/12: "Pode montar"): os mesmos meses por órgão, elemento e subelemento de despesa
+  foreach ($mes in $meses) {
+    $ini = [datetime]::ParseExact("$mes-01", 'yyyy-MM-dd', $null)
+    $fim = $ini.AddMonths(1).AddDays(-1)
+    if ($fim -gt (Get-Date)) { $fim = (Get-Date).Date }
+    $linhas = New-Object System.Collections.ArrayList
+    for ($off = 0; $off -lt 100000; $off += 500) {
+      $q = "data_registro_dti_=$($ini.ToString('dd/MM/yyyy'))&data_registro_dtf_=$($fim.ToString('dd/MM/yyyy'))&visualizar=orgao_descricao&visualizar=descricao_natureza6&visualizar=descricao_natureza&valor=pago&limit=500&offset=$off"
+      $r = Pagina "$portal/despesa/json-despesa-avancada-filtro/?$q"
+      foreach ($l in $r.rows) { [void]$linhas.Add(@($l.orgao_descricao, $l.descricao_natureza6, $l.descricao_natureza, $l.valor_pago)) }
+      if ($r.rows.Count -lt 500) { break }
+    }
+    $resp = Manda @{ inst = $inst; acao = 'tipos'; mes = $mes; linhas = $linhas }
+    Anota "tipos de despesa $mes`: $($resp.linhas) linhas"
+  }
+  # 1c) contratações diretas e usos de ata do ano passado e deste (o portal só entrega 100 por vez)
+  foreach ($lista in @(@('diretas', 'licitacao/json-contratacoes-diretas'), @('atas', 'licitacao/json-utilizacoes-arp'))) {
+    $parte = 0; $buf = New-Object System.Collections.ArrayList; $n = 0
+    foreach ($ano in @((Get-Date).Year - 1, (Get-Date).Year)) {
+      for ($off = 0; $off -lt 30000; $off += 100) {
+        $r = Pagina "$portal/$($lista[1])/?limit=100&offset=$off&ano=$ano"
+        foreach ($l in $r.rows) { [void]$buf.Add($l) }
+        if ($buf.Count -ge 1000) { [void](Manda @{ inst = $inst; acao = $lista[0]; parte = $parte; ultima = $false; linhas = @($buf) }); $n += $buf.Count; $parte++; $buf = New-Object System.Collections.ArrayList }
+        if ($r.rows.Count -lt 100) { break }
+      }
+    }
+    [void](Manda @{ inst = $inst; acao = $lista[0]; parte = $parte; ultima = $true; linhas = @($buf) }); $n += $buf.Count
+    Anota "$($lista[0]): $n linhas"
+  }
   # 2) contratos: a lista inteira, 500 por vez (o portal não deixa filtrar só os novos)
   $parte = 0; $nContratos = 0
   for ($off = 0; $off -lt 200000; $off += 500) {

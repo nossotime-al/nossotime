@@ -5,8 +5,9 @@
  * portal e manda os dados para cá, pela função penteFino, com a chave do robô no cabeçalho X-Robo-Chave.
  *
  * Segurança: só a chave do robô entra (aqui fica só o resumo SHA-256 dela, nunca a chave); só o cliente do Estado
- * (governo-de-alagoas); só três ações: "meses" (quais meses faltam), "pagos" (um mês de pagamentos já somado por empresa
- * e órgão) e "contratos" (uma parte da lista). Os dados vão para pentefino_cache, fechado no banco, e a rodada do
+ * (governo-de-alagoas); só estas ações: "meses" (quais meses faltam), "pagos" (um mês de pagamentos já somado por empresa
+ * e órgão), "contratos" (uma parte da lista) e, para o robô de filtro (dono 22/12: "Pode montar"), "tipos" (um mês de
+ * pagamentos por órgão, elemento e subelemento), "diretas" e "atas" (uma parte das contratações diretas e dos usos de ata). Os dados vão para pentefino_cache, fechado no banco, e a rodada do
  * pente-fino usa como a leitura do portal.
  */
 const crypto = require('crypto')
@@ -78,7 +79,55 @@ async function entrada(db, chave, b, agora = Date.now()) {
     }
     return { status: 200, corpo: { ok: true, parte, contratos: lista.length } }
   }
+  if (b.acao === 'tipos') {
+    if (!MES.test(String(b.mes)) || !Array.isArray(b.linhas) || b.linhas.length > 50000) return { status: 400, corpo: { erro: 'mês ou linhas inválidos' } }
+    const linhas = somarTipos(b.linhas)
+    await db.ref(`${base}/portal_tipos/${b.mes}`).set({ em: agora, linhas, por: 'computador do dono' })
+    return { status: 200, corpo: { ok: true, mes: b.mes, linhas: linhas.length } }
+  }
+  if (b.acao === 'diretas' || b.acao === 'atas') {
+    const parte = Number(b.parte)
+    if (!Number.isInteger(parte) || parte < 0 || parte > 400 || !Array.isArray(b.linhas) || b.linhas.length > 1000) return { status: 400, corpo: { erro: 'parte inválida' } }
+    const lista = b.linhas.map((x) => limparLista(x)).filter((x) => x.ano)
+    const ref = `${base}/portal_${b.acao}`
+    await db.ref(`${ref}/partes/${parte}`).set(lista)
+    if (b.ultima) {
+      const partes = (await db.ref(`${ref}/partes`).get()).val() || {}
+      for (const k of Object.keys(partes)) if (Number(k) > parte) await db.ref(`${ref}/partes/${k}`).remove()
+      await db.ref(`${ref}/em`).set(agora)
+    }
+    return { status: 200, corpo: { ok: true, parte, linhas: lista.length } }
+  }
   return { status: 400, corpo: { erro: 'ação desconhecida' } }
+}
+
+/** Um mês de pagamentos por órgão, elemento e subelemento: [órgão, elemento, subelemento, valor], somados. */
+function somarTipos(linhas) {
+  const m = new Map()
+  for (const l of linhas || []) {
+    const org = curto(l.orgao_descricao ?? l[0], 120), el = curto(l.descricao_natureza6 ?? l[1], 120), sub = curto(l.descricao_natureza ?? l[2], 140), v = numAL(l.valor_pago ?? l[3])
+    if (!org || !v) continue
+    const k = `${org}|${el}|${sub}`
+    m.set(k, (m.get(k) || 0) + v)
+  }
+  return [...m.entries()].map(([k, v]) => [...k.split('|'), Math.round(v * 100) / 100])
+}
+/** Uma linha das contratações diretas ou dos usos de ata, só com o que o filtro usa. */
+function limparLista(x) {
+  return { ano: Number(x && x.ano) || 0, tipo: curto(x && x.tipo, 40), numero: curto(x && x.numero, 40), objeto: curto(x && x.objeto, 300), orgao__sigla: curto(x && x.orgao__sigla, 30),
+    orgao__descricao_orgao: curto(x && x.orgao__descricao_orgao, 120), numero_pregao: curto(x && x.numero_pregao, 40) }
+}
+
+/** O que o computador do dono mandou para o robô de filtro (tipos, diretas e atas), no formato de pente-fino-filtro.js. */
+async function leituraDoFiltro(db, inst) {
+  if (inst !== INST) return null
+  const base = `pentefino_cache/${INST}`
+  const [t, dir, at] = await Promise.all(['portal_tipos', 'portal_diretas', 'portal_atas'].map((k) => db.ref(`${base}/${k}`).get().then((s) => s.val())))
+  const tipos = {}
+  for (const [m, x] of Object.entries(t || {})) tipos[m] = (x && x.linhas) || []
+  const partes = (x) => Object.values((x && x.partes) || {}).flat().filter(Boolean)
+  if (!Object.keys(tipos).length && !dir && !at) return null
+  return { tipos, diretas: partes(dir), atas: partes(at), em: Math.max(0, ...Object.values(t || {}).map((x) => (x && x.em) || 0), (dir && dir.em) || 0, (at && at.em) || 0) }
 }
 
 /** Os contratos e pagamentos que o computador do dono mandou, no formato da leitura do portal (para a rodada). */
@@ -90,4 +139,4 @@ async function leituraDoComputador(db, inst) {
   return { em: c.em, todos }
 }
 
-module.exports = { INST, chaveConfere, mesesParaLer, somarLinhas, entrada, leituraDoComputador }
+module.exports = { INST, chaveConfere, mesesParaLer, somarLinhas, somarTipos, entrada, leituraDoComputador, leituraDoFiltro }
