@@ -3617,6 +3617,17 @@ teste('pente-fino: rodada que não roda avisa o dono e é pedida de novo (22/12,
   assert.ok(!decidirRodada(seis + 20 * 60e3, null, seis + 60 * 60e3).avisar, 'antes de 1h30 do horário não avisa (a rodada leva uns 20 minutos)')
   const d3 = decidirRodada(seis + 20 * 60e3, null, Date.parse('2026-12-23T01:00:00Z'))
   assert.ok(d3.disparar && /20h/.test(d3.motivo), 'a das 20h que não rodou também avisa (passa da meia-noite UTC)')
+  // 22/12 (dono: "enquanto meu computador tiver ligado ele vai revendo e filtrando de novo")
+  const { pedirPorLeitura } = require('./pente-fino-vigia-rodada')
+  const dez = seis + 5 * H // 11h de Maceió, fora das rodadas fixas
+  assert.ok(pedirPorLeitura(dez - 20 * 60e3, dez - 3 * H, 0, dez).disparar, 'leitura nova do computador depois da última rodada: pede a rodada para o filtro rodar de novo')
+  assert.ok(!pedirPorLeitura(dez - 3 * 60e3, dez - 3 * H, 0, dez).disparar, 'espera o robô terminar de mandar (10 minutos sem leitura nova)')
+  assert.ok(!pedirPorLeitura(dez - 4 * H, dez - 3 * H, 0, dez).disparar, 'leitura velha (antes da última rodada) não pede nada')
+  assert.ok(!pedirPorLeitura(dez - 20 * 60e3, dez - 3 * H, dez - 30 * 60e3, dez).disparar, 'não pede em dobro enquanto a rodada pedida pode estar rodando')
+  assert.ok(!pedirPorLeitura(seis + 20 * 60e3, seis - 3 * H, 0, seis + 40 * 60e3).disparar, 'na hora da rodada fixa não pede outra')
+  const fs = require('fs')
+  assert.ok(/pentefino_rodada\/leitura_nova/.test(fs.readFileSync(__dirname + '/pente-fino-entrada.js', 'utf8')) && /pedirPorLeitura\(nova, ultima, pedido/.test(fs.readFileSync(__dirname + '/pente-fino-vigia-rodada.js', 'utf8')), 'toda leitura nova do robô marca a hora e a vigia de hora em hora pede a rodada')
+  assert.ok(!/passa de novo amanhã/.test(fs.readFileSync(__dirname + '/../src/telas/PenteFino.tsx', 'utf8')) && /revê a cada 2 horas enquanto o computador do robô estiver ligado/.test(fs.readFileSync(__dirname + '/../src/telas/PenteFino.tsx', 'utf8')), 'a página não diz mais "passa de novo amanhã às 6h"')
 })
 
 teste('pente-fino: robô de filtro acha luxo, fora da função, tipo de gasto que disparou, dispensa repetida e ata de muitos (dono 22/12: "Pode montar")', async () => {
@@ -3713,6 +3724,7 @@ teste('pente-fino: entrada protegida do robô do computador do dono (dono 22/12:
   const m1 = await ent({ inst: e.INST, acao: 'meses' })
   ok(m1.status === 200 && m1.corpo.meses.length === 13 && m1.corpo.meses[0] === '2026-12' && m1.corpo.meses.includes('2025-12'), 'na primeira vez pede os 13 meses desde dez/2025')
   const p = await ent({ inst: e.INST, acao: 'pagos', mes: '2026-10', linhas: [{ nome_favorecido: 'X LTDA', orgao_descricao: 'SAUDE', valor_pago: '1.000,50' }, { nome_favorecido: 'X LTDA', orgao_descricao: 'SAUDE', valor_pago: '2.000,00' }, { nome_favorecido: 'FOLHA', orgao_descricao: 'SAUDE', valor_pago: '0,00' }] })
+  ok(dados.pentefino_rodada && dados.pentefino_rodada.leitura_nova === Date.parse('2026-12-22T12:00:00Z'), 'leitura gravada marca a hora da leitura nova (para o filtro rodar de novo)')
   ok(p.corpo.linhas === 1 && dados.pentefino_cache[e.INST].portal_pagos['2026-10'].linhas[0].valor === 3000.5 && dados.pentefino_cache[e.INST].portal_pagos['2026-10'].linhas[0].n === 2, 'pagamentos do mês somados por empresa e órgão, como a coleta de São Paulo grava')
   const m2 = await ent({ inst: e.INST, acao: 'meses' })
   ok(m2.corpo.meses.includes('2026-10') && m2.corpo.meses.includes('2026-12') && m2.corpo.meses.includes('2026-11'), 'mês lido há menos de 60 dias do fim dele é lido de novo (o Estado lança pagamentos com atraso: out e nov vieram pela metade em 22/12)')

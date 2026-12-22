@@ -15,7 +15,7 @@ import './pente-fino.css'
  * Modelo escolhido: B (mesa de investigação) junto com a capa e as explicações do A e a apresentação do C
  * ("junte tudo em um só, tem que ser um verdadeiro show; se não couber em uma página, cria outra").
  * Os dados NÃO ficam no aparelho nem no banco aberto: vêm da função penteFino, que confere crachá, senha e cargo.
- * Robô próprio todo dia às 6h (functions/pente-fino.js, .github/workflows/pente-fino.yml).
+ * Robô próprio às 6h, 13h e 20h e depois de cada leitura nova do portal (functions/pente-fino.js, gcp/rotina.sh).
  */
 export const URL_PENTE_FINO = 'https://us-central1-timeoperacao-eb6d2.cloudfunctions.net/penteFino'
 
@@ -168,7 +168,7 @@ export function PenteFino({ inst, org, nomeOrg, eu }: { inst: string; org: strin
   useEffect(() => { if (visita && !d) void abrir().catch((e) => setErro((e as Error).message)) }, [visita]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!d && (visita || esp.carregando)) return <div className="pf pf-vazio" role="status">{erro ? <><h2>Não deu para abrir agora</h2><p className="erro" role="alert">{erro}</p><button className="pf-btn p" onClick={() => void abrir().catch((e) => setErro((e as Error).message))}>Tentar de novo</button></> : <><Icone n="relogio" t={28} /><h2>Abrindo o Pente-fino…</h2></>}</div>
   if (!d) return <Portao abrir={() => void abrir().catch((e) => setErro((e as Error).message))} erro={erro} nomeOrg={nomeOrg} />
-  if (d.vazio) return <div className="pf pf-vazio"><Icone n="relogio" t={28} /><h2>O primeiro pente-fino ainda está sendo montado</h2><p>O robô roda todo dia às 6h. Volte depois da próxima rodada.</p></div>
+  if (d.vazio) return <div className="pf pf-vazio"><Icone n="relogio" t={28} /><h2>O primeiro pente-fino ainda está sendo montado</h2><p>O robô roda às 6h, 13h e 20h e a cada leitura nova do portal. Volte depois da próxima rodada.</p></div>
   const pasta = d.quem === 'pasta'
   const nCurva = (d.curva?.itens.length ?? 0) + (d.filtro?.curva.length ?? 0)
   return (
@@ -178,7 +178,7 @@ export function PenteFino({ inst, org, nomeOrg, eu }: { inst: string; org: strin
         <div className="pf-tit">
           <span className="pf-kick"><Icone n="cadeado" t={14} />Exclusivo · {pasta ? 'só a sua pasta' : d.lugar.tipo === 'estado' ? 'Governo do Estado' : 'Prefeitura'}</span>
           <h1>Pente-fino dos contratos e gastos</h1>
-          <p className="pf-sub">{d.lugar.nome} · {d.periodo === '12 meses' ? 'últimos 12 meses' : d.periodo} · conferido em {quando(d.coletado_em)} · o robô passa de novo amanhã às 6h</p>
+          <p className="pf-sub">{d.lugar.nome} · {d.periodo === '12 meses' ? 'últimos 12 meses' : d.periodo} · conferido em {quando(d.coletado_em)} · {d.lugar.tipo === 'estado' ? 'revê a cada 2 horas enquanto o computador do robô estiver ligado' : 'revê às 6h, 13h e 20h'}</p>
         </div>
         <button className="pf-btn p" onClick={() => setShow(true)} aria-label="Modo apresentação" title="Modo apresentação"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v11H3zM8 21h8M12 16v5M10 8.5v4l3.5-2z" /></svg><span>Modo apresentação</span></button>
       </header>
@@ -207,7 +207,7 @@ function Portao({ abrir, erro, nomeOrg }: { abrir: () => void; erro: string; nom
         <svg viewBox="0 0 24 24" className="pf-portao-ic" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2.5" /><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14.5v2.5" /></svg>
         <span className="pf-kick">Página exclusiva</span>
         <h1>Pente-fino dos contratos e gastos</h1>
-        <p>Cada compra, contrato e pagamento de {nomeOrg || 'sua gestão'} passa por uma conferência todo dia às 6h: indícios, se é necessário de fato, o impacto e o que daria para fazer com o dinheiro em outra área.</p>
+        <p>Cada compra, contrato e pagamento de {nomeOrg || 'sua gestão'} passa por uma conferência várias vezes por dia: indícios, se é necessário de fato, o impacto e o que daria para fazer com o dinheiro em outra área.</p>
         <ul>
           <li><Icone n="olho" t={16} />Abre com a sua senha de 6 dígitos. Nada fica guardado no aparelho.</li>
         </ul>
@@ -990,7 +990,7 @@ function Salvos({ d, irMesa }: { d: PenteFinoDados; irMesa: (f: Foco) => void })
 /* ---------- Como funciona (o garimpo) ---------- */
 function Fontes({ d }: { d: PenteFinoDados }) {
   const passos = [
-    ['Todo dia às 6h', 'Um robô só do pente-fino lê tudo de novo. As compras já lidas ficam guardadas; ele busca só o que é novo.'],
+    ['Várias vezes por dia', 'Um robô só do pente-fino lê tudo de novo às 6h, 13h e 20h e logo depois de cada leitura nova do portal (no Estado, a cada 2 horas com o computador do robô ligado). As compras já lidas ficam guardadas; ele busca só o que é novo.'],
     ['Compras e contratos', 'Portal Nacional de Contratações Públicas: todas as modalidades desde dezembro de 2025, itens comprados e quem venceu.'],
     ['Portal do próprio cliente', 'Contratos, fiscal de cada contrato e pagamentos por empresa no portal da transparência de cada um (estado do estado, prefeitura da prefeitura).'],
     ['Empresas punidas', 'Cadastros da CGU (CEIS e CNEP) do dia, conferidos para cada empresa que recebeu.'],
