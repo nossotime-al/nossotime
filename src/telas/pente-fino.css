@@ -41,7 +41,7 @@
 .pf-hero { display: grid; grid-template-columns: 1.15fr 1fr; gap: 28px; padding: 26px 28px; background: radial-gradient(900px 300px at 0% 0%, color-mix(in srgb, var(--acento) 14%, transparent), transparent), var(--cartao); }
 .pf-big { display: block; font-size: 50px; font-weight: 800; letter-spacing: -1.5px; line-height: 1.05; margin: 8px 0 2px; }
 .pf-medidor { display: flex; gap: 10px; margin: 18px 0 10px; }
-.pf-medidor div { flex: 1; border-radius: 12px; padding: 12px 14px; background: var(--chip); border-left: 4px solid; }
+.pf-medidor > * { flex: 1; border-radius: 12px; padding: 12px 14px; background: var(--chip); border-left: 4px solid; }
 .pf-medidor b { font-size: 28px; display: block; }
 .pf-medidor span { color: var(--suave); font-size: 12.5px; }
 .pf-medidor .grave { border-color: var(--pf-g); } .pf-medidor .grave b { color: var(--pf-g); }
@@ -215,3 +215,12 @@
 .pf-periodo { flex-wrap: wrap; align-items: center; }
 .pf-periodo label { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--suave); }
 .pf-periodo input[type="date"] { min-height: 34px; }
+
+/* Pacotão item 13 (dono 22/12): tudo clicável no pente-fino, sem mudar o desenho (botão com a cara do que já era) */
+.pf-clique { appearance: none; border: 0; background: transparent; color: inherit; font: inherit; text-align: inherit; cursor: pointer; padding: 0; margin: 0; }
+.pf-medidor > .pf-clique { background: var(--chip); padding: 12px 14px; border-left: 4px solid; text-align: left; }
+button.pf-row { width: 100%; border-top: 1px solid var(--linha); padding: 9px 0; text-align: left; }
+.pf-clique:hover, .pf-clique:focus-visible { filter: brightness(1.08); }
+.pf-clique:focus-visible { outline: 2px solid var(--acento); outline-offset: 3px; border-radius: 8px; }
+button.pf-big { margin: 8px 0 2px; }
+.pf-link { text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--acento) 60%, transparent); text-underline-offset: 3px; font-weight: 600; }

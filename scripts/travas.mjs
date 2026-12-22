@@ -1725,6 +1725,16 @@ await import('../src/chamada/trava.mjs')
     && /return v === 'aurora' \|\| v === 'cockpit' \|\| v === 'marca' \? v : PADRAO/.test(ap) && /a\.id === PADRAO \? ' \(padrão\)'/.test(ler('src/telas/Ajustes.tsx')))
 }
 
+// Pacotão item 13 (dono 22/12): "no pente fino tbm tudo clicavel". Números da capa, pastas, alertas, empresas, fiscal e a pasta
+// do dossiê abrem a mesa de investigação já filtrada; cada compra, contrato, despesa e extrato do Diário abre o dossiê.
+{
+  const pf = ler('src/telas/PenteFino.tsx')
+  const cliques = ["irMesa({ filtro: 'grave' })", "irMesa({ filtro: 'atencao' })", 'irMesa({ sec: s.sec })', 'irMesa({ alerta: a.nome })', 'irMesa({ busca: f.nome })', 'irMesa({ busca: i.fiscal })', 'irMesa({ sec: i.sec })']
+  trava('Pente-fino: tudo clicável (números, pastas, alertas, empresas e fiscal abrem a mesa filtrada)', cliques.every((c) => pf.includes(c))
+    && /<Mesa key=\{foco\.n \?\? 0\} d=\{d\} foco=\{foco\} irMesa=\{irMesa\} \/>/.test(pf) && /\(!alerta \|\| i\.flags\.some\(\(f\) => f\.nome === alerta\)\)/.test(pf)
+    && /role="option"[^\n]*onClick=\{\(\) => \{ setSel\(i\.id\)/.test(pf))
+}
+
 // Dono 22/12: "secretarias ainda ver todas as secetarias" e "cada cliente so ver os dados publicos referente a eles". Causas: o Time ADM
 // numa secretaria ganhava a visão de todas as secretarias (verTodas pelo dono), e quadro de dados sem área marcada aparecia para toda pasta.
 {

@@ -122,6 +122,9 @@ export function PenteFino({ inst, org, nomeOrg, eu }: { inst: string; org: strin
   const [d, setD] = useState<PenteFinoDados | null>(null)
   const [erro, setErro] = useState('')
   const [aba, setAba] = useState<'capa' | 'mesa' | 'gastos' | 'fontes'>('capa')
+  // pacotão item 13 (dono 22/12): tudo clicável; cada número, pasta, alerta, empresa e fiscal abre a mesa já filtrada
+  const [foco, setFoco] = useState<Foco>({})
+  const irMesa = (f: Foco) => { setFoco({ ...f, n: (foco.n ?? 0) + 1 }); setAba('mesa'); scrollTo({ top: 0, behavior: 'smooth' }) }
   const [show, setShow] = useState(false)
   async function abrir() {
     setErro('')
@@ -148,8 +151,8 @@ export function PenteFino({ inst, org, nomeOrg, eu }: { inst: string; org: strin
         {([['capa', 'Capa', 'M4 5h16v14H4zM4 10h16'], ['mesa', 'Mesa de investigação', 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5 20 20'], ['gastos', 'Gastos fora da curva', 'M4 19h16M7 16V9M12 16V5M17 16v-4'], ['fontes', 'Como funciona', 'M12 3v3M12 18v3M3 12h3M18 12h3M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z']] as const).map(([id, nome, ic]) =>
           <button key={id} role="tab" aria-selected={aba === id} className={aba === id ? 'on' : ''} onClick={() => setAba(id)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ic} /></svg><span>{nome}</span>{id === 'mesa' && d.resumo.graves > 0 && <i>{d.resumo.graves}</i>}</button>)}
       </nav>
-      {aba === 'capa' && <Capa d={d} ir={setAba} />}
-      {aba === 'mesa' && <Mesa d={d} />}
+      {aba === 'capa' && <Capa d={d} ir={setAba} irMesa={irMesa} />}
+      {aba === 'mesa' && <Mesa key={foco.n ?? 0} d={d} foco={foco} irMesa={irMesa} />}
       {aba === 'gastos' && <Gastos d={d} />}
       {aba === 'fontes' && <Fontes d={d} />}
       <p className="pf-rodape">{d.portal?.ok && d.portal.leitura && d.portal.leitura.pct < 100 ? `${textoLeitura(d.portal.leitura)} ` : ''}{d.aviso} Fonte: {d.fonte}.</p>
@@ -177,7 +180,9 @@ function Portao({ abrir, erro, nomeOrg }: { abrir: () => void; erro: string; nom
 }
 
 /* ---------- Capa (modelo A) ---------- */
-function Capa({ d, ir }: { d: PenteFinoDados; ir: (a: 'mesa' | 'gastos') => void }) {
+type Foco = { filtro?: 'todos' | 'grave' | 'atencao'; sec?: string; alerta?: string; busca?: string; n?: number }
+
+function Capa({ d, ir, irMesa }: { d: PenteFinoDados; ir: (a: 'mesa' | 'gastos') => void; irMesa: (f: Foco) => void }) {
   const r = d.resumo
   const total = Math.max(1, r.compras)
   const topSec = r.secretarias.slice(0, 6)
@@ -188,11 +193,11 @@ function Capa({ d, ir }: { d: PenteFinoDados; ir: (a: 'mesa' | 'gastos') => void
       <div className="pf-hero pf-cart">
         <div>
           <span className="pf-kick">O que o robô conferiu</span>
-          <b className="pf-big">{num(r.compras)}</b>
+          <button type="button" className="pf-clique pf-big" onClick={() => irMesa({})} title="Ver na mesa de investigação">{num(r.compras)}</button>
           <p className="pf-sub">compras, contratos e pagamentos · {reais(r.valor)}</p>
           <div className="pf-medidor">
-            <div className="grave"><b>{num(r.graves)}</b><span>graves</span></div>
-            <div className="atencao"><b>{num(r.atencao)}</b><span>de olho</span></div>
+            <button type="button" className="grave pf-clique" onClick={() => irMesa({ filtro: 'grave' })}><b>{num(r.graves)}</b><span>graves</span></button>
+            <button type="button" className="atencao pf-clique" onClick={() => irMesa({ filtro: 'atencao' })}><b>{num(r.atencao)}</b><span>de olho</span></button>
             <div className="ok"><b>{num(r.sem_alerta)}</b><span>sem alerta</span></div>
           </div>
           <div className="pf-barra" aria-hidden="true"><i className="grave" style={{ width: `${(r.graves / total) * 100}%` }} /><i className="atencao" style={{ width: `${(r.atencao / total) * 100}%` }} /><i className="ok" style={{ flex: 1 }} /></div>
@@ -208,12 +213,12 @@ function Capa({ d, ir }: { d: PenteFinoDados; ir: (a: 'mesa' | 'gastos') => void
       <div className="pf-grade">
         <div className="pf-cart pf-lst">
           <h3>Onde mais acende alerta</h3>
-          {topSec.map((s) => <div key={s.sec} className="pf-row"><span className="pf-row-n">{cap(s.nome)}</span><span className="pf-row-b"><i style={{ width: `${(s.alertas / maxSec) * 100}%` }} className={s.graves ? 'grave' : 'atencao'} /></span><span className="pf-row-v">{s.alertas} alerta{s.alertas === 1 ? '' : 's'}{s.graves ? ` · ${s.graves} grave${s.graves === 1 ? '' : 's'}` : ''}</span></div>)}
+          {topSec.map((s) => <button type="button" key={s.sec} className="pf-row pf-clique" onClick={() => irMesa({ sec: s.sec })}><span className="pf-row-n">{cap(s.nome)}</span><span className="pf-row-b"><i style={{ width: `${(s.alertas / maxSec) * 100}%` }} className={s.graves ? 'grave' : 'atencao'} /></span><span className="pf-row-v">{s.alertas} alerta{s.alertas === 1 ? '' : 's'}{s.graves ? ` · ${s.graves} grave${s.graves === 1 ? '' : 's'}` : ''}</span></button>)}
           {!topSec.length && <p className="pf-sub">Nenhuma pasta com alerta.</p>}
         </div>
         <div className="pf-cart pf-lst">
           <h3>Os alertas que mais aparecem</h3>
-          {r.por_alerta.slice(0, 7).map((a) => <div key={a.nome} className="pf-row"><span className="pf-row-n">{a.nome}</span><span className="pf-row-v">{a.n}×</span><span className="pf-row-v forte">{reais(a.valor)}</span></div>)}
+          {r.por_alerta.slice(0, 7).map((a) => <button type="button" key={a.nome} className="pf-row pf-clique" onClick={() => irMesa({ alerta: a.nome })}><span className="pf-row-n">{a.nome}</span><span className="pf-row-v">{a.n}×</span><span className="pf-row-v forte">{reais(a.valor)}</span></button>)}
         </div>
       </div>
       {gastosRuins.length > 0 && <div className="pf-cart pf-lst pf-capa-gastos">
@@ -256,20 +261,21 @@ function FiltroPeriodo({ de, ate, mudar }: { de: string; ate: string; mudar: (de
 }
 
 /* ---------- Mesa de investigação (modelo B) ---------- */
-function Mesa({ d }: { d: PenteFinoDados }) {
-  const [filtro, setFiltro] = useState<'todos' | 'grave' | 'atencao' | 'portal'>('todos')
-  const [sec, setSec] = useState('')
-  const [busca, setBusca] = useState('')
+function Mesa({ d, foco = {}, irMesa }: { d: PenteFinoDados; foco?: Foco; irMesa: (f: Foco) => void }) {
+  const [filtro, setFiltro] = useState<'todos' | 'grave' | 'atencao' | 'portal'>(foco.filtro ?? 'todos')
+  const [sec, setSec] = useState(foco.sec ?? '')
+  const [alerta, setAlerta] = useState(foco.alerta ?? '')
+  const [busca, setBusca] = useState(foco.busca ?? '')
   const [sel, setSel] = useState<string | null>(null)
   const [periodo, setPeriodo] = useState<[string, string]>(() => [INICIO_PENTE, hojeIso()])
   const secs = useMemo(() => [...new Map(d.itens.map((i) => [i.sec, i.sec_nome])).entries()].sort((a, b) => a[1].localeCompare(b[1])), [d.itens])
   const temPortal = d.itens.some((i) => i.origem)
   const lista = useMemo(() => {
     const b = busca.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-    return d.itens.filter((i) => i.flags.length && noPeriodo(i, periodo[0], periodo[1]) != null && (filtro === 'todos' || (filtro === 'portal' ? Boolean(i.origem) : i.nivel === filtro)) && (!sec || i.sec === sec)
-      && (!b || `${i.objeto} ${i.sec_nome} ${i.fornecedor ?? ''} ${(i.fornecedores ?? []).map((f) => f.nome).join(' ')}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().includes(b)))
+    return d.itens.filter((i) => i.flags.length && noPeriodo(i, periodo[0], periodo[1]) != null && (filtro === 'todos' || (filtro === 'portal' ? Boolean(i.origem) : i.nivel === filtro)) && (!sec || i.sec === sec) && (!alerta || i.flags.some((f) => f.nome === alerta))
+      && (!b || `${i.objeto} ${i.sec_nome} ${i.fornecedor ?? ''} ${(i.fornecedores ?? []).map((f) => f.nome).join(' ')} ${i.fiscal ?? ''}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().includes(b)))
       .sort((a, b2) => b2.risco - a.risco || b2.valor - a.valor)
-  }, [d.itens, filtro, sec, busca, periodo])
+  }, [d.itens, filtro, sec, alerta, busca, periodo])
   const atual = lista.find((i) => i.id === sel) ?? lista[0]
   return (
     <section className="pf-mesa">
@@ -281,6 +287,7 @@ function Mesa({ d }: { d: PenteFinoDados }) {
           {secs.length > 1 && <select value={sec} onChange={(e) => setSec(e.target.value)} aria-label="Pasta"><option value="">Todas as pastas</option>{secs.map(([k, n]) => <option key={k} value={k}>{cap(n)}</option>)}</select>}
           <input type="search" placeholder="Buscar empresa ou objeto" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar" />
         </div>
+        {alerta && <div className="pf-filt"><button type="button" className="pf-chip-b on" onClick={() => setAlerta('')} aria-label={`Tirar o filtro ${alerta}`}>{alerta} ✕</button></div>}
         <FiltroPeriodo de={periodo[0]} ate={periodo[1]} mudar={(a, b) => setPeriodo([a, b])} />
         <p className="pf-sub">{lista.length} com alerta{periodo[0] !== INICIO_PENTE || periodo[1] !== hojeIso() ? ` de ${diaBr(periodo[0])} a ${diaBr(periodo[1])}` : ''} · do maior risco para o menor</p>
         <div className="pf-lista" role="listbox">
@@ -292,12 +299,12 @@ function Mesa({ d }: { d: PenteFinoDados }) {
           {!lista.length && <p className="pf-sub">Nada com esse filtro.</p>}
         </div>
       </div>
-      {atual ? <Dossie i={atual} d={d} /> : <div className="pf-cart pf-dossie"><p className="pf-sub">Escolha uma compra na lista.</p></div>}
+      {atual ? <Dossie i={atual} d={d} irMesa={irMesa} /> : <div className="pf-cart pf-dossie"><p className="pf-sub">Escolha uma compra na lista.</p></div>}
     </section>
   )
 }
 
-function Dossie({ i, d }: { i: Item; d: PenteFinoDados }) {
+function Dossie({ i, d, irMesa }: { i: Item; d: PenteFinoDados; irMesa: (f: Foco) => void }) {
   const imprimir = (extra?: string) => {
     const w = window.open('', '_blank', 'width=900,height=1000')
     if (!w) return
@@ -319,7 +326,7 @@ ${i.link ? `<h2>Fonte</h2><p>${esc(i.link)}</p>` : ''}${extra ? `<h2>Mais explic
         <div>
           <div className="pf-chips"><Chip n={i.nivel} /><span className="pf-chip n">{i.modalidade}</span>{i.origem === 'portal' && <span className="pf-chip n">Portal da transparência</span>}{i.origem === 'diario' && <span className="pf-chip n">Diário Oficial</span>}</div>
           <h2>{i.objeto}</h2>
-          <p className="pf-sub">{cap(i.sec_nome)} · {i.origem === 'pagamentos' ? 'desde dez/2025' : diaBr(i.dia)} · <b className="pf-valor">{reaisCheio(i.valor)}</b></p>
+          <p className="pf-sub"><button type="button" className="pf-clique pf-link" onClick={() => irMesa({ sec: i.sec })} title="Tudo desta pasta">{cap(i.sec_nome)}</button> · {i.origem === 'pagamentos' ? 'desde dez/2025' : diaBr(i.dia)} · <b className="pf-valor">{reaisCheio(i.valor)}</b></p>
         </div>
       </div>
       {i.origem === 'pagamentos' && <PoucasPalavras i={i} />}
@@ -332,8 +339,9 @@ ${i.link ? `<h2>Fonte</h2><p>${esc(i.link)}</p>` : ''}${extra ? `<h2>Mais explic
       </div>
       {i.daria.length > 0 && <div className="pf-blk ouro"><h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M17 7H9.5a3 3 0 0 0 0 6h5a3 3 0 0 1 0 6H6" /></svg>Com esse dinheiro, em outra área, daria para</h3><Eqs l={i.daria} /></div>}
       {(forn.length > 0 || i.fiscal || i.vigencia) && <div className="pf-blk"><h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V7l8-4 8 4v14M9 21v-6h6v6" /></svg>Quem recebe</h3>
-        {forn.map((f) => <p key={f.nome}>{f.nome}{f.cnpj ? ` · CNPJ ${f.cnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5')}` : ''} · {reais(f.valor)}</p>)}
-        {i.vigencia && i.vigencia[0] && <p className="pf-sub">Vale de {diaBr(i.vigencia[0])} a {diaBr(i.vigencia[1])}{i.fiscal ? ` · fiscal: ${i.fiscal}` : ''}</p>}
+        {forn.map((f) => <p key={f.nome}><button type="button" className="pf-clique pf-link" onClick={() => irMesa({ busca: f.nome })} title="Tudo desta empresa">{f.nome}</button>{f.cnpj ? ` · CNPJ ${f.cnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5')}` : ''} · {reais(f.valor)}</p>)}
+        {i.vigencia && i.vigencia[0] && <p className="pf-sub">Vale de {diaBr(i.vigencia[0])} a {diaBr(i.vigencia[1])}</p>}
+        {i.fiscal && <p className="pf-sub">Fiscal: <button type="button" className="pf-clique pf-link" onClick={() => irMesa({ busca: i.fiscal })} title="Tudo deste fiscal">{i.fiscal}</button></p>}
       </div>}
       <div className="pf-acoes">
         {i.link && <a className="pf-btn" href={i.link} target="_blank" rel="noopener noreferrer"><Icone n="documento" t={16} />Ver na fonte oficial</a>}
