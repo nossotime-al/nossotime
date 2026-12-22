@@ -9,7 +9,7 @@ on:
         type: boolean
         default: true
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: liberar-emails
 jobs:
@@ -22,8 +22,17 @@ jobs:
         with: { node-version: 22 }
       - run: npm install --omit=dev --no-audit --no-fund
         working-directory: functions
-      - run: node pacotao-item2.js
+      - run: npm install --no-save --no-audit --no-fund adm-zip
+        working-directory: functions
+      - run: node pacotao-equipamentos.js
         working-directory: functions
         env:
           FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
           SIMULAR: ${{ inputs.simular && '1' || '0' }}
+      - name: Guardar o resultado
+        if: always()
+        run: |
+          mkdir -p /tmp/r && cp /tmp/resultado.txt /tmp/r/ 2>/dev/null || echo sem > /tmp/r/resultado.txt
+          cd /tmp/r && git init -q && git checkout -q -b resultado-pacotao
+          git config user.name robo && git config user.email robo@users.noreply.github.com
+          git add -A && git commit -qm r && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" resultado-pacotao

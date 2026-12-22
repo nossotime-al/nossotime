@@ -12,6 +12,9 @@ const conta = process.env.FIREBASE_CONTA
 const simular = process.env.SIMULAR !== '0'
 const SAUDE = 'sesau', EDUCACAO = 'secretaria-de-estado-da-educacao-alagoas', ASSIST = 'secretaria-de-estado-de-assistencia-soci'
 const LUGAR = { tipo: 'estado', codigo: '27', uf: 'AL' }
+const LOG = []
+const _log = console.log
+console.log = (...a) => { LOG.push(a.map(String).join(' ').slice(0, 2000)); _log(...a) }
 const titulo = (t) => String(t || '').toLowerCase().replace(/(^|\s|\/|-|\()([a-zà-ú])/g, (m, a, b) => a + b.toUpperCase()).replace(/\b(De|Da|Do|Das|Dos|E|Em)\b/g, (x) => x.toLowerCase()).trim()
 
 async function municipios() {
@@ -76,7 +79,10 @@ async function assistencia() {
     const tipos = {}; for (const d of docs) tipos[d.tipo_equipamento] = (tipos[d.tipo_equipamento] || 0) + 1
     console.log('SUAS tipos', JSON.stringify(tipos), 'total', docs.length)
     console.log('SUAS estaduais pelo nome', JSON.stringify(docs.filter((d) => /ESTAD|SEADES|GOVERNO/i.test(d.nome || '')).map((d) => [d.tipo_equipamento, d.nome, d.cidade]).slice(0, 60)))
-    return docs.filter((d) => /estad/i.test(String(d.esfera_s || d.esfera || d.tp_esfera || ''))).map((d) => ({
+    // o cadastro do SUAS não separa a esfera: do Estado são só os que têm o Estado no nome (Secretaria, Fundo, Conselho,
+    // Governo) e não são equipamento municipal (CRAS, CREAS, acolhimento, Centro POP e centro-dia são das prefeituras)
+    const MUNICIPAL = /^(CRAS|CREAS|CENTRO POP|UNIDADE DE ACOLHIMENTO|CENTRO.?DIA|PREFEITURA|SECRETARIA MUNICIPAL|FUNDO MUNICIPAL|CONSELHO MUNICIPAL)/i
+    return docs.filter((d) => /ESTAD|SEADES|GOVERNO/i.test(d.nome || '') && !MUNICIPAL.test(String(d.tipo_equipamento || '')) && !/MUNICIP/i.test(d.nome || '')).map((d) => ({
       chave: 'suas:' + (d.id || d.co_equipamento || d.nome), name: titulo(d.nome || d.no_equipamento || ''), cnes: '', kind: d.tipo_equipamento || d.tipo || 'Equipamento do SUAS',
       district: titulo(d.municipio || d.no_municipio || ''), address: titulo([d.endereco, d.bairro, d.municipio].filter(Boolean).join(' · ')), origem: 'lista',
     }))
@@ -109,5 +115,6 @@ async function gravar(db, org, lista) {
   try { const s = await saude(cidades); console.log('SAUDE', s.length, conta1(s)); console.log('SAUDE exemplo', JSON.stringify(s.slice(0, 3))); console.log('SAUDE gravar', JSON.stringify(await gravar(db, SAUDE, s))) } catch (x) { console.log('SAUDE erro', x.message) }
   try { const e = await escolas(); const pc = {}; for (const u of e.lista) pc[u.district] = (pc[u.district] || 0) + 1; console.log('ESCOLAS censo', e.ano, e.lista.length, 'cidades', Object.keys(pc).length); console.log('ESCOLAS exemplo', JSON.stringify(e.lista.slice(0, 2))); console.log('ESCOLAS gravar', JSON.stringify(await gravar(db, EDUCACAO, e.lista))) } catch (x) { console.log('ESCOLAS erro', x.message) }
   try { const a = await assistencia(); if (a) { console.log('ASSIST', a.length, conta1(a)); console.log('ASSIST gravar', JSON.stringify(await gravar(db, ASSIST, a))) } else console.log('ASSIST sem fonte') } catch (x) { console.log('ASSIST erro', x.message) }
+  require('fs').writeFileSync('/tmp/resultado.txt', LOG.join('\n'))
   process.exit(0)
 })().catch((x) => { console.error(x.message || x); process.exit(1) })
