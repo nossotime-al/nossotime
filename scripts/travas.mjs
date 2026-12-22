@@ -1756,11 +1756,34 @@ await import('../src/chamada/trava.mjs')
   const mesa = trecho('src/telas/PenteFino.tsx', 'function Mesa(', '\nfunction Dossie(')
   const dos = trecho('src/telas/PenteFino.tsx', 'function Dossie(', '\n/* ---------- Mais explicação')
   trava('Pente-fino: Mesa no modelo Triagem com todas as funções', /className=\{'pf-mesa pf-tri'/.test(mesa) && /<aside className="pf-tri-l"/.test(mesa)
-    && ["escolher('grave')", "escolher('atencao')", "escolher('portal')", 'setSec(sec === k', '<FiltroPeriodo ', 'setAlerta(\'\')', 'aria-label="Buscar empresa, objeto ou fiscal"'].every((t) => mesa.includes(t))
+    && ["escolher('grave')", "escolher('atencao')", "escolher('pagamentos')", 'setSec(sec === k', '<FiltroPeriodo ', 'setAlerta(\'\')', 'aria-label="Buscar empresa, objeto ou fiscal"'].every((t) => mesa.includes(t))
     && ['Nota', 'O que foi comprado', 'Pasta', 'Alerta principal', 'Valor'].every((t) => mesa.includes(`<span>${t}</span>`))
     && /<aside className="pf-gaveta"/.test(mesa) && ['aria-label="Caso anterior"', 'aria-label="Próximo caso"', 'aria-label="Fechar o caso"'].every((t) => mesa.includes(t)) && /e\.key === 'ArrowDown'/.test(mesa)
     && ['É necessário?', 'Impacto', 'Com esse dinheiro, em outra área, daria para', 'Quem recebe', 'Ver na fonte oficial', 'Baixar dossiê', '<MaisExplicacao '].every((t) => dos.includes(t)) && /className="pf-tri-ind"/.test(dos)
     && /\.pf-gaveta \{ position: fixed;[^}]*background: var\(--janela, var\(--cartao\)\)/.test(css) && /@media \(max-width: 1100px\) \{\n  \.pf-tri \{ grid-template-columns: 1fr;/.test(css) && /@media \(max-width: 720px\) \{\n  \.pf-tri-th/.test(css))
+}
+
+// Dono 22/12: abas novas aprovadas. "Fora da curva" (modelo C, Cartões) só com o portal; "Gastos absurdos" (modelo A, Mural);
+// "Outras fontes" (modelo A, Por fonte) com PNCP, Diário Oficial, TCE-AL e Tesouro; a Mesa fica só com o portal (contratos e pagamentos).
+{
+  const pf = ler('src/telas/PenteFino.tsx'), css = ler('src/telas/pente-fino.css')
+  const mesa = trecho('src/telas/PenteFino.tsx', 'function Mesa(', '\nfunction Dossie(')
+  const curva = trecho('src/telas/PenteFino.tsx', 'function casosCurva(', '\nconst tituloCurva')
+  const fora = trecho('src/telas/PenteFino.tsx', 'function ForaDaCurva(', '\nfunction CasoCurva(')
+  const abs = trecho('src/telas/PenteFino.tsx', 'function Absurdos(', '\nfunction CasoAbsurdo(')
+  const of = trecho('src/telas/PenteFino.tsx', 'const FONTES: [Fonte', '\n/* ---------- Como funciona')
+  const abas = (pf.match(/const ABAS[^\n]*\n[^\n]*\n[^\n]*\n[^\n]*/) || [''])[0]
+  const nomes = [...abas.matchAll(/\['(\w+)', '([^']+)'/g)].map((m) => m[2])
+  trava('Pente-fino: abas Fora da curva (Cartões), Gastos absurdos (Mural) e Outras fontes (Por fonte), só portal na Mesa',
+    nomes.join('|') === 'Capa|Mesa de investigação|Fora da curva|Gastos absurdos|Outras fontes|Como funciona'
+    && /\{aba === 'gastos' && <ForaDaCurva d=\{d\} \/>\}/.test(pf) && /\{aba === 'absurdos' && <Absurdos d=\{d\} \/>\}/.test(pf) && /\{aba === 'outras' && <OutrasFontes /.test(pf)
+    && /d\.itens\.filter\(\(i\) => i\.origem === 'portal' \|\| i\.origem === 'pagamentos'\)/.test(mesa) && /return doPortal\.filter\(/.test(mesa) && !/d\.itens\.filter/.test(mesa.replace(/const doPortal = [^\n]*/, ''))
+    && /d\.curva\?\.itens/.test(curva) && /d\.filtro\?\.curva/.test(curva) && /vezes >= 5 \? 'grave' : 'atencao'/.test(curva) && !/d\.gastos/.test(fora)
+    && /O robô ainda não trouxe os pagamentos mês a mês do portal\./.test(fora) && /className="pf-cc-grade"/.test(fora) && /<Gaveta /.test(fora)
+    && /d\.filtro\?\.absurdos/.test(abs) && ['Luxo e supérfluo', 'Fora da função do órgão', 'Preço por unidade absurdo', 'Quantidade absurda', 'Fornecedor que não combina'].every((t) => pf.includes(`'${t}'`)) && /<Gaveta /.test(abs)
+    && ["'PNCP'", "'Diário Oficial'", "'TCE-AL'", "'Tesouro'"].every((t) => of.includes(t)) && /fonte === 'tesouro' \? <Gastos d=\{d\} \/>/.test(of) && /<Dossie i=\{atual\}/.test(of)
+    && (pf.match(/<BotaoCentral[^>]*onde="pente-gasto"/g) || []).length >= 3 && /filtro: \{ curva: lista\(fl\.curva\), absurdos: lista\(fl\.absurdos\) \}/.test(pf)
+    && /@media \(max-width: 1100px\) \{\n  \.pf-cc-grade \{ grid-template-columns: repeat\(2/.test(css) && /\.pf-cc-grade \{ display: grid; grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/.test(css))
 }
 
 // Pacotão item 13 (dono 22/12): "no pente fino tbm tudo clicavel". Números da capa, pastas, alertas, empresas, fiscal e a pasta

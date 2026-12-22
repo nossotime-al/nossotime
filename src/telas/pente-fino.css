@@ -337,3 +337,107 @@ button.pf-big { margin: 8px 0 2px; }
   .pf-tri-dossie { padding: 6px 18px 24px; }
   .pf-tri-dossie .pf-dossie-cab { grid-template-columns: 56px 1fr; }
 }
+
+/* Abas novas (dono 22/12): Fora da curva (modelo C "Cartões"), Gastos absurdos (modelo A "Mural") e Outras fontes
+   (modelo A "Por fonte"). Mesmo tema da Triagem; pensadas para tela grande; no tablet duas colunas; no celular uma. */
+.pf-cc { --gav: min(560px, 100vw); }
+.pf-cc-cab { margin-bottom: 14px; }
+.pf-cc-cab h2 { margin: 0 0 2px; font-size: 24px; font-weight: 800; letter-spacing: -.3px; }
+.pf-cc-filt { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }
+.pf-cc-filt .pf-chip-b { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; min-height: 0; }
+.pf-cc-filt .pf-chip-b b { font-variant-numeric: tabular-nums; }
+.pf-cc-filt .pf-chip-b:not(.on) b { color: var(--suave); }
+.pf-cc-filt .pf-chip-b:focus-visible, .pf-cc-ver:focus-visible, .pf-of-f:focus-visible, .pf-of-it:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+.pf-cc-grade { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.pf-cc-c { --c: var(--pf-a); display: grid; grid-template-rows: auto auto auto 1fr auto; gap: 8px; padding: 20px 22px 16px; border-radius: 18px; background: var(--cartao); border: 1px solid var(--linha); min-width: 0; transition: border-color .18s, transform .18s; }
+.pf-cc-c.grave { --c: var(--pf-g); }
+.pf-cc-c:hover { border-color: color-mix(in srgb, var(--c) 45%, var(--linha)); transform: translateY(-1px); }
+.pf-cc-c.on { border-color: var(--c); }
+.pf-cc-regra { font-size: 11px; font-weight: 800; letter-spacing: 1.1px; text-transform: uppercase; color: var(--c); }
+.pf-cc-c h3, .pf-ab-c h3 { margin: 0; font-size: 16px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-cc-num { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 8px; }
+.pf-cc-num b { font-size: 38px; font-weight: 800; letter-spacing: -1px; line-height: 1; color: var(--c); font-variant-numeric: tabular-nums; }
+.pf-cc-num span { font-weight: 700; font-size: 16px; white-space: nowrap; }
+.pf-cc-linha { position: relative; height: 56px; margin: 6px 0 2px; color: var(--c, var(--acento)); }
+.pf-cc-linha svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.pf-cc-linha polyline { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.pf-cc-linha i { position: absolute; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 22%, transparent); }
+.pf-cc-linha.vazia { height: 22px; }
+.pf-cc-barras { display: grid; grid-template-columns: 60px 1fr; gap: 6px 10px; align-items: center; font-size: 12px; color: var(--suave); margin: 8px 0 4px; }
+.pf-cc-barras i { display: block; height: 8px; border-radius: 6px; background: color-mix(in srgb, var(--suave) 45%, transparent); min-width: 4px; }
+.pf-cc-barras i.eu { background: var(--c, var(--acento)); }
+.pf-cc-pe { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--suave); }
+.pf-cc-ver { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; color: var(--acento); font-weight: 700; font-size: 14px; padding: 6px 0; min-height: 0; cursor: pointer; }
+.pf-cc-ver svg { width: 14px; height: 14px; transition: transform .18s; }
+.pf-cc-ver:hover svg { transform: translateX(3px); }
+.pf-cc-vazio { display: grid; justify-items: center; gap: 10px; padding: 48px 24px; text-align: center; color: var(--suave); }
+.pf-cc-vazio p { margin: 0; font-size: 15px; }
+.pf-cc-grande { font-size: 44px; }
+.pf-cc-grande.grave { color: var(--pf-g); } .pf-cc-grande.atencao { color: var(--pf-a); }
+.pf-tri-dossie .pf-cc-linha, .pf-tri-dossie .pf-cc-barras { --c: var(--acento); margin-top: 14px; }
+.pf-caso-dl { margin: 18px 0 0; display: grid; gap: 0; }
+.pf-caso-dl > div { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 12px; padding: 10px 2px; border-top: 1px solid var(--linha); }
+.pf-caso-dl dt { color: var(--suave); font-size: 13px; }
+.pf-caso-dl dd { margin: 0; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+/* gastos absurdos: uma cor por regra, sempre a partir das cores do tema */
+.pf-ab-c, .pf-ab-caso { --c: var(--pf-g); }
+:is(.pf-ab-c, .pf-ab-caso).luxo { --c: color-mix(in srgb, var(--pf-g) 62%, var(--acento)); }
+:is(.pf-ab-c, .pf-ab-caso).funcao { --c: color-mix(in srgb, var(--acento) 50%, var(--pf-g)); }
+:is(.pf-ab-c, .pf-ab-caso).preco { --c: var(--pf-g); }
+:is(.pf-ab-c, .pf-ab-caso).quantidade { --c: var(--pf-a); }
+:is(.pf-ab-c, .pf-ab-caso).fornecedor { --c: var(--acento); }
+.pf-ab-c { position: relative; display: grid; grid-template-rows: auto auto auto 1fr auto; gap: 6px; padding: 24px 24px 16px; border-radius: 18px; background: var(--cartao); border: 1px solid var(--linha); min-width: 0; overflow: hidden; transition: border-color .18s, transform .18s; }
+.pf-ab-c::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 5px; background: var(--c); }
+.pf-ab-c:hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--c) 45%, var(--linha)); }
+.pf-ab-c.on { border-color: var(--c); }
+.pf-ab-tag { justify-self: start; display: inline-flex; border-radius: 999px; padding: 3px 11px; font-size: 12px; font-weight: 700; color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent); }
+.pf-ab-c h3 { margin-top: 8px; font-size: 18px; }
+.pf-ab-org { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-ab-num { display: block; margin: 14px 0 4px; font-size: 28px; font-weight: 800; letter-spacing: -.5px; line-height: 1.15; color: var(--c); overflow-wrap: anywhere; }
+.pf-ab-caso .pf-ab-num { font-size: 36px; }
+.pf-ab-v { color: var(--texto); font-weight: 800; font-size: 16px; white-space: nowrap; }
+/* outras fontes: coluna das fontes e a lista da fonte escolhida */
+.pf-of { --gav: min(560px, 100vw); display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 32px; align-items: start; }
+.pf-of-l { position: sticky; top: 10px; display: grid; gap: 12px; }
+.pf-of-f { --c: var(--acento); display: grid; gap: 6px; width: 100%; text-align: left; padding: 16px 18px; border-radius: 14px; border: 1px solid var(--linha); background: var(--cartao); color: var(--texto); cursor: pointer; min-height: 0; transition: border-color .18s, background .18s; }
+.pf-of-f.diario { --c: color-mix(in srgb, var(--acento) 50%, var(--pf-g)); } .pf-of-f.tce { --c: var(--pf-g); } .pf-of-f.tesouro { --c: var(--pf-o); }
+.pf-of-f:hover { border-color: color-mix(in srgb, var(--c) 45%, var(--linha)); }
+.pf-of-f.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 8%, var(--cartao)); box-shadow: 0 0 0 1px var(--c) inset; }
+.pf-of-fn { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; }
+.pf-of-fn i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); flex: none; }
+.pf-of-fn b { margin-left: auto; color: var(--suave); font-variant-numeric: tabular-nums; }
+.pf-of-f.on .pf-of-fn b { color: var(--texto); }
+.pf-of-f small { color: var(--suave); font-size: 12.5px; padding-left: 20px; }
+.pf-of-m { min-width: 0; }
+.pf-of-m .pf-gastos .pf-cart.pf-lst:first-child { margin-bottom: 0; }
+.pf-of-lista { display: grid; }
+.pf-of-it { display: grid; grid-template-columns: 50px minmax(0, 1fr) minmax(120px, 240px) 110px; gap: 14px; align-items: center; width: 100%; text-align: left; padding: 12px; border: 1px solid transparent; border-bottom-color: var(--linha); border-radius: 0; background: transparent; color: var(--texto); cursor: pointer; min-height: 0; font-weight: 400; }
+.pf-of-it:hover { background: color-mix(in srgb, var(--chip) 70%, transparent); }
+.pf-of-it.on { border-radius: 12px; border-color: var(--acento); background: var(--cartao); }
+.pf-of-t { min-width: 0; display: grid; gap: 2px; }
+.pf-of-t b { font-size: 14.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-of-t small { font-size: 12.5px; color: var(--suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-of-a { display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; }
+.pf-of-a .pf-chip { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.pf-of-a small { color: var(--suave); font-size: 12px; }
+.pf-of-it .pf-it-v { text-align: right; font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { .pf-cc-c, .pf-ab-c, .pf-cc-ver svg { transition: none; } }
+@media (max-width: 1100px) {
+  .pf-cc-grade { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .pf-of { grid-template-columns: 1fr; gap: 16px; }
+  .pf-of-l { position: static; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .pf-of-f { padding: 12px 14px; }
+  .pf-of-f small { display: none; }
+  .pf-cc .pf-gaveta, .pf-of .pf-gaveta { --gav: min(620px, 100vw); }
+}
+@media (max-width: 720px) {
+  .pf-cc-grade { grid-template-columns: 1fr; }
+  .pf-cc-filt { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+  .pf-cc-filt .pf-chip-b { flex: none; }
+  .pf-cc-cab h2 { font-size: 20px; }
+  .pf-cc-num b { font-size: 32px; }
+  .pf-of-l { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pf-of-it { grid-template-columns: 44px minmax(0, 1fr) auto; gap: 10px; }
+  .pf-of-a { display: none; }
+  .pf-caso-dl > div { grid-template-columns: 110px minmax(0, 1fr); }
+}

@@ -49,12 +49,19 @@ function LeituraEmPartes({ l }: { l: Leitura }) {
     </div>
   )
 }
+/** Fora da curva pelo portal (functions/pente-fino-curva.js): mês fora do ritmo, empresa que disparou, empresa nova grande. */
+type Curva = { id: string; regra: 'mes' | 'empresa' | 'nova' | 'tipo'; nome: string; orgao: string; credor?: string; mes: string; valor: number; media: number; vezes: number; a_mais: number; nivel: 'grave' | 'atencao'; sinais: string[]; explica: string; meses?: Record<string, number> }
+/** Tipo de gasto que disparou (filtro do portal, por órgão). */
+type CurvaTipo = { regra: 'tipo_disparou'; orgao: string; titulo: string; valor: number; media: number; vezes: number; mes: string; detalhe: string }
+/** Gasto que não devia ter sido feito (filtro do portal e do Diário). */
+type Absurdo = { regra: 'luxo' | 'funcao' | 'preco' | 'quantidade' | 'fornecedor'; fonte: string; orgao: string; titulo: string; valor?: number; detalhe: string; palavra?: string; processo?: string }
 type Vigia = { nome: string; link: string; ok: boolean; tentado_em: number; lido_em?: number; contratos?: number; meses_pagos?: number; erro?: string; fechado_desde?: number; aviso?: string; parcial?: boolean; leitura?: Leitura }
 export type PenteFinoDados = {
   vazio?: boolean; quem: 'topo' | 'pasta'; area: string | null
   lugar: { tipo: 'estado' | 'municipio'; nome: string; uf: string }
   resumo: { compras: number; valor: number; graves: number; atencao: number; sem_alerta: number; valor_graves: number; pode_esperar: { n: number; valor: number; daria: Eq[] }; por_alerta: { nome: string; n: number; valor: number }[]; secretarias: { sec: string; nome: string; n: number; valor: number; graves: number; alertas: number }[] }
   itens: Item[]; gastos: null | { ano: number; grupo: string; comparados: number; total: number; itens: Gasto[]; alertas: number; fonte: string; erro?: string; aviso?: string }
+  curva?: { itens: Curva[]; fonte?: string } | null; filtro?: { curva: CurvaTipo[]; absurdos: Absurdo[] }
   portal?: Vigia | null; diario?: Vigia | null; tce?: Vigia | null; regua: { id: string; nome: string; valor: number; fonte: string }[]
   fonte: string; periodo: string; coletado_em: number; aviso: string; aviso_cgu?: string; parcial?: boolean
 }
@@ -90,6 +97,7 @@ export function normalizar(j: unknown): PenteFinoDados {
   const d = (j && typeof j === 'object' ? j : {}) as Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
   const r = (d.resumo && typeof d.resumo === 'object' ? d.resumo : {}) as Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
   const pe = (r.pode_esperar && typeof r.pode_esperar === 'object' ? r.pode_esperar : {}) as Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
+  const fl = (d.filtro && typeof d.filtro === 'object' ? d.filtro : {}) as Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
   const leit = (v: any) => (v && v.leitura ? { ...v, leitura: { ...v.leitura, rodadas: lista(v.leitura.rodadas) } } : v) // eslint-disable-line @typescript-eslint/no-explicit-any
   return {
     ...d,
@@ -97,6 +105,8 @@ export function normalizar(j: unknown): PenteFinoDados {
     resumo: { compras: 0, valor: 0, graves: 0, atencao: 0, sem_alerta: 0, valor_graves: 0, ...r, pode_esperar: { n: 0, valor: 0, ...pe, daria: lista(pe.daria) }, por_alerta: lista(r.por_alerta), secretarias: lista(r.secretarias) },
     gastos: d.gastos ? { ...d.gastos, itens: lista<any>(d.gastos.itens).map((g) => ({ ...g, sinais: lista(g?.sinais) })) } : null, // eslint-disable-line @typescript-eslint/no-explicit-any
     regua: lista(d.regua),
+    curva: d.curva ? { ...d.curva, itens: lista<any>(d.curva.itens).map((c) => ({ ...c, sinais: lista(c?.sinais), nome: String(c?.nome ?? ''), orgao: String(c?.orgao ?? '') })) } : null, // eslint-disable-line @typescript-eslint/no-explicit-any
+    filtro: { curva: lista(fl.curva), absurdos: lista(fl.absurdos) },
     portal: leit(d.portal) ?? null,
     diario: leit(d.diario) ?? null,
     tce: leit(d.tce) ?? null,
@@ -113,6 +123,12 @@ const Eqs = ({ l, grande = false }: { l: Eq[]; grande?: boolean }) => (
 )
 
 /* ---------- Tela ---------- */
+/* Abas (dono 22/12): a Mesa fica só com o portal; o resto do portal vai para "Fora da curva" e "Gastos absurdos";
+   PNCP, Diário Oficial, TCE-AL e Tesouro ficam em "Outras fontes". */
+type Aba = 'capa' | 'mesa' | 'gastos' | 'absurdos' | 'outras' | 'fontes'
+const ABAS: readonly [Aba, string, string][] = [['capa', 'Capa', 'M4 5h16v14H4zM4 10h16'], ['mesa', 'Mesa de investigação', 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5 20 20'],
+  ['gastos', 'Fora da curva', 'M3 17l5-5 4 3 8-9M15 6h5v5'], ['absurdos', 'Gastos absurdos', 'M12 3l9.5 17h-19zM12 10v4M12 17.2v.1'],
+  ['outras', 'Outras fontes', 'M4 6h16M4 12h16M4 18h10'], ['fontes', 'Como funciona', 'M12 3v3M12 18v3M3 12h3M18 12h3M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z']]
 /** Quem abriu a página e se tem a Central (para a opção "Colocar na central" em cada contrato e cada tipo de gasto). */
 type QuemCentral = { quem: string } | null
 let quemCentral: QuemCentral = null
@@ -122,7 +138,9 @@ export function PenteFino({ inst, org, nomeOrg, eu }: { inst: string; org: strin
   quemCentral = temCentral(eu) ? { quem: nomeQuem(eu?.nome) } : null
   const [d, setD] = useState<PenteFinoDados | null>(null)
   const [erro, setErro] = useState('')
-  const [aba, setAba] = useState<'capa' | 'mesa' | 'gastos' | 'fontes'>('capa')
+  const [aba, setAba] = useState<Aba>('capa')
+  const [fonte, setFonte] = useState<Fonte>('pncp')
+  const irFonte = (f: Fonte) => { setFonte(f); setAba('outras'); scrollTo({ top: 0, behavior: 'smooth' }) }
   // pacotão item 13 (dono 22/12): tudo clicável; cada número, pasta, alerta, empresa e fiscal abre a mesa já filtrada
   const [foco, setFoco] = useState<Foco>({})
   const irMesa = (f: Foco) => { setFoco({ ...f, n: (foco.n ?? 0) + 1 }); setAba('mesa'); scrollTo({ top: 0, behavior: 'smooth' }) }
@@ -138,6 +156,7 @@ export function PenteFino({ inst, org, nomeOrg, eu }: { inst: string; org: strin
   if (!d) return <Portao abrir={() => void abrir().catch((e) => setErro((e as Error).message))} erro={erro} nomeOrg={nomeOrg} />
   if (d.vazio) return <div className="pf pf-vazio"><Icone n="relogio" t={28} /><h2>O primeiro pente-fino ainda está sendo montado</h2><p>O robô roda todo dia às 6h. Volte depois da próxima rodada.</p></div>
   const pasta = d.quem === 'pasta'
+  const nCurva = (d.curva?.itens.length ?? 0) + (d.filtro?.curva.length ?? 0)
   return (
     <div className="pf">
       <header className="pf-topo">
@@ -149,12 +168,14 @@ export function PenteFino({ inst, org, nomeOrg, eu }: { inst: string; org: strin
         <button className="pf-btn p" onClick={() => setShow(true)} aria-label="Modo apresentação" title="Modo apresentação"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v11H3zM8 21h8M12 16v5M10 8.5v4l3.5-2z" /></svg><span>Modo apresentação</span></button>
       </header>
       <nav className="pf-abas" role="tablist">
-        {([['capa', 'Capa', 'M4 5h16v14H4zM4 10h16'], ['mesa', 'Mesa de investigação', 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5 20 20'], ['gastos', 'Gastos fora da curva', 'M4 19h16M7 16V9M12 16V5M17 16v-4'], ['fontes', 'Como funciona', 'M12 3v3M12 18v3M3 12h3M18 12h3M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z']] as const).map(([id, nome, ic]) =>
-          <button key={id} role="tab" aria-selected={aba === id} className={aba === id ? 'on' : ''} onClick={() => setAba(id)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ic} /></svg><span>{nome}</span>{id === 'mesa' && d.resumo.graves > 0 && <i>{d.resumo.graves}</i>}</button>)}
+        {ABAS.map(([id, nome, ic]) => { const n = id === 'mesa' ? d.resumo.graves : id === 'gastos' ? nCurva : id === 'absurdos' ? (d.filtro?.absurdos.length ?? 0) : 0
+          return <button key={id} role="tab" aria-selected={aba === id} className={aba === id ? 'on' : ''} onClick={() => setAba(id)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ic} /></svg><span>{nome}</span>{n > 0 && <i>{num(n)}</i>}</button> })}
       </nav>
-      {aba === 'capa' && <Capa d={d} ir={setAba} irMesa={irMesa} />}
+      {aba === 'capa' && <Capa d={d} ir={setAba} irMesa={irMesa} irFonte={irFonte} />}
       {aba === 'mesa' && <Mesa key={foco.n ?? 0} d={d} foco={foco} irMesa={irMesa} />}
-      {aba === 'gastos' && <Gastos d={d} />}
+      {aba === 'gastos' && <ForaDaCurva d={d} />}
+      {aba === 'absurdos' && <Absurdos d={d} />}
+      {aba === 'outras' && <OutrasFontes d={d} fonte={fonte} mudar={setFonte} irMesa={irMesa} />}
       {aba === 'fontes' && <Fontes d={d} />}
       <p className="pf-rodape">{d.portal?.ok && d.portal.leitura && d.portal.leitura.pct < 100 ? `${textoLeitura(d.portal.leitura)} ` : ''}{d.aviso} Fonte: {d.fonte}.</p>
       {show && <Apresentacao d={d} fechar={() => setShow(false)} />}
@@ -183,7 +204,7 @@ function Portao({ abrir, erro, nomeOrg }: { abrir: () => void; erro: string; nom
 /* ---------- Capa (modelo A) ---------- */
 type Foco = { filtro?: 'todos' | 'grave' | 'atencao'; sec?: string; alerta?: string; busca?: string; n?: number }
 
-function Capa({ d, ir, irMesa }: { d: PenteFinoDados; ir: (a: 'mesa' | 'gastos') => void; irMesa: (f: Foco) => void }) {
+function Capa({ d, ir, irMesa, irFonte }: { d: PenteFinoDados; ir: (a: 'mesa') => void; irMesa: (f: Foco) => void; irFonte: (f: Fonte) => void }) {
   const r = d.resumo
   const total = Math.max(1, r.compras)
   const topSec = r.secretarias.slice(0, 6)
@@ -224,7 +245,7 @@ function Capa({ d, ir, irMesa }: { d: PenteFinoDados; ir: (a: 'mesa' | 'gastos')
       </div>
       {gastosRuins.length > 0 && <div className="pf-cart pf-lst pf-capa-gastos">
         <h3>Gastos fora da curva ({d.gastos!.ano}, comparado com {d.gastos!.grupo})</h3>
-        <div className="pf-gq">{gastosRuins.map((g) => <button key={g.elemento} onClick={() => ir('gastos')} className={'pf-gq-i ' + g.nivel}><b>{g.nome}</b><span>{reais(g.valor)}</span><small>{g.sinais.join(' · ')}</small></button>)}</div>
+        <div className="pf-gq">{gastosRuins.map((g) => <button key={g.elemento} onClick={() => irFonte('tesouro')} className={'pf-gq-i ' + g.nivel}><b>{g.nome}</b><span>{reais(g.valor)}</span><small>{g.sinais.join(' · ')}</small></button>)}</div>
       </div>}
     </section>
   )
@@ -262,13 +283,13 @@ function FiltroPeriodo({ de, ate, mudar }: { de: string; ate: string; mudar: (de
 }
 
 /* ---------- Mesa de investigação: modelo Triagem (dono 22/12: "Tem muita informação aqui! Tá poluído" → escolheu "Triagem") ----------
- * Coluna fixa à esquerda com a busca, os três números (graves, de olho, do portal), as pastas e o período; a lista vira uma
+ * Coluna fixa à esquerda com a busca, os três números (graves, de olho, pagamentos), as pastas e o período; a lista vira uma
  * tabela limpa (nota, o que foi comprado, pasta, alerta principal, valor); o caso abre numa gaveta lateral com anterior e
  * próximo (setas do teclado também) e só os indícios à vista; o resto abre com um toque. Versão anterior guardada no ramo
  * versao-anterior/mesa-investigacao-2026-12-22. Trava em scripts/travas.mjs.
  */
 function Mesa({ d, foco = {}, irMesa }: { d: PenteFinoDados; foco?: Foco; irMesa: (f: Foco) => void }) {
-  const [filtro, setFiltro] = useState<'todos' | 'grave' | 'atencao' | 'portal'>(foco.filtro ?? 'todos')
+  const [filtro, setFiltro] = useState<'todos' | 'grave' | 'atencao' | 'pagamentos'>(foco.filtro ?? 'todos')
   const [sec, setSec] = useState(foco.sec ?? '')
   const [alerta, setAlerta] = useState(foco.alerta ?? '')
   const [busca, setBusca] = useState(foco.busca ?? '')
@@ -277,17 +298,19 @@ function Mesa({ d, foco = {}, irMesa }: { d: PenteFinoDados; foco?: Foco; irMesa
   const [todasPastas, setTodasPastas] = useState(false)
   const [verPeriodo, setVerPeriodo] = useState(false)
   const [periodo, setPeriodo] = useState<[string, string]>(() => [INICIO_PENTE, hojeIso()])
-  const temPortal = d.itens.some((i) => i.origem)
+  // dono 22/12: a Mesa fica só com o portal da transparência (contratos e pagamentos); as outras fontes têm aba própria
+  const doPortal = useMemo(() => d.itens.filter((i) => i.origem === 'portal' || i.origem === 'pagamentos'), [d.itens])
+  const temPagamentos = doPortal.some((i) => i.origem === 'pagamentos')
   // tudo menos gravidade e pasta: os números da coluna e a lista de pastas contam com a busca, o alerta e o período
   const base = useMemo(() => {
     const b = busca.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-    return d.itens.filter((i) => i.flags.length && noPeriodo(i, periodo[0], periodo[1]) != null && (!alerta || i.flags.some((f) => f.nome === alerta))
+    return doPortal.filter((i) => i.flags.length && noPeriodo(i, periodo[0], periodo[1]) != null && (!alerta || i.flags.some((f) => f.nome === alerta))
       && (!b || `${i.objeto} ${i.sec_nome} ${i.fornecedor ?? ''} ${(i.fornecedores ?? []).map((f) => f.nome).join(' ')} ${i.fiscal ?? ''}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().includes(b)))
-  }, [d.itens, alerta, busca, periodo])
-  const daGravidade = (i: Item) => filtro === 'todos' || (filtro === 'portal' ? Boolean(i.origem) : i.nivel === filtro)
+  }, [doPortal, alerta, busca, periodo])
+  const daGravidade = (i: Item) => filtro === 'todos' || (filtro === 'pagamentos' ? i.origem === 'pagamentos' : i.nivel === filtro)
   const lista = useMemo(() => base.filter((i) => daGravidade(i) && (!sec || i.sec === sec)).sort((a, b2) => b2.risco - a.risco || b2.valor - a.valor), [base, filtro, sec]) // eslint-disable-line react-hooks/exhaustive-deps
   const naPasta = base.filter((i) => !sec || i.sec === sec)
-  const conta = { grave: naPasta.filter((i) => i.nivel === 'grave').length, atencao: naPasta.filter((i) => i.nivel === 'atencao').length, portal: naPasta.filter((i) => i.origem).length }
+  const conta = { grave: naPasta.filter((i) => i.nivel === 'grave').length, atencao: naPasta.filter((i) => i.nivel === 'atencao').length, pagamentos: naPasta.filter((i) => i.origem === 'pagamentos').length }
   const pastas = useMemo(() => {
     const m = new Map<string, { nome: string; n: number }>()
     for (const i of base) if (daGravidade(i)) { const x = m.get(i.sec) ?? { nome: i.sec_nome, n: 0 }; x.n++; m.set(i.sec, x) }
@@ -305,7 +328,7 @@ function Mesa({ d, foco = {}, irMesa }: { d: PenteFinoDados; foco?: Foco; irMesa
     return () => removeEventListener('keydown', tecla)
   })
   const escolher = (f: typeof filtro) => setFiltro(filtro === f ? 'todos' : f)
-  const titulo = filtro === 'grave' ? `${num(lista.length)} grave${lista.length === 1 ? '' : 's'}` : filtro === 'atencao' ? `${num(lista.length)} de olho` : filtro === 'portal' ? `${num(lista.length)} do portal` : `${num(lista.length)} com alerta`
+  const titulo = filtro === 'grave' ? `${num(lista.length)} grave${lista.length === 1 ? '' : 's'}` : filtro === 'atencao' ? `${num(lista.length)} de olho` : filtro === 'pagamentos' ? `${num(lista.length)} ${lista.length === 1 ? 'pagamento' : 'pagamentos'}` : `${num(lista.length)} com alerta`
   const nomePeriodo = PERIODOS.find(([, , f]) => { const [x, y] = f(); return x === periodo[0] && y === periodo[1] })?.[1] ?? `${diaBr(periodo[0])} a ${diaBr(periodo[1])}`
   const mostrar = todasPastas ? pastas : pastas.slice(0, 5)
   return (
@@ -315,12 +338,12 @@ function Mesa({ d, foco = {}, irMesa }: { d: PenteFinoDados; foco?: Foco; irMesa
         <div className="pf-tri-nums">
           <button type="button" className={'pf-tri-n grave' + (filtro === 'grave' ? ' on' : '')} aria-pressed={filtro === 'grave'} onClick={() => escolher('grave')}><span>Graves</span><b>{num(conta.grave)}</b></button>
           <button type="button" className={'pf-tri-n atencao' + (filtro === 'atencao' ? ' on' : '')} aria-pressed={filtro === 'atencao'} onClick={() => escolher('atencao')}><span>De olho</span><b>{num(conta.atencao)}</b></button>
-          {temPortal && <button type="button" className={'pf-tri-n portal' + (filtro === 'portal' ? ' on' : '')} aria-pressed={filtro === 'portal'} onClick={() => escolher('portal')}><span>Do portal</span><b>{num(conta.portal)}</b></button>}
+          {temPagamentos && <button type="button" className={'pf-tri-n pagamentos' + (filtro === 'pagamentos' ? ' on' : '')} aria-pressed={filtro === 'pagamentos'} onClick={() => escolher('pagamentos')}><span>Pagamentos</span><b>{num(conta.pagamentos)}</b></button>}
         </div>
         {pastas.length > 1 && <div className="pf-tri-pastas">
           <h4>Pastas</h4>
           {mostrar.map(([k, p]) => <button type="button" key={k} className={'pf-tri-p' + (sec === k ? ' on' : '')} aria-pressed={sec === k} onClick={() => setSec(sec === k ? '' : k)}><span>{cap(p.nome)}</span><small>{sec === k ? '✕' : p.n}</small></button>)}
-          {sec && !mostrar.some(([k]) => k === sec) && <button type="button" className="pf-tri-p on" onClick={() => setSec('')}><span>{cap(d.itens.find((i) => i.sec === sec)?.sec_nome ?? sec)}</span><small>✕</small></button>}
+          {sec && !mostrar.some(([k]) => k === sec) && <button type="button" className="pf-tri-p on" onClick={() => setSec('')}><span>{cap(doPortal.find((i) => i.sec === sec)?.sec_nome ?? sec)}</span><small>✕</small></button>}
           {pastas.length > 5 && <button type="button" className="pf-tri-mais" onClick={() => setTodasPastas(!todasPastas)}>{todasPastas ? 'Mostrar menos' : `Ver todas as ${pastas.length}`}</button>}
         </div>}
         <div className="pf-tri-per">
@@ -533,6 +556,245 @@ function Gastos({ d }: { d: PenteFinoDados }) {
         })}
       </div>
       <p className="pf-rodape">{g.fonte}.</p>
+    </section>
+  )
+}
+
+/* ---------- Abas do portal e das outras fontes (dono 22/12) ----------
+ * Fora da curva (modelo C "Cartões"): só o portal da transparência; o balanço do Tesouro foi para Outras fontes.
+ * Gastos absurdos (modelo A "Mural"): o que não devia ter sido feito, com o número que chama atenção em destaque.
+ * Outras fontes (modelo A "Por fonte"): PNCP, Diário Oficial, TCE-AL e Tesouro, uma fonte de cada vez.
+ * Cada caso abre na mesma gaveta lateral da Mesa. Trava em scripts/travas.mjs.
+ */
+const MESES_BR = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
+const mesBr = (m?: string) => (m && /^\d{4}-\d{2}/.test(m) ? `${MESES_BR[Number(m.slice(5, 7)) - 1]}/${m.slice(0, 4)}` : '')
+const vezesBr = (x: number) => x.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+const n0 = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0)
+/** Dossiê simples para imprimir ou salvar em PDF (o mesmo jeito do dossiê da Mesa). */
+function imprimirCaso(d: PenteFinoDados, titulo: string, linhas: [string, string][], textos: [string, string][]) {
+  const w = window.open('', '_blank', 'width=900,height=1000')
+  if (!w) return
+  const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
+  w.document.write(`<!doctype html><meta charset="utf-8"><title>Dossiê</title><style>body{font-family:system-ui,sans-serif;max-width:780px;margin:30px auto;line-height:1.5;color:#111}h1{font-size:20px}h2{font-size:14px;text-transform:uppercase;letter-spacing:1px;margin-top:22px}small{color:#555}td{padding:3px 14px 3px 0;vertical-align:top}</style>
+<small>Pente-fino dos contratos e gastos · ${esc(d.lugar.nome)} · conferido em ${quando(d.coletado_em)} · documento exclusivo</small>
+<h1>${esc(titulo)}</h1><table>${linhas.filter(([, v]) => v).map(([k, v]) => `<tr><td><small>${esc(k)}</small></td><td><b>${esc(v)}</b></td></tr>`).join('')}</table>
+${textos.filter(([, v]) => v).map(([k, v]) => `<h2>${esc(k)}</h2><p>${esc(v)}</p>`).join('')}<p><small>${esc(d.aviso)}</small></p>`)
+  w.document.close(); w.focus(); setTimeout(() => w.print(), 300)
+}
+/** Gaveta lateral (a mesma da Mesa): anterior, próximo, fechar e as setas do teclado. */
+function Gaveta({ pos, total, ir, fechar, children }: { pos: number; total: number; ir: (k: number) => void; fechar: () => void; children: ReactNode }) {
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement)?.closest?.('input, select, textarea')) return
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); ir(e.key === 'ArrowDown' ? 1 : -1) } else if (e.key === 'Escape') fechar()
+    }
+    addEventListener('keydown', tecla)
+    return () => removeEventListener('keydown', tecla)
+  })
+  return (
+    <aside className="pf-gaveta" aria-label="Caso aberto">
+      <div className="pf-gaveta-topo">
+        <span>Caso {num(pos + 1)} de {num(total)}</span>
+        <div>
+          <button type="button" className="pf-gaveta-b" onClick={() => ir(-1)} disabled={pos <= 0} aria-label="Caso anterior" title="Caso anterior (seta para cima)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg></button>
+          <button type="button" className="pf-gaveta-b" onClick={() => ir(1)} disabled={pos >= total - 1} aria-label="Próximo caso" title="Próximo caso (seta para baixo)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></button>
+          <button type="button" className="pf-gaveta-b" onClick={fechar} aria-label="Fechar o caso" title="Fechar (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
+        </div>
+      </div>
+      {children}
+    </aside>
+  )
+}
+/** Fileira de filtros com a contagem; filtro sem caso some (menos o "Todos"). */
+function Filtros<K extends string>({ nomes, conta, total, sel, mudar }: { nomes: Record<K, string>; conta: Record<string, number>; total: number; sel: K | ''; mudar: (k: K | '') => void }) {
+  return (
+    <div className="pf-cc-filt" role="group" aria-label="Filtrar">
+      <button type="button" className={'pf-chip-b' + (!sel ? ' on' : '')} aria-pressed={!sel} onClick={() => mudar('')}>Todos <b>{num(total)}</b></button>
+      {(Object.keys(nomes) as K[]).filter((k) => conta[k]).map((k) => <button type="button" key={k} className={'pf-chip-b' + (sel === k ? ' on' : '')} aria-pressed={sel === k} onClick={() => mudar(sel === k ? '' : k)}>{nomes[k]} <b>{num(conta[k])}</b></button>)}
+    </div>
+  )
+}
+const contar = (l: { regra: string }[]) => l.reduce<Record<string, number>>((m, x) => ({ ...m, [x.regra]: (m[x.regra] ?? 0) + 1 }), {})
+
+/* ---------- Fora da curva (modelo C "Cartões") ---------- */
+const REGRA_CURVA = { mes: 'Mês fora do ritmo', empresa: 'Empresa que disparou', nova: 'Empresa nova grande', tipo: 'Tipo de gasto que disparou' } as const
+/** Junta o fora da curva do portal e o "tipo de gasto que disparou" do filtro numa lista só, do grave para o menor. */
+function casosCurva(d: PenteFinoDados): Curva[] {
+  const a = (d.curva?.itens ?? []).map((c) => ({ ...c, regra: (c.regra in REGRA_CURVA ? c.regra : 'mes') as Curva['regra'], valor: n0(c.valor), media: n0(c.media), vezes: n0(c.vezes), a_mais: n0(c.a_mais), nivel: c.nivel === 'grave' ? 'grave' as const : 'atencao' as const }))
+  const b = (d.filtro?.curva ?? []).map((f, k): Curva => {
+    const valor = n0(f.valor), media = n0(f.media), vezes = n0(f.vezes)
+    return { id: `f:${k}:${f.orgao}:${f.mes}`, regra: 'tipo', nome: String(f.titulo ?? ''), orgao: String(f.orgao ?? ''), mes: String(f.mes ?? ''), valor, media, vezes, a_mais: Math.max(0, valor - media), nivel: vezes >= 5 ? 'grave' : 'atencao', sinais: [], explica: String(f.detalhe ?? '') }
+  })
+  return [...a, ...b].sort((x, y) => Number(y.nivel === 'grave') - Number(x.nivel === 'grave') || y.a_mais - x.a_mais)
+}
+const tituloCurva = (c: Curva) => (c.regra === 'mes' ? c.nome : c.regra === 'tipo' ? `${c.nome} · ${cap(c.orgao)}` : `${c.credor ?? c.nome} · ${cap(c.orgao)}`)
+/** O número grande do cartão: "4,2x" ou, na empresa nova, a posição entre as que mais recebem ("3ª maior"). */
+function numeroCurva(c: Curva) {
+  if (c.regra !== 'nova') return `${vezesBr(c.vezes)}x`
+  const p = c.sinais.join(' ').match(/(\d+)ª/)
+  return p ? `${p[1]}ª maior` : 'Nova'
+}
+const rodapeCurva = (c: Curva) => (c.regra === 'nova' ? `desde ${mesBr(c.mes)}` : `${c.regra === 'empresa' ? 'costuma' : 'média'} ${reais(c.media)}`)
+/** Linha do mês a mês, com o ponto no mês do caso; sem os meses, duas barras (o normal e o mês do caso). */
+function LinhaMeses({ c }: { c: Curva }) {
+  const ms = Object.entries(c.meses ?? {}).map(([m, v]) => [m, n0(v)] as const).filter(([m]) => /^\d{4}-\d{2}$/.test(m)).sort(([x], [y]) => x.localeCompare(y))
+  if (ms.length >= 2) {
+    const max = Math.max(...ms.map(([, v]) => v), 1)
+    const xy = ms.map(([, v], k) => [(k / (ms.length - 1)) * 100, 4 + (1 - v / max) * 44] as const)
+    const k = Math.max(0, ms.findIndex(([m]) => m === c.mes))
+    return (
+      <div className="pf-cc-linha" role="img" aria-label={`Mês a mês: ${ms.map(([m, v]) => `${mesBr(m)} ${reais(v)}`).join(', ')}`}>
+        <svg viewBox="0 0 100 52" preserveAspectRatio="none" aria-hidden="true"><polyline points={xy.map(([x, y]) => `${x},${y}`).join(' ')} vectorEffect="non-scaling-stroke" /></svg>
+        <i style={{ left: `${xy[k][0]}%`, top: `${(xy[k][1] / 52) * 100}%` }} />
+      </div>
+    )
+  }
+  if (c.regra === 'nova' || c.media <= 0) return <div className="pf-cc-linha vazia" aria-hidden="true" />
+  const max = Math.max(c.valor, c.media, 1)
+  return (
+    <div className="pf-cc-barras" aria-hidden="true">
+      <span>Normal</span><i style={{ width: `${(c.media / max) * 100}%` }} />
+      <span>{mesBr(c.mes) || 'No mês'}</span><i className="eu" style={{ width: `${(c.valor / max) * 100}%` }} />
+    </div>
+  )
+}
+function ForaDaCurva({ d }: { d: PenteFinoDados }) {
+  const todos = useMemo(() => casosCurva(d), [d])
+  const [regra, setRegra] = useState<keyof typeof REGRA_CURVA | ''>('')
+  const [sel, setSel] = useState<string | null>(null)
+  const lista = regra ? todos.filter((c) => c.regra === regra) : todos
+  const pos = lista.findIndex((c) => c.id === sel)
+  const atual = pos >= 0 ? lista[pos] : null
+  const ir = (k: number) => { const n = lista[Math.max(0, Math.min(lista.length - 1, pos + k))]; if (n) setSel(n.id) }
+  if (!todos.length) return <section className="pf-cc"><div className="pf-cart pf-cc-vazio"><Icone n="relogio" t={26} /><p>O robô ainda não trouxe os pagamentos mês a mês do portal.</p></div></section>
+  const aMais = todos.reduce((t, c) => t + c.a_mais, 0)
+  return (
+    <section className="pf-cc">
+      <div className="pf-cc-cab"><h2>Fora da curva</h2><p className="pf-sub">{num(todos.length)} {todos.length === 1 ? 'caso' : 'casos'} no portal da transparência · {reais(aMais)} pagos acima do normal</p></div>
+      <Filtros nomes={REGRA_CURVA} conta={contar(todos)} total={todos.length} sel={regra} mudar={(k) => { setRegra(k); setSel(null) }} />
+      <div className="pf-cc-grade">
+        {lista.map((c) => <article key={c.id} className={'pf-cc-c ' + c.nivel + (atual?.id === c.id ? ' on' : '')}>
+          <span className="pf-cc-regra">{REGRA_CURVA[c.regra]}</span>
+          <h3 title={tituloCurva(c)}>{tituloCurva(c)}</h3>
+          <div className="pf-cc-num"><b>{numeroCurva(c)}</b><span>{reais(c.valor)}</span></div>
+          <LinhaMeses c={c} />
+          <div className="pf-cc-pe"><span>{rodapeCurva(c)}</span><button type="button" className="pf-cc-ver" onClick={() => setSel(c.id)} aria-label={`Ver o caso ${tituloCurva(c)}`}>Ver<Icone n="seta" t={14} /></button></div>
+        </article>)}
+      </div>
+      {atual && <Gaveta pos={pos} total={lista.length} ir={ir} fechar={() => setSel(null)}><CasoCurva c={atual} d={d} /></Gaveta>}
+    </section>
+  )
+}
+function CasoCurva({ c, d }: { c: Curva; d: PenteFinoDados }) {
+  const linhas: [string, string][] = [['Órgão', cap(c.orgao)], ['Empresa', c.credor ?? ''], ['Mês', c.regra === 'nova' ? `começou em ${mesBr(c.mes)}` : mesBr(c.mes)], ['Valor', reaisCheio(c.valor)],
+    ['Média', c.media > 0 ? reaisCheio(c.media) : ''], ['Vezes o normal', c.regra === 'nova' ? numeroCurva(c) : c.vezes > 0 ? `${vezesBr(c.vezes)}x` : ''], ['Acima do normal', c.a_mais > 0 ? reaisCheio(c.a_mais) : '']]
+  const base = { tipo: 'pente' as const, ref: 'cv:' + c.id, nome: tituloCurva(c), origem: 'Pente-fino · fora da curva' }
+  return (
+    <article className="pf-dossie pf-tri-dossie" aria-live="polite">
+      <div className="pf-chips"><span className={'pf-chip ' + c.nivel}>{NIVEL[c.nivel]}</span><span className="pf-chip n">{REGRA_CURVA[c.regra]}</span><span className="pf-chip n">Portal da transparência</span></div>
+      <h2>{tituloCurva(c)}</h2>
+      <div className="pf-tri-valor"><b className={'pf-valor pf-cc-grande ' + c.nivel}>{numeroCurva(c)}</b><p className="pf-sub">{reaisCheio(c.valor)}{c.media > 0 ? ` · ${c.regra === 'empresa' ? 'costuma' : 'média'} ${reais(c.media)}` : ''}</p></div>
+      <LinhaMeses c={c} />
+      <dl className="pf-caso-dl">{linhas.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+      {(c.sinais.length > 0 || c.explica) && <div className="pf-tri-ind"><h3>Por que chamou atenção</h3><ul>{c.sinais.map((t) => <li key={t} className={c.nivel}><b>{t}</b></li>)}{c.explica && <li><span>{c.explica}</span></li>}</ul></div>}
+      <div className="pf-acoes pf-tri-acoes">
+        <button className="pf-btn" onClick={() => imprimirCaso(d, tituloCurva(c), linhas, [['Por que chamou atenção', [...c.sinais, c.explica].filter(Boolean).join('. ')]])}><Icone n="baixar" t={16} />Baixar dossiê</button>
+        {quemCentral && <BotaoCentral classe="pf-btn" onde="pente-gasto" quem={quemCentral.quem} ler={() => lerPente(c.nivel, `${reais(c.valor)} · ${numeroCurva(c)}`)} base={base} />}
+      </div>
+    </article>
+  )
+}
+
+/* ---------- Gastos absurdos (modelo A "Mural") ---------- */
+const REGRA_ABS = { luxo: 'Luxo e supérfluo', funcao: 'Fora da função do órgão', preco: 'Preço por unidade absurdo', quantidade: 'Quantidade absurda', fornecedor: 'Fornecedor que não combina' } as const
+type CasoAbs = Absurdo & { id: string; v: number }
+function Absurdos({ d }: { d: PenteFinoDados }) {
+  const todos = useMemo<CasoAbs[]>(() => (d.filtro?.absurdos ?? []).map((a, k) => ({ ...a, regra: (a.regra in REGRA_ABS ? a.regra : 'luxo') as Absurdo['regra'], titulo: String(a.titulo ?? ''), orgao: String(a.orgao ?? ''), detalhe: String(a.detalhe ?? ''), id: `a:${k}:${a.orgao}:${String(a.titulo ?? '').slice(0, 40)}`, v: n0(a.valor) }))
+    .sort((x, y) => y.v - x.v), [d])
+  const [regra, setRegra] = useState<keyof typeof REGRA_ABS | ''>('')
+  const [sel, setSel] = useState<string | null>(null)
+  const lista = regra ? todos.filter((a) => a.regra === regra) : todos
+  const pos = lista.findIndex((a) => a.id === sel)
+  const atual = pos >= 0 ? lista[pos] : null
+  const ir = (k: number) => { const n = lista[Math.max(0, Math.min(lista.length - 1, pos + k))]; if (n) setSel(n.id) }
+  if (!todos.length) return <section className="pf-cc"><div className="pf-cart pf-cc-vazio"><Icone n="olho" t={26} /><p>Nenhum gasto absurdo achado até agora. O robô confere de novo na próxima rodada.</p></div></section>
+  const total = todos.reduce((t, a) => t + a.v, 0)
+  return (
+    <section className="pf-cc pf-ab">
+      <div className="pf-cc-cab"><h2>{num(todos.length)} {todos.length === 1 ? 'gasto que não devia ter sido feito' : 'gastos que não deviam ter sido feitos'}</h2><p className="pf-sub">{reais(total)} no período · do mais absurdo para o menos</p></div>
+      <Filtros nomes={REGRA_ABS} conta={contar(todos)} total={todos.length} sel={regra} mudar={(k) => { setRegra(k); setSel(null) }} />
+      <div className="pf-cc-grade">
+        {lista.map((a) => <article key={a.id} className={'pf-ab-c ' + a.regra + (atual?.id === a.id ? ' on' : '')}>
+          <span className="pf-ab-tag">{REGRA_ABS[a.regra]}</span>
+          <h3 title={a.titulo}>{a.titulo}</h3>
+          <p className="pf-sub pf-ab-org">{cap(a.orgao)}</p>
+          <b className="pf-ab-num">{a.palavra || (a.v ? reais(a.v) : REGRA_ABS[a.regra])}</b>
+          <div className="pf-cc-pe"><button type="button" className="pf-cc-ver" onClick={() => setSel(a.id)} aria-label={`Ver o caso ${a.titulo}`}>Ver o caso<Icone n="seta" t={14} /></button>{a.palavra && a.v > 0 && <span className="pf-ab-v">{reais(a.v)}</span>}</div>
+        </article>)}
+      </div>
+      {atual && <Gaveta pos={pos} total={lista.length} ir={ir} fechar={() => setSel(null)}><CasoAbsurdo a={atual} d={d} /></Gaveta>}
+    </section>
+  )
+}
+function CasoAbsurdo({ a, d }: { a: CasoAbs; d: PenteFinoDados }) {
+  const linhas: [string, string][] = [['Órgão', cap(a.orgao)], ['O que chama atenção', a.palavra ?? ''], ['Valor', a.v ? reaisCheio(a.v) : ''], ['Processo', a.processo ?? ''], ['Fonte', a.fonte ?? '']]
+  const base = { tipo: 'pente' as const, ref: 'ab:' + a.id, nome: a.titulo, origem: 'Pente-fino · gastos absurdos' }
+  return (
+    <article className={'pf-dossie pf-tri-dossie pf-ab-caso ' + a.regra} aria-live="polite">
+      <div className="pf-chips"><span className="pf-ab-tag">{REGRA_ABS[a.regra]}</span></div>
+      <h2>{a.titulo}</h2>
+      <div className="pf-tri-valor"><b className="pf-valor pf-ab-num">{a.palavra || (a.v ? reaisCheio(a.v) : REGRA_ABS[a.regra])}</b>{a.palavra && a.v > 0 && <p className="pf-sub">{reaisCheio(a.v)}</p>}</div>
+      <dl className="pf-caso-dl">{linhas.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+      {a.detalhe && <div className="pf-tri-ind"><h3>Por que chamou atenção</h3><ul><li className="grave"><span>{a.detalhe}</span></li></ul></div>}
+      <div className="pf-acoes pf-tri-acoes">
+        <button className="pf-btn" onClick={() => imprimirCaso(d, a.titulo, [['Tipo', REGRA_ABS[a.regra]], ...linhas], [['Por que chamou atenção', a.detalhe]])}><Icone n="baixar" t={16} />Baixar dossiê</button>
+        {quemCentral && <BotaoCentral classe="pf-btn" onde="pente-gasto" quem={quemCentral.quem} ler={() => lerPente('grave', a.v ? reais(a.v) : REGRA_ABS[a.regra])} base={base} />}
+      </div>
+    </article>
+  )
+}
+
+/* ---------- Outras fontes (modelo A "Por fonte") ---------- */
+type Fonte = 'pncp' | 'diario' | 'tce' | 'tesouro'
+const FONTES: [Fonte, string, string, string][] = [
+  ['pncp', 'PNCP', 'Compras e contratos publicados', 'Compras e contratos que o próprio órgão publicou no Portal Nacional de Contratações Públicas'],
+  ['diario', 'Diário Oficial', 'Extratos de contrato', 'Extratos de contrato publicados no Diário Oficial'],
+  ['tce', 'TCE-AL', 'Decisões do Tribunal de Contas', 'Decisões do Tribunal de Contas sobre o cliente: cautelar, irregular, multa e representação'],
+  ['tesouro', 'Tesouro', 'Balanço comparado com lugares parecidos', 'Balanço anual entregue ao Tesouro Nacional, comparado por habitante e com o ano anterior'],
+]
+function OutrasFontes({ d, fonte, mudar, irMesa }: { d: PenteFinoDados; fonte: Fonte; mudar: (f: Fonte) => void; irMesa: (f: Foco) => void }) {
+  const porFonte = useMemo(() => {
+    const com = d.itens.filter((i) => i.flags.length).sort((a, b) => b.risco - a.risco || b.valor - a.valor)
+    return { pncp: com.filter((i) => !i.origem), diario: com.filter((i) => i.origem === 'diario'), tce: com.filter((i) => i.origem === 'tce') }
+  }, [d.itens])
+  const nTesouro = d.gastos?.itens.filter((g) => g.sinais.length).length ?? 0
+  const conta: Record<Fonte, number> = { pncp: porFonte.pncp.length, diario: porFonte.diario.length, tce: porFonte.tce.length, tesouro: nTesouro }
+  const [sel, setSel] = useState<string | null>(null)
+  const lista = fonte === 'tesouro' ? [] : porFonte[fonte]
+  const pos = lista.findIndex((i) => i.id === sel)
+  const atual = pos >= 0 ? lista[pos] : null
+  const ir = (k: number) => { const n = lista[Math.max(0, Math.min(lista.length - 1, pos + k))]; if (n) { setSel(n.id); setTimeout(() => document.getElementById('pf-of-' + n.id)?.scrollIntoView({ block: 'nearest' }), 20) } }
+  const [, nome, , desc] = FONTES.find(([f]) => f === fonte) ?? FONTES[0]
+  return (
+    <section className="pf-of">
+      <nav className="pf-of-l" aria-label="Fontes">
+        {FONTES.map(([f, n, sub]) => <button type="button" key={f} className={'pf-of-f ' + f + (fonte === f ? ' on' : '')} aria-pressed={fonte === f} onClick={() => { mudar(f); setSel(null) }}>
+          <span className="pf-of-fn"><i aria-hidden="true" />{n}<b>{num(conta[f])}</b></span><small>{sub}</small>
+        </button>)}
+      </nav>
+      <div className="pf-of-m">
+        <div className="pf-cc-cab"><h2>{nome}{fonte !== 'tesouro' && ` · ${num(lista.length)} ${lista.length === 1 ? 'caso' : 'casos'}`}</h2><p className="pf-sub">{desc}</p></div>
+        {fonte === 'tesouro' ? <Gastos d={d} /> : <div className="pf-of-lista" role="listbox" aria-label={`Casos de ${nome}`}>
+          {lista.slice(0, 300).map((i) => <button key={i.id} id={'pf-of-' + i.id} type="button" role="option" aria-selected={atual?.id === i.id} className={'pf-of-it' + (atual?.id === i.id ? ' on' : '')} onClick={() => setSel(i.id)}>
+            <Nota v={i.risco} nivel={i.nivel} />
+            <span className="pf-of-t"><b>{i.objeto}</b><small>{cap(i.sec_nome)}</small></span>
+            <span className="pf-of-a"><span className={'pf-chip ' + i.nivel}>{i.flags[0]?.nome}</span>{i.flags.length > 1 && <small>+{i.flags.length - 1}</small>}</span>
+            <span className="pf-it-v">{reais(i.valor)}</span>
+          </button>)}
+          {!lista.length && <p className="pf-sub pf-tri-nada">Nenhum caso com alerta nesta fonte.</p>}
+        </div>}
+      </div>
+      {atual && <Gaveta pos={pos} total={lista.length} ir={ir} fechar={() => setSel(null)}><Dossie i={atual} d={d} irMesa={irMesa} /></Gaveta>}
     </section>
   )
 }

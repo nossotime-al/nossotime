@@ -12,6 +12,7 @@ jobs:
         with: { node-version: 22 }
       - run: npm ci --no-audit --no-fund
       - run: sed -i 's/^function Mesa(/export function Mesa(/' src/telas/PenteFino.tsx
+      - run: sed -i -e 's/^function ForaDaCurva(/export function ForaDaCurva(/' -e 's/^function Absurdos(/export function Absurdos(/' -e 's/^function OutrasFontes(/export function OutrasFontes(/' src/telas/PenteFino.tsx
       - run: npx vite build scripts/foto-pente --outDir /tmp/site --emptyOutDir
       - run: |
           npm i --no-save --no-audit --no-fund --prefix /tmp/pw playwright@1.63.0
