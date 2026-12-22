@@ -18,6 +18,15 @@ admin.initializeApp({ credential: conta ? admin.credential.cert(JSON.parse(conta
   const { problemasDaRodada } = require('./pente-fino-conferir')
   const ps = problemasDaRodada(vigias, desde)
   for (const inst of insts) { const p = vigias[inst].portal; if (p) console.log(`${inst}: portal ${p.ok ? `ok, ${p.meses_pagos || 0} meses de pagamentos, ${p.contratos || 0} contratos` : `fechado (${p.motivo || p.erro})`}`) }
+  // 22/12 (dono: "trazer os números de cada aba"): quantos casos cada aba tem depois da rodada (só contagens, nenhum dado de cliente)
+  for (const inst of insts) {
+    const ler = (k) => admin.database().ref(`pentefino/${inst}/${k}`).get().then((s) => s.val())
+    const [itens, filtro, curva, semRegra] = await Promise.all(['itens', 'filtro', 'curva', 'sem_regra'].map(ler))
+    const lista = Array.isArray(itens) ? itens : Object.values(itens || {})
+    const portal = lista.filter((i) => i && (i.origem === 'portal' || i.origem === 'pagamentos'))
+    const n = (x) => (Array.isArray(x) ? x.length : Object.keys(x || {}).length)
+    console.log(`${inst}: Mesa ${portal.length} (graves ${portal.filter((i) => i.nivel === 'grave').length}), Fora da curva ${n(curva && curva.itens) + n(filtro && filtro.curva)}, Gastos absurdos ${n(filtro && filtro.absurdos)}, Sem alerta ${n(semRegra && semRegra.itens)}, Outras fontes ${lista.length - portal.length}`)
+  }
   const lidos = insts.filter((i) => vigias[i].portal && vigias[i].portal.tentado_em >= desde).length
   if (!ps.length) { console.log(lidos ? `conferência: os ${lidos} portais lidos nesta rodada abriram` : 'conferência: nenhum portal foi lido nesta rodada'); process.exit(lidos ? 0 : 1) }
   const { avisarDono } = require('./dono-aviso')

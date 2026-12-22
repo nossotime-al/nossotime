@@ -1723,6 +1723,7 @@ await import('../src/chamada/trava.mjs')
   const fl = tentar(() => req('../functions/pente-fino-filtro.js')), cv = tentar(() => req('../functions/pente-fino-curva.js')), pt = tentar(() => req('../functions/pente-fino-portal.js'))
   const fn = ler('functions/pente-fino.js'), en = ler('functions/pente-fino-entrada.js')
   const q = fl && fl.quantidadeDoObjeto('AQUISIÇÃO DE 35 UNIDADES DE VEÍCULOS TIPO PICKUP')
+  trava('Pente-fino: a conferência mostra quantos casos cada aba tem (só contagens)', /Mesa \$\{portal\.length\}/.test(ler('functions/pente-fino-conferir-rodar.js')) && /Gastos absurdos \$\{n\(filtro && filtro\.absurdos\)\}/.test(ler('functions/pente-fino-conferir-rodar.js')) && /so_conferir/.test(ler('.github/workflows/pente-fino.yml')))
   trava('Pente-fino: filtro forte (objeto, empresa, quantidade, 4 critérios da curva, 2x e R$ 50 mil, cruzamentos do portal)', Boolean(fl && cv && pt)
     && fl.VEZES_CURVA === 2 && fl.MIN_CURVA === 50e3 && fl.MIN_ABSURDO === 50e3 && cv.VEZES === 2 && cv.MINIMO.estado === 50e3 && cv.MINIMO.municipio === 50e3
     && q && q.q === 35 && /veiculo/.test(q.item) && fl.sem('picanha e vinhos').match(fl.LUXO) && !fl.sem('relogio de ponto').match(fl.LUXO)
