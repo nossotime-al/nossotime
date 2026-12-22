@@ -68,25 +68,22 @@ await t('só o dono abre', async () => {
   assert.equal((await chamar('entrarComo', { acao: 'abrir', alvo: 'ana', app: 'op', org: 'ORG1', pin: '123456' }, 'tDonoSemVerificar')).status, 403)
   assert.equal((await chamar('entrarComo', { acao: 'abrir', alvo: 'ana', app: 'op', org: 'ORG1', pin: '123456' }, '')).status, 401)
 })
-await t('senha errada não abre e conta tentativa', async () => {
-  const r = await chamar('entrarComo', { acao: 'abrir', alvo: 'ana', app: 'op', org: 'ORG1', pin: '000000' }, 'tDono')
-  assert.equal(r.status, 403); assert.match(r.json.erro, /errada/); assert.equal(ler('seguranca/pin_erros/DONO').n, 1)
-  assert.equal(ler('seguranca/espelho'), undefined)
+await t('pacotão item 6: abre direto, sem senha, e não mexe nas tentativas da senha', async () => {
+  const r = await chamar('entrarComo', { acao: 'abrir', alvo: 'ana', app: 'op', org: 'ORG1' }, 'tDono')
+  assert.equal(r.status, 200); assert.equal(ler('seguranca/pin_erros/DONO'), undefined)
+  gravar('seguranca/espelho', null); gravar('seguranca/espelho_ativo', null); gravar(`passes/${r.json.codigo}`, null)
 })
-await t('a senha da pessoa não serve', async () => {
-  assert.equal((await chamar('entrarComo', { acao: 'abrir', alvo: 'ana', app: 'op', org: 'ORG1', pin: '999999' }, 'tDono')).status, 403)
-})
-await t('pessoa fora da secretaria, bloqueada ou o próprio dono: recusa sem gastar tentativa', async () => {
-  const antes = ler('seguranca/pin_erros/DONO').n
+await t('pessoa fora da secretaria, bloqueada ou o próprio dono: recusa', async () => {
+  const antes = ler('seguranca/pin_erros/DONO')?.n
   assert.equal((await chamar('entrarComo', { acao: 'abrir', alvo: 'ana', app: 'op', org: 'OUTRA', pin: '000000' }, 'tDono')).status, 404)
   assert.equal((await chamar('entrarComo', { acao: 'abrir', alvo: 'beto', app: 'op', org: 'ORG1', pin: '000000' }, 'tDono')).status, 409)
   assert.equal((await chamar('entrarComo', { acao: 'abrir', alvo: 'DONO', app: 'op', org: 'ORG1', pin: '000000' }, 'tDono')).status, 400)
   assert.equal((await chamar('entrarComo', { acao: 'abrir', alvo: '../x', app: 'op', org: 'ORG1', pin: '123456' }, 'tDono')).status, 400)
-  assert.equal(ler('seguranca/pin_erros/DONO').n, antes)
+  assert.equal(ler('seguranca/pin_erros/DONO')?.n, antes)
 })
 let codigo, espelho
 await t('abre: passe marcado, registro e entrada aberta', async () => {
-  const r = await chamar('entrarComo', { acao: 'abrir', alvo: 'ana', app: 'op', org: 'ORG1', pin: '123456' }, 'tDono')
+  const r = await chamar('entrarComo', { acao: 'abrir', alvo: 'ana', app: 'op', org: 'ORG1' }, 'tDono')
   assert.equal(r.status, 200); codigo = r.json.codigo; assert.match(codigo, /^[a-f0-9]{48}$/)
   const p = ler(`passes/${codigo}`); assert.equal(p.uid, 'ana'); espelho = p.espelho
   assert.equal(espelho.por, 'DONO'); assert.ok(espelho.ate - Date.now() > 59 * 60e3 && espelho.ate - Date.now() <= 60 * 60e3)

@@ -201,34 +201,34 @@ const FONTES = [
   // Item 2 da varredura (dono aprovou 16/12): obras federais (Obrasgov.br). Todos veem; o secretário só as da área dele.
   { id: 'obras', nome: 'Obras federais', icone: 'contas', assunto: 'Obras e cidade' },
   // Item 7 da varredura (dono aprovou 16/12): chuva e defesa civil (INMET, CEMADEN e reconhecimentos), junto de Obras e cidade.
-  { id: 'chuva', nome: 'Chuva e defesa civil', icone: 'alerta', assunto: 'Obras e cidade' },
-  { id: 'risco', nome: 'Áreas de risco (deslizamento e inundação)', icone: 'alerta', assunto: 'Obras e cidade' },
-  { id: 'seca', nome: 'Seca do mês', icone: 'alerta', assunto: 'Obras e cidade' },
-  { id: 'queimadas', nome: 'Focos de queimada', icone: 'alerta', assunto: 'Obras e cidade' },
+  { id: 'chuva', nome: 'Chuva e defesa civil', icone: 'alerta', areas: ['urbanismo', 'saneamento'], assunto: 'Obras e cidade' },
+  { id: 'risco', nome: 'Áreas de risco (deslizamento e inundação)', icone: 'alerta', areas: ['urbanismo', 'saneamento'], assunto: 'Obras e cidade' },
+  { id: 'seca', nome: 'Seca do mês', icone: 'alerta', areas: ['agricultura', 'gestao-ambiental'], assunto: 'Obras e cidade' },
+  { id: 'queimadas', nome: 'Focos de queimada', icone: 'alerta', areas: ['gestao-ambiental', 'agricultura'], assunto: 'Obras e cidade' },
   // Mapa da gestão (dono 20/12): cobertura do solo e desmatamento por cidade (MapBiomas)
-  { id: 'mapbiomas', nome: 'Cobertura do solo e desmatamento', icone: 'alerta', assunto: 'Obras e cidade' },
+  { id: 'mapbiomas', nome: 'Cobertura do solo e desmatamento', icone: 'alerta', areas: ['gestao-ambiental', 'agricultura', 'urbanismo'], assunto: 'Obras e cidade' },
   // Mapa da gestão, Mobilidade (20/12)
-  { id: 'frota', nome: 'Frota de veículos', icone: 'grafico', assunto: 'Mobilidade' },
-  { id: 'transito', nome: 'Mortes no trânsito', icone: 'alerta', assunto: 'Mobilidade' },
+  { id: 'frota', nome: 'Frota de veículos', icone: 'grafico', areas: ['transporte'], assunto: 'Mobilidade' },
+  { id: 'transito', nome: 'Mortes no trânsito', icone: 'alerta', areas: ['transporte', 'seguranca-publica'], assunto: 'Mobilidade' },
   // Mapa da gestão (dono 20/12): acidentes nas rodovias federais (PRF, dados abertos)
-  { id: 'rodovias', nome: 'Acidentes nas rodovias federais', icone: 'alerta', assunto: 'Mobilidade' },
+  { id: 'rodovias', nome: 'Acidentes nas rodovias federais', icone: 'alerta', areas: ['transporte', 'seguranca-publica'], assunto: 'Mobilidade' },
   // Mapa da gestão, Habitação e Saneamento (20/12): Censo 2022
-  { id: 'favelas', nome: 'Favelas e comunidades urbanas', icone: 'equipe', assunto: 'Habitação' },
-  { id: 'moradia', nome: 'Moradia precária', icone: 'equipe', assunto: 'Habitação' },
-  { id: 'mcmv', nome: 'Minha Casa, Minha Vida', icone: 'equipe', assunto: 'Habitação' },
-  { id: 'saneamento', nome: 'Água, esgoto e lixo nas casas', icone: 'grafico', assunto: 'Saneamento' },
-  { id: 'aguaesgoto', nome: 'Água e esgoto da rede', icone: 'grafico', assunto: 'Saneamento' },
-  { id: 'agua', nome: 'Qualidade da água de beber', icone: 'grafico', assunto: 'Saneamento' },
+  { id: 'favelas', nome: 'Favelas e comunidades urbanas', icone: 'equipe', areas: ['urbanismo', 'assistencia-social'], assunto: 'Habitação' },
+  { id: 'moradia', nome: 'Moradia precária', icone: 'equipe', areas: ['urbanismo', 'assistencia-social'], assunto: 'Habitação' },
+  { id: 'mcmv', nome: 'Minha Casa, Minha Vida', icone: 'equipe', areas: ['urbanismo', 'assistencia-social'], assunto: 'Habitação' },
+  { id: 'saneamento', nome: 'Água, esgoto e lixo nas casas', icone: 'grafico', areas: ['saneamento', 'saude', 'urbanismo'], assunto: 'Saneamento' },
+  { id: 'aguaesgoto', nome: 'Água e esgoto da rede', icone: 'grafico', areas: ['saneamento', 'urbanismo'], assunto: 'Saneamento' },
+  { id: 'agua', nome: 'Qualidade da água de beber', icone: 'grafico', areas: ['saneamento', 'saude'], assunto: 'Saneamento' },
   // Mapa da gestão (20/12): praias próprias e impróprias para banho (IMA-AL)
-  { id: 'praias', nome: 'Praias próprias para banho', icone: 'grafico', assunto: 'Saneamento' },
-  { id: 'lixo', nome: 'Lixo e limpeza urbana', icone: 'grafico', assunto: 'Saneamento' },
+  { id: 'praias', nome: 'Praias próprias para banho', icone: 'grafico', areas: ['saneamento', 'gestao-ambiental', 'saude'], assunto: 'Saneamento' },
+  { id: 'lixo', nome: 'Lixo e limpeza urbana', icone: 'grafico', areas: ['saneamento', 'urbanismo'], assunto: 'Saneamento' },
   // Sugestão 26 (dono escolheu a opção A, 15/12): emprego com carteira (Novo Caged), o mês primeiro. Gabinete e Trabalho.
   // Mapa da gestão (20/12): cultura, esporte e agropecuária pela MUNIC/ESTADIC do IBGE
-  { id: 'cultura', nome: 'Cultura: órgão, plano, conselho e fundo', icone: 'livro', assunto: 'Cultura e esporte' },
-  { id: 'rouanet', nome: 'Lei Rouanet: projetos culturais', icone: 'livro', assunto: 'Cultura e esporte' },
+  { id: 'cultura', nome: 'Cultura: órgão, plano, conselho e fundo', icone: 'livro', areas: ['cultura'], assunto: 'Cultura e esporte' },
+  { id: 'rouanet', nome: 'Lei Rouanet: projetos culturais', icone: 'livro', areas: ['cultura'], assunto: 'Cultura e esporte' },
   // Mapa da gestão (dono 20/12): patrimônio tombado pelo IPHAN
-  { id: 'patrimonio', nome: 'Patrimônio tombado (IPHAN)', icone: 'livro', assunto: 'Cultura e esporte' },
-  { id: 'esporte', nome: 'Esporte: órgão, programas e estrutura', icone: 'alvo', assunto: 'Cultura e esporte' },
+  { id: 'patrimonio', nome: 'Patrimônio tombado (IPHAN)', icone: 'livro', areas: ['cultura'], assunto: 'Cultura e esporte' },
+  { id: 'esporte', nome: 'Esporte: órgão, programas e estrutura', icone: 'alvo', areas: ['desporto-e-lazer'], assunto: 'Cultura e esporte' },
   { id: 'agro', nome: 'Agropecuária: produção e apoio ao produtor', icone: 'grafico', areas: ['agricultura'], assunto: 'Agricultura' },
   { id: 'paa', nome: 'Agricultura familiar: PAA e cisternas', icone: 'grafico', areas: ['agricultura'], assunto: 'Agricultura' },
   { id: 'credito', nome: 'Crédito rural (Pronaf e outros)', icone: 'dinheiro', areas: ['agricultura'], assunto: 'Agricultura' },
@@ -249,7 +249,7 @@ const FONTES = [
   // Mapa da gestão (21/12): internet fixa (Anatel)
   { id: 'internet', nome: 'Internet fixa (banda larga)', icone: 'grafico', areas: ['trabalho'], assunto: 'Economia e população' },
   // Mapa da gestão (21/12): falta de luz (ANEEL)
-  { id: 'energia', nome: 'Falta de luz', icone: 'alerta', assunto: 'Economia e população' },
+  { id: 'energia', nome: 'Falta de luz', icone: 'alerta', areas: ['trabalho', 'urbanismo'], assunto: 'Economia e população' },
   { id: 'turismo', nome: 'Turismo: hotéis, agências e guias', icone: 'grafico', areas: ['trabalho'], assunto: 'Economia e população' },
   { id: 'ibge', nome: 'Dados do IBGE', icone: 'grafico', assunto: 'Economia e população' },
   // Mapa da gestão (dono 20/12): índices de qualidade de vida e desenvolvimento sustentável, robôs dos relatórios oficiais
@@ -258,8 +258,12 @@ const FONTES = [
   { id: 'mais', nome: 'Mais fontes', icone: 'mais', breve: true },
 ] as const
 type Fonte = (typeof FONTES)[number]
-/** Quadro só da área: Educação (INEP) para o Secretário de Educação, DATASUS para o de Saúde; Prefeito, Governador e Gabinete veem todos. */
-const vePara = (f: Fonte, area: string | null) => !('areas' in f) || area == null || (f.areas as readonly string[]).includes(area)
+/** Quadros que já recortam pela pasta (o dinheiro, as contas e as compras só da área de quem vê): toda secretaria vê, só a parte dela. */
+const POR_AREA = ['emendas', 'emendaspix', 'convenios', 'transferencias', 'repasses', 'siconfi', 'compras', 'cauc', 'obras', 'beneficios']
+/** Quadro só da área (dono 22/12, pacotão item 10: "cada cliente so ver os dados publicos referente a eles"): Prefeito, Governador,
+ *  gabinetes e supersecretaria (area null) veem todos; a secretaria vê só os quadros da área dela e a parte dela dos quadros que
+ *  recortam pela pasta. Antes, quadro sem área marcada aparecia para todas as secretarias. */
+const vePara = (f: Fonte, area: string | null) => area == null || POR_AREA.includes(f.id) || ('areas' in f && (f.areas as readonly string[]).includes(area))
 /** Páginas de dados do painel (dono 08/12: uma página para cada dado, 4, 5, 6...): só as fontes que a pessoa vê, sem as "em breve". */
 export const fontesDados = (area: string | null) => FONTES.filter((f) => !('breve' in f) && f.id !== 'metas' && vePara(f, area)).map((f) => ({ id: f.id as string, nome: f.nome as string, icone: f.icone as string, assunto: ('assunto' in f ? f.assunto : '') as string }))
 

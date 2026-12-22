@@ -205,7 +205,8 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   // mesmo marcados antes como Gabinete ou sendo o dono logado com perfil de Secretário. Só Prefeito/Governador, Vice, Gabinete deles
   // e o dono entrando como visitante (sem perfil no órgão) veem todas.
   // B2-16: visitando uma secretaria, o chefe vê a tela dela como o Secretário (sem o Modo Prefeitura)
-  const verTodas = !eu.visita && (doGabinete || Boolean(eu.prefeito) || Boolean(eu.dono && eu.visitante))
+  // Dono 22/12: o Time ADM numa secretaria vê só aquela secretaria; todas as secretarias, só no gabinete ou na super secretaria
+  const verTodas = !eu.visita && (doGabinete || Boolean(eu.prefeito) || admNoTopo)
   const gabinete = doGabinete || (marcadoGab && verTodas)
   useEffect(() => { void garantirGabinete(eu, governanca) }, [eu.id, eu.tipo, governanca])
   const [secs, setSecs] = useState<{ org: string; nome: string }[]>([])
@@ -229,7 +230,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   const [modeloCliente, setModeloCliente] = useState<number | null>(null)
   useEffect(() => onValue(ref(db, `orgaos/${ORG}/config/modelo`), (s) => setModeloCliente(typeof s.val() === 'number' ? (s.val() as number) : null), () => undefined), [])
   const enviaAvisos = podeEnviarAviso(eu, ORG, gabOrg, modeloCliente) || (governanca && !eu.visita)
-  const doGabineteNoOrgao = (doGabinete && ORG === gabOrg) || (governanca && !eu.visita) || Boolean(eu.dono && eu.visitante)
+  const doGabineteNoOrgao = (doGabinete && ORG === gabOrg) || (governanca && !eu.visita) || admNoTopo
   const cargoAviso = eu.dono ? 'Equipe Nosso Time' : ehGabinetePrefeito(eu.tipo) ? nomeTipo(eu.tipo) : `Secretário(a) · ${nomeOrg}`
 
   useEffect(() => escutarItens(eu.id, veTudo, setItens), [eu.id, veTudo])
@@ -347,7 +348,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   const reunioesPend = pendentesDeResposta(eu, reunioes).length
   // dono 15/12: proteção contra prints em todas as telas (menos o dono)
   const protecao = <ProtecaoTela dono={Boolean(eu.dono)} nome={eu.nome} orgao={ORG} />
-  if ((rota === 'telao' || rota === 'sala') && (veTudo || gabinete)) return <>{protecao}<Sala key={rota} cheia={rota === 'telao'} itens={itens} membros={membros} marca={marca} nomeOrg={nomeOrg} gabinete={gabinete || Boolean(eu.dono && eu.visitante)} todas={modoPrefeitura} /></>
+  if ((rota === 'telao' || rota === 'sala') && (veTudo || gabinete)) return <>{protecao}<Sala key={rota} cheia={rota === 'telao'} itens={itens} membros={membros} marca={marca} nomeOrg={nomeOrg} gabinete={gabinete || admNoTopo} todas={modoPrefeitura} /></>
   return (
     <div className="app" data-lateral={lateral}>
       {protecao}

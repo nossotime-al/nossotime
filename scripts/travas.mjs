@@ -1424,8 +1424,9 @@ await import('../src/chamada/trava.mjs')
 {
   const ch = ler('src/telas/ChuvaDefesaCivil.tsx'), dt = ler('src/telas/DadosTela.tsx'), cj = ler('functions/chuva-defesa-civil.js'), al = ler('functions/alertas.js')
   const ob = dt.indexOf("{ id: 'obras', nome: 'Obras federais'")
-  trava('Chuva e defesa civil: quadro junto de Obras e cidade, todos veem, status, página, análise e alertas',
-    ob > 0 && dt.slice(ob).indexOf("{ id: 'chuva', nome: 'Chuva e defesa civil', icone: 'alerta', assunto: 'Obras e cidade' }") > 0
+  // dono 22/12 (pacotão item 10): só o topo e as pastas da área (obras e saneamento) veem; antes todos viam
+  trava('Chuva e defesa civil: quadro junto de Obras e cidade, topo e pastas de obras e saneamento veem, status, página, análise e alertas',
+    ob > 0 && dt.slice(ob).indexOf("{ id: 'chuva', nome: 'Chuva e defesa civil', icone: 'alerta', areas: ['urbanismo', 'saneamento'], assunto: 'Obras e cidade' }") > 0
     && dt.slice(ob).indexOf("{ id: 'chuva'") < dt.slice(ob).indexOf("assunto: 'Economia e população'")
     && /if \(id === 'chuva'\) return statusChuva\(ch\)/.test(dt) && /\{atual === 'chuva' && <PainelChuva d=\{ch\} \/>\}/.test(dt)
     && /QUADROS\.chuva = \['chuva_defesa_civil'\]/.test(ler('functions/ia.js')) && /chuva: \['chuva_defesa_civil'\]/.test(ler('src/telas/Painel.tsx')))
@@ -1734,6 +1735,25 @@ await import('../src/chamada/trava.mjs')
     && /role="option"[^\n]*onClick=\{\(\) => \{ setSel\(i\.id\)/.test(pf))
 }
 
+// Dono 22/12: "secretarias ainda ver todas as secetarias" e "cada cliente so ver os dados publicos referente a eles". Causas: o Time ADM
+// numa secretaria ganhava a visão de todas as secretarias (verTodas pelo dono), e quadro de dados sem área marcada aparecia para toda pasta.
+{
+  const app = ler('src/App.tsx'), dt = ler('src/telas/DadosTela.tsx')
+  trava('Secretaria (e o Time ADM dentro dela) vê só a própria secretaria; todas, só no gabinete ou na super secretaria',
+    /const verTodas = !eu\.visita && \(doGabinete \|\| Boolean\(eu\.prefeito\) \|\| admNoTopo\)/.test(app) && !/eu\.dono && eu\.visitante/.test(app)
+    && /const doGabineteNoOrgao = \(doGabinete && ORG === gabOrg\) \|\| \(governanca && !eu\.visita\) \|\| admNoTopo/.test(app))
+  // cada quadro de dados: quem não é do topo vê só os da área dele (ou os que recortam pela pasta)
+  const fontes = [...dt.matchAll(/\{ id: '([a-z0-9]+)', nome: '[^']*', icone: '[^']*'(, areas: \[[^\]]*\])?/g)].map((m) => ({ id: m[1], areas: m[2] ? [...m[2].matchAll(/'([^']+)'/g)].map((x) => x[1]) : null }))
+  const porArea = (dt.match(/const POR_AREA = \[([^\]]*)\]/) || [, ''])[1].match(/'([^']+)'/g)?.map((x) => x.slice(1, -1)) ?? []
+  const vazam = fontes.filter((f) => f.id !== 'metas' && !f.areas && !porArea.includes(f.id))
+  const pastas = ['saude', 'educacao', 'assistencia-social', 'cultura', 'urbanismo', 'org:secretaria-qualquer']
+  const vePara = (f, area) => area == null || porArea.includes(f.id) || (f.areas ?? []).includes(area)
+  const outras = pastas.flatMap((a) => fontes.filter((f) => f.id !== 'metas' && vePara(f, a) && f.areas && !f.areas.includes(a) && !porArea.includes(f.id)).map((f) => a + ':' + f.id))
+  trava('Dados públicos: cada pasta vê só os quadros dela (quadro sem área é só do topo: ' + vazam.length + ')',
+    /const vePara = \(f: Fonte, area: string \| null\) => area == null \|\| POR_AREA\.includes\(f\.id\) \|\| \('areas' in f && \(f\.areas as readonly string\[\]\)\.includes\(area\)\)/.test(dt)
+    && fontes.length > 50 && outras.length === 0)
+}
+
 // Dono 22/12: "Item 4: cada secretaria só com a própria pasta. isso nao ta funcionando". Causa: a entrada do Time ADM no cliente
 // usa a conta do dono, e o dono contava como topo (lugar inteiro) em qualquer secretaria, no app e no servidor.
 {
@@ -1772,6 +1792,14 @@ await import('../src/chamada/trava.mjs')
   const visivel = (t) => semComentario(t).replace(/className="[^"]*"|n="ia"|\bIA\w|\w+IA\b/g, '')
   const comIa = [...andar('src'), 'functions/comandoVoz.js', 'functions/espelho.js', 'functions/etapas.js'].filter((f) => /\bIA\b|[Ii]ntelig[eê]ncia [Aa]rtificial/.test(visivel(ler(f))))
   trava('Nenhum texto da tela fala em "IA" (quem faz é o Nosso Time)' + (comIa.length ? ' — em: ' + comIa.join(', ') : ''), comIa.length === 0)
+}
+
+// Pacotão item 6 (dono 21/12): entrar como a pessoa pelo Time ADM abre direto numa aba nova, sem pedir a senha de 6 dígitos;
+// continua só para o dono e cada entrada fica no registro (seguranca/espelho).
+{
+  const es = ler('functions/espelho.js'), ab = trecho('functions/espelho.js', 'async function abrir(', '\n}')
+  trava('Entrar como a pessoa: direto, sem senha, só o dono e com registro', /if \(!ehDono\(u\)\) throw erro\(403/.test(ab) && !/pin/i.test(ab)
+    && /\[`seguranca\/espelho\/\$\{id\}`\]: \{/.test(ab) && /await conferirPin\(db, e\.por, corpo\.pin\)/.test(es))
 }
 
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }

@@ -34,7 +34,7 @@ type Gasto = { elemento: number; nome: string; nome_oficial: string; valor: numb
 /** Leitura em partes do portal (dono 21/12): quanto já foi lido, o que cada dia leu e em quantos dias termina. */
 type Leitura = { unidade?: string; total: number; lidos: number; pct: number; pct_dia: number; dias_para_terminar: number | null; rodadas: { dia: number; meses: number }[] }
 function textoLeitura(l: Leitura) {
-  const de = l.unidade === 'edições' ? 'das edições desde dez/2025' : 'dos meses desde dez/2025'
+  const de = l.unidade === 'edições' ? 'das edições desde dez/2025' : l.unidade === 'dias' ? 'dos dias de diário desde dez/2025' : 'dos meses desde dez/2025'
   if (l.pct >= 100) return `Leitura completa: 100% ${de}.`
   const fim = l.dias_para_terminar ? ` No ritmo de ${l.pct_dia}% por dia, termina em ${l.dias_para_terminar} ${l.dias_para_terminar === 1 ? 'dia' : 'dias'}.` : ''
   return `Dados grandes, lidos em partes: ${l.pct}% ${de} já lidos.${fim}`

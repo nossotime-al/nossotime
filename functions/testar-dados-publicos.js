@@ -3508,6 +3508,59 @@ PORTARIA Nº 99 O Secretário resolve designar JOSE DOS SANTOS, matrícula 456, 
   ok(src.includes('diario.coletarDiario(') && src.includes('diario: vigiaDio'), 'o robô do pente-fino lê o Diário e grava o vigia')
 })
 
+teste('pente-fino: Diário Oficial do Município de Maceió (dono 22/12: "Pode, nessa ordem")', async () => {
+  const ok = (c, m) => assert.ok(c, m)
+  const g = require('./pente-fino-sigpub')
+  const d = require('./pente-fino-diario')
+  const pt = require('./pente-fino-portal')
+  const sumula = `Alagoas, 21 de Dezembro de 2026 • Diário Oficial Eletrônico do Município de Maceió • ANO XXXI | Nº 7548
+SÚMULA DO 4º TERMO ADITIVO AO CONTRATO Nº 030/2023 PROCESSO: 5800.96048/2026 CONTRATANTE: SECRETARIA MUNICIPAL DE SAÚDE CONTRATADA: CR OXIGÊNIO GASES E EQUIPAMENTOS LTDA, CNPJ 11.222.333/0001-44 OBJETO: fornecimento de gás medicinal. VALOR: R$ 2.400.000,00 VIGÊNCIA: 13/01/2027 a 13/01/2028
+SÚMULA DO 1º TERMO ADITIVO AO CONTRATO Nº 0265/2025 LOCATÁRIA: SECRETARIA MUNICIPAL DE INFRAESTRUTURA LOCADOR: PEDRO PEDROSA CALADO NETO OBJETO: locação de imóvel. VALOR MENSAL: R$ 33.691,46
+SÚMULA DO CONTRATO Nº 12/2026 firmado entre o Município de Maceió e a empresa LUZ FORTE ILUMINAÇÃO LTDA para manutenção da iluminação pública, no valor de R$ 5.000.000,00.`
+  const r = d.lerEdicao(sumula)
+  ok(r.extratos.length === 3, 'lê "SÚMULA" (Maceió) como lê "EXTRATO" (Estado)')
+  ok(r.extratos[0].contratada === 'CR OXIGÊNIO GASES E EQUIPAMENTOS LTDA' && r.extratos[0].numero === '030/2023' && r.extratos[0].valor === 2400000 && r.extratos[0].tipo === 'aditivo', 'empresa, número e valor da súmula de aditivo')
+  ok(r.extratos[1].contratada === 'PEDRO PEDROSA CALADO NETO' && /INFRAESTRUTURA/.test(r.extratos[1].contratante), 'locador e locatária (aluguel)')
+  ok(r.extratos[2].contratada === 'LUZ FORTE ILUMINAÇÃO LTDA' && r.extratos[2].valor === 5e6, 'súmula em texto corrido: "a empresa ... LTDA"')
+  ok(d.lerEdicao('EXTRATO DO CONTRATO Nº 1/2026 CONTRATADA: X LTDA VALOR: R$ 1,00').extratos.length === 1, 'o Diário do Estado continua lendo "EXTRATO"')
+  // calendário falso: token na página, cookie da visita, JSON por dia (regular e extra)
+  const pedidos = []
+  const buscar = async (url, op = {}) => {
+    pedidos.push({ url, op })
+    if (!op.method) return { ok: true, status: 200, text: async () => '<input type="hidden" id="calendar__token" name="calendar[_token]" value="TOK123">', headers: { getSetCookie: () => ['PHPSESSID=abc; path=/; HttpOnly'] } }
+    const q = new URLSearchParams(op.body)
+    const dia = `${q.get('calendar[year]')}-${String(q.get('calendar[month]')).padStart(2, '0')}-${String(q.get('calendar[day]')).padStart(2, '0')}`
+    const extra = url.endsWith('/extra')
+    const tem = !extra && (dia === '2026-12-21' || dia === '2026-12-18')
+    return { ok: true, status: 200, text: async () => JSON.stringify(tem ? { url_arquivos: 'https://arquivos/', edicao: [{ link_diario: 'ed-' + dia, numero_edicao: dia === '2026-12-21' ? '7548' : '7547' }] } : { error: 'sem edição' }) }
+  }
+  const baixados = []
+  const r1 = await g.coletarSigpub('maceio', { buscar, baixar: async (url) => { baixados.push(url); return { texto: sumula } }, _texto: (b) => b.texto, agora: Date.parse('2026-12-21T15:00:00Z'), cache: { dias: Object.fromEntries(g.diasDoHistorico(Date.parse('2026-12-21T15:00:00Z')).filter((x) => x < '2026-12-15').map((x) => [x, { vazio: true }])) }, pausa: 0 })
+  ok(r1.ok && r1.total === g.diasDoHistorico(Date.parse('2026-12-21T15:00:00Z')).length && r1.lidas === r1.total, 'lê dia a dia de hoje até 01/12/2025 e conta quanto já leu')
+  const post = pedidos.find((p) => p.op.method === 'POST')
+  ok(/calendar%5B_token%5D=TOK123/.test(post.op.body) && post.op.headers.Cookie === 'PHPSESSID=abc', 'manda o token com o cookie da mesma visita')
+  ok(pedidos.some((p) => p.url.endsWith('/materia/calendario/extra')), 'procura também a edição extra do dia')
+  ok(baixados.length === 2 && baixados.includes('https://arquivos/ed-2026-12-21.pdf'), 'baixa só os dias com edição, pelo arquivo que o calendário dá')
+  ok(r1.extratos.length === 6 && r1.extratos.every((x) => x.link && x.dia && x.edicao), 'cada súmula leva o dia, o número e o arquivo da edição')
+  baixados.length = 0
+  const r2 = await g.coletarSigpub('maceio', { buscar, baixar: async (url) => { baixados.push(url); return { texto: sumula } }, _texto: (b) => b.texto, agora: Date.parse('2026-12-21T20:00:00Z'), cache: { dias: r1.dias }, pausa: 0 })
+  ok(r2.ok && baixados.length === 0, 'na rodada seguinte não baixa de novo o que já leu (hoje e ontem só olham o calendário)')
+  const caiu = await g.coletarSigpub('maceio', { buscar: async () => { throw new Error('ECONNRESET') }, agora: Date.parse('2026-12-21'), pausa: 0 })
+  ok(!caiu.ok && /não respondeu/.test(caiu.erro), 'diário fora do ar vira aviso no vigia, não derruba a rodada')
+  const contratos = d.contratosDoDiario(r1)
+  const gas = contratos.find((c) => c.numero === '030/2023')
+  ok(gas && gas.link === 'https://arquivos/ed-2026-12-21.pdf' && gas.assinado === '2026-12-18', '"Ver na fonte" abre o PDF da edição; o dia é o da primeira publicação')
+  ok(new Set(contratos.map((c) => c.cod)).size === contratos.length, 'dois contratos com o mesmo número e empresas diferentes não se misturam')
+  const compras = pt.comprasDoPortal({ ok: true, link: 'https://portal', contratos, antigos: [], pagos: {} }, { tipo: 'municipio', nome: 'Maceió', uf: 'AL', codigo: '2704302' }, {}).compras
+  ok(compras.every((c) => c.origem === 'diario' && c.dia), 'entram na Mesa com a etiqueta "Diário Oficial" e o dia (o filtro de período usa)')
+  const vg = d.vigiaDiario(r1, null)
+  ok(vg.fonte_nome === 'Diário Oficial do Município' && vg.leitura.unidade === 'dias', 'o vigia mostra o Diário do Município e a leitura em dias')
+  const src = require('fs').readFileSync(__dirname + '/pente-fino.js', 'utf8')
+  ok(/sigpub\.coletarSigpub\(/.test(src) && /Date\.now\(\) \+ 10 \* 60e3/.test(src) && src.indexOf('sigpub.coletarSigpub(') < src.indexOf('await comprasDoMes('), 'Maceió lê o Diário do Município no começo da rodada, com até 10 minutos')
+  ok(g.ENTIDADE['2704302'] === 'maceio', 'Maceió aponta para o diário dela')
+  ok(/noPortal\.has/.test(src), 'contrato que já está no portal não entra de novo pelo Diário')
+})
+
 teste('gasto do Estado (dono 21/12): consulta mês a mês, porque o ano inteiro de uma vez derrubava a coleta', async () => {
   const m = require('./despesa-estado')
   const pedidos = []
