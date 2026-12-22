@@ -12,6 +12,6 @@ jobs:
         with: { node-version: 22 }
       - run: npm install --omit=dev --no-audit --no-fund --loglevel=error
         working-directory: functions
-      - run: node --max-old-space-size=6000 scripts/estudo/peso.cjs
+      - run: node --max-old-space-size=6000 scripts/estudo/contagem.cjs
         env:
           FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}

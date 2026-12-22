@@ -11,9 +11,9 @@ const db = admin.database(), out = console.log, R = (v) => 'R$ ' + Math.round(v 
     const lf = await entrada.leituraDoFiltro(db, inst); const pc = await entrada.leituraDoComputador(db, inst)
     const contratos = ((pc && pc.todos) || []).map((c) => (c.valor === undefined ? portal.contratoAL(c) : c))
     const r = fl.filtrar({ ...(lf || {}), contratos, pncp: { proprios: dados[inst].proprios, referencia, pagos: dados[inst].pagos, chaveCredor: portal.chaveCredor } }, { tipo: inst[0] === 'g' ? 'estado' : 'municipio' }, { agora: Date.now() })
-    const por = {}; for (const a of r.absurdos) por[a.regra + (a.pe ? ':' + a.pe : '')] = (por[a.regra + (a.pe ? ':' + a.pe : '')] || 0) + 1
+    const por = {}; for (const a of r.absurdos) { const k = a.regra + (a.pe ? ':' + a.pe : '') + ((a.sinais || 1) > 1 ? ':2+' : ''); por[k] = (por[k] || 0) + 1 }
     out(`\n${inst}: Gastos absurdos ${r.total_absurdos} ${JSON.stringify(por)} | número do PNCP que não bate: ${r.escala_nao_bate} | sem vencedor antigo: ${r.escala_sem_vencedor}`)
-    for (const a of r.absurdos.slice(0, 14)) out(`  [${a.regra}${a.pe ? ':' + a.pe : ''}] ${R(a.valor)} | ${String(a.orgao).slice(0, 40)} | ${String(a.titulo).slice(0, 70)} | ${String(a.detalhe).slice(0, 260)}`)
+    for (const a of r.absurdos.slice(0, 16)) out(`  [${a.regra}${a.pe ? ':' + a.pe : ''} s${a.sinais || 1}] ${R(a.valor)} | ${String(a.orgao).slice(0, 40)} | ${String(a.titulo).slice(0, 70)} | ${String(a.detalhe).slice(0, 260)}`)
   }
   process.exit(0)
 })().catch((x) => { out(x.stack); process.exit(0) })
