@@ -1,29 +1,31 @@
 name: Liberar e-mails de pessoas apagadas
-# Dono 10/12: quem foi apagado no Time ADM antes da correção continuava com a conta de login, e o e-mail ficava preso.
-# Roda só à mão. Apaga a conta de login apenas de quem não tem mais acesso a nada (nenhum app, nenhum cliente).
+# TEMPORÁRIO no ramo foto-central (nunca juntar): fotos da Central da gestão nos três modelos, com dados de mentira
+# no emulador (nada toca no banco de verdade).
 on:
   workflow_dispatch:
     inputs:
       simular:
-        description: 'Só mostrar o que faria (desmarque para apagar de verdade)'
+        description: 'sem uso aqui'
         type: boolean
         default: true
 permissions:
   contents: read
-concurrency:
-  group: liberar-emails
 jobs:
-  liberar:
+  fotos:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci --no-audit --no-fund
       - run: npm install --omit=dev --no-audit --no-fund
         working-directory: functions
-      - run: node liberar-emails-rodar.js
-        working-directory: functions
-        env:
-          FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
-          SIMULAR: ${{ inputs.simular && '1' || '0' }}
+      - run: npm i --no-save --no-audit --no-fund playwright@1.63.0 && npx playwright install --with-deps chromium
+      - name: Fotos
+        run: npx -y firebase-tools@13 emulators:exec --only database,auth --project timeoperacao-eb6d2 "node scripts/foto-central.mjs"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: fotos-central, path: fotos/, retention-days: 3 }
