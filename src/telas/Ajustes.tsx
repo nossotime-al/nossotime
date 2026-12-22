@@ -7,7 +7,7 @@ import { sair } from '../lib/acesso'
 import { ativarAlertas, alertar, ativos, bloqueados, instalado, instalar, passosInstalacao, podeInstalar, prefs, suportado } from '../lib/alertas'
 import { assinatura, type Membro } from '../lib/modelo'
 import { Avatar, Titulo, useAcao } from '../ui'
-import { APARENCIAS, escolherAparencia, useAparencia } from '../lib/aparencia'
+import { APARENCIAS, escolherAparencia, PADRAO, useAparencia } from '../lib/aparencia'
 import { auth } from '../lib/firebase'
 import { temDuasEtapas } from '../lib/duasEtapas'
 import { BlocoDuasEtapas } from './BlocoDuasEtapas'
@@ -134,7 +134,7 @@ export function Ajustes({ eu, abrir }: { eu: Membro; abrir?: Parte }) {
         {APARENCIAS.map((a) => (
           <button key={a.id} type="button" role="radio" aria-checked={ap === a.id} className={'modelo ap-op' + (ap === a.id ? ' on' : '')} onClick={() => escolherAparencia(a.id)}>
             <span className="amostra" aria-hidden="true">{a.cores.map((c) => <i key={c} style={{ background: c }} />)}</span>
-            <span className="ap-op-t"><b>{a.numero} · {a.nome}{a.id === 'marca' ? ' (padrão)' : ''}</b><small>{a.dica}</small></span>
+            <span className="ap-op-t"><b>{a.numero} · {a.nome}{a.id === PADRAO ? ' (padrão)' : ''}</b><small>{a.dica}</small></span>
           </button>
         ))}
       </div>

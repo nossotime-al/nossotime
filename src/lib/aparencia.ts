@@ -1,6 +1,6 @@
 /*
  * Aparências do Nosso Time (lote 1 aprovado pelo dono em 13/12/2026, mesmo modelo do Time ADM):
- * 1 Aurora, 2 Cockpit e 3 Marca. Marca é a padrão. Só muda o layout e o visual: nenhuma função,
+ * 1 Aurora, 2 Cockpit e 3 Marca. Cockpit é a padrão (dono 21/12, pacotão item 12); quem já escolheu continua com a sua. Só muda o layout e o visual: nenhuma função,
  * regra, dado ou configuração muda. A escolha fica neste aparelho.
  * A chave antiga 'nt-modelo' fica guardada como estava (não é apagada); as telas que ainda não
  * ganharam o desenho novo usam o estilo antigo mais próximo de cada aparência.
@@ -15,7 +15,7 @@ export const APARENCIAS: { id: Aparencia; numero: number; nome: string; dica: st
   { id: 'cockpit', numero: 2, nome: 'Cockpit', dica: 'escura, números em primeiro plano', cores: ['#061630', '#5BB8F5', '#4fe3a1'] },
   { id: 'marca', numero: 3, nome: 'Marca', dica: 'azul-marinho e dourado do Nosso Time', cores: ['#0A2540', '#D9A637', '#F6F3EC'] },
 ]
-export const PADRAO: Aparencia = 'marca'
+export const PADRAO: Aparencia = 'cockpit'
 const CHAVE = 'nt-aparencia'
 const EVENTO = 'nt-aparencia'
 

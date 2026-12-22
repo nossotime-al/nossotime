@@ -1,0 +1,265 @@
+/* Central da gestão, desenho Sala de Situação (dono 22/12). Tela grande. Cores só pelas variáveis do app: a mesma tela
+   fica certa e legível no Cockpit, no Aurora e no Marca (nenhuma cor fixa: trava em scripts/travas.mjs). */
+.gs { container: gs / inline-size; display: grid; gap: 16px; max-width: 1560px; margin: 0 auto; padding: 4px 0 28px; color: var(--texto) }
+.gs :is(button, input, select, [tabindex]):focus-visible { outline: 2px solid var(--acento); outline-offset: 2px }
+.gs-mut { color: var(--suave); font-size: 12.5px }
+.gs-vazio { padding: 18px 4px }
+.gs-rot { font-size: 11px; font-weight: 700; letter-spacing: .08em; color: var(--suave); text-transform: uppercase; margin: 0 }
+.gs-rot2 { font-size: 10.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; margin: 0 0 4px }
+.gs-acento { color: var(--acento) } .gs-ouro { color: var(--ouro) } .gs-ruim { color: var(--alerta) } .gs-bom { color: var(--ok) }
+.gs-card { background: var(--cartao); border: 1px solid var(--linha); border-radius: var(--raio); padding: 18px; box-shadow: var(--sombra); min-width: 0; position: relative }
+.gs-cab { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; flex-wrap: wrap }
+.gs-cab h2 { margin: 0; font-size: 17px }
+.gs-acoes { display: flex; gap: 8px; flex-wrap: wrap; align-items: center }
+.gs-prim { border: 0; border-radius: 11px; background: var(--primario); color: var(--primario-t); font: inherit; font-weight: 700; font-size: 13px; padding: 9px 16px; cursor: pointer; transition: transform .15s ease, filter .2s ease; white-space: nowrap }
+.gs-prim:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.07) }
+.gs-prim:disabled, .gs-sec:disabled, .gs-mini:disabled { opacity: .5; cursor: default }
+.gs-sec { border: 1px solid var(--linha); background: transparent; color: var(--texto); border-radius: 11px; padding: 8px 14px; font: inherit; font-weight: 600; font-size: 13px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center }
+.gs-sec:hover:not(:disabled) { border-color: var(--acento) }
+.gs-link { border: 0; background: none; color: var(--acento); font: inherit; font-weight: 700; font-size: 12.5px; padding: 2px 0; cursor: pointer; display: inline-flex; gap: 6px; align-items: center }
+.gs-link:hover { text-decoration: underline }
+.gs-larga { width: 100%; margin-top: 12px }
+.gs-mini { border: 1px solid var(--linha); background: transparent; color: var(--texto); border-radius: 8px; padding: 5px 10px; font: inherit; font-size: 11.5px; font-weight: 700; cursor: pointer }
+.gs-mini:hover:not(:disabled) { border-color: var(--acento); color: var(--acento) }
+.gs-pill { border: 1px solid var(--linha); background: transparent; color: var(--texto); border-radius: 999px; padding: 6px 13px; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer }
+.gs-pill.on { background: var(--primario); border-color: var(--primario); color: var(--primario-t) }
+.gs-x { border: 0; background: transparent; color: var(--suave); cursor: pointer; display: grid; place-items: center; padding: 4px; border-radius: 8px }
+.gs-x:hover { color: var(--texto); background: var(--chip) }
+.gs-campo { border: 1px solid var(--linha); background: var(--chip); color: var(--texto); border-radius: 10px; padding: 8px 10px; font: inherit; font-size: 13px; min-width: 0 }
+.gs-tag { display: inline-block; font-style: normal; font-size: 11px; font-weight: 800; border-radius: 999px; padding: 3px 10px; white-space: nowrap }
+.gs-tag-ok, .gs-tag-bom { color: var(--ok); background: color-mix(in srgb, var(--ok) 16%, transparent) }
+.gs-tag-reg { color: var(--ouro); background: color-mix(in srgb, var(--ouro) 18%, transparent) }
+.gs-tag-pes { color: var(--alerta); background: color-mix(in srgb, var(--alerta) 16%, transparent) }
+.gs-sep { height: 1px; background: var(--linha); margin: 14px 0 }
+.gs-nota { margin-top: 12px }
+.gs-grande { font-size: 32px; font-weight: 800; margin: 6px 0 2px; line-height: 1.1 }
+.gs-caixa { margin-top: 14px; background: var(--chip); border: 1px solid var(--linha); border-radius: 12px; padding: 12px 14px }
+.gs-caixa > b { font-size: 26px }
+.gs-leg { display: inline-flex; gap: 10px; align-items: center; color: var(--suave); font-size: 11.5px; flex-wrap: wrap; margin: 6px 0 }
+.gs-leg i { display: inline-block; width: 14px; height: 4px; border-radius: 2px; margin-right: -4px }
+.gs-l-a { background: var(--ok) } .gs-l-o { background: var(--ouro) } .gs-l-r { background: var(--alerta) }
+.gs-l-lei { background: var(--linha) } .gs-l-emp { background: var(--acento) } .gs-l-orc { background: var(--ouro) }
+.gs-leg .gs-c-bom, .gs-leg .gs-c-reg, .gs-leg .gs-c-pes { width: 10px; height: 10px; border-radius: 50% }
+.gs-c-bom { background: var(--ok) } .gs-c-reg { background: var(--ouro) } .gs-c-pes { background: var(--alerta) }
+.e-bom { --cor: var(--ok) } .e-reg { --cor: var(--ouro) } .e-pes { --cor: var(--alerta) }
+.c-bom { --cor: var(--ok) } .c-reg { --cor: var(--ouro) } .c-pes { --cor: var(--alerta) }
+
+/* topo */
+.gs-topo { display: grid; grid-template-columns: auto auto minmax(220px, 1fr) auto; gap: 14px 18px; align-items: center }
+.gs-tit small { font-size: 10.5px; font-weight: 800; letter-spacing: .08em; color: var(--acento) }
+.gs-tit h1 { margin: 2px 0 0; font-size: clamp(20px, 2vw, 26px); line-height: 1.15 }
+.gs-chips { display: flex; gap: 8px; flex-wrap: wrap }
+.gs-chip { display: inline-flex; gap: 7px; align-items: center; border: 0; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 11.5px; font-weight: 700; color: var(--texto); background: var(--chip) }
+.gs-chip-m { cursor: pointer; background: color-mix(in srgb, var(--acento) 18%, transparent) }
+.gs-chip-m i { width: 8px; height: 8px; border-radius: 50%; background: var(--alerta) }
+.gs-chip-ok { background: color-mix(in srgb, var(--ok) 16%, transparent) }
+.gs-chip-off { background: color-mix(in srgb, var(--ouro) 22%, transparent) }
+.gs-busca { position: relative; display: flex; gap: 8px; align-items: center; border: 1px solid var(--linha); background: var(--chip); border-radius: 999px; padding: 0 14px; color: var(--suave); max-width: 420px; min-width: 250px }
+.gs-busca input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--texto); font: inherit; font-size: 13px; padding: 9px 0; outline: none }
+.gs-busca input::placeholder { color: var(--suave) }
+.gs-busca-r { position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 30; background: var(--cartao); border: 1px solid var(--linha); border-radius: 14px; box-shadow: var(--sombra); padding: 6px; max-height: 360px; overflow: auto; min-width: 340px }
+.gs-busca-r button { display: grid; gap: 2px; width: 100%; text-align: left; border: 0; background: transparent; color: var(--texto); font: inherit; padding: 8px 10px; border-radius: 10px; cursor: pointer }
+.gs-busca-r button:hover, .gs-busca-r button:focus-visible { background: var(--chip) }
+.gs-busca-r small { color: var(--suave); font-size: 11.5px }
+.gs-busca-r p { margin: 8px 10px }
+.gs-abas { display: flex; gap: 4px; justify-self: end }
+.gs-abas button { border: 0; background: transparent; color: var(--suave); font: inherit; font-size: 13.5px; font-weight: 700; padding: 9px 15px; border-radius: 999px; cursor: pointer; transition: background-color .2s ease, color .2s ease }
+.gs-abas button:hover { color: var(--texto) }
+.gs-abas button.on { background: var(--primario); color: var(--primario-t) }
+.gs-rodape { margin: 0; text-align: center }
+@container gs (max-width: 1100px) { .gs-topo { grid-template-columns: 1fr auto } .gs-busca { max-width: none } .gs-abas { justify-self: start; grid-column: 1 / -1; overflow-x: auto } }
+
+/* Situação */
+.gs-sit { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(360px, 1.15fr) minmax(320px, 1fr); gap: 16px }
+.gs-30 { grid-column: 1 / -1 }
+@container gs (max-width: 1150px) { .gs-sit { grid-template-columns: 1fr 1fr } .gs-dec { grid-column: 1 / -1 } }
+@container gs (max-width: 620px) { .gs-sit { grid-template-columns: 1fr } }
+.gs-indice-l { display: flex; gap: 18px; align-items: center; margin-top: 10px }
+.gs-indice-anel { position: relative; display: grid; place-items: center }
+.gs-indice-anel > b { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -62%); font-size: 46px; line-height: 1 }
+.gs-indice-anel > small { position: absolute; top: 50%; left: 50%; transform: translate(-50%, 70%); color: var(--suave); font-size: 12px }
+.gs-indice-anel .gs-anel-t { display: none }
+.gs-sem { font-weight: 800; font-size: 16px; margin: 0 0 6px }
+.gs-frase { font-size: 15.5px; line-height: 1.5; margin: 6px 0 14px }
+.gs-mini { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px }
+.gs-mini button { border: 0; background: transparent; text-align: left; color: var(--texto); font: inherit; cursor: pointer; padding: 6px; border-radius: 10px; display: grid; gap: 2px }
+.gs-mini button:hover { background: var(--chip) }
+.gs-mini b { font-size: 22px; line-height: 1.1 }
+.gs-mini small { color: var(--suave); font-size: 11.5px; line-height: 1.3 }
+.gs-anel-t { font: 700 13px/1 inherit; fill: var(--texto) }
+.gs-orbita { position: relative; height: 380px; margin: 22px 0 8px }
+.gs-orbita::before, .gs-orbita::after { content: ''; position: absolute; inset: 8% 10%; border: 1px dashed var(--linha); border-radius: 50%; pointer-events: none }
+.gs-orbita::after { inset: 24% 26% }
+.gs-orbita-c { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 120px; height: 120px; border-radius: 50%; background: var(--chip); display: grid; place-content: center; text-align: center; gap: 2px }
+.gs-orbita-c small { color: var(--suave); font-size: 11.5px }
+.gs-obj { position: absolute; transform: translate(-50%, -50%); border: 0; background: transparent; color: var(--texto); font: inherit; cursor: pointer; display: grid; justify-items: center; gap: 4px; max-width: 150px; text-align: center; transition: transform .2s ease }
+.gs-obj:hover { transform: translate(-50%, -50%) scale(1.05) }
+.gs-obj span { font-size: 12px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere }
+.gs-obj.e-pes .gs-anel { filter: drop-shadow(0 0 10px color-mix(in srgb, var(--alerta) 55%, transparent)) }
+.gs-aviso { width: 100%; text-align: left; border: 1px solid color-mix(in srgb, var(--alerta) 50%, var(--linha)); background: color-mix(in srgb, var(--alerta) 10%, var(--cartao)); color: var(--texto); border-radius: 12px; padding: 10px 14px; font: inherit; font-weight: 700; font-size: 13px; cursor: pointer }
+.gs-dec-l { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: start; background: var(--chip); border: 1px solid var(--linha); border-radius: 14px; padding: 14px; margin-bottom: 10px }
+.gs-dec-l b { display: block; font-size: 14.5px }
+.gs-dec-l small { display: block; color: var(--suave); font-size: 12px; margin: 3px 0 8px }
+.gs-num { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; font-weight: 800; font-size: 13px; background: var(--cor, var(--acento)); color: var(--fundo) }
+.gs-vazio-c { display: grid; justify-items: center; text-align: center; gap: 8px; padding: 40px 20px; color: var(--acento) }
+.gs-vazio-c b { color: var(--texto); font-size: 17px }
+.gs-vazio-c span { max-width: 560px }
+
+/* painel do projeto (aba Plano) */
+.gs-pp h3 { margin: 4px 0 4px; font-size: 17px }
+.gs-lig { margin-top: 12px; border: 1px solid var(--linha); border-left: 4px solid var(--cor, var(--linha)); border-radius: 12px; padding: 12px 14px; display: grid; gap: 4px; background: var(--chip) }
+.gs-lig.bom { --cor: var(--ok) } .gs-lig.reg { --cor: var(--ouro) } .gs-lig.pes { --cor: var(--alerta) } .gs-lig.neutro { --cor: var(--linha) }
+.gs-lig .gs-rot2 { color: var(--cor) }
+.gs-lig.neutro .gs-rot2 { color: var(--suave) }
+.gs-lig span, .gs-lig small { font-size: 12.5px; color: var(--texto) }
+.gs-lig small { color: var(--suave) }
+.gs-lig > button { justify-self: start; margin-top: 4px }
+.gs-fundo { position: fixed; inset: 0; z-index: 60; background: color-mix(in srgb, var(--fundo) 70%, transparent); display: grid; place-items: center; padding: 20px }
+.gs-janela { width: min(640px, 100%); max-height: min(80vh, 720px); display: grid; grid-template-rows: auto auto 1fr auto; gap: 10px; background: var(--cartao); border: 1px solid var(--linha); border-radius: var(--raio); padding: 18px; box-shadow: var(--sombra); color: var(--texto) }
+.gs-lista { overflow: auto; display: grid; gap: 4px; align-content: start }
+.gs-lista button { text-align: left; border: 1px solid transparent; background: transparent; color: var(--texto); font: inherit; border-radius: 10px; padding: 9px 10px; cursor: pointer; display: grid; gap: 2px }
+.gs-lista button:hover { background: var(--chip) }
+.gs-lista button.on { border-color: var(--acento); background: color-mix(in srgb, var(--acento) 12%, transparent) }
+.gs-lista small { color: var(--suave); font-size: 11.5px }
+.gs-janela .gs-acoes { justify-content: flex-end }
+
+/* indicador e promessas (aba Plano) */
+.gs-ind-l { display: grid; grid-template-columns: auto auto 1fr; gap: 24px; align-items: center }
+.gs-ind-l > div { display: grid; gap: 2px }
+.gs-ind-l small { color: var(--suave); font-size: 11.5px }
+.gs-ind-l > div > b { font-size: 26px }
+.gs-ind-t b { font-size: 14px }
+.gs-trilha { position: relative; display: block; height: 8px; border-radius: 4px; background: var(--linha); margin: 6px 0 }
+.gs-trilha i { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: var(--acento) }
+.gs-trilha i.t-rumo, .gs-trilha i.t-ok { background: var(--ok) } .gs-trilha i.t-atras { background: var(--alerta) } .gs-trilha i.t-sem { background: var(--ouro) }
+.gs-trilha s { position: absolute; top: -4px; width: 2px; height: 16px; background: var(--texto) }
+.gs-prom-f { display: grid; grid-template-columns: 2fr 1.3fr auto; gap: 8px; margin-bottom: 12px }
+.gs-prom-l { display: grid; gap: 10px }
+.gs-prom-i { display: grid; grid-template-columns: 1fr 180px 110px auto; gap: 4px 14px; align-items: center; padding: 8px 0; border-top: 1px solid var(--linha) }
+.gs-prom-i b { grid-column: 1; font-size: 13.5px }
+.gs-prom-i small { grid-column: 1; color: var(--suave); font-size: 11.5px }
+.gs-prom-i .gs-trilha { grid-column: 2; grid-row: 1 / span 2 }
+.gs-prom-i em { grid-column: 3; grid-row: 1 / span 2; font-style: normal; font-weight: 800; font-size: 13px }
+.gs-prom-i .gs-x { grid-column: 4; grid-row: 1 / span 2 }
+@container gs (max-width: 760px) { .gs-prom-f, .gs-ind-l { grid-template-columns: 1fr } .gs-prom-i { grid-template-columns: 1fr auto } .gs-prom-i .gs-trilha { grid-column: 1; grid-row: auto } .gs-prom-i em { grid-column: 2; grid-row: auto } }
+
+/* quadro e lista (aba Plano) */
+.gs-quadro { display: grid; grid-template-columns: repeat(5, minmax(170px, 1fr)); gap: 10px; overflow-x: auto }
+.gs-qcol { background: var(--chip); border: 1px solid var(--linha); border-radius: 14px; padding: 10px; display: grid; gap: 8px; align-content: start; min-height: 200px }
+.gs-qcol h4 { margin: 2px 4px 4px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; display: flex; justify-content: space-between; color: var(--suave) }
+.gs-qcol.q-pes h4 { color: var(--alerta) } .gs-qcol.q-reg h4 { color: var(--ouro) } .gs-qcol.q-bom h4, .gs-qcol.q-pronto h4 { color: var(--ok) }
+.gs-qc { text-align: left; border: 1px solid var(--linha); background: var(--cartao); color: var(--texto); font: inherit; border-radius: 12px; padding: 10px; display: grid; gap: 4px; cursor: pointer; transition: border-color .2s ease, transform .15s ease }
+.gs-qc:hover { transform: translateY(-1px); border-color: var(--acento) }
+.gs-qc.on { border-color: var(--acento); box-shadow: 0 0 0 2px color-mix(in srgb, var(--acento) 35%, transparent) }
+.gs-qc b { font-size: 13px; line-height: 1.3 }
+.gs-qc small { color: var(--suave); font-size: 11px }
+.gs-qbar { height: 5px; border-radius: 3px; background: var(--linha); overflow: hidden }
+.gs-qbar i { display: block; height: 100%; background: var(--cor) }
+.gs-tab-w { display: grid; gap: 10px; overflow-x: auto }
+.gs-tab { width: 100%; border-collapse: collapse; font-size: 13px }
+.gs-tab th { text-align: left; color: var(--suave); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; padding: 8px 10px; border-bottom: 1px solid var(--linha) }
+.gs-tab td { padding: 10px; border-bottom: 1px solid var(--linha) }
+.gs-tab tbody tr { cursor: pointer }
+.gs-tab tbody tr:hover, .gs-tab tbody tr.on { background: var(--chip) }
+.gs-est { color: var(--cor); font-weight: 800; font-size: 12px }
+
+/* Dinheiro */
+.gs-din { display: grid; grid-template-columns: 1.25fr 1fr; gap: 16px }
+@container gs (max-width: 900px) { .gs-din { grid-template-columns: 1fr } }
+.gs-tres { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 12px 0 8px }
+.gs-tres > div { background: var(--chip); border: 1px solid var(--linha); border-radius: 12px; padding: 10px 12px; display: grid; gap: 2px }
+.gs-tres small { color: var(--suave); font-size: 11px }
+.gs-tres b { font-size: 21px }
+.gs-din-l { width: 100%; display: grid; grid-template-columns: minmax(180px, 240px) 1fr auto; gap: 14px; align-items: center; border: 0; border-top: 1px solid var(--linha); background: transparent; color: var(--texto); font: inherit; text-align: left; padding: 12px 2px; cursor: pointer }
+.gs-din-l:hover { background: var(--chip) }
+.gs-din-l b { display: block; font-size: 13.5px }
+.gs-din-l small { color: var(--suave); font-size: 11.5px }
+.gs-din-l em { font-style: normal; font-size: 12px; font-weight: 800; white-space: nowrap }
+.gs-barras { display: grid; gap: 4px }
+.gs-b-lei { display: block; height: 14px; border-radius: 7px; background: var(--linha); position: relative; overflow: hidden }
+.gs-b-emp { position: absolute; inset: 0 auto 0 0; background: var(--acento) }
+.gs-b-orc { display: block; height: 6px; border-radius: 3px; background: var(--ouro) }
+.gs-conv { width: 100%; display: flex; justify-content: space-between; gap: 12px; text-align: left; border: 1px solid var(--linha); border-left: 4px solid var(--ok); background: var(--chip); color: var(--texto); font: inherit; border-radius: 12px; padding: 12px 14px; margin-top: 10px; cursor: pointer }
+.gs-conv.reg { border-left-color: var(--ouro) }
+.gs-conv b { display: block; font-size: 13.5px }
+.gs-conv small { display: block; color: var(--suave); font-size: 11.5px; margin-top: 2px }
+.gs-dir { display: grid; justify-items: end; gap: 6px }
+.gs-sug { margin-top: 14px; border: 1px dashed var(--linha); border-radius: 12px; padding: 12px 14px }
+.gs-sug .gs-rot2 { color: var(--acento) }
+.gs-sug p { margin: 4px 0 }
+.gs-sug-l { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 6px 0 }
+.gs-sug-l small { display: block; color: var(--suave); font-size: 11.5px }
+.gs-novo { background: color-mix(in srgb, var(--acento) 8%, transparent) }
+
+/* Riscos */
+.gs-ris { display: grid; grid-template-columns: minmax(380px, 520px) 1fr; gap: 16px; align-items: start }
+@container gs (max-width: 900px) { .gs-ris { grid-template-columns: 1fr } }
+.gs-mat { display: grid; grid-template-columns: 22px repeat(5, 1fr); grid-template-rows: repeat(5, 1fr) auto; gap: 6px; aspect-ratio: 1.05; margin-top: 6px }
+.gs-mat-y { grid-row: 1 / span 5; grid-column: 1; writing-mode: vertical-rl; transform: rotate(180deg); text-align: center; color: var(--suave); font-size: 11px; font-weight: 700 }
+.gs-mat-x { grid-column: 2 / -1; text-align: center; color: var(--suave); font-size: 11px; font-weight: 700 }
+.gs-cel { border-radius: 10px; background: color-mix(in srgb, var(--cor) 16%, transparent); border: 1px solid color-mix(in srgb, var(--cor) 30%, transparent); display: flex; flex-wrap: wrap; gap: 4px; align-content: center; justify-content: center; padding: 4px }
+.gs-ponto { width: 30px; height: 30px; border-radius: 50%; border: 0; background: var(--cor); color: var(--fundo); font: inherit; font-weight: 800; font-size: 13px; cursor: pointer; box-shadow: 0 0 0 3px color-mix(in srgb, var(--cor) 25%, transparent) }
+.gs-risco { display: grid; grid-template-columns: auto 1fr; gap: 12px; padding: 14px 0; border-top: 1px solid var(--linha); scroll-margin: 120px }
+.gs-risco:first-of-type { border-top: 0 }
+.gs-risco b { font-size: 14.5px }
+.gs-risco small { display: block; color: var(--suave); font-size: 12px; margin-top: 2px }
+.gs-resp { margin: 6px 0 4px; font-size: 12.5px; font-weight: 700 }
+.gs-resp-f { display: grid; grid-template-columns: 2fr 1.2fr auto auto auto; gap: 8px; margin-top: 8px }
+@container gs (max-width: 760px) { .gs-resp-f { grid-template-columns: 1fr } }
+
+/* Território */
+.gs-ter { display: grid; grid-template-columns: 1.5fr 1fr; gap: 16px; align-items: start }
+@container gs (max-width: 900px) { .gs-ter { grid-template-columns: 1fr } }
+.gs-mapa { width: 100%; height: auto; max-height: 560px; display: block }
+.gs-mun { fill: color-mix(in srgb, var(--acento) 10%, var(--cartao)); stroke: var(--linha); stroke-width: .8 }
+.gs-pin { cursor: pointer; color: var(--cor) }
+.gs-pin circle { fill: var(--cor); stroke: var(--cartao); stroke-width: 2 }
+.gs-pin .gs-pin-c { fill: var(--cartao); stroke: none }
+.gs-pin .gs-pin-halo { fill: color-mix(in srgb, var(--cor) 25%, transparent); stroke: none; animation: gs-pulso 1.6s ease-in-out infinite }
+.gs-pin.on circle:not(.gs-pin-halo):not(.gs-pin-c) { stroke: var(--texto); stroke-width: 3 }
+@keyframes gs-pulso { 50% { opacity: .35 } }
+@media (prefers-reduced-motion: reduce) { .gs-pin .gs-pin-halo { animation: none } }
+.gs-sel { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; background: var(--chip); border-radius: 12px; padding: 10px 14px; margin: 8px 0 }
+.gs-sel span { color: var(--suave); font-size: 12.5px }
+.gs-foto { width: 100%; display: grid; grid-template-columns: 150px 1fr; gap: 14px; text-align: left; border: 1px solid var(--linha); background: var(--chip); color: var(--texto); font: inherit; border-radius: 12px; padding: 8px; margin-top: 10px; cursor: pointer }
+.gs-foto img, .gs-foto-v { width: 150px; height: 104px; object-fit: cover; border-radius: 9px; background: var(--linha) }
+.gs-foto-v { display: grid; place-items: center; color: var(--suave); font-size: 12px; font-weight: 700 }
+.gs-foto > span { display: grid; gap: 4px; align-content: start; padding-top: 4px }
+.gs-foto small { color: var(--suave); font-size: 11.5px }
+.gs-foto .gs-tag { justify-self: start }
+
+/* Relatórios */
+.gs-rel { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start }
+@container gs (max-width: 900px) { .gs-rel { grid-template-columns: 1fr } }
+.gs-rel h3 { margin: 0 0 10px; font-size: 16px }
+.gs-pauta { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 10px; text-align: left; border: 1px solid var(--linha); background: var(--chip); color: var(--texto); font: inherit; border-radius: 12px; padding: 11px 14px; margin-bottom: 8px; cursor: pointer }
+.gs-pauta b { display: block; font-size: 13.5px }
+.gs-pauta small { color: var(--suave); font-size: 11.5px }
+.gs-ata { white-space: pre-wrap; font-size: 12.5px; margin: 4px 0 }
+.gs-relat { display: flex; justify-content: space-between; align-items: center; gap: 12px; border: 1px solid var(--linha); background: var(--chip); border-radius: 12px; padding: 12px 14px; margin-top: 10px }
+.gs-relat b { display: block; font-size: 13.5px }
+.gs-relat small { color: var(--suave); font-size: 11.5px }
+.gs-montar { margin-top: 14px; border: 1px solid color-mix(in srgb, var(--acento) 45%, var(--linha)); background: color-mix(in srgb, var(--acento) 8%, transparent); border-radius: 12px; padding: 14px; display: grid; gap: 10px }
+.gs-montar p { margin: 0 }
+/* a folha do PDF fica fora da tela, em papel branco (o PDF não depende do modelo escolhido) */
+.gs-folha-fora { position: fixed; left: -10000px; top: 0; width: 794px; pointer-events: none }
+.gs-folha { width: 794px; padding: 40px 48px; background: white; color: black; font-size: 13px; line-height: 1.5 }
+.gs-folha h1 { margin: 4px 0; font-size: 24px }
+.gs-folha h2 { margin: 18px 0 6px; font-size: 16px; border-bottom: 1px solid silver; padding-bottom: 4px }
+.gs-folha small { letter-spacing: .08em; font-weight: 700; color: dimgray }
+.gs-folha p { margin: 4px 0 }
+.gs-prom-l { display: grid; gap: 4px } .gs-prom-l span { color: var(--suave); font-size: 13px }
+
+.gs-30-g { position: relative; height: calc(var(--faixas) * 46px + 54px); margin: 8px 6px 0 }
+.gs-30-trilho { position: absolute; left: 0; right: 0; bottom: 22px; height: 6px; border-radius: 999px; background: linear-gradient(90deg, color-mix(in srgb, var(--acento) 55%, transparent), color-mix(in srgb, var(--acento) 12%, transparent)) }
+.gs-30-trilho span { position: absolute; top: 14px; transform: translateX(-50%); color: var(--suave); font-size: 12px; font-weight: 700; white-space: nowrap }
+.gs-30-trilho span.ini { transform: none } .gs-30-trilho span.fim { transform: translateX(-100%) }
+.gs-30-p { position: absolute; top: calc(var(--f) * 46px); bottom: 22px; width: 0 }
+.gs-30-haste { position: absolute; left: -1px; top: 46px; bottom: 0; width: 2px; background: color-mix(in srgb, var(--cor) 60%, transparent) }
+.gs-30-haste::after { content: ''; position: absolute; left: -4px; bottom: -3px; width: 10px; height: 10px; border-radius: 50%; background: var(--cor); box-shadow: 0 0 0 3px var(--cartao) }
+.gs-30-p button { position: absolute; top: 0; left: 0; transform: translateX(-50%); display: grid; grid-template-columns: auto 1fr; column-gap: 6px; align-items: center; width: max-content; max-width: 220px; border: 1px solid color-mix(in srgb, var(--cor) 45%, var(--linha)); background: var(--chip); color: var(--texto); border-radius: 10px; padding: 5px 10px; font: inherit; text-align: left; cursor: pointer; transition: border-color .2s ease, transform .2s ease }
+.gs-30-p button.ini { transform: translateX(-12px) } .gs-30-p button.fim { left: auto; right: 0; transform: translateX(12px) }
+.gs-30-p button:hover, .gs-30-p button:focus-visible { border-color: var(--cor) }
+.gs-30-p button i { grid-row: span 2; width: 8px; height: 8px; border-radius: 50%; background: var(--cor) }
+.gs-30-p button b { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.gs-30-p button small { color: var(--suave); font-size: 11px }

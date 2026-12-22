@@ -458,6 +458,13 @@ const erro = (codigo, msg) => Object.assign(new Error(msg), { codigo })
 
 /** Quem é a pessoa no cliente: 'topo' (vê tudo), 'pasta' (secretário, só a área) ou null (não vê). */
 async function cargo(db, u, inst, org) {
+  // Dono 22/12: o Time ADM dentro de uma secretaria vê só a pasta dela; topo só no gabinete ou na super secretaria
+  const adm = await require('./ia').admNoCliente(db, u, inst, org)
+  if (adm === true) return { quem: 'topo', area: null }
+  if (adm === false) {
+    const nome = (await db.ref(`instituicoes/${inst}/orgaos/${org}/config/nome`).get()).val() || ''
+    return { quem: 'pasta', area: areaDoOrgao(nome) || `org:${org}` }
+  }
   if (u.email === DONO && u.email_verified) return { quem: 'topo', area: null }
   if ((await db.ref(`timeadm_admins/${u.uid}/ativo`).get()).val() === true) return { quem: 'topo', area: null }
   if ((await db.ref(`instituicoes/${inst}/gabinete/${u.uid}`).get()).val() === true) return { quem: 'topo', area: null }
