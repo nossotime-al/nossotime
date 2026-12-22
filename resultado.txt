@@ -1,0 +1,10 @@
+versao: {"v":"2026-12-22T02:03:01.592Z"}
+sala nova: 1
+central antiga titulo: 1
+total 2460
+drwxr-xr-x 2 runner runner    4096 Dec 22 02:10 .
+drwxr-xr-x 3 runner runner    4096 Dec 22 02:10 ..
+-rw-r--r-- 1 runner runner    1645 Dec 22 02:10 index.html
+-rw-r--r-- 1 runner runner      79 Dec 22 02:10 resultado.txt
+-rw-r--r-- 1 runner runner 2494823 Dec 22 02:10 todos.js
+-rw-r--r-- 1 runner runner      32 Dec 22 02:10 versao.txt
