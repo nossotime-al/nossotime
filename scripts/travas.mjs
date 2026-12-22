@@ -1828,6 +1828,16 @@ await import('../src/chamada/trava.mjs')
     && /EXEMPLO COM DADOS FICTÍCIOS/.test(ge) && /<Busca projs=\{exemplo \? \[\] : projs\}/.test(ge) && !/\bIA\b/.test(ex))
 }
 
+// Dono 22/12 (foto do pente-fino pela entrada do Time ADM): "Isso ainda não foi resolvido". Causa: a janela da senha já não abria,
+// mas a página ainda mostrava o portão "Abrir com a senha". Pela entrada do Time ADM a página abre direto, sem portão.
+{
+  const pf = ler('src/telas/PenteFino.tsx')
+  trava('Pente-fino pela entrada do Time ADM abre direto, sem o portão da senha',
+    /const visita = Boolean\(esp\.espelho\)/.test(pf) && /if \(visita && !d\) void abrir\(\)/.test(pf)
+    && /if \(!d && \(visita \|\| esp\.carregando\)\) return [^\n]*Abrindo o Pente-fino/.test(pf)
+    && pf.indexOf('if (!d && (visita || esp.carregando))') < pf.indexOf('if (!d) return <Portao'))
+}
+
 // Dono 22/12: "Item 4: cada secretaria só com a própria pasta. isso nao ta funcionando". Causa: a entrada do Time ADM no cliente
 // usa a conta do dono, e o dono contava como topo (lugar inteiro) em qualquer secretaria, no app e no servidor.
 {
