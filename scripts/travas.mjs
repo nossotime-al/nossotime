@@ -1809,7 +1809,10 @@ await import('../src/chamada/trava.mjs')
   // dono 22/12: "No time Adm entra sem senha em tudo, sem exceção" (tela e servidor)
   trava('Pelo Time ADM nada pede senha: a janela de senha não abre e o servidor não confere dentro da entrada',
     /export function pedirSenha\([^)]*\)[^{]*\{\n(?:\s*\/\/[^\n]*\n)*\s*if \(emEspelho\(\)\) return \(executar \? executar\(''\) : Promise\.resolve\(\)\)\.then\(\(\) => true\)/.test(ler('src/telas/PedirSenha.tsx'))
-    && /if \(e\) \{ donoDaSenha\(u\); return \}/.test(ler('functions/apagar.js')) && !/conferirPin\(db, donoDaSenha\(u\)/.test(ler('functions/pente-fino.js') + ler('functions/senha.js') + ler('functions/apagar.js')) && !/conferirPin\(db, e\.por/.test(es))
+    && /if \(e\) \{ donoDaSenha\(u\); return \}/.test(ler('functions/apagar.js')) && !/conferirPin\(db, donoDaSenha\(u\)/.test(ler('functions/pente-fino.js') + ler('functions/senha.js') + ler('functions/apagar.js')) && !/conferirPin\(db, e\.por/.test(es)
+    // e o formato dos 6 números não barra a senha vazia dentro da entrada
+    && /if \(!pinOk\(pin\) && !u\.espelho\)/.test(ler('functions/apagar.js')) && /if \(!pinOk\(b\.pin\) && !u\.espelho\)/.test(ler('functions/senha.js'))
+    && /\/\^\\d\{6\}\$\/\.test\(b\.pin\)\) && !u\.espelho\)/.test(ler('functions/pente-fino.js')))
 }
 
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }

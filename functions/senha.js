@@ -99,7 +99,7 @@ async function tratar(req, res) {
     const db = admin.database()
     if (b.acao === 'criar') return res.json(await criar(db, u, b.pin))
     if (b.acao === 'trocar') return res.json(await trocar(db, u, b.atual, b.nova))
-    if (!pinOk(b.pin)) return res.status(400).json({ erro: 'Digite os 6 números da senha.' })
+    if (!pinOk(b.pin) && !u.espelho) return res.status(400).json({ erro: 'Digite os 6 números da senha.' }) // dentro da entrada pelo Time ADM, sem senha
     if (b.acao === 'conferir') { await require('./apagar').conferirSenhaDe(db, u, b.pin); return res.json({ ok: true }) }
     if (b.acao === 'padrao') return res.json(await padrao(db, u, b.pin, b.inst, b.perfil))
     if (b.acao === 'padraoSala') return res.json(await padraoSala(db, u, b.pin))

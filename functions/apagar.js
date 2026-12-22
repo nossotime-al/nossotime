@@ -109,7 +109,7 @@ functions.http('apagarVistoria', async (req, res) => {
     const u = await admin.auth().verifyIdToken((req.get('Authorization') || '').replace(/^Bearer /, ''), true).catch(() => null)
     if (!u) return res.status(401).json({ erro: 'Entre de novo no app.' })
     const { tipo, org, id, pin } = req.body || {}
-    if (!pinOk(pin)) return res.status(400).json({ erro: 'Digite os 6 números da senha.' })
+    if (!pinOk(pin) && !u.espelho) return res.status(400).json({ erro: 'Digite os 6 números da senha.' }) // dentro da entrada pelo Time ADM, sem senha
     const db = admin.database()
     if (tipo === 'conferir') { await conferirSenhaDe(db, u, pin); return res.json({ ok: true }) }
     if (tipo !== 'apagar' || !idOk(org) || !idOk(id)) return res.status(400).json({ erro: 'Pedido inválido.' })
