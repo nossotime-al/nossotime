@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { auth } from '../lib/firebase'
 import { pedirSenha } from './PedirSenha'
 import { Icone } from '../icones'
@@ -50,18 +50,22 @@ function LeituraEmPartes({ l }: { l: Leitura }) {
   )
 }
 /** Fora da curva pelo portal (functions/pente-fino-curva.js): mês fora do ritmo, empresa que disparou, empresa nova grande. */
-type Curva = { id: string; regra: 'mes' | 'empresa' | 'nova' | 'tipo'; nome: string; orgao: string; credor?: string; mes: string; valor: number; media: number; vezes: number; a_mais: number; nivel: 'grave' | 'atencao'; sinais: string[]; explica: string; meses?: Record<string, number> }
+type Curva = { id: string; regra: 'mes' | 'empresa' | 'nova' | 'tipo' | 'fim_de_ano' | 'eleicao'; criterio?: string; nome: string; orgao: string; credor?: string; mes: string; valor: number; media: number; vezes: number; a_mais: number; nivel: 'grave' | 'atencao'; sinais: string[]; explica: string; meses?: Record<string, number> }
 /** Tipo de gasto que disparou (filtro do portal, por órgão). */
-type CurvaTipo = { regra: 'tipo_disparou'; orgao: string; titulo: string; valor: number; media: number; vezes: number; mes: string; detalhe: string }
+type CurvaTipo = { id?: string; regra: 'tipo_disparou'; orgao: string; titulo: string; valor: number; media: number; vezes: number; mes: string; detalhe: string }
 /** Gasto que não devia ter sido feito (filtro do portal e do Diário). */
-type Absurdo = { regra: 'luxo' | 'funcao' | 'preco' | 'quantidade' | 'fornecedor'; fonte: string; orgao: string; titulo: string; valor?: number; detalhe: string; palavra?: string; processo?: string }
+type Absurdo = { id?: string; regra: 'luxo' | 'funcao' | 'preco' | 'quantidade' | 'fornecedor'; fonte: string; orgao: string; titulo: string; valor?: number; detalhe: string; palavra?: string; processo?: string }
 type Vigia = { nome: string; link: string; ok: boolean; tentado_em: number; lido_em?: number; contratos?: number; meses_pagos?: number; erro?: string; fechado_desde?: number; aviso?: string; parcial?: boolean; leitura?: Leitura }
 export type PenteFinoDados = {
   vazio?: boolean; quem: 'topo' | 'pasta'; area: string | null
   lugar: { tipo: 'estado' | 'municipio'; nome: string; uf: string }
   resumo: { compras: number; valor: number; graves: number; atencao: number; sem_alerta: number; valor_graves: number; pode_esperar: { n: number; valor: number; daria: Eq[] }; por_alerta: { nome: string; n: number; valor: number }[]; secretarias: { sec: string; nome: string; n: number; valor: number; graves: number; alertas: number }[] }
   itens: Item[]; gastos: null | { ano: number; grupo: string; comparados: number; total: number; itens: Gasto[]; alertas: number; fonte: string; erro?: string; aviso?: string }
-  curva?: { itens: Curva[]; fonte?: string } | null; filtro?: { curva: CurvaTipo[]; absurdos: Absurdo[] }
+  curva?: { itens: Curva[]; fonte?: string } | null; filtro?: { curva: CurvaTipo[]; absurdos: Absurdo[]; listas?: Record<string, { n: number; em: number }> }
+  /** o que nenhuma regra pegou: os maiores pagamentos e contratos fora do comum de cada órgão (dono 22/12) */
+  sem_regra?: { itens: SemRegra[] }
+  /** salvos para monitorar e marcas de certo ou errado, só do cliente aberto (functions/pente-fino-marcas.js) */
+  salvos?: Record<string, Salvo>; marcas?: Record<string, Marca>
   portal?: Vigia | null; diario?: Vigia | null; tce?: Vigia | null; regua: { id: string; nome: string; valor: number; fonte: string }[]
   fonte: string; periodo: string; coletado_em: number; aviso: string; aviso_cgu?: string; parcial?: boolean
 }
@@ -106,7 +110,10 @@ export function normalizar(j: unknown): PenteFinoDados {
     gastos: d.gastos ? { ...d.gastos, itens: lista<any>(d.gastos.itens).map((g) => ({ ...g, sinais: lista(g?.sinais) })) } : null, // eslint-disable-line @typescript-eslint/no-explicit-any
     regua: lista(d.regua),
     curva: d.curva ? { ...d.curva, itens: lista<any>(d.curva.itens).map((c) => ({ ...c, sinais: lista(c?.sinais), nome: String(c?.nome ?? ''), orgao: String(c?.orgao ?? '') })) } : null, // eslint-disable-line @typescript-eslint/no-explicit-any
-    filtro: { curva: lista(fl.curva), absurdos: lista(fl.absurdos) },
+    filtro: { curva: lista(fl.curva), absurdos: lista(fl.absurdos), listas: fl.listas && typeof fl.listas === 'object' ? fl.listas : {} },
+    sem_regra: { itens: lista<any>(d.sem_regra?.itens).map((x) => ({ ...x, id: String(x?.id ?? ''), titulo: String(x?.titulo ?? ''), orgao: String(x?.orgao ?? ''), motivo: String(x?.motivo ?? ''), valor: Number.isFinite(Number(x?.valor)) ? Number(x.valor) : 0 })).filter((x) => x.id) }, // eslint-disable-line @typescript-eslint/no-explicit-any
+    salvos: d.salvos && typeof d.salvos === 'object' ? d.salvos : {},
+    marcas: d.marcas && typeof d.marcas === 'object' ? d.marcas : {},
     portal: leit(d.portal) ?? null,
     diario: leit(d.diario) ?? null,
     tce: leit(d.tce) ?? null,
@@ -125,10 +132,10 @@ const Eqs = ({ l, grande = false }: { l: Eq[]; grande?: boolean }) => (
 /* ---------- Tela ---------- */
 /* Abas (dono 22/12): a Mesa fica só com o portal; o resto do portal vai para "Fora da curva" e "Gastos absurdos";
    PNCP, Diário Oficial, TCE-AL e Tesouro ficam em "Outras fontes". */
-type Aba = 'capa' | 'mesa' | 'gastos' | 'absurdos' | 'outras' | 'fontes'
+type Aba = 'capa' | 'mesa' | 'gastos' | 'absurdos' | 'outras' | 'salvos' | 'fontes'
 const ABAS: readonly [Aba, string, string][] = [['capa', 'Capa', 'M4 5h16v14H4zM4 10h16'], ['mesa', 'Mesa de investigação', 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5 20 20'],
   ['gastos', 'Fora da curva', 'M3 17l5-5 4 3 8-9M15 6h5v5'], ['absurdos', 'Gastos absurdos', 'M12 3l9.5 17h-19zM12 10v4M12 17.2v.1'],
-  ['outras', 'Outras fontes', 'M4 6h16M4 12h16M4 18h10'], ['fontes', 'Como funciona', 'M12 3v3M12 18v3M3 12h3M18 12h3M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z']]
+  ['outras', 'Outras fontes', 'M4 6h16M4 12h16M4 18h10'], ['salvos', 'Salvos', 'M6 3h12v18l-6-4-6 4z'], ['fontes', 'Como funciona', 'M12 3v3M12 18v3M3 12h3M18 12h3M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z']]
 /** Quem abriu a página e se tem a Central (para a opção "Colocar na central" em cada contrato e cada tipo de gasto). */
 type QuemCentral = { quem: string } | null
 let quemCentral: QuemCentral = null
@@ -145,6 +152,7 @@ export function PenteFino({ inst, org, nomeOrg, eu }: { inst: string; org: strin
   const [foco, setFoco] = useState<Foco>({})
   const irMesa = (f: Foco) => { setFoco({ ...f, n: (foco.n ?? 0) + 1 }); setAba('mesa'); scrollTo({ top: 0, behavior: 'smooth' }) }
   const [show, setShow] = useState(false)
+  const marcasV = useMarcasEstado(d)
   async function abrir() {
     setErro('')
     let dados: PenteFinoDados | null = null
@@ -158,6 +166,7 @@ export function PenteFino({ inst, org, nomeOrg, eu }: { inst: string; org: strin
   const pasta = d.quem === 'pasta'
   const nCurva = (d.curva?.itens.length ?? 0) + (d.filtro?.curva.length ?? 0)
   return (
+    <MarcasCtx.Provider value={marcasV}>
     <div className="pf">
       <header className="pf-topo">
         <div className="pf-tit">
@@ -168,18 +177,20 @@ export function PenteFino({ inst, org, nomeOrg, eu }: { inst: string; org: strin
         <button className="pf-btn p" onClick={() => setShow(true)} aria-label="Modo apresentação" title="Modo apresentação"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v11H3zM8 21h8M12 16v5M10 8.5v4l3.5-2z" /></svg><span>Modo apresentação</span></button>
       </header>
       <nav className="pf-abas" role="tablist">
-        {ABAS.map(([id, nome, ic]) => { const n = id === 'mesa' ? d.resumo.graves : id === 'gastos' ? nCurva : id === 'absurdos' ? (d.filtro?.absurdos.length ?? 0) : 0
-          return <button key={id} role="tab" aria-selected={aba === id} className={aba === id ? 'on' : ''} onClick={() => setAba(id)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ic} /></svg><span>{nome}</span>{n > 0 && <i>{num(n)}</i>}</button> })}
+        {ABAS.map(([id, nome, ic]) => { const n = id === 'mesa' ? d.resumo.graves : id === 'gastos' ? nCurva : id === 'absurdos' ? (d.filtro?.absurdos.length ?? 0) : id === 'salvos' ? Object.keys(marcasV.salvos).length : 0
+          return <button key={id} role="tab" aria-selected={aba === id} className={aba === id ? 'on' : ''} onClick={() => setAba(id)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ic} /></svg><span>{nome}</span>{n > 0 && <i className={id === 'salvos' ? 'n' : undefined}>{num(n)}</i>}</button> })}
       </nav>
       {aba === 'capa' && <Capa d={d} ir={setAba} irMesa={irMesa} irFonte={irFonte} />}
       {aba === 'mesa' && <Mesa key={foco.n ?? 0} d={d} foco={foco} irMesa={irMesa} />}
       {aba === 'gastos' && <ForaDaCurva d={d} />}
       {aba === 'absurdos' && <Absurdos d={d} />}
       {aba === 'outras' && <OutrasFontes d={d} fonte={fonte} mudar={setFonte} irMesa={irMesa} />}
+      {aba === 'salvos' && <Salvos d={d} irMesa={irMesa} />}
       {aba === 'fontes' && <Fontes d={d} />}
       <p className="pf-rodape">{d.portal?.ok && d.portal.leitura && d.portal.leitura.pct < 100 ? `${textoLeitura(d.portal.leitura)} ` : ''}{d.aviso} Fonte: {d.fonte}.</p>
       {show && <Apresentacao d={d} fechar={() => setShow(false)} />}
     </div>
+    </MarcasCtx.Provider>
   )
 }
 
@@ -298,6 +309,17 @@ function Mesa({ d, foco = {}, irMesa }: { d: PenteFinoDados; foco?: Foco; irMesa
   const [todasPastas, setTodasPastas] = useState(false)
   const [verPeriodo, setVerPeriodo] = useState(false)
   const [periodo, setPeriodo] = useState<[string, string]>(() => [INICIO_PENTE, hojeIso()])
+  // dono 22/12: "Sem alerta, para você olhar": o que nenhuma regra pegou, numa entrada separada da coluna (o resto da Mesa não muda)
+  const [semAlerta, setSemAlerta] = useState(false)
+  const [selSem, setSelSem] = useState<string | null>(null)
+  const semRegra = useMemo(() => {
+    const b = busca.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    return (d.sem_regra?.itens ?? []).filter((x) => !b || `${x.titulo} ${x.orgao} ${x.credor ?? ''} ${x.motivo}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().includes(b)).sort((a, b2) => b2.valor - a.valor)
+  }, [d.sem_regra, busca])
+  const nSemRegra = d.sem_regra?.itens.length ?? 0
+  const posSem = semRegra.findIndex((x) => x.id === selSem)
+  const atualSem = semAlerta && posSem >= 0 ? semRegra[posSem] : null
+  const irSem = (k: number) => { const n = semRegra[Math.max(0, Math.min(semRegra.length - 1, posSem + k))]; if (n) setSelSem(n.id) }
   // dono 22/12: a Mesa fica só com o portal da transparência (contratos e pagamentos); as outras fontes têm aba própria
   const doPortal = useMemo(() => d.itens.filter((i) => i.origem === 'portal' || i.origem === 'pagamentos'), [d.itens])
   const temPagamentos = doPortal.some((i) => i.origem === 'pagamentos')
@@ -321,25 +343,26 @@ function Mesa({ d, foco = {}, irMesa }: { d: PenteFinoDados; foco?: Foco; irMesa
   const ir = (k: number) => { const n = lista[Math.max(0, Math.min(lista.length - 1, pos + k))]; if (n) { setSel(n.id); setAberto(true); setTimeout(() => document.getElementById('pf-l-' + n.id)?.scrollIntoView({ block: 'nearest' }), 20) } }
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement)?.closest?.('input, select, textarea')) return
+      if (semAlerta || (e.target as HTMLElement)?.closest?.('input, select, textarea')) return
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); ir(e.key === 'ArrowDown' ? 1 : -1) } else if (e.key === 'Escape') setAberto(false)
     }
     addEventListener('keydown', tecla)
     return () => removeEventListener('keydown', tecla)
   })
-  const escolher = (f: typeof filtro) => setFiltro(filtro === f ? 'todos' : f)
+  const escolher = (f: typeof filtro) => { setSemAlerta(false); setFiltro(filtro === f && !semAlerta ? 'todos' : f) }
   const titulo = filtro === 'grave' ? `${num(lista.length)} grave${lista.length === 1 ? '' : 's'}` : filtro === 'atencao' ? `${num(lista.length)} de olho` : filtro === 'pagamentos' ? `${num(lista.length)} ${lista.length === 1 ? 'pagamento' : 'pagamentos'}` : `${num(lista.length)} com alerta`
   const nomePeriodo = PERIODOS.find(([, , f]) => { const [x, y] = f(); return x === periodo[0] && y === periodo[1] })?.[1] ?? `${diaBr(periodo[0])} a ${diaBr(periodo[1])}`
   const mostrar = todasPastas ? pastas : pastas.slice(0, 5)
   return (
-    <section className={'pf-mesa pf-tri' + (aberto && atual ? ' com-gaveta' : '')}>
+    <section className={'pf-mesa pf-tri' + ((semAlerta ? atualSem : aberto && atual) ? ' com-gaveta' : '')}>
       <aside className="pf-tri-l" aria-label="Filtros">
         <label className="pf-tri-busca"><Icone n="busca" t={16} /><input type="search" placeholder="Empresa, objeto ou fiscal" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar empresa, objeto ou fiscal" /></label>
         <div className="pf-tri-nums">
-          <button type="button" className={'pf-tri-n grave' + (filtro === 'grave' ? ' on' : '')} aria-pressed={filtro === 'grave'} onClick={() => escolher('grave')}><span>Graves</span><b>{num(conta.grave)}</b></button>
-          <button type="button" className={'pf-tri-n atencao' + (filtro === 'atencao' ? ' on' : '')} aria-pressed={filtro === 'atencao'} onClick={() => escolher('atencao')}><span>De olho</span><b>{num(conta.atencao)}</b></button>
-          {temPagamentos && <button type="button" className={'pf-tri-n pagamentos' + (filtro === 'pagamentos' ? ' on' : '')} aria-pressed={filtro === 'pagamentos'} onClick={() => escolher('pagamentos')}><span>Pagamentos</span><b>{num(conta.pagamentos)}</b></button>}
+          <button type="button" className={'pf-tri-n grave' + (filtro === 'grave' && !semAlerta ? ' on' : '')} aria-pressed={filtro === 'grave'} onClick={() => escolher('grave')}><span>Graves</span><b>{num(conta.grave)}</b></button>
+          <button type="button" className={'pf-tri-n atencao' + (filtro === 'atencao' && !semAlerta ? ' on' : '')} aria-pressed={filtro === 'atencao'} onClick={() => escolher('atencao')}><span>De olho</span><b>{num(conta.atencao)}</b></button>
+          {temPagamentos && <button type="button" className={'pf-tri-n pagamentos' + (filtro === 'pagamentos' && !semAlerta ? ' on' : '')} aria-pressed={filtro === 'pagamentos'} onClick={() => escolher('pagamentos')}><span>Pagamentos</span><b>{num(conta.pagamentos)}</b></button>}
         </div>
+        {nSemRegra > 0 && <button type="button" className={'pf-tri-sem' + (semAlerta ? ' on' : '')} aria-pressed={semAlerta} onClick={() => { setSemAlerta(!semAlerta); setSelSem(null) }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" /></svg><span>Sem alerta, para você olhar</span><small>({num(nSemRegra)})</small></button>}
         {pastas.length > 1 && <div className="pf-tri-pastas">
           <h4>Pastas</h4>
           {mostrar.map(([k, p]) => <button type="button" key={k} className={'pf-tri-p' + (sec === k ? ' on' : '')} aria-pressed={sec === k} onClick={() => setSec(sec === k ? '' : k)}><span>{cap(p.nome)}</span><small>{sec === k ? '✕' : p.n}</small></button>)}
@@ -351,7 +374,22 @@ function Mesa({ d, foco = {}, irMesa }: { d: PenteFinoDados; foco?: Foco; irMesa
           {verPeriodo && <FiltroPeriodo de={periodo[0]} ate={periodo[1]} mudar={(a, b) => setPeriodo([a, b])} />}
         </div>
       </aside>
-      <div className="pf-tri-m">
+      {semAlerta ? <div className="pf-tri-m">
+        <div className="pf-tri-cab">
+          <h2>{num(semRegra.length)} sem alerta, para você olhar</h2><span className="pf-sub">o que nenhuma regra pegou: os maiores pagamentos e contratos fora do comum de cada órgão</span>
+          <button type="button" className="pf-tri-tudo" onClick={() => { setSemAlerta(false); setSelSem(null) }}>Voltar aos alertas</button>
+        </div>
+        <div className="pf-tri-th pf-sem-th" aria-hidden="true"><span>O que é</span><span>Órgão</span><span>Por que olhar</span><span>Valor</span></div>
+        <div className="pf-lista pf-tri-lista" role="listbox" aria-label="Pagamentos e contratos sem alerta">
+          {semRegra.slice(0, 300).map((x) => <button key={x.id} id={'pf-sem-' + x.id} type="button" role="option" aria-selected={atualSem?.id === x.id} className={'pf-it pf-tri-it pf-sem-it' + (atualSem?.id === x.id ? ' on' : '')} onClick={() => setSelSem(x.id)}>
+            <span className="pf-tri-o">{x.titulo}</span>
+            <span className="pf-tri-s">{cap(x.orgao)}</span>
+            <span className="pf-tri-s pf-sem-m">{x.motivo}</span>
+            <span className="pf-it-v">{reais(x.valor)}</span>
+          </button>)}
+          {!semRegra.length && <p className="pf-sub pf-tri-nada">Nada com essa busca.</p>}
+        </div>
+      </div> : <div className="pf-tri-m">
         <div className="pf-tri-cab">
           <h2>{titulo}</h2><span className="pf-sub">do maior risco para o menor</span>
           {alerta && <button type="button" className="pf-chip-b on" onClick={() => setAlerta('')} aria-label={`Tirar o filtro ${alerta}`}>{alerta} ✕</button>}
@@ -368,8 +406,9 @@ function Mesa({ d, foco = {}, irMesa }: { d: PenteFinoDados; foco?: Foco; irMesa
           </button>)}
           {!lista.length && <p className="pf-sub pf-tri-nada">Nada com esse filtro.</p>}
         </div>
-      </div>
-      {aberto && atual && <aside className="pf-gaveta" aria-label="Caso aberto">
+      </div>}
+      {atualSem && <Gaveta pos={posSem} total={semRegra.length} ir={irSem} fechar={() => setSelSem(null)}><CasoSemRegra x={atualSem} d={d} /></Gaveta>}
+      {!semAlerta && aberto && atual && <aside className="pf-gaveta" aria-label="Caso aberto">
         <div className="pf-gaveta-topo">
           <span>Caso {num(pos + 1)} de {num(lista.length)}</span>
           <div>
@@ -422,6 +461,7 @@ ${i.link ? `<h2>Fonte</h2><p>${esc(i.link)}</p>` : ''}${extra ? `<h2>Mais explic
         {i.vigencia && i.vigencia[0] && <p className="pf-sub">Vale de {diaBr(i.vigencia[0])} a {diaBr(i.vigencia[1])}</p>}
         {i.fiscal && <p className="pf-sub">Fiscal: <button type="button" className="pf-clique pf-link" onClick={() => irMesa({ busca: i.fiscal })} title="Tudo deste fiscal">{i.fiscal}</button></p>}
       </details>}
+      <AcoesCaso c={refItem(i)} />
       <MaisExplicacao key={i.id} chave={i.id} titulo={i.objeto} link={i.link} dossie={imprimir} nivel={i.nivel} valor={`${reais(i.valor)} · nota ${i.risco}`} base={{ tipo: 'pente', ref: 'c:' + i.id, nome: i.objeto, origem: `Pente-fino · ${cap(i.sec_nome)}` }} />
       <div className="pf-acoes pf-tri-acoes">
         {i.link && <a className="pf-btn" href={i.link} target="_blank" rel="noopener noreferrer"><Icone n="documento" t={16} />Ver na fonte oficial</a>}
@@ -617,17 +657,19 @@ function Filtros<K extends string>({ nomes, conta, total, sel, mudar }: { nomes:
 const contar = (l: { regra: string }[]) => l.reduce<Record<string, number>>((m, x) => ({ ...m, [x.regra]: (m[x.regra] ?? 0) + 1 }), {})
 
 /* ---------- Fora da curva (modelo C "Cartões") ---------- */
-const REGRA_CURVA = { mes: 'Mês fora do ritmo', empresa: 'Empresa que disparou', nova: 'Empresa nova grande', tipo: 'Tipo de gasto que disparou' } as const
+const REGRA_CURVA = { mes: 'Mês fora do ritmo', empresa: 'Empresa que disparou', nova: 'Empresa nova grande', tipo: 'Tipo de gasto que disparou', fim_de_ano: 'Corrida de fim de ano', eleicao: 'Perto da eleição' } as const
 /** Junta o fora da curva do portal e o "tipo de gasto que disparou" do filtro numa lista só, do grave para o menor. */
 function casosCurva(d: PenteFinoDados): Curva[] {
   const a = (d.curva?.itens ?? []).map((c) => ({ ...c, regra: (c.regra in REGRA_CURVA ? c.regra : 'mes') as Curva['regra'], valor: n0(c.valor), media: n0(c.media), vezes: n0(c.vezes), a_mais: n0(c.a_mais), nivel: c.nivel === 'grave' ? 'grave' as const : 'atencao' as const }))
-  const b = (d.filtro?.curva ?? []).map((f, k): Curva => {
+  const b = (d.filtro?.curva ?? []).map((f): Curva => {
     const valor = n0(f.valor), media = n0(f.media), vezes = n0(f.vezes)
-    return { id: `f:${k}:${f.orgao}:${f.mes}`, regra: 'tipo', nome: String(f.titulo ?? ''), orgao: String(f.orgao ?? ''), mes: String(f.mes ?? ''), valor, media, vezes, a_mais: Math.max(0, valor - media), nivel: vezes >= 5 ? 'grave' : 'atencao', sinais: [], explica: String(f.detalhe ?? '') }
+    return { id: f.id ?? `t-${f.orgao}-${f.mes}-${f.titulo}`, regra: 'tipo', nome: String(f.titulo ?? ''), orgao: String(f.orgao ?? ''), mes: String(f.mes ?? ''), valor, media, vezes, a_mais: Math.max(0, valor - media), nivel: vezes >= 5 ? 'grave' : 'atencao', sinais: [], explica: String(f.detalhe ?? '') }
   })
   return [...a, ...b].sort((x, y) => Number(y.nivel === 'grave') - Number(x.nivel === 'grave') || y.a_mais - x.a_mais)
 }
 const tituloCurva = (c: Curva) => (c.regra === 'mes' ? c.nome : c.regra === 'tipo' ? `${c.nome} · ${cap(c.orgao)}` : `${c.credor ?? c.nome} · ${cap(c.orgao)}`)
+/** O que o caso do Fora da curva leva para "Salvar para monitorar" e "Caso certo/errado". */
+const refCurva = (c: Curva): CasoRef => ({ id: idCaso(c.id), aba: 'curva', titulo: tituloCurva(c), orgao: cap(c.orgao), credor: c.credor, valor: c.valor, regra: c.regra })
 /** O número grande do cartão: "4,2x" ou, na empresa nova, a posição entre as que mais recebem ("3ª maior"). */
 function numeroCurva(c: Curva) {
   if (c.regra !== 'nova') return `${vezesBr(c.vezes)}x`
@@ -687,7 +729,7 @@ function ForaDaCurva({ d }: { d: PenteFinoDados }) {
 }
 function CasoCurva({ c, d }: { c: Curva; d: PenteFinoDados }) {
   const linhas: [string, string][] = [['Órgão', cap(c.orgao)], ['Empresa', c.credor ?? ''], ['Mês', c.regra === 'nova' ? `começou em ${mesBr(c.mes)}` : mesBr(c.mes)], ['Valor', reaisCheio(c.valor)],
-    ['Média', c.media > 0 ? reaisCheio(c.media) : ''], ['Vezes o normal', c.regra === 'nova' ? numeroCurva(c) : c.vezes > 0 ? `${vezesBr(c.vezes)}x` : ''], ['Acima do normal', c.a_mais > 0 ? reaisCheio(c.a_mais) : '']]
+    ['Regra de base', c.criterio && c.criterio in REGRA_CURVA ? REGRA_CURVA[c.criterio as keyof typeof REGRA_CURVA] : ''], ['Média', c.media > 0 ? reaisCheio(c.media) : ''], ['Vezes o normal', c.regra === 'nova' ? numeroCurva(c) : c.vezes > 0 ? `${vezesBr(c.vezes)}x` : ''], ['Acima do normal', c.a_mais > 0 ? reaisCheio(c.a_mais) : '']]
   const base = { tipo: 'pente' as const, ref: 'cv:' + c.id, nome: tituloCurva(c), origem: 'Pente-fino · fora da curva' }
   return (
     <article className="pf-dossie pf-tri-dossie" aria-live="polite">
@@ -697,6 +739,7 @@ function CasoCurva({ c, d }: { c: Curva; d: PenteFinoDados }) {
       <LinhaMeses c={c} />
       <dl className="pf-caso-dl">{linhas.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
       {(c.sinais.length > 0 || c.explica) && <div className="pf-tri-ind"><h3>Por que chamou atenção</h3><ul>{c.sinais.map((t) => <li key={t} className={c.nivel}><b>{t}</b></li>)}{c.explica && <li><span>{c.explica}</span></li>}</ul></div>}
+      <AcoesCaso c={refCurva(c)} />
       <div className="pf-acoes pf-tri-acoes">
         <button className="pf-btn" onClick={() => imprimirCaso(d, tituloCurva(c), linhas, [['Por que chamou atenção', [...c.sinais, c.explica].filter(Boolean).join('. ')]])}><Icone n="baixar" t={16} />Baixar dossiê</button>
         {quemCentral && <BotaoCentral classe="pf-btn" onde="pente-gasto" quem={quemCentral.quem} ler={() => lerPente(c.nivel, `${reais(c.valor)} · ${numeroCurva(c)}`)} base={base} />}
@@ -708,9 +751,14 @@ function CasoCurva({ c, d }: { c: Curva; d: PenteFinoDados }) {
 /* ---------- Gastos absurdos (modelo A "Mural") ---------- */
 const REGRA_ABS = { luxo: 'Luxo e supérfluo', funcao: 'Fora da função do órgão', preco: 'Preço por unidade absurdo', quantidade: 'Quantidade absurda', fornecedor: 'Fornecedor que não combina' } as const
 type CasoAbs = Absurdo & { id: string; v: number }
+/** Gastos absurdos do filtro, cada um com o id estável que vem da rodada (ou um feito do conteúdo, nunca da posição). */
+function casosAbs(d: PenteFinoDados): CasoAbs[] {
+  return (d.filtro?.absurdos ?? []).map((a) => ({ ...a, regra: (a.regra in REGRA_ABS ? a.regra : 'luxo') as Absurdo['regra'], titulo: String(a.titulo ?? ''), orgao: String(a.orgao ?? ''), detalhe: String(a.detalhe ?? ''), id: String(a.id ?? `a-${a.orgao}-${a.titulo}-${a.valor}`), v: n0(a.valor) }))
+    .sort((x, y) => y.v - x.v)
+}
+const refAbs = (a: CasoAbs): CasoRef => ({ id: idCaso(a.id), aba: 'absurdos', titulo: a.titulo, orgao: cap(a.orgao), valor: a.v, regra: a.regra, palavra: a.palavra })
 function Absurdos({ d }: { d: PenteFinoDados }) {
-  const todos = useMemo<CasoAbs[]>(() => (d.filtro?.absurdos ?? []).map((a, k) => ({ ...a, regra: (a.regra in REGRA_ABS ? a.regra : 'luxo') as Absurdo['regra'], titulo: String(a.titulo ?? ''), orgao: String(a.orgao ?? ''), detalhe: String(a.detalhe ?? ''), id: `a:${k}:${a.orgao}:${String(a.titulo ?? '').slice(0, 40)}`, v: n0(a.valor) }))
-    .sort((x, y) => y.v - x.v), [d])
+  const todos = useMemo(() => casosAbs(d), [d])
   const [regra, setRegra] = useState<keyof typeof REGRA_ABS | ''>('')
   const [sel, setSel] = useState<string | null>(null)
   const lista = regra ? todos.filter((a) => a.regra === regra) : todos
@@ -746,6 +794,7 @@ function CasoAbsurdo({ a, d }: { a: CasoAbs; d: PenteFinoDados }) {
       <div className="pf-tri-valor"><b className="pf-valor pf-ab-num">{a.palavra || (a.v ? reaisCheio(a.v) : REGRA_ABS[a.regra])}</b>{a.palavra && a.v > 0 && <p className="pf-sub">{reaisCheio(a.v)}</p>}</div>
       <dl className="pf-caso-dl">{linhas.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
       {a.detalhe && <div className="pf-tri-ind"><h3>Por que chamou atenção</h3><ul><li className="grave"><span>{a.detalhe}</span></li></ul></div>}
+      <AcoesCaso c={refAbs(a)} />
       <div className="pf-acoes pf-tri-acoes">
         <button className="pf-btn" onClick={() => imprimirCaso(d, a.titulo, [['Tipo', REGRA_ABS[a.regra]], ...linhas], [['Por que chamou atenção', a.detalhe]])}><Icone n="baixar" t={16} />Baixar dossiê</button>
         {quemCentral && <BotaoCentral classe="pf-btn" onde="pente-gasto" quem={quemCentral.quem} ler={() => lerPente('grave', a.v ? reais(a.v) : REGRA_ABS[a.regra])} base={base} />}
@@ -799,6 +848,180 @@ function OutrasFontes({ d, fonte, mudar, irMesa }: { d: PenteFinoDados; fonte: F
   )
 }
 
+/* ---------- Salvar para monitorar e marcar certo ou errado (dono 22/12) ----------
+ * "Coloque tbm pro gestor salvar algum gasto que ele considera que deve monitorar! Ter a opção de salvar e guardar na
+ * página do pente fino." Em toda gaveta de caso: "Salvar para monitorar" (vira "Salvo · tirar") e "Caso certo" /
+ * "Caso errado". Fica no servidor, por cliente, pela mesma função penteFino (crachá, senha e cargo):
+ * functions/pente-fino-marcas.js. As marcas só viram sugestão em "Como funciona": nenhuma regra muda sem o sim do dono.
+ */
+type AbaCaso = 'mesa' | 'curva' | 'absurdos' | 'outras' | 'sem_regra'
+type Salvo = { aba: AbaCaso; titulo: string; orgao: string; credor?: string; valor: number; salvo_em: number; por: string }
+type Marca = { marca: 'certo' | 'errado'; regra: string; aba: AbaCaso; titulo: string; palavra?: string; em: number; por: string }
+type SemRegra = { id: string; tipo: 'pagamento' | 'contrato'; orgao: string; titulo: string; credor?: string; valor: number; motivo: string; contrato?: string; processo?: string }
+export type CasoRef = { id: string; aba: AbaCaso; titulo: string; orgao: string; credor?: string; valor: number; regra: string; palavra?: string }
+const NOME_ABA: Record<AbaCaso, string> = { mesa: 'Mesa de investigação', curva: 'Fora da curva', absurdos: 'Gastos absurdos', outras: 'Outras fontes', sem_regra: 'Sem alerta' }
+/** Id do caso no jeito que o servidor aceita (o mesmo idCaso de functions/pente-fino-marcas.js). */
+export const idCaso = (x: unknown) => String(x ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+/, '').slice(0, 120).replace(/-+$/, '')
+const refItem = (i: Item): CasoRef => ({ id: idCaso(i.id), aba: i.origem === 'portal' || i.origem === 'pagamentos' ? 'mesa' : 'outras', titulo: i.objeto, orgao: cap(i.sec_nome), credor: i.fornecedor ?? i.fornecedores?.[0]?.nome, valor: i.valor, regra: i.flags[0]?.nome ?? 'Sem alerta' })
+const refSem = (x: SemRegra): CasoRef => ({ id: idCaso(x.id), aba: 'sem_regra', titulo: x.titulo, orgao: cap(x.orgao), credor: x.credor, valor: x.valor, regra: 'sem_regra' })
+const nomeRegra = (k: string) => (REGRA_CURVA as Record<string, string>)[k] ?? (REGRA_ABS as Record<string, string>)[k] ?? (k === 'sem_regra' ? 'Sem alerta' : k)
+
+type Retorno = { salvos: Record<string, Salvo>; marcas: Record<string, Marca> }
+type EnviarMarca = (corpo: Record<string, unknown>) => Promise<Retorno>
+async function enviarMarca(corpo: Record<string, unknown>): Promise<Retorno> {
+  const u = auth.currentUser
+  if (!u || !aberta) throw new Error('Abra o pente-fino de novo com a senha.')
+  const tk = await u.getIdToken()
+  const r = await fetch(URL_PENTE_FINO, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tk}` }, body: JSON.stringify({ ...aberta, ...corpo }) })
+    .catch(() => { throw new Error('Sem conexão. Confira a internet e tente de novo.') })
+  const j = await r.json().catch(() => ({}))
+  if (!r.ok) throw new Error((j as { erro?: string }).erro || 'Não deu para guardar agora. Tente de novo em instantes.')
+  const x = j as Partial<Retorno>
+  return { salvos: x.salvos ?? {}, marcas: x.marcas ?? {} }
+}
+type MarcasV = Retorno & { ocupado: string; erro: { id: string; msg: string } | null; salvar: (c: CasoRef) => void; tirar: (id: string) => void; marcar: (c: CasoRef, m: 'certo' | 'errado' | null) => void }
+const MarcasCtx = createContext<MarcasV | null>(null)
+/** Estado dos salvos e das marcas do cliente aberto; cada toque vai ao servidor e a resposta traz a lista atualizada. */
+export function useMarcasEstado(d: PenteFinoDados | null, enviar: EnviarMarca = enviarMarca): MarcasV {
+  const [v, setV] = useState<Retorno>({ salvos: d?.salvos ?? {}, marcas: d?.marcas ?? {} })
+  const [ocupado, setOcupado] = useState('')
+  const [erro, setErro] = useState<MarcasV['erro']>(null)
+  useEffect(() => { setV({ salvos: d?.salvos ?? {}, marcas: d?.marcas ?? {} }) }, [d])
+  const mandar = (id: string, corpo: Record<string, unknown>) => {
+    setOcupado(id); setErro(null)
+    void enviar({ ...corpo, id }).then(setV, (e: Error) => setErro({ id, msg: e.message })).finally(() => setOcupado(''))
+  }
+  return {
+    ...v, ocupado, erro,
+    salvar: (c) => mandar(c.id, { acao: 'salvar', aba: c.aba, titulo: c.titulo, orgao: c.orgao, credor: c.credor ?? '', valor: Number.isFinite(c.valor) ? c.valor : 0 }),
+    tirar: (id) => mandar(id, { acao: 'tirar' }),
+    marcar: (c, m) => mandar(c.id, { acao: 'marcar', marca: m, regra: c.regra, aba: c.aba, titulo: c.titulo, palavra: c.palavra ?? '' }),
+  }
+}
+const IC_SALVO = 'M6 3h12v18l-6-4-6 4z'
+/** Na gaveta de cada caso: salvar para monitorar e marcar se o caso está certo ou errado. */
+function AcoesCaso({ c }: { c: CasoRef }) {
+  const m = useContext(MarcasCtx)
+  if (!m || !c.id) return null
+  const salvo = m.salvos[c.id]
+  const marca = m.marcas[c.id]
+  const ocupado = m.ocupado === c.id
+  return (
+    <div className="pf-marca">
+      <button type="button" className={'pf-btn pf-salvar' + (salvo ? ' on' : '')} aria-pressed={Boolean(salvo)} disabled={ocupado} onClick={() => (salvo ? m.tirar(c.id) : m.salvar(c))}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d={IC_SALVO} /></svg>{salvo ? 'Salvo · tirar' : 'Salvar para monitorar'}
+      </button>
+      <div className="pf-marca-cv" role="group" aria-label="Este caso está certo?">
+        <button type="button" className={'pf-marca-b certo' + (marca?.marca === 'certo' ? ' on' : '')} aria-pressed={marca?.marca === 'certo'} disabled={ocupado} onClick={() => m.marcar(c, marca?.marca === 'certo' ? null : 'certo')}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>Caso certo</button>
+        <button type="button" className={'pf-marca-b errado' + (marca?.marca === 'errado' ? ' on' : '')} aria-pressed={marca?.marca === 'errado'} disabled={ocupado} onClick={() => m.marcar(c, marca?.marca === 'errado' ? null : 'errado')}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>Caso errado</button>
+      </div>
+      {(marca || salvo) && <p className="pf-sub pf-marca-quem">{[marca && `Marcado como ${marca.marca} por ${marca.por}`, salvo && `Salvo por ${salvo.por} em ${diaBr(new Date(salvo.salvo_em).toISOString())}`].filter(Boolean).join(' · ')}</p>}
+      {m.erro?.id === c.id && <p className="pf-sub pf-erro" role="alert">{m.erro.msg}</p>}
+    </div>
+  )
+}
+
+/* ---------- Sem alerta, para você olhar (dono 22/12): o que nenhuma regra pegou ---------- */
+function CasoSemRegra({ x, d }: { x: SemRegra; d: PenteFinoDados }) {
+  const linhas: [string, string][] = [['Órgão', cap(x.orgao)], ['Empresa', x.credor ?? ''], ['Contrato', x.contrato ?? ''], ['Processo', x.processo ?? ''], ['Valor', reaisCheio(x.valor)]]
+  return (
+    <article className="pf-dossie pf-tri-dossie" aria-live="polite">
+      <div className="pf-chips"><span className="pf-chip ok">Sem alerta</span><span className="pf-chip n">{x.tipo === 'contrato' ? 'Contrato' : 'Pagamento'}</span><span className="pf-chip n">Portal da transparência</span></div>
+      <h2>{x.titulo}</h2>
+      <div className="pf-tri-valor"><b className="pf-valor">{reaisCheio(x.valor)}</b>{x.credor && <p className="pf-sub">para {x.credor}</p>}</div>
+      <dl className="pf-caso-dl">{linhas.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+      {x.motivo && <div className="pf-tri-ind pf-sem-ind"><h3>Por que olhar</h3><ul><li><span>{x.motivo}</span></li></ul></div>}
+      <AcoesCaso c={refSem(x)} />
+      <div className="pf-acoes pf-tri-acoes">
+        <button className="pf-btn" onClick={() => imprimirCaso(d, x.titulo, [['Tipo', x.tipo === 'contrato' ? 'Contrato' : 'Pagamento'], ...linhas], [['Por que olhar', x.motivo]])}><Icone n="baixar" t={16} />Baixar dossiê</button>
+      </div>
+    </article>
+  )
+}
+
+/* ---------- Salvos (dono 22/12): o que o gestor guardou para monitorar, com o valor de quando salvou e o de agora ---------- */
+type Atual = { aba: AbaCaso; valor: number; caso: (irMesa: (f: Foco) => void) => ReactNode }
+/** Todos os casos da última rodada, pelo id: para dizer o valor de agora e abrir a mesma gaveta. */
+function casosAtuais(d: PenteFinoDados): Map<string, Atual> {
+  const m = new Map<string, Atual>()
+  for (const i of d.itens) m.set(idCaso(i.id), { aba: refItem(i).aba, valor: i.valor, caso: (irMesa) => <Dossie i={i} d={d} irMesa={irMesa} /> })
+  for (const c of casosCurva(d)) m.set(idCaso(c.id), { aba: 'curva', valor: c.valor, caso: () => <CasoCurva c={c} d={d} /> })
+  for (const a of casosAbs(d)) m.set(idCaso(a.id), { aba: 'absurdos', valor: a.v, caso: () => <CasoAbsurdo a={a} d={d} /> })
+  for (const x of d.sem_regra?.itens ?? []) m.set(idCaso(x.id), { aba: 'sem_regra', valor: x.valor, caso: () => <CasoSemRegra x={x} d={d} /> })
+  return m
+}
+function Salvos({ d, irMesa }: { d: PenteFinoDados; irMesa: (f: Foco) => void }) {
+  const m = useContext(MarcasCtx)
+  const atuais = useMemo(() => casosAtuais(d), [d])
+  const [sel, setSel] = useState<string | null>(null)
+  const linhas = Object.entries(m?.salvos ?? {}).map(([id, s]) => ({ id, s, agora: atuais.get(id) })).sort((a, b) => (b.s.salvo_em || 0) - (a.s.salvo_em || 0))
+  const abriveis = linhas.filter((l) => l.agora)
+  const pos = abriveis.findIndex((l) => l.id === sel)
+  const atual = pos >= 0 ? abriveis[pos] : null
+  const ir = (k: number) => { const n = abriveis[Math.max(0, Math.min(abriveis.length - 1, pos + k))]; if (n) setSel(n.id) }
+  if (!m || !linhas.length) return <section className="pf-cc"><div className="pf-cart pf-cc-vazio"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d={IC_SALVO} /></svg><p>Nada salvo ainda. Abra um caso e toque em Salvar para monitorar.</p></div></section>
+  return (
+    <section className="pf-cc pf-sv">
+      <div className="pf-cc-cab"><h2>{num(linhas.length)} {linhas.length === 1 ? 'gasto salvo' : 'gastos salvos'} para monitorar</h2><p className="pf-sub">O valor de agora vem da última rodada do robô, conferida em {quando(d.coletado_em)}.</p></div>
+      <div className="pf-sv-th" aria-hidden="true"><span>De onde</span><span>O que é</span><span>Quando salvou</span><span>Agora</span><span>Salvo em</span><span /></div>
+      <div className="pf-sv-lista">
+        {linhas.map(({ id, s, agora }) => {
+          const dif = agora ? agora.valor - (Number(s.valor) || 0) : 0
+          const quem = `${s.salvo_em ? diaBr(new Date(s.salvo_em).toISOString()) : ''}${s.por ? ` · ${s.por}` : ''}`
+          return <div key={id} className={'pf-sv-it' + (atual?.id === id ? ' on' : '') + (agora ? '' : ' fora')}>
+            <span className="pf-sv-aba"><span className="pf-chip n">{NOME_ABA[s.aba] ?? 'Pente-fino'}</span></span>
+            <span className="pf-sv-t"><b>{s.titulo}</b><small>{[s.orgao, s.credor].filter(Boolean).join(' · ')}</small><small className="pf-sv-quem">salvo em {quem}</small></span>
+            <span className="pf-sv-v">{reais(Number(s.valor) || 0)}</span>
+            <span className="pf-sv-agora">{!agora ? <small className="pf-sv-sumiu">não aparece mais na última rodada</small> : <><b>{reais(agora.valor)}</b>{Math.abs(dif) >= 1 ? <small className={dif > 0 ? 'sobe' : 'desce'}>{dif > 0 ? '+' : '−'}{reais(Math.abs(dif))} desde que salvou</small> : <small>sem mudança</small>}</>}</span>
+            <span className="pf-sv-em">{quem}</span>
+            <span className="pf-sv-ac">
+              {agora && <button type="button" className="pf-btn" onClick={() => setSel(id)}>Abrir</button>}
+              <button type="button" className="pf-btn" disabled={m.ocupado === id} onClick={() => { if (sel === id) setSel(null); m.tirar(id) }}>Tirar</button>
+            </span>
+          </div>
+        })}
+      </div>
+      {m.erro && !atual && <p className="pf-sub pf-erro" role="alert">{m.erro.msg}</p>}
+      {atual?.agora && <Gaveta pos={pos} total={abriveis.length} ir={ir} fechar={() => setSel(null)}>{atual.agora.caso(irMesa)}</Gaveta>}
+    </section>
+  )
+}
+
+/* ---------- O que as suas marcas ensinaram (dono 22/12: "Aprender com você"; nenhuma regra muda sem o sim dele) ---------- */
+function Ensinaram({ d }: { d: PenteFinoDados }) {
+  const m = useContext(MarcasCtx)
+  const palavrasAbs = useMemo(() => new Map(casosAbs(d).map((a) => [idCaso(a.id), a.palavra ?? ''])), [d])
+  if (!m || d.quem !== 'topo') return null
+  const porRegra = new Map<string, { certo: number; errado: number; palavras: Map<string, number> }>()
+  for (const [id, x] of Object.entries(m.marcas)) {
+    if (x?.marca !== 'certo' && x?.marca !== 'errado') continue
+    const r = porRegra.get(x.regra || 'sem_regra') ?? { certo: 0, errado: 0, palavras: new Map() }
+    r[x.marca]++
+    const p = (x.palavra || palavrasAbs.get(id) || '').trim().toLowerCase()
+    if (x.marca === 'errado' && /^[\p{L} -]{2,40}$/u.test(p)) r.palavras.set(p, (r.palavras.get(p) ?? 0) + 1)
+    porRegra.set(x.regra || 'sem_regra', r)
+  }
+  const regras = [...porRegra.entries()].sort((a, b) => b[1].errado - a[1].errado || b[1].certo - a[1].certo)
+  const sugestoes = regras.filter(([, r]) => r.errado >= 3).map(([k, r]) => {
+    const [p, n] = [...r.palavras.entries()].sort((a, b) => b[1] - a[1])[0] ?? ['', 0]
+    return n >= 2 ? `A regra ${nomeRegra(k)} errou ${r.errado} vezes${n === r.errado ? '' : `, ${n} delas`} com a palavra '${p}'. Sugestão: tirar '${p}' da lista.`
+      : `A regra ${nomeRegra(k)} errou ${r.errado} vezes. Sugestão: rever o limite dessa regra.`
+  })
+  return (
+    <div className="pf-cart pf-lst pf-ens">
+      <h3>O que as suas marcas ensinaram</h3>
+      {!regras.length ? <p className="pf-sub">Ainda não há marcas. Em cada caso, toque em Caso certo ou Caso errado.</p> : <>
+        <div className="pf-ens-th" aria-hidden="true"><span>Regra</span><span>Certos</span><span>Errados</span></div>
+        {regras.map(([k, r]) => <div key={k} className="pf-ens-it"><span>{nomeRegra(k)}</span><b className="certo">{num(r.certo)}</b><b className={r.errado >= 3 ? 'errado muito' : 'errado'}>{num(r.errado)}</b></div>)}
+        {sugestoes.length > 0 && <ul className="pf-ens-sug">{sugestoes.map((t) => <li key={t}>{t}</li>)}</ul>}
+      </>}
+      <p className="pf-ens-sim">Nenhuma regra muda sem o seu sim.</p>
+    </div>
+  )
+}
+
 /* ---------- Como funciona (o garimpo) ---------- */
 function Fontes({ d }: { d: PenteFinoDados }) {
   const passos = [
@@ -814,6 +1037,7 @@ function Fontes({ d }: { d: PenteFinoDados }) {
   return (
     <section className="pf-fontes">
       <div className="pf-passos">{passos.map(([t, x], k) => <div key={t} className="pf-cart pf-passo"><i>{k + 1}</i><b>{t}</b><p>{x}</p></div>)}</div>
+      <Ensinaram d={d} />
       <div className="pf-cart pf-lst">
         <h3>Vigia das fontes</h3>
         <div className="pf-vig"><span className="pf-chip ok">Abriu</span><b>Portal Nacional de Contratações Públicas</b><span className="pf-sub">conferido em {quando(d.coletado_em)}{d.parcial ? ' · parte das compras fica para a próxima rodada' : ''}</span></div>

@@ -30,4 +30,38 @@ for (const [aba, sel, abrir] of [['curva', '.pf-cc-grade', '.pf-cc-ver'], ['absu
     await p.close()
   }
 }
+// dono 22/12: salvar para monitorar, caso certo ou errado, sem alerta e o que as marcas ensinaram (tela grande, 1440x900)
+{
+  const pagina = async (q, sel) => {
+    const p = await b.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 })
+    p.on('pageerror', (e) => console.log(q, 'erro na página:', e.message))
+    await p.goto('http://127.0.0.1:4173/' + q); await p.waitForSelector(sel); await p.waitForTimeout(400)
+    return p
+  }
+  let p = await pagina('?aba=salvos', '.pf-sv-it')
+  await p.screenshot({ path: '/tmp/fotos/salvos.png' })
+  await p.click('.pf-sv-it .pf-btn:text("Abrir")'); await p.waitForSelector('.pf-gaveta'); await p.waitForTimeout(300)
+  await p.screenshot({ path: '/tmp/fotos/salvos-caso.png' }); await p.close()
+  p = await pagina('?aba=salvos', '.pf-sv-it'); await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(300)
+  await p.screenshot({ path: '/tmp/fotos/salvos-celular.png' }); await p.close()
+  p = await pagina('?aba=absurdos', '.pf-cc-grade')
+  await p.click('.pf-cc-ver'); await p.waitForSelector('.pf-marca'); await p.waitForTimeout(300)
+  await p.screenshot({ path: '/tmp/fotos/gaveta-botoes.png' })
+  await p.click('.pf-salvar'); await p.click('.pf-marca-b.errado'); await p.waitForTimeout(400)
+  await p.screenshot({ path: '/tmp/fotos/gaveta-botoes-salvo.png' }); await p.close()
+  p = await pagina('', '.pf-tri')
+  await p.locator('.pf-gaveta .pf-marca').scrollIntoViewIfNeeded(); await p.waitForTimeout(200)
+  await p.screenshot({ path: '/tmp/fotos/gaveta-botoes-mesa.png' })
+  await p.click('.pf-tri-sem'); await p.waitForTimeout(300)
+  await p.screenshot({ path: '/tmp/fotos/sem-alerta.png' })
+  await p.click('.pf-sem-it'); await p.waitForSelector('.pf-gaveta'); await p.waitForTimeout(300)
+  await p.screenshot({ path: '/tmp/fotos/sem-alerta-caso.png' }); await p.close()
+  p = await pagina('?aba=fontes', '.pf-ens')
+  await p.locator('.pf-ens').scrollIntoViewIfNeeded(); await p.waitForTimeout(200)
+  await p.locator('.pf-ens').screenshot({ path: '/tmp/fotos/marcas.png' }); await p.close()
+  p = await pagina('?aba=curva', '.pf-cc-grade')
+  await p.screenshot({ path: '/tmp/fotos/curva-fim-de-ano.png' })
+  await p.click('.pf-cc-ver'); await p.waitForSelector('.pf-gaveta'); await p.waitForTimeout(300)
+  await p.screenshot({ path: '/tmp/fotos/curva-fim-de-ano-caso.png' }); await p.close()
+}
 await b.close()

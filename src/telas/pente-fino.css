@@ -441,3 +441,85 @@ button.pf-big { margin: 8px 0 2px; }
   .pf-of-a { display: none; }
   .pf-caso-dl > div { grid-template-columns: 110px minmax(0, 1fr); }
 }
+
+/* Dono 22/12: "Salvar para monitorar", "Caso certo / Caso errado", aba "Salvos", "Sem alerta, para você olhar" e
+   "O que as suas marcas ensinaram". Só cores do tema; pensado para tela grande, com tablet e celular cuidados. */
+.pf-abas button i.n { background: color-mix(in srgb, var(--acento) 18%, transparent); color: var(--acento); }
+/* na gaveta de cada caso */
+.pf-marca { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--linha); display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.pf-salvar { min-height: 0; }
+.pf-salvar.on { color: var(--acento); border-color: color-mix(in srgb, var(--acento) 60%, var(--linha)); background: color-mix(in srgb, var(--acento) 12%, var(--chip)); }
+.pf-salvar.on svg { fill: currentColor; }
+.pf-marca-cv { display: inline-flex; gap: 6px; margin-left: auto; }
+.pf-marca-b { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 7px 12px; min-height: 0; border: 1px solid var(--linha); background: transparent; color: var(--suave); font-size: 12.5px; font-weight: 600; cursor: pointer; transition: border-color .15s, background .15s, color .15s; }
+.pf-marca-b svg { width: 14px; height: 14px; stroke-width: 2.2; }
+.pf-marca-b:hover:not(:disabled) { color: var(--texto); border-color: color-mix(in srgb, var(--texto) 30%, var(--linha)); }
+.pf-marca-b.certo.on { color: var(--pf-o); border-color: var(--pf-o); background: color-mix(in srgb, var(--pf-o) 12%, transparent); }
+.pf-marca-b.errado.on { color: var(--pf-g); border-color: var(--pf-g); background: color-mix(in srgb, var(--pf-g) 12%, transparent); }
+.pf-marca-b:disabled, .pf-salvar:disabled { opacity: .55; cursor: default; }
+.pf-marca-b:focus-visible, .pf-salvar:focus-visible, .pf-tri-sem:focus-visible, .pf-sv-ac .pf-btn:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+.pf-marca-quem { flex-basis: 100%; margin: 0; font-size: 12px; }
+.pf-marca .pf-erro { flex-basis: 100%; margin: 0; }
+/* Mesa: entrada "Sem alerta, para você olhar" na coluna e a tabela dela */
+.pf-tri-sem { display: flex; align-items: center; gap: 8px; width: 100%; padding: 11px 14px; min-height: 0; border-radius: 12px; border: 1px dashed color-mix(in srgb, var(--pf-o) 55%, var(--linha)); background: transparent; color: var(--texto); font-weight: 600; font-size: 13.5px; text-align: left; cursor: pointer; transition: border-color .15s, background .15s; }
+.pf-tri-sem svg { width: 16px; height: 16px; flex: none; color: var(--pf-o); }
+.pf-tri-sem span { flex: 1; min-width: 0; }
+.pf-tri-sem small { color: var(--suave); font-weight: 700; font-variant-numeric: tabular-nums; }
+.pf-tri-sem:hover { background: color-mix(in srgb, var(--pf-o) 6%, transparent); }
+.pf-tri-sem.on { border-style: solid; border-color: var(--pf-o); background: color-mix(in srgb, var(--pf-o) 10%, var(--cartao)); }
+.pf-tri .pf-sem-th, .pf-tri .pf-sem-it { grid-template-columns: minmax(0, 1.3fr) minmax(110px, .7fr) minmax(0, 1.2fr) 104px; }
+.pf-sem-m { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.35; }
+.pf-sem-ind h3 { color: var(--pf-o); }
+.pf-sem-ind li::before { background: var(--pf-o); }
+@media (min-width: 1400px) and (max-width: 1900px) {
+  .pf-tri.com-gaveta .pf-sem-th, .pf-tri.com-gaveta .pf-sem-it { grid-template-columns: minmax(0, 1fr) 104px; }
+  .pf-tri.com-gaveta .pf-sem-th span:nth-child(2) { display: none; }
+  .pf-tri.com-gaveta .pf-sem-th span:nth-child(4) { display: inline; }
+}
+/* aba Salvos */
+.pf-sv-th, .pf-sv-it { display: grid; grid-template-columns: 150px minmax(0, 1fr) 120px 210px 150px auto; gap: 16px; align-items: center; }
+.pf-sv-th { padding: 0 14px 8px; font-size: 10.5px; font-weight: 700; letter-spacing: 1.1px; text-transform: uppercase; color: var(--suave); border-bottom: 1px solid var(--linha); }
+.pf-sv-th span:nth-child(3), .pf-sv-th span:nth-child(4) { text-align: right; }
+.pf-sv-it { padding: 14px; border: 1px solid transparent; border-bottom-color: var(--linha); }
+.pf-sv-it.on { border-radius: 12px; border-color: var(--acento); background: var(--cartao); }
+.pf-sv-aba .pf-chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.pf-sv-t { min-width: 0; display: grid; gap: 2px; }
+.pf-sv-t b { font-size: 14.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-sv-t small { font-size: 12.5px; color: var(--suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-sv-it.fora .pf-sv-t b { color: var(--suave); }
+.pf-sv-quem { display: none; }
+.pf-sv-v { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--suave); }
+.pf-sv-agora { display: grid; gap: 2px; justify-items: end; text-align: right; font-variant-numeric: tabular-nums; }
+.pf-sv-agora b { font-size: 15px; font-weight: 800; }
+.pf-sv-agora small { font-size: 12px; color: var(--suave); }
+.pf-sv-agora small.sobe { color: var(--pf-g); font-weight: 700; } .pf-sv-agora small.desce { color: var(--pf-o); font-weight: 700; }
+.pf-sv-agora .pf-sv-sumiu { color: var(--amar-t, var(--suave)); font-weight: 600; font-size: 12.5px; line-height: 1.3; }
+.pf-sv-em { color: var(--suave); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-sv-ac { display: flex; gap: 6px; justify-content: flex-end; }
+.pf-sv-ac .pf-btn { padding: 7px 12px; min-height: 0; font-size: 13px; }
+/* Como funciona: o que as marcas ensinaram */
+.pf-ens-th, .pf-ens-it { display: grid; grid-template-columns: minmax(0, 1fr) 90px 90px; gap: 12px; align-items: center; }
+.pf-ens-th { padding: 2px 0 6px; font-size: 10.5px; font-weight: 700; letter-spacing: 1.1px; text-transform: uppercase; color: var(--suave); }
+.pf-ens-th span:not(:first-child), .pf-ens-it b { text-align: right; font-variant-numeric: tabular-nums; }
+.pf-ens-it { padding: 9px 0; border-top: 1px solid var(--linha); font-size: 13.5px; }
+.pf-ens-it b.certo { color: var(--pf-o); } .pf-ens-it b.errado { color: var(--suave); } .pf-ens-it b.errado.muito { color: var(--pf-g); }
+.pf-ens-sug { margin: 12px 0 0; padding: 12px 16px 12px 32px; border-radius: 12px; background: color-mix(in srgb, var(--ouro) 10%, var(--chip)); border-left: 4px solid var(--ouro); }
+.pf-ens-sug li { margin: 4px 0; font-size: 13.5px; line-height: 1.5; }
+.pf-ens-sim { margin: 12px 0 0; font-size: 13px; font-weight: 700; color: var(--texto); }
+@media (prefers-reduced-motion: reduce) { .pf-marca-b, .pf-tri-sem { transition: none; } }
+@media (max-width: 1100px) {
+  .pf-sv-th, .pf-sv-it { grid-template-columns: 130px minmax(0, 1fr) 110px 170px auto; }
+  .pf-sv-em, .pf-sv-th span:nth-child(5) { display: none; }
+  .pf-sv-quem { display: block; }
+}
+@media (max-width: 720px) {
+  .pf-tri .pf-sem-th, .pf-tri .pf-sem-it, .pf-tri.com-gaveta .pf-sem-th, .pf-tri.com-gaveta .pf-sem-it { grid-template-columns: minmax(0, 1fr) auto; }
+  .pf-tri .pf-sem-th span:nth-child(2), .pf-tri .pf-sem-th span:nth-child(3) { display: none; }
+  .pf-tri .pf-sem-th span:nth-child(4) { display: inline; }
+  .pf-marca-cv { margin-left: 0; }
+  .pf-sv-th { display: none; }
+  .pf-sv-it { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'aba aba' 't t' 'v agora' 'ac ac'; gap: 8px 12px; }
+  .pf-sv-aba { grid-area: aba; } .pf-sv-t { grid-area: t; } .pf-sv-v { grid-area: v; text-align: left; } .pf-sv-agora { grid-area: agora; } .pf-sv-ac { grid-area: ac; justify-content: flex-start; }
+  .pf-sv-v::before { content: 'Quando salvou '; font-weight: 500; font-size: 12px; }
+  .pf-ens-th, .pf-ens-it { grid-template-columns: minmax(0, 1fr) 64px 64px; }
+}
