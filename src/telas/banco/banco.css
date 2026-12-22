@@ -160,7 +160,7 @@
 }
 
 /* cores do painel (tema): valem enquanto o painel está aberto */
-html:root[data-tema-banco] { --fundo:var(--tb-fundo); --cartao:var(--tb-cartao); --acento:var(--tb-acento); --primario:var(--tb-acento); --ouro:var(--tb-ouro); --texto:var(--tb-texto); --topo:var(--tb-fundo); --topo-t:var(--tb-texto);
+html:root[data-tema-banco] { --fundo:var(--tb-fundo); --cartao:var(--tb-cartao); --janela:var(--tb-cartao); --acento:var(--tb-acento); --primario:var(--tb-acento); --ouro:var(--tb-ouro); --texto:var(--tb-texto); --topo:var(--tb-fundo); --topo-t:var(--tb-texto);
   --chip:color-mix(in srgb, var(--tb-texto) 9%, var(--tb-cartao)); --linha:color-mix(in srgb, var(--tb-texto) 16%, var(--tb-cartao)); --campo:color-mix(in srgb, var(--tb-texto) 5%, var(--tb-cartao)); --suave:color-mix(in srgb, var(--tb-texto) 62%, var(--tb-cartao)); --dock:var(--tb-cartao) }
 html:root[data-tema-banco="claro"] { color-scheme:light } html:root[data-tema-banco="escuro"] { color-scheme:dark }
 html:root[data-tema-banco] body, html:root[data-tema-banco] .app { background:var(--tb-fundo) }

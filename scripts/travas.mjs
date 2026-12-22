@@ -1725,6 +1725,22 @@ await import('../src/chamada/trava.mjs')
     && /return v === 'aurora' \|\| v === 'cockpit' \|\| v === 'marca' \? v : PADRAO/.test(ap) && /a\.id === PADRAO \? ' \(padrão\)'/.test(ler('src/telas/Ajustes.tsx')))
 }
 
+// Dono 22/12 (fotos): janelas por cima da tela abriam transparentes no Cockpit e na Aurora (o cartão desses modelos é de vidro).
+// Toda janela usa a cor sólida do modelo (--janela, sem transparência) e toda janela com role="dialog" está na lista.
+{
+  const apc = ler('src/aparencias.css')
+  const solida = (m) => { const b = apc.match(new RegExp(':root\\[data-ap="' + m + '"\\]:not\\(\\[data-tema-banco\\]\\) \\{([^}]*)\\}')); const v = b && b[1].match(/--janela:\s*([^;]+);/); return Boolean(v) && /^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$/.test(v[1].trim()) }
+  const regra = apc.split('\n').find((l) => l.startsWith('html:root :is(') && l.includes('{ background-color:var(--janela, var(--cartao)) }')) ?? ''
+  const { readdirSync, statSync } = await import('node:fs')
+  const { join } = await import('node:path')
+  const andar = (d) => readdirSync(join(raiz, d)).flatMap((f) => { const p = d + '/' + f; return statSync(join(raiz, p)).isDirectory() ? andar(p) : f.endsWith('.tsx') ? [p] : [] })
+  const janelas = [...new Set(andar('src').flatMap((f) => [...ler(f).matchAll(/<(?:div|section|form|aside|article)[^>]*(?:role="dialog"[^>]*className="([^" ]+)|className="([^" ]+)[^"]*"[^>]*role="dialog")/g)].map((m) => m[1] || m[2])))]
+  const veus = /veu|fundo|overlay|^pf-show$|^dp-|^gs-janela$/
+  const fora = janelas.filter((c) => !veus.test(c) && !regra.includes('.' + c))
+  trava('Janelas por cima da tela com fundo sólido nos três modelos' + (fora.length ? ' — sem fundo sólido: ' + fora.join(', ') : ''),
+    ['aurora', 'cockpit', 'marca'].every(solida) && regra.length > 0 && fora.length === 0 && /--janela:var\(--tb-cartao\)/.test(ler('src/telas/banco/banco.css')))
+}
+
 // Dono 22/12: "secretarias ainda ver todas as secetarias" e "cada cliente so ver os dados publicos referente a eles". Causas: o Time ADM
 // numa secretaria ganhava a visão de todas as secretarias (verTodas pelo dono), e quadro de dados sem área marcada aparecia para toda pasta.
 {
@@ -1789,7 +1805,11 @@ await import('../src/chamada/trava.mjs')
 {
   const es = ler('functions/espelho.js'), ab = trecho('functions/espelho.js', 'async function abrir(', '\n}')
   trava('Entrar como a pessoa: direto, sem senha, só o dono e com registro', /if \(!ehDono\(u\)\) throw erro\(403/.test(ab) && !/pin/i.test(ab)
-    && /\[`seguranca\/espelho\/\$\{id\}`\]: \{/.test(ab) && /await conferirPin\(db, e\.por, corpo\.pin\)/.test(es))
+    && /\[`seguranca\/espelho\/\$\{id\}`\]: \{/.test(ab))
+  // dono 22/12: "No time Adm entra sem senha em tudo, sem exceção" (tela e servidor)
+  trava('Pelo Time ADM nada pede senha: a janela de senha não abre e o servidor não confere dentro da entrada',
+    /export function pedirSenha\([^)]*\)[^{]*\{\n(?:\s*\/\/[^\n]*\n)*\s*if \(emEspelho\(\)\) return \(executar \? executar\(''\) : Promise\.resolve\(\)\)\.then\(\(\) => true\)/.test(ler('src/telas/PedirSenha.tsx'))
+    && /if \(e\) \{ donoDaSenha\(u\); return \}/.test(ler('functions/apagar.js')) && !/conferirPin\(db, donoDaSenha\(u\)/.test(ler('functions/pente-fino.js') + ler('functions/senha.js') + ler('functions/apagar.js')) && !/conferirPin\(db, e\.por/.test(es))
 }
 
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }

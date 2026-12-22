@@ -107,17 +107,15 @@ await t('"Ir para o outro" mantém a marca e o prazo', async () => {
   const r2 = await chamar('passeUnico', { codigo: r.json.codigo }, '', 'https://nossotime.site')
   assert.deepEqual(criados.at(-1).claims, { espelho }); assert.equal(r2.json.token, 'TOKEN-ana')
 })
-await t('pedido de senha dentro da entrada confere a do dono', async () => {
+await t('dono 22/12: dentro da entrada pelo Time ADM nada pede senha', async () => {
   assert.equal((await chamar('entrarComo', { acao: 'pin', pin: '123456' }, 'tEsp')).status, 200)
-  assert.equal((await chamar('entrarComo', { acao: 'pin', pin: '999999' }, 'tEsp')).status, 403)
+  assert.equal((await chamar('entrarComo', { acao: 'pin' }, 'tEsp')).status, 200)
   assert.equal(donoDaSenha(tokens.tEsp), 'DONO'); assert.equal(donoDaSenha(tokens.tAna), 'ana')
   gravar('seguranca/pin_erros/DONO', null)
 })
-await t('apagar vistoria dentro da entrada usa a senha do dono e só o que a pessoa pode', async () => {
+await t('apagar vistoria dentro da entrada: sem senha e só o que a pessoa pode', async () => {
   gravar('orgaos/ORG1/inspecoes/V1', { status: 'draft', owner: 'ana' })
-  await assert.rejects(apagar({ ref }, tokens.tEsp, 'ORG1', 'V1', '999999'), /errada/)
-  gravar('seguranca/pin_erros/DONO', null)
-  await apagar({ ref }, tokens.tEsp, 'ORG1', 'V1', '123456'); assert.equal(ler('orgaos/ORG1/inspecoes/V1'), undefined)
+  await apagar({ ref }, tokens.tEsp, 'ORG1', 'V1', ''); assert.equal(ler('orgaos/ORG1/inspecoes/V1'), undefined)
   gravar('orgaos/ORG1/inspecoes/V2', { status: 'done', owner: 'x' })
   await assert.rejects(apagar({ ref }, tokens.tEsp, 'ORG1', 'V2', '123456'), /Só o ADM/)
 })

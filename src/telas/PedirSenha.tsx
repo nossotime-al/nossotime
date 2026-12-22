@@ -18,6 +18,9 @@ const ouvintes = new Set<() => void>()
 const avisar = () => ouvintes.forEach((o) => o())
 
 export function pedirSenha(motivo: string, executar?: (pin: string) => Promise<void>): Promise<boolean> {
+  // Dono 22/12: "No time Adm entra sem senha em tudo, sem exceção". Na entrada pelo Time ADM, nenhuma janela de senha abre:
+  // a ação segue direto (o servidor também não pede a senha dentro da entrada registrada).
+  if (emEspelho()) return (executar ? executar('') : Promise.resolve()).then(() => true)
   return new Promise((fim) => { atual?.fim(false); atual = { motivo, fim, executar }; avisar() })
 }
 

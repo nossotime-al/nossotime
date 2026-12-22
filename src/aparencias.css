@@ -7,7 +7,7 @@
 /* ------------------------------------------------------------------ cores de cada aparência */
 :root[data-ap="aurora"]:not([data-tema-banco]) {
   --fundo:#F4F7FC; --texto:#0B1F3F; --suave:#5B6B86; --topo:rgba(244,247,252,.78); --topo-t:#0B1F3F; --marca:#2563EB; --chip:#E8EEF9;
-  --cartao:rgba(255,255,255,.86); --linha:rgba(15,40,90,.09); --sombra:0 10px 30px rgba(20,45,100,.08); --raio:20px; --raio-c:50%;
+  --cartao:rgba(255,255,255,.86); --janela:#FFFFFF; --linha:rgba(15,40,90,.09); --sombra:0 10px 30px rgba(20,45,100,.08); --raio:20px; --raio-c:50%;
   --acento:#2563EB; --alerta:#E5484D; --ok:#12A671; --ouro:#C9930E; --verm-f:#FDECEC; --verm-t:#8F1D21; --amar-f:#FFF5DB; --amar-t:#6B4A00;
   --dock:rgba(255,255,255,.74); --dock-t:#5B6B86; --central:linear-gradient(135deg,#0B1F3F,#1E3FAE); --primario:#0B1F3F; --primario-t:#fff; --campo:#fff;
   --ap-grad:linear-gradient(135deg,#0B1F3F 0%,#1E3FAE 60%,#2563EB 100%); --ap-vidro:rgba(255,255,255,.72); --ap-vidro-b:rgba(255,255,255,.9);
@@ -15,7 +15,7 @@
 }
 :root[data-ap="cockpit"]:not([data-tema-banco]) {
   --fundo:#061630; --texto:#E8EEF8; --suave:#8FA6CC; --topo:rgba(6,22,48,.9); --topo-t:#E8EEF8; --marca:#5BB8F5; --chip:rgba(160,190,255,.1);
-  --cartao:rgba(255,255,255,.045); --linha:rgba(160,190,255,.14); --sombra:none; --raio:14px; --raio-c:16px;
+  --cartao:rgba(255,255,255,.045); --janela:#0B1F3F; --linha:rgba(160,190,255,.14); --sombra:none; --raio:14px; --raio-c:16px;
   --acento:#5BB8F5; --alerta:#FF6B6B; --ok:#4FE3A1; --ouro:#E5B94E; --verm-f:rgba(255,107,107,.14); --verm-t:#FFD0D0; --amar-f:rgba(229,185,78,.14); --amar-t:#F6DC9A;
   --dock:rgba(5,15,34,.95); --dock-t:#6F86AD; --central:#5BB8F5; --primario:#5BB8F5; --primario-t:#061630; --campo:#0A1D3E;
   --ap-grad:linear-gradient(135deg,#5BB8F5,#8ED0FF); --ap-vidro:rgba(255,255,255,.04); --ap-vidro-b:rgba(160,190,255,.16);
@@ -23,7 +23,7 @@
 }
 :root[data-ap="marca"]:not([data-tema-banco]) {
   --fundo:#F6F3EC; --texto:#0A2540; --suave:#6B7385; --topo:#0A2540; --topo-t:#fff; --marca:#D9A637; --chip:#EFE9DB;
-  --cartao:#fff; --linha:#E6DFCF; --sombra:0 8px 24px rgba(10,37,64,.07); --raio:18px; --raio-c:50%;
+  --cartao:#fff; --janela:#fff; --linha:#E6DFCF; --sombra:0 8px 24px rgba(10,37,64,.07); --raio:18px; --raio-c:50%;
   --acento:#1B3A8C; --alerta:#C8372D; --ok:#1F9D63; --ouro:#C9962B; --verm-f:#FCEDEB; --verm-t:#7A1209; --amar-f:#FBF3DF; --amar-t:#6B4A00;
   --dock:#fff; --dock-t:#7A8396; --central:#D9A637; --primario:#0A2540; --primario-t:#fff; --campo:#fff;
   --ap-grad:linear-gradient(135deg,#E2B550,#C9962B); --ap-navy:#0A2540; --ap-vidro:#fff; --ap-vidro-b:#E6DFCF;
@@ -1481,3 +1481,8 @@ html[data-ap="marca"]:not([data-tema-banco]) body .menu-painel .menu-titulo { co
 [data-ap="marca"] .rk-l:first-child .rk-pos { background:linear-gradient(135deg,#F0CE73,#C9962B); color:#0A2540 }
 [data-ap="marca"] .rk-l:first-child .rk-faixa { color:#E2C77E }
 [data-ap="marca"] .rk-pos { display:grid; place-items:center; width:30px; height:30px; border-radius:50%; background:#F1ECDF; color:#0A2540; font-size:12px }
+
+/* Dono 22/12: janela por cima da tela (senha, confirmação, folhas e detalhes) nunca deixa ver a tela de trás. No Cockpit e na
+   Aurora o cartão é de vidro (quase transparente); a janela usa a cor sólida do modelo (--janela). */
+html:root :is(.senha-janela, .aviso-visualizei, .cc-folha, .ch-folha, .ck-det, .ct-janela, .eo-janela, .fo, .fx-oficio, .gs-janela, .guia-caixa, .lixo-caixa, .mt-folha, .nt-gaveta, .rpa-folha, .suporte-painel, .apx, .gb, [role="dialog"] > form, [role="alertdialog"]) { background-color:var(--janela, var(--cartao)) }
+html:root .fo-fundo { background-color:color-mix(in srgb, var(--fundo) 72%, transparent) }
