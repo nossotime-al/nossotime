@@ -263,6 +263,7 @@ const PROPRIO_DO_ORGAO = [
   [/vigilancia|seguranca/, /seguranca|policia|ressocializ/],
   [/software|informatica|processamento de dados|tecnologia da informac/, /tecnologia|informatica|itec|fazenda|moderniza/],
   [/material didatic|livro|escolar|ensino|selecao e treinamento|capacitac/, /educa|universidade|ensino|escola/],
+  [/maquinas e equipamentos agricola|sementes|insumos agricola|corretivo|fertiliz/, /agricultura|desenvolvimento rural|agropecuar|abastecimento/],
 ]
 function pesoNoOrgao(itens, { pagos = {}, contratos = [], chaveCredor = (n) => sem(n) } = {}) {
   const org = new Map(), sub = new Map(), emp = new Map(), meses = new Map()
