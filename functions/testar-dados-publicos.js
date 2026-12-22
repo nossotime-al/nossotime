@@ -3487,11 +3487,16 @@ PORTARIA Nº 99 O Secretário resolve designar JOSE DOS SANTOS, matrícula 456, 
   ok(/dezembro/.test(nomes(pt.regrasDespesa(credor(5, 2e6, [['A', 2e6]], [['2026-10', 2e5], ['2026-11', 2e5], ['2026-12', 1.6e6]]), 2e6))) && !/num mês só|dezembro/.test(nomes(pt.regrasDespesa(credor(5, 2e6, [['A', 2e6]], [['2026-10', 7e5], ['2026-11', 7e5], ['2026-12', 6e5]]), 2e6))), 'metade do ano pago num mês só vira ponto de atenção; ritmo normal não')
   const srcPf = require('fs').readFileSync(__dirname + '/pente-fino.js', 'utf8')
   ok(/link: c\.link \|\| linkDe\(c\)/.test(srcPf), 'o item usa o link da própria fonte (Diário ou portal) antes do PNCP')
+  // 22/12: com o Diário primeiro, o portal ficou sem tempo e a página perdeu os alertas do portal e do Diário
+  const srcT = require('fs').readFileSync(__dirname + '/pente-fino.js', 'utf8')
+  ok(/Date\.now\(\) \+ 12 \* 60e3/.test(srcT) && /ate: Math\.max\(ate, Date\.now\(\) \+ 15 \* 60e3\)/.test(srcT), 'Diário com até 12 minutos e portal com no mínimo 15 por rodada')
+  ok(/const ptUso = pt && pt\.ok \? pt : cache\.portal_pagos/.test(srcT) && /comprasDoPortal\(ptUso,/.test(srcT), 'portal fora do ar: ficam os pagamentos da última leitura boa e os extratos do Diário')
+  ok(/credorGuardado/.test(srcT) && /\[pente_fino\] resumo/.test(srcT), 'o campo do credor fica guardado e o registro termina com o resumo')
   let pedidos429 = 0
   const r429 = await mod.coletarDiario({ buscar: bus30, baixar: async () => { pedidos429++; if (pedidos429 === 1) throw new Error('HTTP 429'); return { texto: 'Maceió - segunda-feira, 21 de dezembro de 2026' } }, cache: { mais_nova: 52097, mais_velha_janela: 52097, janela_conferida: true }, agora: Date.parse('2026-12-21'), ate: Date.now() + 60e3, _texto: (b) => b.texto, pausa: 0, pausa429: 10 })
   ok(r429.lidas_agora === 1, 'pedido limitado (HTTP 429) espera e tenta de novo')
   ok(/page\.cleanup\(\)/.test(require('fs').readFileSync(__dirname + '/pente-fino-diario.js', 'utf8')), 'cada página do PDF sai da memória depois de lida')
-  ok(/Date\.now\(\) \+ 20 \* 60e3/.test(src) && /salvar: guardarDiario/.test(src), 'o Diário tem no máximo 20 minutos por rodada e guarda no caminho')
+  ok(/Date\.now\(\) \+ 12 \* 60e3/.test(src) && /salvar: guardarDiario/.test(src), 'o Diário tem no máximo 12 minutos por rodada e guarda no caminho')
   ok(src.indexOf('diario.coletarDiario(') > 0 && src.indexOf('diario.coletarDiario(') < src.indexOf('await comprasDoMes(') && src.indexOf('diario.coletarDiario(') < src.indexOf('portal.coletarPortal('), 'o Diário vai primeiro na rodada do Estado (no fim só sobravam 5 minutos)')
   ok(src.includes('diario.coletarDiario(') && src.includes('diario: vigiaDio'), 'o robô do pente-fino lê o Diário e grava o vigia')
 })
