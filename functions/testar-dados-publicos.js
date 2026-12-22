@@ -4233,6 +4233,12 @@ teste('pente-fino: peso do gasto no órgão, sem a função do próprio órgão,
   assert.ok(/\(vc\.itens \|\| \[\]\)\.slice\(0, 4\)\) if \(it\.vt > 5e8/.test(src) && /\(\(vc && vc\.itens\) \|\| \[\]\)\.slice\(0, 4\)\.map/.test(src), 'os sinais da Mesa continuam olhando só os 4 primeiros itens')
   const tela = require('fs').readFileSync(__dirname + '/../src/telas/PenteFino.tsx', 'utf8')
   assert.ok(/peso: 'Gasto que pesa demais no órgão'/.test(tela) && /\(n0\(y\.sinais\) \|\| 1\) - \(n0\(x\.sinais\) \|\| 1\)/.test(tela) && /Pago mês a mês nesse gasto/.test(tela), 'a tela mostra o peso, os sinais e o pago mês a mês, com mais sinais no topo')
+teste('robô do computador: conta antes da vírgula fica entre parênteses (dono 22/12: "diretas falhou ... op_Subtraction")', async () => {
+  const ps = require('fs').readFileSync(__dirname + '/../robo-computador/robo-portal-al.ps1', 'utf8')
+  // no PowerShell a vírgula vem antes do menos: "@(X - 1, Y)" vira "X - (1, Y)" e quebra; tem que ser "@((X - 1), Y)"
+  const ruins = ps.split('\n').filter((l) => !/^\s*#/.test(l) && /[)\w]\s*[-+*/]\s*\d+\s*,\s*[(\w$]/.test(l.replace(/'[^']*'|"[^"]*"/g, '')))
+  assert.ok(!ruins.length, 'conta sem parênteses antes de vírgula: ' + ruins.join(' | '))
+  assert.ok(/foreach \(\$ano in @\(\(\(Get-Date\)\.Year - 1\), \(Get-Date\)\.Year\)\)/.test(ps), 'os anos das diretas e atas: o passado e o atual')
 })
 
 ;(async () => {
