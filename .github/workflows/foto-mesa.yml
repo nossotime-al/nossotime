@@ -1,0 +1,27 @@
+name: Foto do pente-fino (temporário)
+on:
+  push:
+    branches: [claude/fotos-largura]
+    paths: ['scripts/foto-pente/**', 'src/telas/PenteFino.tsx', 'src/telas/pente-fino.css', '.github/workflows/foto-mesa.yml']
+permissions: { contents: write }
+jobs:
+  foto:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --no-audit --no-fund
+      - run: npx vite build scripts/foto-pente --outDir /tmp/site --emptyOutDir
+      - run: |
+          npm i --no-save --no-audit --no-fund --prefix /tmp/pw playwright@1.63.0
+          npx --prefix /tmp/pw playwright install --with-deps chromium
+      - run: |
+          mkdir -p /tmp/fotos
+          (cd /tmp/site && python3 -m http.server 4173 >/dev/null 2>&1 &)
+          sleep 2
+          cp scripts/foto-pente/foto.mjs /tmp/pw/ && node /tmp/pw/foto.mjs
+      - name: Guardar as fotos num ramo só delas
+        run: |
+          cd /tmp/fotos && git init -q -b fotos && git add . && git -c user.name=robo -c user.email=robo@nossotime.site commit -qm "fotos ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" fotos:refs/heads/fotos/mesa-triagem
