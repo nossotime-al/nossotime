@@ -284,7 +284,8 @@ async function buscarEntrada(db, id, { manual = false } = {}) {
     ok = true; msg = `${n} ${n === 1 ? 'registro trazido' : 'registros trazidos'}`
   } catch (e) {
     msg = e.codigo ? e.message : 'Não deu para buscar agora.'
-    if (!e.codigo) console.error('conexoes busca', id, e.message)
+    // o registro de erros só leva id e mensagem sem quebra de linha (alerta de log do GitHub, 22/12)
+    if (!e.codigo) console.error('conexoes busca', String(id).replace(/[^\w-]/g, ''), String(e.message).replace(/[\r\n]+/g, ' ').slice(0, 300))
   }
   const antes = c.busca_ok
   await db.ref(`conexoes/${id}`).update({ ultima_busca: agora, busca_ok: ok, ultimo_resultado: msg, registros: ok ? n : (c.registros ?? 0), proxima: prox, ...(ok ? { erro_desde: null } : { erro_desde: c.erro_desde || agora }) })
