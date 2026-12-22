@@ -11,7 +11,8 @@ import { BotaoRelatorio, relatorioItens } from './Relatorio'
 import { Icone } from '../icones'
 import { mudarPainel, useMeuPainel, type Fixado } from '../lib/meuPainel'
 import { AdicionarAoPainel, useVista } from './Fixados'
-import { JanelaSenha, pedirSenha } from './PedirSenha'
+import { JanelaSenha } from './PedirSenha'
+import { senhaDoPainel, useUsoDoPainel } from '../lib/senhaPainel'
 import { LINK_CHAMADOS, SITE_CAMPO } from '../lib/sites'
 
 /**
@@ -166,6 +167,7 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true, t
   const cfgP = useMeuPainel()
   const [editando, setEditando] = useState(false)
   const [trocando, setTrocando] = useState('')
+  useUsoDoPainel(Boolean(trocando) || editando)
   const fxDe = (slot: string): Fixado | undefined => { const id = cfgP.sala?.[slot]; const f = id ? cfgP.fixados?.[id] : undefined; return f && (todas || !f.org || f.org === ORG) ? f : undefined }
   const detAberto = useRef(false)
   detAberto.current = Boolean(det)
@@ -451,12 +453,13 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true, t
 
   const NOMES: Record<string, string> = { ritmo: 'Ritmo de execução', kpi1: 'Inspeções hoje', kpi2: 'Entregas no mês', kpi3: 'Tempo de resolução', graf: 'Entregas', gar: 'Gargalos', rank: 'Ranking', feed: 'Acontecendo agora', gal: 'Galeria' }
   const padraoNo = async (slot: string) => {
-    if (await pedirSenha(`Tirar "${fxDe(slot)?.titulo ?? ''}" deste espaço da Sala e voltar ao padrão (${NOMES[slot]}).`)) mudarPainel((c) => { const x = { ...(c.sala ?? {}) }; delete x[slot]; return { ...c, sala: x, sala_max: c.sala_max === slot ? undefined : c.sala_max } })
+    if (await senhaDoPainel(`Tirar "${fxDe(slot)?.titulo ?? ''}" deste espaço da Sala e voltar ao padrão (${NOMES[slot]}).`)) mudarPainel((c) => { const x = { ...(c.sala ?? {}) }; delete x[slot]; return { ...c, sala: x, sala_max: c.sala_max === slot ? undefined : c.sala_max } })
   }
   const ctx: CtxSala = { fxDe, editando, nomes: NOMES, abrir: setDet,
     // dono 21/12: a senha é pedida ao escolher o que entra no espaço (AdicionarAoPainel), uma vez só
     // dono 21/12 (19h51): a senha é para entrar no "Adicionar ao painel" (aqui, o de cada espaço)
-    trocar: async (slot) => { if (await pedirSenha('Abrir o Adicionar ao painel.')) setTrocando(slot) },
+    // dono 22/12 (17h25): bloqueia de novo só após 2 min sem uso (lib/senhaPainel)
+    trocar: async (slot) => { if (await senhaDoPainel('Abrir o Adicionar ao painel.')) setTrocando(slot) },
     padrao: (slot) => void padraoNo(slot), maximizar: (slot) => mudarPainel((c) => ({ ...c, sala_max: slot })) }
   const maxFx = cfgP.sala_max ? fxDe(cfgP.sala_max) : undefined
   return (

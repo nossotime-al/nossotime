@@ -1544,9 +1544,40 @@ await import('../src/chamada/trava.mjs')
   trava('Painel: sem X nos cartões; Pôr e Tirar dentro do "Adicionar ao painel"', !/peca-tira-b|ck-fx-tira/.test(me + sala + css)
     && /className="quieto" onClick=\{\(\) => tirar\(o\)\}[^>]*>Tirar</.test(janela) && /className="primario" onClick=\{\(\) => escolher\(o\)\}[^>]*>Pôr</.test(janela) && /desafixar\(ja\.id\)/.test(janela))
   trava('Senha só para entrar no Banco e no "Adicionar ao painel" (lá dentro, pôr e tirar sem senha)', !/pedirSenha/.test(janela) && !/pedirSenha/.test(bc)
-    && /const abrirAdicionar = async \(\) => \{ if \(await pedirSenha\([^)]*\)\) setAdd\(true\) \}/.test(me) && !/onClick=\{\(\) => setAdd\(true\)\}/.test(me)
-    && /trocar: async \(slot\) => \{ if \(await pedirSenha\([^)]*\)\) setTrocando\(slot\) \}/.test(sala)
-    && /if \(await pedirSenha\('Abrir o Banco do painel\.'\)\) setGaveta\(true\)/.test(me))
+    && /const abrirAdicionar = async \(\) => \{ if \(await senhaDoPainel\([^)]*\)\) setAdd\(true\) \}/.test(me) && !/onClick=\{\(\) => setAdd\(true\)\}/.test(me)
+    && /trocar: async \(slot\) => \{ if \(await senhaDoPainel\([^)]*\)\) setTrocando\(slot\) \}/.test(sala)
+    && /if \(await senhaDoPainel\('Abrir o Banco do painel\.'\)\) setGaveta\(true\)/.test(me))
+}
+
+// Dono 22/12 (17h25): "dentro do banco, quando a gente clicar em qualquer botão para tirar ou colocar, não é para pedir senha
+// mais... Tanto no painel também... para bloquear de novo... no mínimo uns 2 minutos de não uso do banco. Aí ele bloqueia no
+// automático... Para todos os perfis". A senha abre o Banco/"Adicionar ao painel" e libera por 2 min; cada uso renova;
+// pôr e tirar (Banco, Adicionar, lixeira, painel, espaço da Sala) passam por senhaDoPainel, que só pede se bloqueou.
+{
+  const sp = ler('src/lib/senhaPainel.ts'), me = ler('src/telas/MesaEditavel.tsx'), sala = ler('src/telas/Sala.tsx'), fx = ler('src/telas/Fixados.tsx'), bc = ler('src/telas/banco/Banco.tsx')
+  const janela = (() => { const a = fx.indexOf('export function AdicionarAoPainel'); return a < 0 ? '' : fx.slice(a, fx.indexOf('\n}\n', a)) })()
+  const J = tentar(() => new Function(stripTypeScriptTypes((sp.match(/export const PARADO_MS = [^\n]+/)?.[0] ?? '').replace('export ', '')
+    + '\n' + trecho('src/lib/senhaPainel.ts', 'export function janelaDoPainel', '\n}').replace('export ', '')) + '\nreturn { janelaDoPainel, PARADO_MS }')())
+  let ok = Boolean(J) && J.PARADO_MS >= 120000
+  if (ok) {
+    let t = 0, uid = 'a'
+    const j = J.janelaDoPainel(() => t, () => uid)
+    ok = !j.aberto()                                   // começa bloqueado: entrar pede a senha
+    j.liberar(); t = 119000; ok = ok && j.aberto()     // 1 min 59 s parado: segue liberado
+    j.usou(); t = 119000 + 119000; ok = ok && j.aberto() // o uso renova a contagem
+    t += 2000; ok = ok && !j.aberto()                 // 2 min sem uso: bloqueia sozinho
+    j.usou(); ok = ok && !j.aberto()                  // tocar depois de bloqueado não reabre sem senha
+    j.liberar(); uid = 'b'; ok = ok && !j.aberto()    // outra pessoa entrando no mesmo aparelho: bloqueado
+  }
+  trava('Banco e painel: bloqueia sozinho só após 2 min sem uso, e cada uso renova', ok
+    && /addEventListener\(e, f, \{ capture: true/.test(sp) && /if \(janela\.aberto\(\)\) \{ janela\.usou\(\); return true \}/.test(sp) && /if \(ok\) janela\.liberar\(\)/.test(sp))
+  trava('Banco e painel: pôr e tirar lá dentro sem pedir senha de novo (todos os perfis)', !/pedirSenha\(`(Tirar "\$\{p\.titulo\}" do seu painel|Pôr "\$\{porId)/.test(me)
+    && /senhaDoPainel\(`Tirar "\$\{p\.titulo\}" do seu painel/.test(me) && /senhaDoPainel\(`Pôr "\$\{porId\.get\(id\)!\.titulo\}" de volta/.test(me)
+    && /tirarTela=\{\(id\) => \{ const p = porId\.get\(id\); if \(p\) void tirar\(p\) \}\}/.test(me)
+    && /useUsoDoPainel\(add \|\| lixo \|\| gaveta \|\| editando\)/.test(me) && /useUsoDoPainel\(Boolean\(trocando\) \|\| editando\)/.test(sala)
+    && /senhaDoPainel\(`Tirar "\$\{fxDe/.test(sala) && /useUsoDoPainel\(\)/.test(janela) && /useUsoDoPainel\(\)/.test(bc)
+    && (bc.match(/senhaDoPainel\(/g) ?? []).length >= 3 && (janela.match(/senhaDoPainel\(/g) ?? []).length >= 2
+    && !/pedirSenha\(/.test(sala) && !/Pôr ou tirar pede a sua senha/.test(bc))
 }
 
 // Dono 21/12 (19h42): "Tudo tem uma opção, colocar na central. Tudo, sem exceção." Sem layout novo: a opção entra

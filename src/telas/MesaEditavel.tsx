@@ -12,6 +12,7 @@ import { ORG, no } from '../lib/firebase'
 import { desafixar, mudarPainel, semRepetidos, useMeuPainel, type Fixado } from '../lib/meuPainel'
 import { AdicionarAoPainel, CartaoFixado, IconeFixado } from './Fixados'
 import { pedirSenha } from './PedirSenha'
+import { senhaDoPainel, useUsoDoPainel } from '../lib/senhaPainel'
 import { CorpoComEfeitos, GavetaBanco } from './banco/Banco'
 import type { ItemBanco } from '../lib/banco'
 import { EVENTO_LIXEIRA, avisarQtdLixeira } from '../lib/lixeiraPainel'
@@ -91,9 +92,11 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
   const [editando, setEditando] = useState(false)
   const [add, setAdd] = useState(false)
   // dono 21/12 (19h51): a senha é para entrar no "Adicionar ao painel"; lá dentro, pôr e tirar não pedem senha
-  const abrirAdicionar = async () => { if (await pedirSenha('Abrir o Adicionar ao painel.')) setAdd(true) }
+  // dono 22/12 (17h25): lá dentro e no painel, pôr e tirar não pedem senha; bloqueia de novo só após 2 min sem uso (lib/senhaPainel)
+  const abrirAdicionar = async () => { if (await senhaDoPainel('Abrir o Adicionar ao painel.')) setAdd(true) }
   const [lixo, setLixo] = useState(false)
   const [gaveta, setGaveta] = useState(false)
+  useUsoDoPainel(add || lixo || gaveta || editando)
   // modo apresentação: tela cheia, passa as páginas a cada 20 s; qualquer toque ou tecla para
   const [apresenta, setApresenta] = useState(false)
   useEffect(() => {
@@ -167,7 +170,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
   const maximizar = (id: string) => mudarPainel((x) => ({ ...x, max: id }))
   const tirar = async (p: Peca & { fx?: Fixado }) => {
     // cartões também vão para a lixeira (antes eram apagados de vez)
-    if (await pedirSenha(`Tirar "${p.titulo}" do seu painel. ${criado(p.id) ? 'Ela vai para a lixeira.' : 'Ela fica guardada no Banco, para pôr de volta quando quiser.'}`)) mudarPainel((x) => ({ ...x, ocultos: [...(x.ocultos ?? []), p.id] }))
+    if (await senhaDoPainel(`Tirar "${p.titulo}" do seu painel. ${criado(p.id) ? 'Ela vai para a lixeira.' : 'Ela fica guardada no Banco, para pôr de volta quando quiser.'}`)) mudarPainel((x) => ({ ...x, ocultos: [...(x.ocultos ?? []), p.id] }))
   }
   // B3-10 (dono 07/12): tela mãe tirada vai para o Banco; a lixeira fica só com as telas criadas pela pessoa
   const criado = (id: string) => Boolean(cfg.fixados?.[id]) || id.startsWith('bloco-')
@@ -259,7 +262,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
           })
           return (
             <div key={id} className="lixo-item">
-              <button className="fo-l" onClick={async () => { if (await pedirSenha(`Pôr "${porId.get(id)!.titulo}" de volta no seu painel.`)) devolver(id) }}><span><b>{porId.get(id)!.titulo}</b><small>Toque para devolver ao painel</small></span><i aria-hidden="true">↩</i></button>
+              <button className="fo-l" onClick={async () => { if (await senhaDoPainel(`Pôr "${porId.get(id)!.titulo}" de volta no seu painel.`)) devolver(id) }}><span><b>{porId.get(id)!.titulo}</b><small>Toque para devolver ao painel</small></span><i aria-hidden="true">↩</i></button>
               {(fx || criado) && <button className="mini perigo" onClick={apagar}>Apagar para sempre</button>}
             </div>
           )
@@ -311,7 +314,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
         <button className="primario" onClick={() => setEditando(false)}>Pronto</button>
       </> : <>
         <button onClick={abrirAdicionar}><Ic d="M12 5v14M5 12h14" />Adicionar ao painel</button>
-        {!normal && !travado && <button onClick={async () => { if (await pedirSenha('Abrir o Banco do painel.')) setGaveta(true) }}><Ic d="M4 6h16M4 12h16M4 18h10M18 16v4M16 18h4" />Banco</button>}
+        {!normal && !travado && <button onClick={async () => { if (await senhaDoPainel('Abrir o Banco do painel.')) setGaveta(true) }}><Ic d="M4 6h16M4 12h16M4 18h10M18 16v4M16 18h4" />Banco</button>}
       </>}
     </div>
   )
@@ -319,7 +322,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
     {gaveta && <GavetaBanco fechar={() => setGaveta(false)} pagina={pagina} total={total} serve={banco}
       telas={pecas.filter((p) => !p.fixa && !p.id.startsWith('bk-') && !p.id.startsWith('bloco-') && !['novo-cartao', 'complementos'].includes(p.id)).map((p) => ({ id: p.id, titulo: p.titulo, pagina: ocultos.has(p.id) ? 0 : lat.has(p.id) || noTopo.has(p.id) ? pagina : paginaDe(p.id) }))}
       porTela={(id, n) => mudarPainel((x) => ({ ...x, ocultos: (x.ocultos ?? []).filter((o) => o !== id), pagina2: (x.pagina2 ?? []).filter((y) => y !== id), paginas: { ...(x.paginas ?? {}), [id]: n } }))}
-      tirarTela={(id) => { const p = porId.get(id); setGaveta(false); if (p) void tirar(p) }}
+      tirarTela={(id) => { const p = porId.get(id); if (p) void tirar(p) }}
       pecas={todasPecas.filter((p) => !ocultos.has(p.id) && paginaDe(p.id) === pagina).map((p) => ({ id: p.id, titulo: p.titulo }))} />}
     {apresenta && <div className="bk-apresenta">Modo apresentação · toque para parar</div>}</>
 
