@@ -1,29 +1,36 @@
 name: Liberar e-mails de pessoas apagadas
-# Dono 10/12: quem foi apagado no Time ADM antes da correção continuava com a conta de login, e o e-mail ficava preso.
-# Roda só à mão. Apaga a conta de login apenas de quem não tem mais acesso a nada (nenhum app, nenhum cliente).
+# TEMPORÁRIO no ramo foto-central (nunca juntar): fotos da Central da gestão nos três modelos, com dados de mentira
+# no emulador (nada toca no banco de verdade).
 on:
   workflow_dispatch:
     inputs:
       simular:
-        description: 'Só mostrar o que faria (desmarque para apagar de verdade)'
+        description: 'sem uso aqui'
         type: boolean
         default: true
 permissions:
-  contents: read
-concurrency:
-  group: liberar-emails
+  contents: write
 jobs:
-  liberar:
+  fotos:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci --no-audit --no-fund
       - run: npm install --omit=dev --no-audit --no-fund
         working-directory: functions
-      - run: node liberar-emails-rodar.js
-        working-directory: functions
-        env:
-          FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
-          SIMULAR: ${{ inputs.simular && '1' || '0' }}
+      - run: npm i --no-save --no-audit --no-fund playwright@1.63.0 && npx playwright install --with-deps chromium
+      - name: Fotos
+        run: npx -y firebase-tools@13 emulators:exec --only database,auth --project timeoperacao-eb6d2 "node scripts/foto-pacotao.mjs"
+      - name: Guardar as fotos num ramo à parte (só imagens)
+        if: always()
+        run: |
+          cd fotos
+          git init -q && git checkout -q -b fotos-pacotao-imgs
+          git config user.name robo && git config user.email robo@users.noreply.github.com
+          git add -A && git commit -qm fotos
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" fotos-pacotao-imgs
