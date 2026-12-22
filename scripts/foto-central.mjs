@@ -99,7 +99,7 @@ const browser = await chromium.launch()
 const ABAS = ['situacao', 'plano', 'dinheiro', 'riscos', 'territorio', 'relatorios']
 const TELAS = [['computador', 1600, 900], ['tablet', 1194, 834]]
 for (const ap of ['cockpit', 'aurora', 'marca']) for (const [tela, w, h] of TELAS) {
-  const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, locale: 'pt-BR', timezoneId: 'America/Maceio' })
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, bypassCSP: true, locale: 'pt-BR', timezoneId: 'America/Maceio' })
   await ctx.addInitScript((a) => { try { localStorage.setItem('nt-aparencia', a) } catch { /* */ } }, ap)
   const page = await ctx.newPage()
   page.on('pageerror', (e) => { console.log('erro na página:', e.message); erros.push(ap + ' ' + tela + ': ' + e.message) })
