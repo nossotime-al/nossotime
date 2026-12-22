@@ -81,7 +81,26 @@ async function claude(prompt, maxSaida) {
 }
 
 /** Confere o limite do mês do cliente, chama a IA escolhida para aquela parte e soma o gasto. Devolve { texto, modelo }. */
+/*
+ * Corte de gasto 1 (dono 22/12, "Aplicar os 4"): o robô de telas aperta todos os botões de análise no cliente de teste,
+ * três vezes por dia, e cada aperto era uma leitura paga do Gemini. No cliente de teste (id com "teste") a resposta vem
+ * da última análise de verdade daquele tipo, guardada por até 30 dias: o robô continua conferindo a tela, sem gastar.
+ * Cliente real nunca passa por aqui. Trava: functions/testar-custo.js.
+ */
+const ehClienteTeste = (inst) => /(^|-)teste(-|$)/.test(String(inst || ''))
+const TESTE_GUARDA_MS = 30 * 864e5
 async function comLimite(inst, prompt, maxSaida, json = false, onde = {}) {
+  if (ehClienteTeste(inst)) {
+    const ref = admin.database().ref(`instituicoes_extensoes/${inst}/consumo_ia/resposta_teste/${idOk(onde.parte) ? onde.parte : 'outra'}_${json ? 'json' : 'texto'}`)
+    const ja = (await ref.get().catch(() => null))?.val()
+    if (ja && typeof ja.texto === 'string' && Date.now() - (Number(ja.em) || 0) < TESTE_GUARDA_MS) return { texto: ja.texto, modelo: ja.modelo || MODELO }
+    const r = await comLimiteReal(inst, prompt, maxSaida, json, onde)
+    await ref.set({ texto: r.texto, modelo: r.modelo, em: Date.now() }).catch(() => undefined)
+    return r
+  }
+  return comLimiteReal(inst, prompt, maxSaida, json, onde)
+}
+async function comLimiteReal(inst, prompt, maxSaida, json = false, onde = {}) {
   const base = admin.database().ref(`instituicoes_extensoes/${inst}/consumo_ia`)
   const [lim, mes] = await Promise.all([base.child('limite_reais').get(), base.child('meses').child(mesDe(Date.now())).get()])
   const limite = typeof lim.val() === 'number' ? lim.val() : LIMITE_PADRAO
@@ -409,15 +428,20 @@ NOMES_QUADRO.metas = 'Metas do governo (onde está cada número, a meta e o praz
 // secretário: a IA recebe só a pasta dele (recursos federais e compras do PNCP)
 const recortarFederais = (f, v, area) => (f === 'compras_pncp' ? require('./pncp').recortar(v, area) : require('./ia-federais').recortar(f, v, area))
 /** Corta listas grandes para caber no pedido (a IA recebe o essencial, não a planilha inteira). */
+/* Corte de gasto 2 (dono 22/12): o texto que vai para a análise leva só os números. Campos vazios e marcas internas da
+   coleta (tentativa, versão do robô, código do lugar) saem, e número quebrado vai com 6 algarismos. Nenhum dado some. */
+const INTERNOS = new Set(['tentativa_em', 'versao_robo', 'local_codigo'])
+const vazio = (x) => x == null || x === '' || (Array.isArray(x) && !x.length) || (x && typeof x === 'object' && !Array.isArray(x) && !Object.keys(x).length)
 function enxuto(v, prof = 0) {
   if (Array.isArray(v)) return v.slice(0, prof ? 15 : 40).map((x) => enxuto(x, prof + 1))
   if (v && typeof v === 'object') {
     const o = {}
-    const chaves = Object.keys(v)
+    const chaves = Object.keys(v).filter((k) => !INTERNOS.has(k) && !vazio(v[k]))
     for (const k of chaves.slice(0, prof > 1 ? 25 : 80)) o[k] = enxuto(v[k], prof + 1)
     if (chaves.length > (prof > 1 ? 25 : 80)) o._mais = `${chaves.length} itens no total`
     return o
   }
+  if (typeof v === 'number' && Number.isFinite(v) && !Number.isInteger(v)) return Number(v.toPrecision(6))
   return typeof v === 'string' ? v.slice(0, 300) : v
 }
 /**
@@ -610,7 +634,19 @@ async function podePedir(u, inst, org, itemId) {
 const FONTES_BANCO = { pni: 'saude', sinan: 'saude', sih: 'saude', sia: 'saude', sim: 'saude', sinasc: 'saude', siscan: 'saude', sisvan: 'saude', cnes: 'saude', leitos: 'saude',
   siconfi: null, emendas: null, repasses_estado: null, ibge_perfil: null, educacao_inep: 'educacao', alfabetizacao: 'educacao', cadunico: 'assistencia-social' }
 const PEDIDOS_BANCO = ['previsao', 'numero', 'pauta', 'explicar']
-async function iaBanco(u, inst, org, pedido, fonte) {
+/* Corte de gasto 2 (dono 22/12): a resposta do banco do painel feita hoje serve para quem apertar de novo no mesmo órgão;
+   "Perguntar de novo" (nova = true) faz outra. Guardada em instituicoes_extensoes/{inst}/banco_ia/{org}_{pedido}_{fonte}. */
+const hojeMaceio = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Maceio' })
+async function iaBanco(u, inst, org, pedido, fonte, nova = false) {
+  const { area } = await escopoDe(u, inst, org)
+  const ref = admin.database().ref(`instituicoes_extensoes/${inst}/banco_ia/${org}_${pedido}_${idOk(fonte) ? fonte : 'todas'}_${idOk(area) ? area : 'tudo'}`)
+  const ja = nova ? null : (await ref.get().catch(() => null))?.val()
+  if (ja && ja.dia === hojeMaceio() && typeof ja.texto === 'string') return { texto: ja.texto }
+  const r = await iaBancoGerar(u, inst, org, pedido, fonte)
+  await ref.set({ dia: hojeMaceio(), texto: r.texto, em: Date.now() }).catch(() => undefined)
+  return r
+}
+async function iaBancoGerar(u, inst, org, pedido, fonte) {
   const db = admin.database()
   const { area, nome } = await escopoDe(u, inst, org)
   const base = db.ref(`instituicoes_extensoes/${inst}`)
@@ -662,7 +698,7 @@ functions.http('ia', async (req, res) => {
     const { tipo, inst, org, item, quadro, id, midias, audio, pedido, fonte, escopo } = req.body || {}
     if (tipo === 'banco' && idOk(inst) && idOk(org) && PEDIDOS_BANCO.includes(pedido) && (pedido !== 'numero' || Object.prototype.hasOwnProperty.call(FONTES_BANCO, fonte))) {
       if (!(await podeDados(u, inst, org))) return res.status(403).json({ erro: 'Só os chefes usam a análise do banco do painel.' })
-      return res.json(await iaBanco(u, inst, org, pedido, fonte))
+      return res.json(await iaBanco(u, inst, org, pedido, fonte, (req.body || {}).nova === true))
     }
     if (tipo === 'transcrever' && idOk(org)) {
       const { transcrever } = require('./iaVistoria')
@@ -707,4 +743,4 @@ functions.http('ia', async (req, res) => {
   }
 })
 
-module.exports = { admNoCliente, gemini, comLimite, QUADROS, BLOCOS_QUADRO, FONTES_BANCO, lerJson, dadosDoQuadro, analiseDados, iaBanco }
+module.exports = { admNoCliente, gemini, comLimite, ehClienteTeste, enxuto, QUADROS, BLOCOS_QUADRO, FONTES_BANCO, lerJson, dadosDoQuadro, analiseDados, iaBanco }

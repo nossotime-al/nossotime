@@ -3621,7 +3621,9 @@ teste('pente-fino: rodada que não roda avisa o dono e é pedida de novo (22/12,
   // 22/12 (dono: "enquanto meu computador tiver ligado ele vai revendo e filtrando de novo")
   const { pedirPorLeitura } = require('./pente-fino-vigia-rodada')
   const dez = seis + 5 * H // 11h de Maceió, fora das rodadas fixas
-  assert.ok(pedirPorLeitura(dez - 20 * 60e3, dez - 3 * H, 0, dez).disparar, 'leitura nova do computador depois da última rodada: pede a rodada para o filtro rodar de novo')
+  assert.ok(pedirPorLeitura(dez - 20 * 60e3, dez - 7 * H, 0, dez).disparar, 'leitura nova do computador depois da última rodada: pede a rodada para o filtro rodar de novo')
+  // corte de gasto 3 (dono 22/12, "Aplicar os 4"): rodada extra pela leitura nova no máximo a cada 6 horas
+  assert.ok(!pedirPorLeitura(dez - 20 * 60e3, dez - 3 * H, 0, dez).disparar, 'rodada extra menos de 6 horas depois da última')
   assert.ok(!pedirPorLeitura(dez - 3 * 60e3, dez - 3 * H, 0, dez).disparar, 'espera o robô terminar de mandar (10 minutos sem leitura nova)')
   assert.ok(!pedirPorLeitura(dez - 4 * H, dez - 3 * H, 0, dez).disparar, 'leitura velha (antes da última rodada) não pede nada')
   assert.ok(!pedirPorLeitura(dez - 20 * 60e3, dez - 3 * H, dez - 30 * 60e3, dez).disparar, 'não pede em dobro enquanto a rodada pedida pode estar rodando')
@@ -4159,7 +4161,7 @@ teste('robô do computador se atualiza sozinho só com versão assinada (dono 22
   assert.ok(/\$rsa\.VerifyData\(\$novo, 'SHA256', \$assin\)/.test(ps) && /if \(-not \$ok -or \(Sha256Hex \$novo\) -ne \[string\]\$r\.versao\)/.test(ps) && /Move-Item -LiteralPath \$tmp -Destination \$script -Force/.test(ps), 'só troca o arquivo quando a assinatura e o resumo batem')
   assert.ok(/acao = 'versao'/.test(ps) && /\n    Atualiza\n/.test(ps), 'confere a versão a cada ciclo')
   const src = fs.readFileSync(__dirname + '/pente-fino-entrada.js', 'utf8')
-  assert.ok(/b\.acao === 'versao'/.test(src) && /pentefino_robo\/versao/.test(src) && /b\.acao !== 'versao'\)/.test(src), 'a entrada entrega a versão assinada e não conta como leitura nova')
+  assert.ok(/b\.acao === 'versao'/.test(src) && /pentefino_robo\/versao/.test(src) && /const ACOES_SEM_MARCA = \['meses', 'estado', 'versao'\]/.test(src), 'a entrada entrega a versão assinada e não conta como leitura nova')
   const wf = fs.readFileSync(__dirname + '/../.github/workflows/robo-assinar.yml', 'utf8'), as = fs.readFileSync(__dirname + '/../scripts/robo-assinar.mjs', 'utf8')
   assert.ok(/secrets\.ROBO_ASSINATURA/.test(wf) && /robo-computador\/robo-portal-al\.ps1/.test(wf) && /sign\('sha256', arquivo/.test(as), 'o robô de publicação assina com o segredo a cada mudança do robô')
   // a assinatura do Node (RSA, SHA-256, PKCS#1 v1.5) é a que o .NET confere

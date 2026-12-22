@@ -46,6 +46,8 @@ function pedirPorLeitura(leituraNova, ultima, pedidoEm, agora = Date.now()) {
   if (agora - l < 10 * 60e3) return { disparar: false, motivo: 'o robô do computador ainda está mandando a leitura' }
   if ((Number(pedidoEm) || 0) > agora - 90 * 60e3) return { disparar: false, motivo: 'já pedi uma rodada pela leitura nova há pouco' }
   if (HORAS_UTC.includes(new Date(agora).getUTCHours())) return { disparar: false, motivo: 'a rodada fixa desta hora já cobre a leitura nova' }
+  // corte de gasto 3 (dono 22/12): rodada extra pela leitura nova no máximo a cada 6 horas; as fixas das 6h, 13h e 20h seguem
+  if ((Number(ultima) || 0) > agora - 6 * 3600e3) return { disparar: false, motivo: 'a última rodada foi há menos de 6 horas; a leitura nova entra na próxima' }
   return { disparar: true, motivo: 'leitura nova do computador do dono: pedi uma rodada para o filtro rodar de novo' }
 }
 

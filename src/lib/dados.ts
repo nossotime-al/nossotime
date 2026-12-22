@@ -859,8 +859,9 @@ export async function pedirIA(tipo: 'auditoria', item: string): Promise<string> 
 export const pedirAnalise = (quadro: string, escopo: string) => chamarIA<{ id: string }>({ tipo: 'analise', quadro, escopo })
 export const pedirReuniao = (quadro: string, id: string, escopo: string) => chamarIA<Record<string, unknown>>({ tipo: 'reuniao', quadro, id, escopo })
 /** B3-10: IA dos cartões e botões do banco do painel (previsão de atraso, explicar um número, pauta, explicar a página). */
-export async function pedirIABanco(pedido: 'previsao' | 'numero' | 'pauta' | 'explicar', fonte?: string): Promise<string> {
-  const j = await chamarIA<{ texto?: string }>({ tipo: 'banco', pedido, fonte })
+export async function pedirIABanco(pedido: 'previsao' | 'numero' | 'pauta' | 'explicar', fonte?: string, nova = false): Promise<string> {
+  // corte de gasto (dono 22/12): sem "nova", o servidor devolve a resposta feita hoje no mesmo órgão
+  const j = await chamarIA<{ texto?: string }>({ tipo: 'banco', pedido, fonte, ...(nova ? { nova: true } : {}) })
   if (!j.texto) throw new Error('Não foi possível gerar a análise agora. Tente de novo em instantes.')
   return j.texto
 }

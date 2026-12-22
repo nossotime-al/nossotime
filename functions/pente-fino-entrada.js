@@ -77,9 +77,27 @@ function somarLinhas(linhas) {
  * de novo"): toda leitura nova gravada marca pentefino_rodada/leitura_nova; a rotina do Google, de hora em hora, pede uma
  * rodada do pente-fino (o filtro inteiro) quando a leitura nova é mais nova que a última rodada (pente-fino-vigia-rodada.js).
  */
+/*
+ * Corte de gasto 3 (dono 22/12, "Aplicar os 4"): o robô relê o portal a cada 2 horas e quase sempre manda o mesmo dado.
+ * Antes, toda leitura marcava "leitura nova" e pedia a rodada inteira do filtro (job de 8 GB em São Paulo). Agora só marca
+ * quando a parte lida mudou de verdade (impressão digital do conteúdo, guardada por parte). Nenhum dado deixa de ser gravado.
+ */
+const ACOES_SEM_MARCA = ['meses', 'estado', 'versao']
+function impressao(b) {
+  const parte = crypto.createHash('sha1').update(JSON.stringify({ a: b.acao, n: b.nome ?? null, m: b.mes ?? null, p: b.parte ?? b.pagina ?? null, d: b.dia ?? null, t: b.tipo ?? null })).digest('hex').slice(0, 20)
+  return { parte, conteudo: crypto.createHash('sha1').update(JSON.stringify(b)).digest('hex') }
+}
 async function entrada(db, chave, b, agora = Date.now()) {
   const r = await tratarPedido(db, chave, b, agora)
-  if (r.status === 200 && b && b.acao !== 'meses' && b.acao !== 'estado' && b.acao !== 'versao') await db.ref('pentefino_rodada/leitura_nova').set(agora)
+  if (r.status === 200 && b && !ACOES_SEM_MARCA.includes(b.acao)) {
+    const { parte, conteudo } = impressao(b)
+    const ref = db.ref(`pentefino_rodada/impressoes/${parte}`)
+    const antes = (await ref.get()).val()
+    if (antes !== conteudo) {
+      await ref.set(conteudo)
+      await db.ref('pentefino_rodada/leitura_nova').set(agora)
+    }
+  }
   return r
 }
 
@@ -254,4 +272,4 @@ async function leituraDoComputador(db, inst) {
   return { em: c.em, todos }
 }
 
-module.exports = { INST, LISTAS, RELER_TUDO_HORAS, limparLinha, chaveConfere, mesesParaLer, somarLinhas, somarTipos, entrada, leituraDoComputador, leituraDoFiltro }
+module.exports = { impressao, INST, LISTAS, RELER_TUDO_HORAS, limparLinha, chaveConfere, mesesParaLer, somarLinhas, somarTipos, entrada, leituraDoComputador, leituraDoFiltro }
