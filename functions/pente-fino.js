@@ -318,15 +318,15 @@ function resumir(itens, lugar = null) {
   const graves = itens.filter((i) => i.nivel === 'grave')
   const atencao = itens.filter((i) => i.nivel === 'atencao')
   // "dinheiro que pode esperar": shows, festas, patrocínios e publicidade sem licitação
-  const adiavel = itens.filter((i) => i.flags.some((f) => /^Show|^Publicidade/.test(f.nome)))
+  const adiavel = itens.filter((i) => (i.flags || []).some((f) => /^Show|^Publicidade/.test(f.nome)))
   const porAlerta = {}
-  for (const i of itens) for (const f of new Set(i.flags.map((x) => x.nome))) { const a = (porAlerta[f] ||= { nome: f, n: 0, valor: 0 }); a.n++; a.valor += i.valor < 1e9 ? i.valor : 0 }
+  for (const i of itens) for (const f of new Set((i.flags || []).map((x) => x.nome))) { const a = (porAlerta[f] ||= { nome: f, n: 0, valor: 0 }); a.n++; a.valor += i.valor < 1e9 ? i.valor : 0 }
   const porSec = {}
   for (const i of itens) {
     const s = (porSec[i.sec] ||= { sec: i.sec, nome: i.sec_nome, area: i.area, n: 0, valor: 0, graves: 0, alertas: 0 })
     s.n++; s.valor += i.valor < 1e9 ? i.valor : 0
     if (i.nivel === 'grave') s.graves++
-    if (i.flags.length) s.alertas++
+    if ((i.flags || []).length) s.alertas++
   }
   const vAdiavel = val(adiavel)
   return {
@@ -341,7 +341,8 @@ function resumir(itens, lugar = null) {
 function recortar(pf, area) {
   if (!pf || !Array.isArray(pf.itens)) return pf
   if (area === null) return pf
-  const itens = pf.itens.filter((i) => i.area === area)
+  // 22/12 (Saúde de Maceió pelo Time ADM não abria): o banco não guarda lista vazia, então item sem alerta chega sem "flags"
+  const itens = pf.itens.filter((i) => i && i.area === area).map((i) => ({ ...i, flags: Array.isArray(i.flags) ? i.flags : [] }))
   // os gastos por tipo são do governo ou da prefeitura inteira: o secretário não vê (regra do dono: só a pasta dele)
   return { ...pf, itens, resumo: resumir(itens, pf.lugar || null), gastos: null, filtro: null, curva: null, sem_regra: null, recorte: area } // robô de filtro, fora da curva e sem regra: do governo inteiro, só o chefe
 }
