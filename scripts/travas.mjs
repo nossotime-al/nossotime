@@ -1590,7 +1590,7 @@ await import('../src/chamada/trava.mjs')
 {
   const gt = ler('src/telas/Gestao.tsx'), gl = ler('src/lib/gestao.ts'), pa = ler('src/telas/Painel.tsx'), rg = ler('scripts/regras.mjs'), css = ler('src/telas/gestao.css'), pt = ler('src/telas/Plano.tsx')
   trava('Central da gestão: próximos 30 dias em alfinetes clicáveis, sem nome encavalado nem saindo da tela', /className=\{'gs-30-p e-' \+ m\.e\}/.test(gt) && /onClick=\{\(\) => ir\('#item\/' \+ m\.id\)\}/.test(gt) && /fim\.findIndex\(\(x\) => x < pos - LARG\)/.test(gt)
-    && /\.gs-30-p button\.fim \{ left: auto; right: 0/.test(css) && /\.gs-30-p button b \{[^}]*text-overflow: ellipsis/.test(css))
+    && /\.gs-30-p button\.fim \{ left: auto; right: 0/.test(css) && /\.gs-30-p button \{[^}]*width: max-content/.test(css) && /\.gs-30-p button b \{[^}]*text-overflow: ellipsis/.test(css))
   trava('Central da gestão: arruma as colunas pela largura da própria Central (tablet com menu não espreme os cartões)', /\.gs \{ container: gs \/ inline-size;/.test(css) && !/@media \(max-width/.test(css) && /@container gs \(max-width: 1150px\) \{ \.gs-sit \{ grid-template-columns: 1fr 1fr \}/.test(css)
     && /@container gs \(max-width: 1150px\) \{ \.pl-com-painel \{ grid-template-columns: 1fr \}/.test(ler('src/telas/plano.css')))
   trava('Plano embutido na Central: linha do tempo usa a largura toda e meses não encavalam', /\.pl-embutido \.pl-grade \{ grid-template-columns: minmax\(0, 1fr\) \}/.test(ler('src/telas/plano.css')) && /if \(meses\.length > 1 && meses\[0\] < ini\) meses\.shift\(\)/.test(pt))
