@@ -2068,9 +2068,9 @@ await import('../src/chamada/trava.mjs')
   const app = ler('src/App.tsx'), dt = ler('src/telas/DadosTela.tsx'), an = ler('src/telas/AnaliseIA.tsx'), rf = ler('src/telas/RecursosFederais.tsx'), css = ler('src/telas/dados-publicos.css')
   const topo = dt.slice(dt.indexOf('<header className="dp-cab">'), dt.indexOf('</header>', dt.indexOf('<header className="dp-cab">')))
   trava('Dado público na tela toda: sem menu, barra nem contagem, sempre com Voltar e Sair',
-    /const dadoNaTelaToda = fontesDaqui\.length > 0 && \(rota === 'dados' \|\| \(rota === 'painel' && Number\(arg\) > 3/.test(app)
+    /const dadoNaTelaToda = (?:centralNaTelaToda \|\| \()?fontesDaqui\.length > 0 && \(rota === 'dados' \|\| \(rota === 'painel' && Number\(arg\) > 3/.test(app)
     && /\{!dadoNaTelaToda && <header className="topo">/.test(app) && /\{!dadoNaTelaToda && <nav className=\{'dock'/.test(app)
-    && /entrarCheia\(\)\s*\n\s*return sairCheia/.test(app) && /className="btn dado-saida" onClick=\{sairDoDado\}/.test(app)
+    && /entrarCheia\(\)\s*\n(?:\s*\/\/[^\n]*\n)?\s*return (?:sairCheia|\(\) => \{ if \(!emModoCheio\(\)\) sairCheia\(\) \})/.test(app) && /className="btn dado-saida" onClick=\{sairDoDado\}/.test(app)
     && /<span>Voltar<\/span>/.test(topo) && /onClick=\{sair\}[^\n]*<span>Sair<\/span>/.test(topo) && /backdrop-filter: none/.test(css))
   trava('Dado público: a análise é um botão só no topo e os cartões não repetem "Abrir em tela cheia"',
     !/ai-faixa|Análise do time deste dado/.test(an + dt + rf) && !/Abrir em tela cheia/.test(dt + rf) && (an.match(/'Veja a análise do time'/g) ?? []).length === 1
@@ -2110,6 +2110,20 @@ await import('../src/chamada/trava.mjs')
     /linear-gradient\(90deg,rgba\(91,184,245,\.05\) 1px/.test(def) && /#12336e/.test(def)
     && /\[data-ap="cockpit"\]:not\(\[data-tema-banco\]\) body \{ background:var\(--fundo-cockpit\)/.test(ap)
     && !!cheia && ['.conteudo.conteudo-cheio', '.painel-cheio-mesa', '.sc-cheia'].every((c) => cheia[1].includes(c)))
+}
+
+// Dono 22/12: em tela cheia, trocar de página (1, 2, 3, Central, dados) ou tocar em qualquer botão não sai da tela cheia; só "Sair da tela cheia" ou Esc.
+// E a Central abre direto na tela toda (como dados e pente-fino), com o botão Voltar.
+{
+  const tc = ler('src/lib/telaCheia.ts'), app = ler('src/App.tsx'), me = ler('src/telas/MesaEditavel.tsx')
+  trava('Tela cheia: trocar de página ou de tela não sai dela (modo único que sobrevive à troca)',
+    /let modoCheio = false/.test(tc) && /useState\(\(\) => modoCheio\)/.test(tc) && /useState\(\(\) => emModoCheio\(\)\)/.test(me)
+    && /marcarModoCheio\(true\)/.test(me) && /marcarModoCheio\(false\)/.test(me)
+    && !/if \(temCheiaPropria && telaCheia\.cheia\) telaCheia\.sair\(\)/.test(app) && /telaCheia\.pegar\(\)/.test(app)
+    && /if \(!emModoCheio\(\)\) sairCheia\(\)/.test(app))
+  trava('Central abre direto na tela toda, com o botão Voltar',
+    /const centralNaTelaToda = veCentral && rota === 'painel' && arg === 'central'/.test(app)
+    && /const dadoNaTelaToda = centralNaTelaToda \|\|/.test(app) && /centralNaTelaToda\s*\?\s*<button className="btn dado-saida"[^\n]*<Icone n="voltar"[^\n]*Voltar<\/button>/.test(app) && /\.app-dado:has\(\.pagina-central\) \.conteudo \{ padding-top: 58px \}/.test(ler('src/telas/dados-publicos.css')))
 }
 
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }

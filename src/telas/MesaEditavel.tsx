@@ -13,6 +13,7 @@ import { desafixar, mudarPainel, semRepetidos, useMeuPainel, type Fixado } from 
 import { AdicionarAoPainel, CartaoFixado, IconeFixado } from './Fixados'
 import { pedirSenha } from './PedirSenha'
 import { senhaDoPainel, useUsoDoPainel } from '../lib/senhaPainel'
+import { emModoCheio, marcarModoCheio } from '../lib/telaCheia'
 import { CorpoComEfeitos, GavetaBanco } from './banco/Banco'
 import type { ItemBanco } from '../lib/banco'
 import { EVENTO_LIXEIRA, avisarQtdLixeira } from '../lib/lixeiraPainel'
@@ -111,13 +112,16 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
     return () => { clearInterval(i); clearTimeout(t); removeEventListener('pointerdown', para); removeEventListener('keydown', para) }
   }, [apresenta, total])
   // Tela cheia das páginas (como a Sala de Comando): esconde o menu e ocupa a tela toda
-  const [cheio, setCheio] = useState(false)
+  // dono 22/12: trocar de página (1, 2, 3, Central, dados) não tira a tela cheia; só o botão "Sair da tela cheia" ou Esc
+  const [cheio, setCheio] = useState(() => emModoCheio())
   const alternarCheio = () => {
-    if (!cheio) void document.documentElement.requestFullscreen?.().catch(() => undefined)
-    else if (document.fullscreenElement) void document.exitFullscreen?.().catch(() => undefined)
+    if (!cheio) { marcarModoCheio(true); if (!document.fullscreenElement) void document.documentElement.requestFullscreen?.().catch(() => undefined) }
+    else { marcarModoCheio(false); if (document.fullscreenElement) void document.exitFullscreen?.().catch(() => undefined) }
     setCheio((v) => !v)
   }
-  useEffect(() => { document.body.classList.toggle('painel-cheio', cheio); return () => document.body.classList.remove('painel-cheio') }, [cheio])
+  // nos dados e na Central quem ocupa a tela toda é o app (com Voltar); o painel em tela cheia vale para as páginas 1, 2 e 3
+  const cheioMesa = cheio && !naDados && !naCentral
+  useEffect(() => { document.body.classList.toggle('painel-cheio', cheioMesa); return () => document.body.classList.remove('painel-cheio') }, [cheioMesa])
   useEffect(() => {
     const sai = () => { if (!document.fullscreenElement) setCheio(false) }
     document.addEventListener('fullscreenchange', sai)
@@ -400,7 +404,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
   const quantos = COLS.reduce((n, c) => n + colunas[c].filter(mostra).length, 0)
   let pos = 0
   return (
-    <div ref={mesaRef} className={classe + (cheio ? ' painel-cheio-mesa' : '') + (editando ? ' organizando' : '') + (arr ? ' arrastando' : '') + (banco && !normal && cfg.layout ? ' lay-' + cfg.layout : '') + (foco ? ' com-foco' : '') + ' livro-' + (vindoDe < pagina ? 'prox' : vindoDe > pagina ? 'ant' : 'fica')}
+    <div ref={mesaRef} className={classe + (cheioMesa ? ' painel-cheio-mesa' : '') + (editando ? ' organizando' : '') + (arr ? ' arrastando' : '') + (banco && !normal && cfg.layout ? ' lay-' + cfg.layout : '') + (foco ? ' com-foco' : '') + ' livro-' + (vindoDe < pagina ? 'prox' : vindoDe > pagina ? 'ant' : 'fica')}
       onPointerDown={(e) => { if (!(e.target as HTMLElement).closest('[data-peca],button,a,input,select,textarea')) folha.current = { x: e.clientX, y: e.clientY } }}
       onPointerUp={(e) => { const f = folha.current; folha.current = null; if (!f || arr || travado) return; const dx = e.clientX - f.x, dy = e.clientY - f.y; if (Math.abs(dx) > 70 && Math.abs(dx) > 2 * Math.abs(dy)) irPagina(pagina + (dx < 0 ? 1 : -1)) }}
       onTouchStart={(e) => { if (!arr && !pressRef.current) toque.current = { x: e.touches[0].clientX, y: e.touches[0].clientY } }}
@@ -411,7 +415,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
       {slot && naBarra.length > 0 && createPortal(<div className="lat-pecas">{naBarra.map((id) => <div key={id} className={'peca lat-peca' + (arr?.id === id ? ' pega' : '')} data-peca={id} {...maos(id)}><div className="peca-corpo"><ProtecaoBloco titulo={porId.get(id)!.titulo}>{porId.get(id)!.no}</ProtecaoBloco></div></div>)}</div>, slot)}
       {antes}
       {!naDados && !naCentral && barra()}
-      {(naDados || naCentral) && cheio && <div className="org-barra">{navPaginas()}</div>}
+      {(naDados || naCentral) && cheioMesa && <div className="org-barra">{navPaginas()}</div>}
       {!normal && slotPaginas && !cheio && createPortal(navPaginas(true), slotPaginas)}
       {!normal && slotPaginas && slotCheia && !cheio && createPortal(botaoCheia(true), slotCheia)}
       {foco && <div className="bk-foco-faixa">◎ Foco: só o que pede ação agora está na tela.<button type="button" onClick={() => mudarPainel((c) => ({ ...c, foco: undefined }))}>Sair do foco</button></div>}

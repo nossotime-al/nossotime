@@ -55,7 +55,7 @@ import { ProtecaoTela, pedirMostrarAoSuporte } from './telas/ProtecaoTela'
 import './chamada/chamada.css'
 import { Prefeitura, Secretaria } from './telas/Prefeitura'
 import { Icone, unidadesDe } from './icones'
-import { entrarCheia, sairCheia, useTelaCheia } from './lib/telaCheia'
+import { emModoCheio, entrarCheia, sairCheia, useTelaCheia } from './lib/telaCheia'
 import { vaiSair, vaiVoltar } from './lib/paginaDado'
 import { useDispositivo } from './lib/bloqueio'
 import { Sala } from './telas/Sala'
@@ -304,7 +304,10 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   // Aqui some a barra do topo, o menu lateral e a contagem; só fica o dado, com Voltar e Sair. No celular as páginas 4+ não existem.
   const noCelularAgora = useDispositivo() === 'celular'
   const fontesDaqui = veDados ? fontesDados(areaDados) : []
-  const dadoNaTelaToda = fontesDaqui.length > 0 && (rota === 'dados' || (rota === 'painel' && Number(arg) > 3 && !noCelularAgora))
+  // dono 22/12: a Central abre direto na tela toda, como os dados e o pente-fino, só com o botão de Voltar
+  const veCentral = Boolean(eu.dono) || ['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario', 'gabinete'].includes(eu.tipo)
+  const centralNaTelaToda = veCentral && rota === 'painel' && arg === 'central' && !noCelularAgora
+  const dadoNaTelaToda = centralNaTelaToda || (fontesDaqui.length > 0 && (rota === 'dados' || (rota === 'painel' && Number(arg) > 3 && !noCelularAgora)))
   const veioDe = useRef('#painel')
   // #dados é a lista de todos os dados; #dados/{fonte} abre só o dado. Quem escolheu na lista volta para ela
   const pelaLista = useRef(false)
@@ -313,7 +316,8 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   useEffect(() => {
     if (!dadoNaTelaToda || noCelularAgora) return
     entrarCheia()
-    return sairCheia
+    // quem estava no modo tela cheia continua nele ao sair do dado ou da Central (dono 22/12)
+    return () => { if (!emModoCheio()) sairCheia() }
   }, [dadoNaTelaToda, noCelularAgora])
   const voltarDoDado = () => { if (rota === 'dados' && arg && pelaLista.current) return ir('#dados'); vaiVoltar(); ir(veioDe.current) }
   const sairDoDado = () => { vaiSair(); ir('#painel') }
@@ -361,7 +365,8 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   const qtdLixeira = useQtdLixeira()
   const temCheiaPropria = !rota || rota === 'painel' || rota === 'painel2' || rota === 'premium' || rota === 'relatorio-semanal' || (rota === 'dados' && veDados) || (rota === 'prefeitura' && Boolean(modoPrefeitura))
   const cheiaGeral = telaCheia.cheia && !temCheiaPropria
-  useEffect(() => { if (temCheiaPropria && telaCheia.cheia) telaCheia.sair() }, [temCheiaPropria])
+  // dono 22/12: trocar de tela não tira a tela cheia; a tela com tela cheia própria assume e, ao voltar, continua cheia
+  useEffect(() => { if (temCheiaPropria) { if (telaCheia.cheia) telaCheia.soltar() } else if (emModoCheio() && !telaCheia.cheia) telaCheia.pegar() }, [temCheiaPropria, rota])
   if (rota === 'relatorio-semanal') tela = <>{tela}<RelatorioSemanal fechar={() => ir('#painel')} gerar={(d) => relatorioItens(itens, d, 'Relatório da semana', `${tituloChefe(eu)}${eu.nome ? ' · ' + eu.nome : ''}`)} /></>
 
   const aba = (r: string, icone: string, nome: string, extra = 0) => (
@@ -390,7 +395,9 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
       {suporteAberto && <Suporte fechar={() => setSuporteAberto(false)} nome={eu.nome} app="Nosso Time" orgao={ORG} />}
       <CamadaChamada />
       {/* só aparece se a tela do dado ainda não abriu ou falhou: nunca ficar preso sem Voltar nem Sair */}
-      {dadoNaTelaToda && <button className="btn dado-saida" onClick={sairDoDado}><Icone n="fechar" t={18} />Sair</button>}
+      {dadoNaTelaToda && (centralNaTelaToda
+        ? <button className="btn dado-saida" onClick={() => ir(veioDe.current.startsWith('#painel/central') ? '#painel' : veioDe.current)}><Icone n="voltar" t={18} />Voltar</button>
+        : <button className="btn dado-saida" onClick={sairDoDado}><Icone n="fechar" t={18} />Sair</button>)}
       {!dadoNaTelaToda && <header className="topo">
         <a href="#painel" className="marca-topo" title="Início" aria-label="Voltar ao início">
           {logo ? <img src={logo} alt="" className="logo-inst" onError={() => setLogo('')} /> : <img src={iconeNT} alt="Nosso Time" className="logo-inst nt" />}
