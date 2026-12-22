@@ -5,6 +5,7 @@ import { chaveDaPeca } from '../lib/ajuda'
 import { rolarNoArraste } from '../lib/rolarArraste'
 import { useTravado } from '../lib/bloqueio'
 import { createPortal } from 'react-dom'
+import { escolheuNaLista, pegarListaParaReabrir } from '../lib/paginaDado'
 import { remove } from 'firebase/database'
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ORG, no } from '../lib/firebase'
@@ -282,12 +283,12 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
       {/* dono 21/12: Pente-fino dos contratos e gastos, logo depois da página 3, com cadeado (não muda a numeração dos dados) */}
       {nDados > 0 && <button className="livro-num livro-cofre" title="Pente-fino dos contratos e gastos (exclusivo, com senha)" aria-label="Contratos: pente-fino exclusivo, abre com senha" onClick={() => { location.hash = '#pentefino' }}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg><span className="livro-dados-rot">Contratos</span></button>}
       {nDados > 0 && faixas.map(([ini, fim], fx) => <div key={ini} className="livro-dados">
-        <button className={'livro-num livro-dados-bt' + (pagina >= ini && pagina <= fim ? ' on' : '')} aria-haspopup="menu" aria-expanded={listaDados?.faixa === fx} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setListaDados((v) => (v?.faixa === fx ? null : { top: r.bottom + 8, left: r.left, faixa: fx })) }}>{rotuloFaixa([ini, fim])}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></button>
+        <button data-faixa={fx} className={'livro-num livro-dados-bt' + (pagina >= ini && pagina <= fim ? ' on' : '')} aria-haspopup="menu" aria-expanded={listaDados?.faixa === fx} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setListaDados((v) => (v?.faixa === fx ? null : { top: r.bottom + 8, left: r.left, faixa: fx })) }}>{rotuloFaixa([ini, fim])}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></button>
         {listaDados?.faixa === fx && createPortal(<div className="livro-dados"><div className="livro-dados-lista" role="menu" style={{ top: listaDados.top, left: listaDados.left }}>
           <b>Escolha a página</b>
           {paginasDados!.slice(ini - PAGINAS - 1, fim - PAGINAS).map((d, k, lista) => { const n = ini + k; const novoAssunto = d.assunto && d.assunto !== lista[k - 1]?.assunto; return <Fragment key={d.id}>
             {novoAssunto && <small className="livro-assunto">{d.assunto}</small>}
-            <button role="menuitem" className={n === pagina ? 'on' : ''} aria-current={n === pagina ? 'page' : undefined} onClick={() => { setListaDados(null); irPagina(n) }}><i>{n}</i><span>{d.nome}</span></button>
+            <button role="menuitem" className={n === pagina ? 'on' : ''} aria-current={n === pagina ? 'page' : undefined} onClick={() => { setListaDados(null); escolheuNaLista(fx); irPagina(n) }}><i>{n}</i><span>{d.nome}</span></button>
           </Fragment> })}
         </div></div>, document.body)}
       </div>)}
@@ -347,6 +348,12 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
   // numeração das páginas na barra mais alta do app (dono 08/12)
   const [slotPaginas, setSlotPaginas] = useState<HTMLElement | null>(null)
   useEffect(() => { setSlotPaginas(document.getElementById('paginas-slot')) }, [])
+  // dono 22/12: voltando de um dado escolhido na lista, a lista abre de novo no mesmo lugar
+  useEffect(() => {
+    if (!slotPaginas || naDados) return
+    const t = setTimeout(() => { const f = pegarListaParaReabrir(); if (f != null) slotPaginas.querySelector<HTMLElement>(`[data-faixa="${f}"]`)?.click() }, 80)
+    return () => clearTimeout(t)
+  }, [slotPaginas, naDados])
   const [slotCheia, setSlotCheia] = useState<HTMLElement | null>(null)
   useEffect(() => { setSlotCheia(document.getElementById('cheia-slot')) }, [])
   // dono 21/12: a contagem nunca passa por cima do sino; se não couber, ela se aperta em degraus (1 a 3)

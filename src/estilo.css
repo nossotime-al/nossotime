@@ -1035,7 +1035,7 @@ b.arroba { color:var(--acento); font-weight:600 }
 .ai-veu { position:fixed; inset:0; z-index:90; background:rgba(8,20,36,.55); display:grid; place-items:center; padding:16px }
 .ai-janela { background:var(--fundo); color:var(--texto); width:min(1180px,100%); max-height:calc(100vh - 32px); border-radius:16px; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 20px 60px rgba(0,0,0,.35) }
 .ai-cab { display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px; padding:12px 16px; background:var(--topo); color:var(--topo-t) }
-.ai-cab > div:first-child { display:grid; min-width:0; flex:1 1 200px } .ai-cab > div:first-child b { font-size:17px } .ai-cab small { opacity:.8; font-size:12px }
+.ai-cab > div:first-of-type { display:grid; min-width:0; flex:1 1 200px } .ai-cab > div:first-of-type b { font-size:17px } .ai-cab small { opacity:.8; font-size:12px }
 .ai-sobre { letter-spacing:.12em; font-weight:800; color:var(--marca) }
 .ai-abas { display:flex; gap:4px; background:rgba(255,255,255,.12); padding:3px; border-radius:10px }
 .ai-abas button { min-height:34px; padding:6px 12px; background:transparent; border:0; color:inherit; gap:6px }

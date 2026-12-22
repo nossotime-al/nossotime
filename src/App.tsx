@@ -2,7 +2,7 @@ import { TimeEmCampoTela } from './telas/TimeEmCampo'
 import { JanelaSenha } from './telas/PedirSenha'
 import { AvisoVisualizei } from './AvisoVisualizei'
 import { useLigarMeuPainel } from './lib/meuPainel'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { comGuardado } from './lib/arquivo'
 import { pedirGuardado, useGuardado } from './lib/usarArquivo'
 import { onAuthStateChanged, type User } from 'firebase/auth'
@@ -55,7 +55,9 @@ import { ProtecaoTela, pedirMostrarAoSuporte } from './telas/ProtecaoTela'
 import './chamada/chamada.css'
 import { Prefeitura, Secretaria } from './telas/Prefeitura'
 import { Icone, unidadesDe } from './icones'
-import { useTelaCheia } from './lib/telaCheia'
+import { entrarCheia, sairCheia, useTelaCheia } from './lib/telaCheia'
+import { vaiSair, vaiVoltar } from './lib/paginaDado'
+import { useDispositivo } from './lib/bloqueio'
 import { Sala } from './telas/Sala'
 import logoPadrao from './assets/nosso-time.svg'
 import iconeNT from './assets/icone-nt.svg'
@@ -297,7 +299,25 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   // Dados públicos (Bloco 1): todos os chefes (Prefeito, Governador, Vice, Secretário), o Gabinete e o dono
   const veDados = ehChefe(eu.tipo) || ehGabinetePrefeito(eu.tipo) || governanca || Boolean(eu.dono)
   // dono 08/12: uma página do painel para cada dado público (4, 5, 6...), cada uma exclusiva do dado
-  const paginasDados: PaginasDados | undefined = veDados ? { fontes: fontesDados(areaDados), pagina: (f) => <DadosTela naPagina unica fonte={f} ir={ir} nomeOrg={nomeOrg} area={areaDados} podePlano={podePlano} /> } : undefined
+  // dono 22/12: "quando se clicar em qualquer dado público, qualquer outra configuração do site não deve aparecer (colunas do lado,
+  // barra)... sempre com botão de voltar e sair, isso tem que abrir a tela toda, vale pra todas as páginas".
+  // Aqui some a barra do topo, o menu lateral e a contagem; só fica o dado, com Voltar e Sair. No celular as páginas 4+ não existem.
+  const noCelularAgora = useDispositivo() === 'celular'
+  const fontesDaqui = veDados ? fontesDados(areaDados) : []
+  const dadoNaTelaToda = fontesDaqui.length > 0 && (rota === 'dados' || (rota === 'painel' && Number(arg) > 3 && !noCelularAgora))
+  const veioDe = useRef('#painel')
+  // #dados é a lista de todos os dados; #dados/{fonte} abre só o dado. Quem escolheu na lista volta para ela
+  const pelaLista = useRef(false)
+  useEffect(() => { if (hash === '#dados') pelaLista.current = true; else if (rota !== 'dados') pelaLista.current = false; if (!dadoNaTelaToda) veioDe.current = ['novo', 'item'].includes(rota) ? '#painel' : hash }, [dadoNaTelaToda, rota, hash])
+  // a tela toda mesmo: esconde também as barras do navegador e do computador (Esc devolve; no celular fica como está)
+  useEffect(() => {
+    if (!dadoNaTelaToda || noCelularAgora) return
+    entrarCheia()
+    return sairCheia
+  }, [dadoNaTelaToda, noCelularAgora])
+  const voltarDoDado = () => { if (rota === 'dados' && arg && pelaLista.current) return ir('#dados'); vaiVoltar(); ir(veioDe.current) }
+  const sairDoDado = () => { vaiSair(); ir('#painel') }
+  const paginasDados: PaginasDados | undefined = veDados ? { fontes: fontesDaqui, pagina: (f, avisos) => <DadosTela avisos={avisos} voltar={voltarDoDado} sair={sairDoDado} fonte={f} ir={ir} nomeOrg={nomeOrg} area={areaDados} podePlano={podePlano} /> } : undefined
   let tela
   if (rota === 'caixa') tela = <Caixa itens={itens} filtro={arg ?? ''} ir={ir} veTudo={veTudo} eu={eu} notificacoes={notificacoes} />
   else if (rota === 'criar-tela') tela = <CriarTela eu={eu} />
@@ -323,7 +343,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   else if (rota === 'plano' && (veTudo || gabinete)) { if (typeof location !== 'undefined') location.replace('#painel/central/plano'); tela = null }
   // o Pente-fino abre na tela toda, sem o menu e as barras do app (mais abaixo, antes do return do app)
   else if (rota === 'pentefino' && veDados) tela = null
-  else if (rota === 'dados' && veDados) tela = <DadosTela fonte={arg ?? 'ibge'} ir={ir} nomeOrg={nomeOrg} area={areaDados} podeMetas={podeMetas} podePlano={podePlano} />
+  else if (rota === 'dados' && veDados) tela = <DadosTela voltar={voltarDoDado} sair={sairDoDado} fonte={arg} ir={ir} nomeOrg={nomeOrg} area={areaDados} podeMetas={podeMetas} podePlano={podePlano} />
   // cartão mãe Time em Campo (dono 07/12): tela cheia dos formulários das equipes
   else if (rota === 'campo' && (veTudo || veDados)) tela = <TimeEmCampoTela key={arg ?? ''} todas={(ehGabinetePrefeito(eu.tipo) || doGabinete || Boolean(modoPrefeitura)) && areaDoOrgao(nomeOrg) == null} form={arg} ir={ir} nomes={Object.fromEntries(secs.map((x) => [x.org, x.nome]))} />
   else if (rota === 'ajustes') tela = <Ajustes key={arg ?? ''} eu={eu} abrir={arg === 'perfil' ? 'nome' : undefined} />
@@ -359,7 +379,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   if (rota === 'pentefino' && veDados) return <>{protecao}<JanelaSenha /><CamadaChamada />{eu.visita && <FaixaVisita nomeOrg={nomeOrg} />}<ProtecaoBloco tela chave={hash}><PenteFino key={INST + ORG} inst={INST} org={ORG} nomeOrg={nomeOrg} eu={eu} /></ProtecaoBloco></>
   if ((rota === 'telao' || rota === 'sala') && (veTudo || gabinete)) return <>{protecao}<Sala key={rota} cheia={rota === 'telao'} itens={itens} membros={membros} marca={marca} nomeOrg={nomeOrg} gabinete={gabinete || admNoTopo} todas={modoPrefeitura} /></>
   return (
-    <div className="app" data-lateral={lateral}>
+    <div className={'app' + (dadoNaTelaToda ? ' app-dado' : '')} data-lateral={dadoNaTelaToda ? undefined : lateral}>
       {protecao}
       <JanelaSenha />
       {!espelho && <AvisoVisualizei eu={eu} />}
@@ -369,7 +389,9 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
       {bloqueioAberto && <BloqueioTela fechar={() => setBloqueioAberto(false)} />}
       {suporteAberto && <Suporte fechar={() => setSuporteAberto(false)} nome={eu.nome} app="Nosso Time" orgao={ORG} />}
       <CamadaChamada />
-      <header className="topo">
+      {/* só aparece se a tela do dado ainda não abriu ou falhou: nunca ficar preso sem Voltar nem Sair */}
+      {dadoNaTelaToda && <button className="btn dado-saida" onClick={sairDoDado}><Icone n="fechar" t={18} />Sair</button>}
+      {!dadoNaTelaToda && <header className="topo">
         <a href="#painel" className="marca-topo" title="Início" aria-label="Voltar ao início">
           {logo ? <img src={logo} alt="" className="logo-inst" onError={() => setLogo('')} /> : <img src={iconeNT} alt="Nosso Time" className="logo-inst nt" />}
           <span><b>Nosso Time{!cidadeNaOrg && <span className="marca-cidade"> {marca}</span>}</b><small>{nomeOrg}</small></span>
@@ -387,8 +409,8 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
           <BotaoAtualizar className="btn quieto" />
           <button className="btn quieto menu-btn" aria-label="Menu" title="Menu" aria-expanded={menuAberto} onClick={() => setMenuAberto(!menuAberto)}><Icone n="menu" t={20} />{!alertasOk && (suportado() || precisaGuiaIphone()) && <i className="ponto" />}</button>
         </div>
-      </header>
-        {menuAberto && (() => { const noCelular = dispositivoAgora() === 'celular'; return (
+      </header>}
+        {menuAberto && !dadoNaTelaToda && (() => { const noCelular = dispositivoAgora() === 'celular'; return (
           <div className="menu-fundo" onClick={() => setMenuAberto(false)}>
             <div className="menu-painel" role="menu" onClick={(e) => { e.stopPropagation(); if ((e.target as HTMLElement).closest('a')) setMenuAberto(false) }}>
               <button type="button" className="menu-fechar" aria-label="Fechar menu" onClick={() => setMenuAberto(false)}><Icone n="fechar" t={18} /></button>
@@ -401,7 +423,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
               {modoPrefeitura && <a href="#prefeitura" className="menu-item"><Icone n="secretarias" t={20} />{nomeGoverno()} (todas as secretarias)<Ajuda chave="secretarias" /></a>}
               {minhaSec && <a href="#prefeitura" className="menu-item"><Icone n={un.icone} t={20} />{un.nome} da secretaria</a>}
               {veDados && <a href="#apresentacoes" className="menu-item"><Icone n="tv" t={20} />Apresentações salvas</a>}
-              {!noCelular && veDados && <a href="#dados/ibge" className="menu-item"><Icone n="grafico" t={20} />Dados públicos<Ajuda chave="dados" /></a>}
+              {!noCelular && veDados && <a href="#dados" className="menu-item"><Icone n="grafico" t={20} />Dados públicos<Ajuda chave="dados" /></a>}
               {!noCelular && adm && <a href="#adm" className="menu-item"><Icone n="adm" t={20} />ADM<Ajuda chave="adm" /></a>}
               {outraPlataforma && !noCelular && <a className="menu-item" href={outraPlataforma} target="_blank" rel="noopener" onClick={(e) => { e.preventDefault(); void abrirComPasse(outraPlataforma) }}><Icone n="trocar" t={20} />Ir para o Time em Campo<Ajuda chave="ir-campo" /></a>}
               {orgaos.length > 1 && <>
@@ -419,11 +441,11 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
           </div>
         )})()}
       <AvisoVersao />
-      <AvisosNaTela eu={eu} lista={fixados} modelo={modeloAviso} rota={rota} marca={marca} nomeOrg={nomeOrg} logo={logo} />
+      {!dadoNaTelaToda && <AvisosNaTela eu={eu} lista={fixados} modelo={modeloAviso} rota={rota} marca={marca} nomeOrg={nomeOrg} logo={logo} />}
       {guiaIos && <GuiaIphone nome={'Nosso Time ' + marca} fechar={() => setGuiaIos(false)} />}
       {toast && <button className={'toast' + (toast.urgente ? ' urg' : '')} onClick={() => { setToast(null); if (toast.item) ir('#item/' + toast.item); else if (toast.reuniao) ir('#reuniao/' + toast.reuniao) }}><b>{toast.titulo}</b><span>{toast.texto}</span></button>}
-      <main className={'conteudo' + (cheiaGeral ? ' conteudo-cheio' : '')}>{cheiaGeral && <button className="sair-cheia" onClick={telaCheia.sair} title="Sair da tela cheia" aria-label="Sair da tela cheia"><Icone n="tela-normal" t={19} /><span>Sair da tela cheia</span></button>}{eu.visita && <FaixaVisita nomeOrg={nomeOrg} />}{rota !== 'ajustes' && <LembretePerfil eu={eu} ir={ir} />}<FaixaVoltaAnalise rota={rota} ir={ir} /><ProtecaoBloco tela chave={hash}>{tela}</ProtecaoBloco></main>
-      <nav className={'dock' + (ehGabinetePrefeito(eu.tipo) && modoPrefeitura ? ' seis' : '')}>
+      <main className={'conteudo' + (cheiaGeral ? ' conteudo-cheio' : '')}>{cheiaGeral && <button className="sair-cheia" onClick={telaCheia.sair} title="Sair da tela cheia" aria-label="Sair da tela cheia"><Icone n="tela-normal" t={19} /><span>Sair da tela cheia</span></button>}{eu.visita && <FaixaVisita nomeOrg={nomeOrg} />}{rota !== 'ajustes' && !dadoNaTelaToda && <LembretePerfil eu={eu} ir={ir} />}<FaixaVoltaAnalise rota={rota} ir={ir} /><ProtecaoBloco tela chave={hash}>{tela}</ProtecaoBloco></main>
+      {!dadoNaTelaToda && <nav className={'dock' + (ehGabinetePrefeito(eu.tipo) && modoPrefeitura ? ' seis' : '')}>
         <a href="#painel" className="dock-marca so-lateral"><img src={logo || iconeNT} alt="" /><span><b>Nosso Time{cidadeNaOrg ? '' : ' ' + marca}</b><small>{nomeOrg}</small></span></a>
         {aba('painel', 'painel', 'Painel')}
         {/* pacotão item 3 (dono 21/12): o gabinete do Governador/Prefeito tem Demandas e Secretarias, um não tira o outro */}
@@ -438,7 +460,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
           <a href="#ajustes" className={rota === 'ajustes' ? 'on' : ''}><i><Icone n="config" /></i>Configurações</a>
           <span className="dock-eu"><b>{eu.nome}</b><small>{assinatura(eu)}{online.has(eu.id) ? ' · online' : ''}</small></span>
         </span>
-      </nav>
+      </nav>}
     </div>
   )
 }

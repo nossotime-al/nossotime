@@ -17,8 +17,6 @@
 .dp-card .dp-abrir { margin-left: auto; color: var(--suave) }
 /* Tela "Dados públicos" (Modelo B, quadros das fontes) */
 .dp-tela { max-width: 760px; margin: 0 auto; padding-bottom: 24px }
-.dp-tela.cheia { position: fixed; inset: 0; z-index: 900; max-width: none; overflow-y: auto; background: var(--fundo); padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 24px max(10px, env(safe-area-inset-left)) }
-.dp-tela.cheia > * { max-width: 900px; margin-left: auto; margin-right: auto }
 .dp-cab { display: flex; align-items: center; gap: 10px; padding: 6px 2px 12px }
 .dp-bt { width: 40px; height: 40px; flex: none; border-radius: 11px; display: grid; place-items: center; background: var(--cartao); border: 1px solid var(--linha); color: var(--texto); padding: 0 }
 .dp-cab-t { flex: 1; min-width: 0 }
@@ -155,12 +153,6 @@
 .dp-cab-unica { display: flex; align-items: center; gap: 12px }
 .dp-cab-unica > .dp-cab-tx { min-width: 0; flex: 1 }
 .dp-cab-unica b { font-size: 22px; font-weight: 800; letter-spacing: 0 }
-.dp-cab-ic { width: 46px; height: 46px; flex: none; border-radius: 13px; display: grid; place-items: center; color: var(--acento); background: color-mix(in srgb, var(--acento) 14%, transparent); border: 1px solid var(--linha) }
-.ai-botoes.ai-faixa { margin: 2px 0 16px; padding: 12px 14px; border-radius: 16px; background: var(--cartao); border: 1px solid color-mix(in srgb, var(--acento) 40%, var(--linha)) }
-.ai-faixa-t { flex: 1 1 260px; min-width: 0; display: flex; align-items: center; gap: 12px; color: var(--acento) }
-.ai-faixa-t b { display: block; font-size: 15px; color: var(--texto) }
-.ai-faixa-t small { display: block; font-size: 12.5px; color: var(--suave) }
-.ai-faixa .ai-bt { white-space: nowrap }
 .dp-unica .dp-conteudo { display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: 14px; align-items: start }
 .dp-unica .dp-conteudo > .dp-pagina { margin: 0 }
 @media (max-width: 960px) { .dp-unica .dp-conteudo { grid-template-columns: 1fr } }
@@ -177,7 +169,6 @@
 .dp-cartao-topo { display: flex; justify-content: space-between; align-items: center; color: var(--acento) }
 .dp-cartao-topo small { font-size: 11px; letter-spacing: .14em; color: var(--suave); font-weight: 700 }
 .dp-cartao-st { font-size: 13px; color: var(--suave); line-height: 1.4; overflow-wrap: anywhere }
-.dp-cartao-abre { display: flex; align-items: center; gap: 7px; margin-top: auto; padding-top: 8px; font-size: 13px; font-weight: 700; color: var(--acento) }
 .dp-item-cheia { display: flex; flex-direction: column; gap: 12px; min-width: 0 }
 .dp-fx { display: flex; gap: 10px; align-items: center }
 @media (max-width: 420px) { .dp-cartoes { grid-template-columns: 1fr } }
@@ -512,3 +503,61 @@ a.cc-pncp { display:flex; align-items:center; gap:8px; padding:0 16px; text-deco
 .dp-bt.dp-plano { width: auto; padding: 0 12px; display: inline-flex; gap: 6px; align-items: center; font-weight: 600; font-size: 13px; white-space: nowrap }
 .dp-plano-aviso { font-size: 12px; color: var(--acento); align-self: center }
 @media (max-width: 560px) { .dp-bt.dp-plano span { display: none } .dp-bt.dp-plano { width: 40px; padding: 0; justify-content: center } }
+
+/* Dono 22/12: todo dado público abre na tela toda, com um topo só: Voltar, nome, Análise do time, ações e Sair.
+   Sem o menu do lado, sem a barra de cima e sem a contagem das páginas (App.tsx, dadoNaTelaToda). Só cores do tema. */
+.app-dado .conteudo { max-width: none; padding: 0 var(--dp-m) 28px }
+.app-dado .mesa, .app-dado .pagina-dados { display: block; height: auto }
+.dp-tela.dp-toda { max-width: none; padding-bottom: 0 }
+.app-dado { --dp-m: 20px }
+.app-dado .dado-saida { position: fixed; top: 10px; right: 20px; z-index: 30 }
+.app-dado:has(.dp-cab) .dado-saida { display: none }
+/* o topo vai de ponta a ponta e fica preso em cima; sem filtro nem corte, para as janelas abertas daqui cobrirem a tela */
+.dp-tela.dp-toda .dp-cab { position: sticky; top: 0; z-index: 20; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 8px 14px; padding: max(8px, env(safe-area-inset-top)) var(--dp-m) 8px; margin: 0 calc(-1 * var(--dp-m)) 12px; border: 0; border-bottom: 1px solid var(--linha); border-radius: 0; box-shadow: none; overflow: visible; backdrop-filter: none; -webkit-backdrop-filter: none }
+.dp-toda .dp-cab { background: var(--fundo) }
+.dp-toda .dp-cab-unica b { display: flex; align-items: center; gap: 8px; font-size: 18px; line-height: 1.2; overflow-wrap: anywhere }
+.dp-toda .dp-cab-tx b .aj-b { display: inline-grid; flex: none; margin: 0; letter-spacing: 0; overflow: visible }
+.dp-toda .dp-cab-t span:not(.aj-b) { letter-spacing: .02em; font-size: 12.5px }
+.dp-toda .dp-cab .dp-bt { width: 40px; height: 40px; min-height: 40px }
+.dp-toda .dp-cab :is(.dp-voltar, .dp-sair, .dp-plano) { width: auto; padding: 0 13px; display: inline-flex; align-items: center; gap: 7px; font-weight: 700; font-size: 14px }
+.dp-cab-acoes { display: flex; align-items: center; gap: 6px }
+.dp-cab-analise { min-width: 0 }
+.ai-botoes.ai-topo { margin: 0; gap: 6px; flex-wrap: nowrap }
+.ai-topo .ai-bt { min-height: 40px; height: 40px; padding: 0 14px; white-space: nowrap; font-size: 14px }
+.ai-topo .ai-bt span { display: grid; text-align: left; line-height: 1.15 }
+.ai-topo .ai-bt small { font-size: 11px; font-weight: 500; opacity: .85 }
+.ai-topo .ai-dica { flex-basis: auto; max-width: 260px; color: var(--alerta) }
+/* cartões em linha baixa (sigla ao lado do nome) nos três modelos; o cartão inteiro já abre, sem repetir "Abrir em tela cheia" */
+.dp-toda .dp-cartoes { gap: 6px; margin: 8px 0; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)) }
+.dp-tela.dp-toda .dp-cartao { display: grid; grid-template-columns: auto minmax(0, 1fr); justify-content: stretch; align-items: center; column-gap: 12px; row-gap: 2px; padding: 10px 12px; border-radius: 12px }
+.dp-toda .dp-cartao-topo { grid-row: 1 / span 2 }
+.dp-toda .dp-cartao-topo .ic { display: none }
+.dp-toda .dp-cartao-topo small { min-width: 42px; text-align: center }
+.dp-tela.dp-toda .dp-cartao :is(b, .dp-cartao-st) { white-space: normal; overflow: visible }
+.dp-tela.dp-toda .dp-cartao b { font-size: 14.5px }
+.dp-toda .dp-grade { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px }
+.dp-toda .dp-quadro { justify-content: flex-start; min-height: 60px }
+.dp-toda .dp-quadro .ic { flex: none }
+.dp-toda .dp-quadro > span { margin-right: auto }
+@media (min-width: 760px) {
+  .dp-toda.dp-unica .dp-conteudo:has(> .dp-assunto) { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+  .dp-toda.dp-unica .dp-conteudo > .dp-assunto { grid-column: auto; padding-top: 0; border-top: 0 }
+  .dp-toda.dp-unica .dp-conteudo > .dp-assunto .dp-cartoes { grid-template-columns: 1fr }
+}
+.dp-toda .dp-conteudo { gap: 10px }
+.dp-toda .dp-pagina { padding: 16px 18px }
+@media (max-width: 1100px) {
+  .dp-tela.dp-toda .dp-cab { grid-template-columns: auto minmax(0, 1fr) auto }
+  .dp-toda .dp-cab-analise { grid-row: 2; grid-column: 1 / -1 }
+}
+@media (max-width: 640px) {
+  .app-dado { --dp-m: 12px }
+  .dp-toda .dp-cab-acoes { display: contents }
+  .dp-toda .dp-cab :is(.dp-voltar, .dp-sair) span { display: none }
+  .dp-toda .dp-cab :is(.dp-voltar, .dp-sair) { width: 40px; padding: 0; justify-content: center }
+  .dp-toda .dp-sair { grid-row: 1; grid-column: 3 }
+  .dp-tela.dp-toda .dp-cab { display: flex; flex-wrap: wrap }
+  .dp-toda .dp-voltar { order: 1 } .dp-toda .dp-cab-t { order: 2; flex: 1 1 0 } .dp-toda .dp-sair { order: 3 }
+  .dp-toda .dp-cab-analise { order: 4; flex: 1 1 100% } .dp-toda .dp-cab-acoes > * { order: 5 } .dp-toda .dp-sair { order: 3 }
+  .ai-topo .ai-bt.p { flex: 1 }
+}
