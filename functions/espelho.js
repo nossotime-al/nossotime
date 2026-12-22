@@ -4,7 +4,7 @@
  * o chefe entrando numa secretaria).
  *
  * Função HTTP "entrarComo" (POST, crachá = ID token no Authorization):
- *  - { acao: 'abrir', alvo, app: 'nt'|'op', org, inst?, pin }  (só o dono, com a senha de 6 dígitos DELE)
+ *  - { acao: 'abrir', alvo, app: 'nt'|'op', org, inst? }  (só o dono; pacotão item 6, dono 21/12: entra direto, sem senha, e fica no registro)
  *      confere o dono, a senha no servidor e se a pessoa tem acesso naquele app/secretaria; grava um passe de 1 uso
  *      (passes/{codigo}, 2 min, o mesmo do login único) com a marca "espelho" e devolve o código. O app de destino troca
  *      o passe por uma entrada que carrega a marca (custom claim "espelho"): o app mostra a faixa, não marca presença,
@@ -51,10 +51,9 @@ async function cadastroDe(db, alvo, app, org, inst) {
 }
 
 async function abrir(db, u, corpo) {
-  const { alvo, app, org, inst, pin } = corpo
+  const { alvo, app, org, inst } = corpo
   if (!ehDono(u)) throw erro(403, 'Só o dono do sistema entra como outra pessoa.')
   if (!idOk(alvo) || !idOk(org) || (app !== 'nt' && app !== 'op')) throw erro(400, 'Pedido inválido.')
-  if (!pinOk(pin)) throw erro(400, 'Digite os 6 números da sua senha.')
   if (alvo === u.uid) throw erro(400, 'Essa conta já é a sua.')
   // a permissão e a pessoa vêm antes da senha: pedido sem sentido não gasta tentativa
   let pessoa
@@ -62,7 +61,6 @@ async function abrir(db, u, corpo) {
   if (pessoa.disabled) throw erro(409, 'A conta desta pessoa está bloqueada.')
   if (pessoa.email === DONO) throw erro(400, 'Essa conta já é a sua.')
   const cad = await cadastroDe(db, alvo, app, org, inst)
-  await conferirPin(db, u.uid, pin)
   const agora = Date.now()
   const id = db.ref('seguranca/espelho').push().key
   const nome = String(cad.nome || pessoa.displayName || pessoa.email || '').slice(0, 80)

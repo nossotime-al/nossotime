@@ -13,7 +13,8 @@ const semCodigo = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$
 // servidor
 const esp = semCodigo(ler('functions/espelho.js'))
 trava('Só o dono (e-mail conferido, fora de outra entrada) abre a entrada', /u\.email === DONO && u\.email_verified === true && !u\.espelho/.test(esp) && /if \(!ehDono\(u\)\) throw erro\(403/.test(esp))
-trava('A entrada pede a senha de 6 dígitos do dono no servidor', /await conferirPin\(db, u\.uid, pin\)/.test(esp))
+// pacotão item 6 (dono 21/12): entrar como a pessoa abre direto, sem senha; só o dono e com registro
+trava('A entrada abre direto, sem senha, só para o dono', !/await conferirPin\(db, u\.uid, pin\)/.test(esp) && /if \(!ehDono\(u\)\) throw erro\(403, 'Só o dono do sistema entra como outra pessoa\.'\)/.test(esp))
 trava('Confere que a pessoa está no app e na secretaria escolhidos', /orgaos\/\$\{org\}\/usuarios\/\$\{alvo\}/.test(esp) && /instituicoes\/\$\{inst\}\/orgaos\/\$\{org\}\/membros\/\$\{alvo\}/.test(esp))
 trava('Conta bloqueada e a conta do próprio dono ficam de fora', /pessoa\.disabled\) throw/.test(esp) && /alvo === u\.uid/.test(esp))
 trava('Entrada tem prazo e fica registrada', /ate: agora \+ DURACAO/.test(esp) && /seguranca\/espelho\/\$\{id\}/.test(esp) && /seguranca\/espelho_ativo\/\$\{alvo\}\/\$\{id\}/.test(esp))

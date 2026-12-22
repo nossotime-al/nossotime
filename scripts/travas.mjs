@@ -1764,5 +1764,13 @@ await import('../src/chamada/trava.mjs')
   trava('Nenhum texto da tela fala em "IA" (quem faz é o Nosso Time)' + (comIa.length ? ' — em: ' + comIa.join(', ') : ''), comIa.length === 0)
 }
 
+// Pacotão item 6 (dono 21/12): entrar como a pessoa pelo Time ADM abre direto numa aba nova, sem pedir a senha de 6 dígitos;
+// continua só para o dono e cada entrada fica no registro (seguranca/espelho).
+{
+  const es = ler('functions/espelho.js'), ab = trecho('functions/espelho.js', 'async function abrir(', '\n}')
+  trava('Entrar como a pessoa: direto, sem senha, só o dono e com registro', /if \(!ehDono\(u\)\) throw erro\(403/.test(ab) && !/pin/i.test(ab)
+    && /\[`seguranca\/espelho\/\$\{id\}`\]: \{/.test(ab) && /await conferirPin\(db, e\.por, corpo\.pin\)/.test(es))
+}
+
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')
