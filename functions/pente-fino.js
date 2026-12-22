@@ -30,6 +30,7 @@ const { conferirPin, donoDaSenha } = require('./apagar')
 const { coletarGastos, itemChamaAtencao } = require('./pente-fino-gastos')
 const portal = require('./pente-fino-portal')
 const diario = require('./pente-fino-diario')
+const sigpub = require('./pente-fino-sigpub')
 
 const BASE = 'https://pncp.gov.br/api'
 const CGU = 'https://portaldatransparencia.gov.br/download-de-dados'
@@ -371,6 +372,15 @@ async function coletarPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agora
     dio = await diario.coletarDiario({ buscar, cache: cacheD, agora, ate: Math.min(ate, Date.now() + 12 * 60e3), salvar: guardarDiario })
     if (dio.ok) await guardarDiario(dio)
   }
+  // 0b) Diário Oficial do Município (dono 22/12: "Pode, nessa ordem", primeiro o Diário de Maceió): súmulas e extratos
+  // de contratos e aditivos desde 01/12/2025, lidos em partes, com até 10 minutos por rodada
+  const entidade = lugar.tipo !== 'estado' ? sigpub.ENTIDADE[String(lugar.codigo)] : null
+  if (entidade) {
+    const cacheM = (await db.ref(`pentefino_cache/${inst}/diario_municipio`).get()).val() || {}
+    const guardarDom = (x) => db.ref(`pentefino_cache/${inst}/diario_municipio`).set(JSON.parse(JSON.stringify({ dias: x.dias })))
+    dio = await sigpub.coletarSigpub(entidade, { buscar, cache: cacheM, agora, ate: Math.min(ate, Date.now() + 10 * 60e3), salvar: guardarDom })
+    if (dio.ok) await guardarDom(dio)
+  }
   // 1) compras desde dez/2025 (histórico, dono 22/12): os 2 meses mais novos sempre de novo; os outros só se faltam
   const validos = new Set()
   for (let m = 0, total = portal.mesesDoHistorico(hoje); m < total; m++) {
@@ -406,8 +416,12 @@ async function coletarPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agora
   // sem nenhuma leitura boa do portal, os extratos do Diário entram sozinhos (22/12: Alagoas ficou com 0 alertas do Diário)
   const ptUso = pt && pt.ok ? pt : { ok: true, link: (pt && pt.link) || '', contratos: [], antigos: [], pagos: cache.portal_pagos || {}, sem_contratos_no_portal: true }
   // 3b) o Diário já foi lido no começo da rodada; os contratos dele entram junto com os do portal
-  const doDiario = dio ? diario.contratosDoDiario(dio) : []
-  if (ptUso && doDiario.length) { ptUso.contratos = [...(ptUso.contratos || []), ...doDiario]; ptUso.somar_pncp = true; ptUso.fontes_contrato = 'no portal, no Diário Oficial nem no PNCP' }
+  // contrato que já está no portal (mesmo número e mesma empresa) não entra de novo pelo Diário (Maceió tem os dois)
+  const numN = (c) => { const n = String(c.numero || '').replace(/\s+/g, '').replace(/^0+/, ''); return n.includes('/') || !c.ano ? n : `${n}/${c.ano}` }
+  const noPortal = new Set(((pt && pt.ok && pt.contratos) || []).map((c) => `${numN(c)}|${portal.chaveCredor(c.credor)}`))
+  const doDiario = dio ? diario.contratosDoDiario(dio).filter((c) => !noPortal.has(`${numN(c)}|${portal.chaveCredor(c.credor)}`)) : []
+  const portalTemContratos = Boolean(pt && pt.ok && (pt.contratos || []).length)
+  if (ptUso && doDiario.length) { ptUso.contratos = [...(ptUso.contratos || []), ...doDiario]; ptUso.somar_pncp = true; ptUso.fontes_contrato = 'no portal, no Diário Oficial nem no PNCP'; if (portalTemContratos) ptUso.conferido = 'contratos de 7 anos do portal e o Diário Oficial desde dezembro de 2025 conferidos' }
   const vigiaAntes = (await db.ref(`pentefino/${inst}/portal`).get()).val()
   const vigia = portal.vigia(pt, vigiaAntes)
   const vigiaDio = dio ? diario.vigiaDiario(dio, (await db.ref(`pentefino/${inst}/diario`).get()).val()) : null
@@ -520,7 +534,7 @@ function textoParaExplicar(v, k) {
     const tipo = it.origem === 'pagamentos' ? 'despesa (pagamentos do ano a uma empresa)' : 'contrato ou compra'
     return { tipo, dados: { objeto: it.objeto, secretaria: it.sec_nome, modalidade: it.modalidade, valor: it.valor, data: it.dia, fornecedor: it.fornecedor || (it.fornecedores || []).map((f) => f.nome).join(', '),
       vigencia: it.vigencia, fiscal: it.fiscal, nota_de_risco: it.risco, nivel: it.nivel, alertas: (it.flags || []).map((f) => `${f.nome}: ${f.texto}`),
-      pagamentos: it.pagamentos, orgaos_que_pagaram: it.orgaos, contratado_publicado: it.contratado, e_necessario: it.necessidade, impacto: it.impacto, fonte: it.origem === 'diario' ? 'Diário Oficial do Estado' : it.origem === 'pagamentos' ? 'portal da transparência (pagamentos)' : it.origem === 'portal' ? 'portal da transparência (contratos)' : 'PNCP' }, link: it.link || '' }
+      pagamentos: it.pagamentos, orgaos_que_pagaram: it.orgaos, contratado_publicado: it.contratado, e_necessario: it.necessidade, impacto: it.impacto, fonte: it.origem === 'diario' ? (v.diario && v.diario.fonte_nome) || 'Diário Oficial' : it.origem === 'pagamentos' ? 'portal da transparência (pagamentos)' : it.origem === 'portal' ? 'portal da transparência (contratos)' : 'PNCP' }, link: it.link || '' }
   }
   const g = String(k).startsWith('g:') && v.gastos ? (v.gastos.itens || []).find((x) => 'g:' + x.elemento === k) : null
   if (g) return { tipo: 'tipo de gasto do ano (balanço)', dados: { tipo_de_gasto: g.nome, nome_oficial: g.nome_oficial, valor: g.valor, por_habitante: g.por_habitante, comum_entre_os_pares: g.mediana, posicao: g.posicao, de: g.de, variacao_1_ano: g.variacao, sinais: g.sinais, explica: g.explica, ano: v.gastos.ano, comparado_com: v.gastos.grupo }, link: '' }
