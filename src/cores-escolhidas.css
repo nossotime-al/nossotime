@@ -246,6 +246,8 @@ html[data-tema-banco] .livro-num { border:1px solid var(--linha, var(--linha)) }
 html[data-tema-banco] .livro-num.on { color:var(--tb-sobre-acento) }
 html[data-tema-banco] .dil-ia { background:color-mix(in srgb, var(--cartao) 85%, var(--tb-acento) 15%); border:1px solid color-mix(in srgb, var(--linha) 60%, var(--tb-acento) 40%) }
 html[data-tema-banco] .ai-bt.p { color:var(--tb-sobre-acento) }
+html[data-ap="marca"][data-tema-banco] .dp-cab .ai-selo { --sa:var(--tb-ouro-texto); --ai-anel:var(--tb-faixa); color:var(--tb-texto) }
+html[data-ap="marca"][data-tema-banco] .dp-cab .ai-selo .ai-selo-ic { color:var(--tb-sobre-ouro) }
 html[data-tema-banco] .ai-abas { background:color-mix(in srgb, var(--tb-texto) 12%, transparent) }
 html[data-tema-banco] .ai-mini { background:color-mix(in srgb, var(--tb-texto) 10%, transparent); border-color:color-mix(in srgb, var(--tb-texto) 20%, transparent) }
 html[data-tema-banco] .ai-fechar { border-color:color-mix(in srgb, var(--tb-texto) 20%, transparent) }
