@@ -1,6 +1,5 @@
 name: Liberar e-mails de pessoas apagadas
-# TEMPORÁRIO no ramo foto-central (nunca juntar): fotos da Central da gestão nos três modelos, com dados de mentira
-# no emulador (nada toca no banco de verdade).
+# TEMPORÁRIO no ramo foto-central (nunca juntar): confere o que o site publicado serve.
 on:
   workflow_dispatch:
     inputs:
@@ -13,24 +12,17 @@ permissions:
 jobs:
   fotos:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 21 }
-      - run: npm ci --no-audit --no-fund
-      - run: npm install --omit=dev --no-audit --no-fund
-        working-directory: functions
-      - run: npm i --no-save --no-audit --no-fund playwright@1.63.0 && npx playwright install --with-deps chromium
-      - name: Fotos
-        run: npx -y firebase-tools@13 emulators:exec --only database,auth --project timeoperacao-eb6d2 "node scripts/foto-central.mjs"
-      - name: Guardar as fotos num ramo à parte (só imagens)
-        if: always()
+      - name: Conferir o site
         run: |
-          cd fotos
+          mkdir -p fotos && cd fotos
+          curl -s https://nossotime.site/versao.json > versao.txt
+          curl -s https://nossotime.site/ > index.html
+          for a in $(grep -o 'assets/[^"]*\.js' index.html | sort -u); do curl -s "https://nossotime.site/$a" >> todos.js; done
+          { echo "versao: $(cat versao.txt)"; echo "sala nova: $(grep -c 'Pesquisar em tudo da gest' todos.js)"; echo "central antiga titulo: $(grep -c 'Tudo o que você acompanha na gestão' todos.js)"; ls -la; } > resultado.txt
+          curl -s https://nossotime.site/sw.js | head -c 3000 > sw.txt || true
+          rm -f todos.js
           git init -q && git checkout -q -b fotos-central-imgs
           git config user.name robo && git config user.email robo@users.noreply.github.com
-          git add -A && git commit -qm fotos
+          git add -A && git commit -qm site
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" fotos-central-imgs
