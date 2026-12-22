@@ -1,0 +1,25 @@
+lixeira cliente-teste | CLIENTE TESTE | ativo | CLIENTE TESTE PREFEITURA |  | nt true | apagado 2026-12-22T12:54:45.417Z
+lixeira demo-educacao | Secretaria de Educação | ativo | Prefeitura Demonstração | demonstracao | nt true | apagado 2026-12-22T12:57:11.490Z
+lixeira demo-gabinete | Gabinete do Prefeito | ativo | Prefeitura Demonstração | demonstracao | nt true | apagado 2026-12-22T12:55:15.181Z
+lixeira gabinete-cliente-teste-prefeitura | Gabinete do Prefeito | ativo | CLIENTE TESTE PREFEITURA |  | nt true | apagado 2026-12-22T12:55:46.983Z
+lixeira gabinete-secretaria-executiva | Gabinete do Prefeito | ativo | Secretaria Executiva |  | nt true | apagado 2026-12-08T15:11:38.235Z
+lixeira maceio | Maceio | implantando |  |  | nt false | apagado 2026-12-08T15:33:32.431Z
+lixeira prefeitura-de-maceio | Prefeitura de Maceió | implantando |  |  | nt false | apagado 2026-11-29T23:42:26.225Z
+lixeira robo-teste | Secretaria de Teste do Robô | ativo |  | robo-teste | nt true | apagado 2026-12-22T12:58:43.376Z
+lixeira secretaria-executiva | Secretaria Executiva | implantando | Secretaria Executiva |  | nt true | apagado 2026-12-08T15:12:15.099Z
+ativo demo-saude | Secretaria de Saúde | ativo | Prefeitura Demonstração
+ativo gabinete-demonstracao | Gabinete do Prefeito | ativo | Prefeitura Demonstração
+ativo gabinete-governo-de-alagoas | Gabinete do Governador | ativo | Governo de Alagoas
+ativo gabinete-prefeitura-maceio | Gabinete do Prefeito | ativo | Prefeitura de Maceió
+ativo secretaria-de-estado-da-educacao-alagoas | Secretaria de Estado da Educação | ativo | Governo de Alagoas
+ativo secretaria-de-estado-de-assistencia-soci | Secretaria de Estado de Assistência Social | ativo | Governo de Alagoas
+ativo secretaria-de-estado-de-governanca-alago | Secretaria de Estado de Governança | ativo | Governo de Alagoas
+ativo secretaria-de-estado-de-infraestrutura-a | Secretaria de Estado de Infraestrutura | ativo | Governo de Alagoas
+ativo secretaria-executiva-maceio | Secretaria Executiva | implantando | Prefeitura de Maceió
+ativo semed-maceio | SEMED Maceió | ativo | Prefeitura de Maceió
+ativo sesau | Secretaria de Estado da Saúde | ativo | Governo de Alagoas
+ativo sms-maceio | Secretaria Municipal de Saúde de Maceió | ativo | Prefeitura de Maceió
+dados secretaria-executiva-maceio {"convites":3,"presenca":2}
+dados secretaria-executiva {}
+dados gabinete-secretaria-executiva {}
+ATIVADO secretaria-executiva-maceio ativo
