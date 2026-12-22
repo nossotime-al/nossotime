@@ -273,7 +273,7 @@ function Mesa({ d, foco = {}, irMesa }: { d: PenteFinoDados; foco?: Foco; irMesa
   const [alerta, setAlerta] = useState(foco.alerta ?? '')
   const [busca, setBusca] = useState(foco.busca ?? '')
   const [sel, setSel] = useState<string | null>(null)
-  const [aberto, setAberto] = useState(true)
+  const [aberto, setAberto] = useState(() => typeof innerWidth === 'undefined' || innerWidth >= 1100) // no tablet e no celular a lista vem primeiro
   const [todasPastas, setTodasPastas] = useState(false)
   const [verPeriodo, setVerPeriodo] = useState(false)
   const [periodo, setPeriodo] = useState<[string, string]>(() => [INICIO_PENTE, hojeIso()])
