@@ -78,7 +78,7 @@ function dataDaEdicao(texto) {
 }
 
 /** Rótulos que encerram um campo do extrato (lista fechada: nome de empresa em maiúsculas não corta o campo). */
-const ROTULOS = 'CONTRATANTE|CONTRATADA|CONTRATADO|EMPRESA CONTRATADA|FORNECEDOR|OBJETO|VALOR GLOBAL|VALOR TOTAL|VALOR|VIGÊNCIA|VIGENCIA|PRAZO|FISCAL DO CONTRATO|GESTOR E FISCAL|GESTOR/FISCAL|FISCAL|GESTOR|DATA DA ASSINATURA|DATA|FUNDAMENTO LEGAL|FUNDAMENTAÇÃO|DOTAÇÃO ORÇAMENTÁRIA|DOTAÇÃO|PROCESSO|SIGNATÁRIOS|ASSINATURA|ÓRGÃO|ORGAO|FONTE|PROGRAMA DE TRABALHO|ELEMENTO DE DESPESA'
+const ROTULOS = 'LOCADORA|LOCADOR|LOCATÁRIA|LOCATÁRIO|LOCATARIA|LOCATARIO|CONVENENTE|CONCEDENTE|DETENTORA|FORNECEDORA|INTERVENIENTE|PERÍODO|PERIODO|CONTRATANTE|CONTRATADA|CONTRATADO|EMPRESA CONTRATADA|FORNECEDOR|OBJETO|VALOR GLOBAL|VALOR TOTAL|VALOR|VIGÊNCIA|VIGENCIA|PRAZO|FISCAL DO CONTRATO|GESTOR E FISCAL|GESTOR/FISCAL|FISCAL|GESTOR|DATA DA ASSINATURA|DATA|FUNDAMENTO LEGAL|FUNDAMENTAÇÃO|DOTAÇÃO ORÇAMENTÁRIA|DOTAÇÃO|PROCESSO|SIGNATÁRIOS|ASSINATURA|ÓRGÃO|ORGAO|FONTE|PROGRAMA DE TRABALHO|ELEMENTO DE DESPESA'
 /** Campo "RÓTULO: valor" dentro de um bloco, até o próximo rótulo conhecido. */
 function campo(bloco, rotulos) {
   for (const r of rotulos) {
@@ -95,22 +95,25 @@ function campo(bloco, rotulos) {
 function lerEdicao(texto) {
   const t = String(texto || '').replace(/\r/g, '')
   const extratos = []
-  const re = /EXTRATO\s+(?:DO|DE|DA)\s+(CONTRATO|TERMO\s+ADITIVO|[0-9ºª]+\s*TERMO\s+ADITIVO|ADITIVO)/gi
+  // Maceió (Diário do Município, 22/12) publica "SÚMULA" no lugar de "EXTRATO", e também termos de fomento, convênios e atas
+  const re = /(?:EXTRATO|S[ÚU]MULA)\s+(?:DO|DE|DA)\s+(CONTRATO|TERMO\s+ADITIVO|[0-9ºª]+\s*TERMO\s+ADITIVO|ADITIVO|TERMO\s+DE\s+FOMENTO|CONV[ÊE]NIO|ATA\s+DE\s+REGISTRO)/gi
   const inicios = []
   for (let m; (m = re.exec(t));) inicios.push({ i: m.index, tipo: /ADITIVO/i.test(m[1]) ? 'aditivo' : 'contrato' })
   for (let k = 0; k < inicios.length; k++) {
     const fim = Math.min(k + 1 < inicios.length ? inicios[k + 1].i : t.length, inicios[k].i + 3000)
     const bloco = t.slice(inicios[k].i, fim).replace(/\s+/g, ' ')
     const num = (bloco.match(/(?:CONTRATO|ADITIVO)\s*(?:N[º°o.]*\s*)?([\d]{1,6}\s*\/\s*20\d\d)/i) || [])[1] || ''
-    const contratada = campo(bloco, ['CONTRATADA', 'CONTRATADO', 'EMPRESA CONTRATADA', 'FORNECEDOR'])
+    // sem rótulo (súmula em texto corrido): "... e a empresa FULANO LTDA"
+    const contratada = campo(bloco, ['CONTRATADA', 'CONTRATADO', 'EMPRESA CONTRATADA', 'FORNECEDORA', 'FORNECEDOR', 'DETENTORA', 'LOCADORA', 'LOCADOR', 'CONVENENTE'])
+      || ((bloco.match(/\bempresa\s+([A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9][A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9&.,\-' ]{3,140}?\b(?:LTDA|EIRELI|S\.?\/?A|ME|EPP))\b/) || [])[1] || '')
     if (!contratada) continue
     const cnpj = ((bloco.match(/\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}/) || [])[0] || '').replace(/\D/g, '')
     const valorTxt = campo(bloco, ['VALOR GLOBAL', 'VALOR TOTAL', 'VALOR'])
     extratos.push({
       tipo: inicios[k].tipo, numero: num.replace(/\s+/g, ''),
-      contratante: campo(bloco, ['CONTRATANTE', 'ÓRGÃO', 'ORGAO']),
+      contratante: campo(bloco, ['CONTRATANTE', 'LOCATÁRIA', 'LOCATÁRIO', 'LOCATARIA', 'LOCATARIO', 'CONCEDENTE', 'ÓRGÃO', 'ORGAO']),
       contratada: curto(contratada.split(/,?\s*(?:CNPJ|inscrit)/i)[0], 140), cnpj,
-      objeto: campo(bloco, ['OBJETO']), valor: reaisNum(valorTxt || bloco), vigencia: campo(bloco, ['VIGÊNCIA', 'VIGENCIA', 'PRAZO']),
+      objeto: campo(bloco, ['OBJETO']), valor: reaisNum(valorTxt || bloco), vigencia: campo(bloco, ['VIGÊNCIA', 'VIGENCIA', 'PRAZO', 'PERÍODO', 'PERIODO']),
       fiscal: curto(campo(bloco, ['FISCAL DO CONTRATO', 'FISCAL', 'GESTOR E FISCAL', 'GESTOR/FISCAL']).split(/,?\s*(?:matr|cpf)/i)[0], 100),
     })
   }
@@ -212,8 +215,11 @@ function contratosDoDiario(d) {
   const porChave = new Map()
   for (const e of d.extratos) {
     const k = `${e.numero}|${sem(e.contratada).toLowerCase()}`
-    const c = porChave.get(k) || { fonte: 'diario', link: e.edicao ? `${BASE}/viewPdf/${e.edicao}` : LINK, cod: `doe-${e.numero || porChave.size}`, numero: e.numero, ano: (e.numero.split('/')[1] || ''), credor: e.contratada + (e.cnpj ? `, CNPJ ${e.cnpj}` : ''), objeto: e.objeto, ini: '', fim: '', assinado: '', valor: 0, orgao: e.contratante || 'Outros órgãos', fiscal: '', fiscal_desconhecido: true, fonte: 'diario' }
+    // o Diário do Município (SIGPub) manda o arquivo da edição em e.link; o do Estado abre pelo número da edição
+    const c = porChave.get(k) || { fonte: 'diario', link: e.link || (e.edicao ? `${BASE}/viewPdf/${e.edicao}` : LINK), cod: `doe-${e.numero || porChave.size}-${sem(e.contratada).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16)}`, numero: e.numero, ano: (e.numero.split('/')[1] || ''), credor: e.contratada + (e.cnpj ? `, CNPJ ${e.cnpj}` : ''), objeto: e.objeto, ini: '', fim: '', assinado: e.dia || '', valor: 0, orgao: e.contratante || 'Outros órgãos', fiscal: '', fiscal_desconhecido: true, fonte: 'diario' }
     c.valor += e.valor || 0
+    // dia da publicação: o filtro de período da Mesa usa (sem ele o extrato aparecia em qualquer período)
+    if (e.dia && (!c.assinado || e.dia < c.assinado)) c.assinado = e.dia
     if (!c.objeto && e.objeto) c.objeto = e.objeto
     const f = e.fiscal || fiscal.get(e.numero) || ''
     if (f) { c.fiscal = f; c.fiscal_desconhecido = false }
@@ -225,14 +231,14 @@ function contratosDoDiario(d) {
 /** O que a página mostra do Diário: abriu, quanto já foi lido (leitura em partes) e o que achou. */
 function vigiaDiario(d, antes) {
   if (!d) return null
-  if (!d.ok) return { nome: d.nome, link: d.link, ok: false, tentado_em: d.tentado_em, erro: d.erro, fechado_desde: (antes && antes.fechado_desde) || d.tentado_em, lido_em: antes && antes.lido_em }
+  if (!d.ok) return { nome: d.nome, fonte_nome: d.fonte_nome || 'Diário Oficial do Estado', link: d.link, ok: false, tentado_em: d.tentado_em, erro: d.erro, fechado_desde: (antes && antes.fechado_desde) || d.tentado_em, lido_em: antes && antes.lido_em }
   const rodadas = [...((antes && antes.leitura && antes.leitura.rodadas) || []), { dia: d.tentado_em, edicoes: d.lidas_agora }].slice(-15)
   const ritmo = rodadas.slice(-5).map((r) => r.edicoes).filter((n) => n > 0)
   const porDia = ritmo.length ? ritmo.reduce((a, b) => a + b, 0) / ritmo.length : 0
   const faltam = Math.max(0, d.total - d.lidas)
   return {
-    nome: d.nome, link: d.link, ok: true, tentado_em: d.tentado_em, lido_em: d.tentado_em, contratos: d.extratos.length, fiscais: d.fiscais.length, parcial: d.parcial,
-    leitura: { unidade: 'edições', total: d.total, lidos: d.lidas, pct: Math.round((d.lidas / d.total) * 100), pct_dia: Math.round((porDia / d.total) * 100), rodadas: rodadas.map((r) => ({ dia: r.dia, meses: r.edicoes })), dias_para_terminar: faltam <= 0 ? 0 : porDia > 0 ? Math.ceil(faltam / porDia) : null },
+    nome: d.nome, fonte_nome: d.fonte_nome || 'Diário Oficial do Estado', link: d.link, ok: true, tentado_em: d.tentado_em, lido_em: d.tentado_em, contratos: d.extratos.length, fiscais: d.fiscais.length, parcial: d.parcial,
+    leitura: { unidade: d.unidade || 'edições', total: d.total, lidos: d.lidas, pct: Math.round((d.lidas / d.total) * 100), pct_dia: Math.round((porDia / d.total) * 100), rodadas: rodadas.map((r) => ({ dia: r.dia, meses: r.edicoes })), dias_para_terminar: faltam <= 0 ? 0 : porDia > 0 ? Math.ceil(faltam / porDia) : null },
   }
 }
 
