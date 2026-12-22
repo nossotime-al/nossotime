@@ -34,9 +34,11 @@
 .fe-urgente { --fe-a: #ef4444; --fe-b: #f97316; --fe-c: #ef4444; }
 .fe-urgente .fe-tempo { color: #fff; font-weight: 700; }
 
-/* B — Cápsula (padrão): flutua no alto, no meio */
-.fe-capsula { top: calc(env(safe-area-inset-top, 0px) + 10px); left: 50%; transform: translateX(-50%); animation: fe-desce .45s cubic-bezier(.2, .9, .25, 1.2) both; max-width: calc(100vw - 16px); }
-@keyframes fe-desce { from { opacity: 0; transform: translate(-50%, -16px) scale(.96); } }
+/* B — Cápsula (padrão): flutua embaixo, no meio */
+/* Dono 22/12: no alto ela cobria as páginas, o período e as configurações; fica embaixo, no meio, onde não há controles. */
+.fe-capsula { bottom: calc(env(safe-area-inset-bottom, 0px) + 14px); left: 50%; transform: translateX(-50%); animation: fe-desce .45s cubic-bezier(.2, .9, .25, 1.2) both; max-width: calc(100vw - 16px); }
+@media (max-width: 760px) { .fe-capsula { bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); } }
+@keyframes fe-desce { from { opacity: 0; transform: translate(-50%, 16px) scale(.96); } }
 
 /* A — Moldura: contorno colorido em volta da tela + etiqueta no canto de baixo */
 .fe-moldura { inset: 0; pointer-events: none; }

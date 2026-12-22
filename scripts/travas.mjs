@@ -1733,5 +1733,12 @@ await import('../src/chamada/trava.mjs')
     && !/central\/cartoes/.test(g) && /return \{ aba: p\[0\] === 'painel' && p\[1\] === 'central' && ehAba\(p\[2\]\) \? p\[2\] : 'situacao' \}/.test(g))
 }
 
+// Dono 22/12: a cápsula "Você está como Time ADM" no alto cobria as páginas, o período e as configurações.
+{
+  const fe = ler('src/telas/faixaEspelho.css')
+  trava('Cápsula da entrada pelo Time ADM fica embaixo, sem cobrir os controles do alto', /\.fe-capsula \{ bottom: calc\(env\(safe-area-inset-bottom, 0px\) \+ 14px\)/.test(fe)
+    && /@media \(max-width: 760px\) \{ \.fe-capsula \{ bottom: calc\(env\(safe-area-inset-bottom, 0px\) \+ 84px\)/.test(fe) && !/\.fe-capsula \{[^}]*\btop:/.test(fe))
+}
+
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')
