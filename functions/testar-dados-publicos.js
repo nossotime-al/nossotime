@@ -3272,7 +3272,7 @@ teste('pente-fino dos contratos (21/12): alertas certos, secretário só a pasta
   const regras = JSON.parse(ler('firebase/database.rules.json')).rules
   assert.ok(!regras.pentefino && !regras.pentefino_cache, 'pentefino/ não pode ganhar regra de leitura (fica fechado)')
   const src = ler('functions/pente-fino.js')
-  assert.ok(/conferirPin\(db, donoDaSenha\(u\), b\.pin\)/.test(src), 'a função penteFino tem que conferir a senha de 6 dígitos')
+  assert.ok(/conferirSenhaDe\(db, u, b\.pin\)/.test(src), 'a função penteFino tem que conferir a senha de 6 dígitos (fora da entrada pelo Time ADM)')
   assert.ok(/return \{ valor: itens\.length, unidade: 'compras conferidas'/.test(src), 'indicadores/pente_fino só recebe a contagem')
 })
 
