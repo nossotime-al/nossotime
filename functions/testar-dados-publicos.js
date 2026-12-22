@@ -4206,6 +4206,35 @@ teste('pente-fino: compra fora da escala do órgão com o histórico do dinheiro
   assert.ok(/escala: 'Fora da escala do órgão'/.test(tela) && /Pagamentos à empresa desde a compra/.test(tela) && /'Em que pé está'/.test(tela), 'a tela mostra em que pé está o dinheiro e cada mês pago')
 })
 
+teste('pente-fino: peso do gasto no órgão, sem a função do próprio órgão, e mais de um sinal no topo (dono 22/12: "Segue assim")', async () => {
+  const fl = require('./pente-fino-filtro')
+  const itens = {}
+  const orgs = ['SECRETARIA DE ESTADO DO TURISMO', 'DEPARTAMENTO DE ESTRADAS DE RODAGEM', 'GABINETE CIVIL', ...Array.from({ length: 12 }, (_, i) => `SECRETARIA ${i}`)]
+  for (const m of ['2026-02', '2026-03', '2026-04', '2026-05', '2026-06']) itens[m] = orgs.flatMap((o) => [
+    [o, 'EMPRESA COMUM LTDA', 'MATERIAL DE CONSUMO', 'MATERIAL DE EXPEDIENTE', 2e6, 10],
+    ...(o.includes('TURISMO') ? [[o, 'MOLLITIAM INVESTIMENTOS LTDA', 'INVESTIMENTOS', 'TERRENOS GLEBAS', m === '2026-04' ? 30e6 : 1e6, 1]] : []),
+    ...(o.includes('RODAGEM') ? [[o, 'CONSTRUTORA X LTDA', 'INVESTIMENTOS', 'OBRAS PUBLICAS DE USO COMUM DO POVO', 40e6, 5]] : []),
+    ...(o.includes('GABINETE') ? [[o, 'PADRAO EVENTOS LTDA', 'OUTROS SERVICOS', 'FESTIVIDADES E HOMENAGENS', 3e6, 4], [o, 'FUNDO FINANCEIRO', 'APORTE', 'APORTE AO FUNDO FINANCEIRO RPPS', 9e6, 1]] : []),
+  ])
+  const pagos = { '2026-04': { linhas: [{ credor: 'PADRAO EVENTOS LTDA', valor: 15e6 }] } }
+  const contratos = [{ credor: 'PADRAO EVENTOS LTDA', valor: 100000, fim: '2027-01-01' }]
+  const r = fl.pesoNoOrgao(itens, { pagos, contratos, chaveCredor: (n) => fl.sem(n).replace(/\bltda\b/, '').trim() })
+  const t = r.find((x) => /TERRENOS/.test(x.titulo)), g = r.find((x) => /FESTIVIDADES/.test(x.titulo))
+  assert.ok(t && t.empresas[0][0] === 'MOLLITIAM INVESTIMENTOS LTDA' && t.sinais === 2 && /só em abr\/2026/.test(t.detalhe), 'terreno no Turismo pesa demais no órgão e o pico do mês soma um sinal')
+  assert.ok(g && g.sinais === 2 && /contratos no portal/.test(g.detalhe), 'festa no Gabinete Civil com pago acima do contrato soma dois sinais')
+  assert.ok(!r.some((x) => /OBRAS PUBLICAS/.test(x.titulo)) && !r.some((x) => /APORTE|EXPEDIENTE/.test(x.titulo)), 'obra no DER é a função do órgão; aporte a fundo não é compra; gasto comum não entra')
+  const f = fl.filtrar({ itens, contratos, pncp: { proprios: [], referencia: [], pagos, chaveCredor: (n) => fl.sem(n).replace(/\bltda\b/, '').trim() } }, { tipo: 'estado' }, { agora: Date.parse('2026-12-22T12:00:00Z') })
+  assert.ok(f.absurdos.length >= 2 && f.absurdos[0].sinais >= 2, 'no topo dos gastos absurdos fica quem junta mais de um sinal')
+  // PNCP: todos os itens, com a unidade e o preço contratado
+  const it = fl.itensDoPncp({ a: { id: 'a', sec_nome: 'S', dia: '2026-11-01' } }, { a: { v: 2, itens: [{ n: 1, q: 10, vu: 100, d: 'Camiseta de algodão', un: 'UNIDADE', ms: 'M' }, { n: 2, q: 500, vu: 40, d: 'Pavimentação asfáltica', un: 'Metro Quadrado', ms: 'S' }, { n: 3, q: 1, vu: 9e6, d: 'Obra de escola', un: 'UNIDADE', ms: 'S' }], res: [{ nome: 'X', n: 1, vuh: 80 }] } })
+  assert.ok(it.length === 2 && it[0].k === 'un|camiseta algodao' && it[0].vu === 80 && it[1].k.startsWith('m2|'), 'item com unidade na chave, preço contratado no lugar do previsto, serviço medido em m² entra e obra de 1 unidade não')
+  const src = require('fs').readFileSync(__dirname + '/pente-fino.js', 'utf8')
+  assert.ok(/const VERSAO_ITENS = 2/.test(src) && /\.slice\(0, 50\)\) \{/.test(src) && /un: curto\(it\.unidadeMedida, 30\)/.test(src) && /ja && ja\.v === VERSAO_ITENS/.test(src) && /outras\.slice\(MAIORES_COM_VENCEDOR\)/.test(src), 'a rodada lê todos os itens de todas as compras do PNCP, com a unidade, e relê as lidas antes')
+  assert.ok(/\(vc\.itens \|\| \[\]\)\.slice\(0, 4\)\) if \(it\.vt > 5e8/.test(src) && /\(\(vc && vc\.itens\) \|\| \[\]\)\.slice\(0, 4\)\.map/.test(src), 'os sinais da Mesa continuam olhando só os 4 primeiros itens')
+  const tela = require('fs').readFileSync(__dirname + '/../src/telas/PenteFino.tsx', 'utf8')
+  assert.ok(/peso: 'Gasto que pesa demais no órgão'/.test(tela) && /\(n0\(y\.sinais\) \|\| 1\) - \(n0\(x\.sinais\) \|\| 1\)/.test(tela) && /Pago mês a mês nesse gasto/.test(tela), 'a tela mostra o peso, os sinais e o pago mês a mês, com mais sinais no topo')
+})
+
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {
