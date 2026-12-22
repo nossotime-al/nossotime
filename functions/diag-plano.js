@@ -11,6 +11,13 @@ const inst = (c) => c.instituicao ? c.instituicao : c.id === 'semed-maceio' ? 'p
   for (const [k, c] of Object.entries(ap)) log('lixeira', k, '|', c.nome, '|', c.status, '|', c.prefeitura || '', '|', c.instituicao || '', '| nt', !!c.modulos?.nosso_time, '| apagado', new Date(c.apagado_em).toISOString())
   const cli0 = (await db.ref('timeadm/clientes').once('value')).val() || {}
   for (const [k, c] of Object.entries(cli0)) log('ativo', k, '|', c.nome, '|', c.status, '|', c.prefeitura || '')
+  const tok = (await admin.app().options.credential.getAccessToken()).access_token
+  const raso = async (c) => Object.keys((await (await fetch(`https://timeoperacao-eb6d2-default-rtdb.firebaseio.com/${c}.json?shallow=true&access_token=${tok}`)).json()) || {})
+  for (const o of ['secretaria-executiva-maceio', 'secretaria-executiva', 'gabinete-secretaria-executiva']) {
+    const filhos = await raso(`orgaos/${o}`); const n = {}
+    for (const f of filhos) if (f !== 'config') n[f] = (await raso(`orgaos/${o}/${f}`)).length
+    log('dados', o, JSON.stringify(n))
+  }
   for (const id of alvos) {
     const c = ap[id]; if (!c) { log('NAO ESTA NA LIXEIRA', id); continue }
     const { apagado_em: _a, ...cli } = c
