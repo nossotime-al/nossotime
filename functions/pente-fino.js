@@ -135,18 +135,26 @@ async function comprasDoMes(lugar, ini, fim, ate) {
   return { itens: out, parcial: false }
 }
 
-/** Itens (até 4) e vencedores de uma compra. */
+/**
+ * Itens e vencedores de uma compra. 22/12 (dono: "de cada área", "comparar preços de mercado"): todos os itens da compra (até 50),
+ * com a unidade, se é material ou serviço e o código do catálogo do governo; os vencedores continuam lidos dos 4 primeiros com resultado.
+ */
+const VERSAO_ITENS = 2
 async function vencedoresDe(c) {
   const base = `/pncp/v1/orgaos/${c.cnpj}/compras/${c.ano}/${c.seq}/itens`
   const itens = (await api(base, { pagina: 1, tamanhoPagina: 50 })) || []
-  const out = { itens: [], res: [] }
-  for (const it of (Array.isArray(itens) ? itens : []).slice(0, 4)) {
-    out.itens.push({ n: num(it.numeroItem), q: num(it.quantidade), vu: num(it.valorUnitarioEstimado), vt: num(it.valorTotal), d: curto(it.descricao, 120) })
-    if (!it.temResultado) continue
+  const out = { v: VERSAO_ITENS, itens: [], res: [] }
+  let comResultado = 0
+  for (const it of (Array.isArray(itens) ? itens : []).slice(0, 50)) {
+    const item = { n: num(it.numeroItem), q: num(it.quantidade), vu: num(it.valorUnitarioEstimado), vt: num(it.valorTotal), d: curto(it.descricao, 120), un: curto(it.unidadeMedida, 30), ms: it.materialOuServico === 'S' ? 'S' : it.materialOuServico === 'M' ? 'M' : '' }
+    const cat = num(it.catalogoCodigoItem); if (cat) item.cat = cat
+    out.itens.push(item)
+    if (!it.temResultado || comResultado >= 4) continue
+    comResultado++
     const rs = (await api(`${base}/${num(it.numeroItem)}/resultados`)) || []
     for (const r of (Array.isArray(rs) ? rs : [])) {
       const cnpj = so14(r.niFornecedor)
-      if (cnpj) out.res.push({ cnpj, nome: curto(titulo(r.nomeRazaoSocialFornecedor), 90), valor: num(r.valorTotalHomologado) })
+      if (cnpj) out.res.push({ cnpj, nome: curto(titulo(r.nomeRazaoSocialFornecedor), 90), valor: num(r.valorTotalHomologado), n: item.n, vuh: num(r.valorUnitarioHomologado) || undefined })
     }
   }
   return out
@@ -215,7 +223,7 @@ function analisar(compras, vencedores, sancoes, lugar, { agora = Date.now() } = 
     const vc = vencedores[chave(c.id)] || null
     // 1) valor fora do normal (erro de cadastro): compra acima de R$ 1 bi, ou item com preço unitário absurdo
     if (v >= 1e9) add('valor_errado', 'grave', 'Valor fora do normal', `Publicado com ${reais(v)}. Para o tipo de serviço parece erro de cadastro no PNCP, mas é o número que o cidadão e os órgãos de controle veem: precisa ser corrigido e conferido.`)
-    else if (vc) for (const it of vc.itens || []) if (it.vt > 5e8 && it.q > 100 && it.vt > 50 * Math.max(v, 1)) { add('valor_errado', 'grave', 'Valor fora do normal', `O item ${it.n} está publicado com ${reais(it.vt)} (${Math.round(it.q).toLocaleString('pt-BR')} × ${reais(it.vu)}), muito acima do total da compra (${reais(v)}). Parece erro de digitação: precisa ser corrigido.`); break }
+    else if (vc) for (const it of (vc.itens || []).slice(0, 4)) if (it.vt > 5e8 && it.q > 100 && it.vt > 50 * Math.max(v, 1)) { add('valor_errado', 'grave', 'Valor fora do normal', `O item ${it.n} está publicado com ${reais(it.vt)} (${Math.round(it.q).toLocaleString('pt-BR')} × ${reais(it.vu)}), muito acima do total da compra (${reais(v)}). Parece erro de digitação: precisa ser corrigido.`); break }
     // 2) shows, festas e patrocínios sem licitação; publicidade
     const direta = [8, 9].includes(c.mod)
     if (direta && FESTA.test(o)) {
@@ -232,7 +240,8 @@ function analisar(compras, vencedores, sancoes, lugar, { agora = Date.now() } = 
     // 5) ata de registro de preço gigante
     if (c.srp && v > 1e8) add('ata_gigante', 'atencao', 'Registro de preço muito grande', `Ata de ${reais(v)}. Pedir quanto de fato vai ser usado e com base em quê foi calculada a quantidade.`)
     // 6) itens comprados que chamam atenção (festa, propaganda, brinde), pela descrição do item no PNCP
-    const chamam = ((vc && vc.itens) || []).map((it) => ({ it, tipo: itemChamaAtencao(it.d) })).filter((x) => x.tipo)
+    // os sinais da Mesa continuam olhando os 4 primeiros itens, como antes de ler todos (22/12)
+    const chamam = ((vc && vc.itens) || []).slice(0, 4).map((it) => ({ it, tipo: itemChamaAtencao(it.d) })).filter((x) => x.tipo)
     if (chamam.length) {
       const lista = chamam.slice(0, 3).map((x) => `${x.it.d} (${reais(x.it.vt)})`).join('; ')
       const prop = chamam.some((x) => x.tipo === 'propaganda')
@@ -396,10 +405,13 @@ async function coletarPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agora
   for (const mes of Object.keys(meses)) if (!validos.has(mes)) delete meses[mes]
   const lista = Object.values(compras)
   if (!lista.length) throw new Error(`Não achei compras ${lugar.tipo === 'estado' ? 'do Governo' : 'da Prefeitura'} no PNCP desde dezembro de 2025. O último pente-fino continua.`)
-  // 2) vencedores: compras diretas e as maiores, as que ainda não têm
-  const alvo = [...lista.filter((c) => DIRETAS.includes(c.mod)), ...lista.filter((c) => !DIRETAS.includes(c.mod)).sort((a, b) => valorDe(b) - valorDe(a)).slice(0, MAIORES_COM_VENCEDOR)]
+  // 2) itens e vencedores: primeiro as compras diretas e as maiores; 22/12 (dono: "de cada área") depois todas as outras,
+  // e as lidas antes sem a unidade e o código do item são lidas de novo (o prazo da rodada para e a próxima continua)
+  const diretas = lista.filter((c) => DIRETAS.includes(c.mod)), outras = lista.filter((c) => !DIRETAS.includes(c.mod)).sort((a, b) => valorDe(b) - valorDe(a))
+  const alvo = [...diretas, ...outras.slice(0, MAIORES_COM_VENCEDOR), ...outras.slice(MAIORES_COM_VENCEDOR)]
   for (const c of alvo) {
-    if (vencedores[chave(c.id)]) continue
+    const ja = vencedores[chave(c.id)]
+    if (ja && ja.v === VERSAO_ITENS) continue
     if (Date.now() > ate) { parcial = true; break }
     try { vencedores[chave(c.id)] = await vencedoresDe(c) } catch { parcial = true; break }
   }
@@ -440,7 +452,14 @@ async function coletarPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agora
   let filtro = null
   try {
     const lf = await entradaPc.leituraDoFiltro(db, inst)
-    filtro = { ...filtroMod.filtrar({ ...(lf || {}), contratos: ptUso.contratos || [] }, lugar, { agora }), ...(lf ? { lido_em: lf.em, listas: lf.listas || {} } : {}) }
+    // compra fora da escala (dono 22/12: "30 mil rosas por R$ 1 milhão"; "Segue assim"): os itens do PNCP deste cliente,
+    // comparados com os de todos os clientes (pentefino_referencia), e o que foi pago à empresa vencedora (portal_pagos)
+    const proprios = filtroMod.itensDoPncp(compras, vencedores, chave)
+    await db.ref(`pentefino_referencia/${inst}`).set({ em: Date.now(), itens: proprios.map((x) => [x.k, x.q, Math.round(x.vu * 100) / 100]) })
+    const refs = (await db.ref('pentefino_referencia').get()).val() || {}
+    const referencia = Object.values(refs).flatMap((r) => ((r && r.itens) || []).map(([k, q, vu]) => ({ k, q, vu })))
+    const pagosEscala = (ptUso && ptUso.pagos) || (await db.ref(`pentefino_cache/${inst}/portal_pagos`).get()).val() || {}
+    filtro = { ...filtroMod.filtrar({ ...(lf || {}), contratos: ptUso.contratos || [], pncp: { proprios, referencia, pagos: pagosEscala, chaveCredor: portal.chaveCredor } }, lugar, { agora }), ...(lf ? { lido_em: lf.em, listas: lf.listas || {} } : {}) }
     console.log(`[pente_fino] robô de filtro de ${lugar.nome}: ${filtro.absurdos.length} gastos absurdos, ${filtro.curva.length} tipos de gasto fora da curva, ${filtro.mesa.length} para a Mesa (${filtro.meses} meses de tipos, ${filtro.meses_itens} de itens, ${filtro.contratos} contratos, ${filtro.diretas} contratações diretas, ${filtro.atas} usos de ata)`)
   } catch (x) { console.log(`[pente_fino] robô de filtro de ${lugar.nome} não rodou: ${curto(x.message, 160)}`) }
   const doPortal = portal.comprasDoPortal(ptUso, lugar, { eleicao: eleicaoMun, contratadosPncp: Object.values(vencedores).flatMap((v) => v.res || []), filtroMesa: filtro ? filtro.mesa : [] })

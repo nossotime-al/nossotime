@@ -56,7 +56,11 @@ type Curva = { id: string; regra: 'mes' | 'empresa' | 'nova' | 'tipo' | 'fim_de_
 /** Tipo de gasto que disparou (filtro do portal, por órgão). */
 type CurvaTipo = { id?: string; regra: 'tipo_disparou'; orgao: string; titulo: string; valor: number; media: number; vezes: number; mes: string; detalhe: string }
 /** Gasto que não devia ter sido feito (filtro do portal e do Diário). */
-type Absurdo = { id?: string; regra: 'luxo' | 'funcao' | 'preco' | 'quantidade' | 'fornecedor'; fonte: string; orgao: string; titulo: string; valor?: number; detalhe: string; palavra?: string; processo?: string }
+type Absurdo = { id?: string; regra: 'luxo' | 'funcao' | 'preco' | 'quantidade' | 'fornecedor' | 'escala' | 'peso'; fonte: string; orgao: string; titulo: string; valor?: number; detalhe: string; palavra?: string; processo?: string
+  // compra fora da escala (dono 22/12): em que pé está o dinheiro e o histórico de pagamentos
+  pe?: 'previsto' | 'contratado' | 'pago'; quantidade?: number; unitario?: number; normal_q?: number; normal_u?: number; previsto?: number; contratado?: number; pago?: number; pagos_meses?: [string, number][]; quem_pagou?: [string, number][]; vencedor?: string; link?: string; dia?: string
+  // peso do gasto no órgão (dono 22/12): os sinais somados e as empresas que mais receberam
+  sinais?: number; motivos?: string[]; empresas?: [string, number][] }
 type Vigia = { nome: string; link: string; ok: boolean; tentado_em: number; lido_em?: number; contratos?: number; meses_pagos?: number; erro?: string; fechado_desde?: number; aviso?: string; parcial?: boolean; leitura?: Leitura }
 export type PenteFinoDados = {
   vazio?: boolean; quem: 'topo' | 'pasta'; area: string | null
@@ -852,13 +856,15 @@ function CasoCurva({ c, d }: { c: Curva; d: PenteFinoDados }) {
 }
 
 /* ---------- Gastos absurdos (modelo A "Mural") ---------- */
-const REGRA_ABS = { luxo: 'Luxo e supérfluo', funcao: 'Fora da função do órgão', preco: 'Preço por unidade absurdo', quantidade: 'Quantidade absurda', fornecedor: 'Fornecedor que não combina' } as const
+const REGRA_ABS = { peso: 'Gasto que pesa demais no órgão', escala: 'Fora da escala do órgão', luxo: 'Luxo e supérfluo', funcao: 'Fora da função do órgão', preco: 'Preço por unidade absurdo', quantidade: 'Quantidade absurda', fornecedor: 'Fornecedor que não combina' } as const
 type CasoAbs = Absurdo & { id: string; v: number }
 /** Gastos absurdos do filtro, cada um com o id estável que vem da rodada (ou um feito do conteúdo, nunca da posição). */
 function casosAbs(d: PenteFinoDados): CasoAbs[] {
   return (d.filtro?.absurdos ?? []).map((a) => ({ ...a, regra: (a.regra in REGRA_ABS ? a.regra : 'luxo') as Absurdo['regra'], titulo: String(a.titulo ?? ''), orgao: String(a.orgao ?? ''), detalhe: String(a.detalhe ?? ''), id: String(a.id ?? `a-${a.orgao}-${a.titulo}-${a.valor}`), v: n0(a.valor) }))
-    .sort((x, y) => y.v - x.v)
+    // dono 22/12: no topo quem junta mais de um sinal; depois o maior valor
+    .sort((x, y) => (n0(y.sinais) || 1) - (n0(x.sinais) || 1) || y.v - x.v)
 }
+const PE_ABS = { previsto: 'Só previsto, sem vencedor ainda', contratado: 'Contratado, sem pagamento desse tamanho ainda', pago: 'Já pago' } as const
 const refAbs = (a: CasoAbs): CasoRef => ({ id: idCaso(a.id), aba: 'absurdos', titulo: a.titulo, orgao: cap(a.orgao), valor: a.v, regra: a.regra, palavra: a.palavra })
 function Absurdos({ d }: { d: PenteFinoDados }) {
   const todos = useMemo(() => casosAbs(d), [d])
@@ -888,7 +894,10 @@ function Absurdos({ d }: { d: PenteFinoDados }) {
   )
 }
 function CasoAbsurdo({ a, d }: { a: CasoAbs; d: PenteFinoDados }) {
-  const linhas: [string, string][] = [['Órgão', nomeOrgao(a.orgao)], ['O que chama atenção', a.palavra ?? ''], ['Valor', a.v ? reaisCheio(a.v) : ''], ['Processo', a.processo ?? ''], ['Fonte', a.fonte ?? '']]
+  const n = (v?: number) => (v ? Number(v).toLocaleString('pt-BR') : '')
+  const linhas: [string, string][] = [['Órgão', nomeOrgao(a.orgao)], ['O que chama atenção', a.palavra ?? ''], ['Em que pé está', a.pe ? PE_ABS[a.pe] : ''], ['Quantidade', n(a.quantidade)], ['Preço por unidade', a.unitario ? reaisCheio(a.unitario) : ''],
+    ['Normal desse item', a.regra === 'escala' ? `${n(a.normal_q)} unidades a ${reaisCheio(a.normal_u ?? 0)}` : ''], [a.regra === 'escala' ? 'Previsto no item' : 'Valor', a.v ? reaisCheio(a.v) : ''], ['Contratado (compra inteira)', a.contratado ? reaisCheio(a.contratado) : ''],
+    ['Empresa', a.vencedor ?? (a.empresas ?? []).map(([e, v]) => `${e} (${reais(v)})`).join(', ')], ['Sinais somados', n0(a.sinais) > 1 ? String(a.sinais) : ''], ['Pago até agora', a.regra === 'escala' || a.regra === 'peso' ? reaisCheio(a.pago ?? 0) : ''], ['Processo', a.processo ?? ''], ['Fonte', a.fonte ?? '']]
   const base = { tipo: 'pente' as const, ref: 'ab:' + a.id, nome: a.titulo, origem: 'Pente-fino · gastos absurdos' }
   return (
     <article className={'pf-dossie pf-tri-dossie pf-ab-caso ' + a.regra} aria-live="polite">
@@ -896,9 +905,12 @@ function CasoAbsurdo({ a, d }: { a: CasoAbs; d: PenteFinoDados }) {
       <h2>{frase(a.titulo)}</h2>
       <div className="pf-tri-valor"><b className="pf-valor pf-ab-num">{a.palavra || (a.v ? reaisCheio(a.v) : REGRA_ABS[a.regra])}</b>{a.palavra && a.v > 0 && <p className="pf-sub">{reaisCheio(a.v)}</p>}</div>
       <dl className="pf-caso-dl">{linhas.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-      {a.detalhe && <div className="pf-tri-ind"><h3>Por que chamou atenção</h3><ul><li className="grave"><span>{a.detalhe}</span></li></ul></div>}
+      {a.detalhe && <div className="pf-tri-ind"><h3>Por que chamou atenção</h3><ul>{(a.motivos ?? []).length ? (a.motivos ?? []).map((m) => <li key={m} className="grave"><span>{m}</span></li>) : <li className="grave"><span>{a.detalhe}</span></li>}</ul></div>}
+      {a.regra === 'peso' && (a.pagos_meses ?? []).length > 0 && <div className="pf-tri-ind"><h3>Pago mês a mês nesse gasto</h3><ul>{(a.pagos_meses ?? []).map(([m, v]) => <li key={m}><span>{mesBr(m)}: {reaisCheio(v)}</span></li>)}</ul></div>}
+      {a.regra === 'escala' && <div className="pf-tri-ind"><h3>Pagamentos à empresa desde a compra</h3><ul>{(a.pagos_meses ?? []).length ? (a.pagos_meses ?? []).map(([m, v]) => <li key={m}><span>{mesBr(m)}: {reaisCheio(v)}</span></li>) : <li><span>Nenhum pagamento a essa empresa desde a compra.</span></li>}</ul></div>}
       <div className="pf-caso-grade">
         <AcoesCaso c={refAbs(a)} />
+        {a.link?.startsWith('https://pncp.gov.br/') && <a className="pf-btn" href={a.link} target="_blank" rel="noopener noreferrer"><Icone n="documento" t={16} />Ver a compra no PNCP</a>}
         <button className="pf-btn" onClick={() => imprimirCaso(d, a.titulo, [['Tipo', REGRA_ABS[a.regra]], ...linhas], [['Por que chamou atenção', a.detalhe]])}><Icone n="baixar" t={16} />Baixar dossiê</button>
         {quemCentral && <BotaoCentral classe="pf-btn" onde="pente-gasto" quem={quemCentral.quem} ler={() => lerPente('grave', a.v ? reais(a.v) : REGRA_ABS[a.regra])} base={base} />}
       </div>

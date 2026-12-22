@@ -67,6 +67,7 @@ function medianaSem(s, x) {
   const em = (j) => s[j < lo ? j : j + 1]
   return n % 2 ? em((n - 1) / 2) : (em(n / 2 - 1) + em(n / 2)) / 2
 }
+const num = (v) => Number(v).toLocaleString('pt-BR')
 const mediana = (l) => { const s = [...l].sort((a, b) => a - b); return s.length ? (s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2) : 0 }
 
 /** Código estável do caso (só a-z, 0-9 e hífen, até 120 letras): regra, órgão, título ou empresa e mês. */
@@ -123,7 +124,10 @@ const singular = (w) => w.replace(/oes$/, 'ao').replace(/^([a-z]{3,}[rlz])es$/, 
 /** A quantidade e o item escritos no objeto, ou null. item = 1 ou 2 primeiras palavras fortes depois do número e da unidade. */
 function quantidadeDoObjeto(objeto) {
   // número ordinal (1º, 2ª, 3°) não é quantidade
-  const t = semP(String(objeto || '').replace(/\d+\s*[ºª°]/g, ' '))
+  // endereço, rodovia e data não são quantidade (22/12: "Rua 10 de Novembro" virava 10 unidades e "AL-101" virava 101)
+  const t = semP(String(objeto || '').replace(/\d+\s*[ºª°]/g, ' ')
+    .replace(/\b(rua|r\.|avenida|av\.?|travessa|tv\.?|rodovia|estrada|al|br|ce|pe|se|ba|km|quadra|qd\.?|lote|lt\.?|conjunto|loteamento|setor)\s*[-–.:]?\s*\d+[a-z]?\b/gi, ' ')
+    .replace(/\b\d{1,2}\s+de\s+(janeiro|fevereiro|marco|março|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\b/gi, ' '))
   for (const m of t.matchAll(/(^|[^\d/.,a-z])(\d{1,3}(?:\.\d{3})+|\d{1,7})(?![\d/]|[.,]\d)\s*(\([a-z ]+\)\s*)?([a-z][a-z ,.]{2,90})/g)) {
     const antes = t.slice(Math.max(0, m.index - 30), m.index + m[1].length).replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim()
     // "de" antes do número só vale depois de aquisição, fornecimento, locação ou compra ("aquisição de 35 unidades")
@@ -139,6 +143,170 @@ function quantidadeDoObjeto(objeto) {
     return { q, unidade, item: fortes.slice(0, 2).join(' '), chave2: `${unidade}:${fortes.slice(0, 2).join(' ')}`, chave1: `${unidade}:${fortes[0]}` }
   }
   return null
+}
+
+// ---- compra fora da escala do órgão (dono 22/12: "30 mil rosas por R$ 1 milhão"; "a gente tem que saber o que foi pago"; "Segue assim") ----
+const VEZES_QTD = 10 // quantidade 10 vezes a normal do mesmo item
+const VEZES_PRECO_ITEM = 3 // preço por unidade 3 vezes o normal do mesmo item
+const MIN_ESCALA = 100e3 // quantidade fora da escala: só a partir de R$ 100 mil
+const MIN_COMPARAVEIS = 4 // pelo menos 4 outras compras do mesmo item para saber o normal
+const SERVICO_ITEM = /servic|obra|engenharia|manutenc|locac|assistenc|software|saas|licenc|consultor|curso|reforma|instalac|gravac|degravac|monitor|cessao|show|artistic|pavimenta|construc|limpeza|vigilanc|transporte|seguro|treinament|capacitac|evento|hosped|passage/
+const VAZIA_ITEM = new Set('de da do das dos e para com em o a os as tipo no na nos nas ao um uma ou por sob sobre conforme natural material embalagem'.split(' '))
+/** As duas primeiras palavras que dizem o item ("Água Mineral Natural, sem gás" → "agua mineral"). */
+const chaveItem = (d) => sem(d).split(' ').filter((w) => w.length > 2 && !VAZIA_ITEM.has(w) && !/^\d/.test(w)).slice(0, 2).join(' ')
+// a unidade do item como o PNCP escreve ("UNIDADE", "Metro Quadrado", "CX"...), num nome só, para comparar a mesma coisa
+function unidadeDe(u) {
+  const t = sem(u)
+  if (!t) return ''
+  if (/^(un|und|unid|unidade|unidades|peca|pc|pç)$/.test(t)) return 'un'
+  if (/metro quadrado|^m2$/.test(t)) return 'm2'
+  if (/metro cubico|^m3$/.test(t)) return 'm3'
+  if (/quilometro|^km$/.test(t)) return 'km'
+  if (/^(hora|horas|h|hr)$/.test(t)) return 'hora'
+  if (/diaria|^dia$|^dias$/.test(t)) return 'dia'
+  if (/^(mes|meses|mensal)$/.test(t)) return 'mes'
+  if (/^(kg|quilo|quilograma)/.test(t)) return 'kg'
+  if (/^(l|lt|litro)/.test(t)) return 'litro'
+  if (/^(tonelada|t|ton)$/.test(t)) return 't'
+  return t.split(' ').slice(0, 2).join(' ')
+}
+const MEDE = /^(m2|m3|km|hora|dia|kg|litro|t|metro|metro linear)$/
+const orgaoConhecido = (o) => { const t = sem(o); return t.length >= 4 && !/^outros orgaos$/.test(t) }
+const mesDe = (dia) => String(dia || '').slice(0, 7)
+/**
+ * Os itens com quantidade e preço das compras do PNCP (cache compras + vencedores), para comparar e para o histórico.
+ * @returns {{ k: string, d: string, q: number, vu: number, compra: object, vencedores: string[] }[]}
+ */
+function itensDoPncp(compras, vencedores, chave = (id) => String(id).replace(/[./#$[\]]/g, '_')) {
+  const out = []
+  for (const c of Object.values(compras || {})) {
+    const v = (vencedores || {})[chave(c.id)]
+    if (!v) continue
+    const nomes = [...new Set((v.res || []).map((r) => String(r.nome || '').trim()).filter(Boolean))]
+    for (const it of v.itens || []) {
+      const q = Number(it.q), d = String(it.d || ''), un = unidadeDe(it.un)
+      // preço contratado do item quando o PNCP traz; se não, o previsto
+      const r = (v.res || []).find((x) => x.n === it.n && Number(x.vuh) > 0)
+      const vu = r ? Number(r.vuh) : Number(it.vu)
+      if (!(q > 1 && vu > 0 && d)) continue
+      // obra e serviço vêm como "1 unidade": só entram quando a unidade mede alguma coisa (m², km, hora, diária, litro...)
+      if ((it.ms === 'S' || SERVICO_ITEM.test(sem(d))) && !MEDE.test(un)) continue
+      const k = chaveItem(d)
+      if (k) out.push({ k: un ? `${un}|${k}` : k, d, q, vu, un, cat: Number(it.cat) || 0, contratado_item: Boolean(r), compra: c, vencedores: r ? [...new Set((v.res || []).filter((x) => x.n === it.n).map((x) => x.nome))] : nomes })
+    }
+  }
+  return out
+}
+/**
+ * @param {{ proprios: ReturnType<typeof itensDoPncp>, referencia: { k: string, q: number, vu: number }[], pagos?: Record<string, { linhas?: { credor: string, ug?: string, valor: number }[] }>, chaveCredor?: (n: string) => string }} p
+ */
+function foraDaEscala({ proprios, referencia, pagos = {}, chaveCredor = (n) => sem(n) }, { agora = Date.now() } = {}) {
+  const ref = new Map()
+  for (const x of referencia || []) { const l = ref.get(x.k) || []; l.push(x); ref.set(x.k, l) }
+  // pagamentos por empresa: cada mês e quem pagou
+  const pg = new Map()
+  for (const [m, x] of Object.entries(pagos || {})) for (const l of (x && x.linhas) || []) {
+    if (!(Number(l.valor) > 0)) continue
+    const k = chaveCredor(l.credor); const a = pg.get(k) || []; a.push({ m, ug: String(l.ug || ''), v: Number(l.valor) }); pg.set(k, a)
+  }
+  const achados = []; let naoBate = 0, semVencedor = 0
+  for (const x of proprios || []) {
+    if (!x.un) continue // item lido antes de 22/12, sem a unidade: só compara depois de ler de novo (lata x ml não é o mesmo)
+    const outros = (ref.get(x.k) || []).filter((y) => !(y.q === x.q && y.vu === x.vu))
+    if (outros.length < MIN_COMPARAVEIS) continue
+    const vt = x.q * x.vu
+    const mq = mediana(outros.map((y) => y.q)), mu = mediana(outros.map((y) => y.vu))
+    const qtd = mq > 0 && x.q >= VEZES_QTD * mq && vt >= MIN_ESCALA, preco = mu > 0 && x.vu >= VEZES_PRECO_ITEM * mu && vt >= MIN_ABSURDO
+    if (!qtd && !preco) continue
+    const c = x.compra, desde = mesDe(c.dia)
+    // o que foi pago à empresa vencedora desde a compra, mês a mês (qualquer órgão: a compra central serve vários)
+    const meses = {}, quem = {}
+    for (const n of x.vencedores) for (const p of pg.get(chaveCredor(n)) || []) if (p.m >= desde) { meses[p.m] = (meses[p.m] || 0) + p.v; quem[p.ug] = (quem[p.ug] || 0) + p.v }
+    const pago = Object.values(meses).reduce((t, v) => t + v, 0)
+    const previsto = Number(c.estimado) || 0, contratado = Number(c.homologado) || 0
+    const idade = (agora - Date.parse(c.dia || new Date(agora).toISOString())) / (30 * 864e5)
+    let pe
+    if (pago >= Math.min(0.3 * vt, 1e6)) pe = 'pago'
+    else if (!x.vencedores.length) { if (idade >= 4) { semVencedor++; continue } pe = 'previsto' }
+    else if ((contratado && previsto && contratado < 0.1 * previsto) || idade >= 4) { naoBate++; continue } // o número publicado não bate com o contratado ou com o que foi pago
+    else pe = 'contratado'
+    const motivo = [qtd ? `${num(x.q)} unidades, ${Math.round(x.q / mq)} vezes a quantidade normal desse item (${num(Math.round(mq))})` : '', preco ? `${reais(x.vu)} cada, ${(x.vu / mu).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} vezes o preço normal desse item (${reais(mu)})` : ''].filter(Boolean)
+    const dia = String(c.dia || '').split('-').reverse().join('/')
+    const estado = pe === 'pago' ? `Pago até agora: ${reais(pago)}.` : pe === 'contratado' ? `Contratado com ${x.vencedores.join(' e ')}${contratado ? ` (compra inteira: ${reais(contratado)})` : ''}. Nada pago a essa empresa desde a compra${pago ? ` além de ${reais(pago)}` : ''}.` : 'Só previsto: ainda sem vencedor no PNCP.'
+    achados.push({ destino: 'absurdos', regra: 'escala', fonte: 'compra publicada no PNCP', orgao: String(c.sec_nome || '').trim(), titulo: x.d.slice(0, 160), valor: Math.round(vt), quantidade: x.q, unitario: Math.round(x.vu * 100) / 100,
+      normal_q: Math.round(mq), normal_u: Math.round(mu * 100) / 100, vezes: Math.round(Math.max(qtd ? x.q / mq : 0, preco ? x.vu / mu : 0) * 10) / 10, comparados: outros.length,
+      pe, previsto: Math.round(previsto), contratado: Math.round(contratado), pago: Math.round(pago), pagos_meses: Object.entries(meses).sort().map(([m, v]) => [m, Math.round(v)]),
+      quem_pagou: Object.entries(quem).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([u, v]) => [u, Math.round(v)]), vencedor: x.vencedores.slice(0, 3).join(', '), credor: x.vencedores[0] || '',
+      processo: String(c.id || ''), link: c.link || (c.cnpj && c.ano && c.seq ? `https://pncp.gov.br/app/editais/${c.cnpj}/${c.ano}/${c.seq}` : ''), modalidade: String(c.modalidade || ''), dia: c.dia || '',
+      detalhe: `${String(c.modalidade || 'Compra').trim()} publicada em ${dia}: ${motivo.join('; ')}. Previsto ${reais(vt)} nesse item. ${estado}` })
+  }
+  return { achados, nao_bate: naoBate, sem_vencedor: semVencedor }
+}
+
+// ---- peso do gasto no órgão (dono 22/12: "entender o que é cada coisa, o que é absurdo e o que não é"; "Segue assim") ----
+// quanto um tipo de gasto pesa em tudo o que o órgão pagou a empresas, contra o peso dele nos outros órgãos
+const VEZES_PESO = 10 // 10 vezes o peso que esse gasto tem em 9 de cada 10 outros órgãos
+const MIN_FATIA = 0.02 // pelo menos 2% do que o órgão pagou
+const MIN_PESO = 500e3
+const MIN_ORGAO = 5e6 // só órgãos que pagaram mais de R$ 5 mi em compras entram na comparação
+// o que não é compra (repasse, aporte, fundo, banco, plantão, subvenção): não entra
+const PUBLICO_PESO = /previd|fundo|secretaria|governo|estado de alagoas|prefeitura|municipio|tribunal|assembleia|predio|folha|programa|plantao|plantoes|banco|caixa econ|equatorial|brk ambiental|casal/
+const NAO_E_COMPRA_PESO = /aporte|fundo|capital|rpps|equaliza|bancari|instituic|plantao|plantoes|subvenc|contribui|obrigac|sentenc|despesas de exercicios|indeniz|ressarc|restitu/
+// o que é a função do próprio órgão (obra no DER, propaganda na Comunicação, comida no presídio): não é absurdo
+const PROPRIO_DO_ORGAO = [
+  [/obra|estudos e projetos|instalac|pavimenta|engenharia/, /estrada|rodagem|infraestrutura|infra estrutura|transporte|educa|saude|ressocializ|seguranca|recursos hidricos|hidric|habitac|cidades|desenvolvimento urbano/],
+  [/publicidade|audio video|propaganda|comunicac/, /comunica|turismo/],
+  [/medic|hospital|odontolog|laborator|farmac/, /saude|uncisal|ciencias da saude|hemo|policia cientifica/],
+  [/generos de alimentac|alimentac|refeic/, /ressocializ|educa|saude|assistencia|seguranca|policia|bombeiro|crianca|adolescente/],
+  [/combustive|lubrificante|agua e esgoto|energia eletrica|telefonia|telecomunic|correio|postais/, /moderniza|amgesp|tecnologia em informatica|itec|gestao/],
+  [/aeronave|taxi aereo|locacao de bens moveis/, /aviac|aereo/],
+  [/vigilancia|seguranca/, /seguranca|policia|ressocializ/],
+  [/software|informatica|processamento de dados|tecnologia da informac/, /tecnologia|informatica|itec|fazenda|moderniza/],
+  [/material didatic|livro|escolar|ensino|selecao e treinamento|capacitac/, /educa|universidade|ensino|escola/],
+  [/maquinas e equipamentos agricola|sementes|insumos agricola|corretivo|fertiliz/, /agricultura|desenvolvimento rural|agropecuar|abastecimento/],
+]
+function pesoNoOrgao(itens, { pagos = {}, contratos = [], chaveCredor = (n) => sem(n) } = {}) {
+  const org = new Map(), sub = new Map(), emp = new Map(), meses = new Map()
+  for (const [m, l] of Object.entries(itens || {})) for (const [o, c, el, s, t] of l || []) {
+    const tipo = String(s || el || '').trim(), v = Number(t)
+    if (!(v > 0) || !o || NAO_E_COMPRA.test(sem(`${el} ${s}`)) || NAO_E_COMPRA_PESO.test(sem(tipo))) continue
+    org.set(o, (org.get(o) || 0) + v)
+    const k = `${o}|${tipo}`; sub.set(k, (sub.get(k) || 0) + v)
+    const ke = `${k}|${c}`; emp.set(ke, (emp.get(ke) || 0) + v)
+    const km = `${k}|${m}`; meses.set(km, (meses.get(km) || 0) + v)
+  }
+  const grandes = [...org].filter(([, v]) => v >= MIN_ORGAO).map(([o]) => o)
+  if (grandes.length < 10) return []
+  // contratos e pagamentos por empresa, para o sinal "pago acima do contrato"
+  const contr = new Map(); for (const x of contratos || []) if (Number(x.valor) > 0 && (!x.fim || x.fim >= '2025-12-01')) { const kc = chaveCredor(x.credor); contr.set(kc, (contr.get(kc) || 0) + Number(x.valor)) }
+  const pagoEmp = new Map(); for (const x of Object.values(pagos || {})) for (const l of (x && x.linhas) || []) { const kc = chaveCredor(l.credor); pagoEmp.set(kc, (pagoEmp.get(kc) || 0) + (Number(l.valor) || 0)) }
+  const out = []
+  for (const [k, v] of sub) {
+    const [o, tipo] = k.split('|')
+    if (!grandes.includes(o) || v < MIN_PESO) continue
+    const fatia = v / org.get(o)
+    if (fatia < MIN_FATIA) continue
+    const st = sem(tipo), so = sem(o)
+    if (PROPRIO_DO_ORGAO.some(([t, g]) => t.test(st) && g.test(so))) continue
+    const outras = grandes.filter((x) => x !== o).map((x) => (sub.get(`${x}|${tipo}`) || 0) / org.get(x)).sort((a, b) => a - b)
+    const p90 = outras[Math.floor(outras.length * 0.9)] || 0
+    if (fatia < VEZES_PESO * Math.max(p90, 0.001)) continue
+    const empresas = [...emp].filter(([ke]) => ke.startsWith(`${k}|`)).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([ke, ve]) => [ke.slice(k.length + 1), Math.round(ve)])
+    if (empresas[0] && empresas[0][1] >= 0.5 * v && PUBLICO_PESO.test(sem(empresas[0][0]))) continue // pago a órgão público ou concessionária
+    const sinais = [`${tipo} é ${(fatia * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% de tudo o que ${o} pagou a empresas; em 9 de cada 10 outros órgãos fica abaixo de ${(p90 * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`]
+    for (const [nome] of empresas) {
+      const kc = chaveCredor(nome), ct = contr.get(kc) || 0, pe = pagoEmp.get(kc) || 0
+      if (ct > 0 && pe >= 2 * ct && pe - ct >= 2e6) { sinais.push(`${nome} recebeu ${reais(pe)} desde dez/2025 e tem ${reais(ct)} em contratos no portal`); break }
+    }
+    const ms = [...meses].filter(([km]) => km.startsWith(`${k}|`)).map(([km, vm]) => [km.slice(k.length + 1), Math.round(vm)]).sort()
+    const media = ms.length > 1 ? ms.reduce((t, [, x]) => t + x, 0) / ms.length : 0
+    const pico = ms.reduce((a, b) => (b[1] > a[1] ? b : a), ['', 0])
+    if (ms.length >= 4 && pico[1] >= 4 * media * (ms.length - 1) / ms.length && pico[1] >= 1e6) sinais.push(`${reais(pico[1])} só em ${nomeMes(pico[0])}, quando a média do órgão nesse gasto é ${reais(media)} por mês`)
+    out.push({ destino: 'absurdos', regra: 'peso', fonte: 'pagamentos do portal por empresa e tipo de despesa', orgao: o, titulo: tipo, valor: Math.round(v), fatia: Math.round(fatia * 1000) / 1000, fatia_outros: Math.round(p90 * 1000) / 1000,
+      empresas, credor: empresas[0] ? empresas[0][0] : '', pagos_meses: ms, pe: 'pago', pago: Math.round(v), sinais: sinais.length, motivos: sinais,
+      detalhe: `${sinais.join('. ')}. Pago desde ${nomeMes(ms[0] ? ms[0][0] : '')}: ${reais(v)}${empresas.length ? `, a maior parte para ${empresas.map(([n, x]) => `${n} (${reais(x)})`).join(', ')}` : ''}.` })
+  }
+  return out
 }
 
 /** O contrato vale desde dez/2025 (pela data de assinatura ou de início; sem data, pelo ano: 2025 em diante). */
@@ -168,10 +336,9 @@ function filtrar(d, lugar, { desde = '2025-12', agora = Date.now() } = {}) {
   }
   for (const g of grupos.values()) {
     const s = sem(g.sub), o = sem(g.orgao)
-    const lux = s.match(LUXO)
-    if (lux) achados.push({ destino: 'absurdos', regra: 'luxo', fonte: 'tipo de despesa', orgao: g.orgao, titulo: `${g.sub}`, valor: Math.round(g.total), detalhe: `Pago por ${g.orgao} desde ${nomeMes(meses[0])} no tipo de despesa "${g.sub}".`, palavra: lux[0] })
-    // um cartão por caso: o que já é luxo não vira também fora da função
-    if (!lux) for (const f of FUNCAO) if (f.re.test(s) && !f.ok.test(o)) achados.push({ destino: 'absurdos', regra: 'funcao', fonte: 'tipo de despesa', orgao: g.orgao, titulo: `${g.sub}`, valor: Math.round(g.total), detalhe: `${g.orgao} pagou "${g.sub}", que não combina com a função do órgão.` })
+    // dono 22/12 ("não valendo só a palavra"; "Segue assim"): palavra sozinha (medalha, brinde, perfume) não vira gasto absurdo;
+    // fora da função do órgão só entra com valor alto e órgão conhecido
+    if (g.total >= MIN_ABSURDO && orgaoConhecido(g.orgao)) for (const f of FUNCAO) if (f.re.test(s) && !f.ok.test(o)) achados.push({ destino: 'absurdos', regra: 'funcao', fonte: 'tipo de despesa', orgao: g.orgao, titulo: `${g.sub}`, valor: Math.round(g.total), detalhe: `${g.orgao} pagou "${g.sub}", que não combina com a função do órgão.` })
     const base = NAO_E_COMPRA.test(s) ? [] : fechados.filter((m) => g.meses[m])
     if (base.length >= 4) {
       for (const m of base) {
@@ -184,15 +351,13 @@ function filtrar(d, lugar, { desde = '2025-12', agora = Date.now() } = {}) {
       }
     }
   }
-  // 2) contratações diretas: luxo no objeto e a mesma dispensa repetida no mesmo órgão
+  // 2) contratações diretas: a mesma dispensa repetida no mesmo órgão
   const anoMin = Number(desde.slice(0, 4))
   const diretas = (d.diretas || []).filter((x) => Number(x.ano) >= anoMin)
   const rep = new Map()
   for (const x of diretas) {
     const ob = sem(x.objeto), org = String(x.orgao__descricao_orgao || x.orgao || '').trim()
-    const lux = ob.match(LUXO)
-    if (lux) achados.push({ destino: 'absurdos', regra: 'luxo', fonte: 'contratação direta', orgao: org, titulo: String(x.objeto || '').trim().slice(0, 160), detalhe: `${String(x.tipo || 'Contratação direta').trim()} ${String(x.numero || '').trim()} de ${org}.`, palavra: lux[0], processo: String(x.numero || '').trim() })
-    if (!lux) for (const f of FUNCAO) if (f.re.test(ob) && !f.ok.test(sem(org))) achados.push({ destino: 'absurdos', regra: 'funcao', fonte: 'contratação direta', orgao: org, titulo: String(x.objeto || '').trim().slice(0, 160), detalhe: `${org} comprou sem licitação algo que não combina com a função do órgão.`, processo: String(x.numero || '').trim() })
+    // contratação direta não traz valor: sem valor não há gasto absurdo (dono 22/12: palavra sozinha não conta)
     if (/dispensa/i.test(x.tipo || '') && ob.length >= 12 && !OBJETO_GENERICO.test(ob)) {
       const k = `${sem(org)}|${ob.split(' ').slice(0, 8).join(' ')}|${x.ano}`
       const l = rep.get(k) || { orgao: org, objeto: String(x.objeto || '').trim(), ano: x.ano, n: 0, numeros: [] }
@@ -209,16 +374,14 @@ function filtrar(d, lugar, { desde = '2025-12', agora = Date.now() } = {}) {
     a.orgaos.add(String(x.orgao__sigla || x.orgao__descricao_orgao || '').trim()); a.n++; atas.set(k, a)
   }
   for (const a of atas.values()) if (a.orgaos.size >= 5) achados.push({ destino: 'mesa', regra: 'ata_muitos', fonte: 'uso de ata', orgao: [...a.orgaos].slice(0, 6).join(', '), titulo: a.objeto.slice(0, 160), processo: a.pregao, detalhe: `A ata do pregão ${a.pregao} foi usada ${a.n} vezes por ${a.orgaos.size} órgãos. Conferir se a quantidade comprada cabe na ata e se o preço continua bom.`, vezes: a.orgaos.size })
-  // 4) contratos do portal (dono 22/12): luxo e fora da função pelo objeto, preço por unidade e quantidade fora do normal
+  // 4) contratos do portal (dono 22/12): fora da função pelo objeto (com valor alto), preço por unidade e quantidade fora do normal
   const contratos = (d.contratos || []).filter((c) => c && c.objeto && contratoNoPeriodo(c, desde) && !FORA_DO_EXECUTIVO.test(sem(c.orgao)))
   const comQtd = []
   for (const c of contratos) {
     const ob = sem(c.objeto), org = String(c.orgao || '').trim(), v = Number(c.valor) || 0
     const ref = { fonte: 'contrato', orgao: org, titulo: String(c.objeto).trim().slice(0, 160), valor: Math.round(v), credor: String(c.credor || '').trim().slice(0, 140), processo: String(c.processo || '').trim(), contrato: String(c.cod || c.numero || '') }
     const qual = `Contrato ${String(c.numero || c.cod || '').trim()} de ${org}${ref.credor ? ` com ${ref.credor}` : ''}${v ? `, de ${reais(v)}` : ''}.`
-    const lux = ob.match(LUXO)
-    if (lux) achados.push({ destino: 'absurdos', regra: 'luxo', ...ref, detalhe: qual, palavra: lux[0] })
-    if (!lux) for (const f of FUNCAO) if (f.re.test(ob) && !f.ok.test(sem(org))) achados.push({ destino: 'absurdos', regra: 'funcao', ...ref, detalhe: `${qual} O objeto não combina com a função do órgão.` })
+    if (v >= MIN_ABSURDO && orgaoConhecido(org)) for (const f of FUNCAO) if (f.re.test(ob) && !f.ok.test(sem(org))) achados.push({ destino: 'absurdos', regra: 'funcao', ...ref, detalhe: `${qual} O objeto não combina com a função do órgão.` })
     const q = v > 0 ? quantidadeDoObjeto(c.objeto) : null
     if (q) comQtd.push({ q, ref, qual, v, u: v / q.q })
   }
@@ -268,19 +431,26 @@ function filtrar(d, lugar, { desde = '2025-12', agora = Date.now() } = {}) {
     if (x.valor < MIN_ABSURDO || emTudo.has(sem(x.credor))) continue // a mesma empresa em tudo já vai para a Mesa: aqui não repete
     const nomes = ramosDoNome(x.credor), g = ramoDoGasto(x.sub)
     if (!nomes.length || !g || nomes.some((r) => combinam(r, g))) continue
-    achados.push({ destino: 'absurdos', regra: 'fornecedor', fonte: 'pagamentos por tipo de despesa', orgao: x.orgao, credor: x.credor, titulo: `${x.credor}: ${x.sub}`, valor: Math.round(x.valor), ramo_nome: nomes.map((r) => RAMOS[r].rotulo), ramo_pago: RAMOS[g].rotulo,
-      detalhe: `Empresa de ${nomes.map((r) => RAMOS[r].rotulo).join(' e ')} recebeu ${reais(x.valor)} por ${x.sub} de ${x.orgao}.` })
+    // dono 22/12 ("tá indo mais pelo nome"; "não valendo só a palavra"): a empresa pelo nome não vira mais gasto absurdo
+    continue
   }
+  // 6) compra fora da escala do órgão pelo item (dono 22/12: "30 mil rosas por R$ 1 milhão"; "Segue assim"), com o histórico:
+  // previsto, contratado e pago. Número do PNCP que não bate com o que foi contratado ou pago não vira gasto absurdo (fica contado).
+  const escala = d.pncp ? foraDaEscala(d.pncp, { agora }) : { achados: [], nao_bate: 0, sem_vencedor: 0 }
+  achados.push(...escala.achados)
+  // 7) peso do gasto no órgão, pelos pagamentos dia a dia (dono 22/12: "Segue assim"); um sinal a mais sobe o caso
+  achados.push(...pesoNoOrgao(d.itens, { pagos: d.pncp && d.pncp.pagos, contratos, chaveCredor: d.pncp && d.pncp.chaveCredor }))
   // nada se repete: o mesmo achado (regra, órgão, título, contrato) entra uma vez só
   const vistos = new Set()
   const unicos = achados.filter((a) => { const k = `${a.regra}|${sem(a.orgao)}|${sem(a.titulo)}|${a.contrato || ''}`; if (vistos.has(k)) return false; vistos.add(k); return true })
-  unicos.sort((a, b) => (b.valor || 0) - (a.valor || 0) || (b.vezes || 0) - (a.vezes || 0))
+  // dono 22/12: no topo quem junta mais de um sinal; depois o maior valor
+  unicos.sort((a, b) => (b.sinais || 1) - (a.sinais || 1) || (b.valor || 0) - (a.valor || 0) || (b.vezes || 0) - (a.vezes || 0))
   for (const a of unicos) a.id = idDe(a.regra, a.orgao, a.credor || a.titulo, a.mes || a.contrato || a.processo)
   codigosUnicos(unicos)
   // até 600 gastos absurdos e 300 tipos de gasto fora da curva (os maiores; o total fica contado)
   const LIMITE = { absurdos: 600, curva: 300, mesa: 2000 }
   const por = (dest) => unicos.filter((a) => a.destino === dest).slice(0, LIMITE[dest])
-  return { absurdos: por('absurdos'), curva: por('curva'), mesa: por('mesa'), total: unicos.length, total_absurdos: unicos.filter((a) => a.destino === 'absurdos').length, total_curva: unicos.filter((a) => a.destino === 'curva').length, meses: meses.length, diretas: diretas.length, atas: (d.atas || []).length, contratos: contratos.length, meses_itens: Object.keys(d.itens || {}).length }
+  return { absurdos: por('absurdos'), curva: por('curva'), mesa: por('mesa'), total: unicos.length, total_absurdos: unicos.filter((a) => a.destino === 'absurdos').length, total_curva: unicos.filter((a) => a.destino === 'curva').length, meses: meses.length, diretas: diretas.length, atas: (d.atas || []).length, contratos: contratos.length, meses_itens: Object.keys(d.itens || {}).length, escala_nao_bate: escala.nao_bate, escala_sem_vencedor: escala.sem_vencedor }
 }
 
-module.exports = { filtrar, LUXO, FUNCAO, RAMOS, NAO_E_COMPRA, VEZES_CURVA, MIN_CURVA, MIN_ABSURDO, LIMITE_DISPENSA, ramosDoNome, ramoDoGasto, combinam, quantidadeDoObjeto, idDe, codigosUnicos, sem, mediana, medianaSem }
+module.exports = { filtrar, pesoNoOrgao, VEZES_PESO, MIN_FATIA, MIN_PESO, foraDaEscala, itensDoPncp, chaveItem, unidadeDe, orgaoConhecido, VEZES_QTD, VEZES_PRECO_ITEM, MIN_ESCALA, LUXO, FUNCAO, RAMOS, NAO_E_COMPRA, VEZES_CURVA, MIN_CURVA, MIN_ABSURDO, LIMITE_DISPENSA, ramosDoNome, ramoDoGasto, combinam, quantidadeDoObjeto, idDe, codigosUnicos, sem, mediana, medianaSem }
