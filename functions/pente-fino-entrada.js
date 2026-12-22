@@ -37,14 +37,22 @@ function chaveConfere(chave) {
  * do ano?"; o portal publicou out e nov pela metade e dez zerado), todo mês lido há menos de 60 dias do fim dele, porque o
  * Estado ainda lança pagamentos com atraso.
  */
-function mesesParaLer(guardados, agora = Date.now()) {
+// dono 22/12 ("Faz assim"): uma vez por dia o robô relê o ano todo desde dez/2025, para pegar pagamento que o portal mudou para trás
+const RELER_TUDO_HORAS = 20
+function mesesParaLer(guardados, agora = Date.now(), indiceItens = null) {
   const hoje = new Date(agora - 3 * 3600e3)
-  const out = []
+  const todos = [], out = []
   for (let m = 0, total = mesesDoHistorico(hoje); m < total; m++) {
     const mes = new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() - m, 1)).toISOString().slice(0, 7)
+    todos.push(mes)
     const g = (guardados || {})[mes]
     const fim = Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() - m + 1, 1)
     if (m < 2 || !g || !(Number(g.em) >= fim + 60 * 864e5)) out.push(mes)
+  }
+  // a releitura do dia: se algum mês da leitura dia a dia tem mais de 20 horas, todos voltam (o mais antigo manda)
+  if (indiceItens && Object.keys(indiceItens).length) {
+    const ems = todos.map((m) => Number((indiceItens[m] || {}).em) || 0)
+    if (Math.min(...ems) < agora - RELER_TUDO_HORAS * 3600e3) return todos
   }
   return out
 }
@@ -81,7 +89,8 @@ async function tratarPedido(db, chave, b, agora) {
   const base = `pentefino_cache/${INST}`
   if (b.acao === 'meses') {
     const guardados = (await db.ref(`${base}/portal_pagos`).get()).val() || {}
-    return { status: 200, corpo: { meses: mesesParaLer(guardados, agora) } }
+    const indice = (await db.ref(`${base}/portal_itens_indice`).get()).val() || {}
+    return { status: 200, corpo: { meses: mesesParaLer(guardados, agora, indice) } }
   }
   if (b.acao === 'pagos') {
     if (!MES.test(String(b.mes)) || !Array.isArray(b.linhas) || b.linhas.length > 50000) return { status: 400, corpo: { erro: 'mês ou linhas inválidos' } }
@@ -245,4 +254,4 @@ async function leituraDoComputador(db, inst) {
   return { em: c.em, todos }
 }
 
-module.exports = { INST, LISTAS, limparLinha, chaveConfere, mesesParaLer, somarLinhas, somarTipos, entrada, leituraDoComputador, leituraDoFiltro }
+module.exports = { INST, LISTAS, RELER_TUDO_HORAS, limparLinha, chaveConfere, mesesParaLer, somarLinhas, somarTipos, entrada, leituraDoComputador, leituraDoFiltro }
