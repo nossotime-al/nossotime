@@ -627,3 +627,11 @@ button.pf-big { margin: 8px 0 2px; }
   .pf-tela button.pf-big { font-size: 38px; }
 }
 .pf-trilho .pf-apresentar .pf-tr-n, .pf-trilho > button:last-child .pf-tr-n { white-space: nowrap; font-size: 10.5px; letter-spacing: -.1px; }
+/* 22/12 (dono: "não ficou em tela cheia, não ocupa a tela toda nem se ajusta"): em monitor grande o pente-fino inteiro cresce
+   junto com a tela (letra, cartões e botões), sem faixa vazia; as alturas de tela cheia descontam o aumento */
+.pf-tela { --pf-z: 1; min-height: calc(100dvh / var(--pf-z)); }
+@media (min-width: 1700px) { .pf-tela { --pf-z: 1.12; zoom: 1.12; } }
+@media (min-width: 2100px) { .pf-tela { --pf-z: 1.3; zoom: 1.3; } }
+@media (min-width: 2900px) { .pf-tela { --pf-z: 1.6; zoom: 1.6; } }
+.pf-tela .pf-trilho { height: calc(100dvh / var(--pf-z)); }
+@media (min-width: 1400px) { .pf-tela .pf-tri > .pf-gaveta { height: calc(100vh / var(--pf-z)); } }
