@@ -12,6 +12,11 @@ on:
     - cron: '0 16 * * *'
     - cron: '0 23 * * *'
   workflow_dispatch:
+    inputs:
+      amostra:
+        description: 'Só uma amostra do portal do Estado (1 dia de pagamentos e 1 página de contratos), sem gravar nada'
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -36,7 +41,7 @@ jobs:
       - name: Pedir o pente-fino ao Google de São Paulo
         run: |
           gcloud run jobs execute coleta-dados-sp --region=southamerica-east1 --project=timeoperacao-eb6d2 -q \
-            --update-env-vars=FONTES=pente_fino --wait || { echo "Não deu para pedir o pente-fino em São Paulo."; exit 1; }
+            --update-env-vars=${{ inputs.amostra && 'AMOSTRA_PORTAL=1' || 'FONTES=pente_fino' }} --wait || { echo "Não deu para pedir o pente-fino em São Paulo."; exit 1; }
           echo "Pente-fino pedido em São Paulo. O registro aparece em 'Robôs no Google Cloud' > ver."
       # 22/12 (dono: "o portal do Estado está fechando para a coleta"): se o portal de um cliente não abriu nesta
       # rodada, avisa no celular e no WhatsApp do dono na hora, com o motivo exato (pente-fino-conferir.js)
@@ -44,7 +49,7 @@ jobs:
         if: always()
         working-directory: functions
       - name: Conferir se o portal de cada cliente abriu
-        if: always()
+        if: always() && !inputs.amostra
         working-directory: functions
         run: node pente-fino-conferir-rodar.js "$DESDE"
         env:

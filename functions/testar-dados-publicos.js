@@ -1929,7 +1929,9 @@ teste('Tudo dentro do Brasil: botão, WhatsApp, reserva e qualquer fonte nova co
     // 19/12: pni-mes.js é o processo separado que o próprio pni.js abre (fork) dentro da coleta de São Paulo
     'pni-mes',
     // 20/12: coleta-filho.js é o processo separado que o próprio motor (coleta.js, noFilho) abre no job de São Paulo
-    'coleta-filho'])
+    'coleta-filho',
+    // 22/12: portal-amostra.js só roda dentro do job de São Paulo (coleta-sp.sh com AMOSTRA_PORTAL=1; fora dele, sai)
+    'portal-amostra'])
   for (const n of arquivos) {
     const txt = ler(`functions/${n}`)
     for (const m of txt.matchAll(/require\('\.\/([\w-]+)'\)/g)) {
@@ -3398,6 +3400,18 @@ teste('pente-fino, portal de Alagoas por São Paulo (dono 21/12): um mês por ve
   let n = 0
   const r3 = await pt.coletarPortal(lugar, { buscar: async (u, op) => { voltou.push(u); if (u.startsWith('https://') && n++ < 1) throw caiu(); return buscar(u, op) }, agora: Date.parse('2026-12-21T12:00:00Z'), esperas: [0] })
   ok(r3.ok && Object.keys(r3.pagos).length === 13, 'quando a primeira tentativa cai, o portal abre pelo outro endereço e a leitura segue inteira')
+  // 22/12 (dono: "colete uma quantidade pequena de amostra só pra ver se funciona")
+  pedidos.length = 0
+  const am = await pt.coletarPortal(lugar, { buscar, agora: Date.parse('2026-12-21T12:00:00Z'), amostra: true, esperas: [0] })
+  ok(am.ok && Object.keys(am.pagos).length === 1 && pedidos.filter((u) => u.includes('json-despesa-avancada-filtro')).length === 1, 'amostra: 1 dia de pagamentos e 1 página só')
+  const dAm = pedidos.find((u) => u.includes('json-despesa-avancada-filtro'))
+  ok(new URL(dAm).searchParams.get('data_registro_dti_') === '20/12/2026' && new URL(dAm).searchParams.get('data_registro_dtf_') === '20/12/2026', 'a amostra é um dia só (ontem, no horário de Maceió)')
+  const linhasAm = []
+  const sa = await require('./portal-amostra').rodarAmostra({ buscar: async (u, op) => { const x = await buscar(u, op); return x }, log: (t) => linhasAm.push(t) })
+  ok(sa.ok && sa.com_valor === 2 && sa.contratos === 1 && linhasAm.some((t) => /ABRIU/.test(t)), 'a amostra diz se abriu, quantos vieram e se os valores vieram preenchidos')
+  const sh = require('fs').readFileSync(__dirname + '/coleta-sp.sh', 'utf8')
+  ok(/process\.env\.CLOUD_RUN_JOB/.test(require('fs').readFileSync(__dirname + '/portal-amostra.js', 'utf8')), 'a amostra só roda no job de São Paulo (dentro do Brasil)')
+  ok(sh.indexOf('AMOSTRA_PORTAL') > 0 && sh.indexOf('AMOSTRA_PORTAL') < sh.indexOf('node coleta-rodar.js'), 'a amostra roda antes da coleta e não grava nada')
 })
 
 teste('pente-fino, Diário Oficial de AL (dono 21/12): extratos, fiscais, leitura em partes e nada derruba a coleta', async () => {
@@ -3586,6 +3600,43 @@ teste('pente-fino: portal do cliente que não abre avisa o dono na hora (dono 22
   const yml = require('fs').readFileSync(__dirname + '/../.github/workflows/pente-fino.yml', 'utf8')
   ok(/--wait/.test(yml) && /pente-fino-conferir-rodar\.js/.test(yml) && /WHATSAPP_TOKEN/.test(yml) && /if: always\(\)/.test(yml), 'o robô do pente-fino espera a rodada de São Paulo e confere os portais, mesmo se a rodada falhar')
   ok(yml.indexOf('actions/checkout') < yml.indexOf('google-github-actions/auth'), 'o checkout vem antes do login no Google (depois, apagava a credencial)')
+})
+
+teste('pente-fino: contratos do Estado com os nomes de campo do portal de hoje (amostra pelo Chrome do dono, 22/12)', async () => {
+  const ok = (c, m) => assert.ok(c, m)
+  const pt = require('./pente-fino-portal')
+  // linha real do portal em 22/12 (json-despesa-contratos), com tipo_favorecido "PJ" antes do nome
+  const linha = { prazo_contratual: ' DIAS', data_celebracao: '10/02/2026', objeto: '2 SERVIÇOS DE APOIO ADMINISTRATIVO E LIMPEZA E CONSERVAÇÃO', val_total: '335.198,10', tipo_favorecido: 'PJ', data_conclusao: '', ano_exercicio: 2026, hasFile: true, cpf_cnp_favorecido: '07638154000152', data_inicio_vigencia: '10/02/2026', descricao_ug: 'FUNDO ESTADUAL DE DEFESA DO CONSUMIDOR', contrato: '18003407', ug: '540547', nome_favorecido: 'RELUZIR SERVICOS TERCEIRIZADOS LTDA', numero_processo: '540573-287/2018', data_fim_vigencia: '09/02/2027' }
+  const antigo = { ...linha, contrato: '1', data_celebracao: '01/01/2019', data_inicio_vigencia: '01/01/2019', data_fim_vigencia: '31/12/2020' }
+  const resp = (corpo, status = 200) => ({ ok: status < 400, status, json: async () => corpo, text: async () => (typeof corpo === 'string' ? corpo : JSON.stringify(corpo)) })
+  const pedidos = []
+  const buscar = async (url) => {
+    pedidos.push(url)
+    if (url.endsWith('/despesa/despesas-por-contratos/')) return resp('<script>fetch("/despesa/json-despesa-contratos/")</script>')
+    if (url.endsWith('/despesa/consulta-avancada/')) return resp('<input name="visualizar" value="orgao_descricao"><input name="visualizar" value="nome_favorecido"><input name="valor" value="pago">')
+    if (/despesas-por-(favorecido|credor)/.test(url)) return resp('', 404)
+    if (url.includes('json-despesa-avancada-filtro')) {
+      if (new URL(url).searchParams.getAll('visualizar').includes('credor_descricao')) return resp('erro', 500)
+      return resp({ total: 1, rows: Number(new URL(url).searchParams.get('offset')) ? [] : [{ codigo_favorecido: '07638154000152', nome_favorecido: 'RELUZIR SERVICOS TERCEIRIZADOS LTDA', orgao_descricao: 'SECRETARIA DE ESTADO DA SAUDE', valor_pago: '816.310,98' }] })
+    }
+    if (url.includes('json-despesa-contratos')) return url.includes('?limit') ? resp({ total: 2, rows: new URL(url).searchParams.get('offset') === '0' ? [linha, antigo] : [] }) : resp('erro', 500)
+    throw new Error('endereço inesperado ' + url)
+  }
+  const c = pt.contratoAL ? pt.contratoAL(linha) : null
+  const r = await pt.coletarPortal({ tipo: 'estado', codigo: '27', uf: 'AL', nome: 'Alagoas' }, { buscar, agora: Date.parse('2026-12-21T12:00:00Z'), credorGuardado: 'credor_descricao', esperas: [0] })
+  ok(r.ok && r.campo_credor === 'nome_favorecido', 'usa o campo do credor que a página mostra hoje (nome_favorecido), não o guardado de antes')
+  const pago = Object.values(r.pagos)[0].linhas[0]
+  ok(pago && pago.valor === 816310.98, 'o valor pago vem de valor_pago')
+  const k = r.contratos[0]
+  ok(r.contratos.length === 1 && k.valor === 335198.1 && k.orgao === 'FUNDO ESTADUAL DE DEFESA DO CONSUMIDOR' && /^RELUZIR/.test(k.credor) && /CNPJ 07638154000152/.test(k.credor) && k.numero === '18003407', 'contrato: valor, órgão, empresa com CNPJ e número certos (antes vinha valor zero e credor "PJ")')
+  ok(k.assinado === '2026-02-10' && k.fim === '2027-02-09' && k.fiscal_desconhecido, 'datas em aaaa-mm-dd; sem campo de fiscal no portal, não acusa "sem fiscal"')
+  ok(r.antigos.length === 1 && !r.campos_mudaram, 'contrato que acabou antes de dez/2025 fica só para conferir pagamentos')
+  ok(pedidos.filter((u) => u.includes('json-despesa-contratos')).every((u) => !/ano=|data_registro/.test(u)), 'contratos: lê sem filtro primeiro (com filtro o portal dá erro 500)')
+  // trava: se o portal mudar os nomes de novo, a rodada avisa
+  const mudou = await pt.coletarPortal({ tipo: 'estado', codigo: '27', uf: 'AL', nome: 'Alagoas' }, { buscar: async (u, op) => u.includes('json-despesa-contratos') && u.includes('?limit') ? resp({ total: 12, rows: new URL(u).searchParams.get('offset') === '0' ? Array.from({ length: 12 }, (_, i) => ({ contrato: String(i), nome_favorecido: 'X LTDA', outro_valor: '1,00', outro_orgao: 'Y' })) : [] }) : buscar(u, op), agora: Date.parse('2026-12-21T12:00:00Z'), esperas: [0] })
+  ok(/12 de 12 contratos sem valor/.test(mudou.campos_mudaram || ''), 'contratos sem valor ou sem órgão viram aviso de campos mudados')
+  const { problemasDaRodada } = require('./pente-fino-conferir')
+  ok(problemasDaRodada({ al: { lugar: { nome: 'Alagoas' }, portal: { ...pt.vigia({ ...mudou, tentado_em: 5 }, null) } } }, 1).some((p) => /mudou o nome dos campos/.test(p.titulo)), 'e o dono é avisado no WhatsApp na hora')
 })
 
 teste('gasto do Estado (dono 21/12): consulta mês a mês, porque o ano inteiro de uma vez derrubava a coleta', async () => {

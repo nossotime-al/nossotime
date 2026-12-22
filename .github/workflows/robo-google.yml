@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       acao:
-        description: 'instalar | testar (varredura agora, sem avisar) | testar-rotina | ver | ligar | pausar | medir (uso do grátis) | cancelar (para as varreduras em andamento)'
+        description: 'instalar | testar (varredura agora, sem avisar) | testar-rotina | ver | ligar | pausar | medir (uso do grátis) | cancelar (para as varreduras em andamento) | cancelar-coleta (para a coleta de São Paulo em andamento)'
         default: 'ver'
       execucao:
         description: 'Ver o registro desta rodada (opcional)'
@@ -82,6 +82,13 @@ jobs:
         run: |
           for e in $(gcloud run jobs executions list --job=varredura-google --region="$REGIAO" --project="$PROJETO" --filter='NOT status.completionTime:*' --format='value(name)'); do
             gcloud run jobs executions cancel "$e" --region="$REGIAO" --project="$PROJETO" -q && echo "cancelada: $e"
+          done
+      # 22/12 (dono pediu amostra em vez da coleta completa): para a rodada de São Paulo que está em andamento
+      - name: Cancelar a coleta de São Paulo em andamento
+        if: inputs.acao == 'cancelar-coleta'
+        run: |
+          for e in $(gcloud run jobs executions list --job=coleta-dados-sp --region=southamerica-east1 --project="$PROJETO" --filter='NOT status.completionTime:*' --format='value(name)'); do
+            gcloud run jobs executions cancel "$e" --region=southamerica-east1 --project="$PROJETO" -q && echo "cancelada: $e"
           done
       - name: Ligar
         if: inputs.acao == 'ligar'
