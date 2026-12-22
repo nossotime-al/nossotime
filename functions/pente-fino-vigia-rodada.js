@@ -35,7 +35,21 @@ function decidirRodada(ultima, marca, agora = Date.now()) {
   return { disparar: false, avisar: false, rodada, vezes, motivo: `a rodada das ${hora} já foi pedida de novo (${vezes}x)` }
 }
 
-module.exports = { decidirRodada, rodadaDevida }
+/**
+ * 22/12 (dono: "enquanto meu computador tiver ligado ele vai revendo e filtrando de novo"): pede uma rodada quando o robô do
+ * computador mandou leitura nova depois da última rodada gravada. Espera 10 minutos sem leitura nova (o robô terminou o
+ * ciclo), não pede de novo enquanto uma rodada pedida assim pode estar rodando (90 min) e deixa para as rodadas fixas das 6h, 13h e 20h.
+ */
+function pedirPorLeitura(leituraNova, ultima, pedidoEm, agora = Date.now()) {
+  const l = Number(leituraNova) || 0
+  if (!l || l <= (Number(ultima) || 0)) return { disparar: false, motivo: 'nenhuma leitura nova do computador depois da última rodada' }
+  if (agora - l < 10 * 60e3) return { disparar: false, motivo: 'o robô do computador ainda está mandando a leitura' }
+  if ((Number(pedidoEm) || 0) > agora - 90 * 60e3) return { disparar: false, motivo: 'já pedi uma rodada pela leitura nova há pouco' }
+  if (HORAS_UTC.includes(new Date(agora).getUTCHours())) return { disparar: false, motivo: 'a rodada fixa desta hora já cobre a leitura nova' }
+  return { disparar: true, motivo: 'leitura nova do computador do dono: pedi uma rodada para o filtro rodar de novo' }
+}
+
+module.exports = { decidirRodada, rodadaDevida, pedirPorLeitura }
 
 if (require.main === module) {
   const admin = require('firebase-admin')
@@ -54,6 +68,13 @@ if (require.main === module) {
     console.log(`vigia das rodadas do pente-fino: ${d.motivo} (última gravada ${ultima ? new Date(ultima).toISOString() : 'nunca'})`)
     if (d.disparar) await ref.set({ rodada: d.rodada, vezes: d.vezes, em: Date.now() })
     if (d.avisar) await require('./dono-aviso').avisarDono('Pente-fino: rodada não rodou', `${d.motivo[0].toUpperCase()}${d.motivo.slice(1)}. O sistema pediu sozinho e confere de novo na próxima hora.`, 'pente-fino-rodada').catch((e) => console.log('aviso falhou:', String(e.message).slice(0, 120)))
+    // leitura nova do computador do dono: o filtro roda de novo (só se a vigia acima não pediu já)
+    if (!d.disparar) {
+      const [nova, pedido] = await Promise.all(['leitura_nova', 'por_leitura'].map((k) => db.ref(`pentefino_rodada/${k}`).get().then((x) => x.val())))
+      const p = pedirPorLeitura(nova, ultima, pedido, Date.now())
+      console.log(`leitura do computador: ${p.motivo}`)
+      if (p.disparar) { await db.ref('pentefino_rodada/por_leitura').set(Date.now()); d.disparar = true }
+    }
     if (d.disparar) console.log('DISPARAR')
     process.exit(0)
   })().catch((x) => { console.error(String(x.message || x).slice(0, 300)); process.exit(1) })

@@ -63,8 +63,19 @@ function somarLinhas(linhas) {
   return [...m.values()].map((x) => ({ ...x, valor: Math.round(x.valor * 100) / 100 }))
 }
 
-/** Trata um pedido do robô. Devolve { status, corpo }. db = admin.database(). */
+/**
+ * Trata um pedido do robô. Devolve { status, corpo }. db = admin.database().
+ * 22/12 (dono: "Ele não tem que passar de novo amanhã... enquanto meu computador tiver ligado ele vai revendo e filtrando
+ * de novo"): toda leitura nova gravada marca pentefino_rodada/leitura_nova; a rotina do Google, de hora em hora, pede uma
+ * rodada do pente-fino (o filtro inteiro) quando a leitura nova é mais nova que a última rodada (pente-fino-vigia-rodada.js).
+ */
 async function entrada(db, chave, b, agora = Date.now()) {
+  const r = await tratarPedido(db, chave, b, agora)
+  if (r.status === 200 && b && b.acao !== 'meses' && b.acao !== 'estado') await db.ref('pentefino_rodada/leitura_nova').set(agora)
+  return r
+}
+
+async function tratarPedido(db, chave, b, agora) {
   if (!chaveConfere(chave)) return { status: 401, corpo: { erro: 'chave do robô não confere' } }
   if (!b || b.inst !== INST) return { status: 400, corpo: { erro: 'cliente inválido' } }
   const base = `pentefino_cache/${INST}`
