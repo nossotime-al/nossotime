@@ -2,7 +2,7 @@ name: Foto da Mesa (temporário)
 on:
   pull_request:
     paths: ['scripts/foto-pente/**', 'src/telas/PenteFino.tsx', 'src/telas/pente-fino.css']
-permissions: { contents: read }
+permissions: { contents: write }
 jobs:
   foto:
     runs-on: ubuntu-latest
@@ -21,5 +21,7 @@ jobs:
           (cd /tmp/site && python3 -m http.server 4173 >/dev/null 2>&1 &)
           sleep 2
           cp scripts/foto-pente/foto.mjs /tmp/pw/ && node /tmp/pw/foto.mjs
-      - uses: actions/upload-artifact@v4
-        with: { name: fotos, path: /tmp/fotos }
+      - name: Guardar as fotos num ramo só delas
+        run: |
+          cd /tmp/fotos && git init -q -b fotos && git add . && git -c user.name=robo -c user.email=robo@nossotime.site commit -qm "fotos ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" fotos:refs/heads/fotos/mesa-triagem
