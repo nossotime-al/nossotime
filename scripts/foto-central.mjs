@@ -9,7 +9,9 @@ const demo = require('./demo.js')
 const { chromium } = await import('playwright')
 
 const NS = 'timeoperacao-eb6d2-default-rtdb'
-admin.initializeApp({ projectId: 'timeoperacao-eb6d2', databaseURL: `http://127.0.0.1:9000?ns=${NS}` })
+process.env.FIREBASE_AUTH_EMULATOR_HOST ||= '127.0.0.1:9099'
+process.env.FIREBASE_DATABASE_EMULATOR_HOST ||= '127.0.0.1:9000'
+admin.initializeApp({ projectId: 'timeoperacao-eb6d2', databaseURL: `http://127.0.0.1:9000?ns=${NS}`, credential: { getAccessToken: async () => ({ access_token: 'owner', expires_in: 3600 }) } })
 const db = admin.database()
 demo.usarLogin(() => admin.auth())
 const DIA = 864e5, agora = Date.now()
