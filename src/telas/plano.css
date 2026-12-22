@@ -147,3 +147,4 @@
 .pl-linha-l.sel { background: color-mix(in srgb, var(--acento) 12%, transparent); outline: 1px solid color-mix(in srgb, var(--acento) 45%, transparent); border-radius: 10px }
 .pl-extras { display: grid; grid-template-columns: 1fr 1fr; gap: 14px }
 @media (max-width: 1150px) { .pl-extras { grid-template-columns: 1fr } }
+@container gs (max-width: 1150px) { .pl-com-painel { grid-template-columns: 1fr } .pl-lado { position: static } .pl-extras { grid-template-columns: 1fr } }

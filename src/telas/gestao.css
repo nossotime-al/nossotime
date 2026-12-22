@@ -1,6 +1,6 @@
 /* Central da gestão, desenho Sala de Situação (dono 22/12). Tela grande. Cores só pelas variáveis do app: a mesma tela
    fica certa e legível no Cockpit, no Aurora e no Marca (nenhuma cor fixa: trava em scripts/travas.mjs). */
-.gs { display: grid; gap: 16px; max-width: 1560px; margin: 0 auto; padding: 4px 0 28px; color: var(--texto) }
+.gs { container: gs / inline-size; display: grid; gap: 16px; max-width: 1560px; margin: 0 auto; padding: 4px 0 28px; color: var(--texto) }
 .gs :is(button, input, select, [tabindex]):focus-visible { outline: 2px solid var(--acento); outline-offset: 2px }
 .gs-mut { color: var(--suave); font-size: 12.5px }
 .gs-vazio { padding: 18px 4px }
@@ -67,13 +67,13 @@
 .gs-abas button:hover { color: var(--texto) }
 .gs-abas button.on { background: var(--primario); color: var(--primario-t) }
 .gs-rodape { margin: 0; text-align: center }
-@media (max-width: 1200px) { .gs-topo { grid-template-columns: 1fr auto } .gs-busca { max-width: none } .gs-abas { justify-self: start; grid-column: 1 / -1; overflow-x: auto } }
+@container gs (max-width: 1100px) { .gs-topo { grid-template-columns: 1fr auto } .gs-busca { max-width: none } .gs-abas { justify-self: start; grid-column: 1 / -1; overflow-x: auto } }
 
 /* Situação */
 .gs-sit { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(360px, 1.15fr) minmax(320px, 1fr); gap: 16px }
 .gs-30 { grid-column: 1 / -1 }
-@media (max-width: 1180px) { .gs-sit { grid-template-columns: 1fr 1fr } .gs-dec { grid-column: 1 / -1 } }
-@media (max-width: 760px) { .gs-sit { grid-template-columns: 1fr } }
+@container gs (max-width: 1150px) { .gs-sit { grid-template-columns: 1fr 1fr } .gs-dec { grid-column: 1 / -1 } }
+@container gs (max-width: 620px) { .gs-sit { grid-template-columns: 1fr } }
 .gs-indice-l { display: flex; gap: 18px; align-items: center; margin-top: 10px }
 .gs-indice-anel { position: relative; display: grid; place-items: center }
 .gs-indice-anel > b { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -62%); font-size: 46px; line-height: 1 }
@@ -150,7 +150,7 @@
 .gs-prom-i .gs-trilha { grid-column: 2; grid-row: 1 / span 2 }
 .gs-prom-i em { grid-column: 3; grid-row: 1 / span 2; font-style: normal; font-weight: 800; font-size: 13px }
 .gs-prom-i .gs-x { grid-column: 4; grid-row: 1 / span 2 }
-@media (max-width: 900px) { .gs-prom-f, .gs-ind-l { grid-template-columns: 1fr } .gs-prom-i { grid-template-columns: 1fr auto } .gs-prom-i .gs-trilha { grid-column: 1; grid-row: auto } .gs-prom-i em { grid-column: 2; grid-row: auto } }
+@container gs (max-width: 760px) { .gs-prom-f, .gs-ind-l { grid-template-columns: 1fr } .gs-prom-i { grid-template-columns: 1fr auto } .gs-prom-i .gs-trilha { grid-column: 1; grid-row: auto } .gs-prom-i em { grid-column: 2; grid-row: auto } }
 
 /* quadro e lista (aba Plano) */
 .gs-quadro { display: grid; grid-template-columns: repeat(5, minmax(170px, 1fr)); gap: 10px; overflow-x: auto }
@@ -174,7 +174,7 @@
 
 /* Dinheiro */
 .gs-din { display: grid; grid-template-columns: 1.25fr 1fr; gap: 16px }
-@media (max-width: 1100px) { .gs-din { grid-template-columns: 1fr } }
+@container gs (max-width: 900px) { .gs-din { grid-template-columns: 1fr } }
 .gs-tres { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 12px 0 8px }
 .gs-tres > div { background: var(--chip); border: 1px solid var(--linha); border-radius: 12px; padding: 10px 12px; display: grid; gap: 2px }
 .gs-tres small { color: var(--suave); font-size: 11px }
@@ -202,7 +202,7 @@
 
 /* Riscos */
 .gs-ris { display: grid; grid-template-columns: minmax(380px, 520px) 1fr; gap: 16px; align-items: start }
-@media (max-width: 1100px) { .gs-ris { grid-template-columns: 1fr } }
+@container gs (max-width: 900px) { .gs-ris { grid-template-columns: 1fr } }
 .gs-mat { display: grid; grid-template-columns: 22px repeat(5, 1fr); grid-template-rows: repeat(5, 1fr) auto; gap: 6px; aspect-ratio: 1.05; margin-top: 6px }
 .gs-mat-y { grid-row: 1 / span 5; grid-column: 1; writing-mode: vertical-rl; transform: rotate(180deg); text-align: center; color: var(--suave); font-size: 11px; font-weight: 700 }
 .gs-mat-x { grid-column: 2 / -1; text-align: center; color: var(--suave); font-size: 11px; font-weight: 700 }
@@ -214,11 +214,11 @@
 .gs-risco small { display: block; color: var(--suave); font-size: 12px; margin-top: 2px }
 .gs-resp { margin: 6px 0 4px; font-size: 12.5px; font-weight: 700 }
 .gs-resp-f { display: grid; grid-template-columns: 2fr 1.2fr auto auto auto; gap: 8px; margin-top: 8px }
-@media (max-width: 900px) { .gs-resp-f { grid-template-columns: 1fr } }
+@container gs (max-width: 760px) { .gs-resp-f { grid-template-columns: 1fr } }
 
 /* Território */
 .gs-ter { display: grid; grid-template-columns: 1.5fr 1fr; gap: 16px; align-items: start }
-@media (max-width: 1100px) { .gs-ter { grid-template-columns: 1fr } }
+@container gs (max-width: 900px) { .gs-ter { grid-template-columns: 1fr } }
 .gs-mapa { width: 100%; height: auto; max-height: 560px; display: block }
 .gs-mun { fill: color-mix(in srgb, var(--acento) 10%, var(--cartao)); stroke: var(--linha); stroke-width: .8 }
 .gs-pin { cursor: pointer; color: var(--cor) }
@@ -239,7 +239,7 @@
 
 /* Relatórios */
 .gs-rel { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start }
-@media (max-width: 1100px) { .gs-rel { grid-template-columns: 1fr } }
+@container gs (max-width: 900px) { .gs-rel { grid-template-columns: 1fr } }
 .gs-rel h3 { margin: 0 0 10px; font-size: 16px }
 .gs-pauta { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 10px; text-align: left; border: 1px solid var(--linha); background: var(--chip); color: var(--texto); font: inherit; border-radius: 12px; padding: 11px 14px; margin-bottom: 8px; cursor: pointer }
 .gs-pauta b { display: block; font-size: 13.5px }
