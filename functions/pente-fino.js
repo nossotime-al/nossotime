@@ -526,11 +526,11 @@ async function tratar(req, res) {
     if (!u) return res.status(401).json({ erro: 'Entre de novo no app.' })
     const b = req.body || {}
     if (!idOk(b.inst) || !idOk(b.org)) return res.status(400).json({ erro: 'Pedido inválido.' })
-    if (typeof b.pin !== 'string' || !/^\d{6}$/.test(b.pin)) return res.status(400).json({ erro: 'Digite os 6 números da senha.' })
+    if ((typeof b.pin !== 'string' || !/^\d{6}$/.test(b.pin)) && !u.espelho) return res.status(400).json({ erro: 'Digite os 6 números da senha.' }) // dentro da entrada pelo Time ADM, sem senha
     const db = admin.database()
     const c = await cargo(db, u, b.inst, b.org)
     if (!c) throw erro(403, 'Esta página é exclusiva. Seu acesso não abre esta página.')
-    await conferirPin(db, donoDaSenha(u), b.pin)
+    await require('./apagar').conferirSenhaDe(db, u, b.pin)
     const pf = (await db.ref(`pentefino/${b.inst}`).get()).val()
     if (!pf) return res.json({ vazio: true, quem: c.quem })
     const v = recortar(pf, c.area)

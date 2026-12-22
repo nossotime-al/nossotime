@@ -72,13 +72,13 @@ function painelPadrao(c, padrao) {
 
 async function padrao(db, u, pin, inst, perfil) {
   if (!idOk(inst) || !PERFIS.includes(perfil)) throw erro(400, 'Pedido inválido.')
-  await conferirPin(db, donoDaSenha(u), pin)
+  await require('./apagar').conferirSenhaDe(db, u, pin)
   const [sc, sp] = await Promise.all([db.ref(`paineis/${u.uid}`).get(), db.ref(`instituicoes/${inst}/config/painel_padrao/${perfil}`).get()])
   await db.ref(`paineis/${u.uid}`).set(painelPadrao(sc.val(), sp.val()))
   return { ok: true }
 }
 async function padraoSala(db, u, pin) {
-  await conferirPin(db, donoDaSenha(u), pin)
+  await require('./apagar').conferirSenhaDe(db, u, pin)
   await db.ref(`paineis/${u.uid}`).update({ sala: null, sala_max: null })
   return { ok: true }
 }
@@ -99,8 +99,8 @@ async function tratar(req, res) {
     const db = admin.database()
     if (b.acao === 'criar') return res.json(await criar(db, u, b.pin))
     if (b.acao === 'trocar') return res.json(await trocar(db, u, b.atual, b.nova))
-    if (!pinOk(b.pin)) return res.status(400).json({ erro: 'Digite os 6 números da senha.' })
-    if (b.acao === 'conferir') { await conferirPin(db, donoDaSenha(u), b.pin); return res.json({ ok: true }) }
+    if (!pinOk(b.pin) && !u.espelho) return res.status(400).json({ erro: 'Digite os 6 números da senha.' }) // dentro da entrada pelo Time ADM, sem senha
+    if (b.acao === 'conferir') { await require('./apagar').conferirSenhaDe(db, u, b.pin); return res.json({ ok: true }) }
     if (b.acao === 'padrao') return res.json(await padrao(db, u, b.pin, b.inst, b.perfil))
     if (b.acao === 'padraoSala') return res.json(await padraoSala(db, u, b.pin))
     return res.status(400).json({ erro: 'Pedido inválido.' })

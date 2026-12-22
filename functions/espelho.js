@@ -137,8 +137,7 @@ functions.http('entrarComo', async (req, res) => {
     if (corpo.acao === 'pin') {
       const e = espelhoValido(u)
       if (!e) return res.status(403).json({ erro: 'A entrada como outra pessoa terminou. Volte ao Time ADM.' })
-      if (!pinOk(corpo.pin)) return res.status(400).json({ erro: 'Digite os 6 números da senha.' })
-      await conferirPin(db, e.por, corpo.pin)
+      // dono 22/12: dentro da entrada pelo Time ADM nada pede senha
       return res.json({ ok: true })
     }
     return res.status(400).json({ erro: 'Pedido inválido.' })
