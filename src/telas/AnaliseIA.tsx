@@ -67,10 +67,14 @@ export function BotoesAnalise({ quadro, nomeQuadro, area, ir }: { quadro: string
     if (ultima && hoje(ultima.em)) { marcarVista(escopo, quadro, ultima.em); setAberta('analise') } else void gerar()
   }
   const liberada = Boolean(vista)
+  // dono 22/12: botão "selo luminoso" (proposta A). Nome completo fica no leitor de tela; a data da última vai no balão do mouse.
+  const deHoje = Boolean(ultima && hoje(ultima.em))
+  const nova = deHoje && !ocupado && (vista ?? 0) < (ultima?.em ?? 0)
+  const nome = ocupado ? 'Analisando…' : deHoje ? 'Ver a análise do time de hoje' : 'Veja a análise do time'
   return (
     <div className="ai-botoes ai-topo">
-      <button className="ai-bt p" disabled={ocupado || analises === null} onClick={veja} title={AJUDA.analise}>
-        <Icone n="ia" t={18} /><span>{ocupado ? 'Analisando…' : ultima && hoje(ultima.em) ? 'Ver a análise de hoje' : 'Veja a análise do time'}{ultima && !hoje(ultima.em) && !ocupado && <small>Última: {dia(ultima.em)}</small>}</span>
+      <button className="ai-bt ai-selo" disabled={ocupado || analises === null} aria-busy={ocupado} onClick={veja} aria-label={nome} title={AJUDA.analise + (ultima ? ` Última: ${dia(ultima.em)}.` : '')}>
+        <span className="ai-selo-ic"><Icone n="ia" t={16} /></span>{nova && <i className="ai-selo-nova" aria-hidden="true" />}<span>{ocupado ? 'Analisando…' : 'Análise do time'}</span>
       </button>
       <button className={'ai-bt g' + (liberada ? '' : ' trava')} disabled={!liberada || !ultima} onClick={() => setAberta('reuniao')} title={liberada ? AJUDA['reuniao-tecnicos'] : 'Reunião com o time de técnicos: libera depois que você abrir a análise deste quadro'} aria-label="Reunião com o time de técnicos">
         <Icone n={liberada ? 'equipe' : 'cadeado'} t={17} /><span>Reunião</span>
