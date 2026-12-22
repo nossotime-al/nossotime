@@ -4,7 +4,7 @@ name: Publicar funções da senha e da entrada pelo Time ADM
 on:
   push:
     branches: [main]
-    paths: [functions/apagar.js, functions/senha.js, functions/pente-fino.js, functions/espelho.js, functions/publicar-acoes.sh]
+    paths: [functions/apagar.js, functions/senha.js, functions/pente-fino.js, functions/espelho.js, functions/publicar-acoes.sh, .github/workflows/publicar-funcoes-senha.yml]
 permissions:
   contents: read
 concurrency:
