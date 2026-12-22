@@ -22,6 +22,7 @@ jobs:
         env:
           FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
           ALVOS: ${{ inputs.alvos }}
+          ATIVAR: secretaria-executiva-maceio
       - if: always()
         run: |
           mkdir -p /tmp/r && cp /tmp/resultado.txt /tmp/r/ 2>/dev/null || echo sem > /tmp/r/resultado.txt

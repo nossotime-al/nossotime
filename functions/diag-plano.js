@@ -18,6 +18,8 @@ const inst = (c) => c.instituicao ? c.instituicao : c.id === 'semed-maceio' ? 'p
     for (const f of filhos) if (f !== 'config') n[f] = (await raso(`orgaos/${o}/${f}`)).length
     log('dados', o, JSON.stringify(n))
   }
+  // Dono 22/12 ("Aprovado e pode publicar"): Secretaria Executiva de Maceió passa a Ativo
+  if (process.env.ATIVAR) { await db.ref(`timeadm/clientes/${process.env.ATIVAR}/status`).set('ativo'); await db.ref(`orgaos/${process.env.ATIVAR}/config/suspenso`).set(false); log('ATIVADO', process.env.ATIVAR, (await db.ref(`timeadm/clientes/${process.env.ATIVAR}/status`).once('value')).val()) }
   for (const id of alvos) {
     const c = ap[id]; if (!c) { log('NAO ESTA NA LIXEIRA', id); continue }
     const { apagado_em: _a, ...cli } = c
