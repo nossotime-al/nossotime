@@ -3745,7 +3745,7 @@ teste('pente-fino: entrada protegida do robô do computador do dono (dono 22/12:
   ok(/req\.get\('X-Robo-Chave'\)/.test(src) && src.indexOf("req.get('X-Robo-Chave')") < src.indexOf('verifyIdToken'), 'a função penteFino aceita o robô pela chave, antes de pedir login e senha do app')
   ok(/leituraDoComputador\(db, inst\)/.test(src) && /pt && !pt\.ok/.test(src), 'quando São Paulo não abre o portal, a rodada usa a leitura do computador do dono')
   const ps = require('fs').readFileSync(__dirname + '/../robo-computador/robo-portal-al.ps1', 'utf8')
-  ok(/X-Robo-Chave/.test(ps) && /chave\.txt/.test(ps) && !/[A-Za-z0-9_-]{43}/.test(ps.replace(/https?:\/\/\S+/g, '')), 'o robô do computador lê a chave do arquivo dele, nunca do código')
+  ok(/X-Robo-Chave/.test(ps) && /chave\.txt/.test(ps) && !/[A-Za-z0-9_-]{43}/.test(ps.replace(/https?:\/\/\S+/g, '').replace(/\$CHAVE_PUBLICA = '<RSAKeyValue>[^']*'/, '')), 'o robô do computador lê a chave do arquivo dele, nunca do código')
   ok(/json-despesa-contratos\/\?limit=500/.test(ps) && /nome_favorecido/.test(ps) && /valor_pago/.test(ps), 'o robô usa os campos do portal de hoje')
   const bat = require('fs').readFileSync(__dirname + '/../robo-computador/instalar.bat', 'utf8')
   ok(/Programs\\Startup/.test(bat) && !/schtasks \/Create/.test(bat) && /RandomNumberGenerator/.test(bat) && /Get-FileHash -Algorithm SHA256/.test(bat), 'sem horário (dono 22/12): o robô roda quando o Windows abre, sem Agendador e sem administrador; a chave nasce no computador do dono')
@@ -4149,6 +4149,35 @@ teste('pente-fino: "1ª renovação" não vira quantidade no preço por unidade 
   assert.strictEqual(fl.quantidadeDoObjeto('SERVIÇOS DE MELHORIAS DA MOBILIDADE NAS VIAS URBANAS DA REGIÃO NORTE DO ESTADO DE ALAGOAS. - 1ª RENOVAÇÃO'), null, 'ordinal e renovação não são quantidade')
   assert.strictEqual(fl.quantidadeDoObjeto('LOCAÇÃO DE VEÍCULOS - 2A PRORROGAÇÃO'), null, 'prorrogação não é item')
   assert.strictEqual((fl.quantidadeDoObjeto('AQUISIÇÃO DE 35 UNIDADES DE VEÍCULOS TIPO FURGÃO') || {}).q, 35, 'quantidade de verdade continua lida')
+})
+
+teste('robô do computador se atualiza sozinho só com versão assinada (dono 22/12: "Faz assim")', async () => {
+  const fs = require('fs'), crypto = require('crypto')
+  const ps = fs.readFileSync(__dirname + '/../robo-computador/robo-portal-al.ps1', 'utf8')
+  assert.ok(/\$CHAVE_PUBLICA = '<RSAKeyValue><Modulus>[A-Za-z0-9+\/=]{300,}<\/Modulus><Exponent>AQAB<\/Exponent><\/RSAKeyValue>'/.test(ps), 'o robô tem só a chave pública')
+  assert.ok(!/PRIVATE KEY|<D>|<P>|<Q>/.test(ps), 'nenhuma parte da chave privada no robô')
+  assert.ok(/\$rsa\.VerifyData\(\$novo, 'SHA256', \$assin\)/.test(ps) && /if \(-not \$ok -or \(Sha256Hex \$novo\) -ne \[string\]\$r\.versao\)/.test(ps) && /Move-Item -LiteralPath \$tmp -Destination \$script -Force/.test(ps), 'só troca o arquivo quando a assinatura e o resumo batem')
+  assert.ok(/acao = 'versao'/.test(ps) && /\n    Atualiza\n/.test(ps), 'confere a versão a cada ciclo')
+  const src = fs.readFileSync(__dirname + '/pente-fino-entrada.js', 'utf8')
+  assert.ok(/b\.acao === 'versao'/.test(src) && /pentefino_robo\/versao/.test(src) && /b\.acao !== 'versao'\)/.test(src), 'a entrada entrega a versão assinada e não conta como leitura nova')
+  const wf = fs.readFileSync(__dirname + '/../.github/workflows/robo-assinar.yml', 'utf8'), as = fs.readFileSync(__dirname + '/../scripts/robo-assinar.mjs', 'utf8')
+  assert.ok(/secrets\.ROBO_ASSINATURA/.test(wf) && /robo-computador\/robo-portal-al\.ps1/.test(wf) && /sign\('sha256', arquivo/.test(as), 'o robô de publicação assina com o segredo a cada mudança do robô')
+  // a assinatura do Node (RSA, SHA-256, PKCS#1 v1.5) é a que o .NET confere
+  const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 })
+  const d = Buffer.from('teste'), sig = crypto.sign('sha256', d, privateKey)
+  assert.ok(crypto.verify('sha256', d, publicKey, sig) && !crypto.verify('sha256', Buffer.from('teste!'), publicKey, sig), 'assinatura confere e recusa arquivo mexido')
+  // a chave do gerar-chave.bat vem no formato do Windows (<RSAKeyValue>); o robô de publicação lê esse formato e confere com a chave do robô
+  const { chavePrivada, chavePublicaDoRobo } = await import('../scripts/robo-chave.mjs')
+  const j = privateKey.export({ format: 'jwk' }), x = (v) => Buffer.from(v, 'base64url').toString('base64')
+  const xml = `<RSAKeyValue><Modulus>${x(j.n)}</Modulus><Exponent>${x(j.e)}</Exponent><P>${x(j.p)}</P><Q>${x(j.q)}</Q><DP>${x(j.dp)}</DP><DQ>${x(j.dq)}</DQ><InverseQ>${x(j.qi)}</InverseQ><D>${x(j.d)}</D></RSAKeyValue>`
+  const robo = `$CHAVE_PUBLICA = '<RSAKeyValue><Modulus>${x(j.n)}</Modulus><Exponent>${x(j.e)}</Exponent></RSAKeyValue>'`
+  const s2 = crypto.sign('sha256', Buffer.from(robo), chavePrivada(xml))
+  assert.ok(crypto.verify('sha256', Buffer.from(robo), chavePublicaDoRobo(robo), s2), 'chave do Windows assina e a chave do robô confere')
+  assert.ok(chavePublicaDoRobo(ps), 'a chave pública do robô de verdade é lida')
+  assert.ok(/verify\('sha256', arquivo, chavePublicaDoRobo/.test(as) && /process\.exit\(1\)/.test(as), 'publicação para se a assinatura não bater com a chave do robô')
+  const gk = fs.readFileSync(__dirname + '/../robo-computador/gerar-chave.bat', 'utf8')
+  const gps = Buffer.from(gk.match(/-EncodedCommand (\S+)/)[1], 'base64').toString('utf16le')
+  assert.ok(/ToXmlString\(\$true\)/.test(gps) && /Clipboard\]::SetText\(\$privada\)/.test(gps) && !/Write-Host[^\n]*\$privada|WriteAllText\([^\n]*\$privada|Out-File/.test(gps), 'a chave secreta só vai para a área de transferência, nunca para a tela ou arquivo')
 })
 
 ;(async () => {

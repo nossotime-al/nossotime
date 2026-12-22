@@ -5,6 +5,8 @@
 # Ao ligar, pergunta ao Nosso Time qual foi a ultima leitura de cada parte e le so o que falta (meses que faltaram,
 # mais o mes atual e o anterior, que ainda recebem pagamentos). Listas sem data (contratos, contratacoes diretas,
 # usos de ata, restos a pagar, emendas, convenios, imoveis, mobiliario) sao lidas uma vez por dia.
+# Dono 22/12 ("Faz assim"): a cada ciclo ele confere no Nosso Time se ha versao nova e se troca sozinho, so aceitando a
+# versao assinada pelo Nosso Time (assinatura conferida com a chave publica abaixo; se nao bater, fica com a atual e anota).
 # Nao mexe em nada do computador alem da pasta do robo. O registro fica em robo-portal-al.log, na mesma pasta.
 param([switch]$AoLigar, [switch]$Ciclos, [switch]$UmCiclo)
 $ErrorActionPreference = 'Stop'
@@ -122,6 +124,26 @@ function LerMesDiaADia($mes) {
   Anota "dia a dia $mes`: $nLinhas linhas, $($resp.itens) combinacoes, $($resp.pagos) empresas por orgao, total $($resp.total)"
 }
 
+# ---- atualizacao sozinha, so com a assinatura do Nosso Time ----
+$CHAVE_PUBLICA = '<RSAKeyValue><Modulus>uscDu+y36H0hKYc3SEqfbuPP3mPXwHOvnmQ6Ct5y5WEmPa/eIofieibvd+K1w+oUK8IjeipIQkCO7bMJ8IYw33b8G8rtIMxTUYwe9PEaEMKvdcceApUIWlpmppH4GodkxygdkTEJqLkPluKAITUP0NEnCvZ8U9sFTnXA8TBl8iciFADLNgnmOFYYl+zir2POCKYwtVHf3PJvbqP2o14DzCeIDbWZOcQLGB4i+PqPVIFo1/QXFoLbiHcG4nPr5OSzsM8C8bZ/p/gx+RBx0aT1Xkl8Cv4hFPnsNPbEBc2OUqhydjAlSTXvuo5nOzNSdkFe7eV8EbbQTn7ViBlCot8DZWugVwCc58ajm4Vtcx6QZmhdcq+LzpRdNRqG9QMr4jUAVZZ2QtixiTVDFxQfJSvuWKj+7/7oMH23eRkzhoS55haM/K7JJwmfU72bpYHOekyvQfoGTXchzxmdfArq7KMSz3tXkbBXLK+FtvRSCPCJZhh6QriU1B3aMp7cMvT2hPCR</Modulus><Exponent>AQAB</Exponent></RSAKeyValue>'
+function Sha256Hex([byte[]]$b) { $h = [Security.Cryptography.SHA256]::Create(); try { return (($h.ComputeHash($b) | ForEach-Object { $_.ToString('x2') }) -join '') } finally { $h.Dispose() } }
+function Atualiza {
+  try {
+    $atualBytes = [IO.File]::ReadAllBytes($script)
+    $r = Manda @{ inst = $inst; acao = 'versao'; atual = (Sha256Hex $atualBytes) }
+    if (-not $r -or -not $r.arquivo) { return }
+    $novo = [Convert]::FromBase64String([string]$r.arquivo)
+    $assin = [Convert]::FromBase64String([string]$r.assinatura)
+    $rsa = New-Object System.Security.Cryptography.RSACryptoServiceProvider
+    try { $rsa.FromXmlString($CHAVE_PUBLICA); $ok = $rsa.VerifyData($novo, 'SHA256', $assin) } finally { $rsa.Dispose() }
+    if (-not $ok -or (Sha256Hex $novo) -ne [string]$r.versao) { Anota 'versao nova recusada: a assinatura do Nosso Time nao bateu; fica a atual'; return }
+    $tmp = "$script.novo"
+    [IO.File]::WriteAllBytes($tmp, $novo)
+    Move-Item -LiteralPath $tmp -Destination $script -Force
+    Anota "robo atualizado sozinho para a versao $(([string]$r.versao).Substring(0, 12)) (assinatura do Nosso Time conferida); vale a partir do proximo ciclo"
+  } catch { if ("$($_.ErrorDetails.Message)" -notmatch 'desconhecida') { Anota "atualizacao: $($_.Exception.Message)" } }
+}
+
 # ---- um ciclo de leitura (um de cada vez) ----
 function Ciclo {
   $trava = New-Object System.Threading.Mutex($false, 'Local\NossoTimePortalLeitura')
@@ -133,6 +155,7 @@ function Ciclo {
     # espera a internet (ao ligar o computador ela demora a subir): ate uns 10 minutos
     $meses = $null
     for ($k = 1; $k -le 10 -and $null -eq $meses; $k++) { try { $meses = (Manda @{ inst = $inst; acao = 'meses' }).meses } catch { if ($k -eq 10) { throw }; Start-Sleep -Seconds 30 } }
+    Atualiza
     Anota "meses para ler: $($meses -join ', ')"
     $usaItens = Aceita 'itens'
     if ($usaItens) {

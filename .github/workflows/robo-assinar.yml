@@ -1,0 +1,24 @@
+name: Assinar o robô do computador do dono
+# dono 22/12 ("Faz assim"): o robô do portal do Estado se atualiza sozinho, só com versão assinada pelo Nosso Time
+on:
+  push:
+    branches: [main]
+    paths: [robo-computador/robo-portal-al.ps1, scripts/robo-assinar.mjs, scripts/robo-chave.mjs, .github/workflows/robo-assinar.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: robo-assinar
+jobs:
+  assinar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --omit=dev --no-audit --no-fund --loglevel=error
+        working-directory: functions
+      - run: node scripts/robo-assinar.mjs
+        env:
+          ROBO_ASSINATURA: ${{ secrets.ROBO_ASSINATURA }}
+          FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
