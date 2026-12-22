@@ -13,10 +13,8 @@
 .pl-comp input::placeholder { color: var(--suave) }
 .pl-prazo { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--suave) }
 .pl-prazo input { border: 1px solid var(--linha); background: var(--chip); color: var(--texto); border-radius: 10px; padding: 6px 8px; font: inherit; font-size: 12.5px }
-.pl-mic { width: 38px; height: 38px; border-radius: 12px; border: 1px solid var(--linha); background: var(--chip); color: var(--acento); display: grid; place-items: center; cursor: pointer; transition: transform .15s ease, background-color .2s ease }
-.pl-mic.on { background: var(--alerta); color: var(--fundo); animation: pl-pulso 1.2s ease-in-out infinite }
 .pl-ir { border: 0; border-radius: 12px; background: var(--primario); color: var(--primario-t); font: inherit; font-weight: 700; font-size: 13.5px; padding: 10px 16px; cursor: pointer; white-space: nowrap; transition: transform .15s ease, filter .2s ease }
-.pl-ir:hover:not(:disabled), .pl-mic:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.06) }
+.pl-ir:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.06) }
 .pl-ir:disabled { opacity: .5; cursor: default }
 .pl-sec { border: 1px solid var(--linha); background: transparent; color: var(--texto); border-radius: 12px; padding: 10px 16px; font: inherit; font-weight: 600; cursor: pointer }
 .pl :is(button, input):focus-visible { outline: 2px solid var(--acento); outline-offset: 2px }
@@ -120,7 +118,7 @@
 .pl-meta { position: absolute; top: 40px; bottom: 26px; width: 0; border-left: 1.5px solid var(--ok); margin-left: 16px; pointer-events: none }
 .pl-meta i { position: absolute; top: -18px; left: -50px; width: 100px; text-align: center; font-style: normal; font-size: 10.5px; font-weight: 700; color: var(--ok) }
 
-@media (prefers-reduced-motion: reduce) { .pl-mic.on, .pl-pulso { animation: none } .pl-feito { transition: none } }
+@media (prefers-reduced-motion: reduce) { .pl-pulso { animation: none } .pl-feito { transition: none } }
 
 /* tablet deitado */
 @media (max-width: 1200px) { .pl { --pl-nome: 240px } .pl-grade { grid-template-columns: 1fr } }

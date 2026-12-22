@@ -1622,5 +1622,12 @@ await import('../src/chamada/trava.mjs')
   trava('Pente-fino roda sozinho às 6h, 13h e 20h de Maceió', ['0 9 * * *', '0 16 * * *', '0 23 * * *'].every((c) => pf.includes(`cron: '${c}'`)) && /FONTES=pente_fino/.test(pf))
 }
 
+// Dono 21/12: "gravar por voz é função de celular; a central e o plano são de tela grande, tem que escrever".
+{
+  const telas = ['src/telas/Plano.tsx', 'src/telas/Central.tsx', 'src/telas/plano.css', 'src/telas/central.css']
+  const comVoz = telas.filter((f) => /SpeechRecognition|Reconhecedor|n="mic"|pl-mic|ct-mic|Falar o objetivo/.test(ler(f)))
+  trava('Plano e Central sem gravar por voz (tela grande é para escrever)' + (comVoz.length ? ' — em: ' + comVoz.join(', ') : ''), comVoz.length === 0 && ler('src/telas/Plano.tsx').length > 1000)
+}
+
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')
