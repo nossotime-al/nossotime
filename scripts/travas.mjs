@@ -2124,6 +2124,8 @@ await import('../src/chamada/trava.mjs')
   trava('Central abre direto na tela toda, com o botão Voltar',
     /const centralNaTelaToda = veCentral && rota === 'painel' && arg === 'central'/.test(app)
     && /const dadoNaTelaToda = centralNaTelaToda \|\|/.test(app) && /centralNaTelaToda\s*\?\s*<button className="btn dado-saida"[^\n]*<Icone n="voltar"[^\n]*Voltar<\/button>/.test(app) && /\.app-dado:has\(\.pagina-central\) \.conteudo \{ padding-top: 58px \}/.test(ler('src/telas/dados-publicos.css')))
+}
+
 // 22/12 (dono): "Veja a análise do time" era uma pílula cheia na cor de destaque que "matava a tela". Escolheu a proposta A
 //   (selo luminoso): pílula compacta, fundo só tingido, ícone num selo, ponto verde para a análise de hoje ainda não aberta.
 //   Não pode voltar a pílula cheia, nem mudar a Reunião ao lado.
