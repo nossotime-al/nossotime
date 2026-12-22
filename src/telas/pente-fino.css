@@ -626,3 +626,4 @@ button.pf-big { margin: 8px 0 2px; }
   .pf-tri-n { display: grid; justify-items: start; align-content: center; gap: 2px; height: 58px; }
   .pf-tela button.pf-big { font-size: 38px; }
 }
+.pf-trilho .pf-apresentar .pf-tr-n, .pf-trilho > button:last-child .pf-tr-n { white-space: nowrap; font-size: 10.5px; letter-spacing: -.1px; }
