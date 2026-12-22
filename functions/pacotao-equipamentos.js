@@ -82,7 +82,9 @@ async function assistencia() {
     // o cadastro do SUAS não separa a esfera: do Estado são só os que têm o Estado no nome (Secretaria, Fundo, Conselho,
     // Governo) e não são equipamento municipal (CRAS, CREAS, acolhimento, Centro POP e centro-dia são das prefeituras)
     const MUNICIPAL = /^(CRAS|CREAS|CENTRO POP|UNIDADE DE ACOLHIMENTO|CENTRO.?DIA|PREFEITURA|SECRETARIA MUNICIPAL|FUNDO MUNICIPAL|CONSELHO MUNICIPAL)/i
-    return docs.filter((d) => /ESTAD|SEADES|GOVERNO/i.test(d.nome || '') && !MUNICIPAL.test(String(d.tipo_equipamento || '')) && !/MUNICIP/i.test(d.nome || '')).map((d) => ({
+    // aprovado pelo dono (21/12): Secretaria, Fundo e Conselho estaduais e o centro de convivência do Estado
+    const ESTADO = (d) => /^(SECRETARIA|FUNDO|CONSELHO) ESTADUAL$/.test(String(d.tipo_equipamento || '')) || (d.tipo_equipamento === 'CENTRO DE CONVIVÊNCIA' && /DO ESTADO/i.test(d.nome || ''))
+    return docs.filter((d) => ESTADO(d) && !MUNICIPAL.test(String(d.tipo_equipamento || ''))).map((d) => ({
       chave: 'suas:' + (d.id || d.co_equipamento || d.nome), name: titulo(d.nome || d.no_equipamento || ''), cnes: '', kind: d.tipo_equipamento || d.tipo || 'Equipamento do SUAS',
       district: titulo(d.municipio || d.no_municipio || ''), address: titulo([d.endereco, d.bairro, d.municipio].filter(Boolean).join(' · ')), origem: 'lista',
     }))
