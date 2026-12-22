@@ -1799,6 +1799,15 @@ await import('../src/chamada/trava.mjs')
     && /planos: \{[\s\S]{0,400}\$pid: \{/.test(rg) && !/planos: \{[\s\S]{0,900}\$other/.test(rg))
 }
 
+// Dono 22/12: "para o nosso time ainda pede senha, não é para pedir senha em nada". Causa: as funções do servidor da senha
+// (apagar, senhaSeis, penteFino, entrarComo) mudaram no main mas só iam ao ar à mão. Agora vão sozinhas a cada mudança.
+{
+  const wf = ler('.github/workflows/publicar-funcoes-senha.yml')
+  trava('Funções da senha e da entrada pelo Time ADM vão ao ar sozinhas quando mudam (sem depender de publicar à mão)',
+    /push:[\s\S]{0,80}branches: \[main\]/.test(wf) && ['apagar', 'senha', 'pente-fino', 'espelho'].every((f) => wf.includes(`functions/${f}.js`))
+    && /for o in espelho pentefino senha apagar; do bash functions\/publicar-acoes\.sh "\$o"; done/.test(wf) && /node scripts\/travas\.mjs/.test(wf))
+}
+
 // Dono 22/12: "Item 4: cada secretaria só com a própria pasta. isso nao ta funcionando". Causa: a entrada do Time ADM no cliente
 // usa a conta do dono, e o dono contava como topo (lugar inteiro) em qualquer secretaria, no app e no servidor.
 {

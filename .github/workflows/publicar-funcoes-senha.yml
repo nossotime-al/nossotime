@@ -1,0 +1,38 @@
+name: Publicar funções da senha e da entrada pelo Time ADM
+# Dono 22/12: "para o nosso time ainda pede senha, não é para pedir senha em nada". Causa: a mudança nas funções do servidor
+# (apagar, senhaSeis, penteFino, entrarComo) foi para o main mas só ia ao ar à mão. Agora vai sozinha a cada mudança nelas.
+on:
+  push:
+    branches: [main]
+    paths: [functions/apagar.js, functions/senha.js, functions/pente-fino.js, functions/espelho.js, functions/publicar-acoes.sh, .github/workflows/publicar-funcoes-senha.yml]
+permissions:
+  contents: read
+concurrency:
+  group: publicar-firebase
+jobs:
+  funcoes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Travas contra erros já corrigidos
+        run: node scripts/travas.mjs
+      - run: node scripts/trava-espelho.mjs
+      - run: node scripts/trava-senha.mjs
+      - uses: google-github-actions/auth@v2
+        with: { credentials_json: '${{ secrets.FIREBASE_CONTA }}' }
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Publicar as quatro funções
+        run: for o in espelho pentefino senha apagar; do bash functions/publicar-acoes.sh "$o"; done
+        env:
+          GEMINI_CHAVE: ${{ secrets.GEMINI_CHAVE }}
+          ANTHROPIC_CHAVE: ${{ secrets.ANTHROPIC_CHAVE }}
+          GEMINI_MODELO: ${{ vars.GEMINI_MODELO }}
+          CF_TURN_KEY_ID: ${{ secrets.CF_TURN_KEY_ID }}
+          CF_TURN_TOKEN: ${{ secrets.CF_TURN_TOKEN }}
+          PORTAL_TRANSPARENCIA_CHAVE: ${{ secrets.PORTAL_TRANSPARENCIA_CHAVE }}
+          WHATSAPP_LIGADO: ${{ secrets.WHATSAPP_LIGADO }}
+          WHATSAPP_TOKEN: ${{ secrets.WHATSAPP_TOKEN }}
+          WHATSAPP_NUMERO_ID: ${{ secrets.WHATSAPP_NUMERO_ID }}
