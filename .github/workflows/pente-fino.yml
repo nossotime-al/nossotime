@@ -5,12 +5,9 @@ name: Robô do pente-fino dos contratos
 # O resultado fica em pentefino/{inst}, fechado no banco: só abre na página exclusiva, com a senha de 6 dígitos.
 # A coleta geral das 6h NÃO roda o pente-fino (coleta.js ROBO_PROPRIO).
 on:
-  # Dono 21/12 (20h40): mais 2 rodadas por dia, 13h e 20h de Maceió (16h e 23h UTC), para o Diário Oficial ler
-  # umas 300 edições por dia até ficar em dia; depois cada rodada só lê o que é novo. O sistema roda sozinho.
-  schedule:
-    - cron: '0 9 * * *'
-    - cron: '0 16 * * *'
-    - cron: '0 23 * * *'
+  # 22/12: o horário do GitHub pulou todas as rodadas (6h, 13h e 20h de Maceió). Quem dispara agora é a rotina de hora
+  # em hora do Google (gcp/rotina.sh), que confere os portais uma hora depois e avisa/pede de novo se uma rodada não rodar
+  # (functions/pente-fino-vigia-rodada.js). Aqui fica só para rodar à mão.
   workflow_dispatch:
     inputs:
       amostra:

@@ -8,6 +8,7 @@
 #  - A cada 4 horas (00, 04, 08, 12, 16, 20): vigia dos sites (antes no GitHub, vigia-sites.yml do timeadm).
 #  - 04h, 12h e 20h: dispara a varredura completa "varredura-google" (gcp/robo-job.sh); a do meio-dia começa pelo fim.
 #  - 06h: dispara a coleta dos dados públicos em São Paulo ("coleta-dados-sp"), se ela existir.
+#  - 06h, 13h e 20h: dispara o pente-fino dos contratos no mesmo job (FONTES=pente_fino); 07h, 14h e 21h: confere os portais.
 # Para ficar de graça, guarda as bibliotecas num pacote no balde (não instala tudo de novo a cada hora).
 set -u
 INICIO=$(date +%s)
@@ -65,6 +66,18 @@ if [ "$MODO" = auto ]; then
 [ "$HORA" = 12 ] && disparar varredura-google us-central1 '[{"name":"ROBO_INVERTER","value":"1"}]'
 [ "$HORA" = 20 ] && disparar varredura-google us-central1
 [ "$HORA" = 06 ] && disparar coleta-dados-sp southamerica-east1
+# 22/12 (dono: "A coleta das 6h rodou certinho hoje?"): o horário do GitHub pulou as rodadas do pente-fino (6h, 13h e 20h).
+# Agora quem dispara é esta rotina do Google, que roda toda hora; uma hora depois ela confere se o portal de cada cliente
+# abriu e avisa o dono (functions/pente-fino-conferir-rodar.js). O pente-fino.yml do GitHub fica só para rodar à mão.
+case "$HORA" in 06|13|20) disparar coleta-dados-sp southamerica-east1 '[{"name":"FONTES","value":"pente_fino"}]';; esac
+# 22/12 (dono: "Esse erro não tem trava?"): toda hora confere se a última rodada do pente-fino rodou; se não gravou nada até
+# 1h30 depois do horário, avisa o dono e pede de novo sozinha (functions/pente-fino-vigia-rodada.js)
+if [ -f functions/pente-fino-vigia-rodada.js ]; then
+  echo "== vigia das rodadas do pente-fino =="
+  (cd functions && node pente-fino-vigia-rodada.js) | tee /tmp/vigia-pf.txt
+  grep -q '^DISPARAR$' /tmp/vigia-pf.txt && disparar coleta-dados-sp southamerica-east1 '[{"name":"FONTES","value":"pente_fino"}]'
+fi
+case "$HORA" in 07|14|21) [ -f functions/pente-fino-conferir-rodar.js ] && { echo "== conferência do pente-fino =="; (cd functions && node pente-fino-conferir-rodar.js "$(( ($(date +%s) - 3900) * 1000 ))") || true; };; esac
 # 19/12 (dono: "isso tem que rodar só"): se a coleta de hoje caiu ou não terminou, tenta de novo sozinha (7h às 20h,
 # até 3 vezes por dia; functions/coleta-recuperar.js decide e avisa o dono)
 if [ "$HORA" != 06 ] && [ -f functions/coleta-recuperar.js ]; then

@@ -1,9 +1,10 @@
-/* Ver pente-fino-conferir.js. node pente-fino-conferir-rodar.js DESDE_MS (GitHub, depois do job de São Paulo). */
+/* Ver pente-fino-conferir.js. node pente-fino-conferir-rodar.js DESDE_MS (rotina do Google uma hora depois da rodada, ou o GitHub à mão). */
 const admin = require('firebase-admin')
 const conta = process.env.FIREBASE_CONTA
-if (!conta) { console.log('Falta o segredo FIREBASE_CONTA: conferência não rodou.'); process.exit(0) }
+// 22/12: também roda na rotina do Google (gcp/rotina.sh), com a própria conta-robô do job, sem chave
+if (!conta && !process.env.ROBO_NA_NUVEM) { console.log('Falta o segredo FIREBASE_CONTA: conferência não rodou.'); process.exit(0) }
 const URL_DB = 'https://timeoperacao-eb6d2-default-rtdb.firebaseio.com'
-admin.initializeApp({ credential: admin.credential.cert(JSON.parse(conta)), databaseURL: URL_DB })
+admin.initializeApp({ credential: conta ? admin.credential.cert(JSON.parse(conta)) : admin.credential.applicationDefault(), projectId: 'timeoperacao-eb6d2', databaseURL: URL_DB })
 ;(async () => {
   const desde = Number(process.argv[2]) || Date.now() - 2 * 3600e3
   const { access_token: tok } = await admin.app().options.credential.getAccessToken()
