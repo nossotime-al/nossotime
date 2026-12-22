@@ -367,7 +367,8 @@ async function coletarPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agora
     const cacheD = (await db.ref(`pentefino_cache/${inst}/diario`).get()).val() || {}
     const guardarDiario = (x) => db.ref(`pentefino_cache/${inst}/diario`).set(JSON.parse(JSON.stringify({ mais_nova: x.mais_nova, mais_velha_janela: x.mais_velha_janela, janela_conferida: Boolean(x.janela_conferida), edicoes: x.edicoes })))
     // até 20 minutos por rodada, guardando a cada 10 edições
-    dio = await diario.coletarDiario({ buscar, cache: cacheD, agora, ate: Math.min(ate, Date.now() + 20 * 60e3), salvar: guardarDiario })
+    // 22/12: até 12 minutos, para sobrar tempo às compras e ao portal (com 18, o portal ficou sem tempo)
+    dio = await diario.coletarDiario({ buscar, cache: cacheD, agora, ate: Math.min(ate, Date.now() + 12 * 60e3), salvar: guardarDiario })
     if (dio.ok) await guardarDiario(dio)
   }
   // 1) compras dos 12 meses: os 2 meses mais novos sempre de novo; os outros só se ainda não foram lidos
@@ -397,15 +398,19 @@ async function coletarPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agora
   }
   await db.ref(`pentefino_cache/${inst}`).set(JSON.parse(JSON.stringify({ meses, compras, vencedores, portal_pagos: cache.portal_pagos || null, gravado_em: Date.now() })))
   // 3) portal da transparência do próprio cliente (dono 21/12: "estado do estado, prefeitura da prefeitura")
-  const pt = await portal.coletarPortal(lugar, { buscar, cachePagos: cache.portal_pagos || {}, agora, ate: Math.max(ate, Date.now() + 4 * 60e3) })
+  // 22/12: o portal tem no mínimo 15 minutos e lembra o campo do credor da última leitura boa
+  const pt = await portal.coletarPortal(lugar, { buscar, cachePagos: cache.portal_pagos || {}, credorGuardado: cache.portal_credor || '', agora, ate: Math.max(ate, Date.now() + 15 * 60e3) })
+  if (pt && pt.ok && pt.campo_credor && pt.campo_credor !== cache.portal_credor) await db.ref(`pentefino_cache/${inst}/portal_credor`).set(pt.campo_credor)
+  // portal fora do ar hoje: os pagamentos da última leitura boa e os extratos do Diário continuam valendo (o vigia mostra o erro)
+  const ptUso = pt && pt.ok ? pt : cache.portal_pagos ? { ok: true, link: (pt && pt.link) || '', contratos: [], antigos: [], pagos: cache.portal_pagos, sem_contratos_no_portal: true } : null
   // 3b) o Diário já foi lido no começo da rodada; os contratos dele entram junto com os do portal
   const doDiario = dio ? diario.contratosDoDiario(dio) : []
-  if (pt && pt.ok && doDiario.length) { pt.contratos = [...(pt.contratos || []), ...doDiario]; pt.somar_pncp = true; pt.fontes_contrato = 'no portal, no Diário Oficial nem no PNCP' }
+  if (ptUso && doDiario.length) { ptUso.contratos = [...(ptUso.contratos || []), ...doDiario]; ptUso.somar_pncp = true; ptUso.fontes_contrato = 'no portal, no Diário Oficial nem no PNCP' }
   const vigiaAntes = (await db.ref(`pentefino/${inst}/portal`).get()).val()
   const vigia = portal.vigia(pt, vigiaAntes)
   const vigiaDio = dio ? diario.vigiaDiario(dio, (await db.ref(`pentefino/${inst}/diario`).get()).val()) : null
   const eleicaoMun = anoDeEleicao(hoje.getUTCFullYear(), lugar.tipo) ? diaEleicao(hoje.getUTCFullYear()).toISOString().slice(0, 10) : null
-  const doPortal = portal.comprasDoPortal(pt, lugar, { eleicao: eleicaoMun, contratadosPncp: Object.values(vencedores).flatMap((v) => v.res || []) })
+  const doPortal = portal.comprasDoPortal(ptUso, lugar, { eleicao: eleicaoMun, contratadosPncp: Object.values(vencedores).flatMap((v) => v.res || []) })
   if (pt && pt.ok && pt.pagos) await db.ref(`pentefino_cache/${inst}/portal_pagos`).set(JSON.parse(JSON.stringify(pt.pagos)))
   // 4) empresas punidas (CEIS e CNEP do dia), só dos CNPJs que venceram
   const cnpjs = new Set(Object.values({ ...vencedores, ...doPortal.vencedores }).flatMap((v) => (v.res || []).map((r) => r.cnpj)))
@@ -437,6 +442,9 @@ async function coletarPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agora
     ...(semCgu ? { aviso_cgu: semCgu } : {}), ...(parcial ? { parcial: true } : {}),
   }
   await db.ref(`pentefino/${inst}`).set(JSON.parse(JSON.stringify(pf)))
+  // resumo no fim do registro da coleta (22/12: as linhas do portal sumiam no meio do registro)
+  const porOrigem = (o) => itens.filter((i) => i.flags.length && i.origem === o).length
+  console.log(`[pente_fino] resumo ${lugar.nome}: portal ${pt ? (pt.ok ? `ok, ${Object.keys(pt.pagos || {}).length} meses de pagamentos (${Math.round((pt.pago_lido || 0) / 1e6)} mi), ${(pt.contratos || []).length} contratos` : `falhou (${pt.erro})${ptUso ? ', ficou a última leitura boa' : ''}`) : 'sem portal'}; alertas: ${porOrigem('pagamentos')} de despesas, ${porOrigem('portal')} de contratos do portal, ${porOrigem('diario')} do Diário, ${comAlerta.length} no total`)
   // o que vai para indicadores (todo logado lê): só a contagem, nenhum alerta
   return { valor: itens.length, unidade: 'compras conferidas', fonte: pf.fonte, rotulo: 'Pente-fino dos contratos (exclusivo, com senha)', privado: true, ...(parcial ? { parcial: true } : {}) }
 }

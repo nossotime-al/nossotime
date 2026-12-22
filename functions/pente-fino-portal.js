@@ -212,7 +212,7 @@ function contratoAL(c) {
   }
 }
 
-async function coletarAlagoas(p, { buscar, cachePagos = {}, agora = Date.now(), ate = Infinity }) {
+async function coletarAlagoas(p, { buscar, cachePagos = {}, credorGuardado = '', agora = Date.now(), ate = Infinity }) {
   const hoje = new Date(agora)
   // 1) o que a página do portal oferece (campo do credor e endereço dos contratos)
   const opcoes = new Set()
@@ -226,7 +226,7 @@ async function coletarAlagoas(p, { buscar, cachePagos = {}, agora = Date.now(), 
     } catch { /* página que não abre: segue com as outras */ }
   }
   // 2) campo do credor: o da página; se a página não disser, o primeiro que o próprio portal aceitar num dia só
-  let credor = campoCredor([...opcoes])
+  let credor = campoCredor([...opcoes]) || credorGuardado
   if (!credor) {
     const dia = new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth(), 1))
     for (const c of CREDOR_TENTAR) {
@@ -303,15 +303,16 @@ async function coletarAlagoas(p, { buscar, cachePagos = {}, agora = Date.now(), 
 }
 
 /** Lê o portal do cliente. Nunca lança: devolve { ok, erro } para o vigia. */
-async function coletarPortal(lugar, { buscar = fetch, cachePagos, agora, ate } = {}) {
+async function coletarPortal(lugar, { buscar = fetch, cachePagos, credorGuardado = '', agora, ate } = {}) {
   const p = portalDe(lugar)
   if (!p) return null
   const base = { nome: p.nome, link: p.link, tentado_em: Date.now() }
   try {
-    const r = p.tipo === 'maceio' ? await coletarMaceio(p, { buscar, cachePagos, agora, ate }) : await coletarAlagoas(p, { buscar, cachePagos, agora, ate })
+    const r = p.tipo === 'maceio' ? await coletarMaceio(p, { buscar, cachePagos, agora, ate }) : await coletarAlagoas(p, { buscar, cachePagos, credorGuardado, agora, ate })
     return { ...base, ok: true, ...r }
   } catch (e) {
     const msg = String((e && e.message) || e)
+    console.log(`[pente_fino] portal ${p.nome}: falhou (${curto(msg, 160)})`)
     const fechado = /HTTP 403|HTTP 503|ECONN|ETIMEDOUT|UND_ERR|fetch failed|aborted|timeout/i.test(msg)
     return { ...base, ok: false, erro: fechado ? 'O portal não deixou o robô entrar hoje (fecha para acessos de fora).' : `O portal respondeu com erro (${curto(msg, 100)}).` }
   }
