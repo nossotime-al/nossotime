@@ -34,7 +34,9 @@ const PORTAIS = {
   27: {
     nome: 'Portal da Transparência do Governo de Alagoas',
     tipo: 'alagoas',
-    base: 'http://transparencia.al.gov.br',
+    base: 'https://transparencia.al.gov.br',
+    // 22/12: a rodada das 01h56 caiu com "fetch failed" logo no primeiro pedido; tenta https e http, com espera
+    bases: ['https://transparencia.al.gov.br', 'http://transparencia.al.gov.br'],
     link: 'https://transparencia.al.gov.br/despesa/despesas-por-contratos/',
   },
 }
@@ -222,12 +224,47 @@ function contratoAL(c) {
   }
 }
 
-async function coletarAlagoas(p, { buscar, cachePagos = {}, credorGuardado = '', agora = Date.now(), ate = Infinity }) {
+/** Motivo de verdade de uma falha de rede: o "fetch failed" do Node esconde o código (ECONNRESET, ETIMEDOUT, ENOTFOUND...). */
+function motivo(e) {
+  const m = String((e && e.message) || e)
+  const c = e && e.cause ? (e.cause.code || e.cause.errno || e.cause.message || '') : ''
+  return c && !m.includes(String(c)) ? `${m}: ${c}` : m
+}
+/**
+ * Abre o portal de AL antes de ler (22/12): tenta https e http, e espera e tenta de novo se não abrir
+ * (10 s, 1 min, 2 min). Devolve o endereço que abriu e o diagnóstico de cada tentativa para o registro.
+ */
+async function abrirAL(p, { buscar, ate = Infinity, esperas = [10e3, 60e3, 120e3] } = {}) {
+  const tentativas = []
+  const bases = p.bases || [p.base]
+  for (let k = 0; k <= esperas.length; k++) {
+    for (const b of bases) {
+      const t0 = Date.now()
+      try {
+        const r = await buscar(`${b}${PAGINAS_AL[0]}`, { signal: AbortSignal.timeout(60e3), headers: { 'User-Agent': 'Mozilla/5.0 (painel de gestao)' } })
+        if (r.ok) return { base: b, tentativas, html: await r.text() }
+        tentativas.push(`${b.split(':')[0]} HTTP ${r.status} (${Math.round((Date.now() - t0) / 1000)} s)`)
+      } catch (e) { tentativas.push(`${b.split(':')[0]} ${curto(motivo(e), 80)} (${Math.round((Date.now() - t0) / 1000)} s)`) }
+    }
+    if (k === esperas.length || Date.now() + esperas[k] > ate) break
+    await espera(esperas[k])
+  }
+  const e = new Error(`fetch failed: o portal não abriu em ${tentativas.length} tentativas (${tentativas.slice(-4).join('; ')})`)
+  e.tentativas = tentativas
+  throw e
+}
+
+async function coletarAlagoas(p, { buscar, cachePagos = {}, credorGuardado = '', agora = Date.now(), ate = Infinity, esperas }) {
   const hoje = new Date(agora)
+  // 0) abre o portal (https ou http) e segue com o endereço que abriu
+  const aberto = await abrirAL(p, { buscar, ate, esperas })
+  if (aberto.tentativas.length) console.log(`[pente_fino] portal de AL abriu por ${aberto.base} depois de: ${aberto.tentativas.join('; ')}`)
+  p = { ...p, base: aberto.base }
   // 1) o que a página do portal oferece (campo do credor e endereço dos contratos)
   const opcoes = new Set()
   const jsons = new Set()
-  for (const pg of PAGINAS_AL) {
+  { const x = lerPaginaAL(aberto.html); x.opcoes.forEach((o) => opcoes.add(o)); x.jsons.forEach((j) => jsons.add(j)) }
+  for (const pg of PAGINAS_AL.slice(1)) {
     try {
       const r = await buscar(`${p.base}${pg}`, { signal: AbortSignal.timeout(60e3), headers: { 'User-Agent': 'Mozilla/5.0 (painel de gestao)' } })
       if (!r.ok) continue
@@ -253,6 +290,7 @@ async function coletarAlagoas(p, { buscar, cachePagos = {}, credorGuardado = '',
   const validos = new Set()
   let parcial = false
   let lidosAgora = 0
+  let falhaMes = ''
   for (let m = 0, total = mesesDoHistorico(hoje); m < total; m++) {
     const ini = new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() - m, 1))
     const fim = m === 0 ? hoje : new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() - m + 1, 0))
@@ -276,10 +314,10 @@ async function coletarAlagoas(p, { buscar, cachePagos = {}, credorGuardado = '',
       }
       pagos[mes] = { em: Date.now(), linhas: [...soma.values()].map((x) => ({ ...x, valor: Math.round(x.valor * 100) / 100 })) }
       lidosAgora++
-    } catch { parcial = true }
+    } catch (e) { parcial = true; falhaMes = falhaMes || `${mes}: ${curto(motivo(e), 100)}` }
   }
   for (const k of Object.keys(pagos)) if (!validos.has(k)) delete pagos[k]
-  if (!Object.keys(pagos).length) throw new Error('o portal não deixou ler nenhum mês de pagamentos (demorou demais)')
+  if (!Object.keys(pagos).length) throw new Error(`o portal não deixou ler nenhum mês de pagamentos${falhaMes ? ` (${falhaMes})` : ' (demorou demais)'}`)
   // 4) contratos com fiscal, se a página mostrar o endereço deles. O portal não diz o filtro: tenta por data de
   // registro, por ano e sem filtro, e fica com o primeiro jeito que trouxer linhas (o registro diz qual foi).
   let contratos = []
@@ -308,23 +346,23 @@ async function coletarAlagoas(p, { buscar, cachePagos = {}, credorGuardado = '',
   }
   const pagoLido = Object.values(pagos).reduce((t, m) => t + (m.linhas || []).reduce((a, x) => a + x.valor, 0), 0)
   const linhasLidas = Object.values(pagos).reduce((t, m) => t + (m.linhas || []).length, 0)
-  console.log(`[pente_fino] portal de AL: credor pelo campo "${credor}", ${Object.keys(pagos).length} meses de pagamentos (${linhasLidas} credores por órgão, ${reais(pagoLido)} pagos), ${contratos.length} contratos${endContratos ? ` (${endContratos}${jeitoContratos ? `, filtro: ${jeitoContratos}` : ''}${camposContrato ? `, campos: ${camposContrato}` : ''})` : ' (endereço de contratos não achado na página)'}${parcial ? ', parcial' : ''}`)
+  console.log(`[pente_fino] portal de AL: credor pelo campo "${credor}", ${Object.keys(pagos).length} meses de pagamentos (${linhasLidas} credores por órgão, ${reais(pagoLido)} pagos), ${contratos.length} contratos${endContratos ? ` (${endContratos}${jeitoContratos ? `, filtro: ${jeitoContratos}` : ''}${camposContrato ? `, campos: ${camposContrato}` : ''})` : ' (endereço de contratos não achado na página)'}${parcial ? ', parcial' : ''}${falhaMes ? `, primeira falha: ${falhaMes}` : ''}`)
   return { contratos, antigos: [], pagos, parcial, lidos_agora: lidosAgora, sem_contratos_no_portal: !contratos.length, campo_credor: credor, pago_lido: Math.round(pagoLido) }
 }
 
 /** Lê o portal do cliente. Nunca lança: devolve { ok, erro } para o vigia. */
-async function coletarPortal(lugar, { buscar = fetch, cachePagos, credorGuardado = '', agora, ate } = {}) {
+async function coletarPortal(lugar, { buscar = fetch, cachePagos, credorGuardado = '', agora, ate, esperas } = {}) {
   const p = portalDe(lugar)
   if (!p) return null
   const base = { nome: p.nome, link: p.link, tentado_em: Date.now() }
   try {
-    const r = p.tipo === 'maceio' ? await coletarMaceio(p, { buscar, cachePagos, agora, ate }) : await coletarAlagoas(p, { buscar, cachePagos, credorGuardado, agora, ate })
+    const r = p.tipo === 'maceio' ? await coletarMaceio(p, { buscar, cachePagos, agora, ate }) : await coletarAlagoas(p, { buscar, cachePagos, credorGuardado, agora, ate, esperas })
     return { ...base, ok: true, ...r }
   } catch (e) {
-    const msg = String((e && e.message) || e)
-    console.log(`[pente_fino] portal ${p.nome}: falhou (${curto(msg, 160)})`)
+    const msg = motivo(e)
+    console.log(`[pente_fino] portal ${p.nome}: falhou (${curto(msg, 300)})`)
     const fechado = /HTTP 403|HTTP 503|ECONN|ETIMEDOUT|UND_ERR|fetch failed|aborted|timeout/i.test(msg)
-    return { ...base, ok: false, erro: fechado ? 'O portal não deixou o robô entrar hoje (fecha para acessos de fora).' : `O portal respondeu com erro (${curto(msg, 100)}).` }
+    return { ...base, ok: false, motivo: curto(msg, 200), erro: fechado ? 'O portal não deixou o robô entrar hoje (fecha para acessos de fora).' : `O portal respondeu com erro (${curto(msg, 100)}).` }
   }
 }
 
@@ -465,9 +503,9 @@ function vigia(portal, antes) {
   const fechadoDesde = portal.ok ? null : (antes && antes.fechado_desde) || portal.tentado_em
   return {
     nome: portal.nome, link: portal.link, ok: portal.ok, tentado_em: portal.tentado_em,
-    ...(portal.ok ? { lido_em: portal.tentado_em, contratos: (portal.contratos || []).length, meses_pagos: Object.keys(portal.pagos || {}).length, parcial: Boolean(portal.parcial), leitura: leituraEmPartes(portal, antes), ...(portal.pago_lido != null ? { pago_lido: portal.pago_lido } : {}) } : { erro: portal.erro, fechado_desde: fechadoDesde, lido_em: antes && antes.lido_em }),
+    ...(portal.ok ? { lido_em: portal.tentado_em, contratos: (portal.contratos || []).length, meses_pagos: Object.keys(portal.pagos || {}).length, parcial: Boolean(portal.parcial), leitura: leituraEmPartes(portal, antes), ...(portal.pago_lido != null ? { pago_lido: portal.pago_lido } : {}) } : { erro: portal.erro, motivo: portal.motivo || null, fechado_desde: fechadoDesde, lido_em: antes && antes.lido_em }),
     ...(portal.ok && portal.sem_contratos_no_portal ? { aviso: 'Pagamentos lidos do portal. A lista de contratos com fiscal não abriu; os pagamentos foram conferidos com as compras do PNCP.' } : {}),
   }
 }
 
-module.exports = { INICIO_HISTORICO, mesesDoHistorico, regrasDespesa, leituraEmPartes, PORTAIS, portalDe, coletarPortal, comprasDoPortal, vigia, somarPagos, chaveCredor, nomeCredor, documentoNoNome }
+module.exports = { motivo, abrirAL, INICIO_HISTORICO, mesesDoHistorico, regrasDespesa, leituraEmPartes, PORTAIS, portalDe, coletarPortal, comprasDoPortal, vigia, somarPagos, chaveCredor, nomeCredor, documentoNoNome }

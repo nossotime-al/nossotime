@@ -3387,8 +3387,17 @@ teste('pente-fino, portal de Alagoas por São Paulo (dono 21/12): um mês por ve
   const tela = require('fs').readFileSync(__dirname + '/../src/telas/PenteFino.tsx', 'utf8')
   ok(tela.includes('textoLeitura(') && tela.includes('role="progressbar"'), 'a página mostra quanto já foi lido, por dia, e quando termina')
   // portal que não responde: erro claro, nada inventado
-  const fora = await pt.coletarPortal(lugar, { buscar: async () => { throw new Error('fetch failed') }, agora: Date.parse('2026-12-21T12:00:00Z') })
+  const tentou = []
+  const caiu = () => { const e = new TypeError('fetch failed'); e.cause = { code: 'ECONNRESET' }; return e }
+  const fora = await pt.coletarPortal(lugar, { buscar: async (u) => { tentou.push(u); throw caiu() }, agora: Date.parse('2026-12-21T12:00:00Z'), esperas: [0, 0] })
   ok(fora && fora.ok === false && /não deixou o robô entrar|não mostrou o campo|nenhum mês/.test(fora.erro), 'portal fora do ar vira aviso claro, sem dado inventado')
+  // 22/12: a rodada das 01h56 caiu com "fetch failed" sem dizer por quê
+  ok(/ECONNRESET/.test(fora.motivo) && /ECONNRESET/.test(pt.vigia(fora, null).motivo), 'o registro e o vigia guardam o motivo exato da falha (ECONNRESET, ETIMEDOUT...)')
+  ok(tentou.some((u) => u.startsWith('https://')) && tentou.some((u) => u.startsWith('http://')) && tentou.length === 6, 'tenta https e http, 3 vezes cada, antes de desistir')
+  const voltou = []
+  let n = 0
+  const r3 = await pt.coletarPortal(lugar, { buscar: async (u, op) => { voltou.push(u); if (u.startsWith('https://') && n++ < 1) throw caiu(); return buscar(u, op) }, agora: Date.parse('2026-12-21T12:00:00Z'), esperas: [0] })
+  ok(r3.ok && Object.keys(r3.pagos).length === 13, 'quando a primeira tentativa cai, o portal abre pelo outro endereço e a leitura segue inteira')
 })
 
 teste('pente-fino, Diário Oficial de AL (dono 21/12): extratos, fiscais, leitura em partes e nada derruba a coleta', async () => {
@@ -3559,6 +3568,23 @@ SÚMULA DO CONTRATO Nº 12/2026 firmado entre o Município de Maceió e a empres
   ok(/sigpub\.coletarSigpub\(/.test(src) && /Date\.now\(\) \+ 10 \* 60e3/.test(src) && src.indexOf('sigpub.coletarSigpub(') < src.indexOf('await comprasDoMes('), 'Maceió lê o Diário do Município no começo da rodada, com até 10 minutos')
   ok(g.ENTIDADE['2704302'] === 'maceio', 'Maceió aponta para o diário dela')
   ok(/noPortal\.has/.test(src), 'contrato que já está no portal não entra de novo pelo Diário')
+})
+
+teste('pente-fino: portal do cliente que não abre avisa o dono na hora (dono 22/12: "está fechando para a coleta")', async () => {
+  const ok = (c, m) => assert.ok(c, m)
+  const { problemasDaRodada } = require('./pente-fino-conferir')
+  const desde = Date.parse('2026-12-22T04:00:00Z')
+  const ps = problemasDaRodada({
+    'governo-de-alagoas': { lugar: { nome: 'Alagoas' }, portal: { ok: false, tentado_em: desde + 600e3, erro: 'O portal não deixou o robô entrar hoje', motivo: 'fetch failed: ECONNRESET', fechado_desde: desde + 600e3 } },
+    'prefeitura-maceio': { lugar: { nome: 'Maceió' }, portal: { ok: true, tentado_em: desde + 300e3, meses_pagos: 13, contratos: 394 } },
+    'velho': { lugar: { nome: 'Outro' }, portal: { ok: false, tentado_em: desde - 3600e3, erro: 'x' } },
+    'vazio': { lugar: { nome: 'Vazio' }, portal: { ok: true, tentado_em: desde + 1, meses_pagos: 0 } },
+  }, desde)
+  ok(ps.length === 2, 'avisa só o que deu errado nesta rodada (portal fechado e portal sem pagamentos)')
+  ok(/Alagoas/.test(ps[0].titulo) && /ECONNRESET/.test(ps[0].detalhe), 'o aviso diz o cliente e o motivo exato')
+  ok(/0 meses de pagamentos/.test(ps[1].detalhe), 'portal que abre vazio também avisa')
+  const yml = require('fs').readFileSync(__dirname + '/../.github/workflows/pente-fino.yml', 'utf8')
+  ok(/--wait/.test(yml) && /pente-fino-conferir-rodar\.js/.test(yml) && /WHATSAPP_TOKEN/.test(yml) && /if: always\(\)/.test(yml), 'o robô do pente-fino espera a rodada de São Paulo e confere os portais, mesmo se a rodada falhar')
 })
 
 teste('gasto do Estado (dono 21/12): consulta mês a mês, porque o ano inteiro de uma vez derrubava a coleta', async () => {
