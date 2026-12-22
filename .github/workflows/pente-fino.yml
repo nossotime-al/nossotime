@@ -29,7 +29,7 @@ jobs:
     timeout-minutes: 80
     steps:
       # o checkout vem antes do login no Google: depois dele, apagaria a credencial (22/12: "credential file not found")
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           sparse-checkout: functions
       - uses: actions/setup-node@v4
