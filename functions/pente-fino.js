@@ -271,7 +271,7 @@ function analisar(compras, vencedores, sancoes, lugar, { agora = Date.now() } = 
       else add('punida_outra', 'atencao', 'Empresa punida por outro órgão', `${r.nome}: ${desc}. A punição não impede esta compra, mas é histórico ruim: conferir a entrega com cuidado.`)
     }
     const { extra: _x, ...semExtra } = c
-    itens.push({ ...semExtra, valor: v, link: c.link || linkDe(c), classe: classe(c.objeto), flags: fl, fornecedores: fornecedores.slice(0, 3) })
+    itens.push({ ...semExtra, valor: v, link: c.origem === 'diario' ? '' : (c.link || linkDe(c)), classe: classe(c.objeto), flags: fl, fornecedores: fornecedores.slice(0, 3) })
   }
   // 8) emergência repetida e possível fracionamento (mesmo órgão, mesmo assunto)
   const STOP = new Set(['contratacao', 'emergencial', 'emergencia', 'empresa', 'especializada', 'prestacao', 'servicos', 'servico', 'continuos', 'aquisicao', 'terceirizada', 'unidades', 'termos', 'anexos', 'destinados', 'atender', 'referencia', 'conforme', 'execucao', 'material', 'materiais', 'equipamentos', 'hospitalares', 'estado', 'municipio', 'secretaria', 'complexo', 'postos', 'atividades', 'objeto', 'presente', 'necessidade', 'demanda'])

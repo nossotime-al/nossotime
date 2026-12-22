@@ -206,7 +206,7 @@ function contratosDoDiario(d) {
   const porChave = new Map()
   for (const e of d.extratos) {
     const k = `${e.numero}|${sem(e.contratada).toLowerCase()}`
-    const c = porChave.get(k) || { cod: `doe-${e.numero || porChave.size}`, numero: e.numero, ano: (e.numero.split('/')[1] || ''), credor: e.contratada + (e.cnpj ? `, CNPJ ${e.cnpj}` : ''), objeto: e.objeto, ini: '', fim: '', assinado: '', valor: 0, orgao: e.contratante || 'Outros órgãos', fiscal: '', fiscal_desconhecido: true, fonte: 'diario' }
+    const c = porChave.get(k) || { fonte: 'diario', cod: `doe-${e.numero || porChave.size}`, numero: e.numero, ano: (e.numero.split('/')[1] || ''), credor: e.contratada + (e.cnpj ? `, CNPJ ${e.cnpj}` : ''), objeto: e.objeto, ini: '', fim: '', assinado: '', valor: 0, orgao: e.contratante || 'Outros órgãos', fiscal: '', fiscal_desconhecido: true, fonte: 'diario' }
     c.valor += e.valor || 0
     if (!c.objeto && e.objeto) c.objeto = e.objeto
     const f = e.fiscal || fiscal.get(e.numero) || ''

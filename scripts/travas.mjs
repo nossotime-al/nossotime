@@ -1633,5 +1633,11 @@ await import('../src/chamada/trava.mjs')
     && /: \(areaOrg \|\| require\('\.\/pncp'\)\.areaDoOrgao\(nome\) \|\| `org:\$\{org\}`\)/.test(ia))
 }
 
+// Dono 22/12: extrato do Diário Oficial na Mesa com a etiqueta "Diário Oficial" e sem botão de fonte (sem link do Diário).
+{
+  const pf = ler('src/telas/PenteFino.tsx')
+  trava('Pente-fino: extrato do Diário com etiqueta "Diário Oficial" e sem botão de fonte', /i\.origem === 'diario' && <span className="pf-chip n">Diário Oficial<\/span>/.test(pf) && /\{i\.link && <a className="pf-btn"/.test(pf))
+}
+
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

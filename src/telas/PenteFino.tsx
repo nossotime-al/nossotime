@@ -22,7 +22,7 @@ type Item = {
   id: string; sec: string; sec_nome: string; area: string | null; objeto: string; mod: number; modalidade: string; amparo?: string
   valor: number; dia: string; srp?: boolean; link: string; classe: string; flags: Flag[]; fornecedores?: { cnpj: string; nome: string; valor: number }[]
   risco: number; nivel: 'grave' | 'atencao' | 'ok'; necessidade: { rotulo: string; texto: string }; impacto: string; daria: Eq[]
-  origem?: 'portal' | 'pagamentos'; fornecedor?: string; vigencia?: [string, string]; fiscal?: string
+  origem?: 'portal' | 'pagamentos' | 'diario'; fornecedor?: string; vigencia?: [string, string]; fiscal?: string
 }
 type Gasto = { elemento: number; nome: string; nome_oficial: string; valor: number; por_habitante: number; mediana: number; posicao: number | null; de: number; variacao: number | null; sinais: string[]; nivel: 'grave' | 'atencao' | 'ok'; explica: string | null }
 /** Leitura em partes do portal (dono 21/12): quanto já foi lido, o que cada dia leu e em quantos dias termina. */
@@ -267,7 +267,7 @@ function Dossie({ i, d }: { i: Item; d: PenteFinoDados }) {
 <h2>Indícios</h2><ul>${i.flags.map((f) => `<li><b>${esc(f.nome)}</b>: ${esc(f.texto)}</li>`).join('')}</ul>
 <h2>É necessário?</h2><p><b>${esc(i.necessidade.rotulo)}</b>. ${esc(i.necessidade.texto)}</p><h2>Impacto</h2><p>${esc(i.impacto)}</p>
 ${i.daria.length ? `<h2>Com esse dinheiro daria para</h2><p>${i.daria.map((e) => `${num(e.n)} ${esc(e.n === 1 ? e.um : e.nome)}`).join(' · ')}</p>` : ''}
-<h2>Fonte</h2><p>${esc(i.link)}</p><p><small>${esc(d.aviso)}</small></p>`)
+${i.link ? `<h2>Fonte</h2><p>${esc(i.link)}</p>` : ''}<p><small>${esc(d.aviso)}</small></p>`)
     w.document.close(); w.focus(); setTimeout(() => w.print(), 300)
   }
   const forn = i.fornecedor ? [{ nome: i.fornecedor, valor: i.valor, cnpj: '' }] : (i.fornecedores ?? [])
@@ -276,7 +276,7 @@ ${i.daria.length ? `<h2>Com esse dinheiro daria para</h2><p>${i.daria.map((e) =>
       <div className="pf-dossie-cab">
         <Nota v={i.risco} nivel={i.nivel} g />
         <div>
-          <div className="pf-chips"><Chip n={i.nivel} /><span className="pf-chip n">{i.modalidade}</span>{i.origem === 'portal' && <span className="pf-chip n">Portal da transparência</span>}</div>
+          <div className="pf-chips"><Chip n={i.nivel} /><span className="pf-chip n">{i.modalidade}</span>{i.origem === 'portal' && <span className="pf-chip n">Portal da transparência</span>}{i.origem === 'diario' && <span className="pf-chip n">Diário Oficial</span>}</div>
           <h2>{i.objeto}</h2>
           <p className="pf-sub">{cap(i.sec_nome)} · {i.origem === 'pagamentos' ? 'últimos 12 meses' : diaBr(i.dia)} · <b className="pf-valor">{reaisCheio(i.valor)}</b></p>
         </div>

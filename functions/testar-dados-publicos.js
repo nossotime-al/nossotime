@@ -3473,6 +3473,11 @@ PORTARIA Nº 99 O Secretário resolve designar JOSE DOS SANTOS, matrícula 456, 
   ok(mod.diaEsperado(52097) === '2026-12-21' && Math.abs(Date.parse(mod.diaEsperado(51503)) - Date.parse('2026-04-17')) < 5 * 864e5, 'a numeração do Diário dá a data esperada de cada edição')
   const curta = await mod.coletarDiario({ buscar: bus30, baixar: async (id) => ({ texto: id === 52090 ? 'Lei de 15 de dezembro de 2024' : 'Maceió - segunda-feira, 21 de dezembro de 2026' }), cache: { mais_nova: 52097, mais_velha_janela: 51902 }, agora: Date.parse('2026-12-21'), ate: Date.now() + 3e3, _texto: (b) => b.texto, pausa: 0 })
   ok(curta.mais_velha_janela < 51300 && curta.edicoes[52089], 'data citada no texto não corta a janela, e janela guardada curta demais volta para os 12 meses')
+  // 22/12: extrato do Diário aparecia como "Portal da transparência" e abria o portal
+  const doDio = pt.comprasDoPortal({ ok: true, link: 'https://portal', contratos: d.contratosDoDiario({ ok: true, extratos: r.extratos, fiscais: r.fiscais }), antigos: [], pagos: {} }, { tipo: 'estado', nome: 'Alagoas', uf: 'AL', codigo: '27' }, {}).compras
+  ok(doDio.length && doDio.every((c) => c.origem === 'diario' && c.link === ''), 'extrato do Diário fica com a etiqueta Diário Oficial e sem botão de fonte')
+  const srcPf = require('fs').readFileSync(__dirname + '/pente-fino.js', 'utf8')
+  ok(/link: c\.origem === 'diario' \? '' :/.test(srcPf), 'o extrato do Diário não ganha link do PNCP no lugar')
   let pedidos429 = 0
   const r429 = await mod.coletarDiario({ buscar: bus30, baixar: async () => { pedidos429++; if (pedidos429 === 1) throw new Error('HTTP 429'); return { texto: 'Maceió - segunda-feira, 21 de dezembro de 2026' } }, cache: { mais_nova: 52097, mais_velha_janela: 52097, janela_conferida: true }, agora: Date.parse('2026-12-21'), ate: Date.now() + 60e3, _texto: (b) => b.texto, pausa: 0, pausa429: 10 })
   ok(r429.lidas_agora === 1, 'pedido limitado (HTTP 429) espera e tenta de novo')

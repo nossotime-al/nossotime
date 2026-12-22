@@ -346,9 +346,10 @@ function comprasDoPortal(portal, lugar, { eleicao = null, contratadosPncp = [] }
     if (ALUGUEL.test(o) && doc && doc.tipo === 'cpf' && c.valor >= 1e6) extra.push({ peso: 18, nivel: 'atencao', nome: 'Aluguel alto de pessoa física', texto: `Aluguel de ${reais(c.valor)} pago a pessoa física. Conferir o laudo de avaliação do imóvel e o preço de mercado.` })
     const id = `portal-${c.cod}`
     compras.push({
-      id, origem: 'portal', sec: s.chave, sec_nome: s.nome, area: s.area,
+      // extrato do Diário Oficial fica com a etiqueta "Diário Oficial" e sem botão de fonte (dono 22/12: sem link do Diário)
+      id, origem: c.fonte === 'diario' ? 'diario' : 'portal', sec: s.chave, sec_nome: s.nome, area: s.area,
       objeto: c.objeto, mod: 0, modalidade: `Contrato nº ${c.numero}${c.numero.includes('/') ? '' : '/' + c.ano}`, amparo: '',
-      estimado: c.valor, homologado: c.valor, dia: c.assinado || c.ini, srp: false, link: portal.link,
+      estimado: c.valor, homologado: c.valor, dia: c.assinado || c.ini, srp: false, link: c.fonte === 'diario' ? '' : portal.link,
       fornecedor: nomeCredor(c.credor), vigencia: [c.ini, c.fim], fiscal: c.fiscal ? curto(c.fiscal, 80) : '', extra,
     })
     if (doc && doc.tipo === 'cnpj' && doc.doc.length === 14) vencedores[id.replace(/[./#$[\]]/g, '_')] = { itens: [], res: [{ cnpj: doc.doc, nome: nomeCredor(c.credor), valor: c.valor }] }
