@@ -53,6 +53,29 @@ senha_seis() {
     --trigger-http --allow-unauthenticated >/dev/null
   echo "OK senhaSeis"
 }
+# Opção "conexoes" (22/12, dono): Central de conexões do Time ADM, em São Paulo (os sistemas do governo só abrem do Brasil).
+#  conexoesAdm (crachá do Time ADM), apiNossoTime (pública, só com chave) e conexoesBuscar (privada, a rotina de hora em hora chama).
+conexoes() {
+  local SP="--gen2 --region=southamerica-east1 --runtime=nodejs22 --source=. --quiet"
+  local V="NA_BRASIL=1"
+  for k in WHATSAPP_TOKEN WHATSAPP_NUMERO_ID; do [ -n "${!k:-}" ] && V="$V,$k=${!k}"; done
+  gcloud functions deploy conexoesAdm $SP --entry-point=conexoesAdm --memory=256Mi --max-instances=3 --timeout=60s \
+    --trigger-http --allow-unauthenticated --update-env-vars="$V" >/dev/null
+  echo "OK conexoesAdm"
+  gcloud functions deploy apiNossoTime $SP --entry-point=apiNossoTime --memory=512Mi --max-instances=5 --timeout=60s \
+    --trigger-http --allow-unauthenticated --update-env-vars="$V" >/dev/null
+  echo "OK apiNossoTime"
+  gcloud functions deploy conexoesBuscar $SP --entry-point=conexoesBuscar --memory=256Mi --max-instances=1 --timeout=540s \
+    --trigger-http --no-allow-unauthenticated --update-env-vars="$V" >/dev/null
+  local SA; SA=$(gcloud projects describe $P --format='value(projectNumber)')-compute@developer.gserviceaccount.com
+  gcloud functions add-invoker-policy-binding conexoesBuscar --region=southamerica-east1 --member="serviceAccount:$SA" --quiet >/dev/null
+  echo "OK conexoesBuscar (só a conta do robô chama)"
+}
+if [ "$1" = conexoes ]; then
+  conexoes
+  echo PUBLICADO_OK
+  exit 0
+fi
 # Opção "pentefino" (21/12, dono): página exclusiva Pente-fino dos contratos (função penteFino, só depois da senha e do cargo).
 pente_fino() {
   # 22/12: "Mais explicação do Nosso Time" chama a análise (ia.js comLimite): precisa das chaves e de mais tempo
@@ -143,6 +166,7 @@ senha_seis
 pente_fino
 entrar_como
 demo_cliente
+conexoes
 fi
 # IA do app (Gemini) com limite de gasto por cliente (functions/ia.js). Sem GEMINI_CHAVE, responde "IA ainda não ligada".
 gcloud functions deploy ia $base --entry-point=ia --memory=256Mi --max-instances=5 --timeout=120s \
