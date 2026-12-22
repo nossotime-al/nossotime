@@ -255,7 +255,7 @@
 .gs-30-trilho span { position: absolute; top: 14px; transform: translateX(-50%); color: var(--suave); font-size: 12px; font-weight: 700; white-space: nowrap }
 .gs-30-trilho span.ini { transform: none } .gs-30-trilho span.fim { transform: translateX(-100%) }
 .gs-30-p { position: absolute; top: calc(var(--f) * 46px); bottom: 22px; width: 0 }
-.gs-30-haste { position: absolute; left: -1px; top: 34px; bottom: 0; width: 2px; background: color-mix(in srgb, var(--cor) 60%, transparent) }
+.gs-30-haste { position: absolute; left: -1px; top: 46px; bottom: 0; width: 2px; background: color-mix(in srgb, var(--cor) 60%, transparent) }
 .gs-30-haste::after { content: ''; position: absolute; left: -4px; bottom: -3px; width: 10px; height: 10px; border-radius: 50%; background: var(--cor); box-shadow: 0 0 0 3px var(--cartao) }
 .gs-30-p button { position: absolute; top: 0; left: 0; transform: translateX(-50%); display: grid; grid-template-columns: auto 1fr; column-gap: 6px; align-items: center; width: max-content; max-width: 220px; border: 1px solid color-mix(in srgb, var(--cor) 45%, var(--linha)); background: var(--chip); color: var(--texto); border-radius: 10px; padding: 5px 10px; font: inherit; text-align: left; cursor: pointer; transition: border-color .2s ease, transform .2s ease }
 .gs-30-p button.ini { transform: translateX(-12px) } .gs-30-p button.fim { left: auto; right: 0; transform: translateX(12px) }
