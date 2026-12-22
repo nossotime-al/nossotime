@@ -39,7 +39,7 @@ import { MeuGabinete } from './MeuGabinete'
 import { BotoesTelasChefe, QuemVeMinhaTela, useAcessoTelas } from './TelaChefe'
 
 type P = { eu: Membro; itens: Item[]; membros: Membro[]; online: Set<string>; reunioes: Reuniao[]; ir: (h: string) => void; premium?: boolean; veTudo: boolean; nomeOrg?: string; /** vê todas as secretarias (Prefeito, Governador, Gabinete, dono) */ todas?: boolean; /** páginas 4, 5, 6...: uma para cada dado público (dono 08/12) */ dados?: PaginasDados }
-export type PaginasDados = { fontes: { id: string; nome: string; icone: string; assunto?: string }[]; pagina: (fonte: string) => ReactNode }
+export type PaginasDados = { fontes: { id: string; nome: string; icone: string; assunto?: string }[]; pagina: (fonte: string, avisos?: ReactNode) => ReactNode }
 
 /** Ordem fixa: urgente primeiro, depois atrasado, depois prazo mais perto. */
 export const ordenar = (a: Item, b: Item) =>
@@ -385,13 +385,10 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
   </>
   // Dono 08/12: uma página exclusiva para cada dado (4 IBGE, 5 Emendas...). Os avisos vão para a página do dado a que se referem.
   const ALERTAS_DA_PAGINA: Record<string, string[]> = { emendas: ['emendas'], transferencias: ['transferencias_federais'], convenios: ['convenios_federais'], siconfi: ['siconfi'], repasses: ['repasses_estado'], assistencia: ['cadunico'], cauc: ['cauc'], obras: ['obras_federais'], emendaspix: ['emendas_pix'], cvli: ['cvli_bairros'], aprendizagem: ['educacao_aprendizagem'], contasmandato: ['contas_mandato'], chuva: ['chuva_defesa_civil'] }
-  const paginasDados = dados?.fontes.map((f) => ({ id: f.id, nome: f.nome, assunto: f.assunto, no: <>
-    <div className="pd-alertas">
+  const paginasDados = dados?.fontes.map((f) => ({ id: f.id, nome: f.nome, assunto: f.assunto, no: dados.pagina(f.id, <div className="pd-alertas">
       {ALERTAS_DA_PAGINA[f.id] && <AlertasRecursos eu={eu} todas={dadosTodos} nomeOrg={nomeOrg ?? ''} fontes={ALERTAS_DA_PAGINA[f.id]} />}
       {SAUDE_PAGINA[f.id] && verSaude && <AlertasRecursos tipo="saude" eu={eu} todas={dadosTodos} nomeOrg={nomeOrg ?? ''} fontes={SAUDE_PAGINA[f.id]} />}
-    </div>
-    {dados.pagina(f.id)}
-  </> }))
+    </div>) }))
   const pecas: Peca[] = [
     ...(minhasReunioesAgora(eu, reunioes).length ? [{ id: 'reuniao-agora', titulo: 'Reunião acontecendo agora', col: 'resumo' as const, no: <ReuniaoAgora eu={eu} reunioes={reunioes} ir={ir} solta /> }] : []),
     // cada pedaço do topo é um bloco solto (02/12: nada geminado)

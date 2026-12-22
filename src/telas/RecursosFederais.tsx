@@ -15,6 +15,7 @@ import { Icone } from '../icones'
 import { Referente } from './Referente'
 import { numBR } from '../lib/numero'
 import { BotoesAnalise } from './AnaliseIA'
+import { NoTopo, useItemNoTopo } from './CabecaDado'
 
 const reais = (v: number) => numBR(v || 0, { style: 'currency', currency: 'BRL', notation: Math.abs(v) >= 1e5 ? 'compact' : 'standard', maximumFractionDigits: Math.abs(v) >= 1e5 ? 1 : 0 })
 const n = (v?: number | null) => numBR(v ?? 0, undefined, '0')
@@ -36,22 +37,21 @@ function Cartoes({ itens, abrir }: { itens: Cartao[]; abrir: (k: string) => void
           <span className="dp-cartao-topo"><Icone n={c.icone} t={20} /><small>{c.sigla}</small></span>
           <b>{c.nome}</b>
           <span className="dp-cartao-st">{c.st}</span>
-          <span className="dp-cartao-abre"><Icone n="tela-cheia" t={15} />Abrir em tela cheia</span>
         </button>
       ))}
     </div>
   )
 }
-/** Dono 16/12 ("todo painel tem que ter análise"): análise da página inteira, acima dos cartões (some ao abrir um cartão,
+/** Dono 16/12 ("todo painel tem que ter análise"): análise da página inteira, no topo da tela (some ao abrir um cartão,
  *  que tem a análise própria). Aparece também sem dado coletado: a IA analisa o que dá e diz o que falta. */
 function AnalisePagina({ quadro, nome, area, ir }: { quadro: string; nome: string; area: string | null; ir: (h: string) => void }) {
-  return <BotoesAnalise key={quadro} faixa quadro={quadro} nomeQuadro={nome} area={area} ir={ir} />
+  return <NoTopo><BotoesAnalise key={quadro} quadro={quadro} nomeQuadro={nome} area={area} ir={ir} /></NoTopo>
 }
-function Cheia({ voltar, rotuloVolta, quadro, nome, area, ir, children }: { voltar: () => void; rotuloVolta: string; quadro: string; nome: string; area: string | null; ir: (h: string) => void; children: ReactNode }) {
+function Cheia({ voltar, quadro, nome, area, ir, children }: { voltar: () => void; quadro: string; nome: string; area: string | null; ir: (h: string) => void; children: ReactNode }) {
+  useItemNoTopo(nome, voltar)
   return (
     <div className="dp-item-cheia">
-      <div className="dp-fx"><button className="dp-bt" onClick={voltar}><Icone n="voltar" t={19} />{rotuloVolta}</button></div>
-      <BotoesAnalise key={quadro} faixa quadro={quadro} nomeQuadro={nome} area={area} ir={ir} />
+      <NoTopo><BotoesAnalise key={quadro} quadro={quadro} nomeQuadro={nome} area={area} ir={ir} /></NoTopo>
       {children}
     </div>
   )
@@ -134,7 +134,7 @@ export function PainelTransferencias({ tf, area, estado, ir }: { tf: Transferenc
   if (!tf) return <>{topo}<section className="bloco dp-card dp-pagina"><p className="dp-sec">TRANSFERÊNCIAS DA UNIÃO</p><Aguarda o="As transferências de cada ministério" /></section></>
   const m = item ? tf.ministerios?.[item] : null
   if (item) return (
-    <Cheia voltar={() => setItem(null)} rotuloVolta="Voltar para Transferências" quadro={'transferencias_' + item} nome={`Transferências da União: ${m?.nome ?? ''}`} area={area} ir={ir}>
+    <Cheia voltar={() => setItem(null)} quadro={'transferencias_' + item} nome={`Transferências da União: ${m?.nome ?? ''}`} area={area} ir={ir}>
       <MinisterioCheio m={m} k={item} tf={tf} estado={estado} />
     </Cheia>
   )
@@ -213,7 +213,7 @@ export function PainelConvenios({ cv, area, estado, ir }: { cv: Convenios | null
   ]
   const nome = cartoes.find((c) => c.k === item)?.nome ?? ''
   if (item) return (
-    <Cheia voltar={() => setItem(null)} rotuloVolta="Voltar para Convênios" quadro={'convenios_' + item} nome={`Convênios federais: ${nome}`} area={area} ir={ir}>
+    <Cheia voltar={() => setItem(null)} quadro={'convenios_' + item} nome={`Convênios federais: ${nome}`} area={area} ir={ir}>
       <section className="bloco dp-card dp-pagina">
         <p className="dp-sec">CONVÊNIOS FEDERAIS · {nome.toUpperCase()}</p>
         {item === 'vigentes' && <>
@@ -280,7 +280,7 @@ export function PainelBeneficios({ bf, area, estado, uf, ir }: { bf: Beneficios 
   const progs = progsDa(bf, area)
   const p = item && progs.some(([k]) => k === item) ? bf.programas?.[item] : null
   if (item && p) return (
-    <Cheia voltar={() => setItem(null)} rotuloVolta="Voltar para Benefícios" quadro={'beneficios_' + item} nome={`Benefícios federais: ${p.nome}`} area={area} ir={ir}>
+    <Cheia voltar={() => setItem(null)} quadro={'beneficios_' + item} nome={`Benefícios federais: ${p.nome}`} area={area} ir={ir}>
       <section className="bloco dp-card dp-pagina">
         <p className="dp-sec">BENEFÍCIOS FEDERAIS · {p.nome.toUpperCase()}{p.mes_rotulo ? ` · ${p.mes_rotulo.toUpperCase()}` : ''}</p>
         <div className="dp-tit"><b>{estado ? `${p.nome} no estado` : `${p.nome} na cidade`}</b><small>pago direto às pessoas pelo Governo Federal, uma vez por semana</small></div>

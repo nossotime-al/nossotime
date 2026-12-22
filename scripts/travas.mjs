@@ -1241,7 +1241,7 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     /if \(dono\) return null/.test(comp) && /dono \? undefined : ligarProtecao\(/.test(comp)
     && /É para mostrar ao suporte\?/.test(comp) && /mandarPrintSuporte\(foto/.test(comp)
     && /const protecao = <ProtecaoTela dono=\{Boolean\(eu\.dono\)\} /.test(app) && /return <>\{protecao\}<Sala /.test(app)
-    && /<div className="app" data-lateral=\{lateral\}>\s*\{protecao\}/.test(app) && /Mostrar esta tela ao suporte/.test(app)
+    && /<div className=\{'app' \+ [^>]*data-lateral=[^>]*>\s*\{protecao\}/.test(app) && /Mostrar esta tela ao suporte/.test(app)
     && /@media print \{\s*html\.nt-protegido body > \* \{ display:none !important \}/.test(css) && /html\.nt-protegido body \{ -webkit-user-select:none; user-select:none/.test(css))
   const sp = ler('src/lib/suporte.ts'), su = ler('src/telas/Suporte.tsx'), st = ler('firebase/storage.rules')
   trava('Print vai só ao suporte: pessoa vê quadro branco e só o dono abre a foto',
@@ -1347,7 +1347,7 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   const achados = arqs.filter((f) => semComentario(ler(f)).split('\n').some((l) => proibido.test(l)))
   const an = ler('src/telas/AnaliseIA.tsx')
   trava(`Telas de análise sem a palavra IA nem gasto${achados.length ? ' — em: ' + achados.join(', ') : ''}`, achados.length === 0
-    && an.includes("'Veja a análise do time'") && an.includes('<b>Análise do time deste dado</b>') && an.includes("'Toque para ver a leitura completa'"))
+    && an.includes("'Veja a análise do time'"))
 }
 // 16/12 (dono): alertas do painel (Recursos e contas, Alertas de saúde) no máximo 5 na tela, contador "+N" embaixo com o total,
 //   e só saem pelo X (ciente gravado no banco). Lista em fila (mais antigo primeiro): alerta novo não tira outro da tela.
@@ -1948,7 +1948,7 @@ await import('../src/chamada/trava.mjs')
   trava('Pente-fino: tela cheia com trilho lateral (proposta A), sem o menu e as barras do app' + (cortados.length ? ' — título cortado em: ' + cortados.join(', ') : ''),
     // a rota abre fora da casca do app (sem a barra do topo, o menu lateral e o menu do app), antes do return do app
     linhaPf.includes('<PenteFino key={INST + ORG}') && !/className="topo"|className=\{'dock|nav className|menu-painel|AvisosNaTela/.test(linhaPf)
-    && app.indexOf(linhaPf) > 0 && app.indexOf(linhaPf) < app.indexOf('<div className="app" data-lateral={lateral}>') && /rota === 'pentefino' && veDados\) tela = null/.test(app)
+    && app.indexOf(linhaPf) > 0 && app.indexOf(linhaPf) < app.indexOf("<div className={'app' + (dadoNaTelaToda") && /rota === 'pentefino' && veDados\) tela = null/.test(app)
     && /createRoot\(el\)\.render\(<FaixaEspelho \/>\)/.test(ler('src/telas/FaixaEspelho.tsx'))
     // trilho: ← Nosso Time, as 7 seções nesta ordem e Apresentar embaixo; ponto (não número) quando há graves na Mesa
     && abas.map(([id, n]) => curto[id] ?? n).join('|') === 'Capa|Mesa|Fora da curva|Absurdos|Outras fontes|Salvos|Como funciona'
@@ -2027,6 +2027,22 @@ await import('../src/chamada/trava.mjs')
     // e o formato dos 6 números não barra a senha vazia dentro da entrada
     && /if \(!pinOk\(pin\) && !u\.espelho\)/.test(ler('functions/apagar.js')) && /if \(!pinOk\(b\.pin\) && !u\.espelho\)/.test(ler('functions/senha.js'))
     && /\/\^\\d\{6\}\$\/\.test\(b\.pin\)\) && !u\.espelho\)/.test(ler('functions/pente-fino.js')))
+}
+
+// Dono 22/12: "dos cartões meio que se repete a mesma informação, falo do veja análise do time" e "quando se clicar em qualquer dado
+// público, qualquer outra configuração do site não deve aparecer (colunas do lado, barra)... sempre com botão de voltar e sair, isso
+// tem que abrir a tela toda, vale pra todas as páginas". Um topo só (Voltar, nome, análise, Sair) nas páginas 4+ e em #dados.
+{
+  const app = ler('src/App.tsx'), dt = ler('src/telas/DadosTela.tsx'), an = ler('src/telas/AnaliseIA.tsx'), rf = ler('src/telas/RecursosFederais.tsx'), css = ler('src/telas/dados-publicos.css')
+  const topo = dt.slice(dt.indexOf('<header className="dp-cab">'), dt.indexOf('</header>', dt.indexOf('<header className="dp-cab">')))
+  trava('Dado público na tela toda: sem menu, barra nem contagem, sempre com Voltar e Sair',
+    /const dadoNaTelaToda = fontesDaqui\.length > 0 && \(rota === 'dados' \|\| \(rota === 'painel' && Number\(arg\) > 3/.test(app)
+    && /\{!dadoNaTelaToda && <header className="topo">/.test(app) && /\{!dadoNaTelaToda && <nav className=\{'dock'/.test(app)
+    && /entrarCheia\(\)\s*\n\s*return sairCheia/.test(app) && /className="btn dado-saida" onClick=\{sairDoDado\}/.test(app)
+    && /<span>Voltar<\/span>/.test(topo) && /onClick=\{sair\}[^\n]*<span>Sair<\/span>/.test(topo) && /backdrop-filter: none/.test(css))
+  trava('Dado público: a análise é um botão só no topo e os cartões não repetem "Abrir em tela cheia"',
+    !/ai-faixa|Análise do time deste dado/.test(an + dt + rf) && !/Abrir em tela cheia/.test(dt + rf) && (an.match(/'Veja a análise do time'/g) ?? []).length === 1
+    && (rf.match(/<NoTopo><BotoesAnalise /g) ?? []).length === 2 && /className="ai-veu cheia"/.test(an) && /vaiSair\(\); ir\('#painel'\)/.test(an))
 }
 
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }

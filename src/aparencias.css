@@ -876,10 +876,8 @@ html[data-ap="marca"]:not([data-tema-banco]) body .menu-painel .menu-titulo { co
 [data-ap] .dp-bt:active { transform:scale(.96) }
 [data-ap="aurora"] .dp-bt { border-radius:999px; background:rgba(255,255,255,.75); border-color:rgba(15,40,90,.1) }
 [data-ap="aurora"] .dp-cab { padding:14px 14px; margin-bottom:12px; border-radius:22px; background:var(--ap-vidro); border:1px solid var(--ap-vidro-b); box-shadow:0 10px 30px rgba(20,45,100,.07); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px) }
-[data-ap="aurora"] .dp-cab-ic { border-radius:50%; color:#fff; background:linear-gradient(135deg,#0B1F3F,#2563EB); border:0; box-shadow:0 8px 18px rgba(30,63,174,.3) }
 [data-ap="cockpit"] .dp-cab { padding:8px 2px 12px; margin-bottom:12px; border-bottom:1px solid rgba(160,190,255,.14) }
 [data-ap="cockpit"] .dp-cab-t span { color:#5BB8F5 }
-[data-ap="cockpit"] .dp-cab-ic { border-radius:10px; background:rgba(91,184,245,.1); border:1px solid rgba(91,184,245,.4); box-shadow:0 0 16px rgba(91,184,245,.2) }
 [data-ap="cockpit"] .dp-bt { border-radius:9px; background:rgba(255,255,255,.03); border-color:rgba(160,190,255,.16) }
 [data-ap="marca"] .dp-cab { padding:16px; margin-bottom:14px; border-radius:22px; background:#0A2540; box-shadow:0 14px 34px rgba(10,37,64,.2); position:relative; overflow:hidden }
 [data-ap="marca"] .dp-cab::after { content:""; position:absolute; left:16px; right:16px; bottom:0; height:2px; background:linear-gradient(90deg,#D9A637,transparent) }
@@ -887,7 +885,6 @@ html[data-ap="marca"]:not([data-tema-banco]) body .menu-painel .menu-titulo { co
 [data-ap="marca"] .dp-cab .dp-cab-t span { color:#E2C77E }
 [data-ap="marca"] .dp-cab .dp-bt, [data-ap="marca"] .dp-cab .dp-bt.dp-rel { color:#fff; background:rgba(255,255,255,.08); border-color:rgba(255,255,255,.22); border-radius:999px }
 [data-ap="marca"] .dp-cab .aj-b { color:#E2C77E }
-[data-ap="marca"] .dp-cab-ic { border-radius:50%; color:#0A2540; background:linear-gradient(135deg,#E2B550,#C9962B); border:0 }
 
 /* ------------------------------------------------------------------ dados públicos no celular: os quadros */
 [data-ap] .dp-quadro { transition:transform .15s ease, box-shadow .2s ease, border-color .15s ease, background-color .2s ease }
@@ -929,7 +926,6 @@ html[data-ap="marca"]:not([data-tema-banco]) body .menu-painel .menu-titulo { co
 [data-ap="aurora"] .dp-cartao { border-radius:24px; padding:18px; background:var(--ap-vidro); border-color:var(--ap-vidro-b); box-shadow:0 10px 28px rgba(20,45,100,.07); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px) }
 [data-ap="aurora"] .dp-cartao:hover { box-shadow:0 16px 36px rgba(20,45,100,.12) }
 [data-ap="aurora"] .dp-cartao-topo small { padding:3px 8px; border-radius:999px; background:#E8EEF9; color:#1E3FAE }
-[data-ap="aurora"] .dp-cartao-abre { align-self:flex-start; padding:8px 12px; border-radius:999px; background:#0B1F3F; color:#fff }
 [data-ap="cockpit"] .dp-assunto-t { color:#5BB8F5; font-size:11px; letter-spacing:.16em; padding-bottom:8px; border-bottom:1px solid rgba(160,190,255,.14) }
 [data-ap="cockpit"] .dp-assunto-t::before { width:6px; height:6px; border-radius:1px; background:#5BB8F5; box-shadow:0 0 8px #5BB8F5 }
 [data-ap="cockpit"] .dp-cartoes { gap:6px; margin:8px 0 }
@@ -940,7 +936,6 @@ html[data-ap="marca"]:not([data-tema-banco]) body .menu-painel .menu-titulo { co
 [data-ap="cockpit"] .dp-cartao-topo small { min-width:42px; text-align:center; padding:4px 6px; border-radius:6px; border:1px solid rgba(91,184,245,.35); color:#5BB8F5; font-family:"JetBrains Mono",ui-monospace,monospace; letter-spacing:.06em }
 [data-ap="cockpit"] .dp-cartao b { font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 [data-ap="cockpit"] .dp-cartao-st { font-size:12px; font-variant-numeric:tabular-nums; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
-[data-ap="cockpit"] .dp-cartao-abre { display:none }
 @media (min-width:760px) {
   [data-ap="cockpit"] .dp-unica .dp-conteudo:has(> .dp-assunto) { grid-template-columns:repeat(3,minmax(0,1fr)) }
   [data-ap="cockpit"] .dp-unica .dp-conteudo > .dp-assunto { grid-column:auto }
@@ -955,8 +950,6 @@ html[data-ap="marca"]:not([data-tema-banco]) body .menu-painel .menu-titulo { co
 [data-ap="marca"] .dp-cartao:hover::before, [data-ap="marca"] .dp-cartao:focus-visible::before { opacity:1 }
 [data-ap="marca"] .dp-cartao-topo { color:#C9962B }
 [data-ap="marca"] .dp-cartao-topo small { padding:3px 8px; border-radius:999px; background:#0A2540; color:#E2C77E }
-[data-ap="marca"] .dp-cartao-abre { color:#0A2540 }
-[data-ap="marca"] .dp-cartao-abre .ic, [data-ap="marca"] .dp-cartao-abre svg { color:#C9962B }
 
 /* alertas de saúde e de recursos */
 [data-ap="aurora"] .ar-card { padding:16px 18px; border-radius:24px; background:var(--ap-vidro); border:1px solid var(--ap-vidro-b); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px) }
@@ -984,21 +977,6 @@ html[data-ap="marca"]:not([data-tema-banco]) body .menu-painel .menu-titulo { co
 }
 
 /* ------------------------------------------------------------------ quadro aberto (leitos e os outros) */
-[data-ap="aurora"] .ai-botoes.ai-faixa { border-radius:22px; border:0; background:linear-gradient(135deg,#0B1F3F,#1E3FAE); color:#fff; box-shadow:0 14px 34px rgba(11,31,63,.25) }
-[data-ap="aurora"] .ai-faixa-t { color:#8EC1FF }
-[data-ap="aurora"] .ai-faixa-t b { color:#fff } [data-ap="aurora"] .ai-faixa-t small { color:#B7C6E0 }
-[data-ap="aurora"] .ai-faixa .ai-bt { border-radius:999px }
-[data-ap="aurora"] .ai-faixa .ai-bt.p { background:#fff; color:#0B1F3F; border-color:#fff }
-[data-ap="aurora"] .ai-faixa .ai-bt:not(.p) { background:rgba(255,255,255,.1); color:#fff; border-color:rgba(255,255,255,.3) }
-[data-ap="cockpit"] .ai-botoes.ai-faixa { border-radius:12px; background:linear-gradient(90deg,rgba(123,92,255,.16),rgba(91,184,245,.08)); border:1px solid rgba(123,92,255,.4) }
-[data-ap="cockpit"] .ai-faixa-t { color:#B7A6FF }
-[data-ap="cockpit"] .ai-faixa .ai-bt { border-radius:8px }
-[data-ap="marca"] .ai-botoes.ai-faixa { border-radius:20px; border:0; background:#0A2540; box-shadow:0 12px 30px rgba(10,37,64,.18) }
-[data-ap="marca"] .ai-faixa-t { color:#E2C77E }
-[data-ap="marca"] .ai-faixa-t b { color:#fff } [data-ap="marca"] .ai-faixa-t small { color:#B9C4D6 }
-[data-ap="marca"] .ai-faixa .ai-bt { border-radius:999px }
-[data-ap="marca"] .ai-faixa .ai-bt.p { background:linear-gradient(135deg,#E2B550,#C9962B); color:#0A2540; border-color:#C9962B }
-[data-ap="marca"] .ai-faixa .ai-bt:not(.p) { background:rgba(255,255,255,.08); color:#fff; border-color:rgba(255,255,255,.28) }
 
 [data-ap] .dp-card .dp-t b, [data-ap] .dp-kpis b { font-variant-numeric:tabular-nums }
 [data-ap="aurora"] .dp-card { border-radius:24px; background:var(--ap-vidro); border-color:var(--ap-vidro-b); box-shadow:0 10px 28px rgba(20,45,100,.07); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px) }

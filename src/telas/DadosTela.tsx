@@ -3,8 +3,12 @@ import { VerTodos } from '../lib/verTodos'
 import { PorNoPlano } from './PorNoPlano'
 import { numBR } from '../lib/numero'
 import { BotoesAnalise } from './AnaliseIA'
+import { AJUDA } from '../lib/ajuda'
+import { dispositivoAgora } from '../lib/bloqueio'
+import { CabecaCtx, type ItemAberto } from './CabecaDado'
+import { entrarCheia } from '../lib/telaCheia'
 import { saudeParaReabrir } from '../lib/voltaAnalise'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { onValue, ref } from 'firebase/database'
 import { auth, db, INST } from '../lib/firebase'
 import { Desatualizado, type ComFalha } from './Desatualizado'
@@ -89,7 +93,7 @@ import './dados-publicos.css'
 
 /*
  * Tela "Dados públicos" (barra de APIs do Bloco 1), Modelo B "Quadros das fontes" escolhido pelo dono em 05/12/2026.
- * Cada fonte é um quadro clicável; a escolhida abre embaixo. Tem tela cheia. Rota: #dados/{fonte}.
+ * #dados é a lista dos quadros; #dados/{fonte} e as páginas 4+ do painel abrem um dado só, na tela toda (dono 22/12).
  * Lê o que o motor de coleta guardou em instituicoes_extensoes/{inst}/indicadores (functions/coleta.js). Sem IA.
  * Emendas: o Secretário vê só as da área dele (Saúde vê Saúde...); Prefeito, Governador, Vice e Gabinete veem todas.
  */
@@ -303,9 +307,9 @@ function useNo<T>(caminho: string) {
   return v
 }
 
-export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica, podeMetas = null, podePlano = false }: { fonte: string; ir: (h: string) => void; area: string | null; nomeOrg: string; /** dono 22/12: mostra "Pôr no Plano" */ podePlano?: boolean; /** sugestão 22: quem põe metas ('todas' = Gabinete; 'pasta' = Secretário) */ podeMetas?: 'todas' | 'pasta' | null; /** página 4 do painel: troca de quadro sem sair da página */ naPagina?: boolean; /** página exclusiva de um dado (dono 08/12): sem os quadros das outras fontes */ unica?: boolean }) {
-  const [fonteLocal, setFonteLocal] = useState(fonteRota)
-  const fonte = naPagina && !unica ? fonteLocal : fonteRota
+export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, podeMetas = null, podePlano = false }: { /** sem fonte: a lista de todos os dados */ fonte?: string; /** alertas da página, logo abaixo do topo */ avisos?: ReactNode; /** dono 22/12: volta para a tela de onde veio */ voltar: () => void; /** dono 22/12: sai direto para o painel */ sair: () => void; ir: (h: string) => void; area: string | null; nomeOrg: string; /** dono 22/12: mostra "Pôr no Plano" */ podePlano?: boolean; /** sugestão 22: quem põe metas ('todas' = Gabinete; 'pasta' = Secretário) */ podeMetas?: 'todas' | 'pasta' | null }) {
+  // dono 22/12: a lista (#dados) mostra só os quadros; escolheu um, ele abre sozinho na tela toda
+  const lista = !fonte
   const base = `instituicoes_extensoes/${INST}/indicadores`
   const lugar = useNo<Lugar>(`${base}/lugar`)
   const alfa = useNo<Indicador>(`${base}/alfabetizacao`)
@@ -406,23 +410,25 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
   const metas = useMetas()
   const dadosMetas = { ed, pn, sc, alfa }
   const [atualizando, setAtualizando] = useState('')
-  const [cheia, setCheia] = useState(false)
   // Saúde (modelo A, pedido do dono 08/12): cada informação abre em tela cheia só dela
   // dono 21/12: voltando de um comando criado pela análise de um item da Saúde, o item abre de novo
   const [itemSaude, setItemSaude] = useState<string | null>(() => saudeParaReabrir())
   const primeira = useRef(true)
   // B2-19: o relatório leva o quadro aberto, do jeito que está na tela
   const quadroRef = useRef<HTMLDivElement>(null)
-  const atual = FONTES.some((f) => f.id === fonte && !('breve' in f) && vePara(f, area)) ? fonte : 'ibge'
+  const atual: string = fonte && FONTES.some((f) => f.id === fonte && !('breve' in f) && vePara(f, area)) ? fonte : 'ibge'
+  const nomeFonte = FONTES.find((f) => f.id === atual)?.nome ?? ''
   const saude = atual === 'datasus' || atual === 'datasus2'
   useEffect(() => { if (primeira.current) { primeira.current = false; return } setItemSaude(null) }, [atual])
-  const alternarCheia = () => {
-    const doc = document as Document & { webkitExitFullscreen?: () => void }
-    if (!cheia) void document.documentElement.requestFullscreen?.().catch(() => undefined)
-    else if (document.fullscreenElement) void (document.exitFullscreen?.() ?? doc.webkitExitFullscreen?.())
-    setCheia(!cheia)
-  }
-  useEffect(() => { const f = () => { if (!document.fullscreenElement) setCheia(false) }; document.addEventListener('fullscreenchange', f); return () => document.removeEventListener('fullscreenchange', f) }, [])
+  // dono 22/12: um topo só. O cartão aberto (Saúde aqui; Transferências, Convênios e Benefícios pelo CabecaDado) troca o nome e o Voltar
+  const [itemFederal, setItemFederal] = useState<ItemAberto | null>(null)
+  const [lugarAnalise, setLugarAnalise] = useState<HTMLElement | null>(null)
+  const cabeca = useMemo(() => ({ lugar: lugarAnalise, abrir: setItemFederal }), [lugarAnalise])
+  const nomeSaude = saude && itemSaude ? ASSUNTOS_SAUDE.flatMap((a) => a.cartoes).find(([k]) => k === itemSaude)?.[1] ?? '' : ''
+  const aberto: ItemAberto | null = nomeSaude ? { nome: nomeSaude, voltar: () => setItemSaude(null) } : itemFederal
+  // abrir um cartão ocupa a tela toda e começa do alto (quem saiu com Esc volta para a tela toda)
+  const temAberto = aberto?.nome
+  useEffect(() => { scrollTo(0, 0); if (temAberto && !document.fullscreenElement && dispositivoAgora() !== 'celular') entrarCheia() }, [temAberto])
   const minhas = area ? (em?.areas?.[area] ?? null) : null
   const statusDe = (id: string) => {
     if (id === 'metas') return statusMetas(metas, indicadoresDeMeta(dadosMetas).filter((i) => area == null || i.area === area))
@@ -555,34 +561,40 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     return dados === undefined ? aguarda : 'dados coletados'
   }
   return (
-    <div className={'dp-tela' + (cheia ? ' cheia' : '') + (unica ? ' dp-unica' : '')}>
-      <div className="dp-cab">
-        {!naPagina && <button className="dp-bt" onClick={() => { if (cheia) alternarCheia(); ir('#painel') }} aria-label="Voltar ao painel"><Icone n="voltar" t={19} /></button>}
-        {unica ? <div className="dp-cab-t dp-cab-unica"><i className="dp-cab-ic"><Icone n={FONTES.find((f) => f.id === atual)?.icone ?? 'grafico'} t={24} /></i><div className="dp-cab-tx"><b>{FONTES.find((f) => f.id === atual)?.nome}<Ajuda chave="dados" /></b><span>{local.toUpperCase()}</span></div></div>
-          : <div className="dp-cab-t"><b>Dados públicos<Ajuda chave="dados" /></b><span>{local.toUpperCase()}</span></div>}
-        <button className={'dp-bt' + (atualizando.startsWith('Buscando') ? ' girando' : '')} onClick={() => void atualizar()} aria-label="Atualizar agora" title="Atualizar agora"><Icone n="atualizar" t={19} /></button>
-        <Ajuda chave="atualizar-dados" />
-        <BotaoRelatorioTela classe="dp-bt dp-rel" rotulo={<Icone n="documento" t={19} />} alvo={() => quadroRef.current} titulo={`Dados públicos · ${FONTES.find((f) => f.id === atual)?.nome ?? ''}`} sub={`${local}${area ? ' · área da secretaria' : ''}`} />
-        {(podePlano || podeMetas) && FONTES.some((f) => f.id === atual) && <PorNoPlano fonte={{ id: atual, nome: FONTES.find((f) => f.id === atual)?.nome ?? atual }} resumo={statusDe(atual)} />}
-        <button className="dp-bt" onClick={alternarCheia} aria-label={cheia ? 'Sair da tela cheia' : 'Tela cheia'}><Icone n={cheia ? 'tela-normal' : 'tela-cheia'} t={19} /></button>
-      </div>
+    <CabecaCtx.Provider value={cabeca}>
+    <div className="dp-tela dp-toda dp-unica">
+      <header className="dp-cab">
+        <button className="dp-bt dp-voltar" onClick={aberto ? aberto.voltar : voltar} title={aberto ? `Voltar para ${nomeFonte}` : 'Voltar'}><Icone n="voltar" t={19} /><span>Voltar</span></button>
+        <div className="dp-cab-t dp-cab-unica"><div className="dp-cab-tx"><b>{aberto ? aberto.nome.replace(/^[^:]+: /, '') : lista ? 'Dados públicos' : nomeFonte}<Ajuda chave="dados" /></b><span>{aberto ? `${nomeFonte} · ` : ''}{local}</span></div></div>
+        {/* dono 16/12: "todo painel tem que ter análise, mesmo que os números sejam fixos": Metas e a página da Saúde também.
+            Dono 22/12: a análise é um botão só, no topo (antes era uma faixa que repetia a mesma informação do botão).
+            Transferências, Convênios e Benefícios põem a deles aqui pelo CabecaDado. */}
+        <div className="dp-cab-analise" ref={setLugarAnalise}>
+          {!lista && <>{!(saude && itemSaude) && !['transferencias', 'convenios', 'beneficios'].includes(atual) && <BotoesAnalise key={atual} quadro={atual} nomeQuadro={nomeFonte} area={area} ir={ir} />}
+          {saude && itemSaude && <BotoesAnalise key={itemSaude} quadro={'datasus_' + itemSaude} nomeQuadro={nomeSaude} area={area} ir={ir} />}</>}
+        </div>
+        <div className="dp-cab-acoes">
+          {!lista && <><button className={'dp-bt' + (atualizando.startsWith('Buscando') ? ' girando' : '')} onClick={() => void atualizar()} aria-label="Atualizar agora" title={'Atualizar agora. ' + AJUDA['atualizar-dados']}><Icone n="atualizar" t={19} /></button>
+          <BotaoRelatorioTela classe="dp-bt dp-rel" rotulo={<Icone n="documento" t={19} />} alvo={() => quadroRef.current} titulo={`Dados públicos · ${nomeFonte}`} sub={`${local}${area ? ' · área da secretaria' : ''}`} />
+          {(podePlano || podeMetas) && FONTES.some((f) => f.id === atual) && <PorNoPlano fonte={{ id: atual, nome: nomeFonte }} resumo={statusDe(atual)} />}</>}
+          <button className="dp-bt dp-sair" onClick={sair} title="Sair para o painel"><Icone n="fechar" t={18} /><span>Sair</span></button>
+        </div>
+      </header>
       {atualizando && <p className="dp-atualizando" role="status">{atualizando}</p>}
-      {!unica && <div className="dp-grade">
+      {lista && <div className="dp-grade">
         {FONTES.filter((f) => vePara(f, area)).map((f) => {
           const breve = 'breve' in f
           return (
-            <button key={f.id} className={'dp-quadro' + (f.id === atual ? ' on' : '') + (breve ? ' off' : '')} disabled={breve} onClick={() => (naPagina ? setFonteLocal(f.id) : ir('#dados/' + f.id))}>
+            <button key={f.id} className={'dp-quadro' + (breve ? ' off' : '')} disabled={breve} onClick={() => ir('#dados/' + f.id)}>
               <Icone n={f.icone} t={22} />
               <span><b>{f.id === 'metas' ? (lugar?.tipo === 'estado' ? 'Metas do Governo' : 'Metas da Prefeitura') : f.nome}</b><small>{statusDe(f.id)}</small></span>
             </button>
           )
         })}
       </div>}
-      {/* dono 16/12: "todo painel tem que ter análise, mesmo que os números sejam fixos": Metas e a página da Saúde também.
-          Transferências, Convênios e Benefícios põem a análise da página dentro do próprio painel (some ao abrir um cartão). */}
-      {!(saude && itemSaude) && !['transferencias', 'convenios', 'beneficios'].includes(atual) && <BotoesAnalise key={atual} faixa={unica} quadro={atual} nomeQuadro={FONTES.find((f) => f.id === atual)?.nome ?? ''} area={area} ir={ir} />}
-      <div ref={quadroRef} className={unica ? "dp-conteudo" : undefined}>
-      {atual === 'metas' && <PainelMetas dados={dadosMetas} area={area} pode={podeMetas} governo={lugar?.tipo === 'estado'} abrir={(p) => (naPagina ? setFonteLocal(p) : ir('#dados/' + p))} />}
+      {!aberto && avisos}
+      {!lista && <div ref={quadroRef} className="dp-conteudo">
+      {atual === 'metas' && <PainelMetas dados={dadosMetas} area={area} pode={podeMetas} governo={lugar?.tipo === 'estado'} abrir={(p) => ir('#dados/' + p)} />}
       {atual === 'ibge' && <><PainelPerfil pf={pf} lugar={lugar} /><PainelIbge lugar={lugar} alfa={alfa} /></>}
       {atual === 'educacao' && <PainelEducacao ed={ed} />}
       {saude && !itemSaude && ASSUNTOS_SAUDE.filter((a) => a.pagina === atual).map((a) => (
@@ -594,15 +606,12 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
                 <span className="dp-cartao-topo"><Icone n="saude" t={20} /><small>{sigla}</small></span>
                 <b>{nome}</b>
                 <span className="dp-cartao-st">{statusSaude(k)}</span>
-                <span className="dp-cartao-abre"><Icone n="tela-cheia" t={15} />Abrir em tela cheia</span>
               </button>
             ))}
           </div>
         </section>
       ))}
       {saude && itemSaude && <div className="dp-item-cheia">
-        <div className="dp-fx"><button className="dp-bt" onClick={() => setItemSaude(null)}><Icone n="voltar" t={19} />Voltar para Saúde</button></div>
-        <BotoesAnalise key={itemSaude} faixa quadro={'datasus_' + itemSaude} nomeQuadro={ASSUNTOS_SAUDE.flatMap((a) => a.cartoes).find(([k]) => k === itemSaude)?.[1] ?? ''} area={area} ir={ir} />
         {RAIOX_IDS.has(itemSaude)
           ? <RaioxSaude k={itemSaude} d={rx} estado={lugar?.tipo === 'estado'} pop={pf?.local?.populacao} apoio={{ leitosHosp: lt?.hospitais, rede: cn?.unidades, redeNome: cn?.rede }} />
           : <PainelDatasus cn={cn} lt={lt} sn={sn} pn={pn} sh={sh} sa={sa} so={so} nv={nv} sc2={sc2} sv={sv} estado={lugar?.tipo === 'estado'} only={itemSaude} />}
@@ -697,8 +706,9 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
       {atual === 'cauc' && <PainelCauc d={ca} area={area} local={lugar?.tipo === 'estado' ? (lugar?.nome || nomeOrg) : `Prefeitura de ${lugar?.nome || nomeOrg}`} />}
       {atual === 'seguranca' && <PainelSeguranca d={sg} local={lugar?.tipo === 'estado' ? 'Governo do Estado' : `Prefeitura de ${lugar?.nome || nomeOrg}`} />}
       {atual === 'compras' && <PainelCompras d={cc} area={area} governo={lugar?.tipo === 'estado'} local={lugar?.nome || nomeOrg} />}
-      </div>
+      </div>}
     </div>
+    </CabecaCtx.Provider>
   )
 }
 
