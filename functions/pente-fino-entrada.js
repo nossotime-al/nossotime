@@ -71,7 +71,7 @@ function somarLinhas(linhas) {
  */
 async function entrada(db, chave, b, agora = Date.now()) {
   const r = await tratarPedido(db, chave, b, agora)
-  if (r.status === 200 && b && b.acao !== 'meses' && b.acao !== 'estado') await db.ref('pentefino_rodada/leitura_nova').set(agora)
+  if (r.status === 200 && b && b.acao !== 'meses' && b.acao !== 'estado' && b.acao !== 'versao') await db.ref('pentefino_rodada/leitura_nova').set(agora)
   return r
 }
 
@@ -138,6 +138,14 @@ async function tratarPedido(db, chave, b, agora) {
     await db.ref(`${base}/portal_tipos/${b.mes}`).set({ em: agora, linhas: [...tipos.entries()].map(([k, v]) => [...k.split('|'), r2(v)]), por })
     await db.ref(`${base}/portal_itens_indice/${b.mes}`).set({ em: agora, completo: b.completo })
     return { status: 200, corpo: { ok: true, mes: b.mes, completo: b.completo, itens: itens.length, pagos: linhas.length, total: Math.round(linhas.reduce((t, x) => t + x.valor, 0)) } }
+  }
+  // dono 22/12 ("Faz assim"): o robô do computador se atualiza sozinho. A versão nova fica em pentefino_robo/versao, gravada e
+  // assinada pelo robô de publicação (.github/workflows/robo-assinar.yml); o computador confere a assinatura com a chave pública dele.
+  if (b.acao === 'versao') {
+    const v = (await db.ref('pentefino_robo/versao').get()).val()
+    if (!v || !v.versao || !v.arquivo || !v.assinatura) return { status: 200, corpo: { nada: true } }
+    if (String(b.atual || '') === v.versao) return { status: 200, corpo: { igual: true, versao: v.versao } }
+    return { status: 200, corpo: { versao: v.versao, arquivo: v.arquivo, assinatura: v.assinatura } }
   }
   if (b.acao === 'estado') {
     // leituras pequenas: o índice dos meses e as datas de cada lista (nunca o cache inteiro)
