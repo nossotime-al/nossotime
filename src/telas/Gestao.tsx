@@ -359,7 +359,7 @@ export function PainelProjeto({ x, extras, ir }: { x: ProjetoG; extras: ExtrasPl
 
       <div className={'gs-lig ' + (prom.length ? 'bom' : 'neutro')}>
         <p className="gs-rot2">PROMESSA DA GESTÃO</p>
-        {prom.length ? prom.map((p) => { const l = lerPromessa(p, extras.projs); return <div key={p.id}><b>“{p.texto}”</b><span>{l.pct != null ? `${l.pct}% entregue em ${l.n} ${l.n === 1 ? 'projeto' : 'projetos'}` : ''} · {p.fonte}</span></div> }) : <span>Nenhuma promessa ligada.</span>}
+        {prom.length ? prom.map((p) => { const l = lerPromessa(p, extras.projs); return <div key={p.id} className="gs-prom-l"><b>“{p.texto}”</b><span>{l.pct != null ? `${l.pct}% entregue em ${l.n} ${l.n === 1 ? 'projeto' : 'projetos'}` : ''} · {p.fonte}</span></div> }) : <span>Nenhuma promessa ligada.</span>}
         <button type="button" className="gs-sec" onClick={() => setLigando('prom')}>{prom.length ? 'Mudar' : 'Ligar a uma promessa'}</button>
         {ligando === 'prom' && <Escolher titulo="Promessas da gestão" opcoes={extras.promessas.map((p) => ({ id: p.id, t: p.texto, s: p.fonte, marcado: Boolean(p.itens?.[x.i.id]) }))} vazio="Ainda não há promessas. Cadastre na aba Plano, em Promessas da gestão." escolher={(id) => { const p = extras.promessas.find((y) => y.id === id); if (p) void update(ref(db, `${base()}/promessas/${id}/itens`), { [x.i.id]: p.itens?.[x.i.id] ? null : true }) }} fechar={() => setLigando(null)} multiplo />}
       </div>
