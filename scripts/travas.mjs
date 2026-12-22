@@ -991,7 +991,7 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     && /\['transferencias', 'convenios', 'beneficios'\]\.includes\(atual\) && <BotoesAnalise/.test(dt) && /\{atual === 'metas' && <PainelMetas /.test(dt)
     && /if \(id === 'metas'\) return statusMetas\(/.test(dt) && /alvo: 'M/.test(ler('src/icones.tsx')))
   trava('Metas: Gabinete põe de todas as pastas, Secretário só da dele, os outros só olham',
-    /const podeMetas = doGabinete \|\| Boolean\(eu\.dono\) \? 'todas' as const : eu\.tipo === 'secretario' && areaDados \? 'pasta' as const : null/.test(app)
+    /const podeMetas = doGabinete \|\| admNoTopo \? 'todas' as const : eu\.tipo === 'secretario' && areaDados \? 'pasta' as const : null/.test(app)
     && /area=\{areaDados\} podeMetas=\{podeMetas\} \/>/.test(app)
     && /pode === 'pasta' \? ind\.filter\(\(i\) => !metas\?\.\[i\.id\] \|\| metas\[i\.id\]\.org === ORG\)/.test(mt)
     && /if \(pasta\) await anotarNucleo\(uid\)/.test(mt) && /area == null \|\| i\.area === area/.test(mt))
@@ -1678,7 +1678,7 @@ await import('../src/chamada/trava.mjs')
   const app = ler('src/App.tsx'), pa = ler('src/telas/Painel.tsx'), ia = ler('functions/ia.js')
   const fn = tentar(() => new Function(stripTypeScriptTypes("const sem = (t) => t.normalize('NFD').replace(/\\p{Diacritic}/gu, '').toLowerCase()\n" + trecho('src/telas/DadosTela.tsx', 'export function areaDoOrgao', '\n}').replace('export ', '') + '\n' + trecho('src/telas/DadosTela.tsx', 'export function areaDaPasta', '\n}').replace('export ', '')) + '\nreturn areaDaPasta')())
   trava('Secretaria só com a própria pasta (nome sem área não vê o lugar inteiro)', Boolean(fn) && fn('Secretaria de Estado de Governança', 'gov') === 'org:gov' && fn('SEMED Maceió', 'semed') === 'educacao'
-    && /const areaDados = doGabinete \|\| Boolean\(eu\.dono\) \? null : areaDaPasta\(nomeOrg, ORG\)/.test(app)
+    && /const areaDados = doGabinete \|\| admNoTopo \? null : areaDaPasta\(nomeOrg, ORG\)/.test(app)
     && /\? null : areaDaPasta\(nomeOrg \?\? '', ORG\)/.test(pa) && /const areaOrg = areaCentral\n  const dadosTodos = areaOrg == null/.test(pa)
     && /: \(areaOrg \|\| require\('\.\/pncp'\)\.areaDoOrgao\(nome\) \|\| `org:\$\{org\}`\)/.test(ia))
 }
@@ -1710,6 +1710,17 @@ await import('../src/chamada/trava.mjs')
   const ap = ler('src/lib/aparencia.ts')
   trava('Cockpit é o modelo padrão e a escolha guardada no aparelho continua valendo', /export const PADRAO: Aparencia = 'cockpit'/.test(ap)
     && /return v === 'aurora' \|\| v === 'cockpit' \|\| v === 'marca' \? v : PADRAO/.test(ap) && /a\.id === PADRAO \? ' \(padrão\)'/.test(ler('src/telas/Ajustes.tsx')))
+}
+
+// Dono 22/12: "Item 4: cada secretaria só com a própria pasta. isso nao ta funcionando". Causa: a entrada do Time ADM no cliente
+// usa a conta do dono, e o dono contava como topo (lugar inteiro) em qualquer secretaria, no app e no servidor.
+{
+  const app = ler('src/App.tsx'), pa = ler('src/telas/Painel.tsx'), ia = ler('functions/ia.js'), pf = ler('functions/pente-fino.js')
+  trava('Time ADM numa secretaria vê só a pasta dela (topo só no gabinete ou na super secretaria), no app e no servidor',
+    /const admNoTopo = Boolean\(eu\.dono\) && \(ORG === gabOrg \|\| ORG === govOrg\)/.test(app) && /const areaDados = doGabinete \|\| admNoTopo \? null : areaDaPasta\(nomeOrg, ORG\)/.test(app)
+    && (app.match(/<Painel [^\n>]*area=\{areaDados\}/g) || []).length === (app.match(/<Painel /g) || []).length && /const areaCentral = area !== undefined \? area :/.test(pa) && !/const areaCentral = [^\n]*eu\.dono/.test(pa)
+    && /async function ehTopoDados\(u, inst, org\) \{\n  const db = admin\.database\(\)\n[^\n]*\n  const adm = await admNoCliente\(db, u, inst, org\)\n  if \(adm != null\) return adm\n  if \(u\.email === DONO/.test(ia)
+    && /return org === gab\.val\(\) \|\| org === gov\.val\(\)/.test(ia) && /const adm = await require\('\.\/ia'\)\.admNoCliente\(db, u, inst, org\)\n  if \(adm === true\) return \{ quem: 'topo', area: null \}\n  if \(adm === false\)/.test(pf))
 }
 
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
