@@ -407,8 +407,6 @@ async function coletarPortal(lugar, { buscar = fetch, cachePagos, credorGuardado
  *  - vários órgãos pagando a mesma empresa sem contrato publicado
  *  - metade ou mais do ano pago num mês só (fim de ano ou um mês fora do ritmo)
  */
-const ARTISTICO = /\bshows?\b|artist|\bbanda\b|apresentacao musical|festiv|festejo|carnaval|reveillon|cultural/
-const ORGAO_DE_EVENTO = /cultura|turismo|teatro|zumbi dos palmares|esporte|juventude|fundacao municipal de acao cultural|fmac|museu|diretoria de teatros/
 const DISPENSA_SERVICO = 65492.11 // limite de dispensa de 2026 para serviços (o mesmo de LIMITE_DISPENSA em pente-fino.js)
 function regrasDespesa(x, contratado) {
   const r = []
@@ -453,10 +451,9 @@ function comprasDoPortal(portal, lugar, { eleicao = null, contratadosPncp = [] }
       if (perto) extra.push({ peso: 40, nivel: 'grave', nome: 'Publicidade perto da eleição', texto: 'Contrato de publicidade assinado a menos de 3 meses da eleição (Lei 9.504/97, art. 73, VI, b).' })
       else extra.push({ peso: 20, nivel: 'atencao', nome: 'Publicidade', texto: `Contrato de divulgação de ${reais(c.valor)}. Pedir o plano de mídia, o que já foi pago e o resultado medido.` })
     }
-    // 22/12 (1.559 alertas no Estado): show de R$ 30 mil da Secretaria de Cultura é o trabalho dela; festa só vira alerta
-    // acima do limite de dispensa, quando o órgão não é de cultura, turismo ou esporte, ou quando não é apresentação
-    // artística (buffet, coquetel e camarote continuam alerta em qualquer órgão)
-    if (FESTA.test(o) && (c.valor >= DISPENSA_SERVICO || !ORGAO_DE_EVENTO.test(sem(c.orgao)) || !ARTISTICO.test(o))) extra.push({ peso: 20, nivel: 'atencao', nome: 'Festa, evento ou buffet', texto: 'Não é serviço que a população usa todo dia. Pedir a justificativa, o público e o que foi entregue.' })
+    // 22/12 (dono: "Voltar como era"): todo show, festa, evento ou buffet vira alerta, em qualquer órgão e de qualquer
+    // valor. Sem limite de dispensa e sem exceção para Cultura ou Turismo: regra de alerta só muda com o dono.
+    if (FESTA.test(o)) extra.push({ peso: 20, nivel: 'atencao', nome: 'Festa, evento ou buffet', texto: 'Não é serviço que a população usa todo dia. Pedir a justificativa, o público e o que foi entregue.' })
     if (ALUGUEL.test(o) && doc && doc.tipo === 'cpf' && c.valor >= 1e6) extra.push({ peso: 18, nivel: 'atencao', nome: 'Aluguel alto de pessoa física', texto: `Aluguel de ${reais(c.valor)} pago a pessoa física. Conferir o laudo de avaliação do imóvel e o preço de mercado.` })
     const id = `portal-${c.cod}`
     compras.push({
