@@ -32,13 +32,19 @@ function chaveConfere(chave) {
   return crypto.timingSafeEqual(a, Buffer.from(RESUMO_CHAVE))
 }
 
-/** Meses desde dez/2025 que o robô deve ler: os que faltam, mais o atual e o anterior (sempre de novo). */
+/**
+ * Meses desde dez/2025 que o robô deve ler: os que faltam, o atual e o anterior (sempre de novo) e, 22/12 (dono: "E o resto
+ * do ano?"; o portal publicou out e nov pela metade e dez zerado), todo mês lido há menos de 60 dias do fim dele, porque o
+ * Estado ainda lança pagamentos com atraso.
+ */
 function mesesParaLer(guardados, agora = Date.now()) {
   const hoje = new Date(agora - 3 * 3600e3)
   const out = []
   for (let m = 0, total = mesesDoHistorico(hoje); m < total; m++) {
     const mes = new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() - m, 1)).toISOString().slice(0, 7)
-    if (m < 2 || !(guardados || {})[mes]) out.push(mes)
+    const g = (guardados || {})[mes]
+    const fim = Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() - m + 1, 1)
+    if (m < 2 || !g || !(Number(g.em) >= fim + 60 * 864e5)) out.push(mes)
   }
   return out
 }

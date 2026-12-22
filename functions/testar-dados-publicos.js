@@ -3714,7 +3714,10 @@ teste('pente-fino: entrada protegida do robô do computador do dono (dono 22/12:
   const p = await ent({ inst: e.INST, acao: 'pagos', mes: '2026-10', linhas: [{ nome_favorecido: 'X LTDA', orgao_descricao: 'SAUDE', valor_pago: '1.000,50' }, { nome_favorecido: 'X LTDA', orgao_descricao: 'SAUDE', valor_pago: '2.000,00' }, { nome_favorecido: 'FOLHA', orgao_descricao: 'SAUDE', valor_pago: '0,00' }] })
   ok(p.corpo.linhas === 1 && dados.pentefino_cache[e.INST].portal_pagos['2026-10'].linhas[0].valor === 3000.5 && dados.pentefino_cache[e.INST].portal_pagos['2026-10'].linhas[0].n === 2, 'pagamentos do mês somados por empresa e órgão, como a coleta de São Paulo grava')
   const m2 = await ent({ inst: e.INST, acao: 'meses' })
-  ok(!m2.corpo.meses.includes('2026-10') && m2.corpo.meses.includes('2026-12') && m2.corpo.meses.includes('2026-11'), 'depois só pede o que falta, mais o mês atual e o anterior')
+  ok(m2.corpo.meses.includes('2026-10') && m2.corpo.meses.includes('2026-12') && m2.corpo.meses.includes('2026-11'), 'mês lido há menos de 60 dias do fim dele é lido de novo (o Estado lança pagamentos com atraso: out e nov vieram pela metade em 22/12)')
+  await ent({ inst: e.INST, acao: 'pagos', mes: '2026-09', linhas: [{ nome_favorecido: 'X LTDA', orgao_descricao: 'SAUDE', valor_pago: '10,00' }] })
+  const m3 = await ent({ inst: e.INST, acao: 'meses' })
+  ok(!m3.corpo.meses.includes('2026-09') && m3.corpo.meses.includes('2026-08'), 'mês lido mais de 60 dias depois do fim fica guardado; o que falta continua sendo pedido')
   ok((await ent({ inst: e.INST, acao: 'pagos', mes: '../x', linhas: [] })).status === 400, 'mês inválido não grava')
   const linha = { contrato: '18003407', nome_favorecido: 'RELUZIR SERVICOS TERCEIRIZADOS LTDA', cpf_cnp_favorecido: '07638154000152', val_total: '335.198,10', descricao_ug: 'FUNDO ESTADUAL DE DEFESA DO CONSUMIDOR', data_celebracao: '10/02/2026', data_fim_vigencia: '09/02/2027', objeto: 'LIMPEZA' }
   await ent({ inst: e.INST, acao: 'contratos', parte: 0, linhas: [linha, linha] })
