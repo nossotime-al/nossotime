@@ -113,7 +113,7 @@ for (const ap of ['cockpit', 'aurora', 'marca']) for (const [tela, w, h] of TELA
   for (const aba of ABAS) {
     await page.evaluate((a) => { location.hash = '#painel/central/' + a }, aba)
     await page.waitForTimeout(aba === 'territorio' ? 5000 : 2500)
-    for (const t of ['Agora não', 'Fechar', 'Depois']) { const b = page.getByRole('button', { name: t }); if (await b.count().catch(() => 0)) await b.first().click({ timeout: 1000 }).catch(() => {}) }
+    for (const t of ['Agora não', 'Fechar', 'Depois']) { const b = page.getByRole('button', { name: t, exact: true }); if (await b.count().catch(() => 0)) await b.first().click({ timeout: 1000 }).catch(() => {}) }
     await page.screenshot({ path: `fotos/${ap}-${tela}-${aba}.png`, fullPage: true })
   }
   if (ap === 'cockpit' && tela === 'computador') {
