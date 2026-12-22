@@ -1748,6 +1748,21 @@ await import('../src/chamada/trava.mjs')
     ['aurora', 'cockpit', 'marca'].every(solida) && regra.length > 0 && fora.length === 0 && /--janela:var\(--tb-cartao\)/.test(ler('src/telas/banco/banco.css')))
 }
 
+// Dono 22/12 ("Tem muita informação aqui! Tá poluído" → escolheu "Triagem"): a Mesa de investigação fica no modelo Triagem.
+// Coluna de filtros (busca, graves/de olho/do portal, pastas, período), tabela limpa e o caso numa gaveta lateral com
+// anterior, próximo e fechar; no caso só os indícios à vista e o resto abre com um toque. Nenhuma função some.
+{
+  const pf = ler('src/telas/PenteFino.tsx'), css = ler('src/telas/pente-fino.css')
+  const mesa = trecho('src/telas/PenteFino.tsx', 'function Mesa(', '\nfunction Dossie(')
+  const dos = trecho('src/telas/PenteFino.tsx', 'function Dossie(', '\n/* ---------- Mais explicação')
+  trava('Pente-fino: Mesa no modelo Triagem com todas as funções', /className=\{'pf-mesa pf-tri'/.test(mesa) && /<aside className="pf-tri-l"/.test(mesa)
+    && ["escolher('grave')", "escolher('atencao')", "escolher('portal')", 'setSec(sec === k', '<FiltroPeriodo ', 'setAlerta(\'\')', 'aria-label="Buscar empresa, objeto ou fiscal"'].every((t) => mesa.includes(t))
+    && ['Nota', 'O que foi comprado', 'Pasta', 'Alerta principal', 'Valor'].every((t) => mesa.includes(`<span>${t}</span>`))
+    && /<aside className="pf-gaveta"/.test(mesa) && ['aria-label="Caso anterior"', 'aria-label="Próximo caso"', 'aria-label="Fechar o caso"'].every((t) => mesa.includes(t)) && /e\.key === 'ArrowDown'/.test(mesa)
+    && ['É necessário?', 'Impacto', 'Com esse dinheiro, em outra área, daria para', 'Quem recebe', 'Ver na fonte oficial', 'Baixar dossiê', '<MaisExplicacao '].every((t) => dos.includes(t)) && /className="pf-tri-ind"/.test(dos)
+    && /\.pf-gaveta \{ position: fixed;[^}]*background: var\(--janela, var\(--cartao\)\)/.test(css) && /@media \(max-width: 1100px\) \{\n  \.pf-tri \{ grid-template-columns: 1fr;/.test(css) && /@media \(max-width: 720px\) \{\n  \.pf-tri-th/.test(css))
+}
+
 // Pacotão item 13 (dono 22/12): "no pente fino tbm tudo clicavel". Números da capa, pastas, alertas, empresas, fiscal e a pasta
 // do dossiê abrem a mesa de investigação já filtrada; cada compra, contrato, despesa e extrato do Diário abre o dossiê.
 {

@@ -273,7 +273,7 @@ function Mesa({ d, foco = {}, irMesa }: { d: PenteFinoDados; foco?: Foco; irMesa
   const [alerta, setAlerta] = useState(foco.alerta ?? '')
   const [busca, setBusca] = useState(foco.busca ?? '')
   const [sel, setSel] = useState<string | null>(null)
-  const [aberto, setAberto] = useState(() => typeof innerWidth === 'undefined' || innerWidth >= 1100) // no tablet e no celular a lista vem primeiro
+  const [aberto, setAberto] = useState(() => typeof innerWidth === 'undefined' || innerWidth >= 1400) // em tela menor a lista vem primeiro e o caso abre por cima
   const [todasPastas, setTodasPastas] = useState(false)
   const [verPeriodo, setVerPeriodo] = useState(false)
   const [periodo, setPeriodo] = useState<[string, string]>(() => [INICIO_PENTE, hojeIso()])
@@ -311,7 +311,7 @@ function Mesa({ d, foco = {}, irMesa }: { d: PenteFinoDados; foco?: Foco; irMesa
   return (
     <section className={'pf-mesa pf-tri' + (aberto && atual ? ' com-gaveta' : '')}>
       <aside className="pf-tri-l" aria-label="Filtros">
-        <label className="pf-tri-busca"><Icone n="busca" t={16} /><input type="search" placeholder="Buscar empresa, objeto ou fiscal" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar" /></label>
+        <label className="pf-tri-busca"><Icone n="busca" t={16} /><input type="search" placeholder="Empresa, objeto ou fiscal" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar empresa, objeto ou fiscal" /></label>
         <div className="pf-tri-nums">
           <button type="button" className={'pf-tri-n grave' + (filtro === 'grave' ? ' on' : '')} aria-pressed={filtro === 'grave'} onClick={() => escolher('grave')}><span>Graves</span><b>{num(conta.grave)}</b></button>
           <button type="button" className={'pf-tri-n atencao' + (filtro === 'atencao' ? ' on' : '')} aria-pressed={filtro === 'atencao'} onClick={() => escolher('atencao')}><span>De olho</span><b>{num(conta.atencao)}</b></button>

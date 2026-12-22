@@ -312,8 +312,8 @@ button.pf-big { margin: 8px 0 2px; }
 .pf-tri-acoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
 .pf-tri-acoes .pf-btn { justify-content: center; }
 /* com a gaveta aberta, a tabela abre espaço para ela e esconde as colunas do meio quando falta lugar */
-.pf-tri.com-gaveta .pf-tri-m { padding-right: max(0px, calc(var(--gav) - (100vw - min(100vw, 1500px)) / 2 + 8px)); }
-@media (max-width: 1900px) {
+@media (min-width: 1400px) { .pf-tri.com-gaveta .pf-tri-m { padding-right: max(0px, calc(var(--gav) - (100vw - min(100vw, 1500px)) / 2 + 8px)); } }
+@media (min-width: 1400px) and (max-width: 1900px) {
   .pf-tri.com-gaveta .pf-tri-th, .pf-tri.com-gaveta .pf-tri-it { grid-template-columns: 50px minmax(0, 1fr) 96px; }
   .pf-tri.com-gaveta .pf-tri-s, .pf-tri.com-gaveta .pf-tri-a, .pf-tri.com-gaveta .pf-tri-th span:nth-child(3), .pf-tri.com-gaveta .pf-tri-th span:nth-child(4) { display: none; }
 }
