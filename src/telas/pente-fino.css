@@ -222,7 +222,7 @@ button.pf-big { margin: 8px 0 2px; }
 .pf-tri-grade { display: grid; grid-template-columns: 208px minmax(0, 1fr); gap: 28px; align-items: start; }
 .pf-tri-l { position: sticky; top: 24px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: start; min-width: 0; }
 .pf-tri-l > * { min-width: 0; max-width: 100%; }
-.pf-tri-busca { display: flex; align-items: center; gap: 8px; padding: 0 12px; height: 40px; width: 240px; border-radius: 10px; background: var(--cartao); border: 1px solid var(--linha); color: var(--suave); }
+.pf-tri-busca { display: flex; align-items: center; gap: 8px; padding: 0 12px; height: 40px; width: 220px; border-radius: 10px; background: var(--cartao); border: 1px solid var(--linha); color: var(--suave); }
 .pf-tri-busca:focus-within { border-color: var(--acento); box-shadow: 0 0 0 3px color-mix(in srgb, var(--acento) 22%, transparent); }
 .pf-tri-busca input { flex: 1; width: auto; border: 0; background: transparent; padding: 0; height: 100%; font-size: 13.5px; color: var(--texto); outline: none; min-width: 0; }
 .pf-tri-nums { display: grid; gap: 8px; }
@@ -263,7 +263,7 @@ button.pf-big { margin: 8px 0 2px; }
 .pf-per { position: relative; }
 .pf-per-b { display: inline-flex; align-items: center; gap: 10px; height: 40px; min-height: 0; padding: 0 14px; border-radius: 10px; background: var(--cartao); border: 1px solid var(--linha); color: var(--texto); font-size: 13.5px; font-weight: 600; white-space: nowrap; }
 .pf-per-b svg { width: 16px; height: 16px; color: var(--suave); }
-.pf-per-pop { position: absolute; right: 0; top: calc(100% + 8px); z-index: 40; width: 320px; display: grid; gap: 10px; padding: 14px; border-radius: 14px; background: var(--janela, var(--cartao)); border: 1px solid var(--linha); box-shadow: 0 18px 50px color-mix(in srgb, var(--texto) 18%, transparent); }
+.pf-per-pop { position: absolute; right: 0; top: calc(100% + 8px); z-index: 40; width: 360px; display: grid; gap: 10px; padding: 14px; border-radius: 14px; background: var(--janela, var(--cartao)); border: 1px solid var(--linha); box-shadow: 0 18px 50px color-mix(in srgb, var(--texto) 18%, transparent); }
 .pf-per-pop .pf-periodo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; }
 .pf-per-pop .pf-periodo .pf-chip-b { width: 100%; min-height: 0; }
 .pf-per-pop .pf-periodo label { display: grid; gap: 4px; font-size: 12px; color: var(--suave); }
@@ -343,6 +343,7 @@ button.pf-big { margin: 8px 0 2px; }
 .pf-cc-cab h2 { margin: 0 0 2px; font-size: 24px; font-weight: 800; letter-spacing: -.3px; }
 .pf-cc-filt { display: flex; gap: 8px; flex-wrap: nowrap; overflow-x: auto; margin: 0 0 22px; padding-bottom: 2px; scrollbar-width: none; }
 .pf-cc-filt::-webkit-scrollbar { display: none; }
+.pf-tela .pf-cc-filt { -webkit-mask-image: linear-gradient(to right, black calc(100% - 36px), transparent); mask-image: linear-gradient(to right, black calc(100% - 36px), transparent); padding-right: 36px; }
 .pf-cc-filt .pf-chip-b { flex: none; display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 16px; min-height: 0; white-space: nowrap; }
 .pf-cc-filt .pf-chip-b b { font-variant-numeric: tabular-nums; }
 .pf-cc-filt .pf-chip-b:not(.on) b { color: var(--suave); }
@@ -509,7 +510,7 @@ button.pf-big { margin: 8px 0 2px; }
 .pf-trilho { position: sticky; top: 0; height: 100vh; height: 100dvh; display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 14px 8px 16px; background: var(--pf-trilho); border-right: 1px solid var(--linha); z-index: 30; overflow-y: auto; scrollbar-width: none; }
 .pf-trilho::-webkit-scrollbar { display: none; }
 .pf-tr-secoes { display: grid; gap: 6px; padding-top: 12px; margin-top: 6px; border-top: 1px solid var(--linha); }
-.pf-tr-b, .pf-volta { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; width: 100%; min-height: 62px; padding: 8px 2px; border: 0; border-radius: 12px; background: transparent; color: var(--suave); font-size: 11px; font-weight: 600; line-height: 1.15; text-align: center; cursor: pointer; transition: background .16s, color .16s; }
+.pf-tr-b, .pf-volta { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; width: 100%; min-height: 62px; padding: 8px 0; border: 0; border-radius: 12px; background: transparent; color: var(--suave); font-size: 10.5px; font-weight: 600; line-height: 1.15; text-align: center; cursor: pointer; transition: background .16s, color .16s; }
 .pf-tr-b:hover, .pf-volta:hover { background: color-mix(in srgb, var(--texto) 6%, transparent); color: var(--texto); }
 .pf-tr-b:focus-visible, .pf-volta:focus-visible, .pf-cel-b:focus-visible, .pf-cel-l:focus-visible, .pf-per-b:focus-visible { outline: 2px solid var(--pf-ativo); outline-offset: 2px; }
 .pf-tr-b.on { background: color-mix(in srgb, var(--texto) 8%, var(--pf-trilho)); color: var(--texto); font-weight: 700; }
@@ -518,7 +519,7 @@ button.pf-big { margin: 8px 0 2px; }
 .pf-tr-ic { position: relative; display: grid; place-items: center; }
 .pf-tr-ic svg, .pf-volta svg { width: 22px; height: 22px; }
 .pf-tr-ponto { position: absolute; top: -3px; right: -6px; width: 8px; height: 8px; border-radius: 50%; background: var(--pf-g); box-shadow: 0 0 0 2px var(--pf-trilho); }
-.pf-tr-n { max-width: 100%; overflow-wrap: anywhere; }
+.pf-tr-n { max-width: 100%; overflow-wrap: normal; word-break: normal; hyphens: none; letter-spacing: -.1px; }
 .pf-tr-volta { min-height: 56px; }
 .pf-tr-apres { margin-top: auto; }
 .pf-volta-solta { position: absolute; top: 16px; left: 16px; width: auto; min-height: 0; flex-direction: row; gap: 8px; padding: 8px 12px; font-size: 13px; }
@@ -527,7 +528,7 @@ button.pf-big { margin: 8px 0 2px; }
 /* página */
 .pf-pagina { min-width: 0; padding: var(--pf-py) var(--pf-px) 28px; }
 .pf-cab { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px 24px; margin-bottom: 22px; flex-wrap: wrap; }
-.pf-cab-t { min-width: 0; flex: 1 1 360px; }
+.pf-cab-t { min-width: 0; flex: 1 1 280px; }
 .pf-cab h1 { margin: 0 0 6px; font-size: 24px; font-weight: 800; letter-spacing: -.35px; line-height: 1.2; }
 .pf-cab .pf-sub { margin: 0; font-size: 13px; }
 .pf-cab-ctl { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
@@ -551,7 +552,7 @@ button.pf-big { margin: 8px 0 2px; }
 .pf-caso-grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 18px; }
 .pf-caso-acoes .pf-caso-grade { margin-top: 0; }
 .pf-caso-grade .pf-marca { display: contents; }
-.pf-caso-grade .pf-btn { order: 2; width: 100%; min-width: 0; min-height: 42px; justify-content: center; padding: 8px 10px; font-size: 13px; white-space: normal; line-height: 1.2; text-align: center; background: transparent; }
+.pf-caso-grade .pf-btn { order: 2; width: 100%; min-width: 0; min-height: 42px; justify-content: center; gap: 6px; padding: 8px 6px; font-size: 12.5px; letter-spacing: -.1px; white-space: normal; line-height: 1.2; text-align: center; background: transparent; }
 .pf-caso-grade .pf-salvar { order: 1; }
 .pf-caso-grade .pf-salvar.on { background: color-mix(in srgb, var(--acento) 12%, var(--chip)); }
 .pf-caso-grade .pf-marca-quem, .pf-caso-grade .pf-erro { order: 9; grid-column: 1 / -1; margin: 0; }
@@ -615,3 +616,13 @@ button.pf-big { margin: 8px 0 2px; }
 }
 @keyframes pf-folha { from { transform: translateY(24px); opacity: .5; } }
 @media (prefers-reduced-motion: reduce) { .pf-tr-b, .pf-volta { transition: none; } .pf-cel-folha { animation: none; } }
+/* Capa: o número grande e os medidores clicáveis com a cara de antes (o botão do app centralizava e tirava o tamanho) */
+.pf-tela button.pf-big { font-size: 50px; font-weight: 800; letter-spacing: -1.5px; line-height: 1.05; min-height: 0; justify-content: flex-start; }
+.pf-tela .pf-medidor > button { display: grid; justify-items: start; align-content: center; gap: 2px; min-height: 0; }
+.pf-tela .pf-medidor > .grave { border-left-color: var(--pf-g); } .pf-tela .pf-medidor > .atencao { border-left-color: var(--pf-a); } .pf-tela .pf-medidor > .ok { border-left-color: var(--pf-o); }
+.pf-tela .pf-gq-i { display: grid; justify-items: start; justify-content: stretch; align-content: start; text-align: left; min-height: 0; }
+.pf-tela .pf-sv-aba .pf-chip { white-space: normal; text-align: left; border-radius: 10px; line-height: 1.25; padding: 3px 10px; }
+@media (max-width: 720px) {
+  .pf-tri-n { display: grid; justify-items: start; align-content: center; gap: 2px; height: 58px; }
+  .pf-tela button.pf-big { font-size: 38px; }
+}

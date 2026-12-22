@@ -92,17 +92,23 @@ export function frase(t: string): string {
   const letras = String(t ?? '').replace(/[^A-Za-zÀ-ÖØ-öø-ÿ]/g, '')
   if (letras.length < 4 || letras.replace(/[^A-ZÀ-ÖØ-Þ]/g, '').length / letras.length < 0.7) return String(t ?? '')
   let primeira = true
-  return String(t).replace(/[A-Za-zÀ-ÖØ-öø-ÿ0-9]+/g, (w) => {
+  return String(t).replace(/[A-Za-zÀ-ÖØ-öø-ÿ0-9]+/g, (w, i: number, tudo: string) => {
     const min = w.toLocaleLowerCase('pt-BR')
-    const sigla = /\d/.test(w) || /^[IVX]{1,4}$/.test(w) || (/^[A-ZÀ-ÖØ-Þ]{2,4}$/.test(w) && !COMUNS.has(min))
+    // palavra de 4 letras presa por hífen a outra ("PULA-PULA") é palavra, não sigla
+    const composta = w.length === 4 && (tudo[i - 1] === '-' || tudo[i + 4] === '-')
+    const sigla = /\d/.test(w) || /^[IVX]{1,4}$/.test(w) || (/^[A-ZÀ-ÖØ-Þ]{2,4}$/.test(w) && !COMUNS.has(min) && !composta)
     const fora = min === 'ltda' ? 'Ltda' : sigla ? w : min
     if (!primeira) return fora
     primeira = false
     return fora.charAt(0).toLocaleUpperCase('pt-BR') + fora.slice(1)
   })
 }
-/** Nome de pasta ou órgão para ler: frase normal com a primeira letra maiúscula. */
-const nomeOrgao = (t: string) => cap(frase(t))
+const LIGAM = new Set('a à ao aos as às com da das de do dos e em na nas no nos o os para pela pelas pelo pelos por sem sob'.split(' '))
+/** Nome de pasta ou órgão para ler: é nome próprio, então cada palavra com maiúscula ("Secretaria de Estado da Saúde"). */
+const nomeOrgao = (t: string) => {
+  const f = frase(t)
+  return f === String(t ?? '') ? cap(f) : f.replace(/(^|[\s(/-])([a-zà-öø-ÿ])([a-zà-öø-ÿ]*)/g, (m, p: string, a: string, r: string) => (LIGAM.has(a + r) ? m : p + a.toLocaleUpperCase('pt-BR') + r))
+}
 
 /** Pede o pente-fino ao servidor com a senha. Lança Error com a frase para a pessoa. */
 async function buscar(inst: string, org: string, pin: string): Promise<PenteFinoDados> {
@@ -752,6 +758,8 @@ function casosCurva(d: PenteFinoDados): Curva[] {
   })
   return [...a, ...b].sort((x, y) => Number(y.nivel === 'grave') - Number(x.nivel === 'grave') || y.a_mais - x.a_mais)
 }
+/** Título do cartão para ler: sem repetir o órgão quando o nome já é o do órgão ("Secretaria X em set/2026"). */
+const tituloCurvaTela = (c: Curva) => (c.credor ? `${frase(c.credor)} · ${nomeOrgao(c.orgao)}` : c.regra === 'tipo' ? `${frase(c.nome)} · ${nomeOrgao(c.orgao)}` : frase(c.nome))
 const tituloCurva = (c: Curva) => (c.regra === 'mes' ? c.nome : c.regra === 'tipo' ? `${c.nome} · ${cap(c.orgao)}` : `${c.credor ?? c.nome} · ${cap(c.orgao)}`)
 /** O que o caso do Fora da curva leva para "Salvar para monitorar". */
 const refCurva = (c: Curva): CasoRef => ({ id: idCaso(c.id), aba: 'curva', titulo: tituloCurva(c), orgao: cap(c.orgao), credor: c.credor, valor: c.valor, regra: c.regra })
@@ -802,7 +810,7 @@ function ForaDaCurva({ d }: { d: PenteFinoDados }) {
       <div className="pf-cc-grade">
         {lista.map((c) => <article key={c.id} className={'pf-cc-c ' + c.nivel + (atual?.id === c.id ? ' on' : '')}>
           <span className="pf-cc-regra">{REGRA_CURVA[c.regra]}</span>
-          <h3 title={tituloCurva(c)}>{frase(tituloCurva(c))}</h3>
+          <h3 title={tituloCurva(c)}>{tituloCurvaTela(c)}</h3>
           <div className="pf-cc-num"><b>{numeroCurva(c)}</b><span>{reais(c.valor)}</span></div>
           <LinhaMeses c={c} />
           <div className="pf-cc-pe"><span>{rodapeCurva(c)}</span><button type="button" className="pf-cc-ver" onClick={() => setSel(c.id)} aria-label={`Ver o caso ${tituloCurva(c)}`}>Ver<Icone n="seta" t={14} /></button></div>
@@ -819,7 +827,7 @@ function CasoCurva({ c, d }: { c: Curva; d: PenteFinoDados }) {
   return (
     <article className="pf-dossie pf-tri-dossie" aria-live="polite">
       <div className="pf-chips"><span className={'pf-chip ' + c.nivel}>{NIVEL[c.nivel]}</span><span className="pf-chip n">{REGRA_CURVA[c.regra]}</span><span className="pf-chip n">Portal da transparência</span></div>
-      <h2>{frase(tituloCurva(c))}</h2>
+      <h2>{tituloCurvaTela(c)}</h2>
       <div className="pf-tri-valor"><b className={'pf-valor pf-cc-grande ' + c.nivel}>{numeroCurva(c)}</b><p className="pf-sub">{reaisCheio(c.valor)}{c.media > 0 ? ` · ${c.regra === 'empresa' ? 'costuma' : 'média'} ${reais(c.media)}` : ''}</p></div>
       <LinhaMeses c={c} />
       <dl className="pf-caso-dl">{linhas.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
