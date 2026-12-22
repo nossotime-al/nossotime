@@ -1377,7 +1377,7 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   trava('Cliente de demonstração: só o dono, caminhos fixos, contas sem senha, teste no banco de teste e publicação ligada',
     /if \(!ehDono\(u\)\) return res\.status\(403\)/.test(d) && /const INST = 'demonstracao'/.test(d) && /\/\^demo-\[a-z0-9-\]\{1,60\}\$\//.test(d)
     && !/password/.test(d) && /require\('\.\/demo'\)/.test(ler('functions/index.js')) && /gcloud functions deploy demoCliente/.test(ler('functions/publicar-acoes.sh'))
-    && /entrar_como\ndemo_cliente\nfi/.test(ler('functions/publicar-acoes.sh')) && /inputs\.o_que == 'demo'\) && inputs\.o_que/.test(ler('.github/workflows/publicar-firebase.yml'))
+    && /entrar_como\ndemo_cliente\n(conexoes\n)?fi/.test(ler('functions/publicar-acoes.sh')) && /inputs\.o_que == 'demo'\) && inputs\.o_que/.test(ler('.github/workflows/publicar-firebase.yml'))
     && /node functions\/testar-demo\.js/.test(ler('.github/workflows/central-robos.yml')))
   const robos = ['functions/coleta.js', 'functions/conferencia-coleta.js', 'functions/cobrancas.js', 'functions/conferir-paginas.js']
   trava('Cliente de demonstração: coleta, conferência da coleta, cobranças e conferência de páginas pulam a demonstração',
@@ -1936,7 +1936,7 @@ await import('../src/chamada/trava.mjs')
   const wf = ler('.github/workflows/publicar-funcoes-senha.yml')
   trava('Funções da senha e da entrada pelo Time ADM vão ao ar sozinhas quando mudam (sem depender de publicar à mão)',
     /push:[\s\S]{0,80}branches: \[main\]/.test(wf) && ['apagar', 'senha', 'espelho'].every((f) => wf.includes(`functions/${f}.js`)) && wf.includes('functions/pente-fino*.js')
-    && /for o in espelho pentefino senha apagar; do bash functions\/publicar-acoes\.sh "\$o"; done/.test(wf) && /node scripts\/travas\.mjs/.test(wf))
+    && /for o in espelho pentefino senha apagar( conexoes)?; do bash functions\/publicar-acoes\.sh "\$o"; done/.test(wf) && /node scripts\/travas\.mjs/.test(wf))
 }
 
 // Dono 22/12: "quando não se tem nada na central, é bom criar um modelo para deixar como exemplo ... com dados fictícios".
@@ -2127,6 +2127,30 @@ await import('../src/chamada/trava.mjs')
     && /\.ai-topo \.ai-bt \{ min-height: 40px; height: 40px;/.test(css) && !/\.ai-topo \.ai-bt\.p\b/.test(css)
     && /\[data-ap="marca"\] \.dp-cab \.ai-selo \{/.test(css) && /prefers-reduced-motion: reduce\) \{\s*\.ai-selo/.test(css)
     && /html\[data-ap="marca"\]\[data-tema-banco\] \.dp-cab \.ai-selo \{/.test(camada))
+}
+
+// ---- 22/12 (dono): Central de conexões. A chave nunca fica guardada, a rede interna nunca é buscada, nada pessoal sai,
+//      cortada, vencida ou além do limite não lê, e o banco não deixa nenhum app ler as chaves. ----
+{
+  const { execFileSync } = await import('node:child_process')
+  let testes = true
+  try { execFileSync(process.execPath, [new URL('../functions/testar-conexoes.js', import.meta.url).pathname], { stdio: 'pipe' }) } catch { testes = false }
+  trava('Conexões: testes da chave, da rede interna e dos dados sem nome de pessoa passam', testes)
+  const cx = readFileSync(new URL('../functions/conexoes.js', import.meta.url), 'utf8')
+  const ap = cx.slice(cx.indexOf('async function api('), cx.indexOf('/* ------------------------------------------------------------------ HTTP'))
+  trava('Conexões: só a impressão da chave é guardada (a chave sai uma vez, na resposta)', /\[`conexoes_chaves\/\$\{imp\}`\]: id/.test(cx)
+    && !/conexoes\/\$\{id\}`\]: \{[^}]*[{,]\s*chave\s*[,:}]/.test(cx) && /prefixo: chave\.slice\(0, 12\)/.test(cx))
+  trava('Conexões: a API barra chave cortada, vencida, fora do que pode ver e além do limite do dia', /c\.estado !== 'ativa'/.test(ap) && /vale_ate \|\| 0\) < Date\.now\(\)/.test(ap)
+    && /permissoes\[cid\]\[dado\] === true/.test(ap) && /v >= \(c\.limite_dia \|\| 0\)/.test(ap) && /status\(429\)/.test(ap))
+  trava('Conexões: as três funções vão ao ar sozinhas quando mudam e a rotina chama a busca de hora em hora', /for o in [^;]*\bconexoes\b/.test(ler('.github/workflows/publicar-funcoes-senha.yml'))
+    && ler('.github/workflows/publicar-funcoes-senha.yml').includes('functions/conexoes.js') && /demo_cliente\nconexoes\nfi/.test(ler('functions/publicar-acoes.sh'))
+    && ['conexoesAdm', 'apiNossoTime', 'conexoesBuscar'].every((f) => ler('functions/publicar-acoes.sh').includes('deploy ' + f)) && /require\('\.\/conexoes'\)/.test(ler('functions/index.js'))
+    && /functions\/conexoesBuscar/.test(ler('gcp/rotina.sh')))
+  trava('Conexões: a busca dos outros sistemas confere o IP na hora de ligar (sem rede interna)', /lookup: lookupSeguro/.test(cx) && /function conferirEndereco/.test(cx))
+  const rg = JSON.parse(readFileSync(new URL('../firebase/database.rules.json', import.meta.url), 'utf8')).rules
+  trava('Conexões: nenhum app lê nem grava chaves, impressões e segredos; o resto só o servidor grava',
+    ['conexoes_chaves', 'conexoes_privado', 'conexoes_segredos'].every((k) => rg[k] && rg[k]['.read'] === false && rg[k]['.write'] === false)
+    && ['conexoes', 'conexoes_registro', 'conexoes_eventos', 'conexoes_barradas'].every((k) => rg[k] && rg[k]['.write'] === false))
 }
 
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }

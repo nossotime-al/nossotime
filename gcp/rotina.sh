@@ -46,6 +46,10 @@ export ROBO_NA_NUVEM=1
 echo "== cobranças =="; (cd functions && node cobrancas-rodar.js)
 # 14/12 (sugestão 3): comandos e tarefas que se repetem toda semana ou todo mês; cria o próximo cartão na hora certa
 echo "== repetições =="; (cd functions && node repeticoes-rodar.js)
+# 22/12 (dono): Central de conexões. A busca roda em São Paulo (conexoesBuscar, privada); daqui só chama com o crachá do robô.
+URL_CX=$(curl -s -H "Authorization: Bearer $TOK" "https://cloudfunctions.googleapis.com/v2/projects/$PROJETO/locations/southamerica-east1/functions/conexoesBuscar" | node -pe 'JSON.parse(require("fs").readFileSync(0)).serviceConfig?.uri||""' 2>/dev/null)
+TOK_CX=$(curl -s -H 'Metadata-Flavor: Google' "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/identity?audience=$URL_CX")
+[ -n "$URL_CX" ] && { echo "== conexões =="; curl -s -m 560 -X POST -H "Authorization: Bearer $TOK_CX" "$URL_CX" | head -c 300; echo; }
 # 14/12 (sugestão 10): uma vez por dia, às 03h, guarda à parte o histórico dos cartões fechados há mais de 90 dias
 [ "$HORA" = 03 ] && { echo "== arquivo dos cartões antigos =="; (cd functions && node arquivo-rodar.js); }
 # 13/12 (dono: "fazer com que não volte mais"): toda hora, vê se uma trava barrou a publicação do Time ADM ou do Time em Campo

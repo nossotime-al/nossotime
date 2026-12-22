@@ -855,6 +855,10 @@
           ".read": "((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) || (auth != null && root.child('timeadm_admins').child(auth.uid).child('ativo').val() === true))",
           ".write": "((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) || (auth != null && root.child('timeadm_admins').child(auth.uid).child('ativo').val() === true))"
         },
+        "conexoes": {
+          ".read": "(((auth != null && root.child('instituicoes').child($inst).child('gabinete').child(auth.uid).val() === true)) || (((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) || (auth != null && root.child('timeadm_admins').child(auth.uid).child('ativo').val() === true))))",
+          ".write": false
+        },
         "analises_ia": {
           "todas": {
             ".read": "(((auth != null && root.child('instituicoes').child($inst).child('gabinete').child(auth.uid).val() === true)) || (((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) || (auth != null && root.child('timeadm_admins').child(auth.uid).child('ativo').val() === true))))"
@@ -1155,6 +1159,37 @@
       "$outro": {
         ".validate": false
       }
+    },
+    "conexoes": {
+      ".read": "((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) || (auth != null && root.child('timeadm_admins').child(auth.uid).child('ativo').val() === true))",
+      ".write": false,
+      ".indexOn": [
+        "sentido"
+      ]
+    },
+    "conexoes_registro": {
+      ".read": "((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) || (auth != null && root.child('timeadm_admins').child(auth.uid).child('ativo').val() === true))",
+      ".write": false
+    },
+    "conexoes_eventos": {
+      ".read": "((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) || (auth != null && root.child('timeadm_admins').child(auth.uid).child('ativo').val() === true))",
+      ".write": false
+    },
+    "conexoes_barradas": {
+      ".read": "((auth != null && auth.token.email === 'bene.jr84@gmail.com' && auth.token.email_verified === true) || (auth != null && root.child('timeadm_admins').child(auth.uid).child('ativo').val() === true))",
+      ".write": false
+    },
+    "conexoes_chaves": {
+      ".read": false,
+      ".write": false
+    },
+    "conexoes_privado": {
+      ".read": false,
+      ".write": false
+    },
+    "conexoes_segredos": {
+      ".read": false,
+      ".write": false
     }
   }
 }
