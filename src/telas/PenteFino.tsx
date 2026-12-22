@@ -668,7 +668,7 @@ function casosCurva(d: PenteFinoDados): Curva[] {
   return [...a, ...b].sort((x, y) => Number(y.nivel === 'grave') - Number(x.nivel === 'grave') || y.a_mais - x.a_mais)
 }
 const tituloCurva = (c: Curva) => (c.regra === 'mes' ? c.nome : c.regra === 'tipo' ? `${c.nome} · ${cap(c.orgao)}` : `${c.credor ?? c.nome} · ${cap(c.orgao)}`)
-/** O que o caso do Fora da curva leva para "Salvar para monitorar" e "Caso certo/errado". */
+/** O que o caso do Fora da curva leva para "Salvar para monitorar". */
 const refCurva = (c: Curva): CasoRef => ({ id: idCaso(c.id), aba: 'curva', titulo: tituloCurva(c), orgao: cap(c.orgao), credor: c.credor, valor: c.valor, regra: c.regra })
 /** O número grande do cartão: "4,2x" ou, na empresa nova, a posição entre as que mais recebem ("3ª maior"). */
 function numeroCurva(c: Curva) {
@@ -848,11 +848,11 @@ function OutrasFontes({ d, fonte, mudar, irMesa }: { d: PenteFinoDados; fonte: F
   )
 }
 
-/* ---------- Salvar para monitorar e marcar certo ou errado (dono 22/12) ----------
+/* ---------- Salvar para monitorar (dono 22/12) ----------
  * "Coloque tbm pro gestor salvar algum gasto que ele considera que deve monitorar! Ter a opção de salvar e guardar na
- * página do pente fino." Em toda gaveta de caso: "Salvar para monitorar" (vira "Salvo · tirar") e "Caso certo" /
- * "Caso errado". Fica no servidor, por cliente, pela mesma função penteFino (crachá, senha e cargo):
- * functions/pente-fino-marcas.js. As marcas só viram sugestão em "Como funciona": nenhuma regra muda sem o sim do dono.
+ * página do pente fino." Em toda gaveta de caso: "Salvar para monitorar" (vira "Salvo · tirar"). Fica no servidor, por
+ * cliente, pela mesma função penteFino (crachá, senha e cargo): functions/pente-fino-marcas.js. Os botões de marcar
+ * certo ou errado ficaram de fora (dono 22/12: "esqueça esses botões").
  */
 type AbaCaso = 'mesa' | 'curva' | 'absurdos' | 'outras' | 'sem_regra'
 type Salvo = { aba: AbaCaso; titulo: string; orgao: string; credor?: string; valor: number; salvo_em: number; por: string }
@@ -864,7 +864,6 @@ const NOME_ABA: Record<AbaCaso, string> = { mesa: 'Mesa de investigação', curv
 export const idCaso = (x: unknown) => String(x ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+/, '').slice(0, 120).replace(/-+$/, '')
 const refItem = (i: Item): CasoRef => ({ id: idCaso(i.id), aba: i.origem === 'portal' || i.origem === 'pagamentos' ? 'mesa' : 'outras', titulo: i.objeto, orgao: cap(i.sec_nome), credor: i.fornecedor ?? i.fornecedores?.[0]?.nome, valor: i.valor, regra: i.flags[0]?.nome ?? 'Sem alerta' })
 const refSem = (x: SemRegra): CasoRef => ({ id: idCaso(x.id), aba: 'sem_regra', titulo: x.titulo, orgao: cap(x.orgao), credor: x.credor, valor: x.valor, regra: 'sem_regra' })
-const nomeRegra = (k: string) => (REGRA_CURVA as Record<string, string>)[k] ?? (REGRA_ABS as Record<string, string>)[k] ?? (k === 'sem_regra' ? 'Sem alerta' : k)
 
 type Retorno = { salvos: Record<string, Salvo>; marcas: Record<string, Marca> }
 type EnviarMarca = (corpo: Record<string, unknown>) => Promise<Retorno>
@@ -899,25 +898,18 @@ export function useMarcasEstado(d: PenteFinoDados | null, enviar: EnviarMarca = 
   }
 }
 const IC_SALVO = 'M6 3h12v18l-6-4-6 4z'
-/** Na gaveta de cada caso: salvar para monitorar e marcar se o caso está certo ou errado. */
+/** Na gaveta de cada caso: salvar para monitorar (dono 22/12: marcar certo ou errado ficou de fora, "esqueça esses botões"). */
 function AcoesCaso({ c }: { c: CasoRef }) {
   const m = useContext(MarcasCtx)
   if (!m || !c.id) return null
   const salvo = m.salvos[c.id]
-  const marca = m.marcas[c.id]
   const ocupado = m.ocupado === c.id
   return (
     <div className="pf-marca">
       <button type="button" className={'pf-btn pf-salvar' + (salvo ? ' on' : '')} aria-pressed={Boolean(salvo)} disabled={ocupado} onClick={() => (salvo ? m.tirar(c.id) : m.salvar(c))}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d={IC_SALVO} /></svg>{salvo ? 'Salvo · tirar' : 'Salvar para monitorar'}
       </button>
-      <div className="pf-marca-cv" role="group" aria-label="Este caso está certo?">
-        <button type="button" className={'pf-marca-b certo' + (marca?.marca === 'certo' ? ' on' : '')} aria-pressed={marca?.marca === 'certo'} disabled={ocupado} onClick={() => m.marcar(c, marca?.marca === 'certo' ? null : 'certo')}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>Caso certo</button>
-        <button type="button" className={'pf-marca-b errado' + (marca?.marca === 'errado' ? ' on' : '')} aria-pressed={marca?.marca === 'errado'} disabled={ocupado} onClick={() => m.marcar(c, marca?.marca === 'errado' ? null : 'errado')}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>Caso errado</button>
-      </div>
-      {(marca || salvo) && <p className="pf-sub pf-marca-quem">{[marca && `Marcado como ${marca.marca} por ${marca.por}`, salvo && `Salvo por ${salvo.por} em ${diaBr(new Date(salvo.salvo_em).toISOString())}`].filter(Boolean).join(' · ')}</p>}
+      {salvo && <p className="pf-sub pf-marca-quem">Salvo por {salvo.por} em {diaBr(new Date(salvo.salvo_em).toISOString())}</p>}
       {m.erro?.id === c.id && <p className="pf-sub pf-erro" role="alert">{m.erro.msg}</p>}
     </div>
   )
@@ -989,39 +981,6 @@ function Salvos({ d, irMesa }: { d: PenteFinoDados; irMesa: (f: Foco) => void })
   )
 }
 
-/* ---------- O que as suas marcas ensinaram (dono 22/12: "Aprender com você"; nenhuma regra muda sem o sim dele) ---------- */
-function Ensinaram({ d }: { d: PenteFinoDados }) {
-  const m = useContext(MarcasCtx)
-  const palavrasAbs = useMemo(() => new Map(casosAbs(d).map((a) => [idCaso(a.id), a.palavra ?? ''])), [d])
-  if (!m || d.quem !== 'topo') return null
-  const porRegra = new Map<string, { certo: number; errado: number; palavras: Map<string, number> }>()
-  for (const [id, x] of Object.entries(m.marcas)) {
-    if (x?.marca !== 'certo' && x?.marca !== 'errado') continue
-    const r = porRegra.get(x.regra || 'sem_regra') ?? { certo: 0, errado: 0, palavras: new Map() }
-    r[x.marca]++
-    const p = (x.palavra || palavrasAbs.get(id) || '').trim().toLowerCase()
-    if (x.marca === 'errado' && /^[\p{L} -]{2,40}$/u.test(p)) r.palavras.set(p, (r.palavras.get(p) ?? 0) + 1)
-    porRegra.set(x.regra || 'sem_regra', r)
-  }
-  const regras = [...porRegra.entries()].sort((a, b) => b[1].errado - a[1].errado || b[1].certo - a[1].certo)
-  const sugestoes = regras.filter(([, r]) => r.errado >= 3).map(([k, r]) => {
-    const [p, n] = [...r.palavras.entries()].sort((a, b) => b[1] - a[1])[0] ?? ['', 0]
-    return n >= 2 ? `A regra ${nomeRegra(k)} errou ${r.errado} vezes${n === r.errado ? '' : `, ${n} delas`} com a palavra '${p}'. Sugestão: tirar '${p}' da lista.`
-      : `A regra ${nomeRegra(k)} errou ${r.errado} vezes. Sugestão: rever o limite dessa regra.`
-  })
-  return (
-    <div className="pf-cart pf-lst pf-ens">
-      <h3>O que as suas marcas ensinaram</h3>
-      {!regras.length ? <p className="pf-sub">Ainda não há marcas. Em cada caso, toque em Caso certo ou Caso errado.</p> : <>
-        <div className="pf-ens-th" aria-hidden="true"><span>Regra</span><span>Certos</span><span>Errados</span></div>
-        {regras.map(([k, r]) => <div key={k} className="pf-ens-it"><span>{nomeRegra(k)}</span><b className="certo">{num(r.certo)}</b><b className={r.errado >= 3 ? 'errado muito' : 'errado'}>{num(r.errado)}</b></div>)}
-        {sugestoes.length > 0 && <ul className="pf-ens-sug">{sugestoes.map((t) => <li key={t}>{t}</li>)}</ul>}
-      </>}
-      <p className="pf-ens-sim">Nenhuma regra muda sem o seu sim.</p>
-    </div>
-  )
-}
-
 /* ---------- Como funciona (o garimpo) ---------- */
 function Fontes({ d }: { d: PenteFinoDados }) {
   const passos = [
@@ -1037,7 +996,6 @@ function Fontes({ d }: { d: PenteFinoDados }) {
   return (
     <section className="pf-fontes">
       <div className="pf-passos">{passos.map(([t, x], k) => <div key={t} className="pf-cart pf-passo"><i>{k + 1}</i><b>{t}</b><p>{x}</p></div>)}</div>
-      <Ensinaram d={d} />
       <div className="pf-cart pf-lst">
         <h3>Vigia das fontes</h3>
         <div className="pf-vig"><span className="pf-chip ok">Abriu</span><b>Portal Nacional de Contratações Públicas</b><span className="pf-sub">conferido em {quando(d.coletado_em)}{d.parcial ? ' · parte das compras fica para a próxima rodada' : ''}</span></div>

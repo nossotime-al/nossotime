@@ -1794,25 +1794,23 @@ await import('../src/chamada/trava.mjs')
   const pf = ler('src/telas/PenteFino.tsx'), css = ler('src/telas/pente-fino.css'), fn = ler('functions/pente-fino.js'), mk = ler('functions/pente-fino-marcas.js')
   const mesa = trecho('src/telas/PenteFino.tsx', 'function Mesa(', '\nfunction Dossie(')
   const ac = trecho('src/telas/PenteFino.tsx', 'function AcoesCaso(', '\n/* ---------- Sem alerta')
-  const sv = trecho('src/telas/PenteFino.tsx', 'function Salvos(', '\n/* ---------- O que as suas marcas')
-  const ens = trecho('src/telas/PenteFino.tsx', 'function Ensinaram(', '\n/* ---------- Como funciona')
+  const sv = trecho('src/telas/PenteFino.tsx', 'function Salvos(', '\n/* ---------- Como funciona')
   const abas = (pf.match(/const ABAS[^\n]*\n[^\n]*\n[^\n]*\n[^\n]*/) || [''])[0]
   const regras = JSON.parse(ler('firebase/database.rules.json') || '{}').rules || {}
   const id = (t) => (t.match(/\.normalize\('NFD'\)[^\n]*?\.replace\(\/-\+\$\/, ''\)/) || [''])[0]
   const pos = (t) => fn.indexOf(t)
-  trava('Pente-fino: salvar para monitorar, marcar certo ou errado e sem alerta',
-    ['Salvar para monitorar', 'Salvo · tirar', 'Caso certo', 'Caso errado'].every((t) => ac.includes(t)) && /aria-pressed=\{Boolean\(salvo\)\}/.test(ac)
+  trava('Pente-fino: salvar para monitorar e sem alerta (marcar certo ou errado ficou de fora: dono 22/12 "esqueça esses botões")',
+    ['Salvar para monitorar', 'Salvo · tirar'].every((t) => ac.includes(t)) && !/Caso certo|Caso errado|marcas ensinaram/.test(pf) && /aria-pressed=\{Boolean\(salvo\)\}/.test(ac)
     && ['<AcoesCaso c={refItem(i)} />', '<AcoesCaso c={refCurva(c)} />', '<AcoesCaso c={refAbs(a)} />', '<AcoesCaso c={refSem(x)} />'].every((t) => pf.includes(t))
     && /\['salvos', 'Salvos', '[^']+'\], \['fontes', 'Como funciona'/.test(abas) && /\{aba === 'salvos' && <Salvos d=\{d\} irMesa=\{irMesa\} \/>\}/.test(pf)
     && ['Nada salvo ainda. Abra um caso e toque em Salvar para monitorar.', 'não aparece mais na última rodada', 'desde que salvou', '>Abrir</button>', '>Tirar</button>', '<span>Quando salvou</span>', '<span>Agora</span>', '<span>Salvo em</span>'].every((t) => sv.includes(t))
     && /<span>Sem alerta, para você olhar<\/span><small>\(\{num\(nSemRegra\)\}\)<\/small>/.test(mesa) && /d\.sem_regra\?\.itens/.test(mesa) && ['O que é', 'Órgão', 'Por que olhar', 'Valor'].every((t) => mesa.includes(`<span>${t}</span>`)) && /<CasoSemRegra x=\{atualSem\}/.test(mesa)
-    && ['O que as suas marcas ensinaram', 'Nenhuma regra muda sem o seu sim.', "Sugestão: tirar '", 'r.errado >= 3'].every((t) => ens.includes(t)) && /d\.quem !== 'topo'/.test(ens) && /<Ensinaram d=\{d\} \/>/.test(pf)
     && /fim_de_ano: 'Corrida de fim de ano', eleicao: 'Perto da eleição'/.test(pf)
     && pos("if (b.acao != null) return res.json(await marcas.acao(db, { u, inst: b.inst, org: b.org, quem: c.quem, v }, b))") > pos('conferirSenhaDe(db, u, b.pin)') && pos('if (b.acao != null)') > pos('const v = recortar(pf, c.area)')
     && /marcas\.lerDoCliente\(db, b\.inst, \{ quem: c\.quem, uid: u\.uid, v \}\)/.test(fn)
     && ["b.acao === 'salvar'", "b.acao === 'tirar'", "b.acao === 'marcar'", 'pentefino_salvos/${inst}', 'pentefino_marcas/${inst}', 'const LIMITE_SALVOS = 2000', 'const ID_RE = /^[a-z0-9-]{1,120}$/', 'if (!ver.has(id))'].every((t) => mk.includes(t))
     && id(pf) !== '' && id(pf) === id(mk) && !regras.pentefino_salvos && !regras.pentefino_marcas
-    && ['.pf-marca {', '.pf-tri-sem {', '.pf-sv-it {', '.pf-ens-sug {'].every((t) => css.includes(t)) && /@media \(max-width: 720px\) \{[^}]*\.pf-tri \.pf-sem-th/.test(css))
+    && ['.pf-marca {', '.pf-tri-sem {', '.pf-sv-it {'].every((t) => css.includes(t)) && /@media \(max-width: 720px\) \{[^}]*\.pf-tri \.pf-sem-th/.test(css))
 }
 
 // Pacotão item 13 (dono 22/12): "no pente fino tbm tudo clicavel". Números da capa, pastas, alertas, empresas, fiscal e a pasta
