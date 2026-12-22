@@ -1904,7 +1904,7 @@ await import('../src/chamada/trava.mjs')
 {
   const wf = ler('.github/workflows/publicar-funcoes-senha.yml')
   trava('Funções da senha e da entrada pelo Time ADM vão ao ar sozinhas quando mudam (sem depender de publicar à mão)',
-    /push:[\s\S]{0,80}branches: \[main\]/.test(wf) && ['apagar', 'senha', 'pente-fino', 'espelho'].every((f) => wf.includes(`functions/${f}.js`))
+    /push:[\s\S]{0,80}branches: \[main\]/.test(wf) && ['apagar', 'senha', 'espelho'].every((f) => wf.includes(`functions/${f}.js`)) && wf.includes('functions/pente-fino*.js')
     && /for o in espelho pentefino senha apagar; do bash functions\/publicar-acoes\.sh "\$o"; done/.test(wf) && /node scripts\/travas\.mjs/.test(wf))
 }
 

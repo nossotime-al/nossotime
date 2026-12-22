@@ -4175,6 +4175,7 @@ teste('robô do computador se atualiza sozinho só com versão assinada (dono 22
   assert.ok(crypto.verify('sha256', Buffer.from(robo), chavePublicaDoRobo(robo), s2), 'chave do Windows assina e a chave do robô confere')
   assert.ok(chavePublicaDoRobo(ps), 'a chave pública do robô de verdade é lida')
   assert.ok(/verify\('sha256', arquivo, chavePublicaDoRobo/.test(as) && /process\.exit\(1\)/.test(as), 'publicação para se a assinatura não bater com a chave do robô')
+  assert.ok(/functions\/pente-fino\*\.js/.test(fs.readFileSync(__dirname + '/../.github/workflows/publicar-funcoes-senha.yml', 'utf8')), 'mudança na entrada do robô publica a função penteFino sozinha')
   const gk = fs.readFileSync(__dirname + '/../robo-computador/gerar-chave.bat', 'utf8')
   const gps = Buffer.from(gk.match(/-EncodedCommand (\S+)/)[1], 'base64').toString('utf16le')
   assert.ok(/ToXmlString\(\$true\)/.test(gps) && /Clipboard\]::SetText\(\$privada\)/.test(gps) && !/Write-Host[^\n]*\$privada|WriteAllText\([^\n]*\$privada|Out-File/.test(gps), 'a chave secreta só vai para a área de transferência, nunca para a tela ou arquivo')
