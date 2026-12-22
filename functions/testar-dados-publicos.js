@@ -4094,6 +4094,13 @@ teste('pente-fino: entrada do computador do dono com itens por dia, estado e lis
   ok((await ent({ acao: 'tipos', mes: '2026-05', linhas: [['A', 'E', 'S', '10,00']] })).status === 200 && (await ent({ acao: 'meses' })).status === 200, 'as ações de antes continuam')
 })
 
+teste('pente-fino: "1ª renovação" não vira quantidade no preço por unidade (22/12, R$ 78,6 mi por unidade de "renovação")', async () => {
+  const fl = require('./pente-fino-filtro')
+  assert.strictEqual(fl.quantidadeDoObjeto('SERVIÇOS DE MELHORIAS DA MOBILIDADE NAS VIAS URBANAS DA REGIÃO NORTE DO ESTADO DE ALAGOAS. - 1ª RENOVAÇÃO'), null, 'ordinal e renovação não são quantidade')
+  assert.strictEqual(fl.quantidadeDoObjeto('LOCAÇÃO DE VEÍCULOS - 2A PRORROGAÇÃO'), null, 'prorrogação não é item')
+  assert.strictEqual((fl.quantidadeDoObjeto('AQUISIÇÃO DE 35 UNIDADES DE VEÍCULOS TIPO FURGÃO') || {}).q, 35, 'quantidade de verdade continua lida')
+})
+
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {
