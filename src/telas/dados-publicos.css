@@ -508,3 +508,7 @@ a.cc-pncp { display:flex; align-items:center; gap:8px; padding:0 16px; text-deco
 /* dono 22/12: o número abre a lista inteira no mesmo lugar (sem janela por cima, sem mudar o desenho) */
 .dp-num { all: unset; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px }
 .dp-num:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; border-radius: 4px }
+/* dono 22/12: "Pôr no Plano" no cabeçalho do quadro (mesmo botão do cabeçalho, com o nome escrito) */
+.dp-bt.dp-plano { width: auto; padding: 0 12px; display: inline-flex; gap: 6px; align-items: center; font-weight: 600; font-size: 13px; white-space: nowrap }
+.dp-plano-aviso { font-size: 12px; color: var(--acento); align-self: center }
+@media (max-width: 560px) { .dp-bt.dp-plano span { display: none } .dp-bt.dp-plano { width: 40px; padding: 0; justify-content: center } }

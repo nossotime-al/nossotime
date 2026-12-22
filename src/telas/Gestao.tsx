@@ -15,7 +15,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { onValue, ref, update, push } from 'firebase/database'
 import { Icone } from '../icones'
 import { db, INST, ORG, limpo } from '../lib/firebase'
-import { escutarPlanos, type Plano as TPlano } from '../lib/plano'
+import { escutarPlanos, tirarDadoDoPlano, type Plano as TPlano } from '../lib/plano'
 import { criarReuniao } from '../lib/dados'
 import type { Item, Membro, Reuniao } from '../lib/modelo'
 import {
@@ -365,7 +365,7 @@ export function PainelProjeto({ x, extras, ir }: { x: ProjetoG; extras: ExtrasPl
   )
 }
 
-function Escolher({ titulo, opcoes, vazio, escolher, tirar, fechar, multiplo }: { titulo: string; opcoes: { id: string; t: string; s?: string; marcado?: boolean }[]; vazio: string; escolher: (id: string) => void; tirar?: () => void; fechar: () => void; multiplo?: boolean }) {
+export function Escolher({ titulo, opcoes, vazio, escolher, tirar, fechar, multiplo, criar }: { titulo: string; opcoes: { id: string; t: string; s?: string; marcado?: boolean }[]; vazio: string; escolher: (id: string) => void; tirar?: () => void; fechar: () => void; multiplo?: boolean ; /** "Pôr no Plano" (dono 22/12): o que se escreve na busca vira um objetivo novo na hora */ criar?: { rotulo: string; fazer: (texto: string) => void }}) {
   const [q, setQ] = useState('')
   const t = chaveAcao(q)
   const l = opcoes.filter((o) => !t || chaveAcao(o.t + ' ' + (o.s ?? '')).includes(t)).slice(0, 40)
@@ -378,6 +378,7 @@ function Escolher({ titulo, opcoes, vazio, escolher, tirar, fechar, multiplo }: 
         <input className="gs-campo" placeholder="Procurar" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Procurar" />
         <div className="gs-lista">
           {!opcoes.length && <p className="gs-mut">{vazio}</p>}
+          {criar && q.trim().length >= 8 && <button type="button" className="gs-criar" onClick={() => { criar.fazer(q.trim()); fechar() }}><b>{criar.rotulo}: “{q.trim()}”</b></button>}
           {l.map((o) => <button key={o.id} type="button" className={o.marcado ? 'on' : ''} aria-pressed={multiplo ? Boolean(o.marcado) : undefined} onClick={() => { escolher(o.id); if (!multiplo) fechar() }}><b>{o.t}</b>{o.s && <small>{o.s}</small>}</button>)}
         </div>
         <div className="gs-acoes">{tirar && <button type="button" className="gs-sec" onClick={() => { tirar(); fechar() }}>Desligar</button>}<button type="button" className="gs-prim" onClick={fechar}>{multiplo ? 'Pronto' : 'Fechar'}</button></div>
@@ -406,6 +407,13 @@ export function IndicadorObjetivo({ p, extras, ir }: { p: TPlano; extras: Extras
           {conta && <span className="gs-trilha"><i style={{ width: `${Math.max(3, conta.p * 100)}%` }} className={'t-' + conta.sit} /><s style={{ left: `${conta.tempo * 100}%` }} title="Onde a meta devia estar hoje" /></span>}
           <small>{ps.length} {ps.length === 1 ? 'projeto mexe' : 'projetos mexem'} neste número.</small>
         </div>
+      </div>}
+      {Object.entries(p.dados ?? {}).length > 0 && <div className="gs-dados" aria-label="Dados públicos ligados">
+        {Object.entries(p.dados ?? {}).sort((x, y) => y[1].em - x[1].em).map(([k, d]) => (
+          <div key={k} className="gs-dado"><span><b>{d.nome}</b><small>{d.resumo ? `${d.resumo} · ` : ''}ligado em {new Date(d.em).toLocaleDateString('pt-BR')}</small></span>
+            <button type="button" className="gs-link" onClick={() => ir('#dados/' + k)}>Abrir</button>
+            <button type="button" className="gs-link" onClick={() => void tirarDadoDoPlano(p.id, k)}>Tirar</button></div>
+        ))}
       </div>}
       {escolher && <Escolher titulo="Dado público do objetivo" opcoes={extras.ind.map((x) => ({ id: x.id, t: x.nome, s: `${x.grupo} · ${x.fonte}${x.atual != null ? ' · hoje ' + x.atual.toLocaleString('pt-BR', { maximumFractionDigits: x.casas }) + x.u : ''}` }))} vazio="Os números aparecem depois da primeira coleta dos dados públicos." escolher={(nid) => ligar(nid)} tirar={i ? () => ligar(null) : undefined} fechar={() => setEscolher(false)} />}
     </section>

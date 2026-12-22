@@ -1,5 +1,6 @@
 import { Ajuda } from './Ajuda'
 import { VerTodos } from '../lib/verTodos'
+import { PorNoPlano } from './PorNoPlano'
 import { numBR } from '../lib/numero'
 import { BotoesAnalise } from './AnaliseIA'
 import { saudeParaReabrir } from '../lib/voltaAnalise'
@@ -562,6 +563,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
         <button className={'dp-bt' + (atualizando.startsWith('Buscando') ? ' girando' : '')} onClick={() => void atualizar()} aria-label="Atualizar agora" title="Atualizar agora"><Icone n="atualizar" t={19} /></button>
         <Ajuda chave="atualizar-dados" />
         <BotaoRelatorioTela classe="dp-bt dp-rel" rotulo={<Icone n="documento" t={19} />} alvo={() => quadroRef.current} titulo={`Dados públicos · ${FONTES.find((f) => f.id === atual)?.nome ?? ''}`} sub={`${local}${area ? ' · área da secretaria' : ''}`} />
+        {podeMetas && FONTES.some((f) => f.id === atual) && <PorNoPlano fonte={{ id: atual, nome: FONTES.find((f) => f.id === atual)?.nome ?? atual }} resumo={statusDe(atual)} />}
         <button className="dp-bt" onClick={alternarCheia} aria-label={cheia ? 'Sair da tela cheia' : 'Tela cheia'}><Icone n={cheia ? 'tela-normal' : 'tela-cheia'} t={19} /></button>
       </div>
       {atualizando && <p className="dp-atualizando" role="status">{atualizando}</p>}

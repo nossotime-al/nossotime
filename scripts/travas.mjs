@@ -1760,6 +1760,19 @@ await import('../src/chamada/trava.mjs')
     !/ranking\.slice\(0, 1[05]\)/.test(['cadastur', 'rouanet', 'disque100', 'mapbiomas', 'sisagua'].map((n) => ler(`functions/${n}.js`)).join('\n')) && !/cids\.slice\(0, 30\)/.test(ler('functions/enem.js')))
 }
 
+// Dono 22/12: "dado publico nehum vai" + "é bom pôr no dado público a opção de pôr no plano". Causa: nenhum cliente tinha objetivo
+// no Plano e o "Escolher o dado" só existe dentro de um objetivo. Agora cada quadro dos dados públicos tem "Pôr no Plano"
+// (escolhe o objetivo da pasta ou cria na hora) e o objetivo mostra o dado ligado, com o resumo e o botão Abrir.
+{
+  const pn = ler('src/telas/PorNoPlano.tsx'), lp = ler('src/lib/plano.ts'), ge = ler('src/telas/Gestao.tsx'), dt = ler('src/telas/DadosTela.tsx'), rg = ler('scripts/regras.mjs')
+  trava('Dados públicos: "Pôr no Plano" liga o quadro a um objetivo da própria pasta (escolhe ou cria na hora) e o objetivo mostra o dado',
+    /import \{ Escolher \} from '\.\/Gestao'/.test(pn) && /montarPlano\(/.test(pn) && /porDadoNoPlano\(pid, fonte, resumo\)/.test(pn) && /criar=\{\{/.test(pn)
+    && /orgaos\/\$\{ORG\}\/planos\/\$\{pid\}\/dados/.test(lp) && /export function Escolher\([^)]*criar/.test(ge) && /criar && q\.trim\(\)\.length >= 8/.test(ge)
+    && /Object\.entries\(p\.dados \?\? \{\}\)[\s\S]{0,600}ir\('#dados\/' \+ k\)/.test(ge)
+    && /\{podeMetas && FONTES\.some\(\(f\) => f\.id === atual\) && <PorNoPlano /.test(dt)
+    && /planos: \{[\s\S]{0,400}\$pid: \{/.test(rg) && !/planos: \{[\s\S]{0,900}\$other/.test(rg))
+}
+
 // Dono 22/12: "Item 4: cada secretaria só com a própria pasta. isso nao ta funcionando". Causa: a entrada do Time ADM no cliente
 // usa a conta do dono, e o dono contava como topo (lugar inteiro) em qualquer secretaria, no app e no servidor.
 {
