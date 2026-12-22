@@ -582,3 +582,5 @@ a.cc-pncp { display:flex; align-items:center; gap:8px; padding:0 16px; text-deco
   .dp-toda .dp-cab-analise { order: 4; flex: 1 1 100% } .dp-toda .dp-cab-acoes > * { order: 5 } .dp-toda .dp-sair { order: 3 }
   .ai-topo .ai-bt.ai-selo { flex: 1 }
 }
+/* dono 22/12: a Central na tela toda deixa espaço em cima para o botão Voltar (não cobre as abas) */
+.app-dado:has(.pagina-central) .conteudo { padding-top: 58px }
