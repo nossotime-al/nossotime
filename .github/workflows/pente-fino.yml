@@ -22,14 +22,15 @@ jobs:
     # 22/12: espera o job de São Paulo terminar e confere se o portal de cada cliente abriu (avisa o dono na hora)
     timeout-minutes: 80
     steps:
-      - uses: google-github-actions/auth@v2
-        with: { credentials_json: '${{ secrets.FIREBASE_CONTA }}' }
-      - uses: google-github-actions/setup-gcloud@v2
+      # o checkout vem antes do login no Google: depois dele, apagaria a credencial (22/12: "credential file not found")
       - uses: actions/checkout@v4
         with:
           sparse-checkout: functions
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+      - uses: google-github-actions/auth@v2
+        with: { credentials_json: '${{ secrets.FIREBASE_CONTA }}' }
+      - uses: google-github-actions/setup-gcloud@v2
       - name: Marcar o começo da rodada
         run: echo "DESDE=$(date +%s%3N)" >> "$GITHUB_ENV"
       - name: Pedir o pente-fino ao Google de São Paulo

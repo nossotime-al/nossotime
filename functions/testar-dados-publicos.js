@@ -3585,6 +3585,7 @@ teste('pente-fino: portal do cliente que não abre avisa o dono na hora (dono 22
   ok(/0 meses de pagamentos/.test(ps[1].detalhe), 'portal que abre vazio também avisa')
   const yml = require('fs').readFileSync(__dirname + '/../.github/workflows/pente-fino.yml', 'utf8')
   ok(/--wait/.test(yml) && /pente-fino-conferir-rodar\.js/.test(yml) && /WHATSAPP_TOKEN/.test(yml) && /if: always\(\)/.test(yml), 'o robô do pente-fino espera a rodada de São Paulo e confere os portais, mesmo se a rodada falhar')
+  ok(yml.indexOf('actions/checkout') < yml.indexOf('google-github-actions/auth'), 'o checkout vem antes do login no Google (depois, apagava a credencial)')
 })
 
 teste('gasto do Estado (dono 21/12): consulta mês a mês, porque o ano inteiro de uma vez derrubava a coleta', async () => {
