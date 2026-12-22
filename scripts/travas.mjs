@@ -1623,7 +1623,7 @@ await import('../src/chamada/trava.mjs')
     && fns.lerPromessa({ itens: { a: true, b: true } }, ps).pct === 35 && fns.lerPromessa({ itens: {} }, ps).pct === null)
   trava('Central da gestão: exportar em Excel (CSV com ; e acentos) e PDF do relatório', Boolean(fns) && fns.csv([['a;b', 'ç']]).startsWith('\ufeff"a;b";ç') && /pdfDaFolha\(folha\.current/.test(gt) && /entregarArquivo\(/.test(gt))
   trava('Central da gestão: as seis abas no lugar da Central, com o que a pessoa já acompanhava a um toque', ['situacao', 'plano', 'dinheiro', 'riscos', 'territorio', 'relatorios'].every((k) => gt.includes(`{ k: '${k}'`))
-    && /central=\{comCentral \? <SalaGestao /.test(pa) && /if \(end\.cartoes\) return <Central /.test(gt) && /Tudo o que você acompanha na central/.test(gt))
+    && /central=\{comCentral \? <SalaGestao /.test(pa) )
   trava('Central da gestão: pesquisa em tudo, mapa com fotos e localização, reunião com pauta pronta', /Pesquisar em tudo da gestão/.test(gt) && gt.includes('fetch(`https://servicodados.ibge.gov.br/api/v3/malhas/estados/${uf}') && /r\.local && Number\.isFinite\(r\.local\.lat\)/.test(gt)
     && /criarReuniao\(eu, \{ assunto: 'Reunião de monitoramento do plano'/.test(gt))
   trava('Central da gestão: funciona sem internet (última leitura guardada no aparelho, com a hora)', /localStorage\.setItem\(CHAVE\(\)/.test(gt) && /sem internet · dados de \$\{hora\(sem\.guardado\.em\)\}/.test(gt) && /localStorage\.setItem\(CHAVE_MALHA/.test(gt))
@@ -1721,6 +1721,16 @@ await import('../src/chamada/trava.mjs')
     && (app.match(/<Painel [^\n>]*area=\{areaDados\}/g) || []).length === (app.match(/<Painel /g) || []).length && /const areaCentral = area !== undefined \? area :/.test(pa) && !/const areaCentral = [^\n]*eu\.dono/.test(pa)
     && /async function ehTopoDados\(u, inst, org\) \{\n  const db = admin\.database\(\)\n[^\n]*\n  const adm = await admNoCliente\(db, u, inst, org\)\n  if \(adm != null\) return adm\n  if \(u\.email === DONO/.test(ia)
     && /return org === gab\.val\(\) \|\| org === gov\.val\(\)/.test(ia) && /const adm = await require\('\.\/ia'\)\.admNoCliente\(db, u, inst, org\)\n  if \(adm === true\) return \{ quem: 'topo', area: null \}\n  if \(adm === false\)/.test(pf))
+}
+
+// Dono 22/12: "Se eu pedi pra fazer tudo novo ... continua com uma porra de central um". A Central antiga (Péssimo, Regular, Bom)
+// saiu por inteiro: nenhuma tela abre mais o quadro antigo; endereço antigo (cartoes ou id de cartão) cai na Situação.
+{
+  const telas = ['src/App.tsx', 'src/telas/Painel.tsx', 'src/telas/Gestao.tsx', 'src/telas/MesaEditavel.tsx', 'src/telas/Plano.tsx']
+  const abre = telas.filter((f) => /<Central\b/.test(ler(f)) || /import \{[^}]*\bCentral\b[^}]*\} from '\.\/Central'/.test(ler(f)))
+  const g = ler('src/telas/Gestao.tsx')
+  trava('Central antiga não abre por nenhum caminho (só a Sala de Situação)' + (abre.length ? ' — em: ' + abre.join(', ') : ''), abre.length === 0
+    && !/central\/cartoes/.test(g) && /return \{ aba: p\[0\] === 'painel' && p\[1\] === 'central' && ehAba\(p\[2\]\) \? p\[2\] : 'situacao' \}/.test(g))
 }
 
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
