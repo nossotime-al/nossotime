@@ -1,8 +1,10 @@
 ﻿# Robô do portal do Estado no computador do dono (22/12, dono: "Usa meu Chrome", "Pode montar").
 # O portal da transparência de Alagoas não aceita a conexão da coleta de São Paulo, mas abre neste computador.
-# O próprio Windows liga este robô às 5h30, 12h30 e 19h30, meia hora antes das rodadas do pente-fino (instalar.bat). Ele só LÊ o portal (pagamentos desde dez/2025,
+# Dono 22/12: "sem horário": o robô roda quando o Windows abre (instalar.bat põe um atalho na Inicializar), uma vez por
+# dia; se já leu hoje, não lê de novo. Ele só LÊ o portal (pagamentos desde dez/2025,
 # somados por empresa e órgão, e a lista de contratos) e manda para a entrada protegida do pente-fino.
 # Não mexe em nada do computador além da pasta do robô. O registro fica em robo-portal-al.log, na mesma pasta.
+param([switch]$AoLigar)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $pasta = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -30,6 +32,13 @@ function Pagina($url) {
   }
 }
 
+$marca = Join-Path $pasta 'ultima-leitura.txt'
+$hoje = Get-Date -Format 'yyyy-MM-dd'
+if ($AoLigar) {
+  # ao ligar o computador: uma vez por dia, e espera a internet subir
+  if ((Test-Path $marca) -and ((Get-Content $marca -Raw).Trim() -eq $hoje)) { exit 0 }
+  Start-Sleep -Seconds 90
+}
 try {
   Anota 'começou'
   $t0 = Get-Date
@@ -59,6 +68,7 @@ try {
     if ($ultima) { break }
   }
   Anota "contratos: $nContratos em $parte partes"
+  Set-Content -Path $marca -Value $hoje -Encoding ascii
   Anota "terminou em $([math]::Round(((Get-Date) - $t0).TotalMinutes, 1)) min"
 } catch {
   Anota "falhou: $($_.Exception.Message)"

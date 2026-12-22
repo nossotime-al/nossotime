@@ -13,7 +13,7 @@ const crypto = require('crypto')
 const { mesesDoHistorico, contratoAL } = require('./pente-fino-portal')
 
 // resumo da chave que o instalar.bat cria no computador do dono (a chave nunca sai de lá); vazio = nenhum robô entra
-const RESUMO_CHAVE = ''
+const RESUMO_CHAVE = '7c5dffaafbd9b5a6db71cfe8f2ce228b026eb26b37b01065753e0cb08618b92b' // computador do dono, 22/12
 const INST = 'governo-de-alagoas'
 const MES = /^20\d\d-(0[1-9]|1[0-2])$/
 const curto = (t, n) => { const s = String(t ?? '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s }
