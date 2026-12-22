@@ -1,3 +1,4 @@
+import { VerTodos } from '../lib/verTodos'
 import { numBR } from '../lib/numero'
 import { Desatualizado } from './Desatualizado'
 import { Icone } from '../icones'
@@ -61,12 +62,12 @@ export function PainelCadastur({ d }: { d: CadasturDados | null | undefined }) {
       </>}
       {cidades.length > 1 && <>
         <p className="dp-sec">CIDADES DO ESTADO COM MAIS CADASTRADOS</p>
-        {cidades.map((c) => (
+        <VerTodos lista={cidades} primeiros={10} nome="cidades" art="a">{(vis) => vis.map((c) => (
           <div key={c.nome} className="dp-linha">
             <div className="dp-t"><span>{c.nome}</span><b>{int(c.total)}</b></div>
             <div className="dp-trilho"><i style={{ width: `${Math.max(1, (c.total / maiorCid) * 100)}%` }} /></div>
           </div>
-        ))}
+        ))}</VerTodos>
       </>}
       <p className="dica">O cadastro é obrigatório para hotéis, agências, guias, transportadoras, organizadores de eventos, parques e acampamentos; para restaurantes e outros é opcional. Quem não se cadastrou não aparece.</p>
       {d.aviso && <p className="dica">{d.aviso}</p>}

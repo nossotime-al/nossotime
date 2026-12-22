@@ -73,7 +73,7 @@ function resumir(lista, lugar, hoje = new Date()) {
       pronac: String(p.PRONAC || ''), nome: String(p.nome || '').trim().slice(0, 140), cidade: nomeCidade(p.municipio), ano: anoCheio(p.ano_projeto),
       aprovado: r2(n(p.valor_aprovado)), captado: r2(n(p.valor_captado)), situacao: String(p.situacao || '').trim(),
     })),
-    cidades: ranking.slice(0, 10),
+    cidades: ranking, // dono 22/12: lista inteira, a tela abre todas
     posicao_no_estado: estado || pos < 0 ? null : pos + 1,
     cidades_no_estado: ranking.length,
   }

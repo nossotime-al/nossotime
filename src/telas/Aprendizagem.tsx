@@ -1,3 +1,4 @@
+import { VerTodos } from '../lib/verTodos'
 /*
  * Item 5 da varredura de dados públicos (dono aprovou em 16/12): aprendizagem e estrutura das escolas.
  *  - Criança Alfabetizada: % dos alunos do 2º ano alfabetizados, a meta da rede e o ano anterior (Governo: cada cidade).
@@ -80,9 +81,9 @@ export function PainelAprendizagem({ d, inep }: { d: AprendizagemDados | null | 
         })}</div>
         {semBasico.length ? <>
           <p className="dp-sec">ESCOLAS SEM ALGO BÁSICO (ÁGUA, ESGOTO, ENERGIA, INTERNET OU ACESSIBILIDADE)</p>
-          <div className="em-lista">{semBasico.slice(0, 20).map((e) => (
+          <VerTodos lista={semBasico} primeiros={20} nome="escolas" art="a">{(vis) => <div className="em-lista">{vis.map((e) => (
             <div key={e.codigo_inep} className="em-linha ob-cid"><span><b>{e.nome}</b><small>Falta: {(e.infra_falta ?? []).map(nomeInfra).join(', ')} · código INEP {e.codigo_inep}</small></span><strong className="urg">{e.infra_falta?.length}</strong></div>
-          ))}</div>
+          ))}</div>}</VerTodos>
         </> : null}
       </> : null}
       {d.aviso && <p className="dica">{d.aviso}</p>}

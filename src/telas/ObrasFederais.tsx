@@ -1,3 +1,4 @@
+import { VerTodos } from '../lib/verTodos'
 /*
  * Item 2 da varredura de dados públicos (dono aprovou em 16/12): obras com dinheiro federal (Obrasgov.br).
  *  - No alto, as obras paradas (paralisadas e inacabadas) e o dinheiro parado nelas, em número grande.
@@ -149,9 +150,9 @@ export function PainelObras({ d, area, estado }: { d: ObrasFederais | null | und
         </div>
         {estado && !area && d.cidades?.length ? <div>
           <p className="dp-sec">CIDADES COM MAIS OBRAS PARADAS</p>
-          <div className="em-lista">{d.cidades.slice(0, 12).map((c) => (
+          <VerTodos lista={d.cidades} primeiros={12} nome="cidades" art="a">{(vis) => <div className="em-lista">{vis.map((c) => (
             <div key={c.nome} className="em-linha ob-cid"><span><b>{c.nome}</b><small>{c.quantas} obras · {reais(c.valor)}</small></span><strong className={c.paradas ? 'urg' : ''}>{c.paradas} {c.paradas === 1 ? 'parada' : 'paradas'}</strong></div>
-          ))}</div>
+          ))}</div>}</VerTodos>
         </div> : null}
       </div>
       {d.aviso && <p className="dica">{d.aviso}{d.parcial ? ' Nesta coleta parte das obras ficou sem o % feito; a próxima completa.' : ''}</p>}

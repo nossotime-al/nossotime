@@ -1770,6 +1770,35 @@ await import('../src/chamada/trava.mjs')
     && fontes.length > 50 && outras.length === 0)
 }
 
+// Dono 22/12: "se o número tem 61 cidades, ao clicar tem que aparecer os nomes das cidades, a gente precisa saber os dados sem exceção".
+// Causa: as telas mostravam só as primeiras (30, 15, 12, 8) com "E mais N" e vários robôs guardavam só o top 10. Agora a lista é inteira e o botão abre todas no mesmo lugar.
+{
+  const vt = ler('src/lib/verTodos.tsx')
+  const paineis = ['DadosTela', 'Aprendizagem', 'CvliBairros', 'EmendasPix', 'ObrasFederais', 'Enem', 'Ivs', 'EmpresasCnpj', 'Cadastur', 'Rouanet', 'Disque100', 'Mapbiomas', 'Sisagua']
+  const telas = paineis.map((n) => ler(`src/telas/${n}.tsx`))
+  trava('Dados públicos: lista nenhuma fica cortada; "Ver todas" abre exatamente quantas a lista tem, no mesmo lugar',
+    /todos \? l : l\.slice\(0, primeiros\)/.test(vt) && /\$\{numBR\(l\.length\)\} \$\{nome\}/.test(vt) && !/position:\s*(fixed|absolute)|createPortal/.test(vt)
+    && telas.every((t) => t && !/E mais \{|Mostrando \d+ de \{/.test(t) && !/\b(cidades|escolas|unidades|municipios|itens|lista|semBasico|porQuem|setores|cidades_estado_ivs|cidades_desmatamento)\b[^\n]{0,30}\.slice\(0, \d+\)\.map\(/.test(t))
+    && paineis.slice(1).every((n, i) => /<VerTodos /.test(telas[i + 1])))
+  trava('Dados públicos: o número de cidades acima da média abre os nomes de todas (e avisa se a fonte trouxe menos)',
+    /function CidadesAcima[\s\S]{0,700}className="dp-num"[\s\S]{0,700}a fonte só trouxe/.test(ler('src/telas/DadosTela.tsx')) && /cidades_acima: e\.acima,/.test(ler('functions/sinan.js')))
+  trava('Robôs dos dados públicos guardam a lista inteira das cidades (não só o top 10)',
+    !/ranking\.slice\(0, 1[05]\)/.test(['cadastur', 'rouanet', 'disque100', 'mapbiomas', 'sisagua'].map((n) => ler(`functions/${n}.js`)).join('\n')) && !/cids\.slice\(0, 30\)/.test(ler('functions/enem.js')))
+}
+
+// Dono 22/12: "dado publico nehum vai" + "é bom pôr no dado público a opção de pôr no plano". Causa: nenhum cliente tinha objetivo
+// no Plano e o "Escolher o dado" só existe dentro de um objetivo. Agora cada quadro dos dados públicos tem "Pôr no Plano"
+// (escolhe o objetivo da pasta ou cria na hora) e o objetivo mostra o dado ligado, com o resumo e o botão Abrir.
+{
+  const pn = ler('src/telas/PorNoPlano.tsx'), lp = ler('src/lib/plano.ts'), ge = ler('src/telas/Gestao.tsx'), dt = ler('src/telas/DadosTela.tsx'), rg = ler('scripts/regras.mjs')
+  trava('Dados públicos: "Pôr no Plano" liga o quadro a um objetivo da própria pasta (escolhe ou cria na hora) e o objetivo mostra o dado',
+    /import \{ Escolher \} from '\.\/Gestao'/.test(pn) && /montarPlano\(/.test(pn) && /porDadoNoPlano\(pid, fonte, resumo\)/.test(pn) && /criar=\{\{/.test(pn)
+    && /orgaos\/\$\{ORG\}\/planos\/\$\{pid\}\/dados/.test(lp) && /export function Escolher\([^)]*criar/.test(ge) && /criar && q\.trim\(\)\.length >= 8/.test(ge)
+    && /Object\.entries\(p\.dados \?\? \{\}\)[\s\S]{0,600}ir\('#dados\/' \+ k\)/.test(ge)
+    && /\{podeMetas && FONTES\.some\(\(f\) => f\.id === atual\) && <PorNoPlano /.test(dt)
+    && /planos: \{[\s\S]{0,400}\$pid: \{/.test(rg) && !/planos: \{[\s\S]{0,900}\$other/.test(rg))
+}
+
 // Dono 22/12: "Item 4: cada secretaria só com a própria pasta. isso nao ta funcionando". Causa: a entrada do Time ADM no cliente
 // usa a conta do dono, e o dono contava como topo (lugar inteiro) em qualquer secretaria, no app e no servidor.
 {

@@ -1,3 +1,4 @@
+import { VerTodos } from '../lib/verTodos'
 import { numBR } from '../lib/numero'
 import { Desatualizado } from './Desatualizado'
 import { Icone } from '../icones'
@@ -77,12 +78,12 @@ export function PainelRouanet({ d }: { d: RouanetDados | null | undefined }) {
       </>}
       {cidades.length > 1 && <>
         <p className="dp-sec">CIDADES DO ESTADO COM MAIS PROJETOS</p>
-        {cidades.map((c) => (
+        <VerTodos lista={cidades} primeiros={10} nome="cidades" art="a">{(vis) => vis.map((c) => (
           <div key={c.nome} className="dp-linha">
             <div className="dp-t"><span>{c.nome} ({reais(c.aprovado)})</span><b>{c.projetos}</b></div>
             <div className="dp-trilho"><i style={{ width: `${Math.max(1, (c.projetos / maiorCid) * 100)}%` }} /></div>
           </div>
-        ))}
+        ))}</VerTodos>
       </>}
       {d.aviso && <p className="dica">{d.aviso}</p>}
       <Referente d={d as unknown as Record<string, unknown>} />

@@ -1,3 +1,4 @@
+import { VerTodos } from '../lib/verTodos'
 import { numBR } from '../lib/numero'
 import { Desatualizado } from './Desatualizado'
 import { Icone } from '../icones'
@@ -113,11 +114,11 @@ export function PainelIvs({ d }: { d: IvsDados | null | undefined }) {
       </>}
       {c && (c.cidades_estado_ivs ?? []).length > 0 && <>
         <p className="dp-sec">CIDADES DO ESTADO, DA MENOS À MAIS VULNERÁVEL (CENSO 2010)</p>
-        <table className="tabela">
+        <VerTodos lista={(c.cidades_estado_ivs ?? [])} primeiros={10} nome="cidades" art="a">{(vis) => <table className="tabela">
           <tbody>
-            {(c.cidades_estado_ivs ?? []).slice(0, 10).map((x, i) => <tr key={x.codigo}><td>{i + 1}ª</td><td>{x.nome}</td><td>{ind(x.valor)}</td></tr>)}
+            {vis.map((x, i) => <tr key={x.codigo}><td>{i + 1}ª</td><td>{x.nome}</td><td>{ind(x.valor)}</td></tr>)}
           </tbody>
-        </table>
+        </table>}</VerTodos>
       </>}
       <Referente d={d as unknown as Record<string, unknown>} />
       <p className="dp-data"><Icone n="relogio" t={13} /><span>Coletado {dia(d.coletado_em)} · {d.fonte ?? 'IPEA'} · anual</span></p>

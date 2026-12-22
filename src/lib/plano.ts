@@ -23,7 +23,10 @@ export type Plano = {
   /** depois de aprovado: programas com os itens (projetos) de cada um */
   programas?: Record<string, { nome: string; ordem: number; itens?: Record<string, true> }>
   aprovado_em?: number; aprovado_por?: string
+  /** dados públicos ligados pelo "Pôr no Plano" da tela de dados (dono 22/12) */
+  dados?: Record<string, DadoNoPlano>
 }
+export type DadoNoPlano = { nome: string; resumo?: string; em: number }
 /** O que o item guarda do plano. */
 export type NoPlano = { pid: string; programa: string; inicio: number; orcamento?: number; fim_base?: number
   /** Central da gestão: ligações confirmadas pelo chefe (src/lib/gestao.ts) */
@@ -171,3 +174,10 @@ export function resumoPlano(objetivo: string, prazo: number, l: { titulo: string
   const f3 = proxima ? `A próxima entrega é "${proxima.texto}", no projeto ${proxima.projeto}.` : 'Todas as etapas cadastradas já foram entregues.'
   return [f1, f2, f3]
 }
+
+/** Dono 22/12: "é bom pôr no dado público a opção de pôr no plano". Liga um quadro dos dados públicos a um objetivo da pasta. */
+export async function porDadoNoPlano(pid: string, fonte: { id: string; nome: string }, resumo?: string | null) {
+  if (!/^[A-Za-z0-9_-]{1,60}$/.test(fonte.id)) throw new Error('Dado inválido.')
+  await update(ref(db, `instituicoes/${INST}/orgaos/${ORG}/planos/${pid}/dados`), { [fonte.id]: limpo({ nome: fonte.nome.slice(0, 120), resumo: resumo ? resumo.slice(0, 160) : null, em: Date.now() }) })
+}
+export const tirarDadoDoPlano = (pid: string, id: string) => update(ref(db, `instituicoes/${INST}/orgaos/${ORG}/planos/${pid}/dados`), { [id]: null })

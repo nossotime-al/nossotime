@@ -1,4 +1,6 @@
 import { Ajuda } from './Ajuda'
+import { VerTodos } from '../lib/verTodos'
+import { PorNoPlano } from './PorNoPlano'
 import { numBR } from '../lib/numero'
 import { BotoesAnalise } from './AnaliseIA'
 import { saudeParaReabrir } from '../lib/voltaAnalise'
@@ -561,6 +563,7 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
         <button className={'dp-bt' + (atualizando.startsWith('Buscando') ? ' girando' : '')} onClick={() => void atualizar()} aria-label="Atualizar agora" title="Atualizar agora"><Icone n="atualizar" t={19} /></button>
         <Ajuda chave="atualizar-dados" />
         <BotaoRelatorioTela classe="dp-bt dp-rel" rotulo={<Icone n="documento" t={19} />} alvo={() => quadroRef.current} titulo={`Dados públicos · ${FONTES.find((f) => f.id === atual)?.nome ?? ''}`} sub={`${local}${area ? ' · área da secretaria' : ''}`} />
+        {podeMetas && FONTES.some((f) => f.id === atual) && <PorNoPlano fonte={{ id: atual, nome: FONTES.find((f) => f.id === atual)?.nome ?? atual }} resumo={statusDe(atual)} />}
         <button className="dp-bt" onClick={alternarCheia} aria-label={cheia ? 'Sair da tela cheia' : 'Tela cheia'}><Icone n={cheia ? 'tela-normal' : 'tela-cheia'} t={19} /></button>
       </div>
       {atualizando && <p className="dp-atualizando" role="status">{atualizando}</p>}
@@ -813,9 +816,9 @@ function PainelEmendas({ em, area, local }: { em: Emendas | null | undefined; ar
             <div key={a.autor} className="dp-item"><span><b>{a.autor}</b><small>{a.cargo ?? 'Parlamentar'} · {a.n} {a.n === 1 ? 'emenda' : 'emendas'}</small></span><span className="dp-v"><b>{reais(a.empenhado)}</b><small>pago {reais(a.pago)}</small></span></div>
           ))}</>}
         {lista.length > 0 && <><p className="dp-sec">EMENDAS</p>
-          {lista.slice(0, 30).map((e) => (
+          <VerTodos lista={lista} primeiros={30} nome="emendas" art="a">{(vis) => vis.map((e) => (
             <div key={e.codigo} className="dp-item"><span><b>{e.subarea || e.area}</b><small>{e.autor} · {e.ano}{!area && escolha === 'todas' ? ' · ' + e.area : ''}</small></span><span className="dp-v"><b>{reais(e.empenhado)}</b><small>pago {reais(e.pago)}</small></span></div>
-          ))}</>}
+          ))}</VerTodos></>}
         <Data em={em.coletado_em} fonte={em.fonte} d={em} />
       </>}
     </section>
@@ -901,12 +904,11 @@ function PainelRepasses({ rp, area, local }: { rp: Repasses | null | undefined; 
       <div className="dp-tit"><b>{rp?.municipios ? 'Repasses aos municípios' : area === 'saude' ? 'Parte da Saúde nos repasses' : area === 'educacao' ? 'Parte da Educação nos repasses' : `Repasses para ${local}`}</b><small>impostos que o Estado repassa (ICMS, IPVA e outros)</small></div>
       {!rp && <p className="dica">Os repasses aparecem aqui depois da primeira coleta automática (todo dia às 6h).</p>}
       {rp?.municipios && <>
-        <Barras u="" max={rp.municipios[0]?.total || 1} linhas={rp.municipios.slice(0, 30).map((m) => ({ nome: m.municipio, valor: m.total, texto: reais(m.total) }))} />
-        {rp.municipios.length > 30 && <p className="dica">E mais {rp.municipios.length - 30} municípios.</p>}
+        <VerTodos lista={rp.municipios} primeiros={30} nome="municípios">{(vis) => <Barras u="" max={rp.municipios![0]?.total || 1} linhas={vis.map((m) => ({ nome: m.municipio, valor: m.total, texto: reais(m.total) }))} />}</VerTodos>
       </>}
       {anosBotoes}
       {a && !area && <>
-        <Barras u="" max={a.tipos[0]?.valor || 1} linhas={[{ nome: 'Total repassado', valor: a.total, aqui: true, texto: reais(a.total) }, ...a.tipos.slice(0, 8).map((t) => ({ nome: t.tipo, valor: t.valor, texto: reais(t.valor) }))]} />
+        <Barras u="" max={a.tipos[0]?.valor || 1} linhas={[{ nome: 'Total repassado', valor: a.total, aqui: true, texto: reais(a.total) }, ...a.tipos.map((t) => ({ nome: t.tipo, valor: t.valor, texto: reais(t.valor) }))]} />
         <p className="dp-sec">PARTE MÍNIMA POR ÁREA (PELA LEI)</p>
         <Barras u="" max={a.educacao_minimo + a.fundeb || 1} linhas={[
           { nome: 'Saúde (15%)', valor: a.saude_minimo, aqui: true, texto: reais(a.saude_minimo) },
@@ -933,8 +935,7 @@ function ConveniosEstado({ c, area }: { c: ConveniosAL; area: string | null }) {
     {c.erro && c.itens && <p className="dica">Os convênios não vieram nesta coleta. Abaixo, a lista da coleta anterior. Tentamos de novo na próxima.</p>}
     {!area && areas.length > 0 && <Barras u="" max={areas[0][1].total || 1} linhas={areas.map(([k, a]) => ({ nome: `${a.nome} (${a.quantos})`, valor: a.total, aqui: k === 'saude' || k === 'educacao', texto: reais(a.total) }))} />}
     {(!c.erro || c.itens) && itens.length === 0 && <p className="dica">{area ? 'Nenhum convênio do Estado para a sua área no período.' : 'Nenhum convênio do Estado com a cidade no período.'}</p>}
-    {itens.slice(0, 15).map((i) => <div key={i.convenio + i.recebedor} className="dp-item"><span><b>{i.descricao || 'Convênio ' + i.convenio}</b><small>{i.concedente} → {i.recebedor} · nº {i.convenio}</small></span><span className="dp-v"><b>{reais(i.total)}</b></span></div>)}
-    {itens.length > 15 && <p className="dica">E mais {itens.length - 15} convênios.</p>}
+    <VerTodos lista={itens} primeiros={15} nome="convênios">{(vis) => vis.map((i) => <div key={i.convenio + i.recebedor} className="dp-item"><span><b>{i.descricao || 'Convênio ' + i.convenio}</b><small>{i.concedente} → {i.recebedor} · nº {i.convenio}</small></span><span className="dp-v"><b>{reais(i.total)}</b></span></div>)}</VerTodos>
   </>
 }
 
@@ -995,11 +996,10 @@ function PainelEducacao({ ed }: { ed: EducacaoInep | null | undefined }) {
           <button className={ordem === 'melhor' ? 'on' : ''} onClick={() => setOrdem('melhor')}>Maior IDEB</button>
           <button className={ordem === 'nome' ? 'on' : ''} onClick={() => setOrdem('nome')}>Nome</button>
         </div>
-        {escolas.slice(0, 60).map((e) => (
+        <VerTodos lista={escolas} primeiros={60} nome="escolas" art="a">{(vis) => vis.map((e) => (
           <div key={e.codigo_inep} className="dp-item"><span><b>{e.nome || 'Escola ' + e.codigo_inep}</b><small>INEP {e.codigo_inep}{e.matriculas != null ? ` · ${e.matriculas} matrículas` : ''}{e.rendimento?.aprovacao != null ? ` · aprovação ${taxa(e.rendimento.aprovacao)}` : ''}{e.rendimento?.abandono != null ? ` · abandono ${taxa(e.rendimento.abandono)}` : ''}</small></span>
             <span className="dp-v"><b>{notaEsc(e) != null ? num1(notaEsc(e)!) : '-'}</b><small>IDEB</small></span></div>
-        ))}
-        {escolas.length > 60 && <p className="dica">Mostrando 60 de {escolas.length}. Use a busca para achar uma escola.</p>}
+        ))}</VerTodos>
       </>}
       {ed && <Data em={ed.coletado_em} fonte={ed.fonte} d={ed} />}
     </section>
@@ -1019,6 +1019,17 @@ type Doenca = { cidades_acima?: { nome: string; valor: number; media: number | n
   ultima?: { se: string; semana: number; ano: number; casos: number; estimado: number; nivel: number; valor: number }; semanas?: { se: string; casos: number; est: number; nivel: number }[] }
 type SinanDados = { acima?: string[]; doencas?: Record<string, Doenca>; aviso?: string; coletado_em?: number; fonte?: string }
 const NIVEL = ['', 'Verde', 'Amarelo', 'Laranja', 'Vermelho']
+/** Dono 22/12: o número de cidades acima da média abre os nomes de todas, no mesmo lugar. */
+function CidadesAcima({ lista, quantas }: { lista: { nome: string; valor: number }[]; quantas: number }) {
+  const [ver, setVer] = useState(false)
+  const nomes = (ver ? lista : lista.slice(0, 8)).map((c) => `${c.nome} (${numBR(c.valor)})`).join(', ')
+  return <small className="dp-doenca-r">
+    <button type="button" className="dp-num" aria-expanded={ver} onClick={() => setVer(!ver)}><b>{quantas} {quantas === 1 ? 'cidade acima' : 'cidades acima'} da própria média:</b></button> {nomes}
+    {!ver && quantas > 8 && <> … <button type="button" className="dp-num" onClick={() => setVer(true)}>ver as {quantas}</button></>}
+    {ver && lista.length < quantas && <> · a fonte só trouxe {lista.length} dos {quantas} nomes</>}
+  </small>
+}
+
 function Doencas({ sn, estado }: { sn: SinanDados | null; estado?: boolean }) {
   const lista = Object.entries(sn?.doencas ?? {})
   const comSerie = lista.filter(([, d]) => d.serie && d.ultima)
@@ -1045,7 +1056,7 @@ function Doencas({ sn, estado }: { sn: SinanDados | null; estado?: boolean }) {
               {sem.map((x) => <i key={x.se} title={`Semana ${Number(x.se.slice(4))}/${x.se.slice(0, 4)}: ${Math.max(x.casos, x.est)} casos`} className={x.se.startsWith(String(u.ano)) ? 'deste' : ''} style={{ height: `${Math.max(3, (Math.max(x.casos, x.est) / max) * 100)}%` }} />)}
               {d.media_ano_anterior != null && <b className="dp-media" style={{ bottom: `${Math.min(100, (d.media_ano_anterior / max) * 100)}%` }} />}
             </div>
-            {d.cidades_acima && d.cidades_acima.length > 0 && <small className="dp-doenca-r"><b>{d.quantas_acima} {d.quantas_acima === 1 ? 'cidade acima' : 'cidades acima'} da própria média:</b> {d.cidades_acima.slice(0, 8).map((c) => `${c.nome} (${numBR(c.valor)})`).join(', ')}{(d.quantas_acima ?? 0) > 8 ? ` e mais ${(d.quantas_acima ?? 0) - 8}` : ''}</small>}
+            {d.cidades_acima && d.cidades_acima.length > 0 && <CidadesAcima lista={d.cidades_acima} quantas={d.quantas_acima ?? d.cidades_acima.length} />}
             <small className="dp-doenca-r">Últimas 52 semanas · linha = média de {u.ano - 1} · nível {NIVEL[u.nivel] || u.nivel} no InfoDengue{d.desatualizado ? ' · não atualizou hoje, mostrando o último número' : ''}</small>
           </div>
         )
@@ -1142,10 +1153,9 @@ function PainelDatasus({ cn, lt, sn, pn, sh, sa, so, nv, sc2, sv, estado, only }
             {tipos.slice(0, 4).map(([k, t]) => <button key={k} className={tipo === k ? 'on' : ''} onClick={() => setTipo(k)}>{t.tipo} ({t.quantidade})</button>)}
           </div>
           <input className="dp-busca" placeholder="Buscar unidade, bairro ou código CNES" value={busca} onChange={(e) => setBusca(e.target.value)} />
-          {unidades.slice(0, 60).map((u) => (
+          <VerTodos lista={unidades} primeiros={60} nome="unidades" art="a">{(vis) => vis.map((u) => (
             <div key={u.cnes} className="dp-item"><span><b>{u.nome}</b><small>{u.tipo} · CNES {u.cnes}{u.bairro ? ` · ${u.bairro}` : ''}</small>{u.endereco && <small>{u.endereco}</small>}</span></div>
-          ))}
-          {unidades.length > 60 && <p className="dica">Mostrando 60 de {unidades.length}. Use a busca para achar uma unidade.</p>}
+          ))}</VerTodos>
           <Data em={cn.coletado_em} fonte={cn.fonte} d={cn} />
         </>}
       </section>
@@ -1315,7 +1325,7 @@ function Internacoes({ sh, estado }: { sh: SihDados | null; estado?: boolean }) 
   const dif = u?.internacoes && ap?.internacoes ? ((u.internacoes - ap.internacoes) / ap.internacoes) * 100 : null
   const serie = (sh?.serie ?? []).slice(-12)
   const max = Math.max(1, ...serie.map((m) => m.internacoes ?? 0))
-  const causas = (sh?.causas ?? []).slice(0, 5)
+  const causas = sh?.causas ?? []
   return (
     <section className="bloco dp-card dp-pagina">
       <p className="dp-sec">SAÚDE · SIH · INTERNAÇÕES{u?.mes_rotulo ? ` · ${u.mes_rotulo.toUpperCase()}` : ''}</p>
@@ -1336,13 +1346,13 @@ function Internacoes({ sh, estado }: { sh: SihDados | null; estado?: boolean }) 
         {sh?.mortalidade_acima && <p className="dp-var ruim">Mortalidade acima da média dos 12 meses anteriores ({pct(sh.media_taxa_mortalidade ?? 0)}%)</p>}
         {causas.length > 0 && <>
           <p className="dp-sec">O QUE MAIS INTERNA</p>
-          {causas.map((c) => (
+          <VerTodos lista={causas} primeiros={5} nome="causas" art="a">{(vis) => vis.map((c) => (
             <div key={c.nome} className={'dp-vac' + (c.acima ? ' abaixo' : '')}>
               <div className="dp-t"><span>{c.nome}</span><b>{n(c.ultimo)}</b></div>
               <div className="dp-trilho"><i style={{ width: `${Math.max(3, (c.ultimo / Math.max(1, causas[0].ultimo)) * 100)}%` }} />{c.media != null && <s style={{ left: `${Math.min(100, (c.media / Math.max(1, causas[0].ultimo)) * 100)}%` }} />}</div>
               {c.acima && <small className="dp-doenca-r">acima da média de {n(c.media)} por mês</small>}
             </div>
-          ))}
+          ))}</VerTodos>
           <small className="dp-doenca-r">Traço = média dos 12 meses anteriores.</small>
         </>}
         {serie.length > 1 && <>
@@ -1407,7 +1417,7 @@ type SimDados = { ano?: number; total?: number; total_ano_anterior?: number | nu
 function Mortalidade({ so, estado }: { so: SimDados | null; estado?: boolean }) {
   const n = (v?: number | null) => numBR(v ?? 0, undefined, '0')
   const d = so?.total && so.total_ano_anterior ? ((so.total - so.total_ano_anterior) / so.total_ano_anterior) * 100 : null
-  const causas = (so?.causas ?? []).slice(0, 6)
+  const causas = so?.causas ?? []
   const max = Math.max(1, ...causas.map((c) => c.ultimo))
   const anos = so?.totais ?? []
   const maxAno = Math.max(1, ...anos.map((a) => a.n))
@@ -1424,7 +1434,7 @@ function Mortalidade({ so, estado }: { so: SimDados | null; estado?: boolean }) 
         </div>
         {causas.length > 0 && <>
           <p className="dp-sec">PRINCIPAIS CAUSAS</p>
-          {causas.map((c) => {
+          <VerTodos lista={causas} primeiros={6} nome="causas" art="a">{(vis) => vis.map((c) => {
             const v = c.ano_anterior ? ((c.ultimo - c.ano_anterior) / c.ano_anterior) * 100 : null
             return (
               <div key={c.nome} className={'dp-vac' + (c.acima ? ' abaixo' : '')}>
@@ -1433,7 +1443,7 @@ function Mortalidade({ so, estado }: { so: SimDados | null; estado?: boolean }) 
                 <small className="dp-doenca-r">{v == null ? '' : `${v >= 0 ? '+' : ''}${pct(v)}% que em ${so.ano! - 1}`}{c.acima ? ` · acima da média de ${n(c.media)} por ano` : ''}</small>
               </div>
             )
-          })}
+          })}</VerTodos>
           <small className="dp-doenca-r">Traço = média dos anos anteriores.</small>
         </>}
         {anos.length > 1 && <>

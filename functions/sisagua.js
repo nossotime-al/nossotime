@@ -156,7 +156,7 @@ function resumir({ cidades, meses }, lugar, { ano, arquivo }) {
   return {
     ano, amostras: alvo.total, fora: alvo.fora, fora_pct: pct(alvo.fora, alvo.total), parametros,
     meses: Object.values(serie).filter((m) => m.mes).sort((a, b) => a.mes.localeCompare(b.mes)).map((m) => ({ ...m, fora_pct: pct(m.fora, m.total) })),
-    cidades_com_mais_problema: ranking.slice(0, 15), cidades_com_dado: Object.keys(cidades).length,
+    cidades_com_mais_problema: ranking, cidades_com_dado: Object.keys(cidades).length,
     posicao: lugar.tipo === 'municipio' ? ranking.findIndex((x) => x.codigo === cod) + 1 || null : null,
     arquivo, periodo_rotulo: `${ano} (análises informadas pela companhia de água)`, fonte: 'Ministério da Saúde, SISAGUA (controle mensal)',
   }

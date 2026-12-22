@@ -117,7 +117,7 @@ async function coletarSinan(lugar, antigo, cidades = []) {
       try {
         const e = await somarEstado(cidades, d.id, ano)
         const r = resumir(e.lista, ano)
-        doencas[d.id] = r ? { nome: d.nome, serie: true, ...r, cidades_lidas: e.lidas, cidades_total: cidades.length, cidades_acima: e.acima.slice(0, 20), quantas_acima: e.acima.length }
+        doencas[d.id] = r ? { nome: d.nome, serie: true, ...r, cidades_lidas: e.lidas, cidades_total: cidades.length, cidades_acima: e.acima, quantas_acima: e.acima.length }
           : { nome: d.nome, serie: false, link: 'https://info.dengue.mat.br/' }
       } catch (x) {
         falhas.push(`${d.nome}: ${x.message}`)

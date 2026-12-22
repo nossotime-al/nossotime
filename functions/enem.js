@@ -242,7 +242,7 @@ function resumir(t, lugar, { ano, nomes = new Map(), antigo } = {}) {
   return {
     ano, brasil: media(t.brasil), estado, cidade,
     estados_ranking: ufs.map(({ uf: u, media: m, participantes }) => ({ uf: u, media: m, participantes })),
-    cidades_uf: cids.slice(0, 30).map(({ codigo, nome, media: m, participantes }) => ({ codigo, nome, media: m, participantes })),
+    cidades_uf: cids.map(({ codigo, nome, media: m, participantes }) => ({ codigo, nome, media: m, participantes })),
     escolas: ehCidade ? escolas.slice(0, 250) : [...escolas.slice(0, 25), ...escolas.slice(-25)].filter((e, i, a) => a.findIndex((x) => x.codigo_inep === e.codigo_inep) === i),
     total_escolas: escolas.length,
     rede_cliente: { rede: redeCliente, escolas: daRede.length, melhores: daRede.slice(0, 10), piores: daRede.slice(-10).reverse() },

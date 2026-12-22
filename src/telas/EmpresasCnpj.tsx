@@ -1,3 +1,4 @@
+import { VerTodos } from '../lib/verTodos'
 import { numBR } from '../lib/numero'
 import { Desatualizado } from './Desatualizado'
 import { Icone } from '../icones'
@@ -74,12 +75,12 @@ export function PainelEmpresasCnpj({ d }: { d: EmpresasCnpjDados | null | undefi
       </>}
       {setores.length > 0 && <>
         <p className="dp-sec">EMPRESAS ATIVAS POR SETOR</p>
-        {setores.slice(0, 12).map((s) => (
+        <VerTodos lista={setores} primeiros={12} nome="setores">{(vis) => vis.map((s) => (
           <div key={s.nome} className="dp-linha">
             <div className="dp-t"><span>{s.nome}</span><b>{n(s.ativas)}</b></div>
             <div className="dp-trilho"><i style={{ width: `${Math.max(1, (s.ativas / maiorSetor) * 100)}%` }} /></div>
           </div>
-        ))}
+        ))}</VerTodos>
       </>}
       {cidades.length > 0 && <>
         <p className="dp-sec">CIDADES DO ESTADO COM MAIS EMPRESAS{d.posicao_uf ? ` (ESTA É A ${d.posicao_uf}ª DE ${d.total_cidades_uf})` : ''}</p>
