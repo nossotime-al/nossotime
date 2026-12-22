@@ -3639,6 +3639,53 @@ teste('pente-fino: contratos do Estado com os nomes de campo do portal de hoje (
   ok(problemasDaRodada({ al: { lugar: { nome: 'Alagoas' }, portal: { ...pt.vigia({ ...mudou, tentado_em: 5 }, null) } } }, 1).some((p) => /mudou o nome dos campos/.test(p.titulo)), 'e o dono é avisado no WhatsApp na hora')
 })
 
+teste('pente-fino: entrada protegida do robô do computador do dono (dono 22/12: "Usa meu Chrome", "Pode montar")', async () => {
+  const ok = (c, m) => assert.ok(c, m)
+  const e = require('./pente-fino-entrada')
+  const crypto = require('crypto')
+  // banco de mentira
+  const dados = {}
+  const pega = (p) => p.split('/').reduce((o, k) => (o == null ? undefined : o[k]), dados)
+  const poe = (p, v) => { const ks = p.split('/'); let o = dados; for (const k of ks.slice(0, -1)) o = o[k] = o[k] || {}; if (v == null) delete o[ks[ks.length - 1]]; else o[ks[ks.length - 1]] = JSON.parse(JSON.stringify(v)) }
+  const db = { ref: (p) => ({ get: async () => ({ val: () => pega(p) ?? null }), set: async (v) => poe(p, v), remove: async () => poe(p, null) }) }
+  ok(!e.chaveConfere('chave-errada-de-teste-123456') && !e.chaveConfere(''), 'chave errada não entra')
+  ok(!/[A-Za-z0-9_-]{43}/.test(require('fs').readFileSync(__dirname + '/pente-fino-entrada.js', 'utf8').replace(/[0-9a-f]{64}/g, '')), 'a chave do robô não fica no código (só o resumo dela)')
+  const r401 = await e.entrada(db, 'chave-errada-de-teste-123456', { inst: e.INST, acao: 'meses' })
+  ok(r401.status === 401, 'sem a chave certa, nada é lido nem gravado')
+  // com a chave certa (o teste troca o resumo por um conhecido)
+  const chave = 'chave-de-teste-' + 'x'.repeat(30)
+  const orig = e.chaveConfere
+  const mod = { ...e }
+  const ent = async (b) => { const fs = require('fs'); const src = fs.readFileSync(__dirname + '/pente-fino-entrada.js', 'utf8').replace(/RESUMO_CHAVE = '[0-9a-f]{0,64}'/, `RESUMO_CHAVE = '${crypto.createHash('sha256').update(chave).digest('hex')}'`); const m = { exports: {} }; new Function('require', 'module', 'exports', '__dirname', src)(require, m, m.exports, __dirname); return m.exports.entrada(db, chave, b, Date.parse('2026-12-22T12:00:00Z')) }
+  ok((await ent({ inst: 'prefeitura-maceio', acao: 'meses' })).status === 400, 'só o cliente do Estado')
+  const m1 = await ent({ inst: e.INST, acao: 'meses' })
+  ok(m1.status === 200 && m1.corpo.meses.length === 13 && m1.corpo.meses[0] === '2026-12' && m1.corpo.meses.includes('2025-12'), 'na primeira vez pede os 13 meses desde dez/2025')
+  const p = await ent({ inst: e.INST, acao: 'pagos', mes: '2026-10', linhas: [{ nome_favorecido: 'X LTDA', orgao_descricao: 'SAUDE', valor_pago: '1.000,50' }, { nome_favorecido: 'X LTDA', orgao_descricao: 'SAUDE', valor_pago: '2.000,00' }, { nome_favorecido: 'FOLHA', orgao_descricao: 'SAUDE', valor_pago: '0,00' }] })
+  ok(p.corpo.linhas === 1 && dados.pentefino_cache[e.INST].portal_pagos['2026-10'].linhas[0].valor === 3000.5 && dados.pentefino_cache[e.INST].portal_pagos['2026-10'].linhas[0].n === 2, 'pagamentos do mês somados por empresa e órgão, como a coleta de São Paulo grava')
+  const m2 = await ent({ inst: e.INST, acao: 'meses' })
+  ok(!m2.corpo.meses.includes('2026-10') && m2.corpo.meses.includes('2026-12') && m2.corpo.meses.includes('2026-11'), 'depois só pede o que falta, mais o mês atual e o anterior')
+  ok((await ent({ inst: e.INST, acao: 'pagos', mes: '../x', linhas: [] })).status === 400, 'mês inválido não grava')
+  const linha = { contrato: '18003407', nome_favorecido: 'RELUZIR SERVICOS TERCEIRIZADOS LTDA', cpf_cnp_favorecido: '07638154000152', val_total: '335.198,10', descricao_ug: 'FUNDO ESTADUAL DE DEFESA DO CONSUMIDOR', data_celebracao: '10/02/2026', data_fim_vigencia: '09/02/2027', objeto: 'LIMPEZA' }
+  await ent({ inst: e.INST, acao: 'contratos', parte: 0, linhas: [linha, linha] })
+  await ent({ inst: e.INST, acao: 'contratos', parte: 1, linhas: [linha] })
+  await ent({ inst: e.INST, acao: 'contratos', parte: 2, linhas: [linha] })
+  await ent({ inst: e.INST, acao: 'contratos', parte: 1, ultima: true, linhas: [{ ...linha, contrato: '9' }] })
+  const pc = await e.leituraDoComputador(db, e.INST)
+  ok(pc && pc.todos.length === 3 && pc.todos[0].valor === 335198.1 && pc.todos[0].orgao === 'FUNDO ESTADUAL DE DEFESA DO CONSUMIDOR', 'contratos lidos com valor e órgão; partes velhas depois da última são apagadas')
+  ok(await e.leituraDoComputador(db, 'prefeitura-maceio') === null, 'a leitura do computador vale só para o Estado')
+  const src = require('fs').readFileSync(__dirname + '/pente-fino.js', 'utf8')
+  ok(/req\.get\('X-Robo-Chave'\)/.test(src) && src.indexOf("req.get('X-Robo-Chave')") < src.indexOf('verifyIdToken'), 'a função penteFino aceita o robô pela chave, antes de pedir login e senha do app')
+  ok(/leituraDoComputador\(db, inst\)/.test(src) && /pt && !pt\.ok/.test(src), 'quando São Paulo não abre o portal, a rodada usa a leitura do computador do dono')
+  const ps = require('fs').readFileSync(__dirname + '/../robo-computador/robo-portal-al.ps1', 'utf8')
+  ok(/X-Robo-Chave/.test(ps) && /chave\.txt/.test(ps) && !/[A-Za-z0-9_-]{43}/.test(ps.replace(/https?:\/\/\S+/g, '')), 'o robô do computador lê a chave do arquivo dele, nunca do código')
+  ok(/json-despesa-contratos\/\?limit=500/.test(ps) && /nome_favorecido/.test(ps) && /valor_pago/.test(ps), 'o robô usa os campos do portal de hoje')
+  const bat = require('fs').readFileSync(__dirname + '/../robo-computador/instalar.bat', 'utf8')
+  ok(/05:30 12:30 19:30/.test(bat) && /RandomNumberGenerator/.test(bat) && /Get-FileHash -Algorithm SHA256/.test(bat), 'o Windows liga o robô meia hora antes de cada rodada; a chave nasce no computador do dono e só o resumo dela sai de lá')
+  ok(!e.chaveConfere('qualquer-chave-de-teste-123456789'), 'enquanto o dono não manda o código de confirmação, nenhum robô entra')
+  const { problemasDaRodada } = require('./pente-fino-conferir')
+  ok(problemasDaRodada({ al: { lugar: { nome: 'Alagoas' }, portal: { ok: true, tentado_em: 100 * 3600e3, meses_pagos: 13, por_computador_em: 50 * 3600e3 } } }, 0).some((x) => /computador não mandou/.test(x.titulo)), 'se o computador não mandar leitura por mais de um dia, avisa no WhatsApp')
+})
+
 teste('gasto do Estado (dono 21/12): consulta mês a mês, porque o ano inteiro de uma vez derrubava a coleta', async () => {
   const m = require('./despesa-estado')
   const pedidos = []

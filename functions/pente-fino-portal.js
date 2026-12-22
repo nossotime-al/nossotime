@@ -532,7 +532,7 @@ function vigia(portal, antes) {
   const fechadoDesde = portal.ok ? null : (antes && antes.fechado_desde) || portal.tentado_em
   return {
     nome: portal.nome, link: portal.link, ok: portal.ok, tentado_em: portal.tentado_em,
-    ...(portal.ok ? { lido_em: portal.tentado_em, contratos: (portal.contratos || []).length, meses_pagos: Object.keys(portal.pagos || {}).length, parcial: Boolean(portal.parcial), leitura: leituraEmPartes(portal, antes), ...(portal.pago_lido != null ? { pago_lido: portal.pago_lido } : {}), ...(portal.campos_mudaram ? { campos_mudaram: portal.campos_mudaram } : {}) } : { erro: portal.erro, motivo: portal.motivo || null, fechado_desde: fechadoDesde, lido_em: antes && antes.lido_em }),
+    ...(portal.ok ? { lido_em: portal.tentado_em, contratos: (portal.contratos || []).length, meses_pagos: Object.keys(portal.pagos || {}).length, parcial: Boolean(portal.parcial), leitura: leituraEmPartes(portal, antes), ...(portal.pago_lido != null ? { pago_lido: portal.pago_lido } : {}), ...(portal.campos_mudaram ? { campos_mudaram: portal.campos_mudaram } : {}), ...(portal.por_computador_em ? { por_computador_em: portal.por_computador_em } : {}) } : { erro: portal.erro, motivo: portal.motivo || null, fechado_desde: fechadoDesde, lido_em: antes && antes.lido_em }),
     ...(portal.ok && portal.sem_contratos_no_portal ? { aviso: 'Pagamentos lidos do portal. A lista de contratos com fiscal não abriu; os pagamentos foram conferidos com as compras do PNCP.' } : {}),
   }
 }

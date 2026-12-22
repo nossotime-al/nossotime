@@ -31,6 +31,7 @@ const { coletarGastos, itemChamaAtencao } = require('./pente-fino-gastos')
 const portal = require('./pente-fino-portal')
 const diario = require('./pente-fino-diario')
 const sigpub = require('./pente-fino-sigpub')
+const entradaPc = require('./pente-fino-entrada')
 
 const BASE = 'https://pncp.gov.br/api'
 const CGU = 'https://portaldatransparencia.gov.br/download-de-dados'
@@ -410,7 +411,18 @@ async function coletarPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agora
   await db.ref(`pentefino_cache/${inst}`).update(JSON.parse(JSON.stringify({ meses, compras, vencedores, gravado_em: Date.now() })))
   // 3) portal da transparência do próprio cliente (dono 21/12: "estado do estado, prefeitura da prefeitura")
   // 22/12: o portal tem no mínimo 15 minutos e lembra o campo do credor da última leitura boa
-  const pt = await portal.coletarPortal(lugar, { buscar, cachePagos: cache.portal_pagos || {}, credorGuardado: cache.portal_credor || '', agora, ate: Math.max(ate, Date.now() + 15 * 60e3) })
+  let pt = await portal.coletarPortal(lugar, { buscar, cachePagos: cache.portal_pagos || {}, credorGuardado: cache.portal_credor || '', agora, ate: Math.max(ate, Date.now() + 15 * 60e3) })
+  // 22/12 (dono: "Usa meu Chrome", "vai ser assim até quando eu quiser"): o portal do Estado não aceita a conexão de
+  // São Paulo; quando não abre, vale a leitura que o robô do computador do dono mandou pela entrada protegida
+  if (pt && !pt.ok) {
+    const doPc = await entradaPc.leituraDoComputador(db, inst).catch(() => null)
+    if (doPc && doPc.todos.length) {
+      const antigos = doPc.todos.filter((c) => c.fim && c.fim < portal.INICIO_HISTORICO && (!c.assinado || c.assinado < portal.INICIO_HISTORICO))
+      const pagos = (await db.ref(`pentefino_cache/${inst}/portal_pagos`).get()).val() || {}
+      console.log(`[pente_fino] portal ${pt.nome}: São Paulo não abriu (${pt.motivo || pt.erro}); vale a leitura do computador do dono de ${new Date(doPc.em).toISOString()} (${doPc.todos.length} contratos, ${Object.keys(pagos).length} meses de pagamentos)`)
+      pt = { nome: pt.nome, link: pt.link, tentado_em: pt.tentado_em, ok: true, contratos: doPc.todos.filter((c) => !antigos.includes(c)), antigos, pagos, parcial: false, lidos_agora: 0, campo_credor: 'nome_favorecido', pago_lido: Math.round(Object.values(pagos).reduce((t, m) => t + (m.linhas || []).reduce((a, x) => a + (x.valor || 0), 0), 0)), por_computador_em: doPc.em, motivo_sp: pt.motivo || pt.erro }
+    }
+  }
   if (pt && pt.ok && pt.campo_credor && pt.campo_credor !== cache.portal_credor) await db.ref(`pentefino_cache/${inst}/portal_credor`).set(pt.campo_credor)
   // portal fora do ar hoje: os pagamentos da última leitura boa e os extratos do Diário continuam valendo (o vigia mostra o erro)
   // sem nenhuma leitura boa do portal, os extratos do Diário entram sozinhos (22/12: Alagoas ficou com 0 alertas do Diário)
@@ -493,6 +505,14 @@ async function cargo(db, u, inst, org) {
 }
 
 async function tratar(req, res) {
+  // robô do computador do dono (pente-fino-entrada.js): só com a chave do robô, sem a senha do app
+  if (req.get('X-Robo-Chave')) {
+    if (req.method !== 'POST') return res.status(405).send('')
+    try {
+      const r = await entradaPc.entrada(admin.database(), req.get('X-Robo-Chave'), req.body || {})
+      return res.status(r.status).json(r.corpo)
+    } catch (e) { console.error('penteFino entrada', e.message); return res.status(500).json({ erro: 'não gravou agora' }) }
+  }
   const o = req.get('Origin') || ''
   if (ORIGENS.includes(o) || /^http:\/\/localhost:\d+$/.test(o)) res.set('Access-Control-Allow-Origin', o)
   res.set('Vary', 'Origin')
