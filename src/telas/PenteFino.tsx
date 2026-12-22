@@ -20,7 +20,8 @@ import './pente-fino.css'
 export const URL_PENTE_FINO = 'https://us-central1-timeoperacao-eb6d2.cloudfunctions.net/penteFino'
 
 type Flag = { nivel: 'grave' | 'atencao'; nome: string; texto: string }
-type Eq = { id: string; n: number; nome: string; um: string }
+/** Comparação "daria para" (functions/pente-fino-comparar.js): uso de uma vez, com a conta (nota) e a fonte. */
+type Eq = { id: string; n: number; nome: string; um: string; nota?: string; fonte?: string; aprox?: boolean }
 type Item = {
   id: string; sec: string; sec_nome: string; area: string | null; objeto: string; mod: number; modalidade: string; amparo?: string
   valor: number; dia: string; srp?: boolean; link: string; classe: string; flags: Flag[]; fornecedores?: { cnpj: string; nome: string; valor: number }[]
@@ -67,7 +68,7 @@ export type PenteFinoDados = {
   sem_regra?: { itens: SemRegra[] }
   /** salvos para monitorar e marcas de certo ou errado, só do cliente aberto (functions/pente-fino-marcas.js) */
   salvos?: Record<string, Salvo>; marcas?: Record<string, Marca>
-  portal?: Vigia | null; diario?: Vigia | null; tce?: Vigia | null; regua: { id: string; nome: string; valor: number; fonte: string }[]
+  portal?: Vigia | null; diario?: Vigia | null; tce?: Vigia | null; regua: { id: string; nome: string; valor: number; fonte: string; nota?: string }[]
   fonte: string; periodo: string; coletado_em: number; aviso: string; aviso_cgu?: string; parcial?: boolean
 }
 
@@ -155,9 +156,18 @@ function Nota({ v, nivel, g = false }: { v: number; nivel: Item['nivel']; g?: bo
   return <span className={'pf-nota ' + nivel + (g ? ' g' : '')} title={`Nota de risco ${v} de 100`}><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.5" className="pf-nota-f" /><circle cx="18" cy="18" r="15.5" className="pf-nota-v" strokeDasharray={`${(v / 100) * 97.4} 97.4`} /></svg><b>{v}</b></span>
 }
 const Chip = ({ n }: { n: Item['nivel'] }) => <span className={'pf-chip ' + n}>{NIVEL[n]}</span>
-const ICONE_EQ: Record<string, string> = { ambulancia: 'M3 16V8h11v8M14 11h4l3 3v2h-7M6.5 18.5a1.5 1.5 0 1 0 0-.01M17.5 18.5a1.5 1.5 0 1 0 0-.01M8 10v4M6 12h4', professor: 'M12 4l9 4-9 4-9-4 9-4zM6 10v5c2 2 10 2 12 0v-5', ubs: 'M4 20V9l8-5 8 5v11zM12 10v6M9 13h6', creche: 'M4 20V10l8-6 8 6v10M9 20v-5h6v5M12 9.5a1 1 0 1 0 0-.01' }
-const Eqs = ({ l, grande = false }: { l: Eq[]; grande?: boolean }) => (
-  <div className={'pf-eqs' + (grande ? ' g' : '')}>{l.map((e) => <div key={e.id}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONE_EQ[e.id] ?? 'M12 4v16M4 12h16'} /></svg><b>{num(e.n)}</b><span>{e.n === 1 ? e.um : e.nome}</span></div>)}</div>
+const IC_AMB = 'M3 16V8h11v8M14 11h4l3 3v2h-7M6.5 18.5a1.5 1.5 0 1 0 0-.01M17.5 18.5a1.5 1.5 0 1 0 0-.01M8 10v4M6 12h4'
+const IC_PROF = 'M12 4l9 4-9 4-9-4 9-4zM6 10v5c2 2 10 2 12 0v-5'
+const IC_UBS = 'M4 20V9l8-5 8 5v11zM12 10v6M9 13h6'
+const IC_CIRURGIA = 'M4 20l7-7M14 4l6 6-7 7-6-6zM15 9l-3 3'
+const IC_EXAME = 'M4 4h16v12H4zM8 20h8M12 16v4M8 12l2-3 2 2 3-4'
+const IC_REMEDIO = 'M8.5 3.5a5 5 0 0 1 7 7l-5 5a5 5 0 0 1-7-7zM6 11l7 7'
+const IC_ESCOLA = 'M3 10l9-6 9 6M5 10v10h14V10M10 20v-5h4v5'
+const ICONE_EQ: Record<string, string> = { ambulancia: IC_AMB, ambulancia_ano: IC_AMB, professor: IC_PROF, professor_ano: IC_PROF, ubs: IC_UBS, reforma_ubs: IC_UBS,
+  cirurgia_orto: IC_CIRURGIA, cirurgia_eletiva: IC_CIRURGIA, ressonancia: IC_EXAME, farmacia: IC_REMEDIO, reforma_escola: IC_ESCOLA }
+/** Cada comparação mostra a conta por trás (nota) e, no detalhe, a fonte; o "aproximado" vem escrito quando é média. */
+const Eqs = ({ l, grande = false, conta = false }: { l: Eq[]; grande?: boolean; conta?: boolean }) => (
+  <div className={'pf-eqs' + (grande ? ' g' : '')}>{l.map((e) => <div key={e.id} title={[e.nota, e.fonte].filter(Boolean).join(' · ')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONE_EQ[e.id] ?? 'M12 4v16M4 12h16'} /></svg><b>{num(e.n)}</b><span>{e.n === 1 ? e.um : e.nome}</span>{conta && e.nota && <small>{e.nota}{e.aprox ? ' (aproximado)' : ''}</small>}</div>)}</div>
 )
 
 /* ---------- Tela ---------- */
@@ -324,7 +334,7 @@ function Capa({ d, ir, irMesa, irFonte }: { d: PenteFinoDados; ir: (a: 'mesa') =
         <div className="pf-esperar">
           <span className="pf-kick ouro">Dinheiro que pode esperar</span>
           <b className="pf-big ouro">{reais(r.pode_esperar.valor)}</b>
-          <p className="pf-sub">{num(r.pode_esperar.n)} contratações de shows, festas, patrocínios e publicidade. Com esse dinheiro daria para:</p>
+          <p className="pf-sub">{num(r.pode_esperar.n)} contratações de shows, festas, patrocínios e publicidade. Com esse dinheiro, sem criar gasto fixo novo, daria para:</p>
           <Eqs l={r.pode_esperar.daria} grande />
         </div>
       </div>
@@ -522,7 +532,7 @@ function Dossie({ i, d, irMesa }: { i: Item; d: PenteFinoDados; irMesa: (f: Foco
 <h1>${esc(i.objeto)}</h1><p><b>${esc(i.sec_nome)}</b> · ${esc(i.modalidade)} · ${diaBr(i.dia)} · <b>${reaisCheio(i.valor)}</b> · nota de risco ${i.risco}/100</p>
 <h2>Indícios</h2><ul>${i.flags.map((f) => `<li><b>${esc(f.nome)}</b>: ${esc(f.texto)}</li>`).join('')}</ul>
 <h2>É necessário?</h2><p><b>${esc(i.necessidade.rotulo)}</b>. ${esc(i.necessidade.texto)}</p><h2>Impacto</h2><p>${esc(i.impacto)}</p>
-${i.daria.length ? `<h2>Com esse dinheiro daria para</h2><p>${i.daria.map((e) => `${num(e.n)} ${esc(e.n === 1 ? e.um : e.nome)}`).join(' · ')}</p>` : ''}
+${i.daria.length ? `<h2>Com esse dinheiro daria para</h2><ul>${i.daria.map((e) => `<li><b>${num(e.n)} ${esc(e.n === 1 ? e.um : e.nome)}</b>${e.nota ? `: ${esc(e.nota)}${e.aprox ? ' (aproximado)' : ''}` : ''}${e.fonte ? `<br><small>Fonte: ${esc(e.fonte)}</small>` : ''}</li>`).join('')}</ul>` : ''}
 ${i.link ? `<h2>Fonte</h2><p>${esc(i.link)}</p>` : ''}${extra ? `<h2>Mais explicação do Nosso Time</h2><pre style="white-space:pre-wrap;font:inherit">${esc(extra)}</pre>` : ''}<p><small>${esc(d.aviso)}</small></p>`)
     w.document.close(); w.focus(); setTimeout(() => w.print(), 300)
   }
@@ -544,7 +554,7 @@ ${i.link ? `<h2>Fonte</h2><p>${esc(i.link)}</p>` : ''}${extra ? `<h2>Mais explic
       {i.origem === 'pagamentos' && <details className="pf-tri-d"><summary>Em poucas palavras</summary>{i.origem === 'pagamentos' && <PoucasPalavras i={i} />}</details>}
       <details className="pf-tri-d"><summary><span>É necessário?</span><small>{i.necessidade.rotulo}</small></summary><p>{i.necessidade.texto}</p></details>
       <details className="pf-tri-d"><summary><span>Impacto</span><small>{i.impacto.length > 80 ? i.impacto.slice(0, 78).trimEnd() + '…' : i.impacto}</small></summary><p>{i.impacto}</p></details>
-      {i.daria.length > 0 && <details className="pf-tri-d ouro"><summary><span>Com esse dinheiro, em outra área, daria para</span><small>{i.daria.slice(0, 2).map((e) => `${num(e.n)} ${e.n === 1 ? e.um : e.nome}`).join(' · ')}</small></summary><Eqs l={i.daria} /></details>}
+      {i.daria.length > 0 && <details className="pf-tri-d ouro"><summary><span>Com esse dinheiro daria para</span><small>{i.daria.slice(0, 2).map((e) => `${num(e.n)} ${e.n === 1 ? e.um : e.nome}`).join(' · ')}</small></summary><Eqs l={i.daria} conta /></details>}
       {(forn.length > 0 || i.fiscal || i.vigencia) && <details className="pf-tri-d"><summary><span>Quem recebe</span><small>{forn[0]?.nome ?? (i.fiscal ? 'Fiscal: ' + i.fiscal : '')}</small></summary>
         {forn.map((f) => <p key={f.nome}><button type="button" className="pf-clique pf-link" onClick={() => irMesa({ busca: f.nome })} title="Tudo desta empresa">{f.nome}</button>{f.cnpj ? ` · CNPJ ${f.cnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5')}` : ''} · {reais(f.valor)}</p>)}
         {i.vigencia && i.vigencia[0] && <p className="pf-sub">Vale de {diaBr(i.vigencia[0])} a {diaBr(i.vigencia[1])}</p>}
@@ -1110,7 +1120,7 @@ function Fontes({ d }: { d: PenteFinoDados }) {
       </div>
       <div className="pf-cart pf-lst">
         <h3>Régua do "daria para"</h3>
-        {d.regua.map((r) => <div key={r.id} className="pf-row"><span className="pf-row-n">{r.nome}</span><span className="pf-row-v forte">{reaisCheio(r.valor)}</span><span className="pf-sub">{r.fonte}</span></div>)}
+        {d.regua.map((r) => <div key={r.id} className="pf-row"><span className="pf-row-n">{r.nome}</span><span className="pf-row-v forte">{reaisCheio(r.valor)}</span><span className="pf-sub">{r.nota ? `${r.nota}. ` : ''}{r.fonte}</span></div>)}
       </div>
     </section>
   )
@@ -1125,7 +1135,7 @@ function Apresentacao({ d, fechar }: { d: PenteFinoDados; fechar: () => void }) 
   const gastos = (d.gastos?.itens ?? []).filter((g) => g.sinais.length).slice(0, 3)
   const slides: { kick: string; tit: string; corpo: ReactNode }[] = [
     { kick: 'Pente-fino · ' + d.lugar.nome, tit: `${num(r.compras)} compras conferidas, ${reais(r.valor)}`, corpo: <div className="pf-s-cols"><div className="pf-s-card grave"><b>{num(r.graves)}</b><span>graves</span></div><div className="pf-s-card atencao"><b>{num(r.atencao)}</b><span>de olho</span></div><div className="pf-s-card ok"><b>{num(r.sem_alerta)}</b><span>sem alerta</span></div></div> },
-    { kick: 'Dinheiro que pode esperar', tit: `${reais(r.pode_esperar.valor)} em shows, festas, patrocínios e publicidade`, corpo: <><p className="pf-s-sub">Com esse dinheiro daria para:</p><Eqs l={r.pode_esperar.daria} grande /></> },
+    { kick: 'Dinheiro que pode esperar', tit: `${reais(r.pode_esperar.valor)} em shows, festas, patrocínios e publicidade`, corpo: <><p className="pf-s-sub">Com esse dinheiro, sem criar gasto fixo novo, daria para:</p><Eqs l={r.pode_esperar.daria} grande /></> },
     ...graves.map((i, k) => ({ kick: `Caso grave ${k + 1} de ${graves.length} · ${nomeOrgao(i.sec_nome)}`, tit: frase(i.objeto).slice(0, 140), corpo: <div className="pf-s-caso"><div><Nota v={i.risco} nivel={i.nivel} g /><b className="pf-s-valor">{reais(i.valor)}</b></div><ul>{i.flags.map((f) => <li key={f.nome}><b>{f.nome}.</b> {f.texto}</li>)}</ul></div> })),
     ...(gastos.length ? [{ kick: `Gastos fora da curva · ${d.gastos!.ano}`, tit: `Comparado com ${d.gastos!.grupo}`, corpo: <div className="pf-s-cols">{gastos.map((g) => <div key={g.elemento} className={'pf-s-card ' + g.nivel}><span>{g.nome}</span><b>{reais(g.valor)}</b><small>{g.sinais.join(' · ')}</small></div>)}</div> }] : []),
     { kick: 'Onde agir primeiro', tit: 'As pastas com mais alertas', corpo: <div className="pf-s-lista">{r.secretarias.slice(0, 5).map((s) => <div key={s.sec}><b>{nomeOrgao(s.nome)}</b><span>{s.alertas} alertas · {s.graves} graves · {reais(s.valor)}</span></div>)}</div> },

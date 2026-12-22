@@ -3262,7 +3262,8 @@ teste('pente-fino dos contratos (21/12): alertas certos, secretário só a pasta
   assert.ok(nomes('7').includes('Empresa impedida de contratar'), 'inidônea vale em todas as esferas')
   assert.strictEqual(pf.diaEleicao(2026).toISOString().slice(0, 10), '2026-10-04')
   assert.ok(pf.anoDeEleicao(2026, 'estado') && !pf.anoDeEleicao(2026, 'municipio') && pf.anoDeEleicao(2028, 'municipio'))
-  assert.ok(de('1').daria.some((e) => e.id === 'ambulancia' && e.n === 5), 'R$ 1,45 mi = 5 ambulâncias')
+  // dono 22/12: show vira cirurgias da fila e reforma do que já existe, nunca ambulância sem o custo de manter
+  assert.deepStrictEqual(de('1').daria.map((e) => [e.id, e.n]), [['cirurgia_eletiva', 966], ['reforma_escola', 1], ['reforma_ubs', 3]], 'R$ 1,45 mi de show: 966 cirurgias da fila, 1 escola e 3 UBS reformadas')
   assert.deepStrictEqual(de('3').daria, [], 'valor errado não vira equivalência')
   const r = pf.resumir(itens)
   assert.strictEqual(r.pode_esperar.valor, 1750000, 'pode esperar = shows e patrocínios')
@@ -3836,6 +3837,55 @@ teste('gasto do Estado (dono 21/12): consulta mês a mês, porque o ano inteiro 
   assert.strictEqual(m.lerOrgaos(rows).total.pago, 6, 'soma os meses')
 })
 
+teste('pente-fino: comparações realistas (dono 22/12: custo de manter, economia, por área, nunca o mesmo trio)', () => {
+  const pf = require('./pente-fino')
+  const cm = require('./pente-fino-comparar')
+  const lugar = { tipo: 'estado', nome: 'Alagoas', uf: 'AL' }
+  const c = (id, o) => ({ id, cnpj: '1', ano: 2026, seq: 1, sec: o.sec || 'x', sec_nome: o.sec_nome || 'Gabinete Civil', area: o.area || null, objeto: o.objeto, mod: o.mod || 6, modalidade: 'Pregão', amparo: '', estimado: 0, homologado: o.v, dia: '2026-06-01', srp: false })
+  const it = pf.analisar([
+    c('orto', { objeto: 'Pagamentos a NOTNUCLEO DE ORTOPEDIA E TRAUMATOLOGIA LTDA', sec_nome: 'Secretaria de Estado da Saúde', area: 'saude', v: 26823664 }),
+    c('merenda', { objeto: 'Fornecimento de gêneros alimentícios para a merenda escolar', sec_nome: 'Secretaria de Estado da Educação', area: 'educacao', v: 9.8e6 }),
+    c('show', { objeto: 'Show no São João', mod: 9, v: 132.1e6 }),
+    c('limpeza', { objeto: 'Serviço de limpeza e conservação', v: 5e6 }),
+    c('sesau', { objeto: 'Pagamentos a EMPRESA X LTDA', sec_nome: 'Secretaria de Estado da Saúde', area: 'saude', v: 3e6 }),
+  ], {}, {}, lugar, { agora: Date.parse('2026-12-21T12:00:00Z') })
+  const de = (id) => it.find((i) => i.id === id)
+  // o caso do dono: ortopedia na Saúde não é "Apoio" nem "mantém a máquina funcionando", e compara primeiro com cirurgia ortopédica
+  assert.strictEqual(de('orto').categoria, 'saude_especializada')
+  assert.ok(de('orto').necessidade.rotulo !== 'Apoio' && /media e alta complexidade|média e alta complexidade/.test(de('orto').necessidade.texto), 'ortopedia é saúde de média e alta complexidade')
+  assert.ok(!/maquina|máquina/i.test(de('orto').impacto) && /fila/.test(de('orto').impacto), 'impacto da ortopedia fala da fila, não da máquina')
+  assert.strictEqual(de('orto').daria[0].id, 'cirurgia_orto', 'ortopedia compara primeiro com cirurgias ortopédicas da fila')
+  assert.strictEqual(de('sesau').categoria, 'saude', 'pagamento sem nome claro na Saúde é saúde, não apoio')
+  // nenhum texto de nenhum tipo diz "mantém a máquina funcionando" nem fala em IA
+  for (const [k, t] of Object.entries(cm.TEXTOS)) assert.ok(!/mantém a máquina|\bIA\b|intelig[eê]ncia artificial/i.test(t.rotulo + t.texto + t.impacto), `texto de ${k} sem frase pronta nem IA`)
+  // todo tipo tem texto, grupo e lista
+  assert.deepStrictEqual(Object.keys(cm.TEXTOS).sort(), Object.keys(cm.CLASSE).sort())
+  assert.deepStrictEqual(Object.keys(cm.ORDEM).sort(), Object.keys(cm.CLASSE).sort())
+  // régua: toda comparação tem fonte; média marcada "aproximado"; nada que cria gasto fixo sem o custo de manter e o período
+  for (const r of cm.REGUA) {
+    assert.ok(r.fonte && r.fonte.length > 20 && r.nota, `${r.id} tem fonte e conta`)
+    if (r.aprox) assert.ok(/aproximado/.test(r.fonte), `${r.id} aproximado está escrito na fonte`)
+    if (/ambul[aâ]nc|viatura/i.test(r.nome)) assert.ok(/1 ano/.test(r.nome) && /por m[eê]s/.test(r.nota) && /manter/.test(r.nota) && r.valor > 289e3 * 1.5, `${r.id}: ambulância só com 1 ano de equipe, combustível e manutenção`)
+    if (/\bUBS\b|escola|creche/i.test(r.nome)) assert.ok(/já existe/.test(r.nome), `${r.id}: UBS, escola ou creche só reformando o que já existe (obra nova vira gasto fixo)`)
+    if (/professor|equipe|m[eé]dico/i.test(r.nome)) assert.ok(/1 ano/.test(r.nome) && /todo ano|1 ano|1º ano/.test(r.nota), `${r.id}: pessoal só com o período escrito`)
+  }
+  assert.ok(!cm.REGUA.some((r) => r.id === 'ubs' || r.id === 'creche' || r.id === 'ambulancia'), 'UBS e creche novas e ambulância sem custeio saíram da régua')
+  // nunca o mesmo trio para tudo: cada tipo, com o mesmo valor, monta a sua lista
+  const listas = new Set(Object.keys(cm.ORDEM).map((k) => cm.comparar(26.8e6, k, { lugar }).map((e) => e.id).join(',')))
+  assert.ok(listas.size >= 6, `tipos diferentes dão listas diferentes (${listas.size})`)
+  assert.notDeepStrictEqual(de('orto').daria.map((e) => e.id), de('show').daria.map((e) => e.id))
+  assert.notDeepStrictEqual(de('merenda').daria.map((e) => e.id), de('limpeza').daria.map((e) => e.id))
+  assert.strictEqual(de('merenda').daria[0].id, 'reforma_escola', 'merenda compara primeiro com a própria área (escola)')
+  // valor grande não vira número fora da realidade: respeita o teto de cada comparação
+  for (const i of it) for (const e of i.daria) { const r = cm.REGUA.find((x) => x.id === e.id); assert.ok(!r.teto || e.id === 'farmacia' || e.n <= r.teto, `${e.id} ${e.n} passa do teto`) }
+  const r = pf.resumir(it, lugar)
+  assert.ok(r.pode_esperar.daria.length === 3 && r.pode_esperar.daria.every((e) => e.id !== 'ambulancia_ano' || e.n <= 50), 'dinheiro que pode esperar vira usos de uma vez')
+  assert.ok(r.pode_esperar.daria.some((e) => e.id === 'farmacia' && /todo o estado/.test(e.nome)), 'farmácia básica em tempo da rede inteira do estado')
+  // a explicação do Nosso Time recebe a lista com a conta e a regra de não sugerir gasto novo sem o custo de manter
+  const fn = ler('functions/pente-fino.js')
+  assert.ok(/com_esse_dinheiro: \(it\.daria/.test(fn) && /quanto custa manter e por quanto tempo/.test(fn) && /economiza ou zera fila/.test(fn), 'prompt da Mais explicação com a regra das comparações')
+})
+
 teste('pente-fino: salvar para monitorar e marcar certo ou errado (dono 22/12), por cliente e pela mesma senha da página', async () => {
   const ok = (c, m) => assert.ok(c, m)
   const mk = require('./pente-fino-marcas')
@@ -4092,6 +4142,13 @@ teste('pente-fino: entrada do computador do dono com itens por dia, estado e lis
   ok(lf.itens['2026-03'].length === 3 && lf.tipos['2026-03'].length === 2 && lf.listas.emendas.n === 4 && !lf.listas.imoveis, 'a rodada recebe os itens por mês e a contagem das listas')
   ok(e.LISTAS.join() === 'restos_a_pagar,restos_pagos,emendas,convenios,imoveis,mobiliario', 'as 6 listas a mais do dono')
   ok((await ent({ acao: 'tipos', mes: '2026-05', linhas: [['A', 'E', 'S', '10,00']] })).status === 200 && (await ent({ acao: 'meses' })).status === 200, 'as ações de antes continuam')
+})
+
+teste('pente-fino: "1ª renovação" não vira quantidade no preço por unidade (22/12, R$ 78,6 mi por unidade de "renovação")', async () => {
+  const fl = require('./pente-fino-filtro')
+  assert.strictEqual(fl.quantidadeDoObjeto('SERVIÇOS DE MELHORIAS DA MOBILIDADE NAS VIAS URBANAS DA REGIÃO NORTE DO ESTADO DE ALAGOAS. - 1ª RENOVAÇÃO'), null, 'ordinal e renovação não são quantidade')
+  assert.strictEqual(fl.quantidadeDoObjeto('LOCAÇÃO DE VEÍCULOS - 2A PRORROGAÇÃO'), null, 'prorrogação não é item')
+  assert.strictEqual((fl.quantidadeDoObjeto('AQUISIÇÃO DE 35 UNIDADES DE VEÍCULOS TIPO FURGÃO') || {}).q, 35, 'quantidade de verdade continua lida')
 })
 
 ;(async () => {

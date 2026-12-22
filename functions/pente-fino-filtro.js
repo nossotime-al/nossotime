@@ -116,12 +116,14 @@ const MEDIDA = /^(unidades?|und|un|pecas?|pacotes?|caixas?|litros?|kg|quilos?)$/
 const ITEM_UNIDADE = /^(kits?|refeicoes|marmitas?|marmitex|lanches?|cestas?)$/
 const VAZIA = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'para', 'com', 'em', 'o', 'a', 'os', 'as', 'tipo', 'novo', 'novos', 'nova', 'novas', 'zero', 'km', 'marca', 'modelo', 'sendo', 'cada', 'aproximadamente', 'ate', 'no', 'na', 'nos', 'nas', 'ao', 'aos', 'um', 'uma',
   'material', 'materiais', 'servico', 'servicos', 'equipamento', 'equipamentos', 'produto', 'produtos', 'itens', 'item', 'aquisicao', 'fornecimento', 'contratacao', 'empresa', 'especializada', 'diversos', 'diversas', 'destinados', 'destinadas', 'destinado', 'destinada', 'unidade', 'unidades'])
-const NAO_E_ITEM = /^(meses|mes|dias?|anos?|horas?|por|mil|reais|rs|vezes|metros?|m2|km|cento|porcento|lotes?|itens?)$/
+// 22/12: "1ª RENOVAÇÃO" virava 1 unidade de "renovação" (R$ 78,6 mi por unidade): número ordinal e etapa do contrato não são quantidade
+const NAO_E_ITEM = /^(meses|mes|dias?|anos?|horas?|por|mil|reais|rs|vezes|metros?|m2|km|cento|porcento|lotes?|itens?|a|o|renovac\w*|prorrogac\w*|aditiv\w*|etapas?|fases?|parcelas?|edic\w*|medic\w*|apostilament\w*|repactuac\w*|reajust\w*|termos?|alterac\w*)$/
 const ANTES_NAO = /\b(lei|n|no|nr|numero|processo|contrato|pregao|lote|item|itens|art|artigo|decreto|edital|ata|inciso|paragrafo|portaria|resolucao|cnpj|cpf|sei|termo|aditivo|ano|exercicio|periodo|prazo|durante|ate|de|em|dia|desde|anexo|clausula|capitulo|versao|serie)\s*$/
 const singular = (w) => w.replace(/oes$/, 'ao').replace(/^([a-z]{3,}[rlz])es$/, '$1').replace(/^([a-z]{3,}?)s$/, '$1')
 /** A quantidade e o item escritos no objeto, ou null. item = 1 ou 2 primeiras palavras fortes depois do número e da unidade. */
 function quantidadeDoObjeto(objeto) {
-  const t = semP(objeto)
+  // número ordinal (1º, 2ª, 3°) não é quantidade
+  const t = semP(String(objeto || '').replace(/\d+\s*[ºª°]/g, ' '))
   for (const m of t.matchAll(/(^|[^\d/.,a-z])(\d{1,3}(?:\.\d{3})+|\d{1,7})(?![\d/]|[.,]\d)\s*(\([a-z ]+\)\s*)?([a-z][a-z ,.]{2,90})/g)) {
     const antes = t.slice(Math.max(0, m.index - 30), m.index + m[1].length).replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim()
     // "de" antes do número só vale depois de aquisição, fornecimento, locação ou compra ("aquisição de 35 unidades")
