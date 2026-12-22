@@ -27,12 +27,14 @@ type Item = {
   origem?: 'portal' | 'pagamentos' | 'diario'; fornecedor?: string; vigencia?: [string, string]; fiscal?: string
   /** despesas (pagamentos do ano): quantos pagamentos, quais órgãos pagaram e quanto há de contrato publicado */
   pagamentos?: number; orgaos?: { nome: string; valor: number }[]; n_orgaos?: number; contratado?: number
+  /** despesas: quanto foi pago em cada mês (AAAA-MM), para o filtro de período */
+  meses?: Record<string, number>
 }
 type Gasto = { elemento: number; nome: string; nome_oficial: string; valor: number; por_habitante: number; mediana: number; posicao: number | null; de: number; variacao: number | null; sinais: string[]; nivel: 'grave' | 'atencao' | 'ok'; explica: string | null }
 /** Leitura em partes do portal (dono 21/12): quanto já foi lido, o que cada dia leu e em quantos dias termina. */
 type Leitura = { unidade?: string; total: number; lidos: number; pct: number; pct_dia: number; dias_para_terminar: number | null; rodadas: { dia: number; meses: number }[] }
 function textoLeitura(l: Leitura) {
-  const de = l.unidade === 'edições' ? 'das edições dos 12 meses' : 'dos 12 meses'
+  const de = l.unidade === 'edições' ? 'das edições desde dez/2025' : 'dos meses desde dez/2025'
   if (l.pct >= 100) return `Leitura completa: 100% ${de}.`
   const fim = l.dias_para_terminar ? ` No ritmo de ${l.pct_dia}% por dia, termina em ${l.dias_para_terminar} ${l.dias_para_terminar === 1 ? 'dia' : 'dias'}.` : ''
   return `Dados grandes, lidos em partes: ${l.pct}% ${de} já lidos.${fim}`
@@ -138,7 +140,7 @@ export function PenteFino({ inst, org, nomeOrg, eu }: { inst: string; org: strin
         <div className="pf-tit">
           <span className="pf-kick"><Icone n="cadeado" t={14} />Exclusivo · {pasta ? 'só a sua pasta' : d.lugar.tipo === 'estado' ? 'Governo do Estado' : 'Prefeitura'}</span>
           <h1>Pente-fino dos contratos e gastos</h1>
-          <p className="pf-sub">{d.lugar.nome} · últimos {d.periodo} · conferido em {quando(d.coletado_em)} · o robô passa de novo amanhã às 6h</p>
+          <p className="pf-sub">{d.lugar.nome} · {d.periodo === '12 meses' ? 'últimos 12 meses' : d.periodo} · conferido em {quando(d.coletado_em)} · o robô passa de novo amanhã às 6h</p>
         </div>
         <button className="pf-btn p" onClick={() => setShow(true)} aria-label="Modo apresentação" title="Modo apresentação"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v11H3zM8 21h8M12 16v5M10 8.5v4l3.5-2z" /></svg><span>Modo apresentação</span></button>
       </header>
@@ -222,20 +224,52 @@ function Capa({ d, ir }: { d: PenteFinoDados; ir: (a: 'mesa' | 'gastos') => void
   )
 }
 
+/* ---------- Período (dono 22/12): o chefe escolhe o período, do início de dezembro de 2025 em diante ---------- */
+export const INICIO_PENTE = '2025-12-01'
+const hojeIso = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Maceio' })
+/** Valor do item dentro do período, ou null se ele fica fora. Despesa soma só os meses do período; compra e contrato vão pela data. */
+export function noPeriodo(i: Pick<Item, 'origem' | 'dia' | 'valor' | 'meses'>, de: string, ate: string): number | null {
+  if (i.origem === 'pagamentos') {
+    const ms = Object.entries(i.meses ?? {})
+    if (!ms.length) return i.valor
+    const v = ms.filter(([m]) => m >= de.slice(0, 7) && m <= ate.slice(0, 7)).reduce((t, [, x]) => t + (Number(x) || 0), 0)
+    return v > 0 ? v : null
+  }
+  if (!i.dia) return i.valor
+  return i.dia >= de && i.dia <= ate ? i.valor : null
+}
+const PERIODOS: [string, string, () => [string, string]][] = [
+  ['tudo', 'Tudo desde dez/2025', () => [INICIO_PENTE, hojeIso()]],
+  ['mes', 'Este mês', () => { const h = hojeIso(); return [h.slice(0, 8) + '01', h] }],
+  ['tri', 'Últimos 3 meses', () => { const h = new Date(hojeIso() + 'T12:00:00Z'); h.setUTCMonth(h.getUTCMonth() - 2, 1); const de = h.toISOString().slice(0, 10); return [de < INICIO_PENTE ? INICIO_PENTE : de, hojeIso()] }],
+  ['ano', 'Este ano', () => { const h = hojeIso(); const de = h.slice(0, 4) + '-01-01'; return [de < INICIO_PENTE ? INICIO_PENTE : de, h] }],
+]
+function FiltroPeriodo({ de, ate, mudar }: { de: string; ate: string; mudar: (de: string, ate: string) => void }) {
+  const atual = PERIODOS.find(([, , f]) => { const [a, b] = f(); return a === de && b === ate })?.[0] ?? 'datas'
+  return (
+    <div className="pf-filt pf-periodo" role="group" aria-label="Período">
+      {PERIODOS.map(([id, nome, f]) => <button key={id} className={'pf-chip-b' + (atual === id ? ' on' : '')} onClick={() => { const [a, b] = f(); mudar(a, b) }}>{nome}</button>)}
+      <label>De <input type="date" min={INICIO_PENTE} max={ate} value={de} onChange={(e) => e.target.value && mudar(e.target.value < INICIO_PENTE ? INICIO_PENTE : e.target.value, ate)} /></label>
+      <label>Até <input type="date" min={de} max={hojeIso()} value={ate} onChange={(e) => e.target.value && mudar(de, e.target.value)} /></label>
+    </div>
+  )
+}
+
 /* ---------- Mesa de investigação (modelo B) ---------- */
 function Mesa({ d }: { d: PenteFinoDados }) {
   const [filtro, setFiltro] = useState<'todos' | 'grave' | 'atencao' | 'portal'>('todos')
   const [sec, setSec] = useState('')
   const [busca, setBusca] = useState('')
   const [sel, setSel] = useState<string | null>(null)
+  const [periodo, setPeriodo] = useState<[string, string]>(() => [INICIO_PENTE, hojeIso()])
   const secs = useMemo(() => [...new Map(d.itens.map((i) => [i.sec, i.sec_nome])).entries()].sort((a, b) => a[1].localeCompare(b[1])), [d.itens])
   const temPortal = d.itens.some((i) => i.origem)
   const lista = useMemo(() => {
     const b = busca.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-    return d.itens.filter((i) => i.flags.length && (filtro === 'todos' || (filtro === 'portal' ? Boolean(i.origem) : i.nivel === filtro)) && (!sec || i.sec === sec)
+    return d.itens.filter((i) => i.flags.length && noPeriodo(i, periodo[0], periodo[1]) != null && (filtro === 'todos' || (filtro === 'portal' ? Boolean(i.origem) : i.nivel === filtro)) && (!sec || i.sec === sec)
       && (!b || `${i.objeto} ${i.sec_nome} ${i.fornecedor ?? ''} ${(i.fornecedores ?? []).map((f) => f.nome).join(' ')}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().includes(b)))
       .sort((a, b2) => b2.risco - a.risco || b2.valor - a.valor)
-  }, [d.itens, filtro, sec, busca])
+  }, [d.itens, filtro, sec, busca, periodo])
   const atual = lista.find((i) => i.id === sel) ?? lista[0]
   return (
     <section className="pf-mesa">
@@ -247,12 +281,13 @@ function Mesa({ d }: { d: PenteFinoDados }) {
           {secs.length > 1 && <select value={sec} onChange={(e) => setSec(e.target.value)} aria-label="Pasta"><option value="">Todas as pastas</option>{secs.map(([k, n]) => <option key={k} value={k}>{cap(n)}</option>)}</select>}
           <input type="search" placeholder="Buscar empresa ou objeto" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar" />
         </div>
-        <p className="pf-sub">{lista.length} com alerta · do maior risco para o menor</p>
+        <FiltroPeriodo de={periodo[0]} ate={periodo[1]} mudar={(a, b) => setPeriodo([a, b])} />
+        <p className="pf-sub">{lista.length} com alerta{periodo[0] !== INICIO_PENTE || periodo[1] !== hojeIso() ? ` de ${diaBr(periodo[0])} a ${diaBr(periodo[1])}` : ''} · do maior risco para o menor</p>
         <div className="pf-lista" role="listbox">
           {lista.slice(0, 300).map((i) => <button key={i.id} role="option" aria-selected={atual?.id === i.id} className={'pf-it' + (atual?.id === i.id ? ' on' : '')} onClick={() => { setSel(i.id); if (innerWidth < 1100) setTimeout(() => document.getElementById('pf-dossie')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50) }}>
             <Nota v={i.risco} nivel={i.nivel} />
             <span className="pf-it-t"><b>{i.objeto.slice(0, 110)}</b><small>{cap(i.sec_nome)} · {i.flags[0]?.nome}{i.flags.length > 1 ? ` +${i.flags.length - 1}` : ''}</small></span>
-            <span className="pf-it-v">{reais(i.valor)}</span>
+            <span className="pf-it-v">{reais(noPeriodo(i, periodo[0], periodo[1]) ?? i.valor)}</span>
           </button>)}
           {!lista.length && <p className="pf-sub">Nada com esse filtro.</p>}
         </div>
@@ -284,7 +319,7 @@ ${i.link ? `<h2>Fonte</h2><p>${esc(i.link)}</p>` : ''}${extra ? `<h2>Mais explic
         <div>
           <div className="pf-chips"><Chip n={i.nivel} /><span className="pf-chip n">{i.modalidade}</span>{i.origem === 'portal' && <span className="pf-chip n">Portal da transparência</span>}{i.origem === 'diario' && <span className="pf-chip n">Diário Oficial</span>}</div>
           <h2>{i.objeto}</h2>
-          <p className="pf-sub">{cap(i.sec_nome)} · {i.origem === 'pagamentos' ? 'últimos 12 meses' : diaBr(i.dia)} · <b className="pf-valor">{reaisCheio(i.valor)}</b></p>
+          <p className="pf-sub">{cap(i.sec_nome)} · {i.origem === 'pagamentos' ? 'desde dez/2025' : diaBr(i.dia)} · <b className="pf-valor">{reaisCheio(i.valor)}</b></p>
         </div>
       </div>
       {i.origem === 'pagamentos' && <PoucasPalavras i={i} />}
@@ -395,7 +430,7 @@ function PoucasPalavras({ i }: { i: Item }) {
     <div className="pf-blk pf-poucas">
       <h3><Icone n="documento" t={16} />Em poucas palavras</h3>
       <ol>
-        <li><b>O que é.</b> Pagamentos do governo a {quem} nos últimos 12 meses.</li>
+        <li><b>O que é.</b> Pagamentos do governo a {quem} desde dezembro de 2025.</li>
         <li><b>Quem recebeu.</b> {quem} recebeu {reaisCheio(i.valor)}{i.pagamentos ? ` em ${num(i.pagamentos)} pagamentos` : ''}{orgaos.length ? `, de ${i.n_orgaos ?? orgaos.length} ${(i.n_orgaos ?? orgaos.length) === 1 ? 'órgão' : 'órgãos'}: ${orgaos.slice(0, 3).map((o) => `${cap(o.nome.toLowerCase())} (${reais(o.valor)})`).join(', ')}` : ''}.</li>
         <li><b>Por que chamou atenção.</b> {i.flags.map((f) => f.nome).join('; ')}.</li>
         <li><b>Comparado com o normal.</b> {i.contratado ? `Os contratos publicados desta empresa somam ${reaisCheio(i.contratado)}; foi pago ${Math.round((i.valor / i.contratado) * 100)}% disso.` : 'Nenhum contrato desta empresa foi achado nas fontes lidas.'}{i.pagamentos ? ` A média por pagamento foi de ${reais(i.valor / i.pagamentos)}.` : ''}</li>
@@ -442,7 +477,7 @@ function Gastos({ d }: { d: PenteFinoDados }) {
 function Fontes({ d }: { d: PenteFinoDados }) {
   const passos = [
     ['Todo dia às 6h', 'Um robô só do pente-fino lê tudo de novo. As compras já lidas ficam guardadas; ele busca só o que é novo.'],
-    ['Compras e contratos', 'Portal Nacional de Contratações Públicas: todas as modalidades dos últimos 12 meses, itens comprados e quem venceu.'],
+    ['Compras e contratos', 'Portal Nacional de Contratações Públicas: todas as modalidades desde dezembro de 2025, itens comprados e quem venceu.'],
     ['Portal do próprio cliente', 'Contratos, fiscal de cada contrato e pagamentos por empresa no portal da transparência de cada um (estado do estado, prefeitura da prefeitura).'],
     ['Empresas punidas', 'Cadastros da CGU (CEIS e CNEP) do dia, conferidos para cada empresa que recebeu.'],
     ['Gastos por tipo', 'Balanço anual entregue ao Tesouro Nacional, comparado por habitante com lugares parecidos e com o ano anterior.'],

@@ -365,15 +365,15 @@ async function coletarPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agora
   let dio = null
   if (lugar.tipo === 'estado' && String(lugar.codigo).slice(0, 2) === '27') {
     const cacheD = (await db.ref(`pentefino_cache/${inst}/diario`).get()).val() || {}
-    const guardarDiario = (x) => db.ref(`pentefino_cache/${inst}/diario`).set(JSON.parse(JSON.stringify({ mais_nova: x.mais_nova, mais_velha_janela: x.mais_velha_janela, janela_conferida: Boolean(x.janela_conferida), edicoes: x.edicoes })))
+    const guardarDiario = (x) => db.ref(`pentefino_cache/${inst}/diario`).set(JSON.parse(JSON.stringify({ mais_nova: x.mais_nova, mais_velha_janela: x.mais_velha_janela, janela_conferida: Boolean(x.janela_conferida), historico: x.historico || null, edicoes: x.edicoes })))
     // até 20 minutos por rodada, guardando a cada 10 edições
     // 22/12: até 12 minutos, para sobrar tempo às compras e ao portal (com 18, o portal ficou sem tempo)
     dio = await diario.coletarDiario({ buscar, cache: cacheD, agora, ate: Math.min(ate, Date.now() + 12 * 60e3), salvar: guardarDiario })
     if (dio.ok) await guardarDiario(dio)
   }
-  // 1) compras dos 12 meses: os 2 meses mais novos sempre de novo; os outros só se ainda não foram lidos
+  // 1) compras desde dez/2025 (histórico, dono 22/12): os 2 meses mais novos sempre de novo; os outros só se faltam
   const validos = new Set()
-  for (let m = 0; m < 12; m++) {
+  for (let m = 0, total = portal.mesesDoHistorico(hoje); m < total; m++) {
     const ini = new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() - m, 1))
     const fim = m === 0 ? hoje : new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() - m + 1, 0))
     const mes = ini.toISOString().slice(0, 7)
@@ -388,7 +388,7 @@ async function coletarPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agora
   for (const [k, c] of Object.entries(compras)) if (!validos.has(String(c.dia).slice(0, 7))) { delete compras[k]; delete vencedores[k] }
   for (const mes of Object.keys(meses)) if (!validos.has(mes)) delete meses[mes]
   const lista = Object.values(compras)
-  if (!lista.length) throw new Error(`Não achei compras ${lugar.tipo === 'estado' ? 'do Governo' : 'da Prefeitura'} no PNCP nos últimos 12 meses. O último pente-fino continua.`)
+  if (!lista.length) throw new Error(`Não achei compras ${lugar.tipo === 'estado' ? 'do Governo' : 'da Prefeitura'} no PNCP desde dezembro de 2025. O último pente-fino continua.`)
   // 2) vencedores: compras diretas e as maiores, as que ainda não têm
   const alvo = [...lista.filter((c) => DIRETAS.includes(c.mod)), ...lista.filter((c) => !DIRETAS.includes(c.mod)).sort((a, b) => valorDe(b) - valorDe(a)).slice(0, MAIORES_COM_VENCEDOR)]
   for (const c of alvo) {
@@ -437,7 +437,7 @@ async function coletarPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agora
     resumo: resumir(itens), itens: guardar, gastos, portal: vigia, diario: vigiaDio,
     regua: REGUA.map(({ id, nome, valor, fonte }) => ({ id, nome, valor, fonte })),
     fonte: `Portal Nacional de Contratações Públicas (PNCP), CGU (CEIS e CNEP), Tesouro Nacional (Siconfi)${vigia ? ' e ' + vigia.nome : ''}`,
-    periodo: '12 meses', coletado_em: Date.now(),
+    periodo: 'desde dezembro de 2025', inicio: portal.INICIO_HISTORICO, coletado_em: Date.now(),
     aviso: 'Os alertas são sinais para conferir, não acusação. Cada um diz de onde saiu. O PNCP só mostra o que o órgão publicou lá.',
     ...(semCgu ? { aviso_cgu: semCgu } : {}), ...(parcial ? { parcial: true } : {}),
   }

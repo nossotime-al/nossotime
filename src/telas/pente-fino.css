@@ -210,3 +210,8 @@
 .pf-poucas ol { margin: 0; padding-left: 18px; }
 .pf-erro { color: var(--pf-g); }
 .pf-gc .pf-mais { margin-top: 8px; }
+
+/* dono 22/12: filtro de período da Mesa (de 01/12/2025 em diante) */
+.pf-periodo { flex-wrap: wrap; align-items: center; }
+.pf-periodo label { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--suave); }
+.pf-periodo input[type="date"] { min-height: 34px; }

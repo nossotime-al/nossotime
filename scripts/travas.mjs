@@ -1648,5 +1648,17 @@ await import('../src/chamada/trava.mjs')
   trava('Pente-fino: a tela não fala em "IA"', !/\bIA\b|intelig[eê]ncia artificial/i.test(semComent.replace(/className="[^"]*"/g, '')))
 }
 
+// Dono 22/12: histórico do pente-fino desde 01/12/2025 e filtro de período escolhido pelo chefe (despesas e contratos)
+{
+  const pf = ler('src/telas/PenteFino.tsx')
+  const np = tentar(() => new Function(stripTypeScriptTypes(trecho('src/telas/PenteFino.tsx', 'export function noPeriodo', '\n}').replace('export ', '')) + '\nreturn noPeriodo')())
+  const desp = { origem: 'pagamentos', valor: 300, meses: { '2025-12': 100, '2026-01': 200 } }
+  const cont = { origem: 'portal', valor: 50, dia: '2026-03-10' }
+  trava('Pente-fino: filtro de período soma só os meses escolhidos e começa em 01/12/2025', Boolean(np)
+    && np(desp, '2025-12-01', '2026-12-31') === 300 && np(desp, '2026-01-01', '2026-01-31') === 200 && np(desp, '2026-02-01', '2026-02-28') === null
+    && np(cont, '2026-03-01', '2026-03-31') === 50 && np(cont, '2026-04-01', '2026-04-30') === null
+    && /export const INICIO_PENTE = '2025-12-01'/.test(pf) && /<FiltroPeriodo /.test(pf) && /noPeriodo\(i, periodo\[0\], periodo\[1\]\) != null/.test(pf))
+}
+
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

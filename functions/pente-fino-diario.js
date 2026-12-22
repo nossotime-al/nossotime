@@ -68,6 +68,8 @@ async function textoDoPdf(buf) {
  */
 const DIA_MS = 864e5
 const diaEsperado = (id) => new Date(Date.UTC(2026, 11, 21) - ((52097 - id) / 2.4) * DIA_MS).toISOString().slice(0, 10)
+/** Número estimado da primeira edição de um dia (o inverso de diaEsperado). */
+const idDoDia = (dia) => Math.round(52097 - ((Date.UTC(2026, 11, 21) - Date.parse(dia)) / DIA_MS) * 2.4)
 const dataConfere = (id, dia) => Boolean(dia) && Math.abs(Date.parse(dia) - Date.parse(diaEsperado(id))) <= 45 * DIA_MS
 function dataDaEdicao(texto) {
   const m = sem(texto.slice(0, 4000)).toLowerCase().match(/(\d{1,2})\s+de\s+(janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\s+de\s+(20\d\d)/)
@@ -135,7 +137,8 @@ async function coletarDiario({ buscar = fetch, cache = {}, agora = Date.now(), a
     return Buffer.from(await r.arrayBuffer())
   })
   const edicoes = { ...(cache.edicoes || {}) }
-  const limite = new Date(agora - 365 * 864e5).toISOString().slice(0, 10)
+  // histórico desde 01/12/2025 (dono 22/12): a janela não perde mais as edições que passam dos 12 meses
+  const limite = '2025-12-01'
   let lidasAgora = 0
   let falhas = 0
   const motivos = new Map()
@@ -149,7 +152,9 @@ async function coletarDiario({ buscar = fetch, cache = {}, agora = Date.now(), a
     let velha = Number(cache.mais_velha_janela) || 0
     // janela guardada curta demais (12 meses são ~880 edições) veio de uma data errada: volta para a estimativa
     // (as janelas guardadas depois da correção levam janela_conferida e ficam como estão)
-    if (!velha || (!cache.janela_conferida && nova - velha < 700)) velha = Math.max(1, nova - 880)
+    const alvo = idDoDia(limite)
+    // cache de antes do histórico (sem a marca historico) vai uma vez até 01/12/2025
+    if (!velha || cache.historico !== limite || (!cache.janela_conferida && nova - velha < 700)) velha = Math.max(1, alvo)
     // da mais nova para a mais velha; o que já foi lido não é baixado de novo
     for (let id = nova; id >= velha; id--) {
       if (edicoes[id]) continue
@@ -173,7 +178,7 @@ async function coletarDiario({ buscar = fetch, cache = {}, agora = Date.now(), a
         // guarda o que já leu a cada 10 edições: se a coleta cair no meio, amanhã não começa do zero (21/12: 0 edições)
         if (salvar && lidasAgora % 10 === 0) {
           console.log(`[pente_fino] Diário Oficial de AL: ${lidasAgora} edições lidas nesta rodada (até a ${id}), ${_mem()} MB`)
-          try { await salvar({ mais_nova: nova, mais_velha_janela: velha, janela_conferida: true, edicoes }) } catch { /* salva no fim */ }
+          try { await salvar({ mais_nova: nova, mais_velha_janela: velha, janela_conferida: true, historico: limite, edicoes }) } catch { /* salva no fim */ }
         }
       } catch (e) {
         if (/HTTP 404/.test(String(e && e.message))) edicoes[id] = { dia: '', vazio: true }
@@ -190,7 +195,7 @@ async function coletarDiario({ buscar = fetch, cache = {}, agora = Date.now(), a
     const extratos = Object.entries(edicoes).flatMap(([id, e]) => (e.extratos || []).map((x) => ({ ...x, edicao: Number(id), dia: e.dia || '' })))
     const fiscais = Object.values(edicoes).flatMap((e) => e.fiscais || [])
     console.log(`[pente_fino] Diário Oficial de AL: edições ${velha} a ${nova}, ${lidas} de ${total} lidas (${lidasAgora} nesta rodada), ${extratos.length} extratos, ${fiscais.length} fiscais nomeados${lidasAgora ? `, ${Math.round(msBaixar / lidasAgora / 1000)} s por edição para baixar` : ''}${falhas ? `, ${falhas} falhas (${[...motivos].slice(0, 3).map(([m, n]) => `${n}x ${m}`).join('; ')})` : ''}${parcial ? ', parcial' : ''}`)
-    return { ...base, ok: true, mais_nova: nova, mais_velha_janela: velha, janela_conferida: true, edicoes, total, lidas, lidas_agora: lidasAgora, parcial, extratos, fiscais }
+    return { ...base, ok: true, mais_nova: nova, mais_velha_janela: velha, janela_conferida: true, historico: limite, edicoes, total, lidas, lidas_agora: lidasAgora, parcial, extratos, fiscais }
   } catch (e) {
     return { ...base, ok: false, erro: `O Diário Oficial não respondeu (${curto((e && e.message) || e, 80)}).`, edicoes, lidas_agora: 0 }
   }
@@ -231,4 +236,4 @@ function vigiaDiario(d, antes) {
   }
 }
 
-module.exports = { BASE, textoDoPdf, diaEsperado, dataConfere, coletarDiario, lerEdicao, dataDaEdicao, contratosDoDiario, vigiaDiario, maisNova, LINK }
+module.exports = { BASE, textoDoPdf, idDoDia, diaEsperado, dataConfere, coletarDiario, lerEdicao, dataDaEdicao, contratosDoDiario, vigiaDiario, maisNova, LINK }

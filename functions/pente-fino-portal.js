@@ -74,6 +74,16 @@ function mesmoCredor(a, b) {
   return m.size === 1 ? n === 1 && M.size <= 2 : n >= Math.min(2, m.size) && n / m.size >= 0.66
 }
 // quem recebe pagamento que não é compra (folha, imposto, conta de consumo, outro órgão público, banco)
+/**
+ * Histórico (dono 22/12): "valendo dos últimos 12 meses em diante ... do início de dezembro de 2025 em diante".
+ * Tudo o que foi lido a partir de 01/12/2025 fica guardado; a janela não apaga mais o mês que passa dos 12 meses.
+ */
+const INICIO_HISTORICO = '2025-12-01'
+/** Quantos meses ler, do mês atual para trás: de dez/2025 até hoje (no mínimo 12). */
+function mesesDoHistorico(hoje = new Date()) {
+  const n = (hoje.getUTCFullYear() - 2025) * 12 + hoje.getUTCMonth() - 11 + 1
+  return Math.max(12, n)
+}
 const NAO_COMPRA = /estagiar|servidor|pensionist|aposentad|folha|consignac|inss|previd|fgts|receita federal|imposto|tribut|sindicat|banco|caixa economica|equatorial|eletrobras|energia|brk|casal|saneamento de alagoas|correios|telemar|\boi\b|claro|vivo|tim |municipio|prefeitura|governo|secretaria|fundo |fundacao|camara|tribunal|ministerio|instituto de previdencia|conselho|universidade|uncisal|detran|autarquia|servico social autonomo|consorcio publico|associacao dos municipios/
 const EMPRESA = /\bltda\b|\bs\/?\.?a\.?$|\bs\.a\b|\beireli\b|\bepp\b|\bme\b|servicos|comercio|construt|engenharia|distribuid|tecnologia|consultoria|empreend|industria|locac|transport|propaganda|publicidade|eventos|produc/
 // a Câmara e o Tribunal aparecem no portal, mas não são da Prefeitura nem do Governo
@@ -132,12 +142,12 @@ async function coletarMaceio(p, { buscar, cachePagos = {}, agora = Date.now(), a
       else antigos.push({ credor: curto(c.nomeCredor, 140), valor: Number(c.valorContrato) || 0, fim })
     }
   }
-  // pagamentos dos últimos 12 meses: o mês atual e o anterior sempre de novo; os outros só se faltam
+  // pagamentos desde dez/2025 (histórico): o mês atual e o anterior sempre de novo; os outros só se faltam
   const pagos = { ...cachePagos }
   const validos = new Set()
   let parcial = false
   let lidosAgora = 0 // dono 21/12: mesma leitura em partes de AL ("a mesma estratégia para Maceió")
-  for (let m = 0; m < 12; m++) {
+  for (let m = 0, total = mesesDoHistorico(hoje); m < total; m++) {
     const ini = new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() - m, 1))
     const fim = m === 0 ? hoje : new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() - m + 1, 0))
     const mes = ymd(ini).slice(0, 7)
@@ -238,12 +248,12 @@ async function coletarAlagoas(p, { buscar, cachePagos = {}, credorGuardado = '',
     }
   }
   if (!credor) throw new Error('o portal não mostrou o campo do credor na consulta de despesas')
-  // 3) pagamentos dos 12 meses por credor e órgão, um mês por vez; o mês atual e o anterior sempre de novo
+  // 3) pagamentos desde dez/2025 por credor e órgão, um mês por vez; o mês atual e o anterior sempre de novo
   const pagos = { ...cachePagos }
   const validos = new Set()
   let parcial = false
   let lidosAgora = 0
-  for (let m = 0; m < 12; m++) {
+  for (let m = 0, total = mesesDoHistorico(hoje); m < total; m++) {
     const ini = new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() - m, 1))
     const fim = m === 0 ? hoje : new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() - m + 1, 0))
     const mes = ini.toISOString().slice(0, 7)
@@ -332,13 +342,13 @@ function regrasDespesa(x, contratado) {
   if (!contratado && x.n >= 10 && media < DISPENSA_SERVICO && x.valor >= 2 * DISPENSA_SERVICO)
     r.push({ peso: 18, nivel: 'atencao', nome: 'Muitos pagamentos pequenos', texto: `${x.n} pagamentos com média de ${reais(media)}, abaixo do limite de dispensa (${reais(DISPENSA_SERVICO)}), somando ${reais(x.valor)}. Conferir se a compra foi dividida para não fazer licitação.` })
   if (!contratado && x.ugs.size >= 3)
-    r.push({ peso: 12, nivel: 'atencao', nome: 'Vários órgãos pagam a mesma empresa', texto: `${x.ugs.size} órgãos pagaram esta empresa em 12 meses, e nenhum contrato dela foi achado. Conferir se existe ata de registro de preço ou contrato comum.` })
+    r.push({ peso: 12, nivel: 'atencao', nome: 'Vários órgãos pagam a mesma empresa', texto: `${x.ugs.size} órgãos pagaram esta empresa desde dezembro de 2025, e nenhum contrato dela foi achado. Conferir se existe ata de registro de preço ou contrato comum.` })
   const meses = x.meses ? [...x.meses.entries()] : []
   if (meses.length >= 3) {
     const [mes, v] = meses.sort((a, b) => b[1] - a[1])[0]
     if (v >= 0.5 * x.valor) {
       const [a, m] = mes.split('-')
-      r.push({ peso: 10, nivel: 'atencao', nome: m === '12' ? 'Pago quase tudo em dezembro' : 'Pago quase tudo num mês só', texto: `${reais(v)} dos ${reais(x.valor)} do ano foram pagos em ${m}/${a}. Conferir o que foi entregue nesse mês.` })
+      r.push({ peso: 10, nivel: 'atencao', nome: m === '12' ? 'Pago quase tudo em dezembro' : 'Pago quase tudo num mês só', texto: `${reais(v)} dos ${reais(x.valor)} pagos desde dez/2025 foram pagos em ${m}/${a}. Conferir o que foi entregue nesse mês.` })
     }
   }
   return r
@@ -412,16 +422,18 @@ function comprasDoPortal(portal, lugar, { eleicao = null, contratadosPncp = [] }
     if (FORA_DO_EXECUTIVO.test(sem(ug))) continue
     const s = secretariaDe({ unidadeOrgao: { nomeUnidade: ug }, orgaoEntidade: { razaoSocial: ug } })
     const extra = []
-    if (!contratado) extra.push({ peso: 30, nivel: 'atencao', nome: `Pago sem contrato publicado ${onde.replace(/^no portal, no Diário Oficial nem no PNCP$/, 'em nenhuma fonte')}`, texto: `${reais(x.valor)} pagos em 12 meses (${x.n} pagamentos) e nenhum contrato desta empresa aparece ${onde}${portal.fontes_contrato ? ' (12 meses conferidos)' : semPortal ? ' (compras dos últimos 12 meses conferidas)' : ' (contratos de 7 anos conferidos)'}. Pedir o contrato, ata ou credenciamento e conferir se foi publicado (Lei 14.133, art. 94).` })
-    else if (x.valor > 1.25 * contratado) extra.push({ peso: 30, nivel: 'grave', nome: 'Pago acima do contrato', texto: `${reais(x.valor)} pagos em 12 meses contra ${reais(contratado)} nos contratos publicados ${onde} desta empresa. Conferir aditivos e contratos antigos.` })
+    if (!contratado) extra.push({ peso: 30, nivel: 'atencao', nome: `Pago sem contrato publicado ${onde.replace(/^no portal, no Diário Oficial nem no PNCP$/, 'em nenhuma fonte')}`, texto: `${reais(x.valor)} pagos desde dezembro de 2025 (${x.n} pagamentos) e nenhum contrato desta empresa aparece ${onde}${portal.fontes_contrato ? ' (12 meses conferidos)' : semPortal ? ' (compras dos últimos 12 meses conferidas)' : ' (contratos de 7 anos conferidos)'}. Pedir o contrato, ata ou credenciamento e conferir se foi publicado (Lei 14.133, art. 94).` })
+    else if (x.valor > 1.25 * contratado) extra.push({ peso: 30, nivel: 'grave', nome: 'Pago acima do contrato', texto: `${reais(x.valor)} pagos desde dezembro de 2025 contra ${reais(contratado)} nos contratos publicados ${onde} desta empresa. Conferir aditivos e contratos antigos.` })
     // regras novas das despesas (dono 22/12: "o que puder melhorar com a regra nas despesas, melhore"), só com o que o portal mostra
     extra.push(...regrasDespesa(x, contratado))
     if (!extra.length) continue
     const orgaos = [...x.ugs.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([nome, valor]) => ({ nome: curto(nome, 80), valor: Math.round(valor) }))
     compras.push({
       pagamentos: x.n, orgaos, n_orgaos: x.ugs.size, contratado: Math.round(contratado),
+      // quanto foi pago em cada mês: o filtro de período da tela soma só os meses escolhidos (dono 22/12)
+      meses: Object.fromEntries([...x.meses.entries()].map(([m, v]) => [m, Math.round(v)])),
       id: `pago-${k.replace(/\s+/g, '-')}`, origem: 'pagamentos', sec: s.chave, sec_nome: s.nome, area: s.area,
-      objeto: `Pagamentos a ${curto(x.credor, 100)}`, mod: 0, modalidade: 'Pagamentos (12 meses)', amparo: '',
+      objeto: `Pagamentos a ${curto(x.credor, 100)}`, mod: 0, modalidade: 'Pagamentos (desde dez/2025)', amparo: '',
       estimado: x.valor, homologado: x.valor, dia: new Date().toISOString().slice(0, 10), srp: false, link: portal.link,
       fornecedor: curto(x.credor, 120), extra,
     })
@@ -436,7 +448,7 @@ function comprasDoPortal(portal, lugar, { eleicao = null, contratadosPncp = [] }
  * quanto já foi lido, o que cada dia leu e, pelo ritmo das últimas rodadas, em quantos dias a leitura completa.
  */
 function leituraEmPartes(portal, antes) {
-  const total = 12
+  const total = mesesDoHistorico(new Date(portal.tentado_em || Date.now()))
   const lidos = Math.min(total, Object.keys(portal.pagos || {}).length)
   const rodadas = [...((antes && antes.leitura && antes.leitura.rodadas) || []), { dia: portal.tentado_em, meses: portal.lidos_agora || 0 }].slice(-15)
   const ritmo = rodadas.slice(-5).map((r) => r.meses).filter((n) => n > 0)
@@ -458,4 +470,4 @@ function vigia(portal, antes) {
   }
 }
 
-module.exports = { regrasDespesa, leituraEmPartes, PORTAIS, portalDe, coletarPortal, comprasDoPortal, vigia, somarPagos, chaveCredor, nomeCredor, documentoNoNome }
+module.exports = { INICIO_HISTORICO, mesesDoHistorico, regrasDespesa, leituraEmPartes, PORTAIS, portalDe, coletarPortal, comprasDoPortal, vigia, somarPagos, chaveCredor, nomeCredor, documentoNoNome }
