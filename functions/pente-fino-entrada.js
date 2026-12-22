@@ -12,14 +12,15 @@
 const crypto = require('crypto')
 const { mesesDoHistorico, contratoAL } = require('./pente-fino-portal')
 
-const RESUMO_CHAVE = '90e4ceae37793be3d8b72b42f1accce44ca7a7f57ae318720c7f9d7d057fbb52'
+// resumo da chave que o instalar.bat cria no computador do dono (a chave nunca sai de lá); vazio = nenhum robô entra
+const RESUMO_CHAVE = ''
 const INST = 'governo-de-alagoas'
 const MES = /^20\d\d-(0[1-9]|1[0-2])$/
 const curto = (t, n) => { const s = String(t ?? '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s }
 const numAL = (v) => typeof v === 'number' ? v : Number(String(v ?? '').replace(/\./g, '').replace(',', '.')) || 0
 
 function chaveConfere(chave) {
-  if (typeof chave !== 'string' || chave.length < 20 || chave.length > 200) return false
+  if (!/^[0-9a-f]{64}$/.test(RESUMO_CHAVE) || typeof chave !== 'string' || chave.length < 20 || chave.length > 200) return false
   const a = Buffer.from(crypto.createHash('sha256').update(chave).digest('hex'))
   return crypto.timingSafeEqual(a, Buffer.from(RESUMO_CHAVE))
 }

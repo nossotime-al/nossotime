@@ -3656,7 +3656,7 @@ teste('pente-fino: entrada protegida do robô do computador do dono (dono 22/12:
   const chave = 'chave-de-teste-' + 'x'.repeat(30)
   const orig = e.chaveConfere
   const mod = { ...e }
-  const ent = async (b) => { const fs = require('fs'); const src = fs.readFileSync(__dirname + '/pente-fino-entrada.js', 'utf8').replace(/RESUMO_CHAVE = '[0-9a-f]{64}'/, `RESUMO_CHAVE = '${crypto.createHash('sha256').update(chave).digest('hex')}'`); const m = { exports: {} }; new Function('require', 'module', 'exports', '__dirname', src)(require, m, m.exports, __dirname); return m.exports.entrada(db, chave, b, Date.parse('2026-12-22T12:00:00Z')) }
+  const ent = async (b) => { const fs = require('fs'); const src = fs.readFileSync(__dirname + '/pente-fino-entrada.js', 'utf8').replace(/RESUMO_CHAVE = '[0-9a-f]{0,64}'/, `RESUMO_CHAVE = '${crypto.createHash('sha256').update(chave).digest('hex')}'`); const m = { exports: {} }; new Function('require', 'module', 'exports', '__dirname', src)(require, m, m.exports, __dirname); return m.exports.entrada(db, chave, b, Date.parse('2026-12-22T12:00:00Z')) }
   ok((await ent({ inst: 'prefeitura-maceio', acao: 'meses' })).status === 400, 'só o cliente do Estado')
   const m1 = await ent({ inst: e.INST, acao: 'meses' })
   ok(m1.status === 200 && m1.corpo.meses.length === 13 && m1.corpo.meses[0] === '2026-12' && m1.corpo.meses.includes('2025-12'), 'na primeira vez pede os 13 meses desde dez/2025')
@@ -3679,8 +3679,9 @@ teste('pente-fino: entrada protegida do robô do computador do dono (dono 22/12:
   const ps = require('fs').readFileSync(__dirname + '/../robo-computador/robo-portal-al.ps1', 'utf8')
   ok(/X-Robo-Chave/.test(ps) && /chave\.txt/.test(ps) && !/[A-Za-z0-9_-]{43}/.test(ps.replace(/https?:\/\/\S+/g, '')), 'o robô do computador lê a chave do arquivo dele, nunca do código')
   ok(/json-despesa-contratos\/\?limit=500/.test(ps) && /nome_favorecido/.test(ps) && /valor_pago/.test(ps), 'o robô usa os campos do portal de hoje')
-  const bat = require('fs').readFileSync(__dirname + '/../robo-computador/instalar.bat.modelo', 'utf8')
-  ok(/05:30 12:30 19:30/.test(bat) && /__CHAVE__/.test(bat), 'o Windows liga o robô meia hora antes de cada rodada; a chave entra só na cópia do dono')
+  const bat = require('fs').readFileSync(__dirname + '/../robo-computador/instalar.bat', 'utf8')
+  ok(/05:30 12:30 19:30/.test(bat) && /RandomNumberGenerator/.test(bat) && /Get-FileHash -Algorithm SHA256/.test(bat), 'o Windows liga o robô meia hora antes de cada rodada; a chave nasce no computador do dono e só o resumo dela sai de lá')
+  ok(!e.chaveConfere('qualquer-chave-de-teste-123456789'), 'enquanto o dono não manda o código de confirmação, nenhum robô entra')
   const { problemasDaRodada } = require('./pente-fino-conferir')
   ok(problemasDaRodada({ al: { lugar: { nome: 'Alagoas' }, portal: { ok: true, tentado_em: 100 * 3600e3, meses_pagos: 13, por_computador_em: 50 * 3600e3 } } }, 0).some((x) => /computador não mandou/.test(x.titulo)), 'se o computador não mandar leitura por mais de um dia, avisa no WhatsApp')
 })
