@@ -7,7 +7,7 @@
  * Dono 21/12 "Incluir as duas": simular "e se" (arrastar o prazo de um projeto e ver o efeito no objetivo na hora, sem
  * gravar até confirmar) e o resumo para a reunião em três frases. Sem nome de cargo fixo: o Nosso Time tem vários clientes.
  */
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Icone } from '../icones'
 import { criarItem, montarPlano, registrar } from '../lib/dados'
 import { aprovarPlano, arquivarPlano, escutarPlanos, lerProjeto, resumoPlano, simular, type Plano as TPlano, type ProgramaProposto } from '../lib/plano'
@@ -24,30 +24,16 @@ const reais = (v: number) => v >= 1e6 ? `R$ ${(v / 1e6).toLocaleString('pt-BR', 
 const NOME_E = { bom: 'Bom', reg: 'Regular', pes: 'Péssimo' } as const
 const seisMeses = () => { const d = new Date(Date.now() + 182 * DIA); return d.toISOString().slice(0, 10) }
 
-/* --------------------------------------------------------------- voz: o navegador escreve o que a pessoa fala */
-type Rec = { start: () => void; stop: () => void; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; lang: string; continuous: boolean; interimResults: boolean }
-const Reconhecedor = typeof window !== 'undefined' ? ((window as unknown as { SpeechRecognition?: new () => Rec; webkitSpeechRecognition?: new () => Rec }).SpeechRecognition ?? (window as unknown as { webkitSpeechRecognition?: new () => Rec }).webkitSpeechRecognition) : undefined
-
+/* dono 21/12: voz é função de celular; o Plano é de tela grande, então aqui se escreve (sem microfone) */
 function Compositor({ montar, ocupado }: { montar: (objetivo: string, prazo: number) => void; ocupado: boolean }) {
   const [txt, setTxt] = useState('')
   const [prazo, setPrazo] = useState(seisMeses)
-  const [ouvindo, setOuvindo] = useState(false)
-  const rec = useRef<Rec | null>(null)
-  const falar = () => {
-    if (!Reconhecedor) return
-    if (ouvindo) { rec.current?.stop(); return }
-    const r = new Reconhecedor(); r.lang = 'pt-BR'; r.continuous = false; r.interimResults = false
-    r.onresult = (e) => { const t = Array.from(e.results).map((x) => x[0].transcript).join(' '); setTxt((v) => (v ? v + ' ' : '') + t) }
-    r.onend = () => setOuvindo(false)
-    rec.current = r; setOuvindo(true); r.start()
-  }
   const ok = txt.trim().length >= 8 && Boolean(prazo)
   return (
     <form className="pl-comp" onSubmit={(e) => { e.preventDefault(); if (ok && !ocupado) montar(txt.trim(), new Date(prazo + 'T12:00:00').getTime()) }}>
       <Icone n="alvo" t={18} />
-      <input aria-label="Novo objetivo" placeholder="Novo objetivo: descreva e o Nosso Time monta o plano" value={txt} onChange={(e) => setTxt(e.target.value)} maxLength={300} disabled={ocupado} />
+      <input aria-label="Novo objetivo" placeholder="Escreva o novo objetivo e o Nosso Time monta o plano" value={txt} onChange={(e) => setTxt(e.target.value)} maxLength={300} disabled={ocupado} />
       <label className="pl-prazo"><span>até</span><input type="date" aria-label="Prazo do objetivo" value={prazo} onChange={(e) => setPrazo(e.target.value)} disabled={ocupado} /></label>
-      {Reconhecedor && <button type="button" className={'pl-mic' + (ouvindo ? ' on' : '')} aria-label={ouvindo ? 'Parar de ouvir' : 'Falar o objetivo'} onClick={falar} disabled={ocupado}><Icone n="mic" t={18} /></button>}
       <button type="submit" className="pl-ir" disabled={!ok || ocupado} aria-busy={ocupado}>{ocupado ? 'Montando…' : 'Montar o plano'}</button>
     </form>
   )
@@ -290,7 +276,7 @@ export function PlanoTela({ eu, itens, nomeOrg, ir }: { eu: Membro; itens: Item[
         : !p ? (
           <div className="pl-painel pl-vazio-c">
             <Icone n="alvo" t={28} />
-            <b>Escreva ou fale o primeiro objetivo da gestão</b>
+            <b>Escreva o primeiro objetivo da gestão</b>
             <span className="pl-mut">Por exemplo: "reduzir a fila da mamografia em 6 meses". O Nosso Time propõe os programas, os projetos e as etapas; você aprova antes de valer.</span>
           </div>
         )

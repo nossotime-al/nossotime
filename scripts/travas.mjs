@@ -1633,5 +1633,12 @@ await import('../src/chamada/trava.mjs')
     && /: \(areaOrg \|\| require\('\.\/pncp'\)\.areaDoOrgao\(nome\) \|\| `org:\$\{org\}`\)/.test(ia))
 }
 
+// Dono 21/12: "gravar por voz é função de celular; a central e o plano são de tela grande, tem que escrever".
+{
+  const telas = ['src/telas/Plano.tsx', 'src/telas/Central.tsx', 'src/telas/Gestao.tsx', 'src/telas/plano.css', 'src/telas/central.css', 'src/telas/gestao.css']
+  const comVoz = telas.filter((f) => /SpeechRecognition|Reconhecedor|n="mic"|pl-mic|ct-mic|Falar o objetivo/.test(ler(f)))
+  trava('Plano e Central sem gravar por voz (tela grande é para escrever)' + (comVoz.length ? ' — em: ' + comVoz.join(', ') : ''), comVoz.length === 0 && ler('src/telas/Plano.tsx').length > 1000)
+}
+
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')
