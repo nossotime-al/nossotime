@@ -121,7 +121,7 @@ for (const ap of ['cockpit', 'aurora', 'marca']) for (const [tela, w, h] of TELA
   }
   await ctx.close()
 }
-await browser.close()
+await browser.close();
 (await import('node:fs')).writeFileSync('fotos/erros.txt', erros.join('\n') || 'nenhum erro')
 prev.kill()
 process.exit(0)
