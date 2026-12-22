@@ -22,7 +22,7 @@ jobs:
             echo "regra janelas: $(grep -c 'background-color:var(--janela' todos.txt)"
             echo "Pôr no Plano: $(grep -c 'Pôr no Plano' todos.txt)"
             echo "Ver todas: $(grep -c 'Mostrar só' todos.txt)"
-            echo "exemplo na Central: $(grep -c "EXEMPLO COM DADOS" todos.txt)"
+            echo "exemplo na Central: $(grep -c "EXEMPLO COM DADOS" todos.txt)"; echo "pente direto: $(grep -c "Abrindo o Pente-fino" todos.txt)"
           } > resultado.txt
           rm -f todos.txt index.html
           git init -q && git checkout -q -b resultado-ar
