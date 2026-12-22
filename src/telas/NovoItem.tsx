@@ -108,7 +108,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
       // sugestão 5 (14/12): todo monitoramento, de qualquer assunto, ganha cartões e etapas da IA (roda no servidor; falha não desfaz o item)
       if (e.formato !== 'simples') void gerarEtapas(novo, o || undefined).catch(() => undefined)
     }
-    if (id && e.formato !== 'simples' && noPlano && modo === 'manual') { const [pid, pr] = noPlano.split('|'); await ligarAoPlano({ id, criado_em: Date.now() }, pid, pr).catch(() => undefined) }
+    if (id && e.formato !== 'simples' && noPlano && modo === 'manual') { const [pid, pr] = noPlano.split('|'); await ligarAoPlano({ id, criado_em: Date.now(), prazo: e.prazo }, pid, pr).catch(() => undefined) }
     if (modeloAtivo && modo === 'manual') void usouModelo(eu.id, modeloAtivo).catch(() => undefined)
     // dono 21/12: veio do "Virar comando" da análise/reunião: marca a linha e mantém o "Voltar" no comando criado
     comandoCriado()

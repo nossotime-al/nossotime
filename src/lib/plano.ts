@@ -25,7 +25,9 @@ export type Plano = {
   aprovado_em?: number; aprovado_por?: string
 }
 /** O que o item guarda do plano. */
-export type NoPlano = { pid: string; programa: string; inicio: number; orcamento?: number }
+export type NoPlano = { pid: string; programa: string; inicio: number; orcamento?: number; fim_base?: number
+  /** Central da gestão: ligações confirmadas pelo chefe (src/lib/gestao.ts) */
+  lei?: { acao: string; previsto?: number; confirmado_por?: string; em?: number }; convenio?: { numero: string; objeto?: string; valor?: number; liberado?: number; fim?: string; confirmado_por?: string; em?: number } }
 
 const noPlanos = (org = ORG) => ref(db, `instituicoes/${INST}/orgaos/${org}/planos`)
 export function escutarPlanos(f: (l: Plano[]) => void): Unsubscribe {
@@ -94,7 +96,8 @@ export async function aprovarPlano(p: Plano, eu: Membro, programas: ProgramaProp
       ids.push(id)
       progs[prid].itens![id] = true
       const b = `instituicoes/${INST}/orgaos/${ORG}/itens/${id}`
-      mud[`${b}/plano`] = limpo({ pid: p.id, programa: prid, inicio: Math.min(j.inicio, j.fim - DIA), orcamento: j.orcamento })
+      // fim_base = linha de base do Gantt da Central (o prazo aprovado; se o prazo mudar depois, a barra clara mostra o de antes)
+      mud[`${b}/plano`] = limpo({ pid: p.id, programa: prid, inicio: Math.min(j.inicio, j.fim - DIA), orcamento: j.orcamento, fim_base: j.fim })
       mud[`${b}/etapas`] = { cartoes: j.cartoes, ia: { estado: 'pronto', em: agora, por: eu.id } }
     }
   }
@@ -110,10 +113,10 @@ export async function aprovarPlano(p: Plano, eu: Membro, programas: ProgramaProp
  * Dono 21/12 (item 9): um monitoramento solto (gestão do dia a dia) pode entrar num objetivo do Plano, na criação ou depois.
  * Não perde nada: o início continua sendo quando ele foi criado, então o previsto x realizado conta desde o começo.
  */
-export async function ligarAoPlano(item: { id: string; criado_em: number }, pid: string, programa: string) {
+export async function ligarAoPlano(item: { id: string; criado_em: number; prazo?: number }, pid: string, programa: string) {
   const b = `instituicoes/${INST}/orgaos/${ORG}`
   await update(ref(db), {
-    [`${b}/itens/${item.id}/plano`]: { pid, programa, inicio: item.criado_em },
+    [`${b}/itens/${item.id}/plano`]: limpo({ pid, programa, inicio: item.criado_em, fim_base: item.prazo }),
     [`${b}/planos/${pid}/programas/${programa}/itens/${item.id}`]: true,
   })
 }

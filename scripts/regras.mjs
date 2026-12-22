@@ -238,6 +238,30 @@ const nossoTime = {
             estado: { '.validate': `newData.val() === 'montando' || newData.val() === 'proposta' || newData.val() === 'valendo' || newData.val() === 'erro' || newData.val() === 'arquivado'` },
           },
         },
+        // Central da gestão (dono 22/12, Sala de Situação): resposta de cada risco, promessas da gestão e o índice de cada dia.
+        // Quem vê e mexe é o mesmo do Plano (núcleo da secretaria e o topo).
+        riscos: {
+          '.read': ou(nucleo, veTudo, doGabinete, gabInst),
+          $id: {
+            '.write': ou(nucleo, doGabinete, gabInst),
+            '.validate': e(`newData.child('resposta').isString()`, `newData.child('resposta').val().length >= 3`, `newData.child('resposta').val().length <= 240`, `newData.child('em').isNumber()`),
+          },
+        },
+        promessas: {
+          '.read': ou(nucleo, veTudo, doGabinete, gabInst),
+          $id: {
+            '.write': ou(nucleo, doGabinete, gabInst),
+            '.validate': e(`newData.child('texto').isString()`, `newData.child('texto').val().length >= 6`, `newData.child('texto').val().length <= 240`, `newData.child('em').isNumber()`),
+            itens: { $item: { '.validate': 'newData.val() === true' } },
+          },
+        },
+        gestao_indice: {
+          '.read': ou(nucleo, veTudo, doGabinete, gabInst),
+          $dia: {
+            '.write': ou(nucleo, doGabinete, gabInst),
+            '.validate': e('newData.isNumber()', 'newData.val() >= 0', 'newData.val() <= 100', `$dia.matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)`),
+          },
+        },
         itens: {
           // B2-15: busca dos comandos de um chefe (orderByChild criador + equalTo) por quem pode ver a tela dele
           '.read': ou(veTudo, gabInst, dono, e(`query.orderByChild === 'criador'`, veTelaDe("query.equalTo + ''"))),

@@ -7,13 +7,14 @@
  * Dono 21/12 "Incluir as duas": simular "e se" (arrastar o prazo de um projeto e ver o efeito no objetivo na hora, sem
  * gravar até confirmar) e o resumo para a reunião em três frases. Sem nome de cargo fixo: o Nosso Time tem vários clientes.
  */
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Icone } from '../icones'
 import { criarItem, montarPlano, registrar } from '../lib/dados'
 import { aprovarPlano, arquivarPlano, escutarPlanos, lerProjeto, resumoPlano, simular, type Plano as TPlano, type ProgramaProposto } from '../lib/plano'
 import { colocarNaCentral } from '../lib/central'
 import { listaCartoes } from '../lib/etapas'
 import type { Item, Membro } from '../lib/modelo'
+import { IndicadorObjetivo, ListaProjetos, PainelProjeto, PromessasGestao, QuadroProjetos, type ExtrasPlano } from './Gestao'
 import './plano.css'
 
 const DIA = 864e5
@@ -24,30 +25,16 @@ const reais = (v: number) => v >= 1e6 ? `R$ ${(v / 1e6).toLocaleString('pt-BR', 
 const NOME_E = { bom: 'Bom', reg: 'Regular', pes: 'Péssimo' } as const
 const seisMeses = () => { const d = new Date(Date.now() + 182 * DIA); return d.toISOString().slice(0, 10) }
 
-/* --------------------------------------------------------------- voz: o navegador escreve o que a pessoa fala */
-type Rec = { start: () => void; stop: () => void; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; lang: string; continuous: boolean; interimResults: boolean }
-const Reconhecedor = typeof window !== 'undefined' ? ((window as unknown as { SpeechRecognition?: new () => Rec; webkitSpeechRecognition?: new () => Rec }).SpeechRecognition ?? (window as unknown as { webkitSpeechRecognition?: new () => Rec }).webkitSpeechRecognition) : undefined
-
+/* dono 21/12: voz é função de celular; o Plano é de tela grande, então aqui se escreve (sem microfone) */
 function Compositor({ montar, ocupado }: { montar: (objetivo: string, prazo: number) => void; ocupado: boolean }) {
   const [txt, setTxt] = useState('')
   const [prazo, setPrazo] = useState(seisMeses)
-  const [ouvindo, setOuvindo] = useState(false)
-  const rec = useRef<Rec | null>(null)
-  const falar = () => {
-    if (!Reconhecedor) return
-    if (ouvindo) { rec.current?.stop(); return }
-    const r = new Reconhecedor(); r.lang = 'pt-BR'; r.continuous = false; r.interimResults = false
-    r.onresult = (e) => { const t = Array.from(e.results).map((x) => x[0].transcript).join(' '); setTxt((v) => (v ? v + ' ' : '') + t) }
-    r.onend = () => setOuvindo(false)
-    rec.current = r; setOuvindo(true); r.start()
-  }
   const ok = txt.trim().length >= 8 && Boolean(prazo)
   return (
     <form className="pl-comp" onSubmit={(e) => { e.preventDefault(); if (ok && !ocupado) montar(txt.trim(), new Date(prazo + 'T12:00:00').getTime()) }}>
       <Icone n="alvo" t={18} />
-      <input aria-label="Novo objetivo" placeholder="Novo objetivo: descreva e o Nosso Time monta o plano" value={txt} onChange={(e) => setTxt(e.target.value)} maxLength={300} disabled={ocupado} />
+      <input aria-label="Novo objetivo" placeholder="Escreva o novo objetivo e o Nosso Time monta o plano" value={txt} onChange={(e) => setTxt(e.target.value)} maxLength={300} disabled={ocupado} />
       <label className="pl-prazo"><span>até</span><input type="date" aria-label="Prazo do objetivo" value={prazo} onChange={(e) => setPrazo(e.target.value)} disabled={ocupado} /></label>
-      {Reconhecedor && <button type="button" className={'pl-mic' + (ouvindo ? ' on' : '')} aria-label={ouvindo ? 'Parar de ouvir' : 'Falar o objetivo'} onClick={falar} disabled={ocupado}><Icone n="mic" t={18} /></button>}
       <button type="submit" className="pl-ir" disabled={!ok || ocupado} aria-busy={ocupado}>{ocupado ? 'Montando…' : 'Montar o plano'}</button>
     </form>
   )
@@ -102,7 +89,13 @@ function Proposta({ p, eu, voltar }: { p: TPlano; eu: Membro; voltar: () => void
 
 /* --------------------------------------------------------------- plano valendo (Cockpit) */
 type Proj = { i: Item; programa: string; l: ReturnType<typeof lerProjeto>; ini: number; orc?: number }
-function Valendo({ p, itens, eu, ir }: { p: TPlano; itens: Item[]; eu: Membro; ir: (h: string) => void }) {
+function Valendo({ p, itens, eu, ir, extras }: { p: TPlano; itens: Item[]; eu: Membro; ir: (h: string) => void; extras?: ExtrasPlano }) {
+  // Central da gestão (dono 22/12, Sala de Situação): três jeitos de ver o mesmo plano e o painel do projeto ao lado
+  const [vista, setVista] = useState<'linha' | 'quadro' | 'lista'>('linha')
+  const [selId, setSelId] = useState<string | null>(null)
+  const doProjeto = extras?.projs.filter((x) => x.plano.id === p.id) ?? []
+  const selG = doProjeto.find((x) => x.i.id === selId) ?? doProjeto.find((x) => x.l.e === 'pes') ?? doProjeto[0]
+  const abrirProjeto = (id: string) => (extras ? setSelId(id) : ir('#item/' + id))
   const agora = Date.now()
   const projs: Proj[] = useMemo(() => {
     const ids = new Map<string, string>()
@@ -110,7 +103,7 @@ function Valendo({ p, itens, eu, ir }: { p: TPlano; itens: Item[]; eu: Membro; i
     return itens.filter((i) => ids.has(i.id) && i.status !== 'cancelado').map((i) => ({ i, programa: ids.get(i.id)!, l: lerProjeto(i, agora), ini: i.plano?.inicio ?? i.criado_em, orc: i.plano?.orcamento }))
   }, [p, itens, agora])
   // simular "e se": os prazos mudados ficam só aqui na tela até "Confirmar"
-  const [simulando, setSimulando] = useState(false)
+  const [simulando, setSimulando] = useState(() => { try { const v = sessionStorage.getItem('nt-plano-simular') === '1'; sessionStorage.removeItem('nt-plano-simular'); return v } catch { return false } })
   const [mud, setMud] = useState<Record<string, number>>({})
   const [gravando, setGravando] = useState(false)
   const [erro, setErro] = useState('')
@@ -130,6 +123,7 @@ function Valendo({ p, itens, eu, ir }: { p: TPlano; itens: Item[]; eu: Membro; i
   const fim = Math.max(p.prazo, ...projs.map((x) => Math.max(x.i.prazo, prazoDe(x)))) + (simulando ? 60 * DIA : 0)
   const meses: number[] = []
   for (let d = new Date(new Date(ini).getFullYear(), new Date(ini).getMonth(), 1); d.getTime() <= fim; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) meses.push(d.getTime())
+  if (meses.length > 1 && meses[0] < ini) meses.shift() // mês que começou antes do plano não encavala no seguinte
   const pos = (t: number) => `${Math.max(0, Math.min(100, ((t - ini) / (fim - ini || 1)) * 100))}%`
   const programas = [...new Set(projs.map((x) => x.programa))]
   const proximas = projs.flatMap((x) => {
@@ -141,7 +135,7 @@ function Valendo({ p, itens, eu, ir }: { p: TPlano; itens: Item[]; eu: Membro; i
   const confirmar = async () => {
     setGravando(true); setErro('')
     try {
-      for (const x of mudados) await registrar(x.i, eu, { tipo: 'comentario', texto: `Prazo mudado no Plano da gestão: de ${data(x.i.prazo)} para ${data(mud[x.i.id])}.` }, { prazo: mud[x.i.id] })
+      for (const x of mudados) await registrar(x.i, eu, { tipo: 'comentario', texto: `Prazo mudado no Plano da gestão: de ${data(x.i.prazo)} para ${data(mud[x.i.id])}.`, de: x.i.prazo, para: mud[x.i.id] }, { prazo: mud[x.i.id] })
       sairSim()
     } catch (e) { setErro((e as Error).message || 'Não deu para gravar os prazos agora.') } finally { setGravando(false) }
   }
@@ -157,7 +151,8 @@ function Valendo({ p, itens, eu, ir }: { p: TPlano; itens: Item[]; eu: Membro; i
   return (
     <>
       <div className="pl-ferr" role="toolbar" aria-label="Ferramentas do plano">
-        <button type="button" className={'pl-sec' + (simulando ? ' on' : '')} aria-pressed={simulando} onClick={() => (simulando ? sairSim() : setSimulando(true))}><Icone n="relogio" t={16} />{simulando ? 'Sair da simulação' : 'Simular "e se"'}</button>
+        {extras && <span className="pl-vistas" role="tablist" aria-label="Jeito de ver">{(['linha', 'quadro', 'lista'] as const).map((v) => <button key={v} type="button" role="tab" aria-selected={vista === v} className={vista === v ? 'on' : ''} onClick={() => { setVista(v); if (v !== 'linha') setSimulando(false) }}>{v === 'linha' ? 'Linha do tempo' : v === 'quadro' ? 'Quadro' : 'Lista'}</button>)}</span>}
+        <button type="button" className={'pl-sec' + (simulando ? ' on' : '')} aria-pressed={simulando} onClick={() => { setVista('linha'); if (simulando) sairSim(); else setSimulando(true) }}><Icone n="relogio" t={16} />{simulando ? 'Sair da simulação' : 'Simular "e se"'}</button>
         <button type="button" className="pl-sec" onClick={abrirResumo}><Icone n="documento" t={16} />Resumo para a reunião</button>
       </div>
       {resumo && (
@@ -191,7 +186,11 @@ function Valendo({ p, itens, eu, ir }: { p: TPlano; itens: Item[]; eu: Membro; i
           <Icone n="seta" t={16} />
         </button>
       )}
-      <div className="pl-grade">
+      <div className={extras ? 'pl-com-painel' : ''}>
+      <div>
+      {extras && vista === 'quadro' && <QuadroProjetos projs={doProjeto} sel={selG?.i.id ?? null} escolher={setSelId} />}
+      {extras && vista === 'lista' && <ListaProjetos projs={doProjeto} sel={selG?.i.id ?? null} escolher={setSelId} />}
+      {(!extras || vista === 'linha') && <div className="pl-grade">
         <section id="pl-linha" className={'pl-painel pl-linha' + (simulando ? ' simulando' : '')} aria-label="Linha do tempo">
           <div className="pl-meses"><span className="pl-rot">LINHA DO TEMPO</span><div>{meses.map((m) => <span key={m} style={{ left: pos(m) }}>{MES[new Date(m).getMonth()]}</span>)}</div></div>
           {programas.map((pr) => (
@@ -203,12 +202,13 @@ function Valendo({ p, itens, eu, ir }: { p: TPlano; itens: Item[]; eu: Membro; i
                 const trilho = (
                   <span className="pl-trilho">
                     {mexido && <span className="pl-barra pl-fantasma" style={{ left: pos(x.ini), width: `calc(${pos(x.i.prazo)} - ${pos(x.ini)})` }} />}
+                    {!mexido && extras && (() => { const b = doProjeto.find((y) => y.i.id === x.i.id)?.base; return b && Math.abs(b - x.i.prazo) > DIA ? <span className="pl-barra pl-base" title={`Linha de base: ${data(b)}`} style={{ left: pos(x.ini), width: `calc(${pos(b)} - ${pos(x.ini)})` }} /> : null })()}
                     <span className={'pl-barra' + (mexido ? ' mexida' : '')} style={{ left: pos(x.ini), width: `calc(${pos(pz)} - ${pos(x.ini)})` }}><span className={'pl-feito e-' + l.e} style={{ width: `${Math.max(4, l.feito)}%` }} /></span>
                   </span>
                 )
                 const est = <span className={'pl-est e-' + l.e}>{NOME_E[l.e]}{l.atraso ? ` · +${l.atraso}d` : ''}</span>
                 if (!simulando) return (
-                  <button key={x.i.id} type="button" className="pl-linha-l" onClick={() => ir('#item/' + x.i.id)} aria-label={`${x.i.titulo}: ${l.feito}% feito, previsto ${l.previsto}%, ${NOME_E[l.e]}`}>{nome}{trilho}{est}</button>
+                  <button key={x.i.id} type="button" className={'pl-linha-l' + (extras && selG?.i.id === x.i.id ? ' sel' : '')} onClick={() => abrirProjeto(x.i.id)} aria-label={`${x.i.titulo}: ${l.feito}% feito, previsto ${l.previsto}%, ${NOME_E[l.e]}`}>{nome}{trilho}{est}</button>
                 )
                 const min = Math.max(agora + DIA, x.ini + 7 * DIA)
                 return (
@@ -229,7 +229,7 @@ function Valendo({ p, itens, eu, ir }: { p: TPlano; itens: Item[]; eu: Membro; i
           {simulando && <span className="pl-meta" style={{ left: `calc(var(--pl-nome) + (100% - var(--pl-nome) - var(--pl-est)) * ${(Math.max(0, Math.min(1, (p.prazo - ini) / (fim - ini || 1)))).toFixed(4)})` }}><i>prazo do objetivo</i></span>}
           <span className="pl-hoje" style={{ left: `calc(var(--pl-nome) + (100% - var(--pl-nome) - var(--pl-est)) * ${(Math.max(0, Math.min(1, (agora - ini) / (fim - ini || 1)))).toFixed(4)})` }}><i>hoje</i></span>
         </section>
-        <section id="pl-fin" className="pl-painel pl-fin" aria-label="Orçamento previsto por projeto">
+        {!extras && <section id="pl-fin" className="pl-painel pl-fin" aria-label="Orçamento previsto por projeto">
           <p className="pl-rot">ORÇAMENTO PREVISTO POR PROJETO</p>
           {projs.map((x) => (
             <button key={x.i.id} type="button" className="pl-fin-l" onClick={() => ir('#item/' + x.i.id)}>
@@ -238,8 +238,8 @@ function Valendo({ p, itens, eu, ir }: { p: TPlano; itens: Item[]; eu: Membro; i
               <span className="pl-trilho2"><span style={{ width: `${orcTotal && x.orc ? Math.round((x.orc / orcTotal) * 100) : 0}%` }} /></span>
             </button>
           ))}
-        </section>
-      </div>
+        </section>}
+      </div>}
       {proximas.length > 0 && (
         <section className="pl-painel" aria-label="Próximas entregas">
           <p className="pl-rot">PRÓXIMAS ENTREGAS</p>
@@ -253,14 +253,19 @@ function Valendo({ p, itens, eu, ir }: { p: TPlano; itens: Item[]; eu: Membro; i
           </div>
         </section>
       )}
+      </div>
+      {extras && selG && <aside className="pl-painel pl-lado" aria-label="Projeto selecionado"><PainelProjeto key={selG.i.id} x={selG} extras={extras} ir={ir} /></aside>}
+      </div>
+      {extras && <div className="pl-extras"><IndicadorObjetivo p={p} extras={extras} ir={ir} /><PromessasGestao extras={extras} /></div>}
     </>
   )
 }
 
 /* --------------------------------------------------------------- tela */
-export function PlanoTela({ eu, itens, nomeOrg, ir }: { eu: Membro; itens: Item[]; nomeOrg: string; ir: (h: string) => void }) {
+export function PlanoTela({ eu, itens, nomeOrg, ir, embutido, extras }: { eu: Membro; itens: Item[]; nomeOrg: string; ir: (h: string) => void; embutido?: boolean; extras?: ExtrasPlano }) {
   const [planos, setPlanos] = useState<TPlano[] | null>(null)
-  const [sel, setSel] = useState('')
+  // a Situação da Central abre o objetivo tocado direto aqui
+  const [sel, setSel] = useState(() => { try { const v = sessionStorage.getItem('nt-plano-sel') ?? ''; sessionStorage.removeItem('nt-plano-sel'); return v } catch { return '' } })
   const [ocupado, setOcupado] = useState(false)
   const [erro, setErro] = useState('')
   useEffect(() => escutarPlanos(setPlanos), [])
@@ -271,7 +276,7 @@ export function PlanoTela({ eu, itens, nomeOrg, ir }: { eu: Membro; itens: Item[
     try { const r = await montarPlano(objetivo, prazo, pid); setSel(r.pid) } catch (x) { setErro((x as Error).message) } finally { setOcupado(false) }
   }
   return (
-    <div className="pl" data-tela="plano">
+    <div className={'pl' + (embutido ? ' pl-embutido' : '')} data-tela="plano">
       <header className="pl-cab">
         <div>
           <small className="pl-sup">PLANO DA GESTÃO · {nomeOrg.toUpperCase()}</small>
@@ -290,14 +295,14 @@ export function PlanoTela({ eu, itens, nomeOrg, ir }: { eu: Membro; itens: Item[
         : !p ? (
           <div className="pl-painel pl-vazio-c">
             <Icone n="alvo" t={28} />
-            <b>Escreva ou fale o primeiro objetivo da gestão</b>
+            <b>Escreva o primeiro objetivo da gestão</b>
             <span className="pl-mut">Por exemplo: "reduzir a fila da mamografia em 6 meses". O Nosso Time propõe os programas, os projetos e as etapas; você aprova antes de valer.</span>
           </div>
         )
         : p.estado === 'montando' ? <div className="pl-painel pl-vazio-c"><span className="pl-pulso" aria-hidden="true" /><b>O Nosso Time está montando o plano…</b><span className="pl-mut">Leva menos de um minuto. Pode sair desta tela.</span></div>
         : p.estado === 'erro' ? <div className="pl-painel pl-vazio-c"><b>{p.erro || 'Não deu para montar o plano agora.'}</b><button type="button" className="pl-ir" onClick={() => void montar(p.objetivo, p.prazo, p.id)} disabled={ocupado}>Tentar de novo</button></div>
         : p.estado === 'proposta' ? <Proposta key={p.id + p.em} p={p} eu={eu} voltar={() => setSel(p.id)} />
-        : <Valendo key={p.id} p={p} itens={itens} eu={eu} ir={ir} />}
+        : <Valendo key={p.id} p={p} itens={itens} eu={eu} ir={ir} extras={extras} />}
     </div>
   )
 }
