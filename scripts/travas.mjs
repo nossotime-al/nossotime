@@ -992,7 +992,7 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     && /if \(id === 'metas'\) return statusMetas\(/.test(dt) && /alvo: 'M/.test(ler('src/icones.tsx')))
   trava('Metas: Gabinete põe de todas as pastas, Secretário só da dele, os outros só olham',
     /const podeMetas = doGabinete \|\| admNoTopo \? 'todas' as const : eu\.tipo === 'secretario' && areaDados \? 'pasta' as const : null/.test(app)
-    && /area=\{areaDados\} podeMetas=\{podeMetas\} \/>/.test(app)
+    && /area=\{areaDados\} podeMetas=\{podeMetas\}( podePlano=\{podePlano\})? \/>/.test(app)
     && /pode === 'pasta' \? ind\.filter\(\(i\) => !metas\?\.\[i\.id\] \|\| metas\[i\.id\]\.org === ORG\)/.test(mt)
     && /if \(pasta\) await anotarNucleo\(uid\)/.test(mt) && /area == null \|\| i\.area === area/.test(mt))
   trava('Metas: nunca se apagam (tirar grava tirada_em) e as tiradas somem da página',
@@ -1802,7 +1802,9 @@ await import('../src/chamada/trava.mjs')
     /import \{ Escolher \} from '\.\/Gestao'/.test(pn) && /montarPlano\(/.test(pn) && /porDadoNoPlano\(pid, fonte, resumo\)/.test(pn) && /criar=\{\{/.test(pn)
     && /orgaos\/\$\{ORG\}\/planos\/\$\{pid\}\/dados/.test(lp) && /export function Escolher\([^)]*criar/.test(ge) && /criar && q\.trim\(\)\.length >= 8/.test(ge)
     && /Object\.entries\(p\.dados \?\? \{\}\)[\s\S]{0,600}ir\('#dados\/' \+ k\)/.test(ge)
-    && /\{podeMetas && FONTES\.some\(\(f\) => f\.id === atual\) && <PorNoPlano /.test(dt)
+    && /\{\(podePlano \|\| podeMetas\) && FONTES\.some\(\(f\) => f\.id === atual\) && <PorNoPlano /.test(dt)
+    // dono 22/12 "tem nao": as páginas do painel não recebiam a permissão; agora a tela e as páginas recebem podePlano
+    && (ler('src/App.tsx').match(/<DadosTela [^\n]*podePlano=\{podePlano\}/g) ?? []).length === 2
     && /planos: \{[\s\S]{0,400}\$pid: \{/.test(rg) && !/planos: \{[\s\S]{0,900}\$other/.test(rg))
 }
 
