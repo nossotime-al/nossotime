@@ -1,0 +1,7 @@
+versao: {"v":"2026-12-22T12:10:04.472Z"}
+janela solida (--janela): 7
+regra janelas: 1
+Pôr no Plano: 1
+Ver todas: 3
+exemplo na Central: 1
+pente direto: 1
