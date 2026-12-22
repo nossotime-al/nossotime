@@ -178,7 +178,7 @@ async function coletarMaceio(p, { buscar, cachePagos = {}, agora = Date.now(), a
  * com consultas grandes (a do gasto por órgão passou de 80 s e caiu). Por isso lê em pedaços pequenos: um mês por vez,
  * 500 linhas por pedido, e guarda cada mês fechado (como Maceió). ---------- */
 /** Campos que o próprio portal oferece no "visualizar" da consulta avançada (lidos da página, nada chutado se ela abrir). */
-const CREDOR_TENTAR = ['credor_descricao', 'credor_nome', 'nome_credor', 'credor', 'favorecido_descricao', 'favorecido_nome', 'nome_favorecido', 'favorecido', 'credor_id__descricao_credor', 'credor_id__nome']
+const CREDOR_TENTAR = ['nome_favorecido', 'credor_descricao', 'credor_nome', 'nome_credor', 'credor', 'favorecido_descricao', 'favorecido_nome', 'nome_favorecido', 'favorecido', 'credor_id__descricao_credor', 'credor_id__nome']
 const PAGINAS_AL = ['/despesa/despesas-por-contratos/', '/despesa/consulta-avancada/', '/despesa/despesas-por-favorecido/', '/despesa/despesas-por-credor/']
 /** Da página do portal: opções do "visualizar" e endereços json-... que ela usa. */
 function lerPaginaAL(html) {
@@ -211,16 +211,33 @@ const numAL = (v) => { if (typeof v === 'number') return v; const t = String(v ?
 const campoDa = (l, re) => { for (const [k, v] of Object.entries(l || {})) if (re.test(k) && v != null && v !== '') return v; return null }
 
 /** Contratos do Estado pelo endereço json de contratos que a página usa (formato lido pelo nome dos campos). */
+/** Data do portal (dd/mm/aaaa ou aaaa-mm-dd) em aaaa-mm-dd; vazio se não tiver. */
+function isoDe(v) {
+  const t = String(v ?? '').trim()
+  const m = t.match(/^(\d{2})\/(\d{2})\/(\d{4})/)
+  if (m) return `${m[3]}-${m[2]}-${m[1]}`
+  return /^\d{4}-\d{2}-\d{2}/.test(t) ? t.slice(0, 10) : ''
+}
+/**
+ * Um contrato do portal de AL. 22/12 (amostra pelo Chrome do dono): o portal chama os campos nome_favorecido,
+ * cpf_cnp_favorecido, val_total, descricao_ug, contrato, data_celebracao, data_inicio_vigencia, data_fim_vigencia e não
+ * tem fiscal. Os nomes conhecidos vêm primeiro; o resto é palpite pelo nome (tipo_favorecido "PJ" virava o credor).
+ */
 function contratoAL(c) {
+  const doc = String(c.cpf_cnp_favorecido ?? c.cnpj ?? '').replace(/\D/g, '')
+  const nome = String(c.nome_favorecido ?? c.credor_descricao ?? campoDa(c, /^(nome_)?(credor|favorecid|contratad|fornecedor|razao)/i) ?? '').trim()
   return {
-    cod: String(campoDa(c, /^(id|codigo|cod_?contrato|contrato_id)$/i) ?? campoDa(c, /numero/i) ?? ''),
-    numero: String(campoDa(c, /numero|n_?contrato/i) ?? ''), ano: String(campoDa(c, /^ano/i) ?? ''),
-    credor: String(campoDa(c, /credor|favorecid|contratad|fornecedor|razao/i) ?? ''),
+    cod: String(c.contrato ?? campoDa(c, /^(id|codigo|cod_?contrato|contrato_id)$/i) ?? campoDa(c, /numero_?contrato/i) ?? ''),
+    numero: String(c.contrato ?? campoDa(c, /numero_?contrato|n_?contrato/i) ?? ''), ano: String(c.ano_exercicio ?? campoDa(c, /^ano/i) ?? ''),
+    credor: nome ? nome + (doc.length === 14 ? `, CNPJ ${doc}` : '') : '',
     objeto: curto(campoDa(c, /objeto|descricao_contrato|finalidade/i), 400),
-    ini: String(campoDa(c, /inicio|vigencia_?ini|data_?ini/i) ?? '').slice(0, 10), fim: String(campoDa(c, /termino|fim|vigencia_?fim|data_?fim/i) ?? '').slice(0, 10),
-    assinado: String(campoDa(c, /assinatura|data_?contrato|celebra/i) ?? '').slice(0, 10),
-    valor: numAL(campoDa(c, /valor_?(global|total|contrato|inicial)|^valor$/i)), orgao: String(campoDa(c, /orgao|unidade|secretaria/i) ?? 'Outros órgãos'),
+    ini: isoDe(c.data_inicio_vigencia ?? campoDa(c, /inicio|vigencia_?ini|data_?ini/i)), fim: isoDe(c.data_fim_vigencia ?? campoDa(c, /termino|vigencia_?fim|data_?fim/i)),
+    assinado: isoDe(c.data_celebracao ?? campoDa(c, /assinatura|data_?contrato|celebra/i)),
+    valor: numAL(c.val_total ?? campoDa(c, /^val(or)?_?(global|total|contrato|inicial)$|^valor$/i)),
+    orgao: String(c.descricao_ug ?? c.orgao_descricao ?? campoDa(c, /orgao|unidade|secretaria|descricao_ug/i) ?? 'Outros órgãos'),
     fiscal: String(campoDa(c, /fiscal/i) ?? '').trim(),
+    // o portal de AL não tem o campo do fiscal: sem ele, "sem fiscal" não vira alerta (só o Diário ou o portal confirmam)
+    ...(Object.keys(c || {}).some((k) => /fiscal/i.test(k)) ? {} : { fiscal_desconhecido: true }),
   }
 }
 
@@ -328,15 +345,16 @@ async function coletarAlagoas(p, { buscar, cachePagos = {}, credorGuardado = '',
   const endContratos = [...jsons].find((j) => /contrat/i.test(j))
   if (endContratos && Date.now() <= ate) {
     const de = new Date(Date.UTC(hoje.getUTCFullYear() - 1, 0, 1))
+    // 22/12: só "sem filtro" funciona (ano e data respondem com erro 500); os outros ficam de reserva
     const jeitos = [
+      ['sem filtro', ''],
       ['data', `data_registro_dti_=${dmy(de)}&data_registro_dtf_=${dmy(hoje)}&`],
       ['ano', `ano=${hoje.getUTCFullYear()}&`],
-      ['sem filtro', ''],
     ]
     for (const [nome, filtro] of jeitos) {
       if (contratos.length || Date.now() > ate) break
       try {
-        for (let off = 0, k = 0; k < (amostra ? 1 : 20); k++, off += 500) {
+        for (let off = 0, k = 0; k < (amostra ? 1 : 60); k++, off += 500) {
           const l = linhasDe(await pedir(`${p.base}${endContratos}?${filtro}limit=500&offset=${off}`, { buscar, tentativas: 2, tempo: 150e3 }))
           if (!camposContrato && l[0]) camposContrato = Object.keys(l[0]).slice(0, 30).join(',')
           contratos.push(...l.map(contratoAL).filter((c) => c.credor))
@@ -346,10 +364,19 @@ async function coletarAlagoas(p, { buscar, cachePagos = {}, credorGuardado = '',
       } catch { parcial = true }
     }
   }
+  // contratos que acabaram antes de dez/2025 não viram item: ficam só para não acusar "pago sem contrato" à toa
+  const antigos = contratos.filter((c) => c.fim && c.fim < INICIO_HISTORICO && (!c.assinado || c.assinado < INICIO_HISTORICO))
+  contratos = contratos.filter((c) => !antigos.includes(c))
+  // trava (22/12): o portal mudou o nome dos campos e o robô leu valor zero; se a maioria vier sem valor ou sem órgão, avisa
+  const todos = [...contratos, ...antigos]
+  const semValor = todos.filter((c) => !c.valor).length
+  const semOrgao = todos.filter((c) => !c.orgao || c.orgao === 'Outros órgãos').length
+  const camposMudaram = todos.length >= 10 && (semValor > todos.length / 2 || semOrgao > todos.length / 2)
+  if (camposMudaram) console.log(`[pente_fino] portal de AL: ATENÇÃO, ${semValor} de ${todos.length} contratos sem valor e ${semOrgao} sem órgão (o portal pode ter mudado o nome dos campos: ${camposContrato})`)
   const pagoLido = Object.values(pagos).reduce((t, m) => t + (m.linhas || []).reduce((a, x) => a + x.valor, 0), 0)
   const linhasLidas = Object.values(pagos).reduce((t, m) => t + (m.linhas || []).length, 0)
-  console.log(`[pente_fino] portal de AL: credor pelo campo "${credor}", ${Object.keys(pagos).length} meses de pagamentos (${linhasLidas} credores por órgão, ${reais(pagoLido)} pagos), ${contratos.length} contratos${endContratos ? ` (${endContratos}${jeitoContratos ? `, filtro: ${jeitoContratos}` : ''}${camposContrato ? `, campos: ${camposContrato}` : ''})` : ' (endereço de contratos não achado na página)'}${parcial ? ', parcial' : ''}${falhaMes ? `, primeira falha: ${falhaMes}` : ''}`)
-  return { contratos, antigos: [], pagos, parcial, lidos_agora: lidosAgora, sem_contratos_no_portal: !contratos.length, campo_credor: credor, pago_lido: Math.round(pagoLido) }
+  console.log(`[pente_fino] portal de AL: credor pelo campo "${credor}", ${Object.keys(pagos).length} meses de pagamentos (${linhasLidas} credores por órgão, ${reais(pagoLido)} pagos), ${contratos.length} contratos desde dez/2025 e ${antigos.length} mais antigos (${reais(todos.reduce((t, c) => t + c.valor, 0))})${endContratos ? ` (${endContratos}${jeitoContratos ? `, filtro: ${jeitoContratos}` : ''}${camposContrato ? `, campos: ${camposContrato}` : ''})` : ' (endereço de contratos não achado na página)'}${parcial ? ', parcial' : ''}${falhaMes ? `, primeira falha: ${falhaMes}` : ''}`)
+  return { contratos, antigos, pagos, parcial, lidos_agora: lidosAgora, sem_contratos_no_portal: !todos.length, campo_credor: credor, pago_lido: Math.round(pagoLido), ...(camposMudaram ? { campos_mudaram: `${semValor} de ${todos.length} contratos sem valor, ${semOrgao} sem órgão` } : {}) }
 }
 
 /** Lê o portal do cliente. Nunca lança: devolve { ok, erro } para o vigia. */
@@ -505,9 +532,9 @@ function vigia(portal, antes) {
   const fechadoDesde = portal.ok ? null : (antes && antes.fechado_desde) || portal.tentado_em
   return {
     nome: portal.nome, link: portal.link, ok: portal.ok, tentado_em: portal.tentado_em,
-    ...(portal.ok ? { lido_em: portal.tentado_em, contratos: (portal.contratos || []).length, meses_pagos: Object.keys(portal.pagos || {}).length, parcial: Boolean(portal.parcial), leitura: leituraEmPartes(portal, antes), ...(portal.pago_lido != null ? { pago_lido: portal.pago_lido } : {}) } : { erro: portal.erro, motivo: portal.motivo || null, fechado_desde: fechadoDesde, lido_em: antes && antes.lido_em }),
+    ...(portal.ok ? { lido_em: portal.tentado_em, contratos: (portal.contratos || []).length, meses_pagos: Object.keys(portal.pagos || {}).length, parcial: Boolean(portal.parcial), leitura: leituraEmPartes(portal, antes), ...(portal.pago_lido != null ? { pago_lido: portal.pago_lido } : {}), ...(portal.campos_mudaram ? { campos_mudaram: portal.campos_mudaram } : {}) } : { erro: portal.erro, motivo: portal.motivo || null, fechado_desde: fechadoDesde, lido_em: antes && antes.lido_em }),
     ...(portal.ok && portal.sem_contratos_no_portal ? { aviso: 'Pagamentos lidos do portal. A lista de contratos com fiscal não abriu; os pagamentos foram conferidos com as compras do PNCP.' } : {}),
   }
 }
 
-module.exports = { motivo, abrirAL, INICIO_HISTORICO, mesesDoHistorico, regrasDespesa, leituraEmPartes, PORTAIS, portalDe, coletarPortal, comprasDoPortal, vigia, somarPagos, chaveCredor, nomeCredor, documentoNoNome }
+module.exports = { contratoAL, isoDe, motivo, abrirAL, INICIO_HISTORICO, mesesDoHistorico, regrasDespesa, leituraEmPartes, PORTAIS, portalDe, coletarPortal, comprasDoPortal, vigia, somarPagos, chaveCredor, nomeCredor, documentoNoNome }
