@@ -1713,6 +1713,29 @@ await import('../src/chamada/trava.mjs')
   trava('Pente-fino: a tela não fala em "IA"', !/\bIA\b|intelig[eê]ncia artificial/i.test(semComent.replace(/className="[^"]*"/g, '')))
 }
 
+// Dono 22/12 (filtro forte do pente-fino, aprovado nas palavras dele): luxo, função, preço e quantidade pelo objeto do contrato,
+// fornecedor que não combina e mesma empresa em tudo (pelo que cada empresa recebeu por subelemento), os 4 critérios do fora da
+// curva com 2 vezes e R$ 50 mil (Estado e cidade), dezembro e eleição, compra picada pelos dias e pelos contratos, pago por órgão
+// sem contrato, contrato que cresceu no mesmo processo e a lista do que nenhuma regra pegou. Cada caso numa aba só.
+{
+  const { createRequire } = await import('node:module')
+  const req = createRequire(import.meta.url)
+  const fl = tentar(() => req('../functions/pente-fino-filtro.js')), cv = tentar(() => req('../functions/pente-fino-curva.js')), pt = tentar(() => req('../functions/pente-fino-portal.js'))
+  const fn = ler('functions/pente-fino.js'), en = ler('functions/pente-fino-entrada.js')
+  const q = fl && fl.quantidadeDoObjeto('AQUISIÇÃO DE 35 UNIDADES DE VEÍCULOS TIPO PICKUP')
+  trava('Pente-fino: filtro forte (objeto, empresa, quantidade, 4 critérios da curva, 2x e R$ 50 mil, cruzamentos do portal)', Boolean(fl && cv && pt)
+    && fl.VEZES_CURVA === 2 && fl.MIN_CURVA === 50e3 && fl.MIN_ABSURDO === 50e3 && cv.VEZES === 2 && cv.MINIMO.estado === 50e3 && cv.MINIMO.municipio === 50e3
+    && q && q.q === 35 && /veiculo/.test(q.item) && fl.sem('picanha e vinhos').match(fl.LUXO) && !fl.sem('relogio de ponto').match(fl.LUXO)
+    && fl.FUNCAO.some((f) => f.re.test('locacao de helicoptero')) && fl.ramosDoNome('JOALHERIA X LTDA').includes('joias') && fl.ramoDoGasto('GENEROS ALIMENTICIOS') === 'alimentos'
+    && typeof cv.foraDaCurva === 'function' && typeof cv.marcarCalendario === 'function' && typeof pt.semRegra === 'function' && pt.COMPRA_PICADA === 'Possível compra picada'
+    && /idDe\('empresa', p\.ug, p\.credor, m\)/.test(ler('functions/pente-fino-curva.js'))
+    && ["b.acao === 'itens'", "b.acao === 'estado'", "b.acao === 'lista'", 'portal_itens_indice', "'restos_a_pagar', 'restos_pagos', 'emendas', 'convenios', 'imoveis', 'mobiliario'"].every((t) => en.includes(t))
+    && /processo: curto\(c\.numero_processo/.test(ler('functions/pente-fino-portal.js'))
+    && /filtroMesa: filtro \? filtro\.mesa : \[\]/.test(fn) && /curvaMod\.foraDaCurva\(ptUso\.pagos/.test(fn) && /marcarCalendario\(fc\.itens, pertoDaEleicao\)/.test(fn) && /portal\.semRegra\(ptUso/.test(fn)
+    && /\.\.\.\(curva \? \{ curva \} : \{\}\), \.\.\.\(semRegra \? \{ sem_regra: semRegra \} : \{\}\)/.test(fn) && /filtro: null, curva: null, sem_regra: null, recorte: area/.test(fn)
+    && fn.indexOf('filtroMod.filtrar(') > 0 && fn.indexOf('filtroMod.filtrar(') < fn.indexOf('portal.comprasDoPortal(ptUso'))
+}
+
 // Dono 22/12: histórico do pente-fino desde 01/12/2025 e filtro de período escolhido pelo chefe (despesas e contratos)
 {
   const pf = ler('src/telas/PenteFino.tsx')

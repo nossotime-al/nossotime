@@ -1,15 +1,41 @@
-﻿# Robô do portal do Estado no computador do dono (22/12, dono: "Usa meu Chrome", "Pode montar").
-# O portal da transparência de Alagoas não aceita a conexão da coleta de São Paulo, mas abre neste computador.
-# Dono 22/12: "sem horário": o robô roda quando o Windows abre (instalar.bat põe um atalho na Inicializar), uma vez por
-# dia; se já leu hoje, não lê de novo. Ele só LÊ o portal (pagamentos desde dez/2025,
-# somados por empresa e órgão, e a lista de contratos) e manda para a entrada protegida do pente-fino.
-# Não mexe em nada do computador além da pasta do robô. O registro fica em robo-portal-al.log, na mesma pasta.
-param([switch]$AoLigar)
+# Robo do portal do Estado no computador do dono (Nosso Time). So LE o portal da transparencia de Alagoas
+# (dono: "nao escreve nada ao Estado") e manda para a entrada protegida do pente-fino.
+# Dono 22/12: enquanto o computador estiver ligado, ele fica rodando e revisando: le agora e depois a cada 2 horas.
+# Ao ligar, pergunta ao Nosso Time qual foi a ultima leitura de cada parte e le so o que falta (meses que faltaram,
+# mais o mes atual e o anterior, que ainda recebem pagamentos). Listas sem data (contratos, contratacoes diretas,
+# usos de ata, restos a pagar, emendas, convenios, imoveis, mobiliario) sao lidas uma vez por dia.
+# Nao mexe em nada do computador alem da pasta do robo. O registro fica em robo-portal-al.log, na mesma pasta.
+param([switch]$AoLigar, [switch]$Ciclos, [switch]$UmCiclo)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
-$pasta = Split-Path -Parent $MyInvocation.MyCommand.Path
+$script = $MyInvocation.MyCommand.Path
+$pasta = Split-Path -Parent $script
 $log = Join-Path $pasta 'robo-portal-al.log'
 function Anota($t) { "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') $t" | Out-File -FilePath $log -Append -Encoding utf8 }
+$INTERVALO_HORAS = 2
+# pega a trava; trava largada por um robo que caiu tambem vale como pega
+function Pega($m) { try { return $m.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { return $true } }
+
+function Roda-Escondido($arg) {
+  Start-Process -FilePath 'powershell.exe' -WindowStyle Hidden -PassThru -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', "`"$script`"", $arg)
+}
+
+# ---- laco de fundo: um so por computador; cada ciclo roda o arquivo de novo (pega a versao mais nova) ----
+if ($Ciclos) {
+  $laco = New-Object System.Threading.Mutex($false, 'Local\NossoTimePortalCiclos')
+  if (-not (Pega $laco)) { exit 0 }
+  Anota "ciclos ligados: le o portal a cada $INTERVALO_HORAS horas enquanto o computador estiver ligado"
+  while ($true) {
+    Start-Sleep -Seconds ($INTERVALO_HORAS * 3600)
+    try { $p = Roda-Escondido '-UmCiclo'; $p.WaitForExit() } catch { Anota "ciclo nao abriu: $($_.Exception.Message)" }
+  }
+}
+
+function Garante-Ciclos {
+  $teste = New-Object System.Threading.Mutex($false, 'Local\NossoTimePortalCiclos')
+  if (Pega $teste) { $teste.ReleaseMutex(); $teste.Dispose(); [void](Roda-Escondido '-Ciclos') } else { $teste.Dispose() }
+}
+
 $chave = (Get-Content (Join-Path $pasta 'chave.txt') -Raw).Trim()
 $entrada = 'https://us-central1-timeoperacao-eb6d2.cloudfunctions.net/penteFino'
 $portal = 'https://transparencia.al.gov.br'
@@ -25,52 +51,140 @@ function Manda($corpo) {
     catch { if ($k -eq 3) { throw }; Start-Sleep -Seconds (10 * $k) }
   }
 }
+# a entrada do Nosso Time ja aceita esta parte? (as partes novas entram no ar junto com as telas novas)
+function Aceita($acao) {
+  $json = (@{ inst = $inst; acao = $acao; teste = $true; mes = 'x'; parte = -1; nome = 'x'; linhas = @() } | ConvertTo-Json -Compress)
+  try { [void](Invoke-RestMethod -Uri $entrada -Method Post -Headers $cab -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($json)) -TimeoutSec 60); return $true }
+  catch { $m = "$($_.ErrorDetails.Message)"; return -not ($m -match 'desconhecida' -or $m -match 'chave') }
+}
 function Pagina($url) {
   for ($k = 1; $k -le 3; $k++) {
-    try { return Invoke-RestMethod -Uri $url -Method Get -TimeoutSec 180 -UserAgent 'Mozilla/5.0 (Nosso Time, computador do dono)' }
+    try { $r = Invoke-RestMethod -Uri $url -Method Get -TimeoutSec 180 -UserAgent 'Mozilla/5.0 (Nosso Time, computador do dono)'; Start-Sleep -Milliseconds 500; return $r }
     catch { if ($k -eq 3) { throw }; Start-Sleep -Seconds (15 * $k) }
   }
 }
+function Parte($nome, [scriptblock]$bloco) {
+  try { & $bloco } catch { Anota "$nome falhou: $($_.Exception.Message)" }
+}
+# listas sem data: uma vez por dia (marca na pasta do robo)
+function JaLeuHoje($nome) { $f = Join-Path $pasta "lido-$nome.txt"; (Test-Path $f) -and ((Get-Content $f -Raw).Trim() -eq (Get-Date -Format 'yyyy-MM-dd')) }
+function MarcaHoje($nome) { Set-Content -Path (Join-Path $pasta "lido-$nome.txt") -Value (Get-Date -Format 'yyyy-MM-dd') -Encoding ascii }
+function Periodo($mes) {
+  $ini = [datetime]::ParseExact("$mes-01", 'yyyy-MM-dd', $null)
+  $fim = $ini.AddMonths(1).AddDays(-1)
+  if ($fim -gt (Get-Date)) { $fim = (Get-Date).Date }
+  return @($ini.ToString('dd/MM/yyyy'), $fim.ToString('dd/MM/yyyy'))
+}
+function Avancada($mes, $campos) {
+  $p = Periodo $mes
+  $vis = ($campos | ForEach-Object { "visualizar=$_" }) -join '&'
+  $linhas = New-Object System.Collections.ArrayList
+  for ($off = 0; $off -lt 100000; $off += 500) {
+    $r = Pagina "$portal/despesa/json-despesa-avancada-filtro/?data_registro_dti_=$($p[0])&data_registro_dtf_=$($p[1])&$vis&valor=pago&limit=500&offset=$off"
+    foreach ($l in $r.rows) { [void]$linhas.Add($l) }
+    if ($r.rows.Count -lt 500) { break }
+  }
+  return ,$linhas
+}
 
-$marca = Join-Path $pasta 'ultima-leitura.txt'
-$hoje = Get-Date -Format 'yyyy-MM-dd'
-if ($AoLigar) {
-  # ao ligar o computador: uma vez por dia, e espera a internet subir
-  if ((Test-Path $marca) -and ((Get-Content $marca -Raw).Trim() -eq $hoje)) { exit 0 }
-  Start-Sleep -Seconds 90
-}
-try {
-  Anota 'começou'
-  $t0 = Get-Date
-  # 1) pagamentos: os meses que a entrada pede (os que faltam, mais o atual e o anterior)
-  $meses = (Manda @{ inst = $inst; acao = 'meses' }).meses
-  foreach ($mes in $meses) {
-    $ini = [datetime]::ParseExact("$mes-01", 'yyyy-MM-dd', $null)
-    $fim = $ini.AddMonths(1).AddDays(-1)
-    if ($fim -gt (Get-Date)) { $fim = (Get-Date).Date }
-    $linhas = New-Object System.Collections.ArrayList
-    for ($off = 0; $off -lt 100000; $off += 500) {
-      $q = "data_registro_dti_=$($ini.ToString('dd/MM/yyyy'))&data_registro_dtf_=$($fim.ToString('dd/MM/yyyy'))&visualizar=orgao_descricao&visualizar=nome_favorecido&valor=pago&limit=500&offset=$off"
-      $r = Pagina "$portal/despesa/json-despesa-avancada-filtro/?$q"
-      foreach ($l in $r.rows) { [void]$linhas.Add(@{ nome_favorecido = $l.nome_favorecido; orgao_descricao = $l.orgao_descricao; valor_pago = $l.valor_pago }) }
-      if ($r.rows.Count -lt 500) { break }
+# ---- um ciclo de leitura (um de cada vez) ----
+function Ciclo {
+  $trava = New-Object System.Threading.Mutex($false, 'Local\NossoTimePortalLeitura')
+  if (-not (Pega $trava)) { Anota 'outra leitura ja esta rodando, esta espera o proximo ciclo'; return }
+  try {
+    Anota 'comecou'
+    $t0 = Get-Date
+    # 1) pagamentos: o Nosso Time diz quais meses faltam desde a ultima leitura (mais o atual e o anterior)
+    # espera a internet (ao ligar o computador ela demora a subir): ate uns 10 minutos
+    $meses = $null
+    for ($k = 1; $k -le 10 -and $null -eq $meses; $k++) { try { $meses = (Manda @{ inst = $inst; acao = 'meses' }).meses } catch { if ($k -eq 10) { throw }; Start-Sleep -Seconds 30 } }
+    Anota "meses para ler: $($meses -join ', ')"
+    foreach ($mes in $meses) {
+      Parte "pagamentos $mes" {
+        $rows = Avancada $mes @('orgao_descricao', 'nome_favorecido')
+        $linhas = @($rows | ForEach-Object { @{ nome_favorecido = $_.nome_favorecido; orgao_descricao = $_.orgao_descricao; valor_pago = $_.valor_pago } })
+        $resp = Manda @{ inst = $inst; acao = 'pagos'; mes = $mes; linhas = $linhas }
+        Anota "pagamentos $mes`: $($linhas.Count) linhas, $($resp.linhas) empresas por orgao, total $($resp.total)"
+      }
     }
-    $resp = Manda @{ inst = $inst; acao = 'pagos'; mes = $mes; linhas = $linhas }
-    Anota "pagamentos $mes`: $($linhas.Count) linhas lidas, $($resp.linhas) empresas por órgão, total $($resp.total)"
-  }
-  # 2) contratos: a lista inteira, 500 por vez (o portal não deixa filtrar só os novos)
-  $parte = 0; $nContratos = 0
-  for ($off = 0; $off -lt 200000; $off += 500) {
-    $r = Pagina "$portal/despesa/json-despesa-contratos/?limit=500&offset=$off"
-    $ultima = ($r.rows.Count -lt 500)
-    $resp = Manda @{ inst = $inst; acao = 'contratos'; parte = $parte; ultima = $ultima; linhas = @($r.rows) }
-    $nContratos += $resp.contratos; $parte++
-    if ($ultima) { break }
-  }
-  Anota "contratos: $nContratos em $parte partes"
-  Set-Content -Path $marca -Value $hoje -Encoding ascii
-  Anota "terminou em $([math]::Round(((Get-Date) - $t0).TotalMinutes, 1)) min"
-} catch {
-  Anota "falhou: $($_.Exception.Message)"
-  exit 1
+    # 2) robo de filtro: os mesmos meses por orgao, elemento e subelemento de despesa
+    if (Aceita 'tipos') {
+      foreach ($mes in $meses) {
+        Parte "tipos $mes" {
+          $rows = Avancada $mes @('orgao_descricao', 'descricao_natureza6', 'descricao_natureza')
+          $linhas = @($rows | ForEach-Object { , @($_.orgao_descricao, $_.descricao_natureza6, $_.descricao_natureza, $_.valor_pago) })
+          $resp = Manda @{ inst = $inst; acao = 'tipos'; mes = $mes; linhas = $linhas }
+          Anota "tipos de despesa $mes`: $($resp.linhas) linhas"
+        }
+      }
+    } else { Anota 'tipos de despesa: o Nosso Time ainda nao recebe (entra no ar com as telas novas)' }
+    # 3) contratos: a lista inteira, 500 por vez, uma vez por dia
+    if (-not (JaLeuHoje 'contratos')) {
+      Parte 'contratos' {
+        $parte = 0; $n = 0
+        for ($off = 0; $off -lt 200000; $off += 500) {
+          $r = Pagina "$portal/despesa/json-despesa-contratos/?limit=500&offset=$off"
+          $ultima = ($r.rows.Count -lt 500)
+          $resp = Manda @{ inst = $inst; acao = 'contratos'; parte = $parte; ultima = $ultima; linhas = @($r.rows) }
+          $n += $resp.contratos; $parte++
+          if ($ultima) { break }
+        }
+        Anota "contratos: $n em $parte partes"; MarcaHoje 'contratos'
+      }
+    }
+    # 4) contratacoes diretas e usos de ata do ano passado e deste (o portal entrega 100 por vez), uma vez por dia
+    foreach ($lista in @(@('diretas', 'licitacao/json-contratacoes-diretas'), @('atas', 'licitacao/json-utilizacoes-arp'))) {
+      if ((JaLeuHoje $lista[0]) -or -not (Aceita $lista[0])) { continue }
+      Parte $lista[0] {
+        $parte = 0; $buf = New-Object System.Collections.ArrayList; $n = 0
+        foreach ($ano in @((Get-Date).Year - 1, (Get-Date).Year)) {
+          for ($off = 0; $off -lt 30000; $off += 100) {
+            $r = Pagina "$portal/$($lista[1])/?limit=100&offset=$off&ano=$ano"
+            foreach ($l in $r.rows) { [void]$buf.Add($l) }
+            if ($buf.Count -ge 1000) { [void](Manda @{ inst = $inst; acao = $lista[0]; parte = $parte; ultima = $false; linhas = @($buf) }); $n += $buf.Count; $parte++; $buf = New-Object System.Collections.ArrayList }
+            if ($r.rows.Count -lt 100) { break }
+          }
+        }
+        [void](Manda @{ inst = $inst; acao = $lista[0]; parte = $parte; ultima = $true; linhas = @($buf) }); $n += $buf.Count
+        Anota "$($lista[0]): $n linhas"; MarcaHoje $lista[0]
+      }
+    }
+    # 5) listas extras do Estado (dono: "Inclui tudo"), uma vez por dia
+    if (Aceita 'lista') {
+      $extras = @(
+        @('restos_a_pagar', 'despesa/json-despesa-restos-a-pagar'), @('restos_pagos', 'despesa/json-despesa-restos-pagos'),
+        @('emendas', 'despesa/json-emendas-parlamentares'), @('convenios', 'convenio/json-convenios-entidades'),
+        @('imoveis', 'patrimonio/json-patrimonio-imobiliario'), @('mobiliario', 'patrimonio/json-patrimonio-mobiliario'))
+      foreach ($e in $extras) {
+        if (JaLeuHoje $e[0]) { continue }
+        Parte $e[0] {
+          $todas = New-Object System.Collections.ArrayList; $primeira = $null
+          for ($off = 0; $off -lt 20000; $off += 100) {
+            $r = Pagina "$portal/$($e[1])/?limit=100&offset=$off"
+            if (-not $r.rows -or $r.rows.Count -eq 0) { break }
+            $marca = ($r.rows[0] | ConvertTo-Json -Compress -Depth 3)
+            if ($off -gt 0 -and $marca -eq $primeira) { break }   # o portal ignorou a pagina: ja leu tudo
+            if ($off -eq 0) { $primeira = $marca }
+            foreach ($l in $r.rows) { [void]$todas.Add($l) }
+            if ($r.rows.Count -lt 100) { break }
+          }
+          $parte = 0
+          for ($i = 0; $i -lt [math]::Max(1, $todas.Count); $i += 1000) {
+            $pedaco = @($todas | Select-Object -Skip $i -First 1000)
+            [void](Manda @{ inst = $inst; acao = 'lista'; nome = $e[0]; parte = $parte; ultima = ($i + 1000 -ge $todas.Count); linhas = $pedaco }); $parte++
+          }
+          Anota "$($e[0]): $($todas.Count) linhas"; MarcaHoje $e[0]
+        }
+      }
+    } else { Anota 'listas extras: o Nosso Time ainda nao recebe (entram no ar com as telas novas)' }
+    Set-Content -Path (Join-Path $pasta 'ultima-leitura.txt') -Value (Get-Date -Format 'yyyy-MM-dd HH:mm') -Encoding ascii
+    Anota "terminou em $([math]::Round(((Get-Date) - $t0).TotalMinutes, 1)) min"
+  } catch {
+    Anota "falhou: $($_.Exception.Message)"
+  } finally { $trava.ReleaseMutex() }
 }
+
+if ($UmCiclo) { Ciclo; exit 0 }
+if ($AoLigar) { Start-Sleep -Seconds 90 }   # ao ligar o computador, espera a internet subir
+Ciclo
+Garante-Ciclos

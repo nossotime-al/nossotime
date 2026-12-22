@@ -33,6 +33,8 @@ const diario = require('./pente-fino-diario')
 const sigpub = require('./pente-fino-sigpub')
 const entradaPc = require('./pente-fino-entrada')
 const tce = require('./pente-fino-tce')
+const filtroMod = require('./pente-fino-filtro')
+const curvaMod = require('./pente-fino-curva')
 
 const BASE = 'https://pncp.gov.br/api'
 const CGU = 'https://portaldatransparencia.gov.br/download-de-dados'
@@ -352,13 +354,15 @@ function recortar(pf, area) {
   if (area === null) return pf
   const itens = pf.itens.filter((i) => i.area === area)
   // os gastos por tipo são do governo ou da prefeitura inteira: o secretário não vê (regra do dono: só a pasta dele)
-  return { ...pf, itens, resumo: resumir(itens), gastos: null, recorte: area }
+  return { ...pf, itens, resumo: resumir(itens), gastos: null, filtro: null, curva: null, sem_regra: null, recorte: area } // robô de filtro, fora da curva e sem regra: do governo inteiro, só o chefe
 }
 
 /* ---------- Coleta (roda junto da coleta diária, fonte pente_fino) ---------- */
 async function coletarPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agora = Date.now() }) {
   const ate = Date.now() + prazoMs
-  const cache = (await db.ref(`pentefino_cache/${inst}`).get()).val() || {}
+  // 22/12 (filtro forte): só as partes do cache que a rodada usa aqui; os itens por dia, as listas e o Diário são lidos por quem usa
+  const cache = {}
+  await Promise.all(['meses', 'compras', 'vencedores', 'portal_pagos', 'portal_credor'].map(async (k) => { cache[k] = (await db.ref(`pentefino_cache/${inst}/${k}`).get()).val() }))
   const meses = cache.meses || {}
   const compras = cache.compras || {}
   const vencedores = cache.vencedores || {}
@@ -449,7 +453,16 @@ async function coletarPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agora
   const vigia = portal.vigia(pt, vigiaAntes)
   const vigiaDio = dio ? diario.vigiaDiario(dio, (await db.ref(`pentefino/${inst}/diario`).get()).val()) : null
   const eleicaoMun = anoDeEleicao(hoje.getUTCFullYear(), lugar.tipo) ? diaEleicao(hoje.getUTCFullYear()).toISOString().slice(0, 10) : null
-  const doPortal = portal.comprasDoPortal(ptUso, lugar, { eleicao: eleicaoMun, contratadosPncp: Object.values(vencedores).flatMap((v) => v.res || []) })
+  // 3c) robô de filtro (dono 22/12: "Pode montar"; filtro forte aprovado no mesmo dia): o que o portal mostra a mais (tipo de
+  // despesa, pagamentos por empresa e subelemento, contratações diretas, usos de ata e o objeto dos contratos). Roda sobre tudo
+  // o que está guardado desde dez/2025 a cada rodada (rever o passado). Cada caso fica numa aba só (pente-fino-filtro.js).
+  let filtro = null
+  try {
+    const lf = await entradaPc.leituraDoFiltro(db, inst)
+    filtro = { ...filtroMod.filtrar({ ...(lf || {}), contratos: ptUso.contratos || [] }, lugar, { agora }), ...(lf ? { lido_em: lf.em, listas: lf.listas || {} } : {}) }
+    console.log(`[pente_fino] robô de filtro de ${lugar.nome}: ${filtro.absurdos.length} gastos absurdos, ${filtro.curva.length} tipos de gasto fora da curva, ${filtro.mesa.length} para a Mesa (${filtro.meses} meses de tipos, ${filtro.meses_itens} de itens, ${filtro.contratos} contratos, ${filtro.diretas} contratações diretas, ${filtro.atas} usos de ata)`)
+  } catch (x) { console.log(`[pente_fino] robô de filtro de ${lugar.nome} não rodou: ${curto(x.message, 160)}`) }
+  const doPortal = portal.comprasDoPortal(ptUso, lugar, { eleicao: eleicaoMun, contratadosPncp: Object.values(vencedores).flatMap((v) => v.res || []), filtroMesa: filtro ? filtro.mesa : [] })
   if (pt && pt.ok && pt.pagos) await db.ref(`pentefino_cache/${inst}/portal_pagos`).set(JSON.parse(JSON.stringify(pt.pagos)))
   // 4) empresas punidas (CEIS e CNEP do dia), só dos CNPJs que venceram
   const cnpjs = new Set(Object.values({ ...vencedores, ...doPortal.vencedores }).flatMap((v) => (v.res || []).map((r) => r.cnpj)))
@@ -472,6 +485,30 @@ async function coletarPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agora
   const comAlerta = itens.filter((i) => i.flags.length).sort((a, b) => b.risco - a.risco || b.valor - a.valor)
   const maiores = itens.filter((i) => !i.flags.length).sort((a, b) => b.valor - a.valor).slice(0, 40)
   const guardar = [...comAlerta.slice(0, 600), ...maiores].map(({ cnpj: _c, ano: _a, seq: _s, estimado: _e, homologado: _h, amparo_txt: _t, ...i }) => i)
+  // 6b) Fora da curva pelo portal (mês fora do ritmo, empresa que disparou, empresa nova grande; 2 vezes e R$ 50 mil) e o
+  // cruzamento do calendário (dezembro e perto da eleição). Nada se repete: a Mesa ganha das outras abas.
+  const pertoDaEleicao = (mes) => {
+    const ano = Number(mes.slice(0, 4)), m = Number(mes.slice(5, 7))
+    if (!anoDeEleicao(ano, lugar.tipo)) return false
+    const dia = diaEleicao(ano).getTime()
+    return Date.UTC(ano, m - 1, 1) <= dia && Date.UTC(ano, m, 0) >= dia - 92 * 864e5
+  }
+  const naMesa = portal.empresasComCaso(comAlerta.map((i) => i.fornecedor))
+  const contratoNaMesa = new Set(comAlerta.filter((i) => /^portal-/.test(String(i.id))).map((i) => String(i.id).slice(7)))
+  let curva = null
+  try {
+    const fc = curvaMod.foraDaCurva(ptUso.pagos || {}, comAlerta, lugar, { agora })
+    curva = { ...fc, itens: curvaMod.marcarCalendario(fc.itens, pertoDaEleicao).filter((c) => !c.credor || !naMesa(c.credor)) }
+  } catch (x) { console.log(`[pente_fino] fora da curva de ${lugar.nome} não rodou: ${curto(x.message, 160)}`) }
+  let semRegra = null
+  if (filtro) {
+    filtro.curva = curvaMod.marcarCalendario(filtro.curva, pertoDaEleicao)
+    // gasto absurdo de empresa ou contrato que já está na Mesa não se repete (fornecedor que não combina: a empresa inteira)
+    filtro.absurdos = filtro.absurdos.filter((a) => !(a.contrato && contratoNaMesa.has(String(a.contrato))) && !(a.regra === 'fornecedor' && naMesa(a.credor)))
+  }
+  try { semRegra = portal.semRegra(ptUso, { itensMesa: itens, curva: (curva && curva.itens) || [], absurdos: (filtro && filtro.absurdos) || [] }) } catch (x) { console.log(`[pente_fino] lista sem regra de ${lugar.nome} não rodou: ${curto(x.message, 160)}`) }
+  // todo caso das abas novas com código estável e único no cliente
+  { const vistos = new Set(); for (const l of [filtro && filtro.absurdos, filtro && filtro.curva, filtro && filtro.mesa, curva && curva.itens, semRegra && semRegra.itens]) if (l) filtroMod.codigosUnicos(l, vistos) }
   const pf = {
     lugar: { tipo: lugar.tipo, nome: lugar.nome, uf: lugar.uf },
     resumo: resumir(itens), itens: guardar, gastos, portal: vigia, diario: vigiaDio, tce: tceL ? diario.vigiaDiario(tceL, (await db.ref(`pentefino/${inst}/tce`).get()).val()) : null,
@@ -479,7 +516,7 @@ async function coletarPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agora
     fonte: `Portal Nacional de Contratações Públicas (PNCP), CGU (CEIS e CNEP), Tesouro Nacional (Siconfi)${vigia ? ' e ' + vigia.nome : ''}`,
     periodo: 'desde dezembro de 2025', inicio: portal.INICIO_HISTORICO, coletado_em: Date.now(),
     aviso: 'Os alertas são sinais para conferir, não acusação. Cada um diz de onde saiu. O PNCP só mostra o que o órgão publicou lá.',
-    ...(semCgu ? { aviso_cgu: semCgu } : {}), ...(parcial ? { parcial: true } : {}),
+    ...(semCgu ? { aviso_cgu: semCgu } : {}), ...(parcial ? { parcial: true } : {}), ...(filtro ? { filtro } : {}), ...(curva ? { curva } : {}), ...(semRegra ? { sem_regra: semRegra } : {}),
   }
   await db.ref(`pentefino/${inst}`).set(JSON.parse(JSON.stringify(pf)))
   // resumo no fim do registro da coleta (22/12: as linhas do portal sumiam no meio do registro)
