@@ -181,6 +181,8 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   // mesmos poderes do Governador/Prefeito (todas as secretarias, todos os dados públicos, comandos e avisos para todas)
   const [govOrg, setGovOrg] = useState('')
   useEffect(() => escutarOrgGovernanca(setGovOrg), [])
+  const [gabOrg, setGabOrg] = useState('')
+  useEffect(() => escutarOrgGabinete(setGabOrg), [])
   const governanca = Boolean(govOrg) && perfilGovernanca(eu.tipo) && !eu.dono && (eu.visita ? eu.visita === govOrg : ORG === govOrg)
   definirGovernanca(governanca)
   const doGabinete = ehGabinetePrefeito(eu.tipo) || governanca
@@ -189,10 +191,13 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   // inteiro (município ou estado); o Secretário vê só a área da secretaria dele. Igual ao escopoDe de functions/ia.js e à
   // regra de analises_ia/todas (gabinete da instituição ou dono).
   // pacotão item 4 (dono 21/12): secretaria comum vê só a própria pasta, mesmo quando o nome não bate com uma área
-  const areaDados = doGabinete || Boolean(eu.dono) ? null : areaDaPasta(nomeOrg, ORG)
+  // Dono 22/12: o Time ADM entrando numa secretaria vê o que a secretaria vê (só a pasta); o lugar inteiro, só no
+  // Gabinete do Governador/Prefeito ou na super secretaria. Antes a conta do dono contava como topo em qualquer secretaria.
+  const admNoTopo = Boolean(eu.dono) && (ORG === gabOrg || ORG === govOrg)
+  const areaDados = doGabinete || admNoTopo ? null : areaDaPasta(nomeOrg, ORG)
   // Sugestão 22: metas nos Dados. Gabinete do Prefeito, super secretaria e o dono põem as de todas as pastas; o Secretário,
   // só as da área dele (igual à regra de instituicoes_extensoes/{inst}/metas); os outros só olham.
-  const podeMetas = doGabinete || Boolean(eu.dono) ? 'todas' as const : eu.tipo === 'secretario' && areaDados ? 'pasta' as const : null
+  const podeMetas = doGabinete || admNoTopo ? 'todas' as const : eu.tipo === 'secretario' && areaDados ? 'pasta' as const : null
   // Modo Prefeitura: o Gabinete da prefeitura (marcado pelo dono) vê todas as secretarias
   const [marcadoGab, setGabinete] = useState(false)
   // Prefeito, Vice e Gabinete do Prefeito veem todas as secretarias (perfis fixos, regra do dono 30/11)
@@ -217,8 +222,6 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   useEffect(() => escutarFixados(setFixados), [])
   const [modeloAviso, setModeloAviso] = useState(lerModeloAviso)
   useEffect(() => { const f = () => setModeloAviso(lerModeloAviso()); addEventListener('nt-aviso', f); return () => removeEventListener('nt-aviso', f) }, [])
-  const [gabOrg, setGabOrg] = useState('')
-  useEffect(() => escutarOrgGabinete(setGabOrg), [])
   // B2-18: quem cuida da antessala do chefe (convite ou Time ADM); o Gabinete do chefe e o dono também abrem a tela
   const [minhaAntessala, setMinhaAntessala] = useState(false)
   useEffect(() => escutarMinhaAntessala(eu.id, setMinhaAntessala), [eu.id])
@@ -323,11 +326,11 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   else if (rota === 'avisos' && enviaAvisos) tela = <AvisosTela eu={eu} cargo={cargoAviso} secretarias={doGabineteNoOrgao ? secs : []} gabineteOrg={gabOrg} />
   else if (rota === 'prefeitura' && modoPrefeitura) tela = <Prefeitura orgaos={orgaos} trocar={trocar} />
   else if (rota === 'prefeitura' && minhaSec) tela = <Secretaria s={{ org: ORG, nome: nomeOrg }} itens={itens} unidades={un.nome} />
-  else if (rota === 'premium' && (veTudo || gabinete)) tela = <Painel eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} premium veTudo={veTudo} />
+  else if (rota === 'premium' && (veTudo || gabinete)) tela = <Painel area={areaDados} eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} premium veTudo={veTudo} />
   // Central de monitoramento (dono 21/12): #painel/central, entre a página 3 e os dados
-  else if (rota === 'painel' && arg === 'central') tela = <Painel key="pg-central" pagina={PAGINA_CENTRAL} eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} veTudo={veTudo} nomeOrg={nomeOrg} todas={modoPrefeitura} dados={paginasDados} />
-  else if (rota === 'painel2' || (rota === 'painel' && Number(arg) > 1)) tela = <Painel key={'pg' + (rota === 'painel2' ? 2 : Number(arg))} pagina={rota === 'painel2' ? 2 : Math.min(3 + (paginasDados?.fontes.length ?? 0), Number(arg))} eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} veTudo={veTudo} nomeOrg={nomeOrg} todas={modoPrefeitura} dados={paginasDados} />
-  else tela = <Painel eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} veTudo={veTudo} nomeOrg={nomeOrg} todas={modoPrefeitura} dados={paginasDados} />
+  else if (rota === 'painel' && arg === 'central') tela = <Painel key="pg-central" area={areaDados} pagina={PAGINA_CENTRAL} eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} veTudo={veTudo} nomeOrg={nomeOrg} todas={modoPrefeitura} dados={paginasDados} />
+  else if (rota === 'painel2' || (rota === 'painel' && Number(arg) > 1)) tela = <Painel area={areaDados} key={'pg' + (rota === 'painel2' ? 2 : Number(arg))} pagina={rota === 'painel2' ? 2 : Math.min(3 + (paginasDados?.fontes.length ?? 0), Number(arg))} eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} veTudo={veTudo} nomeOrg={nomeOrg} todas={modoPrefeitura} dados={paginasDados} />
+  else tela = <Painel area={areaDados} eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} veTudo={veTudo} nomeOrg={nomeOrg} todas={modoPrefeitura} dados={paginasDados} />
   if (['caixa', 'reunioes', 'reuniao', 'item', 'chat', 'ajustes', 'adm', 'avisos', 'prefeitura', 'complementos', 'ranking', 'historico'].includes(rota)) tela = <Arrastavel key={rota} chave={'tela:' + rota}>{tela}</Arrastavel>
   // Telas que já têm o próprio botão de tela cheia: painel (páginas), Dados públicos e Todas as secretarias
   const qtdLixeira = useQtdLixeira()

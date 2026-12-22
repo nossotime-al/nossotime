@@ -425,9 +425,20 @@ function enxuto(v, prof = 0) {
  * (governanca_org), o dono e a equipe do Time ADM: veem o lugar inteiro ('todas'). Secretário: só a área da secretaria dele.
  * O app manda o escopo que está mostrando ('pedido'); o topo pode pedir a área do órgão, mas 'todas' só vale para o topo.
  */
+/** Entrada do Time ADM no cliente (marca "espelho" com adm): true se o órgão é o Gabinete do Governador/Prefeito ou a
+ *  super secretaria (vê o lugar inteiro), false nas outras secretarias (só a pasta). null quando não é essa entrada. */
+async function admNoCliente(db, u, inst, org) {
+  const e = u && u.espelho
+  if (!e || typeof e !== 'object' || e.adm !== true) return null
+  const [gab, gov] = await Promise.all([db.ref(`instituicoes/${inst}/config/gabinete_org`).get(), db.ref(`instituicoes/${inst}/config/governanca_org`).get()])
+  return org === gab.val() || org === gov.val()
+}
 async function ehTopoDados(u, inst, org) {
-  if (u.email === DONO && u.email_verified) return true
   const db = admin.database()
+  // Dono 22/12: o Time ADM dentro de um cliente vê como a secretaria; topo só no gabinete ou na super secretaria
+  const adm = await admNoCliente(db, u, inst, org)
+  if (adm != null) return adm
+  if (u.email === DONO && u.email_verified) return true
   if ((await db.ref(`timeadm_admins/${u.uid}/ativo`).get()).val() === true) return true
   if ((await db.ref(`instituicoes/${inst}/gabinete/${u.uid}`).get()).exists()) return true
   const m = (await db.ref(`instituicoes/${inst}/orgaos/${org}/membros/${u.uid}`).get()).val()
@@ -696,4 +707,4 @@ functions.http('ia', async (req, res) => {
   }
 })
 
-module.exports = { gemini, comLimite, QUADROS, BLOCOS_QUADRO, FONTES_BANCO, lerJson, dadosDoQuadro, analiseDados, iaBanco }
+module.exports = { admNoCliente, gemini, comLimite, QUADROS, BLOCOS_QUADRO, FONTES_BANCO, lerJson, dadosDoQuadro, analiseDados, iaBanco }
