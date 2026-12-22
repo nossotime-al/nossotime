@@ -3636,7 +3636,7 @@ teste('pente-fino: robô de filtro acha luxo, fora da função, tipo de gasto qu
   const { filtrar } = require('./pente-fino-filtro')
   const tipos = {}
   for (const m of ['2025-12', '2026-01', '2026-02', '2026-03', '2026-04', '2026-05']) tipos[m] = [
-    ['SECRETARIA DA FAZENDA', 'MATERIAL DE CONSUMO', 'BRINQUEDOS E INFLAVEIS', 5000],
+    ['SECRETARIA DA FAZENDA', 'MATERIAL DE CONSUMO', 'BRINQUEDOS E INFLAVEIS', 9000],
     ['GABINETE DO GOVERNADOR', 'MATERIAL DE CONSUMO', 'GENEROS ALIMENTICIOS  BEBIDAS ALCOOLICAS', 8000],
     ['SECRETARIA DA SAUDE', 'OUTROS SERVICOS DE TERCEIROS  PESSOA JURIDICA', 'LOCACAO DE VEICULOS', m === '2026-03' ? 2000000 : 200000],
     ['SECRETARIA DE EDUCACAO', 'MATERIAL DE CONSUMO', 'BRINQUEDOS E INFLAVEIS', 9000],
@@ -3648,8 +3648,8 @@ teste('pente-fino: robô de filtro acha luxo, fora da função, tipo de gasto qu
   const atas = ['A', 'B', 'C', 'D', 'E'].map((o) => ({ ano: '2026', numero_pregao: '12/2026', objeto: 'MATERIAL DE EXPEDIENTE', orgao__sigla: o }))
   const r = filtrar({ tipos, diretas, atas }, { tipo: 'estado' }, { agora: Date.parse('2026-06-15T12:00:00Z') })
   ok(r.absurdos.some((a) => a.regra === 'funcao' && /FAZENDA/.test(a.orgao)) && !r.absurdos.some((a) => a.regra === 'funcao' && /EDUCACAO/.test(a.orgao)), 'brinquedo na Fazenda é fora da função; na Educação não')
-  ok(r.absurdos.some((a) => a.regra === 'luxo' && /BEBIDAS ALCOOLICAS/.test(a.titulo)), 'bebida alcoólica no tipo de despesa é luxo')
-  ok(r.absurdos.some((a) => a.regra === 'luxo' && /LAGOSTA/.test(a.titulo) && a.fonte === 'contratação direta'), 'lagosta no objeto da contratação direta é luxo')
+  // dono 22/12 ("não valendo só a palavra"; "Segue assim"): palavra sozinha não vira gasto absurdo
+  ok(!r.absurdos.some((a) => a.regra === 'luxo') && !r.absurdos.some((a) => /BEBIDAS ALCOOLICAS|LAGOSTA/.test(a.titulo)), 'bebida alcoólica e lagosta só pela palavra não viram gasto absurdo')
   ok(!r.absurdos.some((a) => /VINHOS/.test(a.titulo)), 'contratação de 2019 não entra (só desde dez/2025)')
   ok(r.curva.length === 1 && r.curva[0].vezes >= 9 && /mar\/2026/.test(r.curva[0].titulo), 'tipo de gasto que disparou num mês vai para o Fora da curva')
   ok(!r.curva.some((a) => /APOSENTADORIAS/.test(a.titulo)), 'aposentadoria, salário e dívida não são compra: não entram no "disparou"')
@@ -3999,9 +3999,9 @@ teste('pente-fino: filtro forte (dono 22/12): objeto do contrato, empresa, quant
   ]
   const r = fl.filtrar({ tipos, itens, contratos }, lugar, { agora })
   const ab = (re, regra) => r.absurdos.filter((a) => (!regra || a.regra === regra) && re.test(`${a.titulo} ${a.credor || ''}`))
-  ok(ab(/CESTAS NATALINAS/, 'luxo').length === 1 && ab(/CESTAS NATALINAS/)[0].fonte === 'contrato' && ab(/CESTAS NATALINAS/)[0].contrato === '1', 'cesta natalina no objeto do contrato é luxo (fonte contrato, com o número do contrato)')
+  ok(!ab(/CESTAS NATALINAS/).length && !ab(/./, 'luxo').length, 'cesta natalina só pela palavra não vira gasto absurdo (dono 22/12: "não valendo só a palavra")')
   ok(ab(/HELICOPTERO PARA TRANSPORTE/, 'funcao').length === 1 && !ab(/HELICOPTERO PARA RESGATE/).length, 'helicóptero na Fazenda é fora da função; na Polícia Militar não')
-  ok(ab(/ABADAS/).length === 1 && ab(/ABADAS/)[0].regra === 'luxo', 'abadá na Fazenda: um cartão só (luxo), sem repetir como fora da função')
+  ok(ab(/ABADAS/).length <= 1 && !ab(/ABADAS/, 'luxo').length, 'abadá na Fazenda: no máximo um cartão, nunca pela palavra sozinha')
   ok(!ab(/RELOGIO DE PONTO/).length && !ab(/VINHOS/).length, 'relógio de ponto não é luxo; contrato de antes de dez/2025 não entra')
   ok(ab(/./, 'preco').length === 1 && ab(/./, 'preco')[0].contrato === '16' && /por unidade/.test(ab(/./, 'preco')[0].detalhe) && ab(/./, 'preco')[0].comparados === 6, 'preço por unidade 5 vezes o normal do mesmo item vira gasto absurdo')
   ok(ab(/./, 'quantidade').length === 1 && ab(/./, 'quantidade')[0].contrato === '17', 'quantidade 10 vezes o normal do mesmo item vira gasto absurdo')
@@ -4073,7 +4073,7 @@ teste('pente-fino: filtro forte (dono 22/12): objeto do contrato, empresa, quant
   ok(fl.idDe('x'.repeat(300)).length <= 120, 'código longo é cortado com um resumo')
   // a rodada liga tudo e o secretário da pasta não vê
   const src = require('fs').readFileSync(__dirname + '/pente-fino.js', 'utf8')
-  ok(/filtroMod\.filtrar\(\{ \.\.\.\(lf \|\| \{\}\), contratos: ptUso\.contratos \|\| \[\] \}/.test(src) && /filtroMesa: filtro \? filtro\.mesa : \[\]/.test(src) && /curvaMod\.foraDaCurva\(ptUso\.pagos/.test(src) && /marcarCalendario\(fc\.itens, pertoDaEleicao\)/.test(src) && /portal\.semRegra\(ptUso/.test(src) && /sem_regra: semRegra/.test(src) && /curva: null, sem_regra: null, recorte: area/.test(src), 'a rodada roda o filtro (Estado e Maceió), a curva, o calendário e a lista sem regra; pasta não vê')
+  ok(/filtroMod\.filtrar\(\{ \.\.\.\(lf \|\| \{\}\), contratos: ptUso\.contratos \|\| \[\], pncp: \{ proprios, referencia, pagos: pagosEscala/.test(src) && /filtroMesa: filtro \? filtro\.mesa : \[\]/.test(src) && /curvaMod\.foraDaCurva\(ptUso\.pagos/.test(src) && /marcarCalendario\(fc\.itens, pertoDaEleicao\)/.test(src) && /portal\.semRegra\(ptUso/.test(src) && /sem_regra: semRegra/.test(src) && /curva: null, sem_regra: null, recorte: area/.test(src), 'a rodada roda o filtro (Estado e Maceió), a curva, o calendário e a lista sem regra; pasta não vê')
   ok(src.indexOf('filtroMod.filtrar(') < src.indexOf('portal.comprasDoPortal(ptUso'), 'o filtro roda antes da Mesa para os casos dele entrarem nela')
   // Maceió: sem a leitura dia a dia, a regra de antes continua (muitos pagamentos pequenos)
   const credor = (n, valor) => ({ credor: 'X', valor, n, ugs: new Map([['A', valor]]), meses: new Map() })
@@ -4179,6 +4179,31 @@ teste('robô do computador se atualiza sozinho só com versão assinada (dono 22
   const gk = fs.readFileSync(__dirname + '/../robo-computador/gerar-chave.bat', 'utf8')
   const gps = Buffer.from(gk.match(/-EncodedCommand (\S+)/)[1], 'base64').toString('utf16le')
   assert.ok(/ToXmlString\(\$true\)/.test(gps) && /Clipboard\]::SetText\(\$privada\)/.test(gps) && !/Write-Host[^\n]*\$privada|WriteAllText\([^\n]*\$privada|Out-File/.test(gps), 'a chave secreta só vai para a área de transferência, nunca para a tela ou arquivo')
+})
+
+teste('pente-fino: compra fora da escala do órgão com o histórico do dinheiro (dono 22/12: "30 mil rosas por R$ 1 milhão", "Segue assim")', async () => {
+  const fl = require('./pente-fino-filtro')
+  const agora = Date.parse('2026-12-22T12:00:00Z')
+  const C = (id, sec, dia, estimado, homologado) => ({ id, sec_nome: sec, dia, estimado, homologado, modalidade: 'Pregão - Eletrônico', cnpj: '12345678000199', ano: 2026, seq: Number(id.slice(1)) })
+  const compras = { c1: C('c1', 'Secretaria de Cultura', '2026-11-10', 1e6, 1e6), c2: C('c2', 'Secretaria de Saúde', '2026-02-01', 152e6, 152e6), c3: C('c3', 'Agência Reguladora', '2026-11-01', 31e6, 1.3e6), c4: C('c4', 'Secretaria de Turismo', '2026-03-01', 9e5, 9e5) }
+  const vencedores = { c1: { itens: [{ q: 30000, vu: 33.3, d: 'Rosa vermelha natural' }], res: [{ nome: 'Flora Ltda' }] }, c2: { itens: [{ q: 19000000, vu: 8, d: 'Água mineral sem gás' }], res: [{ nome: 'O Amigão Ltda' }] },
+    c3: { itens: [{ q: 4950000, vu: 6.02, d: 'Impressão de jornal' }], res: [{ nome: 'Cepal' }] }, c4: { itens: [{ q: 2000, vu: 450, d: 'Rosa vermelha natural' }], res: [{ nome: 'Rosas SA' }] } }
+  const proprios = fl.itensDoPncp(compras, vencedores)
+  const ref = [...proprios, ...[1, 2, 3, 4, 5].flatMap((k) => [{ k: 'rosa vermelha', q: 200 + k, vu: 5 + k / 10 }, { k: 'agua mineral', q: 1000 + k, vu: 8 }, { k: 'impressao jornal', q: 500 + k, vu: 6 }])]
+  const pagos = { '2026-05': { linhas: [{ credor: 'O AMIGAO LTDA', ug: 'SAUDE', valor: 20000 }] }, '2026-03': { linhas: [{ credor: 'ROSAS SA', ug: 'TURISMO', valor: 900000 }] } }
+  const r = fl.foraDaEscala({ proprios, referencia: ref, pagos, chaveCredor: (n) => fl.sem(n).replace(/\b(ltda|sa)\b/g, '').trim() }, { agora })
+  const por = (re) => r.achados.find((a) => re.test(a.titulo))
+  assert.ok(por(/Rosa/) && por(/Rosa/).pe === 'contratado' && /30\.000 unidades/.test(por(/Rosa/).detalhe) && por(/Rosa/).regra === 'escala', '30 mil rosas de R$ 1 milhão contratadas: quantidade fora da escala, com o pé do dinheiro')
+  const t = r.achados.find((a) => a.orgao === 'Secretaria de Turismo')
+  assert.ok(t && t.pe === 'pago' && t.pago === 900000 && t.pagos_meses.length === 1 && /vezes o preço normal/.test(t.detalhe), 'rosa a R$ 450 já paga: preço fora do normal, com cada mês pago')
+  assert.ok(!por(/Água/) && !por(/jornal/) && r.nao_bate === 2, 'número do PNCP que não bate com o contratado ou com o que foi pago não vira gasto absurdo (água de 19 milhões, jornal de 4,95 milhões)')
+  assert.ok(!fl.itensDoPncp({ x: C('x1', 'S', '2026-11-01', 1e8, 1e8) }, { x: { itens: [{ q: 1, vu: 1e8, d: 'Obras civis públicas' }, { q: 50, vu: 1e6, d: 'Serviço de manutenção predial' }], res: [{ nome: 'A' }] } }).length, 'obra e serviço não entram na comparação por unidade')
+  const f = fl.filtrar({ contratos: [{ objeto: 'AQUISICAO DE MEDICAMENTOS', orgao: 'Outros órgãos', valor: 28.59, credor: 'X', assinado: '2026-05-01' }, { objeto: 'LOCAÇÃO DO IMÓVEL NA RUA 10 DE NOVEMBRO, 256', orgao: 'SECRETARIA DE RESSOCIALIZACAO', valor: 241650, credor: 'Y', assinado: '2026-05-01' }] }, { tipo: 'municipio' }, { agora })
+  assert.ok(!f.absurdos.length, 'órgão desconhecido e preço de item lido como valor do contrato não viram fora da função (Maceió 22/12); endereço não é quantidade')
+  assert.ok(!fl.quantidadeDoObjeto('IMPLANTAÇÃO DE VIAS DUPLAS DA RODOVIA AL-101 NORTE') && !fl.quantidadeDoObjeto('LOCAÇÃO DO IMÓVEL NA RUA 10 DE NOVEMBRO, 256'), '"AL-101" e "Rua 10 de Novembro" não são quantidade')
+  const src = require('fs').readFileSync(__dirname + '/pente-fino.js', 'utf8'), tela = require('fs').readFileSync(__dirname + '/../src/telas/PenteFino.tsx', 'utf8')
+  assert.ok(/pentefino_referencia\/\$\{inst\}/.test(src) && /chaveCredor: portal\.chaveCredor/.test(src), 'a rodada compara com os itens de todos os clientes e cruza com os pagamentos')
+  assert.ok(/escala: 'Fora da escala do órgão'/.test(tela) && /Pagamentos à empresa desde a compra/.test(tela) && /'Em que pé está'/.test(tela), 'a tela mostra em que pé está o dinheiro e cada mês pago')
 })
 
 ;(async () => {

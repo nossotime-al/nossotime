@@ -386,6 +386,7 @@ button.pf-big { margin: 8px 0 2px; }
 :is(.pf-ab-c, .pf-ab-caso).funcao { --c: color-mix(in oklch, var(--acento) 58%, var(--pf-g)); }
 :is(.pf-ab-c, .pf-ab-caso).preco { --c: var(--pf-g); }
 :is(.pf-ab-c, .pf-ab-caso).quantidade { --c: var(--pf-a); }
+:is(.pf-ab-c, .pf-ab-caso).escala { --c: var(--pf-g); }
 :is(.pf-ab-c, .pf-ab-caso).fornecedor { --c: var(--acento); }
 .pf-ab-c { position: relative; display: grid; grid-template-rows: auto auto auto 1fr auto; gap: 6px; padding: 24px 24px 16px; border-radius: 18px; background: var(--cartao); border: 1px solid var(--linha); min-width: 0; overflow: hidden; transition: border-color .18s, transform .18s; }
 .pf-ab-c::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 5px; background: var(--c); }

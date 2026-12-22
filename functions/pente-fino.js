@@ -439,7 +439,14 @@ async function coletarPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agora
   let filtro = null
   try {
     const lf = await entradaPc.leituraDoFiltro(db, inst)
-    filtro = { ...filtroMod.filtrar({ ...(lf || {}), contratos: ptUso.contratos || [] }, lugar, { agora }), ...(lf ? { lido_em: lf.em, listas: lf.listas || {} } : {}) }
+    // compra fora da escala (dono 22/12: "30 mil rosas por R$ 1 milhão"; "Segue assim"): os itens do PNCP deste cliente,
+    // comparados com os de todos os clientes (pentefino_referencia), e o que foi pago à empresa vencedora (portal_pagos)
+    const proprios = filtroMod.itensDoPncp(compras, vencedores, chave)
+    await db.ref(`pentefino_referencia/${inst}`).set({ em: Date.now(), itens: proprios.map((x) => [x.k, x.q, Math.round(x.vu * 100) / 100]) })
+    const refs = (await db.ref('pentefino_referencia').get()).val() || {}
+    const referencia = Object.values(refs).flatMap((r) => ((r && r.itens) || []).map(([k, q, vu]) => ({ k, q, vu })))
+    const pagosEscala = (ptUso && ptUso.pagos) || (await db.ref(`pentefino_cache/${inst}/portal_pagos`).get()).val() || {}
+    filtro = { ...filtroMod.filtrar({ ...(lf || {}), contratos: ptUso.contratos || [], pncp: { proprios, referencia, pagos: pagosEscala, chaveCredor: portal.chaveCredor } }, lugar, { agora }), ...(lf ? { lido_em: lf.em, listas: lf.listas || {} } : {}) }
     console.log(`[pente_fino] robô de filtro de ${lugar.nome}: ${filtro.absurdos.length} gastos absurdos, ${filtro.curva.length} tipos de gasto fora da curva, ${filtro.mesa.length} para a Mesa (${filtro.meses} meses de tipos, ${filtro.meses_itens} de itens, ${filtro.contratos} contratos, ${filtro.diretas} contratações diretas, ${filtro.atas} usos de ata)`)
   } catch (x) { console.log(`[pente_fino] robô de filtro de ${lugar.nome} não rodou: ${curto(x.message, 160)}`) }
   const doPortal = portal.comprasDoPortal(ptUso, lugar, { eleicao: eleicaoMun, contratadosPncp: Object.values(vencedores).flatMap((v) => v.res || []), filtroMesa: filtro ? filtro.mesa : [] })
