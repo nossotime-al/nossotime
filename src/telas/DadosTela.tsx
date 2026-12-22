@@ -570,8 +570,8 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
             Dono 22/12: a análise é um botão só, no topo (antes era uma faixa que repetia a mesma informação do botão).
             Transferências, Convênios e Benefícios põem a deles aqui pelo CabecaDado. */}
         <div className="dp-cab-analise" ref={setLugarAnalise}>
-          {!lista && !(saude && itemSaude) && !['transferencias', 'convenios', 'beneficios'].includes(atual) && <BotoesAnalise key={atual} quadro={atual} nomeQuadro={nomeFonte} area={area} ir={ir} />}
-          {!lista && saude && itemSaude && <BotoesAnalise key={itemSaude} quadro={'datasus_' + itemSaude} nomeQuadro={nomeSaude} area={area} ir={ir} />}
+          {!lista && <>{!(saude && itemSaude) && !['transferencias', 'convenios', 'beneficios'].includes(atual) && <BotoesAnalise key={atual} quadro={atual} nomeQuadro={nomeFonte} area={area} ir={ir} />}
+          {saude && itemSaude && <BotoesAnalise key={itemSaude} quadro={'datasus_' + itemSaude} nomeQuadro={nomeSaude} area={area} ir={ir} />}</>}
         </div>
         <div className="dp-cab-acoes">
           {!lista && <><button className={'dp-bt' + (atualizando.startsWith('Buscando') ? ' girando' : '')} onClick={() => void atualizar()} aria-label="Atualizar agora" title={'Atualizar agora. ' + AJUDA['atualizar-dados']}><Icone n="atualizar" t={19} /></button>

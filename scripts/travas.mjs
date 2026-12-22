@@ -1330,7 +1330,7 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
 {
   const tela = ler('src/telas/DadosTela.tsx'), fed = ler('src/telas/RecursosFederais.tsx'), ia = ler('functions/ia.js')
   trava('Análise em todo painel de Dados públicos (Metas, Saúde e páginas federais inclusive)',
-    /\{!lista && !\(saude && itemSaude\) && !\['transferencias', 'convenios', 'beneficios'\]\.includes\(atual\) && <BotoesAnalise/.test(tela)
+    /\{!\(saude && itemSaude\) && !\['transferencias', 'convenios', 'beneficios'\]\.includes\(atual\) && <BotoesAnalise/.test(tela)
     && ['transferencias', 'convenios', 'beneficios'].every((q) => fed.includes(`<AnalisePagina quadro="${q}"`)))
   trava('Análise: função ia conhece Metas, diz seus quadros e explica quadro desconhecido com código',
     /QUADROS\.metas = \[/.test(ia) && /tipo === 'quadros'\) return res\.json/.test(ia) && /ainda não tem análise no servidor \(código Q-/.test(ia))
