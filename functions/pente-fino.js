@@ -28,6 +28,7 @@ const { linhasCsv, dataDoArquivo } = require('./cgu-sancoes')
 const { baixarLerApagar } = require('./robo-arquivos')
 const { conferirPin, donoDaSenha } = require('./apagar')
 const { coletarGastos, itemChamaAtencao } = require('./pente-fino-gastos')
+const marcas = require('./pente-fino-marcas')
 const portal = require('./pente-fino-portal')
 const diario = require('./pente-fino-diario')
 const sigpub = require('./pente-fino-sigpub')
@@ -586,7 +587,9 @@ async function tratar(req, res) {
     const v = recortar(pf, c.area)
     // dono 22/12: "Mais explicação do Nosso Time" de um contrato ou despesa, só quando o chefe pede (recorte da pasta vale)
     if (b.explicar != null) return res.json(await explicar(db, b.inst, b.org, v, String(b.explicar), Boolean(b.nova)))
-    return res.json({ ...v, quem: c.quem, area: c.quem === 'pasta' ? c.area : null })
+    // dono 22/12: salvar gasto para monitorar e marcar caso certo ou errado, só no cliente aberto e no recorte de quem pediu
+    if (b.acao != null) return res.json(await marcas.acao(db, { u, inst: b.inst, org: b.org, quem: c.quem, v }, b))
+    return res.json({ ...v, quem: c.quem, area: c.quem === 'pasta' ? c.area : null, ...(await marcas.lerDoCliente(db, b.inst, { quem: c.quem, uid: u.uid, v })) })
   } catch (e) {
     if (!e.codigo) console.error('penteFino', e.message)
     return res.status(e.codigo || 500).json({ erro: e.codigo ? e.message : 'Não deu para abrir agora. Tente de novo em instantes.', ...(e.semPin ? { codigo: 'sem-pin' } : {}) })

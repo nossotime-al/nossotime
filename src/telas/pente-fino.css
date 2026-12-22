@@ -224,3 +224,285 @@ button.pf-row { width: 100%; border-top: 1px solid var(--linha); padding: 9px 0;
 .pf-clique:focus-visible { outline: 2px solid var(--acento); outline-offset: 3px; border-radius: 8px; }
 button.pf-big { margin: 8px 0 2px; }
 .pf-link { text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--acento) 60%, transparent); text-underline-offset: 3px; font-weight: 600; }
+
+/* Mesa de investigação, modelo Triagem (dono 22/12: "Tá poluído" → escolheu "Triagem"): coluna fixa de filtros,
+   tabela limpa e o caso numa gaveta lateral. Pensada para tela grande; no tablet a coluna vai para o topo; no celular só o essencial. */
+.pf-tri { --gav: min(560px, 100vw); grid-template-columns: 250px minmax(0, 1fr); gap: 28px; }
+.pf-tri-l { position: sticky; top: 10px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start; min-width: 0; }
+.pf-tri-l > * { min-width: 0; max-width: 100%; }
+.pf-tri-busca { display: flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 12px; background: var(--campo); border: 1px solid var(--linha); color: var(--suave); }
+.pf-tri-busca:focus-within { border-color: var(--acento); box-shadow: 0 0 0 3px color-mix(in srgb, var(--acento) 22%, transparent); }
+.pf-tri-busca input { flex: 1; width: auto; border: 0; background: transparent; padding: 11px 0; font-size: 14px; color: var(--texto); outline: none; min-width: 0; }
+.pf-tri-nums { display: grid; gap: 10px; }
+.pf-tri-n { --c: var(--pf-n); position: relative; display: grid; justify-items: start; justify-content: start; align-content: center; gap: 2px; text-align: left; padding: 14px 16px 14px 22px; width: 100%; border-radius: 14px; border: 1px solid var(--linha); background: var(--cartao); color: var(--texto); cursor: pointer; transition: border-color .18s, transform .18s, background .18s; min-height: 0; }
+.pf-tri-n::before { content: ''; position: absolute; left: 0; top: 14px; bottom: 14px; width: 4px; border-radius: 0 3px 3px 0; background: var(--c); }
+.pf-tri-n.grave { --c: var(--pf-g); } .pf-tri-n.atencao { --c: var(--pf-a); }
+.pf-tri-n span { font-size: 12.5px; font-weight: 600; color: var(--suave); }
+.pf-tri-n b { font-size: 30px; font-weight: 800; letter-spacing: -.5px; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.pf-tri-n:hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--c) 55%, var(--linha)); }
+.pf-tri-n.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 9%, var(--cartao)); }
+.pf-tri-n.on b { color: var(--c); }
+.pf-tri-n:focus-visible, .pf-tri-p:focus-visible, .pf-tri-it:focus-visible, .pf-gaveta-b:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+.pf-tri-pastas h4 { margin: 4px 0 6px; font-size: 11px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--suave); }
+.pf-tri-p { width: 100%; display: flex; justify-content: space-between; gap: 10px; padding: 7px 10px; min-height: 0; border: 0; border-radius: 9px; background: transparent; color: var(--texto); font-weight: 500; font-size: 13.5px; text-align: left; cursor: pointer; }
+.pf-tri-p span { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-tri-p small { color: var(--suave); font-weight: 600; font-variant-numeric: tabular-nums; }
+.pf-tri-p:hover { background: var(--chip); }
+.pf-tri-p.on { background: color-mix(in srgb, var(--acento) 14%, transparent); color: var(--acento); }
+.pf-tri-p.on small { color: var(--acento); }
+.pf-tri-mais, .pf-tri-tudo { border: 0; background: transparent; color: var(--acento); font-weight: 600; font-size: 13px; padding: 6px 10px; min-height: 0; cursor: pointer; }
+.pf-tri-perb { width: 100%; justify-content: space-between; border-radius: 12px; background: var(--chip); border: 1px solid var(--linha); font-size: 13.5px; }
+.pf-tri-perb svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.pf-tri-per .pf-periodo { margin-top: 8px; display: grid; gap: 6px; }
+.pf-tri-per .pf-periodo label { display: grid; gap: 4px; font-size: 12px; color: var(--suave); }
+.pf-tri-m { min-width: 0; transition: padding-right .25s; }
+.pf-tri-cab { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 12px; }
+.pf-tri-cab h2 { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -.3px; }
+.pf-tri-th, .pf-tri-it { display: grid; grid-template-columns: 50px minmax(0, 1fr) minmax(90px, 150px) minmax(130px, 220px) 104px; gap: 14px; align-items: center; }
+.pf-tri-th { padding: 0 12px 8px; font-size: 10.5px; font-weight: 700; letter-spacing: 1.1px; text-transform: uppercase; color: var(--suave); border-bottom: 1px solid var(--linha); }
+.pf-tri-th span:last-child { text-align: right; }
+.pf-tri-lista { max-height: calc(100vh - 230px); margin-top: 0; padding-right: 2px; }
+.pf-tri-it { margin: 0; padding: 9px 12px; border: 1px solid transparent; border-bottom-color: var(--linha); border-radius: 0; background: transparent; min-height: 0; font-weight: 400; transition: background .15s; }
+.pf-tri-it:hover { background: color-mix(in srgb, var(--chip) 70%, transparent); }
+.pf-tri-it.on { border-radius: 12px; border-color: var(--acento); background: var(--cartao); box-shadow: none; }
+.pf-tri-o { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-tri-s { font-size: 13px; color: var(--suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-tri-a { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.pf-tri-a .pf-chip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.pf-tri-a small { color: var(--suave); font-size: 12px; }
+.pf-tri-it .pf-it-v { text-align: right; font-variant-numeric: tabular-nums; }
+.pf-tri-nada { padding: 18px 12px; }
+/* gaveta do caso */
+.pf-gaveta { position: fixed; top: 0; right: 0; bottom: 0; width: var(--gav); z-index: 60; display: flex; flex-direction: column; background: var(--janela, var(--cartao)); border-left: 1px solid var(--linha); box-shadow: -24px 0 60px color-mix(in srgb, var(--texto) 14%, transparent); animation: pf-gav .22s cubic-bezier(.2,.8,.2,1); }
+@keyframes pf-gav { from { transform: translateX(24px); opacity: .4; } }
+@media (prefers-reduced-motion: reduce) { .pf-gaveta { animation: none; } .pf-tri-n { transition: none; } }
+.pf-gaveta-topo { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px 6px 28px; color: var(--suave); font-size: 12.5px; font-weight: 600; }
+.pf-gaveta-topo > div { display: flex; gap: 4px; }
+.pf-gaveta-b { width: 38px; height: 38px; min-height: 0; padding: 0; border-radius: 10px; border: 1px solid transparent; background: transparent; color: var(--suave); }
+.pf-gaveta-b:hover:not(:disabled) { background: var(--chip); color: var(--texto); }
+.pf-gaveta-b:disabled { opacity: .35; cursor: default; }
+.pf-gaveta-b svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.pf-tri-dossie { position: static; flex: 1; overflow-y: auto; padding: 8px 28px 28px; }
+.pf-tri-dossie .pf-dossie-cab { grid-template-columns: 72px 1fr; }
+.pf-tri-dossie h2 { font-size: 18px; }
+.pf-tri-valor { margin: 18px 0 4px; }
+.pf-tri-valor .pf-valor { display: block; font-size: 36px; font-weight: 800; letter-spacing: -.8px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.pf-tri-ind { margin-top: 18px; }
+.pf-tri-ind h3 { margin: 0 0 8px; font-size: 11.5px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--pf-g); }
+.pf-tri-ind ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.pf-tri-ind li { position: relative; padding-left: 18px; display: grid; gap: 2px; }
+.pf-tri-ind li::before { content: ''; position: absolute; left: 2px; top: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--pf-a); }
+.pf-tri-ind li.grave::before { background: var(--pf-g); }
+.pf-tri-ind li b { font-size: 14.5px; }
+.pf-tri-ind li span { font-size: 13px; color: var(--suave); line-height: 1.45; }
+.pf-tri-d { border-top: 1px solid var(--linha); }
+.pf-tri-d:first-of-type { margin-top: 18px; }
+.pf-tri-d > summary { list-style: none; cursor: pointer; text-transform: none; letter-spacing: 0; font-weight: 400; font-size: inherit; color: inherit; margin: 0; display: grid; grid-template-columns: minmax(0, 1fr) 20px; gap: 2px 10px; padding: 12px 2px; }
+.pf-tri-d summary::-webkit-details-marker { display: none; }
+.pf-tri-d summary::after { content: ''; grid-row: 1 / span 2; grid-column: 2; align-self: center; width: 8px; height: 8px; border-right: 2px solid var(--suave); border-bottom: 2px solid var(--suave); transform: rotate(45deg); transition: transform .2s; }
+.pf-tri-d[open] summary::after { transform: rotate(-135deg); }
+.pf-tri-d summary > span { font-size: 12px; font-weight: 600; color: var(--suave); }
+.pf-tri-d summary > small { font-size: 14px; color: var(--texto); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-tri-d summary:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; border-radius: 8px; }
+.pf-tri-d > p, .pf-tri-d > .pf-eqs, .pf-tri-d > .pf-blk { margin: 0 2px 14px; font-size: 13.5px; line-height: 1.5; }
+.pf-tri-d.ouro summary > span { color: var(--ouro); }
+.pf-tri-d .pf-poucas { margin-top: 0; }
+.pf-tri-dossie .pf-mais { margin-top: 18px; align-items: stretch; }
+.pf-tri-dossie .pf-mais > .pf-btn { justify-content: center; min-height: 46px; }
+.pf-tri-acoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+.pf-tri-acoes .pf-btn { justify-content: center; }
+/* com a gaveta aberta, a tabela abre espaço para ela e esconde as colunas do meio quando falta lugar */
+@media (min-width: 1400px) { .pf-tri.com-gaveta .pf-tri-m { padding-right: max(0px, calc(var(--gav) - (100vw - min(100vw, 1500px)) / 2 + 8px)); } }
+@media (min-width: 1400px) and (max-width: 1900px) {
+  .pf-tri.com-gaveta .pf-tri-th, .pf-tri.com-gaveta .pf-tri-it { grid-template-columns: 50px minmax(0, 1fr) 96px; }
+  .pf-tri.com-gaveta .pf-tri-s, .pf-tri.com-gaveta .pf-tri-a, .pf-tri.com-gaveta .pf-tri-th span:nth-child(3), .pf-tri.com-gaveta .pf-tri-th span:nth-child(4) { display: none; }
+}
+@media (max-width: 1100px) {
+  .pf-tri { grid-template-columns: 1fr; gap: 16px; }
+  .pf-tri-l { position: static; grid-template-columns: 1fr; }
+  .pf-tri-nums { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pf-tri-pastas { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
+  .pf-tri-pastas h4 { display: none; }
+  .pf-tri-p { width: auto; flex: none; border: 1px solid var(--linha); border-radius: 999px; }
+  .pf-tri-mais { flex: none; }
+  .pf-tri.com-gaveta .pf-tri-m { padding-right: 0; }
+  .pf-gaveta { --gav: min(620px, 100vw); }
+  .pf-tri-lista { max-height: none; }
+}
+@media (max-width: 720px) {
+  .pf-tri-th, .pf-tri-it, .pf-tri.com-gaveta .pf-tri-th, .pf-tri.com-gaveta .pf-tri-it { grid-template-columns: 44px minmax(0, 1fr) auto; gap: 10px; }
+  .pf-tri-s, .pf-tri-a, .pf-tri-th span:nth-child(3), .pf-tri-th span:nth-child(4) { display: none; }
+  .pf-tri-n { padding: 10px 10px 10px 16px; } .pf-tri-n b { font-size: 22px; }
+  .pf-gaveta { width: 100vw; }
+  .pf-tri-dossie { padding: 6px 18px 24px; }
+  .pf-tri-dossie .pf-dossie-cab { grid-template-columns: 56px 1fr; }
+}
+
+/* Abas novas (dono 22/12): Fora da curva (modelo C "Cartões"), Gastos absurdos (modelo A "Mural") e Outras fontes
+   (modelo A "Por fonte"). Mesmo tema da Triagem; pensadas para tela grande; no tablet duas colunas; no celular uma. */
+.pf-cc { --gav: min(560px, 100vw); }
+.pf-cc-cab { margin-bottom: 14px; }
+.pf-cc-cab h2 { margin: 0 0 2px; font-size: 24px; font-weight: 800; letter-spacing: -.3px; }
+.pf-cc-filt { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }
+.pf-cc-filt .pf-chip-b { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; min-height: 0; }
+.pf-cc-filt .pf-chip-b b { font-variant-numeric: tabular-nums; }
+.pf-cc-filt .pf-chip-b:not(.on) b { color: var(--suave); }
+.pf-cc-filt .pf-chip-b:focus-visible, .pf-cc-ver:focus-visible, .pf-of-f:focus-visible, .pf-of-it:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+.pf-cc-grade { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.pf-cc-c { --c: var(--pf-a); display: grid; grid-template-rows: auto auto auto 1fr auto; gap: 8px; padding: 20px 22px 16px; border-radius: 18px; background: var(--cartao); border: 1px solid var(--linha); min-width: 0; transition: border-color .18s, transform .18s; }
+.pf-cc-c.grave { --c: var(--pf-g); }
+.pf-cc-c:hover { border-color: color-mix(in srgb, var(--c) 45%, var(--linha)); transform: translateY(-1px); }
+.pf-cc-c.on { border-color: var(--c); }
+.pf-cc-regra { font-size: 11px; font-weight: 800; letter-spacing: 1.1px; text-transform: uppercase; color: var(--c); }
+.pf-cc-c h3, .pf-ab-c h3 { margin: 0; font-size: 16px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-cc-num { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 8px; }
+.pf-cc-num b { font-size: 38px; font-weight: 800; letter-spacing: -1px; line-height: 1; color: var(--c); font-variant-numeric: tabular-nums; }
+.pf-cc-num span { font-weight: 700; font-size: 16px; white-space: nowrap; }
+.pf-cc-linha { position: relative; height: 56px; margin: 6px 0 2px; color: var(--c, var(--acento)); }
+.pf-cc-linha svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.pf-cc-linha polyline { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.pf-cc-linha i { position: absolute; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 22%, transparent); }
+.pf-cc-linha.vazia { height: 22px; }
+.pf-cc-barras { display: grid; grid-template-columns: 60px 1fr; gap: 6px 10px; align-items: center; font-size: 12px; color: var(--suave); margin: 8px 0 4px; }
+.pf-cc-barras i { display: block; height: 8px; border-radius: 6px; background: color-mix(in srgb, var(--suave) 45%, transparent); min-width: 4px; }
+.pf-cc-barras i.eu { background: var(--c, var(--acento)); }
+.pf-cc-pe { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--suave); }
+.pf-cc-ver { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; color: var(--acento); font-weight: 700; font-size: 14px; padding: 6px 0; min-height: 0; cursor: pointer; }
+.pf-cc-ver svg { width: 14px; height: 14px; transition: transform .18s; }
+.pf-cc-ver:hover svg { transform: translateX(3px); }
+.pf-cc-vazio { display: grid; justify-items: center; gap: 10px; padding: 48px 24px; text-align: center; color: var(--suave); }
+.pf-cc-vazio p { margin: 0; font-size: 15px; }
+.pf-cc-grande { font-size: 44px; }
+.pf-cc-grande.grave { color: var(--pf-g); } .pf-cc-grande.atencao { color: var(--pf-a); }
+.pf-tri-dossie .pf-cc-linha, .pf-tri-dossie .pf-cc-barras { --c: var(--acento); margin-top: 14px; }
+.pf-caso-dl { margin: 18px 0 0; display: grid; gap: 0; }
+.pf-caso-dl > div { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 12px; padding: 10px 2px; border-top: 1px solid var(--linha); }
+.pf-caso-dl dt { color: var(--suave); font-size: 13px; }
+.pf-caso-dl dd { margin: 0; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+/* gastos absurdos: uma cor por regra, sempre a partir das cores do tema */
+.pf-ab-c, .pf-ab-caso { --c: var(--pf-g); }
+:is(.pf-ab-c, .pf-ab-caso).luxo { --c: color-mix(in oklch, var(--pf-g) 62%, var(--acento)); }
+:is(.pf-ab-c, .pf-ab-caso).funcao { --c: color-mix(in oklch, var(--acento) 58%, var(--pf-g)); }
+:is(.pf-ab-c, .pf-ab-caso).preco { --c: var(--pf-g); }
+:is(.pf-ab-c, .pf-ab-caso).quantidade { --c: var(--pf-a); }
+:is(.pf-ab-c, .pf-ab-caso).fornecedor { --c: var(--acento); }
+.pf-ab-c { position: relative; display: grid; grid-template-rows: auto auto auto 1fr auto; gap: 6px; padding: 24px 24px 16px; border-radius: 18px; background: var(--cartao); border: 1px solid var(--linha); min-width: 0; overflow: hidden; transition: border-color .18s, transform .18s; }
+.pf-ab-c::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 5px; background: var(--c); }
+.pf-ab-c:hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--c) 45%, var(--linha)); }
+.pf-ab-c.on { border-color: var(--c); }
+.pf-ab-tag { justify-self: start; display: inline-flex; border-radius: 999px; padding: 3px 11px; font-size: 12px; font-weight: 700; color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent); }
+.pf-ab-c h3 { margin-top: 8px; font-size: 18px; }
+.pf-ab-org { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-ab-num { display: block; margin: 14px 0 4px; font-size: 28px; font-weight: 800; letter-spacing: -.5px; line-height: 1.15; color: var(--c); overflow-wrap: anywhere; }
+.pf-ab-caso .pf-ab-num { font-size: 36px; }
+.pf-ab-v { color: var(--texto); font-weight: 800; font-size: 16px; white-space: nowrap; }
+/* outras fontes: coluna das fontes e a lista da fonte escolhida */
+.pf-of { --gav: min(560px, 100vw); display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 32px; align-items: start; }
+.pf-of-l { position: sticky; top: 10px; display: grid; gap: 12px; }
+.pf-of-f { --c: var(--acento); display: grid; gap: 6px; width: 100%; text-align: left; padding: 16px 18px; border-radius: 14px; border: 1px solid var(--linha); background: var(--cartao); color: var(--texto); cursor: pointer; min-height: 0; justify-content: stretch; justify-items: stretch; transition: border-color .18s, background .18s; }
+.pf-of-f.diario { --c: color-mix(in oklch, var(--acento) 58%, var(--pf-g)); } .pf-of-f.tce { --c: var(--pf-g); } .pf-of-f.tesouro { --c: var(--pf-o); }
+.pf-of-f:hover { border-color: color-mix(in srgb, var(--c) 45%, var(--linha)); }
+.pf-of-f.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 8%, var(--cartao)); box-shadow: 0 0 0 1px var(--c) inset; }
+.pf-of-fn { width: 100%; display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; }
+.pf-of-fn i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); flex: none; }
+.pf-of-fn b { margin-left: auto; color: var(--suave); font-variant-numeric: tabular-nums; }
+.pf-of-f.on .pf-of-fn b { color: var(--texto); }
+.pf-of-f small { color: var(--suave); font-size: 12.5px; font-weight: 500; padding-left: 20px; text-align: left; }
+.pf-of-m { min-width: 0; }
+.pf-of-m .pf-gastos .pf-cart.pf-lst:first-child { margin-bottom: 0; }
+.pf-of-lista { display: grid; }
+.pf-of-it { display: grid; grid-template-columns: 50px minmax(0, 1fr) minmax(120px, 240px) 110px; gap: 14px; align-items: center; width: 100%; text-align: left; padding: 12px; border: 1px solid transparent; border-bottom-color: var(--linha); border-radius: 0; background: transparent; color: var(--texto); cursor: pointer; min-height: 0; font-weight: 400; }
+.pf-of-it:hover { background: color-mix(in srgb, var(--chip) 70%, transparent); }
+.pf-of-it.on { border-radius: 12px; border-color: var(--acento); background: var(--cartao); }
+.pf-of-t { min-width: 0; display: grid; gap: 2px; }
+.pf-of-t b { font-size: 14.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-of-t small { font-size: 12.5px; color: var(--suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-of-a { display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; }
+.pf-of-a .pf-chip { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.pf-of-a small { color: var(--suave); font-size: 12px; }
+.pf-of-it .pf-it-v { text-align: right; font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { .pf-cc-c, .pf-ab-c, .pf-cc-ver svg { transition: none; } }
+@media (max-width: 1100px) {
+  .pf-cc-grade { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .pf-of { grid-template-columns: 1fr; gap: 16px; }
+  .pf-of-l { position: static; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .pf-of-f { padding: 12px 14px; }
+  .pf-of-f small { display: none; }
+  .pf-cc .pf-gaveta, .pf-of .pf-gaveta { --gav: min(620px, 100vw); }
+}
+@media (max-width: 720px) {
+  .pf-cc-grade { grid-template-columns: 1fr; }
+  .pf-cc-filt { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+  .pf-cc-filt .pf-chip-b { flex: none; }
+  .pf-cc-cab h2 { font-size: 20px; }
+  .pf-cc-num b { font-size: 32px; }
+  .pf-of-l { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pf-of-it { grid-template-columns: 44px minmax(0, 1fr) auto; gap: 10px; }
+  .pf-of-a { display: none; }
+  .pf-caso-dl > div { grid-template-columns: 110px minmax(0, 1fr); }
+}
+
+/* Dono 22/12: "Salvar para monitorar", "Caso certo / Caso errado", aba "Salvos", "Sem alerta, para você olhar" e
+   "O que as suas marcas ensinaram". Só cores do tema; pensado para tela grande, com tablet e celular cuidados. */
+.pf-abas button i.n { background: color-mix(in srgb, var(--acento) 18%, transparent); color: var(--acento); }
+/* na gaveta de cada caso */
+.pf-marca { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--linha); display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.pf-salvar { min-height: 0; }
+.pf-salvar.on { color: var(--acento); border-color: color-mix(in srgb, var(--acento) 60%, var(--linha)); background: color-mix(in srgb, var(--acento) 12%, var(--chip)); }
+.pf-salvar.on svg { fill: currentColor; }
+.pf-marca-quem { flex-basis: 100%; margin: 0; font-size: 12px; }
+.pf-marca .pf-erro { flex-basis: 100%; margin: 0; }
+/* Mesa: entrada "Sem alerta, para você olhar" na coluna e a tabela dela */
+.pf-tri-sem { display: flex; align-items: center; gap: 8px; width: 100%; padding: 11px 14px; min-height: 0; border-radius: 12px; border: 1px dashed color-mix(in srgb, var(--pf-o) 55%, var(--linha)); background: transparent; color: var(--texto); font-weight: 600; font-size: 13.5px; text-align: left; cursor: pointer; transition: border-color .15s, background .15s; }
+.pf-tri-sem svg { width: 16px; height: 16px; flex: none; color: var(--pf-o); }
+.pf-tri-sem span { flex: 1; min-width: 0; }
+.pf-tri-sem small { color: var(--suave); font-weight: 700; font-variant-numeric: tabular-nums; }
+.pf-tri-sem:hover { background: color-mix(in srgb, var(--pf-o) 6%, transparent); }
+.pf-tri-sem.on { border-style: solid; border-color: var(--pf-o); background: color-mix(in srgb, var(--pf-o) 10%, var(--cartao)); }
+.pf-tri .pf-sem-th, .pf-tri .pf-sem-it { grid-template-columns: minmax(0, 1.3fr) minmax(110px, .7fr) minmax(0, 1.2fr) 104px; }
+.pf-sem-m { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.35; }
+.pf-sem-ind h3 { color: var(--pf-o); }
+.pf-sem-ind li::before { background: var(--pf-o); }
+@media (min-width: 1400px) and (max-width: 1900px) {
+  .pf-tri.com-gaveta .pf-sem-th, .pf-tri.com-gaveta .pf-sem-it { grid-template-columns: minmax(0, 1fr) 104px; }
+  .pf-tri.com-gaveta .pf-sem-th span:nth-child(2) { display: none; }
+  .pf-tri.com-gaveta .pf-sem-th span:nth-child(4) { display: inline; }
+}
+/* aba Salvos */
+.pf-sv-th, .pf-sv-it { display: grid; grid-template-columns: 190px minmax(0, 1fr) 110px 210px 170px 160px; gap: 16px; align-items: center; }
+.pf-sv-th { padding: 0 14px 8px; font-size: 10.5px; font-weight: 700; letter-spacing: 1.1px; text-transform: uppercase; color: var(--suave); border-bottom: 1px solid var(--linha); }
+.pf-sv-th span:nth-child(3), .pf-sv-th span:nth-child(4) { text-align: right; }
+.pf-sv-it { padding: 14px; border: 1px solid transparent; border-bottom-color: var(--linha); }
+.pf-sv-it.on { border-radius: 12px; border-color: var(--acento); background: var(--cartao); }
+.pf-sv-aba .pf-chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.pf-sv-t { min-width: 0; display: grid; gap: 2px; }
+.pf-sv-t b { font-size: 14.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-sv-t small { font-size: 12.5px; color: var(--suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-sv-it.fora .pf-sv-t b { color: var(--suave); }
+.pf-sv-quem { display: none; }
+.pf-sv-v { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--suave); }
+.pf-sv-agora { display: grid; gap: 2px; justify-items: end; text-align: right; font-variant-numeric: tabular-nums; }
+.pf-sv-agora b { font-size: 15px; font-weight: 800; }
+.pf-sv-agora small { font-size: 12px; color: var(--suave); }
+.pf-sv-agora small.sobe { color: var(--pf-g); font-weight: 700; } .pf-sv-agora small.desce { color: var(--pf-o); font-weight: 700; }
+.pf-sv-agora .pf-sv-sumiu { color: var(--amar-t, var(--suave)); font-weight: 600; font-size: 12.5px; line-height: 1.3; }
+.pf-sv-em { color: var(--suave); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-sv-ac { display: flex; gap: 6px; justify-content: flex-end; }
+.pf-sv-ac .pf-btn { padding: 7px 12px; min-height: 0; font-size: 13px; }
+/* Como funciona: o que as marcas ensinaram */
+@media (prefers-reduced-motion: reduce) { .pf-tri-sem { transition: none; } }
+@media (max-width: 1100px) {
+  .pf-sv-th, .pf-sv-it { grid-template-columns: 170px minmax(0, 1fr) 100px 170px 150px; }
+  .pf-sv-em, .pf-sv-th span:nth-child(5) { display: none; }
+  .pf-sv-quem { display: block; }
+}
+@media (max-width: 720px) {
+  .pf-tri .pf-sem-th, .pf-tri .pf-sem-it, .pf-tri.com-gaveta .pf-sem-th, .pf-tri.com-gaveta .pf-sem-it { grid-template-columns: minmax(0, 1fr) auto; }
+  .pf-tri .pf-sem-th span:nth-child(2), .pf-tri .pf-sem-th span:nth-child(3) { display: none; }
+  .pf-tri .pf-sem-th span:nth-child(4) { display: inline; }
+  .pf-sv-th { display: none; }
+  .pf-sv-it { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: 'aba aba' 't t' 'v agora' 'ac ac'; gap: 8px 12px; align-items: start; }
+  .pf-sv-aba { grid-area: aba; } .pf-sv-t { grid-area: t; } .pf-sv-v { grid-area: v; text-align: left; } .pf-sv-agora { grid-area: agora; } .pf-sv-ac { grid-area: ac; justify-content: flex-start; }
+  .pf-sv-v::before { content: 'Quando salvou'; display: block; font-weight: 500; font-size: 12px; }
+  .pf-sv-agora::before { content: 'Agora'; font-weight: 500; font-size: 12px; color: var(--suave); }
+}

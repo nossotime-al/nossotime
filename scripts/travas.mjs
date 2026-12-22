@@ -1771,6 +1771,71 @@ await import('../src/chamada/trava.mjs')
     ['aurora', 'cockpit', 'marca'].every(solida) && regra.length > 0 && fora.length === 0 && /--janela:var\(--tb-cartao\)/.test(ler('src/telas/banco/banco.css')))
 }
 
+// Dono 22/12 ("Tem muita informação aqui! Tá poluído" → escolheu "Triagem"): a Mesa de investigação fica no modelo Triagem.
+// Coluna de filtros (busca, graves/de olho/do portal, pastas, período), tabela limpa e o caso numa gaveta lateral com
+// anterior, próximo e fechar; no caso só os indícios à vista e o resto abre com um toque. Nenhuma função some.
+{
+  const pf = ler('src/telas/PenteFino.tsx'), css = ler('src/telas/pente-fino.css')
+  const mesa = trecho('src/telas/PenteFino.tsx', 'function Mesa(', '\nfunction Dossie(')
+  const dos = trecho('src/telas/PenteFino.tsx', 'function Dossie(', '\n/* ---------- Mais explicação')
+  trava('Pente-fino: Mesa no modelo Triagem com todas as funções', /className=\{'pf-mesa pf-tri'/.test(mesa) && /<aside className="pf-tri-l"/.test(mesa)
+    && ["escolher('grave')", "escolher('atencao')", "escolher('pagamentos')", 'setSec(sec === k', '<FiltroPeriodo ', 'setAlerta(\'\')', 'aria-label="Buscar empresa, objeto ou fiscal"'].every((t) => mesa.includes(t))
+    && ['Nota', 'O que foi comprado', 'Pasta', 'Alerta principal', 'Valor'].every((t) => mesa.includes(`<span>${t}</span>`))
+    && /<aside className="pf-gaveta"/.test(mesa) && ['aria-label="Caso anterior"', 'aria-label="Próximo caso"', 'aria-label="Fechar o caso"'].every((t) => mesa.includes(t)) && /e\.key === 'ArrowDown'/.test(mesa)
+    && ['É necessário?', 'Impacto', 'Com esse dinheiro, em outra área, daria para', 'Quem recebe', 'Ver na fonte oficial', 'Baixar dossiê', '<MaisExplicacao '].every((t) => dos.includes(t)) && /className="pf-tri-ind"/.test(dos)
+    && /\.pf-gaveta \{ position: fixed;[^}]*background: var\(--janela, var\(--cartao\)\)/.test(css) && /@media \(max-width: 1100px\) \{\n  \.pf-tri \{ grid-template-columns: 1fr;/.test(css) && /@media \(max-width: 720px\) \{\n  \.pf-tri-th/.test(css))
+}
+
+// Dono 22/12: abas novas aprovadas. "Fora da curva" (modelo C, Cartões) só com o portal; "Gastos absurdos" (modelo A, Mural);
+// "Outras fontes" (modelo A, Por fonte) com PNCP, Diário Oficial, TCE-AL e Tesouro; a Mesa fica só com o portal (contratos e pagamentos).
+{
+  const pf = ler('src/telas/PenteFino.tsx'), css = ler('src/telas/pente-fino.css')
+  const mesa = trecho('src/telas/PenteFino.tsx', 'function Mesa(', '\nfunction Dossie(')
+  const curva = trecho('src/telas/PenteFino.tsx', 'function casosCurva(', '\nconst tituloCurva')
+  const fora = trecho('src/telas/PenteFino.tsx', 'function ForaDaCurva(', '\nfunction CasoCurva(')
+  const abs = trecho('src/telas/PenteFino.tsx', 'function Absurdos(', '\nfunction CasoAbsurdo(')
+  const of = trecho('src/telas/PenteFino.tsx', 'const FONTES: [Fonte', '\n/* ---------- Como funciona')
+  const abas = (pf.match(/const ABAS[^\n]*\n[^\n]*\n[^\n]*\n[^\n]*/) || [''])[0]
+  const nomes = [...abas.matchAll(/\['(\w+)', '([^']+)'/g)].map((m) => m[2])
+  trava('Pente-fino: abas Fora da curva (Cartões), Gastos absurdos (Mural) e Outras fontes (Por fonte), só portal na Mesa',
+    nomes.join('|') === 'Capa|Mesa de investigação|Fora da curva|Gastos absurdos|Outras fontes|Salvos|Como funciona'
+    && /\{aba === 'gastos' && <ForaDaCurva d=\{d\} \/>\}/.test(pf) && /\{aba === 'absurdos' && <Absurdos d=\{d\} \/>\}/.test(pf) && /\{aba === 'outras' && <OutrasFontes /.test(pf)
+    && /d\.itens\.filter\(\(i\) => i\.origem === 'portal' \|\| i\.origem === 'pagamentos'\)/.test(mesa) && /return doPortal\.filter\(/.test(mesa) && !/d\.itens\.filter/.test(mesa.replace(/const doPortal = [^\n]*/, ''))
+    && /d\.curva\?\.itens/.test(curva) && /d\.filtro\?\.curva/.test(curva) && /vezes >= 5 \? 'grave' : 'atencao'/.test(curva) && !/d\.gastos/.test(fora)
+    && /O robô ainda não trouxe os pagamentos mês a mês do portal\./.test(fora) && /className="pf-cc-grade"/.test(fora) && /<Gaveta /.test(fora)
+    && /d\.filtro\?\.absurdos/.test(trecho('src/telas/PenteFino.tsx', 'function casosAbs(', '\nconst refAbs')) && /casosAbs\(d\)/.test(abs) && ['Luxo e supérfluo', 'Fora da função do órgão', 'Preço por unidade absurdo', 'Quantidade absurda', 'Fornecedor que não combina'].every((t) => pf.includes(`'${t}'`)) && /<Gaveta /.test(abs)
+    && ["'PNCP'", "'Diário Oficial'", "'TCE-AL'", "'Tesouro'"].every((t) => of.includes(t)) && /fonte === 'tesouro' \? <Gastos d=\{d\} \/>/.test(of) && /<Dossie i=\{atual\}/.test(of)
+    && (pf.match(/<BotaoCentral[^>]*onde="pente-gasto"/g) || []).length >= 3 && /filtro: \{ curva: lista\(fl\.curva\), absurdos: lista\(fl\.absurdos\)[ ,]/.test(pf)
+    && /@media \(max-width: 1100px\) \{\n  \.pf-cc-grade \{ grid-template-columns: repeat\(2/.test(css) && /\.pf-cc-grade \{ display: grid; grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/.test(css))
+}
+
+// Dono 22/12: "Coloque tbm pro gestor salvar algum gasto que ele considera que deve monitorar! Ter a opção de salvar e guardar na
+// página do pente fino"; "Aprender com você" (cada caso marcado como certo ou errado vira sugestão em Como funciona; nenhuma regra
+// muda sem o sim dele); "Sem alerta, para você olhar" (o que nenhuma regra pegou, numa entrada própria da Mesa). Os botões ficam em
+// toda gaveta de caso; tudo é guardado por cliente, pela mesma função penteFino (crachá, senha e cargo), em caminhos fechados no banco.
+{
+  const pf = ler('src/telas/PenteFino.tsx'), css = ler('src/telas/pente-fino.css'), fn = ler('functions/pente-fino.js'), mk = ler('functions/pente-fino-marcas.js')
+  const mesa = trecho('src/telas/PenteFino.tsx', 'function Mesa(', '\nfunction Dossie(')
+  const ac = trecho('src/telas/PenteFino.tsx', 'function AcoesCaso(', '\n/* ---------- Sem alerta')
+  const sv = trecho('src/telas/PenteFino.tsx', 'function Salvos(', '\n/* ---------- Como funciona')
+  const abas = (pf.match(/const ABAS[^\n]*\n[^\n]*\n[^\n]*\n[^\n]*/) || [''])[0]
+  const regras = JSON.parse(ler('firebase/database.rules.json') || '{}').rules || {}
+  const id = (t) => (t.match(/\.normalize\('NFD'\)[^\n]*?\.replace\(\/-\+\$\/, ''\)/) || [''])[0]
+  const pos = (t) => fn.indexOf(t)
+  trava('Pente-fino: salvar para monitorar e sem alerta (marcar certo ou errado ficou de fora: dono 22/12 "esqueça esses botões")',
+    ['Salvar para monitorar', 'Salvo · tirar'].every((t) => ac.includes(t)) && !/Caso certo|Caso errado|marcas ensinaram/.test(pf) && /aria-pressed=\{Boolean\(salvo\)\}/.test(ac)
+    && ['<AcoesCaso c={refItem(i)} />', '<AcoesCaso c={refCurva(c)} />', '<AcoesCaso c={refAbs(a)} />', '<AcoesCaso c={refSem(x)} />'].every((t) => pf.includes(t))
+    && /\['salvos', 'Salvos', '[^']+'\], \['fontes', 'Como funciona'/.test(abas) && /\{aba === 'salvos' && <Salvos d=\{d\} irMesa=\{irMesa\} \/>\}/.test(pf)
+    && ['Nada salvo ainda. Abra um caso e toque em Salvar para monitorar.', 'não aparece mais na última rodada', 'desde que salvou', '>Abrir</button>', '>Tirar</button>', '<span>Quando salvou</span>', '<span>Agora</span>', '<span>Salvo em</span>'].every((t) => sv.includes(t))
+    && /<span>Sem alerta, para você olhar<\/span><small>\(\{num\(nSemRegra\)\}\)<\/small>/.test(mesa) && /d\.sem_regra\?\.itens/.test(mesa) && ['O que é', 'Órgão', 'Por que olhar', 'Valor'].every((t) => mesa.includes(`<span>${t}</span>`)) && /<CasoSemRegra x=\{atualSem\}/.test(mesa)
+    && /fim_de_ano: 'Corrida de fim de ano', eleicao: 'Perto da eleição'/.test(pf)
+    && pos("if (b.acao != null) return res.json(await marcas.acao(db, { u, inst: b.inst, org: b.org, quem: c.quem, v }, b))") > pos('conferirSenhaDe(db, u, b.pin)') && pos('if (b.acao != null)') > pos('const v = recortar(pf, c.area)')
+    && /marcas\.lerDoCliente\(db, b\.inst, \{ quem: c\.quem, uid: u\.uid, v \}\)/.test(fn)
+    && ["b.acao === 'salvar'", "b.acao === 'tirar'", "b.acao === 'marcar'", 'pentefino_salvos/${inst}', 'pentefino_marcas/${inst}', 'const LIMITE_SALVOS = 2000', 'const ID_RE = /^[a-z0-9-]{1,120}$/', 'if (!ver.has(id))'].every((t) => mk.includes(t))
+    && id(pf) !== '' && id(pf) === id(mk) && !regras.pentefino_salvos && !regras.pentefino_marcas
+    && ['.pf-marca {', '.pf-tri-sem {', '.pf-sv-it {'].every((t) => css.includes(t)) && /@media \(max-width: 720px\) \{[^}]*\.pf-tri \.pf-sem-th/.test(css))
+}
+
 // Pacotão item 13 (dono 22/12): "no pente fino tbm tudo clicavel". Números da capa, pastas, alertas, empresas, fiscal e a pasta
 // do dossiê abrem a mesa de investigação já filtrada; cada compra, contrato, despesa e extrato do Diário abre o dossiê.
 {

@@ -3823,6 +3823,81 @@ teste('gasto do Estado (dono 21/12): consulta mês a mês, porque o ano inteiro 
   assert.strictEqual(m.lerOrgaos(rows).total.pago, 6, 'soma os meses')
 })
 
+teste('pente-fino: salvar para monitorar e marcar certo ou errado (dono 22/12), por cliente e pela mesma senha da página', async () => {
+  const ok = (c, m) => assert.ok(c, m)
+  const mk = require('./pente-fino-marcas')
+  const pf = require('./pente-fino')
+  const ap = require('./apagar')
+  // id do caso: o mesmo jeito na tela e no servidor
+  ok(mk.idCaso('F:3:Secretaria de Saúde:2026-06') === 'f-3-secretaria-de-saude-2026-06' && mk.ID_RE.test(mk.idCaso('x'.repeat(300))) && mk.idCaso('x'.repeat(300)).length === 120, 'id sem acento, minúsculo, com traço e até 120 letras')
+  const tela = require('fs').readFileSync(__dirname + '/../src/telas/PenteFino.tsx', 'utf8')
+  const corpo = (t) => (t.match(/\.normalize\('NFD'\)[^\n]*?\.replace\(\/-\+\$\/, ''\)/) || [''])[0]
+  ok(corpo(tela) && corpo(tela) === corpo(require('fs').readFileSync(__dirname + '/pente-fino-marcas.js', 'utf8')), 'a tela faz o id do caso igual ao servidor')
+  const vis = mk.idsVisiveis({ itens: { a: { id: 'I1' } }, curva: { itens: [{ id: 'c1' }] }, filtro: { curva: [{ id: 't1' }, { orgao: 'Saúde', mes: '2026-06', titulo: 'Diárias' }], absurdos: [{ id: 'a1' }] }, sem_regra: { itens: [{ id: 's1' }] } })
+  ok(['i1', 'c1', 't1', 't-saude-2026-06-diarias', 'a1', 's1'].every((k) => vis.has(k)), 'casos de todas as abas contam como visíveis (lista que o banco guardou como objeto também)')
+  // banco de mentira: dois clientes, um chefe em cada, um secretário da Saúde no primeiro
+  const it = (id, area, valor) => ({ id, area, sec: area, sec_nome: area, objeto: 'Compra ' + id, valor, flags: [{ nome: 'Sem licitação', nivel: 'atencao', texto: 'x' }], origem: 'portal' })
+  await ref('pentefino/inst-a').set({ itens: [it('i1', 'saude', 100), it('i2', 'educacao', 200)], resumo: {}, sem_regra: { itens: [{ id: 's1', titulo: 'Maior contrato', orgao: 'Saúde', valor: 9e6, motivo: 'o maior' }] } })
+  await ref('pentefino/inst-b').set({ itens: [it('j1', 'saude', 300)], resumo: {} })
+  await ref('instituicoes/inst-a/gabinete/u-chefe-a').set(true)
+  await ref('instituicoes/inst-b/gabinete/u-chefe-b').set(true)
+  await ref('instituicoes/inst-a/orgaos/org-saude/membros/u-sec').set({ ativo: true, tipo: 'secretario', nome: 'Ana Saúde' })
+  await ref('instituicoes/inst-a/orgaos/org-saude/config/nome').set('Secretaria de Estado da Saúde')
+  await ref('instituicoes/inst-a/orgaos/org-gab/membros/u-chefe-a').set({ ativo: true, tipo: 'prefeito', nome: 'Chefe A' })
+  const authAntes = adminFalso.auth, senhaAntes = ap.conferirSenhaDe
+  const tokens = { 'tk-a': { uid: 'u-chefe-a', email: 'a@exemplo.test' }, 'tk-b': { uid: 'u-chefe-b', email: 'b@exemplo.test', name: 'Chefe B' }, 'tk-sec': { uid: 'u-sec', email: 's@exemplo.test' }, 'tk-fora': { uid: 'u-fora', email: 'f@exemplo.test' } }
+  adminFalso.auth = () => ({ verifyIdToken: async (t) => { if (!tokens[t]) throw new Error('token'); return tokens[t] } })
+  ap.conferirSenhaDe = async (_db, _u, pin) => { if (pin !== '123456') throw Object.assign(new Error('Senha errada.'), { codigo: 403 }) }
+  const chamar = async (tk, body) => {
+    const res = { c: 200, j: null, status(c) { this.c = c; return this }, json(j) { this.j = j; return this }, set() { return this }, send() { return this } }
+    await pf.tratar({ method: 'POST', get: (h) => ({ Authorization: 'Bearer ' + tk }[h] || ''), body: { pin: '123456', ...body } }, res)
+    return res
+  }
+  try {
+    const salvarI2 = { inst: 'inst-a', org: 'org-gab', acao: 'salvar', id: 'i2', aba: 'mesa', titulo: 'T'.repeat(500), orgao: 'Educação', credor: 'Empresa X', valor: 200 }
+    let r = await chamar('tk-a', { ...salvarI2, pin: '000000' })
+    ok(r.c === 403 && !dados.pentefino_salvos, 'senha errada: nada é salvo (a mesma senha da página)')
+    r = await chamar('tk-fora', salvarI2)
+    ok(r.c === 403 && !dados.pentefino_salvos, 'quem não abre o pente-fino do cliente não salva nada nele')
+    r = await chamar('tk-b', salvarI2)
+    ok(r.c === 403 && !dados.pentefino_salvos, 'chefe de outro cliente não salva no cliente dos outros')
+    r = await chamar('tk-a', salvarI2)
+    const g = dados.pentefino_salvos['inst-a'].i2
+    ok(r.c === 200 && r.j.salvos.i2 && g.titulo.length === 200 && g.valor === 200 && g.por === 'Chefe A' && g.por_uid === 'u-chefe-a' && g.salvo_em > 0 && !r.j.salvos.i2.por_uid, 'chefe salva: guarda título até 200 letras, valor, quem e quando (sem mostrar o código de quem)')
+    ok((await chamar('tk-a', { ...salvarI2, valor: '200' })).c === 400, 'valor tem que ser número')
+    ok((await chamar('tk-a', { ...salvarI2, aba: 'qualquer' })).c === 400, 'aba fora da lista não entra')
+    ok((await chamar('tk-a', { ...salvarI2, id: 'I2/../x' })).c === 400, 'id fora do jeito do servidor não entra')
+    ok((await chamar('tk-a', { ...salvarI2, id: 'nao-existe' })).c === 404, 'caso que não está no pente-fino de hoje não é salvo')
+    r = await chamar('tk-b', { inst: 'inst-b', org: 'org-x' })
+    ok(r.c === 200 && Object.keys(r.j.salvos).length === 0 && r.j.marcas && Object.keys(r.j.marcas).length === 0, 'cada cliente vê só os seus salvos')
+    r = await chamar('tk-a', { inst: 'inst-a', org: 'org-gab' })
+    ok(r.c === 200 && r.j.salvos.i2 && r.j.itens.length === 2, 'a página do cliente já vem com os salvos dele')
+    // secretário: só o que é da pasta
+    r = await chamar('tk-sec', { inst: 'inst-a', org: 'org-saude' })
+    ok(r.c === 200 && r.j.quem === 'pasta' && !r.j.salvos.i2, 'secretário não vê o salvo de outra pasta')
+    ok((await chamar('tk-sec', { ...salvarI2, org: 'org-saude' })).c === 404, 'secretário não salva caso de outra pasta')
+    ok((await chamar('tk-sec', { inst: 'inst-a', org: 'org-saude', acao: 'tirar', id: 'i2' })).c === 403 && dados.pentefino_salvos['inst-a'].i2, 'secretário não tira o salvo de outra pasta')
+    r = await chamar('tk-sec', { inst: 'inst-a', org: 'org-saude', acao: 'salvar', id: 'i1', aba: 'mesa', titulo: 'Compra i1', orgao: 'Saúde', valor: 100 })
+    ok(r.c === 200 && r.j.salvos.i1 && r.j.salvos.i1.por === 'Ana Saúde' && !r.j.salvos.i2, 'secretário salva o que é da pasta dele, com o nome dele')
+    // marcar certo ou errado
+    r = await chamar('tk-a', { inst: 'inst-a', org: 'org-gab', acao: 'marcar', id: 's1', marca: 'errado', regra: 'sem_regra', aba: 'sem_regra', titulo: 'Maior contrato', palavra: 'p'.repeat(300) })
+    const m = dados.pentefino_marcas['inst-a'].s1
+    ok(r.c === 200 && m.marca === 'errado' && m.palavra.length === 120 && m.por_uid === 'u-chefe-a' && r.j.marcas.s1, 'chefe marca caso errado (palavra até 120 letras)')
+    ok((await chamar('tk-a', { inst: 'inst-a', org: 'org-gab', acao: 'marcar', id: 's1', marca: 'talvez', aba: 'sem_regra' })).c === 400, 'marca só certo ou errado')
+    r = await chamar('tk-a', { inst: 'inst-a', org: 'org-gab', acao: 'marcar', id: 's1', marca: null })
+    ok(r.c === 200 && !dados.pentefino_marcas['inst-a'].s1 && !r.j.marcas.s1, 'tocar de novo tira a marca')
+    ok((await chamar('tk-a', { inst: 'inst-a', org: 'org-gab', acao: 'apagar_tudo', id: 'i1' })).c === 400, 'ação desconhecida não faz nada')
+    // limite de salvos por cliente
+    const muitos = {}; for (let k = 0; k < mk.LIMITE_SALVOS; k++) muitos['x' + k] = { aba: 'mesa', titulo: 't', valor: 1, salvo_em: 1, por: 'p', por_uid: 'u' }
+    await ref('pentefino_salvos/inst-b').set(muitos)
+    await ref('instituicoes/inst-b/gabinete/u-chefe-b').set(true)
+    ok((await chamar('tk-b', { inst: 'inst-b', org: 'org-x', acao: 'salvar', id: 'j1', aba: 'mesa', titulo: 't', orgao: 'o', valor: 1 })).c === 409, `no máximo ${mk.LIMITE_SALVOS} salvos por cliente`)
+    r = await chamar('tk-a', { inst: 'inst-a', org: 'org-gab', acao: 'tirar', id: 'i2' })
+    ok(r.c === 200 && !dados.pentefino_salvos['inst-a'].i2 && Object.keys(dados.pentefino_salvos['inst-b']).length === mk.LIMITE_SALVOS, 'tirar mexe só no cliente aberto')
+  } finally { adminFalso.auth = authAntes; ap.conferirSenhaDe = senhaAntes; delete dados.pentefino_salvos; delete dados.pentefino_marcas }
+  const regras = JSON.parse(ler('firebase/database.rules.json')).rules
+  ok(!regras.pentefino_salvos && !regras.pentefino_marcas, 'salvos e marcas ficam fechados no banco (só pela função penteFino)')
+})
 
 teste('pente-fino: filtro forte (dono 22/12): objeto do contrato, empresa, quantidade, 4 critérios da curva, 2x e R$ 50 mil, cruzamentos do portal', async () => {
   const ok = (c, m) => assert.ok(c, m)
