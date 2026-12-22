@@ -1,5 +1,6 @@
 # Robo do portal do Estado no computador do dono (Nosso Time). So LE o portal da transparencia de Alagoas
 # (dono: "nao escreve nada ao Estado") e manda para a entrada protegida do pente-fino.
+# Dono 22/12: le dia a dia (orgao, empresa e tipo de despesa juntos) quando o Nosso Time ja recebe.
 # Dono 22/12: enquanto o computador estiver ligado, ele fica rodando e revisando: le agora e depois a cada 2 horas.
 # Ao ligar, pergunta ao Nosso Time qual foi a ultima leitura de cada parte e le so o que falta (meses que faltaram,
 # mais o mes atual e o anterior, que ainda recebem pagamentos). Listas sem data (contratos, contratacoes diretas,
@@ -87,6 +88,40 @@ function Avancada($mes, $campos) {
   return ,$linhas
 }
 
+$LIMITE = 65492.11   # limite da dispensa por valor (2026); "quase" = dia entre metade e o limite
+function Num($v) { if ($v -is [double] -or $v -is [int] -or $v -is [decimal]) { return [double]$v }; $t = "$v" -replace '\.', '' -replace ',', '.'; $x = 0.0; if ([double]::TryParse($t, [Globalization.NumberStyles]::Any, [Globalization.CultureInfo]::InvariantCulture, [ref]$x)) { return $x }; return 0.0 }
+function LerMesDiaADia($mes) {
+  $ini = [datetime]::ParseExact("$mes-01", 'yyyy-MM-dd', $null)
+  $fim = $ini.AddMonths(1).AddDays(-1); if ($fim -gt (Get-Date)) { $fim = (Get-Date).Date }
+  $itens = @{}; $pagos = @{}; $nLinhas = 0
+  for ($dia = $ini; $dia -le $fim; $dia = $dia.AddDays(1)) {
+    $d = $dia.ToString('dd/MM/yyyy'); $doDia = @{}
+    for ($off = 0; $off -lt 50000; $off += 500) {
+      $r = Pagina "$portal/despesa/json-despesa-avancada-filtro/?data_registro_dti_=$d&data_registro_dtf_=$d&visualizar=orgao_descricao&visualizar=nome_favorecido&visualizar=descricao_natureza6&visualizar=descricao_natureza&valor=pago&limit=500&offset=$off"
+      foreach ($l in $r.rows) {
+        $v = Num $l.valor_pago; if ($v -eq 0) { continue }
+        $o = "$($l.orgao_descricao)"; $c = "$($l.nome_favorecido)"; $nLinhas++
+        $k = "$o`t$c`t$($l.descricao_natureza6)`t$($l.descricao_natureza)"
+        if (-not $itens.ContainsKey($k)) { $itens[$k] = @(0.0, 0) }
+        $itens[$k][0] += $v; $itens[$k][1] += 1
+        $kp = "$o`t$c"; if (-not $doDia.ContainsKey($kp)) { $doDia[$kp] = 0.0 }; $doDia[$kp] += $v
+      }
+      if ($r.rows.Count -lt 500) { break }
+    }
+    foreach ($kp in $doDia.Keys) {
+      $v = $doDia[$kp]
+      if (-not $pagos.ContainsKey($kp)) { $pagos[$kp] = @(0.0, 0, 0.0, 0) }
+      $p = $pagos[$kp]; $p[0] += $v; $p[1] += 1; if ($v -gt $p[2]) { $p[2] = $v }; if ($v -ge $LIMITE / 2 -and $v -lt $LIMITE) { $p[3] += 1 }
+    }
+  }
+  if ($nLinhas -eq 0) { Anota "dia a dia $mes`: o portal ainda nao tem pagamentos deste mes"; return }
+  $li = @($itens.Keys | ForEach-Object { $x = $_ -split "`t", 4; , @($x[0], $x[1], $x[2], $x[3], [math]::Round($itens[$_][0], 2), [int]$itens[$_][1]) })
+  $lp = @($pagos.Keys | ForEach-Object { $x = $_ -split "`t", 2; $p = $pagos[$_]; , @($x[0], $x[1], [math]::Round($p[0], 2), [int]$p[1], [math]::Round($p[2], 2), [int]$p[3]) })
+  $completo = ($ini.AddMonths(1).AddDays(60) -lt (Get-Date))
+  $resp = Manda @{ inst = $inst; acao = 'itens'; mes = $mes; completo = $completo; itens = $li; pagos = $lp }
+  Anota "dia a dia $mes`: $nLinhas linhas, $($resp.itens) combinacoes, $($resp.pagos) empresas por orgao, total $($resp.total)"
+}
+
 # ---- um ciclo de leitura (um de cada vez) ----
 function Ciclo {
   $trava = New-Object System.Threading.Mutex($false, 'Local\NossoTimePortalLeitura')
@@ -99,16 +134,29 @@ function Ciclo {
     $meses = $null
     for ($k = 1; $k -le 10 -and $null -eq $meses; $k++) { try { $meses = (Manda @{ inst = $inst; acao = 'meses' }).meses } catch { if ($k -eq 10) { throw }; Start-Sleep -Seconds 30 } }
     Anota "meses para ler: $($meses -join ', ')"
-    foreach ($mes in $meses) {
-      Parte "pagamentos $mes" {
-        $rows = Avancada $mes @('orgao_descricao', 'nome_favorecido')
-        $linhas = @($rows | ForEach-Object { @{ nome_favorecido = $_.nome_favorecido; orgao_descricao = $_.orgao_descricao; valor_pago = $_.valor_pago } })
-        $resp = Manda @{ inst = $inst; acao = 'pagos'; mes = $mes; linhas = $linhas }
-        Anota "pagamentos $mes`: $($linhas.Count) linhas, $($resp.linhas) empresas por orgao, total $($resp.total)"
+    $usaItens = Aceita 'itens'
+    if ($usaItens) {
+      # 1+2) dia a dia, com orgao, empresa e tipo de despesa juntos (dono 22/12: filtro forte). Uma leitura so serve
+      # pagamentos, tipos de despesa, compra picada (dias perto do limite da dispensa) e fornecedor que nao combina.
+      # Meses: os que o Nosso Time pediu e os que ainda nao tem a leitura dia a dia (na primeira vez, todos desde dez/2025).
+      $est = Manda @{ inst = $inst; acao = 'estado' }
+      $todos = @(); $m0 = [datetime]'2025-12-01'
+      while ($m0 -le (Get-Date)) { $todos += $m0.ToString('yyyy-MM'); $m0 = $m0.AddMonths(1) }
+      $lerItens = @($todos | Where-Object { ($meses -contains $_) -or -not ($est.itens.PSObject.Properties.Name -contains $_) } | Sort-Object -Descending)
+      Anota "dia a dia para ler: $($lerItens -join ', ')"
+      foreach ($mes in $lerItens) { Parte "dia a dia $mes" { LerMesDiaADia $mes } }
+    } else {
+      foreach ($mes in $meses) {
+        Parte "pagamentos $mes" {
+          $rows = Avancada $mes @('orgao_descricao', 'nome_favorecido')
+          $linhas = @($rows | ForEach-Object { @{ nome_favorecido = $_.nome_favorecido; orgao_descricao = $_.orgao_descricao; valor_pago = $_.valor_pago } })
+          $resp = Manda @{ inst = $inst; acao = 'pagos'; mes = $mes; linhas = $linhas }
+          Anota "pagamentos $mes`: $($linhas.Count) linhas, $($resp.linhas) empresas por orgao, total $($resp.total)"
+        }
       }
     }
-    # 2) robo de filtro: os mesmos meses por orgao, elemento e subelemento de despesa
-    if (Aceita 'tipos') {
+    # 2) robo de filtro (versao sem dia a dia): os mesmos meses por orgao, elemento e subelemento de despesa
+    if (-not $usaItens -and (Aceita 'tipos')) {
       foreach ($mes in $meses) {
         Parte "tipos $mes" {
           $rows = Avancada $mes @('orgao_descricao', 'descricao_natureza6', 'descricao_natureza')
@@ -117,7 +165,7 @@ function Ciclo {
           Anota "tipos de despesa $mes`: $($resp.linhas) linhas"
         }
       }
-    } else { Anota 'tipos de despesa: o Nosso Time ainda nao recebe (entra no ar com as telas novas)' }
+    } elseif (-not $usaItens) { Anota 'tipos de despesa: o Nosso Time ainda nao recebe' }
     # 3) contratos: a lista inteira, 500 por vez, uma vez por dia
     if (-not (JaLeuHoje 'contratos')) {
       Parte 'contratos' {
