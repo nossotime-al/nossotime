@@ -16,6 +16,7 @@ import { onValue, ref, update, push } from 'firebase/database'
 import { Icone } from '../icones'
 import { db, INST, ORG, limpo } from '../lib/firebase'
 import { escutarPlanos, tirarDadoDoPlano, type Plano as TPlano } from '../lib/plano'
+import { dadosExemplo, exemploAtivo } from '../lib/exemploGestao'
 import { criarReuniao } from '../lib/dados'
 import type { Item, Membro, Reuniao } from '../lib/modelo'
 import {
@@ -91,7 +92,10 @@ export function SalaGestao({ eu, itens, reunioes, ir, area, podeMetas, nomeOrg, 
   const planos = sem.usarGuardado ? sem.guardado!.planos : planosVivos
   const itensUsados = sem.usarGuardado ? sem.guardado!.itens : itens
   const agora = Date.now()
-  const projs = useMemo(() => projetosDe(planos ?? [], itensUsados, agora), [planos, itensUsados]) // eslint-disable-line react-hooks/exhaustive-deps
+  // dono 22/12: Central vazia mostra um exemplo com dados fictícios (só em memória, nunca gravado nem somado), até o 1º objetivo
+  const exemplo = !sem.usarGuardado && exemploAtivo(planos)
+  const ex = useMemo(() => (exemplo ? dadosExemplo() : null), [exemplo])
+  const projs = useMemo(() => (ex ? projetosDe(ex.planos, ex.itens, agora) : projetosDe(planos ?? [], itensUsados, agora)), [ex, planos, itensUsados]) // eslint-disable-line react-hooks/exhaustive-deps
   const ind = useIndicadoresCentral(area)
   const metas = useMetas()
   const respostas = useNo<Record<string, RespostaRisco>>(`${base()}/riscos`) ?? {}
@@ -106,17 +110,17 @@ export function SalaGestao({ eu, itens, reunioes, ir, area, podeMetas, nomeOrg, 
   // o índice de cada dia fica guardado para comparar com a semana passada (gravado por quem abre a central)
   const historico = useNo<Record<string, number>>(`${base()}/gestao_indice`)
   useEffect(() => {
-    if (!indice || sem.usarGuardado) return
+    if (!indice || sem.usarGuardado || exemplo) return
     const dia = new Date().toISOString().slice(0, 10)
     if (historico && historico[dia] === indice.valor) return
     void update(ref(db, `${base()}/gestao_indice`), { [dia]: indice.valor }).catch(() => undefined)
-  }, [indice?.valor, historico, sem.usarGuardado]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [indice?.valor, historico, sem.usarGuardado, exemplo]) // eslint-disable-line react-hooks/exhaustive-deps
   const semana = useMemo(() => {
-    if (!historico || !indice) return null
+    if (!historico || !indice || exemplo) return null
     const alvo = new Date(Date.now() - 7 * DIA).toISOString().slice(0, 10)
     const dias = Object.keys(historico).filter((d) => d <= alvo).sort()
     return dias.length ? indice.valor - historico[dias[dias.length - 1]] : null
-  }, [historico, indice])
+  }, [historico, indice, exemplo])
 
   const aba = end.aba
   return (
@@ -132,12 +136,18 @@ export function SalaGestao({ eu, itens, reunioes, ir, area, podeMetas, nomeOrg, 
             {sem.online ? 'funciona sem internet' : sem.guardado ? `sem internet · dados de ${hora(sem.guardado.em)}` : 'sem internet'}
           </span>
         </div>
-        <Busca projs={projs} reunioes={reunioes} ind={ind} ir={ir} />
+        <Busca projs={exemplo ? [] : projs} reunioes={reunioes} ind={ind} ir={ir} />
         <nav className="gs-abas" role="tablist" aria-label="Partes da central">
           {ABAS.map((a) => <button key={a.k} type="button" role="tab" aria-selected={aba === a.k} className={aba === a.k ? 'on' : ''} onClick={() => irAba(a.k)}>{a.nome}</button>)}
         </nav>
       </header>
+      {exemplo && <div className="gs-exemplo-aviso" role="note"><b>EXEMPLO COM DADOS FICTÍCIOS</b><span>É assim que a Central fica com o plano em andamento. Nada disto é real nem entra nas contas. Some quando você criar o primeiro objetivo.</span>{aba !== 'plano' && <button type="button" className="gs-prim" onClick={() => irAba('plano')}>Criar o primeiro objetivo</button>}</div>}
       {planos === null && !sem.usarGuardado ? <p className="gs-mut gs-vazio">Carregando…</p>
+        : exemplo && aba !== 'plano' ? <div className="gs-exemplo" inert>{aba === 'situacao' ? <Situacao projs={projs} planos={ex!.planos} indice={indice} semana={null} ir={ir} />
+          : aba === 'dinheiro' ? <Dinheiro projs={projs} planos={ex!.planos} eu={eu} ir={ir} />
+          : aba === 'riscos' ? <Riscos projs={projs} respostas={{}} eu={eu} membros={[]} ir={ir} />
+          : aba === 'territorio' ? <Territorio projs={projs} ir={ir} />
+          : <Relatorios projs={projs} planos={ex!.planos} reunioes={[]} promessas={[]} eu={eu} indice={indice?.valor ?? null} ir={ir} nomeOrg={nomeOrg} />}</div>
         : aba === 'situacao' ? <Situacao projs={projs} planos={planos ?? []} indice={indice} semana={semana} ir={ir} />
         : aba === 'plano' ? <PlanoTela eu={eu} itens={itensUsados} nomeOrg={nomeOrg} ir={ir} embutido extras={{ projs, ind, metas, promessas, podeMetas, quem: quem(eu) }} />
         : aba === 'dinheiro' ? <Dinheiro projs={projs} planos={planos ?? []} eu={eu} ir={ir} />
