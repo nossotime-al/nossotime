@@ -4251,6 +4251,21 @@ teste('pente-fino: pasta abre mesmo com item sem alerta (dono 22/12: Saúde de M
   assert.doesNotThrow(() => resumir([{ valor: 1, nivel: 'ok' }], null), 'o resumo aguenta item sem alerta')
 })
 
+teste('robô do computador: a cada 2 horas os meses recentes, uma vez por dia o ano todo (dono 22/12: "Faz assim")', async () => {
+  const e = require('./pente-fino-entrada')
+  const agora = Date.parse('2026-12-22T18:00:00Z'), h = 3600e3
+  const meses = ['2025-12', '2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12']
+  const guardados = Object.fromEntries(meses.map((m) => [m, { em: agora - 2 * h }]))
+  const lidoHoje = Object.fromEntries(meses.map((m) => [m, { em: agora - 5 * h }]))
+  const r1 = e.mesesParaLer(guardados, agora, lidoHoje)
+  assert.ok(r1.length < meses.length && r1.includes('2026-12') && r1.includes('2026-11'), 'lido o ano todo há 5 horas: só os meses recentes')
+  const r2 = e.mesesParaLer(guardados, agora, { ...lidoHoje, '2026-02': { em: agora - 21 * h } })
+  assert.ok(r2.length === meses.length, 'um mês lido há mais de 20 horas: o ano todo volta')
+  assert.ok(e.RELER_TUDO_HORAS === 20, 'a releitura do ano todo é uma vez por dia')
+  const src = require('fs').readFileSync(__dirname + '/pente-fino-entrada.js', 'utf8')
+  assert.ok(/mesesParaLer\(guardados, agora, indice\)/.test(src) && /portal_itens_indice`\)\.get\(\)/.test(src), 'a entrada pede ao robô o ano todo quando chega a hora')
+})
+
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {
