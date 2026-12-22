@@ -285,6 +285,11 @@ export function areaDoOrgao(nome = ''): string | null {
   if (/infraestrutura|obras|urban/.test(n)) return 'urbanismo'
   return null
 }
+/** Pacotão item 4 (dono 21/12): área de quem NÃO é do topo. Secretaria sem área conhecida pelo nome fica só com a pasta
+ *  dela ('org:{id}'), nunca com o lugar inteiro (null). O topo (Governador/Prefeito, gabinetes e supersecretaria) segue com null. */
+export function areaDaPasta(nome = '', org = ''): string {
+  return areaDoOrgao(nome) ?? `org:${org || 'sem-orgao'}`
+}
 
 function useNo<T>(caminho: string) {
   const [v, setV] = useState<T | null | undefined>(undefined)
