@@ -1,0 +1,25 @@
+name: Foto da Mesa (temporário)
+on:
+  pull_request:
+    paths: ['scripts/foto-pente/**', 'src/telas/PenteFino.tsx', 'src/telas/pente-fino.css']
+permissions: { contents: read }
+jobs:
+  foto:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --no-audit --no-fund
+      - run: sed -i 's/^function Mesa(/export function Mesa(/' src/telas/PenteFino.tsx
+      - run: npx vite build scripts/foto-pente --outDir /tmp/site --emptyOutDir
+      - run: |
+          npm i --no-save --no-audit --no-fund --prefix /tmp/pw playwright@1.63.0
+          npx --prefix /tmp/pw playwright install --with-deps chromium
+      - run: |
+          mkdir -p /tmp/fotos
+          (cd /tmp/site && python3 -m http.server 4173 >/dev/null 2>&1 &)
+          sleep 2
+          cp scripts/foto-pente/foto.mjs /tmp/pw/ && node /tmp/pw/foto.mjs
+      - uses: actions/upload-artifact@v4
+        with: { name: fotos, path: /tmp/fotos }

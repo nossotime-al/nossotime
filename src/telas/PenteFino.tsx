@@ -261,46 +261,102 @@ function FiltroPeriodo({ de, ate, mudar }: { de: string; ate: string; mudar: (de
   )
 }
 
-/* ---------- Mesa de investigação (modelo B) ---------- */
+/* ---------- Mesa de investigação: modelo Triagem (dono 22/12: "Tem muita informação aqui! Tá poluído" → escolheu "Triagem") ----------
+ * Coluna fixa à esquerda com a busca, os três números (graves, de olho, do portal), as pastas e o período; a lista vira uma
+ * tabela limpa (nota, o que foi comprado, pasta, alerta principal, valor); o caso abre numa gaveta lateral com anterior e
+ * próximo (setas do teclado também) e só os indícios à vista; o resto abre com um toque. Versão anterior guardada no ramo
+ * versao-anterior/mesa-investigacao-2026-12-22. Trava em scripts/travas.mjs.
+ */
 function Mesa({ d, foco = {}, irMesa }: { d: PenteFinoDados; foco?: Foco; irMesa: (f: Foco) => void }) {
   const [filtro, setFiltro] = useState<'todos' | 'grave' | 'atencao' | 'portal'>(foco.filtro ?? 'todos')
   const [sec, setSec] = useState(foco.sec ?? '')
   const [alerta, setAlerta] = useState(foco.alerta ?? '')
   const [busca, setBusca] = useState(foco.busca ?? '')
   const [sel, setSel] = useState<string | null>(null)
+  const [aberto, setAberto] = useState(true)
+  const [todasPastas, setTodasPastas] = useState(false)
+  const [verPeriodo, setVerPeriodo] = useState(false)
   const [periodo, setPeriodo] = useState<[string, string]>(() => [INICIO_PENTE, hojeIso()])
-  const secs = useMemo(() => [...new Map(d.itens.map((i) => [i.sec, i.sec_nome])).entries()].sort((a, b) => a[1].localeCompare(b[1])), [d.itens])
   const temPortal = d.itens.some((i) => i.origem)
-  const lista = useMemo(() => {
+  // tudo menos gravidade e pasta: os números da coluna e a lista de pastas contam com a busca, o alerta e o período
+  const base = useMemo(() => {
     const b = busca.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-    return d.itens.filter((i) => i.flags.length && noPeriodo(i, periodo[0], periodo[1]) != null && (filtro === 'todos' || (filtro === 'portal' ? Boolean(i.origem) : i.nivel === filtro)) && (!sec || i.sec === sec) && (!alerta || i.flags.some((f) => f.nome === alerta))
+    return d.itens.filter((i) => i.flags.length && noPeriodo(i, periodo[0], periodo[1]) != null && (!alerta || i.flags.some((f) => f.nome === alerta))
       && (!b || `${i.objeto} ${i.sec_nome} ${i.fornecedor ?? ''} ${(i.fornecedores ?? []).map((f) => f.nome).join(' ')} ${i.fiscal ?? ''}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().includes(b)))
-      .sort((a, b2) => b2.risco - a.risco || b2.valor - a.valor)
-  }, [d.itens, filtro, sec, alerta, busca, periodo])
+  }, [d.itens, alerta, busca, periodo])
+  const daGravidade = (i: Item) => filtro === 'todos' || (filtro === 'portal' ? Boolean(i.origem) : i.nivel === filtro)
+  const lista = useMemo(() => base.filter((i) => daGravidade(i) && (!sec || i.sec === sec)).sort((a, b2) => b2.risco - a.risco || b2.valor - a.valor), [base, filtro, sec]) // eslint-disable-line react-hooks/exhaustive-deps
+  const naPasta = base.filter((i) => !sec || i.sec === sec)
+  const conta = { grave: naPasta.filter((i) => i.nivel === 'grave').length, atencao: naPasta.filter((i) => i.nivel === 'atencao').length, portal: naPasta.filter((i) => i.origem).length }
+  const pastas = useMemo(() => {
+    const m = new Map<string, { nome: string; n: number }>()
+    for (const i of base) if (daGravidade(i)) { const x = m.get(i.sec) ?? { nome: i.sec_nome, n: 0 }; x.n++; m.set(i.sec, x) }
+    return [...m.entries()].sort((a, b2) => b2[1].n - a[1].n || a[1].nome.localeCompare(b2[1].nome))
+  }, [base, filtro]) // eslint-disable-line react-hooks/exhaustive-deps
   const atual = lista.find((i) => i.id === sel) ?? lista[0]
+  const pos = atual ? lista.indexOf(atual) : -1
+  const ir = (k: number) => { const n = lista[Math.max(0, Math.min(lista.length - 1, pos + k))]; if (n) { setSel(n.id); setAberto(true); setTimeout(() => document.getElementById('pf-l-' + n.id)?.scrollIntoView({ block: 'nearest' }), 20) } }
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement)?.closest?.('input, select, textarea')) return
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); ir(e.key === 'ArrowDown' ? 1 : -1) } else if (e.key === 'Escape') setAberto(false)
+    }
+    addEventListener('keydown', tecla)
+    return () => removeEventListener('keydown', tecla)
+  })
+  const escolher = (f: typeof filtro) => setFiltro(filtro === f ? 'todos' : f)
+  const titulo = filtro === 'grave' ? `${num(lista.length)} grave${lista.length === 1 ? '' : 's'}` : filtro === 'atencao' ? `${num(lista.length)} de olho` : filtro === 'portal' ? `${num(lista.length)} do portal` : `${num(lista.length)} com alerta`
+  const nomePeriodo = PERIODOS.find(([, , f]) => { const [x, y] = f(); return x === periodo[0] && y === periodo[1] })?.[1] ?? `${diaBr(periodo[0])} a ${diaBr(periodo[1])}`
+  const mostrar = todasPastas ? pastas : pastas.slice(0, 5)
   return (
-    <section className="pf-mesa">
-      <div className="pf-mesa-l">
-        <div className="pf-filt">
-          {(['todos', 'grave', 'atencao', ...(temPortal ? ['portal'] as const : [])] as const).map((f) => <button key={f} className={'pf-chip-b' + (filtro === f ? ' on' : '')} onClick={() => setFiltro(f)}>{f === 'todos' ? 'Todos os alertas' : f === 'portal' ? 'Do portal' : NIVEL[f]}</button>)}
+    <section className={'pf-mesa pf-tri' + (aberto && atual ? ' com-gaveta' : '')}>
+      <aside className="pf-tri-l" aria-label="Filtros">
+        <label className="pf-tri-busca"><Icone n="busca" t={16} /><input type="search" placeholder="Buscar empresa, objeto ou fiscal" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar" /></label>
+        <div className="pf-tri-nums">
+          <button type="button" className={'pf-tri-n grave' + (filtro === 'grave' ? ' on' : '')} aria-pressed={filtro === 'grave'} onClick={() => escolher('grave')}><span>Graves</span><b>{num(conta.grave)}</b></button>
+          <button type="button" className={'pf-tri-n atencao' + (filtro === 'atencao' ? ' on' : '')} aria-pressed={filtro === 'atencao'} onClick={() => escolher('atencao')}><span>De olho</span><b>{num(conta.atencao)}</b></button>
+          {temPortal && <button type="button" className={'pf-tri-n portal' + (filtro === 'portal' ? ' on' : '')} aria-pressed={filtro === 'portal'} onClick={() => escolher('portal')}><span>Do portal</span><b>{num(conta.portal)}</b></button>}
         </div>
-        <div className="pf-filt">
-          {secs.length > 1 && <select value={sec} onChange={(e) => setSec(e.target.value)} aria-label="Pasta"><option value="">Todas as pastas</option>{secs.map(([k, n]) => <option key={k} value={k}>{cap(n)}</option>)}</select>}
-          <input type="search" placeholder="Buscar empresa ou objeto" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar" />
+        {pastas.length > 1 && <div className="pf-tri-pastas">
+          <h4>Pastas</h4>
+          {mostrar.map(([k, p]) => <button type="button" key={k} className={'pf-tri-p' + (sec === k ? ' on' : '')} aria-pressed={sec === k} onClick={() => setSec(sec === k ? '' : k)}><span>{cap(p.nome)}</span><small>{sec === k ? '✕' : p.n}</small></button>)}
+          {sec && !mostrar.some(([k]) => k === sec) && <button type="button" className="pf-tri-p on" onClick={() => setSec('')}><span>{cap(d.itens.find((i) => i.sec === sec)?.sec_nome ?? sec)}</span><small>✕</small></button>}
+          {pastas.length > 5 && <button type="button" className="pf-tri-mais" onClick={() => setTodasPastas(!todasPastas)}>{todasPastas ? 'Mostrar menos' : `Ver todas as ${pastas.length}`}</button>}
+        </div>}
+        <div className="pf-tri-per">
+          <button type="button" className="pf-tri-perb" aria-expanded={verPeriodo} onClick={() => setVerPeriodo(!verPeriodo)}><span>{nomePeriodo}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d={verPeriodo ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'} /></svg></button>
+          {verPeriodo && <FiltroPeriodo de={periodo[0]} ate={periodo[1]} mudar={(a, b) => setPeriodo([a, b])} />}
         </div>
-        {alerta && <div className="pf-filt"><button type="button" className="pf-chip-b on" onClick={() => setAlerta('')} aria-label={`Tirar o filtro ${alerta}`}>{alerta} ✕</button></div>}
-        <FiltroPeriodo de={periodo[0]} ate={periodo[1]} mudar={(a, b) => setPeriodo([a, b])} />
-        <p className="pf-sub">{lista.length} com alerta{periodo[0] !== INICIO_PENTE || periodo[1] !== hojeIso() ? ` de ${diaBr(periodo[0])} a ${diaBr(periodo[1])}` : ''} · do maior risco para o menor</p>
-        <div className="pf-lista" role="listbox">
-          {lista.slice(0, 300).map((i) => <button key={i.id} role="option" aria-selected={atual?.id === i.id} className={'pf-it' + (atual?.id === i.id ? ' on' : '')} onClick={() => { setSel(i.id); if (innerWidth < 1100) setTimeout(() => document.getElementById('pf-dossie')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50) }}>
+      </aside>
+      <div className="pf-tri-m">
+        <div className="pf-tri-cab">
+          <h2>{titulo}</h2><span className="pf-sub">do maior risco para o menor</span>
+          {alerta && <button type="button" className="pf-chip-b on" onClick={() => setAlerta('')} aria-label={`Tirar o filtro ${alerta}`}>{alerta} ✕</button>}
+          {filtro !== 'todos' && <button type="button" className="pf-tri-tudo" onClick={() => setFiltro('todos')}>Ver todos os alertas</button>}
+        </div>
+        <div className="pf-tri-th" aria-hidden="true"><span>Nota</span><span>O que foi comprado</span><span>Pasta</span><span>Alerta principal</span><span>Valor</span></div>
+        <div className="pf-lista pf-tri-lista" role="listbox" aria-label="Compras, contratos e pagamentos com alerta">
+          {lista.slice(0, 300).map((i) => <button key={i.id} id={'pf-l-' + i.id} role="option" aria-selected={atual?.id === i.id} className={'pf-it pf-tri-it' + (atual?.id === i.id && aberto ? ' on' : '')} onClick={() => { setSel(i.id); setAberto(true) }}>
             <Nota v={i.risco} nivel={i.nivel} />
-            <span className="pf-it-t"><b>{i.objeto.slice(0, 110)}</b><small>{cap(i.sec_nome)} · {i.flags[0]?.nome}{i.flags.length > 1 ? ` +${i.flags.length - 1}` : ''}</small></span>
+            <span className="pf-tri-o">{i.objeto}</span>
+            <span className="pf-tri-s">{cap(i.sec_nome)}</span>
+            <span className="pf-tri-a"><span className={'pf-chip ' + i.nivel}>{i.flags[0]?.nome}</span>{i.flags.length > 1 && <small>+{i.flags.length - 1}</small>}</span>
             <span className="pf-it-v">{reais(noPeriodo(i, periodo[0], periodo[1]) ?? i.valor)}</span>
           </button>)}
-          {!lista.length && <p className="pf-sub">Nada com esse filtro.</p>}
+          {!lista.length && <p className="pf-sub pf-tri-nada">Nada com esse filtro.</p>}
         </div>
       </div>
-      {atual ? <Dossie i={atual} d={d} irMesa={irMesa} /> : <div className="pf-cart pf-dossie"><p className="pf-sub">Escolha uma compra na lista.</p></div>}
+      {aberto && atual && <aside className="pf-gaveta" aria-label="Caso aberto">
+        <div className="pf-gaveta-topo">
+          <span>Caso {num(pos + 1)} de {num(lista.length)}</span>
+          <div>
+            <button type="button" className="pf-gaveta-b" onClick={() => ir(-1)} disabled={pos <= 0} aria-label="Caso anterior" title="Caso anterior (seta para cima)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg></button>
+            <button type="button" className="pf-gaveta-b" onClick={() => ir(1)} disabled={pos >= lista.length - 1} aria-label="Próximo caso" title="Próximo caso (seta para baixo)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></button>
+            <button type="button" className="pf-gaveta-b" onClick={() => setAberto(false)} aria-label="Fechar o caso" title="Fechar (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
+          </div>
+        </div>
+        <Dossie i={atual} d={d} irMesa={irMesa} />
+      </aside>}
     </section>
   )
 }
@@ -321,36 +377,35 @@ ${i.link ? `<h2>Fonte</h2><p>${esc(i.link)}</p>` : ''}${extra ? `<h2>Mais explic
   }
   const forn = i.fornecedor ? [{ nome: i.fornecedor, valor: i.valor, cnpj: '' }] : (i.fornecedores ?? [])
   return (
-    <article id="pf-dossie" className="pf-cart pf-dossie" aria-live="polite">
+    <article id="pf-dossie" className="pf-dossie pf-tri-dossie" aria-live="polite">
       <div className="pf-dossie-cab">
         <Nota v={i.risco} nivel={i.nivel} g />
         <div>
           <div className="pf-chips"><Chip n={i.nivel} /><span className="pf-chip n">{i.modalidade}</span>{i.origem === 'portal' && <span className="pf-chip n">Portal da transparência</span>}{i.origem === 'diario' && <span className="pf-chip n">Diário Oficial</span>}{i.origem === 'tce' && <span className="pf-chip n">TCE-AL</span>}</div>
           <h2>{i.objeto}</h2>
-          <p className="pf-sub"><button type="button" className="pf-clique pf-link" onClick={() => irMesa({ sec: i.sec })} title="Tudo desta pasta">{cap(i.sec_nome)}</button> · {i.origem === 'pagamentos' ? 'desde dez/2025' : diaBr(i.dia)} · <b className="pf-valor">{reaisCheio(i.valor)}</b></p>
+          <p className="pf-sub"><button type="button" className="pf-clique pf-link" onClick={() => irMesa({ sec: i.sec })} title="Tudo desta pasta">{cap(i.sec_nome)}</button> · {i.origem === 'pagamentos' ? 'desde dez/2025' : diaBr(i.dia)}</p>
         </div>
       </div>
-      {i.origem === 'pagamentos' && <PoucasPalavras i={i} />}
-      <div className="pf-blk ind"><h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20zM12 10v4M12 17v.01" /></svg>Indícios</h3>
-        <ul>{i.flags.map((f) => <li key={f.nome}><b className={f.nivel}>{f.nome}.</b> {f.texto}</li>)}</ul>
+      <div className="pf-tri-valor"><b className="pf-valor">{reaisCheio(i.valor)}</b>{forn[0] && <p className="pf-sub">{i.origem === 'pagamentos' ? 'pagos a ' : 'para '}<button type="button" className="pf-clique pf-link" onClick={() => irMesa({ busca: forn[0].nome })} title="Tudo desta empresa">{forn[0].nome}</button>{forn.length > 1 ? ` e mais ${forn.length - 1}` : ''}</p>}</div>
+      <div className="pf-tri-ind"><h3>Indícios</h3>
+        <ul>{i.flags.map((f) => <li key={f.nome} className={f.nivel}><b>{f.nome}</b><span>{f.texto}</span></li>)}</ul>
       </div>
-      <div className="pf-tres">
-        <div className="pf-blk"><h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 12l2 2 4-4M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z" /></svg>É necessário?</h3><p><b>{i.necessidade.rotulo}.</b> {i.necessidade.texto}</p></div>
-        <div className="pf-blk"><h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6" /></svg>Impacto</h3><p>{i.impacto}</p></div>
-      </div>
-      {i.daria.length > 0 && <div className="pf-blk ouro"><h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M17 7H9.5a3 3 0 0 0 0 6h5a3 3 0 0 1 0 6H6" /></svg>Com esse dinheiro, em outra área, daria para</h3><Eqs l={i.daria} /></div>}
-      {(forn.length > 0 || i.fiscal || i.vigencia) && <div className="pf-blk"><h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V7l8-4 8 4v14M9 21v-6h6v6" /></svg>Quem recebe</h3>
+      {i.origem === 'pagamentos' && <details className="pf-tri-d"><summary>Em poucas palavras</summary>{i.origem === 'pagamentos' && <PoucasPalavras i={i} />}</details>}
+      <details className="pf-tri-d"><summary><span>É necessário?</span><small>{i.necessidade.rotulo}</small></summary><p>{i.necessidade.texto}</p></details>
+      <details className="pf-tri-d"><summary><span>Impacto</span><small>{i.impacto.length > 80 ? i.impacto.slice(0, 78).trimEnd() + '…' : i.impacto}</small></summary><p>{i.impacto}</p></details>
+      {i.daria.length > 0 && <details className="pf-tri-d ouro"><summary><span>Com esse dinheiro, em outra área, daria para</span><small>{i.daria.slice(0, 2).map((e) => `${num(e.n)} ${e.n === 1 ? e.um : e.nome}`).join(' · ')}</small></summary><Eqs l={i.daria} /></details>}
+      {(forn.length > 0 || i.fiscal || i.vigencia) && <details className="pf-tri-d"><summary><span>Quem recebe</span><small>{forn[0]?.nome ?? (i.fiscal ? 'Fiscal: ' + i.fiscal : '')}</small></summary>
         {forn.map((f) => <p key={f.nome}><button type="button" className="pf-clique pf-link" onClick={() => irMesa({ busca: f.nome })} title="Tudo desta empresa">{f.nome}</button>{f.cnpj ? ` · CNPJ ${f.cnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5')}` : ''} · {reais(f.valor)}</p>)}
         {i.vigencia && i.vigencia[0] && <p className="pf-sub">Vale de {diaBr(i.vigencia[0])} a {diaBr(i.vigencia[1])}</p>}
         {i.fiscal && <p className="pf-sub">Fiscal: <button type="button" className="pf-clique pf-link" onClick={() => irMesa({ busca: i.fiscal })} title="Tudo deste fiscal">{i.fiscal}</button></p>}
-      </div>}
-      <div className="pf-acoes">
+      </details>}
+      <MaisExplicacao key={i.id} chave={i.id} titulo={i.objeto} link={i.link} dossie={imprimir} nivel={i.nivel} valor={`${reais(i.valor)} · nota ${i.risco}`} base={{ tipo: 'pente', ref: 'c:' + i.id, nome: i.objeto, origem: `Pente-fino · ${cap(i.sec_nome)}` }} />
+      <div className="pf-acoes pf-tri-acoes">
         {i.link && <a className="pf-btn" href={i.link} target="_blank" rel="noopener noreferrer"><Icone n="documento" t={16} />Ver na fonte oficial</a>}
         <button className="pf-btn" onClick={() => imprimir()}><Icone n="baixar" t={16} />Baixar dossiê</button>
         {quemCentral && <BotaoCentral classe="pf-btn" onde="pente-contrato" quem={quemCentral.quem} ler={() => lerPente(i.nivel, `${reais(i.valor)} · nota ${i.risco}`)}
           base={{ tipo: 'pente', ref: 'c:' + i.id, nome: i.objeto, origem: `Pente-fino · ${cap(i.sec_nome)}` }} />}
       </div>
-      <MaisExplicacao key={i.id} chave={i.id} titulo={i.objeto} link={i.link} dossie={imprimir} nivel={i.nivel} valor={`${reais(i.valor)} · nota ${i.risco}`} base={{ tipo: 'pente', ref: 'c:' + i.id, nome: i.objeto, origem: `Pente-fino · ${cap(i.sec_nome)}` }} />
     </article>
   )
 }

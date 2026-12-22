@@ -224,3 +224,115 @@ button.pf-row { width: 100%; border-top: 1px solid var(--linha); padding: 9px 0;
 .pf-clique:focus-visible { outline: 2px solid var(--acento); outline-offset: 3px; border-radius: 8px; }
 button.pf-big { margin: 8px 0 2px; }
 .pf-link { text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--acento) 60%, transparent); text-underline-offset: 3px; font-weight: 600; }
+
+/* Mesa de investigação, modelo Triagem (dono 22/12: "Tá poluído" → escolheu "Triagem"): coluna fixa de filtros,
+   tabela limpa e o caso numa gaveta lateral. Pensada para tela grande; no tablet a coluna vai para o topo; no celular só o essencial. */
+.pf-tri { --gav: min(560px, 100vw); grid-template-columns: 250px minmax(0, 1fr); gap: 28px; }
+.pf-tri-l { position: sticky; top: 10px; display: grid; gap: 14px; align-content: start; }
+.pf-tri-busca { display: flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 12px; background: var(--campo); border: 1px solid var(--linha); color: var(--suave); }
+.pf-tri-busca:focus-within { border-color: var(--acento); box-shadow: 0 0 0 3px color-mix(in srgb, var(--acento) 22%, transparent); }
+.pf-tri-busca input { border: 0; background: transparent; padding: 11px 0; font-size: 14px; color: var(--texto); outline: none; min-width: 0; }
+.pf-tri-nums { display: grid; gap: 10px; }
+.pf-tri-n { --c: var(--pf-n); position: relative; display: grid; justify-items: start; gap: 2px; text-align: left; padding: 14px 16px 14px 22px; border-radius: 14px; border: 1px solid var(--linha); background: var(--cartao); color: var(--texto); cursor: pointer; transition: border-color .18s, transform .18s, background .18s; min-height: 0; }
+.pf-tri-n::before { content: ''; position: absolute; left: 0; top: 14px; bottom: 14px; width: 4px; border-radius: 0 3px 3px 0; background: var(--c); }
+.pf-tri-n.grave { --c: var(--pf-g); } .pf-tri-n.atencao { --c: var(--pf-a); }
+.pf-tri-n span { font-size: 12.5px; font-weight: 600; color: var(--suave); }
+.pf-tri-n b { font-size: 30px; font-weight: 800; letter-spacing: -.5px; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.pf-tri-n:hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--c) 55%, var(--linha)); }
+.pf-tri-n.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 9%, var(--cartao)); }
+.pf-tri-n.on b { color: var(--c); }
+.pf-tri-n:focus-visible, .pf-tri-p:focus-visible, .pf-tri-it:focus-visible, .pf-gaveta-b:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+.pf-tri-pastas h4 { margin: 4px 0 6px; font-size: 11px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--suave); }
+.pf-tri-p { width: 100%; display: flex; justify-content: space-between; gap: 10px; padding: 7px 10px; min-height: 0; border: 0; border-radius: 9px; background: transparent; color: var(--texto); font-weight: 500; font-size: 13.5px; text-align: left; cursor: pointer; }
+.pf-tri-p span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-tri-p small { color: var(--suave); font-weight: 600; font-variant-numeric: tabular-nums; }
+.pf-tri-p:hover { background: var(--chip); }
+.pf-tri-p.on { background: color-mix(in srgb, var(--acento) 14%, transparent); color: var(--acento); }
+.pf-tri-p.on small { color: var(--acento); }
+.pf-tri-mais, .pf-tri-tudo { border: 0; background: transparent; color: var(--acento); font-weight: 600; font-size: 13px; padding: 6px 10px; min-height: 0; cursor: pointer; }
+.pf-tri-perb { width: 100%; justify-content: space-between; border-radius: 12px; background: var(--chip); border: 1px solid var(--linha); font-size: 13.5px; }
+.pf-tri-perb svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.pf-tri-per .pf-periodo { margin-top: 8px; display: grid; gap: 6px; }
+.pf-tri-per .pf-periodo label { display: grid; gap: 4px; font-size: 12px; color: var(--suave); }
+.pf-tri-m { min-width: 0; transition: padding-right .25s; }
+.pf-tri-cab { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 12px; }
+.pf-tri-cab h2 { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -.3px; }
+.pf-tri-th, .pf-tri-it { display: grid; grid-template-columns: 50px minmax(0, 1fr) minmax(90px, 150px) minmax(130px, 220px) 104px; gap: 14px; align-items: center; }
+.pf-tri-th { padding: 0 12px 8px; font-size: 10.5px; font-weight: 700; letter-spacing: 1.1px; text-transform: uppercase; color: var(--suave); border-bottom: 1px solid var(--linha); }
+.pf-tri-th span:last-child { text-align: right; }
+.pf-tri-lista { max-height: calc(100vh - 230px); margin-top: 0; padding-right: 2px; }
+.pf-tri-it { margin: 0; padding: 9px 12px; border: 1px solid transparent; border-bottom-color: var(--linha); border-radius: 0; background: transparent; min-height: 0; font-weight: 400; transition: background .15s; }
+.pf-tri-it:hover { background: color-mix(in srgb, var(--chip) 70%, transparent); }
+.pf-tri-it.on { border-radius: 12px; border-color: var(--acento); background: var(--cartao); box-shadow: none; }
+.pf-tri-o { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-tri-s { font-size: 13px; color: var(--suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-tri-a { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.pf-tri-a .pf-chip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.pf-tri-a small { color: var(--suave); font-size: 12px; }
+.pf-tri-it .pf-it-v { text-align: right; font-variant-numeric: tabular-nums; }
+.pf-tri-nada { padding: 18px 12px; }
+/* gaveta do caso */
+.pf-gaveta { position: fixed; top: 0; right: 0; bottom: 0; width: var(--gav); z-index: 60; display: flex; flex-direction: column; background: var(--janela, var(--cartao)); border-left: 1px solid var(--linha); box-shadow: -24px 0 60px color-mix(in srgb, var(--texto) 14%, transparent); animation: pf-gav .22s cubic-bezier(.2,.8,.2,1); }
+@keyframes pf-gav { from { transform: translateX(24px); opacity: .4; } }
+@media (prefers-reduced-motion: reduce) { .pf-gaveta { animation: none; } .pf-tri-n { transition: none; } }
+.pf-gaveta-topo { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px 6px 28px; color: var(--suave); font-size: 12.5px; font-weight: 600; }
+.pf-gaveta-topo > div { display: flex; gap: 4px; }
+.pf-gaveta-b { width: 38px; height: 38px; min-height: 0; padding: 0; border-radius: 10px; border: 1px solid transparent; background: transparent; color: var(--suave); }
+.pf-gaveta-b:hover:not(:disabled) { background: var(--chip); color: var(--texto); }
+.pf-gaveta-b:disabled { opacity: .35; cursor: default; }
+.pf-gaveta-b svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.pf-tri-dossie { position: static; flex: 1; overflow-y: auto; padding: 8px 28px 28px; }
+.pf-tri-dossie .pf-dossie-cab { grid-template-columns: 72px 1fr; }
+.pf-tri-dossie h2 { font-size: 18px; }
+.pf-tri-valor { margin: 18px 0 4px; }
+.pf-tri-valor .pf-valor { display: block; font-size: 36px; font-weight: 800; letter-spacing: -.8px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.pf-tri-ind { margin-top: 18px; }
+.pf-tri-ind h3 { margin: 0 0 8px; font-size: 11.5px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--pf-g); }
+.pf-tri-ind ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.pf-tri-ind li { position: relative; padding-left: 18px; display: grid; gap: 2px; }
+.pf-tri-ind li::before { content: ''; position: absolute; left: 2px; top: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--pf-a); }
+.pf-tri-ind li.grave::before { background: var(--pf-g); }
+.pf-tri-ind li b { font-size: 14.5px; }
+.pf-tri-ind li span { font-size: 13px; color: var(--suave); line-height: 1.45; }
+.pf-tri-d { border-top: 1px solid var(--linha); }
+.pf-tri-d:first-of-type { margin-top: 18px; }
+.pf-tri-d summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: minmax(0, 1fr) 20px; gap: 2px 10px; padding: 12px 2px; }
+.pf-tri-d summary::-webkit-details-marker { display: none; }
+.pf-tri-d summary::after { content: ''; grid-row: 1 / span 2; grid-column: 2; align-self: center; width: 8px; height: 8px; border-right: 2px solid var(--suave); border-bottom: 2px solid var(--suave); transform: rotate(45deg); transition: transform .2s; }
+.pf-tri-d[open] summary::after { transform: rotate(-135deg); }
+.pf-tri-d summary > span { font-size: 12px; font-weight: 600; color: var(--suave); }
+.pf-tri-d summary > small { font-size: 14px; color: var(--texto); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-tri-d summary:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; border-radius: 8px; }
+.pf-tri-d > p, .pf-tri-d > .pf-eqs, .pf-tri-d > .pf-blk { margin: 0 2px 14px; font-size: 13.5px; line-height: 1.5; }
+.pf-tri-d.ouro summary > span { color: var(--ouro); }
+.pf-tri-d .pf-poucas { margin-top: 0; }
+.pf-tri-dossie .pf-mais { margin-top: 18px; align-items: stretch; }
+.pf-tri-dossie .pf-mais > .pf-btn { justify-content: center; min-height: 46px; }
+.pf-tri-acoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+.pf-tri-acoes .pf-btn { justify-content: center; }
+/* com a gaveta aberta, a tabela abre espaço para ela e esconde as colunas do meio quando falta lugar */
+.pf-tri.com-gaveta .pf-tri-m { padding-right: max(0px, calc(var(--gav) - (100vw - min(100vw, 1500px)) / 2 + 8px)); }
+@media (max-width: 1900px) {
+  .pf-tri.com-gaveta .pf-tri-th, .pf-tri.com-gaveta .pf-tri-it { grid-template-columns: 50px minmax(0, 1fr) 96px; }
+  .pf-tri.com-gaveta .pf-tri-s, .pf-tri.com-gaveta .pf-tri-a, .pf-tri.com-gaveta .pf-tri-th span:nth-child(3), .pf-tri.com-gaveta .pf-tri-th span:nth-child(4) { display: none; }
+}
+@media (max-width: 1100px) {
+  .pf-tri { grid-template-columns: 1fr; gap: 16px; }
+  .pf-tri-l { position: static; grid-template-columns: 1fr; }
+  .pf-tri-nums { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pf-tri-pastas { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
+  .pf-tri-pastas h4 { display: none; }
+  .pf-tri-p { width: auto; flex: none; border: 1px solid var(--linha); border-radius: 999px; }
+  .pf-tri-mais { flex: none; }
+  .pf-tri.com-gaveta .pf-tri-m { padding-right: 0; }
+  .pf-gaveta { --gav: min(620px, 100vw); }
+  .pf-tri-lista { max-height: none; }
+}
+@media (max-width: 720px) {
+  .pf-tri-th, .pf-tri-it, .pf-tri.com-gaveta .pf-tri-th, .pf-tri.com-gaveta .pf-tri-it { grid-template-columns: 44px minmax(0, 1fr) auto; gap: 10px; }
+  .pf-tri-s, .pf-tri-a, .pf-tri-th span:nth-child(3), .pf-tri-th span:nth-child(4) { display: none; }
+  .pf-tri-n { padding: 10px 10px 10px 16px; } .pf-tri-n b { font-size: 22px; }
+  .pf-gaveta { width: 100vw; }
+  .pf-tri-dossie { padding: 6px 18px 24px; }
+  .pf-tri-dossie .pf-dossie-cab { grid-template-columns: 56px 1fr; }
+}
