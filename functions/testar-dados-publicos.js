@@ -4005,7 +4005,7 @@ teste('pente-fino: filtro forte (dono 22/12): objeto do contrato, empresa, quant
   ok(!ab(/RELOGIO DE PONTO/).length && !ab(/VINHOS/).length, 'relógio de ponto não é luxo; contrato de antes de dez/2025 não entra')
   ok(ab(/./, 'preco').length === 1 && ab(/./, 'preco')[0].contrato === '16' && /por unidade/.test(ab(/./, 'preco')[0].detalhe) && ab(/./, 'preco')[0].comparados === 6, 'preço por unidade 5 vezes o normal do mesmo item vira gasto absurdo')
   ok(ab(/./, 'quantidade').length === 1 && ab(/./, 'quantidade')[0].contrato === '17', 'quantidade 10 vezes o normal do mesmo item vira gasto absurdo')
-  ok(ab(/JOALHERIA/, 'fornecedor').length === 1 && /Empresa de joias recebeu R\$ 80 mil por GENEROS ALIMENTICIOS de SECRETARIA DE ESTADO DA SAUDE/.test(ab(/JOALHERIA/, 'fornecedor')[0].detalhe), 'joalheria paga por gêneros alimentícios: fornecedor que não combina')
+  ok(!ab(/./, 'fornecedor').length, 'empresa pelo nome não vira mais gasto absurdo (dono 22/12: "tá indo mais pelo nome")')
   ok(!ab(/RESTAURANTE|BUFFET/, 'fornecedor').length && !ab(/VENCIMENTOS/).length, 'restaurante e buffet com comida combinam; folha não é compra')
   const emTudo = r.mesa.find((a) => a.regra === 'mesma_empresa')
   ok(emTudo && /GRAFICA ALFA/.test(emTudo.credor) && emTudo.ramos.length === 3 && !ab(/GRAFICA ALFA/).length, 'mesma empresa em 3 ramos sem relação vai para a Mesa, e o fornecedor que não combina dela não se repete nos absurdos')
@@ -4186,10 +4186,10 @@ teste('pente-fino: compra fora da escala do órgão com o histórico do dinheiro
   const agora = Date.parse('2026-12-22T12:00:00Z')
   const C = (id, sec, dia, estimado, homologado) => ({ id, sec_nome: sec, dia, estimado, homologado, modalidade: 'Pregão - Eletrônico', cnpj: '12345678000199', ano: 2026, seq: Number(id.slice(1)) })
   const compras = { c1: C('c1', 'Secretaria de Cultura', '2026-11-10', 1e6, 1e6), c2: C('c2', 'Secretaria de Saúde', '2026-02-01', 152e6, 152e6), c3: C('c3', 'Agência Reguladora', '2026-11-01', 31e6, 1.3e6), c4: C('c4', 'Secretaria de Turismo', '2026-03-01', 9e5, 9e5) }
-  const vencedores = { c1: { itens: [{ q: 30000, vu: 33.3, d: 'Rosa vermelha natural' }], res: [{ nome: 'Flora Ltda' }] }, c2: { itens: [{ q: 19000000, vu: 8, d: 'Água mineral sem gás' }], res: [{ nome: 'O Amigão Ltda' }] },
-    c3: { itens: [{ q: 4950000, vu: 6.02, d: 'Impressão de jornal' }], res: [{ nome: 'Cepal' }] }, c4: { itens: [{ q: 2000, vu: 450, d: 'Rosa vermelha natural' }], res: [{ nome: 'Rosas SA' }] } }
+  const vencedores = { c1: { itens: [{ q: 30000, vu: 33.3, d: 'Rosa vermelha natural', un: 'UNIDADE' }], res: [{ nome: 'Flora Ltda' }] }, c2: { itens: [{ q: 19000000, vu: 8, d: 'Água mineral sem gás', un: 'UNIDADE' }], res: [{ nome: 'O Amigão Ltda' }] },
+    c3: { itens: [{ q: 4950000, vu: 6.02, d: 'Impressão de jornal', un: 'UNIDADE' }], res: [{ nome: 'Cepal' }] }, c4: { itens: [{ q: 2000, vu: 450, d: 'Rosa vermelha natural', un: 'UNIDADE' }], res: [{ nome: 'Rosas SA' }] } }
   const proprios = fl.itensDoPncp(compras, vencedores)
-  const ref = [...proprios, ...[1, 2, 3, 4, 5].flatMap((k) => [{ k: 'rosa vermelha', q: 200 + k, vu: 5 + k / 10 }, { k: 'agua mineral', q: 1000 + k, vu: 8 }, { k: 'impressao jornal', q: 500 + k, vu: 6 }])]
+  const ref = [...proprios, ...[1, 2, 3, 4, 5].flatMap((k) => [{ k: 'un|rosa vermelha', q: 200 + k, vu: 5 + k / 10 }, { k: 'un|agua mineral', q: 1000 + k, vu: 8 }, { k: 'un|impressao jornal', q: 500 + k, vu: 6 }])]
   const pagos = { '2026-05': { linhas: [{ credor: 'O AMIGAO LTDA', ug: 'SAUDE', valor: 20000 }] }, '2026-03': { linhas: [{ credor: 'ROSAS SA', ug: 'TURISMO', valor: 900000 }] } }
   const r = fl.foraDaEscala({ proprios, referencia: ref, pagos, chaveCredor: (n) => fl.sem(n).replace(/\b(ltda|sa)\b/g, '').trim() }, { agora })
   const por = (re) => r.achados.find((a) => re.test(a.titulo))
@@ -4233,6 +4233,14 @@ teste('pente-fino: peso do gasto no órgão, sem a função do próprio órgão,
   assert.ok(/\(vc\.itens \|\| \[\]\)\.slice\(0, 4\)\) if \(it\.vt > 5e8/.test(src) && /\(\(vc && vc\.itens\) \|\| \[\]\)\.slice\(0, 4\)\.map/.test(src), 'os sinais da Mesa continuam olhando só os 4 primeiros itens')
   const tela = require('fs').readFileSync(__dirname + '/../src/telas/PenteFino.tsx', 'utf8')
   assert.ok(/peso: 'Gasto que pesa demais no órgão'/.test(tela) && /\(n0\(y\.sinais\) \|\| 1\) - \(n0\(x\.sinais\) \|\| 1\)/.test(tela) && /Pago mês a mês nesse gasto/.test(tela), 'a tela mostra o peso, os sinais e o pago mês a mês, com mais sinais no topo')
+})
+
+teste('robô do computador: conta antes da vírgula fica entre parênteses (dono 22/12: "diretas falhou ... op_Subtraction")', async () => {
+  const ps = require('fs').readFileSync(__dirname + '/../robo-computador/robo-portal-al.ps1', 'utf8')
+  // no PowerShell a vírgula vem antes do menos: "@(X - 1, Y)" vira "X - (1, Y)" e quebra; tem que ser "@((X - 1), Y)"
+  const ruins = ps.split('\n').filter((l) => !/^\s*#/.test(l) && /[)\w]\s*[-+*/]\s*\d+\s*,\s*[(\w$]/.test(l.replace(/'[^']*'|"[^"]*"/g, '')))
+  assert.ok(!ruins.length, 'conta sem parênteses antes de vírgula: ' + ruins.join(' | '))
+  assert.ok(/foreach \(\$ano in @\(\(\(Get-Date\)\.Year - 1\), \(Get-Date\)\.Year\)\)/.test(ps), 'os anos das diretas e atas: o passado e o atual')
 })
 
 ;(async () => {

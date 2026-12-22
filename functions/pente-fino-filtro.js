@@ -211,6 +211,7 @@ function foraDaEscala({ proprios, referencia, pagos = {}, chaveCredor = (n) => s
   }
   const achados = []; let naoBate = 0, semVencedor = 0
   for (const x of proprios || []) {
+    if (!x.un) continue // item lido antes de 22/12, sem a unidade: só compara depois de ler de novo (lata x ml não é o mesmo)
     const outros = (ref.get(x.k) || []).filter((y) => !(y.q === x.q && y.vu === x.vu))
     if (outros.length < MIN_COMPARAVEIS) continue
     const vt = x.q * x.vu
@@ -249,6 +250,7 @@ const MIN_FATIA = 0.02 // pelo menos 2% do que o órgão pagou
 const MIN_PESO = 500e3
 const MIN_ORGAO = 5e6 // só órgãos que pagaram mais de R$ 5 mi em compras entram na comparação
 // o que não é compra (repasse, aporte, fundo, banco, plantão, subvenção): não entra
+const PUBLICO_PESO = /previd|fundo|secretaria|governo|estado de alagoas|prefeitura|municipio|tribunal|assembleia|predio|folha|programa|plantao|plantoes|banco|caixa econ|equatorial|brk ambiental|casal/
 const NAO_E_COMPRA_PESO = /aporte|fundo|capital|rpps|equaliza|bancari|instituic|plantao|plantoes|subvenc|contribui|obrigac|sentenc|despesas de exercicios|indeniz|ressarc|restitu/
 // o que é a função do próprio órgão (obra no DER, propaganda na Comunicação, comida no presídio): não é absurdo
 const PROPRIO_DO_ORGAO = [
@@ -289,6 +291,7 @@ function pesoNoOrgao(itens, { pagos = {}, contratos = [], chaveCredor = (n) => s
     const p90 = outras[Math.floor(outras.length * 0.9)] || 0
     if (fatia < VEZES_PESO * Math.max(p90, 0.001)) continue
     const empresas = [...emp].filter(([ke]) => ke.startsWith(`${k}|`)).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([ke, ve]) => [ke.slice(k.length + 1), Math.round(ve)])
+    if (empresas[0] && empresas[0][1] >= 0.5 * v && PUBLICO_PESO.test(sem(empresas[0][0]))) continue // pago a órgão público ou concessionária
     const sinais = [`${tipo} é ${(fatia * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% de tudo o que ${o} pagou a empresas; em 9 de cada 10 outros órgãos fica abaixo de ${(p90 * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`]
     for (const [nome] of empresas) {
       const kc = chaveCredor(nome), ct = contr.get(kc) || 0, pe = pagoEmp.get(kc) || 0
@@ -427,8 +430,8 @@ function filtrar(d, lugar, { desde = '2025-12', agora = Date.now() } = {}) {
     if (x.valor < MIN_ABSURDO || emTudo.has(sem(x.credor))) continue // a mesma empresa em tudo já vai para a Mesa: aqui não repete
     const nomes = ramosDoNome(x.credor), g = ramoDoGasto(x.sub)
     if (!nomes.length || !g || nomes.some((r) => combinam(r, g))) continue
-    achados.push({ destino: 'absurdos', regra: 'fornecedor', fonte: 'pagamentos por tipo de despesa', orgao: x.orgao, credor: x.credor, titulo: `${x.credor}: ${x.sub}`, valor: Math.round(x.valor), ramo_nome: nomes.map((r) => RAMOS[r].rotulo), ramo_pago: RAMOS[g].rotulo,
-      detalhe: `Empresa de ${nomes.map((r) => RAMOS[r].rotulo).join(' e ')} recebeu ${reais(x.valor)} por ${x.sub} de ${x.orgao}.` })
+    // dono 22/12 ("tá indo mais pelo nome"; "não valendo só a palavra"): a empresa pelo nome não vira mais gasto absurdo
+    continue
   }
   // 6) compra fora da escala do órgão pelo item (dono 22/12: "30 mil rosas por R$ 1 milhão"; "Segue assim"), com o histórico:
   // previsto, contratado e pago. Número do PNCP que não bate com o que foi contratado ou pago não vira gasto absurdo (fica contado).

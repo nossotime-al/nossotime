@@ -208,7 +208,8 @@ function Ciclo {
       if ((JaLeuHoje $lista[0]) -or -not (Aceita $lista[0])) { continue }
       Parte $lista[0] {
         $parte = 0; $buf = New-Object System.Collections.ArrayList; $n = 0
-        foreach ($ano in @((Get-Date).Year - 1, (Get-Date).Year)) {
+        # o ano passado entre parenteses: sem eles o PowerShell le 'Year - (1, Year)' e falha (dono 22/12, diretas e atas)
+        foreach ($ano in @(((Get-Date).Year - 1), (Get-Date).Year)) {
           for ($off = 0; $off -lt 30000; $off += 100) {
             $r = Pagina "$portal/$($lista[1])/?limit=100&offset=$off&ano=$ano"
             foreach ($l in $r.rows) { [void]$buf.Add($l) }
