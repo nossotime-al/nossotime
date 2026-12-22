@@ -992,7 +992,7 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     && /if \(id === 'metas'\) return statusMetas\(/.test(dt) && /alvo: 'M/.test(ler('src/icones.tsx')))
   trava('Metas: Gabinete põe de todas as pastas, Secretário só da dele, os outros só olham',
     /const podeMetas = doGabinete \|\| admNoTopo \? 'todas' as const : eu\.tipo === 'secretario' && areaDados \? 'pasta' as const : null/.test(app)
-    && /area=\{areaDados\} podeMetas=\{podeMetas\} \/>/.test(app)
+    && /area=\{areaDados\} podeMetas=\{podeMetas\}( podePlano=\{podePlano\})? \/>/.test(app)
     && /pode === 'pasta' \? ind\.filter\(\(i\) => !metas\?\.\[i\.id\] \|\| metas\[i\.id\]\.org === ORG\)/.test(mt)
     && /if \(pasta\) await anotarNucleo\(uid\)/.test(mt) && /area == null \|\| i\.area === area/.test(mt))
   trava('Metas: nunca se apagam (tirar grava tirada_em) e as tiradas somem da página',
@@ -1713,6 +1713,29 @@ await import('../src/chamada/trava.mjs')
   trava('Pente-fino: a tela não fala em "IA"', !/\bIA\b|intelig[eê]ncia artificial/i.test(semComent.replace(/className="[^"]*"/g, '')))
 }
 
+// Dono 22/12 (filtro forte do pente-fino, aprovado nas palavras dele): luxo, função, preço e quantidade pelo objeto do contrato,
+// fornecedor que não combina e mesma empresa em tudo (pelo que cada empresa recebeu por subelemento), os 4 critérios do fora da
+// curva com 2 vezes e R$ 50 mil (Estado e cidade), dezembro e eleição, compra picada pelos dias e pelos contratos, pago por órgão
+// sem contrato, contrato que cresceu no mesmo processo e a lista do que nenhuma regra pegou. Cada caso numa aba só.
+{
+  const { createRequire } = await import('node:module')
+  const req = createRequire(import.meta.url)
+  const fl = tentar(() => req('../functions/pente-fino-filtro.js')), cv = tentar(() => req('../functions/pente-fino-curva.js')), pt = tentar(() => req('../functions/pente-fino-portal.js'))
+  const fn = ler('functions/pente-fino.js'), en = ler('functions/pente-fino-entrada.js')
+  const q = fl && fl.quantidadeDoObjeto('AQUISIÇÃO DE 35 UNIDADES DE VEÍCULOS TIPO PICKUP')
+  trava('Pente-fino: filtro forte (objeto, empresa, quantidade, 4 critérios da curva, 2x e R$ 50 mil, cruzamentos do portal)', Boolean(fl && cv && pt)
+    && fl.VEZES_CURVA === 2 && fl.MIN_CURVA === 50e3 && fl.MIN_ABSURDO === 50e3 && cv.VEZES === 2 && cv.MINIMO.estado === 50e3 && cv.MINIMO.municipio === 50e3
+    && q && q.q === 35 && /veiculo/.test(q.item) && fl.sem('picanha e vinhos').match(fl.LUXO) && !fl.sem('relogio de ponto').match(fl.LUXO)
+    && fl.FUNCAO.some((f) => f.re.test('locacao de helicoptero')) && fl.ramosDoNome('JOALHERIA X LTDA').includes('joias') && fl.ramoDoGasto('GENEROS ALIMENTICIOS') === 'alimentos'
+    && typeof cv.foraDaCurva === 'function' && typeof cv.marcarCalendario === 'function' && typeof pt.semRegra === 'function' && pt.COMPRA_PICADA === 'Possível compra picada'
+    && /idDe\('empresa', p\.ug, p\.credor, m\)/.test(ler('functions/pente-fino-curva.js'))
+    && ["b.acao === 'itens'", "b.acao === 'estado'", "b.acao === 'lista'", 'portal_itens_indice', "'restos_a_pagar', 'restos_pagos', 'emendas', 'convenios', 'imoveis', 'mobiliario'"].every((t) => en.includes(t))
+    && /processo: curto\(c\.numero_processo/.test(ler('functions/pente-fino-portal.js'))
+    && /filtroMesa: filtro \? filtro\.mesa : \[\]/.test(fn) && /curvaMod\.foraDaCurva\(ptUso\.pagos/.test(fn) && /marcarCalendario\(fc\.itens, pertoDaEleicao\)/.test(fn) && /portal\.semRegra\(ptUso/.test(fn)
+    && /\.\.\.\(curva \? \{ curva \} : \{\}\), \.\.\.\(semRegra \? \{ sem_regra: semRegra \} : \{\}\)/.test(fn) && /filtro: null, curva: null, sem_regra: null, recorte: area/.test(fn)
+    && fn.indexOf('filtroMod.filtrar(') > 0 && fn.indexOf('filtroMod.filtrar(') < fn.indexOf('portal.comprasDoPortal(ptUso'))
+}
+
 // Dono 22/12: histórico do pente-fino desde 01/12/2025 e filtro de período escolhido pelo chefe (despesas e contratos)
 {
   const pf = ler('src/telas/PenteFino.tsx')
@@ -1867,7 +1890,9 @@ await import('../src/chamada/trava.mjs')
     /import \{ Escolher \} from '\.\/Gestao'/.test(pn) && /montarPlano\(/.test(pn) && /porDadoNoPlano\(pid, fonte, resumo\)/.test(pn) && /criar=\{\{/.test(pn)
     && /orgaos\/\$\{ORG\}\/planos\/\$\{pid\}\/dados/.test(lp) && /export function Escolher\([^)]*criar/.test(ge) && /criar && q\.trim\(\)\.length >= 8/.test(ge)
     && /Object\.entries\(p\.dados \?\? \{\}\)[\s\S]{0,600}ir\('#dados\/' \+ k\)/.test(ge)
-    && /\{podeMetas && FONTES\.some\(\(f\) => f\.id === atual\) && <PorNoPlano /.test(dt)
+    && /\{\(podePlano \|\| podeMetas\) && FONTES\.some\(\(f\) => f\.id === atual\) && <PorNoPlano /.test(dt)
+    // dono 22/12 "tem nao": as páginas do painel não recebiam a permissão; agora a tela e as páginas recebem podePlano
+    && (ler('src/App.tsx').match(/<DadosTela [^\n]*podePlano=\{podePlano\}/g) ?? []).length === 2
     && /planos: \{[\s\S]{0,400}\$pid: \{/.test(rg) && !/planos: \{[\s\S]{0,900}\$other/.test(rg))
 }
 
@@ -1889,6 +1914,16 @@ await import('../src/chamada/trava.mjs')
     && !/\b(update|set|remove)\(|from 'firebase\/database'/.test(ex) && /const exemplo = !sem\.usarGuardado && exemploAtivo\(planos\)/.test(ge)
     && /if \(!indice \|\| sem\.usarGuardado \|\| exemplo\) return/.test(ge) && /<div className="gs-exemplo" inert>/.test(ge)
     && /EXEMPLO COM DADOS FICTÍCIOS/.test(ge) && /<Busca projs=\{exemplo \? \[\] : projs\}/.test(ge) && !/\bIA\b/.test(ex))
+}
+
+// Dono 22/12 (foto do pente-fino pela entrada do Time ADM): "Isso ainda não foi resolvido". Causa: a janela da senha já não abria,
+// mas a página ainda mostrava o portão "Abrir com a senha". Pela entrada do Time ADM a página abre direto, sem portão.
+{
+  const pf = ler('src/telas/PenteFino.tsx')
+  trava('Pente-fino pela entrada do Time ADM abre direto, sem o portão da senha',
+    /const visita = Boolean\(esp\.espelho\)/.test(pf) && /if \(visita && !d\) void abrir\(\)/.test(pf)
+    && /if \(!d && \(visita \|\| esp\.carregando\)\) return [^\n]*Abrindo o Pente-fino/.test(pf)
+    && pf.indexOf('if (!d && (visita || esp.carregando))') < pf.indexOf('if (!d) return <Portao'))
 }
 
 // Dono 22/12: "Item 4: cada secretaria só com a própria pasta. isso nao ta funcionando". Causa: a entrada do Time ADM no cliente

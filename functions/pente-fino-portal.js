@@ -66,7 +66,14 @@ function chaveCredor(t) {
 }
 const PALAVRA_FRACA = new Set(['ltda', 'me', 'epp', 'eireli', 'sa', 'cia', 'de', 'da', 'do', 'das', 'dos', 'e', 'em', 'servicos', 'servico', 'comercio', 'empresa', 'agencia', 'grupo', 'brasil', 'maceio', 'alagoas', 'nordeste', 'construcoes', 'engenharia', 'distribuidora'])
 /** Palavras fortes do nome do credor (para casar "AGENCIA UM BCA PROPAGANDA LTDA" com "BCA PROPAGANDA LTDA"). */
-const palavras = (t) => new Set(sem(nomeCredor(t)).replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter((w) => w.length >= 3 && !PALAVRA_FRACA.has(w)))
+// guardadas por nome (22/12: o filtro forte compara milhares de empresas com milhares de contratos)
+const palavrasJa = new Map()
+const palavras = (t) => {
+  const k = String(t || '')
+  let p = palavrasJa.get(k)
+  if (!p) { if (palavrasJa.size > 200000) palavrasJa.clear(); p = new Set(sem(nomeCredor(t)).replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter((w) => w.length >= 3 && !PALAVRA_FRACA.has(w))); palavrasJa.set(k, p) }
+  return p
+}
 function mesmoCredor(a, b) {
   const x = palavras(a), y = palavras(b)
   const [m, M] = x.size <= y.size ? [x, y] : [y, x]
@@ -141,7 +148,7 @@ async function coletarMaceio(p, { buscar, cachePagos = {}, agora = Date.now(), a
     for (const c of l) {
       const fim = String(c.dataVigenciaFinal || '')
       if (a >= ano - 1 || fim >= inicio12) contratos.push(c)
-      else antigos.push({ credor: curto(c.nomeCredor, 140), valor: Number(c.valorContrato) || 0, fim })
+      else antigos.push({ credor: curto(c.nomeCredor, 140), valor: Number(c.valorContrato) || 0, fim, orgao: (c.orgaoTransparenciaDTO && c.orgaoTransparenciaDTO.orgNome) || '' })
     }
   }
   // pagamentos desde dez/2025 (histórico): o mês atual e o anterior sempre de novo; os outros só se faltam
@@ -241,6 +248,8 @@ function contratoAL(c) {
     valor: numAL(c.val_total ?? campoDa(c, /^val(or)?_?(global|total|contrato|inicial)$|^valor$/i)),
     orgao: String(c.descricao_ug ?? c.orgao_descricao ?? campoDa(c, /orgao|unidade|secretaria|descricao_ug/i) ?? 'Outros órgãos'),
     fiscal: String(campoDa(c, /fiscal/i) ?? '').trim(),
+    // número do processo (22/12: "contrato que cresceu no mesmo processo")
+    processo: curto(c.numero_processo ?? campoDa(c, /^(numero_?)?processo/i) ?? '', 60),
     // o portal de AL não tem o campo do fiscal: sem ele, "sem fiscal" não vira alerta (só o Diário ou o portal confirmam)
     ...(Object.keys(c || {}).some((k) => /fiscal/i.test(k)) ? {} : { fiscal_desconhecido: true }),
   }
@@ -336,7 +345,9 @@ async function coletarAlagoas(p, { buscar, cachePagos = {}, credorGuardado = '',
         }
         if (l.length < 500) break
       }
-      pagos[mes] = { em: Date.now(), linhas: [...soma.values()].map((x) => ({ ...x, valor: Math.round(x.valor * 100) / 100 })) }
+      // 22/12: o maior dia e os dias perto do limite (leitura dia a dia do computador do dono) continuam na linha relida
+      const doDia = new Map(((cachePagos[mes] && cachePagos[mes].linhas) || []).filter((l) => l.max != null && l.quase != null).map((l) => [`${l.credor}|${l.ug}`, l]))
+      pagos[mes] = { em: Date.now(), linhas: [...soma.values()].map((x) => { const d = doDia.get(`${x.credor}|${x.ug}`); return { ...x, valor: Math.round(x.valor * 100) / 100, ...(d ? { max: d.max, quase: d.quase } : {}) } }) }
       lidosAgora++
     } catch (e) { parcial = true; falhaMes = falhaMes || `${mes}: ${curto(motivo(e), 100)}` }
   }
@@ -401,19 +412,33 @@ async function coletarPortal(lugar, { buscar = fetch, cachePagos, credorGuardado
 }
 
 /**
- * Regras das despesas (dono 22/12), só com o que o portal mostra: total, número de pagamentos, órgãos e meses.
- * Nenhuma acusa sozinha: são pontos para conferir, e só entram em empresa com R$ 1 milhão ou mais no ano.
- *  - muitos pagamentos pequenos sem contrato: média por pagamento abaixo do limite de dispensa (pode ser compra dividida)
- *  - vários órgãos pagando a mesma empresa sem contrato publicado
+ * Regras das despesas (dono 22/12), só com o que o portal mostra: total, número de pagamentos, órgãos, meses e, quando o
+ * robô do computador do dono lê dia a dia, o maior dia e os dias perto do limite da dispensa.
+ * Nenhuma acusa sozinha: são pontos para conferir. As de antes só entram em empresa com R$ 1 milhão ou mais no ano;
+ * a compra picada entra em qualquer valor.
+ *  - possível compra picada (com a leitura dia a dia): num órgão, 3 dias ou mais com pagamento entre a metade e o limite da
+ *    dispensa, a soma passa do limite, nenhum dia passa dele e a empresa não tem contrato com esse órgão (Lei 14.133,
+ *    art. 75, §1º). Sem a leitura dia a dia (Maceió), fica a regra de antes: muitos pagamentos pequenos sem contrato;
+ *  - vários órgãos pagando a mesma empresa sem contrato publicado;
  *  - metade ou mais do ano pago num mês só (fim de ano ou um mês fora do ritmo)
  */
 const ARTISTICO = /\bshows?\b|artist|\bbanda\b|apresentacao musical|festiv|festejo|carnaval|reveillon|cultural/
 const ORGAO_DE_EVENTO = /cultura|turismo|teatro|zumbi dos palmares|esporte|juventude|fundacao municipal de acao cultural|fmac|museu|diretoria de teatros/
 const DISPENSA_SERVICO = 65492.11 // limite de dispensa de 2026 para serviços (o mesmo de LIMITE_DISPENSA em pente-fino.js)
+// limites da dispensa por valor (Lei 14.133, art. 75, I obras e engenharia, II o resto), atualizados todo ano por decreto
+const LIMITES = { 2025: [125451.15, 62725.59], 2026: [130984.2, 65492.11] }
+const limiteDe = (ano, objeto) => (LIMITES[ano] || LIMITES[2026])[/\bobras?\b|engenharia|reforma|manutencao de veiculo/.test(sem(objeto)) ? 0 : 1]
+const COMPRA_PICADA = 'Possível compra picada'
 function regrasDespesa(x, contratado) {
   const r = []
   const media = x.n ? x.valor / x.n : 0
-  if (!contratado && x.n >= 10 && media < DISPENSA_SERVICO && x.valor >= 2 * DISPENSA_SERVICO)
+  if (x.temDia) {
+    // leitura dia a dia do computador do dono (22/12): a regra olha os dias, órgão por órgão
+    if ((x.picada || []).length) {
+      const lista = x.picada.slice(0, 3).map((p) => `${p.ug}: ${p.quase} dias com pagamento entre ${reais(DISPENSA_SERVICO / 2)} e ${reais(DISPENSA_SERVICO)}, somando ${reais(p.valor)}, e o maior dia foi ${reais(p.max)}`).join('; ')
+      r.push({ peso: 30, nivel: 'grave', nome: COMPRA_PICADA, texto: `${lista}. A empresa não tem contrato com ${x.picada.length > 1 ? 'esses órgãos' : 'esse órgão'} no portal. Pagar aos pedaços, cada dia abaixo do limite da dispensa (${reais(DISPENSA_SERVICO)}), pode ser compra dividida para fugir da licitação, o que é proibido (Lei 14.133, art. 75, §1º).` })
+    }
+  } else if (!contratado && x.n >= 10 && media < DISPENSA_SERVICO && x.valor >= 2 * DISPENSA_SERVICO)
     r.push({ peso: 18, nivel: 'atencao', nome: 'Muitos pagamentos pequenos', texto: `${x.n} pagamentos com média de ${reais(media)}, abaixo do limite de dispensa (${reais(DISPENSA_SERVICO)}), somando ${reais(x.valor)}. Conferir se a compra foi dividida para não fazer licitação.` })
   if (!contratado && x.ugs.size >= 3)
     r.push({ peso: 12, nivel: 'atencao', nome: 'Vários órgãos pagam a mesma empresa', texto: `${x.ugs.size} órgãos pagaram esta empresa desde dezembro de 2025, e nenhum contrato dela foi achado. Conferir se existe ata de registro de preço ou contrato comum.` })
@@ -428,24 +453,94 @@ function regrasDespesa(x, contratado) {
   return r
 }
 
+/* ---------- mesmo órgão: o portal chama o órgão de um jeito no contrato (descricao_ug) e de outro no pagamento (orgao_descricao) ---------- */
+const VAZIAS_ORGAO = /\b(secretaria|secretario|estado|estadual|municipal|municipio|fundo|de|da|do|das|dos|e|alagoas|maceio|al|executiva|especial)\b/g
+const nucleoOrgao = (n) => sem(n).replace(/[^a-z0-9 ]/g, ' ').replace(VAZIAS_ORGAO, ' ').replace(/\s+/g, ' ').trim()
+const secDe = new Map()
+const secOrgao = (n) => { if (!secDe.has(n)) secDe.set(n, secretariaDe({ unidadeOrgao: { nomeUnidade: n }, orgaoEntidade: { razaoSocial: n } })); return secDe.get(n) }
+const orgaoConhecido = (n) => Boolean(n) && !/^outros orgaos$/.test(sem(n))
+/** Mesmo órgão: mesmo nome, mesma secretaria (pncp.js), mesma área (saúde, educação...) ou o mesmo núcleo do nome. Na dúvida, é o mesmo (não acusa à toa). */
+function mesmoOrgao(a, b) {
+  if (!a || !b) return false
+  if (sem(a) === sem(b)) return true
+  const x = secOrgao(a), y = secOrgao(b)
+  if (x.chave === y.chave || (x.area && x.area === y.area)) return true
+  // núcleo do nome sem "secretaria de estado de": igual, ou um contido no outro ("SECOM" e "SECRETARIA MUNICIPAL DE COMUNICACAO - SECOM")
+  const na = new Set(nucleoOrgao(a).split(' ').filter(Boolean)), nb = new Set(nucleoOrgao(b).split(' ').filter(Boolean))
+  if (!na.size || !nb.size) return false
+  const [m, M] = na.size <= nb.size ? [na, nb] : [nb, na]
+  return [...m].every((w) => M.has(w))
+}
+// palavras do objeto que não dizem o que é ("contratação de empresa especializada para...")
+const VAZIAS_OBJETO = new Set(['contratacao', 'empresa', 'especializada', 'prestacao', 'servicos', 'servico', 'aquisicao', 'fornecimento', 'para', 'atender', 'atendimento', 'necessidades', 'necessidade', 'demanda', 'demandas', 'secretaria', 'estado', 'municipio', 'conforme', 'termo', 'referencia', 'objeto', 'presente', 'eventual', 'futura', 'registro', 'precos', 'preco', 'destinados', 'destinadas', 'diversos', 'diversas', 'com', 'das', 'dos', 'nas', 'nos', 'pela', 'pelo', 'sob', 'por', 'uma', 'tipo', 'visando', 'atraves', 'meio'])
+const objetoChave = (t) => sem(t).replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter((w) => w.length >= 3 && !VAZIAS_OBJETO.has(w)).slice(0, 6).join(' ')
+const anoDoContrato = (c) => String(c.assinado || c.ini || '').slice(0, 4) || String(c.ano || '').slice(0, 4)
+const numeroOk = (v) => typeof v === 'number' && Number.isFinite(v)
+
+/** Índice das palavras fortes do nome: acha os contratos da empresa sem comparar com todos (o mesmo que mesmoCredor faria). */
+function indiceDeNomes(nomes) {
+  const porPalavra = new Map()
+  for (const [k, nome] of nomes) for (const w of palavras(nome)) { const s = porPalavra.get(w) || new Set(); s.add(k); porPalavra.set(w, s) }
+  return (nome) => { const out = new Set(); for (const w of palavras(nome)) for (const k of porPalavra.get(w) || []) out.add(k); return [...out].filter((k) => mesmoCredor(nomes.get(k), nome)) }
+}
+
 /**
  * Vira os contratos e pagamentos do portal em "compras" no formato do pente-fino (analisar() de pente-fino.js
  * completa nota, necessidade, impacto e empresa punida). Os alertas próprios do portal vão em extra.
+ * filtroMesa: os casos que o robô de filtro mandou para a Mesa (dispensa repetida, ata de muitos órgãos e mesma empresa em
+ * ramos sem relação); empresa que já tem item de pagamentos recebe o sinal no mesmo item (um caso só).
  */
-function comprasDoPortal(portal, lugar, { eleicao = null, contratadosPncp = [] } = {}) {
+function comprasDoPortal(portal, lugar, { eleicao = null, contratadosPncp = [], filtroMesa = [] } = {}) {
   if (!portal || !portal.ok || !Array.isArray(portal.contratos)) return { compras: [], vencedores: {} }
   const compras = []
   const vencedores = {}
   const doCredor = new Map() // chave do credor → soma dos contratos
   const nomes = new Map()
-  for (const c of portal.contratos) {
-    if (FORA_DO_EXECUTIVO.test(sem(c.orgao))) continue
+  const orgaosDe = new Map() // chave do credor → órgãos dos contratos dela (portal, Diário e antigos)
+  const semOrgao = new Set() // chave do credor com contrato de órgão desconhecido (PNCP ou portal sem órgão): não dá para comparar órgão
+  const notaOrgao = (k, org) => { if (!k) return; if (!orgaoConhecido(org)) { semOrgao.add(k); return } const s = orgaosDe.get(k) || new Set(); s.add(String(org)); orgaosDe.set(k, s) }
+  const validos = portal.contratos.filter((c) => !FORA_DO_EXECUTIVO.test(sem(c.orgao)))
+  // contratos parecidos da mesma empresa com o mesmo órgão no mesmo ano, cada um abaixo do limite, somando acima: compra picada
+  const picados = new Map() // cod → texto
+  const grupos = new Map()
+  for (const c of validos) {
+    const ano = anoDoContrato(c), ob = objetoChave(c.objeto), kc = chaveCredor(c.credor)
+    if (!ano || !ob || !kc || !(c.valor > 0) || c.valor >= limiteDe(Number(ano), c.objeto)) continue
+    const k = `${nucleoOrgao(c.orgao) || sem(c.orgao)}|${kc}|${ob}|${ano}`
+    const l = grupos.get(k) || []; l.push(c); grupos.set(k, l)
+  }
+  for (const l of grupos.values()) {
+    const lim = limiteDe(Number(anoDoContrato(l[0])), l[0].objeto)
+    const soma = l.reduce((t, c) => t + c.valor, 0)
+    if (l.length < 2 || soma <= lim) continue
+    const texto = `${l.length} contratos parecidos da mesma empresa com ${curto(l[0].orgao, 80)} em ${anoDoContrato(l[0])}, cada um abaixo do limite da dispensa (${reais(lim)}), somam ${reais(soma)}${l[0].processo && l.every((c) => c.processo === l[0].processo) ? ` (processo ${l[0].processo})` : ''}. Dividir a compra para fugir da licitação é proibido (Lei 14.133, art. 75, §1º).`
+    for (const c of l) picados.set(String(c.cod), texto)
+  }
+  // contratos do mesmo processo com a mesma empresa que, somados, passam de 1,25 vez o primeiro e de R$ 100 mil a mais
+  // (o portal do Estado não mostra os aditivos: é o sinal mais perto disso). Grupo que já é compra picada fica só compra picada.
+  const cresceu = new Map()
+  const porProcesso = new Map()
+  for (const c of validos) {
+    const p = sem(c.processo), kc = chaveCredor(c.credor)
+    if (!p || !kc) continue
+    const l = porProcesso.get(`${p}|${kc}`) || []; l.push(c); porProcesso.set(`${p}|${kc}`, l)
+  }
+  for (const l of porProcesso.values()) {
+    if (l.length < 2 || l.some((c) => picados.has(String(c.cod)))) continue
+    l.sort((a, b) => String(a.assinado || a.ini || '9999').localeCompare(String(b.assinado || b.ini || '9999')) || String(a.cod).localeCompare(String(b.cod), 'pt-BR', { numeric: true }))
+    const primeiro = l[0].valor, soma = l.reduce((t, c) => t + (c.valor || 0), 0)
+    if (!(primeiro > 0) || soma < 1.25 * primeiro || soma - primeiro < 100e3) continue
+    const texto = `${l.length} contratos da mesma empresa no processo ${l[0].processo} somam ${reais(soma)}, contra ${reais(primeiro)} do primeiro (${Math.round((soma / primeiro - 1) * 100)}% a mais). Conferir se houve aditivo ou contrato novo sem nova licitação.`
+    for (const c of l) cresceu.set(String(c.cod), texto)
+  }
+  for (const c of validos) {
     const s = secretariaDe({ unidadeOrgao: { nomeUnidade: c.orgao }, orgaoEntidade: { razaoSocial: c.orgao } })
     const o = sem(c.objeto)
     const doc = documentoNoNome(c.credor)
     const k = chaveCredor(c.credor)
     if (k) doCredor.set(k, (doCredor.get(k) || 0) + c.valor)
     if (k) nomes.set(k, c.credor)
+    notaOrgao(k, c.orgao)
     const extra = []
     const perto = eleicao && c.assinado >= new Date(Date.parse(eleicao) - 92 * 864e5).toISOString().slice(0, 10) && c.assinado <= eleicao
     if ((!c.fiscal || c.fiscal.length < 4) && !c.fiscal_desconhecido) extra.push({ peso: 22, nivel: 'atencao', nome: 'Contrato sem fiscal informado', texto: 'O portal não mostra quem fiscaliza este contrato. Todo contrato precisa de fiscal designado (Lei 14.133, art. 117).' })
@@ -458,6 +553,8 @@ function comprasDoPortal(portal, lugar, { eleicao = null, contratadosPncp = [] }
     // artística (buffet, coquetel e camarote continuam alerta em qualquer órgão)
     if (FESTA.test(o) && (c.valor >= DISPENSA_SERVICO || !ORGAO_DE_EVENTO.test(sem(c.orgao)) || !ARTISTICO.test(o))) extra.push({ peso: 20, nivel: 'atencao', nome: 'Festa, evento ou buffet', texto: 'Não é serviço que a população usa todo dia. Pedir a justificativa, o público e o que foi entregue.' })
     if (ALUGUEL.test(o) && doc && doc.tipo === 'cpf' && c.valor >= 1e6) extra.push({ peso: 18, nivel: 'atencao', nome: 'Aluguel alto de pessoa física', texto: `Aluguel de ${reais(c.valor)} pago a pessoa física. Conferir o laudo de avaliação do imóvel e o preço de mercado.` })
+    if (picados.has(String(c.cod))) extra.push({ peso: 30, nivel: 'grave', nome: COMPRA_PICADA, texto: picados.get(String(c.cod)) })
+    else if (cresceu.has(String(c.cod))) extra.push({ peso: 18, nivel: 'atencao', nome: 'Contrato que cresceu no mesmo processo', texto: cresceu.get(String(c.cod)) })
     const id = `portal-${c.cod}`
     compras.push({
       // extrato do Diário Oficial: etiqueta "Diário Oficial" e "Ver na fonte" abre a edição (dono 22/12)
@@ -465,18 +562,27 @@ function comprasDoPortal(portal, lugar, { eleicao = null, contratadosPncp = [] }
       objeto: c.objeto, mod: 0, modalidade: `Contrato nº ${c.numero}${c.numero.includes('/') ? '' : '/' + c.ano}`, amparo: '',
       estimado: c.valor, homologado: c.valor, dia: c.assinado || c.ini, srp: false, link: c.link || portal.link,
       fornecedor: nomeCredor(c.credor), vigencia: [c.ini, c.fim], fiscal: c.fiscal ? curto(c.fiscal, 80) : '', extra,
+      ...(c.processo ? { processo: c.processo } : {}),
     })
     if (doc && doc.tipo === 'cnpj' && doc.doc.length === 14) vencedores[id.replace(/[./#$[\]]/g, '_')] = { itens: [], res: [{ cnpj: doc.doc, nome: nomeCredor(c.credor), valor: c.valor }] }
   }
-  // pagamentos dos 12 meses somados por credor e órgão
+  // contratos antigos (acabaram antes de dez/2025) também dizem com que órgão a empresa já tem contrato
+  const antigos = portal.antigos || []
+  const nomesAntigos = new Map(antigos.map((c, i) => [i, c.credor]))
+  const antigosDe = indiceDeNomes(nomesAntigos)
+  // pagamentos desde dez/2025 somados por credor e órgão (e por dia, quando o computador do dono leu dia a dia)
   const pagos = new Map()
   for (const [mes, m] of Object.entries(portal.pagos || {})) for (const l of m.linhas || []) {
     const k = chaveCredor(l.credor)
     if (!k) continue
-    const x = pagos.get(k) || { credor: l.credor, valor: 0, n: 0, ugs: new Map(), meses: new Map() }
+    const x = pagos.get(k) || { credor: l.credor, valor: 0, n: 0, ugs: new Map(), meses: new Map(), pares: new Map(), temDia: false }
     x.valor += l.valor; x.n += l.n
     x.ugs.set(l.ug, (x.ugs.get(l.ug) || 0) + l.valor)
     x.meses.set(mes, (x.meses.get(mes) || 0) + l.valor)
+    const p = x.pares.get(l.ug) || { ug: l.ug, valor: 0, n: 0, quase: 0, max: 0, temDia: false }
+    p.valor += l.valor; p.n += l.n || 0
+    if (numeroOk(l.quase) && numeroOk(l.max)) { p.quase += l.quase; p.max = Math.max(p.max, l.max); p.temDia = true; x.temDia = true }
+    x.pares.set(l.ug, p)
     pagos.set(k, x)
   }
   // Estado sem a lista de contratos no portal: confere com quem ganhou compras no PNCP (12 meses), para não acusar à toa
@@ -486,23 +592,59 @@ function comprasDoPortal(portal, lugar, { eleicao = null, contratadosPncp = [] }
     if (!k) continue
     doCredor.set(k, (doCredor.get(k) || 0) + (Number(r.valor) || 0))
     nomes.set(k, r.nome)
+    semOrgao.add(k) // o PNCP não diz o órgão do contrato aqui
   }
+  const contratosDe = indiceDeNomes(nomes)
   const onde = portal.fontes_contrato || (semPortal ? 'no PNCP' : 'no portal')
+  // mesma empresa em ramos sem relação (robô de filtro): vai no item de pagamentos da empresa
+  const emTudo = new Map()
+  for (const a of filtroMesa || []) if (a.regra === 'mesma_empresa' && a.credor) emTudo.set(chaveCredor(a.credor), a)
   for (const [k, x] of pagos) {
     const n = sem(x.credor)
-    if (x.valor < 1e6 || NAO_COMPRA.test(n) || !EMPRESA.test(n)) continue
+    if (NAO_COMPRA.test(n) || !EMPRESA.test(n)) continue
+    // só procura os contratos da empresa quando alguma regra pode pegar (R$ 1 mi, um órgão com R$ 200 mil, dias perto do limite)
+    if (x.valor < 1e6 && !emTudo.has(k) && ![...x.pares.values()].some((p) => p.valor >= 200e3 || (p.temDia && p.quase >= 3 && p.valor > DISPENSA_SERVICO && p.max < DISPENSA_SERVICO))) continue
     let contratado = doCredor.get(k) || 0
-    if (!contratado) for (const [ck, v] of doCredor) if (mesmoCredor(nomes.get(ck), x.credor)) contratado += v
-    const temAntigo = !contratado && (portal.antigos || []).some((c) => mesmoCredor(c.credor, x.credor))
-    if (temAntigo) continue
+    // contratos da empresa (mesma chave ou mesmo nome) e os órgãos deles
+    let chaves = null
+    const chavesDe = () => (chaves ||= [...new Set([...(doCredor.has(k) ? [k] : []), ...contratosDe(x.credor)])])
+    if (!contratado) for (const ck of chavesDe()) if (ck !== k) contratado += doCredor.get(ck) || 0
+    const antigosDela = () => antigosDe(x.credor).map((i) => antigos[i])
+    const temAntigo = !contratado && antigosDela().length > 0
+    // órgãos com que a empresa tem contrato; null = algum contrato sem órgão conhecido (não dá para comparar: não acusa)
+    let orgs
+    const orgaosDela = () => {
+      if (orgs !== undefined) return orgs
+      const l = []
+      for (const ck of chavesDe()) { if (semOrgao.has(ck)) return (orgs = null); l.push(...(orgaosDe.get(ck) || [])) }
+      for (const c of antigosDela()) { if (!orgaoConhecido(c.orgao)) return (orgs = null); l.push(c.orgao) }
+      return (orgs = l)
+    }
+    const comContrato = (ug) => { const o = orgaosDela(); return o === null || o.some((og) => mesmoOrgao(og, ug)) }
+    // compra picada pelos dias (só onde o computador do dono leu dia a dia)
+    x.picada = [...x.pares.values()].filter((p) => p.temDia && p.quase >= 3 && p.valor > DISPENSA_SERVICO && p.max < DISPENSA_SERVICO && !FORA_DO_EXECUTIVO.test(sem(p.ug)) && !comContrato(p.ug))
+    // pago por órgão sem contrato com ele: a empresa tem contrato, mas não com o órgão que pagou R$ 200 mil ou mais
+    const temContrato = contratado > 0 || temAntigo
+    const semContratoNoOrgao = temContrato && orgaosDela() && orgaosDela().length ? [...x.pares.values()].filter((p) => p.valor >= 200e3 && !FORA_DO_EXECUTIVO.test(sem(p.ug)) && !comContrato(p.ug)) : []
+    const ramos = emTudo.get(k)
+    const grande = x.valor >= 1e6 && !temAntigo
+    if (!grande && !x.picada.length && !semContratoNoOrgao.length && !ramos) continue
     const ug = [...x.ugs.entries()].sort((a, b) => b[1] - a[1])[0][0]
     if (FORA_DO_EXECUTIVO.test(sem(ug))) continue
     const s = secretariaDe({ unidadeOrgao: { nomeUnidade: ug }, orgaoEntidade: { razaoSocial: ug } })
     const extra = []
-    if (!contratado) extra.push({ peso: 30, nivel: 'atencao', nome: `Pago sem contrato publicado ${onde.replace(/^no portal, no Diário Oficial nem no PNCP$/, 'em nenhuma fonte')}`, texto: `${reais(x.valor)} pagos desde dezembro de 2025 (${x.n} pagamentos) e nenhum contrato desta empresa aparece ${onde}${portal.conferido ? ` (${portal.conferido})` : portal.fontes_contrato ? ' (12 meses conferidos)' : semPortal ? ' (compras dos últimos 12 meses conferidas)' : ' (contratos de 7 anos conferidos)'}. Pedir o contrato, ata ou credenciamento e conferir se foi publicado (Lei 14.133, art. 94).` })
-    else if (x.valor > 1.25 * contratado) extra.push({ peso: 30, nivel: 'grave', nome: 'Pago acima do contrato', texto: `${reais(x.valor)} pagos desde dezembro de 2025 contra ${reais(contratado)} nos contratos publicados ${onde} desta empresa. Conferir aditivos e contratos antigos.` })
-    // regras novas das despesas (dono 22/12: "o que puder melhorar com a regra nas despesas, melhore"), só com o que o portal mostra
-    extra.push(...regrasDespesa(x, contratado))
+    if (grande) {
+      if (!contratado) extra.push({ peso: 30, nivel: 'atencao', nome: `Pago sem contrato publicado ${onde.replace(/^no portal, no Diário Oficial nem no PNCP$/, 'em nenhuma fonte')}`, texto: `${reais(x.valor)} pagos desde dezembro de 2025 (${x.n} pagamentos) e nenhum contrato desta empresa aparece ${onde}${portal.conferido ? ` (${portal.conferido})` : portal.fontes_contrato ? ' (12 meses conferidos)' : semPortal ? ' (compras dos últimos 12 meses conferidas)' : ' (contratos de 7 anos conferidos)'}. Pedir o contrato, ata ou credenciamento e conferir se foi publicado (Lei 14.133, art. 94).` })
+      else if (x.valor > 1.25 * contratado) extra.push({ peso: 30, nivel: 'grave', nome: 'Pago acima do contrato', texto: `${reais(x.valor)} pagos desde dezembro de 2025 contra ${reais(contratado)} nos contratos publicados ${onde} desta empresa. Conferir aditivos e contratos antigos.` })
+      // regras novas das despesas (dono 22/12: "o que puder melhorar com a regra nas despesas, melhore"), só com o que o portal mostra
+      extra.push(...regrasDespesa(x, contratado))
+    } else if (x.picada.length) extra.push(...regrasDespesa(x, contratado).filter((f) => f.nome === COMPRA_PICADA)) // abaixo de R$ 1 mi só a compra picada
+    if (semContratoNoOrgao.length) {
+      const lista = semContratoNoOrgao.sort((a, b) => b.valor - a.valor).slice(0, 3).map((p) => `${p.ug} pagou ${reais(p.valor)}`).join('; ')
+      const com = [...new Set(orgaosDela())].slice(0, 2).join(' e ')
+      extra.push({ peso: 18, nivel: 'atencao', nome: 'Pago por órgão sem contrato com ele', texto: `${lista} desde dezembro de 2025, mas nenhum contrato desta empresa no portal é com ${semContratoNoOrgao.length > 1 ? 'esses órgãos' : 'esse órgão'}${com ? ` (os contratos são com ${com})` : ''}. Conferir se o pagamento é por ata de registro de preço ou por contrato com outro nome.` })
+    }
+    if (ramos) { extra.push({ peso: 15, nivel: 'atencao', nome: 'Mesma empresa em ramos sem relação', texto: ramos.detalhe }); emTudo.delete(k) }
     if (!extra.length) continue
     const orgaos = [...x.ugs.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([nome, valor]) => ({ nome: curto(nome, 80), valor: Math.round(valor) }))
     compras.push({
@@ -515,7 +657,83 @@ function comprasDoPortal(portal, lugar, { eleicao = null, contratadosPncp = [] }
       fornecedor: curto(x.credor, 120), extra,
     })
   }
+  // casos do robô de filtro que vão para a Mesa como item próprio (com código estável)
+  const porOrgao = (org) => secretariaDe({ unidadeOrgao: { nomeUnidade: org }, orgaoEntidade: { razaoSocial: org } })
+  for (const a of filtroMesa || []) {
+    let item = null
+    if (a.regra === 'mesma_empresa' && emTudo.has(chaveCredor(a.credor))) {
+      const s = porOrgao(String(a.orgao || '').split(', ')[0])
+      item = { id: `pago-${chaveCredor(a.credor).replace(/\s+/g, '-')}`, origem: 'pagamentos', objeto: `Pagamentos a ${curto(a.credor, 100)}`, modalidade: 'Pagamentos (desde dez/2025)', fornecedor: curto(a.credor, 120), valor: a.valor || 0, s,
+        flag: { peso: 15, nivel: 'atencao', nome: 'Mesma empresa em ramos sem relação', texto: a.detalhe } }
+    } else if (a.regra === 'dispensa_repetida') {
+      item = { id: `filtro-${a.id}`, origem: 'portal', objeto: a.titulo, modalidade: `${a.vezes} dispensas em ${a.ano}${(a.numeros || []).length ? ` (${a.numeros.slice(0, 4).join(', ')})` : ''}`, fornecedor: '', valor: 0, s: porOrgao(a.orgao),
+        flag: { peso: 25, nivel: 'grave', nome: 'Dispensa repetida no mesmo órgão', texto: a.detalhe } }
+    } else if (a.regra === 'ata_muitos') {
+      item = { id: `filtro-${a.id}`, origem: 'portal', objeto: a.titulo, modalidade: `Ata do pregão ${a.processo || ''}`.trim(), fornecedor: '', valor: 0, s: porOrgao(String(a.orgao || '').split(', ')[0]),
+        flag: { peso: 15, nivel: 'atencao', nome: 'Ata usada por muitos órgãos', texto: a.detalhe } }
+    }
+    if (!item) continue
+    compras.push({ id: item.id, origem: item.origem, sec: item.s.chave, sec_nome: item.s.nome, area: item.s.area, objeto: item.objeto, mod: 0, modalidade: item.modalidade, amparo: '',
+      estimado: item.valor, homologado: item.valor, dia: '', srp: false, link: portal.link, fornecedor: item.fornecedor, extra: [item.flag] })
+  }
   return { compras, vencedores }
+}
+
+/** Empresas com caso: devolve uma função que diz se um nome é de uma delas (mesma chave ou mesmo nome, como mesmoCredor). */
+function empresasComCaso(nomesLista) {
+  const chaves = new Set(), nomes = new Map()
+  for (const n of nomesLista) { const k = n && chaveCredor(n); if (k) { chaves.add(k); nomes.set(k, n) } }
+  const parecidas = indiceDeNomes(nomes)
+  return (nome) => Boolean(nome) && (chaves.has(chaveCredor(nome)) || parecidas(nome).length > 0)
+}
+
+/**
+ * Lista do que nenhuma regra pegou (dono 22/12): por órgão, as 3 empresas que mais receberam e os 3 maiores contratos desde
+ * dez/2025 entre os que não têm caso na Mesa, no Fora da curva nem nos Gastos absurdos, e todo contrato 5 vezes maior que o normal do órgão
+ * (com pelo menos 5 contratos no órgão) sem caso. Até 300, do maior para o menor. Não é alerta: é o que ainda não foi olhado.
+ */
+function semRegra(portal, { itensMesa = [], curva = [], absurdos = [] } = {}) {
+  const { idDe, codigosUnicos, mediana } = require('./pente-fino-filtro')
+  const empresaComCaso = empresasComCaso([...itensMesa.filter((i) => (i.flags || []).length).map((i) => i.fornecedor), ...[...curva, ...absurdos].map((c) => c.credor)])
+  const contratoComCaso = new Set()
+  for (const i of itensMesa) if ((i.flags || []).length && /^portal-/.test(String(i.id))) contratoComCaso.add(String(i.id).slice(7))
+  for (const a of absurdos) if (a.contrato) contratoComCaso.add(String(a.contrato))
+  const out = []
+  // empresas: soma por órgão desde dez/2025
+  const porUg = new Map()
+  for (const m of Object.values((portal && portal.pagos) || {})) for (const l of (m && m.linhas) || []) {
+    if (!l.ug || !l.credor || !(l.valor > 0) || FORA_DO_EXECUTIVO.test(sem(l.ug)) || NAO_COMPRA.test(sem(l.credor))) continue
+    const u = porUg.get(l.ug) || new Map()
+    const k = chaveCredor(l.credor)
+    const x = u.get(k) || { credor: l.credor, valor: 0 }
+    x.valor += l.valor; u.set(k, x); porUg.set(l.ug, u)
+  }
+  for (const [ug, u] of porUg) {
+    const top = [...u.values()].sort((a, b) => b.valor - a.valor).filter((x) => !empresaComCaso(x.credor)).slice(0, 3)
+    top.forEach((x, i) => { out.push({ id: idDe('sem-regra', 'pagamento', ug, x.credor), tipo: 'pagamento', orgao: ug, titulo: `Pagamentos a ${curto(x.credor, 100)}`, credor: curto(x.credor, 140), valor: Math.round(x.valor), motivo: i === 0 ? 'Maior pagamento do órgão sem alerta' : `${i + 1}º maior pagamento do órgão sem alerta` }) })
+  }
+  // contratos desde dez/2025
+  const porOrg = new Map()
+  for (const c of ((portal && portal.contratos) || [])) {
+    if (!(c.valor > 0) || FORA_DO_EXECUTIVO.test(sem(c.orgao))) continue
+    const d = c.assinado || c.ini
+    if (d ? d < INICIO_HISTORICO : Number(c.ano) < 2025) continue
+    const l = porOrg.get(c.orgao) || []; l.push(c); porOrg.set(c.orgao, l)
+  }
+  for (const [org, l] of porOrg) {
+    l.sort((a, b) => b.valor - a.valor)
+    const med = l.length >= 5 ? mediana(l.map((c) => c.valor)) : 0
+    const ja = new Set()
+    l.filter((c) => !contratoComCaso.has(String(c.cod))).forEach((c, i) => {
+      const vezes = med > 0 ? c.valor / med : 0
+      const motivo = vezes >= 5 ? `Contrato ${Math.round(vezes)} vezes maior que o normal do órgão` : i < 3 ? (i === 0 ? 'Maior contrato do órgão sem alerta' : `${i + 1}º maior contrato do órgão sem alerta`) : null
+      if (!motivo || ja.has(c.cod)) return
+      ja.add(c.cod)
+      out.push({ id: idDe('sem-regra', 'contrato', org, c.cod || c.numero), tipo: 'contrato', orgao: org, titulo: curto(c.objeto || `Contrato ${c.numero}`, 160), credor: nomeCredor(c.credor), valor: Math.round(c.valor), motivo, contrato: String(c.cod || ''), ...(c.processo ? { processo: c.processo } : {}) })
+    })
+  }
+  out.sort((a, b) => b.valor - a.valor)
+  return { itens: codigosUnicos(out.slice(0, 300)), total: out.length }
 }
 
 /** O que a página mostra do vigia: por portal, se abriu, desde quando está fechado e o que foi lido. */
@@ -547,4 +765,4 @@ function vigia(portal, antes) {
   }
 }
 
-module.exports = { antigoAL, contratoAL, isoDe, motivo, abrirAL, INICIO_HISTORICO, mesesDoHistorico, regrasDespesa, leituraEmPartes, PORTAIS, portalDe, coletarPortal, comprasDoPortal, vigia, somarPagos, chaveCredor, nomeCredor, documentoNoNome }
+module.exports = { semRegra, empresasComCaso, mesmoOrgao, objetoChave, COMPRA_PICADA, antigoAL, contratoAL, isoDe, motivo, abrirAL, INICIO_HISTORICO, mesesDoHistorico, regrasDespesa, leituraEmPartes, PORTAIS, portalDe, coletarPortal, comprasDoPortal, vigia, somarPagos, chaveCredor, nomeCredor, documentoNoNome }

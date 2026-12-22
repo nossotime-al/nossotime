@@ -4,13 +4,17 @@
  * Usa os pagamentos mês a mês desde dez/2025 que o pente-fino já lê (por credor e órgão: pentefino_cache/{inst}/portal_pagos).
  * Critérios aprovados pelo dono, sempre por órgão:
  *  1. mês fora do ritmo: o órgão gastou num mês mais que o dobro da própria média dos outros meses;
- *  2. empresa que disparou: uma empresa recebeu de um órgão, num mês, mais de 3 vezes o que costuma receber dele;
+ *  2. empresa que disparou: uma empresa recebeu de um órgão, num mês, mais de 2 vezes o que costuma receber dele;
  *  3. empresa nova que já chega grande: começou a receber neste período e já está entre as 10 que mais recebem do órgão.
- * Só a partir de R$ 100 mil no Estado e R$ 50 mil na cidade. O mês corrente (ainda aberto) não entra na média.
- * O critério 4 (tipo de gasto subindo) depende de o portal informar o tipo de despesa; ainda não informa nesta leitura.
+ *  4. tipo de gasto que disparou: vem do robô de filtro (pente-fino-filtro.js, regra tipo_disparou), com a mesma régua.
+ * Régua do dono (22/12, filtro forte): 2 vezes e pelo menos R$ 50 mil a mais, no Estado e na cidade. O mês corrente (ainda
+ * aberto) não entra na média. marcarCalendario: caso que disparou em dezembro vira "corrida de fim de ano"; nos 3 meses antes
+ * da eleição do cliente, "perto da eleição" (os dois graves). Um cartão por caso.
  * Nada se repete: empresa que já tem alerta na Mesa de investigação não volta aqui. A comparação do Tesouro continua junto.
  */
-const MINIMO = { estado: 100e3, municipio: 50e3 }
+const { idDe } = require('./pente-fino-filtro')
+const VEZES = 2
+const MINIMO = { estado: 50e3, municipio: 50e3 }
 const sem = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim()
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
 const nomeMes = (m) => `${MESES[Number(m.slice(5, 7)) - 1]}/${m.slice(0, 4)}`
@@ -47,9 +51,9 @@ function foraDaCurva(pagos, itensMesa, lugar, { agora = Date.now() } = {}) {
     for (const m of base) {
       const outros = base.filter((x) => x !== m).map((x) => ms[x])
       const media = outros.reduce((t, x) => t + x, 0) / outros.length
-      if (media > 0 && ms[m] > 2 * media && ms[m] - media >= minimo) {
+      if (media > 0 && ms[m] > VEZES * media && ms[m] - media >= minimo) {
         const x = ms[m] / media
-        itens.push({ id: `p:o:${sem(ug).slice(0, 60)}:${m}`, regra: 'mes', nome: `${ug} em ${nomeMes(m)}`, orgao: ug, mes: m, valor: ms[m], media, vezes: x, a_mais: ms[m] - media,
+        itens.push({ id: idDe('mes', ug, m), regra: 'mes', nome: `${ug} em ${nomeMes(m)}`, orgao: ug, mes: m, valor: ms[m], media, vezes: x, a_mais: ms[m] - media,
           nivel: x >= 4 ? 'grave' : 'atencao', sinais: [`${vezes(x)} vezes a média dos outros meses (${reais(media)})`], explica: 'Mês fora do ritmo do próprio órgão. Pedir o que foi pago a mais nesse mês e por quê.' })
       }
     }
@@ -67,10 +71,10 @@ function foraDaCurva(pagos, itensMesa, lugar, { agora = Date.now() } = {}) {
     if (com.length >= 4) {
       for (const m of com) {
         const med = mediana(com.filter((x) => x !== m).map((x) => p.meses[x]))
-        if (med > 0 && p.meses[m] > 3 * med && p.meses[m] - med >= minimo) {
+        if (med > 0 && p.meses[m] > VEZES * med && p.meses[m] - med >= minimo) {
           const x = p.meses[m] / med
-          itens.push({ id: `p:e:${sem(p.credor).slice(0, 40)}:${sem(p.ug).slice(0, 30)}:${m}`, regra: 'empresa', nome: `${p.credor} em ${nomeMes(m)}`, orgao: p.ug, credor: p.credor, mes: m, valor: p.meses[m], media: med, vezes: x, a_mais: p.meses[m] - med,
-            nivel: x >= 6 ? 'grave' : 'atencao', sinais: [`${vezes(x)} vezes o que costuma receber de ${p.ug} (${reais(med)} por mês)`], explica: 'Empresa que recebeu num mês muito mais que o normal dela no mesmo órgão. Pedir as notas e o que foi entregue.' })
+          itens.push({ id: idDe('empresa', p.ug, p.credor, m), regra: 'empresa', nome: `${p.credor} em ${nomeMes(m)}`, orgao: p.ug, credor: p.credor, mes: m, valor: p.meses[m], media: med, vezes: x, a_mais: p.meses[m] - med,
+            nivel: x >= 4 ? 'grave' : 'atencao', sinais: [`${vezes(x)} vezes o que costuma receber de ${p.ug} (${reais(med)} por mês)`], explica: 'Empresa que recebeu num mês muito mais que o normal dela no mesmo órgão. Pedir as notas e o que foi entregue.' })
         }
       }
     }
@@ -78,13 +82,38 @@ function foraDaCurva(pagos, itensMesa, lugar, { agora = Date.now() } = {}) {
     const total = Object.values(p.meses).reduce((t, x) => t + x, 0)
     const pos = (rankUg.get(p.ug) || []).findIndex((r) => r.p === p) + 1
     if (meses.length >= 4 && primeiro && primeiro > meses[1] && pos && pos <= 10 && total >= minimo) {
-      itens.push({ id: `p:n:${sem(p.credor).slice(0, 40)}:${sem(p.ug).slice(0, 30)}`, regra: 'nova', nome: p.credor, orgao: p.ug, credor: p.credor, mes: primeiro, valor: total, media: 0, vezes: 0, a_mais: total,
+      itens.push({ id: idDe('nova', p.ug, p.credor), regra: 'nova', nome: p.credor, orgao: p.ug, credor: p.credor, mes: primeiro, valor: total, media: 0, vezes: 0, a_mais: total,
         nivel: pos <= 3 ? 'grave' : 'atencao', sinais: [`começou a receber em ${nomeMes(primeiro)} e já é a ${pos}ª que mais recebe de ${p.ug}`], explica: 'Empresa nova no órgão que já chega entre as maiores. Conferir como foi contratada.' })
     }
   }
   itens.sort((a, b) => (b.nivel === 'grave') - (a.nivel === 'grave') || b.a_mais - a.a_mais)
-  const lista = itens.slice(0, 60).map((i) => ({ ...i, valor: Math.round(i.valor), media: Math.round(i.media), a_mais: Math.round(i.a_mais), vezes: Math.round(i.vezes * 10) / 10 }))
+  const lista = itens.slice(0, 300).map((i) => ({ ...i, valor: Math.round(i.valor), media: Math.round(i.media), a_mais: Math.round(i.a_mais), vezes: Math.round(i.vezes * 10) / 10 }))
   return { itens: lista, total: itens.length, meses: meses.length, minimo, de: meses[0] || null, ate: meses[meses.length - 1] || null, fonte: 'Portal da transparência (pagamentos mês a mês por empresa e órgão)' }
 }
 
-module.exports = { foraDaCurva, MINIMO }
+/**
+ * Cruzamento do calendário (dono 22/12): o caso que disparou em dezembro vira "corrida de fim de ano"; o que disparou nos 3 meses
+ * antes da eleição do cliente vira "perto da eleição" (pertoDaEleicao(mes) vem da rodada). Os dois são graves. O código do caso
+ * não muda (fica estável entre rodadas) e o critério de antes fica em `criterio`. Um cartão por caso: o mesmo órgão, mês e
+ * empresa (ou tipo de gasto) entra uma vez só.
+ * @param {{regra: string, orgao?: string, credor?: string, titulo?: string, mes?: string, sinais?: string[], explica?: string, detalhe?: string}[]} itens
+ * @param {(mes: string) => boolean} [pertoDaEleicao]
+ */
+function marcarCalendario(itens, pertoDaEleicao = () => false) {
+  const vistos = new Set()
+  const out = []
+  for (const i of itens || []) {
+    const chave = `${sem(i.orgao)}|${i.mes || ''}|${sem(i.credor || (i.regra === 'tipo_disparou' ? i.titulo : '') || '')}`
+    if (i.mes && vistos.has(chave)) continue
+    if (i.mes) vistos.add(chave)
+    const mes = String(i.mes || '')
+    const regra = /^\d{4}-12$/.test(mes) ? 'fim_de_ano' : mes && pertoDaEleicao(mes) ? 'eleicao' : null
+    if (!regra) { out.push(i); continue }
+    const frase = regra === 'fim_de_ano' ? 'Disparou em dezembro, na corrida de fim de ano. Conferir se o que foi pago foi entregue e se era preciso.' : 'Disparou nos 3 meses antes da eleição. Conferir se o gasto era preciso e se não virou propaganda.'
+    out.push({ ...i, regra, criterio: i.regra, nivel: 'grave', ...(Array.isArray(i.sinais) ? { sinais: [...i.sinais, regra === 'fim_de_ano' ? 'em dezembro (corrida de fim de ano)' : 'nos 3 meses antes da eleição'] } : {}),
+      ...(i.explica != null ? { explica: `${i.explica} ${frase}` } : {}), ...(i.detalhe != null ? { detalhe: `${i.detalhe} ${frase}` } : {}) })
+  }
+  return out
+}
+
+module.exports = { foraDaCurva, marcarCalendario, MINIMO, VEZES }
