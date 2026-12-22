@@ -3363,12 +3363,12 @@ teste('pente-fino, portal de Alagoas por São Paulo (dono 21/12): um mês por ve
   }
   const r = await pt.coletarPortal(lugar, { buscar, agora: Date.parse('2026-12-21T12:00:00Z') })
   ok(r && r.ok, 'portal de AL lido')
-  ok(Object.keys(r.pagos).length === 12, '12 meses de pagamentos, um por vez')
+  ok(Object.keys(r.pagos).length === 13, 'pagamentos desde dez/2025 (13 meses em 21/12/2026), um mês por vez')
   const meses = pedidos.filter((u) => u.includes('json-despesa-avancada-filtro')).map((u) => new URL(u).searchParams.get('data_registro_dti_'))
-  ok(new Set(meses).size === 12, 'cada pedido de pagamento cobre um mês só')
+  ok(new Set(meses).size === 13, 'cada pedido de pagamento cobre um mês só')
   ok(r.campo_credor === 'credor_descricao', 'diz o campo do credor usado')
   ok(r.contratos.length === 1 && r.contratos[0].fiscal === 'FULANO' && r.contratos[0].valor === 1e6 && !r.sem_contratos_no_portal, 'contratos do Estado: tenta outro filtro quando a data não traz nada e lê fiscal e valor')
-  ok(r.pago_lido === 4200000, 'registra o total pago lido, para conferir que os valores vieram (12 meses x R$ 350 mil)')
+  ok(r.pago_lido === 4550000, 'registra o total pago lido, para conferir que os valores vieram (13 meses x R$ 350 mil)')
   // segunda rodada: meses fechados não são lidos de novo (só o atual e o anterior)
   pedidos.length = 0
   await pt.coletarPortal(lugar, { buscar, cachePagos: r.pagos, agora: Date.parse('2026-12-21T12:00:00Z') })
@@ -3421,12 +3421,12 @@ PORTARIA Nº 99 O Secretário resolve designar JOSE DOS SANTOS, matrícula 456, 
   // o PDF falso é texto puro: troca o leitor de PDF só no teste
   const compras0 = (cs) => pt.comprasDoPortal({ ok: true, link: 'x', contratos: cs, antigos: [], pagos: {} }, { tipo: 'estado', nome: 'Alagoas', uf: 'AL', codigo: '27' }, {}).compras
   const mod = require('./pente-fino-diario')
-  const r1 = await mod.coletarDiario({ buscar, baixar: async (id) => { const t = edicoes[id - 51400]; if (!t) throw new Error('HTTP 404'); return { texto: t } }, cache: { mais_nova: 51503, mais_velha_janela: 51503, janela_conferida: true }, agora: Date.parse('2026-12-21'), ate: Date.now() + 60e3, _texto: (b) => b.texto })
+  const r1 = await mod.coletarDiario({ buscar, baixar: async (id) => { const t = edicoes[id - 51400]; if (!t) throw new Error('HTTP 404'); return { texto: t } }, cache: { mais_nova: 51503, mais_velha_janela: 51503, janela_conferida: true, historico: '2025-12-01' }, agora: Date.parse('2026-12-21'), ate: Date.now() + 60e3, _texto: (b) => b.texto })
   ok(r1.ok && r1.mais_nova === 51509, 'acha a edição mais nova andando para frente')
   ok(r1.lidas === r1.total && r1.total === 7, 'lê da mais nova até a mais velha da janela, guardando cada edição')
   ok(r1.extratos.length === 15, '5 edições com 3 extratos cada (as que não existem ficam marcadas e não voltam)')
   const pedidos = []
-  await mod.coletarDiario({ buscar, baixar: async (id) => { pedidos.push(id); return { texto: edicoes[id - 51400] || '' } }, cache: { mais_nova: r1.mais_nova, mais_velha_janela: r1.mais_velha_janela, janela_conferida: true, edicoes: r1.edicoes }, agora: Date.parse('2026-12-21'), ate: Date.now() + 60e3, _texto: (b) => b.texto })
+  await mod.coletarDiario({ buscar, baixar: async (id) => { pedidos.push(id); return { texto: edicoes[id - 51400] || '' } }, cache: { mais_nova: r1.mais_nova, mais_velha_janela: r1.mais_velha_janela, janela_conferida: true, historico: '2025-12-01', edicoes: r1.edicoes }, agora: Date.parse('2026-12-21'), ate: Date.now() + 60e3, _texto: (b) => b.texto })
   ok(pedidos.length === 0, 'na rodada seguinte não baixa de novo o que já leu (só edições novas)')
   const v = mod.vigiaDiario({ ...r1, lidas_agora: 7 }, null)
   ok(v.leitura.pct === 100 && v.leitura.unidade === 'edições', 'a página mostra quanto do Diário já foi lido')
@@ -3448,9 +3448,9 @@ PORTARIA Nº 99 O Secretário resolve designar JOSE DOS SANTOS, matrícula 456, 
   const salvos = []
   const bus30 = async (url) => { const id = Number(url.split('/').pop()); const e = id <= 52097; return { ok: e, status: e ? 200 : 404, headers: { get: () => 'application/pdf' }, body: { cancel: async () => {} } } }
   const ed30 = Object.fromEntries(Array.from({ length: 30 }, (_, k) => [52097 - k, 'Maceió - segunda-feira, 21 de dezembro de 2026\nEXTRATO DE CONTRATO']))
-  const rs = await mod.coletarDiario({ buscar: bus30, baixar: async (id) => ({ texto: ed30[id] || '' }), cache: { mais_nova: 52097, mais_velha_janela: 52068, janela_conferida: true }, agora: Date.parse('2026-12-21'), ate: Date.now() + 60e3, _texto: (b) => b.texto, salvar: async (x) => { salvos.push(Object.keys(x.edicoes).length) }, pausa: 0 })
+  const rs = await mod.coletarDiario({ buscar: bus30, baixar: async (id) => ({ texto: ed30[id] || '' }), cache: { mais_nova: 52097, mais_velha_janela: 52068, janela_conferida: true, historico: '2025-12-01' }, agora: Date.parse('2026-12-21'), ate: Date.now() + 60e3, _texto: (b) => b.texto, salvar: async (x) => { salvos.push(Object.keys(x.edicoes).length) }, pausa: 0 })
   ok(salvos.length >= 2 && salvos[0] === 10, `o Diário guarda o que leu a cada 10 edições (${salvos.join(', ')}), não só no fim`)
-  const cheia = await mod.coletarDiario({ buscar: bus30, baixar: async (id) => ({ texto: ed30[id] || '' }), cache: { mais_nova: 52097, mais_velha_janela: 52068, janela_conferida: true }, agora: Date.parse('2026-12-21'), ate: Date.now() + 60e3, _texto: (b) => b.texto, memMax: 100, _mem: () => 6000, pausa: 0 })
+  const cheia = await mod.coletarDiario({ buscar: bus30, baixar: async (id) => ({ texto: ed30[id] || '' }), cache: { mais_nova: 52097, mais_velha_janela: 52068, janela_conferida: true, historico: '2025-12-01' }, agora: Date.parse('2026-12-21'), ate: Date.now() + 60e3, _texto: (b) => b.texto, memMax: 100, _mem: () => 6000, pausa: 0 })
   ok(cheia.ok && cheia.parcial && cheia.lidas_agora === 0, 'com a memória cheia o Diário para, guarda e continua amanhã (não derruba a coleta)')
   // 21/12: 395 edições falharam com "doc.destroy is not a function" (pdfjs 6). O leitor de verdade lê um PDF de verdade.
   const pdfFalso = (txt) => { const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>', null, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>']
@@ -3466,7 +3466,7 @@ PORTARIA Nº 99 O Secretário resolve designar JOSE DOS SANTOS, matrícula 456, 
   if (temPdfjs) {
     const txPdf = await mod.textoDoPdf(pdfFalso('Maceio - segunda-feira, 21 de dezembro de 2026'))
     ok(/21 de dezembro de 2026/.test(txPdf), 'o leitor de PDF de verdade abre, lê e fecha a edição (pdfjs 6)')
-    const real = await mod.coletarDiario({ buscar: bus30, baixar: async () => pdfFalso('Maceio - segunda-feira, 21 de dezembro de 2026'), cache: { mais_nova: 52097, mais_velha_janela: 52095, janela_conferida: true }, agora: Date.parse('2026-12-21'), ate: Date.now() + 60e3, pausa: 0 })
+    const real = await mod.coletarDiario({ buscar: bus30, baixar: async () => pdfFalso('Maceio - segunda-feira, 21 de dezembro de 2026'), cache: { mais_nova: 52097, mais_velha_janela: 52095, janela_conferida: true, historico: '2025-12-01' }, agora: Date.parse('2026-12-21'), ate: Date.now() + 60e3, pausa: 0 })
     ok(real.ok && real.lidas_agora === 3 && !/falha/.test(JSON.stringify(real.erro || '')), `edições lidas com o leitor de verdade: ${real.lidas_agora} de 3`)
   }
   // 22/12: edição com outra data no começo (lei citada de 2025) cortou a janela para 201 edições
@@ -3490,10 +3490,17 @@ PORTARIA Nº 99 O Secretário resolve designar JOSE DOS SANTOS, matrícula 456, 
   // 22/12: com o Diário primeiro, o portal ficou sem tempo e a página perdeu os alertas do portal e do Diário
   const srcT = require('fs').readFileSync(__dirname + '/pente-fino.js', 'utf8')
   ok(/Date\.now\(\) \+ 12 \* 60e3/.test(srcT) && /ate: Math\.max\(ate, Date\.now\(\) \+ 15 \* 60e3\)/.test(srcT), 'Diário com até 12 minutos e portal com no mínimo 15 por rodada')
-  ok(/const ptUso = pt && pt\.ok \? pt : cache\.portal_pagos/.test(srcT) && /comprasDoPortal\(ptUso,/.test(srcT), 'portal fora do ar: ficam os pagamentos da última leitura boa e os extratos do Diário')
+  ok(/const ptUso = pt && pt\.ok \? pt : \{ ok: true,/.test(srcT) && /pagos: cache\.portal_pagos \|\| \{\}/.test(srcT) && /comprasDoPortal\(ptUso,/.test(srcT), 'portal fora do ar: ficam os pagamentos da última leitura boa e os extratos do Diário, mesmo sem leitura boa')
+  ok(!/db\.ref\(`pentefino_cache\/\$\{inst\}`\)\.set\(/.test(srcT), 'gravar as compras não apaga o Diário nem o campo do credor guardados (update, não set)')
   ok(/credorGuardado/.test(srcT) && /\[pente_fino\] resumo/.test(srcT), 'o campo do credor fica guardado e o registro termina com o resumo')
+  // 22/12 (dono): histórico desde 01/12/2025; a janela não apaga mais o que passou dos 12 meses
+  ok(pt.mesesDoHistorico(new Date(Date.UTC(2026, 11, 21))) === 13 && pt.mesesDoHistorico(new Date(Date.UTC(2027, 5, 1))) === 19 && pt.mesesDoHistorico(new Date(Date.UTC(2026, 0, 5))) === 12, 'meses lidos: de dez/2025 até hoje')
+  const antigo = await mod.coletarDiario({ buscar: bus30, baixar: async () => ({ texto: '' }), cache: { mais_nova: 52097, mais_velha_janela: 52090, janela_conferida: true }, agora: Date.parse('2026-12-21'), ate: Date.now() + 1, _texto: (b) => b.texto, pausa: 0 })
+  ok(antigo.mais_velha_janela === mod.idDoDia('2025-12-01') && antigo.historico === '2025-12-01', 'o Diário guardado antes do histórico vai até 01/12/2025')
+  const srcH = require('fs').readFileSync(__dirname + '/pente-fino.js', 'utf8')
+  ok(/m < total; m\+\+/.test(srcH) && /portal\.mesesDoHistorico\(hoje\)/.test(srcH), 'compras do PNCP também desde dez/2025')
   let pedidos429 = 0
-  const r429 = await mod.coletarDiario({ buscar: bus30, baixar: async () => { pedidos429++; if (pedidos429 === 1) throw new Error('HTTP 429'); return { texto: 'Maceió - segunda-feira, 21 de dezembro de 2026' } }, cache: { mais_nova: 52097, mais_velha_janela: 52097, janela_conferida: true }, agora: Date.parse('2026-12-21'), ate: Date.now() + 60e3, _texto: (b) => b.texto, pausa: 0, pausa429: 10 })
+  const r429 = await mod.coletarDiario({ buscar: bus30, baixar: async () => { pedidos429++; if (pedidos429 === 1) throw new Error('HTTP 429'); return { texto: 'Maceió - segunda-feira, 21 de dezembro de 2026' } }, cache: { mais_nova: 52097, mais_velha_janela: 52097, janela_conferida: true, historico: '2025-12-01' }, agora: Date.parse('2026-12-21'), ate: Date.now() + 60e3, _texto: (b) => b.texto, pausa: 0, pausa429: 10 })
   ok(r429.lidas_agora === 1, 'pedido limitado (HTTP 429) espera e tenta de novo')
   ok(/page\.cleanup\(\)/.test(require('fs').readFileSync(__dirname + '/pente-fino-diario.js', 'utf8')), 'cada página do PDF sai da memória depois de lida')
   ok(/Date\.now\(\) \+ 12 \* 60e3/.test(src) && /salvar: guardarDiario/.test(src), 'o Diário tem no máximo 12 minutos por rodada e guarda no caminho')
