@@ -273,7 +273,7 @@ function Situacao({ projs, planos, indice, semana, ir }: { projs: ProjetoG[]; pl
       </section>
 
       <section className="gs-card gs-30" aria-label="Próximos 30 dias">
-        <div className="gs-cab"><p className="gs-rot">PRÓXIMOS 30 DIAS</p><span className="gs-leg"><i className="gs-l-a" />prazos de projetos <i className="gs-l-r" />vão atrasar</span></div>
+        <div className="gs-cab"><p className="gs-rot">PRÓXIMOS 30 DIAS</p><span className="gs-leg"><i className="gs-l-a" />no ritmo <i className="gs-l-o" />atrasando <i className="gs-l-r" />vão atrasar</span></div>
         <Prox30 p={p30} ir={ir} />
       </section>
     </div>
@@ -281,23 +281,26 @@ function Situacao({ projs, planos, indice, semana, ir }: { projs: ProjetoG[]; pl
 }
 
 function Prox30({ p, ir }: { p: ReturnType<typeof proximos30>; ir: (h: string) => void }) {
-  const W = 1200, H = 130, x0 = 8, y0 = 30
-  const max = Math.max(1, ...p.dias.map((d) => d.entregas))
-  const X = (k: number) => x0 + (k / 30) * (W - 2 * x0)
-  const Y = (v: number) => y0 + (H - y0 - 20) * (1 - v / max)
-  const linha = (f: (d: (typeof p.dias)[number]) => number) => p.dias.map((d, k) => `${k ? 'L' : 'M'}${X(k).toFixed(1)},${Y(f(d)).toFixed(1)}`).join('')
   if (!p.marcos.length) return <p className="gs-mut gs-vazio">Nenhum prazo de projeto nos próximos 30 dias.</p>
+  // Cada prazo é um alfinete no dia dele; os nomes descem de faixa quando ficariam por cima um do outro.
+  const LARG = 15, fim: number[] = []
+  const alf = p.marcos.slice(0, 8).map((m) => {
+    const pos = Math.min(30, Math.max(0, Math.round((m.em - p.dias[0].em) / DIA))) / 30 * 100
+    let f = fim.findIndex((x) => x < pos - LARG); if (f < 0) { f = fim.length; fim.push(pos) } else fim[f] = pos
+    return { m, pos, f }
+  })
+  const faixas = Math.max(1, fim.length)
   return (
-    <div className="gs-30-g">
-      <svg viewBox={`0 0 ${W} ${H + 22}`} role="img" aria-label={`Próximos 30 dias: ${p.marcos.length} prazos de projetos`}>
-        <path d={linha((d) => d.entregas) + `L${X(30)},${H - 20}L${X(0)},${H - 20}Z`} className="gs-30-a" />
-        <path d={linha((d) => d.entregas)} className="gs-30-la" />
-        <path d={linha((d) => d.risco)} className="gs-30-lr" />
-        {[0, 7, 14, 21, 30].map((k) => <text key={k} x={X(k)} y={H + 14} textAnchor={k === 0 ? 'start' : k === 30 ? 'end' : 'middle'} className="gs-30-t">{dataCurta(p.dias[k].em)}</text>)}
-      </svg>
-      <div className="gs-30-m">
-        {p.marcos.slice(0, 6).map((m) => <button key={m.id} type="button" className={'e-' + m.e} style={{ left: `${(Math.round((m.em - p.dias[0].em) / DIA) / 30) * 100}%` }} onClick={() => ir('#item/' + m.id)} title={`${m.titulo} · ${dataCurta(m.em)}`}><i />{m.titulo}</button>)}
-      </div>
+    <div className="gs-30-g" style={{ ['--faixas' as string]: faixas }} role="list" aria-label={`Próximos 30 dias: ${p.marcos.length} prazos de projetos`}>
+      {alf.map(({ m, pos, f }) => (
+        <div key={m.id} role="listitem" className={'gs-30-p e-' + m.e} style={{ left: `${pos}%`, ['--f' as string]: f }}>
+          <span className="gs-30-haste" />
+          <button type="button" className={pos < 10 ? 'ini' : pos > 88 ? 'fim' : ''} onClick={() => ir('#item/' + m.id)} title={`${m.titulo} · ${dataCurta(m.em)}`}>
+            <i /><b>{m.titulo}</b><small>{dataCurta(m.em)}</small>
+          </button>
+        </div>
+      ))}
+      <div className="gs-30-trilho">{[0, 7, 14, 21, 30].map((k) => <span key={k} style={{ left: `${(k / 30) * 100}%` }} className={k === 0 ? 'ini' : k === 30 ? 'fim' : ''}>{k === 0 ? 'hoje' : dataCurta(p.dias[k].em)}</span>)}</div>
     </div>
   )
 }
