@@ -3745,6 +3745,18 @@ ASSUNTO: Aposentadoria. Registro do ato.`
   ok(/i\.origem === 'tce' && <span className="pf-chip n">TCE-AL<\/span>/.test(tela) && /d\.tce\.nome/.test(tela), 'a tela mostra a etiqueta TCE-AL e o vigia do TCE')
 })
 
+teste('pente-fino: show pequeno da Secretaria de Cultura não vira alerta de festa (22/12: 1.559 alertas no Estado)', async () => {
+  const ok = (c, m) => assert.ok(c, m)
+  const pt = require('./pente-fino-portal')
+  const lugar = { tipo: 'estado', nome: 'Alagoas', uf: 'AL', codigo: '27' }
+  const k = (objeto, orgao, valor) => ({ cod: objeto.slice(0, 8) + valor, numero: '1/2026', ano: '2026', credor: 'X LTDA', objeto, ini: '', fim: '', assinado: '2026-05-01', valor, orgao, fiscal: '', fiscal_desconhecido: true })
+  const { compras } = pt.comprasDoPortal({ ok: true, link: 'x', contratos: [k('contratacao da banda artistas do sertao para apresentacao musical', 'SECRETARIA DE ESTADO DA CULTURA', 30000), k('show de carnaval', 'SECRETARIA DE ESTADO DA CULTURA', 900000), k('servico de buffet', 'SECRETARIA DE ESTADO DA SAUDE', 20000)], antigos: [], pagos: {} }, lugar, {})
+  const festa = (i) => compras[i].extra.some((f) => f.nome === 'Festa, evento ou buffet')
+  ok(!festa(0), 'banda de R$ 30 mil da Cultura: é o trabalho dela, não vira alerta')
+  ok(festa(1), 'show de R$ 900 mil da Cultura passa do limite de dispensa: vira alerta')
+  ok(festa(2), 'buffet da Saúde vira alerta mesmo pequeno')
+})
+
 teste('gasto do Estado (dono 21/12): consulta mês a mês, porque o ano inteiro de uma vez derrubava a coleta', async () => {
   const m = require('./despesa-estado')
   const pedidos = []
