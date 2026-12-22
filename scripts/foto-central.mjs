@@ -94,6 +94,7 @@ execSync('npx vite build', { stdio: 'inherit' })
 const prev = spawn('npx', ['vite', 'preview', '--port', '4173', '--strictPort'], { stdio: 'inherit' })
 await new Promise((r) => setTimeout(r, 4000))
 mkdirSync('fotos', { recursive: true })
+const erros = []
 const browser = await chromium.launch()
 const ABAS = ['situacao', 'plano', 'dinheiro', 'riscos', 'territorio', 'relatorios']
 const TELAS = [['computador', 1600, 900], ['tablet', 1194, 834]]
@@ -101,7 +102,7 @@ for (const ap of ['cockpit', 'aurora', 'marca']) for (const [tela, w, h] of TELA
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, locale: 'pt-BR', timezoneId: 'America/Maceio' })
   await ctx.addInitScript((a) => { try { localStorage.setItem('nt-aparencia', a) } catch { /* */ } }, ap)
   const page = await ctx.newPage()
-  page.on('pageerror', (e) => console.log('erro na página:', e.message))
+  page.on('pageerror', (e) => { console.log('erro na página:', e.message); erros.push(ap + ' ' + tela + ': ' + e.message) })
   await page.goto('http://localhost:4173/?emu&inst=demonstracao&org=demo-gabinete', { waitUntil: 'domcontentloaded' })
   try {
     await page.locator('input[type=email]').first().fill('carlos-prado@demo.nossotime.site', { timeout: 20000 })
@@ -121,5 +122,6 @@ for (const ap of ['cockpit', 'aurora', 'marca']) for (const [tela, w, h] of TELA
   await ctx.close()
 }
 await browser.close()
+(await import('node:fs')).writeFileSync('fotos/erros.txt', erros.join('\n') || 'nenhum erro')
 prev.kill()
 process.exit(0)
