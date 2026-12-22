@@ -66,7 +66,12 @@ async function assistencia() {
     'https://aplicacoes.mds.gov.br/sagi/servicos/equipamentos?q=sg_uf:AL&wt=json&rows=5000',
   ]
   for (const u of urls) {
-    const r = await fetch(u, { signal: AbortSignal.timeout(60000) }).catch((x) => ({ ok: false, status: String(x.message) }))
+    let r
+    for (let t = 0; t < 6; t++) { // o servidor do MDS cai às vezes: tenta de novo
+      r = await fetch(u, { signal: AbortSignal.timeout(90000) }).catch((x) => ({ ok: false, status: String(x.message) + ' ' + String(x.cause && x.cause.code || '') }))
+      if (r.ok) break
+      await new Promise((ok) => setTimeout(ok, 15000))
+    }
     console.log('SUAS', u, r.status)
     if (!r.ok) continue
     const j = await r.json().catch(() => null)
