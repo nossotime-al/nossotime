@@ -92,7 +92,7 @@ async function comandoVoz({ u, inst, org, corpo, comLimite }) {
   // áudio só o Gemini ouve: este pedido usa sempre o Gemini (parte fora do painel de escolha de IA); o Gemini também lê PDF
   const { texto: bruto } = await comLimite(inst, partes, docs.length ? 4000 : 2500, true, { org, parte: 'comando_voz' })
   let j
-  try { j = JSON.parse(String(bruto).replace(/^```(json)?|```$/g, '').trim()) } catch { throw Object.assign(new Error('A IA respondeu fora do formato. Tente de novo.'), { codigo: 502 }) }
+  try { j = JSON.parse(String(bruto).replace(/^```(json)?|```$/g, '').trim()) } catch { throw Object.assign(new Error('O Nosso Time respondeu fora do formato. Tente de novo.'), { codigo: 502 }) }
   const ids = new Set(pessoas.map((p) => p.id))
   const escolhidos = [...new Set((Array.isArray(j.pessoas) ? j.pessoas : []).filter((x) => ids.has(x)))].slice(0, 30)
   const responsavel = escolhidos.includes(j.responsavel) ? j.responsavel : escolhidos[0] || ''

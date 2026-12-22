@@ -60,7 +60,7 @@ function NovaReuniao({ eu, membros, online, fim, editar, pre }: { eu: Membro; me
   return (
     <>
       <Titulo sobre={eu.tipo === 'secretario' ? 'CARTÃO VERMELHO · só Ciente' : 'CARTÃO AMARELO · Aceitar / Recusar'} titulo={editar ? 'Editar reunião' : 'Nova reunião'} />
-      {pre && <p className="dica">A IA preencheu a reunião pelo que você falou. Confira e toque em Salvar.{deFora > 0 && ` ${deFora === 1 ? '1 pessoa citada é' : `${deFora} pessoas citadas são`} de outra secretaria e não entra${deFora === 1 ? '' : 'm'} nesta reunião; convide pelo chat ou peça para a secretaria dela marcar.`}</p>}
+      {pre && <p className="dica">O Nosso Time preencheu a reunião pelo que você falou. Confira e toque em Salvar.{deFora > 0 && ` ${deFora === 1 ? '1 pessoa citada é' : `${deFora} pessoas citadas são`} de outra secretaria e não entra${deFora === 1 ? '' : 'm'} nesta reunião; convide pelo chat ou peça para a secretaria dela marcar.`}</p>}
       <Mensagens />
       <form className="form" onSubmit={(e) => {
         e.preventDefault()

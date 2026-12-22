@@ -107,7 +107,7 @@ export function EscolhaComando({ nomeTipo, voz, manual }: { nomeTipo: string; vo
       <button type="button" className="cv-cartao voz" onClick={voz}>
         <span className="cv-ic"><Icone n="mic" t={30} /></span>
         <b>Por voz</b>
-        <small>Comando, reunião ou lembrete: você fala, mostra uma foto ou arquivo, e a IA preenche.</small>
+        <small>Comando, reunião ou lembrete: você fala, mostra uma foto ou arquivo, e o Nosso Time preenche.</small>
         <em>Recomendado</em>
       </button>
       <button type="button" className="cv-cartao man" onClick={manual}>
@@ -214,7 +214,7 @@ export function ComandoVoz({ nucleo, nomeTipo, possiveis, minhaSec, online, volt
     void executar(async () => {
       if (gravando) throw new Error('Termine de falar antes (solte ou toque no microfone).')
       const lidos = pdfsLidos(arquivos)
-      if (!audio && !texto.trim() && !lidos.length) throw new Error(arquivos.some(ehPdf) ? 'Este PDF passa de 6 MB e a IA não consegue ler. Fale ou escreva o pedido; o PDF vai anexado.' : 'Fale, escreva ou anexe o ofício em PDF.')
+      if (!audio && !texto.trim() && !lidos.length) throw new Error(arquivos.some(ehPdf) ? 'Este PDF passa de 6 MB e o Nosso Time não consegue ler. Fale ou escreva o pedido; o PDF vai anexado.' : 'Fale, escreva ou anexe o ofício em PDF.')
       const fotos = (await Promise.all(arquivos.filter((f) => !ehPdf(f)).slice(0, 4).map(fotoParaIA))).filter((x): x is { mime: string; b64: string } => Boolean(x))
       const documentos = await Promise.all(lidos.map(pdfParaIA))
       const j = await montarComandoVoz({
@@ -312,7 +312,7 @@ export function ComandoVoz({ nucleo, nomeTipo, possiveis, minhaSec, online, volt
         <div className="cv-acoes">
           <label className="cv-acao"><Icone n="clipe" />Anexar<input type="file" hidden multiple accept="image/*,application/pdf" onChange={(e) => { anexar(e.target.files); e.target.value = '' }} /></label>
           <label className="cv-acao"><Icone n="camera" />Foto<input type="file" hidden accept="image/*" capture="environment" onChange={(e) => { anexar(e.target.files); e.target.value = '' }} /></label>
-          <button type="button" className="cv-acao pronto" disabled={ocupado || gravando} onClick={pronto}><Icone n="ia" />{ocupado ? (pdfsLidos(arquivos).length ? 'A IA está lendo o ofício…' : 'A IA está montando…') : 'Pronto'}</button>
+          <button type="button" className="cv-acao pronto" disabled={ocupado || gravando} onClick={pronto}><Icone n="ia" />{ocupado ? (pdfsLidos(arquivos).length ? 'O Nosso Time está lendo o ofício…' : 'O Nosso Time está montando…') : 'Pronto'}</button>
         </div>
       </div>
     </div>
