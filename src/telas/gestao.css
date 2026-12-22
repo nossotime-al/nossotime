@@ -269,3 +269,9 @@
 .gs-dado > span { flex: 1; min-width: 0; display: grid }
 .gs-dado small { opacity: .8 }
 .gs-criar { border-style: dashed !important }
+/* dono 22/12: Central vazia com exemplo de dados fictícios (bem marcado, só para ver) */
+.gs-exemplo-aviso { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 14px; padding: 12px 16px; border-radius: 14px; border: 1px dashed var(--acento); background: var(--janela, var(--cartao)) }
+.gs-exemplo-aviso b { color: var(--acento); letter-spacing: .06em; font-size: 12px }
+.gs-exemplo-aviso span { flex: 1; min-width: 220px }
+.gs-exemplo { position: relative; opacity: .92 }
+.gs-exemplo::before { content: 'EXEMPLO'; position: absolute; top: 6px; right: 10px; z-index: 2; font-size: 11px; letter-spacing: .08em; padding: 3px 8px; border-radius: 999px; border: 1px dashed var(--acento); color: var(--acento); background: var(--janela, var(--cartao)) }

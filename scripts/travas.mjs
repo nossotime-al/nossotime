@@ -1808,6 +1808,17 @@ await import('../src/chamada/trava.mjs')
     && /for o in espelho pentefino senha apagar; do bash functions\/publicar-acoes\.sh "\$o"; done/.test(wf) && /node scripts\/travas\.mjs/.test(wf))
 }
 
+// Dono 22/12: "quando não se tem nada na central, é bom criar um modelo para deixar como exemplo ... com dados fictícios".
+// O exemplo só aparece sem nenhum objetivo, nunca é gravado nem somado, vem marcado e não se clica nele.
+{
+  const ex = ler('src/lib/exemploGestao.ts'), ge = ler('src/telas/Gestao.tsx')
+  trava('Central vazia: exemplo com dados fictícios só sem objetivo real, marcado, sem gravar nada e sem misturar com dado real',
+    /export const exemploAtivo = \(planos: Plano\[\] \| null\) => planos !== null && !planos\.some\(\(p\) => p\.estado !== 'arquivado'\)/.test(ex)
+    && !/\b(update|set|remove)\(|from 'firebase\/database'/.test(ex) && /const exemplo = !sem\.usarGuardado && exemploAtivo\(planos\)/.test(ge)
+    && /if \(!indice \|\| sem\.usarGuardado \|\| exemplo\) return/.test(ge) && /<div className="gs-exemplo" inert>/.test(ge)
+    && /EXEMPLO COM DADOS FICTÍCIOS/.test(ge) && /<Busca projs=\{exemplo \? \[\] : projs\}/.test(ge) && !/\bIA\b/.test(ex))
+}
+
 // Dono 22/12: "Item 4: cada secretaria só com a própria pasta. isso nao ta funcionando". Causa: a entrada do Time ADM no cliente
 // usa a conta do dono, e o dono contava como topo (lugar inteiro) em qualquer secretaria, no app e no servidor.
 {
