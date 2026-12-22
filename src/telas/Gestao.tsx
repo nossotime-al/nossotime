@@ -15,8 +15,6 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { onValue, ref, update, push } from 'firebase/database'
 import { Icone } from '../icones'
 import { db, INST, ORG, limpo } from '../lib/firebase'
-import { useMeuPainel } from '../lib/meuPainel'
-import { mudouDesdeVisto } from '../lib/central'
 import { escutarPlanos, type Plano as TPlano } from '../lib/plano'
 import { criarReuniao } from '../lib/dados'
 import type { Item, Membro, Reuniao } from '../lib/modelo'
@@ -25,7 +23,7 @@ import {
   projetosDe, proximos30, riscosDe, sugerirConvenio, verbaParada, COLUNAS_QUADRO,
   type Estado, type LigacaoConvenio, type LigacaoLei, type ProjetoG, type Promessa, type RespostaRisco,
 } from '../lib/gestao'
-import { Central, useIndicadoresCentral } from './Central'
+import { useIndicadoresCentral } from './Central'
 import { contaMeta, useMetas, type Indicador } from './Metas'
 import { useIndicador } from './banco/dados'
 import { PlanoTela } from './Plano'
@@ -49,11 +47,10 @@ const base = () => `instituicoes/${INST}/orgaos/${ORG}`
 const quem = (eu: Membro) => (eu.nome || '').trim().split(/\s+/)[0] || 'Você'
 
 /* ------------------------------------------------------------------ endereço: #painel/central/{aba} (cartão antigo: #painel/central/{id}) */
-function lerEndereco(): { aba: AbaGestao; cartoes: boolean } {
+function lerEndereco(): { aba: AbaGestao } {
   const p = location.hash.slice(1).split('/')
-  if (p[0] !== 'painel' || p[1] !== 'central') return { aba: 'situacao', cartoes: false }
-  if (ehAba(p[2])) return { aba: p[2], cartoes: false }
-  return { aba: 'situacao', cartoes: Boolean(p[2]) } // "cartoes" ou o id de um cartão (histórico da central de antes)
+  // Dono 22/12: a Central antiga (Péssimo, Regular, Bom) saiu por inteiro; endereço antigo (cartoes ou id de cartão) abre a Situação
+  return { aba: p[0] === 'painel' && p[1] === 'central' && ehAba(p[2]) ? p[2] : 'situacao' }
 }
 const irAba = (a: AbaGestao) => { location.hash = '#painel/central/' + a }
 
@@ -95,8 +92,6 @@ export function SalaGestao({ eu, itens, reunioes, ir, area, podeMetas, nomeOrg, 
   const itensUsados = sem.usarGuardado ? sem.guardado!.itens : itens
   const agora = Date.now()
   const projs = useMemo(() => projetosDe(planos ?? [], itensUsados, agora), [planos, itensUsados]) // eslint-disable-line react-hooks/exhaustive-deps
-  const cfg = useMeuPainel()
-  const mudaram = Object.values(cfg.central ?? {}).filter(mudouDesdeVisto).length
   const ind = useIndicadoresCentral(area)
   const metas = useMetas()
   const respostas = useNo<Record<string, RespostaRisco>>(`${base()}/riscos`) ?? {}
@@ -123,7 +118,6 @@ export function SalaGestao({ eu, itens, reunioes, ir, area, podeMetas, nomeOrg, 
     return dias.length ? indice.valor - historico[dias[dias.length - 1]] : null
   }, [historico, indice])
 
-  if (end.cartoes) return <Central eu={eu} itens={itens} reunioes={reunioes} ir={ir} area={area} podeMetas={podeMetas} />
   const aba = end.aba
   return (
     <div className="gs" data-tela="central-gestao">
@@ -133,7 +127,7 @@ export function SalaGestao({ eu, itens, reunioes, ir, area, podeMetas, nomeOrg, 
           <h1>Plano e monitoramento da gestão</h1>
         </div>
         <div className="gs-chips">
-          {mudaram > 0 && <button type="button" className="gs-chip gs-chip-m" onClick={() => ir('#painel/central/cartoes')}><i />{mudaram} {mudaram === 1 ? 'mudou' : 'mudaram'} desde ontem</button>}
+          
           <span className={'gs-chip ' + (sem.online ? 'gs-chip-ok' : 'gs-chip-off')} role="status" title="A última leitura fica guardada no aparelho">
             {sem.online ? 'funciona sem internet' : sem.guardado ? `sem internet · dados de ${hora(sem.guardado.em)}` : 'sem internet'}
           </span>
@@ -150,7 +144,7 @@ export function SalaGestao({ eu, itens, reunioes, ir, area, podeMetas, nomeOrg, 
         : aba === 'riscos' ? <Riscos projs={projs} respostas={respostas} eu={eu} membros={membros ?? []} ir={ir} />
         : aba === 'territorio' ? <Territorio projs={projs} ir={ir} />
         : <Relatorios projs={projs} planos={planos ?? []} reunioes={reunioes} promessas={promessas} eu={eu} indice={indice?.valor ?? null} ir={ir} nomeOrg={nomeOrg} />}
-      <p className="gs-rodape"><button type="button" className="gs-link" onClick={() => ir('#painel/central/cartoes')}><Icone n="olho" t={15} />Tudo o que você acompanha na central ({Object.keys(cfg.central ?? {}).length})</button></p>
+      
     </div>
   )
 }
