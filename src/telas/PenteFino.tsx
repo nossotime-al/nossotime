@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { auth } from '../lib/firebase'
 import { pedirSenha } from './PedirSenha'
+import { useEspelho } from '../lib/espelho'
 import { Icone } from '../icones'
 import { BotaoCentral, nomeQuem, type BaseCentral } from './NaCentral'
 import { lerPente, temCentral } from '../lib/central'
@@ -135,6 +136,11 @@ export function PenteFino({ inst, org, nomeOrg, eu }: { inst: string; org: strin
   }
   // fecha ao sair da página: nada fica guardado no aparelho
   useEffect(() => () => { setD(null); aberta = null }, [])
+  // dono 22/12: "No time Adm entra sem senha em tudo, sem exceção": pela entrada do Time ADM a página abre direto, sem o portão da senha
+  const esp = useEspelho()
+  const visita = Boolean(esp.espelho)
+  useEffect(() => { if (visita && !d) void abrir().catch((e) => setErro((e as Error).message)) }, [visita]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (!d && (visita || esp.carregando)) return <div className="pf pf-vazio" role="status">{erro ? <><h2>Não deu para abrir agora</h2><p className="erro" role="alert">{erro}</p><button className="pf-btn p" onClick={() => void abrir().catch((e) => setErro((e as Error).message))}>Tentar de novo</button></> : <><Icone n="relogio" t={28} /><h2>Abrindo o Pente-fino…</h2></>}</div>
   if (!d) return <Portao abrir={() => void abrir().catch((e) => setErro((e as Error).message))} erro={erro} nomeOrg={nomeOrg} />
   if (d.vazio) return <div className="pf pf-vazio"><Icone n="relogio" t={28} /><h2>O primeiro pente-fino ainda está sendo montado</h2><p>O robô roda todo dia às 6h. Volte depois da próxima rodada.</p></div>
   const pasta = d.quem === 'pasta'

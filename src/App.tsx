@@ -198,6 +198,9 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   // Sugestão 22: metas nos Dados. Gabinete do Prefeito, super secretaria e o dono põem as de todas as pastas; o Secretário,
   // só as da área dele (igual à regra de instituicoes_extensoes/{inst}/metas); os outros só olham.
   const podeMetas = doGabinete || admNoTopo ? 'todas' as const : eu.tipo === 'secretario' && areaDados ? 'pasta' as const : null
+  // dono 22/12: "Pôr no Plano" em todo quadro dos dados públicos, na tela e nas páginas do painel, para quem mexe no Plano
+  // (o núcleo da secretaria, o gabinete e o Time ADM, o mesmo da regra planos/ do banco)
+  const podePlano = Boolean(podeMetas) || Boolean(eu.dono) || ['secretario', 'gabinete', 'assessoria', 'prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(String(eu.tipo))
   // Modo Prefeitura: o Gabinete da prefeitura (marcado pelo dono) vê todas as secretarias
   const [marcadoGab, setGabinete] = useState(false)
   // Prefeito, Vice e Gabinete do Prefeito veem todas as secretarias (perfis fixos, regra do dono 30/11)
@@ -294,7 +297,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   // Dados públicos (Bloco 1): todos os chefes (Prefeito, Governador, Vice, Secretário), o Gabinete e o dono
   const veDados = ehChefe(eu.tipo) || ehGabinetePrefeito(eu.tipo) || governanca || Boolean(eu.dono)
   // dono 08/12: uma página do painel para cada dado público (4, 5, 6...), cada uma exclusiva do dado
-  const paginasDados: PaginasDados | undefined = veDados ? { fontes: fontesDados(areaDados), pagina: (f) => <DadosTela naPagina unica fonte={f} ir={ir} nomeOrg={nomeOrg} area={areaDados} /> } : undefined
+  const paginasDados: PaginasDados | undefined = veDados ? { fontes: fontesDados(areaDados), pagina: (f) => <DadosTela naPagina unica fonte={f} ir={ir} nomeOrg={nomeOrg} area={areaDados} podePlano={podePlano} /> } : undefined
   let tela
   if (rota === 'caixa') tela = <Caixa itens={itens} filtro={arg ?? ''} ir={ir} veTudo={veTudo} eu={eu} notificacoes={notificacoes} />
   else if (rota === 'criar-tela') tela = <CriarTela eu={eu} />
@@ -319,7 +322,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   // Central da gestão (dono 22/12, Sala de Situação): o Plano saiu do menu e mora na aba Plano da Central; o endereço antigo leva para lá
   else if (rota === 'plano' && (veTudo || gabinete)) { if (typeof location !== 'undefined') location.replace('#painel/central/plano'); tela = null }
   else if (rota === 'pentefino' && veDados) tela = <PenteFino key={INST + ORG} inst={INST} org={ORG} nomeOrg={nomeOrg} eu={eu} />
-  else if (rota === 'dados' && veDados) tela = <DadosTela fonte={arg ?? 'ibge'} ir={ir} nomeOrg={nomeOrg} area={areaDados} podeMetas={podeMetas} />
+  else if (rota === 'dados' && veDados) tela = <DadosTela fonte={arg ?? 'ibge'} ir={ir} nomeOrg={nomeOrg} area={areaDados} podeMetas={podeMetas} podePlano={podePlano} />
   // cartão mãe Time em Campo (dono 07/12): tela cheia dos formulários das equipes
   else if (rota === 'campo' && (veTudo || veDados)) tela = <TimeEmCampoTela key={arg ?? ''} todas={(ehGabinetePrefeito(eu.tipo) || doGabinete || Boolean(modoPrefeitura)) && areaDoOrgao(nomeOrg) == null} form={arg} ir={ir} nomes={Object.fromEntries(secs.map((x) => [x.org, x.nome]))} />
   else if (rota === 'ajustes') tela = <Ajustes key={arg ?? ''} eu={eu} abrir={arg === 'perfil' ? 'nome' : undefined} />
