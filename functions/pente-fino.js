@@ -367,7 +367,8 @@ async function coletarPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agora
     const cacheD = (await db.ref(`pentefino_cache/${inst}/diario`).get()).val() || {}
     const guardarDiario = (x) => db.ref(`pentefino_cache/${inst}/diario`).set(JSON.parse(JSON.stringify({ mais_nova: x.mais_nova, mais_velha_janela: x.mais_velha_janela, janela_conferida: Boolean(x.janela_conferida), edicoes: x.edicoes })))
     // até 20 minutos por rodada, guardando a cada 10 edições
-    dio = await diario.coletarDiario({ buscar, cache: cacheD, agora, ate: Math.min(ate, Date.now() + 20 * 60e3), salvar: guardarDiario })
+    // 22/12: até 12 minutos, para sobrar tempo às compras e ao portal (com 18, o portal ficou sem tempo)
+    dio = await diario.coletarDiario({ buscar, cache: cacheD, agora, ate: Math.min(ate, Date.now() + 12 * 60e3), salvar: guardarDiario })
     if (dio.ok) await guardarDiario(dio)
   }
   // 1) compras dos 12 meses: os 2 meses mais novos sempre de novo; os outros só se ainda não foram lidos
@@ -397,15 +398,19 @@ async function coletarPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agora
   }
   await db.ref(`pentefino_cache/${inst}`).set(JSON.parse(JSON.stringify({ meses, compras, vencedores, portal_pagos: cache.portal_pagos || null, gravado_em: Date.now() })))
   // 3) portal da transparência do próprio cliente (dono 21/12: "estado do estado, prefeitura da prefeitura")
-  const pt = await portal.coletarPortal(lugar, { buscar, cachePagos: cache.portal_pagos || {}, agora, ate: Math.max(ate, Date.now() + 4 * 60e3) })
+  // 22/12: o portal tem no mínimo 15 minutos e lembra o campo do credor da última leitura boa
+  const pt = await portal.coletarPortal(lugar, { buscar, cachePagos: cache.portal_pagos || {}, credorGuardado: cache.portal_credor || '', agora, ate: Math.max(ate, Date.now() + 15 * 60e3) })
+  if (pt && pt.ok && pt.campo_credor && pt.campo_credor !== cache.portal_credor) await db.ref(`pentefino_cache/${inst}/portal_credor`).set(pt.campo_credor)
+  // portal fora do ar hoje: os pagamentos da última leitura boa e os extratos do Diário continuam valendo (o vigia mostra o erro)
+  const ptUso = pt && pt.ok ? pt : cache.portal_pagos ? { ok: true, link: (pt && pt.link) || '', contratos: [], antigos: [], pagos: cache.portal_pagos, sem_contratos_no_portal: true } : null
   // 3b) o Diário já foi lido no começo da rodada; os contratos dele entram junto com os do portal
   const doDiario = dio ? diario.contratosDoDiario(dio) : []
-  if (pt && pt.ok && doDiario.length) { pt.contratos = [...(pt.contratos || []), ...doDiario]; pt.somar_pncp = true; pt.fontes_contrato = 'no portal, no Diário Oficial nem no PNCP' }
+  if (ptUso && doDiario.length) { ptUso.contratos = [...(ptUso.contratos || []), ...doDiario]; ptUso.somar_pncp = true; ptUso.fontes_contrato = 'no portal, no Diário Oficial nem no PNCP' }
   const vigiaAntes = (await db.ref(`pentefino/${inst}/portal`).get()).val()
   const vigia = portal.vigia(pt, vigiaAntes)
   const vigiaDio = dio ? diario.vigiaDiario(dio, (await db.ref(`pentefino/${inst}/diario`).get()).val()) : null
   const eleicaoMun = anoDeEleicao(hoje.getUTCFullYear(), lugar.tipo) ? diaEleicao(hoje.getUTCFullYear()).toISOString().slice(0, 10) : null
-  const doPortal = portal.comprasDoPortal(pt, lugar, { eleicao: eleicaoMun, contratadosPncp: Object.values(vencedores).flatMap((v) => v.res || []) })
+  const doPortal = portal.comprasDoPortal(ptUso, lugar, { eleicao: eleicaoMun, contratadosPncp: Object.values(vencedores).flatMap((v) => v.res || []) })
   if (pt && pt.ok && pt.pagos) await db.ref(`pentefino_cache/${inst}/portal_pagos`).set(JSON.parse(JSON.stringify(pt.pagos)))
   // 4) empresas punidas (CEIS e CNEP do dia), só dos CNPJs que venceram
   const cnpjs = new Set(Object.values({ ...vencedores, ...doPortal.vencedores }).flatMap((v) => (v.res || []).map((r) => r.cnpj)))
@@ -437,6 +442,9 @@ async function coletarPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agora
     ...(semCgu ? { aviso_cgu: semCgu } : {}), ...(parcial ? { parcial: true } : {}),
   }
   await db.ref(`pentefino/${inst}`).set(JSON.parse(JSON.stringify(pf)))
+  // resumo no fim do registro da coleta (22/12: as linhas do portal sumiam no meio do registro)
+  const porOrigem = (o) => itens.filter((i) => i.flags.length && i.origem === o).length
+  console.log(`[pente_fino] resumo ${lugar.nome}: portal ${pt ? (pt.ok ? `ok, ${Object.keys(pt.pagos || {}).length} meses de pagamentos (${Math.round((pt.pago_lido || 0) / 1e6)} mi), ${(pt.contratos || []).length} contratos` : `falhou (${pt.erro})${ptUso ? ', ficou a última leitura boa' : ''}`) : 'sem portal'}; alertas: ${porOrigem('pagamentos')} de despesas, ${porOrigem('portal')} de contratos do portal, ${porOrigem('diario')} do Diário, ${comAlerta.length} no total`)
   // o que vai para indicadores (todo logado lê): só a contagem, nenhum alerta
   return { valor: itens.length, unidade: 'compras conferidas', fonte: pf.fonte, rotulo: 'Pente-fino dos contratos (exclusivo, com senha)', privado: true, ...(parcial ? { parcial: true } : {}) }
 }
@@ -483,12 +491,53 @@ async function tratar(req, res) {
     const pf = (await db.ref(`pentefino/${b.inst}`).get()).val()
     if (!pf) return res.json({ vazio: true, quem: c.quem })
     const v = recortar(pf, c.area)
+    // dono 22/12: "Mais explicação do Nosso Time" de um contrato ou despesa, só quando o chefe pede (recorte da pasta vale)
+    if (b.explicar != null) return res.json(await explicar(db, b.inst, b.org, v, String(b.explicar), Boolean(b.nova)))
     return res.json({ ...v, quem: c.quem, area: c.quem === 'pasta' ? c.area : null })
   } catch (e) {
     if (!e.codigo) console.error('penteFino', e.message)
     return res.status(e.codigo || 500).json({ erro: e.codigo ? e.message : 'Não deu para abrir agora. Tente de novo em instantes.', ...(e.semPin ? { codigo: 'sem-pin' } : {}) })
   }
 }
+/**
+ * Dono 22/12: "em cada cartão... mais explicação do Nosso Time, isso vai ser a ia que vai fazer". Os alertas continuam
+ * vindo das regras; a explicação só explica o que já está no item, nunca acusa sozinha. Só roda quando o chefe pede,
+ * gasta do limite mensal do cliente (ia.js comLimite) e fica guardada no dia (pentefino_explicacoes, fechado no banco).
+ */
+const chaveExplicacao = (k) => String(k).replace(/[./#$[\]\s]/g, '_').slice(0, 120)
+function textoParaExplicar(v, k) {
+  const it = (v.itens || []).find((i) => i.id === k)
+  if (it) {
+    const tipo = it.origem === 'pagamentos' ? 'despesa (pagamentos do ano a uma empresa)' : 'contrato ou compra'
+    return { tipo, dados: { objeto: it.objeto, secretaria: it.sec_nome, modalidade: it.modalidade, valor: it.valor, data: it.dia, fornecedor: it.fornecedor || (it.fornecedores || []).map((f) => f.nome).join(', '),
+      vigencia: it.vigencia, fiscal: it.fiscal, nota_de_risco: it.risco, nivel: it.nivel, alertas: (it.flags || []).map((f) => `${f.nome}: ${f.texto}`),
+      pagamentos: it.pagamentos, orgaos_que_pagaram: it.orgaos, contratado_publicado: it.contratado, e_necessario: it.necessidade, impacto: it.impacto, fonte: it.origem === 'diario' ? 'Diário Oficial do Estado' : it.origem === 'pagamentos' ? 'portal da transparência (pagamentos)' : it.origem === 'portal' ? 'portal da transparência (contratos)' : 'PNCP' }, link: it.link || '' }
+  }
+  const g = String(k).startsWith('g:') && v.gastos ? (v.gastos.itens || []).find((x) => 'g:' + x.elemento === k) : null
+  if (g) return { tipo: 'tipo de gasto do ano (balanço)', dados: { tipo_de_gasto: g.nome, nome_oficial: g.nome_oficial, valor: g.valor, por_habitante: g.por_habitante, comum_entre_os_pares: g.mediana, posicao: g.posicao, de: g.de, variacao_1_ano: g.variacao, sinais: g.sinais, explica: g.explica, ano: v.gastos.ano, comparado_com: v.gastos.grupo }, link: '' }
+  return null
+}
+async function explicar(db, inst, org, v, k, nova) {
+  const alvo = textoParaExplicar(v, k)
+  if (!alvo) throw erro(404, 'Este item não está mais no pente-fino de hoje.')
+  const ref = db.ref(`pentefino_explicacoes/${inst}/${chaveExplicacao(k)}`)
+  const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Maceio' })
+  const antes = (await ref.get()).val()
+  if (antes && antes.dia === hoje && !nova) return { explicacao: antes.explicacao, em: antes.em, link: alvo.link }
+  const ia = require('./ia')
+  const prompt = `Você é o analista do Nosso Time, sistema de gestão pública. Explique para o chefe (governador, prefeito ou secretário), em português simples e direto, este ${alvo.tipo} que o pente-fino separou.
+Regras: use só os dados abaixo; não invente número, nome, lei ou fato; quando faltar dado, diga o que falta. Um alerta é um ponto para conferir, nunca prova de irregularidade: não acuse ninguém. Não fale de inteligência artificial.
+Responda só com JSON, sem texto fora dele, neste formato:
+{"resumo":"2 frases: o que é e por que vale olhar","o_que_e":"o objeto sem juridiquês","quem_recebe":"quem recebeu e quanto","por_que_atencao":["um item por alerta, com a regra em palavras simples"],"comparacao":"comparado com o normal, só se os dados permitirem; senão diga que não dá para comparar","o_que_pedir":["3 a 5 perguntas para a secretaria responder"],"o_que_fazer":[{"quem":"quem deve agir","oque":"ação concreta","ate":"prazo sugerido"}],"falta_saber":["o que os dados não mostram"]}
+Dados: ${JSON.stringify(alvo.dados)}`
+  const r = await ia.comLimite(inst, prompt, 1400, true, { org, parte: 'analise' })
+  const e = ia.lerJson(r.texto)
+  if (!e || typeof e !== 'object') throw erro(502, 'Não foi possível explicar agora. Tente de novo em instantes.')
+  const em = Date.now()
+  await ref.set(JSON.parse(JSON.stringify({ dia: hoje, em, explicacao: e })))
+  return { explicacao: e, em, link: alvo.link }
+}
+
 functions.http('penteFino', tratar)
 
-module.exports = { coletarPenteFino, analisar, resumir, recortar, sancoesDosCnpjs, valeParaCliente, classe, equivalencias, diaEleicao, anoDeEleicao, cargo, tratar, REGUA, _paraTeste }
+module.exports = { explicar, textoParaExplicar, coletarPenteFino, analisar, resumir, recortar, sancoesDosCnpjs, valeParaCliente, classe, equivalencias, diaEleicao, anoDeEleicao, cargo, tratar, REGUA, _paraTeste }

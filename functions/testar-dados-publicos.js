@@ -3473,11 +3473,30 @@ PORTARIA Nº 99 O Secretário resolve designar JOSE DOS SANTOS, matrícula 456, 
   ok(mod.diaEsperado(52097) === '2026-12-21' && Math.abs(Date.parse(mod.diaEsperado(51503)) - Date.parse('2026-04-17')) < 5 * 864e5, 'a numeração do Diário dá a data esperada de cada edição')
   const curta = await mod.coletarDiario({ buscar: bus30, baixar: async (id) => ({ texto: id === 52090 ? 'Lei de 15 de dezembro de 2024' : 'Maceió - segunda-feira, 21 de dezembro de 2026' }), cache: { mais_nova: 52097, mais_velha_janela: 51902 }, agora: Date.parse('2026-12-21'), ate: Date.now() + 3e3, _texto: (b) => b.texto, pausa: 0 })
   ok(curta.mais_velha_janela < 51300 && curta.edicoes[52089], 'data citada no texto não corta a janela, e janela guardada curta demais volta para os 12 meses')
+  // 22/12: extrato do Diário aparecia como "Portal da transparência" e abria o portal
+  const doDio = pt.comprasDoPortal({ ok: true, link: 'https://portal', contratos: d.contratosDoDiario({ ok: true, extratos: r.extratos, fiscais: r.fiscais }), antigos: [], pagos: {} }, { tipo: 'estado', nome: 'Alagoas', uf: 'AL', codigo: '27' }, {}).compras
+  ok(doDio.length && doDio.every((c) => c.origem === 'diario' && /diario\.imprensaoficial/.test(c.link)), 'extrato do Diário fica com a etiqueta Diário Oficial e o link do Diário')
+  const comEd = d.contratosDoDiario({ ok: true, extratos: r.extratos.map((x) => ({ ...x, edicao: 51600 })), fiscais: r.fiscais })
+  ok(comEd.every((c) => c.link === `${d.BASE}/viewPdf/51600`), '"Ver na fonte" do extrato abre a edição do Diário de onde ele veio')
+  // regras novas das despesas (22/12): só com o que o portal mostra, sem acusar à toa
+  const credor = (n, valor, ugs, meses) => ({ credor: 'X LTDA', valor, n, ugs: new Map(ugs), meses: new Map(meses) })
+  const nomes = (l) => l.map((f) => f.nome).join(' | ')
+  ok(/Muitos pagamentos pequenos/.test(nomes(pt.regrasDespesa(credor(40, 1.2e6, [['A', 1.2e6]], [['2026-01', 1e5], ['2026-02', 1e5], ['2026-03', 1e6]]), 0))), 'muitos pagamentos abaixo do limite de dispensa, sem contrato, viram ponto de atenção')
+  ok(!/pequenos/.test(nomes(pt.regrasDespesa(credor(40, 1.2e6, [['A', 1.2e6]], []), 900000))), 'com contrato publicado, pagamento pequeno não vira alerta')
+  ok(/Vários órgãos/.test(nomes(pt.regrasDespesa(credor(3, 3e6, [['A', 1e6], ['B', 1e6], ['C', 1e6]], []), 0))) && !/Vários órgãos/.test(nomes(pt.regrasDespesa(credor(3, 3e6, [['A', 1e6], ['B', 1e6], ['C', 1e6]], []), 3e6))), 'vários órgãos pagando a mesma empresa só pesa sem contrato')
+  ok(/dezembro/.test(nomes(pt.regrasDespesa(credor(5, 2e6, [['A', 2e6]], [['2026-10', 2e5], ['2026-11', 2e5], ['2026-12', 1.6e6]]), 2e6))) && !/num mês só|dezembro/.test(nomes(pt.regrasDespesa(credor(5, 2e6, [['A', 2e6]], [['2026-10', 7e5], ['2026-11', 7e5], ['2026-12', 6e5]]), 2e6))), 'metade do ano pago num mês só vira ponto de atenção; ritmo normal não')
+  const srcPf = require('fs').readFileSync(__dirname + '/pente-fino.js', 'utf8')
+  ok(/link: c\.link \|\| linkDe\(c\)/.test(srcPf), 'o item usa o link da própria fonte (Diário ou portal) antes do PNCP')
+  // 22/12: com o Diário primeiro, o portal ficou sem tempo e a página perdeu os alertas do portal e do Diário
+  const srcT = require('fs').readFileSync(__dirname + '/pente-fino.js', 'utf8')
+  ok(/Date\.now\(\) \+ 12 \* 60e3/.test(srcT) && /ate: Math\.max\(ate, Date\.now\(\) \+ 15 \* 60e3\)/.test(srcT), 'Diário com até 12 minutos e portal com no mínimo 15 por rodada')
+  ok(/const ptUso = pt && pt\.ok \? pt : cache\.portal_pagos/.test(srcT) && /comprasDoPortal\(ptUso,/.test(srcT), 'portal fora do ar: ficam os pagamentos da última leitura boa e os extratos do Diário')
+  ok(/credorGuardado/.test(srcT) && /\[pente_fino\] resumo/.test(srcT), 'o campo do credor fica guardado e o registro termina com o resumo')
   let pedidos429 = 0
   const r429 = await mod.coletarDiario({ buscar: bus30, baixar: async () => { pedidos429++; if (pedidos429 === 1) throw new Error('HTTP 429'); return { texto: 'Maceió - segunda-feira, 21 de dezembro de 2026' } }, cache: { mais_nova: 52097, mais_velha_janela: 52097, janela_conferida: true }, agora: Date.parse('2026-12-21'), ate: Date.now() + 60e3, _texto: (b) => b.texto, pausa: 0, pausa429: 10 })
   ok(r429.lidas_agora === 1, 'pedido limitado (HTTP 429) espera e tenta de novo')
   ok(/page\.cleanup\(\)/.test(require('fs').readFileSync(__dirname + '/pente-fino-diario.js', 'utf8')), 'cada página do PDF sai da memória depois de lida')
-  ok(/Date\.now\(\) \+ 20 \* 60e3/.test(src) && /salvar: guardarDiario/.test(src), 'o Diário tem no máximo 20 minutos por rodada e guarda no caminho')
+  ok(/Date\.now\(\) \+ 12 \* 60e3/.test(src) && /salvar: guardarDiario/.test(src), 'o Diário tem no máximo 12 minutos por rodada e guarda no caminho')
   ok(src.indexOf('diario.coletarDiario(') > 0 && src.indexOf('diario.coletarDiario(') < src.indexOf('await comprasDoMes(') && src.indexOf('diario.coletarDiario(') < src.indexOf('portal.coletarPortal('), 'o Diário vai primeiro na rodada do Estado (no fim só sobravam 5 minutos)')
   ok(src.includes('diario.coletarDiario(') && src.includes('diario: vigiaDio'), 'o robô do pente-fino lê o Diário e grava o vigia')
 })
