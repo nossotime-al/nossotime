@@ -3,6 +3,9 @@
  * Uso: node functions/testar-conexoes.js   (as travas do Nosso Time chamam este teste antes de publicar)
  */
 const assert = require('assert')
+// o teste não usa o servidor nem o banco: funciona também onde as bibliotecas das funções não estão instaladas
+const Module = require('module'); const carregar = Module._load
+Module._load = function (r, ...x) { if (r === '@google-cloud/functions-framework') return { http() {} }; if (r === 'firebase-admin') return {}; return carregar.call(this, r, ...x) }
 const cx = require('./conexoes')
 
 // chave: formato, aleatória, só a impressão sai do lugar
