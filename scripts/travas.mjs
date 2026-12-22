@@ -1705,5 +1705,12 @@ await import('../src/chamada/trava.mjs')
   trava('Pente-fino: a tela não fala em "IA"', !/\bIA\b|intelig[eê]ncia artificial/i.test(semComent.replace(/className="[^"]*"/g, '')))
 }
 
+// Dono 21/12 (pacotão item 12): "o modelo Cockpit é o modelo principal padrão do nosso time"; quem já escolheu continua com o seu.
+{
+  const ap = ler('src/lib/aparencia.ts')
+  trava('Cockpit é o modelo padrão e a escolha guardada no aparelho continua valendo', /export const PADRAO: Aparencia = 'cockpit'/.test(ap)
+    && /return v === 'aurora' \|\| v === 'cockpit' \|\| v === 'marca' \? v : PADRAO/.test(ap) && /a\.id === PADRAO \? ' \(padrão\)'/.test(ler('src/telas/Ajustes.tsx')))
+}
+
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')
