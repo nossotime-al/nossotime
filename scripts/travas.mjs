@@ -1715,6 +1715,8 @@ await import('../src/chamada/trava.mjs')
     && np(desp, '2025-12-01', '2026-12-31') === 300 && np(desp, '2026-01-01', '2026-01-31') === 200 && np(desp, '2026-02-01', '2026-02-28') === null
     && np(cont, '2026-03-01', '2026-03-31') === 50 && np(cont, '2026-04-01', '2026-04-30') === null
     && /export const INICIO_PENTE = '2025-12-01'/.test(pf) && /<FiltroPeriodo /.test(pf) && /noPeriodo\(i, periodo\[0\], periodo\[1\]\) != null/.test(pf))
+}
+
 // Dono 21/12 (pacotão item 12): "o modelo Cockpit é o modelo principal padrão do nosso time"; quem já escolheu continua com o seu.
 {
   const ap = ler('src/lib/aparencia.ts')
