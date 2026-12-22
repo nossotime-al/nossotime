@@ -79,13 +79,13 @@ async function estado() {
   out(`\nE) contrato >= 20x a mediana dos contratos do próprio órgão (desde 2025) e >= R$ 5 mi: ${E.length}`)
   for (const y of E.slice(0, 8)) out(`  ${y.o} | ${R(y.c.valor)} contra ${R(y.md)} | ${String(y.c.objeto).slice(0, 80)} | ${String(y.c.credor).slice(0, 50)}`)
 }
-async function estado2() {
-  const inst = 'governo-de-alagoas'
+async function estado2(inst) {
+  out(`\n===== ${inst} =====`)
   const pc = await entrada.leituraDoComputador(db, inst)
   const contratos = ((pc && pc.todos) || []).map((c) => (c.valor === undefined ? portal.contratoAL(c) : c))
   const pagosC = (await db.ref(`pentefino_cache/${inst}/portal_pagos`).get()).val() || {}
   const ms = Object.keys(pagosC).filter((m) => m >= '2025-12').sort()
-  const ex = pagosC[ms.at(-1)].linhas[0]; out(`\nPAGOS exemplo ${ms.at(-1)}: ${JSON.stringify(ex)} | meses ${ms.join(',')} | linhas/mês ${ms.map((m) => (pagosC[m].linhas || []).length).join(',')}`)
+  const ex = ((pagosC[ms.at(-2)] || {}).linhas || [])[0]; out(`\nPAGOS exemplo ${ms.at(-1)}: ${JSON.stringify(ex)} | meses ${ms.join(',')} | linhas/mês ${ms.map((m) => (pagosC[m].linhas || []).length).join(',')}`)
   const idx = (await db.ref(`pentefino_cache/${inst}/portal_itens_indice`).get()).val() || {}
   out(`itens índice: ${JSON.stringify(idx)}`)
   // A' salto com pagos (órgão|empresa)
@@ -136,4 +136,4 @@ async function maceio() {
   out(`hoje em Gastos absurdos: ${abs.length} ${JSON.stringify(porRegra)}`)
   for (const a of abs.slice(0, 10)) out(`  [${a.regra}] ${R(a.valor || 0)} | ${a.orgao} | ${String(a.titulo).slice(0, 90)} | ${a.palavra || ''}`)
 }
-;(async () => { try { await estado2() } catch (x) { out('estado2: ' + x.stack) } try { await maceio2() } catch (x) { out('maceio2: ' + x.stack) } process.exit(0) })()
+;(async () => { for (const i of ['governo-de-alagoas', 'prefeitura-maceio']) { try { await estado2(i) } catch (x) { out('estado2: ' + x.stack) } } process.exit(0) })()
