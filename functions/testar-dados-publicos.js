@@ -4181,6 +4181,14 @@ teste('robô do computador se atualiza sozinho só com versão assinada (dono 22
   assert.ok(/ToXmlString\(\$true\)/.test(gps) && /Clipboard\]::SetText\(\$privada\)/.test(gps) && !/Write-Host[^\n]*\$privada|WriteAllText\([^\n]*\$privada|Out-File/.test(gps), 'a chave secreta só vai para a área de transferência, nunca para a tela ou arquivo')
 })
 
+teste('robô do computador: conta antes da vírgula fica entre parênteses (dono 22/12: "diretas falhou ... op_Subtraction")', async () => {
+  const ps = require('fs').readFileSync(__dirname + '/../robo-computador/robo-portal-al.ps1', 'utf8')
+  // no PowerShell a vírgula vem antes do menos: "@(X - 1, Y)" vira "X - (1, Y)" e quebra; tem que ser "@((X - 1), Y)"
+  const ruins = ps.split('\n').filter((l) => !/^\s*#/.test(l) && /[)\w]\s*[-+*/]\s*\d+\s*,\s*[(\w$]/.test(l.replace(/'[^']*'|"[^"]*"/g, '')))
+  assert.ok(!ruins.length, 'conta sem parênteses antes de vírgula: ' + ruins.join(' | '))
+  assert.ok(/foreach \(\$ano in @\(\(\(Get-Date\)\.Year - 1\), \(Get-Date\)\.Year\)\)/.test(ps), 'os anos das diretas e atas: o passado e o atual')
+})
+
 ;(async () => {
   let falhas = 0
   for (const [nome, fn] of testes) {
