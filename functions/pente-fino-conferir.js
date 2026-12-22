@@ -14,6 +14,7 @@ function problemasDaRodada(vigias, desde) {
     if (!p || !p.tentado_em || p.tentado_em < desde) continue
     const nome = (v.lugar && v.lugar.nome) || inst
     if (!p.ok) out.push({ inst, titulo: `Pente-fino de ${nome}: o portal da transparência não abriu`, detalhe: `Rodada das ${quando(p.tentado_em)}: ${p.motivo || p.erro || 'sem motivo'}. Fechado desde ${quando(p.fechado_desde || p.tentado_em)}. O pente-fino ficou com a última leitura boa.` })
+    else if (p.por_computador_em && p.tentado_em - p.por_computador_em > 26 * 3600e3) out.push({ inst, titulo: `Pente-fino de ${nome}: o robô do seu computador não mandou a leitura do portal`, detalhe: `A última leitura do computador é de ${new Date(p.por_computador_em - 3 * 3600e3).toISOString().slice(0, 16).replace('T', ' ')}. Confira se o computador ficou ligado na hora da rodada.` })
     else if (p.campos_mudaram) out.push({ inst, titulo: `Pente-fino de ${nome}: o portal mudou o nome dos campos dos contratos`, detalhe: `Rodada das ${quando(p.tentado_em)}: ${p.campos_mudaram}. Precisa corrigir a leitura.` })
     else if (!p.meses_pagos) out.push({ inst, titulo: `Pente-fino de ${nome}: o portal abriu mas não entregou pagamentos`, detalhe: `Rodada das ${quando(p.tentado_em)}: 0 meses de pagamentos lidos.` })
   }

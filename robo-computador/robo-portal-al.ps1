@@ -1,0 +1,66 @@
+﻿# Robô do portal do Estado no computador do dono (22/12, dono: "Usa meu Chrome", "Pode montar").
+# O portal da transparência de Alagoas não aceita a conexão da coleta de São Paulo, mas abre neste computador.
+# O próprio Windows liga este robô às 5h30, 12h30 e 19h30, meia hora antes das rodadas do pente-fino (instalar.bat). Ele só LÊ o portal (pagamentos desde dez/2025,
+# somados por empresa e órgão, e a lista de contratos) e manda para a entrada protegida do pente-fino.
+# Não mexe em nada do computador além da pasta do robô. O registro fica em robo-portal-al.log, na mesma pasta.
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+$pasta = Split-Path -Parent $MyInvocation.MyCommand.Path
+$log = Join-Path $pasta 'robo-portal-al.log'
+function Anota($t) { "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') $t" | Out-File -FilePath $log -Append -Encoding utf8 }
+$chave = (Get-Content (Join-Path $pasta 'chave.txt') -Raw).Trim()
+$entrada = 'https://us-central1-timeoperacao-eb6d2.cloudfunctions.net/penteFino'
+$portal = 'https://transparencia.al.gov.br'
+$inst = 'governo-de-alagoas'
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+$cab = @{ 'X-Robo-Chave' = $chave }
+
+function Manda($corpo) {
+  $json = $corpo | ConvertTo-Json -Depth 6 -Compress
+  $bytes = [Text.Encoding]::UTF8.GetBytes($json)
+  for ($k = 1; $k -le 3; $k++) {
+    try { return Invoke-RestMethod -Uri $entrada -Method Post -Headers $cab -ContentType 'application/json; charset=utf-8' -Body $bytes -TimeoutSec 120 }
+    catch { if ($k -eq 3) { throw }; Start-Sleep -Seconds (10 * $k) }
+  }
+}
+function Pagina($url) {
+  for ($k = 1; $k -le 3; $k++) {
+    try { return Invoke-RestMethod -Uri $url -Method Get -TimeoutSec 180 -UserAgent 'Mozilla/5.0 (Nosso Time, computador do dono)' }
+    catch { if ($k -eq 3) { throw }; Start-Sleep -Seconds (15 * $k) }
+  }
+}
+
+try {
+  Anota 'começou'
+  $t0 = Get-Date
+  # 1) pagamentos: os meses que a entrada pede (os que faltam, mais o atual e o anterior)
+  $meses = (Manda @{ inst = $inst; acao = 'meses' }).meses
+  foreach ($mes in $meses) {
+    $ini = [datetime]::ParseExact("$mes-01", 'yyyy-MM-dd', $null)
+    $fim = $ini.AddMonths(1).AddDays(-1)
+    if ($fim -gt (Get-Date)) { $fim = (Get-Date).Date }
+    $linhas = New-Object System.Collections.ArrayList
+    for ($off = 0; $off -lt 100000; $off += 500) {
+      $q = "data_registro_dti_=$($ini.ToString('dd/MM/yyyy'))&data_registro_dtf_=$($fim.ToString('dd/MM/yyyy'))&visualizar=orgao_descricao&visualizar=nome_favorecido&valor=pago&limit=500&offset=$off"
+      $r = Pagina "$portal/despesa/json-despesa-avancada-filtro/?$q"
+      foreach ($l in $r.rows) { [void]$linhas.Add(@{ nome_favorecido = $l.nome_favorecido; orgao_descricao = $l.orgao_descricao; valor_pago = $l.valor_pago }) }
+      if ($r.rows.Count -lt 500) { break }
+    }
+    $resp = Manda @{ inst = $inst; acao = 'pagos'; mes = $mes; linhas = $linhas }
+    Anota "pagamentos $mes`: $($linhas.Count) linhas lidas, $($resp.linhas) empresas por órgão, total $($resp.total)"
+  }
+  # 2) contratos: a lista inteira, 500 por vez (o portal não deixa filtrar só os novos)
+  $parte = 0; $nContratos = 0
+  for ($off = 0; $off -lt 200000; $off += 500) {
+    $r = Pagina "$portal/despesa/json-despesa-contratos/?limit=500&offset=$off"
+    $ultima = ($r.rows.Count -lt 500)
+    $resp = Manda @{ inst = $inst; acao = 'contratos'; parte = $parte; ultima = $ultima; linhas = @($r.rows) }
+    $nContratos += $resp.contratos; $parte++
+    if ($ultima) { break }
+  }
+  Anota "contratos: $nContratos em $parte partes"
+  Anota "terminou em $([math]::Round(((Get-Date) - $t0).TotalMinutes, 1)) min"
+} catch {
+  Anota "falhou: $($_.Exception.Message)"
+  exit 1
+}

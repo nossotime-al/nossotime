@@ -1,0 +1,15 @@
+@echo off
+rem Instala o robo do portal do Estado do Nosso Time neste computador (dono, 22/12).
+rem Copia o robo para %LOCALAPPDATA%\NossoTime e pede ao Windows para liga-lo as 5h30, 12h30 e 19h30.
+rem Para tirar: desinstalar.bat (apaga as 3 tarefas e a pasta).
+set PASTA=%LOCALAPPDATA%\NossoTime
+if not exist "%PASTA%" mkdir "%PASTA%"
+copy /Y "%~dp0robo-portal-al.ps1" "%PASTA%\robo-portal-al.ps1" >nul
+>"%PASTA%\chave.txt" echo __CHAVE__
+for %%H in (05:30 12:30 19:30) do (
+  schtasks /Create /F /TN "NossoTime Portal do Estado %%H" /SC DAILY /ST %%H /TR "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"%PASTA%\robo-portal-al.ps1\"" >nul
+)
+echo Robo instalado. Primeira leitura agora (uns 15 minutos)...
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%PASTA%\robo-portal-al.ps1"
+type "%PASTA%\robo-portal-al.log"
+pause
