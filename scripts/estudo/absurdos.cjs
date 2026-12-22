@@ -49,7 +49,7 @@ async function estado() {
   // B) pago acima do contratado: pago à empresa desde dez/2025 x soma dos contratos dela vigentes no período
   const vig = contratos.filter((c) => c.valor > 0 && (!c.fim || c.fim >= '2025-12-01'))
   const contr = new Map(); for (const c of vig) { const kc = portal.chaveCredor(c.credor); contr.set(kc, (contr.get(kc) || 0) + c.valor) }
-  const pago = new Map(); for (const m of Object.keys(pagosC).filter((m) => m >= '2025-12')) for (const l of pagosC[m].linhas || []) { if (filtro.NAO_E_COMPRA.test(sem(l.credor))) continue; const kc = portal.chaveCredor(l.credor); pago.set(kc, (pago.get(kc) || 0) + (l.valor || 0)) }
+  const pago = new Map(); for (const m of Object.keys(pagosC).filter((m) => m >= '2025-12')) for (const l of pagosC[m].linhas || []) { if (filtro.NAO_E_COMPRA.test(sem(l.credor)) || NAO_EMPRESA.test(sem(l.credor))) continue; const kc = portal.chaveCredor(l.credor); pago.set(kc, (pago.get(kc) || 0) + (l.valor || 0)) }
   const B = [...pago].filter(([c, p]) => contr.get(c) > 0 && p >= 1.5 * contr.get(c) && p - contr.get(c) >= 1e6).map(([c, p]) => ({ c, p, ct: contr.get(c) })).sort((a, b) => (b.p - b.ct) - (a.p - a.ct))
   out(`\nB) empresa recebeu >= 1,5x o que tem de contrato vigente e >= R$ 1 mi a mais: ${B.length}`)
   for (const x of B.slice(0, 8)) out(`  ${x.c} | pago ${R(x.p)} | contratos ${R(x.ct)} (${(x.p / x.ct).toFixed(1)}x)`)
@@ -79,6 +79,7 @@ async function estado() {
   out(`\nE) contrato >= 20x a mediana dos contratos do próprio órgão (desde 2025) e >= R$ 5 mi: ${E.length}`)
   for (const y of E.slice(0, 8)) out(`  ${y.o} | ${R(y.c.valor)} contra ${R(y.md)} | ${String(y.c.objeto).slice(0, 80)} | ${String(y.c.credor).slice(0, 50)}`)
 }
+const NAO_EMPRESA = /folha|inativ|pension|fundo financeiro|fundo garantidor|previd|programa |cartao|rolagem|estagiar|pagserv|^fl |bolsa|auxilio|beneficio|consignad|imposto|receita federal|inss|pasep|tesouro|secretaria|prefeitura|municipio|governo|estado de alagoas|fundo de |fundo municipal|fundo estadual|fundo nacional/
 async function estado2(inst) {
   out(`\n===== ${inst} =====`)
   const pc = await entrada.leituraDoComputador(db, inst)
@@ -90,18 +91,18 @@ async function estado2(inst) {
   out(`itens índice: ${JSON.stringify(idx)}`)
   // A' salto com pagos (órgão|empresa)
   const ser = new Map()
-  for (const m of ms) for (const l of pagosC[m].linhas || []) { if (filtro.NAO_E_COMPRA.test(sem(l.credor))) continue; const k = `${l.ug || l.orgao || '?'}|${l.credor}`; const s = ser.get(k) || {}; s[m] = (s[m] || 0) + (l.valor || 0); ser.set(k, s) }
+  for (const m of ms) for (const l of pagosC[m].linhas || []) { if (filtro.NAO_E_COMPRA.test(sem(l.credor)) || NAO_EMPRESA.test(sem(l.credor))) continue; const k = `${l.ug || l.orgao || '?'}|${l.credor}`; const s = ser.get(k) || {}; s[m] = (s[m] || 0) + (l.valor || 0); ser.set(k, s) }
   const A = []
   for (const [k, s] of ser) { const mm = ms.filter((m) => m < ms.at(-1)); const vals = mm.map((m) => s[m] || 0); for (const m of Object.keys(s)) { const outros = mm.filter((x) => x !== m).map((x) => s[x] || 0); const md = med(outros); const mean = outros.reduce((a, b) => a + b, 0) / Math.max(1, outros.length); if (outros.filter((v) => v > 0).length >= 4 && s[m] >= 4 * Math.max(md, mean) && s[m] - mean >= 500e3) A.push({ k, m, v: s[m], md: mean, vezes: s[m] / mean }) } }
   A.sort((a, b) => (b.v - b.md) - (a.v - a.md))
   out(`\nA') salto: mês da empresa no órgão >= 4x a média dos outros meses (>=4 meses com pagamento), >= R$ 500 mil a mais: ${A.length} casos, ${new Set(A.map((x) => x.k)).size} empresas`)
-  for (const x of A.slice(0, 10)) out(`  ${x.k} | ${x.m}: ${R(x.v)} contra média ${R(x.md)} (${x.vezes.toFixed(1)}x)`)
+  for (const x of A.slice(0, 14)) out(`  ${x.k} | ${x.m}: ${R(x.v)} contra média ${R(x.md)} (${x.vezes.toFixed(1)}x)`)
   // G concentração: empresa leva >= 40% do que o órgão pagou a empresas (órgão >= R$ 10 mi), >= R$ 5 mi
   const porOrg = new Map(); for (const [k, s] of ser) { const [o, c] = k.split('|'); const t = Object.values(s).reduce((a, b) => a + b, 0); const g = porOrg.get(o) || { t: 0, l: [] }; g.t += t; g.l.push([c, t]); porOrg.set(o, g) }
   const G = []; for (const [o, g] of porOrg) { if (g.t < 10e6) continue; for (const [c, t] of g.l) if (t >= 0.4 * g.t && t >= 5e6) G.push({ o, c, t, p: t / g.t }) }
   G.sort((a, b) => b.p - a.p)
   out(`\nG) uma empresa leva >= 40% do que o órgão pagou a empresas desde dez/2025 (órgão >= R$ 10 mi): ${G.length}`)
-  for (const x of G.slice(0, 10)) out(`  ${x.o} | ${x.c} | ${R(x.t)} = ${(x.p * 100).toFixed(0)}%`)
+  for (const x of G.slice(0, 12)) out(`  ${x.o} | ${x.c} | ${R(x.t)} = ${(x.p * 100).toFixed(0)}%`)
   // F mesma empresa, mesmo objeto, contrato novo muito mais caro que o anterior
   const grp = new Map()
   for (const c of contratos) { if (!(c.valor > 0) || !c.objeto) continue; const k = `${portal.chaveCredor(c.credor)}|${portal.objetoChave ? portal.objetoChave(c.objeto) : sem(c.objeto).slice(0, 40)}`; const l = grp.get(k) || []; l.push(c); grp.set(k, l) }
@@ -113,7 +114,7 @@ async function estado2(inst) {
   // B' pago acima do contratado, só empresas com contrato no mesmo período e que não são concessionária/fundo
   const vig = contratos.filter((c) => c.valor > 0 && (!c.fim || c.fim >= '2025-12-01') && (c.assinado || c.ini || '9') <= '2026-12-31')
   const contr = new Map(); for (const c of vig) { const kc = portal.chaveCredor(c.credor); contr.set(kc, (contr.get(kc) || 0) + c.valor) }
-  const pago = new Map(); for (const m of ms) for (const l of pagosC[m].linhas || []) { if (filtro.NAO_E_COMPRA.test(sem(l.credor))) continue; const kc = portal.chaveCredor(l.credor); pago.set(kc, (pago.get(kc) || 0) + (l.valor || 0)) }
+  const pago = new Map(); for (const m of ms) for (const l of pagosC[m].linhas || []) { if (filtro.NAO_E_COMPRA.test(sem(l.credor)) || NAO_EMPRESA.test(sem(l.credor))) continue; const kc = portal.chaveCredor(l.credor); pago.set(kc, (pago.get(kc) || 0) + (l.valor || 0)) }
   const B = [...pago].filter(([c, p]) => contr.get(c) > 0 && p >= 2 * contr.get(c) && p - contr.get(c) >= 2e6).map(([c, p]) => ({ c, p, ct: contr.get(c) })).sort((a, b) => b.p / b.ct - a.p / a.ct)
   out(`\nB') pago desde dez/2025 >= 2x a soma dos contratos vigentes da empresa e >= R$ 2 mi a mais: ${B.length}`)
   for (const x of B.slice(0, 12)) out(`  ${x.c} | pago ${R(x.p)} | contratos ${R(x.ct)} (${(x.p / x.ct).toFixed(1)}x)`)
