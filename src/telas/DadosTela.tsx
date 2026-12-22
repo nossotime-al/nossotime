@@ -1,4 +1,5 @@
 import { Ajuda } from './Ajuda'
+import { DetalheNumero, numeroClicado, type NumeroTocado } from './DetalheNumero'
 import { numBR } from '../lib/numero'
 import { BotoesAnalise } from './AnaliseIA'
 import { saudeParaReabrir } from '../lib/voltaAnalise'
@@ -299,6 +300,8 @@ function useNo<T>(caminho: string) {
 
 export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica, podeMetas = null }: { fonte: string; ir: (h: string) => void; area: string | null; nomeOrg: string; /** sugestão 22: quem põe metas ('todas' = Gabinete; 'pasta' = Secretário) */ podeMetas?: 'todas' | 'pasta' | null; /** página 4 do painel: troca de quadro sem sair da página */ naPagina?: boolean; /** página exclusiva de um dado (dono 08/12): sem os quadros das outras fontes */ unica?: boolean }) {
   const [fonteLocal, setFonteLocal] = useState(fonteRota)
+  // pacotão item 10: todo número de um quadro abre o detalhe dentro do app
+  const [detalhe, setDetalhe] = useState<NumeroTocado | null>(null)
   const fonte = naPagina && !unica ? fonteLocal : fonteRota
   const base = `instituicoes_extensoes/${INST}/indicadores`
   const lugar = useNo<Lugar>(`${base}/lugar`)
@@ -549,7 +552,8 @@ export function DadosTela({ fonte: fonteRota, ir, area, nomeOrg, naPagina, unica
     return dados === undefined ? aguarda : 'dados coletados'
   }
   return (
-    <div className={'dp-tela' + (cheia ? ' cheia' : '') + (unica ? ' dp-unica' : '')}>
+    <div className={'dp-tela' + (cheia ? ' cheia' : '') + (unica ? ' dp-unica' : '')} onClick={(e) => { const d = numeroClicado(e.target); if (d) setDetalhe(d) }}>
+      {detalhe && <DetalheNumero d={detalhe} fechar={() => setDetalhe(null)} />}
       <div className="dp-cab">
         {!naPagina && <button className="dp-bt" onClick={() => { if (cheia) alternarCheia(); ir('#painel') }} aria-label="Voltar ao painel"><Icone n="voltar" t={19} /></button>}
         {unica ? <div className="dp-cab-t dp-cab-unica"><i className="dp-cab-ic"><Icone n={FONTES.find((f) => f.id === atual)?.icone ?? 'grafico'} t={24} /></i><div className="dp-cab-tx"><b>{FONTES.find((f) => f.id === atual)?.nome}<Ajuda chave="dados" /></b><span>{local.toUpperCase()}</span></div></div>

@@ -1724,6 +1724,14 @@ await import('../src/chamada/trava.mjs')
     && /return v === 'aurora' \|\| v === 'cockpit' \|\| v === 'marca' \? v : PADRAO/.test(ap) && /a\.id === PADRAO \? ' \(padrão\)'/.test(ler('src/telas/Ajustes.tsx')))
 }
 
+// Pacotão item 10 (dono 21/12): todo número dos dados públicos abre o detalhe dentro do app, cabendo na tela, nos três modelos.
+{
+  const dt = ler('src/telas/DadosTela.tsx'), dn = ler('src/telas/DetalheNumero.tsx'), dc = ler('src/telas/detalhe-numero.css')
+  trava('Dados públicos: todo número abre o detalhe dentro do app (cabe na tela, nos três modelos)', /onClick=\{\(e\) => \{ const d = numeroClicado\(e\.target\); if \(d\) setDetalhe\(d\) \}\}/.test(dt)
+    && /\{detalhe && <DetalheNumero d=\{detalhe\}/.test(dt) && /card\.cloneNode\(true\)/.test(dn) && !/innerHTML|dangerouslySetInnerHTML/.test(dn)
+    && /max-height: calc\(100vh - 48px\); overflow: auto/.test(dc) && !/#[0-9a-fA-F]{3,8}\b|\brgba?\(/.test(dc))
+}
+
 // Dono 22/12: "Item 4: cada secretaria só com a própria pasta. isso nao ta funcionando". Causa: a entrada do Time ADM no cliente
 // usa a conta do dono, e o dono contava como topo (lugar inteiro) em qualquer secretaria, no app e no servidor.
 {
