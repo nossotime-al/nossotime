@@ -1668,9 +1668,16 @@ await import('../src/chamada/trava.mjs')
 }
 
 // Dono 21/12 (20h40): o robô do pente-fino roda sozinho 3 vezes por dia (6h, 13h e 20h de Maceió), sem rotina do Claude.
+// 22/12 ("A coleta das 6h rodou certinho hoje?"): o horário do GitHub pulou todas; quem dispara é a rotina do Google, que
+// roda toda hora, e ela confere os portais uma hora depois. O GitHub não pode voltar a ter horário (rodaria em dobro).
 {
-  const pf = ler('.github/workflows/pente-fino.yml')
-  trava('Pente-fino roda sozinho às 6h, 13h e 20h de Maceió', ['0 9 * * *', '0 16 * * *', '0 23 * * *'].every((c) => pf.includes(`cron: '${c}'`)) && /FONTES=pente_fino/.test(pf))
+  const pf = ler('.github/workflows/pente-fino.yml'), rt = ler('gcp/rotina.sh'), cf = ler('functions/pente-fino-conferir-rodar.js')
+  trava('Pente-fino roda sozinho às 6h, 13h e 20h de Maceió pela rotina do Google', /case "\$HORA" in 06\|13\|20\) disparar coleta-dados-sp southamerica-east1 '\[\{"name":"FONTES","value":"pente_fino"\}\]'/.test(rt)
+    && /case "\$HORA" in 07\|14\|21\)[^\n]*pente-fino-conferir-rodar\.js/.test(rt) && /ROBO_NA_NUVEM/.test(cf) && /applicationDefault\(\)/.test(cf)
+    && !/schedule:/.test(pf) && /workflow_dispatch:/.test(pf) && /FONTES=pente_fino/.test(pf))
+  // e rodada que não começa não fica calada: o vigia confere toda hora, avisa o dono e pede de novo
+  trava('Rodada do pente-fino que não roda avisa o dono e é pedida de novo sozinha', /node pente-fino-vigia-rodada\.js\) \| tee \/tmp\/vigia-pf\.txt\n  grep -q '\^DISPARAR\$' \/tmp\/vigia-pf\.txt && disparar coleta-dados-sp southamerica-east1 '\[\{"name":"FONTES","value":"pente_fino"\}\]'/.test(rt)
+    && /avisarDono\(/.test(ler('functions/pente-fino-vigia-rodada.js')))
 }
 
 // Pacotão item 4 (dono 21/12, "aprovo"): cada secretaria só com a própria pasta. Secretaria cujo nome não bate com uma área

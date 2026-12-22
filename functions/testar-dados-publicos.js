@@ -3602,6 +3602,23 @@ teste('pente-fino: portal do cliente que não abre avisa o dono na hora (dono 22
   ok(yml.indexOf('actions/checkout') < yml.indexOf('google-github-actions/auth'), 'o checkout vem antes do login no Google (depois, apagava a credencial)')
 })
 
+teste('pente-fino: rodada que não roda avisa o dono e é pedida de novo (22/12, GitHub pulou 13h, 20h e 6h)', async () => {
+  const { decidirRodada } = require('./pente-fino-vigia-rodada')
+  const H = 3600e3, seis = Date.parse('2026-12-22T09:00:00Z')
+  // o caso de hoje: a última rodada foi às 02h18 de Maceió e às 7h31 ainda não tinha a das 6h
+  const d1 = decidirRodada(Date.parse('2026-12-22T05:40:00Z'), null, seis + 1.5 * H + 60e3)
+  assert.ok(d1.disparar && d1.avisar && d1.rodada === seis && d1.vezes === 1 && /06h/.test(d1.motivo), 'às 7h30 avisa e pede a rodada das 6h de novo')
+  const marca = { rodada: d1.rodada, vezes: 1 }
+  assert.ok(!decidirRodada(0, marca, seis + 2 * H).disparar, 'não pede em dobro na hora seguinte')
+  const d2 = decidirRodada(0, marca, seis + 3 * H)
+  assert.ok(d2.disparar && d2.avisar && d2.vezes === 2, '3 horas depois pede pela segunda vez')
+  assert.ok(!decidirRodada(0, { rodada: seis, vezes: 2 }, seis + 5 * H).disparar, 'depois de 2 vezes só espera a próxima')
+  assert.ok(!decidirRodada(seis + 20 * 60e3, null, seis + 2 * H).disparar, 'rodada que gravou não avisa')
+  assert.ok(!decidirRodada(seis + 20 * 60e3, null, seis + 60 * 60e3).avisar, 'antes de 1h30 do horário não avisa (a rodada leva uns 20 minutos)')
+  const d3 = decidirRodada(seis + 20 * 60e3, null, Date.parse('2026-12-23T01:00:00Z'))
+  assert.ok(d3.disparar && /20h/.test(d3.motivo), 'a das 20h que não rodou também avisa (passa da meia-noite UTC)')
+})
+
 teste('pente-fino: contratos do Estado com os nomes de campo do portal de hoje (amostra pelo Chrome do dono, 22/12)', async () => {
   const ok = (c, m) => assert.ok(c, m)
   const pt = require('./pente-fino-portal')
