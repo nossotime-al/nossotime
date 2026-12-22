@@ -264,9 +264,11 @@ function analisar(compras, vencedores, sancoes, lugar, { agora = Date.now() } = 
       const ja = fornecedores.find((f) => f.cnpj === r.cnpj)
       if (ja) { ja.valor += r.valor; continue }
       fornecedores.push({ cnpj: r.cnpj, nome: r.nome, valor: r.valor })
-      const sc = (sancoes[r.cnpj] || []).filter((s) => { const ini = dataBr(s.ini); const fim = dataBr(s.fim); return ini && ini <= hoje && (!fim || fim >= c.dia) })
+      // 22/12: contrato sem data (muitos do portal do Estado) compara com hoje; antes, qualquer punição antiga contava
+      const diaRef = c.dia || hoje
+      const sc = (sancoes[r.cnpj] || []).filter((s) => { const ini = dataBr(s.ini); const fim = dataBr(s.fim); return ini && ini <= hoje && (!fim || fim >= diaRef) })
       if (!sc.length) continue
-      const noDia = sc.filter((s) => dataBr(s.ini) <= c.dia)
+      const noDia = sc.filter((s) => dataBr(s.ini) <= diaRef)
       const vale = noDia.some((s) => valeParaCliente(s, lugar))
       const desc = sc.slice(0, 2).map((s) => `${s.tipo.toLowerCase()} por ${s.quem} (${s.ini} a ${s.fim || 'sem prazo'})`).join('; ')
       if (vale) add('punida_vale', 'grave', 'Empresa impedida de contratar', `${r.nome}: ${desc}. A punição já valia para ${lugar.tipo === 'estado' ? 'o Governo' : 'a Prefeitura'} no dia da compra (Lei 14.133, art. 156).`)
@@ -417,7 +419,7 @@ async function coletarPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agora
   if (pt && !pt.ok) {
     const doPc = await entradaPc.leituraDoComputador(db, inst).catch(() => null)
     if (doPc && doPc.todos.length) {
-      const antigos = doPc.todos.filter((c) => c.fim && c.fim < portal.INICIO_HISTORICO && (!c.assinado || c.assinado < portal.INICIO_HISTORICO))
+      const antigos = doPc.todos.filter(portal.antigoAL)
       const pagos = (await db.ref(`pentefino_cache/${inst}/portal_pagos`).get()).val() || {}
       console.log(`[pente_fino] portal ${pt.nome}: São Paulo não abriu (${pt.motivo || pt.erro}); vale a leitura do computador do dono de ${new Date(doPc.em).toISOString()} (${doPc.todos.length} contratos, ${Object.keys(pagos).length} meses de pagamentos)`)
       pt = { nome: pt.nome, link: pt.link, tentado_em: pt.tentado_em, ok: true, contratos: doPc.todos.filter((c) => !antigos.includes(c)), antigos, pagos, parcial: false, lidos_agora: 0, campo_credor: 'nome_favorecido', pago_lido: Math.round(Object.values(pagos).reduce((t, m) => t + (m.linhas || []).reduce((a, x) => a + (x.valor || 0), 0), 0)), por_computador_em: doPc.em, motivo_sp: pt.motivo || pt.erro }
@@ -472,6 +474,7 @@ async function coletarPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agora
   await db.ref(`pentefino/${inst}`).set(JSON.parse(JSON.stringify(pf)))
   // resumo no fim do registro da coleta (22/12: as linhas do portal sumiam no meio do registro)
   const porOrigem = (o) => itens.filter((i) => i.flags.length && i.origem === o).length
+  { const porNome = new Map(); for (const it of comAlerta) for (const f of it.flags) porNome.set(f.nome, (porNome.get(f.nome) || 0) + 1); console.log(`[pente_fino] alertas de ${lugar.nome} por tipo: ${[...porNome].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([n, k]) => `${k} ${n}`).join('; ')}`) }
   console.log(`[pente_fino] resumo ${lugar.nome}: portal ${pt ? (pt.ok ? `ok, ${Object.keys(pt.pagos || {}).length} meses de pagamentos (${Math.round(Object.values(pt.pagos || {}).reduce((t, m) => t + (m.linhas || []).reduce((a, x) => a + (x.valor || 0), 0), 0) / 1e6)} mi, ${Object.values(pt.pagos || {}).reduce((t, m) => t + (m.linhas || []).reduce((a, x) => a + (x.n || 0), 0), 0)} pagamentos), ${(pt.contratos || []).length} contratos` : `falhou (${pt.erro})${ptUso ? ', ficou a última leitura boa' : ''}`) : 'sem portal'}; alertas: ${porOrigem('pagamentos')} de despesas, ${porOrigem('portal')} de contratos do portal, ${porOrigem('diario')} do Diário, ${comAlerta.length} no total`)
   // o que vai para indicadores (todo logado lê): só a contagem, nenhum alerta
   return { valor: itens.length, unidade: 'compras conferidas', fonte: pf.fonte, rotulo: 'Pente-fino dos contratos (exclusivo, com senha)', privado: true, ...(parcial ? { parcial: true } : {}) }
