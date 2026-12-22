@@ -254,7 +254,7 @@ async function abrirAL(p, { buscar, ate = Infinity, esperas = [10e3, 60e3, 120e3
   throw e
 }
 
-async function coletarAlagoas(p, { buscar, cachePagos = {}, credorGuardado = '', agora = Date.now(), ate = Infinity, esperas }) {
+async function coletarAlagoas(p, { buscar, cachePagos = {}, credorGuardado = '', agora = Date.now(), ate = Infinity, esperas, amostra = false }) {
   const hoje = new Date(agora)
   // 0) abre o portal (https ou http) e segue com o endereço que abriu
   const aberto = await abrirAL(p, { buscar, ate, esperas })
@@ -291,16 +291,18 @@ async function coletarAlagoas(p, { buscar, cachePagos = {}, credorGuardado = '',
   let parcial = false
   let lidosAgora = 0
   let falhaMes = ''
-  for (let m = 0, total = mesesDoHistorico(hoje); m < total; m++) {
-    const ini = new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() - m, 1))
-    const fim = m === 0 ? hoje : new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() - m + 1, 0))
+  for (let m = 0, total = amostra ? 1 : mesesDoHistorico(hoje); m < total; m++) {
+    // amostra (dono 22/12: "monte um dia"): só o dia de ontem no horário de Maceió
+    const ontem = new Date(Date.UTC(new Date(agora - 3 * 3600e3).getUTCFullYear(), new Date(agora - 3 * 3600e3).getUTCMonth(), new Date(agora - 3 * 3600e3).getUTCDate() - 1))
+    const ini = amostra ? ontem : new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() - m, 1))
+    const fim = amostra ? ontem : m === 0 ? hoje : new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() - m + 1, 0))
     const mes = ini.toISOString().slice(0, 7)
     validos.add(mes)
     if (m >= 2 && pagos[mes]) continue
     if (Date.now() > ate) { parcial = true; continue }
     try {
       const soma = new Map()
-      for (let off = 0, k = 0; k < 40; k++, off += 500) {
+      for (let off = 0, k = 0; k < (amostra ? 1 : 40); k++, off += 500) {
         const l = linhasDe(await pedir(urlAvancada(p.base, ini, fim, ['orgao_descricao', credor], 500, off), { buscar, tentativas: 2, tempo: 150e3 }))
         for (const x of l) {
           const nome = curto(x[credor], 140), ug = curto(x.orgao_descricao, 120), v = numAL(x.pago ?? x.valor_pago ?? x.valor)
@@ -316,7 +318,7 @@ async function coletarAlagoas(p, { buscar, cachePagos = {}, credorGuardado = '',
       lidosAgora++
     } catch (e) { parcial = true; falhaMes = falhaMes || `${mes}: ${curto(motivo(e), 100)}` }
   }
-  for (const k of Object.keys(pagos)) if (!validos.has(k)) delete pagos[k]
+  for (const k of Object.keys(pagos)) if (!validos.has(k) && !amostra) delete pagos[k]
   if (!Object.keys(pagos).length) throw new Error(`o portal não deixou ler nenhum mês de pagamentos${falhaMes ? ` (${falhaMes})` : ' (demorou demais)'}`)
   // 4) contratos com fiscal, se a página mostrar o endereço deles. O portal não diz o filtro: tenta por data de
   // registro, por ano e sem filtro, e fica com o primeiro jeito que trouxer linhas (o registro diz qual foi).
@@ -334,7 +336,7 @@ async function coletarAlagoas(p, { buscar, cachePagos = {}, credorGuardado = '',
     for (const [nome, filtro] of jeitos) {
       if (contratos.length || Date.now() > ate) break
       try {
-        for (let off = 0, k = 0; k < 20; k++, off += 500) {
+        for (let off = 0, k = 0; k < (amostra ? 1 : 20); k++, off += 500) {
           const l = linhasDe(await pedir(`${p.base}${endContratos}?${filtro}limit=500&offset=${off}`, { buscar, tentativas: 2, tempo: 150e3 }))
           if (!camposContrato && l[0]) camposContrato = Object.keys(l[0]).slice(0, 30).join(',')
           contratos.push(...l.map(contratoAL).filter((c) => c.credor))
@@ -351,12 +353,12 @@ async function coletarAlagoas(p, { buscar, cachePagos = {}, credorGuardado = '',
 }
 
 /** Lê o portal do cliente. Nunca lança: devolve { ok, erro } para o vigia. */
-async function coletarPortal(lugar, { buscar = fetch, cachePagos, credorGuardado = '', agora, ate, esperas } = {}) {
+async function coletarPortal(lugar, { buscar = fetch, cachePagos, credorGuardado = '', agora, ate, esperas, amostra } = {}) {
   const p = portalDe(lugar)
   if (!p) return null
   const base = { nome: p.nome, link: p.link, tentado_em: Date.now() }
   try {
-    const r = p.tipo === 'maceio' ? await coletarMaceio(p, { buscar, cachePagos, agora, ate }) : await coletarAlagoas(p, { buscar, cachePagos, credorGuardado, agora, ate, esperas })
+    const r = p.tipo === 'maceio' ? await coletarMaceio(p, { buscar, cachePagos, agora, ate }) : await coletarAlagoas(p, { buscar, cachePagos, credorGuardado, agora, ate, esperas, amostra })
     return { ...base, ok: true, ...r }
   } catch (e) {
     const msg = motivo(e)

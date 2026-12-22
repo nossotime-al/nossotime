@@ -1929,7 +1929,9 @@ teste('Tudo dentro do Brasil: botão, WhatsApp, reserva e qualquer fonte nova co
     // 19/12: pni-mes.js é o processo separado que o próprio pni.js abre (fork) dentro da coleta de São Paulo
     'pni-mes',
     // 20/12: coleta-filho.js é o processo separado que o próprio motor (coleta.js, noFilho) abre no job de São Paulo
-    'coleta-filho'])
+    'coleta-filho',
+    // 22/12: portal-amostra.js só roda dentro do job de São Paulo (coleta-sp.sh com AMOSTRA_PORTAL=1; fora dele, sai)
+    'portal-amostra'])
   for (const n of arquivos) {
     const txt = ler(`functions/${n}`)
     for (const m of txt.matchAll(/require\('\.\/([\w-]+)'\)/g)) {
@@ -3398,6 +3400,18 @@ teste('pente-fino, portal de Alagoas por São Paulo (dono 21/12): um mês por ve
   let n = 0
   const r3 = await pt.coletarPortal(lugar, { buscar: async (u, op) => { voltou.push(u); if (u.startsWith('https://') && n++ < 1) throw caiu(); return buscar(u, op) }, agora: Date.parse('2026-12-21T12:00:00Z'), esperas: [0] })
   ok(r3.ok && Object.keys(r3.pagos).length === 13, 'quando a primeira tentativa cai, o portal abre pelo outro endereço e a leitura segue inteira')
+  // 22/12 (dono: "colete uma quantidade pequena de amostra só pra ver se funciona")
+  pedidos.length = 0
+  const am = await pt.coletarPortal(lugar, { buscar, agora: Date.parse('2026-12-21T12:00:00Z'), amostra: true, esperas: [0] })
+  ok(am.ok && Object.keys(am.pagos).length === 1 && pedidos.filter((u) => u.includes('json-despesa-avancada-filtro')).length === 1, 'amostra: 1 dia de pagamentos e 1 página só')
+  const dAm = pedidos.find((u) => u.includes('json-despesa-avancada-filtro'))
+  ok(new URL(dAm).searchParams.get('data_registro_dti_') === '20/12/2026' && new URL(dAm).searchParams.get('data_registro_dtf_') === '20/12/2026', 'a amostra é um dia só (ontem, no horário de Maceió)')
+  const linhasAm = []
+  const sa = await require('./portal-amostra').rodarAmostra({ buscar: async (u, op) => { const x = await buscar(u, op); return x }, log: (t) => linhasAm.push(t) })
+  ok(sa.ok && sa.com_valor === 2 && sa.contratos === 1 && linhasAm.some((t) => /ABRIU/.test(t)), 'a amostra diz se abriu, quantos vieram e se os valores vieram preenchidos')
+  const sh = require('fs').readFileSync(__dirname + '/coleta-sp.sh', 'utf8')
+  ok(/process\.env\.CLOUD_RUN_JOB/.test(require('fs').readFileSync(__dirname + '/portal-amostra.js', 'utf8')), 'a amostra só roda no job de São Paulo (dentro do Brasil)')
+  ok(sh.indexOf('AMOSTRA_PORTAL') > 0 && sh.indexOf('AMOSTRA_PORTAL') < sh.indexOf('node coleta-rodar.js'), 'a amostra roda antes da coleta e não grava nada')
 })
 
 teste('pente-fino, Diário Oficial de AL (dono 21/12): extratos, fiscais, leitura em partes e nada derruba a coleta', async () => {
