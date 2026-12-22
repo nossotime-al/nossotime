@@ -2112,5 +2112,22 @@ await import('../src/chamada/trava.mjs')
     && !!cheia && ['.conteudo.conteudo-cheio', '.painel-cheio-mesa', '.sc-cheia'].every((c) => cheia[1].includes(c)))
 }
 
+// 22/12 (dono): "Veja a análise do time" era uma pílula cheia na cor de destaque que "matava a tela". Escolheu a proposta A
+//   (selo luminoso): pílula compacta, fundo só tingido, ícone num selo, ponto verde para a análise de hoje ainda não aberta.
+//   Não pode voltar a pílula cheia, nem mudar a Reunião ao lado.
+{
+  const an = ler('src/telas/AnaliseIA.tsx'), css = ler('src/telas/dados-publicos.css'), camada = ler('src/cores-escolhidas.css')
+  const topo = an.slice(an.indexOf('export function BotoesAnalise'), an.indexOf('const chaveLinha'))
+  trava('Análise do time: botão do topo é o selo luminoso (compacto, sem fundo cheio), Reunião como estava',
+    /<button className="ai-bt ai-selo" [^\n]*aria-busy=\{ocupado\}/.test(topo) && !/className="ai-bt p"/.test(topo)
+    && /<span className="ai-selo-ic"><Icone n="ia" t=\{16\} \/><\/span>\{nova && <i className="ai-selo-nova"/.test(topo)
+    && /'Análise do time'/.test(topo) && /const nova = deHoje && !ocupado && \(vista \?\? 0\) < /.test(topo)
+    && /<button className=\{'ai-bt g' \+ \(liberada \? '' : ' trava'\)\}/.test(topo)
+    && /\.ai-topo \.ai-bt\.ai-selo \{[^}]*background: color-mix\(in srgb, var\(--sa\) 10%, transparent\)/.test(css)
+    && /\.ai-topo \.ai-bt \{ min-height: 40px; height: 40px;/.test(css) && !/\.ai-topo \.ai-bt\.p\b/.test(css)
+    && /\[data-ap="marca"\] \.dp-cab \.ai-selo \{/.test(css) && /prefers-reduced-motion: reduce\) \{\s*\.ai-selo/.test(css)
+    && /html\[data-ap="marca"\]\[data-tema-banco\] \.dp-cab \.ai-selo \{/.test(camada))
+}
+
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

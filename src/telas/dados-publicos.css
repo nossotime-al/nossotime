@@ -527,6 +527,27 @@ a.cc-pncp { display:flex; align-items:center; gap:8px; padding:0 16px; text-deco
 .ai-topo .ai-bt span { display: grid; text-align: left; line-height: 1.15 }
 .ai-topo .ai-bt small { font-size: 11px; font-weight: 500; opacity: .85 }
 .ai-topo .ai-dica { flex-basis: auto; max-width: 260px; color: var(--alerta) }
+/* dono 22/12: "Veja a análise do time" matava a tela (pílula cheia na cor de destaque). Virou o selo luminoso (proposta A):
+   pílula compacta, fundo só tingido, texto na cor normal e o ícone num selo; mouse em cima gira o selo e passa um brilho;
+   análise de hoje ainda não aberta = ponto verde pulsando. Só este botão: Reunião, atualizar e o resto ficam como estão. */
+.ai-topo .ai-bt.ai-selo { --sa: var(--acento); --ai-anel: var(--fundo); position: relative; overflow: hidden; isolation: isolate; gap: 9px; padding: 0 14px 0 5px; font-size: 13.5px; font-weight: 600; color: var(--texto); background: color-mix(in srgb, var(--sa) 10%, transparent); border: 1px solid color-mix(in srgb, var(--sa) 38%, transparent); transition: border-color .2s, background-color .2s, box-shadow .2s, transform .15s }
+.ai-selo .ai-selo-ic { width: 28px; height: 28px; flex: none; display: grid; place-items: center; border-radius: 7px; background: linear-gradient(135deg, color-mix(in srgb, var(--sa) 55%, black), var(--sa)); color: white; transition: transform .35s cubic-bezier(.3, 1.6, .5, 1) }
+.ai-selo::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(105deg, transparent 35%, color-mix(in srgb, white 22%, transparent) 50%, transparent 65%); transform: translateX(-120%) }
+.ai-topo .ai-selo:hover:not(:disabled) { border-color: var(--sa); background: color-mix(in srgb, var(--sa) 16%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--sa) 14%, transparent) }
+.ai-selo:hover:not(:disabled) .ai-selo-ic { transform: rotate(18deg) scale(1.06) }
+.ai-selo:hover:not(:disabled)::after { transform: translateX(120%); transition: transform .7s ease }
+.ai-topo .ai-selo:active:not(:disabled) { transform: scale(.97) }
+.ai-topo .ai-selo:focus-visible { outline: 2px solid var(--sa); outline-offset: 2px }
+.ai-topo .ai-selo[aria-busy="true"] { opacity: 1; cursor: progress }
+.ai-selo[aria-busy="true"] .ai-selo-ic svg { animation: dp-gira 1s linear infinite }
+.ai-selo-nova { position: absolute; left: 27px; top: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 2px var(--ai-anel); animation: ai-selo-pulsa 1.8s ease-in-out infinite }
+@keyframes ai-selo-pulsa { 50% { box-shadow: 0 0 0 2px var(--ai-anel), 0 0 0 7px color-mix(in srgb, var(--ok) 22%, transparent) } }
+[data-ap="marca"] .dp-cab .ai-selo { --sa: #E2C77E; --ai-anel: #0A2540; color: white }
+[data-ap="marca"] .dp-cab .ai-selo .ai-selo-ic { color: #0A2540 }
+@media (prefers-reduced-motion: reduce) {
+  .ai-selo, .ai-selo .ai-selo-ic, .ai-selo::after { transition: none }
+  .ai-selo-nova, .ai-selo[aria-busy="true"] .ai-selo-ic svg { animation: none }
+}
 /* cartões em linha baixa (sigla ao lado do nome) nos três modelos; o cartão inteiro já abre, sem repetir "Abrir em tela cheia" */
 .dp-toda .dp-cartoes { gap: 6px; margin: 8px 0; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)) }
 .dp-tela.dp-toda .dp-cartao { display: grid; grid-template-columns: auto minmax(0, 1fr); justify-content: stretch; align-items: center; column-gap: 12px; row-gap: 2px; padding: 10px 12px; border-radius: 12px }
@@ -559,5 +580,5 @@ a.cc-pncp { display:flex; align-items:center; gap:8px; padding:0 16px; text-deco
   .dp-tela.dp-toda .dp-cab { display: flex; flex-wrap: wrap }
   .dp-toda .dp-voltar { order: 1 } .dp-toda .dp-cab-t { order: 2; flex: 1 1 0 } .dp-toda .dp-sair { order: 3 }
   .dp-toda .dp-cab-analise { order: 4; flex: 1 1 100% } .dp-toda .dp-cab-acoes > * { order: 5 } .dp-toda .dp-sair { order: 3 }
-  .ai-topo .ai-bt.p { flex: 1 }
+  .ai-topo .ai-bt.ai-selo { flex: 1 }
 }
