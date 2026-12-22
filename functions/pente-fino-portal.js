@@ -318,6 +318,32 @@ async function coletarPortal(lugar, { buscar = fetch, cachePagos, agora, ate } =
 }
 
 /**
+ * Regras das despesas (dono 22/12), só com o que o portal mostra: total, número de pagamentos, órgãos e meses.
+ * Nenhuma acusa sozinha: são pontos para conferir, e só entram em empresa com R$ 1 milhão ou mais no ano.
+ *  - muitos pagamentos pequenos sem contrato: média por pagamento abaixo do limite de dispensa (pode ser compra dividida)
+ *  - vários órgãos pagando a mesma empresa sem contrato publicado
+ *  - metade ou mais do ano pago num mês só (fim de ano ou um mês fora do ritmo)
+ */
+const DISPENSA_SERVICO = 65492.11 // limite de dispensa de 2026 para serviços (o mesmo de LIMITE_DISPENSA em pente-fino.js)
+function regrasDespesa(x, contratado) {
+  const r = []
+  const media = x.n ? x.valor / x.n : 0
+  if (!contratado && x.n >= 10 && media < DISPENSA_SERVICO && x.valor >= 2 * DISPENSA_SERVICO)
+    r.push({ peso: 18, nivel: 'atencao', nome: 'Muitos pagamentos pequenos', texto: `${x.n} pagamentos com média de ${reais(media)}, abaixo do limite de dispensa (${reais(DISPENSA_SERVICO)}), somando ${reais(x.valor)}. Conferir se a compra foi dividida para não fazer licitação.` })
+  if (!contratado && x.ugs.size >= 3)
+    r.push({ peso: 12, nivel: 'atencao', nome: 'Vários órgãos pagam a mesma empresa', texto: `${x.ugs.size} órgãos pagaram esta empresa em 12 meses, e nenhum contrato dela foi achado. Conferir se existe ata de registro de preço ou contrato comum.` })
+  const meses = x.meses ? [...x.meses.entries()] : []
+  if (meses.length >= 3) {
+    const [mes, v] = meses.sort((a, b) => b[1] - a[1])[0]
+    if (v >= 0.5 * x.valor) {
+      const [a, m] = mes.split('-')
+      r.push({ peso: 10, nivel: 'atencao', nome: m === '12' ? 'Pago quase tudo em dezembro' : 'Pago quase tudo num mês só', texto: `${reais(v)} dos ${reais(x.valor)} do ano foram pagos em ${m}/${a}. Conferir o que foi entregue nesse mês.` })
+    }
+  }
+  return r
+}
+
+/**
  * Vira os contratos e pagamentos do portal em "compras" no formato do pente-fino (analisar() de pente-fino.js
  * completa nota, necessidade, impacto e empresa punida). Os alertas próprios do portal vão em extra.
  */
@@ -346,22 +372,23 @@ function comprasDoPortal(portal, lugar, { eleicao = null, contratadosPncp = [] }
     if (ALUGUEL.test(o) && doc && doc.tipo === 'cpf' && c.valor >= 1e6) extra.push({ peso: 18, nivel: 'atencao', nome: 'Aluguel alto de pessoa física', texto: `Aluguel de ${reais(c.valor)} pago a pessoa física. Conferir o laudo de avaliação do imóvel e o preço de mercado.` })
     const id = `portal-${c.cod}`
     compras.push({
-      // extrato do Diário Oficial fica com a etiqueta "Diário Oficial" e sem botão de fonte (dono 22/12: sem link do Diário)
+      // extrato do Diário Oficial: etiqueta "Diário Oficial" e "Ver na fonte" abre a edição (dono 22/12)
       id, origem: c.fonte === 'diario' ? 'diario' : 'portal', sec: s.chave, sec_nome: s.nome, area: s.area,
       objeto: c.objeto, mod: 0, modalidade: `Contrato nº ${c.numero}${c.numero.includes('/') ? '' : '/' + c.ano}`, amparo: '',
-      estimado: c.valor, homologado: c.valor, dia: c.assinado || c.ini, srp: false, link: c.fonte === 'diario' ? '' : portal.link,
+      estimado: c.valor, homologado: c.valor, dia: c.assinado || c.ini, srp: false, link: c.link || portal.link,
       fornecedor: nomeCredor(c.credor), vigencia: [c.ini, c.fim], fiscal: c.fiscal ? curto(c.fiscal, 80) : '', extra,
     })
     if (doc && doc.tipo === 'cnpj' && doc.doc.length === 14) vencedores[id.replace(/[./#$[\]]/g, '_')] = { itens: [], res: [{ cnpj: doc.doc, nome: nomeCredor(c.credor), valor: c.valor }] }
   }
   // pagamentos dos 12 meses somados por credor e órgão
   const pagos = new Map()
-  for (const mes of Object.values(portal.pagos || {})) for (const l of mes.linhas || []) {
+  for (const [mes, m] of Object.entries(portal.pagos || {})) for (const l of m.linhas || []) {
     const k = chaveCredor(l.credor)
     if (!k) continue
-    const x = pagos.get(k) || { credor: l.credor, valor: 0, n: 0, ugs: new Map() }
+    const x = pagos.get(k) || { credor: l.credor, valor: 0, n: 0, ugs: new Map(), meses: new Map() }
     x.valor += l.valor; x.n += l.n
     x.ugs.set(l.ug, (x.ugs.get(l.ug) || 0) + l.valor)
+    x.meses.set(mes, (x.meses.get(mes) || 0) + l.valor)
     pagos.set(k, x)
   }
   // Estado sem a lista de contratos no portal: confere com quem ganhou compras no PNCP (12 meses), para não acusar à toa
@@ -386,8 +413,12 @@ function comprasDoPortal(portal, lugar, { eleicao = null, contratadosPncp = [] }
     const extra = []
     if (!contratado) extra.push({ peso: 30, nivel: 'atencao', nome: `Pago sem contrato publicado ${onde.replace(/^no portal, no Diário Oficial nem no PNCP$/, 'em nenhuma fonte')}`, texto: `${reais(x.valor)} pagos em 12 meses (${x.n} pagamentos) e nenhum contrato desta empresa aparece ${onde}${portal.fontes_contrato ? ' (12 meses conferidos)' : semPortal ? ' (compras dos últimos 12 meses conferidas)' : ' (contratos de 7 anos conferidos)'}. Pedir o contrato, ata ou credenciamento e conferir se foi publicado (Lei 14.133, art. 94).` })
     else if (x.valor > 1.25 * contratado) extra.push({ peso: 30, nivel: 'grave', nome: 'Pago acima do contrato', texto: `${reais(x.valor)} pagos em 12 meses contra ${reais(contratado)} nos contratos publicados ${onde} desta empresa. Conferir aditivos e contratos antigos.` })
+    // regras novas das despesas (dono 22/12: "o que puder melhorar com a regra nas despesas, melhore"), só com o que o portal mostra
+    extra.push(...regrasDespesa(x, contratado))
     if (!extra.length) continue
+    const orgaos = [...x.ugs.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([nome, valor]) => ({ nome: curto(nome, 80), valor: Math.round(valor) }))
     compras.push({
+      pagamentos: x.n, orgaos, n_orgaos: x.ugs.size, contratado: Math.round(contratado),
       id: `pago-${k.replace(/\s+/g, '-')}`, origem: 'pagamentos', sec: s.chave, sec_nome: s.nome, area: s.area,
       objeto: `Pagamentos a ${curto(x.credor, 100)}`, mod: 0, modalidade: 'Pagamentos (12 meses)', amparo: '',
       estimado: x.valor, homologado: x.valor, dia: new Date().toISOString().slice(0, 10), srp: false, link: portal.link,
@@ -426,4 +457,4 @@ function vigia(portal, antes) {
   }
 }
 
-module.exports = { leituraEmPartes, PORTAIS, portalDe, coletarPortal, comprasDoPortal, vigia, somarPagos, chaveCredor, nomeCredor, documentoNoNome }
+module.exports = { regrasDespesa, leituraEmPartes, PORTAIS, portalDe, coletarPortal, comprasDoPortal, vigia, somarPagos, chaveCredor, nomeCredor, documentoNoNome }

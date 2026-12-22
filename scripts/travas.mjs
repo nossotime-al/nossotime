@@ -1636,7 +1636,16 @@ await import('../src/chamada/trava.mjs')
 // Dono 22/12: extrato do Diário Oficial na Mesa com a etiqueta "Diário Oficial" e sem botão de fonte (sem link do Diário).
 {
   const pf = ler('src/telas/PenteFino.tsx')
-  trava('Pente-fino: extrato do Diário com etiqueta "Diário Oficial" e sem botão de fonte', /i\.origem === 'diario' && <span className="pf-chip n">Diário Oficial<\/span>/.test(pf) && /\{i\.link && <a className="pf-btn"/.test(pf))
+  trava('Pente-fino: extrato do Diário com etiqueta "Diário Oficial"', /i\.origem === 'diario' && <span className="pf-chip n">Diário Oficial<\/span>/.test(pf) && /\{i\.link && <a className="pf-btn"/.test(pf))
+  // Dono 22/12: "Em poucas palavras" só nas despesas; "Mais explicação do Nosso Time" em contrato, despesa e tipo de gasto,
+  // com baixar, virar comando, dossiê completo, colocar na central e ver na fonte; nada de "IA" no texto da tela
+  const fn = ler('functions/pente-fino.js'), sh = ler('functions/publicar-acoes.sh')
+  const semComent = pf.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '')
+  trava('Pente-fino: "Em poucas palavras" só nas despesas', /\{i\.origem === 'pagamentos' && <PoucasPalavras i=\{i\} \/>\}/.test(pf) && (pf.match(/<PoucasPalavras /g) || []).length === 1)
+  trava('Pente-fino: "Mais explicação do Nosso Time" em contrato, despesa e tipo de gasto, com as 5 ações', (pf.match(/<MaisExplicacao /g) || []).length === 2
+    && ['Baixar a explicação', 'Virar comando', 'Baixar o dossiê completo', 'onde="pente-explicacao"', 'Ver na fonte'].every((t) => pf.includes(t))
+    && /if \(b\.explicar != null\) return res\.json\(await explicar\(db, b\.inst, b\.org, v,/.test(fn) && /comLimite\(inst, prompt/.test(fn) && /ANTHROPIC_CHAVE/.test(sh.slice(sh.indexOf('pente_fino()'), sh.indexOf('pente_fino()') + 600)))
+  trava('Pente-fino: a tela não fala em "IA"', !/\bIA\b|intelig[eê]ncia artificial/i.test(semComent.replace(/className="[^"]*"/g, '')))
 }
 
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }

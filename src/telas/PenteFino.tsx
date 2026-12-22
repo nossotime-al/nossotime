@@ -2,8 +2,10 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { auth } from '../lib/firebase'
 import { pedirSenha } from './PedirSenha'
 import { Icone } from '../icones'
-import { BotaoCentral, nomeQuem } from './NaCentral'
+import { BotaoCentral, nomeQuem, type BaseCentral } from './NaCentral'
 import { lerPente, temCentral } from '../lib/central'
+import { abrirComandoPreenchido } from '../lib/preComando'
+import { entregarArquivo } from '../lib/entregarArquivo'
 import './pente-fino.css'
 
 /*
@@ -23,6 +25,8 @@ type Item = {
   valor: number; dia: string; srp?: boolean; link: string; classe: string; flags: Flag[]; fornecedores?: { cnpj: string; nome: string; valor: number }[]
   risco: number; nivel: 'grave' | 'atencao' | 'ok'; necessidade: { rotulo: string; texto: string }; impacto: string; daria: Eq[]
   origem?: 'portal' | 'pagamentos' | 'diario'; fornecedor?: string; vigencia?: [string, string]; fiscal?: string
+  /** despesas (pagamentos do ano): quantos pagamentos, quais órgãos pagaram e quanto há de contrato publicado */
+  pagamentos?: number; orgaos?: { nome: string; valor: number }[]; n_orgaos?: number; contratado?: number
 }
 type Gasto = { elemento: number; nome: string; nome_oficial: string; valor: number; por_habitante: number; mediana: number; posicao: number | null; de: number; variacao: number | null; sinais: string[]; nivel: 'grave' | 'atencao' | 'ok'; explica: string | null }
 /** Leitura em partes do portal (dono 21/12): quanto já foi lido, o que cada dia leu e em quantos dias termina. */
@@ -87,7 +91,7 @@ export function normalizar(j: unknown): PenteFinoDados {
   const leit = (v: any) => (v && v.leitura ? { ...v, leitura: { ...v.leitura, rodadas: lista(v.leitura.rodadas) } } : v) // eslint-disable-line @typescript-eslint/no-explicit-any
   return {
     ...d,
-    itens: lista<any>(d.itens).map((i) => ({ ...i, flags: lista(i?.flags), daria: lista(i?.daria), fornecedores: lista(i?.fornecedores), objeto: String(i?.objeto ?? ''), sec_nome: String(i?.sec_nome ?? '') })), // eslint-disable-line @typescript-eslint/no-explicit-any
+    itens: lista<any>(d.itens).map((i) => ({ ...i, flags: lista(i?.flags), daria: lista(i?.daria), fornecedores: lista(i?.fornecedores), orgaos: lista(i?.orgaos), objeto: String(i?.objeto ?? ''), sec_nome: String(i?.sec_nome ?? '') })), // eslint-disable-line @typescript-eslint/no-explicit-any
     resumo: { compras: 0, valor: 0, graves: 0, atencao: 0, sem_alerta: 0, valor_graves: 0, ...r, pode_esperar: { n: 0, valor: 0, ...pe, daria: lista(pe.daria) }, por_alerta: lista(r.por_alerta), secretarias: lista(r.secretarias) },
     gastos: d.gastos ? { ...d.gastos, itens: lista<any>(d.gastos.itens).map((g) => ({ ...g, sinais: lista(g?.sinais) })) } : null, // eslint-disable-line @typescript-eslint/no-explicit-any
     regua: lista(d.regua),
@@ -109,6 +113,8 @@ const Eqs = ({ l, grande = false }: { l: Eq[]; grande?: boolean }) => (
 /** Quem abriu a página e se tem a Central (para a opção "Colocar na central" em cada contrato e cada tipo de gasto). */
 type QuemCentral = { quem: string } | null
 let quemCentral: QuemCentral = null
+/** Página aberta: a senha fica só na memória enquanto a página está aberta, para pedir a explicação sem digitar de novo. */
+let aberta: { inst: string; org: string; pin: string } | null = null
 export function PenteFino({ inst, org, nomeOrg, eu }: { inst: string; org: string; nomeOrg: string; eu?: { nome?: string; dono?: unknown; tipo?: string } }) {
   quemCentral = temCentral(eu) ? { quem: nomeQuem(eu?.nome) } : null
   const [d, setD] = useState<PenteFinoDados | null>(null)
@@ -118,11 +124,11 @@ export function PenteFino({ inst, org, nomeOrg, eu }: { inst: string; org: strin
   async function abrir() {
     setErro('')
     let dados: PenteFinoDados | null = null
-    const ok = await pedirSenha('Abrir o Pente-fino dos contratos e gastos. Página exclusiva.', async (pin) => { dados = await buscar(inst, org, pin) })
+    const ok = await pedirSenha('Abrir o Pente-fino dos contratos e gastos. Página exclusiva.', async (pin) => { dados = await buscar(inst, org, pin); aberta = { inst, org, pin } })
     if (ok && dados) setD(dados)
   }
   // fecha ao sair da página: nada fica guardado no aparelho
-  useEffect(() => () => setD(null), [])
+  useEffect(() => () => { setD(null); aberta = null }, [])
   if (!d) return <Portao abrir={() => void abrir().catch((e) => setErro((e as Error).message))} erro={erro} nomeOrg={nomeOrg} />
   if (d.vazio) return <div className="pf pf-vazio"><Icone n="relogio" t={28} /><h2>O primeiro pente-fino ainda está sendo montado</h2><p>O robô roda todo dia às 6h. Volte depois da próxima rodada.</p></div>
   const pasta = d.quem === 'pasta'
@@ -257,7 +263,7 @@ function Mesa({ d }: { d: PenteFinoDados }) {
 }
 
 function Dossie({ i, d }: { i: Item; d: PenteFinoDados }) {
-  const imprimir = () => {
+  const imprimir = (extra?: string) => {
     const w = window.open('', '_blank', 'width=900,height=1000')
     if (!w) return
     const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
@@ -267,7 +273,7 @@ function Dossie({ i, d }: { i: Item; d: PenteFinoDados }) {
 <h2>Indícios</h2><ul>${i.flags.map((f) => `<li><b>${esc(f.nome)}</b>: ${esc(f.texto)}</li>`).join('')}</ul>
 <h2>É necessário?</h2><p><b>${esc(i.necessidade.rotulo)}</b>. ${esc(i.necessidade.texto)}</p><h2>Impacto</h2><p>${esc(i.impacto)}</p>
 ${i.daria.length ? `<h2>Com esse dinheiro daria para</h2><p>${i.daria.map((e) => `${num(e.n)} ${esc(e.n === 1 ? e.um : e.nome)}`).join(' · ')}</p>` : ''}
-${i.link ? `<h2>Fonte</h2><p>${esc(i.link)}</p>` : ''}<p><small>${esc(d.aviso)}</small></p>`)
+${i.link ? `<h2>Fonte</h2><p>${esc(i.link)}</p>` : ''}${extra ? `<h2>Mais explicação do Nosso Time</h2><pre style="white-space:pre-wrap;font:inherit">${esc(extra)}</pre>` : ''}<p><small>${esc(d.aviso)}</small></p>`)
     w.document.close(); w.focus(); setTimeout(() => w.print(), 300)
   }
   const forn = i.fornecedor ? [{ nome: i.fornecedor, valor: i.valor, cnpj: '' }] : (i.fornecedores ?? [])
@@ -281,6 +287,7 @@ ${i.link ? `<h2>Fonte</h2><p>${esc(i.link)}</p>` : ''}<p><small>${esc(d.aviso)}<
           <p className="pf-sub">{cap(i.sec_nome)} · {i.origem === 'pagamentos' ? 'últimos 12 meses' : diaBr(i.dia)} · <b className="pf-valor">{reaisCheio(i.valor)}</b></p>
         </div>
       </div>
+      {i.origem === 'pagamentos' && <PoucasPalavras i={i} />}
       <div className="pf-blk ind"><h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20zM12 10v4M12 17v.01" /></svg>Indícios</h3>
         <ul>{i.flags.map((f) => <li key={f.nome}><b className={f.nivel}>{f.nome}.</b> {f.texto}</li>)}</ul>
       </div>
@@ -295,11 +302,106 @@ ${i.link ? `<h2>Fonte</h2><p>${esc(i.link)}</p>` : ''}<p><small>${esc(d.aviso)}<
       </div>}
       <div className="pf-acoes">
         {i.link && <a className="pf-btn" href={i.link} target="_blank" rel="noopener noreferrer"><Icone n="documento" t={16} />Ver na fonte oficial</a>}
-        <button className="pf-btn" onClick={imprimir}><Icone n="baixar" t={16} />Baixar dossiê</button>
+        <button className="pf-btn" onClick={() => imprimir()}><Icone n="baixar" t={16} />Baixar dossiê</button>
         {quemCentral && <BotaoCentral classe="pf-btn" onde="pente-contrato" quem={quemCentral.quem} ler={() => lerPente(i.nivel, `${reais(i.valor)} · nota ${i.risco}`)}
           base={{ tipo: 'pente', ref: 'c:' + i.id, nome: i.objeto, origem: `Pente-fino · ${cap(i.sec_nome)}` }} />}
       </div>
+      <MaisExplicacao key={i.id} chave={i.id} titulo={i.objeto} link={i.link} dossie={imprimir} nivel={i.nivel} valor={`${reais(i.valor)} · nota ${i.risco}`} base={{ tipo: 'pente', ref: 'c:' + i.id, nome: i.objeto, origem: `Pente-fino · ${cap(i.sec_nome)}` }} />
     </article>
+  )
+}
+
+
+/* ---------- Mais explicação do Nosso Time (dono 22/12) ----------
+ * Em cada contrato, despesa e tipo de gasto: a explicação só roda quando o chefe pede (gasta do limite do mês do
+ * cliente) e fica guardada no dia. Os alertas continuam vindo das regras. Dentro dela: baixar, virar comando,
+ * dossiê completo, colocar na central e ver na fonte. Nada de "IA" no texto: quem analisa é o Nosso Time.
+ */
+type Explicacao = { resumo?: string; o_que_e?: string; quem_recebe?: string; por_que_atencao?: string[]; comparacao?: string; o_que_pedir?: string[]; o_que_fazer?: { quem: string; oque: string; ate: string }[]; falta_saber?: string[] }
+async function pedirExplicacao(chave: string, nova: boolean): Promise<{ explicacao: Explicacao; em: number; link: string }> {
+  const u = auth.currentUser
+  if (!u || !aberta) throw new Error('Abra o pente-fino de novo com a senha.')
+  const tk = await u.getIdToken()
+  const r = await fetch(URL_PENTE_FINO, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tk}` }, body: JSON.stringify({ ...aberta, explicar: chave, nova }) })
+    .catch(() => { throw new Error('Sem conexão. Confira a internet e tente de novo.') })
+  const j = await r.json().catch(() => ({}))
+  if (!r.ok) throw new Error((j as { erro?: string }).erro || 'Não deu para explicar agora. Tente de novo em instantes.')
+  const x = j as { explicacao?: Explicacao; em?: number; link?: string }
+  const e = x.explicacao ?? {}
+  return { explicacao: { ...e, por_que_atencao: lista<string>(e.por_que_atencao), o_que_pedir: lista<string>(e.o_que_pedir), o_que_fazer: lista(e.o_que_fazer), falta_saber: lista<string>(e.falta_saber) }, em: x.em ?? Date.now(), link: x.link ?? '' }
+}
+function textoExplicacao(titulo: string, e: Explicacao) {
+  const l = (t: string, v?: string | string[]) => (Array.isArray(v) ? (v.length ? `${t}\n${v.map((x) => '- ' + x).join('\n')}\n` : '') : v ? `${t}\n${v}\n` : '')
+  return [`Mais explicação do Nosso Time: ${titulo}`, l('Em resumo', e.resumo), l('O que é', e.o_que_e), l('Quem recebe', e.quem_recebe), l('Por que chamou atenção', e.por_que_atencao), l('Comparado com o normal', e.comparacao),
+    l('O que pedir à secretaria', e.o_que_pedir), l('O que fazer', (e.o_que_fazer ?? []).map((f) => `${f.quem}: ${f.oque} (até ${f.ate})`)), l('O que os dados não mostram', e.falta_saber)].filter(Boolean).join('\n')
+}
+function MaisExplicacao({ chave, titulo, link, base, dossie, nivel, valor }: { chave: string; titulo: string; link?: string; base: BaseCentral; dossie?: (extra?: string) => void; nivel: 'grave' | 'atencao' | 'ok'; valor: string }) {
+  const [e, setE] = useState<{ explicacao: Explicacao; em: number; link: string } | null>(null)
+  const [ocupado, setOcupado] = useState(false)
+  const [erro, setErro] = useState('')
+  useEffect(() => { setE(null); setErro('') }, [chave])
+  const pedir = async (nova: boolean) => { setOcupado(true); setErro(''); try { setE(await pedirExplicacao(chave, nova)) } catch (x) { setErro((x as Error).message) } finally { setOcupado(false) } }
+  if (!e) return (
+    <div className="pf-mais">
+      <button className="pf-btn p" disabled={ocupado} onClick={() => void pedir(false)}><Icone n="busca" t={16} />{ocupado ? 'O Nosso Time está analisando…' : 'Mais explicação do Nosso Time'}</button>
+      {erro && <p className="pf-sub pf-erro" role="alert">{erro}</p>}
+    </div>
+  )
+  const x = e.explicacao
+  const fonte = e.link || link
+  const baixar = () => {
+    void entregarArquivo(new Blob([textoExplicacao(titulo, x)], { type: 'text/plain;charset=utf-8' }), `explicacao-${chave.replace(/[^\w-]/g, '_').slice(0, 40)}.txt`, 'text/plain', { baixar: true })
+  }
+  const comando = () => {
+    const f = (x.o_que_fazer ?? [])[0]
+    abrirComandoPreenchido(f?.oque || `Conferir: ${titulo}`, `Do pente-fino dos contratos e gastos: ${titulo}. ${x.resumo ?? ''}${x.o_que_pedir?.length ? ' Pedir: ' + x.o_que_pedir.join(' ') : ''}${f ? ` Quem: ${f.quem}. Até: ${f.ate}.` : ''}`)
+  }
+  return (
+    <div className="pf-blk pf-mais-ex" aria-live="polite">
+      <h3><Icone n="busca" t={16} />Mais explicação do Nosso Time</h3>
+      {x.resumo && <p><b>{x.resumo}</b></p>}
+      {x.o_que_e && <p><b>O que é.</b> {x.o_que_e}</p>}
+      {x.quem_recebe && <p><b>Quem recebe.</b> {x.quem_recebe}</p>}
+      {!!x.por_que_atencao?.length && <><p><b>Por que chamou atenção</b></p><ul>{x.por_que_atencao.map((t) => <li key={t}>{t}</li>)}</ul></>}
+      {x.comparacao && <p><b>Comparado com o normal.</b> {x.comparacao}</p>}
+      {!!x.o_que_pedir?.length && <><p><b>O que pedir à secretaria</b></p><ul>{x.o_que_pedir.map((t) => <li key={t}>{t}</li>)}</ul></>}
+      {!!x.o_que_fazer?.length && <><p><b>O que fazer</b></p><ul>{x.o_que_fazer.map((f) => <li key={f.oque}>{f.quem}: {f.oque} (até {f.ate})</li>)}</ul></>}
+      {!!x.falta_saber?.length && <p className="pf-sub">O que os dados não mostram: {x.falta_saber.join(' · ')}</p>}
+      <p className="pf-sub">Explicado em {quando(e.em)}. Os alertas vêm das regras do pente-fino; a explicação ajuda a entender e não acusa ninguém.</p>
+      <div className="pf-acoes">
+        <button className="pf-btn" onClick={baixar}><Icone n="baixar" t={16} />Baixar a explicação</button>
+        <button className="pf-btn" onClick={comando}><Icone n="demandas" t={16} />Virar comando</button>
+        {dossie && <button className="pf-btn" onClick={() => dossie(textoExplicacao(titulo, x))}><Icone n="documento" t={16} />Baixar o dossiê completo</button>}
+        {quemCentral && <BotaoCentral classe="pf-btn" onde="pente-explicacao" quem={quemCentral.quem} ler={() => lerPente(nivel, valor)} base={base} />}
+        {fonte && <a className="pf-btn" href={fonte} target="_blank" rel="noopener noreferrer"><Icone n="documento" t={16} />Ver na fonte</a>}
+        <button className="pf-btn" disabled={ocupado} onClick={() => void pedir(true)}><Icone n="atualizar" t={16} />{ocupado ? 'Analisando…' : 'Explicar de novo'}</button>
+      </div>
+      {erro && <p className="pf-sub pf-erro" role="alert">{erro}</p>}
+    </div>
+  )
+}
+
+/* ---------- Em poucas palavras (só nas despesas, dono 22/12), pelas regras, sem análise ---------- */
+function PoucasPalavras({ i }: { i: Item }) {
+  const quem = i.fornecedor ?? ''
+  const orgaos = i.orgaos ?? []
+  const perguntas = [
+    i.contratado ? 'Quais aditivos ou contratos explicam o valor pago acima do contratado?' : 'Qual contrato ou processo autorizou esses pagamentos?',
+    'Quais notas fiscais e o que foi entregue em cada pagamento?',
+    ...(i.flags.some((f) => /pequenos/.test(f.nome)) ? ['Por que a compra não foi feita de uma vez, com licitação?'] : []),
+    ...((i.n_orgaos ?? 0) >= 3 ? ['Por que tantos órgãos pagam a mesma empresa? Existe ata de registro de preço?'] : []),
+  ].slice(0, 3)
+  return (
+    <div className="pf-blk pf-poucas">
+      <h3><Icone n="documento" t={16} />Em poucas palavras</h3>
+      <ol>
+        <li><b>O que é.</b> Pagamentos do governo a {quem} nos últimos 12 meses.</li>
+        <li><b>Quem recebeu.</b> {quem} recebeu {reaisCheio(i.valor)}{i.pagamentos ? ` em ${num(i.pagamentos)} pagamentos` : ''}{orgaos.length ? `, de ${i.n_orgaos ?? orgaos.length} ${(i.n_orgaos ?? orgaos.length) === 1 ? 'órgão' : 'órgãos'}: ${orgaos.slice(0, 3).map((o) => `${cap(o.nome.toLowerCase())} (${reais(o.valor)})`).join(', ')}` : ''}.</li>
+        <li><b>Por que chamou atenção.</b> {i.flags.map((f) => f.nome).join('; ')}.</li>
+        <li><b>Comparado com o normal.</b> {i.contratado ? `Os contratos publicados desta empresa somam ${reaisCheio(i.contratado)}; foi pago ${Math.round((i.valor / i.contratado) * 100)}% disso.` : 'Nenhum contrato desta empresa foi achado nas fontes lidas.'}{i.pagamentos ? ` A média por pagamento foi de ${reais(i.valor / i.pagamentos)}.` : ''}</li>
+        <li><b>O que pedir.</b> {perguntas.join(' ')}</li>
+      </ol>
+    </div>
   )
 }
 
@@ -327,6 +429,7 @@ function Gastos({ d }: { d: PenteFinoDados }) {
             {x.explica && <p className="pf-sub">{x.explica}</p>}
             {quemCentral && <BotaoCentral classe="pf-btn" onde="pente-gasto" quem={quemCentral.quem} ler={() => lerPente(x.nivel, `${reais(x.valor)} em ${g.ano}`)}
               base={{ tipo: 'pente', ref: 'g:' + x.elemento, nome: x.nome, origem: `Pente-fino · gastos de ${g.ano}` }} />}
+            <MaisExplicacao chave={'g:' + x.elemento} titulo={x.nome} nivel={x.nivel} valor={`${reais(x.valor)} em ${g.ano}`} base={{ tipo: 'pente', ref: 'g:' + x.elemento, nome: x.nome, origem: `Pente-fino · gastos de ${g.ano}` }} />
           </div>
         })}
       </div>

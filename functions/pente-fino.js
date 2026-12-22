@@ -271,7 +271,7 @@ function analisar(compras, vencedores, sancoes, lugar, { agora = Date.now() } = 
       else add('punida_outra', 'atencao', 'Empresa punida por outro órgão', `${r.nome}: ${desc}. A punição não impede esta compra, mas é histórico ruim: conferir a entrega com cuidado.`)
     }
     const { extra: _x, ...semExtra } = c
-    itens.push({ ...semExtra, valor: v, link: c.origem === 'diario' ? '' : (c.link || linkDe(c)), classe: classe(c.objeto), flags: fl, fornecedores: fornecedores.slice(0, 3) })
+    itens.push({ ...semExtra, valor: v, link: c.link || linkDe(c), classe: classe(c.objeto), flags: fl, fornecedores: fornecedores.slice(0, 3) })
   }
   // 8) emergência repetida e possível fracionamento (mesmo órgão, mesmo assunto)
   const STOP = new Set(['contratacao', 'emergencial', 'emergencia', 'empresa', 'especializada', 'prestacao', 'servicos', 'servico', 'continuos', 'aquisicao', 'terceirizada', 'unidades', 'termos', 'anexos', 'destinados', 'atender', 'referencia', 'conforme', 'execucao', 'material', 'materiais', 'equipamentos', 'hospitalares', 'estado', 'municipio', 'secretaria', 'complexo', 'postos', 'atividades', 'objeto', 'presente', 'necessidade', 'demanda'])
@@ -483,12 +483,53 @@ async function tratar(req, res) {
     const pf = (await db.ref(`pentefino/${b.inst}`).get()).val()
     if (!pf) return res.json({ vazio: true, quem: c.quem })
     const v = recortar(pf, c.area)
+    // dono 22/12: "Mais explicação do Nosso Time" de um contrato ou despesa, só quando o chefe pede (recorte da pasta vale)
+    if (b.explicar != null) return res.json(await explicar(db, b.inst, b.org, v, String(b.explicar), Boolean(b.nova)))
     return res.json({ ...v, quem: c.quem, area: c.quem === 'pasta' ? c.area : null })
   } catch (e) {
     if (!e.codigo) console.error('penteFino', e.message)
     return res.status(e.codigo || 500).json({ erro: e.codigo ? e.message : 'Não deu para abrir agora. Tente de novo em instantes.', ...(e.semPin ? { codigo: 'sem-pin' } : {}) })
   }
 }
+/**
+ * Dono 22/12: "em cada cartão... mais explicação do Nosso Time, isso vai ser a ia que vai fazer". Os alertas continuam
+ * vindo das regras; a explicação só explica o que já está no item, nunca acusa sozinha. Só roda quando o chefe pede,
+ * gasta do limite mensal do cliente (ia.js comLimite) e fica guardada no dia (pentefino_explicacoes, fechado no banco).
+ */
+const chaveExplicacao = (k) => String(k).replace(/[./#$[\]\s]/g, '_').slice(0, 120)
+function textoParaExplicar(v, k) {
+  const it = (v.itens || []).find((i) => i.id === k)
+  if (it) {
+    const tipo = it.origem === 'pagamentos' ? 'despesa (pagamentos do ano a uma empresa)' : 'contrato ou compra'
+    return { tipo, dados: { objeto: it.objeto, secretaria: it.sec_nome, modalidade: it.modalidade, valor: it.valor, data: it.dia, fornecedor: it.fornecedor || (it.fornecedores || []).map((f) => f.nome).join(', '),
+      vigencia: it.vigencia, fiscal: it.fiscal, nota_de_risco: it.risco, nivel: it.nivel, alertas: (it.flags || []).map((f) => `${f.nome}: ${f.texto}`),
+      pagamentos: it.pagamentos, orgaos_que_pagaram: it.orgaos, contratado_publicado: it.contratado, e_necessario: it.necessidade, impacto: it.impacto, fonte: it.origem === 'diario' ? 'Diário Oficial do Estado' : it.origem === 'pagamentos' ? 'portal da transparência (pagamentos)' : it.origem === 'portal' ? 'portal da transparência (contratos)' : 'PNCP' }, link: it.link || '' }
+  }
+  const g = String(k).startsWith('g:') && v.gastos ? (v.gastos.itens || []).find((x) => 'g:' + x.elemento === k) : null
+  if (g) return { tipo: 'tipo de gasto do ano (balanço)', dados: { tipo_de_gasto: g.nome, nome_oficial: g.nome_oficial, valor: g.valor, por_habitante: g.por_habitante, comum_entre_os_pares: g.mediana, posicao: g.posicao, de: g.de, variacao_1_ano: g.variacao, sinais: g.sinais, explica: g.explica, ano: v.gastos.ano, comparado_com: v.gastos.grupo }, link: '' }
+  return null
+}
+async function explicar(db, inst, org, v, k, nova) {
+  const alvo = textoParaExplicar(v, k)
+  if (!alvo) throw erro(404, 'Este item não está mais no pente-fino de hoje.')
+  const ref = db.ref(`pentefino_explicacoes/${inst}/${chaveExplicacao(k)}`)
+  const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Maceio' })
+  const antes = (await ref.get()).val()
+  if (antes && antes.dia === hoje && !nova) return { explicacao: antes.explicacao, em: antes.em, link: alvo.link }
+  const ia = require('./ia')
+  const prompt = `Você é o analista do Nosso Time, sistema de gestão pública. Explique para o chefe (governador, prefeito ou secretário), em português simples e direto, este ${alvo.tipo} que o pente-fino separou.
+Regras: use só os dados abaixo; não invente número, nome, lei ou fato; quando faltar dado, diga o que falta. Um alerta é um ponto para conferir, nunca prova de irregularidade: não acuse ninguém. Não fale de inteligência artificial.
+Responda só com JSON, sem texto fora dele, neste formato:
+{"resumo":"2 frases: o que é e por que vale olhar","o_que_e":"o objeto sem juridiquês","quem_recebe":"quem recebeu e quanto","por_que_atencao":["um item por alerta, com a regra em palavras simples"],"comparacao":"comparado com o normal, só se os dados permitirem; senão diga que não dá para comparar","o_que_pedir":["3 a 5 perguntas para a secretaria responder"],"o_que_fazer":[{"quem":"quem deve agir","oque":"ação concreta","ate":"prazo sugerido"}],"falta_saber":["o que os dados não mostram"]}
+Dados: ${JSON.stringify(alvo.dados)}`
+  const r = await ia.comLimite(inst, prompt, 1400, true, { org, parte: 'analise' })
+  const e = ia.lerJson(r.texto)
+  if (!e || typeof e !== 'object') throw erro(502, 'Não foi possível explicar agora. Tente de novo em instantes.')
+  const em = Date.now()
+  await ref.set(JSON.parse(JSON.stringify({ dia: hoje, em, explicacao: e })))
+  return { explicacao: e, em, link: alvo.link }
+}
+
 functions.http('penteFino', tratar)
 
-module.exports = { coletarPenteFino, analisar, resumir, recortar, sancoesDosCnpjs, valeParaCliente, classe, equivalencias, diaEleicao, anoDeEleicao, cargo, tratar, REGUA, _paraTeste }
+module.exports = { explicar, textoParaExplicar, coletarPenteFino, analisar, resumir, recortar, sancoesDosCnpjs, valeParaCliente, classe, equivalencias, diaEleicao, anoDeEleicao, cargo, tratar, REGUA, _paraTeste }
