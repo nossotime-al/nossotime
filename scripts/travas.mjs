@@ -1233,6 +1233,12 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   trava('Dados por assunto: toda página de dados tem assunto e cada assunto fica junto, sem misturar',
     assuntos.length >= 17 && assuntos.every(Boolean) && new Set(blocos).size === blocos.length
     && /assunto: \('assunto' in f \? f\.assunto : ''\) as string/.test(dt))
+  // dono 23/12 ("Sim, os principais primeiro"): a ordem é por chefe, sem tirar nenhum dado; vale nas páginas e na lista
+  const od = ler('src/lib/ordemDados.ts'), idsDados = new Set([...lista.matchAll(/\{ id: '([a-z0-9_]+)'/g)].map((m) => m[1]))
+  const principais = [...od.matchAll(/(estado|municipio): \[([^\]]+)\]/g)].map((m) => [...m[2].matchAll(/'([a-z0-9]+)'/g)].map((x) => x[1]))
+  trava('Dados públicos: os principais de cada chefe abrem as páginas e todos existem na lista',
+    principais.length === 2 && principais.every((l) => l.length === 10 && l[0] === 'siconfi' && l[1] === 'compras' && l.every((i) => idsDados.has(i)))
+    && (dt.match(/ordenarDados<Fonte>\(FONTES\.filter/g) ?? []).length === 2 && /!ids\.includes\(f\.id\)/.test(od))
   trava('Faixas da barra (dono 20/12): só 4 botões, 4 a 28, 29 a 62, 63 a 96 e 97 a 130, e a lista separada por assunto',
     /FAIXAS_DADOS[^=]*= \[\[PAGINAS \+ 1, 28\], \[29, 62\], \[63, 96\], \[97, 999\]\]/.test(me) && /faixas\.map\(\(\[ini, fim\], fx\) =>/.test(me)
     && /paginasDados!\.slice\(ini - PAGINAS - 1, fim - PAGINAS\)/.test(me) && /className="livro-assunto"/.test(me))

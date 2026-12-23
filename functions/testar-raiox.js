@@ -230,12 +230,12 @@ teste('Toda fonte nova está na coleta, no botão Atualizar, na IA e na fila do 
   const cartoes = [...tela.slice(tela.indexOf('export const ASSUNTOS_SAUDE'), tela.indexOf('export const RAIOX_IDS')).matchAll(/\['(rx_[a-z]+)', '/g)].map((m) => m[1])
   assert.ok(cartoes.length >= 15, 'cartões do raio-x sumiram da tela')
   for (const k of cartoes) assert.ok((ia.QUADROS['datasus_' + k] || []).every((f) => ids.has(f)) && ia.QUADROS['datasus_' + k], `cartão ${k} sem análise na IA`)
-  // páginas: saúde é a 4 e a 5 (dono 11/12)
+  // saúde abre a lista base (dono 11/12); para o chefe, os principais vêm antes desde 23/12 (src/lib/ordemDados.ts)
   const dados = ler('src/telas/DadosTela.tsx')
   const ordem = [...dados.slice(dados.indexOf('const FONTES = ['), dados.indexOf('] as const')).matchAll(/id: '([a-z0-9_]+)'/g)].map((m) => m[1])
   // Metas (sugestão 22) fica na grade de Dados públicos e não vira página do painel: fora da conta das páginas
   assert.ok(/f\.id !== 'metas'/.test(dados.slice(dados.indexOf('export const fontesDados'))), 'Metas virou página do painel e empurrou a saúde')
-  assert.deepStrictEqual(ordem.filter((id) => id !== 'metas').slice(0, 2), ['datasus', 'datasus2'], 'saúde tem de abrir as páginas de dados (4 e 5)')
+  assert.deepStrictEqual(ordem.filter((id) => id !== 'metas').slice(0, 2), ['datasus', 'datasus2'], 'saúde tem de abrir a lista base dos dados')
 })
 
 teste('Só dado agregado: nenhuma fonte do raio-x pede dado de paciente', () => {
