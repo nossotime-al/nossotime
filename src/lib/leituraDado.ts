@@ -56,9 +56,10 @@ export function lerNumero(t: string): number | null {
   if (!m) return null
   const v = Number(m[0].replace(/\./g, '').replace(',', '.'))
   const resto = t.slice((m.index ?? 0) + m[0].length).trim().toLowerCase()
-  return !Number.isFinite(v) ? null : v * (/^(bi|bilh)/.test(resto) ? 1e9 : /^(mi|milh)/.test(resto) ? 1e6 : /^mil/.test(resto) ? 1e3 : 1)
+  return !Number.isFinite(v) ? null : v * (/^bi(?![a-z])|^bilh/.test(resto) ? 1e9 : /^mi(?![a-z])|^milh/.test(resto) ? 1e6 : /^mil(?![a-z])/.test(resto) ? 1e3 : 1)
 }
 export type Linha = { nome: string; valor: string; detalhe: string; secao: string }
+const palavras = (t: string) => norma(t).split(' ').filter((p) => p.length > 3 && !/\d/.test(p))
 /** O número da leitura que é a linha tocada. Só devolve quando o nome E o valor batem: nunca mostra a história de outro número. */
 export function acharNumero(l: Leitura | null | undefined, linha: Linha): NumeroLido | null {
   if (!l) return null
@@ -67,11 +68,17 @@ export function acharNumero(l: Leitura | null | undefined, linha: Linha): Numero
   const valor = (n: NumeroLido) => Math.abs(n.valor - v) <= Math.max(0.06, Math.abs(n.valor) * (/mi|bi/.test(linha.valor) ? 0.06 : 0.0005))
   const iguais = l.numeros.filter((n) => valor(n))
   return iguais.find((n) => norma(n.nome) === nome) ?? iguais.find((n) => (n.alias ?? []).some((a) => norma(a) === nome))
-    ?? iguais.find((n) => norma(n.nome).includes(nome) && norma(n.nome).includes(norma(linha.secao).split(' ')[0] || nome)) ?? iguais.find((n) => (n.alias ?? []).some((a) => nome.startsWith(norma(a)))) ?? null
+    ?? iguais.find((n) => norma(n.nome).includes(nome) && norma(n.nome).includes(norma(linha.secao).split(' ')[0] || nome)) ?? iguais.find((n) => (n.alias ?? []).some((a) => nome.startsWith(norma(a)) || nome.endsWith(` ${norma(a)}`))) ?? unico(iguais, linha)
+}
+/** Valor que só um número da leitura tem, com uma palavra do nome em comum. Valor pequeno repete demais para servir de pista. */
+function unico(iguais: NumeroLido[], linha: Linha): NumeroLido | null {
+  if (iguais.length !== 1 || Math.abs(iguais[0].valor) < 100) return null
+  const minhas = new Set(palavras(linha.nome))
+  return palavras([iguais[0].nome, ...(iguais[0].alias ?? [])].join(' ')).some((p) => minhas.has(p)) ? iguais[0] : null
 }
 
 /** Linhas conhecidas das páginas de dados; o número fora delas abre pelo bloco pequeno em volta dele. */
-const LINHAS = '[class*="-kpis"] > div, .dp-linha, .dp-item, .dp-doenca, .dp-vac, .dp-sv, .dp-var, [class$="-linha"], [class*="-linha "], tbody tr'
+const LINHAS = '[class*="-kpis"] > div, .cc-kpis > span, .em-tres > span, .ca-heroi, .dp-linha, .dp-item, .dp-doenca, .dp-vac, .dp-sv, .dp-var, [class$="-linha"], [class*="-linha "], tbody tr'
 /** Onde um número pode estar escrito. */
 export const NUMEROS = 'b, strong, span, small, em, p, td, dd, div'
 /** Título, explicação, fonte e aviso não são dado: não abrem. */
@@ -81,7 +88,8 @@ const INTERATIVO = 'button, a, input, select, textarea, summary, label, video, i
 export function linhaDe(alvo: Element, raiz: Element): HTMLElement | null {
   const dentro = (e: Element | null) => (e && e !== raiz && raiz.contains(e) ? e : null)
   if (!dentro(alvo) || dentro(alvo.closest(INTERATIVO)) || dentro(alvo.closest(TEXTO))) return null
-  const l = dentro(alvo.closest(LINHAS)) as HTMLElement | null
+  // o número grande vem antes: o negrito dele pode ter classe de linha ("dp-var", cor de acima ou abaixo da média)
+  const l = dentro(alvo.closest('[class*="-kpis"] > div') ?? alvo.closest(LINHAS)) as HTMLElement | null
   if (l) return /\d/.test(l.textContent ?? '') ? l : null
   // só quando o próprio elemento tocado tem um número escrito nele
   if (![...alvo.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && /\d/.test(n.textContent ?? ''))) return null
@@ -104,11 +112,14 @@ export function porBaixo(e: HTMLElement, raiz: Element): HTMLElement {
   d.className = 'ld-aqui'; depois.after(d)
   return d
 }
+/** Grupo de números grandes: o texto pequeno é o nome, o negrito é o valor. */
+const KPI = /-kpis|\bem-tres\b/
 const limpa = (t?: string | null) => (t ?? '').replace(/\s+/g, ' ').trim()
 /** Onde o valor da linha está escrito: é nele que entra a seta. */
 export function valorDe(el: HTMLElement): HTMLElement | null {
   if (el.tagName === 'TR') return [...el.children].find((x, i) => i > 0 && /\d/.test(x.textContent ?? '')) as HTMLElement | undefined ?? null
-  if (/-kpis/.test(el.parentElement?.className ?? '')) return el.querySelector('b')
+  if (KPI.test(el.parentElement?.className ?? '')) return el.querySelector('b')
+  if (el.classList.contains('ca-heroi')) return el.querySelector('.ca-heroi-l b')
   const nome = nomeDe(el)
   return el.querySelector<HTMLElement>('.dp-v b, .dp-t b, .dp-doenca-n b') ?? [...el.querySelectorAll<HTMLElement>('b, strong, em')].find((x) => x !== nome && /\d/.test(x.textContent ?? '')) ?? null
 }
@@ -123,7 +134,11 @@ export function lerLinha(el: HTMLElement): Linha {
     const k = c.findIndex((t, i) => i > 0 && /\d/.test(t))
     return { nome: c[0] ?? '', valor: c[k] ?? '', detalhe: c.map((t, i) => (i > 0 && i !== k && t ? `${cab[i] ? cab[i] + ': ' : ''}${t}` : '')).filter(Boolean).join(' · '), secao }
   }
-  if (/-kpis/.test(el.parentElement?.className ?? '')) return { nome: limpa(el.querySelector('small')?.textContent) || limpa(el.textContent), valor: limpa(el.querySelector('b')?.textContent), detalhe: '', secao }
+  // o número grande do alto da página: o nome é o título dela ("Situação no CAUC", "3 pendências")
+  if (el.classList.contains('ca-heroi')) { const v = limpa(valorDe(el)?.textContent), n = limpa(v.replace(/(?:R\$\s?)?-?\d[\d.]*(?:,\d+)?%?(?:\s(?:mil|mi|bi)\b)?/, '')); return { nome: `${secao} ${n}`.trim(), valor: v.match(/-?\d.*/)?.[0] ?? '', detalhe: '', secao } }
+  // na janela do indicador o texto pequeno é só o ano: o nome é o título da janela
+  const doAno = /^\d{4}$/.test(limpa(el.querySelector('small')?.textContent))
+  if (KPI.test(el.parentElement?.className ?? '')) return { nome: (doAno ? secao.split(':')[0] : limpa(el.querySelector('small')?.textContent)) || limpa(el.textContent), valor: limpa(el.querySelector('b')?.textContent), detalhe: '', secao }
   const nomeEl = nomeDe(el), valorEl = valorDe(el)
   // frase solta com número ("5,1% a mais que em setembro"): o número é o valor e a frase inteira é o nome
   if (!nomeEl || (!valorEl && /\d/.test(nomeEl.textContent ?? ''))) {

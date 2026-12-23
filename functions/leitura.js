@@ -27,11 +27,11 @@ const mesRef = (m) => { const x = String(m || '').match(/^(\d{4})-?(\d\d)$/); re
 /** Número como a pessoa lê: 78,4% · R$ 1,2 mi · 5,6 · 12.345 */
 function fmt(v, u = '', casas) {
   if (!ehNum(v)) return '-'
-  if (u === 'R$') {
+  if (u === 'R$' || u === 'US$') {
     const a = Math.abs(v)
-    if (a >= 1e9) return `R$ ${(v / 1e9).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} bi`
-    if (a >= 1e6) return `R$ ${(v / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mi`
-    return `R$ ${v.toLocaleString('pt-BR', { maximumFractionDigits: 0 })}`
+    if (a >= 1e9) return `${u} ${(v / 1e9).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} bi`
+    if (a >= 1e6) return `${u} ${(v / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mi`
+    return `${u} ${v.toLocaleString('pt-BR', { maximumFractionDigits: 0 })}`
   }
   const c = casas ?? (u === '%' || u === 'nota' ? 1 : 0)
   const n = v.toLocaleString('pt-BR', { maximumFractionDigits: c })
@@ -48,7 +48,7 @@ function fmtDif(de, para, u) {
 }
 
 /** "em outubro de 2026", "na semana 40", "no mesmo mês do ano passado" */
-const em = (ref) => { const t = String(ref); return /^(semana|média)/.test(t) ? `na ${t}` : /^mesmo/.test(t) ? `no ${t}` : t === 'agora' ? 'agora' : `em ${t}` }
+const em = (ref) => { const t = String(ref); return /^(semana|média)/.test(t) ? `na ${t}` : /^mesmo|^fim de|^fim do|^\d+º (bi|tri|quadri)/.test(t) ? `no ${t}` : /^12 meses/.test(t) ? `nos ${t}` : t === 'agora' ? 'agora' : `em ${t}` }
 
 /** Reta que melhor passa pelos pontos: { passo por período, r2 (0 a 1: quanto o ritmo é claro) } */
 function ritmo(vs) {
@@ -97,6 +97,7 @@ function curtaDe({ x, antes, mudou, incerta, piorou, melhorou, fura, parado, pre
   }
   // parado com a meta batida é boa notícia: sem alarme
   if (parado) return { tom: fura || (x.bom && !ehNum(x.meta)) ? 'atencao' : 'neutro', seta: 'igual', forte: 'Parado', resto: `em ${fmt(x.valor, x.u, x.casas)} desde ${parado.inicio ? 'pelo menos ' : ''}${parado.ref}.${meta}` }
+  if (fura && x.diz) return { tom: 'ruim', ...x.diz }
   if (fura) return { tom: 'ruim', forte: x.bom === 'cai' ? 'Acima do limite' : 'Abaixo da meta', resto: x.bom === 'cai' ? `de ${fmt(x.meta, x.u, x.casas)}.` : `de ${fmt(x.meta, x.u, x.casas)}: faltam ${fmtDif(x.valor, x.meta, x.u === '%' || x.u === 'nota' ? x.u : '')}.` }
   if (antes && !incerta) return { tom: 'neutro', seta: 'igual', forte: 'Quase igual:', resto: `estava em ${fmt(antes.v, x.u, x.casas)} ${em(antes.ref)}.` }
   return null
@@ -110,6 +111,17 @@ function comparaDe(p, grupo, u, casas) {
   const lider = p.lider ? ` ${cap ? 'A melhor da região' : 'O melhor da região'}: ${p.lider}, com ${fmt(u === '%' ? Math.min(100, p.lider_v) : p.lider_v, u, casas)}.` : ''
   const br = p.piores === 0 && p.br > 1 ? 'último' : `${p.br}º`
   return { tom: p.ultimo ? 'ruim' : p.reg === 1 ? 'bom' : 'neutro', forte: p.ultimo ? `Último lugar ${onde}` : `${p.reg}º lugar ${onde}`, resto: ` e ${br} ${cap ? 'entre as do Brasil' : 'no Brasil'}.${lider}` }
+}
+/** Comparação que a própria fonte já traz: a posição (1º é o melhor) e a média do Brasil, do estado ou da região. Só informa: não vira alarme. */
+function comparaDaFonte({ posicao: p, contra: c, valor, bom, u, casas }) {
+  const lugar = p && ehNum(p.p) && p.de > 1 && p.p >= 1 && p.p <= p.de ? p : null
+  const m = c && ehNum(c.v) ? c : null
+  if (!lugar && !m) return null
+  const mv = m && fmt(m.v, u, casas), igual = m && mv === fmt(valor, u, casas)
+  const lado = !m || igual || !bom ? null : (valor > m.v) === (bom === 'sobe') ? 'melhor' : 'pior'
+  const frase = !m ? '' : igual ? `Igual a ${m.nome.replace(/^a /, 'à ')}` : lado ? `${lado === 'melhor' ? 'Melhor' : 'Pior'} que ${m.nome}` : `${m.nome.charAt(0).toUpperCase()}${m.nome.slice(1)}`
+  if (!lugar) return { tom: lado === 'melhor' ? 'bom' : lado === 'pior' ? 'atencao' : 'neutro', forte: frase, resto: igual ? '.' : lado ? `, que é ${mv}.` : ` é ${mv}.` }
+  return { tom: lugar.p === lugar.de ? 'ruim' : lugar.p === 1 ? 'bom' : lado === 'pior' ? 'atencao' : 'neutro', forte: lugar.p === lugar.de ? `Último lugar ${lugar.onde}` : `${lugar.p}º lugar ${lugar.onde}`, resto: `${lugar.p === lugar.de ? '' : `, de ${lugar.de}`}.${m && !igual && lado ? ` ${frase}, que é ${mv}.` : ''}` }
 }
 /** Põe a comparação nos números da leitura. Ser o último da região pede atenção, mesmo com o número parado. */
 function comComparacao(l, quadro, comp, lugar) {
@@ -161,6 +173,7 @@ function fechar(x) {
   const situacao = fura || (piorou && (x.fora || rel >= 10)) ? 'ruim' : piorou || x.fora ? 'atencao' : melhorou || temMeta ? 'bom' : 'neutro'
   const peso = Math.round((fura ? 100 + Math.min(100, (Math.abs(x.valor - x.meta) / (Math.abs(x.meta) || 1)) * 100) : 0) + (piorou ? Math.min(60, rel) : 0) + (x.fora ? 25 : 0) + (melhorou ? -5 : 0))
   const prev = prever({ ...x, serie: s })
+  const daFonte = comparaDaFonte(x)
   const curta = curtaDe({ x, antes, mudou, incerta, piorou, melhorou, fura, parado: mudou ? null : paradoDesde(x, s), prev })
   return {
     id: chave(x.id), nome: x.nome, valor: x.valor, mostra: v, ...(x.u ? { u: x.u } : {}), ...(ehNum(x.casas) ? { casas: x.casas } : {}), ...(bom ? { bom } : {}),
@@ -170,7 +183,7 @@ function fechar(x) {
     ...(s.length > 1 ? { serie: s.slice(-24).map((y) => ({ t: String(y.t), v: y.v })) } : {}),
     prev: ehNum(prev.v) ? { ...prev, mostra: fmt(prev.v, x.u, x.casas) } : prev,
     ...(x.nota ? { nota: x.nota } : {}), ...(x.parcial ? { parcial: true } : {}), ...(x.alias ? { alias: x.alias } : {}), ...(x.setor ? { setor: x.setor } : {}),
-    frase: frase + '.', ...(curta ? { curta } : {}), situacao, peso, como: nome, ...(x.sazonal ? { sazonal: true } : {}),
+    frase: frase + '.', ...(curta ? { curta } : {}), ...(daFonte ? { compara: daFonte } : {}), situacao, peso, como: nome, ...(x.sazonal ? { sazonal: true } : {}),
   }
 }
 
@@ -382,6 +395,9 @@ const LEITURAS = {
   } },
 }
 
+// os outros dados públicos (dono 23/12: "colocar também nos outros")
+Object.assign(LEITURAS, require('./leitura-outros').LEITURAS_OUTROS)
+
 /** Página da Saúde: junta os piores números dos cartões; cada um abre o próprio cartão. */
 const JUNTAS = {
   datasus: ['sih', 'sia', 'cnes', 'leitos', 'rx_evit', 'rx_cir', 'rx_aps', 'rx_planos', 'rx_leitos', 'rx_prof'],
@@ -391,7 +407,8 @@ const JUNTAS = {
 const dataBr = (dia) => dia.split('-').reverse().slice(0, 2).join('/')
 /** Número sem série própria usa a história que a coleta foi guardando. */
 function comHistoria(x, hist) {
-  if ((x.serie && x.serie.length > 1) || x.antes) return x
+  // o que soma desde janeiro sempre cresce de uma coleta para a outra: isso não é notícia
+  if ((x.serie && x.serie.length > 1) || x.antes || x.acumula) return x
   const pts = []
   for (const [dia, h] of Object.entries(hist || {}).sort()) {
     const v = h && h.v ? h.v[chave(x.id)] : null

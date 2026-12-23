@@ -119,10 +119,11 @@ function resumir(todas, lugar, { arquivoMes, cidades = {}, bairros = {} } = {}) 
   const comBairro = doAno.filter((x) => !semInfo(x.bairro))
   const pctBairro = Math.round((s(comBairro, 'n') / s(doAno, 'n')) * 100)
   const anos = [...new Set(l.map((x) => x.ano))].sort()
+  const era = (v) => ({ v, ref: `mesmo período de ${ano - 1}` }) // para a explicação do número (functions/leitura-outros.js)
   const blocos = [{
     kpis: [
-      { v: br(s(doAno, 'n')), r: `acidentes${contra(s(doAno, 'n'), s(antes, 'n'), ano - 1)}`, ruim: s(doAno, 'n') > s(antes, 'n') },
-      { v: br(s(doAno, 'mortes')), r: `mortes${contra(s(doAno, 'mortes'), s(antes, 'mortes'), ano - 1)}`, ruim: s(doAno, 'mortes') > s(antes, 'mortes') },
+      { v: br(s(doAno, 'n')), r: `acidentes${contra(s(doAno, 'n'), s(antes, 'n'), ano - 1)}`, ruim: s(doAno, 'n') > s(antes, 'n'), antes: era(s(antes, 'n')) },
+      { v: br(s(doAno, 'mortes')), r: `mortes${contra(s(doAno, 'mortes'), s(antes, 'mortes'), ano - 1)}`, ruim: s(doAno, 'mortes') > s(antes, 'mortes'), antes: era(s(antes, 'mortes')) },
     ],
   }]
   if (estado) {
