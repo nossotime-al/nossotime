@@ -421,6 +421,41 @@ teste('todo aviso de dinheiro diz de onde veio, quem recebeu, o que é o valor e
   for (const x of [...l, ...est, ...rec]) assert.ok(!/[\n\t]/.test(x), 'WhatsApp não aceita quebra de linha')
 })
 
+teste('aviso de dinheiro no WhatsApp: explicação corrida, sem repetir e sem "Todas as áreas" (dono 23/12)', () => {
+  // 23/12: "tá muito confuso ainda" (Governo Federal, Governo Federal; Área: Todas as áreas; valores repetidos; sem acento)
+  const { fraseWhats } = require('./aviso-whats')
+  const { detalhesRecurso } = require('./alertas')
+  const pdde = { tipo: 'transferencia', origem: 'Ministério da Educação', valor: 89676, para: 'Alagoas', mes_rotulo: 'dezembro de 2026', total_mes: 107624, area_nome: 'Educação',
+    quem: [{ nome: 'Conselho Escolar da Escola Estadual do Caboclo', valor: 29892 }, { nome: 'Conselho Escolar da Escola Estadual Indigena Cacique Alfredo Celestino da Silva', valor: 29892 }],
+    acoes: [{ nome: 'Dinheiro Direto Na Escola Para A Educacao Basica', valor: 89676 }] }
+  const pen = { tipo: 'transferencia', origem: 'Governo Federal', valor: 7907508.95, para: 'Alagoas', mes_rotulo: 'dezembro de 2026', total_mes: 7907508.95, area_nome: 'Todas as áreas',
+    quem: [{ nome: 'Fundo Penitenciario do Estado de Alagoas', valor: 7907508.95 }], acoes: [{ nome: 'Transferencias Aos Entes Federativos Para Aprimoramento do Sistema Penitenciario Nacional', valor: 7907508.95 }] }
+  const t1 = fraseWhats(pdde), t2 = fraseWhats(pen)
+  assert.match(t1, /^O Ministério da Educação pagou R\$\s?89\.676,00 em dezembro de 2026 ao Conselho Escolar/)
+  assert.match(t1, /R\$\s?29\.892,00 para cada um/); assert.match(t1, /Indígena/); assert.match(t1, /Dinheiro Direto na Escola para a Educação Básica/)
+  assert.match(t1, /já pagou R\$\s?107\.624,00 para Alagoas, contando este/)
+  assert.match(t2, /^O Governo Federal pagou R\$\s?7\.907\.508,95 em dezembro de 2026 ao Fundo Penitenciário do Estado de Alagoas\. É do programa Aprimoramento do Sistema Penitenciário Nacional\./)
+  for (const t of [t1, t2]) {
+    assert.ok(!/Governo Federal, Governo Federal|Todas as áreas|Status atual|visto em|\(Alagoas\)|Transferencias|Penitenciario|Indigena|Educacao| · /.test(t), 'formato antigo voltou: ' + t)
+    assert.ok(!/[\n\t]/.test(t) && !/ {4}/.test(t), 'WhatsApp não aceita quebra de linha, tab nem 4 espaços no campo')
+    assert.match(t, /O dinheiro já foi pago, não é promessa\./); assert.match(t, /Veja no Painel, página Transferências da União\.$/)
+  }
+  assert.ok(!(t2.match(/7\.907\.508,95/g).length > 1), 'valor repetido: ' + t2)
+  for (const a of [{ tipo: 'repasse_estado', imposto: 'ICMS', ano: '2026', para: 'Maceió', valor: 10, total_ano: 100 },
+    { tipo: 'emenda', titulo: 'Emenda 1/2026', origem: 'Fulano', destino: 'MACEIÓ - AL', valor: 5, pago_total: 5, empenhado: 9 },
+    { tipo: 'emenda_pix', codigo: '1', origem: 'Fulano', para: 'Município de Maceió', valor: 5, pago_total: 5, valor_plano: 9 },
+    { tipo: 'convenio', numero: '1', origem: 'Ministério X', convenente: 'MUNICIPIO DE MACEIO', onde: 'Maceió (AL)', valor: 5, liberado: 5, valor_total: 9, fim: '2027-01-11' },
+    { tipo: 'prazo_convenio', numero: '1', origem: 'Ministério X', convenente: 'Municipio de Maceio', onde: 'Maceió (AL)', valor: 9, liberado: 5, valor_total: 9, fim: '2027-01-11' }]) {
+    const t = fraseWhats(a)
+    assert.ok(t && /Veja no Painel, página /.test(t) && !/[\n\t]| · |Todas as áreas/.test(t), a.tipo + ': ' + t)
+  }
+  assert.strictEqual(fraseWhats({ tipo: 'receita' }), '', 'receita segue no texto de antes')
+  assert.ok(!detalhesRecurso(pen, '23/12/2026').some((l) => /Governo Federal, Governo Federal/.test(l)), 'painel também sem repetir')
+  // o envio usa a frase nova no campo 2 do modelo aprovado (aviso_trabalho)
+  const fonte = ler('functions/alertas.js')
+  assert.strictEqual((fonte.match(/fraseWhats\(alerta\) \|\| det/g) || []).length, 2, 'WhatsApp de dinheiro e convênio tem que usar a frase nova')
+})
+
 teste('convênios: só os do cliente, na pasta certa, e aviso com onde, quem recebe e fim', async () => {
   // 12/12: aviso de um convênio do Ministério dos Direitos Humanos chegou sem onde nem quem recebe; dono: "não quero
   // saber de outras informações a não ser dos clientes"
