@@ -1,11 +1,11 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { numBR } from '../lib/numero'
 import { onValue, ref } from 'firebase/database'
 import { escutarItensDe, escutarSecretarias } from '../lib/dados'
 import { auth, db, no, ORG } from '../lib/firebase'
 import { atrasado, cargoChefe, doChefe, fechado, type Item, type Membro, type Reuniao } from '../lib/modelo'
 import { definirNumeros } from './Atualizar'
-import logoEscuro from '../assets/nosso-time-escuro.svg'
+import iconeNT from '../assets/icone-nt.svg'
 import './sala.css'
 import { BotaoRelatorio, relatorioItens } from './Relatorio'
 import { Icone } from '../icones'
@@ -14,12 +14,26 @@ import { AdicionarAoPainel, useVista } from './Fixados'
 import { JanelaSenha } from './PedirSenha'
 import { senhaDoPainel, useUsoDoPainel } from '../lib/senhaPainel'
 import { LINK_CHAMADOS, SITE_CAMPO } from '../lib/sites'
+import { intercalar, separarReunioes, type EstadoSala } from '../lib/sala'
+import { useEspelho } from '../lib/espelho'
+import { escutarPlanos, type Plano } from '../lib/plano'
+import { rotaItem, useItensFora } from '../lib/foraDoPlano'
+import { decisoesDeHoje, indiceGestao, lerObjetivo, projetosDe } from '../lib/gestao'
+import { fraseTopo, montarArvore, situacaoGrupo } from '../lib/arvore'
+import { mudouDesdeVisto, NOME_ESTADO, ordemCentral, temCentral } from '../lib/central'
+import { useResumo } from '../lib/leituraDado'
+import { useMinhasCobrancas, type EstadoCobranca } from '../lib/cobrancasDado'
+import { useIndicadoresCentral, useVigiaCentral } from './Central'
+import { contaMeta, useMetas } from './Metas'
+import { fontesDados } from './DadosTela'
+import { alertaRuim, useAlertas } from './AlertasRecursos'
 
 /**
- * Sala de Comando · "Cockpit" (Modelo 1, escolhido pelo dono em 29/11/2026).
- * Palco fixo 1920×1080 que se ajusta à tela (telão, TV ou computador), letras grandes e tudo ao vivo.
- * Junta o Nosso Time (comandos e chamados internos) com o Time em Campo (chamados e inspeções das unidades).
- * Ranking: Modo Prefeitura = secretarias; Modo Secretaria = unidades/escolas e setores (sem ranking de servidores).
+ * Sala de Comando, refeita em 23/12 (dono: "reformular a sala de comando para o que a gente tem hoje, com as novas configurações").
+ * Uma tela só, para telão, TV ou computador: nada rola, nada passa e nada pisca. Junta o que pede o chefe agora, a Central da
+ * gestão, o que ele acompanha, os dados públicos, as cobranças, a agenda, os comandos, o Time em Campo e as entregas.
+ * As cores são as do modelo (Aurora, Cockpit, Marca) ou as escolhidas em Configurações. Cada espaço pode ser trocado (Editar).
+ * Modo Prefeitura = por secretaria; Modo Secretaria = por setor e unidade (sem ranking de servidores).
  * #sala abre na janela; #telao abre em tela cheia. Esc ou "Sair" fecham.
  */
 
@@ -32,7 +46,7 @@ type Ch = {
 type Vis = { org: string; unit_id: number; status: string; inspected_on: string; rooms?: { situacao?: string }[]; summary?: { pontos?: number } }
 type Ev = { em: number; cor: string; t: string; s: string; lin: Lin }
 /** Uma linha do painel de detalhe: toque abre o item (ir), o Time em Campo (fora) ou a conversa (quem). */
-type Lin = { t: string; s?: string; cor?: string; ir?: string; fora?: string; fotos?: string[]; quem?: string }
+type Lin = { t: string; s?: string; cor?: string; ir?: string; fora?: string; fotos?: string[]; quem?: string; urg?: boolean }
 type Det = { titulo: string; sub?: string; linhas: Lin[]; vazio?: string; atalhos?: { t: string; ir: string }[] }
 const OP = SITE_CAMPO
 
@@ -54,10 +68,10 @@ const dataC = (ms?: number) => (ms ? new Date(ms).toLocaleDateString('pt-BR', { 
 const ST: Record<string, string> = { aberto: 'Em aberto', andamento: 'Em andamento', resolvido: 'Resolvido', rejeitado: 'Recusado', cancelado: 'Cancelado' }
 function linItem(i: Item, org: string, agora: number, extra = ''): Lin {
   const atr = !fechado(i) && atrasado(i, agora)
-  const cor = i.status === 'resolvido' ? '#4fe3a1' : atr ? '#ff5a5a' : i.nivel === 'urgente' ? '#ff9b4d' : fechado(i) ? '#8FA6CC' : '#4FB3F2'
+  const cor = i.status === 'resolvido' ? 'var(--ok)' : atr ? 'var(--alerta)' : i.nivel === 'urgente' ? 'var(--ouro)' : fechado(i) ? 'var(--suave)' : 'var(--acento)'
   const quando = i.status === 'resolvido' ? 'entregue ' + dataC(fim(i)) : fechado(i) ? '' : 'prazo ' + dataC(i.prazo) + (atr ? ' (atrasado)' : '')
   return {
-    t: (i.nivel === 'urgente' && !fechado(i) ? '🔴 ' : '') + i.titulo, cor,
+    t: i.titulo, cor, urg: i.nivel === 'urgente' && !fechado(i),
     s: [i.tipo === 'comando' ? 'Comando' : 'Tarefa', ST[i.status] ?? i.status, quando, i.responsavel_nome, extra].filter(Boolean).join(' · '),
     ir: org === ORG ? '#item/' + i.id : undefined, quem: org === ORG ? i.responsavel : undefined,
   }
@@ -66,14 +80,14 @@ function linCh(c: Ch, agora: number, extra = ''): Lin {
   const atr = chAtrasado(c, agora)
   const quando = c.status === 'resolvido' ? 'resolvido ' + dataC(c.resolvido_em) + (c.resolvido_por_nome ? ' por ' + c.resolvido_por_nome : '') : 'prazo ' + dataC(c.prazo) + (atr ? ' (atrasado)' : '')
   return {
-    t: (c.prioridade === 'Urgente' && chAberto(c) ? '🔴 ' : '') + ([c.unidade_nome, c.ambiente].filter(Boolean).join(' · ') || 'Chamado da unidade'),
+    t: [c.unidade_nome, c.ambiente].filter(Boolean).join(' · ') || 'Chamado da unidade', urg: c.prioridade === 'Urgente' && chAberto(c),
     s: [c.categoria_problema, c.prioridade, ST[c.status ?? ''] ?? c.status, quando, c.status !== 'resolvido' ? c.responsavel_nome : '', extra].filter(Boolean).join(' · '),
-    cor: c.status === 'resolvido' ? '#4fe3a1' : atr ? '#ff5a5a' : c.prioridade === 'Urgente' ? '#ff9b4d' : '#4FB3F2',
+    cor: c.status === 'resolvido' ? 'var(--ok)' : atr ? 'var(--alerta)' : c.prioridade === 'Urgente' ? 'var(--ouro)' : 'var(--acento)',
     fotos: [c.foto_antes?.url, c.foto_depois?.url].filter(Boolean) as string[], fora: LINK_CHAMADOS,
   }
 }
 /** Ordem do detalhe: atrasados, urgentes, depois o prazo mais perto. */
-const peso = (l: Lin) => (l.cor === '#ff5a5a' ? 0 : l.cor === '#ff9b4d' ? 1 : l.cor === '#4FB3F2' ? 2 : 3)
+const peso = (l: Lin) => (l.cor === 'var(--alerta)' ? 0 : l.cor === 'var(--ouro)' ? 1 : l.cor === 'var(--acento)' ? 2 : 3)
 const ordenarLin = (ls: Lin[]) => [...ls].sort((a, b) => peso(a) - peso(b))
 function ha(ms: number, agora: number) {
   const m = Math.max(1, Math.round((agora - ms) / 60e3))
@@ -109,54 +123,24 @@ const pctG = (g: G) => {
   return p == null ? insp : Math.round((p + insp) / 2)
 }
 
-function Anel({ arcos, centro }: { arcos: { v: number; c: [string, string] }[]; centro: React.ReactNode }) {
-  const R = [170, 146, 122]
-  return (
-    <div className="ck-anel">
-      <svg viewBox="0 0 380 380">
-        <defs>{arcos.map((a, i) => <linearGradient key={i} id={'ckg' + i} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor={a.c[0]} /><stop offset="1" stopColor={a.c[1]} /></linearGradient>)}</defs>
-        {Array.from({ length: 60 }, (_, i) => { const t = (i / 60) * 2 * Math.PI, r2 = i % 5 ? 182 : 178; return <line key={i} x1={190 + 186 * Math.sin(t)} y1={190 - 186 * Math.cos(t)} x2={190 + r2 * Math.sin(t)} y2={190 - r2 * Math.cos(t)} stroke="rgba(168,184,208,.35)" strokeWidth="1.5" /> })}
-        {arcos.map((a, i) => {
-          if (a.v <= 0) return <circle key={i} cx="190" cy="190" r={R[i]} fill="none" stroke="rgba(255,255,255,.06)" strokeWidth="16" />
-          const C = 2 * Math.PI * R[i]
-          return (
-            <g key={i}>
-              <circle cx="190" cy="190" r={R[i]} fill="none" stroke="rgba(255,255,255,.06)" strokeWidth="16" />
-              <circle className="ck-arco" cx="190" cy="190" r={R[i]} fill="none" stroke={`url(#ckg${i})`} strokeWidth="16" strokeLinecap="round"
-                strokeDasharray={`${C * Math.max(0.005, Math.min(1, a.v))} ${C}`} transform="rotate(-90 190 190)" style={{ filter: `drop-shadow(0 0 10px ${a.c[1]})` }} />
-            </g>
-          )
-        })}
-      </svg>
-      <div className="ck-anel-c">{centro}</div>
-    </div>
-  )
-}
+/**
+ * Modelo da Sala. Dono 23/12: a linha de botões Cockpit · Mapa de calor · Clássica saiu, e os três desenhos também. A Sala tem um
+ * desenho só. Os três abaixo esperam a escolha dele: A Decisão primeiro, B Cores cheias, C Três colunas. Só no computador de
+ * testes (?emu) dá para trocar pelo endereço (&sala=A).
+ */
+type ModeloSala = 'A' | 'B' | 'C'
+const MODELO: ModeloSala = 'A'
+const modeloDeTeste = (): ModeloSala | null => { if (!import.meta.env.DEV) return null; const v = new URLSearchParams(location.search).get('sala'); return v === 'A' || v === 'B' || v === 'C' ? v : null }
 
-function Linha({ vals, cor, area = false, w = 160, h = 26, meta }: { vals: number[]; cor: string; area?: boolean; w?: number; h?: number; meta?: number }) {
-  const max = Math.max(1, ...vals, meta ?? 0)
-  const pts = vals.map((v, i) => [vals.length > 1 ? (i / (vals.length - 1)) * w : w / 2, h - 4 - (v / max) * (h - 8)])
-  const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ')
-  const id = 'ckl' + cor.slice(1)
-  const ult = pts[pts.length - 1]
-  return (
-    <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" className="ck-linha">
-      <defs><linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={cor} stopOpacity=".45" /><stop offset="1" stopColor={cor} stopOpacity="0" /></linearGradient></defs>
-      {area && <path d={`${d} L${ult[0]} ${h} L${pts[0][0]} ${h}Z`} fill={`url(#${id})`} />}
-      {meta != null && <line x1="0" x2={w} y1={h - 4 - (meta / max) * (h - 8)} y2={h - 4 - (meta / max) * (h - 8)} stroke="rgba(217,166,55,.55)" strokeDasharray="5 6" vectorEffect="non-scaling-stroke" />}
-      <path d={d} fill="none" stroke={cor} strokeWidth={area ? 3 : 2} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" style={{ filter: `drop-shadow(0 0 6px ${cor})` }} />
-    </svg>
-  )
-}
-
-export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true, todas = false }: { itens: Item[]; membros: Membro[]; marca: string; nomeOrg: string; gabinete: boolean; cheia?: boolean; todas?: boolean }) {
+export function Sala({ eu, itens, membros, reunioes, nomeOrg, gabinete, area, cheia = true, todas = false }: { eu: Membro; itens: Item[]; membros: Membro[]; reunioes: Reuniao[]; nomeOrg: string; gabinete: boolean; /** área dos dados de quem vê (null = o lugar inteiro) */ area: string | null; cheia?: boolean; todas?: boolean }) {
+  const modelo = modeloDeTeste() ?? MODELO
+  const espelho = Boolean(useEspelho().espelho)
   const [agora, setAgora] = useState(Date.now())
   const [secs, setSecs] = useState<{ org: string; nome: string }[]>([])
   const [outros, setOutros] = useState<Record<string, Item[]>>({})
   const [chs, setChs] = useState<Record<string, Ch[]>>({})
   const [vis, setVis] = useState<Record<string, Vis[]>>({})
   const [unid, setUnid] = useState<Record<string, Record<string, string>>>({})
-  const [periodo, setPeriodo] = useState<'hoje' | '7' | '30'>('hoje')
   const [det, setDet] = useState<Det | null>(null)
   // reuniões acontecendo agora e agenda oficial do Chefe (topo da Sala)
   const [reus, setReus] = useState<Reuniao[]>([])
@@ -214,20 +198,6 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true, t
     document.head.appendChild(l)
   }, [])
 
-  // palco 1920×1080 que cabe em qualquer tela
-  const caixa = useRef<HTMLDivElement>(null)
-  const [esc, setEsc] = useState(0.5)
-  // 2 experiências novas da Sala (aprovadas em 01/12) + a clássica; cada aparelho guarda a sua
-  const [modelo, setModeloSala] = useState<'cockpit' | 'calor' | 'classica'>(() => { try { const v = localStorage.getItem('nt-sala-modelo'); return v === 'calor' || v === 'classica' ? v : 'cockpit' } catch { return 'cockpit' } })
-  const trocarModelo = (m: 'cockpit' | 'calor' | 'classica') => { setModeloSala(m); try { localStorage.setItem('nt-sala-modelo', m) } catch { /* */ } }
-  // celular e tablet em pé: em vez de encolher o palco de 1920×1080, os blocos descem um embaixo do outro
-  const [movel, setMovel] = useState(false)
-  useLayoutEffect(() => {
-    const el = caixa.current; if (!el) return
-    const medir = () => { setEsc(Math.min(el.clientWidth / 1920, el.clientHeight / 1080)); setMovel(el.clientWidth < 900) }
-    medir(); const ro = new ResizeObserver(medir); ro.observe(el); return () => ro.disconnect()
-  }, [])
-
   const d = useMemo(() => {
     // o que é do Chefe (comandos, monitoramentos e o que ele acompanha) fica separado dos chamados da equipe
     const uid = auth.currentUser?.uid
@@ -251,18 +221,16 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true, t
       ...orgs.flatMap((o) => itensDe(o).filter((i) => !fechado(i)).map((i) => linItem(i, o, agora, secDe(o)))),
       ...todosCh.filter(chAberto).map((c) => linCh(c, agora, secDe(c.org))),
     ])
-    const urgLin = abertosLin.filter((l) => l.t.startsWith('🔴'))
+    const urgLin = abertosLin.filter((l) => l.urg)
     const chResLin = todosCh.filter((c) => c.status === 'resolvido').sort((a, b) => (b.resolvido_em ?? 0) - (a.resolvido_em ?? 0)).map((c) => linCh(c, agora, secDe(c.org)))
     const nomeUnid = (v: Vis) => unid[v.org]?.[String(v.unit_id)] || 'Unidade ' + v.unit_id
     const linVis = (v: Vis): Lin => {
       const r = (v.rooms ?? []).filter((a) => a.situacao)
       const pe = r.filter((a) => a.situacao === 'Péssimo').length, rg = r.filter((a) => a.situacao === 'Regular').length
       return { t: nomeUnid(v), s: [dataC(Date.parse(v.inspected_on + 'T12:00:00Z')), `${r.length} ambientes`, pe ? `${pe} péssimo${pe > 1 ? 's' : ''}` : '', rg ? `${rg} regular${rg > 1 ? 'es' : ''}` : '', secDe(v.org)].filter(Boolean).join(' · '),
-        cor: pe ? '#ff5a5a' : rg ? '#D9A637' : '#4fe3a1', fora: OP + '#painel' }
+        cor: pe ? 'var(--alerta)' : rg ? 'var(--ouro)' : 'var(--ok)', fora: OP + '#painel' }
     }
     const pct = pctG(geral)
-    const chRes = todosCh.filter((c) => c.status === 'resolvido').length
-    const taxaCh = todosCh.length ? chRes / todosCh.length : 0
     const totalUnid = orgs.reduce((n, o) => n + Object.keys(unid[o] ?? {}).length, 0)
     const inspMes = new Set(todasVis.filter((v) => v.status === 'completed' && v.inspected_on?.startsWith(mes)).map((v) => v.org + v.unit_id)).size
     const taxaInsp = totalUnid ? inspMes / totalUnid : 0
@@ -273,11 +241,9 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true, t
       ...todosCh.filter((c) => c.status === 'resolvido' && c.resolvido_em).map((c) => ({ em: c.resolvido_em!, lin: linCh(c, agora, secDe(c.org)), dur: c.aberto_em ? c.resolvido_em! - c.aberto_em : 0 })),
     ].sort((a, b) => b.em - a.em)
     const entregas = entregasR.map((e) => e.em)
-    const entregasMesLin = entregasR.filter((e) => diaDe(e.em).startsWith(mes)).map((e) => e.lin)
     const entregasMes = entregas.filter((t) => diaDe(t).startsWith(mes)).length
     const dias = (n: number) => Array.from({ length: n }, (_, k) => diaDe(agora - (n - 1 - k) * 86400e3))
     const porDia = (lista: number[], n: number) => { const ds = dias(n); return ds.map((x) => lista.filter((t) => diaDe(t) === x).length) }
-    const inspDias = (n: number) => dias(n).map((x) => todasVis.filter((v) => v.status === 'completed' && v.inspected_on === x).length)
     const inspHojeV = todasVis.filter((v) => v.status === 'completed' && v.inspected_on === hoje)
     const inspHoje = inspHojeV.length
     const inspHojeLin = inspHojeV.map(linVis)
@@ -285,9 +251,9 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true, t
     const unidLin: Lin[] = []
     for (const o of orgs) for (const [k, nome] of Object.entries(unid[o] ?? {})) {
       const v = todasVis.filter((x) => x.org === o && String(x.unit_id) === k && x.status === 'completed').sort((a, b) => b.inspected_on.localeCompare(a.inspected_on))[0]
-      unidLin.push(v && v.inspected_on.startsWith(mes) ? linVis(v) : { t: nome, s: [v ? 'última inspeção ' + dataC(Date.parse(v.inspected_on + 'T12:00:00Z')) : 'nunca inspecionada', 'falta inspecionar este mês', secDe(o)].filter(Boolean).join(' · '), cor: '#8FA6CC', fora: OP + '#inicio' })
+      unidLin.push(v && v.inspected_on.startsWith(mes) ? linVis(v) : { t: nome, s: [v ? 'última inspeção ' + dataC(Date.parse(v.inspected_on + 'T12:00:00Z')) : 'nunca inspecionada', 'falta inspecionar este mês', secDe(o)].filter(Boolean).join(' · '), cor: 'var(--suave)', fora: OP + '#inicio' })
     }
-    unidLin.sort((a, b) => (a.cor === '#8FA6CC' ? 1 : 0) - (b.cor === '#8FA6CC' ? 1 : 0))
+    unidLin.sort((a, b) => (a.cor === 'var(--suave)' ? 1 : 0) - (b.cor === 'var(--suave)' ? 1 : 0))
 
     // tempo médio de resolução (últimos 30 dias)
     const janela = agora - 30 * 86400e3
@@ -296,30 +262,11 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true, t
       ...todosItens.filter((i) => i.status === 'resolvido' && fim(i) > janela).map((i) => fim(i) - i.criado_em),
     ].filter((t) => t > 0)
     const media = tempos.length ? tempos.reduce((a, b) => a + b, 0) / tempos.length : 0
-    const tempoLin = entregasR.filter((e) => e.em > janela && e.dur > 0).sort((a, b) => b.dur - a.dur).map((e) => ({ ...e.lin, s: 'levou ' + duracao(e.dur) + ' · ' + e.lin.s }))
-    const mediaDias = dias(7).map((x) => {
-      const ts = todosCh.filter((c) => c.status === 'resolvido' && c.aberto_em && c.resolvido_em && diaDe(c.resolvido_em) === x).map((c) => c.resolvido_em! - c.aberto_em!)
-      return ts.length ? ts.reduce((a, b) => a + b, 0) / ts.length : 0
-    })
 
-    // gráfico
-    let serie: number[], rotulos: string[]
-    if (periodo === 'hoje') {
-      const hs = Array.from({ length: 13 }, (_, k) => k + 7)
-      const deHoje = entregas.filter((t) => diaDe(t) === hoje)
-      const hAgora = horaDe(agora)
-      serie = hs.filter((h) => h <= Math.max(7, hAgora)).map((h) => deHoje.filter((t) => (h === 7 ? horaDe(t) <= 7 : h === 19 ? horaDe(t) >= 19 : horaDe(t) === h)).length)
-      rotulos = hs.filter((_, k) => k % 2 === 0).map((h) => h + 'h')
-    } else {
-      const n = periodo === '7' ? 7 : 30
-      serie = porDia(entregas, n)
-      rotulos = dias(n).filter((_, k) => n === 7 || k % 5 === 0 || k === n - 1).map((x) => x.slice(8) + '/' + x.slice(5, 7))
-    }
-    const totalSerie = serie.reduce((a, b) => a + b, 0)
-    const desde = periodo === 'hoje' ? hoje : dias(periodo === '7' ? 7 : 30)[0]
-    const serieLin = entregasR.filter((e) => diaDe(e.em) >= desde).map((e) => ({ ...e.lin, s: (periodo === 'hoje' ? `${String(horaDe(e.em)).padStart(2, '0')}h · ` : '') + e.lin.s }))
-    const mediaSerie = serie.length ? totalSerie / serie.length : 0
-    const colunasGrafico = periodo === 'hoje' ? 13 : serie.length
+    // entregas dos últimos 7 dias
+    const serie = porDia(entregas, 7), rotulos = dias(7).map((x) => x.slice(8) + '/' + x.slice(5, 7))
+    const totalSerie = serie.reduce((x, y) => x + y, 0), desde = dias(7)[0]
+    const serieLin = entregasR.filter((e) => diaDe(e.em) >= desde).map((e) => e.lin)
 
     // grupos: secretarias (Prefeitura) ou setores + unidades (Secretaria)
     const grupos: G[] = []
@@ -352,23 +299,21 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true, t
       grupos.push(...m.values())
     }
     const gargalos = grupos.filter((g) => g.urgentes + g.atrasados > 0).sort((a, b) => b.urgentes * 2 + b.atrasados - (a.urgentes * 2 + a.atrasados)).slice(0, 4)
-    const maxGar = Math.max(1, ...gargalos.map((g) => g.urgentes * 2 + g.atrasados))
-    const ordenado = [...grupos].map((g) => ({ g, p: pctG(g) })).sort((a, b) => b.p - a.p || b.g.resolvidos - a.g.resolvidos)
-    const melhores = ordenado.slice(0, 3)
-    const piores = ordenado.length > 3 ? [...ordenado].reverse().slice(0, Math.min(3, ordenado.length - 3)) : []
+    const grupos_ = grupos.map((g) => ({ g, p: pctG(g) })).sort((a, b) => a.p - b.p || b.g.atrasados - a.g.atrasados)
+    const travando = grupos_.filter(({ g }) => g.urgentes + g.atrasados > 0).sort((a, b) => b.g.urgentes * 2 + b.g.atrasados - (a.g.urgentes * 2 + a.g.atrasados))
 
     // acontecendo agora
     const evs: Ev[] = []
     const sec = (org: string) => (prefeitura ? ` · ${nomeDe(org)}` : '')
     for (const c of todosCh) {
       const lin = linCh(c, agora, secDe(c.org))
-      if (c.status === 'resolvido' && c.resolvido_em) evs.push({ em: c.resolvido_em, cor: '#4fe3a1', t: `Chamado resolvido · ${c.unidade_nome ?? ''}${c.ambiente ? ', ' + c.ambiente : ''}`, s: c.resolvido_por_nome ?? '', lin })
-      if (c.aberto_em) evs.push({ em: c.aberto_em, cor: c.prioridade === 'Urgente' ? '#ff5a5a' : '#4FB3F2', t: `${c.prioridade === 'Urgente' ? 'Novo urgente' : 'Novo chamado'} · ${c.unidade_nome ?? ''}${c.ambiente ? ', ' + c.ambiente : ''}`, s: (c.categoria_problema ?? '') + sec(c.org), lin })
+      if (c.status === 'resolvido' && c.resolvido_em) evs.push({ em: c.resolvido_em, cor: 'var(--ok)', t: `Chamado resolvido · ${c.unidade_nome ?? ''}${c.ambiente ? ', ' + c.ambiente : ''}`, s: c.resolvido_por_nome ?? '', lin })
+      if (c.aberto_em) evs.push({ em: c.aberto_em, cor: c.prioridade === 'Urgente' ? 'var(--alerta)' : 'var(--acento)', t: `${c.prioridade === 'Urgente' ? 'Novo urgente' : 'Novo chamado'} · ${c.unidade_nome ?? ''}${c.ambiente ? ', ' + c.ambiente : ''}`, s: (c.categoria_problema ?? '') + sec(c.org), lin })
     }
     for (const o of orgs) for (const i of itensDe(o)) {
       const lin = linItem(i, o, agora, secDe(o))
-      if (i.status === 'resolvido' && fim(i)) evs.push({ em: fim(i), cor: '#4fe3a1', t: `Entregue · ${i.titulo}`, s: (i.fechamento?.nome ?? i.responsavel_nome ?? '') + sec(o), lin })
-      evs.push({ em: i.criado_em, cor: i.nivel === 'urgente' ? '#ff5a5a' : '#4FB3F2', t: `${i.nivel === 'urgente' ? 'Urgente' : i.tipo === 'comando' ? 'Novo comando' : 'Nova tarefa'} · ${i.titulo}`, s: i.criador_nome + sec(o), lin })
+      if (i.status === 'resolvido' && fim(i)) evs.push({ em: fim(i), cor: 'var(--ok)', t: `Entregue · ${i.titulo}`, s: (i.fechamento?.nome ?? i.responsavel_nome ?? '') + sec(o), lin })
+      evs.push({ em: i.criado_em, cor: i.nivel === 'urgente' ? 'var(--alerta)' : 'var(--acento)', t: `${i.nivel === 'urgente' ? 'Urgente' : i.tipo === 'comando' ? 'Novo comando' : 'Nova tarefa'} · ${i.titulo}`, s: i.criador_nome + sec(o), lin })
     }
     // inspeções concluídas entram no feed: a data da visita vira o horário de referência (12h)
     for (const v of todasVis) {
@@ -376,32 +321,29 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true, t
       const em = Date.parse(`${v.inspected_on}T12:00:00-03:00`)
       if (!isFinite(em) || em < agora - 7 * 86400e3) continue
       const nome_ = unid[v.org]?.[String(v.unit_id)] ?? 'unidade ' + v.unit_id
-      evs.push({ em, cor: '#B98BFF', t: `Inspeção concluída · ${nome_}`, s: '', lin: { t: nome_, s: 'inspecionada em ' + v.inspected_on.split('-').reverse().join('/') } })
+      evs.push({ em, cor: 'var(--acento)', t: `Inspeção concluída · ${nome_}`, s: '', lin: { t: nome_, s: 'inspecionada em ' + v.inspected_on.split('-').reverse().join('/') } })
     }
     evs.sort((a, b) => b.em - a.em)
 
-    // galeria: chamados resolvidos com foto antes e depois
-    const fotos = todosCh.filter((c) => c.status === 'resolvido' && c.foto_antes?.url && c.foto_depois?.url).sort((a, b) => (b.resolvido_em ?? 0) - (a.resolvido_em ?? 0)).slice(0, 3)
-
     return {
-      pct, atrasados: geral.atrasados, urgentes: geral.urgentes, taxaCh, taxaInsp, inspMes, totalUnid,
-      inspHoje, inspSerie: inspDias(10), entregasMes, entregasSerie: porDia(entregas, 10), media, mediaDias,
-      equipeLin, equipeAtr, abertosLin, urgLin, chResLin, inspHojeLin, unidLin, entregasMesLin, tempoLin, serieLin, abertos: geral.abertos,
-      serie, rotulos, totalSerie, mediaSerie, colunasGrafico, gargalos, maxGar, melhores, piores, evs: evs.slice(0, 4), evs8: evs.slice(0, 8), fotos, grupos: ordenado,
+      pct, atrasados: geral.atrasados, urgentes: geral.urgentes, abertos: geral.abertos, taxaInsp, inspMes, totalUnid, inspHoje, inspHojeLin, unidLin,
+      chAbertos: todosCh.filter(chAberto).length, chUrgentes: todosCh.filter((c) => chAberto(c) && c.prioridade === 'Urgente').length,
+      chLin: [...ordenarLin(todosCh.filter(chAberto).map((c) => linCh(c, agora, secDe(c.org)))), ...chResLin],
+      entregasMes, entregasSerie: porDia(entregas, 10), media, equipeLin, equipeAtr, abertosLin, urgLin,
+      serie, rotulos, totalSerie, serieLin, gargalos, travando, grupos: grupos_, evs: evs.slice(0, 12),
     }
-  }, [agora, itens, membros, outros, chs, vis, unid, periodo, prefeitura, secs, orgs.join()])
+  }, [agora, itens, membros, outros, chs, vis, unid, prefeitura, secs, orgs.join()])
 
   useEffect(() => definirNumeros([
-    { rotulo: 'Ritmo de execução', numero: d.pct, sufixo: '%', cor: '#4FB3F2', texto: d.atrasados ? `${d.atrasados} atrasado${d.atrasados > 1 ? 's' : ''} agora` : 'nenhum atrasado' },
-    { rotulo: 'Entregas no mês', numero: d.entregasMes, cor: '#4fe3a1', texto: 'comandos e tarefas resolvidos', serie: d.entregasSerie },
-    { rotulo: d.gargalos[0] ? 'Gargalo nº 1' : 'Urgentes agora', numero: d.gargalos[0] ? d.gargalos[0].urgentes + d.gargalos[0].atrasados : d.urgentes, cor: '#ff7b7b', texto: d.gargalos[0] ? `${d.gargalos[0].nome} · ${d.gargalos[0].detalhe}` : 'nada urgente parado' },
+    { rotulo: 'Ritmo de execução', numero: d.pct, sufixo: '%', cor: 'var(--acento)', texto: d.atrasados ? `${d.atrasados} atrasado${d.atrasados > 1 ? 's' : ''} agora` : 'nenhum atrasado' },
+    { rotulo: 'Entregas no mês', numero: d.entregasMes, cor: 'var(--ok)', texto: 'comandos e tarefas resolvidos', serie: d.entregasSerie },
+    { rotulo: d.gargalos[0] ? 'Gargalo nº 1' : 'Urgentes agora', numero: d.gargalos[0] ? d.gargalos[0].urgentes + d.gargalos[0].atrasados : d.urgentes, cor: 'var(--alerta)', texto: d.gargalos[0] ? `${d.gargalos[0].nome} · ${d.gargalos[0].detalhe}` : 'nada urgente parado' },
   ]), [d.pct, d.atrasados, d.entregasMes, d.urgentes, d.gargalos[0]?.nome])
 
   const relogio = new Date(agora - FUSO)
   const hora = `${String(relogio.getUTCHours()).padStart(2, '0')}:${String(relogio.getUTCMinutes()).padStart(2, '0')}`
   const data = new Date(agora).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio', weekday: 'long', day: 'numeric', month: 'long' })
   const fmt = (n: number) => numBR(n)
-  const corGar = (k: number) => (['#ff5a5a', '#ff9b4d', '#D9A637', '#D9A637'] as const)[k]
   const quem = prefeitura ? cargoChefe() : 'Secretário(a)'
   /** Tudo na Sala é tocável: abre o painel de detalhe por cima. */
   const toque = (abrir: () => Det) => ({
@@ -410,17 +352,19 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true, t
     onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); setDet(abrir()) } },
   })
   const hhmm = (ms: number) => { const x = new Date(ms - FUSO); return `${String(x.getUTCHours()).padStart(2, '0')}:${String(x.getUTCMinutes()).padStart(2, '0')}` }
-  const emReuniao = reus.filter((r) => r.status === 'ativa')
+  const { agora: reuAgora, esquecidas } = separarReunioes(reus, agora)
   const [aviso, setAviso] = useState<{ t: string; k: number; tom: 'reuniao' | 'atraso' | 'urgente' | 'ritmo' | 'fim' } | null>(null)
+  const abriu = useRef(Date.now())
   const antes = useRef<{ atr: number; urg: number; ids: string[]; pct: number; nomes: Record<string, string> } | null>(null)
   // roda a cada atualização da sala (sem lista de dependências), para nenhuma mudança passar despercebida
   useEffect(() => {
-    const ids = emReuniao.map((x) => x.id)
-    const nomes = Object.fromEntries(emReuniao.map((x) => [x.id, x.assunto]))
+    const ids = reuAgora.map((x) => x.id)
+    const nomes = Object.fromEntries(reuAgora.map((x) => [x.id, x.assunto]))
     const atual = { atr: d.atrasados, urg: d.urgentes, ids, pct: d.pct, nomes }
     const p = antes.current
     antes.current = atual
-    if (!p) return
+    // enquanto a Sala ainda está lendo o banco, o que chega não é novidade
+    if (!p || Date.now() - abriu.current < 15000) return
     const novas = ids.filter((i) => !p.ids.includes(i))
     const saiu = p.ids.filter((i) => !ids.includes(i))
     let msg = '', tom: 'reuniao' | 'atraso' | 'urgente' | 'ritmo' | 'fim' | null = null
@@ -435,13 +379,13 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true, t
   useEffect(() => { if (!aviso) return; const t = setTimeout(() => setAviso(null), 120000); return () => clearTimeout(t) }, [aviso?.k])
   const hojeS = diaDe(agora)
   const agendaHoje = [
-    ...agendaOf.filter((c) => diaDe(c.quando) === hojeS && c.quando > agora - 3600e3).map((c) => ({ em: c.quando, lin: { t: `${hhmm(c.quando)} · ${c.titulo}`, s: [c.tipo, c.local].filter(Boolean).join(' · '), cor: '#D9A637', ir: '#reunioes' } as Lin })),
-    ...reus.filter((r) => r.status === 'agendada' && diaDe(r.quando) === hojeS && r.quando > agora - 3600e3).map((r) => ({ em: r.quando, lin: { t: `${hhmm(r.quando)} · ${r.assunto}`, s: ['Reunião', r.local || (r.link ? 'online' : ''), r.criador_nome].filter(Boolean).join(' · '), cor: '#4FB3F2', ir: '#reuniao/' + r.id } as Lin })),
+    ...agendaOf.filter((c) => diaDe(c.quando) === hojeS && c.quando > agora - 3600e3).map((c) => ({ em: c.quando, lin: { t: `${hhmm(c.quando)} · ${c.titulo}`, s: [c.tipo, c.local].filter(Boolean).join(' · '), cor: 'var(--ouro)', ir: '#reunioes' } as Lin })),
+    ...reus.filter((r) => r.status === 'agendada' && diaDe(r.quando) === hojeS && r.quando > agora - 3600e3).map((r) => ({ em: r.quando, lin: { t: `${hhmm(r.quando)} · ${r.assunto}`, s: ['Reunião', r.local || (r.link ? 'online' : ''), r.criador_nome].filter(Boolean).join(' · '), cor: 'var(--acento)', ir: '#reuniao/' + r.id } as Lin })),
   ].sort((a, b) => a.em - b.em)
   const linReuniao = (r: Reuniao): Lin => {
     const ps = Object.entries(r.participantes ?? {}).filter(([, p]) => p.status !== 'recusado')
     const equipes = [...new Set(ps.map(([id]) => membros.find((m) => m.id === id)?.setor_nome).filter(Boolean))]
-    return { t: r.assunto, s: [`desde ${hhmm(r.quando)}`, `${ps.length} pessoa${ps.length === 1 ? '' : 's'}`, equipes.join(', '), r.criador_nome].filter(Boolean).join(' · '), cor: '#ff5a5a', ir: '#reuniao/' + r.id }
+    return { t: r.assunto, s: [`desde ${hhmm(r.quando)}`, `${ps.length} pessoa${ps.length === 1 ? '' : 's'}`, equipes.join(', '), r.criador_nome].filter(Boolean).join(' · '), cor: 'var(--alerta)', ir: '#reuniao/' + r.id }
   }
   const caixaSe = (f: string, t: string) => (prefeitura ? [] : [{ t, ir: '#caixa/' + f }])
   const detAbertos = (): Det => ({ titulo: 'Em aberto agora', sub: `${d.abertosLin.length} demandas · ${d.atrasados} atrasada${d.atrasados === 1 ? '' : 's'} · ${d.urgentes} urgente${d.urgentes === 1 ? '' : 's'}`, linhas: d.abertosLin, vazio: 'Nada em aberto agora.', atalhos: [...caixaSe('atrasados', 'Ver atrasados em Demandas'), ...caixaSe('abertos', 'Ver tudo em Demandas')] })
@@ -451,7 +395,33 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true, t
     linhas: [...(g.insp ? [{ ...g.insp, t: 'Última inspeção · ' + g.insp.t }] : []), ...ordenarLin(g.lin)], vazio: 'Sem demandas.',
   })
 
-  const NOMES: Record<string, string> = { ritmo: 'Ritmo de execução', kpi1: 'Inspeções hoje', kpi2: 'Entregas no mês', kpi3: 'Tempo de resolução', graf: 'Entregas', gar: 'Gargalos', rank: 'Ranking', feed: 'Acontecendo agora', gal: 'Galeria' }
+  const detChamados = (): Det => ({ titulo: 'Chamados das unidades', sub: `${d.chAbertos} em aberto · ${d.chUrgentes} urgente${d.chUrgentes === 1 ? '' : 's'}`, linhas: d.chLin, vazio: 'Nenhum chamado.', atalhos: [{ t: 'Abrir Chamados no Time Resolve', ir: LINK_CHAMADOS }] })
+  const detCampo = (): Det => ({ titulo: 'Unidades inspecionadas no mês', sub: `${d.inspMes} de ${d.totalUnid}`, linhas: d.unidLin, vazio: 'Nenhuma unidade cadastrada.', atalhos: [{ t: 'Abrir o Time em Campo', ir: OP + '#painel' }] })
+
+  // o que entrou no Nosso Time depois da Sala antiga: Central da gestão, Acompanho, dados públicos, avisos e cobranças
+  const topo = todas || ['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(eu.tipo)
+  useVigiaCentral(temCentral(eu), area, itens, reunioes)
+  const g = useGestaoDaSala(topo, itens, area)
+  const paginas = useMemo(() => new Set(fontesDados(area).map((f) => f.id)), [area])
+  const resumo = (useResumo() ?? []).filter((i) => paginas.has(i.pagina))
+  const avisosR = useAlertas(topo, nomeOrg), avisosS = useAlertas(topo, nomeOrg, 'alertas_saude')
+  const novosAlertas = [...avisosR, ...avisosS].filter((a) => !a.cientes?.[eu.id])
+  const cobr = (useMinhasCobrancas() ?? []).filter((c) => !c.encerrada_em)
+  const contaC = (e: EstadoCobranca) => cobr.filter((c) => c.r.estado === e).length
+  const PIOR = { pes: 0, reg: 1, bom: 2 }
+  const acomp = Object.values(cfgP.central ?? {}).sort((a, b) => Number(mudouDesdeVisto(b)) - Number(mudouDesdeVisto(a)) || PIOR[a.ultimo?.e ?? 'reg'] - PIOR[b.ultimo?.e ?? 'reg'] || ordemCentral(a, b))
+  type Pede = { t: string; s: string; de: string; e: EstadoSala; ir?: string; fora?: string }
+  const pede = intercalar<Pede>([
+    g.decisoes.map((x) => ({ t: x.titulo, s: x.porque, de: 'Gestão', e: x.x.l.e, ir: rotaItem(x.x.i) })),
+    d.abertosLin.filter((l) => l.cor === 'var(--alerta)' || l.urg).map((l) => ({ t: l.t, s: (l.s ?? '').replace(/^(Comando|Tarefa) · /, '').replace(/^Em (aberto|andamento) · /, ''), de: l.fora ? 'Campo' : 'Comando', e: l.cor === 'var(--alerta)' ? 'pes' : 'reg', ir: l.ir, fora: l.ir ? undefined : l.fora })),
+    resumo.filter((i) => i.tom === 'ruim' || i.tom === 'atencao').map((i) => ({ t: `${i.nome}: ${i.mostra}`, s: i.forte, de: 'Dado público', e: i.tom === 'ruim' ? 'pes' : 'reg', ir: '#dados/' + i.pagina })),
+    novosAlertas.filter(alertaRuim).map((a) => ({ t: a.titulo, s: a.texto ?? `aviso de ${a.data}`, de: 'Aviso', e: 'pes', ir: '#dados/' + (paginas.has(a.fonte) ? a.fonte : '') })),
+    acomp.filter((c) => mudouDesdeVisto(c) && c.ultimo?.e === 'pes').map((c) => ({ t: `${c.nome}: ${c.ultimo!.txt}`, s: `era ${c.visto?.txt}`, de: 'Acompanho', e: 'pes', ir: '#painel/central/acompanho/' + c.id })),
+    cobr.filter((c) => c.r.estado === 'piorou').map((c) => ({ t: `${c.nome} piorou depois da cobrança`, s: c.r.frase, de: 'Cobrança', e: 'pes', ir: '#cobrancas' })),
+    esquecidas.map((r) => ({ t: `Encerrar a reunião "${r.assunto}"`, s: `aberta ${ha(r.quando, agora)}`, de: 'Reunião', e: 'reg', ir: '#reuniao/' + r.id })),
+  ])
+
+  const NOMES: Record<string, string> = { dec: 'Precisa de você', ges: 'Central da gestão', age: 'Agenda', ritmo: 'Comandos e tarefas', gar: 'Onde está travando', dad: 'Dados públicos', aco: 'Acompanho', cam: 'Time em Campo', graf: 'Entregas', feed: 'Acontecendo' }
   const padraoNo = async (slot: string) => {
     if (await senhaDoPainel(`Tirar "${fxDe(slot)?.titulo ?? ''}" deste espaço da Sala e voltar ao padrão (${NOMES[slot]}).`)) mudarPainel((c) => { const x = { ...(c.sala ?? {}) }; delete x[slot]; return { ...c, sala: x, sala_max: c.sala_max === slot ? undefined : c.sala_max } })
   }
@@ -463,103 +433,134 @@ export function Sala({ itens, membros, marca, nomeOrg, gabinete, cheia = true, t
     padrao: (slot) => void padraoNo(slot), maximizar: (slot) => mudarPainel((c) => ({ ...c, sala_max: slot })) }
   const maxFx = cfgP.sala_max ? fxDe(cfgP.sala_max) : undefined
   return (
-    <SalaCtx.Provider value={ctx}><div className={'ck-caixa' + (cheia ? ' cheia' : '') + (movel ? ' movel' : '') + (modelo !== 'classica' ? ' sx-on' : '')} ref={caixa}>
-      {/* B2-19: relatório da Sala de Comando (todos os comandos e chamados que a Sala mostra) */}
-      <div className="sx-rel"><BotaoRelatorio rotulo={<><Icone n="documento" t={15} /> Relatório</>} gerar={(desde) => relatorioItens([...itens, ...Object.values(outros).flat()], desde, 'Relatório da Sala de Comando', nomeOrg)} /></div>
-      {/* No Cockpit o aviso passa dentro do cartão "Agora"; a faixa de cima fica só na Clássica e no Mapa de calor */}
-      {aviso && modelo !== 'cockpit' && <div key={aviso.k} className={'sx-aviso sx-aviso-topo tom-' + aviso.tom} role="status" aria-live="polite"><span className="sx-vivo"><i />AGORA</span><div className="sx-letreiro"><b>{aviso.t}</b></div></div>}
-      {modelo !== 'classica' ? <SalaNova modelo={modelo} d={d} agora={agora} hora={hora} data={data} quem={quem} marca={logoEscuro} nomeOrg={prefeitura ? 'Gabinete' : nomeOrg} prefeitura={prefeitura} aviso={modelo === 'cockpit' ? aviso : null} emReuniao={emReuniao} agendaHoje={agendaHoje} toque={toque} detAbertos={detAbertos} detUrg={detUrg} detGrupo={detGrupo} /> :
-      <div className="ck" style={movel ? undefined : { transform: `translate(-50%,-50%) scale(${esc})` }}>
-        <div className="ck-top">
-          <div className="ck-marca"><img src={logoEscuro} alt="Nosso Time" /><div className="ck-sep" /><div className="ck-org">Nosso Time{!prefeitura && nomeOrg.toLocaleLowerCase('pt-BR').includes(marca.toLocaleLowerCase('pt-BR')) ? '' : ' ' + marca}<small>{prefeitura ? 'Gabinete' : nomeOrg} · Sala de Comando · {quem}</small></div></div>
-          <div className="ck-meio">
-            <div className="ck-vivo"><span className="ck-ponto" /><span className="ck-vivo-t">AO VIVO</span></div>
-            <div className={'ck-pilula ck-clic' + (emReuniao.length ? ' quente' : '')} {...toque(() => ({ titulo: 'Em reunião agora', sub: emReuniao.length ? `${emReuniao.length} reunião${emReuniao.length > 1 ? 'ões' : ''} acontecendo` : '', linhas: emReuniao.map(linReuniao), vazio: 'Nenhuma reunião acontecendo agora.', atalhos: [{ t: 'Ver reuniões', ir: '#reunioes' }] }))}>
-              {emReuniao.length ? <><span className="ck-ponto p" />{emReuniao.length} em reunião agora</> : 'Nenhuma reunião agora'}
-            </div>
-            <div className={'ck-pilula ck-clic' + (d.equipeAtr ? ' morna' : '')} {...toque(() => ({ titulo: 'Tarefas da equipe', sub: `${d.equipeLin.length} em aberto · ${d.equipeAtr} atrasado${d.equipeAtr === 1 ? '' : 's'} · separados das prioridades do ${quem}`, linhas: d.equipeLin, vazio: 'Nenhuma tarefa da equipe em aberto.', atalhos: caixaSe('abertos', 'Ver em Demandas') }))}>
-              🛠 Equipe: <b className="n">{d.equipeLin.length}</b>{d.equipeAtr ? <> · {d.equipeAtr} atras.</> : null}
-            </div>
-            <div className="ck-pilula ck-clic" {...toque(() => ({ titulo: `Agenda do(a) ${quem} · hoje`, sub: agendaHoje.length ? `${agendaHoje.length} compromisso${agendaHoje.length > 1 ? 's' : ''}` : '', linhas: agendaHoje.map((a) => a.lin), vazio: 'Nada mais marcado para hoje.', atalhos: [{ t: 'Ver a agenda completa', ir: '#reunioes' }] }))}>
-              🗓️ {agendaHoje[0] ? <>Próximo: <b>{agendaHoje[0].lin.t}</b></> : 'Agenda livre hoje'}
-            </div>
-          </div>
-          <div className="ck-hora"><b>{hora}</b><span>{data}</span></div>
-        </div>
+    <SalaCtx.Provider value={ctx}><div className={`sl sl-${modelo}${cheia ? ' cheia' : ''}${espelho ? ' com-faixa' : ''}`}>
+      <header className="sl-top">
+        <div className="sl-marca"><img src={iconeNT} alt="" /><span><b>Sala de Comando</b><small>{prefeitura ? `Gabinete do(a) ${quem}` : nomeOrg}</small></span></div>
+        {/* dono 23/12: nada passando nem piscando na Sala. O aviso do que acabou de acontecer fica parado aqui por 2 min */}
+        <div className="sl-aviso-cx" role="status" aria-live="polite">{aviso && <span className={'sl-aviso tom-' + aviso.tom}><Icone n="alerta" t={18} />{aviso.t}</span>}</div>
+        <div className="sl-hora"><b>{hora}</b><small>{data}</small></div>
+        <nav className="sl-acoes" aria-label="Ações da Sala">
+          <a href="#painel/central"><Icone n="alvo" t={18} /><span>Central</span></a>
+          <a href="#dados"><Icone n="grafico" t={18} /><span>Dados</span></a>
+          <a href="#premium"><Icone n="demandas" t={18} /><span>Detalhes</span></a>
+          <BotaoRelatorio rotulo={<><Icone n="documento" t={18} /><span>Relatório</span></>} gerar={(desde) => relatorioItens([...itens, ...Object.values(outros).flat()], desde, 'Relatório da Sala de Comando', nomeOrg)} />
+          <button className={editando ? 'on' : ''} aria-pressed={editando} onClick={() => setEditando(!editando)}><Icone n={editando ? 'ok' : 'lapis'} t={18} /><span>{editando ? 'Pronto' : 'Editar'}</span></button>
+          {!cheia && <a href="#telao"><Icone n="tela-cheia" t={18} /><span>Tela cheia</span></a>}
+          <a href={cheia ? '#sala' : '#painel'}><Icone n="fechar" t={18} /><span>Sair</span></a>
+        </nav>
+      </header>
 
-        <Espaco slot="ritmo" className="ck-vidro ck-ritmo ck-clic" extra={toque(detAbertos)}>
-          <div className="ck-lbl">Ritmo de execução</div>
-          <Anel
-            arcos={[{ v: d.pct / 100, c: ['#1F4FD1', '#4FB3F2'] }, { v: d.taxaCh, c: ['#18a36a', '#4fe3a1'] }, { v: d.taxaInsp, c: ['#b5841f', '#f3d27a'] }]}
-            centro={<><b>{d.pct}<sup>%</sup></b><span>no prazo</span>{d.atrasados ? <i className="mal">{d.atrasados} atrasado{d.atrasados > 1 ? 's' : ''}</i> : <i>nenhum atrasado</i>}</>}
-          />
-          <div className="ck-leg"><span className="ck-clic" {...toque(detAbertos)}><em style={{ background: '#4FB3F2' }} />No prazo</span><span className="ck-clic" {...toque(() => ({ titulo: 'Chamados resolvidos', sub: `${Math.round(d.taxaCh * 100)}% dos chamados das unidades`, linhas: d.chResLin, vazio: 'Nenhum chamado resolvido ainda.', atalhos: [{ t: 'Abrir Chamados no Time Resolve', ir: LINK_CHAMADOS }] }))}><em style={{ background: '#4fe3a1' }} />Chamados resolvidos {Math.round(d.taxaCh * 100)}%</span><span className="ck-clic" {...toque(() => ({ titulo: 'Unidades inspecionadas no mês', sub: `${d.inspMes} de ${d.totalUnid}`, linhas: d.unidLin, vazio: 'Nenhuma unidade cadastrada.', atalhos: [{ t: 'Abrir o Time em Campo', ir: OP + '#painel' }] }))}><em style={{ background: '#D9A637' }} />Unidades inspecionadas {d.inspMes}/{d.totalUnid}</span></div>
+      <main className="sl-grade">
+        {modelo === 'C' && <><h2 className="sl-faixa f1"><Icone n="relogio" t={20} />Agora</h2><h2 className="sl-faixa f2"><Icone n="alvo" t={20} />Gestão</h2><h2 className="sl-faixa f3"><Icone n="grafico" t={20} />Dados e campo</h2></>}
+
+        <Espaco slot="dec" ic="alvo" t="Precisa de você" n={pede.length || undefined} abrir={() => setDet({ titulo: 'Precisa de você', sub: 'gestão, comandos, dados públicos, reuniões e cobranças', linhas: pede.map((p) => ({ t: p.t, s: `${p.de} · ${p.s}`, cor: COR_E[p.e], ir: p.ir, fora: p.fora })), vazio: 'Nada pede você agora.' })}>
+          {pede.length ? <div className="sl-l">{pede.map((p, k) => (
+            <a key={k} className={'sl-p e-' + p.e} href={p.ir ?? p.fora} {...(p.fora ? { target: '_blank', rel: 'noopener noreferrer' } : {})}><i>{k + 1}</i><span><b>{p.t}</b><small><em>{p.de}</em>{p.s}</small></span><Icone n="seta" t={18} /></a>
+          ))}</div> : <Vazio t="Nada pede você agora." s="Sem atraso, sem urgência e sem dado fora da meta." />}
         </Espaco>
 
-        <div className="ck-kpis">
-          <Espaco slot="kpi1" className="ck-vidro ck-kpi ck-clic" extra={toque(() => ({ titulo: 'Inspeções de hoje', sub: `${d.inspHoje} concluída${d.inspHoje === 1 ? '' : 's'}`, linhas: d.inspHojeLin, vazio: 'Nenhuma inspeção concluída hoje ainda.', atalhos: [{ t: 'Abrir o Time em Campo', ir: OP + '#painel' }] }))}><small>Inspeções hoje</small><b>{fmt(d.inspHoje)}</b><div className="ck-sp"><Linha vals={d.inspSerie} cor="#4FB3F2" /></div></Espaco>
-          <Espaco slot="kpi2" className="ck-vidro ck-kpi ck-clic" extra={toque(() => ({ titulo: 'Entregas no mês', sub: `${d.entregasMes} comandos e tarefas resolvidos`, linhas: d.entregasMesLin, vazio: 'Nenhuma entrega este mês ainda.', atalhos: caixaSe('fechados', 'Ver fechados em Demandas') }))}><small>Entregas no mês</small><b className="verde">{fmt(d.entregasMes)}</b><div className="ck-sp"><Linha vals={d.entregasSerie} cor="#4fe3a1" /></div></Espaco>
-          <Espaco slot="kpi3" className="ck-vidro ck-kpi ck-clic" extra={toque(() => ({ titulo: 'Tempo de resolução (30 dias)', sub: `média ${duracao(d.media)} · os mais demorados primeiro`, linhas: d.tempoLin, vazio: 'Nada resolvido nos últimos 30 dias.' }))}><small>Tempo médio de resolução</small><b className="ouro">{duracao(d.media)}</b><div className="ck-sp"><Linha vals={d.mediaDias} cor="#D9A637" /></div></Espaco>
-        </div>
-
-        <Espaco slot="graf" className="ck-vidro ck-graf ck-clic" extra={toque(() => ({ titulo: periodo === 'hoje' ? 'Entregas de hoje' : `Entregas em ${periodo} dias`, sub: `${d.totalSerie} entrega${d.totalSerie === 1 ? '' : 's'}`, linhas: d.serieLin, vazio: 'Nenhuma entrega neste período.' }))}>
-          <div className="ck-linha-t">
-            <div><div className="ck-lbl">Entregas {periodo === 'hoje' ? 'por hora' : 'por dia'}</div><h3><b>{fmt(d.totalSerie)}</b> {periodo === 'hoje' ? 'entregas hoje' : `entregas em ${periodo} dias`}</h3></div>
-            <div className="ck-abas">{(['hoje', '7', '30'] as const).map((p) => <button key={p} className={periodo === p ? 'on' : ''} onClick={(e) => { e.stopPropagation(); setPeriodo(p) }}>{p === 'hoje' ? 'Hoje' : p + ' dias'}</button>)}</div>
-          </div>
-          <div className="ck-area" style={{ right: `calc(32px + 676px * ${1 - Math.max(1, d.serie.length - 1) / Math.max(1, d.colunasGrafico - 1)})` }}>
-            {d.serie.length > 1 ? <Linha vals={d.serie} cor="#4FB3F2" area w={600} h={170} meta={d.mediaSerie} /> : <p className="ck-vazio">O dia está começando.</p>}
-          </div>
-          <div className="ck-eixo">{d.rotulos.map((r, k) => <span key={k}>{r}</span>)}</div>
+        <Espaco slot="ges" ic="secretarias" t="Central da gestão" abrir={() => { location.hash = '#painel/central' }}>
+          {g.projs.length ? <>
+            <div className="sl-ges-t">{g.indice && <div className="sl-num"><b>{g.indice.valor}</b><small>de 100, índice da gestão</small></div>}<p><b>{g.frase.titulo}</b>{g.frase.apoio}</p></div>
+            <div className="sl-l">{g.arvore.filter((o) => o.ps.length).map((o) => { const l = lerObjetivo(o.ps), s = situacaoGrupo(o.ps); return (
+              <a key={o.p.id} className={'sl-o e-' + s.e} href="#painel/central"><span><b>{o.p.objetivo}</b><small>{s.t}</small></span><div className="sl-tr" role="img" aria-label={`${l.feito}% feito, devia estar em ${l.previsto}%`}><i style={{ width: l.feito + '%' }} /><u style={{ left: l.previsto + '%' }} /></div><strong>{l.feito}%</strong></a>
+            ) })}</div>
+          </> : <Vazio t={g.lendo ? 'Lendo a Central…' : 'A Central ainda não tem objetivo.'} s={g.lendo ? '' : 'Escreva o primeiro e os projetos aparecem aqui.'} />}
         </Espaco>
 
-        <Espaco slot="gar" className="ck-vidro ck-gar">
-          <div className="ck-linha-t"><div className="ck-lbl">Gargalos críticos {prefeitura ? 'por secretaria' : 'por unidade e setor'}</div><div className="ck-lbl ck-clic" style={{ color: 'var(--tx-perigo, #ff7b7b)' }} {...toque(detUrg)}>{d.urgentes} urgente{d.urgentes === 1 ? '' : 's'}</div></div>
-          <div className="ck-gl">
-            {d.gargalos.map((g, k) => (
-              <div className="ck-g ck-clic" key={g.nome} {...toque(() => detGrupo(g))}>
-                <div className="ck-ic" style={{ background: corGar(k) + '26', color: corGar(k) }}>{siglas(g.nome)}</div>
-                <div><div className="ck-nm">{g.nome}<small>{g.detalhe}</small></div><div className="ck-bar"><i style={{ width: ((g.urgentes * 2 + g.atrasados) / d.maxGar) * 100 + '%', background: `linear-gradient(90deg,${corGar(k)},${corGar(k)}99)` }} /></div></div>
-                <div className="ck-v" style={{ color: corGar(k) }}>{g.urgentes || g.atrasados}<small>{g.urgentes ? `urgente${g.urgentes > 1 ? 's' : ''}${g.atrasados ? ` · ${g.atrasados} atras.` : ''}` : `atrasado${g.atrasados > 1 ? 's' : ''}`}</small></div>
-              </div>
-            ))}
-            {!d.gargalos.length && <div className="ck-ok ck-clic" {...toque(detUrg)}><b>Nenhum gargalo agora</b><span>Nada urgente parado nem atrasado.</span></div>}
+        <Espaco slot="age" ic="reunioes" t={reuAgora.length ? 'Reunião agora' : 'Agenda de hoje'} viva={reuAgora.length > 0} abrir={() => setDet({ titulo: 'Reuniões e agenda de hoje', linhas: [...reuAgora.map(linReuniao), ...agendaHoje.map((a) => a.lin), ...esquecidas.map((r) => ({ ...linReuniao(r), s: `aberta ${ha(r.quando, agora)}, falta encerrar`, cor: 'var(--ouro)' }))], vazio: 'Nada marcado para hoje.', atalhos: [{ t: 'Ver a agenda completa', ir: '#reunioes' }] })}>
+          <div className="sl-l">
+            {reuAgora.map((r) => <a key={r.id} className="sl-r e-pes" href={'#reuniao/' + r.id}><span><b>{r.assunto}</b><small>desde {hhmm(r.quando)}{r.local ? ' · ' + r.local : ''}</small></span></a>)}
+            {agendaHoje.map((a, k) => <a key={k} className="sl-r e-and" href={a.lin.ir}><span><b>{a.lin.t}</b>{a.lin.s && <small>{a.lin.s}</small>}</span></a>)}
+            {!reuAgora.length && !agendaHoje.length && <Vazio t="Nada marcado para hoje." />}
+            {esquecidas.length > 0 && <button className="sl-r e-reg" {...toque(() => ({ titulo: 'Reuniões que ficaram abertas', sub: 'abra e encerre para sair da lista', linhas: esquecidas.map((r) => ({ ...linReuniao(r), s: 'aberta ' + ha(r.quando, agora) })) }))}><span><b>{esquecidas.length === 1 ? '1 reunião ficou aberta' : `${esquecidas.length} reuniões ficaram abertas`}</b><small>a mais antiga {ha(esquecidas[0].quando, agora)}</small></span></button>}
           </div>
         </Espaco>
 
-        <Espaco slot="rank" className="ck-vidro ck-rank">
-          <div className="ck-linha-t"><div className="ck-lbl">Ranking · {prefeitura ? 'secretarias' : 'unidades e setores'}</div><div className="ck-lbl" style={{ color: 'var(--tx-ouro, #D9A637)' }}>% prazo</div></div>
-          {d.melhores.length ? <>
-            <p className="ck-sub verde">Melhores</p>
-            {d.melhores.map(({ g, p }, k) => <div className={'ck-r ck-clic' + (k === 0 ? ' um' : '')} key={g.nome} {...toque(() => detGrupo(g, p))}><span className="ck-p">{k + 1}</span><span className="ck-av">{siglas(g.nome)}</span><div className="ck-n">{g.nome}<small>{g.resolvidos} entrega{g.resolvidos === 1 ? '' : 's'} · {g.abertos} em aberto</small></div><div className="ck-s verde">{p}%</div></div>)}
-            {d.piores.length > 0 && <><p className="ck-sub verm">Precisam de atenção</p>
-              {d.piores.map(({ g, p }) => <div className="ck-r ck-clic" key={g.nome} {...toque(() => detGrupo(g, p))}><span className="ck-p">!</span><span className="ck-av mal">{siglas(g.nome)}</span><div className="ck-n">{g.nome}<small>{g.atrasados} atrasado{g.atrasados === 1 ? '' : 's'} · {g.urgentes} urgente{g.urgentes === 1 ? '' : 's'}</small></div><div className="ck-s verm">{p}%</div></div>)}</>}
-          </> : <p className="ck-vazio ck-clic" {...toque(detAbertos)}>O ranking aparece quando houver demandas.</p>}
+        <Espaco slot="ritmo" ic="demandas" t="Comandos e tarefas" abrir={() => setDet(detAbertos())}>
+          <div className="sl-nums">
+            <Num v={d.atrasados} r={d.atrasados === 1 ? 'atrasado' : 'atrasados'} e={d.atrasados ? 'pes' : 'bom'} {...toque(detAbertos)} />
+            <Num v={d.urgentes} r={d.urgentes === 1 ? 'urgente' : 'urgentes'} e={d.urgentes ? 'reg' : 'bom'} {...toque(detUrg)} />
+            <Num v={d.abertos} r="em aberto" {...toque(detAbertos)} />
+            <Num v={d.equipeLin.length} r="da equipe" {...toque(() => ({ titulo: 'Tarefas da equipe', sub: `${d.equipeLin.length} em aberto · ${d.equipeAtr} atrasada${d.equipeAtr === 1 ? '' : 's'}`, linhas: d.equipeLin, vazio: 'Nenhuma tarefa da equipe em aberto.', atalhos: caixaSe('abertos', 'Ver em Demandas') }))} />
+          </div>
+          <div className="sl-tr grosso" role="img" aria-label={`${d.pct}% no prazo`}><i style={{ width: (d.abertos ? d.pct : 0) + '%' }} /></div>
+          <p className="sl-pe">{d.abertos ? <><b>{d.pct}%</b> no prazo</> : 'Nenhum comando em aberto'}</p>
         </Espaco>
 
-        <Espaco slot="feed" className="ck-vidro ck-feed">
-          <div className="ck-lbl">Acontecendo agora</div>
-          {d.evs.map((e, k) => <div className="ck-f ck-clic" key={k} {...toque(() => ({ titulo: e.t.split(' · ')[0], sub: ha(e.em, agora), linhas: [e.lin] }))}><em style={{ background: e.cor, boxShadow: `0 0 10px ${e.cor}` }} /><p><span>{e.t}</span><small>{ha(e.em, agora)}{e.s ? ' · ' + e.s : ''}</small></p></div>)}
-          {!d.evs.length && <p className="ck-vazio ck-clic" {...toque(detAbertos)}>Sem movimento ainda.</p>}
+        <Espaco slot="gar" ic="perigo" t="Onde está travando" n={d.travando.length || undefined} abrir={() => setDet({ titulo: 'Onde está travando', sub: prefeitura ? 'por secretaria' : 'por setor e unidade', linhas: d.grupos.map(({ g: x, p }) => ({ t: x.nome, s: `${p}% no prazo · ${x.atrasados} atrasado${x.atrasados === 1 ? '' : 's'} · ${x.urgentes} urgente${x.urgentes === 1 ? '' : 's'} · ${x.abertos} em aberto`, cor: x.atrasados ? 'var(--alerta)' : x.urgentes ? 'var(--ouro)' : 'var(--ok)' })), vazio: 'Nada em aberto por aqui.' })}>
+          {d.travando.length ? <div className="sl-l">{d.travando.map(({ g: x, p }) => (
+            <button key={x.nome} className={'sl-g e-' + (x.atrasados ? 'pes' : 'reg')} {...toque(() => detGrupo(x, p))}><span><b>{x.nome}</b><small>{[x.atrasados ? `${x.atrasados} atrasado${x.atrasados === 1 ? '' : 's'}` : '', x.urgentes ? `${x.urgentes} urgente${x.urgentes === 1 ? '' : 's'}` : '', `${x.abertos} em aberto`].filter(Boolean).join(' · ')}</small></span><strong>{p}%<small>no prazo</small></strong></button>
+          ))}</div> : <Vazio t="Nada travando agora." s={d.atrasados ? 'Os atrasados não têm setor nem unidade marcados.' : 'Tudo no prazo.'} />}
         </Espaco>
 
-        {maxFx && <div className="ck-vidro ck-maxi"><SlotFx f={maxFx} abrir={setDet} grande maximizar={() => mudarPainel((c) => ({ ...c, sala_max: undefined }))} /></div>}
-      </div>}
+        <Espaco slot="dad" ic="grafico" t="Dados públicos" n={resumo.length || undefined} abrir={() => { location.hash = '#dados' }}>
+          {resumo.length ? <div className="sl-l">{resumo.map((i) => <a key={i.quadro + i.id} className={'sl-d e-' + TOM[i.tom]} href={'#dados/' + i.pagina}><span><b>{i.nome}</b><small>{i.forte}</small></span><strong className={i.mostra.length > 9 ? 'longo' : ''}>{i.mostra}</strong></a>)}</div>
+            : <Vazio t="Nenhum dado pedindo ação hoje." />}
+          <div className="sl-fim">
+            {novosAlertas.length > 0 && <a href="#dados"><b>{novosAlertas.length}</b> {novosAlertas.length === 1 ? 'aviso novo' : 'avisos novos'}</a>}
+            {cobr.length > 0 && <a href="#cobrancas"><b>{cobr.length}</b> {cobr.length === 1 ? 'cobrança' : 'cobranças'}{contaC('melhorou') ? `, ${contaC('melhorou')} ${contaC('melhorou') === 1 ? 'melhorou' : 'melhoraram'}` : ''}{contaC('piorou') ? `, ${contaC('piorou')} ${contaC('piorou') === 1 ? 'piorou' : 'pioraram'}` : ''}</a>}
+          </div>
+        </Espaco>
 
+        <Espaco slot="aco" ic="olho" t="Acompanho" n={acomp.length || undefined} abrir={() => { location.hash = '#painel/central/acompanho' }}>
+          {acomp.length ? <div className="sl-l">{acomp.map((c) => <a key={c.id} className={'sl-d e-' + (c.ultimo?.e ?? 'reg')} href={'#painel/central/acompanho/' + c.id}><span><b>{c.nome}</b><small>{mudouDesdeVisto(c) ? `mudou, era ${c.visto?.txt}` : NOME_ESTADO[c.ultimo?.e ?? 'reg']}</small></span><strong className={(c.ultimo?.txt.length ?? 0) > 9 ? 'longo' : ''}>{c.ultimo?.txt ?? '–'}</strong></a>)}</div>
+            : <Vazio t="Você ainda não acompanha nada." s="Use Colocar na central em qualquer dado, comando ou reunião." />}
+        </Espaco>
+
+        <Espaco slot="cam" ic="unidades" t="Time em Campo" abrir={() => setDet(detCampo())}>
+          <div className="sl-nums">
+            <Num v={d.inspHoje} r={d.inspHoje === 1 ? 'inspeção hoje' : 'inspeções hoje'} {...toque(() => ({ titulo: 'Inspeções de hoje', linhas: d.inspHojeLin, vazio: 'Nenhuma inspeção concluída hoje ainda.', atalhos: [{ t: 'Abrir o Time em Campo', ir: OP + '#painel' }] }))} />
+            <Num v={d.chAbertos} r={d.chAbertos === 1 ? 'chamado aberto' : 'chamados abertos'} {...toque(detChamados)} />
+            <Num v={d.chUrgentes} r={d.chUrgentes === 1 ? 'urgente' : 'urgentes'} e={d.chUrgentes ? 'pes' : 'bom'} {...toque(detChamados)} />
+          </div>
+          <div className="sl-tr grosso" role="img" aria-label={`${d.inspMes} de ${d.totalUnid} unidades inspecionadas no mês`}><i style={{ width: Math.round(d.taxaInsp * 100) + '%' }} /></div>
+          <p className="sl-pe">{d.totalUnid ? <><b>{d.inspMes} de {d.totalUnid}</b> unidades inspecionadas no mês</> : 'Nenhuma unidade cadastrada'}</p>
+        </Espaco>
+
+        <Espaco slot="graf" ic="ok" t="Entregas em 7 dias" abrir={() => setDet({ titulo: 'Entregas em 7 dias', sub: `${d.totalSerie} entrega${d.totalSerie === 1 ? '' : 's'} · tempo médio de resolução ${duracao(d.media)}`, linhas: d.serieLin, vazio: 'Nenhuma entrega nos últimos 7 dias.' })}>
+          <div className="sl-graf">
+            <div className="sl-num"><b>{fmt(d.totalSerie)}</b><small>{d.totalSerie === 1 ? 'entrega' : 'entregas'}</small></div>
+            <div className="sl-bar" role="img" aria-label={d.serie.map((v, k) => `${d.rotulos[k]}: ${v}`).join(', ')}>{d.serie.map((v, k) => <span key={k}><u>{v || ''}</u><i style={{ height: (v / Math.max(1, ...d.serie)) * 100 + '%' }} /><small>{d.rotulos[k].slice(0, 2)}</small></span>)}</div>
+          </div>
+          <p className="sl-pe"><b>{d.entregasMes}</b> no mês · tempo médio <b>{duracao(d.media)}</b></p>
+        </Espaco>
+
+        <Espaco slot="feed" ic="atualizar" t="Acontecendo" abrir={() => setDet({ titulo: 'Acontecendo', linhas: d.evs.map((e) => ({ ...e.lin, t: e.t, s: [ha(e.em, agora), e.s].filter(Boolean).join(' · '), cor: e.cor })), vazio: 'Sem movimento ainda.' })}>
+          {d.evs.length ? <div className="sl-l">{d.evs.map((e, k) => <button key={k} className="sl-r e-and" {...toque(() => ({ titulo: e.t.split(' · ')[0], sub: ha(e.em, agora), linhas: [e.lin] }))}><span><b>{e.t}</b><small>{ha(e.em, agora)}{e.s ? ' · ' + e.s : ''}</small></span></button>)}</div> : <Vazio t="Sem movimento ainda." />}
+        </Espaco>
+      </main>
+
+      {maxFx && <div className="sl-maxi sl-b"><SlotFx f={maxFx} abrir={setDet} grande maximizar={() => mudarPainel((c) => ({ ...c, sala_max: undefined }))} /></div>}
       {det && <Detalhe det={det} fechar={() => setDet(null)} />}
       {trocando && <AdicionarAoPainel todas={todas || gabinete} nomeOrg={nomeOrg} fechar={() => setTrocando('')} aoEscolher={(id) => mudarPainel((c) => ({ ...c, sala: { ...(c.sala ?? {}), [trocando]: id } }))} />}
       <JanelaSenha />
-      <div className="ck-botoes">
-        <span className="ck-modelos" role="tablist" aria-label="Modelo da Sala">{([['cockpit', '◉ Cockpit'], ['calor', '▦ Mapa de calor'], ['classica', 'Clássica']] as const).map(([m, t]) => <button key={m} role="tab" aria-selected={modelo === m} className={modelo === m ? 'on' : ''} onClick={() => trocarModelo(m)}>{t}</button>)}</span>
-        {modelo === 'classica' && (editando ? <>
-          <button className="on" onClick={() => setEditando(false)}>Pronto</button>
-        </> : <button onClick={() => setEditando(true)}>Editar a Sala</button>)}
-        {!cheia && <a href="#telao">⛶ Tela cheia</a>}
-        <a href="#premium">Detalhes e ações</a>
-        <a href={cheia ? '#sala' : '#painel'}>Sair ✕</a>
-      </div>
     </div></SalaCtx.Provider>
   )
+}
+
+const COR_E: Record<EstadoSala, string> = { pes: 'var(--alerta)', reg: 'var(--ouro)', bom: 'var(--ok)' }
+const TOM = { ruim: 'pes', atencao: 'reg', neutro: 'and', bom: 'bom' } as const
+const Vazio = ({ t, s }: { t: string; s?: string }) => <p className="sl-vazio"><b>{t}</b>{s && <span>{s}</span>}</p>
+function Num({ v, r, e, ...x }: { v: number; r: string; e?: EstadoSala } & React.HTMLAttributes<HTMLElement>) {
+  return <button {...x} className={'sl-n' + (e ? ' e-' + e : '')}><b>{numBR(v)}</b><small>{r}</small></button>
+}
+
+/** Os números da Central da gestão, com a mesma conta de src/telas/Gestao.tsx (sem o exemplo fictício: aqui só entra o que é real). */
+function useGestaoDaSala(topo: boolean, itens: Item[], area: string | null) {
+  const [planos, setPlanos] = useState<Plano[] | null>(null)
+  useEffect(() => escutarPlanos(setPlanos), [])
+  const deFora = useItensFora(topo ? planos : null)
+  const ind = useIndicadoresCentral(area), metas = useMetas()
+  return useMemo(() => {
+    const projs = projetosDe(planos ?? [], deFora.length ? [...itens, ...deFora] : itens)
+    const resultados = (planos ?? []).filter((p) => p.estado === 'valendo').flatMap((p) => {
+      const id = (p as Plano & { indicador?: string }).indicador, i = ind.find((x) => x.id === id), m = id ? metas?.[id] : undefined
+      return i && m ? [contaMeta(m, i.atual, i.sentido).p] : []
+    })
+    const arvore = montarArvore(planos ?? [], projs)
+    return { lendo: planos === null, projs, arvore, frase: fraseTopo(arvore, projs), indice: indiceGestao(projs, resultados), decisoes: decisoesDeHoje(projs) }
+  }, [planos, itens, deFora, ind, metas])
 }
 
 /** Painel por cima da Sala (também no telão): a lista por trás do número tocado. */
@@ -568,31 +569,31 @@ function Detalhe({ det, fechar }: { det: Det; fechar: () => void }) {
   useEffect(() => { fecharRef.current?.focus() }, [det])
   const fora = (h: string) => (h.startsWith('http') ? { target: '_blank', rel: 'noopener noreferrer' } : {})
   return (
-    <div className="ck-det-fundo" onClick={fechar}>
-      <div className="ck-det" role="dialog" aria-modal="true" aria-label={det.titulo} onClick={(e) => e.stopPropagation()}>
-        <div className="ck-det-t">
+    <div className="sl-det-fundo" onClick={fechar}>
+      <div className="sl-det" role="dialog" aria-modal="true" aria-label={det.titulo} onClick={(e) => e.stopPropagation()}>
+        <div className="sl-det-t">
           <div><b>{det.titulo}</b>{det.sub && <small>{det.sub}</small>}</div>
-          <button ref={fecharRef} onClick={fechar} aria-label="Fechar">✕</button>
+          <button ref={fecharRef} onClick={fechar} aria-label="Fechar"><Icone n="fechar" t={20} /></button>
         </div>
-        {det.atalhos && det.atalhos.length > 0 && <div className="ck-det-at">{det.atalhos.map((a) => <a key={a.ir} href={a.ir} {...fora(a.ir)}>{a.t} {a.ir.startsWith('http') ? '↗' : '→'}</a>)}</div>}
-        <div className="ck-det-l">
+        {det.atalhos && det.atalhos.length > 0 && <div className="sl-det-at">{det.atalhos.map((a) => <a key={a.ir} href={a.ir} {...fora(a.ir)}>{a.t} {a.ir.startsWith('http') ? '↗' : '→'}</a>)}</div>}
+        <div className="sl-det-l">
           {det.linhas.slice(0, 200).map((l, k) => {
             const corpo = <>
-              <em style={{ background: l.cor ?? '#4FB3F2', boxShadow: `0 0 8px ${l.cor ?? '#4FB3F2'}` }} />
-              <span className="ck-det-tx"><b>{l.t}</b>{l.s && <small>{l.s}</small>}</span>
-              {l.fotos && l.fotos.length > 0 && <span className="ck-det-fotos">{l.fotos.map((u, j) => <img key={j} src={u} alt={j ? 'Depois' : 'Antes'} loading="lazy" />)}</span>}
+              <em style={{ background: l.cor ?? 'var(--acento)' }} />
+              <span className="sl-det-tx"><b>{l.t}</b>{l.s && <small>{l.s}</small>}</span>
+              {l.fotos && l.fotos.length > 0 && <span className="sl-det-fotos">{l.fotos.map((u, j) => <img key={j} src={u} alt={j ? 'Depois' : 'Antes'} loading="lazy" />)}</span>}
             </>
             return (
-              <div className="ck-det-r" key={k}>
-                {l.ir ? <a className="ck-det-a" href={l.ir}>{corpo}<i aria-hidden="true">›</i></a>
-                  : l.fora ? <a className="ck-det-a" href={l.fora} {...fora(l.fora)} title="Abrir no Time em Campo">{corpo}<i aria-hidden="true">↗</i></a>
-                  : <div className="ck-det-a">{corpo}</div>}
-                {l.quem && <a className="ck-det-chat" href={'#chat/' + l.quem} title="Conversar com o responsável" aria-label="Conversar com o responsável">💬</a>}
+              <div className="sl-det-r" key={k}>
+                {l.ir ? <a className="sl-det-a" href={l.ir}>{corpo}<i aria-hidden="true">›</i></a>
+                  : l.fora ? <a className="sl-det-a" href={l.fora} {...fora(l.fora)} title="Abrir no Time em Campo">{corpo}<i aria-hidden="true">↗</i></a>
+                  : <div className="sl-det-a">{corpo}</div>}
+                {l.quem && <a className="sl-det-chat" href={'#chat/' + l.quem} title="Conversar com o responsável" aria-label="Conversar com o responsável"><Icone n="chat" t={20} /></a>}
               </div>
             )
           })}
-          {det.linhas.length > 200 && <p className="ck-vazio">Mostrando 200 de {det.linhas.length}.</p>}
-          {!det.linhas.length && <p className="ck-vazio">{det.vazio ?? 'Nada por aqui agora.'}</p>}
+          {det.linhas.length > 200 && <p className="sl-vazio">Mostrando 200 de {det.linhas.length}.</p>}
+          {!det.linhas.length && <p className="sl-vazio">{det.vazio ?? 'Nada por aqui agora.'}</p>}
         </div>
       </div>
     </div>
@@ -603,215 +604,56 @@ function Detalhe({ det, fechar }: { det: Det; fechar: () => void }) {
 type CtxSala = { fxDe: (slot: string) => Fixado | undefined; editando: boolean; nomes: Record<string, string>; abrir: (d: Det) => void; trocar: (slot: string) => void; padrao: (slot: string) => void; maximizar: (slot: string) => void }
 const SalaCtx = createContext<CtxSala | null>(null)
 
-/** Um espaço da Sala: mostra o padrão (children) ou o que o Chefe colocou ali. */
-function Espaco({ slot, className, extra, children }: { slot: string; className: string; extra?: object; children: React.ReactNode }) {
+/**
+ * Um espaço da Sala: mostra o padrão (children) ou o que o Chefe colocou ali. Quando o conteúdo muda, a borda fica marcada
+ * por 8 s, parada (dono 23/12: nada piscando nem passando).
+ */
+function Espaco({ slot, ic, t, n, viva, abrir, children }: { slot: string; ic: string; t: string; n?: number; viva?: boolean; abrir: () => void; children: React.ReactNode }) {
   const c = useContext(SalaCtx)!
   const fx = c.fxDe(slot)
+  const el = useRef<HTMLElement>(null), antes = useRef<string | null>(null), nasceu = useRef(Date.now())
+  const [mudou, setMudou] = useState(0)
+  useEffect(() => {
+    // ignora hora e "há X min", que mudam sozinhos; e os primeiros segundos, quando a Sala ainda está lendo
+    const txt = (el.current?.textContent ?? '').replace(/\d{1,2}:\d{2}/g, '').replace(/\bh[áa] \d+ \S+/g, '')
+    if (antes.current !== null && antes.current !== txt && Date.now() - nasceu.current > 15000) setMudou(Date.now())
+    antes.current = txt
+  })
+  useEffect(() => { if (!mudou) return; const x = setTimeout(() => setMudou(0), 8000); return () => clearTimeout(x) }, [mudou])
   return (
-    <div className={className + (fx ? ' ck-fx-on' : '') + (c.editando ? ' ck-ed' : '')} {...(fx || c.editando ? {} : extra)}>
-      {fx ? <SlotFx f={fx} abrir={c.abrir} maximizar={() => c.maximizar(slot)} /> : children}
-      {c.editando && <div className="ck-ed-cam" onClick={(e) => e.stopPropagation()}>
+    <section ref={el} className={`sl-b b-${slot}${viva ? ' viva' : ''}${mudou ? ' mudou' : ''}`} aria-label={fx ? fx.titulo : t}>
+      {fx ? <SlotFx f={fx} abrir={c.abrir} maximizar={() => c.maximizar(slot)} /> : <>
+        <button className="sl-h" onClick={abrir}><Icone n={ic} t={20} /><h2>{t}</h2>{n != null && <em>{n}</em>}<Icone n="seta" t={16} /></button>
+        <div className="sl-c">{children}</div>
+      </>}
+      {c.editando && <div className="sl-ed">
         <span>{fx ? fx.titulo : c.nomes[slot]}</span>
         <button onClick={() => c.trocar(slot)}>Trocar o que aparece aqui</button>
         {fx && <button className="q" onClick={() => c.padrao(slot)}>Voltar ao padrão</button>}
       </div>}
-    </div>
+    </section>
   )
 }
 
-const corSala = (c?: string) => (c ?? '').replace('var(--alerta)', '#ff5a5a').replace('var(--ok)', '#4fe3a1').replace('var(--ouro)', '#D9A637').replace('var(--acento)', '#4FB3F2').replace('var(--suave)', '#8fa0b8') || '#4FB3F2'
-const linSala = (l: { t: string; s?: string; cor?: string; item?: Item; fora?: string }): Lin => ({ t: l.t, s: l.s, cor: corSala(l.cor), ir: l.item ? '#item/' + l.item.id : undefined, fora: l.item ? undefined : l.fora })
+const linSala = (l: { t: string; s?: string; cor?: string; item?: Item; fora?: string }): Lin => ({ t: l.t, s: l.s, cor: l.cor, ir: l.item ? '#item/' + l.item.id : undefined, fora: l.item ? undefined : l.fora })
+const ESTADO_COR: Record<string, string> = { 'var(--alerta)': 'pes', 'var(--ouro)': 'reg', 'var(--ok)': 'bom' }
 
 /** O que foi colocado num espaço da Sala: título, números tocáveis e a lista ao vivo. */
 function SlotFx({ f, abrir, maximizar, grande }: { f: Fixado; abrir: (d: Det) => void; maximizar: () => void; grande?: boolean }) {
   const v = useVista(f)
   const at = v.atalho ? [v.atalho] : []
   const tudo = () => abrir({ titulo: v.titulo, sub: v.sub, linhas: v.linhas.map(linSala), vazio: v.carregando ? 'Carregando…' : v.vazio, atalhos: at })
-  const cores = { verm: '#ff7b7b', azul: '#4FB3F2', verde: '#4fe3a1', ouro: '#D9A637' }
-  return (
-    <div className={'ck-fx' + (grande ? ' grande' : '')} role="button" tabIndex={0} onClick={(e) => { e.stopPropagation(); tudo() }}>
-      <div className="ck-linha-t"><div className="ck-lbl">{v.titulo}{v.sub && <small> · {v.sub}</small>}</div>
-        <button className="ck-fx-max" onClick={(e) => { e.stopPropagation(); maximizar() }}>{grande ? 'Diminuir' : 'Maximizar'}</button></div>
-      {v.numeros.length > 0 && <div className="ck-fx-n">{v.numeros.map((n) => (
-        <div key={n.rotulo} className="ck-clic" onClick={(e) => { e.stopPropagation(); abrir({ titulo: `${v.titulo} · ${n.rotulo}`, sub: v.sub, linhas: n.linhas.map(linSala), vazio: n.vazio, atalhos: at }) }}>
-          <b style={{ color: cores[n.cor ?? 'azul'] }}>{n.valor}</b><small>{n.rotulo}</small></div>
+  const est = { verm: 'pes', azul: undefined, verde: 'bom', ouro: 'reg' } as const
+  return <>
+    <div className="sl-hx"><button className="sl-h" onClick={tudo}><Icone n="fixar" t={20} /><h2>{v.titulo}</h2></button><button className="sl-max" onClick={maximizar} aria-label={grande ? 'Diminuir' : 'Maximizar'} title={grande ? 'Diminuir' : 'Maximizar'}><Icone n={grande ? 'tela-normal' : 'tela-cheia'} t={18} /></button></div>
+    <div className="sl-c">
+      {v.numeros.length > 0 && <div className="sl-nums">{v.numeros.map((n) => (
+        <button key={n.rotulo} className={'sl-n' + (est[n.cor ?? 'azul'] ? ' e-' + est[n.cor ?? 'azul'] : '')} onClick={() => abrir({ titulo: `${v.titulo} · ${n.rotulo}`, sub: v.sub, linhas: n.linhas.map(linSala), vazio: n.vazio, atalhos: at })}><b>{n.valor}</b><small>{n.rotulo}</small></button>
       ))}</div>}
-      <div className="ck-fx-l">
-        {v.linhas.slice(0, grande ? 14 : 4).map((l, k) => <div key={k} className="ck-f ck-clic" onClick={(e) => { e.stopPropagation(); abrir({ titulo: l.t, sub: l.s, linhas: [linSala(l)], atalhos: at }) }}><em style={{ background: corSala(l.cor) }} /><p><span>{l.t}</span>{l.s && <small>{l.s}</small>}</p></div>)}
-        {!v.linhas.length && <p className="ck-vazio">{v.carregando ? 'Carregando…' : v.vazio}</p>}
+      <div className="sl-l">
+        {v.linhas.slice(0, grande ? 20 : 8).map((l, k) => <button key={k} className={'sl-r e-' + (ESTADO_COR[l.cor ?? ''] ?? 'and')} onClick={() => abrir({ titulo: l.t, sub: l.s, linhas: [linSala(l)], atalhos: at })}><span><b>{l.t}</b>{l.s && <small>{l.s}</small>}</span></button>)}
+        {!v.linhas.length && <Vazio t={v.carregando ? 'Carregando…' : v.vazio} />}
       </div>
     </div>
-  )
-}
-
-/* ===== Duas experiências novas da Sala de Comando (aprovadas em 01/12) =====
-   Layout que flui com a tela (telão, computador, tablet e celular), sem palco fixo e sem galeria.
-   A · Cockpit vivo: resumo em uma frase, ritmo, gargalos, reunião agora, prazos, escolas e o que acontece.
-   B · Mapa de calor: cada quadrado é um setor, unidade ou escola, da cor da situação. */
-type DadosSala = {
-  pct: number; atrasados: number; urgentes: number; abertos: number; taxaInsp: number; inspMes: number; totalUnid: number
-  gargalos: G[]; melhores: { g: G; p: number }[]; piores: { g: G; p: number }[]; grupos: { g: G; p: number }[]
-  evs8: Ev[]; abertosLin: Lin[]; entregasMes: number
-}
-type Toque = (abrir: () => Det) => object
-function corDoGrupo(g: G) { return g.atrasados ? '#ff5a5a' : g.urgentes ? '#ff9b4d' : g.abertos ? '#4FB3F2' : g.resolvidos ? '#4fe3a1' : 'rgba(160,190,255,.18)' }
-function rotuloDoGrupo(g: G) { return g.atrasados ? `${g.atrasados} atrasado${g.atrasados > 1 ? 's' : ''}` : g.urgentes ? `${g.urgentes} urgente${g.urgentes > 1 ? 's' : ''}` : g.abertos ? `${g.abertos} em dia` : g.resolvidos ? 'tudo entregue' : 'sem demanda' }
-const hhmmS = (ms: number) => new Date(ms).toLocaleTimeString('pt-BR', { timeZone: 'America/Maceio', hour: '2-digit', minute: '2-digit' })
-
-export function SalaNova({ modelo, d: d0, agora, hora, data, quem, marca, nomeOrg, prefeitura, aviso, emReuniao, agendaHoje, toque: t0, detAbertos, detUrg, detGrupo }: {
-  modelo: 'cockpit' | 'calor'; d: object; agora: number; hora: string; data: string; quem: string; marca: string; nomeOrg: string; prefeitura: boolean
-  aviso?: { t: string; k: number; tom: string } | null
-  emReuniao: Reuniao[]; agendaHoje: { em: number; lin: Lin }[]; toque: Toque; detAbertos: () => Det; detUrg: () => Det; detGrupo: (g: G, p?: number) => Det
-}) {
-  const d = d0 as DadosSala
-  const toque = t0 as (abrir: () => Det) => React.HTMLAttributes<HTMLElement>
-  const frase = [
-    d.atrasados ? `${d.atrasados} ${d.atrasados === 1 ? 'demanda atrasada' : 'demandas atrasadas'}${d.gargalos[0] ? `, a maior parte em ${d.gargalos[0].nome}` : ''}` : 'nada atrasado',
-    emReuniao.length ? `${emReuniao.length === 1 ? 'reunião' : emReuniao.length + ' reuniões'} ao vivo${emReuniao[0] ? ` (${emReuniao[0].assunto})` : ''}` : '',
-    d.urgentes ? `${d.urgentes} urgente${d.urgentes > 1 ? 's' : ''}` : 'sem urgentes',
-  ].filter(Boolean).join(' · ')
-  // Cartão "Agora" que vira letreiro: quando chega um aviso, ele passa no lugar do cartão (aviso + a frase do Agora),
-  // para, o cartão volta por 8 s e o aviso passa de novo, enquanto o aviso durar (2 min). Sem aviso, fica só o cartão.
-  const [passe, setPasse] = useState(0)
-  useEffect(() => { setPasse(aviso ? Date.now() : 0) }, [aviso?.k])
-  useEffect(() => { if (!aviso || passe) return; const t = setTimeout(() => setPasse(Date.now()), 8000); return () => clearTimeout(t) }, [passe, aviso?.k])
-  const textoPasse = aviso ? `${aviso.t}   ◆   Agora: ${frase}` : ''
-  const cartaoAgora = aviso && passe
-    ? <div key={passe} className={'sx-frase sx-frase-aviso sx-aviso tom-' + aviso.tom} role="status" aria-live="polite"><span className="sx-vivo"><i />AGORA</span><div className="sx-letreiro"><b style={{ animationDuration: Math.max(10, textoPasse.length * 0.12) + 's' }} onAnimationEnd={(e) => { if (e.animationName === 'sx-passa-1') setPasse(0) }}>{textoPasse}</b></div></div>
-    : <button className="sx-frase" {...toque(detAbertos)}><span aria-hidden="true">✦</span><b>Agora:</b> {frase}.</button>
-  // Piscar onde mudou: cada bloco da sala que muda de conteúdo acende por 8 s, e os números andam até o novo valor
-  const textoAntes = useRef<Map<number, string>>(new Map())
-  const numAntes = useRef<Map<number, string[]>>(new Map())
-  const timers = useRef<WeakMap<Element, number>>(new WeakMap())
-  useLayoutEffect(() => {
-    const box = document.querySelector<HTMLElement>('.ck-caixa')
-    if (!box) return
-    const secoes = Array.from(box.querySelectorAll<HTMLElement>('section.sx-c, .sx-pil, .sx-frase'))
-    secoes.forEach((el, i) => {
-      if (el.classList.contains('sx-frase-aviso')) return // o letreiro passando não conta como mudança
-      // ignora hora e "há X min", que mudam sozinhos
-      const txt = (el.textContent ?? '').replace(/\d{1,2}:\d{2}/g, '').replace(/\bh[áa][^·\n]*/gi, '').replace(/\bdesde [^·\n]*/gi, '').trim()
-      const antes = textoAntes.current.get(i)
-      textoAntes.current.set(i, txt)
-      if (antes !== undefined && antes !== txt) {
-        el.classList.add('ck-acende')
-        const t0 = timers.current.get(el); if (t0) clearTimeout(t0)
-        timers.current.set(el, window.setTimeout(() => el.classList.remove('ck-acende'), 8000))
-      }
-      // números que andam: da contagem anterior até a nova
-      const nums = Array.from(el.querySelectorAll('b')).filter((b) => /^[\d.,%]+$/.test((b.textContent ?? '').trim()))
-      const agoraNums = nums.map((b) => (b.textContent ?? '').trim())
-      const prevNums = numAntes.current.get(i) ?? []
-      numAntes.current.set(i, agoraNums)
-      nums.forEach((b, k) => {
-        const de = parseFloat((prevNums[k] ?? '').replace(/\./g, '').replace(',', '.'))
-        const para = parseFloat(agoraNums[k].replace(/\./g, '').replace(',', '.'))
-        const node = b.firstChild as Text | null
-        if (!node || !isFinite(de) || !isFinite(para) || de === para) return
-        const ini = performance.now(), dur = 700
-        const passo = (now: number) => {
-          const f = Math.min(1, (now - ini) / dur)
-          node.nodeValue = Math.round(de + (para - de) * f).toLocaleString('pt-BR')
-          if (f < 1) requestAnimationFrame(passo)
-          else node.nodeValue = agoraNums[k]
-        }
-        requestAnimationFrame(passo)
-      })
-    })
-  })
-  // Faixa "Agora": uma frase que diz o que acabou de acontecer (reunião, atrasado, urgente, ritmo)
-  const topo = (
-    <>
-    <header className="sx-top">
-      <div className="sx-marca"><img src={marca} alt="Nosso Time" /><span><b>Sala de Comando</b><small>{nomeOrg}</small></span></div>
-      <div className="sx-pilulas">
-        <span className="sx-vivo"><i />AO VIVO</span>
-        <button className={'sx-pil' + (emReuniao.length ? ' quente' : '')} {...toque(() => ({ titulo: 'Em reunião agora', linhas: emReuniao.map((r) => ({ t: r.assunto, s: 'desde ' + hhmmS(r.quando) + (r.local ? ' · ' + r.local : ''), ir: '#reuniao/' + r.id })), vazio: 'Nenhuma reunião agora.' }))}>{emReuniao.length ? `${emReuniao.length} em reunião · ${ha(Math.min(...emReuniao.map((x) => x.quando)), agora).replace('há ', 'há ')}` : 'Nenhuma reunião agora'}</button>
-        <button className={'sx-pil' + (d.atrasados ? ' morna' : '')} {...toque(detAbertos)}>{d.atrasados} atrasado{d.atrasados === 1 ? '' : 's'}</button>
-      </div>
-      <div className="sx-hora"><b>{hora}</b><small>{data}</small>{d.evs8[0] && <small className="sx-ultimo">Última movimentação {ha(d.evs8[0].em, agora)}</small>}</div>
-    </header>
-    </>
-  )
-  const ritmo = (
-    <section className="sx-c sx-ritmo" {...toque(detAbertos)}>
-      <h3>Ritmo de execução</h3>
-      <div className="sx-anel" style={{ background: `conic-gradient(#4FB3F2 0 ${d.pct}%, #ff5a5a ${d.pct}% ${Math.min(100, d.pct + (d.abertos ? (d.atrasados / d.abertos) * 100 : 0))}%, rgba(255,255,255,.08) 0)` }}><div><b>{d.pct}%</b><small>no prazo</small></div></div>
-      <p><b className="verm">{d.atrasados}</b> atrasados · <b>{d.abertos}</b> em aberto · <b className="verde">{d.entregasMes}</b> entregas no mês</p>
-    </section>
-  )
-  const acontecendo = (
-    <section className="sx-c sx-feed">
-      <h3>Acontecendo agora</h3>
-      {d.evs8.length ? d.evs8.slice(0, modelo === 'cockpit' ? 6 : 5).map((e, k) => (
-        <button key={k} className="sx-ev" {...toque(() => ({ titulo: e.t.split(' · ')[0], sub: ha(e.em, agora), linhas: [e.lin] }))}><i style={{ background: e.cor }} /><span><b>{e.t}</b><small>{ha(e.em, agora)}{e.s ? ' · ' + e.s : ''}</small></span></button>
-      )) : <p className="sx-vazio">Sem movimento ainda.</p>}
-    </section>
-  )
-  const ranking = (
-    <section className="sx-c sx-rank">
-      <h3>Ranking · {prefeitura ? 'secretarias' : 'unidades e setores'}</h3>
-      {[...d.melhores, ...d.piores].length ? <>
-        {d.melhores.map(({ g, p }, k) => <button key={g.nome} className="sx-r" {...toque(() => detGrupo(g, p))}><span className="sx-pos">{k + 1}</span><span className="sx-nm">{g.nome}</span><b className="verde">{p}%</b></button>)}
-        {d.piores.map(({ g, p }) => <button key={g.nome} className="sx-r mal" {...toque(() => detGrupo(g, p))}><span className="sx-pos">!</span><span className="sx-nm">{g.nome}</span><b className="verm">{p}%</b></button>)}
-      </> : <p className="sx-vazio">O ranking aparece quando houver demandas.</p>}
-    </section>
-  )
-  const reuniao = (
-    <section className={'sx-c sx-reu' + (emReuniao.length ? ' viva' : '')}>
-      <h3>{emReuniao.length ? '● Reunião agora' : 'Agenda de hoje'}</h3>
-      {emReuniao.map((r) => <a key={r.id} className="sx-reu-a" href={'#reuniao/' + r.id}><b>{r.assunto}</b><small>desde {hhmmS(r.quando)}{r.local ? ' · ' + r.local : ''}</small></a>)}
-      {agendaHoje.slice(0, 3).map((a, k) => <button key={k} className="sx-ag" {...toque(() => ({ titulo: `Agenda do(a) ${quem}`, linhas: agendaHoje.map((x) => x.lin) }))}><b>{a.lin.t}</b>{a.lin.s && <small>{a.lin.s}</small>}</button>)}
-      {!emReuniao.length && !agendaHoje.length && <p className="sx-vazio">Nada marcado para hoje.</p>}
-    </section>
-  )
-  const escolas = (
-    <section className="sx-c sx-esc" {...toque(detUrg)}>
-      <h3>Escolas · Time em Campo</h3>
-      <div className="sx-esc-n"><span><b className={d.urgentes ? 'verm' : 'verde'}>{d.urgentes}</b>urgentes</span><span><b>{d.inspMes}/{d.totalUnid || '—'}</b>inspecionadas no mês</span></div>
-      <div className="sx-barra"><i style={{ width: Math.round(d.taxaInsp * 100) + '%' }} /></div>
-    </section>
-  )
-
-  if (modelo === 'calor') return (
-    <div className="sx sx-b">
-      {topo}
-      <div className="sx-grade-b">
-        <section className="sx-c sx-mapa">
-          <h3>Mapa de calor · {prefeitura ? 'secretarias' : 'setores, unidades e escolas'}</h3>
-          <div className="sx-quadros">
-            {d.grupos.length ? d.grupos.map(({ g, p }) => (
-              <button key={g.nome} className="sx-q" style={{ '--q': corDoGrupo(g) } as React.CSSProperties} {...toque(() => detGrupo(g, p))}>
-                <b>{g.nome}</b><small>{rotuloDoGrupo(g)}</small>
-              </button>
-            )) : <p className="sx-vazio">Os quadrados aparecem quando houver demandas por setor ou escola.</p>}
-          </div>
-          <p className="sx-leg"><span style={{ color: 'var(--tx-perigo, #ff5a5a)' }}>■ atrasado</span><span style={{ color: 'var(--tx-alerta, #ff9b4d)' }}>■ urgente</span><span style={{ color: 'var(--tx-acento, #4FB3F2)' }}>■ em dia</span><span style={{ color: 'var(--tx-ok, #4fe3a1)' }}>■ tudo entregue</span></p>
-        </section>
-        <div className="sx-pilha">{ritmo}{reuniao}{ranking}{acontecendo}</div>
-      </div>
-    </div>
-  )
-
-  return (
-    <div className="sx sx-a">
-      {topo}
-      {cartaoAgora}
-      <div className="sx-grade-a">
-        <div className="sx-pilha">{ritmo}
-          <section className="sx-c sx-gar">
-            <h3>Gargalos {prefeitura ? 'por secretaria' : 'por setor'}</h3>
-            {d.gargalos.length ? d.gargalos.map((g) => <button key={g.nome} className="sx-gl" {...toque(() => detGrupo(g))}><span>{g.nome}<small>{g.detalhe}</small></span><b className="verm">{g.urgentes + g.atrasados}</b></button>) : <p className="sx-vazio">Nenhum gargalo agora.</p>}
-          </section>
-        </div>
-        <div className="sx-pilha">{reuniao}
-          <section className="sx-c sx-prazos">
-            <h3>Próximos prazos</h3>
-            {d.abertosLin.length ? d.abertosLin.slice(0, 6).map((l, k) => <button key={k} className="sx-pz" {...toque(() => ({ titulo: 'Em aberto agora', linhas: d.abertosLin }))}><i style={{ background: l.cor }} /><span><b>{l.t}</b>{l.s && <small>{l.s}</small>}</span></button>) : <p className="sx-vazio">Nada em aberto.</p>}
-          </section>
-        </div>
-        <div className="sx-pilha">{escolas}{acontecendo}{ranking}</div>
-      </div>
-    </div>
-  )
+  </>
 }

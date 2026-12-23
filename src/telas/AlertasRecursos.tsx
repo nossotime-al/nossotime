@@ -53,6 +53,8 @@ const texto = (a: Alerta) => soFrase(a) ? `*${rotuloFrase(a)}: ${a.titulo}*\n${a
 
 const ruim = (a: Alerta) => ['abaixo_minimo', 'vacina', 'doenca', 'pobreza_subiu', 'cauc_pendente', 'cauc_vence', 'obra_parada', 'obra_atrasada',
   'pix_impedido', 'pix_prestar', 'cvli_bairro', 'aprendizagem_caiu', 'capag_caiu', 'restos_sem_caixa', 'chuva_alerta', 'emergencia_reconhecida'].includes(a.tipo)
+/** O aviso que pede ação (a Sala de Comando põe em "Precisa de você"). */
+export const alertaRuim = ruim
 const bom = (a: Alerta) => ['meta_alcancada', 'normalizou', 'pobreza_caiu', 'cauc_regular', 'capag_subiu'].includes(a.tipo)
 
 /** O cartão de dinheiro sempre fecha com o total: usa a linha de total do robô ou soma uma. */

@@ -813,7 +813,7 @@ html[data-ap="marca"]:not([data-tema-banco]) body .menu-painel .menu-titulo { co
 
 /* ==================================================================================================
  * LOTE 4 (aprovado pelo dono em 13/12/2026): painel e dados públicos (barra de páginas, escolha da
- * página, Saúde na página 4, quadro aberto, IBGE e transferências), Sala de Comando, avisos e antessala.
+ * página, Saúde na página 4, quadro aberto, IBGE e transferências), avisos e antessala.
  * Só visual: mesmos botões, mesmas informações, mesma ordem.
  * ================================================================================================== */
 
@@ -998,81 +998,6 @@ html[data-ap="marca"]:not([data-tema-banco]) body .menu-painel .menu-titulo { co
 [data-ap="aurora"] .dp-mapa { border-radius:22px; background:var(--ap-vidro); border-color:var(--ap-vidro-b) }
 [data-ap="cockpit"] .dp-mapa { border-radius:12px; background:rgba(0,0,0,.18) }
 [data-ap="marca"] .dp-data .ic, [data-ap="marca"] .dp-data svg { color:#C9962B }
-
-/* ------------------------------------------------------------------ Sala de Comando (modelo novo) */
-/* Aurora: sala clara, vidro e anel azul */
-[data-ap="aurora"] .ck-caixa.sx-on { background:radial-gradient(900px 600px at 0% 0%,rgba(37,99,235,.16),transparent 60%),radial-gradient(800px 600px at 100% 10%,rgba(201,147,14,.1),transparent 60%),#F4F7FC }
-[data-ap="aurora"] .sx { color:#0B1F3F }
-[data-ap="aurora"] .sx h3 { color:#5B6B86 }
-[data-ap="aurora"] .sx .verde { color:#0E8A5C } [data-ap="aurora"] .sx .verm { color:#C42B30 }
-[data-ap="aurora"] .sx-hora small, [data-ap="aurora"] .sx-ritmo p, [data-ap="aurora"] .sx-esc-n span { color:#5B6B86 }
-[data-ap="aurora"] .sx-marca b { color:#0B1F3F }
-[data-ap="aurora"] .sx-pil { background:rgba(255,255,255,.75); border-color:rgba(15,40,90,.1); color:#0B1F3F }
-[data-ap="aurora"] .sx-pil.quente { background:#FDECEC; border-color:#F5B5B7; color:#8F1D21 }
-[data-ap="aurora"] .sx-pil.morna { background:#FFF5DB; border-color:#EED79A; color:#6B4A00 }
-[data-ap="aurora"] .sx-vivo { color:#C42B30 }
-[data-ap="aurora"] .sx-frase { background:linear-gradient(90deg,#0B1F3F,#1E3FAE); border-color:transparent; color:#fff; box-shadow:0 14px 34px rgba(11,31,63,.25) }
-[data-ap="aurora"] .sx-c { background:rgba(255,255,255,.78); border-color:#fff; box-shadow:0 12px 32px rgba(20,45,100,.08); backdrop-filter:blur(18px) saturate(1.4); -webkit-backdrop-filter:blur(18px) saturate(1.4) }
-[data-ap="aurora"] .sx-anel { filter:drop-shadow(0 8px 18px rgba(37,99,235,.25)) }
-[data-ap="aurora"] .sx-anel > div { background:#fff }
-[data-ap="aurora"] :is(.sx-gl, .sx-pz, .sx-ev, .sx-r, .sx-ag) { background:rgba(15,40,90,.04) }
-[data-ap="aurora"] :is(.sx-gl, .sx-pz, .sx-ev, .sx-r, .sx-ag):hover { background:rgba(37,99,235,.1) }
-[data-ap="aurora"] :is(.sx-gl, .sx-pz, .sx-ev, .sx-ag) small { color:#5B6B86 }
-[data-ap="aurora"] .sx-esc-n b { color:#0B1F3F }
-[data-ap="aurora"] .sx-barra { background:#E8EEF9 } [data-ap="aurora"] .sx-barra i { background:linear-gradient(90deg,#1E3FAE,#2563EB,#12A671) }
-[data-ap="aurora"] .sx-r .sx-pos { background:#FFF5DB; color:#8A6200 }
-[data-ap="aurora"] .sx-vazio { color:#7A89A3 }
-[data-ap="aurora"] .sx-reu.viva { background:linear-gradient(135deg,#D92D2D,#8F1D21); border-color:transparent; color:#fff }
-[data-ap="aurora"] .sx-aviso b, [data-ap="aurora"] .sx-frase.sx-frase-aviso .sx-letreiro b { color:#0B1F3F }
-[data-ap="aurora"] .sx-frase.sx-frase-aviso { background:#fff; color:#0B1F3F }
-[data-ap="aurora"] .sx-q { color:#fff }
-[data-ap="aurora"] .ck-caixa.sx-on .ck-botoes :is(a, button), [data-ap="aurora"] .sx-rel .botao-relatorio { background:rgba(255,255,255,.88); color:#0B1F3F; border-color:rgba(15,40,90,.12); border-radius:999px }
-[data-ap="aurora"] .ck-modelos { background:rgba(15,40,90,.06); border-radius:999px }
-[data-ap="aurora"] .ck-modelos button.on { background:#0B1F3F !important; color:#fff }
-
-/* Cockpit: mais denso, cantos menores, números alinhados */
-[data-ap="cockpit"] .sx { font-variant-numeric:tabular-nums }
-[data-ap="cockpit"] .sx-grade-a, [data-ap="cockpit"] .sx-grade-b, [data-ap="cockpit"] .sx-pilha { gap:clamp(8px,.7vw,16px) }
-[data-ap="cockpit"] .sx-c { border-radius:12px; padding:clamp(12px,1vw,20px); background:rgba(255,255,255,.035); box-shadow:none; border-color:rgba(160,190,255,.14) }
-[data-ap="cockpit"] .sx h3 { color:#5BB8F5; letter-spacing:.18em }
-[data-ap="cockpit"] :is(.sx-gl, .sx-pz, .sx-ev, .sx-r, .sx-ag) { border-radius:8px; margin-top:.3em }
-[data-ap="cockpit"] .sx-gl b, [data-ap="cockpit"] .sx-esc-n b { font-family:"JetBrains Mono",ui-monospace,monospace; font-weight:600 }
-[data-ap="cockpit"] .sx-pil { border-radius:8px }
-[data-ap="cockpit"] .sx-frase { border-radius:12px }
-[data-ap="cockpit"] .sx-barra { height:6px; border-radius:2px } [data-ap="cockpit"] .sx-barra i { box-shadow:0 0 10px rgba(79,179,242,.6) }
-[data-ap="cockpit"] .sx-q { border-radius:10px }
-[data-ap="cockpit"] .ck-caixa.sx-on .ck-botoes :is(a, button) { border-radius:8px }
-
-/* Marca: faixa azul-marinho no alto, cartões brancos e dourado */
-[data-ap="marca"] .ck-caixa.sx-on { background:#F6F3EC }
-[data-ap="marca"] .sx { color:#0A2540; background:linear-gradient(180deg,#0A2540 0,#0A2540 clamp(190px,17vw,320px),transparent clamp(190px,17vw,320px)) }
-[data-ap="marca"] .sx-top, [data-ap="marca"] .sx-top .sx-marca b, [data-ap="marca"] .sx-hora b { color:#fff }
-[data-ap="marca"] .sx-hora small { color:#E2C77E }
-[data-ap="marca"] .sx-pil { background:rgba(255,255,255,.08); border-color:rgba(255,255,255,.22); color:#fff }
-[data-ap="marca"] .sx-pil.morna { background:rgba(217,166,55,.2); border-color:#D9A637; color:#F6DC9A }
-[data-ap="marca"] .sx-frase { background:rgba(255,255,255,.08); border-color:rgba(217,166,55,.5); color:#fff }
-[data-ap="marca"] .sx h3 { color:#8A7A55 }
-[data-ap="marca"] .sx .verde { color:#1F9D63 } [data-ap="marca"] .sx .verm { color:#C8372D }
-[data-ap="marca"] .sx-c { background:#fff; border-color:#EEE7D7; box-shadow:0 10px 28px rgba(10,37,64,.08); position:relative; overflow:hidden }
-[data-ap="marca"] .sx-c::before { content:""; position:absolute; left:0; top:0; right:0; height:3px; background:linear-gradient(90deg,#E2B550,#C9962B) }
-[data-ap="marca"] .sx-ritmo p, [data-ap="marca"] .sx-esc-n span { color:#6B7385 }
-[data-ap="marca"] .sx-anel { filter:drop-shadow(0 8px 18px rgba(201,150,43,.25)) }
-[data-ap="marca"] .sx-anel > div { background:#fff }
-[data-ap="marca"] :is(.sx-gl, .sx-pz, .sx-ev, .sx-r, .sx-ag) { background:#FAF7F0 }
-[data-ap="marca"] :is(.sx-gl, .sx-pz, .sx-ev, .sx-r, .sx-ag):hover { background:#FBF3DF }
-[data-ap="marca"] :is(.sx-gl, .sx-pz, .sx-ev, .sx-ag) small { color:#6B7385 }
-[data-ap="marca"] .sx-esc-n b { color:#0A2540 }
-[data-ap="marca"] .sx-barra { background:#F1ECDF } [data-ap="marca"] .sx-barra i { background:linear-gradient(90deg,#0A2540,#1B3A8C 70%,#D9A637) }
-[data-ap="marca"] .sx-r .sx-pos { background:#0A2540; color:#E2C77E }
-[data-ap="marca"] .sx-vazio { color:#8A8F9C }
-[data-ap="marca"] .sx-reu.viva { background:linear-gradient(135deg,#C8372D,#7A1209); border-color:transparent; color:#fff }
-[data-ap="marca"] .sx-reu.viva::before { background:#fff; opacity:.35 }
-[data-ap="marca"] .sx-aviso b, [data-ap="marca"] .sx-frase.sx-frase-aviso .sx-letreiro b { color:#0A2540 }
-[data-ap="marca"] .sx-frase.sx-frase-aviso { background:#fff; color:#0A2540 }
-[data-ap="marca"] .sx-q { color:#fff }
-[data-ap="marca"] .ck-caixa.sx-on .ck-botoes :is(a, button), [data-ap="marca"] .sx-rel .botao-relatorio { background:#0A2540; color:#fff; border-color:#0A2540; border-radius:999px }
-[data-ap="marca"] .ck-modelos { background:rgba(10,37,64,.9); border-radius:999px }
-[data-ap="marca"] .ck-modelos button.on { background:linear-gradient(135deg,#E2B550,#C9962B) !important; color:#0A2540 }
 
 /* ------------------------------------------------------------------ avisos: lista e novo aviso */
 [data-ap] .fx-chips button, [data-ap] .fx-seg button { transition:background-color .15s ease, border-color .15s ease, color .15s ease }
@@ -1453,5 +1378,5 @@ html[data-ap="marca"]:not([data-tema-banco]) body .menu-painel .menu-titulo { co
 
 /* Dono 22/12: janela por cima da tela (senha, confirmação, folhas e detalhes) nunca deixa ver a tela de trás. No Cockpit e na
    Aurora o cartão é de vidro (quase transparente); a janela usa a cor sólida do modelo (--janela). */
-html:root :is(.ca-tela, .senha-janela, .pf-gaveta, .pf-per-pop, .pf-cel-folha, .pf-barra-cel, .aviso-visualizei, .cc-folha, .ch-folha, .ck-det, .ct-janela, .eo-janela, .fo, .fx-oficio, .gs-janela, .guia-caixa, .lixo-caixa, .mt-folha, .nt-gaveta, .rpa-folha, .suporte-painel, .apx, .gb, [role="dialog"] > form, [role="alertdialog"]) { background-color:var(--janela, var(--cartao)) }
+html:root :is(.ca-tela, .sl-det, .senha-janela, .pf-gaveta, .pf-per-pop, .pf-cel-folha, .pf-barra-cel, .aviso-visualizei, .cc-folha, .ch-folha, .ct-janela, .eo-janela, .fo, .fx-oficio, .gs-janela, .guia-caixa, .lixo-caixa, .mt-folha, .nt-gaveta, .rpa-folha, .suporte-painel, .apx, .gb, [role="dialog"] > form, [role="alertdialog"]) { background-color:var(--janela, var(--cartao)) }
 html:root .fo-fundo { background-color:color-mix(in srgb, var(--fundo) 72%, transparent) }

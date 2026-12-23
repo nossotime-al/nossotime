@@ -2436,5 +2436,22 @@ await import('../src/chamada/trava.mjs')
   trava('Menu do topo: Suporte com ícone de linha, sem emoji', /<Icone n="suporte" t=\{20\} \/>Suporte</.test(app) && !/💬/.test(app) && /suporte: '/.test(ler('src/icones.tsx')))
 }
 
+// 23/12 (dono, com fotos dos três modelos antigos): "essa linha que está rodando tem que sair", "no mapa de calor também", "no cockpit
+// também". A Sala de Comando não tem linha correndo, nem botões de modelo, nem os três desenhos antigos; mostra o que existe hoje.
+{
+  const sala = ler('src/telas/Sala.tsx'), css = ler('src/telas/sala.css'), todos = ['src/estilo.css', 'src/visual.css', 'src/aparencias.css', 'src/cores-escolhidas.css'].map(ler).join('\n')
+  const semNota = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
+  trava('Sala de Comando: sem linha correndo, sem piscar e sem os botões e desenhos antigos', !/letreiro|marquee|nt-sala-modelo|Mapa de calor|>Clássica|>Cockpit/i.test(semNota(sala))
+    && !/@keyframes|animation|letreiro|marquee/i.test(semNota(css)) && !/\.sx-|\.ck-modelos|\.ck-caixa/.test(css + todos))
+  trava('Sala de Comando: traz a Central, o Acompanho, os dados públicos, as cobranças e o Time em Campo', ['dec', 'ges', 'age', 'ritmo', 'gar', 'dad', 'aco', 'cam', 'graf', 'feed'].every((s) => sala.includes(`slot="${s}"`) && css.includes(`.b-${s} { grid-area:${s} }`))
+    && /useGestaoDaSala\(/.test(sala) && /useVigiaCentral\(/.test(sala) && /useResumo\(\)/.test(sala) && /useMinhasCobrancas\(/.test(sala))
+  trava('Sala de Comando: cabe inteira na tela grande, sem rolar', /\.sl \{ position:fixed; inset:0;[^}]*overflow:hidden/.test(css) && /\.sl-l \{[^}]*flex-flow:column wrap[^}]*overflow:hidden/.test(css)
+    && /html \{ zoom:1\.3 \}/.test(todos) && /@media \(min-width:2200px\) \{ \.sl \{ font-size/.test(css)) // a tela enorme já vem ampliada: a letra da Sala desconta
+  const m = await import(raiz + 'src/lib/sala.ts').catch(() => null)
+  const h = 3600e3, r = m && m.separarReunioes([{ id: 1, status: 'ativa', quando: 0 }, { id: 2, status: 'ativa', quando: 527 * h }, { id: 3, status: 'encerrada', quando: 527 * h }], 528 * h)
+  trava('Sala de Comando: reunião esquecida aberta não aparece como "agora"', Boolean(r) && r.agora.map((x) => x.id).join() === '2' && r.esquecidas.map((x) => x.id).join() === '1')
+  trava('Sala de Comando: "Precisa de você" mistura os assuntos, o pior primeiro', Boolean(m) && m.intercalar([[{ e: 'reg', n: 1 }, { e: 'pes', n: 2 }], [{ e: 'pes', n: 3 }], []], 3).map((x) => x.n).join() === '3,1,2')
+}
+
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')
