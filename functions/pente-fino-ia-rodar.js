@@ -61,9 +61,9 @@ async function medir() {
 async function rodar(inst, area) {
   const d = await dados(inst), { fichas, meses, fora } = F.montarFichas(d, { area: area === 'tudo' ? null : area })
   console.log(`${d.contratos.length} contratos; nas fichas ${fichas.reduce((t, f) => t + f.contratos.length, 0)}`)
-  const lotes = F.emLotes(fichas), saida = { inst, area, fora, fichas: fichas.length, modelos: {} }
+  const lotes = F.emLotes(fichas), saida = { anterior: fichas.reduce((t, f) => t + f.anterior, 0), total: fichas.reduce((t, f) => t + f.total, 0), inst, area, fora, fichas: fichas.length, modelos: {} }
   for (const modelo of String(process.env.ANALISE_MODELOS || 'gemini-3.5-flash-lite').split(',')) {
-    const t0 = Date.now(), casos = [], desc = {}, falhas = []
+    const t0 = Date.now(), casos = [], normais = [], desc = {}, falhas = []
     let reais = 0, ent = 0, sai = 0, i = 0
     const [pe, ps] = PRECOS[modelo]
     await Promise.all(Array.from({ length: 8 }, async () => {
@@ -75,24 +75,24 @@ async function rodar(inst, area) {
           const u = j.usageMetadata || {}, e = u.promptTokenCount || 0, s = (u.candidatesTokenCount || 0) + (u.thoughtsTokenCount || 0)
           ent += e; sai += s; reais += (e * pe + s * ps) / 1e6 * DOLAR
           const r = F.conferirResposta(JSON.parse((j.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('')), lote, meses)
-          casos.push(...r.casos); for (const [k, n] of Object.entries(r.descartados)) desc[k] = (desc[k] || 0) + n
+          casos.push(...r.casos); normais.push(...r.normais); for (const [k, n] of Object.entries(r.descartados)) desc[k] = (desc[k] || 0) + n
         } catch (x) { falhas.push(String(x.message).slice(0, 120)) }
       }
     }))
     for (const c of casos) { const h = d.hoje.get(c.k); c.hoje = h ? { onde: [...h.onde], nivel: h.nivel } : null }
     const novos = casos.filter((c) => !c.hoje), g = (l) => l.filter((c) => c.nivel === 'grave').length
     const conta = {}; for (const c of casos) for (const s of c.sinais) conta[s] = (conta[s] || 0) + 1
-    console.log(`${modelo} ${inst} ${area}: ${fichas.length} fichas em ${lotes.length} lotes, ${Math.round((Date.now() - t0) / 1e3)} s, ${ent} tokens lidos, ${sai} escritos, R$ ${reais.toFixed(2)}; casos ${casos.length} (graves ${g(casos)}), novos ${novos.length} (graves ${g(novos)}); sinais ${JSON.stringify(conta)}; descartados ${JSON.stringify(desc)}; falhas ${falhas.length} ${[...new Set(falhas)].join(' | ')}`)
+    console.log(`${modelo} ${inst} ${area}: ${fichas.length} fichas em ${lotes.length} lotes, ${Math.round((Date.now() - t0) / 1e3)} s, ${ent} tokens lidos, ${sai} escritos, R$ ${reais.toFixed(2)}; casos ${casos.length} (graves ${g(casos)}), novos ${novos.length} (graves ${g(novos)}); vistos e normais ${normais.length}; sinais ${JSON.stringify(conta)}; descartados ${JSON.stringify(desc)}; falhas ${falhas.length} ${[...new Set(falhas)].join(' | ')}`)
     const vistos = new Set(casos.map((c) => c.k))
     console.log(`${modelo}: casos que o filtro de hoje tem nestas fichas e a análise não marcou: ${fichas.filter((f) => d.hoje.has(f.k) && !vistos.has(f.k)).length} de ${fichas.filter((f) => d.hoje.has(f.k)).length} (graves de hoje ${fichas.filter((f) => d.hoje.get(f.k)?.nivel === 'grave' && !vistos.has(f.k)).length})`)
-    saida.modelos[modelo] = { casos, reais, segundos: (Date.now() - t0) / 1e3 }
+    saida.modelos[modelo] = { casos, normais, reais, segundos: (Date.now() - t0) / 1e3 }
   }
   saida.textos = Object.fromEntries(fichas.map((f) => [f.chave, F.textoDaFicha(f, meses)]))
   saida.hoje = Object.fromEntries([...d.hoje].map(([k, h]) => [k, { onde: [...h.onde], nivel: h.nivel }]))
   const chave = crypto.randomBytes(32), iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', chave, iv)
   const corpo = Buffer.concat([c.update(require('zlib').gzipSync(JSON.stringify(saida))), c.final()])
   const kc = crypto.publicEncrypt({ key: fs.readFileSync(__dirname + '/analise-chave-publica.pem'), oaepHash: 'sha256' }, chave)
-  console.log(Buffer.concat([kc, iv, c.getAuthTag(), corpo]).toString('base64').replace(/.{1,8000}/g, (l) => `CIFRADO:${l}\n`))
+  fs.writeSync(1, Buffer.concat([kc, iv, c.getAuthTag(), corpo]).toString('base64').replace(/.{1,8000}/g, (l) => `CIFRADO:${l}\n`))
 }
 
 const [, , modo, inst, area] = process.argv
