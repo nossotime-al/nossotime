@@ -1123,6 +1123,12 @@ body.tela-cheia-geral .senha-fundo, body.tela-cheia-geral .toast, body.tela-chei
 .livro-dados-lista i { width:28px; height:28px; flex:none; display:grid; place-items:center; border-radius:8px; font-style:normal; font-weight:800; font-size:13px; background:var(--chip, rgba(127,127,127,.12)); color:var(--suave) }
 .livro-dados-lista button.on i { background:var(--acento); color:#fff }
 .ai-veu.cheia { padding:0 } .ai-veu.cheia .ai-janela { width:100%; max-width:none; height:100vh; max-height:100vh; border-radius:0 }
+/* dono 23/12: na tela cheia a barra das páginas começa no topo. O lugar de soltar bloco, vazio, ocupava uma linha inteira acima
+   dela em telas de até 1.700 px; agora só aparece enquanto se arrasta. A barra e os botões cabem numa linha só. */
+body:not(.arrastando-bloco) .painel-cheio-mesa .topo-slot:not(.com) { display:none }
+.painel-cheio-mesa { align-content:start }
+@media (min-width:900px) and (max-width:1699px) { .painel-cheio-mesa .livro-nav { gap:5px } .painel-cheio-mesa .livro-dados-bt .livro-dados-rot { display:none } }
+@media (min-width:900px) and (max-width:1365px) { .painel-cheio-mesa .livro-seta { display:none } .painel-cheio-mesa .livro-num { padding-left:8px; padding-right:8px } .painel-cheio-mesa .org-barra > button { padding:6px 9px } }
 .painel-cheio-mesa:has(> .pagina-dados) { align-content:start; align-items:start }
 /* Salvar PDF gerando o arquivo (14/12): botão mostra que está trabalhando */
 .rel-acoes .rel-gerando { opacity:.75; cursor:progress; position:relative }

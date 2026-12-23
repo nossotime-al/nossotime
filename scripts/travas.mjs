@@ -2389,6 +2389,9 @@ await import('../src/chamada/trava.mjs')
   trava('Dado inteligente: leitura e histórico só o servidor grava; a visita é de cada pessoa', ['indicadores_leitura', 'indicadores_historico'].every((k) => rg[k] && !JSON.stringify(rg[k]).includes('.write')) && rg.visitas_dados.$uid['.read'] === 'auth != null && auth.uid === $uid')
 }
 
+// dono 23/12, 15h28: "por que essa barra continua muito abaixo?" (barra dos números das páginas, na tela cheia)
+trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bloco só aparece ao arrastar', /body:not\(\.arrastando-bloco\) \.painel-cheio-mesa \.topo-slot:not\(\.com\) \{ display:none \}/.test(ler('src/estilo.css')) && /\.painel-cheio-mesa \{ align-content:start \}/.test(ler('src/estilo.css')))
+
 // 23/12 (dono escolheu A + C): linha do tempo dentro do dado e o placar "Minhas cobranças".
 {
   const lt = ler('src/telas/LinhaDoTempo.tsx'), mc = ler('src/telas/MinhasCobrancas.tsx'), ld = ler('src/telas/LeituraDado.tsx'), cd = ler('src/lib/cobrancasDado.ts'), pq = ler('functions/porque.js'), app = ler('src/App.tsx')
@@ -2423,15 +2426,10 @@ await import('../src/chamada/trava.mjs')
   trava('Mais ações: ligar ao Plano e colocar na central ficam; rejeitar e cancelar viraram uma ação só', /<LigarAoPlano /.test(it) && /<BotaoCentral /.test(it) && /Encerrar sem resolver/.test(it) && /podeGerir \? cancelarItem : rejeitarItem/.test(it) && !/⛔ Rejeitar<|Cancelar item/.test(it))
 }
 
-// 23/12 (dono, com fotos): a barra do lado e o menu do topo acompanham os cartões do painel, em cada modelo e cor escolhida.
+// 23/12 (dono): testou três visuais novos para a barra do lado e o menu do topo, não gostou de nenhum e pediu o original de volta.
 {
-  const css = ler('src/barras.css'), app = ler('src/App.tsx'), main = ler('src/main.tsx')
-  const donos = [':root[data-ap="aurora"]', ':root[data-ap="cockpit"]', ':root[data-ap="marca"]', 'html:root[data-tema-banco]']
-  const nomes = ['f', 't', 's', 'l', 'peca', 'cima', 'on', 'on-t', 'ac', 'criar', 'criar-t']
-  const pecas = [...[1, 2, 3, 4, 5, 6].map((n) => `--bar-${n}:`), '--bar-n-t:', '--bar-3-t:']
-  trava('Duas barras: cada modelo e a cor escolhida têm todas as cores da barra do lado e do menu', donos.every((d) => { const r = css.split('\n').find((l) => l.startsWith(d + ' {')) ?? ''; return nomes.every((n) => r.includes(`--bar-${n}:`)) })
-    && pecas.every((n) => css.split(n).length === 3) // as seis cores e as letras delas: uma vez para os modelos e uma para a cor escolhida
-    && /\.dock \{[^}]*background:var\(--bar-f\)/.test(css) && /\.dock a:not\(\.dock-marca\) \{[^}]*background:var\(--cor\)/.test(css) && /\.menu-item \{[^}]*background:var\(--cor\) !important/.test(css) && /\.menu-painel \{[^}]*background:var\(--bar-f\) !important/.test(css) && main.indexOf('./barras.css') > main.indexOf('./cartoes.css'))
+  const css = ler('src/cartoes.css'), app = ler('src/App.tsx'), main = ler('src/main.tsx')
+  trava('Duas barras: visual original, sem os modelos novos que o dono recusou', !/barras\.css/.test(main) && !/--bar-(f|1|criar):/.test(css) && /<span className="dock-eu"><b>/.test(app))
   trava('Equipe online na barra do lado: "Ver quem" embaixo, nunca por cima do texto', /@container bloco-w \(max-width:300px\) \{[^\n]*\.eo-botao \{ flex-wrap:wrap[^\n]*\.eo-ver \{ flex:1 0 100%/.test(css))
   trava('Menu do topo: Suporte com ícone de linha, sem emoji', /<Icone n="suporte" t=\{20\} \/>Suporte</.test(app) && !/💬/.test(app) && /suporte: '/.test(ler('src/icones.tsx')))
 }
