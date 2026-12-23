@@ -11,7 +11,7 @@ import { BotaoPerguntar, LinhasQueAbrem, PrecisaDeVoce, type QuemUsa } from './L
 import { entrarCheia } from '../lib/telaCheia'
 import { ordenarDados } from '../lib/ordemDados'
 import { saudeParaReabrir } from '../lib/voltaAnalise'
-import type { ItemResumo } from '../lib/leituraDado'
+import { esquecerPedido, numeroPedido, type ItemResumo } from '../lib/leituraDado'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { onValue, ref } from 'firebase/database'
 import { auth, db, INST } from '../lib/firebase'
@@ -452,7 +452,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
   const [atualizando, setAtualizando] = useState('')
   // Saúde (modelo A, pedido do dono 08/12): cada informação abre em tela cheia só dela
   // dono 21/12: voltando de um comando criado pela análise de um item da Saúde, o item abre de novo
-  const [itemSaude, setItemSaude] = useState<string | null>(() => saudeParaReabrir())
+  const [itemSaude, setItemSaude] = useState<string | null>(() => numeroPedido(fonte)?.abre ?? saudeParaReabrir())
   // B2-19: o relatório leva o quadro aberto, do jeito que está na tela
   const quadroRef = useRef<HTMLDivElement>(null)
   const atual: string = fonte && FONTES.some((f) => f.id === fonte && !('breve' in f) && vePara(f, area)) ? fonte : 'ibge'
@@ -460,7 +460,8 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
   const saude = atual === 'datasus' || atual === 'datasus2'
   // dono 23/12: vindo de "Precisa de você hoje", abre o cartão da Saúde e o número certos
   const vindo = useRef<string | null>(null)
-  const [numero, setNumero] = useState<string | null>(null)
+  const [numero, setNumero] = useState<string | null>(() => numeroPedido(fonte)?.id ?? null)
+  useEffect(esquecerPedido, [])
   const paginaDeAntes = useRef(atual)
   useEffect(() => { if (paginaDeAntes.current === atual) return; paginaDeAntes.current = atual; setItemSaude(vindo.current); vindo.current = null }, [atual])
   const abrirDaLista = (i: ItemResumo) => { if (i.pagina === atual) setItemSaude(i.abre ?? null); else vindo.current = i.abre ?? null; setNumero(i.id); ir('#dados/' + i.pagina) }
@@ -626,6 +627,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
           {saude && itemSaude && <BotoesAnalise key={itemSaude} quadro={'datasus_' + itemSaude} nomeQuadro={nomeSaude} area={area} ir={ir} />}</>}
         </div>
         <div className="dp-cab-acoes">
+          {!lista && <button className="dp-bt ld-b-hoje" onClick={() => ir('#dados')} title="Precisa de você hoje" aria-label="Precisa de você hoje"><Icone n="alerta" t={18} /><span>Precisa de você</span></button>}
           {inteligente && <BotaoPerguntar quadro={quadroLido} nomeQuadro={nomeSaude || nomeFonte} area={area} />}
           {!lista && <><button className={'dp-bt' + (atualizando.startsWith('Buscando') ? ' girando' : '')} onClick={() => void atualizar()} aria-label="Atualizar agora" title={'Atualizar agora. ' + AJUDA['atualizar-dados']}><Icone n="atualizar" t={19} /></button>
           <BotaoRelatorioTela classe="dp-bt dp-rel" rotulo={<Icone n="documento" t={19} />} alvo={() => quadroRef.current} titulo={`Dados públicos · ${nomeFonte}`} sub={`${local}${area ? ' · área da secretaria' : ''}`} />
