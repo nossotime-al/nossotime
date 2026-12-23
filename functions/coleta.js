@@ -1132,11 +1132,12 @@ const FONTES = [
   },
   {
     // Mapa da gestão, Contas (20/12): gasto do Governo de Alagoas por secretaria, por área e a folha de cada órgão, pela
-    // consulta avançada do Portal da Transparência de Alagoas (functions/despesa-estado.js). Só abre do Brasil. Diário.
+    // consulta avançada do Portal da Transparência de Alagoas (functions/despesa-estado.js). Diário. 23/12 (dono): a coleta não vai
+    // mais ao portal; só monta a página com o pago por órgão que o robô do computador dele manda (pentefino_cache/.../portal_tipos).
     id: 'despesa_estado',
     nome: 'Gasto do Estado por secretaria (Transparência AL)',
     intervaloDias: 1,
-    coletar: (lugar) => require('./despesa-estado').coletarDespesaEstado(lugar),
+    coletar: (lugar, { db }) => require('./despesa-estado').coletarDespesaEstado(lugar, { db }),
   },
   {
     // Mapa da gestão, Dinheiro que chega (20/12): royalties e compensações (petróleo, minérios, hidrelétricas) recebidos
