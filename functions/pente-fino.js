@@ -495,8 +495,10 @@ async function coletarPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agora
   // despesa, pagamentos por empresa e subelemento, contratações diretas, usos de ata e o objeto dos contratos). Roda sobre tudo
   // o que está guardado desde dez/2025 a cada rodada (rever o passado). Cada caso fica numa aba só (pente-fino-filtro.js).
   let filtro = null
+  let tiposPorEmpresa = {}
   try {
     const lf = await entradaPc.leituraDoFiltro(db, inst)
+    tiposPorEmpresa = (lf && lf.itens) || {}
     // compra fora da escala (dono 22/12: "30 mil rosas por R$ 1 milhão"; "Segue assim"): os itens do PNCP deste cliente,
     // comparados com os de todos os clientes (pentefino_referencia), e o que foi pago à empresa vencedora (portal_pagos)
     const proprios = filtroMod.itensDoPncp(compras, vencedores, chave)
@@ -522,6 +524,16 @@ async function coletarPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agora
     const n = juntarSinaisDasEmpresas([...lista, ...doPortal.compras], empresasMod.sinaisDasEmpresas(contratadas, ce.empresas))
     console.log(`[pente_fino] cadastro das empresas de ${lugar.nome}: ${ce.lidos} lidas agora, ${ce.guardadas} guardadas, ${ce.nao_abriram} não abriram, ${n} sinais`)
   } catch (x) { console.log(`[pente_fino] cadastro das empresas de ${lugar.nome} não rodou: ${curto(x.message, 160)}`) }
+  // 3f) pente-fino cruzado (dono 23/12: os gastos da saúde do Estado têm "muita coisa errada e não tá pegando"): cada empresa olhada
+  // dentro de cada pasta, com regras fixas e sem nenhuma chamada paga ("desligue a ia, não usaremos mais"). Só soma casos (pente-fino-cruzado.js)
+  try {
+    const cruzado = require('./pente-fino-cruzado')
+    const ditos = new Map()
+    for (const c of doPortal.compras) { const k = portal.chaveCredor(c.fornecedor); if (k && (c.extra || []).length) ditos.set(k, [...(ditos.get(k) || []), ...c.extra.map((f) => `${f.nome}: ${f.texto}`)]) }
+    const r = cruzado.casosCruzados({ pagos: ptUso.pagos || {}, itens: tiposPorEmpresa, contratos: [...(ptUso.contratos || []), ...(ptUso.antigos || [])], sinais: ditos }, { agora })
+    const n = cruzado.juntarCruzados(doPortal.compras, r, { sinais: (sinais && sinais.empresas) || new Map(), link: ptUso.link, agora, pasta: (org) => secretariaDe({ unidadeOrgao: { nomeUnidade: org }, orgaoEntidade: { razaoSocial: org } }) })
+    console.log(`[pente_fino] pente-fino cruzado de ${lugar.nome}: ${r.fichas} empresas por pasta, ${r.casos.length} casos (${r.casos.filter((c) => c.nivel === 'grave').length} graves), ${n.novos} entraram, ${n.somados} somaram num caso que já existia, ${n.pastas} pastas com muita dívida de anos anteriores`)
+  } catch (x) { console.log(`[pente_fino] pente-fino cruzado de ${lugar.nome} não rodou: ${curto(x.message, 160)}`) }
   // 4) empresas punidas (CEIS e CNEP do dia), só dos CNPJs que venceram
   const cnpjs = new Set(Object.values({ ...vencedores, ...doPortal.vencedores }).flatMap((v) => (v.res || []).map((r) => r.cnpj)))
   const sancoes = {}
@@ -657,8 +669,12 @@ async function tratar(req, res) {
     const pf = (await db.ref(`pentefino/${b.inst}`).get()).val()
     if (!pf) return res.json({ vazio: true, quem: c.quem })
     const v = recortar(pf, c.area, c.nome)
-    // dono 22/12: "Mais explicação do Nosso Time" de um contrato ou despesa, só quando o chefe pede (recorte da pasta vale)
-    if (b.explicar != null) return res.json(await explicar(db, b.inst, b.org, v, String(b.explicar), Boolean(b.nova)))
+    // dono 22/12: "Mais explicação do Nosso Time" de um contrato ou despesa, montada pelas regras, sem IA (dono 23/12); o recorte da pasta vale
+    if (b.explicar != null) {
+      const x = require('./pente-fino-explica').explicarPelasRegras(v, String(b.explicar))
+      if (!x) throw erro(404, 'Este item não está mais no pente-fino de hoje.')
+      return res.json({ ...x, em: Date.now() })
+    }
     // dono 22/12: salvar gasto para monitorar e marcar caso certo ou errado, só no cliente aberto e no recorte de quem pediu
     if (b.acao != null) return res.json(await marcas.acao(db, { u, inst: b.inst, org: b.org, quem: c.quem, v }, b))
     return mandar(req, res, { ...v, quem: c.quem, area: c.quem === 'pasta' ? c.area : null, ...(await marcas.lerDoCliente(db, b.inst, { quem: c.quem, uid: u.uid, v })) })
@@ -667,47 +683,6 @@ async function tratar(req, res) {
     return res.status(e.codigo || 500).json({ erro: e.codigo ? e.message : 'Não deu para abrir agora. Tente de novo em instantes.', ...(e.semPin ? { codigo: 'sem-pin' } : {}) })
   }
 }
-/**
- * Dono 22/12: "em cada cartão... mais explicação do Nosso Time, isso vai ser a ia que vai fazer". Os alertas continuam
- * vindo das regras; a explicação só explica o que já está no item, nunca acusa sozinha. Só roda quando o chefe pede,
- * gasta do limite mensal do cliente (ia.js comLimite) e fica guardada no dia (pentefino_explicacoes, fechado no banco).
- */
-const chaveExplicacao = (k) => String(k).replace(/[./#$[\]\s]/g, '_').slice(0, 120)
-function textoParaExplicar(v, k) {
-  const it = (v.itens || []).find((i) => i.id === k)
-  if (it) {
-    const tipo = it.origem === 'pagamentos' ? 'despesa (pagamentos do ano a uma empresa)' : 'contrato ou compra'
-    return { tipo, dados: { objeto: it.objeto, secretaria: it.sec_nome, modalidade: it.modalidade, valor: it.valor, data: it.dia, fornecedor: it.fornecedor || (it.fornecedores || []).map((f) => f.nome).join(', '),
-      vigencia: it.vigencia, fiscal: it.fiscal, nota_de_risco: it.risco, nivel: it.nivel, alertas: (it.flags || []).map((f) => `${f.nome}: ${f.texto}`),
-      pagamentos: it.pagamentos, orgaos_que_pagaram: it.orgaos, contratado_publicado: it.contratado, e_necessario: it.necessidade, impacto: it.impacto,
-      com_esse_dinheiro: (it.daria || []).map((e) => ({ quanto: e.n, o_que: e.n === 1 ? e.um : e.nome, conta: e.nota, fonte: e.fonte, aproximado: !!e.aprox })), fonte: it.origem === 'tce' ? 'Diário Oficial do Tribunal de Contas de Alagoas (TCE-AL)' : it.origem === 'diario' ? (v.diario && v.diario.fonte_nome) || 'Diário Oficial' : it.origem === 'pagamentos' ? 'portal da transparência (pagamentos)' : it.origem === 'portal' ? 'portal da transparência (contratos)' : 'PNCP' }, link: it.link || '' }
-  }
-  const g = String(k).startsWith('g:') && v.gastos ? (v.gastos.itens || []).find((x) => 'g:' + x.elemento === k) : null
-  if (g) return { tipo: 'tipo de gasto do ano (balanço)', dados: { tipo_de_gasto: g.nome, nome_oficial: g.nome_oficial, valor: g.valor, por_habitante: g.por_habitante, comum_entre_os_pares: g.mediana, posicao: g.posicao, de: g.de, variacao_1_ano: g.variacao, sinais: g.sinais, explica: g.explica, ano: v.gastos.ano, comparado_com: v.gastos.grupo }, link: '' }
-  return null
-}
-async function explicar(db, inst, org, v, k, nova) {
-  const alvo = textoParaExplicar(v, k)
-  if (!alvo) throw erro(404, 'Este item não está mais no pente-fino de hoje.')
-  const ref = db.ref(`pentefino_explicacoes/${inst}/${chaveExplicacao(k)}`)
-  const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Maceio' })
-  const antes = (await ref.get()).val()
-  if (antes && antes.dia === hoje && !nova) return { explicacao: antes.explicacao, em: antes.em, link: alvo.link }
-  const ia = require('./ia')
-  const prompt = `Você é o analista do Nosso Time, sistema de gestão pública. Explique para o chefe (governador, prefeito ou secretário), em português simples e direto, este ${alvo.tipo} que o pente-fino separou.
-Regras: use só os dados abaixo; não invente número, nome, lei ou fato; quando faltar dado, diga o que falta. Um alerta é um ponto para conferir, nunca prova de irregularidade: não acuse ninguém. Não fale de inteligência artificial.
-Se falar do que daria para fazer com o dinheiro, use só a lista com_esse_dinheiro (cada item já tem a conta e a fonte) e pense na economia, não em mais despesa: nunca sugira comprar ou construir algo que precise de equipe, combustível ou manutenção sem dizer quanto custa manter e por quanto tempo; prefira o que é gasto de uma vez e economiza ou zera fila, primeiro na mesma área do contrato. Diga "aproximado" quando o item for aproximado. Fale como gente, sem frase pronta.
-Responda só com JSON, sem texto fora dele, neste formato:
-{"resumo":"2 frases: o que é e por que vale olhar","o_que_e":"o objeto sem juridiquês","quem_recebe":"quem recebeu e quanto","por_que_atencao":["um item por alerta, com a regra em palavras simples"],"comparacao":"comparado com o normal, só se os dados permitirem; senão diga que não dá para comparar","o_que_pedir":["3 a 5 perguntas para a secretaria responder"],"o_que_fazer":[{"quem":"quem deve agir","oque":"ação concreta","ate":"prazo sugerido"}],"falta_saber":["o que os dados não mostram"]}
-Dados: ${JSON.stringify(alvo.dados)}`
-  const r = await ia.comLimite(inst, prompt, 1400, true, { org, parte: 'analise' })
-  const e = ia.lerJson(r.texto)
-  if (!e || typeof e !== 'object') throw erro(502, 'Não foi possível explicar agora. Tente de novo em instantes.')
-  const em = Date.now()
-  await ref.set(JSON.parse(JSON.stringify({ dia: hoje, em, explicacao: e })))
-  return { explicacao: e, em, link: alvo.link }
-}
-
 functions.http('penteFino', tratar)
 
-module.exports = { mandar, MAX_CASOS, contratadasDe, juntarSinaisDasEmpresas, explicar, textoParaExplicar, coletarPenteFino, analisar, resumir, recortar, sancoesDosCnpjs, valeParaCliente, classe, equivalencias, diaEleicao, anoDeEleicao, cargo, tratar, REGUA, _paraTeste }
+module.exports = { mandar, MAX_CASOS, contratadasDe, juntarSinaisDasEmpresas, coletarPenteFino, analisar, resumir, recortar, sancoesDosCnpjs, valeParaCliente, classe, equivalencias, diaEleicao, anoDeEleicao, cargo, tratar, REGUA, _paraTeste }

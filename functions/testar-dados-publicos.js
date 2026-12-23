@@ -3969,9 +3969,7 @@ teste('pente-fino: comparações realistas (dono 22/12: custo de manter, economi
   const r = pf.resumir(it, lugar)
   assert.ok(r.pode_esperar.daria.length === 3 && r.pode_esperar.daria.every((e) => e.id !== 'ambulancia_ano' || e.n <= 50), 'dinheiro que pode esperar vira usos de uma vez')
   assert.ok(r.pode_esperar.daria.some((e) => e.id === 'farmacia' && /todo o estado/.test(e.nome)), 'farmácia básica em tempo da rede inteira do estado')
-  // a explicação do Nosso Time recebe a lista com a conta e a regra de não sugerir gasto novo sem o custo de manter
   const fn = ler('functions/pente-fino.js')
-  assert.ok(/com_esse_dinheiro: \(it\.daria/.test(fn) && /quanto custa manter e por quanto tempo/.test(fn) && /economiza ou zera fila/.test(fn), 'prompt da Mais explicação com a regra das comparações')
 })
 
 teste('pente-fino: salvar para monitorar e marcar certo ou errado (dono 22/12), por cliente e pela mesma senha da página', async () => {
@@ -4595,6 +4593,60 @@ teste('Varredura 23/12: Sinesp mostra suicídio, morte no trânsito e a esclarec
   for (const k of ['suicidio', 'transito', 'esclarecer']) assert.ok(s.DA_CIDADE.includes(k) && s.INDS.includes(k))
   assert.ok(s.INDS.includes('desaparecidas') && !s.DA_CIDADE.includes('desaparecidas'))
   assert.ok(!s.PARTES_CVLI.some((k) => ['suicidio', 'transito', 'esclarecer'].includes(k)), 'não entram na conta das mortes violentas')
+})
+
+teste('pente-fino cruzado: regras fixas por empresa e pasta, sem IA; um fato é "de olho", dois são grave (dono 23/12)', () => {
+  const F = require('./pente-fino-cruzado'), SES = 'SECRETARIA DE ESTADO DA SAÚDE', agora = Date.parse('2026-04-15T12:00:00Z')
+  const l = (credor, valor, ug = SES) => ({ credor, ug, valor, n: 2 }), igual = (...linhas) => Object.fromEntries(['2026-01', '2026-02', '2026-03'].map((m) => [m, { linhas }]))
+  const pagos = igual(l('HOSPITAL ALFA LTDA', 3e6), l('BETA COMERCIO LTDA', 300e3), l('GAMA SERVICOS LTDA', 500e3), l('DELTA OBRAS LTDA', 900e3), l('EPSILON LTDA', 700e3), l('INATIVOS E PENSIONI', 9e6), l('FUNDO MUNI SAUDE X', 9e6), l('MARIA DE SOUZA', 90e3), l('ZETA LTDA', 10e3))
+  const itens = { '2026-01': [[SES, 'HOSPITAL ALFA LTDA', 'DESPESAS DE EXERCICIOS ANTERIORES', 'LOCAÇÃO DE BENS IMÓVEIS DEA', 3e6, 1], [SES, 'DELTA OBRAS LTDA', 'DESPESAS DE EXERCICIOS ANTERIORES', 'LOCAÇÃO DE BENS IMÓVEIS DEA', 900e3, 1]] }
+  const ct = (credor, numero, valor, fim = '2026-12-31', ini = '2025-01-01') => ({ credor, numero, orgao: SES, ini, fim, valor, objeto: 'x' })
+  const beta = ct('BETA COMERCIO LTDA', '7', 200e3)
+  // o portal repete o mesmo contrato em cada ano: conta uma vez só; contrato de poucos reais é erro de digitação e não serve de conta
+  const contratos = [beta, { ...beta }, { ...beta }, ct('GAMA SERVICOS LTDA', '8', 9e6), ct('DELTA OBRAS LTDA', '9', 9e6), ct('EPSILON LTDA', '10', 300, '2025-10-20')]
+  const r = F.casosCruzados({ pagos, itens, contratos }, { agora }), de = (n) => r.casos.find((c) => c.credor.startsWith(n))
+  assert.strictEqual(r.fichas, 5, 'folha, fundo público, pessoa física e valor pequeno ficam fora')
+  assert.deepStrictEqual([de('HOSPITAL').nivel, de('HOSPITAL').sinais], ['grave', ['exercicio_anterior', 'sem_contrato', 'domina']])
+  assert.deepStrictEqual([de('BETA').nivel, de('BETA').sinais], ['grave', ['acima']], 'recebeu 4,5 vezes o contrato')
+  assert.strictEqual(de('GAMA'), undefined, 'contrato que cobre o pago não vira caso')
+  assert.deepStrictEqual([de('DELTA').nivel, de('DELTA').sinais], ['atencao', ['exercicio_anterior']], 'um fato comum sozinho não é grave')
+  assert.deepStrictEqual([de('EPSILON').nivel, de('EPSILON').sinais], ['atencao', ['vencido']], 'contrato acabado há menos de 1 ano fica de olho')
+  assert.ok(/Recebeu R\$ 9 mi desta pasta: R\$ 3 mi \(33% do que recebeu\) saíram como despesa de anos anteriores/.test(de('HOSPITAL').texto), de('HOSPITAL').texto)
+  // empresa que já tem caso na pasta: o alerta entra nele, o grave que existia fica, e os dois se cruzam na regra do grave
+  const pasta = () => ({ chave: 'saude', nome: 'Saúde', area: 'saude' })
+  const caso = (fornecedor, flag) => ({ id: fornecedor, origem: 'pagamentos', sec: 'saude', fornecedor, extra: [{ peso: 1, texto: 'x', ...flag }] })
+  const velho = caso('BETA COMERCIO LTDA', { nome: 'Compra picada', nivel: 'grave', tipo: 'picado' }), delta = caso('DELTA OBRAS LTDA', { nome: 'Empresas do mesmo dono', nivel: 'atencao', tipo: 'dono' }), compras = [velho, delta]
+  const n = F.juntarCruzados(compras, r, { pasta, agora })
+  assert.deepStrictEqual(n, { novos: 2, somados: 2, pastas: 0 })
+  assert.ok(velho.extra.length === 2 && velho.extra[0].nivel === 'grave' && delta.extra.some((f) => f.nivel === 'grave') && compras.length === 4)
+  assert.ok(new Set(compras.map((c) => c.id)).size === compras.length)
+  // a pasta que paga muita dívida de anos anteriores vira um caso só
+  const p = F.casosCruzados({ pagos: igual(l('HOSPITAL ALFA LTDA', 90e6)), itens: { '2026-01': [[SES, 'HOSPITAL ALFA LTDA', 'DESPESAS DE EXERCICIOS ANTERIORES', '', 90e6, 1]] }, contratos }, { agora }).pastas
+  assert.ok(p.length === 1 && p[0].nivel === 'grave' && p[0].empresas === 1)
+  // dono 23/12 ("achando muito pouco pro Estado todo, bilhões"): fatos de muito dinheiro que são graves sozinhos
+  const so = (nome, x) => F.casosCruzados({ pagos: igual(l(nome, 3e6), l('OUTRA LTDA', 30e6)), itens: x.itens || {}, contratos: [ct('OUTRA LTDA', '1', 900e6), ...(x.contratos || [])] }, { agora }).casos.find((c) => c.credor === nome)
+  assert.strictEqual(so('CAPA SISTEMAS LTDA', { contratos: [ct('CAPA SISTEMAS LTDA', '2', 90e6, '2024-01-06', '2022-01-01')] }).nivel, 'grave', 'milhões mais de 1 ano depois do fim do contrato')
+  assert.strictEqual(so('ALFA MATERIAIS LTDA', {}).nivel, 'grave', 'R$ 5 mi ou mais sem contrato encontrado')
+  assert.deepStrictEqual([so('NORTE SUL OBRAS LTDA', { contratos: [ct('NORTE SUL ENGENHARIA E OBRAS SA', '3', 90e6)] })].map((c) => [c.nivel, /nome parecido/.test(c.texto)])[0], ['atencao', true], 'nome parecido na lista: fica de olho')
+  assert.strictEqual(so('INSTITUTO BETA', { itens: { '2026-01': [[SES, 'INSTITUTO BETA', 'SUBVENCOES SOCIAIS', 'x', 9e6, 1]] } }).nivel, 'atencao', 'convênio não passa pela lista de contratos')
+  const uma = F.casosCruzados({ pagos: { '2026-02': { linhas: [l('LIVROS LTDA', 3e6), l('OUTRA LTDA', 30e6)] } }, contratos: [ct('LIVROS LTDA', '4', 9e6), ct('OUTRA LTDA', '1', 900e6)] }, { agora }).casos.find((c) => c.credor === 'LIVROS LTDA')
+  assert.deepStrictEqual([uma.nivel, uma.sinais, uma.tipo], ['atencao', ['de_uma_vez'], null], 'milhões de uma vez só: de olho, nunca grave sozinho')
+})
+
+teste('pente-fino: a rodada não chama IA nenhuma e o job não leva a chave (dono 23/12: "desligue a ia, não usaremos mais pra o pente fino")', () => {
+  const ler = (f) => fs.readFileSync(`${__dirname}/${f}`, 'utf8')
+  for (const f of fs.readdirSync(__dirname).filter((x) => /^pente-fino.*\.js$/.test(x) && x !== 'pente-fino.js')) assert.ok(!/gemini|generativelanguage|anthropic|require\('\.\/ia'\)/i.test(ler(f)), `${f} chama IA`)
+  const s = ler('pente-fino.js')
+  assert.ok(!/comLimite|lerJson|gemini/i.test(s), 'pente-fino.js chama IA')
+  // "Mais explicação" sai das regras, com os números do caso
+  const { explicarPelasRegras: ex } = require('./pente-fino-explica')
+  const caso = { id: 'a', origem: 'pagamentos', objeto: 'Pagamentos a X LTDA', sec_nome: 'Saúde', valor: 2e6, contratado: 1e6, fornecedor: 'X LTDA', orgaos: [{ nome: 'SESAU', valor: 2e6 }], n_orgaos: 1, flags: [{ nome: 'Só tem contrato que já acabou', nivel: 'grave', texto: 'Acabou em 2022.' }] }
+  const g = { elemento: 39, nome: 'Serviços', valor: 5e6, por_habitante: 10, mediana: 4, sinais: ['subiu'], explica: null }
+  const e = ex({ itens: [caso], gastos: { ano: 2025, grupo: 'as capitais', itens: [g] } }, 'a').explicacao
+  assert.ok(/R\$\s2\.000\.000/.test(e.resumo) && /200%/.test(e.comparacao) && /aditivo de prazo/.test(e.o_que_pedir[0]) && e.por_que_atencao[0].includes('Acabou em 2022') && e.o_que_fazer[0].quem === 'Saúde')
+  assert.ok(/R\$\s10 por habitante/.test(ex({ itens: [], gastos: { ano: 2025, grupo: 'as capitais', itens: [g] } }, 'g:39').explicacao.comparacao) && ex({ itens: [] }, 'z') === null)
+  for (const f of ['publicar-coleta-sp.sh', '../.github/workflows/pente-fino.yml']) assert.ok(!/GEMINI/.test(ler(f)), `${f} leva a chave`)
+  assert.ok(/juntarCruzados\(doPortal\.compras/.test(s), 'a rodada usa o pente-fino cruzado')
 })
 
 ;(async () => {

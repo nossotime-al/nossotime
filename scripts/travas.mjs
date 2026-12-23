@@ -1896,7 +1896,7 @@ await import('../src/chamada/trava.mjs')
   trava('Pente-fino: "Em poucas palavras" só nas despesas', /\{i\.origem === 'pagamentos' && <PoucasPalavras i=\{i\} \/>\}/.test(pf) && (pf.match(/<PoucasPalavras /g) || []).length === 1)
   trava('Pente-fino: "Mais explicação do Nosso Time" em contrato, despesa e tipo de gasto, com as 5 ações', (pf.match(/<MaisExplicacao /g) || []).length === 2
     && ['Baixar a explicação', 'Virar comando', 'Baixar o dossiê completo', 'onde="pente-explicacao"', 'Ver na fonte'].every((t) => pf.includes(t))
-    && /if \(b\.explicar != null\) return res\.json\(await explicar\(db, b\.inst, b\.org, v,/.test(fn) && /comLimite\(inst, prompt/.test(fn) && /ANTHROPIC_CHAVE/.test(sh.slice(sh.indexOf('pente_fino()'), sh.indexOf('pente_fino()') + 600)))
+    && /if \(b\.explicar != null\) \{\n\s*const x = require\('\.\/pente-fino-explica'\)\.explicarPelasRegras\(v,/.test(fn) && !/comLimite/.test(fn) && /--remove-env-vars=GEMINI_CHAVE,GEMINI_MODELO,ANTHROPIC_CHAVE/.test(sh.slice(sh.indexOf('pente_fino()'), sh.indexOf('pente_fino()') + 600)))
   trava('Pente-fino: a tela não fala em "IA"', !/\bIA\b|intelig[eê]ncia artificial/i.test(semComent.replace(/className="[^"]*"/g, '')))
 }
 
@@ -1997,19 +1997,24 @@ await import('../src/chamada/trava.mjs')
 }
 
 // Dono 22/12 ("Tem muita informação aqui! Tá poluído" → escolheu "Triagem"): a Mesa de investigação fica no modelo Triagem.
-// Coluna de filtros (busca, graves/de olho/do portal, pastas, período), tabela limpa e o caso numa gaveta lateral com
+// Dono 23/12 ("Isso tá muito poluído" → "Fico com a c"): abre com um quadro por secretaria; a lista tem só nome, um motivo e valor; o
+// caso só abre ao tocar. Filtros (busca, graves/de olho/pagamentos, pastas, período), lista limpa e o caso numa gaveta lateral com
 // anterior, próximo e fechar; no caso só os indícios à vista e o resto abre com um toque. Nenhuma função some.
 {
   const pf = ler('src/telas/PenteFino.tsx'), css = ler('src/telas/pente-fino.css')
   const mesa = trecho('src/telas/PenteFino.tsx', 'function Mesa(', '\nfunction Dossie(')
   const dos = trecho('src/telas/PenteFino.tsx', 'function Dossie(', '\n/* ---------- Mais explicação')
-  trava('Pente-fino: Mesa no modelo Triagem com todas as funções', /className=\{'pf-mesa pf-tri'/.test(mesa) && /<aside className="pf-tri-l"/.test(mesa)
-    && ["escolher('grave')", "escolher('atencao')", "escolher('pagamentos')", 'setSec(sec === k', '<FiltroPeriodo ', 'setAlerta(\'\')', 'aria-label="Buscar empresa, objeto ou fiscal"'].every((t) => mesa.includes(t))
-    // proposta A (dono 22/12): a tabela virou lista limpa; cada linha segue com nota, o que foi comprado, pasta, alerta principal e valor
-    && ['<Nota v={i.risco} nivel={i.nivel} />', '{frase(i.objeto)}', '{nomeOrgao(i.sec_nome)}', '{i.flags[0]?.nome}', 'reais(noPeriodo(i, periodo[0], periodo[1]) ?? i.valor)'].every((t) => mesa.includes(t))
+  // dono 23/12: "coisa de R$ 4.000, R$ 2.000, aonde a gente tá deixando os milhões para lá": maior valor primeiro, pequenos num botão à parte
+  trava('Pente-fino: Mesa põe os milhões na frente e separa os valores pequenos', /vale\(b2\) - vale\(a\)/.test(mesa) && /b2\[1\]\.valor - a\[1\]\.valor/.test(mesa) && /Valores pequenos, abaixo de/.test(mesa) && /\(vale\(i\) < piso\) === pequenos/.test(mesa))
+  trava('Pente-fino: Mesa no modelo Triagem com todas as funções', /className=\{'pf-mesa pf-tri'/.test(mesa) && /\{verPastas \? <div className="pf-pst">/.test(mesa) && /useState\(\(\) => !foco\.sec && !foco\.alerta && !foco\.busca\)/.test(mesa) && /onClick=\{\(\) => abrirPasta\(k\)\}/.test(mesa) && /onClick=\{voltarPastas\}/.test(mesa) && /\[aberto, setAberto\] = useState\(false\)/.test(mesa) && !/<Nota /.test(mesa)
+    && ["escolher('grave')", "escolher('atencao')", "escolher('pagamentos')", '<FiltroPeriodo ', 'setAlerta(\'\')', 'aria-label="Buscar empresa, objeto ou fiscal"'].every((t) => mesa.includes(t))
+    // proposta A (dono 22/12): a tabela virou lista limpa; cada linha segue com o nome, a pasta, um motivo e o valor
+    && ['{nomeCaso(i)}', '{nomePasta(i.sec_nome)}', '?? i.flags[0])?.nome}', 'reais(noPeriodo(i, periodo[0], periodo[1]) ?? i.valor)'].every((t) => mesa.includes(t))
     && /<aside className="pf-gaveta"/.test(mesa) && ['aria-label="Caso anterior"', 'aria-label="Próximo caso"', 'aria-label="Fechar o caso"'].every((t) => mesa.includes(t)) && /e\.key === 'ArrowDown'/.test(mesa)
     && ['É necessário?', 'Impacto', 'Com esse dinheiro daria para', 'Quem recebe', 'Ver na fonte oficial', 'Baixar dossiê', '<MaisExplicacao '].every((t) => dos.includes(t)) && /className="pf-tri-ind"/.test(dos)
     && /\.pf-gaveta \{ position: fixed;[^}]*background: var\(--janela, var\(--cartao\)\)/.test(css) && /@media \(max-width: 1100px\) \{\n  \.pf-tri \{ grid-template-columns: 1fr;/.test(css) && /@media \(max-width: 720px\) \{\n  \.pf-tri-it/.test(css))
+  const nomes = tentar(() => new Function(stripTypeScriptTypes([['const cap = ', '\n'], ['const COMUNS = ', "split(' '))"], ['export function frase', '\n}'], ['const LIGAM = ', '\n'], ['const nomeOrgao = ', '\n}'], ['export const nomePasta = ', '\n'], ['export function nomeEmpresa', '\n}']].map(([a, b]) => trecho('src/telas/PenteFino.tsx', a, b) + '\n').join('').replaceAll('export ', '')) + '\nreturn { nomePasta, nomeEmpresa }')())
+  trava('Pente-fino: nome curto da pasta e da empresa na Mesa', !!nomes && nomes.nomePasta('SECRETARIA DE ESTADO DA SAÚDE') === 'Saúde' && nomes.nomePasta('Fundo Municipal de Saúde de Maceió') === 'Saúde' && nomes.nomePasta('Departamento Estadual de Trânsito de Alagoas') === 'Departamento Estadual de Trânsito' && nomes.nomeEmpresa('SCOLTT SEGURANCA DE VALORES LTDA') === 'Scoltt Seguranca de Valores' && nomes.nomeEmpresa('OK LOCADORA DE VEICULOS LTDA-EPP') === 'Ok Locadora de Veiculos' && nomes.nomeEmpresa('X SERVICOS LTDA - ME') === 'X Servicos')
 }
 
 // Dono 22/12: abas novas aprovadas. "Fora da curva" (modelo C, Cartões) só com o portal; "Gastos absurdos" (modelo A, Mural);
@@ -2058,7 +2063,7 @@ await import('../src/chamada/trava.mjs')
     && ['<AcoesCaso c={refItem(i)} />', '<AcoesCaso c={refCurva(c)} />', '<AcoesCaso c={refAbs(a)} />', '<AcoesCaso c={refSem(x)} />'].every((t) => pf.includes(t))
     && /\['salvos', 'Salvos', '[^']+'\], \['fontes', 'Como funciona'/.test(abas) && /\{aba === 'salvos' && <Salvos d=\{d\} irMesa=\{irMesa\} \/>\}/.test(pf)
     && ['Nada salvo ainda. Abra um caso e toque em Salvar para monitorar.', 'não aparece mais na última rodada', 'desde que salvou', '>Abrir</button>', '>Tirar</button>', '<span>Quando salvou</span>', '<span>Agora</span>', '<span>Salvo em</span>'].every((t) => sv.includes(t))
-    && /<span>Sem alerta, para você olhar<\/span><small>\{num\(nSemRegra\)\}<\/small>/.test(mesa) && /d\.sem_regra\?\.itens/.test(mesa) && ['{frase(x.titulo)}', '{nomeOrgao(x.orgao)}', '{x.motivo}', '{reais(x.valor)}'].every((t) => mesa.includes(t)) && /<CasoSemRegra x=\{atualSem\}/.test(mesa)
+    && /<span>Sem alerta, para você olhar<\/span><small>\{num\(nSemRegra\)\}<\/small>/.test(mesa) && /Sem alerta <b>\{num\(nSemRegra\)\}<\/b>/.test(mesa) && /d\.sem_regra\?\.itens/.test(mesa) && ['{frase(x.titulo)}', '{nomePasta(x.orgao)}', '{x.motivo}', '{reais(x.valor)}'].every((t) => mesa.includes(t)) && /<CasoSemRegra x=\{atualSem\}/.test(mesa)
     && /fim_de_ano: 'Corrida de fim de ano', eleicao: 'Perto da eleição'/.test(pf)
     && pos("if (b.acao != null) return res.json(await marcas.acao(db, { u, inst: b.inst, org: b.org, quem: c.quem, v }, b))") > pos('conferirSenhaDe(db, u, b.pin)') && pos('if (b.acao != null)') > pos('const v = recortar(pf, c.area)')
     && /marcas\.lerDoCliente\(db, b\.inst, \{ quem: c\.quem, uid: u\.uid, v \}\)/.test(fn)
@@ -2296,8 +2301,8 @@ await import('../src/chamada/trava.mjs')
     && cm.comparar(26.8e6, orto, { objeto: 'ortopedia', lugar })[0].id === 'cirurgia_orto')
   trava('Comparações: cada tipo de contrato tem a sua lista (nunca o mesmo trio para tudo)', !!cm
     && new Set(Object.keys(cm.ORDEM).map((k) => cm.comparar(26.8e6, k, { lugar }).map((e) => e.id).join(','))).size >= 6)
-  trava('Comparações: pente-fino, capa, dossiê e Mais explicação usam a mesma régua realista', /require\('\.\/pente-fino-comparar'\)/.test(fn)
-    && !/valor: 289e3, fonte/.test(fn) && /equivalencias\(vAdiavel, 'festa'/.test(fn) && /com_esse_dinheiro: \(it\.daria/.test(fn) && /quanto custa manter e por quanto tempo/.test(fn)
+  trava('Comparações: pente-fino, capa e dossiê usam a mesma régua realista', /require\('\.\/pente-fino-comparar'\)/.test(fn)
+    && !/valor: 289e3, fonte/.test(fn) && /equivalencias\(vAdiavel, 'festa'/.test(fn)
     && /<Eqs l=\{i\.daria\} conta \/>/.test(pf) && /sem criar gasto fixo novo, daria para/.test(pf) && /e\.aprox \? ' \(aproximado\)'/.test(pf))
 }
 

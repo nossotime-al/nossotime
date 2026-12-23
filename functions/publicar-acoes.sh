@@ -78,9 +78,9 @@ if [ "$1" = conexoes ]; then
 fi
 # Opção "pentefino" (21/12, dono): página exclusiva Pente-fino dos contratos (função penteFino, só depois da senha e do cargo).
 pente_fino() {
-  # 22/12: "Mais explicação do Nosso Time" chama a análise (ia.js comLimite): precisa das chaves e de mais tempo
+  # 23/12 (dono): o pente-fino não usa mais IA; a publicação tira as chaves que a função tinha
   gcloud functions deploy penteFino $base --entry-point=penteFino --memory=512Mi --max-instances=5 --timeout=120s \
-    --trigger-http --allow-unauthenticated --update-env-vars="GEMINI_CHAVE=${GEMINI_CHAVE:-},GEMINI_MODELO=${GEMINI_MODELO:-gemini-3.5-flash-lite},ANTHROPIC_CHAVE=${ANTHROPIC_CHAVE:-}" >/dev/null
+    --trigger-http --allow-unauthenticated --remove-env-vars=GEMINI_CHAVE,GEMINI_MODELO,ANTHROPIC_CHAVE >/dev/null
   echo "OK penteFino"
 }
 if [ "$1" = pentefino ]; then

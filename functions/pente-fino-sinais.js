@@ -25,7 +25,7 @@ const MIN_ORGAO = 5e6
 const GRITANTE = { vezes: 10, sobra: 5e6 }
 
 /** Folha, imposto, banco, conta de consumo e outro órgão público: não é empresa contratada, vai para o bloco de órgãos. */
-const ORGAO_OU_FOLHA = /\bfolha\b|estagiar|servidor|pensionist|aposentad|consignac|\binss\b|seguro social|previdenciari|fundo financeiro|fgts|receita federal|imposto|tribunal|precatori|credores diversos|\bbanco\b|caixa econ|fomento|equatorial|energia s|\bbrk\b|\bcasal\b|correios|\bfnde\b|fundo (nacional|municipal|estadual)|municipio de|prefeitura|secretaria|camara municipal|ministerio|sindicato|devoluc|restituic|cartao|diarias|pasep|editais/
+const ORGAO_OU_FOLHA = /\bfolha\b|estagiar|servidor|pensioni|\binativos\b|aposentad|consignac|\binss\b|seguro social|previdenciari|fundo financeiro|fgts|receita federal|imposto|tribunal|precatori|credores diversos|\bbanco\b|caixa econ|fomento|equatorial|energia s|\bbrk\b|\bcasal\b|correios|\bfnde\b|fundo (nacional|municipal|estadual)|municipio de|prefeitura|secretaria|camara municipal|ministerio|sindicato|devoluc|restituic|cartao|diarias|pasep|editais/
 /** A Câmara e o Tribunal aparecem no portal, mas não são da Prefeitura nem do Governo: empresa paga por eles não entra. */
 const UG_DE_FORA = /camara municipal|assembleia|tribunal|ministerio publico|defensoria/
 
