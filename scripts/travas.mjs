@@ -2383,6 +2383,9 @@ await import('../src/chamada/trava.mjs')
   trava('Dado inteligente: leitura e histórico só o servidor grava; a visita é de cada pessoa', ['indicadores_leitura', 'indicadores_historico'].every((k) => rg[k] && !JSON.stringify(rg[k]).includes('.write')) && rg.visitas_dados.$uid['.read'] === 'auth != null && auth.uid === $uid')
 }
 
+// dono 23/12, 15h28: "por que essa barra continua muito abaixo?" (barra dos números das páginas, na tela cheia)
+trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bloco só aparece ao arrastar', /body:not\(\.arrastando-bloco\) \.painel-cheio-mesa \.topo-slot:not\(\.com\) \{ display:none \}/.test(ler('src/estilo.css')) && /\.painel-cheio-mesa \{ align-content:start \}/.test(ler('src/estilo.css')))
+
 // 23/12 (dono escolheu A + C): linha do tempo dentro do dado e o placar "Minhas cobranças".
 {
   const lt = ler('src/telas/LinhaDoTempo.tsx'), mc = ler('src/telas/MinhasCobrancas.tsx'), ld = ler('src/telas/LeituraDado.tsx'), cd = ler('src/lib/cobrancasDado.ts'), pq = ler('functions/porque.js'), app = ler('src/App.tsx')
