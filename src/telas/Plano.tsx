@@ -112,7 +112,7 @@ function Proposta({ p, eu, membros, topo, voltar }: { p: TPlano; eu: Membro; mem
             return (
               <div key={b} className="pl-prop-l">
                 <input aria-label="Nome do projeto" value={j.titulo} onChange={(e) => renomear(a, b, e.target.value)} maxLength={90} disabled={ocupado} />
-                <span className="pl-mut">{j.responsavel || 'Responsável a definir'} · {dataCurta(j.inicio)} a {dataCurta(j.fim)} · {Object.keys(j.cartoes).length} fases, {etapas} etapas{j.orcamento ? ` · ${reais(j.orcamento)}` : ''}</span>
+                <span className="pl-mut">{j.responsavel || 'Responsável a definir'} · {dataCurta(j.inicio)} a {dataCurta(j.fim)} · {Object.keys(j.cartoes).length} {Object.keys(j.cartoes).length === 1 ? 'fase' : 'fases'}, {etapas} {etapas === 1 ? 'etapa' : 'etapas'}{j.orcamento ? ` · ${reais(j.orcamento)}` : ''}</span>
                 {j.por_que && <small className="pl-mut">{j.por_que}</small>}
                 <button type="button" className="pl-x" aria-label={`Tirar ${j.titulo}`} onClick={() => tirar(a, b)} disabled={ocupado}><Icone n="fechar" t={16} /></button>
               </div>
