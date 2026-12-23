@@ -1907,7 +1907,9 @@ await import('../src/chamada/trava.mjs')
     && ["b.acao === 'itens'", "b.acao === 'estado'", "b.acao === 'lista'", 'portal_itens_indice', "'restos_a_pagar', 'restos_pagos', 'emendas', 'convenios', 'imoveis', 'mobiliario'"].every((t) => en.includes(t))
     && /processo: curto\(c\.numero_processo/.test(ler('functions/pente-fino-portal.js'))
     && /filtroMesa: filtro \? filtro\.mesa : \[\]/.test(fn) && /curvaMod\.foraDaCurva\(ptUso\.pagos/.test(fn) && /marcarCalendario\(fc\.itens, pertoDaEleicao\)/.test(fn) && /portal\.semRegra\(ptUso/.test(fn)
-    && /\.\.\.\(curva \? \{ curva \} : \{\}\), \.\.\.\(semRegra \? \{ sem_regra: semRegra \} : \{\}\)/.test(fn) && /filtro: null, curva: null, sem_regra: null, recorte: area/.test(fn)
+    && /\.\.\.\(curva \? \{ curva \} : \{\}\), \.\.\.\(curvaPastas \? \{ curva_pastas: curvaPastas \} : \{\}\), \.\.\.\(semRegra \? \{ sem_regra: semRegra \} : \{\}\)/.test(fn)
+    // dono 23/12: o secretário vê o Fora da curva e os Absurdos só da pasta dele, com a conta feita só nos pagamentos dela
+    && /gastos: null, filtro, curva, sem_regra: null, recorte: area/.test(fn) && /return \{ \.\.\.resto, itens,/.test(fn) && /const \{ curva_pastas: pastas, \.\.\.resto \} = pf/.test(fn) && /recortar\(pf, c\.area, c\.nome\)/.test(fn)
     && fn.indexOf('filtroMod.filtrar(') > 0 && fn.indexOf('filtroMod.filtrar(') < fn.indexOf('portal.comprasDoPortal(ptUso'))
 }
 

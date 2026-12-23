@@ -3713,7 +3713,7 @@ teste('pente-fino: robô de filtro acha luxo, fora da função, tipo de gasto qu
   ok(/b\.acao === 'tipos'/.test(ent) && /b\.acao === 'diretas' \|\| b\.acao === 'atas'/.test(ent) && /acao = 'tipos'/.test(ps) && /json-contratacoes-diretas/.test(ps) && /json-utilizacoes-arp/.test(ps) && !/-Method (Post|Put|Delete)[^\n]*\$portal/.test(ps), 'o robô do computador lê os tipos, as diretas e as atas e só escreve na entrada do Nosso Time')
   ok(/Aceita 'itens'/.test(ps) && /acao = 'itens'/.test(ps) && /acao = 'estado'/.test(ps) && /visualizar=orgao_descricao&visualizar=nome_favorecido&visualizar=descricao_natureza6&visualizar=descricao_natureza/.test(ps) && /data_registro_dti_=\$d&data_registro_dtf_=\$d/.test(ps) && /\$LIMITE \/ 2 -and \$v -lt \$LIMITE/.test(ps) && /\$LIMITE = 65492\.11/.test(ps) && /if \(\$nLinhas -eq 0\)/.test(ps), 'robô do computador lê dia a dia com órgão, empresa e tipo juntos (dias, maior dia e dias perto do limite da dispensa) e não manda mês vazio por cima do guardado')
   const pf = require('fs').readFileSync(__dirname + '/pente-fino.js', 'utf8')
-  ok(/gastos: null, filtro: null, curva: null, sem_regra: null, recorte: area/.test(pf), 'secretário não vê o robô de filtro, o fora da curva nem a lista sem regra do governo inteiro')
+  ok(/gastos: null, filtro, curva, sem_regra: null, recorte: area/.test(pf) && /return \{ \.\.\.resto, itens,/.test(pf), 'secretário recebe só os casos da pasta dele (dono 23/12) e não vê o balanço nem a lista sem regra do governo inteiro')
 })
 
 teste('pente-fino: contratos do Estado com os nomes de campo do portal de hoje (amostra pelo Chrome do dono, 22/12)', async () => {
@@ -4170,7 +4170,7 @@ teste('pente-fino: filtro forte (dono 22/12): objeto do contrato, empresa, quant
   ok(fl.idDe('x'.repeat(300)).length <= 120, 'código longo é cortado com um resumo')
   // a rodada liga tudo e o secretário da pasta não vê
   const src = require('fs').readFileSync(__dirname + '/pente-fino.js', 'utf8')
-  ok(/filtroMod\.filtrar\(\{ \.\.\.\(lf \|\| \{\}\), contratos: ptUso\.contratos \|\| \[\], pncp: \{ proprios, referencia, pagos: pagosEscala/.test(src) && /filtroMesa: filtro \? filtro\.mesa : \[\]/.test(src) && /curvaMod\.foraDaCurva\(ptUso\.pagos/.test(src) && /juntarSinaisDasEmpresas\(\[/.test(src) && /marcarCalendario\(fc\.itens, pertoDaEleicao\)/.test(src) && /portal\.semRegra\(ptUso/.test(src) && /sem_regra: semRegra/.test(src) && /curva: null, sem_regra: null, recorte: area/.test(src), 'a rodada roda o filtro (Estado e Maceió), a curva, o calendário e a lista sem regra; pasta não vê')
+  ok(/filtroMod\.filtrar\(\{ \.\.\.\(lf \|\| \{\}\), contratos: ptUso\.contratos \|\| \[\], pncp: \{ proprios, referencia, pagos: pagosEscala/.test(src) && /filtroMesa: filtro \? filtro\.mesa : \[\]/.test(src) && /curvaMod\.foraDaCurva\(ptUso\.pagos/.test(src) && /juntarSinaisDasEmpresas\(\[/.test(src) && /marcarCalendario\(fc\.itens, pertoDaEleicao\)/.test(src) && /portal\.semRegra\(ptUso/.test(src) && /sem_regra: semRegra/.test(src) && /filtro, curva, sem_regra: null, recorte: area/.test(src) && /pastasMod\.curvaDasPastas\(\{ pagos: ptUso\.pagos/.test(src), 'a rodada roda o filtro (Estado e Maceió), a curva (a geral e a de cada pasta), o calendário e a lista sem regra')
   ok(src.indexOf('filtroMod.filtrar(') < src.indexOf('portal.comprasDoPortal(ptUso'), 'o filtro roda antes da Mesa para os casos dele entrarem nela')
   // Maceió: sem a leitura dia a dia, a regra de antes continua (muitos pagamentos pequenos)
   const credor = (n, valor) => ({ credor: 'X', valor, n, ugs: new Map([['A', valor]]), meses: new Map() })
@@ -4446,6 +4446,32 @@ teste('pente-fino: pasta abre mesmo com item sem alerta (dono 22/12: Saúde de M
   const v = recortar(pf, 'saude')
   assert.ok(v.itens.length === 2 && v.itens.every((i) => Array.isArray(i.flags)) && v.resumo && v.filtro === null, 'o banco não guarda lista vazia: item sem "flags" não derruba a pasta')
   assert.doesNotThrow(() => resumir([{ valor: 1, nivel: 'ok' }], null), 'o resumo aguenta item sem alerta')
+})
+
+teste('pente-fino: secretário vê o Fora da curva e os Absurdos só da pasta dele (dono 23/12: "Sim")', () => {
+  const { recortar } = require('./pente-fino'), { daPasta, curvaDasPastas } = require('./pente-fino-pastas'), portal = require('./pente-fino-portal')
+  const lugar = { tipo: 'municipio', nome: 'Maceió' }, M = 1e6, agora = Date.parse('2026-12-20T12:00:00Z')
+  const EDU = 'SECRETARIA MUNICIPAL DE EDUCAÇÃO', SAU = 'FUNDO MUNICIPAL DE SAÚDE', FAZ = 'SECRETARIA MUNICIPAL DE FAZENDA - SEFAZ'
+  const pagos = {}
+  for (const [k, m] of ['2025-12', ...Array.from({ length: 11 }, (_, i) => `2026-${String(i + 1).padStart(2, '0')}`)].entries()) {
+    pagos[m] = { linhas: [{ credor: 'ALFA LTDA', ug: SAU, valor: M, n: 1 }, { credor: 'ALFA LTDA', ug: EDU, valor: k === 6 ? 9 * M : M, n: 1 }, { credor: 'BETA SA', ug: FAZ, valor: k === 8 ? 8 * M : M, n: 1 }] }
+  }
+  const pastas = curvaDasPastas({ pagos, lugar, agora })
+  const pf = { lugar, itens: [{ area: 'saude', sec_nome: 'Saúde', valor: 1 }, { area: null, sec_nome: 'Secretaria Municipal de Fazenda - Sefaz', valor: 2 }], curva: { itens: [], fonte: 'Portal' }, curva_pastas: pastas, dinheiro: portal.dinheiroDoPortal({ contratos: [], pagos }),
+    filtro: { curva: [{ id: 'c', orgao: SAU }], absurdos: [{ id: 'a1', orgao: SAU }, { id: 'a2', orgao: EDU }, { id: 'a3', orgao: FAZ }], mesa: [{ orgao: EDU }] } }
+  const edu = recortar(pf, 'educacao'), sau = recortar(pf, 'saude'), faz = recortar(pf, 'org:x', 'Secretaria Municipal de Fazenda'), chefe = recortar(pf, null)
+  const alfa = edu.curva.itens.find((c) => c.credor === 'ALFA LTDA' && c.regra !== 'domina')
+  assert.ok(alfa && alfa.valor === 9 * M && alfa.media === M && !JSON.stringify(edu).includes('SAÚDE'), 'Educação: a conta é só com o que ela pagou, sem o dinheiro da Saúde')
+  assert.ok(!sau.curva.itens.some((c) => c.regra === 'empresa' || c.regra === 'mes'), 'Saúde não recebe o caso que é da Educação')
+  assert.deepStrictEqual([edu, sau, faz].map((v) => v.filtro.absurdos.map((a) => a.id).join()), ['a2', 'a1', 'a3'], 'absurdos: cada um com os seus')
+  assert.ok(!edu.filtro.mesa && edu.filtro.curva.length === 0 && sau.filtro.curva.length === 1 && edu.gastos === null && edu.sem_regra === null)
+  assert.ok(faz.itens.length === 1 && faz.curva.itens.length && faz.dinheiro.pago.valor === 19 * M, 'pasta sem área conhecida (Fazenda) é achada pelo nome')
+  assert.ok([edu, sau, faz, chefe].every((v) => !('curva_pastas' in v)), 'a parte das outras pastas nunca sai do servidor')
+  assert.strictEqual(recortar({ ...pf, curva_pastas: undefined }, 'saude').curva, null, 'dado de antes da rodada: sem conta por pasta, não mostra a do governo inteiro')
+  // o nome não abre a pasta dos outros
+  const q = (nome, area = 'org:x') => daPasta({ area, nome })
+  assert.ok(!q('Secretaria Municipal')(FAZ, null) && !q('')(FAZ, null) && !q('Secretaria de Governo')(FAZ, null) && !q('Secretaria de Fazenda')(EDU, 'educacao') && !q('Educação', 'educacao')(FAZ, null))
+  assert.ok(q('SEFAZ')(FAZ, null) && q('Secretaria de Fazenda (SEFAZ)')(FAZ, null) && q('Secretaria do Trabalho', 'trabalho')('Secretaria Municipal do Trabalho, Emprego e Economia Solidaria', null))
 })
 
 teste('robô do computador: a cada 2 horas os meses recentes, uma vez por dia o ano todo (dono 22/12: "Faz assim")', async () => {
