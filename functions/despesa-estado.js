@@ -131,7 +131,63 @@ async function consultarPorMes(de, ate, campos, buscar, esperas) {
 const dd = (d) => `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`
 const pct = (a, b) => (b ? Math.round(((a - b) / b) * 1000) / 10 : null)
 
-async function coletarDespesaEstado(lugar, { buscar = fetch, hoje = new Date() } = {}) {
+/**
+ * Dono 23/12: o portal de AL NÃO abre da coleta de São Paulo; quem lê é o robô do computador do dono
+ * (robo-computador/robo-portal-al.ps1), que manda pela entrada protegida (pente-fino-entrada.js). Um dos envios é
+ * "tipos": o pago de cada mês por órgão, elemento e subelemento (pentefino_cache/governo-de-alagoas/portal_tipos/{AAAA-MM}).
+ * Com ele esta página mostra o pago por secretaria e a folha (elementos de pessoal). Empenhado e gasto por área o robô
+ * do computador ainda não manda: ficam de fora (so_pago), sem inventar número.
+ */
+const INST_COMPUTADOR = 'governo-de-alagoas'
+// elementos de despesa do grupo "Pessoal e encargos sociais" pelo nome (vencimentos, obrigações patronais, aposentadorias...)
+const ELEMENTO_PESSOAL = /\bPESSOAL\b|OBRIGACOES PATRONAIS|APOSENTADORIA|PENSOES|PENSAO|TEMPO DETERMINADO|TRABALHISTAS/
+const ehElementoPessoal = (t) => ELEMENTO_PESSOAL.test(sem(t))
+
+/** Meses do computador ({ 'AAAA-MM': { em, linhas: [[órgão, elemento, subelemento, pago]] } }) → página. */
+function doComputador(meses, lugar, hoje = new Date()) {
+  const fim = new Date(hoje.getTime() - 86400000)
+  const ano = fim.getFullYear(), mesFim = fim.getMonth() + 1
+  const chaves = Object.keys(meses || {}).filter((k) => /^\d{4}-\d{2}$/.test(k) && meses[k] && Array.isArray(meses[k].linhas))
+  const doAno = chaves.filter((k) => Number(k.slice(0, 4)) === ano && Number(k.slice(5)) <= mesFim).sort()
+  if (!doAno.length) return null
+  const somar = (ks) => {
+    const por = new Map(); const total = zero(), pessoal = zero()
+    for (const k of ks) for (const l of meses[k].linhas) {
+      const nome = semCodigo(l[0]); const v = num(l[3])
+      if (!nome || !v) continue
+      const o = por.get(sem(nome)) || { nome: titulo(nome), ...zero(), pessoal: zero() }
+      o.pago += v; total.pago += v
+      if (ehElementoPessoal(l[1])) { o.pessoal.pago += v; pessoal.pago += v }
+      por.set(sem(nome), o)
+    }
+    return { orgaos: [...por.values()].filter((o) => o.pago).sort((a, b) => b.pago - a.pago), total, pessoal }
+  }
+  const agora = somar(doAno)
+  // comparação justa: só os meses fechados que existem nos dois anos
+  const fechados = doAno.filter((k) => Number(k.slice(5)) < mesFim).map((k) => k.slice(5)).filter((m) => meses[`${ano - 1}-${m}`])
+  const cmpAgora = fechados.length ? somar(fechados.map((m) => `${ano}-${m}`)) : null
+  const cmpAntes = fechados.length ? somar(fechados.map((m) => `${ano - 1}-${m}`)) : null
+  const doAntes = new Map(((cmpAntes && cmpAntes.orgaos) || []).map((o) => [sem(o.nome), o]))
+  const doCmp = new Map(((cmpAgora && cmpAgora.orgaos) || []).map((o) => [sem(o.nome), o]))
+  const ultimo = doAno[doAno.length - 1]
+  const em = Math.max(...doAno.map((k) => Number(meses[k].em) || 0))
+  const ateData = Number(ultimo.slice(5)) === mesFim ? fim : new Date(ano, Number(ultimo.slice(5)), 0)
+  const ate = `${ateData.getDate()} de ${MESES[ateData.getMonth()]} de ${ano}`
+  const nomesMes = fechados.length ? `${MESES[Number(fechados[0]) - 1]} a ${MESES[Number(fechados[fechados.length - 1]) - 1]}` : ''
+  return {
+    valor: agora.total.pago, unidade: 'reais pagos pelo Governo do Estado no ano', ano, fonte: 'Portal da Transparência de Alagoas (CGE-AL), lido pelo computador do dono', link: LINK, local: 'estado',
+    so_pago: true, por_computador: true, lido_em: em || null,
+    ate, total: agora.total, pessoal: agora.pessoal, pessoal_pct: agora.total.pago ? Math.round((agora.pessoal.pago / agora.total.pago) * 1000) / 10 : null,
+    total_ano_anterior: cmpAntes ? cmpAntes.total : null, variacao_pago: cmpAntes && cmpAntes.total.pago ? pct(cmpAgora.total.pago, cmpAntes.total.pago) : null,
+    comparacao_meses: nomesMes || null,
+    orgaos: agora.orgaos.slice(0, 80).map((o) => { const a = doAntes.get(sem(o.nome)), c = doCmp.get(sem(o.nome)); return { ...o, pago_ano_anterior: a ? a.pago : null, variacao: a && a.pago && c ? pct(c.pago, a.pago) : null } }),
+    funcoes: [],
+    periodo_rotulo: `1º de janeiro a ${ate}${nomesMes ? ` (variação: ${nomesMes} contra os mesmos meses de ${ano - 1})` : ''} · ${lugar.nome}`,
+    aviso: 'Valores pagos (o dinheiro que saiu), somados mês a mês. A folha soma os tipos de gasto de pessoal (vencimentos, obrigações patronais, aposentadorias e pensões), sem nome de servidor. O portal do Estado não abre para a coleta de São Paulo: quem lê é o robô do computador do dono, três vezes por dia. Empenhado e gasto por área ainda não são lidos por ele.',
+  }
+}
+
+async function coletarDespesaEstado(lugar, { buscar = fetch, hoje = new Date(), db = null } = {}) {
   // Prefeitura: não é falha (não pode virar aviso de fonte parada); a tela manda para a página Contas
   if (lugar.tipo !== 'estado') return { so_estado: true, valor: null, unidade: 'página do Governo do Estado', fonte: 'Portal da Transparência de Alagoas (CGE-AL)', local: 'cidade', periodo_rotulo: `não se aplica à prefeitura · ${lugar.nome}` }
   if (lugar.uf !== 'AL') throw new Error('Por enquanto só o Portal da Transparência de Alagoas está ligado.')
@@ -140,8 +196,18 @@ async function coletarDespesaEstado(lugar, { buscar = fetch, hoje = new Date() }
   const ano = fim.getFullYear()
   const ini = new Date(ano, 0, 1)
   const fimAntes = new Date(ano - 1, fim.getMonth(), fim.getMonth() === 1 ? Math.min(fim.getDate(), 28) : fim.getDate())
-  const [ro, rf, roAntes] = [
-    await consultarPorMes(ini, fim, ['orgao_descricao', 'descricao_natureza2', 'descricao_natureza3'], buscar),
+  // com o banco (coleta): tenta São Paulo só 2 vezes rápido e, se não abrir, usa o que o computador do dono mandou
+  let ro
+  try {
+    ro = await consultarPorMes(ini, fim, ['orgao_descricao', 'descricao_natureza2', 'descricao_natureza3'], buscar, db ? [3e3] : ESPERAS)
+  } catch (x) {
+    if (!db) throw x
+    const meses = (await db.ref(`pentefino_cache/${INST_COMPUTADOR}/portal_tipos`).get()).val()
+    const r = doComputador(meses, lugar, hoje)
+    if (!r) throw new Error(`São Paulo não abre o portal de AL e o robô do computador do dono ainda não mandou os pagamentos de ${ano} (${String(x.message).slice(0, 120)})`)
+    return r
+  }
+  const [rf, roAntes] = [
     await consultarPorMes(ini, fim, ['pt_funcao_id__descricao_funcao'], buscar),
     await consultarPorMes(new Date(ano - 1, 0, 1), fimAntes, ['orgao_descricao', 'descricao_natureza2', 'descricao_natureza3'], buscar).catch(() => []),
   ]
@@ -161,4 +227,4 @@ async function coletarDespesaEstado(lugar, { buscar = fetch, hoje = new Date() }
   }
 }
 
-module.exports = { consultarPorMes, coletarDespesaEstado, lerOrgaos, lerFuncoes, urlConsulta, semCodigo, titulo }
+module.exports = { doComputador, ehElementoPessoal, consultarPorMes, coletarDespesaEstado, lerOrgaos, lerFuncoes, urlConsulta, semCodigo, titulo }

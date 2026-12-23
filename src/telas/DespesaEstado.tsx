@@ -13,7 +13,7 @@ type Valores = { empenhado: number; liquidado: number; pago: number }
 type Orgao = Valores & { nome: string; pessoal: Valores; pago_ano_anterior: number | null; variacao: number | null }
 export type DespesaEstadoDados = {
   so_estado?: boolean; ano?: number; ate?: string; total?: Valores; pessoal?: Valores; pessoal_pct?: number | null
-  total_ano_anterior?: Valores | null; variacao_pago?: number | null; orgaos?: Orgao[]; funcoes?: (Valores & { nome: string })[]; link?: string
+  total_ano_anterior?: Valores | null; variacao_pago?: number | null; so_pago?: boolean; comparacao_meses?: string | null; orgaos?: Orgao[]; funcoes?: (Valores & { nome: string })[]; link?: string
   aviso?: string; erro?: string; coletado_em?: number; fonte?: string; periodo_rotulo?: string
 }
 const reais = (v?: number | null) => (v == null ? '-' : v >= 1e9 ? `R$ ${numBR(v / 1e9, { minimumFractionDigits: 1, maximumFractionDigits: 2 })} bi` : v >= 1e6 ? `R$ ${numBR(v / 1e6, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} mi` : `R$ ${numBR(v, { maximumFractionDigits: 0 })}`)
@@ -58,14 +58,14 @@ export function PainelDespesaEstado({ d }: { d: DespesaEstadoDados | null | unde
     <section className="bloco dp-card dp-pagina">
       <div className="dp-tit"><b>Gasto do Governo do Estado em {d.ano}</b><small>de 1º de janeiro a {d.ate}</small></div>
       <div className="dp-kpis">
-        <div><b>{reais(d.total.pago)}</b><small>pagos ({reais(d.total.empenhado)} empenhados)</small></div>
-        {d.variacao_pago != null && <div><b>{um(d.variacao_pago)}</b><small>contra o mesmo período do ano anterior ({reais(d.total_ano_anterior?.pago)})</small></div>}
+        <div><b>{reais(d.total.pago)}</b><small>{d.so_pago ? 'pagos no ano' : <>pagos ({reais(d.total.empenhado)} empenhados)</>}</small></div>
+        {d.variacao_pago != null && <div><b>{um(d.variacao_pago)}</b><small>{d.comparacao_meses ? `de ${d.comparacao_meses}, contra os mesmos meses do ano anterior` : 'contra o mesmo período do ano anterior'} ({reais(d.total_ano_anterior?.pago)})</small></div>}
         {d.pessoal && <div><b>{reais(d.pessoal.pago)}</b><small>de folha (pessoal e encargos){d.pessoal_pct != null ? `, ${numBR(d.pessoal_pct, { maximumFractionDigits: 1 })}% do pago` : ''}</small></div>}
       </div>
       <div className="dp-chips">
         <button className={ver === 'orgaos' ? 'on' : ''} onClick={() => setVer('orgaos')}>Por secretaria</button>
         <button className={ver === 'folha' ? 'on' : ''} onClick={() => setVer('folha')}>Folha por órgão</button>
-        <button className={ver === 'areas' ? 'on' : ''} onClick={() => setVer('areas')}>Por área</button>
+        {funcoes.length > 0 && <button className={ver === 'areas' ? 'on' : ''} onClick={() => setVer('areas')}>Por área</button>}
       </div>
       {mostrar.map((o) => {
         const v = valorDe(o as Valores & { pessoal?: Valores })
