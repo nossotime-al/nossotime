@@ -8,7 +8,7 @@
  * da eleição". Nada se repete: empresa que já tem o caso de pagamentos na Mesa não volta aqui (os sinais dela vão no caso da Mesa).
  */
 const { idDe } = require('./pente-fino-filtro')
-const { sinaisDosPagamentos, foraDoRitmo, mesAMes, sem, reais, nomeMes, GRITANTE, VEZES_RITMO, SOBRA_MINIMA } = require('./pente-fino-sinais')
+const { sinaisDosPagamentos, foraDoRitmo, mesAMes, motivoAbsurdo, sem, reais, nomeMes, GRITANTE, VEZES_RITMO, SOBRA_MINIMA } = require('./pente-fino-sinais')
 const VEZES = VEZES_RITMO
 const MINIMO = { estado: SOBRA_MINIMA, municipio: SOBRA_MINIMA }
 const EXPLICA = {
@@ -29,12 +29,12 @@ function foraDaCurva(pagos, itensMesa, lugar, { agora = Date.now(), antes = {}, 
   const { empresas, orgaos } = sinais || sinaisDosPagamentos(pagos, { antes, agora, chaveCredor })
   const naMesa = new Set((itensMesa || []).filter((i) => (i.flags || []).length && i.fornecedor).map((i) => chaveCredor(i.fornecedor)))
   const itens = []
-  const cartao = (c, grupo) => itens.push({
+  const cartao = (c, grupo, absurdo) => itens.push({
     id: idDe(c.regra, c.orgao, c.credor, c.mes), regra: c.regra, grupo, nome: c.mes ? `${c.credor} em ${nomeMes(c.mes)}` : c.credor, orgao: c.orgao, credor: c.credor, mes: c.mes,
     valor: c.valor, media: c.media, vezes: c.vezes, a_mais: c.a_mais, meses: c.meses, n_sinais: c.flags.length,
-    nivel: c.flags.some((f) => f.nivel === 'grave') ? 'grave' : 'atencao', sinais: c.flags.map((f) => `${f.nome}: ${f.texto}`), explica: EXPLICA[c.regra],
+    nivel: c.flags.some((f) => f.nivel === 'grave') ? 'grave' : 'atencao', sinais: c.flags.map((f) => `${f.nome}: ${f.texto}`), explica: EXPLICA[c.regra], ...(absurdo ? { absurdo } : {}), // gritante: a tela mostra em Gastos absurdos, não aqui
   })
-  for (const c of empresas.values()) if (!naMesa.has(c.k)) cartao(c, 'empresa')
+  for (const c of empresas.values()) if (!naMesa.has(c.k)) cartao(c, 'empresa', motivoAbsurdo(c.flags))
   for (const c of orgaos) cartao(c, 'orgao')
   // o mês inteiro do órgão fora do ritmo dele, com a mesma conta do atraso
   const atual = new Date(agora - 3 * 3600e3).toISOString().slice(0, 7)

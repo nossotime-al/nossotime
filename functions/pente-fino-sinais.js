@@ -66,6 +66,18 @@ function marcarGrave(flags) {
 }
 
 /**
+ * Caso gritante, que vai para Gastos absurdos (dono 23/12, no cartão: "Só os mais gritantes"): recebeu o dobro do contrato ou
+ * mais, recebeu num mês 10 vezes o normal com R$ 5 milhões ou mais de sobra, ou junta 3 tipos de sinal diferentes.
+ * @returns {'dobro' | 'ritmo' | 'sinais' | null}
+ */
+function motivoAbsurdo(flags) {
+  const l = flags || []
+  if (l.some((f) => f.dobro)) return 'dobro'
+  if (l.some((f) => f.gritante)) return 'ritmo'
+  return new Set(l.map((f) => f.tipo).filter(Boolean)).size >= 3 ? 'sinais' : null
+}
+
+/**
  * @param {Record<string, {linhas: {credor: string, ug: string, valor: number, rep?: [string, number, number][], fim10?: number}[]}>} pagos meses desde dez/2025
  * @param {{ antes?: object, agora?: number, chaveCredor: (t: string) => string }} op antes: os meses anteriores, só para conhecer o normal e os atrasos
  * @returns {{ empresas: Map<string, object>, orgaos: object[] }}
@@ -113,7 +125,7 @@ function sinaisDosPagamentos(pagos, { antes = {}, agora = Date.now(), chaveCredo
     if (r) {
       const mes = fechados[r.i]
       const gritante = r.vezes >= GRITANTE.vezes && r.sobra >= GRITANTE.sobra
-      flags.push({ tipo: 'ritmo', peso: gritante ? 35 : 25, nivel: gritante ? 'grave' : 'atencao', nome: 'Pagamento fora do ritmo', texto: `Recebeu ${reais(r.pago)} em ${nomeMes(mes)}. O normal é ${reais(r.normal)} por mês${r.falta > 0 ? ` e havia ${reais(r.falta)} atrasados dos meses anteriores` : ' e não havia atraso acumulado'}: sobram ${reais(r.sobra)} sem explicação. Pedir as notas e o que foi entregue nesse mês.` })
+      flags.push({ tipo: 'ritmo', ...(gritante ? { gritante: true } : {}), peso: gritante ? 35 : 25, nivel: gritante ? 'grave' : 'atencao', nome: 'Pagamento fora do ritmo', texto: `Recebeu ${reais(r.pago)} em ${nomeMes(mes)}. O normal é ${reais(r.normal)} por mês${r.falta > 0 ? ` e havia ${reais(r.falta)} atrasados dos meses anteriores` : ' e não havia atraso acumulado'}: sobram ${reais(r.sobra)} sem explicação. Pedir as notas e o que foi entregue nesse mês.` })
       casos.push({ regra: 'empresa', mes, valor: r.pago, media: r.normal, vezes: r.pago / r.normal, a_mais: r.sobra })
     }
     if (!x.orgao) {
@@ -145,4 +157,4 @@ function sinaisDosPagamentos(pagos, { antes = {}, agora = Date.now(), chaveCredo
   return { empresas, orgaos }
 }
 
-module.exports = { sinaisDosPagamentos, foraDoRitmo, mesAMes, marcarGrave, ORGAO_OU_FOLHA, UG_DE_FORA, VEZES_RITMO, SOBRA_MINIMA, MIN_REPETIDO, FATIA, MIN_ORGAO, GRITANTE, reais, nomeMes, vezesBr, sem }
+module.exports = { sinaisDosPagamentos, foraDoRitmo, mesAMes, marcarGrave, motivoAbsurdo, ORGAO_OU_FOLHA, UG_DE_FORA, VEZES_RITMO, SOBRA_MINIMA, MIN_REPETIDO, FATIA, MIN_ORGAO, GRITANTE, reais, nomeMes, vezesBr, sem }

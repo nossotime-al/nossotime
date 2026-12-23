@@ -1768,7 +1768,7 @@ await import('../src/chamada/trava.mjs')
   const fn = ler('functions/pente-fino.js'), en = ler('functions/pente-fino-entrada.js')
   const q = fl && fl.quantidadeDoObjeto('AQUISIÇÃO DE 35 UNIDADES DE VEÍCULOS TIPO PICKUP')
   trava('Pente-fino: em monitor grande a página toda cresce com a tela (dono 22/12: "não ocupa a tela toda nem se ajusta")', ((c) => /@media \(min-width: 1700px\) \{ \.pf-tela \{ --pf-z: 1\.12; zoom: 1\.12; \} \}/.test(c) && /@media \(min-width: 2100px\)/.test(c) && /\.pf-tela \.pf-trilho \{ height: calc\(100dvh \/ var\(--pf-z\)\); \}/.test(c) && !/\.pf-tela \{[^}]*max-width: (?!none)[0-9]/.test(c))(ler('src/telas/pente-fino.css')))
-  trava('Pente-fino: a conferência mostra quantos casos cada aba tem (só contagens)', /Mesa \$\{portal\.length\}/.test(ler('functions/pente-fino-conferir-rodar.js')) && /Gastos absurdos \$\{n\(filtro && filtro\.absurdos\)\}/.test(ler('functions/pente-fino-conferir-rodar.js')) && /so_conferir/.test(ler('.github/workflows/pente-fino.yml')))
+  trava('Pente-fino: a conferência mostra quantos casos cada aba tem (só contagens)', /Mesa \$\{portal\.length\}/.test(ler('functions/pente-fino-conferir-rodar.js')) && /Gastos absurdos \$\{n\(filtro && filtro\.absurdos\) \+ gritantes\}/.test(ler('functions/pente-fino-conferir-rodar.js')) && /so_conferir/.test(ler('.github/workflows/pente-fino.yml')))
   trava('Pente-fino: filtro forte (objeto, empresa, quantidade, 4 critérios da curva, 2x e R$ 50 mil, cruzamentos do portal)', Boolean(fl && cv && pt)
     && fl.VEZES_CURVA === 2 && fl.MIN_CURVA === 50e3 && fl.MIN_ABSURDO === 50e3 && cv.VEZES === 2 && cv.MINIMO.estado === 1e6 && cv.MINIMO.municipio === 1e6
     && q && q.q === 35 && /veiculo/.test(q.item) && fl.sem('picanha e vinhos').match(fl.LUXO) && !fl.sem('relogio de ponto').match(fl.LUXO)
@@ -1797,6 +1797,12 @@ await import('../src/chamada/trava.mjs')
   trava('Pente-fino: 2 sinais de tipos diferentes viram grave, 1 comum não', Boolean(sn) && sn.marcarGrave([{ tipo: 'a', nivel: 'atencao' }, { tipo: 'b', nivel: 'atencao' }])[0].nivel === 'grave' && sn.marcarGrave([{ tipo: 'a', nivel: 'atencao' }, { tipo: 'a', nivel: 'atencao' }])[0].nivel === 'atencao')
   trava('Pente-fino: folha, INSS e órgãos não saem do Fora da curva, ficam no bloco separado', Boolean(sn) && ['Folha de Pagamento', 'INSS', 'TRIBUNAL DE JUSTICA'].every((t) => sn.ORGAO_OU_FOLHA.test(sn.sem(t))) && !sn.ORGAO_OU_FOLHA.test(sn.sem('RELUZIR SERVIÇOS LTDA')) && /Folha, previdência e órgãos/.test(pf) && /c\.grupo === 'orgao'/.test(pf))
   trava('Pente-fino: Mesa e Fora da curva abrem só com o que parece errado, com "Ver todos"', /foco\.filtro \?\? filtroInicial\(d\.itens, foco\)/.test(pf) && /Ver todos os alertas/.test(pf) && /`Ver todos \(\$\{num\(todos\.length\)\}\)`/.test(pf))
+  // dono 23/12, no cartão: "Só os mais gritantes" vão para Gastos absurdos e saem da Mesa e do Fora da curva (nada se repete)
+  const ma = sn && sn.motivoAbsurdo
+  trava('Pente-fino: só os gritantes vão para Gastos absurdos (dobro do contrato, 10x o normal ou 3 tipos de sinal)', Boolean(ma)
+    && ma([{ tipo: 'contrato', dobro: true }]) === 'dobro' && ma([{ tipo: 'ritmo', gritante: true }]) === 'ritmo' && ma([{ tipo: 'a' }, { tipo: 'b' }, { tipo: 'c' }]) === 'sinais'
+    && ma([{ tipo: 'a' }, { tipo: 'b' }, { tipo: 'b' }, {}]) === null && ma(undefined) === null && sn.GRITANTE.vezes === 10 && sn.GRITANTE.sobra === 5e6 && /tipo: 'contrato', dobro: true/.test(pp))
+  trava('Pente-fino: caso gritante aparece só em Gastos absurdos', /\.filter\(\(i\) => !i\.absurdo\), \[d\.itens\]\)/.test(pf) && /\(d\.curva\?\.itens \?\? \[\]\)\.filter\(\(c\) => !c\.absurdo\)\.map/.test(pf) && /return \[\.\.\.gritantesAbs\(d\), /.test(pf) && /os mais gritantes, estão/.test(pf))
   trava('Pente-fino: o nome do sócio não é guardado, só um código dele', Boolean(em) && /^[0-9a-f]{16}$/.test(em.codigo('FULANO|***123***')) && !/socios:[^\n]*nome_socio\)(?!\.map\(\(s\) => codigo)/.test(ler('functions/pente-fino-empresas.js')))
 }
 
@@ -1864,7 +1870,7 @@ await import('../src/chamada/trava.mjs')
   const nomes = [...abas.matchAll(/\['(\w+)', '([^']+)'/g)].map((m) => m[2])
   trava('Pente-fino: abas Fora da curva (Cartões), Gastos absurdos (Mural) e Outras fontes (Por fonte), só portal na Mesa',
     nomes.join('|') === 'Capa|Mesa de investigação|Fora da curva|Gastos absurdos|Outras fontes|Salvos|Como funciona'
-    && /\{aba === 'gastos' && <ForaDaCurva d=\{d\} \/>\}/.test(pf) && /\{aba === 'absurdos' && <Absurdos d=\{d\} \/>\}/.test(pf) && /\{aba === 'outras' && <OutrasFontes /.test(pf)
+    && /\{aba === 'gastos' && <ForaDaCurva d=\{d\} \/>\}/.test(pf) && /\{aba === 'absurdos' && <Absurdos d=\{d\} irMesa=\{irMesa\} \/>\}/.test(pf) && /\{aba === 'outras' && <OutrasFontes /.test(pf)
     && /d\.itens\.filter\(\(i\) => i\.origem === 'portal' \|\| i\.origem === 'pagamentos'\)/.test(mesa) && /return doPortal\.filter\(/.test(mesa) && !/d\.itens\.filter/.test(mesa.replace(/const doPortal = [^\n]*/, ''))
     && /d\.curva\?\.itens/.test(curva) && /d\.filtro\?\.curva/.test(curva) && /vezes >= 10 && valor - media >= 5e6 \? 'grave' : 'atencao'/.test(curva) && !/d\.gastos/.test(fora)
     && /O robô ainda não trouxe os pagamentos mês a mês do portal\./.test(fora) && /className="pf-cc-grade"/.test(fora) && /<Gaveta /.test(fora)
@@ -1907,7 +1913,7 @@ await import('../src/chamada/trava.mjs')
   const pf = ler('src/telas/PenteFino.tsx')
   const cliques = ["irMesa({ filtro: 'grave' })", "irMesa({ filtro: 'atencao' })", 'irMesa({ sec: s.sec })', 'irMesa({ alerta: a.nome })', 'irMesa({ busca: f.nome })', 'irMesa({ busca: i.fiscal })', 'irMesa({ sec: i.sec })']
   trava('Pente-fino: tudo clicável (números, pastas, alertas, empresas e fiscal abrem a mesa filtrada)', cliques.every((c) => pf.includes(c))
-    && /<Mesa key=\{foco\.n \?\? 0\} d=\{d\} foco=\{foco\} irMesa=\{irMesa\} \/>/.test(pf) && /\(!alerta \|\| i\.flags\.some\(\(f\) => f\.nome === alerta\)\)/.test(pf)
+    && /<Mesa key=\{foco\.n \?\? 0\} d=\{d\} foco=\{foco\} irMesa=\{irMesa\} irAbsurdos=\{\(\) => setAba\('absurdos'\)\} \/>/.test(pf) && /\(!alerta \|\| i\.flags\.some\(\(f\) => f\.nome === alerta\)\)/.test(pf)
     && /role="option"[^\n]*onClick=\{\(\) => \{ setSel\(i\.id\)/.test(pf))
 }
 

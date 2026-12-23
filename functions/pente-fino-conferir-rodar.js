@@ -23,9 +23,11 @@ admin.initializeApp({ credential: conta ? admin.credential.cert(JSON.parse(conta
     const ler = (k) => admin.database().ref(`pentefino/${inst}/${k}`).get().then((s) => s.val())
     const [itens, filtro, curva, semRegra] = await Promise.all(['itens', 'filtro', 'curva', 'sem_regra'].map(ler))
     const lista = Array.isArray(itens) ? itens : Object.values(itens || {})
-    const portal = lista.filter((i) => i && (i.origem === 'portal' || i.origem === 'pagamentos'))
+    // os mais gritantes (dono 23/12) ficam guardados junto dos outros, mas contam em Gastos absurdos
+    const doPortal = lista.filter((i) => i && (i.origem === 'portal' || i.origem === 'pagamentos')), portal = doPortal.filter((i) => !i.absurdo)
+    const daCurva = Object.values((curva && curva.itens) || {}), gritantes = doPortal.length - portal.length + daCurva.filter((c) => c && c.absurdo).length
     const n = (x) => (Array.isArray(x) ? x.length : Object.keys(x || {}).length)
-    console.log(`${inst}: Mesa ${portal.length} (graves ${portal.filter((i) => i.nivel === 'grave').length}), Fora da curva ${n(curva && curva.itens) + n(filtro && filtro.curva)}, Gastos absurdos ${n(filtro && filtro.absurdos)}, Sem alerta ${n(semRegra && semRegra.itens)}, Outras fontes ${lista.length - portal.length}`)
+    console.log(`${inst}: Mesa ${portal.length} (graves ${portal.filter((i) => i.nivel === 'grave').length}), Fora da curva ${daCurva.filter((c) => c && !c.absurdo).length + n(filtro && filtro.curva)}, Gastos absurdos ${n(filtro && filtro.absurdos) + gritantes} (${gritantes} pelos sinais), Sem alerta ${n(semRegra && semRegra.itens)}, Outras fontes ${lista.length - doPortal.length}`)
   }
   const lidos = insts.filter((i) => vigias[i].portal && vigias[i].portal.tentado_em >= desde).length
   if (!ps.length) { console.log(lidos ? `conferência: os ${lidos} portais lidos nesta rodada abriram` : 'conferência: nenhum portal foi lido nesta rodada'); process.exit(lidos ? 0 : 1) }
