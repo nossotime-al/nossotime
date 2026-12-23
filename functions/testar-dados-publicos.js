@@ -4623,6 +4623,14 @@ teste('pente-fino cruzado: regras fixas por empresa e pasta, sem IA; um fato é 
   // a pasta que paga muita dívida de anos anteriores vira um caso só
   const p = F.casosCruzados({ pagos: igual(l('HOSPITAL ALFA LTDA', 90e6)), itens: { '2026-01': [[SES, 'HOSPITAL ALFA LTDA', 'DESPESAS DE EXERCICIOS ANTERIORES', '', 90e6, 1]] }, contratos }, { agora }).pastas
   assert.ok(p.length === 1 && p[0].nivel === 'grave' && p[0].empresas === 1)
+  // dono 23/12 ("achando muito pouco pro Estado todo, bilhões"): fatos de muito dinheiro que são graves sozinhos
+  const so = (nome, x) => F.casosCruzados({ pagos: igual(l(nome, 3e6), l('OUTRA LTDA', 30e6)), itens: x.itens || {}, contratos: [ct('OUTRA LTDA', '1', 900e6), ...(x.contratos || [])] }, { agora }).casos.find((c) => c.credor === nome)
+  assert.strictEqual(so('CAPA SISTEMAS LTDA', { contratos: [ct('CAPA SISTEMAS LTDA', '2', 90e6, '2024-01-06', '2022-01-01')] }).nivel, 'grave', 'milhões mais de 1 ano depois do fim do contrato')
+  assert.strictEqual(so('ALFA MATERIAIS LTDA', {}).nivel, 'grave', 'R$ 5 mi ou mais sem contrato encontrado')
+  assert.deepStrictEqual([so('NORTE SUL OBRAS LTDA', { contratos: [ct('NORTE SUL ENGENHARIA E OBRAS SA', '3', 90e6)] })].map((c) => [c.nivel, /nome parecido/.test(c.texto)])[0], ['atencao', true], 'nome parecido na lista: fica de olho')
+  assert.strictEqual(so('INSTITUTO BETA', { itens: { '2026-01': [[SES, 'INSTITUTO BETA', 'SUBVENCOES SOCIAIS', 'x', 9e6, 1]] } }).nivel, 'atencao', 'convênio não passa pela lista de contratos')
+  const uma = F.casosCruzados({ pagos: { '2026-02': { linhas: [l('LIVROS LTDA', 3e6), l('OUTRA LTDA', 30e6)] } }, contratos: [ct('LIVROS LTDA', '4', 9e6), ct('OUTRA LTDA', '1', 900e6)] }, { agora }).casos.find((c) => c.credor === 'LIVROS LTDA')
+  assert.deepStrictEqual([uma.nivel, uma.sinais, uma.tipo], ['atencao', ['de_uma_vez'], null], 'milhões de uma vez só: de olho, nunca grave sozinho')
 })
 
 teste('pente-fino: a rodada não chama IA nenhuma e o job não leva a chave (dono 23/12: "desligue a ia, não usaremos mais pra o pente fino")', () => {

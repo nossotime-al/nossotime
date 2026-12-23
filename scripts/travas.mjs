@@ -2002,6 +2002,8 @@ await import('../src/chamada/trava.mjs')
   const pf = ler('src/telas/PenteFino.tsx'), css = ler('src/telas/pente-fino.css')
   const mesa = trecho('src/telas/PenteFino.tsx', 'function Mesa(', '\nfunction Dossie(')
   const dos = trecho('src/telas/PenteFino.tsx', 'function Dossie(', '\n/* ---------- Mais explicação')
+  // dono 23/12: "coisa de R$ 4.000, R$ 2.000, aonde a gente tá deixando os milhões para lá": maior valor primeiro, pequenos num botão à parte
+  trava('Pente-fino: Mesa põe os milhões na frente e separa os valores pequenos', /vale\(b2\) - vale\(a\)/.test(mesa) && /b2\[1\]\.valor - a\[1\]\.valor/.test(mesa) && /Valores pequenos, abaixo de/.test(mesa) && /\(vale\(i\) < piso\) === pequenos/.test(mesa))
   trava('Pente-fino: Mesa no modelo Triagem com todas as funções', /className=\{'pf-mesa pf-tri'/.test(mesa) && /\{verPastas \? <div className="pf-pst">/.test(mesa) && /useState\(\(\) => !foco\.sec && !foco\.alerta && !foco\.busca\)/.test(mesa) && /onClick=\{\(\) => abrirPasta\(k\)\}/.test(mesa) && /onClick=\{voltarPastas\}/.test(mesa) && /\[aberto, setAberto\] = useState\(false\)/.test(mesa) && !/<Nota /.test(mesa)
     && ["escolher('grave')", "escolher('atencao')", "escolher('pagamentos')", '<FiltroPeriodo ', 'setAlerta(\'\')', 'aria-label="Buscar empresa, objeto ou fiscal"'].every((t) => mesa.includes(t))
     // proposta A (dono 22/12): a tabela virou lista limpa; cada linha segue com o nome, a pasta, um motivo e o valor

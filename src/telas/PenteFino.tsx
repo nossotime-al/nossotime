@@ -461,6 +461,8 @@ export function nomeEmpresa(t: string): string {
 /** O nome do caso: em pagamento, a empresa que recebeu; em contrato, o que foi comprado. */
 /** A pasta escolhida: pelo código que vem da Capa ou pelo nome do quadro (o fundo e a secretaria da mesma área são um quadro só). */
 const daPasta = (i: Pick<Item, 'sec' | 'sec_nome'>, sec: string) => !sec || i.sec === sec || nomePasta(i.sec_nome) === sec
+/** Dono 23/12 ("coisa de R$ 4.000, R$ 2.000, aonde a gente tá deixando os milhões"): abaixo disto o caso vai para "Valores pequenos". Nada some. */
+export const pisoPequeno = (tipo?: string) => (tipo === 'estado' ? 100_000 : 50_000)
 const nomeCaso = (i: Item) => (i.origem === 'pagamentos' && i.fornecedor ? nomeEmpresa(i.fornecedor) : frase(i.objeto))
 /** Dono 23/12: a Mesa abre só com o que parece errado (os graves); "Ver todos os alertas" mostra o resto. Busca ou pasta vindas de fora mostram tudo. */
 export function filtroInicial(itens: { nivel: string; origem?: string; absurdo?: string }[], foco: { sec?: string; alerta?: string; busca?: string }): 'grave' | 'todos' {
@@ -476,6 +478,7 @@ function Mesa({ d, foco = {}, irMesa, irAbsurdos }: { d: PenteFinoDados; foco?: 
   // dono 23/12, modelo C "por secretaria": a Mesa abre com as pastas e quantos graves cada uma tem; tocar numa mostra só os casos dela
   const [emPastas, setEmPastas] = useState(() => !foco.sec && !foco.alerta && !foco.busca)
   const [todasPastas, setTodasPastas] = useState(false)
+  const [pequenos, setPequenos] = useState(false)
   const [verPeriodo, setVerPeriodo] = useState(false)
   const [periodo, setPeriodo] = useState<[string, string]>(() => [INICIO_PENTE, hojeIso()])
   // dono 22/12: "Sem alerta, para você olhar": o que nenhuma regra pegou, numa entrada separada da coluna (o resto da Mesa não muda)
@@ -496,19 +499,24 @@ function Mesa({ d, foco = {}, irMesa, irAbsurdos }: { d: PenteFinoDados; foco?: 
   const gritantes = useMemo(() => gritantesAbs(d).filter(({ item: i }) => i && daPasta(i, sec) && (!alerta || i.flags.some((f) => f.nome === alerta))).length, [d, sec, alerta])
   const temPagamentos = doPortal.some((i) => i.origem === 'pagamentos')
   // tudo menos gravidade e pasta: os números da coluna e a lista de pastas contam com a busca, o alerta e o período
-  const base = useMemo(() => {
+  const comPequenos = useMemo(() => {
     const b = busca.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
     return doPortal.filter((i) => i.flags.length && noPeriodo(i, periodo[0], periodo[1]) != null && (!alerta || i.flags.some((f) => f.nome === alerta))
       && (!b || `${i.objeto} ${i.sec_nome} ${i.fornecedor ?? ''} ${(i.fornecedores ?? []).map((f) => f.nome).join(' ')} ${i.fiscal ?? ''}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().includes(b)))
   }, [doPortal, alerta, busca, periodo])
+  // quem busca uma empresa ou um alerta vê todos; na lista aberta, os valores pequenos ficam num botão à parte
+  const separar = !busca.trim() && !alerta
+  const piso = pisoPequeno(d.lugar.tipo), vale = (i: Item) => noPeriodo(i, periodo[0], periodo[1]) ?? i.valor
+  const base = useMemo(() => (separar ? comPequenos.filter((i) => (vale(i) < piso) === pequenos) : comPequenos), [comPequenos, separar, pequenos, piso]) // eslint-disable-line react-hooks/exhaustive-deps
   const daGravidade = (i: Item) => filtro === 'todos' || (filtro === 'pagamentos' ? i.origem === 'pagamentos' : i.nivel === filtro)
-  const lista = useMemo(() => base.filter((i) => daGravidade(i) && daPasta(i, sec)).sort((a, b2) => b2.risco - a.risco || b2.valor - a.valor), [base, filtro, sec]) // eslint-disable-line react-hooks/exhaustive-deps
+  const nPequenos = separar ? comPequenos.filter((i) => vale(i) < piso && daGravidade(i) && daPasta(i, sec)).length : 0
+  const lista = useMemo(() => base.filter((i) => daGravidade(i) && daPasta(i, sec)).sort((a, b2) => Number(b2.nivel === 'grave') - Number(a.nivel === 'grave') || vale(b2) - vale(a) || b2.risco - a.risco), [base, filtro, sec]) // eslint-disable-line react-hooks/exhaustive-deps
   const naPasta = base.filter((i) => daPasta(i, sec))
   const conta = { grave: naPasta.filter((i) => i.nivel === 'grave').length, atencao: naPasta.filter((i) => i.nivel === 'atencao').length, pagamentos: naPasta.filter((i) => i.origem === 'pagamentos').length }
   const pastas = useMemo(() => {
-    const m = new Map<string, { nome: string; n: number }>()
-    for (const i of base) if (daGravidade(i)) { const k = nomePasta(i.sec_nome), x = m.get(k) ?? { nome: k, n: 0 }; x.n++; m.set(k, x) }
-    return [...m.entries()].sort((a, b2) => b2[1].n - a[1].n || a[1].nome.localeCompare(b2[1].nome))
+    const m = new Map<string, { nome: string; n: number; valor: number }>()
+    for (const i of base) if (daGravidade(i)) { const k = nomePasta(i.sec_nome), x = m.get(k) ?? { nome: k, n: 0, valor: 0 }; x.n++; x.valor += vale(i); m.set(k, x) }
+    return [...m.entries()].sort((a, b2) => b2[1].valor - a[1].valor || a[1].nome.localeCompare(b2[1].nome))
   }, [base, filtro]) // eslint-disable-line react-hooks/exhaustive-deps
   const pastasTodas = useMemo(() => new Set(doPortal.filter((i) => i.flags.length).map((i) => nomePasta(i.sec_nome))).size, [doPortal])
   const atual = lista.find((i) => i.id === sel) ?? lista[0]
@@ -522,7 +530,7 @@ function Mesa({ d, foco = {}, irMesa, irAbsurdos }: { d: PenteFinoDados; foco?: 
     addEventListener('keydown', tecla)
     return () => removeEventListener('keydown', tecla)
   })
-  const escolher = (f: typeof filtro) => { setSemAlerta(false); setAberto(false); setFiltro(f) }
+  const escolher = (f: typeof filtro) => { setSemAlerta(false); setAberto(false); setPequenos(false); setFiltro(f) }
   const titulo = filtro === 'grave' ? `${num(lista.length)} grave${lista.length === 1 ? '' : 's'}` : filtro === 'atencao' ? `${num(lista.length)} de olho` : filtro === 'pagamentos' ? `${num(lista.length)} ${lista.length === 1 ? 'pagamento' : 'pagamentos'}` : `${num(lista.length)} com alerta`
   const nomePeriodo = PERIODOS.find(([, , f]) => { const [x, y] = f(); return x === periodo[0] && y === periodo[1] })?.[1] ?? `${diaBr(periodo[0])} a ${diaBr(periodo[1])}`
   const mostrar = todasPastas || pastas.length <= 6 ? pastas : pastas.slice(0, 5)
@@ -530,7 +538,7 @@ function Mesa({ d, foco = {}, irMesa, irAbsurdos }: { d: PenteFinoDados; foco?: 
   const verPastas = emPastas && !semAlerta && !alerta && !busca.trim() && (pastas.length > 1 || !pastas.length)
   const palavra = filtro === 'grave' ? ['grave', 'graves'] : filtro === 'atencao' ? ['de olho', 'de olho'] : filtro === 'pagamentos' ? ['pagamento', 'pagamentos'] : ['com alerta', 'com alerta']
   const abrirPasta = (k: string) => { setSec(k); setEmPastas(false); setAberto(false); scrollTo({ top: 0 }) }
-  const voltarPastas = () => { setSec(''); setBusca(''); setAlerta(''); setSemAlerta(false); setSelSem(null); setAberto(false); setEmPastas(true); scrollTo({ top: 0 }) }
+  const voltarPastas = () => { setSec(''); setBusca(''); setAlerta(''); setSemAlerta(false); setSelSem(null); setAberto(false); setPequenos(false); setEmPastas(true); scrollTo({ top: 0 }) }
   const periodoBotao = (
     <div className="pf-per">
       <button type="button" className="pf-per-b" aria-expanded={verPeriodo} aria-haspopup="dialog" onClick={() => setVerPeriodo(!verPeriodo)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4" /></svg><span>{nomePeriodo}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d={verPeriodo ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'} /></svg></button>
@@ -549,7 +557,7 @@ function Mesa({ d, foco = {}, irMesa, irAbsurdos }: { d: PenteFinoDados; foco?: 
           <p className="pf-pst-t"><b className={filtro === 'grave' ? 'grave' : ''}>{num(lista.length)} {lista.length === 1 ? palavra[0] : palavra[1]}</b> em {num(pastas.length)} {pastas.length === 1 ? 'pasta' : 'pastas'}. Escolha uma.</p>
           {!pastas.length && <p className="pf-sub pf-tri-nada">Nada com esse filtro.</p>}
           <div className={'pf-pst-grade' + (filtro === 'grave' ? ' grave' : '')}>
-            {mostrar.map(([k, p]) => <button type="button" key={k} className="pf-pst-q" onClick={() => abrirPasta(k)}><span>{p.nome}</span><span className="pf-pst-n"><b>{num(p.n)}</b><small>{p.n === 1 ? palavra[0] : palavra[1]}</small></span></button>)}
+            {mostrar.map(([k, p]) => <button type="button" key={k} className="pf-pst-q" onClick={() => abrirPasta(k)}><span>{p.nome}</span><span className="pf-pst-n"><b>{num(p.n)}</b><small>{p.n === 1 ? palavra[0] : palavra[1]}, {reais(p.valor)}</small></span></button>)}
             {outras.length > 0 && <button type="button" className="pf-pst-q" onClick={() => setTodasPastas(true)}><span>Outras {num(outras.length)} pastas</span><span className="pf-pst-n"><b>{num(outras.reduce((t, [, p]) => t + p.n, 0))}</b><small>{palavra[1]}</small></span></button>}
           </div>
           <div className="pf-pst-pe" aria-label="Outras listas">
@@ -558,6 +566,7 @@ function Mesa({ d, foco = {}, irMesa, irAbsurdos }: { d: PenteFinoDados; foco?: 
             {filtro !== 'atencao' && <button type="button" className="pf-pst-b" onClick={() => escolher('atencao')}>De olho <b>{num(conta.atencao)}</b></button>}
             {nSemRegra > 0 && <button type="button" className="pf-pst-b" onClick={() => setSemAlerta(true)}>Sem alerta <b>{num(nSemRegra)}</b></button>}
             {gritantes > 0 && irAbsurdos && <button type="button" className="pf-pst-b" onClick={irAbsurdos}>Gastos absurdos <b>{num(gritantes)}</b></button>}
+            {nPequenos > 0 && <button type="button" className="pf-pst-b" onClick={() => { setPequenos(!pequenos); setAberto(false) }}>{pequenos ? 'Voltar aos valores maiores' : <>Valores pequenos, abaixo de {reais(piso)} <b>{num(nPequenos)}</b></>}</button>}
             <button type="button" className="pf-pst-b" onClick={() => setEmPastas(false)}>Tudo numa lista</button>
           </div>
         </div> : <div className="pf-pst-lista">
@@ -595,6 +604,7 @@ function Mesa({ d, foco = {}, irMesa, irAbsurdos }: { d: PenteFinoDados; foco?: 
           </button>)}
           {lista.length > quantos && <button type="button" className="pf-tri-tudo" onClick={() => setQuantos(quantos + 300)}>Mostrar mais {num(Math.min(300, lista.length - quantos))} de {num(lista.length - quantos)}</button>}
           {!lista.length && <p className="pf-sub pf-tri-nada">Nada com esse filtro.</p>}
+          {nPequenos > 0 && <button type="button" className="pf-tri-tudo" onClick={() => { setPequenos(!pequenos); setAberto(false) }}>{pequenos ? 'Voltar aos valores maiores' : <>Valores pequenos, abaixo de {reais(piso)} <b>{num(nPequenos)}</b></>}</button>}
         </div>
       </div>}
         </div>}

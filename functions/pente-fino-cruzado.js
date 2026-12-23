@@ -18,12 +18,17 @@ const { pastaDoOrgao } = require('./pente-fino-pastas')
 
 const MINIMO = 50e3
 /** Limites das regras (em reais), calibrados com a leitura de 23/12. */
-const REGRA = { anterior: 500e3, anterior_parte: 0.2, anterior_forte: 5e6, sem_contrato: 1e6, acima: 1.25, acima_sobra: 200e3, contrato_valido: 10e3, vencido: 500e3, vencido_dias: 90, vencido_forte_dias: 365, antes: 100e3, indenizacao: 500e3, domina: 0.5, domina_valor: 1e6, pasta: 5e6, pasta_parte: 0.2, pasta_forte: 50e6, pasta_forte_parte: 0.3 }
+const REGRA = { anterior: 500e3, anterior_parte: 0.2, anterior_forte: 5e6, anterior_muito: 10e6, sem_contrato: 1e6, acima: 1.25, acima_sobra: 200e3, contrato_valido: 10e3, vencido: 500e3, vencido_dias: 30, vencido_forte_dias: 365, vencido_forte: 1e6, sem_contrato_forte: 5e6, acima_forte: 5e6, concentra: 0.05, concentra_valor: 10e6, de_uma_vez: 1e6, de_uma_vez_parte: 0.5, de_uma_vez_meses: 3, antes: 100e3, indenizacao: 500e3, domina: 0.5, domina_valor: 1e6, pasta: 5e6, pasta_parte: 0.2, pasta_forte: 50e6, pasta_forte_parte: 0.3 }
 /** Sinais que contam o mesmo problema valem um só na hora de virar grave (igual aos tipos de pente-fino-sinais.js). */
 const GRUPO = { sem_contrato: 'contrato', vencido: 'contrato', antes: 'contrato', acima: 'contrato', indenizacao: 'fora_do_ano', exercicio_anterior: 'fora_do_ano' }
 /** Nome de órgão e de banco que os portais abreviam: não são empresa contratada. Só fica fora daqui; os alertas de antes seguem como estão. */
 const PUBLICO = /^fundo\b|\bpref muni|unibanco|bradesco|santander/
 const ANOS_ANTERIORES = /exercicios? anterior/
+/** Dinheiro que sai por convênio, desapropriação ou auxílio: não passa pela lista de contratos, então a falta dele sozinha não é grave. */
+const SEM_LISTA_DE_CONTRATO = /^(subvenc|contribuic|auxilio|outros auxilios|aquisicao de imoveis|sentencas|premiacoes)/
+/** As duas primeiras palavras que identificam a empresa: servem para achar o contrato guardado com o nome escrito de outro jeito. */
+const VAZIAS = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'ltda', 'sa', 'me', 'epp', 'eireli', 'cia', 'instituto', 'associacao', 'empresa', 'consorcio', 'cooperativa', 'fundacao', 'servicos', 'comercio', 'construtora', 'brasil', 'brasileiro', 'brasileira', 'centro', 'grupo'])
+const raiz = (nome) => sem(nome).replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter((p) => p.length > 1 && !VAZIAS.has(p)).slice(0, 2).join(' ')
 
 const curto = (t, n) => { const s = String(t || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s }
 const EMPRESA = /\b(ltda|eireli|epp|me|s\/?a|cia|servicos?|comercio|distribuid\w*|hospital\w*|clinica\w*|instituto|associacao|fundacao|cooperativa|santa casa|laborator\w*|industria|construt\w*|engenharia|transport\w*|medic\w*|farmac\w*|produtos|solucoes|tecnologia|consultoria|grupo|centro|sociedade)\b/
@@ -70,6 +75,7 @@ function montarFichas({ pagos = {}, itens = {}, contratos = [], sinais = new Map
     else if (k) { ja.valor = Math.max(Number(ja.valor) || 0, Number(c.valor) || 0); if (String(c.fim || '') > String(ja.fim || '')) ja.fim = c.fim }
   }
   for (const c of unicos.values()) { const k = chaveCredor(c.credor); porCredor.set(k, [...(porCredor.get(k) || []), c]) }
+  const comRaiz = new Map(contratos.map((c) => [raiz(c.credor), c.credor]))
   const saida = []
   for (const f of fichas.values()) {
     if (f.orgao) { fora.orgaos++; continue }
@@ -77,6 +83,7 @@ function montarFichas({ pagos = {}, itens = {}, contratos = [], sinais = new Map
     if (!cs.length && !EMPRESA.test(sem(f.credor)) && documentoNoNome(f.credor)?.tipo !== 'cnpj') { fora.pessoas++; continue }
     if (f.total < minimo) { fora.pequenas++; fora.valor_pequenas += f.total; continue }
     f.contratos = cs
+    if (!cs.length && raiz(f.credor)) f.parecido = comRaiz.get(raiz(f.credor)) || ''
     pasta.set(f.pasta, (pasta.get(f.pasta) || 0) + f.total)
     saida.push(f)
   }
@@ -89,24 +96,29 @@ function montarFichas({ pagos = {}, itens = {}, contratos = [], sinais = new Map
 
 const dias = (a, b) => (Date.parse(a) - Date.parse(b)) / 864e5
 const pct = (x) => `${Math.round(100 * x)}%`
+/** Fatos que só somam: sozinhos, ou só entre eles, ficam de olho. */
+const SO_SOMA = new Set(['domina', 'concentra', 'de_uma_vez'])
 /** O alerta das outras regras que já diz o mesmo fato. */
-const JA_DITO = { ritmo: /fora do ritmo/i, sem_contrato: /sem contrato publicado/i, acima: /pago acima do contrato/i, vencido: /já acabou|vencido e ainda/i, antes: /antes do contrato/i, domina: /domina o órgão/i }
+const JA_DITO = { ritmo: /fora do ritmo/i, sem_contrato: /sem contrato publicado/i, acima: /pago acima do contrato/i, vencido: /já acabou|vencido e ainda/i, antes: /antes do contrato/i, domina: /domina o órgão/i, de_uma_vez: /quase tudo num mês/i }
 const NOME_DO_SINAL = [['fechada', /cnpj fechado|impedida de contratar/i]]
 
 /** Os fatos de uma ficha: { sinal, texto }. O texto diz a conta, com os números do portal. */
 function fatosDaFicha(f, meses, { atual, totalDaPasta = 0 } = {}) {
   const out = [], add = (sinal, texto, x = {}) => out.push({ sinal, texto, ...x })
   const cs = f.contratos, soma = cs.reduce((t, c) => t + (Number(c.valor) || 0), 0)
-  if (f.anterior >= REGRA.anterior && f.anterior >= REGRA.anterior_parte * f.total) add('exercicio_anterior', `${reais(f.anterior)} (${pct(f.anterior / f.total)} do que recebeu) saíram como despesa de anos anteriores, em ${f.anterior_meses} ${f.anterior_meses === 1 ? 'mês' : 'meses'}`, { forte: f.anterior >= REGRA.anterior_forte && f.anterior >= f.total / 2 })
+  if (f.anterior >= REGRA.anterior && (f.anterior >= REGRA.anterior_parte * f.total || f.anterior >= REGRA.anterior_forte)) add('exercicio_anterior', `${reais(f.anterior)} (${pct(f.anterior / f.total)} do que recebeu) saíram como despesa de anos anteriores, em ${f.anterior_meses} ${f.anterior_meses === 1 ? 'mês' : 'meses'}`, { forte: f.anterior >= REGRA.anterior_muito || (f.anterior >= REGRA.anterior_forte && f.anterior >= REGRA.anterior_parte * f.total) })
   const tem = out.length > 0
-  if (!cs.length) { if (f.total >= (tem ? REGRA.anterior : REGRA.sem_contrato)) add('sem_contrato', 'nenhum contrato desta empresa foi encontrado') } else {
+  if (!cs.length) { if (f.total >= (tem ? REGRA.anterior : REGRA.sem_contrato)) {
+    const convenio = Object.entries(f.tipos).filter(([t]) => SEM_LISTA_DE_CONTRATO.test(sem(t))).reduce((t, [, v]) => t + v, 0) >= f.total / 2
+    add('sem_contrato', f.parecido ? `nenhum contrato com este nome foi encontrado, mas há um com nome parecido (${curto(f.parecido, 60)})` : 'nenhum contrato desta empresa foi encontrado', { forte: !convenio && !f.parecido && f.total >= REGRA.sem_contrato_forte })
+  } } else {
     // valor pago nesta pasta contra TODOS os contratos da empresa: a conta mais a favor dela
-    if (soma >= REGRA.contrato_valido && f.total > (tem ? 1.1 : REGRA.acima) * soma && f.total - soma >= REGRA.acima_sobra) add('acima', `os contratos encontrados somam ${reais(soma)}`, { forte: f.total >= 2 * soma && f.total - soma >= 500e3 })
+    if (soma >= REGRA.contrato_valido && f.total > (tem ? 1.1 : REGRA.acima) * soma && f.total - soma >= REGRA.acima_sobra) add('acima', `os contratos encontrados somam ${reais(soma)}`, { forte: (f.total >= 2 * soma && f.total - soma >= 500e3) || f.total - soma >= REGRA.acima_forte })
     const fins = cs.map((c) => c.fim).filter(Boolean).sort(), fim = fins[fins.length - 1]
     if (fim && fins.length === cs.length) {
       const depois = meses.filter((m) => dias(`${m}-01`, fim) > REGRA.vencido_dias).reduce((t, m) => t + (f.mes[m] || 0), 0)
       // menos de 1 ano depois do fim costuma ser aditivo que o portal não mostrou: sozinho ou cruzado com o ritmo, fica de olho
-      if (depois >= REGRA.vencido) add('vencido', `o último contrato acabou em ${fim.split('-').reverse().join('/')} e ${reais(depois)} saíram mais de 90 dias depois`, { recente: !meses.some((m) => (f.mes[m] || 0) > 0 && dias(`${m}-01`, fim) > REGRA.vencido_forte_dias) })
+      if (depois >= REGRA.vencido) add('vencido', `o último contrato acabou em ${fim.split('-').reverse().join('/')} e ${reais(depois)} saíram depois disso`, { forte: meses.filter((m) => dias(`${m}-01`, fim) > REGRA.vencido_forte_dias).reduce((t, m) => t + (f.mes[m] || 0), 0) >= REGRA.vencido_forte, recente: !meses.some((m) => (f.mes[m] || 0) > 0 && dias(`${m}-01`, fim) > REGRA.vencido_forte_dias) })
     }
     const inis = cs.map((c) => c.ini).filter(Boolean).sort()
     if (inis.length === cs.length) {
@@ -122,13 +134,16 @@ function fatosDaFicha(f, meses, { atual, totalDaPasta = 0 } = {}) {
   const repasse = tipo(/fundo a fundo/)
   if (repasse >= REGRA.indenizacao && /\b(ltda|eireli|epp|me|s\/?a|hospitalar)\b/.test(sem(f.credor))) add('tipo_errado', `${reais(repasse)} foram lançados como repasse a município, mas quem recebeu é uma empresa`)
   if (totalDaPasta && f.total >= REGRA.domina_valor && f.total >= REGRA.domina * totalDaPasta) add('domina', `leva ${pct(f.total / totalDaPasta)} do que a pasta paga a empresas`)
+  if (totalDaPasta && f.total >= REGRA.concentra_valor && f.total >= REGRA.concentra * totalDaPasta && f.total < REGRA.domina * totalDaPasta) add('concentra', `fica com ${pct(f.total / totalDaPasta)} do que a pasta paga a empresas`)
+  const pagos = Object.values(f.mes).filter((v) => v > 0), maiorMes = Math.max(0, ...pagos)
+  if (maiorMes >= REGRA.de_uma_vez && pagos.length <= REGRA.de_uma_vez_meses && maiorMes >= REGRA.de_uma_vez_parte * f.total) add('de_uma_vez', `${reais(maiorMes)} saíram num mês só, e ela só recebeu em ${pagos.length} ${pagos.length === 1 ? 'mês' : 'meses'}`)
   // o que as outras regras já provaram sobre a empresa entra só para cruzar; o texto delas já está no caso
   for (const [k, re] of NOME_DO_SINAL) if (f.sinais.some((s) => re.test(String(s).split(': ')[0]))) out.push({ sinal: k, texto: '', antigo: true })
   return out
 }
 
-const NOME = { acima: 'Recebeu acima dos contratos', exercicio_anterior: 'Muito pago como dívida de anos anteriores', indenizacao: 'Pago por indenização', sem_contrato: 'Recebeu sem contrato encontrado', vencido: 'Recebendo com contrato vencido', antes: 'Recebeu antes do contrato', tipo_errado: 'Tipo de despesa não combina', ritmo: 'Pagamento fora do ritmo na pasta', domina: 'Uma empresa domina a pasta' }
-const CONFERIR = { acima: 'os aditivos e a nota de cada pagamento', exercicio_anterior: 'o processo de reconhecimento da dívida e por que não foi empenhada no ano certo', indenizacao: 'o processo da indenização', sem_contrato: 'o contrato, convênio ou credenciamento', vencido: 'o aditivo ou o contrato novo', antes: 'o que cobria o serviço antes do contrato', tipo_errado: 'a classificação da despesa', ritmo: 'as notas e as medições do mês', domina: 'se houve disputa' }
+const NOME = { acima: 'Recebeu acima dos contratos', exercicio_anterior: 'Muito pago como dívida de anos anteriores', indenizacao: 'Pago por indenização', sem_contrato: 'Recebeu sem contrato encontrado', vencido: 'Recebendo com contrato vencido', antes: 'Recebeu antes do contrato', tipo_errado: 'Tipo de despesa não combina', ritmo: 'Pagamento fora do ritmo na pasta', domina: 'Uma empresa domina a pasta', concentra: 'Muito dinheiro numa empresa só', de_uma_vez: 'Milhões pagos de uma vez' }
+const CONFERIR = { acima: 'os aditivos e a nota de cada pagamento', exercicio_anterior: 'o processo de reconhecimento da dívida e por que não foi empenhada no ano certo', indenizacao: 'o processo da indenização', sem_contrato: 'o contrato, convênio ou credenciamento', vencido: 'o aditivo ou o contrato novo', antes: 'o que cobria o serviço antes do contrato', tipo_errado: 'a classificação da despesa', ritmo: 'as notas e as medições do mês', domina: 'se houve disputa', concentra: 'se houve disputa e o que foi entregue', de_uma_vez: 'a entrega e o recebimento do material ou serviço' }
 /** Do mais sério para o menos: o primeiro dá nome ao alerta. */
 const ORDEM = Object.keys(NOME)
 
@@ -146,8 +161,8 @@ function casosDasFichas(fichas, meses, atual) {
   for (const f of fichas) {
     const fatos = fatosDaFicha(f, meses, { atual, totalDaPasta: daPasta.get(f.pasta).total }), novos = ORDEM.map((s) => fatos.find((x) => x.sinal === s && !x.antigo)).filter(Boolean)
     // só conta para o grave o que esta ficha prova; os outros sinais da empresa se cruzam em marcarGrave, na hora de juntar. "Domina" soma, sozinho não
-    const pesam = fatos.filter((x) => !x.recente && (!x.antigo || x.sinal === 'fechada'))
-    const grave = novos.some((x) => x.sinal !== 'domina' && !x.recente) && (pesam.some((x) => x.forte) || new Set(pesam.map((x) => GRUPO[x.sinal] || x.sinal)).size >= 2)
+    const pesam = fatos.filter((x) => !x.recente && !['concentra', 'de_uma_vez'].includes(x.sinal) && (!x.antigo || x.sinal === 'fechada'))
+    const grave = novos.some((x) => !SO_SOMA.has(x.sinal) && !x.recente) && (pesam.some((x) => x.forte) || new Set(pesam.map((x) => GRUPO[x.sinal] || x.sinal)).size >= 2)
     // o caso que outra regra já conta, sem nada novo, não aparece duas vezes
     if (!novos.length || (!grave && novos.every((x) => (JA_DITO[x.sinal] || /(?!)/).test(f.sinais.map((t) => String(t).split(': ')[0]).join('|'))))) continue
     casos.push({ chave: f.chave, k: f.k, credor: f.credor, pasta: f.pasta, orgao: maiorUg(f), valor: Math.round(f.total), pagamentos: f.dias, meses: Object.fromEntries(Object.entries(f.mes).map(([m, v]) => [m, Math.round(v)])), nivel: grave ? 'grave' : 'atencao', tipo: TIPO(novos), sinais: novos.map((x) => x.sinal),
@@ -157,7 +172,7 @@ function casosDasFichas(fichas, meses, atual) {
   return { casos, pastas }
 }
 /** O tipo que este alerta leva para marcarGrave: ali ele se cruza com os outros sinais da empresa (dono, empresa pequena, picado...). */
-const TIPO = (novos) => { const x = novos.find((y) => !y.recente); return x ? GRUPO[x.sinal] || x.sinal : null }
+const TIPO = (novos) => { const x = novos.find((y) => !y.recente && !['concentra', 'de_uma_vez'].includes(y.sinal)); return x ? GRUPO[x.sinal] || x.sinal : null }
 const maiorUg = (f) => Object.entries(f.ugs).sort((a, b) => b[1] - a[1])[0][0]
 
 /**
