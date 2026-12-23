@@ -81,7 +81,7 @@ function Prioridade({ i, n, agora }: { i: Item; n?: number; ir?: (h: string) => 
         <em>{nomeFormato(i)}{quem ? ' · ' + quem : ''}{i.formato !== 'simples' ? ` · ${andamento(i)}` : ''}</em>
         <SeloCobrado i={i} />
       </span>
-      <span className="pe-pri-acao">{atr ? '✍️ Cobrar' : 'Abrir'}</span>
+      <span className="pe-pri-acao">{atr ? 'Cobrar' : 'Abrir'}</span>
     </button>
   )
 }

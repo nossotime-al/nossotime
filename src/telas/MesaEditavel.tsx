@@ -10,6 +10,7 @@ import { remove } from 'firebase/database'
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ORG, no } from '../lib/firebase'
 import { desafixar, mudarPainel, semRepetidos, useMeuPainel, type Fixado } from '../lib/meuPainel'
+import { AjusteDeEspaco } from './CartaoPainel'
 import { AdicionarAoPainel, CartaoFixado, IconeFixado } from './Fixados'
 import { pedirSenha } from './PedirSenha'
 import { senhaDoPainel, useUsoDoPainel } from '../lib/senhaPainel'
@@ -307,7 +308,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
   const barra = () => (
     <div className={'org-barra' + (editando ? ' on' : '')}>
         <div className={'topo-slot' + (naCima.length ? ' com' : '') + (arr?.cima ? ' alvo' : '')} data-topo-slot aria-label="Barra de cima: solte um bloco aqui">
-          {naCima.map((id) => <div key={id} className={'peca topo-peca' + (arr?.id === id ? ' pega' : '')} data-peca={id} {...maos(id)}><div className="peca-corpo"><ProtecaoBloco titulo={porId.get(id)!.titulo}>{porId.get(id)!.no}</ProtecaoBloco></div></div>)}
+          {naCima.map((id) => <div key={id} className={'peca topo-peca' + (arr?.id === id ? ' pega' : '') + (cfg.cores?.[id] ? ' com-cor' : '')} style={corEstilo(id)} data-peca={id} {...maos(id)}><div className="peca-corpo"><ProtecaoBloco titulo={porId.get(id)!.titulo}>{porId.get(id)!.no}</ProtecaoBloco></div><b className="peca-nome">{porId.get(id)!.titulo}</b><AjusteDeEspaco /></div>)}
           {!naCima.length && arr && <span className="topo-dica">Solte aqui para fixar na barra de cima</span>}
         </div>
         {!normal && !(slotPaginas && !cheio) && navPaginas()}
@@ -341,7 +342,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
     const peca = (e.currentTarget as HTMLElement).closest<HTMLElement>('[data-peca]'); if (!peca) return
     const y0 = e.clientY, h0 = peca.getBoundingClientRect().height
     let h = h0
-    const m = (ev: PointerEvent) => { ev.preventDefault(); h = Math.max(72, Math.round(h0 + ev.clientY - y0)); setAlturaViva({ id, h }) }
+    const m = (ev: PointerEvent) => { ev.preventDefault(); h = Math.max(96, Math.round(h0 + ev.clientY - y0)); setAlturaViva({ id, h }) }
     const trava = (ev: TouchEvent) => ev.preventDefault()
     const f = () => {
       removeEventListener('pointermove', m); removeEventListener('pointerup', f); removeEventListener('pointercancel', f); removeEventListener('touchmove', trava)
@@ -412,7 +413,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
       onWheel={(e) => { if (travado || Math.abs(e.deltaX) < 2 * Math.abs(e.deltaY)) return; giro.current += e.deltaX; if (Math.abs(giro.current) > 160) { const d = giro.current > 0 ? 1 : -1; giro.current = 0; irPagina(pagina + d) } }}>
       {arr && pagina > 1 && <div className={'zona-pagina esq' + (arr.zona === -1 ? ' on' : '')} data-zona="-1" style={{ left: (mesaRef.current?.getBoundingClientRect().left ?? 0) + 8 }}>← Página {pagina - 1}</div>}
       {arr && pagina < PAGINAS && <div className={'zona-pagina dir' + (arr.zona === 1 ? ' on' : '')} data-zona="1">Página {pagina + 1} →</div>}
-      {slot && naBarra.length > 0 && createPortal(<div className="lat-pecas">{naBarra.map((id) => <div key={id} className={'peca lat-peca' + (arr?.id === id ? ' pega' : '')} data-peca={id} {...maos(id)}><div className="peca-corpo"><ProtecaoBloco titulo={porId.get(id)!.titulo}>{porId.get(id)!.no}</ProtecaoBloco></div></div>)}</div>, slot)}
+      {slot && naBarra.length > 0 && createPortal(<div className="lat-pecas">{naBarra.map((id) => <div key={id} className={'peca lat-peca' + (arr?.id === id ? ' pega' : '') + (cfg.cores?.[id] ? ' com-cor' : '')} style={corEstilo(id)} data-peca={id} {...maos(id)}><div className="peca-corpo"><ProtecaoBloco titulo={porId.get(id)!.titulo}>{porId.get(id)!.no}</ProtecaoBloco></div><b className="peca-nome">{porId.get(id)!.titulo}</b><AjusteDeEspaco /></div>)}</div>, slot)}
       {antes}
       {!naDados && !naCentral && barra()}
       {(naDados || naCentral) && cheioMesa && <div className="org-barra">{navPaginas()}</div>}
@@ -438,9 +439,12 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
                     {!p.fixa && <button className="peca-tira" aria-label={'Tirar ' + p.titulo} onClick={() => void tirar(p)}><Ic d="M6 6l12 12M18 6L6 18" /></button>}
                   </div>
                 ) : <>
+                  <div className="peca-ctl">
                   {chaveDaPeca(id) && <Ajuda chave={chaveDaPeca(id)} className="peca-ajuda-b" />}
-                  <button className="peca-max-b" aria-label={'Maximizar ' + p.titulo} title="Maximizar" onClick={(e) => { e.stopPropagation(); maximizar(id) }}><Ic d={MAX} /></button>
                   {!travado && <button className="peca-cor-b" aria-label={'Mudar a cor de ' + p.titulo} title="Mudar a cor" style={cfg.cores?.[id] ? { background: CORES_BLOCO.find((c) => c.id === cfg.cores![id])?.fundo } : undefined} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); setCorDe(corDe === id ? '' : id) }} />}
+                  <button className="peca-max-b" aria-label={'Maximizar ' + p.titulo} title="Maximizar" onClick={(e) => { e.stopPropagation(); maximizar(id) }}><Ic d={MAX} /></button>
+                  </div>
+                  <b className="peca-nome">{p.titulo}</b>
                   {corDe === id && <div className="peca-cores" role="menu" aria-label="Cor do bloco" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
                     {CORES_BLOCO.map((c) => <button key={c.id} role="menuitemradio" aria-checked={cfg.cores?.[id] === c.id} aria-label={c.nome} title={c.nome} style={{ background: c.fundo }} className={cfg.cores?.[id] === c.id ? 'on' : ''} onClick={() => { mudarPainel((x) => ({ ...x, cores: { ...(x.cores ?? {}), [id]: c.id } })); setCorDe('') }} />)}
                     <button className="peca-cores-tira" onClick={() => { mudarPainel((x) => { const k = { ...(x.cores ?? {}) }; delete k[id]; return { ...x, cores: k } }); setCorDe('') }}>Padrão</button>
@@ -448,6 +452,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
                 </>}
                 
                   <CorpoComEfeitos ef={banco ? cfg.efeitos?.[id] : undefined}><ProtecaoBloco titulo={p.titulo}>{p.no}</ProtecaoBloco></CorpoComEfeitos>
+                  <AjusteDeEspaco />
                   {!travado && <div className="peca-redim" role="separator" aria-orientation="horizontal" aria-label={'Mudar altura de ' + p.titulo} title="Puxe para mudar a altura · toque duas vezes para voltar ao normal"
                     onPointerDown={(e) => redimensionar(e, id)} onDoubleClick={(e) => { e.stopPropagation(); salvarAltura(id, undefined) }} />}
               </div>

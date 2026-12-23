@@ -10,7 +10,7 @@ import { erroFerias, type Ferias } from './ferias'
 import { devolver, type Guardado } from './arquivo'
 import { CORES_ASSUNTO, MAX_ASSUNTOS_ITEM, erroNomeAssunto, idsDoItem, limparNome, type Assunto, type CorAssunto } from './assuntos'
 import { contaEtapas, listaCartoes, MIN_PROVA, provaValida, type EtapaV, type Etapas, type Feito } from './etapas'
-import { assinatura, chefeDoRadar, rotuloRadar, ehGabinetePrefeito, ehResponsavel, responsaveisDe, temResponsavel, type Anexo, type Cobranca, type Diligencia, type Item, type Membro, type Registro, type Reuniao, par } from './modelo'
+import { assinatura, chefeDoRadar, rotuloRadar, ehGabinetePrefeito, responsaveisDe, type Anexo, type Cobranca, type Diligencia, type Item, type Membro, type Registro, type Reuniao, par } from './modelo'
 
 /* ---------------------------------------------------------------- escutas */
 const comId = <T,>(v: unknown): T[] => Object.entries((v ?? {}) as Record<string, object>).map(([id, x]) => ({ ...x, id }) as T)
@@ -175,19 +175,7 @@ export async function reabrirItem(item: Item, eu: Membro) {
   if (item.pedido_externo && item.status === 'resolvido') await set(ref(db, caminhoPedido(item.pedido_externo)), null).catch(() => undefined)
 }
 
-/**
- * Progresso (Monitoramento / Obras). Aumento de % exige foto ou justificativa escrita.
- * Com responsável: quem não é o responsável propõe; o responsável valida. Sem responsável: cada um conclui a sua parte.
- */
-export async function informarProgresso(item: Item, eu: Membro, pct: number, texto: string, fotos: File[]) {
-  const atual = item.progresso ?? 0
-  if (pct > atual && !texto.trim() && !fotos.length) throw new Error('Para aumentar o %, mande uma foto ou escreva a justificativa.')
-  const anexos = fotos.length ? await enviarVarios(`itens/${item.id}`, fotos) : undefined
-  const souResp = item.responsavel === eu.id
-  await registrar(item, eu, { tipo: 'progresso', pct, texto: texto.trim() || undefined, anexos, pendente: !souResp },
-    souResp ? { progresso: pct, status: item.status === 'aberto' ? 'andamento' : item.status } : { status: item.status === 'aberto' ? 'andamento' : item.status })
-  if (!souResp && item.responsavel) void avisar(item.responsavel, `Validar ${pct}%: ${item.titulo}`, eu.nome, item.id)
-}
+/** Só para monitoramentos antigos, com um avanço em % ainda esperando a validação do responsável. */
 export async function validarProgresso(item: Item, eu: Membro, regId: string, justificativa: string) {
   const r = item.registros?.[regId]
   if (!r || r.pct == null) return
@@ -196,37 +184,12 @@ export async function validarProgresso(item: Item, eu: Membro, regId: string, ju
   await update(no('itens', item.id), { [`registros/${regId}/pendente`]: false, [`registros/${regId}/validado_por`]: eu.nome, progresso: total, atualizado_em: Date.now() })
   await registrar(item, eu, { tipo: 'validacao', pct: total, texto: justificativa.trim() })
 }
-/**
- * Monitoramento com porcentagem: cada avanço (ex.: +10%) vem com descrição obrigatória e anexo opcional.
- * Responsável (ou qualquer pessoa do item, se não houver responsável) soma direto; os demais propõem e um responsável valida.
- */
-export async function avancar(item: Item, eu: Membro, inc: number, texto: string, fotos: File[], local?: Local) {
-  if (!(inc > 0)) throw new Error('Escolha quanto avançou.')
-  if (!texto.trim()) throw new Error('Descreva o que foi entregue neste avanço.')
-  const anexos = fotos.length ? await enviarVarios(`itens/${item.id}`, fotos) : undefined
-  const direto = ehResponsavel(item, eu.id) || !temResponsavel(item)
-  const total = Math.min(100, (item.progresso ?? 0) + inc)
-  const st = item.status === 'aberto' ? 'andamento' : item.status
-  await registrar(item, eu, { tipo: 'progresso', inc, pct: direto ? total : undefined, texto: texto.trim(), anexos, pendente: !direto, local },
-    direto ? { progresso: total, status: st } : { status: st })
-  if (!direto) for (const id of Object.keys(responsaveisDe(item))) void avisar(id, `Validar +${inc}%: ${item.titulo}`, eu.nome, item.id)
-  else for (const id of [item.criador, ...Object.keys(item.monitores ?? {})]) if (id !== eu.id) void avisar(id, `${item.titulo}: ${total}%`, `${eu.nome}: ${texto.trim()}`, item.id)
-}
-/** Monitoramento sem porcentagem: entrega com descrição (obrigatória) e anexo. */
+/** Monitoramento ainda sem etapas: registra o que foi feito (descrição obrigatória) e anexo. */
 export async function registrarEntrega(item: Item, eu: Membro, texto: string, fotos: File[], local?: Local) {
-  if (!texto.trim()) throw new Error('Descreva a entrega.')
+  if (!texto.trim()) throw new Error('Escreva o que foi feito.')
   const anexos = fotos.length ? await enviarVarios(`itens/${item.id}`, fotos) : undefined
   await registrar(item, eu, { tipo: 'entrega', texto: texto.trim(), anexos, local }, { status: item.status === 'aberto' ? 'andamento' : item.status })
-  for (const id of [item.criador, ...Object.keys(item.monitores ?? {})]) if (id !== eu.id) void avisar(id, `Entrega: ${item.titulo}`, `${eu.nome}: ${texto.trim()}`, item.id)
-}
-/** B2-27: participante informa o % da parte dele (texto obrigatório, anexo opcional). Não muda o % do projeto. */
-export async function informarMinhaParte(item: Item, eu: Membro, pct: number, texto: string, fotos: File[], local?: Local) {
-  if (!texto.trim()) throw new Error('Escreva o que foi feito na sua parte.')
-  const anexos = fotos.length ? await enviarVarios(`itens/${item.id}`, fotos) : undefined
-  await registrar(item, eu, { tipo: 'parte_pct', pct, texto: texto.trim(), anexos, local }, {
-    [`participantes/${eu.id}/parte_pct`]: pct, status: item.status === 'aberto' ? 'andamento' : item.status,
-  })
-  for (const id of Object.keys(responsaveisDe(item))) if (id !== eu.id) void avisar(id, `${eu.nome} informou ${pct}% da parte: ${item.titulo}`, eu.nome, item.id)
+  for (const id of [item.criador, ...Object.keys(item.monitores ?? {})]) if (id !== eu.id) void avisar(id, `Novidade em: ${item.titulo}`, `${eu.nome}: ${texto.trim()}`, item.id)
 }
 /* ---------------------------------------------------------------- sugestão 5 (14/12): etapas do monitoramento
  * A IA do sistema monta os cartões e as etapas (functions/etapas.js). Uma etapa só se conclui com prova (texto ou foto):
@@ -284,27 +247,6 @@ export async function tirarEtapa(item: Item, et: EtapaV) {
   await update(no('itens', item.id), { [`etapas/cartoes/${et.cartao}/etapas/${et.id}`]: null, progresso: pct, atualizado_em: Date.now() })
 }
 
-/**
- * B2-27: o responsável decide o % do projeto (vale o que ele disser). Se ficar abaixo do que algum participante declarou,
- * os participantes recebem aviso urgente de que a demanda ainda não foi entregue, e o item entra em diligência de
- * auditoria, que só o chefe vê (nem o responsável nem os outros sabem dela).
- */
-export async function definirPctProjeto(item: Item, eu: Membro, pct: number, texto: string, fotos: File[]) {
-  if (!texto.trim()) throw new Error('Escreva o que foi entregue até aqui.')
-  const anexos = fotos.length ? await enviarVarios(`itens/${item.id}`, fotos) : undefined
-  await registrar(item, eu, { tipo: 'progresso', pct, texto: texto.trim(), anexos }, { progresso: pct, status: item.status === 'aberto' ? 'andamento' : item.status })
-  const discordam = Object.entries(item.participantes ?? {}).filter(([id, p]) => id !== eu.id && /^[\w-]{1,128}$/.test(id) && (p.parte_pct ?? -1) > pct)
-  const chefes = [...new Set([item.criador, ...Object.keys(item.radar ?? {})])].filter((id) => id !== eu.id)
-  if (!discordam.length) {
-    for (const id of [item.criador, ...Object.keys(item.monitores ?? {})]) if (id !== eu.id) void avisar(id, `${item.titulo}: ${pct}%`, `${eu.nome}: ${texto.trim()}`, item.id)
-    return
-  }
-  for (const [id] of discordam) void avisar(id, `URGENTE: a demanda ainda não foi entregue: ${item.titulo}`, eu.nome, item.id, true)
-  const partes = Object.fromEntries(discordam.map(([id, p]) => [id, { nome: p.nome, pct: p.parte_pct ?? 0 }]))
-  const d: Diligencia = { titulo: item.titulo, criador: item.criador, responsavel: eu.id, responsavel_nome: eu.nome, pct_responsavel: pct, partes, em: Date.now(), aberta: true }
-  await set(no('diligencias', item.id), d).catch(() => undefined)
-  for (const id of chefes) void avisar(id, `Diligência de auditoria: ${item.titulo}`, `${eu.nome} marcou ${pct}%; a equipe declarou mais`, item.id, true)
-}
 /** B2-27: só o chefe lê as diligências (lista do painel e do comando). */
 export function escutarDiligencias(f: (l: (Diligencia & { id: string })[]) => void): Unsubscribe {
   return onValue(no('diligencias'), (s) => f(Object.entries((s.val() ?? {}) as Record<string, Diligencia>).map(([id, x]) => ({ ...x, id })).filter((x) => x.aberta).sort((a, b) => b.em - a.em)), () => f([]))

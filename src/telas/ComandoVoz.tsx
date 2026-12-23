@@ -329,7 +329,7 @@ export function ComandoVoz({ nucleo, nomeTipo, possiveis, minhaSec, online, volt
       <div className="cv-form">
         <div className="cv-campo"><span>Para quem</span><EscolherPessoas membros={possiveis} escolhidos={destinos} mudar={setDestinos} online={online} ferias={ferias} /></div>
         {escolhidos.length > 1 && (
-          <label className="cv-campo"><span>{formato === 'simples' ? 'Responsável' : 'Responsável pela porcentagem'}</span>
+          <label className="cv-campo"><span>Responsável</span>
             <select value={respFinal} onChange={(e) => setResp(e.target.value)}>
               <option value="">Escolha uma das pessoas…</option>
               {escolhidos.map((m) => <option key={m.id} value={m.id}>{m.nome}{m.org_nome ? ` · ${m.org_nome}` : ''}</option>)}

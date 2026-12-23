@@ -1,5 +1,5 @@
 import { mudarPainel, novoId, type ConfigPainel } from './meuPainel'
-import { atrasado, fechado, percentual, semPct, type Item, type Reuniao } from './modelo'
+import { andamento, atrasado, fechado, percentual, semPct, type Item, type Reuniao } from './modelo'
 import type { Indicador } from '../telas/Metas'
 import { lerProjeto } from './plano'
 
@@ -62,7 +62,7 @@ export function lerItem(i: Item | undefined, agora = Date.now()): Leitura {
   if (i.status === 'resolvido') return { v: 100, txt: 'Concluído', e: 'bom' }
   if (i.status === 'cancelado' || i.status === 'rejeitado') return { v: null, txt: i.status === 'cancelado' ? 'Cancelado' : 'Recusado', e: 'reg' }
   // Plano da gestão (dono 21/12): o projeto muda de coluna sozinho pelo ritmo contra o prazo, antes de atrasar
-  if (i.plano || i.formato !== 'simples') { const p = lerProjeto(i, agora); return { v: p.feito, txt: `${p.feito}%` + (p.atraso ? ` · atrasa ${p.atraso} ${p.atraso === 1 ? 'dia' : 'dias'}` : ''), e: p.e } }
+  if (i.plano || i.formato !== 'simples') { const p = lerProjeto(i, agora); return { v: p.feito, txt: andamento(i) + (p.atraso ? ` · atrasa ${p.atraso} ${p.atraso === 1 ? 'dia' : 'dias'}` : ''), e: p.e } }
   const pct = i.formato !== 'simples' && !semPct(i) ? percentual(i) : null
   const txt = pct != null ? `${pct}%` : fechado(i) ? 'Fechado' : 'Em andamento'
   if (atrasado(i, agora)) return { v: pct, txt, e: 'pes' }

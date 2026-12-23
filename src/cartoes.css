@@ -1,0 +1,105 @@
+/*
+ * Cartões do painel (dono 23/12): bonitos, proporcionais e que cabem em qualquer espaço.
+ * O cartão inteiro (.peca) é a peça desenhada: fundo, borda e respiro moram aqui; o que vem dentro só ocupa o espaço.
+ * As medidas seguem a largura do PRÓPRIO cartão (container bloco-w), não a da tela. A altura limitada é do
+ * CartaoPainel.tsx: --z (tamanho do conteúdo) e data-aperto (0 a 3, detalhes que saem quando falta espaço).
+ */
+@media (max-width:899px) { .mesa { display:grid; gap:14px } }
+.mesa .mesa-col { display:flex; flex-direction:column; gap:14px }
+.mesa .mesa-col > .peca, .topo-peca, .lat-peca { --resp:18px; --ctl:0px; flex:none; margin:0 !important; box-sizing:border-box; border-radius:20px; background:var(--cartao); border:1px solid var(--linha); color:var(--texto); box-shadow:var(--sombra) }
+.mesa .mesa-col > .peca { --ctl:92px; display:flex; flex-direction:column }
+.peca > .peca-corpo { box-sizing:border-box; padding:0; color:inherit; display:flex; flex-direction:column; gap:12px; scrollbar-width:thin }
+.mesa .mesa-col > .peca, .topo-peca, .lat-peca { padding:var(--resp) }
+/* o que vem dentro perde a moldura própria: um cartão, uma moldura só */
+html:root .peca:not(.peca-max) > .peca-corpo > * { zoom:var(--z, 1); margin:0 !important; padding:0 !important; border:0 !important; border-radius:0; background:none !important; max-width:none; columns:auto }
+html:root .peca:not(.peca-max) > .peca-corpo:not(.ef-brilho) > * { box-shadow:none !important }
+.peca > .peca-corpo > * > :first-child { margin-top:0 } .peca > .peca-corpo > * > :last-child { margin-bottom:0 }
+
+/* alto do cartão: título de um lado, botões do outro, sem um passar por cima do outro */
+.peca-ctl { position:absolute; top:calc(var(--resp) - 3px); right:calc(var(--resp) - 6px); z-index:8; display:flex; align-items:center; gap:4px }
+.peca-ctl > :is(.peca-max-b, .peca-cor-b, .peca-ajuda-b), .peca-ctl > .peca-cor-b[style] { position:static !important; box-sizing:border-box; width:26px !important; height:26px !important; min-height:26px !important; max-width:26px !important; margin:0; padding:0; border:0 !important; border-radius:8px !important; background:none !important; color:inherit; box-shadow:none !important; opacity:.6; display:grid; place-items:center; backdrop-filter:none }
+.peca-ctl > :hover, .peca-ctl > :focus-visible { opacity:1 !important; background:color-mix(in srgb, currentColor 14%, transparent) !important }
+.peca-ctl > .peca-cor-b::before { content:""; width:12px; height:12px; border-radius:50%; border:2px solid currentColor; background:var(--bloco-fundo, none) }
+.peca-ctl > .peca-max-b svg { width:15px; height:15px }
+@media (pointer:coarse) { .peca-ctl { gap:0 } .peca-ctl > * { opacity:.85 !important; width:32px !important; max-width:32px !important; height:32px !important } .mesa .mesa-col > .peca { --ctl:104px } }
+.peca:not(.peca-max) > .peca-corpo > :is(h2, .pe-lbl, .pe-ola):first-child, html:root .peca:not(.peca-max) > .peca-corpo > * > :is(h2, .pe-lbl, .pe-ola):first-child { padding:0 calc(var(--ctl) / var(--z, 1)) 0 0 !important }
+.peca-nome { display:none; order:-1; padding-right:var(--ctl); margin-bottom:12px; min-height:22px; overflow-wrap:break-word }
+.peca[data-cab="nao"] > .peca-nome { display:block }
+.peca-nome, html:root .mesa .peca:not(.peca-max) > .peca-corpo h2:not(.ck-saud), html:root :is(.topo-peca, .lat-peca) > .peca-corpo h2, html:root .peca:not(.peca-max) > .peca-corpo .pe-lbl { font:700 15px/1.35 'Plus Jakarta Sans',Outfit,Inter,sans-serif !important; letter-spacing:0; text-transform:none; white-space:normal; color:inherit; opacity:1 }
+.peca:not(.peca-max) > .peca-corpo h2 { min-height:22px; margin:0 0 12px !important }
+.peca:not(.peca-max) > .peca-corpo .pe-lbl { margin:0 0 12px !important; align-items:center; gap:8px }
+.peca > .peca-corpo > .bloco > h2.cm-cab { justify-content:flex-start; flex-wrap:wrap; gap:6px 8px }
+.peca h2.cm-cab .mg-cont { margin-left:0 } .peca h2.cm-cab .cm-rel { margin-left:auto; min-height:28px; padding:3px 10px; font-size:12px }
+.peca .pe-ola { margin:0 !important } .peca .ck-saud { font-size:clamp(18px, 6cqw, 26px) !important }
+
+/* conteúdo: linhas, números e botões com a mesma medida em todos os cartões */
+.peca > .peca-corpo p.vazio, .peca > .peca-corpo .dica { background:none !important; margin:0; padding:0; font-size:14px; line-height:1.45; color:inherit; opacity:.82 }
+.peca > .peca-corpo :is(.cm-it, .item, .fo-l, .radar-linha) { border-radius:14px }
+.peca > .peca-corpo :is(.kpis, .tc-nums, .mg-nums) { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 116px), 1fr)) !important; gap:8px }
+.peca > .peca-corpo :is(.tc-nums, .mg-nums) { grid-template-columns:repeat(auto-fit, minmax(min(100%, 76px), 1fr)) !important }
+.peca > .peca-corpo .mg-caixa { background:none !important; border:0 !important; padding:0 }
+.peca > .peca-corpo .mg-rosto { background:none !important }
+.peca > .peca-corpo .mg-nums small, .peca > .peca-corpo .mg-pessoa small, .peca > .peca-corpo .mg-sub { color:inherit; opacity:.8 }
+.peca > .peca-corpo .mesa-rola { max-height:min(60vh, 560px) }
+.peca.com-altura > .peca-corpo .mesa-rola { max-height:none; overflow:visible }
+.peca .fx-vazio { padding:12px 14px; border-radius:14px }
+
+/* peças que já tinham moldura própria: dentro do cartão ficam sem ela (era moldura dentro de moldura) */
+.peca:not(.peca-max) > .peca-corpo :is(.pe-heroi, .pe-pri, .pe-agenda, .eo-botao) { background:none !important; border:0 !important; border-radius:0 !important; box-shadow:none !important; padding:0 !important; margin:0; max-width:none; width:100% }
+.peca > .peca-corpo .pe-heroi { display:flex !important; flex-wrap:wrap; align-items:center; gap:14px 20px }
+.peca > .peca-corpo .pe-st { display:flex !important; flex:1 1 150px; flex-direction:column; gap:0 !important }
+.peca > .peca-corpo .pe-st button { display:flex; width:100%; background:none !important; padding:9px 0; text-align:left }
+.peca > .peca-corpo .pe-anel-c { margin:0 auto }
+.peca > .peca-corpo .pe-pri { display:flex; flex-wrap:wrap; align-items:flex-start; gap:10px 14px; text-align:left }
+.peca > .peca-corpo .pe-pri-t { flex:1 1 150px; min-width:0 } .peca > .peca-corpo .pe-pri-acao { margin:0 }
+.peca .pe-lbl a { white-space:nowrap; flex:none; font-size:12px; letter-spacing:0; text-transform:none }
+.peca > .peca-corpo .bloco > .botao-relatorio { margin:10px 10px 0 0 } .peca > .peca-corpo .bloco > a.largo { display:inline-block; width:auto; margin-top:10px; font-size:14px }
+.peca:has(> .peca-corpo:empty) { display:none !important }
+
+.peca > .peca-corpo .ck-resumo-barra { flex-wrap:wrap } .peca > .peca-corpo .ck-resumo-barra p { flex:1 1 230px } .peca > .peca-corpo .ck-resumo-barra button { flex:1 1 130px; color:var(--texto) !important; background:color-mix(in srgb, var(--texto) 12%, transparent) !important }
+.peca > .peca-corpo .ck-saud span { color:color-mix(in srgb, var(--ouro) 70%, var(--texto)) }
+.peca > .peca-corpo :is(.pe-faixa-c, .pe-faixa) { display:block; width:100%; height:60px }
+
+/* altura escolhida: o cartão respeita a altura e o conteúdo se espalha para ocupar tudo */
+.mesa .mesa-col > .peca.com-altura { min-height:96px; overflow:visible }
+.mesa .mesa-col > .peca.com-altura > .peca-corpo { flex:1 1 0 !important; min-height:0; overflow-x:hidden !important; overflow-y:auto !important }
+.peca.com-altura > .peca-corpo > * { flex:1 0 auto }
+.peca[data-rola="sim"] > .peca-corpo { overflow-y:auto; -webkit-mask-image:linear-gradient(var(--texto) calc(100% - 22px), transparent); mask-image:linear-gradient(var(--texto) calc(100% - 22px), transparent); padding-bottom:14px }
+
+/* barra de cima e barra do lado: o mesmo cartão, no espaço que tiver */
+.topo-peca { --resp:12px; position:relative; flex:1 1 260px; min-width:180px; max-width:440px; max-height:150px; display:flex; flex-direction:column; border-radius:16px }
+.lat-peca { --resp:10px; position:relative; max-height:min(340px, 46vh); display:flex; flex-direction:column; border-radius:14px; box-shadow:none; flex:none }
+:is(.topo-peca, .lat-peca) > .peca-corpo { flex:1 1 auto; min-height:0; overflow-x:hidden; overflow-y:auto }
+:is(.topo-peca, .lat-peca) > .peca-corpo > * { flex:none }
+html:root :is(.topo-peca, .lat-peca) > .peca-nome, html:root :is(.topo-peca, .lat-peca) > .peca-corpo :is(h2, .pe-lbl) { font-size:13px !important; margin:0 0 8px !important }
+:is(.topo-peca, .lat-peca) > .peca-corpo .mesa-rola { max-height:none; overflow:visible }
+
+/* o cartão estreito: uma coluna, letra um ponto menor, botões inteiros */
+@container bloco-w (max-width:360px) {
+  .peca h2.cm-cab .cm-rel { font-size:0; gap:0; padding:3px 8px } .peca h2.cm-cab .cm-rel svg { width:15px; height:15px }
+  .peca-corpo .ck-ritmo-card { flex-direction:column; align-items:stretch; gap:12px } .peca-corpo .ck-ritmo-anel { align-self:center }
+  .peca > .peca-corpo .ck-resumo-barra p { flex:1 1 130px }
+}
+@container bloco-w (max-width:230px) {
+  .peca-corpo :is(.cm-it, .item) { padding:8px 8px 8px 11px } .peca-corpo :is(.cm-it, .item) :is(b, strong) { font-size:13px; line-height:1.3 }
+  .peca-corpo :is(small, .dica, p) { font-size:12px } .peca-corpo .cm-rel { display:none }
+  .peca-corpo :is(.kpis, .tc-nums, .mg-nums) { grid-template-columns:repeat(auto-fit, minmax(54px, 1fr)) !important; gap:6px }
+  .peca-corpo .ck-ritmo-anel { width:92px; height:92px } .peca-corpo .ck-ritmo-anel > div { width:72px; height:72px } .peca-corpo .ck-ritmo-anel b { font-size:20px }
+}
+/* falta altura: 1 sem relatório e dicas; 2 sem as linhas de apoio; 3 sem as etiquetas */
+.peca:is([data-aperto="1"], [data-aperto="2"], [data-aperto="3"]) > .peca-corpo :is(.cm-rel, .rel-canto, .ci-resumo, .fx-vazio small, .monitorar-btn) { display:none }
+.peca:is([data-aperto="1"], [data-aperto="2"], [data-aperto="3"]) > .peca-corpo :is(h2, .pe-lbl) { margin-bottom:6px !important }
+.peca:is([data-aperto="2"], [data-aperto="3"]) > .peca-corpo :is(.cm-it, .item, .fo-l) small { display:none }
+.peca[data-aperto="3"] > .peca-corpo :is(.cm-cont, .cm-tags, .item .l1, .mg-rostos) { display:none }
+
+/* ---------- A · Cor cheia ---------- */
+html:root:not([data-cartao="b"]):not([data-cartao="c"]) .peca.com-cor { background:var(--bloco-fundo); color:var(--bloco-texto); border-color:transparent }
+.peca.com-cor > .peca-corpo p.vazio, .peca.com-cor > .peca-corpo .mg-rosto { background:none !important }
+/* ---------- B · Faixa no alto ---------- */
+html[data-cartao="b"] .peca:not(.peca-max) { overflow:hidden; isolation:isolate; padding-top:12px !important }
+html[data-cartao="b"] .peca:not(.peca-max)::before { content:""; position:absolute; inset:0 0 auto; height:var(--faixa, 46px); z-index:-1; border-radius:inherit; border-bottom-left-radius:0; border-bottom-right-radius:0; background:var(--bloco-fundo, color-mix(in srgb, var(--acento) 16%, transparent)) }
+html[data-cartao="b"] .peca .peca-ctl { top:10px } html[data-cartao="b"] .peca:not(.peca-max) > .peca-corpo > * > :is(h2, .pe-lbl):first-child, html[data-cartao="b"] .peca > .peca-nome { margin-bottom:22px !important; min-height:22px }
+html[data-cartao="b"] .peca.com-cor :is(.peca-ctl, .peca-nome), html[data-cartao="b"] .peca.com-cor > .peca-corpo > * > :is(h2, .pe-lbl):first-child { color:var(--bloco-texto) !important }
+/* ---------- C · Traço de cor ---------- */
+html[data-cartao="c"] .peca:not(.peca-max)::before { content:""; position:absolute; left:0; top:18px; bottom:18px; width:4px; border-radius:0 4px 4px 0; background:var(--bloco-fundo, var(--acento)) }
+html[data-cartao="c"] .peca.com-cor { background-image:linear-gradient(110deg, color-mix(in srgb, var(--texto) 9%, transparent), transparent 55%) }
