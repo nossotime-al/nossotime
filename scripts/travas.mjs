@@ -1937,7 +1937,7 @@ await import('../src/chamada/trava.mjs')
   const nomes = [...abas.matchAll(/\['(\w+)', '([^']+)'/g)].map((m) => m[2])
   // dono 23/12 ("Estamos falhando"): a lista parava em 300 casos sem avisar; agora o botão mostra o resto
   trava('Pente-fino: a capa mostra Contratado e Pago separados e nunca soma os dois (dono 23/12, modelo A)',
-    /d\.dinheiro && <DoisQuadros/.test(pf) && /!d\.dinheiro && <div>/.test(pf) && /Os dois não se somam/.test(pf) && !/c\.valor \+ p\.valor|contratado\.valor \+/.test(pf))
+    /d\.dinheiro && <DoisQuadros/.test(pf) && /!d\.dinheiro && <div>/.test(pf) && /Os dois não se somam/.test(pf) && /i\.nivel === 'grave' && naMesa\(i\)/.test(pf) && /\.pf-tela \.pf-capa \.pf-row \{/.test(css) && !/c\.valor \+ p\.valor|contratado\.valor \+/.test(pf))
   trava('Pente-fino: a lista da Mesa e das Outras fontes mostra todos os casos ("Mostrar mais")',
     !/slice\(0, 300\)/.test(mesa + of) && /lista\.length > quantos && <button/.test(mesa) && /semRegra\.length > quantos && <button/.test(mesa) && /lista\.length > quantos && <button/.test(of))
   trava('Pente-fino: abas Fora da curva (Cartões), Gastos absurdos (Mural) e Outras fontes (Por fonte), só portal na Mesa',
