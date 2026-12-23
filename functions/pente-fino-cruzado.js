@@ -21,6 +21,8 @@ const MINIMO = 50e3
 const REGRA = { anterior: 500e3, anterior_parte: 0.2, anterior_forte: 5e6, sem_contrato: 1e6, acima: 1.25, acima_sobra: 200e3, contrato_valido: 10e3, vencido: 500e3, vencido_dias: 90, vencido_forte_dias: 365, antes: 100e3, indenizacao: 500e3, domina: 0.5, domina_valor: 1e6, pasta: 5e6, pasta_parte: 0.2, pasta_forte: 50e6, pasta_forte_parte: 0.3 }
 /** Sinais que contam o mesmo problema valem um só na hora de virar grave (igual aos tipos de pente-fino-sinais.js). */
 const GRUPO = { sem_contrato: 'contrato', vencido: 'contrato', antes: 'contrato', acima: 'contrato', indenizacao: 'fora_do_ano', exercicio_anterior: 'fora_do_ano' }
+/** Nome de órgão e de banco que os portais abreviam: não são empresa contratada. Só fica fora daqui; os alertas de antes seguem como estão. */
+const PUBLICO = /^fundo\b|\bpref muni|unibanco|bradesco|santander/
 const ANOS_ANTERIORES = /exercicios? anterior/
 
 const curto = (t, n) => { const s = String(t || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s }
@@ -36,7 +38,7 @@ function montarFichas({ pagos = {}, itens = {}, contratos = [], sinais = new Map
   const fora = { orgaos: 0, pessoas: 0, pequenas: 0, valor_pequenas: 0 }
   const daEmpresa = (credor, ug) => {
     const nome = sem(credor)
-    if (!ug || UG_DE_FORA.test(sem(ug))) return null
+    if (!ug || UG_DE_FORA.test(sem(ug)) || /poder judiciario/.test(sem(ug))) return null
     const p = pastaDoOrgao(ug)
     if (area && p.chave !== area) return null
     const k = chaveCredor(credor) || nome
@@ -45,7 +47,7 @@ function montarFichas({ pagos = {}, itens = {}, contratos = [], sinais = new Map
   for (const m of meses) for (const l of (pagos[m] && pagos[m].linhas) || []) {
     const v = Number(l.valor) || 0, e = v ? daEmpresa(l.credor, l.ug) : null
     if (!e) continue
-    const f = fichas.get(e.id) || { chave: e.id, k: e.k, pasta: e.p.chave, credor: nomeCredor(l.credor) || l.credor, orgao: ORGAO_OU_FOLHA.test(e.nome), total: 0, mes: {}, ugs: {}, dias: 0, quase: 0, tipos: {}, anterior: 0, anterior_meses: 0 }
+    const f = fichas.get(e.id) || { chave: e.id, k: e.k, pasta: e.p.chave, credor: nomeCredor(l.credor) || l.credor, orgao: ORGAO_OU_FOLHA.test(e.nome) || PUBLICO.test(e.nome), total: 0, mes: {}, ugs: {}, dias: 0, quase: 0, tipos: {}, anterior: 0, anterior_meses: 0 }
     f.total += v; f.mes[m] = (f.mes[m] || 0) + v; f.ugs[l.ug] = (f.ugs[l.ug] || 0) + v
     f.dias += Number(l.n) || 0; f.quase += Number(l.quase) || 0
     fichas.set(e.id, f)

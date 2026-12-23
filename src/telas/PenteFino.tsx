@@ -669,16 +669,15 @@ ${i.link ? `<h2>Fonte</h2><p>${esc(i.link)}</p>` : ''}${extra ? `<h2>Mais explic
 
 
 /* ---------- Mais explicação do Nosso Time (dono 22/12) ----------
- * Em cada contrato, despesa e tipo de gasto: a explicação só roda quando o chefe pede (gasta do limite do mês do
- * cliente) e fica guardada no dia. Os alertas continuam vindo das regras. Dentro dela: baixar, virar comando,
+ * Em cada contrato, despesa e tipo de gasto: a explicação é montada pelas regras do servidor, sem IA e sem gasto (dono 23/12). Dentro dela: baixar, virar comando,
  * dossiê completo, colocar na central e ver na fonte. Nada de "IA" no texto: quem analisa é o Nosso Time.
  */
 type Explicacao = { resumo?: string; o_que_e?: string; quem_recebe?: string; por_que_atencao?: string[]; comparacao?: string; o_que_pedir?: string[]; o_que_fazer?: { quem: string; oque: string; ate: string }[]; falta_saber?: string[] }
-async function pedirExplicacao(chave: string, nova: boolean): Promise<{ explicacao: Explicacao; em: number; link: string }> {
+async function pedirExplicacao(chave: string): Promise<{ explicacao: Explicacao; em: number; link: string }> {
   const u = auth.currentUser
   if (!u || !aberta) throw new Error('Abra o pente-fino de novo com a senha.')
   const tk = await u.getIdToken()
-  const r = await fetch(URL_PENTE_FINO, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tk}` }, body: JSON.stringify({ ...aberta, explicar: chave, nova }) })
+  const r = await fetch(URL_PENTE_FINO, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tk}` }, body: JSON.stringify({ ...aberta, explicar: chave }) })
     .catch(() => { throw new Error('Sem conexão. Confira a internet e tente de novo.') })
   const j = await r.json().catch(() => ({}))
   if (!r.ok) throw new Error((j as { erro?: string }).erro || 'Não deu para explicar agora. Tente de novo em instantes.')
@@ -696,10 +695,10 @@ function MaisExplicacao({ chave, titulo, link, base, dossie, nivel, valor }: { c
   const [ocupado, setOcupado] = useState(false)
   const [erro, setErro] = useState('')
   useEffect(() => { setE(null); setErro('') }, [chave])
-  const pedir = async (nova: boolean) => { setOcupado(true); setErro(''); try { setE(await pedirExplicacao(chave, nova)) } catch (x) { setErro((x as Error).message) } finally { setOcupado(false) } }
+  const pedir = async () => { setOcupado(true); setErro(''); try { setE(await pedirExplicacao(chave)) } catch (x) { setErro((x as Error).message) } finally { setOcupado(false) } }
   if (!e) return (
     <div className="pf-mais">
-      <button className="pf-btn p" disabled={ocupado} onClick={() => void pedir(false)}><Icone n="busca" t={16} />{ocupado ? 'O Nosso Time está analisando…' : 'Mais explicação do Nosso Time'}</button>
+      <button className="pf-btn p" disabled={ocupado} onClick={() => void pedir()}><Icone n="busca" t={16} />{ocupado ? 'Abrindo…' : 'Mais explicação do Nosso Time'}</button>
       {erro && <p className="pf-sub pf-erro" role="alert">{erro}</p>}
     </div>
   )
@@ -730,7 +729,6 @@ function MaisExplicacao({ chave, titulo, link, base, dossie, nivel, valor }: { c
         {dossie && <button className="pf-btn" onClick={() => dossie(textoExplicacao(titulo, x))}><Icone n="documento" t={16} />Baixar o dossiê completo</button>}
         {quemCentral && <BotaoCentral classe="pf-btn" onde="pente-explicacao" quem={quemCentral.quem} ler={() => lerPente(nivel, valor)} base={base} />}
         {fonte && <a className="pf-btn" href={fonte} target="_blank" rel="noopener noreferrer"><Icone n="documento" t={16} />Ver na fonte</a>}
-        <button className="pf-btn" disabled={ocupado} onClick={() => void pedir(true)}><Icone n="atualizar" t={16} />{ocupado ? 'Analisando…' : 'Explicar de novo'}</button>
       </div>
       {erro && <p className="pf-sub pf-erro" role="alert">{erro}</p>}
     </div>

@@ -1894,7 +1894,7 @@ await import('../src/chamada/trava.mjs')
   trava('Pente-fino: "Em poucas palavras" só nas despesas', /\{i\.origem === 'pagamentos' && <PoucasPalavras i=\{i\} \/>\}/.test(pf) && (pf.match(/<PoucasPalavras /g) || []).length === 1)
   trava('Pente-fino: "Mais explicação do Nosso Time" em contrato, despesa e tipo de gasto, com as 5 ações', (pf.match(/<MaisExplicacao /g) || []).length === 2
     && ['Baixar a explicação', 'Virar comando', 'Baixar o dossiê completo', 'onde="pente-explicacao"', 'Ver na fonte'].every((t) => pf.includes(t))
-    && /if \(b\.explicar != null\) return res\.json\(await explicar\(db, b\.inst, b\.org, v,/.test(fn) && /comLimite\(inst, prompt/.test(fn) && /ANTHROPIC_CHAVE/.test(sh.slice(sh.indexOf('pente_fino()'), sh.indexOf('pente_fino()') + 600)))
+    && /if \(b\.explicar != null\) \{\n\s*const x = require\('\.\/pente-fino-explica'\)\.explicarPelasRegras\(v,/.test(fn) && !/comLimite/.test(fn) && /--remove-env-vars=GEMINI_CHAVE,GEMINI_MODELO,ANTHROPIC_CHAVE/.test(sh.slice(sh.indexOf('pente_fino()'), sh.indexOf('pente_fino()') + 600)))
   trava('Pente-fino: a tela não fala em "IA"', !/\bIA\b|intelig[eê]ncia artificial/i.test(semComent.replace(/className="[^"]*"/g, '')))
 }
 
@@ -2297,8 +2297,8 @@ await import('../src/chamada/trava.mjs')
     && cm.comparar(26.8e6, orto, { objeto: 'ortopedia', lugar })[0].id === 'cirurgia_orto')
   trava('Comparações: cada tipo de contrato tem a sua lista (nunca o mesmo trio para tudo)', !!cm
     && new Set(Object.keys(cm.ORDEM).map((k) => cm.comparar(26.8e6, k, { lugar }).map((e) => e.id).join(','))).size >= 6)
-  trava('Comparações: pente-fino, capa, dossiê e Mais explicação usam a mesma régua realista', /require\('\.\/pente-fino-comparar'\)/.test(fn)
-    && !/valor: 289e3, fonte/.test(fn) && /equivalencias\(vAdiavel, 'festa'/.test(fn) && /com_esse_dinheiro: \(it\.daria/.test(fn) && /quanto custa manter e por quanto tempo/.test(fn)
+  trava('Comparações: pente-fino, capa e dossiê usam a mesma régua realista', /require\('\.\/pente-fino-comparar'\)/.test(fn)
+    && !/valor: 289e3, fonte/.test(fn) && /equivalencias\(vAdiavel, 'festa'/.test(fn)
     && /<Eqs l=\{i\.daria\} conta \/>/.test(pf) && /sem criar gasto fixo novo, daria para/.test(pf) && /e\.aprox \? ' \(aproximado\)'/.test(pf))
 }
 

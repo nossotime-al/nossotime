@@ -3969,9 +3969,7 @@ teste('pente-fino: comparações realistas (dono 22/12: custo de manter, economi
   const r = pf.resumir(it, lugar)
   assert.ok(r.pode_esperar.daria.length === 3 && r.pode_esperar.daria.every((e) => e.id !== 'ambulancia_ano' || e.n <= 50), 'dinheiro que pode esperar vira usos de uma vez')
   assert.ok(r.pode_esperar.daria.some((e) => e.id === 'farmacia' && /todo o estado/.test(e.nome)), 'farmácia básica em tempo da rede inteira do estado')
-  // a explicação do Nosso Time recebe a lista com a conta e a regra de não sugerir gasto novo sem o custo de manter
   const fn = ler('functions/pente-fino.js')
-  assert.ok(/com_esse_dinheiro: \(it\.daria/.test(fn) && /quanto custa manter e por quanto tempo/.test(fn) && /economiza ou zera fila/.test(fn), 'prompt da Mais explicação com a regra das comparações')
 })
 
 teste('pente-fino: salvar para monitorar e marcar certo ou errado (dono 22/12), por cliente e pela mesma senha da página', async () => {
@@ -4630,10 +4628,15 @@ teste('pente-fino cruzado: regras fixas por empresa e pasta, sem IA; um fato é 
 teste('pente-fino: a rodada não chama IA nenhuma e o job não leva a chave (dono 23/12: "desligue a ia, não usaremos mais pra o pente fino")', () => {
   const ler = (f) => fs.readFileSync(`${__dirname}/${f}`, 'utf8')
   for (const f of fs.readdirSync(__dirname).filter((x) => /^pente-fino.*\.js$/.test(x) && x !== 'pente-fino.js')) assert.ok(!/gemini|generativelanguage|anthropic|require\('\.\/ia'\)/i.test(ler(f)), `${f} chama IA`)
-  // no pente-fino.js a única chamada é a do botão "Mais explicação", que só roda quando o chefe pede
   const s = ler('pente-fino.js')
-  assert.strictEqual(s.split('comLimite(').length - 1, 1)
-  assert.ok(s.indexOf('comLimite(') > s.indexOf('async function explicar(') && !/gemini/i.test(s))
+  assert.ok(!/comLimite|lerJson|gemini/i.test(s), 'pente-fino.js chama IA')
+  // "Mais explicação" sai das regras, com os números do caso
+  const { explicarPelasRegras: ex } = require('./pente-fino-explica')
+  const caso = { id: 'a', origem: 'pagamentos', objeto: 'Pagamentos a X LTDA', sec_nome: 'Saúde', valor: 2e6, contratado: 1e6, fornecedor: 'X LTDA', orgaos: [{ nome: 'SESAU', valor: 2e6 }], n_orgaos: 1, flags: [{ nome: 'Só tem contrato que já acabou', nivel: 'grave', texto: 'Acabou em 2022.' }] }
+  const g = { elemento: 39, nome: 'Serviços', valor: 5e6, por_habitante: 10, mediana: 4, sinais: ['subiu'], explica: null }
+  const e = ex({ itens: [caso], gastos: { ano: 2025, grupo: 'as capitais', itens: [g] } }, 'a').explicacao
+  assert.ok(/R\$\s2\.000\.000/.test(e.resumo) && /200%/.test(e.comparacao) && /aditivo de prazo/.test(e.o_que_pedir[0]) && e.por_que_atencao[0].includes('Acabou em 2022') && e.o_que_fazer[0].quem === 'Saúde')
+  assert.ok(/R\$\s10 por habitante/.test(ex({ itens: [], gastos: { ano: 2025, grupo: 'as capitais', itens: [g] } }, 'g:39').explicacao.comparacao) && ex({ itens: [] }, 'z') === null)
   for (const f of ['publicar-coleta-sp.sh', '../.github/workflows/pente-fino.yml']) assert.ok(!/GEMINI/.test(ler(f)), `${f} leva a chave`)
   assert.ok(/juntarCruzados\(doPortal\.compras/.test(s), 'a rodada usa o pente-fino cruzado')
 })
