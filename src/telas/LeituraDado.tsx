@@ -301,7 +301,7 @@ export function LinhasQueAbrem({ raiz, quadro, nomeQuadro, areaQuadro, area, que
   useEffect(() => {
     const r = raiz.current
     if (!r) return
-    const fechar = () => { const s = atual.current; if (!s) return; delete s.el.dataset.aberta; s.el.setAttribute('aria-expanded', 'false'); s.casa.closest('.ld-aqui')?.remove(); atual.current = null; setSel(null) }
+    const fechar = () => { const s = atual.current; if (!s) return; delete s.el.dataset.aberta; s.el.setAttribute('aria-expanded', 'false'); const linha = s.casa.closest('.ld-aqui'); linha?.parentNode?.removeChild(linha); atual.current = null; setSel(null) }
     const abrir = (e: HTMLElement) => {
       if (atual.current?.el === e) { fechar(); return true }
       const x = lerLinha(e)
