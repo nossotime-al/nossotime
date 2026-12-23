@@ -882,7 +882,7 @@ body.arrastando-bloco .topo-slot { outline:2px dashed var(--ouro); outline-offse
 .peca-cores button { width:36px; height:36px; min-height:0; padding:0; border-radius:50%; border:2px solid rgba(255,255,255,.25); cursor:pointer }
 .peca-cores button.on { outline:3px solid var(--ouro); outline-offset:2px }
 .peca-cores .peca-cores-tira { width:auto; height:36px; border-radius:12px; padding:0 12px; background:rgba(127,140,160,.2); color:var(--texto); font-size:13px; font-weight:600 }
-:root:not([data-cartao="b"]):not([data-cartao="c"]) .peca.com-cor > .peca-corpo :is(h2, h3, small, p, .suave, .pe-lbl, .pe-data) { color:inherit !important }
+:root .peca.com-cor > .peca-corpo :is(h2, h3, small, p, .suave, .pe-lbl, .pe-data) { color:inherit !important }
 /* a paleta abre por cima de tudo (o bloco pode cortar o que passa da borda) */
 .peca-cores { position:fixed; top:50%; left:50%; right:auto; transform:translate(-50%,-50%); z-index:90; width:auto; max-width:calc(100vw - 24px); justify-content:center }
 .peca-cores .peca-cores-tira { color:#E8EEF8 }
@@ -892,11 +892,11 @@ body.arrastando-bloco .topo-slot { outline:2px dashed var(--ouro); outline-offse
 
 /* Cor do bloco que sempre combina com o que está escrito (02/12)
    tudo dentro herda a cor do texto do bloco; caixas internas ficam no tom do bloco */
-:root:not([data-cartao="b"]):not([data-cartao="c"]) .peca.com-cor > .peca-corpo * { color:inherit !important; border-color:var(--bloco-borda) !important }
-:root:not([data-cartao="b"]):not([data-cartao="c"]) .peca.com-cor > .peca-corpo :is(button:not(.mg-rosto, .pe-pri, .pe-st button), a:not(.largo), li, .item, .fo-l, .kpi, .cartao, [class*="cartao"], [class*="card"], [class*="caixa"]:not(.mg-caixa), [class*="vazio"]:not(p), [class*="-cx"], [class*="pulso"] > div, .pe-prio, .pe-grade button, .tm-tile, .ins-tile, section section, div[role="button"]:not(.pe-anel-c)) { background:var(--bloco-caixa) !important; box-shadow:none !important }
-:root:not([data-cartao="b"]):not([data-cartao="c"]) .peca.com-cor > .peca-corpo :is(.verm, .vermelho, [class*="atras"] b) { color:var(--bloco-verm) !important }
-:root:not([data-cartao="b"]):not([data-cartao="c"]) .peca.com-cor > .peca-corpo :is(.verde, .ok) { color:var(--bloco-verde) !important }
-:root:not([data-cartao="b"]):not([data-cartao="c"]) .peca.com-cor > .peca-corpo :is(img, svg, i[style], em[style]) { opacity:1 }
+:root .peca.com-cor > .peca-corpo * { color:inherit !important; border-color:var(--bloco-borda) !important }
+:root .peca.com-cor > .peca-corpo :is(button:not(.mg-rosto, .pe-pri, .pe-st button), a:not(.largo), li, .item, .fo-l, .kpi, .cartao, [class*="cartao"], [class*="card"], [class*="caixa"]:not(.mg-caixa), [class*="vazio"]:not(p), [class*="-cx"], [class*="pulso"] > div, .pe-prio, .pe-grade button, .tm-tile, .ins-tile, section section, div[role="button"]:not(.pe-anel-c)) { background:var(--bloco-caixa) !important; box-shadow:none !important }
+:root .peca.com-cor > .peca-corpo :is(.verm, .vermelho, [class*="atras"] b) { color:var(--bloco-verm) !important }
+:root .peca.com-cor > .peca-corpo :is(.verde, .ok) { color:var(--bloco-verde) !important }
+:root .peca.com-cor > .peca-corpo :is(img, svg, i[style], em[style]) { opacity:1 }
 
 /* bloco sem nada para mostrar (ex.: atrasado nº 3 quando só há 2) some do painel */
 .peca:has(> .peca-corpo:empty) { display:none }

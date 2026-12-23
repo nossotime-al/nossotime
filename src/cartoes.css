@@ -92,14 +92,6 @@ html:root :is(.topo-peca, .lat-peca) > .peca-nome, html:root :is(.topo-peca, .la
 .peca:is([data-aperto="2"], [data-aperto="3"]) > .peca-corpo :is(.cm-it, .item, .fo-l) small { display:none }
 .peca[data-aperto="3"] > .peca-corpo :is(.cm-cont, .cm-tags, .item .l1, .mg-rostos) { display:none }
 
-/* ---------- A · Cor cheia ---------- */
-html:root:not([data-cartao="b"]):not([data-cartao="c"]) .peca.com-cor { background:var(--bloco-fundo); color:var(--bloco-texto); border-color:transparent }
+/* cor escolhida: o cartão inteiro (dono 23/12, Modelo A "Cor cheia") */
+html:root .peca.com-cor { background:var(--bloco-fundo); color:var(--bloco-texto); border-color:transparent }
 .peca.com-cor > .peca-corpo p.vazio, .peca.com-cor > .peca-corpo .mg-rosto { background:none !important }
-/* ---------- B · Faixa no alto ---------- */
-html[data-cartao="b"] .peca:not(.peca-max) { overflow:hidden; isolation:isolate; padding-top:12px !important }
-html[data-cartao="b"] .peca:not(.peca-max)::before { content:""; position:absolute; inset:0 0 auto; height:var(--faixa, 46px); z-index:-1; border-radius:inherit; border-bottom-left-radius:0; border-bottom-right-radius:0; background:var(--bloco-fundo, color-mix(in srgb, var(--acento) 16%, transparent)) }
-html[data-cartao="b"] .peca .peca-ctl { top:10px } html[data-cartao="b"] .peca:not(.peca-max) > .peca-corpo > * > :is(h2, .pe-lbl):first-child, html[data-cartao="b"] .peca > .peca-nome { margin-bottom:22px !important; min-height:22px }
-html[data-cartao="b"] .peca.com-cor :is(.peca-ctl, .peca-nome), html[data-cartao="b"] .peca.com-cor > .peca-corpo > * > :is(h2, .pe-lbl):first-child { color:var(--bloco-texto) !important }
-/* ---------- C · Traço de cor ---------- */
-html[data-cartao="c"] .peca:not(.peca-max)::before { content:""; position:absolute; left:0; top:18px; bottom:18px; width:4px; border-radius:0 4px 4px 0; background:var(--bloco-fundo, var(--acento)) }
-html[data-cartao="c"] .peca.com-cor { background-image:linear-gradient(110deg, color-mix(in srgb, var(--texto) 9%, transparent), transparent 55%) }

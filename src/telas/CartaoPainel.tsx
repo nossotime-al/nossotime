@@ -29,9 +29,6 @@ export function AjusteDeEspaco() {
       })
       peca.style.setProperty('--z', String(r.z)); peca.dataset.aperto = String(r.aperto)
       peca.dataset.rola = r.coube ? 'nao' : 'sim'
-      // a faixa colorida do alto acompanha a altura do título (uma ou duas linhas)
-      const t = cab ?? peca.querySelector(':scope > .peca-nome')
-      if (t) peca.style.setProperty('--faixa', `${Math.round(t.getBoundingClientRect().bottom - peca.getBoundingClientRect().top + 10)}px`)
     }
     const pedir = () => { if (!f) f = requestAnimationFrame(ajustar) }
     ajustar()
