@@ -60,6 +60,7 @@ async function medir() {
 
 async function rodar(inst, area) {
   const d = await dados(inst), { fichas, meses, fora } = F.montarFichas(d, { area: area === 'tudo' ? null : area })
+  console.log(`${d.contratos.length} contratos; nas fichas ${fichas.reduce((t, f) => t + f.contratos.length, 0)}`)
   const lotes = F.emLotes(fichas), saida = { inst, area, fora, fichas: fichas.length, modelos: {} }
   for (const modelo of String(process.env.ANALISE_MODELOS || 'gemini-3.5-flash-lite').split(',')) {
     const t0 = Date.now(), casos = [], desc = {}, falhas = []

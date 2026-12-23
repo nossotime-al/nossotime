@@ -67,7 +67,13 @@ function montarFichas({ pagos = {}, itens = {}, contratos = [], sinais = new Map
     if (f) { const t = `${el} > ${sub}`; f.tipos[t] = (f.tipos[t] || 0) + (Number(v) || 0) }
   }
   const porCredor = new Map()
-  for (const c of contratos) { const k = chaveCredor(c.credor); if (k) porCredor.set(k, [...(porCredor.get(k) || []), c]) }
+  // o portal do Estado repete o mesmo contrato em cada ano: fica um só, o de maior valor
+  const unicos = new Map()
+  for (const c of contratos) {
+    const k = chaveCredor(c.credor), u = `${k}|${c.numero || c.cod || c.objeto}|${sem(c.orgao)}|${c.ini || ''}`, ja = unicos.get(u)
+    if (k && (!ja || (Number(c.valor) || 0) > (Number(ja.valor) || 0))) unicos.set(u, c)
+  }
+  for (const c of unicos.values()) { const k = chaveCredor(c.credor); porCredor.set(k, [...(porCredor.get(k) || []), c]) }
   const saida = []
   for (const f of fichas.values()) {
     if (f.orgao) { fora.orgaos++; continue }
