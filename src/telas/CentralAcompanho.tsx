@@ -18,10 +18,12 @@ const PESO: Record<Estado, number> = { pes: 0, reg: 1, bom: 2 }
 const dataHora = (t: number) => new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 const irCartao = (id: string | null) => { location.hash = '#painel/central/acompanho' + (id ? '/' + id : '') }
 
-export function CentralAcompanho({ aberto, itens, reunioes, ind, ir, podeMetas, quem }: { eu: Membro; aberto?: string; itens: Item[]; reunioes: Reuniao[]; ind: Indicador[]; ir: (h: string) => void; podeMetas: boolean; quem: string }) {
+export function CentralAcompanho({ aberto, itens, reunioes, ind, ir, podeMetas, quem, escolhendo: add, setEscolhendo: setAdd }: { eu: Membro; aberto?: string; itens: Item[]; reunioes: Reuniao[]; ind: Indicador[]; ir: (h: string) => void; podeMetas: boolean; quem: string
+  /** a janela de escolher abre daqui e do botão "Acompanhar algo" do alto da Central */
+  escolhendo: boolean; setEscolhendo: (v: boolean) => void
+}) {
   const central = useMeuPainel().central ?? {}
   const [filtro, setFiltro] = useState<TipoCentral | 'todos'>('todos')
-  const [add, setAdd] = useState(false)
   const todos = Object.values(central)
   const c = aberto ? central[aberto] : undefined
   if (c) return <Historico c={c} ind={ind.find((i) => i.id === c.ref)} item={itens.find((i) => i.id === c.ref)} reuniao={reunioes.find((r) => r.id === c.ref)} quem={quem} voltar={() => irCartao(null)} ir={ir} podeMetas={podeMetas} />
@@ -38,11 +40,11 @@ export function CentralAcompanho({ aberto, itens, reunioes, ind, ir, podeMetas, 
         <div className="ca-vistas" role="tablist" aria-label="Filtrar">
           {todos.length > 0 && (['todos', ...tipos] as const).map((t) => <button key={t} type="button" role="tab" aria-selected={filtro === t} className={filtro === t ? 'on' : ''} onClick={() => setFiltro(t)}>{t === 'todos' ? 'Tudo' : PLURAL[t]} {t === 'todos' ? todos.length : todos.filter((x) => x.tipo === t).length}</button>)}
         </div>
-        {todos.length > 0 && <button type="button" className="gs-prim" onClick={() => setAdd(true)}><Icone n="mais" t={16} />Colocar na central</button>}
       </div>
       {!todos.length && <section className="gs-card gs-vazio-c"><Icone n="olho" t={30} /><b>Escolha o que você quer acompanhar de perto</b><span className="gs-mut">Pode ser um dado público, um comando ou uma reunião. Quando mudar, o cartão pisca aqui até você dar ciente, e tudo o que aconteceu fica guardado.</span><button type="button" className="gs-prim" onClick={() => setAdd(true)}>Escolher o primeiro</button></section>}
       {todos.length > 0 && !lista.length && <p className="gs-mut gs-vazio">Nada deste tipo agora.</p>}
       {grupos.map((g) => <section key={g.t} aria-label={g.t}><h2 className="ca-acomp-t">{g.t} <span>{g.l.length}</span></h2><div className="ca-acomp-g">{g.l.map((x) => <Cartao key={x.id} c={x} quem={quem} />)}</div></section>)}
+      {todos.length > 0 && <button type="button" className="ca-mais" onClick={() => setAdd(true)}><Icone n="mais" t={20} /><span><b>Escolher mais alguma coisa para acompanhar</b><small>Dado público, comando, monitoramento ou reunião</small></span></button>}
       {todos.filter((x) => x.tipo === 'tela').map((x) => <LeitorTela key={x.id} c={x} />)}
       {add && <Colocar fechar={() => setAdd(false)} central={central} ind={ind} itens={itens} reunioes={reunioes} quem={quem} />}
     </div>

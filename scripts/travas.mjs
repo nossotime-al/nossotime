@@ -1737,6 +1737,64 @@ await import('../src/chamada/trava.mjs')
   trava('Central da gestão: legível nos três modelos (só cores do app, nenhuma cor fixa na tela)', css.length > 3000 && !/(?<![\w&])#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\(/.test(css) && !/['"`]#[0-9a-fA-F]{3,8}\b/.test(gt))
 }
 
+// Dono 23/12 ("O que você recomendar pode fazer", Modelo A): a Central pergunta à equipe do projeto parado e avisa o chefe
+// antes do atraso. O robô decide (functions/pergunta-projeto.js); a tela responde com um toque (src/telas/PerguntaProjeto.tsx).
+{
+  const rob = carregarFuncao('functions/pergunta-projeto.js', { 'firebase-admin': {}, './coleta': { instituicaoDe: (c) => c.id } })
+  const D = 864e5, H = Date.UTC(2026, 11, 16, 12), pl = ler('src/lib/plano.ts'), tela = ler('src/telas/PerguntaProjeto.tsx'), dados = ler('src/lib/dados.ts'), app = ler('src/App.tsx')
+  const lib = tentar(() => new Function(stripTypeScriptTypes(ler('src/lib/pergunta.ts').replace(/^import [^\n]+\n/gm, '').replace(/^export /gm, '')) + '\nreturn { perguntasPara, previasPara, quandoFica, diaAs18, resumoPergunta }')())
+  const app2 = tentar(() => new Function(stripTypeScriptTypes(['previsto', 'atrasoPrevisto'].map((n) => trecho('src/lib/plano.ts', `export function ${n}`, '\n}').replace('export ', '')).join('\n')).replace(/^/, 'const DIA = 864e5\n') + '\nreturn { previsto, atrasoPrevisto }')())
+  const it = (feitas, ini, prazo) => ({ criador: 'c', status: 'andamento', criado_em: ini, prazo, etapas: { cartoes: { a: { titulo: 'x', ordem: 1, etapas: Object.fromEntries([0, 1, 2, 3, 4].map((k) => ['e' + k, { texto: 'Etapa ' + k, ordem: k, ...(k < feitas ? { feito: { em: 1 } } : {}) }])) } } }, participantes: { r: { nome: 'Carlos Lima', papel: 'destino' }, c: { nome: 'Ana', papel: 'destino' } } })
+  const casos = [[0, -60, 40], [0, -4, 90], [2, -60, 40], [4, -60, 40], [5, -60, 40], [1, -2, 30], [3, -20, 1]]
+  trava('Aviso antes do atraso: o robô faz a mesma conta de ritmo da Central', Boolean(rob && app2) && casos.every(([f, a, b]) => {
+    const ini = H + a * D, fim = H + b * D, r = rob.lerRitmo(it(f, ini, fim), H)
+    return r.feito === f * 20 && r.previsto === app2.previsto(ini, fim, H) && r.atraso === app2.atrasoPrevisto(f * 20, ini, fim, H)
+  }) && /Math\.round\(\(cs\.reduce\(\(s, c\) => s \+ c\.feitas, 0\) \/ total\) \* 100\)/.test(pl))
+  const mem = { r: { ativo: true, nome: 'Carlos' }, c: { ativo: true, nome: 'Ana' } }, parado = it(2, H - 60 * D, H + 40 * D)
+  const muitos = Object.fromEntries(Array.from({ length: 9 }, (_, k) => ['i' + k, { ...parado, titulo: 'P' + k }]))
+  let n = 0
+  const pj = rob && rob.planejar({ base: 'b', itens: muitos, chefeDe: {}, membros: mem, agora: H, chave: () => 'k' + n++ })
+  trava('Pergunta à equipe: ninguém é enchido (até 2 perguntas por pessoa e 3 avisos por chefe no dia, em dia útil)', Boolean(pj) && pj.conta.perguntas === 2 && pj.conta.avisos === 3
+    && rob.momento(H).util && !rob.momento(H - 5 * 3600e3).util && !rob.momento(H + 3 * D).util)
+  trava('Pergunta à equipe: nunca pergunta a quem mandou nem a quem saiu, e espera a data que a pessoa deu', Boolean(rob) && Object.keys(rob.perguntaDe(parado, mem, H).para).join() === 'r' && rob.perguntaDe(parado, { c: mem.c }, H) === null
+    && rob.perguntaDe({ ...parado, pergunta: { em: H - 9 * D, resposta: { em: H - 9 * D, para: H + 2 * D } } }, mem, H) === null)
+  trava('Aviso antes do atraso: só antes do prazo, com atraso de 3 dias ou mais, e só repete se piorar', Boolean(rob) && rob.previaDe(parado, 'c', H).atraso === 50 && rob.previaDe({ ...parado, prazo: H - D }, 'c', H) === null
+    && rob.previaDe({ ...parado, previa: { em: H - 9 * D, atraso: 48 } }, 'c', H) === null && rob.previaDe({ ...parado, previa: { em: H - 9 * D, atraso: 20 } }, 'c', H) !== null)
+  const comP = { ...parado, id: 'x', titulo: 'Reforma', pergunta: { em: H, dias: 9, para: { r: 'Carlos Lima' }, etapa: { c: 'a', e: 'e2', texto: 'Etapa 2' } } }
+  const feita = JSON.parse(JSON.stringify(comP)); feita.etapas.cartoes.a.etapas.e2.feito = { em: 1 }
+  trava('Pergunta à equipe: some depois da resposta ou se a etapa já foi concluída; "quando fica pronta" sempre no futuro', Boolean(lib) && lib.perguntasPara([comP], 'r').length === 1 && lib.perguntasPara([comP], 'c').length === 0 && lib.perguntasPara([feita], 'r').length === 0
+    && lib.perguntasPara([{ ...comP, pergunta: { ...comP.pergunta, resposta: { em: 1 } } }], 'r').length === 0
+    && [0, 1, 2, 3, 4, 5, 6].every((k) => lib.quandoFica(H + k * D).every((q) => q.em > H + k * D && new Date(q.em).getUTCDay() === 5)) && /Ainda sem resposta/.test(lib.resumoPergunta(comP.pergunta)))
+  trava('Aviso antes do atraso: some sozinho quando o projeto volta ao ritmo', Boolean(lib) && lib.previasPara([{ ...parado, previa: { em: H, atraso: 50, para: 'c' } }], 'c', () => ({ atraso: 50 }), H).length === 1
+    && lib.previasPara([{ ...parado, previa: { em: H, atraso: 50, para: 'c' } }], 'c', () => ({ atraso: 0 }), H).length === 0)
+  trava('Pergunta à equipe: a resposta atualiza o projeto e "Sim" continua pedindo a prova da etapa', /await concluirEtapa\(item, eu, et, texto, fotos, undefined, extra\)/.test(dados) && /if \(!provaValida\([\s\S]{0,140}throw new Error\(`Escreva pelo menos/.test(dados)
+    && /'pergunta\/resposta': resposta/.test(dados) && /tipo: 'problema'|r\.tipo === 'problema' \? 'Problema'/.test(dados))
+  trava('Aviso antes do atraso: a cobrança só sai no toque do chefe', (tela.match(/\bcobrar\(item/g) ?? []).length === 1 && /onClick=\{\(\) => void fazer\(\(\) => cobrar\(item, eu, texto\)\)\}/.test(tela) && !/cobranca/.test(semComentario(ler('functions/pergunta-projeto.js')).replace(/r\.tipo !== 'cobranca'/, '')))
+  trava('Pergunta e aviso: abrem no app (menos na entrada como outra pessoa), depois das cobranças, e o robô roda toda hora', /\{!espelho && <JanelaPergunta /.test(app) && /if \(cobrancasPendentes\(itens, eu\.id\)\.length\) return null/.test(tela)
+    && /node pergunta-projeto-rodar\.js/.test(ler('gcp/rotina.sh').replace(/^#.*$/gm, '')) && /testar-pergunta-projeto\.js/.test(ler('.github/workflows/central-robos.yml')))
+  trava('Pergunta e aviso: só cores do app e sem a palavra "IA"', !/#[0-9a-fA-F]{3,8}\b|\brgba?\(/.test(ler('src/telas/pergunta-projeto.css')) && !/\bIA\b/.test(semComentario(tela)))
+}
+
+// Dono 23/12 (13h37): "tem que aparecer de novo... escolher o que quer acompanhar", "opção de criar outros [objetivos] a qualquer
+// momento" e "depois que eu colocar aprovar, aparecer quem é que vai ser responsável".
+{
+  const gt = ler('src/telas/Gestao.tsx'), ac = ler('src/telas/CentralAcompanho.tsx'), pt = ler('src/telas/Plano.tsx'), ar = ler('src/telas/CentralArvore.tsx'), pl = ler('src/lib/plano.ts'), dd = ler('src/lib/dados.ts')
+  const alto = gt.slice(gt.indexOf('<header className="ca-topo">'), gt.indexOf('</header>', gt.indexOf('<header className="ca-topo">')))
+  trava('Central: "Novo objetivo" e "Acompanhar algo" ficam no alto, em todas as abas, a qualquer momento', /className="ca-criar"[\s\S]*onClick=\{novoObjetivo\}[\s\S]*Novo objetivo[\s\S]*setEscolhendo\(true\)[\s\S]*Acompanhar algo/.test(alto) && !/exemplo[^\n]*ca-criar/.test(alto)
+    && /todos\.length > 0 && <button type="button" className="ca-mais"/.test(ac))
+  trava('Plano: aprovar abre a escolha de quem cuida de cada projeto, e só depois os projetos são criados', /onClick=\{escolherQuem\}/.test(pt) && (pt.match(/void aprovar\(\)/g) ?? []).length === 1 && /responsaveis: quem\[k\] \? \[quem\[k\]\] : \[\] \}, m \? \[m\] : \[\], \[\], org\)/.test(pt)
+    && /<EscolherResponsavel item=\{x\.i\}/.test(ar) && /export async function definirResponsavel\(/.test(dd))
+  trava('Plano: projeto dado a um secretário mora na pasta dele e a Central do topo lê e grava lá', /mud\[`\$\{bp\}\/fora`\] = fora/.test(pl) && /useItensFora\(topo \? planosVivos : null\)/.test(gt) && /texto: string, org: string \| undefined = item\.org\)/.test(dd)
+    && /topo\.includes\(org\) && orgs\.includes\(o\)/.test(ler('functions/pergunta-projeto.js')) && /const foraDe = topo \?/.test(ler('functions/ia.js')) && /testar-regras-plano-responsavel\.mjs/.test(ler('.github/workflows/central-robos.yml')))
+  const pq = ler('functions/pergunta-projeto.js')
+  trava('Central no WhatsApp sai como tarefa (dono 23/12 13h57): título é só o projeto e o texto começa pela situação', /avisoPergunta = [^\n]*titulo: item\.titulo, texto: `Aguardando sua resposta\./.test(pq) && /`Atraso previsto de /.test(pq) && /`Não começou e já devia/.test(pq)
+    && /avisar\(m\.id, item\.titulo, `Você é o responsável, escolhido por/.test(dd))
+  const f = tentar(() => new Function('podeMarcar', 'nomeTipo', stripTypeScriptTypes(ler('src/lib/responsaveis.ts').replace(/^import [^\n]+\n/gm, '').replace(/^export /gm, '')) + '\nreturn { quemPodeCuidar, sugerirPessoa }')(() => true, (t) => t))
+  const g = [{ id: 'a', nome: 'Carlos', setor_nome: 'Atenção Primária', ativo: true }, { id: 'b', nome: 'Marta', setor_nome: 'Compras', ativo: true }, { id: 'c', nome: 'Saiu', setor_nome: 'Obras', ativo: false }]
+  trava('Plano: a sugestão de responsável só aparece sem dúvida (setor bate e é uma pessoa só) e ignora quem saiu', Boolean(f) && f.sugerirPessoa('Diretoria de Atenção Primária', g) === 'a' && f.sugerirPessoa('Diretoria de Vigilância', g) === ''
+    && f.sugerirPessoa('Compras', [...g, { id: 'd', nome: 'Z', setor_nome: 'Compras' }]) === '' && f.quemPodeCuidar({ id: 'b' }, g).map((m) => m.id).join() === 'a')
+}
+
 // Pacotão (dono 21/12, item 1): "Só vou ter acesso com e-mail e senha dos clientes... Eu não vou ter superioridade em nada."
 // Logada direto, a conta do dono é um usuário comum (só onde tem cadastro). A visão de ADM só vem do clique no Time ADM
 // (entrada marcada adm, aba própria, registrada), que o servidor dá só ao dono e só para um cliente que existe.
@@ -1757,7 +1815,7 @@ await import('../src/chamada/trava.mjs')
     && /<LigarAoPlano key="lp" i=\{i\} \/>/.test(it) && /\[`\$\{b\}\/itens\/\$\{item\.id\}\/plano`\]: limpo\(\{ pid, programa, inicio: item\.criado_em, fim_base: item\.prazo \}\)/.test(pl) && /planos\/\$\{pid\}\/programas\/\$\{programa\}\/itens\/\$\{item\.id\}`\]: true/.test(pl))
   trava('Monitoramento: todo monitoramento mostra feito x previsto e avisa antes de atrasar', /<RitmoDoMonitoramento i=\{i\} \/>/.test(it) && /lerProjeto\(i\)/.test(rm) && /previsto para hoje/.test(rm)
     && /if \(i\.plano \|\| i\.formato !== 'simples'\) \{ const p = lerProjeto/.test(ct) && !/\bIA\b/.test(rm))
-  trava('Obra: quem atualiza manda a localização do aparelho', /getCurrentPosition/.test(ps) && ['avancar', 'registrarEntrega', 'concluirEtapa', 'informarMinhaParte'].every((f) => new RegExp(`function ${f}\\([^)]*local\\?: Local\\)`).test(dd))
+  trava('Obra: quem atualiza manda a localização do aparelho', /getCurrentPosition/.test(ps) && ['avancar', 'registrarEntrega', 'concluirEtapa', 'informarMinhaParte'].every((f) => new RegExp(`function ${f}\\([^)]*local\\?: Local[,)]`).test(dd))
     && (it.match(/i\.formato === 'obra' \? await posicao\(\) : undefined/g) ?? []).length >= 3 && /Última localização/.test(it))
 }
 

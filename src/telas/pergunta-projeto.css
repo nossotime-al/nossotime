@@ -1,0 +1,21 @@
+/* Pergunta à equipe e aviso antes do atraso · Modelo A (dono 23/12). Abaixo das cobranças (1200) e da ciência (1150), acima da Central (900). */
+.pp-veu { position: fixed; inset: 0; z-index: 1140; background: color-mix(in srgb, var(--fundo) 72%, transparent); backdrop-filter: blur(6px); display: grid; place-items: center; padding: 16px }
+.pp-folha { width: min(460px, 100%); max-height: 100%; overflow: auto; display: flex; flex-direction: column; gap: 14px; padding: 22px; border: 1px solid var(--linha); border-radius: 24px; background: var(--janela); color: var(--texto); font-size: 16px; line-height: 1.42 }
+.pp-folha > * { flex: none; margin: 0 } .pp-folha p { margin: 0; color: var(--suave) } .pp-folha p.erro { color: var(--alerta) }
+.pp-folha h2 { font-size: clamp(22px, 7vw, 27px); line-height: 1.2; letter-spacing: -.02em; overflow-wrap: anywhere; text-wrap: balance }
+.pp-alto { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; font-size: 14.5px; color: var(--suave) } .pp-alto span { min-width: 0; overflow-wrap: anywhere; padding-top: 9px } .pp-alto svg { vertical-align: -4px; margin-right: 7px; color: var(--ouro) }
+.pp-folha button { font: inherit; width: auto; margin: 0; cursor: pointer } .pp-folha button:disabled { opacity: .5; cursor: default } .pp-folha :is(button, input, textarea, label):focus-visible { outline: 2px solid var(--acento); outline-offset: 2px }
+.pp-alto button, .pp-voltar { flex: none; border: 0; background: transparent; color: var(--suave); text-decoration: underline; text-underline-offset: 3px; min-height: 40px; padding: 0 4px } .pp-voltar { align-self: center }
+.pp-fim { display: grid; gap: 10px; margin-top: 10px } .pp-fim small { font-size: 13.5px; text-align: center; color: var(--suave) }
+.pp-fim button { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; padding: 10px 14px; border: 1px solid var(--linha); border-radius: 15px; background: var(--chip); color: var(--texto); font-weight: 650; font-size: 17px } .pp-fim button small { font-weight: 400 }
+.pp-fim .pp-pri { background: var(--primario); color: var(--primario-t); border-color: transparent } .pp-tres button { min-height: 72px; font-size: 19px }
+.pp-dois { display: flex; gap: 10px } .pp-dois button { flex: 1; font-size: 16px }
+.pp-caixa { border: 1px solid var(--linha); border-radius: 18px; background: var(--chip); padding: 16px } .pp-caixa small { display: block; font-size: 14px; color: var(--suave); margin-bottom: 6px; overflow-wrap: anywhere } .pp-folha .pp-cob { color: var(--texto); overflow-wrap: anywhere }
+.pp-nums { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 14.5px; margin-bottom: 14px }
+.pp-barra { position: relative; height: 10px; border-radius: 5px; background: var(--linha) } .pp-barra i { position: absolute; inset: 0 auto 0 0; border-radius: 5px; background: var(--alerta) } .pp-barra u { position: absolute; top: -6px; width: 3px; height: 22px; border-radius: 2px; margin-left: -1px; background: var(--texto) }
+.pp-folha textarea, .pp-data input { width: 100%; box-sizing: border-box; border: 1px solid var(--linha); border-radius: 14px; background: var(--campo); color: var(--texto); font: inherit; padding: 12px 14px; margin: 0; resize: vertical }
+.pp-foto { display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 48px; border: 1px dashed var(--linha); border-radius: 14px; font-weight: 600; cursor: pointer }
+.pp-data { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; font-weight: 600 }
+@media (max-width: 560px) {
+  .pp-veu { padding: 0; place-items: stretch } .pp-folha { width: 100%; border: 0; border-radius: 0; padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom)) } .pp-fim { margin-top: auto; padding-top: 10px }
+}

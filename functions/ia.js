@@ -740,7 +740,10 @@ async function perguntarCentral(u, inst, org, pergunta) {
   const itens = recentes.val() || {}, agora = Date.now()
   // projeto antigo do plano que ficou fora dos 300 mais novos
   const faltam = Object.values(planos.val() || {}).filter((p) => p?.estado === 'valendo').flatMap((p) => Object.values(p.programas || {}).flatMap((pr) => Object.keys(pr.itens || {}))).filter((id) => !itens[id] && idOk(id)).slice(0, 100)
-  await Promise.all(faltam.map(async (id) => { const v = (await doOrgao.child(`itens/${id}`).get()).val(); if (v) itens[id] = v }))
+  // projeto que o topo deu a um secretário mora na pasta dele (planos/{pid}/fora); só vale para o Gabinete e a governança
+  const cfg = (await db.ref(`instituicoes/${inst}/config`).get()).val() || {}, topo = [cfg.gabinete_org, cfg.governanca_org].filter(Boolean).includes(org)
+  const foraDe = topo ? Object.assign({}, ...Object.values(planos.val() || {}).filter((p) => p?.estado === 'valendo').map((p) => p.fora || {})) : {}
+  await Promise.all(faltam.map(async (id) => { const o = idOk(foraDe[id]) ? foraDe[id] : org; const v = (await db.ref(`instituicoes/${inst}/orgaos/${o}/itens/${id}`).get()).val(); if (v) itens[id] = v }))
   const abertos = Object.values(itens).filter((i) => i && !i.plano && !['resolvido', 'cancelado', 'rejeitado'].includes(i.status)).sort((a, b) => (a.prazo || 0) - (b.prazo || 0)).slice(0, 60)
     .map((i) => `- ${String(i.titulo || '').slice(0, 120)} | prazo ${i.prazo ? new Date(i.prazo).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' }) : '-'}${i.prazo && i.prazo < agora ? ' (ATRASADO)' : ''} | responsável ${i.responsavel_nome || 'não definido'}`)
   const fontes = Object.keys(FONTES_BANCO).filter((f) => !area || FONTES_BANCO[f] == null || FONTES_BANCO[f] === area)

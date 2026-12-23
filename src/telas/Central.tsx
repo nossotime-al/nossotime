@@ -86,7 +86,7 @@ export function Colocar({ fechar, central, ind, itens, reunioes, quem }: { fecha
   return (
     <div className="ct-fundo" onClick={fechar}>
       <div className="ct-janela" role="dialog" aria-modal="true" aria-labelledby="ct-add-t" tabIndex={-1} ref={caixa} onClick={(e) => e.stopPropagation()}>
-        <div className="ct-janela-cab"><h2 id="ct-add-t">Colocar na central</h2><button className="quieto" onClick={fechar} aria-label="Fechar"><Icone n="fechar" t={20} /></button></div>
+        <div className="ct-janela-cab"><h2 id="ct-add-t">O que você quer acompanhar?</h2><button className="quieto" onClick={fechar} aria-label="Fechar"><Icone n="fechar" t={20} /></button></div>
         <div className="ct-filtros">
           {(['dado', 'reuniao', 'item'] as const).map((t) => <button key={t} className={aba === t ? 'on' : ''} onClick={() => { setAba(t); setBusca('') }}>{t === 'dado' ? 'Dados públicos' : t === 'reuniao' ? 'Atas e reuniões' : 'Monitoramentos e comandos'}</button>)}
         </div>
@@ -96,7 +96,7 @@ export function Colocar({ fechar, central, ind, itens, reunioes, quem }: { fecha
           {!linhas.length && <p className="ct-col-vazia">{aba === 'dado' ? 'Os números aparecem depois da primeira coleta dos dados públicos.' : 'Nada para mostrar aqui.'}</p>}
           {linhas.map((l) => { const ja = Boolean(jaNaCentral(central, aba, l.ref)); return (
             <div key={l.ref} className="ct-li"><span><b>{l.t}</b><small>{l.s}</small></span>
-              <button className={ja ? 'mini quieto' : 'mini primario'} disabled={ja || !l.pronto} onClick={() => { l.por(); setFeito(`“${l.t}” entrou na central.`) }}>{ja ? 'Já está' : 'Colocar'}</button></div>) })}
+              <button className={ja ? 'mini quieto' : 'mini primario'} disabled={ja || !l.pronto} onClick={() => { l.por(); setFeito(`“${l.t}” entrou no que você acompanha. Escolha mais, se quiser.`) }}>{ja ? 'Já acompanho' : 'Acompanhar'}</button></div>) })}
         </div>
       </div>
     </div>

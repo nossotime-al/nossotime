@@ -23,6 +23,8 @@ export type Plano = {
   /** depois de aprovado: programas com os itens (projetos) de cada um */
   programas?: Record<string, { nome: string; ordem: number; itens?: Record<string, true> }>
   aprovado_em?: number; aprovado_por?: string
+  /** projeto criado na secretaria de quem cuida: item → secretaria (src/lib/foraDoPlano.ts) */
+  fora?: Record<string, string>
   /** dados públicos ligados pelo "Pôr no Plano" da tela de dados (dono 22/12) */
   dados?: Record<string, DadoNoPlano>
 }
@@ -83,11 +85,11 @@ export function lerProjeto(i: Item, agora = Date.now()): Leitura {
 
 /** Aprova a proposta: cada projeto vira um Monitoramento (com as fases e etapas propostas, sem montar de novo), o plano
  *  passa a valer e cada projeto entra na Central de quem aprovou. Devolve os ids dos itens criados. */
-export async function aprovarPlano(p: Plano, eu: Membro, programas: ProgramaProposto[], criar: (titulo: string, descricao: string, prazo: number) => Promise<string>): Promise<string[]> {
+export async function aprovarPlano(p: Plano, eu: Membro, programas: ProgramaProposto[], criar: (titulo: string, descricao: string, prazo: number, ordem: number) => Promise<{ id: string; org?: string }>): Promise<string[]> {
   const agora = Date.now()
   const progs: NonNullable<Plano['programas']> = {}
   const ids: string[] = []
-  const mud: Record<string, unknown> = {}
+  const mud: Record<string, unknown> = {}, fora: Record<string, string> = {}
   let k = 0
   for (const pr of programas) {
     k++
@@ -95,10 +97,11 @@ export async function aprovarPlano(p: Plano, eu: Membro, programas: ProgramaProp
     progs[prid] = { nome: pr.nome, ordem: k, itens: {} }
     for (const j of pr.projetos) {
       const desc = [`Objetivo: ${p.objetivo}`, `Programa: ${pr.nome}`, j.responsavel ? `Responsável: ${j.responsavel}` : '', j.por_que ?? ''].filter(Boolean).join('\n')
-      const id = await criar(j.titulo, desc, j.fim)
+      const { id, org } = await criar(j.titulo, desc, j.fim, ids.length)
       ids.push(id)
       progs[prid].itens![id] = true
-      const b = `instituicoes/${INST}/orgaos/${ORG}/itens/${id}`
+      const b = `instituicoes/${INST}/orgaos/${org || ORG}/itens/${id}`
+      if (org && org !== ORG) fora[id] = org
       // fim_base = linha de base do Gantt da Central (o prazo aprovado; se o prazo mudar depois, a barra clara mostra o de antes)
       mud[`${b}/plano`] = limpo({ pid: p.id, programa: prid, inicio: Math.min(j.inicio, j.fim - DIA), orcamento: j.orcamento, fim_base: j.fim })
       mud[`${b}/etapas`] = { cartoes: j.cartoes, ia: { estado: 'pronto', em: agora, por: eu.id } }
@@ -106,6 +109,7 @@ export async function aprovarPlano(p: Plano, eu: Membro, programas: ProgramaProp
   }
   const bp = `instituicoes/${INST}/orgaos/${ORG}/planos/${p.id}`
   mud[`${bp}/programas`] = progs
+  if (Object.keys(fora).length) mud[`${bp}/fora`] = fora
   mud[`${bp}/estado`] = 'valendo'
   mud[`${bp}/aprovado_em`] = agora
   mud[`${bp}/aprovado_por`] = eu.id
