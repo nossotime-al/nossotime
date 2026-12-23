@@ -93,12 +93,14 @@ async function lerEstado(url, uf) {
   return out
 }
 
+/** "TABULEIRO DOS MARTINS" e "TABULEIRO DO MARTINS" são o mesmo bairro. */
+const chaveBairro = (t) => sem(t).replace(/\bd([oa])s\b/g, 'd$1')
 const semInfo = (t) => !t || /^(NAO INFORMADO|DESCONHECIDO|0+)$/i.test(String(t).trim())
 const nome = (t) => (semInfo(t) ? null : titulo(t).replace(/ Com /g, ' com ').replace(/^Manha$/, 'Manhã').replace(/Colisao/, 'Colisão').replace(/^Sabado$/, 'Sábado').replace(/^Terca-Feira$/, 'Terça-Feira'))
 
 /** Linhas do lugar → blocos da página. */
 function resumir(todas, lugar, { arquivoMes, cidades = {}, bairros = {} } = {}) {
-  const doBairro = (t) => (semInfo(t) ? null : bairros[sem(t)] || nome(t))
+  const doBairro = (t) => (semInfo(t) ? null : bairros[chaveBairro(t)] || nome(t))
   const estado = lugar.tipo === 'estado'
   const l = estado ? todas : todas.filter((x) => String(x.cod) === String(lugar.codigo))
   if (!l.length) throw new Error(`O RENAEST não trouxe acidentes de ${lugar.nome}`)
@@ -150,7 +152,7 @@ async function coletarRenaest(lugar, { antigo } = {}) {
   const cidades = lugar.tipo === 'estado' ? await nomesDasCidades(lugar) : {}
   // o RENAEST vem sem acento: o nome certo do bairro sai da planilha da Prefeitura, quando houver
   const oficiais = lugar.tipo === 'estado' ? null : await bairrosDe(lugar).catch(() => null)
-  const bairros = Object.fromEntries(((oficiais && oficiais.bairros) || []).map((b) => [sem(b.nome), b.nome]))
+  const bairros = Object.fromEntries(((oficiais && oficiais.bairros) || []).map((b) => [chaveBairro(b.nome), b.nome]))
   return { ...resumir(l, lugar, { arquivoMes: arq.mes, cidades, bairros }), leitor: LEITOR }
 }
 /** Código do IBGE → nome da cidade. */
