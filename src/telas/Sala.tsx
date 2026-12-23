@@ -123,7 +123,8 @@ const pctG = (g: G) => {
 
 /**
  * Modelo da Sala. Dono 23/12: a linha de botões Cockpit · Mapa de calor · Clássica saiu, com os três desenhos; os três novos foram
- * aprovados ("Aprovados"). A escolha fica dentro de Editar e guardada no aparelho: cada TV pode ter o seu.
+ * aprovados ("Aprovados"). O botão Modelo fica sempre à vista no alto (dono, 19h08: "só estou vendo uma") e abre os três nomes;
+ * a escolha fica guardada no aparelho: cada TV pode ter o seu.
  */
 const MODELOS = [['A', 'Decisão primeiro'], ['B', 'Cores cheias'], ['C', 'Três colunas']] as const
 type ModeloSala = (typeof MODELOS)[number][0]
@@ -132,6 +133,7 @@ const modeloGuardado = (): ModeloSala => { try { const v = localStorage.getItem(
 
 export function Sala({ eu, itens, membros, reunioes, nomeOrg, gabinete, area, cheia = true, todas = false }: { eu: Membro; itens: Item[]; membros: Membro[]; reunioes: Reuniao[]; nomeOrg: string; gabinete: boolean; /** área dos dados de quem vê (null = o lugar inteiro) */ area: string | null; cheia?: boolean; todas?: boolean }) {
   const [modelo, setModelo] = useState<ModeloSala>(modeloGuardado)
+  const [escolhendo, setEscolhendo] = useState(false)
   const usarModelo = (m: ModeloSala) => { setModelo(m); try { localStorage.setItem(GUARDA_MODELO, m) } catch { /* sem guarda no aparelho: vale até fechar */ } }
   const espelho = Boolean(useEspelho().espelho)
   const [agora, setAgora] = useState(Date.now())
@@ -436,14 +438,15 @@ export function Sala({ eu, itens, membros, reunioes, nomeOrg, gabinete, area, ch
       <header className="sl-top">
         <div className="sl-marca"><img src={iconeNT} alt="" /><span><b>Sala de Comando</b><small>{prefeitura ? `Gabinete do(a) ${quem}` : nomeOrg}</small></span></div>
         {/* dono 23/12: nada passando nem piscando na Sala. O aviso do que acabou de acontecer fica parado aqui por 2 min */}
-        {editando ? <div className="sl-aviso-cx"><div className="sl-modelo" role="group" aria-label="Modelo da Sala">{MODELOS.map(([m, nome]) => <button key={m} className={m === modelo ? 'on' : ''} aria-pressed={m === modelo} onClick={() => usarModelo(m)}>{nome}</button>)}</div></div>
+        {escolhendo ? <div className="sl-aviso-cx"><div className="sl-modelo" role="group" aria-label="Modelo da Sala">{MODELOS.map(([m, nome]) => <button key={m} className={m === modelo ? 'on' : ''} aria-pressed={m === modelo} onClick={() => usarModelo(m)}>{nome}</button>)}</div></div>
           : <div className="sl-aviso-cx" role="status" aria-live="polite">{aviso && <span className={'sl-aviso tom-' + aviso.tom}><Icone n="alerta" t={18} />{aviso.t}</span>}</div>}
-        <div className="sl-hora"><b>{hora}</b><small>{data}</small></div>
+        <div className="sl-hora"><b>{hora}</b>{!escolhendo && <small>{data}</small>}</div>
         <nav className="sl-acoes" aria-label="Ações da Sala">
           <a href="#painel/central"><Icone n="alvo" t={18} /><span>Central</span></a>
           <a href="#dados"><Icone n="grafico" t={18} /><span>Dados</span></a>
           <a href="#premium"><Icone n="demandas" t={18} /><span>Detalhes</span></a>
           <BotaoRelatorio rotulo={<><Icone n="documento" t={18} /><span>Relatório</span></>} gerar={(desde) => relatorioItens([...itens, ...Object.values(outros).flat()], desde, 'Relatório da Sala de Comando', nomeOrg)} />
+          <button className={'sl-bt-modelo' + (escolhendo ? ' on' : '')} aria-expanded={escolhendo} onClick={() => setEscolhendo(!escolhendo)}><Icone n={escolhendo ? 'ok' : 'trocar'} t={18} /><span>{escolhendo ? 'Pronto' : 'Modelo'}</span></button>
           <button className={editando ? 'on' : ''} aria-pressed={editando} onClick={() => setEditando(!editando)}><Icone n={editando ? 'ok' : 'lapis'} t={18} /><span>{editando ? 'Pronto' : 'Editar'}</span></button>
           {!cheia && <a href="#telao"><Icone n="tela-cheia" t={18} /><span>Tela cheia</span></a>}
           <a href={cheia ? '#sala' : '#painel'}><Icone n="fechar" t={18} /><span>Sair</span></a>
