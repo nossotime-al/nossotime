@@ -72,6 +72,7 @@ import { marcaVisitaAdm, useEspelho } from './lib/espelho'
 import { AvisosNaTela, AvisosTela } from './telas/AvisosFixados'
 import { escutarFixados, lerModeloAviso, podeEnviarAviso, type Fixado } from './lib/fixados'
 import { escutarMinhaAntessala, escutarOrgGabinete, escutarOrgGovernanca } from './lib/dados'
+import { MinhasCobrancas } from './telas/MinhasCobrancas'
 import { DadosTela, areaDaPasta, areaDoOrgao, fontesDados } from './telas/DadosTela'
 import { PenteFino } from './telas/PenteFino'
 
@@ -308,7 +309,8 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   // dono 22/12: a Central abre direto na tela toda, como os dados e o pente-fino, só com o botão de Voltar
   const veCentral = Boolean(eu.dono) || ['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario', 'gabinete'].includes(eu.tipo)
   const centralNaTelaToda = veCentral && rota === 'painel' && arg === 'central' && !noCelularAgora
-  const dadoNaTelaToda = centralNaTelaToda || (fontesDaqui.length > 0 && (rota === 'dados' || (rota === 'painel' && Number(arg) > 3 && !noCelularAgora)))
+  const cobrancasNaTelaToda = veDados && rota === 'cobrancas'
+  const dadoNaTelaToda = centralNaTelaToda || (fontesDaqui.length > 0 && (rota === 'dados' || (rota === 'painel' && Number(arg) > 3 && !noCelularAgora))) || cobrancasNaTelaToda
   const veioDe = useRef('#painel')
   // #dados é a lista de todos os dados; #dados/{fonte} abre só o dado. Quem escolheu na lista volta para ela
   const pelaLista = useRef(false)
@@ -323,6 +325,9 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
     return () => { if (!emModoCheio()) sairCheia() }
   }, [cheiaDeVerdade, noCelularAgora])
   const voltarDoDado = () => { if (rota === 'dados' && arg && pelaLista.current) return ir('#dados'); vaiVoltar(); ir(veioDe.current) }
+  // Minhas cobranças (dono 23/12): Voltar leva para a tela de onde a pessoa veio (o dado, o painel ou o menu)
+  const antesDasCobrancas = useRef('#painel')
+  useEffect(() => { if (!['cobrancas', 'novo', 'item', 'fora'].includes(rota)) antesDasCobrancas.current = hash || '#painel' }, [rota, hash])
   const sairDoDado = () => { vaiSair(); ir('#painel') }
   const quemUsa = { eu, membros: membrosAtivos, secretarias: secs }
   const paginasDados: PaginasDados | undefined = veDados ? { fontes: fontesDaqui, pagina: (f, avisos) => <DadosTela quem={quemUsa} avisos={avisos} voltar={voltarDoDado} sair={sairDoDado} fonte={f} ir={ir} nomeOrg={nomeOrg} area={areaDados} podePlano={podePlano} /> } : undefined
@@ -352,6 +357,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   // o Pente-fino abre na tela toda, sem o menu e as barras do app (mais abaixo, antes do return do app)
   else if (rota === 'pentefino' && veDados) tela = null
   else if (rota === 'dados' && veDados) tela = <DadosTela quem={quemUsa} voltar={voltarDoDado} sair={sairDoDado} fonte={arg} ir={ir} nomeOrg={nomeOrg} area={areaDados} podeMetas={podeMetas} podePlano={podePlano} />
+  else if (rota === 'cobrancas' && veDados) tela = <MinhasCobrancas quem={{ ...quemUsa, areaDoOrgao }} area={areaDados} ir={ir} voltar={() => { vaiVoltar(); ir(antesDasCobrancas.current) }} sair={sairDoDado} />
   // cartão mãe Time em Campo (dono 07/12): tela cheia dos formulários das equipes
   else if (rota === 'campo' && (veTudo || veDados)) tela = <TimeEmCampoTela key={arg ?? ''} todas={(ehGabinetePrefeito(eu.tipo) || doGabinete || Boolean(modoPrefeitura)) && areaDoOrgao(nomeOrg) == null} form={arg} ir={ir} nomes={Object.fromEntries(secs.map((x) => [x.org, x.nome]))} />
   else if (rota === 'ajustes') tela = <Ajustes key={arg ?? ''} eu={eu} abrir={arg === 'perfil' ? 'nome' : undefined} />
@@ -367,7 +373,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   if (['caixa', 'reunioes', 'reuniao', 'item', 'chat', 'ajustes', 'adm', 'avisos', 'prefeitura', 'complementos', 'ranking', 'historico'].includes(rota)) tela = <Arrastavel key={rota} chave={'tela:' + rota}>{tela}</Arrastavel>
   // Telas que já têm o próprio botão de tela cheia: painel (páginas), Dados públicos e Todas as secretarias
   const qtdLixeira = useQtdLixeira()
-  const temCheiaPropria = !rota || rota === 'painel' || rota === 'painel2' || rota === 'premium' || rota === 'relatorio-semanal' || (rota === 'dados' && veDados) || (rota === 'prefeitura' && Boolean(modoPrefeitura))
+  const temCheiaPropria = !rota || rota === 'painel' || rota === 'painel2' || rota === 'premium' || rota === 'relatorio-semanal' || ((rota === 'dados' || rota === 'cobrancas') && veDados) || (rota === 'prefeitura' && Boolean(modoPrefeitura))
   const cheiaGeral = telaCheia.cheia && !temCheiaPropria
   // dono 22/12: trocar de tela não tira a tela cheia; a tela com tela cheia própria assume e, ao voltar, continua cheia
   useEffect(() => { if (temCheiaPropria) { if (telaCheia.cheia) telaCheia.soltar() } else if (emModoCheio() && !telaCheia.cheia) telaCheia.pegar() }, [temCheiaPropria, rota])
@@ -438,6 +444,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
               {minhaSec && <a href="#prefeitura" className="menu-item"><Icone n={un.icone} t={20} />{un.nome} da secretaria</a>}
               {veDados && <a href="#apresentacoes" className="menu-item"><Icone n="tv" t={20} />Apresentações salvas</a>}
               {!noCelular && veDados && <a href="#dados" className="menu-item"><Icone n="grafico" t={20} />Dados públicos<Ajuda chave="dados" /></a>}
+              {veDados && <a href="#cobrancas" className="menu-item"><Icone n="alvo" t={20} />Minhas cobranças</a>}
               {!noCelular && adm && <a href="#adm" className="menu-item"><Icone n="adm" t={20} />ADM<Ajuda chave="adm" /></a>}
               {outraPlataforma && !noCelular && <a className="menu-item" href={outraPlataforma} target="_blank" rel="noopener" onClick={(e) => { e.preventDefault(); void abrirComPasse(outraPlataforma) }}><Icone n="trocar" t={20} />Ir para o Time em Campo<Ajuda chave="ir-campo" /></a>}
               {orgaos.length > 1 && <>

@@ -439,13 +439,13 @@ async function destinatarios(inst, area) {
   return [...uids]
 }
 
-async function push(uids, titulo, texto) {
+async function push(uids, titulo, texto, url = './#painel') {
   for (const uid of uids) {
     const lista = Object.entries(await tokensDe(uid)).filter(([, t]) => t && t.token && t.app !== 'op')
     if (!lista.length) continue
     const r = await admin.messaging().sendEachForMulticast({
       tokens: lista.map(([, t]) => t.token),
-      data: { titulo, texto, url: './#painel', tag: 'recurso-' + titulo },
+      data: { titulo, texto, url, tag: 'recurso-' + titulo },
       webpush: { headers: { Urgency: 'high', TTL: '86400' } },
     }).catch(() => null)
     if (r) await Promise.all(r.responses.map((x, i) => (!x.success && /not-registered|invalid-registration|invalid-argument/.test((x.error && x.error.code) || '')) ? db().ref(`push_tokens/${uid}/${lista[i][0]}`).remove() : null))
@@ -640,4 +640,4 @@ async function gerarAlertas(inst, fonteId, antigo, novo) {
 
 // Recursos federais (dono 11/12): transferências da União por ministério e convênios federais
 Object.assign(COMPARAR, require('./alertas-federais'))
-module.exports = { gerarAlertas, COMPARAR, SAUDE, areaDoOrgao, whatsapp, detalhesEmenda, linhasPix, detalhesConvenio, detalhesRecurso, lugarDoGasto }
+module.exports = { gerarAlertas, push, COMPARAR, SAUDE, areaDoOrgao, whatsapp, detalhesEmenda, linhasPix, detalhesConvenio, detalhesRecurso, lugarDoGasto }

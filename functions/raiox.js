@@ -414,7 +414,34 @@ async function apsGet(caminho) {
   if (!r.ok) throw new Error(`APS respondeu ${r.status}`)
   return r.json()
 }
+/** História mensal: [{ mes, esf, cobertura, acs }]. A fonte repete linha de alguns meses: cada cidade conta uma vez por mês. */
+async function serieAps(onde, comp) {
+  const de = `${Number(comp.slice(0, 4)) - 2}${comp.slice(4)}`, faixa = `${onde}&nuCompInicio=${de}&nuCompFim=${comp}`
+  const mesDe = (x) => { const t = String(x.nuComp || ''), m = t.match(/^(\d\d)\/(\d{4})$/); return m ? `${m[2]}-${m[1]}` : /^\d{6}$/.test(t) ? `${t.slice(0, 4)}-${t.slice(4)}` : null }
+  const porMes = (l) => { const o = {}; for (const x of Array.isArray(l) ? l : []) { const m = mesDe(x); if (m) (o[m] = o[m] || {})[x.coMunicipioIbge] = x } return o }
+  const [aps, acs] = [porMes(await apsGet(`/cobertura/aps?${faixa}`)), porMes(await apsGet(`/cobertura/acs?${faixa}`).catch(() => []))]
+  const cidades = Math.max(0, ...Object.values(aps).map((x) => Object.keys(x).length))
+  // mês em que faltou cidade daria uma queda que não existiu
+  return Object.keys(aps).sort().filter((m) => Object.keys(aps[m]).length >= cidades * 0.98).map((mes) => {
+    const l = Object.values(aps[mes]), a = Object.values(acs[mes] || {}), pop = l.reduce((s, x) => s + numAps(x.qtPopulacao), 0)
+    const cobertura = l.length === 1 ? numAps(l[0].qtCobertura) : pop ? r2((l.reduce((s, x) => s + Math.min(numAps(x.qtCapacidadeEquipe), numAps(x.qtPopulacao)), 0) / pop) * 100) : null
+    return { mes, esf: l.reduce((s, x) => s + numAps(x.qtEsf), 0), ...(cobertura != null ? { cobertura } : {}), ...(a.length >= cidades * 0.98 ? { acs: a.reduce((s, x) => s + numAps(x.qtAcsAtivoAb), 0) } : {}) }
+  })
+}
 const numAps = (v) => (typeof v === 'number' ? v : Number(String(v ?? '').replace(/,/g, '')) || 0)
+/** A mesma conta serve para o lugar do cliente e para a comparação com os outros (functions/comparar.js). */
+const somaAps = (l, k) => l.reduce((s, x) => s + numAps(x[k]), 0)
+function coberturaAps(l) {
+  if (!Array.isArray(l) || !l.length) return null
+  if (l.length === 1) return numAps(l[0].qtCobertura)
+  // cidade pequena pode ter equipe para mais gente do que mora nela: cada cidade conta no máximo a própria população
+  const pop = somaAps(l, 'qtPopulacao'), cap = l.reduce((s, x) => s + Math.min(numAps(x.qtCapacidadeEquipe), numAps(x.qtPopulacao)), 0)
+  return pop ? r2((cap / pop) * 100) : null
+}
+function coberturaAcs(l) {
+  const p = Array.isArray(l) && l.length ? somaAps(l, 'qtPopulacao') : 0
+  return p ? r2(Math.min(100, (somaAps(l, 'qtCoberturaAcsAb') / p) * 100)) : null
+}
 async function coletarAps(lugar) {
   const comps = (await apsGet('/data/competencias-cnes')).filter((c) => /^\d{6}$/.test(c)).sort().reverse()
   const coUf = String(lugar.codigo).slice(0, 2)
@@ -433,11 +460,14 @@ async function coletarAps(lugar) {
     const l = await apsGet(`/cobertura/acs?${onde}&nuCompInicio=${comp}&nuCompFim=${comp}`)
     if (Array.isArray(l) && l.length) { const s2 = (k) => l.reduce((s, x) => s + numAps(x[k]), 0); const p = s2('qtPopulacao'); acs = { ativos: s2('qtAcsAtivoAb'), pessoas_cobertas: s2('qtCoberturaAcsAb'), cobertura: p ? r2(Math.min(100, (s2('qtCoberturaAcsAb') / p) * 100)) : null } }
   } catch { /* sem agentes: segue com a cobertura das equipes */ }
+  // 23/12 (linha do tempo dos dados): 24 meses de equipes e agentes, para ver o que mudou junto com a vacina e os exames
+  let serie = null
+  try { serie = await serieAps(onde, comp) } catch { /* sem a história: segue com o mês atual */ }
   let nota = null
   try { nota = await coletarNotaAps(lugar) } catch { /* sem a nota do pagamento: segue com a cobertura */ }
-  const cobertura = linhasAps.length === 1 ? numAps(linhasAps[0].qtCobertura) : pop ? r2((cap / pop) * 100) : null
+  const cobertura = coberturaAps(linhasAps)
   return { valor: cobertura, unidade: '% da população coberta pela atenção primária', fonte: 'Ministério da Saúde · Relatório da APS', local: local(lugar),
-    competencia: `${comp.slice(0, 4)}-${comp.slice(4)}`, populacao: pop, pessoas_cobertas: cap, equipes, acs, nota,
+    competencia: `${comp.slice(0, 4)}-${comp.slice(4)}`, populacao: pop, pessoas_cobertas: cap, equipes, acs, nota, ...(serie && serie.length > 1 ? { serie } : {}),
     aviso: 'Cobertura estimada pelo Ministério: quantas pessoas as equipes de saúde da família e de atenção primária conseguem acompanhar.' }
 }
 
@@ -504,8 +534,8 @@ const FONTES_RAIOX = [
   { id: 'rx_vida', nome: 'Mulheres e crianças', intervaloDias: 30, coletar: coletarVida },
   { id: 'rx_doencas', nome: 'Outras doenças', intervaloDias: 7, coletar: coletarDoencas },
   { id: 'rx_cancer', nome: 'Câncer: tempo até o tratamento', intervaloDias: 30, coletar: coletarCancer },
-  { id: 'rx_aps', nome: 'Atenção primária: cobertura, equipes, agentes e nota do Ministério', intervaloDias: 30, coletar: coletarAps },
+  { id: 'rx_aps', nome: 'Atenção primária: cobertura, equipes, agentes e nota do Ministério', intervaloDias: 30, versao: '2026-12-23 história mensal', coletar: coletarAps },
   { id: 'rx_planos', nome: 'Planos de saúde e quem depende só do SUS', intervaloDias: 30, coletar: coletarPlanos },
 ]
 
-module.exports = { maesAdolescentes, faixaIdade, FONTES_RAIOX, coletarHospitais, coletarEstrutura, coletarProducao, coletarEvitaveis, coletarVida, coletarDoencas, coletarCancer, coletarPlanos, coletarAps, coletarNotaAps, resumirNotaAps, obitosAids, NOTAS, faixaTempo, CATEGORIAS, EVITAVEIS, partes }
+module.exports = { APS_URL: APS, coberturaAps, coberturaAcs, maesAdolescentes, faixaIdade, FONTES_RAIOX, coletarHospitais, coletarEstrutura, coletarProducao, coletarEvitaveis, coletarVida, coletarDoencas, coletarCancer, coletarPlanos, coletarAps, coletarNotaAps, resumirNotaAps, obitosAids, NOTAS, faixaTempo, CATEGORIAS, EVITAVEIS, partes }

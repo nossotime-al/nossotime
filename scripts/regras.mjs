@@ -856,6 +856,15 @@ const instituicoesExtensoes = {
     // "o que mudou desde a sua última visita": os números que a pessoa viu em cada quadro; cada um lê e grava só os seus
     visitas_dados: { $uid: { '.read': 'auth != null && auth.uid === $uid', $quadro: { '.write': 'auth != null && auth.uid === $uid', '.validate': "$quadro.matches(/^[a-z0-9_]{1,60}$/) && newData.child('dia').isString() && newData.child('dia').val().length <= 10",
       dia: {}, v: { $id: { '.validate': 'newData.isNumber()' } }, ant: { dia: { '.validate': 'newData.isString() && newData.val().length <= 10' }, v: { $id: { '.validate': 'newData.isNumber()' } }, $outro: { '.validate': false } }, $outro: { '.validate': false } } } },
+    // "A cobrança deu resultado?" (dono 23/12): cada um registra e vê só as próprias cobranças; não apaga (encerrar grava
+    // encerrada_em) nem troca o número cobrado. O resultado é conta do servidor (functions/porque.js).
+    cobrancas_dados: { $uid: { '.read': 'auth != null && auth.uid === $uid', $item: { '.write': 'auth != null && auth.uid === $uid && newData.exists()',
+      '.validate': "$item.length <= 60 && newData.hasChildren(['quadro', 'numero', 'nome', 'v0', 'dia', 'em']) && (!data.exists() || (newData.child('quadro').val() === data.child('quadro').val() && newData.child('numero').val() === data.child('numero').val() && newData.child('v0').val() === data.child('v0').val() && newData.child('dia').val() === data.child('dia').val()))",
+      quadro: { '.validate': 'newData.isString() && newData.val().matches(/^[a-z0-9_]{1,60}$/)' }, numero: { '.validate': 'newData.isString() && newData.val().matches(/^[a-z0-9_]{1,60}$/)' },
+      nome: { '.validate': 'newData.isString() && newData.val().length <= 160' }, nome_quadro: { '.validate': 'newData.isString() && newData.val().length <= 160' }, mostra0: { '.validate': 'newData.isString() && newData.val().length <= 40' },
+      v0: { '.validate': 'newData.isNumber()' }, dia: { '.validate': 'newData.isString() && newData.val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)' }, em: { '.validate': 'newData.isNumber()' }, prazo: { '.validate': 'newData.isNumber()' },
+      quem: { '.validate': 'newData.isString() && newData.val().length <= 120' }, org: { '.validate': 'newData.isString() && newData.val().length <= 80' }, encerrada_em: { '.validate': 'newData.isNumber()' }, $outro: { '.validate': false } } } },
+    cobrancas_resultado: { $uid: { '.read': 'auth != null && auth.uid === $uid' } },
     // Sugestão 22 (dono 14/12): metas da Prefeitura em cima dos dados públicos, uma por indicador. Todos que veem os Dados leem.
     // Prefeito, Vice, Gabinete do Prefeito, super secretaria e o dono põem metas de todas as pastas; o Secretário só da pasta
     // dele (org = a secretaria dele, em nucleos/{uid}/org) e não mexe na meta de outra pasta. Nunca se apaga: "tirar" grava tirada_em.

@@ -2,7 +2,9 @@
 const assert = require('node:assert')
 const fs = require('node:fs')
 const path = require('node:path')
-const { LEITURAS, JUNTAS, montar, prever, fmt, gravarLeituras } = require('./leitura')
+const { LEITURAS, JUNTAS, montar, prever, fmt, gravarLeituras, resumoDe } = require('./leitura')
+const { posicao, CAPITAIS } = require('./comparar')
+const { NOMES_UF } = require('./inep')
 const ler = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8')
 const fila = []
 const teste = (nome, fn) => fila.push([nome, fn])
@@ -108,6 +110,50 @@ teste('Coleta: grava a leitura, guarda o dia só quando algo mudou, usa a histó
   await gravarLeituras('mcz', { db: b.db, agora: t0 + 3 * dia })
   assert.equal(e.indicadores_leitura.educacao.numeros[0].id, 'reprovacao')
   assert.ok(!b.gravou.some((c) => /\/indicadores\//.test(c)), 'a leitura mexeu no dado coletado')
+})
+
+// "Bom ou ruim?" (dono 23/12): os 27 estados com a cobertura que o Ministério publicou em setembro de 2026
+const UF_APS = { 14: 100, 22: 99.51, 16: 98.29, 17: 97.98, 25: 97.23, 28: 95.76, 42: 94.31, 12: 93.45, 23: 92.38, 24: 92.31, 21: 91.74, 31: 91.74, 32: 90.35, 50: 90.1, 29: 89.32, 26: 88.99, 27: 88.21, 43: 87.57, 51: 86.01, 11: 85.49, 15: 85.03, 41: 85, 52: 78.58, 33: 77.21, 13: 75.88, 53: 75.79, 35: 66.71 }
+const comC = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => ['c' + k, v]))
+const APS_AL = { coletado_em: 1, competencia: '2026-09', valor: 88.21, equipes: { esf: 1080 }, serie: [80.39, 80.39, 80.37, 82.52, 88.32, 88.32, 88.46, 88.47, 88.48, 88.46, 88.49, 88.5, 88.54, 88.52, 88.52, 88.53, 88.42, 88.32, 88.29, 88.53, 88.29, 88.29, 88.32, 88.32, 88.21].map((cobertura, i) => ({ mes: `${2024 + Math.floor((i + 8) / 12)}-${String((i + 8) % 12 + 1).padStart(2, '0')}`, cobertura })) }
+const COMP = (v = UF_APS, ref = '2026-09') => ({ grupo: 'estados', local_codigo: '27', numeros: { datasus_rx_aps: { cobertura: { ref, v: comC(v) } } } })
+const lerAps = (comp) => acha(montar('datasus_rx_aps', { rx_aps: APS_AL }, { comp, lugar: { tipo: 'estado', codigo: '27' } }), 'cobertura')
+
+teste('Bom ou ruim: o número parado diz desde quando, e Alagoas aparece como último do Nordeste e 17º do Brasil', () => {
+  const n = lerAps(COMP())
+  assert.equal(`${n.curta.forte} ${n.curta.resto}`, 'Parado em 88,2% desde janeiro de 2025.'); assert.equal(n.curta.seta, 'igual')
+  assert.equal(n.compara.forte + n.compara.resto, 'Último lugar no Nordeste e 17º no Brasil. O melhor da região: Piauí, com 99,5%.')
+  assert.equal(n.compara.tom, 'ruim'); assert.equal(n.situacao, 'atencao')
+})
+teste('Bom ou ruim: sem o mesmo mês, sem o mesmo valor, sem toda a região ou de outro lugar, não compara', () => {
+  assert.equal(lerAps(COMP(UF_APS, '2026-08')).compara, undefined)
+  assert.equal(lerAps(COMP({ ...UF_APS, 27: 87 })).compara, undefined)
+  const { 22: _piaui, ...semPiaui } = UF_APS
+  assert.equal(lerAps(COMP(semPiaui)).compara, undefined)
+  assert.equal(lerAps({ ...COMP(), local_codigo: '26' }).compara, undefined)
+  assert.equal(lerAps(null).compara, undefined)
+})
+teste('Bom ou ruim: número que é bom quando cai inverte a ordem, e empate divide o mesmo lugar', () => {
+  assert.equal(Object.keys(CAPITAIS).length, 27); assert.ok(Object.keys(CAPITAIS).every((k) => NOMES_UF[k.slice(0, 2)]))
+  const v = Object.fromEntries(Object.keys(CAPITAIS).map((k, i) => [k, i + 1])), eu = '2704302', c = { ref: '2025', v: comC(v) }
+  const cai = posicao(c, 'capitais', eu, { valor: v[eu], bom: 'cai' }), sobe = posicao(c, 'capitais', eu, { valor: v[eu], bom: 'sobe' })
+  assert.equal(cai.br, v[eu]); assert.equal(sobe.br, 28 - v[eu]); assert.equal(cai.lider, 'São Luís')
+  const igual = posicao({ ref: '2025', v: comC(Object.fromEntries(Object.keys(v).map((k) => [k, 5]))) }, 'capitais', eu, { valor: 5, bom: 'sobe' })
+  assert.equal(igual.br, 1); assert.equal(igual.ultimo, false)
+  assert.equal(posicao(c, 'capitais', eu, { valor: v[eu] }), null)
+})
+teste('Explicação do toque: sem nada a dizer não existe, e nunca fala em falta de histórico', () => {
+  const l = montar('educacao', { educacao_inep: { coletado_em: 1, anos: { ideb: 2025 }, cidade: { ideb: { iniciais: 5.4 } } } })
+  assert.equal(l.numeros[0].curta, undefined)
+  const { m, d } = pni(10), b = montar('datasus_pni', { pni: d }, { extra: { pni_meses: m } }).numeros.find((n) => n.id === 'bcg')
+  assert.match(`${b.curta.forte} ${b.curta.resto}`, /^Caiu: estava em [\d,]+% em setembro de 2026\. Nesse ritmo, chega a [\d,]+% em dezembro de 2026\. A meta é 90%\.$/)
+  assert.ok(![...l.numeros, b].some((n) => n.curta && /hist[óo]ric|ainda/i.test(n.curta.resto)))
+})
+teste('Precisa de você hoje: o pior de cada dado, só o que pede ação, com a página e o cartão certos', () => {
+  const { m, d } = pni(10)
+  const r = resumoDe({ datasus_pni: montar('datasus_pni', { pni: d }, { extra: { pni_meses: m } }), datasus_rx_aps: montar('datasus_rx_aps', { rx_aps: APS_AL }, { comp: COMP(), lugar: { codigo: '27' } }), educacao: montar('educacao', { educacao_inep: { coletado_em: 1, anos: {}, cidade: { matriculas: 10 } } }) })
+  assert.deepEqual(r.map((i) => [i.quadro, i.pagina, i.abre, i.id]), [['datasus_pni', 'datasus2', 'pni', 'bcg'], ['datasus_rx_aps', 'datasus', 'rx_aps', 'cobertura']])
+  assert.equal(r[1].forte, 'Último lugar no Nordeste')
 })
 
 ;(async () => {

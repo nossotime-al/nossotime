@@ -1742,7 +1742,9 @@ teste('robô das escolas (INEP) guarda só o estado do cliente e lê cada tabela
   const src = ler('functions/inep.js')
   for (const k of ['ideb-e', 'ideb-m', 'rend-e', 'rend-m', 'tdi-e', 'tdi-m', 'mat'])
     assert.ok(src.includes(`umaVez(\`${k}-\${uf}\``), `${k}: tabela tem que ser lida uma vez só para a cidade e o estado`)
-  assert.match(src, /linhasDoZip\(f\.buf, undefined, lugar && doEstado\(lugar\)\)/, 'IDEB e indicadores têm que filtrar o estado na leitura')
+  // 23/12: a comparação entre capitais passa outro filtro (linhasDe); sem filtro próprio, vale sempre o do estado
+  assert.equal((src.match(/manter = lugar && doEstado\(lugar\)\) \{/g) || []).length, 2, 'o filtro do estado é o padrão')
+  assert.equal((src.match(/linhasDoZip\(f\.buf, undefined, manter\)/g) || []).length, 2, 'IDEB e indicadores têm que filtrar o estado na leitura')
   assert.match(src, /Tabela_Escola_\\d\{4\}\(_v\\d\+\)\?\\\.csv\$/, 'o Censo 2025 chama Tabela_Escola_2025_V2.csv')
   assert.match(src, /setTimeout\(\(\) => cache\.delete\(url\), 3 \* 60e3\)/, 'arquivo grande do INEP não pode ficar na memória a coleta inteira')
   let n = 0

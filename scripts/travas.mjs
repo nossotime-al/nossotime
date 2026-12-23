@@ -2363,7 +2363,10 @@ await import('../src/chamada/trava.mjs')
 // 23/12 (dono escolheu o Modelo A, "Frase primeiro"): a leitura no alto de cada dado, a cobrança e a pergunta.
 {
   const dt = ler('src/telas/DadosTela.tsx'), ld = ler('src/telas/LeituraDado.tsx'), ln = ler('src/lib/leituraDado.ts'), co = ler('functions/coleta.js'), le = ler('functions/leitura.js'), ia = ler('functions/ia.js')
-  trava('Dado inteligente: a frase, a pergunta e as linhas que abrem estão na página do dado', /<TopoLeitura \{\.\.\.doTopo\}/.test(dt) && /<Pergunte quadro=\{quadroLido\}/.test(dt) && /<LinhasQueAbrem raiz=\{quadroRef\}/.test(dt))
+  // dono 23/12, 14h09: "muito poluído, muita coisa pra ver". Escolheu o Modelo B: a página como sempre foi, e o resto só ao tocar
+  trava('Dado simples: a página do dado não ganha quadro no alto nem do lado; o resto abre no número tocado', /<LinhasQueAbrem raiz=\{quadroRef\}/.test(dt) && /<BotaoPerguntar quadro=\{quadroLido\}/.test(dt) && !/TopoLeitura|ld-corpo|<Pergunte /.test(dt) && /createPortal\(<Explica /.test(ld))
+  trava('Dado simples: nada de quadro dizendo que falta dado ou histórico', !/[Aa]inda não (tem|há)|[Aa]inda falta|sem história|histórico suficiente/.test(ld.replace(/\/\*[\s\S]*?\*\//g, '')) && /\{n\?\.curta && /.test(ld) && /\{n\?\.compara && /.test(ld))
+  trava('Dado simples: a lista mostra só o que é da área de quem vê', /<PrecisaDeVoce podeVer=\{\(p\) => FONTES\.some\(\(f\) => f\.id === p && vePara\(f, area\)\)\}/.test(dt) && /resumo\.filter\(\(i\) => podeVer\(i\.pagina\)\)/.test(ld))
   trava('Dado inteligente: a coleta refaz a leitura no fim, sem mexer no dado coletado e sem derrubar a coleta', /try \{\n    const l = await require\('\.\/leitura'\)\.gravarLeituras/.test(co) && !/`indicadores\/[^`]*`\)\.(set|update|remove)/.test(le))
   trava('Dado inteligente: a cobrança só sai no toque em "Confirmar e enviar", uma vez só', (ld.match(/criarItem\(/g) || []).length === 1 && (ld.match(/enviar\(\)/g) || []).length === 2 && /onClick=\{\(\) => void enviar\(\)\}/.test(ld) && /if \(travou\.current \|\| !pessoa\) return/.test(ld))
   trava('Dado inteligente: linha tocada só mostra a história do número quando nome e valor batem', /const iguais = l\.numeros\.filter\(\(n\) => valor\(n\)\)/.test(ln))
@@ -2371,6 +2374,20 @@ await import('../src/chamada/trava.mjs')
   trava('Dado inteligente: a tela não fala em IA nem em gasto', !/\bIA\b|\bGemini\b|cr[eé]dito/.test(ld.replace(/\/\*[\s\S]*?\*\//g, '')))
   const rg = JSON.parse(readFileSync(new URL('../firebase/database.rules.json', import.meta.url), 'utf8')).rules.instituicoes_extensoes.$inst
   trava('Dado inteligente: leitura e histórico só o servidor grava; a visita é de cada pessoa', ['indicadores_leitura', 'indicadores_historico'].every((k) => rg[k] && !JSON.stringify(rg[k]).includes('.write')) && rg.visitas_dados.$uid['.read'] === 'auth != null && auth.uid === $uid')
+}
+
+// 23/12 (dono escolheu A + C): linha do tempo dentro do dado e o placar "Minhas cobranças".
+{
+  const lt = ler('src/telas/LinhaDoTempo.tsx'), mc = ler('src/telas/MinhasCobrancas.tsx'), ld = ler('src/telas/LeituraDado.tsx'), cd = ler('src/lib/cobrancasDado.ts'), pq = ler('functions/porque.js'), app = ler('src/App.tsx')
+  const semNota = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
+  trava('Porquê: a tela diz que pista não é prova e nenhuma frase dá a causa como certa', /Pista não é prova/.test(lt) && !/por causa de|causado por/i.test(semNota(pq) + semNota(lt) + semNota(mc)))
+  trava('Porquê: o que mudou junto e o resultado da cobrança abrem dentro do número', /<OQueAconteceuJunto n=\{n\}/.test(ld) && /ADIANTOU\[c\.r\.estado\]/.test(ld))
+  trava('Cobrança com resultado: toda cobrança de um número entra no placar, também pelo "Mudar"', /await registrarCobranca\(item, dadoCobrado/.test(ld) && /if \(pre\.dado\) await registrarCobranca/.test(ler('src/telas/NovoItem.tsx')))
+  trava('Cobrança com resultado: o app só registra e encerra; quem mede é o servidor', !/cobrancas_resultado'[^)]*\), \{/.test(cd) && !/(set|update)\(base\('cobrancas_resultado/.test(cd) && /gravarPorques\(inst/.test(ler('functions/coleta.js')))
+  trava('Minhas cobranças: abre na tela toda, com Voltar e Sair, e está no menu', /&& !noCelularAgora\)\)\) \|\| cobrancasNaTelaToda/.test(app) && /href="#cobrancas"/.test(app) && /<span>Voltar<\/span>/.test(mc) && /<span>Sair<\/span>/.test(mc))
+  trava('Porquê e cobranças: a tela não fala em IA nem em gasto', !/\bIA\b|\bGemini\b|cr[eé]dito/.test(semNota(lt) + semNota(mc)))
+  const rg = JSON.parse(readFileSync(new URL('../firebase/database.rules.json', import.meta.url), 'utf8')).rules.instituicoes_extensoes.$inst
+  trava('Cobranças: cada pessoa só as próprias, sem apagar; o resultado só o servidor grava', rg.cobrancas_dados.$uid['.read'] === 'auth != null && auth.uid === $uid' && /newData\.exists\(\)/.test(rg.cobrancas_dados.$uid.$item['.write']) && !JSON.stringify(rg.cobrancas_resultado).includes('.write'))
 }
 
 // 23/12 (dono, com fotos): o Criar ficou só com o necessário, a pessoa é achada de 3 formas, os cartões do painel cabem em

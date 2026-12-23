@@ -6,9 +6,10 @@ import { BotoesAnalise } from './AnaliseIA'
 import { AJUDA } from '../lib/ajuda'
 import { dispositivoAgora } from '../lib/bloqueio'
 import { CabecaCtx, type ItemAberto } from './CabecaDado'
-import { LinhasQueAbrem, Pergunte, TopoLeitura, type QuemUsa } from './LeituraDado'
+import { BotaoPerguntar, LinhasQueAbrem, PrecisaDeVoce, type QuemUsa } from './LeituraDado'
 import { entrarCheia } from '../lib/telaCheia'
 import { saudeParaReabrir } from '../lib/voltaAnalise'
+import type { ItemResumo } from '../lib/leituraDado'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { onValue, ref } from 'firebase/database'
 import { auth, db, INST } from '../lib/firebase'
@@ -125,6 +126,9 @@ type EducacaoInep = { rede?: string; fonte?: string; coletado_em?: number; anos?
   escolas?: Record<string, EscolaInep>
   censo?: { ano: number; frequencia?: Record<'local' | 'estado' | 'brasil', Record<string, number>>; alfabetizacao?: Record<'local' | 'estado' | 'brasil', Record<string, number>> } }
 type Emendas = { total?: Soma; areas?: Record<string, Soma & { nome: string; emendas?: Emenda[] }>; anos?: number[]; fonte?: string; coletado_em?: number }
+
+/** "Atenção primária: quem tem equipe" vira "Atenção primária"; "Transferências: Saúde" vira "Saúde". */
+const nomeCurto = (t: string) => { const m = t.match(/^([^:]+): (.+)$/); return !m ? t : /^\p{Ll}/u.test(m[2]) ? m[1] : m[2] }
 
 const URL_ATUALIZAR = 'https://southamerica-east1-timeoperacao-eb6d2.cloudfunctions.net/atualizarDados'
 // Dono 11/12: "saúde vai ser a página 4 toda, se não caber coloca na 5 ... organize assunto por assunto".
@@ -453,7 +457,11 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
   const atual: string = fonte && FONTES.some((f) => f.id === fonte && !('breve' in f) && vePara(f, area)) ? fonte : 'ibge'
   const nomeFonte = FONTES.find((f) => f.id === atual)?.nome ?? ''
   const saude = atual === 'datasus' || atual === 'datasus2'
-  useEffect(() => { if (primeira.current) { primeira.current = false; return } setItemSaude(null) }, [atual])
+  // dono 23/12: vindo de "Precisa de você hoje", abre o cartão da Saúde e o número certos
+  const vindo = useRef<string | null>(null)
+  const [numero, setNumero] = useState<string | null>(null)
+  useEffect(() => { if (primeira.current) { primeira.current = false; return } setItemSaude(vindo.current); vindo.current = null }, [atual])
+  const abrirDaLista = (i: ItemResumo) => { if (i.pagina === atual) setItemSaude(i.abre ?? null); else vindo.current = i.abre ?? null; setNumero(i.id); ir('#dados/' + i.pagina) }
   // dono 22/12: um topo só. O cartão aberto (Saúde aqui; Transferências, Convênios e Benefícios pelo CabecaDado) troca o nome e o Voltar
   const [itemFederal, setItemFederal] = useState<ItemAberto | null>(null)
   const [lugarAnalise, setLugarAnalise] = useState<HTMLElement | null>(null)
@@ -595,8 +603,9 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
     const dados = { sim: so, sinasc: nv, siscan: sc2 }[k]
     return dados === undefined ? aguarda : 'dados coletados'
   }
-  // Modelo A (dono 23/12): a frase, o que mudou, a previsão, a cobrança e a pergunta usam o mesmo nome de quadro da análise do time
+  // dono 23/12: o que abre no toque, a cobrança e a pergunta usam o mesmo nome de quadro da análise do time
   const quadroLido = saude && itemSaude ? 'datasus_' + itemSaude : atual
+  const fontesDaLista = FONTES.filter((f) => vePara(f, area))
   const inteligente = !lista && atual !== 'metas' && quem.eu
   const fonteAtual = FONTES.find((f) => f.id === atual)
   const doTopo = { quadro: quadroLido, nomeQuadro: nomeSaude || nomeFonte, areaQuadro: (fonteAtual && 'areas' in fonteAtual ? fonteAtual.areas[0] : null) as string | null, area, quem: { ...quem, areaDoOrgao }, ir }
@@ -605,7 +614,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
     <div className="dp-tela dp-toda dp-unica">
       <header className="dp-cab">
         <button className="dp-bt dp-voltar" onClick={aberto ? aberto.voltar : voltar} title={aberto ? `Voltar para ${nomeFonte}` : 'Voltar'}><Icone n="voltar" t={19} /><span>Voltar</span></button>
-        <div className="dp-cab-t dp-cab-unica"><div className="dp-cab-tx"><b>{aberto ? aberto.nome.replace(/^[^:]+: /, '') : lista ? 'Dados públicos' : nomeFonte}<Ajuda chave="dados" /></b><span>{aberto ? `${nomeFonte} · ` : ''}{local}</span></div></div>
+        <div className="dp-cab-t dp-cab-unica"><div className="dp-cab-tx"><b>{aberto ? nomeCurto(aberto.nome) : lista ? 'Dados públicos' : nomeFonte}<Ajuda chave="dados" /></b><span>{aberto ? `${nomeFonte} · ` : ''}{local}</span></div></div>
         {/* dono 16/12: "todo painel tem que ter análise, mesmo que os números sejam fixos": Metas e a página da Saúde também.
             Dono 22/12: a análise é um botão só, no topo (antes era uma faixa que repetia a mesma informação do botão).
             Transferências, Convênios e Benefícios põem a deles aqui pelo CabecaDado. */}
@@ -614,6 +623,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
           {saude && itemSaude && <BotoesAnalise key={itemSaude} quadro={'datasus_' + itemSaude} nomeQuadro={nomeSaude} area={area} ir={ir} />}</>}
         </div>
         <div className="dp-cab-acoes">
+          {inteligente && <BotaoPerguntar quadro={quadroLido} nomeQuadro={nomeSaude || nomeFonte} area={area} />}
           {!lista && <><button className={'dp-bt' + (atualizando.startsWith('Buscando') ? ' girando' : '')} onClick={() => void atualizar()} aria-label="Atualizar agora" title={'Atualizar agora. ' + AJUDA['atualizar-dados']}><Icone n="atualizar" t={19} /></button>
           <BotaoRelatorioTela classe="dp-bt dp-rel" rotulo={<Icone n="documento" t={19} />} alvo={() => quadroRef.current} titulo={`Dados públicos · ${nomeFonte}`} sub={`${local}${area ? ' · área da secretaria' : ''}`} />
           {(podePlano || podeMetas) && FONTES.some((f) => f.id === atual) && <PorNoPlano fonte={{ id: atual, nome: nomeFonte }} resumo={statusDe(atual)} />}</>}
@@ -621,8 +631,9 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
         </div>
       </header>
       {atualizando && <p className="dp-atualizando" role="status">{atualizando}</p>}
-      {lista && <div className="dp-grade">
-        {FONTES.filter((f) => vePara(f, area)).map((f) => {
+      {lista && <PrecisaDeVoce podeVer={(p) => FONTES.some((f) => f.id === p && vePara(f, area))} abrir={abrirDaLista} total={fontesDaLista.length}>
+        <div className="dp-grade">
+        {fontesDaLista.map((f) => {
           const breve = 'breve' in f
           return (
             <button key={f.id} className={'dp-quadro' + (breve ? ' off' : '')} disabled={breve} onClick={() => ir('#dados/' + f.id)}>
@@ -631,10 +642,10 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
             </button>
           )
         })}
-      </div>}
+      </div>
+      </PrecisaDeVoce>}
       {!aberto && avisos}
-      {inteligente && !itemFederal && <TopoLeitura {...doTopo} abrirItem={saude && !itemSaude ? (k) => setItemSaude(k) : undefined} />}
-      {!lista && <div className={inteligente ? 'ld-corpo' : undefined}><div ref={quadroRef} className="dp-conteudo">
+      {!lista && <><div ref={quadroRef} className="dp-conteudo">
       {atual === 'metas' && <PainelMetas dados={dadosMetas} area={area} pode={podeMetas} governo={lugar?.tipo === 'estado'} abrir={(p) => ir('#dados/' + p)} />}
       {atual === 'ibge' && <><PainelPerfil pf={pf} lugar={lugar} /><PainelIbge lugar={lugar} alfa={alfa} /></>}
       {atual === 'educacao' && <PainelEducacao ed={ed} />}
@@ -749,9 +760,8 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
       {atual === 'seguranca' && <PainelSeguranca d={sg} local={lugar?.tipo === 'estado' ? 'Governo do Estado' : `Prefeitura de ${lugar?.nome || nomeOrg}`} />}
       {atual === 'compras' && <PainelCompras d={cc} area={area} governo={lugar?.tipo === 'estado'} local={lugar?.nome || nomeOrg} />}
       </div>
-        {inteligente && <Pergunte quadro={quadroLido} area={area} />}
-        {inteligente && <LinhasQueAbrem raiz={quadroRef} {...doTopo} />}
-      </div>}
+        {inteligente && <LinhasQueAbrem raiz={quadroRef} {...doTopo} numero={numero} abriu={() => setNumero(null)} />}
+      </>}
     </div>
     </CabecaCtx.Provider>
   )

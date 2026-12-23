@@ -11,7 +11,7 @@
  * Os nomes das colunas são achados pelo cabeçalho (o INEP muda a linha do cabeçalho de um ano para outro).
  * O código INEP da escola (ID_ESCOLA / CO_ENTIDADE) é a chave: liga depois às escolas da inspeção do Time em Campo.
  */
-const AdmZip = require('adm-zip')
+const zip = (buf) => new (require('adm-zip'))(buf) // só quando abre um arquivo: quem usa as contas daqui (functions/comparar.js) não precisa da biblioteca
 
 const INEP = 'https://download.inep.gov.br'
 const cache = new Map()
@@ -52,7 +52,7 @@ function folhaDaAba(z, aba) {
 }
 /** Linhas (arrays de texto) da primeira planilha de um .xlsx (ou da aba cujo nome bate com `aba`). */
 function lerXlsx(buf, manter, aba) {
-  const z = new AdmZip(buf)
+  const z = zip(buf)
   const ss = z.getEntry('xl/sharedStrings.xml')
   const textos = ss ? [...ss.getData().toString('utf8').matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) => xml([...m[1].matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map((t) => t[1]).join(''))) : []
   const folha = aba ? folhaDaAba(z, aba) : z.getEntries().find((e) => /^xl\/worksheets\/sheet\d*\.xml$/.test(e.entryName))
@@ -72,7 +72,7 @@ function lerXlsx(buf, manter, aba) {
 }
 /** Abre o zip e lê a primeira planilha (.xlsx) ou o csv que bater com o filtro. */
 function linhasDoZip(buf, filtro = /\.(xlsx|csv)$/i, manter) {
-  const z = new AdmZip(buf)
+  const z = zip(buf)
   const e = z.getEntries().filter((x) => filtro.test(x.entryName) && !/^__MACOSX/.test(x.entryName)).sort((a, b) => b.header.size - a.header.size)[0]
   if (!e) return []
   if (/\.xlsx$/i.test(e.entryName)) return lerXlsx(e.getData(), manter)
@@ -96,6 +96,8 @@ const doEstado = (lugar) => {
   const cod = String(lugar.codigo || '').slice(0, 2), uf = String(lugar.uf || '').toUpperCase()
   return (linha) => linha.some((c) => { const t = String(c ?? '').trim(); return (uf && t.toUpperCase() === uf) || (/^\d{7,8}$/.test(t) && t.startsWith(cod)) || t === NOMES_UF[cod] })
 }
+/** Só as linhas destas cidades (códigos de 7 números): a comparação entre as capitais lê o Brasil sem guardar o Brasil. */
+const linhasDe = (cods) => { const c = new Set(cods); return (linha) => linha.some((x) => c.has(String(x ?? '').trim())) }
 /** Acha a linha do cabeçalho (a que tem a coluna-chave) e devolve objetos { COLUNA: valor }. */
 function tabela(linhas, chave) {
   const i = linhas.findIndex((l) => l && l.some((c) => chave.test(String(c || '').trim())))
@@ -113,27 +115,27 @@ const col = (o, re) => { const k = Object.keys(o).find((x) => re.test(x)); retur
 
 /* ------------------------------------------------------------------ IDEB */
 const ETAPAS = [['anos_iniciais', 'iniciais'], ['anos_finais', 'finais'], ['ensino_medio', 'medio']]
-async function ideb(nivel, lugar) {
+async function ideb(nivel, lugar, manter = lugar && doEstado(lugar)) {
   const out = {}
   for (const [arq, etapa] of ETAPAS) {
     const f = await primeiro((a) => [`${INEP}/ideb/resultados/divulgacao_${arq}_${nivel}_${a}.zip`, `${INEP}/educacao_basica/portal_ideb/planilhas_para_download/${a}/divulgacao_${arq}_${nivel}_${a}.zip`], anosRecentes(new Date().getFullYear() - 1, 5).filter((a) => a % 2 === 1))
     if (!f) continue
     const chave = nivel === 'escolas' ? /^ID_ESCOLA$|^CO_ENTIDADE$/i : /^CO_MUNICIPIO$/i
-    out[etapa] = { ano: f.ano, linhas: tabela(linhasDoZip(f.buf, undefined, lugar && doEstado(lugar)), chave) }
+    out[etapa] = { ano: f.ano, linhas: tabela(linhasDoZip(f.buf, undefined, manter), chave) }
   }
   return out
 }
 const notaIdeb = (o, ano) => num(col(o, new RegExp(`^VL_OBSERVADO_${ano}$`))) ?? num(col(o, /^VL_OBSERVADO_\d{4}$/))
 
 /* ------------------------------------------------------------------ taxas de rendimento e distorção */
-async function indicador(tipo, nivel, lugar) {
+async function indicador(tipo, nivel, lugar, manter = lugar && doEstado(lugar)) {
   const N = nivel === 'escolas' ? 'escolas' : 'municipios'
   const f = await primeiro((a) => tipo === 'rend'
     ? [`${INEP}/informacoes_estatisticas/indicadores_educacionais/${a}/tx_rend_${N}_${a}.zip`]
     : [`${INEP}/informacoes_estatisticas/indicadores_educacionais/${a}/TDI_${a}_${N.toUpperCase()}.zip`, `${INEP}/informacoes_estatisticas/indicadores_educacionais/${a}/tdi_${N}_${a}.zip`], anosRecentes())
   if (!f) return null
   const chave = nivel === 'escolas' ? /^CO_ENTIDADE$|^ID_ESCOLA$/i : /^CO_MUNICIPIO$/i
-  return { ano: f.ano, linhas: tabela(linhasDoZip(f.buf, undefined, lugar && doEstado(lugar)), chave) }
+  return { ano: f.ano, linhas: tabela(linhasDoZip(f.buf, undefined, manter), chave) }
 }
 /** Taxas do ensino fundamental e médio: 1_CAT = aprovação, 2_CAT = reprovação, 3_CAT = abandono. */
 const rendimento = (o) => o && ({
@@ -179,6 +181,9 @@ function infraDaEscola(o) {
 
 /* ------------------------------------------------------------------ montar para um lugar */
 const ehDaRede = (dep, rede) => new RegExp(rede === 'estadual' ? 'estadual' : 'municipal', 'i').test(String(dep || ''))
+/** Linha da rede inteira (não só a urbana ou a rural). */
+const daRedeToda = (o, rede) => ehDaRede(col(o, /^REDE$|^NO_DEPENDENCIA$/), rede) && !/urbana|rural/i.test(String(col(o, /^NO_LOCALIZACAO$|^LOCALIZACAO$/) || 'total'))
+const daRede = (linhas, cod, rede) => (linhas || []).filter((o) => String(col(o, /^CO_MUNICIPIO$/) || '') === String(cod) && daRedeToda(o, rede))
 const filtroLocal = (lugar) => (o) => {
   const m = String(col(o, /^CO_MUNICIPIO$/) || '')
   return lugar.tipo === 'estado' ? (m.slice(0, 2) === lugar.codigo || String(col(o, /^SG_UF$/) || '') === lugar.uf) : m === lugar.codigo
@@ -193,11 +198,11 @@ const NOMES_UF = { 11: 'Rondônia', 12: 'Acre', 13: 'Amazonas', 14: 'Roraima', 1
   35: 'São Paulo', 41: 'Paraná', 42: 'Santa Catarina', 43: 'Rio Grande do Sul', 50: 'Mato Grosso do Sul', 51: 'Mato Grosso', 52: 'Goiás', 53: 'Distrito Federal' }
 const semAc = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
 const ETAPAS_TURMA = [['infantil', 'ED_INF'], ['creche', 'CRE'], ['pre', 'PRE'], ['fundamental', 'FUN'], ['iniciais', 'FUN_AI'], ['finais', 'FUN_AF'], ['medio', 'MED']]
-async function indicadorTurma(tipo, uf) {
+async function indicadorTurma(tipo, uf, manter) {
   const D = `${INEP}/informacoes_estatisticas/indicadores_educacionais`
   const f = await primeiro((a) => uf ? [`${D}/${a}/${tipo}_${a}_BRASIL_REGIOES_UFS.zip`, `${D}/${a}/${tipo}_${a}_BRASIL_REGIOES_UF.zip`] : [`${D}/${a}/${tipo}_${a}_MUNICIPIOS.zip`], anosRecentes(new Date().getFullYear(), 4))
   if (!f) return null
-  return { ano: f.ano, linhas: tabela(linhasDoZip(f.buf, /\.(xlsx|csv)$/i), uf ? /^UNIDGEO$/i : /^CO_MUNICIPIO$/i) }
+  return { ano: f.ano, linhas: tabela(linhasDoZip(f.buf, /\.(xlsx|csv)$/i, manter), uf ? /^UNIDGEO$/i : /^CO_MUNICIPIO$/i) }
 }
 /** Valores de uma linha por etapa: ATU e HAD usam _CAT_0; AFD usa _CAT_1 (grupo 1, formação adequada). */
 function etapasDaLinha(o, tipo) {
@@ -281,7 +286,7 @@ async function coletarInep(lugar) {
     for (const [k] of INFRA) if (inf[k] != null) { const t = (infra[k] ||= { com: 0, consideradas: 0 }); t.consideradas++; if (inf[k]) t.com++ }
   }
   // cidade (ou estado): linha da rede municipal (ou estadual), localização total
-  const linhaRede = (linhas) => (linhas || []).filter(daqui).filter((o) => ehDaRede(col(o, /^REDE$|^NO_DEPENDENCIA$/), rede) && !/urbana|rural/i.test(String(col(o, /^NO_LOCALIZACAO$|^LOCALIZACAO$/) || 'total')))
+  const linhaRede = (linhas) => (linhas || []).filter(daqui).filter((o) => daRedeToda(o, rede))
   const cidadeIdeb = {}
   for (const [etapa, d] of Object.entries(idebMun)) {
     const l = linhaRede(d.linhas)
@@ -307,4 +312,4 @@ async function coletarInep(lugar) {
   }
 }
 
-module.exports = { indicador, doEstado, umaVez, coletarTurma, etapasDaLinha, linhaTurma, NOMES_UF, coletarInep, lerXlsx, tabela, rendimento, distorcao, num, infraDaEscola, INFRA, baixar, primeiro, col, INEP }
+module.exports = { ideb, daRede, notaIdeb, indicadorTurma, linhasDe, indicador, doEstado, umaVez, coletarTurma, etapasDaLinha, linhaTurma, NOMES_UF, coletarInep, lerXlsx, tabela, rendimento, distorcao, num, infraDaEscola, INFRA, baixar, primeiro, col, INEP }

@@ -560,7 +560,8 @@ async function perguntaDado(u, inst, org, quadro, pedido, corpo) {
   const [lugar, leitura] = (await Promise.all([base.child('indicadores/lugar').get(), base.child(`indicadores_leitura/${quadro}`).get()])).map((s) => s.val() || {})
   const dados = await dadosDoQuadro(base, QUADROS[quadro], area, quadro)
   if (Object.values(dados).every((d) => d.sem_dado)) throw Object.assign(new Error('Este dado ainda não foi coletado. Assim que chegar, dá para perguntar.'), { codigo: 409 })
-  const contas = (Array.isArray(leitura.numeros) ? leitura.numeros : []).slice(0, 40).map((n) => ({ nome: n.nome, valor: n.mostra, referente_a: n.ref, meta: n.meta_mostra, antes: n.antes && `${n.antes.mostra} (${n.antes.ref})`, previsao: n.prev && n.prev.mostra ? `${n.prev.mostra} ${n.prev.quando}` : undefined }))
+  const contas = (Array.isArray(leitura.numeros) ? leitura.numeros : []).slice(0, 40).map((n) => ({ nome: n.nome, valor: n.mostra, referente_a: n.ref, meta: n.meta_mostra, antes: n.antes && `${n.antes.mostra} (${n.antes.ref})`, previsao: n.prev && n.prev.mostra ? `${n.prev.mostra} ${n.prev.quando}` : undefined,
+    piora: leitura.porque && leitura.porque[n.id] ? { o_que: leitura.porque[n.id].frase, mudou_junto: Object.values(leitura.porque[n.id].pistas || {}).map((p) => `${p.nome}: ${p.diz} (${p.forca === 'nao' ? 'não explica' : 'pista ' + p.forca})`) } : undefined }))
   const antes = (Array.isArray(corpo.antes) ? corpo.antes : []).slice(-3).map((x) => ({ pergunta: String((x && x.pergunta) || '').slice(0, 300), resposta: String((x && x.resposta) || '').slice(0, 600) }))
   const partes = [{ text: [
     REGRAS_TEXTO,
