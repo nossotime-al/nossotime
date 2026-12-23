@@ -3,7 +3,7 @@ import { Icone } from '../icones'
 import { diaCurto, useLeitura } from '../lib/leituraDado'
 import { useMinhasCobrancas, type EstadoCobranca, type MinhaCobranca } from '../lib/cobrancasDado'
 import { DeuResultado, OQueAconteceuJunto, Selo } from './LinhaDoTempo'
-import { Folha, type QuemUsa } from './LeituraDado'
+import { FolhaNumero, type QuemUsa } from './LeituraDado'
 import './dados-publicos.css'
 
 /* Modelo C "Placar das cobranças" (dono 23/12): tudo o que a pessoa cobrou a partir de um dado público e no que deu. */
@@ -32,7 +32,7 @@ export function MinhasCobrancas({ quem, area, ir, voltar, sair }: { quem: QuemUs
       </header>
       {!todas ? <p className="dica">Carregando…</p> : !todas.length ? (
         <><h2 className="mc-t">Você ainda não cobrou nenhum número dos dados públicos.</h2>
-          <p className="dica">Abra um dado, toque no número e use a "Cobrança pronta". Aqui aparece se ela deu resultado.</p>
+          <p className="dica">Abra um dado, toque no número e use "Cobrar". Aqui aparece se ela deu resultado.</p>
           <div className="ld-bts"><button className="ld-bt" onClick={() => ir('#dados')}>Abrir os dados públicos</button></div></>
       ) : <>
         <h2 className="mc-t">{!abertas.length ? 'Nenhuma cobrança aberta.' : !medidas ? `${abertas.length === 1 ? 'Sua cobrança espera' : `Suas ${abertas.length} cobranças esperam`} dado novo para mostrar o resultado.` : <>{abertas.length === 1 ? (boas ? 'Sua cobrança deu resultado.' : ruins ? '' : 'Sua cobrança ainda não mudou o número.') : `Das suas ${abertas.length} cobranças, ${boas === 0 ? 'nenhuma deu resultado ainda' : boas === 1 ? '1 deu resultado' : `${boas} deram resultado`}.`} {ruins > 0 && <em>{ruins === 1 ? 'Uma piorou e pede nova cobrança.' : `${ruins} pioraram e pedem nova cobrança.`}</em>}</>}</h2>
@@ -63,7 +63,7 @@ function Detalhe({ c, quem, area, ir }: { c: MinhaCobranca; quem: QuemUsa; area:
     <div className="mc-det">
       <DeuResultado c={c} ir={ir} placar cobrar={n ? () => setNova(true) : undefined} />
       {n && q && <OQueAconteceuJunto n={n} q={q} dia={c.dia} />}
-      {nova && n && <Folha n={n} l={l} fechar={() => setNova(false)} ctx={{ ...quem, quadro: c.quadro, nomeQuadro: c.nome_quadro ?? '', areaQuadro: c.quadro.startsWith('datasus') ? 'saude' : 'educacao', areaPedido: area, fonte: n.fonte ?? l!.fonte, ir }} />}
+      {nova && n && <FolhaNumero cobrando n={n} l={l ?? null} fechar={() => setNova(false)} ctx={{ ...quem, quadro: c.quadro, nomeQuadro: c.nome_quadro ?? '', areaQuadro: c.quadro.startsWith('datasus') ? 'saude' : 'educacao', areaPedido: area, fonte: n.fonte ?? l!.fonte, ir }} />}
     </div>
   )
 }

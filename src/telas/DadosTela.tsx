@@ -6,9 +6,10 @@ import { BotoesAnalise } from './AnaliseIA'
 import { AJUDA } from '../lib/ajuda'
 import { dispositivoAgora } from '../lib/bloqueio'
 import { CabecaCtx, type ItemAberto } from './CabecaDado'
-import { LinhasQueAbrem, Pergunte, TopoLeitura, type QuemUsa } from './LeituraDado'
+import { BotaoPerguntar, LinhasQueAbrem, PrecisaDeVoce, type QuemUsa } from './LeituraDado'
 import { entrarCheia } from '../lib/telaCheia'
 import { saudeParaReabrir } from '../lib/voltaAnalise'
+import type { ItemResumo } from '../lib/leituraDado'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { onValue, ref } from 'firebase/database'
 import { auth, db, INST } from '../lib/firebase'
@@ -42,6 +43,7 @@ import { PainelFrota, statusFrota, type FrotaDados } from './Frota'
 import { PainelArrecadacao, statusArrecadacao, type ArrecadacaoDados } from './Arrecadacao'
 import { PainelImpostosComparados, statusImpostosComparados, type ImpostosComparadosDados } from './ImpostosComparados'
 import { PainelProgramasAbertos, statusProgramasAbertos, type ProgramasAbertosDados } from './ProgramasAbertos'
+import { PainelOficial, statusOficial, type DadosOficiais } from './PainelOficial'
 import { PainelConvivencia, statusConvivencia, type ConvivenciaDados } from './Convivencia'
 import { PainelCreditoRural, statusCreditoRural, type CreditoRuralDados } from './CreditoRural'
 import { PainelAgriculturaFamiliar, statusAgriculturaFamiliar, type AgriculturaFamiliarDados } from './AgriculturaFamiliar'
@@ -90,7 +92,7 @@ import { PainelIfgf, statusIfgf, type IfgfDados } from './Ifgf'
 import { EstruturaMunic, statusEstrutura, type EstruturaDados } from './EstruturaMunic'
 import { PainelFavelas, statusFavelas, type FavelasDados, PainelSaneamento, statusSaneamento, type SaneamentoDados, PainelPrecarios, statusPrecarios, type PrecariosDados } from './CensoMoradia'
 import { PainelMcmv, statusMcmv, type McmvDados } from './Mcmv'
-import { PainelCvli, statusCvli, type CvliBairros } from './CvliBairros'
+import { PainelCvli, statusCvli, type CvliBairros, type PopulacaoBairros } from './CvliBairros'
 import './dados-publicos.css'
 
 /*
@@ -125,9 +127,22 @@ type EducacaoInep = { rede?: string; fonte?: string; coletado_em?: number; anos?
   censo?: { ano: number; frequencia?: Record<'local' | 'estado' | 'brasil', Record<string, number>>; alfabetizacao?: Record<'local' | 'estado' | 'brasil', Record<string, number>> } }
 type Emendas = { total?: Soma; areas?: Record<string, Soma & { nome: string; emendas?: Emenda[] }>; anos?: number[]; fonte?: string; coletado_em?: number }
 
+/** "Atenção primária: quem tem equipe" vira "Atenção primária"; "Transferências: Saúde" vira "Saúde". */
+const nomeCurto = (t: string) => { const m = t.match(/^([^:]+): (.+)$/); return !m ? t : /^\p{Ll}/u.test(m[2]) ? m[1] : m[2] }
+
 const URL_ATUALIZAR = 'https://southamerica-east1-timeoperacao-eb6d2.cloudfunctions.net/atualizarDados'
 // Dono 11/12: "saúde vai ser a página 4 toda, se não caber coloca na 5 ... organize assunto por assunto".
 // Saúde vem primeiro (página 4: rede e atendimento; página 5: mulheres, crianças e doenças), depois as outras fontes.
+/** Páginas que usam a tela comum: título, de onde vem e de quanto em quanto tempo sai. */
+const OFICIAIS: Record<string, { titulo: string; sub: string; quando: string }> = {
+  denguebairros: { titulo: 'Dengue por distrito e bairro', sub: 'boletim das arboviroses da Prefeitura', quando: 'toda semana' },
+  samu: { titulo: 'SAMU e violência (Secretaria de Saúde)', sub: 'boletins e relatório da Secretaria de Estado da Saúde', quando: 'toda semana' },
+  gastoaluno: { titulo: 'Gasto por aluno e Fundeb (SIOPE)', sub: 'o que a rede declarou ao FNDE', quando: 'toda semana' },
+  atendsuas: { titulo: 'Atendimentos de CRAS, CREAS e Centro POP', sub: 'Registro Mensal de Atendimentos do MDS, unidade por unidade', quando: 'uma vez por ano' },
+  armas: { titulo: 'Armas registradas, furtadas e apreendidas', sub: 'SINARM, da Polícia Federal', quando: 'toda semana' },
+  acidentes: { titulo: 'Acidentes de trânsito por bairro', sub: 'todas as vias, base nacional da Senatran (RENAEST)', quando: 'uma vez por mês' },
+  bairros: { titulo: 'População por bairro', sub: 'Observatório da Cidade, da Prefeitura', quando: 'toda semana' },
+}
 const FONTES = [
   // Sugestão 22 (dono escolheu a opção A, 14/12): metas da Prefeitura, primeiro quadro da grade. Não vira página do painel.
   { id: 'metas', nome: 'Metas', icone: 'alvo' },
@@ -142,6 +157,8 @@ const FONTES = [
   { id: 'srag', nome: 'Síndrome respiratória grave (SRAG)', icone: 'saude', areas: ['saude'], assunto: 'Saúde' },
   // Mapa da gestão (21/12): Farmácia Popular e Dignidade Menstrual (por estado)
   { id: 'farmacia', nome: 'Farmácia Popular', icone: 'saude', areas: ['saude'], assunto: 'Saúde' },
+  { id: 'denguebairros', nome: 'Dengue por distrito e bairro', icone: 'saude', areas: ['saude'], assunto: 'Saúde' },
+  { id: 'samu', nome: 'SAMU e violência (Secretaria de Saúde)', icone: 'saude', areas: ['saude'], assunto: 'Saúde' },
   // Educação. Sugestão 25 (dono escolheu a opção A, 15/12): gasto com educação (mínimo dos 25% e Fundeb) e merenda do PNAE
   { id: 'educacao', nome: 'Educação (INEP)', icone: 'escolas', areas: ['educacao'], assunto: 'Educação' },
   { id: 'educmerenda', nome: 'Educação e merenda', icone: 'livro', areas: ['educacao'], assunto: 'Educação' },
@@ -151,6 +168,7 @@ const FONTES = [
   { id: 'enem', nome: 'ENEM por escola', icone: 'escolas', areas: ['educacao'], assunto: 'Educação' },
   // Mapa da gestão (20/12): VAAR do Fundeb, condições e valor.
   { id: 'vaar', nome: 'VAAR do Fundeb', icone: 'dinheiro', areas: ['educacao'], assunto: 'Educação' },
+  { id: 'gastoaluno', nome: 'Gasto por aluno e Fundeb (SIOPE)', icone: 'dinheiro', areas: ['educacao'], assunto: 'Educação' },
   // Assistência social. Secretário vê só a pasta dele (dono 11/12); Prefeito, Governador, Gabinete e super secretaria veem tudo
   { id: 'assistencia', nome: 'Assistência Social', icone: 'equipe', areas: ['assistencia-social'], assunto: 'Assistência social' },
   { id: 'convivencia', nome: 'Serviço de convivência dos CRAS', icone: 'equipe', areas: ['assistencia-social'], assunto: 'Assistência social' },
@@ -160,6 +178,7 @@ const FONTES = [
   { id: 'ivs', nome: 'Vulnerabilidade social (IVS) e IDHM', icone: 'equipe', areas: ['assistencia-social'], assunto: 'Assistência social' },
   { id: 'fome', nome: 'Insegurança alimentar', icone: 'equipe', areas: ['assistencia-social'], assunto: 'Assistência social' },
   { id: 'beneficios', nome: 'Benefícios federais', icone: 'equipe', areas: ['assistencia-social', 'educacao', 'agricultura'], assunto: 'Assistência social' },
+  { id: 'atendsuas', nome: 'Atendimentos de CRAS, CREAS e Centro POP', icone: 'equipe', areas: ['assistencia-social'], assunto: 'Assistência social' },
   // Sugestão 27 (dono escolheu a opção A, 15/12): segurança pública do Sinesp, as vidas primeiro. Gabinete e Segurança.
   { id: 'seguranca', nome: 'Segurança pública', icone: 'escudo', areas: ['seguranca-publica'], assunto: 'Segurança' },
   // Item 4 da varredura (dono aprovou 16/12): mortes violentas por bairro de Maceió (boletim mensal da SSP-AL). Gabinete e Segurança.
@@ -169,6 +188,7 @@ const FONTES = [
   { id: 'guarda', nome: 'Guarda municipal e estrutura', icone: 'escudo', areas: ['seguranca-publica'], assunto: 'Segurança' },
   // Mapa da gestão (20/12): Anuário Brasileiro de Segurança Pública (FBSP)
   { id: 'anuario', nome: 'Anuário de Segurança Pública (FBSP)', icone: 'escudo', areas: ['seguranca-publica'], assunto: 'Segurança' },
+  { id: 'armas', nome: 'Armas registradas, furtadas e apreendidas', icone: 'escudo', areas: ['seguranca-publica'], assunto: 'Segurança' },
   // Dinheiro que chega (recursos federais e do Estado, dono 11/12)
   { id: 'emendas', nome: 'Emendas parlamentares', icone: 'dinheiro', assunto: 'Dinheiro que chega' },
   // Item 3 da varredura (dono aprovou 16/12): emendas PIX (Transferegov), plano de ação, pago e prestação de contas. Todos veem; o secretário só a área dele.
@@ -220,6 +240,7 @@ const FONTES = [
   { id: 'transito', nome: 'Mortes no trânsito', icone: 'alerta', areas: ['transporte', 'seguranca-publica'], assunto: 'Mobilidade' },
   // Mapa da gestão (dono 20/12): acidentes nas rodovias federais (PRF, dados abertos)
   { id: 'rodovias', nome: 'Acidentes nas rodovias federais', icone: 'alerta', areas: ['transporte', 'seguranca-publica'], assunto: 'Mobilidade' },
+  { id: 'acidentes', nome: 'Acidentes de trânsito por bairro', icone: 'alerta', areas: ['transporte', 'seguranca-publica'], assunto: 'Mobilidade' },
   // Mapa da gestão, Habitação e Saneamento (20/12): Censo 2022
   { id: 'favelas', nome: 'Favelas e comunidades urbanas', icone: 'equipe', areas: ['urbanismo', 'assistencia-social'], assunto: 'Habitação' },
   { id: 'moradia', nome: 'Moradia precária', icone: 'equipe', areas: ['urbanismo', 'assistencia-social'], assunto: 'Habitação' },
@@ -263,6 +284,7 @@ const FONTES = [
   // Mapa da gestão (dono 20/12): índices de qualidade de vida e desenvolvimento sustentável, robôs dos relatórios oficiais
   { id: 'ips', nome: 'Índice de Progresso Social', icone: 'grafico', assunto: 'Economia e população' },
   { id: 'idsc', nome: 'Desenvolvimento sustentável (ODS)', icone: 'grafico', assunto: 'Economia e população' },
+  { id: 'bairros', nome: 'População por bairro', icone: 'equipe', assunto: 'Economia e população' },
   { id: 'mais', nome: 'Mais fontes', icone: 'mais', breve: true },
 ] as const
 type Fonte = (typeof FONTES)[number]
@@ -358,6 +380,16 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
   const imc = useNo<ImpostosComparadosDados>(`${base}/impostos_comparados`)
   const pga = useNo<ProgramasAbertosDados>(`${base}/programas_abertos`)
   const scf = useNo<ConvivenciaDados>(`${base}/convivencia_scfv`)
+  // 23/12: páginas novas com a mesma tela (PainelOficial)
+  const oficiais: Record<string, DadosOficiais | null | undefined> = {
+    denguebairros: useNo<DadosOficiais>(`${base}/dengue_bairros`),
+    samu: useNo<DadosOficiais>(`${base}/sesau_samu_violencia`),
+    gastoaluno: useNo<DadosOficiais>(`${base}/siope_indicadores`),
+    atendsuas: useNo<DadosOficiais>(`${base}/suas_atendimentos`),
+    armas: useNo<DadosOficiais>(`${base}/sinarm_armas`),
+    acidentes: useNo<DadosOficiais>(`${base}/renaest_acidentes`),
+    bairros: useNo<DadosOficiais>(`${base}/bairros_populacao`),
+  }
   const paa = useNo<AgriculturaFamiliarDados>(`${base}/agricultura_familiar`)
   const crd = useNo<CreditoRuralDados>(`${base}/credito_rural`)
   const age = useNo<AguaEsgotoDados>(`${base}/sinisa_agua_esgoto`)
@@ -422,7 +454,11 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
   const atual: string = fonte && FONTES.some((f) => f.id === fonte && !('breve' in f) && vePara(f, area)) ? fonte : 'ibge'
   const nomeFonte = FONTES.find((f) => f.id === atual)?.nome ?? ''
   const saude = atual === 'datasus' || atual === 'datasus2'
-  useEffect(() => { if (primeira.current) { primeira.current = false; return } setItemSaude(null) }, [atual])
+  // dono 23/12: vindo de "Precisa de você hoje", abre o cartão da Saúde e o número certos
+  const vindo = useRef<string | null>(null)
+  const [numero, setNumero] = useState<string | null>(null)
+  useEffect(() => { if (primeira.current) { primeira.current = false; return } setItemSaude(vindo.current); vindo.current = null }, [atual])
+  const abrirDaLista = (i: ItemResumo) => { if (i.pagina === atual) setItemSaude(i.abre ?? null); else vindo.current = i.abre ?? null; setNumero(i.id); ir('#dados/' + i.pagina) }
   // dono 22/12: um topo só. O cartão aberto (Saúde aqui; Transferências, Convênios e Benefícios pelo CabecaDado) troca o nome e o Voltar
   const [itemFederal, setItemFederal] = useState<ItemAberto | null>(null)
   const [lugarAnalise, setLugarAnalise] = useState<HTMLElement | null>(null)
@@ -479,6 +515,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
     if (id === 'impostoscomp') return statusImpostosComparados(imc)
     if (id === 'programas') return statusProgramasAbertos(pga)
     if (id === 'convivencia') return statusConvivencia(scf)
+    if (id in OFICIAIS) return statusOficial(oficiais[id])
     if (id === 'paa') return statusAgriculturaFamiliar(paa)
     if (id === 'credito') return statusCreditoRural(crd)
     if (id === 'aguaesgoto') return statusAguaEsgoto(age)
@@ -563,8 +600,9 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
     const dados = { sim: so, sinasc: nv, siscan: sc2 }[k]
     return dados === undefined ? aguarda : 'dados coletados'
   }
-  // Modelo A (dono 23/12): a frase, o que mudou, a previsão, a cobrança e a pergunta usam o mesmo nome de quadro da análise do time
+  // dono 23/12: o que abre no toque, a cobrança e a pergunta usam o mesmo nome de quadro da análise do time
   const quadroLido = saude && itemSaude ? 'datasus_' + itemSaude : atual
+  const fontesDaLista = FONTES.filter((f) => vePara(f, area))
   const inteligente = !lista && atual !== 'metas' && quem.eu
   const fonteAtual = FONTES.find((f) => f.id === atual)
   const doTopo = { quadro: quadroLido, nomeQuadro: nomeSaude || nomeFonte, areaQuadro: (fonteAtual && 'areas' in fonteAtual ? fonteAtual.areas[0] : null) as string | null, area, quem: { ...quem, areaDoOrgao }, ir }
@@ -573,7 +611,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
     <div className="dp-tela dp-toda dp-unica">
       <header className="dp-cab">
         <button className="dp-bt dp-voltar" onClick={aberto ? aberto.voltar : voltar} title={aberto ? `Voltar para ${nomeFonte}` : 'Voltar'}><Icone n="voltar" t={19} /><span>Voltar</span></button>
-        <div className="dp-cab-t dp-cab-unica"><div className="dp-cab-tx"><b>{aberto ? aberto.nome.replace(/^[^:]+: /, '') : lista ? 'Dados públicos' : nomeFonte}<Ajuda chave="dados" /></b><span>{aberto ? `${nomeFonte} · ` : ''}{local}</span></div></div>
+        <div className="dp-cab-t dp-cab-unica"><div className="dp-cab-tx"><b>{aberto ? nomeCurto(aberto.nome) : lista ? 'Dados públicos' : nomeFonte}<Ajuda chave="dados" /></b><span>{aberto ? `${nomeFonte} · ` : ''}{local}</span></div></div>
         {/* dono 16/12: "todo painel tem que ter análise, mesmo que os números sejam fixos": Metas e a página da Saúde também.
             Dono 22/12: a análise é um botão só, no topo (antes era uma faixa que repetia a mesma informação do botão).
             Transferências, Convênios e Benefícios põem a deles aqui pelo CabecaDado. */}
@@ -582,6 +620,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
           {saude && itemSaude && <BotoesAnalise key={itemSaude} quadro={'datasus_' + itemSaude} nomeQuadro={nomeSaude} area={area} ir={ir} />}</>}
         </div>
         <div className="dp-cab-acoes">
+          {inteligente && <BotaoPerguntar quadro={quadroLido} nomeQuadro={nomeSaude || nomeFonte} area={area} />}
           {!lista && <><button className={'dp-bt' + (atualizando.startsWith('Buscando') ? ' girando' : '')} onClick={() => void atualizar()} aria-label="Atualizar agora" title={'Atualizar agora. ' + AJUDA['atualizar-dados']}><Icone n="atualizar" t={19} /></button>
           <BotaoRelatorioTela classe="dp-bt dp-rel" rotulo={<Icone n="documento" t={19} />} alvo={() => quadroRef.current} titulo={`Dados públicos · ${nomeFonte}`} sub={`${local}${area ? ' · área da secretaria' : ''}`} />
           {(podePlano || podeMetas) && FONTES.some((f) => f.id === atual) && <PorNoPlano fonte={{ id: atual, nome: nomeFonte }} resumo={statusDe(atual)} />}</>}
@@ -589,8 +628,9 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
         </div>
       </header>
       {atualizando && <p className="dp-atualizando" role="status">{atualizando}</p>}
-      {lista && <div className="dp-grade">
-        {FONTES.filter((f) => vePara(f, area)).map((f) => {
+      {lista && <PrecisaDeVoce podeVer={(p) => FONTES.some((f) => f.id === p && vePara(f, area))} abrir={abrirDaLista} total={fontesDaLista.length}>
+        <div className="dp-grade">
+        {fontesDaLista.map((f) => {
           const breve = 'breve' in f
           return (
             <button key={f.id} className={'dp-quadro' + (breve ? ' off' : '')} disabled={breve} onClick={() => ir('#dados/' + f.id)}>
@@ -599,10 +639,10 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
             </button>
           )
         })}
-      </div>}
+      </div>
+      </PrecisaDeVoce>}
       {!aberto && avisos}
-      {inteligente && !itemFederal && <TopoLeitura {...doTopo} abrirItem={saude && !itemSaude ? (k) => setItemSaude(k) : undefined} />}
-      {!lista && <div className={inteligente ? 'ld-corpo' : undefined}><div ref={quadroRef} className="dp-conteudo">
+      {!lista && <><div ref={quadroRef} className="dp-conteudo">
       {atual === 'metas' && <PainelMetas dados={dadosMetas} area={area} pode={podeMetas} governo={lugar?.tipo === 'estado'} abrir={(p) => ir('#dados/' + p)} />}
       {atual === 'ibge' && <><PainelPerfil pf={pf} lugar={lugar} /><PainelIbge lugar={lugar} alfa={alfa} /></>}
       {atual === 'educacao' && <PainelEducacao ed={ed} />}
@@ -627,6 +667,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
       </div>}
       {atual === 'assistencia' && <PainelAssistencia cu={cu} estado={lugar?.tipo === 'estado'} />}
       {atual === 'convivencia' && <PainelConvivencia d={scf} />}
+      {atual && atual in OFICIAIS && <PainelOficial d={oficiais[atual]} {...OFICIAIS[atual]} />}
       {atual === 'repasses' && <PainelRepasses rp={rp} area={area} local={lugar?.nome || nomeOrg} />}
       {atual === 'siconfi' && <PainelSiconfi sc={sc} area={area} />}
       {atual === 'emendas' && <PainelEmendas em={em} area={area} local={lugar?.nome || nomeOrg} />}
@@ -641,7 +682,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
       {atual === 'aprendizagem' && <PainelAprendizagem d={ap} inep={ed as unknown as InepInfra} />}
       {atual === 'contasmandato' && <PainelContasMandato d={cm} />}
       {atual === 'chuva' && <PainelChuva d={ch} />}
-      {atual === 'cvli' && <PainelCvli d={cvb} estado={lugar?.tipo === 'estado'} />}
+      {atual === 'cvli' && <PainelCvli d={cvb} populacao={oficiais.bairros as PopulacaoBairros} estado={lugar?.tipo === 'estado'} />}
       {atual === 'presidios' && <PainelPresidios d={pr} estado={lugar?.tipo === 'estado'} />}
       {atual === 'homicidios' && <PainelHomicidios d={hm} estado={lugar?.tipo === 'estado'} />}
       {atual === 'guarda' && <PainelGuarda d={gm} />}
@@ -716,9 +757,8 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
       {atual === 'seguranca' && <PainelSeguranca d={sg} local={lugar?.tipo === 'estado' ? 'Governo do Estado' : `Prefeitura de ${lugar?.nome || nomeOrg}`} />}
       {atual === 'compras' && <PainelCompras d={cc} area={area} governo={lugar?.tipo === 'estado'} local={lugar?.nome || nomeOrg} />}
       </div>
-        {inteligente && <Pergunte quadro={quadroLido} area={area} />}
-        {inteligente && <LinhasQueAbrem raiz={quadroRef} {...doTopo} />}
-      </div>}
+        {inteligente && <LinhasQueAbrem raiz={quadroRef} {...doTopo} numero={numero} abriu={() => setNumero(null)} />}
+      </>}
     </div>
     </CabecaCtx.Provider>
   )

@@ -37,12 +37,22 @@ const EVENTOS = {
   furto_veic: ['Furto de veículo'],
   estupro: ['Estupro', 'Estupro de vulnerável'],
   trafico: ['Tráfico de drogas'],
+  // 23/12 (varredura): o mesmo arquivo já trazia estes e a página não mostrava
+  suicidio: ['Suicídio'],
+  esclarecer: ['Mortes a esclarecer (sem indício de crime)'],
+  transito: ['Morte no trânsito ou em decorrência dele (exceto homicídio doloso)'],
+  desaparecidas: ['Pessoa Desaparecida'],
+  localizadas: ['Pessoa Localizada'],
+  roubo_carga: ['Roubo de carga'],
+  roubo_banco: ['Roubo a instituição financeira'],
+  incendios: ['Combate a incêndios'],
+  resgates: ['Busca e salvamento'],
 }
 // mortes violentas (CVLI): homicídio, feminicídio, latrocínio e lesão seguida de morte
 const PARTES_CVLI = ['homicidio', 'feminicidio', 'latrocinio', 'lesao']
 const INDS = ['cvli', ...Object.keys(EVENTOS)]
 // o Ministério só dá por cidade estes; os outros vêm só do estado inteiro
-const DA_CIDADE = ['cvli', ...PARTES_CVLI, 'tent_hom', 'tent_fem', 'mandados']
+const DA_CIDADE = ['cvli', ...PARTES_CVLI, 'tent_hom', 'tent_fem', 'mandados', 'suicidio', 'esclarecer', 'transito']
 const DA_LISTA = ['cvli', 'tent_hom', 'feminicidio', 'tent_fem', 'mandados']
 const INDICADOR = new Map()
 for (const [id, nomes] of Object.entries(EVENTOS)) for (const nm of nomes) INDICADOR.set(nm, id)
@@ -100,12 +110,25 @@ function abrirZip(buf) {
 const fluxo = (z, en) => new Promise((ok, erro) => z.openReadStream(en, (e, s) => (e ? erro(e) : ok(s))))
 async function textoInteiro(z, en) { const pedacos = []; for await (const p of await fluxo(z, en)) pedacos.push(p); return Buffer.concat(pedacos).toString('utf8') }
 
+/** Arquivo da aba com esse nome (a ordem das abas nem sempre é a dos arquivos: vale a ligação em workbook.xml.rels). */
+async function arquivoDaAba(z, entradas, nome) {
+  const ler = async (f) => { const e = entradas.find((x) => x.fileName === f); return e ? textoInteiro(z, e) : '' }
+  const aba = [...(await ler('xl/workbook.xml')).matchAll(/<sheet\s[^>]*>/g)].map((m) => m[0]).find((t) => nome.test(xml((/\bname="([^"]*)"/.exec(t) || [])[1] || '')))
+  const id = aba && (/\br:id="([^"]+)"/.exec(aba) || [])[1]
+  const rel = id && [...(await ler('xl/_rels/workbook.xml.rels')).matchAll(/<Relationship\s[^>]*>/g)].map((m) => m[0]).find((t) => t.includes(`Id="${id}"`))
+  const alvo = rel && (/\bTarget="([^"]+)"/.exec(rel) || [])[1]
+  return alvo ? entradas.find((e) => e.fileName === (alvo.startsWith('/') ? alvo.slice(1) : `xl/${alvo}`)) || null : null
+}
+
 /** Linhas da primeira aba da planilha, uma de cada vez, já com o nome da coluna (o cabeçalho é a linha 1). */
-async function* linhasDaPlanilha(buf) {
+async function* linhasDaPlanilha(buf, { aba: nomeAba, filtro } = {}) {
   if (!Buffer.isBuffer(buf) || buf.length < 4 || buf.readUInt32LE(0) !== 0x04034b50) throw new Error('O arquivo do Sinesp não veio como planilha (o site pode ter mudado). O último dado bom continua.')
   const { z, entradas } = await abrirZip(buf)
   try {
-    const aba = entradas.find((e) => e.fileName === 'xl/worksheets/sheet1.xml') || entradas.find((e) => /^xl\/worksheets\/[^/]+\.xml$/.test(e.fileName))
+    // 23/12: outra planilha do governo pode pedir a aba pelo nome (RMA do MDS: "Base tratada"); sem nome, a primeira
+    const pedida = nomeAba ? await arquivoDaAba(z, entradas, nomeAba) : null
+    if (nomeAba && !pedida) throw new Error('A planilha veio sem a aba de sempre. O último dado bom continua.')
+    const aba = pedida || entradas.find((e) => e.fileName === 'xl/worksheets/sheet1.xml') || entradas.find((e) => /^xl\/worksheets\/[^/]+\.xml$/.test(e.fileName))
     if (!aba) throw new Error('A planilha do Sinesp veio sem aba. O último dado bom continua.')
     const ss = entradas.find((e) => e.fileName === 'xl/sharedStrings.xml')
     const compartilhadas = ss ? [...(await textoInteiro(z, ss)).matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) => textoDe(m[1])) : []
@@ -118,6 +141,7 @@ async function* linhasDaPlanilha(buf) {
         const ini = resto.lastIndexOf('<row', fim)
         const row = resto.slice(ini, fim)
         resto = resto.slice(fim + 6)
+        if (cab && filtro && !filtro(row)) continue
         const cel = lerLinha(row, compartilhadas)
         if (!cab) { cab = cel; continue }
         const r = {}

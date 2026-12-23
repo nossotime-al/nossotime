@@ -1,23 +1,25 @@
 /*
- * Modelo A dos dados públicos (dono 23/12, "Frase primeiro"). A conta é feita no servidor (functions/leitura.js); aqui a tela
- * lê a leitura pronta, guarda o que a pessoa viu ("o que mudou desde a sua última visita") e acha o número da linha tocada.
+ * Leitura dos dados públicos (dono 23/12). A conta é feita no servidor (functions/leitura.js); aqui a tela lê a leitura pronta e
+ * acha o número da linha tocada.
  */
 import { useEffect, useState } from 'react'
-import { get, onValue, ref, set } from 'firebase/database'
-import { auth, db, INST } from './firebase'
+import { onValue, ref } from 'firebase/database'
+import { db, INST } from './firebase'
 
+type Curta = { tom: 'ruim' | 'atencao' | 'bom' | 'neutro'; forte: string; resto: string }
 export type NumeroLido = {
   id: string; nome: string; valor: number; mostra: string; u?: string; casas?: number; bom?: 'sobe' | 'cai'; meta?: number; meta_mostra?: string; falta?: boolean; ref?: string
   antes?: { v: number; mostra: string; ref: string }; mudou?: 'subiu' | 'caiu'; dif?: string; serie?: { t: string; v: number }[]
   prev: { v?: number; mostra?: string; quando?: string; base?: string; motivo?: string }; nota?: string; parcial?: boolean; alias?: string[]; setor?: string
+  /** o que abre no toque: o rumo (com a seta) e a posição entre os outros estados ou capitais */ curta?: Curta & { seta?: 'sobe' | 'cai' | 'igual' }; compara?: Curta
   frase: string; situacao: 'ruim' | 'atencao' | 'bom' | 'neutro'; peso: number
   /** na página da Saúde: cartão de onde o número veio */ abre?: string; fonte?: string
 }
 export type Leitura = { em: number; fonte: string; plural: string; coletado_em?: number | null; total?: number; ruins?: number; numeros: NumeroLido[]; /** número → o que mudou junto com a piora dele (functions/porque.js) */ porque?: Record<string, PorQue> }
 export type Pista = { quadro: string; id: string; nome: string; forca: 'forte' | 'media' | 'nao'; v: (number | null)[]; u?: string; casas?: number; de: string; ate: string; diz: string; fonte?: string }
 export type PorQue = { de: string; ate: string; ps: string[]; v: (number | null)[]; frase: string; junto: string; pistas?: Pista[] }
-export type Visita = { dia: string; v: Record<string, number> }
-type VisitaGuardada = Visita & { ant?: Visita }
+/** O número que pede ação num dado: a lista "Precisa de você hoje" */
+export type ItemResumo = { quadro: string; pagina: string; abre?: string; id: string; nome: string; mostra: string; tom: Curta['tom']; seta?: 'sobe' | 'cai' | 'igual'; forte: string }
 
 export function useLeitura(quadro: string): Leitura | null | undefined {
   const [g, setG] = useState<{ quadro: string; l: Leitura | null } | null>(null)
@@ -27,38 +29,14 @@ export function useLeitura(quadro: string): Leitura | null | undefined {
   return g.l && Array.isArray(g.l.numeros) && g.l.numeros.length ? g.l : null
 }
 
+export function useResumo(): ItemResumo[] | undefined {
+  const [r, setR] = useState<ItemResumo[] | undefined>(undefined)
+  useEffect(() => onValue(ref(db, `instituicoes_extensoes/${INST}/indicadores_leitura/resumo/itens`), (s) => setR(Object.values((s.val() ?? {}) as Record<string, ItemResumo>)), () => setR([])), [])
+  return r
+}
+
 export const hojeAqui = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Maceio' })
 export const diaCurto = (dia: string) => dia.split('-').reverse().slice(0, 2).join('/')
-
-/** Os números que a pessoa viu na última visita (de outro dia). undefined = lendo; null = primeira visita. */
-export function useUltimaVisita(quadro: string, l: Leitura | null | undefined): Visita | null | undefined {
-  const [r, setR] = useState<{ quadro: string; v: Visita | null } | null>(null)
-  const uid = auth.currentUser?.uid
-  useEffect(() => {
-    if (!l || !uid) return
-    let vivo = true
-    const no = ref(db, `instituicoes_extensoes/${INST}/visitas_dados/${uid}/${quadro}`)
-    const agora = Object.fromEntries(l.numeros.map((n) => [n.id, n.valor]))
-    void get(no).then((s) => {
-      const g = s.val() as VisitaGuardada | null
-      const hoje = hojeAqui()
-      // aberta de novo no mesmo dia: continua comparando com a visita anterior
-      const antes: Visita | null = !g ? null : g.dia === hoje ? g.ant ?? null : { dia: g.dia, v: g.v ?? {} }
-      if (vivo) setR({ quadro, v: antes })
-      if (!g || g.dia !== hoje) return set(no, { dia: hoje, v: agora, ...(antes ? { ant: antes } : {}) })
-    }).catch(() => { if (vivo) setR((x) => (x && x.quadro === quadro ? x : { quadro, v: null })) })
-    return () => { vivo = false }
-  }, [quadro, uid, l])
-  return r && r.quadro === quadro ? r.v : undefined
-}
-
-/** O que mudou de uma visita para outra, o que piorou primeiro. */
-export function mudancas(l: Leitura, visita: Visita): { n: NumeroLido; de: number; piorou: boolean; melhorou: boolean }[] {
-  return l.numeros.filter((n) => typeof visita.v[n.id] === 'number' && visita.v[n.id] !== n.valor).map((n) => {
-    const de = visita.v[n.id], subiu = n.valor > de
-    return { n, de, piorou: Boolean(n.bom) && subiu !== (n.bom === 'sobe'), melhorou: Boolean(n.bom) && subiu === (n.bom === 'sobe') }
-  }).sort((a, b) => Number(b.piorou) - Number(a.piorou) || b.n.peso - a.n.peso)
-}
 
 const norma = (t: string) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[^a-z0-9%]+/g, ' ').trim()
 /** "R$ 1,2 mi" → 1200000 · "83,5%" → 83.5 · "12.345" → 12345 */
@@ -86,7 +64,7 @@ const LINHAS = '[class*="-kpis"] > div, .dp-linha, .dp-item, .dp-doenca, .dp-vac
 /** Onde um número pode estar escrito. */
 export const NUMEROS = 'b, strong, span, small, em, p, td, dd, div'
 /** Título, explicação, fonte e aviso não são dado: não abrem. */
-const TEXTO = '.dp-sec, .dp-tit, .dp-data, .dp-aviso, .dica, [class*="refer"], thead, h2, h3'
+const TEXTO = '.ld-aqui, .dp-sec, .dp-tit, .dp-data, .dp-aviso, .dica, [class*="refer"], thead, h2, h3'
 const INTERATIVO = 'button, a, input, select, textarea, summary, label, video, iframe'
 /** A linha tocada, ou null quando o toque foi num botão, link ou campo que já faz outra coisa, ou num texto sem número. */
 export function linhaDe(alvo: Element, raiz: Element): HTMLElement | null {
@@ -99,7 +77,31 @@ export function linhaDe(alvo: Element, raiz: Element): HTMLElement | null {
   const bloco = dentro(alvo.closest('p, li, dd, td, div'))
   return (bloco && (bloco.textContent ?? '').length <= 200 ? bloco : alvo) as HTMLElement
 }
+/** Cria o lugar do painel logo abaixo da linha tocada, sem quebrar a grade, a fila ou a tabela em volta. */
+export function porBaixo(e: HTMLElement, raiz: Element): HTMLElement {
+  if (e.tagName === 'TR') {
+    const tr = document.createElement('tr'), td = document.createElement('td')
+    tr.className = 'ld-aqui'; td.colSpan = Math.max(1, e.children.length); tr.append(td); e.after(tr)
+    return td
+  }
+  let depois: HTMLElement = e
+  for (let p = e.parentElement; p && p !== raiz; p = p.parentElement) {
+    const s = getComputedStyle(p)
+    if ((s.display.includes('grid') && s.gridTemplateColumns.trim().split(/\s+/).length > 1) || (s.display.includes('flex') && !s.flexDirection.startsWith('column')) || /^(UL|OL|DL|P|SPAN)$/.test(p.tagName)) depois = p
+  }
+  const d = document.createElement('div')
+  d.className = 'ld-aqui'; depois.after(d)
+  return d
+}
 const limpa = (t?: string | null) => (t ?? '').replace(/\s+/g, ' ').trim()
+/** Onde o valor da linha está escrito: é nele que entra a seta. */
+export function valorDe(el: HTMLElement): HTMLElement | null {
+  if (el.tagName === 'TR') return [...el.children].find((x, i) => i > 0 && /\d/.test(x.textContent ?? '')) as HTMLElement | undefined ?? null
+  if (/-kpis/.test(el.parentElement?.className ?? '')) return el.querySelector('b')
+  const nome = nomeDe(el)
+  return el.querySelector<HTMLElement>('.dp-v b, .dp-t b, .dp-doenca-n b') ?? [...el.querySelectorAll<HTMLElement>('b, strong, em')].find((x) => x !== nome && /\d/.test(x.textContent ?? '')) ?? null
+}
+const nomeDe = (el: HTMLElement) => el.querySelector('.dp-t span, .dp-doenca-t b') ?? el.querySelector('b, span, strong')
 export function lerLinha(el: HTMLElement): Linha {
   const pagina = el.closest('.dp-pagina, .bloco, section')
   // o título de seção mais perto acima da linha
@@ -111,8 +113,7 @@ export function lerLinha(el: HTMLElement): Linha {
     return { nome: c[0] ?? '', valor: c[k] ?? '', detalhe: c.map((t, i) => (i > 0 && i !== k && t ? `${cab[i] ? cab[i] + ': ' : ''}${t}` : '')).filter(Boolean).join(' · '), secao }
   }
   if (/-kpis/.test(el.parentElement?.className ?? '')) return { nome: limpa(el.querySelector('small')?.textContent) || limpa(el.textContent), valor: limpa(el.querySelector('b')?.textContent), detalhe: '', secao }
-  const nomeEl = el.querySelector('.dp-t span, .dp-doenca-t b') ?? el.querySelector('b, span, strong')
-  const valorEl = el.querySelector('.dp-v b, .dp-t b, .dp-doenca-n b') ?? [...el.querySelectorAll('b, strong, em')].find((x) => x !== nomeEl && /\d/.test(x.textContent ?? '')) ?? null
+  const nomeEl = nomeDe(el), valorEl = valorDe(el)
   // frase solta com número ("5,1% a mais que em setembro"): o número é o valor e a frase inteira é o nome
   if (!nomeEl || (!valorEl && /\d/.test(nomeEl.textContent ?? ''))) {
     const t = limpa(el.textContent)

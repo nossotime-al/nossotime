@@ -42,6 +42,15 @@
 .pf-barra { display: flex; height: 8px; border-radius: 6px; overflow: hidden; background: var(--chip); margin-bottom: 18px; }
 .pf-barra .grave { background: var(--pf-g); } .pf-barra .atencao { background: var(--pf-a); } .pf-barra .ok { background: color-mix(in srgb, var(--pf-o) 55%, transparent); }
 .pf-esperar { border-left: 1px solid var(--linha); padding-left: 28px; }
+/* contratado e pago separados na capa (dono 23/12, modelo A: dois quadros) */
+.pf-dois { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.pf-lado { padding: 24px 28px 16px; min-width: 0; }
+.pf-lado-l { display: flex; justify-content: space-between; gap: 14px; padding: 11px 0; border-top: 1px solid var(--linha); font-size: 14px; line-height: 1.35; }
+.pf-lado .pf-medidor { margin-bottom: 18px; }
+.pf-lado-l b { white-space: nowrap; }
+.pf-dois-nota { margin: 14px 0 20px; padding: 12px 16px; border-radius: 12px; background: var(--chip); font-size: 13.5px; line-height: 1.45; }
+.pf-hero.so { grid-template-columns: 1fr; }
+.pf-hero.so .pf-esperar { border: 0; padding: 0; }
 .pf-eqs { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin-top: 10px; }
 .pf-eqs div { background: var(--chip); border-radius: 12px; padding: 12px; text-align: center; display: grid; justify-items: center; gap: 2px; }
 .pf-eqs svg { width: 22px; height: 22px; color: var(--ouro); }
@@ -167,6 +176,8 @@
 
 @media (max-width: 1100px) {
   .pf-hero { grid-template-columns: 1fr; }
+  .pf-dois { grid-template-columns: 1fr; gap: 14px; }
+  .pf-lado { padding: 18px 18px 8px; }
   .pf-esperar { border-left: 0; padding-left: 0; border-top: 1px solid var(--linha); padding-top: 18px; }
   .pf-mesa { grid-template-columns: 1fr; }
   .pf-dossie { position: static; }
@@ -587,6 +598,11 @@ button.pf-big { margin: 8px 0 2px; }
 .pf-tela .pf-lst { padding: 20px 22px; }
 .pf-tela .pf-lst h3 { font-size: 15.5px; margin-bottom: 10px; }
 .pf-tela .pf-row { grid-template-columns: minmax(0, 1.3fr) minmax(60px, .8fr) auto; padding: 11px 0; }
+/* celular: "105 alertas · 17 graves" saía para fora do quadro */
+@media (max-width: 720px) {
+  .pf-tela .pf-capa .pf-row { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .pf-tela .pf-capa .pf-row .pf-row-v { white-space: normal; max-width: 112px; }
+}
 .pf-tela .pf-passo { padding: 18px 20px; }
 .pf-tela .pf-passos { gap: 14px; }
 /* barra do celular (escondida no computador e no tablet) */

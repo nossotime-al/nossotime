@@ -14,6 +14,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { onValue, ref, update, push } from 'firebase/database'
 import { Icone } from '../icones'
+import { rotaItem, useItensFora } from '../lib/foraDoPlano'
 import { db, INST, ORG, limpo } from '../lib/firebase'
 import { escutarPlanos, tirarDadoDoPlano, type Plano as TPlano } from '../lib/plano'
 import { dadosExemplo, exemploAtivo } from '../lib/exemploGestao'
@@ -50,7 +51,7 @@ const data = (t: number) => new Date(t).toLocaleDateString('pt-BR', { day: '2-di
 const hora = (t: number) => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
 const reais = (v: number) => (Math.abs(v) >= 1e9 ? `R$ ${(v / 1e9).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} bi` : Math.abs(v) >= 1e6 ? `R$ ${(v / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mi` : `R$ ${Math.round(v / 1e3).toLocaleString('pt-BR')} mil`)
 const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : 0)
-const base = () => `instituicoes/${INST}/orgaos/${ORG}`
+const base = (org = ORG) => `instituicoes/${INST}/orgaos/${org}`
 const quem = (eu: Membro) => (eu.nome || '').trim().split(/\s+/)[0] || 'Você'
 
 /* ------------------------------------------------------------------ endereço: #painel/central/{aba}/{vista ou cartão} */
@@ -97,7 +98,9 @@ export function SalaGestao({ eu, itens, reunioes, ir, area, podeMetas, nomeOrg, 
   useEffect(() => escutarPlanos(setPlanos), [])
   const sem = useSemInternet(planosVivos, itens)
   const planos = sem.usarGuardado ? sem.guardado!.planos : planosVivos
-  const itensUsados = sem.usarGuardado ? sem.guardado!.itens : itens
+  // projetos que moram na secretaria de quem cuida (o topo escolheu um secretário) entram na conta da Central
+  const deFora = useItensFora(topo ? planosVivos : null)
+  const itensUsados = useMemo(() => (sem.usarGuardado ? sem.guardado!.itens : deFora.length ? [...itens, ...deFora] : itens), [sem.usarGuardado, sem.guardado, itens, deFora])
   const agora = Date.now()
   // dono 22/12: Central vazia mostra um exemplo com dados fictícios (só em memória, nunca gravado nem somado), até o 1º objetivo
   const exemplo = !sem.usarGuardado && exemploAtivo(planos)
@@ -134,6 +137,9 @@ export function SalaGestao({ eu, itens, reunioes, ir, area, podeMetas, nomeOrg, 
   const planosTela = ex ? ex.planos : planos ?? []
   const frase = useMemo(() => fraseTopo(montarArvore(planosTela, projs), projs), [planosTela, projs])
   const [pedido, setPedido] = useState<string | null>(null)
+  // dono 23/12: criar outro objetivo e escolher mais coisas para acompanhar ficam à vista em todas as abas, a qualquer momento
+  const [escolhendo, setEscolhendo] = useState(false)
+  const novoObjetivo = () => { irAba('plano'); setTimeout(() => document.querySelector<HTMLInputElement>('.pl-comp input')?.focus(), 80) }
   const extras: ExtrasPlano = { projs, ind, metas, promessas, podeMetas, quem: quem(eu) }
   const lendo = planos === null && !sem.usarGuardado
   return (
@@ -147,11 +153,15 @@ export function SalaGestao({ eu, itens, reunioes, ir, area, podeMetas, nomeOrg, 
         <nav className="gs-abas" role="tablist" aria-label="Partes da central">
           {ABAS.map((a) => { const on = aba === a.k || (aba === 'plano' && a.k === 'gestao'); return <button key={a.k} type="button" role="tab" aria-selected={on} className={on ? 'on' : ''} onClick={() => irAba(a.k)}>{a.nome}{a.k === 'acompanho' && mudaram > 0 && <i aria-label={`${mudaram} ${mudaram === 1 ? 'mudou' : 'mudaram'}`}>{mudaram}</i>}</button> })}
         </nav>
+        <div className="ca-criar" role="group" aria-label="Criar na central">
+          <button type="button" onClick={novoObjetivo}><Icone n="alvo" t={18} />Novo objetivo</button>
+          <button type="button" onClick={() => { if (aba !== 'acompanho' || end.cartao) irAba('acompanho'); setEscolhendo(true) }}><Icone n="olho" t={18} />Acompanhar algo</button>
+        </div>
       </header>
       {exemplo && aba !== 'plano' && aba !== 'acompanho' && <div className="gs-exemplo-aviso" role="note"><b>EXEMPLO COM DADOS FICTÍCIOS</b><span>Toque nos projetos para ver como funciona. Nada disto é real nem fica guardado. Some quando você criar o primeiro objetivo.</span><button type="button" className="gs-prim" onClick={() => irAba('plano')}>Criar o primeiro objetivo</button></div>}
-      {aba === 'acompanho' ? <CentralAcompanho eu={eu} aberto={end.cartao} itens={itensUsados} reunioes={reunioes} ind={ind} ir={ir} podeMetas={podeMetas} quem={quem(eu)} />
+      {aba === 'acompanho' ? <CentralAcompanho eu={eu} aberto={end.cartao} itens={itensUsados} reunioes={reunioes} ind={ind} ir={ir} podeMetas={podeMetas} quem={quem(eu)} escolhendo={escolhendo} setEscolhendo={setEscolhendo} />
         : lendo ? <p className="gs-mut gs-vazio">Carregando…</p>
-        : aba === 'plano' ? <PlanoTela eu={eu} itens={itensUsados} nomeOrg={nomeOrg} ir={ir} embutido extras={extras} />
+        : aba === 'plano' ? <PlanoTela eu={eu} itens={itensUsados} nomeOrg={nomeOrg} ir={ir} embutido extras={extras} membros={membros} topo={topo} />
         : aba === 'gestao' ? <CentralArvore eu={eu} planos={planosTela} projs={projs} reunioes={reunioes} membros={exemplo ? [] : membros ?? []} ir={ir} extras={extras} respostas={exemplo ? {} : respostas} vista={end.vista} exemplo={exemplo} topo={topo} alvo={frase.alvo?.i.id} pedido={pedido} atendido={() => setPedido(null)} />
         : aba === 'reuniao' ? <CentralReuniao eu={eu} projs={projs} itens={exemplo ? ex!.itens : itensUsados} reunioes={exemplo ? [] : reunioes} membros={exemplo ? [] : membros ?? []} ir={ir} topo={topo} exemplo={exemplo} />
         : <div inert={exemplo}><Relatorios projs={projs} planos={planosTela} promessas={exemplo ? [] : promessas} nomeOrg={nomeOrg} /></div>}
@@ -167,7 +177,7 @@ export function PainelProjeto({ x, extras, ir, soLigacoes }: { x: ProjetoG; extr
   const sc = useIndicador<Siconfi>('siconfi')
   const cv = useIndicador<{ lista?: Convenio[] }>('convenios_federais')
   const [ligando, setLigando] = useState<'lei' | 'conv' | 'prom' | null>(null)
-  const caminho = `${base()}/itens/${x.i.id}/plano`
+  const caminho = `${base(x.i.org)}/itens/${x.i.id}/plano`
   const opcoesLei = useMemo(() => Object.entries(sc?.areas ?? {}).flatMap(([k, a]) => [
     { k, nome: a.nome, dotacao: a.dotacao, empenhado: a.empenhado },
     ...(a.subfuncoes ?? []).map((s) => ({ k, nome: `${a.nome} · ${s.nome}`, dotacao: s.dotacao, empenhado: s.empenhado })),
@@ -222,7 +232,7 @@ export function PainelProjeto({ x, extras, ir, soLigacoes }: { x: ProjetoG; extr
         <button type="button" className="gs-sec" onClick={() => setLigando('prom')}>{prom.length ? 'Mudar' : 'Ligar a uma promessa'}</button>
         {ligando === 'prom' && <Escolher titulo="Promessas da gestão" opcoes={extras.promessas.map((p) => ({ id: p.id, t: p.texto, s: p.fonte, marcado: Boolean(p.itens?.[x.i.id]) }))} vazio="Ainda não há promessas. Cadastre no plano do objetivo, em Promessas da gestão." escolher={(id) => { const p = extras.promessas.find((y) => y.id === id); if (p) void update(ref(db, `${base()}/promessas/${id}/itens`), { [x.i.id]: p.itens?.[x.i.id] ? null : true }) }} fechar={() => setLigando(null)} multiplo />}
       </div>
-      {!soLigacoes && <button type="button" className="gs-prim gs-larga" onClick={() => ir('#item/' + x.i.id)}>Abrir o projeto</button>}
+      {!soLigacoes && <button type="button" className="gs-prim gs-larga" onClick={() => ir(rotaItem(x.i))}>Abrir o projeto</button>}
     </div>
   )
 }
@@ -398,13 +408,13 @@ export function Dinheiro({ projs, planos, eu, ir }: { projs: ProjetoG[]; planos:
         <p className="gs-grande gs-bom">{somaFora ? reais(somaFora) : '—'}</p>
         <p className="gs-mut">{ligados.length ? `ainda a liberar nos ${ligados.length} convênios ligados aos projetos` : 'Ligue os convênios aos projetos no próprio projeto, em Dinheiro.'}</p>
         {fora.map(({ x, c }) => { const parado = verbaParada(c); return (
-          <button key={x.i.id} type="button" className={'gs-conv' + (parado ? ' reg' : '')} onClick={() => ir('#item/' + x.i.id)}>
+          <button key={x.i.id} type="button" className={'gs-conv' + (parado ? ' reg' : '')} onClick={() => ir(rotaItem(x.i))}>
             <span><b>Convênio {c.numero}{c.ministerio ? ` · ${c.ministerio}` : ''}</b><small>paga: {x.i.titulo}</small>{parado && <small className="gs-ouro">Quase nada liberado{c.fim ? `; prazo para usar: ${c.fim}` : ''}.</small>}</span>
             <span className="gs-dir"><b>{reais(c.valor)}</b><i className={'gs-tag ' + (parado ? 'gs-tag-reg' : 'gs-tag-ok')}>{parado ? 'verba parada' : `liberado ${pct(c.liberado, c.valor)}%`}</i></span>
           </button>) })}
         {sugestoes.length > 0 && <div className="gs-sug"><p className="gs-rot2">O NOSSO TIME ACHOU CONVÊNIOS QUE PARECEM DOS PROJETOS</p>
           {sugestoes.map(({ x, c }) => <div key={x.i.id} className="gs-sug-l"><span><b>{c!.numero}</b> para <b>{x.i.titulo}</b><small>{c!.objeto.slice(0, 110)}</small></span>
-            <button type="button" className="gs-prim" onClick={() => void update(ref(db, `${base()}/itens/${x.i.id}/plano`), { convenio: limpo({ numero: c!.numero, objeto: c!.objeto.slice(0, 200), valor: c!.valor, liberado: c!.liberado, fim: c!.fim, confirmado_por: quem(eu), em: Date.now() }) })}>Confirmar</button></div>)}
+            <button type="button" className="gs-prim" onClick={() => void update(ref(db, `${base(x.i.org)}/itens/${x.i.id}/plano`), { convenio: limpo({ numero: c!.numero, objeto: c!.objeto.slice(0, 200), valor: c!.valor, liberado: c!.liberado, fim: c!.fim, confirmado_por: quem(eu), em: Date.now() }) })}>Confirmar</button></div>)}
         </div>}
         {parados.length > 0 && <div className="gs-sug"><p className="gs-rot2">VERBA PARADA NO CLIENTE</p>
           {parados.map((c) => <p key={c.numero} className="gs-mut">{c.numero} · {reais(c.valor - c.liberado)} sem liberar{c.dias != null ? ` · termina em ${c.dias} dias` : ''}</p>)}
@@ -440,7 +450,7 @@ export function Riscos({ projs, respostas, eu, membros, ir }: { projs: ProjetoG[
               <b>{r.x.i.titulo}</b>
               <small>se acontecer: {r.motivo}</small>
               {a ? <p className="gs-resp">resposta: {a.resposta}{a.responsavel ? ` · ${a.responsavel}` : ''}{a.ate ? ` · até ${dataCurta(a.ate)}` : ''}</p> : <p className="gs-resp gs-ouro">sem resposta definida</p>}
-              <div className="gs-acoes"><button type="button" className="gs-link" onClick={() => abrir(r.x.i.id)}>{a ? 'Mudar a resposta' : 'Definir a resposta'}</button><button type="button" className="gs-link" onClick={() => ir('#item/' + r.x.i.id)}>Abrir o projeto</button></div>
+              <div className="gs-acoes"><button type="button" className="gs-link" onClick={() => abrir(r.x.i.id)}>{a ? 'Mudar a resposta' : 'Definir a resposta'}</button><button type="button" className="gs-link" onClick={() => ir(rotaItem(r.x.i))}>Abrir o projeto</button></div>
               {editando === r.x.i.id && <form className="gs-resp-f" onSubmit={(e) => { e.preventDefault(); guardar() }}>
                 <input className="gs-campo" placeholder="O que vai ser feito" value={txt} onChange={(e) => setTxt(e.target.value)} maxLength={240} aria-label="Resposta ao risco" />
                 <input className="gs-campo" placeholder="Responsável" list="gs-membros" value={resp} onChange={(e) => setResp(e.target.value)} maxLength={80} aria-label="Responsável" />
@@ -521,13 +531,13 @@ export function Territorio({ projs, ir, escolher }: { projs: ProjetoG[]; ir: (h:
               </g>) })}
           </svg>
         )}
-        {s && <div className="gs-sel"><b>{s.x.i.titulo}</b><span>{s.x.programa} · {s.x.l.feito}% feito · última atualização {dataCurta(s.em)} por {s.quem}</span><button type="button" className="gs-link" onClick={() => ir('#item/' + s.x.i.id)}>Abrir o projeto</button></div>}
+        {s && <div className="gs-sel"><b>{s.x.i.titulo}</b><span>{s.x.programa} · {s.x.l.feito}% feito · última atualização {dataCurta(s.em)} por {s.quem}</span><button type="button" className="gs-link" onClick={() => ir(rotaItem(s.x.i))}>Abrir o projeto</button></div>}
         <span className="gs-leg"><i className="gs-c-bom" />no ritmo <i className="gs-c-reg" />atrasando <i className="gs-c-pes" />atrasado ou sem foto há 15 dias</span>
       </section>
       <section className="gs-card" aria-label="Últimas fotos com localização">
         <p className="gs-rot">ÚLTIMAS FOTOS DOS TÉCNICOS, COM LOCAL E HORA</p>
         {!fotos.length && <p className="gs-mut">As fotos aparecem aqui quando os técnicos atualizarem as obras pelo celular. Cada atualização leva a localização do aparelho.</p>}
-        {fotos.map((p) => <button key={p.x.i.id} type="button" className="gs-foto" onClick={() => (escolher ? abrir(p.x.i.id) : ir('#item/' + p.x.i.id))}>
+        {fotos.map((p) => <button key={p.x.i.id} type="button" className="gs-foto" onClick={() => (escolher ? abrir(p.x.i.id) : ir(rotaItem(p.x.i)))}>
           {p.foto ? <img src={p.foto} alt={`Foto de ${p.x.i.titulo}`} loading="lazy" /> : <span className="gs-foto-v">sem foto nova</span>}
           <span><b>{p.x.i.titulo}</b><small>{p.quem} · {dataCurta(p.em)} {hora(p.em)}</small><i className={'gs-tag ' + (semFoto(p) ? 'gs-tag-pes' : p.x.l.e === 'bom' ? 'gs-tag-ok' : 'gs-tag-reg')}>{semFoto(p) ? `sem foto há ${Math.floor((agora - p.em) / DIA)} dias` : p.x.l.atraso ? `atrasa ${p.x.l.atraso} dias` : 'em dia'}</i></span>
         </button>)}

@@ -429,6 +429,19 @@ async function serieAps(onde, comp) {
   })
 }
 const numAps = (v) => (typeof v === 'number' ? v : Number(String(v ?? '').replace(/,/g, '')) || 0)
+/** A mesma conta serve para o lugar do cliente e para a comparação com os outros (functions/comparar.js). */
+const somaAps = (l, k) => l.reduce((s, x) => s + numAps(x[k]), 0)
+function coberturaAps(l) {
+  if (!Array.isArray(l) || !l.length) return null
+  if (l.length === 1) return numAps(l[0].qtCobertura)
+  // cidade pequena pode ter equipe para mais gente do que mora nela: cada cidade conta no máximo a própria população
+  const pop = somaAps(l, 'qtPopulacao'), cap = l.reduce((s, x) => s + Math.min(numAps(x.qtCapacidadeEquipe), numAps(x.qtPopulacao)), 0)
+  return pop ? r2((cap / pop) * 100) : null
+}
+function coberturaAcs(l) {
+  const p = Array.isArray(l) && l.length ? somaAps(l, 'qtPopulacao') : 0
+  return p ? r2(Math.min(100, (somaAps(l, 'qtCoberturaAcsAb') / p) * 100)) : null
+}
 async function coletarAps(lugar) {
   const comps = (await apsGet('/data/competencias-cnes')).filter((c) => /^\d{6}$/.test(c)).sort().reverse()
   const coUf = String(lugar.codigo).slice(0, 2)
@@ -452,7 +465,7 @@ async function coletarAps(lugar) {
   try { serie = await serieAps(onde, comp) } catch { /* sem a história: segue com o mês atual */ }
   let nota = null
   try { nota = await coletarNotaAps(lugar) } catch { /* sem a nota do pagamento: segue com a cobertura */ }
-  const cobertura = linhasAps.length === 1 ? numAps(linhasAps[0].qtCobertura) : pop ? r2((cap / pop) * 100) : null
+  const cobertura = coberturaAps(linhasAps)
   return { valor: cobertura, unidade: '% da população coberta pela atenção primária', fonte: 'Ministério da Saúde · Relatório da APS', local: local(lugar),
     competencia: `${comp.slice(0, 4)}-${comp.slice(4)}`, populacao: pop, pessoas_cobertas: cap, equipes, acs, nota, ...(serie && serie.length > 1 ? { serie } : {}),
     aviso: 'Cobertura estimada pelo Ministério: quantas pessoas as equipes de saúde da família e de atenção primária conseguem acompanhar.' }
@@ -525,4 +538,4 @@ const FONTES_RAIOX = [
   { id: 'rx_planos', nome: 'Planos de saúde e quem depende só do SUS', intervaloDias: 30, coletar: coletarPlanos },
 ]
 
-module.exports = { maesAdolescentes, faixaIdade, FONTES_RAIOX, coletarHospitais, coletarEstrutura, coletarProducao, coletarEvitaveis, coletarVida, coletarDoencas, coletarCancer, coletarPlanos, coletarAps, coletarNotaAps, resumirNotaAps, obitosAids, NOTAS, faixaTempo, CATEGORIAS, EVITAVEIS, partes }
+module.exports = { APS_URL: APS, coberturaAps, coberturaAcs, maesAdolescentes, faixaIdade, FONTES_RAIOX, coletarHospitais, coletarEstrutura, coletarProducao, coletarEvitaveis, coletarVida, coletarDoencas, coletarCancer, coletarPlanos, coletarAps, coletarNotaAps, resumirNotaAps, obitosAids, NOTAS, faixaTempo, CATEGORIAS, EVITAVEIS, partes }

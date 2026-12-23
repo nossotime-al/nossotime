@@ -151,7 +151,6 @@ input[type=range] { width:100% }
 .voltar { padding-left:0; min-height:32px }
 .descricao { white-space:pre-wrap; background:var(--cartao); border:1px solid var(--linha); border-radius:10px; padding:12px }
 .fatos { display:grid; gap:6px; font-size:14px; margin:10px 0 } .alerta { color:var(--alerta); font-weight:700 }
-.pct-grande b { font-size:28px; color:var(--ok) }
 .acoes { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:12px 0 }
 .registro { padding:8px 0; border-bottom:1px solid var(--linha) } .registro p { margin:4px 0; white-space:pre-wrap } .registro small { color:var(--suave) }
 .registro.cobranca p { color:var(--alerta); font-weight:600 }
@@ -572,8 +571,6 @@ button:active, a.btn:active, [role="button"]:active, .pe-clic:active, .ck-clic:a
 @media (max-width: 560px) { .opcoes.medida { grid-template-columns: 1fr; } }
 .campo .marcar { display: flex; align-items: center; gap: 8px; font-weight: 500; margin: 6px 0 8px; }
 .campo .marcar input { width: auto; }
-.opcoes.avancos { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 10px; }
-.opcoes.avancos .opcao { min-width: 64px; }
 
 /* ---------------------------------------------------------------- Painel do jeito do cliente (30/11):
    arrastar, maximizar, tirar (com senha), adicionar qualquer dado e "Configurar ação padrão" */
@@ -756,8 +753,6 @@ button:active, a.btn:active, [role="button"]:active, .pe-clic:active, .ck-clic:a
   .app[data-lateral] .dock .lateral-slot { order:7; display:flex; flex-direction:column; gap:6px; flex:1 1 auto; min-height:0; overflow-y:auto; width:100%; padding:6px 8px; scrollbar-width:thin }
   .lat-pecas { display:flex; flex-direction:column; gap:6px }
   .lat-peca { width:100%; border-radius:10px; overflow:hidden; cursor:grab }
-  .lat-peca > .peca-corpo { zoom:.62; max-height:420px; overflow:auto }
-  .lat-peca .peca-max-b { display:none }
   body.arrastando-bloco .app[data-lateral] .dock .lateral-slot { min-height:90px; outline:2px dashed var(--ouro); outline-offset:-4px; border-radius:12px }
   body.arrastando-bloco .app[data-lateral] .dock .lateral-slot::before { content:'Soltar aqui → barra'; color:var(--ouro); font-size:12px; font-weight:700; text-align:center; padding:6px 0 }
 }
@@ -822,7 +817,7 @@ button:active, a.btn:active, [role="button"]:active, .pe-clic:active, .ck-clic:a
 /* Blocos com altura escolhida (02/12): puxar a borda de baixo; o conteúdo se adapta */
 .peca { position:relative }
 .peca.com-altura { display:flex; flex-direction:column; overflow:hidden }
-.peca.com-altura > .peca-corpo { flex:1; min-height:0; overflow:auto; container:bloco / size }
+.peca.com-altura > .peca-corpo { flex:1; min-height:0; overflow:auto; container:bloco bloco-w / size }
 .peca.com-altura > .peca-corpo > * { margin-bottom:0 }
 .peca-redim { position:absolute; left:0; right:0; bottom:-4px; height:14px; cursor:ns-resize; touch-action:none; z-index:3 }
 .peca-redim:after { content:""; position:absolute; left:50%; bottom:5px; width:42px; height:4px; margin-left:-21px; border-radius:4px; background:var(--suave); opacity:0; transition:opacity .15s }
@@ -877,13 +872,6 @@ button:active, a.btn:active, [role="button"]:active, .pe-clic:active, .ck-clic:a
 body.arrastando-bloco .topo-slot { outline:2px dashed var(--ouro); outline-offset:2px; min-height:56px }
 .topo-slot.alvo { background:rgba(217,166,55,.14) }
 .topo-dica { align-self:center; font-size:13px; color:var(--suave); padding:0 10px }
-.topo-peca { flex:0 1 260px; min-width:160px; max-height:132px; overflow:hidden; border-radius:16px; container:topo / inline-size }
-.topo-peca > .peca-corpo { transform-origin:top left; font-size:13px }
-.topo-peca > .peca-corpo > * { margin:0 !important; padding:10px 12px !important; border-radius:16px; max-height:132px; overflow:hidden }
-.topo-peca :is(h1, h2) { font-size:14px !important; margin:0 0 4px !important }
-.topo-peca .pe-big { font-size:16px !important; line-height:1.2 }
-.topo-peca .ck-ritmo-anel { width:70px; height:70px } .topo-peca .ck-ritmo-anel > div { width:54px; height:54px } .topo-peca .ck-ritmo-anel b { font-size:16px }
-.topo-peca .ck-ritmo-card { gap:10px } .topo-peca .ck-ritmo-card ul { font-size:12px; gap:2px } .topo-peca .ck-ritmo-card li b { font-size:14px }
 @media (max-width:699px) { .topo-slot { display:none } }
 
 /* Cor de cada bloco (02/12): bolinha discreta no canto, ao lado de maximizar */
@@ -894,8 +882,7 @@ body.arrastando-bloco .topo-slot { outline:2px dashed var(--ouro); outline-offse
 .peca-cores button { width:36px; height:36px; min-height:0; padding:0; border-radius:50%; border:2px solid rgba(255,255,255,.25); cursor:pointer }
 .peca-cores button.on { outline:3px solid var(--ouro); outline-offset:2px }
 .peca-cores .peca-cores-tira { width:auto; height:36px; border-radius:12px; padding:0 12px; background:rgba(127,140,160,.2); color:var(--texto); font-size:13px; font-weight:600 }
-.peca.com-cor > .peca-corpo > :is(section, .bloco, .pe, div) { background:var(--bloco-fundo) !important; color:var(--bloco-texto) !important; border-color:transparent !important }
-.peca.com-cor > .peca-corpo :is(h2, h3, small, p, .suave, .pe-lbl, .pe-data) { color:inherit !important }
+:root .peca.com-cor > .peca-corpo :is(h2, h3, small, p, .suave, .pe-lbl, .pe-data) { color:inherit !important }
 /* a paleta abre por cima de tudo (o bloco pode cortar o que passa da borda) */
 .peca-cores { position:fixed; top:50%; left:50%; right:auto; transform:translate(-50%,-50%); z-index:90; width:auto; max-width:calc(100vw - 24px); justify-content:center }
 .peca-cores .peca-cores-tira { color:#E8EEF8 }
@@ -905,12 +892,11 @@ body.arrastando-bloco .topo-slot { outline:2px dashed var(--ouro); outline-offse
 
 /* Cor do bloco que sempre combina com o que está escrito (02/12)
    tudo dentro herda a cor do texto do bloco; caixas internas ficam no tom do bloco */
-.peca.com-cor > .peca-corpo * { color:inherit !important; border-color:var(--bloco-borda) !important }
-.peca.com-cor > .peca-corpo :is(button, a, li, .item, .fo-l, .kpi, .cartao, [class*="cartao"], [class*="card"], [class*="caixa"], [class*="vazio"], [class*="-cx"], [class*="pulso"] > div, .pe-prio, .pe-grade button, .pe-st button, .tm-tile, .ins-tile, section section, div[role="button"]) { background:var(--bloco-caixa) !important; box-shadow:none !important }
-.peca.com-cor > .peca-corpo :is(.verm, .vermelho, [class*="atras"] b) { color:var(--bloco-verm) !important }
-.peca.com-cor > .peca-corpo :is(.verde, .ok) { color:var(--bloco-verde) !important }
-.peca.com-cor > .peca-corpo :is(img, svg, i[style], em[style]) { opacity:1 }
-.mesa .peca.com-cor > .peca-corpo > :is(section, .bloco, .pe, div), .topo-peca.com-cor > .peca-corpo > :is(section, .bloco, .pe, div), .lat-peca.com-cor > .peca-corpo > :is(section, .bloco, .pe, div) { background:var(--bloco-fundo) !important }
+:root .peca.com-cor > .peca-corpo * { color:inherit !important; border-color:var(--bloco-borda) !important }
+:root .peca.com-cor > .peca-corpo :is(button:not(.mg-rosto, .pe-pri, .pe-st button), a:not(.largo), li, .item, .fo-l, .kpi, .cartao, [class*="cartao"], [class*="card"], [class*="caixa"]:not(.mg-caixa), [class*="vazio"]:not(p), [class*="-cx"], [class*="pulso"] > div, .pe-prio, .pe-grade button, .tm-tile, .ins-tile, section section, div[role="button"]:not(.pe-anel-c)) { background:var(--bloco-caixa) !important; box-shadow:none !important }
+:root .peca.com-cor > .peca-corpo :is(.verm, .vermelho, [class*="atras"] b) { color:var(--bloco-verm) !important }
+:root .peca.com-cor > .peca-corpo :is(.verde, .ok) { color:var(--bloco-verde) !important }
+:root .peca.com-cor > .peca-corpo :is(img, svg, i[style], em[style]) { opacity:1 }
 
 /* bloco sem nada para mostrar (ex.: atrasado nº 3 quando só há 2) some do painel */
 .peca:has(> .peca-corpo:empty) { display:none }
@@ -974,7 +960,7 @@ body.painel-cheio { overflow:hidden }
 .pb-poucos { display:flex; flex-wrap:wrap; gap:6px } .pb-op { border:1px dashed var(--linha); background:var(--cartao); color:var(--texto); border-radius:999px; padding:6px 10px; font:inherit; font-size:13px; cursor:pointer }
 
 /* B2-19: botão Relatório no título dos cartões */
-.cm-cab .cm-rel { margin-left:auto; margin-right:38px; min-height:28px !important; padding:2px 10px; font-size:12px; display:inline-flex; align-items:center; gap:4px; text-transform:none; letter-spacing:0 }
+.cm-cab .cm-rel { margin-left:auto; min-height:28px !important; padding:2px 10px; font-size:12px; display:inline-flex; align-items:center; gap:4px; text-transform:none; letter-spacing:0 }
 .cm-cab .cm-n + .cm-rel, .cm-cab .mg-cont + .cm-rel { margin-left:8px }
 
 /* B2-20: cadastro com @usuário */
@@ -1011,7 +997,6 @@ b.arroba { color:var(--acento); font-weight:600 }
 .diligencia p { margin:0 0 8px; font-size:14px; line-height:1.35 }
 .diligencia b { color:#ff7a7a }
 .dil-it small { display:block; color:var(--suave); font-size:12px; margin-top:2px }
-.partes-lista { margin:4px 0 8px; padding-left:18px; font-size:14px }
 .dil-cab small { font-weight:400; font-size:12px; color:var(--suave); margin-left:6px; text-transform:none; letter-spacing:0 }
 /* Páginas numeradas do painel (pedido do dono 06/12); a 4 é só Dados públicos */
 .livro-num { min-height:30px; min-width:30px; padding:0 9px; border-radius:9px; border:1px solid var(--linha, #d7dbe3); background:transparent; color:var(--suave); font-weight:700; font-size:14px; line-height:1; flex:none }
@@ -1196,3 +1181,11 @@ html.nt-protegido img { -webkit-user-drag:none }
 .livro-central .ic { flex:none }
 @media (max-width:1100px) { .paginas-slot .livro-central-rot { display:none } }
 .paginas-slot[data-aperto="2"] .livro-central-rot, .paginas-slot[data-aperto="3"] .livro-central-rot { display:none }
+
+/* dono 23/12: como o monitoramento anda (Criar) e as duas escolhas de "Passar ou pedir apoio" */
+.mon-como { padding:12px 14px; border-radius:12px; border:1px solid var(--linha); background:color-mix(in srgb, var(--marca) 8%, transparent); font-size:14px; line-height:1.45 }
+.mon-como ol { margin:6px 0 0; padding-left:20px; display:grid; gap:4px }
+.it-gente { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap:10px; margin-bottom:10px }
+.it-gente button { display:grid; gap:4px; padding:14px; text-align:left; height:auto } .it-gente small { font-weight:400; line-height:1.35; opacity:.85; white-space:normal }
+.acoes.secundarias > button { display:inline-flex; align-items:center; justify-content:center; gap:8px }
+.acoes.secundarias > button.perigo { grid-column:1 / -1 }

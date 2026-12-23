@@ -240,7 +240,7 @@ NOMES_QUADRO.emprego = 'Emprego com carteira assinada (Novo Caged, Ministério d
 AREA_QUADRO.emprego = 'trabalho'
 // Sugestão 27 (dono 15/12): segurança pública (Sinesp, polícias do estado), do cliente; é da Segurança
 QUADROS.seguranca = ['seguranca_sinesp']
-NOMES_QUADRO.seguranca = 'Segurança pública (Sinesp, Ministério da Justiça): mortes violentas, tentativas, feminicídios, roubos, armas e prisões'
+NOMES_QUADRO.seguranca = 'Segurança pública (Sinesp, Ministério da Justiça): mortes violentas, tentativas, feminicídios, roubos, armas e prisões, mortes no trânsito, suicídios, mortes a esclarecer e, no estado, desaparecidos, roubo de carga e a banco, incêndios e salvamentos'
 AREA_QUADRO.seguranca = 'seguranca-publica'
 // Item 1 da varredura (dono 16/12): CAUC do Tesouro, liberado ou não para receber convênio e transferência voluntária; todos veem
 QUADROS.cauc = ['cauc']
@@ -374,6 +374,26 @@ NOMES_QUADRO.agua = 'Qualidade da água de beber (SISAGUA, Ministério da Saúde
 QUADROS.aguaesgoto = ['sinisa_agua_esgoto']
 QUADROS.paa = ['agricultura_familiar']
 QUADROS.convivencia = ['convivencia_scfv']
+// 23/12: varredura de fontes oficiais
+QUADROS.denguebairros = ['dengue_bairros']
+NOMES_QUADRO.denguebairros = 'Dengue e chikungunya na capital por distrito sanitário e os três bairros com mais casos por habitante, do boletim da Secretaria Municipal de Saúde: casos prováveis, graves e o mesmo período do ano anterior'
+AREA_QUADRO.denguebairros = 'saude'
+QUADROS.samu = ['sesau_samu_violencia']
+NOMES_QUADRO.samu = 'Atendimentos do SAMU mês a mês por central e notificações de violência sexual contra crianças e adolescentes e de violência contra meninas e mulheres por cidade (documentos da Secretaria de Saúde de Alagoas)'
+AREA_QUADRO.samu = 'saude'
+QUADROS.gastoaluno = ['siope_indicadores']
+NOMES_QUADRO.gastoaluno = 'SIOPE do FNDE: parte dos impostos aplicada no ensino (mínimo de 25%), Fundeb pago a profissionais (mínimo de 70%), gasto por aluno em cada etapa contra o ano anterior e a comparação com as redes municipais do estado'
+AREA_QUADRO.gastoaluno = 'educacao'
+QUADROS.atendsuas = ['suas_atendimentos']
+NOMES_QUADRO.atendsuas = 'Registro Mensal de Atendimentos do MDS, ano fechado: atendimentos, famílias acompanhadas e visitas de cada CRAS, casos e tipos de violência em cada CREAS e pessoas em situação de rua atendidas em cada Centro POP'
+AREA_QUADRO.atendsuas = 'assistencia-social'
+QUADROS.armas = ['sinarm_armas']
+NOMES_QUADRO.armas = 'Armas de fogo no SINARM da Polícia Federal: registros novos, portes emitidos, armas furtadas, roubadas, perdidas, apreendidas e recuperadas no ano contra os mesmos meses do ano anterior'
+AREA_QUADRO.armas = 'seguranca-publica'
+QUADROS.acidentes = ['renaest_acidentes']
+NOMES_QUADRO.acidentes = 'Acidentes de trânsito em todas as vias (RENAEST, Senatran): acidentes e mortes no ano contra o mesmo período do ano anterior, bairros ou cidades com mais casos, parte do dia, dia da semana e tipo de acidente'
+QUADROS.bairros = ['bairros_populacao']
+NOMES_QUADRO.bairros = 'População de cada bairro da capital por sexo e idade (Observatório da Cidade, Prefeitura): moradores por bairro e os bairros com mais crianças e mais idosos'
 QUADROS.despesaestado = ['despesa_estado']
 QUADROS.royalties = ['royalties']
 QUADROS.queimadas = ['queimadas']
@@ -721,7 +741,10 @@ async function perguntarCentral(u, inst, org, pergunta) {
   const itens = recentes.val() || {}, agora = Date.now()
   // projeto antigo do plano que ficou fora dos 300 mais novos
   const faltam = Object.values(planos.val() || {}).filter((p) => p?.estado === 'valendo').flatMap((p) => Object.values(p.programas || {}).flatMap((pr) => Object.keys(pr.itens || {}))).filter((id) => !itens[id] && idOk(id)).slice(0, 100)
-  await Promise.all(faltam.map(async (id) => { const v = (await doOrgao.child(`itens/${id}`).get()).val(); if (v) itens[id] = v }))
+  // projeto que o topo deu a um secretário mora na pasta dele (planos/{pid}/fora); só vale para o Gabinete e a governança
+  const cfg = (await db.ref(`instituicoes/${inst}/config`).get()).val() || {}, topo = [cfg.gabinete_org, cfg.governanca_org].filter(Boolean).includes(org)
+  const foraDe = topo ? Object.assign({}, ...Object.values(planos.val() || {}).filter((p) => p?.estado === 'valendo').map((p) => p.fora || {})) : {}
+  await Promise.all(faltam.map(async (id) => { const o = idOk(foraDe[id]) ? foraDe[id] : org; const v = (await db.ref(`instituicoes/${inst}/orgaos/${o}/itens/${id}`).get()).val(); if (v) itens[id] = v }))
   const abertos = Object.values(itens).filter((i) => i && !i.plano && !['resolvido', 'cancelado', 'rejeitado'].includes(i.status)).sort((a, b) => (a.prazo || 0) - (b.prazo || 0)).slice(0, 60)
     .map((i) => `- ${String(i.titulo || '').slice(0, 120)} | prazo ${i.prazo ? new Date(i.prazo).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' }) : '-'}${i.prazo && i.prazo < agora ? ' (ATRASADO)' : ''} | responsável ${i.responsavel_nome || 'não definido'}`)
   const fontes = Object.keys(FONTES_BANCO).filter((f) => !area || FONTES_BANCO[f] == null || FONTES_BANCO[f] === area)

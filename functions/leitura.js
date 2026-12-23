@@ -77,6 +77,56 @@ function prever(x) {
 const fmtRitmo = (v, u, casas) => (u === '%' ? `${v < 1 ? v.toLocaleString('pt-BR', { maximumFractionDigits: 2 }) : r1(v).toLocaleString('pt-BR')} ${v < 2 ? 'ponto' : 'pontos'}` : fmt(v, u, casas ?? (v < 10 ? 1 : 0)))
 
 /**
+ * Desde quando o número está parado: o trecho final da história em que ele quase não saiu do valor de hoje (meio ponto na
+ * porcentagem, 0,1 na nota, 1% na quantidade). Só fala em parado com pelo menos 6 meses ou 4 anos; semana e época do ano ficam fora.
+ */
+const PARADO = { mes: 6, ano: 4 }
+function paradoDesde(x, s) {
+  if (!PARADO[x.passo] || x.sazonal || x.parcial || s.length < PARADO[x.passo]) return null
+  const v = s[s.length - 1].v, folga = x.u === '%' ? 0.5 : x.u === 'nota' ? 0.1 : Math.abs(v) * 0.01
+  let i = s.length - 1
+  while (i > 0 && Math.abs(s[i - 1].v - v) <= folga) i--
+  return s.length - i >= PARADO[x.passo] ? { ref: String(s[i].ref || s[i].t), inicio: i === 0 } : null
+}
+/** A explicação que abre no toque (dono 23/12, Modelo B): uma palavra que diz o rumo e uma frase curta. Sem nada a dizer, não existe. */
+function curtaDe({ x, antes, mudou, incerta, piorou, melhorou, fura, parado, prev }) {
+  const meta = temMetaTexto(x, fura)
+  if (mudou && !incerta) {
+    const rumo = ehNum(prev.v) && prev.v !== x.valor && (prev.v > x.valor) === (mudou === 'subiu') ? ` Nesse ritmo, chega a ${fmt(prev.v, x.u, x.casas)} ${prev.quando}.` : ''
+    return { tom: piorou ? 'ruim' : melhorou ? 'bom' : 'neutro', seta: mudou === 'subiu' ? 'sobe' : 'cai', forte: mudou === 'subiu' ? 'Subiu:' : 'Caiu:', resto: `estava em ${fmt(antes.v, x.u, x.casas)} ${em(antes.ref)}.${rumo}${meta}` }
+  }
+  // parado com a meta batida é boa notícia: sem alarme
+  if (parado) return { tom: fura || (x.bom && !ehNum(x.meta)) ? 'atencao' : 'neutro', seta: 'igual', forte: 'Parado', resto: `em ${fmt(x.valor, x.u, x.casas)} desde ${parado.inicio ? 'pelo menos ' : ''}${parado.ref}.${meta}` }
+  if (fura) return { tom: 'ruim', forte: x.bom === 'cai' ? 'Acima do limite' : 'Abaixo da meta', resto: x.bom === 'cai' ? `de ${fmt(x.meta, x.u, x.casas)}.` : `de ${fmt(x.meta, x.u, x.casas)}: faltam ${fmtDif(x.valor, x.meta, x.u === '%' || x.u === 'nota' ? x.u : '')}.` }
+  if (antes && !incerta) return { tom: 'neutro', seta: 'igual', forte: 'Quase igual:', resto: `estava em ${fmt(antes.v, x.u, x.casas)} ${em(antes.ref)}.` }
+  return null
+}
+const temMetaTexto = (x, fura) => (fura && x.bom !== 'cai' ? ` A meta é ${fmt(x.meta, x.u, x.casas)}.` : '')
+/** A posição entre os outros, em frase curta (a conta é de functions/comparar.js). */
+function comparaDe(p, grupo, u, casas) {
+  if (!p) return null
+  const cap = grupo === 'capitais'
+  const onde = cap ? `entre as capitais do ${p.regiao}` : `no ${p.regiao}`
+  const lider = p.lider ? ` ${cap ? 'A melhor da região' : 'O melhor da região'}: ${p.lider}, com ${fmt(u === '%' ? Math.min(100, p.lider_v) : p.lider_v, u, casas)}.` : ''
+  const br = p.piores === 0 && p.br > 1 ? 'último' : `${p.br}º`
+  return { tom: p.ultimo ? 'ruim' : p.reg === 1 ? 'bom' : 'neutro', forte: p.ultimo ? `Último lugar ${onde}` : `${p.reg}º lugar ${onde}`, resto: ` e ${br} ${cap ? 'entre as do Brasil' : 'no Brasil'}.${lider}` }
+}
+/** Põe a comparação nos números da leitura. Ser o último da região pede atenção, mesmo com o número parado. */
+function comComparacao(l, quadro, comp, lugar) {
+  const ns = comp && comp.numeros && comp.numeros[quadro]
+  if (!ns || !lugar || String(comp.local_codigo || lugar.codigo) !== String(lugar.codigo)) return l
+  const { posicao } = require('./comparar')
+  const numeros = l.numeros.map((n) => {
+    const c = ns[n.id]
+    if (!c || mesRef(c.ref) !== String(n.ref || '')) return n
+    const p = posicao(c, comp.grupo, String(lugar.codigo), n), compara = comparaDe(p, comp.grupo, n.u, n.casas)
+    if (!compara) return n
+    return { ...n, compara, ...(p.ultimo ? { peso: n.peso + 40, situacao: n.situacao === 'ruim' ? 'ruim' : 'atencao' } : {}) }
+  }).sort((a, b) => b.peso - a.peso)
+  return { ...l, numeros }
+}
+
+/**
  * Fecha um número: antes, frase, situação, previsão e o peso (o maior peso vira a frase do topo).
  * x = { id, nome, valor, u, casas, bom: 'sobe'|'cai'|null, meta, ref, serie:[{t,v}], passo, antes:{v,ref}, fora, sazonal, parcial, a }
  * a: artigo para a frase ("A vacina BCG", "O IDEB..."); sem ele usa só o nome.
@@ -111,6 +161,7 @@ function fechar(x) {
   const situacao = fura || (piorou && (x.fora || rel >= 10)) ? 'ruim' : piorou || x.fora ? 'atencao' : melhorou || temMeta ? 'bom' : 'neutro'
   const peso = Math.round((fura ? 100 + Math.min(100, (Math.abs(x.valor - x.meta) / (Math.abs(x.meta) || 1)) * 100) : 0) + (piorou ? Math.min(60, rel) : 0) + (x.fora ? 25 : 0) + (melhorou ? -5 : 0))
   const prev = prever({ ...x, serie: s })
+  const curta = curtaDe({ x, antes, mudou, incerta, piorou, melhorou, fura, parado: mudou ? null : paradoDesde(x, s), prev })
   return {
     id: chave(x.id), nome: x.nome, valor: x.valor, mostra: v, ...(x.u ? { u: x.u } : {}), ...(ehNum(x.casas) ? { casas: x.casas } : {}), ...(bom ? { bom } : {}),
     ...(temMeta ? { meta: x.meta, meta_mostra: fmt(x.meta, x.u, x.casas), falta: fura } : {}), ...(x.ref ? { ref: String(x.ref) } : {}),
@@ -119,7 +170,7 @@ function fechar(x) {
     ...(s.length > 1 ? { serie: s.slice(-24).map((y) => ({ t: String(y.t), v: y.v })) } : {}),
     prev: ehNum(prev.v) ? { ...prev, mostra: fmt(prev.v, x.u, x.casas) } : prev,
     ...(x.nota ? { nota: x.nota } : {}), ...(x.parcial ? { parcial: true } : {}), ...(x.alias ? { alias: x.alias } : {}), ...(x.setor ? { setor: x.setor } : {}),
-    frase: frase + '.', situacao, peso, como: nome, ...(x.sazonal ? { sazonal: true } : {}),
+    frase: frase + '.', ...(curta ? { curta } : {}), situacao, peso, como: nome, ...(x.sazonal ? { sazonal: true } : {}),
   }
 }
 
@@ -351,7 +402,7 @@ function comHistoria(x, hist) {
 }
 
 /** Monta a leitura de um quadro. dados = { fonte: nó }, hist = história guardada deste quadro. */
-function montar(quadro, dados, { hist, extra, agora = Date.now() } = {}) {
+function montar(quadro, dados, { hist, extra, comp, lugar, agora = Date.now() } = {}) {
   const q = LEITURAS[quadro]
   if (!q) return null
   const boas = Object.fromEntries(q.fontes.map((f) => [f, dados[f]]))
@@ -359,7 +410,25 @@ function montar(quadro, dados, { hist, extra, agora = Date.now() } = {}) {
   const numeros = lista(q.ler(boas, extra)).filter((x) => ehNum(x.valor)).map((x) => fechar(comHistoria(x, hist))).filter((x) => x && !vistos.has(x.id) && vistos.add(x.id))
     .sort((a, b) => b.peso - a.peso).slice(0, 80)
   if (!numeros.length) return null
-  return { em: agora, fonte: q.fonte, plural: q.plural, coletado_em: Math.max(0, ...q.fontes.map((f) => (dados[f] && dados[f].coletado_em) || 0)) || null, numeros }
+  return comComparacao({ em: agora, fonte: q.fonte, plural: q.plural, coletado_em: Math.max(0, ...q.fontes.map((f) => (dados[f] && dados[f].coletado_em) || 0)) || null, numeros }, quadro, comp, lugar)
+}
+/** Quadros com números que functions/comparar.js busca nos outros lugares. */
+const COMPARADOS = ['datasus_rx_aps', 'educacao']
+/**
+ * "O que preciso ver hoje?" (dono 23/12): os números que pedem ação em todos os quadros, o pior de cada dado, do mais grave
+ * para o menos. A tela mostra só os da área de quem vê.
+ */
+const PAGINA = (quadro) => { const k = quadro.replace(/^datasus_/, ''); return k === quadro ? { pagina: quadro } : { pagina: JUNTAS.datasus2.includes(k) ? 'datasus2' : 'datasus', abre: k } }
+function resumoDe(leituras) {
+  return Object.entries(leituras).filter(([q, l]) => LEITURAS[q] && l && l.numeros).map(([quadro, l]) => {
+    const n = lista(l.numeros).filter((x) => (x.situacao === 'ruim' || x.situacao === 'atencao') && (x.curta || x.compara)).sort((a, b) => b.peso - a.peso)[0]
+    if (!n) return null
+    // o último da região diz mais que "parado"
+    const c = n.compara && n.compara.tom === 'ruim' && (!n.curta || n.curta.tom !== 'ruim') ? n.compara : n.curta || n.compara
+    // melhorou, mas segue longe da meta: o que pede ação é a meta
+    const meta = c.tom === 'bom' && n.falta, forte = meta ? 'Abaixo da meta' : c === n.curta && n.mudou && n.dif ? `${c.forte.replace(/:$/, '')} ${n.dif}` : c.forte.replace(/:$/, '')
+    return { quadro, ...PAGINA(quadro), id: n.id, nome: n.nome, mostra: n.mostra, tom: meta ? 'ruim' : c.tom, seta: n.curta && n.curta.seta, forte, situacao: n.situacao, peso: n.peso }
+  }).filter(Boolean).sort((a, b) => Number(b.situacao === 'ruim') - Number(a.situacao === 'ruim') || b.peso - a.peso).slice(0, 20)
 }
 /** Firebase não aceita undefined. */
 const limpo = (v) => JSON.parse(JSON.stringify(v))
@@ -367,7 +436,7 @@ const limpo = (v) => JSON.parse(JSON.stringify(v))
 /** Fim da coleta: refaz as leituras da instituição (todas, ou só as que usam as fontes que acabaram de rodar). */
 async function gravarLeituras(inst, { fontes, agora = Date.now(), db = admin.database() } = {}) {
   const base = db.ref(`instituicoes_extensoes/${inst}`)
-  const alvo = Object.entries(LEITURAS).filter(([, q]) => !fontes || q.fontes.some((f) => fontes.includes(f)))
+  const alvo = Object.entries(LEITURAS).filter(([quadro, q]) => !fontes || q.fontes.some((f) => fontes.includes(f)) || (fontes.includes('comparacao') && COMPARADOS.includes(quadro)))
   if (!alvo.length) return { feitas: [], falhou: [] }
   const guardado = {}
   const pegar = async (f) => (f in guardado ? guardado[f] : (guardado[f] = (await base.child(`indicadores/${f}`).get()).val()))
@@ -381,7 +450,8 @@ async function gravarLeituras(inst, { fontes, agora = Date.now(), db = admin.dat
       for (const f of q.extra || []) extra[f] = await pegar(f)
       const refH = base.child(`indicadores_historico/${quadro}`)
       const hist = (await refH.orderByKey().limitToLast(60).get()).val() || {}
-      const l = montar(quadro, dados, { hist, extra, agora })
+      const [comp, lugar] = COMPARADOS.includes(quadro) ? [await pegar('comparacao'), await pegar('lugar')] : []
+      const l = montar(quadro, dados, { hist, extra, comp, lugar, agora })
       if (!l) continue // sem número agora: a última leitura boa fica
       const v = Object.fromEntries(l.numeros.map((n) => [n.id, n.valor]))
       const ultimoDia = Object.keys(hist).sort().pop()
@@ -405,8 +475,13 @@ async function gravarLeituras(inst, { fontes, agora = Date.now(), db = admin.dat
       feitas.push(pagina)
     } catch (x) { falhou.push(`${pagina}: ${String(x.message || x).slice(0, 200)}`) }
   }
+  if (feitas.length) try {
+    const todas = {}
+    for (const q of Object.keys(LEITURAS)) todas[q] = prontas[q] || (await base.child(`indicadores_leitura/${q}`).get()).val()
+    await base.child('indicadores_leitura/resumo').set(limpo({ em: agora, itens: resumoDe(todas) }))
+  } catch (x) { falhou.push(`resumo: ${String(x.message || x).slice(0, 200)}`) }
   return { feitas, falhou, prontas }
 }
 const ordenar = (o) => Object.entries(o || {}).sort(([a], [b]) => (a < b ? -1 : 1))
 
-module.exports = { LEITURAS, JUNTAS, montar, fechar, prever, ritmo, fmt, fmtDif, mesRef, gravarLeituras, chave }
+module.exports = { COMPARADOS, resumoDe, comComparacao, comparaDe, paradoDesde, LEITURAS, JUNTAS, montar, fechar, prever, ritmo, fmt, fmtDif, mesRef, gravarLeituras, chave }

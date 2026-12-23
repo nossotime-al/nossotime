@@ -396,7 +396,7 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     ver('mês curto: 31/01 vira 28/02', !!mes && app.diaCurto(mes.mud[`${base}/itens/n1`].prazo) === '28/02')
   }
   const novoItem = semComentario(ler('src/telas/NovoItem.tsx')), tela = semComentario(ler('src/telas/ItemTela.tsx'))
-  ver('Novo Comando grava a repetição', /repetir: montar\(rep, e\.prazo, Date\.now\(\)\)/.test(novoItem) && /<Repeticao valor=\{rep\}/.test(novoItem))
+  ver('dono 23/12: o Criar não pergunta mais se repete (o que já repete continua)', !/Repeticao/.test(novoItem))
   ver('cartão mostra e deixa parar', /i\.repetir && <span/.test(tela) && /pararRepeticao\(i, eu\)/.test(tela))
   ver('robô roda sozinho de hora em hora', /node repeticoes-rodar\.js/.test(semComentario(ler('gcp/rotina.sh')).replace(/^#.*$/gm, '')))
   ver('robô testado no banco de teste antes de entrar', /node functions\/testar-repeticoes\.js/.test(ler('.github/workflows/central-robos.yml')) && /duas rodadas juntas criam um só cartão/.test(ler('functions/testar-repeticoes.js')))
@@ -563,8 +563,7 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   const regras = ler('firebase/database.rules.json'), dados = semComentario(ler('src/lib/dados.ts')), ui = semComentario(ler('src/ui.tsx'))
   ver('regra: assunto só da lista da secretaria, nome e cor conferidos, nunca se apaga', regras.includes('"assuntos"') && regras.includes("child('assuntos').child($a).child('nome').isString()") && regras.includes('(azul|verde|ambar|vermelho|roxo|teal|coral|cinza)') && /"assuntos"[\s\S]{0,900}"\.write": "[^"]*newData\.exists\(\)/.test(regras.slice(regras.lastIndexOf('"assuntos"'))))
   ver('criar confere o nome antes de gravar; mudar no cartão fica no histórico', /const erro = erroNomeAssunto\(nome, existentes\)/.test(dados) && /mudarAssuntosItem[\s\S]{0,700}tipo: 'edicao'/.test(dados) && /\.slice\(0, MAX_ASSUNTOS_ITEM\)/.test(dados))
-  ver('etiqueta no cartão, escolha no novo comando, filtro em Demandas, mudar no cartão aberto', /<SeloA lista=\{assuntos\} \/>/.test(ui) && /<EscolherA /.test(ler('src/telas/NovoItem.tsx')) && /<FiltroA /.test(ler('src/telas/Caixa.tsx')) && /<AssuntosNoItem /.test(ler('src/telas/ItemTela.tsx')))
-  ver('assunto não vai para comando em outra secretaria', /!o && meusAssuntos/.test(ler('src/telas/NovoItem.tsx')))
+  ver('etiqueta no cartão, filtro em Demandas, mudar no cartão aberto', /<SeloA lista=\{assuntos\} \/>/.test(ui) && /<FiltroA /.test(ler('src/telas/Caixa.tsx')) && /<AssuntosNoItem /.test(ler('src/telas/ItemTela.tsx')))
   ver('relatório ganha o quadro por assunto', /Por assunto/.test(ler('src/telas/Relatorio.tsx')) && /contarPorAssunto\(doPeriodo\)/.test(ler('src/telas/Relatorio.tsx')))
   ver('regras dos assuntos testadas no banco de teste antes de entrar', /node scripts\/testar-regras-assuntos\.mjs/.test(ler('.github/workflows/central-robos.yml')) && /Maria põe no cartão um assunto que não existe/.test(ler('scripts/testar-regras-assuntos.mjs')))
   ver('uma escuta só para a lista inteira', /useSyncExternalStore/.test(ler('src/lib/usarAssuntos.ts')))
@@ -1210,6 +1209,20 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     && /sem a tabela de bairros de Maceió/.test(cj) && /Mortes por bairro: acha o boletim mais novo/.test(ler('functions/testar-dados-publicos.js')))
 }
 
+// 23/12 (dono: "Coloque no app os dados novos e coloque na coleta por SP" e "notícia não é fonte pública"): varredura de fontes oficiais
+{
+  const co = ler('functions/coleta.js'), dt = ler('src/telas/DadosTela.tsx'), po = ler('src/telas/PainelOficial.tsx'), rn = ler('functions/renaest.js'), cj = ler('functions/cvli-bairros.js')
+  const novas = ['dengue_bairros', 'sesau_samu_violencia', 'siope_indicadores', 'suas_atendimentos', 'sinarm_armas', 'renaest_acidentes', 'bairros_populacao']
+  trava('Varredura 23/12: as 7 fontes novas têm página, rodam em São Paulo e usam a mesma tela',
+    novas.every((f) => co.includes(`id: '${f}'`) && new RegExp(`SO_DO_BRASIL = \\[[^\\]]*'${f}'`).test(co) && dt.includes(`/${f}\``)) && /atual in OFICIAIS && <PainelOficial/.test(dt))
+  trava('Varredura 23/12: só fonte oficial (gov.br, Prefeitura) e o botão da tela só abre site do governo',
+    ['dengue-bairros', 'saude-boletins-al', 'siope', 'suas-atendimentos', 'sinarm', 'renaest', 'bairros-populacao'].every((f) => [...ler(`functions/${f}.js`).matchAll(/https:\/\/([a-z0-9.-]+)/g)].every((m) => /(\.gov\.br|^docs\.google\.com)$/.test(m[1])))
+    && /const oficial = /.test(po) && /oficial\(d\.link\) &&/.test(po) && /<Referente d=/.test(po) && /<Desatualizado d=/.test(po))
+  trava('Mortes por bairro: site fora não deixa a página vazia, entra o último boletim oficial lido, sem voltar para trás',
+    /ULTIMO_LIDO = \{/.test(cj) && /jaTem <= ULTIMO_LIDO/.test(cj) && /lista\.unshift\(ULTIMO_LIDO\)/.test(cj))
+  trava('Acidentes de trânsito: ano que chegou incompleto à base nacional não vira queda de acidentes', /const MINIMO = 0\.6/.test(rn) && /ainda não chegaram inteiros/.test(rn))
+}
+
 // ---- 16/12 (dono: "dados por assunto... se no 4 está toda saúde, completa saúde no 5"; faixas 4 a 20, 21 a 30, 31 a 50 para sobrar barra) ----
 {
   const dt = ler('src/telas/DadosTela.tsx'), me = ler('src/telas/MesaEditavel.tsx')
@@ -1500,6 +1513,12 @@ await import('../src/chamada/trava.mjs')
 {
   // dono 21/12: antes de aprovar a apresentação e dar os comandos, o chefe muda e apaga o que quiser (não é modelo pronto)
   const ap = ler('src/telas/Apresentacao.tsx')
+  // dono 23/12: quem apresenta só passa os slides; nada rola para cima nem para baixo, em nenhuma tela
+  const apCss = ler('src/telas/apresentacao.css'), cabeTx = ler('src/telas/CabeNaTela.tsx'), reTx = ler('src/telas/CentralReuniao.tsx'), arvCss = ler('src/telas/central-arvore.css')
+  trava('Apresentação da reunião: cada slide cabe inteiro na tela, sem rolar, e o que não cabe vira outro slide',
+    /\.apx-tela \{[^}]*overflow: hidden/.test(apCss) && !/\.apx-tela \{[^}]*overflow: auto/.test(apCss) && /medirCabe\(/.test(ap) && /setMedir\(mais\)/.test(ap) && /new ResizeObserver/.test(ap) && /export function medirCabe/.test(cabeTx)
+    && /<CabeNaTela key=\{k\}><Assunto/.test(reTx) && /\.ca-tela main \{ overflow: hidden/.test(arvCss))
+  trava('Apresentação da reunião: o fundo é o da própria apresentação em todos os modelos (texto claro nunca sobre branco)', /html:root \.apx\.apx \{ background-color: var\(--apx-bg\) \}/.test(apCss))
   trava('Briefing da apresentação: tudo editável e apagável antes de aprovar (ações, técnicos, prazos, números, listas)',
     /Ajustar o conteúdo/.test(ap) && /function ListaEd/.test(ap) && (ap.match(/<ListaEd /g) ?? []).length >= 5
     && /Apagar a ação/.test(ap) && /Acrescentar ação/.test(ap) && /Apagar o número/.test(ap) && /reuniao: r, telas/.test(ap))
@@ -1723,6 +1742,64 @@ await import('../src/chamada/trava.mjs')
   trava('Central da gestão: legível nos três modelos (só cores do app, nenhuma cor fixa na tela)', css.length > 3000 && !/(?<![\w&])#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\(/.test(css) && !/['"`]#[0-9a-fA-F]{3,8}\b/.test(gt))
 }
 
+// Dono 23/12 ("O que você recomendar pode fazer", Modelo A): a Central pergunta à equipe do projeto parado e avisa o chefe
+// antes do atraso. O robô decide (functions/pergunta-projeto.js); a tela responde com um toque (src/telas/PerguntaProjeto.tsx).
+{
+  const rob = carregarFuncao('functions/pergunta-projeto.js', { 'firebase-admin': {}, './coleta': { instituicaoDe: (c) => c.id } })
+  const D = 864e5, H = Date.UTC(2026, 11, 16, 12), pl = ler('src/lib/plano.ts'), tela = ler('src/telas/PerguntaProjeto.tsx'), dados = ler('src/lib/dados.ts'), app = ler('src/App.tsx')
+  const lib = tentar(() => new Function(stripTypeScriptTypes(ler('src/lib/pergunta.ts').replace(/^import [^\n]+\n/gm, '').replace(/^export /gm, '')) + '\nreturn { perguntasPara, previasPara, quandoFica, diaAs18, resumoPergunta }')())
+  const app2 = tentar(() => new Function(stripTypeScriptTypes(['previsto', 'atrasoPrevisto'].map((n) => trecho('src/lib/plano.ts', `export function ${n}`, '\n}').replace('export ', '')).join('\n')).replace(/^/, 'const DIA = 864e5\n') + '\nreturn { previsto, atrasoPrevisto }')())
+  const it = (feitas, ini, prazo) => ({ criador: 'c', status: 'andamento', criado_em: ini, prazo, etapas: { cartoes: { a: { titulo: 'x', ordem: 1, etapas: Object.fromEntries([0, 1, 2, 3, 4].map((k) => ['e' + k, { texto: 'Etapa ' + k, ordem: k, ...(k < feitas ? { feito: { em: 1 } } : {}) }])) } } }, participantes: { r: { nome: 'Carlos Lima', papel: 'destino' }, c: { nome: 'Ana', papel: 'destino' } } })
+  const casos = [[0, -60, 40], [0, -4, 90], [2, -60, 40], [4, -60, 40], [5, -60, 40], [1, -2, 30], [3, -20, 1]]
+  trava('Aviso antes do atraso: o robô faz a mesma conta de ritmo da Central', Boolean(rob && app2) && casos.every(([f, a, b]) => {
+    const ini = H + a * D, fim = H + b * D, r = rob.lerRitmo(it(f, ini, fim), H)
+    return r.feito === f * 20 && r.previsto === app2.previsto(ini, fim, H) && r.atraso === app2.atrasoPrevisto(f * 20, ini, fim, H)
+  }) && /Math\.round\(\(cs\.reduce\(\(s, c\) => s \+ c\.feitas, 0\) \/ total\) \* 100\)/.test(pl))
+  const mem = { r: { ativo: true, nome: 'Carlos' }, c: { ativo: true, nome: 'Ana' } }, parado = it(2, H - 60 * D, H + 40 * D)
+  const muitos = Object.fromEntries(Array.from({ length: 9 }, (_, k) => ['i' + k, { ...parado, titulo: 'P' + k }]))
+  let n = 0
+  const pj = rob && rob.planejar({ base: 'b', itens: muitos, chefeDe: {}, membros: mem, agora: H, chave: () => 'k' + n++ })
+  trava('Pergunta à equipe: ninguém é enchido (até 2 perguntas por pessoa e 3 avisos por chefe no dia, em dia útil)', Boolean(pj) && pj.conta.perguntas === 2 && pj.conta.avisos === 3
+    && rob.momento(H).util && !rob.momento(H - 5 * 3600e3).util && !rob.momento(H + 3 * D).util)
+  trava('Pergunta à equipe: nunca pergunta a quem mandou nem a quem saiu, e espera a data que a pessoa deu', Boolean(rob) && Object.keys(rob.perguntaDe(parado, mem, H).para).join() === 'r' && rob.perguntaDe(parado, { c: mem.c }, H) === null
+    && rob.perguntaDe({ ...parado, pergunta: { em: H - 9 * D, resposta: { em: H - 9 * D, para: H + 2 * D } } }, mem, H) === null)
+  trava('Aviso antes do atraso: só antes do prazo, com atraso de 3 dias ou mais, e só repete se piorar', Boolean(rob) && rob.previaDe(parado, 'c', H).atraso === 50 && rob.previaDe({ ...parado, prazo: H - D }, 'c', H) === null
+    && rob.previaDe({ ...parado, previa: { em: H - 9 * D, atraso: 48 } }, 'c', H) === null && rob.previaDe({ ...parado, previa: { em: H - 9 * D, atraso: 20 } }, 'c', H) !== null)
+  const comP = { ...parado, id: 'x', titulo: 'Reforma', pergunta: { em: H, dias: 9, para: { r: 'Carlos Lima' }, etapa: { c: 'a', e: 'e2', texto: 'Etapa 2' } } }
+  const feita = JSON.parse(JSON.stringify(comP)); feita.etapas.cartoes.a.etapas.e2.feito = { em: 1 }
+  trava('Pergunta à equipe: some depois da resposta ou se a etapa já foi concluída; "quando fica pronta" sempre no futuro', Boolean(lib) && lib.perguntasPara([comP], 'r').length === 1 && lib.perguntasPara([comP], 'c').length === 0 && lib.perguntasPara([feita], 'r').length === 0
+    && lib.perguntasPara([{ ...comP, pergunta: { ...comP.pergunta, resposta: { em: 1 } } }], 'r').length === 0
+    && [0, 1, 2, 3, 4, 5, 6].every((k) => lib.quandoFica(H + k * D).every((q) => q.em > H + k * D && new Date(q.em).getUTCDay() === 5)) && /Ainda sem resposta/.test(lib.resumoPergunta(comP.pergunta)))
+  trava('Aviso antes do atraso: some sozinho quando o projeto volta ao ritmo', Boolean(lib) && lib.previasPara([{ ...parado, previa: { em: H, atraso: 50, para: 'c' } }], 'c', () => ({ atraso: 50 }), H).length === 1
+    && lib.previasPara([{ ...parado, previa: { em: H, atraso: 50, para: 'c' } }], 'c', () => ({ atraso: 0 }), H).length === 0)
+  trava('Pergunta à equipe: a resposta atualiza o projeto e "Sim" continua pedindo a prova da etapa', /await concluirEtapa\(item, eu, et, texto, fotos, undefined, extra\)/.test(dados) && /if \(!provaValida\([\s\S]{0,140}throw new Error\(`Escreva pelo menos/.test(dados)
+    && /'pergunta\/resposta': resposta/.test(dados) && /tipo: 'problema'|r\.tipo === 'problema' \? 'Problema'/.test(dados))
+  trava('Aviso antes do atraso: a cobrança só sai no toque do chefe', (tela.match(/\bcobrar\(item/g) ?? []).length === 1 && /onClick=\{\(\) => void fazer\(\(\) => cobrar\(item, eu, texto\)\)\}/.test(tela) && !/cobranca/.test(semComentario(ler('functions/pergunta-projeto.js')).replace(/r\.tipo !== 'cobranca'/, '')))
+  trava('Pergunta e aviso: abrem no app (menos na entrada como outra pessoa), depois das cobranças, e o robô roda toda hora', /\{!espelho && <JanelaPergunta /.test(app) && /if \(cobrancasPendentes\(itens, eu\.id\)\.length\) return null/.test(tela)
+    && /node pergunta-projeto-rodar\.js/.test(ler('gcp/rotina.sh').replace(/^#.*$/gm, '')) && /testar-pergunta-projeto\.js/.test(ler('.github/workflows/central-robos.yml')))
+  trava('Pergunta e aviso: só cores do app e sem a palavra "IA"', !/#[0-9a-fA-F]{3,8}\b|\brgba?\(/.test(ler('src/telas/pergunta-projeto.css')) && !/\bIA\b/.test(semComentario(tela)))
+}
+
+// Dono 23/12 (13h37): "tem que aparecer de novo... escolher o que quer acompanhar", "opção de criar outros [objetivos] a qualquer
+// momento" e "depois que eu colocar aprovar, aparecer quem é que vai ser responsável".
+{
+  const gt = ler('src/telas/Gestao.tsx'), ac = ler('src/telas/CentralAcompanho.tsx'), pt = ler('src/telas/Plano.tsx'), ar = ler('src/telas/CentralArvore.tsx'), pl = ler('src/lib/plano.ts'), dd = ler('src/lib/dados.ts')
+  const alto = gt.slice(gt.indexOf('<header className="ca-topo">'), gt.indexOf('</header>', gt.indexOf('<header className="ca-topo">')))
+  trava('Central: "Novo objetivo" e "Acompanhar algo" ficam no alto, em todas as abas, a qualquer momento', /className="ca-criar"[\s\S]*onClick=\{novoObjetivo\}[\s\S]*Novo objetivo[\s\S]*setEscolhendo\(true\)[\s\S]*Acompanhar algo/.test(alto) && !/exemplo[^\n]*ca-criar/.test(alto)
+    && /todos\.length > 0 && <button type="button" className="ca-mais"/.test(ac))
+  trava('Plano: aprovar abre a escolha de quem cuida de cada projeto, e só depois os projetos são criados', /onClick=\{escolherQuem\}/.test(pt) && (pt.match(/void aprovar\(\)/g) ?? []).length === 1 && /responsaveis: quem\[k\] \? \[quem\[k\]\] : \[\] \}, m \? \[m\] : \[\], \[\], org\)/.test(pt)
+    && /<EscolherResponsavel item=\{x\.i\}/.test(ar) && /export async function definirResponsavel\(/.test(dd))
+  trava('Plano: projeto dado a um secretário mora na pasta dele e a Central do topo lê e grava lá', /mud\[`\$\{bp\}\/fora`\] = fora/.test(pl) && /useItensFora\(topo \? planosVivos : null\)/.test(gt) && /texto: string, org: string \| undefined = item\.org\)/.test(dd)
+    && /topo\.includes\(org\) && orgs\.includes\(o\)/.test(ler('functions/pergunta-projeto.js')) && /const foraDe = topo \?/.test(ler('functions/ia.js')) && /testar-regras-plano-responsavel\.mjs/.test(ler('.github/workflows/central-robos.yml')))
+  const pq = ler('functions/pergunta-projeto.js')
+  trava('Central no WhatsApp sai como tarefa (dono 23/12 13h57): título é só o projeto e o texto começa pela situação', /avisoPergunta = [^\n]*titulo: item\.titulo, texto: `Aguardando sua resposta\./.test(pq) && /`Atraso previsto de /.test(pq) && /`Não começou e já devia/.test(pq)
+    && /avisar\(m\.id, item\.titulo, `Você é o responsável, escolhido por/.test(dd))
+  const f = tentar(() => new Function('podeMarcar', 'nomeTipo', stripTypeScriptTypes(ler('src/lib/responsaveis.ts').replace(/^import [^\n]+\n/gm, '').replace(/^export /gm, '')) + '\nreturn { quemPodeCuidar, sugerirPessoa }')(() => true, (t) => t))
+  const g = [{ id: 'a', nome: 'Carlos', setor_nome: 'Atenção Primária', ativo: true }, { id: 'b', nome: 'Marta', setor_nome: 'Compras', ativo: true }, { id: 'c', nome: 'Saiu', setor_nome: 'Obras', ativo: false }]
+  trava('Plano: a sugestão de responsável só aparece sem dúvida (setor bate e é uma pessoa só) e ignora quem saiu', Boolean(f) && f.sugerirPessoa('Diretoria de Atenção Primária', g) === 'a' && f.sugerirPessoa('Diretoria de Vigilância', g) === ''
+    && f.sugerirPessoa('Compras', [...g, { id: 'd', nome: 'Z', setor_nome: 'Compras' }]) === '' && f.quemPodeCuidar({ id: 'b' }, g).map((m) => m.id).join() === 'a')
+}
+
 // Pacotão (dono 21/12, item 1): "Só vou ter acesso com e-mail e senha dos clientes... Eu não vou ter superioridade em nada."
 // Logada direto, a conta do dono é um usuário comum (só onde tem cadastro). A visão de ADM só vem do clique no Time ADM
 // (entrada marcada adm, aba própria, registrada), que o servidor dá só ao dono e só para um cliente que existe.
@@ -1743,8 +1820,8 @@ await import('../src/chamada/trava.mjs')
     && /<LigarAoPlano key="lp" i=\{i\} \/>/.test(it) && /\[`\$\{b\}\/itens\/\$\{item\.id\}\/plano`\]: limpo\(\{ pid, programa, inicio: item\.criado_em, fim_base: item\.prazo \}\)/.test(pl) && /planos\/\$\{pid\}\/programas\/\$\{programa\}\/itens\/\$\{item\.id\}`\]: true/.test(pl))
   trava('Monitoramento: todo monitoramento mostra feito x previsto e avisa antes de atrasar', /<RitmoDoMonitoramento i=\{i\} \/>/.test(it) && /lerProjeto\(i\)/.test(rm) && /previsto para hoje/.test(rm)
     && /if \(i\.plano \|\| i\.formato !== 'simples'\) \{ const p = lerProjeto/.test(ct) && !/\bIA\b/.test(rm))
-  trava('Obra: quem atualiza manda a localização do aparelho', /getCurrentPosition/.test(ps) && ['avancar', 'registrarEntrega', 'concluirEtapa', 'informarMinhaParte'].every((f) => new RegExp(`function ${f}\\([^)]*local\\?: Local\\)`).test(dd))
-    && (it.match(/i\.formato === 'obra' \? await posicao\(\) : undefined/g) ?? []).length >= 3 && /Última localização/.test(it))
+  trava('Obra: quem atualiza manda a localização do aparelho', /getCurrentPosition/.test(ps) && ['registrarEntrega', 'concluirEtapa'].every((f) => new RegExp(`function ${f}\\([^)]*local\\?: Local[,)]`).test(dd))
+    && (it.match(/i\.formato === 'obra' \? await posicao\(\) : undefined/g) ?? []).length >= 2 && /Última localização/.test(it))
 }
 
 // Pacotão item 3 (dono 21/12, "Só o item 3"): o gabinete do Governador/Prefeito tem o botão Demandas; o Secretarias não toma o lugar dele.
@@ -1881,6 +1958,7 @@ await import('../src/chamada/trava.mjs')
   const cont = { origem: 'portal', valor: 50, dia: '2026-03-10' }
   trava('Pente-fino: filtro de período soma só os meses escolhidos e começa em 01/12/2025', Boolean(np)
     && np(desp, '2025-12-01', '2026-12-31') === 300 && np(desp, '2026-01-01', '2026-01-31') === 200 && np(desp, '2026-02-01', '2026-02-28') === null
+    && np({ ...cont, dia: '2023-05-10' }, '2025-12-01', '2026-12-31') === 50 && np({ ...cont, dia: '2023-05-10' }, '2026-01-01', '2026-12-31') === null // dono 23/12: "mostrar os antigos"
     && np(cont, '2026-03-01', '2026-03-31') === 50 && np(cont, '2026-04-01', '2026-04-30') === null
     && /export const INICIO_PENTE = '2025-12-01'/.test(pf) && /<FiltroPeriodo /.test(pf) && /noPeriodo\(i, periodo\[0\], periodo\[1\]\) != null/.test(pf))
 }
@@ -1936,6 +2014,8 @@ await import('../src/chamada/trava.mjs')
   const abas = (pf.match(/const ABAS[^\n]*\n[^\n]*\n[^\n]*\n[^\n]*/) || [''])[0]
   const nomes = [...abas.matchAll(/\['(\w+)', '([^']+)'/g)].map((m) => m[2])
   // dono 23/12 ("Estamos falhando"): a lista parava em 300 casos sem avisar; agora o botão mostra o resto
+  trava('Pente-fino: a capa mostra Contratado e Pago separados e nunca soma os dois (dono 23/12, modelo A)',
+    /d\.dinheiro && <DoisQuadros/.test(pf) && /!d\.dinheiro && <div>/.test(pf) && /Os dois não se somam/.test(pf) && /i\.nivel === 'grave' && naMesa\(i\)/.test(pf) && /\.pf-tela \.pf-capa \.pf-row \{/.test(css) && !/c\.valor \+ p\.valor|contratado\.valor \+/.test(pf))
   trava('Pente-fino: a lista da Mesa e das Outras fontes mostra todos os casos ("Mostrar mais")',
     !/slice\(0, 300\)/.test(mesa + of) && /lista\.length > quantos && <button/.test(mesa) && /semRegra\.length > quantos && <button/.test(mesa) && /lista\.length > quantos && <button/.test(of))
   trava('Pente-fino: abas Fora da curva (Cartões), Gastos absurdos (Mural) e Outras fontes (Por fonte), só portal na Mesa',
@@ -2176,6 +2256,9 @@ await import('../src/chamada/trava.mjs')
   const topo = dt.slice(dt.indexOf('<header className="dp-cab">'), dt.indexOf('</header>', dt.indexOf('<header className="dp-cab">')))
   trava('Dado público na tela toda: sem menu, barra nem contagem, sempre com Voltar e Sair',
     /const dadoNaTelaToda = (?:centralNaTelaToda \|\| \()?fontesDaqui\.length > 0 && \(rota === 'dados' \|\| \(rota === 'painel' && Number\(arg\) > 3/.test(app)
+    // dono 23/12: o Pente-fino também abre na tela toda do computador, e cada aba volta para ela
+    && /const cheiaDeVerdade = dadoNaTelaToda \|\| \(rota === 'pentefino' && veDados\)/.test(app) && /if \(!cheiaDeVerdade \|\| noCelularAgora\) return\s+entrarCheia\(\)/.test(app)
+    && /const setAba = \(a: Aba\) => \{ naTelaToda\(\);/.test(ler('src/telas/PenteFino.tsx')) && /if \(!jaCheia && document\.fullscreenElement\)/.test(ler('src/telas/PenteFino.tsx'))
     && /\{!dadoNaTelaToda && <header className="topo">/.test(app) && /\{!dadoNaTelaToda && <nav className=\{'dock'/.test(app)
     && /entrarCheia\(\)\s*\n(?:\s*\/\/[^\n]*\n)?\s*return (?:sairCheia|\(\) => \{ if \(!emModoCheio\(\)\) sairCheia\(\) \})/.test(app) && /className="btn dado-saida" onClick=\{sairDoDado\}/.test(app)
     && /<span>Voltar<\/span>/.test(topo) && /onClick=\{sair\}[^\n]*<span>Sair<\/span>/.test(topo) && /backdrop-filter: none/.test(css))
@@ -2278,7 +2361,10 @@ await import('../src/chamada/trava.mjs')
 // 23/12 (dono escolheu o Modelo A, "Frase primeiro"): a leitura no alto de cada dado, a cobrança e a pergunta.
 {
   const dt = ler('src/telas/DadosTela.tsx'), ld = ler('src/telas/LeituraDado.tsx'), ln = ler('src/lib/leituraDado.ts'), co = ler('functions/coleta.js'), le = ler('functions/leitura.js'), ia = ler('functions/ia.js')
-  trava('Dado inteligente: a frase, a pergunta e as linhas que abrem estão na página do dado', /<TopoLeitura \{\.\.\.doTopo\}/.test(dt) && /<Pergunte quadro=\{quadroLido\}/.test(dt) && /<LinhasQueAbrem raiz=\{quadroRef\}/.test(dt))
+  // dono 23/12, 14h09: "muito poluído, muita coisa pra ver". Escolheu o Modelo B: a página como sempre foi, e o resto só ao tocar
+  trava('Dado simples: a página do dado não ganha quadro no alto nem do lado; o resto abre no número tocado', /<LinhasQueAbrem raiz=\{quadroRef\}/.test(dt) && /<BotaoPerguntar quadro=\{quadroLido\}/.test(dt) && !/TopoLeitura|ld-corpo|<Pergunte /.test(dt) && /createPortal\(<Explica /.test(ld))
+  trava('Dado simples: nada de quadro dizendo que falta dado ou histórico', !/[Aa]inda não (tem|há)|[Aa]inda falta|sem história|histórico suficiente/.test(ld.replace(/\/\*[\s\S]*?\*\//g, '')) && /\{n\?\.curta && /.test(ld) && /\{n\?\.compara && /.test(ld))
+  trava('Dado simples: a lista mostra só o que é da área de quem vê', /<PrecisaDeVoce podeVer=\{\(p\) => FONTES\.some\(\(f\) => f\.id === p && vePara\(f, area\)\)\}/.test(dt) && /resumo\.filter\(\(i\) => podeVer\(i\.pagina\)\)/.test(ld))
   trava('Dado inteligente: a coleta refaz a leitura no fim, sem mexer no dado coletado e sem derrubar a coleta', /try \{\n    const l = await require\('\.\/leitura'\)\.gravarLeituras/.test(co) && !/`indicadores\/[^`]*`\)\.(set|update|remove)/.test(le))
   trava('Dado inteligente: a cobrança só sai no toque em "Confirmar e enviar", uma vez só', (ld.match(/criarItem\(/g) || []).length === 1 && (ld.match(/enviar\(\)/g) || []).length === 2 && /onClick=\{\(\) => void enviar\(\)\}/.test(ld) && /if \(travou\.current \|\| !pessoa\) return/.test(ld))
   trava('Dado inteligente: linha tocada só mostra a história do número quando nome e valor batem', /const iguais = l\.numeros\.filter\(\(n\) => valor\(n\)\)/.test(ln))
@@ -2293,13 +2379,33 @@ await import('../src/chamada/trava.mjs')
   const lt = ler('src/telas/LinhaDoTempo.tsx'), mc = ler('src/telas/MinhasCobrancas.tsx'), ld = ler('src/telas/LeituraDado.tsx'), cd = ler('src/lib/cobrancasDado.ts'), pq = ler('functions/porque.js'), app = ler('src/App.tsx')
   const semNota = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
   trava('Porquê: a tela diz que pista não é prova e nenhuma frase dá a causa como certa', /Pista não é prova/.test(lt) && !/por causa de|causado por/i.test(semNota(pq) + semNota(lt) + semNota(mc)))
-  trava('Porquê: a linha do tempo está dentro do dado e no número aberto', /<LinhaDoTempo quadro=\{quadro\}/.test(ld) && /<OQueAconteceuJunto n=\{n\}/.test(ld))
+  trava('Porquê: o que mudou junto e o resultado da cobrança abrem dentro do número', /<OQueAconteceuJunto n=\{n\}/.test(ld) && /ADIANTOU\[c\.r\.estado\]/.test(ld))
   trava('Cobrança com resultado: toda cobrança de um número entra no placar, também pelo "Mudar"', /await registrarCobranca\(item, dadoCobrado/.test(ld) && /if \(pre\.dado\) await registrarCobranca/.test(ler('src/telas/NovoItem.tsx')))
   trava('Cobrança com resultado: o app só registra e encerra; quem mede é o servidor', !/cobrancas_resultado'[^)]*\), \{/.test(cd) && !/(set|update)\(base\('cobrancas_resultado/.test(cd) && /gravarPorques\(inst/.test(ler('functions/coleta.js')))
   trava('Minhas cobranças: abre na tela toda, com Voltar e Sair, e está no menu', /&& !noCelularAgora\)\)\) \|\| cobrancasNaTelaToda/.test(app) && /href="#cobrancas"/.test(app) && /<span>Voltar<\/span>/.test(mc) && /<span>Sair<\/span>/.test(mc))
   trava('Porquê e cobranças: a tela não fala em IA nem em gasto', !/\bIA\b|\bGemini\b|cr[eé]dito/.test(semNota(lt) + semNota(mc)))
   const rg = JSON.parse(readFileSync(new URL('../firebase/database.rules.json', import.meta.url), 'utf8')).rules.instituicoes_extensoes.$inst
   trava('Cobranças: cada pessoa só as próprias, sem apagar; o resultado só o servidor grava', rg.cobrancas_dados.$uid['.read'] === 'auth != null && auth.uid === $uid' && /newData\.exists\(\)/.test(rg.cobrancas_dados.$uid.$item['.write']) && !JSON.stringify(rg.cobrancas_resultado).includes('.write'))
+}
+
+// 23/12 (dono, com fotos): o Criar ficou só com o necessário, a pessoa é achada de 3 formas, os cartões do painel cabem em
+// qualquer espaço e o monitoramento anda por etapas, sem porcentagem na tela e com poucas ações.
+{
+  const novo = ler('src/telas/NovoItem.tsx'), it = ler('src/telas/ItemTela.tsx'), ui = ler('src/ui.tsx'), mesa = ler('src/telas/MesaEditavel.tsx'), css = ler('src/cartoes.css'), et = ler('src/telas/Etapas.tsx')
+  trava('Criar: sem assuntos, sem repetir e sem nomes fixos embaixo de Para quem', !/<EscolherA |Repeticao|useAssuntos|fixos=/.test(novo) && /<EscolherPessoas [^>]*soBusca/.test(novo) && /const poucos = !soBusca &&/.test(ui))
+  const ap = await import(raiz + 'src/lib/achaPessoa.ts').catch(() => null)
+  const js = { nome: 'João da Silva Saldanha', usuario: 'joaos' }
+  trava('Criar: a pessoa é achada por nome e sobrenome juntos, usuário ou e-mail', Boolean(ap) && ['joao saldanha', 'Saldanha João', 'joao, saldanha', 'joaos', '@joao'].every((b) => ap.achaPessoa(js, b))
+    && !ap.achaPessoa(js, 'joao pereira') && !ap.achaPessoa(js, '@saldanha') && !ap.achaPessoa(js, 'j') && /quemTemEmail\(busca\)/.test(ui) && /Nome e sobrenome, usuário ou e-mail/.test(ui))
+  const cb = await import(raiz + 'src/lib/caber.ts').catch(() => null)
+  const cabeEm = (alt) => (z, a) => 300 * z - a * 60 <= alt
+  trava('Cartões do painel: encolhem até caber, só depois tiram detalhe, e rolam em vez de cortar', Boolean(cb) && cb.menorAperto(1, true, cabeEm(400)).z === 1 && cb.menorAperto(1, true, cabeEm(260)).aperto === 0
+    && cb.menorAperto(1, true, cabeEm(150)).aperto > 0 && cb.menorAperto(1, true, cabeEm(20)).coube === false && cb.MENOR >= 0.85 && cb.menorAperto(1, false, () => false).coube)
+  trava('Cartões do painel: todos (meio, barra de cima e barra do lado) têm o ajuste de espaço e os botões fora do título', (mesa.match(/<AjusteDeEspaco \/>/g) ?? []).length >= 3 && /className="peca-ctl"/.test(mesa)
+    && /\.peca\[data-rola="sim"\] > \.peca-corpo \{ overflow-y:auto/.test(css) && /cartoes\.css/.test(ler('src/main.tsx')))
+  trava('Monitoramento: a tela não pede nem mostra porcentagem', !/porcentagem|Informar avanço|% do projeto|Informar %|type="range"/i.test(it.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')) && !/porcentagem/i.test(novo) && !/porcentagem/i.test(ler('functions/whatsapp.js')) && !/%/.test((/export function andamento[\s\S]*?\n\}/.exec(ler('src/lib/modelo.ts')) ?? ['%'])[0]))
+  trava('Monitoramento: a tela explica como alimentar e mostra a próxima etapa', /Próxima etapa/.test(et) && /Toque nela, escreva uma frase ou mande uma foto/.test(et) && /Registrar o que foi feito/.test(it) && /Como o monitoramento anda/.test(novo))
+  trava('Mais ações: ligar ao Plano e colocar na central ficam; rejeitar e cancelar viraram uma ação só', /<LigarAoPlano /.test(it) && /<BotaoCentral /.test(it) && /Encerrar sem resolver/.test(it) && /podeGerir \? cancelarItem : rejeitarItem/.test(it) && !/⛔ Rejeitar<|Cancelar item/.test(it))
 }
 
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }

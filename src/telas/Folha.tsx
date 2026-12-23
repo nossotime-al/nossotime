@@ -78,7 +78,7 @@ function DetalheItem({ i, eu, membros, ir }: { i: Item; eu: Membro; membros: Mem
       {aviso && <p className="fo-aviso">{aviso}</p>}
       <div className="fo-acoes">
         <button className="primario" onClick={() => { abrirFolha(null); ir('#item/' + i.id) }}>Abrir o item</button>
-        {!fechado(i) && i.criador === eu.id && !cobrando && <button onClick={() => setCobrando(true)}>✍️ Cobrar</button>}
+        {!fechado(i) && i.criador === eu.id && !cobrando && <button onClick={() => setCobrando(true)}>Cobrar</button>}
         {resp && resp !== eu.id && <button onClick={() => { abrirFolha(null); ir('#chat/' + resp) }}>💬 Conversar</button>}
       </div>
     </>

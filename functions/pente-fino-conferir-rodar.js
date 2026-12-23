@@ -28,6 +28,9 @@ admin.initializeApp({ credential: conta ? admin.credential.cert(JSON.parse(conta
     const daCurva = Object.values((curva && curva.itens) || {}), gritantes = doPortal.length - portal.length + daCurva.filter((c) => c && c.absurdo).length
     const n = (x) => (Array.isArray(x) ? x.length : Object.keys(x || {}).length)
     console.log(`${inst}: Mesa ${portal.length} (graves ${portal.filter((i) => i.nivel === 'grave').length}), Fora da curva ${daCurva.filter((c) => c && !c.absurdo).length + n(filtro && filtro.curva)}, Gastos absurdos ${n(filtro && filtro.absurdos) + gritantes} (${gritantes} pelos sinais, ${Object.values((filtro && filtro.absurdos) || {}).filter((a) => a.nivel !== 'atencao').length} fortes das outras regras), Sem alerta ${n(semRegra && semRegra.itens)}, Outras fontes ${lista.length - doPortal.length}`)
+    // dono 23/12: contrato assinado antes de dez/2025 também aparece na Mesa (período "Tudo")
+    const antigos = portal.filter((i) => i.origem === 'portal' && i.dia && i.dia < '2025-12-01')
+    console.log(`${inst}: da Mesa, contratos de antes de dez/2025: ${antigos.length} (graves ${antigos.filter((i) => i.nivel === 'grave').length})`)
     // dono 23/12 ("aperte geral"): de que regra vem cada caso, para saber o que enche cada aba (só contagens)
     const conta = (l, f) => { const m = {}; for (const x of l) for (const k of [f(x)].flat()) if (k) m[k] = (m[k] || 0) + 1; return Object.entries(m).sort((x, y) => y[1] - x[1]).map(([k, v]) => `${v} ${k}`).join('; ') || 'nenhum' }
     const faixa = (v) => (v >= 5e6 ? '5 mi+' : v >= 1e6 ? '1 a 5 mi' : v >= 5e5 ? '500 mil a 1 mi' : v >= 2e5 ? '200 a 500 mil' : v >= 1e5 ? '100 a 200 mil' : 'até 100 mil')

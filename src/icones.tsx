@@ -10,6 +10,7 @@ const P: Record<string, string> = {
   config: 'M12 8.8a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 0 0 0-6.4zM19.4 13.5l1.6 1.2-2 3.4-1.9-.7a7 7 0 0 1-1.8 1l-.3 2h-4l-.3-2a7 7 0 0 1-1.8-1l-1.9.7-2-3.4 1.6-1.2a7 7 0 0 1 0-3L3 9.3l2-3.4 1.9.7a7 7 0 0 1 1.8-1l.3-2h4l.3 2a7 7 0 0 1 1.8 1l1.9-.7 2 3.4-1.6 1.2a7 7 0 0 1 0 3z',
   adm: 'M12 3 4.5 6v5.5c0 4.5 3.2 8 7.5 9.5 4.3-1.5 7.5-5 7.5-9.5V6zM9 12l2 2 4-4',
   trocar: 'M4 8h13l-3-3M20 16H7l3 3',
+  obra: 'M3 20.5h18M6 20.5V8.5M6 4.5v4h13M6 4.5 19 8.5M16 8.5v4M14 12.5h4v3h-4z',
   lixeira: 'M4 6.5h16M9.5 6.5V4h5v2.5M6 6.5l1 14h10l1-14M10 10.5v6.5M14 10.5v6.5',
   avisos: 'M4 10v4h3l7 4.5v-13L7 10zM17.5 9a4 4 0 0 1 0 6',
   pessoa: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5a7.5 7.5 0 0 1 15 0',
@@ -49,10 +50,11 @@ const P: Record<string, string> = {
   clipe: 'M20 11.5l-8 8a5 5 0 0 1-7-7l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7L9.7 17.2a1.7 1.7 0 0 1-2.4-2.4L15 7',
   lapis: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4',
   enviar: 'M4 12l16-8-6 16-2-7z',
-  // linha do tempo dos dados (dono 23/12): visto, igual e dois elos (andaram juntos)
-  visto: 'M5 12.5l4.5 4.5L19 7.5',
+  // linha do tempo dos dados (dono 23/12): igual e dois elos (andaram juntos)
   igual: 'M5 9h14M5 15h14',
   elo: 'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1',
+  ok: 'M5 12.5l4.5 4.5L19 7.5',
+  perigo: 'M12 4l9 16H3zM12 10v4.5M12 17.3v.1',
   // Central de monitoramento (dono 21/12): fixar o cartão no topo (alfinete)
   fixar: 'M9 3.5h6M10 3.5l-.8 6.2L6 13v1.5h12V13l-3.2-3.3L14 3.5M12 14.5v6',
   // sugestão 22: metas da Prefeitura (alvo)

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Icone } from '../icones'
 import { escutarItemFora } from '../lib/dados'
 import { ORG } from '../lib/firebase'
@@ -17,7 +17,7 @@ const curto = (p: string) => (p.length === 4 ? p : `${MES[Number(p.slice(5)) - 1
 const escrever = (v: number | null | undefined, u?: string, casas?: number) => (v == null ? 'sem dado' : u === 'R$' ? numBR(v, { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }) : numBR(v, { maximumFractionDigits: casas ?? (u === '%' || u === 'nota' ? 1 : 0) }) + (u === '%' ? '%' : ''))
 
 const FORCA = { forte: ['elo', 'Pista forte'], media: ['elo', 'Pista média'], nao: ['igual', 'Não explica'] } as const
-export const ESTADO: Record<EstadoCobranca, [string, string]> = { melhorou: ['visto', 'Melhorou'], igual: ['igual', 'Não mudou'], mudou: ['trocar', 'Mudou'], piorou: ['fechar', 'Piorou'], esperando: ['relogio', 'Esperando'] }
+export const ESTADO: Record<EstadoCobranca, [string, string]> = { melhorou: ['ok', 'Melhorou'], igual: ['igual', 'Não mudou'], mudou: ['trocar', 'Mudou'], piorou: ['fechar', 'Piorou'], esperando: ['relogio', 'Esperando'] }
 export function Selo({ e }: { e: EstadoCobranca }) { return <span className={'lt-selo ' + e}><Icone n={ESTADO[e][0]} t={14} />{ESTADO[e][1]}</span> }
 
 /** Onde o dia da cobrança cai na linha: 0 a 100, ou null quando está fora dela. */
@@ -98,20 +98,6 @@ export function DeuResultado({ c, ir, cobrar, placar }: { c: MinhaCobranca; ir: 
         {!c.encerrada_em && r.estado !== 'esperando' && <button className="ld-bt sec" onClick={() => { setErro(''); void encerrarCobranca(c.item).catch(() => setErro('Não deu para encerrar. Tente de novo.')) }}>Encerrar</button>}
       </div>
       {!placar && <button className="lt-link" onClick={() => ir('#cobrancas')}>Ver minhas cobranças<Icone n="seta" t={15} /></button>}
-    </div>
-  )
-}
-
-/** Dentro do dado: o que aconteceu junto e, se já cobrou, o resultado. Sem piora nem cobrança, não ocupa a tela. */
-export function LinhaDoTempo({ quadro, numeros, porque, cobrancas, ir, abrir }: { quadro: string; numeros: NumeroLido[]; porque?: Record<string, PorQue>; cobrancas: MinhaCobranca[] | undefined; ir: (h: string) => void; abrir: (n: NumeroLido) => void }) {
-  const c = useMemo(() => cobrancas?.find((x) => x.quadro === quadro && !x.encerrada_em), [cobrancas, quadro])
-  const n = (c && numeros.find((x) => x.id === c.numero)) ?? numeros.find((x) => porque?.[x.id] && (x.situacao === 'ruim' || x.situacao === 'atencao')) ?? numeros.find((x) => porque?.[x.id])
-  const q = n && porque?.[n.id]
-  if (!q && !c) return null
-  return (
-    <div className={'lt' + (q && c ? ' dois' : '')}>
-      {q && <OQueAconteceuJunto n={n} q={q} dia={c?.dia} />}
-      {c && <DeuResultado c={c} ir={ir} cobrar={n ? () => abrir(n) : undefined} />}
     </div>
   )
 }
