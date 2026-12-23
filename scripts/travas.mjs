@@ -1698,6 +1698,19 @@ await import('../src/chamada/trava.mjs')
     && /\.dock\.seis a:not\(\.central\)/.test(css))
 }
 
+// 23/12 (dono: "Na opção de celular, não quero esse botão de secretarias aí... e nenhum outro perfil"): no celular a barra de baixo
+// não tem Secretarias, em perfil nenhum e nas três aparências; o atalho para as secretarias segue no menu, também no celular.
+{
+  const app = semComentario(ler('src/App.tsx'))
+  const dock = (app.match(/<nav className=\{'dock'[\s\S]*?<\/nav>/) ?? [''])[0]
+  const comSec = dock.split('\n').filter((l) => /'Secretarias'|#prefeitura/.test(l))
+  const menu = (app.match(/className="menu-painel"[\s\S]*?<\/div>/) ?? [''])[0]
+  trava('Celular: a barra de baixo não mostra Secretarias em nenhum perfil (segue no menu)', comSec.length === 1 && /!noCelularAgora && modoPrefeitura && aba\('prefeitura'/.test(comSec[0])
+    && /<nav className=\{'dock' \+ \(ehGabinetePrefeito\(eu\.tipo\) && modoPrefeitura && !noCelularAgora \? ' seis'/.test(app)
+    && /const noCelularAgora = useDispositivo\(\) === 'celular'/.test(app)
+    && /\{modoPrefeitura && <a href="#prefeitura" className="menu-item">/.test(menu))
+}
+
 // Dono 21/12 (20h40): o robô do pente-fino roda sozinho 3 vezes por dia (6h, 13h e 20h de Maceió), sem rotina do Claude.
 // 22/12 ("A coleta das 6h rodou certinho hoje?"): o horário do GitHub pulou todas; quem dispara é a rotina do Google, que
 // roda toda hora, e ela confere os portais uma hora depois. O GitHub não pode voltar a ter horário (rodaria em dobro).
@@ -2160,7 +2173,7 @@ await import('../src/chamada/trava.mjs')
     && ler('.github/workflows/publicar-funcoes-senha.yml').includes('functions/conexoes.js') && /demo_cliente\nconexoes\nfi/.test(ler('functions/publicar-acoes.sh'))
     && ['conexoesAdm', 'apiNossoTime', 'conexoesBuscar'].every((f) => ler('functions/publicar-acoes.sh').includes('deploy ' + f)) && /require\('\.\/conexoes'\)/.test(ler('functions/index.js'))
     && /functions\/conexoesBuscar/.test(ler('gcp/rotina.sh')))
-  trava('Conexões: o registro de erros da busca não leva quebra de linha (alerta de log do GitHub)', /console\.error\('conexoes busca', String\(id\)\.replace\(\/\[\^\\w-\]\/g, ''\), String\(e\.message\)\.replace\(\/\[\\r\\n\]\+\/g, ' '\)/.test(cx))
+  trava('Conexões: o registro de erros da busca não leva quebra de linha nem o id da conexão (alerta de log do GitHub)', /console\.error\('conexoes busca falhou:', String\(e\.message\)\.replace\(\/\[\\r\\n\]\+\/g, ' '\)/.test(cx) && !/console\.error\([^)]*\bid\b/.test(cx.slice(cx.indexOf('async function buscarEntrada'), cx.indexOf('async function buscarTodas'))))
   trava('Conexões: a busca dos outros sistemas confere o IP na hora de ligar (sem rede interna)', /lookup: lookupSeguro/.test(cx) && /function conferirEndereco/.test(cx))
   const rg = JSON.parse(readFileSync(new URL('../firebase/database.rules.json', import.meta.url), 'utf8')).rules
   trava('Conexões: nenhum app lê nem grava chaves, impressões e segredos; o resto só o servidor grava',
