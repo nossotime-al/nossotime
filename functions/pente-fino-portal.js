@@ -24,6 +24,7 @@
  */
 const { secretariaDe } = require('./pncp')
 const sinaisMod = require('./pente-fino-sinais')
+const { pastaDoOrgao } = require('./pente-fino-pastas')
 
 const PORTAIS = {
   2704302: {
@@ -546,7 +547,7 @@ function sinaisDasDatas(x, lista, antigosDela, { agora, soDatas }) {
 function dinheiroDoPortal(pt) {
   const novo = () => ({ contratado: { n: 0, valor: 0, novos: 0, novos_valor: 0, fora: 0 }, pago: { n: 0, valor: 0, empresas: 0, orgaos: 0 } })
   const total = novo(), areas = {}
-  const somar = (orgao, f) => { const a = secOrgao(String(orgao || '')).area; f(total); if (a) f(areas[a] ||= novo()) }
+  const somar = (orgao, f) => { const p = pastaDoOrgao(orgao); f(total); f(areas[p.chave] ||= { ...novo(), nome: p.nome, area: p.area }) }
   for (const c of pt.contratos || []) {
     if (FORA_DO_EXECUTIVO.test(sem(c.orgao))) continue
     const v = Number(c.valor) || 0, recente = String(c.assinado || c.ini || '') >= INICIO_HISTORICO
