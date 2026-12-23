@@ -2445,6 +2445,8 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
     && /useGestaoDaSala\(/.test(sala) && /useVigiaCentral\(/.test(sala) && /useResumo\(\)/.test(sala) && /useMinhasCobrancas\(/.test(sala))
   trava('Sala de Comando: cabe inteira na tela grande, sem rolar', /\.sl \{ position:fixed; inset:0;[^}]*overflow:hidden/.test(css) && /\.sl-l \{[^}]*flex-flow:column wrap[^}]*overflow:hidden/.test(css)
     && /html \{ zoom:1\.3 \}/.test(todos) && /@media \(min-width:2200px\) \{ \.sl \{ font-size/.test(css)) // a tela enorme já vem ampliada: a letra da Sala desconta
+  trava('Sala de Comando: os três modelos aprovados existem e a escolha só aparece em Editar, guardada no aparelho', ['A', 'B', 'C'].every((x) => sala.includes(`['${x}', '`) && css.includes(`.sl-${x} .sl-grade {`))
+    && /\{editando \? <div className="sl-aviso-cx"><div className="sl-modelo"/.test(sala) && (sala.match(/className="sl-modelo"/g) ?? []).length === 1 && /localStorage\.setItem\(GUARDA_MODELO, m\)/.test(sala))
   const m = await import(raiz + 'src/lib/sala.ts').catch(() => null)
   const h = 3600e3, r = m && m.separarReunioes([{ id: 1, status: 'ativa', quando: 0 }, { id: 2, status: 'ativa', quando: 527 * h }, { id: 3, status: 'encerrada', quando: 527 * h }], 528 * h)
   trava('Sala de Comando: reunião esquecida aberta não aparece como "agora"', Boolean(r) && r.agora.map((x) => x.id).join() === '2' && r.esquecidas.map((x) => x.id).join() === '1')

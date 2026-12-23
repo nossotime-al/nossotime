@@ -28,6 +28,10 @@ html:root .sl .sl-acoes :is(a, button) { display:flex; align-items:center; gap:.
 html:root .sl .sl-acoes :is(a, button):hover { border-color:var(--acento) }
 html:root .sl .sl-acoes .on { background:var(--primario); color:var(--primario-t); border-color:transparent }
 
+.sl-modelo { display:flex; gap:.25em; padding:.25em; border-radius:.9em; background:var(--chip) }
+html:root .sl .sl-modelo button { min-height:max(2.2em, 34px); padding:0 .85em; border-radius:.7em; font-size:.92em; font-weight:600; white-space:nowrap }
+html:root .sl .sl-modelo button.on { background:var(--primario); color:var(--primario-t) }
+
 /* espaço */
 .sl-grade { flex:1; min-height:0; display:grid; gap:var(--vao) }
 .sl-b { position:relative; display:flex; flex-direction:column; gap:.7em; min-width:0; min-height:0; overflow:hidden; padding:1em 1.1em 1.1em; border-radius:1.2em; background:var(--cartao); border:1px solid var(--linha); box-shadow:var(--sombra);
