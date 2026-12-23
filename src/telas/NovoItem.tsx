@@ -32,7 +32,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
   const [preLembrete, setPreLembrete] = useState<PreLembrete | undefined>()
   const [nivel, setNivel] = useState<Nivel>('normal')
   // mensagem do chat convertida em Comando/Chamado (vem pronta)
-  const [pre] = useState<{ titulo?: string; descricao?: string; destino?: string }>(() => {
+  const [pre] = useState<{ titulo?: string; descricao?: string; destino?: string; /** cobrança pronta do dado (dono 23/12) */ prazo?: string }>(() => {
     try { const x = JSON.parse(sessionStorage.getItem('pre_item') || '{}'); sessionStorage.removeItem('pre_item'); return x } catch { return {} }
   })
   // Comando por voz (dono 08/12, Modelo C): no celular, o botão Comando abre a escolha Por voz / Manual
@@ -42,7 +42,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
   const [titulo, setTitulo] = useState(pre.titulo ?? '')
   const ferias = useFeriasOrgao()
   const [descricao, setDescricao] = useState(pre.descricao ?? '')
-  const [prazo, setPrazo] = useState(paraCampo(Date.now() + 2 * 864e5))
+  const [prazo, setPrazo] = useState(pre.prazo ?? paraCampo(Date.now() + 2 * 864e5))
   // sugestão 3 (14/12): comando/tarefa que se repete toda semana ou todo mês (o dia vem do prazo)
   const [rep, setRep] = useState<Rep | null>(null)
   const [destinos, setDestinos] = useState<string[]>(pre.destino ? [pre.destino] : [])

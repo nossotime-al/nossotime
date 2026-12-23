@@ -850,6 +850,12 @@ const instituicoesExtensoes = {
     apresentacoes: { $uid: { '.read': 'auth != null && auth.uid === $uid', $id: { '.write': 'auth != null && auth.uid === $uid', '.validate': "!newData.exists() || (newData.child('em').isNumber() && newData.child('nome').isString() && newData.child('nome').val().length <= 200 && newData.child('quadro').isString())" } } },
     // dados públicos coletados pelo motor de coleta (functions/coleta.js, Bloco 1): só o servidor grava
     indicadores: { '.read': logado },
+    // Modelo A dos dados públicos (dono 23/12): leitura pronta e história dos valores (functions/leitura.js), só o servidor grava
+    indicadores_leitura: { '.read': logado },
+    indicadores_historico: { '.read': logado },
+    // "o que mudou desde a sua última visita": os números que a pessoa viu em cada quadro; cada um lê e grava só os seus
+    visitas_dados: { $uid: { '.read': 'auth != null && auth.uid === $uid', $quadro: { '.write': 'auth != null && auth.uid === $uid', '.validate': "$quadro.matches(/^[a-z0-9_]{1,60}$/) && newData.child('dia').isString() && newData.child('dia').val().length <= 10",
+      dia: {}, v: { $id: { '.validate': 'newData.isNumber()' } }, ant: { dia: { '.validate': 'newData.isString() && newData.val().length <= 10' }, v: { $id: { '.validate': 'newData.isNumber()' } }, $outro: { '.validate': false } }, $outro: { '.validate': false } } } },
     // Sugestão 22 (dono 14/12): metas da Prefeitura em cima dos dados públicos, uma por indicador. Todos que veem os Dados leem.
     // Prefeito, Vice, Gabinete do Prefeito, super secretaria e o dono põem metas de todas as pastas; o Secretário só da pasta
     // dele (org = a secretaria dele, em nucleos/{uid}/org) e não mexe na meta de outra pasta. Nunca se apaga: "tirar" grava tirada_em.

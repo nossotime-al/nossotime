@@ -1,0 +1,91 @@
+/* Modelo A dos dados públicos, "Frase primeiro" (dono 23/12). Só cores do tema (Cockpit, Aurora claro e Marca). */
+.ld { margin: 4px 0 16px; min-width: 0 }
+.ld button, .ld-folha button, .ld-perg button { font: inherit }
+.ld-frase { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 6px 2px 14px; color: var(--texto); cursor: pointer }
+.ld-frase h2 { margin: 0; font-size: clamp(20px, 2.3vw, 30px); line-height: 1.22; font-weight: 800; letter-spacing: -.01em; text-wrap: balance; overflow-wrap: anywhere }
+.ld-frase em, .ld-f-frase em { font-style: normal; color: var(--alerta) }
+.ld-frase p { margin: 8px 0 0; font-size: 14.5px; line-height: 1.45; color: var(--suave) }
+.ld-cartoes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px }
+.ld-c { min-width: 0; padding: 16px; border-radius: 16px; background: var(--cartao); border: 1px solid var(--linha); color: var(--texto) }
+.ld-c h3 { margin: 0 0 10px; font-size: 13.5px; line-height: 1.35; font-weight: 700; color: var(--suave); letter-spacing: 0; text-transform: none }
+.ld-c p { margin: 0 }
+.ld-c .ld-dica, .ld-folha .ld-dica { margin-top: 8px; font-size: 13px; line-height: 1.45; color: var(--suave) }
+.ld-c .ld-calmo { font-size: 14.5px; line-height: 1.5 }
+.ld-c .ld-nota { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--linha); font-size: 13.5px; line-height: 1.45 }
+.ld .ruim, .ld-folha .ruim { color: var(--alerta) }
+.ld .bom, .ld-folha .bom { color: var(--ok) }
+.ld-grande { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 14px }
+.ld-grande b { font-size: 34px; line-height: 1.1; font-weight: 800 }
+.ld-nome { display: block; margin-top: 4px; font-size: 13px; color: var(--suave) }
+.ld-de-para { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 2px 10px; width: 100%; padding: 0; background: none; border: 0; text-align: left; color: var(--texto); cursor: pointer }
+.ld-de-para small { flex-basis: 100%; font-size: 13px; color: var(--suave) }
+.ld-de-para span { font-size: 20px; color: var(--suave) }
+.ld-de-para b { font-size: 34px; line-height: 1.1; font-weight: 800 }
+.ld-c ul { list-style: none; margin: 8px 0 0; padding: 0 }
+.ld-c li { border-top: 1px solid var(--linha) }
+.ld-c li button { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 6px 0; background: none; border: 0; text-align: left; font-size: 14px; color: var(--texto); cursor: pointer }
+.ld-c li span { min-width: 0; overflow-wrap: anywhere }
+.ld-c li small { display: block; font-size: 12px; color: var(--suave) }
+.ld-c li b { flex: none; white-space: nowrap }
+.ld-cobra { border-color: color-mix(in srgb, var(--acento) 60%, var(--linha)) }
+.ld-c .ld-msg { padding-left: 12px; border-left: 3px solid var(--acento); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere }
+.ld-campo { display: grid; grid-template-columns: 48px minmax(0, 1fr); align-items: center; gap: 8px; margin-top: 10px; font-size: 13.5px; color: var(--suave) }
+.ld-campo :is(select, input) { width: 100%; min-width: 0; min-height: 40px; margin: 0; padding: 0 10px; border-radius: 10px; border: 1px solid var(--linha); background: var(--fundo); color: var(--texto); font: inherit; font-size: 14px; text-overflow: ellipsis }
+.ld-bts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px }
+.ld-bts .ld-bt { flex: 1 1 auto; min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--acento); background: var(--acento); color: var(--fundo); font-weight: 700; font-size: 14.5px; cursor: pointer }
+.ld-bts .ld-bt.sec { background: none; color: var(--texto); border-color: var(--linha) }
+.ld-bts .ld-bt:disabled { opacity: .5; cursor: default }
+.ld-c .ld-erro { margin-top: 8px; font-size: 13.5px; color: var(--alerta) }
+
+.ld-corpo { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 14px; align-items: start }
+.ld-corpo > .dp-conteudo { min-width: 0 }
+.ld-corpo > .ld-perg { position: sticky; top: 76px }
+.ld-qa { display: grid; gap: 8px; margin-bottom: 12px }
+.ld-perg .ld-q { justify-self: end; max-width: 88%; padding: 8px 12px; border-radius: 14px 14px 4px 14px; background: color-mix(in srgb, var(--acento) 18%, transparent); font-size: 14px; line-height: 1.4; overflow-wrap: anywhere }
+.ld-a { font-size: 14.5px; line-height: 1.5; overflow-wrap: anywhere }
+.ld-a p { white-space: pre-line }
+.ld-a small { display: block; margin-top: 6px; font-size: 12.5px; color: var(--suave) }
+.ld-ideias { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px }
+.ld-ideias button { min-height: 36px; padding: 6px 12px; border-radius: 18px; border: 1px solid var(--linha); background: none; color: var(--texto); font-size: 13px; line-height: 1.3; text-align: left; cursor: pointer }
+.ld-entrada { display: flex; align-items: center; gap: 4px; margin-top: 12px; padding: 4px 4px 4px 12px; border-radius: 14px; border: 1px solid var(--linha); background: var(--fundo) }
+.ld-entrada:focus-within { border-color: var(--acento) }
+.ld-entrada input { flex: 1; min-width: 0; width: auto; height: 40px; margin: 0; padding: 0; border: 0; outline: 0; background: none; box-shadow: none; color: var(--texto); font: inherit; font-size: 16px }
+.ld-entrada button { width: 40px; height: 40px; flex: none; display: grid; place-items: center; padding: 0; border: 0; border-radius: 11px; background: none; color: var(--texto); cursor: pointer }
+.ld-entrada .ld-ir { background: var(--acento); color: var(--fundo) }
+.ld-entrada .ld-ir:disabled { background: none; color: var(--suave) }
+.ld-entrada.gravando { border-color: var(--alerta) }
+.ld-entrada.gravando .ld-mic { background: var(--alerta); color: white }
+
+/* todo número e toda linha abre */
+[data-toca] { cursor: pointer; transition: background .15s }
+@media (hover: hover) { [data-toca]:hover { background: color-mix(in srgb, var(--acento) 9%, transparent); box-shadow: 0 0 0 5px color-mix(in srgb, var(--acento) 9%, transparent); border-radius: 8px } .dp-kpis > [data-toca]:hover { border-radius: 12px; box-shadow: none; border-color: var(--acento) } }
+[data-toca]:focus-visible, .ld button:focus-visible, .ld-folha button:focus-visible, .ld-perg button:focus-visible { outline: 2px solid var(--acento); outline-offset: 3px }
+
+.ld-folha { max-width: 620px }
+.ld-f-cab { position: sticky; top: -8px; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 -18px; padding: 10px 18px 6px; background: inherit }
+.ld-f-cab small { font-size: 13px; color: var(--suave) }
+.ld-folha h2 { margin: 4px 0 6px; font-size: 20px; overflow-wrap: anywhere }
+.ld-f-valor { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0; font-size: 13.5px; color: var(--suave) }
+.ld-f-valor b { font-size: 38px; line-height: 1.1; font-weight: 800; color: var(--texto); overflow-wrap: anywhere }
+.ld-f-frase { margin: 10px 0 0; font-size: 15.5px; line-height: 1.5 }
+.ld-folha .ld-c { margin-top: 14px; background: none }
+.ld-f-dl { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 14px 0 0 }
+.ld-f-dl dt { font-size: 12.5px; color: var(--suave) }
+.ld-f-dl dd { margin: 2px 0 0; font-size: 16px; font-weight: 700 }
+.ld-f-dl dd small { font-size: 12.5px; font-weight: 400; color: var(--suave) }
+.ld-hist { margin: 16px 0 0 }
+.ld-hist figcaption { font-size: 13px; color: var(--suave) }
+.ld-hist figcaption b { color: var(--texto); font-size: 15px }
+.ld-graf { position: relative; height: 130px; margin-top: 8px; border-bottom: 1px solid var(--linha); touch-action: pan-y; cursor: crosshair }
+.ld-graf svg { display: block; width: 100%; height: 100%; overflow: visible }
+.ld-graf polyline { fill: none; stroke: var(--acento); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round }
+.ld-graf .meta { stroke: var(--suave); stroke-width: 1 }
+.ld-graf i { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--acento); box-shadow: 0 0 0 2px var(--cartao) }
+.ld-graf .ld-meta { position: absolute; left: 0; transform: translateY(-110%); font-size: 11.5px; color: var(--suave) }
+.ld-eixo { display: flex; justify-content: space-between; margin-top: 4px; font-size: 12px; color: var(--suave) }
+
+@media (max-width: 1180px) { .ld-corpo { grid-template-columns: minmax(0, 1fr) } .ld-corpo > .ld-perg { position: static } }
+@media (max-width: 960px) { .ld-cartoes { grid-template-columns: minmax(0, 1fr); gap: 10px } }
+@media (prefers-reduced-motion: reduce) { [data-toca] { transition: none } }
+/* página da Saúde com dois assuntos: duas colunas inteiras, sem buraco ao lado da pergunta */
+@media (min-width: 961px) { .dp-toda.dp-unica .ld-corpo > .dp-conteudo:has(> .dp-assunto:nth-child(2):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)) } }

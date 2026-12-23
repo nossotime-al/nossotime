@@ -6,6 +6,7 @@ import { BotoesAnalise } from './AnaliseIA'
 import { AJUDA } from '../lib/ajuda'
 import { dispositivoAgora } from '../lib/bloqueio'
 import { CabecaCtx, type ItemAberto } from './CabecaDado'
+import { LinhasQueAbrem, Pergunte, TopoLeitura, type QuemUsa } from './LeituraDado'
 import { entrarCheia } from '../lib/telaCheia'
 import { saudeParaReabrir } from '../lib/voltaAnalise'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -307,7 +308,7 @@ function useNo<T>(caminho: string) {
   return v
 }
 
-export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, podeMetas = null, podePlano = false }: { /** sem fonte: a lista de todos os dados */ fonte?: string; /** alertas da página, logo abaixo do topo */ avisos?: ReactNode; /** dono 22/12: volta para a tela de onde veio */ voltar: () => void; /** dono 22/12: sai direto para o painel */ sair: () => void; ir: (h: string) => void; area: string | null; nomeOrg: string; /** dono 22/12: mostra "Pôr no Plano" */ podePlano?: boolean; /** sugestão 22: quem põe metas ('todas' = Gabinete; 'pasta' = Secretário) */ podeMetas?: 'todas' | 'pasta' | null }) {
+export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, podeMetas = null, podePlano = false, quem }: { /** Modelo A (dono 23/12): quem usa, para a cobrança pronta */ quem: Omit<QuemUsa, 'areaDoOrgao'>; /** sem fonte: a lista de todos os dados */ fonte?: string; /** alertas da página, logo abaixo do topo */ avisos?: ReactNode; /** dono 22/12: volta para a tela de onde veio */ voltar: () => void; /** dono 22/12: sai direto para o painel */ sair: () => void; ir: (h: string) => void; area: string | null; nomeOrg: string; /** dono 22/12: mostra "Pôr no Plano" */ podePlano?: boolean; /** sugestão 22: quem põe metas ('todas' = Gabinete; 'pasta' = Secretário) */ podeMetas?: 'todas' | 'pasta' | null }) {
   // dono 22/12: a lista (#dados) mostra só os quadros; escolheu um, ele abre sozinho na tela toda
   const lista = !fonte
   const base = `instituicoes_extensoes/${INST}/indicadores`
@@ -560,6 +561,11 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
     const dados = { sim: so, sinasc: nv, siscan: sc2 }[k]
     return dados === undefined ? aguarda : 'dados coletados'
   }
+  // Modelo A (dono 23/12): a frase, o que mudou, a previsão, a cobrança e a pergunta usam o mesmo nome de quadro da análise do time
+  const quadroLido = saude && itemSaude ? 'datasus_' + itemSaude : atual
+  const inteligente = !lista && atual !== 'metas' && quem.eu
+  const fonteAtual = FONTES.find((f) => f.id === atual)
+  const doTopo = { quadro: quadroLido, nomeQuadro: nomeSaude || nomeFonte, areaQuadro: (fonteAtual && 'areas' in fonteAtual ? fonteAtual.areas[0] : null) as string | null, area, quem: { ...quem, areaDoOrgao }, ir }
   return (
     <CabecaCtx.Provider value={cabeca}>
     <div className="dp-tela dp-toda dp-unica">
@@ -593,7 +599,8 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
         })}
       </div>}
       {!aberto && avisos}
-      {!lista && <div ref={quadroRef} className="dp-conteudo">
+      {inteligente && !itemFederal && <TopoLeitura {...doTopo} abrirItem={saude && !itemSaude ? (k) => setItemSaude(k) : undefined} />}
+      {!lista && <div className={inteligente ? 'ld-corpo' : undefined}><div ref={quadroRef} className="dp-conteudo">
       {atual === 'metas' && <PainelMetas dados={dadosMetas} area={area} pode={podeMetas} governo={lugar?.tipo === 'estado'} abrir={(p) => ir('#dados/' + p)} />}
       {atual === 'ibge' && <><PainelPerfil pf={pf} lugar={lugar} /><PainelIbge lugar={lugar} alfa={alfa} /></>}
       {atual === 'educacao' && <PainelEducacao ed={ed} />}
@@ -706,6 +713,9 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
       {atual === 'cauc' && <PainelCauc d={ca} area={area} local={lugar?.tipo === 'estado' ? (lugar?.nome || nomeOrg) : `Prefeitura de ${lugar?.nome || nomeOrg}`} />}
       {atual === 'seguranca' && <PainelSeguranca d={sg} local={lugar?.tipo === 'estado' ? 'Governo do Estado' : `Prefeitura de ${lugar?.nome || nomeOrg}`} />}
       {atual === 'compras' && <PainelCompras d={cc} area={area} governo={lugar?.tipo === 'estado'} local={lugar?.nome || nomeOrg} />}
+      </div>
+        {inteligente && <Pergunte quadro={quadroLido} area={area} />}
+        {inteligente && <LinhasQueAbrem raiz={quadroRef} {...doTopo} />}
       </div>}
     </div>
     </CabecaCtx.Provider>

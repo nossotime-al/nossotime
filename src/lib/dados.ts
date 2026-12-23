@@ -857,6 +857,10 @@ export async function pedirIA(tipo: 'auditoria', item: string): Promise<string> 
 }
 /** B3-20: "Veja a nossa análise" (dossiê de um quadro) e "Reunião com o time de técnicos". */
 export const pedirAnalise = (quadro: string, escopo: string) => chamarIA<{ id: string }>({ tipo: 'analise', quadro, escopo })
+/** Modelo A dos dados públicos (dono 23/12): "Pergunte a este dado". Responde só com os números do quadro e a fonte. */
+export type RespostaDado = { pergunta: string; resposta: string; fonte: string; tem_dado: boolean }
+export const perguntarAoDado = (quadro: string, escopo: string, p: { texto?: string; audio?: { mime: string; b64: string }; antes?: { pergunta: string; resposta: string }[] }) =>
+  chamarIA<RespostaDado>({ tipo: 'pergunta', quadro, escopo, ...p })
 export const pedirReuniao = (quadro: string, id: string, escopo: string) => chamarIA<Record<string, unknown>>({ tipo: 'reuniao', quadro, id, escopo })
 /** B3-10: IA dos cartões e botões do banco do painel (previsão de atraso, explicar um número, pauta, explicar a página). */
 export async function pedirIABanco(pedido: 'previsao' | 'numero' | 'pauta' | 'explicar', fonte?: string, nova = false): Promise<string> {

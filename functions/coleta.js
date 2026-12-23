@@ -1567,6 +1567,12 @@ async function coletarInstituicao(inst, grupo, agora, soFontes, { fator = 1, log
     await new Promise((ok) => setTimeout(ok, Number(process.env.COLETA_ESPERA_MS ?? 60e3)))
     for (const f of segunda) await uma(f, true)
   }
+  // Modelo A (dono 23/12): com os dados novos no banco, refaz a leitura pronta de cada quadro (o que está acontecendo, o que
+  // mudou, previsão) e guarda os valores do dia. Falha aqui não mexe no dado coletado.
+  try {
+    const l = await require('./leitura').gravarLeituras(inst, { fontes: lista || undefined })
+    for (const e of l.falhou) log(`[${hora()}] ${inst} leitura ${e}`)
+  } catch (x) { log(`[${hora()}] ${inst} leitura: ERRO ${x.message}`) }
   return resumo
 }
 
