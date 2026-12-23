@@ -1770,16 +1770,34 @@ await import('../src/chamada/trava.mjs')
   trava('Pente-fino: em monitor grande a página toda cresce com a tela (dono 22/12: "não ocupa a tela toda nem se ajusta")', ((c) => /@media \(min-width: 1700px\) \{ \.pf-tela \{ --pf-z: 1\.12; zoom: 1\.12; \} \}/.test(c) && /@media \(min-width: 2100px\)/.test(c) && /\.pf-tela \.pf-trilho \{ height: calc\(100dvh \/ var\(--pf-z\)\); \}/.test(c) && !/\.pf-tela \{[^}]*max-width: (?!none)[0-9]/.test(c))(ler('src/telas/pente-fino.css')))
   trava('Pente-fino: a conferência mostra quantos casos cada aba tem (só contagens)', /Mesa \$\{portal\.length\}/.test(ler('functions/pente-fino-conferir-rodar.js')) && /Gastos absurdos \$\{n\(filtro && filtro\.absurdos\)\}/.test(ler('functions/pente-fino-conferir-rodar.js')) && /so_conferir/.test(ler('.github/workflows/pente-fino.yml')))
   trava('Pente-fino: filtro forte (objeto, empresa, quantidade, 4 critérios da curva, 2x e R$ 50 mil, cruzamentos do portal)', Boolean(fl && cv && pt)
-    && fl.VEZES_CURVA === 2 && fl.MIN_CURVA === 50e3 && fl.MIN_ABSURDO === 50e3 && cv.VEZES === 2 && cv.MINIMO.estado === 50e3 && cv.MINIMO.municipio === 50e3
+    && fl.VEZES_CURVA === 2 && fl.MIN_CURVA === 50e3 && fl.MIN_ABSURDO === 50e3 && cv.VEZES === 2 && cv.MINIMO.estado === 1e6 && cv.MINIMO.municipio === 1e6
     && q && q.q === 35 && /veiculo/.test(q.item) && fl.sem('picanha e vinhos').match(fl.LUXO) && !fl.sem('relogio de ponto').match(fl.LUXO)
     && fl.FUNCAO.some((f) => f.re.test('locacao de helicoptero')) && fl.ramosDoNome('JOALHERIA X LTDA').includes('joias') && fl.ramoDoGasto('GENEROS ALIMENTICIOS') === 'alimentos'
     && typeof cv.foraDaCurva === 'function' && typeof cv.marcarCalendario === 'function' && typeof pt.semRegra === 'function' && pt.COMPRA_PICADA === 'Possível compra picada'
-    && /idDe\('empresa', p\.ug, p\.credor, m\)/.test(ler('functions/pente-fino-curva.js'))
+    && /idDe\(c\.regra, c\.orgao, c\.credor, c\.mes\)/.test(ler('functions/pente-fino-curva.js'))
     && ["b.acao === 'itens'", "b.acao === 'estado'", "b.acao === 'lista'", 'portal_itens_indice', "'restos_a_pagar', 'restos_pagos', 'emendas', 'convenios', 'imoveis', 'mobiliario'"].every((t) => en.includes(t))
     && /processo: curto\(c\.numero_processo/.test(ler('functions/pente-fino-portal.js'))
     && /filtroMesa: filtro \? filtro\.mesa : \[\]/.test(fn) && /curvaMod\.foraDaCurva\(ptUso\.pagos/.test(fn) && /marcarCalendario\(fc\.itens, pertoDaEleicao\)/.test(fn) && /portal\.semRegra\(ptUso/.test(fn)
     && /\.\.\.\(curva \? \{ curva \} : \{\}\), \.\.\.\(semRegra \? \{ sem_regra: semRegra \} : \{\}\)/.test(fn) && /filtro: null, curva: null, sem_regra: null, recorte: area/.test(fn)
     && fn.indexOf('filtroMod.filtrar(') > 0 && fn.indexOf('filtroMod.filtrar(') < fn.indexOf('portal.comprasDoPortal(ptUso'))
+}
+
+// Dono 23/12 (filtro que importa, aprovado sinal por sinal): 13 sinais de coisa errada; o "fora do ritmo" desconta o pagamento
+// atrasado; folha, INSS e órgãos não saem, ficam num bloco separado; Mesa e Fora da curva abrem só com o que parece errado
+// (2 sinais ou 1 gritante) e "Ver todos" mostra o resto.
+{
+  const { createRequire } = await import('node:module')
+  const req = createRequire(import.meta.url)
+  const sn = tentar(() => req('../functions/pente-fino-sinais.js')), em = tentar(() => req('../functions/pente-fino-empresas.js'))
+  const pp = ler('functions/pente-fino-portal.js'), fn = ler('functions/pente-fino.js'), pf = ler('src/telas/PenteFino.tsx')
+  const fontes = ler('functions/pente-fino-sinais.js') + ler('functions/pente-fino-empresas.js') + pp
+  trava('Pente-fino: os 13 sinais aprovados pelo dono continuam no filtro', ['Pagamento fora do ritmo', 'Muitos pagamentos pequenos', 'Pago acima do contrato', 'Pago sem contrato publicado', 'Mesmo valor pago mais de uma vez no dia', 'Contrato vencido e ainda recebendo', 'Recebeu antes do contrato', 'Correria de fim de ano', 'Uma empresa domina o órgão', 'Empresa nova com contrato grande', 'Empresa pequena demais para o contrato', 'Contrato quase todo pago antes da hora', 'Empresas do mesmo dono', 'Empresa com CNPJ fechado'].every((t) => fontes.includes(t))
+    && /sinaisMod\.sinaisDosPagamentos\(ptUso\.pagos/.test(fn) && /empresasMod\.coletarEmpresas\(/.test(fn) && /sinais: sinais && sinais\.empresas/.test(fn))
+  trava('Pente-fino: pagamento atrasado que saiu junto não vira "fora do ritmo"', Boolean(sn) && sn.foraDoRitmo([1e6, 1e6, 1e6, 0, 0, 3e6, 1e6]).length === 0 && sn.foraDoRitmo([1e6, 1e6, 1e6, 1e6, 1e6, 4e6, 1e6]).length === 1)
+  trava('Pente-fino: 2 sinais de tipos diferentes viram grave, 1 comum não', Boolean(sn) && sn.marcarGrave([{ tipo: 'a', nivel: 'atencao' }, { tipo: 'b', nivel: 'atencao' }])[0].nivel === 'grave' && sn.marcarGrave([{ tipo: 'a', nivel: 'atencao' }, { tipo: 'a', nivel: 'atencao' }])[0].nivel === 'atencao')
+  trava('Pente-fino: folha, INSS e órgãos não saem do Fora da curva, ficam no bloco separado', Boolean(sn) && ['Folha de Pagamento', 'INSS', 'TRIBUNAL DE JUSTICA'].every((t) => sn.ORGAO_OU_FOLHA.test(sn.sem(t))) && !sn.ORGAO_OU_FOLHA.test(sn.sem('RELUZIR SERVIÇOS LTDA')) && /Folha, previdência e órgãos/.test(pf) && /c\.grupo === 'orgao'/.test(pf))
+  trava('Pente-fino: Mesa e Fora da curva abrem só com o que parece errado, com "Ver todos"', /foco\.filtro \?\? filtroInicial\(d\.itens, foco\)/.test(pf) && /Ver todos os alertas/.test(pf) && /`Ver todos \(\$\{num\(todos\.length\)\}\)`/.test(pf))
+  trava('Pente-fino: o nome do sócio não é guardado, só um código dele', Boolean(em) && /^[0-9a-f]{16}$/.test(em.codigo('FULANO|***123***')) && !/socios:[^\n]*nome_socio\)(?!\.map\(\(s\) => codigo)/.test(ler('functions/pente-fino-empresas.js')))
 }
 
 // Dono 22/12: histórico do pente-fino desde 01/12/2025 e filtro de período escolhido pelo chefe (despesas e contratos)
@@ -1848,7 +1866,7 @@ await import('../src/chamada/trava.mjs')
     nomes.join('|') === 'Capa|Mesa de investigação|Fora da curva|Gastos absurdos|Outras fontes|Salvos|Como funciona'
     && /\{aba === 'gastos' && <ForaDaCurva d=\{d\} \/>\}/.test(pf) && /\{aba === 'absurdos' && <Absurdos d=\{d\} \/>\}/.test(pf) && /\{aba === 'outras' && <OutrasFontes /.test(pf)
     && /d\.itens\.filter\(\(i\) => i\.origem === 'portal' \|\| i\.origem === 'pagamentos'\)/.test(mesa) && /return doPortal\.filter\(/.test(mesa) && !/d\.itens\.filter/.test(mesa.replace(/const doPortal = [^\n]*/, ''))
-    && /d\.curva\?\.itens/.test(curva) && /d\.filtro\?\.curva/.test(curva) && /vezes >= 5 \? 'grave' : 'atencao'/.test(curva) && !/d\.gastos/.test(fora)
+    && /d\.curva\?\.itens/.test(curva) && /d\.filtro\?\.curva/.test(curva) && /vezes >= 10 && valor - media >= 5e6 \? 'grave' : 'atencao'/.test(curva) && !/d\.gastos/.test(fora)
     && /O robô ainda não trouxe os pagamentos mês a mês do portal\./.test(fora) && /className="pf-cc-grade"/.test(fora) && /<Gaveta /.test(fora)
     && /d\.filtro\?\.absurdos/.test(trecho('src/telas/PenteFino.tsx', 'function casosAbs(', '\nconst refAbs')) && /casosAbs\(d\)/.test(abs) && ['Luxo e supérfluo', 'Fora da função do órgão', 'Preço por unidade absurdo', 'Quantidade absurda', 'Fornecedor que não combina'].every((t) => pf.includes(`'${t}'`)) && /<Gaveta /.test(abs)
     && ["'PNCP'", "'Diário Oficial'", "'TCE-AL'", "'Tesouro'"].every((t) => of.includes(t)) && /fonte === 'tesouro' \? <Gastos d=\{d\} \/>/.test(of) && /<Dossie i=\{atual\}/.test(of)

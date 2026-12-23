@@ -36,6 +36,8 @@ const entradaPc = require('./pente-fino-entrada')
 const tce = require('./pente-fino-tce')
 const filtroMod = require('./pente-fino-filtro')
 const curvaMod = require('./pente-fino-curva')
+const sinaisMod = require('./pente-fino-sinais')
+const empresasMod = require('./pente-fino-empresas')
 
 const BASE = 'https://pncp.gov.br/api'
 const CGU = 'https://portaldatransparencia.gov.br/download-de-dados'
@@ -347,12 +349,30 @@ function recortar(pf, area) {
   return { ...pf, itens, resumo: resumir(itens, pf.lugar || null), gastos: null, filtro: null, curva: null, sem_regra: null, recorte: area } // robô de filtro, fora da curva e sem regra: do governo inteiro, só o chefe
 }
 
+/** Contratos com o CNPJ da empresa (vencedores do PNCP e o CNPJ escrito no contrato do portal). */
+function contratadasDe(compras, vencedores) {
+  return compras.flatMap((c) => ((vencedores[chave(c.id)] || {}).res || []).filter((r) => /^\d{14}$/.test(String(r.cnpj || ''))).map((r) => ({ cnpj: r.cnpj, id: c.id, nome: r.nome, valor: Number(r.valor) || 0, dia: c.dia, fim: (c.vigencia || [])[1] || '' })))
+}
+/** Põe cada sinal do cadastro no caso de pagamentos da empresa, se houver; senão, no próprio contrato. O mesmo sinal entra uma vez só no caso. */
+function juntarSinaisDasEmpresas(compras, sinais) {
+  const porId = new Map(compras.map((c) => [c.id, c]))
+  const pagamentos = new Map(compras.filter((c) => c.origem === 'pagamentos' && (c.extra || []).length).map((c) => [portal.chaveCredor(c.fornecedor), c]))
+  let n = 0
+  for (const s of sinais) {
+    const c = pagamentos.get(portal.chaveCredor(s.nome)) || porId.get(s.id)
+    if (!c || (c.extra || []).some((f) => f.nome === s.flag.nome)) continue
+    c.extra = sinaisMod.marcarGrave([...(c.extra || []), { ...s.flag }])
+    n++
+  }
+  return n
+}
+
 /* ---------- Coleta (roda junto da coleta diária, fonte pente_fino) ---------- */
 async function coletarPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agora = Date.now() }) {
   const ate = Date.now() + prazoMs
   // 22/12 (filtro forte): só as partes do cache que a rodada usa aqui; os itens por dia, as listas e o Diário são lidos por quem usa
   const cache = {}
-  await Promise.all(['meses', 'compras', 'vencedores', 'portal_pagos', 'portal_credor'].map(async (k) => { cache[k] = (await db.ref(`pentefino_cache/${inst}/${k}`).get()).val() }))
+  await Promise.all(['meses', 'compras', 'vencedores', 'portal_pagos', 'portal_pagos_antes', 'portal_credor', 'empresas'].map(async (k) => { cache[k] = (await db.ref(`pentefino_cache/${inst}/${k}`).get()).val() }))
   const meses = cache.meses || {}
   const compras = cache.compras || {}
   const vencedores = cache.vencedores || {}
@@ -419,7 +439,7 @@ async function coletarPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agora
   await db.ref(`pentefino_cache/${inst}`).update(JSON.parse(JSON.stringify({ meses, compras, vencedores, gravado_em: Date.now() })))
   // 3) portal da transparência do próprio cliente (dono 21/12: "estado do estado, prefeitura da prefeitura")
   // 22/12: o portal tem no mínimo 15 minutos e lembra o campo do credor da última leitura boa
-  let pt = await portal.coletarPortal(lugar, { buscar, cachePagos: cache.portal_pagos || {}, credorGuardado: cache.portal_credor || '', agora, ate: Math.max(ate, Date.now() + 15 * 60e3) })
+  let pt = await portal.coletarPortal(lugar, { buscar, cachePagos: cache.portal_pagos || {}, cacheAntes: cache.portal_pagos_antes || {}, credorGuardado: cache.portal_credor || '', agora, ate: Math.max(ate, Date.now() + 15 * 60e3) })
   // 22/12 (dono: "Usa meu Chrome", "vai ser assim até quando eu quiser"): o portal do Estado não aceita a conexão de
   // São Paulo; quando não abre, vale a leitura que o robô do computador do dono mandou pela entrada protegida
   if (pt && !pt.ok) {
@@ -462,8 +482,21 @@ async function coletarPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agora
     filtro = { ...filtroMod.filtrar({ ...(lf || {}), contratos: ptUso.contratos || [], pncp: { proprios, referencia, pagos: pagosEscala, chaveCredor: portal.chaveCredor } }, lugar, { agora }), ...(lf ? { lido_em: lf.em, listas: lf.listas || {} } : {}) }
     console.log(`[pente_fino] robô de filtro de ${lugar.nome}: ${filtro.absurdos.length} gastos absurdos, ${filtro.curva.length} tipos de gasto fora da curva, ${filtro.mesa.length} para a Mesa (${filtro.meses} meses de tipos, ${filtro.meses_itens} de itens, ${filtro.contratos} contratos, ${filtro.diretas} contratações diretas, ${filtro.atas} usos de ata)`)
   } catch (x) { console.log(`[pente_fino] robô de filtro de ${lugar.nome} não rodou: ${curto(x.message, 160)}`) }
-  const doPortal = portal.comprasDoPortal(ptUso, lugar, { eleicao: eleicaoMun, contratadosPncp: Object.values(vencedores).flatMap((v) => v.res || []), filtroMesa: filtro ? filtro.mesa : [] })
+  // 3d) sinais de coisa errada nos pagamentos (dono 23/12), por empresa: vão no caso dela na Mesa ou, sem caso lá, no Fora da curva
+  const antes = (pt && pt.pagos_antes) || cache.portal_pagos_antes || {}
+  if (pt && pt.pagos_antes) await db.ref(`pentefino_cache/${inst}/portal_pagos_antes`).set(JSON.parse(JSON.stringify(pt.pagos_antes)))
+  let sinais = null
+  try { sinais = sinaisMod.sinaisDosPagamentos(ptUso.pagos || {}, { antes, agora, chaveCredor: portal.chaveCredor }) } catch (x) { console.log(`[pente_fino] sinais dos pagamentos de ${lugar.nome} não rodaram: ${curto(x.message, 160)}`) }
+  const doPortal = portal.comprasDoPortal(ptUso, lugar, { sinais: sinais && sinais.empresas, agora, eleicao: eleicaoMun, contratadosPncp: Object.values(vencedores).flatMap((v) => v.res || []), filtroMesa: filtro ? filtro.mesa : [] })
   if (pt && pt.ok && pt.pagos) await db.ref(`pentefino_cache/${inst}/portal_pagos`).set(JSON.parse(JSON.stringify(pt.pagos)))
+  // 3e) cadastro das empresas contratadas (dono 23/12): nova, pequena demais, CNPJ fechado e do mesmo dono
+  try {
+    const contratadas = contratadasDe([...lista, ...doPortal.compras], { ...vencedores, ...doPortal.vencedores })
+    const ce = await empresasMod.coletarEmpresas([...contratadas].sort((a, b) => b.valor - a.valor).map((c) => c.cnpj), { buscar, cache: cache.empresas || {}, agora, ate: Date.now() + 4 * 60e3 })
+    await db.ref(`pentefino_cache/${inst}/empresas`).set(ce.empresas)
+    const n = juntarSinaisDasEmpresas([...lista, ...doPortal.compras], empresasMod.sinaisDasEmpresas(contratadas, ce.empresas))
+    console.log(`[pente_fino] cadastro das empresas de ${lugar.nome}: ${ce.lidos} lidas agora, ${Object.keys(ce.empresas).length} guardadas, ${n} sinais`)
+  } catch (x) { console.log(`[pente_fino] cadastro das empresas de ${lugar.nome} não rodou: ${curto(x.message, 160)}`) }
   // 4) empresas punidas (CEIS e CNEP do dia), só dos CNPJs que venceram
   const cnpjs = new Set(Object.values({ ...vencedores, ...doPortal.vencedores }).flatMap((v) => (v.res || []).map((r) => r.cnpj)))
   const sancoes = {}
@@ -497,8 +530,9 @@ async function coletarPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agora
   const contratoNaMesa = new Set(comAlerta.filter((i) => /^portal-/.test(String(i.id))).map((i) => String(i.id).slice(7)))
   let curva = null
   try {
-    const fc = curvaMod.foraDaCurva(ptUso.pagos || {}, comAlerta, lugar, { agora })
-    curva = { ...fc, itens: curvaMod.marcarCalendario(fc.itens, pertoDaEleicao).filter((c) => !c.credor || !naMesa(c.credor)) }
+    const dePagamentos = comAlerta.filter((i) => i.origem === 'pagamentos')
+    const fc = curvaMod.foraDaCurva(ptUso.pagos || {}, dePagamentos, lugar, { agora, antes, sinais })
+    curva = { ...fc, itens: curvaMod.marcarCalendario(fc.itens, pertoDaEleicao) }
   } catch (x) { console.log(`[pente_fino] fora da curva de ${lugar.nome} não rodou: ${curto(x.message, 160)}`) }
   let semRegra = null
   if (filtro) {
@@ -637,4 +671,4 @@ Dados: ${JSON.stringify(alvo.dados)}`
 
 functions.http('penteFino', tratar)
 
-module.exports = { explicar, textoParaExplicar, coletarPenteFino, analisar, resumir, recortar, sancoesDosCnpjs, valeParaCliente, classe, equivalencias, diaEleicao, anoDeEleicao, cargo, tratar, REGUA, _paraTeste }
+module.exports = { contratadasDe, juntarSinaisDasEmpresas, explicar, textoParaExplicar, coletarPenteFino, analisar, resumir, recortar, sancoesDosCnpjs, valeParaCliente, classe, equivalencias, diaEleicao, anoDeEleicao, cargo, tratar, REGUA, _paraTeste }

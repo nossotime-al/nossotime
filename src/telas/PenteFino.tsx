@@ -51,8 +51,8 @@ function LeituraEmPartes({ l }: { l: Leitura }) {
     </div>
   )
 }
-/** Fora da curva pelo portal (functions/pente-fino-curva.js): mês fora do ritmo, empresa que disparou, empresa nova grande. */
-type Curva = { id: string; regra: 'mes' | 'empresa' | 'nova' | 'tipo' | 'fim_de_ano' | 'eleicao'; criterio?: string; nome: string; orgao: string; credor?: string; mes: string; valor: number; media: number; vezes: number; a_mais: number; nivel: 'grave' | 'atencao'; sinais: string[]; explica: string; meses?: Record<string, number> }
+/** Fora da curva pelo portal (functions/pente-fino-curva.js, dono 23/12): um cartão por empresa, com todos os sinais dela; folha e órgãos à parte. */
+type Curva = { id: string; regra: 'mes' | 'empresa' | 'nova' | 'repetido' | 'domina' | 'tipo' | 'fim_de_ano' | 'eleicao'; grupo?: 'empresa' | 'orgao'; n_sinais?: number; criterio?: string; nome: string; orgao: string; credor?: string; mes: string; valor: number; media: number; vezes: number; a_mais: number; nivel: 'grave' | 'atencao'; sinais: string[]; explica: string; meses?: Record<string, number> }
 /** Tipo de gasto que disparou (filtro do portal, por órgão). */
 type CurvaTipo = { id?: string; regra: 'tipo_disparou'; orgao: string; titulo: string; valor: number; media: number; vezes: number; mes: string; detalhe: string }
 /** Gasto que não devia ter sido feito (filtro do portal e do Diário). */
@@ -398,8 +398,12 @@ function FiltroPeriodo({ de, ate, mudar }: { de: string; ate: string; mudar: (de
  * próximo (setas do teclado também) e só os indícios à vista; o resto abre com um toque. Versão anterior guardada no ramo
  * versao-anterior/mesa-investigacao-2026-12-22. Trava em scripts/travas.mjs.
  */
+/** Dono 23/12: a Mesa abre só com o que parece errado (os graves); "Ver todos os alertas" mostra o resto. Busca ou pasta vindas de fora mostram tudo. */
+export function filtroInicial(itens: { nivel: string; origem?: string }[], foco: { sec?: string; alerta?: string; busca?: string }): 'grave' | 'todos' {
+  return !foco.sec && !foco.alerta && !foco.busca && itens.some((i) => i.nivel === 'grave' && (i.origem === 'portal' || i.origem === 'pagamentos')) ? 'grave' : 'todos'
+}
 function Mesa({ d, foco = {}, irMesa }: { d: PenteFinoDados; foco?: Foco; irMesa: (f: Foco) => void }) {
-  const [filtro, setFiltro] = useState<'todos' | 'grave' | 'atencao' | 'pagamentos'>(foco.filtro ?? 'todos')
+  const [filtro, setFiltro] = useState<'todos' | 'grave' | 'atencao' | 'pagamentos'>(() => foco.filtro ?? filtroInicial(d.itens, foco))
   const [sec, setSec] = useState(foco.sec ?? '')
   const [alerta, setAlerta] = useState(foco.alerta ?? '')
   const [busca, setBusca] = useState(foco.busca ?? '')
@@ -762,15 +766,15 @@ function Filtros<K extends string>({ nomes, conta, total, sel, mudar }: { nomes:
 const contar = (l: { regra: string }[]) => l.reduce<Record<string, number>>((m, x) => ({ ...m, [x.regra]: (m[x.regra] ?? 0) + 1 }), {})
 
 /* ---------- Fora da curva (modelo C "Cartões") ---------- */
-const REGRA_CURVA = { mes: 'Mês fora do ritmo', empresa: 'Empresa que disparou', nova: 'Empresa nova grande', tipo: 'Tipo de gasto que disparou', fim_de_ano: 'Corrida de fim de ano', eleicao: 'Perto da eleição' } as const
+const REGRA_CURVA = { mes: 'Mês fora do ritmo', empresa: 'Pagamento fora do ritmo', repetido: 'Mesmo valor repetido no dia', domina: 'Empresa domina o órgão', nova: 'Empresa nova grande', tipo: 'Tipo de gasto que disparou', fim_de_ano: 'Corrida de fim de ano', eleicao: 'Perto da eleição' } as const
 /** Junta o fora da curva do portal e o "tipo de gasto que disparou" do filtro numa lista só, do grave para o menor. */
 function casosCurva(d: PenteFinoDados): Curva[] {
   const a = (d.curva?.itens ?? []).map((c) => ({ ...c, regra: (c.regra in REGRA_CURVA ? c.regra : 'mes') as Curva['regra'], valor: n0(c.valor), media: n0(c.media), vezes: n0(c.vezes), a_mais: n0(c.a_mais), nivel: c.nivel === 'grave' ? 'grave' as const : 'atencao' as const }))
   const b = (d.filtro?.curva ?? []).map((f): Curva => {
     const valor = n0(f.valor), media = n0(f.media), vezes = n0(f.vezes)
-    return { id: f.id ?? `t-${f.orgao}-${f.mes}-${f.titulo}`, regra: 'tipo', nome: String(f.titulo ?? ''), orgao: String(f.orgao ?? ''), mes: String(f.mes ?? ''), valor, media, vezes, a_mais: Math.max(0, valor - media), nivel: vezes >= 5 ? 'grave' : 'atencao', sinais: [], explica: String(f.detalhe ?? '') }
+    return { id: f.id ?? `t-${f.orgao}-${f.mes}-${f.titulo}`, regra: 'tipo', nome: String(f.titulo ?? ''), orgao: String(f.orgao ?? ''), mes: String(f.mes ?? ''), valor, media, vezes, a_mais: Math.max(0, valor - media), grupo: 'orgao', nivel: vezes >= 10 && valor - media >= 5e6 ? 'grave' : 'atencao', sinais: [], explica: String(f.detalhe ?? '') }
   })
-  return [...a, ...b].sort((x, y) => Number(y.nivel === 'grave') - Number(x.nivel === 'grave') || y.a_mais - x.a_mais)
+  return [...a, ...b].sort((x, y) => Number(y.nivel === 'grave') - Number(x.nivel === 'grave') || n0(y.n_sinais) - n0(x.n_sinais) || y.a_mais - x.a_mais)
 }
 /** Título do cartão para ler: sem repetir o órgão quando o nome já é o do órgão ("Secretaria X em set/2026"). */
 const tituloCurvaTela = (c: Curva) => (c.credor ? `${frase(c.credor)} · ${nomeOrgao(c.orgao)}` : c.regra === 'tipo' ? `${frase(c.nome)} · ${nomeOrgao(c.orgao)}` : frase(c.nome))
@@ -779,22 +783,24 @@ const tituloCurva = (c: Curva) => (c.regra === 'mes' ? c.nome : c.regra === 'tip
 const refCurva = (c: Curva): CasoRef => ({ id: idCaso(c.id), aba: 'curva', titulo: tituloCurva(c), orgao: cap(c.orgao), credor: c.credor, valor: c.valor, regra: c.regra })
 /** O número grande do cartão: "4,2x" ou, na empresa nova, a posição entre as que mais recebem ("3ª maior"). */
 function numeroCurva(c: Curva) {
+  if (c.regra === 'domina' || (c.regra === 'fim_de_ano' && !c.criterio)) return `${Math.round(c.vezes * 100)}%`
+  if (c.regra === 'repetido') return `${num(c.vezes)} vezes`
   if (c.regra !== 'nova') return `${vezesBr(c.vezes)}x`
   const p = c.sinais.join(' ').match(/(\d+)ª/)
   return p ? `${p[1]}ª maior` : 'Nova'
 }
-const rodapeCurva = (c: Curva) => (c.regra === 'nova' ? `desde ${mesBr(c.mes)}` : `${c.regra === 'empresa' ? 'costuma' : 'média'} ${reais(c.media)}`)
+const rodapeCurva = (c: Curva) => (c.regra === 'nova' ? `desde ${mesBr(c.mes)}` : c.regra === 'domina' ? 'do que o órgão paga a empresas' : c.regra === 'fim_de_ano' && !c.criterio ? 'nos 10 últimos dias do ano' : c.regra === 'repetido' ? `${reais(c.media)} cada, em ${mesBr(c.mes)}` : `normal ${reais(c.media)}`)
 /** Linha do mês a mês, com o ponto no mês do caso; sem os meses, duas barras (o normal e o mês do caso). */
 function LinhaMeses({ c }: { c: Curva }) {
   const ms = Object.entries(c.meses ?? {}).map(([m, v]) => [m, n0(v)] as const).filter(([m]) => /^\d{4}-\d{2}$/.test(m)).sort(([x], [y]) => x.localeCompare(y))
   if (ms.length >= 2) {
     const max = Math.max(...ms.map(([, v]) => v), 1)
     const xy = ms.map(([, v], k) => [(k / (ms.length - 1)) * 100, 4 + (1 - v / max) * 44] as const)
-    const k = Math.max(0, ms.findIndex(([m]) => m === c.mes))
+    const k = ms.findIndex(([m]) => m === c.mes)
     return (
       <div className="pf-cc-linha" role="img" aria-label={`Mês a mês: ${ms.map(([m, v]) => `${mesBr(m)} ${reais(v)}`).join(', ')}`}>
         <svg viewBox="0 0 100 52" preserveAspectRatio="none" aria-hidden="true"><polyline points={xy.map(([x, y]) => `${x},${y}`).join(' ')} vectorEffect="non-scaling-stroke" /></svg>
-        <i style={{ left: `${xy[k][0]}%`, top: `${(xy[k][1] / 52) * 100}%` }} />
+        {k >= 0 && <i style={{ left: `${xy[k][0]}%`, top: `${(xy[k][1] / 52) * 100}%` }} />}
       </div>
     )
   }
@@ -811,38 +817,49 @@ function ForaDaCurva({ d }: { d: PenteFinoDados }) {
   const todos = useMemo(() => casosCurva(d), [d])
   const [regra, setRegra] = useState<keyof typeof REGRA_CURVA | ''>('')
   const [sel, setSel] = useState<string | null>(null)
-  const lista = regra ? todos.filter((c) => c.regra === regra) : todos
+  // dono 23/12: primeiro só o que parece errado (2 sinais ou 1 gritante); "Ver todos" mostra o resto. Folha e órgãos num bloco à parte
+  const [tudo, setTudo] = useState(false)
+  const temGrave = todos.some((c) => c.nivel === 'grave')
+  const visiveis = tudo || !temGrave ? todos : todos.filter((c) => c.nivel === 'grave')
+  const daRegra = regra ? visiveis.filter((c) => c.regra === regra) : visiveis
+  const empresas = daRegra.filter((c) => c.grupo !== 'orgao'), orgaos = daRegra.filter((c) => c.grupo === 'orgao')
+  const lista = [...empresas, ...orgaos]
   const pos = lista.findIndex((c) => c.id === sel)
   const atual = pos >= 0 ? lista[pos] : null
   const ir = (k: number) => { const n = lista[Math.max(0, Math.min(lista.length - 1, pos + k))]; if (n) setSel(n.id) }
   if (!todos.length) return <section className="pf-cc"><Cabecalho titulo="Fora da curva" linha={linhaBase(d)} /><div className="pf-cart pf-cc-vazio"><Icone n="relogio" t={26} /><p>O robô ainda não trouxe os pagamentos mês a mês do portal.</p></div></section>
-  const aMais = todos.reduce((t, c) => t + c.a_mais, 0)
+  const cartoes = (l: Curva[]) => (
+    <div className="pf-cc-grade">
+      {l.map((c) => <article key={c.id} className={'pf-cc-c ' + c.nivel + (atual?.id === c.id ? ' on' : '')}>
+        <span className="pf-cc-regra">{REGRA_CURVA[c.regra]}{n0(c.n_sinais) > 1 ? ` +${n0(c.n_sinais) - 1}` : ''}</span>
+        <h3 title={tituloCurva(c)}>{tituloCurvaTela(c)}</h3>
+        <div className="pf-cc-num"><b>{numeroCurva(c)}</b><span>{reais(c.valor)}</span></div>
+        <LinhaMeses c={c} />
+        <div className="pf-cc-pe"><span>{rodapeCurva(c)}</span><button type="button" className="pf-cc-ver" onClick={() => setSel(c.id)} aria-label={`Ver o caso ${tituloCurva(c)}`}>Ver<Icone n="seta" t={14} /></button></div>
+      </article>)}
+    </div>
+  )
   return (
     <section className="pf-cc">
-      <Cabecalho titulo="Fora da curva" linha={`${num(todos.length)} ${todos.length === 1 ? 'caso' : 'casos'} no portal da transparência · ${reais(aMais)} pagos acima do normal`} />
-      <Filtros nomes={REGRA_CURVA} conta={contar(todos)} total={todos.length} sel={regra} mudar={(k) => { setRegra(k); setSel(null) }} />
-      <div className="pf-cc-grade">
-        {lista.map((c) => <article key={c.id} className={'pf-cc-c ' + c.nivel + (atual?.id === c.id ? ' on' : '')}>
-          <span className="pf-cc-regra">{REGRA_CURVA[c.regra]}</span>
-          <h3 title={tituloCurva(c)}>{tituloCurvaTela(c)}</h3>
-          <div className="pf-cc-num"><b>{numeroCurva(c)}</b><span>{reais(c.valor)}</span></div>
-          <LinhaMeses c={c} />
-          <div className="pf-cc-pe"><span>{rodapeCurva(c)}</span><button type="button" className="pf-cc-ver" onClick={() => setSel(c.id)} aria-label={`Ver o caso ${tituloCurva(c)}`}>Ver<Icone n="seta" t={14} /></button></div>
-        </article>)}
-      </div>
+      <Cabecalho titulo="Fora da curva" linha={`${num(visiveis.length)} ${visiveis.length === 1 ? 'caso' : 'casos'} para conferir no portal da transparência`}>
+        {temGrave && todos.some((c) => c.nivel !== 'grave') && <button type="button" className="pf-tri-tudo" onClick={() => { setTudo(!tudo); setRegra(''); setSel(null) }}>{tudo ? 'Só o que parece errado' : `Ver todos (${num(todos.length)})`}</button>}
+      </Cabecalho>
+      <Filtros nomes={REGRA_CURVA} conta={contar(visiveis)} total={visiveis.length} sel={regra} mudar={(k) => { setRegra(k); setSel(null) }} />
+      {empresas.length > 0 && cartoes(empresas)}
+      {orgaos.length > 0 && <><div className="pf-tri-cab"><h2>Folha, previdência e órgãos</h2><span className="pf-sub">repasses, folha e o ritmo de cada órgão, separados das empresas</span></div>{cartoes(orgaos)}</>}
       {atual && <Gaveta pos={pos} total={lista.length} ir={ir} fechar={() => setSel(null)}><CasoCurva c={atual} d={d} /></Gaveta>}
     </section>
   )
 }
 function CasoCurva({ c, d }: { c: Curva; d: PenteFinoDados }) {
   const linhas: [string, string][] = [['Órgão', nomeOrgao(c.orgao)], ['Empresa', c.credor ?? ''], ['Mês', c.regra === 'nova' ? `começou em ${mesBr(c.mes)}` : mesBr(c.mes)], ['Valor', reaisCheio(c.valor)],
-    ['Regra de base', c.criterio && c.criterio in REGRA_CURVA ? REGRA_CURVA[c.criterio as keyof typeof REGRA_CURVA] : ''], ['Média', c.media > 0 ? reaisCheio(c.media) : ''], ['Vezes o normal', c.regra === 'nova' ? numeroCurva(c) : c.vezes > 0 ? `${vezesBr(c.vezes)}x` : ''], ['Acima do normal', c.a_mais > 0 ? reaisCheio(c.a_mais) : '']]
+    ['Regra de base', c.criterio && c.criterio in REGRA_CURVA ? REGRA_CURVA[c.criterio as keyof typeof REGRA_CURVA] : ''], [c.regra === 'repetido' ? 'Valor de cada um' : 'Normal', c.media > 0 ? reaisCheio(c.media) : ''], [c.regra === 'nova' || c.regra === 'repetido' || c.regra === 'domina' || (c.regra === 'fim_de_ano' && !c.criterio) ? 'O que chama atenção' : 'Vezes o normal', numeroCurva(c)], [c.regra === 'empresa' || c.criterio ? 'Acima do normal, já sem o atraso' : 'Valor a conferir', c.a_mais > 0 ? reaisCheio(c.a_mais) : '']]
   const base = { tipo: 'pente' as const, ref: 'cv:' + c.id, nome: tituloCurva(c), origem: 'Pente-fino · fora da curva' }
   return (
     <article className="pf-dossie pf-tri-dossie" aria-live="polite">
       <div className="pf-chips"><span className={'pf-chip ' + c.nivel}>{NIVEL[c.nivel]}</span><span className="pf-chip n">{REGRA_CURVA[c.regra]}</span><span className="pf-chip n">Portal da transparência</span></div>
       <h2>{tituloCurvaTela(c)}</h2>
-      <div className="pf-tri-valor"><b className={'pf-valor pf-cc-grande ' + c.nivel}>{numeroCurva(c)}</b><p className="pf-sub">{reaisCheio(c.valor)}{c.media > 0 ? ` · ${c.regra === 'empresa' ? 'costuma' : 'média'} ${reais(c.media)}` : ''}</p></div>
+      <div className="pf-tri-valor"><b className={'pf-valor pf-cc-grande ' + c.nivel}>{numeroCurva(c)}</b><p className="pf-sub">{reaisCheio(c.valor)}{c.media > 0 ? ` · ${rodapeCurva(c)}` : ''}</p></div>
       <LinhaMeses c={c} />
       <dl className="pf-caso-dl">{linhas.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
       {(c.sinais.length > 0 || c.explica) && <div className="pf-tri-ind"><h3>Por que chamou atenção</h3><ul>{c.sinais.map((t) => <li key={t} className={c.nivel}><b>{t}</b></li>)}{c.explica && <li><span>{c.explica}</span></li>}</ul></div>}
@@ -1107,7 +1124,9 @@ function Fontes({ d }: { d: PenteFinoDados }) {
     ['Portal do próprio cliente', 'Contratos, fiscal de cada contrato e pagamentos por empresa no portal da transparência de cada um (estado do estado, prefeitura da prefeitura).'],
     ['Empresas punidas', 'Cadastros da CGU (CEIS e CNEP) do dia, conferidos para cada empresa que recebeu.'],
     ['Gastos por tipo', 'Balanço anual entregue ao Tesouro Nacional, comparado por habitante com lugares parecidos e com o ano anterior.'],
-    ['Nota de risco', 'Cada sinal pesa na nota de 0 a 100. Grave: o que a lei proíbe ou já deu errado. De olho: o que merece pergunta.'],
+    ['Nota de risco', 'Cada sinal pesa na nota de 0 a 100. Grave: o que a lei proíbe, 2 sinais de tipos diferentes na mesma empresa ou 1 muito forte. De olho: o que merece pergunta.'],
+    ['Pagamento atrasado', 'Quando a empresa fica meses sem receber e recebe tudo junto, o atraso é descontado antes de virar alerta.'],
+    ['Cadastro da empresa', 'Data de abertura, capital, situação e sócios em comum, pela base pública do CNPJ.'],
   ]
   const v = d.portal
   const dio = d.diario
