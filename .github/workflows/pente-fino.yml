@@ -18,12 +18,44 @@ on:
         description: 'Não roda o pente-fino: só confere a última rodada e mostra quantos casos cada aba tem'
         type: boolean
         default: false
+      analise:
+        description: 'Análise completa (custo e tempo): "medir" só conta; "rodar CLIENTE AREA" lê as fichas. Não muda nada no app'
+        type: string
+        default: ''
+      modelos:
+        description: 'Modelos da análise completa, separados por vírgula'
+        type: string
+        default: 'gemini-3.5-flash-lite'
 permissions:
   contents: read
 concurrency:
-  group: pente-fino
+  group: pente-fino${{ inputs.analise != '' && '-analise' || '' }}
 jobs:
+  # dono 23/12: "veja quanto custa uma rodada de análise com a IA e quanto tempo demora" (functions/pente-fino-ia.js)
+  analise:
+    if: ${{ inputs.analise != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: functions }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --omit=dev --no-audit --no-fund --loglevel=error
+        working-directory: functions
+      - name: Rodar a análise
+        working-directory: functions
+        run: node pente-fino-ia-rodar.js $ANALISE
+        env:
+          ANALISE: ${{ inputs.analise }}
+          ANALISE_MODELOS: ${{ inputs.modelos }}
+          FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
+          GEMINI_CHAVE: ${{ secrets.GEMINI_CHAVE }}
+      # o repositório é público: o resultado sai cifrado e some em 1 dia
+      - uses: actions/upload-artifact@v4
+        with: { name: resultado, path: functions/resultado.bin, retention-days: 1, if-no-files-found: ignore }
   pedir:
+    if: ${{ inputs.analise == '' }}
     runs-on: ubuntu-latest
     # 22/12: espera o job de São Paulo terminar e confere se o portal de cada cliente abriu (avisa o dono na hora)
     timeout-minutes: 80
