@@ -442,7 +442,6 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
               {minhaSec && <a href="#prefeitura" className="menu-item"><Icone n={un.icone} t={20} />{un.nome} da secretaria</a>}
               {veDados && <a href="#apresentacoes" className="menu-item"><Icone n="tv" t={20} />Apresentações salvas</a>}
               {!noCelular && veDados && <a href="#dados" className="menu-item"><Icone n="grafico" t={20} />Dados públicos<Ajuda chave="dados" /></a>}
-              {noCelular && veDados && <a href="#dados" className="menu-item"><Icone n="grafico" t={20} />Precisa de você hoje</a>}
               {veDados && <a href="#cobrancas" className="menu-item"><Icone n="alvo" t={20} />Minhas cobranças</a>}
               {!noCelular && adm && <a href="#adm" className="menu-item"><Icone n="adm" t={20} />ADM<Ajuda chave="adm" /></a>}
               {outraPlataforma && !noCelular && <a className="menu-item" href={outraPlataforma} target="_blank" rel="noopener" onClick={(e) => { e.preventDefault(); void abrirComPasse(outraPlataforma) }}><Icone n="trocar" t={20} />Ir para o Time em Campo<Ajuda chave="ir-campo" /></a>}

@@ -46,6 +46,12 @@ export function useResumo(): ItemResumo[] | undefined {
   return r
 }
 
+// "Precisa de você hoje" na lista das páginas do painel: o número escolhido lá abre assim que a página do dado aparece
+let pedido: ItemResumo | null = null
+export const pedirNumero = (i: ItemResumo) => { pedido = i }
+export const numeroPedido = (pagina?: string) => (pedido && pedido.pagina === pagina ? pedido : null)
+export const esquecerPedido = () => { pedido = null }
+
 export const hojeAqui = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Maceio' })
 export const diaCurto = (dia: string) => dia.split('-').reverse().slice(0, 2).join('/')
 

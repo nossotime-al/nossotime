@@ -1233,12 +1233,10 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   trava('Dados por assunto: toda página de dados tem assunto e cada assunto fica junto, sem misturar',
     assuntos.length >= 17 && assuntos.every(Boolean) && new Set(blocos).size === blocos.length
     && /assunto: \('assunto' in f \? f\.assunto : ''\) as string/.test(dt))
-  // dono 23/12 ("Sim, os principais primeiro"): a ordem é por chefe, sem tirar nenhum dado; vale nas páginas e na lista
-  const od = ler('src/lib/ordemDados.ts'), idsDados = new Set([...lista.matchAll(/\{ id: '([a-z0-9_]+)'/g)].map((m) => m[1]))
-  const principais = [...od.matchAll(/(estado|municipio): \[([^\]]+)\]/g)].map((m) => [...m[2].matchAll(/'([a-z0-9]+)'/g)].map((x) => x[1]))
-  trava('Dados públicos: os principais de cada chefe abrem as páginas e todos existem na lista',
-    principais.length === 2 && principais.every((l) => l.length === 10 && l[0] === 'siconfi' && l[1] === 'compras' && l.every((i) => idsDados.has(i)))
-    && (dt.match(/ordenarDados<Fonte>\(FONTES\.filter/g) ?? []).length === 2 && /!ids\.includes\(f\.id\)/.test(od))
+  // dono 23/12, 19h55: "tira os principais, deixe só por assunto" (vale nas páginas e na lista); Saúde e Educação abrem
+  trava('Dados por assunto: para o chefe não há grupo "Principais"; a ordem é a dos assuntos, com Saúde e Educação primeiro',
+    blocos[0] === 'Saúde' && blocos[1] === 'Educação' && /if \(area == null\) return \[\.\.\.lista\]/.test(ler('src/lib/ordemDados.ts'))
+    && (dt.match(/ordenarDados<Fonte>\(FONTES\.filter/g) ?? []).length === 2)
   trava('Faixas da barra (dono 20/12): só 4 botões, 4 a 28, 29 a 62, 63 a 96 e 97 a 130, e a lista separada por assunto',
     /FAIXAS_DADOS[^=]*= \[\[PAGINAS \+ 1, 28\], \[29, 62\], \[63, 96\], \[97, 999\]\]/.test(me) && /faixas\.map\(\(\[ini, fim\], fx\) =>/.test(me)
     && /paginasDados!\.slice\(ini - PAGINAS - 1, fim - PAGINAS\)/.test(me) && /className="livro-assunto"/.test(me))
@@ -2395,7 +2393,7 @@ await import('../src/chamada/trava.mjs')
   const quadrosOutros = tentar(() => Object.keys(createRequire(import.meta.url)('../functions/leitura-outros.js').LEITURAS_OUTROS).length)
   trava(`Dado inteligente: todos os outros dados têm a explicação do número (${quadrosOutros} quadros)`, quadrosOutros >= 80 && /Object\.assign\(LEITURAS, require\('\.\/leitura-outros'\)\.LEITURAS_OUTROS\)/.test(le))
   trava('Dado inteligente: item da lista sem linha própria na página abre na folha, com Pôr no Plano e Colocar na central', /<FolhaNumero /.test(ld) && /\.cc-kpis > span, \.em-tres > span, \.ca-heroi/.test(ln))
-  trava('Dado simples: "Precisa de você hoje" se acha pela barra das páginas e pelo menu do celular', /className="livro-hoje"[\s\S]{0,120}location\.hash = '#dados'/.test(ler('src/telas/MesaEditavel.tsx')) && /noCelular && veDados && <a href="#dados"[^\n]*Precisa de você hoje/.test(ler('src/App.tsx')))
+  trava('Dado simples: "Precisa de você hoje" fica dentro dos dados públicos: antes dos assuntos na lista das páginas e no topo de cada dado', /<HojeNaLista [\s\S]{0,260}Escolha a página/.test(ler('src/telas/MesaEditavel.tsx')) && /ld-b-hoje" onClick=\{\(\) => ir\('#dados'\)\}/.test(dt))
   trava('Dado inteligente: a pergunta confere cargo, área e limite do cliente, e responde só com o dado', /tipo === 'pergunta'[\s\S]{0,260}podeDados\(u, inst, org\)/.test(ia) && /async function perguntaDado[\s\S]{0,500}AREA_QUADRO\[quadro\] !== area/.test(ia) && /parte: 'pergunta_dado'/.test(ia) && /Use só os números de DADOS e CONTAS/.test(ia))
   trava('Dado inteligente: a tela não fala em IA nem em gasto', !/\bIA\b|\bGemini\b|cr[eé]dito/.test(ld.replace(/\/\*[\s\S]*?\*\//g, '')))
   const rg = JSON.parse(readFileSync(new URL('../firebase/database.rules.json', import.meta.url), 'utf8')).rules.instituicoes_extensoes.$inst

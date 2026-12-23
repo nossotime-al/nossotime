@@ -100,3 +100,11 @@ tr.ld-aqui > td { padding: 8px 0 14px !important; white-space: normal; text-alig
 .ld-todos { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 52px; margin: 6px 0 10px; padding: 0 4px; border: 0; border-top: 1px solid var(--linha); background: none; font-size: 15.5px; font-weight: 600 }
 .ld-todos svg { transform: rotate(90deg); transition: transform .15s } .ld-todos[aria-expanded=true] svg { transform: rotate(-90deg) }
 @media (max-width: 640px) { .ld-perguntar { flex: 1; justify-content: center } }
+
+/* os mesmos números na lista das páginas de dados do painel e o atalho no topo do dado aberto */
+.livro-dados-lista .ld-hoje-l { flex: none; justify-content: space-between; align-items: center; padding-block: 9px }
+.livro-dados-lista .ld-hoje-l + b { margin-top: 8px; padding-top: 14px; border-top: 1px solid var(--linha) }
+.ld-hoje-l span { min-width: 0; line-height: 1.25; overflow-wrap: anywhere } .ld-hoje-l small { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 600 }
+.ld-hoje-l strong { flex: none; font-size: 16px; white-space: nowrap }
+.ld-hoje-l .ruim { color: var(--alerta) } .ld-hoje-l .bom { color: var(--ok) } .ld-hoje-l .atencao { color: var(--ouro) }
+@media (max-width: 1180px) { .ld-b-hoje span { display: none } }
