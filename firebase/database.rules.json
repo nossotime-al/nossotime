@@ -888,6 +888,43 @@
         "indicadores": {
           ".read": "auth != null"
         },
+        "indicadores_leitura": {
+          ".read": "auth != null"
+        },
+        "indicadores_historico": {
+          ".read": "auth != null"
+        },
+        "visitas_dados": {
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid",
+            "$quadro": {
+              ".write": "auth != null && auth.uid === $uid",
+              ".validate": "$quadro.matches(/^[a-z0-9_]{1,60}$/) && newData.child('dia').isString() && newData.child('dia').val().length <= 10",
+              "dia": {},
+              "v": {
+                "$id": {
+                  ".validate": "newData.isNumber()"
+                }
+              },
+              "ant": {
+                "dia": {
+                  ".validate": "newData.isString() && newData.val().length <= 10"
+                },
+                "v": {
+                  "$id": {
+                    ".validate": "newData.isNumber()"
+                  }
+                },
+                "$outro": {
+                  ".validate": false
+                }
+              },
+              "$outro": {
+                ".validate": false
+              }
+            }
+          }
+        },
         "metas": {
           ".read": "auth != null",
           "$id": {

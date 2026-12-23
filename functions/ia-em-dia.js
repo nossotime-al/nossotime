@@ -26,7 +26,9 @@ async function quadrosNoAr() {
   const r = await fetch(URL_IA, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tipo: 'quadros' }) })
   const j = await r.json().catch(() => ({}))
   // função antiga (antes deste vigia) não conhece o pedido "quadros" e responde 400/401: conta como desatualizada
-  return Array.isArray(j.quadros) ? j.quadros : null
+  if (!Array.isArray(j.quadros)) return null
+  // 23/12: função no ar sem o "Pergunte a este dado" também conta como desatualizada (lista vazia = faltam todos)
+  return Array.isArray(j.pedidos) && j.pedidos.includes('pergunta') ? j.quadros : []
 }
 
 async function main() {

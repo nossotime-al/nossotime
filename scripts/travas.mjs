@@ -2275,5 +2275,18 @@ await import('../src/chamada/trava.mjs')
     && ['conexoes', 'conexoes_registro', 'conexoes_eventos', 'conexoes_barradas'].every((k) => rg[k] && rg[k]['.write'] === false))
 }
 
+// 23/12 (dono escolheu o Modelo A, "Frase primeiro"): a leitura no alto de cada dado, a cobrança e a pergunta.
+{
+  const dt = ler('src/telas/DadosTela.tsx'), ld = ler('src/telas/LeituraDado.tsx'), ln = ler('src/lib/leituraDado.ts'), co = ler('functions/coleta.js'), le = ler('functions/leitura.js'), ia = ler('functions/ia.js')
+  trava('Dado inteligente: a frase, a pergunta e as linhas que abrem estão na página do dado', /<TopoLeitura \{\.\.\.doTopo\}/.test(dt) && /<Pergunte quadro=\{quadroLido\}/.test(dt) && /<LinhasQueAbrem raiz=\{quadroRef\}/.test(dt))
+  trava('Dado inteligente: a coleta refaz a leitura no fim, sem mexer no dado coletado e sem derrubar a coleta', /try \{\n    const l = await require\('\.\/leitura'\)\.gravarLeituras/.test(co) && !/`indicadores\/[^`]*`\)\.(set|update|remove)/.test(le))
+  trava('Dado inteligente: a cobrança só sai no toque em "Confirmar e enviar", uma vez só', (ld.match(/criarItem\(/g) || []).length === 1 && (ld.match(/enviar\(\)/g) || []).length === 2 && /onClick=\{\(\) => void enviar\(\)\}/.test(ld) && /if \(travou\.current \|\| !pessoa\) return/.test(ld))
+  trava('Dado inteligente: linha tocada só mostra a história do número quando nome e valor batem', /const iguais = l\.numeros\.filter\(\(n\) => valor\(n\)\)/.test(ln))
+  trava('Dado inteligente: a pergunta confere cargo, área e limite do cliente, e responde só com o dado', /tipo === 'pergunta'[\s\S]{0,260}podeDados\(u, inst, org\)/.test(ia) && /async function perguntaDado[\s\S]{0,500}AREA_QUADRO\[quadro\] !== area/.test(ia) && /parte: 'pergunta_dado'/.test(ia) && /Use só os números de DADOS e CONTAS/.test(ia))
+  trava('Dado inteligente: a tela não fala em IA nem em gasto', !/\bIA\b|\bGemini\b|cr[eé]dito/.test(ld.replace(/\/\*[\s\S]*?\*\//g, '')))
+  const rg = JSON.parse(readFileSync(new URL('../firebase/database.rules.json', import.meta.url), 'utf8')).rules.instituicoes_extensoes.$inst
+  trava('Dado inteligente: leitura e histórico só o servidor grava; a visita é de cada pessoa', ['indicadores_leitura', 'indicadores_historico'].every((k) => rg[k] && !JSON.stringify(rg[k]).includes('.write')) && rg.visitas_dados.$uid['.read'] === 'auth != null && auth.uid === $uid')
+}
+
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')
