@@ -42,6 +42,7 @@ import { PainelFrota, statusFrota, type FrotaDados } from './Frota'
 import { PainelArrecadacao, statusArrecadacao, type ArrecadacaoDados } from './Arrecadacao'
 import { PainelImpostosComparados, statusImpostosComparados, type ImpostosComparadosDados } from './ImpostosComparados'
 import { PainelProgramasAbertos, statusProgramasAbertos, type ProgramasAbertosDados } from './ProgramasAbertos'
+import { PainelOficial, statusOficial, type DadosOficiais } from './PainelOficial'
 import { PainelConvivencia, statusConvivencia, type ConvivenciaDados } from './Convivencia'
 import { PainelCreditoRural, statusCreditoRural, type CreditoRuralDados } from './CreditoRural'
 import { PainelAgriculturaFamiliar, statusAgriculturaFamiliar, type AgriculturaFamiliarDados } from './AgriculturaFamiliar'
@@ -90,7 +91,7 @@ import { PainelIfgf, statusIfgf, type IfgfDados } from './Ifgf'
 import { EstruturaMunic, statusEstrutura, type EstruturaDados } from './EstruturaMunic'
 import { PainelFavelas, statusFavelas, type FavelasDados, PainelSaneamento, statusSaneamento, type SaneamentoDados, PainelPrecarios, statusPrecarios, type PrecariosDados } from './CensoMoradia'
 import { PainelMcmv, statusMcmv, type McmvDados } from './Mcmv'
-import { PainelCvli, statusCvli, type CvliBairros } from './CvliBairros'
+import { PainelCvli, statusCvli, type CvliBairros, type PopulacaoBairros } from './CvliBairros'
 import './dados-publicos.css'
 
 /*
@@ -128,6 +129,16 @@ type Emendas = { total?: Soma; areas?: Record<string, Soma & { nome: string; eme
 const URL_ATUALIZAR = 'https://southamerica-east1-timeoperacao-eb6d2.cloudfunctions.net/atualizarDados'
 // Dono 11/12: "saúde vai ser a página 4 toda, se não caber coloca na 5 ... organize assunto por assunto".
 // Saúde vem primeiro (página 4: rede e atendimento; página 5: mulheres, crianças e doenças), depois as outras fontes.
+/** Páginas que usam a tela comum: título, de onde vem e de quanto em quanto tempo sai. */
+const OFICIAIS: Record<string, { titulo: string; sub: string; quando: string }> = {
+  denguebairros: { titulo: 'Dengue por distrito e bairro', sub: 'boletim das arboviroses da Prefeitura', quando: 'toda semana' },
+  samu: { titulo: 'SAMU e violência (Secretaria de Saúde)', sub: 'boletins e relatório da Secretaria de Estado da Saúde', quando: 'toda semana' },
+  gastoaluno: { titulo: 'Gasto por aluno e Fundeb (SIOPE)', sub: 'o que a rede declarou ao FNDE', quando: 'toda semana' },
+  atendsuas: { titulo: 'Atendimentos de CRAS, CREAS e Centro POP', sub: 'Registro Mensal de Atendimentos do MDS, unidade por unidade', quando: 'uma vez por ano' },
+  armas: { titulo: 'Armas registradas, furtadas e apreendidas', sub: 'SINARM, da Polícia Federal', quando: 'toda semana' },
+  acidentes: { titulo: 'Acidentes de trânsito por bairro', sub: 'todas as vias, base nacional da Senatran (RENAEST)', quando: 'uma vez por mês' },
+  bairros: { titulo: 'População por bairro', sub: 'Observatório da Cidade, da Prefeitura', quando: 'toda semana' },
+}
 const FONTES = [
   // Sugestão 22 (dono escolheu a opção A, 14/12): metas da Prefeitura, primeiro quadro da grade. Não vira página do painel.
   { id: 'metas', nome: 'Metas', icone: 'alvo' },
@@ -142,6 +153,8 @@ const FONTES = [
   { id: 'srag', nome: 'Síndrome respiratória grave (SRAG)', icone: 'saude', areas: ['saude'], assunto: 'Saúde' },
   // Mapa da gestão (21/12): Farmácia Popular e Dignidade Menstrual (por estado)
   { id: 'farmacia', nome: 'Farmácia Popular', icone: 'saude', areas: ['saude'], assunto: 'Saúde' },
+  { id: 'denguebairros', nome: 'Dengue por distrito e bairro', icone: 'saude', areas: ['saude'], assunto: 'Saúde' },
+  { id: 'samu', nome: 'SAMU e violência (Secretaria de Saúde)', icone: 'saude', areas: ['saude'], assunto: 'Saúde' },
   // Educação. Sugestão 25 (dono escolheu a opção A, 15/12): gasto com educação (mínimo dos 25% e Fundeb) e merenda do PNAE
   { id: 'educacao', nome: 'Educação (INEP)', icone: 'escolas', areas: ['educacao'], assunto: 'Educação' },
   { id: 'educmerenda', nome: 'Educação e merenda', icone: 'livro', areas: ['educacao'], assunto: 'Educação' },
@@ -151,6 +164,7 @@ const FONTES = [
   { id: 'enem', nome: 'ENEM por escola', icone: 'escolas', areas: ['educacao'], assunto: 'Educação' },
   // Mapa da gestão (20/12): VAAR do Fundeb, condições e valor.
   { id: 'vaar', nome: 'VAAR do Fundeb', icone: 'dinheiro', areas: ['educacao'], assunto: 'Educação' },
+  { id: 'gastoaluno', nome: 'Gasto por aluno e Fundeb (SIOPE)', icone: 'dinheiro', areas: ['educacao'], assunto: 'Educação' },
   // Assistência social. Secretário vê só a pasta dele (dono 11/12); Prefeito, Governador, Gabinete e super secretaria veem tudo
   { id: 'assistencia', nome: 'Assistência Social', icone: 'equipe', areas: ['assistencia-social'], assunto: 'Assistência social' },
   { id: 'convivencia', nome: 'Serviço de convivência dos CRAS', icone: 'equipe', areas: ['assistencia-social'], assunto: 'Assistência social' },
@@ -160,6 +174,7 @@ const FONTES = [
   { id: 'ivs', nome: 'Vulnerabilidade social (IVS) e IDHM', icone: 'equipe', areas: ['assistencia-social'], assunto: 'Assistência social' },
   { id: 'fome', nome: 'Insegurança alimentar', icone: 'equipe', areas: ['assistencia-social'], assunto: 'Assistência social' },
   { id: 'beneficios', nome: 'Benefícios federais', icone: 'equipe', areas: ['assistencia-social', 'educacao', 'agricultura'], assunto: 'Assistência social' },
+  { id: 'atendsuas', nome: 'Atendimentos de CRAS, CREAS e Centro POP', icone: 'equipe', areas: ['assistencia-social'], assunto: 'Assistência social' },
   // Sugestão 27 (dono escolheu a opção A, 15/12): segurança pública do Sinesp, as vidas primeiro. Gabinete e Segurança.
   { id: 'seguranca', nome: 'Segurança pública', icone: 'escudo', areas: ['seguranca-publica'], assunto: 'Segurança' },
   // Item 4 da varredura (dono aprovou 16/12): mortes violentas por bairro de Maceió (boletim mensal da SSP-AL). Gabinete e Segurança.
@@ -169,6 +184,7 @@ const FONTES = [
   { id: 'guarda', nome: 'Guarda municipal e estrutura', icone: 'escudo', areas: ['seguranca-publica'], assunto: 'Segurança' },
   // Mapa da gestão (20/12): Anuário Brasileiro de Segurança Pública (FBSP)
   { id: 'anuario', nome: 'Anuário de Segurança Pública (FBSP)', icone: 'escudo', areas: ['seguranca-publica'], assunto: 'Segurança' },
+  { id: 'armas', nome: 'Armas registradas, furtadas e apreendidas', icone: 'escudo', areas: ['seguranca-publica'], assunto: 'Segurança' },
   // Dinheiro que chega (recursos federais e do Estado, dono 11/12)
   { id: 'emendas', nome: 'Emendas parlamentares', icone: 'dinheiro', assunto: 'Dinheiro que chega' },
   // Item 3 da varredura (dono aprovou 16/12): emendas PIX (Transferegov), plano de ação, pago e prestação de contas. Todos veem; o secretário só a área dele.
@@ -220,6 +236,7 @@ const FONTES = [
   { id: 'transito', nome: 'Mortes no trânsito', icone: 'alerta', areas: ['transporte', 'seguranca-publica'], assunto: 'Mobilidade' },
   // Mapa da gestão (dono 20/12): acidentes nas rodovias federais (PRF, dados abertos)
   { id: 'rodovias', nome: 'Acidentes nas rodovias federais', icone: 'alerta', areas: ['transporte', 'seguranca-publica'], assunto: 'Mobilidade' },
+  { id: 'acidentes', nome: 'Acidentes de trânsito por bairro', icone: 'alerta', areas: ['transporte', 'seguranca-publica'], assunto: 'Mobilidade' },
   // Mapa da gestão, Habitação e Saneamento (20/12): Censo 2022
   { id: 'favelas', nome: 'Favelas e comunidades urbanas', icone: 'equipe', areas: ['urbanismo', 'assistencia-social'], assunto: 'Habitação' },
   { id: 'moradia', nome: 'Moradia precária', icone: 'equipe', areas: ['urbanismo', 'assistencia-social'], assunto: 'Habitação' },
@@ -263,6 +280,7 @@ const FONTES = [
   // Mapa da gestão (dono 20/12): índices de qualidade de vida e desenvolvimento sustentável, robôs dos relatórios oficiais
   { id: 'ips', nome: 'Índice de Progresso Social', icone: 'grafico', assunto: 'Economia e população' },
   { id: 'idsc', nome: 'Desenvolvimento sustentável (ODS)', icone: 'grafico', assunto: 'Economia e população' },
+  { id: 'bairros', nome: 'População por bairro', icone: 'equipe', assunto: 'Economia e população' },
   { id: 'mais', nome: 'Mais fontes', icone: 'mais', breve: true },
 ] as const
 type Fonte = (typeof FONTES)[number]
@@ -358,6 +376,16 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
   const imc = useNo<ImpostosComparadosDados>(`${base}/impostos_comparados`)
   const pga = useNo<ProgramasAbertosDados>(`${base}/programas_abertos`)
   const scf = useNo<ConvivenciaDados>(`${base}/convivencia_scfv`)
+  // 23/12: páginas novas com a mesma tela (PainelOficial)
+  const oficiais: Record<string, DadosOficiais | null | undefined> = {
+    denguebairros: useNo<DadosOficiais>(`${base}/dengue_bairros`),
+    samu: useNo<DadosOficiais>(`${base}/sesau_samu_violencia`),
+    gastoaluno: useNo<DadosOficiais>(`${base}/siope_indicadores`),
+    atendsuas: useNo<DadosOficiais>(`${base}/suas_atendimentos`),
+    armas: useNo<DadosOficiais>(`${base}/sinarm_armas`),
+    acidentes: useNo<DadosOficiais>(`${base}/renaest_acidentes`),
+    bairros: useNo<DadosOficiais>(`${base}/bairros_populacao`),
+  }
   const paa = useNo<AgriculturaFamiliarDados>(`${base}/agricultura_familiar`)
   const crd = useNo<CreditoRuralDados>(`${base}/credito_rural`)
   const age = useNo<AguaEsgotoDados>(`${base}/sinisa_agua_esgoto`)
@@ -479,6 +507,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
     if (id === 'impostoscomp') return statusImpostosComparados(imc)
     if (id === 'programas') return statusProgramasAbertos(pga)
     if (id === 'convivencia') return statusConvivencia(scf)
+    if (id in OFICIAIS) return statusOficial(oficiais[id])
     if (id === 'paa') return statusAgriculturaFamiliar(paa)
     if (id === 'credito') return statusCreditoRural(crd)
     if (id === 'aguaesgoto') return statusAguaEsgoto(age)
@@ -627,6 +656,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
       </div>}
       {atual === 'assistencia' && <PainelAssistencia cu={cu} estado={lugar?.tipo === 'estado'} />}
       {atual === 'convivencia' && <PainelConvivencia d={scf} />}
+      {atual && atual in OFICIAIS && <PainelOficial d={oficiais[atual]} {...OFICIAIS[atual]} />}
       {atual === 'repasses' && <PainelRepasses rp={rp} area={area} local={lugar?.nome || nomeOrg} />}
       {atual === 'siconfi' && <PainelSiconfi sc={sc} area={area} />}
       {atual === 'emendas' && <PainelEmendas em={em} area={area} local={lugar?.nome || nomeOrg} />}
@@ -641,7 +671,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
       {atual === 'aprendizagem' && <PainelAprendizagem d={ap} inep={ed as unknown as InepInfra} />}
       {atual === 'contasmandato' && <PainelContasMandato d={cm} />}
       {atual === 'chuva' && <PainelChuva d={ch} />}
-      {atual === 'cvli' && <PainelCvli d={cvb} estado={lugar?.tipo === 'estado'} />}
+      {atual === 'cvli' && <PainelCvli d={cvb} populacao={oficiais.bairros as PopulacaoBairros} estado={lugar?.tipo === 'estado'} />}
       {atual === 'presidios' && <PainelPresidios d={pr} estado={lugar?.tipo === 'estado'} />}
       {atual === 'homicidios' && <PainelHomicidios d={hm} estado={lugar?.tipo === 'estado'} />}
       {atual === 'guarda' && <PainelGuarda d={gm} />}

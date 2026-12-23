@@ -2345,7 +2345,16 @@ teste('Mortes por bairro: tabela sumida, colunas misturadas ou soma que não bat
   cv._paraTeste({ fetch: ruim.f, pdf: ruim.pdf })
   assert.strictEqual((await cv.coletarCvliBairros(M_CVLI, {})).comparado_com, null)
   cv._paraTeste({ fetch: cvliFalso({ nomes: ['boletim anual cvli 2025'] }).f })
-  await assert.rejects(cv.coletarCvliBairros(M_CVLI, {}), /Não achei nenhum boletim mensal/)
+  // 23/12 (dono: "tem que incluir, mesmo com o último dado"): site fora ou sem boletim = fica o último boletim oficial lido (abril de 2026)
+  const lido = await cv.coletarCvliBairros(M_CVLI, {})
+  assert.ok(lido.mes_ref === '2026-04' && lido.boletim.lido && /Não achei nenhum boletim mensal/.test(lido.site_fora) && /25 no mês e 107 no ano/.test(lido.aviso))
+  const bl = bairrosDe(lido, 'maceio'), sm = (k) => bl.reduce((t, x) => t + x[k], 0)
+  assert.ok(bl.length === 29 && sm('mes') === 25 && sm('ano') === 107 && bl[0].nome === 'Benedito Bentes' && bl[0].ano === 23, 'os 29 bairros do PDF, com a soma do boletim')
+  assert.deepStrictEqual(lido.bairros_cidades[0].aisps.map((x) => `${x.mes}/${x.ano}`), ['0/12', '3/9', '1/7', '2/7', '5/16', '10/28', '1/6', '3/22'], 'soma de cada AISP igual à do boletim')
+  const est = await cv.coletarCvliBairros({ tipo: 'estado', codigo: '27', nome: 'Alagoas', uf: 'AL' }, {})
+  assert.ok(est.estado.mes === 65 && est.estado.ano === 289 && !est.cidades, 'governo: o total do estado é o do boletim')
+  // página que já tem boletim mais novo nunca volta para o de abril
+  await assert.rejects(cv.coletarCvliBairros(M_CVLI, { antigo: { mes_ref: '2026-06', bairros_cidades: [] } }), /Não achei nenhum boletim mensal/)
   // série: três meses antes com Benedito Bentes baixo; abril com 10 = acima do dobro da média
   const fake = cvliFalso()
   cv._paraTeste({ fetch: fake.f, pdf: fake.pdf })
@@ -2378,7 +2387,9 @@ teste('Mortes por bairro: tabela sumida, colunas misturadas ou soma que não bat
   assert.ok(ev.boletim.enviado && /^enviado:nossotime\//.test(ev.boletim.url) && /ECONNRESET/.test(ev.site_fora))
   assert.strictEqual(ev.comparado_com, 'abril de 2025', 'o do ano passado também pode ser enviado'); assert.strictEqual(bairrosDe(ev, 'maceio').length, 24)
   cv._paraTeste({ enviados: async () => [] })
-  await assert.rejects(cv.coletarCvliBairros(M_CVLI, {}), /não respondeu \(ECONNRESET\)/, 'sem site e sem enviado: erro claro e fica o último dado bom')
+  // 23/12: sem site e sem enviado, entra o último boletim oficial lido, com o motivo guardado (antes a página ficava vazia)
+  const semSite = await cv.coletarCvliBairros(M_CVLI, {})
+  assert.ok(semSite.boletim.lido && semSite.mes_ref === '2026-04' && /não respondeu \(ECONNRESET\)/.test(semSite.site_fora))
   cv._paraTeste({ fetch: fake.f })
   const coleta = require('./coleta'), ia = require('./ia')
   assert.ok(coleta.FONTES.some((x) => x.id === 'cvli_bairros')); assert.ok(coleta.SO_DO_BRASIL.includes('cvli_bairros'), 'dados.al.gov.br só abre do Brasil')
@@ -4442,6 +4453,102 @@ teste('robô do computador: a cada 2 horas os meses recentes, uma vez por dia o 
   assert.ok(e.RELER_TUDO_HORAS === 20, 'a releitura do ano todo é uma vez por dia')
   const src = require('fs').readFileSync(__dirname + '/pente-fino-entrada.js', 'utf8')
   assert.ok(/mesesParaLer\(guardados, agora, indice\)/.test(src) && /portal_itens_indice`\)\.get\(\)/.test(src), 'a entrada pede ao robô o ano todo quando chega a hora')
+})
+
+/* ---------- 23/12 (dono: "Coloque no app os dados novos e coloque na coleta por SP"): varredura de fontes oficiais */
+const NOVAS_23 = { denguebairros: 'dengue_bairros', samu: 'sesau_samu_violencia', gastoaluno: 'siope_indicadores', atendsuas: 'suas_atendimentos', armas: 'sinarm_armas', acidentes: 'renaest_acidentes', bairros: 'bairros_populacao' }
+const MCZ = { tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' }, ALA = { tipo: 'estado', codigo: '27', nome: 'Alagoas', uf: 'AL' }
+const bloco = (d, re) => d.blocos.find((b) => re.test(b.titulo || ''))
+teste('Varredura 23/12: cada fonte nova está na coleta de São Paulo, na análise, na tela e na conferência; arquivo grande não derruba o resto', async () => {
+  const c = require('./coleta'), ia = require('./ia'), tela = ler('src/telas/DadosTela.tsx'), conf = ler('functions/conferir-paginas.js'), src = ler('functions/coleta.js')
+  for (const [q, f] of Object.entries(NOVAS_23)) {
+    assert.ok(c.FONTES.some((x) => x.id === f), f); assert.ok(c.SO_DO_BRASIL.includes(f), f + ' em São Paulo')
+    assert.deepStrictEqual(c.QUADROS[q], [f]); assert.deepStrictEqual(ia.QUADROS[q], [f])
+    assert.ok(tela.includes(`{ id: '${q}', nome: '`) && tela.includes(`${q}: useNo<DadosOficiais>(\`\${base}/${f}\`)`) && conf.includes(`'${q}'`), q + ' na tela')
+  }
+  for (const f of ['renaest_acidentes', 'suas_atendimentos']) { assert.match(src, new RegExp(`PESADAS = \\[[^\\]]*'${f}'`)); assert.match(src, new RegExp(`SO_COLETA_DIARIA = \\[[^\\]]*'${f}'`)) }
+})
+teste('Varredura 23/12: armas da Polícia Federal só com meses fechados, contra os mesmos meses do ano anterior', async () => {
+  const m = require('./sinarm'); require('./painel-oficial').esquecer()
+  const cab = { REGISTROS: 'ANO_EMISSAO;MES_MISSAO;UF;MUNICIPIO;STATUS_REGISTRO;ESPECIE_ARMA;MARCA_ARMA;CALIBRE_ARMA;SEXO;CATEGORIA;TOTAL', PORTES: 'ANO_EMISSAO;MES_MISSAO;UF;MUNICIPIO;TIPO;STATUS;ABRANGENCIA;ESPECIE_ARMA;MARCA_ARMA;CALIBRE_ARMA;SEXO;TOTAL', OCORRENCIAS: 'ANO_OCORRENCIA;MES_OCORRENCIA;UF;MUNICIPIO;ESPECIE_ARMA;MARCA_ARMA;CALIBRE_ARMA;TIPO_OCORRENCIA;MAIS_1000_MIL_HAB;TOTAL' }
+  m._paraTeste({ texto: async (u) => {
+    const q = u.split('/').at(-2), a = u.match(/(20\d\d)\.csv/)[1], n = a === '2026' ? 4 : 5
+    const l = { REGISTROS: (mes, cid, t) => `${a};${mes};AL;${cid}   ;Ativo;Pistola ;X;.380;M;Cidadão ;${t}`, PORTES: (mes, cid, t) => `${a};${mes};AL;${cid};Funcional;Ativo;Estadual;;;;M;${t}`, OCORRENCIAS: (mes, cid, t) => `${a};${mes};AL;${cid};Pistola;X;.380;Furto de Arma de Fogo ;S;${t}` }[q]
+    return [cab[q], l('01', 'MACEIÓ', n), l('11', 'MACEIÓ', n), l('12', 'MACEIÓ', 50), l('01', 'ARAPIRACA', 9), ...(q === 'OCORRENCIAS' ? [`${a};01;AL;MACEIÓ;Pistola;X;.380;  ;S;900`] : [])].join('\r\n')
+  } })
+  const d = await m.coletarSinarm(MCZ, { agora: new Date('2026-12-23T12:00:00Z') })
+  assert.ok(d.valor === 8 && d.periodo_rotulo === 'janeiro a novembro de 2026' && d.blocos[0].kpis[0].r === 'armas registradas, 20% a menos que em 2025', JSON.stringify(d.blocos[0]))
+  assert.strictEqual(d.blocos[0].kpis[2].v, '8', 'ocorrência sem tipo (carga antiga) fica fora')
+  assert.strictEqual((await m.coletarSinarm(ALA, { agora: new Date('2026-12-23T12:00:00Z') })).valor, 17)
+})
+teste('Varredura 23/12: CRAS, CREAS e Centro POP só do estado certo (população 27xxxx de outra cidade não entra), acompanhamento em média por mês', async () => {
+  const m = require('./suas-atendimentos'); require('./painel-oficial').esquecer()
+  const l = (o) => ({ mes: '1', IBGE: '270430', municipio: "'MACEIO'", 'Município': 'Maceió', NU_IDENTIFICADOR: 'a', nome_unidade: "'CRAS POÇO'", a1: '10', c1: '100', c6: '3', ...o })
+  const cras = [l({}), l({ mes: '2', a1: '20' }), l({ IBGE: '210530', 'Município': 'Imperatriz', NU_IDENTIFICADOR: 'z', c1: '999' }), l({ IBGE: '270030', 'Município': 'Arapiraca', NU_IDENTIFICADOR: 'b', c1: '7' })]
+  const p = m.acharPlanilhas('<a href="https://r/2024/RMA_CRAS_Criterios_2024_x.xlsx"><a href="https://r/2025/RMA_CRAS_Criterios_2025_x.xlsx"><a href="https://r/RMA_CREAS_criterios_2025_y.xlsx">')
+  assert.ok(p.cras.ano === 2025 && p.creas.ano === 2025 && !p.pop)
+  const d = m.resumir({ cras }, MCZ, 2025), e = m.resumir({ cras }, ALA, 2025)
+  assert.ok(d.valor === 200 && bloco(d, /^CRAS/).kpis[1].v === '15' && bloco(d, /EM CADA CRAS/).barras[0].nome === 'Cras Poço'.replace('Cras', 'CRAS'), JSON.stringify(d.blocos))
+  assert.deepStrictEqual(bloco(e, /POR CIDADE/).barras.map((x) => x.nome), ['Maceió', 'Arapiraca'])
+})
+teste('Varredura 23/12: dengue por distrito lê o gráfico, confere a soma e usa o ano anterior quando a página do ano não existe', async () => {
+  const m = require('./dengue-bairros'); require('./painel-oficial').esquecer()
+  assert.strictEqual(m.acharBoletim('<a href="https://p/Boletim-ate-SE-9.pdf"><a href="https://p/Boletim-ate-a-SE-53.pdf"><a href="https://p/Infografico-21-Dengue.pdf">').se, 53)
+  const p = (pagina, x, y, s) => ({ pagina, x, y, s })
+  const graf = (v) => v.flatMap((n, i) => [p(1, 315, 230 - i * 13, `${i + 1}º`), p(1, 400, 230 - i * 13, String(n))])
+  const pdf = (v) => [p(1, 60, 752, 'Boletim Epidemiológico - N° 29, Dezembro/2025'), p(1, 238, 698, '(SE) 1 A 53'), p(1, 309, 259, 'Gráfico 3 - casos prováveis de dengue por'), p(1, 309, 249, 'Distrito Sanitário, Maceió'), ...graf(v), p(1, 53, 142, 'No mesmo período de 2024 registraram-se 7.340'), p(2, 43, 639, 'Total 2.772 26 2.746 0'), p(4, 40, 525, 'hab. Entre os bairros destacam-se: Centro (1459,11/100'), p(4, 40, 514, 'mil hab.), Pitanguinha (887,76/100 mil hab)')]
+  const d = m.lerBoletim(pdf([269, 257, 251, 228, 427, 306, 754, 137]))
+  assert.ok(d.dengue === 2772 && d.graves === 26 && d.antes === 7340 && d.se === 53 && d.distDengue[0].nome === '7º distrito' && d.destaques[0][0].n === 1459, JSON.stringify(d))
+  assert.strictEqual(m.lerBoletim(pdf([1, 2, 3, 4, 5, 6, 7, 8])).distDengue, null, 'gráfico que não soma o total não entra')
+  const pedidas = []
+  m._paraTeste({ pagina: async (u) => { pedidas.push(u); return /2026$/.test(u) ? '' : '<a href="https://p/Boletim-ate-a-SE-53.pdf">' }, pdf: async () => d })
+  const r = await m.coletarDengueBairros(MCZ, { agora: new Date('2026-12-23T12:00:00Z') })
+  assert.ok(pedidas.length === 2 && r.valor === 2772 && /último boletim por distrito/.test(r.aviso) && r.periodo_rotulo === 'semanas 1 a 53 de 2025')
+  assert.ok((await m.coletarDengueBairros({ tipo: 'municipio', codigo: '2611606', nome: 'Recife', uf: 'PE' })).so_outro)
+})
+teste('Varredura 23/12: boletins de violência da SESAU e SAMU (só Maceió e Arapiraca têm central)', async () => {
+  const m = require('./saude-boletins-al'); require('./painel-oficial').esquecer()
+  const txt = 'da série histórica de 2021 a 2025 (Mapa 1). sendo os municípios com os maiores números de registros por residência, em ordem decrescente: Maceió (1.744), Arapi- raca (384), Marechal Deodoro (193) e Teotônio Vilela (138) (Mapa 2).'
+  const d = m.lerCidades(txt)
+  assert.deepStrictEqual([d.de, d.ate, d.cidades.map((c) => c.nome).join(), d.cidades[0].n], [2021, 2025, 'Maceió,Arapiraca,Marechal Deodoro,Teotônio Vilela', 1744])
+  assert.throws(() => m.lerCidades('texto sem lista'), /mudou de formato/)
+  m._paraTeste({ pagina: async () => '<a href="https://s/uploads/2025/05/BOLETIM-MAIO-LARANJA.pdf"><a href="https://s/uploads/2026/05/BOLETIM-EPIDEMIOLOGICO-MAIO-LARANJA-OF.pdf">', pdf: async (u) => { assert.match(u, /2026\/05/); return d } })
+  const r = await m.coletarSaudeBoletinsAl(MCZ)
+  assert.ok(r.valor === 14604 && /1\.744/.test(JSON.stringify(r.blocos)) && !/Arapiraca \(m/.test(JSON.stringify(r.blocos[0])))
+  assert.strictEqual((await m.coletarSaudeBoletinsAl(ALA)).valor, 14604 + 6712)
+})
+teste('Varredura 23/12: SIOPE não mostra campo zerado como gasto zero e compara com as cidades; população por bairro soma certo', async () => {
+  const s = require('./siope'), b = require('./bairros-populacao'); require('./painel-oficial').esquecer()
+  const i = (c, v) => ({ COD_EXIB: c, VAL_INDI: String(v) })
+  s._paraTeste({ buscar: async (ano, p, uf, f) => (/Municipal/.test(f) ? [{ COD_MUNI: 270430, NOM_MUNI: 'Maceió', VAL_INDI: '15864' }, { COD_MUNI: 270030, NOM_MUNI: 'Arapiraca', VAL_INDI: '17000' }, { COD_MUNI: 1, NOM_MUNI: 'Zerada', VAL_INDI: '0' }] : ano === 2025 && p === 6 ? [i('1.1', 25.21), i('1.2', 60), i('4.8', 15864.08), i('4.3', 0)] : ano === 2026 && p === 4 ? [i('1.1', 24.12)] : []) })
+  const d = await s.coletarSiope(MCZ, { agora: new Date('2026-12-23T12:00:00Z') })
+  assert.ok(d.valor === 15864 && d.blocos[0].kpis[1].ruim && !bloco(d, /2026, ATÉ O 4/).kpis[0].ruim && !JSON.stringify(d.blocos).includes('Ensino médio') && /2ª de 2/.test(bloco(d, /CIDADES DO ESTADO/).nota), JSON.stringify(d.blocos))
+  const csv = ['"Nº","BAIRRO","SEXO","FAIXA ETÁRIA","POPULAÇÃO"', ...Array.from({ length: 25 }, (_, k) => `"${k}","Bairro ${k}","Feminino","1 a 4 anos","4.000"\n"${k}","Bairro ${k}","Masculino","70 anos ou mais","1000"`)].join('\n')
+  const l = b.lerCsv(csv)
+  assert.ok(l.length === 25 && l[0].total === 5000 && l[0].mulheres === 4000 && l[0].criancas === 4000 && l[0].idosos === 1000)
+  assert.throws(() => b.lerCsv(csv.split('\n').slice(0, 9).join('\n')), /incompleta/)
+})
+teste('Varredura 23/12: acidentes do RENAEST com o mesmo período do ano anterior, bairro e não baixa o mesmo arquivo de novo', async () => {
+  const m = require('./renaest'); require('./painel-oficial').esquecer()
+  assert.strictEqual(m.maisNovo({ result: { resources: [{ name: 'RENAEST - Mensal - 12-2025', url: 'https://d/a.zip' }, { name: 'RENAEST - Mensal - 07-2026', url: 'https://d/b.zip' }] } }).mes, '2026-07')
+  const cab = 'num_acidente;data_acidente;uf_acidente;ano_acidente;mes_acidente;codigo_ibge;dia_semana;fase_dia;tp_acidente;bairro_acidente;qtde_acidente;qtde_feridosilesos;qtde_obitos'
+  let lidas = 0
+  m._paraTeste({ bairros: async () => ({ bairros: [{ nome: 'Jatiúca' }] }), arquivo: async () => ({ mes: '2026-07', url: 'https://d/b.zip' }), linhas: async function* () { lidas++; yield cab; yield '1;x;AL;2026;02;2704302;SEXTA-FEIRA;NOITE;COLISAO;JATIUCA;1;2;1'; yield '2;x;AL;2026;03;2704302;SEXTA-FEIRA;NOITE;COLISAO;NAO INFORMADO;1;2;0'; yield '3;x;AL;2025;03;2704302;SEXTA-FEIRA;MANHA;COLISAO;POCO;1;2;0'; yield '4;x;AL;2025;11;2704302;SEXTA-FEIRA;MANHA;COLISAO;POCO;1;2;0'; yield '5;x;AL;2026;03;2700300;SABADO;MANHA;QUEDA;;1;0;1' } })
+  const d = await m.coletarRenaest(MCZ)
+  assert.ok(d.valor === 2 && d.acidentes_antes === 1 && d.mortes === 1 && d.periodo_rotulo === 'janeiro a março de 2026' && /50% dos acidentes/.test(bloco(d, /BAIRROS COM MAIS ACIDENTES/).nota), JSON.stringify(d))
+  assert.strictEqual(bloco(d, /BAIRROS COM MAIS ACIDENTES/).barras[0].nome, 'Jatiúca', 'nome do bairro com acento')
+  // ano que chegou pela metade não vira "caiu 86%": fica o último ano completo, com aviso
+  const x = (ano, n) => ({ ano, mes: 12, cod: '2704302', dia: 'SABADO', fase: 'NOITE', tipo: 'QUEDA', bairro: 'POCO', n, feridos: 0, mortes: 1 })
+  const p = m.resumir([x(2023, 1815), x(2024, 1487), x(2025, 203)], MCZ)
+  assert.ok(p.ano === 2024 && p.valor === 1487 && p.acidentes_antes === 1815 && /registros de 2025 ainda não chegaram inteiros/.test(p.aviso) && bloco(p, /ANO A ANO/).barras[2].nome === '2025 (incompleto)', JSON.stringify(p))
+  const igual = await m.coletarRenaest(MCZ, { antigo: { ...d, coletado_em: 1 } })
+  assert.ok(lidas === 1 && igual.valor === 2 && !('coletado_em' in igual))
+})
+teste('Varredura 23/12: Sinesp mostra suicídio, morte no trânsito e a esclarecer por cidade, desaparecidos só no estado', async () => {
+  const s = require('./sinesp')
+  for (const k of ['suicidio', 'transito', 'esclarecer']) assert.ok(s.DA_CIDADE.includes(k) && s.INDS.includes(k))
+  assert.ok(s.INDS.includes('desaparecidas') && !s.DA_CIDADE.includes('desaparecidas'))
+  assert.ok(!s.PARTES_CVLI.some((k) => ['suicidio', 'transito', 'esclarecer'].includes(k)), 'não entram na conta das mortes violentas')
 })
 
 ;(async () => {
