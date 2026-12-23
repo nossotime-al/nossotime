@@ -452,7 +452,9 @@ function FiltroPeriodo({ de, ate, mudar }: { de: string; ate: string; mudar: (de
 export const nomePasta = (t: string) => cap(nomeOrgao(t).replace(/\s+(?:de macei[óo]|(?:do estado )?de alagoas)(?=$|\s*-)/i, '').replace(/\s+-\s+[A-Za-z]{2,8}$/, '').replace(/^fundo\s+(?:municipal|estadual)\s+d[aeo]s?\s+/i, '').replace(/^secretaria\s+(?:(?:de estado|estadual|municipal|executiva|extraordin[áa]ria|especial)\s+)?(?:d[aeo]s?|para)\s+/i, ''))
 /** "SCOLTT SEGURANCA DE VALORES LTDA" → "Scoltt Seguranca de Valores". Nome que já vem com minúsculas fica como está. */
 export function nomeEmpresa(t: string): string {
-  const s = t.replace(/\s+/g, ' ').trim().replace(/(?:[\s,.-]+(?:ltda|eireli|epp|me|ltd)\.?)+$/i, '')
+  const partes = t.split(/[\s,]+/).filter(Boolean)
+  while (partes.length > 1 && /^(?:-|-?(?:ltda|eireli|epp|me|ltd)(?:[-.](?:epp|me))?\.?)$/i.test(partes[partes.length - 1])) partes.pop()
+  const s = partes.join(' ')
   if (/[a-zà-ú]{3}/.test(s)) return s
   return s.toLowerCase().split(' ').map((p, k) => (k && /^(d[aeo]s?|e|em|para|com|a|o)$/.test(p) ? p : /^[^aeiouà-ú]{2,4}$|^[a-z]$/.test(p) ? p.toUpperCase() : cap(p))).join(' ')
 }
