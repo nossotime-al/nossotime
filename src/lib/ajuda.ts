@@ -59,7 +59,7 @@ export const AJUDA: Record<string, string> = {
   reunioes: 'Marque reuniões, mande a pauta, faça a ata e gere as tarefas que saíram dela.',
   chat: 'Converse com a equipe. Quem pode iniciar conversa com quem segue a hierarquia; responder sempre pode.',
   agenda: 'Os compromissos do chefe e da equipe. A antessala também pode cuidar dela.',
-  sala: 'A tela cheia para a TV da sala: números, comandos atrasados e reuniões, atualizando sozinha.',
+  sala: 'A tela cheia para a TV da sala: o que precisa de você, a Central, a reunião, os comandos, os dados públicos e o Time em Campo, atualizando sozinha.',
   dados: 'Os dados oficiais do seu município ou estado (IBGE, saúde, educação, dinheiro recebido), atualizados sozinhos.',
   analise: 'A análise do time lê o quadro e diz o que melhorar, o prazo e quem cobrar. Compara com a análise anterior.',
   'reuniao-tecnicos': 'Monta o resumo pronto para a reunião com as ações de cada técnico e o prazo. Abre depois que você vê a análise.',
