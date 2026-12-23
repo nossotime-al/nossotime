@@ -1137,7 +1137,8 @@ const FONTES = [
     id: 'despesa_estado',
     nome: 'Gasto do Estado por secretaria (Transparência AL)',
     intervaloDias: 1,
-    coletar: (lugar, { db }) => require('./despesa-estado').coletarDespesaEstado(lugar, { db }),
+    // ctx.db é uma função que devolve o banco (23/12: passar db direto deu "db.ref is not a function")
+    coletar: (lugar, { db }) => require('./despesa-estado').coletarDespesaEstado(lugar, { db: typeof db === 'function' ? db() : db }),
   },
   {
     // Mapa da gestão, Dinheiro que chega (20/12): royalties e compensações (petróleo, minérios, hidrelétricas) recebidos
