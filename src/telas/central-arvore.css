@@ -184,7 +184,7 @@ button.ca-cron-l { cursor: pointer } button.ca-cron-l:hover { background: var(--
 .ca-ass-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px } .ca-ass-3 > div { background: var(--chip); border-radius: 12px; padding: 12px 14px } .ca-ass-3 small { font-size: 12.5px; color: var(--suave) } .ca-ass-3 p { margin: 4px 0 0; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere }
 .ca-tela { position: fixed; inset: 0; z-index: 9000; background: var(--fundo); color: var(--texto); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; padding: clamp(18px, 3vw, 44px); gap: 20px }
 .ca-tela header, .ca-tela footer { display: flex; justify-content: space-between; align-items: center; gap: 16px; color: var(--suave); font-size: 16px } .ca-tela footer { justify-content: flex-end }
-.ca-tela main { overflow: auto; display: grid; align-content: safe center; width: min(1240px, 100%); margin: 0 auto }
+.ca-tela main { overflow: hidden; min-height: 0; width: min(1240px, 100%); margin: 0 auto }
 .ca-tela .ca-ass { gap: clamp(20px, 3vh, 34px) } .ca-tela .ca-ass h3 { font-size: clamp(28px, 3.4vw, 50px) } .ca-tela .ca-ass > .gs-mut { font-size: 18px; margin-top: -14px } .ca-tela .ca-ass-n strong { font-size: clamp(56px, 7vw, 96px) } .ca-tela .ca-ass-n small { font-size: 17px } .ca-tela .ca-barra { height: 14px; border-radius: 7px } .ca-tela .ca-barra i { border-radius: 7px } .ca-tela .ca-barra u { height: 28px; top: -7px; width: 3px }
 .ca-tela .ca-fase { font-size: 17px; min-height: 36px } .ca-tela .ca-fase b, .ca-tela .ca-fase-h small { font-size: 15px } .ca-tela .ca-ass-3 small { font-size: 15px } .ca-tela .ca-ass-3 p { font-size: 19px } .ca-tela .ca-ass-3 > div { padding: 18px 20px }
 

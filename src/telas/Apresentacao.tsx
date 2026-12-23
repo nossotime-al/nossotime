@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { onValue, push, ref, remove, set } from 'firebase/database'
 import { auth, db, INST } from '../lib/firebase'
 import { Icone } from '../icones'
@@ -8,6 +8,7 @@ import { criarItem, criarReuniao } from '../lib/dados'
 import { useEquipe } from '../lib/equipeAtual'
 import { doCampo, paraCampo, podeMarcar, type Membro } from '../lib/modelo'
 import { marcarFeitas } from '../lib/voltaAnalise'
+import { estiloCabe, maximoDaTela, medirCabe } from './CabeNaTela'
 import './apresentacao.css'
 
 /*
@@ -360,8 +361,23 @@ function Conta({ v }: { v: string }) {
     f = requestAnimationFrame(passo); return () => cancelAnimationFrame(f)
   }, [alvo])
   if (!Number.isFinite(alvo)) return <>{v}</>
-  return <>{pre}{x.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas })}<small>{pos}</small></>
+  const txt = (y: number) => <>{pre}{y.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas })}<small>{pos}</small></>
+  // o número final guarda o lugar enquanto a contagem corre: o slide não muda de tamanho no meio
+  return <span className="apx-conta"><span>{txt(alvo)}</span><span aria-hidden="true">{txt(x)}</span></span>
 }
+
+/** separa um texto em frases (para dividir um texto comprido entre slides) */
+const frasesDe = (t?: string) => (t ?? '').replace(/([.!?])\s+(?=[A-ZÀ-Ú])/g, '$1\n').split('\n').map((x) => x.trim()).filter(Boolean)
+/** divide os itens, na ordem, em até P partes parecidas (peso = tamanho do texto) */
+export function repartir(pesos: number[], P: number): [number, number][] {
+  const partes = (cap: number) => { const l: [number, number][] = []; let de = 0, s = 0; pesos.forEach((w, i) => { if (i > de && s + w > cap) { l.push([de, i]); de = i; s = 0 } s += w }); l.push([de, pesos.length]); return l }
+  const caps = pesos.flatMap((_, i) => { let s = 0; return pesos.slice(i).map((w) => (s += w)) }).sort((x, y) => x - y)
+  for (const c of caps) { if (c < Math.max(...pesos)) continue; const l = partes(c); if (l.length <= P) return l }
+  return [[0, pesos.length]]
+}
+/** cartões em linhas cheias, sem um sozinho embaixo */
+const colunas = (q: number) => ({ '--col': q <= 4 ? q : q <= 6 ? 3 : 4 } as React.CSSProperties)
+type Slide = { id: string; de: number; ate: number; p: number; P: number; z: number }
 
 export function TelaApresentacao({ d, fechar }: { d: Apresentacao; fechar: () => void }) {
   const a = d.analise, r = d.reuniao
@@ -370,18 +386,23 @@ export function TelaApresentacao({ d, fechar }: { d: Apresentacao; fechar: () =>
   const [auto, setAuto] = useState(false)
   const [estilo, setEstilo] = useState<'C' | 'B'>(d.estilo ?? 'C')
   const raiz = useRef<HTMLDivElement>(null)
-  const ir = (k: number) => setN(Math.max(0, Math.min(ids.length - 1, k)))
+  const area = useRef<HTMLDivElement>(null), medidor = useRef<HTMLDivElement>(null)
+  // dono 23/12: cada tela do roteiro vira 1 ou mais slides, sempre inteiros na tela de quem apresenta (sem rolar)
+  const [slides, setSlides] = useState<Slide[]>([])
+  const [medir, setMedir] = useState<Record<string, number> | null>(() => ({}))
+  const total = useRef(1); total.current = Math.max(1, slides.length)
+  const ir = (k: number) => setN(Math.max(0, Math.min(total.current - 1, k)))
   useEffect(() => {
     void raiz.current?.requestFullscreen?.().catch(() => undefined)
     const tecla = (e: KeyboardEvent) => {
-      if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); setN((k) => Math.min(ids.length - 1, k + 1)) }
+      if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); setN((k) => Math.min(total.current - 1, k + 1)) }
       if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); setN((k) => Math.max(0, k - 1)) }
       if (e.key === 'Escape' && !document.fullscreenElement) fechar()
     }
     addEventListener('keydown', tecla)
     return () => { removeEventListener('keydown', tecla); if (document.fullscreenElement) void document.exitFullscreen?.().catch(() => undefined) }
   }, [])
-  useEffect(() => { if (!auto) return; if (n >= ids.length - 1) { setAuto(false); return } const t = setTimeout(() => setN(n + 1), 10000); return () => clearTimeout(t) }, [auto, n])
+  useEffect(() => { if (!auto) return; if (n >= slides.length - 1) { setAuto(false); return } const t = setTimeout(() => setN(n + 1), 10000); return () => clearTimeout(t) }, [auto, n, slides.length])
   const x0 = useRef<number | null>(null)
   const sit = a.situacao ?? 'atencao'
   const sitNome = sit === 'bom' ? 'BOM' : sit === 'critico' ? 'CRÍTICO' : 'ATENÇÃO'
@@ -395,146 +416,224 @@ export function TelaApresentacao({ d, fechar }: { d: Apresentacao; fechar: () =>
     <div className="apx-cab"><div><div className="apx-sec r">{String(k + 1).padStart(2, '0')} · {sec}</div><h2 className="r" style={{ '--d': 1 } as React.CSSProperties}>{titulo}</h2></div>{chip && <span className={'apx-chip r c-' + chip[1]} style={{ '--d': 2 } as React.CSSProperties}>{chip[0]}</span>}</div>
   )
   const D = (k: number) => ({ '--d': k } as React.CSSProperties)
+  const resumo = useMemo(() => frasesDe(a.resumo), [a]), atual = useMemo(() => frasesDe(r.quadro_atual), [r])
+  const mudou = lista(a.mudou), manter = lista(r.manter), corrigir = lista(r.corrigir), naoEsperar = lista(r.nao_esperar), cobrar = lista(r.cobrar_proxima)
+  const prios = [...lista(a.prioridades)].sort((x, y) => x.ordem - y.ordem)
+  const urgentes = naoEsperar.length ? naoEsperar : [a.se_nao_melhorar ?? '']
 
-  const tela = (id: string, k: number) => {
+  /** Pedaços de cada tela, na ordem em que aparecem (peso = tamanho do texto): é por eles que uma tela comprida se divide. */
+  const pesos = (id: string): number[] => {
+    const t = (l: string[]) => l.map((x) => 45 + x.length)
     switch (id) {
-      case 'abertura': return (
-        <div className="apx-ab">
-          <div>
-            <div className="apx-sec r">{String(k + 1).padStart(2, '0')} · ABERTURA</div>
-            <h2 className="r" style={D(1)}>{d.nome}<br /><span>reunião com os técnicos</span></h2>
-            <p className="r" style={D(2)}>{a.resumo}</p>
-            <div className="apx-g3 r" style={D(3)}>
-              <div className="apx-pn apx-kp"><h4>SITUAÇÃO</h4><div className={'apx-kv apx-kv-m ' + (sit === 'bom' ? 'up' : sit === 'critico' ? 'dn' : 'orc')}>{sitNome}</div></div>
-              {a.prazo && <div className="apx-pn apx-kp b"><h4>PRAZO</h4><div className="apx-kv apx-kv-m">{a.prazo}</div></div>}
-              <div className="apx-pn apx-kp g"><h4>AÇÕES</h4><div className="apx-kv"><Conta v={String(acoes.length)} /></div><div className="apx-ks">para os técnicos</div></div>
+      case 'abertura': return [...t(resumo), Math.max(230, t(resumo).reduce((x, y) => x + y, 0))]
+      case 'numeros': return [...nums.map(() => 70), ...t(atual)]
+      case 'mudou': return mudou.map(() => 100)
+      case 'prioridades': return [...t(prios.map((p) => p.titulo)), ...t([a.impacto?.resolver ?? '', a.impacto?.deixar ?? ''])]
+      case 'manter': return t([...manter, ...corrigir])
+      case 'acoes': return t(acoes.map((x) => x.acao + x.tecnico))
+      case 'urgente': return [...t(urgentes).map((w, i) => (i ? w : w * 2 + (naoEsperar.length ? (a.se_nao_melhorar ?? '').length : 0))), ...(a.prazo ? [80] : [])]
+      case 'proxima': return [...t(cobrar), 160]
+    }
+    return [1]
+  }
+
+  /** Uma tela do roteiro com os pedaços de `de` até `ate`; `P` = em quantos slides ela se dividiu. */
+  const tela = (k: number, { id, de, ate, p, P }: Omit<Slide, 'z'>) => {
+    /** os itens da lista que caem neste slide; `ini` = onde a lista começa na contagem de pedaços */
+    const corte = <T,>(l: T[], ini = 0) => l.map((x, i) => ({ x, i })).filter(({ i }) => i + ini >= de && i + ini < ate)
+    const tem = (i: number) => i >= de && i < ate
+    const parte = P > 1 ? ` · ${p + 1} DE ${P}` : ''
+    switch (id) {
+      case 'abertura': {
+        const fr = corte(resumo).map(({ x }) => x).join(' '), quadro = tem(resumo.length)
+        return (
+          <div className={'apx-ab' + (fr && quadro ? '' : ' so')}>
+            <div>
+              <div className="apx-sec r">{String(k + 1).padStart(2, '0')} · ABERTURA{parte}</div>
+              {p === 0 && <h2 className="r" style={D(1)}>{d.nome}<br /><span>reunião com os técnicos</span></h2>}
+              {fr && <p className="r" style={D(2)}>{fr}</p>}
+              {quadro && <div className="apx-g3 r" style={D(3)}>
+                <div className="apx-pn apx-kp"><h4>SITUAÇÃO</h4><div className={'apx-kv apx-kv-m ' + (sit === 'bom' ? 'up' : sit === 'critico' ? 'dn' : 'orc')}>{sitNome}</div></div>
+                {a.prazo && <div className="apx-pn apx-kp b"><h4>PRAZO</h4><div className="apx-kv apx-kv-m">{a.prazo}</div></div>}
+                <div className="apx-pn apx-kp g"><h4>AÇÕES</h4><div className="apx-kv apx-kv-m"><Conta v={String(acoes.length)} /> <small>para os técnicos</small></div></div>
+              </div>}
             </div>
+            {quadro && <div className="apx-anel r" style={D(2)}>
+              <svg viewBox="0 0 300 300" aria-hidden="true">
+                <g className="gira"><circle cx="150" cy="150" r="146" fill="none" stroke="var(--apx-pb)" strokeDasharray="2 8" /></g>
+                <g className="gira2"><circle cx="150" cy="150" r="132" fill="none" stroke="var(--apx-bl)" strokeOpacity=".35" strokeDasharray="60 30 8 30" /></g>
+                <circle cx="150" cy="150" r="112" fill="none" stroke="var(--apx-pb)" strokeWidth="14" />
+                <circle className="arco" cx="150" cy="150" r="112" fill="none" stroke={`var(--apx-${sit === 'bom' ? 'gr' : sit === 'critico' ? 'rd' : 'or'})`} strokeWidth="14" strokeLinecap="round" transform="rotate(-90 150 150)" style={{ '--p': sit === 'bom' ? 0.85 : sit === 'critico' ? 0.3 : 0.6 } as React.CSSProperties} />
+              </svg>
+              <div className="cen"><div><small>{nums[0]?.indicador ?? 'SITUAÇÃO'}</small><b>{nums[0] ? <Conta v={nums[0].valor} /> : sitNome}</b><small className="orc">{diaMes(a.em)}</small></div></div>
+            </div>}
           </div>
-          <div className="apx-anel r" style={D(2)}>
-            <svg viewBox="0 0 300 300" aria-hidden="true">
-              <g className="gira"><circle cx="150" cy="150" r="146" fill="none" stroke="var(--apx-pb)" strokeDasharray="2 8" /></g>
-              <g className="gira2"><circle cx="150" cy="150" r="132" fill="none" stroke="var(--apx-bl)" strokeOpacity=".35" strokeDasharray="60 30 8 30" /></g>
-              <circle cx="150" cy="150" r="112" fill="none" stroke="var(--apx-pb)" strokeWidth="14" />
-              <circle className="arco" cx="150" cy="150" r="112" fill="none" stroke={`var(--apx-${sit === 'bom' ? 'gr' : sit === 'critico' ? 'rd' : 'or'})`} strokeWidth="14" strokeLinecap="round" transform="rotate(-90 150 150)" style={{ '--p': sit === 'bom' ? 0.85 : sit === 'critico' ? 0.3 : 0.6 } as React.CSSProperties} />
-            </svg>
-            <div className="cen"><div><small>{nums[0]?.indicador ?? 'SITUAÇÃO'}</small><b>{nums[0] ? <Conta v={nums[0].valor} /> : sitNome}</b><small className="orc">{diaMes(a.em)}</small></div></div>
-          </div>
-        </div>
-      )
-      case 'numeros': return (
-        <>
-          {cab(k, 'ONDE ESTAMOS', <>O quadro <span>de hoje</span></>, [sitNome, sitCor])}
-          <div className="apx-g4">{nums.slice(0, 8).map((x, i) => <div key={i} className={'apx-pn apx-kp r ' + ['b', 'g', '', 'rd'][i % 4]} style={D(i + 2)}><h4>{x.indicador}</h4><div className="apx-kv"><Conta v={x.valor} /></div></div>)}</div>
-          {r.quadro_atual && <div className="apx-pn r apx-txt" style={D(nums.length + 2)}><h4>QUADRO ATUAL</h4><p>{r.quadro_atual}</p></div>}
-        </>
-      )
-      case 'mudou': {
-        const l = lista(a.mudou), sobe = l.filter((m) => m.direcao === 'melhorou').length, cai = l.filter((m) => m.direcao === 'piorou').length
+        )
+      }
+      case 'numeros': {
+        const l = corte(nums), fr = corte(atual, nums.length).map(({ x }) => x).join(' ')
         return (
           <>
-            {cab(k, 'O QUE MUDOU DESDE A ÚLTIMA ANÁLISE', <>{sobe} {sobe === 1 ? 'melhorou' : 'melhoraram'}. <span>{cai} {cai === 1 ? 'piorou' : 'pioraram'}.</span></>, [a.anterior_em ? `${diaMes(a.anterior_em)} → ${diaMes(a.em)}` : 'COMPARAÇÃO', 'ok'])}
-            <div className="apx-g4">{l.map((m, i) => (
-              <div key={i} className={'apx-pn apx-kp r ' + (m.direcao === 'melhorou' ? 'g' : m.direcao === 'piorou' ? 'rd' : 'b')} style={D(i + 2)}>
-                <h4>{m.indicador}<em className={m.direcao === 'melhorou' ? 'up' : m.direcao === 'piorou' ? 'dn' : ''}>{m.direcao === 'melhorou' ? '▲ MELHOROU' : m.direcao === 'piorou' ? '▼ PIOROU' : '= IGUAL'}</em></h4>
-                <div className="apx-kv">{m.agora}</div><div className="apx-ks">antes: {m.antes}</div>
-                <div className="apx-seta"><i style={{ width: '38%' }} /><i className={m.direcao === 'melhorou' ? 'up' : m.direcao === 'piorou' ? 'dn' : ''} /></div>
-              </div>))}
+            {cab(k, 'ONDE ESTAMOS' + parte, <>O quadro <span>de hoje</span></>, [sitNome, sitCor])}
+            <div className="apx-corpo">
+              {l.length > 0 && <div className="apx-g4" style={colunas(l.length)}>{l.map(({ x, i }) => <div key={i} className={'apx-pn apx-kp r ' + ['b', 'g', '', 'rd'][i % 4]} style={D(i - de + 2)}><h4>{x.indicador}</h4><div className="apx-kv"><Conta v={x.valor} /></div></div>)}</div>}
+              {fr && <div className="apx-pn r apx-txt" style={D(l.length + 2)}><h4>QUADRO ATUAL</h4><p>{fr}</p></div>}
             </div>
           </>
         )
       }
-      case 'prioridades': return (
-        <>
-          {cab(k, 'PRIORIDADES', <>Por onde <span>começar</span></>, ['ORDEM DE ATAQUE', 'at'])}
-          <div className="apx-t2">
-            <div className="apx-pn r" style={D(2)}><h4>EM ORDEM</h4>
-              {lista(a.prioridades).sort((x, y) => x.ordem - y.ordem).map((p, i) => <div key={i} className="apx-pr"><span className={'n ' + urg(p.urgencia)}>{p.ordem}</span><b>{p.titulo}</b><span className={'apx-chip c-' + (p.urgencia === 'urgente' ? 'cr' : p.urgencia === 'alta' ? 'at' : 'bl')}>{(p.urgencia ?? 'normal').toUpperCase()}</span></div>)}
+      case 'mudou': {
+        const sobe = mudou.filter((m) => m.direcao === 'melhorou').length, cai = mudou.filter((m) => m.direcao === 'piorou').length
+        return (
+          <>
+            {cab(k, 'O QUE MUDOU DESDE A ÚLTIMA ANÁLISE' + parte, <>{sobe} {sobe === 1 ? 'melhorou' : 'melhoraram'}. <span>{cai} {cai === 1 ? 'piorou' : 'pioraram'}.</span></>, [a.anterior_em ? `${diaMes(a.anterior_em)} → ${diaMes(a.em)}` : 'COMPARAÇÃO', 'ok'])}
+            <div className="apx-corpo"><div className="apx-g4" style={colunas(ate - de)}>{corte(mudou).map(({ x: m, i }) => (
+              <div key={i} className={'apx-pn apx-kp r ' + (m.direcao === 'melhorou' ? 'g' : m.direcao === 'piorou' ? 'rd' : 'b')} style={D(i - de + 2)}>
+                <h4>{m.indicador}<em className={m.direcao === 'melhorou' ? 'up' : m.direcao === 'piorou' ? 'dn' : ''}>{m.direcao === 'melhorou' ? '▲ MELHOROU' : m.direcao === 'piorou' ? '▼ PIOROU' : '= IGUAL'}</em></h4>
+                <div className="apx-kv">{m.agora}</div><div className="apx-ks">antes: {m.antes}</div>
+                <div className="apx-seta"><i style={{ width: '38%' }} /><i className={m.direcao === 'melhorou' ? 'up' : m.direcao === 'piorou' ? 'dn' : ''} /></div>
+              </div>))}
+            </div></div>
+          </>
+        )
+      }
+      case 'prioridades': {
+        const l = corte(prios), bom = tem(prios.length), ruim = tem(prios.length + 1)
+        return (
+          <>
+            {cab(k, 'PRIORIDADES' + parte, <>Por onde <span>começar</span></>, ['ORDEM DE ATAQUE', 'at'])}
+            <div className={'apx-corpo apx-t2' + (l.length && (bom || ruim) ? '' : ' so')}>
+              {l.length > 0 && <div className="apx-pn r" style={D(2)}><h4>EM ORDEM</h4>
+                {l.map(({ x: p1, i }) => <div key={i} className="apx-pr"><span className={'n ' + urg(p1.urgencia)}>{p1.ordem}</span><b>{p1.titulo}</b><span className={'apx-chip c-' + (p1.urgencia === 'urgente' ? 'cr' : p1.urgencia === 'alta' ? 'at' : 'bl')}>{(p1.urgencia ?? 'normal').toUpperCase()}</span></div>)}
+              </div>}
+              {(bom || ruim) && <div className="apx-col">
+                {bom && <div className="apx-pn apx-kp g r" style={D(3)}><h4>RESOLVENDO</h4><p className="apx-imp">{a.impacto?.resolver}</p></div>}
+                {ruim && <div className="apx-pn apx-kp rd r" style={D(4)}><h4>DEIXANDO COMO ESTÁ</h4><p className="apx-imp">{a.impacto?.deixar}</p></div>}
+              </div>}
             </div>
-            <div className="apx-col">
-              <div className="apx-pn apx-kp g r" style={D(3)}><h4>RESOLVENDO</h4><p className="apx-imp">{a.impacto?.resolver}</p></div>
-              <div className="apx-pn apx-kp rd r" style={D(4)}><h4>DEIXANDO COMO ESTÁ</h4><p className="apx-imp">{a.impacto?.deixar}</p></div>
+          </>
+        )
+      }
+      case 'manter': {
+        const m = corte(manter), c = corte(corrigir, manter.length)
+        return (
+          <>
+            {cab(k, 'MANTER E CORRIGIR' + parte, <>O que funciona fica. <span>O que trava, sai.</span></>)}
+            <div className={'apx-corpo apx-t5' + (m.length && c.length ? '' : ' so')}>
+              {m.length > 0 && <div className="apx-pn apx-kp g r" style={D(2)}><h4>MANTER · DANDO CERTO<em className="up">{manter.length}</em></h4>{m.map(({ x: t, i }) => <div key={i} className="apx-it"><i className="up">✓</i><span>{t}</span></div>)}</div>}
+              {c.length > 0 && <div className="apx-pn apx-kp rd r" style={D(3)}><h4>CORRIGIR · DANDO ERRADO<em className="dn">{corrigir.length}</em></h4>{c.map(({ x: t, i }) => <div key={i} className="apx-it"><i className="dn">!</i><span>{t}</span></div>)}</div>}
             </div>
-          </div>
-        </>
-      )
-      case 'manter': return (
-        <>
-          {cab(k, 'MANTER E CORRIGIR', <>O que funciona fica. <span>O que trava, sai.</span></>)}
-          <div className="apx-t5">
-            <div className="apx-pn apx-kp g r" style={D(2)}><h4>MANTER · DANDO CERTO<em className="up">{lista(r.manter).length}</em></h4>{lista(r.manter).map((t, i) => <div key={i} className="apx-it"><i className="up">✓</i><span>{t}</span></div>)}</div>
-            <div className="apx-pn apx-kp rd r" style={D(3)}><h4>CORRIGIR · DANDO ERRADO<em className="dn">{lista(r.corrigir).length}</em></h4>{lista(r.corrigir).map((t, i) => <div key={i} className="apx-it"><i className="dn">!</i><span>{t}</span></div>)}</div>
-          </div>
-        </>
-      )
+          </>
+        )
+      }
       case 'acoes': return (
         <>
-          {cab(k, 'AÇÕES POR TÉCNICO', <>Quem entrega <span>e quando</span></>, lista(d.enviados).length ? [`${lista(d.enviados).length} COMANDOS JÁ ENVIADOS`, 'ok'] : ['PRAZOS', 'at'])}
-          <div className="apx-pn r apx-gt" style={D(2)}>
+          {cab(k, 'AÇÕES POR TÉCNICO' + parte, <>Quem entrega <span>e quando</span></>, lista(d.enviados).length ? [`${lista(d.enviados).length} COMANDOS JÁ ENVIADOS`, 'ok'] : ['PRAZOS', 'at'])}
+          <div className="apx-corpo"><div className="apx-pn r apx-gt" style={D(2)}>
             <div className="apx-eixo"><span>TÉCNICO</span><span className="dias"><span>HOJE {diaMes(d.em)}</span><span>{diaMes(d.em + maxDias * 864e5 / 2)}</span><span>{diaMes(d.em + maxDias * 864e5)}</span></span><span>PRAZO</span></div>
-            {acoes.map((x, i) => {
+            {corte(acoes).map(({ x, i }) => {
               const dd = dias[i], u = dd != null && dd <= 7
               const w = dd == null ? 30 + i * 12 : Math.max(10, (dd / maxDias) * 100)
               return (
                 <div key={i} className={'apx-gl' + (u ? ' u' : '')}>
                   <div className="qm"><span className="av">{iniciais(enviadoPara(x)?.para ?? x.tecnico)}</span><span><b>{x.tecnico}</b>{enviadoPara(x) && enviadoPara(x)?.para !== x.tecnico && <small className="apx-quem">{enviadoPara(x)?.para}</small>}</span></div>
                   <p className="acm">{x.acao}</p>
-                  <div className="tr"><span className="hj" /><i style={{ '--w': Math.min(100, w) + '%', '--d': i } as React.CSSProperties}>{x.acao}</i></div>
+                  <div className="tr"><span className="hj" /><i style={{ '--w': Math.min(100, w) + '%', '--d': i - de } as React.CSSProperties} /></div>
                   <div className="st"><b>{x.prazo}</b><small className={u ? 'orc' : 'blc'}>{u ? 'URGENTE' : dd == null ? '' : `${dd} DIAS`}</small>{enviadoPara(x) && <small className="apx-env-chip">✓ ENVIADO</small>}</div>
                 </div>
               )
             })}
-          </div>
+          </div></div>
         </>
       )
       case 'urgente': {
-        const l = lista(r.nao_esperar)
+        const l = corte(urgentes), um = l.find(({ i }) => i === 0), outros = l.filter(({ i }) => i > 0), prazo = Boolean(a.prazo) && tem(urgentes.length)
         return (
           <>
-            {cab(k, 'NÃO PODE FICAR PARA DEPOIS', <></>, ['CRÍTICO', 'cr'])}
-            <div className="apx-t7">
-              <div className="apx-alr r" style={D(1)}><span className="apx-chip c-cr">PRIORIDADE 1</span><p className="big">{l[0] ?? a.se_nao_melhorar}</p>{l[0] && a.se_nao_melhorar && <p className="sm">Se não melhorar: {a.se_nao_melhorar}</p>}</div>
-              <div className="apx-col">
-                {l.slice(1, 4).map((t, i) => <div key={i} className="apx-pn apx-kp rd r" style={D(i + 2)}><h4>TAMBÉM NÃO PODE ESPERAR</h4><p className="apx-imp">{t}</p></div>)}
-                {a.prazo && <div className="apx-pn apx-kp r" style={D(5)}><h4>PRAZO</h4><div className="apx-kv apx-kv-m orc">{a.prazo}</div><div className="apx-ks">antes de virar problema maior</div></div>}
-              </div>
+            {cab(k, 'NÃO PODE FICAR PARA DEPOIS' + parte, <></>, ['CRÍTICO', 'cr'])}
+            <div className={'apx-corpo apx-t7' + (um && (outros.length || prazo) ? '' : ' so')}>
+              {um && <div className="apx-alr r" style={D(1)}><span className="apx-chip c-cr">PRIORIDADE 1</span><p className="big">{um.x}</p>{naoEsperar.length > 0 && a.se_nao_melhorar && <p className="sm">Se não melhorar: {a.se_nao_melhorar}</p>}</div>}
+              {(outros.length > 0 || prazo) && <div className="apx-col">
+                {outros.map(({ x: t, i }) => <div key={i} className="apx-pn apx-kp rd r" style={D(i - de + 2)}><h4>TAMBÉM NÃO PODE ESPERAR</h4><p className="apx-imp">{t}</p></div>)}
+                {prazo && <div className="apx-pn apx-kp r" style={D(5)}><h4>PRAZO</h4><div className="apx-kv apx-kv-m orc">{a.prazo}</div><div className="apx-ks">antes de virar problema maior</div></div>}
+              </div>}
             </div>
           </>
         )
       }
-      case 'proxima': return (
-        <>
-          {cab(k, 'PRÓXIMA REUNIÃO', <>O que vamos <span>cobrar na próxima</span></>)}
-          <div className="apx-t8">
-            <div className="apx-pn r" style={D(2)}><h4>VAMOS COBRAR<em>{lista(r.cobrar_proxima).length} ENTREGAS</em></h4>
-              <div className="apx-ck">{lista(r.cobrar_proxima).map((t, i) => <div key={i}><i /><span>{t}</span></div>)}</div>
-              <div className="apx-fim"><button className="p" onClick={() => setN(0)}>Passar de novo</button><button onClick={fechar}>Sair da apresentação</button></div>
+      case 'proxima': {
+        const l = corte(cobrar), data = tem(cobrar.length)
+        const fim = p === P - 1 && <div className="apx-fim"><button className="p" onClick={() => setN(0)}>Passar de novo</button><button onClick={fechar}>Sair da apresentação</button></div>
+        return (
+          <>
+            {cab(k, 'PRÓXIMA REUNIÃO' + parte, <>O que vamos <span>cobrar na próxima</span></>)}
+            <div className={'apx-corpo apx-t8' + (l.length && data ? '' : ' so')}>
+              {l.length > 0 && <div className="apx-pn r" style={D(2)}><h4>VAMOS COBRAR<em>{cobrar.length} ENTREGAS</em></h4>
+                <div className="apx-ck">{l.map(({ x: t, i }) => <div key={i}><i /><span>{t}</span></div>)}</div>
+                {fim}
+              </div>}
+              {data && (d.proxima ? (
+                <div className="apx-pn apx-kp r apx-data" style={D(3)}><h4>PRÓXIMA REUNIÃO · JÁ MARCADA</h4><div className="dia">{new Date(d.proxima.quando).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio', day: '2-digit' })}</div><div className="mes">{new Date(d.proxima.quando).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio', month: 'long' }).toUpperCase()} · {new Date(d.proxima.quando).toLocaleTimeString('pt-BR', { timeZone: 'America/Maceio', hour: '2-digit', minute: '2-digit' })}</div><p>Já está na agenda de quem recebeu comando, com a pauta do que vamos cobrar.</p>{!l.length && fim}</div>
+              ) : (
+                <div className="apx-pn apx-kp r apx-data" style={D(3)}><h4>APRESENTAÇÃO CRIADA</h4><div className="dia">{new Date(d.em).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio', day: '2-digit' })}</div><div className="mes">{new Date(d.em).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio', month: 'long', year: 'numeric' }).toUpperCase()}</div><p>Fica guardada em Apresentações salvas.</p>{!l.length && fim}</div>
+              ))}
             </div>
-            {d.proxima ? (
-              <div className="apx-pn apx-kp r apx-data" style={D(3)}><h4>PRÓXIMA REUNIÃO · JÁ MARCADA</h4><div className="dia">{new Date(d.proxima.quando).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio', day: '2-digit' })}</div><div className="mes">{new Date(d.proxima.quando).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio', month: 'long' }).toUpperCase()} · {new Date(d.proxima.quando).toLocaleTimeString('pt-BR', { timeZone: 'America/Maceio', hour: '2-digit', minute: '2-digit' })}</div><p>Já está na agenda de quem recebeu comando, com a pauta do que vamos cobrar.</p></div>
-            ) : (
-              <div className="apx-pn apx-kp r apx-data" style={D(3)}><h4>APRESENTAÇÃO CRIADA</h4><div className="dia">{new Date(d.em).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio', day: '2-digit' })}</div><div className="mes">{new Date(d.em).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio', month: 'long', year: 'numeric' }).toUpperCase()}</div><p>Fica guardada em Apresentações salvas.</p></div>
-            )}
-          </div>
-        </>
-      )
+          </>
+        )
+      }
     }
     return null
   }
+
+  const partesDe = (id: string, P: number): Omit<Slide, 'z'>[] => { const l = repartir(pesos(id), P); return l.map(([de, ate], p) => ({ id, de, ate, p, P: l.length })) }
+  const emTeste = medir ? ids.flatMap((id) => partesDe(id, medir[id] ?? 1)) : []
+  // mede tudo antes de mostrar: diminui até o menor tamanho que ainda se lê e, se não couber, divide a tela em mais um slide
+  useLayoutEffect(() => {
+    const el = area.current, m = medidor.current
+    if (!medir || !el || !m) return
+    const c = getComputedStyle(el), W = el.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight), H = el.clientHeight - parseFloat(c.paddingTop) - parseFloat(c.paddingBottom)
+    if (W <= 0 || H <= 0) return
+    const min = H < 420 ? 0.75 : 0.8, max = maximoDaTela(W, H)
+    const med = emTeste.map((s, i) => ({ s, ...medirCabe(m.children[i] as HTMLElement, W, H, min, max) }))
+    const mais = { ...medir }
+    let falta = false
+    for (const id of ids) if (med.some((x) => x.s.id === id && !x.cabe) && (medir[id] ?? 1) < pesos(id).length) { mais[id] = (medir[id] ?? 1) + 1; falta = true }
+    if (falta) { setMedir(mais); return }
+    // um pedaço sozinho que ainda não coube (texto enorme) diminui o quanto precisar: cortar ou rolar, nunca
+    med.forEach((x, i) => { if (!x.cabe) x.z = medirCabe(m.children[i] as HTMLElement, W, H, 0.2, min).z })
+    const novos = med.map((x) => ({ ...x.s, z: Math.min(...med.filter((y) => y.s.id === x.s.id).map((y) => y.z)) }))
+    // virou o celular ou mudou o tamanho da janela: continua no mesmo assunto
+    const eu = slides[n]
+    if (eu) setN(Math.max(0, novos.findIndex((x) => x.id === eu.id && eu.de >= x.de && eu.de < x.ate)))
+    setSlides(novos); setMedir(null)
+  }, [medir])
+  const remedir = useCallback(() => setMedir({}), [])
+  useEffect(() => {
+    const el = area.current
+    if (!el) return
+    let t = 0, tam = `${el.clientWidth}x${el.clientHeight}`
+    const o = new ResizeObserver(() => { const x = `${el.clientWidth}x${el.clientHeight}`; if (x === tam) return; tam = x; clearTimeout(t); t = window.setTimeout(remedir, 120) })
+    o.observe(el)
+    if (document.fonts && document.fonts.status !== 'loaded') void document.fonts.ready.then(remedir)
+    return () => { clearTimeout(t); o.disconnect() }
+  }, [remedir])
   return (
     <div ref={raiz} className="apx" data-m={estilo} role="dialog" aria-modal="true" aria-label={'Apresentação: ' + d.nome}
       onTouchStart={(e) => { x0.current = e.touches[0].clientX }}
       onTouchEnd={(e) => { if (x0.current == null) return; const dx = e.changedTouches[0].clientX - x0.current; if (Math.abs(dx) > 60) ir(n + (dx < 0 ? 1 : -1)); x0.current = null }}>
       <div className="apx-fx" /><div className="apx-varre" />
-      <div className="apx-prog" style={{ width: ((n + 1) / ids.length) * 100 + '%' }} />
+      <div className="apx-prog" style={{ width: ((n + 1) / total.current) * 100 + '%' }} />
       <div className="apx-hud"><span>NOSSO TIME · ANÁLISE DO TIME</span><span className="rel">{d.nome.toUpperCase()} · {dataHora(d.em)}</span><span className="vivo"><i />AO VIVO</span></div>
-      {ids.map((id, k) => <section key={id} className={'apx-tela' + (k === n ? ' on' : '')} aria-hidden={k !== n}>{k === n && tela(id, k)}</section>)}
+      <div ref={area} className="apx-tela apx-area" aria-hidden="true" />
+      {medir && <div ref={medidor} className="apx-med" aria-hidden="true" inert>{emTeste.map((s, k) => <div key={k} className="apx-cabe">{tela(k, s)}</div>)}</div>}
+      {slides.map((s, k) => <section key={s.id + s.de} className={'apx-tela' + (k === n ? ' on' : '')} aria-hidden={k !== n}>{k === n && <div className="apx-cabe" style={estiloCabe(s.z)}>{tela(k, s)}</div>}</section>)}
       <nav className="apx-ctl" aria-label="Controles da apresentação">
         <button onClick={() => ir(n - 1)} aria-label="Tela anterior"><Icone n="voltar" t={18} /></button>
         <button onClick={() => ir(n + 1)} aria-label="Próxima tela" className="vira"><Icone n="voltar" t={18} /></button>
         <button onClick={() => setAuto(!auto)} aria-label={auto ? 'Pausar' : 'Passar sozinha'}><Icone n={auto ? 'pausa' : 'play'} t={16} /><span className="tx">{auto ? 'Pausar' : 'Passar sozinha'}</span></button>
         <button onClick={() => setEstilo(estilo === 'C' ? 'B' : 'C')}><span className="tx">{estilo === 'C' ? 'Versão clara' : 'Sala de comando'}</span><span className="tx-c">{estilo === 'C' ? 'Clara' : 'Escura'}</span></button>
-        <div className="pts">{ids.map((id, k) => <i key={id} className={k === n ? 'on' : ''} />)}</div>
-        <span className="cont">{String(n + 1).padStart(2, '0')} / {String(ids.length).padStart(2, '0')}</span>
+        <div className="pts">{slides.map((s, k) => <i key={s.id + s.de} className={k === n ? 'on' : ''} />)}</div>
+        <span className="cont">{String(n + 1).padStart(2, '0')} / {String(total.current).padStart(2, '0')}</span>
         <button onClick={fechar} aria-label="Sair da apresentação"><Icone n="fechar" t={18} /><span className="tx">Sair</span></button>
       </nav>
     </div>
