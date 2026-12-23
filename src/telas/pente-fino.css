@@ -383,6 +383,9 @@ button.pf-big { margin: 8px 0 2px; }
 .pf-caso-dl dd { margin: 0; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
 /* gastos absurdos: uma cor por regra, sempre a partir das cores do tema */
 .pf-ab-c, .pf-ab-caso { --c: var(--pf-g); }
+:is(.pf-ab-c, .pf-ab-caso):is(.dobro, .ritmo) { --c: var(--pf-g); }
+:is(.pf-ab-c, .pf-ab-caso).sinais { --c: var(--pf-a); }
+.pf-tri-tudo.pf-tri-abs { justify-self: start; display: inline-flex; align-items: center; gap: 6px; margin: 0 0 12px; text-align: left; }
 :is(.pf-ab-c, .pf-ab-caso).luxo { --c: color-mix(in oklch, var(--pf-g) 62%, var(--acento)); }
 :is(.pf-ab-c, .pf-ab-caso).funcao { --c: color-mix(in oklch, var(--acento) 58%, var(--pf-g)); }
 :is(.pf-ab-c, .pf-ab-caso).preco { --c: var(--pf-g); }

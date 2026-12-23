@@ -31,7 +31,10 @@ type Item = {
   pagamentos?: number; orgaos?: { nome: string; valor: number }[]; n_orgaos?: number; contratado?: number
   /** despesas: quanto foi pago em cada mês (AAAA-MM), para o filtro de período */
   meses?: Record<string, number>
+  /** dono 23/12: caso gritante, aparece em Gastos absurdos e não na Mesa */
+  absurdo?: Gritante
 }
+type Gritante = 'dobro' | 'ritmo' | 'sinais'
 type Gasto = { elemento: number; nome: string; nome_oficial: string; valor: number; por_habitante: number; mediana: number; posicao: number | null; de: number; variacao: number | null; sinais: string[]; nivel: 'grave' | 'atencao' | 'ok'; explica: string | null }
 /** Leitura em partes do portal (dono 21/12): quanto já foi lido, o que cada dia leu e em quantos dias termina. */
 type Leitura = { unidade?: string; total: number; lidos: number; pct: number; pct_dia: number; dias_para_terminar: number | null; rodadas: { dia: number; meses: number }[] }
@@ -52,11 +55,11 @@ function LeituraEmPartes({ l }: { l: Leitura }) {
   )
 }
 /** Fora da curva pelo portal (functions/pente-fino-curva.js, dono 23/12): um cartão por empresa, com todos os sinais dela; folha e órgãos à parte. */
-type Curva = { id: string; regra: 'mes' | 'empresa' | 'nova' | 'repetido' | 'domina' | 'tipo' | 'fim_de_ano' | 'eleicao'; grupo?: 'empresa' | 'orgao'; n_sinais?: number; criterio?: string; nome: string; orgao: string; credor?: string; mes: string; valor: number; media: number; vezes: number; a_mais: number; nivel: 'grave' | 'atencao'; sinais: string[]; explica: string; meses?: Record<string, number> }
+type Curva = { id: string; regra: 'mes' | 'empresa' | 'nova' | 'repetido' | 'domina' | 'tipo' | 'fim_de_ano' | 'eleicao'; grupo?: 'empresa' | 'orgao'; n_sinais?: number; criterio?: string; nome: string; orgao: string; credor?: string; mes: string; valor: number; media: number; vezes: number; a_mais: number; nivel: 'grave' | 'atencao'; sinais: string[]; explica: string; meses?: Record<string, number>; absurdo?: Gritante }
 /** Tipo de gasto que disparou (filtro do portal, por órgão). */
 type CurvaTipo = { id?: string; regra: 'tipo_disparou'; orgao: string; titulo: string; valor: number; media: number; vezes: number; mes: string; detalhe: string }
 /** Gasto que não devia ter sido feito (filtro do portal e do Diário). */
-type Absurdo = { id?: string; regra: 'luxo' | 'funcao' | 'preco' | 'quantidade' | 'fornecedor' | 'escala' | 'peso'; fonte: string; orgao: string; titulo: string; valor?: number; detalhe: string; palavra?: string; processo?: string
+type Absurdo = { id?: string; regra: 'luxo' | 'funcao' | 'preco' | 'quantidade' | 'fornecedor' | 'escala' | 'peso' | Gritante; fonte: string; orgao: string; titulo: string; valor?: number; detalhe: string; palavra?: string; processo?: string
   // compra fora da escala (dono 22/12): em que pé está o dinheiro e o histórico de pagamentos
   pe?: 'previsto' | 'contratado' | 'pago'; quantidade?: number; unitario?: number; normal_q?: number; normal_u?: number; previsto?: number; contratado?: number; pago?: number; pagos_meses?: [string, number][]; quem_pagou?: [string, number][]; vencedor?: string; link?: string; dia?: string
   // peso do gasto no órgão (dono 22/12): os sinais somados e as empresas que mais receberam
@@ -266,9 +269,9 @@ export function PaginaPente({ d, abaInicial = 'capa', enviar }: { d: PenteFinoDa
       </nav>
       <main className="pf-pagina">
         {aba === 'capa' && <Capa d={d} ir={setAba} irMesa={irMesa} irFonte={irFonte} />}
-        {aba === 'mesa' && <Mesa key={foco.n ?? 0} d={d} foco={foco} irMesa={irMesa} />}
+        {aba === 'mesa' && <Mesa key={foco.n ?? 0} d={d} foco={foco} irMesa={irMesa} irAbsurdos={() => setAba('absurdos')} />}
         {aba === 'gastos' && <ForaDaCurva d={d} />}
-        {aba === 'absurdos' && <Absurdos d={d} />}
+        {aba === 'absurdos' && <Absurdos d={d} irMesa={irMesa} />}
         {aba === 'outras' && <OutrasFontes d={d} fonte={fonte} mudar={setFonte} irMesa={irMesa} />}
         {aba === 'salvos' && <Salvos d={d} irMesa={irMesa} />}
         {aba === 'fontes' && <Fontes d={d} />}
@@ -399,10 +402,10 @@ function FiltroPeriodo({ de, ate, mudar }: { de: string; ate: string; mudar: (de
  * versao-anterior/mesa-investigacao-2026-12-22. Trava em scripts/travas.mjs.
  */
 /** Dono 23/12: a Mesa abre só com o que parece errado (os graves); "Ver todos os alertas" mostra o resto. Busca ou pasta vindas de fora mostram tudo. */
-export function filtroInicial(itens: { nivel: string; origem?: string }[], foco: { sec?: string; alerta?: string; busca?: string }): 'grave' | 'todos' {
-  return !foco.sec && !foco.alerta && !foco.busca && itens.some((i) => i.nivel === 'grave' && (i.origem === 'portal' || i.origem === 'pagamentos')) ? 'grave' : 'todos'
+export function filtroInicial(itens: { nivel: string; origem?: string; absurdo?: string }[], foco: { sec?: string; alerta?: string; busca?: string }): 'grave' | 'todos' {
+  return !foco.sec && !foco.alerta && !foco.busca && itens.some((i) => i.nivel === 'grave' && !i.absurdo && (i.origem === 'portal' || i.origem === 'pagamentos')) ? 'grave' : 'todos'
 }
-function Mesa({ d, foco = {}, irMesa }: { d: PenteFinoDados; foco?: Foco; irMesa: (f: Foco) => void }) {
+function Mesa({ d, foco = {}, irMesa, irAbsurdos }: { d: PenteFinoDados; foco?: Foco; irMesa: (f: Foco) => void; irAbsurdos?: () => void }) {
   const [filtro, setFiltro] = useState<'todos' | 'grave' | 'atencao' | 'pagamentos'>(() => foco.filtro ?? filtroInicial(d.itens, foco))
   const [sec, setSec] = useState(foco.sec ?? '')
   const [alerta, setAlerta] = useState(foco.alerta ?? '')
@@ -424,7 +427,9 @@ function Mesa({ d, foco = {}, irMesa }: { d: PenteFinoDados; foco?: Foco; irMesa
   const atualSem = semAlerta && posSem >= 0 ? semRegra[posSem] : null
   const irSem = (k: number) => { const n = semRegra[Math.max(0, Math.min(semRegra.length - 1, posSem + k))]; if (n) setSelSem(n.id) }
   // dono 22/12: a Mesa fica só com o portal da transparência (contratos e pagamentos); as outras fontes têm aba própria
-  const doPortal = useMemo(() => d.itens.filter((i) => i.origem === 'portal' || i.origem === 'pagamentos'), [d.itens])
+  const doPortal = useMemo(() => d.itens.filter((i) => i.origem === 'portal' || i.origem === 'pagamentos').filter((i) => !i.absurdo), [d.itens])
+  // dono 23/12: os mais gritantes ficam só em Gastos absurdos; aqui um aviso diz quantos (com a pasta e o alerta escolhidos) e leva até lá
+  const gritantes = useMemo(() => gritantesAbs(d).filter(({ item: i }) => i && (!sec || i.sec === sec) && (!alerta || i.flags.some((f) => f.nome === alerta))).length, [d, sec, alerta])
   const temPagamentos = doPortal.some((i) => i.origem === 'pagamentos')
   // tudo menos gravidade e pasta: os números da coluna e a lista de pastas contam com a busca, o alerta e o período
   const base = useMemo(() => {
@@ -503,6 +508,7 @@ function Mesa({ d, foco = {}, irMesa }: { d: PenteFinoDados; foco?: Foco; irMesa
           {alerta && <button type="button" className="pf-chip-b on" onClick={() => setAlerta('')} aria-label={`Tirar o filtro ${alerta}`}>{alerta} ✕</button>}
           {filtro !== 'todos' && <button type="button" className="pf-tri-tudo" onClick={() => setFiltro('todos')}>Ver todos os alertas</button>}
         </div>
+        {gritantes > 0 && irAbsurdos && <button type="button" className="pf-tri-tudo pf-tri-abs" onClick={irAbsurdos}>{gritantes === 1 ? 'Mais 1 caso, o mais gritante, está' : `Mais ${num(gritantes)} casos, os mais gritantes, estão`} em Gastos absurdos<Icone n="seta" t={14} /></button>}
         <div className="pf-lista pf-tri-lista" role="listbox" aria-label="Compras, contratos e pagamentos com alerta">
           {lista.slice(0, 300).map((i) => <button key={i.id} id={'pf-l-' + i.id} role="option" aria-selected={atual?.id === i.id} className={'pf-it pf-tri-it' + (atual?.id === i.id && aberto ? ' on' : '')} onClick={() => { setSel(i.id); setAberto(true) }}>
             <Nota v={i.risco} nivel={i.nivel} />
@@ -769,7 +775,7 @@ const contar = (l: { regra: string }[]) => l.reduce<Record<string, number>>((m, 
 const REGRA_CURVA = { mes: 'Mês fora do ritmo', empresa: 'Pagamento fora do ritmo', repetido: 'Mesmo valor repetido no dia', domina: 'Empresa domina o órgão', nova: 'Empresa nova grande', tipo: 'Tipo de gasto que disparou', fim_de_ano: 'Corrida de fim de ano', eleicao: 'Perto da eleição' } as const
 /** Junta o fora da curva do portal e o "tipo de gasto que disparou" do filtro numa lista só, do grave para o menor. */
 function casosCurva(d: PenteFinoDados): Curva[] {
-  const a = (d.curva?.itens ?? []).map((c) => ({ ...c, regra: (c.regra in REGRA_CURVA ? c.regra : 'mes') as Curva['regra'], valor: n0(c.valor), media: n0(c.media), vezes: n0(c.vezes), a_mais: n0(c.a_mais), nivel: c.nivel === 'grave' ? 'grave' as const : 'atencao' as const }))
+  const a = (d.curva?.itens ?? []).filter((c) => !c.absurdo).map((c) => ({ ...c, regra: (c.regra in REGRA_CURVA ? c.regra : 'mes') as Curva['regra'], valor: n0(c.valor), media: n0(c.media), vezes: n0(c.vezes), a_mais: n0(c.a_mais), nivel: c.nivel === 'grave' ? 'grave' as const : 'atencao' as const }))
   const b = (d.filtro?.curva ?? []).map((f): Curva => {
     const valor = n0(f.valor), media = n0(f.media), vezes = n0(f.vezes)
     return { id: f.id ?? `t-${f.orgao}-${f.mes}-${f.titulo}`, regra: 'tipo', nome: String(f.titulo ?? ''), orgao: String(f.orgao ?? ''), mes: String(f.mes ?? ''), valor, media, vezes, a_mais: Math.max(0, valor - media), grupo: 'orgao', nivel: vezes >= 10 && valor - media >= 5e6 ? 'grave' : 'atencao', sinais: [], explica: String(f.detalhe ?? '') }
@@ -780,7 +786,7 @@ function casosCurva(d: PenteFinoDados): Curva[] {
 const tituloCurvaTela = (c: Curva) => (c.credor ? `${frase(c.credor)} · ${nomeOrgao(c.orgao)}` : c.regra === 'tipo' ? `${frase(c.nome)} · ${nomeOrgao(c.orgao)}` : frase(c.nome))
 const tituloCurva = (c: Curva) => (c.regra === 'mes' ? c.nome : c.regra === 'tipo' ? `${c.nome} · ${cap(c.orgao)}` : `${c.credor ?? c.nome} · ${cap(c.orgao)}`)
 /** O que o caso do Fora da curva leva para "Salvar para monitorar". */
-const refCurva = (c: Curva): CasoRef => ({ id: idCaso(c.id), aba: 'curva', titulo: tituloCurva(c), orgao: cap(c.orgao), credor: c.credor, valor: c.valor, regra: c.regra })
+const refCurva = (c: Curva): CasoRef => ({ id: idCaso(c.id), aba: c.absurdo ? 'absurdos' : 'curva', titulo: tituloCurva(c), orgao: cap(c.orgao), credor: c.credor, valor: c.valor, regra: c.regra })
 /** O número grande do cartão: "4,2x" ou, na empresa nova, a posição entre as que mais recebem ("3ª maior"). */
 function numeroCurva(c: Curva) {
   if (c.regra === 'domina' || (c.regra === 'fim_de_ano' && !c.criterio)) return `${Math.round(c.vezes * 100)}%`
@@ -873,17 +879,27 @@ function CasoCurva({ c, d }: { c: Curva; d: PenteFinoDados }) {
 }
 
 /* ---------- Gastos absurdos (modelo A "Mural") ---------- */
-const REGRA_ABS = { peso: 'Gasto que pesa demais no órgão', escala: 'Fora da escala do órgão', luxo: 'Luxo e supérfluo', funcao: 'Fora da função do órgão', preco: 'Preço por unidade absurdo', quantidade: 'Quantidade absurda', fornecedor: 'Fornecedor que não combina' } as const
-type CasoAbs = Absurdo & { id: string; v: number }
+const REGRA_ABS = { peso: 'Gasto que pesa demais no órgão', escala: 'Fora da escala do órgão', luxo: 'Luxo e supérfluo', funcao: 'Fora da função do órgão', preco: 'Preço por unidade absurdo', quantidade: 'Quantidade absurda', fornecedor: 'Fornecedor que não combina', dobro: 'Recebeu o dobro do contrato ou mais', ritmo: 'Pagamento muito acima do normal', sinais: '3 ou mais sinais juntos' } as const
+type CasoAbs = Absurdo & { id: string; v: number; item?: Item; curva?: Curva }
+/** Caso da Mesa que é gritante (a marca vem da rodada, functions/pente-fino-sinais.js motivoAbsurdo). */
+const ehAbsurdo = (i: Item) => Boolean(i.absurdo) && (i.origem === 'portal' || i.origem === 'pagamentos')
+/** Os gritantes dos 13 sinais (dono 23/12): saem da Mesa e do Fora da curva e entram aqui, com o mesmo dossiê e o mesmo id. */
+function gritantesAbs(d: PenteFinoDados): CasoAbs[] {
+  const tipo = (x?: string) => (x && x in REGRA_ABS ? x : 'sinais') as Gritante
+  const daMesa = d.itens.filter(ehAbsurdo).map((i): CasoAbs => ({ id: i.id, regra: tipo(i.absurdo), fonte: 'Portal da transparência', orgao: i.sec_nome, titulo: i.fornecedor || i.objeto, valor: i.valor, v: n0(i.valor), detalhe: i.flags.map((f) => f.nome).join(', '), sinais: i.flags.length, item: i,
+    ...(i.absurdo === 'dobro' && n0(i.contratado) > 0 ? { palavra: i.valor / n0(i.contratado) > 100 ? 'Mais de 100x o contrato' : `${vezesBr(i.valor / n0(i.contratado))}x o contrato` } : {}) }))
+  const daCurva = (d.curva?.itens ?? []).filter((c) => c.absurdo).map((c): CasoAbs => ({ id: c.id, regra: tipo(c.absurdo), fonte: 'Portal da transparência', orgao: c.orgao, titulo: c.credor || c.nome, valor: c.valor, v: n0(c.valor), detalhe: c.sinais.join('. '), sinais: n0(c.n_sinais) || 1, curva: c }))
+  return [...daMesa, ...daCurva]
+}
 /** Gastos absurdos do filtro, cada um com o id estável que vem da rodada (ou um feito do conteúdo, nunca da posição). */
 function casosAbs(d: PenteFinoDados): CasoAbs[] {
-  return (d.filtro?.absurdos ?? []).map((a) => ({ ...a, regra: (a.regra in REGRA_ABS ? a.regra : 'luxo') as Absurdo['regra'], titulo: String(a.titulo ?? ''), orgao: String(a.orgao ?? ''), detalhe: String(a.detalhe ?? ''), id: String(a.id ?? `a-${a.orgao}-${a.titulo}-${a.valor}`), v: n0(a.valor) }))
+  return [...gritantesAbs(d), ...(d.filtro?.absurdos ?? []).map((a): CasoAbs => ({ ...a, regra: (a.regra in REGRA_ABS ? a.regra : 'luxo') as Absurdo['regra'], titulo: String(a.titulo ?? ''), orgao: String(a.orgao ?? ''), detalhe: String(a.detalhe ?? ''), id: String(a.id ?? `a-${a.orgao}-${a.titulo}-${a.valor}`), v: n0(a.valor) }))]
     // dono 22/12: no topo quem junta mais de um sinal; depois o maior valor
     .sort((x, y) => (n0(y.sinais) || 1) - (n0(x.sinais) || 1) || y.v - x.v)
 }
 const PE_ABS = { previsto: 'Só previsto, sem vencedor ainda', contratado: 'Contratado, sem pagamento desse tamanho ainda', pago: 'Já pago' } as const
-const refAbs = (a: CasoAbs): CasoRef => ({ id: idCaso(a.id), aba: 'absurdos', titulo: a.titulo, orgao: cap(a.orgao), valor: a.v, regra: a.regra, palavra: a.palavra })
-function Absurdos({ d }: { d: PenteFinoDados }) {
+const refAbs = (a: CasoAbs): CasoRef => ({ id: idCaso(a.id), aba: 'absurdos', titulo: a.titulo, orgao: cap(a.orgao), valor: a.v, regra: a.regra, palavra: a.item || a.curva ? undefined : a.palavra })
+function Absurdos({ d, irMesa }: { d: PenteFinoDados; irMesa: (f: Foco) => void }) {
   const todos = useMemo(() => casosAbs(d), [d])
   const [regra, setRegra] = useState<keyof typeof REGRA_ABS | ''>('')
   const [sel, setSel] = useState<string | null>(null)
@@ -895,7 +911,7 @@ function Absurdos({ d }: { d: PenteFinoDados }) {
   const total = todos.reduce((t, a) => t + a.v, 0)
   return (
     <section className="pf-cc pf-ab">
-      <Cabecalho titulo="Gastos absurdos" linha={`${num(todos.length)} ${todos.length === 1 ? 'gasto que não devia ter sido feito' : 'gastos que não deviam ter sido feitos'} · ${reais(total)} no período · do mais absurdo para o menos`} />
+      <Cabecalho titulo="Gastos absurdos" linha={`${num(todos.length)} ${todos.length === 1 ? 'gasto' : 'gastos'} para conferir primeiro · ${reais(total)} no período · do mais absurdo para o menos`} />
       <Filtros nomes={REGRA_ABS} conta={contar(todos)} total={todos.length} sel={regra} mudar={(k) => { setRegra(k); setSel(null) }} />
       <div className="pf-cc-grade">
         {lista.map((a) => <article key={a.id} className={'pf-ab-c ' + a.regra + (atual?.id === a.id ? ' on' : '')}>
@@ -906,11 +922,13 @@ function Absurdos({ d }: { d: PenteFinoDados }) {
           <div className="pf-cc-pe"><button type="button" className="pf-cc-ver" onClick={() => setSel(a.id)} aria-label={`Ver o caso ${a.titulo}`}>Ver o caso<Icone n="seta" t={14} /></button>{a.palavra && a.v > 0 && <span className="pf-ab-v">{reais(a.v)}</span>}</div>
         </article>)}
       </div>
-      {atual && <Gaveta pos={pos} total={lista.length} ir={ir} fechar={() => setSel(null)}><CasoAbsurdo a={atual} d={d} /></Gaveta>}
+      {atual && <Gaveta pos={pos} total={lista.length} ir={ir} fechar={() => setSel(null)}><CasoAbsurdo a={atual} d={d} irMesa={irMesa} /></Gaveta>}
     </section>
   )
 }
-function CasoAbsurdo({ a, d }: { a: CasoAbs; d: PenteFinoDados }) {
+function CasoAbsurdo({ a, d, irMesa }: { a: CasoAbs; d: PenteFinoDados; irMesa: (f: Foco) => void }) {
+  if (a.item) return <Dossie i={a.item} d={d} irMesa={irMesa} />
+  if (a.curva) return <CasoCurva c={a.curva} d={d} />
   const n = (v?: number) => (v ? Number(v).toLocaleString('pt-BR') : '')
   const linhas: [string, string][] = [['Órgão', nomeOrgao(a.orgao)], ['O que chama atenção', a.palavra ?? ''], ['Em que pé está', a.pe ? PE_ABS[a.pe] : ''], ['Quantidade', n(a.quantidade)], ['Preço por unidade', a.unitario ? reaisCheio(a.unitario) : ''],
     ['Normal desse item', a.regra === 'escala' ? `${n(a.normal_q)} unidades a ${reaisCheio(a.normal_u ?? 0)}` : ''], [a.regra === 'escala' ? 'Previsto no item' : 'Valor', a.v ? reaisCheio(a.v) : ''], ['Contratado (compra inteira)', a.contratado ? reaisCheio(a.contratado) : ''],
@@ -997,7 +1015,7 @@ export type CasoRef = { id: string; aba: AbaCaso; titulo: string; orgao: string;
 const NOME_ABA: Record<AbaCaso, string> = { mesa: 'Mesa de investigação', curva: 'Fora da curva', absurdos: 'Gastos absurdos', outras: 'Outras fontes', sem_regra: 'Sem alerta' }
 /** Id do caso no jeito que o servidor aceita (o mesmo idCaso de functions/pente-fino-marcas.js). */
 export const idCaso = (x: unknown) => String(x ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+/, '').slice(0, 120).replace(/-+$/, '')
-const refItem = (i: Item): CasoRef => ({ id: idCaso(i.id), aba: i.origem === 'portal' || i.origem === 'pagamentos' ? 'mesa' : 'outras', titulo: i.objeto, orgao: cap(i.sec_nome), credor: i.fornecedor ?? i.fornecedores?.[0]?.nome, valor: i.valor, regra: i.flags[0]?.nome ?? 'Sem alerta' })
+const refItem = (i: Item): CasoRef => ({ id: idCaso(i.id), aba: ehAbsurdo(i) ? 'absurdos' : i.origem === 'portal' || i.origem === 'pagamentos' ? 'mesa' : 'outras', titulo: i.objeto, orgao: cap(i.sec_nome), credor: i.fornecedor ?? i.fornecedores?.[0]?.nome, valor: i.valor, regra: i.flags[0]?.nome ?? 'Sem alerta' })
 const refSem = (x: SemRegra): CasoRef => ({ id: idCaso(x.id), aba: 'sem_regra', titulo: x.titulo, orgao: cap(x.orgao), credor: x.credor, valor: x.valor, regra: 'sem_regra' })
 
 type Retorno = { salvos: Record<string, Salvo>; marcas: Record<string, Marca> }
@@ -1075,7 +1093,7 @@ function casosAtuais(d: PenteFinoDados): Map<string, Atual> {
   const m = new Map<string, Atual>()
   for (const i of d.itens) m.set(idCaso(i.id), { aba: refItem(i).aba, valor: i.valor, caso: (irMesa) => <Dossie i={i} d={d} irMesa={irMesa} /> })
   for (const c of casosCurva(d)) m.set(idCaso(c.id), { aba: 'curva', valor: c.valor, caso: () => <CasoCurva c={c} d={d} /> })
-  for (const a of casosAbs(d)) m.set(idCaso(a.id), { aba: 'absurdos', valor: a.v, caso: () => <CasoAbsurdo a={a} d={d} /> })
+  for (const a of casosAbs(d)) m.set(idCaso(a.id), { aba: 'absurdos', valor: a.v, caso: (irMesa) => <CasoAbsurdo a={a} d={d} irMesa={irMesa} /> })
   for (const x of d.sem_regra?.itens ?? []) m.set(idCaso(x.id), { aba: 'sem_regra', valor: x.valor, caso: () => <CasoSemRegra x={x} d={d} /> })
   return m
 }
@@ -1125,6 +1143,7 @@ function Fontes({ d }: { d: PenteFinoDados }) {
     ['Empresas punidas', 'Cadastros da CGU (CEIS e CNEP) do dia, conferidos para cada empresa que recebeu.'],
     ['Gastos por tipo', 'Balanço anual entregue ao Tesouro Nacional, comparado por habitante com lugares parecidos e com o ano anterior.'],
     ['Nota de risco', 'Cada sinal pesa na nota de 0 a 100. Grave: o que a lei proíbe, 2 sinais de tipos diferentes na mesma empresa ou 1 muito forte. De olho: o que merece pergunta.'],
+    ['Gastos absurdos', 'Ficam lá os casos mais gritantes: recebeu o dobro do contrato ou mais, 10 vezes o normal num mês com R$ 5 milhões ou mais de sobra, ou junta 3 tipos de sinal diferentes. Também compra fora da função do órgão, preço, quantidade ou peso muito fora do normal.'],
     ['Pagamento atrasado', 'Quando a empresa fica meses sem receber e recebe tudo junto, o atraso é descontado antes de virar alerta.'],
     ['Cadastro da empresa', 'Data de abertura, capital, situação e sócios em comum, pela base pública do CNPJ.'],
   ]

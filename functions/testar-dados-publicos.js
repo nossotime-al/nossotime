@@ -4156,6 +4156,12 @@ teste('pente-fino: sinais de coisa errada (dono 23/12): atraso descontado, repet
   ok(f(/^ANTES/).some((x) => x.nome === 'Recebeu antes do contrato') && !f(/^ANTES/).some((x) => /vencido/.test(x.nome)), 'recebeu antes do primeiro contrato')
   ok(f(/APRESSADA/).some((x) => x.nome === 'Contrato quase todo pago antes da hora'), 'contrato 100% pago com um quarto do prazo')
   ok(f(/DOBROU/).some((x) => x.nome === 'Pago acima do contrato' && x.nivel === 'grave'), 'contrato de 10 milhões e já recebeu 20: grave (exemplo do dono)')
+  // dono 23/12: só os mais gritantes levam a marca de Gastos absurdos, na Mesa e no Fora da curva; o secretário recebe a marca junto
+  const an = pf.analisar(compras, vencedores, {}, lugar, { agora }), marca = (re) => (an.find((i) => i.origem === 'pagamentos' && re.test(i.fornecedor)) || {}).absurdo
+  ok(marca(/DOBROU/) === 'dobro' && !marca(/^ANTES/), 'dobro do contrato é gritante; um sinal comum só fica na Mesa')
+  const cg = cv.foraDaCurva(monta(serie('GRITANTE LTDA', [M / 2, M / 2, M / 2, M / 2, 12 * M, M / 2]), serie('SALTOU LTDA', [M, M, M, M, 5 * M, M]), serie('INSS', [M / 2, M / 2, M / 2, M / 2, 12 * M, M / 2])), [], lugar, { agora }).itens
+  const daCurva = (re) => cg.find((i) => re.test(i.credor || '')) || {}
+  ok(daCurva(/GRITANTE/).absurdo === 'ritmo' && daCurva(/SALTOU/).id && !daCurva(/SALTOU/).absurdo && daCurva(/INSS/).id && !daCurva(/INSS/).absurdo, '10 vezes e R$ 5 mi é gritante; 5 vezes não; órgão e INSS nunca')
   // a empresa que está na Mesa não se repete no Fora da curva, e o sinal de pagamento dela vai no caso da Mesa
   const p2 = { ...portal, contratos: [], antigos: [], pagos: monta(serie('SALTOU SERVICOS LTDA', [M, M, M, M, 9 * M, M, M])) }
   const s2 = roda(p2.pagos)

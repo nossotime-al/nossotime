@@ -268,6 +268,9 @@ function analisar(compras, vencedores, sancoes, lugar, { agora = Date.now() } = 
       else add('punida_outra', 'atencao', 'Empresa punida por outro órgão', `${r.nome}: ${desc}. A punição não impede esta compra, mas é histórico ruim: conferir a entrega com cuidado.`)
     }
     const { extra: _x, ...semExtra } = c
+    // dono 23/12: só os casos do portal mais gritantes; ficam aqui (o secretário vê os da pasta dele) e a tela mostra em Gastos absurdos
+    const absurdo = c.origem === 'portal' || c.origem === 'pagamentos' ? sinaisMod.motivoAbsurdo(c.extra) : null
+    if (absurdo) semExtra.absurdo = absurdo
     itens.push({ ...semExtra, valor: v, link: c.link || linkDe(c), categoria: comparar.categoria(c.objeto, c.sec_nome, c.area), classe: classe(c.objeto, c.sec_nome, c.area), flags: fl, fornecedores: fornecedores.slice(0, 3) })
   }
   // 8) emergência repetida e possível fracionamento (mesmo órgão, mesmo assunto)
