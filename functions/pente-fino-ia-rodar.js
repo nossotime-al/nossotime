@@ -67,7 +67,7 @@ async function rodar(inst, area) {
     const t0 = Date.now(), casos = [], normais = [], desc = {}, falhas = []
     let reais = 0, ent = 0, sai = 0, i = 0
     const [pe, ps] = PRECOS[modelo]
-    await Promise.all(Array.from({ length: 8 }, async () => {
+    await Promise.all(Array.from({ length: 16 }, async () => {
       while (i < lotes.length) {
         const lote = lotes[i++]
         if (reais > TETO) { falhas.push('teto de gasto'); continue }
