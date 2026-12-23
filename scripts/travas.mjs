@@ -2395,6 +2395,7 @@ await import('../src/chamada/trava.mjs')
   const quadrosOutros = tentar(() => Object.keys(createRequire(import.meta.url)('../functions/leitura-outros.js').LEITURAS_OUTROS).length)
   trava(`Dado inteligente: todos os outros dados têm a explicação do número (${quadrosOutros} quadros)`, quadrosOutros >= 80 && /Object\.assign\(LEITURAS, require\('\.\/leitura-outros'\)\.LEITURAS_OUTROS\)/.test(le))
   trava('Dado inteligente: item da lista sem linha própria na página abre na folha, com Pôr no Plano e Colocar na central', /<FolhaNumero /.test(ld) && /\.cc-kpis > span, \.em-tres > span, \.ca-heroi/.test(ln))
+  trava('Dado simples: "Precisa de você hoje" se acha pela barra das páginas e pelo menu do celular', /className="livro-hoje"[\s\S]{0,120}location\.hash = '#dados'/.test(ler('src/telas/MesaEditavel.tsx')) && /noCelular && veDados && <a href="#dados"[^\n]*Precisa de você hoje/.test(ler('src/App.tsx')))
   trava('Dado inteligente: a pergunta confere cargo, área e limite do cliente, e responde só com o dado', /tipo === 'pergunta'[\s\S]{0,260}podeDados\(u, inst, org\)/.test(ia) && /async function perguntaDado[\s\S]{0,500}AREA_QUADRO\[quadro\] !== area/.test(ia) && /parte: 'pergunta_dado'/.test(ia) && /Use só os números de DADOS e CONTAS/.test(ia))
   trava('Dado inteligente: a tela não fala em IA nem em gasto', !/\bIA\b|\bGemini\b|cr[eé]dito/.test(ld.replace(/\/\*[\s\S]*?\*\//g, '')))
   const rg = JSON.parse(readFileSync(new URL('../firebase/database.rules.json', import.meta.url), 'utf8')).rules.instituicoes_extensoes.$inst
