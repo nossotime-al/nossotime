@@ -11,7 +11,7 @@
  * Os nomes das colunas são achados pelo cabeçalho (o INEP muda a linha do cabeçalho de um ano para outro).
  * O código INEP da escola (ID_ESCOLA / CO_ENTIDADE) é a chave: liga depois às escolas da inspeção do Time em Campo.
  */
-const AdmZip = require('adm-zip')
+const zip = (buf) => new (require('adm-zip'))(buf) // só quando abre um arquivo: quem usa as contas daqui (functions/comparar.js) não precisa da biblioteca
 
 const INEP = 'https://download.inep.gov.br'
 const cache = new Map()
@@ -52,7 +52,7 @@ function folhaDaAba(z, aba) {
 }
 /** Linhas (arrays de texto) da primeira planilha de um .xlsx (ou da aba cujo nome bate com `aba`). */
 function lerXlsx(buf, manter, aba) {
-  const z = new AdmZip(buf)
+  const z = zip(buf)
   const ss = z.getEntry('xl/sharedStrings.xml')
   const textos = ss ? [...ss.getData().toString('utf8').matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) => xml([...m[1].matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map((t) => t[1]).join(''))) : []
   const folha = aba ? folhaDaAba(z, aba) : z.getEntries().find((e) => /^xl\/worksheets\/sheet\d*\.xml$/.test(e.entryName))
@@ -72,7 +72,7 @@ function lerXlsx(buf, manter, aba) {
 }
 /** Abre o zip e lê a primeira planilha (.xlsx) ou o csv que bater com o filtro. */
 function linhasDoZip(buf, filtro = /\.(xlsx|csv)$/i, manter) {
-  const z = new AdmZip(buf)
+  const z = zip(buf)
   const e = z.getEntries().filter((x) => filtro.test(x.entryName) && !/^__MACOSX/.test(x.entryName)).sort((a, b) => b.header.size - a.header.size)[0]
   if (!e) return []
   if (/\.xlsx$/i.test(e.entryName)) return lerXlsx(e.getData(), manter)
