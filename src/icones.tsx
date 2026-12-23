@@ -49,6 +49,10 @@ const P: Record<string, string> = {
   clipe: 'M20 11.5l-8 8a5 5 0 0 1-7-7l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7L9.7 17.2a1.7 1.7 0 0 1-2.4-2.4L15 7',
   lapis: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4',
   enviar: 'M4 12l16-8-6 16-2-7z',
+  // linha do tempo dos dados (dono 23/12): visto, igual e dois elos (andaram juntos)
+  visto: 'M5 12.5l4.5 4.5L19 7.5',
+  igual: 'M5 9h14M5 15h14',
+  elo: 'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1',
   // Central de monitoramento (dono 21/12): fixar o cartão no topo (alfinete)
   fixar: 'M9 3.5h6M10 3.5l-.8 6.2L6 13v1.5h12V13l-3.2-3.3L14 3.5M12 14.5v6',
   // sugestão 22: metas da Prefeitura (alvo)

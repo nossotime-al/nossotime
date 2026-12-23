@@ -119,7 +119,7 @@ function fechar(x) {
     ...(s.length > 1 ? { serie: s.slice(-24).map((y) => ({ t: String(y.t), v: y.v })) } : {}),
     prev: ehNum(prev.v) ? { ...prev, mostra: fmt(prev.v, x.u, x.casas) } : prev,
     ...(x.nota ? { nota: x.nota } : {}), ...(x.parcial ? { parcial: true } : {}), ...(x.alias ? { alias: x.alias } : {}), ...(x.setor ? { setor: x.setor } : {}),
-    frase: frase + '.', situacao, peso,
+    frase: frase + '.', situacao, peso, como: nome, ...(x.sazonal ? { sazonal: true } : {}),
   }
 }
 
@@ -232,12 +232,12 @@ const LEITURAS = {
     { id: 'eletivas', nome: 'Cirurgias marcadas', a: 'O número de cirurgias marcadas', alias: ['marcadas', 'eletivas', 'marcadas (eletivas)'], valor: c.eletivas, bom: 'sobe', ref: fimDe(c.periodo), setor: 'hospital|regula|media e alta' },
     { id: 'urgencia', nome: 'Cirurgias de urgência', a: 'O número de cirurgias de urgência', alias: ['de urgencia', 'urgencia'], valor: c.urgencia, ref: fimDe(c.periodo), setor: 'hospital|regula|media e alta' },
     { id: 'total', nome: 'Total de cirurgias', a: 'O total de cirurgias', alias: ['cirurgias'], valor: c.total, bom: 'sobe', ref: fimDe(c.periodo), setor: 'hospital|regula|media e alta' }] } },
-  datasus_rx_aps: { fontes: ['rx_aps'], fonte: 'APS, Ministério da Saúde', plural: 'números', ler: ({ rx_aps: d }) => (!d ? [] : [
-    { id: 'cobertura', nome: 'População coberta pela atenção primária', a: 'A população coberta pela atenção primária', alias: ['da populacao coberta', 'cobertura'], valor: d.valor, u: '%', bom: 'sobe', ref: mesRef(d.competencia), setor: 'atencao|basica|primaria|familia' },
-    { id: 'esf', nome: 'Equipes de saúde da família', a: 'O número de equipes de saúde da família', alias: ['equipes de saude da familia'], valor: d.equipes && d.equipes.esf, bom: 'sobe', ref: mesRef(d.competencia), setor: 'atencao|basica|primaria|familia' },
-    { id: 'acs', nome: 'Agentes comunitários de saúde', a: 'O número de agentes comunitários de saúde', alias: ['agentes comunitarios'], valor: d.acs && d.acs.ativos, bom: 'sobe', ref: mesRef(d.competencia), setor: 'atencao|basica|primaria|familia' },
+  datasus_rx_aps: { fontes: ['rx_aps'], fonte: 'APS, Ministério da Saúde', plural: 'números', ler: ({ rx_aps: d }) => { const s = (k) => ({ passo: 'mes', serie: lista(d && d.serie).filter((y) => ehNum(y[k])).map((y) => ({ t: y.mes, ref: mesRef(y.mes), v: y[k] })) }); return !d ? [] : [
+    { id: 'cobertura', nome: 'População coberta pela atenção primária', a: 'A população coberta pela atenção primária', alias: ['da populacao coberta', 'cobertura'], valor: d.valor, u: '%', bom: 'sobe', ref: mesRef(d.competencia), ...s('cobertura'), setor: 'atencao|basica|primaria|familia' },
+    { id: 'esf', nome: 'Equipes de saúde da família', a: 'O número de equipes de saúde da família', alias: ['equipes de saude da familia'], valor: d.equipes && d.equipes.esf, bom: 'sobe', ref: mesRef(d.competencia), ...s('esf'), setor: 'atencao|basica|primaria|familia' },
+    { id: 'acs', nome: 'Agentes comunitários de saúde', a: 'O número de agentes comunitários de saúde', alias: ['agentes comunitarios'], valor: d.acs && d.acs.ativos, bom: 'sobe', ref: mesRef(d.competencia), ...s('acs'), setor: 'atencao|basica|primaria|familia' },
     { id: 'acs_cobertura', nome: 'População com agente comunitário', a: 'A população com agente comunitário', valor: d.acs && d.acs.cobertura, u: '%', bom: 'sobe', ref: mesRef(d.competencia), setor: 'atencao|basica|primaria|familia' },
-  ]) },
+  ] } },
   // lei 12.732: o tratamento do câncer começa em até 60 dias. A parte no prazo tem de ser de todos
   datasus_rx_cancer: { fontes: ['rx_cancer'], fonte: 'Painel de Oncologia, DATASUS', plural: 'números', ler: ({ rx_cancer: d }) => (!d ? [] : [
     { id: 'no_prazo', nome: 'Tratamento começou em até 60 dias', a: 'A parte dos tratamentos de câncer que começou em até 60 dias', alias: ['comecaram em ate 60 dias', 'no prazo'], valor: d.valor, u: '%', bom: 'sobe', meta: 100, ref: fimDe(d.periodo), nota: 'A lei 12.732 manda começar em até 60 dias para todos os casos.', setor: 'onco|cancer|regula|media e alta' },
@@ -405,8 +405,8 @@ async function gravarLeituras(inst, { fontes, agora = Date.now(), db = admin.dat
       feitas.push(pagina)
     } catch (x) { falhou.push(`${pagina}: ${String(x.message || x).slice(0, 200)}`) }
   }
-  return { feitas, falhou }
+  return { feitas, falhou, prontas }
 }
 const ordenar = (o) => Object.entries(o || {}).sort(([a], [b]) => (a < b ? -1 : 1))
 
-module.exports = { LEITURAS, JUNTAS, montar, fechar, prever, ritmo, fmt, gravarLeituras, chave }
+module.exports = { LEITURAS, JUNTAS, montar, fechar, prever, ritmo, fmt, fmtDif, mesRef, gravarLeituras, chave }

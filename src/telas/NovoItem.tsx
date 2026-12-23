@@ -1,6 +1,7 @@
 import { destinosNoPlano, escutarPlanos, ligarAoPlano, type Plano } from '../lib/plano'
 import { Ajuda } from './Ajuda'
 import { useEffect, useState } from 'react'
+import { registrarCobranca, type DadoCobrado } from '../lib/cobrancasDado'
 import { criarAssunto, criarItem, enviarParaSecretaria, gerarEtapas, escutarPessoasDe, type SecretarioInst } from '../lib/dados'
 import { ORG } from '../lib/firebase'
 import { assinatura, doCampo, ehNucleo, podeLembrete, euTopo, NIVEIS, paraCampo, podeMarcar, type Formato, type Membro, type Nivel } from '../lib/modelo'
@@ -32,7 +33,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
   const [preLembrete, setPreLembrete] = useState<PreLembrete | undefined>()
   const [nivel, setNivel] = useState<Nivel>('normal')
   // mensagem do chat convertida em Comando/Chamado (vem pronta)
-  const [pre] = useState<{ titulo?: string; descricao?: string; destino?: string; /** cobrança pronta do dado (dono 23/12) */ prazo?: string }>(() => {
+  const [pre] = useState<{ titulo?: string; descricao?: string; destino?: string; /** cobrança pronta do dado (dono 23/12) */ prazo?: string; dado?: DadoCobrado }>(() => {
     try { const x = JSON.parse(sessionStorage.getItem('pre_item') || '{}'); sessionStorage.removeItem('pre_item'); return x } catch { return {} }
   })
   // Comando por voz (dono 08/12, Modelo C): no celular, o botão Comando abre a escolha Por voz / Manual
@@ -105,6 +106,8 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
       // os assuntos são da lista da minha secretaria: só vão no comando que fica nela
       const d = { ...dados, responsaveis: [grupo.some((m) => m.id === e.responsavel) ? e.responsavel : grupo[0].id], ...(!o && meusAssuntos ? { assuntos: meusAssuntos } : {}) }
       const novo = await criarItem(eu, d, grupo, e.arquivos, o || undefined); if (!o) id = novo
+      // dono 23/12: cobrança de um dado público que passou por "Mudar" também entra em Minhas cobranças
+      if (pre.dado) await registrarCobranca(novo, pre.dado, { quem: grupo.map((m) => m.nome).join(', '), prazo: e.prazo, org: o || undefined }).catch(() => undefined)
       // sugestão 5 (14/12): todo monitoramento, de qualquer assunto, ganha cartões e etapas da IA (roda no servidor; falha não desfaz o item)
       if (e.formato !== 'simples') void gerarEtapas(novo, o || undefined).catch(() => undefined)
     }

@@ -1573,6 +1573,9 @@ async function coletarInstituicao(inst, grupo, agora, soFontes, { fator = 1, log
   try {
     const l = await require('./leitura').gravarLeituras(inst, { fontes: lista || undefined })
     for (const e of l.falhou) log(`[${hora()}] ${inst} leitura ${e}`)
+    // Modelos A + C (dono 23/12): o que mudou junto com cada piora, e se cada cobrança deu resultado
+    const p = await require('./porque').gravarPorques(inst, { prontas: l.prontas, avisar: (uid, titulo, texto) => require('./alertas').push([uid], titulo, texto, './#cobrancas') })
+    for (const e of p.falhou) log(`[${hora()}] ${inst} ${e}`)
   } catch (x) { log(`[${hora()}] ${inst} leitura: ERRO ${x.message}`) }
   return resumo
 }

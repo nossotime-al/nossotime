@@ -13,7 +13,9 @@ export type NumeroLido = {
   frase: string; situacao: 'ruim' | 'atencao' | 'bom' | 'neutro'; peso: number
   /** na página da Saúde: cartão de onde o número veio */ abre?: string; fonte?: string
 }
-export type Leitura = { em: number; fonte: string; plural: string; coletado_em?: number | null; total?: number; ruins?: number; numeros: NumeroLido[] }
+export type Leitura = { em: number; fonte: string; plural: string; coletado_em?: number | null; total?: number; ruins?: number; numeros: NumeroLido[]; /** número → o que mudou junto com a piora dele (functions/porque.js) */ porque?: Record<string, PorQue> }
+export type Pista = { quadro: string; id: string; nome: string; forca: 'forte' | 'media' | 'nao'; v: (number | null)[]; u?: string; casas?: number; de: string; ate: string; diz: string; fonte?: string }
+export type PorQue = { de: string; ate: string; ps: string[]; v: (number | null)[]; frase: string; junto: string; pistas?: Pista[] }
 export type Visita = { dia: string; v: Record<string, number> }
 type VisitaGuardada = Visita & { ant?: Visita }
 

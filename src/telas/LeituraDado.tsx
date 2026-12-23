@@ -7,6 +7,8 @@ import { ORG } from '../lib/firebase'
 import { doCampo, ehNucleo, euTopo, paraCampo, podeMarcar, type Membro } from '../lib/modelo'
 import { pegarFluxo, soltarDepois } from '../lib/microfone'
 import { numBR } from '../lib/numero'
+import { dadoCobrado, registrarCobranca, useMinhasCobrancas } from '../lib/cobrancasDado'
+import { LinhaDoTempo, OQueAconteceuJunto } from './LinhaDoTempo'
 import './leitura-dado.css'
 
 /*
@@ -16,7 +18,7 @@ import './leitura-dado.css'
  */
 /** Quem está usando: para sugerir de quem cobrar e criar o comando. */
 export type QuemUsa = { eu: Membro; membros: Membro[]; secretarias: { org: string; nome: string }[]; areaDoOrgao: (nome?: string) => string | null }
-type Ctx = QuemUsa & { quadro: string; nomeQuadro: string; areaQuadro: string | null; /** área de quem vê (null = topo, vê tudo) */ areaPedido: string | null; fonte: string; ir: (h: string) => void }
+export type Ctx = QuemUsa & { quadro: string; nomeQuadro: string; areaQuadro: string | null; /** área de quem vê (null = topo, vê tudo) */ areaPedido: string | null; fonte: string; ir: (h: string) => void }
 
 const semAc = (t = '') => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 const casasDe = (n: NumeroLido) => n.casas ?? (n.u === '%' || n.u === 'nota' ? 1 : 0)
@@ -48,6 +50,7 @@ export function TopoLeitura({ quadro, nomeQuadro, areaQuadro, area, quem, ir, ab
   const l = useLeitura(quadro)
   const visita = useUltimaVisita(quadro, l)
   const [aberto, setAberto] = useState<NumeroLido | null>(null)
+  const cobrancas = useMinhasCobrancas()
   useEffect(() => setAberto(null), [quadro])
   if (!l) return null
   const n = l.numeros[0]
@@ -63,6 +66,7 @@ export function TopoLeitura({ quadro, nomeQuadro, areaQuadro, area, quem, ir, ab
           ? <Cobranca key={n.id} n={n} ctx={ctx} />
           : <div className="ld-c"><h3>Cobrança pronta</h3><p className="ld-calmo">{l.numeros.some((x) => x.antes || x.meta != null) ? 'Nenhum número comparado aqui pede cobrança agora.' : 'Ainda não há meta nem leitura anterior que mostre um problema neste dado.'}</p><p className="ld-dica">Para cobrar mesmo assim, toque no número.</p></div>}
       </div>
+      <LinhaDoTempo quadro={quadro} numeros={l.numeros} porque={l.porque} cobrancas={cobrancas} ir={ir} abrir={abrir} />
       {aberto && <Folha n={aberto} l={l} ctx={{ ...ctx, fonte: aberto.fonte ?? l.fonte }} fechar={() => setAberto(null)} />}
     </section>
   )
@@ -162,17 +166,19 @@ function Cobranca({ n, ctx, linha }: { n?: NumeroLido; ctx: Ctx; /** linha da p�
       const org = pessoa.org && pessoa.org !== ORG ? pessoa.org : undefined
       const item = await criarItem(ctx.eu, { tipo: nucleo ? 'comando' : 'chamado', nivel: n?.situacao === 'ruim' ? 'media' : 'normal', formato: 'simples', titulo, descricao, prazo: ate, responsaveis: [pessoa.id] }, [pessoa], [], org)
       try { localStorage.setItem(CHAVE_COBROU, JSON.stringify({ ...cobrados(), [id]: { dia: hojeAqui(), quem: pessoa.nome } })) } catch { /* só o aviso de já cobrado */ }
+      if (n) await registrarCobranca(item, dadoCobrado(ctx.quadro, ctx.nomeQuadro, n), { quem: pessoa.nome, prazo: ate, org }).catch(() => undefined)
       setFeito({ item: org ? `#fora/${org}/${item}` : `#item/${item}`, quem: pessoa.nome }); setFase('enviada')
     } catch (e) { travou.current = false; setFase('pronta'); setErro((e as Error).message || 'Não deu para enviar. Tente de novo.') }
   }
   function mudar() {
-    try { sessionStorage.setItem('pre_item', JSON.stringify({ titulo, descricao, destino: alvo || undefined, prazo })) } catch { /* abre vazio */ }
+    try { sessionStorage.setItem('pre_item', JSON.stringify({ titulo, descricao, destino: alvo || undefined, prazo, ...(n ? { dado: dadoCobrado(ctx.quadro, ctx.nomeQuadro, n) } : {}) })) } catch { /* abre vazio */ }
     ctx.ir('#novo')
   }
   if (fase === 'enviada' && feito) return (
     <div className="ld-c ld-cobra"><h3>Cobrança enviada</h3>
       <p className="ld-calmo">Foi para {feito.quem}, com prazo até {diaCurto(prazo.slice(0, 10))}.</p>
-      <div className="ld-bts"><button className="ld-bt sec" onClick={() => ctx.ir(feito.item)}>Ver {nucleo ? 'o comando' : 'a tarefa'}</button></div>
+      {n && <p className="ld-dica">Quando chegar dado novo, o resultado aparece em Minhas cobranças.</p>}
+      <div className="ld-bts">{n && <button className="ld-bt sec" onClick={() => ctx.ir('#cobrancas')}>Minhas cobranças</button>}<button className="ld-bt sec" onClick={() => ctx.ir(feito.item)}>Ver {nucleo ? 'o comando' : 'a tarefa'}</button></div>
     </div>
   )
   return (
@@ -223,7 +229,7 @@ function Historia({ n }: { n: NumeroLido }) {
 const rotulo = (t: string) => { const m = t.match(/^(\d{4})-?(\d\d)$/); return m ? `${m[2]}/${m[1].slice(2)}` : t }
 
 /** Detalhe do número tocado. n = tem leitura própria; linha = só o que está escrito na página. */
-function Folha({ n, linha, l, ctx, fechar }: { n?: NumeroLido | null; linha?: Linha; l?: Leitura | null; ctx: Ctx; fechar: () => void }) {
+export function Folha({ n, linha, l, ctx, fechar }: { n?: NumeroLido | null; linha?: Linha; l?: Leitura | null; ctx: Ctx; fechar: () => void }) {
   const caixa = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const antes = document.activeElement as HTMLElement | null
@@ -243,6 +249,7 @@ function Folha({ n, linha, l, ctx, fechar }: { n?: NumeroLido | null; linha?: Li
         {n && <p className="ld-f-frase"><Frase n={n} /></p>}
         {n ? <>
           <Historia n={n} />
+          {l?.porque?.[n.id] && <OQueAconteceuJunto n={n} q={l.porque[n.id]} />}
           {n.antes && <dl className="ld-f-dl"><div><dt>Antes</dt><dd>{n.antes.mostra} <small>{n.antes.ref}</small></dd></div>{n.meta_mostra && <div><dt>Meta</dt><dd>{n.meta_mostra}</dd></div>}</dl>}
           <SeNada n={n} />
         </> : <p className="ld-dica">{linha?.secao ? `Está em: ${linha.secao}. ` : ''}Este número ainda não tem história guardada. {l ? 'Os que têm aparecem com o gráfico.' : ''}</p>}
@@ -269,7 +276,7 @@ export function Pergunte({ quadro, area, sobre }: { quadro: string; area: string
   useEffect(() => { vivo.current = true; return () => { vivo.current = false; if (gravador.current?.state === 'recording') gravador.current.stop(); soltarDepois() } }, [])
   useEffect(() => { setConversa([]); setErro(''); setTexto('') }, [quadro, sobre])
   const n = l?.numeros[0]
-  const ideias = conversa.length ? [] : sobre ? [`O que quer dizer este número?`, 'O que mudou de antes para agora?'] : n && n.falta ? ['Quanto falta para chegar à meta?', 'O que mais preocupa aqui?', 'O que melhorou?'] : ['O que mais preocupa aqui?', 'O que melhorou?']
+  const ideias = conversa.length ? [] : sobre ? [`O que quer dizer este número?`, 'O que mudou de antes para agora?'] : l?.porque ? ['O que mudou junto com a piora?', 'O que mais preocupa aqui?', 'O que melhorou?'] : n && n.falta ? ['Quanto falta para chegar à meta?', 'O que mais preocupa aqui?', 'O que melhorou?'] : ['O que mais preocupa aqui?', 'O que melhorou?']
 
   async function mandar(p: { texto?: string; audio?: { mime: string; b64: string } }) {
     if (ocupado) return
