@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { escutarComandosFora, escutarSecretarias } from '../lib/dados'
 import { CIENCIA_DESDE, chefeMeMandou, cienciaDoItem, contagem } from '../lib/ciencia'
 import './ciencia.css'
-import { andamento, atrasado, cargoChefe, euTopo, etiquetaFormato, fechado, type Item, type Membro } from '../lib/modelo'
+import { jaAndou, atrasado, cargoChefe, euTopo, etiquetaFormato, fechado, type Item, type Membro } from '../lib/modelo'
 import { BotaoRelatorio, relatorioItens } from './Relatorio'
 import { Icone } from '../icones'
 
@@ -49,7 +49,7 @@ export function ChefeMandou({ eu, itens, membros, ir, de = 'chefe' }: { eu: Memb
  * andamento e ciência. Atrasados primeiro.
  */
 const PESO: Record<string, number> = { urgente: 3, media: 2, normal: 1 }
-export const situacao = (i: Item) => (i.status === 'andamento' || i.iniciado_em || (i.formato !== 'simples' && andamento(i) !== '0%') ? 'em andamento' : 'não iniciado')
+export const situacao = (i: Item) => (i.status === 'andamento' || i.iniciado_em || (i.formato !== 'simples' && jaAndou(i)) ? 'em andamento' : 'não iniciado')
 export function paraQuem(i: Item) {
   const n = Object.values(i.participantes ?? {}).filter((p) => p.papel === 'destino').map((p) => (p.nome || '').trim().split(/\s+/)[0])
   return n.length ? (n.length > 2 ? `${n.slice(0, 2).join(', ')} +${n.length - 2}` : n.join(' e ')) : 'sem destino'

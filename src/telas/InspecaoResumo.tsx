@@ -44,7 +44,7 @@ export function InspecaoResumo({ premium }: { premium?: boolean }) {
   const totalPess = ranking.reduce((n, x) => n + x.pess, 0)
   return (
     <section className="bloco">
-      <h2>🏫 Time em Campo · Inspeção {w.das}</h2>
+      <h2>Time em Campo · Inspeção {w.das}</h2>
       <div className="kpis">
         <a className="kpi azul" href="https://timeemcampo.site/#painel" target="_blank" rel="noopener noreferrer"><span>{w.Plural} inspecionad{w.area === 'infraestrutura' ? 'os' : 'as'}</span><b>{ultima.size}</b></a>
         <a className="kpi verde" href="https://timeemcampo.site/#painel" target="_blank" rel="noopener noreferrer"><span>Visitas concluídas</span><b>{feitas.length}</b></a>

@@ -23,7 +23,6 @@ export type PEtapas = {
 const hora = (t: number) => new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Maceio' })
 const primeiro = (n: string) => n.trim().split(/\s+/)[0]
 const IcCheck = ({ t = 14 }: { t?: number }) => <svg width={t} height={t} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path className="et-traco" d="M5 12.5l4.5 4.5L19 7.5" /></svg>
-const IcCadeado = ({ t = 14 }: { t?: number }) => <svg width={t} height={t} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5" /><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3" /></svg>
 const IcIA = ({ t = 14 }: { t?: number }) => <svg width={t} height={t} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5l1.9 5.6 5.6 1.9-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.9zM18.5 15l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9z" /></svg>
 
 /* ------------------------------------------------------------------ peças comuns */
@@ -157,7 +156,7 @@ function Casca({ cls, etapas, podeEditar, refazerIA, adicionar, direita, childre
   const tit = useId(), gerando = situacaoIA(etapas) === 'montando', vazio = !listaCartoes(etapas).length
   return (
     <section className={'bloco et ' + cls} aria-labelledby={tit} aria-busy={gerando}>
-      <header className="et-cab"><h2 id={tit}>Etapas</h2>{direita}</header>
+      <header className="et-cab"><h2 id={tit}>O que precisa ser feito</h2>{direita}</header>
       <FaixaIA etapas={etapas} podeEditar={podeEditar} refazerIA={refazerIA} />
       {gerando ? <Esqueleto /> : !vazio ? children : podeEditar ? (
         <div className="et-vazio">
@@ -177,6 +176,10 @@ export function EtapasCartoes(p: PEtapas) {
   return (
     <Casca cls="eta" etapas={p.etapas} podeEditar={p.podeEditar} refazerIA={p.refazerIA} adicionar={p.adicionar}
       direita={<span className="eta-topo">{c.total > 0 && <small><b>{c.feitas}</b> de {c.total}</small>}{p.podeEditar && c.total > 0 && <Ajustar on={ajuste} mudar={setAjuste} />}</span>}>
+      {c.proxima && <div className="eta-como">
+        <p>{p.podeMarcar ? <>Fez uma etapa? <b>Toque nela, escreva uma frase ou mande uma foto e aperte Concluir.</b> O andamento sobe sozinho.</> : 'Cada etapa é concluída por quem está no monitoramento, com uma frase ou uma foto.'}</p>
+        {p.podeMarcar && !ajuste && !aberta && <button type="button" className="eta-prox" onClick={() => setAberta(c.proxima!.id)}><small>Próxima etapa</small><b>{c.proxima.texto}</b></button>}
+      </div>}
       <div className="eta-pilha">
         {cs.map((cv) => (
           <article key={cv.id} className={'eta-cartao' + (cv.feitas === cv.etapas.length && cv.etapas.length ? ' completo' : '')} style={{ '--p': pctCartao(cv) } as CSSProperties}>
@@ -187,10 +190,10 @@ export function EtapasCartoes(p: PEtapas) {
                 return (
                   <li key={e.id} className={(e.feito ? 'feita' : '') + (aqui ? ' aberta' : '')}>
                     <div className="eta-linha">
-                      {e.feito ? <span className="et-ok" aria-hidden="true"><IcCheck /></span> : <span className="et-trava" aria-hidden="true"><IcCadeado t={13} /></span>}
+                      {e.feito ? <span className="et-ok" aria-hidden="true"><IcCheck /></span> : <span className="et-trava" aria-hidden="true" />}
                       {!e.feito && p.podeMarcar && !ajuste
-                        ? <button type="button" className="eta-txt" aria-expanded={aqui} onClick={() => setAberta(aqui ? '' : e.id)}><span>{e.texto}</span><small>{aqui ? 'Anexe a prova para concluir' : 'Toque para concluir com prova'}</small></button>
-                        : <span className="eta-txt"><span>{e.texto}</span>{!e.feito && <small>Precisa de prova</small>}</span>}
+                        ? <button type="button" className="eta-txt" aria-expanded={aqui} onClick={() => setAberta(aqui ? '' : e.id)}><span>{e.texto}</span><small>{aqui ? 'Escreva uma frase ou mande uma foto' : 'Toque quando estiver feita'}</small></button>
+                        : <span className="eta-txt"><span>{e.texto}</span>{!e.feito && <small>Ainda não foi feita</small>}</span>}
                       {e.feito && p.podeEditar && !ajuste && <DoisToques rotulo={`Desfazer a etapa ${e.texto}`} conf="Desfazer?" acao={() => p.desfazer(e)} />}
                       {ajuste && !e.feito && <DoisToques className="x" rotulo={`Tirar a etapa ${e.texto}`} conf="Tirar?" acao={() => p.apagar(e)} />}
                     </div>

@@ -527,12 +527,8 @@ html[data-ap="marca"][data-tema-banco] .dem .item.obra { border-left-color:var(-
 html[data-ap="marca"][data-tema-banco] .dem .item .barra i { background:linear-gradient(90deg,var(--tb-ouro),var(--tb-ouro)) }
 html[data-ap="marca"][data-tema-banco] .dem .item .nt-faixa { background:color-mix(in srgb, var(--tb-ouro) 14%, var(--tb-cartao)); color:var(--tb-ouro-texto) }
 html[data-ap="marca"][data-tema-banco] .ap-lista .ap-op[aria-checked="true"] { box-shadow:0 0 0 3px color-mix(in srgb, var(--tb-ouro) 20%, transparent) }
-html[data-ap="aurora"][data-tema-banco] .it-resumo .pct-grande:not(.sem-pct),
-html[data-ap="marca"][data-tema-banco] .it-resumo .pct-grande:not(.sem-pct) { background:conic-gradient(var(--ap-anel, var(--tb-acento)) calc(var(--p, 0) * 1%), var(--chip) 0) }
 html[data-ap="aurora"][data-tema-banco] .acoes-item .primario.grande { box-shadow:0 12px 26px color-mix(in srgb, var(--tb-acento) 28%, transparent) }
 html[data-ap="cockpit"][data-tema-banco] .it-resumo { background:color-mix(in srgb, var(--tb-texto) 3%, transparent) }
-html[data-ap="cockpit"][data-tema-banco] .it-resumo .pct-grande .barra { background:repeating-linear-gradient(90deg,color-mix(in srgb, var(--tb-acento) 16%, transparent) 0 14px,transparent 14px 18px) }
-html[data-ap="cockpit"][data-tema-banco] .it-resumo .pct-grande .barra i { background:repeating-linear-gradient(90deg,var(--tb-acento) 0 14px,transparent 14px 18px) }
 html[data-ap="cockpit"][data-tema-banco] .detalhe .bloco:not(.painel) { background:color-mix(in srgb, var(--tb-texto) 3%, transparent) }
 html[data-ap="cockpit"][data-tema-banco] .acoes-item .primario.grande { box-shadow:0 0 22px color-mix(in srgb, var(--tb-acento) 30%, transparent) }
 html[data-ap="marca"][data-tema-banco] .detalhe .voltar { background:var(--tb-cartao); color:var(--tb-texto) }

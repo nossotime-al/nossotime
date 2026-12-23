@@ -316,7 +316,7 @@ export function relatorioItem(i: Item): DadosRelatorio {
     secoes: [
       { titulo: 'Descrição', colunas: ['Texto'], linhas: i.descricao ? [[i.descricao]] : [], vazio: 'Sem descrição.' },
       { titulo: 'Equipe', colunas: ['Pessoa', 'Papel', 'Situação'], linhas: Object.values(i.participantes ?? {}).map((p) => [p.nome, p.papel === 'apoio' ? 'Apoio' : 'Destino', p.concluiu ? 'Concluiu' : p.aceito === false ? 'Recusou' : '-']) },
-      { titulo: 'Histórico', colunas: ['Quando', 'Quem', 'O quê'], linhas: regs.map((r) => [quando(r.em), r.nome, `${r.pct != null ? r.pct + '% ' : ''}${r.texto ?? ''}`]) },
+      { titulo: 'Histórico', colunas: ['Quando', 'Quem', 'O quê'], linhas: regs.map((r) => [quando(r.em), r.nome, r.texto ?? '']) },
       // B2-19: cobranças do comando (quem foi cobrado, quando viu e o que respondeu)
       ...(Object.keys(i.cobrancas ?? {}).length ? [{ titulo: 'Cobranças', colunas: ['Quando', 'Quem cobrou', 'Para', 'Viu', 'Resposta'], linhas: Object.values(i.cobrancas ?? {}).sort((a, b) => a.em - b.em).flatMap((c) => Object.entries(c.para ?? {}).map(([u, nome]) => [quando(c.em), c.nome, nome, c.vistas?.[u] ? quando(c.vistas[u].em) : 'Ainda não viu', c.vistas?.[u]?.resposta ?? '-'])) }] : []),
       ...(i.fechamento ? [{ titulo: 'Fechamento', colunas: ['Quem', 'Quando', 'Como foi resolvido'], linhas: [[i.fechamento.nome, quando(i.fechamento.em), i.fechamento.texto]] }] : []),

@@ -223,7 +223,7 @@ export function cobrado(i: Pick<Item, 'status' | 'cobrancas' | 'registros' | 'ul
 /** B2-07 (dono): monitoramento (de obra ou não) mandado por chefe entra para o time como comando: "Comando · Monitoramento". */
 export const rotuloItem = (i: Pick<Item, 'formato' | 'tipo'>) =>
   i.tipo === 'comando' && i.formato !== 'simples' ? `Comando · ${i.formato === 'obra' ? 'Obra' : 'Monitoramento'}` : nomeFormato(i)
-/** Etiqueta curta para os cartões do painel: "OBRA 40%", "MONITORAMENTO 3 entregas"; vazio no comando simples. */
+/** Etiqueta curta para os cartões do painel: "OBRA · 2 de 5 etapas"; vazio no comando simples. */
 export const etiquetaFormato = (i: Item) => (i.formato === 'simples' ? '' : `${i.formato === 'obra' ? 'OBRA' : 'MONITORAMENTO'} · ${andamento(i)}`)
 export const nomeFormato = (i: Pick<Item, 'formato' | 'tipo'>) =>
   i.formato === 'obra' ? 'Monitoramento de Obras' : i.formato === 'monitoramento' ? 'Monitoramento' : i.tipo === 'comando' ? 'Comando' : 'Tarefa'
@@ -240,8 +240,16 @@ export const nomesResponsaveis = (i: Item) => Object.values(responsaveisDe(i)).f
 export const semPct = (i: Pick<Item, 'formato' | 'medida'>) => i.formato !== 'simples' && i.medida === 'entrega'
 // sugestão 10: cartão guardado conta as entregas que o robô anotou ao guardar o histórico
 export const entregas = (i: Item) => Math.max(i.arquivado?.entregas ?? 0, Object.values(i.registros ?? {}).filter((r) => r.tipo === 'entrega').length)
-/** Texto curto do andamento: "30%" ou "3 entregas". */
-export const andamento = (i: Item) => (semPct(i) ? (i.status === 'resolvido' ? 'concluído' : `${entregas(i)} ${entregas(i) === 1 ? 'entrega' : 'entregas'}`) : `${percentual(i)}%`)
+/** Texto curto do andamento: "2 de 5 etapas" ou "3 registros". Dono 23/12: nada de porcentagem na tela. */
+export function andamento(i: Item): string {
+  if (i.status === 'resolvido') return 'concluído'
+  const e = contaEtapas(i.etapas)
+  if (e.total) return `${e.feitas} de ${e.total} ${e.total === 1 ? 'etapa' : 'etapas'}`
+  const n = Math.max(entregas(i), Object.values(i.registros ?? {}).filter((r) => ['entrega', 'progresso', 'parte_pct', 'parte'].includes(r.tipo)).length)
+  return n ? `${n} ${n === 1 ? 'registro' : 'registros'}` : 'sem registros'
+}
+/** Já andou? (alguma etapa ou registro) */
+export const jaAndou = (i: Item) => percentual(i) > 0 || (!contaEtapas(i.etapas).total && andamento(i) !== 'sem registros')
 
 /**
  * Percentual do item (regra fixa):

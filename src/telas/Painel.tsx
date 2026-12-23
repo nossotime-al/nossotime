@@ -2,7 +2,8 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { SeloCobrado } from './SeloCobrado'
 import { EquipeOnline } from './EquipeOnline'
 import { cobrar, monitorar, responderReuniao } from '../lib/dados'
-import { semPct, andamento as andamentoDe, atrasado, cartao, tituloChefe, fechado, nomeFormato, percentual, quando, type Item, type Membro, type Reuniao } from '../lib/modelo'
+import { contaEtapas } from '../lib/etapas'
+import { andamento as andamentoDe, atrasado, cartao, tituloChefe, fechado, nomeFormato, percentual, quando, type Item, type Membro, type Reuniao } from '../lib/modelo'
 import { Barra, CartaoItem, Titulo, useAcao } from '../ui'
 import { InspecaoResumo } from './InspecaoResumo'
 import { CartaoTimeEmCampo } from './TimeEmCampo'
@@ -108,7 +109,7 @@ function Radar({ eu, itens, ir }: { eu: Membro; itens: Item[]; ir: (h: string) =
                 <button className="quieto" onClick={() => setAberto('')}>Cancelar</button>
               </div>
             </>
-          ) : <button className="mini" onClick={() => setAberto(i.id)}>✍️ Cobrar</button>}
+          ) : <button className="mini" onClick={() => setAberto(i.id)}>Cobrar</button>}
         </div>
       ))}
     </section>
@@ -333,10 +334,10 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
     )}
     {obras.length > 0 && (
       <section className={'bloco' + (estilo ? ' so-desktop-bloco' : '')}>
-        <h2>🏗️ Obras em destaque</h2>
+        <h2>Obras em destaque</h2>
         {obras.slice(0, premium ? 20 : 3).map((i) => (
           <button key={i.id} className="item obra" onClick={() => ir('#item/' + i.id)}>
-            <strong>{i.titulo}</strong><small>{i.local ? i.local + ' · ' : ''}Resp.: {i.responsavel_nome || 'sem responsável'} · {andamentoDe(i)}</small>{!semPct(i) && <Barra pct={percentual(i)} />}
+            <strong>{i.titulo}</strong><small>{i.local ? i.local + ' · ' : ''}Resp.: {i.responsavel_nome || 'sem responsável'} · {andamentoDe(i)}</small>{contaEtapas(i.etapas).total > 0 && <Barra pct={percentual(i)} />}
           </button>
         ))}
       </section>
@@ -417,7 +418,7 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
     ...(!estilo ? [{ id: 'online', titulo: 'Equipe online', col: 'lado' as const, no: <section className="bloco"><h2>Equipe online</h2><EquipeOnline pessoas={on.filter((m) => m.id !== eu.id)} ir={ir} /></section> }] : []),
     ...(ativas.length > 0 && !estilo ? [{ id: 'reunioes-ativas', titulo: 'Reuniões ativas', col: 'lado' as const, no: <section className="bloco"><h2>Reuniões ativas</h2>{ativas.map((r) => <button key={r.id} className={'item reuniao-mini ' + cartao(r)} onClick={() => ir('#reuniao/' + r.id)}><strong>{r.assunto}</strong><small>{quando(r.quando)} · {r.criador_nome}</small></button>)}</section> }] : []),
     ...((eu.tipo === 'secretario' || eu.tipo === 'gabinete') ? [{ id: 'ranking-dir', titulo: 'Ranking das diretorias', col: 'lado' as const, no: <RankingDiretorias itens={itens} membros={membros} /> }] : []),
-    ...(obras.length > 0 ? [{ id: 'obras', titulo: 'Obras em destaque', col: 'lado' as const, no: <section className={'bloco' + (estilo ? ' so-desktop-bloco' : '')}><h2>🏗️ Obras em destaque</h2>{obras.slice(0, 3).map((i) => <button key={i.id} className="item obra" onClick={() => ir('#item/' + i.id)}><strong>{i.titulo}</strong><small>{i.local ? i.local + ' · ' : ''}Resp.: {i.responsavel_nome || 'sem responsável'} · {andamentoDe(i)}</small>{!semPct(i) && <Barra pct={percentual(i)} />}</button>)}</section> }] : []),
+    ...(obras.length > 0 ? [{ id: 'obras', titulo: 'Obras em destaque', col: 'lado' as const, no: <section className={'bloco' + (estilo ? ' so-desktop-bloco' : '')}><h2>Obras em destaque</h2>{obras.slice(0, 3).map((i) => <button key={i.id} className="item obra" onClick={() => ir('#item/' + i.id)}><strong>{i.titulo}</strong><small>{i.local ? i.local + ' · ' : ''}Resp.: {i.responsavel_nome || 'sem responsável'} · {andamentoDe(i)}</small>{contaEtapas(i.etapas).total > 0 && <Barra pct={percentual(i)} />}</button>)}</section> }] : []),
     // Cartão mãe "Time em Campo" (dono 07/12, Modelo A): formulários das equipes, nasce na página 2
     ...(veTudo || ['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(eu.tipo) ? [{ id: 'time-em-campo', titulo: 'Time em Campo', col: 'meio' as const, pagina: 2, no: <CartaoTimeEmCampo todas={dadosTodos} ir={ir} /> }] : []),
     ...(veTudo ? [{ id: 'operacao', titulo: 'Time Resolve · Chamados', col: 'lado' as const, no: <TimeOperacao /> }, { id: 'inspecao', titulo: 'Time em Campo · Inspeção', col: 'lado' as const, no: <InspecaoResumo /> }] : []),

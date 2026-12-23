@@ -35,7 +35,7 @@ export function TimeOperacao({ premium }: { premium?: boolean }) {
   const melhores = lista.filter(([, v]) => v.r).sort(([, a], [, b]) => b.r - a.r || a.a - b.a).slice(0, premium ? 10 : 5)
   return (
     <section className="bloco">
-      <h2>🛠️ Time Resolve · Chamados {w.das}</h2>
+      <h2>Time Resolve · Chamados {w.das}</h2>
       <div className="kpis">
         <a className="kpi vermelho" href={LINK_CHAMADOS} target="_blank" rel="noopener noreferrer"><span>Urgentes abertos</span><b>{abertos.filter((c) => c.prioridade === 'Urgente').length}</b></a>
         <a className="kpi azul" href={LINK_CHAMADOS} target="_blank" rel="noopener noreferrer"><span>Abertos</span><b>{abertos.length}</b></a>
