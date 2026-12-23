@@ -1,7 +1,6 @@
 import { TimeEmCampoTela } from './telas/TimeEmCampo'
 import { JanelaSenha } from './telas/PedirSenha'
 import { AvisoVisualizei } from './AvisoVisualizei'
-import { temCentral } from './lib/central'
 import { useLigarMeuPainel } from './lib/meuPainel'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { comGuardado } from './lib/arquivo'
@@ -344,8 +343,6 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   else if (rota === 'fora' && arg) tela = <ItemFora key={hash} eu={eu} org={arg} id={hash.slice(1).split('/')[2] ?? ''} nomeOrg={secs.find((s) => s.org === arg)?.nome ?? 'Secretaria'} ir={ir} />
   else if (rota === 'tela-chefe' && arg) tela = <TelaChefe key={arg} eu={eu} chefe={arg} ir={ir} />
   else if (rota === 'item') tela = <ItemTela key={arg} item={itens.find((i) => i.id === arg)} eu={eu} membros={membros} online={online} veTudo={veTudo} adm={adm} ir={ir} />
-  // dono 23/12 19h12: quem tem a Central marca reunião lá; no celular (sem Central) e para os outros continua a página Reuniões
-  else if (rota === 'reunioes' && temCentral(eu) && !noCelularAgora) { if (typeof location !== 'undefined') location.replace('#painel/central/reuniao'); tela = null }
   else if (rota === 'reunioes') tela = <Reunioes eu={eu} reunioes={reunioes} membros={membrosAtivos} online={online} ir={ir} />
   else if (rota === 'reuniao') tela = <ReuniaoTela key={arg} r={reunioes.find((r) => r.id === arg)} eu={eu} membros={membrosAtivos} online={online} adm={adm} ir={ir} />
   else if (rota === 'chat') tela = <Chat eu={eu} membros={membrosAtivos} online={online} com={arg ?? ''} ir={ir} gabinete={doGabinete} secretarias={secs} />
@@ -383,7 +380,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   if (rota === 'relatorio-semanal') tela = <>{tela}<RelatorioSemanal fechar={() => ir('#painel')} gerar={(d) => relatorioItens(itens, d, 'Relatório da semana', `${tituloChefe(eu)}${eu.nome ? ' · ' + eu.nome : ''}`)} /></>
 
   const aba = (r: string, icone: string, nome: string, extra = 0) => (
-    <a href={'#' + r} className={rota === r || (r === 'reunioes' && hash.startsWith('#painel/central/reuniao')) || (r === 'painel' && !hash.startsWith('#painel/central/reuniao') && !['caixa', 'reunioes', 'chat', 'novo', 'prefeitura', 'painel2'].includes(rota)) ? 'on' : ''}>
+    <a href={'#' + r} className={rota === r || (r === 'painel' && !['caixa', 'reunioes', 'chat', 'novo', 'prefeitura', 'painel2'].includes(rota)) ? 'on' : ''}>
       <i><Icone n={icone} /></i>{nome}{extra > 0 && <b className="contador">{extra}</b>}
     </a>
   )

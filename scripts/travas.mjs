@@ -1667,7 +1667,7 @@ await import('../src/chamada/trava.mjs')
 // Central da gestão. Dono 23/12 escolheu o Modelo A "Árvore da gestão" (igual à Plataforma Target, melhorado); antes era a
 // Sala de Situação (22/12). Abas Gestão, Acompanho, Reunião e Relatórios; contas puras em src/lib/gestao.ts e src/lib/arvore.ts.
 {
-  const partes = ['src/telas/Gestao.tsx', 'src/telas/CentralArvore.tsx', 'src/telas/CentralAcompanho.tsx', 'src/telas/CentralReuniao.tsx', 'src/telas/CentralCaminho.tsx', 'src/telas/CentralMetas.tsx', 'src/telas/CentralAgenda.tsx']
+  const partes = ['src/telas/Gestao.tsx', 'src/telas/CentralArvore.tsx', 'src/telas/CentralAcompanho.tsx', 'src/telas/CentralReuniao.tsx', 'src/telas/CentralCaminho.tsx', 'src/telas/CentralMetas.tsx']
   const gt = partes.map(ler).join('\n'), ar = ler('src/telas/CentralArvore.tsx'), re = ler('src/telas/CentralReuniao.tsx'), gl = ler('src/lib/gestao.ts') + ler('src/lib/arvore.ts'), pa = ler('src/telas/Painel.tsx'), rg = ler('scripts/regras.mjs'), css = ler('src/telas/gestao.css') + ler('src/telas/central-arvore.css') + ler('src/telas/caminho.css'), pt = ler('src/telas/Plano.tsx')
   trava('Central da gestão: arruma as colunas pela largura da própria Central (tablet com menu não espreme os cartões)', /\.gs \{ container: gs \/ inline-size;/.test(css) && !/@media \(max-width/.test(css) && /@container gs \(max-width: 940px\) \{ \.ca-duas \{ grid-template-columns: minmax\(0, 1fr\) \}/.test(css) && /\.gs \{[^}]*grid-template-columns: minmax\(0, 1fr\)/.test(css)
     && /@container gs \(max-width: 1150px\) \{ \.pl-com-painel \{ grid-template-columns: 1fr \}/.test(ler('src/telas/plano.css')))
@@ -1703,7 +1703,7 @@ await import('../src/chamada/trava.mjs')
   trava('Central da gestão: cinco abas (Gestão, Metas, Acompanho, Reunião, Relatórios) e os endereços antigos caem na parte nova', ['gestao', 'metas', 'acompanho', 'reuniao', 'relatorios'].every((k) => gt.includes(`{ k: '${k}', nome:`))
     && /const ANTIGOS: Record<string, Vista> = \{ situacao: 'caminho', dinheiro: 'dinheiro', riscos: 'riscos', territorio: 'mapa' \}/.test(gt) && /central=\{comCentral \? <SalaGestao /.test(pa))
   trava('Central da gestão: pesquisa em tudo, mapa com fotos e localização, reunião com pauta pronta', /Pesquisar em tudo da gestão ou fazer uma pergunta/.test(gt) && gt.includes('fetch(`https://servicodados.ibge.gov.br/api/v3/malhas/estados/${uf}') && /r\.local && Number\.isFinite\(r\.local\.lat\)/.test(gt)
-    && /assunto: 'Reunião de monitoramento do plano', pauta:/.test(gt))
+    && /criarReuniao\(eu, \{ assunto: 'Reunião de monitoramento do plano'/.test(gt))
   trava('Central da gestão: funciona sem internet (última leitura guardada no aparelho, com a hora)', /localStorage\.setItem\(CHAVE\(\)/.test(gt) && /sem internet · dados de \$\{hora\(sem\.guardado\.em\)\}/.test(gt) && /localStorage\.setItem\(CHAVE_MALHA/.test(gt))
   trava('Central da gestão: dado público como indicador do objetivo, com a meta das Metas', /planos\/\$\{p\.id\}`\), \{ indicador: nid \}/.test(gt) && /contaMeta\(m, i\.atual, i\.sentido\)/.test(gt))
   trava('Central da gestão: riscos, promessas e índice guardados nas regras do banco', /riscos: \{/.test(rg) && /promessas: \{/.test(rg) && /gestao_indice: \{/.test(rg))
@@ -2482,17 +2482,6 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
   trava('Painel, Caixa e Meus comandos: só comandos para quem tem a Central; quem executa e não tem continua vendo os projetos', /temCentral\(eu\) \? todosItens\.filter\(\(i\) => !monitorado\(i\)/.test(pa) && /: todosItens\), \[todosItens/.test(pa) && /comCentral && monitorado\(i\) && filtroDe !== 'fechados'/.test(ler('src/telas/Caixa.tsx')) && /!\(temCentral\(eu\) && monitorado\(i\)\)/.test(ler('src/telas/ChefeMandou.tsx')) && /<SalaGestao [^>]*itens=\{todosItens\}/.test(pa))
   trava('Criar: quem tem a Central vê comando e lembrete; projeto nasce no "Novo" da Central', /\{!comCentral && <button[^\n]*Criar Monitoramento/.test(ler('src/telas/NovoItem.tsx')) && /comCentral && location\.hash === '#novo\/projeto'/.test(ler('src/telas/NovoItem.tsx')))
   trava('Central: as metas têm aba própria e o Acompanho não repete os projetos', /\{ k: 'metas', nome: 'Metas' \}/.test(g) && /FolhaMeta/.test(ler('src/telas/CentralMetas.tsx')) && /itens\.filter\(\(i\) => !monitorado\(i\)\)/.test(ler('src/telas/CentralAcompanho.tsx')) && !/QuadroProjetos/.test(g + tela + ler('src/telas/Plano.tsx')))
-  // 23/12 19h12 (dono): "as reuniões são agendadas na central e não mais naqueles cartões das páginas iniciais"
-  const ag = ler('src/telas/CentralAgenda.tsx'), ap = ler('src/App.tsx'), bn = ler('src/lib/banco.ts')
-  trava('Reuniões: quem tem a Central marca, responde e faz a ata lá; no celular e sem Central continua a página Reuniões', /<CentralAgenda /.test(g) && /<NovaReuniao /.test(ag) && /<ReuniaoTela /.test(ag) && /<AgendaOficial /.test(ag) && /lerPreReuniao\(\)/.test(ag)
-    && /rota === 'reunioes' && temCentral\(eu\) && !noCelularAgora/.test(ap) && /else if \(rota === 'reunioes'\) tela = <Reunioes /.test(ap))
-  trava('Reuniões: os cartões de agenda e reunião saem das páginas de quem tem a Central, mas o convite e a reunião de agora continuam avisando', /const reuniaoNaCentral = comCentral && !celular/.test(pa) && /estilo && !reuniaoNaCentral \? \[\{ id: 'lado'/.test(pa) && /!estilo && !reuniaoNaCentral \? \[\{ id: 'reunioes-ativas'/.test(pa) && /semReunioes=\{reuniaoNaCentral\}/.test(pa) && (pa.match(/!REUNIAO_NA_CENTRAL\.has\(/g) ?? []).length === 2
-    && ['proximo', 'semana', 'sem-ata', 'decisoes', 'time-reunido', 'convites', 'b-relampago'].every((k) => bn.includes(`'${k}'`) && (bn.match(/REUNIAO_NA_CENTRAL = new Set\(\[([^\]]*)/)?.[1] ?? '').includes(`'${k}'`)) && /id: 'reuniao-agora'/.test(pa) && /convocacoes=\{pendentes\.map/.test(pa))
-  const fa = tentar(() => new Function(stripTypeScriptTypes([ag.match(/const DIA = 864e5, FUSO[^\n]+/)?.[0] ?? '', ag.match(/const meiaNoite = [^\n]+/)?.[0] ?? '', trecho('src/telas/CentralAgenda.tsx', 'export function separarAgenda', '\n}'), trecho('src/telas/CentralAgenda.tsx', 'export function fraseAgenda', '\n}')].map((t) => t.replace(/^export /, '')).join('\n')) + '\nreturn { separarAgenda, fraseAgenda }')())
-  const N = Date.UTC(2027, 3, 16, 1), re = (id, h, status = 'agendada') => ({ id, quando: N + h * 36e5, status }) // 22h em Maceió
-  const sa = fa && fa.separarAgenda([re('cedo', -10), re('amanha', 4), re('ontem', -30), re('fim', -50, 'encerrada')], N)
-  trava('Reuniões: hoje, sem ata e encerradas separadas no horário de Maceió', Boolean(sa) && sa.proximas.map((r) => r.id).join() === 'cedo,amanha' && sa.semAta.map((r) => r.id).join() === 'ontem' && sa.encerradas.length === 1
-    && fa.fraseAgenda([re('cedo', -10), re('amanha', 4)], N) === 'Uma reunião hoje.' && fa.fraseAgenda([], N) === 'Nenhuma reunião marcada.')
 }
 
 // 23/12 (dono, com fotos dos três modelos antigos): "essa linha que está rodando tem que sair", "no mapa de calor também", "no cockpit

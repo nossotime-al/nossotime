@@ -16,7 +16,7 @@ import { NaAgendaA } from './NaAgenda'
 import { deReuniao } from '../lib/naAgenda'
 
 /** Reunião falada no botão Criar (Por voz, 14/12): chega pronta e abre o formulário preenchido. */
-export function lerPreReuniao(): PreReuniao | undefined {
+function lerPreReuniao(): PreReuniao | undefined {
   try { const x = sessionStorage.getItem('pre_reuniao'); sessionStorage.removeItem('pre_reuniao'); return x ? (JSON.parse(x) as PreReuniao) : undefined } catch { return undefined }
 }
 
@@ -46,7 +46,7 @@ export function Reunioes({ eu, reunioes, membros, online, ir }: { eu: Membro; re
   )
 }
 
-export function NovaReuniao({ eu, membros, online, fim, editar, pre, dica, embutida }: { eu: Membro; membros: Membro[]; online?: Set<string>; fim: () => void; editar?: Reuniao; pre?: PreReuniao; /** no lugar do aviso da fala */ dica?: string; /** dentro da janela da Central, que já tem o título */ embutida?: boolean }) {
+function NovaReuniao({ eu, membros, online, fim, editar, pre }: { eu: Membro; membros: Membro[]; online: Set<string>; fim: () => void; editar?: Reuniao; pre?: PreReuniao }) {
   const [assunto, setAssunto] = useState(editar?.assunto ?? pre?.assunto ?? '')
   const [pauta, setPauta] = useState(editar?.pauta ?? pre?.pauta ?? '')
   const [data, setData] = useState(paraCampo(editar?.quando ?? (pre?.quando || Date.now() + 864e5)))
@@ -59,8 +59,8 @@ export function NovaReuniao({ eu, membros, online, fim, editar, pre, dica, embut
   const { ocupado, executar, Mensagens } = useAcao()
   return (
     <>
-      {!embutida && <Titulo sobre={eu.tipo === 'secretario' ? 'CARTÃO VERMELHO · só Ciente' : 'CARTÃO AMARELO · Aceitar / Recusar'} titulo={editar ? 'Editar reunião' : 'Nova reunião'} />}
-      {pre && <p className="dica">{dica ?? 'O Nosso Time preencheu a reunião pelo que você falou. Confira e toque em Salvar.'}{deFora > 0 && ` ${deFora === 1 ? '1 pessoa citada é' : `${deFora} pessoas citadas são`} de outra secretaria e não entra${deFora === 1 ? '' : 'm'} nesta reunião; convide pelo chat ou peça para a secretaria dela marcar.`}</p>}
+      <Titulo sobre={eu.tipo === 'secretario' ? 'CARTÃO VERMELHO · só Ciente' : 'CARTÃO AMARELO · Aceitar / Recusar'} titulo={editar ? 'Editar reunião' : 'Nova reunião'} />
+      {pre && <p className="dica">O Nosso Time preencheu a reunião pelo que você falou. Confira e toque em Salvar.{deFora > 0 && ` ${deFora === 1 ? '1 pessoa citada é' : `${deFora} pessoas citadas são`} de outra secretaria e não entra${deFora === 1 ? '' : 'm'} nesta reunião; convide pelo chat ou peça para a secretaria dela marcar.`}</p>}
       <Mensagens />
       <form className="form" onSubmit={(e) => {
         e.preventDefault()
@@ -85,7 +85,7 @@ export function NovaReuniao({ eu, membros, online, fim, editar, pre, dica, embut
   )
 }
 
-export function ReuniaoTela({ r, eu, membros, online, adm, ir, fechar }: { r?: Reuniao; eu: Membro; membros: Membro[]; online?: Set<string>; adm: boolean; ir: (h: string) => void; /** aberta em janela, dentro da Central */ fechar?: () => void }) {
+export function ReuniaoTela({ r, eu, membros, online, adm, ir }: { r?: Reuniao; eu: Membro; membros: Membro[]; online: Set<string>; adm: boolean; ir: (h: string) => void }) {
   const [editar, setEditar] = useState(false)
   const [ata, setAta] = useState(r?.ata?.texto ?? '')
   const [ataLink, setAtaLink] = useState(r?.ata?.link ?? '')
@@ -93,20 +93,20 @@ export function ReuniaoTela({ r, eu, membros, online, adm, ir, fechar }: { r?: R
   const [convidar, setConvidar] = useState(false)
   const { ocupado, executar, Mensagens } = useAcao()
   if (!r) return <p className="dica">Carregando…</p>
-  if (editar) return <NovaReuniao eu={eu} membros={membros} online={online} fim={() => setEditar(false)} editar={r} embutida={Boolean(fechar)} />
+  if (editar) return <NovaReuniao eu={eu} membros={membros} online={online} fim={() => setEditar(false)} editar={r} />
   const dono = r.criador === eu.id || adm
   const meu = r.participantes?.[eu.id]
   const ps = Object.entries(r.participantes ?? {})
   const pedidos = ps.filter(([, p]) => p.status === 'pedido')
   return (
     <article className="detalhe">
-      {!fechar && <button className="quieto voltar" onClick={() => history.back()}>‹ Voltar</button>}
+      <button className="quieto voltar" onClick={() => history.back()}>‹ Voltar</button>
       <div className="l1"><span className={'tag ' + (cartao(r) === 'vermelho' ? 'u' : 'a')}>{cartao(r) === 'vermelho' ? 'Cartão vermelho · Secretário(a)' : 'Cartão amarelo · Inter-setor'}</span>
         <span className="tag">{r.status === 'encerrada' ? 'Encerrada' : r.status === 'ativa' ? 'Ativa agora' : 'Agendada'}</span></div>
-      {!fechar && <h1>{r.assunto}</h1>}
+      <h1>{r.assunto}</h1>
       <p className="assinatura">{r.criador_nome} · {quando(r.quando)}{r.local ? ' · ' + r.local : ''}</p>
       {/* sugestão 11 (14/12, desenho A): pôr na agenda do celular, ao lado do link da reunião online */}
-      {(r.link || r.status !== 'encerrada') && <div className="linha-botoes">{r.link && <a className="btn" href={r.link} target="_blank" rel="noopener noreferrer">🔗 Entrar na reunião online</a>}{r.status !== 'encerrada' && <NaAgendaA evento={deReuniao(r)} modo="botao" />}</div>}
+      {(r.link || r.status !== 'encerrada') && <p className="linha-botoes">{r.link && <a className="btn" href={r.link} target="_blank" rel="noopener noreferrer">🔗 Entrar na reunião online</a>}{r.status !== 'encerrada' && <NaAgendaA evento={deReuniao(r)} modo="botao" />}</p>}
       {r.pauta && <p className="descricao">{r.pauta}</p>}
       <Mensagens />
       {meu?.status === 'convidado' && r.status !== 'encerrada' && <CartaoReuniao r={r} eu={eu} ir={ir} />}
@@ -167,7 +167,7 @@ export function ReuniaoTela({ r, eu, membros, online, adm, ir, fechar }: { r?: R
         <div className="linha-botoes rodape">
           {dono && r.status !== 'encerrada' && r.status === 'agendada' && <button disabled={ocupado} onClick={() => void executar(() => mudarReuniao(r.id, { status: 'ativa' }))}>▶️ Iniciar agora</button>}
           {dono && r.status !== 'encerrada' && <button onClick={() => setEditar(true)}>✏️ Editar</button>}
-          {dono && r.status !== 'encerrada' && <button className="perigo quieto" onClick={() => void pedirSenha('Excluir esta reunião. Ela vai para a lixeira e o ADM pode restaurar em até 30 dias.').then((ok) => { if (ok) void executar(async () => { await excluirReuniao(r.id); if (fechar) fechar(); else ir('#reunioes') }) })}>Excluir</button>}
+          {dono && r.status !== 'encerrada' && <button className="perigo quieto" onClick={() => void pedirSenha('Excluir esta reunião. Ela vai para a lixeira e o ADM pode restaurar em até 30 dias.').then((ok) => { if (ok) void executar(async () => { await excluirReuniao(r.id); ir('#reunioes') }) })}>Excluir</button>}
           {temCentral(eu) && <BotaoCentral onde="reuniao" quem={nomeQuem(eu.nome)} ler={() => lerReuniao(r)} base={{ tipo: 'reuniao', ref: r.id, nome: r.assunto, origem: `Reunião de ${new Date(r.quando).toLocaleDateString('pt-BR')}` }} />}
         </div>
       )}

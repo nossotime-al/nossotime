@@ -3,16 +3,15 @@
  * própria no começo. Cada assunto se apresenta na tela inteira, um por vez. Decisão da reunião não é função nova: é um comando
  * com responsável e prazo (chega para a pessoa como sempre), marcado com da_reuniao; por isso a tela sabe sozinha se foi cumprida.
  */
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Icone } from '../icones'
 import { ORG } from '../lib/firebase'
-import { criarItem, escutarComandosFora, escutarSecretarias, escutarSecretariosDe, type SecretarioInst } from '../lib/dados'
+import { criarItem, criarReuniao, escutarComandosFora, escutarSecretarias, escutarSecretariosDe, type SecretarioInst } from '../lib/dados'
 import type { Item, Membro, Reuniao } from '../lib/modelo'
 import { DIA, riscosDe, type ProjetoG } from '../lib/gestao'
 import { cobrancaPronta, diasSemNovidade, ehMonitoramento, fasesNoTempo, lerDecisao, montarPauta, porQue, separarDecisoes, situacaoProjeto } from '../lib/arvore'
 import { Barra, Fases } from './CentralArvore'
-import { JanelaReuniao, MarcarReuniao } from './CentralAgenda'
 import { CabeNaTela } from './CabeNaTela'
 import { Paginas, useTelaFixa } from './TelaFixa'
 import './central-arvore.css'
@@ -22,7 +21,7 @@ const quando = (t: number) => { const d = new Date(t); return `${d.toLocaleDateS
 const isoLocal = (t: number) => new Date(t - new Date(t).getTimezoneOffset() * 6e4).toISOString().slice(0, 10)
 
 type Fora = Item & { org?: string; org_nome?: string }
-export function CentralReuniao({ eu, projs, itens, reunioes, membros, ir, topo, exemplo, partes }: { eu: Membro; projs: ProjetoG[]; itens: Item[]; reunioes: Reuniao[]; membros: Membro[]; ir: (h: string) => void; topo: boolean; exemplo: boolean; /** Agenda | Pauta dos projetos */ partes?: ReactNode }) {
+export function CentralReuniao({ eu, projs, itens, reunioes, membros, ir, topo, exemplo }: { eu: Membro; projs: ProjetoG[]; itens: Item[]; reunioes: Reuniao[]; membros: Membro[]; ir: (h: string) => void; topo: boolean; exemplo: boolean }) {
   const agora = Date.now()
   const doPlano = reunioes.filter(ehMonitoramento)
   // a reunião de hoje continua sendo "a reunião" até o fim do dia
@@ -34,7 +33,7 @@ export function CentralReuniao({ eu, projs, itens, reunioes, membros, ir, topo, 
   const [k, setK] = useState(0)
   const [tela, setTela] = useState(false)
   const [marcando, setMarcando] = useState(false)
-  const [aberta, setAberta] = useState<string | null>(null)
+  const [erro, setErro] = useState('')
   // o topo decide com os secretários: eles entram na lista, e o que foi mandado para a pasta deles volta para cá
   const [secs, setSecs] = useState<{ org: string; nome: string }[]>([])
   const [secretarios, setSecretarios] = useState<SecretarioInst[]>([])
@@ -47,21 +46,26 @@ export function CentralReuniao({ eu, projs, itens, reunioes, membros, ir, topo, 
   const x = pauta[Math.min(k, pauta.length - 1)]
   const cumpridas = dec.antes.filter((i) => lerDecisao(i, agora).k === 'cumprida').length
   const texto = pauta.map((y, n) => `${n + 1}. ${y.i.titulo}: ${porQue(y).causa} ${porQue(y).seNada}${y.i.responsavel_nome ? ` (responde: ${y.i.responsavel_nome})` : ''}`).join('\n')
-  // segunda-feira às 9h, com quem responde pelos projetos da pauta; a pessoa confere, muda o que quiser e salva
-  const pre = () => { const d = new Date(); d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7)); const quando9 = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), 12); return { assunto: 'Reunião de monitoramento do plano', pauta: `Pauta montada pelo Nosso Time, do mais grave ao menos:\n${texto}`, quando: quando9 /* 9h em Maceió */, local: '', link: '', participantes: [...new Set(pauta.map((y) => y.i.responsavel).filter((id): id is string => Boolean(id) && id !== eu.id && membros.some((m) => m.id === id && m.ativo)))] } }
-  const lida = aberta ? reunioes.find((r) => r.id === aberta) : undefined
+  const marcar = async () => {
+    setMarcando(true); setErro('')
+    try {
+      const d = new Date(); d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7)); d.setHours(9, 0, 0, 0)
+      await criarReuniao(eu, { assunto: 'Reunião de monitoramento do plano', pauta: `Pauta montada pelo Nosso Time, do mais grave ao menos:\n${texto}`, quando: d.getTime(), local: '', link: '' }, [])
+    } catch (e) { setErro((e as Error).message || 'Não deu para marcar agora.') } finally { setMarcando(false) }
+  }
   const pessoas = useMemo(() => [...membros.filter((m) => m.ativo && m.id !== eu.id && !m.dono).map((m) => ({ m, org: undefined as string | undefined, r: m.nome })), ...secretarios.filter((m) => m.id !== eu.id).map((m) => ({ m: m as Membro, org: m.org as string | undefined, r: `${m.nome}, ${m.org_nome}` }))], [membros, secretarios, eu.id])
-  return (<div className="cg">{partes && <div className="cg-cab">{partes}</div>}
+  return (
     <div className="ca-reun" inert={exemplo}>
       <section className="gs-card ca-reun-p" aria-label="Pauta">
         <h2>Pauta</h2>
         <p className="gs-mut">{proxima ? `Reunião marcada: ${quando(proxima.quando)}.` : 'Do mais grave ao menos.'}</p>
         {!pauta.length && <p className="gs-mut">Nenhum projeto fora do ritmo. Para tratar de um projeto mesmo assim, toque em “Levar à reunião” na aba Gestão.</p>}
         <Paginas niveis={1} ver={x?.i.id} nome="Páginas da pauta"><ol>{pauta.map((y, n) => { const s = situacaoProjeto(y, agora); return <li key={y.i.id}><button type="button" className={y === x ? 'on' : ''} aria-current={y === x ? 'true' : undefined} onClick={() => setK(n)}><i>{n + 1}</i><span><b>{y.i.titulo}</b><small className={'e-' + s.e}>{s.t}{y.i.plano?.pauta && y.i.plano.pauta.em > (ultima?.quando ?? 0) ? `, levado por ${y.i.plano.pauta.por}` : ''}</small></span></button></li> })}</ol></Paginas>
+        {erro && <p className="erro" role="alert">{erro}</p>}
         <div className="ca-acoes">
-          {proxima ? <button type="button" className="gs-sec" onClick={() => setAberta(proxima.id)}>Abrir a reunião e a ata</button>
-            : <button type="button" className="gs-sec" onClick={() => setMarcando(true)} disabled={!pauta.length}>Marcar com esta pauta</button>}
-          {ultima && <button type="button" className="gs-link" onClick={() => setAberta(ultima.id)}>Ata da última, {curta(ultima.quando)}</button>}
+          {proxima ? <button type="button" className="gs-sec" onClick={() => ir('#reuniao/' + proxima.id)}>Abrir a reunião e a ata</button>
+            : <button type="button" className="gs-sec" onClick={() => void marcar()} disabled={marcando || !pauta.length} aria-busy={marcando}>{marcando ? 'Marcando…' : 'Marcar para segunda, 9h'}</button>}
+          {ultima && <button type="button" className="gs-link" onClick={() => ir('#reuniao/' + ultima.id)}>Ata da última, {curta(ultima.quando)}</button>}
         </div>
       </section>
       <section className="gs-card ca-reun-a" aria-label="Assunto">
@@ -85,9 +89,7 @@ export function CentralReuniao({ eu, projs, itens, reunioes, membros, ir, topo, 
         </section>
       </div>
       {tela && x && <Apresentar pauta={pauta} k={pauta.indexOf(x)} mudar={setK} fechar={() => setTela(false)} />}
-      {marcando && <MarcarReuniao eu={eu} membros={membros} pre={pre()} dica="A pauta dos projetos já está escrita. Confira o dia e quem participa, e salve." fechar={() => setMarcando(false)} />}
-      {lida && <JanelaReuniao r={lida} eu={eu} membros={membros} ir={ir} fechar={() => setAberta(null)} />}
-    </div></div>
+    </div>
   )
 }
 

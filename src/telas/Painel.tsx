@@ -28,7 +28,7 @@ import { SalaGestao } from './Gestao'
 import { BancoPeca } from './banco/Banco'
 import { BancoDados } from './banco/dados'
 import { tituloCartao } from './banco/cartoes'
-import { BOTOES, cargoBanco, itemBanco, REUNIAO_NA_CENTRAL, servePara } from '../lib/banco'
+import { BOTOES, cargoBanco, itemBanco, servePara } from '../lib/banco'
 import { useMeuPainel } from '../lib/meuPainel'
 import { ehEstado } from '../lib/modelo'
 import { Arrastavel } from './Arrastavel'
@@ -179,8 +179,6 @@ export function Painel({ eu, itens: todosItens, membros, online, reunioes, ir, p
   // pacotão item 4: fora do topo, a central e os dados ficam na pasta (secretaria sem área pelo nome não vê o lugar inteiro)
   // Dono 22/12: a área dos dados vem do App (a mesma das telas de Dados); sem ela, a regra antiga sem o dono.
   const areaCentral = area !== undefined ? area : (Boolean(todas) || ['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(eu.tipo)) && areaDoOrgao(nomeOrg ?? '') == null ? null : areaDaPasta(nomeOrg ?? '', ORG)
-  // dono 23/12 19h12: reunião se marca na Central; os cartões de agenda e reunião saem das páginas (ficam só o convite a responder e a reunião de agora)
-  const reuniaoNaCentral = comCentral && !celular
   useVigiaCentral(comCentral, areaCentral, todosItens, reunioes)
   const agora = Date.now()
   const estilo = premium ? null : estiloDoModelo(modeloAtual())
@@ -229,7 +227,7 @@ export function Painel({ eu, itens: todosItens, membros, online, reunioes, ir, p
     { rotulo: 'Ritmo de hoje', numero: n.pct, sufixo: '%', cor: '#4FB3F2', texto: 'das demandas dentro do prazo' },
   ]), [atrasados.length, entregas7, n.pct, andamento.length])
 
-  const topoParte = (parte?: ParteTopo) => estilo && <TopoPainel parte={parte} semReunioes={reuniaoNaCentral} eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} veTudo={veTudo} pendentes={pendentes.length} titulo={tituloChefe(eu)} estilo={estilo} soMeus={chefe ? ehMeu : undefined}
+  const topoParte = (parte?: ParteTopo) => estilo && <TopoPainel parte={parte} eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} veTudo={veTudo} pendentes={pendentes.length} titulo={tituloChefe(eu)} estilo={estilo} soMeus={chefe ? ehMeu : undefined}
     convocacoes={pendentes.map((r) => <CartaoReuniao key={r.id} r={r} eu={eu} ir={ir} />)} />
   const topo = premium ? <div className="sala-cab"><Titulo sobre="SÓ NO COMPUTADOR" titulo="Sala de Comando" /><span className="linha-botoes"><a href="#sala" className="btn">📺 Cockpit</a><a href="#telao" className="btn primario">⛶ Tela cheia (telão)</a></span></div>
     : estilo ? topoParte()
@@ -278,7 +276,7 @@ export function Painel({ eu, itens: todosItens, membros, online, reunioes, ir, p
     <button className="kpi vermelho" onClick={() => ir('#caixa/atrasados')}><span>Atrasados</span><b>{atrasados.length}</b></button>
     <button className="kpi azul" onClick={() => ir('#caixa/abertos')}><span>Em andamento</span><b>{andamento.length}</b></button>
     <button className="kpi verde" onClick={() => ir('#chat')}><span>Online agora</span><b>{on.length}</b></button>
-    {!reuniaoNaCentral && <button className="kpi ouro" onClick={() => ir('#reunioes')}><span>Reuniões ativas</span><b>{ativas.length}</b></button>}
+    <button className="kpi ouro" onClick={() => ir('#reunioes')}><span>Reuniões ativas</span><b>{ativas.length}</b></button>
   </div>
   const { ocupado: ocupMon, executar: execMon, Mensagens: MsgMon } = useAcao()
   const abrirI = (i: Item) => (premium ? ir('#item/' + i.id) : abrirFolha({ tipo: 'item', item: i }))
@@ -421,9 +419,9 @@ export function Painel({ eu, itens: todosItens, membros, online, reunioes, ir, p
     ...(!estilo && pendentes.length ? [{ id: 'convocacoes', titulo: 'Convites de reunião', col: 'resumo' as const, no: <>{pendentes.map((r) => <CartaoReuniao key={r.id} r={r} eu={eu} ir={ir} />)}</> }] : []),
     { id: 'lista', titulo: chefe ? (temCentral(eu) ? 'Comandos em aberto' : 'Meus comandos e monitoramentos') : 'Comandos e Tarefas', col: 'meio', no: lista },
     ...(equipe ? [{ id: 'equipe', titulo: 'Tarefas da equipe', col: 'meio' as const, no: equipe }] : []),
-    ...(estilo && !reuniaoNaCentral ? [{ id: 'lado', titulo: `Agenda do ${T}`, col: 'lado' as const, no: <div className="pe-agenda-solta"><AgoraEAgenda eu={eu} membros={membros} reunioes={reunioes} titulo={`Agenda do ${T}`} cartao={estilo === 'cartao'} /></div> }] : []),
+    ...(estilo ? [{ id: 'lado', titulo: `Agenda do ${T}`, col: 'lado' as const, no: <div className="pe-agenda-solta"><AgoraEAgenda eu={eu} membros={membros} reunioes={reunioes} titulo={`Agenda do ${T}`} cartao={estilo === 'cartao'} /></div> }] : []),
     ...(!estilo ? [{ id: 'online', titulo: 'Equipe online', col: 'lado' as const, no: <section className="bloco"><h2>Equipe online</h2><EquipeOnline pessoas={on.filter((m) => m.id !== eu.id)} ir={ir} /></section> }] : []),
-    ...(ativas.length > 0 && !estilo && !reuniaoNaCentral ? [{ id: 'reunioes-ativas', titulo: 'Reuniões ativas', col: 'lado' as const, no: <section className="bloco"><h2>Reuniões ativas</h2>{ativas.map((r) => <button key={r.id} className={'item reuniao-mini ' + cartao(r)} onClick={() => ir('#reuniao/' + r.id)}><strong>{r.assunto}</strong><small>{quando(r.quando)} · {r.criador_nome}</small></button>)}</section> }] : []),
+    ...(ativas.length > 0 && !estilo ? [{ id: 'reunioes-ativas', titulo: 'Reuniões ativas', col: 'lado' as const, no: <section className="bloco"><h2>Reuniões ativas</h2>{ativas.map((r) => <button key={r.id} className={'item reuniao-mini ' + cartao(r)} onClick={() => ir('#reuniao/' + r.id)}><strong>{r.assunto}</strong><small>{quando(r.quando)} · {r.criador_nome}</small></button>)}</section> }] : []),
     ...((eu.tipo === 'secretario' || eu.tipo === 'gabinete') ? [{ id: 'ranking-dir', titulo: 'Ranking das diretorias', col: 'lado' as const, no: <RankingDiretorias itens={itens} membros={membros} /> }] : []),
     ...(obras.length > 0 ? [{ id: 'obras', titulo: 'Obras em destaque', col: 'lado' as const, no: <section className={'bloco' + (estilo ? ' so-desktop-bloco' : '')}><h2>Obras em destaque</h2>{obras.slice(0, 3).map((i) => <button key={i.id} className="item obra" onClick={() => ir('#item/' + i.id)}><strong>{i.titulo}</strong><small>{i.local ? i.local + ' · ' : ''}Resp.: {i.responsavel_nome || 'sem responsável'} · {andamentoDe(i)}</small>{contaEtapas(i.etapas).total > 0 && <Barra pct={percentual(i)} />}</button>)}</section> }] : []),
     // Cartão mãe "Time em Campo" (dono 07/12, Modelo A): formulários das equipes, nasce na página 2
@@ -433,14 +431,14 @@ export function Painel({ eu, itens: todosItens, membros, online, reunioes, ir, p
     ...(celular && verSaude ? [{ id: 'alertas-saude', titulo: 'Alertas de saúde', col: 'lado' as const, no: <AlertasRecursos tipo="saude" eu={eu} todas={dadosTodos} nomeOrg={nomeOrg ?? ''} /> }] : []),
     ...blocosSoltos.map((b) => ({ id: 'bloco-' + b.id, titulo: b.titulo, col: 'lado' as const, no: <BlocoSolto b={b} /> })),
     ...(podeCartao ? [{ id: 'novo-cartao', titulo: 'Novo cartão', col: 'lado' as const, no: <AddCartao /> }] : []),
-    ...(comBanco ? Object.keys(cfgPainel.banco ?? {}).filter((k) => { const b = itemBanco(k, cfgPainel.banco?.[k]?.titulo); return b && !REUNIAO_NA_CENTRAL.has(k) && servePara(b, areaOrg, cargoBanco(eu.tipo), ehEstado()) }).map((k) => {
+    ...(comBanco ? Object.keys(cfgPainel.banco ?? {}).filter((k) => { const b = itemBanco(k, cfgPainel.banco?.[k]?.titulo); return b && servePara(b, areaOrg, cargoBanco(eu.tipo), ehEstado()) }).map((k) => {
       const b = itemBanco(k, cfgPainel.banco?.[k]?.titulo)!; const botao = BOTOES.includes(b)
       return { id: 'bk-' + k, titulo: botao ? b.titulo : tituloCartao(k, b.titulo), col: (b.col ?? (botao ? 'resumo' : 'lado')) as Peca['col'], no: <BancoPeca id={k} /> }
     }) : []),
     ...((eu.adm || eu.dono) ? [{ id: 'complementos', titulo: 'Complementos do painel', col: 'lado' as const, no: <AddComplementos /> }] : []),
   ]
   const topoBanco = Boolean(todas) || ['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(eu.tipo)
-  const serveBanco = comBanco ? (b: Parameters<typeof servePara>[0]) => !REUNIAO_NA_CENTRAL.has(b.id) && servePara(b, areaOrg, cargoBanco(eu.tipo), ehEstado()) : undefined
+  const serveBanco = comBanco ? (b: Parameters<typeof servePara>[0]) => servePara(b, areaOrg, cargoBanco(eu.tipo), ehEstado()) : undefined
   return (
     <BancoDados base={{ eu, itens, membros, reunioes, online, ir, todas: topoBanco, area: areaOrg, nomeOrg: nomeOrg ?? '' }}>
     <MesaEditavel banco={serveBanco} pagina={pagina} central={comCentral ? <SalaGestao topo={topoBanco} eu={eu} itens={todosItens} reunioes={reunioes} ir={ir} area={areaCentral} membros={membros} nomeOrg={nomeOrg ?? ''} podeMetas={Boolean(eu.dono) || ['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(eu.tipo) || eu.tipo === 'secretario'} /> : undefined} paginasDados={paginasDados} pecas={pecas} todas={Boolean(todas)} executivo={['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario'].includes(eu.tipo)} nomeOrg={nomeOrg ?? ''} colClasse={{ meio: equipe ? 'com-equipe' : '' }}

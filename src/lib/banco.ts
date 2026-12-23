@@ -125,8 +125,6 @@ export const BOTOES: ItemBanco[] = [
   C('botoes', 'b-explicar', 'Explicar esta página', 'Resume o momento da secretaria em poucas linhas.', { ia: true }),
   C('botoes', 'b-atualizar', 'Atualizar tudo', 'Busca de novo os dados públicos e a página.'),
 ]
-/** Dono 23/12 19h12: reunião se marca e se acompanha na Central; estes cartões saem das páginas de quem tem a Central. */
-export const REUNIAO_NA_CENTRAL = new Set(['proximo', 'semana', 'sem-ata', 'decisoes', 'time-reunido', 'convites', 'b-relampago'])
 export const TODOS_BANCO = [...CARTOES, ...CARTOES_CAMPO, ...BOTOES]
 /** titulo: o nome guardado no painel (cartões de formulário, que não estão na lista fixa). */
 export const itemBanco = (id: string, titulo?: string) => TODOS_BANCO.find((x) => x.id === id) ?? (ehFormCampo(id) ? itemFormCampo(id.slice(4), titulo || 'Formulário do Time em Campo') : undefined)

@@ -87,7 +87,7 @@ html .app .conteudo.conteudo-cheio:has(.ca-fixa) { padding-bottom: 0; overflow: 
 /* janelas por cima, no mesmo tamanho de letra */
 :is(.ca-fixa, .ca-por-cima) .gs-janela { max-height: calc(86vh / var(--z)) }
 @media (prefers-reduced-motion: reduce) { .pg-cols { transition: none } }
-.ca-fixa .ca-corpo > * { flex: none; min-width: 0 } .ca-fixa .ca-corpo > :is(.pg, .ca-duas, .ca-reun, .cc, .cm-pag, .cg) { flex: 1 1 0; min-height: 0 }
+.ca-fixa .ca-corpo > * { flex: none; min-width: 0 } .ca-fixa .ca-corpo > :is(.pg, .ca-duas, .ca-reun, .cc, .cm-pag) { flex: 1 1 0; min-height: 0 }
 :is(.ca-fixa, .ca-por-cima) .ct-janela { max-height: calc(86vh / var(--z)) }
 .ca-fixa .pl-lado { position: static }
 
