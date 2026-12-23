@@ -3875,6 +3875,19 @@ teste('gasto do Estado (dono 21/12): consulta mês a mês, porque o ano inteiro 
   assert.strictEqual(m.lerOrgaos(rows).total.pago, 6, 'soma os meses')
 })
 
+teste('gasto do Estado (trava 23/12): portal que corta conexão não derruba a fonte; troca http/https e espera, e o erro diz o motivo', async () => {
+  const m = require('./despesa-estado')
+  const pedidos = []
+  let n = 0
+  const buscar = async (url) => { pedidos.push(new URL(url).protocol); if (++n <= 3) { const e = new Error('fetch failed'); e.cause = { code: 'ECONNRESET' }; throw e }
+    return { ok: true, json: async () => ({ rows: [{ orgao_descricao: 'SECRETARIA DE ESTADO DA SAÚDE', empenhado: 10, liquidado: 5, pago: 2 }] }) } }
+  const rows = await m.consultarPorMes(new Date(2026, 0, 1), new Date(2026, 0, 20), ['orgao_descricao'], buscar, [0, 0, 0, 0, 0, 0, 0])
+  assert.strictEqual(m.lerOrgaos(rows).total.pago, 2, '3 conexões cortadas e a 4ª tentativa lê')
+  assert.ok(pedidos.includes('http:') && pedidos.includes('https:'), 'tenta http e https')
+  const sempre = async () => { const e = new Error('fetch failed'); e.cause = { code: 'UND_ERR_CONNECT_TIMEOUT' }; throw e }
+  await assert.rejects(m.consultarPorMes(new Date(2026, 0, 1), new Date(2026, 0, 20), ['orgao_descricao'], sempre, [0, 0, 0, 0, 0, 0, 0]), /8 tentativas \(.*UND_ERR_CONNECT_TIMEOUT/, 'erro com o motivo real, sem "só abre do Brasil"')
+})
+
 teste('pente-fino: comparações realistas (dono 22/12: custo de manter, economia, por área, nunca o mesmo trio)', () => {
   const pf = require('./pente-fino')
   const cm = require('./pente-fino-comparar')
