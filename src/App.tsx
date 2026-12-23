@@ -378,6 +378,8 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
       <i><Icone n={icone} /></i>{nome}{extra > 0 && <b className="contador">{extra}</b>}
     </a>
   )
+  // foto ou iniciais de quem usa: as mesmas no menu do topo e na barra do lado
+  const iniciaisEu = (eu.nome || '').split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]).join('').toUpperCase() || <Icone n="pessoa" t={18} />
   const reunioesPend = pendentesDeResposta(eu, reunioes).length
   // dono 15/12: proteção contra prints em todas as telas (menos o dono)
   const protecao = <ProtecaoTela dono={Boolean(eu.dono)} nome={eu.nome} orgao={ORG} />
@@ -426,10 +428,10 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
           <div className="menu-fundo" onClick={() => setMenuAberto(false)}>
             <div className="menu-painel" role="menu" onClick={(e) => { e.stopPropagation(); if ((e.target as HTMLElement).closest('a')) setMenuAberto(false) }}>
               <button type="button" className="menu-fechar" aria-label="Fechar menu" onClick={() => setMenuAberto(false)}><Icone n="fechar" t={18} /></button>
-              <p className="menu-quem"><span className="menu-av" aria-hidden="true"><FotoOu uid={eu.id}>{(eu.nome || '').split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]).join('').toUpperCase() || <Icone n="pessoa" t={18} />}</FotoOu></span><span><b>{eu.nome}</b><small>{assinatura(eu)}</small></span></p>
+              <p className="menu-quem"><span className="menu-av" aria-hidden="true"><FotoOu uid={eu.id}>{iniciaisEu}</FotoOu></span><span><b>{eu.nome}</b><small>{assinatura(eu)}</small></span></p>
               {!alertasOk && (suportado() || precisaGuiaIphone()) && <button className="menu-item destaque" onClick={() => { setMenuAberto(false); if (precisaGuiaIphone()) { setGuiaIos(true); return } void ativarAlertas().then(() => setAlertasOk(true)).catch((e) => alert((e as Error).message)) }}><Icone n="alerta" t={20} />Ativar alertas</button>}
               {!noCelular && <button className="menu-item" onClick={() => { setMenuAberto(false); setBloqueioAberto(true) }}><Icone n="cadeado" t={20} />Bloqueio de tela<Ajuda chave="bloqueio" /></button>}
-              <button className="menu-item" onClick={() => { setMenuAberto(false); setSuporteAberto(true) }}>💬 Suporte</button>
+              <button className="menu-item" onClick={() => { setMenuAberto(false); setSuporteAberto(true) }}><Icone n="suporte" t={20} />Suporte</button>
               {!eu.dono && <button className="menu-item" onClick={() => { setMenuAberto(false); setTimeout(pedirMostrarAoSuporte, 250) }}><Icone n="documento" t={20} />Mostrar esta tela ao suporte</button>}
               {(veTudo || gabinete) && <a href="#sala" className="menu-item so-desktop"><Icone n="sala" t={20} />Sala de Comando<Ajuda chave="sala" /></a>}
               {modoPrefeitura && <a href="#prefeitura" className="menu-item"><Icone n="secretarias" t={20} />{nomeGoverno()} (todas as secretarias)<Ajuda chave="secretarias" /></a>}
@@ -472,7 +474,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
         <span className="dock-base so-lateral">
           {(veTudo || gabinete) && <a href="#sala"><i><Icone n="sala" /></i>Sala de Comando</a>}
           <a href="#ajustes" className={rota === 'ajustes' ? 'on' : ''}><i><Icone n="config" /></i>Configurações</a>
-          <span className="dock-eu"><b>{eu.nome}</b><small>{assinatura(eu)}{online.has(eu.id) ? ' · online' : ''}</small></span>
+          <span className="dock-eu"><span className="menu-av" aria-hidden="true"><FotoOu uid={eu.id}>{iniciaisEu}</FotoOu></span><span className="dock-eu-t"><b>{eu.nome}</b><small>{assinatura(eu)}{online.has(eu.id) ? ' · online' : ''}</small></span></span>
         </span>
       </nav>}
     </div>

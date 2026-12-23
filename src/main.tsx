@@ -17,6 +17,7 @@ import './aparencias.css'
 import './cores-escolhidas.css'
 import './selo-cobrado.css'
 import './cartoes.css'
+import './barras.css'
 
 ligarSentinela({ app: 'NT', db, auth, org: () => ORG })
 aplicarAparencia()

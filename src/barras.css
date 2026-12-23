@@ -1,0 +1,54 @@
+/*
+ * As duas barras (dono 23/12: "deixar correspondente, bonito, igual o layout que a gente está fazendo da página inicial"):
+ * a barra do lado e o menu do topo (☰) usam a mesma peça, letra, canto e cor dos cartões do painel (cartoes.css).
+ * Modelo 2 "Azul vivo" (escolha do dono 23/12): barra inteira em cor viva, item aberto em branco (no Marca, dourada com azul-marinho).
+ * As cores saem só das variáveis --bar-*, uma vez para cada modelo (Aurora, Cockpit, Marca) e para as cores escolhidas.
+ * Computador e tablet; no celular a barra de baixo e o menu continuam como estavam. Trava em scripts/travas.mjs.
+ */
+:root[data-ap="aurora"] { --bar-f:linear-gradient(170deg,#1f6fd6,#0f48a3); --bar-t:#fff; --bar-s:#fff; --bar-l:rgba(255,255,255,.28); --bar-peca:rgba(255,255,255,.09); --bar-cima:rgba(255,255,255,.18); --bar-on:#fff; --bar-on-t:#0d3f8a; --bar-ac:#fff; --bar-criar:linear-gradient(135deg,#f2b33d,#e09a1e); --bar-criar-t:#1f1402; --bar-sombra:0 10px 30px rgba(20,45,100,.18) }
+:root[data-ap="cockpit"] { --bar-f:linear-gradient(170deg,#1f6fd6,#0f48a3); --bar-t:#fff; --bar-s:#fff; --bar-l:rgba(255,255,255,.28); --bar-peca:rgba(255,255,255,.09); --bar-cima:rgba(255,255,255,.18); --bar-on:#fff; --bar-on-t:#0d3f8a; --bar-ac:#fff; --bar-criar:linear-gradient(135deg,#f2b33d,#e09a1e); --bar-criar-t:#1f1402; --bar-sombra:0 18px 40px rgba(0,0,0,.28) }
+:root[data-ap="marca"] { --bar-f:linear-gradient(170deg,#E9BD55,#C9902A); --bar-t:#0A2540; --bar-s:#0A2540; --bar-l:rgba(10,37,64,.25); --bar-peca:rgba(255,255,255,.25); --bar-cima:rgba(255,255,255,.3); --bar-on:#0A2540; --bar-on-t:#fff; --bar-ac:#0A2540; --bar-criar:#fff; --bar-criar-t:#0A2540; --bar-sombra:0 10px 28px rgba(10,37,64,.2) }
+html:root[data-tema-banco] { --bar-f:linear-gradient(170deg,var(--tb-acento),var(--tb-acento-escuro)); --bar-t:var(--tb-sobre-central); --bar-s:var(--tb-sobre-central); --bar-l:color-mix(in srgb, var(--tb-sobre-central) 28%, transparent); --bar-peca:color-mix(in srgb, var(--tb-sobre-central) 9%, transparent); --bar-cima:color-mix(in srgb, var(--tb-sobre-central) 18%, transparent); --bar-on:var(--tb-sobre-central); --bar-on-t:var(--tb-acento-escuro); --bar-ac:var(--tb-sobre-central); --bar-criar:var(--tb-ouro); --bar-criar-t:var(--tb-sobre-ouro); --bar-sombra:0 14px 34px rgba(0,0,0,.24) }
+
+/* ---------- barra do lado (computador) */
+@media (min-width:900px) {
+  .app[data-lateral="A"] { --lat-w:clamp(212px, 14.5vw, 252px) }
+  html:root[data-ap] .app[data-lateral] .dock { top:12px; bottom:12px; left:12px; width:calc(var(--lat-w) - 12px); box-sizing:border-box; padding:12px 10px; gap:4px; border:1px solid var(--bar-l); border-radius:20px; background:var(--bar-f); color:var(--bar-t); box-shadow:var(--bar-sombra); backdrop-filter:none; -webkit-backdrop-filter:none; scrollbar-width:thin; scrollbar-color:var(--bar-l) transparent }
+  html:root[data-ap] .app[data-lateral] .dock a:not(.dock-marca) { min-height:46px; box-sizing:border-box; flex:none; gap:12px; padding:0 12px; border:1px solid transparent; border-radius:14px; font:600 14px/1.25 'Plus Jakarta Sans',Outfit,Inter,sans-serif; color:var(--bar-s) }
+  html:root[data-ap] .app[data-lateral] .dock a i { flex:none; display:grid; place-items:center; width:22px; height:22px; overflow:visible } .app[data-lateral] .dock a i .ic { width:20px; height:20px }
+  html:root[data-ap] .app[data-lateral] .dock a:not(.dock-marca, .on, .central):hover { background:var(--bar-cima); color:var(--bar-t) }
+  html:root[data-ap] .app[data-lateral] .dock a.on:not(.dock-marca) { background:var(--bar-on); color:var(--bar-on-t); box-shadow:none; font-weight:700 }
+  html:root[data-ap] .app[data-lateral] .dock a.on::before, html:root[data-ap] .app[data-lateral] .dock a.on::after { display:none }
+  html:root[data-ap] .app[data-lateral] .dock a.central { min-height:50px; margin:8px 0 6px; justify-content:center; gap:8px; background:var(--bar-criar); color:var(--bar-criar-t); border:0; box-shadow:none } .app[data-lateral] .dock .central span { font:700 14.5px/1 'Plus Jakarta Sans',Outfit,Inter,sans-serif }
+  .app[data-lateral] .dock .central:hover { filter:brightness(1.08) }
+  html:root[data-ap] .app[data-lateral] .dock .dock-marca { gap:10px; padding:4px 6px 12px !important; margin-bottom:6px; border-radius:0; border-bottom:1px solid var(--bar-l); color:var(--bar-t) }
+  .app[data-lateral] .dock-marca img { box-sizing:border-box; width:38px; height:38px; border-radius:12px } .app[data-lateral] .dock-marca b { font:700 14px/1.25 'Plus Jakarta Sans',Outfit,Inter,sans-serif } .app[data-lateral] .dock-marca small { font-size:12px; color:var(--bar-s); opacity:1 }
+  .app[data-lateral] .dock-base { gap:4px; margin-top:auto; padding-top:10px }
+  html:root[data-ap] .app[data-lateral] .dock-eu { display:flex; align-items:center; gap:10px; margin-top:6px; padding:9px 10px; border:1px solid var(--bar-l); border-radius:14px; background:var(--bar-peca); color:var(--bar-t) }
+  .dock-eu-t { display:grid; min-width:0 } .dock-eu-t b { font:700 13px/1.3 'Plus Jakarta Sans',Outfit,Inter,sans-serif; overflow-wrap:anywhere } .app[data-lateral] .dock-eu small { font-size:11.5px; line-height:1.3; color:var(--bar-s); opacity:1 }
+  html:root[data-ap] .app[data-lateral] .dock .dock-eu .menu-av { width:34px; height:34px; font-size:12px }
+  html:root .dock .lat-peca:not(.com-cor) .eo-ic { background:var(--bar-on); color:var(--bar-on-t) }
+  .app[data-lateral] .dock .lateral-slot { padding:4px 0; flex:1 1 auto }
+  html:root .dock .lat-peca:not(.com-cor) { --texto:var(--bar-t); --suave:var(--bar-s); --acento:var(--bar-ac); --linha:var(--bar-l); background:var(--bar-peca); border-color:var(--bar-l); color:var(--bar-t) }
+  /* tela baixa (notebook com o Chrome cheio de barras): linhas mais juntas para tudo caber */
+  @media (max-height:740px) { html:root[data-ap] .app[data-lateral] .dock { gap:2px } html:root[data-ap] .app[data-lateral] .dock a:not(.dock-marca) { min-height:37px } html:root[data-ap] .app[data-lateral] .dock a.central { min-height:42px; margin:5px 0 } .app[data-lateral] .dock-base { padding-top:4px } }
+}
+.dock-eu .menu-av img, .menu-quem .menu-av img { width:100%; height:100%; object-fit:cover; border-radius:inherit }
+
+/* Equipe online em cartão estreito: "Ver quem" desce para a linha de baixo (ficava por cima do texto) */
+@container bloco-w (max-width:300px) { .peca .eo-botao { flex-wrap:wrap; gap:8px 10px } .peca .eo-txt { flex:1 1 90px; min-width:0 } .peca .eo-ver { flex:1 0 100%; justify-content:space-between } }
+
+/* ---------- menu do topo (☰), do tablet para cima */
+@media (min-width:760px) {
+  html:root[data-ap][data-ap] body .menu-fundo { padding:62px 14px 12px; align-items:flex-start }
+  html:root[data-ap][data-ap] body .menu-painel { box-sizing:border-box; width:min(340px, 100%); max-height:100%; align-content:start; gap:4px; padding:12px; border:1px solid var(--bar-l) !important; border-radius:20px; background:var(--bar-f) !important; color:var(--bar-t) !important; scrollbar-width:thin; scrollbar-color:var(--bar-l) transparent }
+  html:root[data-ap][data-ap] body .menu-painel .menu-quem { gap:12px; margin:0 0 6px; padding:4px 6px 12px; border-bottom:1px solid var(--bar-l) }
+  html:root[data-ap][data-ap] body .menu-painel .menu-quem b { font:700 15px/1.3 'Plus Jakarta Sans',Outfit,Inter,sans-serif; color:var(--bar-t); white-space:normal } html:root[data-ap][data-ap] body .menu-painel .menu-quem small, html:root[data-ap][data-ap] body .menu-painel .menu-titulo { color:var(--bar-s) }
+  html:root[data-ap][data-ap] body .menu-painel .menu-item { min-height:42px; box-sizing:border-box; gap:12px !important; padding:0 12px !important; border:1px solid transparent !important; border-radius:14px; background:none !important; color:var(--bar-t) !important; font:600 14px/1.25 'Plus Jakarta Sans',Outfit,Inter,sans-serif; box-shadow:none }
+  html:root[data-ap][data-ap] body .menu-painel .menu-item .ic { width:20px; height:20px; margin:0 1px; color:var(--bar-s); opacity:1 }
+  html:root[data-ap][data-ap] body .menu-painel .menu-item:is(:hover, :focus-visible) { background:var(--bar-cima) !important; filter:none } html:root[data-ap][data-ap] body .menu-painel .menu-item:is(:hover, :focus-visible) .ic { color:var(--bar-ac) }
+  html:root[data-ap][data-ap] body .menu-painel .menu-item:is(.destaque, .ativo) { justify-content:flex-start !important; background:var(--bar-on) !important; color:var(--bar-on-t) !important } html:root[data-ap][data-ap] body .menu-painel .menu-item:is(.destaque, .ativo) .ic { color:inherit }
+  html:root[data-ap][data-ap] body .menu-painel .menu-item + .menu-item:not(.ativo) { border-top-color:var(--bar-l) !important; border-radius:0 } html:root[data-ap][data-ap] body .menu-painel .menu-item:is(:hover, :focus-visible, .ativo) { border-radius:14px }
+  .menu-painel .menu-item .aj-b { color:var(--bar-s) }
+  @media (max-height:740px) { html:root[data-ap][data-ap] body .menu-painel { gap:1px } html:root[data-ap][data-ap] body .menu-painel .menu-item { min-height:37px } }
+}
