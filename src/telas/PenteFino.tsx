@@ -59,7 +59,7 @@ type Curva = { id: string; regra: 'mes' | 'empresa' | 'nova' | 'repetido' | 'dom
 /** Tipo de gasto que disparou (filtro do portal, por órgão). */
 type CurvaTipo = { id?: string; regra: 'tipo_disparou'; orgao: string; titulo: string; valor: number; media: number; vezes: number; mes: string; detalhe: string }
 /** Gasto que não devia ter sido feito (filtro do portal e do Diário). */
-type Absurdo = { id?: string; regra: 'luxo' | 'funcao' | 'preco' | 'quantidade' | 'fornecedor' | 'escala' | 'peso' | Gritante; fonte: string; orgao: string; titulo: string; valor?: number; detalhe: string; palavra?: string; processo?: string
+type Absurdo = { id?: string; regra: 'luxo' | 'funcao' | 'preco' | 'quantidade' | 'fornecedor' | 'escala' | 'peso' | Gritante; nivel?: 'grave' | 'atencao'; fonte: string; orgao: string; titulo: string; valor?: number; detalhe: string; palavra?: string; processo?: string
   // compra fora da escala (dono 22/12): em que pé está o dinheiro e o histórico de pagamentos
   pe?: 'previsto' | 'contratado' | 'pago'; quantidade?: number; unitario?: number; normal_q?: number; normal_u?: number; previsto?: number; contratado?: number; pago?: number; pagos_meses?: [string, number][]; quem_pagou?: [string, number][]; vencedor?: string; link?: string; dia?: string
   // peso do gasto no órgão (dono 22/12): os sinais somados e as empresas que mais receberam
@@ -903,16 +903,22 @@ function Absurdos({ d, irMesa }: { d: PenteFinoDados; irMesa: (f: Foco) => void 
   const todos = useMemo(() => casosAbs(d), [d])
   const [regra, setRegra] = useState<keyof typeof REGRA_ABS | ''>('')
   const [sel, setSel] = useState<string | null>(null)
-  const lista = regra ? todos.filter((a) => a.regra === regra) : todos
+  // dono 23/12 ("aperte geral"): abre só com o que parece errado de verdade; "Ver todos" mostra o resto
+  const [tudo, setTudo] = useState(false)
+  const fortes = useMemo(() => todos.filter((a) => a.nivel !== 'atencao'), [todos])
+  const visiveis = tudo || !fortes.length ? todos : fortes
+  const lista = regra ? visiveis.filter((a) => a.regra === regra) : visiveis
   const pos = lista.findIndex((a) => a.id === sel)
   const atual = pos >= 0 ? lista[pos] : null
   const ir = (k: number) => { const n = lista[Math.max(0, Math.min(lista.length - 1, pos + k))]; if (n) setSel(n.id) }
   if (!todos.length) return <section className="pf-cc"><Cabecalho titulo="Gastos absurdos" linha={linhaBase(d)} /><div className="pf-cart pf-cc-vazio"><Icone n="olho" t={26} /><p>Nenhum gasto absurdo achado até agora. O robô confere de novo na próxima rodada.</p></div></section>
-  const total = todos.reduce((t, a) => t + a.v, 0)
+  const total = visiveis.reduce((t, a) => t + a.v, 0)
   return (
     <section className="pf-cc pf-ab">
-      <Cabecalho titulo="Gastos absurdos" linha={`${num(todos.length)} ${todos.length === 1 ? 'gasto' : 'gastos'} para conferir primeiro · ${reais(total)} no período · do mais absurdo para o menos`} />
-      <Filtros nomes={REGRA_ABS} conta={contar(todos)} total={todos.length} sel={regra} mudar={(k) => { setRegra(k); setSel(null) }} />
+      <Cabecalho titulo="Gastos absurdos" linha={`${num(visiveis.length)} ${visiveis.length === 1 ? 'gasto' : 'gastos'} para conferir primeiro · ${reais(total)} no período · do mais absurdo para o menos`}>
+        {fortes.length > 0 && fortes.length < todos.length && <button type="button" className="pf-tri-tudo" onClick={() => { setTudo(!tudo); setRegra(''); setSel(null) }}>{tudo ? 'Só o que parece errado' : `Ver todos (${num(todos.length)})`}</button>}
+      </Cabecalho>
+      <Filtros nomes={REGRA_ABS} conta={contar(visiveis)} total={visiveis.length} sel={regra} mudar={(k) => { setRegra(k); setSel(null) }} />
       <div className="pf-cc-grade">
         {lista.map((a) => <article key={a.id} className={'pf-ab-c ' + a.regra + (atual?.id === a.id ? ' on' : '')}>
           <span className="pf-ab-tag">{REGRA_ABS[a.regra]}</span>
@@ -1142,8 +1148,8 @@ function Fontes({ d }: { d: PenteFinoDados }) {
     ['Portal do próprio cliente', 'Contratos, fiscal de cada contrato e pagamentos por empresa no portal da transparência de cada um (estado do estado, prefeitura da prefeitura).'],
     ['Empresas punidas', 'Cadastros da CGU (CEIS e CNEP) do dia, conferidos para cada empresa que recebeu.'],
     ['Gastos por tipo', 'Balanço anual entregue ao Tesouro Nacional, comparado por habitante com lugares parecidos e com o ano anterior.'],
-    ['Nota de risco', 'Cada sinal pesa na nota de 0 a 100. Grave: o que a lei proíbe, 2 sinais de tipos diferentes na mesma empresa ou 1 muito forte. De olho: o que merece pergunta.'],
-    ['Gastos absurdos', 'Ficam lá os casos mais gritantes: recebeu o dobro do contrato ou mais, 10 vezes o normal num mês com R$ 5 milhões ou mais de sobra, ou junta 3 tipos de sinal diferentes. Também compra fora da função do órgão, preço, quantidade ou peso muito fora do normal.'],
+    ['Nota de risco', 'Cada sinal pesa na nota de 0 a 100. Grave vem só dos 13 sinais de dinheiro que parece errado: 1 muito forte ou 2 de tipos diferentes na mesma empresa. Fora deles, só empresa proibida de contratar e decisão do Tribunal de Contas. Todo o resto fica de olho.'],
+    ['Gastos absurdos', 'Ficam lá os casos mais gritantes: recebeu o dobro do contrato ou mais, 10 vezes o normal num mês com R$ 5 milhões ou mais de sobra, ou junta 3 tipos de sinal diferentes. Também compra fora da função do órgão (R$ 200 mil ou mais) e preço ou quantidade muito fora do normal (R$ 500 mil ou mais). O que é menor fica em "Ver todos".'],
     ['Pagamento atrasado', 'Quando a empresa fica meses sem receber e recebe tudo junto, o atraso é descontado antes de virar alerta.'],
     ['Cadastro da empresa', 'Data de abertura, capital, situação e sócios em comum, pela base pública do CNPJ.'],
   ]

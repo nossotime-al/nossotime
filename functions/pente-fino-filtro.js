@@ -70,6 +70,18 @@ function medianaSem(s, x) {
 const num = (v) => Number(v).toLocaleString('pt-BR')
 const mediana = (l) => { const s = [...l].sort((a, b) => a - b); return s.length ? (s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2) : 0 }
 
+/**
+ * Gasto absurdo forte (dono 23/12: "aperte geral ... algo ali realmente está errado"): é o que a aba mostra ao abrir; o resto fica em
+ * "Ver todos". Preço, quantidade e escala a partir de R$ 500 mil; fora da função do órgão a partir de R$ 200 mil; gasto que pesa
+ * demais só a partir de R$ 1 milhão e com mais um sinal junto (pesar mais que nos outros órgãos, sozinho, não quer dizer erro).
+ */
+const FORTE_ABSURDO = { valor: 500e3, funcao: 200e3, peso: 1e6 }
+function absurdoForte(a) {
+  const v = Number(a.valor) || 0
+  if (a.regra === 'peso') return v >= FORTE_ABSURDO.peso && (a.sinais || 1) >= 2
+  return v >= (a.regra === 'funcao' ? FORTE_ABSURDO.funcao : FORTE_ABSURDO.valor)
+}
+
 /** Código estável do caso (só a-z, 0-9 e hífen, até 120 letras): regra, órgão, título ou empresa e mês. */
 function idDe(...partes) {
   const base = partes.filter((p) => p != null && p !== '').map((p) => sem(p).replace(/ /g, '-')).filter(Boolean).join('-').replace(/-+/g, '-')
@@ -447,10 +459,11 @@ function filtrar(d, lugar, { desde = '2025-12', agora = Date.now() } = {}) {
   unicos.sort((a, b) => (b.sinais || 1) - (a.sinais || 1) || (b.valor || 0) - (a.valor || 0) || (b.vezes || 0) - (a.vezes || 0))
   for (const a of unicos) a.id = idDe(a.regra, a.orgao, a.credor || a.titulo, a.mes || a.contrato || a.processo)
   codigosUnicos(unicos)
+  for (const a of unicos) if (a.destino === 'absurdos') a.nivel = absurdoForte(a) ? 'grave' : 'atencao'
   // até 600 gastos absurdos e 300 tipos de gasto fora da curva (os maiores; o total fica contado)
   const LIMITE = { absurdos: 600, curva: 300, mesa: 2000 }
   const por = (dest) => unicos.filter((a) => a.destino === dest).slice(0, LIMITE[dest])
   return { absurdos: por('absurdos'), curva: por('curva'), mesa: por('mesa'), total: unicos.length, total_absurdos: unicos.filter((a) => a.destino === 'absurdos').length, total_curva: unicos.filter((a) => a.destino === 'curva').length, meses: meses.length, diretas: diretas.length, atas: (d.atas || []).length, contratos: contratos.length, meses_itens: Object.keys(d.itens || {}).length, escala_nao_bate: escala.nao_bate, escala_sem_vencedor: escala.sem_vencedor }
 }
 
-module.exports = { filtrar, pesoNoOrgao, VEZES_PESO, MIN_FATIA, MIN_PESO, foraDaEscala, itensDoPncp, chaveItem, unidadeDe, orgaoConhecido, VEZES_QTD, VEZES_PRECO_ITEM, MIN_ESCALA, LUXO, FUNCAO, RAMOS, NAO_E_COMPRA, VEZES_CURVA, MIN_CURVA, MIN_ABSURDO, LIMITE_DISPENSA, ramosDoNome, ramoDoGasto, combinam, quantidadeDoObjeto, idDe, codigosUnicos, sem, mediana, medianaSem }
+module.exports = { filtrar, absurdoForte, FORTE_ABSURDO, pesoNoOrgao, VEZES_PESO, MIN_FATIA, MIN_PESO, foraDaEscala, itensDoPncp, chaveItem, unidadeDe, orgaoConhecido, VEZES_QTD, VEZES_PRECO_ITEM, MIN_ESCALA, LUXO, FUNCAO, RAMOS, NAO_E_COMPRA, VEZES_CURVA, MIN_CURVA, MIN_ABSURDO, LIMITE_DISPENSA, ramosDoNome, ramoDoGasto, combinam, quantidadeDoObjeto, idDe, codigosUnicos, sem, mediana, medianaSem }

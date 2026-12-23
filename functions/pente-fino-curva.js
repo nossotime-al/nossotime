@@ -57,7 +57,7 @@ function foraDaCurva(pagos, itensMesa, lugar, { agora = Date.now(), antes = {}, 
 
 /**
  * Cruzamento do calendário (dono 22/12): o caso que disparou em dezembro vira "corrida de fim de ano"; o que disparou nos 3 meses
- * antes da eleição do cliente vira "perto da eleição" (pertoDaEleicao(mes) vem da rodada). Os dois são graves. O código do caso
+ * antes da eleição do cliente vira "perto da eleição" (pertoDaEleicao(mes) vem da rodada). A data sozinha não deixa grave (dono 23/12). O código do caso
  * não muda (fica estável entre rodadas) e o critério de antes fica em `criterio`. Um cartão por caso: o mesmo órgão, mês e
  * empresa (ou tipo de gasto) entra uma vez só.
  * @param {{regra: string, orgao?: string, credor?: string, titulo?: string, mes?: string, sinais?: string[], explica?: string, detalhe?: string}[]} itens
@@ -74,7 +74,7 @@ function marcarCalendario(itens, pertoDaEleicao = () => false) {
     const regra = /^\d{4}-12$/.test(mes) ? 'fim_de_ano' : mes && pertoDaEleicao(mes) ? 'eleicao' : null
     if (!regra || !['mes', 'empresa', 'tipo_disparou'].includes(i.regra)) { out.push(i); continue }
     const frase = regra === 'fim_de_ano' ? 'Disparou em dezembro, na corrida de fim de ano. Conferir se o que foi pago foi entregue e se era preciso.' : 'Disparou nos 3 meses antes da eleição. Conferir se o gasto era preciso e se não virou propaganda.'
-    out.push({ ...i, regra, criterio: i.regra, nivel: 'grave', ...(Array.isArray(i.sinais) ? { sinais: [...i.sinais, regra === 'fim_de_ano' ? 'em dezembro (corrida de fim de ano)' : 'nos 3 meses antes da eleição'] } : {}),
+    out.push({ ...i, regra, criterio: i.regra, nivel: i.nivel || 'atencao', ...(Array.isArray(i.sinais) ? { sinais: [...i.sinais, regra === 'fim_de_ano' ? 'em dezembro (corrida de fim de ano)' : 'nos 3 meses antes da eleição'] } : {}),
       ...(i.explica != null ? { explica: `${i.explica} ${frase}` } : {}), ...(i.detalhe != null ? { detalhe: `${i.detalhe} ${frase}` } : {}) })
   }
   return out

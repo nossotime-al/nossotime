@@ -217,6 +217,8 @@ function analisar(compras, vencedores, sancoes, lugar, { agora = Date.now() } = 
     const o = sem(c.objeto)
     const fl = []
     const add = (peso, nivel, nome, texto) => fl.push({ peso: PESO[peso], nivel, nome, texto })
+    // Grave (dono 23/12: "quando o cara vê um processo que está lá grave, ele é realmente grave"): vem só dos 13 sinais
+    // (pente-fino-sinais.js marcarGrave). Fora deles, só o que já é decisão de fora: empresa proibida de contratar e decisão do TCE.
     // alertas que já vêm prontos (contratos e pagamentos do portal do próprio cliente: pente-fino-portal.js)
     for (const f of c.extra || []) fl.push({ peso: f.peso, nivel: f.nivel, nome: f.nome, texto: f.texto })
     const ano = Number(c.dia.slice(0, 4))
@@ -224,15 +226,15 @@ function analisar(compras, vencedores, sancoes, lugar, { agora = Date.now() } = 
     const perto = eleicao && c.dia >= new Date(Date.parse(eleicao) - 92 * 864e5).toISOString().slice(0, 10) && c.dia <= eleicao
     const vc = vencedores[chave(c.id)] || null
     // 1) valor fora do normal (erro de cadastro): compra acima de R$ 1 bi, ou item com preço unitário absurdo
-    if (v >= 1e9) add('valor_errado', 'grave', 'Valor fora do normal', `Publicado com ${reais(v)}. Para o tipo de serviço parece erro de cadastro no PNCP, mas é o número que o cidadão e os órgãos de controle veem: precisa ser corrigido e conferido.`)
-    else if (vc) for (const it of (vc.itens || []).slice(0, 4)) if (it.vt > 5e8 && it.q > 100 && it.vt > 50 * Math.max(v, 1)) { add('valor_errado', 'grave', 'Valor fora do normal', `O item ${it.n} está publicado com ${reais(it.vt)} (${Math.round(it.q).toLocaleString('pt-BR')} × ${reais(it.vu)}), muito acima do total da compra (${reais(v)}). Parece erro de digitação: precisa ser corrigido.`); break }
+    if (v >= 1e9) add('valor_errado', 'atencao', 'Valor fora do normal', `Publicado com ${reais(v)}. Para o tipo de serviço parece erro de cadastro no PNCP, mas é o número que o cidadão e os órgãos de controle veem: precisa ser corrigido e conferido.`)
+    else if (vc) for (const it of (vc.itens || []).slice(0, 4)) if (it.vt > 5e8 && it.q > 100 && it.vt > 50 * Math.max(v, 1)) { add('valor_errado', 'atencao', 'Valor fora do normal', `O item ${it.n} está publicado com ${reais(it.vt)} (${Math.round(it.q).toLocaleString('pt-BR')} × ${reais(it.vu)}), muito acima do total da compra (${reais(v)}). Parece erro de digitação: precisa ser corrigido.`); break }
     // 2) shows, festas e patrocínios sem licitação; publicidade
     const direta = [8, 9].includes(c.mod)
     if (direta && FESTA.test(o)) {
-      if (perto) add('show_eleicao', 'grave', 'Show ou patrocínio perto da eleição', `Sem licitação (${c.modalidade.toLowerCase()}), publicado a menos de 3 meses da eleição de ${diaBr(eleicao)}. A Lei 9.504/97 (arts. 73 e 75) limita gastos de promoção nesse período.`)
+      if (perto) add('show_eleicao', 'atencao', 'Show ou patrocínio perto da eleição', `Sem licitação (${c.modalidade.toLowerCase()}), publicado a menos de 3 meses da eleição de ${diaBr(eleicao)}. A Lei 9.504/97 (arts. 73 e 75) limita gastos de promoção nesse período.`)
       else add('show', 'atencao', 'Show, festa ou patrocínio sem licitação', `Contratado por ${c.modalidade.toLowerCase()}${eleicao ? ' em ano de eleição' : ''}. Pedir o público e o retorno medido.`)
     } else if (direta && PUBLI.test(o)) {
-      if (perto) add('publicidade_eleicao', 'grave', 'Publicidade perto da eleição', 'Publicidade de governo é proibida nos 3 meses antes do voto (Lei 9.504/97, art. 73, VI, b).')
+      if (perto) add('publicidade_eleicao', 'atencao', 'Publicidade perto da eleição', 'Publicidade de governo é proibida nos 3 meses antes do voto (Lei 9.504/97, art. 73, VI, b).')
       else add('publicidade', 'atencao', 'Publicidade sem licitação', 'Divulgação contratada sem disputa de preço.')
     }
     // 3) emergência
@@ -247,7 +249,7 @@ function analisar(compras, vencedores, sancoes, lugar, { agora = Date.now() } = 
     if (chamam.length) {
       const lista = chamam.slice(0, 3).map((x) => `${x.it.d} (${reais(x.it.vt)})`).join('; ')
       const prop = chamam.some((x) => x.tipo === 'propaganda')
-      if (prop && perto) add('item_propaganda_eleicao', 'grave', 'Item de propaganda perto da eleição', `Comprou ${lista}. Material de divulgação a menos de 3 meses da eleição (Lei 9.504/97, art. 73, VI, b).`)
+      if (prop && perto) add('item_propaganda_eleicao', 'atencao', 'Item de propaganda perto da eleição', `Comprou ${lista}. Material de divulgação a menos de 3 meses da eleição (Lei 9.504/97, art. 73, VI, b).`)
       else if (prop) add('item_propaganda', 'atencao', 'Item de propaganda ou brinde', `Comprou ${lista}. Pedir para que serve e quem recebe.`)
       else add('item_festa', 'atencao', 'Item de festa ou luxo', `Comprou ${lista}. Não é material do dia a dia do serviço: pedir a justificativa.`)
     }
@@ -289,11 +291,12 @@ function analisar(compras, vencedores, sancoes, lugar, { agora = Date.now() } = 
   for (const [k, g] of grupos) {
     if (g.length < 2) continue
     const soma = g.reduce((t, x) => t + x.valor, 0)
-    if (k.startsWith('emerg')) for (const it of g) it.flags.push({ peso: PESO.emergencia_repetida, nivel: 'grave', nome: 'Emergência repetida', texto: `${g.length} compras de emergência parecidas no mesmo órgão em 12 meses (${reais(soma)} no total). Emergência que volta é falta de planejamento.` })
+    if (k.startsWith('emerg')) for (const it of g) it.flags.push({ peso: PESO.emergencia_repetida, nivel: 'atencao', nome: 'Emergência repetida', texto: `${g.length} compras de emergência parecidas no mesmo órgão em 12 meses (${reais(soma)} no total). Emergência que volta é falta de planejamento.` })
     else {
       const ano = Number(g[0].dia.slice(0, 4))
       const lim = (LIMITE_DISPENSA[ano] || LIMITE_DISPENSA[2026])[/75, ?i$/i.test(g[0].amparo) ? 0 : 1]
-      if (soma > lim) for (const it of g) it.flags.push({ peso: PESO.fracionada, nivel: 'grave', nome: 'Possível compra picada', texto: `${g.length} dispensas parecidas no mesmo órgão somam ${reais(soma)}, acima do limite de ${reais(lim)} da dispensa por valor. Dividir para fugir da licitação é proibido (Lei 14.133, art. 75, §1º).` })
+      // dono 23/12: grave só com 3 compras ou mais e o dobro do limite somado
+      if (soma > lim) for (const it of g) it.flags.push({ peso: PESO.fracionada, nivel: g.length >= portal.PICADA_FORTE.contratos && soma >= portal.PICADA_FORTE.vezes * lim ? 'grave' : 'atencao', nome: 'Possível compra picada', texto: `${g.length} dispensas parecidas no mesmo órgão somam ${reais(soma)}, acima do limite de ${reais(lim)} da dispensa por valor. Dividir para fugir da licitação é proibido (Lei 14.133, art. 75, §1º).` })
     }
   }
   // nota de risco (0 a 100) e o que acompanha cada alerta. O mesmo alerta duas vezes (ex.: 2 empresas punidas) vira um só.
@@ -518,7 +521,7 @@ async function coletarPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agora
   // 6) análise
   const doTce = tce.comprasDoTce(tceL, secretariaDe)
   const itens = analisar([...lista, ...doPortal.compras, ...doTce], { ...vencedores, ...doPortal.vencedores }, sancoes, lugar, { agora })
-  const comAlerta = itens.filter((i) => i.flags.length).sort((a, b) => b.risco - a.risco || b.valor - a.valor)
+  const comAlerta = itens.filter((i) => i.flags.length).sort((a, b) => (b.nivel === 'grave') - (a.nivel === 'grave') || b.risco - a.risco || b.valor - a.valor) // grave nunca fica fora dos 600
   const maiores = itens.filter((i) => !i.flags.length).sort((a, b) => b.valor - a.valor).slice(0, 40)
   const guardar = [...comAlerta.slice(0, 600), ...maiores].map(({ cnpj: _c, ano: _a, seq: _s, estimado: _e, homologado: _h, amparo_txt: _t, ...i }) => i)
   // 6b) Fora da curva pelo portal (mês fora do ritmo, empresa que disparou, empresa nova grande; 2 vezes e R$ 50 mil) e o
@@ -530,7 +533,7 @@ async function coletarPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agora
     return Date.UTC(ano, m - 1, 1) <= dia && Date.UTC(ano, m, 0) >= dia - 92 * 864e5
   }
   const naMesa = portal.empresasComCaso(comAlerta.map((i) => i.fornecedor))
-  const contratoNaMesa = new Set(comAlerta.filter((i) => /^portal-/.test(String(i.id))).map((i) => String(i.id).slice(7)))
+  const contratoNaMesa = new Set(comAlerta.filter((i) => /^portal-/.test(String(i.id))).flatMap((i) => [String(i.id).slice(7), ...(i.juntos || [])]))
   let curva = null
   try {
     const dePagamentos = comAlerta.filter((i) => i.origem === 'pagamentos')
