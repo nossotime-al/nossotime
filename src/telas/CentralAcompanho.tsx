@@ -10,6 +10,7 @@ import type { Item, Membro, Reuniao } from '../lib/modelo'
 import { alternarFixado, darCiente, mudouDesdeVisto, NOME_ESTADO, NOME_TIPO, ordemCentral, textoValor, type CartaoCentral, type Estado, type TipoCentral } from '../lib/central'
 import type { Indicador } from './Metas'
 import { Colocar, Historico, LeitorTela } from './Central'
+import { Paginas, PorCima } from './TelaFixa'
 import './central-arvore.css'
 
 const ICONE: Record<TipoCentral, string> = { dado: 'grafico', item: 'demandas', reuniao: 'reunioes', pente: 'busca', tela: 'painel' }
@@ -26,7 +27,7 @@ export function CentralAcompanho({ aberto, itens, reunioes, ind, ir, podeMetas, 
   const [filtro, setFiltro] = useState<TipoCentral | 'todos'>('todos')
   const todos = Object.values(central)
   const c = aberto ? central[aberto] : undefined
-  if (c) return <Historico c={c} ind={ind.find((i) => i.id === c.ref)} item={itens.find((i) => i.id === c.ref)} reuniao={reunioes.find((r) => r.id === c.ref)} quem={quem} voltar={() => irCartao(null)} ir={ir} podeMetas={podeMetas} />
+  if (c) return <Paginas niveis={2} nome="Páginas do histórico"><Historico c={c} ind={ind.find((i) => i.id === c.ref)} item={itens.find((i) => i.id === c.ref)} reuniao={reunioes.find((r) => r.id === c.ref)} quem={quem} voltar={() => irCartao(null)} ir={ir} podeMetas={podeMetas} /></Paginas>
   const tipos = (Object.keys(PLURAL) as TipoCentral[]).filter((t) => todos.some((x) => x.tipo === t))
   const lista = todos.filter((x) => filtro === 'todos' || x.tipo === filtro)
   const est = (x: CartaoCentral): Estado => x.ultimo?.e ?? 'reg'
@@ -35,7 +36,7 @@ export function CentralAcompanho({ aberto, itens, reunioes, ind, ir, podeMetas, 
   const resto = lista.filter((x) => !x.fixado && !mudouDesdeVisto(x)).sort((a, b) => PESO[est(a)] - PESO[est(b)] || ordemCentral(a, b))
   const grupos = [{ t: 'Mudou agora', l: mudaram }, { t: 'Fixados', l: fixos }, { t: mudaram.length || fixos.length ? 'O resto que acompanho' : 'O que acompanho', l: resto }].filter((g) => g.l.length)
   return (
-    <div className="ca-acomp">
+    <><Paginas niveis={2} ver={mudaram[0]?.id} nome="Páginas do que acompanho"><div className="ca-acomp">
       <div className="ca-acomp-cab">
         <div className="ca-vistas" role="tablist" aria-label="Filtrar">
           {todos.length > 0 && (['todos', ...tipos] as const).map((t) => <button key={t} type="button" role="tab" aria-selected={filtro === t} className={filtro === t ? 'on' : ''} onClick={() => setFiltro(t)}>{t === 'todos' ? 'Tudo' : PLURAL[t]} {t === 'todos' ? todos.length : todos.filter((x) => x.tipo === t).length}</button>)}
@@ -46,8 +47,9 @@ export function CentralAcompanho({ aberto, itens, reunioes, ind, ir, podeMetas, 
       {grupos.map((g) => <section key={g.t} aria-label={g.t}><h2 className="ca-acomp-t">{g.t} <span>{g.l.length}</span></h2><div className="ca-acomp-g">{g.l.map((x) => <Cartao key={x.id} c={x} quem={quem} />)}</div></section>)}
       {todos.length > 0 && <button type="button" className="ca-mais" onClick={() => setAdd(true)}><Icone n="mais" t={20} /><span><b>Escolher mais alguma coisa para acompanhar</b><small>Dado público, comando, monitoramento ou reunião</small></span></button>}
       {todos.filter((x) => x.tipo === 'tela').map((x) => <LeitorTela key={x.id} c={x} />)}
-      {add && <Colocar fechar={() => setAdd(false)} central={central} ind={ind} itens={itens} reunioes={reunioes} quem={quem} />}
-    </div>
+      </div></Paginas>
+      {add && <PorCima><Colocar fechar={() => setAdd(false)} central={central} ind={ind} itens={itens} reunioes={reunioes} quem={quem} /></PorCima>}
+    </>
   )
 }
 

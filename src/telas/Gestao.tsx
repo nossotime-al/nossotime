@@ -12,6 +12,7 @@
  * Os textos não falam em "IA": quem analisa é o Nosso Time. Contas em src/lib/gestao.ts e src/lib/arvore.ts (travas).
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { onValue, ref, update, push } from 'firebase/database'
 import { Icone } from '../icones'
 import { rotaItem, useItensFora } from '../lib/foraDoPlano'
@@ -36,7 +37,9 @@ import { useIndicador } from './banco/dados'
 import { PlanoTela } from './Plano'
 import { entregarArquivo } from '../lib/entregarArquivo'
 import { pdfDaFolha, nomeDoPdf } from '../lib/pdfDaFolha'
+import { Paginas, PorCima, TelaFixa } from './TelaFixa'
 import './gestao.css'
+import './tela-fixa.css'
 
 export type AbaGestao = 'gestao' | 'acompanho' | 'reuniao' | 'relatorios' | 'plano'
 const ABAS: { k: AbaGestao; nome: string }[] = [
@@ -143,7 +146,7 @@ export function SalaGestao({ eu, itens, reunioes, ir, area, podeMetas, nomeOrg, 
   const extras: ExtrasPlano = { projs, ind, metas, promessas, podeMetas, quem: quem(eu) }
   const lendo = planos === null && !sem.usarGuardado
   return (
-    <div className="gs ca" data-tela="central-gestao">
+    <TelaFixa className="gs ca" data-tela="central-gestao">
       <header className="ca-topo">
         <div>
           <h1>{aba === 'acompanho' ? 'O que eu acompanho' : aba === 'reuniao' ? 'Reunião de monitoramento' : aba === 'relatorios' ? 'Relatórios' : aba === 'plano' ? 'Plano do objetivo' : lendo ? 'Lendo a gestão…' : frase.titulo}</h1>
@@ -159,13 +162,15 @@ export function SalaGestao({ eu, itens, reunioes, ir, area, podeMetas, nomeOrg, 
         </div>
       </header>
       {exemplo && aba !== 'plano' && aba !== 'acompanho' && <div className="gs-exemplo-aviso" role="note"><b>EXEMPLO COM DADOS FICTÍCIOS</b><span>Toque nos projetos para ver como funciona. Nada disto é real nem fica guardado. Some quando você criar o primeiro objetivo.</span><button type="button" className="gs-prim" onClick={() => irAba('plano')}>Criar o primeiro objetivo</button></div>}
+      <div className="ca-corpo">
       {aba === 'acompanho' ? <CentralAcompanho eu={eu} aberto={end.cartao} itens={itensUsados} reunioes={reunioes} ind={ind} ir={ir} podeMetas={podeMetas} quem={quem(eu)} escolhendo={escolhendo} setEscolhendo={setEscolhendo} />
         : lendo ? <p className="gs-mut gs-vazio">Carregando…</p>
-        : aba === 'plano' ? <PlanoTela eu={eu} itens={itensUsados} nomeOrg={nomeOrg} ir={ir} embutido extras={extras} membros={membros} topo={topo} />
+        : aba === 'plano' ? <Paginas niveis={2} nome="Páginas do plano"><PlanoTela eu={eu} itens={itensUsados} nomeOrg={nomeOrg} ir={ir} embutido extras={extras} membros={membros} topo={topo} /></Paginas>
         : aba === 'gestao' ? <CentralArvore eu={eu} planos={planosTela} projs={projs} reunioes={reunioes} membros={exemplo ? [] : membros ?? []} ir={ir} extras={extras} respostas={exemplo ? {} : respostas} vista={end.vista} exemplo={exemplo} topo={topo} alvo={frase.alvo?.i.id} pedido={pedido} atendido={() => setPedido(null)} />
         : aba === 'reuniao' ? <CentralReuniao eu={eu} projs={projs} itens={exemplo ? ex!.itens : itensUsados} reunioes={exemplo ? [] : reunioes} membros={exemplo ? [] : membros ?? []} ir={ir} topo={topo} exemplo={exemplo} />
-        : <div inert={exemplo}><Relatorios projs={projs} planos={planosTela} promessas={exemplo ? [] : promessas} nomeOrg={nomeOrg} /></div>}
-    </div>
+        : <Paginas niveis={0} nome="Páginas dos relatórios"><div inert={exemplo}><Relatorios projs={projs} planos={planosTela} promessas={exemplo ? [] : promessas} nomeOrg={nomeOrg} /></div></Paginas>}
+      </div>
+    </TelaFixa>
   )
 }
 
@@ -244,7 +249,7 @@ export function Escolher({ titulo, opcoes, vazio, escolher, tirar, fechar, multi
   const caixa = useRef<HTMLDivElement>(null)
   useEffect(() => { caixa.current?.querySelector('input')?.focus(); const k = (e: KeyboardEvent) => { if (e.key === 'Escape') fechar() }; addEventListener('keydown', k); return () => removeEventListener('keydown', k) }, [fechar])
   return (
-    <div className="gs-fundo" onClick={fechar}>
+    <PorCima><div className="gs-fundo" onClick={fechar}>
       <div className="gs-janela" role="dialog" aria-modal="true" aria-label={titulo} ref={caixa} onClick={(e) => e.stopPropagation()}>
         <div className="gs-cab"><h2>{titulo}</h2><button type="button" className="gs-x" aria-label="Fechar" onClick={fechar}><Icone n="fechar" t={18} /></button></div>
         <input className="gs-campo" placeholder="Procurar" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Procurar" />
@@ -255,7 +260,7 @@ export function Escolher({ titulo, opcoes, vazio, escolher, tirar, fechar, multi
         </div>
         <div className="gs-acoes">{tirar && <button type="button" className="gs-sec" onClick={() => { tirar(); fechar() }}>Desligar</button>}<button type="button" className="gs-prim" onClick={fechar}>{multiplo ? 'Pronto' : 'Fechar'}</button></div>
       </div>
-    </div>
+    </div></PorCima>
   )
 }
 
@@ -467,7 +472,7 @@ export function Riscos({ projs, respostas, eu, membros, ir }: { projs: ProjetoG[
           <span className="gs-mat-y">chance de acontecer ↑</span>
           {[5, 4, 3, 2, 1].map((ch) => [1, 2, 3, 4, 5].map((im) => {
             const aqui = rs.map((r, k) => ({ r, k })).filter(({ r }) => r.chance === ch && r.impacto === im)
-            return <div key={ch + '-' + im} role="gridcell" className={'gs-cel c-' + corDaNota(ch * im)}>{aqui.map(({ r, k }) => <button key={r.x.i.id} type="button" className={'gs-ponto c-' + corDaNota(r.nota)} onClick={() => document.getElementById('gs-r-' + r.x.i.id)?.scrollIntoView({ behavior: 'smooth', block: 'center' })} aria-label={`Risco ${k + 1}: ${r.x.i.titulo}`}>{k + 1}</button>)}</div>
+            return <div key={ch + '-' + im} role="gridcell" className={'gs-cel c-' + corDaNota(ch * im)}>{aqui.map(({ r, k }) => <button key={r.x.i.id} type="button" className={'gs-ponto c-' + corDaNota(r.nota)} onClick={() => { const el = document.getElementById('gs-r-' + r.x.i.id); el?.scrollIntoView({ behavior: 'smooth', block: 'center' }); el?.querySelector('button')?.focus({ preventScroll: true }) }} aria-label={`Risco ${k + 1}: ${r.x.i.titulo}`}>{k + 1}</button>)}</div>
           }))}
           <span className="gs-mat-x">estrago no plano →</span>
         </div>
@@ -594,7 +599,7 @@ function Relatorios({ projs, planos, promessas, nomeOrg }: { projs: ProjetoG[]; 
         </div>
       </section>
       {/* a folha que vira PDF: texto do Nosso Time, sem cores do tema (papel branco) */}
-      <div className="gs-folha-fora" aria-hidden="true">
+      {createPortal(<div className="gs-folha-fora" aria-hidden="true">
         <div className="gs-folha" ref={folha}>
           <header><small>NOSSO TIME · {nomeOrg.toUpperCase()}</small><h1>Relatório da gestão</h1><p>{data(agora)}</p></header>
           <section><p>{fraseSituacao(projs, decisoesDeHoje(projs, agora))}</p></section>
@@ -604,7 +609,7 @@ function Relatorios({ projs, planos, promessas, nomeOrg }: { projs: ProjetoG[]; 
           {secoes.includes('dinheiro') && <section><h2>Dinheiro</h2>{projs.filter((x) => x.orc || x.lei || x.conv).map((x) => <p key={x.i.id}><b>{x.i.titulo}</b>: {x.orc ? `orçamento previsto ${reais(x.orc)}` : 'sem orçamento previsto'}{x.lei ? `; lei: ${x.lei.acao}` : ''}{x.conv ? `; convênio ${x.conv.numero}` : ''}.</p>)}</section>}
           {secoes.includes('promessas') && <section><h2>Promessas da gestão</h2>{promessas.length ? promessas.map((p) => { const l = lerPromessa(p, projs); return <p key={p.id}>“{p.texto}” ({p.fonte}): {l.pct != null ? `${l.pct}% entregue` : 'nenhum projeto ligado'}.</p> }) : <p>Nenhuma promessa cadastrada.</p>}</section>}
         </div>
-      </div>
+      </div>, document.body)}
     </div>
   )
 }

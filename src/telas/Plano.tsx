@@ -56,7 +56,7 @@ function Proposta({ p, eu, membros, topo, voltar }: { p: TPlano; eu: Membro; mem
   const pessoas = usePessoas(eu, membros, topo)
   const [quem, setQuem] = useState<string[]>([])
   const alto = useRef<HTMLElement>(null)
-  const irPara = (x: 'plano' | 'quem') => { setPasso(x); setErro(''); requestAnimationFrame(() => alto.current?.scrollIntoView({ block: 'start' })) }
+  const irPara = (x: 'plano' | 'quem') => { setPasso(x); setErro(''); requestAnimationFrame(() => { alto.current?.scrollIntoView({ block: 'start' }); alto.current?.dispatchEvent(new Event('pg-inicio', { bubbles: true })) }) }
   const escolherQuem = () => { setQuem((q) => (q.length === total ? q : progs.flatMap((x) => x.projetos.map((y) => sugerirPessoa(y.responsavel, pessoas))))); irPara('quem') }
   const faltam = quem.filter((x) => !x).length, unica = [...new Set(quem.filter(Boolean))]
   const aprovar = async () => {

@@ -24,6 +24,7 @@ import {
 import { fmt, contaMeta, type Indicador } from './Metas'
 import { Dinheiro, IndicadorObjetivo, PainelProjeto, QuadroProjetos, Riscos, Territorio, type ExtrasPlano } from './Gestao'
 import { EscolherResponsavel } from './Responsaveis'
+import { Paginas, useTelaFixa } from './TelaFixa'
 import './central-arvore.css'
 
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
@@ -88,7 +89,7 @@ export function CentralArvore({ eu, planos, projs, reunioes, membros, ir, extras
             {VISTAS.map((v) => <button key={v.k} type="button" role="tab" aria-selected={vista === v.k} className={vista === v.k ? 'on' : ''} onClick={() => irVista(v.k)}>{v.k === 'secretarias' && !topo ? 'Responsáveis' : v.nome}</button>)}
           </div>
           {filtro !== 'todos' && <p className="ca-filtro">Mostrando só os projetos {filtro === 'ritmo' ? 'no ritmo' : filtro === 'atrasando' ? 'atrasando' : 'atrasados'}.<button type="button" className="gs-link" onClick={() => setFiltro('todos')}>Ver todos</button></p>}
-          <div className="ca-vista">
+          <div className="ca-vista"><Paginas key={vista} niveis={2} ver={obj?.p.id ?? x?.i.id} nome="Páginas da lista">
             {vista === 'arvore' ? <Arvore arv={arv} vistos={vistos} filtrando={filtro !== 'todos'} selP={x?.i.id} selO={obj?.p.id} escolher={escolher} escolherObj={escolherObj} />
               : vista === 'cronograma' ? <Cronograma arv={arv} vistos={vistos} sel={x?.i.id} escolher={escolher} />
               : vista === 'quadro' ? <QuadroProjetos projs={vistos} sel={x?.i.id ?? null} escolher={escolher} />
@@ -97,12 +98,12 @@ export function CentralArvore({ eu, planos, projs, reunioes, membros, ir, extras
               : vista === 'metas' ? <MesAMes arv={arv} extras={extras} escolherObj={escolherObj} ir={ir} />
               : vista === 'dinheiro' ? <div inert={exemplo}><Dinheiro projs={projs} planos={planos} eu={eu} ir={ir} /></div>
               : <div inert={exemplo}><Riscos projs={projs} respostas={respostas} eu={eu} membros={membros} ir={ir} /></div>}
-          </div>
+          </Paginas></div>
         </section>
         <div className="ca-dir" ref={lado}>
-          {obj ? <PainelObjetivo key={obj.p.id} o={obj} extras={extras} ir={ir} escolher={escolher} exemplo={exemplo} />
+          <Paginas key={obj?.p.id ?? x?.i.id} niveis={3} nome="Páginas do projeto">{obj ? <PainelObjetivo key={obj.p.id} o={obj} extras={extras} ir={ir} escolher={escolher} exemplo={exemplo} />
             : x ? <PainelDoProjeto key={x.i.id} x={x} irmaos={projs.filter((y) => y.plano.id === x.plano.id)} eu={eu} membros={membros} extras={extras} resposta={respostas[x.i.id]} ir={ir} exemplo={exemplo} />
-            : <section className="gs-card"><p className="gs-mut">Toque num projeto para ver tudo dele aqui.</p></section>}
+            : <section className="gs-card"><p className="gs-mut">Toque num projeto para ver tudo dele aqui.</p></section>}</Paginas>
           <Pergunte projs={exemplo ? [] : projs} reunioes={reunioes} ind={extras.ind} ir={ir} escolher={escolher} escolherObj={escolherObj} exemplo={exemplo} />
         </div>
       </div>
@@ -115,8 +116,9 @@ function Arvore({ arv, vistos, filtrando, selP, selO, escolher, escolherObj }: {
   const ids = new Set(vistos.map((x) => x.i.id))
   // abre sozinho só o objetivo que mais precisa de atenção (e o do projeto escolhido); os outros ficam a um toque
   const [abertos, setAbertos] = useState<Record<string, boolean>>({})
+  const fixa = useTelaFixa() // na tela fixa a lista vira páginas: tudo aberto, para ver sem tocar
   const comSel = arv.find((o) => o.ps.some((x) => x.i.id === selP))?.p.id
-  const aberto = (o: Objetivo, k: number) => abertos[o.p.id] ?? (filtrando || arv.length <= 2 || k === 0 || o.p.id === comSel)
+  const aberto = (o: Objetivo, k: number) => abertos[o.p.id] ?? (filtrando || arv.length <= 2 || (fixa && vistos.length <= 40) || k === 0 || o.p.id === comSel)
   const lista = arv.filter((o) => !filtrando || o.ps.some((x) => ids.has(x.i.id)))
   if (!lista.length) return <p className="gs-mut gs-vazio">Nenhum projeto aqui agora.</p>
   return (
@@ -279,7 +281,7 @@ function PainelDoProjeto({ x, irmaos, eu, membros, extras, resposta, ir, exemplo
   }
   const alternar = (c: Caixa) => setCaixa(caixa === c ? null : c)
   return (
-    <section className="gs-card ca-proj" aria-label="Projeto escolhido">
+    <section className={'gs-card ca-proj' + (caixa || fazendo ? ' ca-abriu' : '') + (fazendo ? ' ca-fazendo' : '')} aria-label="Projeto escolhido">
       <div className="ca-proj-cab">
         <div><h2>{x.i.titulo}</h2><p className="gs-mut">{x.l.feito}% feito, devia estar em {x.l.previsto}% · {x.i.responsavel_nome || 'sem responsável'}</p></div>
         <button type="button" className={'gs-sec' + (naCentral?.fixado ? ' on' : '')} aria-pressed={Boolean(naCentral?.fixado)} disabled={exemplo} onClick={fixar} title="Guarda no alto da aba Acompanho"><Icone n="fixar" t={15} />{naCentral?.fixado ? 'Fixado' : 'Fixar'}</button>

@@ -1,0 +1,115 @@
+/* Central inteira na tela, sem rolar (dono 23/12). Só entra com .ca-fixa (tela grande, ver TelaFixa.tsx). */
+.ca-fora { width: 100% }
+.ca-corpo { display: contents }
+html .app .conteudo.conteudo-cheio:has(.ca-fixa) { padding-bottom: 0; overflow: hidden; overflow: clip }
+.gs.ca.ca-fixa { display: flex; flex-direction: column; gap: 12px; max-width: none; padding: 0; overflow: hidden; overflow: clip; box-sizing: border-box }
+.ca-fixa > * { flex: none; min-width: 0 }
+.ca-fixa > .ca-corpo { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 12px }
+
+
+
+/* páginas: o que passa da altura vira a coluna seguinte, e cada coluna é uma página */
+.pg { height: 100%; min-height: 0; min-width: 0; display: flex; flex-direction: column }
+.pg-janela { flex: 1 1 0; min-height: 0; overflow: hidden; overflow: clip }
+.pg-cols { --pg-m: 4px; height: 100%; box-sizing: border-box; padding: 3px var(--pg-m); column-count: 1; column-fill: auto; column-gap: calc(var(--pg-m) * 2); transition: transform .35s ease }
+.pg-cols :is(button, .pl-kpis, .pl-alerta, .ct-num, article, li, form, img, svg, h2, h3, p, .ca-no, .ca-quatro, .ca-fases, .gs-lig, .ca-linha, .gs-risco, .gs-relat, .ct-ev, .pl-linha-l, .pl-prop-l) { break-inside: avoid }
+.pg-cols :is(h2, h3, .ca-no.n1:has([aria-expanded='true']), .ca-no.n2, .ca-cron-o, .pl-prog, .gs-rot) { break-after: avoid }
+.pg-nav { flex: none; display: none; align-items: center; justify-content: center; gap: 4px; padding-top: 6px; font-size: 13.5px; font-weight: 700; color: var(--suave) }
+.pg[data-varias='sim'] > .pg-nav { display: flex }
+.pg-nav span { min-width: 58px; text-align: center; font-variant-numeric: tabular-nums }
+.pg-nav button { width: 32px; height: 30px; padding: 0; border: 1px solid var(--linha); border-radius: 9px; background: var(--chip); color: var(--texto); display: grid; place-items: center; cursor: pointer } .pg-nav button:hover { border-color: var(--acento) }
+
+/* alto */
+.ca-fixa .ca-topo { flex-wrap: nowrap; align-items: center; gap: 12px 20px }
+.ca-fixa .ca-topo > div:first-child { flex: 1 1 0 }
+.ca-fixa .ca-topo h1 { font-size: 23px; text-wrap: wrap } .ca-fixa .ca-topo p { font-size: 13.5px; margin-top: 2px; line-height: 1.35 }
+.ca-fixa .ca-topo > .ca-criar { flex: none; flex-wrap: nowrap; margin: 0 } .ca-fixa .ca-criar button { min-height: 38px; font-size: 13.5px; padding: 6px 12px; white-space: nowrap }
+.ca-fixa .ca-topo .gs-abas { flex: none } .ca-fixa .ca-topo .gs-abas button { padding: 8px 12px; font-size: 13.5px }
+.ca-fixa .gs-exemplo-aviso { margin: 0; padding-block: 7px }
+
+/* gestão */
+.ca-fixa .ca-resumo { grid-template-columns: 1.4fr 1fr 1fr 1fr 1.4fr 1.3fr }
+.ca-fixa .ca-resumo button { display: flex; align-items: baseline; gap: 8px; padding: 8px 14px; border-top: 0; border-left: 1px solid var(--linha) } .ca-fixa .ca-resumo button:first-child { border-left: 0 }
+.ca-fixa .ca-duas { grid-template-columns: minmax(0, 1.35fr) minmax(400px, 1fr); grid-template-rows: minmax(0, 1fr); gap: 12px; align-items: stretch }
+.ca-fixa .ca-esq { display: flex; flex-direction: column; min-height: 0; padding: 12px 18px 10px }
+.ca-fixa .ca-esq > * { flex: none } .ca-fixa .ca-esq > .ca-vistas { margin: 8px 0 }
+.ca-fixa .ca-esq > .ca-vista { flex: 1 1 0; min-height: 0; margin: 0 -18px } .ca-fixa .ca-vista .pg-cols { --pg-m: 18px }
+.ca-fixa .ca-dir { display: flex; flex-direction: column; gap: 10px; min-height: 0; position: relative }
+.ca-fixa .ca-dir > .pg { flex: 1 1 0; height: auto; background: var(--cartao); border: 1px solid var(--linha); border-radius: var(--raio); box-shadow: var(--sombra); overflow: hidden; padding: 14px 0 10px }
+.ca-fixa .ca-dir > .pg .pg-cols { --pg-m: 18px }
+.ca-fixa .ca-dir .ca-proj, .ca-fixa .ca-dir .pg-cols > .gs-card { display: block; border: 0; background: none; box-shadow: none; padding: 0; border-radius: 0 }
+.ca-fixa .ca-proj > * + * { margin-top: 12px }
+.ca-fixa .ca-no-b { padding: 8px 0; min-height: 40px } .ca-fixa .ca-no.n1 .ca-no-b { min-height: 44px }
+.pg[data-nivel='1'] .ca-no .ca-no-b { padding: 4px 0; min-height: 33px } .pg[data-nivel='2'] .ca-no .ca-no-b { padding: 1px 0; min-height: 27px; font-size: 13.5px }
+.pg[data-nivel='2'] .ca-leg { padding-top: 6px; font-size: 12px }
+.pg[data-nivel='1'] .ca-cron-l { padding-block: 4px } .pg[data-nivel='2'] .ca-cron-l { padding-block: 1px } .pg[data-nivel='2'] .ca-cron-o { margin-top: 6px }
+.pg[data-nivel='2'] .ca-cron-n { display: flex; gap: 8px; align-items: baseline }
+.pg:is([data-nivel='1'], [data-nivel='2']) .ca-mes-o { padding: 8px 0; gap: 5px } .pg[data-nivel='2'] .ca-mes-c { min-height: 0; padding: 2px 1px } .pg[data-nivel='2'] .ca-mes-c small { display: none }
+/* do lado: aperta antes de virar página */
+.pg:is([data-nivel='1'], [data-nivel='2'], [data-nivel='3']) .ca-foto { display: none }
+.pg:is([data-nivel='1'], [data-nivel='2'], [data-nivel='3']) .ca-proj > * + * { margin-top: 9px }
+.pg:is([data-nivel='1'], [data-nivel='2'], [data-nivel='3']) .ca-pq { font-size: 14px; line-height: 1.4 }
+.pg:is([data-nivel='1'], [data-nivel='2'], [data-nivel='3']) :is(.ca-fase, .ca-fase > div) { min-height: 23px } .pg:is([data-nivel='1'], [data-nivel='2'], [data-nivel='3']) .ca-quatro button { padding: 7px 12px }
+.pg:is([data-nivel='2'], [data-nivel='3']) .ca-quatro { gap: 7px } .pg:is([data-nivel='2'], [data-nivel='3']) .ca-quatro b { font-size: 13px } .pg:is([data-nivel='2'], [data-nivel='3']) .ca-quatro small { font-size: 11.5px }
+.pg:is([data-nivel='2'], [data-nivel='3']) .ca-proj .ca-acoes > * { min-height: 34px; padding-block: 5px }
+/* com um formulário ou detalhe aberto, ele toma o lugar das fases e dos quadros */
+.ca-fixa .ca-proj.ca-abriu :is(.ca-fases, .ca-foto) { display: none } .ca-fixa .ca-proj.ca-fazendo .ca-quatro { display: none }
+.pg[data-nivel='3'] .ca-proj .ca-fases { display: none }
+/* a resposta da busca abre para cima, sem empurrar o resto */
+.ca-fixa .ca-perg { position: relative } .ca-fixa .ca-perg > :not(form) { background: var(--janela, var(--cartao)) }
+.ca-fixa .ca-perg > :is(.ca-perg-l, .ca-resp, p) { position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); margin: 0; padding: 10px; max-height: 380px; overflow: auto; border: 1px solid var(--acento); border-radius: 14px; box-shadow: var(--sombra); z-index: 5 }
+
+/* outras vistas: lado a lado quando couber */
+.ca-fixa .gs-mapa { max-height: 100%; height: 330px }
+
+/* acompanho */
+.ca-fixa .ca-acomp { display: block } .ca-fixa .ca-acomp > :is(.ca-acomp-cab, section) { margin-bottom: 8px } .ca-fixa .ca-acomp-g { display: block; margin: 0 -7px }
+.ca-fixa .ca-acomp-g .ca-cart { display: inline-flex; vertical-align: top; width: calc(25% - 14px); margin: 0 7px 14px; box-sizing: border-box }
+.pg:is([data-nivel='1'], [data-nivel='2']) .ca-mais { display: none }
+.pg[data-nivel='2'] .ca-cart-b { padding: 9px 13px; gap: 4px } .pg[data-nivel='2'] .ca-cart { margin-bottom: 9px } .pg[data-nivel='2'] .ca-cart-v strong { font-size: 19px }
+/* escolher mais: dentro da margem */
+.ca-fixa .ca-acomp > .ca-mais { width: calc(100% - 14px); margin: 6px 7px 0 }
+
+.ca-fixa .ca-acomp > .gs-vazio-c { margin: 8vh 7px 0 }
+/* grupos pequenos ficam lado a lado, na mesma linha */
+.ca-fixa .ca-acomp > section:not(.gs-vazio-c) { display: inline-block; vertical-align: top; box-sizing: border-box; padding: 0 7px; margin-inline: 0; break-inside: avoid } .ca-fixa .ca-acomp { margin: 0 -7px } .ca-fixa .ca-acomp-cab { padding: 0 7px }
+.ca-fixa .ca-acomp > section:has(.ca-cart:nth-child(1)) { width: 25% } .ca-fixa .ca-acomp > section:has(.ca-cart:nth-child(2)) { width: 50% } .ca-fixa .ca-acomp > section:has(.ca-cart:nth-child(3)) { width: 75% } .ca-fixa .ca-acomp > section:has(.ca-cart:nth-child(4)) { display: block; width: 100%; break-inside: auto }
+.ca-fixa .ca-acomp > section:has(.ca-cart:nth-child(1)) .ca-cart { width: calc(100% - 14px) } .ca-fixa .ca-acomp > section:has(.ca-cart:nth-child(2)) .ca-cart { width: calc(50% - 14px) } .ca-fixa .ca-acomp > section:has(.ca-cart:nth-child(3)) .ca-cart { width: calc(100% / 3 - 14px) } .ca-fixa .ca-acomp > section:has(.ca-cart:nth-child(4)) .ca-cart { width: calc(25% - 14px) }
+
+/* reunião */
+.ca-fixa .ca-reun { grid-template-columns: minmax(240px, .8fr) minmax(0, 2fr) minmax(290px, 1fr); grid-template-rows: minmax(0, 1fr); gap: 12px; align-items: stretch }
+.ca-fixa .ca-reun .gs-card { display: flex; flex-direction: column; min-height: 0; padding: 14px 16px } .ca-fixa .ca-reun .gs-card > * { flex: none } .ca-fixa .ca-reun .gs-card > :is(.pg, .cabe) { flex: 1 1 0; height: auto !important; min-height: 0 }
+.ca-fixa .ca-reun-p .pg { margin: 8px -8px } .ca-fixa .ca-reun-p ol { margin: 0; display: block } .ca-fixa .ca-reun-p li + li { margin-top: 3px }
+.pg:is([data-nivel='1'], [data-nivel='2']) .ca-reun-p li button, .ca-reun-p .pg:is([data-nivel='1'], [data-nivel='2']) li button { padding: 5px 8px }
+.ca-fixa .ca-reun-d { grid-column: auto; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1.15fr) minmax(0, 1fr); gap: 12px; min-height: 0; align-items: stretch }
+.ca-fixa .ca-reun-n { margin-top: 10px } .ca-fixa .ca-reun-topo { margin-bottom: 8px } .ca-fixa .ca-decidir { margin-top: 8px; gap: 6px } .ca-fixa .ca-decidir :is(textarea, select, input) { padding: 7px 9px; resize: none }
+
+/* janelas por cima, no mesmo tamanho de letra */
+:is(.ca-fixa, .ca-por-cima) .gs-janela { max-height: calc(86vh / var(--z)) }
+@media (prefers-reduced-motion: reduce) { .pg-cols { transition: none } }
+.ca-fixa .ca-corpo > * { flex: none; min-width: 0 } .ca-fixa .ca-corpo > :is(.pg, .ca-duas, .ca-reun) { flex: 1 1 0; min-height: 0 }
+:is(.ca-fixa, .ca-por-cima) .ct-janela { max-height: calc(86vh / var(--z)) }
+.ca-fixa .pl-lado { position: static }
+
+/* quadro que continua na página seguinte mantém a borda dos dois lados, para não parecer cortado */
+.pg-cols :is(.gs-card, .pl-painel, .gs-qcol, .ct-card) { -webkit-box-decoration-break: clone; box-decoration-break: clone }
+/* árvore e cronograma: a situação fica em uma linha só */
+.ca-fixa .ca-no-b { grid-template-columns: minmax(0, 1fr) clamp(90px, 20cqw, 150px) 152px } .ca-fixa .ca-no-b em, .ca-fixa .ca-resumo b { white-space: nowrap } .ca-fixa .ca-no-b .ca-barra { grid-area: auto } .ca-fixa .ca-no-b { gap: 0 14px }
+.ca-fixa .ca-com-seta { grid-template-columns: 18px minmax(0, 1fr) clamp(90px, 20cqw, 150px) 152px }
+.ca-fixa .ca-cron-l { grid-template-columns: minmax(130px, 42%) minmax(0, 1fr) } .pg[data-nivel='2'] .ca-cron-n { justify-content: space-between } .pg[data-nivel='2'] .ca-cron-n small { white-space: nowrap }
+/* riscos: o que fazer fica na mesma linha da resposta */
+.pg:is([data-nivel='1'], [data-nivel='2']) .gs-risco { padding: 7px 0 }
+.pg:is([data-nivel='1'], [data-nivel='2']) .gs-risco > div { display: flex; flex-wrap: wrap; align-items: center; gap: 1px 14px } .pg:is([data-nivel='1'], [data-nivel='2']) .gs-risco > div > :is(b, small, form) { flex: 1 1 100%; margin: 0 } .pg:is([data-nivel='1'], [data-nivel='2']) .gs-risco :is(.gs-resp, .gs-acoes) { margin: 0 }
+/* histórico de um cartão: o gráfico cede altura para os números */
+.ca-fixa .pg:is([data-nivel='1'], [data-nivel='2']) .ct-graf { max-height: 240px }
+.pg:is([data-nivel='1'], [data-nivel='2']) .ct-ev { padding: 6px 0 } .pg[data-nivel='2'] .ct-num > div { padding: 6px 10px } .pg[data-nivel='2'] .ct-num b { font-size: 16px }
+.pg-cols .ct-num > div { break-inside: avoid }
+/* plano do objetivo */
+.pg:is([data-nivel='1'], [data-nivel='2']) .pl-kpi { padding: 7px 12px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 9px } .pg:is([data-nivel='1'], [data-nivel='2']) .pl-kpi b { font-size: 19px } .pg:is([data-nivel='1'], [data-nivel='2']) .pl-linha-l { min-height: 42px }
+.pg[data-nivel='2'] .pl-linha-l { min-height: 36px } .pg:is([data-nivel='1'], [data-nivel='2']) .pl-alerta { padding-block: 7px } .pg:is([data-nivel='1'], [data-nivel='2']) .pl-cab h1 { font-size: 19px; margin: 0 } .pg[data-nivel='2'] .pl-kpi > span { display: none }
+/* decisões da reunião: a situação ao lado, para caber mais de uma */
+.ca-fixa .ca-reun-d .ca-dec { margin: 0; padding: 7px 0; flex-direction: row; align-items: center; justify-content: space-between; gap: 10px } .ca-fixa .ca-reun-d .ca-dec em { flex: none; max-width: 42%; text-align: right; font-size: 12.5px } .ca-fixa .ca-reun-d .ca-dec b { font-size: 13.5px }
+.ca-fixa .ca-decidir textarea { height: 38px } .ca-fixa .ca-reun-d .pg-nav { padding-top: 2px } .ca-fixa .ca-reun-d h2 + .gs-mut { margin: 2px 0 0 }
+.ca-fixa .pl { padding: 0; max-width: none } .pg[data-nivel='1'] :is(.pl, .pl-com-painel > div) { gap: 10px } .pg[data-nivel='2'] :is(.pl, .pl-com-painel > div) { gap: 7px } .pg[data-nivel='2'] .pl-painel { padding: 10px 14px }
+.pg[data-nivel='2'] .gs-din-l { padding-block: 5px }
+.ca-por-cima { position: relative; z-index: 950 } /* a página da Central fica em 900 (conteudo-cheio) */

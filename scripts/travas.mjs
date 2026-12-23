@@ -2421,5 +2421,17 @@ await import('../src/chamada/trava.mjs')
   trava('Menu do topo: Suporte com ícone de linha, sem emoji', /<Icone n="suporte" t=\{20\} \/>Suporte</.test(app) && !/💬/.test(app) && /suporte: '/.test(ler('src/icones.tsx')))
 }
 
+// 23/12 (dono): "eu não tenho que estar subindo ou descendo nada. Se o gestor quiser ter essa tela no telão, ele tem que ter isso fixo".
+{
+  const tf = ler('src/telas/TelaFixa.tsx'), css = ler('src/telas/tela-fixa.css'), g = ler('src/telas/Gestao.tsx'), arv = ler('src/telas/CentralArvore.tsx'), ac = ler('src/telas/CentralAcompanho.tsx'), re = ler('src/telas/CentralReuniao.tsx'), pl = ler('src/telas/Plano.tsx')
+  trava('Central: em tela grande ocupa a janela inteira e a página não rola', /<TelaFixa className="gs ca" data-tela="central-gestao">/.test(g) && /min-width: 1000px\) and \(min-height: 520px/.test(tf)
+    && /\.conteudo\.conteudo-cheio:has\(\.ca-fixa\) \{[^}]*overflow: clip/.test(css) && /\.gs\.ca\.ca-fixa \{[^}]*overflow: clip/.test(css) && /innerHeight \/ r - /.test(tf))
+  trava('Central: o que não cabe vira páginas, em toda aba (nada rola nem fica cortado)', /<Paginas [^>]*><PlanoTela /.test(g) && /<Paginas [^>]*><div inert=\{exemplo\}><Relatorios /.test(g) && (arv.match(/<Paginas /g) ?? []).length >= 2 && (ac.match(/<Paginas /g) ?? []).length >= 2 && (re.match(/<Paginas /g) ?? []).length >= 3
+    && /pg-inicio/.test(pl) && /addEventListener\('pg-inicio'/.test(tf))
+  trava('Central: as páginas não trocam sozinhas enquanto alguém mexe, e dá para parar', /PARADO = 40_000/.test(tf) && /if \(!ocupado\(\)\) setP/.test(tf) && /Parar de trocar sozinho/.test(tf))
+  trava('Central: as janelas de escolha abrem por cima da tela, não atrás', /<PorCima>/.test(g) && /<PorCima>/.test(ac) && Number(css.match(/\.ca-por-cima \{[^}]*z-index: (\d+)/)?.[1]) > Number(ler('src/estilo.css').match(/\.conteudo\.conteudo-cheio \{ position:fixed; inset:0; z-index:(\d+)/)?.[1]))
+  trava('Central: no celular continua a tela comprida de sempre', css.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').filter((l) => /\.(gs|ca|pl|ct)-/.test(l)).every((l) => l.trim() === '.ca-corpo { display: contents }' || /\.ca-fixa|\.pg|\.ca-por-cima|\.ca-fora/.test(l)) && /if \(!fixa\) return className/.test(tf))
+}
+
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')
