@@ -52,12 +52,10 @@ const OP = SITE_CAMPO
 
 const FUSO = 3 * 3600e3 // Maceió: UTC−3, sem horário de verão
 const diaDe = (ms: number) => new Date(ms - FUSO).toISOString().slice(0, 10)
-const horaDe = (ms: number) => new Date(ms - FUSO).getUTCHours()
 const resolvidoNoPrazo = (c: Ch) => (c.resolvido_em ?? 0) <= (c.prazo ?? Infinity)
 const chAberto = (c: Ch) => c.status === 'aberto' || c.status === 'andamento'
 const chAtrasado = (c: Ch, agora: number) => chAberto(c) && (c.prazo ?? Infinity) < agora
 const fim = (i: Item) => i.fechamento?.em ?? i.atualizado_em ?? 0
-const siglas = (n: string) => n.replace(/^(secretaria|sec\.?|escola|em|cmei|ubs)\s+(de\s+|municipal\s+)?/i, '').split(/\s+/).filter((p) => p.length > 2 || /^[A-Z]{2,}$/.test(p)).slice(0, 2).map((p) => p[0]).join('').toUpperCase().replace(/^(.)$/, (_, a: string) => a + (n.replace(/[^a-zA-Z]/g, '')[1] ?? '').toUpperCase()) || n.slice(0, 2).toUpperCase()
 function duracao(ms: number) {
   if (!ms) return '—'
   const h = Math.floor(ms / 3600e3), m = Math.round((ms % 3600e3) / 60e3)
