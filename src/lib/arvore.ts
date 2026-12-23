@@ -42,10 +42,12 @@ export function montarArvore(planos: Plano[], projs: ProjetoG[]): Objetivo[] {
 }
 
 /* ------------------------------------------------------------------ por que está assim e o que acontece se nada mudar */
-export const ultimaNovidade = (x: ProjetoG) => Math.max(x.ini, ...Object.values(x.i.registros ?? {}).filter((r) => r.tipo !== 'cobranca').map((r) => r.em))
-export const diasSemNovidade = (x: ProjetoG, agora = Date.now()) => Math.max(0, Math.floor((agora - ultimaNovidade(x)) / DIA))
+/** O que basta para ler o ritmo de um projeto (a Central usa o projeto inteiro; o aviso antes do atraso, só isto). */
+export type NoRitmo = Pick<ProjetoG, 'i' | 'l' | 'ini'>
+export const ultimaNovidade = (x: NoRitmo) => Math.max(x.ini, ...Object.values(x.i.registros ?? {}).filter((r) => r.tipo !== 'cobranca').map((r) => r.em))
+export const diasSemNovidade = (x: NoRitmo, agora = Date.now()) => Math.max(0, Math.floor((agora - ultimaNovidade(x)) / DIA))
 /** Fase onde o projeto está: a primeira com etapa por fazer. */
-export const faseAtual = (x: ProjetoG) => listaCartoes(x.i.etapas).find((c) => c.etapas.some((e) => !e.feito))
+export const faseAtual = (x: NoRitmo) => listaCartoes(x.i.etapas).find((c) => c.etapas.some((e) => !e.feito))
 export function porQue(x: ProjetoG, agora = Date.now()): { causa: string; seNada: string; e: Estado } {
   const s = situacaoProjeto(x, agora), parado = diasSemNovidade(x, agora), fase = faseAtual(x)
   if (s.t === 'Entregue') return { causa: 'Todas as etapas foram entregues.', seNada: '', e: 'bom' }
@@ -78,7 +80,7 @@ export function fasesNoTempo(x: ProjetoG, agora = Date.now()): FaseT[] {
 }
 
 /** Cobrança já escrita (a pessoa lê, muda se quiser e só então envia). */
-export function cobrancaPronta(x: ProjetoG, agora = Date.now()): string {
+export function cobrancaPronta(x: NoRitmo, agora = Date.now()): string {
   const fase = faseAtual(x), prox = fase?.etapas.find((e) => !e.feito), parado = diasSemNovidade(x, agora)
   const nome = (x.i.responsavel_nome ?? '').split(/[ ,(]/)[0]
   const quadro = `${x.i.titulo} está com ${x.l.feito}% feito e devia estar com ${x.l.previsto}%.`

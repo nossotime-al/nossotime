@@ -7,13 +7,16 @@
  * Dono 21/12 "Incluir as duas": simular "e se" (arrastar o prazo de um projeto e ver o efeito no objetivo na hora, sem
  * gravar até confirmar) e o resumo para a reunião em três frases. Sem nome de cargo fixo: o Nosso Time tem vários clientes.
  */
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icone } from '../icones'
 import { criarItem, montarPlano, registrar } from '../lib/dados'
 import { aprovarPlano, arquivarPlano, escutarPlanos, lerProjeto, resumoPlano, simular, type Plano as TPlano, type ProgramaProposto } from '../lib/plano'
 import { colocarNaCentral } from '../lib/central'
 import { listaCartoes } from '../lib/etapas'
 import type { Item, Membro } from '../lib/modelo'
+import { sugerirPessoa } from '../lib/responsaveis'
+import { rotaItem } from '../lib/foraDoPlano'
+import { SeletorPessoa, usePessoas } from './Responsaveis'
 import { IndicadorObjetivo, ListaProjetos, PainelProjeto, PromessasGestao, QuadroProjetos, type ExtrasPlano } from './Gestao'
 import './plano.css'
 
@@ -41,26 +44,65 @@ function Compositor({ montar, ocupado }: { montar: (objetivo: string, prazo: num
 }
 
 /* --------------------------------------------------------------- proposta para o chefe aprovar */
-function Proposta({ p, eu, voltar }: { p: TPlano; eu: Membro; voltar: () => void }) {
+function Proposta({ p, eu, membros, topo, voltar }: { p: TPlano; eu: Membro; membros: Membro[]; topo: boolean; voltar: () => void }) {
   const [progs, setProgs] = useState<ProgramaProposto[]>(() => p.proposta?.programas ?? [])
   const [ocupado, setOcupado] = useState(false)
   const [erro, setErro] = useState('')
   const total = progs.reduce((s, x) => s + x.projetos.length, 0)
-  const tirar = (a: number, b: number) => setProgs((l) => l.map((x, i) => (i === a ? { ...x, projetos: x.projetos.filter((_, j) => j !== b) } : x)).filter((x) => x.projetos.length))
+  const tirar = (a: number, b: number) => { setQuem([]); setProgs((l) => l.map((x, i) => (i === a ? { ...x, projetos: x.projetos.filter((_, j) => j !== b) } : x)).filter((x) => x.projetos.length)) }
   const renomear = (a: number, b: number, t: string) => setProgs((l) => l.map((x, i) => (i === a ? { ...x, projetos: x.projetos.map((y, j) => (j === b ? { ...y, titulo: t } : y)) } : x)))
+  // dono 23/12: ao aprovar, aparece quem vai cuidar de cada projeto (segundo passo); só então os projetos são criados e a equipe avisada
+  const [passo, setPasso] = useState<'plano' | 'quem'>('plano')
+  const pessoas = usePessoas(eu, membros, topo)
+  const [quem, setQuem] = useState<string[]>([])
+  const alto = useRef<HTMLElement>(null)
+  const irPara = (x: 'plano' | 'quem') => { setPasso(x); setErro(''); requestAnimationFrame(() => alto.current?.scrollIntoView({ block: 'start' })) }
+  const escolherQuem = () => { setQuem((q) => (q.length === total ? q : progs.flatMap((x) => x.projetos.map((y) => sugerirPessoa(y.responsavel, pessoas))))); irPara('quem') }
+  const faltam = quem.filter((x) => !x).length, unica = [...new Set(quem.filter(Boolean))]
   const aprovar = async () => {
     setOcupado(true); setErro('')
     try {
       const lista = progs.map((x) => ({ ...x, projetos: x.projetos.map((y) => ({ ...y, titulo: y.titulo.trim() || 'Projeto' })) }))
-      const ids = await aprovarPlano(p, eu, lista, (titulo, descricao, prazo) => criarItem(eu, { tipo: 'comando', nivel: 'normal', formato: 'monitoramento', titulo, descricao, prazo }, [], []))
+      const ids = await aprovarPlano(p, eu, lista, async (titulo, descricao, prazo, k) => {
+        // chefe de outra pasta: o projeto nasce lá, para ele marcar as etapas (a Central do topo lê de volta)
+        const m = pessoas.find((x) => x.id === quem[k]), org = m?.org
+        const id = await criarItem(eu, { tipo: 'comando', nivel: 'normal', formato: 'monitoramento', titulo, descricao, prazo, responsaveis: quem[k] ? [quem[k]] : [] }, m ? [m] : [], [], org)
+        return { id, org }
+      })
       // cada projeto entra na Central de quem aprovou, pelo mesmo "Colocar na central" (nada de função repetida)
       const nomes = lista.flatMap((x) => x.projetos.map((y) => y.titulo))
-      ids.forEach((id, k) => colocarNaCentral({ tipo: 'item', ref: id, nome: nomes[k], origem: 'Plano da gestão' }, { v: 0, txt: '0%', e: 'bom' }, eu.nome))
+      ids.forEach((id, k) => !pessoas.find((x) => x.id === quem[k])?.org && colocarNaCentral({ tipo: 'item', ref: id, nome: nomes[k], origem: 'Plano da gestão' }, { v: 0, txt: '0%', e: 'bom' }, eu.nome))
       voltar()
     } catch (x) { setErro((x as Error).message || 'Não deu para aprovar agora.') } finally { setOcupado(false) }
   }
+  if (passo === 'quem') {
+    let k = -1
+    return (
+      <section className="pl-prop" aria-label="Responsáveis pelos projetos" ref={alto}>
+        <div className="pl-alerta pl-neutro"><Icone n="pessoa" t={18} /><div><b>Quem vai cuidar de cada projeto?</b><span>A pessoa recebe o projeto no celular e no WhatsApp, marca as etapas com texto ou foto e responde quando o Nosso Time perguntar.</span></div></div>
+        {!pessoas.length && <p className="pl-mut">Ainda não há outras pessoas da equipe cadastradas aqui. Você pode cuidar do projeto ou escolher depois.</p>}
+        {progs.map((pr, a) => (
+          <div key={a} className="pl-painel">
+            <p className="pl-rot">{pr.nome}</p>
+            {pr.projetos.map((j, b) => { k++; const n = k; return (
+              <div key={b} className="pl-quem">
+                <div><b>{j.titulo}</b><span className="pl-mut">{dataCurta(j.inicio)} a {dataCurta(j.fim)}{j.responsavel ? ` · sugestão: ${j.responsavel}` : ''}</span></div>
+                <SeletorPessoa eu={eu} pessoas={pessoas} valor={quem[n] ?? ''} rotulo={`Responsável por ${j.titulo}`} trava={ocupado} mudar={(id) => setQuem((q) => q.map((v, i) => (i === n ? id : v)))} />
+              </div>
+            ) })}
+          </div>
+        ))}
+        {faltam > 0 && unica.length === 1 && <button type="button" className="pl-sec pl-todos" disabled={ocupado} onClick={() => setQuem((q) => q.map((v) => v || unica[0]))}>Pôr {unica[0] === eu.id ? 'você' : pessoas.find((m) => m.id === unica[0])?.nome} {faltam === 1 ? 'no que falta' : `nos ${faltam} que faltam`}</button>}
+        {erro && <p className="erro" role="alert">{erro}</p>}
+        <div className="pl-acoes">
+          <button type="button" className={faltam ? 'pl-sec' : 'pl-ir'} onClick={() => void aprovar()} disabled={ocupado} aria-busy={ocupado}>{ocupado ? 'Criando os projetos…' : !faltam ? 'Concluir e avisar a equipe' : faltam === total ? 'Escolher depois e concluir' : `Concluir com ${faltam} sem responsável`}</button>
+          <button type="button" className="pl-sec" onClick={() => irPara('plano')} disabled={ocupado}>Voltar</button>
+        </div>
+      </section>
+    )
+  }
   return (
-    <section className="pl-prop" aria-label="Proposta do plano">
+    <section className="pl-prop" aria-label="Proposta do plano" ref={alto}>
       <div className="pl-alerta pl-neutro"><Icone n="alvo" t={18} /><div><b>Proposta do Nosso Time</b><span>{progs.length} {progs.length === 1 ? 'programa' : 'programas'} · {total} {total === 1 ? 'projeto' : 'projetos'}. Nada vale antes de você aprovar: ajuste o nome ou tire o que não quiser.</span></div></div>
       {progs.map((pr, a) => (
         <div key={a} className="pl-painel">
@@ -80,7 +122,7 @@ function Proposta({ p, eu, voltar }: { p: TPlano; eu: Membro; voltar: () => void
       ))}
       {erro && <p className="erro" role="alert">{erro}</p>}
       <div className="pl-acoes">
-        <button type="button" className="pl-ir" onClick={() => void aprovar()} disabled={!total || ocupado} aria-busy={ocupado}>{ocupado ? 'Criando os projetos…' : `Aprovar o plano (${total} ${total === 1 ? 'projeto' : 'projetos'})`}</button>
+        <button type="button" className="pl-ir" onClick={escolherQuem} disabled={!total || ocupado}>{`Aprovar o plano (${total} ${total === 1 ? 'projeto' : 'projetos'})`}</button>
         <button type="button" className="pl-sec" onClick={() => void arquivarPlano(p).then(voltar)} disabled={ocupado}>Descartar</button>
       </div>
     </section>
@@ -177,10 +219,10 @@ function Valendo({ p, itens, eu, ir, extras }: { p: TPlano; itens: Item[]; eu: M
         <button type="button" className="pl-kpi" onClick={() => document.getElementById('pl-linha')?.scrollIntoView({ behavior: 'smooth' })}><small>FEITO</small><b className="pl-ouro">{media('feito')}%</b><span>devia estar em {media('previsto')}%</span></button>
         <button type="button" className="pl-kpi" onClick={() => document.getElementById('pl-fin')?.scrollIntoView({ behavior: 'smooth' })}><small>ORÇAMENTO PREVISTO</small><b className="pl-acento">{orcTotal ? reais(orcTotal) : '—'}</b><span>soma dos projetos deste objetivo</span></button>
         <button type="button" className="pl-kpi" onClick={() => document.getElementById('pl-linha')?.scrollIntoView({ behavior: 'smooth' })}><small>{simulando ? 'OBJETIVO PRONTO EM' : 'PROJETOS'}</small><b className={simulando ? (sim.folga < 0 ? 'pl-ruim' : 'pl-bom') : ''}>{simulando ? dataCurta(sim.pronto) : projs.length}</b><span>{simulando ? (sim.folga < 0 ? `${-sim.folga} dias depois do prazo` : `${sim.folga} dias de folga`) : `${programas.length} ${programas.length === 1 ? 'programa' : 'programas'}`}</span></button>
-        <button type="button" className="pl-kpi" onClick={() => pior && ir('#item/' + pior.i.id)} disabled={!pior}><small>EM RISCO</small><b className={risco.length ? 'pl-ruim' : 'pl-bom'}>{risco.length}</b><span>{risco.length ? 'atraso previsto' : 'todos no ritmo'}</span></button>
+        <button type="button" className="pl-kpi" onClick={() => pior && ir(rotaItem(pior.i))} disabled={!pior}><small>EM RISCO</small><b className={risco.length ? 'pl-ruim' : 'pl-bom'}>{risco.length}</b><span>{risco.length ? 'atraso previsto' : 'todos no ritmo'}</span></button>
       </div>
       {pior && !simulando && (
-        <button type="button" className="pl-alerta" onClick={() => ir('#item/' + pior.i.id)}>
+        <button type="button" className="pl-alerta" onClick={() => ir(rotaItem(pior.i))}>
           <Icone n="alerta" t={18} />
           <div><b>Risco previsto pelo Nosso Time</b><span>{pior.l.atraso ? `No ritmo de hoje, ${pior.i.titulo} atrasa ${pior.l.atraso} ${pior.l.atraso === 1 ? 'dia' : 'dias'}.` : `${pior.i.titulo} está fora do ritmo.`} Feito {pior.l.feito}%, o previsto para hoje é {pior.l.previsto}%.</span></div>
           <Icone n="seta" t={16} />
@@ -232,7 +274,7 @@ function Valendo({ p, itens, eu, ir, extras }: { p: TPlano; itens: Item[]; eu: M
         {!extras && <section id="pl-fin" className="pl-painel pl-fin" aria-label="Orçamento previsto por projeto">
           <p className="pl-rot">ORÇAMENTO PREVISTO POR PROJETO</p>
           {projs.map((x) => (
-            <button key={x.i.id} type="button" className="pl-fin-l" onClick={() => ir('#item/' + x.i.id)}>
+            <button key={x.i.id} type="button" className="pl-fin-l" onClick={() => ir(rotaItem(x.i))}>
               <b>{x.i.titulo}</b>
               <span className="pl-mut">{x.orc ? reais(x.orc) : 'sem orçamento previsto'} · prazo {dataCurta(prazoDe(x))}</span>
               <span className="pl-trilho2"><span style={{ width: `${orcTotal && x.orc ? Math.round((x.orc / orcTotal) * 100) : 0}%` }} /></span>
@@ -245,7 +287,7 @@ function Valendo({ p, itens, eu, ir, extras }: { p: TPlano; itens: Item[]; eu: M
           <p className="pl-rot">PRÓXIMAS ENTREGAS</p>
           <div className="pl-entregas">
             {proximas.map(({ x, texto }) => (
-              <button key={x.i.id} type="button" className="pl-entrega" onClick={() => ir('#item/' + x.i.id)}>
+              <button key={x.i.id} type="button" className="pl-entrega" onClick={() => ir(rotaItem(x.i))}>
                 <b>{texto}</b><span className="pl-mut">{x.i.titulo}</span>
                 <span className="pl-entrega-p"><span>prazo {dataCurta(x.i.prazo)}</span><span className={'e-' + x.l.e}>{x.l.atraso ? `atrasa ${x.l.atraso} dias` : 'no ritmo'}</span></span>
               </button>
@@ -262,7 +304,7 @@ function Valendo({ p, itens, eu, ir, extras }: { p: TPlano; itens: Item[]; eu: M
 }
 
 /* --------------------------------------------------------------- tela */
-export function PlanoTela({ eu, itens, nomeOrg, ir, embutido, extras }: { eu: Membro; itens: Item[]; nomeOrg: string; ir: (h: string) => void; embutido?: boolean; extras?: ExtrasPlano }) {
+export function PlanoTela({ eu, itens, nomeOrg, ir, embutido, extras, membros = [], topo = false }: { eu: Membro; membros?: Membro[]; topo?: boolean; itens: Item[]; nomeOrg: string; ir: (h: string) => void; embutido?: boolean; extras?: ExtrasPlano }) {
   const [planos, setPlanos] = useState<TPlano[] | null>(null)
   // a Situação da Central abre o objetivo tocado direto aqui
   const [sel, setSel] = useState(() => { try { const v = sessionStorage.getItem('nt-plano-sel') ?? ''; sessionStorage.removeItem('nt-plano-sel'); return v } catch { return '' } })
@@ -301,7 +343,7 @@ export function PlanoTela({ eu, itens, nomeOrg, ir, embutido, extras }: { eu: Me
         )
         : p.estado === 'montando' ? <div className="pl-painel pl-vazio-c"><span className="pl-pulso" aria-hidden="true" /><b>O Nosso Time está montando o plano…</b><span className="pl-mut">Leva menos de um minuto. Pode sair desta tela.</span></div>
         : p.estado === 'erro' ? <div className="pl-painel pl-vazio-c"><b>{p.erro || 'Não deu para montar o plano agora.'}</b><button type="button" className="pl-ir" onClick={() => void montar(p.objetivo, p.prazo, p.id)} disabled={ocupado}>Tentar de novo</button></div>
-        : p.estado === 'proposta' ? <Proposta key={p.id + p.em} p={p} eu={eu} voltar={() => setSel(p.id)} />
+        : p.estado === 'proposta' ? <Proposta key={p.id + p.em} p={p} eu={eu} membros={membros} topo={topo} voltar={() => setSel(p.id)} />
         : <Valendo key={p.id} p={p} itens={itens} eu={eu} ir={ir} extras={extras} />}
     </div>
   )

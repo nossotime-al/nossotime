@@ -126,8 +126,13 @@ export type Registro = {
 }
 
 export type Cobranca = { uid: string; nome: string; assinatura?: string; texto: string; em: number; n: number; para: Record<string, string>; vistas?: Record<string, { nome: string; em: number; resposta?: string }>; reenviada?: number }
+export type RespostaPergunta = { uid: string; nome: string; em: number; tipo: 'sim' | 'nao' | 'problema'; para?: number; texto?: string }
+export type PerguntaProjeto = { em: number; dias: number; para: Record<string, string>; etapa?: { c: string; e: string; texto: string }; resposta?: RespostaPergunta }
+export type PreviaAtraso = { em: number; atraso: number; feito: number; previsto: number; para: string; vista?: number }
 export type Item = {
   id: string
+  /** Só na tela, nunca gravado: projeto do Plano que mora em outra secretaria (src/lib/foraDoPlano.ts). */
+  org?: string
   tipo: 'comando' | 'chamado'
   nivel: Nivel
   formato: Formato
@@ -171,6 +176,9 @@ export type Item = {
   fechamento?: { uid: string; nome: string; em: number; texto: string; anexos?: Anexo[] }
   rejeicao?: { uid: string; nome: string; em: number; texto: string }
   ultima_cobranca?: number
+  /** Central (dono 23/12): pergunta ao responsável do projeto parado e aviso ao chefe antes do atraso (src/lib/pergunta.ts). Só o robô cria. */
+  pergunta?: PerguntaProjeto
+  previa?: PreviaAtraso
   /** Cobrança séria (dono, 06/12): cada cobrança com para quem foi e quando cada um viu/respondeu. */
   cobrancas?: Record<string, Cobranca>
   cancelamento?: { uid: string; nome: string; em: number; texto: string }

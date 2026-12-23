@@ -16,7 +16,8 @@ async function whatsappDoAviso(inst, org, uid, aviso) {
   if (process.env.WHATSAPP_LIGADO !== '1') return
   const { whatsapp } = require('./alertas')
   let detalhes = String(aviso.texto || '')
-  if (aviso.item) {
+  // aviso curto (pergunta do projeto, 23/12): o texto já diz tudo, sem nível, prazo e descrição
+  if (aviso.item && !aviso.curto) {
     const it = (await admin.database().ref(`instituicoes/${inst}/orgaos/${org}/itens/${aviso.item}`).get()).val()
     if (it) {
       const prazo = it.prazo ? new Date(it.prazo).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' }) : ''

@@ -31,6 +31,7 @@ import { Caixa } from './telas/Caixa'
 import { SinoNotificacoes, useNotificacoes } from './telas/Notificacoes'
 import { JanelaCiencia } from './telas/Ciencia'
 import { JanelaCobranca } from './telas/Cobranca'
+import { JanelaPergunta } from './telas/PerguntaProjeto'
 import { marcarNotifLida, novidadesPorCartao } from './lib/notificacoes'
 import { NovoItem } from './telas/NovoItem'
 import { FaixaVoltaAnalise } from './telas/AnaliseIA'
@@ -392,6 +393,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
       {/* B2-04: ciência dos comandos do chefe (Modelo B, sem travar; volta ao abrir de novo) */}
       {!espelho && <JanelaCiencia eu={eu} itens={itens} membros={membros} ir={ir} />}
       {!espelho && <JanelaCobranca eu={eu} itens={itens} ir={ir} />}
+      {!espelho && <JanelaPergunta eu={eu} itens={itens} ir={ir} />}
       {bloqueioAberto && <BloqueioTela fechar={() => setBloqueioAberto(false)} />}
       {suporteAberto && <Suporte fechar={() => setSuporteAberto(false)} nome={eu.nome} app="Nosso Time" orgao={ORG} />}
       <CamadaChamada />

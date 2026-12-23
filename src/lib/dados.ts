@@ -10,7 +10,7 @@ import { erroFerias, type Ferias } from './ferias'
 import { devolver, type Guardado } from './arquivo'
 import { CORES_ASSUNTO, MAX_ASSUNTOS_ITEM, erroNomeAssunto, idsDoItem, limparNome, type Assunto, type CorAssunto } from './assuntos'
 import { contaEtapas, listaCartoes, MIN_PROVA, provaValida, type EtapaV, type Etapas, type Feito } from './etapas'
-import { assinatura, chefeDoRadar, rotuloRadar, ehGabinetePrefeito, ehResponsavel, responsaveisDe, temResponsavel, type Anexo, type Cobranca, type Diligencia, type Item, type Membro, type Registro, type Reuniao, par } from './modelo'
+import { assinatura, chefeDoRadar, rotuloRadar, ehGabinetePrefeito, ehResponsavel, responsaveisDe, temResponsavel, type Anexo, type Cobranca, type Diligencia, type Item, type Membro, type Registro, type RespostaPergunta, type Reuniao, par } from './modelo'
 
 /* ---------------------------------------------------------------- escutas */
 const comId = <T,>(v: unknown): T[] => Object.entries((v ?? {}) as Record<string, object>).map(([id, x]) => ({ ...x, id }) as T)
@@ -109,7 +109,7 @@ export async function criarItem(eu: Membro, dados: NovoItem, destinos: Membro[],
   return id
 }
 
-export async function registrar(item: Item, eu: Membro, r: Omit<Registro, 'uid' | 'nome' | 'em'>, extra: Record<string, unknown> = {}, org?: string) {
+export async function registrar(item: Item, eu: Membro, r: Omit<Registro, 'uid' | 'nome' | 'em'>, extra: Record<string, unknown> = {}, org: string | undefined = item.org) {
   const k = push(noDe(org, 'itens', item.id, 'registros')).key!
   // sugestão 10: mexer num cartão guardado traz o histórico de volta na mesma gravação (se não der para ler, a marca fica)
   const volta = item.arquivado ? await lerArquivo(item.id, org).then((g) => (g ? devolver(item, g) : {}), () => ({})) : {}
@@ -243,7 +243,7 @@ function pctDepois(item: Item, mudar: (e: Etapas) => void) {
   return contaEtapas(e).pct
 }
 /** Conclui uma etapa com a prova: texto de pelo menos MIN_PROVA letras ou foto. */
-export async function concluirEtapa(item: Item, eu: Membro, et: EtapaV, texto: string, fotos: File[], local?: Local) {
+export async function concluirEtapa(item: Item, eu: Membro, et: EtapaV, texto: string, fotos: File[], local?: Local, extra: Record<string, unknown> = {}) {
   const t = texto.trim()
   if (!provaValida({ texto: t, anexos: fotos.length ? [{ url: 'x', nome: 'x', tipo: 'x' }] : undefined }))
     throw new Error(`Para concluir a etapa, escreva o que foi feito (pelo menos ${MIN_PROVA} letras) ou anexe uma foto.`)
@@ -252,9 +252,37 @@ export async function concluirEtapa(item: Item, eu: Membro, et: EtapaV, texto: s
   const caminhoEt = `etapas/cartoes/${et.cartao}/etapas/${et.id}`
   const pct = pctDepois(item, (e) => { const x = e.cartoes?.[et.cartao]?.etapas?.[et.id]; if (x) x.feito = feito })
   await registrar(item, eu, { tipo: 'etapa', pct, texto: `${et.texto}${t ? ': ' + t : ''}`, anexos, local }, {
-    [`${caminhoEt}/feito`]: feito, progresso: pct, status: item.status === 'aberto' ? 'andamento' : item.status,
+    [`${caminhoEt}/feito`]: feito, progresso: pct, status: item.status === 'aberto' ? 'andamento' : item.status, ...extra,
   })
 }
+/** Central (dono 23/12): resposta de um toque à pergunta do projeto parado. Atualiza o projeto, fica no histórico e avisa o chefe. */
+export async function responderPergunta(item: Item, eu: Membro, r: { tipo: 'sim' | 'nao' | 'problema'; texto?: string; fotos?: File[]; para?: number }) {
+  const p = item.pergunta, texto = (r.texto ?? '').trim(), fotos = r.fotos ?? []
+  if (!p) return
+  const resposta: RespostaPergunta = limpo({ uid: eu.id, nome: eu.nome, em: Date.now(), tipo: r.tipo, para: r.para, texto: texto || undefined })
+  const extra = { 'pergunta/resposta': resposta }
+  const et = p.etapa && listaCartoes(item.etapas).flatMap((c) => c.etapas).find((e) => e.cartao === p.etapa!.c && e.id === p.etapa!.e)
+  const onde = p.etapa ? `na etapa "${p.etapa.texto}"` : 'no projeto'
+  const andando = { status: item.status === 'aberto' ? 'andamento' : item.status, ...extra }
+  let recado = ''
+  if (r.tipo === 'nao') {
+    if (!r.para || r.para <= Date.now()) throw new Error('Escolha uma data daqui para a frente.')
+    const quando = new Date(r.para).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' })
+    recado = `${p.etapa ? `A etapa "${p.etapa.texto}" ainda não terminou` : 'Sem avanço por enquanto'}. Previsão: ${quando}${r.para > item.prazo ? ', depois do prazo do projeto' : ''}.`
+    await registrar(item, eu, { tipo: 'comentario', texto: recado }, andando)
+  } else {
+    if (!provaValida({ texto, anexos: fotos.length ? [{ url: 'x', nome: 'x', tipo: 'x' }] : undefined })) throw new Error(`Escreva pelo menos ${MIN_PROVA} letras ou mande uma foto.`)
+    if (r.tipo === 'sim' && et) await concluirEtapa(item, eu, et, texto, fotos, undefined, extra)
+    else {
+      const anexos = fotos.length ? await enviarVarios(`itens/${item.id}`, fotos) : undefined
+      await registrar(item, eu, { tipo: r.tipo === 'sim' ? 'entrega' : 'comentario', texto: r.tipo === 'sim' ? texto || 'Foto do avanço' : `Problema ${onde}: ${texto || 'veja a foto'}`, anexos }, andando)
+    }
+    recado = r.tipo === 'sim' ? `${p.etapa ? `Terminou a etapa "${p.etapa.texto}"` : 'O projeto andou'}${texto ? `: ${texto}` : '.'}` : `Tem um problema ${onde}: ${texto || 'veja a foto'}`
+  }
+  if (item.criador !== eu.id) void avisar(item.criador, `${r.tipo === 'problema' ? 'Problema' : 'Resposta da equipe'}: ${item.titulo}`, `${eu.nome}: ${recado}`, item.id, r.tipo === 'problema')
+}
+/** O chefe viu o aviso antes do atraso (com ou sem cobrança): não volta a abrir. */
+export const verPrevia = (item: Item) => update(noDe(item.org, 'itens', item.id), { 'previa/vista': Date.now() })
 /** Desfaz uma etapa concluída (a prova continua no histórico do cartão). */
 export async function desfazerEtapa(item: Item, eu: Membro, et: EtapaV) {
   const pct = pctDepois(item, (e) => { const x = e.cartoes?.[et.cartao]?.etapas?.[et.id]; if (x) delete x.feito })
@@ -321,7 +349,7 @@ export async function concluirParte(item: Item, eu: Membro, texto: string, fotos
   })
 }
 /** Radar do secretário: cobrança escrita de follow-up em item atrasado. */
-export async function cobrar(item: Item, eu: Membro, texto: string, org?: string) {
+export async function cobrar(item: Item, eu: Membro, texto: string, org: string | undefined = item.org) {
   if (!texto.trim()) throw new Error('Escreva a cobrança.')
   // Cobrança séria (dono, 06/12): fica no item com para quem foi; cada um vê uma janela vermelha até dar retorno,
   // e quem cobrou vê a hora em que cada um viu. O celular recebe com prioridade alta e o servidor reenvia em 2 horas.
@@ -427,6 +455,21 @@ export async function repassarItem(item: Item, eu: Membro, de: string, para: Mem
   if (antigo && de !== item.criador) await set(no('caixa', de, item.id), null).catch(() => undefined)
   void avisar(para.id, `Repassado para você: ${item.titulo}`, `${eu.nome}: ${motivo.trim()}`, item.id, item.nivel === 'urgente')
   for (const id of interessados(item, eu)) if (id !== para.id && id !== de) void avisar(id, `Repassado: ${item.titulo}`, `${antigo?.nome ?? ''} → ${para.nome}`, item.id)
+}
+
+/** Plano da gestão (dono 23/12): escolhe quem cuida de um projeto que ainda não tem responsável. A pessoa entra no projeto e é avisada. */
+export async function definirResponsavel(item: Item, eu: Membro, m: Membro) {
+  const agora = Date.now(), c = (...p: string[]) => caminhoDe(item.org, 'itens', item.id, ...p)
+  const mud: Record<string, unknown> = {
+    [c('responsaveis')]: { [m.id]: m.nome }, [c('responsavel')]: m.id, [c('responsavel_nome')]: m.nome, [c('atualizado_em')]: agora,
+    [c('registros', push(no('x')).key!)]: { uid: eu.id, nome: eu.nome, em: agora, tipo: 'repasse', texto: `Responsável pelo projeto: ${m.nome}` },
+  }
+  if (m.id !== eu.id) {
+    if (!item.participantes?.[m.id]) mud[c('participantes', m.id)] = { nome: m.nome, papel: 'destino', adicionado_por: eu.id, em: agora }
+    mud[caminhoDe(item.org, 'caixa', m.id, item.id)] = agora
+  }
+  await update(ref(db), mud)
+  if (m.id !== eu.id) void avisar(m.id, `Você é o responsável: ${item.titulo}`, `${eu.nome} escolheu você. Abra o projeto e marque cada etapa concluída.`, item.id, false, undefined, item.org)
 }
 
 /** Quero Monitorar (Núcleo): acompanha o item e recebe os avisos dele, mesmo sem ter criado. */
