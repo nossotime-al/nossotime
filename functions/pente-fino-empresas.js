@@ -9,6 +9,7 @@
 const crypto = require('crypto')
 const FONTES = ['https://brasilapi.com.br/api/cnpj/v1/', 'https://minhareceita.org/']
 const VALE = 90 * 864e5
+const TENTA_DE_NOVO = 20 * 3600e3 // cadastro que não abriu espera e deixa a vez para o próximo
 const MIN_CONTRATO = 1e6
 const IDADE_MINIMA = 24 // meses
 const VEZES_CAPITAL = 10
@@ -25,36 +26,42 @@ function matrizDe(cnpj) {
   return `${base}${a}${digito(`${base}${a}`)}`
 }
 
+/** O cadastro, 'nada' (todas as fontes responderam que o CNPJ não existe) ou null (não abriu agora). */
 async function lerCnpj(cnpj, buscar) {
+  let naoAchou = 0
   for (const f of FONTES) {
     try {
       const r = await buscar(f + cnpj, { headers: { Accept: 'application/json', 'User-Agent': 'Mozilla/5.0 (painel de gestao)' }, signal: AbortSignal.timeout(20e3) })
       const j = r.ok ? await r.json() : null
       if (j && j.razao_social) return j
+      if (r.status === 404 || r.status === 400) naoAchou++
     } catch { /* tenta a próxima fonte */ }
   }
-  return null
+  return naoAchou === FONTES.length ? 'nada' : null
 }
 
 /** Lê o cadastro das empresas que faltam no cache, dentro do prazo e do limite da rodada; o que não der fica para a próxima. */
-async function coletarEmpresas(cnpjs, { buscar = fetch, cache = {}, agora = Date.now(), ate = Infinity, maximo = 200 } = {}) {
+async function coletarEmpresas(cnpjs, { buscar = fetch, cache = {}, agora = Date.now(), ate = Infinity, maximo = 400 } = {}) {
   const out = { ...cache }
   let lidos = 0, falhas = 0
   for (const cnpj of new Set(cnpjs)) {
-    if (!/^\d{14}$/.test(cnpj) || (out[cnpj] && agora - out[cnpj].em < VALE)) continue
+    if (!/^\d{14}$/.test(cnpj) || (out[cnpj] && agora - out[cnpj].em < (out[cnpj].falhou ? TENTA_DE_NOVO : VALE))) continue
     if (lidos >= maximo || falhas >= 5 || Date.now() > ate) break
     const j = await lerCnpj(cnpj, buscar)
-    if (!j) { falhas++; continue }
+    // dono 23/12: 5 CNPJs que nunca abrem no começo da fila paravam a leitura do Estado inteiro (0 lidas em toda rodada)
+    if (j === 'nada') { out[cnpj] = { em: agora, nada: true }; continue }
+    if (!j) { falhas++; if (!out[cnpj] || out[cnpj].falhou) out[cnpj] = { em: agora, falhou: true }; continue }
     falhas = 0; lidos++
     const matriz = matrizDe(cnpj)
-    const m = cnpj === matriz ? j : await lerCnpj(matriz, buscar)
+    const lida = cnpj === matriz ? j : await lerCnpj(matriz, buscar)
+    const m = lida === 'nada' ? null : lida
     out[cnpj] = {
       em: agora, nome: String(j.razao_social).slice(0, 120), aberta: (m && m.data_inicio_atividade) || null, capital: Number(j.capital_social) || 0,
       situacao: String(j.descricao_situacao_cadastral || ''), situacao_em: j.data_situacao_cadastral || '',
       socios: (j.qsa || []).filter((s) => s.nome_socio).map((s) => codigo(`${s.nome_socio}|${s.cnpj_cpf_do_socio || ''}`)),
     }
   }
-  return { empresas: out, lidos }
+  return { empresas: out, lidos, guardadas: Object.values(out).filter((e) => !e.nada && !e.falhou).length, nao_abriram: Object.values(out).filter((e) => e.falhou).length }
 }
 
 /**
@@ -67,7 +74,7 @@ function sinaisDasEmpresas(contratos, empresas) {
   const donos = new Map()
   for (const c of contratos) {
     const e = empresas[c.cnpj]
-    if (!e) continue
+    if (!e || e.nada || e.falhou) continue
     const dia = String(c.dia || '').slice(0, 10)
     if (c.valor >= MIN_CONTRATO && c.valor < 1e9) {
       const idade = e.aberta && dia ? (Date.parse(dia) - Date.parse(e.aberta)) / MES : null

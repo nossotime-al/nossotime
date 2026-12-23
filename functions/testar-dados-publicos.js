@@ -3354,7 +3354,8 @@ teste('pente-fino, portal do próprio cliente (21/12): contratos e pagamentos vi
   ok(nomes(de('SEM CONTRATO')).includes('Pago sem contrato publicado no portal'), 'pago a empresa sem contrato no portal vira alerta')
   ok(!/so_abriu/.test(require('fs').readFileSync(__dirname + '/pente-fino-portal.js', 'utf8')), 'Estado não fica mais só no "abriu": a leitura do portal de AL está ligada (dono 21/12)')
   ok(!itens.some((i) => i.objeto.startsWith('Pagamentos a AGENCIA UM BCA')), 'casa "AGENCIA UM BCA PROPAGANDA" com o contrato da "BCA PROPAGANDA"')
-  ok(!de('LIMPEZA ANTIGA'), 'empresa com contrato antigo não é acusada de "sem contrato"')
+  // dono 23/12 ("Estamos falhando"): antes ficava calada; agora aparece de olho, dizendo que o contrato achado já acabou
+  ok(de('LIMPEZA ANTIGA') && !JSON.stringify(de('LIMPEZA ANTIGA')).includes('Pago sem contrato publicado'), 'empresa com contrato antigo não é acusada de "sem contrato"')
   ok(!de('Folha de Pagamento') && !de('EQUATORIAL'), 'folha e conta de luz não entram como compra')
   ok(vencedores['portal-1'] && vencedores['portal-1'].res[0].cnpj === '03598189000235', 'CNPJ do contrato vai para a checagem de empresas punidas')
   const v1 = pt.vigia({ ok: false, nome: 'Portal AL', link: 'x', erro: 'fechado', tentado_em: 200 }, { fechado_desde: 100, lido_em: 50 })
@@ -4177,7 +4178,7 @@ teste('pente-fino: sinais de coisa errada (dono 23/12): atraso descontado, repet
   const { compras, vencedores } = pt.comprasDoPortal(portal, lugar, { agora })
   const f = (re) => compras.filter((c) => c.origem === 'pagamentos' && re.test(c.fornecedor)).flatMap((c) => c.extra)
   ok(f(/^VENCIDA/).some((x) => x.nome === 'Contrato vencido e ainda recebendo') && f(/INSTITUTO/).some((x) => x.nome === 'Contrato vencido e ainda recebendo'), 'vencido em fev/2026 e recebendo até julho: empresa e instituto')
-  ok(!f(/VELHA/).length, 'contrato mais velho que dez/2025, sozinho, não acusa')
+  ok(f(/VELHA/).map((x) => x.nome).join() === 'Só tem contrato que já acabou' && f(/VELHA/)[0].nivel === 'atencao' && !f(/VELHA/)[0].tipo, 'contrato que acabou antes de dez/2025: de olho, nunca grave sozinho')
   ok(f(/^ANTES/).some((x) => x.nome === 'Recebeu antes do contrato') && !f(/^ANTES/).some((x) => /vencido/.test(x.nome)), 'recebeu antes do primeiro contrato')
   ok(f(/APRESSADA/).some((x) => x.nome === 'Contrato quase todo pago antes da hora'), 'contrato 100% pago com um quarto do prazo')
   ok(f(/DOBROU/).some((x) => x.nome === 'Pago acima do contrato' && x.nivel === 'grave'), 'contrato de 10 milhões e já recebeu 20: grave (exemplo do dono)')
@@ -4194,7 +4195,27 @@ teste('pente-fino: sinais de coisa errada (dono 23/12): atraso descontado, repet
   ok(c2.length === 1 && c2[0].extra.some((x) => x.nome === 'Pagamento fora do ritmo') && c2[0].extra.some((x) => x.nivel === 'grave'), 'sem contrato e fora do ritmo: um caso só na Mesa, grave')
   const naMesa = pf.analisar(c2, {}, {}, lugar, { agora })
   ok(!cv.foraDaCurva(p2.pagos, naMesa, lugar, { agora, sinais: s2 }).itens.some((i) => i.grupo === 'empresa') && cv.foraDaCurva(p2.pagos, [], lugar, { agora, sinais: s2 }).itens.some((i) => i.grupo === 'empresa'), 'não se repete no Fora da curva')
+  // dono 23/12 ("mais de 9 mil pagamentos e só tem isso errado?"): o que ficava calado agora aparece, sem virar grave à toa
+  const so = (credor, l) => pt.comprasDoPortal({ ...portal, contratos: [], antigos: [], pagos: monta(serie(credor, l)) }, lugar, { agora }).compras.flatMap((c) => c.extra)
+  const q = 150e3
+  ok(so('MENOR SERVICOS LTDA', [q, q, q]).some((x) => /^Pago sem contrato/.test(x.nome) && x.nivel === 'atencao' && !x.tipo), 'R$ 450 mil sem contrato: de olho (o piso era R$ 1 mi)')
+  ok(!so('MIUDA SERVICOS LTDA', [q]).length, 'abaixo de R$ 200 mil continua fora')
+  ok(so('INSTITUTO DO BEM', [M, M]).map((x) => x.nome).join() === 'Recebe sem contrato publicado' && !so('INSTITUTO DO BEM', [q, q, q]).length, 'instituto com R$ 1 mi ou mais sem contrato: de olho')
+  ok(!so('ALUGUEL SOCIAL - CPF', [M, M]).length && !so('INSS', [M, M]).length && !so('FOLHA DE PAGAMENTO', [M, M]).length, 'ajuda social, INSS e folha não são acusados')
+  ok(pf.MAX_CASOS >= 2500, 'a tela recebe todos os casos, não só 600')
+  { const z = {}, rs = { set: (k, v) => { z[k] = v; return rs }, type: () => rs, send: (b) => { z.b = b }, json: (b) => { z.j = b } }
+    pf.mandar({ get: () => 'gzip, br' }, rs, { a: 1 })
+    ok(z['Content-Encoding'] === 'gzip' && JSON.parse(require('zlib').gunzipSync(z.b)).a === 1, 'resposta grande vai comprimida')
+    pf.mandar({ get: () => '' }, rs, { a: 2 }); ok(z.j.a === 2, 'quem não aceita comprimido recebe normal') }
   // cadastro da empresa
+  { const boa = '11111111000191', ruins = Array.from({ length: 5 }, (_, i) => `9999999${i}000100`)
+    const busca = (st) => async (u) => ({ ok: u.endsWith(boa), status: u.endsWith(boa) ? 200 : st, json: async () => ({ razao_social: 'BOA', qsa: [] }) })
+    const a = await em.coletarEmpresas([...ruins, boa], { buscar: busca(404), agora })
+    ok(a.lidos === 1 && a.guardadas === 1, 'CNPJ que não existe no começo da fila não para a leitura dos outros (Estado, 0 lidas em toda rodada)')
+    const b1 = await em.coletarEmpresas([...ruins, boa], { buscar: busca(500), agora })
+    ok(b1.lidos === 0 && b1.nao_abriram === 5, 'fonte fora do ar: para depois de 5')
+    const b2 = await em.coletarEmpresas([...ruins, boa], { buscar: busca(500), agora: agora + 36e5, cache: b1.empresas })
+    ok(b2.lidos === 1 && !em.sinaisDasEmpresas([{ cnpj: ruins[0], id: 'x', nome: 'x', valor: 9e6, dia: '2026-01-01' }], b2.empresas).length, 'na rodada seguinte os que falharam esperam e a fila anda') }
   ok(em.matrizDe('03598189000235') === '03598189000154' && em.matrizDe('00000000000272') === '00000000000191', 'CNPJ da matriz com os dígitos certos')
   const base = { razao_social: 'NOVA LTDA', data_inicio_atividade: '2025-06-01', capital_social: 10000, descricao_situacao_cadastral: 'ATIVA', data_situacao_cadastral: '2025-06-01', qsa: [{ nome_socio: 'Fulano', cnpj_cpf_do_socio: '***1***' }] }
   const cad = { '11111111000191': base, '22222222000191': { ...base, razao_social: 'OUTRA LTDA', data_inicio_atividade: '2000-01-01', capital_social: 9e9 }, '33333333000191': { ...base, razao_social: 'FECHADA LTDA', data_inicio_atividade: '2000-01-01', qsa: [], capital_social: 9e9, descricao_situacao_cadastral: 'BAIXADA', data_situacao_cadastral: '2026-03-01' } }

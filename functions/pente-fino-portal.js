@@ -538,6 +538,23 @@ function sinaisDasDatas(x, lista, antigosDela, { agora, soDatas }) {
   return out
 }
 
+const PISO_DESPESA = 200e3
+const AJUDA_SOCIAL = /aluguel social|auxilio|bolsa|beneficiari/
+/**
+ * Dois casos que o filtro deixava passar calado (dono 23/12: "Estamos falhando"). São atenção, sem "tipo": nunca formam um grave,
+ * porque o portal não mostra aditivo nem todo convênio.
+ */
+function contratoCalado(x, { contratado, compra, antigos, onde }) {
+  if (contratado > 0) return null
+  if (antigos.length) {
+    if (antigos.some((c) => !c.fim)) return null
+    const fim = antigos.map((c) => String(c.fim).slice(0, 10)).sort().pop()
+    return { peso: 20, nivel: 'atencao', nome: 'Só tem contrato que já acabou', texto: `O último contrato achado acabou em ${fim.split('-').reverse().join('/')}, e foram pagos ${reais(x.valor)} desde dezembro de 2025. Pedir o aditivo ou o contrato novo.` }
+  }
+  if (compra) return null // empresa sem contrato já tem o alerta próprio
+  return { peso: 20, nivel: 'atencao', nome: 'Recebe sem contrato publicado', texto: `${reais(x.valor)} pagos desde dezembro de 2025, e nenhum contrato aparece ${onde}. Pode ser convênio, credenciamento ou concessão: pedir o documento que autoriza o pagamento.` }
+}
+
 /**
  * Vira os contratos e pagamentos do portal em "compras" no formato do pente-fino (analisar() de pente-fino.js
  * completa nota, necessidade, impacto e empresa punida). Os alertas próprios do portal vão em extra.
@@ -710,19 +727,24 @@ function comprasDoPortal(portal, lugar, { eleicao = null, contratadosPncp = [], 
     const temContrato = contratado > 0 || temAntigo
     const semContratoNoOrgao = temContrato && orgaosDela() && orgaosDela().length ? [...x.pares.values()].filter((p) => p.valor >= 200e3 && !FORA_DO_EXECUTIVO.test(sem(p.ug)) && !comContrato(p.ug)) : []
     const ramos = emTudo.get(k)
-    const grande = x.valor >= 1e6 && !temAntigo
+    // dono 23/12 ("Estamos falhando"): o piso das despesas caiu de R$ 1 mi para R$ 200 mil; abaixo de R$ 1 mi entra como atenção e não soma para o grave
+    const grande = x.valor >= PISO_DESPESA && !temAntigo
+    const menor = x.valor < 1e6
+    // antes ficavam calados: quem só tem contrato que já acabou, e instituto, associação ou consórcio sem nenhum contrato publicado
+    const calado = x.valor >= 1e6 && !sinaisMod.ORGAO_OU_FOLHA.test(n) && !NAO_COMPRA.test(n) && !AJUDA_SOCIAL.test(n) ? contratoCalado(x, { contratado, compra, antigos: antigosDela(), onde }) : null
     const datas = sinaisDasDatas(x, chavesDe().flatMap((ck) => contratosK.get(ck) || []), antigosDela(), { agora, soDatas: !chavesDe().some((ck) => semOrgao.has(ck)) })
-    if (!datas.length && (!compra || (!grande && !x.picada.length && !semContratoNoOrgao.length && !ramos))) continue
+    if (!datas.length && !calado && (!compra || (!grande && !x.picada.length && !semContratoNoOrgao.length && !ramos))) continue
     const ug = [...x.ugs.entries()].sort((a, b) => b[1] - a[1])[0][0]
     if (FORA_DO_EXECUTIVO.test(sem(ug))) continue
     const s = secretariaDe({ unidadeOrgao: { nomeUnidade: ug }, orgaoEntidade: { razaoSocial: ug } })
     const extra = [...datas]
+    if (calado && !datas.length) extra.push(calado)
     if (compra && grande) {
-      if (!contratado) extra.push({ tipo: 'contrato', peso: 30, nivel: 'atencao', nome: `Pago sem contrato publicado ${onde.replace(/^no portal, no Diário Oficial nem no PNCP$/, 'em nenhuma fonte')}`, texto: `${reais(x.valor)} pagos desde dezembro de 2025 (${x.n} pagamentos) e nenhum contrato desta empresa aparece ${onde}${portal.conferido ? ` (${portal.conferido})` : portal.fontes_contrato ? ' (12 meses conferidos)' : semPortal ? ' (compras dos últimos 12 meses conferidas)' : ' (contratos de 7 anos conferidos)'}. Pedir o contrato, ata ou credenciamento e conferir se foi publicado (Lei 14.133, art. 94).` })
+      if (!contratado) extra.push({ ...(menor ? {} : { tipo: 'contrato' }), peso: menor ? 15 : 30, nivel: 'atencao', nome: `Pago sem contrato publicado ${onde.replace(/^no portal, no Diário Oficial nem no PNCP$/, 'em nenhuma fonte')}`, texto: `${reais(x.valor)} pagos desde dezembro de 2025 (${x.n} pagamentos) e nenhum contrato desta empresa aparece ${onde}${portal.conferido ? ` (${portal.conferido})` : portal.fontes_contrato ? ' (12 meses conferidos)' : semPortal ? ' (compras dos últimos 12 meses conferidas)' : ' (contratos de 7 anos conferidos)'}. Pedir o contrato, ata ou credenciamento e conferir se foi publicado (Lei 14.133, art. 94).` })
       // dono 23/12: "fechou um contrato de 10 milhões e já recebeu 20 ... não bate": o dobro ou mais é grave; abaixo disso pode ser aditivo
       else if (x.valor > 1.25 * contratado) extra.push({ ...(x.valor >= 2 * contratado && x.valor - contratado >= 1e6 ? { tipo: 'contrato', dobro: true, peso: 40, nivel: 'grave' } : { peso: 12, nivel: 'atencao' }), nome: 'Pago acima do contrato', texto: `${reais(x.valor)} pagos desde dezembro de 2025 contra ${reais(contratado)} nos contratos publicados ${onde} desta empresa. Conferir aditivos e contratos antigos.` })
       // regras novas das despesas (dono 22/12: "o que puder melhorar com a regra nas despesas, melhore"), só com o que o portal mostra
-      extra.push(...regrasDespesa(x, contratado))
+      extra.push(...regrasDespesa(x, contratado).map((f) => { if (!menor || f.nivel === 'grave') return f; const { tipo: _t, ...resto } = f; return resto }))
     } else if (compra && x.picada.length) extra.push(...regrasDespesa(x, contratado).filter((f) => f.nome === COMPRA_PICADA)) // abaixo de R$ 1 mi só a compra picada
     if (compra && semContratoNoOrgao.length) {
       const lista = semContratoNoOrgao.sort((a, b) => b.valor - a.valor).slice(0, 3).map((p) => `${p.ug} pagou ${reais(p.valor)}`).join('; ')

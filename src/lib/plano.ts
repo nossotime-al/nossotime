@@ -28,7 +28,7 @@ export type Plano = {
 }
 export type DadoNoPlano = { nome: string; resumo?: string; em: number }
 /** O que o item guarda do plano. */
-export type NoPlano = { pid: string; programa: string; inicio: number; orcamento?: number; fim_base?: number
+export type NoPlano = { pid: string; programa: string; inicio: number; orcamento?: number; fim_base?: number; pauta?: { em: number; por: string }
   /** Central da gestão: ligações confirmadas pelo chefe (src/lib/gestao.ts) */
   lei?: { acao: string; previsto?: number; confirmado_por?: string; em?: number }; convenio?: { numero: string; objeto?: string; valor?: number; liberado?: number; fim?: string; confirmado_por?: string; em?: number } }
 
