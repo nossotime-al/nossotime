@@ -7,8 +7,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Icone } from '../icones'
 import { ORG } from '../lib/firebase'
-import { criarItem, criarReuniao, escutarComandosFora, escutarSecretarias, escutarSecretariosDe, type SecretarioInst } from '../lib/dados'
-import type { Item, Membro, Reuniao } from '../lib/modelo'
+import { criarItem, criarReuniao, mudarReuniao, escutarComandosFora, escutarSecretarias, escutarSecretariosDe, type SecretarioInst } from '../lib/dados'
+import { doCampo, paraCampo, type Item, type Membro, type Reuniao } from '../lib/modelo'
 import { DIA, riscosDe, type ProjetoG } from '../lib/gestao'
 import { cobrancaPronta, diasSemNovidade, ehMonitoramento, fasesNoTempo, lerDecisao, montarPauta, porQue, separarDecisoes, situacaoProjeto } from '../lib/arvore'
 import { Barra, Fases } from './CentralArvore'
@@ -18,6 +18,7 @@ import './central-arvore.css'
 
 const curta = (t: number) => new Date(t).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '')
 const quando = (t: number) => { const d = new Date(t); return `${d.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}, ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` }
+const hora = (t: number) => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
 const isoLocal = (t: number) => new Date(t - new Date(t).getTimezoneOffset() * 6e4).toISOString().slice(0, 10)
 
 type Fora = Item & { org?: string; org_nome?: string }
@@ -32,6 +33,7 @@ export function CentralReuniao({ eu, projs, itens, reunioes, membros, ir, topo, 
   const fixa = useTelaFixa()
   const [k, setK] = useState(0)
   const [tela, setTela] = useState(false)
+  const [data, setData] = useState<string | null>(null)
   const [marcando, setMarcando] = useState(false)
   const [erro, setErro] = useState('')
   // o topo decide com os secretários: eles entram na lista, e o que foi mandado para a pasta deles volta para cá
@@ -46,13 +48,19 @@ export function CentralReuniao({ eu, projs, itens, reunioes, membros, ir, topo, 
   const x = pauta[Math.min(k, pauta.length - 1)]
   const cumpridas = dec.antes.filter((i) => lerDecisao(i, agora).k === 'cumprida').length
   const texto = pauta.map((y, n) => `${n + 1}. ${y.i.titulo}: ${porQue(y).causa} ${porQue(y).seNada}${y.i.responsavel_nome ? ` (responde: ${y.i.responsavel_nome})` : ''}`).join('\n')
+  // o dia e a hora são de quem chama a reunião (dono 23/12 19h30): o campo abre vazio, sem sugestão nossa
   const marcar = async () => {
-    setMarcando(true); setErro('')
+    setErro('')
+    const q = data ? doCampo(data) : NaN
+    if (!(q > Date.now())) { setErro(data ? 'Escolha um dia e uma hora que ainda não passaram.' : 'Escolha o dia e a hora.'); return }
+    setMarcando(true)
     try {
-      const d = new Date(); d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7)); d.setHours(9, 0, 0, 0)
-      await criarReuniao(eu, { assunto: 'Reunião de monitoramento do plano', pauta: `Pauta montada pelo Nosso Time, do mais grave ao menos:\n${texto}`, quando: d.getTime(), local: '', link: '' }, [])
+      if (proxima) await mudarReuniao(proxima.id, { quando: q })
+      else await criarReuniao(eu, { assunto: 'Reunião de monitoramento do plano', pauta: `Pauta montada pelo Nosso Time, do mais grave ao menos:\n${texto}`, quando: q, local: '', link: '' }, [])
+      setData(null)
     } catch (e) { setErro((e as Error).message || 'Não deu para marcar agora.') } finally { setMarcando(false) }
   }
+  const noDia = data ? reunioes.filter((r) => r.status !== 'encerrada' && r.id !== proxima?.id && (r.criador === eu.id || (r.participantes?.[eu.id] && r.participantes[eu.id].status !== 'recusado')) && paraCampo(r.quando).slice(0, 10) === data.slice(0, 10)).sort((a, b) => a.quando - b.quando) : []
   const pessoas = useMemo(() => [...membros.filter((m) => m.ativo && m.id !== eu.id && !m.dono).map((m) => ({ m, org: undefined as string | undefined, r: m.nome })), ...secretarios.filter((m) => m.id !== eu.id).map((m) => ({ m: m as Membro, org: m.org as string | undefined, r: `${m.nome}, ${m.org_nome}` }))], [membros, secretarios, eu.id])
   return (
     <div className="ca-reun" inert={exemplo}>
@@ -61,12 +69,17 @@ export function CentralReuniao({ eu, projs, itens, reunioes, membros, ir, topo, 
         <p className="gs-mut">{proxima ? `Reunião marcada: ${quando(proxima.quando)}.` : 'Do mais grave ao menos.'}</p>
         {!pauta.length && <p className="gs-mut">Nenhum projeto fora do ritmo. Para tratar de um projeto mesmo assim, toque em “Levar à reunião” na aba Gestão.</p>}
         <Paginas niveis={1} ver={x?.i.id} nome="Páginas da pauta"><ol>{pauta.map((y, n) => { const s = situacaoProjeto(y, agora); return <li key={y.i.id}><button type="button" className={y === x ? 'on' : ''} aria-current={y === x ? 'true' : undefined} onClick={() => setK(n)}><i>{n + 1}</i><span><b>{y.i.titulo}</b><small className={'e-' + s.e}>{s.t}{y.i.plano?.pauta && y.i.plano.pauta.em > (ultima?.quando ?? 0) ? `, levado por ${y.i.plano.pauta.por}` : ''}</small></span></button></li> })}</ol></Paginas>
+        {data !== null && <form className="ca-marcar" onSubmit={(e) => { e.preventDefault(); void marcar() }}>
+          <label>Dia e hora<input type="datetime-local" value={data} min={paraCampo(agora)} onChange={(e) => { setData(e.target.value); setErro('') }} autoFocus required /></label>
+          {noDia.length > 0 && <p className="gs-mut">Nesse dia você já tem: {noDia.map((r) => `${hora(r.quando)}, ${r.assunto}`).join('; ')}.</p>}
+          <div className="ca-acoes"><button className="gs-prim" disabled={marcando} aria-busy={marcando}>{marcando ? 'Salvando…' : proxima ? 'Salvar' : 'Marcar'}</button><button type="button" className="gs-link" onClick={() => { setData(null); setErro('') }}>Cancelar</button></div>
+        </form>}
         {erro && <p className="erro" role="alert">{erro}</p>}
-        <div className="ca-acoes">
-          {proxima ? <button type="button" className="gs-sec" onClick={() => ir('#reuniao/' + proxima.id)}>Abrir a reunião e a ata</button>
-            : <button type="button" className="gs-sec" onClick={() => void marcar()} disabled={marcando || !pauta.length} aria-busy={marcando}>{marcando ? 'Marcando…' : 'Marcar para segunda, 9h'}</button>}
+        {data === null && <div className="ca-acoes">
+          {proxima ? <><button type="button" className="gs-sec" onClick={() => ir('#reuniao/' + proxima.id)}>Abrir a reunião e a ata</button>{proxima.criador === eu.id && proxima.status !== 'ativa' && <button type="button" className="gs-link" onClick={() => setData(paraCampo(proxima.quando))}>Mudar dia e hora</button>}</>
+            : <button type="button" className="gs-sec" onClick={() => setData('')} disabled={!pauta.length}>Marcar reunião</button>}
           {ultima && <button type="button" className="gs-link" onClick={() => ir('#reuniao/' + ultima.id)}>Ata da última, {curta(ultima.quando)}</button>}
-        </div>
+        </div>}
       </section>
       <section className="gs-card ca-reun-a" aria-label="Assunto">
         {x ? <><div className="ca-reun-topo"><span className="gs-mut">Assunto {pauta.indexOf(x) + 1} de {pauta.length}</span><button type="button" className="gs-prim" onClick={() => setTela(true)}><Icone n="tv" t={16} />Apresentar na tela</button></div>

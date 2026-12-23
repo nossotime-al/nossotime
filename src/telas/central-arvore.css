@@ -168,6 +168,7 @@ button.ca-cron-l { cursor: pointer } button.ca-cron-l:hover { background: var(--
 /* Reunião */
 .ca-reun { display: grid; grid-template-columns: minmax(230px, .8fr) minmax(0, 2fr) minmax(280px, 1fr); gap: 16px; align-items: start }
 .ca-reun .gs-card { padding: 18px } .ca-reun .gs-mut { font-size: 13.5px; line-height: 1.45; margin: 5px 0 0 }
+.ca-marcar { display: grid; gap: 10px; margin-top: 10px } .ca-marcar label { display: grid; gap: 5px; font-size: 13.5px; font-weight: 600 } .ca-marcar input { width: 100%; min-width: 0; box-sizing: border-box; font: inherit; font-weight: 400; color: var(--texto); background: var(--chip); border: 1px solid var(--linha); border-radius: 10px; padding: 9px 11px }
 .ca-reun-p ol { list-style: none; margin: 12px -8px; padding: 0; display: grid; gap: 4px }
 .ca-reun-p li button { width: 100%; display: flex; gap: 11px; align-items: flex-start; border: 0; border-radius: 12px; background: transparent; color: var(--texto); font: inherit; text-align: left; padding: 10px; cursor: pointer } .ca-reun-p li button:hover { background: var(--chip) } .ca-reun-p li button.on { background: color-mix(in srgb, var(--acento) 16%, transparent) }
 .ca-reun-p li i { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 13px; font-weight: 700; background: var(--chip) } .ca-reun-p li .on i { background: var(--primario); color: var(--primario-t) }
