@@ -2,6 +2,7 @@ import { mudarPainel, novoId, type ConfigPainel } from './meuPainel'
 import { andamento, atrasado, fechado, percentual, semPct, type Item, type Reuniao } from './modelo'
 import type { Indicador } from '../telas/Metas'
 import { lerProjeto } from './plano'
+import type { NumeroLido } from './leituraDado'
 
 /*
  * Central de monitoramento (dono 21/12, Modelo B: três colunas Péssimo, Regular e Bom).
@@ -23,6 +24,7 @@ export type CartaoCentral = {
   u?: string; casas?: number; sentido?: 'subir' | 'descer'; faixa?: Faixa; entrada?: number | null
   ultimo?: Leitura & { em: number }
   visto?: Leitura & { em: number }
+  /** dado público: página de onde o número veio */ painel?: string
   /** pontos do gráfico (um por mudança de valor) */
   pontos?: { em: number; v: number; e: Estado }[]
   eventos?: EventoCentral[]
@@ -97,6 +99,18 @@ export function lerDado(c: CartaoCentral, i: Indicador | undefined): Leitura {
   const f = c.faixa ?? faixaPadrao(i)
   return { v: i.atual, txt: textoValor(c, i.atual), e: estadoDoValor(i.atual, f, c.sentido ?? i.sentido) }
 }
+
+/**
+ * Dono 23/12: "cada dado que a gente clicar tem que ter a opção pôr na central". Três jeitos de um número se manter em dia:
+ *  - número das Metas: a referência é o id dele, como sempre foi;
+ *  - número com leitura pronta do servidor: "lido:{quadro}:{id}", o vigia do painel lê a leitura nova;
+ *  - qualquer outra linha: "linha:{página}:{linha}", atualiza quando a pessoa abre a página do dado.
+ */
+export const refLido = (quadro: string, id: string) => `lido:${quadro}:${id}`
+export const refLinha = (pagina: string, chave: string) => `linha:${pagina}:${chave}`.slice(0, 200)
+export const partesLido = (r: string) => { const m = /^lido:([^:]+):(.+)$/.exec(r); return m ? { quadro: m[1], id: m[2] } : null }
+const DA_SITUACAO: Record<NumeroLido['situacao'], Estado> = { ruim: 'pes', atencao: 'reg', neutro: 'reg', bom: 'bom' }
+export const lerLido = (n: NumeroLido): Leitura => ({ v: n.valor, txt: n.mostra, e: DA_SITUACAO[n.situacao] })
 
 /* ------------------------------------------------------------------ gravar */
 

@@ -283,7 +283,7 @@ export function IndicadorObjetivo({ p, extras, ir }: { p: TPlano; extras: Extras
       {Object.entries(p.dados ?? {}).length > 0 && <div className="gs-dados" aria-label="Dados públicos ligados">
         {Object.entries(p.dados ?? {}).sort((x, y) => y[1].em - x[1].em).map(([k, d]) => (
           <div key={k} className="gs-dado"><span><b>{d.nome}</b><small>{d.resumo ? `${d.resumo} · ` : ''}ligado em {new Date(d.em).toLocaleDateString('pt-BR')}</small></span>
-            <button type="button" className="gs-link" onClick={() => ir('#dados/' + k)}>Abrir</button>
+            <button type="button" className="gs-link" onClick={() => ir('#dados/' + k.split('__')[0])}>Abrir</button>
             <button type="button" className="gs-link" onClick={() => void tirarDadoDoPlano(p.id, k)}>Tirar</button></div>
         ))}
       </div>}

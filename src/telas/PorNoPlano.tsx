@@ -9,7 +9,7 @@ import { Icone } from '../icones'
  * Liga o quadro dos dados públicos a um objetivo do Plano da própria pasta (escolhe um, ou cria na hora).
  * Usa a mesma janela de escolha do Plano (Escolher), sem função repetida. O pente-fino fica de fora.
  */
-export function PorNoPlano({ fonte, resumo }: { fonte: { id: string; nome: string }; resumo?: string | null }) {
+export function PorNoPlano({ fonte, resumo, classe = 'dp-bt dp-plano' }: { fonte: { id: string; nome: string }; resumo?: string | null; /** dentro do número (dono 23/12) */ classe?: string }) {
   const [aberto, setAberto] = useState(false)
   const [planos, setPlanos] = useState<Plano[]>([])
   const [aviso, setAviso] = useState('')
@@ -22,7 +22,7 @@ export function PorNoPlano({ fonte, resumo }: { fonte: { id: string; nome: strin
     try { const r = await montarPlano(objetivo, Date.now() + 182 * 864e5); await ligar(r.pid) } catch (x) { setAviso((x as Error).message || 'Não deu para criar o objetivo agora.') }
   }
   return <>
-    <button type="button" className="dp-bt dp-plano" onClick={() => { setAviso(''); setAberto(true) }} aria-label={`Pôr no Plano: ${fonte.nome}`}><Icone n="alvo" t={18} /><span>Pôr no Plano</span></button>
+    <button type="button" className={classe} onClick={() => { setAviso(''); setAberto(true) }} aria-label={`Pôr no Plano: ${fonte.nome}`}><Icone n="alvo" t={18} /><span>Pôr no Plano</span></button>
     {aviso && <span className="dp-plano-aviso" role="status">{aviso}</span>}
     {aberto && <Escolher titulo={`Pôr no Plano: ${fonte.nome}`}
       opcoes={planos.filter((p) => p.estado !== 'arquivado').map((p) => ({ id: p.id, t: p.objetivo, s: `até ${new Date(p.prazo).toLocaleDateString('pt-BR')}${p.dados?.[fonte.id] ? ' · já ligado' : ''}`, marcado: Boolean(p.dados?.[fonte.id]) }))}

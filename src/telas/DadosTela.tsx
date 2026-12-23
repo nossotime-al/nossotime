@@ -451,7 +451,6 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
   // Saúde (modelo A, pedido do dono 08/12): cada informação abre em tela cheia só dela
   // dono 21/12: voltando de um comando criado pela análise de um item da Saúde, o item abre de novo
   const [itemSaude, setItemSaude] = useState<string | null>(() => saudeParaReabrir())
-  const primeira = useRef(true)
   // B2-19: o relatório leva o quadro aberto, do jeito que está na tela
   const quadroRef = useRef<HTMLDivElement>(null)
   const atual: string = fonte && FONTES.some((f) => f.id === fonte && !('breve' in f) && vePara(f, area)) ? fonte : 'ibge'
@@ -460,7 +459,8 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
   // dono 23/12: vindo de "Precisa de você hoje", abre o cartão da Saúde e o número certos
   const vindo = useRef<string | null>(null)
   const [numero, setNumero] = useState<string | null>(null)
-  useEffect(() => { if (primeira.current) { primeira.current = false; return } setItemSaude(vindo.current); vindo.current = null }, [atual])
+  const paginaDeAntes = useRef(atual)
+  useEffect(() => { if (paginaDeAntes.current === atual) return; paginaDeAntes.current = atual; setItemSaude(vindo.current); vindo.current = null }, [atual])
   const abrirDaLista = (i: ItemResumo) => { if (i.pagina === atual) setItemSaude(i.abre ?? null); else vindo.current = i.abre ?? null; setNumero(i.id); ir('#dados/' + i.pagina) }
   // dono 22/12: um topo só. O cartão aberto (Saúde aqui; Transferências, Convênios e Benefícios pelo CabecaDado) troca o nome e o Voltar
   const [itemFederal, setItemFederal] = useState<ItemAberto | null>(null)
@@ -608,7 +608,8 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
   const fontesDaLista = FONTES.filter((f) => vePara(f, area))
   const inteligente = !lista && atual !== 'metas' && quem.eu
   const fonteAtual = FONTES.find((f) => f.id === atual)
-  const doTopo = { quadro: quadroLido, nomeQuadro: nomeSaude || nomeFonte, areaQuadro: (fonteAtual && 'areas' in fonteAtual ? fonteAtual.areas[0] : null) as string | null, area, quem: { ...quem, areaDoOrgao }, ir }
+  const doTopo = { quadro: quadroLido, nomeQuadro: nomeSaude || nomeFonte, areaQuadro: (fonteAtual && 'areas' in fonteAtual ? fonteAtual.areas[0] : null) as string | null, area, quem: { ...quem, areaDoOrgao }, ir,
+    destinos: { pagina: atual, plano: Boolean(podePlano || podeMetas), indicadores: () => indicadoresDeMeta(dadosMetas).filter((i) => daPasta(i, area)) } }
   return (
     <CabecaCtx.Provider value={cabeca}>
     <div className="dp-tela dp-toda dp-unica">
