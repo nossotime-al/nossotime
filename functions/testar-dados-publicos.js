@@ -3888,7 +3888,7 @@ teste('gasto do Estado (trava 23/12): portal que corta conexão não derruba a f
   await assert.rejects(m.consultarPorMes(new Date(2026, 0, 1), new Date(2026, 0, 20), ['orgao_descricao'], sempre, [0, 0, 0, 0, 0, 0, 0]), /8 tentativas \(.*UND_ERR_CONNECT_TIMEOUT/, 'erro com o motivo real, sem "só abre do Brasil"')
 })
 
-teste('gasto do Estado (dono 23/12): São Paulo não abre o portal; a página usa o pago por órgão que o computador do dono manda', async () => {
+teste('gasto do Estado (dono 23/12): a coleta não vai mais ao portal; a página usa o pago por órgão que o computador do dono manda', async () => {
   const m = require('./despesa-estado')
   const meses = {
     '2026-01': { em: 1, linhas: [['21000 - SECRETARIA DE ESTADO DA SAÚDE', 'VENCIMENTOS E VANTAGENS FIXAS - PESSOAL CIVIL', 'SALARIO', '100,00'], ['21000 - SECRETARIA DE ESTADO DA SAÚDE', 'MATERIAL DE CONSUMO', 'REMEDIO', 50], ['SECRETARIA DE ESTADO DA EDUCAÇÃO', 'OBRIGAÇÕES PATRONAIS', 'INSS', 10]] },
@@ -3900,9 +3900,11 @@ teste('gasto do Estado (dono 23/12): São Paulo não abre o portal; a página us
   assert.strictEqual(r.orgaos[0].variacao, 100, 'variação só com o mês fechado que existe nos dois anos (jan: 150 contra 75)')
   assert.ok(r.so_pago && r.funcoes.length === 0 && !('empenhado' in r && r.empenhado), 'não inventa empenhado nem área')
   const db = { ref: (c) => ({ get: async () => ({ val: () => (/portal_tipos$/.test(c) ? meses : null) }) }) }
-  const falha = async () => { const e = new Error('fetch failed'); e.cause = { code: 'UND_ERR_CONNECT_TIMEOUT' }; throw e }
-  const x = await m.coletarDespesaEstado({ tipo: 'estado', uf: 'AL', nome: 'Alagoas', codigo: '27' }, { buscar: falha, hoje: new Date(2026, 1, 20), db })
-  assert.ok(x.por_computador && x.total.pago === 200, 'São Paulo falhou: vale o computador do dono')
+  let foiAoPortal = 0
+  const portal = async () => { foiAoPortal++; throw new Error('não devia ir ao portal') }
+  const x = await m.coletarDespesaEstado({ tipo: 'estado', uf: 'AL', nome: 'Alagoas', codigo: '27' }, { buscar: portal, hoje: new Date(2026, 1, 20), db })
+  assert.ok(x.por_computador && x.total.pago === 200, 'a página sai do que o computador do dono mandou')
+  assert.strictEqual(foiAoPortal, 0, 'dono 23/12: a coleta não busca mais o gasto por secretaria no portal')
   assert.match(ler('functions/coleta.js'), /coletarDespesaEstado\(lugar, \{ db \}\)/, 'a coleta passa o banco para a fonte')
 })
 

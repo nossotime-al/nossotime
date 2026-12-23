@@ -196,17 +196,15 @@ async function coletarDespesaEstado(lugar, { buscar = fetch, hoje = new Date(), 
   const ano = fim.getFullYear()
   const ini = new Date(ano, 0, 1)
   const fimAntes = new Date(ano - 1, fim.getMonth(), fim.getMonth() === 1 ? Math.min(fim.getDate(), 28) : fim.getDate())
-  // com o banco (coleta): tenta São Paulo só 2 vezes rápido e, se não abrir, usa o que o computador do dono mandou
-  let ro
-  try {
-    ro = await consultarPorMes(ini, fim, ['orgao_descricao', 'descricao_natureza2', 'descricao_natureza3'], buscar, db ? [3e3] : ESPERAS)
-  } catch (x) {
-    if (!db) throw x
+  // Dono 23/12: "Gasto por secretaria, não bote mais na coleta" — o computador dele já lê o portal. Na coleta (com o banco)
+  // NÃO vai ao portal: só monta a página com o que o robô do computador mandou (leitura no banco, segundos).
+  if (db) {
     const meses = (await db.ref(`pentefino_cache/${INST_COMPUTADOR}/portal_tipos`).get()).val()
     const r = doComputador(meses, lugar, hoje)
-    if (!r) throw new Error(`São Paulo não abre o portal de AL e o robô do computador do dono ainda não mandou os pagamentos de ${ano} (${String(x.message).slice(0, 120)})`)
+    if (!r) throw new Error(`O robô do computador do dono ainda não mandou os pagamentos de ${ano} do portal de AL`)
     return r
   }
+  const ro = await consultarPorMes(ini, fim, ['orgao_descricao', 'descricao_natureza2', 'descricao_natureza3'], buscar)
   const [rf, roAntes] = [
     await consultarPorMes(ini, fim, ['pt_funcao_id__descricao_funcao'], buscar),
     await consultarPorMes(new Date(ano - 1, 0, 1), fimAntes, ['orgao_descricao', 'descricao_natureza2', 'descricao_natureza3'], buscar).catch(() => []),
