@@ -9,7 +9,9 @@ import { Icone } from './icones'
 import { FotoOu } from './lib/fotoPerfil'
 import { seloFerias, type Ferias } from './lib/ferias'
 import { traduzirErro } from './lib/firebase'
-import { semPct, andamento, atrasado, nomeTipo, falta, noRadar, nomesResponsaveis, rotuloItem, percentual, type Anexo, type Item, type Membro } from './lib/modelo'
+import { contaEtapas } from './lib/etapas'
+import { achaPessoa, semAcento } from './lib/achaPessoa'
+import { andamento, atrasado, nomeTipo, falta, noRadar, nomesResponsaveis, rotuloItem, percentual, type Anexo, type Item, type Membro } from './lib/modelo'
 
 export function useAcao() {
   const [erro, setErro] = useState('')
@@ -55,7 +57,7 @@ export function CartaoItem({ i, abrir, novidade, tags }: { i: Item; abrir: () =>
       </span>
       <strong>{i.titulo}</strong>
       <small>{i.criador_assinatura} · {i.status === 'resolvido' || i.status === 'rejeitado' || i.status === 'cancelado' ? 'fechado' : falta(i.prazo)}{i.formato !== 'simples' ? ` · ${andamento(i)}` : ''}</small>
-      {i.formato !== 'simples' && !semPct(i) && <Barra pct={pct} />}
+      {i.formato !== 'simples' && contaEtapas(i.etapas).total > 0 && <Barra pct={pct} />}
       {nomesResponsaveis(i) && <small className="resp-cartao">Responsável: <b>{nomesResponsaveis(i)}</b></small>}
       {noRadar(i) && <span className="radar-faixa"><Icone n="olho" t={14} />No radar do(a) {Object.values(i.radar ?? {}).join(', ')}</span>}
       {novidade && <span className="nt-faixa"><i className="nt-pt" />{novidade}</span>}
@@ -92,7 +94,6 @@ export function EscolherArquivos({ arquivos, mudar, rotulo = 'Anexar foto ou PDF
  * uma etiqueta com X. Setor digitado oferece "todo o setor". Com poucas opções (ex.: responsável entre os marcados),
  * elas aparecem direto como etiquetas para tocar.
  */
-const semAcento = (t: string) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 const cargo = (m: Membro & { org_nome?: string }) => `${m.tipo === 'setor' ? m.setor_nome || 'Servidor(a)' : nomeTipo(m.tipo)}${m.org_nome ? ` · ${m.org_nome}` : ''}`
 /** Nome curto da secretaria para a fileira do chefe: "Secretaria Municipal de Saúde" vira "Saúde". */
 export const secCurta = (n: string) => n.replace(/^secretaria\s+(municipal\s+|de\s+estado\s+)?(de|da|do|das|dos)\s+/i, '').replace(/^secretaria\s+/i, '') || n
@@ -149,15 +150,15 @@ export function TextoComArroba({ valor, mudar, pessoas, placeholder, rows = 3, o
   )
 }
 
-export function EscolherPessoas({ membros, escolhidos, mudar, online, fixos, ferias }: { membros: Membro[]; escolhidos: string[]; mudar: (ids: string[]) => void; online?: Set<string>
-  /** secretários fixos numa fileira curta, para o chefe do topo achar rápido */
-  fixos?: Membro[]
+export function EscolherPessoas({ membros, escolhidos, mudar, online, ferias, soBusca }: { membros: Membro[]; escolhidos: string[]; mudar: (ids: string[]) => void; online?: Set<string>
+  /** dono 23/12 (Criar): sem nomes fixos embaixo; a pessoa só aparece quando é buscada */
+  soBusca?: boolean
   /** sugestão 7: férias do órgão; quem está de férias mostra quem recebe junto */
   ferias?: Record<string, Ferias> }) {
   const [busca, setBusca] = useState('')
   const b = semAcento(busca.trim().replace(/^@/, ''))
   // dono 07/12: sempre com a busca (nome, sobrenome, @usuário ou e-mail); com poucas pessoas, elas também aparecem embaixo
-  const poucos = membros.length <= 6
+  const poucos = !soBusca && membros.length <= 6
   const [porEmail, setPorEmail] = useState<string | null>(null)
   useEffect(() => {
     setPorEmail(null)
@@ -168,18 +169,17 @@ export function EscolherPessoas({ membros, escolhidos, mudar, online, fixos, fer
   }, [busca])
   const alterna = (id: string) => mudar(escolhidos.includes(id) ? escolhidos.filter((x) => x !== id) : [...escolhidos, id])
   const doEmail = porEmail ? membros.filter((m) => m.id === porEmail && !escolhidos.includes(m.id)) : []
-  const achados = doEmail.length ? doEmail : b.length < 2 || busca.includes('@') && !busca.trim().startsWith('@') ? [] : membros.filter((m) => !escolhidos.includes(m.id) && [m.nome, m.usuario ?? '', (m as Membro & { org_nome?: string }).org_nome ?? '', cargo(m)].some((t) => semAcento(t).split(/\s+/).some((p) => p.startsWith(b)) || semAcento(t).includes(b))).slice(0, 8)
+  const achados = doEmail.length ? doEmail : b.length < 2 || busca.includes('@') && !busca.trim().startsWith('@') ? [] : membros.filter((m) => !escolhidos.includes(m.id) && achaPessoa(m, busca, [(m as Membro & { org_nome?: string }).org_nome ?? '', cargo(m)])).slice(0, 8)
   const setores = b.length < 2 ? [] : [...new Set(membros.filter((m) => m.tipo === 'setor' && semAcento(m.setor_nome ?? '').includes(b)).map((m) => m.setor_nome ?? ''))].slice(0, 3)
   const escolher = (ids: string[]) => { mudar([...new Set([...escolhidos, ...ids])]); setBusca('') }
   const sel = escolhidos.map((id) => membros.find((m) => m.id === id)).filter(Boolean) as Membro[]
   return (
     <div className="pessoas pessoas-busca">
-      {fixos && <FileiraSecretarios pessoas={fixos} escolhidos={escolhidos} tocar={(m) => alterna(m.id)} online={online} />}
       {sel.length > 0 && <div className="pb-sel">{sel.map((m) => (
         <span key={m.id} className="pb-chip"><Avatar nome={m.nome} uid={m.id} on={online?.has(m.id)} /><span><b>{m.nome}</b><small>{cargo(m)}</small>{seloFerias(ferias?.[m.id]) && <small className="fe-selo">{seloFerias(ferias?.[m.id])}</small>}</span>
           <button type="button" aria-label={'Tirar ' + m.nome} onClick={() => alterna(m.id)}>×</button></span>))}</div>}
       <>
-        <input className="busca" placeholder="Nome, sobrenome, @usuário ou e-mail" value={busca} onChange={(e) => setBusca(e.target.value)} autoCapitalize="none" />
+        <input className="busca" placeholder="Nome e sobrenome, usuário ou e-mail" value={busca} onChange={(e) => setBusca(e.target.value)} autoCapitalize="none" />
         {(achados.length > 0 || setores.length > 0) && <div className="pb-res">
           {achados.map((m) => (
             <button type="button" key={m.id} className="pb-li" onClick={() => escolher([m.id])}>

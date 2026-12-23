@@ -131,12 +131,12 @@ async function criarItem(inst, org, eu, d, alerta) {
   const k = db().ref('x').push().key
   const item = JSON.parse(JSON.stringify({
     tipo: 'comando', nivel: d.nivel, formato: d.formato, titulo: d.titulo, descricao: d.descricao || undefined, prazo: d.prazo, local: d.local || undefined,
-    ...(d.formato !== 'simples' ? { medida: d.medida } : {}),
+    ...(d.formato !== 'simples' ? { medida: 'pct' } : {}),
     criador: eu.uid, criador_nome: eu.m.nome, criador_assinatura: await assinatura(eu.m, org), criado_em: agora, atualizado_em: agora,
     status: 'aberto', participantes,
     responsaveis: resps.length ? Object.fromEntries(resps.map((m) => [m.id, m.nome])) : undefined,
     responsavel: resps[0] && resps[0].id, responsavel_nome: resps.map((m) => m.nome).join(', ') || undefined,
-    progresso: d.formato === 'simples' || d.medida === 'entrega' ? undefined : 0,
+    progresso: d.formato === 'simples' ? undefined : 0,
     origem: 'whatsapp', alerta: alerta ? { fonte: alerta.fonte, titulo: alerta.titulo } : undefined,
     registros: { [k]: { uid: eu.uid, nome: eu.m.nome, em: agora, tipo: 'comentario', texto: `Criado pelo WhatsApp a partir do alerta: ${alerta ? `${alerta.titulo}. ${alerta.texto || ''} ${alerta.origem || ''}` : ''}`.trim() } },
   }))
@@ -170,7 +170,7 @@ const fimDoDia = (dias) => { const h = new Date(Date.now() - 3 * 36e5); return f
 
 async function perguntar(fone, c) {
   const d = c.d
-  const p = (n) => `${n} de ${d.formato === 'obra' ? 6 : 5} · `
+  const p = (n) => `${n} de ${d.formato === 'obra' ? 5 : 4} · `
   switch (c.passo) {
     case 'tipo':
       return lista(fone, 'Como você quer acompanhar?', 'Escolher', [
@@ -199,20 +199,18 @@ async function perguntar(fone, c) {
     }
     case 'mais':
       return botoes(fone, `Escolhidos: ${d.destinos.map((id) => c.membros[id].nome).join(', ')}.\nMais alguém?`, [['m:mais', 'Adicionar outra'], ['m:pronto', 'Pronto']])
-    case 'medida':
-      return botoes(fone, `${p(d.formato === 'obra' ? 4 : 3)}Como vai medir?\n\nCom porcentagem: cada avanço soma ao total.\nPor entregas: conta as entregas feitas.`, [['md:pct', 'Com porcentagem'], ['md:entrega', 'Por entregas']])
     case 'prazo': {
-      const n = d.formato === 'simples' ? 3 : d.formato === 'obra' ? 5 : 4
+      const n = d.formato === 'obra' ? 4 : 3
       return botoes(fone, `${p(n)}Prazo? (ou escreva a data, ex.: 20/12)`, PRAZOS[d.formato].map((x) => [`pz:${x}`, x === 1 ? 'Amanhã' : `${x} dias`]))
     }
     case 'nivel': {
-      const n = d.formato === 'simples' ? 4 : d.formato === 'obra' ? 6 : 5
+      const n = d.formato === 'obra' ? 5 : 4
       return botoes(fone, `${p(n)}Nível?`, [['n:normal', 'Normal'], ['n:media', 'Média'], ['n:urgente', 'Urgente']])
     }
     case 'confirma': {
       const quem = d.ext ? `${d.ext_nome} (pedido para a secretaria)` : d.destinos.map((id) => c.membros[id].nome).join(', ')
       const l = [`*${FORMATOS[d.formato]}:* ${d.titulo}`, d.descricao && `*Descrição:* ${d.descricao}`, d.local && `*Local:* ${d.local}`,
-        `*${d.formato === 'simples' ? 'Para' : 'Responsáveis'}:* ${quem}`, d.formato !== 'simples' && `*Medida:* ${d.medida === 'pct' ? 'com porcentagem' : 'por entregas'}`,
+        `*${d.formato === 'simples' ? 'Para' : 'Responsáveis'}:* ${quem}`,
         `*Prazo:* ${dataBr(d.prazo)} · ${NIVEL[d.nivel]}`].filter(Boolean)
       return botoes(fone, `Confira:\n\n${l.join('\n')}`, [['ok:criar', 'Criar'], ['ok:mudar', 'Mudar algo'], ['ok:cancelar', 'Cancelar']])
     }
@@ -223,7 +221,6 @@ async function perguntar(fone, c) {
 function avancar(c, r) {
   const d = c.d
   const [k, v] = r.id ? [r.id.split(':')[0], r.id.split(':').slice(1).join(':')] : ['txt', r.texto]
-  const depoisQuem = () => (d.formato === 'simples' || d.ext ? 'prazo' : 'medida')
   switch (c.passo) {
     case 'tipo': if (k !== 'f' || !FORMATOS[v]) return false; d.formato = v; c.passo = 'titulo'; return true
     case 'titulo':
@@ -244,9 +241,8 @@ function avancar(c, r) {
       d.destinos = [...new Set([...(d.destinos || []), v])]; c.passo = 'mais'; return true
     case 'mais':
       if (k === 'm' && v === 'mais') { c.passo = 'quem'; return true }
-      if (k === 'm' && v === 'pronto') { c.passo = depoisQuem(); return true }
+      if (k === 'm' && v === 'pronto') { c.passo = 'prazo'; return true }
       return false
-    case 'medida': if (k !== 'md' || !['pct', 'entrega'].includes(v)) return false; d.medida = v; c.passo = 'prazo'; return true
     case 'prazo': {
       if (k === 'pz') { d.prazo = fimDoDia(Number(v)); c.passo = 'nivel'; return true }
       const m = k === 'txt' && String(v).match(/(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/)

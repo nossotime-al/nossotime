@@ -396,7 +396,7 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     ver('mês curto: 31/01 vira 28/02', !!mes && app.diaCurto(mes.mud[`${base}/itens/n1`].prazo) === '28/02')
   }
   const novoItem = semComentario(ler('src/telas/NovoItem.tsx')), tela = semComentario(ler('src/telas/ItemTela.tsx'))
-  ver('Novo Comando grava a repetição', /repetir: montar\(rep, e\.prazo, Date\.now\(\)\)/.test(novoItem) && /<Repeticao valor=\{rep\}/.test(novoItem))
+  ver('dono 23/12: o Criar não pergunta mais se repete (o que já repete continua)', !/Repeticao/.test(novoItem))
   ver('cartão mostra e deixa parar', /i\.repetir && <span/.test(tela) && /pararRepeticao\(i, eu\)/.test(tela))
   ver('robô roda sozinho de hora em hora', /node repeticoes-rodar\.js/.test(semComentario(ler('gcp/rotina.sh')).replace(/^#.*$/gm, '')))
   ver('robô testado no banco de teste antes de entrar', /node functions\/testar-repeticoes\.js/.test(ler('.github/workflows/central-robos.yml')) && /duas rodadas juntas criam um só cartão/.test(ler('functions/testar-repeticoes.js')))
@@ -563,8 +563,7 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
   const regras = ler('firebase/database.rules.json'), dados = semComentario(ler('src/lib/dados.ts')), ui = semComentario(ler('src/ui.tsx'))
   ver('regra: assunto só da lista da secretaria, nome e cor conferidos, nunca se apaga', regras.includes('"assuntos"') && regras.includes("child('assuntos').child($a).child('nome').isString()") && regras.includes('(azul|verde|ambar|vermelho|roxo|teal|coral|cinza)') && /"assuntos"[\s\S]{0,900}"\.write": "[^"]*newData\.exists\(\)/.test(regras.slice(regras.lastIndexOf('"assuntos"'))))
   ver('criar confere o nome antes de gravar; mudar no cartão fica no histórico', /const erro = erroNomeAssunto\(nome, existentes\)/.test(dados) && /mudarAssuntosItem[\s\S]{0,700}tipo: 'edicao'/.test(dados) && /\.slice\(0, MAX_ASSUNTOS_ITEM\)/.test(dados))
-  ver('etiqueta no cartão, escolha no novo comando, filtro em Demandas, mudar no cartão aberto', /<SeloA lista=\{assuntos\} \/>/.test(ui) && /<EscolherA /.test(ler('src/telas/NovoItem.tsx')) && /<FiltroA /.test(ler('src/telas/Caixa.tsx')) && /<AssuntosNoItem /.test(ler('src/telas/ItemTela.tsx')))
-  ver('assunto não vai para comando em outra secretaria', /!o && meusAssuntos/.test(ler('src/telas/NovoItem.tsx')))
+  ver('etiqueta no cartão, filtro em Demandas, mudar no cartão aberto', /<SeloA lista=\{assuntos\} \/>/.test(ui) && /<FiltroA /.test(ler('src/telas/Caixa.tsx')) && /<AssuntosNoItem /.test(ler('src/telas/ItemTela.tsx')))
   ver('relatório ganha o quadro por assunto', /Por assunto/.test(ler('src/telas/Relatorio.tsx')) && /contarPorAssunto\(doPeriodo\)/.test(ler('src/telas/Relatorio.tsx')))
   ver('regras dos assuntos testadas no banco de teste antes de entrar', /node scripts\/testar-regras-assuntos\.mjs/.test(ler('.github/workflows/central-robos.yml')) && /Maria põe no cartão um assunto que não existe/.test(ler('scripts/testar-regras-assuntos.mjs')))
   ver('uma escuta só para a lista inteira', /useSyncExternalStore/.test(ler('src/lib/usarAssuntos.ts')))
@@ -1815,8 +1814,8 @@ await import('../src/chamada/trava.mjs')
     && /<LigarAoPlano key="lp" i=\{i\} \/>/.test(it) && /\[`\$\{b\}\/itens\/\$\{item\.id\}\/plano`\]: limpo\(\{ pid, programa, inicio: item\.criado_em, fim_base: item\.prazo \}\)/.test(pl) && /planos\/\$\{pid\}\/programas\/\$\{programa\}\/itens\/\$\{item\.id\}`\]: true/.test(pl))
   trava('Monitoramento: todo monitoramento mostra feito x previsto e avisa antes de atrasar', /<RitmoDoMonitoramento i=\{i\} \/>/.test(it) && /lerProjeto\(i\)/.test(rm) && /previsto para hoje/.test(rm)
     && /if \(i\.plano \|\| i\.formato !== 'simples'\) \{ const p = lerProjeto/.test(ct) && !/\bIA\b/.test(rm))
-  trava('Obra: quem atualiza manda a localização do aparelho', /getCurrentPosition/.test(ps) && ['avancar', 'registrarEntrega', 'concluirEtapa', 'informarMinhaParte'].every((f) => new RegExp(`function ${f}\\([^)]*local\\?: Local[,)]`).test(dd))
-    && (it.match(/i\.formato === 'obra' \? await posicao\(\) : undefined/g) ?? []).length >= 3 && /Última localização/.test(it))
+  trava('Obra: quem atualiza manda a localização do aparelho', /getCurrentPosition/.test(ps) && ['registrarEntrega', 'concluirEtapa'].every((f) => new RegExp(`function ${f}\\([^)]*local\\?: Local[,)]`).test(dd))
+    && (it.match(/i\.formato === 'obra' \? await posicao\(\) : undefined/g) ?? []).length >= 2 && /Última localização/.test(it))
 }
 
 // Pacotão item 3 (dono 21/12, "Só o item 3"): o gabinete do Governador/Prefeito tem o botão Demandas; o Secretarias não toma o lugar dele.
@@ -2364,6 +2363,26 @@ await import('../src/chamada/trava.mjs')
   trava('Dado inteligente: a tela não fala em IA nem em gasto', !/\bIA\b|\bGemini\b|cr[eé]dito/.test(ld.replace(/\/\*[\s\S]*?\*\//g, '')))
   const rg = JSON.parse(readFileSync(new URL('../firebase/database.rules.json', import.meta.url), 'utf8')).rules.instituicoes_extensoes.$inst
   trava('Dado inteligente: leitura e histórico só o servidor grava; a visita é de cada pessoa', ['indicadores_leitura', 'indicadores_historico'].every((k) => rg[k] && !JSON.stringify(rg[k]).includes('.write')) && rg.visitas_dados.$uid['.read'] === 'auth != null && auth.uid === $uid')
+}
+
+// 23/12 (dono, com fotos): o Criar ficou só com o necessário, a pessoa é achada de 3 formas, os cartões do painel cabem em
+// qualquer espaço e o monitoramento anda por etapas, sem porcentagem na tela e com poucas ações.
+{
+  const novo = ler('src/telas/NovoItem.tsx'), it = ler('src/telas/ItemTela.tsx'), ui = ler('src/ui.tsx'), mesa = ler('src/telas/MesaEditavel.tsx'), css = ler('src/cartoes.css'), et = ler('src/telas/Etapas.tsx')
+  trava('Criar: sem assuntos, sem repetir e sem nomes fixos embaixo de Para quem', !/<EscolherA |Repeticao|useAssuntos|fixos=/.test(novo) && /<EscolherPessoas [^>]*soBusca/.test(novo) && /const poucos = !soBusca &&/.test(ui))
+  const ap = await import(raiz + 'src/lib/achaPessoa.ts').catch(() => null)
+  const js = { nome: 'João da Silva Saldanha', usuario: 'joaos' }
+  trava('Criar: a pessoa é achada por nome e sobrenome juntos, usuário ou e-mail', Boolean(ap) && ['joao saldanha', 'Saldanha João', 'joao, saldanha', 'joaos', '@joao'].every((b) => ap.achaPessoa(js, b))
+    && !ap.achaPessoa(js, 'joao pereira') && !ap.achaPessoa(js, '@saldanha') && !ap.achaPessoa(js, 'j') && /quemTemEmail\(busca\)/.test(ui) && /Nome e sobrenome, usuário ou e-mail/.test(ui))
+  const cb = await import(raiz + 'src/lib/caber.ts').catch(() => null)
+  const cabeEm = (alt) => (z, a) => 300 * z - a * 60 <= alt
+  trava('Cartões do painel: encolhem até caber, só depois tiram detalhe, e rolam em vez de cortar', Boolean(cb) && cb.menorAperto(1, true, cabeEm(400)).z === 1 && cb.menorAperto(1, true, cabeEm(260)).aperto === 0
+    && cb.menorAperto(1, true, cabeEm(150)).aperto > 0 && cb.menorAperto(1, true, cabeEm(20)).coube === false && cb.MENOR >= 0.85 && cb.menorAperto(1, false, () => false).coube)
+  trava('Cartões do painel: todos (meio, barra de cima e barra do lado) têm o ajuste de espaço e os botões fora do título', (mesa.match(/<AjusteDeEspaco \/>/g) ?? []).length >= 3 && /className="peca-ctl"/.test(mesa)
+    && /\.peca\[data-rola="sim"\] > \.peca-corpo \{ overflow-y:auto/.test(css) && /cartoes\.css/.test(ler('src/main.tsx')))
+  trava('Monitoramento: a tela não pede nem mostra porcentagem', !/porcentagem|Informar avanço|% do projeto|Informar %|type="range"/i.test(it.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')) && !/porcentagem/i.test(novo) && !/porcentagem/i.test(ler('functions/whatsapp.js')) && !/%/.test((/export function andamento[\s\S]*?\n\}/.exec(ler('src/lib/modelo.ts')) ?? ['%'])[0]))
+  trava('Monitoramento: a tela explica como alimentar e mostra a próxima etapa', /Próxima etapa/.test(et) && /Toque nela, escreva uma frase ou mande uma foto/.test(et) && /Registrar o que foi feito/.test(it) && /Como o monitoramento anda/.test(novo))
+  trava('Mais ações: ligar ao Plano e colocar na central ficam; rejeitar e cancelar viraram uma ação só', /<LigarAoPlano /.test(it) && /<BotaoCentral /.test(it) && /Encerrar sem resolver/.test(it) && /podeGerir \? cancelarItem : rejeitarItem/.test(it) && !/⛔ Rejeitar<|Cancelar item/.test(it))
 }
 
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }

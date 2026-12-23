@@ -4,7 +4,7 @@ import { onValue, ref } from 'firebase/database'
 import { escutarItensDe, escutarSecretarias } from '../lib/dados'
 import { db, entrarNaSecretaria } from '../lib/firebase'
 import type { OrgaoNT } from '../lib/acesso'
-import { atrasado, cargoChefe, fechado, nomeFormato, nomeGoverno, numeros, percentual, quando, type Item } from '../lib/modelo'
+import { andamento, atrasado, cargoChefe, fechado, nomeFormato, nomeGoverno, numeros, quando, type Item } from '../lib/modelo'
 import { BotaoRelatorio, relatorioItens, type DadosRelatorio } from './Relatorio'
 import { Titulo } from '../ui'
 import { LINK_CHAMADOS, SITE_CAMPO } from '../lib/sites'
@@ -125,7 +125,7 @@ export function Secretaria({ s, itens, voltar, unidades: rotU = 'Unidades' }: { 
   const linhaItem = (i: Item) => (
     <button key={i.id} className="sc-linha" aria-expanded={ver === i.id} onClick={() => setVer(ver === i.id ? '' : i.id)}>
       <em className={i.nivel === 'urgente' && !fechado(i) ? 'verm' : atrasado(i) ? 'ouro' : fechado(i) ? 'verde' : ''} />
-      <span><b>{i.titulo}</b><small>{nomeFormato(i)} · {i.criador_assinatura} · {fechado(i) ? 'fechado ' + quando(i.fechamento?.em ?? i.atualizado_em) : (atrasado(i) ? 'atrasado · prazo ' : 'prazo ') + quando(i.prazo)}{i.formato !== 'simples' ? ` · ${percentual(i)}%` : ''}</small><SeloCobrado i={i} />
+      <span><b>{i.titulo}</b><small>{nomeFormato(i)} · {i.criador_assinatura} · {fechado(i) ? 'fechado ' + quando(i.fechamento?.em ?? i.atualizado_em) : (atrasado(i) ? 'atrasado · prazo ' : 'prazo ') + quando(i.prazo)}{i.formato !== 'simples' ? ` · ${andamento(i)}` : ''}</small><SeloCobrado i={i} />
         {ver === i.id && <span className="sc-mais">{i.descricao || 'Sem descrição.'}<small>Com: {Object.values(i.participantes ?? {}).map((p) => p.nome).join(', ') || '—'}</small>{i.fechamento?.texto && <small>Fechamento: {i.fechamento.texto}</small>}</span>}
       </span>
     </button>
