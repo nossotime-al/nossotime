@@ -10,7 +10,7 @@ import { NovoAberto } from './Abertos'
 import { ComandoVoz, EscolhaComando, type EnvioComando, type PreLembrete } from './ComandoVoz'
 import { dispositivoAgora } from '../lib/bloqueio'
 import { Icone } from '../icones'
-import { comandoCriado } from '../lib/voltaAnalise'
+import { comandoCriado, lerVolta, voltar } from '../lib/voltaAnalise'
 import { useFeriasOrgao } from '../lib/usarFerias'
 import { ModelosFaixa, SalvarModelo } from './Modelos'
 import { apagarModelo, guardarModelo, modeloDe, prazoDoModelo, useModelos, usouModelo, type ModeloComando } from '../lib/modelosComando'
@@ -103,6 +103,8 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
     if (modeloAtivo && modo === 'manual') void usouModelo(eu.id, modeloAtivo).catch(() => undefined)
     // dono 21/12: veio do "Virar comando" da análise/reunião: marca a linha e mantém o "Voltar" no comando criado
     comandoCriado()
+    // cobrança de um número (dono 23/12): enviou, volta para o número, que já mostra a cobrança feita
+    if (lerVolta() && (pre.dado || !id)) { voltar(ir); return }
     if (!id) { ir('#painel'); return }
     ir('#item/' + id)
   }

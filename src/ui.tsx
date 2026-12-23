@@ -150,9 +150,11 @@ export function TextoComArroba({ valor, mudar, pessoas, placeholder, rows = 3, o
   )
 }
 
-export function EscolherPessoas({ membros, escolhidos, mudar, online, ferias, soBusca }: { membros: Membro[]; escolhidos: string[]; mudar: (ids: string[]) => void; online?: Set<string>
+export function EscolherPessoas({ membros, escolhidos, mudar, online, ferias, soBusca, soUma }: { membros: Membro[]; escolhidos: string[]; mudar: (ids: string[]) => void; online?: Set<string>
   /** dono 23/12 (Criar): sem nomes fixos embaixo; a pessoa só aparece quando é buscada */
   soBusca?: boolean
+  /** cobrança de um dado (dono 23/12): uma pessoa só responde; escolher outra troca */
+  soUma?: boolean
   /** sugestão 7: férias do órgão; quem está de férias mostra quem recebe junto */
   ferias?: Record<string, Ferias> }) {
   const [busca, setBusca] = useState('')
@@ -170,8 +172,8 @@ export function EscolherPessoas({ membros, escolhidos, mudar, online, ferias, so
   const alterna = (id: string) => mudar(escolhidos.includes(id) ? escolhidos.filter((x) => x !== id) : [...escolhidos, id])
   const doEmail = porEmail ? membros.filter((m) => m.id === porEmail && !escolhidos.includes(m.id)) : []
   const achados = doEmail.length ? doEmail : b.length < 2 || busca.includes('@') && !busca.trim().startsWith('@') ? [] : membros.filter((m) => !escolhidos.includes(m.id) && achaPessoa(m, busca, [(m as Membro & { org_nome?: string }).org_nome ?? '', cargo(m)])).slice(0, 8)
-  const setores = b.length < 2 ? [] : [...new Set(membros.filter((m) => m.tipo === 'setor' && semAcento(m.setor_nome ?? '').includes(b)).map((m) => m.setor_nome ?? ''))].slice(0, 3)
-  const escolher = (ids: string[]) => { mudar([...new Set([...escolhidos, ...ids])]); setBusca('') }
+  const setores = soUma || b.length < 2 ? [] : [...new Set(membros.filter((m) => m.tipo === 'setor' && semAcento(m.setor_nome ?? '').includes(b)).map((m) => m.setor_nome ?? ''))].slice(0, 3)
+  const escolher = (ids: string[]) => { mudar(soUma ? ids.slice(0, 1) : [...new Set([...escolhidos, ...ids])]); setBusca('') }
   const sel = escolhidos.map((id) => membros.find((m) => m.id === id)).filter(Boolean) as Membro[]
   return (
     <div className="pessoas pessoas-busca">

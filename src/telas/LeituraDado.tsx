@@ -2,7 +2,15 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { Icone } from '../icones'
 import { criarItem, escutarPessoasDe, perguntarAoDado, type RespostaDado, type SecretarioInst } from '../lib/dados'
-import { acharNumero, diaCurto, hojeAqui, lerLinha, linhaDe, NUMEROS, porBaixo, useLeitura, useResumo, valorDe, type ItemResumo, type Leitura, type Linha, type NumeroLido } from '../lib/leituraDado'
+import { useDispositivo } from '../lib/bloqueio'
+import { esquecerReabrir, guardarVolta, numeroParaReabrir, type NumeroAberto, type Volta } from '../lib/voltaAnalise'
+import { EscolherPessoas } from '../ui'
+import { faixaPadrao, lerDado, lerLido, refLido, refLinha, registrarLeituras, temCentral, type CartaoCentral } from '../lib/central'
+import { useMeuPainel } from '../lib/meuPainel'
+import { idSeguro, type Indicador } from './Metas'
+import { BotaoCentral, nomeQuem, type BaseCentral } from './NaCentral'
+import { PorNoPlano } from './PorNoPlano'
+import { acharNumero, diaCurto, hojeAqui, lerLinha, lerNumero, linhaDe, NUMEROS, porBaixo, useLeitura, useResumo, valorDe, type ItemResumo, type Leitura, type Linha, type NumeroLido } from '../lib/leituraDado'
 import { ORG } from '../lib/firebase'
 import { doCampo, ehNucleo, euTopo, paraCampo, podeMarcar, type Membro } from '../lib/modelo'
 import { pegarFluxo, soltarDepois } from '../lib/microfone'
@@ -19,7 +27,9 @@ import './leitura-dado.css'
  */
 /** Quem está usando: para sugerir de quem cobrar e criar o comando. */
 export type QuemUsa = { eu: Membro; membros: Membro[]; secretarias: { org: string; nome: string }[]; areaDoOrgao: (nome?: string) => string | null }
-export type Ctx = QuemUsa & { quadro: string; nomeQuadro: string; areaQuadro: string | null; /** área de quem vê (null = topo, vê tudo) */ areaPedido: string | null; fonte: string; ir: (h: string) => void }
+export type Ctx = QuemUsa & { quadro: string; nomeQuadro: string; areaQuadro: string | null; /** área de quem vê (null = topo, vê tudo) */ areaPedido: string | null; fonte: string; ir: (h: string) => void; destinos?: Destinos }
+/** Para onde o número pode ir (dono 23/12): Plano da gestão e Central. */
+export type Destinos = { /** página do dado */ pagina: string; plano: boolean; /** números das Metas, que já se atualizam sozinhos na Central */ indicadores: () => Indicador[] }
 
 const semAc = (t = '') => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 const casasDe = (n: NumeroLido) => n.casas ?? (n.u === '%' || n.u === 'nota' ? 1 : 0)
@@ -46,20 +56,25 @@ function sugerir(ps: Pessoa[], c: Ctx, setor?: string): string {
   const re = new RegExp(setor)
   return ps.find((p) => p.setor_nome && !p.org_nome && re.test(semAc(p.setor_nome)))?.id ?? ''
 }
+/** A linha da página, para achar o mesmo número quando a pessoa volta. */
+const chaveDe = (x?: Linha) => (x ? `${x.secao}|${x.nome}`.toLowerCase() : '')
+/** Dono 23/12: quem sai do número (Mudar, Ver a cobrança) volta para ele, aberto do mesmo jeito. */
+const lembrarOnde = (ctx: Ctx, nome: string, linha?: Linha, resto?: Partial<Volta>) => guardarVolta({ hash: location.hash || '#painel', quadro: ctx.quadro, escopo: '', aba: 'numero', nome, analise: '', linha: chaveDe(linha), saude: ctx.quadro.startsWith('datasus_') ? ctx.quadro.slice(8) : null, ...resto })
 const CHAVE_COBROU = 'dado_cobrado'
 const cobrados = (): Record<string, { dia: string; quem: string }> => { try { return JSON.parse(localStorage.getItem(CHAVE_COBROU) || '{}') } catch { return {} } }
 
 /** Cobrança pronta: texto, responsável sugerido e prazo. Nada sai sem o toque em "Confirmar e enviar". */
-function Cobranca({ n, ctx, linha }: { n?: NumeroLido; ctx: Ctx; /** linha da página sem leitura própria */ linha?: Linha }) {
+function Cobranca({ n, ctx, linha, inicio }: { n?: NumeroLido; ctx: Ctx; /** linha da página sem leitura própria */ linha?: Linha; /** voltou do "Mudar": continua do mesmo ponto */ inicio?: Volta['cobranca'] }) {
   const pessoas = usePessoas(ctx)
   const id = `${ctx.quadro}:${n?.id ?? semAc(linha?.nome).slice(0, 60)}`
-  const [quem, setQuem] = useState('')
-  const [prazo, setPrazo] = useState(() => { const d = new Date(Date.now() + 7 * 864e5); return paraCampo(d.getTime()).slice(0, 10) + 'T18:00' })
+  // null = ninguém mexeu (vale a sugestão); '' = tirou a pessoa sugerida
+  const [quem, setQuem] = useState<string | null>(inicio?.quem ?? null)
+  const [prazo, setPrazo] = useState(() => { if (inicio?.prazo) return inicio.prazo; const d = new Date(Date.now() + 7 * 864e5); return paraCampo(d.getTime()).slice(0, 10) + 'T18:00' })
   const [fase, setFase] = useState<'pronta' | 'enviando' | 'enviada'>('pronta')
   const [erro, setErro] = useState('')
   const [feito, setFeito] = useState<{ item: string; quem: string } | null>(null)
   const travou = useRef(false)
-  const alvo = pessoas.some((p) => p.id === quem) ? quem : sugerir(pessoas, ctx, n?.setor)
+  const alvo = quem === '' || pessoas.some((p) => p.id === quem) ? quem : sugerir(pessoas, ctx, n?.setor)
   const pessoa = pessoas.find((p) => p.id === alvo)
   const ja = cobrados()[id]
   const fato = n ? n.frase : `${linha!.nome}: ${linha!.valor}${linha!.detalhe ? ` (${linha!.detalhe})` : ''}.`
@@ -83,22 +98,21 @@ function Cobranca({ n, ctx, linha }: { n?: NumeroLido; ctx: Ctx; /** linha da p�
   }
   function mudar() {
     try { sessionStorage.setItem('pre_item', JSON.stringify({ titulo, descricao, destino: alvo || undefined, prazo, ...(n ? { dado: dadoCobrado(ctx.quadro, ctx.nomeQuadro, n) } : {}) })) } catch { /* abre vazio */ }
+    lembrarOnde(ctx, n?.nome ?? linha!.nome, linha, { cobranca: { quem, prazo } })
     ctx.ir('#novo')
   }
   if (fase === 'enviada' && feito) return (
     <div className="ld-c ld-cobra"><h3>Cobrança enviada</h3>
       <p className="ld-calmo">Foi para {feito.quem}, com prazo até {diaCurto(prazo.slice(0, 10))}.</p>
       {n && <p className="ld-dica">Quando chegar dado novo, o resultado aparece em Minhas cobranças.</p>}
-      <div className="ld-bts">{n && <button className="ld-bt sec" onClick={() => ctx.ir('#cobrancas')}>Minhas cobranças</button>}<button className="ld-bt sec" onClick={() => ctx.ir(feito.item)}>Ver {nucleo ? 'o comando' : 'a tarefa'}</button></div>
+      <div className="ld-bts">{n && <button className="ld-bt sec" onClick={() => ctx.ir('#cobrancas')}>Minhas cobranças</button>}<button className="ld-bt sec" onClick={() => { lembrarOnde(ctx, n?.nome ?? linha!.nome, linha, { criado: true }); ctx.ir(feito.item) }}>Ver {nucleo ? 'o comando' : 'a tarefa'}</button></div>
     </div>
   )
   return (
     <div className="ld-c ld-cobra"><h3>Cobrança pronta</h3>
       <p className="ld-msg">{fato} {pedido.length === 3 ? 'Me responda por que está assim, o que já está sendo feito e em que data melhora.' : 'Me responda o que explica este número e o que está sendo feito.'}</p>
-      <label className="ld-campo"><span>Para</span><select value={alvo} onChange={(e) => setQuem(e.target.value)}>
-        <option value="">Escolha quem responde</option>
-        {pessoas.map((p) => <option key={(p.org ?? '') + p.id} value={p.id}>{p.nome}{p.setor_nome || p.org_nome ? ` · ${p.setor_nome || p.org_nome}` : ''}</option>)}
-      </select></label>
+      {/* dono 23/12: quem responde é achado por nome, sobrenome, usuário ou e-mail, igual ao Criar */}
+      <div className="ld-campo ld-quem"><span>Quem vai responder</span><EscolherPessoas membros={pessoas} escolhidos={alvo ? [alvo] : []} mudar={(ids) => setQuem(ids[0] ?? '')} soBusca soUma /></div>
       <label className="ld-campo"><span>Prazo</span><input type="datetime-local" value={prazo} onChange={(e) => setPrazo(e.target.value)} /></label>
       {ja && <p className="ld-dica">Você já cobrou {ja.quem} por este número em {diaCurto(ja.dia)}.</p>}
       {erro && <p className="ld-erro" role="alert">{erro}</p>}
@@ -140,27 +154,52 @@ function Historia({ n }: { n: NumeroLido }) {
 const rotulo = (t: string) => { const m = t.match(/^(\d{4})-?(\d\d)$/); return m ? `${m[2]}/${m[1].slice(2)}` : t }
 
 /** O que abre no toque. n = tem leitura própria; linha = só o que está escrito na página (aí só dá para cobrar e perguntar). */
-function Explica({ n, linha, l, ctx, cobrando }: { n?: NumeroLido | null; linha?: Linha; l?: Leitura | null; ctx: Ctx; /** já abre com a cobrança pronta */ cobrando?: boolean }) {
+const lerDaLinha = (x: Linha) => ({ v: lerNumero(x.valor), txt: x.valor || x.nome, e: 'reg' as const })
+/** O mesmo número das Metas: mesma página, mesmo valor e nome parecido, sem dúvida entre dois. */
+function indicadorDe(d: Destinos, linha: Linha, n?: NumeroLido | null): Indicador | null {
+  const v = n?.valor ?? lerNumero(linha.valor)
+  if (v == null) return null
+  const palavras = (t: string) => semAc(t).split(/[^a-z0-9]+/).filter((p) => p.length > 3)
+  const minhas = new Set(palavras(`${linha.nome} ${n?.nome ?? ''}`))
+  const l = d.indicadores().filter((i) => i.painel === d.pagina && i.atual != null && Math.abs(i.atual - v) <= Math.max(0.051, Math.abs(v) * 0.0005) && palavras(`${i.nome} ${i.curto}`).some((p) => minhas.has(p)))
+  return l.length === 1 ? l[0] : null
+}
+/** Dono 23/12: "cada dado que a gente clicar tem que ter a opção pôr no plano, pôr na central". Os mesmos botões do resto do app. */
+function PlanoECentral({ n, linha, ctx, d }: { n?: NumeroLido | null; linha: Linha; ctx: Ctx; d: Destinos }) {
+  const nome = n?.nome ?? linha.nome, i = indicadorDe(d, linha, n)
+  const comum = { tipo: 'dado' as const, painel: d.pagina }
+  const base: BaseCentral = i ? { ...comum, ref: i.id, nome: i.nome, origem: `${i.grupo} · ${i.fonte}`, u: i.u === '%' ? '%' : '', casas: i.casas, sentido: i.sentido, faixa: faixaPadrao(i) }
+    : { ...comum, ref: n ? refLido(ctx.quadro, n.id) : refLinha(d.pagina, chaveDe(linha)), nome: nome.slice(0, 120), origem: ctx.nomeQuadro, u: (n ? n.u === '%' : linha.valor.includes('%')) ? '%' : '', casas: n ? casasDe(n) : /,\d/.test(linha.valor) ? 1 : 0, sentido: n?.bom === 'cai' ? 'descer' : 'subir' }
+  const resumo = [n?.mostra ?? linha.valor, n?.compara?.forte ?? n?.curta?.forte.replace(/:$/, '')].filter(Boolean).join(' · ')
+  return <>
+    {d.plano && <PorNoPlano classe="ld-bt sec" fonte={{ id: `${d.pagina}__${idSeguro(n ? `${ctx.quadro.replace(/^datasus_/, '')} ${n.id}` : linha.nome)}`.slice(0, 60), nome }} resumo={resumo} />}
+    {temCentral(ctx.eu) && <BotaoCentral classe="ld-bt sec" onde="numero" quem={nomeQuem(ctx.eu.nome)} base={base} ler={() => (i ? lerDado(base as CartaoCentral, i) : n ? lerLido(n) : lerDaLinha(linha))} />}
+  </>
+}
+
+function Explica({ n, linha, l, ctx, cobrando, inicio }: { n?: NumeroLido | null; linha?: Linha; l?: Leitura | null; ctx: Ctx; /** já abre com a cobrança pronta */ cobrando?: boolean; inicio?: Volta['cobranca'] }) {
   const [parte, setParte] = useState<'cobrar' | 'perguntar' | 'junto' | null>(cobrando ? 'cobrar' : null)
   const nome = n?.nome ?? linha?.nome ?? ''
   const cobrancas = useMinhasCobrancas()
   const d = n ? dadoCobrado(ctx.quadro, ctx.nomeQuadro, n) : null
   const c = d && cobrancas?.find((x) => x.quadro === d.quadro && x.numero === d.numero && !x.encerrada_em)
   const q = n && l?.porque?.[n.id]
+  const aberta = parte === 'cobrar' || parte === 'perguntar'
   const troca = (p: typeof parte) => setParte(parte === p ? null : p)
   return (
     <div className="ld-x">
       {n?.curta && <p className="ld-x-f"><b className={n.curta.tom}>{n.curta.forte}</b> {n.curta.resto}</p>}
       {n && <Historia n={n} />}
       {n?.compara && <p className="ld-x-f ld-x-l"><b className={n.compara.tom}>{n.compara.forte}</b>{n.compara.resto}</p>}
-      {c && <p className="ld-x-f ld-x-l">Você cobrou {c.quem} {haDias(c.dia)}. <b className={TOM[c.r.estado]}>{ADIANTOU[c.r.estado]}</b>{c.r.de && c.r.para && c.r.estado !== 'igual' ? ` Era ${c.r.de}, agora é ${c.r.para}.` : ''} <button className="ld-x-a" onClick={() => ctx.ir(linkDaCobranca(c))}>Ver a cobrança</button></p>}
-      <div className="ld-bts ld-x-b">
-        <button className="ld-bt" aria-expanded={parte === 'cobrar'} onClick={() => troca('cobrar')}><Icone n="enviar" t={17} />{c ? 'Cobrar de novo' : 'Cobrar'}</button>
-        <button className="ld-bt sec" aria-expanded={parte === 'perguntar'} onClick={() => troca('perguntar')}><Icone n="mic" t={17} />Perguntar</button>
-      </div>
-      {parte === 'cobrar' && <Cobranca n={n ?? undefined} linha={linha} ctx={ctx} />}
+      {c && <p className="ld-x-f ld-x-l">Você cobrou {c.quem} {haDias(c.dia)}. <b className={TOM[c.r.estado]}>{ADIANTOU[c.r.estado]}</b>{c.r.de && c.r.para && c.r.estado !== 'igual' ? ` Era ${c.r.de}, agora é ${c.r.para}.` : ''} <button className="ld-x-a" onClick={() => { lembrarOnde(ctx, nome, linha, { criado: true }); ctx.ir(linkDaCobranca(c)) }}>Ver a cobrança</button></p>}
+      {aberta ? <button className="ld-x-a ld-x-v" onClick={() => setParte(null)}><Icone n="voltar" t={16} />Voltar</button> : <div className="ld-bts ld-x-b">
+        <button className="ld-bt" onClick={() => troca('cobrar')}><Icone n="enviar" t={17} />{c ? 'Cobrar de novo' : 'Cobrar'}</button>
+        <button className="ld-bt sec" onClick={() => troca('perguntar')}><Icone n="chat" t={17} />Perguntar</button>
+        {ctx.destinos && linha && <PlanoECentral n={n} linha={linha} ctx={ctx} d={ctx.destinos} />}
+      </div>}
+      {parte === 'cobrar' && <Cobranca n={n ?? undefined} linha={linha} ctx={ctx} inicio={inicio} />}
       {parte === 'perguntar' && <Pergunte quadro={ctx.quadro} area={ctx.areaPedido} sobre={nome} />}
-      {q && <button className="ld-x-a" aria-expanded={parte === 'junto'} onClick={() => troca('junto')}>O que mudou junto<Icone n="seta" t={14} /></button>}
+      {q && !aberta && <button className="ld-x-a" aria-expanded={parte === 'junto'} onClick={() => troca('junto')}>O que mudou junto<Icone n="seta" t={14} /></button>}
       {q && parte === 'junto' && <OQueAconteceuJunto n={n} q={q} dia={c?.dia} />}
     </div>
   )
@@ -183,7 +222,7 @@ export function Folha({ titulo, sub, fechar, children }: { titulo: string; sub: 
   return createPortal(
     <div className="cc-fundo ld-fundo" onClick={fechar}>
       <div ref={caixa} className="cc-folha ld-folha" role="dialog" aria-modal="true" aria-label={titulo} tabIndex={-1} onClick={(e) => e.stopPropagation()}>
-        <div className="ld-f-cab"><small>{sub}</small><button className="dp-bt" onClick={fechar} aria-label="Fechar"><Icone n="fechar" t={18} /></button></div>
+        <div className="ld-f-cab"><button className="dp-bt ld-f-v" onClick={fechar}><Icone n="voltar" t={18} />Voltar</button><small>{sub}</small></div>
         <h2>{titulo}</h2>
         {children}
       </div>
@@ -198,7 +237,7 @@ export function BotaoPerguntar({ quadro, nomeQuadro, area }: { quadro: string; n
   const [aberta, setAberta] = useState(false)
   useEffect(() => setAberta(false), [quadro])
   return <>
-    <button className="dp-bt ld-perguntar" onClick={() => setAberta(true)} title="Pergunte sobre este dado, escrevendo ou falando"><Icone n="mic" t={18} />Perguntar</button>
+    <button className="dp-bt ld-perguntar" onClick={() => setAberta(true)} title="Pergunte sobre este dado"><Icone n="chat" t={18} />Perguntar</button>
     {aberta && <Folha titulo={nomeQuadro.replace(/:.*$/, '')} sub="Pergunte a este dado" fechar={() => setAberta(false)}><Pergunte quadro={quadro} area={area} /></Folha>}
   </>
 }
@@ -225,9 +264,10 @@ export function PrecisaDeVoce({ podeVer, abrir, total, children }: { podeVer: (p
 }
 
 const paraB64 = (b: Blob) => new Promise<string>((ok, erro) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => erro(new Error('Não consegui ler o áudio.')); r.readAsDataURL(b) })
-/** "Pergunte a este dado": escreve ou fala; a resposta sai só dos números do quadro, com a fonte. */
+/** "Pergunte a este dado": escreve (no celular, também fala; dono 23/12: "em tela grande nada disso é por voz"); a resposta sai só dos números do quadro, com a fonte. */
 export function Pergunte({ quadro, area, sobre }: { quadro: string; area: string | null; /** número aberto */ sobre?: string }) {
   const l = useLeitura(quadro)
+  const comVoz = useDispositivo() === 'celular'
   const [texto, setTexto] = useState('')
   const [conversa, setConversa] = useState<RespostaDado[]>([])
   const [ocupado, setOcupado] = useState(false)
@@ -273,14 +313,14 @@ export function Pergunte({ quadro, area, sobre }: { quadro: string; area: string
   return (
     <section className="ld-c ld-perg" aria-label="Pergunte a este dado">
       {sobre && <h3>Pergunte sobre este número</h3>}
-            {conversa.map((c, i) => <div key={i} className="ld-qa"><p className="ld-q">{c.pergunta}</p><div className="ld-a"><p>{c.resposta}</p>{c.fonte && <small>De onde veio: {c.fonte}</small>}</div></div>)}
+      {conversa.map((c, i) => <div key={i} className="ld-qa"><p className="ld-q">{c.pergunta}</p><div className="ld-a"><p>{c.resposta}</p>{c.fonte && <small>De onde veio: {c.fonte}</small>}</div></div>)}
       {!conversa.length && !ocupado && <p className="ld-dica">A resposta sai só dos números deste dado, com a fonte.</p>}
       {ocupado && <p className="ld-dica" role="status">Procurando nos números…</p>}
       {erro && <p className="ld-erro" role="alert">{erro}</p>}
       {!ocupado && ideias.length > 0 && <div className="ld-ideias">{ideias.map((t) => <button key={t} onClick={() => void mandar({ texto: t })}>{t}</button>)}</div>}
       <form className={'ld-entrada' + (gravando ? ' gravando' : '')} onSubmit={(e) => { e.preventDefault(); if (texto.trim()) void mandar({ texto: texto.trim() }) }}>
-        <input value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={600} disabled={ocupado || gravando} placeholder={gravando ? 'Ouvindo. Toque para parar.' : 'Escreva ou fale'} aria-label="Sua pergunta" />
-        <button type="button" className="ld-mic" onClick={() => void falar()} disabled={ocupado} aria-label={gravando ? 'Parar e perguntar' : 'Falar a pergunta'} aria-pressed={gravando}><Icone n={gravando ? 'pausa' : 'mic'} t={18} /></button>
+        <input value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={600} disabled={ocupado || gravando} placeholder={gravando ? 'Ouvindo. Toque para parar.' : comVoz ? 'Escreva ou fale' : 'Escreva sua pergunta'} aria-label="Sua pergunta" />
+        {comVoz && <button type="button" className="ld-mic" onClick={() => void falar()} disabled={ocupado} aria-label={gravando ? 'Parar e perguntar' : 'Falar a pergunta'} aria-pressed={gravando}><Icone n={gravando ? 'pausa' : 'mic'} t={18} /></button>}
         <button type="submit" className="ld-ir" disabled={ocupado || gravando || !texto.trim()} aria-label="Perguntar"><Icone n="enviar" t={18} /></button>
       </form>
     </section>
@@ -291,25 +331,27 @@ export function Pergunte({ quadro, area, sobre }: { quadro: string; area: string
  * Todo número e toda linha da página abre ali mesmo (dono 23/12). O que já tinha botão ou link continua igual.
  * O painel mora logo abaixo da linha tocada: numa grade ou fila, abaixo da grade; numa tabela, na linha seguinte.
  */
-export function LinhasQueAbrem({ raiz, quadro, nomeQuadro, areaQuadro, area, quem, ir, numero, abriu }: { raiz: RefObject<HTMLDivElement | null>; quadro: string; nomeQuadro: string; areaQuadro: string | null; area: string | null; quem: QuemUsa; ir: (h: string) => void; /** número para abrir sozinho (veio da lista) */ numero?: string | null; abriu?: () => void }) {
+export function LinhasQueAbrem({ raiz, quadro, nomeQuadro, areaQuadro, area, quem, ir, destinos, numero, abriu }: { destinos?: Destinos; raiz: RefObject<HTMLDivElement | null>; quadro: string; nomeQuadro: string; areaQuadro: string | null; area: string | null; quem: QuemUsa; ir: (h: string) => void; /** número para abrir sozinho (veio da lista) */ numero?: string | null; abriu?: () => void }) {
   const l = useLeitura(quadro)
   const lida = useRef(l); lida.current = l
-  const [sel, setSel] = useState<{ linha: Linha; el: HTMLElement; casa: HTMLElement } | null>(null)
+  const [sel, setSel] = useState<{ linha: Linha; el: HTMLElement; casa: HTMLElement; volta?: NumeroAberto } | null>(null)
   const atual = useRef(sel); atual.current = sel
-  const abrirEl = useRef<(e: HTMLElement) => boolean>(() => false)
+  // voltou do "Mudar" ou da cobrança: reabre o número que estava aberto
+  const [volta] = useState(() => numeroParaReabrir(quadro))
+  const abrirEl = useRef<(e: HTMLElement, v?: NumeroAberto) => boolean>(() => false)
   const marcarJa = useRef<() => void>(() => undefined)
   useEffect(() => {
     const r = raiz.current
     if (!r) return
     const fechar = () => { const s = atual.current; if (!s) return; delete s.el.dataset.aberta; s.el.setAttribute('aria-expanded', 'false'); const linha = s.casa.closest('.ld-aqui'); linha?.parentNode?.removeChild(linha); atual.current = null; setSel(null) }
-    const abrir = (e: HTMLElement) => {
+    const abrir = (e: HTMLElement, volta?: NumeroAberto) => {
       if (atual.current?.el === e) { fechar(); return true }
       const x = lerLinha(e)
       if (!x.nome && !x.valor) return false
       fechar()
       const casa = porBaixo(e, r)
       e.dataset.aberta = '1'; e.setAttribute('aria-expanded', 'true')
-      const s = { linha: { ...x, nome: x.nome.charAt(0).toUpperCase() + x.nome.slice(1) }, el: e, casa }
+      const s = { linha: { ...x, nome: x.nome.charAt(0).toUpperCase() + x.nome.slice(1) }, el: e, casa, volta }
       atual.current = s; setSel(s)
       return true
     }
@@ -355,8 +397,30 @@ export function LinhasQueAbrem({ raiz, quadro, nomeQuadro, areaQuadro, area, que
     return () => clearInterval(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [numero, l])
+  // linha sem leitura do servidor que a pessoa acompanha na Central: atualiza quando a página do dado abre
+  const central = useMeuPainel().central, pagina = destinos?.pagina
+  useEffect(() => {
+    const meus = Object.values(central ?? {}).filter((c) => pagina && c.ref.startsWith(`linha:${pagina}:`))
+    if (!meus.length) return
+    const t = setTimeout(() => {
+      const vistas = [...(raiz.current?.querySelectorAll<HTMLElement>('[data-toca]') ?? [])].map(lerLinha)
+      registrarLeituras(central, Object.fromEntries(meus.flatMap((c) => { const x = vistas.find((y) => refLinha(pagina!, chaveDe(y)) === c.ref); return x ? [[c.id, lerDaLinha(x)]] : [] })))
+    }, 1500)
+    return () => clearTimeout(t)
+  }, [central, pagina, quadro, raiz])
+  useEffect(() => {
+    if (!volta) return
+    esquecerReabrir()
+    let vezes = 0
+    const t = setInterval(() => {
+      const e = [...(raiz.current?.querySelectorAll<HTMLElement>('[data-toca]') ?? [])].find((x) => chaveDe(lerLinha(x)) === volta.linha)
+      if (e && !e.dataset.aberta) { abrirEl.current(e, volta); requestAnimationFrame(() => e.scrollIntoView({ block: 'center' })) }
+      if (e || ++vezes > 40) clearInterval(t)
+    }, 150)
+    return () => clearInterval(t)
+  }, [volta, raiz])
   if (!sel) return null
   const n = acharNumero(l, sel.linha)
   const rodape = raiz.current?.querySelector('.dp-data span')?.textContent?.split(' · ').slice(1).join(' · ')
-  return createPortal(<Explica key={sel.linha.secao + sel.linha.nome} n={n} linha={sel.linha} l={l} ctx={{ ...quem, quadro, nomeQuadro, areaQuadro, areaPedido: area, fonte: l?.fonte || rodape || nomeQuadro, ir }} />, sel.casa)
+  return createPortal(<Explica key={sel.linha.secao + sel.linha.nome} n={n} linha={sel.linha} l={l} cobrando={!!sel.volta?.cobranca} inicio={sel.volta?.cobranca} ctx={{ ...quem, quadro, nomeQuadro, areaQuadro, areaPedido: area, fonte: l?.fonte || rodape || nomeQuadro, ir, destinos }} />, sel.casa)
 }

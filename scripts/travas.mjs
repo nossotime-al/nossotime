@@ -2118,7 +2118,7 @@ await import('../src/chamada/trava.mjs')
   trava('Dados públicos: "Pôr no Plano" liga o quadro a um objetivo da própria pasta (escolhe ou cria na hora) e o objetivo mostra o dado',
     /import \{ Escolher \} from '\.\/Gestao'/.test(pn) && /montarPlano\(/.test(pn) && /porDadoNoPlano\(pid, fonte, resumo\)/.test(pn) && /criar=\{\{/.test(pn)
     && /orgaos\/\$\{ORG\}\/planos\/\$\{pid\}\/dados/.test(lp) && /export function Escolher\([^)]*criar/.test(ge) && /criar && q\.trim\(\)\.length >= 8/.test(ge)
-    && /Object\.entries\(p\.dados \?\? \{\}\)[\s\S]{0,600}ir\('#dados\/' \+ k\)/.test(ge)
+    && /Object\.entries\(p\.dados \?\? \{\}\)[\s\S]{0,600}ir\('#dados\/' \+ k\.split\('__'\)\[0\]\)/.test(ge)
     && /\{\(podePlano \|\| podeMetas\) && FONTES\.some\(\(f\) => f\.id === atual\) && <PorNoPlano /.test(dt)
     // dono 22/12 "tem nao": as páginas do painel não recebiam a permissão; agora a tela e as páginas recebem podePlano
     && (ler('src/App.tsx').match(/<DadosTela [^\n]*podePlano=\{podePlano\}/g) ?? []).length === 2
@@ -2373,6 +2373,13 @@ await import('../src/chamada/trava.mjs')
   trava('Dado simples: a página do dado não ganha quadro no alto nem do lado; o resto abre no número tocado', /<LinhasQueAbrem raiz=\{quadroRef\}/.test(dt) && /<BotaoPerguntar quadro=\{quadroLido\}/.test(dt) && !/TopoLeitura|ld-corpo|<Pergunte /.test(dt) && /createPortal\(<Explica /.test(ld))
   trava('Dado simples: nada de quadro dizendo que falta dado ou histórico', !/[Aa]inda não (tem|há)|[Aa]inda falta|sem história|histórico suficiente/.test(ld.replace(/\/\*[\s\S]*?\*\//g, '')) && /\{n\?\.curta && /.test(ld) && /\{n\?\.compara && /.test(ld))
   trava('Dado simples: a lista mostra só o que é da área de quem vê', /<PrecisaDeVoce podeVer=\{\(p\) => FONTES\.some\(\(f\) => f\.id === p && vePara\(f, area\)\)\}/.test(dt) && /resumo\.filter\(\(i\) => podeVer\(i\.pagina\)\)/.test(ld))
+  // dono 23/12, 15h17: "tem que ter essa opção de voltar para onde você estava"; quem responde por busca; tela grande é só texto
+  const va = ler('src/lib/voltaAnalise.ts'), ni = ler('src/telas/NovoItem.tsx'), an = ler('src/telas/AnaliseIA.tsx'), ct = ler('src/telas/Central.tsx')
+  trava('Dado: "Mudar" e "Ver a cobrança" guardam o número, a faixa mostra "Voltar ao número" e ele reabre no mesmo ponto', (ld.match(/lembrarOnde\(ctx/g) || []).length >= 3 && /Voltar ao número/.test(an) && /numeroParaReabrir\(quadro\)/.test(ld) && /export function numeroParaReabrir/.test(va) && /lerVolta\(\) && \(pre\.dado \|\| !id\)\) \{ voltar\(ir\); return \}/.test(ni))
+  trava('Dado: Cobrar e Perguntar têm Voltar, no número e na folha', /aberta \? <button className="ld-x-a ld-x-v" onClick=\{\(\) => setParte\(null\)\}/.test(ld) && /ld-f-v" onClick=\{fechar\}><Icone n="voltar" t=\{18\} \/>Voltar/.test(ld))
+  trava('Dado: quem responde a cobrança é achado por nome, sobrenome, usuário ou e-mail, uma pessoa só', /<EscolherPessoas membros=\{pessoas\}.* soBusca soUma \/>/.test(ld) && !/<select/.test(ld))
+  trava('Dado: em tela grande a pergunta é só por texto; a voz fica no celular', /comVoz = useDispositivo\(\) === 'celular'/.test(ld) && /\{comVoz && <button type="button" className="ld-mic"/.test(ld))
+  trava('Dado: todo número aberto tem Pôr no Plano e Colocar na central, e a Central se atualiza sozinha', /<PlanoECentral n=\{n\}/.test(ld) && /<PorNoPlano classe=/.test(ld) && /<BotaoCentral classe=/.test(ld) && /partesLido\(c\.ref\)/.test(ct) && /registrarLeituras\(central/.test(ld))
   trava('Dado inteligente: a coleta refaz a leitura no fim, sem mexer no dado coletado e sem derrubar a coleta', /try \{\n    const l = await require\('\.\/leitura'\)\.gravarLeituras/.test(co) && !/`indicadores\/[^`]*`\)\.(set|update|remove)/.test(le))
   trava('Dado inteligente: a cobrança só sai no toque em "Confirmar e enviar", uma vez só', (ld.match(/criarItem\(/g) || []).length === 1 && (ld.match(/enviar\(\)/g) || []).length === 2 && /onClick=\{\(\) => void enviar\(\)\}/.test(ld) && /if \(travou\.current \|\| !pessoa\) return/.test(ld))
   trava('Dado inteligente: linha tocada só mostra a história do número quando nome e valor batem', /const iguais = l\.numeros\.filter\(\(n\) => valor\(n\)\)/.test(ln))
@@ -2421,8 +2428,10 @@ await import('../src/chamada/trava.mjs')
   const css = ler('src/barras.css'), app = ler('src/App.tsx'), main = ler('src/main.tsx')
   const donos = [':root[data-ap="aurora"]', ':root[data-ap="cockpit"]', ':root[data-ap="marca"]', 'html:root[data-tema-banco]']
   const nomes = ['f', 't', 's', 'l', 'peca', 'cima', 'on', 'on-t', 'ac', 'criar', 'criar-t']
+  const pecas = [1, 2, 3, 4, 5].flatMap((n) => [`--bar-${n}:`, `--bar-p${n}:`])
   trava('Duas barras: cada modelo e a cor escolhida têm todas as cores da barra do lado e do menu', donos.every((d) => { const r = css.split('\n').find((l) => l.startsWith(d + ' {')) ?? ''; return nomes.every((n) => r.includes(`--bar-${n}:`)) })
-    && /\.dock \{[^}]*background:var\(--bar-f\)/.test(css) && /\.menu-painel \{[^}]*background:var\(--bar-f\) !important/.test(css) && main.indexOf('./barras.css') > main.indexOf('./cartoes.css'))
+    && pecas.every((n) => css.split(n).length === 3) // as cinco cores: uma vez para os modelos e uma para a cor escolhida
+    && /\.dock a:not\(\.dock-marca\) \{[^}]*background:var\(--bar-f\)[^}]*inset 6px 0 0 var\(--ponta\)/.test(css) && !/--bar-sombra:none/.test(css) && /\.menu-painel \{[^}]*background:var\(--bar-f\) !important/.test(css) && main.indexOf('./barras.css') > main.indexOf('./cartoes.css'))
   trava('Equipe online na barra do lado: "Ver quem" embaixo, nunca por cima do texto', /@container bloco-w \(max-width:300px\) \{[^\n]*\.eo-botao \{ flex-wrap:wrap[^\n]*\.eo-ver \{ flex:1 0 100%/.test(css))
   trava('Menu do topo: Suporte com ícone de linha, sem emoji', /<Icone n="suporte" t=\{20\} \/>Suporte</.test(app) && !/💬/.test(app) && /suporte: '/.test(ler('src/icones.tsx')))
 }
