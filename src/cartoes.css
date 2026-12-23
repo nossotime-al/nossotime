@@ -95,3 +95,6 @@ html:root :is(.topo-peca, .lat-peca) > .peca-nome, html:root :is(.topo-peca, .la
 /* cor escolhida: o cartão inteiro (dono 23/12, Modelo A "Cor cheia") */
 html:root .peca.com-cor { background:var(--bloco-fundo); color:var(--bloco-texto); border-color:transparent }
 .peca.com-cor > .peca-corpo p.vazio, .peca.com-cor > .peca-corpo .mg-rosto { background:none !important }
+
+/* Equipe online em cartão estreito: "Ver quem" desce para a linha de baixo (ficava por cima do texto) */
+@container bloco-w (max-width:300px) { .peca .eo-botao { flex-wrap:wrap; gap:8px 10px } .peca .eo-txt { flex:1 1 90px; min-width:0 } .peca .eo-ver { flex:1 0 100%; justify-content:space-between } }

@@ -1,309 +1,121 @@
-/* Sala de Comando · Cockpit. Palco fixo 1920×1080, escalado para caber na tela. */
-.ck-caixa { position:fixed; inset:0; z-index:100; overflow:hidden; background:#030914 }
-.ck { position:absolute; left:50%; top:50%; width:1920px; height:1080px; transform-origin:center; font-family:Inter,system-ui,'NT Status','Noto Emoji',sans-serif; color:#E8EEF8;
-  background:radial-gradient(1200px 700px at 20% 10%,#14336b 0%,transparent 60%),radial-gradient(900px 600px at 90% 90%,#0e2a5a 0%,transparent 60%),linear-gradient(160deg,#061630,#040d1f 60%,#030914) }
-.ck:before { content:""; position:absolute; inset:0; pointer-events:none; background-image:linear-gradient(rgba(110,155,255,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(110,155,255,.04) 1px,transparent 1px); background-size:48px 48px }
-.ck * { box-sizing:border-box }
-.ck p, .ck h3, .ck h4 { margin:0 }
-.ck .verde { color:#4fe3a1 } .ck .ouro { color:#D9A637 } .ck .verm { color:#ff7b7b }
-.ck-top { position:absolute; left:56px; right:56px; top:36px; height:72px; display:flex; align-items:center; justify-content:space-between }
-.ck-marca { display:flex; align-items:center; gap:26px } .ck-marca img { height:46px }
-.ck-sep { width:1px; height:44px; background:rgba(168,184,208,.3) }
-.ck-org { font-family:Outfit,'NT Status','Noto Emoji',sans-serif; font-size:30px; font-weight:600; line-height:1 }
-.ck-org small { display:block; font-size:17px; font-weight:400; color:#A8B8D0; letter-spacing:.18em; text-transform:uppercase; margin-top:8px }
-.ck-vivo { display:flex; align-items:center; gap:14px; font-family:Outfit,'NT Status','Noto Emoji',sans-serif; letter-spacing:.3em; font-size:18px; color:#ff7b7b; font-weight:600 }
-.ck-ponto { width:14px; height:14px; border-radius:50%; background:#ff5a5a; box-shadow:0 0 0 6px rgba(255,90,90,.18),0 0 22px #ff5a5a; animation:ck-pulso 2s ease-in-out infinite }
-@keyframes ck-pulso { 50% { box-shadow:0 0 0 12px rgba(255,90,90,0),0 0 22px #ff5a5a } }
-.ck-hora { text-align:right; font-family:Outfit,'NT Status','Noto Emoji',sans-serif } .ck-hora b { font-size:54px; font-weight:300; letter-spacing:.02em } .ck-hora span { display:block; color:#A8B8D0; font-size:17px; margin-top:-4px } .ck-hora span:first-letter { text-transform:uppercase }
-.ck-vidro { position:absolute; background:linear-gradient(160deg,rgba(255,255,255,.075),rgba(255,255,255,.02)); border:1px solid rgba(160,190,255,.14); border-radius:28px; box-shadow:0 30px 80px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.08) }
-.ck-lbl { font-size:14px; letter-spacing:.22em; text-transform:uppercase; color:#8FA6CC; font-weight:600 }
-.ck-linha-t { display:flex; justify-content:space-between; align-items:flex-start }
-.ck-vazio { color:#6f86ad; font-size:17px; margin-top:20px }
-/* anel */
-.ck-ritmo { left:56px; top:136px; width:560px; height:560px; display:flex; flex-direction:column; align-items:center; padding-top:34px }
-.ck-anel { position:relative; width:380px; height:380px; margin-top:22px } .ck-anel svg { width:100%; height:100% }
-.ck-arco { transition:stroke-dasharray 1.2s ease }
-.ck-anel-c { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center }
-.ck-anel-c b { font-family:Outfit,'NT Status','Noto Emoji',sans-serif; font-size:92px; font-weight:700; line-height:1; background:linear-gradient(180deg,#fff,#cfe0ff); -webkit-background-clip:text; background-clip:text; color:transparent }
-.ck-anel-c b sup { font-size:36px; font-weight:500; vertical-align:top; margin-left:4px }
-.ck-anel-c span { color:#A8B8D0; font-size:17px; margin-top:2px }
-.ck-anel-c i { font-style:normal; margin-top:10px; font-size:13px; color:#4fe3a1; background:rgba(79,227,161,.12); padding:4px 10px; border-radius:99px; font-weight:600 }
-.ck-anel-c i.mal { color:#ff7b7b; background:rgba(255,90,90,.14) }
-.ck-leg { display:flex; flex-wrap:wrap; justify-content:center; gap:8px 22px; margin-top:16px; padding:0 20px; font-size:15px; color:#A8B8D0 }
-.ck-leg em { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:8px }
-/* kpis */
-.ck-kpis { position:absolute; left:56px; top:720px; width:560px; display:grid; grid-template-columns:1fr 1fr 1fr; gap:18px }
-.ck-kpi { position:relative; height:150px; padding:22px }
-.ck-kpi small { color:#8FA6CC; font-size:14px }
-.ck-kpi b { display:block; font-family:Outfit,'NT Status','Noto Emoji',sans-serif; font-size:52px; font-weight:600; line-height:1; margin-top:14px }
-.ck-sp { position:absolute; left:22px; right:22px; bottom:14px; height:26px }
-.ck-linha { width:100%; height:100%; display:block; overflow:visible }
-/* gráfico */
-.ck-graf { left:648px; top:136px; width:740px; height:330px; padding:28px 32px }
-.ck-graf h3 { font-family:Outfit,'NT Status','Noto Emoji',sans-serif; font-size:28px; font-weight:500; margin-top:8px } .ck-graf h3 b { color:#4FB3F2; font-weight:700 }
-.ck-area { position:absolute; left:32px; right:32px; bottom:44px; height:170px }
-.ck-eixo { position:absolute; left:32px; right:32px; bottom:16px; display:flex; justify-content:space-between; font-size:13px; color:#6f86ad }
-.ck-abas { display:flex; gap:8px }
-.ck-abas button { font:inherit; font-size:13px; padding:7px 14px; border-radius:99px; border:1px solid rgba(160,190,255,.2); color:#A8B8D0; background:none; cursor:pointer; white-space:nowrap }
-.ck-abas button.on { background:#1F4FD1; border-color:#1F4FD1; color:#fff }
-/* gargalos */
-.ck-gar { left:648px; top:490px; width:740px; height:380px; padding:28px 32px }
-.ck-gl { margin-top:22px; display:flex; flex-direction:column; gap:20px }
-.ck-g { display:grid; grid-template-columns:46px 1fr 150px; align-items:center; gap:16px }
-.ck-ic { width:46px; height:46px; border-radius:14px; display:flex; align-items:center; justify-content:center; font-family:Outfit,'NT Status','Noto Emoji',sans-serif; font-weight:700; font-size:16px }
-.ck-nm { font-size:21px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis } .ck-nm small { color:#8FA6CC; font-weight:400; font-size:15px; margin-left:8px }
-.ck-bar { height:8px; border-radius:9px; background:rgba(255,255,255,.07); margin-top:10px; overflow:hidden } .ck-bar i { display:block; height:100%; border-radius:9px; transition:width 1s ease }
-.ck-v { text-align:right; font-family:Outfit,'NT Status','Noto Emoji',sans-serif; font-size:30px; font-weight:600 } .ck-v small { display:block; font-size:13px; color:#8FA6CC; font-family:Inter,'NT Status','Noto Emoji',sans-serif; font-weight:500 }
-.ck-ok { margin-top:30px; text-align:center } .ck-ok b { display:block; font-family:Outfit,'NT Status','Noto Emoji',sans-serif; font-size:34px; font-weight:500; color:#4fe3a1 } .ck-ok span { color:#8FA6CC; font-size:17px }
-/* ranking */
-.ck-rank { left:1420px; top:136px; width:444px; height:452px; padding:26px 28px; overflow:hidden }
-.ck-sub { font-size:12px; letter-spacing:.2em; text-transform:uppercase; font-weight:700; margin:12px 0 2px }
-.ck-r { display:grid; grid-template-columns:22px 44px 1fr auto; gap:12px; align-items:center; padding:7px 0 }
-.ck-p { font-family:Outfit,'NT Status','Noto Emoji',sans-serif; font-size:20px; font-weight:700; color:#6f86ad }
-.ck-av { width:44px; height:44px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:15px; color:#061630; background:linear-gradient(135deg,#9cc3ff,#4FB3F2) }
-.ck-av.mal { background:linear-gradient(135deg,#ffb3a8,#ff6b6b) }
-.ck-r.um .ck-av { background:linear-gradient(135deg,#f3d27a,#D9A637); box-shadow:0 0 0 3px #061630,0 0 0 5px #D9A637,0 0 24px rgba(217,166,55,.6) } .ck-r.um .ck-p { color:#D9A637 }
-.ck-n { font-size:17px; font-weight:600; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis } .ck-n small { display:block; font-size:13px; color:#8FA6CC; font-weight:400; margin-top:2px }
-.ck-s { font-family:Outfit,'NT Status','Noto Emoji',sans-serif; font-size:26px; font-weight:600; text-align:right }
-/* feed */
-.ck-feed { left:1420px; top:612px; width:444px; height:258px; padding:24px 28px; overflow:hidden }
-.ck-f { display:flex; gap:14px; align-items:flex-start; margin-top:14px }
-.ck-f em { flex:none; width:10px; height:10px; border-radius:50%; margin-top:7px }
-.ck-f p { font-size:16px; line-height:1.35; color:#d5def0; min-width:0 } .ck-f p span { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis } .ck-f p small { display:block; color:#6f86ad; font-size:13px }
-/* galeria */
-.ck-gal { position:absolute; left:56px; right:56px; top:900px; height:150px; display:flex; gap:18px }
-.ck-gal-t { width:220px; display:flex; flex-direction:column; justify-content:center } .ck-gal-t h4 { font-family:Outfit,'NT Status','Noto Emoji',sans-serif; font-size:26px; font-weight:500; margin-top:8px }
-.ck-par { flex:1; display:flex; border-radius:20px; overflow:hidden; position:relative; border:1px solid rgba(160,190,255,.16) }
-.ck-par > div { flex:1; background-size:cover; background-position:center }
-.ck-par:not(.vazio):after { content:""; position:absolute; left:50%; top:0; bottom:0; width:3px; background:#fff; box-shadow:0 0 12px rgba(255,255,255,.8) }
-.ck-par.vazio { align-items:center; justify-content:center; padding:0 30px; text-align:center; color:#6f86ad; font-size:16px; border-style:dashed; background:rgba(255,255,255,.02) }
-.ck-tag { position:absolute; left:10px; top:10px; font-size:11px; font-weight:700; letter-spacing:.12em; padding:4px 9px; border-radius:99px; background:rgba(0,0,0,.55); color:#fff }
-.ck-tag.dep { left:auto; right:10px; background:#1fae6b }
-.ck-cap { position:absolute; left:0; right:0; bottom:0; padding:22px 14px 10px; background:linear-gradient(transparent,rgba(3,9,20,.9)); font-size:14px; font-weight:600 } .ck-cap small { color:#9fb3d4; font-weight:400; margin-left:6px }
-/* botões (fora do palco, discretos) */
-.ck-botoes { position:fixed; right:16px; bottom:14px; display:flex; gap:8px; opacity:.35; transition:opacity .2s; z-index:2 }
-.ck-botoes:hover { opacity:1 }
-.ck-botoes a { font:500 13px Inter,system-ui,sans-serif; color:#fff; text-decoration:none; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.2); border-radius:10px; padding:7px 12px }
-.ck-rank .ck-linha-t .ck-lbl { white-space:nowrap; letter-spacing:.14em; font-size:13px }
+/*
+ * Sala de Comando (dono 23/12). Cabe inteira na tela: a grade ocupa a altura toda, a letra cresce com a tela e a lista mostra só
+ * as linhas que cabem inteiras (o resto abre no título). Cores só das variáveis do app (modelo e cores escolhidas) e das --sl-*
+ * (as cores cheias da Sala, uma por assunto). Nada passa e nada pisca.
+ */
+/* cores cheias da Sala: uma por assunto nos três modelos; com a cor escolhida, todas saem dela */
+:root[data-ap] { --sl-1:linear-gradient(170deg,#1b6dd1,#0d3f8a); --sl-2:linear-gradient(135deg,#d23a54,#9c1b3a); --sl-3:linear-gradient(135deg,#f2b33d,#d98f1c); --sl-4:linear-gradient(135deg,#11805f,#0b6450); --sl-5:linear-gradient(135deg,#7b5cff,#4a2bb8); --sl-6:linear-gradient(135deg,#0f7fa6,#0b5c86); --sl-n-t:#fff; --sl-3-t:#1f1402 }
+html:root[data-tema-banco] { --sl-1:linear-gradient(170deg,var(--tb-acento),var(--tb-acento-escuro)); --sl-2:var(--sl-1); --sl-3:var(--sl-1); --sl-4:var(--sl-1); --sl-5:var(--sl-1); --sl-6:var(--sl-1); --sl-n-t:var(--tb-sobre-central); --sl-3-t:var(--tb-sobre-central) }
+.sl { position:fixed; inset:0; z-index:100; overflow:hidden; display:flex; flex-direction:column; gap:1em; box-sizing:border-box; padding:1.1em 1.4em 1.4em; background:var(--fundo); color:var(--texto); font-family:Inter,system-ui,'NT Status','Noto Emoji',sans-serif; font-size:clamp(11px, min(.86vw, 1.53vh), 44px); line-height:1.3; font-variant-numeric:tabular-nums; user-select:none; -webkit-user-select:none; -webkit-tap-highlight-color:transparent; touch-action:manipulation; --vao:.9em; --fora:var(--texto) }
+[data-ap="cockpit"]:not([data-tema-banco]) .sl { background:var(--fundo-cockpit) }
+.sl.com-faixa { padding-bottom:76px }
+.sl *, .sl *::before { box-sizing:border-box }
+html:root .sl :is(button, a) { font:inherit; color:inherit; text-align:left; text-decoration:none; cursor:pointer; min-height:0; margin:0; padding:0; border:0; background:none; box-shadow:none }
+html:root .sl :is(button, a):focus-visible { outline:3px solid var(--acento); outline-offset:-2px }
+.sl :is(h2, p) { margin:0 }
+.sl .ic { flex:none; width:1.25em; height:1.25em }
+.sl :is(.sl-num, .sl-n, .sl-hora) b, .sl strong { font-family:Outfit,Inter,sans-serif; font-weight:600 }
 
-/* tudo tocável (29/11): cada número, linha e gráfico abre o detalhe por cima */
-.ck-clic { cursor:pointer; transition:box-shadow .15s, background .15s, transform .15s }
-.ck-vidro.ck-clic:hover, .ck-vidro.ck-clic:focus-visible { box-shadow:0 30px 80px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.08), 0 0 0 2px rgba(79,179,242,.45); outline:none }
-.ck-g.ck-clic, .ck-r.ck-clic, .ck-f.ck-clic { border-radius:14px }
-:is(.ck-g,.ck-r,.ck-f,.ck-leg span,.ck-lbl).ck-clic:hover, :is(.ck-g,.ck-r,.ck-f,.ck-leg span,.ck-lbl).ck-clic:focus-visible { background:rgba(79,179,242,.1); outline:none }
-.ck-par.ck-clic:hover { transform:translateY(-3px) }
-.ck-det-fundo { position:fixed; inset:0; z-index:5; background:rgba(2,6,16,.6); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); display:flex; justify-content:flex-end; animation:ck-det-in .2s ease both }
-@keyframes ck-det-in { from { opacity:0 } }
-.ck-det { width:min(560px,100%); height:100%; background:linear-gradient(170deg,#0b1d3d,#061630); border-left:1px solid rgba(160,190,255,.18); color:#E8EEF8; font-family:Inter,system-ui,'NT Status','Noto Emoji',sans-serif; display:flex; flex-direction:column; box-shadow:-30px 0 80px rgba(0,0,0,.5); animation:ck-det-lado .28s cubic-bezier(.2,1,.3,1) both }
-@keyframes ck-det-lado { from { transform:translateX(40px); opacity:0 } }
-.ck-det-t { display:flex; align-items:flex-start; gap:12px; padding:22px 22px 12px }
-.ck-det-t>div { flex:1; min-width:0; display:flex; flex-direction:column; gap:4px }
-.ck-det-t b { font:600 26px/1.15 Outfit,Inter,sans-serif; letter-spacing:-.01em }
-.ck-det-t small { color:#8FA6CC; font-size:14px }
-.ck-det-t button { flex:none; width:44px; height:44px; border-radius:12px; border:1px solid rgba(160,190,255,.25); background:rgba(255,255,255,.06); color:#fff; font-size:18px; cursor:pointer }
-.ck-det-at { display:flex; flex-wrap:wrap; gap:8px; padding:0 22px 12px }
-.ck-det-at a { color:#0b1d3d; background:linear-gradient(135deg,#f3d27a,#D9A637); border-radius:999px; padding:8px 14px; font-weight:600; font-size:14px; text-decoration:none }
-.ck-det-l { flex:1; overflow:auto; padding:0 14px 28px; display:flex; flex-direction:column; gap:6px }
-.ck-det-r { display:flex; align-items:stretch; gap:6px }
-.ck-det-a { flex:1; min-width:0; display:flex; align-items:center; gap:12px; padding:12px; border-radius:14px; background:rgba(255,255,255,.045); border:1px solid rgba(160,190,255,.1); color:inherit; text-decoration:none; min-height:56px }
-a.ck-det-a:hover, a.ck-det-a:focus-visible { background:rgba(79,179,242,.14); border-color:rgba(79,179,242,.45); outline:none }
-.ck-det-a>em { flex:none; width:10px; height:10px; border-radius:50% }
-.ck-det-tx { flex:1; min-width:0; display:flex; flex-direction:column; gap:3px }
-.ck-det-tx b { font-weight:600; font-size:15px; overflow-wrap:anywhere }
-.ck-det-tx small { color:#8FA6CC; font-size:13px; line-height:1.35 }
-.ck-det-a>i { font-style:normal; color:#8FA6CC; font-size:20px; flex:none }
-.ck-det-fotos { display:flex; gap:4px; flex:none }
-.ck-det-fotos img { width:56px; height:56px; object-fit:cover; border-radius:10px; border:1px solid rgba(255,255,255,.15) }
-.ck-det-chat { flex:none; width:52px; display:grid; place-items:center; border-radius:14px; background:rgba(255,255,255,.045); border:1px solid rgba(160,190,255,.1); text-decoration:none; font-size:20px }
-.ck-det-chat:hover { background:rgba(79,179,242,.14) }
-.ck-det-l .ck-vazio { position:static; color:#8FA6CC; padding:20px 8px }
+/* alto */
+.sl-top { flex:none; display:flex; align-items:center; gap:1.4em }
+.sl-marca { display:flex; align-items:center; gap:.8em; min-width:0 } .sl-marca img { width:2.7em; height:2.7em; border-radius:.7em }
+.sl-marca span { display:grid; min-width:0 } .sl-marca b { font:600 1.5em/1.15 Outfit,Inter,sans-serif } .sl-marca small { color:var(--suave); font-size:.95em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.sl-aviso-cx { flex:1; min-width:0; display:flex; justify-content:center }
+.sl-aviso { display:flex; align-items:center; gap:.6em; min-width:0; padding:.55em 1.1em; border-radius:99px; font-weight:600; background:var(--amar-f); color:var(--amar-t) } .sl-aviso:is(.tom-reuniao, .tom-atraso, .tom-urgente) { background:var(--verm-f); color:var(--verm-t) }
+.sl-hora { display:flex; align-items:baseline; gap:.7em; white-space:nowrap } .sl-hora b { font-size:2.5em; line-height:1; font-weight:400 } .sl-hora small { color:var(--suave); font-size:.95em }
+.sl-acoes { display:flex; gap:.4em }
+html:root .sl .sl-acoes :is(a, button) { display:flex; align-items:center; gap:.45em; min-height:max(2.6em, 38px); padding:0 .8em; border:1px solid var(--linha); border-radius:.8em; background:var(--cartao); font-size:.92em; font-weight:600; white-space:nowrap }
+html:root .sl .sl-acoes :is(a, button):hover { border-color:var(--acento) }
+html:root .sl .sl-acoes .on { background:var(--primario); color:var(--primario-t); border-color:transparent }
 
-/* AO VIVO piscando; reuniões agora e agenda do Chefe no topo (29/11) */
-.ck-vivo-t { animation:ck-pisca 1.4s steps(1,end) infinite }
-@keyframes ck-pisca { 50% { opacity:.25 } }
-.ck-meio { display:flex; align-items:center; gap:18px }
-.ck-pilula { display:flex; align-items:center; gap:10px; font:500 18px Inter,sans-serif; color:#cfe0ff; background:rgba(255,255,255,.06); border:1px solid rgba(160,190,255,.18); border-radius:999px; padding:12px 22px; max-width:520px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
-.ck-pilula b { font-weight:600; color:#fff; overflow:hidden; text-overflow:ellipsis }
-.ck-pilula.quente { color:#ffd0d0; background:rgba(255,90,90,.14); border-color:rgba(255,90,90,.45) }
-.ck-ponto.p { width:12px; height:12px; flex:none }
-.ck-pilula.ck-clic:hover { background:rgba(79,179,242,.14) }
+.sl-modelo { display:flex; gap:.25em; padding:.25em; border-radius:.9em; background:var(--chip) }
+html:root .sl .sl-modelo button { min-height:max(2.2em, 34px); padding:0 .85em; border-radius:.7em; font-size:.92em; font-weight:600; white-space:nowrap }
+html:root .sl .sl-modelo button.on { background:var(--primario); color:var(--primario-t) }
 
-/* telão com caneta/toque (29/11): resposta imediata ao toque, sem zoom nem seleção */
-.ck-caixa { touch-action:manipulation; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none }
-.ck-clic:active { filter:brightness(1.25); transform:scale(.985) }
-.ck-det, .ck-det * { user-select:text; -webkit-user-select:text }
-.ck-det-a, .ck-det-chat, .ck-det-t button, .ck-det-at a { touch-action:manipulation }
-.ck-det-a:active, .ck-det-chat:active, .ck-det-at a:active { transform:scale(.98) }
-.ck-pilula.morna { color:#f6dc9a; background:rgba(217,166,55,.12); border-color:rgba(217,166,55,.4) }
-.ck-meio { gap:12px } .ck-pilula { font-size:16px; padding:11px 18px; max-width:420px }
-.ck-top { gap:24px }
-.ck-marca { min-width:0; flex:0 1 auto }
-.ck-org small { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:430px }
-.ck-vivo { white-space:nowrap; letter-spacing:.2em }
-.ck-hora { flex:none } .ck-hora span { white-space:nowrap }
-.ck-meio { flex:1 1 auto; min-width:0; justify-content:flex-end }
-.ck-pilula { flex:0 1 auto; min-width:0 }
-.ck-pilula b.n { flex:none; overflow:visible }
-/* Sala editável (30/11): trocar o que aparece em cada espaço, maximizar e voltar ao padrão */
-.ck-botoes button { font:500 13px Inter,system-ui,sans-serif; color:#fff; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.2); border-radius:10px; padding:7px 12px; min-height:0; cursor:pointer }
-.ck-botoes button.on { background:#1F4FD1; border-color:#4FB3F2; opacity:1 }
-.ck-caixa:has(.ck-ed) .ck-botoes { opacity:1 }
-.ck-ed { outline:3px dashed rgba(79,179,242,.7); outline-offset:-3px }
-.ck-ed-cam { position:absolute; inset:0; z-index:5; display:flex; flex-direction:column; gap:12px; align-items:center; justify-content:center; background:rgba(4,12,28,.72); border-radius:inherit; text-align:center; padding:16px }
-.ck-ed-cam span { font:600 22px Outfit,Inter,sans-serif; color:#fff }
-.ck-ed-cam button { font:600 18px Inter,sans-serif; color:#04121f; background:#4FB3F2; border:0; border-radius:12px; padding:12px 22px; cursor:pointer }
-.ck-ed-cam button.q { background:rgba(255,255,255,.14); color:#fff; border:1px solid rgba(255,255,255,.3) }
-.ck-fx { position:absolute; inset:0; padding:22px 26px; display:flex; flex-direction:column; gap:14px; cursor:pointer; overflow:hidden }
-.ck-fx .ck-lbl small { opacity:.7; text-transform:none; letter-spacing:0 }
-.ck-fx-max { font:600 14px Inter,sans-serif; color:#cfe3ff; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.2); border-radius:10px; padding:6px 12px; cursor:pointer }
-.ck-fx-n { display:flex; gap:28px } .ck-fx-n > div { display:grid; cursor:pointer } .ck-fx-n b { font:600 48px/1 Outfit,Inter,sans-serif } .ck-fx-n small { font:500 15px Inter,sans-serif; color:#a8b8d0 }
-.ck-fx-l { display:grid; gap:8px; overflow:hidden }
-.ck-fx.grande .ck-fx-n b { font-size:84px } .ck-fx.grande .ck-fx-l { grid-template-columns:1fr 1fr; gap:10px 28px }
-.ck-maxi { left:32px; top:120px; right:32px; bottom:32px; z-index:6 }
+/* espaço */
+.sl-grade { flex:1; min-height:0; display:grid; gap:var(--vao) }
+.sl-b { position:relative; display:flex; flex-direction:column; gap:.7em; min-width:0; min-height:0; overflow:hidden; padding:1em 1.1em 1.1em; border-radius:1.2em; background:var(--cartao); border:1px solid var(--linha); box-shadow:var(--sombra);
+  --peca:color-mix(in srgb, var(--texto) 5%, transparent); --peca-x:color-mix(in srgb, var(--texto) 11%, transparent); --sub:var(--suave); --c-pes:var(--alerta); --c-reg:var(--ouro); --c-bom:var(--ok); --c-and:var(--acento) }
+.sl-b.mudou { outline:3px solid var(--ouro); outline-offset:-3px }
+html:root .sl .sl-h { flex:none; display:flex; align-items:center; gap:.55em; width:100% } .sl-h h2 { flex:1; min-width:0; font:700 1.12em/1.2 'Plus Jakarta Sans',Outfit,Inter,sans-serif; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.sl-h em { font-style:normal; font-weight:700; padding:.05em .6em; border-radius:99px; background:var(--peca-x) } .sl-h .ic:last-child { width:1em; height:1em; opacity:.55 }
+.sl-c { flex:1; min-height:0; display:flex; flex-direction:column; gap:.7em }
+.sl-vazio { margin:auto 0; display:grid; gap:.2em } .sl-vazio b { font-weight:600; font-size:1.08em } .sl-vazio span { color:var(--sub) }
 
-/* Celular e tablet em pé (01/12, pedido do dono: pensar na experiência do celular).
-   O palco deixa de encolher: os blocos descem em uma coluna, com rolagem da tela. */
-.ck-caixa.movel { overflow-y:auto; overflow-x:hidden; -webkit-overflow-scrolling:touch; overscroll-behavior:contain }
-.ck-caixa.movel .ck { position:relative; left:auto; top:auto; width:100%; height:auto; min-height:100%; transform:none; padding:calc(14px + env(safe-area-inset-top)) 14px calc(90px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; gap:14px }
-.ck-caixa.movel .ck-top, .ck-caixa.movel .ck-vidro, .ck-caixa.movel .ck-kpis, .ck-caixa.movel .ck-gal { position:relative; left:auto; right:auto; top:auto; bottom:auto; width:auto; height:auto }
-.ck-caixa.movel .ck-vidro { border-radius:22px; padding:18px }
-/* topo: marca e hora em cima, pílulas roláveis embaixo */
-.ck-caixa.movel .ck-top { flex-wrap:wrap; gap:10px; height:auto }
-.ck-caixa.movel .ck-marca { gap:12px } .ck-caixa.movel .ck-marca img { height:30px } .ck-caixa.movel .ck-sep { height:28px }
-.ck-caixa.movel .ck-org { font-size:18px } .ck-caixa.movel .ck-org small { font-size:11px; letter-spacing:.12em; margin-top:4px }
-.ck-caixa.movel .ck-hora b { font-size:30px } .ck-caixa.movel .ck-hora span { font-size:12px }
-.ck-caixa.movel .ck-meio { order:3; flex:1 1 100%; justify-content:flex-start; overflow-x:auto; padding-bottom:4px; scrollbar-width:none }
-.ck-caixa.movel .ck-meio::-webkit-scrollbar { display:none }
-.ck-caixa.movel .ck-vivo { font-size:12px; letter-spacing:.2em; gap:8px; flex:none }
-.ck-caixa.movel .ck-pilula { flex:none; font-size:14px; padding:10px 14px; min-height:44px; max-width:none }
-.ck-caixa.movel .ck-lbl { font-size:11px; letter-spacing:.16em }
-/* anel do ritmo */
-.ck-caixa.movel .ck-ritmo { padding-top:18px }
-.ck-caixa.movel .ck-anel { width:min(300px,78vw); height:auto; aspect-ratio:1; margin-top:10px }
-.ck-caixa.movel .ck-anel-c b { font-size:64px } .ck-caixa.movel .ck-anel-c b sup { font-size:24px }
-.ck-caixa.movel .ck-anel-c span { font-size:14px }
-.ck-caixa.movel .ck-leg { font-size:13px; gap:6px 14px }
-/* números */
-.ck-caixa.movel .ck-kpis { grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px }
-.ck-caixa.movel .ck-kpi { height:auto; min-height:118px; padding:14px 12px 40px }
-.ck-caixa.movel .ck-kpi small { font-size:12px }
-.ck-caixa.movel .ck-kpi b { font-size:32px; margin-top:8px }
-.ck-caixa.movel .ck-sp { left:12px; right:12px; bottom:10px; height:22px }
-/* gráfico */
-.ck-caixa.movel .ck-graf { height:300px; padding:18px }
-.ck-caixa.movel .ck-graf h3 { font-size:20px }
-.ck-caixa.movel .ck-linha-t { flex-wrap:wrap; gap:10px }
-.ck-caixa.movel .ck-area { left:18px; right:18px !important; bottom:40px; height:140px }
-.ck-caixa.movel .ck-eixo { left:18px; right:18px; bottom:12px; font-size:11px }
-.ck-caixa.movel .ck-abas button { min-height:40px }
-/* gargalos, ranking e feed: altura livre */
-.ck-caixa.movel .ck-gar, .ck-caixa.movel .ck-rank, .ck-caixa.movel .ck-feed { overflow:visible }
-/* galeria antes e depois: uma foto por linha */
-.ck-caixa.movel .ck-gal { flex-direction:column; gap:10px }
-.ck-caixa.movel .ck-gal-t { width:auto } .ck-caixa.movel .ck-gal-t h4 { font-size:20px }
-.ck-caixa.movel .ck-par { flex:none; height:170px }
-.ck-caixa.movel .ck-par.vazio { height:90px; font-size:14px }
-/* maximizado e botões */
-.ck-caixa.movel .ck-maxi { position:fixed; inset:10px; z-index:6 }
-.ck-caixa.movel ~ .ck-botoes, .ck-caixa.movel .ck-botoes { opacity:1; left:10px; right:10px; bottom:calc(10px + env(safe-area-inset-bottom)); justify-content:center; flex-wrap:wrap }
-.ck-caixa.movel .ck-botoes a, .ck-caixa.movel .ck-botoes button { min-height:44px; padding:10px 14px; font-size:14px; background:rgba(11,29,61,.92) }
-.ck-caixa.movel .ck-det { width:100% }
-@media (max-width:380px) { .ck-caixa.movel .ck-kpis { grid-template-columns:1fr } }
+/* lista: a linha que não cabe inteira passa para uma coluna fora da vista, nunca aparece cortada */
+.sl-l { flex:1; min-height:0; display:flex; flex-flow:column wrap; align-content:flex-start; gap:.5em .8em; overflow:hidden; overflow:clip }
+html:root .sl .sl-l > :is(a, button) { flex:1 0 auto; max-height:5.4em; width:100%; display:flex; align-items:center; gap:.8em; padding:.55em .8em; border-radius:.8em; background:var(--peca) }
+html:root .sl .sl-l > :is(a, button):hover { background:var(--peca-x) }
+.sl-l > * > span { flex:1; min-width:0; display:grid } .sl-l b { font-weight:600 } .sl-l :is(b, small) { overflow:hidden; text-overflow:ellipsis; white-space:nowrap } .sl-l small { color:var(--sub); font-size:.9em }
+.sl-l strong { flex:none; font-size:1.35em; text-align:right; line-height:1.05 } .sl-l strong.longo { max-width:48%; font-size:1em; line-height:1.2 } .sl-l strong small { display:block; font:400 .62em Inter,sans-serif }
+.e-pes { --e:var(--c-pes) } .e-reg { --e:var(--c-reg) } .e-bom { --e:var(--c-bom) } .e-and { --e:var(--c-and) }
+.sl-l > *::before { content:""; flex:none; width:.6em; height:.6em; border-radius:50%; background:var(--e, var(--c-and)) }
+.sl-l > .sl-vazio::before { content:none }
+.sl-l > .sl-p::before { content:none }
+.sl-p i { flex:none; display:grid; place-items:center; width:1.9em; height:1.9em; border-radius:.6em; font:600 1.1em Outfit,Inter,sans-serif; background:var(--e); color:var(--janela) }
+.sl-p em { font-style:normal; font-weight:600; margin-right:.6em; color:var(--texto) }
 
-/* ===== Sala nova: Cockpit vivo (A) e Mapa de calor (B). Flui com a tela: telão, PC, tablet, celular ===== */
-.ck-caixa.sx-on { overflow-y:auto; overflow-x:hidden; -webkit-overflow-scrolling:touch; background:radial-gradient(1200px 700px at 15% 0%,#14336b,transparent 60%),linear-gradient(160deg,#061630,#040d1f 60%,#030914) }
-.sx { min-height:100%; box-sizing:border-box; padding:clamp(12px,1.6vw,36px) clamp(12px,2vw,48px) calc(80px + env(safe-area-inset-bottom)); color:#E8EEF8; font-family:Inter,system-ui,'NT Status','Noto Emoji',sans-serif; font-size:clamp(14px,.75vw + 6px,22px); display:flex; flex-direction:column; gap:clamp(10px,1vw,22px) }
-.sx * { box-sizing:border-box }
-.sx button, .sx a { font:inherit; color:inherit; text-align:left; cursor:pointer; text-decoration:none }
-.sx h3 { margin:0 0 .6em; font-size:.72em; letter-spacing:.2em; text-transform:uppercase; color:#8FA6CC; font-weight:700 }
-.sx .verde { color:#4fe3a1 } .sx .verm { color:#ff7b7b }
-.sx-top { display:flex; align-items:center; gap:1em; flex-wrap:wrap }
-.sx-marca { display:flex; align-items:center; gap:.8em; flex:1 1 auto; min-width:0 } .sx-marca img { height:2em } .sx-marca span { display:flex; flex-direction:column; line-height:1.15 } .sx-marca b { font:600 1.3em Outfit,Inter,sans-serif } .sx-marca small { color:#8FA6CC; letter-spacing:.14em; text-transform:uppercase; font-size:.68em }
-.sx-pilulas { display:flex; gap:.6em; flex-wrap:wrap; align-items:center }
-.sx-vivo { display:flex; align-items:center; gap:.5em; color:#ff7b7b; letter-spacing:.25em; font-weight:700; font-size:.8em } .sx-vivo i { width:.7em; height:.7em; border-radius:50%; background:#ff5a5a; box-shadow:0 0 14px #ff5a5a; animation:ck-pulso 2s infinite }
-.sx-pil { border:1px solid rgba(160,190,255,.2); background:rgba(255,255,255,.06); border-radius:999px; padding:.5em 1em; min-height:44px; font-size:.88em }
-.sx-pil.quente { background:rgba(255,90,90,.16); border-color:rgba(255,90,90,.45); color:#ffd0d0 } .sx-pil.morna { background:rgba(217,166,55,.14); border-color:rgba(217,166,55,.4); color:#f6dc9a }
-.sx-hora { text-align:right; font-family:Outfit,Inter,sans-serif } .sx-hora b { display:block; font-size:2.2em; font-weight:300; line-height:1 } .sx-hora small { color:#8FA6CC; font-size:.72em }
-.sx-frase { display:flex; align-items:center; gap:.6em; border:1px solid rgba(123,92,255,.3); border-radius:18px; padding:.9em 1.2em; background:linear-gradient(90deg,rgba(123,92,255,.24),rgba(79,179,242,.14)); font-size:1.05em; line-height:1.4 } .sx-frase span { color:#b69cff; font-size:1.3em }
-.sx-c { background:linear-gradient(160deg,rgba(255,255,255,.075),rgba(255,255,255,.02)); border:1px solid rgba(160,190,255,.14); border-radius:clamp(16px,1.4vw,28px); padding:clamp(14px,1.2vw,26px); box-shadow:0 20px 50px rgba(0,0,0,.3); min-width:0 }
-.sx-pilha { display:flex; flex-direction:column; gap:clamp(10px,1vw,22px); min-width:0 }
-.sx-grade-a { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(10px,1vw,22px); align-items:start }
-.sx-grade-b { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr); gap:clamp(10px,1vw,22px); align-items:start }
-.sx-ritmo { display:flex; flex-direction:column; align-items:center; text-align:center; cursor:pointer } .sx-ritmo p { margin:.8em 0 0; color:#A8B8D0; font-size:.9em }
-.sx-anel { width:clamp(150px,13vw,300px); aspect-ratio:1; border-radius:50%; display:grid; place-items:center; filter:drop-shadow(0 0 18px rgba(79,179,242,.35)) }
-.sx-anel > div { width:80%; aspect-ratio:1; border-radius:50%; background:#0a1a38; display:flex; flex-direction:column; align-items:center; justify-content:center } .sx-anel b { font:700 2.8em/1 Outfit,Inter,sans-serif } .sx-anel small { color:#8FA6CC; font-size:.8em }
-.sx-gl, .sx-pz, .sx-ev, .sx-r, .sx-ag { display:flex; align-items:center; gap:.7em; width:100%; border:0; background:rgba(255,255,255,.04); border-radius:12px; padding:.6em .8em; margin-top:.4em; min-height:44px }
-.sx-gl:hover, .sx-pz:hover, .sx-ev:hover, .sx-r:hover, .sx-ag:hover { background:rgba(79,179,242,.12) }
-.sx-gl span, .sx-pz span, .sx-ev span { flex:1; min-width:0; display:flex; flex-direction:column } .sx-gl small, .sx-pz small, .sx-ev small, .sx-ag small { color:#8FA6CC; font-size:.78em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
-.sx-gl b { font:700 1.6em Outfit,Inter,sans-serif }
-.sx-pz i, .sx-ev i { flex:none; width:.7em; height:.7em; border-radius:50% }
-.sx-pz b, .sx-ev b { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600 }
-.sx-ag { flex-direction:column; align-items:flex-start }
-.sx-reu.viva { background:linear-gradient(135deg,rgba(217,45,45,.55),rgba(122,16,32,.55)); border-color:rgba(255,90,90,.5) } .sx-reu.viva h3 { color:#ffd0d0 }
-.sx-reu-a { display:flex; flex-direction:column; gap:.2em; padding:.6em 0 } .sx-reu-a b { font-size:1.3em } .sx-reu-a small { color:#ffd0d0 }
-.sx-esc { cursor:pointer } .sx-esc-n { display:flex; gap:1.6em; flex-wrap:wrap } .sx-esc-n span { display:flex; flex-direction:column; color:#A8B8D0; font-size:.85em } .sx-esc-n b { font:700 2em Outfit,Inter,sans-serif; color:#E8EEF8 }
-.sx-barra { height:8px; border-radius:8px; background:rgba(255,255,255,.08); margin-top:.9em; overflow:hidden } .sx-barra i { display:block; height:100%; background:linear-gradient(90deg,#4FB3F2,#4fe3a1) }
-.sx-r .sx-pos { width:1.8em; height:1.8em; flex:none; border-radius:50%; display:grid; place-items:center; background:rgba(217,166,55,.2); color:#F2C25B; font-weight:700; font-size:.85em } .sx-r.mal .sx-pos { background:rgba(255,90,90,.18); color:#ff7b7b }
-.sx-r .sx-nm { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
-.sx-vazio { color:#6f86ad; margin:.3em 0 0 }
-/* mapa de calor */
-.sx-quadros { display:grid; grid-template-columns:repeat(auto-fill,minmax(clamp(120px,10vw,220px),1fr)); gap:clamp(6px,.6vw,14px) }
-.sx-q { display:flex; flex-direction:column; justify-content:flex-end; gap:.2em; aspect-ratio:1.35; border:0; border-radius:clamp(12px,1vw,20px); padding:.8em; background:color-mix(in srgb,var(--q) 72%,#061630); box-shadow:inset 0 0 0 1px rgba(255,255,255,.08); transition:transform .15s }
-.sx-q:hover { transform:translateY(-3px) } .sx-q b { font-weight:700; line-height:1.15; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical } .sx-q small { font-size:.78em; opacity:.85 }
-.sx-leg { display:flex; gap:1.2em; flex-wrap:wrap; margin:.9em 0 0; font-size:.8em }
-/* seletor de modelo nos botões */
-.ck-modelos { display:inline-flex; gap:4px; background:rgba(255,255,255,.06); border-radius:12px; padding:3px }
-.ck-modelos button { border:0 !important; background:transparent !important } .ck-modelos button.on { background:#1F4FD1 !important }
-.ck-caixa.sx-on .ck-botoes { opacity:1; flex-wrap:wrap; justify-content:flex-end; left:12px }
-.ck-caixa.sx-on .ck-botoes a, .ck-caixa.sx-on .ck-botoes button { min-height:40px; background:rgba(11,29,61,.92) }
-/* tablet e celular */
-@media (max-width:1100px) { .sx-grade-a { grid-template-columns:repeat(2,minmax(0,1fr)) } .sx-grade-a > .sx-pilha:last-child { grid-column:1 / -1 } .sx-grade-b { grid-template-columns:1fr } }
-@media (max-width:700px) {
-  .sx { font-size:15px }
-  .sx-grade-a { grid-template-columns:1fr } .sx-grade-a > .sx-pilha:last-child { grid-column:auto }
-  .sx-hora { order:-1; width:100%; text-align:left; display:flex; align-items:baseline; gap:.6em } .sx-hora b { font-size:1.8em }
-  .sx-pilulas { width:100%; overflow-x:auto; flex-wrap:nowrap } .sx-pil { flex:none }
-  .sx-quadros { grid-template-columns:repeat(2,minmax(0,1fr)) }
-  .ck-caixa.sx-on .ck-botoes { justify-content:center }
+/* números e barras */
+.sl-nums { display:flex; flex-wrap:wrap; gap:.6em 1.5em } html:root .sl .sl-n { display:grid; min-width:0 } .sl-n b { font-size:2.5em; line-height:1.05; color:var(--e, inherit) } .sl-n small { color:var(--sub); font-size:.92em; white-space:nowrap }
+.sl-num b { display:block; font-size:4.2em; line-height:.95 } .sl-num small { color:var(--sub) }
+.sl-tr { position:relative; height:.55em; border-radius:9px; background:var(--peca-x) } .sl-tr i { display:block; height:100%; min-width:2px; border-radius:inherit; background:var(--e, var(--c-and)) } .sl-tr u { position:absolute; top:-.28em; bottom:-.28em; width:3px; margin-left:-1px; border-radius:2px; background:currentColor }
+.sl-tr.grosso { flex:none; height:.7em; margin-top:auto } .sl-pe { flex:none; color:var(--sub) } .sl-pe b { color:var(--texto) }
+.sl-ges-t { flex:none; display:flex; align-items:center; gap:1.4em } .sl-ges-t p { flex:1; min-width:0; color:var(--sub) } .sl-ges-t p b { display:block; color:var(--texto); font-weight:600; font-size:1.2em }
+.sl-ges-t .sl-num { display:flex; align-items:center; gap:.6em; line-height:1.15 } .sl-ges-t .sl-num b { font-size:3.4em } .sl-ges-t .sl-num small { width:5.2em }
+.sl-o .sl-tr { flex:0 0 28% }
+.sl-graf { flex:1; min-height:0; display:flex; align-items:stretch; gap:1.4em } .sl-graf .sl-num { align-self:center }
+.sl-bar { flex:1; min-width:0; min-height:0; display:flex; gap:.5em } .sl-bar span { flex:1; min-width:0; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; gap:.25em } .sl-bar u { text-decoration:none; font-weight:600; line-height:1 } .sl-bar i { width:100%; max-width:2.6em; min-height:3px; flex:0 1 auto; border-radius:.35em .35em .1em .1em; background:var(--c-and) } .sl-bar small { color:var(--sub); line-height:1 }
+.sl-fim { flex:none; display:flex; flex-wrap:wrap; gap:.4em 1.2em } .sl-fim:empty { display:none } html:root .sl .sl-fim a { color:var(--sub) } .sl-fim b { color:var(--texto) } .sl-fim a:hover { text-decoration:underline }
+
+/* cor cheia: o cartão usa a cor do assunto; texto e linhas saem da cor do próprio cartão */
+.sl-B .sl-b, .sl-A .b-dec, .sl-b.viva { border-color:transparent; color:var(--sobre); --sobre:var(--sl-n-t); --texto:var(--sobre); --peca:color-mix(in srgb, var(--sobre) 13%, transparent); --peca-x:color-mix(in srgb, var(--sobre) 24%, transparent); --sub:color-mix(in srgb, var(--sobre) 84%, transparent); --c-pes:var(--sobre); --c-reg:var(--sobre); --c-bom:var(--sobre); --c-and:var(--sobre) }
+.sl-A .b-dec { background:var(--sl-1) } :is(.sl-A, .sl-C) .sl-b.viva { background:var(--sl-2) }
+:is(.sl-B .sl-b, .sl-A .b-dec, .sl-b.viva) .sl-l > :is(.e-bom, .e-and)::before { opacity:.45 }
+:is(.sl-B .sl-b, .sl-A .b-dec) .sl-p i { background:var(--peca-x); color:var(--sobre) }
+
+/* A · Decisão primeiro */
+.sl-A .sl-grade { grid-template:"dec ges age" 1.2fr "dec dad gar" 1.1fr "dec aco feed" 1fr "ritmo graf cam" .84fr / 1.15fr 1.1fr .95fr }
+.sl-A .b-dec .sl-h h2 { font-size:1.7em } .sl-A .b-dec .sl-l { gap:.7em } html:root .sl.sl-A .b-dec .sl-l > a { padding:.95em 1em; font-size:1.18em }
+.sl-A :is(.b-ritmo, .b-cam) .sl-n b { font-size:2.1em } .sl-A .b-graf .sl-num b { font-size:2.6em }
+/* B · Cores cheias */
+.sl-B .sl-grade { grid-template:"dec dec ges ges age" 1.2fr "dec dec gar gar ritmo" .97fr "dad dad aco graf cam" .92fr "dad dad aco feed feed" .85fr / 1fr 1fr 1fr 1fr 1fr }
+.sl-B .b-dec { background:var(--sl-2) } .sl-B .b-ges, .sl-B .b-graf { background:var(--sl-1) } .sl-B .b-age { background:var(--sl-3); --sobre:var(--sl-3-t) } .sl-B .b-gar { background:var(--sl-5) } .sl-B .b-ritmo { background:var(--sl-6) } .sl-B .b-dad { background:var(--sl-4) } .sl-B .b-aco { background:var(--sl-5) } .sl-B .b-cam { background:var(--sl-6) }
+.sl-B .sl-nums { gap:.6em .85em } .sl-B .sl-n b { font-size:2.1em } .sl-B .sl-n small { font-size:.86em } .sl-B .b-graf .sl-num b { font-size:2.8em }
+.sl-B .b-dec .sl-h h2 { font-size:1.6em } html:root .sl.sl-B .b-dec .sl-l > a { padding:.8em .95em; font-size:1.12em }
+.sl-B .b-feed { background:var(--cartao); border-color:var(--linha); color:inherit; --sobre:currentColor; --peca:color-mix(in srgb, currentColor 6%, transparent) }
+/* C · Três colunas */
+.sl-C .sl-grade { grid-template:"dec dec dec" auto "f1 f2 f3" auto "age ges dad" 1.3fr "ritmo gar aco" 1fr "feed graf cam" .95fr / 1fr 1fr 1fr }
+.sl-C .f1 { grid-area:f1 } .sl-C .f2 { grid-area:f2 } .sl-C .f3 { grid-area:f3 }
+.sl-faixa { display:flex; align-items:center; gap:.55em; padding:.45em .8em; border-radius:.8em; color:var(--sl-n-t); font:600 1.35em/1.2 Outfit,Inter,sans-serif } .sl-faixa.f1 { background:var(--sl-2) } .sl-faixa.f2 { background:var(--sl-1) } .sl-faixa.f3 { background:var(--sl-4) }
+.sl-C .b-dec { flex-direction:row; align-items:center; gap:1.2em } html:root .sl.sl-C .b-dec .sl-h { width:auto } .sl-C .b-dec .sl-c { min-width:0 }
+.sl-C .b-dec .sl-l { flex-flow:row wrap; height:3.9em; flex:none } html:root .sl.sl-C .b-dec .sl-l > a { width:calc((100% - 1.6em) / 3); height:3.9em }
+.b-dec { grid-area:dec } .b-ges { grid-area:ges } .b-age { grid-area:age } .b-ritmo { grid-area:ritmo } .b-gar { grid-area:gar } .b-dad { grid-area:dad } .b-aco { grid-area:aco } .b-cam { grid-area:cam } .b-graf { grid-area:graf } .b-feed { grid-area:feed }
+
+/* trocar o que aparece, aumentar um espaço */
+.sl-ed { position:absolute; inset:0; z-index:3; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.6em; padding:1em; text-align:center; color:var(--fora); background:color-mix(in srgb, var(--fundo) 95%, transparent) } .sl-ed span { font:600 1.2em Outfit,Inter,sans-serif }
+html:root .sl .sl-ed button { padding:.6em 1.1em; border-radius:.8em; font-weight:600; background:var(--primario); color:var(--primario-t) } html:root .sl .sl-ed button.q { background:var(--chip); color:inherit }
+.sl-hx { display:flex; align-items:center; gap:.6em } .sl-hx .sl-h { flex:1; min-width:0 } html:root .sl .sl-max { flex:none; padding:.4em; border-radius:.5em; background:var(--peca) }
+.sl .sl-maxi { position:absolute; inset:5.4em 1.4em 1.4em; z-index:4; background:var(--janela); font-size:1.4em }
+
+/* detalhe por cima */
+.sl-det-fundo { position:fixed; inset:0; z-index:5; display:flex; justify-content:flex-end; background:color-mix(in srgb, var(--fundo) 60%, transparent); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px) }
+.sl-det { width:min(38em, 100%); height:100%; display:flex; flex-direction:column; background:var(--janela); color:var(--texto); border-left:1px solid var(--linha); box-shadow:var(--sombra); font-size:max(1em, 15px); user-select:text; -webkit-user-select:text }
+.sl-det-t { display:flex; align-items:flex-start; gap:1em; padding:1.4em 1.4em .8em } .sl-det-t > div { flex:1; min-width:0; display:grid; gap:.2em } .sl-det-t b { font:600 1.7em/1.15 Outfit,Inter,sans-serif } .sl-det-t small { color:var(--suave) }
+html:root .sl .sl-det-t button { flex:none; display:grid; place-items:center; width:2.9em; height:2.9em; border-radius:.8em; background:var(--chip) }
+.sl-det-at { display:flex; flex-wrap:wrap; gap:.6em; padding:0 1.4em .8em } html:root .sl .sl-det-at a { padding:.6em 1.1em; border-radius:99px; font-weight:600; background:var(--primario); color:var(--primario-t) }
+.sl-det-l { flex:1; overflow:auto; display:flex; flex-direction:column; gap:.4em; padding:0 1em 1.6em } .sl-det-r { flex:none; display:flex; gap:.4em }
+html:root .sl .sl-det-a { flex:1; min-width:0; display:flex; align-items:center; gap:.8em; min-height:3.6em; padding:.7em .9em; border-radius:.9em; background:color-mix(in srgb, var(--texto) 5%, transparent) } html:root .sl a.sl-det-a:hover { background:color-mix(in srgb, var(--texto) 10%, transparent) }
+.sl-det-a > em { flex:none; width:.65em; height:.65em; border-radius:50% } .sl-det-tx { flex:1; min-width:0; display:grid; gap:.15em } .sl-det-tx b { font-weight:600; overflow-wrap:anywhere } .sl-det-tx small { color:var(--suave) } .sl-det-a > i { font-style:normal; color:var(--suave); font-size:1.3em }
+.sl-det-fotos { display:flex; gap:.3em } .sl-det-fotos img { width:3.6em; height:3.6em; object-fit:cover; border-radius:.6em }
+html:root .sl .sl-det-chat { flex:none; width:3.4em; display:grid; place-items:center; border-radius:.9em; background:color-mix(in srgb, var(--texto) 5%, transparent) }
+
+/* a partir de 2200px o app inteiro já vem ampliado 1,3 vez (estilo.css); aqui a letra desconta isso */
+@media (min-width:2200px) { .sl { font-size:clamp(11px, min(.6615vw, 1.177vh), 44px) } }
+/* computador menor: os botões do alto ficam só com o ícone; o nome aparece ao parar o mouse */
+@media (max-width:1500px) { .sl-acoes span { display:none } }
+/* tela em pé ou estreita: uma coluna que desce (a Sala é feita para tela grande deitada) */
+@media (max-width:899px), (max-aspect-ratio:1/1) {
+  .sl { overflow-y:auto; font-size:clamp(14px, 1.6vw, 26px) } .sl-top { flex-wrap:wrap } .sl-aviso-cx { order:5; flex-basis:100% } .sl-aviso-cx:empty { display:none }
+  .sl .sl-grade { flex:none; display:flex; flex-direction:column } .sl .sl-grade > .sl-b { flex:none; max-height:26em } .sl-l { flex:none; flex-wrap:nowrap; max-height:19em; overflow-y:auto } .sl-graf { min-height:9em }
+  .sl.sl-C .b-dec { flex-direction:column; align-items:stretch } .sl.sl-C .b-dec .sl-l { height:auto; flex-direction:column } html:root .sl.sl-C .b-dec .sl-l > a { width:100% }
 }
-.sx-vivo { white-space:nowrap; flex:none } .sx-frase b { flex:none }
-
-/* Faixa "Agora": diz o que acabou de acontecer na sala, some sozinha em 10 s */
-.sx-aviso { display:flex; align-items:center; gap:.9em; margin:.4em 0 .6em; padding:.6em 1em; border-radius:14px; background:rgba(255,90,90,.14); border:1px solid rgba(255,90,90,.5); animation:sx-aviso-in .35s ease-out, ck-pisca 1.4s steps(1,end) infinite }
-.sx-aviso b { font-size:.95em; color:#fff }
-@keyframes sx-aviso-in { from { opacity:0; transform:translateY(-6px) } }
-
-/* Piscar onde a sala mudou: o bloco acende por 8 s */
-.ck-acende { animation:ck-acende 1s steps(2,end) infinite; outline:2px solid rgba(255,123,123,.8); outline-offset:3px }
-@keyframes ck-acende { 50% { box-shadow:0 0 0 6px rgba(255,123,123,.25), 0 0 26px rgba(255,123,123,.55) } }
-.sx-ultimo { display:block; margin-top:.2em; opacity:.8 }
-
-/* Aviso ao vivo com mais destaque: tamanho maior, cor por tipo e brilho que pulsa */
-.sx-aviso { font-size:clamp(15px,1.4vw,22px); padding:.8em 1.2em; border-width:2px; box-shadow:0 0 0 0 rgba(255,90,90,.6); animation:sx-aviso-in .35s ease-out, sx-aviso-brilho 1.2s ease-in-out infinite }
-.sx-aviso.tom-reuniao { background:linear-gradient(90deg,rgba(255,90,90,.35),rgba(255,140,90,.18)); border-color:#ff5a5a }
-.sx-aviso.tom-atraso { background:rgba(255,170,60,.2); border-color:#ffab3d }
-.sx-aviso.tom-urgente { background:rgba(255,60,90,.28); border-color:#ff3c5a }
-.sx-aviso.tom-ritmo { background:rgba(79,227,161,.18); border-color:#4fe3a1 }
-.sx-aviso.tom-fim { background:rgba(120,160,220,.16); border-color:#7fa6dd }
-@keyframes sx-aviso-brilho { 50% { box-shadow:0 0 28px 4px rgba(255,90,90,.45) } }
-
-/* Letreiro: o que acabou de acontecer passa de um lado ao outro da faixa */
-.sx-letreiro { flex:1; overflow:hidden; white-space:nowrap; position:relative }
-.sx-letreiro b { display:inline-block; padding-left:100%; animation:sx-passa 12s linear infinite }
-@keyframes sx-passa { to { transform:translateX(-100%) } }
-
-/* Aviso no topo da sala, sempre visível (qualquer modelo) */
-.sx-aviso-topo { position:fixed; top:8px; left:50%; transform:translateX(-50%); width:min(94vw,1100px); z-index:9999; margin:0 }
-/* Faixa que atravessa a tela toda, de um lado ao outro */
-.sx-aviso-topo { left:0; right:0; width:100%; transform:none; border-radius:0; border-left:0; border-right:0; padding:.7em 1em }
-.sx-aviso-topo .sx-letreiro { flex:1 }
-
-/* B2-19: botão Relatório da Sala (canto de baixo, discreto) */
-.sx-rel { position:absolute; left:12px; bottom:12px; z-index:5 } .sx-rel .botao-relatorio { background:rgba(6,22,48,.7); color:#cfe0ff; border-color:rgba(160,190,255,.3) }
-@media print { .sx-rel { display:none } }
-
-/* Aviso passando dentro do cartão "Agora" (Cockpit): passa uma vez, para e o cartão volta */
-.sx-frase.sx-frase-aviso { margin:0; border-radius:18px; padding:.9em 1.2em; font-size:1.05em; line-height:1.4; cursor:default }
-.sx-frase.sx-frase-aviso .sx-vivo { color:#ff7b7b; font-size:.85em; letter-spacing:.12em; font-weight:700 }
-.sx-frase.sx-frase-aviso .sx-letreiro b { animation:sx-passa-1 14s linear 1 forwards; font-size:1em; color:#fff }
-@keyframes sx-passa-1 { to { transform:translateX(-100%) } }
