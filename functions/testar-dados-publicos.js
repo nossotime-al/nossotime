@@ -3906,7 +3906,10 @@ teste('gasto do Estado (dono 23/12): a coleta não vai mais ao portal; a página
   const x = await m.coletarDespesaEstado({ tipo: 'estado', uf: 'AL', nome: 'Alagoas', codigo: '27' }, { buscar: portal, hoje: new Date(2026, 1, 20), db })
   assert.ok(x.por_computador && x.total.pago === 200, 'a página sai do que o computador do dono mandou')
   assert.strictEqual(foiAoPortal, 0, 'dono 23/12: a coleta não busca mais o gasto por secretaria no portal')
-  assert.match(ler('functions/coleta.js'), /coletarDespesaEstado\(lugar, \{ db \}\)/, 'a coleta passa o banco para a fonte')
+  // 23/12: na coleta ctx.db é uma FUNÇÃO que devolve o banco; a 1ª rodada caiu com "db.ref is not a function"
+  const fonte = require('./coleta').FONTES.find((f) => f.id === 'despesa_estado')
+  const y = await fonte.coletar({ tipo: 'estado', uf: 'AL', nome: 'Alagoas', codigo: '27' }, { db: () => db })
+  assert.ok(y.por_computador, 'a coleta entrega o banco (db()) para a fonte')
 })
 
 teste('pente-fino: comparações realistas (dono 22/12: custo de manter, economia, por área, nunca o mesmo trio)', () => {
