@@ -440,7 +440,7 @@ export function Painel({ eu, itens: todosItens, membros, online, reunioes, ir, p
   const topoBanco = Boolean(todas) || ['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(eu.tipo)
   const serveBanco = comBanco ? (b: Parameters<typeof servePara>[0]) => servePara(b, areaOrg, cargoBanco(eu.tipo), ehEstado()) : undefined
   return (
-    <BancoDados base={{ eu, itens, membros, reunioes, online, ir, todas: topoBanco, area: areaOrg, nomeOrg: nomeOrg ?? '' }}>
+    <BancoDados base={{ eu, itens, itensCentral: todosItens, membros, reunioes, online, ir, todas: topoBanco, area: areaOrg, nomeOrg: nomeOrg ?? '' }}>
     <MesaEditavel banco={serveBanco} pagina={pagina} central={comCentral ? <SalaGestao topo={topoBanco} eu={eu} itens={todosItens} reunioes={reunioes} ir={ir} area={areaCentral} membros={membros} nomeOrg={nomeOrg ?? ''} podeMetas={Boolean(eu.dono) || ['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(eu.tipo) || eu.tipo === 'secretario'} /> : undefined} paginasDados={paginasDados} pecas={pecas} todas={Boolean(todas)} executivo={['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario'].includes(eu.tipo)} nomeOrg={nomeOrg ?? ''} colClasse={{ meio: equipe ? 'com-equipe' : '' }}
       classe={'mesa' + (estilo ? ' mesa-' + estilo : ' mesa-classico')}
       depois={<FolhaDetalhe eu={eu} membros={membros} ir={ir} />} />

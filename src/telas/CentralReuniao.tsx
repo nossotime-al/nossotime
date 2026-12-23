@@ -56,7 +56,7 @@ export function CentralReuniao({ eu, projs, itens, reunioes, membros, ir, topo, 
     setMarcando(true)
     try {
       if (proxima) await mudarReuniao(proxima.id, { quando: q })
-      else await criarReuniao(eu, { assunto: 'Reunião de monitoramento do plano', pauta: `Pauta montada pelo Nosso Time, do mais grave ao menos:\n${texto}`, quando: q, local: '', link: '' }, [])
+      else await criarReuniao(eu, { assunto: 'Reunião de monitoramento dos projetos', pauta: `Pauta montada pelo Nosso Time, do mais grave ao menos:\n${texto}`, quando: q, local: '', link: '' }, [])
       setData(null)
     } catch (e) { setErro((e as Error).message || 'Não deu para marcar agora.') } finally { setMarcando(false) }
   }

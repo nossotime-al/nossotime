@@ -8,8 +8,8 @@ import { EscolherPessoas } from '../ui'
 import { faixaPadrao, lerDado, lerLido, refLido, refLinha, registrarLeituras, temCentral, type CartaoCentral } from '../lib/central'
 import { useMeuPainel } from '../lib/meuPainel'
 import { idSeguro, type Indicador } from './Metas'
-import { BotaoCentral, nomeQuem, type BaseCentral } from './NaCentral'
-import { PorNoPlano } from './PorNoPlano'
+import { nomeQuem, type BaseCentral } from './NaCentral'
+import { LevarParaCentral } from './LevarParaCentral'
 import { acharNumero, diaCurto, hojeAqui, lerLinha, lerNumero, linhaDe, NUMEROS, porBaixo, useLeitura, useResumo, valorDe, type ItemResumo, type Leitura, type Linha, type NumeroLido } from '../lib/leituraDado'
 import { ORG } from '../lib/firebase'
 import { doCampo, ehNucleo, euTopo, paraCampo, podeMarcar, type Membro } from '../lib/modelo'
@@ -29,7 +29,7 @@ import './leitura-dado.css'
 export type QuemUsa = { eu: Membro; membros: Membro[]; secretarias: { org: string; nome: string }[]; areaDoOrgao: (nome?: string) => string | null }
 export type Ctx = QuemUsa & { quadro: string; nomeQuadro: string; areaQuadro: string | null; /** área de quem vê (null = topo, vê tudo) */ areaPedido: string | null; fonte: string; ir: (h: string) => void; destinos?: Destinos }
 /** Para onde o número pode ir (dono 23/12): Plano da gestão e Central. */
-export type Destinos = { /** página do dado */ pagina: string; plano: boolean; /** números das Metas, que já se atualizam sozinhos na Central */ indicadores: () => Indicador[] }
+export type Destinos = { /** página do dado */ pagina: string; /** números das Metas, que já se atualizam sozinhos na Central */ indicadores: () => Indicador[] }
 
 const semAc = (t = '') => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 const casasDe = (n: NumeroLido) => n.casas ?? (n.u === '%' || n.u === 'nota' ? 1 : 0)
@@ -164,17 +164,16 @@ function indicadorDe(d: Destinos, linha: Linha, n?: NumeroLido | null): Indicado
   const l = d.indicadores().filter((i) => i.painel === d.pagina && i.atual != null && Math.abs(i.atual - v) <= Math.max(0.051, Math.abs(v) * 0.0005) && palavras(`${i.nome} ${i.curto}`).some((p) => minhas.has(p)))
   return l.length === 1 ? l[0] : null
 }
-/** Dono 23/12: "cada dado que a gente clicar tem que ter a opção pôr no plano, pôr na central". Os mesmos botões do resto do app. */
-function PlanoECentral({ n, linha, ctx, d }: { n?: NumeroLido | null; linha: Linha; ctx: Ctx; d: Destinos }) {
+/** Dono 23/12: cada dado tocado vai para a Central, por um botão só (15h17 e 19h42). */
+function ParaCentral({ n, linha, ctx, d }: { n?: NumeroLido | null; linha: Linha; ctx: Ctx; d: Destinos }) {
   const nome = n?.nome ?? linha.nome, i = indicadorDe(d, linha, n)
   const comum = { tipo: 'dado' as const, painel: d.pagina }
   const base: BaseCentral = i ? { ...comum, ref: i.id, nome: i.nome, origem: `${i.grupo} · ${i.fonte}`, u: i.u === '%' ? '%' : '', casas: i.casas, sentido: i.sentido, faixa: faixaPadrao(i) }
     : { ...comum, ref: n ? refLido(ctx.quadro, n.id) : refLinha(d.pagina, chaveDe(linha)), nome: nome.slice(0, 120), origem: ctx.nomeQuadro, u: (n ? n.u === '%' : linha.valor.includes('%')) ? '%' : '', casas: n ? casasDe(n) : /,\d/.test(linha.valor) ? 1 : 0, sentido: n?.bom === 'cai' ? 'descer' : 'subir' }
+  const fonte = { id: `${d.pagina}__${idSeguro(n ? `${ctx.quadro.replace(/^datasus_/, '')} ${n.id}` : linha.nome)}`.slice(0, 60), nome, ...(n ? { quadro: ctx.quadro, num: n.id } : {}) }
   const resumo = [n?.mostra ?? linha.valor, n?.compara?.forte ?? n?.curta?.forte.replace(/:$/, '')].filter(Boolean).join(' · ')
-  return <>
-    {d.plano && <PorNoPlano classe="ld-bt sec" fonte={{ id: `${d.pagina}__${idSeguro(n ? `${ctx.quadro.replace(/^datasus_/, '')} ${n.id}` : linha.nome)}`.slice(0, 60), nome }} resumo={resumo} />}
-    {temCentral(ctx.eu) && <BotaoCentral classe="ld-bt sec" onde="numero" quem={nomeQuem(ctx.eu.nome)} base={base} ler={() => (i ? lerDado(base as CartaoCentral, i) : n ? lerLido(n) : lerDaLinha(linha))} />}
-  </>
+  return <LevarParaCentral classe="ld-bt sec" fonte={fonte} resumo={resumo} bom={n?.situacao === 'bom'} origem={n?.fonte ?? ctx.fonte} ir={ctx.ir}
+    acompanhar={{ base, quem: nomeQuem(ctx.eu.nome), ler: () => (i ? lerDado(base as CartaoCentral, i) : n ? lerLido(n) : lerDaLinha(linha)) }} />
 }
 
 function Explica({ n, linha, l, ctx, cobrando, inicio }: { n?: NumeroLido | null; linha?: Linha; l?: Leitura | null; ctx: Ctx; /** já abre com a cobrança pronta */ cobrando?: boolean; inicio?: Volta['cobranca'] }) {
@@ -195,7 +194,7 @@ function Explica({ n, linha, l, ctx, cobrando, inicio }: { n?: NumeroLido | null
       {aberta ? <button className="ld-x-a ld-x-v" onClick={() => setParte(null)}><Icone n="voltar" t={16} />Voltar</button> : <div className="ld-bts ld-x-b">
         <button className="ld-bt" onClick={() => troca('cobrar')}><Icone n="enviar" t={17} />{c ? 'Cobrar de novo' : 'Cobrar'}</button>
         <button className="ld-bt sec" onClick={() => troca('perguntar')}><Icone n="chat" t={17} />Perguntar</button>
-        {ctx.destinos && (linha || n) && <PlanoECentral n={n} linha={linha ?? { nome: n!.nome, valor: n!.mostra, detalhe: '', secao: '' }} ctx={ctx} d={ctx.destinos} />}
+        {ctx.destinos && temCentral(ctx.eu) && (linha || n) && <ParaCentral n={n} linha={linha ?? { nome: n!.nome, valor: n!.mostra, detalhe: '', secao: '' }} ctx={ctx} d={ctx.destinos} />}
       </div>}
       {parte === 'cobrar' && <Cobranca n={n ?? undefined} linha={linha} ctx={ctx} inicio={inicio} />}
       {parte === 'perguntar' && <Pergunte quadro={ctx.quadro} area={ctx.areaPedido} sobre={nome} />}

@@ -79,11 +79,6 @@
 .gs-janela .gs-acoes { justify-content: flex-end }
 
 /* indicador e promessas (aba Plano) */
-.gs-ind-l { display: grid; grid-template-columns: auto auto 1fr; gap: 24px; align-items: center }
-.gs-ind-l > div { display: grid; gap: 2px }
-.gs-ind-l small { color: var(--suave); font-size: 11.5px }
-.gs-ind-l > div > b { font-size: 26px }
-.gs-ind-t b { font-size: 14px }
 .gs-trilha { position: relative; display: block; height: 8px; border-radius: 4px; background: var(--linha); margin: 6px 0 }
 .gs-trilha i { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: var(--acento) }
 .gs-trilha i.t-rumo, .gs-trilha i.t-ok { background: var(--ok) } .gs-trilha i.t-atras { background: var(--alerta) } .gs-trilha i.t-sem { background: var(--ouro) }
@@ -96,15 +91,9 @@
 .gs-prom-i .gs-trilha { grid-column: 2; grid-row: 1 / span 2 }
 .gs-prom-i em { grid-column: 3; grid-row: 1 / span 2; font-style: normal; font-weight: 800; font-size: 13px }
 .gs-prom-i .gs-x { grid-column: 4; grid-row: 1 / span 2 }
-@container gs (max-width: 760px) { .gs-prom-f, .gs-ind-l { grid-template-columns: 1fr } .gs-prom-i { grid-template-columns: 1fr auto } .gs-prom-i .gs-trilha { grid-column: 1; grid-row: auto } .gs-prom-i em { grid-column: 2; grid-row: auto } }
+@container gs (max-width: 760px) { .gs-prom-f { grid-template-columns: 1fr } .gs-prom-i { grid-template-columns: 1fr auto } .gs-prom-i .gs-trilha { grid-column: 1; grid-row: auto } .gs-prom-i em { grid-column: 2; grid-row: auto } }
 
 /* quadro e lista (aba Plano) */
-.gs-tab-w { display: grid; gap: 10px; overflow-x: auto }
-.gs-tab { width: 100%; border-collapse: collapse; font-size: 13px }
-.gs-tab th { text-align: left; color: var(--suave); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; padding: 8px 10px; border-bottom: 1px solid var(--linha) }
-.gs-tab td { padding: 10px; border-bottom: 1px solid var(--linha) }
-.gs-tab tbody tr { cursor: pointer }
-.gs-tab tbody tr:hover, .gs-tab tbody tr.on { background: var(--chip) }
 .gs-est { color: var(--cor); font-weight: 800; font-size: 12px }
 
 /* Dinheiro */
@@ -199,7 +188,6 @@
 .gs-dado { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--linha) }
 .gs-dado > span { flex: 1; min-width: 0; display: grid }
 .gs-dado small { opacity: .8 }
-.gs-criar { border-style: dashed !important }
 /* dono 22/12: Central vazia com exemplo de dados fictícios (bem marcado, só para ver) */
 .gs-exemplo-aviso { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 14px; padding: 12px 16px; border-radius: 14px; border: 1px dashed var(--acento); background: var(--janela, var(--cartao)) }
 .gs-exemplo-aviso b { color: var(--acento); letter-spacing: .06em; font-size: 12px }

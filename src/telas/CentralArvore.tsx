@@ -14,14 +14,15 @@ import { rotaItem } from '../lib/foraDoPlano'
 import { resumoPergunta } from '../lib/pergunta'
 import { fechado as encerrado, type Item, type Membro, type Reuniao } from '../lib/modelo'
 import { pedirSenha } from './PedirSenha'
-import { arquivarPlano, destinosNoPlano, ligarAoPlano, simular, type Plano } from '../lib/plano'
+import { listaCartoes } from '../lib/etapas'
+import { arquivarPlano, destinosNoPlano, ligarAoPlano, resumoPlano, simular, type Plano } from '../lib/plano'
 import { DIA, chaveAcao, lerObjetivo, projetosDe, riscosDe, type Estado, type ProjetoG, type RespostaRisco } from '../lib/gestao'
 import {
   agrupar, cobrancaPronta, contar, diasSemNovidade, ehPergunta, fasesNoTempo, grupoDe, mesAMes, porQue, SEM_OBJETIVO, situacaoGrupo, situacaoProjeto,
   type FiltroArvore, type Grupo, type Objetivo,
 } from '../lib/arvore'
-import { fmt, type Indicador } from './Metas'
-import { Dinheiro, Escolher, IndicadorObjetivo, PainelProjeto, Riscos, Territorio, type ExtrasPlano } from './Gestao'
+import { type Indicador } from './Metas'
+import { Dinheiro, Escolher, NumerosDoObjetivo, PainelProjeto, Riscos, Territorio, type ExtrasPlano } from './Gestao'
 import { EscolherResponsavel } from './Responsaveis'
 import { CentralCaminho, JanelaCentral, type Foco } from './CentralCaminho'
 import type { Resultado } from '../lib/caminho'
@@ -107,7 +108,7 @@ export function CentralArvore({ eu, planos, projs, reunioes, membros, ir, extras
               : vista === 'cronograma' ? <Cronograma arv={arv} vistos={vistos} sel={x?.i.id} escolher={escolher} />
               : vista === 'mapa' ? <Territorio projs={projs} ir={ir} escolher={escolher} />
               : vista === 'secretarias' ? <PorSecretaria projs={projs} topo={topo && !exemplo} escolher={escolher} ir={ir} />
-              : vista === 'dinheiro' ? <div inert={exemplo}><Dinheiro projs={projs} planos={planos} eu={eu} ir={ir} /></div>
+              : vista === 'dinheiro' ? <div inert={exemplo}><Dinheiro projs={projs} planos={planos} eu={eu} ir={ir} abrirObjetivo={(id) => { setFoco({ t: 'obj', id }); irVista('caminho') }} /></div>
               : <div inert={exemplo}><Riscos projs={projs} respostas={respostas} eu={eu} membros={membros} ir={ir} /></div>}
           </Paginas></div>
         </section>
@@ -278,7 +279,6 @@ function PainelDoProjeto({ x, planos, irmaos, eu, membros, extras, resposta, ir,
   const fotos = Object.values(x.i.registros ?? {}).filter((r) => r.local || (r.anexos ?? []).some((a) => a.tipo?.startsWith('image/'))).sort((a, b) => b.em - a.em)
   const foto = fotos.flatMap((r) => r.anexos ?? []).find((a) => a.tipo?.startsWith('image/'))
   const dFoto = fotos.length ? Math.floor((agora - fotos[0].em) / DIA) : null
-  const ind = extras.ind.find((i) => i.id === (x.plano as Plano & { indicador?: string }).indicador)
   const levado = Boolean(x.i.plano?.pauta)
   const levar = async () => {
     setErro('')
@@ -300,13 +300,12 @@ function PainelDoProjeto({ x, planos, irmaos, eu, membros, extras, resposta, ir,
       {fases.length > 0 && <Fases x={x} fases={fases} agora={agora} atraso={x.l.atraso ?? 0} />}
       <div className="ca-quatro">
         <button type="button" aria-expanded={caixa === 'dinheiro'} onClick={() => alternar('dinheiro')}><small>Dinheiro</small><b>{x.conv?.valor ? `${reais(x.conv.liberado ?? 0)} de ${reais(x.conv.valor)}` : x.orc ? `${reais(x.orc)} previstos` : 'Sem valor informado'}</b></button>
-        {!solto && <button type="button" aria-expanded={caixa === 'resultado'} onClick={() => alternar('resultado')}><small>Resultado</small><b>{ind ? `${ind.curto}: ${ind.atual != null ? fmt(ind, ind.atual) : 'sem dado'}` : 'Escolher o dado'}</b></button>}
         <button type="button" aria-expanded={caixa === 'risco'} onClick={() => alternar('risco')}><small>Risco</small><b className={risco ? (nivel === 'Alto' ? 'e-pes' : nivel === 'Médio' ? 'e-reg' : '') : 'e-bom'}>{!risco ? 'Baixo' : `${nivel}, ${resposta ? 'com resposta' : 'sem resposta'}`}</b></button>
         <button type="button" onClick={() => irVista('mapa')}><small>Fotos e local</small><b>{dFoto == null ? 'Nenhuma ainda' : dFoto === 0 ? 'Última hoje' : `Última há ${dFoto} ${dFoto === 1 ? 'dia' : 'dias'}`}</b></button>
       </div>
       {foto && !caixa && <img className="ca-foto" src={foto.url} alt={`Última foto de ${x.i.titulo}`} loading="lazy" />}
       {caixa && <div className="ca-caixa" inert={exemplo}>
-        {caixa === 'dinheiro' ? <PainelProjeto x={x} extras={extras} ir={ir} soLigacoes /> : caixa === 'resultado' ? <IndicadorObjetivo p={x.plano} extras={extras} ir={ir} />
+        {caixa === 'dinheiro' ? <PainelProjeto x={x} extras={extras} />
           : <><p>{risco ? `Se acontecer: ${risco.motivo}.` : 'O projeto segue no ritmo, sem risco aberto.'}</p>{resposta && <p><b>Resposta:</b> {resposta.resposta}{resposta.responsavel ? `, ${resposta.responsavel}` : ''}{resposta.ate ? `, até ${curta(resposta.ate)}` : ''}</p>}{risco && <button type="button" className="gs-sec" onClick={() => irVista('riscos')}>{resposta ? 'Mudar a resposta' : 'Definir a resposta'}</button>}</>}
       </div>}
       {fazendo === 'cobrar' && <Cobranca x={x} eu={eu} para={outros.map(([, p]) => p.nome)} fechar={(t) => { setFazendo(null); if (t) setAviso(t) }} />}
@@ -413,11 +412,24 @@ function ApagarObjetivo({ o, eu, fechar }: { o: Objetivo; eu: Membro; fechar: ()
 }
 
 /* ------------------------------------------------------------------ do lado: o objetivo */
+/** A situação do objetivo em três frases, para copiar e levar à reunião (dono 21/12). */
+function ResumoReuniao({ o, fechar }: { o: Objetivo; fechar: () => void }) {
+  const [copiado, setCopiado] = useState(false)
+  const prox = o.ps.flatMap((x) => { const e = listaCartoes(x.i.etapas).flatMap((c) => c.etapas).find((y) => !y.feito); return e ? [{ x, texto: e.texto }] : [] }).sort((a, b) => (b.x.l.atraso ?? 0) - (a.x.l.atraso ?? 0))[0]
+  const frases = resumoPlano(o.p.objetivo, o.p.prazo, o.ps.map((x) => ({ titulo: x.i.titulo, ...x.l })), prox && { texto: prox.texto, projeto: prox.x.i.titulo })
+  return (
+    <div className="ca-fazer" role="region" aria-label="Resumo para a reunião">
+      {frases.map((f) => <p key={f}>{f}</p>)}
+      <div className="ca-acoes"><button type="button" className="gs-prim" onClick={() => void navigator.clipboard?.writeText(frases.join(' ')).then(() => setCopiado(true), () => undefined)}>{copiado ? 'Copiado' : 'Copiar o resumo'}</button><button type="button" className="gs-sec" onClick={fechar}>Fechar</button></div>
+    </div>
+  )
+}
 function PainelObjetivo({ o, eu, extras, ir, escolher, exemplo }: { o: Objetivo; eu: Membro; extras: ExtrasPlano; ir: (h: string) => void; escolher: (id: string) => void; exemplo: boolean }) {
   const agora = Date.now(), l = lerObjetivo(o.ps), s = situacaoGrupo(o.ps)
   const falta = Math.ceil((o.p.prazo - agora) / DIA)
   const sem = o.p.id === SEM_OBJETIVO
   const [apagando, setApagando] = useState(false)
+  const [resumo, setResumo] = useState(false)
   const fora = o.ps.filter((x) => situacaoProjeto(x, agora).e !== 'bom').sort((a, b) => (b.l.atraso ?? 0) - (a.l.atraso ?? 0))
   return (
     <section className="gs-card ca-proj" aria-label="Objetivo escolhido">
@@ -425,8 +437,9 @@ function PainelObjetivo({ o, eu, extras, ir, escolher, exemplo }: { o: Objetivo;
       <p className="gs-mut">{l.feito}% feito, devia estar em {l.previsto}%{!sem && <> · prazo {longa(o.p.prazo)}{falta > 0 ? `, faltam ${falta} ${falta === 1 ? 'dia' : 'dias'}` : ', já passou'}</>}</p>
       <p className="ca-pq"><b className={'e-' + s.e}>{s.t}.</b> {fora.length ? `${fora.length === 1 ? 'Um projeto segura' : `${fora.length} projetos seguram`} este ${sem ? 'grupo' : 'objetivo'}.` : o.ps.length ? 'Todos os projetos seguem no ritmo.' : 'Ainda não há projetos neste objetivo.'}</p>
       {fora.slice(0, 4).map((x) => { const sp = situacaoProjeto(x, agora); return <button key={x.i.id} type="button" className="ca-linha" onClick={() => escolher(x.i.id)}><span><b>{x.i.titulo}</b><small>{diasSemNovidade(x, agora) > 7 ? `sem novidade há ${diasSemNovidade(x, agora)} dias` : x.i.responsavel_nome || 'sem responsável'}</small></span><em className={'e-' + sp.e}>{sp.t}</em></button> })}
-      {!exemplo && !sem && <><IndicadorObjetivo p={o.p} extras={extras} ir={ir} />
-        <div className="ca-acoes"><button type="button" className="gs-prim" onClick={() => { try { sessionStorage.setItem('nt-plano-sel', o.p.id) } catch { /* sem sessão */ } location.hash = '#painel/central/plano' }}>Abrir o plano do objetivo</button>{!apagando && <button type="button" className="gs-link ca-apagar" onClick={() => setApagando(true)}><Icone n="lixo" t={15} />Apagar objetivo</button>}</div>
+      {!exemplo && !sem && <><NumerosDoObjetivo p={o.p} extras={extras} ir={ir} />
+        <div className="ca-acoes">{o.ps.length > 0 && !resumo && <button type="button" className="gs-sec" onClick={() => setResumo(true)}><Icone n="documento" t={16} />Resumo para a reunião</button>}{!apagando && <button type="button" className="gs-link ca-apagar" onClick={() => setApagando(true)}><Icone n="lixo" t={15} />Apagar objetivo</button>}</div>
+        {resumo && <ResumoReuniao o={o} fechar={() => setResumo(false)} />}
         {apagando && <ApagarObjetivo o={o} eu={eu} fechar={() => setApagando(false)} />}</>}
     </section>
   )

@@ -6,7 +6,7 @@
  *  - Acompanho: o que a pessoa mandou "Colocar na central" (src/telas/CentralAcompanho.tsx);
  *  - Reunião: pauta pronta, apresentação e decisões cobradas (src/telas/CentralReuniao.tsx);
  *  - Relatórios: PDF e Excel (aqui).
- * Criar, aprovar e simular um objetivo continua na tela do Plano, em #painel/central/plano.
+ * Criar e aprovar um objetivo é em #painel/central/plano (src/telas/Plano.tsx), aberto pelo botão "Novo".
  * Os projetos são os Monitoramentos do Plano (src/lib/plano.ts); o dado público é o das Metas; as reuniões são as do app.
  * Sem gravação de voz (dono 22/12: "a central e o plano são de tela grande, tem que escrever").
  * Funciona sem internet: a última leitura fica guardada no aparelho e a tela avisa de quando é.
@@ -18,7 +18,7 @@ import { onValue, ref, update, push } from 'firebase/database'
 import { Icone } from '../icones'
 import { rotaItem, useItensFora } from '../lib/foraDoPlano'
 import { db, INST, ORG, limpo } from '../lib/firebase'
-import { escutarPlanos, tirarDadoDoPlano, type Plano as TPlano } from '../lib/plano'
+import { chaveDoNumero, escutarPlanos, lerFocoPedido, porDadoNoPlano, tirarDadoDoPlano, type Plano as TPlano } from '../lib/plano'
 import { dadosExemplo, exemploAtivo } from '../lib/exemploGestao'
 import type { Item, Membro, Reuniao } from '../lib/modelo'
 import {
@@ -151,7 +151,7 @@ export function SalaGestao({ eu, itens, reunioes, ir, area, podeMetas, nomeOrg, 
   const arv = useMemo(() => montarArvore(planosTela, projs), [planosTela, projs])
   const frase = useMemo(() => fraseTopo(arv, projs), [arv, projs])
   // o Caminho: por onde começa (um objetivo ou um número público que piorou) e a frase do alto dele
-  const [foco, setFoco] = useState<Foco>(null)
+  const [foco, setFoco] = useState<Foco>(() => { const id = lerFocoPedido(); return id ? { t: 'obj', id } : null })
   const resumo = useResumo()
   const rs = useMemo(() => (exemplo ? [] : resultadosDe(resumo ?? [], area)), [exemplo, resumo, area])
   const noCaminho = end.aba === 'gestao' && end.vista === 'caminho'
@@ -166,6 +166,7 @@ export function SalaGestao({ eu, itens, reunioes, ir, area, podeMetas, nomeOrg, 
   const podeMeta = topo || podeMetas ? 'todas' as const : eu.tipo === 'secretario' && area ? 'pasta' as const : null
   const abrirNoCaminho = (id: string) => { setFoco({ t: 'obj', id }); irAba('gestao') }
   const metasAtras = ind.filter((i) => metas?.[i.id] && contaMeta(metas[i.id], i.atual, i.sentido).sit === 'atras').length
+  const esperando = (planos ?? []).filter((p) => p.estado === 'proposta')
   const novoObjetivo = () => { irAba('plano'); setTimeout(() => document.querySelector<HTMLInputElement>('.pl-comp input')?.focus(), 80) }
   const extras: ExtrasPlano = { projs, ind, metas, promessas, podeMetas, quem: quem(eu) }
   const lendo = planos === null && !sem.usarGuardado
@@ -173,8 +174,8 @@ export function SalaGestao({ eu, itens, reunioes, ir, area, podeMetas, nomeOrg, 
     <TelaFixa className="gs ca" data-tela="central-gestao">
       <header className="ca-topo">
         <div>
-          <h1>{aba === 'acompanho' ? 'O que eu acompanho' : aba === 'reuniao' ? 'Reunião de monitoramento' : aba === 'relatorios' ? 'Relatórios' : aba === 'plano' ? 'Plano do objetivo' : aba === 'metas' ? (metasAtras === 1 ? 'Uma meta está atrasada.' : metasAtras ? `${metasAtras} metas estão atrasadas.` : 'Metas da gestão') : lendo ? 'Lendo a gestão…' : caminho?.titulo ?? frase.titulo}</h1>
-          <p>{aba === 'acompanho' ? 'O que mudou aparece primeiro e pisca até você dar ciente.' : aba === 'reuniao' ? 'A pauta já vem pronta e cada decisão é cobrada na reunião seguinte.' : aba === 'relatorios' ? 'Prontos para baixar, ou montados com o que você escolher.' : aba === 'plano' ? 'Escreva o objetivo, aprove os projetos e teste prazos.' : aba === 'metas' ? 'Aonde a gestão quer chegar, medido com os números oficiais.' : lendo ? '' : caminho ? caminho.apoio : <>{frase.apoio}{frase.alvo && <> <button type="button" onClick={() => { setPedido(frase.alvo!.i.id); irAba('gestao') }}>Comece por {frase.alvo.i.titulo}.</button></>}{semana != null && semana !== 0 && ` ${semana > 0 ? 'Melhorou' : 'Piorou'} na última semana.`}</>}</p>
+          <h1>{aba === 'acompanho' ? 'O que eu acompanho' : aba === 'reuniao' ? 'Reunião de monitoramento' : aba === 'relatorios' ? 'Relatórios' : aba === 'plano' ? 'Novo objetivo' : aba === 'metas' ? (metasAtras === 1 ? 'Uma meta está atrasada.' : metasAtras ? `${metasAtras} metas estão atrasadas.` : 'Metas da gestão') : lendo ? 'Lendo a gestão…' : caminho?.titulo ?? frase.titulo}</h1>
+          <p>{aba === 'acompanho' ? 'O que mudou aparece primeiro e pisca até você dar ciente.' : aba === 'reuniao' ? 'A pauta já vem pronta e cada decisão é cobrada na reunião seguinte.' : aba === 'relatorios' ? 'Prontos para baixar, ou montados com o que você escolher.' : aba === 'plano' ? 'Escreva o objetivo. O Nosso Time propõe os projetos e você aprova.' : aba === 'metas' ? 'Aonde a gestão quer chegar, medido com os números oficiais.' : lendo ? '' : caminho ? caminho.apoio : <>{frase.apoio}{frase.alvo && <> <button type="button" onClick={() => { setPedido(frase.alvo!.i.id); irAba('gestao') }}>Comece por {frase.alvo.i.titulo}.</button></>}{semana != null && semana !== 0 && ` ${semana > 0 ? 'Melhorou' : 'Piorou'} na última semana.`}</>}</p>
           {!sem.online && <span className="gs-chip gs-chip-off" role="status" title="A última leitura fica guardada no aparelho">{sem.guardado ? `sem internet · dados de ${hora(sem.guardado.em)}` : 'sem internet'}</span>}
         </div>
         <nav className="gs-abas" role="tablist" aria-label="Partes da central">
@@ -185,11 +186,12 @@ export function SalaGestao({ eu, itens, reunioes, ir, area, podeMetas, nomeOrg, 
         </div>
       </header>
       {exemplo && aba !== 'plano' && aba !== 'acompanho' && aba !== 'metas' && <div className="gs-exemplo-aviso" role="note"><b>EXEMPLO COM DADOS FICTÍCIOS</b><span>Toque nos projetos para ver como funciona. Nada disto é real nem fica guardado. Some quando você criar o primeiro objetivo.</span><button type="button" className="gs-prim" onClick={() => irAba('plano')}>Criar o primeiro objetivo</button></div>}
+      {esperando.length > 0 && !exemplo && aba === 'gestao' && <div className="gs-exemplo-aviso" role="note"><span>{esperando.length === 1 ? `O objetivo “${esperando[0].objetivo}” espera a sua aprovação.` : `${esperando.length} objetivos esperam a sua aprovação.`}</span><button type="button" className="gs-prim" onClick={() => irAba('plano')}>Ver os projetos propostos</button></div>}
       <div className="ca-corpo">
       {aba === 'acompanho' ? <CentralAcompanho eu={eu} aberto={end.cartao} itens={itensUsados} reunioes={reunioes} ind={ind} ir={ir} podeMetas={podeMetas} quem={quem(eu)} escolhendo={escolhendo} setEscolhendo={setEscolhendo} />
         : lendo ? <p className="gs-mut gs-vazio">Carregando…</p>
         : aba === 'metas' ? <CentralMetas arv={arv} extras={extras} pode={podeMeta} exemplo={exemplo} ir={ir} criando={novaMeta} setCriando={setNovaMeta} abrirObjetivo={abrirNoCaminho} />
-        : aba === 'plano' ? <Paginas niveis={2} nome="Páginas do plano"><PlanoTela eu={eu} itens={itensUsados} nomeOrg={nomeOrg} ir={ir} embutido extras={extras} membros={membros} topo={topo} /></Paginas>
+        : aba === 'plano' ? <Paginas niveis={2} nome="Páginas do objetivo"><PlanoTela eu={eu} extras={extras} membros={membros ?? []} topo={topo} aprovado={abrirNoCaminho} /></Paginas>
         : aba === 'gestao' ? <CentralArvore eu={eu} planos={planosTela} projs={projs} reunioes={reunioes} membros={exemplo ? [] : membros ?? []} ir={ir} extras={extras} respostas={exemplo ? {} : respostas} vista={end.vista} exemplo={exemplo} topo={topo} alvo={frase.alvo?.i.id} pedido={pedido} atendido={() => setPedido(null)} arv={arv} numeros={rs} area={area} foco={foco} setFoco={setFoco} />
         : aba === 'reuniao' ? <CentralReuniao eu={eu} projs={projs} itens={exemplo ? ex!.itens : itensUsados} reunioes={exemplo ? [] : reunioes} membros={exemplo ? [] : membros ?? []} ir={ir} topo={topo} exemplo={exemplo} />
         : <Paginas niveis={0} nome="Páginas dos relatórios"><div inert={exemplo}><Relatorios projs={projs} planos={planosTela.filter((p) => p.id !== SEM_OBJETIVO)} promessas={exemplo ? [] : promessas} nomeOrg={nomeOrg} /></div></Paginas>}
@@ -209,7 +211,7 @@ export function SalaGestao({ eu, itens, reunioes, ir, area, podeMetas, nomeOrg, 
 export type ExtrasPlano = { projs: ProjetoG[]; ind: Indicador[]; metas: ReturnType<typeof useMetas>; promessas: Promessa[]; podeMetas: boolean; quem: string }
 
 /** Ligações do projeto selecionado (cada uma sugerida pelo Nosso Time e confirmada por quem decide). */
-export function PainelProjeto({ x, extras, ir, soLigacoes }: { x: ProjetoG; extras: ExtrasPlano; ir: (h: string) => void; /** só as ligações, sem o título (já está na Central) */ soLigacoes?: boolean }) {
+export function PainelProjeto({ x, extras }: { x: ProjetoG; extras: ExtrasPlano }) {
   const sc = useIndicador<Siconfi>('siconfi')
   const cv = useIndicador<{ lista?: Convenio[] }>('convenios_federais')
   const [ligando, setLigando] = useState<'lei' | 'conv' | 'prom' | null>(null)
@@ -228,12 +230,6 @@ export function PainelProjeto({ x, extras, ir, soLigacoes }: { x: ProjetoG; extr
   const lei = x.lei ? lerLei(x.lei) : undefined
   return (
     <div className="gs-pp">
-      {!soLigacoes && <>
-      <p className="gs-rot">PROJETO SELECIONADO</p>
-      <h3>{x.i.titulo}</h3>
-      <p className="gs-mut">{x.programa} · {x.i.responsavel_nome ? `responsável: ${x.i.responsavel_nome}` : 'sem responsável'} · {x.l.feito}% feito, previsto {x.l.previsto}%</p>
-      </>}
-
       <div className={'gs-lig ' + (x.lei ? (lei && lei.dotacao && (lei.empenhado ?? 0) / lei.dotacao < 0.1 ? 'pes' : 'bom') : 'neutro')}>
         <p className="gs-rot2">NA LEI DO ORÇAMENTO (LOA)</p>
         {x.lei ? <>
@@ -266,14 +262,13 @@ export function PainelProjeto({ x, extras, ir, soLigacoes }: { x: ProjetoG; extr
         <p className="gs-rot2">PROMESSA DA GESTÃO</p>
         {prom.length ? prom.map((p) => { const l = lerPromessa(p, extras.projs); return <div key={p.id} className="gs-prom-l"><b>“{p.texto}”</b><span>{l.pct != null ? `${l.pct}% entregue em ${l.n} ${l.n === 1 ? 'projeto' : 'projetos'}` : ''} · {p.fonte}</span></div> }) : <span>Nenhuma promessa ligada.</span>}
         <button type="button" className="gs-sec" onClick={() => setLigando('prom')}>{prom.length ? 'Mudar' : 'Ligar a uma promessa'}</button>
-        {ligando === 'prom' && <Escolher titulo="Promessas da gestão" opcoes={extras.promessas.map((p) => ({ id: p.id, t: p.texto, s: p.fonte, marcado: Boolean(p.itens?.[x.i.id]) }))} vazio="Ainda não há promessas. Cadastre no plano do objetivo, em Promessas da gestão." escolher={(id) => { const p = extras.promessas.find((y) => y.id === id); if (p) void update(ref(db, `${base()}/promessas/${id}/itens`), { [x.i.id]: p.itens?.[x.i.id] ? null : true }) }} fechar={() => setLigando(null)} multiplo />}
+        {ligando === 'prom' && <Escolher titulo="Promessas da gestão" opcoes={extras.promessas.map((p) => ({ id: p.id, t: p.texto, s: p.fonte, marcado: Boolean(p.itens?.[x.i.id]) }))} vazio="Ainda não há promessas. Cadastre em Novo, Objetivo, no quadro Promessas da gestão." escolher={(id) => { const p = extras.promessas.find((y) => y.id === id); if (p) void update(ref(db, `${base()}/promessas/${id}/itens`), { [x.i.id]: p.itens?.[x.i.id] ? null : true }) }} fechar={() => setLigando(null)} multiplo />}
       </div>
-      {!soLigacoes && <button type="button" className="gs-prim gs-larga" onClick={() => ir(rotaItem(x.i))}>Abrir o projeto</button>}
     </div>
   )
 }
 
-export function Escolher({ titulo, opcoes, vazio, escolher, tirar, fechar, multiplo, criar }: { titulo: string; opcoes: { id: string; t: string; s?: string; marcado?: boolean }[]; vazio: string; escolher: (id: string) => void; tirar?: () => void; fechar: () => void; multiplo?: boolean ; /** "Pôr no Plano" (dono 22/12): o que se escreve na busca vira um objetivo novo na hora */ criar?: { rotulo: string; fazer: (texto: string) => void }}) {
+export function Escolher({ titulo, opcoes, vazio, escolher, tirar, fechar, multiplo }: { titulo: string; opcoes: { id: string; t: string; s?: string; marcado?: boolean }[]; vazio: string; escolher: (id: string) => void; tirar?: () => void; fechar: () => void; multiplo?: boolean }) {
   const [q, setQ] = useState('')
   const t = chaveAcao(q)
   const l = opcoes.filter((o) => !t || chaveAcao(o.t + ' ' + (o.s ?? '')).includes(t)).slice(0, 40)
@@ -286,7 +281,6 @@ export function Escolher({ titulo, opcoes, vazio, escolher, tirar, fechar, multi
         <input className="gs-campo" placeholder="Procurar" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Procurar" />
         <div className="gs-lista">
           {!opcoes.length && <p className="gs-mut">{vazio}</p>}
-          {criar && q.trim().length >= 8 && <button type="button" className="gs-criar" onClick={() => { criar.fazer(q.trim()); fechar() }}><b>{criar.rotulo}: “{q.trim()}”</b></button>}
           {l.map((o) => <button key={o.id} type="button" className={o.marcado ? 'on' : ''} aria-pressed={multiplo ? Boolean(o.marcado) : undefined} onClick={() => { escolher(o.id); if (!multiplo) fechar() }}><b>{o.t}</b>{o.s && <small>{o.s}</small>}</button>)}
         </div>
         <div className="gs-acoes">{tirar && <button type="button" className="gs-sec" onClick={() => { tirar(); fechar() }}>Desligar</button>}<button type="button" className="gs-prim" onClick={fechar}>{multiplo ? 'Pronto' : 'Fechar'}</button></div>
@@ -295,55 +289,33 @@ export function Escolher({ titulo, opcoes, vazio, escolher, tirar, fechar, multi
   )
 }
 
-/** Indicador público do objetivo (o mesmo de Metas): meta, valor de hoje vindo sozinho da coleta, projetos que mexem nele. */
-export function IndicadorObjetivo({ p, extras, ir }: { p: TPlano; extras: ExtrasPlano; ir: (h: string) => void }) {
-  const id = (p as TPlano & { indicador?: string }).indicador
-  const i = extras.ind.find((x) => x.id === id)
-  const m = id ? extras.metas?.[id] : undefined
+/** Os números que o objetivo quer melhorar: uma lista só, e este é o único lugar de ligar e desligar à mão (dono 23/12 19h42). O primeiro é o das Metas. */
+export function NumerosDoObjetivo({ p, extras, ir }: { p: TPlano; extras: ExtrasPlano; ir: (h: string) => void }) {
+  const id = (p as TPlano & { indicador?: string }).indicador, dados = p.dados ?? {}
   const [escolher, setEscolher] = useState(false)
-  const ligar = (nid: string | null) => void update(ref(db, `${base()}/planos/${p.id}`), { indicador: nid })
-  const conta = i && m ? contaMeta(m, i.atual, i.sentido) : null
-  const ps = extras.projs.filter((x) => x.plano.id === p.id)
+  const [erro, setErro] = useState('')
+  const guardar = (f: Promise<unknown>) => { setErro(''); void f.catch(() => setErro('Não deu para guardar agora. Tente de novo.')) }
+  const principal = (nid: string | null) => update(ref(db, `${base()}/planos/${p.id}`), { indicador: nid })
+  const doDado = (k: string) => extras.ind.find((x) => chaveDoNumero(x) === k)
+  const ligar = (nid: string) => { const i = extras.ind.find((x) => x.id === nid); if (i) guardar(id ? porDadoNoPlano(p.id, { id: chaveDoNumero(i), nome: i.nome }, i.atual != null ? fmt(i, i.atual) : null) : principal(nid)) }
+  const lista = [
+    ...extras.ind.filter((x) => x.id === id).map((i) => ({ k: i.id, i, nome: i.nome, fonte: i.painel, valor: '', tirar: () => principal(null) })),
+    ...Object.entries(dados).sort((x, y) => y[1].em - x[1].em).map(([k, d]) => ({ k, i: doDado(k), nome: d.nome, fonte: k.split('__')[0], valor: d.resumo ? `${d.resumo} · em ${dataCurta(d.em)}` : '', tirar: () => tirarDadoDoPlano(p.id, k) })),
+  ]
   return (
-    <section className="gs-card gs-ind" aria-label="Resultado na vida das pessoas">
-      <div className="gs-cab"><p className="gs-rot">RESULTADO NA VIDA DAS PESSOAS · DADO PÚBLICO</p><button type="button" className="gs-link" onClick={() => setEscolher(true)}>{i ? 'Trocar o dado' : 'Escolher o dado'}</button></div>
-      {!i ? <p className="gs-mut">Ligue este objetivo a um dado público (vacinação, IDEB, fila da saúde…). O número de hoje chega sozinho a cada coleta, e a meta é a mesma de Metas.</p> : <div className="gs-ind-l">
-        <div><small>hoje</small><b className={conta?.sit === 'atras' ? 'gs-ruim' : 'gs-ouro'}>{i.atual != null ? fmt(i, i.atual) : '—'}</b></div>
-        <div><small>meta</small><b>{m ? `${fmt(i, m.meta)} até ${m.ate}` : '—'}</b></div>
-        <div className="gs-ind-t"><b>{i.nome}</b><small>{i.fonte} · vem sozinho da coleta{conta ? ` · ${conta.sit === 'ok' ? 'meta alcançada' : conta.sit === 'rumo' ? 'no rumo' : conta.sit === 'atras' ? 'atrasada' : 'sem dado'}` : ''}</small>
-          {!m && <span className="gs-mut">{extras.podeMetas ? <button type="button" className="gs-link" onClick={() => { location.hash = '#painel/central/metas' }}>Pôr a meta em Metas</button> : 'Quem põe a meta é o Gabinete.'}</span>}
-          {conta && <span className="gs-trilha"><i style={{ width: `${Math.max(3, conta.p * 100)}%` }} className={'t-' + conta.sit} /><s style={{ left: `${conta.tempo * 100}%` }} title="Onde a meta devia estar hoje" /></span>}
-          <small>{ps.length} {ps.length === 1 ? 'projeto mexe' : 'projetos mexem'} neste número.</small>
-        </div>
-      </div>}
-      {Object.entries(p.dados ?? {}).length > 0 && <div className="gs-dados" aria-label="Dados públicos ligados">
-        {Object.entries(p.dados ?? {}).sort((x, y) => y[1].em - x[1].em).map(([k, d]) => (
-          <div key={k} className="gs-dado"><span><b>{d.nome}</b><small>{d.resumo ? `${d.resumo} · ` : ''}ligado em {new Date(d.em).toLocaleDateString('pt-BR')}</small></span>
-            <button type="button" className="gs-link" onClick={() => ir('#dados/' + k.split('__')[0])}>Abrir</button>
-            <button type="button" className="gs-link" onClick={() => void tirarDadoDoPlano(p.id, k)}>Tirar</button></div>
-        ))}
-      </div>}
-      {escolher && <Escolher titulo="Dado público do objetivo" opcoes={extras.ind.map((x) => ({ id: x.id, t: x.nome, s: `${x.grupo} · ${x.fonte}${x.atual != null ? ' · hoje ' + fmt(x, x.atual) : ''}` }))} vazio="Os números aparecem depois da primeira coleta dos dados públicos." escolher={(nid) => ligar(nid)} tirar={i ? () => ligar(null) : undefined} fechar={() => setEscolher(false)} />}
+    <section className="gs-card gs-ind" aria-label="Números que este objetivo quer melhorar">
+      <p className="gs-rot">NÚMEROS QUE ESTE OBJETIVO QUER MELHORAR</p>
+      {!lista.length && <p className="gs-mut">Nenhum ainda. Ligue um número público e ele aparece no fim do caminho, sempre em dia.</p>}
+      <div className="gs-dados">
+        {lista.map(({ k, i, nome, fonte, valor, tirar }) => { const m = i && extras.metas?.[i.id], c = i && m ? contaMeta(m, i.atual, i.sentido) : null; return (
+          <div key={k} className="gs-dado"><span><b>{nome}</b><small>{i ? `hoje ${i.atual != null ? fmt(i, i.atual) : 'sem dado'}${m ? ` · meta ${fmt(i, m.meta)} até ${m.ate}` : ''}` : valor}{c ? <em className={c.sit === 'atras' ? 'gs-ruim' : ''}> · {c.sit === 'ok' ? 'meta alcançada' : c.sit === 'rumo' ? 'no rumo' : c.sit === 'atras' ? 'atrasada' : 'sem dado'}</em> : null}</small></span>
+            <button type="button" className="gs-link" onClick={() => ir('#dados/' + fonte)}>Abrir</button>
+            <button type="button" className="gs-link" onClick={() => guardar(tirar())}>Desligar</button></div>) })}
+      </div>
+      {erro && <p className="erro" role="alert">{erro}</p>}
+      <button type="button" className="gs-sec" onClick={() => setEscolher(true)}><Icone n="mais" t={15} />Ligar um número</button>
+      {escolher && <Escolher titulo="Que número este objetivo quer melhorar?" opcoes={extras.ind.filter((x) => x.id !== id && !dados[chaveDoNumero(x)]).map((x) => ({ id: x.id, t: x.nome, s: `${x.grupo} · ${x.fonte}${x.atual != null ? ' · hoje ' + fmt(x, x.atual) : ''}` }))} vazio="Os números aparecem depois da primeira coleta dos dados públicos." escolher={ligar} fechar={() => setEscolher(false)} />}
     </section>
-  )
-}
-
-/** Lista: uma linha por projeto, ordenável, com exportar. */
-export function ListaProjetos({ projs, sel, escolher }: { projs: ProjetoG[]; sel: string | null; escolher: (id: string) => void }) {
-  const [ord, setOrd] = useState<'atraso' | 'prazo' | 'feito' | 'nome'>('atraso')
-  const l = [...projs].sort((a, b) => ord === 'nome' ? a.i.titulo.localeCompare(b.i.titulo) : ord === 'prazo' ? a.i.prazo - b.i.prazo : ord === 'feito' ? a.l.feito - b.l.feito : (b.l.atraso ?? -1) - (a.l.atraso ?? -1))
-  const exportar = () => void entregarArquivo(new Blob([csv([['Projeto', 'Programa', 'Objetivo', 'Responsável', 'Feito %', 'Previsto %', 'Situação', 'Atraso previsto (dias)', 'Prazo', 'Prazo combinado no começo', 'Orçamento previsto'],
-    ...l.map((x) => [x.i.titulo, x.programa, x.plano.objetivo, x.i.responsavel_nome ?? '', x.l.feito, x.l.previsto, NOME_E[x.l.e], x.l.atraso ?? '', data(x.i.prazo), data(x.base), x.orc ?? ''])])], { type: 'text/csv;charset=utf-8' }), 'projetos-do-plano.csv', 'text/csv', { baixar: true })
-  return (
-    <div className="gs-tab-w">
-      <div className="gs-acoes"><span className="gs-mut">Ordenar por</span>{(['atraso', 'prazo', 'feito', 'nome'] as const).map((k) => <button key={k} type="button" className={'gs-pill' + (ord === k ? ' on' : '')} onClick={() => setOrd(k)}>{{ atraso: 'atraso', prazo: 'prazo', feito: 'feito', nome: 'nome' }[k]}</button>)}<button type="button" className="gs-sec" onClick={exportar}><Icone n="baixar" t={15} />Excel (CSV)</button></div>
-      <table className="gs-tab">
-        <thead><tr><th>Projeto</th><th>Programa</th><th>Feito</th><th>Previsto</th><th>Situação</th><th>Prazo</th><th>Combinado no começo</th></tr></thead>
-        <tbody>{l.map((x) => <tr key={x.i.id} className={sel === x.i.id ? 'on' : ''} onClick={() => escolher(x.i.id)} tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter') escolher(x.i.id) }}>
-          <td><b>{x.i.titulo}</b></td><td>{x.programa}</td><td>{x.l.feito}%</td><td>{x.l.previsto}%</td><td><span className={'gs-est e-' + x.l.e}>{NOME_E[x.l.e]}{x.l.atraso ? ` · +${x.l.atraso}d` : ''}</span></td><td>{dataCurta(x.i.prazo)}</td><td>{dataCurta(x.base)}{x.i.prazo > x.base + DIA ? ` (+${Math.round((x.i.prazo - x.base) / DIA)}d)` : ''}</td>
-        </tr>)}</tbody>
-      </table>
-    </div>
   )
 }
 
@@ -376,7 +348,7 @@ export function PromessasGestao({ extras }: { extras: ExtrasPlano }) {
 }
 
 /* ------------------------------------------------------------------ Dinheiro */
-export function Dinheiro({ projs, planos, eu, ir }: { projs: ProjetoG[]; planos: TPlano[]; eu: Membro; ir: (h: string) => void }) {
+export function Dinheiro({ projs, planos, eu, ir, abrirObjetivo }: { abrirObjetivo: (id: string) => void; projs: ProjetoG[]; planos: TPlano[]; eu: Membro; ir: (h: string) => void }) {
   const sc = useIndicador<Siconfi>('siconfi')
   const cv = useIndicador<{ lista?: Convenio[]; coletado_em?: number }>('convenios_federais')
   const pa = useIndicador<{ lista?: ProgramaAberto[]; programas?: ProgramaAberto[] }>('programas_abertos')
@@ -411,7 +383,7 @@ export function Dinheiro({ projs, planos, eu, ir }: { projs: ProjetoG[]; planos:
         </div>
         <span className="gs-leg"><i className="gs-l-lei" />previsto na lei <i className="gs-l-emp" />já reservado <i className="gs-l-orc" />previsto nos projetos</span>
         {objs.map((o) => (
-          <button key={o.p.id} type="button" className="gs-din-l" onClick={() => { sessionStorage.setItem('nt-plano-sel', o.p.id); irAba('plano') }}>
+          <button key={o.p.id} type="button" className="gs-din-l" onClick={() => abrirObjetivo(o.p.id)}>
             <span><b>{o.p.objetivo}</b><small>{o.ligados ? `${o.ligados} de ${o.ps.length} projetos ligados à lei` : 'nenhum projeto ligado à lei ainda'} · {o.feito}% feito</small></span>
             <span className="gs-barras">
               {o.lei > 0 && <span className="gs-b-lei" style={{ width: `${(o.lei / mx) * 100}%` }}><i className="gs-b-emp" style={{ width: `${pct(o.emp, o.lei)}%` }} /></span>}
@@ -423,7 +395,7 @@ export function Dinheiro({ projs, planos, eu, ir }: { projs: ProjetoG[]; planos:
         <p className="gs-mut gs-nota">A lei e o gasto vêm das contas públicas do cliente (Siconfi{sc?.periodo_rotulo ? `, até ${sc.periodo_rotulo}` : ''}). Cada projeto é ligado à sua área do orçamento no próprio projeto, em Dinheiro.</p>
       </section>
       <section className="gs-card" aria-label="Dinheiro de fora">
-        <p className="gs-rot">DINHEIRO DE FORA QUE PODE PAGAR O PLANO</p>
+        <p className="gs-rot">DINHEIRO DE FORA QUE PODE PAGAR OS PROJETOS</p>
         <p className="gs-grande gs-bom">{somaFora ? reais(somaFora) : '—'}</p>
         <p className="gs-mut">{ligados.length ? `ainda a liberar nos ${ligados.length} convênios ligados aos projetos` : 'Ligue os convênios aos projetos no próprio projeto, em Dinheiro.'}</p>
         {fora.map(({ x, c }) => { const parado = verbaParada(c); return (
@@ -457,7 +429,7 @@ export function Riscos({ projs, respostas, eu, membros, ir }: { projs: ProjetoG[
   const [ate, setAte] = useState('')
   const abrir = (id: string) => { const r = respostas[id]; setEditando(id); setTxt(r?.resposta ?? ''); setResp(r?.responsavel ?? ''); setAte(r?.ate ? new Date(r.ate).toISOString().slice(0, 10) : '') }
   const guardar = () => { if (!editando || txt.trim().length < 3) return; void update(ref(db, `${base()}/riscos/${editando}`), limpo({ resposta: txt.trim().slice(0, 240), responsavel: resp.trim().slice(0, 80) || undefined, ate: ate ? new Date(ate + 'T12:00:00').getTime() : undefined, por: quem(eu), em: Date.now() })); setEditando(null) }
-  if (!rs.length) return <section className="gs-card gs-vazio-c"><Icone n="alvo" t={30} /><b>Nenhum risco aberto</b><span className="gs-mut">Todos os projetos do plano estão no ritmo. Quando um sair do ritmo, ele aparece aqui sozinho, com a chance e o estrago.</span></section>
+  if (!rs.length) return <section className="gs-card gs-vazio-c"><Icone n="alvo" t={30} /><b>Nenhum risco aberto</b><span className="gs-mut">Todos os projetos estão no ritmo. Quando um sair do ritmo, ele aparece aqui sozinho, com a chance e o estrago.</span></section>
   return (
     <div className="gs-ris">
       <section className="gs-card" aria-label="Riscos abertos">
@@ -482,13 +454,13 @@ export function Riscos({ projs, respostas, eu, membros, ir }: { projs: ProjetoG[
       </section>
       <section className="gs-card" aria-label="Matriz de riscos">
         <div className="gs-cab"><p className="gs-rot">CHANCE E ESTRAGO DE CADA RISCO</p><span className="gs-mut">montada pelo Nosso Time a partir do ritmo</span></div>
-        <div className="gs-mat" role="grid" aria-label="Chance de acontecer por estrago no plano">
+        <div className="gs-mat" role="grid" aria-label="Chance de acontecer por estrago no objetivo">
           <span className="gs-mat-y">chance de acontecer ↑</span>
           {[5, 4, 3, 2, 1].map((ch) => [1, 2, 3, 4, 5].map((im) => {
             const aqui = rs.map((r, k) => ({ r, k })).filter(({ r }) => r.chance === ch && r.impacto === im)
             return <div key={ch + '-' + im} role="gridcell" className={'gs-cel c-' + corDaNota(ch * im)}>{aqui.map(({ r, k }) => <button key={r.x.i.id} type="button" className={'gs-ponto c-' + corDaNota(r.nota)} onClick={() => { const el = document.getElementById('gs-r-' + r.x.i.id); el?.scrollIntoView({ behavior: 'smooth', block: 'center' }); el?.querySelector('button')?.focus({ preventScroll: true }) }} aria-label={`Risco ${k + 1}: ${r.x.i.titulo}`}>{k + 1}</button>)}</div>
           }))}
-          <span className="gs-mat-x">estrago no plano →</span>
+          <span className="gs-mat-x">estrago no objetivo →</span>
         </div>
       </section>
     </div>
@@ -592,7 +564,7 @@ function Relatorios({ projs, planos, promessas, nomeOrg }: { projs: ProjetoG[]; 
     } catch (x) { setErro((x as Error).message || 'Não deu para gerar o PDF agora.') } finally { setGerando(false) }
   }
   const prontos: { t: string; s: string; sec: Secao[] }[] = [
-    { t: 'Relatório da semana do plano', s: `objetivos, riscos e decisões · hoje ${dataCurta(agora)}`, sec: ['objetivos', 'riscos', 'decisoes'] },
+    { t: 'Relatório da semana dos projetos', s: `objetivos, riscos e decisões · hoje ${dataCurta(agora)}`, sec: ['objetivos', 'riscos', 'decisoes'] },
     { t: 'Dinheiro dos projetos', s: 'orçamento previsto, lei ligada e convênios', sec: ['dinheiro'] },
     { t: 'Promessas da gestão: o que já foi entregue', s: `${promessas.length} ${promessas.length === 1 ? 'promessa' : 'promessas'}`, sec: ['promessas'] },
   ]

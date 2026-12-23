@@ -162,7 +162,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
         // dono 21/12: quem atualiza a obra manda a localização do aparelho; ela vai para o mapa do Plano da gestão
         const u = ultimaPosicao(regs)
         return <section className="bloco"><h2>📸 Fotos da obra</h2>{fotos.length > 0 && <Anexos lista={fotos} />}
-          {u && <p className="dica ob-local">📍 Última localização: enviada por {u.nome.split(' ')[0]} em {quando(u.local.em)} (precisão de {u.local.prec} m). Ela marca a obra no mapa do Plano da gestão.</p>}</section>
+          {u && <p className="dica ob-local">📍 Última localização: enviada por {u.nome.split(' ')[0]} em {quando(u.local.em)} (precisão de {u.local.prec} m). Ela marca a obra no mapa da Central.</p>}</section>
       })()}
 
       <section className="bloco">

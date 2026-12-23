@@ -1,6 +1,7 @@
 import { Ajuda } from './Ajuda'
 import { VerTodos } from '../lib/verTodos'
-import { PorNoPlano } from './PorNoPlano'
+import { temCentral } from '../lib/central'
+import { LevarParaCentral } from './LevarParaCentral'
 import { numBR } from '../lib/numero'
 import { BotoesAnalise } from './AnaliseIA'
 import { AJUDA } from '../lib/ajuda'
@@ -334,7 +335,7 @@ function useNo<T>(caminho: string) {
   return v
 }
 
-export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, podeMetas = null, podePlano = false, quem }: { /** Modelo A (dono 23/12): quem usa, para a cobrança pronta */ quem: Omit<QuemUsa, 'areaDoOrgao'>; /** sem fonte: a lista de todos os dados */ fonte?: string; /** alertas da página, logo abaixo do topo */ avisos?: ReactNode; /** dono 22/12: volta para a tela de onde veio */ voltar: () => void; /** dono 22/12: sai direto para o painel */ sair: () => void; ir: (h: string) => void; area: string | null; nomeOrg: string; /** dono 22/12: mostra "Pôr no Plano" */ podePlano?: boolean; /** sugestão 22: quem põe metas ('todas' = Gabinete; 'pasta' = Secretário) */ podeMetas?: 'todas' | 'pasta' | null }) {
+export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, podeMetas = null, quem }: { /** Modelo A (dono 23/12): quem usa, para a cobrança pronta */ quem: Omit<QuemUsa, 'areaDoOrgao'>; /** sem fonte: a lista de todos os dados */ fonte?: string; /** alertas da página, logo abaixo do topo */ avisos?: ReactNode; /** dono 22/12: volta para a tela de onde veio */ voltar: () => void; /** dono 22/12: sai direto para o painel */ sair: () => void; ir: (h: string) => void; area: string | null; nomeOrg: string; /** sugestão 22: quem põe metas ('todas' = Gabinete; 'pasta' = Secretário) */ podeMetas?: 'todas' | 'pasta' | null }) {
   // dono 22/12: a lista (#dados) mostra só os quadros; escolheu um, ele abre sozinho na tela toda
   const lista = !fonte
   const base = `instituicoes_extensoes/${INST}/indicadores`
@@ -610,7 +611,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
   const inteligente = !lista && atual !== 'metas' && quem.eu
   const fonteAtual = FONTES.find((f) => f.id === atual)
   const doTopo = { quadro: quadroLido, nomeQuadro: nomeSaude || nomeFonte, areaQuadro: (fonteAtual && 'areas' in fonteAtual ? fonteAtual.areas[0] : null) as string | null, area, quem: { ...quem, areaDoOrgao }, ir,
-    destinos: { pagina: atual, plano: Boolean(podePlano || podeMetas), indicadores: () => indicadoresDeMeta(dadosMetas).filter((i) => daPasta(i, area)) } }
+    destinos: { pagina: atual, indicadores: () => indicadoresDeMeta(dadosMetas).filter((i) => daPasta(i, area)) } }
   return (
     <CabecaCtx.Provider value={cabeca}>
     <div className="dp-tela dp-toda dp-unica">
@@ -628,7 +629,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
           {inteligente && <BotaoPerguntar quadro={quadroLido} nomeQuadro={nomeSaude || nomeFonte} area={area} />}
           {!lista && <><button className={'dp-bt' + (atualizando.startsWith('Buscando') ? ' girando' : '')} onClick={() => void atualizar()} aria-label="Atualizar agora" title={'Atualizar agora. ' + AJUDA['atualizar-dados']}><Icone n="atualizar" t={19} /></button>
           <BotaoRelatorioTela classe="dp-bt dp-rel" rotulo={<Icone n="documento" t={19} />} alvo={() => quadroRef.current} titulo={`Dados públicos · ${nomeFonte}`} sub={`${local}${area ? ' · área da secretaria' : ''}`} />
-          {(podePlano || podeMetas) && FONTES.some((f) => f.id === atual) && <PorNoPlano fonte={{ id: atual, nome: nomeFonte }} resumo={statusDe(atual)} />}</>}
+          {temCentral(quem.eu) && atual !== 'metas' && FONTES.some((f) => f.id === atual) && <LevarParaCentral fonte={{ id: atual, nome: nomeFonte }} resumo={statusDe(atual)} origem={nomeFonte} ir={ir} />}</>}
           <button className="dp-bt dp-sair" onClick={sair} title="Sair para o painel"><Icone n="fechar" t={18} /><span>Sair</span></button>
         </div>
       </header>

@@ -49,7 +49,6 @@ export function CentralAcompanho({ aberto, itens, reunioes, ind, ir, podeMetas, 
       {!todos.length && <section className="gs-card gs-vazio-c"><Icone n="olho" t={30} /><b>Escolha o que você quer acompanhar de perto</b><span className="gs-mut">Pode ser um dado público, um comando ou uma reunião. Quando mudar, o cartão pisca aqui até você dar ciente, e tudo o que aconteceu fica guardado.</span><button type="button" className="gs-prim" onClick={() => setAdd(true)}>Escolher o primeiro</button></section>}
       {todos.length > 0 && !lista.length && <p className="gs-mut gs-vazio">Nada deste tipo agora.</p>}
       {grupos.map((g) => <section key={g.t} aria-label={g.t}><h2 className="ca-acomp-t">{g.t} <span>{g.l.length}</span></h2><div className="ca-acomp-g">{g.l.map((x) => <Cartao key={x.id} c={x} quem={quem} />)}</div></section>)}
-      {todos.length > 0 && <button type="button" className="ca-mais" onClick={() => setAdd(true)}><Icone n="mais" t={20} /><span><b>Escolher mais alguma coisa para acompanhar</b><small>Dado público, comando ou reunião</small></span></button>}
       {todos.filter((x) => x.tipo === 'tela').map((x) => <LeitorTela key={x.id} c={x} />)}
       </div></Paginas>
       {add && <PorCima><Colocar fechar={() => setAdd(false)} central={central} ind={ind} itens={itens.filter((i) => !monitorado(i))} reunioes={reunioes} quem={quem} /></PorCima>}
