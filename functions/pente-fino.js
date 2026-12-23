@@ -357,11 +357,13 @@ function resumir(itens, lugar = null) {
 /** Só o que o cargo pode ver: topo vê tudo; secretário só a pasta dele (area). */
 function recortar(pf, area) {
   if (!pf || !Array.isArray(pf.itens)) return pf
-  if (area === null) return pf
+  // contratado e pago: o chefe recebe o total; a pasta, só a parte dela (nunca a das outras)
+  const { areas, ...total } = pf.dinheiro || {}
+  if (area === null) return pf.dinheiro ? { ...pf, dinheiro: total } : pf
   // 22/12 (Saúde de Maceió pelo Time ADM não abria): o banco não guarda lista vazia, então item sem alerta chega sem "flags"
   const itens = pf.itens.filter((i) => i && i.area === area).map((i) => ({ ...i, flags: Array.isArray(i.flags) ? i.flags : [] }))
   // os gastos por tipo são do governo ou da prefeitura inteira: o secretário não vê (regra do dono: só a pasta dele)
-  return { ...pf, itens, resumo: resumir(itens, pf.lugar || null), gastos: null, filtro: null, curva: null, sem_regra: null, recorte: area } // robô de filtro, fora da curva e sem regra: do governo inteiro, só o chefe
+  return { ...pf, itens, resumo: resumir(itens, pf.lugar || null), dinheiro: (areas || {})[area] || null, gastos: null, filtro: null, curva: null, sem_regra: null, recorte: area } // robô de filtro, fora da curva e sem regra: do governo inteiro, só o chefe
 }
 
 /** Contratos com o CNPJ da empresa (vencedores do PNCP e o CNPJ escrito no contrato do portal). */
@@ -560,7 +562,7 @@ async function coletarPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agora
   { const vistos = new Set(); for (const l of [filtro && filtro.absurdos, filtro && filtro.curva, filtro && filtro.mesa, curva && curva.itens, semRegra && semRegra.itens]) if (l) filtroMod.codigosUnicos(l, vistos) }
   const pf = {
     lugar: { tipo: lugar.tipo, nome: lugar.nome, uf: lugar.uf },
-    resumo: resumir(itens, lugar), itens: guardar, gastos, portal: vigia, diario: vigiaDio, tce: tceL ? diario.vigiaDiario(tceL, (await db.ref(`pentefino/${inst}/tce`).get()).val()) : null,
+    resumo: resumir(itens, lugar), dinheiro: portal.dinheiroDoPortal(ptUso), itens: guardar, gastos, portal: vigia, diario: vigiaDio, tce: tceL ? diario.vigiaDiario(tceL, (await db.ref(`pentefino/${inst}/tce`).get()).val()) : null,
     regua: REGUA.map(({ id, nome, valor, fonte, nota }) => ({ id, nome, valor, fonte, nota })),
     fonte: `Portal Nacional de Contratações Públicas (PNCP), CGU (CEIS e CNEP), Tesouro Nacional (Siconfi)${vigia ? ' e ' + vigia.nome : ''}`,
     periodo: 'desde dezembro de 2025', inicio: portal.INICIO_HISTORICO, coletado_em: Date.now(),

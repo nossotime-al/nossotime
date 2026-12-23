@@ -1895,6 +1895,7 @@ await import('../src/chamada/trava.mjs')
   const cont = { origem: 'portal', valor: 50, dia: '2026-03-10' }
   trava('Pente-fino: filtro de período soma só os meses escolhidos e começa em 01/12/2025', Boolean(np)
     && np(desp, '2025-12-01', '2026-12-31') === 300 && np(desp, '2026-01-01', '2026-01-31') === 200 && np(desp, '2026-02-01', '2026-02-28') === null
+    && np({ ...cont, dia: '2023-05-10' }, '2025-12-01', '2026-12-31') === 50 && np({ ...cont, dia: '2023-05-10' }, '2026-01-01', '2026-12-31') === null // dono 23/12: "mostrar os antigos"
     && np(cont, '2026-03-01', '2026-03-31') === 50 && np(cont, '2026-04-01', '2026-04-30') === null
     && /export const INICIO_PENTE = '2025-12-01'/.test(pf) && /<FiltroPeriodo /.test(pf) && /noPeriodo\(i, periodo\[0\], periodo\[1\]\) != null/.test(pf))
 }
@@ -1950,6 +1951,8 @@ await import('../src/chamada/trava.mjs')
   const abas = (pf.match(/const ABAS[^\n]*\n[^\n]*\n[^\n]*\n[^\n]*/) || [''])[0]
   const nomes = [...abas.matchAll(/\['(\w+)', '([^']+)'/g)].map((m) => m[2])
   // dono 23/12 ("Estamos falhando"): a lista parava em 300 casos sem avisar; agora o botão mostra o resto
+  trava('Pente-fino: a capa mostra Contratado e Pago separados e nunca soma os dois (dono 23/12, modelo A)',
+    /d\.dinheiro && <DoisQuadros/.test(pf) && /!d\.dinheiro && <div>/.test(pf) && /Os dois não se somam/.test(pf) && /i\.nivel === 'grave' && naMesa\(i\)/.test(pf) && /\.pf-tela \.pf-capa \.pf-row \{/.test(css) && !/c\.valor \+ p\.valor|contratado\.valor \+/.test(pf))
   trava('Pente-fino: a lista da Mesa e das Outras fontes mostra todos os casos ("Mostrar mais")',
     !/slice\(0, 300\)/.test(mesa + of) && /lista\.length > quantos && <button/.test(mesa) && /semRegra\.length > quantos && <button/.test(mesa) && /lista\.length > quantos && <button/.test(of))
   trava('Pente-fino: abas Fora da curva (Cartões), Gastos absurdos (Mural) e Outras fontes (Por fonte), só portal na Mesa',

@@ -538,6 +538,29 @@ function sinaisDasDatas(x, lista, antigosDela, { agora, soDatas }) {
   return out
 }
 
+/**
+ * Contratado e pago separados para a capa (dono 23/12, modelo A): antes a capa somava contrato, compra e pagamento, o mesmo
+ * dinheiro mais de uma vez. O total é do governo ou da prefeitura; areas traz a parte de cada pasta (recortar() entrega só a dela).
+ * Contrato de R$ 1 bi ou mais é erro de cadastro (como no resumo) e fica fora da soma, contado em "fora".
+ */
+function dinheiroDoPortal(pt) {
+  const novo = () => ({ contratado: { n: 0, valor: 0, novos: 0, novos_valor: 0, fora: 0 }, pago: { n: 0, valor: 0, empresas: 0, orgaos: 0 } })
+  const total = novo(), areas = {}
+  const somar = (orgao, f) => { const a = secOrgao(String(orgao || '')).area; f(total); if (a) f(areas[a] ||= novo()) }
+  for (const c of pt.contratos || []) {
+    if (FORA_DO_EXECUTIVO.test(sem(c.orgao))) continue
+    const v = Number(c.valor) || 0, recente = String(c.assinado || c.ini || '') >= INICIO_HISTORICO
+    somar(c.orgao, ({ contratado: x }) => { x.n++; if (v >= 1e9) { x.fora++; return } x.valor += v; if (recente) { x.novos++; x.novos_valor += v } })
+  }
+  for (const m of Object.values(pt.pagos || {})) for (const l of (m && m.linhas) || []) {
+    if (FORA_DO_EXECUTIVO.test(sem(l.ug))) continue
+    const v = Number(l.valor) || 0, orgao = sinaisMod.ORGAO_OU_FOLHA.test(sem(l.credor))
+    somar(l.ug, ({ pago: x }) => { x.n += Number(l.n) || 0; x.valor += v; x[orgao ? 'orgaos' : 'empresas'] += v })
+  }
+  for (const t of [total, ...Object.values(areas)]) { for (const k of ['valor', 'novos_valor']) t.contratado[k] = Math.round(t.contratado[k]); for (const k of ['valor', 'empresas', 'orgaos']) t.pago[k] = Math.round(t.pago[k]) }
+  return total.contratado.n || total.pago.n ? { ...total, areas } : null
+}
+
 const PISO_DESPESA = 200e3
 const AJUDA_SOCIAL = /aluguel social|auxilio|bolsa|beneficiari/
 /**
@@ -876,4 +899,4 @@ function vigia(portal, antes) {
   }
 }
 
-module.exports = { VERSAO_PAGOS, semRegra, empresasComCaso, mesmoOrgao, objetoChave, COMPRA_PICADA, PICADA_FORTE, antigoAL, contratoAL, isoDe, motivo, abrirAL, INICIO_HISTORICO, mesesDoHistorico, regrasDespesa, leituraEmPartes, PORTAIS, portalDe, coletarPortal, comprasDoPortal, vigia, somarPagos, chaveCredor, nomeCredor, documentoNoNome }
+module.exports = { dinheiroDoPortal, VERSAO_PAGOS, semRegra, empresasComCaso, mesmoOrgao, objetoChave, COMPRA_PICADA, PICADA_FORTE, antigoAL, contratoAL, isoDe, motivo, abrirAL, INICIO_HISTORICO, mesesDoHistorico, regrasDespesa, leituraEmPartes, PORTAIS, portalDe, coletarPortal, comprasDoPortal, vigia, somarPagos, chaveCredor, nomeCredor, documentoNoNome }
