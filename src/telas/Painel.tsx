@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { SeloCobrado } from './SeloCobrado'
 import { EquipeOnline } from './EquipeOnline'
 import { cobrar, monitorar, responderReuniao } from '../lib/dados'
@@ -20,7 +20,8 @@ import { BotaoRelatorio, relatorioItens, relatorioReunioes } from './Relatorio'
 import { resumoCiencia } from './Ciencia'
 import { ChefeMandou, MeusComandos } from './ChefeMandou'
 import { definirNumeros } from './Atualizar'
-import { cargoChefe, doChefe, ehChefe, ehNucleo, numeros } from '../lib/modelo'
+import { cargoChefe, doChefe, ehChefe, ehNucleo, ehResponsavel, monitorado, numeros } from '../lib/modelo'
+import { temCentral } from '../lib/central'
 import { MesaEditavel, type Peca } from './MesaEditavel'
 import { useVigiaCentral } from './Central'
 import { SalaGestao } from './Gestao'
@@ -162,9 +163,13 @@ function ReuniaoAgora({ eu, reunioes, ir, solta }: { eu: Membro; reunioes: Reuni
 /** Dono 11/12: saúde por assunto. Página 4 (rede e atendimento) e página 5 (mulheres, crianças e doenças): cada aviso na página do seu assunto. */
 const SAUDE_PAGINA: Record<string, string[]> = { datasus: ['sih', 'sia'], datasus2: ['sinan', 'pni', 'sim', 'sinasc', 'siscan', 'sisvan'] }
 
-export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTudo, nomeOrg, todas, dados, area, pagina = 1 }: P & { pagina?: number; /** área dos dados decidida no App (null = lugar inteiro) */ area?: string | null }) {
-  const blocosSoltos = useBlocosVisiveis(eu)
+export function Painel({ eu, itens: todosItens, membros, online, reunioes, ir, premium, veTudo, nomeOrg, todas, dados, area, pagina = 1 }: P & { pagina?: number; /** área dos dados decidida no App (null = lugar inteiro) */ area?: string | null }) {
+  // dono 23/12 16h49: monitoramento e obra moram na Central; os cartões daqui (atrasados, ritmo, lista, equipe) contam só comandos.
+  // Quem não tem Central (diretoria, setor, assessoria) continua vendo tudo o que é dele aqui.
+  // No celular, que não abre a Central, fica também o projeto que a própria pessoa executa.
   const celular = useTravado().disp === 'celular'
+  const itens = useMemo(() => (temCentral(eu) ? todosItens.filter((i) => !monitorado(i) || (celular && (i.participantes?.[eu.id]?.papel === 'destino' || ehResponsavel(i, eu.id)))) : todosItens), [todosItens, eu, celular])
+  const blocosSoltos = useBlocosVisiveis(eu)
   const acessosTela = useAcessoTelas(eu.id)
   // B3-10: banco do painel (só computador, só chefes e gabinetes, e o dono)
   const cfgPainel = useMeuPainel()
@@ -174,7 +179,7 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
   // pacotão item 4: fora do topo, a central e os dados ficam na pasta (secretaria sem área pelo nome não vê o lugar inteiro)
   // Dono 22/12: a área dos dados vem do App (a mesma das telas de Dados); sem ela, a regra antiga sem o dono.
   const areaCentral = area !== undefined ? area : (Boolean(todas) || ['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(eu.tipo)) && areaDoOrgao(nomeOrg ?? '') == null ? null : areaDaPasta(nomeOrg ?? '', ORG)
-  useVigiaCentral(comCentral, areaCentral, itens, reunioes)
+  useVigiaCentral(comCentral, areaCentral, todosItens, reunioes)
   const agora = Date.now()
   const estilo = premium ? null : estiloDoModelo(modeloAtual())
   const abertos = itens.filter((i) => !fechado(i))
@@ -282,7 +287,7 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
   }} /></div>
   const lista = (
     <section className="bloco mesa-lista">
-      <h2>{chefe ? (estilo && fila.length < meusAbertos.length ? 'Outros comandos e monitoramentos' : 'Meus comandos e monitoramentos') : estilo && fila.length < abertos.length ? 'Outros comandos e tarefas' : 'Comandos e Tarefas'} <small>{fila.length + pedidosFila.length}</small></h2>
+      <h2>{chefe ? (estilo && fila.length < meusAbertos.length ? (temCentral(eu) ? 'Outros comandos' : 'Outros comandos e monitoramentos') : temCentral(eu) ? 'Comandos em aberto' : 'Meus comandos e monitoramentos') : estilo && fila.length < abertos.length ? 'Outros comandos e tarefas' : 'Comandos e Tarefas'} <small>{fila.length + pedidosFila.length}</small></h2>
       {chefe && (() => { const c = resumoCiencia(itens, eu.id); return c.total > 0 && <p className={'ci-resumo' + (c.pendentes ? ' pend' : '')}>Ciência dos seus comandos: <b>{c.comTodos} de {c.total}</b> com ciência de todos{c.pendentes ? ` · ${c.pendentes} com ciência pendente` : ''}</p> })()}
       {!fila.length && !pedidosFila.length && <button className="fx-vazio" onClick={() => ir('#novo')}>{chefe ? 'Nenhum comando seu em aberto.' : 'Nada em aberto.'}<small>Toque para criar</small></button>}
       <div className="mesa-rola">{pedidosFila.map((p) => (
@@ -412,7 +417,7 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
     ...(veTudo && !estilo ? [{ id: 'radar', titulo: `Radar do ${T}`, col: 'resumo' as const, no: <Radar eu={eu} itens={itensChefe} ir={ir} /> }] : []),
     { id: 'pedidos', titulo: 'Pedidos de outras secretarias', col: 'resumo', no: <PedidosExternos eu={eu} ir={ir} /> },
     ...(!estilo && pendentes.length ? [{ id: 'convocacoes', titulo: 'Convites de reunião', col: 'resumo' as const, no: <>{pendentes.map((r) => <CartaoReuniao key={r.id} r={r} eu={eu} ir={ir} />)}</> }] : []),
-    { id: 'lista', titulo: chefe ? 'Meus comandos e monitoramentos' : 'Comandos e Tarefas', col: 'meio', no: lista },
+    { id: 'lista', titulo: chefe ? (temCentral(eu) ? 'Comandos em aberto' : 'Meus comandos e monitoramentos') : 'Comandos e Tarefas', col: 'meio', no: lista },
     ...(equipe ? [{ id: 'equipe', titulo: 'Tarefas da equipe', col: 'meio' as const, no: equipe }] : []),
     ...(estilo ? [{ id: 'lado', titulo: `Agenda do ${T}`, col: 'lado' as const, no: <div className="pe-agenda-solta"><AgoraEAgenda eu={eu} membros={membros} reunioes={reunioes} titulo={`Agenda do ${T}`} cartao={estilo === 'cartao'} /></div> }] : []),
     ...(!estilo ? [{ id: 'online', titulo: 'Equipe online', col: 'lado' as const, no: <section className="bloco"><h2>Equipe online</h2><EquipeOnline pessoas={on.filter((m) => m.id !== eu.id)} ir={ir} /></section> }] : []),
@@ -436,7 +441,7 @@ export function Painel({ eu, itens, membros, online, reunioes, ir, premium, veTu
   const serveBanco = comBanco ? (b: Parameters<typeof servePara>[0]) => servePara(b, areaOrg, cargoBanco(eu.tipo), ehEstado()) : undefined
   return (
     <BancoDados base={{ eu, itens, membros, reunioes, online, ir, todas: topoBanco, area: areaOrg, nomeOrg: nomeOrg ?? '' }}>
-    <MesaEditavel banco={serveBanco} pagina={pagina} central={comCentral ? <SalaGestao topo={topoBanco} eu={eu} itens={itens} reunioes={reunioes} ir={ir} area={areaCentral} membros={membros} nomeOrg={nomeOrg ?? ''} podeMetas={Boolean(eu.dono) || ['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(eu.tipo) || eu.tipo === 'secretario'} /> : undefined} paginasDados={paginasDados} pecas={pecas} todas={Boolean(todas)} executivo={['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario'].includes(eu.tipo)} nomeOrg={nomeOrg ?? ''} colClasse={{ meio: equipe ? 'com-equipe' : '' }}
+    <MesaEditavel banco={serveBanco} pagina={pagina} central={comCentral ? <SalaGestao topo={topoBanco} eu={eu} itens={todosItens} reunioes={reunioes} ir={ir} area={areaCentral} membros={membros} nomeOrg={nomeOrg ?? ''} podeMetas={Boolean(eu.dono) || ['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(eu.tipo) || eu.tipo === 'secretario'} /> : undefined} paginasDados={paginasDados} pecas={pecas} todas={Boolean(todas)} executivo={['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario'].includes(eu.tipo)} nomeOrg={nomeOrg ?? ''} colClasse={{ meio: equipe ? 'com-equipe' : '' }}
       classe={'mesa' + (estilo ? ' mesa-' + estilo : ' mesa-classico')}
       depois={<FolhaDetalhe eu={eu} membros={membros} ir={ir} />} />
     </BancoDados>

@@ -19,7 +19,7 @@ import { useEspelho } from '../lib/espelho'
 import { escutarPlanos, type Plano } from '../lib/plano'
 import { rotaItem, useItensFora } from '../lib/foraDoPlano'
 import { decisoesDeHoje, indiceGestao, lerObjetivo, projetosDe } from '../lib/gestao'
-import { fraseTopo, montarArvore, situacaoGrupo } from '../lib/arvore'
+import { fraseTopo, montarArvore, semObjetivo, situacaoGrupo } from '../lib/arvore'
 import { mudouDesdeVisto, NOME_ESTADO, ordemCentral, temCentral } from '../lib/central'
 import { useResumo } from '../lib/leituraDado'
 import { useMinhasCobrancas, type EstadoCobranca } from '../lib/cobrancasDado'
@@ -556,12 +556,14 @@ function useGestaoDaSala(topo: boolean, itens: Item[], area: string | null) {
   const deFora = useItensFora(topo ? planos : null)
   const ind = useIndicadoresCentral(area), metas = useMetas()
   return useMemo(() => {
-    const projs = projetosDe(planos ?? [], deFora.length ? [...itens, ...deFora] : itens)
+    // o que é monitorado e ainda não tem objetivo também conta, igual à Central (dono 23/12)
+    const usados = deFora.length ? [...itens, ...deFora] : itens, soltos = planos ? semObjetivo(planos, usados) : null, todos = soltos ? [...(planos ?? []), soltos] : planos ?? []
+    const projs = projetosDe(todos, usados)
     const resultados = (planos ?? []).filter((p) => p.estado === 'valendo').flatMap((p) => {
       const id = (p as Plano & { indicador?: string }).indicador, i = ind.find((x) => x.id === id), m = id ? metas?.[id] : undefined
       return i && m ? [contaMeta(m, i.atual, i.sentido).p] : []
     })
-    const arvore = montarArvore(planos ?? [], projs)
+    const arvore = montarArvore(todos, projs)
     return { lendo: planos === null, projs, arvore, frase: fraseTopo(arvore, projs), indice: indiceGestao(projs, resultados), decisoes: decisoesDeHoje(projs) }
   }, [planos, itens, deFora, ind, metas])
 }

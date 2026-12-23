@@ -2,9 +2,10 @@ import { entrarNaSecretaria } from '../lib/firebase'
 import { SeloCobrado } from './SeloCobrado'
 import { useEffect, useState } from 'react'
 import { escutarComandosFora, escutarSecretarias } from '../lib/dados'
+import { temCentral } from '../lib/central'
 import { CIENCIA_DESDE, chefeMeMandou, cienciaDoItem, contagem } from '../lib/ciencia'
 import './ciencia.css'
-import { jaAndou, atrasado, cargoChefe, euTopo, etiquetaFormato, fechado, type Item, type Membro } from '../lib/modelo'
+import { jaAndou, atrasado, cargoChefe, euTopo, etiquetaFormato, fechado, monitorado, type Item, type Membro } from '../lib/modelo'
 import { BotaoRelatorio, relatorioItens } from './Relatorio'
 import { Icone } from '../icones'
 
@@ -68,7 +69,7 @@ export function MeusComandos({ eu, itens, ir, semFora, titulo = 'Meus comandos' 
     const fimSecs = escutarSecretarias((secs) => { fim(); fim = escutarComandosFora(eu.id, secs, setFora) })
     return () => { fimSecs(); fim() }
   }, [topo, eu.id])
-  const lista: (Item & { org?: string; org_nome?: string })[] = [...itens, ...fora].filter((i) => i.criador === eu.id && !fechado(i))
+  const lista: (Item & { org?: string; org_nome?: string })[] = [...itens, ...fora].filter((i) => i.criador === eu.id && !fechado(i) && !(temCentral(eu) && monitorado(i))) // monitoramento e obra ficam na Central (dono 23/12)
     .sort((a, b) => Number(atrasado(b, agora)) - Number(atrasado(a, agora)) || PESO[b.nivel] - PESO[a.nivel] || a.prazo - b.prazo)
   const atrasados = lista.filter((i) => atrasado(i, agora)).length
   const ver = todos ? lista : lista.slice(0, 5)

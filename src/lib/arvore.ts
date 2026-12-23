@@ -6,7 +6,7 @@
 import { DIA, fimPrevisto, lerObjetivo, type Estado, type ProjetoG } from './gestao'
 import { listaCartoes } from './etapas'
 import type { Plano } from './plano'
-import type { Item, Reuniao } from './modelo'
+import { fechado, monitorado, type Item, type Reuniao } from './modelo'
 
 const dias = (n: number) => `${n} ${n === 1 ? 'dia' : 'dias'}`
 
@@ -30,6 +30,8 @@ export function situacaoGrupo(ps: ProjetoG[]): { t: string; e: Estado } {
 /* ------------------------------------------------------------------ a árvore */
 export type Programa = { nome: string; ps: ProjetoG[] }
 export type Objetivo = { p: Plano; ps: ProjetoG[]; programas: Programa[] }
+/** Dono 23/12 16h49: tudo que é monitorado vai sozinho para a Central. O que ainda não tem objetivo fica neste grupo (só na tela, nunca gravado). */
+export const SEM_OBJETIVO = '_sem_objetivo'
 const PESO: Record<Estado, number> = { pes: 0, reg: 1, bom: 2 }
 const falta = (ps: ProjetoG[]) => { const o = lerObjetivo(ps); return o.previsto - o.feito }
 /** Objetivos valendo, com programas e projetos; o que mais precisa de atenção vem primeiro. */
@@ -38,7 +40,17 @@ export function montarArvore(planos: Plano[], projs: ProjetoG[]): Objetivo[] {
     const ps = projs.filter((x) => x.plano.id === p.id)
     const programas = Object.values(p.programas ?? {}).sort((a, b) => a.ordem - b.ordem).map((pr) => ({ nome: pr.nome, ps: ps.filter((x) => pr.itens?.[x.i.id]) })).filter((g) => g.ps.length)
     return { p, ps, programas }
-  }).sort((a, b) => PESO[situacaoGrupo(a.ps).e] - PESO[situacaoGrupo(b.ps).e] || falta(b.ps) - falta(a.ps) || a.p.prazo - b.p.prazo)
+  }).sort((a, b) => Number(a.p.id === SEM_OBJETIVO) - Number(b.p.id === SEM_OBJETIVO) || PESO[situacaoGrupo(a.ps).e] - PESO[situacaoGrupo(b.ps).e] || falta(b.ps) - falta(a.ps) || a.p.prazo - b.p.prazo)
+}
+/** Monitoramentos e obras fora de qualquer objetivo valendo, num grupo à parte. Os encerrados há mais de 60 dias saem. null = não há nenhum. */
+export function semObjetivo(planos: Plano[], itens: Item[], agora = Date.now()): Plano | null {
+  const dentro = new Set(planos.filter((p) => p.estado === 'valendo').flatMap((p) => Object.values(p.programas ?? {}).flatMap((g) => Object.keys(g.itens ?? {}))))
+  const l = itens.filter((i) => monitorado(i) && !dentro.has(i.id) && (!fechado(i) || (i.status === 'resolvido' && (i.fechamento?.em ?? 0) > agora - 60 * DIA)))
+  if (!l.length) return null
+  const programas: NonNullable<Plano['programas']> = {}
+  const por = (k: string, nome: string, ordem: number, ls: Item[]) => { if (ls.length) programas[k] = { nome, ordem, itens: Object.fromEntries(ls.map((i) => [i.id, true as const])) } }
+  por('m', 'Monitoramentos', 1, l.filter((i) => i.formato !== 'obra')); por('o', 'Obras', 2, l.filter((i) => i.formato === 'obra'))
+  return { id: SEM_OBJETIVO, objetivo: 'Sem objetivo', prazo: Number.MAX_SAFE_INTEGER, por: '', em: 0, estado: 'valendo', programas }
 }
 
 /* ------------------------------------------------------------------ por que está assim e o que acontece se nada mudar */
@@ -104,7 +116,7 @@ export function fraseTopo(arv: Objetivo[], projs: ProjetoG[]): { titulo: string;
   const titulo = dif > 0 ? `A gestão está ${dif} ${dif === 1 ? 'ponto' : 'pontos'} atrás do previsto.` : dif < 0 ? `A gestão está ${-dif} ${dif === -1 ? 'ponto' : 'pontos'} à frente do previsto.` : 'A gestão está no previsto.'
   const atras = projs.filter((x) => x.l.e !== 'bom' && x.i.status !== 'resolvido').sort((a, b) => PESO[a.l.e] - PESO[b.l.e] || (b.l.atraso ?? 0) - (a.l.atraso ?? 0))
   if (!atras.length) return { titulo, apoio: 'Todos os projetos seguem no ritmo.' }
-  const obj = arv.filter((a) => a.ps.length && situacaoGrupo(a.ps).e === 'pes')
+  const obj = arv.filter((a) => a.p.id !== SEM_OBJETIVO && a.ps.length && situacaoGrupo(a.ps).e === 'pes')
   const apoio = obj.length === 1 ? `Um objetivo puxa o atraso: ${obj[0].p.objetivo}.` : obj.length > 1 ? `${obj.length} objetivos puxam o atraso.` : `${atras.length} ${atras.length === 1 ? 'projeto precisa' : 'projetos precisam'} de atenção.`
   return { titulo, apoio, alvo: atras[0] }
 }

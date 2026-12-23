@@ -17,7 +17,7 @@ import type { Item, Membro } from '../lib/modelo'
 import { sugerirPessoa } from '../lib/responsaveis'
 import { rotaItem } from '../lib/foraDoPlano'
 import { SeletorPessoa, usePessoas } from './Responsaveis'
-import { IndicadorObjetivo, ListaProjetos, PainelProjeto, PromessasGestao, QuadroProjetos, type ExtrasPlano } from './Gestao'
+import { IndicadorObjetivo, ListaProjetos, PainelProjeto, PromessasGestao, type ExtrasPlano } from './Gestao'
 import './plano.css'
 
 const DIA = 864e5
@@ -56,7 +56,7 @@ function Proposta({ p, eu, membros, topo, voltar }: { p: TPlano; eu: Membro; mem
   const pessoas = usePessoas(eu, membros, topo)
   const [quem, setQuem] = useState<string[]>([])
   const alto = useRef<HTMLElement>(null)
-  const irPara = (x: 'plano' | 'quem') => { setPasso(x); setErro(''); requestAnimationFrame(() => alto.current?.scrollIntoView({ block: 'start' })) }
+  const irPara = (x: 'plano' | 'quem') => { setPasso(x); setErro(''); requestAnimationFrame(() => { alto.current?.scrollIntoView({ block: 'start' }); alto.current?.dispatchEvent(new Event('pg-inicio', { bubbles: true })) }) }
   const escolherQuem = () => { setQuem((q) => (q.length === total ? q : progs.flatMap((x) => x.projetos.map((y) => sugerirPessoa(y.responsavel, pessoas))))); irPara('quem') }
   const faltam = quem.filter((x) => !x).length, unica = [...new Set(quem.filter(Boolean))]
   const aprovar = async () => {
@@ -133,7 +133,7 @@ function Proposta({ p, eu, membros, topo, voltar }: { p: TPlano; eu: Membro; mem
 type Proj = { i: Item; programa: string; l: ReturnType<typeof lerProjeto>; ini: number; orc?: number }
 function Valendo({ p, itens, eu, ir, extras }: { p: TPlano; itens: Item[]; eu: Membro; ir: (h: string) => void; extras?: ExtrasPlano }) {
   // Central da gestão (dono 22/12, Sala de Situação): três jeitos de ver o mesmo plano e o painel do projeto ao lado
-  const [vista, setVista] = useState<'linha' | 'quadro' | 'lista'>('linha')
+  const [vista, setVista] = useState<'linha' | 'lista'>('linha')
   const [selId, setSelId] = useState<string | null>(null)
   const doProjeto = extras?.projs.filter((x) => x.plano.id === p.id) ?? []
   const selG = doProjeto.find((x) => x.i.id === selId) ?? doProjeto.find((x) => x.l.e === 'pes') ?? doProjeto[0]
@@ -193,7 +193,7 @@ function Valendo({ p, itens, eu, ir, extras }: { p: TPlano; itens: Item[]; eu: M
   return (
     <>
       <div className="pl-ferr" role="toolbar" aria-label="Ferramentas do plano">
-        {extras && <span className="pl-vistas" role="tablist" aria-label="Jeito de ver">{(['linha', 'quadro', 'lista'] as const).map((v) => <button key={v} type="button" role="tab" aria-selected={vista === v} className={vista === v ? 'on' : ''} onClick={() => { setVista(v); if (v !== 'linha') setSimulando(false) }}>{v === 'linha' ? 'Linha do tempo' : v === 'quadro' ? 'Quadro' : 'Lista'}</button>)}</span>}
+        {extras && <span className="pl-vistas" role="tablist" aria-label="Jeito de ver">{(['linha', 'lista'] as const).map((v) => <button key={v} type="button" role="tab" aria-selected={vista === v} className={vista === v ? 'on' : ''} onClick={() => { setVista(v); if (v !== 'linha') setSimulando(false) }}>{v === 'linha' ? 'Linha do tempo' : 'Lista'}</button>)}</span>}
         <button type="button" className={'pl-sec' + (simulando ? ' on' : '')} aria-pressed={simulando} onClick={() => { setVista('linha'); if (simulando) sairSim(); else setSimulando(true) }}><Icone n="relogio" t={16} />{simulando ? 'Sair da simulação' : 'Simular "e se"'}</button>
         <button type="button" className="pl-sec" onClick={abrirResumo}><Icone n="documento" t={16} />Resumo para a reunião</button>
       </div>
@@ -230,7 +230,6 @@ function Valendo({ p, itens, eu, ir, extras }: { p: TPlano; itens: Item[]; eu: M
       )}
       <div className={extras ? 'pl-com-painel' : ''}>
       <div>
-      {extras && vista === 'quadro' && <QuadroProjetos projs={doProjeto} sel={selG?.i.id ?? null} escolher={setSelId} />}
       {extras && vista === 'lista' && <ListaProjetos projs={doProjeto} sel={selG?.i.id ?? null} escolher={setSelId} />}
       {(!extras || vista === 'linha') && <div className="pl-grade">
         <section id="pl-linha" className={'pl-painel pl-linha' + (simulando ? ' simulando' : '')} aria-label="Linha do tempo">

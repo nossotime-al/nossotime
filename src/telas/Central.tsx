@@ -91,7 +91,7 @@ export function Colocar({ fechar, central, ind, itens, reunioes, quem }: { fecha
       <div className="ct-janela" role="dialog" aria-modal="true" aria-labelledby="ct-add-t" tabIndex={-1} ref={caixa} onClick={(e) => e.stopPropagation()}>
         <div className="ct-janela-cab"><h2 id="ct-add-t">O que você quer acompanhar?</h2><button className="quieto" onClick={fechar} aria-label="Fechar"><Icone n="fechar" t={20} /></button></div>
         <div className="ct-filtros">
-          {(['dado', 'reuniao', 'item'] as const).map((t) => <button key={t} className={aba === t ? 'on' : ''} onClick={() => { setAba(t); setBusca('') }}>{t === 'dado' ? 'Dados públicos' : t === 'reuniao' ? 'Atas e reuniões' : 'Monitoramentos e comandos'}</button>)}
+          {(['dado', 'reuniao', 'item'] as const).map((t) => <button key={t} className={aba === t ? 'on' : ''} onClick={() => { setAba(t); setBusca('') }}>{t === 'dado' ? 'Dados públicos' : t === 'reuniao' ? 'Atas e reuniões' : 'Comandos'}</button>)}
         </div>
         <input className="ct-busca" placeholder="Procurar pelo nome" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Procurar" />
         {feito && <p className="ct-feito" role="status">{feito}</p>}
@@ -168,7 +168,7 @@ export function Historico({ c, ind, item, reuniao, quem, voltar, ir, podeMetas }
         <div className="ct-acoes">
           <button className={c.fixado ? 'ct-on' : ''} onClick={() => alternarFixado(c.id, quem)}><Icone n="fixar" t={16} />{c.fixado ? 'Fixado' : 'Fixar'}</button>
           {c.tipo === 'dado' && !ind && c.painel && <button onClick={() => ir('#dados/' + c.painel)}><Icone n="grafico" t={16} />Abrir o dado</button>}
-          {c.tipo === 'dado' && ind && podeMetas && <button onClick={() => { anotarNaCentral(c.id, 'meta', `${quem} abriu as metas da gestão para este dado`); ir('#dados/metas') }}><Icone n="alvo" t={16} />{meta ? 'Mudar meta da gestão' : 'Virar meta da gestão'}</button>}
+          {c.tipo === 'dado' && ind && podeMetas && <button onClick={() => { anotarNaCentral(c.id, 'meta', `${quem} abriu as metas da gestão para este dado`); ir('#painel/central/metas') }}><Icone n="alvo" t={16} />{meta ? 'Mudar meta da gestão' : 'Virar meta da gestão'}</button>}
           <button onClick={comando}><Icone n="enviar" t={16} />Gerar comando</button>
           <button onClick={baixar}><Icone n="baixar" t={16} />Baixar histórico</button>
           {mudou && <button className="primario" onClick={() => darCiente(c.id, quem)}>Ciente</button>}

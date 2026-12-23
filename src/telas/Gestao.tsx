@@ -1,7 +1,8 @@
 /*
  * Central da gestão (#painel/central, tela grande). Dono 23/12 escolheu o Modelo A "Árvore da gestão": "igual a esse site
- * [Plataforma Target], sendo que melhorado, inteligente e moderno". Quatro abas:
- *  - Gestão: árvore de objetivos, programas e projetos de um lado, tudo do projeto do outro (src/telas/CentralArvore.tsx);
+ * [Plataforma Target], sendo que melhorado, inteligente e moderno". Abas:
+ *  - Gestão: abre no Caminho, do projeto até o resultado (src/telas/CentralCaminho.tsx); na Lista, a árvore de objetivos, programas e projetos de um lado, tudo do projeto do outro (src/telas/CentralArvore.tsx);
+ *  - Metas: todas as metas e o mês a mês (src/telas/CentralMetas.tsx);
  *  - Acompanho: o que a pessoa mandou "Colocar na central" (src/telas/CentralAcompanho.tsx);
  *  - Reunião: pauta pronta, apresentação e decisões cobradas (src/telas/CentralReuniao.tsx);
  *  - Relatórios: PDF e Excel (aqui).
@@ -12,6 +13,7 @@
  * Os textos não falam em "IA": quem analisa é o Nosso Time. Contas em src/lib/gestao.ts e src/lib/arvore.ts (travas).
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { onValue, ref, update, push } from 'firebase/database'
 import { Icone } from '../icones'
 import { rotaItem, useItensFora } from '../lib/foraDoPlano'
@@ -20,15 +22,20 @@ import { escutarPlanos, tirarDadoDoPlano, type Plano as TPlano } from '../lib/pl
 import { dadosExemplo, exemploAtivo } from '../lib/exemploGestao'
 import type { Item, Membro, Reuniao } from '../lib/modelo'
 import {
-  DIA, chaveAcao, colunaDoQuadro, corDaNota, csv, decisoesDeHoje, fraseSituacao, indiceGestao, lerObjetivo, lerPromessa,
-  projetosDe, riscosDe, sugerirConvenio, verbaParada, COLUNAS_QUADRO,
+  DIA, chaveAcao, corDaNota, csv, decisoesDeHoje, fraseSituacao, indiceGestao, lerObjetivo, lerPromessa,
+  projetosDe, riscosDe, sugerirConvenio, verbaParada,
   type Estado, type LigacaoConvenio, type LigacaoLei, type ProjetoG, type Promessa, type RespostaRisco,
 } from '../lib/gestao'
-import { fraseTopo, montarArvore } from '../lib/arvore'
+import { fraseTopo, montarArvore, semObjetivo, SEM_OBJETIVO } from '../lib/arvore'
+import { fraseCaminho, resultadosDe } from '../lib/caminho'
+import { useResumo } from '../lib/leituraDado'
 import { mudouDesdeVisto } from '../lib/central'
+import { fechado, monitorado } from '../lib/modelo'
 import { useMeuPainel } from '../lib/meuPainel'
 import { CentralArvore, ehVista, type Vista } from './CentralArvore'
-import { CentralAcompanho } from './CentralAcompanho'
+import { CentralAcompanho, projetoNaCentral } from './CentralAcompanho'
+import { CentralMetas } from './CentralMetas'
+import { JanelaCentral, type Foco } from './CentralCaminho'
 import { CentralReuniao } from './CentralReuniao'
 import { useIndicadoresCentral } from './Central'
 import { fmt, contaMeta, useMetas, type Indicador } from './Metas'
@@ -36,15 +43,17 @@ import { useIndicador } from './banco/dados'
 import { PlanoTela } from './Plano'
 import { entregarArquivo } from '../lib/entregarArquivo'
 import { pdfDaFolha, nomeDoPdf } from '../lib/pdfDaFolha'
+import { Paginas, PorCima, TelaFixa } from './TelaFixa'
 import './gestao.css'
+import './tela-fixa.css'
 
-export type AbaGestao = 'gestao' | 'acompanho' | 'reuniao' | 'relatorios' | 'plano'
+export type AbaGestao = 'gestao' | 'metas' | 'acompanho' | 'reuniao' | 'relatorios' | 'plano'
 const ABAS: { k: AbaGestao; nome: string }[] = [
-  { k: 'gestao', nome: 'Gestão' }, { k: 'acompanho', nome: 'Acompanho' }, { k: 'reuniao', nome: 'Reunião' }, { k: 'relatorios', nome: 'Relatórios' },
+  { k: 'gestao', nome: 'Gestão' }, { k: 'metas', nome: 'Metas' }, { k: 'acompanho', nome: 'Acompanho' }, { k: 'reuniao', nome: 'Reunião' }, { k: 'relatorios', nome: 'Relatórios' },
 ]
 const ehAba = (x: string | undefined): x is AbaGestao => x === 'plano' || ABAS.some((a) => a.k === x)
 // endereços da Central de antes (avisos e links guardados): caem na parte nova que ficou no lugar
-const ANTIGOS: Record<string, Vista> = { situacao: 'arvore', dinheiro: 'dinheiro', riscos: 'riscos', territorio: 'mapa' }
+const ANTIGOS: Record<string, Vista> = { situacao: 'caminho', dinheiro: 'dinheiro', riscos: 'riscos', territorio: 'mapa' }
 const NOME_E: Record<Estado, string> = { bom: 'No ritmo', reg: 'Atrasando', pes: 'Atrasado' }
 const dataCurta = (t: number) => new Date(t).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '')
 const data = (t: number) => new Date(t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })
@@ -57,9 +66,10 @@ const quem = (eu: Membro) => (eu.nome || '').trim().split(/\s+/)[0] || 'Você'
 /* ------------------------------------------------------------------ endereço: #painel/central/{aba}/{vista ou cartão} */
 function lerEndereco(): { aba: AbaGestao; vista: Vista; cartao?: string } {
   const p = location.hash.slice(1).split('/')
-  if (p[0] !== 'painel' || p[1] !== 'central') return { aba: 'gestao', vista: 'arvore' }
+  if (p[0] !== 'painel' || p[1] !== 'central') return { aba: 'gestao', vista: 'caminho' }
+  if (p[2] === 'gestao' && p[3] === 'metas') return { aba: 'metas', vista: 'caminho' } // endereço de antes do Mês a mês
   const aba = ehAba(p[2]) ? p[2] : 'gestao'
-  return { aba, vista: aba !== 'gestao' ? 'arvore' : p[2] && p[2] in ANTIGOS ? ANTIGOS[p[2]] : ehVista(p[3]) ? p[3] : 'arvore', cartao: aba === 'acompanho' && p[3] ? decodeURIComponent(p[3]) : undefined }
+  return { aba, vista: aba !== 'gestao' ? 'caminho' : p[3] === 'arvore' || p[3] === 'quadro' ? 'lista' : p[2] && p[2] in ANTIGOS ? ANTIGOS[p[2]] : ehVista(p[3]) ? p[3] : 'caminho', cartao: aba === 'acompanho' && p[3] ? decodeURIComponent(p[3]) : undefined }
 }
 const irAba = (a: AbaGestao) => { location.hash = '#painel/central/' + a }
 
@@ -73,7 +83,7 @@ function useSemInternet(planos: TPlano[] | null, itens: Item[]) {
   useEffect(() => {
     if (!online || !planos || !planos.length) return
     const ids = new Set(planos.flatMap((p) => Object.values(p.programas ?? {}).flatMap((pr) => Object.keys(pr.itens ?? {}))))
-    const t = setTimeout(() => { try { localStorage.setItem(CHAVE(), JSON.stringify({ em: Date.now(), planos, itens: itens.filter((i) => ids.has(i.id)) })) } catch { /* aparelho sem espaço */ } }, 1500)
+    const t = setTimeout(() => { try { localStorage.setItem(CHAVE(), JSON.stringify({ em: Date.now(), planos, itens: itens.filter((i) => ids.has(i.id) || (monitorado(i) && !fechado(i))) })) } catch { /* aparelho sem espaço */ } }, 1500)
     return () => clearTimeout(t)
   }, [online, planos, itens])
   const usarGuardado = !online && Boolean(guardado) && (!planos || !planos.length || !itens.length)
@@ -103,9 +113,12 @@ export function SalaGestao({ eu, itens, reunioes, ir, area, podeMetas, nomeOrg, 
   const itensUsados = useMemo(() => (sem.usarGuardado ? sem.guardado!.itens : deFora.length ? [...itens, ...deFora] : itens), [sem.usarGuardado, sem.guardado, itens, deFora])
   const agora = Date.now()
   // dono 22/12: Central vazia mostra um exemplo com dados fictícios (só em memória, nunca gravado nem somado), até o 1º objetivo
-  const exemplo = !sem.usarGuardado && exemploAtivo(planos)
+  // dono 23/12 16h49: tudo que é monitorado vem sozinho para cá; o que não tem objetivo entra no grupo "Sem objetivo"
+  const soltos = useMemo(() => (planos ? semObjetivo(planos, itensUsados) : null), [planos, itensUsados])
+  const exemplo = !sem.usarGuardado && exemploAtivo(planos) && !soltos
   const ex = useMemo(() => (exemplo ? dadosExemplo() : null), [exemplo])
-  const projs = useMemo(() => (ex ? projetosDe(ex.planos, ex.itens, agora) : projetosDe(planos ?? [], itensUsados, agora)), [ex, planos, itensUsados]) // eslint-disable-line react-hooks/exhaustive-deps
+  const planosVivosCom = useMemo(() => [...(planos ?? []), ...(soltos ? [soltos] : [])], [planos, soltos])
+  const projs = useMemo(() => (ex ? projetosDe(ex.planos, ex.itens, agora) : projetosDe(planosVivosCom, itensUsados, agora)), [ex, planosVivosCom, itensUsados]) // eslint-disable-line react-hooks/exhaustive-deps
   const ind = useIndicadoresCentral(area)
   const metas = useMetas()
   const respostas = useNo<Record<string, RespostaRisco>>(`${base()}/riscos`) ?? {}
@@ -133,39 +146,62 @@ export function SalaGestao({ eu, itens, reunioes, ir, area, podeMetas, nomeOrg, 
   }, [historico, indice, exemplo])
 
   const aba = end.aba
-  const mudaram = Object.values(useMeuPainel().central ?? {}).filter(mudouDesdeVisto).length
-  const planosTela = ex ? ex.planos : planos ?? []
-  const frase = useMemo(() => fraseTopo(montarArvore(planosTela, projs), projs), [planosTela, projs])
+  const mudaram = Object.values(useMeuPainel().central ?? {}).filter((c) => mudouDesdeVisto(c) && !projetoNaCentral(c, itensUsados)).length
+  const planosTela = ex ? ex.planos : planosVivosCom
+  const arv = useMemo(() => montarArvore(planosTela, projs), [planosTela, projs])
+  const frase = useMemo(() => fraseTopo(arv, projs), [arv, projs])
+  // o Caminho: por onde começa (um objetivo ou um número público que piorou) e a frase do alto dele
+  const [foco, setFoco] = useState<Foco>(null)
+  const resumo = useResumo()
+  const rs = useMemo(() => (exemplo ? [] : resultadosDe(resumo ?? [], area)), [exemplo, resumo, area])
+  const noCaminho = end.aba === 'gestao' && end.vista === 'caminho'
+  const doNumero = foco?.t === 'num' ? rs.find((r) => r.k === foco.id) : undefined
+  const doObjetivo = arv.find((o) => foco?.t === 'obj' && o.p.id === foco.id) ?? arv[0]
+  const caminho = !noCaminho ? null : doNumero ? { titulo: `${doNumero.nome}: ${doNumero.mostra}.`, apoio: 'Veja o que está acontecendo e pode pesar neste número. É pista, não é prova.' } : doObjetivo ? fraseCaminho(doObjetivo) : null
   const [pedido, setPedido] = useState<string | null>(null)
   // dono 23/12: criar outro objetivo e escolher mais coisas para acompanhar ficam à vista em todas as abas, a qualquer momento
   const [escolhendo, setEscolhendo] = useState(false)
+  const [criando, setCriando] = useState(false)
+  const [novaMeta, setNovaMeta] = useState(false)
+  const podeMeta = topo || podeMetas ? 'todas' as const : eu.tipo === 'secretario' && area ? 'pasta' as const : null
+  const abrirNoCaminho = (id: string) => { setFoco({ t: 'obj', id }); irAba('gestao') }
+  const metasAtras = ind.filter((i) => metas?.[i.id] && contaMeta(metas[i.id], i.atual, i.sentido).sit === 'atras').length
   const novoObjetivo = () => { irAba('plano'); setTimeout(() => document.querySelector<HTMLInputElement>('.pl-comp input')?.focus(), 80) }
   const extras: ExtrasPlano = { projs, ind, metas, promessas, podeMetas, quem: quem(eu) }
   const lendo = planos === null && !sem.usarGuardado
   return (
-    <div className="gs ca" data-tela="central-gestao">
+    <TelaFixa className="gs ca" data-tela="central-gestao">
       <header className="ca-topo">
         <div>
-          <h1>{aba === 'acompanho' ? 'O que eu acompanho' : aba === 'reuniao' ? 'Reunião de monitoramento' : aba === 'relatorios' ? 'Relatórios' : aba === 'plano' ? 'Plano do objetivo' : lendo ? 'Lendo a gestão…' : frase.titulo}</h1>
-          <p>{aba === 'acompanho' ? 'O que mudou aparece primeiro e pisca até você dar ciente.' : aba === 'reuniao' ? 'A pauta já vem pronta e cada decisão é cobrada na reunião seguinte.' : aba === 'relatorios' ? 'Prontos para baixar, ou montados com o que você escolher.' : aba === 'plano' ? 'Escreva o objetivo, aprove os projetos e teste prazos.' : lendo ? '' : <>{frase.apoio}{frase.alvo && <> <button type="button" onClick={() => { setPedido(frase.alvo!.i.id); irAba('gestao') }}>Comece por {frase.alvo.i.titulo}.</button></>}{semana != null && semana !== 0 && ` ${semana > 0 ? 'Melhorou' : 'Piorou'} na última semana.`}</>}</p>
+          <h1>{aba === 'acompanho' ? 'O que eu acompanho' : aba === 'reuniao' ? 'Reunião de monitoramento' : aba === 'relatorios' ? 'Relatórios' : aba === 'plano' ? 'Plano do objetivo' : aba === 'metas' ? (metasAtras === 1 ? 'Uma meta está atrasada.' : metasAtras ? `${metasAtras} metas estão atrasadas.` : 'Metas da gestão') : lendo ? 'Lendo a gestão…' : caminho?.titulo ?? frase.titulo}</h1>
+          <p>{aba === 'acompanho' ? 'O que mudou aparece primeiro e pisca até você dar ciente.' : aba === 'reuniao' ? 'A pauta já vem pronta e cada decisão é cobrada na reunião seguinte.' : aba === 'relatorios' ? 'Prontos para baixar, ou montados com o que você escolher.' : aba === 'plano' ? 'Escreva o objetivo, aprove os projetos e teste prazos.' : aba === 'metas' ? 'Aonde a gestão quer chegar, medido com os números oficiais.' : lendo ? '' : caminho ? caminho.apoio : <>{frase.apoio}{frase.alvo && <> <button type="button" onClick={() => { setPedido(frase.alvo!.i.id); irAba('gestao') }}>Comece por {frase.alvo.i.titulo}.</button></>}{semana != null && semana !== 0 && ` ${semana > 0 ? 'Melhorou' : 'Piorou'} na última semana.`}</>}</p>
           {!sem.online && <span className="gs-chip gs-chip-off" role="status" title="A última leitura fica guardada no aparelho">{sem.guardado ? `sem internet · dados de ${hora(sem.guardado.em)}` : 'sem internet'}</span>}
         </div>
         <nav className="gs-abas" role="tablist" aria-label="Partes da central">
           {ABAS.map((a) => { const on = aba === a.k || (aba === 'plano' && a.k === 'gestao'); return <button key={a.k} type="button" role="tab" aria-selected={on} className={on ? 'on' : ''} onClick={() => irAba(a.k)}>{a.nome}{a.k === 'acompanho' && mudaram > 0 && <i aria-label={`${mudaram} ${mudaram === 1 ? 'mudou' : 'mudaram'}`}>{mudaram}</i>}</button> })}
         </nav>
         <div className="ca-criar" role="group" aria-label="Criar na central">
-          <button type="button" onClick={novoObjetivo}><Icone n="alvo" t={18} />Novo objetivo</button>
-          <button type="button" onClick={() => { if (aba !== 'acompanho' || end.cartao) irAba('acompanho'); setEscolhendo(true) }}><Icone n="olho" t={18} />Acompanhar algo</button>
+          <button type="button" aria-haspopup="dialog" onClick={() => setCriando(true)}><Icone n="mais" t={18} />Novo</button>
         </div>
       </header>
-      {exemplo && aba !== 'plano' && aba !== 'acompanho' && <div className="gs-exemplo-aviso" role="note"><b>EXEMPLO COM DADOS FICTÍCIOS</b><span>Toque nos projetos para ver como funciona. Nada disto é real nem fica guardado. Some quando você criar o primeiro objetivo.</span><button type="button" className="gs-prim" onClick={() => irAba('plano')}>Criar o primeiro objetivo</button></div>}
+      {exemplo && aba !== 'plano' && aba !== 'acompanho' && aba !== 'metas' && <div className="gs-exemplo-aviso" role="note"><b>EXEMPLO COM DADOS FICTÍCIOS</b><span>Toque nos projetos para ver como funciona. Nada disto é real nem fica guardado. Some quando você criar o primeiro objetivo.</span><button type="button" className="gs-prim" onClick={() => irAba('plano')}>Criar o primeiro objetivo</button></div>}
+      <div className="ca-corpo">
       {aba === 'acompanho' ? <CentralAcompanho eu={eu} aberto={end.cartao} itens={itensUsados} reunioes={reunioes} ind={ind} ir={ir} podeMetas={podeMetas} quem={quem(eu)} escolhendo={escolhendo} setEscolhendo={setEscolhendo} />
         : lendo ? <p className="gs-mut gs-vazio">Carregando…</p>
-        : aba === 'plano' ? <PlanoTela eu={eu} itens={itensUsados} nomeOrg={nomeOrg} ir={ir} embutido extras={extras} membros={membros} topo={topo} />
-        : aba === 'gestao' ? <CentralArvore eu={eu} planos={planosTela} projs={projs} reunioes={reunioes} membros={exemplo ? [] : membros ?? []} ir={ir} extras={extras} respostas={exemplo ? {} : respostas} vista={end.vista} exemplo={exemplo} topo={topo} alvo={frase.alvo?.i.id} pedido={pedido} atendido={() => setPedido(null)} />
+        : aba === 'metas' ? <CentralMetas arv={arv} extras={extras} pode={podeMeta} exemplo={exemplo} ir={ir} criando={novaMeta} setCriando={setNovaMeta} abrirObjetivo={abrirNoCaminho} />
+        : aba === 'plano' ? <Paginas niveis={2} nome="Páginas do plano"><PlanoTela eu={eu} itens={itensUsados} nomeOrg={nomeOrg} ir={ir} embutido extras={extras} membros={membros} topo={topo} /></Paginas>
+        : aba === 'gestao' ? <CentralArvore eu={eu} planos={planosTela} projs={projs} reunioes={reunioes} membros={exemplo ? [] : membros ?? []} ir={ir} extras={extras} respostas={exemplo ? {} : respostas} vista={end.vista} exemplo={exemplo} topo={topo} alvo={frase.alvo?.i.id} pedido={pedido} atendido={() => setPedido(null)} arv={arv} numeros={rs} area={area} foco={foco} setFoco={setFoco} />
         : aba === 'reuniao' ? <CentralReuniao eu={eu} projs={projs} itens={exemplo ? ex!.itens : itensUsados} reunioes={exemplo ? [] : reunioes} membros={exemplo ? [] : membros ?? []} ir={ir} topo={topo} exemplo={exemplo} />
-        : <div inert={exemplo}><Relatorios projs={projs} planos={planosTela} promessas={exemplo ? [] : promessas} nomeOrg={nomeOrg} /></div>}
-    </div>
+        : <Paginas niveis={0} nome="Páginas dos relatórios"><div inert={exemplo}><Relatorios projs={projs} planos={planosTela.filter((p) => p.id !== SEM_OBJETIVO)} promessas={exemplo ? [] : promessas} nomeOrg={nomeOrg} /></div></Paginas>}
+      </div>
+      {criando && <JanelaCentral titulo="O que você quer criar?" fechar={() => setCriando(false)}><div className="cc-novo">
+        {([['alvo', 'Objetivo', 'Aonde a gestão quer chegar. O Nosso Time propõe os projetos.', novoObjetivo],
+          ['demandas', 'Projeto ou obra', 'Algo com prazo, etapas e responsável, para acompanhar até o fim.', () => ir('#novo/projeto')],
+          ['grafico', 'Meta', 'Um número público e o valor que você quer alcançar.', () => { irAba('metas'); setNovaMeta(true) }],
+          ['olho', 'Acompanhar algo', 'Um dado, um comando ou uma reunião que você quer ver mudar.', () => { if (aba !== 'acompanho' || end.cartao) irAba('acompanho'); setEscolhendo(true) }],
+        ] as const).map(([n, t, s, f]) => <button key={t} type="button" onClick={() => { setCriando(false); f() }}><Icone n={n} t={22} /><span><b>{t}</b><small>{s}</small></span></button>)}
+      </div></JanelaCentral>}
+    </TelaFixa>
   )
 }
 
@@ -244,7 +280,7 @@ export function Escolher({ titulo, opcoes, vazio, escolher, tirar, fechar, multi
   const caixa = useRef<HTMLDivElement>(null)
   useEffect(() => { caixa.current?.querySelector('input')?.focus(); const k = (e: KeyboardEvent) => { if (e.key === 'Escape') fechar() }; addEventListener('keydown', k); return () => removeEventListener('keydown', k) }, [fechar])
   return (
-    <div className="gs-fundo" onClick={fechar}>
+    <PorCima><div className="gs-fundo" onClick={fechar}>
       <div className="gs-janela" role="dialog" aria-modal="true" aria-label={titulo} ref={caixa} onClick={(e) => e.stopPropagation()}>
         <div className="gs-cab"><h2>{titulo}</h2><button type="button" className="gs-x" aria-label="Fechar" onClick={fechar}><Icone n="fechar" t={18} /></button></div>
         <input className="gs-campo" placeholder="Procurar" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Procurar" />
@@ -255,7 +291,7 @@ export function Escolher({ titulo, opcoes, vazio, escolher, tirar, fechar, multi
         </div>
         <div className="gs-acoes">{tirar && <button type="button" className="gs-sec" onClick={() => { tirar(); fechar() }}>Desligar</button>}<button type="button" className="gs-prim" onClick={fechar}>{multiplo ? 'Pronto' : 'Fechar'}</button></div>
       </div>
-    </div>
+    </div></PorCima>
   )
 }
 
@@ -275,7 +311,7 @@ export function IndicadorObjetivo({ p, extras, ir }: { p: TPlano; extras: Extras
         <div><small>hoje</small><b className={conta?.sit === 'atras' ? 'gs-ruim' : 'gs-ouro'}>{i.atual != null ? fmt(i, i.atual) : '—'}</b></div>
         <div><small>meta</small><b>{m ? `${fmt(i, m.meta)} até ${m.ate}` : '—'}</b></div>
         <div className="gs-ind-t"><b>{i.nome}</b><small>{i.fonte} · vem sozinho da coleta{conta ? ` · ${conta.sit === 'ok' ? 'meta alcançada' : conta.sit === 'rumo' ? 'no rumo' : conta.sit === 'atras' ? 'atrasada' : 'sem dado'}` : ''}</small>
-          {!m && <span className="gs-mut">{extras.podeMetas ? <button type="button" className="gs-link" onClick={() => ir('#dados/metas')}>Pôr a meta em Metas</button> : 'Quem põe a meta é o Gabinete.'}</span>}
+          {!m && <span className="gs-mut">{extras.podeMetas ? <button type="button" className="gs-link" onClick={() => { location.hash = '#painel/central/metas' }}>Pôr a meta em Metas</button> : 'Quem põe a meta é o Gabinete.'}</span>}
           {conta && <span className="gs-trilha"><i style={{ width: `${Math.max(3, conta.p * 100)}%` }} className={'t-' + conta.sit} /><s style={{ left: `${conta.tempo * 100}%` }} title="Onde a meta devia estar hoje" /></span>}
           <small>{ps.length} {ps.length === 1 ? 'projeto mexe' : 'projetos mexem'} neste número.</small>
         </div>
@@ -289,23 +325,6 @@ export function IndicadorObjetivo({ p, extras, ir }: { p: TPlano; extras: Extras
       </div>}
       {escolher && <Escolher titulo="Dado público do objetivo" opcoes={extras.ind.map((x) => ({ id: x.id, t: x.nome, s: `${x.grupo} · ${x.fonte}${x.atual != null ? ' · hoje ' + fmt(x, x.atual) : ''}` }))} vazio="Os números aparecem depois da primeira coleta dos dados públicos." escolher={(nid) => ligar(nid)} tirar={i ? () => ligar(null) : undefined} fechar={() => setEscolher(false)} />}
     </section>
-  )
-}
-
-/** Quadro (Kanban): os projetos andam sozinhos de coluna pela leitura do ritmo; ninguém arrasta à mão. */
-export function QuadroProjetos({ projs, sel, escolher }: { projs: ProjetoG[]; sel: string | null; escolher: (id: string) => void }) {
-  return (
-    <div className="gs-quadro">
-      {COLUNAS_QUADRO.map((c) => { const l = projs.filter((x) => colunaDoQuadro(x) === c.k); return (c.k === 'naofez' || c.k === 'pronto') && !l.length ? null : (
-        <section key={c.k} className={'gs-qcol q-' + c.k} aria-label={c.nome}>
-          <h4>{c.nome}<b>{l.length}</b></h4>
-          {l.map((x) => <button key={x.i.id} type="button" className={'gs-qc' + (sel === x.i.id ? ' on' : '')} onClick={() => escolher(x.i.id)}>
-            <b>{x.i.titulo}</b><small>{x.programa}</small>
-            <span className="gs-qbar"><i className={'e-' + x.l.e} style={{ width: `${Math.max(3, x.l.feito)}%` }} /></span>
-            <small>{x.l.feito}% · prazo {dataCurta(x.i.prazo)}{x.l.atraso ? ` · +${x.l.atraso}d` : ''}</small>
-          </button>)}
-        </section>) })}
-    </div>
   )
 }
 
@@ -467,7 +486,7 @@ export function Riscos({ projs, respostas, eu, membros, ir }: { projs: ProjetoG[
           <span className="gs-mat-y">chance de acontecer ↑</span>
           {[5, 4, 3, 2, 1].map((ch) => [1, 2, 3, 4, 5].map((im) => {
             const aqui = rs.map((r, k) => ({ r, k })).filter(({ r }) => r.chance === ch && r.impacto === im)
-            return <div key={ch + '-' + im} role="gridcell" className={'gs-cel c-' + corDaNota(ch * im)}>{aqui.map(({ r, k }) => <button key={r.x.i.id} type="button" className={'gs-ponto c-' + corDaNota(r.nota)} onClick={() => document.getElementById('gs-r-' + r.x.i.id)?.scrollIntoView({ behavior: 'smooth', block: 'center' })} aria-label={`Risco ${k + 1}: ${r.x.i.titulo}`}>{k + 1}</button>)}</div>
+            return <div key={ch + '-' + im} role="gridcell" className={'gs-cel c-' + corDaNota(ch * im)}>{aqui.map(({ r, k }) => <button key={r.x.i.id} type="button" className={'gs-ponto c-' + corDaNota(r.nota)} onClick={() => { const el = document.getElementById('gs-r-' + r.x.i.id); el?.scrollIntoView({ behavior: 'smooth', block: 'center' }); el?.querySelector('button')?.focus({ preventScroll: true }) }} aria-label={`Risco ${k + 1}: ${r.x.i.titulo}`}>{k + 1}</button>)}</div>
           }))}
           <span className="gs-mat-x">estrago no plano →</span>
         </div>
@@ -594,7 +613,7 @@ function Relatorios({ projs, planos, promessas, nomeOrg }: { projs: ProjetoG[]; 
         </div>
       </section>
       {/* a folha que vira PDF: texto do Nosso Time, sem cores do tema (papel branco) */}
-      <div className="gs-folha-fora" aria-hidden="true">
+      {createPortal(<div className="gs-folha-fora" aria-hidden="true">
         <div className="gs-folha" ref={folha}>
           <header><small>NOSSO TIME · {nomeOrg.toUpperCase()}</small><h1>Relatório da gestão</h1><p>{data(agora)}</p></header>
           <section><p>{fraseSituacao(projs, decisoesDeHoje(projs, agora))}</p></section>
@@ -604,7 +623,7 @@ function Relatorios({ projs, planos, promessas, nomeOrg }: { projs: ProjetoG[]; 
           {secoes.includes('dinheiro') && <section><h2>Dinheiro</h2>{projs.filter((x) => x.orc || x.lei || x.conv).map((x) => <p key={x.i.id}><b>{x.i.titulo}</b>: {x.orc ? `orçamento previsto ${reais(x.orc)}` : 'sem orçamento previsto'}{x.lei ? `; lei: ${x.lei.acao}` : ''}{x.conv ? `; convênio ${x.conv.numero}` : ''}.</p>)}</section>}
           {secoes.includes('promessas') && <section><h2>Promessas da gestão</h2>{promessas.length ? promessas.map((p) => { const l = lerPromessa(p, projs); return <p key={p.id}>“{p.texto}” ({p.fonte}): {l.pct != null ? `${l.pct}% entregue` : 'nenhum projeto ligado'}.</p> }) : <p>Nenhuma promessa cadastrada.</p>}</section>}
         </div>
-      </div>
+      </div>, document.body)}
     </div>
   )
 }

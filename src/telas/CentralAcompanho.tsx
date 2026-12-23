@@ -6,17 +6,21 @@
 import { useState } from 'react'
 import { Icone } from '../icones'
 import { useMeuPainel } from '../lib/meuPainel'
-import type { Item, Membro, Reuniao } from '../lib/modelo'
+import { monitorado, type Item, type Membro, type Reuniao } from '../lib/modelo'
 import { alternarFixado, darCiente, mudouDesdeVisto, NOME_ESTADO, NOME_TIPO, ordemCentral, textoValor, type CartaoCentral, type Estado, type TipoCentral } from '../lib/central'
 import type { Indicador } from './Metas'
 import { Colocar, Historico, LeitorTela } from './Central'
+import { Paginas, PorCima } from './TelaFixa'
 import './central-arvore.css'
 
 const ICONE: Record<TipoCentral, string> = { dado: 'grafico', item: 'demandas', reuniao: 'reunioes', pente: 'busca', tela: 'painel' }
-const PLURAL: Record<TipoCentral, string> = { dado: 'Dados públicos', item: 'Comandos e monitoramentos', reuniao: 'Reuniões', pente: 'Pente-fino', tela: 'Cartões do painel' }
+const PLURAL: Record<TipoCentral, string> = { dado: 'Dados públicos', item: 'Comandos', reuniao: 'Reuniões', pente: 'Pente-fino', tela: 'Cartões do painel' }
 const PESO: Record<Estado, number> = { pes: 0, reg: 1, bom: 2 }
 const dataHora = (t: number) => new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 const irCartao = (id: string | null) => { location.hash = '#painel/central/acompanho' + (id ? '/' + id : '') }
+
+/** Projeto e obra já estão na aba Gestão: não aparecem de novo aqui (dono 23/12). O histórico deles continua guardado. */
+export const projetoNaCentral = (c: CartaoCentral, itens: Item[]) => { const i = c.tipo === 'item' ? itens.find((x) => x.id === c.ref) : undefined; return Boolean(i && monitorado(i)) }
 
 export function CentralAcompanho({ aberto, itens, reunioes, ind, ir, podeMetas, quem, escolhendo: add, setEscolhendo: setAdd }: { eu: Membro; aberto?: string; itens: Item[]; reunioes: Reuniao[]; ind: Indicador[]; ir: (h: string) => void; podeMetas: boolean; quem: string
   /** a janela de escolher abre daqui e do botão "Acompanhar algo" do alto da Central */
@@ -24,9 +28,9 @@ export function CentralAcompanho({ aberto, itens, reunioes, ind, ir, podeMetas, 
 }) {
   const central = useMeuPainel().central ?? {}
   const [filtro, setFiltro] = useState<TipoCentral | 'todos'>('todos')
-  const todos = Object.values(central)
+  const todos = Object.values(central).filter((x) => !projetoNaCentral(x, itens))
   const c = aberto ? central[aberto] : undefined
-  if (c) return <Historico c={c} ind={ind.find((i) => i.id === c.ref)} item={itens.find((i) => i.id === c.ref)} reuniao={reunioes.find((r) => r.id === c.ref)} quem={quem} voltar={() => irCartao(null)} ir={ir} podeMetas={podeMetas} />
+  if (c) return <Paginas niveis={2} nome="Páginas do histórico"><Historico c={c} ind={ind.find((i) => i.id === c.ref)} item={itens.find((i) => i.id === c.ref)} reuniao={reunioes.find((r) => r.id === c.ref)} quem={quem} voltar={() => irCartao(null)} ir={ir} podeMetas={podeMetas} /></Paginas>
   const tipos = (Object.keys(PLURAL) as TipoCentral[]).filter((t) => todos.some((x) => x.tipo === t))
   const lista = todos.filter((x) => filtro === 'todos' || x.tipo === filtro)
   const est = (x: CartaoCentral): Estado => x.ultimo?.e ?? 'reg'
@@ -35,7 +39,7 @@ export function CentralAcompanho({ aberto, itens, reunioes, ind, ir, podeMetas, 
   const resto = lista.filter((x) => !x.fixado && !mudouDesdeVisto(x)).sort((a, b) => PESO[est(a)] - PESO[est(b)] || ordemCentral(a, b))
   const grupos = [{ t: 'Mudou agora', l: mudaram }, { t: 'Fixados', l: fixos }, { t: mudaram.length || fixos.length ? 'O resto que acompanho' : 'O que acompanho', l: resto }].filter((g) => g.l.length)
   return (
-    <div className="ca-acomp">
+    <><Paginas niveis={2} ver={mudaram[0]?.id} nome="Páginas do que acompanho"><div className="ca-acomp">
       <div className="ca-acomp-cab">
         <div className="ca-vistas" role="tablist" aria-label="Filtrar">
           {todos.length > 0 && (['todos', ...tipos] as const).map((t) => <button key={t} type="button" role="tab" aria-selected={filtro === t} className={filtro === t ? 'on' : ''} onClick={() => setFiltro(t)}>{t === 'todos' ? 'Tudo' : PLURAL[t]} {t === 'todos' ? todos.length : todos.filter((x) => x.tipo === t).length}</button>)}
@@ -44,10 +48,11 @@ export function CentralAcompanho({ aberto, itens, reunioes, ind, ir, podeMetas, 
       {!todos.length && <section className="gs-card gs-vazio-c"><Icone n="olho" t={30} /><b>Escolha o que você quer acompanhar de perto</b><span className="gs-mut">Pode ser um dado público, um comando ou uma reunião. Quando mudar, o cartão pisca aqui até você dar ciente, e tudo o que aconteceu fica guardado.</span><button type="button" className="gs-prim" onClick={() => setAdd(true)}>Escolher o primeiro</button></section>}
       {todos.length > 0 && !lista.length && <p className="gs-mut gs-vazio">Nada deste tipo agora.</p>}
       {grupos.map((g) => <section key={g.t} aria-label={g.t}><h2 className="ca-acomp-t">{g.t} <span>{g.l.length}</span></h2><div className="ca-acomp-g">{g.l.map((x) => <Cartao key={x.id} c={x} quem={quem} />)}</div></section>)}
-      {todos.length > 0 && <button type="button" className="ca-mais" onClick={() => setAdd(true)}><Icone n="mais" t={20} /><span><b>Escolher mais alguma coisa para acompanhar</b><small>Dado público, comando, monitoramento ou reunião</small></span></button>}
+      {todos.length > 0 && <button type="button" className="ca-mais" onClick={() => setAdd(true)}><Icone n="mais" t={20} /><span><b>Escolher mais alguma coisa para acompanhar</b><small>Dado público, comando ou reunião</small></span></button>}
       {todos.filter((x) => x.tipo === 'tela').map((x) => <LeitorTela key={x.id} c={x} />)}
-      {add && <Colocar fechar={() => setAdd(false)} central={central} ind={ind} itens={itens} reunioes={reunioes} quem={quem} />}
-    </div>
+      </div></Paginas>
+      {add && <PorCima><Colocar fechar={() => setAdd(false)} central={central} ind={ind} itens={itens.filter((i) => !monitorado(i))} reunioes={reunioes} quem={quem} /></PorCima>}
+    </>
   )
 }
 
