@@ -58,10 +58,16 @@ function mesAMes(valores, fechados) {
   return ini < 0 ? {} : Object.fromEntries(fechados.slice(ini).map((m) => [m, Math.round(valores[m] || 0)]))
 }
 
-/** Caso grave: 2 sinais de tipos diferentes, ou 1 que já é grave sozinho. Muda o nível do primeiro sinal com tipo. */
+/**
+ * Grave só com base nos 13 sinais (dono 23/12: "quando o cara vê um processo que está lá grave, ele é realmente grave"): 1 sinal muito
+ * forte (já vem grave: dobro do contrato, 10 vezes o normal, CNPJ fechado, compra picada forte) ou 2 sinais de tipos diferentes, um
+ * deles mostrando dinheiro que saiu errado. Os de APOIO (mesmo dono, domina o órgão, fim de ano, empresa nova ou pequena) somam,
+ * mas dois deles sozinhos ficam "de olho".
+ */
+const APOIO = new Set(['dono', 'domina', 'fim_de_ano', 'empresa'])
 function marcarGrave(flags) {
   const tipos = new Set(flags.map((f) => f.tipo).filter(Boolean))
-  if (tipos.size >= 2 && !flags.some((f) => f.nivel === 'grave')) flags.find((f) => f.tipo).nivel = 'grave'
+  if (tipos.size >= 2 && [...tipos].some((t) => !APOIO.has(t)) && !flags.some((f) => f.nivel === 'grave')) flags.find((f) => f.tipo && !APOIO.has(f.tipo)).nivel = 'grave'
   return flags
 }
 
@@ -74,7 +80,8 @@ function motivoAbsurdo(flags) {
   const l = flags || []
   if (l.some((f) => f.dobro)) return 'dobro'
   if (l.some((f) => f.gritante)) return 'ritmo'
-  return new Set(l.map((f) => f.tipo).filter(Boolean)).size >= 3 ? 'sinais' : null
+  const tipos = new Set(l.map((f) => f.tipo).filter(Boolean))
+  return tipos.size >= 3 && [...tipos].some((t) => !APOIO.has(t)) ? 'sinais' : null
 }
 
 /**

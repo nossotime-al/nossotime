@@ -3287,8 +3287,9 @@ teste('pente-fino dos contratos (21/12): alertas certos, secretário só a pasta
   const itens = pf.analisar(compras, venc, sancoes, lugar, { agora: Date.parse('2026-12-21T12:00:00Z') })
   const de = (id) => itens.find((i) => i.id === id)
   const nomes = (id) => de(id).flags.map((f) => f.nome)
-  assert.deepStrictEqual(nomes('1'), ['Show ou patrocínio perto da eleição'], 'show a 19 dias da eleição de 2026 é grave')
-  assert.strictEqual(de('1').nivel, 'grave')
+  assert.deepStrictEqual(nomes('1'), ['Show ou patrocínio perto da eleição'], 'show a 19 dias da eleição de 2026')
+  assert.ok(['1', '3', '4', '5'].every((id) => de(id).nivel === 'atencao'), 'dono 23/12: fora dos 13 sinais fica de olho (show, valor errado, emergência repetida)')
+  assert.strictEqual(de('7').nivel, 'grave', 'empresa proibida de contratar continua grave')
   assert.deepStrictEqual(nomes('2'), ['Show, festa ou patrocínio sem licitação'], 'show longe da eleição é atenção')
   assert.ok(nomes('3').includes('Valor fora do normal'), 'R$ 1,65 bi de manutenção é erro de cadastro')
   assert.ok(nomes('4').includes('Emergência repetida') && nomes('5').includes('Emergência repetida'), 'duas emergências iguais no mesmo órgão')
@@ -4048,10 +4049,10 @@ teste('pente-fino: filtro forte (dono 22/12): objeto do contrato, empresa, quant
   ok(emTudo && /GRAFICA ALFA/.test(emTudo.credor) && emTudo.ramos.length === 3 && !ab(/GRAFICA ALFA/).length, 'mesma empresa em 3 ramos sem relação vai para a Mesa, e o fornecedor que não combina dela não se repete nos absurdos')
   ok(r.curva.length === 2 && r.curva.some((c) => /EXPEDIENTE em mar\/2026/.test(c.titulo)) && r.curva.some((c) => c.mes === '2025-12') && !r.curva.some((c) => /GRAFICO/.test(c.titulo)), 'tipo de gasto que disparou: 2 vezes e R$ 50 mil a mais (30 mil a mais não entra)')
   ok(fl.VEZES_CURVA === 2 && fl.MIN_CURVA === 50e3 && cv.VEZES === 2 && cv.MINIMO.estado === 1e6 && cv.MINIMO.municipio === 1e6, 'régua do dono: tipo de gasto 2 vezes e R$ 50 mil; empresa e órgão 2 vezes e R$ 1 milhão (23/12)')
-  // cruzamento do calendário: dezembro = corrida de fim de ano; 3 meses antes da eleição = perto da eleição (graves)
+  // cruzamento do calendário: dezembro = corrida de fim de ano; 3 meses antes da eleição = perto da eleição
   const perto = (mes) => { const a = Number(mes.slice(0, 4)), m = Number(mes.slice(5, 7)); if (!pfm.anoDeEleicao(a, 'estado')) return false; const d = pfm.diaEleicao(a).getTime(); return Date.UTC(a, m - 1, 1) <= d && Date.UTC(a, m, 0) >= d - 92 * 864e5 }
   const cal = cv.marcarCalendario([...r.curva, { regra: 'empresa', orgao: 'SAUDE', credor: 'Y LTDA', mes: '2026-08', sinais: [], explica: '' }, { regra: 'empresa', orgao: 'SAUDE', credor: 'Z LTDA', mes: '2026-05', sinais: [] }], perto)
-  ok(cal.find((c) => c.mes === '2025-12').regra === 'fim_de_ano' && cal.find((c) => c.mes === '2025-12').nivel === 'grave' && cal.find((c) => c.mes === '2025-12').criterio === 'tipo_disparou', 'tipo de gasto que disparou em dezembro vira corrida de fim de ano (grave)')
+  ok(cal.find((c) => c.mes === '2025-12').regra === 'fim_de_ano' && cal.find((c) => c.mes === '2025-12').nivel === 'atencao' && cal.find((c) => c.mes === '2025-12').criterio === 'tipo_disparou', 'tipo de gasto que disparou em dezembro vira corrida de fim de ano (a data sozinha não deixa grave, 23/12)')
   ok(cal.find((c) => c.credor === 'Y LTDA').regra === 'eleicao' && cal.find((c) => c.credor === 'Z LTDA').regra === 'empresa' && !perto('2027-08'), 'empresa que disparou nos 3 meses antes da eleição vira "perto da eleição"; fora disso continua')
   ok(cv.marcarCalendario([{ regra: 'empresa', orgao: 'A', credor: 'B', mes: '2026-12' }, { regra: 'nova', orgao: 'A', credor: 'B', mes: '2026-12' }]).length === 1, 'um caso só por órgão, mês e empresa')
   // fora da curva da empresa com a régua de 23/12 (2 vezes o normal já com o atraso, e R$ 1 milhão de sobra)
@@ -4084,7 +4085,18 @@ teste('pente-fino: filtro forte (dono 22/12): objeto do contrato, empresa, quant
   const picada = compras.find((c) => /PICADA/.test(c.fornecedor))
   ok(picada && picada.extra.length === 1 && picada.extra[0].nome === 'Possível compra picada' && picada.extra[0].nivel === 'grave' && /4 dias/.test(picada.extra[0].texto) && /75, §1º/.test(picada.extra[0].texto), 'compra picada pelos dias entra na Mesa mesmo abaixo de R$ 1 mi (grave, com a lei)')
   ok(!flags(/GRANDE NUM DIA/).length && !flags(/./).includes('Muitos pagamentos pequenos'), 'um dia acima do limite não é compra picada; com a leitura dia a dia a regra de antes não se repete')
-  ok(compras.filter((c) => /^portal-m/.test(c.id)).every((c) => c.extra.some((f) => f.nome === 'Possível compra picada' && /3 contratos parecidos/.test(f.texto))), 'três contratos de R$ 40 mil do mesmo objeto, mesmo órgão e mesma empresa: compra picada nos três')
+  const cm = compras.filter((c) => /^portal-m/.test(c.id))
+  ok(cm.length === 1 && cm[0].homologado === 120000 && cm[0].juntos.join() === 'm2,m3' && cm[0].modalidade === '3 contratos em 2026' && cm[0].extra.some((f) => f.nome === 'Possível compra picada' && f.nivel === 'atencao' && /3 contratos parecidos/.test(f.texto) && /mesmo processo/.test(f.texto)), 'três contratos do mesmo objeto, órgão e empresa: UM caso com a soma; mesmo processo fica de olho')
+  // dono 23/12 ("pode apertar"): grave só com 3 contratos ou mais, o dobro do limite e processos diferentes
+  const pic = (n, valor, processo) => pt.comprasDoPortal({ ...portal, pagos: {}, contratos: Array.from({ length: n }, (_, k) => K(`q${k}`, 'AQUISICAO DE AGUA MINERAL EM GARRAFAO', 'SECRETARIA DE ESTADO DA EDUCACAO', valor, 'AGUA BOA LTDA', { processo: processo || `${k}/2026` })) }, lugar, {}).compras
+  const fp = (l) => l[0].extra.find((f) => f.nome === 'Possível compra picada')
+  ok(pic(4, 40000).length === 1 && fp(pic(4, 40000)).nivel === 'grave' && fp(pic(2, 60000)).nivel === 'atencao' && fp(pic(3, 25000)).nivel === 'atencao' && fp(pic(4, 40000, '9/2026')).nivel === 'atencao', 'compra picada: 4 de R$ 40 mil é grave; 2 contratos, soma perto do limite ou mesmo processo ficam de olho')
+  ok(pt.semRegra({ ...portal, pagos: {} }, { itensMesa: cm.map((c) => ({ ...c, flags: c.extra })) }).itens.every((x) => !/^m/.test(x.contrato)), 'contrato que entrou no caso junto não aparece como "sem alerta"')
+  // Gastos absurdos: a aba abre só com o forte
+  ok([[{ regra: 'escala', valor: 6e5 }, true], [{ regra: 'escala', valor: 9e4 }, false], [{ regra: 'funcao', valor: 25e4 }, true], [{ regra: 'peso', valor: 3e6, sinais: 1 }, false], [{ regra: 'peso', valor: 3e6, sinais: 2 }, true]].every(([a, e]) => fl.absurdoForte(a) === e) && r.absurdos.every((a) => a.nivel), 'absurdo forte: valor alto, e gasto que pesa demais só com mais um sinal')
+  // grave precisa de um sinal de dinheiro que saiu errado: dois de apoio sozinhos ficam de olho
+  const sn = require('./pente-fino-sinais'), g = (...t) => sn.marcarGrave(t.map((tipo) => ({ tipo, nivel: 'atencao' }))).some((f) => f.nivel === 'grave')
+  ok(!g('dono', 'domina') && !g('empresa', 'dono') && g('dono', 'contrato') && g('repetido', 'fim_de_ano') && !g('contrato', 'contrato'), 'apoio com apoio não é grave; apoio com dinheiro errado é')
   ok(!compras.filter((c) => /^portal-m/.test(c.id)).some((c) => c.extra.some((f) => /cresceu/.test(f.nome))), 'grupo que é compra picada não vira também "contrato que cresceu"')
   ok(flags(/CONTRATADA SERVICOS/).includes('Pago por órgão sem contrato com ele') && /FAZENDA/.test(compras.find((c) => c.origem === 'pagamentos' && /CONTRATADA/.test(c.fornecedor || '')).extra.find((f) => /sem contrato com ele/.test(f.nome)).texto) && !/EDUCACAO pagou/.test(compras.find((c) => c.origem === 'pagamentos' && /CONTRATADA/.test(c.fornecedor || '')).extra.find((f) => /sem contrato com ele/.test(f.nome)).texto), 'empresa com contrato na Educação, paga pela Fazenda sem contrato: ponto de atenção só da Fazenda')
   ok(compras.filter((c) => /^portal-c/.test(c.id)).every((c) => c.extra.some((f) => f.nome === 'Contrato que cresceu no mesmo processo' && /80% a mais/.test(f.texto))), 'contratos do mesmo processo que passam de 1,25 vez o primeiro e R$ 100 mil a mais')

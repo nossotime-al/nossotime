@@ -1797,6 +1797,15 @@ await import('../src/chamada/trava.mjs')
   trava('Pente-fino: 2 sinais de tipos diferentes viram grave, 1 comum não', Boolean(sn) && sn.marcarGrave([{ tipo: 'a', nivel: 'atencao' }, { tipo: 'b', nivel: 'atencao' }])[0].nivel === 'grave' && sn.marcarGrave([{ tipo: 'a', nivel: 'atencao' }, { tipo: 'a', nivel: 'atencao' }])[0].nivel === 'atencao')
   trava('Pente-fino: folha, INSS e órgãos não saem do Fora da curva, ficam no bloco separado', Boolean(sn) && ['Folha de Pagamento', 'INSS', 'TRIBUNAL DE JUSTICA'].every((t) => sn.ORGAO_OU_FOLHA.test(sn.sem(t))) && !sn.ORGAO_OU_FOLHA.test(sn.sem('RELUZIR SERVIÇOS LTDA')) && /Folha, previdência e órgãos/.test(pf) && /c\.grupo === 'orgao'/.test(pf))
   trava('Pente-fino: Mesa e Fora da curva abrem só com o que parece errado, com "Ver todos"', /foco\.filtro \?\? filtroInicial\(d\.itens, foco\)/.test(pf) && /Ver todos os alertas/.test(pf) && /`Ver todos \(\$\{num\(todos\.length\)\}\)`/.test(pf))
+  // dono 23/12: "quando o cara vê um processo que está lá grave, ele é realmente grave. Com base nos 13 sinais". Nenhuma regra de
+  // fora dos 13 pode nascer grave; as únicas exceções são decisão de fora: empresa proibida de contratar e Tribunal de Contas (arquivo do TCE)
+  const nascemGraves = [pp, fn, ler('functions/pente-fino-empresas.js'), ler('functions/pente-fino-sinais.js')].join('\n').split('\n').filter((x) => /(nivel: |add\('\w+', |\? )'grave'/.test(x) && !/^\s*it\.nivel = /.test(x))
+    .map((x) => (x.match(/nome: '?([^',]+)/) || x.match(/'grave', '([^']+)'/) || [])[1])
+  trava('Pente-fino: grave só nasce dos 13 sinais, de empresa proibida de contratar ou de decisão do TCE', nascemGraves.length >= 6
+    && nascemGraves.every((x) => ['Empresa impedida de contratar', 'Empresa com CNPJ fechado', 'Pago acima do contrato', 'Pagamento fora do ritmo', 'COMPRA_PICADA', 'Possível compra picada'].includes(x))
+    && /criterio: i\.regra, nivel: i\.nivel \|\| 'atencao'/.test(ler('functions/pente-fino-curva.js')) && Boolean(sn) && sn.marcarGrave([{ tipo: 'dono', nivel: 'atencao' }, { tipo: 'domina', nivel: 'atencao' }]).every((f) => f.nivel === 'atencao'))
+  trava('Pente-fino: compra picada é um caso só por grupo, e grave só com 3 contratos e o dobro do limite', Boolean(tentar(() => req('../functions/pente-fino-portal.js')).PICADA_FORTE.contratos === 3) && /PICADA_FORTE = \{ contratos: 3, vezes: 2 \}/.test(pp) && /caso\.estimado = caso\.homologado = g\.soma/.test(pp) && /&& !mesmoProcesso/.test(pp))
+  trava('Pente-fino: Gastos absurdos abre só com o forte, com "Ver todos"', /const visiveis = tudo \|\| !fortes\.length \? todos : fortes/.test(pf) && /FORTE_ABSURDO = \{ valor: 500e3, funcao: 200e3, peso: 1e6 \}/.test(ler('functions/pente-fino-filtro.js')))
   // dono 23/12, no cartão: "Só os mais gritantes" vão para Gastos absurdos e saem da Mesa e do Fora da curva (nada se repete)
   const ma = sn && sn.motivoAbsurdo
   trava('Pente-fino: só os gritantes vão para Gastos absurdos (dobro do contrato, 10x o normal ou 3 tipos de sinal)', Boolean(ma)
