@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icone } from '../icones'
 import { useMeuPainel } from '../lib/meuPainel'
-import { fechado, quando, type Item, type Membro, type Reuniao } from '../lib/modelo'
+import { fechado, quando, type Item, type Reuniao } from '../lib/modelo'
 import {
   alternarFixado, anotarNaCentral, colocarNaCentral, csvHistorico, darCiente, diasPorEstado, faixaPadrao, jaNaCentral, lerDado, lerItem, lerReuniao,
   lerTela, mudarFaixa, mudouDesdeVisto, NOME_ESTADO, NOME_TIPO, registrarLeituras, textoValor, tirarDaCentral,

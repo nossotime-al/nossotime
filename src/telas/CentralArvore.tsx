@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { get, ref, update } from 'firebase/database'
 import { Icone } from '../icones'
-import { db, INST, limpo, ORG } from '../lib/firebase'
+import { db, INST, ORG } from '../lib/firebase'
 import { cobrar, escutarSecretarias, perguntarCentral, registrar } from '../lib/dados'
 import { alternarFixado, colocarNaCentral, jaNaCentral, lerItem } from '../lib/central'
 import { useMeuPainel } from '../lib/meuPainel'
