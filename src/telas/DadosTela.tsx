@@ -8,6 +8,7 @@ import { dispositivoAgora } from '../lib/bloqueio'
 import { CabecaCtx, type ItemAberto } from './CabecaDado'
 import { BotaoPerguntar, LinhasQueAbrem, PrecisaDeVoce, type QuemUsa } from './LeituraDado'
 import { entrarCheia } from '../lib/telaCheia'
+import { ordenarDados } from '../lib/ordemDados'
 import { saudeParaReabrir } from '../lib/voltaAnalise'
 import type { ItemResumo } from '../lib/leituraDado'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -297,7 +298,7 @@ const POR_AREA = ['emendas', 'emendaspix', 'convenios', 'transferencias', 'repas
  *  recortam pela pasta. Antes, quadro sem área marcada aparecia para todas as secretarias. */
 const vePara = (f: Fonte, area: string | null) => area == null || POR_AREA.includes(f.id) || ('areas' in f && (f.areas as readonly string[]).includes(area))
 /** Páginas de dados do painel (dono 08/12: uma página para cada dado, 4, 5, 6...): só as fontes que a pessoa vê, sem as "em breve". */
-export const fontesDados = (area: string | null) => FONTES.filter((f) => !('breve' in f) && f.id !== 'metas' && vePara(f, area)).map((f) => ({ id: f.id as string, nome: f.nome as string, icone: f.icone as string, assunto: ('assunto' in f ? f.assunto : '') as string }))
+export const fontesDados = (area: string | null) => ordenarDados<Fonte>(FONTES.filter((f) => !('breve' in f) && f.id !== 'metas' && vePara(f, area)), area).map((f) => ({ id: f.id as string, nome: f.nome as string, icone: f.icone as string, assunto: ('assunto' in f ? f.assunto : '') as string }))
 
 const num1 = (v: number) => numBR(v, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 const pct = (v: number) => numBR(v, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
@@ -605,7 +606,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
   }
   // dono 23/12: o que abre no toque, a cobrança e a pergunta usam o mesmo nome de quadro da análise do time
   const quadroLido = saude && itemSaude ? 'datasus_' + itemSaude : atual
-  const fontesDaLista = FONTES.filter((f) => vePara(f, area))
+  const fontesDaLista = ordenarDados<Fonte>(FONTES.filter((f) => vePara(f, area)), area)
   const inteligente = !lista && atual !== 'metas' && quem.eu
   const fonteAtual = FONTES.find((f) => f.id === atual)
   const doTopo = { quadro: quadroLido, nomeQuadro: nomeSaude || nomeFonte, areaQuadro: (fonteAtual && 'areas' in fonteAtual ? fonteAtual.areas[0] : null) as string | null, area, quem: { ...quem, areaDoOrgao }, ir,
