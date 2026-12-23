@@ -54,6 +54,8 @@
 
 /* ---------- apresentação em tela cheia ---------- */
 .apx { position: fixed; inset: 0; z-index: 9000; background: var(--apx-bg); color: var(--apx-ink); overflow: hidden; font-family: Inter, system-ui, sans-serif }
+/* a regra geral das janelas (aparencias.css) pintava o fundo de branco nos modelos claros e o texto claro sumia: aqui vale a cor da apresentação */
+html:root .apx.apx { background-color: var(--apx-bg) }
 .apx button { font: inherit; cursor: pointer; color: inherit }
 .apx button:focus-visible, .apx-brief button:focus-visible { outline: 3px solid var(--apx-or); outline-offset: 3px }
 .apx-fx { position: absolute; inset: 0; background: radial-gradient(ellipse at 78% 8%, var(--apx-bg2), transparent 55%), radial-gradient(ellipse at 10% 100%, color-mix(in srgb, var(--apx-bl2) 22%, transparent), transparent 50%), linear-gradient(var(--apx-grid) 1px, transparent 1px) 0 0/40px 40px, linear-gradient(90deg, var(--apx-grid) 1px, transparent 1px) 0 0/40px 40px }
@@ -66,13 +68,21 @@
 .apx-hud .vivo i { width: 8px; height: 8px; border-radius: 50%; background: var(--apx-or); box-shadow: 0 0 12px var(--apx-or); animation: apx-pisca 1.4s infinite }
 @keyframes apx-pisca { 50% { opacity: .25 } }
 .apx-prog { position: absolute; top: 0; left: 0; height: 2px; background: linear-gradient(90deg, var(--apx-bl2), var(--apx-bl)); box-shadow: var(--apx-glow) var(--apx-bl); z-index: 6; transition: width .7s }
-.apx-tela { position: absolute; inset: 0; padding: clamp(66px, 10vh, 96px) clamp(18px, 4vw, 56px) 84px; display: flex; flex-direction: column; opacity: 0; visibility: hidden; transition: opacity .6s, visibility 0s .6s; overflow: auto }
+.apx-tela { position: absolute; inset: 0; padding: calc(clamp(58px, 8vh, 84px) + env(safe-area-inset-top)) clamp(18px, 4vw, 56px) calc(84px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; opacity: 0; visibility: hidden; transition: opacity .6s, visibility 0s .6s; overflow: hidden }
 .apx-tela.on { opacity: 1; visibility: visible; transition: opacity .6s }
+/* dono 23/12: o slide sempre inteiro na tela, sem rolar (tamanho calculado em CabeNaTela.tsx) */
+.apx-area { pointer-events: none }
+.apx-cabe { display: flex; flex-direction: column; flex: none }
+.apx-corpo { margin-block: auto; flex: none; width: 100% }
+.apx-med { position: absolute; left: 0; top: 0; width: 0; height: 0; overflow: hidden; visibility: hidden }
+.apx-med * { animation: none !important; transition: none !important }
+.apx-conta { position: relative; display: inline-block } .apx-conta > span:first-child { visibility: hidden } .apx-conta > span:last-child { position: absolute; inset: 0 }
+.apx .so { grid-template-columns: minmax(0, 1fr) }
 .apx .r { opacity: 0; transform: translateY(18px); animation: apx-entra .8s cubic-bezier(.2, .8, .2, 1) forwards; animation-delay: calc(var(--d, 0) * .13s + .15s) }
 @keyframes apx-entra { to { opacity: 1; transform: none } }
 .apx-cab { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; flex-wrap: wrap; margin-bottom: clamp(14px, 2.4vh, 26px) }
 .apx-sec { font: 600 12px 'JetBrains Mono', monospace; letter-spacing: .16em; color: var(--apx-bl) }
-.apx h2 { font: 800 clamp(30px, 4.4vw, 64px)/1.02 'Inter Tight', Inter, sans-serif; letter-spacing: -.03em; margin-top: 8px; max-width: 22ch; color: var(--apx-ink) }
+.apx h2 { font: 800 clamp(30px, 4.4vw, 64px)/1.02 'Inter Tight', Inter, sans-serif; letter-spacing: -.03em; margin-top: 8px; max-width: 34ch; color: var(--apx-ink) }
 .apx h2 span { color: var(--apx-or) }
 .apx-chip { font: 700 11px 'JetBrains Mono', monospace; letter-spacing: .14em; padding: 7px 11px; border-radius: 8px; border: 1px solid currentColor; white-space: nowrap; align-self: flex-start }
 .apx-chip.c-at, .apx-chip.c-atencao { color: var(--apx-or); background: color-mix(in srgb, var(--apx-or) 10%, transparent) }
@@ -81,24 +91,24 @@
 .apx-chip.c-bl { color: var(--apx-bl); background: color-mix(in srgb, var(--apx-bl) 10%, transparent) }
 .apx-pn { background: var(--apx-pn); border: 1px solid var(--apx-pb); border-radius: 16px; padding: clamp(14px, 1.6vw, 22px); position: relative; overflow: hidden }
 .apx[data-m=B] .apx-pn { box-shadow: 0 6px 30px var(--apx-sombra) }
-.apx-pn h4 { font: 600 11px 'JetBrains Mono', monospace; letter-spacing: .14em; color: var(--apx-mut); margin-bottom: 12px; display: flex; justify-content: space-between; gap: 8px; text-transform: uppercase }
+.apx-pn h4 { font: 600 12px 'JetBrains Mono', monospace; letter-spacing: .14em; color: var(--apx-mut); margin-bottom: 12px; display: flex; justify-content: space-between; gap: 8px; text-transform: uppercase }
 .apx-pn h4 em { font-style: normal; color: var(--apx-bl); white-space: nowrap }
 .apx-kp:after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--apx-or) }
 .apx-kp.b:after { background: var(--apx-bl) } .apx-kp.g:after { background: var(--apx-gr) } .apx-kp.rd:after { background: var(--apx-rd) }
 .apx-kv { font: 800 clamp(30px, 3.6vw, 54px)/1.05 'Inter Tight', Inter, sans-serif; letter-spacing: -.03em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere }
 .apx-kv small { font-size: .45em; color: var(--apx-mut); margin-left: 3px; letter-spacing: 0 }
-.apx-kv-m { font-size: clamp(20px, 2vw, 30px) }
+.apx-kv-m { font-size: clamp(20px, 2vw, 30px) } .apx-kv-m small { font-size: 13px }
 .apx-ks { font-size: 13px; color: var(--apx-mut); margin-top: 6px }
 .apx .up { color: var(--apx-gr) } .apx .dn { color: var(--apx-rd) } .apx .orc, .apx-anel .orc { color: var(--apx-or) } .apx .blc { color: var(--apx-bl) }
 .apx-g3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 26px }
-.apx-g4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: clamp(10px, 1.4vw, 18px); align-content: start }
+.apx-g4 { display: grid; grid-template-columns: repeat(var(--col, 3), minmax(0, 1fr)); gap: clamp(10px, 1.4vw, 18px); align-content: start }
 .apx-txt { margin-top: clamp(10px, 1.4vw, 18px) } .apx-txt p { font-size: clamp(15px, 1.4vw, 19px); line-height: 1.5 }
 .apx-col { display: grid; gap: clamp(10px, 1.4vw, 18px); align-content: start }
 .apx-imp { font-size: clamp(15px, 1.4vw, 19px); line-height: 1.45 }
 
 /* abertura */
 .apx-ab { flex: 1; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: clamp(20px, 4vw, 60px); align-items: center }
-.apx-ab h2 { font-size: clamp(36px, 5.6vw, 92px); max-width: 14ch }
+.apx-ab h2 { font-size: clamp(34px, 5.2vw, 88px); max-width: 16ch }
 .apx-ab > div > p { font-size: clamp(15px, 1.5vw, 20px); color: var(--apx-mut); max-width: 50ch; margin-top: 16px; line-height: 1.5 }
 .apx-anel { position: relative; aspect-ratio: 1; width: min(100%, 46vh); justify-self: center }
 .apx-anel svg { width: 100%; height: 100%; overflow: visible }
@@ -137,19 +147,21 @@
 .apx-eixo { font: 600 11px 'JetBrains Mono', monospace; color: var(--apx-dim); letter-spacing: .1em; padding-bottom: 8px; border-bottom: 1px solid var(--apx-pb) }
 .apx-eixo > span:last-child { text-align: right }
 .apx-eixo .dias { display: flex; justify-content: space-between }
-.apx-gl { padding: clamp(10px, 1.6vh, 16px) 0; border-bottom: 1px solid var(--apx-pb) }
+.apx-gl { row-gap: 7px; padding: clamp(9px, 1.4vh, 16px) 0; border-bottom: 1px solid var(--apx-pb) }
 .apx-gl .qm { display: flex; gap: 12px; align-items: center }
 .apx-gl .qm b { font-weight: 600; font-size: 15px }
 .apx-gl .av { width: 40px; height: 40px; flex: none; border-radius: 12px; display: grid; place-items: center; font: 700 13px 'JetBrains Mono', monospace; background: color-mix(in srgb, var(--apx-bl) 18%, transparent); color: var(--apx-bl); border: 1px solid color-mix(in srgb, var(--apx-bl) 40%, transparent) }
-.apx-gl .tr { position: relative; height: 44px; border-radius: 10px; background: var(--apx-pn); border: 1px solid var(--apx-pb) }
-.apx-gl .hj { position: absolute; top: -8px; bottom: -8px; left: 0; width: 2px; background: var(--apx-or); box-shadow: 0 0 10px var(--apx-or) }
-.apx-gl .tr i { position: absolute; top: 5px; bottom: 5px; left: 0; width: 0; border-radius: 8px; background: linear-gradient(90deg, var(--apx-bl2), var(--apx-bl)); box-shadow: var(--apx-glow) color-mix(in srgb, var(--apx-bl) 60%, transparent); display: flex; align-items: center; padding: 0 12px; font-size: 13.5px; font-weight: 600; color: var(--apx-branco); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-style: normal; animation: apx-barra 1.3s cubic-bezier(.2, .8, .2, 1) forwards; animation-delay: calc(var(--d) * .16s + .5s) }
+.apx-gl .qm, .apx-gl .st { grid-row: 1 / 3 }
+.apx-gl .st { grid-column: 3 }
+.apx-gl .tr { position: relative; height: 14px; border-radius: 10px; background: var(--apx-pn); border: 1px solid var(--apx-pb) }
+.apx-gl .hj { position: absolute; top: -4px; bottom: -4px; left: 0; width: 2px; background: var(--apx-or); box-shadow: 0 0 10px var(--apx-or) }
+.apx-gl .tr i { position: absolute; top: 3px; bottom: 3px; left: 0; width: 0; border-radius: 6px; background: linear-gradient(90deg, var(--apx-bl2), var(--apx-bl)); box-shadow: var(--apx-glow) color-mix(in srgb, var(--apx-bl) 60%, transparent); animation: apx-barra 1.3s cubic-bezier(.2, .8, .2, 1) forwards; animation-delay: calc(var(--d) * .16s + .5s) }
 @keyframes apx-barra { to { width: var(--w) } }
 .apx-gl.u .tr i { background: linear-gradient(90deg, var(--apx-ordk), var(--apx-or)); box-shadow: var(--apx-glow) color-mix(in srgb, var(--apx-or) 70%, transparent) }
 .apx-gl .st { text-align: right }
 .apx-gl .st b { display: block; font: 700 15px 'JetBrains Mono', monospace }
 .apx-gl .st small { font: 600 10.5px 'JetBrains Mono', monospace; letter-spacing: .08em }
-.apx-gl .acm { display: none }
+.apx-gl .acm { grid-column: 2; font-size: clamp(15px, 1.2vw, 17px); line-height: 1.35 }
 
 /* não pode esperar */
 .apx-t7 { flex: 1; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: clamp(14px, 2vw, 28px); align-items: stretch }
@@ -171,7 +183,7 @@
 .apx-fim button { min-height: 46px; padding: 10px 18px; border-radius: 11px; font-weight: 600; font-size: 14.5px; border: 1px solid var(--apx-pb); background: var(--apx-pn) }
 
 /* controles */
-.apx-ctl { position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; display: flex; align-items: center; gap: 8px; padding: 12px clamp(18px, 4vw, 56px); border-top: 1px solid var(--apx-pb); background: color-mix(in srgb, var(--apx-bg) 80%, transparent); backdrop-filter: blur(10px) }
+.apx-ctl { position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; display: flex; align-items: center; gap: 8px; padding: 12px clamp(18px, 4vw, 56px) calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--apx-pb); background: color-mix(in srgb, var(--apx-bg) 80%, transparent); backdrop-filter: blur(10px) }
 .apx-ctl button { min-width: 44px; min-height: 44px; border-radius: 11px; border: 1px solid var(--apx-pb); background: var(--apx-pn); display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 12px; font-size: 13.5px; white-space: nowrap }
 .apx-ctl .vira svg { transform: scaleX(-1) }
 .apx-ctl .tx-c { display: none }
@@ -180,21 +192,40 @@
 .apx-ctl .pts i.on { width: 34px; background: var(--apx-bl); box-shadow: var(--apx-glow) var(--apx-bl) }
 .apx-ctl .cont { font: 600 12px 'JetBrains Mono', monospace; color: var(--apx-mut); letter-spacing: .1em; margin: 0 6px 0 10px; white-space: nowrap }
 
-@media (max-width: 860px) {
+/* tela em pé (celular, tablet): uma coluna. Deitada continua em duas, mesmo no celular */
+@media (max-width: 860px) and (orientation: portrait) {
   .apx-ab, .apx-t2, .apx-t5, .apx-t7, .apx-t8 { grid-template-columns: minmax(0, 1fr) }
+  .apx-ab { align-content: center }
   .apx-g3 { grid-template-columns: minmax(0, 1fr) }
-  .apx-anel { width: min(70vw, 300px) }
+  .apx-g4 { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .apx-g4 h4 { flex-direction: column; gap: 4px }
+  .apx-anel { width: min(62vw, 34vh); order: -1 }
   .apx-eixo { display: none }
   .apx-gl { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px }
-  .apx-gl .tr { grid-column: 1/-1; grid-row: 3; height: 28px }
-  .apx-gl .acm { display: block; grid-column: 1/-1; font-size: 14.5px }
-  .apx-gl .tr i { color: transparent }
+  .apx-gl .qm, .apx-gl .st { grid-row: auto; grid-column: auto }
+  .apx-gl .st { grid-row: 1; grid-column: 2 }
+  .apx-gl .acm, .apx-gl .tr { grid-column: 1/-1 }
+  .apx-pr { grid-template-columns: 40px 1fr } .apx-pr .apx-chip { grid-column: 2; justify-self: start }
+}
+@media (max-width: 860px) {
   .apx-hud .rel, .apx-ctl .pts { display: none }
   .apx-hud { font-size: 10px; letter-spacing: .1em }
   .apx-ctl { gap: 6px }
   .apx-ctl .tx { display: none } .apx-ctl .tx-c { display: inline }
   .apx-ctl .cont { margin-left: auto }
-  .apx-pr { grid-template-columns: 40px 1fr } .apx-pr .apx-chip { grid-column: 2; justify-self: start }
+}
+/* celular deitado: some a faixa de cima e a de baixo fica fina, para sobrar tela */
+@media (max-height: 500px) {
+  .apx-hud, .apx-varre { display: none }
+  .apx-ctl { padding-block: 4px }
+  .apx-tela { padding-block: 14px 60px; padding-inline: max(18px, env(safe-area-inset-left)) max(18px, env(safe-area-inset-right)) }
+  .apx-cab { margin-bottom: 8px; flex-wrap: nowrap }
+  .apx h2 { font-size: 25px; margin-top: 3px } .apx-ab h2 { font-size: 34px }
+  .apx-pn { padding: 10px 14px } .apx-pn h4 { margin-bottom: 6px }
+  .apx-kv { font-size: 27px } .apx-kv-m { font-size: 20px }
+  .apx-pr, .apx-it, .apx-ck div, .apx-gl { padding-block: 7px } .apx-pr .n, .apx-gl .av { width: 32px; height: 32px }
+  .apx-gl .tr { height: 12px } .apx-seta, .apx-fim { margin-top: 8px } .apx-g3 { margin-top: 12px }
+  .apx-alr { padding: 14px 18px; gap: 8px } .apx-data .dia { font-size: 64px }
 }
 @media (prefers-reduced-motion: reduce) { .apx *, .apx-brief * { animation: none !important; transition: none !important } .apx .r { opacity: 1; transform: none } .apx-gl .tr i { width: var(--w) } .apx-anel .arco { stroke-dasharray: calc(704 * var(--p)) 704 } }
 
