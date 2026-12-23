@@ -319,7 +319,7 @@ function Portao({ abrir, erro, nomeOrg }: { abrir: () => void; erro: string; nom
 /* ---------- Capa (modelo A) ---------- */
 type Foco = { filtro?: 'todos' | 'grave' | 'atencao' | 'pagamentos'; sec?: string; alerta?: string; busca?: string; n?: number }
 
-/** Casos da Mesa de um lado (contratos ou pagamentos), com os mesmos números das abas: desde dez/2025, e os gritantes em Gastos absurdos. */
+/** Casos da Mesa de um lado (contratos ou pagamentos), com os mesmos números das abas: o período inteiro, e os gritantes em Gastos absurdos. */
 export function casosDoLado(d: Pick<PenteFinoDados, 'itens' | 'curva'>, origem: 'portal' | 'pagamentos') {
   const l = d.itens.filter((i) => i.origem === origem && i.flags.length)
   const n = (f: (i: Item) => boolean) => l.filter(f).length
@@ -407,7 +407,8 @@ function Capa({ d, ir, irMesa, irFonte, irAbsurdos }: { irAbsurdos: () => void; 
 /* ---------- Período (dono 22/12): o chefe escolhe o período, do início de dezembro de 2025 em diante ---------- */
 export const INICIO_PENTE = '2025-12-01'
 const hojeIso = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Maceio' })
-/** Valor do item dentro do período, ou null se ele fica fora. Despesa soma só os meses do período; compra e contrato vão pela data. */
+/** Contrato assinado antes de dez/2025 e ainda publicado entra quando o período é o inteiro (dono 23/12: "mostrar os antigos").
+ * Valor do item dentro do período, ou null se ele fica fora. Despesa soma só os meses do período; compra e contrato vão pela data. */
 export function noPeriodo(i: Pick<Item, 'origem' | 'dia' | 'valor' | 'meses'>, de: string, ate: string): number | null {
   if (i.origem === 'pagamentos') {
     const ms = Object.entries(i.meses ?? {})
@@ -416,10 +417,11 @@ export function noPeriodo(i: Pick<Item, 'origem' | 'dia' | 'valor' | 'meses'>, d
     return v > 0 ? v : null
   }
   if (!i.dia) return i.valor
+  if (i.dia < '2025-12-01') return de <= '2025-12-01' ? i.valor : null
   return i.dia >= de && i.dia <= ate ? i.valor : null
 }
 const PERIODOS: [string, string, () => [string, string]][] = [
-  ['tudo', 'Tudo desde dez/2025', () => [INICIO_PENTE, hojeIso()]],
+  ['tudo', 'Tudo', () => [INICIO_PENTE, hojeIso()]],
   ['mes', 'Este mês', () => { const h = hojeIso(); return [h.slice(0, 8) + '01', h] }],
   ['tri', 'Últimos 3 meses', () => { const h = new Date(hojeIso() + 'T12:00:00Z'); h.setUTCMonth(h.getUTCMonth() - 2, 1); const de = h.toISOString().slice(0, 10); return [de < INICIO_PENTE ? INICIO_PENTE : de, hojeIso()] }],
   ['ano', 'Este ano', () => { const h = hojeIso(); const de = h.slice(0, 4) + '-01-01'; return [de < INICIO_PENTE ? INICIO_PENTE : de, h] }],
@@ -1190,7 +1192,7 @@ function Fontes({ d }: { d: PenteFinoDados }) {
   const passos = [
     ['Várias vezes por dia', 'Um robô só do pente-fino lê tudo de novo às 6h, 13h e 20h e logo depois de cada leitura nova do portal (no Estado, a cada 2 horas com o computador do robô ligado). As compras já lidas ficam guardadas; ele busca só o que é novo.'],
     ['Compras e contratos', 'Portal Nacional de Contratações Públicas: todas as modalidades desde dezembro de 2025, itens comprados e quem venceu.'],
-    ['Portal do próprio cliente', 'Contratos, fiscal de cada contrato e pagamentos por empresa no portal da transparência de cada um (estado do estado, prefeitura da prefeitura).'],
+    ['Portal do próprio cliente', 'Contratos, fiscal de cada contrato e pagamentos por empresa no portal da transparência de cada um (estado do estado, prefeitura da prefeitura). Contrato assinado antes de dezembro de 2025 também entra, quando o período escolhido é "Tudo".'],
     ['Empresas punidas', 'Cadastros da CGU (CEIS e CNEP) do dia, conferidos para cada empresa que recebeu.'],
     ['Gastos por tipo', 'Balanço anual entregue ao Tesouro Nacional, comparado por habitante com lugares parecidos e com o ano anterior.'],
     ['Nota de risco', 'Cada sinal pesa na nota de 0 a 100. Grave vem só dos 13 sinais de dinheiro que parece errado: 1 muito forte ou 2 de tipos diferentes na mesma empresa. Fora deles, só empresa proibida de contratar e decisão do Tribunal de Contas. Todo o resto fica de olho.'],

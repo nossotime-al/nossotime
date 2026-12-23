@@ -1881,6 +1881,7 @@ await import('../src/chamada/trava.mjs')
   const cont = { origem: 'portal', valor: 50, dia: '2026-03-10' }
   trava('Pente-fino: filtro de período soma só os meses escolhidos e começa em 01/12/2025', Boolean(np)
     && np(desp, '2025-12-01', '2026-12-31') === 300 && np(desp, '2026-01-01', '2026-01-31') === 200 && np(desp, '2026-02-01', '2026-02-28') === null
+    && np({ ...cont, dia: '2023-05-10' }, '2025-12-01', '2026-12-31') === 50 && np({ ...cont, dia: '2023-05-10' }, '2026-01-01', '2026-12-31') === null // dono 23/12: "mostrar os antigos"
     && np(cont, '2026-03-01', '2026-03-31') === 50 && np(cont, '2026-04-01', '2026-04-30') === null
     && /export const INICIO_PENTE = '2025-12-01'/.test(pf) && /<FiltroPeriodo /.test(pf) && /noPeriodo\(i, periodo\[0\], periodo\[1\]\) != null/.test(pf))
 }
