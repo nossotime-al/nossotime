@@ -4047,18 +4047,18 @@ teste('pente-fino: filtro forte (dono 22/12): objeto do contrato, empresa, quant
   const emTudo = r.mesa.find((a) => a.regra === 'mesma_empresa')
   ok(emTudo && /GRAFICA ALFA/.test(emTudo.credor) && emTudo.ramos.length === 3 && !ab(/GRAFICA ALFA/).length, 'mesma empresa em 3 ramos sem relação vai para a Mesa, e o fornecedor que não combina dela não se repete nos absurdos')
   ok(r.curva.length === 2 && r.curva.some((c) => /EXPEDIENTE em mar\/2026/.test(c.titulo)) && r.curva.some((c) => c.mes === '2025-12') && !r.curva.some((c) => /GRAFICO/.test(c.titulo)), 'tipo de gasto que disparou: 2 vezes e R$ 50 mil a mais (30 mil a mais não entra)')
-  ok(fl.VEZES_CURVA === 2 && fl.MIN_CURVA === 50e3 && cv.VEZES === 2 && cv.MINIMO.estado === 50e3 && cv.MINIMO.municipio === 50e3, 'régua do dono: 2 vezes e R$ 50 mil no Estado e na cidade')
+  ok(fl.VEZES_CURVA === 2 && fl.MIN_CURVA === 50e3 && cv.VEZES === 2 && cv.MINIMO.estado === 1e6 && cv.MINIMO.municipio === 1e6, 'régua do dono: tipo de gasto 2 vezes e R$ 50 mil; empresa e órgão 2 vezes e R$ 1 milhão (23/12)')
   // cruzamento do calendário: dezembro = corrida de fim de ano; 3 meses antes da eleição = perto da eleição (graves)
   const perto = (mes) => { const a = Number(mes.slice(0, 4)), m = Number(mes.slice(5, 7)); if (!pfm.anoDeEleicao(a, 'estado')) return false; const d = pfm.diaEleicao(a).getTime(); return Date.UTC(a, m - 1, 1) <= d && Date.UTC(a, m, 0) >= d - 92 * 864e5 }
   const cal = cv.marcarCalendario([...r.curva, { regra: 'empresa', orgao: 'SAUDE', credor: 'Y LTDA', mes: '2026-08', sinais: [], explica: '' }, { regra: 'empresa', orgao: 'SAUDE', credor: 'Z LTDA', mes: '2026-05', sinais: [] }], perto)
   ok(cal.find((c) => c.mes === '2025-12').regra === 'fim_de_ano' && cal.find((c) => c.mes === '2025-12').nivel === 'grave' && cal.find((c) => c.mes === '2025-12').criterio === 'tipo_disparou', 'tipo de gasto que disparou em dezembro vira corrida de fim de ano (grave)')
   ok(cal.find((c) => c.credor === 'Y LTDA').regra === 'eleicao' && cal.find((c) => c.credor === 'Z LTDA').regra === 'empresa' && !perto('2027-08'), 'empresa que disparou nos 3 meses antes da eleição vira "perto da eleição"; fora disso continua')
   ok(cv.marcarCalendario([{ regra: 'empresa', orgao: 'A', credor: 'B', mes: '2026-12' }, { regra: 'nova', orgao: 'A', credor: 'B', mes: '2026-12' }]).length === 1, 'um caso só por órgão, mês e empresa')
-  // fora da curva da empresa com a régua nova (2 vezes, R$ 50 mil)
+  // fora da curva da empresa com a régua de 23/12 (2 vezes o normal já com o atraso, e R$ 1 milhão de sobra)
   const pagosC = {}
-  for (const m of ['2025-12', '2026-01', '2026-02', '2026-03', '2026-04']) pagosC[m] = { linhas: [{ credor: 'DISPAROU LTDA', ug: 'SECRETARIA DE ESTADO DA SAUDE', valor: m === '2025-12' ? 260000 : 100000, n: 1 }] }
+  for (const m of ['2025-12', '2026-01', '2026-02', '2026-03', '2026-04']) pagosC[m] = { linhas: [{ credor: 'DISPAROU LTDA', ug: 'SECRETARIA DE ESTADO DA SAUDE', valor: m === '2025-12' ? 2600000 : 1000000, n: 1 }] }
   const fc = cv.foraDaCurva(pagosC, [], lugar, { agora })
-  ok(fc.itens.some((i) => i.regra === 'empresa' && i.mes === '2025-12'), 'empresa que recebeu 2,6 vezes o normal num mês dispara (antes era 3 vezes e R$ 100 mil)')
+  ok(fc.itens.some((i) => i.regra === 'empresa' && i.mes === '2025-12'), 'empresa que recebeu 2,6 vezes o normal num mês dispara')
   ok(cv.marcarCalendario(fc.itens).some((i) => i.regra === 'fim_de_ano' && i.criterio === 'empresa'), 'e em dezembro vira corrida de fim de ano')
   // Mesa: compra picada pelos dias, por contratos, pago por órgão sem contrato, contrato que cresceu, mesma empresa em tudo
   const portal = { ok: true, link: 'https://portal', antigos: [], contratos: [
@@ -4110,12 +4110,78 @@ teste('pente-fino: filtro forte (dono 22/12): objeto do contrato, empresa, quant
   ok(fl.idDe('x'.repeat(300)).length <= 120, 'código longo é cortado com um resumo')
   // a rodada liga tudo e o secretário da pasta não vê
   const src = require('fs').readFileSync(__dirname + '/pente-fino.js', 'utf8')
-  ok(/filtroMod\.filtrar\(\{ \.\.\.\(lf \|\| \{\}\), contratos: ptUso\.contratos \|\| \[\], pncp: \{ proprios, referencia, pagos: pagosEscala/.test(src) && /filtroMesa: filtro \? filtro\.mesa : \[\]/.test(src) && /curvaMod\.foraDaCurva\(ptUso\.pagos/.test(src) && /marcarCalendario\(fc\.itens, pertoDaEleicao\)/.test(src) && /portal\.semRegra\(ptUso/.test(src) && /sem_regra: semRegra/.test(src) && /curva: null, sem_regra: null, recorte: area/.test(src), 'a rodada roda o filtro (Estado e Maceió), a curva, o calendário e a lista sem regra; pasta não vê')
+  ok(/filtroMod\.filtrar\(\{ \.\.\.\(lf \|\| \{\}\), contratos: ptUso\.contratos \|\| \[\], pncp: \{ proprios, referencia, pagos: pagosEscala/.test(src) && /filtroMesa: filtro \? filtro\.mesa : \[\]/.test(src) && /curvaMod\.foraDaCurva\(ptUso\.pagos/.test(src) && /juntarSinaisDasEmpresas\(\[/.test(src) && /marcarCalendario\(fc\.itens, pertoDaEleicao\)/.test(src) && /portal\.semRegra\(ptUso/.test(src) && /sem_regra: semRegra/.test(src) && /curva: null, sem_regra: null, recorte: area/.test(src), 'a rodada roda o filtro (Estado e Maceió), a curva, o calendário e a lista sem regra; pasta não vê')
   ok(src.indexOf('filtroMod.filtrar(') < src.indexOf('portal.comprasDoPortal(ptUso'), 'o filtro roda antes da Mesa para os casos dele entrarem nela')
   // Maceió: sem a leitura dia a dia, a regra de antes continua (muitos pagamentos pequenos)
   const credor = (n, valor) => ({ credor: 'X', valor, n, ugs: new Map([['A', valor]]), meses: new Map() })
   ok(/Muitos pagamentos pequenos/.test(pt.regrasDespesa(credor(40, 1.2e6), 0).map((f) => f.nome).join()) && !pt.regrasDespesa({ ...credor(40, 1.2e6), temDia: true, picada: [] }, 0).length, 'sem a leitura dia a dia fica a regra de antes; com ela, só a compra picada')
   ok(pt.contratoAL({ contrato: '1', nome_favorecido: 'X LTDA', numero_processo: '540573-287/2018', val_total: '1,00', descricao_ug: 'A' }).processo === '540573-287/2018', 'o contrato do Estado traz o número do processo')
+})
+
+teste('pente-fino: sinais de coisa errada (dono 23/12): atraso descontado, repetido, fim de ano, domínio, datas do contrato e cadastro da empresa', async () => {
+  const ok = (c, m) => assert.ok(c, m)
+  const pt = require('./pente-fino-portal'), sn = require('./pente-fino-sinais'), cv = require('./pente-fino-curva'), em = require('./pente-fino-empresas'), pf = require('./pente-fino')
+  const agora = Date.parse('2026-12-23T12:00:00Z'), UG = 'SECRETARIA MUNICIPAL DE SAUDE', M = 1e6
+  const meses = ['2025-12', ...Array.from({ length: 12 }, (_, i) => `2026-${String(i + 1).padStart(2, '0')}`)]
+  const serie = (credor, l, ug = UG) => l.map((valor, i) => [meses[i], { credor, ug, valor, n: 1 }]).filter(([, x]) => x.valor)
+  const monta = (...ls) => { const p = Object.fromEntries(meses.map((m) => [m, { linhas: [] }])); for (const [m, x] of ls.flat()) p[m].linhas.push(x); return p }
+  const roda = (p, antes = {}) => sn.sinaisDosPagamentos(p, { antes, agora, chaveCredor: pt.chaveCredor })
+  const nomes = (r, re) => [...r.empresas.values()].filter((c) => re.test(c.credor)).flatMap((c) => c.flags.map((f) => f.nome))
+  // ritmo com atraso
+  const r = roda(monta(serie('ATRASADA LTDA', [M, M, M, 0, 0, 3 * M, M, M, M]), serie('SALTOU LTDA', [M, M, M, M, 5 * M, M, M, M]), serie('INSS', [M, M, M, M, 5 * M, M, M, M]), serie('CORRENTE LTDA', [M, M, M, M, M, M, M, M, M, M, M, M, 9 * M])))
+  ok(!nomes(r, /ATRASADA/).includes('Pagamento fora do ritmo'), 'ficou 2 meses sem receber e recebeu tudo junto: não é alerta')
+  ok(nomes(r, /SALTOU/).includes('Pagamento fora do ritmo') && /não havia atraso/.test([...r.empresas.values()].find((c) => /SALTOU/.test(c.credor)).flags[0].texto), 'recebeu todo mês e saltou 5 vezes: alerta')
+  ok(r.orgaos.length === 1 && r.orgaos[0].credor === 'INSS' && !nomes(r, /INSS/).length, 'INSS não some: vai para o bloco de órgãos')
+  ok(sn.mesAMes({ '2026-01': 5, '2026-03': 7 }, ['2025-12', '2026-01', '2026-02', '2026-03'])['2026-02'] === 0, 'o gráfico mostra o mês sem pagamento como zero')
+  ok(!nomes(r, /CORRENTE/).includes('Pagamento fora do ritmo'), 'mês ainda aberto não conta')
+  // o atraso de antes de dez/2025 também desconta, e os meses de antes não viram caso
+  const dez = monta(serie('OBRA LTDA', [4 * M, M, M, M, M]))
+  const antes = { '2025-08': { linhas: [{ credor: 'OBRA LTDA', ug: UG, valor: M }] }, '2025-09': { linhas: [] }, '2025-10': { linhas: [] }, '2025-11': { linhas: [] } }
+  ok(nomes(roda(dez), /OBRA/).includes('Pagamento fora do ritmo') && !nomes(roda(dez, antes), /OBRA/).includes('Pagamento fora do ritmo'), 'atraso de set a nov/2025 explica o pagamento grande de dezembro')
+  // repetido e fim de ano, a partir das linhas do portal
+  const L = (numeroPagamento, data, valorPago, nomeCredor = 'DOBRO LTDA') => ({ numeroPagamento, data: `${data} 00:00:00`, valorPago, valorAnulado: 0, nomeCredor, descricaoUnidadeGestora: UG })
+  const s = pt.somarPagos([L('1', '2025-12-23', 2 * M), L('2', '2025-12-23', 2 * M), L('2', '2025-12-23', 2 * M), L('3', '2025-12-10', 40000), L('4', '2025-12-10', 40000)])
+  ok(s.length === 1 && s[0].rep.length === 1 && s[0].rep[0][2] === 2 && s[0].fim10 === 6 * M, 'mesma ordem de pagamento duas vezes não conta; abaixo de R$ 50 mil também não; 10 últimos dias somados')
+  const rep = roda({ '2025-12': { linhas: s } })
+  ok(['Mesmo valor pago mais de uma vez no dia', 'Correria de fim de ano', 'Uma empresa domina o órgão'].every((n) => nomes(rep, /DOBRO/).includes(n)) && [...rep.empresas.values()][0].flags.some((f) => f.nivel === 'grave'), 'repetido + fim de ano + domina = grave')
+  // datas do contrato
+  const lugar = { tipo: 'municipio', nome: 'Maceió', uf: 'AL', codigo: '2704302' }
+  const K = (cod, credor, ini, fim, valor, orgao = UG) => ({ cod, numero: String(cod), ano: 2026, credor, objeto: 'SERVICOS', ini, fim, assinado: ini, valor, orgao, fiscal: 'FULANO DE TAL' })
+  const portal = { ok: true, link: 'x', antigos: [{ credor: 'VELHA SERVICOS LTDA', valor: M, fim: '2024-01-01', orgao: UG }], contratos: [K(1, 'VENCIDA SERVICOS LTDA', '2025-01-01', '2026-02-01', 20 * M), K(2, 'ANTES SERVICOS LTDA', '2026-06-01', '2027-06-01', 20 * M), K(3, 'APRESSADA SERVICOS LTDA', '2026-10-01', '2027-10-01', 2 * M), K(4, 'DOBROU SERVICOS LTDA', '2025-12-01', '2027-12-01', 10 * M), K(5, 'INSTITUTO VENCIDO', '2025-01-01', '2026-02-01', 20 * M)],
+    pagos: monta(serie('VENCIDA SERVICOS LTDA', [M, M, M, M, M, M, M, M]), serie('ANTES SERVICOS LTDA', [M, M, M, M, M, M, M, M]), serie('APRESSADA SERVICOS LTDA', [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, M, M]), serie('DOBROU SERVICOS LTDA', [2 * M, 2 * M, 2 * M, 2 * M, 2 * M, 2 * M, 2 * M, 2 * M, 2 * M, 2 * M]), serie('VELHA SERVICOS LTDA', [M, M, M, M]), serie('INSTITUTO VENCIDO', [M, M, M, M, M, M, M, M])) }
+  const { compras, vencedores } = pt.comprasDoPortal(portal, lugar, { agora })
+  const f = (re) => compras.filter((c) => c.origem === 'pagamentos' && re.test(c.fornecedor)).flatMap((c) => c.extra)
+  ok(f(/^VENCIDA/).some((x) => x.nome === 'Contrato vencido e ainda recebendo') && f(/INSTITUTO/).some((x) => x.nome === 'Contrato vencido e ainda recebendo'), 'vencido em fev/2026 e recebendo até julho: empresa e instituto')
+  ok(!f(/VELHA/).length, 'contrato mais velho que dez/2025, sozinho, não acusa')
+  ok(f(/^ANTES/).some((x) => x.nome === 'Recebeu antes do contrato') && !f(/^ANTES/).some((x) => /vencido/.test(x.nome)), 'recebeu antes do primeiro contrato')
+  ok(f(/APRESSADA/).some((x) => x.nome === 'Contrato quase todo pago antes da hora'), 'contrato 100% pago com um quarto do prazo')
+  ok(f(/DOBROU/).some((x) => x.nome === 'Pago acima do contrato' && x.nivel === 'grave'), 'contrato de 10 milhões e já recebeu 20: grave (exemplo do dono)')
+  // a empresa que está na Mesa não se repete no Fora da curva, e o sinal de pagamento dela vai no caso da Mesa
+  const p2 = { ...portal, contratos: [], antigos: [], pagos: monta(serie('SALTOU SERVICOS LTDA', [M, M, M, M, 9 * M, M, M])) }
+  const s2 = roda(p2.pagos)
+  const c2 = pt.comprasDoPortal(p2, lugar, { sinais: s2.empresas, agora }).compras
+  ok(c2.length === 1 && c2[0].extra.some((x) => x.nome === 'Pagamento fora do ritmo') && c2[0].extra.some((x) => x.nivel === 'grave'), 'sem contrato e fora do ritmo: um caso só na Mesa, grave')
+  const naMesa = pf.analisar(c2, {}, {}, lugar, { agora })
+  ok(!cv.foraDaCurva(p2.pagos, naMesa, lugar, { agora, sinais: s2 }).itens.some((i) => i.grupo === 'empresa') && cv.foraDaCurva(p2.pagos, [], lugar, { agora, sinais: s2 }).itens.some((i) => i.grupo === 'empresa'), 'não se repete no Fora da curva')
+  // cadastro da empresa
+  ok(em.matrizDe('03598189000235') === '03598189000154' && em.matrizDe('00000000000272') === '00000000000191', 'CNPJ da matriz com os dígitos certos')
+  const base = { razao_social: 'NOVA LTDA', data_inicio_atividade: '2025-06-01', capital_social: 10000, descricao_situacao_cadastral: 'ATIVA', data_situacao_cadastral: '2025-06-01', qsa: [{ nome_socio: 'Fulano', cnpj_cpf_do_socio: '***1***' }] }
+  const cad = { '11111111000191': base, '22222222000191': { ...base, razao_social: 'OUTRA LTDA', data_inicio_atividade: '2000-01-01', capital_social: 9e9 }, '33333333000191': { ...base, razao_social: 'FECHADA LTDA', data_inicio_atividade: '2000-01-01', qsa: [], capital_social: 9e9, descricao_situacao_cadastral: 'BAIXADA', data_situacao_cadastral: '2026-03-01' } }
+  let pedidos = 0
+  const buscar = async (u) => { pedidos++; const n = u.slice(-14); const j = u.includes('brasilapi') ? null : cad[n] || cad[Object.keys(cad).find((k) => k.slice(0, 8) === n.slice(0, 8))]; return { ok: Boolean(j), json: async () => j } }
+  const ce = await em.coletarEmpresas(Object.keys(cad), { buscar, agora })
+  ok(ce.lidos === 3 && !JSON.stringify(ce.empresas).includes('Fulano'), 'lê pela segunda fonte quando a primeira não abre, e não guarda o nome do sócio')
+  const antesP = pedidos; await em.coletarEmpresas(Object.keys(cad), { buscar, agora, cache: ce.empresas })
+  ok(pedidos === antesP, 'cadastro guardado não é lido de novo antes de 90 dias')
+  const si = em.sinaisDasEmpresas(Object.keys(cad).map((cnpj, i) => ({ cnpj, id: `c${i}`, nome: cad[cnpj].razao_social, valor: 2e6, dia: '2026-01-10', fim: '2027-01-10' })), ce.empresas)
+  const de = (id) => si.filter((x) => x.id === id).map((x) => x.flag.nome)
+  ok(de('c0').includes('Empresa nova com contrato grande') && de('c0').includes('Empresa pequena demais para o contrato') && de('c0').includes('Empresas do mesmo dono'), 'empresa nova, pequena e com sócio em outra contratada')
+  ok(de('c1').join() === 'Empresas do mesmo dono' && de('c2').join() === 'Empresa com CNPJ fechado', 'sócio em comum dos dois lados; CNPJ baixado com contrato valendo')
+  // o sinal do cadastro cai no caso de pagamentos da empresa, sem repetir
+  const cs = [{ id: 'a', origem: 'portal', extra: [] }, { id: 'p', origem: 'pagamentos', fornecedor: 'NOVA LTDA', extra: [{ tipo: 'contrato', nome: 'x', nivel: 'atencao' }] }]
+  const fl = { tipo: 'empresa', nome: 'Empresa nova com contrato grande', nivel: 'atencao' }
+  ok(pf.juntarSinaisDasEmpresas(cs, [{ id: 'a', nome: 'NOVA LTDA', flag: fl }, { id: 'a', nome: 'NOVA LTDA', flag: fl }]) === 1 && cs[1].extra.length === 2 && cs[1].extra[0].nivel === 'grave' && !cs[0].extra.length, 'dois tipos de sinal no mesmo caso = grave')
+  ok(vencedores && typeof vencedores === 'object', 'vencedores continuam saindo')
 })
 
 teste('pente-fino: entrada do computador do dono com itens por dia, estado e listas a mais (dono 22/12: filtro forte)', async () => {

@@ -23,6 +23,7 @@
  *  - Pago acima do valor dos contratos publicados da empresa.
  */
 const { secretariaDe } = require('./pncp')
+const sinaisMod = require('./pente-fino-sinais')
 
 const PORTAIS = {
   2704302: {
@@ -119,21 +120,30 @@ async function pedir(url, { buscar = fetch, metodo = 'GET', corpo, tentativas = 
 
 /* ---------- Maceió ---------- */
 const ymd = (d) => d.toISOString().slice(0, 10)
-/** Soma os pagamentos de um mês por credor e unidade gestora (o mês inteiro vira poucas linhas). */
+// 23/12: a soma do mês passou a guardar o valor repetido no mesmo dia e os 10 últimos dias de dezembro; mês guardado antes disso é lido de novo
+const VERSAO_PAGOS = 2
+/**
+ * Soma os pagamentos de um mês por credor e unidade gestora (o mês inteiro vira poucas linhas). rep: [dia, valor, vezes] do mesmo
+ * valor pago em ordens de pagamento diferentes no mesmo dia; fim10: o que saiu de 22 a 31 de dezembro.
+ */
 function somarPagos(linhas) {
-  const m = new Map()
+  const m = new Map(), ordens = new Map()
   for (const l of linhas || []) {
     const v = (Number(l.valorPago) || 0) - (Number(l.valorAnulado) || 0)
     if (!v) continue
     const k = `${l.nomeCredor}|${l.descricaoUnidadeGestora}`
     const x = m.get(k) || { credor: curto(l.nomeCredor, 140), ug: curto(l.descricaoUnidadeGestora, 120), valor: 0, n: 0 }
     x.valor += v; x.n++
+    const dia = String(l.data || '').slice(0, 10)
+    if (/-12-(2[2-9]|3[01])$/.test(dia)) x.fim10 = Math.round(((x.fim10 || 0) + v) * 100) / 100
+    if (v >= sinaisMod.MIN_REPETIDO && dia && l.numeroPagamento) { const o = `${k}|${dia}|${v}`; const g = ordens.get(o) || { k, dia, v, nums: new Set() }; g.nums.add(l.numeroPagamento); ordens.set(o, g) }
     m.set(k, x)
   }
+  for (const g of ordens.values()) if (g.nums.size > 1) (m.get(g.k).rep ||= []).push([g.dia, g.v, g.nums.size])
   return [...m.values()].map((x) => ({ ...x, valor: Math.round(x.valor * 100) / 100 }))
 }
 
-async function coletarMaceio(p, { buscar, cachePagos = {}, agora = Date.now(), ate = Infinity }) {
+async function coletarMaceio(p, { buscar, cachePagos = {}, cacheAntes = {}, agora = Date.now(), ate = Infinity }) {
   const hoje = new Date(agora)
   const ano = hoje.getUTCFullYear()
   // contratos dos últimos 7 anos: os que valeram nos últimos 12 meses entram na análise; os mais velhos só servem
@@ -151,6 +161,10 @@ async function coletarMaceio(p, { buscar, cachePagos = {}, agora = Date.now(), a
       else antigos.push({ credor: curto(c.nomeCredor, 140), valor: Number(c.valorContrato) || 0, fim, orgao: (c.orgaoTransparenciaDTO && c.orgaoTransparenciaDTO.orgNome) || '' })
     }
   }
+  const lerMes = async (ini, fim) => {
+    const l = await pedir(`${p.base}/credores_pago/?anoSchema=${ini.getUTCFullYear()}&periodoInicial=${ymd(ini)}&periodoFinal=${ymd(fim)}`, { buscar, tempo: 170e3, tentativas: 2 })
+    return { em: Date.now(), v: VERSAO_PAGOS, linhas: somarPagos(Array.isArray(l) ? l : l.content) }
+  }
   // pagamentos desde dez/2025 (histórico): o mês atual e o anterior sempre de novo; os outros só se faltam
   const pagos = { ...cachePagos }
   const validos = new Set()
@@ -161,16 +175,24 @@ async function coletarMaceio(p, { buscar, cachePagos = {}, agora = Date.now(), a
     const fim = m === 0 ? hoje : new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() - m + 1, 0))
     const mes = ymd(ini).slice(0, 7)
     validos.add(mes)
-    if (m >= 2 && pagos[mes]) continue
+    if (m >= 2 && pagos[mes] && pagos[mes].v === VERSAO_PAGOS) continue
     if (Date.now() > ate) { parcial = true; continue }
     try {
-      const l = await pedir(`${p.base}/credores_pago/?anoSchema=${ini.getUTCFullYear()}&periodoInicial=${ymd(ini)}&periodoFinal=${ymd(fim)}`, { buscar, tempo: 170e3, tentativas: 2 })
-      pagos[mes] = { em: Date.now(), linhas: somarPagos(Array.isArray(l) ? l : l.content) }
+      pagos[mes] = await lerMes(ini, fim)
       lidosAgora++
     } catch { parcial = true }
   }
   for (const k of Object.keys(pagos)) if (!validos.has(k)) delete pagos[k]
+  // 23/12: os 6 meses antes de dez/2025, uma vez só, para saber o normal de cada empresa e o que estava atrasado (não entram em nenhuma soma)
+  const pagosAntes = { ...cacheAntes }
+  for (let m = 5; m <= 10 && !parcial; m++) {
+    const ini = new Date(Date.UTC(2025, m, 1)), mes = ymd(ini).slice(0, 7)
+    if (pagosAntes[mes]) continue
+    if (Date.now() > ate) break
+    try { pagosAntes[mes] = await lerMes(ini, new Date(Date.UTC(2025, m + 1, 0))) } catch { break }
+  }
   return {
+    pagos_antes: pagosAntes,
     contratos: contratos.map((c) => ({
       cod: c.codContrato, numero: String(c.numeroContrato || ''), ano: c.anoContrato, credor: String(c.nomeCredor || ''),
       objeto: curto(c.objetivo, 400), ini: c.dataVigenciaInicial || '', fim: c.dataVigenciaFinal || '', assinado: c.dataAssinatura || '',
@@ -396,12 +418,12 @@ async function coletarAlagoas(p, { buscar, cachePagos = {}, credorGuardado = '',
 }
 
 /** Lê o portal do cliente. Nunca lança: devolve { ok, erro } para o vigia. */
-async function coletarPortal(lugar, { buscar = fetch, cachePagos, credorGuardado = '', agora, ate, esperas, amostra } = {}) {
+async function coletarPortal(lugar, { buscar = fetch, cachePagos, cacheAntes, credorGuardado = '', agora, ate, esperas, amostra } = {}) {
   const p = portalDe(lugar)
   if (!p) return null
   const base = { nome: p.nome, link: p.link, tentado_em: Date.now() }
   try {
-    const r = p.tipo === 'maceio' ? await coletarMaceio(p, { buscar, cachePagos, agora, ate }) : await coletarAlagoas(p, { buscar, cachePagos, credorGuardado, agora, ate, esperas, amostra })
+    const r = p.tipo === 'maceio' ? await coletarMaceio(p, { buscar, cachePagos, cacheAntes, agora, ate }) : await coletarAlagoas(p, { buscar, cachePagos, credorGuardado, agora, ate, esperas, amostra })
     return { ...base, ok: true, ...r }
   } catch (e) {
     const msg = motivo(e)
@@ -429,6 +451,8 @@ const DISPENSA_SERVICO = 65492.11 // limite de dispensa de 2026 para serviços (
 const LIMITES = { 2025: [125451.15, 62725.59], 2026: [130984.2, 65492.11] }
 const limiteDe = (ano, objeto) => (LIMITES[ano] || LIMITES[2026])[/\bobras?\b|engenharia|reforma|manutencao de veiculo/.test(sem(objeto)) ? 0 : 1]
 const COMPRA_PICADA = 'Possível compra picada'
+// clínica e laboratório credenciados recebem mesmo por atendimento, em valores pequenos: o sinal aparece, mas não soma para virar grave
+const CREDENCIADO = /clinica|hospital|laborat|diagnost|ortoped|renais|patolog|medic[oa]s?\b|oftalmo|cardio|radiolog/
 function regrasDespesa(x, contratado) {
   const r = []
   const media = x.n ? x.valor / x.n : 0
@@ -436,10 +460,10 @@ function regrasDespesa(x, contratado) {
     // leitura dia a dia do computador do dono (22/12): a regra olha os dias, órgão por órgão
     if ((x.picada || []).length) {
       const lista = x.picada.slice(0, 3).map((p) => `${p.ug}: ${p.quase} dias com pagamento entre ${reais(DISPENSA_SERVICO / 2)} e ${reais(DISPENSA_SERVICO)}, somando ${reais(p.valor)}, e o maior dia foi ${reais(p.max)}`).join('; ')
-      r.push({ peso: 30, nivel: 'grave', nome: COMPRA_PICADA, texto: `${lista}. A empresa não tem contrato com ${x.picada.length > 1 ? 'esses órgãos' : 'esse órgão'} no portal. Pagar aos pedaços, cada dia abaixo do limite da dispensa (${reais(DISPENSA_SERVICO)}), pode ser compra dividida para fugir da licitação, o que é proibido (Lei 14.133, art. 75, §1º).` })
+      r.push({ tipo: 'picado', peso: 30, nivel: 'grave', nome: COMPRA_PICADA, texto: `${lista}. A empresa não tem contrato com ${x.picada.length > 1 ? 'esses órgãos' : 'esse órgão'} no portal. Pagar aos pedaços, cada dia abaixo do limite da dispensa (${reais(DISPENSA_SERVICO)}), pode ser compra dividida para fugir da licitação, o que é proibido (Lei 14.133, art. 75, §1º).` })
     }
   } else if (!contratado && x.n >= 10 && media < DISPENSA_SERVICO && x.valor >= 2 * DISPENSA_SERVICO)
-    r.push({ peso: 18, nivel: 'atencao', nome: 'Muitos pagamentos pequenos', texto: `${x.n} pagamentos com média de ${reais(media)}, abaixo do limite de dispensa (${reais(DISPENSA_SERVICO)}), somando ${reais(x.valor)}. Conferir se a compra foi dividida para não fazer licitação.` })
+    r.push({ ...(CREDENCIADO.test(sem(x.credor)) ? {} : { tipo: 'picado' }), peso: 18, nivel: 'atencao', nome: 'Muitos pagamentos pequenos', texto: `${x.n} pagamentos com média de ${reais(media)}, abaixo do limite de dispensa (${reais(DISPENSA_SERVICO)}), somando ${reais(x.valor)}. Conferir se a compra foi dividida para não fazer licitação.` })
   if (!contratado && x.ugs.size >= 3)
     r.push({ peso: 12, nivel: 'atencao', nome: 'Vários órgãos pagam a mesma empresa', texto: `${x.ugs.size} órgãos pagaram esta empresa desde dezembro de 2025, e nenhum contrato dela foi achado. Conferir se existe ata de registro de preço ou contrato comum.` })
   const meses = x.meses ? [...x.meses.entries()] : []
@@ -485,18 +509,46 @@ function indiceDeNomes(nomes) {
 }
 
 /**
+ * Sinais pelas datas dos contratos (dono 23/12), só quando todos os contratos achados têm data e nenhum veio só do PNCP:
+ *  - vencido: recebeu R$ 100 mil ou mais depois de 90 dias do fim do último contrato (que valia em dez/2025 ou depois: contrato
+ *    mais velho que isso, sozinho, não acusa, porque o portal não mostra os aditivos);
+ *  - antes do contrato: recebeu R$ 100 mil ou mais antes do mês do primeiro contrato (e não há contrato mais velho);
+ *  - pago antes da hora: 80% ou mais do único contrato pago com menos de 80% do prazo corrido.
+ */
+function sinaisDasDatas(x, lista, antigosDela, { agora, soDatas }) {
+  const vale = lista.filter((c) => c.valor > 0 || c.fim)
+  if (!soDatas || !vale.length || vale.some((c) => !c.ini || !c.fim) || antigosDela.some((c) => !c.fim)) return []
+  const out = []
+  const soma = (f) => [...x.meses.entries()].filter(([m]) => f(m)).reduce((t, [, v]) => t + v, 0)
+  const fim = [...vale, ...antigosDela].map((c) => String(c.fim).slice(0, 10)).sort().pop()
+  const limite = new Date(Date.parse(fim) + 90 * 864e5).toISOString().slice(0, 7)
+  const depois = soma((m) => m > limite)
+  if (depois >= 100e3) out.push({ tipo: 'contrato', peso: 30, nivel: 'atencao', nome: 'Contrato vencido e ainda recebendo', texto: `O último contrato achado acabou em ${fim.split('-').reverse().join('/')}, e a empresa recebeu ${reais(depois)} mais de 90 dias depois. Conferir se houve renovação que não foi publicada.` })
+  if (antigosDela.length) return out
+  const ini = vale.map((c) => [c.ini, c.assinado || c.ini].sort()[0].slice(0, 10)).sort()[0]
+  const antes = soma((m) => m < ini.slice(0, 7))
+  if (antes >= 100e3) out.push({ tipo: 'contrato', peso: 30, nivel: 'atencao', nome: 'Recebeu antes do contrato', texto: `O primeiro contrato achado começa em ${ini.split('-').reverse().join('/')}, mas a empresa já tinha recebido ${reais(antes)} antes desse mês. Pedir a base desses pagamentos.` })
+  if (vale.length === 1 && ini >= INICIO_HISTORICO && vale[0].valor >= 200e3) {
+    const c = vale[0], pago = soma((m) => m >= ini.slice(0, 7)) / c.valor, prazo = (agora - Date.parse(c.ini)) / (Date.parse(c.fim) - Date.parse(c.ini))
+    if (pago >= 0.8 && prazo < 0.8) out.push({ tipo: 'contrato', peso: 22, nivel: 'atencao', nome: 'Contrato quase todo pago antes da hora', texto: `Já foram pagos ${Math.round(pago * 100)}% do contrato de ${reais(c.valor)}, com ${Math.max(0, Math.round(prazo * 100))}% do prazo corrido. Conferir se o serviço já foi entregue nessa proporção.` })
+  }
+  return out
+}
+
+/**
  * Vira os contratos e pagamentos do portal em "compras" no formato do pente-fino (analisar() de pente-fino.js
  * completa nota, necessidade, impacto e empresa punida). Os alertas próprios do portal vão em extra.
  * filtroMesa: os casos que o robô de filtro mandou para a Mesa (dispensa repetida, ata de muitos órgãos e mesma empresa em
  * ramos sem relação); empresa que já tem item de pagamentos recebe o sinal no mesmo item (um caso só).
  */
-function comprasDoPortal(portal, lugar, { eleicao = null, contratadosPncp = [], filtroMesa = [] } = {}) {
+function comprasDoPortal(portal, lugar, { eleicao = null, contratadosPncp = [], filtroMesa = [], sinais = null, agora = Date.now() } = {}) {
   if (!portal || !portal.ok || !Array.isArray(portal.contratos)) return { compras: [], vencedores: {} }
   const compras = []
   const vencedores = {}
   const doCredor = new Map() // chave do credor → soma dos contratos
   const nomes = new Map()
   const orgaosDe = new Map() // chave do credor → órgãos dos contratos dela (portal, Diário e antigos)
+  const contratosK = new Map() // chave do credor → contratos do portal e do Diário (para as datas)
   const semOrgao = new Set() // chave do credor com contrato de órgão desconhecido (PNCP ou portal sem órgão): não dá para comparar órgão
   const notaOrgao = (k, org) => { if (!k) return; if (!orgaoConhecido(org)) { semOrgao.add(k); return } const s = orgaosDe.get(k) || new Set(); s.add(String(org)); orgaosDe.set(k, s) }
   const validos = portal.contratos.filter((c) => !FORA_DO_EXECUTIVO.test(sem(c.orgao)))
@@ -540,6 +592,7 @@ function comprasDoPortal(portal, lugar, { eleicao = null, contratadosPncp = [], 
     const k = chaveCredor(c.credor)
     if (k) doCredor.set(k, (doCredor.get(k) || 0) + c.valor)
     if (k) nomes.set(k, c.credor)
+    if (k) contratosK.set(k, [...(contratosK.get(k) || []), c])
     notaOrgao(k, c.orgao)
     const extra = []
     const perto = eleicao && c.assinado >= new Date(Date.parse(eleicao) - 92 * 864e5).toISOString().slice(0, 10) && c.assinado <= eleicao
@@ -601,9 +654,11 @@ function comprasDoPortal(portal, lugar, { eleicao = null, contratadosPncp = [], 
   for (const a of filtroMesa || []) if (a.regra === 'mesma_empresa' && a.credor) emTudo.set(chaveCredor(a.credor), a)
   for (const [k, x] of pagos) {
     const n = sem(x.credor)
-    if (NAO_COMPRA.test(n) || !EMPRESA.test(n)) continue
+    // instituto, fundação e associação só entram pelas datas do contrato (vencido, antes do contrato, pago antes da hora)
+    const compra = !NAO_COMPRA.test(n) && EMPRESA.test(n)
+    if (!compra && sinaisMod.ORGAO_OU_FOLHA.test(n)) continue
     // só procura os contratos da empresa quando alguma regra pode pegar (R$ 1 mi, um órgão com R$ 200 mil, dias perto do limite)
-    if (x.valor < 1e6 && !emTudo.has(k) && ![...x.pares.values()].some((p) => p.valor >= 200e3 || (p.temDia && p.quase >= 3 && p.valor > DISPENSA_SERVICO && p.max < DISPENSA_SERVICO))) continue
+    if (x.valor < 100e3 && !emTudo.has(k) && ![...x.pares.values()].some((p) => p.valor >= 200e3 || (p.temDia && p.quase >= 3 && p.valor > DISPENSA_SERVICO && p.max < DISPENSA_SERVICO))) continue
     let contratado = doCredor.get(k) || 0
     // contratos da empresa (mesma chave ou mesmo nome) e os órgãos deles
     let chaves = null
@@ -628,24 +683,30 @@ function comprasDoPortal(portal, lugar, { eleicao = null, contratadosPncp = [], 
     const semContratoNoOrgao = temContrato && orgaosDela() && orgaosDela().length ? [...x.pares.values()].filter((p) => p.valor >= 200e3 && !FORA_DO_EXECUTIVO.test(sem(p.ug)) && !comContrato(p.ug)) : []
     const ramos = emTudo.get(k)
     const grande = x.valor >= 1e6 && !temAntigo
-    if (!grande && !x.picada.length && !semContratoNoOrgao.length && !ramos) continue
+    const datas = sinaisDasDatas(x, chavesDe().flatMap((ck) => contratosK.get(ck) || []), antigosDela(), { agora, soDatas: !chavesDe().some((ck) => semOrgao.has(ck)) })
+    if (!datas.length && (!compra || (!grande && !x.picada.length && !semContratoNoOrgao.length && !ramos))) continue
     const ug = [...x.ugs.entries()].sort((a, b) => b[1] - a[1])[0][0]
     if (FORA_DO_EXECUTIVO.test(sem(ug))) continue
     const s = secretariaDe({ unidadeOrgao: { nomeUnidade: ug }, orgaoEntidade: { razaoSocial: ug } })
-    const extra = []
-    if (grande) {
-      if (!contratado) extra.push({ peso: 30, nivel: 'atencao', nome: `Pago sem contrato publicado ${onde.replace(/^no portal, no Diário Oficial nem no PNCP$/, 'em nenhuma fonte')}`, texto: `${reais(x.valor)} pagos desde dezembro de 2025 (${x.n} pagamentos) e nenhum contrato desta empresa aparece ${onde}${portal.conferido ? ` (${portal.conferido})` : portal.fontes_contrato ? ' (12 meses conferidos)' : semPortal ? ' (compras dos últimos 12 meses conferidas)' : ' (contratos de 7 anos conferidos)'}. Pedir o contrato, ata ou credenciamento e conferir se foi publicado (Lei 14.133, art. 94).` })
-      else if (x.valor > 1.25 * contratado) extra.push({ peso: 30, nivel: 'grave', nome: 'Pago acima do contrato', texto: `${reais(x.valor)} pagos desde dezembro de 2025 contra ${reais(contratado)} nos contratos publicados ${onde} desta empresa. Conferir aditivos e contratos antigos.` })
+    const extra = [...datas]
+    if (compra && grande) {
+      if (!contratado) extra.push({ tipo: 'contrato', peso: 30, nivel: 'atencao', nome: `Pago sem contrato publicado ${onde.replace(/^no portal, no Diário Oficial nem no PNCP$/, 'em nenhuma fonte')}`, texto: `${reais(x.valor)} pagos desde dezembro de 2025 (${x.n} pagamentos) e nenhum contrato desta empresa aparece ${onde}${portal.conferido ? ` (${portal.conferido})` : portal.fontes_contrato ? ' (12 meses conferidos)' : semPortal ? ' (compras dos últimos 12 meses conferidas)' : ' (contratos de 7 anos conferidos)'}. Pedir o contrato, ata ou credenciamento e conferir se foi publicado (Lei 14.133, art. 94).` })
+      // dono 23/12: "fechou um contrato de 10 milhões e já recebeu 20 ... não bate": o dobro ou mais é grave; abaixo disso pode ser aditivo
+      else if (x.valor > 1.25 * contratado) extra.push({ ...(x.valor >= 2 * contratado && x.valor - contratado >= 1e6 ? { tipo: 'contrato', peso: 40, nivel: 'grave' } : { peso: 12, nivel: 'atencao' }), nome: 'Pago acima do contrato', texto: `${reais(x.valor)} pagos desde dezembro de 2025 contra ${reais(contratado)} nos contratos publicados ${onde} desta empresa. Conferir aditivos e contratos antigos.` })
       // regras novas das despesas (dono 22/12: "o que puder melhorar com a regra nas despesas, melhore"), só com o que o portal mostra
       extra.push(...regrasDespesa(x, contratado))
-    } else if (x.picada.length) extra.push(...regrasDespesa(x, contratado).filter((f) => f.nome === COMPRA_PICADA)) // abaixo de R$ 1 mi só a compra picada
-    if (semContratoNoOrgao.length) {
+    } else if (compra && x.picada.length) extra.push(...regrasDespesa(x, contratado).filter((f) => f.nome === COMPRA_PICADA)) // abaixo de R$ 1 mi só a compra picada
+    if (compra && semContratoNoOrgao.length) {
       const lista = semContratoNoOrgao.sort((a, b) => b.valor - a.valor).slice(0, 3).map((p) => `${p.ug} pagou ${reais(p.valor)}`).join('; ')
       const com = [...new Set(orgaosDela())].slice(0, 2).join(' e ')
-      extra.push({ peso: 18, nivel: 'atencao', nome: 'Pago por órgão sem contrato com ele', texto: `${lista} desde dezembro de 2025, mas nenhum contrato desta empresa no portal é com ${semContratoNoOrgao.length > 1 ? 'esses órgãos' : 'esse órgão'}${com ? ` (os contratos são com ${com})` : ''}. Conferir se o pagamento é por ata de registro de preço ou por contrato com outro nome.` })
+      extra.push({ tipo: 'contrato', peso: 18, nivel: 'atencao', nome: 'Pago por órgão sem contrato com ele', texto: `${lista} desde dezembro de 2025, mas nenhum contrato desta empresa no portal é com ${semContratoNoOrgao.length > 1 ? 'esses órgãos' : 'esse órgão'}${com ? ` (os contratos são com ${com})` : ''}. Conferir se o pagamento é por ata de registro de preço ou por contrato com outro nome.` })
     }
     if (ramos) { extra.push({ peso: 15, nivel: 'atencao', nome: 'Mesma empresa em ramos sem relação', texto: ramos.detalhe }); emTudo.delete(k) }
     if (!extra.length) continue
+    // os sinais de pagamento da mesma empresa vão no mesmo caso; 2 tipos diferentes = grave (dono 23/12)
+    const doPagamento = sinais && sinais.get(k)
+    if (doPagamento) extra.push(...doPagamento.flags.map((f) => ({ ...f })))
+    sinaisMod.marcarGrave(extra)
     const orgaos = [...x.ugs.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([nome, valor]) => ({ nome: curto(nome, 80), valor: Math.round(valor) }))
     compras.push({
       pagamentos: x.n, orgaos, n_orgaos: x.ugs.size, contratado: Math.round(contratado),
@@ -765,4 +826,4 @@ function vigia(portal, antes) {
   }
 }
 
-module.exports = { semRegra, empresasComCaso, mesmoOrgao, objetoChave, COMPRA_PICADA, antigoAL, contratoAL, isoDe, motivo, abrirAL, INICIO_HISTORICO, mesesDoHistorico, regrasDespesa, leituraEmPartes, PORTAIS, portalDe, coletarPortal, comprasDoPortal, vigia, somarPagos, chaveCredor, nomeCredor, documentoNoNome }
+module.exports = { VERSAO_PAGOS, semRegra, empresasComCaso, mesmoOrgao, objetoChave, COMPRA_PICADA, antigoAL, contratoAL, isoDe, motivo, abrirAL, INICIO_HISTORICO, mesesDoHistorico, regrasDespesa, leituraEmPartes, PORTAIS, portalDe, coletarPortal, comprasDoPortal, vigia, somarPagos, chaveCredor, nomeCredor, documentoNoNome }

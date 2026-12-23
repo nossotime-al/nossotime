@@ -247,6 +247,7 @@ button.pf-big { margin: 8px 0 2px; }
 .pf-tri-mais, .pf-tri-tudo { justify-self: start; border: 0; background: transparent; color: var(--ouro); font-weight: 600; font-size: 13.5px; padding: 6px 4px; min-height: 0; cursor: pointer; }
 .pf-tri-m { min-width: 0; }
 .pf-tri-cab { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 6px; }
+.pf-cc-grade + .pf-tri-cab { margin-top: 26px; }
 .pf-tri-cab h2 { margin: 0; font-size: 19px; font-weight: 800; letter-spacing: -.2px; }
 .pf-tri-lista { max-height: none; min-height: 0; overflow: visible; margin-top: 0; padding-right: 0; }
 .pf-tri-it { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 14px; align-items: start; width: 100%; margin: 0; padding: 14px 12px; border: 1px solid transparent; border-bottom-color: var(--linha); border-radius: 0; background: transparent; min-height: 0; font-weight: 400; text-align: left; transition: background .15s; }
