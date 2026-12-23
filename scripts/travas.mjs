@@ -1159,6 +1159,9 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     dt.indexOf("{ id: 'obras', nome: 'Obras federais', icone: 'contas', assunto: 'Obras e cidade' }") > 0
     && /if \(id === 'obras'\) return statusObras\(ob, area\)/.test(dt) && /\{atual === 'obras' && <PainelObras d=\{ob\} area=\{area\}/.test(dt)
     && /QUADROS\.obras = \['obras_federais'\]/.test(ler('functions/ia.js')) && /obras: \['obras_federais'\]/.test(ler('src/telas/Painel.tsx')))
+  trava('Obras federais (dono 23/12): no Governo do Estado, obra de município sem relação com o Estado não vira alerta nem "Precisa de você"',
+    /novo\.local === 'estado' && !o\.do_estado\) continue/.test(ler('functions/alertas.js')) && /await tirarObrasDeMunicipio\(inst, novo\)/.test(ler('functions/alertas.js'))
+    && /filter\(\(a\) => !a\.fora_do_alerta\)/.test(ler('src/telas/AlertasRecursos.tsx')) && (ler('functions/leitura-outros.js').match(/doEstado\(d\) \? \{ bom: null \}/g) || []).length === 2)
   const links = [...ob.matchAll(/https?:\/\/[^'"`\s)]+/g)].map((m) => m[0])
   trava('Obras federais: único botão para fora é o Obrasgov.br no gov.br; secretário só vê a área dele; a tela só lê',
     links.length === 1 && /^https:\/\/www\.gov\.br\/obrasgov\//.test(links[0]) && /href=\{LINK_OBRAS\} target="_blank" rel="noopener noreferrer"/.test(ob)

@@ -2164,6 +2164,28 @@ teste('Obras federais: formato mudado ou estado sem obra dá erro claro; aviso q
   assert.match(ler('functions/conferencia-coleta.js'), /'cauc', 'obras_federais'[^\]]*\]\) dados\[id\]/)
 })
 
+teste('Obras federais no Governo do Estado (dono 23/12): só avisa a obra com relação com o Estado; na prefeitura avisa todas', async () => {
+  const obras = require('./obras'), alertas = require('./alertas')
+  const P = (x) => ({ tomadores: [{ organizacao_tomador: 'MUNICIPIO DE ARAPIRACA' }], repassadores: [{ organizacao_repassador: 'Ministério das Cidades' }], investimentos_previstos: [{ desc_nome_fonte_recurso: 'Federal' }], ...x })
+  assert.strictEqual(obras.temEstado(P()), false, 'convênio federal com município')
+  assert.strictEqual(obras.temEstado(P({ investimentos_previstos: [{ desc_nome_fonte_recurso: 'Federal' }, { desc_nome_fonte_recurso: 'Estadual' }] })), true, 'tem dinheiro do Estado')
+  assert.strictEqual(obras.temEstado(P({ repassadores: [{ organizacao_repassador: 'Secretaria de Estado da Infraestrutura' }] })), true)
+  const O = (id, x) => ({ id, nome: 'Obra ' + id, situacao: 'Em execução', area: 'saude', valor: 1e6, cidades: ['Arapiraca'], ...x })
+  const antes = { coletado_em: 1, obras: [O('1.27-01'), O('2.27-02', { do_estado: true }), O('3.27-03')] }
+  const depois = { obras: [{ ...antes.obras[0], situacao: 'Paralisada' }, { ...antes.obras[1], situacao: 'Paralisada' }, { ...antes.obras[2], atrasada: true, fim_previsto: '2026-12-01' }] }
+  // alerta antigo, de antes da regra
+  await alertas.gerarAlertas('gov-obras', 'obras_federais', antes, depois)
+  const nos = () => dados.instituicoes_extensoes['gov-obras'].alertas_recursos
+  assert.strictEqual(Object.keys(nos()).length, 3)
+  await alertas.gerarAlertas('gov-obras', 'obras_federais', antes, { ...depois, local: 'estado' })
+  assert.deepStrictEqual(Object.entries(nos()).filter(([, a]) => !a.fora_do_alerta).map(([id]) => id), ['obra-2_27-02-Paralisada'], 'o antigo sem relação com o Estado sai das telas')
+  assert.strictEqual(await alertas.gerarAlertas('gov-novo', 'obras_federais', antes, { ...depois, local: 'estado' }), 1)
+  assert.strictEqual(await alertas.gerarAlertas('pref-novo', 'obras_federais', antes, { ...depois, local: 'cidade' }), 3)
+  const L = require('./leitura'), d = (local) => ({ obras_federais: { local, coletado_em: 1, total: { paradas: 7 }, obras: [] } })
+  const um = (local) => L.montar('obras', d(local), { hist: { '2026-12-01': { v: { paradas: 2 } } }, agora: Date.parse('2026-12-23T12:00:00Z') }).numeros[0]
+  assert.strictEqual(um('estado').situacao, 'neutro'); assert.strictEqual(um('estado').valor, 7); assert.notStrictEqual(um('cidade').situacao, 'neutro')
+})
+
 // Item 3 (16/12): emendas PIX do Transferegov. Formato e números conferidos com Maceió de verdade (beneficiário 3932, plano 4855).
 function pixFalso({ benef, planos, porPlano = {}, formato = 'ok' }) {
   const pedidos = []
