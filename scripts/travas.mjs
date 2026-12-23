@@ -2250,6 +2250,9 @@ await import('../src/chamada/trava.mjs')
   const topo = dt.slice(dt.indexOf('<header className="dp-cab">'), dt.indexOf('</header>', dt.indexOf('<header className="dp-cab">')))
   trava('Dado público na tela toda: sem menu, barra nem contagem, sempre com Voltar e Sair',
     /const dadoNaTelaToda = (?:centralNaTelaToda \|\| \()?fontesDaqui\.length > 0 && \(rota === 'dados' \|\| \(rota === 'painel' && Number\(arg\) > 3/.test(app)
+    // dono 23/12: o Pente-fino também abre na tela toda do computador, e cada aba volta para ela
+    && /const cheiaDeVerdade = dadoNaTelaToda \|\| \(rota === 'pentefino' && veDados\)/.test(app) && /if \(!cheiaDeVerdade \|\| noCelularAgora\) return\s+entrarCheia\(\)/.test(app)
+    && /const setAba = \(a: Aba\) => \{ naTelaToda\(\);/.test(ler('src/telas/PenteFino.tsx')) && /if \(!jaCheia && document\.fullscreenElement\)/.test(ler('src/telas/PenteFino.tsx'))
     && /\{!dadoNaTelaToda && <header className="topo">/.test(app) && /\{!dadoNaTelaToda && <nav className=\{'dock'/.test(app)
     && /entrarCheia\(\)\s*\n(?:\s*\/\/[^\n]*\n)?\s*return (?:sairCheia|\(\) => \{ if \(!emModoCheio\(\)\) sairCheia\(\) \})/.test(app) && /className="btn dado-saida" onClick=\{sairDoDado\}/.test(app)
     && /<span>Voltar<\/span>/.test(topo) && /onClick=\{sair\}[^\n]*<span>Sair<\/span>/.test(topo) && /backdrop-filter: none/.test(css))

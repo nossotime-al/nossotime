@@ -313,13 +313,15 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   // #dados é a lista de todos os dados; #dados/{fonte} abre só o dado. Quem escolheu na lista volta para ela
   const pelaLista = useRef(false)
   useEffect(() => { if (hash === '#dados') pelaLista.current = true; else if (rota !== 'dados') pelaLista.current = false; if (!dadoNaTelaToda) veioDe.current = ['novo', 'item'].includes(rota) ? '#painel' : hash }, [dadoNaTelaToda, rota, hash])
+  // dono 23/12: o Pente-fino também ("tô no painel, cliquei no pente fino, ela abre a tela toda por completo, igual ao dado público e à central")
+  const cheiaDeVerdade = dadoNaTelaToda || (rota === 'pentefino' && veDados)
   // a tela toda mesmo: esconde também as barras do navegador e do computador (Esc devolve; no celular fica como está)
   useEffect(() => {
-    if (!dadoNaTelaToda || noCelularAgora) return
+    if (!cheiaDeVerdade || noCelularAgora) return
     entrarCheia()
     // quem estava no modo tela cheia continua nele ao sair do dado ou da Central (dono 22/12)
     return () => { if (!emModoCheio()) sairCheia() }
-  }, [dadoNaTelaToda, noCelularAgora])
+  }, [cheiaDeVerdade, noCelularAgora])
   const voltarDoDado = () => { if (rota === 'dados' && arg && pelaLista.current) return ir('#dados'); vaiVoltar(); ir(veioDe.current) }
   const sairDoDado = () => { vaiSair(); ir('#painel') }
   const quemUsa = { eu, membros: membrosAtivos, secretarias: secs }

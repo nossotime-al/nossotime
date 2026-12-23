@@ -7,6 +7,8 @@ import { BotaoCentral, nomeQuem, type BaseCentral } from './NaCentral'
 import { lerPente, temCentral } from '../lib/central'
 import { abrirComandoPreenchido } from '../lib/preComando'
 import { entregarArquivo } from '../lib/entregarArquivo'
+import { entrarCheia } from '../lib/telaCheia'
+import { dispositivoAgora } from '../lib/bloqueio'
 import './pente-fino.css'
 
 /*
@@ -195,6 +197,8 @@ const IC_APRESENTAR = 'M3 5h18v11H3zM8 21h8M12 16v5M10 8.5v4l3.5-2z'
 const IC_VOLTAR = 'M19 12H5M11 6l-6 6 6 6'
 /** Volta ao Nosso Time (o pente-fino abre na tela toda, sem o menu do app). */
 const voltarAoApp = () => { location.hash = '#painel' }
+/** Dono 23/12: "quando clicar em mesa, abrir a tela toda; na fora da curva, abrir a tela toda". Quem saiu com Esc volta à tela toda no próximo toque. */
+const naTelaToda = () => { if (!document.fullscreenElement && dispositivoAgora() !== 'celular') entrarCheia() }
 function Volta({ classe = 'pf-volta' }: { classe?: string }) {
   return <button type="button" className={classe} onClick={voltarAoApp} aria-label="Voltar ao Nosso Time" title="Voltar ao Nosso Time"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={IC_VOLTAR} /></svg><span>Nosso Time</span></button>
 }
@@ -220,6 +224,7 @@ export function PenteFino({ inst, org, nomeOrg, eu }: { inst: string; org: strin
   const [erro, setErro] = useState('')
   async function abrir() {
     setErro('')
+    naTelaToda()
     let dados: PenteFinoDados | null = null
     const ok = await pedirSenha('Abrir o Pente-fino dos contratos e gastos. Página exclusiva.', async (pin) => { dados = await buscar(inst, org, pin); aberta = { inst, org, pin } })
     if (ok && dados) setD(dados)
@@ -246,7 +251,7 @@ export function PaginaPente({ d, abaInicial = 'capa', enviar }: { d: PenteFinoDa
   const [aba, setAbaCru] = useState<Aba>(abaInicial)
   const [fonte, setFonte] = useState<Fonte>('pncp')
   const [verMais, setVerMais] = useState(false)
-  const setAba = (a: Aba) => { setAbaCru(a); setVerMais(false); scrollTo({ top: 0 }) }
+  const setAba = (a: Aba) => { naTelaToda(); setAbaCru(a); setVerMais(false); scrollTo({ top: 0 }) }
   const irFonte = (f: Fonte) => { setFonte(f); setAba('outras') }
   // pacotão item 13 (dono 22/12): tudo clicável; cada número, pasta, alerta, empresa e fiscal abre a mesa já filtrada
   const [foco, setFoco] = useState<Foco>({})
@@ -1245,13 +1250,14 @@ function Apresentacao({ d, fechar }: { d: PenteFinoDados; fechar: () => void }) 
     { kick: 'Onde agir primeiro', tit: 'As pastas com mais alertas', corpo: <div className="pf-s-lista">{r.secretarias.slice(0, 5).map((s) => <div key={s.sec}><b>{nomeOrgao(s.nome)}</b><span>{s.alertas} alertas · {s.graves} graves · {reais(s.valor)}</span></div>)}</div> },
   ]
   const [k, setK] = useState(0)
+  const [jaCheia] = useState(() => Boolean(document.fullscreenElement)) // a página já estava na tela toda: fechar a apresentação não tira
   useEffect(() => {
     const el = document.documentElement
     if (!document.fullscreenElement) void el.requestFullscreen?.().catch(() => undefined)
     const tecla = (e: KeyboardEvent) => { if (e.key === 'ArrowRight' || e.key === ' ') setK((x) => Math.min(slides.length - 1, x + 1)); if (e.key === 'ArrowLeft') setK((x) => Math.max(0, x - 1)); if (e.key === 'Escape') fechar() }
     addEventListener('keydown', tecla)
-    return () => { removeEventListener('keydown', tecla); if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined) }
-  }, [slides.length, fechar])
+    return () => { removeEventListener('keydown', tecla); if (!jaCheia && document.fullscreenElement) void document.exitFullscreen().catch(() => undefined) }
+  }, [slides.length, fechar, jaCheia])
   const s = slides[k]
   return (
     <div className="pf-show" role="dialog" aria-modal="true" aria-label="Modo apresentação">
