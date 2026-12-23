@@ -1210,6 +1210,20 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     && /sem a tabela de bairros de Maceió/.test(cj) && /Mortes por bairro: acha o boletim mais novo/.test(ler('functions/testar-dados-publicos.js')))
 }
 
+// 23/12 (dono: "Coloque no app os dados novos e coloque na coleta por SP" e "notícia não é fonte pública"): varredura de fontes oficiais
+{
+  const co = ler('functions/coleta.js'), dt = ler('src/telas/DadosTela.tsx'), po = ler('src/telas/PainelOficial.tsx'), rn = ler('functions/renaest.js'), cj = ler('functions/cvli-bairros.js')
+  const novas = ['dengue_bairros', 'sesau_samu_violencia', 'siope_indicadores', 'suas_atendimentos', 'sinarm_armas', 'renaest_acidentes', 'bairros_populacao']
+  trava('Varredura 23/12: as 7 fontes novas têm página, rodam em São Paulo e usam a mesma tela',
+    novas.every((f) => co.includes(`id: '${f}'`) && new RegExp(`SO_DO_BRASIL = \\[[^\\]]*'${f}'`).test(co) && dt.includes(`/${f}\``)) && /atual in OFICIAIS && <PainelOficial/.test(dt))
+  trava('Varredura 23/12: só fonte oficial (gov.br, Prefeitura) e o botão da tela só abre site do governo',
+    ['dengue-bairros', 'saude-boletins-al', 'siope', 'suas-atendimentos', 'sinarm', 'renaest', 'bairros-populacao'].every((f) => [...ler(`functions/${f}.js`).matchAll(/https:\/\/([a-z0-9.-]+)/g)].every((m) => /(\.gov\.br|^docs\.google\.com)$/.test(m[1])))
+    && /const oficial = /.test(po) && /oficial\(d\.link\) &&/.test(po) && /<Referente d=/.test(po) && /<Desatualizado d=/.test(po))
+  trava('Mortes por bairro: site fora não deixa a página vazia, entra o último boletim oficial lido, sem voltar para trás',
+    /ULTIMO_LIDO = \{/.test(cj) && /jaTem <= ULTIMO_LIDO/.test(cj) && /lista\.unshift\(ULTIMO_LIDO\)/.test(cj))
+  trava('Acidentes de trânsito: ano que chegou incompleto à base nacional não vira queda de acidentes', /const MINIMO = 0\.6/.test(rn) && /ainda não chegaram inteiros/.test(rn))
+}
+
 // ---- 16/12 (dono: "dados por assunto... se no 4 está toda saúde, completa saúde no 5"; faixas 4 a 20, 21 a 30, 31 a 50 para sobrar barra) ----
 {
   const dt = ler('src/telas/DadosTela.tsx'), me = ler('src/telas/MesaEditavel.tsx')

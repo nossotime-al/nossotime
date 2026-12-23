@@ -56,6 +56,28 @@ async function enviadosReal() {
     .map((a) => ({ caminho: a.name, nome: a.name.split('/').pop(), baixar: async () => (await a.download())[0] }))
 }
 let enviados = enviadosReal
+
+/**
+ * 23/12 (dono: "a morte por bairros não está ainda, isso precisa entrar, mesmo com o último dado. Se está por PDF, tem que
+ * estar incluso"): o site de Alagoas corta o robô e a página ficava vazia. Aqui estão os números do último boletim oficial
+ * publicado (abril de 2026), lidos do próprio PDF da SSP, linha por linha. Passam pela mesma leitura e pelas mesmas travas.
+ * Só valem enquanto o robô não consegue um boletim igual ou mais novo (do site ou enviado pela página).
+ */
+const ULTIMO_LIDO = {
+  ano: 2026, mes: 4, nome: 'Boletim mensal CVLI abril 2026', lido: true,
+  url: 'https://dados.al.gov.br/catalogo/dataset/5d98a785-6509-4236-b174-0c9dae5e3b0e/resource/b5e4cae0-0423-4a7b-8834-36fcaf9c83ec/download/boletim-mensal-cvli-abril-2026.pdf',
+  estado: { mes: 65, ano: 289 },
+  aviso: 'No boletim de abril de 2026, a tabela das cidades diz 29 mortes em Maceió no mês e 120 no ano; a soma dos bairros dá 25 no mês e 107 no ano, e o texto do mesmo boletim também diz 25 em abril. A SSP não explica a diferença.',
+  linhas: ['CVLI por RISP', 'CIDADE ABRIL JAN-ABR AISP', 'MACEIÓ 29 120 01ª a 08ª', 'Bairros de Maceió', 'BAIRRO ABRIL JAN-ABR',
+    '1ª AISP', 'CRUZ DAS ALMAS 0 2', 'IPIOCA 0 5', 'JATIÚCA 0 2', 'PONTA DA TERRA 0 1', 'RIACHO DOCE 0 2',
+    '2ª AISP', 'LEVADA 0 1', 'PONTA GROSSA 1 1', 'PONTAL DA BARRA 0 2', 'TRAPICHE DA BARRA 1 1', 'VERGEL DO LAGO 1 4',
+    '3ª AISP', 'CANAÃ 0 2', 'FAROL 0 1', 'GRUTA DE LOURDES 1 3', 'OURO PRETO 0 1',
+    '4ª AISP', 'BEBEDOURO 1 3', 'PETRÓPOLIS 0 1', 'RIO NOVO 1 1', 'SANTA AMÉLIA 0 2',
+    '5ª AISP', 'FEITOSA 0 1', 'JACINTINHO 3 10', 'SÃO JORGE 2 3', 'SERRARIA 0 2',
+    '6ª AISP', 'ANTARES 0 5', 'BENEDITO BENTES 10 23',
+    '7ª AISP', 'CIDADE UNIVERSITÁRIA 0 4', 'SANTOS DUMONT 1 2',
+    '8ª AISP', 'CLIMA BOM 0 6', 'SANTA LÚCIA 0 3', 'TABULEIRO DO MARTINS 3 13'],
+}
 /** Só para os testes: troca a internet, a leitura do PDF e os arquivos enviados por versões falsas. */
 function _paraTeste({ fetch: f, pdf, enviados: e } = {}) { if (f) buscar = f; if (pdf) lerPdf = pdf; if (e) enviados = e }
 
@@ -246,15 +268,27 @@ async function coletarCvliBairros(lugar, { antigo } = {}) {
   try { site = await acharBoletins() } catch (x) { erroSite = x }
   const env = await acharEnviados().catch(() => [])
   const lista = [...env, ...site.filter((x) => !env.some((e) => e.ano === x.ano && e.mes === x.mes))].sort((a, b) => b.ano - a.ano || b.mes - a.mes)
+  // nada igual ou mais novo que o último boletim já lido: usa ele, sem voltar para trás do que a página já mostra
+  const maisNovo = lista[0] && lista[0].ano * 100 + lista[0].mes
+  const jaTem = Number(String((antigo && antigo.mes_ref) || '0').replace('-', ''))
+  if ((maisNovo || 0) < ULTIMO_LIDO.ano * 100 + ULTIMO_LIDO.mes && jaTem <= ULTIMO_LIDO.ano * 100 + ULTIMO_LIDO.mes) lista.unshift(ULTIMO_LIDO)
   if (!lista.length) throw erroSite || new Error('Não achei nenhum boletim mensal de CVLI no catálogo de dados de Alagoas')
-  const ref = lista[0]
-  const chaveMes = `${ref.ano}-${String(ref.mes).padStart(2, '0')}`
+  let ref = lista[0]
+  let chaveMes = `${ref.ano}-${String(ref.mes).padStart(2, '0')}`
   // mesmo boletim da última coleta: não baixa de novo
   if (antigo && antigo.mes_ref === chaveMes && antigo.boletim && antigo.boletim.url === ref.url && Array.isArray(antigo.bairros_cidades)) {
     const { coletado_em, tentativa_em, erro, falhas_seguidas, falhou_desde, ...resto } = antigo
     return resto
   }
-  const b = await baixar(ref)
+  let b
+  try { b = await baixar(ref) } catch (x) {
+    // o boletim está no catálogo mas o PDF não baixou: fica o último lido, se a página ainda não mostra um mais novo.
+    // PDF que baixou e veio com a tabela errada continua sendo erro (não esconde boletim que mudou de formato)
+    if (!/não baixou|não respondeu/.test(x.message) || jaTem > ULTIMO_LIDO.ano * 100 + ULTIMO_LIDO.mes) throw x
+    erroSite = erroSite || x
+    ref = ULTIMO_LIDO; chaveMes = `${ref.ano}-${String(ref.mes).padStart(2, '0')}`
+    b = await baixar(ref)
+  }
   const refVelho = lista.find((x) => x.ano === ref.ano - 1 && x.mes === ref.mes)
   const velho = refVelho ? await baixar(refVelho).catch(() => null) : null
   const estado = lugar.tipo === 'estado'
@@ -277,7 +311,7 @@ async function coletarCvliBairros(lugar, { antigo } = {}) {
   const cidades = b.cidades.map((c) => comAnterior(c, velho && velho.cidades.find((y) => y.chave === c.chave))).sort((x, y) => y.ano - x.ano || y.mes - x.mes)
   const out = {
     fonte: 'Secretaria de Segurança Pública de Alagoas (boletim mensal de CVLI)', link: LINK,
-    boletim: { nome: ref.nome, url: ref.url, ...(ref.enviado ? { enviado: true } : {}) }, mes_ref: chaveMes,
+    boletim: { nome: ref.nome, url: ref.url, ...(ref.enviado ? { enviado: true } : {}), ...(ref.lido ? { lido: true } : {}) }, mes_ref: chaveMes,
     ...(erroSite ? { site_fora: String(erroSite.message || erroSite).slice(0, 200) } : {}),
     mes_rotulo: `${NOMES_MES[ref.mes - 1]} de ${ref.ano}`, periodo_rotulo: ref.mes === 1 ? `janeiro de ${ref.ano}` : `janeiro a ${NOMES_MES[ref.mes - 1]} de ${ref.ano}`,
     comparado_com: velho ? `${NOMES_MES[ref.mes - 1]} de ${ref.ano - 1}` : null,
@@ -287,6 +321,8 @@ async function coletarCvliBairros(lugar, { antigo } = {}) {
     const soma = (l) => l.reduce((t, x) => ({ mes: t.mes + x.mes, ano: t.ano + x.ano }), { mes: 0, ano: 0 })
     out.cidades = cidades
     out.estado = { ...soma(cidades), ...(velho ? { mes_ano_passado: soma(velho.cidades).mes, ano_ano_passado: soma(velho.cidades).ano } : {}) }
+    // o boletim já lido só traz aqui Maceió: o total do estado é o que ele informa, não a soma das cidades
+    if (ref.lido) { Object.assign(out.estado, ref.estado); delete out.cidades }
     out.valor = out.estado.mes; out.unidade = 'mortes no mês'
   } else {
     const c = cidades.find((x) => x.chave === minha)
@@ -294,7 +330,8 @@ async function coletarCvliBairros(lugar, { antigo } = {}) {
     Object.assign(out, { valor: c.mes, unidade: 'mortes no mês', cidade: c })
     if (!bairrosCidades.length) out.aviso = 'O boletim da SSP só separa por bairro Maceió e Arapiraca; aqui aparece o total da cidade.'
   }
+  if (ref.lido && !out.aviso) out.aviso = ref.aviso
   return JSON.parse(JSON.stringify(out))
 }
 
-module.exports = { coletarCvliBairros, comCadeia, mesDoTexto, PASTA_ENVIADOS, mesDoNome, lerTabelas, ordemColunas, lerBoletim, juntarSerie, mediaAntes, LINK, _paraTeste }
+module.exports = { ULTIMO_LIDO, coletarCvliBairros, comCadeia, mesDoTexto, PASTA_ENVIADOS, mesDoNome, lerTabelas, ordemColunas, lerBoletim, juntarSerie, mediaAntes, LINK, _paraTeste }

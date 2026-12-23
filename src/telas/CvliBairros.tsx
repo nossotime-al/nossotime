@@ -20,6 +20,8 @@ import { enviarArquivo } from '../lib/dados'
 type Conta = { mes: number; ano: number; mes_ano_passado?: number | null; ano_ano_passado?: number | null }
 type Bairro = Conta & { nome: string; chave: string; aisp?: string | null; media?: number }
 type CidadeBairros = { chave: string; nome: string; total: Conta; bairros: Bairro[]; aisps?: (Conta & { aisp: string; bairros: number })[] }
+/** População de cada bairro (functions/bairros-populacao.js), para a taxa por 100 mil moradores. */
+export type PopulacaoBairros = { bairros?: { chave: string; total: number }[] } | null | undefined
 export type CvliBairros = {
   mes_rotulo?: string; periodo_rotulo?: string; mes_ref?: string; comparado_com?: string | null; estado?: Conta; bairros_cidades?: CidadeBairros[]
   serie_bairros?: Record<string, Record<string, number>>; cidades?: (Conta & { nome: string })[]; cidade?: Conta & { nome: string }
@@ -54,8 +56,11 @@ export function statusCvli(d: CvliBairros | null | undefined) {
   return c ? `${mortes(c.mes)} em ${d.mes_rotulo ?? 'no mês'}${semBoletimNovo(d) ? ' (último publicado)' : ''}` : 'sem dado'
 }
 
+/** Moradores do bairro; bairro muito pequeno fica sem taxa (uma morte viraria um número enorme e enganoso). */
+const moradoresDe = (p: PopulacaoBairros, k: string) => { const t = p?.bairros?.find((x) => x.chave === k)?.total ?? 0; return t >= 2000 ? t : undefined }
+
 /** Folha do bairro aberto; Esc e o fundo fecham, o foco volta para quem abriu. */
-function Folha({ b, c, d, fechar }: { b: Bairro; c: CidadeBairros; d: CvliBairros; fechar: () => void }) {
+function Folha({ b, c, d, moradores, fechar }: { moradores?: number; b: Bairro; c: CidadeBairros; d: CvliBairros; fechar: () => void }) {
   const caixa = useRef<HTMLDivElement>(null)
   const fecharRef = useRef(fechar)
   fecharRef.current = fechar
@@ -78,6 +83,7 @@ function Folha({ b, c, d, fechar }: { b: Bairro; c: CidadeBairros; d: CvliBairro
         <div className="ob-ficha">
           <p><small>{d.mes_rotulo ?? 'Mês do boletim'}</small><b>{mortes(b.mes)}{antes(b.mes_ano_passado)}</b></p>
           <p><small>No ano ({d.periodo_rotulo ?? 'acumulado'})</small><b>{mortes(b.ano)}{antes(b.ano_ano_passado)}</b></p>
+          {moradores ? <p><small>Por 100 mil moradores, no ano ({numBR(moradores)} moradores)</small><b>{numBR((b.ano / moradores) * 1e5, { maximumFractionDigits: 1 })}</b></p> : null}
           <p><small>Média dos meses anteriores</small><b>{b.media != null ? `${String(b.media).replace('.', ',')} por mês` : 'ainda sem 3 meses guardados'}</b></p>
           {b.aisp ? <p><small>Área de segurança</small><b>{b.aisp} AISP</b></p> : null}
         </div>
@@ -140,7 +146,7 @@ export function EnviarBoletim({ siteFora, envio = ENVIO_CVLI }: { siteFora: bool
   )
 }
 
-export function PainelCvli({ d, estado }: { d: CvliBairros | null | undefined; estado: boolean }) {
+export function PainelCvli({ d, estado, populacao }: { d: CvliBairros | null | undefined; estado: boolean; populacao?: PopulacaoBairros }) {
   const [cidadeSel, setCidadeSel] = useState<string | null>(null)
   const [aisp, setAisp] = useState<string | null>(null)
   const [aberto, setAberto] = useState<Bairro | null>(null)
@@ -227,7 +233,7 @@ export function PainelCvli({ d, estado }: { d: CvliBairros | null | undefined; e
         </div>
       </div>
       {rodape}
-      {aberto && <Folha b={aberto} c={c} d={d} fechar={() => setAberto(null)} />}
+      {aberto && <Folha moradores={c.chave === 'maceio' ? moradoresDe(populacao, aberto.chave) : undefined} b={aberto} c={c} d={d} fechar={() => setAberto(null)} />}
     </section>
   )
 }
