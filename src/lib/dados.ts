@@ -69,7 +69,7 @@ export const enviarVarios = (pasta: string, arqs: File[]) => Promise.all(arqs.ma
 const noDe = (org: string | undefined, ...p: (string | number)[]) => (org && org !== ORG ? ref(db, ['instituicoes', INST, 'orgaos', org, ...p].join('/')) : no(...p))
 const caminhoDe = (org: string | undefined, ...p: (string | number)[]) => (org && org !== ORG ? ['instituicoes', INST, 'orgaos', org, ...p].join('/') : caminho(...p))
 
-type NovoItem = Pick<Item, 'tipo' | 'nivel' | 'formato' | 'titulo' | 'descricao' | 'prazo' | 'local' | 'medida' | 'pct_parte' | 'repetir' | 'assuntos'> & { responsaveis?: string[] }
+type NovoItem = Pick<Item, 'tipo' | 'nivel' | 'formato' | 'titulo' | 'descricao' | 'prazo' | 'local' | 'medida' | 'pct_parte' | 'repetir' | 'assuntos' | 'da_reuniao'> & { responsaveis?: string[] }
 /** org: B2-13, comando do topo criado direto na secretaria de quem recebe (sem org = o órgão em uso). */
 export async function criarItem(eu: Membro, dados: NovoItem, destinos: Membro[], anexos: File[], org?: string): Promise<string> {
   const fora = Boolean(org && org !== ORG)
@@ -863,6 +863,12 @@ export async function pedirIABanco(pedido: 'previsao' | 'numero' | 'pauta' | 'ex
   // corte de gasto (dono 22/12): sem "nova", o servidor devolve a resposta feita hoje no mesmo órgão
   const j = await chamarIA<{ texto?: string }>({ tipo: 'banco', pedido, fonte, ...(nova ? { nova: true } : {}) })
   if (!j.texto) throw new Error('Não foi possível gerar a análise agora. Tente de novo em instantes.')
+  return j.texto
+}
+/** Central (dono 23/12): pergunta escrita sobre a gestão; o servidor responde só com o que está no banco. */
+export async function perguntarCentral(pergunta: string): Promise<string> {
+  const j = await chamarIA<{ texto?: string }>({ tipo: 'banco', pedido: 'perguntar', pergunta: pergunta.trim().slice(0, 300) })
+  if (!j.texto) throw new Error('Não foi possível responder agora. Tente de novo em instantes.')
   return j.texto
 }
 /** Comando por voz (dono 08/12, Modelo C): a IA entende a fala/texto/fotos e devolve o comando montado. Quem cria é o app. */

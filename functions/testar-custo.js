@@ -59,7 +59,7 @@ const ler = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8')
   const e = ia.enxuto({ a: 1.23456789, b: null, c: '', d: [], e: {}, tentativa_em: 1, versao_robo: 'x', local_codigo: 2, f: 'texto', g: 10, coletado_em: 5 })
   assert.deepStrictEqual(e, { a: 1.23457, f: 'texto', g: 10, coletado_em: 5 }, 'o texto da análise voltou a levar vazios ou marcas internas')
   const iaTxt = ler('ia.js')
-  assert.ok(/ja\.dia === hojeMaceio\(\)/.test(iaTxt) && /iaBanco\(u, inst, org, pedido, fonte, \(req\.body \|\| \{\}\)\.nova === true\)/.test(iaTxt), 'o banco do painel deixou de reaproveitar a resposta do dia')
+  assert.ok(/ja\.dia === hojeMaceio\(\)/.test(iaTxt) && /iaBanco\(u, inst, org, pedido, fonte, \(req\.body \|\| \{\}\)\.nova === true, \(req\.body \|\| \{\}\)\.pergunta\)/.test(iaTxt), 'o banco do painel deixou de reaproveitar a resposta do dia')
   const tela = fs.readFileSync(path.join(__dirname, '../src/telas/banco/ia.tsx'), 'utf8')
   assert.ok(/pedirIABanco\(tipo, fonte, Boolean\(r\)\)/.test(tela), '"Perguntar de novo" deixou de pedir resposta nova')
 
