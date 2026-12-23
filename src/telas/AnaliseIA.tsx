@@ -194,9 +194,17 @@ export function FaixaVoltaAnalise({ rota, ir }: { rota: string; ir: (h: string) 
   useEffect(() => {
     const atual = lerVolta()
     // saiu para outra tela sem voltar: esquece a volta
-    if (atual && rota !== 'novo' && rota !== 'item') { esquecerVolta(); setV(null) } else setV(atual)
+    if (atual && !['novo', 'item', 'fora'].includes(rota)) { esquecerVolta(); setV(null) } else setV(atual)
   }, [rota])
-  if (!v || (rota === 'item' && !v.criado)) return null
+  if (!v || (rota !== 'novo' && !v.criado)) return null
+  // dono 23/12: "tem que ter essa opção de voltar para onde você estava"
+  if (v.aba === 'numero') return (
+    <div className="volta-analise" role="region" aria-label="Voltar para o número">
+      <Icone n="grafico" t={20} />
+      <span><b>{v.criado ? 'Cobrança enviada.' : 'Esta cobrança vem de um dado público.'}</b><small>{v.nome}</small></span>
+      <div className="volta-analise-bts"><button onClick={() => voltar(ir)}><Icone n="voltar" t={16} />{v.linha ? 'Voltar ao número' : 'Voltar às cobranças'}</button></div>
+    </div>
+  )
   const deReuniao = v.aba === 'reuniao'
   const origem = deReuniao ? 'Reunião com o time de técnicos' : 'Análise do time'
   return (

@@ -29,6 +29,17 @@ export function useLeitura(quadro: string): Leitura | null | undefined {
   return g.l && Array.isArray(g.l.numeros) && g.l.numeros.length ? g.l : null
 }
 
+/** As leituras de vários quadros (os números que a pessoa acompanha na Central). */
+export function useLeituras(quadros: string[]): Record<string, Leitura | null> {
+  const [r, setR] = useState<Record<string, Leitura | null>>({})
+  const chave = [...new Set(quadros)].sort().join()
+  useEffect(() => {
+    const sair = chave ? chave.split(',').map((q) => onValue(ref(db, `instituicoes_extensoes/${INST}/indicadores_leitura/${q}`), (s) => setR((a) => ({ ...a, [q]: s.val() as Leitura | null })), () => undefined)) : []
+    return () => sair.forEach((f) => f())
+  }, [chave])
+  return r
+}
+
 export function useResumo(): ItemResumo[] | undefined {
   const [r, setR] = useState<ItemResumo[] | undefined>(undefined)
   useEffect(() => onValue(ref(db, `instituicoes_extensoes/${INST}/indicadores_leitura/resumo/itens`), (s) => setR(Object.values((s.val() ?? {}) as Record<string, ItemResumo>)), () => setR([])), [])

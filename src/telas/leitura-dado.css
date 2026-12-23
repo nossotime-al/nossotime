@@ -38,6 +38,7 @@
 
 .ld-folha { max-width: 620px }
 .ld-f-cab { position: sticky; top: -8px; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 -18px; padding: 10px 18px 6px; background: inherit }
+.dp-bt.ld-f-v { display: inline-flex; align-items: center; gap: 6px; width: auto; padding: 0 14px; font-size: 14.5px; font-weight: 600 }
 .ld-f-cab small { font-size: 13px; color: var(--suave) }
 .ld-folha h2 { margin: 4px 0 6px; font-size: 20px; overflow-wrap: anywhere }
 .ld-folha .ld-c { margin-top: 14px; background: none }
@@ -80,8 +81,10 @@ tr.ld-aqui > td { padding: 8px 0 14px !important; white-space: normal; text-alig
 .ld-x p.ld-x-l { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--linha) }
 .ld-x .ld-graf { height: 84px }
 .ld-x .ld-hist { margin: 12px 0 0 }
-.ld-x-b { max-width: 440px }
-.ld-x-b .ld-bt { display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap }
+.ld-x-b { display: grid; grid-template-columns: 1fr 1fr; max-width: 440px }
+.ld-x-v { align-self: flex-start; min-height: 40px; font-size: 14.5px }
+.ld-campo.ld-quem { display: block } .ld-quem > span { display: block; margin-bottom: 6px }
+.ld-x-b .ld-bt { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; padding: 6px; line-height: 1.2 }
 .ld-x-a { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0; border: 0; background: none; color: var(--acento); font-weight: 600; cursor: pointer; text-decoration: none }
 .ld-x > .ld-x-a { min-height: 44px; margin-top: 4px }
 .dp-toda .dp-cab .dp-bt.ld-perguntar { display: inline-flex; flex-direction: row; align-items: center; justify-content: center; gap: 8px; width: auto; min-width: 0; padding: 0 14px; font-size: 14px; font-weight: 600; white-space: nowrap }
