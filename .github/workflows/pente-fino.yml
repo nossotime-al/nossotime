@@ -51,9 +51,6 @@ jobs:
           ANALISE_MODELOS: ${{ inputs.modelos }}
           FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
           GEMINI_CHAVE: ${{ secrets.GEMINI_CHAVE }}
-      # o repositório é público: o resultado sai cifrado e some em 1 dia
-      - uses: actions/upload-artifact@v4
-        with: { name: resultado, path: functions/resultado.bin, retention-days: 1, if-no-files-found: ignore }
   pedir:
     if: ${{ inputs.analise == '' }}
     runs-on: ubuntu-latest

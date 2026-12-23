@@ -1,7 +1,7 @@
 /*
  * Rodada da análise completa do pente-fino, pedida à mão (.github/workflows/pente-fino.yml, entrada "analise"). NÃO muda nada no app.
  *   node pente-fino-ia-rodar.js medir                 conta fichas e tokens (contar tokens é de graça)
- *   node pente-fino-ia-rodar.js rodar {inst} {area}   lê as fichas e guarda o resultado cifrado em resultado.bin
+ *   node pente-fino-ia-rodar.js rodar {inst} {area}   lê as fichas e mostra o resultado cifrado no registro
  * O repositório é público: no registro só saem contagens; os casos saem cifrados com a chave pública de quem pediu (analise-chave-publica.pem).
  */
 const fs = require('fs'), crypto = require('crypto'), admin = require('firebase-admin')
@@ -92,7 +92,7 @@ async function rodar(inst, area) {
   const chave = crypto.randomBytes(32), iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', chave, iv)
   const corpo = Buffer.concat([c.update(require('zlib').gzipSync(JSON.stringify(saida))), c.final()])
   const kc = crypto.publicEncrypt({ key: fs.readFileSync(__dirname + '/analise-chave-publica.pem'), oaepHash: 'sha256' }, chave)
-  fs.writeFileSync('resultado.bin', Buffer.concat([kc, iv, c.getAuthTag(), corpo]))
+  console.log(Buffer.concat([kc, iv, c.getAuthTag(), corpo]).toString('base64').replace(/.{1,8000}/g, (l) => `CIFRADO:${l}\n`))
 }
 
 const [, , modo, inst, area] = process.argv
