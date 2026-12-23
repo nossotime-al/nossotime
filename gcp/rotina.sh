@@ -4,6 +4,7 @@
 # novo (Cloud Scheduler "robo-google"; o grátis é de 3 despertadores e os outros 2 são relatorio-semanal e fechamento-indices).
 #  - Toda hora: reenvio das cobranças não vistas em 2 horas (antes no GitHub, cobrancas.yml).
 #  - Toda hora: comandos que se repetem (functions/repeticoes.js) criam o próximo cartão.
+#  - Dia útil, na 1ª hora de trabalho: pergunta do projeto parado e aviso antes do atraso (functions/pergunta-projeto.js).
 #  - 03h: cartões fechados há mais de 90 dias ficam leves (functions/arquivo.js guarda o histórico à parte).
 #  - A cada 4 horas (00, 04, 08, 12, 16, 20): vigia dos sites (antes no GitHub, vigia-sites.yml do timeadm).
 #  - 04h, 12h e 20h: dispara a varredura completa "varredura-google" (gcp/robo-job.sh); a do meio-dia começa pelo fim.
@@ -46,6 +47,8 @@ export ROBO_NA_NUVEM=1
 echo "== cobranças =="; (cd functions && node cobrancas-rodar.js)
 # 14/12 (sugestão 3): comandos e tarefas que se repetem toda semana ou todo mês; cria o próximo cartão na hora certa
 echo "== repetições =="; (cd functions && node repeticoes-rodar.js)
+# 23/12 (dono): uma vez por dia útil pergunta à equipe do projeto parado e avisa o chefe antes do atraso (o robô confere a hora)
+[ -f functions/pergunta-projeto-rodar.js ] && { echo "== perguntas dos projetos =="; (cd functions && node pergunta-projeto-rodar.js) || true; }
 # 22/12 (dono): Central de conexões. A busca roda em São Paulo (conexoesBuscar, privada); daqui só chama com o crachá do robô.
 URL_CX=$(curl -s -H "Authorization: Bearer $TOK" "https://cloudfunctions.googleapis.com/v2/projects/$PROJETO/locations/southamerica-east1/functions/conexoesBuscar" | node -pe 'JSON.parse(require("fs").readFileSync(0)).serviceConfig?.uri||""' 2>/dev/null)
 TOK_CX=$(curl -s -H 'Metadata-Flavor: Google' "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/identity?audience=$URL_CX")

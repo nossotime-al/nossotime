@@ -12,6 +12,8 @@ import { db, INST, ORG } from '../lib/firebase'
 import { cobrar, escutarSecretarias, perguntarCentral, registrar } from '../lib/dados'
 import { alternarFixado, colocarNaCentral, jaNaCentral, lerItem } from '../lib/central'
 import { useMeuPainel } from '../lib/meuPainel'
+import { rotaItem } from '../lib/foraDoPlano'
+import { resumoPergunta } from '../lib/pergunta'
 import type { Item, Membro, Reuniao } from '../lib/modelo'
 import { simular, type Plano } from '../lib/plano'
 import { DIA, chaveAcao, lerObjetivo, projetosDe, riscosDe, type Estado, type ProjetoG, type RespostaRisco } from '../lib/gestao'
@@ -21,13 +23,14 @@ import {
 } from '../lib/arvore'
 import { fmt, contaMeta, type Indicador } from './Metas'
 import { Dinheiro, IndicadorObjetivo, PainelProjeto, QuadroProjetos, Riscos, Territorio, type ExtrasPlano } from './Gestao'
+import { EscolherResponsavel } from './Responsaveis'
 import './central-arvore.css'
 
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
 const curta = (t: number) => new Date(t).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '')
 const longa = (t: number) => new Date(t).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' })
 const reais = (v: number) => (Math.abs(v) >= 1e9 ? `R$ ${(v / 1e9).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} bi` : Math.abs(v) >= 1e6 ? `R$ ${(v / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mi` : `R$ ${Math.round(v / 1e3).toLocaleString('pt-BR')} mil`)
-const caminhoItem = (id: string) => `instituicoes/${INST}/orgaos/${ORG}/itens/${id}`
+const caminhoItem = (i: Item) => `instituicoes/${INST}/orgaos/${i.org || ORG}/itens/${i.id}`
 
 /** Barra do feito com o risco de onde devia estar hoje. */
 export function Barra({ feito, devia, e }: { feito: number; devia: number; e: Estado }) {
@@ -80,7 +83,6 @@ export function CentralArvore({ eu, planos, projs, reunioes, membros, ir, extras
         <section className="gs-card ca-esq" aria-label="Objetivos, programas e projetos">
           <div className="ca-esq-cab">
             <h2>{vista === 'dinheiro' ? 'Dinheiro dos projetos' : vista === 'riscos' ? 'Riscos dos projetos' : vista === 'secretarias' ? (topo ? 'Situação por secretaria' : 'Situação por responsável') : vista === 'metas' ? 'Metas mês a mês' : 'Objetivos, programas e projetos'}</h2>
-            {!exemplo && <button type="button" className="gs-link" onClick={() => { location.hash = '#painel/central/plano' }}><Icone n="mais" t={15} />Novo objetivo</button>}
           </div>
           <div className="ca-vistas" role="tablist" aria-label="Jeito de ver">
             {VISTAS.map((v) => <button key={v.k} type="button" role="tab" aria-selected={vista === v.k} className={vista === v.k ? 'on' : ''} onClick={() => irVista(v.k)}>{v.k === 'secretarias' && !topo ? 'Responsáveis' : v.nome}</button>)}
@@ -99,7 +101,7 @@ export function CentralArvore({ eu, planos, projs, reunioes, membros, ir, extras
         </section>
         <div className="ca-dir" ref={lado}>
           {obj ? <PainelObjetivo key={obj.p.id} o={obj} extras={extras} ir={ir} escolher={escolher} exemplo={exemplo} />
-            : x ? <PainelDoProjeto key={x.i.id} x={x} irmaos={projs.filter((y) => y.plano.id === x.plano.id)} eu={eu} extras={extras} resposta={respostas[x.i.id]} ir={ir} exemplo={exemplo} />
+            : x ? <PainelDoProjeto key={x.i.id} x={x} irmaos={projs.filter((y) => y.plano.id === x.plano.id)} eu={eu} membros={membros} extras={extras} resposta={respostas[x.i.id]} ir={ir} exemplo={exemplo} />
             : <section className="gs-card"><p className="gs-mut">Toque num projeto para ver tudo dele aqui.</p></section>}
           <Pergunte projs={exemplo ? [] : projs} reunioes={reunioes} ind={extras.ind} ir={ir} escolher={escolher} escolherObj={escolherObj} exemplo={exemplo} />
         </div>
@@ -201,7 +203,7 @@ function PorSecretaria({ projs, topo, escolher, ir }: { projs: ProjetoG[]; topo:
   const orgDe = useMemo(() => new Map((fora ?? []).flatMap((s) => s.projs.map((x) => [x.i.id, s] as const))), [fora])
   if (topo && !fora) return <p className="gs-mut gs-vazio">Lendo os objetivos de cada secretaria…</p>
   const todos = topo ? [...projs, ...(fora ?? []).flatMap((s) => s.projs)] : projs
-  const gs: Grupo[] = agrupar(todos, (x) => (topo ? orgDe.get(x.i.id)?.nome ?? 'Gabinete' : x.i.responsavel_nome || 'Sem responsável'))
+  const gs: Grupo[] = agrupar(todos, (x) => (topo ? orgDe.get(x.i.id)?.nome ?? fora?.find((s) => s.org === x.i.org)?.nome ?? 'Gabinete' : x.i.responsavel_nome || 'Sem responsável'))
   const sem = topo ? (fora ?? []).filter((s) => !s.projs.length) : []
   return (
     <div className="ca-arv">
@@ -248,13 +250,13 @@ function MesAMes({ arv, extras, escolherObj, ir }: { arv: Objetivo[]; extras: Ex
 
 /* ------------------------------------------------------------------ do lado: tudo do projeto */
 type Caixa = 'dinheiro' | 'resultado' | 'risco' | null
-function PainelDoProjeto({ x, irmaos, eu, extras, resposta, ir, exemplo }: { x: ProjetoG; irmaos: ProjetoG[]; eu: Membro; extras: ExtrasPlano; resposta?: RespostaRisco; ir: (h: string) => void; exemplo: boolean }) {
+function PainelDoProjeto({ x, irmaos, eu, membros, extras, resposta, ir, exemplo }: { x: ProjetoG; irmaos: ProjetoG[]; eu: Membro; membros: Membro[]; extras: ExtrasPlano; resposta?: RespostaRisco; ir: (h: string) => void; exemplo: boolean }) {
   const agora = Date.now()
   const s = situacaoProjeto(x, agora), pq = porQue(x, agora), fases = fasesNoTempo(x, agora)
   const central = useMeuPainel().central
   const naCentral = jaNaCentral(central, 'item', x.i.id)
   const [caixa, setCaixa] = useState<Caixa>(null)
-  const [fazendo, setFazendo] = useState<'cobrar' | 'prazo' | null>(null)
+  const [fazendo, setFazendo] = useState<'cobrar' | 'prazo' | 'resp' | null>(null)
   const [aviso, setAviso] = useState('')
   const [erro, setErro] = useState('')
   const fechado = s.t === 'Entregue'
@@ -273,7 +275,7 @@ function PainelDoProjeto({ x, irmaos, eu, extras, resposta, ir, exemplo }: { x: 
   }
   const levar = async () => {
     setErro('')
-    try { await update(ref(db, `${caminhoItem(x.i.id)}/plano`), { pauta: levado ? null : { em: Date.now(), por: extras.quem } }); setAviso(levado ? 'Saiu da pauta da reunião.' : 'Entrou na pauta da próxima reunião.') } catch { setErro('Não deu para mudar a pauta agora. Tente de novo.') }
+    try { await update(ref(db, `${caminhoItem(x.i)}/plano`), { pauta: levado ? null : { em: Date.now(), por: extras.quem } }); setAviso(levado ? 'Saiu da pauta da reunião.' : 'Entrou na pauta da próxima reunião.') } catch { setErro('Não deu para mudar a pauta agora. Tente de novo.') }
   }
   const alternar = (c: Caixa) => setCaixa(caixa === c ? null : c)
   return (
@@ -283,6 +285,7 @@ function PainelDoProjeto({ x, irmaos, eu, extras, resposta, ir, exemplo }: { x: 
         <button type="button" className={'gs-sec' + (naCentral?.fixado ? ' on' : '')} aria-pressed={Boolean(naCentral?.fixado)} disabled={exemplo} onClick={fixar} title="Guarda no alto da aba Acompanho"><Icone n="fixar" t={15} />{naCentral?.fixado ? 'Fixado' : 'Fixar'}</button>
       </div>
       <p className="ca-pq">{pq.causa} {pq.seNada && <b className={'e-' + pq.e}>{pq.seNada}</b>}</p>
+      {!fechado && x.i.pergunta && <p className={'ca-resp' + (x.i.pergunta.resposta?.tipo === 'problema' ? ' ruim' : '')}><Icone n="conversa" t={16} /><span>{resumoPergunta(x.i.pergunta)}</span></p>}
       {fases.length > 0 && <Fases x={x} fases={fases} agora={agora} atraso={x.l.atraso ?? 0} />}
       <div className="ca-quatro">
         <button type="button" aria-expanded={caixa === 'dinheiro'} onClick={() => alternar('dinheiro')}><small>Dinheiro</small><b>{x.conv?.valor ? `${reais(x.conv.liberado ?? 0)} de ${reais(x.conv.valor)}` : x.orc ? `${reais(x.orc)} previstos` : 'Sem valor informado'}</b></button>
@@ -296,16 +299,17 @@ function PainelDoProjeto({ x, irmaos, eu, extras, resposta, ir, exemplo }: { x: 
           : <><p>{risco ? `Se acontecer: ${risco.motivo}.` : 'O projeto segue no ritmo, sem risco aberto.'}</p>{resposta && <p><b>Resposta:</b> {resposta.resposta}{resposta.responsavel ? `, ${resposta.responsavel}` : ''}{resposta.ate ? `, até ${curta(resposta.ate)}` : ''}</p>}{risco && <button type="button" className="gs-sec" onClick={() => irVista('riscos')}>{resposta ? 'Mudar a resposta' : 'Definir a resposta'}</button>}</>}
       </div>}
       {fazendo === 'cobrar' && <Cobranca x={x} eu={eu} para={outros.map(([, p]) => p.nome)} fechar={(t) => { setFazendo(null); if (t) setAviso(t) }} />}
+      {fazendo === 'resp' && <EscolherResponsavel item={x.i} eu={eu} membros={membros} fechar={(t) => { setFazendo(null); if (t) setAviso(t) }} />}
       {fazendo === 'prazo' && <OutroPrazo x={x} irmaos={irmaos} eu={eu} fechar={(t) => { setFazendo(null); if (t) setAviso(t) }} />}
       {aviso && <p className="ca-aviso" role="status">{aviso}</p>}
       {erro && <p className="erro" role="alert">{erro}</p>}
       {!fazendo && <div className="ca-acoes">
         {!fechado && (outros.length || exemplo
           ? <button type="button" className="gs-prim" disabled={exemplo} onClick={() => { setAviso(''); setFazendo('cobrar') }}><Icone n="enviar" t={16} />Cobrar {primeiro || 'a equipe'}</button>
-          : <button type="button" className="gs-prim" onClick={() => ir('#item/' + x.i.id)}><Icone n="pessoa" t={16} />Definir o responsável</button>)}
+          : <button type="button" className="gs-prim" onClick={() => { setAviso(''); setFazendo('resp') }}><Icone n="pessoa" t={16} />Escolher o responsável</button>)}
         {!fechado && <button type="button" className="gs-sec" disabled={exemplo} onClick={() => { setAviso(''); setFazendo('prazo') }}>Testar outro prazo</button>}
         <button type="button" className={'gs-sec' + (levado ? ' on' : '')} disabled={exemplo} onClick={() => void levar()}>{levado ? 'Tirar da reunião' : 'Levar à reunião'}</button>
-        <button type="button" className="gs-link" disabled={exemplo} onClick={() => ir('#item/' + x.i.id)}>Abrir o projeto</button>
+        <button type="button" className="gs-link" disabled={exemplo} onClick={() => ir(rotaItem(x.i))}>Abrir o projeto</button>
       </div>}
     </section>
   )

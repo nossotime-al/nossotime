@@ -8,6 +8,10 @@ on:
         description: 'Achado do robô de telas para juntar no aviso (opcional, sem dado de pessoa)'
         type: string
         default: ''
+      teste_central:
+        description: 'Em vez dos erros, mandar ao dono a mensagem de teste da Central (pergunta do projeto parado)'
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -22,7 +26,7 @@ jobs:
         with: { node-version: 22 }
       - run: npm install --omit=dev --no-audit --no-fund
         working-directory: functions
-      - run: node erros-whatsapp-rodar.js
+      - run: node ${{ inputs.teste_central && 'whatsapp-teste-central.js' || 'erros-whatsapp-rodar.js' }}
         working-directory: functions
         env:
           FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}

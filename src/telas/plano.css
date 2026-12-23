@@ -76,7 +76,11 @@
 .pl-entrega-p { display: flex; justify-content: space-between; gap: 8px; margin-top: auto; font-size: 12px; font-weight: 700 }
 
 /* proposta */
-.pl-prop { display: grid; gap: 12px }
+.rp-sel { width: 100%; min-height: 46px; border: 1px solid var(--linha); border-radius: 12px; background: var(--campo); color: var(--texto); font: inherit; font-size: 15px; font-weight: 500; padding: 8px 12px; margin: 0; text-overflow: ellipsis }
+.pl-quem { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 340px); gap: 8px 18px; align-items: center; border-top: 1px solid var(--linha); padding: 12px 0 } .pl-quem > div { display: grid; gap: 3px; min-width: 0 } .pl-quem b { font-size: 15px; line-height: 1.35; overflow-wrap: anywhere }
+.pl-todos { justify-self: start }
+@container gs (max-width: 680px) { .pl-quem { grid-template-columns: minmax(0, 1fr) } .pl-todos { justify-self: stretch } .pl-acoes { flex-wrap: wrap } .pl-acoes > button { flex: 1 1 100%; min-height: 48px; white-space: normal } }
+.pl-prop { display: grid; gap: 12px; scroll-margin-top: 90px }
 .pl-prop-l { display: grid; grid-template-columns: 1fr auto; column-gap: 10px; row-gap: 2px; border-top: 1px solid var(--linha); padding: 10px 0 }
 .pl-prop-l input { grid-column: 1; border: 1px solid transparent; background: transparent; color: var(--texto); font: inherit; font-weight: 700; font-size: 14.5px; padding: 4px 6px; margin-left: -6px; border-radius: 8px }
 .pl-prop-l input:hover, .pl-prop-l input:focus { border-color: var(--linha); background: var(--chip) }
@@ -129,8 +133,7 @@
   .pl-meses, .pl-trilho, .pl-hoje, .pl-fin, .pl-meta, .pl-arrasto, .pl-ferr .pl-sec[aria-pressed] { display: none }
   .pl-linha-l { grid-template-columns: 1fr auto }
   .pl-entregas { grid-template-columns: 1fr }
-  .pl-comp { flex-wrap: wrap }
-  .pl-prazo { order: 3 }
+  .pl-comp { flex-wrap: wrap; padding-right: 10px } .pl-comp input:not([type=date]) { flex: 1 1 calc(100% - 40px) } .pl-comp .pl-ir { margin-left: auto }
 }
 
 /* Central da gestão (dono 22/12, Sala de Situação): o Plano mora na aba Plano, com três jeitos de ver e o painel do projeto */
