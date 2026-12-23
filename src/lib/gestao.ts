@@ -88,13 +88,6 @@ export function fimPrevisto(x: Pick<ProjetoG, 'ini' | 'l'> & { i: Pick<Item, 'pr
   return x.ini + passou * (100 / x.l.feito)
 }
 
-/** % dos projetos que terminam até o prazo do objetivo no ritmo de hoje (os cedo demais para dizer não contam). */
-export function chanceDoPrazo(ps: ProjetoG[], agora = Date.now()): number | null {
-  const lidos = ps.map((x) => ({ x, f: fimPrevisto(x, agora) })).filter((y) => y.f != null)
-  if (!lidos.length) return null
-  return Math.round((lidos.filter((y) => y.f! <= y.x.plano.prazo).length / lidos.length) * 100)
-}
-
 /**
  * Risco de cada projeto fora do ritmo, numa matriz 5x5: chance (do atraso previsto, em relação ao prazo) e impacto (no
  * objetivo: se passa do prazo dele, quanto do orçamento do objetivo o projeto leva e quantos outros dependem do mesmo programa).
@@ -121,54 +114,37 @@ export function riscosDe(ps: ProjetoG[], agora = Date.now()): Risco[] {
 export const corDaNota = (n: number): Estado => (n >= 15 ? 'pes' : n >= 8 ? 'reg' : 'bom')
 
 /**
- * Decisões de hoje: os projetos que mais recuperam prazo se alguém agir agora, ordenados pelo efeito.
- * O efeito é o atraso previsto (dias) pesado pelo impacto; a ação é a que o app já tem (cobrar no cartão, simular no Plano).
+ * Decisões de hoje: os projetos que mais atrasam o plano se ninguém agir, do mais grave ao menos.
+ * "atraso" é o atraso previsto em dias (não é promessa de quanto se recupera); a ação é a que o app já tem (cobrar no cartão, simular no Plano).
  */
-export type Decisao = { x: ProjetoG; titulo: string; porque: string; recupera: number; acao: 'cobrar' | 'simular' | 'abrir' }
+export type Decisao = { x: ProjetoG; titulo: string; porque: string; /** dias de atraso previstos se nada mudar */ atraso: number; acao: 'cobrar' | 'simular' | 'abrir' }
 export function decisoesDeHoje(ps: ProjetoG[], agora = Date.now()): Decisao[] {
   return riscosDe(ps, agora).slice(0, 3).map((r) => {
     const x = r.x
     const parado = (agora - Math.max(x.ini, ...Object.values(x.i.registros ?? {}).map((g) => g.em))) / DIA
-    const recupera = Math.max(1, x.l.atraso ?? Math.ceil((agora - x.i.prazo) / DIA))
+    const atraso = Math.max(1, x.l.atraso ?? Math.ceil((agora - x.i.prazo) / DIA))
     const acao: Decisao['acao'] = parado > 7 ? 'cobrar' : r.impacto >= 3 ? 'simular' : 'abrir'
     const titulo = acao === 'cobrar' ? `Cobrar ${x.i.titulo}` : acao === 'simular' ? `Rever o prazo de ${x.i.titulo}` : `Olhar ${x.i.titulo}`
     const porque = `${x.plano.objetivo} · ${parado > 7 ? `sem novidade há ${Math.floor(parado)} dias` : r.motivo}`
-    return { x, titulo, porque, recupera, acao }
+    return { x, titulo, porque, atraso, acao }
   })
-}
-
-/** Próximos 30 dias: prazos dos projetos por dia (entregas previstas) e, entre eles, os que vão atrasar (risco). */
-export function proximos30(ps: ProjetoG[], agora = Date.now()) {
-  const dia0 = new Date(agora); dia0.setHours(0, 0, 0, 0)
-  const dias = Array.from({ length: 31 }, (_, k) => ({ em: dia0.getTime() + k * DIA, entregas: 0, risco: 0 }))
-  const marcos: { em: number; titulo: string; e: Estado; id: string }[] = []
-  for (const x of ps) {
-    if (x.i.status === 'resolvido') continue
-    const k = Math.floor((x.i.prazo - dia0.getTime()) / DIA)
-    if (k < 0 || k > 30) continue
-    dias[k].entregas++
-    if (x.l.e !== 'bom') dias[k].risco++
-    marcos.push({ em: x.i.prazo, titulo: x.i.titulo, e: x.l.e, id: x.i.id })
-  }
-  return { dias, marcos: marcos.sort((a, b) => a.em - b.em) }
 }
 
 /** Frase da situação de hoje (texto do Nosso Time, sem cargo fixo). */
 export function fraseSituacao(ps: ProjetoG[], decisoes: Decisao[]): string {
-  if (!ps.length) return 'Ainda não há objetivos valendo no Plano. Crie o primeiro na aba Plano e o Nosso Time monta os projetos.'
+  if (!ps.length) return 'Ainda não há objetivos valendo no Plano. Crie o primeiro e o Nosso Time monta os projetos.'
   const feito = Math.round(ps.reduce((s, x) => s + x.l.feito, 0) / ps.length), prev = Math.round(ps.reduce((s, x) => s + x.l.previsto, 0) / ps.length)
   const dif = prev - feito
   const objs = [...new Set(ps.filter((x) => x.l.e === 'pes').map((x) => x.plano.objetivo))].slice(0, 2)
   const f1 = dif > 0 ? `A gestão está ${dif} ${dif === 1 ? 'ponto' : 'pontos'} atrás do previsto.` : dif < 0 ? `A gestão está ${-dif} ${dif === -1 ? 'ponto' : 'pontos'} à frente do previsto.` : 'A gestão está no previsto.'
   const f2 = objs.length ? ` ${objs.join(' e ')} ${objs.length === 1 ? 'puxa' : 'puxam'} o atraso.` : ''
-  const rec = decisoes.reduce((s, d) => s + d.recupera, 0)
-  const f3 = decisoes.length ? ` ${decisoes.length === 1 ? 'Uma decisão' : `${decisoes.length === 2 ? 'Duas' : 'Três'} decisões`} de hoje ${decisoes.length === 1 ? 'recupera' : 'recuperam'} ${rec} ${rec === 1 ? 'dia' : 'dias'}.` : ''
+  const f3 = decisoes.length ? ` ${decisoes.length === 1 ? 'Um projeto pede' : `${decisoes.length === 2 ? 'Dois' : 'Três'} projetos pedem`} decisão hoje.` : ''
   return f1 + f2 + f3
 }
 
 /** Kanban do Plano: as colunas são as fases do projeto pela leitura do ritmo (nada de arrastar à mão: anda sozinho). */
 export const COLUNAS_QUADRO = [
-  { k: 'naofez', nome: 'Não começou' }, { k: 'pes', nome: 'Péssimo' }, { k: 'reg', nome: 'Regular' }, { k: 'bom', nome: 'No ritmo' }, { k: 'pronto', nome: 'Entregue' },
+  { k: 'naofez', nome: 'Não começou' }, { k: 'pes', nome: 'Atrasado' }, { k: 'reg', nome: 'Atrasando' }, { k: 'bom', nome: 'No ritmo' }, { k: 'pronto', nome: 'Entregue' },
 ] as const
 export function colunaDoQuadro(x: ProjetoG): (typeof COLUNAS_QUADRO)[number]['k'] {
   if (x.i.status === 'resolvido' || x.l.feito >= 100) return 'pronto'

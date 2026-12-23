@@ -4,7 +4,7 @@ import { useMeuPainel } from '../lib/meuPainel'
 import { fechado, quando, type Item, type Membro, type Reuniao } from '../lib/modelo'
 import {
   alternarFixado, anotarNaCentral, colocarNaCentral, csvHistorico, darCiente, diasPorEstado, faixaPadrao, jaNaCentral, lerDado, lerItem, lerReuniao,
-  lerTela, mudarFaixa, mudouDesdeVisto, NOME_ESTADO, NOME_TIPO, ordemCentral, registrarLeituras, textoValor, tirarDaCentral,
+  lerTela, mudarFaixa, mudouDesdeVisto, NOME_ESTADO, NOME_TIPO, registrarLeituras, textoValor, tirarDaCentral,
   type CartaoCentral, type Estado, type Leitura, type TipoCentral,
 } from '../lib/central'
 import { useIndicador } from './banco/dados'
@@ -18,10 +18,9 @@ import { ehFormCampo } from '../lib/banco'
 import './central.css'
 
 /*
- * Central de monitoramento do chefe (dono 21/12, Modelo B escolhido 14h12 de Maceió):
- * três colunas (Péssimo, Regular e Bom); o cartão que muda pisca e passa de coluna; tocar abre o histórico completo
- * (gráfico desde que entrou, melhor e pior marca, tempo em cada estado, tudo o que aconteceu e a meta da gestão).
- * Lógica e gravação em src/lib/central.ts. Fica no botão "Central" do topo, logo depois da página 3.
+ * Peças do que cada pessoa acompanha na Central (dono 21/12): escolher o que entra, ler cada coisa, guardar o histórico completo.
+ * A tela é a aba Acompanho (src/telas/CentralAcompanho.tsx, dono 23/12); o quadro antigo de três colunas saiu.
+ * Lógica e gravação em src/lib/central.ts.
  */
 
 /** Os números dos dados públicos que podem entrar na central (os mesmos das Metas), já recortados pela área. */
@@ -55,95 +54,19 @@ export function useVigiaCentral(liga: boolean, area: string | null, itens: Item[
   }, [liga, central, ind, itens, reunioes])
 }
 
-const COLUNAS: Estado[] = ['pes', 'reg', 'bom']
 /** Cartão do painel na central: lê o próprio cartão (valor e alerta) e grava a mudança no histórico. */
-function LeitorTela({ c }: { c: CartaoCentral }) {
+export function LeitorTela({ c }: { c: CartaoCentral }) {
   const fn = CARTAO[c.ref] ?? CARTAO_CAMPO[c.ref] ?? (ehFormCampo(c.ref) ? () => CartaoFormulario({ form: c.ref.slice(4) }) : undefined)
   const s = fn ? fn() : null
   const l = lerTela(s)
   useEffect(() => { if (s) registrarLeituras({ [c.id]: c }, { [c.id]: l }) }, [c, l.txt, l.e]) // eslint-disable-line react-hooks/exhaustive-deps
   return null
 }
-const cartaoDoEndereco = () => { const p = location.hash.slice(1).split('/'); return p[0] === 'painel' && p[1] === 'central' && p[2] ? decodeURIComponent(p[2]) : null }
-const ICONE: Record<TipoCentral, string> = { dado: 'grafico', item: 'demandas', reuniao: 'reunioes', pente: 'busca', tela: 'painel' }
-const nomeCurto = (eu: Membro) => (eu.nome || '').trim().split(/\s+/)[0] || 'Você'
 const data = (t: number) => new Date(t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })
 const dataHora = (t: number) => new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 
-export function Central({ eu, itens, reunioes, ir, area, podeMetas }: { eu: Membro; itens: Item[]; reunioes: Reuniao[]; ir: (h: string) => void; area: string | null; podeMetas: boolean }) {
-  const cfg = useMeuPainel()
-  const central = cfg.central ?? {}
-  const ind = useIndicadoresCentral(area)
-  const [filtro, setFiltro] = useState<TipoCentral | 'todos'>('todos')
-  // o cartão aberto fica no endereço (#painel/central/{id}): virar a tela ou voltar no navegador não perde o lugar
-  const [aberto, setAbertoEstado] = useState<string | null>(() => cartaoDoEndereco())
-  useEffect(() => { const f = () => setAbertoEstado(cartaoDoEndereco()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
-  const setAberto = (id: string | null) => { location.hash = id ? '#painel/central/' + id : '#painel/central' }
-  const [add, setAdd] = useState(false)
-  const todos = Object.values(central)
-  const lista = todos.filter((c) => filtro === 'todos' || c.tipo === filtro)
-  const estadoDe = (c: CartaoCentral): Estado => c.ultimo?.e ?? 'reg'
-  const contar = (t: TipoCentral) => todos.filter((c) => c.tipo === t).length
-  const mudaram = todos.filter(mudouDesdeVisto).length
-  const quem = nomeCurto(eu)
-  const cartao = aberto ? central[aberto] : null
-  if (cartao) return <Historico c={cartao} ind={ind.find((i) => i.id === cartao.ref)} item={itens.find((i) => i.id === cartao.ref)} reuniao={reunioes.find((r) => r.id === cartao.ref)} quem={quem} voltar={() => setAberto(null)} ir={ir} podeMetas={podeMetas} />
-  return (
-    <div className="ct">
-      <div className="ct-cab">
-        <div className="ct-tit">
-          <h1>Central de monitoramento</h1>
-          <p>Tudo o que você acompanha na gestão: dados públicos, atas e monitoramentos. Quando algo muda, o cartão pisca e muda de coluna até você dar ciente.</p>
-        </div>
-        <div className="ct-acoes">
-          {mudaram > 0 && <span className="ct-mudaram"><i />{mudaram} {mudaram === 1 ? 'mudou' : 'mudaram'} desde a sua última visita</span>}
-          <button className="primario" onClick={() => setAdd(true)}><Icone n="mais" t={18} />Colocar na central</button>
-        </div>
-      </div>
-      <div className="ct-filtros" role="tablist" aria-label="Filtrar">
-        {(['todos', 'dado', 'reuniao', 'item', ...(contar('pente') ? ['pente'] as const : []), ...(contar('tela') ? ['tela'] as const : [])] as const).map((f) => <button key={f} role="tab" aria-selected={filtro === f} className={filtro === f ? 'on' : ''} onClick={() => setFiltro(f)}>
-          {f === 'todos' ? 'Todos' : f === 'dado' ? 'Dados públicos' : f === 'reuniao' ? 'Atas e reuniões' : f === 'pente' ? 'Pente-fino' : f === 'tela' ? 'Cartões do painel' : 'Monitoramentos e comandos'} · {f === 'todos' ? todos.length : contar(f)}</button>)}
-      </div>
-      {!todos.length ? <div className="ct-vazio"><Icone n="olho" t={34} /><b>A sua central ainda está vazia</b><p>Toque em “Colocar na central” e escolha um dado público, um monitoramento ou uma reunião. Daí em diante tudo o que acontecer com ele fica guardado aqui.</p><button className="primario" onClick={() => setAdd(true)}><Icone n="mais" t={18} />Colocar na central</button></div>
-        : <div className="ct-cols">
-          {COLUNAS.map((e) => { const l = lista.filter((c) => estadoDe(c) === e).sort(ordemCentral); return (
-            <section key={e} className={'ct-col ct-' + e} aria-label={NOME_ESTADO[e]}>
-              <h2><span>{NOME_ESTADO[e].toUpperCase()}</span><b>{l.length}</b></h2>
-              {!l.length && <p className="ct-col-vazia">Nada {e === 'bom' ? 'bom' : e === 'reg' ? 'regular' : 'péssimo'} agora.</p>}
-              {l.map((c) => <Cartao key={c.id} c={c} abrir={() => setAberto(c.id)} quem={quem} />)}
-            </section>) })}
-        </div>}
-      {todos.filter((c) => c.tipo === 'tela').map((c) => <LeitorTela key={c.id} c={c} />)}
-      {add && <Colocar fechar={() => setAdd(false)} central={central} ind={ind} itens={itens} reunioes={reunioes} quem={quem} />}
-    </div>
-  )
-}
-
-function Cartao({ c, abrir, quem }: { c: CartaoCentral; abrir: () => void; quem: string }) {
-  const mudou = mudouDesdeVisto(c)
-  const de = c.visto && c.ultimo && c.visto.e !== c.ultimo.e ? c.visto.e : null
-  const ref = c.tipo === 'dado' && c.faixa ? `Bom ${c.sentido === 'descer' ? 'até' : 'a partir de'} ${textoValor(c, c.faixa.bom)} · Péssimo ${c.sentido === 'descer' ? 'acima de' : 'abaixo de'} ${textoValor(c, c.faixa.pes)}` : c.origem
-  return (
-    <div className={'ct-c' + (mudou ? ' pisca pisca-' + (c.ultimo?.e ?? 'reg') : '') + (c.fixado ? ' fixo' : '')} role="button" tabIndex={0} onClick={abrir} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrir() } }} aria-label={`${c.nome}: ${c.ultimo?.txt ?? ''}. Abrir o histórico`}>
-      <div className="ct-c-top">
-        {c.fixado ? <span className="ct-fix"><Icone n="fixar" t={14} />Fixado</span> : <span className="ct-tag"><Icone n={ICONE[c.tipo]} t={14} />{NOME_TIPO[c.tipo]}</span>}
-        <button className={'ct-pino' + (c.fixado ? ' on' : '')} title={c.fixado ? 'Tirar do topo' : 'Fixar no topo'} aria-label={c.fixado ? 'Tirar do topo' : 'Fixar no topo'} onClick={(e) => { e.stopPropagation(); alternarFixado(c.id, quem) }}><Icone n="fixar" t={16} /></button>
-      </div>
-      <div className="ct-c-meio">
-        <b className="ct-nome">{c.nome}</b>
-        <strong className="ct-valor">{c.ultimo?.txt ?? '—'}</strong>
-      </div>
-      <small className="ct-ref">{ref}</small>
-      {mudou && <div className="ct-mudou" onClick={(e) => e.stopPropagation()}>
-        <span>{de ? `${de === 'pes' || (de === 'reg' && c.ultimo?.e === 'bom') ? 'Subiu' : 'Desceu'} de ${NOME_ESTADO[de]}` : `Era ${c.visto?.txt}`} · {dataHora(c.ultimo!.em)}</span>
-        <button className="mini" onClick={() => darCiente(c.id, quem)}>Ciente</button>
-      </div>}
-    </div>
-  )
-}
-
 /* ------------------------------------------------------------------ colocar */
-function Colocar({ fechar, central, ind, itens, reunioes, quem }: { fechar: () => void; central: Record<string, CartaoCentral>; ind: Indicador[]; itens: Item[]; reunioes: Reuniao[]; quem: string }) {
+export function Colocar({ fechar, central, ind, itens, reunioes, quem }: { fechar: () => void; central: Record<string, CartaoCentral>; ind: Indicador[]; itens: Item[]; reunioes: Reuniao[]; quem: string }) {
   const [aba, setAba] = useState<TipoCentral>('dado')
   const [busca, setBusca] = useState('')
   const [feito, setFeito] = useState('')
@@ -208,7 +131,7 @@ function Grafico({ c, meta }: { c: CartaoCentral; meta?: number }) {
   )
 }
 
-function Historico({ c, ind, item, reuniao, quem, voltar, ir, podeMetas }: { c: CartaoCentral; ind?: Indicador; item?: Item; reuniao?: Reuniao; quem: string; voltar: () => void; ir: (h: string) => void; podeMetas: boolean }) {
+export function Historico({ c, ind, item, reuniao, quem, voltar, ir, podeMetas }: { c: CartaoCentral; ind?: Indicador; item?: Item; reuniao?: Reuniao; quem: string; voltar: () => void; ir: (h: string) => void; podeMetas: boolean }) {
   const metas = useMetas()
   const meta = c.tipo === 'dado' && ind ? metas?.[ind.id] : undefined
   const [faixa, setFaixa] = useState(false)
@@ -230,7 +153,7 @@ function Historico({ c, ind, item, reuniao, quem, voltar, ir, podeMetas }: { c: 
   const abrirOrigem = () => ir(c.tipo === 'item' ? '#item/' + c.ref : c.tipo === 'reuniao' ? '#reuniao/' + c.ref : c.tipo === 'pente' ? '#pentefino' : c.tipo === 'tela' ? '#painel' : '#dados/' + (ind?.painel ?? 'ibge'))
   return (
     <div className="ct ct-hist">
-      <button className="link ct-voltar" onClick={voltar}><Icone n="voltar" t={16} />Voltar à central</button>
+      <button className="link ct-voltar" onClick={voltar}><Icone n="voltar" t={16} />Voltar</button>
       <div className="ct-cab">
         <div className="ct-tit">
           {c.fixado && <span className="ct-fix"><Icone n="fixar" t={14} />Fixado na central</span>}

@@ -22,7 +22,7 @@ const MES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out
 const data = (t: number) => new Date(t).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }).replace('.', '')
 const dataCurta = (t: number) => new Date(t).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '')
 const reais = (v: number) => v >= 1e6 ? `R$ ${(v / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mi` : `R$ ${Math.round(v / 1e3).toLocaleString('pt-BR')} mil`
-const NOME_E = { bom: 'Bom', reg: 'Regular', pes: 'Péssimo' } as const
+const NOME_E = { bom: 'No ritmo', reg: 'Atrasando', pes: 'Atrasado' } as const
 const seisMeses = () => { const d = new Date(Date.now() + 182 * DIA); return d.toISOString().slice(0, 10) }
 
 /* dono 21/12: voz é função de celular; o Plano é de tela grande, então aqui se escreve (sem microfone) */
@@ -174,8 +174,8 @@ function Valendo({ p, itens, eu, ir, extras }: { p: TPlano; itens: Item[]; eu: M
       )}
       {erro && <p className="erro" role="alert">{erro}</p>}
       <div className="pl-kpis">
-        <button type="button" className="pl-kpi" onClick={() => document.getElementById('pl-linha')?.scrollIntoView({ behavior: 'smooth' })}><small>FÍSICO</small><b className="pl-ouro">{media('feito')}%</b><span>previsto {media('previsto')}%</span></button>
-        <button type="button" className="pl-kpi" onClick={() => document.getElementById('pl-fin')?.scrollIntoView({ behavior: 'smooth' })}><small>ORÇAMENTO PREVISTO</small><b className="pl-acento">{orcTotal ? reais(orcTotal) : '—'}</b><span>o gasto do portal entra na próxima peça</span></button>
+        <button type="button" className="pl-kpi" onClick={() => document.getElementById('pl-linha')?.scrollIntoView({ behavior: 'smooth' })}><small>FEITO</small><b className="pl-ouro">{media('feito')}%</b><span>devia estar em {media('previsto')}%</span></button>
+        <button type="button" className="pl-kpi" onClick={() => document.getElementById('pl-fin')?.scrollIntoView({ behavior: 'smooth' })}><small>ORÇAMENTO PREVISTO</small><b className="pl-acento">{orcTotal ? reais(orcTotal) : '—'}</b><span>soma dos projetos deste objetivo</span></button>
         <button type="button" className="pl-kpi" onClick={() => document.getElementById('pl-linha')?.scrollIntoView({ behavior: 'smooth' })}><small>{simulando ? 'OBJETIVO PRONTO EM' : 'PROJETOS'}</small><b className={simulando ? (sim.folga < 0 ? 'pl-ruim' : 'pl-bom') : ''}>{simulando ? dataCurta(sim.pronto) : projs.length}</b><span>{simulando ? (sim.folga < 0 ? `${-sim.folga} dias depois do prazo` : `${sim.folga} dias de folga`) : `${programas.length} ${programas.length === 1 ? 'programa' : 'programas'}`}</span></button>
         <button type="button" className="pl-kpi" onClick={() => pior && ir('#item/' + pior.i.id)} disabled={!pior}><small>EM RISCO</small><b className={risco.length ? 'pl-ruim' : 'pl-bom'}>{risco.length}</b><span>{risco.length ? 'atraso previsto' : 'todos no ritmo'}</span></button>
       </div>
@@ -202,7 +202,7 @@ function Valendo({ p, itens, eu, ir, extras }: { p: TPlano; itens: Item[]; eu: M
                 const trilho = (
                   <span className="pl-trilho">
                     {mexido && <span className="pl-barra pl-fantasma" style={{ left: pos(x.ini), width: `calc(${pos(x.i.prazo)} - ${pos(x.ini)})` }} />}
-                    {!mexido && extras && (() => { const b = doProjeto.find((y) => y.i.id === x.i.id)?.base; return b && Math.abs(b - x.i.prazo) > DIA ? <span className="pl-barra pl-base" title={`Linha de base: ${data(b)}`} style={{ left: pos(x.ini), width: `calc(${pos(b)} - ${pos(x.ini)})` }} /> : null })()}
+                    {!mexido && extras && (() => { const b = doProjeto.find((y) => y.i.id === x.i.id)?.base; return b && Math.abs(b - x.i.prazo) > DIA ? <span className="pl-barra pl-base" title={`Prazo combinado no começo: ${data(b)}`} style={{ left: pos(x.ini), width: `calc(${pos(b)} - ${pos(x.ini)})` }} /> : null })()}
                     <span className={'pl-barra' + (mexido ? ' mexida' : '')} style={{ left: pos(x.ini), width: `calc(${pos(pz)} - ${pos(x.ini)})` }}><span className={'pl-feito e-' + l.e} style={{ width: `${Math.max(4, l.feito)}%` }} /></span>
                   </span>
                 )
