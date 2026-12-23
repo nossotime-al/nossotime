@@ -34,6 +34,11 @@ teste('Pista não é prova: nenhuma frase diz a causa como certa', () => {
 teste('Foi para o lado contrário não é pista', () => {
   assert.equal(porque('datasus_pni', penta, aps(E.map((v) => 800 - v))).pistas[0].forca, 'nao')
 })
+teste('Mudou no meio e voltou: não diz "quase não mudou"', () => {
+  const cai = num({ ...penta, serie: serie([90, 89, 88, 87, 86, 85, 84, 83, 82, 81, 80]) })
+  const p = porque('datasus_pni', cai, aps(E, E.map(() => 530))).pistas
+  assert.deepEqual(p.map((x) => [x.id, x.forca, x.diz]), [['esf', 'nao', 'mudou em outro momento'], ['acs', 'nao', 'quase não mudou']])
+})
 teste('Poucos meses em comum: não inventa pista, e diz que falta história', () => {
   const x = porque('datasus_pni', penta, { datasus_rx_aps: { fonte: 'APS', numeros: [num({ id: 'esf', nome: 'Equipes', serie: serie(E).slice(8) })] } })
   assert.deepEqual(x.pistas, []); assert.match(x.junto, /faltam meses/)

@@ -106,6 +106,8 @@ function porque(quadro, n, leituras) {
     // sem os dois lados da piora, ou com poucos pontos, qualquer semelhança seria sorte
     if (comuns.length < 5 || !cs.has(q.de) || !cs.has(q.ate)) { curtas++; continue }
     const de = cs.get(q.de), ate = cs.get(q.ate), mudou = relevante(de, ate, c.sazonal ? '' : c.u)
+    // no meio do trecho ele mudou e voltou: não acompanhou, mas dizer "quase não mudou" seria errado
+    const meio = comuns.filter((p) => p >= q.de && p <= q.ate).map((p) => cs.get(p)), oscilou = !mudou && relevante(Math.max(...meio), Math.min(...meio), c.sazonal ? '' : c.u)
     const sentido = Math.sign(s.get(q.ate) - s.get(q.de)) * lado, r = correlacao(comuns.map((p) => s.get(p)), comuns.map((p) => cs.get(p))) * lado
     let forca = null
     if (!mudou || Math.sign(ate - de) !== sentido) forca = 'nao'
@@ -114,7 +116,7 @@ function porque(quadro, n, leituras) {
     if (!forca) continue // mudou para o lado certo, mas sem acompanhar: nem pista nem descarte
     const rot = (v) => fmt(v, c.u, c.casas), cde = cc.get(q.de), cate = cc.get(q.ate)
     pistas.push({ quadro: cq, id: cid, nome: c.nome, forca, r: r1(r), v: ps.map((p) => (cc.has(p) ? cc.get(p) : null)), ...(c.u ? { u: c.u } : {}), ...(ehNum(c.casas) ? { casas: c.casas } : {}), de: rot(cde), ate: rot(cate), fonte: leituras[cq].fonte,
-      ...(c.sazonal ? { epoca: true } : {}), diz: !mudou ? (c.sazonal ? 'igual ao ano passado' : 'quase não mudou') : forca === 'nao' ? 'foi para o lado contrário' : `foi de ${rot(cde)} para ${rot(cate)}` })
+      ...(c.sazonal ? { epoca: true } : {}), diz: oscilou ? 'mudou em outro momento' : !mudou ? (c.sazonal ? 'igual ao ano passado' : 'quase não mudou') : forca === 'nao' ? 'foi para o lado contrário' : `foi de ${rot(cde)} para ${rot(cate)}` })
   }
   const ordem = { forte: 0, media: 1, nao: 2 }
   pistas.sort((a, b) => ordem[a.forca] - ordem[b.forca] || b.r - a.r)
@@ -124,7 +126,7 @@ function porque(quadro, n, leituras) {
     de: q.de, ate: q.ate, ps, v: ps.map((p) => (crua.has(p) ? crua.get(p) : null)),
     frase: n.sazonal ? `${nome} piorou ${entre}, comparando com os mesmos meses do ano anterior.` : `${nome} ${vate < vde ? 'caiu' : 'subiu'} ${fmtDif(vde, vate, n.u)} ${entre}.`,
     // "no mesmo período", nunca "por causa de"
-    junto: primeira ? `No mesmo período, ${primeira.nome.charAt(0).toLowerCase()}${primeira.nome.slice(1)}: de ${primeira.de} para ${primeira.ate}.` : pistas.length ? 'O que comparamos não mudou junto. A causa deve estar em outro lugar.' : curtas ? 'Ainda faltam meses guardados nos outros dados para comparar.' : '',
+    junto: primeira ? `No mesmo período, ${primeira.nome.charAt(0).toLowerCase()}${primeira.nome.slice(1)}: de ${primeira.de} para ${primeira.ate}.` : pistas.length ? 'O que comparamos não mudou junto. Pergunte a causa à equipe.' : curtas ? 'Ainda faltam meses guardados nos outros dados para comparar.' : '',
     pistas: [...pistas.filter((p) => p.forca !== 'nao').slice(0, 3), ...pistas.filter((p) => p.forca === 'nao').slice(0, 2)].slice(0, 4),
   }
 }
