@@ -7,7 +7,7 @@
  * erradas. Nada entra sem conferência: caso com número que não está na ficha é descartado, e quem decide o "grave" é o código.
  */
 const { chaveCredor, documentoNoNome, nomeCredor } = require('./pente-fino-portal')
-const { ORGAO_OU_FOLHA, UG_DE_FORA, sem } = require('./pente-fino-sinais')
+const { ORGAO_OU_FOLHA, UG_DE_FORA, sem, marcarGrave } = require('./pente-fino-sinais')
 const { pastaDoOrgao } = require('./pente-fino-pastas')
 
 /** Os 13 sinais aprovados pelo dono (23/12) e os 4 que só a leitura do tipo de despesa mostra. "tipo" segue o de pente-fino-sinais.js. */
@@ -192,9 +192,97 @@ function conferirResposta(resposta, lote, meses) {
     if (!texto || citados.some((x) => !nums.some((y) => Math.abs(x - y) <= Math.max(0.6, y * 0.01)))) { fora('número que não está na ficha'); continue }
     const fortes = sinais.filter((s) => !APOIO.has(s))
     const gritante = (sinais.includes('acima') && f.total >= 2 * valor) || (sinais.includes('indenizacao') && f.total >= 1e6) || (sinais.includes('exercicio_anterior') && f.anterior >= 5e6 && f.anterior >= f.total / 2)
-    casos.push({ chave: f.chave, k: f.k, credor: f.credor, pasta: f.pasta, orgao: Object.entries(f.ugs).sort((a, b) => b[1] - a[1])[0][0], valor: Math.round(f.total), nivel: c.nivel === 'grave' && fortes.length && (gritante || new Set(sinais.map((s) => GRUPO[s] || s)).size >= 2) ? 'grave' : 'atencao', sinais, motivo: curto(texto, 400), conferir: curto(c.conferir, 240) })
+    casos.push({ chave: f.chave, k: f.k, credor: f.credor, pasta: f.pasta, orgao: Object.entries(f.ugs).sort((a, b) => b[1] - a[1])[0][0], valor: Math.round(f.total), pagamentos: f.dias, meses: Object.fromEntries(Object.entries(f.mes).map(([m, v]) => [m, Math.round(v)])), nivel: c.nivel === 'grave' && fortes.length && (gritante || new Set(sinais.map((s) => GRUPO[s] || s)).size >= 2) ? 'grave' : 'atencao', sinais, motivo: curto(texto, 400), conferir: curto(c.conferir, 240) })
   }
   return { casos, normais, descartados }
 }
 
-module.exports = { SINAIS, MINIMO, POR_LOTE, montarFichas, textoDaFicha, emLotes, pedidoDoLote, conferirResposta }
+/* ---------- A leitura (uma chamada por lote) e a entrada dela na rodada ---------- */
+const API = 'https://generativelanguage.googleapis.com/v1beta/models'
+/** O modelo que melhor separou o grave do normal no teste de 23/12 (mais raciocínio custou 4 vezes mais e marcou grave demais). */
+const MODELO = 'gemini-3.8-flash:low'
+// dólar por 1 milhão de tokens [entrada, saída], ai.google.dev/gemini-api/docs/pricing; o do modelo usado já é o de janeiro de 2027
+const PRECOS = { 'gemini-3.5-flash-lite': [0.3, 2.5], 'gemini-3.8-flash': [1.5, 7.5] }
+const DOLAR = Number(process.env.IA_DOLAR || 6)
+/** De quantos em quantos dias a leitura completa é refeita; entre uma e outra, vale a última (o resto do pente-fino roda todo dia). */
+const DIAS = Number(process.env.ANALISE_DIAS || 7)
+/** Uma leitura nunca passa deste valor em reais. */
+const TETO = Number(process.env.TETO_REAIS || 25)
+
+async function chamar(modelo, metodo, corpo, { buscar = fetch } = {}) {
+  for (let k = 0; ; k++) {
+    const r = await buscar(`${API}/${modelo}:${metodo}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': process.env.GEMINI_CHAVE }, body: JSON.stringify(corpo), signal: AbortSignal.timeout(300e3) }).catch((e) => ({ ok: false, status: 0, json: async () => ({ error: { message: e.message } }) }))
+    const j = await r.json().catch(() => ({}))
+    if (r.ok) return j
+    if (k >= 4 || ![0, 429, 500, 503].includes(r.status)) throw new Error(`${r.status} ${String(j.error?.message || '').slice(0, 160)}`)
+    await new Promise((ok) => setTimeout(ok, 4000 * 2 ** k))
+  }
+}
+
+/** Lê todos os lotes, 16 ao mesmo tempo. O lote que falhar não derruba os outros: entra em "falhas". */
+async function lerFichas(fichas, meses, { pedido = MODELO, buscar = fetch } = {}) {
+  const [modelo, pensar] = pedido.split(':'), [pe, ps] = PRECOS[modelo], lotes = emLotes(fichas), t0 = Date.now()
+  const out = { casos: [], normais: [], descartados: {}, falhas: [], lotes: lotes.length, entrada: 0, saida: 0, reais: 0 }
+  let i = 0
+  await Promise.all(Array.from({ length: 16 }, async () => {
+    while (i < lotes.length) {
+      const lote = lotes[i++]
+      if (out.reais > TETO) { out.falhas.push('teto de gasto'); continue }
+      try {
+        const j = await chamar(modelo, 'generateContent', { contents: [{ role: 'user', parts: [{ text: pedidoDoLote(lote, meses) }] }], generationConfig: { maxOutputTokens: 32000, responseMimeType: 'application/json', ...(pensar ? { thinkingConfig: { thinkingLevel: pensar } } : {}) } }, { buscar })
+        const u = j.usageMetadata || {}, e = u.promptTokenCount || 0, s = (u.candidatesTokenCount || 0) + (u.thoughtsTokenCount || 0)
+        out.entrada += e; out.saida += s; out.reais += (e * pe + s * ps) / 1e6 * DOLAR
+        const r = conferirResposta(JSON.parse((j.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('')), lote, meses)
+        out.casos.push(...r.casos); out.normais.push(...r.normais)
+        for (const [k, n] of Object.entries(r.descartados)) out.descartados[k] = (out.descartados[k] || 0) + n
+      } catch (x) { out.falhas.push(String(x.message).slice(0, 120)) }
+    }
+  }))
+  return { ...out, segundos: Math.round((Date.now() - t0) / 1e3) }
+}
+
+/** "241319.3 mil" → "R$ 241,3 mi": a ficha fala em mil, a tela fala em reais. */
+function emReais(t) {
+  const valor = (mil) => (mil >= 999.5 ? `R$ ${(mil / 1e3).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mi` : `R$ ${Math.round(mil * 1e3).toLocaleString('pt-BR')}`)
+  return String(t || '').replace(/(?:R\$ ?)?(\d[\d.]*(?:,\d+)?) mil\b/g, (_, n) => valor(numeroBr(n)))
+    .replace(/\b(\d{4})-(\d\d)-(\d\d)\b/g, '$3/$2/$1').replace(/\b(\d{4})-(\d\d)\b/g, '$2/$1')
+    .replace(/\bDEA\b/g, 'despesas de anos anteriores').replace(/exercícios? anterior(es)?/gi, 'anos anteriores')
+}
+
+const NOME = { acima: 'Recebeu acima dos contratos', sem_contrato: 'Recebeu sem contrato encontrado', exercicio_anterior: 'Muito pago como dívida de anos anteriores', indenizacao: 'Pago por indenização', vencido: 'Recebendo com contrato vencido', antes: 'Recebeu antes do contrato', tipo_errado: 'Tipo de despesa não combina', ritmo: 'Pagamento fora do ritmo', picado: 'Pagamentos picados', repetido: 'Mesmo valor pago no mesmo dia', fatiado_empresas: 'Mesmo serviço dividido entre empresas', fechada: 'Empresa com CNPJ fechado ou punida', adiantado: 'Contrato quase todo pago antes da hora', dono: 'Empresas com sócio em comum', domina: 'Uma empresa domina o órgão', empresa: 'Empresa pequena ou nova para o contrato', fim_de_ano: 'Correria de fim de ano' }
+/** Do mais sério para o menos: o primeiro dá nome ao alerta. */
+const ORDEM = ['acima', 'exercicio_anterior', 'indenizacao', 'fechada', 'sem_contrato', 'vencido', 'antes', 'repetido', 'tipo_errado', 'ritmo', 'picado', 'fatiado_empresas', 'adiantado', 'dono', 'domina', 'empresa', 'fim_de_ano']
+
+/**
+ * Põe os casos da leitura na Mesa. A leitura SOMA: o alerta que já existia fica como está, inclusive quando ela achou normal (no teste
+ * ela deixou passar locadoras de veículos que as regras pegam). Empresa que já tem caso ganha o alerta nele; se não, entra um caso novo.
+ */
+function juntarAnalise(compras, casos, { sinais = new Map(), link = '', em = Date.now(), pasta }) {
+  const doPagamento = new Map(compras.filter((c) => c.origem === 'pagamentos').map((c) => [chaveCredor(c.fornecedor), c]))
+  let novos = 0, somados = 0
+  for (const c of casos || []) {
+    const p = pasta(c.orgao), principal = ORDEM.find((s) => c.sinais.includes(s)) || c.sinais[0]
+    const dia = new Date(em).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' })
+    const flag = { peso: c.nivel === 'grave' ? 35 : 20, nivel: c.nivel === 'grave' ? 'grave' : 'atencao', nome: NOME[principal], texto: `${emReais(c.motivo)}${c.conferir ? ` O que conferir: ${emReais(c.conferir)}` : ''} (${curto(p.nome, 60)}, leitura de ${dia})` }
+    const ja = doPagamento.get(c.k)
+    if (ja && ja.sec === p.chave) { ja.extra = [...(ja.extra || []).filter((f) => f.nome !== flag.nome || f.nivel === 'grave'), ...((ja.extra || []).some((f) => f.nome === flag.nome && f.nivel === 'grave') ? [] : [flag])]; somados++; continue }
+    const extra = [flag, ...(ja ? [] : ((sinais.get(c.k) || {}).flags || []).map((f) => ({ ...f })))]
+    compras.push({ id: `analise-${c.chave}`.replace(/[^\p{L}\p{N}]+/gu, '-').slice(0, 120), origem: 'pagamentos', pagamentos: c.pagamentos || 0, orgaos: [{ nome: curto(c.orgao, 80), valor: c.valor }], n_orgaos: 1, meses: c.meses || {}, sec: p.chave, sec_nome: p.nome, area: p.area,
+      objeto: `Pagamentos a ${curto(c.credor, 100)}`, mod: 0, modalidade: 'Pagamentos (desde dez/2025)', amparo: '', estimado: c.valor, homologado: c.valor, dia: new Date(em).toISOString().slice(0, 10), srp: false, link, fornecedor: curto(c.credor, 120), extra: marcarGrave(extra) })
+    novos++
+  }
+  return { novos, somados }
+}
+
+/** Na rodada: refaz a leitura quando a última venceu e guarda; senão, devolve a guardada. Sem chave ou com falha demais, fica a última boa. */
+async function leituraDaRodada({ guardada, dados, agora = Date.now(), buscar = fetch, dias = DIAS }) {
+  const boa = guardada && Array.isArray(guardada.casos) ? guardada : null
+  if (!process.env.GEMINI_CHAVE || (boa && agora - boa.em < (dias - 0.5) * 864e5)) return { leitura: boa, nova: false }
+  const { fichas, meses } = montarFichas(dados)
+  if (!fichas.length) return { leitura: boa, nova: false }
+  const r = await lerFichas(fichas, meses, { buscar })
+  if (r.falhas.length > r.lotes * 0.1) return { leitura: boa, nova: false, erro: `${r.falhas.length} de ${r.lotes} partes falharam (${r.falhas[0]})`, reais: r.reais }
+  return { leitura: { em: agora, casos: r.casos, fichas: fichas.length, reais: Math.round(r.reais * 100) / 100, segundos: r.segundos }, nova: true }
+}
+
+module.exports = { SINAIS, NOME, ORDEM, MINIMO, POR_LOTE, MODELO, PRECOS, DOLAR, DIAS, chamar, montarFichas, textoDaFicha, emLotes, pedidoDoLote, conferirResposta, lerFichas, emReais, juntarAnalise, leituraDaRodada }

@@ -18,41 +18,12 @@ on:
         description: 'Não roda o pente-fino: só confere a última rodada e mostra quantos casos cada aba tem'
         type: boolean
         default: false
-      analise:
-        description: 'Análise completa (custo e tempo): "medir" só conta; "rodar CLIENTE AREA" lê as fichas. Não muda nada no app'
-        type: string
-        default: ''
-      modelos:
-        description: 'Modelos da análise completa, separados por vírgula'
-        type: string
-        default: 'gemini-3.5-flash-lite'
 permissions:
   contents: read
 concurrency:
-  group: pente-fino${{ inputs.analise != '' && '-analise' || '' }}
+  group: pente-fino
 jobs:
-  # dono 23/12: "veja quanto custa uma rodada de análise com a IA e quanto tempo demora" (functions/pente-fino-ia.js)
-  analise:
-    if: ${{ inputs.analise != '' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v4
-        with: { sparse-checkout: functions }
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - run: npm install --omit=dev --no-audit --no-fund --loglevel=error
-        working-directory: functions
-      - name: Rodar a análise
-        working-directory: functions
-        run: node pente-fino-ia-rodar.js $ANALISE && { cat resultado.txt 2>/dev/null || true; }
-        env:
-          ANALISE: ${{ inputs.analise }}
-          ANALISE_MODELOS: ${{ inputs.modelos }}
-          FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
-          GEMINI_CHAVE: ${{ secrets.GEMINI_CHAVE }}
   pedir:
-    if: ${{ inputs.analise == '' }}
     runs-on: ubuntu-latest
     # 22/12: espera o job de São Paulo terminar e confere se o portal de cada cliente abriu (avisa o dono na hora)
     timeout-minutes: 80
@@ -68,6 +39,12 @@ jobs:
       - uses: google-github-actions/setup-gcloud@v2
       - name: Marcar o começo da rodada
         run: echo "DESDE=$(( $(date +%s%3N) - ${{ inputs.so_conferir && 86400000 || 0 }} ))" >> "$GITHUB_ENV"
+      # a leitura completa das empresas (functions/pente-fino-ia.js) precisa da chave dentro do job; fica guardada para as rodadas do dia
+      - name: Dar a chave da leitura completa ao job
+        if: ${{ !inputs.so_conferir && !inputs.amostra }}
+        run: gcloud run jobs update coleta-dados-sp --region=southamerica-east1 --project=timeoperacao-eb6d2 -q --update-env-vars="GEMINI_CHAVE=$GEMINI_CHAVE" >/dev/null
+        env:
+          GEMINI_CHAVE: ${{ secrets.GEMINI_CHAVE }}
       - name: Pedir o pente-fino ao Google de São Paulo
         if: ${{ !inputs.so_conferir }}
         run: |

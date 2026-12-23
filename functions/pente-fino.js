@@ -495,8 +495,10 @@ async function coletarPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agora
   // despesa, pagamentos por empresa e subelemento, contratações diretas, usos de ata e o objeto dos contratos). Roda sobre tudo
   // o que está guardado desde dez/2025 a cada rodada (rever o passado). Cada caso fica numa aba só (pente-fino-filtro.js).
   let filtro = null
+  let tiposPorEmpresa = {}
   try {
     const lf = await entradaPc.leituraDoFiltro(db, inst)
+    tiposPorEmpresa = (lf && lf.itens) || {}
     // compra fora da escala (dono 22/12: "30 mil rosas por R$ 1 milhão"; "Segue assim"): os itens do PNCP deste cliente,
     // comparados com os de todos os clientes (pentefino_referencia), e o que foi pago à empresa vencedora (portal_pagos)
     const proprios = filtroMod.itensDoPncp(compras, vencedores, chave)
@@ -522,6 +524,21 @@ async function coletarPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agora
     const n = juntarSinaisDasEmpresas([...lista, ...doPortal.compras], empresasMod.sinaisDasEmpresas(contratadas, ce.empresas))
     console.log(`[pente_fino] cadastro das empresas de ${lugar.nome}: ${ce.lidos} lidas agora, ${ce.guardadas} guardadas, ${ce.nao_abriram} não abriram, ${n} sinais`)
   } catch (x) { console.log(`[pente_fino] cadastro das empresas de ${lugar.nome} não rodou: ${curto(x.message, 160)}`) }
+  // 3f) leitura completa (dono 23/12: os gastos da saúde do Estado têm "muita coisa errada e não tá pegando"): uma vez por semana, todas
+  // as empresas de cada pasta são comparadas entre si com os 13 sinais e a despesa de anos anteriores. Ela só soma casos (pente-fino-ia.js)
+  try {
+    const analise = require('./pente-fino-ia')
+    const ditos = new Map()
+    for (const c of doPortal.compras) { const k = portal.chaveCredor(c.fornecedor); if (k && (c.extra || []).length) ditos.set(k, [...(ditos.get(k) || []), ...c.extra.map((f) => `${f.nome}: ${f.texto}`)].slice(0, 4)) }
+    const r = await analise.leituraDaRodada({ guardada: (await db.ref(`pentefino_analise/${inst}`).get()).val(), agora, buscar,
+      dados: { pagos: ptUso.pagos || {}, itens: tiposPorEmpresa, contratos: [...(ptUso.contratos || []), ...(ptUso.antigos || [])], sinais: ditos } })
+    if (r.nova) await db.ref(`pentefino_analise/${inst}`).set(JSON.parse(JSON.stringify(r.leitura)))
+    if (r.erro) console.log(`[pente_fino] leitura completa de ${lugar.nome} ficou a anterior: ${r.erro}`)
+    if (r.leitura) {
+      const n = analise.juntarAnalise(doPortal.compras, r.leitura.casos, { sinais: (sinais && sinais.empresas) || new Map(), link: ptUso.link, em: r.leitura.em, pasta: (org) => secretariaDe({ unidadeOrgao: { nomeUnidade: org }, orgaoEntidade: { razaoSocial: org } }) })
+      console.log(`[pente_fino] leitura completa de ${lugar.nome}: ${r.nova ? `nova, ${r.leitura.fichas} empresas em ${r.leitura.segundos} s, R$ ${r.leitura.reais}` : 'a da semana'}, ${r.leitura.casos.length} casos (${r.leitura.casos.filter((c) => c.nivel === 'grave').length} graves), ${n.novos} entraram e ${n.somados} somaram num caso que já existia`)
+    }
+  } catch (x) { console.log(`[pente_fino] leitura completa de ${lugar.nome} não rodou: ${curto(x.message, 160)}`) }
   // 4) empresas punidas (CEIS e CNEP do dia), só dos CNPJs que venceram
   const cnpjs = new Set(Object.values({ ...vencedores, ...doPortal.vencedores }).flatMap((v) => (v.res || []).map((r) => r.cnpj)))
   const sancoes = {}
