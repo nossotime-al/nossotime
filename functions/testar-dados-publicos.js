@@ -4490,7 +4490,7 @@ teste('robô do computador: a cada 2 horas os meses recentes, uma vez por dia o 
 })
 
 /* ---------- 23/12 (dono: "Coloque no app os dados novos e coloque na coleta por SP"): varredura de fontes oficiais */
-const NOVAS_23 = { denguebairros: 'dengue_bairros', samu: 'sesau_samu_violencia', gastoaluno: 'siope_indicadores', atendsuas: 'suas_atendimentos', armas: 'sinarm_armas', acidentes: 'renaest_acidentes', bairros: 'bairros_populacao' }
+const NOVAS_23 = { denguebairros: 'dengue_bairros', samu: 'sesau_samu_violencia', gastoaluno: 'siope_indicadores', atendsuas: 'suas_atendimentos', armas: 'sinarm_armas', acidentes: 'renaest_acidentes', leiseca: 'lei_seca', bairros: 'bairros_populacao' }
 const MCZ = { tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' }, ALA = { tipo: 'estado', codigo: '27', nome: 'Alagoas', uf: 'AL' }
 const bloco = (d, re) => d.blocos.find((b) => re.test(b.titulo || ''))
 teste('Varredura 23/12: cada fonte nova está na coleta de São Paulo, na análise, na tela e na conferência; arquivo grande não derruba o resto', async () => {
@@ -4514,6 +4514,16 @@ teste('Varredura 23/12: armas da Polícia Federal só com meses fechados, contra
   assert.ok(d.valor === 8 && d.periodo_rotulo === 'janeiro a novembro de 2026' && d.blocos[0].kpis[0].r === 'armas registradas, 20% a menos que em 2025', JSON.stringify(d.blocos[0]))
   assert.strictEqual(d.blocos[0].kpis[2].v, '8', 'ocorrência sem tipo (carga antiga) fica fora')
   assert.strictEqual((await m.coletarSinarm(ALA, { agora: new Date('2026-12-23T12:00:00Z') })).valor, 17)
+})
+teste('Segunda leva 23/12: Lei Seca lê a aba do ano, não deixa aba nova copiada pela metade apagar mês lido e soma recusa, multa e prisão', async () => {
+  const m = require('./lei-seca'); require('./painel-oficial').esquecer()
+  const cab = '"Ano","Mês","Ações Lei Seca","Veículos Abordados","Testes de Alcoolemia Realizados","Recusas ao teste de alcoolemia","ADM (nível etílico","Prisões em flagrante","Veículos removidos aos pátios\n","CNHs","CRLVs","Situações","Infrações de Trânsito"'
+  const jan = '"2024","Jan ","20","2.773","2.843","35","14","16","108","2","0","96","404"', aba = (n, g) => `items.push({name: "${n}", pageUrl: "x", gid: "${g}"})`
+  m._paraTeste({ texto: async (u) => (/htmlview/.test(u) ? aba('MENSAL 2024', 1) + aba('2024', 2) + aba('2025', 3) : /gid=2$/.test(u) ? [cab, jan, '"2024","Mar","42","2121","2322","31","20","13","200","1","0","64","833"', '"","Total","62","1","1","1","1","1","1","1","1","1","1"'].join('\n') : [cab, jan.replace('"35"', '"999"'), '"2024","Nov","","","","","","","","","","",""'].join('\n')) })
+  const d = await m.coletarLeiSeca(MCZ)
+  assert.ok(d.valor === 129 && d.ano === 2024 && d.periodo_rotulo === 'janeiro a março de 2024, estado inteiro' && d.blocos[0].kpis[0].v === '5.165', JSON.stringify(d))
+  assert.deepStrictEqual(bloco(d, /MÊS A MÊS/).barras.map((x) => [x.nome, x.n]), [['Janeiro', 65], ['Março', 64]])
+  assert.ok((await m.coletarLeiSeca({ ...MCZ, uf: 'PE' })).so_outro)
 })
 teste('Varredura 23/12: CRAS, CREAS e Centro POP só do estado certo (população 27xxxx de outra cidade não entra), acompanhamento em média por mês', async () => {
   const m = require('./suas-atendimentos'); require('./painel-oficial').esquecer()
