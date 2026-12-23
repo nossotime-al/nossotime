@@ -883,7 +883,7 @@ function ForaDaCurva({ d }: { d: PenteFinoDados }) {
   const pos = lista.findIndex((c) => c.id === sel)
   const atual = pos >= 0 ? lista[pos] : null
   const ir = (k: number) => { const n = lista[Math.max(0, Math.min(lista.length - 1, pos + k))]; if (n) setSel(n.id) }
-  if (!todos.length) return <section className="pf-cc"><Cabecalho titulo="Fora da curva" linha={linhaBase(d)} /><div className="pf-cart pf-cc-vazio"><Icone n="relogio" t={26} /><p>O robô ainda não trouxe os pagamentos mês a mês do portal.</p></div></section>
+  if (!todos.length) return <section className="pf-cc"><Cabecalho titulo="Fora da curva" linha={linhaBase(d)} /><div className="pf-cart pf-cc-vazio"><Icone n="relogio" t={26} /><p>{d.quem === 'pasta' && d.curva ? 'Nenhum pagamento fora da curva na sua pasta. O robô confere de novo na próxima rodada.' : 'O robô ainda não trouxe os pagamentos mês a mês do portal.'}</p></div></section>
   const cartoes = (l: Curva[]) => (
     <div className="pf-cc-grade">
       {l.map((c) => <article key={c.id} className={'pf-cc-c ' + c.nivel + (atual?.id === c.id ? ' on' : '')}>
@@ -961,7 +961,7 @@ function Absurdos({ d, irMesa }: { d: PenteFinoDados; irMesa: (f: Foco) => void 
   const pos = lista.findIndex((a) => a.id === sel)
   const atual = pos >= 0 ? lista[pos] : null
   const ir = (k: number) => { const n = lista[Math.max(0, Math.min(lista.length - 1, pos + k))]; if (n) setSel(n.id) }
-  if (!todos.length) return <section className="pf-cc"><Cabecalho titulo="Gastos absurdos" linha={linhaBase(d)} /><div className="pf-cart pf-cc-vazio"><Icone n="olho" t={26} /><p>Nenhum gasto absurdo achado até agora. O robô confere de novo na próxima rodada.</p></div></section>
+  if (!todos.length) return <section className="pf-cc"><Cabecalho titulo="Gastos absurdos" linha={linhaBase(d)} /><div className="pf-cart pf-cc-vazio"><Icone n="olho" t={26} /><p>Nenhum gasto absurdo achado {d.quem === 'pasta' ? 'na sua pasta ' : ''}até agora. O robô confere de novo na próxima rodada.</p></div></section>
   const total = visiveis.reduce((t, a) => t + a.v, 0)
   return (
     <section className="pf-cc pf-ab">
