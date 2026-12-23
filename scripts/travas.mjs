@@ -1698,6 +1698,19 @@ await import('../src/chamada/trava.mjs')
     && /\.dock\.seis a:not\(\.central\)/.test(css))
 }
 
+// 23/12 (dono: "Na opção de celular, não quero esse botão de secretarias aí... e nenhum outro perfil"): no celular a barra de baixo
+// não tem Secretarias, em perfil nenhum e nas três aparências; o atalho para as secretarias segue no menu, também no celular.
+{
+  const app = semComentario(ler('src/App.tsx'))
+  const dock = (app.match(/<nav className=\{'dock'[\s\S]*?<\/nav>/) ?? [''])[0]
+  const comSec = dock.split('\n').filter((l) => /'Secretarias'|#prefeitura/.test(l))
+  const menu = (app.match(/className="menu-painel"[\s\S]*?<\/div>/) ?? [''])[0]
+  trava('Celular: a barra de baixo não mostra Secretarias em nenhum perfil (segue no menu)', comSec.length === 1 && /!noCelularAgora && modoPrefeitura && aba\('prefeitura'/.test(comSec[0])
+    && /<nav className=\{'dock' \+ \(ehGabinetePrefeito\(eu\.tipo\) && modoPrefeitura && !noCelularAgora \? ' seis'/.test(app)
+    && /const noCelularAgora = useDispositivo\(\) === 'celular'/.test(app)
+    && /\{modoPrefeitura && <a href="#prefeitura" className="menu-item">/.test(menu))
+}
+
 // Dono 21/12 (20h40): o robô do pente-fino roda sozinho 3 vezes por dia (6h, 13h e 20h de Maceió), sem rotina do Claude.
 // 22/12 ("A coleta das 6h rodou certinho hoje?"): o horário do GitHub pulou todas; quem dispara é a rotina do Google, que
 // roda toda hora, e ela confere os portais uma hora depois. O GitHub não pode voltar a ter horário (rodaria em dobro).
