@@ -4230,6 +4230,14 @@ teste('pente-fino: sinais de coisa errada (dono 23/12): atraso descontado, repet
     pf.mandar({ get: () => 'gzip, br' }, rs, { a: 1 })
     ok(z['Content-Encoding'] === 'gzip' && JSON.parse(require('zlib').gunzipSync(z.b)).a === 1, 'resposta grande vai comprimida')
     pf.mandar({ get: () => '' }, rs, { a: 2 }); ok(z.j.a === 2, 'quem não aceita comprimido recebe normal') }
+  // capa (dono 23/12, modelo A): contratado e pago separados, sem somar o mesmo dinheiro duas vezes
+  { const din = pt.dinheiroDoPortal({ contratos: [K(1, 'A LTDA', '2026-01-01', '2027-01-01', 5 * M), K(2, 'B LTDA', '2024-01-01', '2027-01-01', 3 * M, 'SECRETARIA MUNICIPAL DE EDUCACAO'), K(3, 'ERRO LTDA', '2026-01-01', '2027-01-01', 2e9), K(4, 'C LTDA', '2026-01-01', '2027-01-01', M, 'CAMARA MUNICIPAL')],
+      pagos: monta(serie('A LTDA', [M, M]), serie('FOLHA DE PAGAMENTO', [4 * M]), serie('B LTDA', [M], 'SECRETARIA MUNICIPAL DE EDUCACAO')) })
+    ok(din.contratado.valor === 8 * M && din.contratado.n === 3 && din.contratado.fora === 1 && din.contratado.novos_valor === 5 * M, 'contratado: sem a Câmara e sem o erro de cadastro de R$ 2 bi')
+    ok(din.pago.valor === 7 * M && din.pago.empresas === 3 * M && din.pago.orgaos === 4 * M, 'pago: empresas de um lado, folha e órgãos do outro')
+    const pfd = { itens: [], dinheiro: din, lugar }, chefe = pf.recortar(pfd, null), edu = pf.recortar(pfd, 'educacao')
+    ok(!('areas' in chefe.dinheiro) && edu.dinheiro.contratado.valor === 3 * M && edu.dinheiro.pago.valor === M && !JSON.stringify(edu).includes('saude'), 'a pasta recebe só o dinheiro dela')
+    ok(pf.recortar({ itens: [], lugar }, 'saude').dinheiro === null && pt.dinheiroDoPortal({}) === null, 'sem dado novo, a capa antiga continua') }
   // cadastro da empresa
   { const boa = '11111111000191', ruins = Array.from({ length: 5 }, (_, i) => `9999999${i}000100`)
     const busca = (st) => async (u) => ({ ok: u.endsWith(boa), status: u.endsWith(boa) ? 200 : st, json: async () => ({ razao_social: 'BOA', qsa: [] }) })

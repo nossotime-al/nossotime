@@ -65,7 +65,10 @@ type Absurdo = { id?: string; regra: 'luxo' | 'funcao' | 'preco' | 'quantidade' 
   // peso do gasto no órgão (dono 22/12): os sinais somados e as empresas que mais receberam
   sinais?: number; motivos?: string[]; empresas?: [string, number][] }
 type Vigia = { nome: string; link: string; ok: boolean; tentado_em: number; lido_em?: number; contratos?: number; meses_pagos?: number; erro?: string; fechado_desde?: number; aviso?: string; parcial?: boolean; leitura?: Leitura }
+/** Contratado e pago separados (dono 23/12, modelo A da capa): o mesmo dinheiro nunca é somado duas vezes. */
+export type Dinheiro = { contratado: { n: number; valor: number; novos: number; novos_valor: number; fora?: number }; pago: { n: number; valor: number; empresas: number; orgaos: number } }
 export type PenteFinoDados = {
+  dinheiro?: Dinheiro | null
   vazio?: boolean; quem: 'topo' | 'pasta'; area: string | null
   lugar: { tipo: 'estado' | 'municipio'; nome: string; uf: string }
   resumo: { compras: number; valor: number; graves: number; atencao: number; sem_alerta: number; valor_graves: number; pode_esperar: { n: number; valor: number; daria: Eq[] }; por_alerta: { nome: string; n: number; valor: number }[]; secretarias: { sec: string; nome: string; n: number; valor: number; graves: number; alertas: number }[] }
@@ -268,7 +271,7 @@ export function PaginaPente({ d, abaInicial = 'capa', enviar }: { d: PenteFinoDa
         {apresentar('pf-tr-b pf-tr-apres')}
       </nav>
       <main className="pf-pagina">
-        {aba === 'capa' && <Capa d={d} ir={setAba} irMesa={irMesa} irFonte={irFonte} />}
+        {aba === 'capa' && <Capa d={d} ir={setAba} irMesa={irMesa} irFonte={irFonte} irAbsurdos={() => setAba('absurdos')} />}
         {aba === 'mesa' && <Mesa key={foco.n ?? 0} d={d} foco={foco} irMesa={irMesa} irAbsurdos={() => setAba('absurdos')} />}
         {aba === 'gastos' && <ForaDaCurva d={d} />}
         {aba === 'absurdos' && <Absurdos d={d} irMesa={irMesa} />}
@@ -314,9 +317,45 @@ function Portao({ abrir, erro, nomeOrg }: { abrir: () => void; erro: string; nom
 }
 
 /* ---------- Capa (modelo A) ---------- */
-type Foco = { filtro?: 'todos' | 'grave' | 'atencao'; sec?: string; alerta?: string; busca?: string; n?: number }
+type Foco = { filtro?: 'todos' | 'grave' | 'atencao' | 'pagamentos'; sec?: string; alerta?: string; busca?: string; n?: number }
 
-function Capa({ d, ir, irMesa, irFonte }: { d: PenteFinoDados; ir: (a: 'mesa') => void; irMesa: (f: Foco) => void; irFonte: (f: Fonte) => void }) {
+/** Casos da Mesa de um lado (contratos ou pagamentos), com os mesmos números das abas: desde dez/2025, e os gritantes em Gastos absurdos. */
+export function casosDoLado(d: Pick<PenteFinoDados, 'itens' | 'curva'>, origem: 'portal' | 'pagamentos') {
+  const l = d.itens.filter((i) => i.origem === origem && i.flags.length)
+  const n = (f: (i: Item) => boolean) => l.filter(f).length
+  const naMesa = (i: Item) => !i.absurdo && noPeriodo(i, INICIO_PENTE, hojeIso()) != null
+  return { graves: n((i) => i.nivel === 'grave' && naMesa(i)), atencao: n((i) => i.nivel === 'atencao' && naMesa(i)),
+    absurdos: n((i) => Boolean(i.absurdo)) + (origem === 'pagamentos' ? (d.curva?.itens ?? []).filter((c) => c.absurdo).length : 0) }
+}
+function DoisQuadros({ d, v, irMesa, irAbsurdos }: { d: PenteFinoDados; v: Dinheiro; irMesa: (f: Foco) => void; irAbsurdos: () => void }) {
+  const { contratado: c, pago: p } = v
+  const antes = c.n - c.novos - (c.fora ?? 0)
+  const lados = [
+    { k: 'Contratado', valor: c.valor, sub: c.n ? `${num(c.n)} ${c.n === 1 ? 'contrato publicado' : 'contratos publicados'}` : 'Nenhum contrato publicado no portal', casos: casosDoLado(d, 'portal'),
+      linhas: [[`Assinado desde dez/2025 (${num(c.novos)})`, c.novos_valor], [`Assinado antes ou sem data (${num(antes)})`, c.valor - c.novos_valor]] as [string, number][] },
+    { k: 'Pago', valor: p.valor, sub: `${num(p.n)} pagamentos desde dez/2025`, casos: casosDoLado(d, 'pagamentos'),
+      linhas: [['Empresas e entidades', p.empresas], ['Folha, previdência, bancos e outros órgãos', p.orgaos]] as [string, number][] },
+  ]
+  return (
+    <>
+      <div className="pf-dois">
+        {lados.map(({ k, valor, sub, casos, linhas }) => <div key={k} className="pf-cart pf-lado">
+          <span className="pf-kick">{k}</span>
+          <b className="pf-big">{reais(valor)}</b>
+          <p className="pf-sub">{sub}</p>
+          <div className="pf-medidor">
+            {casos.graves > 0 && <button type="button" className="grave pf-clique" onClick={() => irMesa({ filtro: 'grave' })}><b>{num(casos.graves)}</b><span>{casos.graves === 1 ? 'grave' : 'graves'}</span></button>}
+            {casos.absurdos > 0 && <button type="button" className="grave pf-clique" onClick={irAbsurdos}><b>{num(casos.absurdos)}</b><span>{casos.absurdos === 1 ? 'absurdo' : 'absurdos'}</span></button>}
+            <button type="button" className="atencao pf-clique" onClick={() => irMesa({ filtro: k === 'Pago' ? 'pagamentos' : 'atencao' })}><b>{num(casos.atencao)}</b><span>de olho</span></button>
+          </div>
+          {linhas.map(([n, x]) => <div key={n} className="pf-lado-l"><span>{n}</span><b>{reais(x)}</b></div>)}
+        </div>)}
+      </div>
+      <p className="pf-dois-nota">Contratado é o que foi combinado. Pago é o que já saiu do caixa. <b>Os dois não se somam.</b></p>
+    </>
+  )
+}
+function Capa({ d, ir, irMesa, irFonte, irAbsurdos }: { irAbsurdos: () => void; d: PenteFinoDados; ir: (a: 'mesa') => void; irMesa: (f: Foco) => void; irFonte: (f: Fonte) => void }) {
   const r = d.resumo
   const total = Math.max(1, r.compras)
   const topSec = r.secretarias.slice(0, 6)
@@ -325,8 +364,9 @@ function Capa({ d, ir, irMesa, irFonte }: { d: PenteFinoDados; ir: (a: 'mesa') =
   return (
     <section className="pf-capa">
       <Cabecalho titulo="Pente-fino dos contratos e gastos" linha={linhaBase(d)} />
-      <div className="pf-hero pf-cart">
-        <div>
+      {d.dinheiro && <DoisQuadros d={d} v={d.dinheiro} irMesa={irMesa} irAbsurdos={irAbsurdos} />}
+      <div className={'pf-hero pf-cart' + (d.dinheiro ? ' so' : '')}>
+        {!d.dinheiro && <div>
           <span className="pf-kick">O que o robô conferiu</span>
           <button type="button" className="pf-clique pf-big" onClick={() => irMesa({})} title="Ver na mesa de investigação">{num(r.compras)}</button>
           <p className="pf-sub">compras, contratos e pagamentos · {reais(r.valor)}</p>
@@ -337,7 +377,7 @@ function Capa({ d, ir, irMesa, irFonte }: { d: PenteFinoDados; ir: (a: 'mesa') =
           </div>
           <div className="pf-barra" aria-hidden="true"><i className="grave" style={{ width: `${(r.graves / total) * 100}%` }} /><i className="atencao" style={{ width: `${(r.atencao / total) * 100}%` }} /><i className="ok" style={{ flex: 1 }} /></div>
           <button className="pf-btn" onClick={() => ir('mesa')}>Abrir a mesa de investigação<Icone n="seta" t={16} /></button>
-        </div>
+        </div>}
         <div className="pf-esperar">
           <span className="pf-kick ouro">Dinheiro que pode esperar</span>
           <b className="pf-big ouro">{reais(r.pode_esperar.valor)}</b>
@@ -1196,7 +1236,7 @@ function Apresentacao({ d, fechar }: { d: PenteFinoDados; fechar: () => void }) 
   const graves = d.itens.filter((i) => i.nivel === 'grave').sort((a, b) => peso(b) - peso(a)).slice(0, 5)
   const gastos = (d.gastos?.itens ?? []).filter((g) => g.sinais.length).slice(0, 3)
   const slides: { kick: string; tit: string; corpo: ReactNode }[] = [
-    { kick: 'Pente-fino · ' + d.lugar.nome, tit: `${num(r.compras)} compras conferidas, ${reais(r.valor)}`, corpo: <div className="pf-s-cols"><div className="pf-s-card grave"><b>{num(r.graves)}</b><span>graves</span></div><div className="pf-s-card atencao"><b>{num(r.atencao)}</b><span>de olho</span></div><div className="pf-s-card ok"><b>{num(r.sem_alerta)}</b><span>sem alerta</span></div></div> },
+    { kick: 'Pente-fino · ' + d.lugar.nome, tit: d.dinheiro ? `${reais(d.dinheiro.contratado.valor)} contratados e ${reais(d.dinheiro.pago.valor)} pagos` : `${num(r.compras)} compras conferidas, ${reais(r.valor)}`, corpo: <div className="pf-s-cols"><div className="pf-s-card grave"><b>{num(r.graves)}</b><span>graves</span></div><div className="pf-s-card atencao"><b>{num(r.atencao)}</b><span>de olho</span></div><div className="pf-s-card ok"><b>{num(r.sem_alerta)}</b><span>sem alerta</span></div></div> },
     { kick: 'Dinheiro que pode esperar', tit: `${reais(r.pode_esperar.valor)} em shows, festas, patrocínios e publicidade`, corpo: <><p className="pf-s-sub">Com esse dinheiro, sem criar gasto fixo novo, daria para:</p><Eqs l={r.pode_esperar.daria} grande /></> },
     ...graves.map((i, k) => ({ kick: `Caso grave ${k + 1} de ${graves.length} · ${nomeOrgao(i.sec_nome)}`, tit: frase(i.objeto).slice(0, 140), corpo: <div className="pf-s-caso"><div><Nota v={i.risco} nivel={i.nivel} g /><b className="pf-s-valor">{reais(i.valor)}</b></div><ul>{i.flags.map((f) => <li key={f.nome}><b>{f.nome}.</b> {f.texto}</li>)}</ul></div> })),
     ...(gastos.length ? [{ kick: `Gastos fora da curva · ${d.gastos!.ano}`, tit: `Comparado com ${d.gastos!.grupo}`, corpo: <div className="pf-s-cols">{gastos.map((g) => <div key={g.elemento} className={'pf-s-card ' + g.nivel}><span>{g.nome}</span><b>{reais(g.valor)}</b><small>{g.sinais.join(' · ')}</small></div>)}</div> }] : []),
