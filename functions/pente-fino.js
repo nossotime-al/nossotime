@@ -36,6 +36,7 @@ const entradaPc = require('./pente-fino-entrada')
 const tce = require('./pente-fino-tce')
 const filtroMod = require('./pente-fino-filtro')
 const curvaMod = require('./pente-fino-curva')
+const pastasMod = require('./pente-fino-pastas')
 const sinaisMod = require('./pente-fino-sinais')
 const empresasMod = require('./pente-fino-empresas')
 
@@ -354,16 +355,23 @@ function resumir(itens, lugar = null) {
   }
 }
 
-/** Só o que o cargo pode ver: topo vê tudo; secretário só a pasta dele (area). */
-function recortar(pf, area) {
+/** Só o que o cargo pode ver: topo vê tudo; secretário só a pasta dele (area; sem área conhecida, o nome da secretaria). */
+function recortar(pf, area, nome = '') {
   if (!pf || !Array.isArray(pf.itens)) return pf
   // contratado e pago: o chefe recebe o total; a pasta, só a parte dela (nunca a das outras)
   const { areas, ...total } = pf.dinheiro || {}
-  if (area === null) return pf.dinheiro ? { ...pf, dinheiro: total } : pf
+  const { curva_pastas: pastas, ...resto } = pf
+  if (area === null) return pf.dinheiro ? { ...resto, dinheiro: total } : resto
+  const minha = pastasMod.daPasta({ area, nome })
+  const lista = (l) => (Array.isArray(l) ? l : Object.values(l || {})).filter(Boolean)
   // 22/12 (Saúde de Maceió pelo Time ADM não abria): o banco não guarda lista vazia, então item sem alerta chega sem "flags"
-  const itens = pf.itens.filter((i) => i && i.area === area).map((i) => ({ ...i, flags: Array.isArray(i.flags) ? i.flags : [] }))
+  const itens = pf.itens.filter((i) => i && minha(i.sec_nome, i.area)).map((i) => ({ ...i, flags: Array.isArray(i.flags) ? i.flags : [] }))
+  // dono 23/12 ("Sim"): o secretário vê o Fora da curva (conta feita só com os pagamentos da pasta) e os Gastos absurdos da pasta dele
+  const doOrgao = (x) => minha(x.orgao, pastasMod.pastaDoOrgao(x.orgao).area)
+  const curva = pastas ? { itens: Object.values(pastas).filter((p) => p && minha(p.nome, p.area)).flatMap((p) => lista(p.itens)), fonte: (pf.curva && pf.curva.fonte) || '' } : null
+  const filtro = pf.filtro ? { curva: lista(pf.filtro.curva).filter(doOrgao), absurdos: lista(pf.filtro.absurdos).filter(doOrgao) } : null
   // os gastos por tipo são do governo ou da prefeitura inteira: o secretário não vê (regra do dono: só a pasta dele)
-  return { ...pf, itens, resumo: resumir(itens, pf.lugar || null), dinheiro: (areas || {})[area] || null, gastos: null, filtro: null, curva: null, sem_regra: null, recorte: area } // robô de filtro, fora da curva e sem regra: do governo inteiro, só o chefe
+  return { ...resto, itens, resumo: resumir(itens, pf.lugar || null), dinheiro: dinheiroDaPasta(areas, area, minha), gastos: null, filtro, curva, sem_regra: null, recorte: area } // balanço e lista sem regra: do governo inteiro, só o chefe
 }
 
 /** Contratos com o CNPJ da empresa (vencedores do PNCP e o CNPJ escrito no contrato do portal). */
@@ -551,6 +559,12 @@ async function coletarPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agora
     const fc = curvaMod.foraDaCurva(ptUso.pagos || {}, dePagamentos, lugar, { agora, antes, sinais })
     curva = { ...fc, itens: curvaMod.marcarCalendario(fc.itens, pertoDaEleicao) }
   } catch (x) { console.log(`[pente_fino] fora da curva de ${lugar.nome} não rodou: ${curto(x.message, 160)}`) }
+  // o mesmo Fora da curva refeito para cada pasta, só com os pagamentos dela (é o que o secretário recebe)
+  let curvaPastas = null
+  try {
+    curvaPastas = pastasMod.curvaDasPastas({ pagos: ptUso.pagos || {}, antes, itensMesa: comAlerta.filter((i) => i.origem === 'pagamentos'), lugar, agora }, (l) => { const r = curvaMod.marcarCalendario(l, pertoDaEleicao); filtroMod.codigosUnicos(r); return r })
+    console.log(`[pente_fino] fora da curva por pasta de ${lugar.nome}: ${Object.values(curvaPastas).reduce((t, p) => t + p.itens.length, 0)} casos em ${Object.keys(curvaPastas).length} pastas`)
+  } catch (x) { console.log(`[pente_fino] fora da curva por pasta de ${lugar.nome} não rodou: ${curto(x.message, 160)}`) }
   let semRegra = null
   if (filtro) {
     filtro.curva = curvaMod.marcarCalendario(filtro.curva, pertoDaEleicao)
@@ -567,7 +581,7 @@ async function coletarPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agora
     fonte: `Portal Nacional de Contratações Públicas (PNCP), CGU (CEIS e CNEP), Tesouro Nacional (Siconfi)${vigia ? ' e ' + vigia.nome : ''}`,
     periodo: 'desde dezembro de 2025', inicio: portal.INICIO_HISTORICO, coletado_em: Date.now(),
     aviso: 'Os alertas são sinais para conferir, não acusação. Cada um diz de onde saiu. O PNCP só mostra o que o órgão publicou lá.',
-    ...(semCgu ? { aviso_cgu: semCgu } : {}), ...(parcial ? { parcial: true } : {}), ...(filtro ? { filtro } : {}), ...(curva ? { curva } : {}), ...(semRegra ? { sem_regra: semRegra } : {}),
+    ...(semCgu ? { aviso_cgu: semCgu } : {}), ...(parcial ? { parcial: true } : {}), ...(filtro ? { filtro } : {}), ...(curva ? { curva } : {}), ...(curvaPastas ? { curva_pastas: curvaPastas } : {}), ...(semRegra ? { sem_regra: semRegra } : {}),
   }
   await db.ref(`pentefino/${inst}`).set(JSON.parse(JSON.stringify(pf)))
   // resumo no fim do registro da coleta (22/12: as linhas do portal sumiam no meio do registro)
@@ -580,6 +594,14 @@ async function coletarPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agora
 
 /* ---------- Função penteFino: entrega o pente-fino só para quem pode, depois da senha ---------- */
 const ORIGENS = ['https://nossotime.site', 'https://www.nossotime.site']
+/** Contratado e pago da pasta: soma os órgãos dela (dado de antes de 23/12 só tem a área, sem o nome). */
+function dinheiroDaPasta(areas, area, minha) {
+  const l = Object.entries(areas || {}).filter(([k, x]) => x && (x.nome ? minha(x.nome, x.area) : k === area)).map(([, x]) => x)
+  if (!l.length) return null
+  const soma = (g, ks) => Object.fromEntries(ks.map((k) => [k, l.reduce((t, x) => t + (Number(x[g] && x[g][k]) || 0), 0)]))
+  return { contratado: soma('contratado', ['n', 'valor', 'novos', 'novos_valor', 'fora']), pago: soma('pago', ['n', 'valor', 'empresas', 'orgaos']) }
+}
+
 const idOk = (x) => typeof x === 'string' && /^[\w-]{1,128}$/.test(x)
 const erro = (codigo, msg) => Object.assign(new Error(msg), { codigo })
 
@@ -590,7 +612,7 @@ async function cargo(db, u, inst, org) {
   if (adm === true) return { quem: 'topo', area: null }
   if (adm === false) {
     const nome = (await db.ref(`instituicoes/${inst}/orgaos/${org}/config/nome`).get()).val() || ''
-    return { quem: 'pasta', area: areaDoOrgao(nome) || `org:${org}` }
+    return { quem: 'pasta', area: areaDoOrgao(nome) || `org:${org}`, nome }
   }
   if (u.email === DONO && u.email_verified) return { quem: 'topo', area: null }
   if ((await db.ref(`timeadm_admins/${u.uid}/ativo`).get()).val() === true) return { quem: 'topo', area: null }
@@ -602,7 +624,7 @@ async function cargo(db, u, inst, org) {
   if (!['secretario', 'gabinete_secretario', 'gabinete'].includes(m.tipo)) return null
   if (gov && gov === org) return { quem: 'topo', area: null } // super secretaria: igual aos chefes
   const nome = (await db.ref(`instituicoes/${inst}/orgaos/${org}/config/nome`).get()).val() || ''
-  return { quem: 'pasta', area: areaDoOrgao(nome) || `org:${org}` }
+  return { quem: 'pasta', area: areaDoOrgao(nome) || `org:${org}`, nome }
 }
 
 async function tratar(req, res) {
@@ -634,7 +656,7 @@ async function tratar(req, res) {
     await require('./apagar').conferirSenhaDe(db, u, b.pin)
     const pf = (await db.ref(`pentefino/${b.inst}`).get()).val()
     if (!pf) return res.json({ vazio: true, quem: c.quem })
-    const v = recortar(pf, c.area)
+    const v = recortar(pf, c.area, c.nome)
     // dono 22/12: "Mais explicação do Nosso Time" de um contrato ou despesa, só quando o chefe pede (recorte da pasta vale)
     if (b.explicar != null) return res.json(await explicar(db, b.inst, b.org, v, String(b.explicar), Boolean(b.nova)))
     // dono 22/12: salvar gasto para monitorar e marcar caso certo ou errado, só no cliente aberto e no recorte de quem pediu
