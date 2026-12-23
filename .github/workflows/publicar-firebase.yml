@@ -199,7 +199,6 @@ jobs:
         run: echo "CONTA=$(jq -r .client_email <<<"$FC")" >> "$GITHUB_ENV"
       - run: bash functions/publicar-coleta-sp.sh
         env:
-          GEMINI_CHAVE: ${{ secrets.GEMINI_CHAVE }}
           PORTAL_TRANSPARENCIA_CHAVE: ${{ secrets.PORTAL_TRANSPARENCIA_CHAVE }}
           WHATSAPP_LIGADO: ${{ secrets.WHATSAPP_LIGADO }}
           WHATSAPP_TOKEN: ${{ secrets.WHATSAPP_TOKEN }}

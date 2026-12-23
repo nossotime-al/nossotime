@@ -4597,52 +4597,45 @@ teste('Varredura 23/12: Sinesp mostra suicídio, morte no trânsito e a esclarec
   assert.ok(!s.PARTES_CVLI.some((k) => ['suicidio', 'transito', 'esclarecer'].includes(k)), 'não entram na conta das mortes violentas')
 })
 
-teste('pente-fino: leitura completa das empresas só soma casos, confere cada número e refaz o grave (dono 23/12: "gastos da saúde do Estado é um caos")', async () => {
-  const F = require('./pente-fino-ia'), SES = 'SECRETARIA DE ESTADO DA SAÚDE'
-  const l = (credor, valor, ug = SES) => ({ credor, ug, valor, n: 2 })
-  const pagos = { '2026-01': { linhas: [l('HOSPITAL ALFA LTDA', 6e6), l('BETA COMERCIO LTDA', 300e3), l('MARIA DE SOUZA', 90e3), l('FOLHA DE PAGAMENTO', 9e6), l('GAMA LTDA', 10e3)] }, '2026-02': { linhas: [l('HOSPITAL ALFA LTDA', 4e6)] } }
-  const itens = { '2026-01': [[SES, 'HOSPITAL ALFA LTDA', 'DESPESAS DE EXERCICIOS ANTERIORES', 'LOCAÇÃO DE BENS IMÓVEIS DEA', 5e6, 1], [SES, 'HOSPITAL ALFA LTDA', 'OUTROS SERVICOS', 'MEDICOS', 1e6, 1]] }
-  // o portal repete o mesmo contrato em cada ano: conta uma vez só
-  const ct = { credor: 'BETA COMERCIO LTDA', numero: '7', orgao: SES, ini: '2026-01-01', fim: '2026-12-31', valor: 100e3, objeto: 'papel' }
-  const { fichas, meses, fora } = F.montarFichas({ pagos, itens, contratos: [ct, { ...ct }, { ...ct }] })
-  assert.deepStrictEqual(fichas.map((f) => f.credor).sort(), ['BETA COMERCIO LTDA', 'HOSPITAL ALFA LTDA'])
-  assert.ok(fora.orgaos === 1 && fora.pessoas === 1 && fora.pequenas === 1, JSON.stringify(fora))
-  const alfa = fichas.find((f) => /ALFA/.test(f.credor)), beta = fichas.find((f) => /BETA/.test(f.credor))
-  assert.ok(beta.contratos.length === 1 && alfa.anterior === 5e6 && /despesa de anos anteriores: 5000, 50% do que recebeu/.test(F.textoDaFicha(alfa, meses)))
-  const caso = (n, x) => ({ n, nivel: 'grave', sinais: ['exercicio_anterior'], motivo: 'Recebeu 10000 mil, 5000 mil de anos anteriores.', conferir: 'O processo.', ...x })
-  const conf = (...casos) => F.conferirResposta({ casos }, fichas, meses)
-  assert.strictEqual(conf(caso(alfa.n)).casos[0].nivel, 'grave')
-  assert.strictEqual(conf(caso(alfa.n, { motivo: 'Recebeu 77777 mil.' })).casos.length, 0, 'número inventado derruba o caso')
-  assert.strictEqual(conf(caso(alfa.n, { sinais: ['dono', 'fechada', 'inventado'] })).casos.length, 0, 'sinal que a ficha não confirma não vale')
-  assert.strictEqual(conf(caso(99)).casos.length, 0)
-  assert.strictEqual(conf(caso(beta.n, { sinais: ['vencido'], motivo: 'Recebeu 300 mil.' })).casos[0].nivel, 'atencao', 'um sinal comum sozinho não é grave')
-  assert.strictEqual(conf(caso(alfa.n, { sinais: ['sem_contrato', 'vencido'], motivo: 'Recebeu 10000 mil.' })).casos[0].nivel, 'atencao', 'dois sinais do mesmo problema contam um')
-  const r = conf(caso(alfa.n), caso(beta.n, { sinais: ['acima'], motivo: 'Recebeu 300 mil e o contrato é de 100 mil.' }))
-  // empresa que já tem caso: o alerta entra nele e o grave que existia fica
+teste('pente-fino cruzado: regras fixas por empresa e pasta, sem IA; um fato é "de olho", dois são grave (dono 23/12)', () => {
+  const F = require('./pente-fino-cruzado'), SES = 'SECRETARIA DE ESTADO DA SAÚDE', agora = Date.parse('2026-04-15T12:00:00Z')
+  const l = (credor, valor, ug = SES) => ({ credor, ug, valor, n: 2 }), igual = (...linhas) => Object.fromEntries(['2026-01', '2026-02', '2026-03'].map((m) => [m, { linhas }]))
+  const pagos = igual(l('HOSPITAL ALFA LTDA', 3e6), l('BETA COMERCIO LTDA', 300e3), l('GAMA SERVICOS LTDA', 500e3), l('DELTA OBRAS LTDA', 900e3), l('EPSILON LTDA', 700e3), l('INATIVOS E PENSIONI', 9e6), l('FUNDO MUNI SAUDE X', 9e6), l('MARIA DE SOUZA', 90e3), l('ZETA LTDA', 10e3))
+  const itens = { '2026-01': [[SES, 'HOSPITAL ALFA LTDA', 'DESPESAS DE EXERCICIOS ANTERIORES', 'LOCAÇÃO DE BENS IMÓVEIS DEA', 3e6, 1], [SES, 'DELTA OBRAS LTDA', 'DESPESAS DE EXERCICIOS ANTERIORES', 'LOCAÇÃO DE BENS IMÓVEIS DEA', 900e3, 1]] }
+  const ct = (credor, numero, valor, fim = '2026-12-31', ini = '2025-01-01') => ({ credor, numero, orgao: SES, ini, fim, valor, objeto: 'x' })
+  const beta = ct('BETA COMERCIO LTDA', '7', 200e3)
+  // o portal repete o mesmo contrato em cada ano: conta uma vez só; contrato de poucos reais é erro de digitação e não serve de conta
+  const contratos = [beta, { ...beta }, { ...beta }, ct('GAMA SERVICOS LTDA', '8', 9e6), ct('DELTA OBRAS LTDA', '9', 9e6), ct('EPSILON LTDA', '10', 300, '2025-10-20')]
+  const r = F.casosCruzados({ pagos, itens, contratos }, { agora }), de = (n) => r.casos.find((c) => c.credor.startsWith(n))
+  assert.strictEqual(r.fichas, 5, 'folha, fundo público, pessoa física e valor pequeno ficam fora')
+  assert.deepStrictEqual([de('HOSPITAL').nivel, de('HOSPITAL').sinais], ['grave', ['exercicio_anterior', 'sem_contrato', 'domina']])
+  assert.deepStrictEqual([de('BETA').nivel, de('BETA').sinais], ['grave', ['acima']], 'recebeu 4,5 vezes o contrato')
+  assert.strictEqual(de('GAMA'), undefined, 'contrato que cobre o pago não vira caso')
+  assert.deepStrictEqual([de('DELTA').nivel, de('DELTA').sinais], ['atencao', ['exercicio_anterior']], 'um fato comum sozinho não é grave')
+  assert.deepStrictEqual([de('EPSILON').nivel, de('EPSILON').sinais], ['atencao', ['vencido']], 'contrato acabado há menos de 1 ano fica de olho')
+  assert.ok(/Recebeu R\$ 9 mi desta pasta: R\$ 3 mi \(33% do que recebeu\) saíram como despesa de anos anteriores/.test(de('HOSPITAL').texto), de('HOSPITAL').texto)
+  // empresa que já tem caso na pasta: o alerta entra nele, o grave que existia fica, e os dois se cruzam na regra do grave
   const pasta = () => ({ chave: 'saude', nome: 'Saúde', area: 'saude' })
-  const velho = { id: 'pago-beta', origem: 'pagamentos', sec: 'saude', fornecedor: 'BETA COMERCIO LTDA', extra: [{ nome: 'Compra picada', nivel: 'grave', peso: 40, texto: 'x' }] }
-  const compras = [velho]
-  assert.deepStrictEqual(F.juntarAnalise(compras, r.casos, { pasta, em: Date.parse('2026-12-23T15:00:00Z') }), { novos: 1, somados: 1 })
-  assert.ok(velho.extra.length === 2 && velho.extra[0].nivel === 'grave' && compras.length === 2)
-  const novo = compras[1].extra[0]
-  assert.ok(novo.nome === 'Muito pago como dívida de anos anteriores' && /Recebeu R\$ 10 mi, R\$ 5 mi de anos anteriores/.test(novo.texto) && /leitura de 23\/12\/2026/.test(novo.texto), novo.texto)
-  assert.ok(!/\bIA\b|intelig[eê]ncia artificial/i.test(JSON.stringify(compras)), 'a tela do cliente não fala em IA')
-  // uma vez por semana; leitura que falha deixa a última boa; sem chave não chama nada
-  const antes = process.env.GEMINI_CHAVE, dados = { pagos, itens }, guardada = { em: 1e12, casos: [] }
-  let chamadas = 0
-  const buscar = async () => { chamadas++; return { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify({ casos: [caso(alfa.n)] }) }] } }], usageMetadata: { promptTokenCount: 1000, candidatesTokenCount: 100 } }) } }
-  try {
-    delete process.env.GEMINI_CHAVE
-    assert.strictEqual((await F.leituraDaRodada({ guardada, dados, agora: 2e12, buscar })).leitura, guardada)
-    process.env.GEMINI_CHAVE = 'teste'
-    assert.strictEqual((await F.leituraDaRodada({ guardada, dados, agora: 1e12 + 3 * 864e5, buscar })).nova, false)
-    assert.strictEqual(chamadas, 0)
-    const n = await F.leituraDaRodada({ guardada, dados, agora: 1e12 + 7 * 864e5, buscar })
-    assert.ok(n.nova && n.leitura.casos.length === 1 && chamadas === 1)
-    const ruim = await F.leituraDaRodada({ guardada, dados, agora: 1e12 + 7 * 864e5, buscar: async () => ({ ok: false, status: 400, json: async () => ({}) }) })
-    assert.ok(!ruim.nova && ruim.leitura === guardada && /falharam/.test(ruim.erro))
-  } finally { if (antes === undefined) delete process.env.GEMINI_CHAVE; else process.env.GEMINI_CHAVE = antes }
-  assert.ok(/juntarAnalise\(doPortal\.compras/.test(fs.readFileSync(__dirname + '/pente-fino.js', 'utf8')), 'a rodada usa a leitura')
+  const caso = (fornecedor, flag) => ({ id: fornecedor, origem: 'pagamentos', sec: 'saude', fornecedor, extra: [{ peso: 1, texto: 'x', ...flag }] })
+  const velho = caso('BETA COMERCIO LTDA', { nome: 'Compra picada', nivel: 'grave', tipo: 'picado' }), delta = caso('DELTA OBRAS LTDA', { nome: 'Empresas do mesmo dono', nivel: 'atencao', tipo: 'dono' }), compras = [velho, delta]
+  const n = F.juntarCruzados(compras, r, { pasta, agora })
+  assert.deepStrictEqual(n, { novos: 2, somados: 2, pastas: 0 })
+  assert.ok(velho.extra.length === 2 && velho.extra[0].nivel === 'grave' && delta.extra.some((f) => f.nivel === 'grave') && compras.length === 4)
+  assert.ok(new Set(compras.map((c) => c.id)).size === compras.length)
+  // a pasta que paga muita dívida de anos anteriores vira um caso só
+  const p = F.casosCruzados({ pagos: igual(l('HOSPITAL ALFA LTDA', 90e6)), itens: { '2026-01': [[SES, 'HOSPITAL ALFA LTDA', 'DESPESAS DE EXERCICIOS ANTERIORES', '', 90e6, 1]] }, contratos }, { agora }).pastas
+  assert.ok(p.length === 1 && p[0].nivel === 'grave' && p[0].empresas === 1)
+})
+
+teste('pente-fino: a rodada não chama IA nenhuma e o job não leva a chave (dono 23/12: "desligue a ia, não usaremos mais pra o pente fino")', () => {
+  const ler = (f) => fs.readFileSync(`${__dirname}/${f}`, 'utf8')
+  for (const f of fs.readdirSync(__dirname).filter((x) => /^pente-fino.*\.js$/.test(x) && x !== 'pente-fino.js')) assert.ok(!/gemini|generativelanguage|anthropic|require\('\.\/ia'\)/i.test(ler(f)), `${f} chama IA`)
+  // no pente-fino.js a única chamada é a do botão "Mais explicação", que só roda quando o chefe pede
+  const s = ler('pente-fino.js')
+  assert.strictEqual(s.split('comLimite(').length - 1, 1)
+  assert.ok(s.indexOf('comLimite(') > s.indexOf('async function explicar(') && !/gemini/i.test(s))
+  for (const f of ['publicar-coleta-sp.sh', '../.github/workflows/pente-fino.yml']) assert.ok(!/GEMINI/.test(ler(f)), `${f} leva a chave`)
+  assert.ok(/juntarCruzados\(doPortal\.compras/.test(s), 'a rodada usa o pente-fino cruzado')
 })
 
 ;(async () => {

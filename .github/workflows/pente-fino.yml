@@ -39,12 +39,6 @@ jobs:
       - uses: google-github-actions/setup-gcloud@v2
       - name: Marcar o começo da rodada
         run: echo "DESDE=$(( $(date +%s%3N) - ${{ inputs.so_conferir && 86400000 || 0 }} ))" >> "$GITHUB_ENV"
-      # a leitura completa das empresas (functions/pente-fino-ia.js) precisa da chave dentro do job; fica guardada para as rodadas do dia
-      - name: Dar a chave da leitura completa ao job
-        if: ${{ !inputs.so_conferir && !inputs.amostra }}
-        run: gcloud run jobs update coleta-dados-sp --region=southamerica-east1 --project=timeoperacao-eb6d2 -q --update-env-vars="GEMINI_CHAVE=$GEMINI_CHAVE" >/dev/null
-        env:
-          GEMINI_CHAVE: ${{ secrets.GEMINI_CHAVE }}
       - name: Pedir o pente-fino ao Google de São Paulo
         if: ${{ !inputs.so_conferir }}
         run: |
