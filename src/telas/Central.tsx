@@ -8,7 +8,8 @@ import {
   type CartaoCentral, type Estado, type Leitura, type TipoCentral,
 } from '../lib/central'
 import { useIndicador } from './banco/dados'
-import { contaMeta, fraseMeta, indicadoresDeMeta, useMetas, type DadosMetas, type Indicador } from './Metas'
+import { fmt, contaMeta, daPasta, fraseMeta, indicadoresDeMeta, useMetas, type DadosMetas, type Indicador } from './Metas'
+import { useNumerosMeta } from '../lib/numerosMeta'
 import { pedirSenha } from './PedirSenha'
 import { entregarArquivo } from '../lib/entregarArquivo'
 import { BancoPeca } from './banco/Banco'
@@ -27,7 +28,8 @@ import './central.css'
 export function useIndicadoresCentral(area: string | null): Indicador[] {
   const alfa = useIndicador<DadosMetas['alfa']>('alfabetizacao'), sc = useIndicador<DadosMetas['sc']>('siconfi')
   const ed = useIndicador<DadosMetas['ed']>('educacao_inep'), pn = useIndicador<DadosMetas['pn']>('pni')
-  return useMemo(() => indicadoresDeMeta({ alfa, sc, ed, pn }).filter((i) => area == null || i.area === area), [alfa, sc, ed, pn, area])
+  const nums = useNumerosMeta()
+  return useMemo(() => indicadoresDeMeta({ alfa, sc, ed, pn, nums }).filter((i) => daPasta(i, area)), [alfa, sc, ed, pn, nums, area])
 }
 
 /** Leitura de agora de cada cartão. */
@@ -75,8 +77,8 @@ export function Colocar({ fechar, central, ind, itens, reunioes, quem }: { fecha
   const b = busca.trim().toLowerCase()
   const ok = (t: string) => !b || t.toLowerCase().includes(b)
   const linhas: { ref: string; t: string; s: string; pronto: boolean; por: () => void }[] =
-    aba === 'dado' ? ind.filter((i) => ok(i.nome)).map((i) => ({ ref: i.id, t: i.nome, s: `${i.grupo} · ${i.fonte}${i.atual != null ? ' · hoje ' + i.atual.toLocaleString('pt-BR', { maximumFractionDigits: i.casas }) + i.u : ' · aguardando coleta'}`, pronto: i.atual != null,
-      por: () => { const f = faixaPadrao(i); const base = { tipo: 'dado' as const, ref: i.id, nome: i.nome, origem: `${i.grupo} · ${i.fonte}`, u: i.u, casas: i.casas, sentido: i.sentido, faixa: f }; colocarNaCentral(base, lerDado(base as CartaoCentral, i), quem) } }))
+    aba === 'dado' ? ind.filter((i) => ok(i.nome)).map((i) => ({ ref: i.id, t: i.nome, s: `${i.grupo} · ${i.fonte}${i.atual != null ? ' · hoje ' + fmt(i, i.atual) : ' · aguardando coleta'}`, pronto: i.atual != null,
+      por: () => { const f = faixaPadrao(i); const base = { tipo: 'dado' as const, ref: i.id, nome: i.nome, origem: `${i.grupo} · ${i.fonte}`, u: i.u === '%' ? '%' : '', casas: i.casas, sentido: i.sentido, faixa: f }; colocarNaCentral(base, lerDado(base as CartaoCentral, i), quem) } }))
     : aba === 'item' ? itens.filter((i) => !fechado(i) && ok(i.titulo)).sort((a, b2) => b2.criado_em - a.criado_em).slice(0, 60).map((i) => ({ ref: i.id, t: i.titulo, s: `${i.formato === 'simples' ? (i.tipo === 'comando' ? 'Comando' : 'Tarefa') : i.formato === 'obra' ? 'Obra' : 'Monitoramento'} · prazo ${data(i.prazo)}${i.responsavel_nome ? ' · ' + i.responsavel_nome : ''}`, pronto: true,
       por: () => { colocarNaCentral({ tipo: 'item', ref: i.id, nome: i.titulo, origem: `Prazo ${data(i.prazo)}${i.responsavel_nome ? ' · ' + i.responsavel_nome : ''}` }, lerItem(i), quem) } }))
     : [...reunioes].filter((r) => ok(r.assunto)).sort((a, b2) => b2.quando - a.quando).slice(0, 60).map((r) => ({ ref: r.id, t: r.assunto, s: `${quando(r.quando)} · ${r.status === 'encerrada' ? (r.ata?.texto ? 'com ata' : 'sem ata') : r.status === 'ativa' ? 'acontecendo' : 'marcada'}`, pronto: true,
@@ -215,8 +217,8 @@ function Faixas({ c, ind, fechar }: { c: CartaoCentral; ind: Indicador; fechar: 
   return (
     <div className="ct-faixas">
       <label>Melhorar é<select value={sentido} onChange={(e) => setSentido(e.target.value as 'subir' | 'descer')}><option value="subir">subir o número</option><option value="descer">baixar o número</option></select></label>
-      <label>Bom {sentido === 'subir' ? 'a partir de' : 'até'}<input inputMode="decimal" value={bom} onChange={(e) => setBom(e.target.value)} />{ind.u}</label>
-      <label>Péssimo {sentido === 'subir' ? 'abaixo de' : 'acima de'}<input inputMode="decimal" value={pes} onChange={(e) => setPes(e.target.value)} />{ind.u}</label>
+      <label>Bom {sentido === 'subir' ? 'a partir de' : 'até'}<input inputMode="decimal" value={bom} onChange={(e) => setBom(e.target.value)} />{ind.u === '%' ? '%' : ''}</label>
+      <label>Péssimo {sentido === 'subir' ? 'abaixo de' : 'acima de'}<input inputMode="decimal" value={pes} onChange={(e) => setPes(e.target.value)} />{ind.u === '%' ? '%' : ''}</label>
       {!valido && <small className="ct-erro">{sentido === 'subir' ? 'O “bom” precisa ser maior ou igual ao “péssimo”.' : 'O “bom” precisa ser menor ou igual ao “péssimo”.'}</small>}
       <button className="mini primario" disabled={!valido} onClick={() => { mudarFaixa(c.id, { bom: nb, pes: np }, sentido, c); fechar() }}>Guardar</button>
     </div>

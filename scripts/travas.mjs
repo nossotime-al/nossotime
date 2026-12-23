@@ -985,6 +985,26 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     && c(4.5).p === 0 && Math.abs(c(5.5).falta - 0.5) < 1e-9
     && c(2.2, 'descer', { meta: 1.5, ate: 2027, base: 3.1, desde: jan }).sit === 'rumo' && c(1.4, 'descer', { meta: 1.5, ate: 2027, base: 3.1, desde: jan }).sit === 'ok' && c(3, 'descer', { meta: 1.5, ate: 2027, base: 3.1, desde: jan }).sit === 'atras'
     && c(5.2, 'subir', m, new Date(2028, 5, 1).getTime()).tempo === 1)
+  // dono 23/12: metas para todos os assuntos dos Dados públicos (antes só Educação, vacinas e Contas)
+  {
+    const nm = ler('src/lib/numerosMeta.ts')
+    const f = tentar(() => new Function(stripTypeScriptTypes(nm.slice(nm.indexOf('const num ='), nm.indexOf('/** Lê das coletas')).replace(/export /g, '')) + '\nreturn { TODOS, caminhoDe, numerosDe, soma12 }')())
+    const g = tentar(() => new Function(stripTypeScriptTypes(['numBR = (v, o) => v.toLocaleString("pt-BR", o)', trecho('src/telas/Metas.tsx', 'const num = ', '\n'), trecho('src/telas/Metas.tsx', 'export const fmt = ', '\n'), trecho('src/telas/Metas.tsx', 'const pontos = ', '\n}'), trecho('src/telas/Metas.tsx', 'export const passoDe = ', '\n'), trecho('src/telas/Metas.tsx', 'export const sugerida = ', '\n}')].join('\n').replace('numBR =', 'const numBR =').replace(/export /g, '')) + '\nreturn { fmt, pontos, passoDe, sugerida }')())
+    const ids = f?.TODOS.map((n) => n.id) ?? [], nos = f?.TODOS.flatMap((n) => [n.no].flat().filter(Boolean)) ?? []
+    trava('Metas: todos os assuntos entram (saúde a contas), cada número com página e coleta que existem e sem id repetido',
+      ids.length >= 40 && new Set(ids).size === ids.length && ids.every((i) => /^[a-z0-9_]{1,60}$/.test(i) && !new RegExp(`id: '${i}'`).test(mt))
+      && ['Saúde', 'Educação', 'Assistência social', 'Segurança', 'Mobilidade', 'Obras e cidade', 'Habitação', 'Saneamento', 'Economia', 'Contas'].every((a) => f.TODOS.some((n) => n.grupo === a))
+      && f.TODOS.every((n) => dt.includes(`{ id: '${n.painel}', nome:`)) && nos.every((c) => dt.includes('${base}/' + c.split('/')[0] + '`')))
+    const doze = Array.from({ length: 14 }, (_, k) => k + 1), pega = (id, governo, no, v) => f.numerosDe(governo, { [no]: v }).find((n) => n.id === id)?.atual
+    trava('Metas: contagem só com 12 meses fechados ou ano completo; prefeito lê a cidade e governador lê o estado', Boolean(f) && f.soma12(doze) === 102 && f.soma12(doze.slice(0, 11)) === null
+      && pega('rodovias_mortes', false, 'acidentes_prf/cidade/serie', [{ mortos: 9, completo: true }, { mortos: 2, completo: false }]) === 9 && pega('emprego_saldo', false, 'emprego_caged/meses', doze.map(() => ({ saldo: -2 }))) === -24
+      && pega('praias_improprias', false, 'balneabilidade/cidade', { improprios: 3, pontos: 12 }) === 25 && pega('presidios_ocupacao', false, 'presidios/ocupacao', 130) === undefined && pega('presidios_ocupacao', true, 'presidios/ocupacao', 130) === 130
+      && pega('extrema_pobreza', false, 'cadunico/ultimo', { medida: 'familias', extrema_pobreza: 9 }) === null && pega('enem_media', true, 'enem_escolas/estado/media', 500) === 500)
+    const un = (atual, sentido = 'descer') => ({ u: 'un', casas: 0, coisa: ['morte', 'mortes'], atual, sentido })
+    trava('Metas: contagem grande anda em passos grandes, sugestão nunca abaixo de zero, com o nome da coisa e sem "%" fora do lugar', Boolean(g) && g.passoDe(un(312000)) === 10000 && g.sugerida(un(312)) === 280 && g.sugerida(un(1)) === 0
+      && g.sugerida({ u: '%', casas: 1, sentido: 'subir', atual: 5.6 }) === 6.1 && g.fmt(un(312), 312) === '312' && g.pontos(un(312), 1) === '1 morte' && g.pontos(un(312), 32) === '32 mortes' && g.fmt({ u: 'R$', casas: 0 }, 1200) === 'R$ 1.200'
+      && !/toLocaleString\([^\n]{0,60}\) \+ (i|x|ind)\.u\b/.test(ler('src/telas/Central.tsx') + ler('src/telas/CentralArvore.tsx') + ler('src/telas/Gestao.tsx')))
+  }
   // dono 16/12: "todo painel tem que ter análise": Metas passou a ter (trava "Análise em todo painel" abaixo)
   trava('Metas: quadro na grade dos Dados, fora das páginas do painel, com análise',
     /const FONTES = \[\n[^\n]*\n  \{ id: 'metas', nome: 'Metas', icone: 'alvo' \}/.test(dt) && /f\.id !== 'metas' && vePara\(f, area\)/.test(dt)
@@ -994,7 +1014,7 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     /const podeMetas = doGabinete \|\| admNoTopo \? 'todas' as const : eu\.tipo === 'secretario' && areaDados \? 'pasta' as const : null/.test(app)
     && /area=\{areaDados\} podeMetas=\{podeMetas\}( podePlano=\{podePlano\})? \/>/.test(app)
     && /pode === 'pasta' \? ind\.filter\(\(i\) => !metas\?\.\[i\.id\] \|\| metas\[i\.id\]\.org === ORG\)/.test(mt)
-    && /if \(pasta\) await anotarNucleo\(uid\)/.test(mt) && /area == null \|\| i\.area === area/.test(mt))
+    && /if \(pasta\) await anotarNucleo\(uid\)/.test(mt) && /daPasta = [^\n]*area == null \|\| i\.area === area/.test(mt) && /filter\(\(i\) => daPasta\(i, area\)\)/.test(mt))
   trava('Metas: nunca se apagam (tirar grava tirada_em) e as tiradas somem da página',
     !/\bremove\(|set\([^)]*null\)/.test(mt) && /tirar \? \{ tirada_em: Date\.now\(\) \}/.test(mt) && /!m\.tirada_em/.test(mt))
   trava('Metas: foco preso na folha não volta a cada tecla (fechar vai por ref)',

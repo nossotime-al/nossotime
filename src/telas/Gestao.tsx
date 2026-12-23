@@ -30,7 +30,7 @@ import { CentralArvore, ehVista, type Vista } from './CentralArvore'
 import { CentralAcompanho } from './CentralAcompanho'
 import { CentralReuniao } from './CentralReuniao'
 import { useIndicadoresCentral } from './Central'
-import { contaMeta, useMetas, type Indicador } from './Metas'
+import { fmt, contaMeta, useMetas, type Indicador } from './Metas'
 import { useIndicador } from './banco/dados'
 import { PlanoTela } from './Plano'
 import { entregarArquivo } from '../lib/entregarArquivo'
@@ -262,8 +262,8 @@ export function IndicadorObjetivo({ p, extras, ir }: { p: TPlano; extras: Extras
     <section className="gs-card gs-ind" aria-label="Resultado na vida das pessoas">
       <div className="gs-cab"><p className="gs-rot">RESULTADO NA VIDA DAS PESSOAS · DADO PÚBLICO</p><button type="button" className="gs-link" onClick={() => setEscolher(true)}>{i ? 'Trocar o dado' : 'Escolher o dado'}</button></div>
       {!i ? <p className="gs-mut">Ligue este objetivo a um dado público (vacinação, IDEB, fila da saúde…). O número de hoje chega sozinho a cada coleta, e a meta é a mesma de Metas.</p> : <div className="gs-ind-l">
-        <div><small>hoje</small><b className={conta?.sit === 'atras' ? 'gs-ruim' : 'gs-ouro'}>{i.atual != null ? i.atual.toLocaleString('pt-BR', { maximumFractionDigits: i.casas }) + i.u : '—'}</b></div>
-        <div><small>meta</small><b>{m ? `${m.meta.toLocaleString('pt-BR', { maximumFractionDigits: i.casas })}${i.u} até ${m.ate}` : '—'}</b></div>
+        <div><small>hoje</small><b className={conta?.sit === 'atras' ? 'gs-ruim' : 'gs-ouro'}>{i.atual != null ? fmt(i, i.atual) : '—'}</b></div>
+        <div><small>meta</small><b>{m ? `${fmt(i, m.meta)} até ${m.ate}` : '—'}</b></div>
         <div className="gs-ind-t"><b>{i.nome}</b><small>{i.fonte} · vem sozinho da coleta{conta ? ` · ${conta.sit === 'ok' ? 'meta alcançada' : conta.sit === 'rumo' ? 'no rumo' : conta.sit === 'atras' ? 'atrasada' : 'sem dado'}` : ''}</small>
           {!m && <span className="gs-mut">{extras.podeMetas ? <button type="button" className="gs-link" onClick={() => ir('#dados/metas')}>Pôr a meta em Metas</button> : 'Quem põe a meta é o Gabinete.'}</span>}
           {conta && <span className="gs-trilha"><i style={{ width: `${Math.max(3, conta.p * 100)}%` }} className={'t-' + conta.sit} /><s style={{ left: `${conta.tempo * 100}%` }} title="Onde a meta devia estar hoje" /></span>}
@@ -277,7 +277,7 @@ export function IndicadorObjetivo({ p, extras, ir }: { p: TPlano; extras: Extras
             <button type="button" className="gs-link" onClick={() => void tirarDadoDoPlano(p.id, k)}>Tirar</button></div>
         ))}
       </div>}
-      {escolher && <Escolher titulo="Dado público do objetivo" opcoes={extras.ind.map((x) => ({ id: x.id, t: x.nome, s: `${x.grupo} · ${x.fonte}${x.atual != null ? ' · hoje ' + x.atual.toLocaleString('pt-BR', { maximumFractionDigits: x.casas }) + x.u : ''}` }))} vazio="Os números aparecem depois da primeira coleta dos dados públicos." escolher={(nid) => ligar(nid)} tirar={i ? () => ligar(null) : undefined} fechar={() => setEscolher(false)} />}
+      {escolher && <Escolher titulo="Dado público do objetivo" opcoes={extras.ind.map((x) => ({ id: x.id, t: x.nome, s: `${x.grupo} · ${x.fonte}${x.atual != null ? ' · hoje ' + fmt(x, x.atual) : ''}` }))} vazio="Os números aparecem depois da primeira coleta dos dados públicos." escolher={(nid) => ligar(nid)} tirar={i ? () => ligar(null) : undefined} fechar={() => setEscolher(false)} />}
     </section>
   )
 }

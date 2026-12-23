@@ -18,7 +18,8 @@ import type { Indicador } from './DadosPublicos'
 import { BotaoRelatorioTela } from './Relatorio'
 import { ASSUNTOS_SAUDE, RAIOX_IDS, RaioxSaude, statusRaiox, useRaiox } from './RaioxSaude'
 import { EmendasDasCidades, PainelBeneficios, PainelConvenios, PainelTransferencias, statusBeneficios, statusConvenios, statusTransferencias, type Beneficios, type Convenios, type Transferencias } from './RecursosFederais'
-import { PainelMetas, indicadoresDeMeta, statusMetas, useMetas } from './Metas'
+import { useNumerosMeta } from '../lib/numerosMeta'
+import { PainelMetas, daPasta, indicadoresDeMeta, statusMetas, useMetas } from './Metas'
 import { PainelCompras, statusCompras, type ComprasPncp } from './ComprasContratos'
 import { PainelEducMerenda, statusEducMerenda, type EducacaoGasto } from './EducacaoMerenda'
 import { PainelEmprego, statusEmprego, type EmpregoCaged } from './EmpregoFormal'
@@ -408,7 +409,8 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
   const mcv = useNo<McmvDados>(`${base}/mcmv`)
   const sanea = useNo<SaneamentoDados>(`${base}/censo_saneamento`)
   const metas = useMetas()
-  const dadosMetas = { ed, pn, sc, alfa }
+  const nums = useNumerosMeta()
+  const dadosMetas = { ed, pn, sc, alfa, nums }
   const [atualizando, setAtualizando] = useState('')
   // Saúde (modelo A, pedido do dono 08/12): cada informação abre em tela cheia só dela
   // dono 21/12: voltando de um comando criado pela análise de um item da Saúde, o item abre de novo
@@ -431,7 +433,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
   useEffect(() => { scrollTo(0, 0); if (temAberto && !document.fullscreenElement && dispositivoAgora() !== 'celular') entrarCheia() }, [temAberto])
   const minhas = area ? (em?.areas?.[area] ?? null) : null
   const statusDe = (id: string) => {
-    if (id === 'metas') return statusMetas(metas, indicadoresDeMeta(dadosMetas).filter((i) => area == null || i.area === area))
+    if (id === 'metas') return statusMetas(metas, indicadoresDeMeta(dadosMetas).filter((i) => daPasta(i, area)))
     if (id === 'ibge') return pf?.local?.populacao ? `${numBR(pf.local.populacao)} habitantes` : alfa ? `1 dado · ${dia(alfa.coletado_em)}` : 'aguardando coleta'
     if (id === 'siconfi') { if (!sc) return 'aguardando coleta'; const a = area ? sc.areas?.[area] : null; return area ? (a?.empenhado != null ? reais(a.empenhado) + ' gastos' : sc.periodo_rotulo ?? '') : sc.periodo_rotulo ?? '' }
     if (id === 'educacao') return ed ? (ed.cidade?.ideb?.iniciais != null ? `IDEB ${num1(ed.cidade.ideb.iniciais)} · ${ed.cidade.escolas ?? 0} escolas` : `${ed.cidade?.escolas ?? 0} escolas`) : 'aguardando coleta'
