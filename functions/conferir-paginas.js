@@ -28,6 +28,11 @@ const dia = (t) => (t ? new Date(t).toLocaleString('pt-BR', { timeZone: 'America
   const interv = Object.fromEntries(FONTES.map((f) => [f.id, f.intervaloDias || 1]))
   for (const inst of insts) {
     const ind = (await admin.database().ref(`instituicoes_extensoes/${inst}/indicadores`).get()).val() || {}
+    // 23/12: a explicação do número (functions/leitura.js), só contagens: quadro com dado coletado e sem leitura aparece pelo nome
+    const lei = (await admin.database().ref(`instituicoes_extensoes/${inst}/indicadores_leitura`).get()).val() || {}, { LEITURAS } = require('./leitura')
+    const sem = Object.entries(LEITURAS).filter(([q, x]) => !lei[q] && x.fontes.some((f) => ind[f] && ind[f].coletado_em)).map(([q]) => q)
+    const lidos = Object.entries(lei).filter(([q]) => LEITURAS[q]), ns = lidos.flatMap(([, l]) => Object.values(l.numeros || {}))
+    console.log(`${inst} LEITURA: ${lidos.length} quadros, ${ns.length} números, ${ns.filter((n) => n.curta).length} com seta ou frase, ${ns.filter((n) => n.compara).length} com comparação; mais antiga ${dia(Math.min(...lidos.map(([, l]) => l.em)))}; com dado e sem leitura: ${sem.join(', ') || 'nenhum'}; lista de hoje: ${Object.values((lei.resumo || {}).itens || {}).map((i) => i.quadro).join(', ')}`)
     console.log(`\n=== ${inst} ===`)
     PAG.forEach((q, i) => {
       console.log(`-- página ${i + 4}: ${q}`)

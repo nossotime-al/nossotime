@@ -87,7 +87,7 @@ tr.ld-aqui > td { padding: 8px 0 14px !important; white-space: normal; text-alig
 .ld-x-b .ld-bt { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; padding: 6px; line-height: 1.2 }
 .ld-x-a { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0; border: 0; background: none; color: var(--acento); font-weight: 600; cursor: pointer; text-decoration: none }
 .ld-x > .ld-x-a { min-height: 44px; margin-top: 4px }
-.dp-toda .dp-cab .dp-bt.ld-perguntar { display: inline-flex; flex-direction: row; align-items: center; justify-content: center; gap: 8px; width: auto; min-width: 0; padding: 0 14px; font-size: 14px; font-weight: 600; white-space: nowrap }
+.dp-toda .dp-cab .dp-bt:is(.ld-perguntar, .ld-b-hoje) { display: inline-flex; flex-direction: row; align-items: center; justify-content: center; gap: 8px; width: auto; min-width: 0; padding: 0 14px; font-size: 14px; font-weight: 600; white-space: nowrap }
 
 /* "Precisa de você hoje", no alto da lista dos dados */
 .ld-hoje { margin: 4px 0 6px }
@@ -100,3 +100,12 @@ tr.ld-aqui > td { padding: 8px 0 14px !important; white-space: normal; text-alig
 .ld-todos { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 52px; margin: 6px 0 10px; padding: 0 4px; border: 0; border-top: 1px solid var(--linha); background: none; font-size: 15.5px; font-weight: 600 }
 .ld-todos svg { transform: rotate(90deg); transition: transform .15s } .ld-todos[aria-expanded=true] svg { transform: rotate(-90deg) }
 @media (max-width: 640px) { .ld-perguntar { flex: 1; justify-content: center } }
+
+/* os mesmos números na lista das páginas de dados do painel e o atalho no topo do dado aberto */
+.livro-dados-lista .ld-hoje-l { flex: none; justify-content: space-between; align-items: center; padding-block: 9px }
+.livro-dados-lista .ld-hoje-l + b { margin-top: 8px; padding-top: 14px; border-top: 1px solid var(--linha) }
+.livro-dados-lista:has(.ld-hoje-l) { max-height: min(86vh, 860px) }
+.ld-hoje-l span { min-width: 0; line-height: 1.25; overflow-wrap: anywhere } .ld-hoje-l small { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 600 }
+.ld-hoje-l strong { flex: none; font-size: 16px; white-space: nowrap }
+.ld-hoje-l .ruim { color: var(--alerta) } .ld-hoje-l .bom { color: var(--ok) } .ld-hoje-l .atencao { color: var(--ouro) }
+@media (max-width: 1180px) { .dp-toda .dp-cab .ld-b-hoje span { display: none } }
