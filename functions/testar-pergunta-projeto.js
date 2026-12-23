@@ -25,7 +25,7 @@ const ver = (nome, ok) => { console.log(`${ok ? 'ok   ' : 'FALHA'} ${nome}`); if
   ver('duas rodadas juntas: uma pergunta e um aviso só', a.perguntas + b.perguntas === 1 && a.avisos + b.avisos === 1)
   const i = await ler(`${base}/itens/parado`), ar = Object.values(await ler(`${base}/avisos/r1`) || {}), ac = Object.values(await ler(`${base}/avisos/chefe`) || {})
   ver('pergunta a etapa da vez, só ao responsável (nunca a quem mandou)', i.pergunta.etapa.texto === 'Elétrica' && Object.keys(i.pergunta.para).join() === 'r1' && i.pergunta.dias === 9)
-  ver('aviso do responsável e do chefe, um de cada', ar.length === 1 && /etapa "Elétrica" terminou/.test(ar[0].texto) && ac.length === 1 && /vai atrasar 50 dias/.test(ac[0].texto) && i.previa.para === 'chefe')
+  ver('aviso do responsável e do chefe, um de cada', ar.length === 1 && /^Aguardando sua resposta\..*etapa "Elétrica" terminou/.test(ar[0].texto) && ac.length === 1 && /^Atraso previsto de 50 dias/.test(ac[0].texto) && i.previa.para === 'chefe')
   ver('fechado, com novidade e fora do plano ficam quietos', !(await ler(`${base}/itens/fechado/pergunta`)) && !(await ler(`${base}/itens/novo/pergunta`)) && !(await ler(`${base}/itens/fora/pergunta`)))
   ver('cliente de demonstração não recebe nada', !(await ler('instituicoes/d/orgaos/o/avisos')))
   const c = await rodar(quarta + 3600e3), d = await rodar(quarta + D)
