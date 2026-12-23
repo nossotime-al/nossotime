@@ -1513,6 +1513,12 @@ await import('../src/chamada/trava.mjs')
 {
   // dono 21/12: antes de aprovar a apresentação e dar os comandos, o chefe muda e apaga o que quiser (não é modelo pronto)
   const ap = ler('src/telas/Apresentacao.tsx')
+  // dono 23/12: quem apresenta só passa os slides; nada rola para cima nem para baixo, em nenhuma tela
+  const apCss = ler('src/telas/apresentacao.css'), cabeTx = ler('src/telas/CabeNaTela.tsx'), reTx = ler('src/telas/CentralReuniao.tsx'), arvCss = ler('src/telas/central-arvore.css')
+  trava('Apresentação da reunião: cada slide cabe inteiro na tela, sem rolar, e o que não cabe vira outro slide',
+    /\.apx-tela \{[^}]*overflow: hidden/.test(apCss) && !/\.apx-tela \{[^}]*overflow: auto/.test(apCss) && /medirCabe\(/.test(ap) && /setMedir\(mais\)/.test(ap) && /new ResizeObserver/.test(ap) && /export function medirCabe/.test(cabeTx)
+    && /<CabeNaTela key=\{k\}><Assunto/.test(reTx) && /\.ca-tela main \{ overflow: hidden/.test(arvCss))
+  trava('Apresentação da reunião: o fundo é o da própria apresentação em todos os modelos (texto claro nunca sobre branco)', /html:root \.apx\.apx \{ background-color: var\(--apx-bg\) \}/.test(apCss))
   trava('Briefing da apresentação: tudo editável e apagável antes de aprovar (ações, técnicos, prazos, números, listas)',
     /Ajustar o conteúdo/.test(ap) && /function ListaEd/.test(ap) && (ap.match(/<ListaEd /g) ?? []).length >= 5
     && /Apagar a ação/.test(ap) && /Acrescentar ação/.test(ap) && /Apagar o número/.test(ap) && /reuniao: r, telas/.test(ap))
