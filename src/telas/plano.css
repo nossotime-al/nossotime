@@ -133,8 +133,7 @@
   .pl-meses, .pl-trilho, .pl-hoje, .pl-fin, .pl-meta, .pl-arrasto, .pl-ferr .pl-sec[aria-pressed] { display: none }
   .pl-linha-l { grid-template-columns: 1fr auto }
   .pl-entregas { grid-template-columns: 1fr }
-  .pl-comp { flex-wrap: wrap }
-  .pl-prazo { order: 3 }
+  .pl-comp { flex-wrap: wrap; padding-right: 10px } .pl-comp input:not([type=date]) { flex: 1 1 calc(100% - 40px) } .pl-comp .pl-ir { margin-left: auto }
 }
 
 /* Central da gestão (dono 22/12, Sala de Situação): o Plano mora na aba Plano, com três jeitos de ver e o painel do projeto */

@@ -36,7 +36,7 @@ function Compositor({ montar, ocupado }: { montar: (objetivo: string, prazo: num
   return (
     <form className="pl-comp" onSubmit={(e) => { e.preventDefault(); if (ok && !ocupado) montar(txt.trim(), new Date(prazo + 'T12:00:00').getTime()) }}>
       <Icone n="alvo" t={18} />
-      <input aria-label="Novo objetivo" placeholder="Escreva o novo objetivo e o Nosso Time monta o plano" value={txt} onChange={(e) => setTxt(e.target.value)} maxLength={300} disabled={ocupado} />
+      <input aria-label="Novo objetivo" placeholder="Escreva aqui o novo objetivo" value={txt} onChange={(e) => setTxt(e.target.value)} maxLength={300} disabled={ocupado} />
       <label className="pl-prazo"><span>até</span><input type="date" aria-label="Prazo do objetivo" value={prazo} onChange={(e) => setPrazo(e.target.value)} disabled={ocupado} /></label>
       <button type="submit" className="pl-ir" disabled={!ok || ocupado} aria-busy={ocupado}>{ocupado ? 'Montando…' : 'Montar o plano'}</button>
     </form>
