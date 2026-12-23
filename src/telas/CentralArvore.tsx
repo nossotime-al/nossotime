@@ -19,7 +19,7 @@ import {
   agrupar, cobrancaPronta, contar, diasSemNovidade, ehPergunta, fasesNoTempo, grupoDe, mesAMes, montarArvore, porQue, situacaoGrupo, situacaoProjeto,
   type FiltroArvore, type Grupo, type Objetivo,
 } from '../lib/arvore'
-import { contaMeta, type Indicador } from './Metas'
+import { fmt, contaMeta, type Indicador } from './Metas'
 import { Dinheiro, IndicadorObjetivo, PainelProjeto, QuadroProjetos, Riscos, Territorio, type ExtrasPlano } from './Gestao'
 import './central-arvore.css'
 
@@ -240,7 +240,7 @@ function MesAMes({ arv, extras, escolherObj, ir }: { arv: Objetivo[]; extras: Ex
       <p className="ca-leg">Em cada mês: o que estava feito e, embaixo, quanto devia estar. Os meses que vêm mostram só o previsto. O traço é mês fora do prazo ou sem registro para saber.</p>
       {metas.length > 0 && <div className="ca-metas"><h3>Metas dos dados públicos</h3>
         {metas.map((i) => { const m = extras.metas![i.id], c = contaMeta(m, i.atual, i.sentido); const e: Estado = c.sit === 'atras' ? 'pes' : c.sit === 'sem' ? 'reg' : 'bom'; return (
-          <button key={i.id} type="button" className="ca-no-b" onClick={() => ir('#dados/metas')}><span className="ca-t">{i.nome}<small>hoje {i.atual != null ? i.atual.toLocaleString('pt-BR', { maximumFractionDigits: i.casas }) + i.u : 'sem dado'}, meta {m.meta.toLocaleString('pt-BR', { maximumFractionDigits: i.casas })}{i.u} até {m.ate}</small></span><Barra feito={Math.round(c.p * 100)} devia={Math.round(c.tempo * 100)} e={e} /><em className={'e-' + e}>{{ ok: 'Alcançada', rumo: 'No ritmo', atras: 'Atrasada', sem: 'Sem dado' }[c.sit]}</em></button>) })}
+          <button key={i.id} type="button" className="ca-no-b" onClick={() => ir('#dados/metas')}><span className="ca-t">{i.nome}<small>hoje {i.atual != null ? fmt(i, i.atual) : 'sem dado'}, meta {fmt(i, m.meta)} até {m.ate}</small></span><Barra feito={Math.round(c.p * 100)} devia={Math.round(c.tempo * 100)} e={e} /><em className={'e-' + e}>{{ ok: 'Alcançada', rumo: 'No ritmo', atras: 'Atrasada', sem: 'Sem dado' }[c.sit]}</em></button>) })}
       </div>}
     </div>
   )
@@ -286,7 +286,7 @@ function PainelDoProjeto({ x, irmaos, eu, extras, resposta, ir, exemplo }: { x: 
       {fases.length > 0 && <Fases x={x} fases={fases} agora={agora} atraso={x.l.atraso ?? 0} />}
       <div className="ca-quatro">
         <button type="button" aria-expanded={caixa === 'dinheiro'} onClick={() => alternar('dinheiro')}><small>Dinheiro</small><b>{x.conv?.valor ? `${reais(x.conv.liberado ?? 0)} de ${reais(x.conv.valor)}` : x.orc ? `${reais(x.orc)} previstos` : 'Sem valor informado'}</b></button>
-        <button type="button" aria-expanded={caixa === 'resultado'} onClick={() => alternar('resultado')}><small>Resultado</small><b>{ind ? `${ind.curto}: ${ind.atual != null ? ind.atual.toLocaleString('pt-BR', { maximumFractionDigits: ind.casas }) + ind.u : 'sem dado'}` : 'Escolher o dado'}</b></button>
+        <button type="button" aria-expanded={caixa === 'resultado'} onClick={() => alternar('resultado')}><small>Resultado</small><b>{ind ? `${ind.curto}: ${ind.atual != null ? fmt(ind, ind.atual) : 'sem dado'}` : 'Escolher o dado'}</b></button>
         <button type="button" aria-expanded={caixa === 'risco'} onClick={() => alternar('risco')}><small>Risco</small><b className={risco ? (nivel === 'Alto' ? 'e-pes' : nivel === 'Médio' ? 'e-reg' : '') : 'e-bom'}>{!risco ? 'Baixo' : `${nivel}, ${resposta ? 'com resposta' : 'sem resposta'}`}</b></button>
         <button type="button" onClick={() => irVista('mapa')}><small>Fotos e local</small><b>{dFoto == null ? 'Nenhuma ainda' : dFoto === 0 ? 'Última hoje' : `Última há ${dFoto} ${dFoto === 1 ? 'dia' : 'dias'}`}</b></button>
       </div>

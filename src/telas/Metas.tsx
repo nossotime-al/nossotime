@@ -4,6 +4,7 @@ import { auth, db, INST, ORG } from '../lib/firebase'
 import { numBR } from '../lib/numero'
 import { anotarNucleo } from '../lib/dados'
 import { Icone } from '../icones'
+import type { NumeroLido } from '../lib/numerosMeta'
 
 /*
  * Sugestão 22 (dono escolheu a opção A em 14/12): metas da Prefeitura (ou do Governo) em cima dos dados públicos.
@@ -18,8 +19,12 @@ export type DadosMetas = {
   pn?: { cobertura?: Record<string, { nome: string; cobertura: number | null }> } | null
   sc?: { minimos?: { saude?: { aplicado: number } | null; educacao?: { aplicado: number } | null; fundeb?: { aplicado: number } | null }; pessoal?: { pct?: number } | null } | null
   alfa?: { valor?: number } | null
+  /** todos os outros assuntos (src/lib/numerosMeta.ts) */
+  nums?: NumeroLido[]
 }
-export type Indicador = { id: string; area: string | null; grupo: string; fonte: string; painel: string; nome: string; curto: string; u: '' | '%'; casas: number; sentido: 'subir' | 'descer'; atual: number | null }
+export type Indicador = { id: string; area: string | null; /** número de mais de uma pasta */ areas?: string[]; grupo: string; fonte: string; painel: string; nome: string; curto: string; u: '' | '%' | 'un' | 'R$'; coisa?: [string, string]; livre?: boolean; casas: number; sentido: 'subir' | 'descer'; atual: number | null }
+/** O número é desta pasta? (area null = Gabinete, vê todas) */
+export const daPasta = (i: Pick<Indicador, 'area' | 'areas'>, area: string | null) => area == null || i.area === area || Boolean(i.areas?.includes(area))
 export type MetaSalva = { meta: number; ate: number; base: number; desde: number; por: string; em: number; org?: string; tirada_em?: number }
 
 const n0 = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
@@ -45,6 +50,7 @@ export function indicadoresDeMeta(d: DadosMetas): Indicador[] {
     { id: 'aplicado_ensino', area: 'educacao', grupo: 'Educação', fonte: 'Siconfi', painel: 'siconfi', nome: 'Receita aplicada no ensino (MDE)', curto: 'Aplicado no ensino', u: '%', casas: 1, sentido: 'subir', atual: n0(d.sc?.minimos?.educacao?.aplicado) },
     { id: 'fundeb_salarios', area: 'educacao', grupo: 'Educação', fonte: 'Siconfi', painel: 'siconfi', nome: 'FUNDEB nos salários dos profissionais', curto: 'FUNDEB nos salários', u: '%', casas: 1, sentido: 'subir', atual: n0(d.sc?.minimos?.fundeb?.aplicado) },
     { id: 'pessoal', area: null, grupo: 'Contas', fonte: 'Siconfi', painel: 'siconfi', nome: 'Despesa com pessoal', curto: 'Despesa com pessoal', u: '%', casas: 1, sentido: 'descer', atual: n0(d.sc?.pessoal?.pct) },
+    ...(d.nums ?? []).map(({ areas, no: _no, conta: _conta, ...n }): Indicador => ({ ...n, area: areas?.[0] ?? null, ...(areas && areas.length > 1 ? { areas } : {}) })),
   ]
   return lista
 }
@@ -64,11 +70,21 @@ export function contaMeta(m: Pick<MetaSalva, 'meta' | 'ate' | 'base' | 'desde'>,
 }
 const SIT: Record<Situacao, string> = { ok: 'Alcançada', rumo: 'No rumo', atras: 'Atrasada', sem: 'Sem dado' }
 const ORDEM: Record<Situacao, number> = { atras: 0, rumo: 1, sem: 2, ok: 3 }
-const fmt = (i: Pick<Indicador, 'u' | 'casas'>, v: number) => numBR(v, { minimumFractionDigits: i.casas, maximumFractionDigits: i.casas }) + i.u
-const pontos = (i: Pick<Indicador, 'u' | 'casas'>, d: number) => {
-  const t = numBR(d, { minimumFractionDigits: i.casas, maximumFractionDigits: i.casas })
-  const um = Math.abs(d - 1) < 1e-9
-  return i.u ? `${t} ${um ? 'ponto percentual' : 'pontos percentuais'}` : `${t} ${um ? 'ponto' : 'pontos'}`
+const num = (i: Pick<Indicador, 'casas'>, v: number) => numBR(v, { minimumFractionDigits: i.casas, maximumFractionDigits: i.casas })
+type Medida = Pick<Indicador, 'u' | 'casas'>
+export const fmt = (i: Medida, v: number) => (i.u === 'R$' ? 'R$ ' : '') + num(i, v) + (i.u === '%' ? '%' : '')
+const pontos = (i: Medida & Pick<Indicador, 'coisa'>, d: number) => {
+  if (i.u === 'R$') return fmt(i, d)
+  const um = Math.abs(d - 1) < 1e-9, nome = i.coisa ?? (i.u ? ['ponto percentual', 'pontos percentuais'] : ['ponto', 'pontos'])
+  return `${num(i, d)} ${nome[um ? 0 : 1]}`
+}
+/** De quanto em quanto a meta anda: contagem grande anda em passos grandes (312 mil anda de 10 em 10 mil). */
+export const passoDe = (i: Pick<Indicador, 'u' | 'casas' | 'atual'>) => (i.casas ? 10 ** -i.casas : i.u === 'un' || i.u === 'R$' ? Math.max(1, 10 ** (Math.floor(Math.log10(Math.max(1, Math.abs(i.atual ?? 0)))) - 1)) : 1)
+/** Meta sugerida: 5 passos à frente de hoje; em contagem, uns 10%. Nunca abaixo de zero. */
+export const sugerida = (i: Indicador) => {
+  const p = passoDe(i), a = i.atual ?? 0, lado = i.sentido === 'subir' ? 1 : -1
+  const v = i.casas ? a + 5 * p * lado : Math.round((a + Math.max(p, Math.abs(a) * 0.1) * lado) / p) * p
+  return Math.max(0, Number(v.toFixed(i.casas)))
 }
 /** "falta subir 0,5 ponto até 2027" · "chegou em 6,0" */
 export function fraseMeta(i: Indicador, m: MetaSalva) {
@@ -107,11 +123,12 @@ function Trilha({ p, tempo, sit }: { p: number; tempo: number; sit: Situacao }) 
 
 /** Folha de baixo (centro no computador) para pôr, mudar ou tirar uma meta. */
 function FolhaMeta({ ind, metas, inicial, pasta, fechar }: { ind: Indicador[]; metas: Record<string, MetaSalva>; inicial?: string; pasta: boolean; fechar: (aviso?: string) => void }) {
-  const livres = ind.filter((i) => i.atual != null)
+  // o que já está em zero e só pode baixar não tem para onde ir
+  const livres = ind.filter((i) => i.atual != null && (metas[i.id] || i.sentido === 'subir' || i.atual > 0))
   const [id, setId] = useState(inicial ?? livres.find((i) => !metas[i.id])?.id ?? livres[0]?.id ?? '')
   const i = livres.find((x) => x.id === id) ?? ind.find((x) => x.id === id)
-  const passo = i?.casas ? 0.1 : 1
-  const sugestao = (x: Indicador) => metas[x.id]?.meta ?? Number(((x.atual ?? 0) + (x.sentido === 'subir' ? 5 : -5) * (x.casas ? 0.1 : 1)).toFixed(x.casas))
+  const passo = i ? passoDe(i) : 1
+  const sugestao = (x: Indicador) => metas[x.id]?.meta ?? sugerida(x)
   const [v, setV] = useState(i ? sugestao(i) : 0)
   const [texto, setTexto] = useState<string | null>(null)
   const ANO = new Date().getFullYear()
@@ -134,7 +151,7 @@ function FolhaMeta({ ind, metas, inicial, pasta, fechar }: { ind: Indicador[]; m
   const mexe = (d: number) => { setTexto(null); setV((x) => Math.max(0, Number((x + d * passo).toFixed(i.casas)))) }
   const atual = i.atual ?? 0
   const errado = i.atual != null && (i.sentido === 'subir' ? v <= atual : v >= atual)
-  const fora = i.u === '%' && v > 100
+  const fora = i.u === '%' && !i.livre && v > 100
   const anos = ate - ANO + 1
   const gravar = async (tirar = false) => {
     const uid = auth.currentUser?.uid
@@ -159,27 +176,26 @@ function FolhaMeta({ ind, metas, inicial, pasta, fechar }: { ind: Indicador[]; m
         <span className="mt-pega" aria-hidden="true" />
         <div className="mt-folha-cab"><Icone n="alvo" t={20} /><b id="mt-folha-t">{inicial ? 'Mudar a meta' : 'Nova meta'}</b><button className="dp-bt" aria-label="Fechar" onClick={() => fechar()}><Icone n="fechar" t={18} /></button></div>
         {!inicial && <>
-          <p className="mt-rot">O que medir</p>
-          {grupos.map((g) => (
-            <div key={g} className="mt-grupo">
-              <small id={'mt-g-' + idSeguro(g)}>{g}</small>
-              <div className="dp-chips" role="radiogroup" aria-labelledby={'mt-g-' + idSeguro(g)}>{livres.filter((x) => x.grupo === g).map((x) => <button key={x.id} role="radio" aria-checked={x.id === id} className={x.id === id ? 'on' : ''} onClick={() => trocar(x.id)}>{x.curto}{metas[x.id] && <i className="mt-ja"> · tem meta</i>}</button>)}</div>
-            </div>
-          ))}
+          <p className="mt-rot">Assunto</p>
+          <div className="dp-chips mt-assuntos" role="radiogroup" aria-label="Assunto">{grupos.map((g) => <button key={g} role="radio" aria-checked={g === i.grupo} className={g === i.grupo ? 'on' : ''} onClick={() => { if (g !== i.grupo) trocar((livres.find((x) => x.grupo === g && !metas[x.id]) ?? livres.find((x) => x.grupo === g)!).id) }}>{g}</button>)}</div>
+          <div className="mt-grupo">
+            <small id="mt-g">Número de {i.grupo}</small>
+            <div className="dp-chips" role="radiogroup" aria-labelledby="mt-g">{livres.filter((x) => x.grupo === i.grupo).map((x) => <button key={x.id} role="radio" aria-checked={x.id === id} className={x.id === id ? 'on' : ''} onClick={() => trocar(x.id)}>{x.curto}{metas[x.id] && <i className="mt-ja"> · tem meta</i>}</button>)}</div>
+          </div>
         </>}
         <div className="mt-hoje"><span><small>{i.nome}</small><b>{i.atual != null ? `Hoje ${fmt(i, atual)}` : 'Aguardando a coleta'}</b></span><small>{i.fonte} · {i.sentido === 'subir' ? 'quanto maior, melhor' : 'quanto menor, melhor'}</small></div>
         <p className="mt-rot" id="mt-valor-r">Chegar em</p>
         <div className="mt-passo">
           <button aria-label="Diminuir a meta" onClick={() => mexe(-1)}>−</button>
-          <label><input inputMode="decimal" aria-labelledby="mt-valor-r" value={texto ?? numBR(v, { minimumFractionDigits: i.casas, maximumFractionDigits: i.casas })}
+          <label>{i.u === 'R$' && <em>R$</em>}<input inputMode="decimal" aria-labelledby="mt-valor-r" style={{ width: `${Math.max(5.5, num(i, Math.max(v, atual)).length + 0.5)}ch` }} value={texto ?? numBR(v, { minimumFractionDigits: i.casas, maximumFractionDigits: i.casas })}
             onChange={(e) => { setTexto(e.target.value); const n = Number(e.target.value.replace(/\./g, '').replace(',', '.')); if (e.target.value.trim() && Number.isFinite(n)) setV(n) }}
-            onBlur={() => setTexto(null)} />{i.u && <em>{i.u}</em>}</label>
+            onBlur={() => setTexto(null)} />{i.u && i.u !== 'R$' && <em>{i.coisa ? i.coisa[1] : i.u}</em>}</label>
           <button aria-label="Aumentar a meta" onClick={() => mexe(1)}>+</button>
         </div>
         <p className="mt-rot" id="mt-ate-r">Até o fim de</p>
         <div className="dp-chips" role="radiogroup" aria-labelledby="mt-ate-r">{[ANO, ANO + 1, ANO + 2, ANO + 3].map((a) => <button key={a} role="radio" aria-checked={a === ate} className={a === ate ? 'on' : ''} onClick={() => setAte(a)}>{a}</button>)}</div>
         <p className={'mt-conta' + (errado || fora ? ' ruim' : '')} aria-live="polite">
-          {fora ? 'A meta não passa de 100%.' : errado ? `Para ${i.sentido === 'subir' ? 'subir' : 'baixar'}, a meta precisa ser ${i.sentido === 'subir' ? 'maior' : 'menor'} que hoje (${fmt(i, atual)}).` : `Faltam ${pontos(i, Math.abs(v - atual))} em ${anos <= 1 ? 'menos de um ano' : `${anos} anos`}.`}
+          {fora ? 'A meta não passa de 100%.' : errado ? `Para ${i.sentido === 'subir' ? 'subir' : 'baixar'}, a meta precisa ser ${i.sentido === 'subir' ? 'maior' : 'menor'} que hoje (${fmt(i, atual)}).` : `${i.sentido === 'subir' ? 'Subir' : 'Baixar'} ${pontos(i, Math.abs(v - atual))} em ${anos <= 1 ? 'menos de um ano' : `${anos} anos`}.`}
         </p>
         {erro && <p className="mt-conta ruim" role="alert">{erro}</p>}
         <button className="primario mt-salvar" disabled={errado || fora || salvando} onClick={() => void gravar()}>{salvando ? 'Salvando…' : 'Salvar meta'}</button>
@@ -200,7 +216,7 @@ export function PainelMetas({ dados, area, pode, governo, abrir }: { dados: Dado
   const [aviso, setAviso] = useState('')
   useEffect(() => { if (!aviso) return; const x = setTimeout(() => setAviso(''), 3500); return () => clearTimeout(x) }, [aviso])
   if (metas === undefined) return null
-  const ind = indicadoresDeMeta(dados).filter((i) => area == null || i.area === area)
+  const ind = indicadoresDeMeta(dados).filter((i) => daPasta(i, area))
   const editaveis = pode === 'todas' ? ind : pode === 'pasta' ? ind.filter((i) => !metas?.[i.id] || metas[i.id].org === ORG) : []
   const lista = ind.filter((i) => metas?.[i.id]).map((i) => ({ i, m: metas![i.id], c: contaMeta(metas![i.id], i.atual, i.sentido) })).sort((a, b) => ORDEM[a.c.sit] - ORDEM[b.c.sit] || a.i.nome.localeCompare(b.i.nome, 'pt-BR'))
   const n = (s: Situacao) => lista.filter((x) => x.c.sit === s).length
