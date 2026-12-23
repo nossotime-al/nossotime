@@ -1212,11 +1212,11 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
 // 23/12 (dono: "Coloque no app os dados novos e coloque na coleta por SP" e "notícia não é fonte pública"): varredura de fontes oficiais
 {
   const co = ler('functions/coleta.js'), dt = ler('src/telas/DadosTela.tsx'), po = ler('src/telas/PainelOficial.tsx'), rn = ler('functions/renaest.js'), cj = ler('functions/cvli-bairros.js')
-  const novas = ['dengue_bairros', 'sesau_samu_violencia', 'siope_indicadores', 'suas_atendimentos', 'sinarm_armas', 'renaest_acidentes', 'bairros_populacao']
-  trava('Varredura 23/12: as 7 fontes novas têm página, rodam em São Paulo e usam a mesma tela',
+  const novas = ['dengue_bairros', 'sesau_samu_violencia', 'siope_indicadores', 'suas_atendimentos', 'sinarm_armas', 'renaest_acidentes', 'lei_seca', 'bairros_populacao']
+  trava('Varredura 23/12: as 8 fontes novas têm página, rodam em São Paulo e usam a mesma tela',
     novas.every((f) => co.includes(`id: '${f}'`) && new RegExp(`SO_DO_BRASIL = \\[[^\\]]*'${f}'`).test(co) && dt.includes(`/${f}\``)) && /atual in OFICIAIS && <PainelOficial/.test(dt))
   trava('Varredura 23/12: só fonte oficial (gov.br, Prefeitura) e o botão da tela só abre site do governo',
-    ['dengue-bairros', 'saude-boletins-al', 'siope', 'suas-atendimentos', 'sinarm', 'renaest', 'bairros-populacao'].every((f) => [...ler(`functions/${f}.js`).matchAll(/https:\/\/([a-z0-9.-]+)/g)].every((m) => /(\.gov\.br|^docs\.google\.com)$/.test(m[1])))
+    ['dengue-bairros', 'saude-boletins-al', 'siope', 'suas-atendimentos', 'sinarm', 'renaest', 'lei-seca', 'bairros-populacao'].every((f) => [...ler(`functions/${f}.js`).matchAll(/https:\/\/([a-z0-9.-]+)/g)].every((m) => /(\.gov\.br|^docs\.google\.com)$/.test(m[1])))
     && /const oficial = /.test(po) && /oficial\(d\.link\) &&/.test(po) && /<Referente d=/.test(po) && /<Desatualizado d=/.test(po))
   trava('Mortes por bairro: site fora não deixa a página vazia, entra o último boletim oficial lido, sem voltar para trás',
     /ULTIMO_LIDO = \{/.test(cj) && /jaTem <= ULTIMO_LIDO/.test(cj) && /lista\.unshift\(ULTIMO_LIDO\)/.test(cj))
@@ -1513,6 +1513,12 @@ await import('../src/chamada/trava.mjs')
 {
   // dono 21/12: antes de aprovar a apresentação e dar os comandos, o chefe muda e apaga o que quiser (não é modelo pronto)
   const ap = ler('src/telas/Apresentacao.tsx')
+  // dono 23/12: quem apresenta só passa os slides; nada rola para cima nem para baixo, em nenhuma tela
+  const apCss = ler('src/telas/apresentacao.css'), cabeTx = ler('src/telas/CabeNaTela.tsx'), reTx = ler('src/telas/CentralReuniao.tsx'), arvCss = ler('src/telas/central-arvore.css')
+  trava('Apresentação da reunião: cada slide cabe inteiro na tela, sem rolar, e o que não cabe vira outro slide',
+    /\.apx-tela \{[^}]*overflow: hidden/.test(apCss) && !/\.apx-tela \{[^}]*overflow: auto/.test(apCss) && /medirCabe\(/.test(ap) && /setMedir\(mais\)/.test(ap) && /new ResizeObserver/.test(ap) && /export function medirCabe/.test(cabeTx)
+    && /<CabeNaTela key=\{k\}><Assunto/.test(reTx) && /\.ca-tela main \{ overflow: hidden/.test(arvCss))
+  trava('Apresentação da reunião: o fundo é o da própria apresentação em todos os modelos (texto claro nunca sobre branco)', /html:root \.apx\.apx \{ background-color: var\(--apx-bg\) \}/.test(apCss))
   trava('Briefing da apresentação: tudo editável e apagável antes de aprovar (ações, técnicos, prazos, números, listas)',
     /Ajustar o conteúdo/.test(ap) && /function ListaEd/.test(ap) && (ap.match(/<ListaEd /g) ?? []).length >= 5
     && /Apagar a ação/.test(ap) && /Acrescentar ação/.test(ap) && /Apagar o número/.test(ap) && /reuniao: r, telas/.test(ap))
@@ -1907,7 +1913,9 @@ await import('../src/chamada/trava.mjs')
     && ["b.acao === 'itens'", "b.acao === 'estado'", "b.acao === 'lista'", 'portal_itens_indice', "'restos_a_pagar', 'restos_pagos', 'emendas', 'convenios', 'imoveis', 'mobiliario'"].every((t) => en.includes(t))
     && /processo: curto\(c\.numero_processo/.test(ler('functions/pente-fino-portal.js'))
     && /filtroMesa: filtro \? filtro\.mesa : \[\]/.test(fn) && /curvaMod\.foraDaCurva\(ptUso\.pagos/.test(fn) && /marcarCalendario\(fc\.itens, pertoDaEleicao\)/.test(fn) && /portal\.semRegra\(ptUso/.test(fn)
-    && /\.\.\.\(curva \? \{ curva \} : \{\}\), \.\.\.\(semRegra \? \{ sem_regra: semRegra \} : \{\}\)/.test(fn) && /filtro: null, curva: null, sem_regra: null, recorte: area/.test(fn)
+    && /\.\.\.\(curva \? \{ curva \} : \{\}\), \.\.\.\(curvaPastas \? \{ curva_pastas: curvaPastas \} : \{\}\), \.\.\.\(semRegra \? \{ sem_regra: semRegra \} : \{\}\)/.test(fn)
+    // dono 23/12: o secretário vê o Fora da curva e os Absurdos só da pasta dele, com a conta feita só nos pagamentos dela
+    && /gastos: null, filtro, curva, sem_regra: null, recorte: area/.test(fn) && /return \{ \.\.\.resto, itens,/.test(fn) && /const \{ curva_pastas: pastas, \.\.\.resto \} = pf/.test(fn) && /recortar\(pf, c\.area, c\.nome\)/.test(fn)
     && fn.indexOf('filtroMod.filtrar(') > 0 && fn.indexOf('filtroMod.filtrar(') < fn.indexOf('portal.comprasDoPortal(ptUso'))
 }
 
@@ -2250,6 +2258,9 @@ await import('../src/chamada/trava.mjs')
   const topo = dt.slice(dt.indexOf('<header className="dp-cab">'), dt.indexOf('</header>', dt.indexOf('<header className="dp-cab">')))
   trava('Dado público na tela toda: sem menu, barra nem contagem, sempre com Voltar e Sair',
     /const dadoNaTelaToda = (?:centralNaTelaToda \|\| \()?fontesDaqui\.length > 0 && \(rota === 'dados' \|\| \(rota === 'painel' && Number\(arg\) > 3/.test(app)
+    // dono 23/12: o Pente-fino também abre na tela toda do computador, e cada aba volta para ela
+    && /const cheiaDeVerdade = dadoNaTelaToda \|\| \(rota === 'pentefino' && veDados\)/.test(app) && /if \(!cheiaDeVerdade \|\| noCelularAgora\) return\s+entrarCheia\(\)/.test(app)
+    && /const setAba = \(a: Aba\) => \{ naTelaToda\(\);/.test(ler('src/telas/PenteFino.tsx')) && /if \(!jaCheia && document\.fullscreenElement\)/.test(ler('src/telas/PenteFino.tsx'))
     && /\{!dadoNaTelaToda && <header className="topo">/.test(app) && /\{!dadoNaTelaToda && <nav className=\{'dock'/.test(app)
     && /entrarCheia\(\)\s*\n(?:\s*\/\/[^\n]*\n)?\s*return (?:sairCheia|\(\) => \{ if \(!emModoCheio\(\)\) sairCheia\(\) \})/.test(app) && /className="btn dado-saida" onClick=\{sairDoDado\}/.test(app)
     && /<span>Voltar<\/span>/.test(topo) && /onClick=\{sair\}[^\n]*<span>Sair<\/span>/.test(topo) && /backdrop-filter: none/.test(css))

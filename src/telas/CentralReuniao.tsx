@@ -12,6 +12,7 @@ import type { Item, Membro, Reuniao } from '../lib/modelo'
 import { DIA, riscosDe, type ProjetoG } from '../lib/gestao'
 import { cobrancaPronta, diasSemNovidade, ehMonitoramento, fasesNoTempo, lerDecisao, montarPauta, porQue, separarDecisoes, situacaoProjeto } from '../lib/arvore'
 import { Barra, Fases } from './CentralArvore'
+import { CabeNaTela } from './CabeNaTela'
 import './central-arvore.css'
 
 const curta = (t: number) => new Date(t).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '')
@@ -154,7 +155,7 @@ function Apresentar({ pauta, k, mudar, fechar }: { pauta: ProjetoG[]; k: number;
   return createPortal(
     <div className="ca-tela ca" role="dialog" aria-modal="true" aria-label="Apresentação da reunião">
       <header><span>Assunto {k + 1} de {pauta.length}</span><button type="button" className="gs-sec" autoFocus onClick={fechar}><Icone n="fechar" t={16} />Fechar</button></header>
-      <main><Assunto x={pauta[k]} /></main>
+      <main><CabeNaTela key={k}><Assunto x={pauta[k]} /></CabeNaTela></main>
       <footer><button type="button" className="gs-sec" disabled={k === 0} onClick={() => ir(k - 1)}>Anterior</button><button type="button" className="gs-prim" disabled={k === pauta.length - 1} onClick={() => ir(k + 1)}>Próximo</button></footer>
     </div>, document.body)
 }
