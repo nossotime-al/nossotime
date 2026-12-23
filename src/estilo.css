@@ -1096,7 +1096,7 @@ body.tela-cheia-geral { overflow:hidden }
 @media (max-width:420px) { .topo-acoes .btn-cheia { display:none !important } }
 
 /* janelas de cima (senha, aviso, toque de aviso) continuam por cima da tela cheia */
-body.tela-cheia-geral .senha-fundo, body.tela-cheia-geral .toast, body.tela-cheia-geral .fx-veu, body.tela-cheia-geral .fx-oficio { z-index:950 }
+body.tela-cheia-geral .toast, body.tela-cheia-geral .fx-veu, body.tela-cheia-geral .fx-oficio { z-index:950 }
 
 /* Dono 08/12: numeração das páginas na barra mais alta e uma página exclusiva para cada dado */
 .paginas-slot { display:flex; align-items:center; min-width:0; margin-left:12px; overflow:visible } /* dono 21/12: contagem fixa, sem barra de rolar */

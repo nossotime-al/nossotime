@@ -9,11 +9,12 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { get, ref, update } from 'firebase/database'
 import { Icone } from '../icones'
 import { db, INST, ORG } from '../lib/firebase'
-import { cobrar, escutarSecretarias, perguntarCentral, registrar } from '../lib/dados'
+import { cancelarItem, cobrar, escutarSecretarias, excluirItem, perguntarCentral, registrar } from '../lib/dados'
 import { rotaItem } from '../lib/foraDoPlano'
 import { resumoPergunta } from '../lib/pergunta'
-import type { Item, Membro, Reuniao } from '../lib/modelo'
-import { destinosNoPlano, ligarAoPlano, simular, type Plano } from '../lib/plano'
+import { fechado as encerrado, type Item, type Membro, type Reuniao } from '../lib/modelo'
+import { pedirSenha } from './PedirSenha'
+import { arquivarPlano, destinosNoPlano, ligarAoPlano, simular, type Plano } from '../lib/plano'
 import { DIA, chaveAcao, lerObjetivo, projetosDe, riscosDe, type Estado, type ProjetoG, type RespostaRisco } from '../lib/gestao'
 import {
   agrupar, cobrancaPronta, contar, diasSemNovidade, ehPergunta, fasesNoTempo, grupoDe, mesAMes, porQue, SEM_OBJETIVO, situacaoGrupo, situacaoProjeto,
@@ -111,13 +112,13 @@ export function CentralArvore({ eu, planos, projs, reunioes, membros, ir, extras
           </Paginas></div>
         </section>
         <div className="ca-dir" ref={lado}>
-          <Paginas key={obj?.p.id ?? x?.i.id} niveis={3} nome="Páginas do projeto">{obj ? <PainelObjetivo key={obj.p.id} o={obj} extras={extras} ir={ir} escolher={escolher} exemplo={exemplo} />
+          <Paginas key={obj?.p.id ?? x?.i.id} niveis={3} nome="Páginas do projeto">{obj ? <PainelObjetivo key={obj.p.id} o={obj} eu={eu} extras={extras} ir={ir} escolher={escolher} exemplo={exemplo} />
             : x ? doProjeto(x)
             : <section className="gs-card"><p className="gs-mut">Toque num projeto para ver tudo dele aqui.</p></section>}</Paginas>
           {pergunte}
         </div>
       </div>}
-      {(jp || jo) && <JanelaCentral larga titulo={jp ? jp.i.titulo : jo!.p.objetivo} fechar={() => setJanela(null)}>{jp ? doProjeto(jp) : <PainelObjetivo o={jo!} extras={extras} ir={ir} escolher={(id) => setJanela({ t: 'p', id })} exemplo={exemplo} />}</JanelaCentral>}
+      {(jp || jo) && <JanelaCentral larga titulo={jp ? jp.i.titulo : jo!.p.objetivo} fechar={() => setJanela(null)}>{jp ? doProjeto(jp) : <PainelObjetivo o={jo!} eu={eu} extras={extras} ir={ir} escolher={(id) => setJanela({ t: 'p', id })} exemplo={exemplo} />}</JanelaCentral>}
     </>
   )
 }
@@ -283,6 +284,11 @@ function PainelDoProjeto({ x, planos, irmaos, eu, membros, extras, resposta, ir,
     setErro('')
     try { await update(ref(db, `${caminhoItem(x.i)}/plano`), { pauta: levado ? null : { em: Date.now(), por: extras.quem } }); setAviso(levado ? 'Saiu da pauta da reunião.' : 'Entrou na pauta da próxima reunião.') } catch { setErro('Não deu para mudar a pauta agora. Tente de novo.') }
   }
+  const apagar = async () => {
+    if (!(await pedirSenha(vaiParaLixeira(x.i, eu) ? `Apagar “${x.i.titulo}”. Ele vai para a lixeira e o ADM pode restaurar em até 30 dias.` : `Apagar “${x.i.titulo}” da Central. O projeto é cancelado e quem está nele recebe o aviso.`))) return
+    setErro('')
+    try { await apagarProjeto(x.i, eu) } catch { setErro('Não deu para apagar agora. Tente de novo.') }
+  }
   const alternar = (c: Caixa) => setCaixa(caixa === c ? null : c)
   return (
     <section className={'gs-card ca-proj' + (caixa || fazendo ? ' ca-abriu' : '') + (fazendo ? ' ca-fazendo' : '')} aria-label="Projeto escolhido">
@@ -316,6 +322,7 @@ function PainelDoProjeto({ x, planos, irmaos, eu, membros, extras, resposta, ir,
         {solto && !fechado && destinos.length > 0 && <button type="button" className="gs-sec" disabled={exemplo} onClick={() => setPondo(true)}>Pôr num objetivo</button>}
         <button type="button" className={'gs-sec' + (levado ? ' on' : '')} disabled={exemplo} onClick={() => void levar()}>{levado ? 'Tirar da reunião' : 'Levar à reunião'}</button>
         <button type="button" className="gs-link" disabled={exemplo} onClick={() => ir(rotaItem(x.i))}>Abrir o projeto</button>
+        {podeApagar(x.i, eu) && <button type="button" className="gs-link ca-apagar" disabled={exemplo} onClick={() => void apagar()}><Icone n="lixo" t={15} />Apagar projeto</button>}
       </div>}
       {pondo && <Escolher titulo="De que objetivo este projeto faz parte?" vazio="Ainda não há objetivos valendo." opcoes={destinos.map((d) => ({ id: `${d.pid}|${d.programa}`, t: d.rotulo }))} escolher={(k) => void porEm(k)} fechar={() => setPondo(false)} />}
     </section>
@@ -374,11 +381,43 @@ export function OutroPrazo({ x, irmaos, eu, fechar }: { x: ProjetoG; irmaos: Pro
   )
 }
 
+/* ------------------------------------------------------------------ apagar (dono 23/12 19h35: "se eu não quiser mais ter isso, não tem como apagar mais") */
+/** Quem criou apaga e vai para a lixeira. Projeto criado por outra pessoa é cancelado: sai da Central e o histórico fica com ela. */
+const vaiParaLixeira = (i: Item, eu: Membro) => i.criador === eu.id && (!i.org || i.org === ORG)
+const podeApagar = (i: Item, eu: Membro) => vaiParaLixeira(i, eu) || !encerrado(i)
+const apagarProjeto = (i: Item, eu: Membro) => (vaiParaLixeira(i, eu) ? excluirItem(i) : cancelarItem(i, eu, 'Apagado da Central da gestão.'))
+function ApagarObjetivo({ o, eu, fechar }: { o: Objetivo; eu: Membro; fechar: () => void }) {
+  const [ocupado, setOcupado] = useState(false)
+  const [erro, setErro] = useState('')
+  const l = o.ps.filter((x) => podeApagar(x.i, eu)), n = l.length
+  const nome = n === 1 ? 'o projeto dele' : `os ${n} projetos dele`
+  // os projetos primeiro: se algum falhar, o objetivo continua ali para tentar de novo
+  const apagar = async (tudo: boolean) => {
+    setErro('')
+    if (!(await pedirSenha(`Apagar o objetivo “${o.p.objetivo}”${tudo ? ` e ${nome}` : ''}.`))) return
+    setOcupado(true)
+    try { if (tudo) for (const x of l) await apagarProjeto(x.i, eu); await arquivarPlano(o.p) } catch { setErro('Não deu para apagar tudo agora. Tente de novo.'); setOcupado(false) }
+  }
+  return (
+    <div className="ca-fazer" role="group" aria-label="Apagar objetivo">
+      <b>Apagar “{o.p.objetivo}”?</b>
+      {o.ps.length > 0 && <p className="gs-mut">Se apagar só o objetivo, os projetos continuam na Central, em “Sem objetivo”.</p>}
+      {erro && <p className="erro" role="alert">{erro}</p>}
+      <div className="ca-acoes">
+        <button type="button" className="gs-sec" onClick={() => void apagar(false)} disabled={ocupado}>{o.ps.length ? 'Só o objetivo' : 'Apagar'}</button>
+        {n > 0 && <button type="button" className="gs-sec" onClick={() => void apagar(true)} disabled={ocupado}>O objetivo e {nome}</button>}
+        <button type="button" className="gs-link" onClick={fechar} disabled={ocupado}>Cancelar</button>
+      </div>
+    </div>
+  )
+}
+
 /* ------------------------------------------------------------------ do lado: o objetivo */
-function PainelObjetivo({ o, extras, ir, escolher, exemplo }: { o: Objetivo; extras: ExtrasPlano; ir: (h: string) => void; escolher: (id: string) => void; exemplo: boolean }) {
+function PainelObjetivo({ o, eu, extras, ir, escolher, exemplo }: { o: Objetivo; eu: Membro; extras: ExtrasPlano; ir: (h: string) => void; escolher: (id: string) => void; exemplo: boolean }) {
   const agora = Date.now(), l = lerObjetivo(o.ps), s = situacaoGrupo(o.ps)
   const falta = Math.ceil((o.p.prazo - agora) / DIA)
   const sem = o.p.id === SEM_OBJETIVO
+  const [apagando, setApagando] = useState(false)
   const fora = o.ps.filter((x) => situacaoProjeto(x, agora).e !== 'bom').sort((a, b) => (b.l.atraso ?? 0) - (a.l.atraso ?? 0))
   return (
     <section className="gs-card ca-proj" aria-label="Objetivo escolhido">
@@ -387,7 +426,8 @@ function PainelObjetivo({ o, extras, ir, escolher, exemplo }: { o: Objetivo; ext
       <p className="ca-pq"><b className={'e-' + s.e}>{s.t}.</b> {fora.length ? `${fora.length === 1 ? 'Um projeto segura' : `${fora.length} projetos seguram`} este ${sem ? 'grupo' : 'objetivo'}.` : o.ps.length ? 'Todos os projetos seguem no ritmo.' : 'Ainda não há projetos neste objetivo.'}</p>
       {fora.slice(0, 4).map((x) => { const sp = situacaoProjeto(x, agora); return <button key={x.i.id} type="button" className="ca-linha" onClick={() => escolher(x.i.id)}><span><b>{x.i.titulo}</b><small>{diasSemNovidade(x, agora) > 7 ? `sem novidade há ${diasSemNovidade(x, agora)} dias` : x.i.responsavel_nome || 'sem responsável'}</small></span><em className={'e-' + sp.e}>{sp.t}</em></button> })}
       {!exemplo && !sem && <><IndicadorObjetivo p={o.p} extras={extras} ir={ir} />
-        <div className="ca-acoes"><button type="button" className="gs-prim" onClick={() => { try { sessionStorage.setItem('nt-plano-sel', o.p.id) } catch { /* sem sessão */ } location.hash = '#painel/central/plano' }}>Abrir o plano do objetivo</button></div></>}
+        <div className="ca-acoes"><button type="button" className="gs-prim" onClick={() => { try { sessionStorage.setItem('nt-plano-sel', o.p.id) } catch { /* sem sessão */ } location.hash = '#painel/central/plano' }}>Abrir o plano do objetivo</button>{!apagando && <button type="button" className="gs-link ca-apagar" onClick={() => setApagando(true)}><Icone n="lixo" t={15} />Apagar objetivo</button>}</div>
+        {apagando && <ApagarObjetivo o={o} eu={eu} fechar={() => setApagando(false)} />}</>}
     </section>
   )
 }

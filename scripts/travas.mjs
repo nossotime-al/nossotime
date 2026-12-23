@@ -2455,6 +2455,8 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
     && /pg-inicio/.test(pl) && /addEventListener\('pg-inicio'/.test(tf))
   // 23/12 19h30 (dono): "quem [escolhe] a hora e a disponibilidade é o chefe, não é deixar isso como lei"
   trava('Central, Reunião: o dia e a hora são escolhidos pelo chefe, sem data pronta', /setData\(''\)[^>]*>Marcar reunião</.test(re) && /type="datetime-local"/.test(re) && /quando: q/.test(re) && !/setHours\(9|segunda, 9h/i.test(re) && /Mudar dia e hora/.test(re))
+  // 23/12 19h35 (dono): "se eu não quiser mais ter isso, não tem como apagar mais"
+  trava('Central: objetivo, projeto e o que se acompanha têm Apagar à vista', />Apagar objetivo</.test(arv) && />Apagar projeto</.test(arv) && /title="Deixar de acompanhar"/.test(ac))
   trava('Central: as páginas não trocam sozinhas enquanto alguém mexe, e dá para parar', /PARADO = 40_000/.test(tf) && /if \(!ocupado\(\)\) setP/.test(tf) && /Parar de trocar sozinho/.test(tf))
   trava('Central: as janelas de escolha abrem por cima da tela, não atrás', /<PorCima>/.test(g) && /<PorCima>/.test(ac) && Number(css.match(/\.ca-por-cima \{[^}]*z-index: (\d+)/)?.[1]) > Number(ler('src/estilo.css').match(/\.conteudo\.conteudo-cheio \{ position:fixed; inset:0; z-index:(\d+)/)?.[1]))
   trava('Central: no celular continua a tela comprida de sempre', css.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').filter((l) => /\.(gs|ca|pl|ct)-/.test(l)).every((l) => l.trim() === '.ca-corpo { display: contents }' || /\.ca-fixa|\.pg|\.ca-por-cima|\.ca-fora/.test(l)) && /if \(!fixa\) return className/.test(tf))
