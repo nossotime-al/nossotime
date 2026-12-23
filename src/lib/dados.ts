@@ -469,7 +469,7 @@ export async function definirResponsavel(item: Item, eu: Membro, m: Membro) {
     mud[caminhoDe(item.org, 'caixa', m.id, item.id)] = agora
   }
   await update(ref(db), mud)
-  if (m.id !== eu.id) void avisar(m.id, `Você é o responsável: ${item.titulo}`, `${eu.nome} escolheu você. Abra o projeto e marque cada etapa concluída.`, item.id, false, undefined, item.org)
+  if (m.id !== eu.id) void avisar(m.id, item.titulo, `Você é o responsável, escolhido por ${eu.nome}. Abra a tarefa e marque cada etapa concluída.`, item.id, false, undefined, item.org)
 }
 
 /** Quero Monitorar (Núcleo): acompanha o item e recebe os avisos dele, mesmo sem ter criado. */

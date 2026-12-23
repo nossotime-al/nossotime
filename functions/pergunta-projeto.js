@@ -81,11 +81,13 @@ function previaDe(item, chefe, agora) {
 }
 
 const fraseEtapa = (p) => (p.etapa ? `a etapa "${p.etapa.texto}" terminou?` : 'o projeto andou nestes dias?')
-const avisoPergunta = (item, id, p) => ({ titulo: item.titulo, texto: `Sem novidade há ${dias(p.dias)}. O Nosso Time pergunta: ${fraseEtapa(p)} Entre e responda com um toque.`, item: id, curto: true, em: p.em })
+// Dono 23/12 (13h57): o WhatsApp só liberou mensagem de tarefa. Sai no modelo aprovado: "Sua tarefa {titulo} no Nosso Time foi
+// atualizada. Status atual: {texto}". Por isso o título é só o nome do projeto e o texto começa pela situação dela.
+const avisoPergunta = (item, id, p) => ({ titulo: item.titulo, texto: `Aguardando sua resposta. Sem novidade há ${dias(p.dias)}: ${fraseEtapa(p)} Abra a tarefa e responda com um toque.`, item: id, curto: true, em: p.em })
 const avisoPrevia = (item, id, p) => ({
   titulo: item.titulo,
-  texto: p.feito > 0 ? `No ritmo de hoje vai atrasar ${dias(p.atraso)}: está com ${p.feito}% e devia estar com ${p.previsto}% (prazo ${curta(item.prazo)}). A cobrança já está escrita, entre e envie com um toque.`
-    : `Ainda não começou e já devia estar com ${p.previsto}% (prazo ${curta(item.prazo)}). A cobrança já está escrita, entre e envie com um toque.`,
+  texto: p.feito > 0 ? `Atraso previsto de ${dias(p.atraso)}. Está com ${p.feito}% e devia estar com ${p.previsto}% (prazo ${curta(item.prazo)}). A cobrança já está escrita, abra a tarefa e envie com um toque.`
+    : `Não começou e já devia estar com ${p.previsto}% (prazo ${curta(item.prazo)}). A cobrança já está escrita, abra a tarefa e envie com um toque.`,
   ...(id ? { item: id } : {}), curto: true, em: p.em,
 })
 
@@ -156,4 +158,4 @@ async function rodar(agora = Date.now()) {
   return total
 }
 
-module.exports = { momento, lerRitmo, diasParado, quemResponde, perguntaDe, previaDe, planejar, rodar }
+module.exports = { momento, lerRitmo, diasParado, quemResponde, perguntaDe, previaDe, planejar, rodar, avisoPergunta, avisoPrevia }

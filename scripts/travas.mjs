@@ -1772,6 +1772,9 @@ await import('../src/chamada/trava.mjs')
     && /<EscolherResponsavel item=\{x\.i\}/.test(ar) && /export async function definirResponsavel\(/.test(dd))
   trava('Plano: projeto dado a um secretário mora na pasta dele e a Central do topo lê e grava lá', /mud\[`\$\{bp\}\/fora`\] = fora/.test(pl) && /useItensFora\(topo \? planosVivos : null\)/.test(gt) && /texto: string, org: string \| undefined = item\.org\)/.test(dd)
     && /topo\.includes\(org\) && orgs\.includes\(o\)/.test(ler('functions/pergunta-projeto.js')) && /const foraDe = topo \?/.test(ler('functions/ia.js')) && /testar-regras-plano-responsavel\.mjs/.test(ler('.github/workflows/central-robos.yml')))
+  const pq = ler('functions/pergunta-projeto.js')
+  trava('Central no WhatsApp sai como tarefa (dono 23/12 13h57): título é só o projeto e o texto começa pela situação', /avisoPergunta = [^\n]*titulo: item\.titulo, texto: `Aguardando sua resposta\./.test(pq) && /`Atraso previsto de /.test(pq) && /`Não começou e já devia/.test(pq)
+    && /avisar\(m\.id, item\.titulo, `Você é o responsável, escolhido por/.test(dd))
   const f = tentar(() => new Function('podeMarcar', 'nomeTipo', stripTypeScriptTypes(ler('src/lib/responsaveis.ts').replace(/^import [^\n]+\n/gm, '').replace(/^export /gm, '')) + '\nreturn { quemPodeCuidar, sugerirPessoa }')(() => true, (t) => t))
   const g = [{ id: 'a', nome: 'Carlos', setor_nome: 'Atenção Primária', ativo: true }, { id: 'b', nome: 'Marta', setor_nome: 'Compras', ativo: true }, { id: 'c', nome: 'Saiu', setor_nome: 'Obras', ativo: false }]
   trava('Plano: a sugestão de responsável só aparece sem dúvida (setor bate e é uma pessoa só) e ignora quem saiu', Boolean(f) && f.sugerirPessoa('Diretoria de Atenção Primária', g) === 'a' && f.sugerirPessoa('Diretoria de Vigilância', g) === ''
