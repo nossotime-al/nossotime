@@ -74,8 +74,9 @@ teste('Fonte sem número (falhou ou vazia) não vira leitura nem quebra', () => 
   for (const q of Object.keys(LEITURAS)) for (const d of [null, {}, { erro: 'x', tentativa_em: 1 }]) assert.equal(montar(q, Object.fromEntries(LEITURAS[q].fontes.map((f) => [f, d]))), null, q)
 })
 teste('Todo quadro da leitura existe na análise e usa as mesmas fontes; toda junta aponta para um quadro', () => {
-  const ia = ler('functions/ia.js')
-  for (const q of Object.keys(LEITURAS)) assert.ok(q.startsWith('datasus_') ? ia.includes(q.slice(8)) : ia.includes(`QUADROS.${q} =`) || new RegExp(`\\b${q}: \\[`).test(ia), q)
+  const ia = ler('functions/ia.js'), federais = {}
+  require('./ia-federais').acrescentar(federais, {}, {})
+  for (const q of Object.keys(LEITURAS)) assert.ok(q.startsWith('datasus_') ? ia.includes(q.slice(8)) : q in federais || ia.includes(`QUADROS.${q} =`) || new RegExp(`\\b${q}: \\[`).test(ia), q)
   for (const k of Object.values(JUNTAS).flat()) assert.ok(LEITURAS['datasus_' + k], k)
 })
 teste('Número escrito como a pessoa lê', () => {
@@ -165,6 +166,44 @@ teste('Precisa de você hoje: o pior de cada dado, só o que pede ação, com a 
   const r = resumoDe({ datasus_pni: montar('datasus_pni', { pni: d }, { extra: { pni_meses: m } }), datasus_rx_aps: montar('datasus_rx_aps', { rx_aps: APS_AL }, { comp: COMP(), lugar: { codigo: '27' } }), educacao: montar('educacao', { educacao_inep: { coletado_em: 1, anos: {}, cidade: { matriculas: 10 } } }) })
   assert.deepEqual(r.map((i) => [i.quadro, i.pagina, i.abre, i.id]), [['datasus_pni', 'datasus2', 'pni', 'bcg'], ['datasus_rx_aps', 'datasus', 'rx_aps', 'cobertura']])
   assert.equal(r[1].forte, 'Último lugar no Nordeste')
+})
+
+// dono 23/12, 18h45: a explicação do número em todos os outros dados (functions/leitura-outros.js)
+const { exemplos } = require('./leitura-exemplos'), { LEITURAS_OUTROS } = require('./leitura-outros')
+const SO_DE = { icms: 'municipio', despesaestado: 'estado' } // quadro que só existe para a cidade ou só para o estado
+const dito = (n) => (n.curta ? `${n.curta.forte} ${n.curta.resto}` : ''), comparado = (n) => (n.compara ? n.compara.forte + n.compara.resto : '')
+teste('Outros dados: todo quadro lê pelo menos um número, na cidade e no estado, com frase inteira', () => {
+  for (const tipo of ['municipio', 'estado']) {
+    const e = exemplos(tipo)
+    for (const q of Object.keys(LEITURAS_OUTROS)) {
+      const l = montar(q, e)
+      if (SO_DE[q] && SO_DE[q] !== tipo) { assert.equal(l, null, q); continue }
+      assert.ok(l && l.numeros.length, `${q} sem número (${tipo})`)
+      assert.equal(new Set(l.numeros.map((n) => n.id)).size, l.numeros.length, `${q} repete id`)
+      for (const n of l.numeros) for (const t of [n.nome, n.mostra, n.frase, dito(n), comparado(n), n.ref || '']) assert.ok(!/undefined|NaN|null|\[object|\*|—|  /.test(t), `${q}/${n.id}: ${t}`)
+    }
+  }
+})
+teste('Outros dados: conta que ainda soma no ano só compara com o mesmo período, e nunca com a coleta passada', () => {
+  const e = exemplos('municipio'), n = acha(montar('repasses', e), 'total')
+  assert.equal(n.antes, undefined); assert.equal(dito(n), '')
+  assert.equal(dito(acha(montar('exportacoes', e), 'exportado')), 'Caiu: estava em US$ 402 mi no mesmo período de 2025.')
+  // com a história das coletas guardada continua sem comparar: janeiro contra dezembro enganaria
+  const hist = Object.fromEntries(['2026-10-01', '2026-11-01', '2026-12-01'].map((dia, i) => [dia, { total: 1e8 * (i + 1) }]))
+  assert.equal(acha(montar('repasses', e, { hist }), 'total').antes, undefined)
+})
+teste('Outros dados: ser pior que a média informa, mas não põe na lista "Precisa de você hoje"', () => {
+  const l = montar('ibge', { alfabetizacao: { valor: 80, comparar: { estado: 82.3 } } })
+  assert.match(comparado(l.numeros[0]), /^Pior que a média do estado/); assert.equal(l.numeros[0].peso, 0); assert.deepEqual(resumoDe({ ibge: l }), [])
+})
+teste('Outros dados: CAUC, meta da lei e pessoas x famílias', () => {
+  const e = exemplos('municipio')
+  assert.match(dito(montar('cauc', e).numeros[0]), /^2 pendências: /)
+  // o mínimo da lei é do ano inteiro: no 5º bimestre, 24,1% no ensino ainda não é "abaixo da meta"
+  assert.ok(!/meta/i.test(dito(montar('siconfi', e).numeros.find((n) => n.valor === 24.1))))
+  assert.match(dito(montar('siconfi', { siconfi: { ...e.siconfi, periodo: 6 } }).numeros.find((n) => n.valor === 24.1)), /^Abaixo da meta/)
+  const c = structuredClone(e.cadunico); c.anterior.medida = 'familias'; c.serie = []
+  assert.ok(montar('assistencia', { cadunico: c }).numeros.filter((n) => /Pessoas/.test(n.nome)).every((n) => !n.antes))
 })
 
 ;(async () => {

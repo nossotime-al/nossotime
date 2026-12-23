@@ -2383,6 +2383,11 @@ await import('../src/chamada/trava.mjs')
   trava('Dado inteligente: a coleta refaz a leitura no fim, sem mexer no dado coletado e sem derrubar a coleta', /try \{\n    const l = await require\('\.\/leitura'\)\.gravarLeituras/.test(co) && !/`indicadores\/[^`]*`\)\.(set|update|remove)/.test(le))
   trava('Dado inteligente: a cobrança só sai no toque em "Confirmar e enviar", uma vez só', (ld.match(/criarItem\(/g) || []).length === 1 && (ld.match(/enviar\(\)/g) || []).length === 2 && /onClick=\{\(\) => void enviar\(\)\}/.test(ld) && /if \(travou\.current \|\| !pessoa\) return/.test(ld))
   trava('Dado inteligente: linha tocada só mostra a história do número quando nome e valor batem', /const iguais = l\.numeros\.filter\(\(n\) => valor\(n\)\)/.test(ln))
+  // dono 23/12, 18h45: "colocar também nos outros o que a gente fez na saúde e na educação"; 18h52: o Pôr no Plano fica
+  const { createRequire } = await import('node:module')
+  const quadrosOutros = tentar(() => Object.keys(createRequire(import.meta.url)('../functions/leitura-outros.js').LEITURAS_OUTROS).length)
+  trava(`Dado inteligente: todos os outros dados têm a explicação do número (${quadrosOutros} quadros)`, quadrosOutros >= 80 && /Object\.assign\(LEITURAS, require\('\.\/leitura-outros'\)\.LEITURAS_OUTROS\)/.test(le))
+  trava('Dado inteligente: item da lista sem linha própria na página abre na folha, com Pôr no Plano e Colocar na central', /<FolhaNumero /.test(ld) && /\.cc-kpis > span, \.em-tres > span, \.ca-heroi/.test(ln))
   trava('Dado inteligente: a pergunta confere cargo, área e limite do cliente, e responde só com o dado', /tipo === 'pergunta'[\s\S]{0,260}podeDados\(u, inst, org\)/.test(ia) && /async function perguntaDado[\s\S]{0,500}AREA_QUADRO\[quadro\] !== area/.test(ia) && /parte: 'pergunta_dado'/.test(ia) && /Use só os números de DADOS e CONTAS/.test(ia))
   trava('Dado inteligente: a tela não fala em IA nem em gasto', !/\bIA\b|\bGemini\b|cr[eé]dito/.test(ld.replace(/\/\*[\s\S]*?\*\//g, '')))
   const rg = JSON.parse(readFileSync(new URL('../firebase/database.rules.json', import.meta.url), 'utf8')).rules.instituicoes_extensoes.$inst
