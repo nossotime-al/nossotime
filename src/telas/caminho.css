@@ -73,3 +73,18 @@ button.cc-no { cursor: pointer } button.cc-no:hover:not(:disabled) { border-colo
   .cc-pe { grid-template-columns: minmax(0, 1fr) } .cc-escolha > .ca-vistas { margin-left: 0; flex: 1 1 100% }
   .cm-meta { grid-template-columns: minmax(0, 1fr) auto } .cm-meta > .ca-barra { grid-column: 1 / -1; order: 5 }
 }
+
+/* aba Reuniões */
+.cg { display: grid; gap: 14px; min-width: 0 } .cg-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px 14px; flex-wrap: wrap } .cg-cab .cc-modo button { min-height: 0 }
+.cg-acoes { display: flex; gap: 8px; flex-wrap: wrap } .cg-acoes button { min-height: 0; padding: 8px 14px; font-size: 13.5px; display: inline-flex; align-items: center; gap: 7px }
+.cg-duas { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr); gap: 14px; align-items: start } .cg-lado { display: grid; gap: 14px; min-width: 0 } .cg-duas .gs-card { padding: 16px 18px } .cg-duas h2 small { color: var(--suave); font-weight: 600 }
+.cg-dia + .cg-dia { margin-top: 14px } .cg-dia h3 { margin: 6px 0 4px; font-size: 13px; font-weight: 600; color: var(--acento); break-after: avoid }
+.ca-linha.cg-l { justify-content: flex-start } .cg-l time { flex: none; min-width: 48px; font-weight: 700; font-size: 14px; font-variant-numeric: tabular-nums } .cg-l em { font-style: normal; font-weight: 700; font-size: 12.5px; flex: none; max-width: 40%; text-align: right }
+.cg-form .form, .cg-form .detalhe { max-width: none; margin: 0 } .cg-form .bloco { box-shadow: none } .cg-form .detalhe > .assinatura { margin: 6px 0 10px }
+.cg-form > .form { display: grid; grid-template-columns: minmax(210px, 1.35fr) minmax(0, 1fr) minmax(0, 1fr); gap: 12px } .cg-form > .form > * { grid-column: 1 / -1; margin: 0; min-width: 0 } .cg-form > .form > .campo:is(:nth-child(3), :nth-child(4), :nth-child(5)) { grid-column: auto }
+.cg-form > .form > .linha-botoes { margin-top: 2px }
+.ca-fixa .cg { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; gap: 12px } .ca-fixa .cg-cab { flex: none; flex-wrap: nowrap } .ca-fixa .cg > .ca-reun { flex: 1 1 0; min-height: 0 }
+.ca-fixa .cg-duas { flex: 1 1 0; min-height: 0; grid-template-rows: minmax(0, 1fr); align-items: stretch; gap: 12px } .ca-fixa .cg-lado { min-height: 0; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: 12px }
+.ca-fixa .cg-duas .gs-card { display: flex; flex-direction: column; min-height: 0; padding: 14px 16px } .ca-fixa .cg-duas .gs-card > * { flex: none } .ca-fixa .cg-duas .gs-card > .pg { flex: 1 1 0; height: auto; min-height: 0 }
+@media (min-width: 0) and (max-width: 640px) { .cg-form > .form > .campo:nth-child(n) { grid-column: 1 / -1 } }
+@container gs (max-width: 860px) { .cg-duas { grid-template-columns: minmax(0, 1fr) } }

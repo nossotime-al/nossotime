@@ -94,7 +94,7 @@ export const PARTES_TOPO: Record<EstiloPainel, { id: ParteTopo; titulo: string }
   noite: [{ id: 'ola', titulo: 'Bom dia' }, { id: 'ritmo', titulo: 'Ritmo e números' }, { id: 'faixa', titulo: 'Entregas nos últimos 7 dias' }, { id: 'convites', titulo: 'Convites de reunião' }, { id: 'prio-1', titulo: 'Atrasado nº 1' }, { id: 'prio-2', titulo: 'Atrasado nº 2' }, { id: 'prio-3', titulo: 'Atrasado nº 3' }, { id: 'online', titulo: 'Equipe online' }],
 }
 
-export function TopoPainel({ eu, itens, membros, online, reunioes, ir, veTudo, pendentes, titulo, estilo, convocacoes, soMeus, parte }: P & { estilo: EstiloPainel; parte?: ParteTopo }) {
+export function TopoPainel({ eu, itens, membros, online, reunioes, ir, veTudo, pendentes, titulo, estilo, convocacoes, soMeus, parte, semReunioes }: P & { estilo: EstiloPainel; parte?: ParteTopo; /** quem tem a Central vê as reuniões lá */ semReunioes?: boolean }) {
   const agora = Date.now()
   const c = contas(itens, agora)
   const hora = Number(new Date(agora - FUSO).getUTCHours())
@@ -155,9 +155,9 @@ export function TopoPainel({ eu, itens, membros, online, reunioes, ir, veTudo, p
         <button onClick={() => ir2('#caixa/atrasados')}><i className="v">⏰</i><span><b className="verm">{c.atrasados}</b>Atrasados</span></button>
         <button onClick={() => ir2('#caixa/abertos')}><i className="a">◔</i><span><b>{c.andamento - c.atrasados}</b>Em andamento</span></button>
         <button onClick={() => ir('#chat')}><i className="g">●</i><span><b>{on.length}</b>Online agora</span></button>
-        <button onClick={() => ir2('#reunioes')}><i className="o">◷</i><span><b>{agenda.length}</b>Reuniões</span></button>
+        {!semReunioes && <button onClick={() => ir2('#reunioes')}><i className="o">◷</i><span><b>{agenda.length}</b>Reuniões</span></button>}
       </div>)}
-      {so('agenda', <div className='pe-agenda-cel'><AgoraEAgenda eu={eu} membros={membros} reunioes={reunioes} titulo={`Agenda do(a) ${papel === cargoChefe() ? cargoChefe() : 'Secretário(a)'}`} cartao /></div>)}
+      {!semReunioes && so('agenda', <div className='pe-agenda-cel'><AgoraEAgenda eu={eu} membros={membros} reunioes={reunioes} titulo={`Agenda do(a) ${papel === cargoChefe() ? cargoChefe() : 'Secretário(a)'}`} cartao /></div>)}
       {so('online', <><div className="pe-sec"><h3>Equipe online</h3><a href="#chat">Chat ›</a></div>{online_}</>)}
       {so('prioridades', lista.length > 0 && <><div className="pe-sec pe-clic" onClick={() => ir2('#caixa/atrasados')}><h3>Pedem sua atenção</h3><a href="#caixa/atrasados">Demandas ›</a></div>{lista.map((i) => <Prioridade key={i.id} i={i} ir={ir} agora={agora} />)}</>)}
     </div>
@@ -166,9 +166,9 @@ export function TopoPainel({ eu, itens, membros, online, reunioes, ir, veTudo, p
   if (estilo === 'briefing') return (
     <div className="pe pe-brief">
       {so('ola', <><h1 {...vai(precisa ? '#caixa/atrasados' : '#caixa/abertos')} className="pe-big pe-clic">{saud}.<br />{precisa ? <><em>{precisa === 1 ? '1 coisa' : `${precisa} coisas`}</em> {precisa === 1 ? 'precisa' : 'precisam'} de você agora.</> : <>Tudo em dia por aqui. <em>Bom trabalho.</em></>}</h1>
-      <p className="pe-data pe-clic" onClick={() => ir2('#reunioes')}>{dataTxt} · {papel}</p></>)}
+      <p className="pe-data pe-clic" onClick={() => (semReunioes ? ir : ir2)('#reunioes')}>{dataTxt} · {papel}</p></>)}
       {so('prioridades', <>{convocacoes}{lista.map((i, k) => <Prioridade key={i.id} i={i} n={k + 1} ir={ir} agora={agora} />)}{parte && !lista.length && !convocacoes ? <p className="pe-data">Nada atrasado agora.</p> : null}</>)}
-      {so('agenda', <div className='pe-agenda-cel'><AgoraEAgenda eu={eu} membros={membros} reunioes={reunioes} titulo={`Agenda do(a) ${papel === cargoChefe() ? cargoChefe() : 'Secretário(a)'}`} /></div>)}
+      {!semReunioes && so('agenda', <div className='pe-agenda-cel'><AgoraEAgenda eu={eu} membros={membros} reunioes={reunioes} titulo={`Agenda do(a) ${papel === cargoChefe() ? cargoChefe() : 'Secretário(a)'}`} /></div>)}
       {so('pulso', <><div className="pe-lbl"><span>{veTudo ? 'Pulso da secretaria' : 'Meu pulso'}</span><span>semana</span></div>
       <div className="pe-pulso">
         <div {...vai('#caixa/abertos')}><Anel pct={c.pct} tam={70} /><b>{c.pct}%</b><span>no prazo</span></div>
@@ -194,7 +194,7 @@ export function TopoPainel({ eu, itens, membros, online, reunioes, ir, veTudo, p
       {so('faixa', <><div {...vai('#caixa/fechados')} className="pe-lbl pe-clic"><span>Entregas nos últimos 7 dias</span>{variacao !== 0 && <span className="az">{variacao > 0 ? '+' : ''}{variacao}%</span>}</div>
       <div {...vai('#caixa/fechados')} className="pe-faixa-c pe-clic"><Faixa vals={c.serie} /></div></>)}
       {so('prioridades', (lista.length > 0 || pendentes > 0) && <><div {...vai('#caixa/atrasados')} className="pe-lbl pe-clic"><span>Precisa de você agora</span><span className="verm">{precisa}</span></div>{convocacoes}{lista.map((i) => <Prioridade key={i.id} i={i} ir={ir} agora={agora} />)}</>)}
-      {so('agenda', <div className='pe-agenda-cel'><AgoraEAgenda eu={eu} membros={membros} reunioes={reunioes} titulo={`Agenda do(a) ${papel === cargoChefe() ? cargoChefe() : 'Secretário(a)'}`} /></div>)}
+      {!semReunioes && so('agenda', <div className='pe-agenda-cel'><AgoraEAgenda eu={eu} membros={membros} reunioes={reunioes} titulo={`Agenda do(a) ${papel === cargoChefe() ? cargoChefe() : 'Secretário(a)'}`} /></div>)}
       {so('online', <><div className="pe-lbl"><span>Equipe online</span></div>{online_}</>)}
     </div>
   )
