@@ -52,6 +52,15 @@ const NAO_EXECUTIVO = /ministerio publico|procuradoria geral de justica|defensor
 /* Régua do "com esse dinheiro daria para", tipos de contrato, "É necessário?" e "Impacto": functions/pente-fino-comparar.js
    (dono 22/12: comparações realistas, contando o custo de manter, pensando na economia e não em mais despesa). */
 const comparar = require('./pente-fino-comparar')
+// dono 23/12: eram 600, e o Estado achava 1.442; o resto era contado, mas não abria na tela
+const MAX_CASOS = 2500
+/** Com a lista inteira a resposta passa de 1 MB: vai comprimida para abrir rápido no celular. */
+function mandar(req, res, corpo) {
+  if (!/\bgzip\b/.test(String(req.get('Accept-Encoding') || ''))) return res.json(corpo)
+  res.set('Vary', 'Origin, Accept-Encoding')
+  res.set('Content-Encoding', 'gzip')
+  return res.type('application/json').send(require('zlib').gzipSync(JSON.stringify(corpo)))
+}
 const { REGUA } = comparar
 /* Limites da dispensa por valor (Lei 14.133, art. 75, I e II), atualizados todo ano por decreto. */
 const LIMITE_DISPENSA = { 2025: [125451.15, 62725.59], 2026: [130984.2, 65492.11] }
@@ -501,7 +510,7 @@ async function coletarPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agora
     const ce = await empresasMod.coletarEmpresas([...contratadas].sort((a, b) => b.valor - a.valor).map((c) => c.cnpj), { buscar, cache: cache.empresas || {}, agora, ate: Date.now() + 4 * 60e3 })
     await db.ref(`pentefino_cache/${inst}/empresas`).set(ce.empresas)
     const n = juntarSinaisDasEmpresas([...lista, ...doPortal.compras], empresasMod.sinaisDasEmpresas(contratadas, ce.empresas))
-    console.log(`[pente_fino] cadastro das empresas de ${lugar.nome}: ${ce.lidos} lidas agora, ${Object.keys(ce.empresas).length} guardadas, ${n} sinais`)
+    console.log(`[pente_fino] cadastro das empresas de ${lugar.nome}: ${ce.lidos} lidas agora, ${ce.guardadas} guardadas, ${ce.nao_abriram} não abriram, ${n} sinais`)
   } catch (x) { console.log(`[pente_fino] cadastro das empresas de ${lugar.nome} não rodou: ${curto(x.message, 160)}`) }
   // 4) empresas punidas (CEIS e CNEP do dia), só dos CNPJs que venceram
   const cnpjs = new Set(Object.values({ ...vencedores, ...doPortal.vencedores }).flatMap((v) => (v.res || []).map((r) => r.cnpj)))
@@ -521,9 +530,9 @@ async function coletarPenteFino(lugar, { db, inst, prazoMs = PRAZO_PADRAO, agora
   // 6) análise
   const doTce = tce.comprasDoTce(tceL, secretariaDe)
   const itens = analisar([...lista, ...doPortal.compras, ...doTce], { ...vencedores, ...doPortal.vencedores }, sancoes, lugar, { agora })
-  const comAlerta = itens.filter((i) => i.flags.length).sort((a, b) => (b.nivel === 'grave') - (a.nivel === 'grave') || b.risco - a.risco || b.valor - a.valor) // grave nunca fica fora dos 600
+  const comAlerta = itens.filter((i) => i.flags.length).sort((a, b) => (b.nivel === 'grave') - (a.nivel === 'grave') || b.risco - a.risco || b.valor - a.valor) // grave vem primeiro
   const maiores = itens.filter((i) => !i.flags.length).sort((a, b) => b.valor - a.valor).slice(0, 40)
-  const guardar = [...comAlerta.slice(0, 600), ...maiores].map(({ cnpj: _c, ano: _a, seq: _s, estimado: _e, homologado: _h, amparo_txt: _t, ...i }) => i)
+  const guardar = [...comAlerta.slice(0, MAX_CASOS), ...maiores].map(({ cnpj: _c, ano: _a, seq: _s, estimado: _e, homologado: _h, amparo_txt: _t, ...i }) => i)
   // 6b) Fora da curva pelo portal (mês fora do ritmo, empresa que disparou, empresa nova grande; 2 vezes e R$ 50 mil) e o
   // cruzamento do calendário (dezembro e perto da eleição). Nada se repete: a Mesa ganha das outras abas.
   const pertoDaEleicao = (mes) => {
@@ -628,7 +637,7 @@ async function tratar(req, res) {
     if (b.explicar != null) return res.json(await explicar(db, b.inst, b.org, v, String(b.explicar), Boolean(b.nova)))
     // dono 22/12: salvar gasto para monitorar e marcar caso certo ou errado, só no cliente aberto e no recorte de quem pediu
     if (b.acao != null) return res.json(await marcas.acao(db, { u, inst: b.inst, org: b.org, quem: c.quem, v }, b))
-    return res.json({ ...v, quem: c.quem, area: c.quem === 'pasta' ? c.area : null, ...(await marcas.lerDoCliente(db, b.inst, { quem: c.quem, uid: u.uid, v })) })
+    return mandar(req, res, { ...v, quem: c.quem, area: c.quem === 'pasta' ? c.area : null, ...(await marcas.lerDoCliente(db, b.inst, { quem: c.quem, uid: u.uid, v })) })
   } catch (e) {
     if (!e.codigo) console.error('penteFino', e.message)
     return res.status(e.codigo || 500).json({ erro: e.codigo ? e.message : 'Não deu para abrir agora. Tente de novo em instantes.', ...(e.semPin ? { codigo: 'sem-pin' } : {}) })
@@ -677,4 +686,4 @@ Dados: ${JSON.stringify(alvo.dados)}`
 
 functions.http('penteFino', tratar)
 
-module.exports = { contratadasDe, juntarSinaisDasEmpresas, explicar, textoParaExplicar, coletarPenteFino, analisar, resumir, recortar, sancoesDosCnpjs, valeParaCliente, classe, equivalencias, diaEleicao, anoDeEleicao, cargo, tratar, REGUA, _paraTeste }
+module.exports = { mandar, MAX_CASOS, contratadasDe, juntarSinaisDasEmpresas, explicar, textoParaExplicar, coletarPenteFino, analisar, resumir, recortar, sancoesDosCnpjs, valeParaCliente, classe, equivalencias, diaEleicao, anoDeEleicao, cargo, tratar, REGUA, _paraTeste }

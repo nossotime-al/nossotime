@@ -1877,6 +1877,9 @@ await import('../src/chamada/trava.mjs')
   const of = trecho('src/telas/PenteFino.tsx', 'const FONTES: [Fonte', '\n/* ---------- Como funciona')
   const abas = (pf.match(/const ABAS[^\n]*\n[^\n]*\n[^\n]*\n[^\n]*/) || [''])[0]
   const nomes = [...abas.matchAll(/\['(\w+)', '([^']+)'/g)].map((m) => m[2])
+  // dono 23/12 ("Estamos falhando"): a lista parava em 300 casos sem avisar; agora o botão mostra o resto
+  trava('Pente-fino: a lista da Mesa e das Outras fontes mostra todos os casos ("Mostrar mais")',
+    !/slice\(0, 300\)/.test(mesa + of) && /lista\.length > quantos && <button/.test(mesa) && /semRegra\.length > quantos && <button/.test(mesa) && /lista\.length > quantos && <button/.test(of))
   trava('Pente-fino: abas Fora da curva (Cartões), Gastos absurdos (Mural) e Outras fontes (Por fonte), só portal na Mesa',
     nomes.join('|') === 'Capa|Mesa de investigação|Fora da curva|Gastos absurdos|Outras fontes|Salvos|Como funciona'
     && /\{aba === 'gastos' && <ForaDaCurva d=\{d\} \/>\}/.test(pf) && /\{aba === 'absurdos' && <Absurdos d=\{d\} irMesa=\{irMesa\} \/>\}/.test(pf) && /\{aba === 'outras' && <OutrasFontes /.test(pf)
