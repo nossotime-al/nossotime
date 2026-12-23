@@ -2385,6 +2385,11 @@ await import('../src/chamada/trava.mjs')
   trava('Dado inteligente: a coleta refaz a leitura no fim, sem mexer no dado coletado e sem derrubar a coleta', /try \{\n    const l = await require\('\.\/leitura'\)\.gravarLeituras/.test(co) && !/`indicadores\/[^`]*`\)\.(set|update|remove)/.test(le))
   trava('Dado inteligente: a cobrança só sai no toque em "Confirmar e enviar", uma vez só', (ld.match(/criarItem\(/g) || []).length === 1 && (ld.match(/enviar\(\)/g) || []).length === 2 && /onClick=\{\(\) => void enviar\(\)\}/.test(ld) && /if \(travou\.current \|\| !pessoa\) return/.test(ld))
   trava('Dado inteligente: linha tocada só mostra a história do número quando nome e valor batem', /const iguais = l\.numeros\.filter\(\(n\) => valor\(n\)\)/.test(ln))
+  // dono 23/12, 18h45: "colocar também nos outros o que a gente fez na saúde e na educação"; 18h52: o Pôr no Plano fica
+  const { createRequire } = await import('node:module')
+  const quadrosOutros = tentar(() => Object.keys(createRequire(import.meta.url)('../functions/leitura-outros.js').LEITURAS_OUTROS).length)
+  trava(`Dado inteligente: todos os outros dados têm a explicação do número (${quadrosOutros} quadros)`, quadrosOutros >= 80 && /Object\.assign\(LEITURAS, require\('\.\/leitura-outros'\)\.LEITURAS_OUTROS\)/.test(le))
+  trava('Dado inteligente: item da lista sem linha própria na página abre na folha, com Pôr no Plano e Colocar na central', /<FolhaNumero /.test(ld) && /\.cc-kpis > span, \.em-tres > span, \.ca-heroi/.test(ln))
   trava('Dado inteligente: a pergunta confere cargo, área e limite do cliente, e responde só com o dado', /tipo === 'pergunta'[\s\S]{0,260}podeDados\(u, inst, org\)/.test(ia) && /async function perguntaDado[\s\S]{0,500}AREA_QUADRO\[quadro\] !== area/.test(ia) && /parte: 'pergunta_dado'/.test(ia) && /Use só os números de DADOS e CONTAS/.test(ia))
   trava('Dado inteligente: a tela não fala em IA nem em gasto', !/\bIA\b|\bGemini\b|cr[eé]dito/.test(ld.replace(/\/\*[\s\S]*?\*\//g, '')))
   const rg = JSON.parse(readFileSync(new URL('../firebase/database.rules.json', import.meta.url), 'utf8')).rules.instituicoes_extensoes.$inst
@@ -2501,8 +2506,8 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
     && /useGestaoDaSala\(/.test(sala) && /useVigiaCentral\(/.test(sala) && /useResumo\(\)/.test(sala) && /useMinhasCobrancas\(/.test(sala))
   trava('Sala de Comando: cabe inteira na tela grande, sem rolar', /\.sl \{ position:fixed; inset:0;[^}]*overflow:hidden/.test(css) && /\.sl-l \{[^}]*flex-flow:column wrap[^}]*overflow:hidden/.test(css)
     && /html \{ zoom:1\.3 \}/.test(todos) && /@media \(min-width:2200px\) \{ \.sl \{ font-size/.test(css)) // a tela enorme já vem ampliada: a letra da Sala desconta
-  trava('Sala de Comando: os três modelos aprovados existem e a escolha só aparece em Editar, guardada no aparelho', ['A', 'B', 'C'].every((x) => sala.includes(`['${x}', '`) && css.includes(`.sl-${x} .sl-grade {`))
-    && /\{editando \? <div className="sl-aviso-cx"><div className="sl-modelo"/.test(sala) && (sala.match(/className="sl-modelo"/g) ?? []).length === 1 && /localStorage\.setItem\(GUARDA_MODELO, m\)/.test(sala))
+  trava('Sala de Comando: os três modelos aprovados existem e o botão Modelo fica sempre à vista, com a escolha guardada no aparelho', ['A', 'B', 'C'].every((x) => sala.includes(`['${x}', '`) && css.includes(`.sl-${x} .sl-grade {`))
+    && /\{escolhendo \? <div className="sl-aviso-cx"><div className="sl-modelo"/.test(sala) && /\n {10}<button className=\{'sl-bt-modelo'/.test(sala) && /\.sl-acoes :not\(\.sl-bt-modelo\) > span \{ display:none \}/.test(css) && (sala.match(/className="sl-modelo"/g) ?? []).length === 1 && /localStorage\.setItem\(GUARDA_MODELO, m\)/.test(sala))
   const m = await import(raiz + 'src/lib/sala.ts').catch(() => null)
   const h = 3600e3, r = m && m.separarReunioes([{ id: 1, status: 'ativa', quando: 0 }, { id: 2, status: 'ativa', quando: 527 * h }, { id: 3, status: 'encerrada', quando: 527 * h }], 528 * h)
   trava('Sala de Comando: reunião esquecida aberta não aparece como "agora"', Boolean(r) && r.agora.map((x) => x.id).join() === '2' && r.esquecidas.map((x) => x.id).join() === '1')

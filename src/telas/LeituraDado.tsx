@@ -33,7 +33,7 @@ export type Destinos = { /** página do dado */ pagina: string; plano: boolean; 
 
 const semAc = (t = '') => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 const casasDe = (n: NumeroLido) => n.casas ?? (n.u === '%' || n.u === 'nota' ? 1 : 0)
-const mostrar = (n: NumeroLido, v: number) => (n.u === 'R$' ? numBR(v, { style: 'currency', currency: 'BRL', notation: v >= 1e5 ? 'compact' : 'standard', maximumFractionDigits: v >= 1e5 ? 1 : 0 }) : numBR(v, { maximumFractionDigits: casasDe(n) }) + (n.u === '%' ? '%' : ''))
+const mostrar = (n: NumeroLido, v: number) => (n.u === 'R$' || n.u === 'US$' ? numBR(v, { style: 'currency', currency: n.u === 'R$' ? 'BRL' : 'USD', notation: v >= 1e5 ? 'compact' : 'standard', maximumFractionDigits: v >= 1e5 ? 1 : 0 }) : numBR(v, { maximumFractionDigits: casasDe(n) }) + (n.u === '%' ? '%' : ''))
 
 type Pessoa = Membro & { org?: string; org_nome?: string }
 /** Mesma regra do formulário do comando: quem a pessoa pode marcar (podeMarcar). */
@@ -195,7 +195,7 @@ function Explica({ n, linha, l, ctx, cobrando, inicio }: { n?: NumeroLido | null
       {aberta ? <button className="ld-x-a ld-x-v" onClick={() => setParte(null)}><Icone n="voltar" t={16} />Voltar</button> : <div className="ld-bts ld-x-b">
         <button className="ld-bt" onClick={() => troca('cobrar')}><Icone n="enviar" t={17} />{c ? 'Cobrar de novo' : 'Cobrar'}</button>
         <button className="ld-bt sec" onClick={() => troca('perguntar')}><Icone n="chat" t={17} />Perguntar</button>
-        {ctx.destinos && linha && <PlanoECentral n={n} linha={linha} ctx={ctx} d={ctx.destinos} />}
+        {ctx.destinos && (linha || n) && <PlanoECentral n={n} linha={linha ?? { nome: n!.nome, valor: n!.mostra, detalhe: '', secao: '' }} ctx={ctx} d={ctx.destinos} />}
       </div>}
       {parte === 'cobrar' && <Cobranca n={n ?? undefined} linha={linha} ctx={ctx} inicio={inicio} />}
       {parte === 'perguntar' && <Pergunte quadro={ctx.quadro} area={ctx.areaPedido} sobre={nome} />}
@@ -336,6 +336,9 @@ export function LinhasQueAbrem({ raiz, quadro, nomeQuadro, areaQuadro, area, que
   const lida = useRef(l); lida.current = l
   const [sel, setSel] = useState<{ linha: Linha; el: HTMLElement; casa: HTMLElement; volta?: NumeroAberto } | null>(null)
   const atual = useRef(sel); atual.current = sel
+  // número da lista que a página mostra dentro de um botão (Segurança, Emprego): abre na folha
+  const [solto, setSolto] = useState<NumeroLido | null>(null)
+  useEffect(() => setSolto(null), [quadro])
   // voltou do "Mudar" ou da cobrança: reabre o número que estava aberto
   const [volta] = useState(() => numeroParaReabrir(quadro))
   const abrirEl = useRef<(e: HTMLElement, v?: NumeroAberto) => boolean>(() => false)
@@ -392,7 +395,7 @@ export function LinhasQueAbrem({ raiz, quadro, nomeQuadro, areaQuadro, area, que
     const t = setInterval(() => {
       const e = [...(raiz.current?.querySelectorAll<HTMLElement>('[data-toca]') ?? [])].find((x) => acharNumero(l, lerLinha(x))?.id === numero)
       if (e && !e.dataset.aberta) { abrirEl.current(e); requestAnimationFrame(() => e.scrollIntoView({ block: 'center' })) }
-      if (e || ++vezes > 20) { clearInterval(t); abriu?.() }
+      if (e || ++vezes > 20) { clearInterval(t); if (!e) setSolto(l.numeros.find((x) => x.id === numero) ?? null); abriu?.() }
     }, 150)
     return () => clearInterval(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -419,8 +422,10 @@ export function LinhasQueAbrem({ raiz, quadro, nomeQuadro, areaQuadro, area, que
     }, 150)
     return () => clearInterval(t)
   }, [volta, raiz])
+  const rodape = raiz.current?.querySelector('.dp-data span')?.textContent?.split(' · ').slice(1).join(' · ')
+  const ctx = { ...quem, quadro, nomeQuadro, areaQuadro, areaPedido: area, fonte: l?.fonte || rodape || nomeQuadro, ir, destinos }
+  if (solto && !sel) return <FolhaNumero n={solto} l={l ?? null} fechar={() => setSolto(null)} ctx={ctx} />
   if (!sel) return null
   const n = acharNumero(l, sel.linha)
-  const rodape = raiz.current?.querySelector('.dp-data span')?.textContent?.split(' · ').slice(1).join(' · ')
-  return createPortal(<Explica key={sel.linha.secao + sel.linha.nome} n={n} linha={sel.linha} l={l} cobrando={!!sel.volta?.cobranca} inicio={sel.volta?.cobranca} ctx={{ ...quem, quadro, nomeQuadro, areaQuadro, areaPedido: area, fonte: l?.fonte || rodape || nomeQuadro, ir, destinos }} />, sel.casa)
+  return createPortal(<Explica key={sel.linha.secao + sel.linha.nome} n={n} linha={sel.linha} l={l} cobrando={!!sel.volta?.cobranca} inicio={sel.volta?.cobranca} ctx={ctx} />, sel.casa)
 }

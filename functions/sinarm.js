@@ -36,11 +36,12 @@ function resumir({ ano, ate, agora, antes }, lugar) {
   const reg = meu(agora.registros), regA = meu(antes.registros), por = meu(agora.portes), porA = meu(antes.portes), o = oc(agora.ocorrencias), oA = oc(antes.ocorrencias)
   const tirar = (re) => [s(o.filter((x) => re.test(sem(x.tipo)))), s(oA.filter((x) => re.test(sem(x.tipo))))]
   const [levadas, levadasA] = tirar(/furto|roubo|extravio/)
+  const era = (v) => ({ v, ref: `mesmo período de ${ano - 1}` }) // para a explicação do número (functions/leitura-outros.js)
   const blocos = [{
     kpis: [
-      { v: br(s(reg)), r: `armas registradas${contra(s(reg), s(regA), ano - 1)}` },
-      { v: br(s(por)), r: `portes emitidos${contra(s(por), s(porA), ano - 1)}` },
-      { v: br(levadas), r: `armas furtadas, roubadas ou perdidas${contra(levadas, levadasA, ano - 1)}`, ruim: levadas > levadasA },
+      { v: br(s(reg)), r: `armas registradas${contra(s(reg), s(regA), ano - 1)}`, antes: era(s(regA)) },
+      { v: br(s(por)), r: `portes emitidos${contra(s(por), s(porA), ano - 1)}`, antes: era(s(porA)) },
+      { v: br(levadas), r: `armas furtadas, roubadas ou perdidas${contra(levadas, levadasA, ano - 1)}`, ruim: levadas > levadasA, antes: era(levadasA) },
     ],
   },
   { titulo: 'O QUE ACONTECEU COM AS ARMAS NO ANO', barras: maiores(o, (x) => x.tipo.replace(/ de Arma de Fogo/i, ''), (x) => x.n, 8) },
