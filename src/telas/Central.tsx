@@ -4,11 +4,12 @@ import { useMeuPainel } from '../lib/meuPainel'
 import { fechado, quando, type Item, type Reuniao } from '../lib/modelo'
 import {
   alternarFixado, anotarNaCentral, colocarNaCentral, csvHistorico, darCiente, diasPorEstado, faixaPadrao, jaNaCentral, lerDado, lerItem, lerReuniao,
-  lerTela, mudarFaixa, mudouDesdeVisto, NOME_ESTADO, NOME_TIPO, registrarLeituras, textoValor, tirarDaCentral,
+  lerLido, lerTela, mudarFaixa, mudouDesdeVisto, NOME_ESTADO, NOME_TIPO, partesLido, registrarLeituras, textoValor, tirarDaCentral,
   type CartaoCentral, type Estado, type Leitura, type TipoCentral,
 } from '../lib/central'
 import { useIndicador } from './banco/dados'
 import { fmt, contaMeta, daPasta, fraseMeta, indicadoresDeMeta, useMetas, type DadosMetas, type Indicador } from './Metas'
+import { useLeituras, type Leitura as LeituraDado } from '../lib/leituraDado'
 import { useNumerosMeta } from '../lib/numerosMeta'
 import { pedirSenha } from './PedirSenha'
 import { entregarArquivo } from '../lib/entregarArquivo'
@@ -33,10 +34,11 @@ export function useIndicadoresCentral(area: string | null): Indicador[] {
 }
 
 /** Leitura de agora de cada cartão. */
-function leituras(central: Record<string, CartaoCentral>, ind: Indicador[], itens: Item[], reunioes: Reuniao[]): Record<string, Leitura> {
+function leituras(central: Record<string, CartaoCentral>, ind: Indicador[], itens: Item[], reunioes: Reuniao[], lidas: Record<string, LeituraDado | null>): Record<string, Leitura> {
   const r: Record<string, Leitura> = {}
   for (const c of Object.values(central)) {
-    if (c.tipo === 'dado') { const i = ind.find((x) => x.id === c.ref); if (i && i.atual != null) r[c.id] = lerDado(c, i) }
+    if (c.tipo === 'dado') { const i = ind.find((x) => x.id === c.ref); if (i && i.atual != null) r[c.id] = lerDado(c, i)
+      const p = partesLido(c.ref), n = p && lidas[p.quadro]?.numeros?.find((x) => x.id === p.id); if (n) r[c.id] = lerLido(n) }
     else if (c.tipo === 'item') { const i = itens.find((x) => x.id === c.ref); if (i) r[c.id] = lerItem(i) }
     else if (c.tipo === 'reuniao') { const x = reunioes.find((y) => y.id === c.ref); if (x) r[c.id] = lerReuniao(x) }
     // pente (exclusivo, fica a leitura do dia em que entrou) e tela (lida pelo LeitorTela) não passam por aqui
@@ -49,11 +51,12 @@ export function useVigiaCentral(liga: boolean, area: string | null, itens: Item[
   const cfg = useMeuPainel()
   const ind = useIndicadoresCentral(area)
   const central = cfg.central
+  const lidas = useLeituras(liga ? Object.values(central ?? {}).flatMap((c) => partesLido(c.ref)?.quadro ?? []) : [])
   useEffect(() => {
     if (!liga || !central || !Object.keys(central).length) return
-    const t = setTimeout(() => registrarLeituras(central, leituras(central, ind, itens, reunioes)), 800)
+    const t = setTimeout(() => registrarLeituras(central, leituras(central, ind, itens, reunioes, lidas)), 800)
     return () => clearTimeout(t)
-  }, [liga, central, ind, itens, reunioes])
+  }, [liga, central, ind, itens, reunioes, lidas])
 }
 
 /** Cartão do painel na central: lê o próprio cartão (valor e alerta) e grava a mudança no histórico. */
@@ -164,7 +167,8 @@ export function Historico({ c, ind, item, reuniao, quem, voltar, ir, podeMetas }
         </div>
         <div className="ct-acoes">
           <button className={c.fixado ? 'ct-on' : ''} onClick={() => alternarFixado(c.id, quem)}><Icone n="fixar" t={16} />{c.fixado ? 'Fixado' : 'Fixar'}</button>
-          {c.tipo === 'dado' && podeMetas && <button onClick={() => { anotarNaCentral(c.id, 'meta', `${quem} abriu as metas da gestão para este dado`); ir('#dados/metas') }}><Icone n="alvo" t={16} />{meta ? 'Mudar meta da gestão' : 'Virar meta da gestão'}</button>}
+          {c.tipo === 'dado' && !ind && c.painel && <button onClick={() => ir('#dados/' + c.painel)}><Icone n="grafico" t={16} />Abrir o dado</button>}
+          {c.tipo === 'dado' && ind && podeMetas && <button onClick={() => { anotarNaCentral(c.id, 'meta', `${quem} abriu as metas da gestão para este dado`); ir('#dados/metas') }}><Icone n="alvo" t={16} />{meta ? 'Mudar meta da gestão' : 'Virar meta da gestão'}</button>}
           <button onClick={comando}><Icone n="enviar" t={16} />Gerar comando</button>
           <button onClick={baixar}><Icone n="baixar" t={16} />Baixar histórico</button>
           {mudou && <button className="primario" onClick={() => darCiente(c.id, quem)}>Ciente</button>}
@@ -183,8 +187,8 @@ export function Historico({ c, ind, item, reuniao, quem, voltar, ir, podeMetas }
                 <div><small>Pior marca</small><b>{pior ? textoValor(c, pior.v) : '—'}</b>{pior && <small>{data(pior.em)}</small>}</div></>}
               <div className="ct-dias"><small>Tempo em cada estado</small><b>{(['bom', 'reg', 'pes'] as Estado[]).filter((e) => dias[e] >= 0.5 || e === est).map((e) => <span key={e} className={'ct-t-' + e}>{NOME_ESTADO[e]} {Math.max(1, Math.round(dias[e]))} {Math.max(1, Math.round(dias[e])) === 1 ? 'dia' : 'dias'}</span>)}</b></div>
             </div>
-            {c.tipo === 'dado' && <div className="ct-faixa-l"><button className="link" onClick={() => setFaixa((v) => !v)}><Icone n="config" t={15} />Faixas de bom, regular e péssimo</button>
-              {faixa && ind && <Faixas c={c} ind={ind} fechar={() => setFaixa(false)} />}</div>}
+            {c.tipo === 'dado' && ind && <div className="ct-faixa-l"><button className="link" onClick={() => setFaixa((v) => !v)}><Icone n="config" t={15} />Faixas de bom, regular e péssimo</button>
+              {faixa && <Faixas c={c} ind={ind} fechar={() => setFaixa(false)} />}</div>}
           </div>
           {c.tipo === 'dado' && ind && <div className="ct-box ct-meta">
             <h2>Meta da gestão</h2>

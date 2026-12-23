@@ -69,16 +69,31 @@ async function coletarComparacao(lugar, { ler }) {
   const grupo = grupoDe(lugar)
   if (!grupo) return { valor: null, sem_grupo: true, fonte: 'Ministério da Saúde e INEP', aviso: 'A comparação é entre estados ou entre capitais.' }
   const cods = Object.keys(grupo === 'estados' ? NOMES_UF : CAPITAIS)
-  const aps = await ler('rx_aps')
+  const [aps, antes] = await Promise.all([ler('rx_aps'), ler('comparacao')])
   const [a, i] = await Promise.all([aps && aps.competencia ? daAps(cods, aps.competencia) : { numeros: {}, fora: ['APS ainda sem dado'] }, doInep(cods, grupo)])
   const numeros = Object.fromEntries(Object.entries({ datasus_rx_aps: a.numeros, educacao: i.numeros }).map(([q, ns]) => [q, Object.fromEntries(Object.entries(ns).filter(([, n]) => Object.keys(n.v).length >= MINIMO).map(([k, n]) => [k, { ref: n.ref, v: Object.fromEntries(Object.entries(n.v).map(([c, x]) => ['c' + c, x])) }]))]).filter(([, ns]) => Object.keys(ns).length))
+  // 23/12: o Ministério tirou do ar 4 meses da cobertura. O que faltou agora fica com a última comparação boa (que só aparece
+  // se ainda for do mesmo mês do número) e a fonte tenta de novo no dia seguinte, sem esperar a semana.
+  const faltou = []
+  for (const [q, ks] of Object.entries(ESPERADOS[grupo])) for (const k of ks) {
+    if (numeros[q] && numeros[q][k]) continue
+    faltou.push(`${q}/${k}`)
+    const velho = antes && antes.grupo === grupo && antes.numeros && antes.numeros[q] && antes.numeros[q][k]
+    if (velho) (numeros[q] = numeros[q] || {})[k] = velho
+  }
   const quantos = Object.values(numeros).reduce((t, ns) => t + Object.keys(ns).length, 0)
   if (!quantos) throw new Error(`Comparação sem dado: ${[...a.fora, ...i.fora].slice(0, 3).join(' | ')}`)
-  return { valor: quantos, unidade: 'números comparados', grupo, numeros, fonte: 'Ministério da Saúde (APS) e INEP', ...(a.fora.length + i.fora.length ? { faltou: [...a.fora, ...i.fora].slice(0, 10) } : {}) }
+  return { valor: quantos, unidade: 'números comparados', grupo, numeros, fonte: 'Ministério da Saúde (APS) e INEP', ...(faltou.length ? { tentar_amanha: true, sem_dado: faltou } : {}), ...(a.fora.length + i.fora.length ? { faltou: [...a.fora, ...i.fora].slice(0, 10) } : {}) }
 }
 
 /** Com menos lugares que isso, dizer "último" ou "10º" enganaria. */
 const MINIMO = 25
+/** O que cada grupo compara quando todas as fontes respondem. */
+const APS_COMPARADA = ['cobertura', 'acs_cobertura'], FORMACAO = ['formacao_iniciais', 'formacao_finais']
+const ESPERADOS = {
+  estados: { datasus_rx_aps: APS_COMPARADA, educacao: FORMACAO },
+  capitais: { datasus_rx_aps: APS_COMPARADA, educacao: ['aprovacao', 'reprovacao', 'abandono', 'distorcao', 'ideb_iniciais', 'ideb_finais', ...FORMACAO] },
+}
 /**
  * A posição do número entre os outros. null quando não dá para dizer com certeza: faltou algum lugar da região, o valor da
  * lista não é o mesmo da tela, ou o período é outro.

@@ -3,7 +3,7 @@ const assert = require('node:assert')
 const fs = require('node:fs')
 const path = require('node:path')
 const { LEITURAS, JUNTAS, montar, prever, fmt, gravarLeituras, resumoDe } = require('./leitura')
-const { posicao, CAPITAIS } = require('./comparar')
+const { posicao, CAPITAIS, coletarComparacao } = require('./comparar')
 const { NOMES_UF } = require('./inep')
 const ler = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8')
 const fila = []
@@ -141,6 +141,17 @@ teste('Bom ou ruim: número que é bom quando cai inverte a ordem, e empate divi
   const igual = posicao({ ref: '2025', v: comC(Object.fromEntries(Object.keys(v).map((k) => [k, 5]))) }, 'capitais', eu, { valor: 5, bom: 'sobe' })
   assert.equal(igual.br, 1); assert.equal(igual.ultimo, false)
   assert.equal(posicao(c, 'capitais', eu, { valor: v[eu] }), null)
+})
+teste('Comparação: fonte que falha não apaga a comparação boa e tenta de novo no dia seguinte (Ministério tirou meses do ar, 23/12)', async () => {
+  const antes = COMP(), real = global.fetch
+  const acs = () => ({ ok: true, json: async () => [{ qtPopulacao: '100', qtCoberturaAcsAb: '50' }] })
+  global.fetch = async (u) => { if (/cobertura\/acs/.test(u)) return acs(); if (/cobertura\/aps/.test(u)) return { ok: true, json: async () => [] }; throw new Error('fora do ar') }
+  try {
+    const r = await coletarComparacao({ tipo: 'estado', codigo: '27' }, { ler: async (id) => (id === 'comparacao' ? antes : { competencia: '2026-09' }) })
+    assert.deepEqual(r.numeros.datasus_rx_aps.cobertura, antes.numeros.datasus_rx_aps.cobertura)
+    assert.equal(r.numeros.datasus_rx_aps.acs_cobertura.v.c27, 50)
+    assert.equal(r.tentar_amanha, true); assert.ok(r.sem_dado.includes('datasus_rx_aps/cobertura'))
+  } finally { global.fetch = real }
 })
 teste('Explicação do toque: sem nada a dizer não existe, e nunca fala em falta de histórico', () => {
   const l = montar('educacao', { educacao_inep: { coletado_em: 1, anos: { ideb: 2025 }, cidade: { ideb: { iniciais: 5.4 } } } })
