@@ -68,8 +68,8 @@ export function contaMeta(m: Pick<MetaSalva, 'meta' | 'ate' | 'base' | 'desde'>,
   const sit: Situacao = chegou ? 'ok' : p >= tempo - 0.06 ? 'rumo' : 'atras'
   return { p, tempo, sit, falta: Math.abs(m.meta - atual) }
 }
-const SIT: Record<Situacao, string> = { ok: 'Alcançada', rumo: 'No rumo', atras: 'Atrasada', sem: 'Sem dado' }
-const ORDEM: Record<Situacao, number> = { atras: 0, rumo: 1, sem: 2, ok: 3 }
+export const SIT: Record<Situacao, string> = { ok: 'Alcançada', rumo: 'No rumo', atras: 'Atrasada', sem: 'Sem dado' }
+export const ORDEM: Record<Situacao, number> = { atras: 0, rumo: 1, sem: 2, ok: 3 }
 const num = (i: Pick<Indicador, 'casas'>, v: number) => numBR(v, { minimumFractionDigits: i.casas, maximumFractionDigits: i.casas })
 type Medida = Pick<Indicador, 'u' | 'casas'>
 export const fmt = (i: Medida, v: number) => (i.u === 'R$' ? 'R$ ' : '') + num(i, v) + (i.u === '%' ? '%' : '')
@@ -122,7 +122,7 @@ function Trilha({ p, tempo, sit }: { p: number; tempo: number; sit: Situacao }) 
 }
 
 /** Folha de baixo (centro no computador) para pôr, mudar ou tirar uma meta. */
-function FolhaMeta({ ind, metas, inicial, pasta, fechar }: { ind: Indicador[]; metas: Record<string, MetaSalva>; inicial?: string; pasta: boolean; fechar: (aviso?: string) => void }) {
+export function FolhaMeta({ ind, metas, inicial, pasta, fechar }: { ind: Indicador[]; metas: Record<string, MetaSalva>; inicial?: string; pasta: boolean; fechar: (aviso?: string) => void }) {
   // o que já está em zero e só pode baixar não tem para onde ir
   const livres = ind.filter((i) => i.atual != null && (metas[i.id] || i.sentido === 'subir' || i.atual > 0))
   const [id, setId] = useState(inicial ?? livres.find((i) => !metas[i.id])?.id ?? livres[0]?.id ?? '')

@@ -142,16 +142,6 @@ export function fraseSituacao(ps: ProjetoG[], decisoes: Decisao[]): string {
   return f1 + f2 + f3
 }
 
-/** Kanban do Plano: as colunas são as fases do projeto pela leitura do ritmo (nada de arrastar à mão: anda sozinho). */
-export const COLUNAS_QUADRO = [
-  { k: 'naofez', nome: 'Não começou' }, { k: 'pes', nome: 'Atrasado' }, { k: 'reg', nome: 'Atrasando' }, { k: 'bom', nome: 'No ritmo' }, { k: 'pronto', nome: 'Entregue' },
-] as const
-export function colunaDoQuadro(x: ProjetoG): (typeof COLUNAS_QUADRO)[number]['k'] {
-  if (x.i.status === 'resolvido' || x.l.feito >= 100) return 'pronto'
-  if (x.l.feito <= 0 && x.ini > Date.now() - 3 * DIA) return 'naofez'
-  return x.l.e
-}
-
 /** Lei x gasto de um conjunto de projetos: previsto da lei ligada e o gasto lido do portal pela mesma ação. */
 export function leiGasto(ps: ProjetoG[], gastoPorAcao: Record<string, { empenhado: number; pago: number }>) {
   let previsto = 0, empenhado = 0, pago = 0, ligados = 0

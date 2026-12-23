@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import { atrasado, ehNucleo, fechado, podeLembrete, type Item, type Membro } from '../lib/modelo'
+import { temCentral } from '../lib/central'
+import { dispositivoAgora } from '../lib/bloqueio'
+import { atrasado, ehNucleo, fechado, monitorado, podeLembrete, type Item, type Membro } from '../lib/modelo'
 import { MeusAbertos, useAbertos } from './Abertos'
 import { CartaoItem, Titulo } from '../ui'
 import { ordenar } from './Painel'
@@ -12,6 +14,10 @@ import { motivoCurto, novidadesPorCartao, quandoCurto, type Notificacao } from '
 const FILTROS = [
   { f: 'abertos', t: 'Em aberto' }, { f: 'atrasados', t: 'Atrasados' }, { f: 'urgentes', t: 'Urgentes' },
   { f: 'monitoramento', t: 'Monitoramento' }, { f: 'obras', t: 'Obras' }, { f: 'fechados', t: 'Fechados' }, { f: 'todos', t: 'Todos' },
+] as const
+/** Dono 23/12: para quem tem Central, projetos e obras ficam lá; a lista daqui é só de comandos. No celular, que não abre a Central, eles ficam a um toque. */
+const FILTROS_CENTRAL = [
+  { f: 'abertos', t: 'Em aberto' }, { f: 'atrasados', t: 'Atrasados' }, { f: 'urgentes', t: 'Urgentes' }, { f: 'fechados', t: 'Fechados' }, { f: 'todos', t: 'Todos' }, { f: 'monitorados', t: 'Projetos e obras' },
 ] as const
 
 export function Caixa({ itens, filtro, ir, veTudo, eu, notificacoes = [] }: { itens: Item[]; filtro: string; ir: (h: string) => void; veTudo: boolean; eu?: Membro; notificacoes?: Notificacao[] }) {
@@ -27,10 +33,15 @@ export function Caixa({ itens, filtro, ir, veTudo, eu, notificacoes = [] }: { it
   const mudarAssunto = (id: string) => { setAssuntoF(id); if (id) sessionStorage.setItem(FILTRO_ASSUNTO, id); else sessionStorage.removeItem(FILTRO_ASSUNTO) }
   // assunto que não existe mais (ou de outra secretaria) não prende a lista vazia
   const asF = assunto === '-' || todosAssuntos.some((a) => a.id === assunto) ? assunto : ''
-  const f = FILTROS.some((x) => x.f === filtro) ? filtro : 'abertos'
+  const comCentral = temCentral(eu), filtros = comCentral ? FILTROS_CENTRAL : FILTROS
+  const pedido = comCentral && (filtro === 'monitoramento' || filtro === 'obras') ? 'monitorados' : filtro
+  const f = filtros.some((x) => x.f === pedido) ? pedido : 'abertos'
   const b = busca.trim().toLowerCase()
   const passaBusca = (i: Item, filtroDe: string) => {
     if (b && !(`${i.titulo} ${i.descricao ?? ''} ${i.criador_nome} ${Object.values(i.participantes ?? {}).map((p) => p.nome).join(' ')}`.toLowerCase().includes(b))) return false
+    if (filtroDe === 'monitorados') return monitorado(i) && !fechado(i)
+    // os encerrados continuam todos na lista de fechados, para achar de novo
+    if (comCentral && monitorado(i) && filtroDe !== 'fechados') return false
     if (filtroDe === 'abertos') return !fechado(i)
     if (filtroDe === 'atrasados') return atrasado(i)
     if (filtroDe === 'urgentes') return i.nivel === 'urgente' && !fechado(i)
@@ -60,8 +71,8 @@ export function Caixa({ itens, filtro, ir, veTudo, eu, notificacoes = [] }: { it
     <div className="dem">
       {comLembrete && eu && (filtro === 'meus' || !filtro) && <><Titulo sobre={veTudo ? 'VISÃO DO SECRETÁRIO' : 'MINHAS DEMANDAS'} titulo="Demandas" /><MeusAbertos eu={eu} lista={abertos} /></>}
       {comLembrete && eu && filtro && filtro !== 'meus' && abertos.some((a) => !a.resolvido_em) && <button className="ab-atalho" onClick={() => ir('#caixa/meus')}>Meus lembretes · {abertos.filter((a) => !a.resolvido_em).length}<span>›</span></button>}
-      <Titulo sobre={veTudo ? 'VISÃO DO SECRETÁRIO · TUDO' : 'MINHAS DEMANDAS'} titulo={nomeLista}><BotaoRelatorio gerar={(d) => relatorioItens(lista, d, nomeLista, `${FILTROS.find((x) => x.f === f)?.t}${nomeAssunto ? ` · assunto: ${nomeAssunto}` : ''}${b ? ` · busca: ${busca}` : ''}`, todosAssuntos)} /></Titulo>
-      <div className="filtros dem-filtros" role="group" aria-label="Filtrar">{FILTROS.map((x) => <button key={x.f} type="button" aria-pressed={x.f === f} className={'pilula' + (x.f === f ? ' on' : '')} onClick={() => ir('#caixa/' + x.f)}>{x.t}<span className="dem-conta">{conta(x.f)}</span></button>)}</div>
+      <Titulo sobre={veTudo ? 'VISÃO DO SECRETÁRIO · TUDO' : 'MINHAS DEMANDAS'} titulo={nomeLista}><BotaoRelatorio gerar={(d) => relatorioItens(lista, d, nomeLista, `${filtros.find((x) => x.f === f)?.t}${nomeAssunto ? ` · assunto: ${nomeAssunto}` : ''}${b ? ` · busca: ${busca}` : ''}`, todosAssuntos)} /></Titulo>
+      <div className="filtros dem-filtros" role="group" aria-label="Filtrar">{filtros.map((x) => <button key={x.f} type="button" aria-pressed={x.f === f} className={'pilula' + (x.f === f ? ' on' : '')} onClick={() => ir(x.f === 'monitorados' && dispositivoAgora() !== 'celular' ? '#painel/central' : '#caixa/' + x.f)}>{x.t}<span className="dem-conta">{conta(x.f)}</span></button>)}</div>
       <FiltroA assuntos={todosAssuntos} conta={contaAssuntos} ativo={asF} mudar={mudarAssunto} />
       <label className="dem-busca">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>

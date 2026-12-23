@@ -1667,8 +1667,8 @@ await import('../src/chamada/trava.mjs')
 // Central da gestão. Dono 23/12 escolheu o Modelo A "Árvore da gestão" (igual à Plataforma Target, melhorado); antes era a
 // Sala de Situação (22/12). Abas Gestão, Acompanho, Reunião e Relatórios; contas puras em src/lib/gestao.ts e src/lib/arvore.ts.
 {
-  const partes = ['src/telas/Gestao.tsx', 'src/telas/CentralArvore.tsx', 'src/telas/CentralAcompanho.tsx', 'src/telas/CentralReuniao.tsx']
-  const gt = partes.map(ler).join('\n'), ar = ler('src/telas/CentralArvore.tsx'), re = ler('src/telas/CentralReuniao.tsx'), gl = ler('src/lib/gestao.ts') + ler('src/lib/arvore.ts'), pa = ler('src/telas/Painel.tsx'), rg = ler('scripts/regras.mjs'), css = ler('src/telas/gestao.css') + ler('src/telas/central-arvore.css'), pt = ler('src/telas/Plano.tsx')
+  const partes = ['src/telas/Gestao.tsx', 'src/telas/CentralArvore.tsx', 'src/telas/CentralAcompanho.tsx', 'src/telas/CentralReuniao.tsx', 'src/telas/CentralCaminho.tsx', 'src/telas/CentralMetas.tsx']
+  const gt = partes.map(ler).join('\n'), ar = ler('src/telas/CentralArvore.tsx'), re = ler('src/telas/CentralReuniao.tsx'), gl = ler('src/lib/gestao.ts') + ler('src/lib/arvore.ts'), pa = ler('src/telas/Painel.tsx'), rg = ler('scripts/regras.mjs'), css = ler('src/telas/gestao.css') + ler('src/telas/central-arvore.css') + ler('src/telas/caminho.css'), pt = ler('src/telas/Plano.tsx')
   trava('Central da gestão: arruma as colunas pela largura da própria Central (tablet com menu não espreme os cartões)', /\.gs \{ container: gs \/ inline-size;/.test(css) && !/@media \(max-width/.test(css) && /@container gs \(max-width: 940px\) \{ \.ca-duas \{ grid-template-columns: minmax\(0, 1fr\) \}/.test(css) && /\.gs \{[^}]*grid-template-columns: minmax\(0, 1fr\)/.test(css)
     && /@container gs \(max-width: 1150px\) \{ \.pl-com-painel \{ grid-template-columns: 1fr \}/.test(ler('src/telas/plano.css')))
   trava('Plano embutido na Central: linha do tempo usa a largura toda e meses não encavalam', /\.pl-embutido \.pl-grade \{ grid-template-columns: minmax\(0, 1fr\) \}/.test(ler('src/telas/plano.css')) && /if \(meses\.length > 1 && meses\[0\] < ini\) meses\.shift\(\)/.test(pt))
@@ -1700,8 +1700,8 @@ await import('../src/chamada/trava.mjs')
   trava('Central da gestão: verba de fora parada e promessa com % entregue vindo dos projetos', Boolean(fns) && fns.verbaParada({ valor: 1e6, liberado: 1e5, dias: 60 }) === true && fns.verbaParada({ valor: 1e6, liberado: 8e5, dias: 60 }) === false
     && fns.lerPromessa({ itens: { a: true, b: true } }, ps).pct === 35 && fns.lerPromessa({ itens: {} }, ps).pct === null)
   trava('Central da gestão: exportar em Excel (CSV com ; e acentos) e PDF do relatório', Boolean(fns) && fns.csv([['a;b', 'ç']]).startsWith('\ufeff"a;b";ç') && /pdfDaFolha\(folha\.current/.test(gt) && /entregarArquivo\(/.test(gt))
-  trava('Central da gestão: quatro abas (Gestão, Acompanho, Reunião, Relatórios) e os endereços antigos caem na parte nova', ['gestao', 'acompanho', 'reuniao', 'relatorios'].every((k) => gt.includes(`{ k: '${k}', nome:`))
-    && /const ANTIGOS: Record<string, Vista> = \{ situacao: 'arvore', dinheiro: 'dinheiro', riscos: 'riscos', territorio: 'mapa' \}/.test(gt) && /central=\{comCentral \? <SalaGestao /.test(pa))
+  trava('Central da gestão: cinco abas (Gestão, Metas, Acompanho, Reunião, Relatórios) e os endereços antigos caem na parte nova', ['gestao', 'metas', 'acompanho', 'reuniao', 'relatorios'].every((k) => gt.includes(`{ k: '${k}', nome:`))
+    && /const ANTIGOS: Record<string, Vista> = \{ situacao: 'caminho', dinheiro: 'dinheiro', riscos: 'riscos', territorio: 'mapa' \}/.test(gt) && /central=\{comCentral \? <SalaGestao /.test(pa))
   trava('Central da gestão: pesquisa em tudo, mapa com fotos e localização, reunião com pauta pronta', /Pesquisar em tudo da gestão ou fazer uma pergunta/.test(gt) && gt.includes('fetch(`https://servicodados.ibge.gov.br/api/v3/malhas/estados/${uf}') && /r\.local && Number\.isFinite\(r\.local\.lat\)/.test(gt)
     && /criarReuniao\(eu, \{ assunto: 'Reunião de monitoramento do plano'/.test(gt))
   trava('Central da gestão: funciona sem internet (última leitura guardada no aparelho, com a hora)', /localStorage\.setItem\(CHAVE\(\)/.test(gt) && /sem internet · dados de \$\{hora\(sem\.guardado\.em\)\}/.test(gt) && /localStorage\.setItem\(CHAVE_MALHA/.test(gt))
@@ -1712,7 +1712,7 @@ await import('../src/chamada/trava.mjs')
     const pg = (nome) => trecho('src/lib/arvore.ts', nome, '\n}').replace(/^export /, ''), ge = ler('src/lib/gestao.ts'), al = ler('src/lib/arvore.ts')
     const um = (t, re2) => (t.match(re2)?.[0] ?? '').replace('export ', '')
     const cartoes = trecho('src/lib/etapas.ts', 'export function listaCartoes', '\n}').replace('export ', '')
-    const f = tentar(() => new Function(stripTypeScriptTypes(['const DIA = 864e5', um(ler('src/lib/etapas.ts'), /const porOrdem = [^\n]+/), cartoes, pega('export function lerObjetivo'), pega('export function fimPrevisto'),
+    const f = tentar(() => new Function(stripTypeScriptTypes(['const DIA = 864e5', um(al, /export const SEM_OBJETIVO[^\n]+/), um(ler('src/lib/etapas.ts'), /const porOrdem = [^\n]+/), cartoes, pega('export function lerObjetivo'), pega('export function fimPrevisto'),
       um(al, /const dias = [^\n]+/), um(al, /const PESO[^\n]+/), um(al, /const falta = [^\n]+/), pg('export function situacaoProjeto'), pg('export function situacaoGrupo'), pg('export function montarArvore'),
       um(al, /export const ultimaNovidade = [^\n]+/), um(al, /export const diasSemNovidade = [^\n]+/), um(al, /export const faseAtual = [^\n]+/), pg('export function porQue'), pg('export function fasesNoTempo'), pg('export function cobrancaPronta'),
       um(al, /export const grupoDe = [^\n]+/), pg('export function contar'), pg('export function fraseTopo'), pg('export function feitoEm'), pg('export function mesAMes'), pg('export function montarPauta'), pg('export function lerDecisao'), um(al, /const ORD = [^\n]+/), pg('export function separarDecisoes'), um(al, /export const ehPergunta = [^\n]+/)].join('\n'))
@@ -1791,7 +1791,9 @@ await import('../src/chamada/trava.mjs')
 {
   const gt = ler('src/telas/Gestao.tsx'), ac = ler('src/telas/CentralAcompanho.tsx'), pt = ler('src/telas/Plano.tsx'), ar = ler('src/telas/CentralArvore.tsx'), pl = ler('src/lib/plano.ts'), dd = ler('src/lib/dados.ts')
   const alto = gt.slice(gt.indexOf('<header className="ca-topo">'), gt.indexOf('</header>', gt.indexOf('<header className="ca-topo">')))
-  trava('Central: "Novo objetivo" e "Acompanhar algo" ficam no alto, em todas as abas, a qualquer momento', /className="ca-criar"[\s\S]*onClick=\{novoObjetivo\}[\s\S]*Novo objetivo[\s\S]*setEscolhendo\(true\)[\s\S]*Acompanhar algo/.test(alto) && !/exemplo[^\n]*ca-criar/.test(alto)
+  // 23/12 18h50: quatro botões viraram um só, "Novo", com as quatro escolhas
+  trava('Central: um botão "Novo" no alto, em todas as abas, com objetivo, projeto, meta e acompanhar', /className="ca-criar"[\s\S]*setCriando\(true\)[\s\S]*Novo</.test(alto) && !/exemplo[^\n]*ca-criar/.test(alto)
+    && ["'Objetivo'", "'Projeto ou obra'", "'Meta'", "'Acompanhar algo'"].every((t) => gt.includes(t)) && /ir\('#novo\/projeto'\)/.test(gt)
     && /todos\.length > 0 && <button type="button" className="ca-mais"/.test(ac))
   trava('Plano: aprovar abre a escolha de quem cuida de cada projeto, e só depois os projetos são criados', /onClick=\{escolherQuem\}/.test(pt) && (pt.match(/void aprovar\(\)/g) ?? []).length === 1 && /responsaveis: quem\[k\] \? \[quem\[k\]\] : \[\] \}, m \? \[m\] : \[\], \[\], org\)/.test(pt)
     && /<EscolherResponsavel item=\{x\.i\}/.test(ar) && /export async function definirResponsavel\(/.test(dd))
@@ -2446,6 +2448,37 @@ await import('../src/chamada/trava.mjs')
   trava('Central: as páginas não trocam sozinhas enquanto alguém mexe, e dá para parar', /PARADO = 40_000/.test(tf) && /if \(!ocupado\(\)\) setP/.test(tf) && /Parar de trocar sozinho/.test(tf))
   trava('Central: as janelas de escolha abrem por cima da tela, não atrás', /<PorCima>/.test(g) && /<PorCima>/.test(ac) && Number(css.match(/\.ca-por-cima \{[^}]*z-index: (\d+)/)?.[1]) > Number(ler('src/estilo.css').match(/\.conteudo\.conteudo-cheio \{ position:fixed; inset:0; z-index:(\d+)/)?.[1]))
   trava('Central: no celular continua a tela comprida de sempre', css.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').filter((l) => /\.(gs|ca|pl|ct)-/.test(l)).every((l) => l.trim() === '.ca-corpo { display: contents }' || /\.ca-fixa|\.pg|\.ca-por-cima|\.ca-fora/.test(l)) && /if \(!fixa\) return className/.test(tf))
+}
+
+// 23/12 (dono): "eu quero que essa tela exista" (o caminho do projeto até a vida das pessoas), "qualquer resultado a gente também consegue medir por alguma
+// coisa que está acontecendo", "todos os cartões de monitoramento vão tudo pra central" e "onde é que tá as metas?".
+{
+  const cm = ler('src/lib/caminho.ts'), al = ler('src/lib/arvore.ts'), ge = ler('src/lib/gestao.ts'), tela = ler('src/telas/CentralCaminho.tsx'), g = ler('src/telas/Gestao.tsx'), pa = ler('src/telas/Painel.tsx')
+  const semImport = (t) => t.replace(/^import [^\n]*\n/gm, '').replace(/^export /gm, '')
+  const f = tentar(() => new Function(stripTypeScriptTypes(['const DIA = 864e5', "const monitorado = (i) => i.formato !== 'simples'", "const fechado = (i) => i.status === 'resolvido' || i.status === 'cancelado'",
+    trecho('src/lib/gestao.ts', 'export function lerObjetivo', '\n}'), trecho('src/lib/arvore.ts', 'export function situacaoProjeto', '\n}'), trecho('src/lib/arvore.ts', 'export function situacaoGrupo', '\n}'), trecho('src/lib/arvore.ts', 'export function semObjetivo', '\n}'),
+    al.match(/const dias = [^\n]+/)?.[0] ?? '', al.match(/export const SEM_OBJETIVO[^\n]+/)?.[0] ?? '', semImport(cm)].map((t) => t.replace(/^export /gm, '')).join('\n'))
+    + '\nreturn { semObjetivo, resultadosDe, oQueAcontece, resultadosDoObjetivo, acharUnidade, fraseCaminho }')())
+  const H = Date.UTC(2027, 3, 15, 15), D = 864e5
+  const px = (id, titulo, objetivo, e, extra = {}, plano = {}) => ({ i: { id, titulo, prazo: H + 20 * D, status: 'andamento', formato: 'monitoramento', ...extra }, plano: { id: 'o1', objetivo, ...plano }, programa: 'Obras', l: { feito: 40, previsto: e === 'bom' ? 40 : 70, e, atraso: e === 'bom' ? 0 : 20 }, ini: H - 60 * D, base: H + 20 * D })
+  const resumo = [{ pagina: 'datasus', quadro: 'datasus_rx_aps', id: 'cobertura', nome: 'População coberta', mostra: '68,4%', tom: 'ruim', forte: 'Caiu 4 pontos' }, { pagina: 'educacao', quadro: 'educacao', id: 'ideb', nome: 'IDEB anos finais', mostra: '4,3', tom: 'ruim', forte: 'Caiu 0,2' }, { pagina: 'datasus', quadro: 'datasus_pni', id: 'x', nome: 'Vacina', mostra: '95%', tom: 'bom', forte: 'Subiu' }]
+  const ubs = px('ubs', 'Reforma da unidade de referência do Benedito Bentes', 'Atender perto de casa', 'pes', { formato: 'obra' }), esc = px('esc', 'Reforma da Escola Pontal da Barra', 'Escolas prontas', 'pes')
+  const rs = f && f.resultadosDe(resumo, null), r0 = rs && rs[0]
+  trava('Central, caminho: um número que piorou acha a obra do mesmo assunto, só como pista, e respeita o "Não tem ligação" e a área de quem vê', Boolean(f) && rs.length === 2 && f.resultadosDe(resumo, 'saude').length === 1
+    && f.oQueAcontece(r0, [esc, ubs], H).map((a) => a.x.i.id + a.por).join() === 'ubsassunto' && f.oQueAcontece(r0, [px('ubs', ubs.i.titulo, '', 'pes', {}, { sem_ligacao: { [r0.k]: 1 } })], H).length === 0
+    && f.oQueAcontece(r0, [ubs, px('esc', esc.i.titulo, '', 'pes', {}, { dados: { [r0.k]: { nome: 'x' } } })], H)[0].por === 'confirmada' && /^[A-Za-z0-9_-]{1,60}$/.test(r0.k)
+    && f.resultadosDoObjetivo({ p: { id: 'o1' }, ps: [ubs], programas: [] }, rs, H).map((x) => x.r.k).join() === r0.k && f.resultadosDoObjetivo({ p: { id: '_sem_objetivo' }, ps: [ubs], programas: [] }, rs, H).length === 0)
+  const us = [{ nome: 'ESCOLA MUNICIPAL PONTAL DA BARRA', tipo: 'escola' }, { nome: 'ESCOLA MUNICIPAL PONTAL VERDE', tipo: 'escola' }, { nome: 'HOSPITAL DA CIDADE', tipo: 'hospital' }]
+  trava('Central, caminho: o número da unidade só aparece com o nome próprio inteiro (nunca troca uma escola por outra)', Boolean(f) && f.acharUnidade(esc, us) === us[0] && f.acharUnidade(px('a', 'Reforma da Escola Pontal', '', 'bom'), us) === undefined
+    && f.acharUnidade(esc, [us[0], { ...us[0] }]) === undefined && f.acharUnidade(px('b', 'Praça Pontal da Barra', '', 'bom'), us) === undefined)
+  trava('Central, caminho: ligação é pista até a pessoa confirmar, nunca causa', /Pista: pode ter ligação/.test(tela) && /É só uma pista/.test(tela) && /Sim, ligar/.test(tela) && /Não tem/.test(tela) && /semLigacao\(/.test(tela) && /É pista, não é prova/.test(g + tela) && !/por causa d|causad[oa] por|a causa é/i.test((tela + cm).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')))
+  trava('Central, caminho: nomes do alto não são cortados (o que não cabe vai para "Ver todos")', /function useCabem\(/.test(tela) && /scrollWidth > c\.clientWidth/.test(tela) && /\.ca-fixa \.cc-chips button \{ white-space: nowrap; flex: none \}/.test(ler('src/telas/caminho.css')))
+  const it = (id, formato, status = 'aberto', em) => ({ id, formato, status, ...(em ? { fechamento: { em } } : {}) })
+  const so = f && f.semObjetivo([{ id: 'p', estado: 'valendo', programas: { g: { itens: { a: true } } } }, { id: 'q', estado: 'proposta', programas: { g: { itens: { b: true } } } }], [it('a', 'monitoramento'), it('b', 'monitoramento'), it('c', 'obra'), it('d', 'simples'), it('e', 'obra', 'resolvido', H - 90 * D), it('h', 'obra', 'cancelado', H)], H)
+  trava('Central: todo monitoramento e obra aparece sozinho, e o que não tem objetivo fica no grupo "Sem objetivo"', Boolean(so) && so.id === '_sem_objetivo' && Object.values(so.programas).map((p) => p.nome + ':' + Object.keys(p.itens)).join() === 'Monitoramentos:b,Obras:c' && f.semObjetivo([], [it('d', 'simples')], H) === null && /semObjetivo\(/.test(g))
+  trava('Painel, Caixa e Meus comandos: só comandos para quem tem a Central; quem executa e não tem continua vendo os projetos', /temCentral\(eu\) \? todosItens\.filter\(\(i\) => !monitorado\(i\)/.test(pa) && /: todosItens\), \[todosItens/.test(pa) && /comCentral && monitorado\(i\) && filtroDe !== 'fechados'/.test(ler('src/telas/Caixa.tsx')) && /!\(temCentral\(eu\) && monitorado\(i\)\)/.test(ler('src/telas/ChefeMandou.tsx')) && /<SalaGestao [^>]*itens=\{todosItens\}/.test(pa))
+  trava('Criar: quem tem a Central vê comando e lembrete; projeto nasce no "Novo" da Central', /\{!comCentral && <button[^\n]*Criar Monitoramento/.test(ler('src/telas/NovoItem.tsx')) && /comCentral && location\.hash === '#novo\/projeto'/.test(ler('src/telas/NovoItem.tsx')))
+  trava('Central: as metas têm aba própria e o Acompanho não repete os projetos', /\{ k: 'metas', nome: 'Metas' \}/.test(g) && /FolhaMeta/.test(ler('src/telas/CentralMetas.tsx')) && /itens\.filter\(\(i\) => !monitorado\(i\)\)/.test(ler('src/telas/CentralAcompanho.tsx')) && !/QuadroProjetos/.test(g + tela + ler('src/telas/Plano.tsx')))
 }
 
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }

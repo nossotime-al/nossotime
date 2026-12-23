@@ -7,7 +7,7 @@
 .ca :is(em, b, small, strong)[class^='e-'] { color: var(--cor-t) }
 .ca button { min-height: 0 }
 /* o botão geral do app centraliza o conteúdo; aqui linha, cartão e caixa são botões e o texto fica à esquerda */
-.ca :is(.ca-resumo button, .ca-no-b, .ca-cron-l, .ca-mes-o, .ca-quatro button, .ca-linha, .ca-cart-b, .ca-perg-l button, .gs-qc, .gs-foto) { justify-content: stretch }
+.ca :is(.ca-resumo button, .ca-no-b, .ca-cron-l, .ca-mes-o, .ca-quatro button, .ca-linha, .ca-cart-b, .ca-perg-l button, .gs-foto) { justify-content: stretch }
 .ca .ca-reun-p li button { justify-content: flex-start }
 .ca .gs-sec.on { border-color: var(--acento); color: var(--acento) }
 .ca .gs-prim { display: inline-flex; align-items: center; justify-content: center; gap: 7px }
@@ -102,9 +102,6 @@ button.ca-cron-l { cursor: pointer } button.ca-cron-l:hover { background: var(--
 .ca-metas { margin-top: 18px } .ca-metas h3 { margin: 0 0 6px; font-size: 15px } .ca-metas .ca-no-b { width: 100%; border-top: 1px solid var(--linha) }
 @container gs (max-width: 620px) { .ca-mes-g { grid-template-columns: repeat(6, minmax(0, 1fr)) } }
 
-/* quadro dentro da coluna */
-.ca-vista .gs-quadro { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); overflow: visible }
-.ca-vista .gs-qcol { min-height: 90px; min-width: 0 } .ca-vista .gs-qc b { overflow-wrap: anywhere }
 
 .ca-vista .gs-mat { max-width: 460px }
 .ca .gs-rel .gs-montar { margin: 0; border: 0; background: none; padding: 0 }

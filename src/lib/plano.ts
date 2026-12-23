@@ -27,6 +27,8 @@ export type Plano = {
   fora?: Record<string, string>
   /** dados públicos ligados pelo "Pôr no Plano" da tela de dados (dono 22/12) */
   dados?: Record<string, DadoNoPlano>
+  /** números que a pessoa disse que não têm ligação com este objetivo (Caminho da Central, dono 23/12): não voltam como pista */
+  sem_ligacao?: Record<string, number>
 }
 export type DadoNoPlano = { nome: string; resumo?: string; em: number }
 /** O que o item guarda do plano. */
@@ -185,3 +187,5 @@ export async function porDadoNoPlano(pid: string, fonte: { id: string; nome: str
   await update(ref(db, `instituicoes/${INST}/orgaos/${ORG}/planos/${pid}/dados`), { [fonte.id]: limpo({ nome: fonte.nome.slice(0, 120), resumo: resumo ? resumo.slice(0, 160) : null, em: Date.now() }) })
 }
 export const tirarDadoDoPlano = (pid: string, id: string) => update(ref(db, `instituicoes/${INST}/orgaos/${ORG}/planos/${pid}/dados`), { [id]: null })
+/** Caminho da Central (dono 23/12): a pessoa confirma ou descarta a ligação de um resultado com o objetivo. */
+export const semLigacao = (pid: string, id: string) => update(ref(db, `instituicoes/${INST}/orgaos/${ORG}/planos/${pid}/sem_ligacao`), { [id]: Date.now() })

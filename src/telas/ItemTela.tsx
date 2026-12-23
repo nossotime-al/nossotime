@@ -225,7 +225,8 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
         // dono 23/12: poucas ações e com nome claro. Apoio e repasse numa só; rejeitar e cancelar viraram "Encerrar sem resolver".
         const extras = [
           pode && veTudo && (atrasado(i) || Boolean(eu.visita)) && <button key="co" onClick={() => abrir('cobrar')}><Icone n="avisos" t={18} />Cobrar</button>,
-          temCentral(eu) && <BotaoCentral key="ct" onde="item" quem={nomeQuem(eu.nome)} ler={() => lerItem(i)}
+          // monitoramento e obra já vão sozinhos para a Central (dono 23/12): o botão é só para comando e tarefa
+          temCentral(eu) && i.formato === 'simples' && <BotaoCentral key="ct" onde="item" quem={nomeQuem(eu.nome)} ler={() => lerItem(i)}
             base={{ tipo: 'item', ref: i.id, nome: i.titulo, origem: `Prazo ${new Date(i.prazo).toLocaleDateString('pt-BR')}${i.responsavel_nome ? ' · ' + i.responsavel_nome : ''}` }} />,
           veTudo && i.formato !== 'simples' && !i.plano && <LigarAoPlano key="lp" i={i} />,
           (podeRepassar || podeApoio) && <button key="ge" onClick={() => abrir('gente')}><Icone n="equipe" t={18} />Passar ou pedir apoio</button>,

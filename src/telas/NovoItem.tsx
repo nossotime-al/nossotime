@@ -8,6 +8,7 @@ import { assinatura, doCampo, ehNucleo, podeLembrete, euTopo, NIVEIS, paraCampo,
 import { EscolherArquivos, EscolherPessoas, TextoComArroba, Titulo, marcadosNoTexto, useAcao } from '../ui'
 import { NovoAberto } from './Abertos'
 import { ComandoVoz, EscolhaComando, type EnvioComando, type PreLembrete } from './ComandoVoz'
+import { temCentral } from '../lib/central'
 import { dispositivoAgora } from '../lib/bloqueio'
 import { Icone } from '../icones'
 import { comandoCriado, lerVolta, voltar } from '../lib/voltaAnalise'
@@ -20,7 +21,10 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
   const nucleo = ehNucleo(eu.tipo)
   const tipo: 'comando' | 'chamado' = nucleo ? 'comando' : 'chamado'
   const nomeTipo = nucleo ? 'Comando' : 'Tarefa'
-  const [formato, setFormato] = useState<Formato>('simples')
+  // dono 23/12 16h49: o Criar de quem tem Central fica com comando e lembrete; projeto e obra se criam pelo "Novo" da Central
+  const comCentral = temCentral(eu)
+  const projeto = comCentral && location.hash === '#novo/projeto'
+  const [formato, setFormato] = useState<Formato>(projeto ? 'monitoramento' : 'simples')
   // Lembrete (antes "Comando aberto"): sem responsável, vai para as Demandas de quem criou.
   // Dono 14/12: Servidor(a) e gabinetes também criam (antes só o Núcleo)
   const lembrete = podeLembrete(eu.tipo)
@@ -70,7 +74,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
   const [respCmd, setRespCmd] = useState('')
   const respDoComando = escolhidos.length === 1 ? escolhidos[0].id : escolhidos.some((m) => m.id === respCmd) ? respCmd : ''
   // sugestão 4 (14/12, desenho A): modelos de cada pessoa; um toque preenche o formulário
-  const modelos = useModelos(eu.id).filter((m) => nucleo || m.formato !== 'obra')
+  const modelos = useModelos(eu.id).filter((m) => (nucleo || m.formato !== 'obra') && (!comCentral || (m.formato !== 'simples') === projeto))
   const [modeloAtivo, setModeloAtivo] = useState('')
   function aplicarModelo(m: ModeloComando) {
     const ids = new Set(possiveis.map((p) => p.id))
@@ -105,6 +109,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
     comandoCriado()
     // cobrança de um número (dono 23/12): enviou, volta para o número, que já mostra a cobrança feita
     if (lerVolta() && (pre.dado || !id)) { voltar(ir); return }
+    if (projeto) { ir('#painel/central'); return } // já está na Central, no objetivo escolhido ou em "Sem objetivo"
     if (!id) { ir('#painel'); return }
     ir('#item/' + id)
   }
@@ -118,7 +123,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
     <div className="opcoes">
       <p className="dica aj-linha" style={{ flexBasis: '100%' }}>O que criar<Ajuda chave="formato" /></p>
       <button type="button" className={'opcao' + (!aberto && formato === 'simples' ? ' on' : '')} onClick={() => { setAberto(false); setFormato('simples') }}><Icone n="avisos" t={20} /> {nomeTipo}</button>
-      <button type="button" className={'opcao' + (!aberto && formato !== 'simples' ? ' on' : '')} onClick={() => { setAberto(false); if (formato === 'simples') setFormato('monitoramento') }}><Icone n="grafico" t={20} /> Criar Monitoramento</button>
+      {!comCentral && <button type="button" className={'opcao' + (!aberto && formato !== 'simples' ? ' on' : '')} onClick={() => { setAberto(false); if (formato === 'simples') setFormato('monitoramento') }}><Icone n="grafico" t={20} /> Criar Monitoramento</button>}
       {lembrete && <button type="button" className={'opcao' + (aberto ? ' on' : '')} onClick={() => { setAberto(true); setSec(ORG) }}><Icone n="relogio" t={20} /> Lembrete</button>}
     </div>
   )
@@ -132,7 +137,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
 
   return (
     <>
-      <Titulo sobre={assinatura(eu)} titulo={`${nucleo ? "Novo" : "Nova"} ${nomeTipo}`} />
+      <Titulo sobre={assinatura(eu)} titulo={projeto ? 'Novo projeto ou obra' : `${nucleo ? "Novo" : "Nova"} ${nomeTipo}`} />
       <Mensagens />
       <form className="form" onSubmit={(e) => {
         e.preventDefault()
@@ -160,7 +165,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
           </label>
         )}
         {!outraSec && <ModelosFaixa modelos={modelos} aplicar={aplicarModelo} apagar={(id) => { void apagarModelo(eu.id, id); if (id === modeloAtivo) setModeloAtivo('') }} nomeDe={nomeDe} ativo={modeloAtivo} />}
-        {!outraSec && tipos}
+        {!outraSec && !projeto && tipos}
         <p className="dica aj-linha">Urgência<Ajuda chave="urgencia" /></p>
         <div className="opcoes niveis">
           {NIVEIS.map((n) => <button type="button" key={n.n} className={'opcao nivel-' + n.n + (nivel === n.n ? ' on' : '')} onClick={() => setNivel(n.n)}>{n.nome}</button>)}
@@ -179,7 +184,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
         {formato !== 'simples' && !outraSec && nucleo && destinosPlano.length > 0 && (
           <label className="campo">Faz parte de um objetivo do Plano da gestão?
             <select value={noPlano} onChange={(e) => setNoPlano(e.target.value)}>
-              <option value="">Não, fica solto (gestão do dia a dia)</option>
+              <option value="">{comCentral ? 'Não, fica em "Sem objetivo" na Central' : 'Não, fica solto (gestão do dia a dia)'}</option>
               {destinosPlano.map((o) => <option key={o.pid + o.programa} value={o.pid + '|' + o.programa}>{o.rotulo}</option>)}
             </select>
             <small className="dica">Dá para ligar depois também, sem perder o que já foi feito.</small>
@@ -206,7 +211,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
         {!outraSec && <EscolherArquivos arquivos={arquivos} mudar={setArquivos} />}
         <div className="md-enviar">
           {!outraSec && <SalvarModelo sugestao={titulo} pode={!!titulo.trim() && destinos.length > 0} salvar={(nome) => guardarModelo(eu.id, modeloDe({ titulo, descricao, nivel, formato, destinos, prazo, local: formato === 'obra' ? local : undefined }, nome, Date.now()))} />}
-          <button className="primario largo" disabled={ocupado}>{ocupado ? 'Enviando…' : `Enviar ${formato === 'obra' ? 'Monitoramento de Obras' : formato === 'monitoramento' ? 'Monitoramento' : nomeTipo}`}</button>
+          <button className="primario largo" disabled={ocupado}>{ocupado ? 'Enviando…' : `Enviar ${formato === 'obra' ? 'Monitoramento de Obras' : formato === 'monitoramento' ? (projeto ? 'projeto' : 'Monitoramento') : nomeTipo}`}</button>
         </div>
       </form>
     </>
