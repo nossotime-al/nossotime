@@ -425,6 +425,7 @@ function Mesa({ d, foco = {}, irMesa, irAbsurdos }: { d: PenteFinoDados; foco?: 
   const nSemRegra = d.sem_regra?.itens.length ?? 0
   const posSem = semRegra.findIndex((x) => x.id === selSem)
   const atualSem = semAlerta && posSem >= 0 ? semRegra[posSem] : null
+  const [quantos, setQuantos] = useState(300) // a lista abre com 300 e o botão mostra o resto (dono 23/12: nada fica escondido)
   const irSem = (k: number) => { const n = semRegra[Math.max(0, Math.min(semRegra.length - 1, posSem + k))]; if (n) setSelSem(n.id) }
   // dono 22/12: a Mesa fica só com o portal da transparência (contratos e pagamentos); as outras fontes têm aba própria
   const doPortal = useMemo(() => d.itens.filter((i) => i.origem === 'portal' || i.origem === 'pagamentos').filter((i) => !i.absurdo), [d.itens])
@@ -496,10 +497,11 @@ function Mesa({ d, foco = {}, irMesa, irAbsurdos }: { d: PenteFinoDados; foco?: 
           <button type="button" className="pf-tri-tudo" onClick={() => { setSemAlerta(false); setSelSem(null) }}>Voltar aos alertas</button>
         </div>
         <div className="pf-lista pf-tri-lista" role="listbox" aria-label="Pagamentos e contratos sem alerta">
-          {semRegra.slice(0, 300).map((x) => <button key={x.id} id={'pf-sem-' + x.id} type="button" role="option" aria-selected={atualSem?.id === x.id} className={'pf-it pf-tri-it pf-sem-it' + (atualSem?.id === x.id ? ' on' : '')} onClick={() => setSelSem(x.id)}>
+          {semRegra.slice(0, quantos).map((x) => <button key={x.id} id={'pf-sem-' + x.id} type="button" role="option" aria-selected={atualSem?.id === x.id} className={'pf-it pf-tri-it pf-sem-it' + (atualSem?.id === x.id ? ' on' : '')} onClick={() => setSelSem(x.id)}>
             <span className="pf-tri-t"><span className="pf-tri-o" title={x.titulo}>{frase(x.titulo)}</span><span className="pf-tri-s">{nomeOrgao(x.orgao)}<i> · </i>{x.motivo}</span></span>
             <span className="pf-it-v">{reais(x.valor)}</span>
           </button>)}
+          {semRegra.length > quantos && <button type="button" className="pf-tri-tudo" onClick={() => setQuantos(quantos + 300)}>Mostrar mais {num(Math.min(300, semRegra.length - quantos))} de {num(semRegra.length - quantos)}</button>}
           {!semRegra.length && <p className="pf-sub pf-tri-nada">Nada com essa busca.</p>}
         </div>
       </div> : <div className="pf-tri-m">
@@ -510,11 +512,12 @@ function Mesa({ d, foco = {}, irMesa, irAbsurdos }: { d: PenteFinoDados; foco?: 
         </div>
         {gritantes > 0 && irAbsurdos && <button type="button" className="pf-tri-tudo pf-tri-abs" onClick={irAbsurdos}>{gritantes === 1 ? 'Mais 1 caso, o mais gritante, está' : `Mais ${num(gritantes)} casos, os mais gritantes, estão`} em Gastos absurdos<Icone n="seta" t={14} /></button>}
         <div className="pf-lista pf-tri-lista" role="listbox" aria-label="Compras, contratos e pagamentos com alerta">
-          {lista.slice(0, 300).map((i) => <button key={i.id} id={'pf-l-' + i.id} role="option" aria-selected={atual?.id === i.id} className={'pf-it pf-tri-it' + (atual?.id === i.id && aberto ? ' on' : '')} onClick={() => { setSel(i.id); setAberto(true) }}>
+          {lista.slice(0, quantos).map((i) => <button key={i.id} id={'pf-l-' + i.id} role="option" aria-selected={atual?.id === i.id} className={'pf-it pf-tri-it' + (atual?.id === i.id && aberto ? ' on' : '')} onClick={() => { setSel(i.id); setAberto(true) }}>
             <Nota v={i.risco} nivel={i.nivel} />
             <span className="pf-tri-t"><span className="pf-tri-o" title={i.objeto}>{frase(i.objeto)}</span><span className="pf-tri-s">{nomeOrgao(i.sec_nome)}<i> · </i><span className="pf-tri-a">{i.flags[0]?.nome}{i.flags.length > 1 && <small> +{i.flags.length - 1}</small>}</span></span></span>
             <span className="pf-it-v">{reais(noPeriodo(i, periodo[0], periodo[1]) ?? i.valor)}</span>
           </button>)}
+          {lista.length > quantos && <button type="button" className="pf-tri-tudo" onClick={() => setQuantos(quantos + 300)}>Mostrar mais {num(Math.min(300, lista.length - quantos))} de {num(lista.length - quantos)}</button>}
           {!lista.length && <p className="pf-sub pf-tri-nada">Nada com esse filtro.</p>}
         </div>
       </div>}
@@ -975,6 +978,7 @@ function OutrasFontes({ d, fonte, mudar, irMesa }: { d: PenteFinoDados; fonte: F
   const nTesouro = d.gastos?.itens.filter((g) => g.sinais.length).length ?? 0
   const conta: Record<Fonte, number> = { pncp: porFonte.pncp.length, diario: porFonte.diario.length, tce: porFonte.tce.length, tesouro: nTesouro }
   const [sel, setSel] = useState<string | null>(null)
+  const [quantos, setQuantos] = useState(300)
   const lista = fonte === 'tesouro' ? [] : porFonte[fonte]
   const pos = lista.findIndex((i) => i.id === sel)
   const atual = pos >= 0 ? lista[pos] : null
@@ -992,12 +996,13 @@ function OutrasFontes({ d, fonte, mudar, irMesa }: { d: PenteFinoDados; fonte: F
       <div className="pf-of-m">
         <div className="pf-cc-cab"><h2>{nome}{fonte !== 'tesouro' && ` · ${num(lista.length)} ${lista.length === 1 ? 'caso' : 'casos'}`}</h2><p className="pf-sub">{desc}</p></div>
         {fonte === 'tesouro' ? <Gastos d={d} /> : <div className="pf-of-lista" role="listbox" aria-label={`Casos de ${nome}`}>
-          {lista.slice(0, 300).map((i) => <button key={i.id} id={'pf-of-' + i.id} type="button" role="option" aria-selected={atual?.id === i.id} className={'pf-of-it' + (atual?.id === i.id ? ' on' : '')} onClick={() => setSel(i.id)}>
+          {lista.slice(0, quantos).map((i) => <button key={i.id} id={'pf-of-' + i.id} type="button" role="option" aria-selected={atual?.id === i.id} className={'pf-of-it' + (atual?.id === i.id ? ' on' : '')} onClick={() => setSel(i.id)}>
             <Nota v={i.risco} nivel={i.nivel} />
             <span className="pf-of-t"><b title={i.objeto}>{frase(i.objeto)}</b><small>{nomeOrgao(i.sec_nome)}</small></span>
             <span className="pf-of-a"><span className={'pf-chip ' + i.nivel}>{i.flags[0]?.nome}</span>{i.flags.length > 1 && <small>+{i.flags.length - 1}</small>}</span>
             <span className="pf-it-v">{reais(i.valor)}</span>
           </button>)}
+          {lista.length > quantos && <button type="button" className="pf-tri-tudo" onClick={() => setQuantos(quantos + 300)}>Mostrar mais {num(Math.min(300, lista.length - quantos))} de {num(lista.length - quantos)}</button>}
           {!lista.length && <p className="pf-sub pf-tri-nada">Nenhum caso com alerta nesta fonte.</p>}
         </div>}
       </div>
@@ -1150,6 +1155,7 @@ function Fontes({ d }: { d: PenteFinoDados }) {
     ['Gastos por tipo', 'Balanço anual entregue ao Tesouro Nacional, comparado por habitante com lugares parecidos e com o ano anterior.'],
     ['Nota de risco', 'Cada sinal pesa na nota de 0 a 100. Grave vem só dos 13 sinais de dinheiro que parece errado: 1 muito forte ou 2 de tipos diferentes na mesma empresa. Fora deles, só empresa proibida de contratar e decisão do Tribunal de Contas. Todo o resto fica de olho.'],
     ['Gastos absurdos', 'Ficam lá os casos mais gritantes: recebeu o dobro do contrato ou mais, 10 vezes o normal num mês com R$ 5 milhões ou mais de sobra, ou junta 3 tipos de sinal diferentes. Também compra fora da função do órgão (R$ 200 mil ou mais) e preço ou quantidade muito fora do normal (R$ 500 mil ou mais). O que é menor fica em "Ver todos".'],
+    ['Sem contrato ou contrato acabado', 'Quem recebeu R$ 200 mil ou mais sem contrato publicado, e quem recebeu R$ 1 milhão ou mais só com contrato que já acabou, entra como de olho. O portal pode não mostrar aditivo ou convênio, por isso esses dois casos sozinhos não viram grave.'],
     ['Pagamento atrasado', 'Quando a empresa fica meses sem receber e recebe tudo junto, o atraso é descontado antes de virar alerta.'],
     ['Cadastro da empresa', 'Data de abertura, capital, situação e sócios em comum, pela base pública do CNPJ.'],
   ]
