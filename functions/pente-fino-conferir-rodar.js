@@ -32,6 +32,11 @@ admin.initializeApp({ credential: conta ? admin.credential.cert(JSON.parse(conta
     const conta = (l, f) => { const m = {}; for (const x of l) for (const k of [f(x)].flat()) if (k) m[k] = (m[k] || 0) + 1; return Object.entries(m).sort((x, y) => y[1] - x[1]).map(([k, v]) => `${v} ${k}`).join('; ') || 'nenhum' }
     const faixa = (v) => (v >= 5e6 ? '5 mi+' : v >= 1e6 ? '1 a 5 mi' : v >= 5e5 ? '500 mil a 1 mi' : v >= 2e5 ? '200 a 500 mil' : v >= 1e5 ? '100 a 200 mil' : 'até 100 mil')
     console.log(`${inst}: graves da Mesa por alerta: ${conta(portal.filter((i) => i.nivel === 'grave'), (i) => Object.values(i.flags || {}).filter((f) => f.nivel === 'grave').map((f) => f.nome))}`)
+    // dono 23/12: em quantos casos do portal (Mesa, Fora da curva e Absurdos) cada sinal aparece, e em quantos desses o caso é grave
+    const nomesDe = (x) => [...new Set(x.flags ? Object.values(x.flags).map((f) => f.nome) : Object.values(x.sinais || {}).map((t) => String(t).split(': ')[0]))].map((k) => k.replace(/^(Pago sem contrato publicado).*/, '$1'))
+    const doSinal = [...doPortal, ...daCurva.filter((c) => c && c.grupo === 'empresa')]
+    console.log(`${inst}: casos por sinal: ${conta(doSinal, nomesDe)}`)
+    console.log(`${inst}: casos graves por sinal: ${conta(doSinal.filter((x) => x.nivel === 'grave'), nomesDe)}`)
     console.log(`${inst}: Fora da curva por regra: ${conta(daCurva.filter((c) => c && !c.absurdo), (c) => `${c.regra} ${c.grupo || ''} ${c.nivel}`)}`)
     console.log(`${inst}: tipos de gasto que dispararam: ${conta(Object.values((filtro && filtro.curva) || {}), (c) => `${c.vezes >= 10 ? '10x+' : c.vezes >= 5 ? '5 a 10x' : 'até 5x'} com ${faixa(c.valor - c.media)} a mais`)}`)
     console.log(`${inst}: absurdos por regra: ${conta(Object.values((filtro && filtro.absurdos) || {}), (a) => `${a.regra} ${a.nivel || ''} ${faixa(Number(a.valor) || 0)}`)}`)
