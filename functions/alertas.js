@@ -15,6 +15,7 @@
  */
 const admin = require('firebase-admin')
 const { tokensDe } = require('./aparelhos')
+const { fraseWhats, lugarDoGasto } = require('./aviso-whats')
 
 const db = () => admin.database()
 const reais = (v) => (v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -495,17 +496,6 @@ async function whatsapp(uids, modelo, campos, inst, no, alertaId, botoesFn) {
   return enviados
 }
 
-/** Lugar do gasto como o Portal escreve ("MACEIÓ - AL", "ALAGOAS (UF)") em português de gente. */
-function lugarDoGasto(t) {
-  const x = String(t || '').trim()
-  if (!x) return ''
-  const nome = (n) => n.toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase()).replace(/ (De|Da|Do|Das|Dos|E) /g, (m) => m.toLowerCase())
-  let m = x.match(/^(.+?)\s*-\s*([A-Z]{2})$/)
-  if (m) return `${nome(m[1])} (${m[2]})`
-  m = x.match(/^(.+?)\s*\(UF\)$/i)
-  if (m) return `Estado de ${nome(m[1])}`
-  return nome(x)
-}
 /** Aviso de emenda paga (dono 11/12: "tá muito vaga"; 15/12: mesmo padrão de transparência de todos os repasses).
  *  Só campos que o Portal da Transparência traz: quem indicou, tipo, para onde vai o gasto, área, pago agora e no total. */
 function linhasEmenda(a, data) {
@@ -544,7 +534,7 @@ function detalhesRecurso(a, data) {
   if (a.tipo === 'transferencia') {
     const quem = listaReais(a.quem) || a.para || '-'
     return [
-      `De onde veio: Governo Federal, ${a.origem || '-'}`,
+      `De onde veio: ${a.origem && a.origem !== 'Governo Federal' ? `Governo Federal, ${a.origem}` : 'Governo Federal'}`,
       `Quem recebeu: ${quem}${a.para && a.quem && a.quem.length ? ` (${a.para})` : ''}`,
       `Área: ${a.area_nome || '-'}`,
       a.acoes && a.acoes.length ? `Para quê: ${listaReais(a.acoes)}` : '',
@@ -631,7 +621,8 @@ async function gerarAlertas(inst, fonteId, antigo, novo) {
       const det = alerta.detalhes.join(' · ')
       await push(uids, `Alerta: ${a.titulo}`, det)
       if (COM_BOTOES()) await whatsapp(uids, process.env.WHATSAPP_MODELO_ALERTA || process.env.WHATSAPP_MODELO_SAUDE || 'alerta_dados', [a.titulo, det, alerta.data], inst, noNome, id)
-      else await whatsapp(uids, AVISO(), [`Alerta: ${a.titulo}`, det, PAINEL])
+      // dono 23/12: no WhatsApp, explicação corrida (aviso-whats.js); painel e celular seguem com as linhas
+      else await whatsapp(uids, AVISO(), [`Alerta: ${a.titulo}`, fraseWhats(alerta) || det, PAINEL])
     } else if (a.texto) {
       await push(uids, `${saude ? 'Alerta de saúde' : 'Alerta'}: ${a.titulo}`, a.texto)
       if (COM_BOTOES()) await whatsapp(uids, process.env.WHATSAPP_MODELO_ALERTA || process.env.WHATSAPP_MODELO_SAUDE || 'alerta_dados', [a.titulo, `${a.texto} · ${a.origem || ''}`, alerta.data], inst, noNome, id)
@@ -641,7 +632,7 @@ async function gerarAlertas(inst, fonteId, antigo, novo) {
       const det = alerta.detalhes.join(' · ')
       await push(uids, `${rotulo}: ${reais(a.valor)}`, det)
       if (COM_BOTOES()) await whatsapp(uids, process.env.WHATSAPP_MODELO || 'recurso_recebido', [reais(a.valor), a.titulo, a.origem || '-', a.area_nome || '-', alerta.data], inst, noNome, id)
-      else await whatsapp(uids, AVISO(), [`${rotulo}: ${reais(a.valor)}`, det, PAINEL])
+      else await whatsapp(uids, AVISO(), [`${rotulo}: ${reais(a.valor)}`, fraseWhats(alerta) || det, PAINEL])
     }
   }
   return novos
