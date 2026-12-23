@@ -464,11 +464,11 @@ button.radar-linha { display:block; width:100%; text-align:left; background:none
   .mesa { height:calc(100dvh / 1.3 - 76px); grid-template-columns:minmax(340px, .9fr) minmax(420px, 1.15fr) minmax(600px, 1.7fr) }
 }
 /* Toque, dedo e caneta (telão e telas de toque): o toque vira clique na hora, sem selecionar texto nem dar zoom */
-button, a, [role="button"], .pe-clic, .ck-clic, tr.clicavel, summary { touch-action:manipulation; -webkit-tap-highlight-color:transparent }
-[role="button"], .pe-clic, .ck-clic, tr.clicavel, .kpi, .item, .radar-linha { -webkit-user-select:none; user-select:none; cursor:pointer }
-button:active, a.btn:active, [role="button"]:active, .pe-clic:active, .ck-clic:active, tr.clicavel:active td { filter:brightness(1.12); transform:scale(.985) }
-:is(button, a, [role="button"], .pe-clic, .ck-clic):focus-visible { outline:3px solid #4FB3F2; outline-offset:2px }
-@media (prefers-reduced-motion:reduce) { button:active, [role="button"]:active, .pe-clic:active, .ck-clic:active { transform:none } }
+button, a, [role="button"], .pe-clic, tr.clicavel, summary { touch-action:manipulation; -webkit-tap-highlight-color:transparent }
+[role="button"], .pe-clic, tr.clicavel, .kpi, .item, .radar-linha { -webkit-user-select:none; user-select:none; cursor:pointer }
+button:active, a.btn:active, [role="button"]:active, .pe-clic:active, tr.clicavel:active td { filter:brightness(1.12); transform:scale(.985) }
+:is(button, a, [role="button"], .pe-clic):focus-visible { outline:3px solid #4FB3F2; outline-offset:2px }
+@media (prefers-reduced-motion:reduce) { button:active, [role="button"]:active, .pe-clic:active { transform:none } }
 
 /* ---------------------------------------------------------------- 2 etapas (WhatsApp ou app autenticador): 3 modelos, A Cartão padrão */
 .e2 { text-align: center; }
@@ -1123,6 +1123,12 @@ body.tela-cheia-geral .senha-fundo, body.tela-cheia-geral .toast, body.tela-chei
 .livro-dados-lista i { width:28px; height:28px; flex:none; display:grid; place-items:center; border-radius:8px; font-style:normal; font-weight:800; font-size:13px; background:var(--chip, rgba(127,127,127,.12)); color:var(--suave) }
 .livro-dados-lista button.on i { background:var(--acento); color:#fff }
 .ai-veu.cheia { padding:0 } .ai-veu.cheia .ai-janela { width:100%; max-width:none; height:100vh; max-height:100vh; border-radius:0 }
+/* dono 23/12: na tela cheia a barra das páginas começa no topo. O lugar de soltar bloco, vazio, ocupava uma linha inteira acima
+   dela em telas de até 1.700 px; agora só aparece enquanto se arrasta. A barra e os botões cabem numa linha só. */
+body:not(.arrastando-bloco) .painel-cheio-mesa .topo-slot:not(.com) { display:none }
+.painel-cheio-mesa { align-content:start }
+@media (min-width:900px) and (max-width:1699px) { .painel-cheio-mesa .livro-nav { gap:5px } .painel-cheio-mesa .livro-dados-bt .livro-dados-rot { display:none } }
+@media (min-width:900px) and (max-width:1365px) { .painel-cheio-mesa .livro-seta { display:none } .painel-cheio-mesa .livro-num { padding-left:8px; padding-right:8px } .painel-cheio-mesa .org-barra > button { padding:6px 9px } }
 .painel-cheio-mesa:has(> .pagina-dados) { align-content:start; align-items:start }
 /* Salvar PDF gerando o arquivo (14/12): botão mostra que está trabalhando */
 .rel-acoes .rel-gerando { opacity:.75; cursor:progress; position:relative }

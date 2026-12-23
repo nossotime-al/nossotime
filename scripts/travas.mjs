@@ -2391,6 +2391,9 @@ await import('../src/chamada/trava.mjs')
   trava('Dado inteligente: leitura e histórico só o servidor grava; a visita é de cada pessoa', ['indicadores_leitura', 'indicadores_historico'].every((k) => rg[k] && !JSON.stringify(rg[k]).includes('.write')) && rg.visitas_dados.$uid['.read'] === 'auth != null && auth.uid === $uid')
 }
 
+// dono 23/12, 15h28: "por que essa barra continua muito abaixo?" (barra dos números das páginas, na tela cheia)
+trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bloco só aparece ao arrastar', /body:not\(\.arrastando-bloco\) \.painel-cheio-mesa \.topo-slot:not\(\.com\) \{ display:none \}/.test(ler('src/estilo.css')) && /\.painel-cheio-mesa \{ align-content:start \}/.test(ler('src/estilo.css')))
+
 // 23/12 (dono escolheu A + C): linha do tempo dentro do dado e o placar "Minhas cobranças".
 {
   const lt = ler('src/telas/LinhaDoTempo.tsx'), mc = ler('src/telas/MinhasCobrancas.tsx'), ld = ler('src/telas/LeituraDado.tsx'), cd = ler('src/lib/cobrancasDado.ts'), pq = ler('functions/porque.js'), app = ler('src/App.tsx')
@@ -2425,15 +2428,10 @@ await import('../src/chamada/trava.mjs')
   trava('Mais ações: ligar ao Plano e colocar na central ficam; rejeitar e cancelar viraram uma ação só', /<LigarAoPlano /.test(it) && /<BotaoCentral /.test(it) && /Encerrar sem resolver/.test(it) && /podeGerir \? cancelarItem : rejeitarItem/.test(it) && !/⛔ Rejeitar<|Cancelar item/.test(it))
 }
 
-// 23/12 (dono, com fotos): a barra do lado e o menu do topo acompanham os cartões do painel, em cada modelo e cor escolhida.
+// 23/12 (dono): testou três visuais novos para a barra do lado e o menu do topo, não gostou de nenhum e pediu o original de volta.
 {
-  const css = ler('src/barras.css'), app = ler('src/App.tsx'), main = ler('src/main.tsx')
-  const donos = [':root[data-ap="aurora"]', ':root[data-ap="cockpit"]', ':root[data-ap="marca"]', 'html:root[data-tema-banco]']
-  const nomes = ['f', 't', 's', 'l', 'peca', 'cima', 'on', 'on-t', 'ac', 'criar', 'criar-t']
-  const pecas = [...[1, 2, 3, 4, 5, 6].map((n) => `--bar-${n}:`), '--bar-n-t:', '--bar-3-t:']
-  trava('Duas barras: cada modelo e a cor escolhida têm todas as cores da barra do lado e do menu', donos.every((d) => { const r = css.split('\n').find((l) => l.startsWith(d + ' {')) ?? ''; return nomes.every((n) => r.includes(`--bar-${n}:`)) })
-    && pecas.every((n) => css.split(n).length === 3) // as seis cores e as letras delas: uma vez para os modelos e uma para a cor escolhida
-    && /\.dock \{[^}]*background:var\(--bar-f\)/.test(css) && /\.dock a:not\(\.dock-marca\) \{[^}]*background:var\(--cor\)/.test(css) && /\.menu-item \{[^}]*background:var\(--cor\) !important/.test(css) && /\.menu-painel \{[^}]*background:var\(--bar-f\) !important/.test(css) && main.indexOf('./barras.css') > main.indexOf('./cartoes.css'))
+  const css = ler('src/cartoes.css'), app = ler('src/App.tsx'), main = ler('src/main.tsx')
+  trava('Duas barras: visual original, sem os modelos novos que o dono recusou', !/barras\.css/.test(main) && !/--bar-(f|1|criar):/.test(css) && /<span className="dock-eu"><b>/.test(app))
   trava('Equipe online na barra do lado: "Ver quem" embaixo, nunca por cima do texto', /@container bloco-w \(max-width:300px\) \{[^\n]*\.eo-botao \{ flex-wrap:wrap[^\n]*\.eo-ver \{ flex:1 0 100%/.test(css))
   trava('Menu do topo: Suporte com ícone de linha, sem emoji', /<Icone n="suporte" t=\{20\} \/>Suporte</.test(app) && !/💬/.test(app) && /suporte: '/.test(ler('src/icones.tsx')))
 }
@@ -2475,10 +2473,29 @@ await import('../src/chamada/trava.mjs')
   trava('Central, caminho: nomes do alto não são cortados (o que não cabe vai para "Ver todos")', /function useCabem\(/.test(tela) && /scrollWidth > c\.clientWidth/.test(tela) && /\.ca-fixa \.cc-chips button \{ white-space: nowrap; flex: none \}/.test(ler('src/telas/caminho.css')))
   const it = (id, formato, status = 'aberto', em) => ({ id, formato, status, ...(em ? { fechamento: { em } } : {}) })
   const so = f && f.semObjetivo([{ id: 'p', estado: 'valendo', programas: { g: { itens: { a: true } } } }, { id: 'q', estado: 'proposta', programas: { g: { itens: { b: true } } } }], [it('a', 'monitoramento'), it('b', 'monitoramento'), it('c', 'obra'), it('d', 'simples'), it('e', 'obra', 'resolvido', H - 90 * D), it('h', 'obra', 'cancelado', H)], H)
-  trava('Central: todo monitoramento e obra aparece sozinho, e o que não tem objetivo fica no grupo "Sem objetivo"', Boolean(so) && so.id === '_sem_objetivo' && Object.values(so.programas).map((p) => p.nome + ':' + Object.keys(p.itens)).join() === 'Monitoramentos:b,Obras:c' && f.semObjetivo([], [it('d', 'simples')], H) === null && /semObjetivo\(/.test(g))
+  trava('Central: todo monitoramento e obra aparece sozinho, e o que não tem objetivo fica no grupo "Sem objetivo"', Boolean(so) && so.id === '_sem_objetivo' && Object.values(so.programas).map((p) => p.nome + ':' + Object.keys(p.itens)).join() === 'Monitoramentos:b,Obras:c' && f.semObjetivo([], [it('d', 'simples')], H) === null && /semObjetivo\(/.test(g) && /semObjetivo\(planos, usados\)/.test(ler('src/telas/Sala.tsx')))
   trava('Painel, Caixa e Meus comandos: só comandos para quem tem a Central; quem executa e não tem continua vendo os projetos', /temCentral\(eu\) \? todosItens\.filter\(\(i\) => !monitorado\(i\)/.test(pa) && /: todosItens\), \[todosItens/.test(pa) && /comCentral && monitorado\(i\) && filtroDe !== 'fechados'/.test(ler('src/telas/Caixa.tsx')) && /!\(temCentral\(eu\) && monitorado\(i\)\)/.test(ler('src/telas/ChefeMandou.tsx')) && /<SalaGestao [^>]*itens=\{todosItens\}/.test(pa))
   trava('Criar: quem tem a Central vê comando e lembrete; projeto nasce no "Novo" da Central', /\{!comCentral && <button[^\n]*Criar Monitoramento/.test(ler('src/telas/NovoItem.tsx')) && /comCentral && location\.hash === '#novo\/projeto'/.test(ler('src/telas/NovoItem.tsx')))
   trava('Central: as metas têm aba própria e o Acompanho não repete os projetos', /\{ k: 'metas', nome: 'Metas' \}/.test(g) && /FolhaMeta/.test(ler('src/telas/CentralMetas.tsx')) && /itens\.filter\(\(i\) => !monitorado\(i\)\)/.test(ler('src/telas/CentralAcompanho.tsx')) && !/QuadroProjetos/.test(g + tela + ler('src/telas/Plano.tsx')))
+}
+
+// 23/12 (dono, com fotos dos três modelos antigos): "essa linha que está rodando tem que sair", "no mapa de calor também", "no cockpit
+// também". A Sala de Comando não tem linha correndo, nem botões de modelo, nem os três desenhos antigos; mostra o que existe hoje.
+{
+  const sala = ler('src/telas/Sala.tsx'), css = ler('src/telas/sala.css'), todos = ['src/estilo.css', 'src/visual.css', 'src/aparencias.css', 'src/cores-escolhidas.css'].map(ler).join('\n')
+  const semNota = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
+  trava('Sala de Comando: sem linha correndo, sem piscar e sem os botões e desenhos antigos', !/letreiro|marquee|nt-sala-modelo|Mapa de calor|>Clássica|>Cockpit/i.test(semNota(sala))
+    && !/@keyframes|animation|letreiro|marquee/i.test(semNota(css)) && !/\.sx-|\.ck-modelos|\.ck-caixa/.test(css + todos))
+  trava('Sala de Comando: traz a Central, o Acompanho, os dados públicos, as cobranças e o Time em Campo', ['dec', 'ges', 'age', 'ritmo', 'gar', 'dad', 'aco', 'cam', 'graf', 'feed'].every((s) => sala.includes(`slot="${s}"`) && css.includes(`.b-${s} { grid-area:${s} }`))
+    && /useGestaoDaSala\(/.test(sala) && /useVigiaCentral\(/.test(sala) && /useResumo\(\)/.test(sala) && /useMinhasCobrancas\(/.test(sala))
+  trava('Sala de Comando: cabe inteira na tela grande, sem rolar', /\.sl \{ position:fixed; inset:0;[^}]*overflow:hidden/.test(css) && /\.sl-l \{[^}]*flex-flow:column wrap[^}]*overflow:hidden/.test(css)
+    && /html \{ zoom:1\.3 \}/.test(todos) && /@media \(min-width:2200px\) \{ \.sl \{ font-size/.test(css)) // a tela enorme já vem ampliada: a letra da Sala desconta
+  trava('Sala de Comando: os três modelos aprovados existem e a escolha só aparece em Editar, guardada no aparelho', ['A', 'B', 'C'].every((x) => sala.includes(`['${x}', '`) && css.includes(`.sl-${x} .sl-grade {`))
+    && /\{editando \? <div className="sl-aviso-cx"><div className="sl-modelo"/.test(sala) && (sala.match(/className="sl-modelo"/g) ?? []).length === 1 && /localStorage\.setItem\(GUARDA_MODELO, m\)/.test(sala))
+  const m = await import(raiz + 'src/lib/sala.ts').catch(() => null)
+  const h = 3600e3, r = m && m.separarReunioes([{ id: 1, status: 'ativa', quando: 0 }, { id: 2, status: 'ativa', quando: 527 * h }, { id: 3, status: 'encerrada', quando: 527 * h }], 528 * h)
+  trava('Sala de Comando: reunião esquecida aberta não aparece como "agora"', Boolean(r) && r.agora.map((x) => x.id).join() === '2' && r.esquecidas.map((x) => x.id).join() === '1')
+  trava('Sala de Comando: "Precisa de você" mistura os assuntos, o pior primeiro', Boolean(m) && m.intercalar([[{ e: 'reg', n: 1 }, { e: 'pes', n: 2 }], [{ e: 'pes', n: 3 }], []], 3).map((x) => x.n).join() === '3,1,2')
 }
 
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
