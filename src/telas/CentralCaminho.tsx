@@ -7,11 +7,11 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Icone } from '../icones'
 import { diasSemNovidade, SEM_OBJETIVO, situacaoGrupo, situacaoProjeto, type Objetivo } from '../lib/arvore'
-import { oQueAcontece, resultadosDoObjetivo, type Resultado, type Unidade, acharUnidade } from '../lib/caminho'
+import { chaveLigada, oQueAcontece, resultadosDoObjetivo, type Resultado, type Unidade, acharUnidade } from '../lib/caminho'
 import { decisoesDeHoje, lerObjetivo, type Estado, type ProjetoG } from '../lib/gestao'
 import { RESULTADO_EXEMPLO } from '../lib/exemploGestao'
-import { useLeitura, type NumeroLido } from '../lib/leituraDado'
-import { porDadoNoPlano, semLigacao, souEu, type Plano } from '../lib/plano'
+import { useLeitura, useLeituras, type NumeroLido } from '../lib/leituraDado'
+import { chaveDoNumero, porDadoNoPlano, semLigacao, souEu, type Plano } from '../lib/plano'
 import type { Membro } from '../lib/modelo'
 import { contaMeta, fmt, fraseMeta } from './Metas'
 import { useIndicador } from './banco/dados'
@@ -194,6 +194,7 @@ function PeloObjetivo({ o, rs, unidades, extras, exemplo, ir, setFoco, abrirProj
   const sem = o.p.id === SEM_OBJETIVO, s = situacaoGrupo(o.ps), l = lerObjetivo(o.ps)
   const grave = (x: ProjetoG) => ({ pes: 0, reg: 1, bom: 2 })[situacaoProjeto(x).e]
   const linhas: Linha[] = []
+  const ligados = exemplo ? [] : Object.entries(o.p.dados ?? {}).sort((a, b) => b[1].em - a[1].em), lidas = useLeituras(ligados.flatMap(([, d]) => d.quadro ?? []))
   const prog = o.programas.map((g, k) => ({ g, id: 'g' + k, s: situacaoGrupo(g.ps), l: lerObjetivo(g.ps) }))
   // dentro de cada programa o mais atrasado vem primeiro; a ordem dos programas se mantém, para as linhas não se cruzarem
   const ps = prog.flatMap(({ g, id }) => [...g.ps].sort((a, b) => grave(a) - grave(b)).map((x) => ({ x, g: id })))
@@ -211,7 +212,13 @@ function PeloObjetivo({ o, rs, unidades, extras, exemplo, ir, setFoco, abrirProj
     por('u' + x.i.id, e, <Caixa id={'u' + x.i.id} titulo={nomeProprio(u.nome)} e={e} etiqueta="Nesta unidade" diz={`${u.num}. ${u.compara}`} tocar={() => abrirProjeto(x.i.id)}><strong>{u.valor}</strong></Caixa>, true) }
   for (const { r, por: tipo } of exemplo ? [] : resultadosDoObjetivo(o, rs).slice(0, 3)) { const e: Estado = r.ruim ? 'pes' : 'reg'
     por(r.k, e, <Caixa id={r.k} titulo={r.nome} e={e} etiqueta={tipo === 'confirmada' ? 'Ligado por você' : 'Pista: pode ter ligação'} diz={r.forte} tocar={() => setFoco({ t: 'num', id: r.k })}><strong>{r.mostra}</strong></Caixa>, tipo !== 'confirmada') }
-  if (!res.length && !sem) por('vazio', 'reg', <button type="button" data-no="vazio" className="cc-no vazia" disabled={exemplo} onClick={() => abrirObjetivo(o.p.id)}><b>Qual resultado este objetivo quer melhorar?</b><small>Escolha um dado público e ele aparece aqui, sempre em dia.</small></button>, true)
+  // dono 23/12 19h40 ("onde é que entra o plano na central?"): o dado posto no plano aparece aqui, com o valor de hoje
+  for (const [k, d] of ligados) { if (rs.some((r) => chaveLigada({ [k]: 1 }, r.k) && res.some((x) => x.id === r.k))) continue
+    const n = d.quadro && d.num ? lidas[d.quadro]?.numeros?.find((y) => y.id === d.num) : undefined, partes = (d.resumo ?? '').split(' · ')
+    const i = extras.ind.find((y) => chaveDoNumero(y) === k), mt = i && extras.metas?.[i.id], sit = i && mt ? contaMeta(mt, i.atual, i.sentido).sit : null
+    const e: Estado = sit === 'atras' ? 'pes' : sit === 'ok' || sit === 'rumo' ? 'bom' : n?.situacao === 'ruim' ? 'pes' : n?.situacao === 'bom' ? 'bom' : 'reg', valor = (i && i.atual != null ? fmt(i, i.atual) : n?.mostra) ?? (/\d/.test(partes[0]) && partes[0].length <= 22 ? partes.shift()! : '')
+    por('d' + k, e, <Caixa id={'d' + k} titulo={d.nome} e={e} etiqueta="Ligado por você" diz={i ? (mt ? fraseMeta(i, mt) : i.fonte) : n ? n.curta?.forte.replace(/:$/, '') : [...partes, `Valor de ${new Date(d.em).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}`].filter(Boolean).join('. ')} tocar={() => ir('#dados/' + k.split('__')[0])}>{valor && <strong>{valor}</strong>}</Caixa>) }
+  if (!res.length && !sem) por('vazio', 'reg', <button type="button" data-no="vazio" className="cc-no vazia" disabled={exemplo} onClick={() => abrirObjetivo(o.p.id)}><b>Que número este objetivo quer melhorar?</b><small>Toque para ligar um número público. Ele aparece aqui, sempre em dia.</small></button>, true)
   const falta = ps.length === 0
   const colunas: Coluna[] = [
     { nome: 'Projetos', resto: irLista, nos: falta ? [{ id: 'np', no: <button type="button" className="cc-no vazia" onClick={() => ir('#novo/projeto')}><b>Criar o primeiro projeto</b><small>Ele entra neste caminho assim que for enviado.</small></button> }]
@@ -244,7 +251,7 @@ function PeloResultado({ r, projs, ir, abrirProjeto, abrirObjetivo, agir, avisar
   const l = oQueAcontece(r, projs), [vendo, setVendo] = useState(false), [ocupado, setOcupado] = useState(false)
   const e: Estado = r.ruim ? 'pes' : 'reg'
   const objs = [...new Map(l.filter((a) => a.x.plano.id !== SEM_OBJETIVO).map((a) => [a.x.plano.id, a.x.plano])).values()]
-  const confirmado = (p: Plano) => Boolean(p.dados?.[r.k])
+  const confirmado = (p: Plano) => Boolean(chaveLigada(p.dados, r.k))
   const linhas: Linha[] = l.map((a) => ({ de: a.x.i.id, para: a.x.plano.id === SEM_OBJETIVO ? 'res' : a.x.plano.id, e: situacaoProjeto(a.x).e, pista: a.por !== 'confirmada' }))
   for (const p of objs) linhas.push({ de: p.id, para: 'res', e: situacaoGrupo(projs.filter((x) => x.plano.id === p.id)).e, pista: !confirmado(p) })
   const pistas = (pq?.pistas ?? []).filter((p) => p.forca !== 'nao').slice(0, 2)

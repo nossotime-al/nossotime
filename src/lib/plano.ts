@@ -30,7 +30,9 @@ export type Plano = {
   /** números que a pessoa disse que não têm ligação com este objetivo (Caminho da Central, dono 23/12): não voltam como pista */
   sem_ligacao?: Record<string, number>
 }
-export type DadoNoPlano = { nome: string; resumo?: string; em: number }
+export type DadoNoPlano = { nome: string; resumo?: string; em: number; /** de que leitura pronta ele vem: o valor de hoje se atualiza sozinho no Caminho */ quadro?: string; num?: string }
+/** Um dado público que pode ser ligado a um objetivo. */
+export type FonteDado = { id: string; nome: string; quadro?: string; num?: string }
 /** O que o item guarda do plano. */
 export type NoPlano = { pid: string; programa: string; inicio: number; orcamento?: number; fim_base?: number; pauta?: { em: number; por: string }
   /** Central da gestão: ligações confirmadas pelo chefe (src/lib/gestao.ts) */
@@ -169,10 +171,10 @@ export function simular(lista: ProjetoSim[], prazoObjetivo: number, mudancas: Re
 const dataBr = (t: number) => new Date(t).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })
 /** Resumo para a reunião: a situação do plano em três frases (texto do Nosso Time). Sem nome de cargo: serve a qualquer cliente. */
 export function resumoPlano(objetivo: string, prazo: number, l: { titulo: string; feito: number; previsto: number; atraso: number | null; e: 'bom' | 'reg' | 'pes' }[], proxima?: { texto: string; projeto: string }, agora = Date.now()): string[] {
-  if (!l.length) return [`O plano "${objetivo}" ainda não tem projetos valendo.`]
+  if (!l.length) return [`O objetivo "${objetivo}" ainda não tem projetos valendo.`]
   const feito = Math.round(l.reduce((s, x) => s + x.feito, 0) / l.length), prev = Math.round(l.reduce((s, x) => s + x.previsto, 0) / l.length)
   const dias = Math.max(0, Math.ceil((prazo - agora) / DIA))
-  const f1 = `O plano "${objetivo}" está com ${feito}% feito, contra ${prev}% previsto para hoje, e faltam ${dias} ${dias === 1 ? 'dia' : 'dias'} para o prazo (${dataBr(prazo)}).`
+  const f1 = `O objetivo "${objetivo}" está com ${feito}% feito, contra ${prev}% previsto para hoje, e faltam ${dias} ${dias === 1 ? 'dia' : 'dias'} para o prazo (${dataBr(prazo)}).`
   const fora = l.filter((x) => x.e !== 'bom').sort((a, b) => (b.atraso ?? 0) - (a.atraso ?? 0))
   const f2 = fora.length
     ? `${l.length - fora.length} de ${l.length} projetos ${l.length - fora.length === 1 ? 'está' : 'estão'} no ritmo; o mais atrasado é ${fora[0].titulo}${fora[0].atraso ? `, que atrasa ${fora[0].atraso} ${fora[0].atraso === 1 ? 'dia' : 'dias'} no ritmo de hoje` : ''}.`
@@ -182,10 +184,17 @@ export function resumoPlano(objetivo: string, prazo: number, l: { titulo: string
 }
 
 /** Dono 22/12: "é bom pôr no dado público a opção de pôr no plano". Liga um quadro dos dados públicos a um objetivo da pasta. */
-export async function porDadoNoPlano(pid: string, fonte: { id: string; nome: string }, resumo?: string | null) {
+export async function porDadoNoPlano(pid: string, fonte: FonteDado, resumo?: string | null) {
   if (!/^[A-Za-z0-9_-]{1,60}$/.test(fonte.id)) throw new Error('Dado inválido.')
-  await update(ref(db, `instituicoes/${INST}/orgaos/${ORG}/planos/${pid}/dados`), { [fonte.id]: limpo({ nome: fonte.nome.slice(0, 120), resumo: resumo ? resumo.slice(0, 160) : null, em: Date.now() }) })
+  await update(ref(db, `instituicoes/${INST}/orgaos/${ORG}/planos/${pid}/dados`), { [fonte.id]: limpo({ nome: fonte.nome.slice(0, 120), resumo: resumo ? resumo.slice(0, 160) : null, em: Date.now(), quadro: fonte.quadro, num: fonte.num }) })
 }
+/** Chave, dentro do objetivo, de um número das Metas (src/telas/Metas.tsx). */
+export const chaveDoNumero = (i: { id: string; painel: string }) => `${i.painel}__m_${i.id}`.slice(0, 60)
 export const tirarDadoDoPlano = (pid: string, id: string) => update(ref(db, `instituicoes/${INST}/orgaos/${ORG}/planos/${pid}/dados`), { [id]: null })
 /** Caminho da Central (dono 23/12): a pessoa confirma ou descarta a ligação de um resultado com o objetivo. */
 export const semLigacao = (pid: string, id: string) => update(ref(db, `instituicoes/${INST}/orgaos/${ORG}/planos/${pid}/sem_ligacao`), { [id]: Date.now() })
+
+/** Quem vem do dado público ou de um projeto novo cai direto no objetivo certo do Caminho da Central. */
+const FOCO = 'nt-caminho-foco'
+export const abrirCaminhoEm = (pid: string) => { try { sessionStorage.setItem(FOCO, pid) } catch { /* sem sessão: abre no mais grave */ } location.hash = '#painel/central' }
+export const lerFocoPedido = (): string | null => { try { const id = sessionStorage.getItem(FOCO); sessionStorage.removeItem(FOCO); return id } catch { return null } }

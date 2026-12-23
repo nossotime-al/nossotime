@@ -1011,7 +1011,7 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     && /if \(id === 'metas'\) return statusMetas\(/.test(dt) && /alvo: 'M/.test(ler('src/icones.tsx')))
   trava('Metas: Gabinete põe de todas as pastas, Secretário só da dele, os outros só olham',
     /const podeMetas = doGabinete \|\| admNoTopo \? 'todas' as const : eu\.tipo === 'secretario' && areaDados \? 'pasta' as const : null/.test(app)
-    && /area=\{areaDados\} podeMetas=\{podeMetas\}( podePlano=\{podePlano\})? \/>/.test(app)
+    && /area=\{areaDados\} podeMetas=\{podeMetas\} \/>/.test(app)
     && /pode === 'pasta' \? ind\.filter\(\(i\) => !metas\?\.\[i\.id\] \|\| metas\[i\.id\]\.org === ORG\)/.test(mt)
     && /if \(pasta\) await anotarNucleo\(uid\)/.test(mt) && /daPasta = [^\n]*area == null \|\| i\.area === area/.test(mt) && /filter\(\(i\) => daPasta\(i, area\)\)/.test(mt))
   trava('Metas: nunca se apagam (tirar grava tirada_em) e as tiradas somem da página',
@@ -1640,7 +1640,7 @@ await import('../src/chamada/trava.mjs')
 // até confirmar) e o resumo em três frases. Sem "IA" nos textos (quem analisa é o Nosso Time) e sem cargo fixo
 // (o Nosso Time tem vários clientes: o resumo é "para a reunião", serve a governador, prefeito ou secretário).
 {
-  const pt = ler('src/telas/Plano.tsx'), pl = ler('src/lib/plano.ts'), app = ler('src/App.tsx'), rg = ler('scripts/regras.mjs'), fp = ler('functions/plano.js')
+  const pt = ler('src/telas/Plano.tsx'), cav = ler('src/telas/CentralArvore.tsx'), pl = ler('src/lib/plano.ts'), app = ler('src/App.tsx'), rg = ler('scripts/regras.mjs'), fp = ler('functions/plano.js')
   const fns = tentar(() => new Function(stripTypeScriptTypes('const DIA = 864e5\n' + trecho('src/lib/plano.ts', 'export function fimNoRitmo', '\n}').replace('export ', '')
     + '\n' + trecho('src/lib/plano.ts', 'export function simular', '\n}').replace('export ', '')
     + '\n' + (pl.match(/const dataBr = [^\n]+/)?.[0] ?? '')
@@ -1652,13 +1652,13 @@ await import('../src/chamada/trava.mjs')
   const r = fns && fns.resumoPlano('Zerar a fila', t0 + 30 * D, [{ titulo: 'A', feito: 40, previsto: 60, atraso: 12, e: 'pes' }, { titulo: 'B', feito: 80, previsto: 70, atraso: 0, e: 'bom' }], { texto: 'Licitar', projeto: 'A' }, t0)
   trava('Plano: a simulação mostra o efeito no objetivo sem gravar nada', Boolean(fns)
     && s0.projetos[0].atraso === 10 && s0.folga === 30 && s1.projetos[0].prazo === t0 + 90 * D && s1.folga === -10 && lista[0].prazo === t0 + 40 * D
-    && (pt.match(/registrar\(/g) ?? []).length === 1 && /const confirmar = async \(\) => \{[\s\S]{0,200}registrar\(x\.i, eu/.test(pt) && /nada é gravado até você confirmar/.test(pt))
+    && (cav.match(/registrar\(x\.i, eu/g) ?? []).length === 1 && /const gravar = async \(\) => \{[^\n]*registrar\(x\.i, eu/.test(cav) && /nada muda até você confirmar/.test(cav))
   trava('Plano: resumo para a reunião em três frases, sem cargo fixo', Array.isArray(r) && r.length === 3 && /60% feito, contra 65% previsto/.test(r[0]) && /1 de 2 projetos está no ritmo/.test(r[1]) && /atrasa 12 dias/.test(r[1]) && /"Licitar"/.test(r[2])
-    && /Resumo para a reunião/.test(pt) && !/governador|prefeito|secret[aá]ri[oa]\b/i.test(pt + r.join(' ')))
+    && /resumoPlano\(o\.p\.objetivo/.test(cav) && />Copiar|'Copiar o resumo'/.test(cav) && !/governador|prefeito|secret[aá]ri[oa]\b/i.test(pt + r.join(' ')))
   trava('Plano: nenhum texto fala em "IA" (quem analisa é o Nosso Time)', pt.length > 1000 && !/\bIA\b|intelig[eê]ncia artificial/i.test(pt.replace(/^\s*(\/\/|\*|\/\*).*$/gm, '')) && !/\bIA\b/.test(fp.replace(/^\s*(\/\/|\*|\/\*).*$/gm, '').replace(/['"`]ia['"`]/g, '')))
   // dono 22/12 (Sala de Situação): o Plano saiu do menu e mora na aba Plano da Central; o endereço antigo #plano leva para lá
   trava('Plano: mora na aba Plano da Central (o endereço antigo leva para lá) e fica guardado nas regras do banco', /rota === 'plano' && \(veTudo \|\| gabinete\)\) \{ if \(typeof location !== 'undefined'\) location\.replace\('#painel\/central\/plano'\)/.test(app) && !/<a href="#plano"/.test(app)
-    && /<PlanoTela eu=\{eu\} itens=\{itensUsados\} nomeOrg=\{nomeOrg\} ir=\{ir\} embutido extras=/.test(ler('src/telas/Gestao.tsx'))
+    && /<PlanoTela eu=\{eu\} extras=/.test(ler('src/telas/Gestao.tsx'))
     && /planos:/.test(rg) && /montando.*proposta.*valendo/.test(rg))
 }
 
@@ -1667,9 +1667,9 @@ await import('../src/chamada/trava.mjs')
 {
   const partes = ['src/telas/Gestao.tsx', 'src/telas/CentralArvore.tsx', 'src/telas/CentralAcompanho.tsx', 'src/telas/CentralReuniao.tsx', 'src/telas/CentralCaminho.tsx', 'src/telas/CentralMetas.tsx']
   const gt = partes.map(ler).join('\n'), ar = ler('src/telas/CentralArvore.tsx'), re = ler('src/telas/CentralReuniao.tsx'), gl = ler('src/lib/gestao.ts') + ler('src/lib/arvore.ts'), pa = ler('src/telas/Painel.tsx'), rg = ler('scripts/regras.mjs'), css = ler('src/telas/gestao.css') + ler('src/telas/central-arvore.css') + ler('src/telas/caminho.css'), pt = ler('src/telas/Plano.tsx')
-  trava('Central da gestão: arruma as colunas pela largura da própria Central (tablet com menu não espreme os cartões)', /\.gs \{ container: gs \/ inline-size;/.test(css) && !/@media \(max-width/.test(css) && /@container gs \(max-width: 940px\) \{ \.ca-duas \{ grid-template-columns: minmax\(0, 1fr\) \}/.test(css) && /\.gs \{[^}]*grid-template-columns: minmax\(0, 1fr\)/.test(css)
-    && /@container gs \(max-width: 1150px\) \{ \.pl-com-painel \{ grid-template-columns: 1fr \}/.test(ler('src/telas/plano.css')))
-  trava('Plano embutido na Central: linha do tempo usa a largura toda e meses não encavalam', /\.pl-embutido \.pl-grade \{ grid-template-columns: minmax\(0, 1fr\) \}/.test(ler('src/telas/plano.css')) && /if \(meses\.length > 1 && meses\[0\] < ini\) meses\.shift\(\)/.test(pt))
+  trava('Central da gestão: arruma as colunas pela largura da própria Central (tablet com menu não espreme os cartões)', /\.gs \{ container: gs \/ inline-size;/.test(css) && !/@media \(max-width/.test(css) && /@container gs \(max-width: 940px\) \{ \.ca-duas \{ grid-template-columns: minmax\(0, 1fr\) \}/.test(css) && /\.gs \{[^}]*grid-template-columns: minmax\(0, 1fr\)/.test(css))
+  // dono 23/12 18h50 e 19h42: a página do objetivo só cria e aprova; o que ela repetia (linha do tempo, lista, números) fica na aba Gestão
+  trava('Plano: a página só cria e aprova, sem repetir o Caminho, a Lista e o Cronograma', !/Linha do tempo|LINHA DO TEMPO|pl-kpi|ListaProjetos|PainelProjeto/.test(pt) && /p\.estado !== 'arquivado' && p\.estado !== 'valendo'/.test(pt) && /aprovado=\{abrirNoCaminho\}/.test(gt))
   const pega = (nome) => trecho('src/lib/gestao.ts', nome, '\n}').replace(/^export /, '')
   const fns = tentar(() => new Function(stripTypeScriptTypes(['const DIA = 864e5', pega('export function linhaDeBase'), pega('export function lerObjetivo'), pega('export function indiceGestao'), pega('export function fimPrevisto'),
     pega('export function riscosDe'), (gl.match(/export const corDaNota = [^\n]+/)?.[0] ?? '').replace('export ', ''), pega('export function decisoesDeHoje'),
@@ -1689,7 +1689,7 @@ await import('../src/chamada/trava.mjs')
   trava('Central da gestão: decisões de hoje vêm dos riscos e dizem o atraso previsto, sem prometer quanto recupera', Array.isArray(ds) && ds.length === 2 && ds[0].x.i.id === 'a' && ds[0].atraso === 40 && !/recuper/i.test(gt) && ['cobrar', 'simular', 'abrir'].includes(ds[0].acao))
   trava('Central da gestão: linha de base é o prazo aprovado (barra clara do Gantt)', Boolean(fns) && fns.linhaDeBase({ prazo: t0 + 9 * D, plano: { fim_base: t0 } }) === t0
     && fns.linhaDeBase({ prazo: t0 + 9 * D, registros: { r: { tipo: 'comentario', de: t0 + 2 * D, em: 5 } } }) === t0 + 2 * D && fns.linhaDeBase({ prazo: t0 }) === t0
-    && /fim_base: j\.fim/.test(ler('src/lib/plano.ts')) && /de: x\.i\.prazo, para: mud\[x\.i\.id\]/.test(pt) && /pl-barra pl-base/.test(pt))
+    && /fim_base: j\.fim/.test(ler('src/lib/plano.ts')) && /de: x\.i\.prazo, para: novo/.test(ar))
   trava('Central da gestão: ligação com a lei e o convênio é sugerida e nunca liga sozinha (o chefe confirma)', Boolean(fns)
     && fns.sugerirConvenio('Perfuração de poços no sertão', [{ numero: '1', objeto: 'Perfuração de poços artesianos no sertão alagoano' }, { numero: '2', objeto: 'Reforma de escola' }])?.numero === '1'
     && fns.sugerirConvenio('Reforma da praça', [{ numero: '1', objeto: 'Perfuração de poços' }]) === null
@@ -1701,7 +1701,7 @@ await import('../src/chamada/trava.mjs')
   trava('Central da gestão: cinco abas (Gestão, Metas, Acompanho, Reunião, Relatórios) e os endereços antigos caem na parte nova', ['gestao', 'metas', 'acompanho', 'reuniao', 'relatorios'].every((k) => gt.includes(`{ k: '${k}', nome:`))
     && /const ANTIGOS: Record<string, Vista> = \{ situacao: 'caminho', dinheiro: 'dinheiro', riscos: 'riscos', territorio: 'mapa' \}/.test(gt) && /central=\{comCentral \? <SalaGestao /.test(pa))
   trava('Central da gestão: pesquisa em tudo, mapa com fotos e localização, reunião com pauta pronta', /Pesquisar em tudo da gestão ou fazer uma pergunta/.test(gt) && gt.includes('fetch(`https://servicodados.ibge.gov.br/api/v3/malhas/estados/${uf}') && /r\.local && Number\.isFinite\(r\.local\.lat\)/.test(gt)
-    && /criarReuniao\(eu, \{ assunto: 'Reunião de monitoramento do plano'/.test(gt))
+    && /criarReuniao\(eu, \{ assunto: 'Reunião de monitoramento dos projetos'/.test(gt))
   trava('Central da gestão: funciona sem internet (última leitura guardada no aparelho, com a hora)', /localStorage\.setItem\(CHAVE\(\)/.test(gt) && /sem internet · dados de \$\{hora\(sem\.guardado\.em\)\}/.test(gt) && /localStorage\.setItem\(CHAVE_MALHA/.test(gt))
   trava('Central da gestão: dado público como indicador do objetivo, com a meta das Metas', /planos\/\$\{p\.id\}`\), \{ indicador: nid \}/.test(gt) && /contaMeta\(m, i\.atual, i\.sentido\)/.test(gt))
   trava('Central da gestão: riscos, promessas e índice guardados nas regras do banco', /riscos: \{/.test(rg) && /promessas: \{/.test(rg) && /gestao_indice: \{/.test(rg))
@@ -1792,7 +1792,8 @@ await import('../src/chamada/trava.mjs')
   // 23/12 18h50: quatro botões viraram um só, "Novo", com as quatro escolhas
   trava('Central: um botão "Novo" no alto, em todas as abas, com objetivo, projeto, meta e acompanhar', /className="ca-criar"[\s\S]*setCriando\(true\)[\s\S]*Novo</.test(alto) && !/exemplo[^\n]*ca-criar/.test(alto)
     && ["'Objetivo'", "'Projeto ou obra'", "'Meta'", "'Acompanhar algo'"].every((t) => gt.includes(t)) && /ir\('#novo\/projeto'\)/.test(gt)
-    && /todos\.length > 0 && <button type="button" className="ca-mais"/.test(ac))
+    // 23/12 19h42 (dono): "se tiver funções aí que só repete, não tem funcionalidade": criar é só no "Novo"
+    && !/ca-mais/.test(ac) && !/Nova meta<\/button>/.test(ler('src/telas/CentralMetas.tsx')))
   trava('Plano: aprovar abre a escolha de quem cuida de cada projeto, e só depois os projetos são criados', /onClick=\{escolherQuem\}/.test(pt) && (pt.match(/void aprovar\(\)/g) ?? []).length === 1 && /responsaveis: quem\[k\] \? \[quem\[k\]\] : \[\] \}, m \? \[m\] : \[\], \[\], org\)/.test(pt)
     && /<EscolherResponsavel item=\{x\.i\}/.test(ar) && /export async function definirResponsavel\(/.test(dd))
   trava('Plano: projeto dado a um secretário mora na pasta dele e a Central do topo lê e grava lá', /mud\[`\$\{bp\}\/fora`\] = fora/.test(pl) && /useItensFora\(topo \? planosVivos : null\)/.test(gt) && /texto: string, org: string \| undefined = item\.org\)/.test(dd)
@@ -2115,19 +2116,16 @@ await import('../src/chamada/trava.mjs')
     !/ranking\.slice\(0, 1[05]\)/.test(['cadastur', 'rouanet', 'disque100', 'mapbiomas', 'sisagua'].map((n) => ler(`functions/${n}.js`)).join('\n')) && !/cids\.slice\(0, 30\)/.test(ler('functions/enem.js')))
 }
 
-// Dono 22/12: "dado publico nehum vai" + "é bom pôr no dado público a opção de pôr no plano". Causa: nenhum cliente tinha objetivo
-// no Plano e o "Escolher o dado" só existe dentro de um objetivo. Agora cada quadro dos dados públicos tem "Pôr no Plano"
-// (escolhe o objetivo da pasta ou cria na hora) e o objetivo mostra o dado ligado, com o resumo e o botão Abrir.
+// Dono 22/12: "dado publico nehum vai". Dono 23/12 19h41 e 19h42: "pôr no plano, está entendível isso?" e "se tiver funções aí que só repete, não tem
+// funcionalidade". O dado tem um botão só, "Levar para a Central"; ligar um número a um objetivo à mão é num lugar só, dentro do objetivo.
 {
-  const pn = ler('src/telas/PorNoPlano.tsx'), lp = ler('src/lib/plano.ts'), ge = ler('src/telas/Gestao.tsx'), dt = ler('src/telas/DadosTela.tsx'), rg = ler('scripts/regras.mjs')
-  trava('Dados públicos: "Pôr no Plano" liga o quadro a um objetivo da própria pasta (escolhe ou cria na hora) e o objetivo mostra o dado',
-    /import \{ Escolher \} from '\.\/Gestao'/.test(pn) && /montarPlano\(/.test(pn) && /porDadoNoPlano\(pid, fonte, resumo\)/.test(pn) && /criar=\{\{/.test(pn)
-    && /orgaos\/\$\{ORG\}\/planos\/\$\{pid\}\/dados/.test(lp) && /export function Escolher\([^)]*criar/.test(ge) && /criar && q\.trim\(\)\.length >= 8/.test(ge)
-    && /Object\.entries\(p\.dados \?\? \{\}\)[\s\S]{0,600}ir\('#dados\/' \+ k\.split\('__'\)\[0\]\)/.test(ge)
-    && /\{\(podePlano \|\| podeMetas\) && FONTES\.some\(\(f\) => f\.id === atual\) && <PorNoPlano /.test(dt)
-    // dono 22/12 "tem nao": as páginas do painel não recebiam a permissão; agora a tela e as páginas recebem podePlano
-    && (ler('src/App.tsx').match(/<DadosTela [^\n]*podePlano=\{podePlano\}/g) ?? []).length === 2
-    && /planos: \{[\s\S]{0,400}\$pid: \{/.test(rg) && !/planos: \{[\s\S]{0,900}\$other/.test(rg))
+  const lv = ler('src/telas/LevarParaCentral.tsx'), lp = ler('src/lib/plano.ts'), ge = ler('src/telas/Gestao.tsx'), dt = ler('src/telas/DadosTela.tsx'), ld = ler('src/telas/LeituraDado.tsx'), rg = ler('scripts/regras.mjs'), mt = ler('src/telas/CentralMetas.tsx'), ar = ler('src/telas/CentralArvore.tsx')
+  trava('Dados públicos: um botão só, "Levar para a Central", para acompanhar ou criar projeto', /<LevarParaCentral /.test(dt) && /<LevarParaCentral /.test(ld) && !/<BotaoCentral|PorNoPlano|CriarProjeto/.test(dt + ld)
+    && /Só acompanhar/.test(lv) && /Criar projeto para melhorar/.test(lv) && /Parar de acompanhar/.test(lv) && /colocarNaCentral\(/.test(lv))
+  trava('Objetivo: os números ligados são uma lista só, e só ali se liga à mão', (ge.match(/<NumerosDoObjetivo|function NumerosDoObjetivo/g) ?? []).length === 1 && (ar.match(/<NumerosDoObjetivo /g) ?? []).length === 1 && />Ligar um número</.test(ge)
+    && !/indicador: /.test(mt + ar) && /orgaos\/\$\{ORG\}\/planos\/\$\{pid\}\/dados/.test(lp) && /planos: \{[\s\S]{0,400}\$pid: \{/.test(rg) && !/planos: \{[\s\S]{0,900}\$other/.test(rg))
+  const telas = ['Gestao', 'Plano', 'CentralArvore', 'CentralCaminho', 'CentralMetas', 'CentralReuniao', 'CentralAcompanho', 'LevarParaCentral', 'LeituraDado', 'DadosTela', 'NovoItem', 'RitmoMonitoramento'].map((f) => ler(`src/telas/${f}.tsx`)).join('\n').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\s\/\/ .*$/gm, '')
+  trava('Central: a palavra "Plano" não aparece como lugar nas telas', !/P[ôo]r no Plano|Plano da gest[ãa]o|PLANO DA GEST|aba Plano|do Plano\b|PAGAR O PLANO/.test(telas))
 }
 
 // Dono 22/12: "para o nosso time ainda pede senha, não é para pedir senha em nada". Causa: as funções do servidor da senha
@@ -2384,7 +2382,11 @@ await import('../src/chamada/trava.mjs')
   trava('Dado: Cobrar e Perguntar têm Voltar, no número e na folha', /aberta \? <button className="ld-x-a ld-x-v" onClick=\{\(\) => setParte\(null\)\}/.test(ld) && /ld-f-v" onClick=\{fechar\}><Icone n="voltar" t=\{18\} \/>Voltar/.test(ld))
   trava('Dado: quem responde a cobrança é achado por nome, sobrenome, usuário ou e-mail, uma pessoa só', /<EscolherPessoas membros=\{pessoas\}.* soBusca soUma \/>/.test(ld) && !/<select/.test(ld))
   trava('Dado: em tela grande a pergunta é só por texto; a voz fica no celular', /comVoz = useDispositivo\(\) === 'celular'/.test(ld) && /\{comVoz && <button type="button" className="ld-mic"/.test(ld))
-  trava('Dado: todo número aberto tem Pôr no Plano e Colocar na central, e a Central se atualiza sozinha', /<PlanoECentral n=\{n\}/.test(ld) && /<PorNoPlano classe=/.test(ld) && /<BotaoCentral classe=/.test(ld) && /partesLido\(c\.ref\)/.test(ct) && /registrarLeituras\(central/.test(ld))
+  // 23/12 19h40 (dono): "é lógico que eu quero que você faça isso" (projeto a partir do dado) e "está entendível pôr no plano?" (não estava)
+  const lev = ler('src/telas/LevarParaCentral.tsx'), cam = ler('src/telas/CentralCaminho.tsx'), nov = ler('src/telas/NovoItem.tsx')
+  trava('Dado: o projeto criado do dado já leva o nome e o número, sem data pronta, e o número vai junto para o objetivo', /ir\('#novo\/projeto'\)/.test(lev) && /prazo: ''/.test(lev) && /porDadoNoPlano\(pid, fonte, resumo\)/.test(nov))
+  trava('Número ligado a um objetivo aparece no Caminho da Central', /for \(const \[k, d\] of ligados\)/.test(cam) && /chaveDoNumero\(y\) === k/.test(cam))
+  trava('Dado: todo número aberto vai para a Central, e a Central se atualiza sozinha', /<ParaCentral n=\{n\}/.test(ld) && /acompanhar=\{\{ base/.test(ld) && /partesLido\(c\.ref\)/.test(ct) && /registrarLeituras\(central/.test(ld))
   trava('Dado inteligente: a coleta refaz a leitura no fim, sem mexer no dado coletado e sem derrubar a coleta', /try \{\n    const l = await require\('\.\/leitura'\)\.gravarLeituras/.test(co) && !/`indicadores\/[^`]*`\)\.(set|update|remove)/.test(le))
   trava('Dado inteligente: a cobrança só sai no toque em "Confirmar e enviar", uma vez só', (ld.match(/criarItem\(/g) || []).length === 1 && (ld.match(/enviar\(\)/g) || []).length === 2 && /onClick=\{\(\) => void enviar\(\)\}/.test(ld) && /if \(travou\.current \|\| !pessoa\) return/.test(ld))
   trava('Dado inteligente: linha tocada só mostra a história do número quando nome e valor batem', /const iguais = l\.numeros\.filter\(\(n\) => valor\(n\)\)/.test(ln))
@@ -2452,6 +2454,10 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
     && /\.conteudo\.conteudo-cheio:has\(\.ca-fixa\) \{[^}]*overflow: clip/.test(css) && /\.gs\.ca\.ca-fixa \{[^}]*overflow: clip/.test(css) && /innerHeight \/ r - /.test(tf))
   trava('Central: o que não cabe vira páginas, em toda aba (nada rola nem fica cortado)', /<Paginas [^>]*><PlanoTela /.test(g) && /<Paginas [^>]*><div inert=\{exemplo\}><Relatorios /.test(g) && (arv.match(/<Paginas /g) ?? []).length >= 2 && (ac.match(/<Paginas /g) ?? []).length >= 2 && (re.match(/<Paginas /g) ?? []).length >= 3
     && /pg-inicio/.test(pl) && /addEventListener\('pg-inicio'/.test(tf))
+  // 23/12 19h30 (dono): "quem [escolhe] a hora e a disponibilidade é o chefe, não é deixar isso como lei"
+  trava('Central, Reunião: o dia e a hora são escolhidos pelo chefe, sem data pronta', /setData\(''\)[^>]*>Marcar reunião</.test(re) && /type="datetime-local"/.test(re) && /quando: q/.test(re) && !/setHours\(9|segunda, 9h/i.test(re) && /Mudar dia e hora/.test(re))
+  // 23/12 19h35 (dono): "se eu não quiser mais ter isso, não tem como apagar mais"
+  trava('Central: objetivo, projeto e o que se acompanha têm Apagar à vista', />Apagar objetivo</.test(arv) && />Apagar projeto</.test(arv) && /title="Deixar de acompanhar"/.test(ac))
   trava('Central: as páginas não trocam sozinhas enquanto alguém mexe, e dá para parar', /PARADO = 40_000/.test(tf) && /if \(!ocupado\(\)\) setP/.test(tf) && /Parar de trocar sozinho/.test(tf))
   trava('Central: as janelas de escolha abrem por cima da tela, não atrás', /<PorCima>/.test(g) && /<PorCima>/.test(ac) && Number(css.match(/\.ca-por-cima \{[^}]*z-index: (\d+)/)?.[1]) > Number(ler('src/estilo.css').match(/\.conteudo\.conteudo-cheio \{ position:fixed; inset:0; z-index:(\d+)/)?.[1]))
   trava('Central: no celular continua a tela comprida de sempre', css.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').filter((l) => /\.(gs|ca|pl|ct)-/.test(l)).every((l) => l.trim() === '.ca-corpo { display: contents }' || /\.ca-fixa|\.pg|\.ca-por-cima|\.ca-fora/.test(l)) && /if \(!fixa\) return className/.test(tf))
@@ -2482,10 +2488,19 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
   trava('Central, caminho: nomes do alto não são cortados (o que não cabe vai para "Ver todos")', /function useCabem\(/.test(tela) && /scrollWidth > c\.clientWidth/.test(tela) && /\.ca-fixa \.cc-chips button \{ white-space: nowrap; flex: none \}/.test(ler('src/telas/caminho.css')))
   const it = (id, formato, status = 'aberto', em) => ({ id, formato, status, ...(em ? { fechamento: { em } } : {}) })
   const so = f && f.semObjetivo([{ id: 'p', estado: 'valendo', programas: { g: { itens: { a: true } } } }, { id: 'q', estado: 'proposta', programas: { g: { itens: { b: true } } } }], [it('a', 'monitoramento'), it('b', 'monitoramento'), it('c', 'obra'), it('d', 'simples'), it('e', 'obra', 'resolvido', H - 90 * D), it('h', 'obra', 'cancelado', H)], H)
-  trava('Central: todo monitoramento e obra aparece sozinho, e o que não tem objetivo fica no grupo "Sem objetivo"', Boolean(so) && so.id === '_sem_objetivo' && Object.values(so.programas).map((p) => p.nome + ':' + Object.keys(p.itens)).join() === 'Monitoramentos:b,Obras:c' && f.semObjetivo([], [it('d', 'simples')], H) === null && /semObjetivo\(/.test(g) && /semObjetivo\(planos, usados\)/.test(ler('src/telas/Sala.tsx')))
+  trava('Central: todo monitoramento e obra aparece sozinho, e o que não tem objetivo fica no grupo "Sem objetivo"', Boolean(so) && so.id === '_sem_objetivo' && Object.values(so.programas).map((p) => p.nome + ':' + Object.keys(p.itens)).join() === 'Monitoramentos:b,Obras:c' && f.semObjetivo([], [it('d', 'simples')], H) === null && /semObjetivo\(/.test(g) && /semObjetivo\(planos, usados\)/.test(ler('src/telas/gestaoViva.ts')))
   trava('Painel, Caixa e Meus comandos: só comandos para quem tem a Central; quem executa e não tem continua vendo os projetos', /temCentral\(eu\) \? todosItens\.filter\(\(i\) => !monitorado\(i\)/.test(pa) && /: todosItens\), \[todosItens/.test(pa) && /comCentral && monitorado\(i\) && filtroDe !== 'fechados'/.test(ler('src/telas/Caixa.tsx')) && /!\(temCentral\(eu\) && monitorado\(i\)\)/.test(ler('src/telas/ChefeMandou.tsx')) && /<SalaGestao [^>]*itens=\{todosItens\}/.test(pa))
   trava('Criar: quem tem a Central vê comando e lembrete; projeto nasce no "Novo" da Central', /\{!comCentral && <button[^\n]*Criar Monitoramento/.test(ler('src/telas/NovoItem.tsx')) && /comCentral && location\.hash === '#novo\/projeto'/.test(ler('src/telas/NovoItem.tsx')))
   trava('Central: as metas têm aba própria e o Acompanho não repete os projetos', /\{ k: 'metas', nome: 'Metas' \}/.test(g) && /FolhaMeta/.test(ler('src/telas/CentralMetas.tsx')) && /itens\.filter\(\(i\) => !monitorado\(i\)\)/.test(ler('src/telas/CentralAcompanho.tsx')) && !/QuadroProjetos/.test(g + tela + ler('src/telas/Plano.tsx')))
+}
+
+// 23/12 19h46 (dono): "crie cartões que tem dentro da central para deixar no banco... ser acompanhado dentro do painel, sem estar na tela central direto".
+{
+  const lb = ler('src/lib/banco.ts'), ce = ler('src/telas/banco/central.tsx'), bc = ler('src/telas/banco/Banco.tsx'), pa = ler('src/telas/Painel.tsx')
+  const ids = [...lb.matchAll(/ E\('(ce-[a-z]+)'/g)].map((m) => m[1])
+  trava('Banco: a aba Central tem os cartões dela, todos desenhados e com a mesma conta da Central', ids.length === 14 && ids.every((id) => ce.includes(`'${id}': `)) && /useGestaoViva\(/.test(ce) && /<AbaCentral /.test(bc) && !/projetosDe\(|dadosExemplo/.test(ce))
+  trava('Banco: um cartão para cada objetivo, projeto, meta e número acompanhado, com o nome guardado', ['ceo', 'cep', 'cem', 'cea'].every((k) => ce.includes(`itemDaCentral('${k}'`)) && /nomeFicaGuardado\(b\.id\) \?/.test(bc) && /cartaoDaCentral\(id\)/.test(bc))
+  trava('Banco: os cartões da Central recebem os projetos, que saíram dos outros cartões do painel', /itensCentral: todosItens/.test(pa))
 }
 
 // 23/12 (dono, com fotos dos três modelos antigos): "essa linha que está rodando tem que sair", "no mapa de calor também", "no cockpit
@@ -2496,7 +2511,7 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
   trava('Sala de Comando: sem linha correndo, sem piscar e sem os botões e desenhos antigos', !/letreiro|marquee|nt-sala-modelo|Mapa de calor|>Clássica|>Cockpit/i.test(semNota(sala))
     && !/@keyframes|animation|letreiro|marquee/i.test(semNota(css)) && !/\.sx-|\.ck-modelos|\.ck-caixa/.test(css + todos))
   trava('Sala de Comando: traz a Central, o Acompanho, os dados públicos, as cobranças e o Time em Campo', ['dec', 'ges', 'age', 'ritmo', 'gar', 'dad', 'aco', 'cam', 'graf', 'feed'].every((s) => sala.includes(`slot="${s}"`) && css.includes(`.b-${s} { grid-area:${s} }`))
-    && /useGestaoDaSala\(/.test(sala) && /useVigiaCentral\(/.test(sala) && /useResumo\(\)/.test(sala) && /useMinhasCobrancas\(/.test(sala))
+    && /useGestaoViva\(/.test(sala) && /useVigiaCentral\(/.test(sala) && /useResumo\(\)/.test(sala) && /useMinhasCobrancas\(/.test(sala))
   trava('Sala de Comando: cabe inteira na tela grande, sem rolar', /\.sl \{ position:fixed; inset:0;[^}]*overflow:hidden/.test(css) && /\.sl-l \{[^}]*flex-flow:column wrap[^}]*overflow:hidden/.test(css)
     && /html \{ zoom:1\.3 \}/.test(todos) && /@media \(min-width:2200px\) \{ \.sl \{ font-size/.test(css)) // a tela enorme já vem ampliada: a letra da Sala desconta
   trava('Sala de Comando: os três modelos aprovados existem e o botão Modelo fica sempre à vista, com a escolha guardada no aparelho', ['A', 'B', 'C'].every((x) => sala.includes(`['${x}', '`) && css.includes(`.sl-${x} .sl-grade {`))

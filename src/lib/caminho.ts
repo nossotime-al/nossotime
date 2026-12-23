@@ -58,6 +58,9 @@ export function resultadosDe(resumo: ItemResumo[], area: string | null): Resulta
 
 /* ------------------------------------------------------------------ o que está acontecendo x o resultado */
 type NoPlano = { dados?: Record<string, unknown>; sem_ligacao?: Record<string, number> }
+/** A tela do dado e a Central escrevem a mesma chave de dois jeitos (com e sem "datasus_"): aqui valem as duas. */
+const limpa = (k: string) => k.replace('__datasus_', '__').toLowerCase()
+export const chaveLigada = (dados: Record<string, unknown> | undefined, k: string) => Object.keys(dados ?? {}).find((x) => limpa(x) === limpa(k))
 export type Acontece = { x: ProjetoG; por: 'confirmada' | 'assunto' | 'apoio'; diz: string }
 const comeco = (t: number) => new Date(t).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })
 const textoDe = (x: ProjetoG) => `${x.i.titulo} ${x.i.local ?? ''} ${x.programa}`
@@ -66,11 +69,11 @@ export function oQueAcontece(r: Resultado, projs: ProjetoG[], agora = Date.now()
   const PESO = { confirmada: 0, assunto: 1, apoio: 2 }, SIT = { pes: 0, reg: 1, bom: 2 }
   return projs.flatMap((x): Acontece[] => {
     const p = x.plano as unknown as NoPlano
-    if (situacaoProjeto(x, agora).t === 'Entregue' && !p.dados?.[r.k]) return []
+    if (situacaoProjeto(x, agora).t === 'Entregue' && !chaveLigada(p.dados, r.k)) return []
     if (p.sem_ligacao?.[r.k]) return []
     // o título do projeto diz mais que o objetivo; o objetivo só vale quando o projeto não diz assunto nenhum
     const doTitulo = assuntosDe(textoDe(x)), a = doTitulo.size ? doTitulo : assuntosDe(x.plano.objetivo)
-    const por = p.dados?.[r.k] ? 'confirmada' as const : [...a].some((t) => r.proprios.has(t)) ? 'assunto' as const : [...a].some((t) => r.apoio.has(t)) ? 'apoio' as const : null
+    const por = chaveLigada(p.dados, r.k) ? 'confirmada' as const : [...a].some((t) => r.proprios.has(t)) ? 'assunto' as const : [...a].some((t) => r.apoio.has(t)) ? 'apoio' as const : null
     return por ? [{ x, por, diz: `Em andamento desde ${comeco(x.ini)}` }] : []
   }).sort((a, b) => PESO[a.por] - PESO[b.por] || SIT[situacaoProjeto(a.x, agora).e] - SIT[situacaoProjeto(b.x, agora).e] || Number(b.x.i.formato === 'obra') - Number(a.x.i.formato === 'obra') || (b.x.l.previsto - b.x.l.feito) - (a.x.l.previsto - a.x.l.feito))
 }

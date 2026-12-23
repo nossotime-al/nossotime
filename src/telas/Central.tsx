@@ -168,7 +168,7 @@ export function Historico({ c, ind, item, reuniao, quem, voltar, ir, podeMetas }
         <div className="ct-acoes">
           <button className={c.fixado ? 'ct-on' : ''} onClick={() => alternarFixado(c.id, quem)}><Icone n="fixar" t={16} />{c.fixado ? 'Fixado' : 'Fixar'}</button>
           {c.tipo === 'dado' && !ind && c.painel && <button onClick={() => ir('#dados/' + c.painel)}><Icone n="grafico" t={16} />Abrir o dado</button>}
-          {c.tipo === 'dado' && ind && podeMetas && <button onClick={() => { anotarNaCentral(c.id, 'meta', `${quem} abriu as metas da gestão para este dado`); ir('#painel/central/metas') }}><Icone n="alvo" t={16} />{meta ? 'Mudar meta da gestão' : 'Virar meta da gestão'}</button>}
+          {c.tipo === 'dado' && ind && podeMetas && meta && <button onClick={() => { anotarNaCentral(c.id, 'meta', `${quem} abriu as metas da gestão para este dado`); ir('#painel/central/metas') }}><Icone n="alvo" t={16} />Ver nas Metas</button>}
           <button onClick={comando}><Icone n="enviar" t={16} />Gerar comando</button>
           <button onClick={baixar}><Icone n="baixar" t={16} />Baixar histórico</button>
           {mudou && <button className="primario" onClick={() => darCiente(c.id, quem)}>Ciente</button>}
@@ -195,7 +195,7 @@ export function Historico({ c, ind, item, reuniao, quem, voltar, ir, podeMetas }
             {meta ? (() => { const m = contaMeta(meta, ind.atual, ind.sentido); return <div className="ct-meta-l"><b>{textoValor(c, meta.meta)} até {meta.ate}</b>
               <div className="ct-meta-trilha"><div className={'ct-tr ct-tr-' + m.sit}><i style={{ width: `${Math.max(3, m.p * 100)}%` }} />{m.sit !== 'ok' && m.sit !== 'sem' && <s style={{ left: `${m.tempo * 100}%` }} title="Onde a meta devia estar hoje" />}</div><small>{fraseMeta(ind, meta).replace(/^./, (l) => l.toUpperCase())}. A linha mostra onde a meta devia estar hoje.</small></div>
               <span className={'ct-est ct-est-' + (m.sit === 'ok' || m.sit === 'rumo' ? 'bom' : m.sit === 'atras' ? 'pes' : 'reg')}><i />{m.sit === 'ok' ? 'Alcançada' : m.sit === 'rumo' ? 'No rumo' : m.sit === 'atras' ? 'Atrasada' : 'Sem dado'}</span></div> })()
-              : <p className="ct-col-vazia">Este dado ainda não tem meta da gestão.{podeMetas ? ' Toque em “Virar meta da gestão” para pôr uma.' : ' Quem põe as metas é o Gabinete.'}</p>}
+              : <p className="ct-col-vazia">Este dado ainda não tem meta da gestão.{podeMetas ? ' Para pôr uma, toque em Novo, no alto, e escolha Meta.' : ' Quem põe as metas é o Gabinete.'}</p>}
           </div>}
           {item && c.tipo === 'item' && <p className="ct-dica">Comando: {item.titulo} · prazo {data(item.prazo)}{item.responsavel_nome ? ' · responsável ' + item.responsavel_nome : ''}</p>}
           {reuniao?.ata?.texto && <div className="ct-box"><h2>O que a ata registrou</h2><p className="ct-ata">{reuniao.ata.texto}</p></div>}

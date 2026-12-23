@@ -11,7 +11,7 @@ import type { Item, Membro, Reuniao } from '../../lib/modelo'
  *  - Secretário(a) e o Gabinete dele: só a secretaria e a área dela.
  */
 export type Base = {
-  eu: Membro; itens: Item[]; membros: Membro[]; reunioes: Reuniao[]; online: Set<string>
+  eu: Membro; itens: Item[]; /** todos, com projetos e obras: só para os cartões da Central */ itensCentral: Item[]; membros: Membro[]; reunioes: Reuniao[]; online: Set<string>
   ir: (h: string) => void; todas: boolean; area: string | null; nomeOrg: string
 }
 export type ItemOrg = Item & { org: string; org_nome: string }

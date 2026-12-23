@@ -1,6 +1,8 @@
-import { destinosNoPlano, escutarPlanos, ligarAoPlano, type Plano } from '../lib/plano'
+import { abrirCaminhoEm, destinosNoPlano, escutarPlanos, ligarAoPlano, porDadoNoPlano, type FonteDado, type Plano } from '../lib/plano'
+import { SEM_OBJETIVO } from '../lib/arvore'
+import { chaveLigada } from '../lib/caminho'
 import { Ajuda } from './Ajuda'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { registrarCobranca, type DadoCobrado } from '../lib/cobrancasDado'
 import { criarItem, enviarParaSecretaria, gerarEtapas, escutarPessoasDe, type SecretarioInst } from '../lib/dados'
 import { ORG } from '../lib/firebase'
@@ -33,7 +35,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
   const [preLembrete, setPreLembrete] = useState<PreLembrete | undefined>()
   const [nivel, setNivel] = useState<Nivel>('normal')
   // mensagem do chat convertida em Comando/Chamado (vem pronta)
-  const [pre] = useState<{ titulo?: string; descricao?: string; destino?: string; /** cobrança pronta do dado (dono 23/12) */ prazo?: string; dado?: DadoCobrado }>(() => {
+  const [pre] = useState<{ titulo?: string; descricao?: string; destino?: string; /** cobrança pronta do dado (dono 23/12) */ prazo?: string; dado?: DadoCobrado; /** projeto criado a partir de um dado público (dono 23/12 19h40) */ ligar?: FonteDado & { resumo?: string } }>(() => {
     try { const x = JSON.parse(sessionStorage.getItem('pre_item') || '{}'); sessionStorage.removeItem('pre_item'); return x } catch { return {} }
   })
   // Comando por voz (dono 08/12, Modelo C): no celular, o botão Comando abre a escolha Por voz / Manual
@@ -51,6 +53,14 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
   const [noPlano, setNoPlano] = useState('')
   useEffect(() => (nucleo ? escutarPlanos(setPlanos) : undefined), [nucleo])
   const destinosPlano = destinosNoPlano(planos)
+  // o dado já está ligado a um objetivo: o projeto dele começa ali (dá para trocar)
+  const sugeriu = useRef(false)
+  useEffect(() => {
+    if (sugeriu.current || !pre.ligar || !planos.length) return
+    sugeriu.current = true
+    const p = planos.find((y) => y.estado === 'valendo' && chaveLigada(y.dados, pre.ligar!.id)), d = p && destinosNoPlano([p])[0]
+    if (d) setNoPlano(d.pid + '|' + d.programa)
+  }, [planos, pre.ligar])
   const [arquivos, setArquivos] = useState<File[]>([])
   // Modo Prefeitura: quem abre escolhe a secretaria que vai resolver
   const [sec, setSec] = useState(ORG)
@@ -103,13 +113,14 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
       // sugestão 5 (14/12): todo monitoramento, de qualquer assunto, ganha cartões e etapas da IA (roda no servidor; falha não desfaz o item)
       if (e.formato !== 'simples') void gerarEtapas(novo, o || undefined).catch(() => undefined)
     }
-    if (id && e.formato !== 'simples' && noPlano && modo === 'manual') { const [pid, pr] = noPlano.split('|'); await ligarAoPlano({ id, criado_em: Date.now(), prazo: e.prazo }, pid, pr).catch(() => undefined) }
+    if (id && e.formato !== 'simples' && noPlano && modo === 'manual') { const [pid, pr] = noPlano.split('|'); await ligarAoPlano({ id, criado_em: Date.now(), prazo: e.prazo }, pid, pr).catch(() => undefined)
+      if (pre.ligar) { const { resumo, ...fonte } = pre.ligar; await porDadoNoPlano(pid, fonte, resumo).catch(() => undefined) } }
     if (modeloAtivo && modo === 'manual') void usouModelo(eu.id, modeloAtivo).catch(() => undefined)
     // dono 21/12: veio do "Virar comando" da análise/reunião: marca a linha e mantém o "Voltar" no comando criado
     comandoCriado()
     // cobrança de um número (dono 23/12): enviou, volta para o número, que já mostra a cobrança feita
     if (lerVolta() && (pre.dado || !id)) { voltar(ir); return }
-    if (projeto) { ir('#painel/central'); return } // já está na Central, no objetivo escolhido ou em "Sem objetivo"
+    if (projeto) { abrirCaminhoEm((id && noPlano.split('|')[0]) || SEM_OBJETIVO); return } // já está na Central, no objetivo escolhido ou em "Sem objetivo"
     if (!id) { ir('#painel'); return }
     ir('#item/' + id)
   }
@@ -177,17 +188,17 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
         {formato !== 'simples' && !outraSec && nucleo && (
           <div className="ob-tipo">
             <label className="troca"><input type="checkbox" checked={formato === 'obra'} onChange={(e) => setFormato(e.target.checked ? 'obra' : 'monitoramento')} /> É uma obra</label>
-            {formato === 'obra' && <small className="dica">Quem for marcado atualiza a obra no painel dele, com fotos e a localização do aparelho na hora. A obra aparece no mapa do Plano da gestão.</small>}
+            {formato === 'obra' && <small className="dica">Quem for marcado atualiza a obra no painel dele, com fotos e a localização do aparelho na hora. A obra aparece no mapa da Central.</small>}
           </div>
         )}
         {formato === 'obra' && <label className="campo">Local da obra<input value={local} onChange={(e) => setLocal(e.target.value)} placeholder="Ex.: EM Padre Brandão" /></label>}
         {formato !== 'simples' && !outraSec && nucleo && destinosPlano.length > 0 && (
-          <label className="campo">Faz parte de um objetivo do Plano da gestão?
+          <label className="campo">Faz parte de um objetivo?
             <select value={noPlano} onChange={(e) => setNoPlano(e.target.value)}>
               <option value="">{comCentral ? 'Não, fica em "Sem objetivo" na Central' : 'Não, fica solto (gestão do dia a dia)'}</option>
               {destinosPlano.map((o) => <option key={o.pid + o.programa} value={o.pid + '|' + o.programa}>{o.rotulo}</option>)}
             </select>
-            <small className="dica">Dá para ligar depois também, sem perder o que já foi feito.</small>
+            <small className="dica">{pre.ligar ? `O número “${pre.ligar.nome}” também fica ligado ao objetivo que você escolher.` : 'Dá para ligar depois também, sem perder o que já foi feito.'}</small>
           </label>
         )}
         {!outraSec && <div className="campo">Para quem{!nucleo && <small className="dica"> (Tarefa vai só para setores)</small>}

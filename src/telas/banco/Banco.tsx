@@ -3,13 +3,14 @@ import { onValue, ref } from 'firebase/database'
 import { db, INST, ORG } from '../../lib/firebase'
 import { fechado } from '../../lib/modelo'
 import { senhaDoPainel, useUsoDoPainel } from '../../lib/senhaPainel'
-import { BOTOES, CARTOES, CARTOES_CAMPO, GRUPOS_CAMPO, EFEITOS, GRUPOS, LAYOUTS, ehFormCampo, itemFormCampo, TEMAS, alternarEfeito, itemBanco, porNoBanco, tirarDoBanco, usarLayout, usarTema, vendoCorPadrao, EVENTO_VER_PADRAO, type ItemBanco } from '../../lib/banco'
+import { BOTOES, CARTOES, CARTOES_CAMPO, CARTOES_CENTRAL, nomeFicaGuardado, GRUPOS_CAMPO, EFEITOS, GRUPOS, LAYOUTS, ehFormCampo, itemFormCampo, TEMAS, alternarEfeito, itemBanco, porNoBanco, tirarDoBanco, usarLayout, usarTema, vendoCorPadrao, EVENTO_VER_PADRAO, type ItemBanco } from '../../lib/banco'
 import { useMeuPainel } from '../../lib/meuPainel'
 import { escurecer, legivel, textoSobre } from '../../lib/corLegivel'
 import { CARTAO, falta, tituloCartao, type Saida } from './cartoes'
 import { BOTAO } from './botoes'
 import { useAgora, useBanco } from './dados'
 import { CARTAO_CAMPO, CartaoFormulario, useFormsCampo } from './campo'
+import { cartaoDaCentral, useUmPorUm } from './central'
 import { BotaoCentral } from '../NaCentral'
 import { lerTela } from '../../lib/central'
 import './banco.css'
@@ -56,7 +57,7 @@ export function BancoPeca({ id }: { id: string }) {
   const ef = new Set(cfg.efeitos?.['bk-' + id] ?? [])
   if (!item) return null
   if (BOTAO[id]) { const B = BOTAO[id]; return <section className="bloco bk bk-b" data-bk={id}><h2>{item.titulo}{item.ia && <em className="bk-ia-tag">Análise</em>}</h2><B />{ef.has('regressiva') && <Regressiva />}</section> }
-  const fn = CARTAO[id] ?? CARTAO_CAMPO[id] ?? (ehFormCampo(id) ? () => CartaoFormulario({ form: id.slice(4) }) : undefined)
+  const fn = CARTAO[id] ?? CARTAO_CAMPO[id] ?? (ehFormCampo(id) ? () => CartaoFormulario({ form: id.slice(4) }) : cartaoDaCentral(id))
   return fn ? <CartaoVivo item={item} fn={fn} ef={ef} /> : null
 }
 
@@ -137,10 +138,10 @@ export function useTemaBanco() {
 }
 
 /* ---------------------------------------------------------------- a gaveta (Modelo A) */
-type Aba = 'telas' | 'campo' | 'cartoes' | 'botoes' | 'efeitos' | 'layouts' | 'cores'
+type Aba = 'telas' | 'central' | 'campo' | 'cartoes' | 'botoes' | 'efeitos' | 'layouts' | 'cores'
 /** Tela mãe do painel: na página N (pagina > 0) ou guardada no banco (pagina = 0). */
 export type TelaMae = { id: string; titulo: string; pagina: number }
-const ICONE: Record<string, string> = { comandos: '◆', campo: '⌂', timecampo: '⌂', resolve: '⚒', dados: '▦', agenda: '◷', chefe: '★', cargo: '♦', botoes: '●' }
+const ICONE: Record<string, string> = { comandos: '◆', campo: '⌂', timecampo: '⌂', resolve: '⚒', dados: '▦', agenda: '◷', chefe: '★', cargo: '♦', botoes: '●', central: '◎' }
 export function GavetaBanco({ fechar, pagina, total, pecas, serve, telas, porTela, tirarTela }: { fechar: () => void; pagina: number; total: number; pecas: { id: string; titulo: string }[]; serve?: (b: ItemBanco) => boolean; telas: TelaMae[]; porTela: (id: string, pg: number) => void; tirarTela: (id: string) => void }) {
   const cfg = useMeuPainel()
   const [aba, setAba] = useState<Aba>('telas')
@@ -154,7 +155,7 @@ export function GavetaBanco({ fechar, pagina, total, pecas, serve, telas, porTel
   useUsoDoPainel()
   const Linha = ({ b }: { b: ItemBanco }) => {
     const p = naPagina(b.id)
-    const nomeGuardado = ehFormCampo(b.id) ? b.titulo : undefined
+    const nomeGuardado = nomeFicaGuardado(b.id) ? b.titulo : undefined
     return (
       <div className={'gb-it' + (p ? ' posto' : '')}>
         <i className={'gb-ic g-' + (b.grupo === 'timecampo' ? 'campo' : b.grupo === 'resolve' ? 'cargo' : b.grupo)}>{ICONE[b.grupo]}</i>
@@ -171,8 +172,8 @@ export function GavetaBanco({ fechar, pagina, total, pecas, serve, telas, porTel
     <div className="gb-fundo" onClick={fechar}>
       <aside className="gb" role="dialog" aria-modal="true" aria-label="Banco do painel" onClick={(e) => e.stopPropagation()}>
         <header><b>Banco do painel</b><small>{quantos} {quantos === 1 ? 'item' : 'itens'} no seu painel</small><button type="button" className="gb-x" onClick={fechar} aria-label="Fechar">✕</button></header>
-        <nav className="gb-abas">{([['telas', 'Telas do painel'], ...(serve ? [['campo', 'Time em Campo'], ['cartoes', 'Cartões'], ['botoes', 'Botões'], ['efeitos', 'Efeitos'], ['layouts', 'Layouts'], ['cores', 'Cores']] : [])] as [Aba, string][]).map(([k, t]) => <button key={k} type="button" className={aba === k ? 'on' : ''} onClick={() => setAba(k)}>{t}</button>)}</nav>
-        {(aba === 'cartoes' || aba === 'campo' || aba === 'botoes' || aba === 'telas') && <div className="gb-topo"><input placeholder="Procurar no banco" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Procurar no banco" />
+        <nav className="gb-abas">{([['telas', 'Telas do painel'], ...(serve ? [['central', 'Central'], ['campo', 'Time em Campo'], ['cartoes', 'Cartões'], ['botoes', 'Botões'], ['efeitos', 'Efeitos'], ['layouts', 'Layouts'], ['cores', 'Cores']] : [])] as [Aba, string][]).map(([k, t]) => <button key={k} type="button" className={aba === k ? 'on' : ''} onClick={() => setAba(k)}>{t}</button>)}</nav>
+        {(aba === 'cartoes' || aba === 'central' || aba === 'campo' || aba === 'botoes' || aba === 'telas') && <div className="gb-topo"><input placeholder="Procurar no banco" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Procurar no banco" />
           <label>Pôr na página <select value={pg} onChange={(e) => setPg(Number(e.target.value))}>{Array.from({ length: total }, (_, k) => <option key={k} value={k + 1}>{k + 1}</option>)}</select></label></div>}
         <div className="gb-lista">
           {aba === 'telas' && (() => {
@@ -191,6 +192,7 @@ export function GavetaBanco({ fechar, pagina, total, pecas, serve, telas, porTel
               <section><h3>Nas páginas <small>{postas.length}</small></h3>{postas.map(L)}</section>
             </>
           })()}
+          {aba === 'central' && <AbaCentral filtra={filtra} Linha={Linha} busca={busca} />}
           {aba === 'campo' && <AbaCampo filtra={filtra} Linha={Linha} busca={busca} />}
           {aba === 'cartoes' && GRUPOS.map((g) => { const l = filtra(CARTOES.filter((c) => c.grupo === g.id)); return l.length ? <section key={g.id}><h3>{g.nome} <small>{l.length}</small></h3>{l.map((b) => <Linha key={b.id} b={b} />)}</section> : null })}
           {aba === 'botoes' && <section><h3>Botões inteligentes <small>mostram antes o que vão fazer</small></h3>{filtra(BOTOES).map((b) => <Linha key={b.id} b={b} />)}</section>}
@@ -231,5 +233,16 @@ function AbaCampo({ filtra, Linha, busca }: { filtra: (l: ItemBanco[]) => ItemBa
         : lf.length ? lf.map((b) => <Linha key={b.id} b={b} />)
           : <p className="bk-vazio">{busca ? 'Nenhum formulário com esse nome.' : 'Nenhum formulário configurado no Time em Campo. O Time ADM libera os formulários de cada secretaria.'}</p>}
     </section>
+  </>
+}
+
+/* ---------------------------------------------------------------- aba "Central" (dono 23/12 19h46) */
+/** O que a Central mostra, para acompanhar no painel sem abrir a Central: os cartões prontos e um cartão para cada coisa. */
+function AbaCentral({ filtra, Linha, busca }: { filtra: (l: ItemBanco[]) => ItemBanco[]; Linha: (p: { b: ItemBanco }) => ReactNode; busca: string }) {
+  const { lendo, grupos } = useUmPorUm(), fixos = filtra(CARTOES_CENTRAL)
+  return <>
+    <p className="bk-dica gb-campo-dica">Acompanhe a Central direto na página do painel. Os números são os mesmos e se atualizam sozinhos.</p>
+    {fixos.length > 0 && <section><h3>Cartões da Central <small>{fixos.length}</small></h3>{fixos.map((b) => <Linha key={b.id} b={b} />)}</section>}
+    {grupos.map((g) => { const l = filtra(g.l); return busca && !l.length ? null : <section key={g.nome}><h3>{g.nome} <small>{lendo ? '…' : l.length}</small></h3>{lendo ? <p className="bk-vazio">Lendo a Central…</p> : l.length ? l.map((b) => <Linha key={b.id} b={b} />) : <p className="bk-vazio">{g.vazio}</p>}</section> })}
   </>
 }

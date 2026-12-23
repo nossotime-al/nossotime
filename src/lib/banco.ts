@@ -6,7 +6,7 @@ import { mudarPainel } from './meuPainel'
  * Fica guardado no painel da pessoa (paineis/{uid}): banco, efeitos, layout, tema, metas e monitorados.
  * Só no computador: o celular tem a tela própria (dono 07/12: celular fechado).
  */
-export type GrupoBanco = 'comandos' | 'campo' | 'timecampo' | 'resolve' | 'dados' | 'agenda' | 'chefe' | 'cargo' | 'botoes'
+export type GrupoBanco = 'comandos' | 'campo' | 'timecampo' | 'resolve' | 'dados' | 'agenda' | 'chefe' | 'cargo' | 'botoes' | 'central'
 /** topo = Prefeito/Governador, Vice e o Gabinete deles; vice = só os Vices; sec = Secretário(a) e o Gabinete dele */
 export type Cargo = 'topo' | 'vice' | 'sec'
 export type ItemBanco = { id: string; titulo: string; texto: string; grupo: GrupoBanco; ia?: boolean; areas?: string[]; col?: 'resumo' | 'meio' | 'lado'; cargos?: Cargo[]; esfera?: 'estado' | 'municipio'; efeitos?: string[] }
@@ -107,6 +107,34 @@ export const CARTOES_CAMPO: ItemBanco[] = [
 export const ehFormCampo = (id: string) => id.startsWith('tcf-')
 export const itemFormCampo = (form: string, nome: string, area?: string): ItemBanco => T('tcf-' + form, nome, `Formulário do Time em Campo${area ? ' · ' + area : ''}: visitas do mês, quantas deram problema e os índices.`)
 
+/*
+ * Parte "Central" do banco (dono 23/12 19h46): o que a Central mostra, em cartões para acompanhar direto no painel.
+ * Quem desenha é src/telas/banco/central.tsx.
+ */
+const E = (id: string, titulo: string, texto: string, extra: Partial<ItemBanco> = {}) => C('central', id, titulo, texto, extra)
+export const CARTOES_CENTRAL: ItemBanco[] = [
+  E('ce-situacao', 'Situação da gestão', 'Quantos projetos estão no ritmo, atrasando e atrasados, e por onde começar.'),
+  E('ce-fazer', 'O que fazer hoje', 'As decisões que os projetos pedem de você agora, da mais grave para a menos.'),
+  E('ce-objetivos', 'Objetivos da gestão', 'Cada objetivo: o que está feito e onde devia estar hoje.'),
+  E('ce-atrasados', 'Projetos fora do ritmo', 'Os projetos atrasados ou atrasando, do pior para o melhor.'),
+  E('ce-parados', 'Projetos sem novidade', 'Projetos em que ninguém registra nada há mais de 7 dias.'),
+  E('ce-entregas', 'Próximas etapas dos projetos', 'A próxima etapa de cada projeto, com o prazo e quem cuida.'),
+  E('ce-responsaveis', 'Quem cuida dos projetos', 'Cada responsável: quantos projetos tem e quantos estão fora do ritmo.'),
+  E('ce-metas', 'Metas da gestão', 'O número de hoje, a meta e se o ritmo dá, com as atrasadas primeiro.'),
+  E('ce-pioraram', 'Números públicos que pioraram', 'O que piorou nos dados públicos e o projeto que pode ter ligação.'),
+  E('ce-acompanho', 'O que eu acompanho', 'Tudo o que você mandou acompanhar. O que mudou vem primeiro, com o botão Ciente.'),
+  E('ce-riscos', 'Riscos sem resposta', 'Riscos dos projetos que ainda não têm resposta definida.'),
+  E('ce-dinheiro', 'Dinheiro dos projetos', 'O previsto em cada objetivo e o que falta liberar dos convênios.'),
+  E('ce-promessas', 'Promessas da gestão', 'Cada promessa e quanto já foi entregue pelos projetos.'),
+  E('ce-pauta', 'Pauta da reunião dos projetos', 'O dia da próxima reunião e os assuntos que já estão na pauta.'),
+]
+/** Cartão de uma coisa só: "ceo-" objetivo, "cep-" projeto, "cem-" meta e "cea-" o que a pessoa acompanha. O nome fica guardado no painel. */
+export type UmDaCentral = 'ceo' | 'cep' | 'cem' | 'cea'
+export const partesDaCentral = (id: string) => { const m = /^(ceo|cep|cem|cea)-(.+)$/.exec(id); return m ? { tipo: m[1] as UmDaCentral, id: m[2] } : null }
+export const itemDaCentral = (tipo: UmDaCentral, id: string, nome: string, texto = ''): ItemBanco => E(`${tipo}-${id}`, nome, texto, tipo === 'cea' ? { efeitos: ['seta', 'mini'] } : {})
+/** Cartões que nascem de algo que a pessoa criou: o nome deles fica guardado no painel. */
+export const nomeFicaGuardado = (id: string) => ehFormCampo(id) || Boolean(partesDaCentral(id))
+
 export const BOTOES: ItemBanco[] = [
   C('botoes', 'b-cobrar', 'Cobrar todos os atrasados', 'Manda cobrança para cada responsável atrasado.'),
   C('botoes', 'b-ciencia', 'Pedir ciência de quem falta', 'Reenvia o aviso para quem ainda não deu ciência.'),
@@ -125,9 +153,9 @@ export const BOTOES: ItemBanco[] = [
   C('botoes', 'b-explicar', 'Explicar esta página', 'Resume o momento da secretaria em poucas linhas.', { ia: true }),
   C('botoes', 'b-atualizar', 'Atualizar tudo', 'Busca de novo os dados públicos e a página.'),
 ]
-export const TODOS_BANCO = [...CARTOES, ...CARTOES_CAMPO, ...BOTOES]
-/** titulo: o nome guardado no painel (cartões de formulário, que não estão na lista fixa). */
-export const itemBanco = (id: string, titulo?: string) => TODOS_BANCO.find((x) => x.id === id) ?? (ehFormCampo(id) ? itemFormCampo(id.slice(4), titulo || 'Formulário do Time em Campo') : undefined)
+export const TODOS_BANCO = [...CARTOES, ...CARTOES_CAMPO, ...CARTOES_CENTRAL, ...BOTOES]
+/** titulo: o nome guardado no painel (cartões de formulário e de uma coisa só da Central, que não estão na lista fixa). */
+export const itemBanco = (id: string, titulo?: string): ItemBanco | undefined => { const c = partesDaCentral(id); return c ? itemDaCentral(c.tipo, c.id, titulo || 'Cartão da Central') : TODOS_BANCO.find((x) => x.id === id) ?? (ehFormCampo(id) ? itemFormCampo(id.slice(4), titulo || 'Formulário do Time em Campo') : undefined) }
 /** O Secretário vê só os itens da área dele; Prefeito, Governador e Gabinete veem todos. */
 export function servePara(b: ItemBanco, area: string | null, cargo: Cargo, estado: boolean) {
   if (b.areas && area != null && !b.areas.includes(area)) return false

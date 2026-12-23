@@ -16,15 +16,14 @@ import { senhaDoPainel, useUsoDoPainel } from '../lib/senhaPainel'
 import { LINK_CHAMADOS, SITE_CAMPO } from '../lib/sites'
 import { intercalar, separarReunioes, type EstadoSala } from '../lib/sala'
 import { useEspelho } from '../lib/espelho'
-import { escutarPlanos, type Plano } from '../lib/plano'
-import { rotaItem, useItensFora } from '../lib/foraDoPlano'
-import { decisoesDeHoje, indiceGestao, lerObjetivo, projetosDe } from '../lib/gestao'
-import { fraseTopo, montarArvore, semObjetivo, situacaoGrupo } from '../lib/arvore'
+import { rotaItem } from '../lib/foraDoPlano'
+import { lerObjetivo } from '../lib/gestao'
+import { situacaoGrupo } from '../lib/arvore'
 import { mudouDesdeVisto, NOME_ESTADO, ordemCentral, temCentral } from '../lib/central'
 import { useResumo } from '../lib/leituraDado'
 import { useMinhasCobrancas, type EstadoCobranca } from '../lib/cobrancasDado'
-import { useIndicadoresCentral, useVigiaCentral } from './Central'
-import { contaMeta, useMetas } from './Metas'
+import { useVigiaCentral } from './Central'
+import { useGestaoViva } from './gestaoViva'
 import { fontesDados } from './DadosTela'
 import { alertaRuim, useAlertas } from './AlertasRecursos'
 
@@ -402,7 +401,7 @@ export function Sala({ eu, itens, membros, reunioes, nomeOrg, gabinete, area, ch
   // o que entrou no Nosso Time depois da Sala antiga: Central da gestão, Acompanho, dados públicos, avisos e cobranças
   const topo = todas || ['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(eu.tipo)
   useVigiaCentral(temCentral(eu), area, itens, reunioes)
-  const g = useGestaoDaSala(topo, itens, area)
+  const g = useGestaoViva(topo, itens, area)
   const paginas = useMemo(() => new Set(fontesDados(area).map((f) => f.id)), [area])
   const resumo = (useResumo() ?? []).filter((i) => paginas.has(i.pagina))
   const avisosR = useAlertas(topo, nomeOrg), avisosS = useAlertas(topo, nomeOrg, 'alertas_saude')
@@ -547,25 +546,6 @@ const TOM = { ruim: 'pes', atencao: 'reg', neutro: 'and', bom: 'bom' } as const
 const Vazio = ({ t, s }: { t: string; s?: string }) => <p className="sl-vazio"><b>{t}</b>{s && <span>{s}</span>}</p>
 function Num({ v, r, e, ...x }: { v: number; r: string; e?: EstadoSala } & React.HTMLAttributes<HTMLElement>) {
   return <button {...x} className={'sl-n' + (e ? ' e-' + e : '')}><b>{numBR(v)}</b><small>{r}</small></button>
-}
-
-/** Os números da Central da gestão, com a mesma conta de src/telas/Gestao.tsx (sem o exemplo fictício: aqui só entra o que é real). */
-function useGestaoDaSala(topo: boolean, itens: Item[], area: string | null) {
-  const [planos, setPlanos] = useState<Plano[] | null>(null)
-  useEffect(() => escutarPlanos(setPlanos), [])
-  const deFora = useItensFora(topo ? planos : null)
-  const ind = useIndicadoresCentral(area), metas = useMetas()
-  return useMemo(() => {
-    // o que é monitorado e ainda não tem objetivo também conta, igual à Central (dono 23/12)
-    const usados = deFora.length ? [...itens, ...deFora] : itens, soltos = planos ? semObjetivo(planos, usados) : null, todos = soltos ? [...(planos ?? []), soltos] : planos ?? []
-    const projs = projetosDe(todos, usados)
-    const resultados = (planos ?? []).filter((p) => p.estado === 'valendo').flatMap((p) => {
-      const id = (p as Plano & { indicador?: string }).indicador, i = ind.find((x) => x.id === id), m = id ? metas?.[id] : undefined
-      return i && m ? [contaMeta(m, i.atual, i.sentido).p] : []
-    })
-    const arvore = montarArvore(todos, projs)
-    return { lendo: planos === null, projs, arvore, frase: fraseTopo(arvore, projs), indice: indiceGestao(projs, resultados), decisoes: decisoesDeHoje(projs) }
-  }, [planos, itens, deFora, ind, metas])
 }
 
 /** Painel por cima da Sala (também no telão): a lista por trás do número tocado. */

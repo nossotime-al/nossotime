@@ -7,9 +7,10 @@ import { useState } from 'react'
 import { Icone } from '../icones'
 import { useMeuPainel } from '../lib/meuPainel'
 import { monitorado, type Item, type Membro, type Reuniao } from '../lib/modelo'
-import { alternarFixado, darCiente, mudouDesdeVisto, NOME_ESTADO, NOME_TIPO, ordemCentral, textoValor, type CartaoCentral, type Estado, type TipoCentral } from '../lib/central'
+import { alternarFixado, darCiente, mudouDesdeVisto, NOME_ESTADO, NOME_TIPO, ordemCentral, textoValor, tirarDaCentral, type CartaoCentral, type Estado, type TipoCentral } from '../lib/central'
 import type { Indicador } from './Metas'
 import { Colocar, Historico, LeitorTela } from './Central'
+import { pedirSenha } from './PedirSenha'
 import { Paginas, PorCima } from './TelaFixa'
 import './central-arvore.css'
 
@@ -48,7 +49,6 @@ export function CentralAcompanho({ aberto, itens, reunioes, ind, ir, podeMetas, 
       {!todos.length && <section className="gs-card gs-vazio-c"><Icone n="olho" t={30} /><b>Escolha o que você quer acompanhar de perto</b><span className="gs-mut">Pode ser um dado público, um comando ou uma reunião. Quando mudar, o cartão pisca aqui até você dar ciente, e tudo o que aconteceu fica guardado.</span><button type="button" className="gs-prim" onClick={() => setAdd(true)}>Escolher o primeiro</button></section>}
       {todos.length > 0 && !lista.length && <p className="gs-mut gs-vazio">Nada deste tipo agora.</p>}
       {grupos.map((g) => <section key={g.t} aria-label={g.t}><h2 className="ca-acomp-t">{g.t} <span>{g.l.length}</span></h2><div className="ca-acomp-g">{g.l.map((x) => <Cartao key={x.id} c={x} quem={quem} />)}</div></section>)}
-      {todos.length > 0 && <button type="button" className="ca-mais" onClick={() => setAdd(true)}><Icone n="mais" t={20} /><span><b>Escolher mais alguma coisa para acompanhar</b><small>Dado público, comando ou reunião</small></span></button>}
       {todos.filter((x) => x.tipo === 'tela').map((x) => <LeitorTela key={x.id} c={x} />)}
       </div></Paginas>
       {add && <PorCima><Colocar fechar={() => setAdd(false)} central={central} ind={ind} itens={itens.filter((i) => !monitorado(i))} reunioes={reunioes} quem={quem} /></PorCima>}
@@ -65,6 +65,7 @@ function Fio({ c }: { c: CartaoCentral }) {
 }
 function Cartao({ c, quem }: { c: CartaoCentral; quem: string }) {
   const mudou = mudouDesdeVisto(c), e = c.ultimo?.e ?? 'reg'
+  const tirar = async () => { if (await pedirSenha(`Deixar de acompanhar “${c.nome}”. Sai da Central e o histórico dele aqui é apagado.${c.tipo === 'item' ? ' O comando continua.' : c.tipo === 'reuniao' ? ' A reunião continua.' : ''}`)) tirarDaCentral(c.id) }
   return (
     <article className={`ca-cart e-${e}${mudou ? ' pisca' : ''}`}>
       <button type="button" className="ca-cart-b" onClick={() => irCartao(c.id)} aria-label={`${c.nome}: ${c.ultimo?.txt ?? 'sem leitura'}, ${NOME_ESTADO[e]}. Abrir o histórico`}>
@@ -74,6 +75,7 @@ function Cartao({ c, quem }: { c: CartaoCentral; quem: string }) {
         <span className="ca-cart-e"><i />{NOME_ESTADO[e]}{c.tipo === 'dado' && c.entrada != null && c.ultimo?.v != null && c.ultimo.v !== c.entrada ? <em>era {textoValor(c, c.entrada)} quando entrou</em> : <em>{c.origem}</em>}</span>
       </button>
       <button type="button" className={'ca-pino' + (c.fixado ? ' on' : '')} aria-pressed={Boolean(c.fixado)} aria-label={c.fixado ? `Tirar ${c.nome} do alto` : `Fixar ${c.nome} no alto`} title={c.fixado ? 'Tirar do alto' : 'Fixar no alto'} onClick={() => alternarFixado(c.id, quem)}><Icone n="fixar" t={16} /></button>
+      <button type="button" className="ca-pino ca-tirar" aria-label={`Deixar de acompanhar ${c.nome}`} title="Deixar de acompanhar" onClick={() => void tirar()}><Icone n="lixo" t={16} /></button>
       {mudou && <div className="ca-cart-m"><span>Era {c.visto?.txt} · mudou em {dataHora(c.ultimo!.em)}</span><button type="button" className="gs-mini" onClick={() => darCiente(c.id, quem)}>Ciente</button></div>}
     </article>
   )
