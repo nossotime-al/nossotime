@@ -11,6 +11,11 @@
  * Prefeitura: esta página é do Estado (volta { so_estado: true }); o gasto da prefeitura por área está na página Contas (Siconfi).
  */
 const BASE = 'http://transparencia.al.gov.br'
+// 23/12: o portal abre de São Paulo, mas corta muitas conexões (ECONNRESET, tempo de conexão): o pente-fino lê o
+// mesmo portal todo dia trocando https/http e esperando. Aqui igual: até 8 tentativas, alternando, com espera.
+const BASES = [BASE, 'https://transparencia.al.gov.br']
+const ESPERAS = [3e3, 10e3, 30e3, 60e3, 60e3, 90e3, 120e3]
+let baseBoa = BASE
 const CAMINHO = '/despesa/json-despesa-avancada-filtro/'
 const LINK = 'https://transparencia.al.gov.br/despesa/despesas-por-orgao/'
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
@@ -74,24 +79,37 @@ function lerFuncoes(rows) {
 }
 
 /** Monta a URL da consulta avançada (parâmetros repetidos para cada campo e valor). */
-function urlConsulta(de, ate, campos, limit, offset) {
+function urlConsulta(de, ate, campos, limit, offset, base = BASE) {
   const p = new URLSearchParams()
   p.set('data_registro_dti_', de); p.set('data_registro_dtf_', ate)
   for (const c of campos) p.append('visualizar', c)
   for (const v of ['empenhado', 'liquidado', 'pago']) p.append('valor', v)
   p.set('limit', String(limit)); p.set('offset', String(offset))
-  return `${BASE}${CAMINHO}?${p}`
+  return `${base}${CAMINHO}?${p}`
 }
-async function consultar(de, ate, campos, buscar) {
+const motivo = (e) => { const c = e && e.cause; return (c && (c.code || c.name)) || (e && (e.code || e.name)) || String(e) }
+/** Um pedido com até 8 tentativas, trocando http/https e esperando; o erro diz o motivo de cada tentativa. */
+async function pedirJson(de, ate, campos, offset, buscar, esperas) {
+  const tentativas = []
+  for (let i = 0; i <= esperas.length; i++) {
+    const base = i === 0 ? baseBoa : BASES[(BASES.indexOf(baseBoa) + i) % BASES.length]
+    const t0 = Date.now()
+    try {
+      const r = await buscar(urlConsulta(de, ate, campos, 1000, offset, base), { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, signal: AbortSignal.timeout(150000) })
+      if (r.ok) {
+        const j = await r.json().catch(() => null)
+        if (j) { baseBoa = base; return j }
+        tentativas.push(`${base.split(':')[0]} resposta sem JSON`)
+      } else tentativas.push(`${base.split(':')[0]} HTTP ${r.status}`)
+    } catch (e) { tentativas.push(`${base.split(':')[0]} ${motivo(e)} (${Math.round((Date.now() - t0) / 1000)} s)`) }
+    if (i < esperas.length) await espera(esperas[i])
+  }
+  throw new Error(`O Portal da Transparência de Alagoas não respondeu em ${tentativas.length} tentativas (${tentativas.slice(-3).join('; ')})`)
+}
+async function consultar(de, ate, campos, buscar, esperas = ESPERAS) {
   const rows = []
   for (let offset = 0; offset < 50000; offset += 1000) {
-    let j = null
-    for (let i = 0; i < 4 && !j; i++) {
-      const r = await buscar(urlConsulta(de, ate, campos, 1000, offset), { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, signal: AbortSignal.timeout(150000) }).catch(() => null)
-      if (r && r.ok) j = await r.json().catch(() => null)
-      if (!j) await espera(4000 * (i + 1))
-    }
-    if (!j) throw new Error('O Portal da Transparência de Alagoas não respondeu (ele só abre de dentro do Brasil)')
+    const j = await pedirJson(de, ate, campos, offset, buscar, esperas)
     const lote = Array.isArray(j) ? j : j.rows || []
     rows.push(...lote)
     if (lote.length < 1000) break
@@ -102,11 +120,11 @@ async function consultar(de, ate, campos, buscar) {
  * Dono 21/12 ("corrija todas as falhas com trava"): a consulta do ano inteiro passou de 80 s e o portal derrubou a
  * coleta das 6h. Agora pede um mês por vez (1.000 linhas por pedido) e soma: o portal aguenta pedidos pequenos.
  */
-async function consultarPorMes(de, ate, campos, buscar) {
+async function consultarPorMes(de, ate, campos, buscar, esperas) {
   const rows = []
   for (let m = new Date(de.getFullYear(), de.getMonth(), 1); m <= ate; m = new Date(m.getFullYear(), m.getMonth() + 1, 1)) {
     const fimMes = new Date(m.getFullYear(), m.getMonth() + 1, 0)
-    rows.push(...await consultar(dd(m < de ? de : m), dd(fimMes > ate ? ate : fimMes), campos, buscar))
+    rows.push(...await consultar(dd(m < de ? de : m), dd(fimMes > ate ? ate : fimMes), campos, buscar, esperas))
   }
   return rows
 }
