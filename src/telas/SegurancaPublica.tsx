@@ -18,6 +18,7 @@ import { numBR } from '../lib/numero'
 
 type Par = [number, number]
 type IndId = 'cvli' | 'homicidio' | 'feminicidio' | 'latrocinio' | 'lesao' | 'tent_hom' | 'tent_fem' | 'mandados' | 'policial' | 'armas' | 'roubo_veic' | 'furto_veic' | 'estupro' | 'trafico'
+  | 'suicidio' | 'esclarecer' | 'transito' | 'desaparecidas' | 'localizadas' | 'roubo_carga' | 'roubo_banco' | 'incendios' | 'resgates'
 export type CidadeSeguranca = { nome: string } & Partial<Record<'cvli' | 'tent_hom' | 'feminicidio' | 'tent_fem' | 'mandados', Par>>
 export type SegurancaSinesp = {
   meses?: string[]; mes_mais_novo?: string; escopo?: 'estado' | 'municipio'; uf?: string
@@ -39,9 +40,19 @@ const INDS: Ind[] = [
     partes: [['roubo_veic', 'Roubos'], ['furto_veic', 'Furtos, sem violência']], partesRot: 'Junto com os roubos' },
   { id: 'armas', nome: 'Armas apreendidas', un: 'armas', bom: 'mais', frase: 'Armas de fogo tiradas de circulação pelas polícias do estado.' },
   { id: 'mandados', nome: 'Mandados de prisão cumpridos', un: 'mandados', bom: 'mais', cidades: true, frase: 'Ordens de prisão da Justiça cumpridas pelas polícias do estado.' },
+  // 23/12 (varredura): já vinham na mesma base do Ministério; a cidade recebe os três primeiros, o resto é só do estado
+  { id: 'transito', nome: 'Mortes no trânsito', un: 'vítimas', bom: 'menos', frase: 'Mortes no trânsito ou por causa dele, registradas pelas polícias do estado.' },
+  { id: 'suicidio', nome: 'Suicídios', un: 'mortes', bom: 'menos', frase: 'Mortes registradas como suicídio. Quem precisa de ajuda pode ligar para o CVV, no 188, a qualquer hora.' },
+  { id: 'esclarecer', nome: 'Mortes a esclarecer', un: 'mortes', bom: 'menos', frase: 'Mortes que a polícia ainda não classificou, sem indício de crime até agora.' },
+  { id: 'desaparecidas', nome: 'Pessoas desaparecidas', un: 'pessoas', bom: 'menos', frase: 'Registros de desaparecimento no estado.',
+    partes: [['desaparecidas', 'Desaparecidas'], ['localizadas', 'Localizadas']], partesRot: 'Junto com as localizadas' },
+  { id: 'roubo_carga', nome: 'Roubos de carga', un: 'ocorrências', bom: 'menos', frase: 'Cargas roubadas no estado.' },
+  { id: 'roubo_banco', nome: 'Roubos a banco', un: 'ocorrências', bom: 'menos', frase: 'Roubos a instituição financeira no estado.' },
+  { id: 'incendios', nome: 'Incêndios combatidos', un: 'ocorrências', bom: 'menos', frase: 'Chamados de incêndio atendidos pelo Corpo de Bombeiros.' },
+  { id: 'resgates', nome: 'Buscas e salvamentos', un: 'ocorrências', bom: 'mais', frase: 'Buscas e salvamentos feitos pelo Corpo de Bombeiros.' },
 ]
 const IND = Object.fromEntries(INDS.map((i) => [i.id, i])) as Record<string, Ind>
-const BOM: Partial<Record<IndId, 'menos' | 'mais'>> = { armas: 'mais', mandados: 'mais' }
+const BOM: Partial<Record<IndId, 'menos' | 'mais'>> = { armas: 'mais', mandados: 'mais', localizadas: 'mais', resgates: 'mais' }
 
 const NOMES_MES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
 /** "2026-10" → "outubro de 2026" (curto: "out"). */
