@@ -1168,6 +1168,12 @@ const FONTES = [
     coletar: (lugar, op) => require('./renaest').coletarRenaest(lugar, op),
   },
   {
+    id: 'lei_seca',
+    nome: 'Operação Lei Seca (Detran/AL)',
+    intervaloDias: 7,
+    coletar: (lugar) => require('./lei-seca').coletarLeiSeca(lugar),
+  },
+  {
     id: 'bairros_populacao',
     nome: 'População por bairro (Observatório da Cidade)',
     intervaloDias: 7,
@@ -1475,7 +1481,7 @@ const FILAS = { sinasc: 'tabnet', sih: 'tabnet', sia: 'tabnet', sim: 'tabnet', s
   rx_hospitais: 'tabnet', rx_estrutura: 'tabnet', rx_producao: 'tabnet', rx_evitaveis: 'tabnet', rx_vida: 'tabnet', rx_doencas: 'tabnet', rx_cancer: 'tabnet', homicidios: 'tabnet', transito_obitos: 'tabnet' }
 const DEPOIS = { pni: 'sinasc', educacao_gasto: 'transferencias_federais' } // a vacinação usa os nascidos vivos; a merenda vem das transferências
 // raio-x: na sonda de 11/12 cada fonte levou de 2 a 90 segundos; o limite dá folga sem passar da trava da coleta diária
-const LIMITE_MIN = { dengue_bairros: 8, sesau_samu_violencia: 12, siope_indicadores: 5, suas_atendimentos: 30, sinarm_armas: 8, renaest_acidentes: 55, bairros_populacao: 3, indice_icms: 25, pni: 40, sisvan: 60, educacao_inep: 20, repasses_estado: 15, cadunico: 15, emendas: 15,
+const LIMITE_MIN = { lei_seca: 3, dengue_bairros: 8, sesau_samu_violencia: 12, siope_indicadores: 5, suas_atendimentos: 30, sinarm_armas: 8, renaest_acidentes: 55, bairros_populacao: 3, indice_icms: 25, pni: 40, sisvan: 60, educacao_inep: 20, repasses_estado: 15, cadunico: 15, emendas: 15,
   rx_hospitais: 3, rx_estrutura: 3, rx_producao: 3, rx_evitaveis: 2, rx_vida: 3, rx_doencas: 4, rx_cancer: 2, rx_aps: 3, rx_planos: 3,
   transferencias_federais: 8, convenios_federais: 5, beneficios_federais: 5, compras_pncp: 8, pente_fino: 75, educacao_gasto: 5, emprego_caged: 45, seguranca_sinesp: 20, cauc: 5, obras_federais: 12, emendas_pix: 12, cvli_bairros: 5, educacao_aprendizagem: 10, contas_mandato: 8, chuva_defesa_civil: 3, boletins_sesau: 12, presidios: 6, homicidios: 3, guarda_municipal: 4, risco_geologico: 3, seca_monitor: 2, frota_veiculos: 4, transito_obitos: 3, censo_favelas: 3, censo_saneamento: 3, arrecadacao_propria: 3, servidores_vinculo: 3, munic_estrutura: 5, producao_agro: 3, empresas_cempre: 3, desemprego_pnad: 2, comex: 4, fundo_a_fundo: 6, propostas_convenio: 6, previdencia_isp: 4, ifgf: 5, divida_ativa: 4, impostos_comparados: 6, censo_precarios: 4, programas_abertos: 8, sinisa_residuos: 6, sinisa_agua_esgoto: 8, agricultura_familiar: 5, convivencia_scfv: 5, despesa_estado: 25, royalties: 4, queimadas: 10, credito_rural: 8, mcmv: 5, aeroporto: 25, vaar: 5, cadastur: 10, rouanet: 5, conab_agro: 5, disque100: 45, ips_brasil: 6, idsc: 5, empresas_cnpj: 55, tempo_abertura: 4, enem_escolas: 50, ivs_idhm: 20, seguranca_alimentar: 5, sisagua: 45, empregos_publicos: 5, acidentes_prf: 15, mapbiomas: 20, patrimonio_iphan: 4, zarc: 30, sancoes_cgu: 6, rgp_pesca: 10, anuario_fbsp: 6, transparencia_pntp: 8, balneabilidade: 10 }
 const LIMITE_PADRAO = 10
@@ -1731,9 +1737,9 @@ const SO_COLETA_DIARIA = ['sisvan', 'renaest_acidentes', 'suas_atendimentos', 'e
 // Ministério, nutrição e portal de Alagoas). Antes o botão tentava, o site recusava (ECONNREFUSED) e a tela mostrava
 // "a fonte não respondeu" sobre um dado que estava certo. Agora o botão não tenta daqui: quem lê é a coleta das 6h,
 // em São Paulo, e o dado bom fica na tela sem aviso de falha.
-const SO_DO_BRASIL = ['dengue_bairros', 'sesau_samu_violencia', 'siope_indicadores', 'suas_atendimentos', 'sinarm_armas', 'renaest_acidentes', 'bairros_populacao', 'pni', 'sisvan', 'repasses_estado', 'cvli_bairros', 'boletins_sesau', 'despesa_estado', 'sisagua', 'zarc', 'indice_icms', 'srag']
+const SO_DO_BRASIL = ['lei_seca', 'dengue_bairros', 'sesau_samu_violencia', 'siope_indicadores', 'suas_atendimentos', 'sinarm_armas', 'renaest_acidentes', 'bairros_populacao', 'pni', 'sisvan', 'repasses_estado', 'cvli_bairros', 'boletins_sesau', 'despesa_estado', 'sisagua', 'zarc', 'indice_icms', 'srag']
 // Saúde em duas páginas (dono 11/12): 4 = rede e atendimento, 5 = mulheres, crianças e doenças. Mesma lista em functions/ia.js.
-const QUADROS = { denguebairros: ['dengue_bairros'], samu: ['sesau_samu_violencia'], gastoaluno: ['siope_indicadores'], atendsuas: ['suas_atendimentos'], armas: ['sinarm_armas'], acidentes: ['renaest_acidentes'], bairros: ['bairros_populacao'],
+const QUADROS = { denguebairros: ['dengue_bairros'], samu: ['sesau_samu_violencia'], gastoaluno: ['siope_indicadores'], atendsuas: ['suas_atendimentos'], armas: ['sinarm_armas'], acidentes: ['renaest_acidentes'], leiseca: ['lei_seca'], bairros: ['bairros_populacao'],
   ibge: ['alfabetizacao', 'ibge_perfil'], emendas: ['emendas'], siconfi: ['siconfi'], repasses: ['repasses_estado'],
   educacao: ['educacao_inep'], datasus: ['sih', 'sia', 'cnes', 'leitos', 'rx_hospitais', 'rx_estrutura', 'rx_producao', 'rx_evitaveis', 'rx_aps', 'rx_planos'],
   datasus2: ['sinan', 'pni', 'sim', 'sinasc', 'siscan', 'sisvan', 'rx_vida', 'rx_doencas', 'rx_cancer', 'boletins_sesau'], assistencia: ['cadunico'],

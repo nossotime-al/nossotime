@@ -137,6 +137,7 @@ const OFICIAIS: Record<string, { titulo: string; sub: string; quando: string }> 
   atendsuas: { titulo: 'Atendimentos de CRAS, CREAS e Centro POP', sub: 'Registro Mensal de Atendimentos do MDS, unidade por unidade', quando: 'uma vez por ano' },
   armas: { titulo: 'Armas registradas, furtadas e apreendidas', sub: 'SINARM, da Polícia Federal', quando: 'toda semana' },
   acidentes: { titulo: 'Acidentes de trânsito por bairro', sub: 'todas as vias, base nacional da Senatran (RENAEST)', quando: 'uma vez por mês' },
+  leiseca: { titulo: 'Lei Seca: testes e motoristas flagrados', sub: 'Operação Lei Seca, do Detran Alagoas', quando: 'toda semana' },
   bairros: { titulo: 'População por bairro', sub: 'Observatório da Cidade, da Prefeitura', quando: 'toda semana' },
 }
 const FONTES = [
@@ -237,6 +238,7 @@ const FONTES = [
   // Mapa da gestão (dono 20/12): acidentes nas rodovias federais (PRF, dados abertos)
   { id: 'rodovias', nome: 'Acidentes nas rodovias federais', icone: 'alerta', areas: ['transporte', 'seguranca-publica'], assunto: 'Mobilidade' },
   { id: 'acidentes', nome: 'Acidentes de trânsito por bairro', icone: 'alerta', areas: ['transporte', 'seguranca-publica'], assunto: 'Mobilidade' },
+  { id: 'leiseca', nome: 'Lei Seca: testes e motoristas flagrados', icone: 'alerta', areas: ['transporte', 'seguranca-publica'], assunto: 'Mobilidade' },
   // Mapa da gestão, Habitação e Saneamento (20/12): Censo 2022
   { id: 'favelas', nome: 'Favelas e comunidades urbanas', icone: 'equipe', areas: ['urbanismo', 'assistencia-social'], assunto: 'Habitação' },
   { id: 'moradia', nome: 'Moradia precária', icone: 'equipe', areas: ['urbanismo', 'assistencia-social'], assunto: 'Habitação' },
@@ -384,6 +386,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
     atendsuas: useNo<DadosOficiais>(`${base}/suas_atendimentos`),
     armas: useNo<DadosOficiais>(`${base}/sinarm_armas`),
     acidentes: useNo<DadosOficiais>(`${base}/renaest_acidentes`),
+    leiseca: useNo<DadosOficiais>(`${base}/lei_seca`),
     bairros: useNo<DadosOficiais>(`${base}/bairros_populacao`),
   }
   const paa = useNo<AgriculturaFamiliarDados>(`${base}/agricultura_familiar`)
