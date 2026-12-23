@@ -45,7 +45,7 @@ jobs:
         working-directory: functions
       - name: Rodar a análise
         working-directory: functions
-        run: node pente-fino-ia-rodar.js $ANALISE
+        run: node pente-fino-ia-rodar.js $ANALISE && { cat resultado.txt 2>/dev/null || true; }
         env:
           ANALISE: ${{ inputs.analise }}
           ANALISE_MODELOS: ${{ inputs.modelos }}

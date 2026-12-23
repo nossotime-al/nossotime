@@ -27,10 +27,12 @@ const SINAIS = {
   fechada: 'empresa com CNPJ fechado ou proibida de contratar',
   indenizacao: 'pago como indenização, restituição ou reconhecimento de dívida, ou seja, sem contrato valendo',
   exercicio_anterior: 'boa parte do que recebeu saiu como despesa de anos anteriores (serviço de outro ano, sem empenho na época certa)',
-  tipo_errado: 'o tipo de despesa não combina com o objeto do contrato ou com o ramo que o nome da empresa mostra (ex.: hospital pago como aluguel de imóvel, empresa privada paga como repasse a município)',
+  tipo_errado: 'o tipo de despesa não combina com o objeto do contrato ou com o ramo que o nome da empresa mostra (ex.: empresa privada paga como repasse a município)',
   fatiado_empresas: 'o mesmo serviço do mesmo órgão dividido entre várias empresas com valores parecidos',
 }
 const APOIO = new Set(['dono', 'domina', 'fim_de_ano', 'empresa'])
+/** Sinais que contam o mesmo problema valem um só na hora de virar grave (igual aos tipos de pente-fino-sinais.js). */
+const GRUPO = { sem_contrato: 'contrato', vencido: 'contrato', antes: 'contrato', acima: 'contrato', picado: 'picado', fatiado_empresas: 'picado', indenizacao: 'fora do ano', exercicio_anterior: 'fora do ano' }
 const MINIMO = 50e3
 const POR_LOTE = 40
 /** Despesa de anos anteriores só é sinal com R$ 500 mil ou mais e um quinto ou mais do que a empresa recebeu. */
@@ -138,7 +140,7 @@ Regras:
 - Hospital, clínica ou instituto que recebe todo mês valor parecido, dentro do contrato, é normal. Conta de consumo, seguro obrigatório, bolsa e diária também.
 - "contratos: nenhum encontrado" pode ser falha do portal: sozinho só vale com total acima de 1000.
 - Contrato com valor 0 não serve para dizer que pagou acima.
-- Despesa de anos anteriores é sinal quando passa de 500 mil e de 20% do que a empresa recebeu; olhe também se o tipo dela combina com a empresa.
+- Despesa de anos anteriores é sinal quando passa de 500 mil e de 20% do que a empresa recebeu. O subtipo dela (o que vem depois de ">") costuma vir trocado no portal: não use para tipo_errado.
 - Toda ficha com "sinais já calculados" ou com despesa de anos anteriores acima de 500 mil PRECISA de resposta: se você concluir que é normal, responda com nivel "normal", sinais [] e o motivo.
 - nivel "grave": 1 sinal muito forte (dobro do contrato, 10 vezes o normal, indenização alta e repetida, 5000 mil ou mais de anos anteriores que são metade do que recebeu) ou 2 sinais diferentes que mostram dinheiro saindo errado. Senão, "atencao".
 - motivo: até 2 frases simples, dizendo o fato com os números da ficha escritos como estão nela, em mil (ex.: "recebeu 5230,4 mil e os contratos somam 1200 mil"). Um alerta é um ponto para conferir, nunca acusação.
@@ -182,6 +184,7 @@ function conferirResposta(resposta, lote, meses) {
       : s === 'indenizacao' ? /indeniza|restitui|reconhecimento/.test(tipos)
       : s === 'exercicio_anterior' ? f.anterior >= ANTERIOR.valor && f.anterior >= ANTERIOR.parte * f.total
       : s === 'dono' ? /socio|dono/.test(calculados) : s === 'empresa' ? /capital|aberta/.test(calculados) : s === 'fechada' ? /fechad|baixad|inapt|proibid|punid/.test(calculados)
+      : s === 'tipo_errado' ? f.total - f.anterior >= 100e3
       : s === 'repetido' ? /mesmo valor/.test(calculados) : true))
     if (!sinais.length) { fora('sem sinal que se confirme'); continue }
     const nums = numerosDaFicha(f, meses), texto = String(c.motivo || '')
@@ -189,7 +192,7 @@ function conferirResposta(resposta, lote, meses) {
     if (!texto || citados.some((x) => !nums.some((y) => Math.abs(x - y) <= Math.max(0.6, y * 0.01)))) { fora('número que não está na ficha'); continue }
     const fortes = sinais.filter((s) => !APOIO.has(s))
     const gritante = (sinais.includes('acima') && f.total >= 2 * valor) || (sinais.includes('indenizacao') && f.total >= 1e6) || (sinais.includes('exercicio_anterior') && f.anterior >= 5e6 && f.anterior >= f.total / 2)
-    casos.push({ chave: f.chave, k: f.k, credor: f.credor, pasta: f.pasta, orgao: Object.entries(f.ugs).sort((a, b) => b[1] - a[1])[0][0], valor: Math.round(f.total), nivel: c.nivel === 'grave' && fortes.length && (gritante || sinais.length >= 2) ? 'grave' : 'atencao', sinais, motivo: curto(texto, 400), conferir: curto(c.conferir, 240) })
+    casos.push({ chave: f.chave, k: f.k, credor: f.credor, pasta: f.pasta, orgao: Object.entries(f.ugs).sort((a, b) => b[1] - a[1])[0][0], valor: Math.round(f.total), nivel: c.nivel === 'grave' && fortes.length && (gritante || new Set(sinais.map((s) => GRUPO[s] || s)).size >= 2) ? 'grave' : 'atencao', sinais, motivo: curto(texto, 400), conferir: curto(c.conferir, 240) })
   }
   return { casos, normais, descartados }
 }

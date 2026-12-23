@@ -1,7 +1,7 @@
 /*
  * Rodada da análise completa do pente-fino, pedida à mão (.github/workflows/pente-fino.yml, entrada "analise"). NÃO muda nada no app.
  *   node pente-fino-ia-rodar.js medir                 conta fichas e tokens (contar tokens é de graça)
- *   node pente-fino-ia-rodar.js rodar {inst} {area}   lê as fichas e mostra o resultado cifrado no registro
+ *   node pente-fino-ia-rodar.js rodar {inst} {area}   lê as fichas e guarda o resultado cifrado em resultado.txt
  * O repositório é público: no registro só saem contagens; os casos saem cifrados com a chave pública de quem pediu (analise-chave-publica.pem).
  */
 const fs = require('fs'), crypto = require('crypto'), admin = require('firebase-admin')
@@ -62,7 +62,8 @@ async function rodar(inst, area) {
   const d = await dados(inst), { fichas, meses, fora } = F.montarFichas(d, { area: area === 'tudo' ? null : area })
   console.log(`${d.contratos.length} contratos; nas fichas ${fichas.reduce((t, f) => t + f.contratos.length, 0)}`)
   const lotes = F.emLotes(fichas), saida = { anterior: fichas.reduce((t, f) => t + f.anterior, 0), total: fichas.reduce((t, f) => t + f.total, 0), inst, area, fora, fichas: fichas.length, modelos: {} }
-  for (const modelo of String(process.env.ANALISE_MODELOS || 'gemini-3.5-flash-lite').split(',')) {
+  for (const pedido of String(process.env.ANALISE_MODELOS || 'gemini-3.5-flash-lite').split(',')) {
+    const [modelo, pensar] = pedido.split(':')
     const t0 = Date.now(), casos = [], normais = [], desc = {}, falhas = []
     let reais = 0, ent = 0, sai = 0, i = 0
     const [pe, ps] = PRECOS[modelo]
@@ -71,7 +72,7 @@ async function rodar(inst, area) {
         const lote = lotes[i++]
         if (reais > TETO) { falhas.push('teto de gasto'); continue }
         try {
-          const j = await chamar(modelo, 'generateContent', { contents: [{ role: 'user', parts: [{ text: F.pedidoDoLote(lote, meses) }] }], generationConfig: { maxOutputTokens: 32000, responseMimeType: 'application/json' } })
+          const j = await chamar(modelo, 'generateContent', { contents: [{ role: 'user', parts: [{ text: F.pedidoDoLote(lote, meses) }] }], generationConfig: { maxOutputTokens: 32000, responseMimeType: 'application/json', ...(pensar ? { thinkingConfig: { thinkingLevel: pensar } } : {}) } })
           const u = j.usageMetadata || {}, e = u.promptTokenCount || 0, s = (u.candidatesTokenCount || 0) + (u.thoughtsTokenCount || 0)
           ent += e; sai += s; reais += (e * pe + s * ps) / 1e6 * DOLAR
           const r = F.conferirResposta(JSON.parse((j.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('')), lote, meses)
@@ -82,17 +83,17 @@ async function rodar(inst, area) {
     for (const c of casos) { const h = d.hoje.get(c.k); c.hoje = h ? { onde: [...h.onde], nivel: h.nivel } : null }
     const novos = casos.filter((c) => !c.hoje), g = (l) => l.filter((c) => c.nivel === 'grave').length
     const conta = {}; for (const c of casos) for (const s of c.sinais) conta[s] = (conta[s] || 0) + 1
-    console.log(`${modelo} ${inst} ${area}: ${fichas.length} fichas em ${lotes.length} lotes, ${Math.round((Date.now() - t0) / 1e3)} s, ${ent} tokens lidos, ${sai} escritos, R$ ${reais.toFixed(2)}; casos ${casos.length} (graves ${g(casos)}), novos ${novos.length} (graves ${g(novos)}); vistos e normais ${normais.length}; sinais ${JSON.stringify(conta)}; descartados ${JSON.stringify(desc)}; falhas ${falhas.length} ${[...new Set(falhas)].join(' | ')}`)
+    console.log(`${pedido} ${inst} ${area}: ${fichas.length} fichas em ${lotes.length} lotes, ${Math.round((Date.now() - t0) / 1e3)} s, ${ent} tokens lidos, ${sai} escritos, R$ ${reais.toFixed(2)}; casos ${casos.length} (graves ${g(casos)}), novos ${novos.length} (graves ${g(novos)}); vistos e normais ${normais.length}; sinais ${JSON.stringify(conta)}; descartados ${JSON.stringify(desc)}; falhas ${falhas.length} ${[...new Set(falhas)].join(' | ')}`)
     const vistos = new Set(casos.map((c) => c.k))
-    console.log(`${modelo}: casos que o filtro de hoje tem nestas fichas e a análise não marcou: ${fichas.filter((f) => d.hoje.has(f.k) && !vistos.has(f.k)).length} de ${fichas.filter((f) => d.hoje.has(f.k)).length} (graves de hoje ${fichas.filter((f) => d.hoje.get(f.k)?.nivel === 'grave' && !vistos.has(f.k)).length})`)
-    saida.modelos[modelo] = { casos, normais, reais, segundos: (Date.now() - t0) / 1e3 }
+    console.log(`${pedido}: casos que o filtro de hoje tem nestas fichas e a análise não marcou: ${fichas.filter((f) => d.hoje.has(f.k) && !vistos.has(f.k)).length} de ${fichas.filter((f) => d.hoje.has(f.k)).length} (graves de hoje ${fichas.filter((f) => d.hoje.get(f.k)?.nivel === 'grave' && !vistos.has(f.k)).length})`)
+    saida.modelos[pedido] = { casos, normais, reais, segundos: (Date.now() - t0) / 1e3 }
   }
   saida.textos = Object.fromEntries(fichas.map((f) => [f.chave, F.textoDaFicha(f, meses)]))
   saida.hoje = Object.fromEntries([...d.hoje].map(([k, h]) => [k, { onde: [...h.onde], nivel: h.nivel }]))
   const chave = crypto.randomBytes(32), iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', chave, iv)
   const corpo = Buffer.concat([c.update(require('zlib').gzipSync(JSON.stringify(saida))), c.final()])
   const kc = crypto.publicEncrypt({ key: fs.readFileSync(__dirname + '/analise-chave-publica.pem'), oaepHash: 'sha256' }, chave)
-  fs.writeSync(1, Buffer.concat([kc, iv, c.getAuthTag(), corpo]).toString('base64').replace(/.{1,8000}/g, (l) => `CIFRADO:${l}\n`))
+  fs.writeFileSync('resultado.txt', Buffer.concat([kc, iv, c.getAuthTag(), corpo]).toString('base64').replace(/.{1,8000}/g, (l) => `CIFRADO:${l}\n`))
 }
 
 const [, , modo, inst, area] = process.argv
