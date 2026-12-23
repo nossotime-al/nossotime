@@ -2415,10 +2415,10 @@ await import('../src/chamada/trava.mjs')
   const css = ler('src/barras.css'), app = ler('src/App.tsx'), main = ler('src/main.tsx')
   const donos = [':root[data-ap="aurora"]', ':root[data-ap="cockpit"]', ':root[data-ap="marca"]', 'html:root[data-tema-banco]']
   const nomes = ['f', 't', 's', 'l', 'peca', 'cima', 'on', 'on-t', 'ac', 'criar', 'criar-t']
-  const pecas = [1, 2, 3, 4, 5].flatMap((n) => [`--bar-${n}:`, `--bar-p${n}:`])
+  const pecas = [...[1, 2, 3, 4, 5, 6].map((n) => `--bar-${n}:`), '--bar-n-t:', '--bar-3-t:']
   trava('Duas barras: cada modelo e a cor escolhida têm todas as cores da barra do lado e do menu', donos.every((d) => { const r = css.split('\n').find((l) => l.startsWith(d + ' {')) ?? ''; return nomes.every((n) => r.includes(`--bar-${n}:`)) })
-    && pecas.every((n) => css.split(n).length === 3) // as cinco cores: uma vez para os modelos e uma para a cor escolhida
-    && /\.dock a:not\(\.dock-marca\) \{[^}]*background:var\(--bar-f\)[^}]*inset 6px 0 0 var\(--ponta\)/.test(css) && !/--bar-sombra:none/.test(css) && /\.menu-painel \{[^}]*background:var\(--bar-f\) !important/.test(css) && main.indexOf('./barras.css') > main.indexOf('./cartoes.css'))
+    && pecas.every((n) => css.split(n).length === 3) // as seis cores e as letras delas: uma vez para os modelos e uma para a cor escolhida
+    && /\.dock \{[^}]*background:var\(--bar-f\)/.test(css) && /\.dock a:not\(\.dock-marca\) \{[^}]*background:var\(--cor\)/.test(css) && /\.menu-item \{[^}]*background:var\(--cor\) !important/.test(css) && /\.menu-painel \{[^}]*background:var\(--bar-f\) !important/.test(css) && main.indexOf('./barras.css') > main.indexOf('./cartoes.css'))
   trava('Equipe online na barra do lado: "Ver quem" embaixo, nunca por cima do texto', /@container bloco-w \(max-width:300px\) \{[^\n]*\.eo-botao \{ flex-wrap:wrap[^\n]*\.eo-ver \{ flex:1 0 100%/.test(css))
   trava('Menu do topo: Suporte com ícone de linha, sem emoji', /<Icone n="suporte" t=\{20\} \/>Suporte</.test(app) && !/💬/.test(app) && /suporte: '/.test(ler('src/icones.tsx')))
 }
