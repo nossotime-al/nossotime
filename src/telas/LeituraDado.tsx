@@ -1,6 +1,6 @@
 import { NumerosEmOrbita } from './fone/Telas'
 import { useOrbita } from './fone/Orbita'
-import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { type CSSProperties, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { Icone } from '../icones'
 import { criarItem, escutarPessoasDe, perguntarAoDado, type RespostaDado, type SecretarioInst } from '../lib/dados'
@@ -220,7 +220,7 @@ const TOM: Record<EstadoCobranca, string> = { melhorou: 'bom', igual: 'atencao',
 const haDias = (dia: string) => { const d = Math.round((Date.parse(hojeAqui()) - Date.parse(dia)) / 864e5); return d <= 0 ? 'hoje' : d === 1 ? 'ontem' : `há ${d} dias` }
 
 /** Folha por cima da página: a pergunta sobre o dado inteiro e a cobrança nova em Minhas cobranças. */
-export function Folha({ titulo, sub, fechar, children }: { titulo: string; sub: string; fechar: () => void; children: React.ReactNode }) {
+export function Folha({ titulo, sub, fechar, children, inteira }: { titulo: string; sub: string; /** um número: abre na tela toda do computador, para entender o dado (dono 24/12 15h15) */ inteira?: boolean; fechar: () => void; children: React.ReactNode }) {
   const caixa = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const antes = document.activeElement as HTMLElement | null
@@ -232,7 +232,7 @@ export function Folha({ titulo, sub, fechar, children }: { titulo: string; sub: 
   }, [])
   return createPortal(
     <div className="cc-fundo ld-fundo" onClick={fechar}>
-      <div ref={caixa} className="cc-folha ld-folha" role="dialog" aria-modal="true" aria-label={titulo} tabIndex={-1} onClick={(e) => e.stopPropagation()}>
+      <div ref={caixa} className={'cc-folha ld-folha' + (inteira ? ' ld-inteira' : '')} role="dialog" aria-modal="true" aria-label={titulo} tabIndex={-1} onClick={(e) => e.stopPropagation()}>
         <div className="ld-f-cab"><button className="dp-bt ld-f-v" onClick={fechar}><Icone n="voltar" t={18} />Voltar</button><small>{sub}</small></div>
         <h2>{titulo}</h2>
         {children}
@@ -240,7 +240,27 @@ export function Folha({ titulo, sub, fechar, children }: { titulo: string; sub: 
     </div>, document.body)
 }
 export function FolhaNumero({ n, l, ctx, fechar, cobrando }: { n: NumeroLido; l: Leitura | null; ctx: Ctx; fechar: () => void; cobrando?: boolean }) {
-  return <Folha titulo={`${n.nome}: ${n.mostra}`} sub={ctx.nomeQuadro} fechar={fechar}><Explica n={n} l={l} ctx={ctx} cobrando={cobrando} /></Folha>
+  return <Folha titulo={`${n.nome}: ${n.mostra}`} sub={ctx.nomeQuadro} inteira fechar={fechar}><Explica n={n} l={l} ctx={ctx} cobrando={cobrando} /></Folha>
+}
+
+/**
+ * "Entender e cobrar" na tela toda (dono 24/12 15h15: "tem que abrir em tela cheia para você entender aquele dado"): só o número tocado, grande,
+ * com o caminho dele, a cobrança e a pergunta. A página inteira é outra coisa (15h17) e tem o botão dela.
+ */
+export function EntenderNumero({ linha, tom, frase, quadro, nomeQuadro, areaQuadro, area, quem, ir, destinos, outros, trocar }: { linha: Linha; tom: string; /** o que se sabe dele, quando a leitura não tem o rumo */ frase?: string; quadro: string; nomeQuadro: string; areaQuadro: string | null; area: string | null; quem: QuemUsa; ir: (h: string) => void; destinos?: Destinos; /** os outros números desta página */ outros: { k: string; nome: string; valor: string; tom: string }[]; trocar: (k: string) => void }) {
+  const l = useLeitura(quadro), n = acharNumero(l, linha)
+  return (
+    <div className="ld-foco">
+      <section className="ld-foco-n" aria-label={linha.nome}>
+        <strong className={'ld-foco-v t-' + (tom || 'neutro')} style={{ '--n': Math.max(4, linha.valor.length) } as CSSProperties}>{linha.valor || '·'}</strong>
+        <h2>{linha.nome}</h2>
+        {!n?.curta && frase && <p>{frase}</p>}
+        <small>{n?.fonte ?? l?.fonte ?? nomeQuadro}</small>
+      </section>
+      <section className="ld-foco-x" aria-label="Entender e cobrar"><Explica key={linha.secao + linha.nome} n={n} linha={linha} l={l} ctx={{ ...quem, quadro, nomeQuadro, areaQuadro, areaPedido: area, fonte: l?.fonte || nomeQuadro, ir, destinos }} /></section>
+      {outros.length > 0 && <nav className="ld-foco-o" aria-label="Outros números deste dado">{outros.slice(0, 6).map((o) => <button key={o.k} type="button" onClick={() => trocar(o.k)}><b className={'t-' + (o.tom || 'neutro')}>{o.valor}</b><span>{o.nome}</span></button>)}</nav>}
+    </div>
+  )
 }
 
 /** Botão do topo: pergunta sobre o dado inteiro. */

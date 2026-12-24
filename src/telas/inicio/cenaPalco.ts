@@ -101,6 +101,28 @@ export function posesDegrausB(l: BlocoMedido[], foco: number, a: Area): Pose[] {
   })
 }
 
+/** Cidade: os blocos são prédios na mesma rua, o maior no meio. */
+export function posesCidadeB(l: BlocoMedido[], foco: number, a: Area): Pose[] {
+  const alto = a.piso - a.topo, n = l.length, sp = 0.6 * a.u, wp = LARGURA * sp, vao = 14 * a.u, L = a.W - 80 * a.u, k = Math.min(n - 1, 4, Math.max(0, Math.floor((L - 470 * a.u) / (wp + vao)))), wf = Math.min(L - k * (wp + vao), LARGURA * 1.6 * a.u), esq = Math.floor(k / 2)
+  const x0 = (a.W - wf - k * (wp + vao)) / 2 + esq * (wp + vao)
+  return l.map((_, i) => {
+    if (i === foco) { const s = wf / LARGURA; return { x: x0 + wf / 2, y: (a.topo + a.piso) / 2, s, giro: 0, o: 1, alt: Math.floor(alto / s), z: 50 } }
+    const j = (i - foco - 1 + n) % n; if (j >= k) return some(a.W + wp, a.piso - 60, sp)
+    const h = alto * [0.78, 0.64, 0.56, 0.84][j], d = Math.floor(j / 2), x = j % 2 ? x0 - (wp + vao) * (d + 1) + wp / 2 : x0 + wf + vao + (wp + vao) * d + wp / 2
+    return { x, y: a.piso - h / 2, s: sp, giro: 0, o: 1, alt: Math.floor(h / sp), z: 10 }
+  })
+}
+/** Capa: a matéria principal numa coluna larga e as outras em colunas ao lado, todas começando na mesma linha. */
+export function posesCapaB(l: BlocoMedido[], foco: number, a: Area): Pose[] {
+  const topo = a.topo + 26 * a.u, alto = a.piso - topo, n = l.length, vao = 34 * a.u, L = a.W - 80 * a.u, k = Math.min(n - 1, 3, Math.max(0, Math.floor((L - 480 * a.u) / (300 * a.u)))), wf = k ? Math.min(L * [1, 0.56, 0.46, 0.4][k], LARGURA * 1.7 * a.u) : Math.min(L, LARGURA * 1.7 * a.u), w = k ? Math.min((L - wf - vao * k) / k, LARGURA * 1.1 * a.u) : 0
+  const x0 = 40 * a.u
+  return l.map((_, i) => {
+    if (i === foco) { const s = wf / LARGURA; return { x: x0 + wf / 2, y: topo + alto / 2, s, giro: 0, o: 1, alt: Math.floor(alto / s), z: 50 } }
+    const j = (i - foco - 1 + n) % n, s = (w || 200) / LARGURA; if (j >= k) return some(a.W + 300, topo + alto / 2, s)
+    return { x: x0 + wf + vao + (w + vao) * j + w / 2, y: topo + alto / 2, s, giro: 0, o: 1, alt: Math.floor(alto / s), z: 10 }
+  })
+}
+
 export type Ponto = [x: number, y: number, larg: number, o: number]
 export const N = 44
 /** Uma fita: k é o tamanho do desenho (o brilho é feito pequeno e borrado) */
@@ -159,7 +181,12 @@ export function criarCenaPalco(raiz: HTMLElement): CenaPalco {
       const y0 = mix(a.topo, a.piso, (i + 0.5) / ids.length), g = 13 * a.u
       return Array.from({ length: N }, (_, j) => { const t = j / (N - 1), x = mix(-20, a.W + 20, t), d = lim(1 - Math.abs(x - p.x) / (a.W * 0.3)); return [x, mix(y0, p.y, d * d * (3 - 2 * d)), g, 0.95] as Ponto })
     }
-    if (vista === 'degraus') {
+    if (vista === 'capa') {
+      // a régua da capa em cima da matéria principal, e um traço da cor em cima de cada chamada
+      const w = (LARGURA * p.s) / 2, y = p.y - (p.alt * p.s) / 2 - 15 * a.u
+      return Array.from({ length: N }, (_, j) => [no ? mix(40 * a.u, a.W - 40 * a.u, j / (N - 1)) : p.x - w + mix(0, 72 * a.u, j / (N - 1)), no ? y : y + 15 * a.u, 9 * a.u, p.o * 0.96] as Ponto)
+    }
+    if (vista === 'degraus' || vista === 'cidade') {
       // a borda de cima de cada bloco: a escada
       const w = (LARGURA * p.s) / 2, t = p.y - ((p.alt || hs[i]) * p.s) / 2
       return Array.from({ length: N }, (_, j) => [mix(p.x - w, p.x + w, j / (N - 1)), t, 13 * a.u, p.o] as Ponto)

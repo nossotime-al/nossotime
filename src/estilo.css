@@ -1170,6 +1170,12 @@ html.nt-protegido img { -webkit-user-drag:none }
 .volta-analise-bts button { display:inline-flex; align-items:center; gap:6px; min-height:36px; padding:6px 12px; border-radius:10px; border:1px solid var(--primario); background:var(--primario); color:var(--primario-t); font-weight:600; white-space:nowrap }
 .volta-analise-bts button.sec { background:transparent; color:var(--primario) }
 .volta-analise-bts button.x { background:transparent; color:inherit; border-color:transparent; padding:6px }
+/* fora do formulário e do comando (painel, sala, chat), a volta ao Pente-fino flutua embaixo, só o botão, sem empurrar a tela */
+html body .volta-analise.volta-analise.solta.solta { padding:6px 8px; border:1px solid var(--acento); position:fixed; z-index:70; left:50%; translate:-50% 0; bottom:calc(20px + env(safe-area-inset-bottom)); width:max-content; max-width:calc(100vw - 24px); margin:0; flex-wrap:nowrap; background:var(--janela, var(--cartao)); color:var(--texto); box-shadow:0 10px 34px color-mix(in srgb, var(--texto) 28%, transparent) }
+html body .volta-analise.volta-analise.solta.solta.na-sala { z-index:101 }
+.volta-analise.solta > :is(span, svg) { display:none }
+html body .volta-analise.solta::before, html body .volta-analise.solta::after { display:none !important } .volta-analise.solta .volta-analise-bts { flex-wrap:nowrap }
+@media (max-width:699px) { html body .volta-analise.volta-analise.solta.solta { bottom:calc(92px + env(safe-area-inset-bottom)) } }
 
 /* Dono 21/12: o "Tela cheia" do painel saiu da contagem e foi para os botões do topo (cheia-slot), longe do sino.
    Os botões do topo nunca encolhem nem ficam por baixo da contagem; a contagem se aperta em degraus (data-aperto, MesaEditavel). */

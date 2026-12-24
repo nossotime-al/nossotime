@@ -5,6 +5,7 @@ import { db, ORG } from '../lib/firebase'
 import { atrasado, fechado, nomeFormato, numeros, quando, type Item } from '../lib/modelo'
 import { chaveFixado, desafixar, fixar, useMeuPainel, type Fixado, type TipoFixado } from '../lib/meuPainel'
 import { abrirFolha, linhaDoItem, type LinhaF } from './Folha'
+import { LINHAS_NO_CARTAO, nomeNoCartao, useCartaoLimpo } from '../lib/cartaoLimpo'
 import { pedirSenha } from './PedirSenha'
 import { senhaDoPainel, useUsoDoPainel } from '../lib/senhaPainel'
 import { LINK_CHAMADOS, SITE_CAMPO } from '../lib/sites'
@@ -138,20 +139,21 @@ export const IconeFixado = ({ tipo }: { tipo: TipoFixado }) => <svg viewBox="0 0
 /** O bloco de um item adicionado, no painel. Tocar em qualquer parte abre o detalhe (mesmo vazio). */
 export function CartaoFixado({ f }: { f: Fixado }) {
   const v = useVista(f)
+  const limpo = useCartaoLimpo(), max = limpo ? LINHAS_NO_CARTAO : 5
   const tudo = () => abrirLista(v.titulo, v.sub, v.linhas, v.carregando ? 'Carregando…' : v.vazio, v.atalho)
   return (
-    <div className="fx">
+    <div className="fx" onClick={(e) => { e.stopPropagation(); tudo() }}>
       {v.numeros.length > 0 && <div className="fx-nums">{v.numeros.map((n) => (
         <button key={n.rotulo} className={'fx-num ' + (n.cor ?? '')} onClick={(e) => { e.stopPropagation(); abrirLista(`${v.titulo} · ${n.rotulo}`, v.sub, n.linhas, n.vazio, v.atalho) }}><b>{n.valor}</b><span>{n.rotulo}</span></button>
       ))}</div>}
       <div className="fx-lin">
-        {v.linhas.slice(0, 5).map((l, k) => (
+        {v.linhas.slice(0, max).map((l, k) => (
           <button key={k} className="fx-l" style={{ '--tt': l.cor ?? 'var(--acento)' } as CSSProperties} onClick={(e) => { e.stopPropagation(); if (l.item) abrirFolha({ tipo: 'item', item: l.item }); else if (l.ver) l.ver(); else if (l.fora) window.open(l.fora, '_blank', 'noopener'); else tudo() }}>
-            <em style={{ background: l.cor ?? 'var(--acento)' }} /><span><b>{l.t}</b>{l.s && <small>{l.s}</small>}</span>
+            <em style={{ background: l.cor ?? 'var(--acento)' }} /><span><b>{limpo ? nomeNoCartao(l.t) : l.t}</b>{l.s && !limpo && <small>{l.s}</small>}</span>
           </button>
         ))}
         {!v.linhas.length && <button className="fx-vazio" onClick={(e) => { e.stopPropagation(); tudo() }}>{v.carregando ? 'Carregando…' : v.semAcesso ? 'Sem leitura liberada para você.' : v.vazio}<small>Toque para abrir</small></button>}
-        {v.linhas.length > 5 && <button className="quieto mini" onClick={(e) => { e.stopPropagation(); tudo() }}>Ver todos ({v.linhas.length})</button>}
+        {v.linhas.length > max && <button className={limpo ? 'bk-tudo' : 'quieto mini'} onClick={(e) => { e.stopPropagation(); tudo() }}>{limpo ? 'Ver tudo' : 'Ver todos'} ({v.linhas.length})</button>}
       </div>
     </div>
   )

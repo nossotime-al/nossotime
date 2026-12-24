@@ -26,7 +26,7 @@
   html[data-cara=numeros] .ini .cd-assuntos button { border-radius:0; background:none; box-shadow:inset 0 calc(var(--u) * 5px) 0 var(--a); padding:calc(var(--u) * 9px) calc(var(--u) * 10px) 0 0; display:flex; align-items:baseline; flex-direction:row-reverse; gap:.35em } html[data-cara=numeros] .ini .cd-assuntos button i { margin:0; font-size:1.5em; letter-spacing:-.05em; color:var(--texto) }
 
   /* ---------- a escolha do dado, na tela toda ---------- */
-  html[data-estilo=novo] .dp-folha.guarda { background:var(--en-2) }
+  html[data-estilo=novo] .dp-folha.guarda { background:var(--desenho), var(--chao); background-attachment:fixed } .dp-folha.entender > .dp-folha-cab { background:none } html[data-estilo=novo] .dp-folha.guarda:not(.escolhe, .entender) > .dp-folha-cab { background:color-mix(in srgb, var(--en-2) 96%, transparent); margin-inline:calc(-1 * clamp(20px, 3.4vw, 72px)); padding-inline:clamp(20px, 3.4vw, 72px) }
   .dp-folha.guarda.escolhe { width:100%; padding:0 40px 32px } .dp-folha.guarda.escolhe.on { left:0; box-shadow:none } html[data-estilo=novo][data-ap] .dp-folha.guarda.escolhe { background:var(--desenho), var(--chao) }
   .escolhe .dp-folha-cab { padding:20px 0 14px; background:none; position:static } .escolhe .dp-folha-cab > b { font-size:clamp(32px, 3.4vw, 60px); line-height:1.05; letter-spacing:-.045em }
   .ed-assuntos { display:flex; flex-wrap:wrap; gap:6px 24px; margin-bottom:26px } .ed-assuntos button { display:inline-flex; align-items:baseline; gap:.4em; min-height:36px; padding:6px 0; border:0; border-radius:0; background:none; box-shadow:none; color:color-mix(in srgb, var(--texto) 82%, var(--fundo)); font-size:16px }

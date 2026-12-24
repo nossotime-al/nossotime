@@ -1,10 +1,11 @@
 /*
  * A barra de cima dos Dados públicos com a cara de cada estilo (dono 24/12 14h46: "ela tem que se adaptar ao layout que tá").
- * Os botões são os mesmos, na mesma ordem; aqui só muda o desenho. Vale nos sete estilos de tela cheia:
+ * Os botões são os mesmos, na mesma ordem; aqui só muda o desenho. Vale nos nove estilos de tela cheia:
  *  - Nascente: sem faixa, as ações sobre a linha do horizonte.      - História: estações na linha do tempo, uma em cima e outra embaixo.
  *  - Números: só letra, sublinhada pelas linhas do estilo.          - Origem: caixas ligadas por uma fita.
  *  - Mural: ladrilhos encaixados de ponta a ponta.                  - Órbita: um círculo para cada ação.
- *  - Degraus: colunas que descem, uma mais curta que a outra.
+ *  - Degraus: colunas que descem, uma mais curta que a outra.       - Cidade: um prédio para cada ação, na mesma rua.
+ *  - Capa: o cabeçalho de um jornal, com as seções em colunas.
  * O Cockpit e o celular ficam como sempre foram. Cores só pelas variáveis, para as Cores do app valerem.
  */
 @media (min-width:700px) {
@@ -86,5 +87,29 @@
     & .dp-cab-t { --d:1; flex:9 1 170px; padding:13px 14px 0 } & button { flex-direction:column; justify-content:flex-start; gap:5px; padding:9px 10px 0; flex:1 1 auto; max-width:180px; text-align:center }
     & .ai-selo { --d:2; --c:var(--b2) } & .g { --d:3; --c:var(--b2) } & .dp-cab-acoes > button { --c:var(--b3); --d:4 } & .dp-cab-acoes > :nth-child(2) { --d:5; --c:var(--b1) } & .dp-cab-acoes > :nth-child(3) { --d:6 } & .dp-cab-acoes > :nth-child(4) { --d:7; --c:var(--b1) } & .dp-cab-acoes > :nth-child(5) { --d:7.6; --c:var(--b4); flex-direction:row; flex-basis:180px }
     & .dp-cab-acoes > :nth-child(6) { --d:8 } & .dp-cab-acoes > :nth-child(n+7) { --d:8.6; --c:var(--b1) }
+  }
+  /* Cidade: cada ação é um prédio da rua, com a luz do térreo acesa */
+  html[data-cara=cidade]:not([data-fone]) .dp-tela.dp-toda .dp-cab { align-items:flex-end; gap:6px; height:98px; box-sizing:border-box; padding:0 var(--dp-m) 4px;
+    &::after { content:''; position:absolute; left:0; right:0; bottom:0; height:4px; background:var(--b1) }
+    & .dp-cab-t { flex:3 1 170px; align-self:stretch; display:flex; align-items:center }
+    & button { --d:0; --c:var(--b1); box-sizing:border-box; flex:0 1 auto; flex-direction:column; justify-content:flex-start; gap:4px; height:calc(88px - var(--d) * 5px); min-height:0; padding:7px 9px 0; border-top:5px solid var(--c); font-size:13px; background:color-mix(in srgb, var(--c) 15%, var(--chao)) }
+    & button::before { content:''; order:9; width:100%; height:9px; margin-top:auto; margin-bottom:4px; background:var(--c); mask:var(--janelas) 0 0 / 80px auto; opacity:.9 } & button:disabled::before { opacity:.25 }
+    & .ai-selo { --c:var(--b2); --d:0 } & .g { --c:var(--b2); --d:1.6 } & .dp-cab-acoes > button { --c:var(--b3); --d:.6 } & .dp-cab-acoes > :nth-child(2n) { --c:var(--b1); --d:2 } & .dp-cab-acoes > :nth-child(3n) { --d:1.1 } & .dp-plano { --d:0 !important } & .dp-voltar, & .dp-sair { --c:var(--b4) !important; --d:2.4 }
+    & .ai-selo .ai-selo-nova { position:absolute; left:auto; right:8px; top:8px }
+  }
+  /* Capa: o cabeçalho do jornal, o nome grande e as seções em colunas, cada uma com o seu traço */
+  html[data-cara=capa]:not([data-fone]) .dp-tela.dp-toda .dp-cab { align-items:stretch; padding:14px var(--dp-m) 12px;
+    & .dp-cab-t { align-self:center; padding-left:16px } & .dp-cab-t b { font-size:30px; font-weight:800; letter-spacing:-.05em; line-height:1 }
+    & button { --c:var(--b1); flex-direction:column; align-items:flex-start; justify-content:flex-start; gap:8px; min-height:58px; padding:0 10px 0 12px; border-left:1.5px solid var(--en-borda); font-size:14.5px; font-weight:700; letter-spacing:-.015em; text-align:left }
+    & button::before { content:''; flex:none; width:28px; height:6px; background:var(--c) } & button:disabled::before { opacity:.4 } & button:not(.dp-voltar, .dp-sair) > .ic, & .ai-selo-ic { display:none }
+    & .dp-voltar, & .dp-sair { --c:var(--b4) } & .dp-voltar { border-left:0; padding-left:0 } & :is(.dp-voltar, .dp-sair) > .ic { display:none } & .ai-botoes button { --c:var(--b2) } & .dp-cab-acoes > button { --c:var(--b3) } & .dp-cab-acoes > :nth-child(2n) { --c:var(--b1) }
+    & .ai-selo .ai-selo-nova { position:absolute; left:46px; right:auto; top:-2px }
+  }
+  @media (max-width:1200px) {
+    html[data-cara=capa]:not([data-fone]) .dp-tela.dp-toda .dp-cab { & button { padding-inline:9px 7px; gap:6px } & button > .ic { display:none } & :is(.dp-plano, .ld-b-hoje) > .ic { display:block !important } & .dp-cab-t b { font-size:23px } }
+  }
+  @media (max-width:960px) {
+    html[data-cara=capa]:not([data-fone]) .dp-tela.dp-toda .dp-cab { & button { padding-inline:7px 4px } & button > .ic, & :is(.dp-voltar, .dp-sair, .ini-bt-layout, .ld-perguntar) > .ic { display:block !important } }
+    html[data-cara=cidade]:not([data-fone]) .dp-tela.dp-toda .dp-cab { gap:4px }
   }
 }

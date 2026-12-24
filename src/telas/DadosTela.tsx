@@ -12,7 +12,7 @@ import { dispositivoAgora, useDispositivo } from '../lib/bloqueio'
 import { useLayoutDados } from '../lib/layoutInicio'
 import { AlertasDaCena, BotaoLayoutDados, CenaDados, lidoDe, useNumerosDaPagina, type ItemCena } from './inicio/CenaDados'
 import { CabecaCtx, type ItemAberto } from './CabecaDado'
-import { BotaoPerguntar, LinhasQueAbrem, MetaDaLinha, PrecisaDeVoce, vigiaDoDado, type QuemUsa } from './LeituraDado'
+import { BotaoPerguntar, EntenderNumero, LinhasQueAbrem, MetaDaLinha, PrecisaDeVoce, vigiaDoDado, type QuemUsa } from './LeituraDado'
 import { BotaoVigiar, type Vigia } from './NaCentral'
 import { entrarCheia } from '../lib/telaCheia'
 import { ordenarDados } from '../lib/ordemDados'
@@ -649,12 +649,14 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
   const fonteAtual = FONTES.find((f) => f.id === atual)
   const doTopo = { quadro: quadroLido, nomeQuadro: nomeSaude || nomeFonte, areaQuadro: (fonteAtual && 'areas' in fonteAtual ? fonteAtual.areas[0] : null) as string | null, area, quem: { ...quem, areaDoOrgao }, ir,
     destinos: { pagina: atual, indicadores: () => indicadoresDeMeta(dadosMetas).filter((i) => daPasta(i, area)) } }
-  // dono 24/12: o dado em cena, na pegada da Central. A página inteira continua aqui, guardada ao lado, e abre no número tocado
+  // dono 24/12: o dado em cena, na pegada da Central. A página inteira continua aqui, guardada ao lado, e abre na tela toda, no número tocado
   const layout = useLayoutDados(), noCelular = useDispositivo() === 'celular'
   const podeCena = !noCelular && (lista || atual !== 'metas'), vista = layout !== 'pagina' && podeCena ? layout : null
   const chaveCena = lista ? 'lista' : `${quadroLido}|${itemFederal?.nome ?? ''}`
   const [folha, setFolha] = useState(''), folhaRef = useRef<HTMLDivElement>(null)
-  useEffect(() => setFolha(''), [chaveCena])
+  // "Entender e cobrar" é só o número tocado; "Página inteira" é a página toda (dono 24/12 15h17). As duas ocupam a tela inteira
+  const [entender, setEntender] = useState<string | null>(null), entenderRef = useRef<HTMLDivElement>(null)
+  useEffect(() => { setFolha(''); setEntender(null) }, [chaveCena])
   const leitura = useLeitura(quadroLido), escritos = useNumerosDaPagina(quadroRef, chaveCena, Boolean(vista) && !lista, () => setFolha('1'))
   const resumo = useResumo(area), precisa = useMemo(() => (lista ? (resumo ?? []).filter((i) => FONTES.some((f) => f.id === i.pagina && vePara(f, area))).slice(0, 8) : []), [lista, resumo, area])
   const leiturasLista = useLeituras(precisa.map((i) => i.quadro))
@@ -688,12 +690,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
     const n = escritos?.find((x) => x.k === i.k)
     if (!n) return
     if (n.leva) { n.el.click(); return }
-    setFolha('1')
-    setTimeout(() => {
-      const e = n.el.matches('[data-toca], button') ? n.el : n.el.closest<HTMLElement>('[data-toca]') ?? n.el.querySelector<HTMLElement>('[data-toca]')
-      if (e && !e.dataset.aberta) e.click()
-      setTimeout(() => (n.el.isConnected ? n.el : e)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 120)
-    }, 60)
+    setEntender(n.k)
   }
   // fecha também a explicação aberta: senão ela iria vazia para o relatório
   const fecharFolha = () => { quadroRef.current?.querySelector<HTMLElement>('[data-aberta]')?.click(); setFolha('') }
@@ -703,6 +700,13 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('[role=dialog]')) fecharFolha() }
     addEventListener('keydown', k); return () => removeEventListener('keydown', k)
   }, [folha, emCena])
+  const emFoco = emCena && !lista && entender ? itensCena.find((x) => x.k === entender) : undefined, focado = emFoco && escritos?.find((x) => x.k === emFoco.k)
+  useEffect(() => {
+    if (!focado) return
+    entenderRef.current?.focus({ preventScroll: true }); entenderRef.current?.scrollTo(0, 0)
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('[role=dialog]')) setEntender(null) }
+    addEventListener('keydown', k); return () => removeEventListener('keydown', k)
+  }, [focado?.k])
   const daFolha = lista && folha && folha !== 'todos' ? fontesDaLista.filter((f) => 'assunto' in f && f.assunto === folha) : fontesDaLista
   const assuntos = [...new Set(fontesDaLista.flatMap((f) => ('assunto' in f && f.assunto ? [f.assunto as string] : [])))]
   const quantos = (x: string) => fontesDaLista.filter((f) => 'assunto' in f && f.assunto === x).length
@@ -727,7 +731,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
     <CabecaCtx.Provider value={cabeca}>
     <div className={'dp-tela dp-toda dp-unica' + (emCena ? ' em-cena' : '')} data-gestao={lugar?.tipo} data-lugar={lugar?.nome}>
       <header className="dp-cab">
-        <button className="dp-bt dp-voltar" onClick={emCena && folha ? fecharFolha : aberto ? aberto.voltar : voltar} title={aberto ? `Voltar para ${nomeFonte}` : 'Voltar'}><Icone n="voltar" t={19} /><span>Voltar</span></button>
+        <button className="dp-bt dp-voltar" onClick={focado ? () => setEntender(null) : emCena && folha ? fecharFolha : aberto ? aberto.voltar : voltar} title={aberto ? `Voltar para ${nomeFonte}` : 'Voltar'}><Icone n="voltar" t={19} /><span>Voltar</span></button>
         <div className="dp-cab-t dp-cab-unica"><div className="dp-cab-tx"><b>{aberto ? nomeCurto(aberto.nome) : lista ? 'Dados públicos' : nomeFonte}<Ajuda chave="dados" /></b><span>{aberto ? `${nomeFonte} · ` : ''}{local}</span></div></div>
         {/* dono 16/12: "todo painel tem que ter análise, mesmo que os números sejam fixos": Metas e a página da Saúde também.
             Dono 22/12: a análise é um botão só, no topo (antes era uma faixa que repetia a mesma informação do botão).
@@ -749,11 +753,14 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
       {atualizando && <p className="dp-atualizando" role="status">{atualizando}</p>}
       {lista && !emCena && <PrecisaDeVoce area={area} podeVer={(p) => FONTES.some((f) => f.id === p && vePara(f, area))} abrir={abrirDaLista} ir={temCentral(quem.eu) ? ir : undefined} total={fontesDaLista.length}>{grade}</PrecisaDeVoce>}
       {!aberto && !emCena && avisos}
-      {emCena && vista && <CenaDados vista={vista} itens={itensCena} chave={chaveCena} coberta={Boolean(folha)} agir={agir} aoFocar={(k) => { emDestaque.current = k }}
+      {emCena && vista && <CenaDados vista={vista} itens={itensCena} chave={chaveCena} coberta={Boolean(folha || focado)} agir={agir} aoFocar={(k) => { emDestaque.current = k }}
         titulo={lista && resumo ? (todosEmCena ? 'Todos os dados, por assunto' : 'Precisa de você hoje') : undefined}
         extra={(i) => { const p = lista && temCentral(quem.eu) ? precisa.find((x) => 'p:' + x.quadro === i.k) : null; return lista ? p && <MetaDaLinha i={p} classe="ini-bt" ir={ir} /> : <>{temCentral(quem.eu) && atual !== 'metas' && lerNumero(i.valor) != null && <LevarParaCentral classe="ini-bt" meta={() => metaDe(i.k)} fonte={{ id: atual, nome: i.nome }} resumo={i.valor} origem={nomeFonte} ir={ir} />}{temCentral(quem.eu) && ((v) => v && <BotaoVigiar classe="ini-bt" v={v} />)(vigiaDe(i.k))}<button type="button" className="ini-bt" onClick={() => setFolha('1')}>Página inteira</button></> }}
         pe={lista ? <nav className="cd-assuntos" aria-label="Dados por assunto">{assuntos.map((x) => <button key={x} type="button" onClick={() => setFolha(x)}>{x}<i>{quantos(x)}</i></button>)}<button type="button" onClick={() => setFolha('todos')}>Todos<i>{fontesDaLista.length}</i></button></nav> : !aberto && avisos ? <AlertasDaCena>{avisos}</AlertasDaCena> : undefined} />}
-      {emCena && folha && <button type="button" className="dp-folha-veu" aria-label="Fechar a página" onClick={fecharFolha} />}
+      {focado && emFoco && <div ref={entenderRef} tabIndex={-1} className="dp-folha guarda on entender" role="region" aria-label={`Entender e cobrar: ${emFoco.nome}`}>
+        <header className="dp-folha-cab"><b>Entender e cobrar</b><span><button type="button" className="ini-bt" onClick={() => { setEntender(null); setFolha('1') }}><Icone n="documento" t={18} />Página inteira</button><button type="button" className="ini-bt" onClick={() => setEntender(null)}><Icone n="fechar" t={18} />Fechar</button></span></header>
+        <EntenderNumero linha={{ nome: focado.nome, valor: focado.valor, detalhe: focado.detalhe, secao: focado.secao }} tom={emFoco.tom} frase={emFoco.lido?.frase || focado.detalhe} {...doTopo} outros={itensCena.filter((x) => x.k !== emFoco.k && !escritos?.find((y) => y.k === x.k)?.leva)} trocar={setEntender} />
+      </div>}
       {lista && emCena && <div ref={folhaRef} tabIndex={-1} className={'dp-folha guarda escolhe' + (folha ? ' on' : '')} inert={!folha}>{cabFolha}
         <nav className="ed-assuntos" aria-label="Assuntos">{[...assuntos, 'todos'].map((x) => <button key={x} type="button" className={x === folha ? 'on' : ''} aria-pressed={x === folha} onClick={() => setFolha(x)}><b>{x === 'todos' ? 'Todos' : x}</b><i>{x === 'todos' ? fontesDaLista.length : quantos(x)}</i></button>)}</nav>{grade}</div>}
       {!lista && <><div ref={folhaRef} tabIndex={emCena ? -1 : undefined} className={'dp-folha' + (emCena ? ' guarda' : '') + (folha ? ' on' : '')} inert={emCena && !folha}>{cabFolha}<div ref={quadroRef} className="dp-conteudo">

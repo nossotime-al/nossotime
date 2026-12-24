@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useContext, useEffect, useState, type ReactNode } from 'react'
 import { numBR } from '../../lib/numero'
 import { onValue, ref } from 'firebase/database'
 import { db, INST } from '../../lib/firebase'
@@ -13,12 +13,14 @@ import { abrirFilme, filmeDaVistoria, filmeDoFormulario, type Cena, type VisitaC
 import { modeloDe, type ModeloFormulario, type Resposta } from '../../lib/formulariosCatalogo'
 import { useAgora, useBanco, useDosOrgaos, useIndicador, useMesAtras, type ItemOrg } from './dados'
 import { PerguntarIA } from './ia'
+import { Inteiro, Toca, useAbre, type LinhaAberta } from './Abrir'
+import { LINHAS_NO_CARTAO, nomeCalmo, nomeNoCartao, semAcento, useCartaoLimpo } from '../../lib/cartaoLimpo'
 
 /*
  * B3-10: os 54 cartões do banco do painel. Cada cartão devolve a frente, o verso (detalhe) e, quando tem,
  * o número principal, o anterior (seta), a série (mini gráfico) e a meta (selo). Os efeitos usam isso.
  */
-export type Saida = { corpo: ReactNode; verso?: ReactNode; valor?: number; anterior?: number; serie?: number[]; meta?: { atual: number; alvo: number }; alerta?: boolean }
+export type Saida = { corpo: ReactNode; verso?: ReactNode; /** só no cartão aberto: o que ele não mostra fechado */ mais?: ReactNode; valor?: number; anterior?: number; serie?: number[]; meta?: { atual: number; alvo: number }; alerta?: boolean }
 
 const DIA = 864e5
 const hoje0 = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime() }
@@ -41,32 +43,57 @@ const LIM = 5
 /* ---------------- peças visuais ---------------- */
 /** Número comprido ("R$ 612 mi") entra menor nos estilos em que o número fica dentro de um anel ou de um painel. */
 const tamanho = (v: ReactNode) => { const n = typeof v === 'string' || typeof v === 'number' ? String(v).length : 0; return n > 5 ? 'g' : n > 4 ? 'm' : undefined }
-/** f = o que abre ao tocar no número (as fotos das vistorias). Sem f, é só o número, como sempre foi. */
-export function Nums({ l }: { l: { v: ReactNode; r: string; c?: string; f?: () => void }[] }) {
-  return <div className="bk-nums">{l.map((x, k) => <div key={k} className={'bk-num ' + (x.c ?? '')} data-n={tamanho(x.v)} title={x.f && 'Ver as fotos'} {...toque(x.f)}><b>{x.v}</b><span>{x.r}</span></div>)}</div>
+/** f = o que abre ao tocar no número (as fotos das vistorias). Sem f, abre o que ele é (q) e o que está por trás dele (l). */
+export type Num = { v: ReactNode; r: string; c?: string; f?: () => void; q?: string; l?: LinhaAberta[]; vazio?: string }
+export function Nums({ l }: { l: Num[] }) {
+  const abre = useAbre()
+  const abrir = (x: Num) => x.f ?? (abre && (() => abre({ v: x.v, t: x.r, c: x.c, q: x.q, l: x.l, vazio: x.vazio })))
+  return <div className="bk-nums">{l.map((x, k) => <div key={k} className={'bk-num ' + (x.c ?? '')} data-n={tamanho(x.v)} title={x.f && 'Ver as fotos'} {...toque(abrir(x))}><b>{x.v}</b><span>{x.r}</span></div>)}</div>
 }
-export function Lista({ l, vazio, abrir, acesa }: { l: { t: string; s?: string; d?: string; c?: string; id?: string; org?: string; /** o que esta linha abre (as fotos da vistoria) */ f?: () => void }[]; vazio: string; abrir?: (x: { id?: string; org?: string }) => void; /** linhas que sempre foram botão ficam acesas; as que só ganharam as fotos guardam a cara de antes */ acesa?: boolean }) {
-  const [mais, setMais] = useState(false)
+export function Lista(p: PropsLista) { return useContext(Inteiro) ? <ListaInteira {...p} /> : <Linhas {...p} /> }
+type PropsLista = { l: LinhaAberta[]; vazio: string; abrir?: (x: { id?: string; org?: string }) => void; /** linhas que sempre foram botão ficam acesas; as que só ganharam o toque guardam a cara de antes */ acesa?: boolean; /** o que a lista é, no "Ver tudo" */ nome?: string }
+function Linhas({ l, vazio, abrir, acesa, nome }: PropsLista) {
+  const [mais, setMais] = useState(false), limpo = useCartaoLimpo(), inteiro = useContext(Inteiro), abre = useAbre()
   if (!l.length) return <p className="bk-vazio">{vazio}</p>
-  const v = l.slice(0, mais ? 10 : LIM)
+  const curta = limpo && !inteiro, v = inteiro ? l.slice(0, 500) : l.slice(0, curta ? LINHAS_NO_CARTAO : mais ? 10 : LIM)
+  const doToque = (x: LinhaAberta) => x.f ?? (abrir && x.id ? () => abrir(x) : abre && (() => abre({ v: x.d, t: x.t, s: x.s, c: x.c, q: x.q, l: x.l })))
   return <>
-    <div className="bk-lista">{v.map((x, k) => (
-      <button key={k} type="button" className={'bk-li ' + (x.c ?? '') + (x.f && !acesa ? ' bk-calma' : '')} disabled={!x.f && (!abrir || !x.id)} onClick={() => (x.f ? x.f() : abrir?.(x))}>
-        <i /><span><b>{x.t}</b>{x.s && <small>{x.s}</small>}</span>{x.d && <em>{x.d}</em>}
-      </button>))}</div>
-    {l.length > LIM && <button type="button" className="bk-mais" onClick={() => setMais(!mais)}>{mais ? 'Mostrar menos' : `Ver mais (${Math.min(l.length, 10) - LIM})`}</button>}
-    {mais && l.length > 10 && <p className="bk-dica">E mais {l.length - 10}.</p>}
+    <div className="bk-lista">{v.map((x, k) => { const f = doToque(x); return (
+      <button key={k} type="button" className={'bk-li ' + (x.c ?? '') + (acesa || (!x.f && abrir && x.id) ? '' : ' bk-calma')} disabled={!f} title={curta ? x.t : undefined} onClick={f}>
+        <i />{inteiro && x.n && <u>{x.n}</u>}<span><b>{curta ? nomeNoCartao(x.t) : limpo ? nomeCalmo(x.t) : x.t}</b>{x.s && !curta && <small>{x.s}</small>}</span>{x.d && <em>{x.d}</em>}
+      </button>) })}</div>
+    {!inteiro && l.length > v.length && curta && <button type="button" className="bk-tudo" onClick={() => abre?.({ v: l.length, t: nome ?? 'Ver tudo', l })}>Ver tudo ({l.length})</button>}
+    {!inteiro && !curta && l.length > LIM && <button type="button" className="bk-mais" onClick={() => setMais(!mais)}>{mais ? 'Mostrar menos' : `Ver mais (${Math.min(l.length, 10) - LIM})`}</button>}
+    {!inteiro && !curta && mais && l.length > 10 && <p className="bk-dica">E mais {l.length - 10}.</p>}
   </>
 }
-export function Barras({ l, cor = 'azul', rotulos = true }: { l: { r: string; v: number; f?: () => void }[]; cor?: string; rotulos?: boolean }) {
-  const m = Math.max(1, ...l.map((x) => x.v))
-  return <div className={'bk-barras ' + cor}>{l.map((x, k) => <div key={k} title={`${x.r}: ${x.v}`} {...toque(x.f)}><i style={{ height: `${Math.max(3, (x.v / m) * 100)}%` }}><span>{x.v || ''}</span></i>{rotulos && <small>{x.r}</small>}</div>)}</div>
+/** A lista que fica atrás de um número, no cartão aberto. */
+export const listaAberta = (l: LinhaAberta[], vazio: string) => <ListaInteira acesa l={l} vazio={vazio} />
+const NOTAS: Record<string, string> = { 'Péssima': 'Péssimas', Regular: 'Regulares', Boa: 'Boas' }
+/** A lista inteira tem número e busca; a de unidades por situação conta cada situação do 1 em diante (dono 24/12 15h12). */
+function ListaInteira({ l, vazio, abrir }: PropsLista) {
+  const [busca, setBusca] = useState('')
+  if (!l.length) return <p className="bk-vazio">{vazio}</p>
+  const porNota = l.every((x) => x.d && NOTAS[x.d]), n = new Map<string, number>()
+  const com = l.map((x) => { const g = porNota ? x.d! : ''; n.set(g, (n.get(g) ?? 0) + 1); return { ...x, n: /^\d+º /.test(x.t) ? undefined : n.get(g) } })
+  const v = busca.trim() ? com.filter((x) => semAcento(`${x.t} ${x.s ?? ''}`).includes(semAcento(busca.trim()))) : com
+  const partes = porNota ? Object.keys(NOTAS).map((g) => ({ g, l: v.filter((x) => x.d === g) })).filter((x) => x.l.length) : [{ g: '', l: v }]
+  return <>
+    {l.length > 6 && <input type="search" className="abre-busca" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar pelo nome" aria-label="Buscar pelo nome" />}
+    {!v.length && <p className="bk-vazio">Nada com esse nome.</p>}
+    {partes.map((p) => <div key={p.g} className="abre-parte">{p.g && <h3 className={p.l[0].c}>{NOTAS[p.g]} <span>{p.l.length}</span></h3>}{p.l.length > 0 && <Linhas acesa vazio="" abrir={abrir} l={p.l} />}</div>)}
+  </>
 }
-export function Anel({ p, t, cor = 'azul' }: { p: number; t?: string; cor?: string }) {
-  return <div className={'bk-anel ' + cor} style={{ ['--p' as string]: Math.max(0, Math.min(100, p)) }}><b>{Math.round(p)}%</b>{t && <small>{t}</small>}</div>
+export function Barras({ l, cor = 'azul', rotulos = true }: { l: { r: string; v: number; f?: () => void; /** o nome inteiro */ t?: string; q?: string; l?: LinhaAberta[] }[]; cor?: string; rotulos?: boolean }) {
+  const m = Math.max(1, ...l.map((x) => x.v)), abre = useAbre()
+  return <div className={'bk-barras ' + cor}>{l.map((x, k) => <div key={k} title={`${x.t ?? x.r}: ${x.v}`} {...toque(x.f ?? (abre && (() => abre({ v: n0(x.v), t: x.t ?? x.r, c: cor, q: x.q, l: x.l }))))}><i style={{ height: `${Math.max(3, (x.v / m) * 100)}%` }}><span>{x.v || ''}</span></i>{rotulos && <small>{x.r}</small>}</div>)}</div>
 }
-export function Barra({ p, alvo, t }: { p: number; alvo?: number; t: string }) {
-  return <div className="bk-meta" data-t={alvo == null || p >= alvo ? 'verde' : p >= alvo * 0.8 ? 'ouro' : 'verm'}><div><i style={{ width: `${Math.min(100, Math.max(0, p))}%` }} />{alvo != null && <u style={{ left: `${Math.min(100, alvo)}%` }} />}</div><p><b>{numBR(p, { maximumFractionDigits: 1 })}%</b> {t}</p></div>
+export function Anel({ p, t, cor = 'azul', q, l }: { p: number; t?: string; cor?: string; q?: string; l?: LinhaAberta[] }) {
+  return <Toca p={{ v: `${Math.round(p)}%`, t: t ?? '', c: cor, q, l }} className={'bk-anel ' + cor} style={{ ['--p' as string]: Math.max(0, Math.min(100, p)) }}><b>{Math.round(p)}%</b>{t && <small>{t}</small>}</Toca>
+}
+export function Barra({ p, alvo, t, q, l }: { p: number; alvo?: number; t: string; q?: string; l?: LinhaAberta[] }) {
+  const cor = alvo == null || p >= alvo ? 'verde' : p >= alvo * 0.8 ? 'ouro' : 'verm', v = `${numBR(p, { maximumFractionDigits: 1 })}%`, abre = useAbre()
+  return <div className="bk-meta" data-t={cor} {...toque(abre && (() => abre({ v, t, c: cor, q, l })))}><div><i style={{ width: `${Math.min(100, Math.max(0, p))}%` }} />{alvo != null && <u style={{ left: `${Math.min(100, alvo)}%` }} />}</div><p><b>{v}</b> {t}</p></div>
 }
 const Frase = ({ children }: { children: ReactNode }) => <p className="bk-frase">{children}</p>
 export const Aguarda = ({ t = 'Os dados aparecem aqui depois da primeira coleta automática.' }: { t?: string }) => <p className="bk-vazio">{t}</p>
@@ -83,22 +110,25 @@ function useComandos() {
 }
 const abrirItem = (ir: (h: string) => void) => (x: { id?: string; org?: string }) => { if (x.id) ir(x.org && x.org !== '' ? `#item/${x.id}` : `#item/${x.id}`) }
 
+/** Os comandos que estão atrás de um número: tocar num deles abre o comando. */
+const linhasDe = (l: Item[], ir: (h: string) => void): LinhaAberta[] => [...l].sort((a, b) => a.prazo - b.prazo).map((i) => ({ t: i.titulo, s: quem(i), d: i.status === 'resolvido' ? `feito em ${dia(fimEm(i))}` : atrasado(i) ? 'atrasado' : dia(i.prazo), c: i.status === 'resolvido' ? (noPrazo(i) ? 'verde' : 'ouro') : atrasado(i) ? 'verm' : 'azul', id: i.id, f: () => ir('#item/' + i.id) }))
+
 /* ---------------- Comandos e equipe ---------------- */
 function Termometro(): Saida {
-  const { atual, anterior, taxa, m, its } = useComandos()
+  const { atual, anterior, taxa, m, its, ir } = useComandos()
   const p = taxa(atual), a = taxa(anterior)
   const serie = Array.from({ length: 30 }, (_, k) => { const fim = Date.now() - (29 - k) * DIA; const l = its.filter((i) => i.prazo < fim && i.prazo >= fim - 30 * DIA && (fechado(i) || i.prazo < fim)); return taxa(l) })
   return {
-    corpo: <><Anel p={p} t={`no prazo em ${m.nome}`} cor={p >= 80 ? 'verde' : p >= 60 ? 'ouro' : 'verm'} /><p className="bk-dica">{atual.length} comandos com prazo no mês · mês anterior: {a}%</p></>,
-    verso: <Nums l={[{ v: atual.filter(noPrazo).length, r: 'no prazo', c: 'verde' }, { v: atual.filter((i) => i.status === 'resolvido' && !noPrazo(i)).length, r: 'com atraso', c: 'ouro' }, { v: atual.filter((i) => !fechado(i)).length, r: 'vencidos', c: 'verm' }]} />,
+    corpo: <><Anel p={p} t={`no prazo em ${m.nome}`} cor={p >= 80 ? 'verde' : p >= 60 ? 'ouro' : 'verm'} q={`De ${atual.length} comandos com prazo em ${m.nome}, ${atual.filter(noPrazo).length} foram entregues no prazo. No mês anterior foram ${a}%.`} l={linhasDe(atual, ir)} /><p className="bk-dica">{atual.length} comandos com prazo no mês · mês anterior: {a}%</p></>,
+    verso: <Nums l={[{ v: atual.filter(noPrazo).length, r: 'no prazo', c: 'verde', l: linhasDe(atual.filter(noPrazo), ir) }, { v: atual.filter((i) => i.status === 'resolvido' && !noPrazo(i)).length, r: 'com atraso', c: 'ouro', l: linhasDe(atual.filter((i) => i.status === 'resolvido' && !noPrazo(i)), ir) }, { v: atual.filter((i) => !fechado(i)).length, r: 'vencidos', c: 'verm', l: linhasDe(atual.filter((i) => !fechado(i)), ir) }]} />,
     valor: p, anterior: a, serie, meta: { atual: p, alvo: 90 },
   }
 }
 function Placar(): Saida {
-  const { its } = useComandos()
+  const { its, ir } = useComandos()
   const h = hoje0()
-  const abertos = its.filter((i) => i.criado_em >= h).length, fechados = its.filter((i) => i.status === 'resolvido' && fimEm(i) >= h).length, atr = its.filter((i) => atrasado(i)).length
-  return { corpo: <Nums l={[{ v: abertos, r: 'abertos hoje', c: 'azul' }, { v: fechados, r: 'fechados hoje', c: 'verde' }, { v: atr, r: 'atrasados', c: 'verm' }]} />, valor: fechados, alerta: atr > 0 }
+  const abertos = its.filter((i) => i.criado_em >= h), fechados = its.filter((i) => i.status === 'resolvido' && fimEm(i) >= h), atr = its.filter((i) => atrasado(i))
+  return { corpo: <Nums l={[{ v: abertos.length, r: 'abertos hoje', c: 'azul', q: 'Comandos criados hoje.', l: linhasDe(abertos, ir), vazio: 'Nenhum comando criado hoje.' }, { v: fechados.length, r: 'fechados hoje', c: 'verde', q: 'Comandos que a equipe entregou hoje.', l: linhasDe(fechados, ir), vazio: 'Nenhuma entrega hoje ainda.' }, { v: atr.length, r: 'atrasados', c: 'verm', q: 'Comandos que passaram do prazo e ainda não foram entregues.', l: linhasDe(atr, ir), vazio: 'Nada atrasado.' }]} />, valor: fechados.length, alerta: atr.length > 0 }
 }
 function Contagem(): Saida {
   const { its, ir } = useComandos()
@@ -106,25 +136,26 @@ function Contagem(): Saida {
   const l = its.filter((i) => !fechado(i) && i.prazo >= agora).sort((a, b) => a.prazo - b.prazo)
   return { corpo: <Lista abrir={abrirItem(ir)} vazio="Nenhum prazo pela frente." l={l.map((i) => ({ t: curto(i.titulo), s: quem(i), d: falta(i.prazo - agora), c: i.prazo - agora < DIA ? 'verm' : i.prazo - agora < 3 * DIA ? 'ouro' : 'azul', id: i.id }))} /> }
 }
+const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado']
 function Calor(): Saida {
-  const { its } = useComandos()
+  const { its, ir } = useComandos()
   const desde = Date.now() - 30 * DIA
-  const g = Array.from({ length: 7 }, () => Array(6).fill(0) as number[])
-  for (const i of its) { const t = fimEm(i); if (i.status !== 'resolvido' || t < desde) continue; const d = new Date(t); const h = d.getHours(); if (h < 7 || h >= 19) continue; g[d.getDay()][Math.floor((h - 7) / 2)]++ }
-  const max = Math.max(1, ...g.flat())
+  const g = Array.from({ length: 7 }, () => Array.from({ length: 6 }, () => [] as Item[]))
+  for (const i of its) { const t = fimEm(i); if (i.status !== 'resolvido' || t < desde) continue; const d = new Date(t); const h = d.getHours(); if (h < 7 || h >= 19) continue; g[d.getDay()][Math.floor((h - 7) / 2)].push(i) }
+  const max = Math.max(1, ...g.flat().map((x) => x.length))
   const dias = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
-  return { corpo: <div className="bk-calor"><span /> {['7h', '9h', '11h', '13h', '15h', '17h'].map((x) => <small key={x}>{x}</small>)}{g.map((l, d) => <div key={d} className="bk-calor-l"><small>{dias[d]}</small>{l.map((v, k) => <i key={k} title={`${dias[d]} ${7 + k * 2}h: ${v}`} style={{ opacity: 0.12 + (v / max) * 0.88 }} />)}</div>)}</div> }
+  return { corpo: <div className="bk-calor"><span /> {['7h', '9h', '11h', '13h', '15h', '17h'].map((x) => <small key={x}>{x}</small>)}{g.map((l, d) => <div key={d} className="bk-calor-l"><small>{dias[d]}</small>{l.map((v, k) => <Toca como="i" key={k} title={`${dias[d]} ${7 + k * 2}h: ${v.length}`} style={{ opacity: 0.12 + (v.length / max) * 0.88 }} p={{ v: v.length, t: `${v.length === 1 ? 'entrega' : 'entregas'} ${d === 0 || d === 6 ? 'no' : 'na'} ${DIAS[d]}, das ${7 + k * 2}h às ${9 + k * 2}h`, q: 'Comandos entregues neste dia e horário nos últimos 30 dias.', l: linhasDe(v, ir), vazio: 'Nenhuma entrega neste horário.' }} />)}</div>)}</div> }
 }
 function Sobrecarga(): Saida {
-  const { its, todosMembros } = useComandos()
+  const { its, todosMembros, ir } = useComandos()
   const c = new Map<string, number>()
   for (const i of its) if (!fechado(i)) for (const u of respIds(i)) c.set(u, (c.get(u) ?? 0) + 1)
   const med = c.size ? [...c.values()].reduce((a, b) => a + b, 0) / c.size : 0
-  const l = [...c].filter(([, n]) => n > med && n > 1).sort((a, b) => b[1] - a[1]).map(([u, n]) => { const m = todosMembros.find((x) => x.id === u); return { t: m?.nome ?? 'Pessoa', s: m?.setor_nome ?? (m as { org_nome?: string } | undefined)?.org_nome, d: `${n} abertos`, c: n > med * 1.8 ? 'verm' : 'ouro' } })
+  const l = [...c].filter(([, n]) => n > med && n > 1).sort((a, b) => b[1] - a[1]).map(([u, n]) => { const m = todosMembros.find((x) => x.id === u); return { t: m?.nome ?? 'Pessoa', s: m?.setor_nome ?? (m as { org_nome?: string } | undefined)?.org_nome, d: `${n} abertos`, c: n > med * 1.8 ? 'verm' : 'ouro', q: `A média da equipe é de ${numBR(med, { maximumFractionDigits: 1 })} comandos abertos por pessoa.`, l: linhasDe(its.filter((i) => !fechado(i) && respIds(i).includes(u)), ir) } })
   return { corpo: <><Lista vazio="Ninguém acima da média agora." l={l} /><p className="bk-dica">Média da equipe: {numBR(med, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} abertos por pessoa</p></>, alerta: l.length > 0 }
 }
 function Sumiu(): Saida {
-  const { its, todosMembros, online, eu } = useComandos()
+  const { its, todosMembros, online, eu, ir } = useComandos()
   const ult = new Map<string, number>()
   for (const i of its) {
     for (const r of Object.values(i.registros ?? {})) ult.set(r.uid, Math.max(ult.get(r.uid) ?? 0, r.em))
@@ -132,7 +163,7 @@ function Sumiu(): Saida {
   }
   const lim = Date.now() - 3 * DIA
   const l = todosMembros.filter((m) => m.id !== eu.id && !online.has(m.id) && (ult.get(m.id) ?? 0) < lim && respIds as unknown && its.some((i) => !fechado(i) && respIds(i).includes(m.id)))
-    .map((m) => ({ t: m.nome, s: m.setor_nome, d: ult.get(m.id) ? `desde ${dia(ult.get(m.id)!)}` : 'sem ação', c: 'ouro' }))
+    .map((m) => ({ t: m.nome, s: m.setor_nome, d: ult.get(m.id) ? `desde ${dia(ult.get(m.id)!)}` : 'sem ação', c: 'ouro', q: 'Está com comando aberto e não registra nada há 3 dias ou mais.', l: linhasDe(its.filter((i) => !fechado(i) && respIds(i).includes(m.id)), ir) }))
   return { corpo: <Lista vazio="Todo mundo com comando aberto se mexeu nos últimos 3 dias." l={l} />, alerta: l.length > 0 }
 }
 function Ciencia(): Saida {
@@ -148,21 +179,21 @@ function Cobrancas(): Saida {
   return { corpo: <Lista abrir={abrirItem(ir)} vazio="Todas as suas cobranças já foram vistas." l={l.map(({ i, c, faltam }) => ({ t: curto(i.titulo), s: `${faltam.length} sem ver`, d: `há ${falta(agora - c.em)}`, c: agora - c.em > 2 * 36e5 ? 'verm' : 'ouro', id: i.id }))} />, alerta: l.length > 0 }
 }
 function Gargalos(): Saida {
-  const { its, todosMembros } = useComandos()
-  const c = new Map<string, number>()
-  for (const i of its) if (atrasado(i)) { const u = respIds(i)[0]; const m = todosMembros.find((x) => x.id === u); const k = (m as { org_nome?: string } | undefined)?.org_nome && !m?.setor_nome ? (m as { org_nome?: string }).org_nome! : m?.setor_nome ?? 'Sem setor'; c.set(k, (c.get(k) ?? 0) + 1) }
-  const l = [...c].sort((a, b) => b[1] - a[1]).slice(0, 6)
-  return { corpo: l.length ? <Barras cor="laranja" l={l.map(([r, v]) => ({ r: curto(r, 14), v }))} /> : <p className="bk-vazio">Nenhum comando atrasado agora.</p>, alerta: l.length > 0 }
+  const { its, todosMembros, ir } = useComandos()
+  const c = new Map<string, Item[]>()
+  for (const i of its) if (atrasado(i)) { const u = respIds(i)[0]; const m = todosMembros.find((x) => x.id === u); const k = (m as { org_nome?: string } | undefined)?.org_nome && !m?.setor_nome ? (m as { org_nome?: string }).org_nome! : m?.setor_nome ?? 'Sem setor'; c.set(k, [...(c.get(k) ?? []), i]) }
+  const l = [...c].sort((a, b) => b[1].length - a[1].length).slice(0, 6)
+  return { corpo: l.length ? <Barras cor="laranja" l={l.map(([r, v]) => ({ r: curto(r, 14), t: r, v: v.length, q: 'Comandos atrasados neste setor.', l: linhasDe(v, ir) }))} /> : <p className="bk-vazio">Nenhum comando atrasado agora.</p>, alerta: l.length > 0 }
 }
 function Linha(): Saida {
-  const { its, m } = useComandos()
+  const { its, m, ir } = useComandos()
   const dias = Math.min(31, Math.ceil((Math.min(Date.now(), m.fim) - m.ini) / DIA))
-  const l = Array.from({ length: dias }, (_, k) => ({ r: String(k + 1), v: its.filter((i) => i.status === 'resolvido' && fimEm(i) >= m.ini + k * DIA && fimEm(i) < m.ini + (k + 1) * DIA).length }))
+  const l = Array.from({ length: dias }, (_, k) => { const x = its.filter((i) => i.status === 'resolvido' && fimEm(i) >= m.ini + k * DIA && fimEm(i) < m.ini + (k + 1) * DIA); return { r: String(k + 1), t: `${x.length === 1 ? 'entrega' : 'entregas'} em ${k + 1} de ${m.nome}`, v: x.length, q: 'Comandos entregues neste dia.', l: linhasDe(x, ir) } })
   const tot = l.reduce((a, b) => a + b.v, 0)
   return { corpo: <><Barras l={l} rotulos={false} /><p className="bk-dica">{tot} entregas em {m.nome}</p></>, valor: tot, serie: l.map((x) => x.v) }
 }
 function Destaque(): Saida {
-  const { its, todosMembros } = useComandos()
+  const { its, todosMembros, ir } = useComandos()
   const desde = Date.now() - 7 * DIA
   const p = new Map<string, number>(), s = new Map<string, number>()
   for (const i of its) if (noPrazo(i) && fimEm(i) >= desde) for (const u of respIds(i).slice(0, 1)) { p.set(u, (p.get(u) ?? 0) + 1); const m = todosMembros.find((x) => x.id === u); if (m?.setor_nome) s.set(m.setor_nome, (s.get(m.setor_nome) ?? 0) + 1) }
@@ -170,7 +201,7 @@ function Destaque(): Saida {
   const [sn, sv] = [...s].sort((a, b) => b[1] - a[1])[0] ?? []
   const m = todosMembros.find((x) => x.id === pu)
   if (!pu) return { corpo: <p className="bk-vazio">Ainda ninguém entregou no prazo nesta semana.</p> }
-  return { corpo: <div className="bk-destaque"><i>{(m?.nome ?? '?').split(' ').map((x) => x[0]).slice(0, 2).join('')}</i><p><b>{m?.nome}</b><small>{pn} entregas no prazo em 7 dias</small>{sn && <small>Setor destaque: <b>{sn}</b> ({sv})</small>}</p></div>, valor: pn }
+  return { corpo: <div className="bk-destaque"><i>{(m?.nome ?? '?').split(' ').map((x) => x[0]).slice(0, 2).join('')}</i><p><b>{m?.nome}</b><small>{pn} entregas no prazo em 7 dias</small>{sn && <small>Setor destaque: <b>{sn}</b> ({sv})</small>}</p></div>, mais: <Lista vazio="" l={linhasDe(its.filter((i) => noPrazo(i) && fimEm(i) >= desde && respIds(i)[0] === pu), ir)} />, valor: pn }
 }
 function Previsao(): Saida {
   const { its } = useComandos()
@@ -242,9 +273,12 @@ function SemVistoria(): Saida {
   const dias = (u: { org: string; _id: string }) => { const v = ultima(u); return v ? (Date.now() - new Date(v.inspected_on + 'T12:00:00').getTime()) / DIA : Infinity }
   const d = us.map((u) => ({ u, d: dias(u) }))
   const l = d.filter((x) => x.d > 30).sort((a, b) => b.d - a.d)
+  const linhas = (y: typeof l): LinhaAberta[] => y.map((x) => ({ t: x.u.name ?? 'Unidade', s: x.u.org_nome, d: x.d === Infinity ? 'nunca' : `${Math.round(x.d)} dias`, c: 'verm', f: ultima(x.u) && (() => ver('Última vistoria', l.flatMap((y) => ultima(y.u) ?? []), { v: ultima(x.u) })) }))
+  const faixaD = (de: number, ate: number) => l.filter((x) => x.d > de && x.d <= ate)
+  const num = (y: typeof l, r: string, c: string, q: string): Num => ({ v: y.length, r, c, q, l: linhas(y), vazio: 'Nenhuma unidade nesta faixa.' })
   return {
-    corpo: <><Nums l={[{ v: d.filter((x) => x.d > 30 && x.d <= 60).length, r: '+30 dias', c: 'ouro' }, { v: d.filter((x) => x.d > 60 && x.d <= 90).length, r: '+60 dias', c: 'laranja' }, { v: d.filter((x) => x.d > 90).length, r: '+90 dias ou nunca', c: 'verm' }]} /></>,
-    verso: <Lista vazio="Todas visitadas no último mês." l={l.map((x) => ({ t: x.u.name ?? 'Unidade', s: x.u.org_nome, d: x.d === Infinity ? 'nunca' : `${Math.round(x.d)} dias`, c: 'verm', f: ultima(x.u) && (() => ver('Última vistoria', l.flatMap((y) => ultima(y.u) ?? []), { v: ultima(x.u) })) }))} />,
+    corpo: <Nums l={[num(faixaD(30, 60), '+30 dias', 'ouro', 'Unidades sem vistoria há mais de 30 dias.'), num(faixaD(60, 90), '+60 dias', 'laranja', 'Unidades sem vistoria há mais de 60 dias.'), num(faixaD(90, Infinity), '+90 dias ou nunca', 'verm', 'Unidades sem vistoria há mais de 90 dias, ou que nunca tiveram uma.')]} />,
+    verso: <Lista vazio="Todas visitadas no último mês." l={linhas(l)} />,
     alerta: d.some((x) => x.d > 90),
   }
 }
@@ -253,7 +287,7 @@ function Reincidentes(): Saida {
   const cs = useChamados()
   if (!cs) return { corpo: <Aguarda t="Carregando os chamados…" /> }
   const l = cs.filter((c) => Object.keys(c.reincidencias ?? {}).length).sort((a, b) => Object.keys(b.reincidencias ?? {}).length - Object.keys(a.reincidencias ?? {}).length)
-  return { corpo: <Lista vazio="Nenhum chamado voltou a acontecer." l={l.map((c) => ({ t: `${c.categoria_problema ?? 'Problema'} · ${c.unidade_nome}`, s: c.ambiente, d: `${1 + Object.keys(c.reincidencias ?? {}).length}ª vez`, c: 'verm' }))} />, alerta: l.length > 0 }
+  return { corpo: <Lista vazio="Nenhum chamado voltou a acontecer." l={l.map((c) => ({ t: `${c.categoria_problema ?? 'Problema'} · ${c.unidade_nome}`, s: c.ambiente, d: `${1 + Object.keys(c.reincidencias ?? {}).length}ª vez`, c: 'verm', q: 'O mesmo problema voltou a acontecer nesta unidade.', l: Object.values(c.reincidencias ?? {}).map((r, k) => ({ t: `${k + 2}ª vez`, s: typeof (r as { em?: number })?.em === 'number' ? `em ${dia((r as { em: number }).em)}` : undefined, c: 'verm' })) }))} />, alerta: l.length > 0 }
 }
 function AntesDepois(): Saida {
   const cs = useChamados()
@@ -268,10 +302,10 @@ function AntesDepois(): Saida {
 function Conserto(): Saida {
   const cs = useChamados()
   if (!cs) return { corpo: <Aguarda t="Carregando os chamados…" /> }
-  const g = new Map<string, number[]>()
-  for (const c of cs) if (c.status === 'resolvido' && c.resolvido_em && c.aberto_em) { const k = c.categoria_problema ?? 'Outros'; g.set(k, [...(g.get(k) ?? []), (c.resolvido_em - c.aberto_em) / DIA]) }
-  const l = [...g].map(([k, v]) => ({ k, m: v.reduce((a, b) => a + b, 0) / v.length, n: v.length })).sort((a, b) => b.m - a.m)
-  return { corpo: <Lista vazio="Ainda não há chamados resolvidos." l={l.map((x) => ({ t: x.k, s: `${x.n} resolvidos`, d: `${numBR(x.m, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} dias`, c: x.m > 10 ? 'verm' : x.m > 5 ? 'ouro' : 'verde' }))} /> }
+  const g = new Map<string, Ch[]>(), levou = (c: Ch) => (c.resolvido_em! - c.aberto_em!) / DIA
+  for (const c of cs) if (c.status === 'resolvido' && c.resolvido_em && c.aberto_em) { const k = c.categoria_problema ?? 'Outros'; g.set(k, [...(g.get(k) ?? []), c]) }
+  const l = [...g].map(([k, v]) => ({ k, v, m: v.reduce((a, b) => a + levou(b), 0) / v.length, n: v.length })).sort((a, b) => b.m - a.m)
+  return { corpo: <Lista vazio="Ainda não há chamados resolvidos." l={l.map((x) => ({ t: x.k, s: `${x.n} resolvidos`, d: `${numBR(x.m, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} dias`, c: x.m > 10 ? 'verm' : x.m > 5 ? 'ouro' : 'verde', q: 'Tempo médio entre abrir e resolver um chamado deste tipo.', l: x.v.map((c) => ({ t: c.unidade_nome, s: c.ambiente, d: `${numBR(levou(c), { maximumFractionDigits: 1 })} dias`, c: levou(c) > 10 ? 'verm' : levou(c) > 5 ? 'ouro' : 'verde' })) }))} /> }
 }
 function EmCampo(): Saida {
   const { vs, nome, ver } = useVistorias()
@@ -280,7 +314,7 @@ function EmCampo(): Saida {
   const l = vs.filter((v) => v.inspected_on === h)
   const pessoas = new Map<string, string[]>()
   for (const v of l) pessoas.set(v.inspector ?? 'Vistoriador', [...(pessoas.get(v.inspector ?? 'Vistoriador') ?? []), nome(v)])
-  return { corpo: <><Nums l={[{ v: pessoas.size, r: 'na rua hoje', c: 'azul' }, { v: l.length, r: 'vistorias hoje', c: 'verde', f: l.length ? () => ver('Vistorias de hoje', l) : undefined }]} /><Lista vazio="Nenhuma vistoria hoje ainda." l={[...pessoas].map(([p, u]) => ({ t: p, s: u.slice(0, 2).join(', '), d: `${u.length}`, c: 'azul', f: () => ver(`${p} em campo hoje`, l.filter((v) => (v.inspector ?? 'Vistoriador') === p)) }))} /></> }
+  return { corpo: <><Nums l={[{ v: pessoas.size, r: 'na rua hoje', c: 'azul', q: 'Pessoas que fizeram vistoria hoje.' }, { v: l.length, r: 'vistorias hoje', c: 'verde', q: 'Vistorias feitas hoje.', f: l.length ? () => ver('Vistorias de hoje', l) : undefined }]} /><Lista vazio="Nenhuma vistoria hoje ainda." l={[...pessoas].map(([p, u]) => ({ t: p, s: u.slice(0, 2).join(', '), d: `${u.length}`, c: 'azul', f: () => ver(`${p} em campo hoje`, l.filter((v) => (v.inspector ?? 'Vistoriador') === p)) }))} /></> }
 }
 function Formularios(): Saida {
   const rs = useDosOrgaos<Record<string, { em: number; entrada?: { fora?: boolean } }>>('formularios_respostas')
@@ -307,16 +341,18 @@ type Rep = { anos?: number[]; por_ano?: Record<string, { total: number }>; munic
 type Emd = { total?: { empenhado: number; pago: number }; areas?: Record<string, { nome: string; empenhado: number; pago: number }> }
 type Sinan = { acima?: string[]; doencas?: Record<string, { nome: string; acima?: boolean; total_ano?: number; media_ano_anterior?: number | null }> }
 type ForaDaMedia = { fora_da_media?: string[]; causas_acima?: string[]; acima?: string[] }
+const Q_VACINA = 'Cobertura de vacinação no ano: de cada 100 pessoas que deviam tomar as vacinas, quantas tomaram. A meta é 95%.'
+const qMinimo = (area: string, p: number, alvo: number) => `De cada R$ 100 de impostos e transferências, ${numBR(p, { style: 'currency', currency: 'BRL' })} foram para a ${area}. A lei manda aplicar pelo menos R$ ${alvo}.`
 function MetaReal(): Saida {
   const { area } = useBanco()
   const pn = useIndicador<Pni>('pni'), sc = useIndicador<Minimos>('siconfi')
-  const l: { t: string; p: number; alvo: number }[] = []
-  if (pn && (area == null || area === 'saude')) l.push({ t: 'Vacinação (meta 95%)', p: pn.valor, alvo: 95 })
-  if (sc?.minimos?.saude && (area == null || area === 'saude')) l.push({ t: 'Saúde: aplicado (mínimo 15%)', p: sc.minimos.saude.aplicado, alvo: 15 })
-  if (sc?.minimos?.educacao && (area == null || area === 'educacao')) l.push({ t: 'Educação: aplicado (mínimo 25%)', p: sc.minimos.educacao.aplicado, alvo: 25 })
+  const l: { t: string; p: number; alvo: number; q: string }[] = []
+  if (pn && (area == null || area === 'saude')) l.push({ t: 'Vacinação (meta 95%)', p: pn.valor, alvo: 95, q: Q_VACINA })
+  if (sc?.minimos?.saude && (area == null || area === 'saude')) l.push({ t: 'Saúde: aplicado (mínimo 15%)', p: sc.minimos.saude.aplicado, alvo: 15, q: qMinimo('saúde', sc.minimos.saude.aplicado, 15) })
+  if (sc?.minimos?.educacao && (area == null || area === 'educacao')) l.push({ t: 'Educação: aplicado (mínimo 25%)', p: sc.minimos.educacao.aplicado, alvo: 25, q: qMinimo('educação', sc.minimos.educacao.aplicado, 25) })
   if (!l.length) return { corpo: <Aguarda /> }
   const ok = l.filter((x) => x.p >= x.alvo).length
-  return { corpo: <>{l.map((x) => <Barra key={x.t} p={x.p} alvo={x.alvo} t={x.t} />)}</>, meta: { atual: ok, alvo: l.length }, alerta: ok < l.length }
+  return { corpo: <>{l.map((x) => <Barra key={x.t} p={x.p} alvo={x.alvo} t={x.t} q={x.q} />)}</>, meta: { atual: ok, alvo: l.length }, alerta: ok < l.length }
 }
 function Vizinhos(): Saida {
   const r = useIndicador<Rep>('repasses_estado'), lg = useIndicador<{ nome?: string }>('lugar')
@@ -326,7 +362,7 @@ function Vizinhos(): Saida {
   const eu = (lg?.nome ?? '').toLowerCase().split(' (')[0]
   const meu = l.findIndex((x) => x.municipio.toLowerCase().includes(eu) && eu)
   const vis = [...l.slice(0, 4), ...(meu >= 4 ? [l[meu]] : [])]
-  return { corpo: <><Barras cor="ouro" l={vis.map((x) => ({ r: curto(x.municipio, 11), v: Math.round(x.total / 1e6) }))} /><p className="bk-dica">Repasses do Estado em milhões de reais{meu >= 0 ? ` · ${lg?.nome} está em ${meu + 1}º de ${l.length}` : ''}</p></> }
+  return { corpo: <><Barras cor="ouro" l={vis.map((x) => ({ r: curto(x.municipio, 11), t: `milhões de reais para ${x.municipio}`, v: Math.round(x.total / 1e6), q: `Quanto o Estado repassou no ano. É o ${l.indexOf(x) + 1}º maior repasse entre ${l.length} municípios.`, l: l.map((y, k) => ({ t: `${k + 1}º ${y.municipio}`, d: reais(y.total), c: y === x ? 'verde' : 'ouro' })) }))} /><p className="bk-dica">Repasses do Estado em milhões de reais{meu >= 0 ? ` · ${lg?.nome} está em ${meu + 1}º de ${l.length}` : ''}</p></> }
 }
 function FugiuMedia(): Saida {
   const sn = useIndicador<Sinan>('sinan'), sa = useIndicador<ForaDaMedia>('sia'), sh = useIndicador<ForaDaMedia>('sih'), so = useIndicador<ForaDaMedia>('sim'), nv = useIndicador<ForaDaMedia>('sinasc')
@@ -336,24 +372,24 @@ function FugiuMedia(): Saida {
     ...(sh?.causas_acima ?? []).map((t) => ({ t, s: 'Internações (SIH)' })),
     ...(so?.causas_acima ?? []).map((t) => ({ t, s: 'Óbitos (SIM)' })),
     ...(nv?.fora_da_media ?? []).map((t) => ({ t, s: 'Nascimentos (SINASC)' })),
-  ].map((x) => ({ ...x, d: 'fora da média', c: 'verm' }))
+  ].map((x) => ({ ...x, d: 'fora da média', c: 'verm', q: 'Na última coleta, este número saiu do que é normal para a cidade.' }))
   return { corpo: <Lista vazio="Nada fora da média na última coleta." l={l} />, valor: l.length, alerta: l.length > 0 }
 }
 function Vacina(): Saida {
   const pn = useIndicador<Pni>('pni')
   if (!pn) return { corpo: <Aguarda /> }
-  return { corpo: <><Anel p={pn.valor} t={`cobertura ${pn.ano} · meta 95%`} cor={pn.valor >= 95 ? 'verde' : pn.valor >= 80 ? 'ouro' : 'verm'} /></>, valor: pn.valor, meta: { atual: pn.valor, alvo: 95 }, alerta: pn.valor < 95 }
+  return { corpo: <><Anel p={pn.valor} t={`cobertura ${pn.ano} · meta 95%`} cor={pn.valor >= 95 ? 'verde' : pn.valor >= 80 ? 'ouro' : 'verm'} q={Q_VACINA} /></>, valor: pn.valor, meta: { atual: pn.valor, alvo: 95 }, alerta: pn.valor < 95 }
 }
 function Escola(): Saida {
   const al = useIndicador<{ valor: number }>('alfabetizacao'), ed = useIndicador<{ cidade?: { rendimento?: { abandono?: number | null } | null; matriculas?: number | null; ideb?: { iniciais?: number } } }>('educacao_inep')
   if (!al && !ed) return { corpo: <Aguarda /> }
-  return { corpo: <Nums l={[...(al ? [{ v: `${numBR(al.valor, { maximumFractionDigits: 1 })}%`, r: 'alfabetização', c: 'azul' }] : []), ...(ed?.cidade?.rendimento?.abandono != null ? [{ v: `${numBR(ed.cidade.rendimento.abandono)}%`, r: 'abandono', c: 'laranja' }] : []), ...(ed?.cidade?.matriculas ? [{ v: n0(ed.cidade.matriculas), r: 'matrículas', c: 'verde' }] : []), ...(ed?.cidade?.ideb?.iniciais ? [{ v: numBR(ed.cidade.ideb.iniciais), r: 'IDEB anos iniciais', c: 'ouro' }] : [])].slice(0, 3)} /> }
+  return { corpo: <Nums l={[...(al ? [{ v: `${numBR(al.valor, { maximumFractionDigits: 1 })}%`, r: 'alfabetização', c: 'azul', q: 'Alfabetização na última medição oficial (IBGE).' }] : []), ...(ed?.cidade?.rendimento?.abandono != null ? [{ v: `${numBR(ed.cidade.rendimento.abandono)}%`, r: 'abandono', c: 'laranja', q: 'De cada 100 alunos, quantos deixaram a escola durante o ano (INEP).' }] : []), ...(ed?.cidade?.matriculas ? [{ v: n0(ed.cidade.matriculas), r: 'matrículas', c: 'verde', q: 'Alunos matriculados no último Censo Escolar (INEP).' }] : []), ...(ed?.cidade?.ideb?.iniciais ? [{ v: numBR(ed.cidade.ideb.iniciais), r: 'IDEB anos iniciais', c: 'ouro', q: 'Nota do 1º ao 5º ano, de 0 a 10 (INEP).' }] : [])].slice(0, 3)} /> }
 }
 function Doencas(): Saida {
   const sn = useIndicador<Sinan>('sinan')
   if (!sn) return { corpo: <Aguarda /> }
   const l = Object.values(sn.doencas ?? {}).filter((d) => d.total_ano != null).sort((a, b) => Number(Boolean(b.acima)) - Number(Boolean(a.acima)) || (b.total_ano ?? 0) - (a.total_ano ?? 0))
-  return { corpo: <Lista vazio="Sem casos registrados." l={l.map((d) => ({ t: d.nome, s: d.media_ano_anterior != null ? `média do ano passado: ${n0(Math.round(d.media_ano_anterior))}` : undefined, d: `${n0(d.total_ano ?? 0)} casos`, c: d.acima ? 'verm' : 'azul' }))} />, alerta: l.some((d) => d.acima) }
+  return { corpo: <Lista vazio="Sem casos registrados." l={l.map((d) => ({ t: d.nome, s: d.media_ano_anterior != null ? `média do ano passado: ${n0(Math.round(d.media_ano_anterior))}` : undefined, d: `${n0(d.total_ano ?? 0)} casos`, c: d.acima ? 'verm' : 'azul', q: `Casos registrados no ano (SINAN). ${d.acima ? 'Está acima da média do ano passado.' : 'Está dentro da média do ano passado.'}` }))} />, alerta: l.some((d) => d.acima) }
 }
 function Dinheiro(): Saida {
   const r = useIndicador<Rep>('repasses_estado'), em = useIndicador<Emd>('emendas')
@@ -361,35 +397,35 @@ function Dinheiro(): Saida {
   if (!r && !em) return { corpo: <Aguarda /> }
   const ano = r?.anos?.[0]
   const emd = area ? em?.areas?.[area] : em?.total
-  return { corpo: <Nums l={[...(ano && r?.por_ano?.[ano] ? [{ v: reais(r.por_ano[ano].total), r: `repasses ${ano}`, c: 'verde' }] : []), ...(emd ? [{ v: reais(emd.pago), r: 'emendas pagas', c: 'verde' }] : []), ...(r?.convenios?.total ? [{ v: reais(r.convenios.total), r: 'convênios', c: 'azul' }] : [])]} /> }
+  return { corpo: <Nums l={[...(ano && r?.por_ano?.[ano] ? [{ v: reais(r.por_ano[ano].total), r: `repasses ${ano}`, c: 'verde', q: `O que o Estado repassou em ${ano}: a parte dos impostos que é da cidade.` }] : []), ...(emd ? [{ v: reais(emd.pago), r: 'emendas pagas', c: 'verde', q: `Emendas parlamentares já pagas. O total reservado (empenhado) é ${reais(emd.empenhado)}.` }] : []), ...(r?.convenios?.total ? [{ v: reais(r.convenios.total), r: 'convênios', c: 'azul', q: 'Total dos convênios com o Estado.' }] : [])]} /> }
 }
 function Parados(): Saida {
   const em = useIndicador<Emd>('emendas')
   const { area } = useBanco()
   if (!em) return { corpo: <Aguarda /> }
   const l = Object.entries(em.areas ?? {}).filter(([k]) => !area || k === area).map(([, a]) => ({ t: a.nome, d: reais(a.empenhado - a.pago), v: a.empenhado - a.pago })).filter((x) => x.v > 0).sort((a, b) => b.v - a.v)
-  return { corpo: <Lista vazio="Nenhuma emenda parada." l={l.map((x) => ({ ...x, s: 'empenhado e ainda não pago', c: 'ouro' }))} />, alerta: l.length > 0 }
+  return { corpo: <Lista vazio="Nenhuma emenda parada." l={l.map((x) => ({ ...x, s: 'empenhado e ainda não pago', c: 'ouro', q: 'Dinheiro de emenda já reservado para esta área e que ainda não foi pago.' }))} />, alerta: l.length > 0 }
 }
 function Minimo(): Saida {
   const sc = useIndicador<Minimos>('siconfi')
   const { area } = useBanco()
   if (!sc?.minimos) return { corpo: <Aguarda /> }
   const s = sc.minimos.saude, e = sc.minimos.educacao
-  const l = [...(s && (!area || area === 'saude') ? [{ p: s.aplicado, alvo: 15, t: 'Saúde · mínimo 15%' }] : []), ...(e && (!area || area === 'educacao') ? [{ p: e.aplicado, alvo: 25, t: 'Educação · mínimo 25%' }] : [])]
+  const l = [...(s && (!area || area === 'saude') ? [{ p: s.aplicado, alvo: 15, t: 'Saúde · mínimo 15%', q: qMinimo('saúde', s.aplicado, 15) }] : []), ...(e && (!area || area === 'educacao') ? [{ p: e.aplicado, alvo: 25, t: 'Educação · mínimo 25%', q: qMinimo('educação', e.aplicado, 25) }] : [])]
   if (!l.length) return { corpo: <Aguarda /> }
-  return { corpo: <>{l.map((x) => <Barra key={x.t} p={x.p} alvo={x.alvo} t={x.t} />)}</>, meta: { atual: l.filter((x) => x.p >= x.alvo).length, alvo: l.length }, alerta: l.some((x) => x.p < x.alvo) }
+  return { corpo: <>{l.map((x) => <Barra key={x.t} p={x.p} alvo={x.alvo} t={x.t} q={x.q} />)}</>, meta: { atual: l.filter((x) => x.p >= x.alvo).length, alvo: l.length }, alerta: l.some((x) => x.p < x.alvo) }
 }
 function CadUnico(): Saida {
   const cu = useIndicador<{ ultimo?: { familias: number; pessoas: number; pobreza: number; extrema_pobreza: number; bolsa_familias: number; mes_rotulo?: string } }>('cadunico')
   const u = cu?.ultimo
   if (!u) return { corpo: <Aguarda /> }
-  return { corpo: <><Barras cor="violeta" l={[{ r: 'Extrema pobreza', v: u.extrema_pobreza }, { r: 'Pobreza', v: u.pobreza }, { r: 'Bolsa Família', v: u.bolsa_familias }]} /><p className="bk-dica">{n0(u.familias)} famílias no CadÚnico{u.mes_rotulo ? ` · ${u.mes_rotulo}` : ''}</p></> }
+  return { corpo: <><Barras cor="violeta" l={[{ r: 'Extrema pobreza', v: u.extrema_pobreza, q: 'Inscritos no Cadastro Único na faixa de extrema pobreza.' }, { r: 'Pobreza', v: u.pobreza, q: 'Inscritos no Cadastro Único na faixa de pobreza.' }, { r: 'Bolsa Família', v: u.bolsa_familias, q: 'Famílias que recebem o Bolsa Família.' }]} /><p className="bk-dica">{n0(u.familias)} famílias no CadÚnico{u.mes_rotulo ? ` · ${u.mes_rotulo}` : ''}</p></> }
 }
 function Leitos(): Saida {
   const lt = useIndicador<{ leitos?: { existentes: number; uti: number } }>('leitos'), sh = useIndicador<{ ultimo?: { internacoes: number | null; mes_rotulo?: string } }>('sih'), sa = useIndicador<{ grupos?: { ultimo: number }[] }>('sia')
   if (!lt && !sh && !sa) return { corpo: <Aguarda /> }
   const atend = (sa?.grupos ?? []).reduce((a, g) => a + (g.ultimo || 0), 0)
-  return { corpo: <Nums l={[...(lt?.leitos ? [{ v: n0(lt.leitos.existentes), r: `leitos (${lt.leitos.uti} UTI)`, c: 'azul' }] : []), ...(sh?.ultimo?.internacoes ? [{ v: n0(sh.ultimo.internacoes), r: 'internações no mês', c: 'azul' }] : []), ...(atend ? [{ v: atend >= 1e4 ? `${Math.round(atend / 1000)} mil` : n0(atend), r: 'atendimentos', c: 'verde' }] : [])]} /> }
+  return { corpo: <Nums l={[...(lt?.leitos ? [{ v: n0(lt.leitos.existentes), r: `leitos (${lt.leitos.uti} UTI)`, c: 'azul', q: 'Leitos de hospital registrados no cadastro nacional (CNES).' }] : []), ...(sh?.ultimo?.internacoes ? [{ v: n0(sh.ultimo.internacoes), r: 'internações no mês', c: 'azul', q: `Internações pelo SUS${sh.ultimo.mes_rotulo ? ` em ${sh.ultimo.mes_rotulo}` : ' no último mês publicado'}.` }] : []), ...(atend ? [{ v: atend >= 1e4 ? `${Math.round(atend / 1000)} mil` : n0(atend), r: 'atendimentos', c: 'verde', q: 'Atendimentos pagos pelo SUS no último mês publicado (SIA).' }] : [])]} /> }
 }
 function ResumoNumero(): Saida {
   const { area } = useBanco()
@@ -432,8 +468,8 @@ function TimeReunido(): Saida {
 function Convites(): Saida {
   const { reunioes, eu, ir } = useReunioes()
   const meus = reunioes.filter((r) => r.participantes?.[eu.id]?.status === 'convidado' && r.quando > Date.now())
-  const mandados = reunioes.filter((r) => r.criador === eu.id && r.quando > Date.now()).reduce((n, r) => n + Object.values(r.participantes ?? {}).filter((p) => p.status === 'convidado').length, 0)
-  return { corpo: <><Nums l={[{ v: meus.length, r: 'para você responder', c: 'ouro' }, { v: mandados, r: 'seus convites sem resposta', c: 'azul' }]} /><Lista abrir={(x) => x.id && ir('#reuniao/' + x.id)} vazio="" l={meus.map((r) => ({ t: r.assunto, s: r.criador_nome, d: dia(r.quando), c: 'ouro', id: r.id }))} /></> }
+  const mandados = reunioes.filter((r) => r.criador === eu.id && r.quando > Date.now()).flatMap((r) => Object.values(r.participantes ?? {}).filter((p) => p.status === 'convidado').map((p) => ({ t: p.nome, s: r.assunto, d: dia(r.quando), c: 'azul', f: () => ir('#reuniao/' + r.id) })))
+  return { corpo: <><Nums l={[{ v: meus.length, r: 'para você responder', c: 'ouro', q: 'Reuniões em que esperam a sua resposta.', l: meus.map((r) => ({ t: r.assunto, s: r.criador_nome, d: dia(r.quando), c: 'ouro', f: () => ir('#reuniao/' + r.id) })), vazio: 'Nenhum convite esperando você.' }, { v: mandados.length, r: 'seus convites sem resposta', c: 'azul', q: 'Pessoas que você convidou e ainda não responderam.', l: mandados, vazio: 'Todos já responderam.' }]} /><Lista abrir={(x) => x.id && ir('#reuniao/' + x.id)} vazio="" l={meus.map((r) => ({ t: r.assunto, s: r.criador_nome, d: dia(r.quando), c: 'ouro', id: r.id }))} /></> }
 }
 
 /* ---------------- Visão do chefe ---------------- */
@@ -441,14 +477,13 @@ function BomDia(): Saida {
   const { its, eu, ir } = useComandos()
   const sn = useIndicador<Sinan>('sinan')
   const h = hoje0()
-  const vencem = its.filter((i) => !fechado(i) && i.prazo >= h && i.prazo < h + DIA).length
-  const atr = its.filter((i) => atrasado(i)).length
-  const ontem = its.filter((i) => i.status === 'resolvido' && fimEm(i) >= h - DIA && fimEm(i) < h).length
+  const lv = its.filter((i) => !fechado(i) && i.prazo >= h && i.prazo < h + DIA), la = its.filter((i) => atrasado(i)), lo = its.filter((i) => i.status === 'resolvido' && fimEm(i) >= h - DIA && fimEm(i) < h)
+  const vencem = lv.length, atr = la.length, ontem = lo.length
   const doencas = (sn?.acima ?? []).length
   const hr = new Date().getHours()
   const sauda = hr < 12 ? 'Bom dia' : hr < 18 ? 'Boa tarde' : 'Boa noite'
   const cargo = eu.tipo === 'secretario' ? 'Secretário(a)' : eu.tipo === 'vice_prefeito' ? `Vice-${chefeMaior().toLowerCase()}(a)` : eu.tipo === 'prefeito' ? cargoChefe() : tituloChefe(eu)
-  return { corpo: <><Frase>{sauda}, {cargo}. Hoje {vencem === 1 ? 'vence 1 comando' : `vencem ${vencem} comandos`}, {atr === 1 ? 'há 1 atrasado' : `há ${atr} atrasados`} e ontem a equipe entregou {ontem}.{doencas ? ` ${doencas === 1 ? 'Uma doença está' : `${doencas} doenças estão`} acima da média.` : ''}</Frase>{atr > 0 && <button type="button" className="bk-link" onClick={() => ir('#caixa/abertos')}>Ver os atrasados</button>}</>, alerta: atr > 0 }
+  return { corpo: <><Frase>{sauda}, {cargo}. Hoje {vencem === 1 ? 'vence 1 comando' : `vencem ${vencem} comandos`}, {atr === 1 ? 'há 1 atrasado' : `há ${atr} atrasados`} e ontem a equipe entregou {ontem}.{doencas ? ` ${doencas === 1 ? 'Uma doença está' : `${doencas} doenças estão`} acima da média.` : ''}</Frase>{atr > 0 && <button type="button" className="bk-link" onClick={() => ir('#caixa/abertos')}>Ver os atrasados</button>}</>, mais: <Nums l={[{ v: vencem, r: 'vencem hoje', c: 'ouro', l: linhasDe(lv, ir) }, { v: atr, r: 'atrasados', c: 'verm', l: linhasDe(la, ir) }, { v: ontem, r: 'entregues ontem', c: 'verde', l: linhasDe(lo, ir) }]} />, alerta: atr > 0 }
 }
 function RankingSec(): Saida {
   const per = mesBanco(useMesAtras() + 1)
@@ -462,39 +497,39 @@ function RankingSec(): Saida {
   const ROT = { otima: 'Ótima', boa: 'Boa', media: 'Média', atencao: 'Atenção' }
   const COR = { otima: 'verde', boa: 'azul', media: 'ouro', atencao: 'verm' }
   if (!l) return { corpo: <Aguarda t="Carregando…" /> }
-  return { corpo: <><Lista vazio={`O índice de ${per.nome} sai quando o mês fechar.`} l={l.map((x, k) => ({ t: `${k + 1}º ${orgs.find((o) => o.org === x.org)?.nome ?? x.org}`, s: `${x.total} demandas · nota ${Math.round(x.nota)}`, d: ROT[faixa(x.nota)], c: COR[faixa(x.nota)] }))} /><p className="bk-dica">Índice de {per.nome}</p></> }
+  return { corpo: <><Lista vazio={`O índice de ${per.nome} sai quando o mês fechar.`} l={l.map((x, k) => ({ t: `${k + 1}º ${orgs.find((o) => o.org === x.org)?.nome ?? x.org}`, s: `${x.total} demandas · nota ${Math.round(x.nota)}`, d: ROT[faixa(x.nota)], c: COR[faixa(x.nota)], q: `Índice de ${per.nome}: conta o que foi entregue no prazo, o que atrasou e o que ficou vencido.` }))} /><p className="bk-dica">Índice de {per.nome}</p></> }
 }
 function DoisMeses(): Saida {
-  const { atual, anterior, taxa, m, ant } = useComandos()
+  const { atual, anterior, taxa, m, ant, ir } = useComandos()
   const a = taxa(atual), b = taxa(anterior)
-  return { corpo: <><div className="bk-cmp"><div><span>{ant.nome}</span><b>{b}%</b><small>{anterior.length} comandos</small></div><div className={a >= b ? 'sobe' : 'cai'}><span>{m.nome}</span><b>{a}%</b><small>{atual.length} comandos</small></div></div><p className="bk-dica">Entregues no prazo · {a === b ? 'igual' : a > b ? `melhorou ${a - b} pontos` : `piorou ${b - a} pontos`}</p></>, valor: a, anterior: b }
+  return { corpo: <><div className="bk-cmp"><Toca p={{ v: `${b}%`, t: `no prazo em ${ant.nome}`, q: `${anterior.filter(noPrazo).length} de ${anterior.length} comandos entregues no prazo.`, l: linhasDe(anterior, ir) }}><span>{ant.nome}</span><b>{b}%</b><small>{anterior.length} comandos</small></Toca><Toca className={a >= b ? 'sobe' : 'cai'} p={{ v: `${a}%`, t: `no prazo em ${m.nome}`, c: a >= b ? 'verde' : 'verm', q: `${atual.filter(noPrazo).length} de ${atual.length} comandos entregues no prazo.`, l: linhasDe(atual, ir) }}><span>{m.nome}</span><b>{a}%</b><small>{atual.length} comandos</small></Toca></div><p className="bk-dica">Entregues no prazo · {a === b ? 'igual' : a > b ? `melhorou ${a - b} pontos` : `piorou ${b - a} pontos`}</p></>, valor: a, anterior: b }
 }
 function Risco(): Saida {
   const { its, ir } = useComandos()
   const { porUnidade, nome, ver } = useVistorias()
   const sn = useIndicador<Sinan>('sinan')
-  const r: { t: string; s: string; p: number; id?: string; f?: () => void }[] = []
+  const r: { t: string; s: string; p: number; id?: string; f?: () => void; q?: string }[] = []
   for (const i of its) if (atrasado(i)) r.push({ t: curto(i.titulo), s: `atrasado há ${Math.ceil((Date.now() - i.prazo) / DIA)} dias${i.nivel === 'urgente' ? ' · urgente' : ''}`, p: (Date.now() - i.prazo) / DIA + (i.nivel === 'urgente' ? 10 : 0), id: i.id })
   for (const l of porUnidade.values()) if (indice(l[0]) > 50) r.push({ t: nome(l[0]), s: 'unidade em situação péssima', p: indice(l[0]) / 8, f: () => ver('Unidades em situação péssima', [...porUnidade.values()].map((x) => x[0]).filter((v) => indice(v) > 50), { v: l[0] }) })
-  for (const k of sn?.acima ?? []) r.push({ t: k, s: 'doença acima da média', p: 8 })
+  for (const k of sn?.acima ?? []) r.push({ t: k, s: 'doença acima da média', p: 8, q: 'Os casos desta doença estão acima da média do ano passado (SINAN).' })
   const l = r.sort((a, b) => b.p - a.p).slice(0, 5)
-  return { corpo: <Lista abrir={abrirItem(ir)} vazio="Nada em risco agora." l={l.map((x, k) => ({ t: x.t, s: x.s, d: k < 2 ? 'alto' : 'médio', c: k < 2 ? 'verm' : 'ouro', id: x.id, f: x.f }))} />, alerta: l.length > 0 }
+  return { corpo: <Lista abrir={abrirItem(ir)} vazio="Nada em risco agora." l={l.map((x, k) => ({ t: x.t, s: x.s, d: k < 2 ? 'alto' : 'médio', c: k < 2 ? 'verm' : 'ouro', id: x.id, f: x.f, q: x.q }))} />, alerta: l.length > 0 }
 }
 function Impacto(): Saida {
-  const { its, m } = useComandos()
+  const { its, m, ir } = useComandos()
   const cs = useChamados()
   const sa = useIndicador<{ grupos?: { ultimo: number }[]; mes_rotulo?: string }>('sia')
-  const res = its.filter((i) => i.status === 'resolvido' && fimEm(i) >= m.ini && fimEm(i) < m.fim).length
-  const ch = (cs ?? []).filter((c) => c.status === 'resolvido' && (c.resolvido_em ?? 0) >= m.ini && (c.resolvido_em ?? 0) < m.fim).length
+  const lr = its.filter((i) => i.status === 'resolvido' && fimEm(i) >= m.ini && fimEm(i) < m.fim), res = lr.length
+  const lc = (cs ?? []).filter((c) => c.status === 'resolvido' && (c.resolvido_em ?? 0) >= m.ini && (c.resolvido_em ?? 0) < m.fim), ch = lc.length
   const atend = (sa?.grupos ?? []).reduce((a, g) => a + (g.ultimo || 0), 0)
-  return { corpo: <><Nums l={[{ v: res + ch, r: 'resolvidos no mês', c: 'verde' }, ...(atend ? [{ v: atend >= 1e4 ? `${Math.round(atend / 1000)} mil` : n0(atend), r: `pessoas atendidas${sa?.mes_rotulo ? ` (${sa.mes_rotulo})` : ''}`, c: 'verde' }] : [])]} /><p className="bk-dica">{res} comandos e {ch} consertos resolvidos em {m.nome}{atend ? ' · atendimentos do SUS (SIA)' : ''}</p></>, valor: res + ch }
+  return { corpo: <><Nums l={[{ v: res + ch, r: 'resolvidos no mês', c: 'verde', q: `${res} comandos e ${ch} consertos resolvidos em ${m.nome}.`, l: [...linhasDe(lr, ir), ...lc.map((c) => ({ t: c.categoria_problema ?? 'Conserto', s: c.unidade_nome, d: `feito em ${dia(c.resolvido_em!)}`, c: 'verde' }))] }, ...(atend ? [{ v: atend >= 1e4 ? `${Math.round(atend / 1000)} mil` : n0(atend), r: `pessoas atendidas${sa?.mes_rotulo ? ` (${sa.mes_rotulo})` : ''}`, c: 'verde', q: 'Atendimentos pagos pelo SUS no último mês publicado (SIA).' }] : [])]} /><p className="bk-dica">{res} comandos e {ch} consertos resolvidos em {m.nome}{atend ? ' · atendimentos do SUS (SIA)' : ''}</p></>, valor: res + ch }
 }
 function Metas(): Saida {
-  const { atual, taxa, m } = useComandos()
+  const { atual, taxa, m, ir } = useComandos()
   const cfg = useMeuPainel()
   const alvo = cfg.metas?.prazo ?? 90
   const p = taxa(atual)
-  return { corpo: <><Barra p={p} alvo={alvo} t={`no prazo em ${m.nome} · meta ${alvo}%`} /><p className="bk-dica">{p >= alvo ? 'Meta batida.' : `Faltam ${alvo - p} pontos.`}</p><label className="bk-metasel">Minha meta: <select value={alvo} onChange={(e) => mudarPainel((c) => ({ ...c, metas: { ...(c.metas ?? {}), prazo: Number(e.target.value) } }))}>{[70, 75, 80, 85, 90, 95, 100].map((v) => <option key={v} value={v}>{v}%</option>)}</select></label></>, valor: p, meta: { atual: p, alvo } }
+  return { corpo: <><Barra p={p} alvo={alvo} t={`no prazo em ${m.nome} · meta ${alvo}%`} q={`${atual.filter(noPrazo).length} de ${atual.length} comandos entregues no prazo. ${p >= alvo ? 'Meta batida.' : `Faltam ${alvo - p} pontos para a sua meta.`}`} l={linhasDe(atual, ir)} /><p className="bk-dica">{p >= alvo ? 'Meta batida.' : `Faltam ${alvo - p} pontos.`}</p><label className="bk-metasel">Minha meta: <select value={alvo} onChange={(e) => mudarPainel((c) => ({ ...c, metas: { ...(c.metas ?? {}), prazo: Number(e.target.value) } }))}>{[70, 75, 80, 85, 90, 95, 100].map((v) => <option key={v} value={v}>{v}%</option>)}</select></label></>, valor: p, meta: { atual: p, alvo } }
 }
 
 /* ---------------- Por cargo ---------------- */
@@ -502,11 +537,11 @@ function Municipios(): Saida {
   const r = useIndicador<Rep>('repasses_estado')
   if (!r?.municipios?.length) return { corpo: <Aguarda /> }
   const l = r.municipios.slice().sort((a, b) => b.total - a.total)
-  return { corpo: <Lista vazio="" l={l.map((x, k) => ({ t: `${k + 1}º ${x.municipio}`, d: reais(x.total), c: 'ouro' }))} />, verso: <p className="bk-dica">{l.length} municípios · repasses do Estado no ano</p> }
+  return { corpo: <Lista vazio="" l={l.map((x, k) => ({ t: `${k + 1}º ${x.municipio}`, d: reais(x.total), c: 'ouro', q: 'Quanto o Estado repassou para este município no ano.' }))} />, verso: <p className="bk-dica">{l.length} municípios · repasses do Estado no ano</p> }
 }
 function Secretarias(): Saida {
-  const { todosItens, orgs } = useBanco()
-  const l = orgs.map((o) => { const its = todosItens.filter((i) => i.org === o.org && i.status !== 'cancelado'); const ab = its.filter((i) => !fechado(i)).length, at = its.filter((i) => atrasado(i)).length, ok = its.filter(noPrazo).length; return { t: o.nome, s: `${ab} abertos · ${ok} no prazo`, d: `${at} atrasados`, c: at > 3 ? 'verm' : at ? 'ouro' : 'verde', at } }).sort((a, b) => b.at - a.at)
+  const { todosItens, orgs, ir } = useBanco()
+  const l = orgs.map((o) => { const its = todosItens.filter((i) => i.org === o.org && i.status !== 'cancelado'); const ab = its.filter((i) => !fechado(i)).length, at = its.filter((i) => atrasado(i)).length, ok = its.filter(noPrazo).length; return { t: o.nome, s: `${ab} abertos · ${ok} no prazo`, d: `${at} atrasados`, c: at > 3 ? 'verm' : at ? 'ouro' : 'verde', at, q: 'Os comandos desta secretaria que ainda não foram entregues.', l: linhasDe(its.filter((i) => !fechado(i)), ir) } }).sort((a, b) => b.at - a.at)
   return { corpo: <Lista vazio="Nenhuma secretaria ainda." l={l} /> }
 }
 function Mandei(): Saida {
@@ -521,11 +556,11 @@ function Titular(): Saida {
   return { corpo: <Lista abrir={abrirItem(ir)} vazio={`Nenhum comando do(a) ${cargoChefe()} para você em aberto.`} l={l.map((i) => ({ t: curto(i.titulo), s: `prazo ${dia(i.prazo)}`, d: atrasado(i) ? 'atrasado' : `${i.progresso ?? 0}%`, c: atrasado(i) ? 'verm' : 'azul', id: i.id }))} /> }
 }
 function Diretorias(): Saida {
-  const { its, todosMembros } = useComandos()
-  const g = new Map<string, { a: number; at: number; ok: number }>()
-  for (const i of its) { const u = respIds(i)[0]; const s = todosMembros.find((m) => m.id === u)?.setor_nome; if (!s) continue; const x = g.get(s) ?? { a: 0, at: 0, ok: 0 }; if (!fechado(i)) x.a++; if (atrasado(i)) x.at++; if (noPrazo(i)) x.ok++; g.set(s, x) }
+  const { its, todosMembros, ir } = useComandos()
+  const g = new Map<string, { a: number; at: number; ok: number; l: Item[] }>()
+  for (const i of its) { const u = respIds(i)[0]; const s = todosMembros.find((m) => m.id === u)?.setor_nome; if (!s) continue; const x = g.get(s) ?? { a: 0, at: 0, ok: 0, l: [] }; if (!fechado(i)) { x.a++; x.l.push(i) } if (atrasado(i)) x.at++; if (noPrazo(i)) x.ok++; g.set(s, x) }
   const l = [...g].sort((a, b) => b[1].at - a[1].at)
-  return { corpo: <Lista vazio="As diretorias aparecem quando os comandos tiverem responsável com setor." l={l.map(([s, x]) => ({ t: s, s: `${x.a} abertos · ${x.ok} entregues no prazo`, d: `${x.at} atrasados`, c: x.at > 3 ? 'verm' : x.at ? 'ouro' : 'verde' }))} /> }
+  return { corpo: <Lista vazio="As diretorias aparecem quando os comandos tiverem responsável com setor." l={l.map(([s, x]) => ({ t: s, s: `${x.a} abertos · ${x.ok} entregues no prazo`, d: `${x.at} atrasados`, c: x.at > 3 ? 'verm' : x.at ? 'ouro' : 'verde', q: 'Os comandos desta diretoria que ainda não foram entregues.', l: linhasDe(x.l, ir) }))} /> }
 }
 function MeCobrou(): Saida {
   const { its, todosMembros, eu, ir } = useComandos()

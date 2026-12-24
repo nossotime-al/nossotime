@@ -3,6 +3,7 @@ import { get, onValue, ref } from 'firebase/database'
 import { db, noInst, ORG } from '../lib/firebase'
 import { indicesDe, modeloDe, respostaRuim, type ModeloFormulario, type Resposta } from '../lib/formulariosCatalogo'
 import { abrirFilme, filmeDoFormulario } from '../lib/filmeVistoria'
+import { useCartaoLimpo } from '../lib/cartaoLimpo'
 import { BotaoRelatorio } from './Relatorio'
 import './outros-dados.css'
 
@@ -59,21 +60,21 @@ const MES = () => new Date().toLocaleDateString('pt-BR', { month: 'long' })
 
 /** Cartão do painel (Modelo A). */
 export function CartaoTimeEmCampo({ todas, ir }: { todas: boolean; ir: (h: string) => void }) {
-  const { pronto, rs, mods } = useCampo(todas)
+  const { pronto, rs, mods } = useCampo(todas), limpo = useCartaoLimpo()
   const blocos = useMemo(() => juntar(rs, mods, inicioMes()), [rs, mods])
   return (
-    <section className="bloco tc-cartao no-estilo">
+    <section className="bloco tc-cartao no-estilo" data-abre="" onClick={(e) => { if (!(e.target as Element).closest(limpo ? 'button' : 'button, h2')) ir('#campo') }}>
       <div className="tc-topo"><h2>Time em Campo</h2><span>{MES()}</span></div>
       {!pronto && <p className="dica">Carregando…</p>}
       {pronto && !blocos.length && <p className="fx-vazio">Nenhum formulário enviado neste mês.<small>Os formulários são liberados para cada pessoa no Time ADM.</small></p>}
-      {blocos.slice(0, 5).map(({ f, rs: l, ruins }) => (
+      {blocos.slice(0, limpo ? 3 : 5).map(({ f, rs: l, ruins }) => (
         <button key={f.id} type="button" className="tc-faixa" style={{ '--fc': f.cor } as CSSProperties} onClick={() => ir('#campo/' + f.id)}>
           <b>{f.nome}</b>
-          <em>{l.length} {l.length === 1 ? 'visita' : 'visitas'} · {ruins} com problema ({pct(ruins, l.length)}%)</em>
+          <em>{limpo ? `${ruins} de ${l.length} com problema` : <>{l.length} {l.length === 1 ? 'visita' : 'visitas'} · {ruins} com problema ({pct(ruins, l.length)}%)</>}</em>
           <span className="tc-barra"><i style={{ width: `${pct(ruins, l.length)}%` }} /></span>
         </button>
       ))}
-      <button type="button" className="tc-ver" onClick={() => ir('#campo')}>Ver tudo em tela cheia</button>
+      <button type="button" className={limpo ? 'bk-tudo' : 'tc-ver'} onClick={() => ir('#campo')}>{limpo ? 'Ver tudo' : 'Ver tudo em tela cheia'}</button>
     </section>
   )
 }

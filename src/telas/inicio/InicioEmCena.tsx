@@ -3,6 +3,7 @@ import { Icone } from '../../icones'
 import { temCentral } from '../../lib/central'
 import { BotaoVigiar, vigiaDoItem } from '../NaCentral'
 import * as I from '../../lib/inicio'
+import { comNumeros } from '../../lib/layoutInicio'
 import type { Item, Membro, Reuniao } from '../../lib/modelo'
 import { abrirFolha } from '../Folha'
 import { BarraDaCena, BotoesDoPainel } from './Barra'
@@ -11,7 +12,7 @@ import { useFerramentas } from './ferramentas'
 import { BotaoLayout, JanelaAgir, useAgenda, type Agir, type QuadroInicio } from './Inicio'
 
 /*
- * A página principal em Órbita e Degraus (dono 24/12 10h52: "coloque 8... para não deixar a página incompleta"). É a mesma cena dos
+ * A página principal em Órbita, Degraus, Cidade e Capa (dono 24/12 10h52: "coloque 8... para não deixar a página incompleta"). É a mesma cena dos
  * dados públicos: cada comando é um número, com o prazo no lugar do valor. Cobrar, dar mais prazo, abrir, agenda e pedidos, tudo continua.
  */
 const primeiro = (n?: string) => (n ?? '').trim().split(/\s+/)[0] ?? ''
@@ -19,7 +20,7 @@ const primeiro = (n?: string) => (n ?? '').trim().split(/\s+/)[0] ?? ''
 export function InicioEmCena({ quadro, eu, itens, reunioes, ir, palavra, pct, podeMandar, pedidos, verPedidos }: {
   quadro: QuadroInicio; eu: Membro; itens: Item[]; reunioes: Reuniao[]; ir: (h: string) => void; palavra: I.Palavra; pct: number; podeMandar: boolean; pedidos: number; verPedidos: () => void
 }) {
-  const f = useFerramentas(), vista = quadro.layout === 'degraus' ? 'degraus' : 'orbita'
+  const f = useFerramentas(), vista = comNumeros(quadro.layout) ? quadro.layout : 'orbita'
   const [agora, setAgora] = useState(Date.now), [agir, setAgir] = useState<Agir | null>(null), [feito, setFeito] = useState('')
   useEffect(() => { const t = setInterval(() => setAgora(Date.now()), 6e4); return () => clearInterval(t) }, [])
   useEffect(() => { if (!feito) return; const t = setTimeout(() => setFeito(''), 5000); return () => clearTimeout(t) }, [feito])

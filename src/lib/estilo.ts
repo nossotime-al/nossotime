@@ -1,5 +1,5 @@
 /*
- * Estilo do aplicativo inteiro (dono 24/12 9h20 a 9h26). São quatro: o Cockpit, que é o de sempre, com as barras, os cartões e as páginas
+ * Estilo do aplicativo inteiro (dono 24/12 9h20 a 9h26). Começou com quatro: o Cockpit, que é o de sempre, com as barras, os cartões e as páginas
  * como eram ("eu não pedi para tirar o que tinha"), e três novos, na pegada da Central, com todas as funções do Cockpit.
  *  - A Central tem o layout dela, à parte: abre como sempre foi (dono 24/12 10h13: "o que era antes, continua como era antes") e trocar lá dentro
  *    não mexe no resto; ao voltar, a página está no estilo dela (dono 24/12 10h27: "não volta para o que era o aplicativo antigo, não").
@@ -13,7 +13,7 @@ import * as L from './layoutInicio'
 import { dispositivoAgora } from './bloqueio'
 import { mudarPainel, useMeuPainel } from './meuPainel'
 
-export type Estilo = 'cockpit' | 'nascente' | 'historia' | 'numeros' | 'origem' | 'mural' | 'orbita' | 'degraus'
+export type Estilo = 'cockpit' | 'nascente' | 'historia' | 'numeros' | 'origem' | 'mural' | 'orbita' | 'degraus' | 'cidade' | 'capa'
 export const ESTILOS: { id: Estilo; nome: string; dica: string }[] = [
   { id: 'cockpit', nome: 'Cockpit', dica: 'As barras, os cartões e as páginas de sempre' },
   { id: 'nascente', nome: 'Nascente', dica: 'O principal no centro e o que sai dele' },
@@ -23,6 +23,8 @@ export const ESTILOS: { id: Estilo; nome: string; dica: string }[] = [
   { id: 'mural', nome: 'Mural', dica: 'A parede inteira em painéis cheios' },
   { id: 'orbita', nome: 'Órbita', dica: 'Um no centro, os outros em volta' },
   { id: 'degraus', nome: 'Degraus', dica: 'O principal no alto, os outros descendo' },
+  { id: 'cidade', nome: 'Cidade', dica: 'Um prédio para cada assunto, com as janelas acesas' },
+  { id: 'capa', nome: 'Capa', dica: 'A manchete enorme e as chamadas embaixo' },
 ]
 export const ESTILO_PADRAO: Estilo = 'nascente'
 export type Layouts = { inicio: L.LayoutInicio; paginas: L.LayoutPaginas; dados: L.LayoutDados; pente: L.LayoutPente; apres: L.LayoutApres; central: L.LayoutCentral }
@@ -37,9 +39,11 @@ export const LAYOUTS_DO_ESTILO: Record<Estilo, Layouts> = {
   mural: { inicio: 'mural', paginas: 'mural', dados: 'mural', pente: 'mural', apres: 'mural', central: 'mural' },
   orbita: { inicio: 'orbita', paginas: 'orbita', dados: 'orbita', pente: 'orbita', apres: 'orbita', central: 'orbita' },
   degraus: { inicio: 'degraus', paginas: 'degraus', dados: 'degraus', pente: 'degraus', apres: 'degraus', central: 'degraus' },
+  cidade: { inicio: 'cidade', paginas: 'cidade', dados: 'cidade', pente: 'cidade', apres: 'cidade', central: 'cidade' },
+  capa: { inicio: 'capa', paginas: 'capa', dados: 'capa', pente: 'capa', apres: 'capa', central: 'capa' },
 }
 /** As arrumações da página 1 que são de cada estilo. */
-export const INICIO_DO_ESTILO: Record<Estilo, L.LayoutInicio[]> = { cockpit: ['cartoes'], nascente: ['estrada', 'palco'], historia: ['um', 'indice'], numeros: ['origem', 'mural'], origem: ['origem'], mural: ['mural'], orbita: ['orbita'], degraus: ['degraus'] }
+export const INICIO_DO_ESTILO: Record<Estilo, L.LayoutInicio[]> = { cockpit: ['cartoes'], nascente: ['estrada', 'palco'], historia: ['um', 'indice'], numeros: ['origem', 'mural'], origem: ['origem'], mural: ['mural'], orbita: ['orbita'], degraus: ['degraus'], cidade: ['cidade'], capa: ['capa'] }
 /** As telas do estilo; do que estava guardado, só vale a arrumação da página 1 que é dele. */
 export const telasDo = (e: Estilo, g?: Partial<DoApp>): DoApp => { const { central: _, ...l } = LAYOUTS_DO_ESTILO[e]; return { ...l, ...(g?.inicio && INICIO_DO_ESTILO[e].includes(g.inicio) ? { inicio: g.inicio } : {}) } }
 const CHAVE = 'nt-estilo', GUARDA = 'nt-estilo-layouts', CENTRAL = 'nt-layout-central', VERSAO = 2
@@ -58,7 +62,7 @@ const doLayoutCentral = (l: L.LayoutCentral) => ESTILOS.find((e) => LAYOUTS_DO_E
 /** No celular os estilos não entram, nem com o aparelho deitado: é o de sempre (dono 24/12 10h43). */
 export const estiloDaqui = (): Estilo => (L.telaDeCelular() ? 'cockpit' : naCentral() ? doLayoutCentral(L.lerLayoutCentral()) : lerEstilo())
 export const escolherEstiloCentral = (e: Estilo) => L.escolherLayoutCentral(LAYOUTS_DO_ESTILO[e].central)
-/** As barras, os menus e as outras telas seguem estes atributos (src/estilo-novo.css): "novo" nos sete, "cockpit" no de sempre. */
+/** As barras, os menus e as outras telas seguem estes atributos (src/estilo-novo.css): "novo" em todos os outros, "cockpit" no de sempre. */
 export function aplicarEstilo(e: Estilo = estiloDaqui()) {
   if (typeof document === 'undefined') return
   document.documentElement.dataset.estilo = e === 'cockpit' ? 'cockpit' : 'novo'; document.documentElement.dataset.cara = e

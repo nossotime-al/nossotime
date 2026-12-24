@@ -8,6 +8,7 @@ import { Icone } from '../icones'
 import { BotaoCentral, nomeQuem, type BaseCentral } from './NaCentral'
 import { lerPente, temCentral } from '../lib/central'
 import { abrirComandoPreenchido } from '../lib/preComando'
+import { chegouNoPente, guardarVolta } from '../lib/voltaAnalise'
 import { entregarArquivo } from '../lib/entregarArquivo'
 import { entrarCheia } from '../lib/telaCheia'
 import { dispositivoAgora } from '../lib/bloqueio'
@@ -251,6 +252,7 @@ export function PenteFino({ inst, org, nomeOrg, eu }: { inst: string; org: strin
   const [d, setD] = useState<PenteFinoDados | null>(() => aindaAberta(inst, org))
   const [erro, setErro] = useState('')
   const [parado, setParado] = useState(false)
+  useEffect(chegouNoPente, [])
   async function abrir() {
     setErro('')
     naTelaToda()
@@ -353,7 +355,7 @@ export function PaginaPente({ d, abaInicial = 'capa', enviar }: { d: PenteFinoDa
 /* ---------- O pente em cena (dono 24/12: "o pente fino também nessa mesma pegada") ---------- */
 const MINI_PENTE: Record<LayoutPente, ReactNode> = {
   pente: <><path d="M0 28H56C70 28 66 14 78 14M0 34H56C70 34 66 32 78 32M0 41H56C70 41 66 50 78 50" className="z g" /><path d="M46 12H64M47 12V56M52 12V56M57 12V56M62 12V56" className="l" /><rect x="82" y="10" width="20" height="8" rx="3" className="tc" /><rect x="82" y="28" width="20" height="8" rx="3" className="tc" /><rect x="82" y="46" width="20" height="8" rx="3" className="tc" /></>,
-  historia: MINI.historia, numeros: MINI.numeros, origem: MINI.origem, mural: MINI.mural, orbita: MINI.orbita, degraus: MINI.degraus, pagina: MINI.pagina,
+  historia: MINI.historia, numeros: MINI.numeros, origem: MINI.origem, mural: MINI.mural, orbita: MINI.orbita, degraus: MINI.degraus, cidade: MINI.cidade, capa: MINI.capa, pagina: MINI.pagina,
 }
 type Caso = ItemCena & { abre: () => ReactNode }
 const tomDoNivel = (n: Item['nivel']): ItemCena['tom'] => (n === 'grave' ? 'ruim' : n === 'atencao' ? 'atencao' : '')
@@ -859,10 +861,11 @@ function textoExplicacao(titulo: string, e: Explicacao) {
     l('O que pedir à secretaria', e.o_que_pedir), l('O que fazer', (e.o_que_fazer ?? []).map((f) => `${f.quem}: ${f.oque} (até ${f.ate})`)), l('O que os dados não mostram', e.falta_saber)].filter(Boolean).join('\n')
 }
 function MaisExplicacao({ chave, titulo, link, base, dossie, nivel, valor }: { chave: string; titulo: string; link?: string; base: BaseCentral; dossie?: (extra?: string) => void; nivel: 'grave' | 'atencao' | 'ok'; valor: string }) {
-  const [e, setE] = useState<{ explicacao: Explicacao; em: number; link: string } | null>(null)
+  const [e, setE] = useLugar<{ explicacao: Explicacao; em: number; link: string } | null>('explica.' + chave, null)
   const [ocupado, setOcupado] = useState(false)
   const [erro, setErro] = useState('')
-  useEffect(() => { setE(null); setErro('') }, [chave])
+  const de = useRef(chave)
+  useEffect(() => { if (de.current !== chave) { de.current = chave; setE(null); setErro('') } }, [chave])
   const pedir = async () => { setOcupado(true); setErro(''); try { setE(await pedirExplicacao(chave)) } catch (x) { setErro((x as Error).message) } finally { setOcupado(false) } }
   if (!e) return (
     <div className="pf-mais">
@@ -878,6 +881,8 @@ function MaisExplicacao({ chave, titulo, link, base, dossie, nivel, valor }: { c
   const comando = () => {
     const f = (x.o_que_fazer ?? [])[0]
     abrirComandoPreenchido(f?.oque || `Conferir: ${titulo}`, `Do pente-fino dos contratos e gastos: ${titulo}. ${x.resumo ?? ''}${x.o_que_pedir?.length ? ' Pedir: ' + x.o_que_pedir.join(' ') : ''}${f ? ` Quem: ${f.quem}. Até: ${f.ate}.` : ''}`)
+    // dono 24/12: do comando (e de qualquer tela depois dele) dá para voltar a este mesmo caso
+    guardarVolta({ hash: '#pentefino', quadro: 'pente_fino', escopo: '', aba: 'pente', nome: frase(titulo), analise: '', linha: '' })
   }
   return (
     <div className="pf-blk pf-mais-ex" aria-live="polite">
