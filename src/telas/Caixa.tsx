@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useOrbita } from './fone/Orbita'
 import { temCentral } from '../lib/central'
 import { dispositivoAgora } from '../lib/bloqueio'
 import { atrasado, ehNucleo, fechado, monitorado, podeLembrete, type Item, type Membro } from '../lib/modelo'
@@ -21,7 +22,7 @@ const FILTROS_CENTRAL = [
 ] as const
 
 export function Caixa({ itens, filtro, ir, veTudo, eu, notificacoes = [] }: { itens: Item[]; filtro: string; ir: (h: string) => void; veTudo: boolean; eu?: Membro; notificacoes?: Notificacao[] }) {
-  const novidades = novidadesPorCartao(notificacoes)
+  const novidades = novidadesPorCartao(notificacoes), orbita = useOrbita()
   // Lembretes (dono 14/12): todo perfil que cria lembrete vê a própria lista, inclusive Servidor(a)
   const comLembrete = Boolean(eu && podeLembrete(eu.tipo))
   const abertos = useAbertos(eu && comLembrete ? eu.id : '')
@@ -69,7 +70,7 @@ export function Caixa({ itens, filtro, ir, veTudo, eu, notificacoes = [] }: { it
   const nomeLista = meus ? 'Meus comandos' : 'Minhas tarefas'
   return (
     <div className="dem">
-      {comLembrete && eu && (filtro === 'meus' || !filtro) && <><Titulo sobre={veTudo ? 'VISÃO DO SECRETÁRIO' : 'MINHAS DEMANDAS'} titulo="Demandas" /><MeusAbertos eu={eu} lista={abertos} /></>}
+      {comLembrete && eu && (filtro === 'meus' || !filtro) && <><Titulo sobre={veTudo ? 'VISÃO DO SECRETÁRIO' : 'MINHAS DEMANDAS'} titulo="Demandas" />{!orbita && <MeusAbertos eu={eu} lista={abertos} />}</>}
       {comLembrete && eu && filtro && filtro !== 'meus' && abertos.some((a) => !a.resolvido_em) && <button className="ab-atalho" onClick={() => ir('#caixa/meus')}>Meus lembretes · {abertos.filter((a) => !a.resolvido_em).length}<span>›</span></button>}
       <Titulo sobre={veTudo ? 'VISÃO DO SECRETÁRIO · TUDO' : 'MINHAS DEMANDAS'} titulo={nomeLista}><BotaoRelatorio gerar={(d) => relatorioItens(lista, d, nomeLista, `${filtros.find((x) => x.f === f)?.t}${nomeAssunto ? ` · assunto: ${nomeAssunto}` : ''}${b ? ` · busca: ${busca}` : ''}`, todosAssuntos)} /></Titulo>
       <div className="filtros dem-filtros" role="group" aria-label="Filtrar">{filtros.map((x) => <button key={x.f} type="button" aria-pressed={x.f === f} className={'pilula' + (x.f === f ? ' on' : '')} onClick={() => ir(x.f === 'monitorados' && dispositivoAgora() !== 'celular' ? '#painel/central' : '#caixa/' + x.f)}>{x.t}<span className="dem-conta">{conta(x.f)}</span></button>)}</div>
@@ -90,6 +91,8 @@ export function Caixa({ itens, filtro, ir, veTudo, eu, notificacoes = [] }: { it
           {semNovidade.map((i) => <CartaoItem key={i.id} i={i} tags={tags(i)} abrir={() => ir('#item/' + i.id)} />)}
         </section>}
       </div>
+      {/* celular em Órbita: os comandos primeiro, os lembretes embaixo */}
+      {orbita && comLembrete && eu && (filtro === 'meus' || !filtro) && <MeusAbertos eu={eu} lista={abertos} />}
     </div>
   )
 }

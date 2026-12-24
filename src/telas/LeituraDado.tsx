@@ -1,3 +1,5 @@
+import { NumerosEmOrbita } from './fone/Telas'
+import { useOrbita } from './fone/Orbita'
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { Icone } from '../icones'
@@ -269,19 +271,19 @@ export function HojeNaLista({ area, podeVer, abrir, ir }: { area: string | null;
 
 /** "O que preciso ver hoje?": na lista dos dados, o que pede ação vem primeiro. Tocou, abre o dado já no número. */
 export function PrecisaDeVoce({ area, podeVer, abrir, total, children, ir }: { area: string | null; /** só para quem tem Central */ ir?: (h: string) => void; podeVer: (pagina: string) => boolean; abrir: (i: ItemResumo) => void; /** quantos dados há na lista inteira */ total: number; children: React.ReactNode }) {
-  const resumo = useResumo(area)
+  const resumo = useResumo(area), orbita = useOrbita()
   const [todos, setTodos] = useState(false)
   if (!resumo) return null
   const itens = resumo.filter((i) => podeVer(i.pagina)).slice(0, 6)
   if (!itens.length) return <>{children}</>
   return (<>
-    <section className="ld-hoje" aria-label="Precisa de você hoje">
+    <section className={"ld-hoje" + (orbita ? " orb-hoje" : "")} aria-label="Precisa de você hoje">
       <h2>Precisa de você hoje</h2>
-      <div>{itens.map((i) => (
+      {orbita ? <NumerosEmOrbita lista={itens.map((i) => { const v = lerNumero(i.mostra) ?? 0; return { id: i.quadro + i.id, nome: i.nome, mostra: i.mostra, sub: i.forte, cor: i.tom === 'ruim' || i.tom === 'atencao' || i.tom === 'bom' ? i.tom : 'azul', v: i.mostra.includes('%') ? v / 100 : 1, abrir: () => abrir(i), meta: ir && <MetaDaLinha i={i} classe="orb-bt" ir={ir} /> } })} /> : <div>{itens.map((i) => (
         <div key={i.quadro} className="ld-hoje-i"><button onClick={() => abrir(i)}>
           <span><b>{i.nome}</b><small className={i.tom}>{i.forte}</small></span>
           <strong data-seta={i.seta} data-tom={i.tom}>{i.mostra}</strong>
-        </button>{ir && <MetaDaLinha i={i} classe="ld-hoje-m" ir={ir} />}</div>))}</div>
+        </button>{ir && <MetaDaLinha i={i} classe="ld-hoje-m" ir={ir} />}</div>))}</div>}
     </section>
     <button className="ld-todos" aria-expanded={todos} onClick={() => setTodos(!todos)}>Todos os dados ({total})<Icone n="seta" t={18} /></button>
     {todos && children}

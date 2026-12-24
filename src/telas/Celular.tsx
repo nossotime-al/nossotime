@@ -10,6 +10,8 @@ import { AlertasRecursos } from './AlertasRecursos'
 import { abrirFolha } from './Folha'
 import { Ajuda } from './Ajuda'
 import { useAparencia } from '../lib/aparencia'
+import { PainelOrbita, type AcaoOrbita } from './fone/Telas'
+import { useOrbita } from './fone/Orbita'
 import './celular.css'
 
 /*
@@ -40,7 +42,7 @@ export function useTelaCelular(): TelaCelular {
 
 export function InicioCelular({ eu, itens, membros, online, reunioes, ir, nomeOrg, alertasTodas, verSaude, botaoLayout }: P) {
   const modelo = useTelaCelular()
-  const ap = useAparencia()
+  const ap = useAparencia(), orbita = useOrbita()
   const chefe = ehChefe(eu.tipo) || Boolean(eu.dono)
   const { ocupado, executar, Mensagens } = useAcao()
   const [chats, setChats] = useState(0)
@@ -168,6 +170,15 @@ export function InicioCelular({ eu, itens, membros, online, reunioes, ir, nomeOr
       {alertas && <Secao ajuda="cel-alertas" titulo="Alertas">{alertas}</Secao>}
     </div>
   )
+  // dono 24/12 11h40 ("Escolho órbita"): o que pede a pessoa no centro, girando; as mesmas ações e os mesmos números
+  if (orbita) {
+    const listados = new Set(acoes.flatMap((a) => [a.item?.id ?? '', a.k.slice(2)]))
+    const paraOrbita = (a: Acao): AcaoOrbita => ({ ...a, tipo: tipoDaAcao(a).nome, reuniao: a.k[0] === 'r' ? convites.find((r) => 'r' + r.id === a.k) : undefined })
+    return <PainelOrbita data={linhaCima} nome={`${saud}, ${nomeChefe}`} acoes={acoes.map(paraOrbita)} outros={meus.filter((i) => !listados.has(i.id) && !acoes.some((a) => a.k.startsWith('cb' + i.id))).sort((a, b) => a.prazo - b.prazo)}
+      abrirItem={abrirI} ocupado={ocupado} fazer={(f) => void executar(async () => { await f() })} podeCobrar={chefe} ir={ir} mensagens={<Mensagens />} resumo={resumoTxt} verTxt={chefe ? 'Ver comandos' : 'Ver todas'} ajuda={<Ajuda chave="cel-acoes" />} alertas={alertas}
+      numeros={[{ nome: `${chefe ? 'atrasados' : 'atrasadas'} de ${abertos}`, valor: atrasados.length, de: abertos, cor: 'ruim', ir: () => ir('#caixa/atrasados') },
+        chefe ? { nome: 'online agora', valor: on.length, cor: 'bom', ir: () => ir('#chat') } : { nome: 'concluídas na semana', valor: concluidas, cor: 'bom', ir: () => ir('#caixa/resolvidos') }]} />
+  }
   if (modelo === 'A' && ap === 'cockpit') return (
     <div className="cel ap-ini ap-ini-cockpit">
       {cab}
