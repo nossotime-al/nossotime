@@ -183,3 +183,7 @@ html[data-gv='lado']::view-transition-old(central) { animation: gv-some .16s eas
 .gv .ca-cart { border-radius: 18px; border-width: 1.5px } .gv .ca-cart-b { padding: 18px 20px; gap: 8px } .gv .ca-cart-b > b { font-size: 17px }
 .gv .ca-cart-v { flex-direction: column; align-items: stretch; gap: 6px } .gv .ca-cart-v strong { font-size: 50px; line-height: 1; letter-spacing: -.055em } .gv .ca-cart-v .ca-fio { width: 100%; height: 54px; flex: none; color: var(--cor) }
 .gv .ca-fio polyline { stroke-width: 3.5; filter: drop-shadow(0 0 7px color-mix(in srgb, var(--cor) 55%, transparent)) }
+
+/* Metas em cena (dono 24/12): só como opção; o fundo é o da Central */
+.gv .gv-cena .ini.cd { margin: 0; background: none } .ca-fixa .ca-corpo > .gv-cena { flex: 1 1 0; min-height: 0; overflow: hidden }
+.gv-layout { flex: none } .gv-layout button.ini-bt { min-height: 44px; font-size: 14.5px; padding: 0 16px } .ca-fixa .gv-layout button.ini-bt { min-height: 38px; font-size: 13.5px; padding: 0 12px }

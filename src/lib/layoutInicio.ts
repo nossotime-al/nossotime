@@ -122,3 +122,27 @@ export function useLayoutApres(): LayoutApres {
   useEffect(() => { const f = (e: Event) => setL((e as CustomEvent<LayoutApres>).detail); addEventListener(CHAVE_APRES, f); return () => removeEventListener(CHAVE_APRES, f) }, [])
   return l
 }
+
+/* Metas da Central: a régua de sempre é o padrão oficial e não muda (dono 24/12 1h21); os outros só como opção. */
+export type LayoutCentral = 'regua' | 'nascente' | 'historia' | 'numeros'
+export const LAYOUTS_CENTRAL: { id: LayoutCentral; nome: string; dica: string }[] = [
+  { id: 'regua', nome: 'A régua', dica: 'Todas as metas no tempo, até o prazo' },
+  { id: 'nascente', nome: 'Nascente', dica: 'Uma meta grande, as outras saem dela' },
+  { id: 'historia', nome: 'Uma por vez', dica: 'O caminho do número até a meta' },
+  { id: 'numeros', nome: 'Números', dica: 'Todas as metas grandes, lado a lado' },
+]
+export const LAYOUT_CENTRAL_PADRAO: LayoutCentral = 'regua'
+const CHAVE_CENTRAL = 'nt-layout-central'
+
+export function lerLayoutCentral(): LayoutCentral {
+  try { const v = localStorage.getItem(CHAVE_CENTRAL); return LAYOUTS_CENTRAL.some((l) => l.id === v) ? (v as LayoutCentral) : LAYOUT_CENTRAL_PADRAO } catch { return LAYOUT_CENTRAL_PADRAO }
+}
+export function escolherLayoutCentral(l: LayoutCentral) {
+  try { localStorage.setItem(CHAVE_CENTRAL, l) } catch { /* sem armazenamento: vale só nesta visita */ }
+  dispatchEvent(new CustomEvent(CHAVE_CENTRAL, { detail: l }))
+}
+export function useLayoutCentral(): LayoutCentral {
+  const [l, setL] = useState(lerLayoutCentral)
+  useEffect(() => { const f = (e: Event) => setL((e as CustomEvent<LayoutCentral>).detail); addEventListener(CHAVE_CENTRAL, f); return () => removeEventListener(CHAVE_CENTRAL, f) }, [])
+  return l
+}

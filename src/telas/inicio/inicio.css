@@ -120,5 +120,6 @@ button.ini-op, .ini button.ini-op { display:flex; flex-direction:column; align-i
 .ini-solta > .ini-veu { z-index:9500 }
 
 /* no app: a tela ocupa tudo; no celular só o topo do app sai */
-html .app:has(> .conteudo .ini) > main.conteudo { max-width:none; padding:0 } .app.inicio-cel > .topo { display:none } .conteudo:has(.ini) .mesa { display:block; padding:0; margin:0; height:auto }
+/* na Central (.gv-cena) a cena fica dentro da página, com o alto dela */
+html .app:has(> .conteudo .ini):not(:where(:has(.gv-cena))) > main.conteudo { max-width:none; padding:0 } .app.inicio-cel > .topo { display:none } .conteudo:has(.ini) .mesa { display:block; padding:0; margin:0; height:auto }
 @media (prefers-reduced-motion:reduce) { .ini-vista, .ini-vista.on { transition:none } .ini-passos li.p-hoje i::after { animation:none !important } }

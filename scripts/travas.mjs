@@ -2715,5 +2715,13 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
   trava('Apresentações em cena: nada sai da tela nem fica por cima de outro, com 1 ou com 14 assuntos', ok)
 }
 
+// dono 24/12 1h21: "mas não mude o padrão de hoje da central viu". Os layouts novos das metas entram só como opção.
+{
+  const ly = ler('src/lib/layoutInicio.ts'), g = ler('src/telas/Gestao.tsx'), cm = ler('src/telas/inicio/CenaMetas.tsx')
+  trava('Central: a régua de sempre continua sendo o padrão das metas, e os outros layouts são opção', /LAYOUT_CENTRAL_PADRAO: LayoutCentral = 'regua'/.test(ly) && ['regua', 'nascente', 'historia', 'numeros'].every((l) => new RegExp(`LAYOUTS_CENTRAL[\\s\\S]*id: '${l}'`).test(ly))
+    && /cel \|\| l === 'regua' \? null : l/.test(cm) && /: vistaMetas && lista\.length \? <CenaMetas [^\n]*\n\s*: <CentralMetas metas=\{lista\}/.test(g))
+  trava('Central em cena: mesmas metas, mesma ordem, e o toque entra na meta', /ordenarMetas\(metas\)\.map/.test(cm) && /agir=\{\(i\) => abrir\(i\.k\)\}/.test(cm) && /naLista && <BotaoLayoutCentral \/>/.test(g) && /:not\(:where\(:has\(\.gv-cena\)\)\)/.test(ler('src/telas/inicio/inicio.css')))
+}
+
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

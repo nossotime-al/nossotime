@@ -1,5 +1,5 @@
 /* Dados públicos em cena (dono 24/12). Fundo, botões e fitas vêm da página principal (inicio.css); --u é o tamanho da tela. */
-html .app.app-dado:has(> .conteudo .cd) > main.conteudo { padding:0 var(--dp-m, 20px) } .cd { margin:-12px calc(-1 * var(--dp-m, 20px)) 0; width:auto !important }
+html .app.app-dado:has(> .conteudo .cd):not(:where(:has(.gv-cena))) > main.conteudo { padding:0 var(--dp-m, 20px) } .cd { margin:-12px calc(-1 * var(--dp-m, 20px)) 0; width:auto !important }
 .dp-tela.dp-toda.em-cena .dp-cab { background:color-mix(in srgb, var(--acento) 14%, var(--fundo)); border-bottom-color:transparent }
 .cd-c0 { color:var(--a) } .cd-c1 { color:color-mix(in oklch, var(--a), magenta 38%) } .cd-c2 { color:color-mix(in oklch, var(--a), aquamarine 55%) } .cd-c3 { color:color-mix(in srgb, var(--a) 50%, var(--texto)) }
 .ini-cor.cd-ruim { color:var(--r) } .ini-cor.cd-atencao { color:var(--y) } .ini-cor.cd-bom { color:var(--g) }
