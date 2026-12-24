@@ -431,7 +431,7 @@ async function coletarConvenios(lugar, { limiteMs = PRAZO_PADRAO, hoje = new Dat
   }
   // só os convênios do próprio cliente (dono 12/12): no Estado, o governo; na cidade, a prefeitura (não ONG nem universidade)
   if (recentes.length && recentes.every((c) => !c.convenente)) throw new Error('O Portal mudou o formato dos convênios (sem quem recebe). O último dado bom continua.')
-  const proprios = estado ? recentes.filter((c) => !c.cidade && ehDoEstado(c.convenente)) : recentes.filter((c) => ehDoMunicipio(c.convenente) || sem(c.convenente) === sem(lugar.nome))
+  const proprios = estado ? recentes.filter((c) => !c.cidade && doGoverno(c.convenente)) : recentes.filter((c) => ehDoMunicipio(c.convenente) || sem(c.convenente) === sem(lugar.nome))
   for (const c of proprios) if (!c.onde) c.onde = estado ? `Estado de ${UFS[lugar.uf] || lugar.nome}` : `${lugar.nome}${lugar.uf ? ` (${lugar.uf})` : ''}`
   const out = {
     valor: somar(proprios).valor, unidade: 'R$', fonte: 'Portal da Transparência (CGU) · convênios',

@@ -91,7 +91,7 @@ function MetasGestao(): Saida {
   return { valor: l.filter((x) => x.c.sit !== 'atras').length, alerta: l.some((x) => x.c.sit === 'atras'), corpo: <Linhas vazio="Nenhuma meta ainda. Elas são criadas na Central, em Novo, Meta." l={l.map(({ i, m, c }) => ({ k: i.id, t: i.nome, d: SIT[c.sit], e: DO_SIT[c.sit], p: [c.p * 100, c.tempo * 100], s: `hoje ${i.atual != null ? fmt(i, i.atual) : 'sem dado'}, meta ${fmt(i, m.meta)} até ${m.ate}`, tocar: () => g.ir('#dados/' + i.painel) }))} /> }
 }
 function Pioraram(): Saida {
-  const g = useG(), resumo = useResumo(), l = resultadosDe(resumo ?? [], g.area)
+  const g = useG(), resumo = useResumo(g.area), l = resultadosDe(resumo ?? [], g.area)
   return { valor: l.length, corpo: <Linhas vazio="Nenhum número público piorou na última leitura." l={l.map((r) => { const a = oQueAcontece(r, g.projs)[0]; return { k: r.k, t: r.nome, d: r.mostra, e: r.ruim ? 'pes' : 'reg', s: <>{r.forte}{a && <><br />{a.por === 'confirmada' ? 'Em andamento' : 'Pista'}: {a.x.i.titulo}</>}</>, tocar: () => g.ir('#dados/' + r.pagina) } })} /> }
 }
 function Acompanho(): Saida {

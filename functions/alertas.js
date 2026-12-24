@@ -2,7 +2,8 @@
  * Alertas de recursos recebidos (B1-07). Roda junto com o motor de coleta, todo dia:
  * compara o dado novo de cada fonte com o que estava salvo e, quando aparece valor novo PAGO, cria um alerta em
  * instituicoes_extensoes/{inst}/alertas_recursos/{id} com valor, emenda ou tipo de repasse, origem, área e data.
- * Quem recebe: Prefeito/Governador, Vice e Gabinete veem todos; cada Secretário só os da sua área.
+ * Quem recebe (dono 24/12, functions/dono-do-assunto.js): Prefeito/Governador, Vice e Gabinete veem os do próprio governo;
+ * cada Secretário só os da sua área. O aviso do governo inteiro vai para os chefes e para a pasta que cuida (Fazenda, Defesa Civil).
  * Avisa no celular (Web Push que já existe) e, quando ligado, no WhatsApp (WhatsApp Business Cloud API).
  * Sem IA: só comparação de números.
  *
@@ -16,6 +17,7 @@
 const admin = require('firebase-admin')
 const { tokensDe } = require('./aparelhos')
 const { fraseWhats, lugarDoGasto } = require('./aviso-whats')
+const { avisoDeFora, pastaCuida } = require('./dono-do-assunto')
 
 const db = () => admin.database()
 const reais = (v) => (v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -50,6 +52,7 @@ const COMPARAR = {
     for (const o of novo.obras || []) {
       const a = antes.get(o.id)
       if (novo.local === 'estado' && !o.do_estado) continue // obra federal com município, sem o Estado: é do prefeito e do secretário dele
+      if (novo.local === 'cidade' && o.de_fora) continue // obra do Estado ou da União dentro da cidade: não é da prefeitura
       if (!a) continue // obra que só apareceu agora na lista não é "parou agora"
       const onde = o.cidades && o.cidades.length ? ` em ${o.cidades.join(', ')}` : ''
       if ((o.situacao === 'Paralisada' || o.situacao === 'Inacabada') && a.situacao !== o.situacao) {
@@ -423,7 +426,7 @@ SAUDE.sisvan = (antigo, novo) => {
 }
 
 /* ------------------------------------------------------------------ quem recebe */
-async function destinatarios(inst, area) {
+async function destinatarios(inst, area, fonte) {
   const orgaos = (await db().ref(`instituicoes/${inst}/orgaos`).get()).val() || {}
   // super secretaria (dono, 08/12): Secretário e Gabinete da governança recebem todos os alertas, como o Governador
   const gov = (await db().ref(`instituicoes/${inst}/config/governanca_org`).get()).val()
@@ -433,7 +436,7 @@ async function destinatarios(inst, area) {
     for (const [uid, m] of Object.entries(org.membros || {})) {
       if (!m || !m.ativo) continue
       const chefe = ['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(m.tipo) || (orgId === gov && ['secretario', 'gabinete'].includes(m.tipo))
-      const doSetor = m.tipo === 'secretario' && (area === 'todas' || areaOrg === area)
+      const doSetor = m.tipo === 'secretario' && (area === 'todas' ? pastaCuida(fonte, (org.config || {}).nome) : areaOrg === area)
       if (chefe || doSetor) uids.add(uid)
     }
   }
@@ -597,15 +600,26 @@ const detalhesConvenio = (a, data) => linhasConvenio(a, data).join(' · ')
 const AVISA_NA_PRIMEIRA = new Set(['cauc', 'chuva_defesa_civil'])
 /** Dono 23/12: no Governo do Estado, o alerta antigo de obra que não tem relação com o Estado sai das telas (fica guardado, marcado). */
 async function tirarObrasDeMunicipio(inst, novo) {
+  if (novo.local === 'cidade') {
+    // na prefeitura, sai o alerta da obra que é do Estado ou da União
+    const deFora = (novo.obras || []).filter((o) => o.de_fora).flatMap((o) => [chaveAlerta(`obra-${o.id}-`), chaveAlerta(`obra-prazo-${o.id}-`)])
+    if (deFora.length) await marcarFora(inst, (a, id) => (a.fonte === 'obras_federais' ? deFora.some((m) => id.startsWith(m)) : null))
+    return
+  }
   if (novo.local !== 'estado') return
   const meus = (novo.obras || []).filter((o) => o.do_estado).flatMap((o) => [chaveAlerta(`obra-${o.id}-`), chaveAlerta(`obra-prazo-${o.id}-`)])
+  await marcarFora(inst, (a, id) => (a.fonte === 'obras_federais' ? !meus.some((m) => id.startsWith(m)) : null))
+}
+/** Alerta já guardado que não é deste chefe sai das telas (fica guardado, marcado). regra: true = de fora, false = dele, null = não mexe. */
+async function marcarFora(inst, regra) {
   const base = db().ref(`instituicoes_extensoes/${inst}/alertas_recursos`)
   for (const [id, a] of Object.entries((await base.get()).val() || {})) {
-    if (!a || a.fonte !== 'obras_federais') continue
-    const fora = !meus.some((m) => id.startsWith(m))
-    if (Boolean(a.fora_do_alerta) !== fora) await base.child(`${id}/fora_do_alerta`).set(fora ? true : null)
+    const fora = a ? regra(a, id) : null
+    if (fora !== null && Boolean(a.fora_do_alerta) !== fora) await base.child(`${id}/fora_do_alerta`).set(fora ? true : null)
   }
 }
+// fontes em que pode vir aviso de outro governo (as obras têm a regra delas, acima). Chuva e emergência ficam fora de propósito: o Governador recebe as de toda cidade do estado
+const COM_DE_FORA = new Set(['convenios_federais', 'emendas'])
 const chaveAlerta = (ref) => ref.replace(/[.#$/[\]\s]+/g, '_').slice(0, 120)
 
 async function gerarAlertas(inst, fonteId, antigo, novo) {
@@ -613,8 +627,11 @@ async function gerarAlertas(inst, fonteId, antigo, novo) {
   const regra = saude || COMPARAR[fonteId]
   if (fonteId === 'obras_federais') await tirarObrasDeMunicipio(inst, novo)
   if (!regra) return 0
+  // dono 24/12: "cada um vê o que é seu". Aviso de outro governo não nasce, e o antigo sai das telas
+  const tipo = COM_DE_FORA.has(fonteId) ? ((await db().ref(`instituicoes_extensoes/${inst}/indicadores/lugar`).get()).val() || {}).tipo : null
+  if (tipo) await marcarFora(inst, (a) => (a.fonte === fonteId ? avisoDeFora(a, tipo) : null))
   if (!saude && !AVISA_NA_PRIMEIRA.has(fonteId) && (!antigo || !antigo.coletado_em)) return 0
-  const lista = regra(antigo, novo)
+  const lista = regra(antigo, novo).filter((a) => !avisoDeFora(a, tipo))
   let novos = 0
   for (const a of lista) {
     const id = chaveAlerta(a.ref)
@@ -627,7 +644,7 @@ async function gerarAlertas(inst, fonteId, antigo, novo) {
     else if (!saude && !a.texto) alerta.detalhes = a.tipo === 'emenda' ? linhasEmenda(a, alerta.data) : a.tipo === 'emenda_pix' ? linhasPix(a, alerta.data) : detalhesRecurso(a, alerta.data)
     await no.set(alerta)
     novos++
-    const uids = await destinatarios(inst, a.area)
+    const uids = await destinatarios(inst, a.area, fonteId)
     // regra do dono (06/12): todo alerta vai por todos os canais (painel, celular e WhatsApp)
     // alerta com frase pronta (saúde, metas, mínimos da lei) usa o modelo de 3 campos; dinheiro novo usa o de 5 campos.
     // A mensagem já sai completa para o chefe repassar à equipe técnica.

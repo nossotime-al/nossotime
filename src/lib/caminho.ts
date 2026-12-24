@@ -46,10 +46,11 @@ export type Resultado = {
   /** página do dado */ pagina: string; quadro?: string; id?: string
   proprios: Set<string>; apoio: Set<string>
 }
+const EDUCACAO = ['educacao', 'aprendizagem', 'educmerenda', 'enem', 'gastoaluno', 'vaar', 'cargadocente']
 export const ehDaSaude = (pagina: string) => pagina.startsWith('datasus')
 /** Números públicos que pioraram ou estão longe da meta, já na ordem do mais grave; só os da área de quem vê. */
 export function resultadosDe(resumo: ItemResumo[], area: string | null): Resultado[] {
-  return resumo.filter((r) => (area == null || (ehDaSaude(r.pagina) ? area === 'saude' : area === 'educacao')) && r.tom !== 'bom' && r.tom !== 'neutro').map((r) => {
+  return resumo.filter((r) => (area == null || (r.para ? r.para === area : ehDaSaude(r.pagina) ? area === 'saude' : area === 'educacao' && EDUCACAO.includes(r.pagina))) && r.tom !== 'bom' && r.tom !== 'neutro').map((r) => {
     const q = DO_QUADRO[r.quadro], livre = assuntosDe(r.nome)
     return { k: `${r.pagina}__${r.quadro}_${r.id}`.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60), nome: r.nome, mostra: r.mostra, forte: r.forte, ruim: r.tom === 'ruim', seta: r.seta, pagina: r.pagina, quadro: r.quadro, id: r.id,
       proprios: new Set([...(q?.[0] ?? []), ...livre]), apoio: new Set(q?.[1] ?? []) }

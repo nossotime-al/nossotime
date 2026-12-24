@@ -5,6 +5,7 @@ import { auth, db, INST } from '../lib/firebase'
 import { Icone } from '../icones'
 import { BotaoRelatorio, type DadosRelatorio } from './Relatorio'
 import { areaDoOrgao } from './DadosTela'
+import { pastaCuida } from '../lib/donoDoAssunto'
 import './dados-publicos.css'
 import { entregarArquivo } from '../lib/entregarArquivo'
 import { cartaoAlertaPng, type CartaoAlerta } from '../lib/cartaoAlerta'
@@ -16,7 +17,7 @@ import { cartaoAlertaPng, type CartaoAlerta } from '../lib/cartaoAlerta'
  * alerta novo nunca empurra outro para fora); embaixo o contador "+N" com o total. Um alerta só sai da tela pelo X,
  * que marca "ciente" no banco (quem e quando), então vale entre sessões e aparelhos.
  * Compartilhar e Baixar entregam o cartão do alerta em imagem (src/lib/cartaoAlerta.ts). Sem IA.
- * Secretário vê só a área dele (e o que é de todas as áreas); Prefeito/Governador, Vice e Gabinete veem tudo.
+ * Secretário vê só a área dele; o aviso do governo inteiro vai para os chefes e a pasta que cuida (dono 24/12, lib/donoDoAssunto.ts).
  */
 export type Alerta = {
   id: string; tipo: string; titulo: string; origem?: string; area: string; area_nome?: string
@@ -96,7 +97,7 @@ export function useAlertas(todas: boolean, nomeOrg: string, noAlertas = 'alertas
     setLista(Object.entries(v).map(([id, a]) => ({ ...a, id })).sort((x, y) => y.criado_em - x.criado_em))
   }, () => setLista([])), [noAlertas])
   const area = todas ? null : areaDoOrgao(nomeOrg)
-  return (lista || []).filter((a) => !a.fora_do_alerta).filter((a) => todas || a.area === 'todas' || (area != null && a.area === area))
+  return (lista || []).filter((a) => !a.fora_do_alerta).filter((a) => todas || (a.area === 'todas' ? pastaCuida(a.fonte, nomeOrg) : area != null && a.area === area))
 }
 
 function relatorio(lista: Alerta[], desde: number): DadosRelatorio {

@@ -195,7 +195,7 @@ export function SalaGestao({ eu, itens, reunioes, ir, area, podeMetas, nomeOrg, 
   const planosTela = ex ? ex.planos : planosVivosCom
   const arv = useMemo(() => montarArvore(planosTela, projs), [planosTela, projs])
   const frase = useMemo(() => fraseTopo(arv, projs), [arv, projs])
-  const resumo = useResumo()
+  const resumo = useResumo(area)
   const rs = useMemo(() => (exemplo ? [] : resultadosDe(resumo ?? [], area)), [exemplo, resumo, area])
   const podeMeta = topo || podeMetas ? 'todas' as const : eu.tipo === 'secretario' && area ? 'pasta' as const : null
   const extras: ExtrasPlano = { projs, ind, metas, promessas, podeMetas, quem: quem(eu), comMeta: [...Object.keys(metas ?? {}), ...(planos ?? []).flatMap((p) => (p.estado === 'valendo' && p.meta?.k ? [p.meta.k] : []))] }

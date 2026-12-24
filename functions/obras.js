@@ -110,14 +110,21 @@ const NOME_AREA = { saude: 'Saúde', educacao: 'Educação', 'assistencia-social
 
 /** Dono 23/12 (20h11): para o Governo do Estado, obra federal com um município só vira alerta quando tem relação com o Estado:
  *  dinheiro do Estado nela, ou o próprio Estado repassa, recebe ou executa. Sem isso ela fica só nos Dados públicos. */
-const { ehDoEstado } = require('./federal')
+const { doGoverno, ehDoMunicipio } = require('./federal')
 function temEstado(p) {
   return [...(p.repassadores || []).map((r) => r.organizacao_repassador), ...(p.tomadores || []).map((r) => r.organizacao_tomador),
-    ...(p.executores || []).map((r) => r.organizacao_executor), ...(p.investimentos_previstos || []).map((i) => i.desc_nome_fonte_recurso)].some((n) => ehDoEstado(n))
+    ...(p.executores || []).map((r) => r.organizacao_executor), ...(p.investimentos_previstos || []).map((i) => i.desc_nome_fonte_recurso)].some((n) => doGoverno(n) || /^estadual$/i.test(String(n || '').trim()))
+}
+/** Dono 24/12: na prefeitura, obra que outro governo recebe e executa (Estado, universidade, DNIT) não é aviso do prefeito.
+ *  Sem o nome de quem recebe ou executa não dá para dizer que é de fora: ela continua com a prefeitura. */
+function deFora(p, lugar) {
+  const quem = [...(p.tomadores || []).map((r) => r.organizacao_tomador), ...(p.executores || []).map((r) => r.organizacao_executor)].filter(Boolean)
+  const daCidade = (n) => ehDoMunicipio(n) || sem(n) === sem(lugar.nome)
+  return quem.length > 0 && !quem.some(daCidade)
 }
 
 /** Uma obra pronta para a tela. cidades = nomes das cidades do mapa; ex = execução física (pode faltar). */
-function montarObra(p, cidades, ex) {
+function montarObra(p, cidades, ex, lugar) {
   const valor = (p.investimentos_previstos || []).reduce((t, i) => t + num(i.vl_investimento_previsto), 0)
   const fim = p.dt_final_efetiva || p.dt_final_prevista || null
   const agora = hoje().toISOString().slice(0, 10)
@@ -133,7 +140,7 @@ function montarObra(p, cidades, ex) {
     inicio: (p.dt_inicial_efetiva || p.dt_inicial_prevista || '').slice(0, 10) || null, fim_previsto: (p.dt_final_prevista || '').slice(0, 10) || null,
     fim_efetivo: (p.dt_final_efetiva || '').slice(0, 10) || null, atrasada, cidades: cidades.slice(0, 5),
     populacao: num(p.populacao_beneficiada) || null, empregos: num(p.qtd_empregos_gerados) || null,
-    ...(temEstado(p) ? { do_estado: true } : {}), ...(pin || {}),
+    ...(temEstado(p) ? { do_estado: true } : {}), ...(lugar && lugar.tipo !== 'estado' && deFora(p, lugar) ? { de_fora: true } : {}), ...(pin || {}),
   }
   if (!fim) delete o.fim_efetivo
   if (ex) {
@@ -157,6 +164,12 @@ function somar(obras) {
   s.atrasadas = obras.filter((o) => o.atrasada).length
   s.em_execucao = (s.por_situacao['Em execução'] || {}).quantas || 0
   return s
+}
+/** Só as obras paradas do próprio governo (é o que chama a atenção do chefe), no todo e por área. */
+function paradasMinhas(obras, estado) {
+  const l = obras.filter((o) => PARADAS.has(o.situacao) && (estado ? o.do_estado : !o.de_fora)), por = {}
+  for (const o of l) por[o.area] = (por[o.area] || 0) + 1
+  return { paradas_minhas: l.length, paradas_minhas_area: por }
 }
 /** Ordem da lista: paradas primeiro, depois atrasadas, em execução, a começar, concluídas; dentro, o maior valor primeiro. */
 const PESO = { Paralisada: 0, Inacabada: 1, 'Em execução': 3, Cadastrada: 4, 'Concluída': 5, Cancelada: 6 }
@@ -201,10 +214,10 @@ async function coletarObras(lugar, { cnpjEnte, prazoMs = 6 * 60e3 } = {}) {
       if (ult) exec.set(String(p.id_projeto_investimento), ult)
     } catch { semExec++ }
   }
-  const obras = meus.map((p) => montarObra(p, (cidadesDe.get(String(p.id_projeto_investimento)) || []).map((c) => c.nome).filter(Boolean), exec.get(String(p.id_projeto_investimento)))).sort(ordem)
+  const obras = meus.map((p) => montarObra(p, (cidadesDe.get(String(p.id_projeto_investimento)) || []).map((c) => c.nome).filter(Boolean), exec.get(String(p.id_projeto_investimento)), lugar)).sort(ordem)
   const out = {
     local: lugar.tipo === 'estado' ? 'estado' : 'cidade',
-    valor: obras.length, unidade: obras.length === 1 ? 'obra' : 'obras', total: somar(obras),
+    valor: obras.length, unidade: obras.length === 1 ? 'obra' : 'obras', total: { ...somar(obras), ...paradasMinhas(obras, lugar.tipo === 'estado') },
     obras: obras.slice(0, MAX_LISTA), cortadas: Math.max(0, obras.length - MAX_LISTA),
     fonte: 'Obrasgov.br (Ministério da Gestão)', link: LINK,
     aviso: 'Só obras com dinheiro federal cadastradas no Obrasgov.br. O valor é o investimento previsto. A situação e o % feito são os que o responsável informou ao governo federal.',
@@ -222,4 +235,4 @@ async function coletarObras(lugar, { cnpjEnte, prazoMs = 6 * 60e3 } = {}) {
   return out
 }
 
-module.exports = { coletarObras, temEstado, areaDaObra, montarObra, pontoDaObra, somar, NOME_AREA, PARADAS, LINK, _paraTeste }
+module.exports = { coletarObras, temEstado, deFora, paradasMinhas, areaDaObra, montarObra, pontoDaObra, somar, NOME_AREA, PARADAS, LINK, _paraTeste }
