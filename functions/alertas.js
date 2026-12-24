@@ -618,8 +618,8 @@ async function marcarFora(inst, regra) {
     if (fora !== null && Boolean(a.fora_do_alerta) !== fora) await base.child(`${id}/fora_do_alerta`).set(fora ? true : null)
   }
 }
-// fontes em que pode vir aviso de outro governo (as obras têm a regra delas, acima)
-const COM_DE_FORA = new Set(['chuva_defesa_civil', 'convenios_federais', 'emendas'])
+// fontes em que pode vir aviso de outro governo (as obras têm a regra delas, acima). Chuva e emergência ficam fora de propósito: o Governador recebe as de toda cidade do estado
+const COM_DE_FORA = new Set(['convenios_federais', 'emendas'])
 const chaveAlerta = (ref) => ref.replace(/[.#$/[\]\s]+/g, '_').slice(0, 120)
 
 async function gerarAlertas(inst, fonteId, antigo, novo) {

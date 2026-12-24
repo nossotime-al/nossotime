@@ -2733,8 +2733,8 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
   trava('Cada um vê o que é seu: número do governo inteiro só para os chefes, também na leitura antiga', !!fn && !!tela
     && Object.keys(fn.DE_TODOS).every((q) => !tela.meuNumero({ quadro: q }, 'saude') && tela.meuNumero({ quadro: q }, null)) && tela.meuNumero({ quadro: 'cauc', para: 'saude' }, 'saude') && !tela.meuNumero({ quadro: 'cauc', para: 'saude' }, 'educacao'))
   const al = ler('functions/alertas.js'), ob = ler('src/telas/ObrasFederais.tsx'), ch = ler('src/telas/ChuvaDefesaCivil.tsx')
-  trava('Cada um vê o que é seu: os avisos passam pelo filtro e a tela de obras e de chuva só alarma com o que é do próprio governo', /avisoDeFora\(/.test(al) && /pastaCuida\(fonte/.test(al) && /pastaCuida\(/.test(ler('src/telas/AlertasRecursos.tsx'))
-    && /l\.filter\(minha\(d\)\)\.filter\(parada\)/.test(ob) && /paradas\.length && !deOutros \? ' ruim'/.test(ob) && /d\.local === 'estado' \? \[\] : alertas/.test(ch))
+  trava('Cada um vê o que é seu: os avisos passam pelo filtro e a tela de obras só alarma com o que é do próprio governo; risco e emergência de qualquer cidade alarmam o Governador', /avisoDeFora\(/.test(al) && /pastaCuida\(fonte/.test(al) && /pastaCuida\(/.test(ler('src/telas/AlertasRecursos.tsx'))
+    && /l\.filter\(minha\(d\)\)\.filter\(parada\)/.test(ob) && /paradas\.length && !deOutros \? ' ruim'/.test(ob) && /const pior = Math\.max\(0, \.\.\.avisos\.map\(\(a\) => a\.peso\), \.\.\.alertas\.map/.test(ch))
 }
 
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }

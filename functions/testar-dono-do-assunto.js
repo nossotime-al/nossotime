@@ -39,13 +39,10 @@ const CHUVA = {
     { url: 'x/p3', tipo: 'Situação de emergência', titulo: 'PORTARIA Nº 3', data: '20/12/2026', trecho: 'Reconhece a situação de emergência em áreas do Estado de Alagoas.' }] },
 }
 const antesChuva = { coletado_em: 1, reconhecimentos: { itens: [] } }
-teste('Governador: alerta e emergência de Pariconha não avisam; o que é do estado inteiro avisa', async () => {
-  cliente('gov', 'estado')
-  dados.instituicoes_extensoes.gov.alertas_recursos = { velho: { fonte: 'chuva_defesa_civil', tipo: 'chuva_alerta', origem: 'CEMADEN', titulo: 'Risco alto: Enxurrada em Pariconha' } }
-  await gerarAlertas('gov', 'chuva_defesa_civil', antesChuva, CHUVA)
+teste('Governador: risco e emergência de qualquer cidade do estado avisam (dono 24/12, 10h03)', async () => {
+  cliente('gov', 'estado'); await gerarAlertas('gov', 'chuva_defesa_civil', antesChuva, CHUVA)
   const t = naTela('gov')
-  assert.strictEqual(t.length, 2, t.join(' | ')); assert.ok(t.some((x) => /Chuvas Intensas/.test(x)) && t.some((x) => /PORTARIA Nº 3/.test(x)))
-  assert.ok(!avisados.some(([, x]) => /Pariconha|Nº 1|Nº 2/.test(x)), 'nem no celular'); assert.strictEqual(dados.instituicoes_extensoes.gov.alertas_recursos.velho.fora_do_alerta, true)
+  assert.strictEqual(t.length, 5, t.join(' | ')); assert.ok(t.some((x) => /Deslizamento em Pariconha/.test(x)) && avisados.some(([u, x]) => u === 'chefe' && /Pariconha/.test(x)), 'na tela e no celular')
   assert.strictEqual(quem(), 'chefe,infra', 'chuva: os chefes e a pasta que cuida')
 })
 teste('Prefeito da cidade avisada recebe o alerta dela', async () => {

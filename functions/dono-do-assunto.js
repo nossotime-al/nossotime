@@ -1,7 +1,8 @@
 /*
  * De quem é o assunto (dono 24/12: "cada um vê o que é seu"). O dado de todo mundo continua na página dele; aviso, celular,
  * WhatsApp, "Precisa de você hoje" e cor de alarme só para o chefe a quem o assunto pertence:
- *  - Governador: o que é do Estado. Pendência, convênio ou alerta de uma prefeitura é do prefeito dela.
+ *  - Governador: o que é do Estado. Pendência, convênio ou obra de uma prefeitura é do prefeito dela.
+ *    Exceção (dono 24/12, 10h03): risco e emergência em qualquer cidade do estado avisam o Governador também.
  *  - Prefeito: o que é da cidade. Número do Estado (presídio, Lei Seca, nota do Governo) é do Governador.
  *  - Secretário: o que é da pasta dele. O que é do governo inteiro vai para os chefes e para a pasta que cuida (Fazenda, Defesa Civil).
  * Contas puras; travas em functions/testar-dono-do-assunto.js. A tela usa a mesma regra em src/lib/donoDoAssunto.ts.
@@ -16,9 +17,6 @@ const CUIDA = {
 }
 const pastaCuida = (fonte, nomeOrgao) => (CUIDA[fonte] || CUIDA.contas).test(sem(nomeOrgao))
 
-/** Portaria de emergência que é do Estado: fala do Estado e não de um município só. */
-const emergenciaDoEstado = (t) => /\bestado d[aeo]\b/.test(t) && !/\bmunicipio d[aeo]\b/.test(t)
-
 /** O aviso é de outro governo? tipo = 'estado' ou 'municipio' (indicadores/lugar). Sem saber o tipo, não tira nada. */
 function avisoDeFora(a, tipo) {
   if (!a || !tipo) return false
@@ -26,9 +24,6 @@ function avisoDeFora(a, tipo) {
   const estado = tipo === 'estado'
   if (a.tipo === 'convenio' || a.tipo === 'prazo_convenio') return !!a.convenente && (estado ? ehDoMunicipio(a.convenente) : doGoverno(a.convenente))
   if (a.tipo === 'emenda') return estado ? /\S\s*-\s*[A-Z]{2}$/.test(String(a.destino || '').trim()) : /\(UF\)$/i.test(String(a.destino || '').trim())
-  // o CEMADEN avisa um município de cada vez; o INMET avisa regiões inteiras, e por isso continua com o Governador
-  if (estado && a.tipo === 'chuva_alerta') return a.origem === 'CEMADEN' || / em 1 cidades\b/.test(a.texto || '')
-  if (estado && a.tipo === 'emergencia_reconhecida') return !emergenciaDoEstado(sem(`${a.titulo} ${a.texto}`).replace(/estado de (calamidade|emergencia)/g, ''))
   return false
 }
 
