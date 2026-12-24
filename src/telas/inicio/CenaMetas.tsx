@@ -7,7 +7,7 @@ import { Icone } from '../../icones'
 import { porQue, situacaoProjeto } from '../../lib/arvore'
 import type { ProjetoG } from '../../lib/gestao'
 import { useDispositivo } from '../../lib/bloqueio'
-import { escolherLayoutCentral, LAYOUT_CENTRAL_PADRAO, LAYOUTS_CENTRAL, useLayoutCentral, type LayoutCentral } from '../../lib/layoutInicio'
+import { escolherLayoutCentral, LAYOUTS_CENTRAL, useLayoutCentral, type LayoutCentral } from '../../lib/layoutInicio'
 import { fraseChegada, type LeituraMeta } from '../../lib/metaCentral'
 import { ordenarMetas, type MetaNaTela } from '../CentralMetas'
 import { CenaDados, MINI, type ItemCena } from './CenaDados'
@@ -20,7 +20,7 @@ const MINIS: Record<LayoutCentral, ReactNode> = {
 }
 export function BotaoLayoutCentral() {
   const l = useLayoutCentral()
-  return useDispositivo() === 'celular' ? null : <span className="gv-layout"><EscolherLayout tela="central" atual={l} padrao={LAYOUT_CENTRAL_PADRAO} opcoes={LAYOUTS_CENTRAL} mini={MINIS} escolher={escolherLayoutCentral} /></span>
+  return useDispositivo() === 'celular' ? null : <span className="gv-layout"><EscolherLayout tela="central" atual={l} opcoes={LAYOUTS_CENTRAL} mini={MINIS} escolher={escolherLayoutCentral} /></span>
 }
 /** A opção escolhida; null = a régua de sempre (no celular, sempre ela). */
 export function useVistaCentral(): VistaCentral | null {

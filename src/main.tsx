@@ -20,6 +20,7 @@ import './selo-cobrado.css'
 import './cartoes.css'
 import './estilo-novo.css'
 import './estilo-novo-funcoes.css'
+import './cores-nitidas.css'
 
 ligarSentinela({ app: 'NT', db, auth, org: () => ORG })
 aplicarAparencia()

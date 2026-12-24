@@ -11,7 +11,7 @@ import { abrirComandoPreenchido } from '../lib/preComando'
 import { entregarArquivo } from '../lib/entregarArquivo'
 import { entrarCheia } from '../lib/telaCheia'
 import { dispositivoAgora } from '../lib/bloqueio'
-import { escolherLayoutPente, LAYOUT_PENTE_PADRAO, LAYOUTS_PENTE, useLayoutPente, type LayoutPente } from '../lib/layoutInicio'
+import { escolherLayoutPente, LAYOUTS_PENTE, useLayoutPente, type LayoutPente } from '../lib/layoutInicio'
 import { useDispositivo } from '../lib/bloqueio'
 import { CenaDados, MINI, type ItemCena } from './inicio/CenaDados'
 import { EscolherLayout } from './inicio/Inicio'
@@ -285,7 +285,7 @@ export function PaginaPente({ d, abaInicial = 'capa', enviar }: { d: PenteFinoDa
       <nav className="pf-trilho" aria-label="Seções do pente-fino">
         <Volta classe="pf-volta pf-tr-volta" />
         <div className="pf-tr-secoes">{ABAS.map(([id, nome, ic]) => secao(id, nome, ic, 'pf-tr-b'))}</div>
-        {!noCel && <span className="pf-tr-layout"><EscolherLayout tela="pente" atual={layout} padrao={LAYOUT_PENTE_PADRAO} opcoes={LAYOUTS_PENTE} mini={MINI_PENTE} antes={() => { setFoco({}); setInteira(false) }} escolher={escolherLayoutPente} /></span>}
+        {!noCel && <span className="pf-tr-layout"><EscolherLayout tela="pente" atual={layout} opcoes={LAYOUTS_PENTE} mini={MINI_PENTE} antes={() => { setFoco({}); setInteira(false) }} escolher={escolherLayoutPente} /></span>}
         {apresentar('pf-tr-b pf-tr-apres')}
       </nav>
       {cena && <main className="pf-pagina pf-em-cena"><CenaDoPente key={cena} d={d} aba={cena} vista={layout as Exclude<LayoutPente, 'pagina'>} irMesa={irMesa} irAba={(a, o) => { setOlho(Boolean(o)); setAba(a) }} olho={olho} abrirPainel={(f) => { if (f) setFonte(f); setInteira(true) }} /></main>}

@@ -7,7 +7,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { createPortal } from 'react-dom'
 import { Icone } from '../../icones'
 import { atributos, chaveVisual, type TipoApres, type Visual } from '../../lib/diferente'
-import { escolherLayoutApres, LAYOUT_APRES_PADRAO, LAYOUTS_APRES, useLayoutApres, type LayoutApres } from '../../lib/layoutInicio'
+import { escolherLayoutApres, LAYOUTS_APRES, useLayoutApres, type LayoutApres } from '../../lib/layoutInicio'
 import { CabeNaTela } from '../CabeNaTela'
 import { FazerDiferente } from '../FazerDiferente'
 import { useDispositivo } from '../../lib/bloqueio'
@@ -30,7 +30,7 @@ const MINI: Record<LayoutApres, ReactNode> = {
 function useApresDaqui(): LayoutApres { const l = useLayoutApres(), e = useEstiloDaqui(); return naCentral() ? LAYOUTS_DO_ESTILO[e].apres : l }
 export function BotaoLayoutApres() {
   const l = useApresDaqui()
-  return useDispositivo() === 'celular' ? null : <EscolherLayout tela="apres" atual={l} padrao={LAYOUT_APRES_PADRAO} opcoes={LAYOUTS_APRES} mini={MINI} escolher={escolherLayoutApres} />
+  return useDispositivo() === 'celular' ? null : <EscolherLayout tela="apres" atual={l} opcoes={LAYOUTS_APRES} mini={MINI} escolher={escolherLayoutApres} />
 }
 /** O layout em cena escolhido; null = a apresentação de sempre (no celular, sempre ela). */
 export function useVistaApres(): VistaApres | null {
@@ -76,7 +76,7 @@ export function ApresViva({ vista, tipo, titulo, quadros, k: k0, ir, fechar, vis
   useEffect(() => { const f = criarFitas(raiz.current!); fitas.current = f; return () => f.fim() }, [roupa])
   useEffect(() => { fitas.current?.ir(cena.fitas, tam.w, tam.h) }, [cena, tam, roupa])
   if (!q) return null
-  const px = (c: { x: number; y: number; w: number; h: number }): CSSProperties => ({ transform: `translate(${c.x}px, ${c.y}px)`, width: c.w, height: c.h })
+  const px = (c: { x: number; y: number; w: number; h: number }): CSSProperties => ({ transform: `translate(${Math.round(c.x)}px, ${Math.round(c.y)}px)`, width: c.w, height: c.h })
   return createPortal(
     <div ref={raiz} className={'ini av av-' + vista} role="dialog" aria-modal="true" aria-label={(controles ? '' : 'Apresentação: ') + titulo} style={{ '--u': u } as CSSProperties} {...atributos(visual)}
       onTouchStart={(e) => { x0.current = e.touches[0].clientX }} onTouchEnd={(e) => { if (x0.current == null) return; const d = e.changedTouches[0].clientX - x0.current; x0.current = null; if (Math.abs(d) > 60) andar(d < 0 ? 1 : -1) }}>

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Icone } from '../../icones'
 import { extenso, maiuscula } from '../../lib/inicio'
-import { escolherLayoutPaginas, LAYOUT_PAGINAS_PADRAO, LAYOUTS_PAGINAS, type LayoutPaginas } from '../../lib/layoutInicio'
+import { escolherLayoutPaginas, LAYOUTS_PAGINAS, type LayoutPaginas } from '../../lib/layoutInicio'
 import { AjusteDeEspaco } from '../CartaoPainel'
 import { criarCenaPalco, LARGURA, posesIndice, posesMural, posesPalco, type CenaPalco, type VistaPalco } from './cenaPalco'
 import { BarraDaCena, BotoesDoPainel } from './Barra'
@@ -15,14 +15,14 @@ import './palco.css'
  * Os blocos são os mesmos que a pessoa pôs na página, vivos e na mesma ordem. Palco (padrão), Mural e Índice só mudam o lugar
  * de cada um; em Cartões ela arruma, muda a cor e tira, como antes. A página não rola.
  */
-export type QuadroPalco = { layout: LayoutPaginas; comBarras: boolean; menu: () => void; sino: ReactNode; /** página 1: o botão Layout dela */ botaoLayout?: ReactNode; /** página 1: aberto por cima da Estrada, da Origem ou do Um por vez */ voltar?: () => void }
+export type QuadroPalco = { layout: LayoutPaginas; menu: () => void; sino: ReactNode; /** página 1: o botão Layout dela */ botaoLayout?: ReactNode; /** página 1: aberto por cima da Estrada, da Origem ou do Um por vez */ voltar?: () => void }
 type Bloco = { id: string; titulo: string; no: ReactNode; estilo?: CSSProperties; /** cor da fita, quando a pessoa escolheu a cor do bloco */ cor?: string }
 
 const MINI_PAGINAS: Record<LayoutPaginas, ReactNode> = {
   palco: MINI.palco, mural: MINI.mural, indice: MINI.indice, cartoes: MINI.cartoes,
 }
 export function BotaoLayoutPaginas({ layout }: { layout: LayoutPaginas }) {
-  return <EscolherLayout tela="paginas" atual={layout} padrao={LAYOUT_PAGINAS_PADRAO} opcoes={LAYOUTS_PAGINAS} mini={MINI_PAGINAS} escolher={escolherLayoutPaginas} />
+  return <EscolherLayout tela="paginas" atual={layout} opcoes={LAYOUTS_PAGINAS} mini={MINI_PAGINAS} escolher={escolherLayoutPaginas} />
 }
 
 /** Altura natural do cartão, sem o aperto de agora (mede e devolve na mesma hora, nada pisca). */
@@ -60,7 +60,7 @@ export function Palco({ quadro, pagina, blocos, outros, trazer, ir }: {
     f(); const ro = new ResizeObserver(f); ro.observe(document.body); if (el.parentElement) ro.observe(el.parentElement)
     addEventListener('resize', f); const t = setTimeout(f, 400)
     return () => { ro.disconnect(); removeEventListener('resize', f); clearTimeout(t) }
-  }, [quadro.comBarras])
+  }, [])
   const u = Math.max(0.85, Math.min(tam.w / 1440, tam.alto / 810, 2.2))
 
   // a altura de cada bloco muda sozinha (dado que chega, lista que cresce): mede de novo e a cena se rearruma
@@ -119,12 +119,12 @@ export function Palco({ quadro, pagina, blocos, outros, trazer, ir }: {
   const parar = (e: { stopPropagation: () => void }) => e.stopPropagation()
   return (
     <div ref={raiz} className={'pal pal-' + vista} style={{ height: tam.alto, '--u': u } as CSSProperties} onPointerDown={parar} onPointerUp={parar} onTouchStart={parar} onTouchEnd={parar} onWheel={parar}>
-      <div className={'ini' + (tam.w < 980 ? ' estreito' : '') + (quadro.comBarras ? ' com-barras' : '')} data-vista={vista}>
+      <div className={'ini' + (tam.w < 980 ? ' estreito' : '')} data-vista={vista}>
         <canvas className="ini-brilho" aria-hidden="true" /><canvas className="ini-fitas" aria-hidden="true" /><canvas className="ini-luz" aria-hidden="true" />
         <i className="ini-cor ini-cor-a" aria-hidden="true" />
         {vivos.map((b, i) => <i key={b.id} data-corfita={b.id} className={'ini-cor pal-c' + (i % 4)} style={b.cor ? { color: b.cor } : undefined} aria-hidden="true" />)}
         <header className="ini-cab"><h1>Página {pagina}</h1>{frase && <p>{frase}</p>}{f?.sairDoFoco && <button type="button" className="ini-pede" onClick={f.sairDoFoco}>Foco ligado: só o que pede ação. Sair do foco</button>}</header>
-        <BarraDaCena pagina={pagina} comBarras={quadro.comBarras} sino={!quadro.comBarras && quadro.sino} menu={quadro.menu} ir={ir}>
+        <BarraDaCena pagina={pagina} sino={quadro.sino} menu={quadro.menu} ir={ir}>
           {quadro.voltar && <button type="button" className="ini-bt cheio" onClick={quadro.voltar}><Icone n="voltar" t={19} /><span>Voltar</span></button>}
           {vista === 'mural' && so && n === 1 && <button type="button" className="ini-bt cheio" onClick={() => setSo('')}><Icone n="voltar" t={19} /><span>Ver todos</span></button>}
           <BotoesDoPainel />

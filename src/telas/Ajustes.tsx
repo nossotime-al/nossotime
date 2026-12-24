@@ -93,7 +93,8 @@ export function Ajustes({ eu, abrir }: { eu: Membro; abrir?: Parte }) {
   const titulo = (p: Parte) => itens.find((i) => i[0] === p)?.[2] ?? ''
 
   // Aparências (lote 3, aprovado em 13/12): os mesmos itens, na mesma ordem, em grupos; no tablet a lista fica à esquerda e o item aberto à direita
-  const GRUPOS: [string, Parte[]][] = [['Aparência', ['tela', 'cores', 'avisos']], ['Avisos e aplicativo', ['alertas', 'instalar']], ['Segurança', ['duas', 'senha']], ['Conta', ['nome', 'ferias']]]
+  // os estilos são da tela grande; o celular é o de sempre (dono 24/12 10h43)
+  const GRUPOS: [string, Parte[]][] = [['Aparência', largo ? ['tela', 'cores', 'avisos'] : ['cores', 'avisos']], ['Avisos e aplicativo', ['alertas', 'instalar']], ['Segurança', ['duas', 'senha']], ['Conta', ['nome', 'ferias']]]
   const perfilNoTopo = ap !== 'cockpit'
   const aberto = parte ?? (largo ? 'nome' : null)
   useEffect(() => { if (aberto !== 'cores') verPadrao(false) }, [aberto])

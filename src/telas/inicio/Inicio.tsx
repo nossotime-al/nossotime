@@ -6,9 +6,8 @@ import { cobrar, editarItem } from '../../lib/dados'
 import { no } from '../../lib/firebase'
 import * as I from '../../lib/inicio'
 import { tomDoPrazo } from '../../lib/tomDoNumero'
-import { useDispositivo } from '../../lib/bloqueio'
 import { ESTILOS, escolherEstilo, escolherEstiloCentral, INICIO_DO_ESTILO, LAYOUTS_DO_ESTILO, naCentral, useEstilo, useEstiloDaqui, type Layouts } from '../../lib/estilo'
-import { comBlocos, escolherLayoutInicio, LAYOUT_PADRAO, LAYOUTS_INICIO, type LayoutInicio } from '../../lib/layoutInicio'
+import { comBlocos, escolherLayoutInicio, LAYOUTS_INICIO, telaDeCelular, type LayoutInicio } from '../../lib/layoutInicio'
 import type { Item, Membro, Reuniao } from '../../lib/modelo'
 import { abrirFolha } from '../Folha'
 import { BarraDaCena, BotoesDoPainel } from './Barra'
@@ -29,8 +28,7 @@ const primeiro = (n?: string) => (n ?? '').trim().split(/\s+/)[0] ?? ''
 export type QuadroInicio = {
   layout: LayoutInicio
   /** as barras do app estão à mostra? */
-  comBarras: boolean
-  /** mostra ou esconde as barras (no celular, abre o menu) */
+  /** abre o menu inteiro */
   menu: () => void
   sino: ReactNode
 }
@@ -49,28 +47,29 @@ export const MINI: Record<LayoutInicio, ReactNode> = {
   cartoes: <>{[[8, 9, 20], [40, 9, 28], [72, 9, 16], [8, 33, 22], [40, 41, 14], [72, 29, 26]].map(([x, y, h]) => <rect key={x + '-' + y} x={x} y={y} width="27" height={h} rx="4" className="cc" />)}</>,
 }
 export function BotaoLayout({ layout, icone }: { layout: LayoutInicio; icone?: boolean }) {
-  return <EscolherLayout tela="inicio" atual={layout} padrao={LAYOUT_PADRAO} opcoes={icone ? LAYOUTS_INICIO.filter((l) => !comBlocos(l.id)) : LAYOUTS_INICIO} mini={MINI} escolher={escolherLayoutInicio} icone={icone} />
+  return <EscolherLayout tela="inicio" atual={layout} opcoes={icone ? LAYOUTS_INICIO.filter((l) => !comBlocos(l.id)) : LAYOUTS_INICIO} mini={MINI} escolher={escolherLayoutInicio} icone={icone} />
 }
 /**
  * O botão Layout de todas as telas. Na Central ele troca só a Central. Nas outras, no computador, troca o estilo do aplicativo, com o desenho de como esta tela fica em cada um
  * (dono 24/12 9h39: "quando você estiver num estilo escolhido, você só vê aquele estilo"). A página 1 tem ainda duas arrumações do mesmo estilo.
- * No celular os estilos não entram: a escolha é só da página principal.
+ * No celular não aparece: lá o app é o de sempre (dono 24/12 10h43).
  */
-export function EscolherLayout<K extends keyof Layouts>({ tela, atual, padrao, opcoes, mini, escolher, icone, antes }: { tela: K; atual: Layouts[K]; padrao: Layouts[K]; opcoes: { id: Layouts[K]; nome: string; dica: string }[]; mini: Record<Layouts[K], ReactNode>; escolher: (l: Layouts[K]) => void; icone?: boolean; /** o que fechar antes de trocar */ antes?: () => void }) {
-  const [aberto, setAberto] = useState(false), estilo = useEstiloDaqui(), celular = useDispositivo() === 'celular', soCentral = naCentral()
+export function EscolherLayout<K extends keyof Layouts>({ tela, atual, opcoes, mini, escolher, icone, antes }: { tela: K; atual: Layouts[K]; opcoes: { id: Layouts[K]; nome: string; dica: string }[]; mini: Record<Layouts[K], ReactNode>; escolher: (l: Layouts[K]) => void; icone?: boolean; /** o que fechar antes de trocar */ antes?: () => void }) {
+  const [aberto, setAberto] = useState(false), estilo = useEstiloDaqui(), soCentral = naCentral()
   useEffect(() => {
     if (!aberto) return
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setAberto(false) }
     addEventListener('keydown', k); return () => removeEventListener('keydown', k)
   }, [aberto])
-  const daTela = celular ? opcoes : tela === 'inicio' && estilo !== 'cockpit' ? opcoes.filter((o) => (INICIO_DO_ESTILO[estilo] as string[]).includes(o.id)) : []
-  const nome = celular ? 'Layout desta página' : soCentral ? 'Layout da Central' : 'Estilo do aplicativo'
+  if (telaDeCelular()) return null
+  const daTela = tela === 'inicio' && estilo !== 'cockpit' ? opcoes.filter((o) => (INICIO_DO_ESTILO[estilo] as string[]).includes(o.id)) : []
+  const nome = soCentral ? 'Layout da Central' : 'Estilo do aplicativo'
   return <>
     <button type="button" className={'ini-bt ini-bt-layout' + (icone ? ' so-icone' : '')} aria-haspopup="dialog" aria-expanded={aberto} aria-label={'Layout: ' + nome.toLowerCase()} title={nome} onClick={() => setAberto(true)}><Icone n="layout" t={19} />{!icone && <span>Layout</span>}</button>
     {aberto && porCima(<div className="ini-veu alto" onClick={() => setAberto(false)}>
       <div className="ini-janela ini-escolha" role="dialog" aria-label={nome} onClick={(e) => e.stopPropagation()}>
         <header><b>{nome}</b><button type="button" className="ini-x" aria-label="Fechar" onClick={() => setAberto(false)}><Icone n="fechar" t={20} /></button></header>
-        {!celular && <>
+        <>
           <p className="ini-sub">{soCentral ? 'Muda só a Central e fica até você trocar. As outras páginas continuam como estão.' : 'Vale em todas as telas e fica até você trocar. A Central tem o layout dela.'}</p>
           <div className="ini-ops" role="radiogroup" aria-label={nome}>
             {ESTILOS.map((e) => (
@@ -81,12 +80,12 @@ export function EscolherLayout<K extends keyof Layouts>({ tela, atual, padrao, o
             ))}
           </div>
           {daTela.length > 0 && <p className="ini-sub">Página principal, no mesmo estilo</p>}
-        </>}
+        </>
         {daTela.length > 0 && <div className="ini-ops" role="radiogroup" aria-label="Layout desta página">
           {daTela.map((l) => (
             <button key={l.id} type="button" role="radio" aria-checked={atual === l.id} className={'ini-op' + (atual === l.id ? ' on' : '')} onClick={() => { setAberto(false); antes?.(); escolher(l.id) }}>
               <svg viewBox="0 0 108 64" aria-hidden="true">{mini[l.id]}</svg>
-              <b>{l.nome}{celular && l.id === padrao ? ' (padrão)' : ''}</b><small>{l.dica}</small>
+              <b>{l.nome}</b><small>{l.dica}</small>
             </button>
           ))}
         </div>}
@@ -98,6 +97,7 @@ export function EscolherLayout<K extends keyof Layouts>({ tela, atual, padrao, o
 /** Cockpit, Nascente, História ou Números: vale para o aplicativo inteiro e fica até a pessoa trocar. Também no menu e em Configurações. */
 export function EscolherEstilo({ depois }: { depois?: () => void }) {
   const estilo = useEstilo()
+  if (telaDeCelular()) return null
   return (
     <div className="ini-estilos" role="radiogroup" aria-label="Estilo do aplicativo inteiro">
       {ESTILOS.map((e) => <button key={e.id} type="button" role="radio" aria-checked={estilo === e.id} className={'ini-est' + (estilo === e.id ? ' on' : '')} onClick={() => { depois?.(); escolherEstilo(e.id) }}><b>{e.nome}</b><small>{e.dica}</small></button>)}
@@ -195,7 +195,7 @@ export function Inicio({ quadro, eu, itens, membros, reunioes, ir, celular, pala
     f(); const ro = new ResizeObserver(f); ro.observe(document.body); if (el.parentElement) ro.observe(el.parentElement)
     addEventListener('resize', f); const t = setTimeout(f, 400)
     return () => { ro.disconnect(); removeEventListener('resize', f); clearTimeout(t) }
-  }, [celular, quadro.comBarras])
+  }, [celular])
 
   const u = celular ? 1 : Math.max(0.85, Math.min(tam.w / 1440, tam.alto / 810, 2.2))
   const vagas = celular ? Math.max(3, Math.min(8, Math.floor((tam.alto - 290) / 54))) : Math.max(4, Math.min(8, 2 * Math.floor((tam.w / 2 - 90 * u) / (176 * Math.max(u * 0.985, tam.w / 1440)) + 0.5)))
@@ -269,16 +269,16 @@ export function Inicio({ quadro, eu, itens, membros, reunioes, ir, celular, pala
   const parar = (e: { stopPropagation: () => void }) => e.stopPropagation()
 
   return (
-    <div ref={raiz} className={'ini' + (celular ? ' ini-cel' : '') + (quadro.comBarras ? ' com-barras' : '') + (!celular && tam.w < 980 ? ' estreito' : '')} data-vista={vista} style={{ height: tam.alto, '--u': u } as CSSProperties}
+    <div ref={raiz} className={'ini' + (celular ? ' ini-cel' : '') + (!celular && tam.w < 980 ? ' estreito' : '')} data-vista={vista} style={{ height: tam.alto, '--u': u } as CSSProperties}
       onTouchStart={parar} onTouchEnd={parar} onPointerDown={parar} onPointerUp={parar} onWheel={parar}>
       <canvas className="ini-brilho" aria-hidden="true" /><canvas className="ini-fitas" aria-hidden="true" /><canvas className="ini-luz" aria-hidden="true" />
       {['r', 'y', 'g', 'a', 't'].map((c) => <i key={c} className={'ini-cor ini-cor-' + c} aria-hidden="true" />)}
 
       {celular ? <div className="ini-botoes">
         <BotaoLayout layout={quadro.layout} icone={celular} />
-        {!quadro.comBarras && quadro.sino}
+        {quadro.sino}
         <button type="button" className="ini-bt so-icone" onClick={quadro.menu} aria-label="Menu" title="Menu"><Icone n="menu" t={20} /></button>
-      </div> : <BarraDaCena pagina={1} comBarras={quadro.comBarras} sino={!quadro.comBarras && quadro.sino} menu={quadro.menu} ir={ir}>
+      </div> : <BarraDaCena pagina={1} sino={quadro.sino} menu={quadro.menu} ir={ir}>
         <button type="button" className="ini-bt cheio" onClick={() => ir('#novo')}><Icone n="mais" t={19} />Criar</button>
         {f?.verBlocos && <button type="button" className="ini-bt" title="Meus blocos desta página" onClick={f.verBlocos}><Icone n="unidades" t={19} /><span>Blocos</span><b className="ini-n">{f.quantos}</b></button>}
         <BotoesDoPainel />

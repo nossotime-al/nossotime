@@ -4,21 +4,21 @@ import { NavPaginas } from './Inicio'
 import { useFerramentas } from './ferramentas'
 
 /** O alto das páginas 1 a 3 em cena: a sequência das páginas de um lado e os botões do outro. Se não couber, aperta em degraus; nada some. */
-export function BarraDaCena({ pagina, comBarras, sino, menu, ir, children }: { pagina: number; comBarras: boolean; sino: ReactNode; menu: () => void; ir: (h: string) => void; children: ReactNode }) {
+export function BarraDaCena({ pagina, sino, menu, ir, children }: { pagina: number; sino: ReactNode; menu: () => void; ir: (h: string) => void; children: ReactNode }) {
   const f = useFerramentas(), el = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const b = el.current; if (!b) return
     const medir = () => { for (let d = 0; d <= 5; d++) { b.dataset.aperto = String(d); if (b.scrollWidth <= b.clientWidth + 1) return } }
     medir(); const ro = new ResizeObserver(medir); ro.observe(b); for (const x of b.children) ro.observe(x)
     return () => ro.disconnect()
-  }, [comBarras])
+  }, [])
   return (
     <div ref={el} className="ini-barra">
-      {!comBarras && (f ? <div className="ini-seq">{f.paginas}</div> : <NavPaginas pagina={pagina} ir={ir} />)}
+      {f ? <div className="ini-seq">{f.paginas}</div> : <NavPaginas pagina={pagina} ir={ir} />}
       <div className="ini-botoes">
         {children}
-        {!comBarras && sino}
-        <button type="button" className="ini-bt so-icone" onClick={menu} aria-label={comBarras ? 'Esconder as barras' : 'Menu'} title={comBarras ? 'Esconder as barras' : 'Menu'}><Icone n={comBarras ? 'tela-cheia' : 'menu'} t={20} /></button>
+        {sino}
+        <button type="button" className="ini-bt so-icone" onClick={menu} aria-label="Menu" title="Menu"><Icone n="menu" t={20} /></button>
       </div>
     </div>
   )

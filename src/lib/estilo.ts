@@ -47,7 +47,8 @@ export function lerEstilo(): Estilo {
 /** A Central e o que abre dentro dela seguem o layout da Central; o resto, o estilo do aplicativo. */
 export const naCentral = () => typeof location !== 'undefined' && location.hash.startsWith('#painel/central')
 const doLayoutCentral = (l: L.LayoutCentral) => ESTILOS.find((e) => LAYOUTS_DO_ESTILO[e.id].central === l)?.id ?? 'cockpit'
-export const estiloDaqui = (): Estilo => (naCentral() ? doLayoutCentral(L.lerLayoutCentral()) : lerEstilo())
+/** No celular os estilos não entram, nem com o aparelho deitado: é o de sempre (dono 24/12 10h43). */
+export const estiloDaqui = (): Estilo => (L.telaDeCelular() ? 'cockpit' : naCentral() ? doLayoutCentral(L.lerLayoutCentral()) : lerEstilo())
 export const escolherEstiloCentral = (e: Estilo) => L.escolherLayoutCentral(LAYOUTS_DO_ESTILO[e].central)
 /** As barras, os menus e as outras telas seguem estes atributos (src/estilo-novo.css): "novo" nos três, "cockpit" no de sempre. */
 export function aplicarEstilo(e: Estilo = estiloDaqui()) {
@@ -58,7 +59,7 @@ export function aplicarEstilo(e: Estilo = estiloDaqui()) {
 export function abrirNoEstilo() {
   // na primeira versão, escolher o Cockpit dentro da Central levava o aplicativo inteiro para ele: essa escolha era só da Central
   try { if (localStorage.getItem(CHAVE + '-v') !== String(VERSAO)) { if (localStorage.getItem(CHAVE) === 'cockpit') localStorage.removeItem(CHAVE); localStorage.setItem(CHAVE + '-v', String(VERSAO)) } } catch { /* sem armazenamento */ }
-  aplicarEstilo(); addEventListener('hashchange', () => aplicarEstilo()); addEventListener(CENTRAL, () => aplicarEstilo())
+  aplicarEstilo(); addEventListener('hashchange', () => aplicarEstilo()); addEventListener(CENTRAL, () => aplicarEstilo()); addEventListener('resize', () => aplicarEstilo())
   if (dispositivoAgora() !== 'celular') usar(telasDo(lerEstilo(), agora()))
 }
 // enquanto o estilo troca as telas todas, cada troca não é uma escolha da pessoa naquela página

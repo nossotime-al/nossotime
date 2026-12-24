@@ -1,0 +1,84 @@
+/*
+ * Cores nítidas nos três estilos novos (dono 24/12 10h36 e 10h38: "a cor fica embaçada, o que tá escrito fica embaçado").
+ * Em qualquer cor, a de fábrica também, nada de mancha de luz nem de halo: o chão é a cor cheia, com um desenho de borda firme que é de cada
+ * estilo (Nascente, o sol; História, o caminho; Números, as colunas), e as fitas têm a cor viva. O texto de apoio fica perto da cor do texto.
+ * Também aqui: os assuntos e a escolha do dado público, com a cara de cada estilo. O Cockpit e o celular não mudam.
+ */
+@media (min-width:700px) {
+  html:root[data-estilo=novo][data-estilo] { --suave:color-mix(in srgb, var(--texto) 80%, var(--fundo)) }
+  html[data-estilo=novo] .ini.ini.ini :is(small, .cd-mais p, .ini-cab p) { color:color-mix(in srgb, var(--texto) 86%, var(--fundo)) }
+  html[data-estilo=novo] .ini .ini-n { opacity:1 } html[data-estilo=novo] .av-caminho .av-parada:not(.on) { opacity:.92 }
+  html[data-estilo=novo] .ini .ini-rot { will-change:auto }
+
+  html:root[data-estilo=novo][data-ap][data-ap] {
+    --chao:color-mix(in srgb, var(--acento) 9%, var(--fundo)); --chao-2:color-mix(in srgb, var(--acento) 19%, var(--fundo));
+    --en-1:var(--chao-2); --en-2:var(--chao); --en-3:var(--chao); --en-borda:color-mix(in srgb, var(--acento) 64%, var(--fundo)); --en-vidro:color-mix(in srgb, var(--acento) 6%, var(--cartao));
+    --desenho:radial-gradient(56% 44% at 50% 0, var(--chao-2) 0 99.8%, transparent 100%) }
+  html:root[data-estilo=novo][data-ap=cockpit][data-ap]:not([data-tema-banco]) { --chao:#0a2253; --chao-2:#113272 }
+  html:root[data-tema-banco=claro][data-estilo=novo][data-ap][data-ap] { --chao:color-mix(in srgb, var(--cartao) 62%, var(--fundo)); --chao-2:color-mix(in srgb, color-mix(in srgb, var(--tb-ouro) 72%, var(--acento)) 24%, var(--cartao)) }
+  html:root[data-tema-banco][data-estilo=novo][data-ap][data-ap] { --alerta:var(--tb-ruim); --ouro:var(--tb-atencao); --ok:var(--tb-bom) }
+  html:root[data-estilo=novo][data-cara=historia][data-ap][data-ap] { --desenho:linear-gradient(transparent 0 58%, color-mix(in srgb, var(--chao-2) 65%, var(--chao)) 58%) }
+  html:root[data-estilo=novo][data-cara=numeros][data-ap][data-ap] { --desenho:repeating-linear-gradient(90deg, transparent 0 12.5%, color-mix(in srgb, var(--chao-2) 45%, var(--chao)) 12.5% 25%) }
+  html[data-estilo=novo][data-ap] :is(.cenario, .ini.ini, .sl.sl.sl), html[data-estilo=novo][data-ap] body .ai-veu.cheia .ai-janela.ai-janela { background:var(--desenho), var(--chao) }
+  html[data-estilo=novo][data-ap]:root body:not(.x) { background:var(--desenho) fixed, var(--chao) }
+  html[data-estilo=novo][data-ap] .ini.ini { --ini-1:var(--chao-2); --ini-2:var(--chao); --ini-3:var(--chao); --ini-borda:var(--en-borda); --r:var(--tb-ruim, var(--alerta)); --y:var(--tb-atencao, var(--ouro)); --g:var(--tb-bom, var(--ok)) }
+  html[data-estilo=novo][data-ap] .ini > .ini-brilho { display:none }
+  html[data-estilo=novo][data-ap] .ini-rot { text-shadow:0 1px var(--chao), 0 -1px var(--chao), 1px 0 var(--chao), -1px 0 var(--chao) }
+  html[data-estilo=novo][data-ap] .dp-tela.dp-toda.em-cena .dp-cab { background:var(--chao-2) }
+
+  /* ---------- Dados públicos: os assuntos, embaixo da cena ---------- */
+  .cd-assuntos i { font-style:normal; font-weight:700; color:var(--a); margin-left:.5em }
+  html[data-estilo=novo] .ini .cd-assuntos button { background:var(--en-vidro); position:relative }
+  html[data-cara=nascente] .ini .cd-assuntos button { padding-left:calc(var(--u) * 20px); overflow:hidden } html[data-cara=nascente] .ini .cd-assuntos button::before { content:''; position:absolute; left:0; top:0; bottom:0; width:calc(var(--u) * 7px); background:var(--a) }
+  html[data-cara=historia] .ini .cd-assuntos { gap:calc(var(--u) * 4px) 0 } html[data-cara=historia] .ini .cd-assuntos button { background:none; box-shadow:none; border-radius:0; padding:calc(var(--u) * 15px) calc(var(--u) * 20px) 0 0 }
+  html[data-cara=historia] .ini .cd-assuntos button::before { content:''; position:absolute; left:0; right:0; top:calc(var(--u) * 5px); height:calc(var(--u) * 3px); background:var(--en-borda) } html[data-cara=historia] .ini .cd-assuntos button::after { content:''; position:absolute; left:0; top:0; width:calc(var(--u) * 13px); height:calc(var(--u) * 13px); border-radius:50%; background:var(--a) }
+  html[data-cara=numeros] .ini .cd-assuntos button { border-radius:0; background:none; box-shadow:inset 0 calc(var(--u) * 5px) 0 var(--a); padding:calc(var(--u) * 9px) calc(var(--u) * 10px) 0 0; display:flex; align-items:baseline; flex-direction:row-reverse; gap:.35em } html[data-cara=numeros] .ini .cd-assuntos button i { margin:0; font-size:1.5em; letter-spacing:-.05em; color:var(--texto) }
+
+  /* ---------- a escolha do dado, na tela toda ---------- */
+  html[data-estilo=novo] .dp-folha.guarda { background:var(--en-2) }
+  .dp-folha.guarda.escolhe { width:100%; padding:0 40px 32px } .dp-folha.guarda.escolhe.on { left:0; box-shadow:none } html[data-estilo=novo][data-ap] .dp-folha.guarda.escolhe { background:var(--desenho), var(--chao) }
+  .escolhe .dp-folha-cab { padding:20px 0 14px; background:none; position:static } .escolhe .dp-folha-cab > b { font-size:clamp(32px, 3.4vw, 60px); line-height:1.05; letter-spacing:-.045em }
+  .ed-assuntos { display:flex; flex-wrap:wrap; gap:6px 24px; margin-bottom:26px } .ed-assuntos button { display:inline-flex; align-items:baseline; gap:.4em; min-height:36px; padding:6px 0; border:0; border-radius:0; background:none; box-shadow:none; color:color-mix(in srgb, var(--texto) 82%, var(--fundo)); font-size:16px }
+  .ed-assuntos i { font-style:normal; font-size:.86em } .ed-assuntos button.on { color:var(--texto); box-shadow:inset 0 -4px 0 var(--acento) } .ed-assuntos button:hover { color:var(--texto) }
+  .ed-dados button.ed-d { position:relative; display:flex; flex-direction:column; justify-content:flex-start; align-items:flex-start; gap:4px; min-width:0; min-height:0; margin:0; border:0; border-radius:0; background:none; box-shadow:none; color:var(--texto); text-align:left; font:inherit; cursor:pointer }
+  .ed-d strong { font-size:38px; line-height:1; font-weight:700; letter-spacing:-.05em; white-space:nowrap; min-height:38px; display:flex; align-items:center } .ed-d strong .ic { color:var(--acento) } .ed-d b { font-size:17px; line-height:1.25; font-weight:650 } .ed-d small { font-size:14px; line-height:1.35; color:var(--suave) }
+  .ed-d:hover b { text-decoration:underline; text-underline-offset:3px } .ed-d:focus-visible { outline:2.5px solid var(--texto); outline-offset:3px } .ed-d:disabled { cursor:default }
+  .ed-dados.muitos .ed-d strong { font-size:25px; min-height:26px } .ed-dados.muitos .ed-d b { font-size:15px }
+
+  /* Nascente: um tronco só, e cada dado sai dele numa fita */
+  html[data-cara=nascente] .ed-dados { display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:16px 34px; padding-left:44px; position:relative } html[data-cara=nascente] .ed-dados::before { content:''; position:absolute; left:0; top:0; bottom:0; width:20px; border-radius:10px; background:var(--acento) }
+  html[data-cara=nascente] .ed-dados button.ed-d { padding:16px 18px 16px 30px; border-radius:16px; background:var(--en-vidro); box-shadow:inset 0 0 0 1.5px var(--en-borda) } html[data-cara=nascente] .ed-d::before { content:''; position:absolute; left:-34px; top:28px; width:50px; height:9px; border-radius:5px; background:var(--acento) }
+  html[data-cara=nascente] .ed-dados button.ed-d:hover { box-shadow:inset 0 0 0 2.5px var(--acento) }
+  /* História: os dados são paradas de um caminho */
+  html[data-cara=historia] .ed-dados { display:grid; grid-template-columns:repeat(auto-fill, minmax(250px, 1fr)); gap:34px 0 } html[data-cara=historia] .ed-dados button.ed-d { padding:36px 24px 0 0 }
+  html[data-cara=historia] .ed-d::before { content:''; position:absolute; left:0; right:0; top:9px; height:6px; background:var(--en-borda) } html[data-cara=historia] .ed-d::after { content:''; position:absolute; left:0; top:0; width:24px; height:24px; border-radius:50%; background:var(--acento); box-shadow:0 0 0 5px var(--en-2) } html[data-cara=historia] .ed-dados button.ed-d:hover::after { background:var(--texto) }
+  /* Números: tudo grande, lado a lado */
+  html[data-cara=numeros] .ed-dados { display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:30px 26px } html[data-cara=numeros] .ed-dados button.ed-d { padding:24px 0 0; box-shadow:inset 0 9px 0 var(--acento) } html[data-cara=numeros] .ed-dados:not(.muitos) .ed-d strong { font-size:58px; min-height:58px } html[data-cara=numeros] .ed-dados button.ed-d:hover { box-shadow:inset 0 14px 0 var(--acento) }
+
+  /* ---------- os mesmos cuidados no resto do aplicativo ---------- */
+  /* Sala de Comando: o bloco cheio de cor vira bloco da cena, com a cor de texto do tema (branco no claro não se lê) */
+  html[data-estilo=novo] .sl { --tx:var(--texto) } html[data-estilo=novo] .sl .sl-b.sl-b { --texto:var(--tx); --sobre:var(--tx); --c-pes:var(--tb-ruim, var(--alerta)); --c-reg:var(--tb-atencao, var(--ouro)); --c-bom:var(--tb-bom, var(--ok)) }
+  html[data-estilo=novo] .t-ruim { color:var(--tb-ruim, var(--alerta)) } html[data-estilo=novo] .t-atencao { color:var(--tb-atencao, var(--ouro)) } html[data-estilo=novo] .t-bom { color:var(--tb-bom, var(--ok)) }
+  /* o que já está na tela inteira não pede tela cheia, nem um segundo Voltar */
+  html[data-estilo=novo] .so-cockpit { display:none }
+  /* o escolhido, em qualquer cor: cheio e legível */
+  html[data-estilo=novo][data-ap][data-ap] .conteudo .dem-filtros .pilula.on:not(.x) { background:var(--texto); color:var(--fundo) } html[data-estilo=novo][data-ap] .conteudo .dem-filtros .pilula.on .dem-conta { background:var(--fundo); color:var(--texto) }
+  html[data-cara=historia][data-ap][data-ap] .conteudo .dem-filtros .pilula:not(.x) { background:none; border:0; border-radius:0 } html[data-cara=historia][data-ap][data-ap] .conteudo .dem-filtros .pilula.on:not(.x) { background:none; color:var(--texto); box-shadow:inset 0 -5px 0 var(--acento) }
+  html[data-cara=numeros][data-ap] .cfg-grupo .cfg-item.on:not(.x) { background:var(--texto); color:var(--fundo) } html[data-cara=numeros][data-ap] .cfg-grupo .cfg-item.on:not(.x) :is(b, small, em, i, svg) { color:var(--fundo) }
+  /* a troca de vista, a busca e as conversas */
+  html[data-estilo=novo] .conteudo .ab-vistas { border:0; padding:0; gap:4px 18px; background:none } html[data-estilo=novo] .conteudo .ab-vistas button { min-height:40px; padding:0 2px; border-radius:0; font-size:16px; color:var(--suave) } html[data-estilo=novo] .conteudo .ab-vistas button.on { background:none; color:var(--texto); box-shadow:inset 0 -4px 0 var(--acento) }
+  html[data-cara=numeros] .conteudo .ab-vistas button { padding:0 12px } html[data-cara=numeros] .conteudo .ab-vistas button.on { background:var(--texto); color:var(--fundo); box-shadow:none }
+  html[data-estilo=novo][data-ap] .cfg-grupo.cfg-grupo { border:0; background:none; box-shadow:none } html[data-estilo=novo][data-ap] .cfg-grupo .cfg-item.cfg-item:not(.on) { border:0; background:none; box-shadow:none } html[data-estilo=novo][data-ap] .cfg-grupo .cfg-item.cfg-item { border:0 } html[data-estilo=novo] .cfg-item > span small { max-width:50% }
+  /* Apresentações salvas nas cores do aplicativo (era sempre escura) */
+  html[data-estilo=novo] .apx-salvas.apx-salvas { --apx-ink:var(--texto); --apx-mut:var(--suave); --apx-bl:var(--acento); --apx-pb:var(--en-borda); --apx-pn:var(--en-vidro); --apx-or:var(--ouro); --apx-gr:var(--ok); --apx-rd:var(--alerta) }
+  html[data-estilo=novo] .conteudo .apx-salvas .apx-vazio { justify-items:start; text-align:left; padding:26px 28px } html[data-estilo=novo] .apx-salvas .apx-vazio .ic { color:var(--acento) } html[data-estilo=novo] .apx-salvas .apx-vazio b { font-size:26px; letter-spacing:-.025em } html[data-estilo=novo] .apx-salvas .apx-vazio p { font-size:17px }
+  html[data-estilo=novo] .apx-salvas :is(.apx-mini, .apx-mini-hud, .apx-mini-t b, .apx-mini-t span, .apx-mini-n b, .apx-mini-n small, .apx-mini-pe) { font-family:inherit; letter-spacing:0; text-transform:none } html[data-estilo=novo] .apx-salvas :is(.apx-mini-hud, .apx-mini-n small, .apx-mini-pe) { font-size:14px } html[data-estilo=novo] .apx-salvas .apx-mini { background:var(--en-vidro); box-shadow:none; border:1.5px solid var(--en-borda) }
+  html[data-cara=nascente] .apx-salvas :is(.apx-mini, .apx-vazio) { position:relative; overflow:hidden } html[data-cara=nascente] .apx-salvas :is(.apx-mini, .apx-vazio)::before { content:''; position:absolute; inset:0 auto 0 0; width:9px; background:var(--acento) }
+  html[data-cara=historia] .conteudo .apx-salvas :is(.apx-mini, .apx-vazio) { border:0; border-top:6px solid var(--en-borda); border-radius:0; background:none; box-shadow:none; padding:24px 0 14px; position:relative; overflow:visible } html[data-cara=historia] .apx-salvas :is(.apx-mini, .apx-vazio)::before { content:''; position:absolute; left:0; top:-16px; width:26px; height:26px; border-radius:50%; background:var(--acento) }
+  html[data-cara=numeros] .conteudo .apx-salvas :is(.apx-mini, .apx-vazio) { border:0; border-radius:0; box-shadow:inset 0 9px 0 var(--acento); padding-top:28px }
+  html[data-estilo=novo][data-ap][data-ap] .conteudo :is(.dem-busca, .chat-busca) .busca { background:var(--en-vidro); border:0; box-shadow:inset 0 0 0 1.5px var(--en-borda); color:var(--texto) } html[data-cara=historia][data-ap][data-ap] .conteudo :is(.dem-busca, .chat-busca) .busca { background:none; border-radius:0; box-shadow:inset 0 -3px 0 var(--en-borda) } html[data-cara=numeros][data-ap][data-ap] .conteudo :is(.dem-busca, .chat-busca) .busca { border-radius:0 }
+  /* a porta do Pente-fino: a frase grande direto na cena, sem caixa */
+  html[data-estilo=novo][data-ap] .pf-tela.pf-portao { background:var(--desenho), var(--chao); place-items:center start; padding:0 clamp(32px, 6vw, 130px) } html[data-estilo=novo] .pf-portao .pf-portao-c { max-width:980px; padding:0 0 0 38px; text-align:left; background:none; border:0; border-radius:0; box-shadow:inset 12px 0 0 var(--acento) }
+  html[data-estilo=novo] .pf-portao h1 { font-family:inherit; font-size:clamp(44px, 5vw, 92px); line-height:1.02; letter-spacing:-.045em; margin:0 0 18px } html[data-estilo=novo] .pf-portao .pf-kick { display:none } html[data-estilo=novo] .pf-portao :is(p, li) { font-size:18px; color:var(--texto); max-width:62ch }
+  html[data-cara=historia] .pf-portao .pf-portao-c { padding:44px 0 0; box-shadow:inset 0 8px 0 var(--acento) } html[data-cara=numeros] .pf-portao .pf-portao-c { padding:44px 0 0; box-shadow:inset 0 18px 0 var(--acento) } html[data-cara=numeros] .pf-portao h1 { font-size:clamp(54px, 6.6vw, 122px) }
+}

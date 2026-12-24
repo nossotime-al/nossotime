@@ -5,7 +5,7 @@ import { fechado } from '../../lib/modelo'
 import { senhaDoPainel, useUsoDoPainel } from '../../lib/senhaPainel'
 import { BOTOES, CARTOES, CARTOES_CAMPO, CARTOES_CENTRAL, nomeFicaGuardado, GRUPOS_CAMPO, EFEITOS, GRUPOS, LAYOUTS, ehFormCampo, itemFormCampo, TEMAS, alternarEfeito, itemBanco, porNoBanco, tirarDoBanco, usarLayout, usarTema, vendoCorPadrao, EVENTO_VER_PADRAO, type ItemBanco } from '../../lib/banco'
 import { useMeuPainel } from '../../lib/meuPainel'
-import { escurecer, legivel, textoSobre } from '../../lib/corLegivel'
+import { coresVivas, escurecer, legivel, textoSobre } from '../../lib/corLegivel'
 import { CARTAO, falta, tituloCartao, type Saida } from './cartoes'
 import { BOTAO } from './botoes'
 import { useAgora, useBanco } from './dados'
@@ -131,6 +131,8 @@ export function useTemaBanco() {
       '--tb-perigo': legivel(t.claro ? '#c8372d' : '#ff6b6b', t.cartao, t.texto), '--tb-ok': legivel(t.claro ? '#12814f' : '#4fe3a1', t.cartao, t.texto),
       '--tb-alerta': legivel(t.claro ? '#a8640c' : '#ffc857', t.cartao, t.texto),
     }
+    // as fitas e os números grandes: a cor viva, só clareada até dar para ler (dono 24/12 10h36: "a cor fica embaçada")
+    Object.assign(leg, coresVivas(t.claro, t.cartao, t.texto))
     for (const [k, v] of Object.entries(leg)) el.style.setProperty(k, v)
     return () => { el.removeAttribute('data-tema-banco') }
   }, [cfg.tema, cor, padrao])

@@ -157,7 +157,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
     <>
       <Titulo sobre={assinatura(eu)} titulo={projeto ? 'Novo projeto ou obra' : `${nucleo ? "Novo" : "Nova"} ${nomeTipo}`} />
       <Mensagens />
-      <form className="form" onSubmit={(e) => {
+      <form className="form nv" onSubmit={(e) => {
         e.preventDefault()
         void executar(async () => {
           if (!titulo.trim()) throw new Error('Escreva o título.')
@@ -174,6 +174,8 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
           await criarEnviar({ formato, nivel, titulo: titulo.trim(), descricao: descricao.trim(), prazo: p, destinos: escolhidos.map((m) => m.id), responsavel: respDoComando, local: local.trim(), arquivos })
         })
       }}>
+        {/* na tela grande dos estilos novos, o que é de um lado e para quem do outro; no resto, estas duas caixas não mudam nada */}
+        <div className="nv-a">
         {secretarias.length > 1 && !topo && (
           <label className="campo">Qual secretaria vai resolver?
             <select value={sec} onChange={(e) => { setSec(e.target.value); setFormato('simples') }}>
@@ -190,6 +192,8 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
         </div>
         <label className="campo">Título<input value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={140} required /></label>
         <div className="campo"><span className="aj-linha">Descrição<Ajuda chave="arroba" /></span><TextoComArroba valor={descricao} mudar={setDescricao} rows={4} pessoas={outraSec ? [] : possiveis} online={online} placeholder="Use @ para marcar alguém" /></div>
+        </div>
+        <div className="nv-b">
         <label className="campo">Prazo<input type="datetime-local" value={prazo} onChange={(e) => setPrazo(e.target.value)} required /></label>
         {/* dono 21/12 (item 9): obra deixou de ser um botão à parte; é um tipo de monitoramento */}
         {formato !== 'simples' && !outraSec && nucleo && (
@@ -232,6 +236,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
         <div className="md-enviar">
           {!outraSec && <SalvarModelo sugestao={titulo} pode={!!titulo.trim() && destinos.length > 0} salvar={(nome) => guardarModelo(eu.id, modeloDe({ titulo, descricao, nivel, formato, destinos, prazo, local: formato === 'obra' ? local : undefined }, nome, Date.now()))} />}
           <button className="primario largo" disabled={ocupado}>{ocupado ? 'Enviando…' : `Enviar ${formato === 'obra' ? (projeto ? 'obra' : 'Monitoramento de Obras') : formato === 'monitoramento' ? (projeto ? 'projeto' : 'Monitoramento') : nomeTipo}`}</button>
+        </div>
         </div>
       </form>
     </>

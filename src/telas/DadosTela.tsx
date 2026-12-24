@@ -659,9 +659,12 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
   const leiturasLista = useLeituras(precisa.map((i) => i.quadro))
   // só acende o que é da gestão de quem está vendo (dono 24/12 9h48)
   const tomDaTela = (n: NumeroDaPagina, lido: ReturnType<typeof lidoDe>) => (valorDe(n.el)?.dataset.cor === 'fora' || foraDaGestao({ nome: n.nome, secao: n.secao }, lugar) ? '' as const : tomDoNumero({ nome: n.nome, valor: n.valor, escrito: n.tom, lido }))
+  const numeroDe = (st: string) => st.match(/(?:R\$\s?|US\$\s?)?-?\d[\d.]*(?:,\d+)?(?:%|\s(?:mil|mi|bi)\b)?/)?.[0] ?? ''
+  // sem número nenhum coletado, Números mostra o que precisa da pessoa, e não a tela do estilo antigo
+  const todosEmCena = !precisa.length || (layout === 'numeros' && fontesDaLista.some((f) => f.id !== 'metas' && !('breve' in f) && numeroDe(statusDe(f.id))))
   const itensCena: ItemCena[] = lista
-    ? resumo === undefined ? [] : layout === 'numeros' || !precisa.length
-      ? fontesDaLista.filter((f) => f.id !== 'metas' && !('breve' in f)).map((f) => { const st = statusDe(f.id), v = st.match(/(?:R\$\s?|US\$\s?)?-?\d[\d.]*(?:,\d+)?(?:%|\s(?:mil|mi|bi)\b)?/)?.[0] ?? ''; return { k: 'f:' + f.id, nome: f.nome, valor: v, detalhe: st, tom: '', seta: '', acao: 'Abrir este dado' } as ItemCena }).filter((i) => i.valor)
+    ? resumo === undefined ? [] : todosEmCena
+      ? fontesDaLista.filter((f) => f.id !== 'metas' && !('breve' in f)).map((f) => { const st = statusDe(f.id), v = numeroDe(st); return { k: 'f:' + f.id, nome: f.nome, valor: v, detalhe: st, tom: '', seta: '', acao: 'Abrir este dado' } as ItemCena }).filter((i) => i.valor)
       : precisa.map((i) => ({ k: 'p:' + i.quadro, nome: i.nome, valor: i.mostra, detalhe: i.forte, tom: i.tom === 'neutro' ? '' : i.tom, seta: i.seta ?? '', lido: leiturasLista[i.quadro]?.numeros?.find((x) => x.id === i.id), acao: 'Ver este número' }))
     : (escritos ?? []).map((n) => { const x = lidoDe(leitura, n); return { ...n, tom: tomDaTela(n, x), lido: x, acao: n.leva ? 'Abrir' : 'Entender e cobrar' } })
   // página sem número escrito (só texto ou ainda sem coleta) abre como sempre foi
@@ -696,13 +699,19 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
   }, [folha, emCena])
   const daFolha = lista && folha && folha !== 'todos' ? fontesDaLista.filter((f) => 'assunto' in f && f.assunto === folha) : fontesDaLista
   const assuntos = [...new Set(fontesDaLista.flatMap((f) => ('assunto' in f && f.assunto ? [f.assunto as string] : [])))]
-  const grade = <div className="dp-grade">
+  const quantos = (x: string) => fontesDaLista.filter((f) => 'assunto' in f && f.assunto === x).length
+  const grade = <div className={emCena ? 'ed-dados' + (daFolha.length > 24 ? ' muitos' : '') : 'dp-grade'}>
     {daFolha.map((f) => {
-      const breve = 'breve' in f
+      const breve = 'breve' in f, nome = f.id === 'metas' ? (lugar?.tipo === 'estado' ? 'Metas do Governo' : 'Metas da Prefeitura') : f.nome, st = statusDe(f.id)
+      if (emCena) return (
+        <button key={f.id} className="ed-d" disabled={breve} title={nome} onClick={() => ir('#dados/' + f.id)}>
+          <strong>{numeroDe(st) || <Icone n={f.icone} t={26} />}</strong><b>{nome}</b><small>{st}</small>
+        </button>
+      )
       return (
         <button key={f.id} className={'dp-quadro' + (breve ? ' off' : '')} disabled={breve} onClick={() => ir('#dados/' + f.id)}>
           <Icone n={f.icone} t={22} />
-          <span><b>{f.id === 'metas' ? (lugar?.tipo === 'estado' ? 'Metas do Governo' : 'Metas da Prefeitura') : f.nome}</b><small>{statusDe(f.id)}</small></span>
+          <span><b>{nome}</b><small>{st}</small></span>
         </button>
       )
     })}
@@ -735,11 +744,12 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
       {lista && !emCena && <PrecisaDeVoce area={area} podeVer={(p) => FONTES.some((f) => f.id === p && vePara(f, area))} abrir={abrirDaLista} ir={temCentral(quem.eu) ? ir : undefined} total={fontesDaLista.length}>{grade}</PrecisaDeVoce>}
       {!aberto && !emCena && avisos}
       {emCena && vista && <CenaDados vista={vista} itens={itensCena} chave={chaveCena} coberta={Boolean(folha)} agir={agir} aoFocar={(k) => { emDestaque.current = k }}
-        titulo={lista && resumo ? (layout === 'numeros' || !precisa.length ? 'Todos os dados, por assunto' : 'Precisa de você hoje') : undefined}
+        titulo={lista && resumo ? (todosEmCena ? 'Todos os dados, por assunto' : 'Precisa de você hoje') : undefined}
         extra={(i) => { const p = lista && temCentral(quem.eu) ? precisa.find((x) => 'p:' + x.quadro === i.k) : null; return lista ? p && <MetaDaLinha i={p} classe="ini-bt" ir={ir} /> : <>{temCentral(quem.eu) && atual !== 'metas' && lerNumero(i.valor) != null && <LevarParaCentral classe="ini-bt" meta={() => metaDe(i.k)} fonte={{ id: atual, nome: i.nome }} resumo={i.valor} origem={nomeFonte} ir={ir} />}<button type="button" className="ini-bt" onClick={() => setFolha('1')}>Página inteira</button></> }}
-        pe={lista ? <nav className="cd-assuntos" aria-label="Dados por assunto">{assuntos.map((x) => <button key={x} type="button" onClick={() => setFolha(x)}>{x}</button>)}<button type="button" onClick={() => setFolha('todos')}>Todos ({fontesDaLista.length})</button></nav> : !aberto && avisos ? <AlertasDaCena>{avisos}</AlertasDaCena> : undefined} />}
+        pe={lista ? <nav className="cd-assuntos" aria-label="Dados por assunto">{assuntos.map((x) => <button key={x} type="button" onClick={() => setFolha(x)}>{x}<i>{quantos(x)}</i></button>)}<button type="button" onClick={() => setFolha('todos')}>Todos<i>{fontesDaLista.length}</i></button></nav> : !aberto && avisos ? <AlertasDaCena>{avisos}</AlertasDaCena> : undefined} />}
       {emCena && folha && <button type="button" className="dp-folha-veu" aria-label="Fechar a página" onClick={fecharFolha} />}
-      {lista && emCena && <div ref={folhaRef} tabIndex={-1} className={'dp-folha guarda' + (folha ? ' on' : '')} inert={!folha}>{cabFolha}{grade}</div>}
+      {lista && emCena && <div ref={folhaRef} tabIndex={-1} className={'dp-folha guarda escolhe' + (folha ? ' on' : '')} inert={!folha}>{cabFolha}
+        <nav className="ed-assuntos" aria-label="Assuntos">{[...assuntos, 'todos'].map((x) => <button key={x} type="button" className={x === folha ? 'on' : ''} aria-pressed={x === folha} onClick={() => setFolha(x)}><b>{x === 'todos' ? 'Todos' : x}</b><i>{x === 'todos' ? fontesDaLista.length : quantos(x)}</i></button>)}</nav>{grade}</div>}
       {!lista && <><div ref={folhaRef} tabIndex={emCena ? -1 : undefined} className={'dp-folha' + (emCena ? ' guarda' : '') + (folha ? ' on' : '')} inert={emCena && !folha}>{cabFolha}<div ref={quadroRef} className="dp-conteudo">
       {atual === 'metas' && <PainelMetas dados={dadosMetas} area={area} pode={podeMetas} governo={lugar?.tipo === 'estado'} abrir={(p) => ir('#dados/' + p)} />}
       {atual === 'ibge' && <><PainelPerfil pf={pf} lugar={lugar} /><PainelIbge lugar={lugar} alfa={alfa} /></>}

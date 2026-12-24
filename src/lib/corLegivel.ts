@@ -48,3 +48,8 @@ export function escurecer(cor: string, t: number): string {
   const c = rgb(cor)
   return c ? hex(mistura(c, [0, 0, 0], t)) : cor
 }
+/** Vermelho, amarelo e verde das fitas e dos números grandes: a cor viva do fundo claro ou do escuro, ajustada só até dar para ler. */
+export function coresVivas(claro: boolean | undefined, fundo: string, texto: string): Record<string, string> {
+  const [ruim, atencao, bom] = claro ? ['#d3122a', '#9a5b00', '#007a45'] : ['#ff4d57', '#ffb21a', '#1fdc8a']
+  return { '--tb-ruim': legivel(ruim, fundo, texto), '--tb-atencao': legivel(atencao, fundo, texto), '--tb-bom': legivel(bom, fundo, texto) }
+}

@@ -97,6 +97,8 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
   return (
     <article className="detalhe">
       <button className="quieto voltar" onClick={() => history.back()}>‹ Voltar</button>
+      {/* na tela grande dos estilos novos, o comando de um lado e o histórico do outro; no resto, estas duas caixas não mudam nada */}
+      <div className="it-a">
       <div className="l1">
         {i.nivel === 'urgente' && aberto && <span className="tag u">URGENTE</span>}
         {atrasado(i) && <span className="tag a">ATRASADO</span>}
@@ -352,6 +354,8 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
       {i.rejeicao && i.status === 'rejeitado' && <section className="bloco"><h2>Rejeitado por {i.rejeicao.nome}</h2><p>{i.rejeicao.texto}</p></section>}
       {i.cancelamento && i.status === 'cancelado' && <section className="bloco"><h2>Cancelado por {i.cancelamento.nome} · {quando(i.cancelamento.em)}</h2><p>{i.cancelamento.texto}</p></section>}
 
+      </div>
+      <div className="it-b">
       <section className="bloco">
         <h2>Histórico</h2>
         {regs.map((r) => (
@@ -382,6 +386,7 @@ export function ItemTela({ item, eu, membros, online, veTudo, adm, ir }: { item?
         {/* dois toques: o primeiro pede a confirmação no próprio botão (parar não tem volta: o próximo não é criado) */}
         {i.repetir && podeGerir && <button className={pararConf ? 'perigo' : 'quieto'} disabled={ocupado} onBlur={() => setPararConf(false)} onClick={() => { if (!pararConf) { setPararConf(true); return } void executar(() => pararRepeticao(i, eu)) }}>{pararConf ? 'Confirmar: parar de repetir' : '🔁 Parar de repetir'}</button>}
         {(souCriador || (eu.dono && veTudo)) && <button className="perigo quieto" onClick={() => void pedirSenha(`Excluir "${i.titulo}". Ele vai para a lixeira e o ADM pode restaurar em até 30 dias.`).then((ok) => { if (ok) void executar(async () => { await excluirItem(i); ir('#caixa') }) })}>Excluir</button>}
+      </div>
       </div>
     </article>
   )
