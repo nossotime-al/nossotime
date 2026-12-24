@@ -74,3 +74,27 @@ export function useLayoutDados(): LayoutDados {
   useEffect(() => { const f = (e: Event) => setL((e as CustomEvent<LayoutDados>).detail); addEventListener(CHAVE_DADOS, f); return () => removeEventListener(CHAVE_DADOS, f) }, [])
   return l
 }
+
+/* Pente-fino: o dinheiro passa pelo pente e o que ele segura aparece. Painel é a tela de antes, inteira. */
+export type LayoutPente = 'pente' | 'historia' | 'numeros' | 'pagina'
+export const LAYOUTS_PENTE: { id: LayoutPente; nome: string; dica: string }[] = [
+  { id: 'pente', nome: 'O pente', dica: 'O dinheiro passa e os casos aparecem' },
+  { id: 'historia', nome: 'Caso a caso', dica: 'Um por vez, com o mês a mês dele' },
+  { id: 'numeros', nome: 'Valores', dica: 'Todos os valores grandes, lado a lado' },
+  { id: 'pagina', nome: 'Painel', dica: 'Listas, busca, período e filtros' },
+]
+export const LAYOUT_PENTE_PADRAO: LayoutPente = 'pente'
+const CHAVE_PENTE = 'nt-layout-pente'
+
+export function lerLayoutPente(): LayoutPente {
+  try { const v = localStorage.getItem(CHAVE_PENTE); return LAYOUTS_PENTE.some((l) => l.id === v) ? (v as LayoutPente) : LAYOUT_PENTE_PADRAO } catch { return LAYOUT_PENTE_PADRAO }
+}
+export function escolherLayoutPente(l: LayoutPente) {
+  try { localStorage.setItem(CHAVE_PENTE, l) } catch { /* sem armazenamento: vale só nesta visita */ }
+  dispatchEvent(new CustomEvent(CHAVE_PENTE, { detail: l }))
+}
+export function useLayoutPente(): LayoutPente {
+  const [l, setL] = useState(lerLayoutPente)
+  useEffect(() => { const f = (e: Event) => setL((e as CustomEvent<LayoutPente>).detail); addEventListener(CHAVE_PENTE, f); return () => removeEventListener(CHAVE_PENTE, f) }, [])
+  return l
+}

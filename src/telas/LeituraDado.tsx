@@ -32,8 +32,8 @@ export type Ctx = QuemUsa & { quadro: string; nomeQuadro: string; areaQuadro: st
 export type Destinos = { /** página do dado */ pagina: string; /** números das Metas, que já se atualizam sozinhos na Central */ indicadores: () => Indicador[] }
 
 const semAc = (t = '') => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
-const casasDe = (n: NumeroLido) => n.casas ?? (n.u === '%' || n.u === 'nota' ? 1 : 0)
-export const mostrar = (n: NumeroLido, v: number) => (n.u === 'R$' || n.u === 'US$' ? numBR(v, { style: 'currency', currency: n.u === 'R$' ? 'BRL' : 'USD', notation: v >= 1e5 ? 'compact' : 'standard', maximumFractionDigits: v >= 1e5 ? 1 : 0 }) : numBR(v, { maximumFractionDigits: casasDe(n) }) + (n.u === '%' ? '%' : ''))
+const casasDe = (n: Pick<NumeroLido, 'u' | 'casas'>) => n.casas ?? (n.u === '%' || n.u === 'nota' ? 1 : 0)
+export const mostrar = (n: Pick<NumeroLido, 'u' | 'casas'>, v: number) => (n.u === 'R$' || n.u === 'US$' ? numBR(v, { style: 'currency', currency: n.u === 'R$' ? 'BRL' : 'USD', notation: v >= 1e5 ? 'compact' : 'standard', maximumFractionDigits: v >= 1e5 ? 1 : 0 }) : numBR(v, { maximumFractionDigits: casasDe(n) }) + (n.u === '%' ? '%' : ''))
 
 type Pessoa = Membro & { org?: string; org_nome?: string }
 /** Mesma regra do formulário do comando: quem a pessoa pode marcar (podeMarcar). */

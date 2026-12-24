@@ -1942,7 +1942,7 @@ await import('../src/chamada/trava.mjs')
   const fl = tentar(() => req('../functions/pente-fino-filtro.js')), cv = tentar(() => req('../functions/pente-fino-curva.js')), pt = tentar(() => req('../functions/pente-fino-portal.js'))
   const fn = ler('functions/pente-fino.js'), en = ler('functions/pente-fino-entrada.js')
   const q = fl && fl.quantidadeDoObjeto('AQUISIÇÃO DE 35 UNIDADES DE VEÍCULOS TIPO PICKUP')
-  trava('Pente-fino: em monitor grande a página toda cresce com a tela (dono 22/12: "não ocupa a tela toda nem se ajusta")', ((c) => /@media \(min-width: 1700px\) \{ \.pf-tela \{ --pf-z: 1\.12; zoom: 1\.12; \} \}/.test(c) && /@media \(min-width: 2100px\)/.test(c) && /\.pf-tela \.pf-trilho \{ height: calc\(100dvh \/ var\(--pf-z\)\); \}/.test(c) && !/\.pf-tela \{[^}]*max-width: (?!none)[0-9]/.test(c))(ler('src/telas/pente-fino.css')))
+  trava('Pente-fino: em monitor grande a página toda cresce com a tela (dono 22/12: "não ocupa a tela toda nem se ajusta")', ((c) => /@media \(min-width: 1700px\) \{ \.pf-tela \{ --pf-z: 1\.12; zoom: 1\.12; \} \}/.test(c) && /@media \(min-width: 2100px\)/.test(c) && /\.pf-tela \.pf-trilho \{ height: calc\(100dvh \/ var\(--pf-z\) \/ var\(--pf-r\)\); \}/.test(c) && !/\.pf-tela \{[^}]*max-width: (?!none)[0-9]/.test(c))(ler('src/telas/pente-fino.css')))
   trava('Pente-fino: a conferência mostra quantos casos cada aba tem (só contagens)', /Mesa \$\{portal\.length\}/.test(ler('functions/pente-fino-conferir-rodar.js')) && /Gastos absurdos \$\{n\(filtro && filtro\.absurdos\) \+ gritantes\}/.test(ler('functions/pente-fino-conferir-rodar.js')) && /so_conferir/.test(ler('.github/workflows/pente-fino.yml')))
   trava('Pente-fino: filtro forte (objeto, empresa, quantidade, 4 critérios da curva, 2x e R$ 50 mil, cruzamentos do portal)', Boolean(fl && cv && pt)
     && fl.VEZES_CURVA === 2 && fl.MIN_CURVA === 50e3 && fl.MIN_ABSURDO === 50e3 && cv.VEZES === 2 && cv.MINIMO.estado === 1e6 && cv.MINIMO.municipio === 1e6
@@ -2672,6 +2672,32 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
   const va = ler('src/telas/Vaar.tsx')
   trava('VAAR do FUNDEB: a lista de cidades abre mesmo quando falta um dos motivos', /falhou\?: string\[\]; sem_evolucao\?: string\[\]/.test(va) && !/c\.(falhou|sem_evolucao)\.(length|join)/.test(va))
   trava('Dados públicos: o teste das listas vazias roda em toda mudança', /node scripts\/testar-telas-vazias\.mjs/.test(ler('.github/workflows/central-robos.yml')) && existsSync(raiz + 'scripts/testar-telas-vazias.mjs'))
+}
+
+// dono 24/12 0h28: "o pente fino também nessa mesma pegada", com vários layouts. O Painel de antes fica inteiro, a um toque, e as regras dele valem na cena.
+{
+  const pf = ler('src/telas/PenteFino.tsx'), cp = pf.slice(pf.indexOf('/* ---------- O pente em cena'), pf.indexOf('function Portao(')), ly = ler('src/lib/layoutInicio.ts'), css = ler('src/telas/pente-fino.css')
+  const m = await import('data:text/javascript,' + encodeURIComponent(['cenaPalco', 'fitas', 'cenaDados'].map((f) => stripTypeScriptTypes(ler(`src/telas/inicio/${f}.ts`)).replace(/^import .*$/gm, '')).join('\n')))
+  trava('Pente-fino: abre no pente, com quatro layouts, e o Painel de antes continua inteiro', /LAYOUT_PENTE_PADRAO: LayoutPente = 'pente'/.test(ly) && ['pente', 'historia', 'numeros', 'pagina'].every((l) => new RegExp(`LAYOUTS_PENTE[\\s\\S]*id: '${l}'`).test(ly))
+    && /\{!cena && <main className="pf-pagina">/.test(pf) && ['<Capa ', '<Mesa ', '<ForaDaCurva ', '<Absurdos '].every((t) => pf.includes(t)) && /Voltar ao resumo/.test(pf) && /onClick=\{abrirPainel\}/.test(cp))
+  trava('Pente-fino: o botão Layout fica sempre no trilho, e o celular não muda', /\{!noCel && <span className="pf-tr-layout"><EscolherLayout atual=\{layout\}/.test(pf) && /const cena = layout !== 'pagina' && !noCel/.test(pf))
+  trava('Pente-fino em cena: Contratado e Pago não se somam', /Os dois não se somam/.test(cp) && !/contratado\.valor\s*\+|pago\.valor\s*\+/.test(cp))
+  trava('Pente-fino em cena: mesmos casos do Painel (piso dos pequenos, curva maiores, absurdos fortes) e o caso abre na mesma gaveta', /x\.v >= piso/.test(cp) && /grupoDaCurva\(c\) === 'maiores'/.test(cp) && /a\.nivel !== 'atencao'/.test(cp) && /const grupoDe = grupoDaCurva/.test(pf) && /<Gaveta /.test(cp) && ['<Dossie ', '<CasoCurva ', '<CasoAbsurdo '].every((t) => cp.includes(t)))
+  trava('Pente-fino: em telão o trilho inteiro cabe na altura', /@media \(min-width: 2200px\) \{ \.pf-tela \{ --pf-r: 1\.3; \} \}/.test(css) && /\.pf-tela \.pf-trilho \{ height: calc\(100dvh \/ var\(--pf-z\) \/ var\(--pf-r\)\); \}/.test(css))
+  const v = ['R$ 4,63 bi', ...Array.from({ length: 13 }, (_, i) => `R$ ${988 - i * 71},4 mi`)], pesos = v.map((_, i) => (i ? 1e9 / i ** 2 : 0))
+  let ok = true
+  for (const [W, H] of [[1350, 810], [760, 1180], [930, 700], [2400, 1350]]) {
+    const u = Math.max(0.8, Math.min(W / 1440, H / 750, 2.4)), a = { W, H, u, topo: 90 * u, piso: H - 80 * u }, k = m.casosNoPente(a), vistos = new Set()
+    for (let i = 0; i < v.length - 1; i += k) {
+      const c = m.posesPente(v, pesos, i, a), [t, ...l] = c.lugares
+      ok &&= t.i === 0 && l.length > 0 && c.fitas.length === l.length && t.y >= a.topo - 1 && t.x + m.larguraDe(v[0]) * t.f <= c.dentes.x + 1
+      l.forEach((p, j) => { vistos.add(p.i); ok &&= p.x + m.larguraDe(v[p.i]) * p.f <= W && p.y >= a.topo - 1 && p.y + p.h <= a.piso + 1 && (!j || p.y >= l[j - 1].y + l[j - 1].h - 1) })
+      // quanto maior o dinheiro, mais grossa a fita
+      ok &&= c.fitas.every((f, j) => !j || f.pts[0][2] <= c.fitas[j - 1].pts[0][2] + 0.01)
+    }
+    ok &&= vistos.size === v.length - 1
+  }
+  trava('Pente-fino em cena: todo caso aparece, nada sai da tela nem fica por cima, e a grossura é o dinheiro', ok)
 }
 
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }

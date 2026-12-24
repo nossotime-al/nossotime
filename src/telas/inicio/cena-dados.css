@@ -19,13 +19,19 @@ html .app.app-dado:has(> .conteudo .cd) > main.conteudo { padding:0 var(--dp-m, 
 .ini .cd-mais p { margin-top:calc(var(--u) * 8px); font-size:calc(var(--u) * 18px); line-height:1.42; color:color-mix(in srgb, var(--suave) 45%, var(--texto)); display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden }
 .cd-bts { display:flex; flex-wrap:wrap; gap:calc(var(--u) * 10px); margin-top:calc(var(--u) * 16px) }
 
+.cd-ponto.p-sobe b, .cd-ponto.p-desce small { transform:translateX(-102%) } .cd-ponto.p-desce b, .cd-ponto.p-sobe small { transform:translateX(2%) }
+.ini .cd-ponto.p-pico small { top:auto; bottom:calc(var(--u) * 41px) } .ini .cd-ponto.p-pico.ultimo small { bottom:calc(var(--u) * 53px + var(--sobe, 0px)) }
+.cd-ponto.p-vale b { bottom:auto; top:calc(var(--u) * 15px) } .ini .cd-ponto.p-vale small { top:calc(var(--u) * 36px) } .ini .cd-ponto.p-vale.ultimo small { top:calc(var(--u) * 44px) }
+/* os dentes do pente, na frente das fitas */
+.cd-dentes { position:absolute; z-index:1; pointer-events:none; transition:left 1.05s cubic-bezier(.6, 0, .2, 1), top 1.05s cubic-bezier(.6, 0, .2, 1), height 1.05s cubic-bezier(.6, 0, .2, 1); background:repeating-linear-gradient(90deg, color-mix(in srgb, var(--texto) 88%, var(--a)) 0 calc(var(--u) * 3px), transparent 0 calc(var(--u) * 13.2px)); border-top:calc(var(--u) * 12px) solid color-mix(in srgb, var(--texto) 88%, var(--a)); border-radius:calc(var(--u) * 5px) calc(var(--u) * 5px) 0 0; -webkit-mask:linear-gradient(black 72%, transparent); mask:linear-gradient(black 72%, transparent) }
+
 /* História: o número à esquerda, a frase e os botões à direita, o caminho embaixo */
 .cd-historia .cd-p-foco { display:grid; grid-template-columns:47% 1fr; column-gap:3%; align-items:start } .cd-historia .cd-p-foco .cd-mais p { margin-top:calc(var(--u) * 6px); -webkit-line-clamp:3 }
 .cd-ponto { position:absolute; left:0; top:0; z-index:2; width:0; height:0; animation:cd-ap .5s ease .7s backwards; white-space:nowrap } @keyframes cd-ap { from { opacity:0 } }
 .cd-ponto::before { content:''; position:absolute; left:calc(var(--u) * -4px); top:calc(var(--u) * -4px); width:calc(var(--u) * 8px); height:calc(var(--u) * 8px); border-radius:50%; background:var(--texto) }
 .cd-ponto b, .cd-ponto small { position:absolute; left:0; transform:translateX(-50%) } .cd-ponto b { bottom:calc(var(--u) * 17px); font-size:calc(var(--u) * 17px) } .ini .cd-ponto small { top:calc(var(--u) * 17px); font-size:calc(var(--u) * 14px) }
-.cd-ponto.ultimo b { font-size:calc(var(--u) * 25px); bottom:calc(var(--u) * 19px) } .cd-ponto.previsto { opacity:.85 }
-.cd-meta { position:absolute; left:calc(var(--u) * 40px); right:calc(var(--u) * 40px); border-top:1.5px dashed color-mix(in srgb, var(--texto) 55%, transparent) } .cd-meta span { position:absolute; left:0; bottom:4px; font-weight:650; font-size:calc(var(--u) * 15px) }
+.cd-ponto.ultimo b { font-size:calc(var(--u) * 25px); bottom:calc(var(--u) * 19px + var(--sobe, 0px)) } .cd-ponto.previsto { opacity:.85 }
+.cd-meta { position:absolute; left:0; right:0; border-top:1.5px dashed color-mix(in srgb, var(--texto) 55%, transparent) } .cd-meta span { position:absolute; transform:translateX(-50%); white-space:nowrap; bottom:4px; font-weight:650; font-size:calc(var(--u) * 15px) }
 
 .cd-pe { position:absolute; z-index:3; left:calc(var(--u) * 40px); right:calc(var(--u) * 40px); bottom:calc(var(--u) * 20px); display:flex; align-items:center; gap:calc(var(--u) * 12px) calc(var(--u) * 26px) } .cd-pe:empty { display:none }
 .cd-anda { display:flex; align-items:center; gap:calc(var(--u) * 12px); flex:none } .cd-anda span { white-space:nowrap; font-weight:650 }
@@ -42,4 +48,4 @@ html[data-ap="cockpit"]:not([data-tema-banco]) .dp-folha.guarda { --janela:#0b1a
 .dp-cab-acoes .ini-bt-layout { min-height:40px; padding:0 13px; border-radius:var(--raio-bt, 10px); font-size:14px; font-weight:700; background:none; box-shadow:inset 0 0 0 1px var(--linha) }
 @media (min-width:761px) and (max-width:1580px) { .dp-toda .dp-cab .ld-b-hoje span { display:none } .dp-tela.dp-toda .dp-cab .dp-bt.ld-b-hoje { width:40px; padding:0; justify-content:center } }
 .dp-tela.em-cena .dp-cab-unica b { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden } .em-cena .dp-cab-unica b .aj-b { vertical-align:middle; margin-left:8px !important }
-@media (prefers-reduced-motion:reduce) { .cd-n, .cd-b strong, .dp-folha.guarda { transition:none } .cd-mais, .cd-ponto, .cd-n.cd-novo, .dp-folha-veu { animation:none } }
+@media (prefers-reduced-motion:reduce) { .cd-n, .cd-b strong, .cd-dentes, .dp-folha.guarda { transition:none } .cd-mais, .cd-ponto, .cd-n.cd-novo, .dp-folha-veu { animation:none } }

@@ -5,13 +5,13 @@
 import type { LayoutDados } from '../../lib/layoutInicio'
 import type { Fita } from './fitas'
 import { porOnde } from './fitas'
-import { lim, N, type Ponto } from './cenaPalco'
+import { lim, mix, N, type Ponto } from './cenaPalco'
 
-export type VistaDados = Exclude<LayoutDados, 'pagina'>
+export type VistaDados = Exclude<LayoutDados, 'pagina'> | 'pente'
 export type AreaDados = { W: number; H: number; u: number; topo: number; piso: number }
 /** canto, largura e altura do lugar; f = letra do número, fn = letra do nome, g = vão do número até o nome (é onde a fita passa) */
 export type LugarDado = { i: number; x: number; y: number; w: number; h: number; f: number; fn: number; g: number; papel: 'foco' | 'lado' | 'celula' }
-export type CenaDado = { lugares: LugarDado[]; fitas: Fita[]; /** pontos da história */ pontos: { x: number; y: number; k: number; escrito: boolean; previsto?: boolean }[]; metaY?: number }
+export type CenaDado = { lugares: LugarDado[]; fitas: Fita[]; /** pontos da história */ pontos: { x: number; y: number; k: number; escrito: boolean; previsto?: boolean; /** de que lado escrever o valor e o mês, para a fita não passar por cima */ jeito?: 'pico' | 'vale' | 'sobe' | 'desce'; /** quanto o último valor, que é maior, sobe para não encostar no vizinho */ sobe?: number }[]; metaY?: number; /** onde o nome da linha fica longe da fita */ metaX?: number; /** os dentes do pente: onde ficam e de que altura a que altura */ dentes?: { x: number; w: number; y1: number; y2: number } }
 
 /** Largura do número escrito, em letras de tamanho 1 (negrito, algarismos de largura fixa; ↑ é o lugar da seta). */
 export const larguraDe = (t: string) => [...t].reduce((s, c) => s + (c === '↑' ? 0.78 : /[.,:;'|il ]/.test(c) ? 0.27 : /[%mMW]/.test(c) ? 0.9 : 0.6), 0) || 0.6
@@ -35,6 +35,29 @@ export function posesNascente(valores: string[], foco: number, a: AreaDados): Ce
   return { lugares, fitas, pontos: [] }
 }
 
+/** Quantos casos o pente mostra de uma vez. */
+export const casosNoPente = (a: AreaDados) => Math.max(1, Math.min(6, Math.floor((a.piso - a.topo) / (92 * a.u))))
+/** O pente: o primeiro item é o total. A fita de cada caso tem a grossura do dinheiro dele, passa pelos dentes e se separa. */
+export function posesPente(valores: string[], pesos: number[], inicio: number, a: AreaDados): CenaDado {
+  const { W, u } = a, alto = a.piso - a.topo, quais = valores.map((_, i) => i).slice(1 + inicio, 1 + inicio + casosNoPente(a)), k = quais.length, soma = quais.reduce((s, i) => s + (pesos[i] || 0), 0) || 1
+  const faixa = Math.min(118 * u, alto * 0.2), vao = 4 * u, esp = quais.map((i) => Math.max(3.5 * u, ((pesos[i] || 0) / soma) * faixa)), g = (k ? esp.reduce((s, e) => s + e + vao, 0) : 22 * u) + 20 * u
+  const x = 40 * u, w = W * 0.4, f = lim(Math.min(cabeEm(valores[0], w * 0.96), alto * 0.27), 30 * u, 150 * u), y = Math.max(a.topo, a.topo + (alto - f - g - 170 * u) * 0.45)
+  const lugares: LugarDado[] = [{ i: 0, x, y, w, h: a.piso - y, f, fn: 25 * u, g, papel: 'foco' }], fitas: Fita[] = []
+  const xl = W * 0.66, passo = k ? Math.min(alto / k, 132 * u) : 0, y0 = a.topo + (alto - passo * k) / 2, wl = W - xl - 36 * u, xd = W * 0.455, base = y + f + 10 * u
+  let yb = base
+  quais.forEach((i, j) => {
+    const fl = Math.min(40 * u, passo * 0.44, cabeEm(valores[i] || '0', wl)), yl = y0 + passo * j + (passo - fl - 46 * u) / 2, yf = yl + fl * 0.52, e = esp[j], m = yb + e / 2, fino = Math.min(e, 30 * u)
+    lugares.push({ i, x: xl, y: yl, w: wl, h: fl + 46 * u, f: fl, fn: 16 * u, g: 3 * u, papel: 'lado' })
+    fitas.push({ id: String(i), cor: String(i), pts: Array.from({ length: N }, (_, q) => {
+      // quase todos os pontos ficam na curva: é onde a fita afina, e assim ela sai lisa
+      const t = lim((q - 3) / (N - 4)), s = t * t * (3 - 2 * t), x0 = xd + 40 * u
+      return [q < 3 ? mix(-30, x0, q / 3) : mix(x0, xl - 14 * u - fino / 2, t), mix(m, yf, s), mix(e, fino, s), 1] as Ponto
+    }) })
+    yb += e + vao
+  })
+  return { lugares, fitas, pontos: [], dentes: k ? { x: xd - 14 * u, w: 56 * u, y1: base - 34 * u, y2: yb + 30 * u } : undefined }
+}
+
 /** Passa por todos os pontos, sem subir nem descer além deles (a fita não inventa valor entre um e outro). */
 export function peloCaminho(p: [number, number][], larg: number, o = 1): Ponto[] {
   const n = p.length, d = p.slice(1).map((q, i) => (q[1] - p[i][1]) / (q[0] - p[i][0])), m = p.map((_, i) => (i === 0 ? d[0] : i === n - 1 ? d[n - 2] : d[i - 1] * d[i] <= 0 ? 0 : (2 * d[i - 1] * d[i]) / (d[i - 1] + d[i])))
@@ -56,11 +79,21 @@ export function posesHistoria(valores: string[], foco: number, a: AreaDados, ser
   if (serie && serie.length > 1) {
     const todos = [...serie, ...(previsto != null ? [previsto] : []), ...(meta != null ? [meta] : [])], mi = Math.min(...todos), ma = Math.max(...todos)
     const passos = serie.length - 1 + (previsto != null ? 1 : 0), xi = 84 * u, xf = W - 96 * u, yy = (v: number) => (ma === mi ? (y1 + y2) / 2 : y2 - ((v - mi) / (ma - mi)) * (y2 - y1))
-    const p = serie.map((v, i) => [xi + ((xf - xi) * i) / passos, yy(v)] as [number, number]), cada = Math.max(1, Math.ceil((92 * u) / ((xf - xi) / passos))), ult = serie.length - 1
+    const p = serie.map((v, i) => [xi + ((xf - xi) * i) / passos, yy(v)] as [number, number]), cada = Math.max(1, Math.ceil((106 * u) / ((xf - xi) / passos))), ult = serie.length - 1
     const pontos: CenaDado['pontos'] = p.map(([px, py], i) => ({ x: px, y: py, k: i, escrito: (ult - i) % cada === 0 }))
-    const fitas: Fita[] = [{ id: 'serie', cor: String(foco), pts: peloCaminho(p, 20 * u) }]
+    const viz = pontos[ult - cada], cai = viz ? pontos[ult].y - viz.y : 99 * u
+    if (viz && viz.x > pontos[ult].x - 150 * u && cai > -30 * u && cai < 30 * u) pontos[ult].sobe = Math.max(0, cai + 20 * u)
+    pontos.forEach((q, i) => {
+      const dy = [p[i - 1]?.[1], p[i + 1]?.[1] ?? (previsto != null ? yy(previsto) : undefined)].map((v) => (v == null ? 0 : v - q.y)), alto = dy.map((v) => v < -40 * u), baixo = dy.map((v) => v > 40 * u)
+      q.jeito = alto.some(Boolean) ? (baixo[0] ? 'sobe' : baixo[1] ? 'desce' : 'vale') : baixo.some(Boolean) ? 'pico' : undefined
+    })
+    const fitas: Fita[] = [{ id: 'serie', cor: String(foco), pts: peloCaminho(p, 20 * u) }], fita = fitas[0].pts
     if (previsto != null) { const q: [number, number] = [xf, yy(previsto)]; pontos.push({ x: q[0], y: q[1], k: -1, escrito: true, previsto: true }); fitas.push({ id: 'prev', cor: String(foco), pts: peloCaminho([p[ult], q], 20 * u, 0.34) }) }
-    return { lugares, fitas, pontos, metaY: meta != null ? yy(meta) : undefined }
+    if (meta == null) return { lugares, fitas, pontos }
+    // o nome da linha vai para o trecho em que a fita e os valores passam mais longe dele
+    const yt = yy(meta) - 14 * u, folga = (c: number) => Math.min(150 * u, ...[...fita, ...pontos.filter((q) => q.escrito).map((q) => [q.x, q.y + (q.jeito === 'vale' ? 26 : -26) * u])].filter((q) => Math.abs(q[0] - c) < 105 * u).map((q) => Math.abs(q[1] - yt)))
+    const onde = Array.from({ length: 41 }, (_, i) => mix(110 * u, W - 130 * u, i / 40)), metaX = onde.reduce((m, c) => (folga(c) > folga(m) + 1 ? c : m), onde[0])
+    return { lugares, fitas, pontos, metaY: yy(meta), metaX }
   }
   // reta embaixo de cada número (não corta o nome) e a curva só no vão entre um e outro
   const k = Math.min(n - 1, Math.max(1, Math.floor((W - 80 * u) / (270 * u)))), cw = (W - 80 * u) / Math.max(1, k), nos: Ponto[] = [[-30, y1 + (y2 - y1) * 0.5, 18 * u, 1]]
