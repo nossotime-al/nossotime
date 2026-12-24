@@ -2909,5 +2909,14 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
   trava('Pente-fino: a posição e a senha ficam só na memória', !/localStorage|sessionStorage|indexedDB/.test(pf + lg))
 }
 
+// Dono 24/12 ("você tem que ter um botão lá para voltar"): comando criado a partir do Pente-fino mostra "Voltar ao pente-fino" no
+// formulário, no comando e em qualquer tela depois (Sala de Comando também), e volta ao mesmo caso, com a explicação aberta.
+{
+  const pf = ler('src/telas/PenteFino.tsx'), an = ler('src/telas/AnaliseIA.tsx'), app = ler('src/App.tsx'), va = ler('src/lib/voltaAnalise.ts')
+  trava('Pente-fino: "Virar comando" tem "Voltar ao pente-fino" no comando e nas outras telas',
+    /guardarVolta\(\{ hash: '#pentefino'[^\n]*aba: 'pente'/.test(pf) && /if \(v\?\.aba === 'pente'\) return/.test(an) && /Voltar ao pente-fino<\/button>/.test(an) && /atual\.aba !== 'pente' && !\['novo', 'item', 'fora'\]/.test(an)
+    && (app.match(/<FaixaVoltaAnalise rota=\{rota\}/g) ?? []).length === 2 && /useEffect\(chegouNoPente, \[\]\)/.test(pf) && /export const chegouNoPente/.test(va) && /'explica\.' \+ chave/.test(pf))
+}
+
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')
