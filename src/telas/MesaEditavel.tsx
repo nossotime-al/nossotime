@@ -368,15 +368,18 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
   }, [slotPaginas, naDados])
   const [slotCheia, setSlotCheia] = useState<HTMLElement | null>(null)
   useEffect(() => { setSlotCheia(document.getElementById('cheia-slot')) }, [])
-  // dono 21/12: a contagem nunca passa por cima do sino; se não couber, ela se aperta em degraus (1 a 3)
+  // dono 21/12: a contagem nunca passa por cima do sino; se não couber, ela se aperta em degraus (1 a 5).
+  // dono 23/12 (foto): "97 a 98" ficou por baixo de "Apresentações". A conta só era refeita quando a janela mudava de tamanho;
+  // agora também quando a própria contagem ou os botões do lado mudam (letra que chega depois, botão que aparece, página nova).
   useEffect(() => {
-    const sl = slotPaginas; if (!sl || normal || cheio) return
+    const sl = slotPaginas, barra = sl?.parentElement; if (!sl || !barra || normal || cheio) return
     const ajustar = () => {
-      for (let d = 0; d <= 3; d++) { sl.dataset.aperto = String(d); if (sl.scrollWidth <= sl.clientWidth + 1) return }
+      for (let d = 0; d <= 5; d++) { sl.dataset.aperto = barra.dataset.aperto = String(d); if (sl.scrollWidth <= sl.clientWidth + 1) return }
     }
     ajustar()
-    const ro = new ResizeObserver(ajustar); ro.observe(sl.parentElement ?? sl)
-    return () => { ro.disconnect(); delete sl.dataset.aperto }
+    const ro = new ResizeObserver(ajustar)
+    for (const el of [barra, sl, sl.querySelector('.livro-nav'), barra.querySelector('.topo-acoes')]) if (el) ro.observe(el)
+    return () => { ro.disconnect(); delete sl.dataset.aperto; delete barra.dataset.aperto }
   }, [slotPaginas, normal, cheio, total, pagina])
   useEffect(() => { setSlot(document.getElementById('lateral-slot')) }, [])
   if (max) return (

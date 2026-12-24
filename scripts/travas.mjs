@@ -1550,6 +1550,16 @@ await import('../src/chamada/trava.mjs')
     && /\.topo-acoes \{ flex:none; position:relative; z-index:2 \}/.test(css) && /dataset\.aperto/.test(me))
 }
 
+// Dono 23/12 (foto): "97 a 98" por baixo de "Apresentações". A contagem refaz a conta quando ela ou os botões do lado mudam, e tem
+// degraus até caber em tela de 760 px; nenhum degrau pode ficar sem regra no CSS.
+{
+  const css = ler('src/estilo.css'), me = ler('src/telas/MesaEditavel.tsx'), degraus = Number(me.match(/for \(let d = 0; d <= (\d); d\+\+\) \{ sl\.dataset\.aperto = barra\.dataset\.aperto = String\(d\)/)?.[1])
+  trava('Barra do topo: as páginas nunca ficam por cima dos botões (mede a barra, a contagem e os botões do lado)',
+    /for \(const el of \[barra, sl, sl\.querySelector\('\.livro-nav'\), barra\.querySelector\('\.topo-acoes'\)\]\) if \(el\) ro\.observe\(el\)/.test(me)
+    && degraus >= 5 && [2, 3, 4, 5].every((d) => css.includes(`[data-aperto="${d}"]`)) && /\.topo:is\([^)]*\[data-aperto="5"\]\) \.btn-apres span \{ display:none \}/.test(css)
+    && /\.topo\[data-aperto="5"\] \.marca-topo > span \{ display:none \}/.test(css) && /className="so-desktop btn quieto btn-apres" title="Apresentações salvas"/.test(ler('src/App.tsx')))
+}
+
 // Dono 21/12: Central de monitoramento: cartões de dados públicos, atas e monitoramentos com bom, regular e
 // péssimo; pisca quando muda até o Ciente; Fixar; histórico completo de cada cartão; vigia grava as mudanças com a central fechada.
 {
