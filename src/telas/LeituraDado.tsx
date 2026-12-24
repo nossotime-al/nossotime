@@ -32,8 +32,8 @@ export type Ctx = QuemUsa & { quadro: string; nomeQuadro: string; areaQuadro: st
 export type Destinos = { /** página do dado */ pagina: string; /** números das Metas, que já se atualizam sozinhos na Central */ indicadores: () => Indicador[] }
 
 const semAc = (t = '') => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
-const casasDe = (n: NumeroLido) => n.casas ?? (n.u === '%' || n.u === 'nota' ? 1 : 0)
-const mostrar = (n: NumeroLido, v: number) => (n.u === 'R$' || n.u === 'US$' ? numBR(v, { style: 'currency', currency: n.u === 'R$' ? 'BRL' : 'USD', notation: v >= 1e5 ? 'compact' : 'standard', maximumFractionDigits: v >= 1e5 ? 1 : 0 }) : numBR(v, { maximumFractionDigits: casasDe(n) }) + (n.u === '%' ? '%' : ''))
+const casasDe = (n: Pick<NumeroLido, 'u' | 'casas'>) => n.casas ?? (n.u === '%' || n.u === 'nota' ? 1 : 0)
+export const mostrar = (n: Pick<NumeroLido, 'u' | 'casas'>, v: number) => (n.u === 'R$' || n.u === 'US$' ? numBR(v, { style: 'currency', currency: n.u === 'R$' ? 'BRL' : 'USD', notation: v >= 1e5 ? 'compact' : 'standard', maximumFractionDigits: v >= 1e5 ? 1 : 0 }) : numBR(v, { maximumFractionDigits: casasDe(n) }) + (n.u === '%' ? '%' : ''))
 
 type Pessoa = Membro & { org?: string; org_nome?: string }
 /** Mesma regra do formulário do comando: quem a pessoa pode marcar (podeMarcar). */
@@ -151,7 +151,7 @@ function Historia({ n }: { n: NumeroLido }) {
   )
 }
 /** "2026-10" → "10/26"; os outros rótulos já vêm prontos */
-const rotulo = (t: string) => { const m = t.match(/^(\d{4})-?(\d\d)$/); return m ? `${m[2]}/${m[1].slice(2)}` : t }
+export const rotulo = (t: string) => { const m = t.match(/^(\d{4})-?(\d\d)$/); return m ? `${m[2]}/${m[1].slice(2)}` : t }
 
 /** O que abre no toque. n = tem leitura própria; linha = só o que está escrito na página (aí só dá para cobrar e perguntar). */
 const lerDaLinha = (x: Linha) => ({ v: lerNumero(x.valor), txt: x.valor || x.nome, e: 'reg' as const })
@@ -244,7 +244,7 @@ export function BotaoPerguntar({ quadro, nomeQuadro, area }: { quadro: string; n
 }
 
 /** Dono 23/12 22h08: "precisa de você hoje, tudo isso aqui pode virar uma meta": o botão fica em cada linha. */
-function MetaDaLinha({ i, ir, classe }: { i: ItemResumo; ir: (h: string) => void; classe: string }) {
+export function MetaDaLinha({ i, ir, classe }: { i: ItemResumo; ir: (h: string) => void; classe: string }) {
   const casa = /,(\d+)/.exec(i.mostra), valor = lerNumero(i.mostra) ?? undefined
   return <LevarParaCentral classe={classe} ir={ir} resumo={i.mostra} fonte={{ id: `${i.pagina}__${idSeguro(`${i.quadro.replace(/^datasus_/, '')} ${i.id}`)}`.slice(0, 60), nome: i.nome, quadro: i.quadro, num: i.id }}
     meta={{ k: refLido(i.quadro, i.id), nome: i.nome, resumo: i.mostra, u: i.mostra.includes('%') ? '%' : i.mostra.includes('R$') ? 'R$' : '', casas: casa && !/mi|bi|mil/.test(i.mostra) ? casa[1].length : 0, valor }} />

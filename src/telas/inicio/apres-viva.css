@@ -1,0 +1,29 @@
+/* Apresentações em cena (dono 24/12). Fundo, botões e fitas vêm da página principal (inicio.css); --u é o tamanho da tela. */
+.ini.av { position:fixed; inset:0; z-index:9000; height:auto; --av-c:var(--a) }
+html:root[data-ap] .ini.av[data-df] { --ini-1:color-mix(in srgb, var(--df-bg2) 90%, var(--df-ac)); --ini-2:color-mix(in srgb, var(--df-bg2) 50%, var(--df-bg)); --ini-3:var(--df-bg); --ini-borda:color-mix(in srgb, var(--df-ink) 30%, transparent) }
+.av-t-a { color:var(--a) } .av-t-ruim { color:var(--r) } .av-t-atencao { color:var(--y) } .av-t-bom { color:var(--g) }
+.av-c-a { --av-c:var(--a) } .av-c-ruim { --av-c:var(--r) } .av-c-atencao { --av-c:var(--y) } .av-c-bom { --av-c:var(--g) }
+.av-cab { position:absolute; z-index:5; left:calc(var(--u) * 44px); right:calc(var(--u) * 32px); top:calc(var(--u) * 24px); display:flex; align-items:center; justify-content:space-between; gap:20px } .av-cab > b { font-size:calc(var(--u) * 19px); min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap } .av-ctl { display:flex; gap:calc(var(--u) * 10px); flex:none }
+.av-pe { position:absolute; z-index:3; right:calc(var(--u) * 32px); bottom:calc(var(--u) * 20px); display:flex; align-items:center; gap:calc(var(--u) * 10px) } .av-pe > span { font-weight:650; font-size:calc(var(--u) * 17px); margin-right:calc(var(--u) * 10px) }
+
+.av-caixa { position:absolute; left:0; top:0; z-index:2; transition:transform .9s cubic-bezier(.6, 0, .2, 1) } .av-entra { animation:av-entra .6s ease .12s backwards } @keyframes av-entra { from { opacity:0; transform:translateX(46px) } }
+.av[data-df] .av-entra { animation:var(--df-anim) .7s cubic-bezier(.2, .8, .2, 1) both }
+.av-q { display:grid; gap:12px; justify-items:start } .av .av-q > * { margin:0 } .av .av-q :is(h1, .av-valor) { font-family:var(--df-tit, inherit); text-transform:var(--df-caixa, none) }
+.av-olho { font-size:19px; font-weight:650; color:var(--av-c) }
+.av .av-q .av-valor { font-size:104px; line-height:.95 } .av .av-q h1 { font-size:46px; line-height:1.08; overflow-wrap:anywhere } .av .av-q h1.longo { font-size:34px } .av .av-q.com-valor h1 { font-size:32px }
+.av-apoio { font-size:21px; line-height:1.42; max-width:62em; color:color-mix(in srgb, var(--suave) 45%, var(--texto)) }
+.av .av-itens { list-style:none; margin:8px 0 0; padding:0; display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:16px 30px; width:100% } .av-itens.largos { grid-template-columns:repeat(auto-fit, minmax(330px, 1fr)) !important }
+.av-itens li { border-top:4px solid var(--av-c); border-radius:2px; padding-top:9px; display:grid; gap:3px; align-content:start; overflow-wrap:anywhere } .av-itens li > b { font-size:32px; letter-spacing:-.03em; line-height:1.1 } .av-itens li > span { font-size:19px; font-weight:600; line-height:1.35 } .av .av-itens small { display:block; font-size:17px; font-weight:400 }
+.av .av-perg { margin-top:8px !important; padding-left:18px; border-left:5px solid var(--av-c) } .av-perg small { display:block; font-size:17px !important } .av-perg b { font-size:27px; line-height:1.25 }
+
+/* paradas */
+.ini.av button.av-parada { position:absolute; left:0; top:0; z-index:2; transition:transform 1.05s cubic-bezier(.6, 0, .2, 1), opacity .4s ease; animation:av-ap .5s ease .5s backwards } @keyframes av-ap { from { opacity:0 } }
+.av-parada > i { position:absolute; left:calc(var(--u) * -9px); top:calc(var(--u) * -9px); width:calc(var(--u) * 18px); height:calc(var(--u) * 18px); border-radius:50%; background:var(--av-c); box-shadow:0 0 0 calc(var(--u) * 4px) var(--ini-3) } .av-parada.on > i { background:var(--texto) }
+.av-parada b { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; font-size:calc(var(--u) * 17px); line-height:1.25; overflow-wrap:anywhere } .av .av-parada small { display:block; font-size:calc(var(--u) * 14px); line-height:1.2 } .av-parada:hover b { text-decoration:underline; text-underline-offset:3px }
+.av-caminho .av-parada { text-align:center !important } .av-caminho .av-parada:not(.on) { opacity:.78 }
+.ini.av-parede button.av-parada { display:flex; align-items:center; justify-content:flex-start } .av-parede .av-parada > span { display:grid; grid-template-columns:auto 1fr; gap:calc(var(--u) * 12px); align-items:baseline } .av-parede .av-parada b { font-size:calc(var(--u) * 19px) } .av.av-parede .av-parada small { font-size:calc(var(--u) * 17px) }
+.av-manchete .av-parada > i { left:calc(var(--u) * -7px); top:calc(var(--u) * -7px); width:calc(var(--u) * 14px); height:calc(var(--u) * 14px) }
+
+/* Manchete: uma coisa só, enorme, no meio */
+.av-manchete .av-q { justify-items:center; text-align:center } .av.av-manchete .av-q .av-valor { font-size:190px } .av.av-manchete .av-q h1 { font-size:74px; letter-spacing:-.04em } .av.av-manchete .av-q h1.longo { font-size:48px } .av.av-manchete .av-q.com-valor h1 { font-size:38px } .av-manchete .av-itens li { justify-items:center } .av-manchete .av-perg { border-left:0; padding:0 }
+@media (prefers-reduced-motion:reduce) { .av-caixa, .av button.av-parada { transition:none !important } .av-entra, .av button.av-parada { animation:none !important } }

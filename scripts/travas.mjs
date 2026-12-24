@@ -1942,7 +1942,7 @@ await import('../src/chamada/trava.mjs')
   const fl = tentar(() => req('../functions/pente-fino-filtro.js')), cv = tentar(() => req('../functions/pente-fino-curva.js')), pt = tentar(() => req('../functions/pente-fino-portal.js'))
   const fn = ler('functions/pente-fino.js'), en = ler('functions/pente-fino-entrada.js')
   const q = fl && fl.quantidadeDoObjeto('AQUISIÇÃO DE 35 UNIDADES DE VEÍCULOS TIPO PICKUP')
-  trava('Pente-fino: em monitor grande a página toda cresce com a tela (dono 22/12: "não ocupa a tela toda nem se ajusta")', ((c) => /@media \(min-width: 1700px\) \{ \.pf-tela \{ --pf-z: 1\.12; zoom: 1\.12; \} \}/.test(c) && /@media \(min-width: 2100px\)/.test(c) && /\.pf-tela \.pf-trilho \{ height: calc\(100dvh \/ var\(--pf-z\)\); \}/.test(c) && !/\.pf-tela \{[^}]*max-width: (?!none)[0-9]/.test(c))(ler('src/telas/pente-fino.css')))
+  trava('Pente-fino: em monitor grande a página toda cresce com a tela (dono 22/12: "não ocupa a tela toda nem se ajusta")', ((c) => /@media \(min-width: 1700px\) \{ \.pf-tela \{ --pf-z: 1\.12; zoom: 1\.12; \} \}/.test(c) && /@media \(min-width: 2100px\)/.test(c) && /\.pf-tela \.pf-trilho \{ height: calc\(100dvh \/ var\(--pf-z\) \/ var\(--pf-r\)\); \}/.test(c) && !/\.pf-tela \{[^}]*max-width: (?!none)[0-9]/.test(c))(ler('src/telas/pente-fino.css')))
   trava('Pente-fino: a conferência mostra quantos casos cada aba tem (só contagens)', /Mesa \$\{portal\.length\}/.test(ler('functions/pente-fino-conferir-rodar.js')) && /Gastos absurdos \$\{n\(filtro && filtro\.absurdos\) \+ gritantes\}/.test(ler('functions/pente-fino-conferir-rodar.js')) && /so_conferir/.test(ler('.github/workflows/pente-fino.yml')))
   trava('Pente-fino: filtro forte (objeto, empresa, quantidade, 4 critérios da curva, 2x e R$ 50 mil, cruzamentos do portal)', Boolean(fl && cv && pt)
     && fl.VEZES_CURVA === 2 && fl.MIN_CURVA === 50e3 && fl.MIN_ABSURDO === 50e3 && cv.VEZES === 2 && cv.MINIMO.estado === 1e6 && cv.MINIMO.municipio === 1e6
@@ -2015,6 +2015,32 @@ await import('../src/chamada/trava.mjs')
     && /export function lerAparencia\(\): Aparencia \{ return PADRAO \}/.test(ap) && !/\{ id: '(?:aurora|marca)'/.test(ap) && /export function modeloAtual\(\): string \{ return '4' \}/.test(ler('src/telas/Ajustes.tsx')))
 }
 
+// Dono 24/12 0h28: Dados públicos na pegada da Central, com a página de sempre inteira guardada ao lado.
+{
+  const dt = ler('src/telas/DadosTela.tsx'), cd = ler('src/telas/inicio/CenaDados.tsx'), lay = ler('src/lib/layoutInicio.ts'), css = ler('src/telas/inicio/cena-dados.css')
+  trava('Dados públicos: quatro layouts, Nascente é o padrão e a Página de antes continua', ['nascente', 'historia', 'numeros', 'pagina'].every((l) => lay.includes(`{ id: '${l}', nome:`)) && /LAYOUT_DADOS_PADRAO: LayoutDados = 'nascente'/.test(lay))
+  trava('Dados públicos: botão Layout no topo de todo dado e da lista', /\{podeCena && <BotaoLayoutDados layout=\{layout\}/.test(dt) && /podeCena = !noCelular && \(lista \|\| atual !== 'metas'\)/.test(dt))
+  trava('Dados públicos: a página inteira continua montada por baixo da cena (explicação, cobrança, relatório)', /\{!lista && <><div ref=\{folhaRef\}/.test(dt) && /<div ref=\{quadroRef\} className="dp-conteudo">/.test(dt) && !/\.dp-folha[^{]*\{[^}]*(?:display:none|visibility:hidden)/.test(css))
+  trava('Dados públicos: sem número escrito, abre a página como sempre foi', /!escritos \|\| escritos\.length > 0/.test(dt) && /\{lista && !emCena && <PrecisaDeVoce/.test(dt))
+  trava('Dados públicos: na lista, "Precisa de você hoje" vem primeiro e os assuntos ficam à vista', /'Precisa de você hoje'/.test(dt) && /className="cd-assuntos"/.test(dt))
+  trava('Dados públicos: Voltar fecha a página aberta por cima antes de sair do dado', /onClick=\{emCena && folha \? fecharFolha : aberto \? aberto\.voltar : voltar\}/.test(dt))
+  trava('Dados públicos: a cena respeita quem pede menos movimento', /prefers-reduced-motion/.test(css) && /prefers-reduced-motion/.test(ler('src/telas/inicio/fitas.ts')) && /inert=\{coberta\}/.test(cd))
+  const m = await import('data:text/javascript,' + encodeURIComponent(['cenaPalco', 'fitas', 'cenaDados'].map((f) => stripTypeScriptTypes(ler(`src/telas/inicio/${f}.ts`)).replace(/^import .*$/gm, '')).join('\n')))
+  const V = ['↑18,3 h', '7,4', 'R$ 1.310.000 mi', '9,8%', '1.310.000', '-US$ 319,0 mi', '3º', 'Aguardando coleta']
+  let ok = true
+  for (const [W, H] of [[1366, 768], [1024, 768], [820, 1180], [1440, 810], [2560, 1440]]) for (const n of [1, 2, 5, 14, 40]) {
+    const alto = H - 60, u = Math.max(0.8, Math.min(W / 1440, alto / 750, 2.4)), a = { W, H: alto, u, topo: 72 * u, piso: alto - 110 * u }, l = Array.from({ length: n }, (_, i) => V[i % V.length])
+    for (const c of [m.posesNascente(l, 0, a), m.posesNascente(l, n - 1, a), m.posesHistoria(l, 0, a), m.posesHistoria(l, 0, a, [3, 9, 4], 5, 12), m.posesNumeros(l, 0, a)]) {
+      const q = c.lugares.map((p) => [p.x, p.y, p.x + p.w, p.y + (p.papel === 'foco' ? p.f + p.g : p.h)])
+      if (!q.length || q.some((p) => p[0] < 0 || p[2] > W + 1 || p[1] < a.topo - 1 || p[3] > a.piso + 4 * u) || c.lugares.some((p) => m.larguraDe(l[p.i]) * p.f > p.w + 1)) ok = false
+      if (q.some((p, i) => q.some((r, j) => j > i && Math.min(p[2], r[2]) - Math.max(p[0], r[0]) > 1 && Math.min(p[3], r[3]) - Math.max(p[1], r[1]) > 1))) ok = false
+      if (c.fitas.some((f) => f.pts.some((p) => !p.every(Number.isFinite)))) ok = false
+    }
+  }
+  trava('Dados públicos: nenhum número sai da tela nem passa por cima de outro (1 a 40 números, 5 telas)', ok)
+  const p = m.peloCaminho([[0, 10], [50, 80], [100, 20]], 4)
+  trava('Dados públicos: a fita da História passa pelos valores certos e não inventa pico', [10, 80, 20].every((y) => p.some((q) => Math.abs(q[1] - y) < 0.01)) && p.every((q) => q[1] >= 9.99 && q[1] <= 80.01))
+}
 // Dono 24/12 1h15: páginas 2 e 3 na mesma pegada da Central, com Palco, Mural e Índice, e os Cartões de antes guardados.
 {
   const app = ler('src/App.tsx'), me = ler('src/telas/MesaEditavel.tsx'), pa = ler('src/telas/inicio/Palco.tsx'), lay = ler('src/lib/layoutInicio.ts'), ini = ler('src/telas/inicio/Inicio.tsx')
@@ -2646,6 +2672,55 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
   const va = ler('src/telas/Vaar.tsx')
   trava('VAAR do FUNDEB: a lista de cidades abre mesmo quando falta um dos motivos', /falhou\?: string\[\]; sem_evolucao\?: string\[\]/.test(va) && !/c\.(falhou|sem_evolucao)\.(length|join)/.test(va))
   trava('Dados públicos: o teste das listas vazias roda em toda mudança', /node scripts\/testar-telas-vazias\.mjs/.test(ler('.github/workflows/central-robos.yml')) && existsSync(raiz + 'scripts/testar-telas-vazias.mjs'))
+}
+
+// dono 24/12 0h28: "o pente fino também nessa mesma pegada", com vários layouts. O Painel de antes fica inteiro, a um toque, e as regras dele valem na cena.
+{
+  const pf = ler('src/telas/PenteFino.tsx'), cp = pf.slice(pf.indexOf('/* ---------- O pente em cena'), pf.indexOf('function Portao(')), ly = ler('src/lib/layoutInicio.ts'), css = ler('src/telas/pente-fino.css')
+  const m = await import('data:text/javascript,' + encodeURIComponent(['cenaPalco', 'fitas', 'cenaDados'].map((f) => stripTypeScriptTypes(ler(`src/telas/inicio/${f}.ts`)).replace(/^import .*$/gm, '')).join('\n')))
+  trava('Pente-fino: abre no pente, com quatro layouts, e o Painel de antes continua inteiro', /LAYOUT_PENTE_PADRAO: LayoutPente = 'pente'/.test(ly) && ['pente', 'historia', 'numeros', 'pagina'].every((l) => new RegExp(`LAYOUTS_PENTE[\\s\\S]*id: '${l}'`).test(ly))
+    && /\{!cena && <main className="pf-pagina">/.test(pf) && ['<Capa ', '<Mesa ', '<ForaDaCurva ', '<Absurdos '].every((t) => pf.includes(t)) && /Voltar ao resumo/.test(pf) && /onClick=\{abrirPainel\}/.test(cp))
+  trava('Pente-fino: o botão Layout fica sempre no trilho, e o celular não muda', /\{!noCel && <span className="pf-tr-layout"><EscolherLayout atual=\{layout\}/.test(pf) && /const cena = layout !== 'pagina' && !noCel/.test(pf))
+  trava('Pente-fino em cena: Contratado e Pago não se somam', /Os dois não se somam/.test(cp) && !/contratado\.valor\s*\+|pago\.valor\s*\+/.test(cp))
+  trava('Pente-fino em cena: mesmos casos do Painel (piso dos pequenos, curva maiores, absurdos fortes) e o caso abre na mesma gaveta', /x\.v >= piso/.test(cp) && /grupoDaCurva\(c\) === 'maiores'/.test(cp) && /a\.nivel !== 'atencao'/.test(cp) && /const grupoDe = grupoDaCurva/.test(pf) && /<Gaveta /.test(cp) && ['<Dossie ', '<CasoCurva ', '<CasoAbsurdo '].every((t) => cp.includes(t)))
+  trava('Pente-fino: em telão o trilho inteiro cabe na altura', /@media \(min-width: 2200px\) \{ \.pf-tela \{ --pf-r: 1\.3; \} \}/.test(css) && /\.pf-tela \.pf-trilho \{ height: calc\(100dvh \/ var\(--pf-z\) \/ var\(--pf-r\)\); \}/.test(css))
+  const v = ['R$ 4,63 bi', ...Array.from({ length: 13 }, (_, i) => `R$ ${988 - i * 71},4 mi`)], pesos = v.map((_, i) => (i ? 1e9 / i ** 2 : 0))
+  let ok = true
+  for (const [W, H] of [[1350, 810], [760, 1180], [930, 700], [2400, 1350]]) {
+    const u = Math.max(0.8, Math.min(W / 1440, H / 750, 2.4)), a = { W, H, u, topo: 90 * u, piso: H - 80 * u }, k = m.casosNoPente(a), vistos = new Set()
+    for (let i = 0; i < v.length - 1; i += k) {
+      const c = m.posesPente(v, pesos, i, a), [t, ...l] = c.lugares
+      ok &&= t.i === 0 && l.length > 0 && c.fitas.length === l.length && t.y >= a.topo - 1 && t.x + m.larguraDe(v[0]) * t.f <= c.dentes.x + 1
+      l.forEach((p, j) => { vistos.add(p.i); ok &&= p.x + m.larguraDe(v[p.i]) * p.f <= W && p.y >= a.topo - 1 && p.y + p.h <= a.piso + 1 && (!j || p.y >= l[j - 1].y + l[j - 1].h - 1) })
+      // quanto maior o dinheiro, mais grossa a fita
+      ok &&= c.fitas.every((f, j) => !j || f.pts[0][2] <= c.fitas[j - 1].pts[0][2] + 0.01)
+    }
+    ok &&= vistos.size === v.length - 1
+  }
+  trava('Pente-fino em cena: todo caso aparece, nada sai da tela nem fica por cima, e a grossura é o dinheiro', ok)
+}
+
+// dono 24/12 0h28: "também mudar os layouts das apresentações"; 23/12 23h41: "os padrões que hoje já faz, ser o padrão". Três layouts em cena, à escolha.
+{
+  const ly = ler('src/lib/layoutInicio.ts'), av = ler('src/telas/inicio/ApresViva.tsx'), tres = { reuniao: ler('src/telas/CentralReuniao.tsx'), tecnicos: ler('src/telas/Apresentacao.tsx'), pente: ler('src/telas/PenteFino.tsx') }
+  trava('Apresentações: a de sempre continua sendo o padrão, com mais três layouts à escolha', /LAYOUT_APRES_PADRAO: LayoutApres = 'padrao'/.test(ly) && ['padrao', 'caminho', 'parede', 'manchete'].every((l) => new RegExp(`LAYOUTS_APRES[\\s\\S]*id: '${l}'`).test(ly)) && /cel \|\| l === 'padrao' \? null : l/.test(av))
+  trava('Apresentações: as três têm o botão Layout e "Fazer diferente", na de sempre e em cena', Object.entries(tres).every(([t, x]) => new RegExp(`<BotaoLayoutApres /><FazerDiferente tipo="${t}"`).test(x) && new RegExp(`<ApresViva vista=\\{vista\\} tipo="${t}"`).test(x)) && /<BotaoLayoutApres \/><FazerDiferente tipo=\{tipo\}/.test(av) && /<CabeNaTela /.test(av))
+  const m = await import('data:text/javascript,' + encodeURIComponent(['cenaPalco', 'fitas', 'cenaDados', 'cenaApres'].map((f) => stripTypeScriptTypes(ler(`src/telas/inicio/${f}.ts`)).replace(/^import .*$/gm, '')).join('\n')))
+  const dentro = (p, W, H) => p.x >= -1 && p.x + p.w <= W + 1 && p.y >= 0 && p.y + p.h <= H + 1, bate = (a, b) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 1 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 1
+  let ok = true
+  for (const [W, H] of [[1440, 810], [820, 1180], [1024, 700], [2560, 1440]]) for (const v of ['caminho', 'parede', 'manchete']) for (const n of [1, 2, 5, 14]) for (let k = 0; k < n; k++) {
+    const u = Math.max(0.75, Math.min(W / 1440, H / 750, 2.6)), t = ['', 'ruim', 'bom', 'atencao'], c = m.posesApres(v, Array.from({ length: n }, (_, i) => t[i % 4]), k, { W, H, u, topo: 96 * u, piso: H - 92 * u })
+    ok &&= dentro(c.caixa, W, H) && c.caixa.h > H * 0.3 && c.paradas.every((p, i) => dentro(p, W, H - 60 * u) && !bate(p, c.caixa) && c.paradas.slice(i + 1).every((q) => !bate(p, q))) && c.fitas.every((f) => f.pts.length === 44 && f.pts.every((q) => q.every(Number.isFinite)))
+  }
+  trava('Apresentações em cena: nada sai da tela nem fica por cima de outro, com 1 ou com 14 assuntos', ok)
+}
+
+// dono 24/12 1h21: "mas não mude o padrão de hoje da central viu". Os layouts novos das metas entram só como opção.
+{
+  const ly = ler('src/lib/layoutInicio.ts'), g = ler('src/telas/Gestao.tsx'), cm = ler('src/telas/inicio/CenaMetas.tsx')
+  trava('Central: a régua de sempre continua sendo o padrão das metas, e os outros layouts são opção', /LAYOUT_CENTRAL_PADRAO: LayoutCentral = 'regua'/.test(ly) && ['regua', 'nascente', 'historia', 'numeros'].every((l) => new RegExp(`LAYOUTS_CENTRAL[\\s\\S]*id: '${l}'`).test(ly))
+    && /cel \|\| l === 'regua' \? null : l/.test(cm) && /: vistaMetas && lista\.length \? <CenaMetas [^\n]*\n\s*: <CentralMetas metas=\{lista\}/.test(g))
+  trava('Central em cena: mesmas metas, mesma ordem, e o toque entra na meta', /ordenarMetas\(metas\)\.map/.test(cm) && /agir=\{\(i\) => abrir\(i\.k\)\}/.test(cm) && /naLista && <BotaoLayoutCentral \/>/.test(g) && /:not\(:where\(:has\(\.gv-cena\)\)\)/.test(ler('src/telas/inicio/inicio.css')))
 }
 
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }

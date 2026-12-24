@@ -50,3 +50,99 @@ export function useLayoutPaginas(): LayoutPaginas {
   useEffect(() => { const f = (e: Event) => setL((e as CustomEvent<LayoutPaginas>).detail); addEventListener(CHAVE_PAGINAS, f); return () => removeEventListener(CHAVE_PAGINAS, f) }, [])
   return l
 }
+
+/* Dados públicos: o número em cena. Página é a tela de antes, inteira; ela também abre ao lado, por cima da cena. */
+export type LayoutDados = 'nascente' | 'historia' | 'numeros' | 'pagina'
+export const LAYOUTS_DADOS: { id: LayoutDados; nome: string; dica: string }[] = [
+  { id: 'nascente', nome: 'Nascente', dica: 'O número principal e o que sai dele' },
+  { id: 'historia', nome: 'História', dica: 'Um número por vez, com o caminho dele' },
+  { id: 'numeros', nome: 'Números', dica: 'Todos os números grandes, lado a lado' },
+  { id: 'pagina', nome: 'Página', dica: 'Tudo escrito, com tabelas e gráficos' },
+]
+export const LAYOUT_DADOS_PADRAO: LayoutDados = 'nascente'
+const CHAVE_DADOS = 'nt-layout-dados'
+
+export function lerLayoutDados(): LayoutDados {
+  try { const v = localStorage.getItem(CHAVE_DADOS); return LAYOUTS_DADOS.some((l) => l.id === v) ? (v as LayoutDados) : LAYOUT_DADOS_PADRAO } catch { return LAYOUT_DADOS_PADRAO }
+}
+export function escolherLayoutDados(l: LayoutDados) {
+  try { localStorage.setItem(CHAVE_DADOS, l) } catch { /* sem armazenamento: vale só nesta visita */ }
+  dispatchEvent(new CustomEvent(CHAVE_DADOS, { detail: l }))
+}
+export function useLayoutDados(): LayoutDados {
+  const [l, setL] = useState(lerLayoutDados)
+  useEffect(() => { const f = (e: Event) => setL((e as CustomEvent<LayoutDados>).detail); addEventListener(CHAVE_DADOS, f); return () => removeEventListener(CHAVE_DADOS, f) }, [])
+  return l
+}
+
+/* Pente-fino: o dinheiro passa pelo pente e o que ele segura aparece. Painel é a tela de antes, inteira. */
+export type LayoutPente = 'pente' | 'historia' | 'numeros' | 'pagina'
+export const LAYOUTS_PENTE: { id: LayoutPente; nome: string; dica: string }[] = [
+  { id: 'pente', nome: 'O pente', dica: 'O dinheiro passa e os casos aparecem' },
+  { id: 'historia', nome: 'Caso a caso', dica: 'Um por vez, com o mês a mês dele' },
+  { id: 'numeros', nome: 'Valores', dica: 'Todos os valores grandes, lado a lado' },
+  { id: 'pagina', nome: 'Painel', dica: 'Listas, busca, período e filtros' },
+]
+export const LAYOUT_PENTE_PADRAO: LayoutPente = 'pente'
+const CHAVE_PENTE = 'nt-layout-pente'
+
+export function lerLayoutPente(): LayoutPente {
+  try { const v = localStorage.getItem(CHAVE_PENTE); return LAYOUTS_PENTE.some((l) => l.id === v) ? (v as LayoutPente) : LAYOUT_PENTE_PADRAO } catch { return LAYOUT_PENTE_PADRAO }
+}
+export function escolherLayoutPente(l: LayoutPente) {
+  try { localStorage.setItem(CHAVE_PENTE, l) } catch { /* sem armazenamento: vale só nesta visita */ }
+  dispatchEvent(new CustomEvent(CHAVE_PENTE, { detail: l }))
+}
+export function useLayoutPente(): LayoutPente {
+  const [l, setL] = useState(lerLayoutPente)
+  useEffect(() => { const f = (e: Event) => setL((e as CustomEvent<LayoutPente>).detail); addEventListener(CHAVE_PENTE, f); return () => removeEventListener(CHAVE_PENTE, f) }, [])
+  return l
+}
+
+/* Apresentações de reunião: o padrão de sempre continua sendo o padrão (dono 23/12 23h41); os outros são escolha. */
+export type LayoutApres = 'padrao' | 'caminho' | 'parede' | 'manchete'
+export const LAYOUTS_APRES: { id: LayoutApres; nome: string; dica: string }[] = [
+  { id: 'padrao', nome: 'De sempre', dica: 'A apresentação que você já conhece' },
+  { id: 'caminho', nome: 'O caminho', dica: 'A reunião anda por uma fita, parada por parada' },
+  { id: 'parede', nome: 'A parede', dica: 'Um assunto grande e os outros ao lado' },
+  { id: 'manchete', nome: 'Manchete', dica: 'Uma frase ou um número na tela toda' },
+]
+export const LAYOUT_APRES_PADRAO: LayoutApres = 'padrao'
+const CHAVE_APRES = 'nt-layout-apres'
+
+export function lerLayoutApres(): LayoutApres {
+  try { const v = localStorage.getItem(CHAVE_APRES); return LAYOUTS_APRES.some((l) => l.id === v) ? (v as LayoutApres) : LAYOUT_APRES_PADRAO } catch { return LAYOUT_APRES_PADRAO }
+}
+export function escolherLayoutApres(l: LayoutApres) {
+  try { localStorage.setItem(CHAVE_APRES, l) } catch { /* sem armazenamento: vale só nesta visita */ }
+  dispatchEvent(new CustomEvent(CHAVE_APRES, { detail: l }))
+}
+export function useLayoutApres(): LayoutApres {
+  const [l, setL] = useState(lerLayoutApres)
+  useEffect(() => { const f = (e: Event) => setL((e as CustomEvent<LayoutApres>).detail); addEventListener(CHAVE_APRES, f); return () => removeEventListener(CHAVE_APRES, f) }, [])
+  return l
+}
+
+/* Metas da Central: a régua de sempre é o padrão oficial e não muda (dono 24/12 1h21); os outros só como opção. */
+export type LayoutCentral = 'regua' | 'nascente' | 'historia' | 'numeros'
+export const LAYOUTS_CENTRAL: { id: LayoutCentral; nome: string; dica: string }[] = [
+  { id: 'regua', nome: 'A régua', dica: 'Todas as metas no tempo, até o prazo' },
+  { id: 'nascente', nome: 'Nascente', dica: 'Uma meta grande, as outras saem dela' },
+  { id: 'historia', nome: 'Uma por vez', dica: 'O caminho do número até a meta' },
+  { id: 'numeros', nome: 'Números', dica: 'Todas as metas grandes, lado a lado' },
+]
+export const LAYOUT_CENTRAL_PADRAO: LayoutCentral = 'regua'
+const CHAVE_CENTRAL = 'nt-layout-central'
+
+export function lerLayoutCentral(): LayoutCentral {
+  try { const v = localStorage.getItem(CHAVE_CENTRAL); return LAYOUTS_CENTRAL.some((l) => l.id === v) ? (v as LayoutCentral) : LAYOUT_CENTRAL_PADRAO } catch { return LAYOUT_CENTRAL_PADRAO }
+}
+export function escolherLayoutCentral(l: LayoutCentral) {
+  try { localStorage.setItem(CHAVE_CENTRAL, l) } catch { /* sem armazenamento: vale só nesta visita */ }
+  dispatchEvent(new CustomEvent(CHAVE_CENTRAL, { detail: l }))
+}
+export function useLayoutCentral(): LayoutCentral {
+  const [l, setL] = useState(lerLayoutCentral)
+  useEffect(() => { const f = (e: Event) => setL((e as CustomEvent<LayoutCentral>).detail); addEventListener(CHAVE_CENTRAL, f); return () => removeEventListener(CHAVE_CENTRAL, f) }, [])
+  return l
+}

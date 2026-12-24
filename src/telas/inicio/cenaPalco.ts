@@ -11,9 +11,9 @@ export type BlocoMedido = { id: string; /** altura natural do cartão, na largur
 export type Area = { W: number; H: number; u: number; /** onde os blocos podem ficar */ topo: number; piso: number }
 export const LARGURA = 460
 
-const lim = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v))
-const mix = (a: number, b: number, k: number) => a + (b - a) * k
-const suave = (v: number) => { const x = lim(v); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2 }
+export const lim = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v))
+export const mix = (a: number, b: number, k: number) => a + (b - a) * k
+export const suave = (v: number) => { const x = lim(v); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2 }
 
 /** Encaixa a altura: o que passa do espaço vira um cartão mais baixo, que se aperta por dentro. */
 const cabe = (h: number, s: number, espaco: number) => (h * s > espaco ? Math.floor(espaco / s) : 0)
@@ -67,8 +67,35 @@ export function posesIndice(l: BlocoMedido[], foco: number, a: Area): Pose[] {
   })
 }
 
-type Ponto = [x: number, y: number, larg: number, o: number]
-const N = 44
+export type Ponto = [x: number, y: number, larg: number, o: number]
+export const N = 44
+/** Uma fita: k é o tamanho do desenho (o brilho é feito pequeno e borrado) */
+export function faixa(c: CanvasRenderingContext2D, f: Ponto[], cor: string, k: number, engorda: number) {
+  c.strokeStyle = cor; c.lineJoin = 'round'
+  for (let j = 0; j < N - 1; j++) {
+    const p = f[j], q = f[j + 1]; if (p[3] < 0.03) continue
+    c.globalAlpha = p[3]; c.lineCap = p[3] > 0.97 ? 'round' : 'butt'; c.lineWidth = Math.max(0.6, ((p[2] + q[2]) / 2) * k * engorda)
+    c.beginPath(); c.moveTo(p[0] * k, p[1] * k); c.lineTo(q[0] * k, q[1] * k)
+    while (j < N - 2 && f[j + 1][2] === p[2] && f[j + 2][2] === p[2] && f[j + 1][3] === p[3]) { j++; c.lineTo(f[j + 1][0] * k, f[j + 1][1] * k) }
+    c.stroke()
+  }
+  c.globalAlpha = 1
+}
+/** As luzes que andam por dentro das fitas. */
+export function pulsos(c: CanvasRenderingContext2D, fitas: Iterable<Ponto[]>, t: number, cor: string) {
+  c.lineCap = 'round'; c.strokeStyle = cor
+  let i = 0
+  for (const f of fitas) {
+    i++
+    for (let n = 0; n < 2; n++) {
+      const p = ((t * 0.13 + n / 2 + i * 0.17) % 1) * (N - 3), j = Math.floor(p), r = p - j, u = f[j], v = f[j + 1], w = f[j + 2]
+      if (u[3] < 0.4) continue
+      c.globalAlpha = 0.85 * u[3]; c.lineWidth = Math.max(1.4, Math.min(9, u[2] * 0.34))
+      c.beginPath(); c.moveTo(mix(u[0], v[0], r), mix(u[1], v[1], r)); c.lineTo(mix(v[0], w[0], r * 0.6), mix(v[1], w[1], r * 0.6)); c.stroke()
+    }
+  }
+  c.globalAlpha = 1
+}
 export type CenaPalco = { ir: (p: { ids: string[]; hs: number[]; poses: Pose[]; vista: VistaPalco; foco: number; area: Area; nomes: ({ x: number; y: number } | null)[] }) => void; cores: () => void; fim: () => void }
 
 export function criarCenaPalco(raiz: HTMLElement): CenaPalco {
@@ -112,18 +139,6 @@ export function criarCenaPalco(raiz: HTMLElement): CenaPalco {
     el.style.opacity = p.o.toFixed(3); el.style.zIndex = String(Math.round(p.z)); el.style.visibility = p.o < 0.02 ? 'hidden' : 'visible'
   }
 
-  function faixa(c: CanvasRenderingContext2D, f: Ponto[], cor: string, k: number, engorda: number) {
-    c.strokeStyle = cor; c.lineJoin = 'round'
-    for (let j = 0; j < N - 1; j++) {
-      const p = f[j], q = f[j + 1]; if (p[3] < 0.03) continue
-      c.globalAlpha = p[3]; c.lineCap = p[3] > 0.97 ? 'round' : 'butt'; c.lineWidth = Math.max(0.6, ((p[2] + q[2]) / 2) * k * engorda)
-      c.beginPath(); c.moveTo(p[0] * k, p[1] * k); c.lineTo(q[0] * k, q[1] * k)
-      while (j < N - 2 && f[j + 1][2] === p[2] && f[j + 2][2] === p[2] && f[j + 1][3] === p[3]) { j++; c.lineTo(f[j + 1][0] * k, f[j + 1][1] * k) }
-      c.stroke()
-    }
-    c.globalAlpha = 1
-  }
-
   /** o chão do Palco: linhas que vêm do horizonte */
   function chao(o: number) {
     const { W, H, topo } = alvo!.area, hy = topo * 0.92
@@ -156,18 +171,8 @@ export function criarCenaPalco(raiz: HTMLElement): CenaPalco {
     return k * 1.2 - a.ids.length * 0.03 < 1
   }
   function luzes(t: number) {
-    cl.setTransform(D, 0, 0, D, 0, 0); cl.clearRect(0, 0, luz.width, luz.height); cl.lineCap = 'round'; cl.strokeStyle = texto
-    let i = 0
-    for (const { f } of agora.values()) {
-      i++
-      for (let n = 0; n < 2; n++) {
-        const p = ((t * 0.13 + n / 2 + i * 0.17) % 1) * (N - 3), j = Math.floor(p), r = p - j, u = f[j], v = f[j + 1], w = f[j + 2]
-        if (u[3] < 0.4) continue
-        cl.globalAlpha = 0.85 * u[3]; cl.lineWidth = Math.max(1.4, Math.min(9, u[2] * 0.34))
-        cl.beginPath(); cl.moveTo(mix(u[0], v[0], r), mix(u[1], v[1], r)); cl.lineTo(mix(v[0], w[0], r * 0.6), mix(v[1], w[1], r * 0.6)); cl.stroke()
-      }
-    }
-    cl.globalAlpha = 1
+    cl.setTransform(D, 0, 0, D, 0, 0); cl.clearRect(0, 0, luz.width, luz.height)
+    pulsos(cl, [...agora.values()].map((x) => x.f), t, texto)
   }
 
   let raf = 0, ultimaLuz = 0
