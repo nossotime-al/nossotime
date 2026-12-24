@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { auth } from '../lib/firebase'
 import { pedirSenha } from './PedirSenha'
 import { useEspelho } from '../lib/espelho'
@@ -13,6 +13,7 @@ import { entrarCheia } from '../lib/telaCheia'
 import { dispositivoAgora } from '../lib/bloqueio'
 import { escolherLayoutPente, LAYOUTS_PENTE, useLayoutPente, type LayoutPente } from '../lib/layoutInicio'
 import { useDispositivo } from '../lib/bloqueio'
+import { esquecerLugar, lembrado, lembrar, marcarVolta, useLugar, useRolagem, venceuPente } from '../lib/penteLugar'
 import { CenaDados, MINI, type ItemCena } from './inicio/CenaDados'
 import { EscolherLayout } from './inicio/Inicio'
 import { ApresViva, BotaoLayoutApres, useVistaApres, type Quadro } from './inicio/ApresViva'
@@ -223,27 +224,57 @@ function Cabecalho({ titulo, linha, children }: { titulo: string; linha?: ReactN
 /** Quem abriu a página e se tem a Central (para a opção "Colocar na central" em cada contrato e cada tipo de gasto). */
 type QuemCentral = { quem: string } | null
 let quemCentral: QuemCentral = null
-/** Página aberta: a senha fica só na memória enquanto a página está aberta, para pedir a explicação sem digitar de novo. */
+/** Página aberta: a senha fica só na memória enquanto o pente-fino está aberto, para pedir a explicação sem digitar de novo. */
 let aberta: { inst: string; org: string; pin: string } | null = null
+/** Dono 24/12 ("12 minutos para tudo"): sair ou ficar parado deixa o pente-fino guardado na memória por 12 minutos (lib/penteLugar.ts). */
+let guardada: { d: PenteFinoDados; uid: string; ultimo: number; parar: () => void } | null = null
+let aoFechar: () => void = () => undefined
+function fecharDeVez() { guardada?.parar(); guardada = null; aberta = null; esquecerLugar(); aoFechar() }
+function guardar(d: PenteFinoDados) {
+  guardada?.parar(); esquecerLugar()
+  const uid = auth.currentUser?.uid ?? ''
+  const conferir = () => { if (guardada && venceuPente(guardada.ultimo, Date.now())) fecharDeVez() }
+  const relogio = setInterval(conferir, 5e3)
+  document.addEventListener('visibilitychange', conferir) // celular ou computador que dormiu: confere assim que acorda
+  const semConta = auth.onAuthStateChanged((u) => { if (u?.uid !== uid) fecharDeVez() })
+  guardada = { d, uid, ultimo: Date.now(), parar: () => { clearInterval(relogio); document.removeEventListener('visibilitychange', conferir); semConta() } }
+}
+/** O pente-fino que ainda está no prazo, para a mesma pessoa e o mesmo cliente. */
+function aindaAberta(inst: string, org: string): PenteFinoDados | null {
+  if (!guardada || !aberta) return null
+  if (venceuPente(guardada.ultimo, Date.now()) || guardada.uid !== auth.currentUser?.uid || aberta.inst !== inst || aberta.org !== org) { fecharDeVez(); return null }
+  marcarVolta(true)
+  return guardada.d
+}
 export function PenteFino({ inst, org, nomeOrg, eu }: { inst: string; org: string; nomeOrg: string; eu?: { nome?: string; dono?: unknown; tipo?: string } }) {
   quemCentral = temCentral(eu) ? { quem: nomeQuem(eu?.nome) } : null
-  const [d, setD] = useState<PenteFinoDados | null>(null)
+  const [d, setD] = useState<PenteFinoDados | null>(() => aindaAberta(inst, org))
   const [erro, setErro] = useState('')
+  const [parado, setParado] = useState(false)
   async function abrir() {
     setErro('')
     naTelaToda()
     let dados: PenteFinoDados | null = null
     const ok = await pedirSenha('Abrir o Pente-fino dos contratos e gastos. Página exclusiva.', async (pin) => { dados = await buscar(inst, org, pin); aberta = { inst, org, pin } })
-    if (ok && dados) setD(dados)
+    if (ok && dados) { guardar(dados); setParado(false); setD(dados) }
   }
-  // fecha ao sair da página: nada fica guardado no aparelho
-  useEffect(() => () => { setD(null); aberta = null }, [])
+  // mexendo, não fecha; parado ou fora da página, fecha em 12 minutos. Nada fica guardado no aparelho
+  useEffect(() => {
+    marcarVolta(false)
+    if (!d) return
+    const mexeu = () => { if (guardada && !venceuPente(guardada.ultimo, Date.now())) guardada.ultimo = Date.now() }
+    const sinais = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'scroll']
+    mexeu()
+    aoFechar = () => { setD(null); setParado(true) }
+    for (const s of sinais) addEventListener(s, mexeu, { passive: true, capture: true })
+    return () => { mexeu(); aoFechar = () => undefined; for (const s of sinais) removeEventListener(s, mexeu, { capture: true }) }
+  }, [d])
   // dono 22/12: "No time Adm entra sem senha em tudo, sem exceção": pela entrada do Time ADM a página abre direto, sem o portão da senha
   const esp = useEspelho()
   const visita = Boolean(esp.espelho)
   useEffect(() => { if (visita && !d) void abrir().catch((e) => setErro((e as Error).message)) }, [visita]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!d && (visita || esp.carregando)) return <div className="pf pf-tela pf-vazio" role="status"><Volta classe="pf-volta pf-volta-solta" />{erro ? <><h2>Não deu para abrir agora</h2><p className="erro" role="alert">{erro}</p><button className="pf-btn p" onClick={() => void abrir().catch((e) => setErro((e as Error).message))}>Tentar de novo</button></> : <><Icone n="relogio" t={28} /><h2>Abrindo o Pente-fino…</h2></>}</div>
-  if (!d) return <Portao abrir={() => void abrir().catch((e) => setErro((e as Error).message))} erro={erro} nomeOrg={nomeOrg} />
+  if (!d) return <Portao abrir={() => void abrir().catch((e) => setErro((e as Error).message))} erro={erro} parado={parado} nomeOrg={nomeOrg} />
   if (d.vazio) return <div className="pf pf-tela pf-vazio"><Volta classe="pf-volta pf-volta-solta" /><Icone n="relogio" t={28} /><h2>O primeiro pente-fino ainda está sendo montado</h2><p>O robô roda às 6h, 13h e 20h e a cada leitura nova do portal. Volte depois da próxima rodada.</p></div>
   return <PaginaPente d={d} />
 }
@@ -255,19 +286,21 @@ export function PenteFino({ inst, org, nomeOrg, eu }: { inst: string; org: strin
  * "← Nosso Time" no alto e "Apresentar" embaixo. No celular o trilho vira a barra de baixo com 4 seções e "Mais". Trava em scripts/travas.mjs.
  */
 export function PaginaPente({ d, abaInicial = 'capa', enviar }: { d: PenteFinoDados; abaInicial?: Aba; enviar?: EnviarMarca }) {
-  const [aba, setAbaCru] = useState<Aba>(abaInicial)
-  const [fonte, setFonte] = useState<Fonte>('pncp')
+  const [aba, setAbaCru] = useLugar<Aba>('aba', abaInicial)
+  const [fonte, setFonte] = useLugar<Fonte>('fonte', 'pncp')
+  useRolagem()
   const [verMais, setVerMais] = useState(false)
   const setAba = (a: Aba) => { naTelaToda(); setAbaCru(a); setFoco({}); setVerMais(false); scrollTo({ top: 0 }) }
   // pacotão item 13 (dono 22/12): tudo clicável; cada número, pasta, alerta, empresa e fiscal abre a mesa já filtrada
-  const [foco, setFoco] = useState<Foco>({})
+  const [foco, setFoco] = useLugar<Foco>('foco', {})
   const irMesa = (f: Foco) => { setAba('mesa'); setFoco({ ...f, n: (foco.n ?? 0) + 1 }) }
   const irFonte = (f: Fonte) => { setFonte(f); setAba('outras'); setFoco({ n: (foco.n ?? 0) + 1 }) }
   const [show, setShow] = useState(false)
   // dono 24/12: o pente-fino na pegada da Central; o Painel de antes continua inteiro, a um toque
   const layout = useLayoutPente(), noCel = useDispositivo() === 'celular'
-  const [inteira, setInteira] = useState(false), [olho, setOlho] = useState(false)
-  useEffect(() => setInteira(false), [aba, layout])
+  const [inteira, setInteira] = useLugar('inteira', false), [olho, setOlho] = useLugar('olho', false)
+  const cenaDe = useRef(aba + layout)
+  useEffect(() => { if (cenaDe.current !== aba + layout) { cenaDe.current = aba + layout; setInteira(false) } }, [aba, layout])
   const cena = layout !== 'pagina' && !noCel && !inteira && !foco.n ? aba : null // as sete seções (dono 24/12 9h37: "para todas as telas")
   const marcasV = useMarcasEstado(d, enviar)
   useEffect(() => { if (!verMais) return; const t = (e: KeyboardEvent) => { if (e.key === 'Escape') setVerMais(false) }; addEventListener('keydown', t); return () => removeEventListener('keydown', t) }, [verMais])
@@ -330,8 +363,10 @@ function meses(m: Record<string, number> | undefined, frase: string, normal?: nu
   return { u: 'R$', prev: {}, frase, ...(s.length > 1 ? { serie: s, ...(normal && normal > 0 ? { meta: normal, meta_mostra: reais(normal) } : {}) } : {}) }
 }
 function CenaDoPente({ d, aba, vista, irMesa, irAba, olho, abrirPainel }: { d: PenteFinoDados; aba: Aba; vista: Exclude<LayoutPente, 'pagina'>; irMesa: (f: Foco) => void; irAba: (a: Aba, deOlho?: boolean) => void; /** a Mesa abre nos casos de olho */ olho: boolean; abrirPainel: (f?: Fonte) => void }) {
-  const [nivel, setNivel] = useState<'grave' | 'atencao'>(() => (!olho && filtroInicial(d.itens, {}) === 'grave' ? 'grave' : 'atencao'))
-  const [pasta, setPasta] = useState(''), [aberto, setAberto] = useState('')
+  const [nivel, setNivel] = useLugar<'grave' | 'atencao'>('cena.nivel', () => (!olho && filtroInicial(d.itens, {}) === 'grave' ? 'grave' : 'atencao'))
+  const [pasta, setPasta] = useLugar('cena.pasta', ''), [aberto, setAberto] = useLugar('cena.aberto', '')
+  const [focoDaVolta, setFocoDaVolta] = useState(() => lembrado<string>('cena.foco')) // o número que estava em destaque
+  useEffect(() => setFocoDaVolta(undefined), [])
   const piso = pisoPequeno(d.lugar.tipo)
   // os mesmos casos e a mesma ordem do Painel: Mesa sem os gritantes nem os valores pequenos, Fora da curva com os maiores, Absurdos com os fortes
   const daMesa = useMemo(() => d.itens.filter((i) => (i.origem === 'portal' || i.origem === 'pagamentos') && !i.absurdo && i.flags.length && noPeriodo(i, INICIO_PENTE, hojeIso()) != null).map((i) => ({ i, v: noPeriodo(i, INICIO_PENTE, hojeIso()) ?? i.valor })), [d.itens])
@@ -410,7 +445,7 @@ function CenaDoPente({ d, aba, vista, irMesa, irAba, olho, abrirPainel }: { d: P
   // fora do pente, o total não entra: cada caso ou pasta é um item
   const mostrados = vista === 'pente' || itens.length < 2 ? itens : aba === 'capa' ? itens : itens.slice(1)
   return <>
-    <CenaDados vista={vista} itens={mostrados} chave={`${aba}|${pasta}|${nivel}`} regua="normal" agir={agir} coberta={Boolean(atual)} focarEm={aberto || undefined}
+    <CenaDados vista={vista} itens={mostrados} chave={`${aba}|${pasta}|${nivel}`} regua="normal" agir={agir} coberta={Boolean(atual)} focarEm={aberto || focoDaVolta} aoFocar={(k) => lembrar('cena.foco', k)}
       titulo={{ capa: 'Pente-fino dos contratos e gastos', mesa: pasta || 'Mesa de investigação', gastos: 'Fora da curva', absurdos: 'Gastos absurdos', outras: pasta ? nomeFonte(pasta) : 'Outras fontes', salvos: 'Salvos', fontes: 'Como funciona' }[aba]}
       pe={<nav className="cd-assuntos" aria-label="Mais opções">
         {pasta && <button type="button" onClick={() => setPasta('')}>{aba === 'outras' ? 'Todas as fontes' : 'Todas as pastas'}</button>}
@@ -422,7 +457,7 @@ function CenaDoPente({ d, aba, vista, irMesa, irAba, olho, abrirPainel }: { d: P
   </>
 }
 
-function Portao({ abrir, erro, nomeOrg }: { abrir: () => void; erro: string; nomeOrg: string }) {
+function Portao({ abrir, erro, parado, nomeOrg }: { abrir: () => void; erro: string; /** fechou sozinho por ficar 12 minutos parado */ parado: boolean; nomeOrg: string }) {
   return (
     <div className="pf pf-tela pf-portao">
       <Volta classe="pf-volta pf-volta-solta" />
@@ -433,6 +468,7 @@ function Portao({ abrir, erro, nomeOrg }: { abrir: () => void; erro: string; nom
         <p>Cada compra, contrato e pagamento de {nomeOrg || 'sua gestão'} passa por uma conferência várias vezes por dia: indícios, se é necessário de fato, o impacto e o que daria para fazer com o dinheiro em outra área.</p>
         <ul>
           <li><Icone n="olho" t={16} />Abre com a sua senha de 6 dígitos. Nada fica guardado no aparelho.</li>
+          <li><Icone n="relogio" t={16} />{parado ? 'Fechou porque ficou 12 minutos parado. Digite a senha para abrir de novo.' : 'Se você sair, tem 12 minutos para voltar ao mesmo ponto sem digitar a senha de novo.'}</li>
         </ul>
         <button className="pf-btn p g" onClick={abrir}><Icone n="cadeado-aberto" t={18} />Abrir com a senha</button>
         {erro && <p className="erro" role="alert">{erro}</p>}
@@ -589,21 +625,21 @@ export function filtroInicial(itens: { nivel: string; origem?: string; absurdo?:
   return !foco.sec && !foco.alerta && !foco.busca && itens.some((i) => i.nivel === 'grave' && !i.absurdo && (i.origem === 'portal' || i.origem === 'pagamentos')) ? 'grave' : 'todos'
 }
 function Mesa({ d, foco = {}, irMesa, irAbsurdos }: { d: PenteFinoDados; foco?: Foco; irMesa: (f: Foco) => void; irAbsurdos?: () => void }) {
-  const [filtro, setFiltro] = useState<'todos' | 'grave' | 'atencao' | 'pagamentos'>(() => foco.filtro ?? filtroInicial(d.itens, foco))
-  const [sec, setSec] = useState(foco.sec ?? '')
-  const [alerta, setAlerta] = useState(foco.alerta ?? '')
-  const [busca, setBusca] = useState(foco.busca ?? '')
-  const [sel, setSel] = useState<string | null>(null)
-  const [aberto, setAberto] = useState(false) // o caso só abre quando a pessoa toca nele (dono 23/12: "Isso tá muito poluído")
+  const [filtro, setFiltro] = useLugar<'todos' | 'grave' | 'atencao' | 'pagamentos'>('mesa.filtro', () => foco.filtro ?? filtroInicial(d.itens, foco))
+  const [sec, setSec] = useLugar('mesa.sec', foco.sec ?? '')
+  const [alerta, setAlerta] = useLugar('mesa.alerta', foco.alerta ?? '')
+  const [busca, setBusca] = useLugar('mesa.busca', foco.busca ?? '')
+  const [sel, setSel] = useLugar<string | null>('mesa.sel', null)
+  const [aberto, setAberto] = useLugar('mesa.aberto', false) // o caso só abre quando a pessoa toca nele (dono 23/12: "Isso tá muito poluído")
   // dono 23/12, modelo C "por secretaria": a Mesa abre com as pastas e quantos graves cada uma tem; tocar numa mostra só os casos dela
-  const [emPastas, setEmPastas] = useState(() => !foco.sec && !foco.alerta && !foco.busca)
-  const [todasPastas, setTodasPastas] = useState(false)
-  const [pequenos, setPequenos] = useState(false)
+  const [emPastas, setEmPastas] = useLugar('mesa.emPastas', () => !foco.sec && !foco.alerta && !foco.busca)
+  const [todasPastas, setTodasPastas] = useLugar('mesa.todasPastas', false)
+  const [pequenos, setPequenos] = useLugar('mesa.pequenos', false)
   const [verPeriodo, setVerPeriodo] = useState(false)
-  const [periodo, setPeriodo] = useState<[string, string]>(() => [INICIO_PENTE, hojeIso()])
+  const [periodo, setPeriodo] = useLugar<[string, string]>('mesa.periodo', () => [INICIO_PENTE, hojeIso()])
   // dono 22/12: "Sem alerta, para você olhar": o que nenhuma regra pegou, numa entrada separada da coluna (o resto da Mesa não muda)
-  const [semAlerta, setSemAlerta] = useState(false)
-  const [selSem, setSelSem] = useState<string | null>(null)
+  const [semAlerta, setSemAlerta] = useLugar('mesa.semAlerta', false)
+  const [selSem, setSelSem] = useLugar<string | null>('mesa.selSem', null)
   const semRegra = useMemo(() => {
     const b = busca.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
     return (d.sem_regra?.itens ?? []).filter((x) => !b || `${x.titulo} ${x.orgao} ${x.credor ?? ''} ${x.motivo}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().includes(b)).sort((a, b2) => b2.valor - a.valor)
@@ -611,7 +647,7 @@ function Mesa({ d, foco = {}, irMesa, irAbsurdos }: { d: PenteFinoDados; foco?: 
   const nSemRegra = d.sem_regra?.itens.length ?? 0
   const posSem = semRegra.findIndex((x) => x.id === selSem)
   const atualSem = semAlerta && posSem >= 0 ? semRegra[posSem] : null
-  const [quantos, setQuantos] = useState(300) // a lista abre com 300 e o botão mostra o resto (dono 23/12: nada fica escondido)
+  const [quantos, setQuantos] = useLugar('mesa.quantos', 300) // a lista abre com 300 e o botão mostra o resto (dono 23/12: nada fica escondido)
   const irSem = (k: number) => { const n = semRegra[Math.max(0, Math.min(semRegra.length - 1, posSem + k))]; if (n) setSelSem(n.id) }
   // dono 22/12: a Mesa fica só com o portal da transparência (contratos e pagamentos); as outras fontes têm aba própria
   const doPortal = useMemo(() => d.itens.filter((i) => i.origem === 'portal' || i.origem === 'pagamentos').filter((i) => !i.absurdo), [d.itens])
@@ -1034,12 +1070,12 @@ const NOME_GRUPO = { maiores: 'Voltar aos maiores', menores: 'Abaixo de R$ 1 mil
 const grupoDaCurva = (c: Curva) => (c.previsto ? 'previstos' : c.nivel === 'grave' || Math.max(c.a_mais, c.media > 0 ? 0 : c.valor) >= PISO_CURVA ? 'maiores' : 'menores')
 function ForaDaCurva({ d }: { d: PenteFinoDados }) {
   const todos = useMemo(() => casosCurva(d), [d])
-  const [regra, setRegra] = useState<keyof typeof REGRA_CURVA | ''>('')
-  const [sel, setSel] = useState<string | null>(null)
+  const [regra, setRegra] = useLugar<keyof typeof REGRA_CURVA | ''>('curva.regra', '')
+  const [sel, setSel] = useLugar<string | null>('curva.sel', null)
   // dono 23/12 ("só tá com 3 e para bilhões do estado isso aí tá errado"): abre com tudo que passou muito do normal, do maior para o
   // menor, e não só com os graves. Valor menor e o que já se espera (13º, precatório) ficam cada um no seu botão, sem sumir
-  const [grupo, setGrupo] = useState<'maiores' | 'menores' | 'previstos'>('maiores')
-  const [quantos, setQuantos] = useState(60)
+  const [grupo, setGrupo] = useLugar<'maiores' | 'menores' | 'previstos'>('curva.grupo', 'maiores')
+  const [quantos, setQuantos] = useLugar('curva.quantos', 60)
   const grupoDe = grupoDaCurva
   const nGrupo = (g: typeof grupo) => todos.filter((c) => grupoDe(c) === g).length
   const visiveis = todos.filter((c) => grupoDe(c) === grupo)
@@ -1121,10 +1157,10 @@ const PE_ABS = { previsto: 'Só previsto, sem vencedor ainda', contratado: 'Cont
 const refAbs = (a: CasoAbs): CasoRef => ({ id: idCaso(a.id), aba: 'absurdos', titulo: a.titulo, orgao: cap(a.orgao), valor: a.v, regra: a.regra, palavra: a.item || a.curva ? undefined : a.palavra })
 function Absurdos({ d, irMesa }: { d: PenteFinoDados; irMesa: (f: Foco) => void }) {
   const todos = useMemo(() => casosAbs(d), [d])
-  const [regra, setRegra] = useState<keyof typeof REGRA_ABS | ''>('')
-  const [sel, setSel] = useState<string | null>(null)
+  const [regra, setRegra] = useLugar<keyof typeof REGRA_ABS | ''>('abs.regra', '')
+  const [sel, setSel] = useLugar<string | null>('abs.sel', null)
   // dono 23/12 ("aperte geral"): abre só com o que parece errado de verdade; "Ver todos" mostra o resto
-  const [tudo, setTudo] = useState(false)
+  const [tudo, setTudo] = useLugar('abs.tudo', false)
   const fortes = useMemo(() => todos.filter((a) => a.nivel !== 'atencao'), [todos])
   const visiveis = tudo || !fortes.length ? todos : fortes
   const lista = regra ? visiveis.filter((a) => a.regra === regra) : visiveis
@@ -1194,8 +1230,8 @@ function OutrasFontes({ d, fonte, mudar, irMesa }: { d: PenteFinoDados; fonte: F
   const porFonte = useMemo(() => ({ pncp: casosDaFonte(d, 'pncp'), diario: casosDaFonte(d, 'diario'), tce: casosDaFonte(d, 'tce') }), [d])
   const nTesouro = d.gastos?.itens.filter((g) => g.sinais.length).length ?? 0
   const conta: Record<Fonte, number> = { pncp: porFonte.pncp.length, diario: porFonte.diario.length, tce: porFonte.tce.length, tesouro: nTesouro }
-  const [sel, setSel] = useState<string | null>(null)
-  const [quantos, setQuantos] = useState(300)
+  const [sel, setSel] = useLugar<string | null>('outras.sel', null)
+  const [quantos, setQuantos] = useLugar('outras.quantos', 300)
   const lista = fonte === 'tesouro' ? [] : porFonte[fonte]
   const pos = lista.findIndex((i) => i.id === sel)
   const atual = pos >= 0 ? lista[pos] : null
@@ -1264,13 +1300,14 @@ type MarcasV = Retorno & { ocupado: string; erro: { id: string; msg: string } | 
 const MarcasCtx = createContext<MarcasV | null>(null)
 /** Estado dos salvos e das marcas do cliente aberto; cada toque vai ao servidor e a resposta traz a lista atualizada. */
 export function useMarcasEstado(d: PenteFinoDados | null, enviar: EnviarMarca = enviarMarca): MarcasV {
-  const [v, setV] = useState<Retorno>({ salvos: d?.salvos ?? {}, marcas: d?.marcas ?? {} })
+  const [v, setV] = useLugar<Retorno>('marcas', { salvos: d?.salvos ?? {}, marcas: d?.marcas ?? {} })
   const [ocupado, setOcupado] = useState('')
   const [erro, setErro] = useState<MarcasV['erro']>(null)
-  useEffect(() => { setV({ salvos: d?.salvos ?? {}, marcas: d?.marcas ?? {} }) }, [d])
+  const de = useRef(d) // quem volta dentro dos 12 minutos continua com o que salvou; só dado novo troca a lista
+  useEffect(() => { if (de.current !== d) { de.current = d; setV({ salvos: d?.salvos ?? {}, marcas: d?.marcas ?? {} }) } }, [d])
   const mandar = (id: string, corpo: Record<string, unknown>) => {
     setOcupado(id); setErro(null)
-    void enviar({ ...corpo, id }).then(setV, (e: Error) => setErro({ id, msg: e.message })).finally(() => setOcupado(''))
+    void enviar({ ...corpo, id }).then((x) => { lembrar('marcas', x); setV(x) }, (e: Error) => setErro({ id, msg: e.message })).finally(() => setOcupado(''))
   }
   return {
     ...v, ocupado, erro,
@@ -1329,7 +1366,7 @@ function casosAtuais(d: PenteFinoDados): Map<string, Atual> {
 function Salvos({ d, irMesa }: { d: PenteFinoDados; irMesa: (f: Foco) => void }) {
   const m = useContext(MarcasCtx)
   const atuais = useMemo(() => casosAtuais(d), [d])
-  const [sel, setSel] = useState<string | null>(null)
+  const [sel, setSel] = useLugar<string | null>('salvos.sel', null)
   const linhas = Object.entries(m?.salvos ?? {}).map(([id, s]) => ({ id, s, agora: atuais.get(id) })).sort((a, b) => (b.s.salvo_em || 0) - (a.s.salvo_em || 0))
   const abriveis = linhas.filter((l) => l.agora)
   const pos = abriveis.findIndex((l) => l.id === sel)
