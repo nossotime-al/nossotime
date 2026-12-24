@@ -2015,6 +2015,32 @@ await import('../src/chamada/trava.mjs')
     && /export function lerAparencia\(\): Aparencia \{ return PADRAO \}/.test(ap) && !/\{ id: '(?:aurora|marca)'/.test(ap) && /export function modeloAtual\(\): string \{ return '4' \}/.test(ler('src/telas/Ajustes.tsx')))
 }
 
+// Dono 24/12 0h28: Dados públicos na pegada da Central, com a página de sempre inteira guardada ao lado.
+{
+  const dt = ler('src/telas/DadosTela.tsx'), cd = ler('src/telas/inicio/CenaDados.tsx'), lay = ler('src/lib/layoutInicio.ts'), css = ler('src/telas/inicio/cena-dados.css')
+  trava('Dados públicos: quatro layouts, Nascente é o padrão e a Página de antes continua', ['nascente', 'historia', 'numeros', 'pagina'].every((l) => lay.includes(`{ id: '${l}', nome:`)) && /LAYOUT_DADOS_PADRAO: LayoutDados = 'nascente'/.test(lay))
+  trava('Dados públicos: botão Layout no topo de todo dado e da lista', /\{podeCena && <BotaoLayoutDados layout=\{layout\}/.test(dt) && /podeCena = !noCelular && \(lista \|\| atual !== 'metas'\)/.test(dt))
+  trava('Dados públicos: a página inteira continua montada por baixo da cena (explicação, cobrança, relatório)', /\{!lista && <><div ref=\{folhaRef\}/.test(dt) && /<div ref=\{quadroRef\} className="dp-conteudo">/.test(dt) && !/\.dp-folha[^{]*\{[^}]*(?:display:none|visibility:hidden)/.test(css))
+  trava('Dados públicos: sem número escrito, abre a página como sempre foi', /!escritos \|\| escritos\.length > 0/.test(dt) && /\{lista && !emCena && <PrecisaDeVoce/.test(dt))
+  trava('Dados públicos: na lista, "Precisa de você hoje" vem primeiro e os assuntos ficam à vista', /'Precisa de você hoje'/.test(dt) && /className="cd-assuntos"/.test(dt))
+  trava('Dados públicos: Voltar fecha a página aberta por cima antes de sair do dado', /onClick=\{emCena && folha \? fecharFolha : aberto \? aberto\.voltar : voltar\}/.test(dt))
+  trava('Dados públicos: a cena respeita quem pede menos movimento', /prefers-reduced-motion/.test(css) && /prefers-reduced-motion/.test(ler('src/telas/inicio/fitas.ts')) && /inert=\{coberta\}/.test(cd))
+  const m = await import('data:text/javascript,' + encodeURIComponent(['cenaPalco', 'fitas', 'cenaDados'].map((f) => stripTypeScriptTypes(ler(`src/telas/inicio/${f}.ts`)).replace(/^import .*$/gm, '')).join('\n')))
+  const V = ['↑18,3 h', '7,4', 'R$ 1.310.000 mi', '9,8%', '1.310.000', '-US$ 319,0 mi', '3º', 'Aguardando coleta']
+  let ok = true
+  for (const [W, H] of [[1366, 768], [1024, 768], [820, 1180], [1440, 810], [2560, 1440]]) for (const n of [1, 2, 5, 14, 40]) {
+    const alto = H - 60, u = Math.max(0.8, Math.min(W / 1440, alto / 750, 2.4)), a = { W, H: alto, u, topo: 72 * u, piso: alto - 110 * u }, l = Array.from({ length: n }, (_, i) => V[i % V.length])
+    for (const c of [m.posesNascente(l, 0, a), m.posesNascente(l, n - 1, a), m.posesHistoria(l, 0, a), m.posesHistoria(l, 0, a, [3, 9, 4], 5, 12), m.posesNumeros(l, 0, a)]) {
+      const q = c.lugares.map((p) => [p.x, p.y, p.x + p.w, p.y + (p.papel === 'foco' ? p.f + p.g : p.h)])
+      if (!q.length || q.some((p) => p[0] < 0 || p[2] > W + 1 || p[1] < a.topo - 1 || p[3] > a.piso + 4 * u) || c.lugares.some((p) => m.larguraDe(l[p.i]) * p.f > p.w + 1)) ok = false
+      if (q.some((p, i) => q.some((r, j) => j > i && Math.min(p[2], r[2]) - Math.max(p[0], r[0]) > 1 && Math.min(p[3], r[3]) - Math.max(p[1], r[1]) > 1))) ok = false
+      if (c.fitas.some((f) => f.pts.some((p) => !p.every(Number.isFinite)))) ok = false
+    }
+  }
+  trava('Dados públicos: nenhum número sai da tela nem passa por cima de outro (1 a 40 números, 5 telas)', ok)
+  const p = m.peloCaminho([[0, 10], [50, 80], [100, 20]], 4)
+  trava('Dados públicos: a fita da História passa pelos valores certos e não inventa pico', [10, 80, 20].every((y) => p.some((q) => Math.abs(q[1] - y) < 0.01)) && p.every((q) => q[1] >= 9.99 && q[1] <= 80.01))
+}
 // Dono 24/12 1h15: páginas 2 e 3 na mesma pegada da Central, com Palco, Mural e Índice, e os Cartões de antes guardados.
 {
   const app = ler('src/App.tsx'), me = ler('src/telas/MesaEditavel.tsx'), pa = ler('src/telas/inicio/Palco.tsx'), lay = ler('src/lib/layoutInicio.ts'), ini = ler('src/telas/inicio/Inicio.tsx')

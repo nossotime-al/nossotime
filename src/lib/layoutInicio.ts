@@ -50,3 +50,27 @@ export function useLayoutPaginas(): LayoutPaginas {
   useEffect(() => { const f = (e: Event) => setL((e as CustomEvent<LayoutPaginas>).detail); addEventListener(CHAVE_PAGINAS, f); return () => removeEventListener(CHAVE_PAGINAS, f) }, [])
   return l
 }
+
+/* Dados públicos: o número em cena. Página é a tela de antes, inteira; ela também abre ao lado, por cima da cena. */
+export type LayoutDados = 'nascente' | 'historia' | 'numeros' | 'pagina'
+export const LAYOUTS_DADOS: { id: LayoutDados; nome: string; dica: string }[] = [
+  { id: 'nascente', nome: 'Nascente', dica: 'O número principal e o que sai dele' },
+  { id: 'historia', nome: 'História', dica: 'Um número por vez, com o caminho dele' },
+  { id: 'numeros', nome: 'Números', dica: 'Todos os números grandes, lado a lado' },
+  { id: 'pagina', nome: 'Página', dica: 'Tudo escrito, com tabelas e gráficos' },
+]
+export const LAYOUT_DADOS_PADRAO: LayoutDados = 'nascente'
+const CHAVE_DADOS = 'nt-layout-dados'
+
+export function lerLayoutDados(): LayoutDados {
+  try { const v = localStorage.getItem(CHAVE_DADOS); return LAYOUTS_DADOS.some((l) => l.id === v) ? (v as LayoutDados) : LAYOUT_DADOS_PADRAO } catch { return LAYOUT_DADOS_PADRAO }
+}
+export function escolherLayoutDados(l: LayoutDados) {
+  try { localStorage.setItem(CHAVE_DADOS, l) } catch { /* sem armazenamento: vale só nesta visita */ }
+  dispatchEvent(new CustomEvent(CHAVE_DADOS, { detail: l }))
+}
+export function useLayoutDados(): LayoutDados {
+  const [l, setL] = useState(lerLayoutDados)
+  useEffect(() => { const f = (e: Event) => setL((e as CustomEvent<LayoutDados>).detail); addEventListener(CHAVE_DADOS, f); return () => removeEventListener(CHAVE_DADOS, f) }, [])
+  return l
+}
