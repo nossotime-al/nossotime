@@ -248,6 +248,11 @@ html:root .apx.apx { background-color: var(--apx-bg) }
 .apx-mini:hover .apx-mini-play, .apx-mini:focus-visible .apx-mini-play { opacity: 1 }
 .apx-mini-pe { display: flex; justify-content: space-between; align-items: center; gap: 10px; font: 600 12px 'JetBrains Mono', monospace; color: var(--apx-bl) }
 .apx-mini-pe span { display: inline-flex; gap: 6px; align-items: center }
+.apx-mini-pe svg { flex: none }
+.apx-mini-pe em { font-style: normal; white-space: nowrap }
+/* dono 24/12: a salva também se edita */
+.apx-mini-bts { display: flex; gap: 6px; flex: none }
+.apx-mini-pe button.ed { display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; font: inherit }
 .apx-mini-pe button { min-width: 40px; min-height: 40px; border-radius: 10px; border: 1px solid var(--apx-pb); background: transparent; color: var(--apx-mut); display: grid; place-items: center }
 @media (max-width: 700px) { .apx-mini-play { opacity: 1; width: 44px; height: 44px } }
 .apx-salvas .apx-mini { align-items: stretch; justify-content: flex-start; gap: 0 }
