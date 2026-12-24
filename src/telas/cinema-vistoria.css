@@ -48,6 +48,10 @@
 .cin-un li button { position:relative; display:flex; align-items:stretch; justify-content:flex-start; gap:13px; width:100%; min-height:58px; padding:10px 12px; border:0; border-radius:11px; background:none; text-align:left } .cin-un li button:hover, .cin-un [aria-current] { background:color-mix(in srgb, var(--c-texto) 13%, transparent) !important }
 .cin-un li i { width:7px; border-radius:7px; background:var(--t); flex:none } .cin-un li span { min-width:0 } .cin-un li b { display:block; font-size:17px; line-height:1.25 } .cin-un li small { font-size:14px; color:color-mix(in srgb, var(--c-texto) 76%, var(--c-fundo)) }
 
+/* em tela maior, os botões e as fotos de baixo crescem junto com o texto: tudo na mesma proporção (dono 24/12) */
+.cin { --zc:1 } .cin > :is(.cin-topo, .cin-pe, .cin-un, .cin-volta) { zoom:var(--zc) }
+@media (min-width:1600px) { .cin { --zc:1.18 } } @media (min-width:1850px) { .cin { --zc:1.32 } } @media (min-width:2300px) { .cin { --zc:1.65 } }
+
 /*
  * A cara de cada estilo (só no computador, como no resto do aplicativo). O Cockpit é o de cima; os outros mudam a letra, a fita das
  * fotos e a contagem, nunca o que dá para fazer.
@@ -61,7 +65,7 @@
   html[data-cara=historia] .cin h2 { font-size:calc(78 * var(--u)) } html[data-cara=historia] .cin-tira { gap:0 } html[data-cara=historia] .cin-g { position:relative; padding:34px 22px 0 0 } html[data-cara=historia] .cin-g::before { content:''; position:absolute; left:0; right:0; top:11px; height:6px; background:color-mix(in srgb, var(--c-texto) 36%, var(--c-fundo)) } html[data-cara=historia] .cin-g::after { content:''; position:absolute; left:0; top:3px; width:22px; height:22px; border-radius:50%; background:var(--t) } html[data-cara=historia] .cin-g[data-on]::after { box-shadow:0 0 0 4px var(--c-texto) }
   html[data-cara=historia] .cin-m { height:56px; border-radius:0 } html[data-cara=historia] .cin-m::after { display:none } html[data-cara=historia] .cin-seta { margin-top:58px; height:56px } html[data-cara=historia] .cin-conta { margin-top:58px } html[data-cara=historia] .cin-texto { bottom:calc(188 * var(--u)) }
   /* Números: a contagem grande e a cor da situação de ponta a ponta */
-  html[data-cara=numeros] .cin::after { content:''; position:absolute; left:0; right:0; top:0; height:12px; background:var(--t); z-index:4 } html[data-cara=numeros] .cin-conta { position:absolute; right:28px; bottom:calc(126px + 12 * var(--u)); margin:0; font-size:calc(176 * var(--u)); line-height:.8; letter-spacing:-.07em } html[data-cara=numeros] .cin-conta small { font-size:.32em; letter-spacing:-.03em } html[data-cara=numeros] .cin-m { border-radius:0 }
+  html[data-cara=numeros] .cin::after { content:''; position:absolute; left:0; right:0; top:0; height:12px; background:var(--t); z-index:4 } html[data-cara=numeros] .cin-conta { position:absolute; right:28px; bottom:calc(126px + 12 * var(--u) / var(--zc)); margin:0; font-size:calc(176 * var(--u) / var(--zc)); line-height:.8; letter-spacing:-.07em } html[data-cara=numeros] .cin-conta small { font-size:.32em; letter-spacing:-.03em } html[data-cara=numeros] .cin-m { border-radius:0 }
   /* Origem: tudo sai de um tronco só */
   html[data-cara=origem] .cin-tira { gap:0 } html[data-cara=origem] .cin-g { position:relative; padding:22px 18px 0 0 } html[data-cara=origem] .cin-g::before { content:''; position:absolute; left:0; right:0; top:0; height:4px; background:color-mix(in srgb, var(--c-texto) 40%, var(--c-fundo)) } html[data-cara=origem] .cin-g::after { content:''; position:absolute; left:0; top:0; width:4px; height:20px; background:var(--t) } html[data-cara=origem] :is(.cin-seta, .cin-conta) { margin-top:46px }
   /* Mural: o texto num painel cheio, de cima a baixo */

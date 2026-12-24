@@ -2846,5 +2846,13 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
   trava('Vistoria em tela cheia: o ambiente aparece em toda foto', /<h2>\{c\.ambiente\}<\/h2>/.test(tela) && /createPortal\(/.test(tela))
 }
 
+// 24/12 11h56 (dono): o cartão do Time em Campo acompanha o layout escolhido, por dentro também; no Cockpit e no celular é o de sempre.
+{
+  const css = ler('src/cartoes-do-campo.css'), corpo = css.replace(/\/\*[\s\S]*?\*\//g, '')
+  trava('Cartões do Time em Campo: cada layout com a cara dele, só cores do app, Cockpit de sempre', ['nascente', 'historia', 'numeros', 'origem', 'mural', 'orbita', 'degraus'].every((c) => ['.bk-num', '.bk-li', '.bk-semaf', '.bk-barras'].every((x) => corpo.split('\n').some((l) => l.includes(`data-cara=${c}]`) && l.includes(x))))
+    && !/data-cara=cockpit|#[0-9a-f]{3,8}\b|rgba?\(/i.test(corpo) && corpo.split('\n').every((l) => !/\{/.test(l) || /^@media|html\[data-(estilo=novo|cara=)/.test(l.trim())) && /import '\.\/cartoes-do-campo\.css'/.test(ler('src/main.tsx'))
+    && ['src/telas/banco/Banco.tsx', 'src/telas/TimeEmCampo.tsx', 'src/telas/InspecaoResumo.tsx', 'src/telas/MesaEditavel.tsx'].every((f) => ler(f).includes('do-campo')))
+}
+
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

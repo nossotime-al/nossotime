@@ -62,7 +62,7 @@ export function CartaoTimeEmCampo({ todas, ir }: { todas: boolean; ir: (h: strin
   const { pronto, rs, mods } = useCampo(todas)
   const blocos = useMemo(() => juntar(rs, mods, inicioMes()), [rs, mods])
   return (
-    <section className="bloco tc-cartao">
+    <section className="bloco tc-cartao do-campo">
       <div className="tc-topo"><h2>Time em Campo</h2><span>{MES()}</span></div>
       {!pronto && <p className="dica">Carregando…</p>}
       {pronto && !blocos.length && <p className="fx-vazio">Nenhum formulário enviado neste mês.<small>Os formulários são liberados para cada pessoa no Time ADM.</small></p>}
