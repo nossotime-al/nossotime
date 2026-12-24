@@ -56,5 +56,6 @@ jobs:
         run: node pente-fino-conferir-rodar.js "$DESDE"
         env:
           FIREBASE_CONTA: ${{ secrets.FIREBASE_CONTA }}
+          SO_CONFERIR: ${{ inputs.so_conferir }}
           WHATSAPP_TOKEN: ${{ secrets.WHATSAPP_TOKEN }}
           WHATSAPP_NUMERO_ID: ${{ secrets.WHATSAPP_NUMERO_ID }}
