@@ -46,6 +46,8 @@ import { PainelArrecadacao, statusArrecadacao, type ArrecadacaoDados } from './A
 import { PainelImpostosComparados, statusImpostosComparados, type ImpostosComparadosDados } from './ImpostosComparados'
 import { PainelProgramasAbertos, statusProgramasAbertos, type ProgramasAbertosDados } from './ProgramasAbertos'
 import { PainelOficial, statusOficial, type DadosOficiais } from './PainelOficial'
+import type { EstruturaBairros, MoradoresBairros, MortesBairros } from '../lib/raioxBairro'
+import { PainelRaioxBairro, statusRaioxBairro } from './RaioxBairro'
 import { PainelConvivencia, statusConvivencia, type ConvivenciaDados } from './Convivencia'
 import { PainelCreditoRural, statusCreditoRural, type CreditoRuralDados } from './CreditoRural'
 import { PainelAgriculturaFamiliar, statusAgriculturaFamiliar, type AgriculturaFamiliarDados } from './AgriculturaFamiliar'
@@ -299,6 +301,8 @@ const FONTES = [
   { id: 'bairros', nome: 'População por bairro', icone: 'equipe', assunto: 'Economia e população' },
   { id: 'estruturabairro', nome: 'O que tem em cada bairro', icone: 'equipe', assunto: 'Economia e população' },
   { id: 'pix', nome: 'Pix: o dinheiro que gira na cidade', icone: 'dinheiro', assunto: 'Economia e população' },
+  // dono 24/12 (Modelo A): onde agir primeiro e o bairro aberto ao lado, juntando três dados que o robô já traz
+  { id: 'raioxbairro', nome: 'Raio-X do bairro', icone: 'alvo', assunto: 'Economia e população' },
   { id: 'mais', nome: 'Mais fontes', icone: 'mais', breve: true },
 ] as const
 type Fonte = (typeof FONTES)[number]
@@ -410,6 +414,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
     remedios: useNo<DadosOficiais>(`${base}/remedios_estoque`),
     bairros: useNo<DadosOficiais>(`${base}/bairros_populacao`),
   }
+  const porBairro = { mortes: cvb as MortesBairros, moradores: oficiais.bairros as MoradoresBairros, estrutura: oficiais.estruturabairro as EstruturaBairros }
   const paa = useNo<AgriculturaFamiliarDados>(`${base}/agricultura_familiar`)
   const crd = useNo<CreditoRuralDados>(`${base}/credito_rural`)
   const age = useNo<AguaEsgotoDados>(`${base}/sinisa_agua_esgoto`)
@@ -536,6 +541,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
     if (id === 'impostoscomp') return statusImpostosComparados(imc)
     if (id === 'programas') return statusProgramasAbertos(pga)
     if (id === 'convivencia') return statusConvivencia(scf)
+    if (id === 'raioxbairro') return statusRaioxBairro(porBairro)
     if (id in OFICIAIS) return statusOficial(oficiais[id])
     if (id === 'paa') return statusAgriculturaFamiliar(paa)
     if (id === 'credito') return statusCreditoRural(crd)
@@ -691,6 +697,7 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
       {atual === 'assistencia' && <PainelAssistencia cu={cu} estado={lugar?.tipo === 'estado'} />}
       {atual === 'convivencia' && <PainelConvivencia d={scf} />}
       {atual && atual in OFICIAIS && <PainelOficial d={oficiais[atual]} {...OFICIAIS[atual]} />}
+      {atual === 'raioxbairro' && <PainelRaioxBairro {...porBairro} central={temCentral(quem.eu)} ir={ir} />}
       {atual === 'repasses' && <PainelRepasses rp={rp} area={area} local={lugar?.nome || nomeOrg} />}
       {atual === 'siconfi' && <PainelSiconfi sc={sc} area={area} />}
       {atual === 'emendas' && <PainelEmendas em={em} area={area} local={lugar?.nome || nomeOrg} />}

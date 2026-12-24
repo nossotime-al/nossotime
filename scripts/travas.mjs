@@ -1223,6 +1223,19 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     && /const oficial = /.test(po) && /oficial\(d\.link\) &&/.test(po) && /<Referente d=/.test(po) && /<Desatualizado d=/.test(po))
   trava('Mortes por bairro: site fora não deixa a página vazia, entra o último boletim oficial lido, sem voltar para trás',
     /ULTIMO_LIDO = \{/.test(cj) && /jaTem <= ULTIMO_LIDO/.test(cj) && /lista\.unshift\(ULTIMO_LIDO\)/.test(cj))
+  // dono 24/12: "A: Lista e bairro ao lado"
+  const rb = tentar(() => new Function(stripTypeScriptTypes(ler('src/lib/raioxBairro.ts')).replace(/export /g, '') + '\nreturn { raioxBairros, vezesTxt }')())
+  const P = (chave, total) => ({ chave, nome: chave, total }), M = (chave, ano) => ({ chave, nome: chave, mes: 0, ano })
+  const caso = rb && rb.raioxBairros({ mes_ref: '2026-04', periodo_rotulo: 'janeiro a abril de 2026', bairros_cidades: [{ chave: 'maceio', nome: 'Maceió', bairros: [M('grande', 23), M('medio', 6), M('minusculo', 3), M('uma', 1)] }] },
+    { bairros: [P('grande', 100000), P('medio', 20000), P('minusculo', 1000), P('uma', 5000), P('calmo', 300000), P('vazio', 0)] },
+    { bairros: [{ chave: 'grande', nome: 'grande', saude: 1, escolas: 40 }, { chave: 'medio', nome: 'medio', saude: 4, escolas: 1 }, { chave: 'calmo', nome: 'calmo', saude: 30, escolas: 60 }] })
+  trava('Raio-X do bairro: a ordem é por mortes bem acima da média, sem bairro minúsculo nem de uma morte só, e serviço que não veio não vira "nenhum"',
+    Boolean(caso) && caso.primeiro.map((b) => b.chave).join() === 'grande,medio' && caso.meses === 4 && caso.bairros.length === 5
+    && caso.primeiro[0].motivo.startsWith('23 mortes violentas em 4 meses') && /Só uma unidade de saúde para cada 100\.000 moradores/.test(caso.primeiro[0].motivo) && /Só uma escola pública para cada 20\.000/.test(caso.primeiro[1].motivo)
+    && caso.primeiro[0].servicos.map((x) => x.id).join() === 'saude,escolas' && rb.raioxBairros(null, null, null) === null)
+  trava('Raio-X do bairro: lista e bairro ao lado, volta no mesmo bairro, com Criar comando e Levar para a Central',
+    /atual === 'raioxbairro' && <PainelRaioxBairro/.test(dt) && /sessionStorage\.setItem\(GUARDADO, chave\)/.test(ler('src/telas/RaioxBairro.tsx')) && /abrirComandoPreenchido\(/.test(ler('src/telas/RaioxBairro.tsx')) && /<LevarParaCentral /.test(ler('src/telas/RaioxBairro.tsx'))
+    && /raioxbairro: \['cvli_bairros', 'bairros_populacao', 'bairros_estrutura'\]/.test(co))
   trava('Acidentes de trânsito: ano que chegou incompleto à base nacional não vira queda de acidentes', /const MINIMO = 0\.6/.test(rn) && /ainda não chegaram inteiros/.test(rn))
 }
 
