@@ -94,7 +94,7 @@ export function posesOrbitaB(l: BlocoMedido[], foco: number, a: Area): Pose[] {
 /** Degraus: um no alto, inteiro, e os outros descendo até o chão. */
 export function posesDegrausB(l: BlocoMedido[], foco: number, a: Area): Pose[] {
   const alto = a.piso - a.topo, n = l.length, sp = 0.6 * a.u, wp = LARGURA * sp, L = a.W - 80 * a.u, k = Math.min(n - 1, Math.max(0, Math.floor((L - 470 * a.u) / wp)), 5), wf = Math.min(L - k * wp, LARGURA * 1.75 * a.u), cai = k ? Math.min((alto * 0.5) / k, 96 * a.u) : 0, x0 = (a.W - wf - k * wp) / 2
-  return l.map((b, i) => {
+  return l.map((_, i) => {
     if (i === foco) { const s = wf / LARGURA; return { x: x0 + wf / 2, y: (a.topo + a.piso) / 2, s, giro: 0, o: 1, alt: Math.floor(alto / s), z: 50 } }
     const j = (i - foco - 1 + n) % n, h = alto - cai * (j + 1); if (j >= k) return some(a.W + wp, a.piso - 60, sp)
     return { x: x0 + wf + wp * (j + 0.5), y: a.piso - h / 2, s: sp, giro: 0, o: 1, alt: Math.floor(h / sp), z: 10 }

@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Icone } from '../../icones'
 import * as I from '../../lib/inicio'
-import { tomDoPrazo } from '../../lib/tomDoNumero'
 import type { Item, Membro, Reuniao } from '../../lib/modelo'
 import { abrirFolha } from '../Folha'
 import { BarraDaCena, BotoesDoPainel } from './Barra'
@@ -10,14 +9,13 @@ import { useFerramentas } from './ferramentas'
 import { BotaoLayout, JanelaAgir, useAgenda, type Agir, type QuadroInicio } from './Inicio'
 
 /*
- * A página principal em Números, Órbita e Degraus (dono 24/12 10h52: "coloque 8... para não deixar a página incompleta"). É a mesma cena dos
+ * A página principal em Órbita e Degraus (dono 24/12 10h52: "coloque 8... para não deixar a página incompleta"). É a mesma cena dos
  * dados públicos: cada comando é um número, com o prazo no lugar do valor. Cobrar, dar mais prazo, abrir, agenda e pedidos, tudo continua.
  */
-const DIA = 864e5
 const primeiro = (n?: string) => (n ?? '').trim().split(/\s+/)[0] ?? ''
 
-export function InicioEmCena({ quadro, eu, itens, reunioes, ir, palavra, pct, entregas7, podeMandar, pedidos, verPedidos }: {
-  quadro: QuadroInicio; eu: Membro; itens: Item[]; reunioes: Reuniao[]; ir: (h: string) => void; palavra: I.Palavra; pct: number; entregas7: number; podeMandar: boolean; pedidos: number; verPedidos: () => void
+export function InicioEmCena({ quadro, eu, itens, reunioes, ir, palavra, pct, podeMandar, pedidos, verPedidos }: {
+  quadro: QuadroInicio; eu: Membro; itens: Item[]; reunioes: Reuniao[]; ir: (h: string) => void; palavra: I.Palavra; pct: number; podeMandar: boolean; pedidos: number; verPedidos: () => void
 }) {
   const f = useFerramentas(), vista = quadro.layout === 'degraus' ? 'degraus' : 'orbita'
   const [agora, setAgora] = useState(Date.now), [agir, setAgir] = useState<Agir | null>(null), [feito, setFeito] = useState('')
