@@ -2023,7 +2023,7 @@ await import('../src/chamada/trava.mjs')
   trava('Dados públicos: a página inteira continua montada por baixo da cena (explicação, cobrança, relatório)', /\{!lista && <><div ref=\{folhaRef\}/.test(dt) && /<div ref=\{quadroRef\} className="dp-conteudo">/.test(dt) && !/\.dp-folha[^{]*\{[^}]*(?:display:none|visibility:hidden)/.test(css))
   trava('Dados públicos: sem número escrito, abre a página como sempre foi', /!escritos \|\| escritos\.length > 0/.test(dt) && /\{lista && !emCena && <PrecisaDeVoce/.test(dt))
   trava('Dados públicos: na lista, "Precisa de você hoje" vem primeiro e os assuntos ficam à vista', /'Precisa de você hoje'/.test(dt) && /className="cd-assuntos"/.test(dt))
-  trava('Dados públicos: Voltar fecha a página aberta por cima antes de sair do dado', /onClick=\{emCena && folha \? fecharFolha : aberto \? aberto\.voltar : voltar\}/.test(dt))
+  trava('Dados públicos: Voltar fecha a página aberta por cima antes de sair do dado', /onClick=\{focado \? \(\) => setEntender\(null\) : emCena && folha \? fecharFolha : aberto \? aberto\.voltar : voltar\}/.test(dt))
   trava('Dados públicos: a cena respeita quem pede menos movimento', /prefers-reduced-motion/.test(css) && /prefers-reduced-motion/.test(ler('src/telas/inicio/fitas.ts')) && /inert=\{coberta\}/.test(cd))
   const m = await import('data:text/javascript,' + encodeURIComponent(['cenaPalco', 'fitas', 'cenaDados'].map((f) => stripTypeScriptTypes(ler(`src/telas/inicio/${f}.ts`)).replace(/^import .*$/gm, '')).join('\n')))
   const V = ['↑18,3 h', '7,4', 'R$ 1.310.000 mi', '9,8%', '1.310.000', '-US$ 319,0 mi', '3º', 'Aguardando coleta']
@@ -2053,6 +2053,12 @@ await import('../src/chamada/trava.mjs')
   trava('Origem, Mural, Órbita e Degraus: nenhum número sai da tela nem passa por cima de outro', ok)
   const p = m.peloCaminho([[0, 10], [50, 80], [100, 20]], 4)
   trava('Dados públicos: a fita da História passa pelos valores certos e não inventa pico', [10, 80, 20].every((y) => p.some((q) => Math.abs(q[1] - y) < 0.01)) && p.every((q) => q[1] >= 9.99 && q[1] <= 80.01))
+}
+// Dono 24/12 15h15 e 15h17: "entender e cobrar tem que abrir em tela cheia" e "quando for página inteira, é página inteira"; uma coisa não é a outra.
+{
+  const dt = ler('src/telas/DadosTela.tsx'), css = ler('src/telas/inicio/cena-dados.css'), ld = ler('src/telas/LeituraDado.tsx')
+  trava('Entender e cobrar: abre na tela toda, só o número tocado, com o caminho, a cobrança e a pergunta', /setEntender\(n\.k\)/.test(dt) && /className="dp-folha guarda on entender"/.test(dt) && /<EntenderNumero linha=/.test(dt) && /<section className="ld-foco-x"[^>]*><Explica /.test(ld))
+  trava('Página inteira: ocupa a tela inteira, e não um pedaço ao lado', /\.dp-folha\.guarda \{[^}]*width:100%/.test(css) && /\.dp-folha\.guarda\.on \{ left:0 \}/.test(css) && !/72vw/.test(css) && /setFolha\('1'\)\}>Página inteira</.test(dt) && /setEntender\(null\); setFolha\('1'\) \}\}>[^\n]*Página inteira</.test(dt))
 }
 // Dono 24/12 1h15: páginas 2 e 3 na mesma pegada da Central, com Palco, Mural e Índice, e os Cartões de antes guardados.
 {
