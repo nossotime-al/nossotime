@@ -2,7 +2,8 @@
  * As telas das barras (Demandas, Secretarias, Reuniões, Chat) na mesma pegada da Central (dono 24/12 9h20: "os botões das barras não mudou
  * nada"): a frase que resume a tela, os números que importam e as fitas que ligam uma coisa à outra. Só contas, nada de análise.
  * Só no computador e só nos estilos novos, cada um com a cara dele (9h30): no Nascente as fitas saem da frase e chegam nos números; na História
- * uma fita só, com os números como paradas; em Números, eles enormes, lado a lado. No Cockpit cada tela continua como era.
+ * uma fita só, com os números como paradas; em Números, eles enormes, lado a lado; na Origem, eles à esquerda, ligados à frase; no Mural, painéis cheios; na
+ * Órbita, dentro de anéis; em Degraus, cada um no seu degrau. No Cockpit cada tela continua como era.
  */
 import type { ReactNode } from 'react'
 import * as I from '../../lib/inicio'
@@ -53,7 +54,7 @@ export function Abertura({ ir, ...d }: Dados & { ir: (h: string) => void }) {
   const n = q.nums.length, alvo = (k: number) => (n === 1 ? 50 : 17 + (k * 66) / (n - 1)), sai = (k: number) => 80 + (k - (n - 1) / 2) * 7
   return (
     <section className="abt" data-nums={n} aria-label="Resumo desta tela">
-      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">{cara === 'historia' ? fita('M-3 60H103', 'h', 't-neutro') : q.nums.map((x, k) => fita(`M-2 ${sai(k)}H36C49 ${sai(k)} 48 ${alvo(k)} 61.5 ${alvo(k)}`, x.t, 't-' + x.tom, k))}</svg>
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">{cara === 'historia' ? fita('M-3 60H103', 'h', 't-neutro') : cara === 'origem' ? q.nums.map((x, k) => fita(`M27 ${alvo(k)}C38 ${alvo(k)} 34 ${sai(k) - 30} 44 ${sai(k) - 30}`, x.t, 't-' + x.tom, k)) : q.nums.map((x, k) => fita(`M-2 ${sai(k)}H36C49 ${sai(k)} 48 ${alvo(k)} 61.5 ${alvo(k)}`, x.t, 't-' + x.tom, k))}</svg>
       <div className="abt-frase"><h2>{q.frase}</h2><p>{q.sub}</p></div>
       <div className="abt-nums">{q.nums.map((x) => { const c = <><strong className={'t-' + x.tom}>{x.v}</strong><span>{x.t}</span></>; return x.para ? <button key={x.t} type="button" data-tom={x.tom} onClick={() => ir(x.para!)}>{c}</button> : <div key={x.t} data-tom={x.tom}>{c}</div> })}</div>
     </section>

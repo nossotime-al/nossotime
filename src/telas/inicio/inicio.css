@@ -161,3 +161,4 @@ a.ini-cores { display:inline-flex; align-items:center; gap:8px; margin-top:16px;
 /* tela em pé: nem apertando cabe numa linha só; os botões descem para a segunda, nenhum sai da tela */
 .ini-barra[data-aperto="5"] { flex-wrap:wrap; row-gap:calc(var(--u) * 6px) } .ini-barra[data-aperto="5"] .ini-botoes { flex:1 1 100%; justify-content:flex-end }
 .ini:not(.ini-cel):has(.ini-barra[data-aperto="5"]) .ini-cab { top:calc(var(--u) * 140px) } .ini:not(.ini-cel):has(.ini-barra[data-aperto="5"]) .ini-origem { top:calc(var(--u) * 230px) } .ini:not(.ini-cel):has(.ini-barra[data-aperto="5"]) .ini-v-um { padding-top:calc(var(--u) * 140px) }
+.ini-arruma { display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; margin-top:16px } .ini-arruma > span { font-size:14.5px; margin-right:4px }

@@ -132,7 +132,7 @@ export function Ajustes({ eu, abrir }: { eu: Membro; abrir?: Parte }) {
   let corpo: ReactNode = null
   if (aberto === 'tela') corpo = (
     <>
-      <p className="dica">Vale para o aplicativo inteiro e fica até você trocar, também quando entrar em outro computador. Todas as funções continuam nos quatro. A Central tem o layout dela, no botão Layout de lá.</p>
+      <p className="dica">Vale para o aplicativo inteiro e fica até você trocar, também quando entrar em outro computador. Todas as funções continuam nos oito. A Central tem o layout dela, no botão Layout de lá.</p>
       <EscolherEstilo />
       {daPagina1.length > 1 && <>
       <h3 className="cfg-sub">Página principal{largo ? ', no mesmo estilo' : ''}</h3>

@@ -10,7 +10,7 @@ import { lim, mix, N, type Ponto } from './cenaPalco'
 export type VistaDados = Exclude<LayoutDados, 'pagina'> | 'pente'
 export type AreaDados = { W: number; H: number; u: number; topo: number; piso: number }
 /** canto, largura e altura do lugar; f = letra do número, fn = letra do nome, g = vão do número até o nome (é onde a fita passa) */
-export type LugarDado = { i: number; x: number; y: number; w: number; h: number; f: number; fn: number; g: number; papel: 'foco' | 'lado' | 'celula' }
+export type LugarDado = { i: number; x: number; y: number; w: number; h: number; f: number; fn: number; g: number; papel: 'foco' | 'lado' | 'celula'; /** o texto encosta na direita (lado esquerdo da Órbita) */ dir?: boolean; /** quantas linhas o nome e a frase podem ter */ nl?: number; pl?: number }
 export type CenaDado = { lugares: LugarDado[]; fitas: Fita[]; /** pontos da história */ pontos: { x: number; y: number; k: number; escrito: boolean; previsto?: boolean; /** de que lado escrever o valor e o mês, para a fita não passar por cima */ jeito?: 'pico' | 'vale' | 'sobe' | 'desce'; /** quanto o último valor, que é maior, sobe para não encostar no vizinho */ sobe?: number }[]; metaY?: number; /** onde o nome da linha fica longe da fita */ metaX?: number; /** os dentes do pente: onde ficam e de que altura a que altura */ dentes?: { x: number; w: number; y1: number; y2: number } }
 
 /** Largura do número escrito, em letras de tamanho 1 (negrito, algarismos de largura fixa; ↑ é o lugar da seta). */
@@ -125,6 +125,67 @@ export function posesNumeros(valores: string[], inicio: number, a: AreaDados): C
     const j = (i - inicio) % c, l = Math.floor((i - inicio) / c), x = 40 * u + cw * j, y = a.topo + ch * l + folga, yb = y + f + 6 * u + (c - 1 - j) * (esp + 2 * u) + esp / 2
     lugares.push({ i, x, y, w, h: f + g + 60 * u, f, fn: 16 * u, g, papel: 'celula' })
     fitas.push({ id: String(i), cor: String(i), pts: porOnde([[-30, yb, esp, 1], [x + w * 0.4, yb, esp, 1], [x + w * 0.86, yb, esp, 1]]) })
+  }
+  return { lugares, fitas, pontos: [] }
+}
+
+/** Origem: cada número é uma caixa à esquerda; as fitas saem delas e se juntam no número principal, à direita. */
+export function posesOrigem(valores: string[], foco: number, a: AreaDados): CenaDado {
+  const { W, u } = a, n = valores.length, alto = a.piso - a.topo, k = Math.min(n - 1, 8, Math.floor(alto / (74 * u)))
+  const x = W * (k ? 0.6 : 0.1), w = W - x - 40 * u, f = lim(Math.min(cabeEm(valores[foco], w), alto * 0.3), 30 * u, 190 * u), y = a.topo + Math.max(0, (alto - f - 250 * u) * 0.4)
+  const lugares: LugarDado[] = [{ i: foco, x, y, w, h: a.piso - y, f, fn: 26 * u, g: 14 * u, papel: 'foco' }], fitas: Fita[] = []
+  const passo = k ? Math.min(alto / k, 104 * u) : 0, y0 = a.topo + (alto - passo * k) / 2, wl = W * 0.33, h = passo - 14 * u, esp = k ? lim((f * 0.86) / k - 3 * u, 5 * u, 15 * u) : 18 * u
+  for (let j = 0; j < k; j++) {
+    const i = (foco + 1 + j) % n, yl = y0 + passo * j + 7 * u, ym = yl + h / 2, yf = y + f / 2 + (j - (k - 1) / 2) * (esp + 3 * u)
+    lugares.push({ i, x: 40 * u, y: yl, w: wl, h, f: Math.min(36 * u, h * 0.52, cabeEm(valores[i] || '0', wl * 0.46)), fn: 16.5 * u, g: 0, papel: 'lado', nl: h > 58 * u ? 2 : 1 })
+    fitas.push({ id: String(i), cor: String(i), pts: porOnde([[40 * u + wl, ym, esp, 1], [40 * u + wl + 26 * u, ym, esp, 1], [x - 40 * u, yf, esp, 1], [x - 22 * u, yf, esp, 1]]) })
+  }
+  if (!k) fitas.push({ id: String(foco), cor: String(foco), pts: porOnde([[-30, y + f / 2, esp, 1], [x - 50 * u, y + f / 2, esp, 1], [x - 22 * u, y + f / 2, esp, 1]]) })
+  return { lugares, fitas, pontos: [] }
+}
+
+/** Quantos painéis pequenos cabem ao lado do grande no Mural. */
+const noMural = (n: number, a: AreaDados) => { const r = Math.max(1, Math.floor((a.piso - a.topo) / (128 * a.u))), k = Math.min(n - 1, r * 3), c = k <= 0 ? 0 : Math.max(1, Math.min(3, Math.ceil(k / r), k <= 2 ? 1 : k <= 6 ? 2 : 3)); return { k, c: Math.max(c, Math.ceil(k / r)), r: c ? Math.ceil(k / Math.max(c, Math.ceil(k / r))) : 0 } }
+/** Mural: a parede inteira de painéis cheios de cor, um grande e os outros encaixados ao lado, sem sobrar buraco. */
+export function posesMuralDados(valores: string[], foco: number, a: AreaDados): CenaDado {
+  const { W, u } = a, n = valores.length, alto = a.piso - a.topo, vao = 14 * u, m = 40 * u, L = W - 2 * m, { k, c, r } = noMural(n, a)
+  const w = k ? L * [0, 0.62, 0.46, 0.36][c] : L, f = lim(Math.min(cabeEm(valores[foco], w - 56 * u), alto * 0.34), 30 * u, 190 * u)
+  const lugares: LugarDado[] = [{ i: foco, x: m, y: a.topo, w, h: alto, f, fn: 27 * u, g: 14 * u, papel: 'foco' }], x0 = m + w + vao, lr = L - w - vao, h = (alto - vao * (r - 1)) / Math.max(1, r)
+  for (let j = 0; j < k; j++) {
+    const i = (foco + 1 + j) % n, l = Math.floor(j / c), q = l === r - 1 ? k - c * (r - 1) : c, cw = (lr - vao * (q - 1)) / q
+    lugares.push({ i, x: x0 + (j % c) * (cw + vao), y: a.topo + l * (h + vao), w: cw, h, f: lim(Math.min(cabeEm(valores[i] || '0', cw - 36 * u), h * 0.38), 16 * u, 60 * u), fn: 16 * u, g: 5 * u, papel: 'lado' })
+  }
+  return { lugares, fitas: [], pontos: [] }
+}
+
+/** Órbita: o principal dentro do círculo, e os outros em volta, cada um com o seu pedaço do anel. */
+export function posesOrbita(valores: string[], foco: number, a: AreaDados): CenaDado {
+  const { W, u } = a, n = valores.length, alto = a.piso - a.topo, cx = W / 2, cy = (a.topo + a.piso) / 2, R = Math.min(alto * 0.49, W * 0.24), esp = 17 * u
+  const porLado = Math.max(1, Math.min(4, Math.floor(alto / (116 * u)))), k = Math.min(n - 1, porLado * 2), dir = Math.ceil(k / 2), w0 = R * 1.36, f = lim(Math.min(cabeEm(valores[foco], w0), R * 0.46), 26 * u, 130 * u)
+  const h0 = Math.min(R * 1.7, f + 190 * u), lugares: LugarDado[] = [{ i: foco, x: cx - w0 / 2, y: cy - h0 / 2, w: w0, h: h0, f, fn: 20 * u, g: 9 * u, papel: 'foco', pl: R > 250 * u ? 2 : 1 }], fitas: Fita[] = []
+  const arco = (t0: number, t1: number): Ponto[] => Array.from({ length: N }, (_, j) => { const t = mix(t0, t1, j / (N - 1)); return [cx + Math.cos(t) * R, cy + Math.sin(t) * R, esp, 1] as Ponto })
+  const G = 0.045
+  for (let j = 0; j < k; j++) {
+    const i = (foco + 1 + j) % n, naDir = j < dir, q = naDir ? dir : k - dir, p = naDir ? j : q - 1 - (j - dir), passo = Math.min(alto / q, 178 * u), yc = cy + (p - (q - 1) / 2) * passo
+    const dx = Math.sqrt(Math.max(0, R * R - Math.max(0, Math.abs(yc - cy) - 49 * u) ** 2)), xr = cx + (naDir ? 1 : -1) * (Math.max(dx, R * 0.62) + 34 * u), w = naDir ? W - 40 * u - xr : xr - 40 * u, fl = Math.min(50 * u, passo * 0.4, cabeEm(valores[i] || '0', w)), h = fl + 48 * u
+    lugares.push({ i, x: naDir ? xr : 40 * u, y: yc - h / 2, w, h, f: fl, fn: 16.5 * u, g: 4 * u, papel: 'lado', dir: !naDir })
+    // cada um tem um pedaço igual do anel, do lado dele
+    const t = naDir ? [-Math.PI / 2 + (Math.PI * p) / q, -Math.PI / 2 + (Math.PI * (p + 1)) / q] : [(Math.PI * 3) / 2 - (Math.PI * p) / q, (Math.PI * 3) / 2 - (Math.PI * (p + 1)) / q]
+    fitas.push({ id: String(i), cor: String(i), pts: arco(t[0] + (naDir ? G : -G), t[1] - (naDir ? G : -G)) })
+  }
+  if (k < 2) fitas.push({ id: 'anel', cor: String(foco), pts: arco(k ? Math.PI / 2 + G : -Math.PI / 2, (Math.PI * 3) / 2 - (k ? G : 0)) })
+  return { lugares, fitas, pontos: [] }
+}
+
+/** Degraus: o principal no degrau mais alto, e os outros descendo um a um. */
+export function posesDegraus(valores: string[], foco: number, a: AreaDados): CenaDado {
+  const { W, u } = a, n = valores.length, alto = a.piso - a.topo, L = W - 80 * u, um = 210 * u, k = Math.min(n - 1, 5, Math.max(0, Math.floor((L - 390 * u) / um))), w = k ? Math.max(390 * u, L - k * Math.max(um, L * 0.145)) : L, cw = k ? (L - w) / k : 0
+  const cai = k ? Math.min((alto * 0.56) / k, 92 * u) : 0, f = lim(Math.min(cabeEm(valores[foco], w - 62 * u), alto * 0.32), 30 * u, 190 * u), lugares: LugarDado[] = [{ i: foco, x: 40 * u, y: a.topo, w, h: alto, f, fn: 26 * u, g: 14 * u, papel: 'foco' }]
+  const fitas: Fita[] = [{ id: String(foco), cor: String(foco), pts: porOnde([[40 * u, a.topo, 13 * u, 1], [40 * u + w / 2, a.topo, 13 * u, 1], [40 * u + w, a.topo, 13 * u, 1]]) }]
+  for (let j = 0; j < k; j++) {
+    const i = (foco + 1 + j) % n, x = 40 * u + w + cw * j, y = a.topo + cai * (j + 1)
+    lugares.push({ i, x, y, w: cw, h: a.piso - y, f: lim(Math.min(cabeEm(valores[i] || '0', cw - 38 * u), 60 * u), 16 * u, 60 * u), fn: 16.5 * u, g: 6 * u, papel: 'lado' })
+    fitas.push({ id: String(i), cor: String(i), pts: porOnde([[x, y, 13 * u, 1], [x + cw / 2, y, 13 * u, 1], [x + cw, y, 13 * u, 1]]) })
   }
   return { lugares, fitas, pontos: [] }
 }

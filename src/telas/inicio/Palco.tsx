@@ -3,7 +3,7 @@ import { Icone } from '../../icones'
 import { extenso, maiuscula } from '../../lib/inicio'
 import { escolherLayoutPaginas, LAYOUTS_PAGINAS, type LayoutPaginas } from '../../lib/layoutInicio'
 import { AjusteDeEspaco } from '../CartaoPainel'
-import { criarCenaPalco, LARGURA, posesIndice, posesMural, posesPalco, type CenaPalco, type VistaPalco } from './cenaPalco'
+import { criarCenaPalco, LARGURA, posesDegrausB, posesIndice, posesMural, posesOrbitaB, posesOrigemB, posesPalco, type CenaPalco, type VistaPalco } from './cenaPalco'
 import { BarraDaCena, BotoesDoPainel } from './Barra'
 import { useFerramentas } from './ferramentas'
 import { EscolherLayout, MINI } from './Inicio'
@@ -19,7 +19,7 @@ export type QuadroPalco = { layout: LayoutPaginas; menu: () => void; sino: React
 type Bloco = { id: string; titulo: string; no: ReactNode; estilo?: CSSProperties; /** cor da fita, quando a pessoa escolheu a cor do bloco */ cor?: string }
 
 const MINI_PAGINAS: Record<LayoutPaginas, ReactNode> = {
-  palco: MINI.palco, mural: MINI.mural, indice: MINI.indice, cartoes: MINI.cartoes,
+  palco: MINI.palco, mural: MINI.mural, indice: MINI.indice, cartoes: MINI.cartoes, origem: MINI.origem, orbita: MINI.orbita, degraus: MINI.degraus,
 }
 export function BotaoLayoutPaginas({ layout }: { layout: LayoutPaginas }) {
   return <EscolherLayout tela="paginas" atual={layout} opcoes={LAYOUTS_PAGINAS} mini={MINI_PAGINAS} escolher={escolherLayoutPaginas} />
@@ -95,10 +95,10 @@ export function Palco({ quadro, pagina, blocos, outros, trazer, ir }: {
   }, [tam, u, vista, vivos.length])
   const poses = useMemo(() => {
     const l = vivos.map((b) => ({ id: b.id, h: alturas[b.id] })), a = { W: tam.w, H: tam.alto, u, ...area }
-    return vista === 'palco' ? posesPalco(l, foco, a) : vista === 'mural' ? posesMural(l, a) : posesIndice(l, foco, a)
+    return vista === 'mural' ? posesMural(l, a) : { palco: posesPalco, indice: posesIndice, origem: posesOrigemB, orbita: posesOrbitaB, degraus: posesDegrausB }[vista](l, foco, a)
   }, [vivos, alturas, foco, vista, tam, u, area])
   // só o bloco da frente responde ao toque; os outros vêm para o centro
-  useLayoutEffect(() => { for (const c of raiz.current!.querySelectorAll<HTMLElement>('.pal-peca > .peca-corpo')) c.inert = Boolean(c.closest('.longe')) }, [foco, vista, vivos])
+  useLayoutEffect(() => { for (const c of raiz.current!.querySelectorAll<HTMLElement>('.pal-peca > .peca-corpo')) c.inert = Boolean(c.closest('.longe')) }, [foco, vista, vivos, poses])
   useEffect(() => { const c = criarCenaPalco(raiz.current!); cena.current = c; return () => { c.fim(); cena.current = null } }, [])
   useEffect(() => {
     const r = raiz.current!, o = r.getBoundingClientRect(), z = o.width / (r.clientWidth || 1) || 1
@@ -115,7 +115,7 @@ export function Palco({ quadro, pagina, blocos, outros, trazer, ir }: {
   })
 
   const n = vivos.length, medido = Object.keys(alturas).length > 0 || !blocos.length
-  const frase = n ? `${maiuscula(extenso(n))} ${n === 1 ? 'bloco seu.' : 'blocos seus.'}` + (n > 1 && vista === 'palco' ? ' Toque em um para trazer ao centro.' : '') : ''
+  const frase = n ? `${maiuscula(extenso(n))} ${n === 1 ? 'bloco seu.' : 'blocos seus.'}` + (n > 1 && !['mural', 'indice'].includes(vista) ? ' Toque em um para trazer ao centro.' : '') : ''
   const parar = (e: { stopPropagation: () => void }) => e.stopPropagation()
   return (
     <div ref={raiz} className={'pal pal-' + vista} style={{ height: tam.alto, '--u': u } as CSSProperties} onPointerDown={parar} onPointerUp={parar} onTouchStart={parar} onTouchEnd={parar} onWheel={parar}>
@@ -141,13 +141,13 @@ export function Palco({ quadro, pagina, blocos, outros, trazer, ir }: {
         </div>}
         {vista !== 'mural' && n > 1 && atual && <footer className="pal-pe">
           <button type="button" className="ini-bt so-icone" aria-label="Bloco anterior" title="Bloco anterior" onClick={() => andar(-1)}><Icone n="voltar" t={20} /></button>
-          <span aria-live="polite"><b>{foco + 1} de {n}</b>{vista === 'palco' && <> {atual.titulo}</>}</span>
+          <span aria-live="polite"><b>{foco + 1} de {n}</b>{vista !== 'indice' && <> {atual.titulo}</>}</span>
           <button type="button" className="ini-bt" onClick={() => andar(1)}>Próximo</button>
         </footer>}
       </div>
       <div className="mesa-col pal-blocos">
         {blocos.map((b) => {
-          const i = vivos.findIndex((v) => v.id === b.id), p = poses[i], longe = vista !== 'mural' && i !== foco, some = !p || p.o < 0.02
+          const i = vivos.findIndex((v) => v.id === b.id), p = poses[i], longe = vista !== 'mural' && i !== foco && !p?.perto, some = !p || p.o < 0.02
           return (
             <div key={b.id} data-bloco={b.id} data-peca={b.id} className={'peca pal-peca' + (p?.alt ? ' com-altura' : '') + (b.estilo ? ' com-cor' : '') + (longe ? ' longe' : '')} style={{ width: LARGURA, ...b.estilo, ...(p?.alt ? { height: p.alt } : {}) }}>
               <b className="peca-nome">{b.titulo}</b>

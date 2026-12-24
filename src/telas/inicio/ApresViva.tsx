@@ -1,7 +1,7 @@
 /*
  * Apresentações de reunião na pegada da Central (dono 24/12 0h28: "também mudar os layouts das apresentações"). Serve às três
  * que existem (reunião da Central, reunião com os técnicos e Pente-fino): cada uma só entrega os seus assuntos já escritos.
- * O padrão de sempre continua sendo o padrão; estes três são escolha, no botão Layout. "Fazer diferente" vale aqui também.
+ * O padrão de sempre continua sendo o padrão; estes sete são escolha, no botão Layout. "Fazer diferente" vale aqui também.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
@@ -14,6 +14,7 @@ import { useDispositivo } from '../../lib/bloqueio'
 import { posesApres, type TomApres, type VistaApres } from './cenaApres'
 import { criarFitas, type Fitas } from './fitas'
 import { EscolherLayout } from './Inicio'
+import { MINIS } from './minis'
 import { LAYOUTS_DO_ESTILO, naCentral, useEstiloDaqui } from '../../lib/estilo'
 import './inicio.css'
 import './apres-viva.css'
@@ -25,6 +26,8 @@ const MINI: Record<LayoutApres, ReactNode> = {
   caminho: <><rect x="10" y="9" width="54" height="17" rx="4" className="tc" /><path d="M0 50C18 50 20 40 34 42S62 54 78 48S100 38 108 40" className="z g" /></>,
   parede: <><rect x="8" y="12" width="46" height="40" rx="5" className="tc" /><path d="M56 32C66 32 64 16 74 16M56 32H74M56 32C66 32 64 48 74 48" className="z m" />{[11, 27, 43].map((y) => <rect key={y} x="78" y={y} width="23" height="10" rx="3" className="cc" />)}</>,
   manchete: <><rect x="12" y="12" width="84" height="24" rx="5" className="tc" /><path d="M0 52C20 46 34 58 54 52S90 46 108 52" className="z g" /></>,
+  origem: MINIS.origem, mural: MINIS.mural, degraus: <>{[[6, 45], [30, 33], [54, 21], [78, 9]].map(([x, y], i) => <rect key={x} x={x} y={y} width="24" height={58 - y} className={i === 2 ? 'tc' : 'cc'} />)}<path d="M6 45H30M30 33H54M54 21H78M78 9H102" className="z g" /></>,
+  orbita: <><path d="M8 2C30 16 30 48 8 62" className="z g" /><circle cx="25" cy="32" r="6" className="tc" /><rect x="42" y="16" width="58" height="13" rx="3" className="tc" /><path d="M42 38H96M42 47H80" className="l" /></>,
 }
 /** Aberta de dentro da Central, a apresentação segue o layout da Central. */
 function useApresDaqui(): LayoutApres { const l = useLayoutApres(), e = useEstiloDaqui(); return naCentral() ? LAYOUTS_DO_ESTILO[e].apres : l }
@@ -92,7 +95,7 @@ export function ApresViva({ vista, tipo, titulo, quadros, k: k0, ir, fechar, vis
         {q.pergunta && <p className="av-perg"><small>Pergunte a {q.pergunta.a}</small><b>{q.pergunta.q}</b></p>}
       </article></CabeNaTela></main>
       <nav aria-label="Assuntos da apresentação">{cena.paradas.map((p) => <button key={quadros[p.i].k} type="button" className={'av-parada av-c-' + (quadros[p.i].tom || 'a') + (p.i === k ? ' on' : p.i < k ? ' foi' : '')} aria-current={p.i === k ? 'step' : undefined} aria-label={`Assunto ${p.i + 1}: ${quadros[p.i].curto ?? quadros[p.i].titulo}`} title={quadros[p.i].curto ?? quadros[p.i].titulo} style={px(p)} onClick={() => ir(p.i)}>
-        {vista !== 'parede' && <i style={{ transform: `translate(${p.px - p.x}px, ${p.py - p.y}px)` }} />}{vista !== 'manchete' && <span><small>{p.i + 1}</small><b>{quadros[p.i].curto ?? quadros[p.i].titulo}</b></span>}</button>)}</nav>
+        {(vista === 'caminho' || vista === 'manchete' || vista === 'orbita') && <i style={{ transform: `translate(${p.px - p.x}px, ${p.py - p.y}px)` }} />}{vista !== 'manchete' && <span><small>{p.i + 1}</small><b>{quadros[p.i].curto ?? quadros[p.i].titulo}</b></span>}</button>)}</nav>
       {extra}
       <footer className="av-pe"><span>{k + 1} de {n}</span><button type="button" className="ini-bt forte" disabled={k === 0} onClick={() => andar(-1)}>Anterior</button><button type="button" className="ini-bt forte cheio" autoFocus disabled={k === n - 1} onClick={() => andar(1)}>Próximo</button></footer>
     </div>, document.body)

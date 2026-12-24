@@ -12,6 +12,7 @@ import type { Item, Membro, Reuniao } from '../../lib/modelo'
 import { abrirFolha } from '../Folha'
 import { BarraDaCena, BotoesDoPainel } from './Barra'
 import { useFerramentas } from './ferramentas'
+import { MINIS } from './minis'
 import { criarCena, type Cena, type Vista } from './cena'
 import './inicio.css'
 import './palco.css'
@@ -41,6 +42,7 @@ export const MINI: Record<LayoutInicio, ReactNode> = {
   estrada: <><path d="M50 8L16 60M58 8L92 60" className="l" /><path d="M54 14L30 52" className="r g" /><path d="M54 14L54 30" className="a m" /><path d="M54 12L74 36" className="v m" /><path d="M8 40H100" className="t" /></>,
   origem: <><path d="M10 14C40 14 36 32 64 32" className="r g" /><path d="M10 32H64M10 50C40 50 40 34 64 34" className="a m" /><rect x="66" y="20" width="32" height="24" rx="5" className="tc" /></>,
   um: <><rect x="10" y="11" width="72" height="8" rx="3" className="tc" /><rect x="10" y="23" width="50" height="6" rx="3" className="rc" /><path d="M12 47H68" className="z m" /><path d="M68 47H96" className="r g" /></>,
+  orbita: MINIS.orbita, degraus: MINIS.degraus,
   palco: <><path d="M53 8L22 62M55 8L86 62" className="l" /><path d="M54 8V62" className="z g" /><path d="M6 22L26 26V44L6 50ZM102 22L82 26V44L102 50Z" className="tc" /><rect x="32" y="13" width="44" height="38" rx="5" className="cc" /></>,
   mural: <><path d="M0 18H108M0 34H108M0 50H108" className="z m" />{[[7, 9, 28, 20], [7, 34, 28, 22], [40, 9, 28, 30], [40, 44, 28, 12], [73, 9, 28, 14], [73, 28, 28, 28]].map(([x, y, w, h]) => <rect key={x + '-' + y} x={x} y={y} width={w} height={h} rx="4" className="cc" />)}</>,
   indice: <><path d="M36 31H62" className="z g" /><path d="M32 16C50 16 48 28 62 28M34 47C50 47 48 36 62 36" className="z" /><rect x="8" y="12" width="22" height="6" rx="3" className="tc" /><rect x="8" y="27" width="30" height="8" rx="3" className="rc" /><rect x="8" y="44" width="24" height="6" rx="3" className="tc" /><rect x="60" y="9" width="40" height="46" rx="5" className="cc" /></>,
@@ -51,7 +53,7 @@ export function BotaoLayout({ layout, icone }: { layout: LayoutInicio; icone?: b
 }
 /**
  * O botão Layout de todas as telas. Na Central ele troca só a Central. Nas outras, no computador, troca o estilo do aplicativo, com o desenho de como esta tela fica em cada um
- * (dono 24/12 9h39: "quando você estiver num estilo escolhido, você só vê aquele estilo"). A página 1 tem ainda duas arrumações do mesmo estilo.
+ * (dono 24/12 9h39: "quando você estiver num estilo escolhido, você só vê aquele estilo"). São oito, e cada um vale em todas as páginas (10h52: "para não deixar a página incompleta").
  * No celular não aparece: lá o app é o de sempre (dono 24/12 10h43).
  */
 export function EscolherLayout<K extends keyof Layouts>({ tela, atual, opcoes, mini, escolher, icone, antes }: { tela: K; atual: Layouts[K]; opcoes: { id: Layouts[K]; nome: string; dica: string }[]; mini: Record<Layouts[K], ReactNode>; escolher: (l: Layouts[K]) => void; icone?: boolean; /** o que fechar antes de trocar */ antes?: () => void }) {
@@ -62,7 +64,9 @@ export function EscolherLayout<K extends keyof Layouts>({ tela, atual, opcoes, m
     addEventListener('keydown', k); return () => removeEventListener('keydown', k)
   }, [aberto])
   if (telaDeCelular()) return null
-  const daTela = tela === 'inicio' && estilo !== 'cockpit' ? opcoes.filter((o) => (INICIO_DO_ESTILO[estilo] as string[]).includes(o.id)) : []
+  const daPagina = tela === 'inicio' && estilo !== 'cockpit' ? opcoes.filter((o) => (INICIO_DO_ESTILO[estilo] as string[]).includes(o.id)) : []
+  // só aparece no estilo que tem mais de uma arrumação da página principal
+  const daTela = daPagina.length > 1 ? daPagina : []
   const nome = soCentral ? 'Layout da Central' : 'Estilo do aplicativo'
   return <>
     <button type="button" className={'ini-bt ini-bt-layout' + (icone ? ' so-icone' : '')} aria-haspopup="dialog" aria-expanded={aberto} aria-label={'Layout: ' + nome.toLowerCase()} title={nome} onClick={() => setAberto(true)}><Icone n="layout" t={19} />{!icone && <span>Layout</span>}</button>
@@ -79,22 +83,17 @@ export function EscolherLayout<K extends keyof Layouts>({ tela, atual, opcoes, m
               </button>
             ))}
           </div>
-          {daTela.length > 0 && <p className="ini-sub">Página principal, no mesmo estilo</p>}
         </>
-        {daTela.length > 0 && <div className="ini-ops" role="radiogroup" aria-label="Layout desta página">
-          {daTela.map((l) => (
-            <button key={l.id} type="button" role="radio" aria-checked={atual === l.id} className={'ini-op' + (atual === l.id ? ' on' : '')} onClick={() => { setAberto(false); antes?.(); escolher(l.id) }}>
-              <svg viewBox="0 0 108 64" aria-hidden="true">{mini[l.id]}</svg>
-              <b>{l.nome}</b><small>{l.dica}</small>
-            </button>
-          ))}
+        {daTela.length > 0 && <div className="ini-arruma" role="radiogroup" aria-label="Página principal, no mesmo estilo">
+          <span>Página principal, no mesmo estilo</span>
+          {daTela.map((l) => <button key={l.id} type="button" role="radio" aria-checked={atual === l.id} title={l.dica} className={'ini-bt' + (atual === l.id ? ' cheio' : '')} onClick={() => { setAberto(false); antes?.(); escolher(l.id) }}>{l.nome}</button>)}
         </div>}
         {!icone && <a className="ini-cores" href="#ajustes/cores" onClick={() => setAberto(false)}><Icone n="config" t={18} />Mudar as cores do app</a>}
       </div>
     </div>, icone)}
   </>
 }
-/** Cockpit, Nascente, História ou Números: vale para o aplicativo inteiro e fica até a pessoa trocar. Também no menu e em Configurações. */
+/** Os oito estilos: cada um vale para o aplicativo inteiro e fica até a pessoa trocar. Também no menu e em Configurações. */
 export function EscolherEstilo({ depois }: { depois?: () => void }) {
   const estilo = useEstilo()
   if (telaDeCelular()) return null
@@ -111,8 +110,8 @@ export function NavPaginas({ pagina, ir }: { pagina: number; ir: (h: string) => 
 }
 
 /* ---------- cobrar e dar mais prazo sem sair da tela ---------- */
-type Agir = { tipo: 'cobrar' | 'prazo'; itens: Item[]; nome?: string }
-function JanelaAgir({ a, eu, agora, fechar }: { a: Agir; eu: Membro; agora: number; fechar: (feito?: string) => void }) {
+export type Agir = { tipo: 'cobrar' | 'prazo'; itens: Item[]; nome?: string }
+export function JanelaAgir({ a, eu, agora, fechar }: { a: Agir; eu: Membro; agora: number; fechar: (feito?: string) => void }) {
   const cobrando = a.tipo === 'cobrar', um = a.itens[0]
   const [texto, setTexto] = useState(cobrando ? (um.prazo < agora ? 'O prazo venceu. Me dê um retorno, por favor.' : 'Como está o andamento? Me dê um retorno, por favor.') : '')
   const [data, setData] = useState('')
@@ -152,7 +151,7 @@ function JanelaAgir({ a, eu, agora, fechar }: { a: Agir; eu: Membro; agora: numb
 
 /* ---------- próximo compromisso (reuniões da pessoa e agenda oficial) ---------- */
 type Compromisso = { k: string; em: number; t: string; local: string; viva: boolean; abrir: () => void }
-function useAgenda(eu: Membro, reunioes: Reuniao[], agora: number, ir: (h: string) => void): Compromisso[] {
+export function useAgenda(eu: Membro, reunioes: Reuniao[], agora: number, ir: (h: string) => void): Compromisso[] {
   const [oficial, setOficial] = useState<{ id: string; titulo: string; quando: number; local?: string }[]>([])
   useEffect(() => onValue(no('agenda'), (s) => setOficial(Object.entries((s.val() ?? {}) as Record<string, { titulo: string; quando: number; local?: string }>).map(([id, x]) => ({ ...x, id }))), () => setOficial([])), [])
   return useMemo(() => {

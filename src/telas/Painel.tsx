@@ -37,8 +37,9 @@ import { areaDaPasta, areaDoOrgao } from './DadosTela'
 import { CardAlfabetizacao } from './DadosPublicos'
 import { useTravado } from '../lib/bloqueio'
 import { BotaoLayout, Inicio, type QuadroInicio } from './inicio/Inicio'
+import { InicioEmCena } from './inicio/InicioEmCena'
 import { BotaoLayoutPaginas, type QuadroPalco } from './inicio/Palco'
-import { comBlocos, escolherLayoutInicio } from '../lib/layoutInicio'
+import { comBlocos, comNumeros, escolherLayoutInicio } from '../lib/layoutInicio'
 import { COMANDO, TAREFA } from '../lib/inicio'
 import { InicioCelular } from './Celular'
 import { MeuGabinete } from './MeuGabinete'
@@ -391,7 +392,8 @@ export function Painel({ eu, itens: todosItens, membros, online, reunioes, ir, p
   // 11/12: o "Abrir" e o "Ver" da lista do celular abrem a folha do item; sem a folha aqui, o toque não fazia nada
   // Dono 24/12 0h50: a página principal em tela cheia (Estrada, Origem, Um por vez); Cartões é o painel de antes, inteiro
   const comInicio = Boolean(quadro) && quadro!.layout !== 'cartoes' && !comBlocos(quadro!.layout) && pagina === 1
-  const inicio = comInicio ? <Inicio quadro={quadro!} eu={eu} itens={chefe ? meusAbertos : abertos} membros={membros} reunioes={reunioes} ir={ir} celular={celular} palavra={chefe ? COMANDO : TAREFA} pct={n.pct} entregas7={entregas7} podeMandar={(veTudo && !eu.visita) || Boolean(eu.adm)}
+  const inicio = comInicio && !celular && comNumeros(quadro!.layout) ? <InicioEmCena quadro={quadro!} eu={eu} itens={chefe ? meusAbertos : abertos} reunioes={reunioes} ir={ir} palavra={chefe ? COMANDO : TAREFA} pct={n.pct} podeMandar={(veTudo && !eu.visita) || Boolean(eu.adm)}
+    pedidos={pedidosFila.length} verPedidos={() => dispatchEvent(new CustomEvent('nt-ver-bloco', { detail: 'pedidos' }))} /> : comInicio ? <Inicio quadro={quadro!} eu={eu} itens={chefe ? meusAbertos : abertos} membros={membros} reunioes={reunioes} ir={ir} celular={celular} palavra={chefe ? COMANDO : TAREFA} pct={n.pct} entregas7={entregas7} podeMandar={(veTudo && !eu.visita) || Boolean(eu.adm)}
     pedidos={pedidosFila.length} verPedidos={() => { if (celular) { escolherLayoutInicio('cartoes'); setTimeout(verPedidos, 400) } else dispatchEvent(new CustomEvent('nt-ver-bloco', { detail: 'pedidos' })) }}
     avisos={celular && (ehChefe(eu.tipo) || eu.dono) ? <><AlertasRecursos eu={eu} todas={dadosTodos} nomeOrg={nomeOrg ?? ''} />{verSaude && <AlertasRecursos tipo="saude" eu={eu} todas={dadosTodos} nomeOrg={nomeOrg ?? ''} />}</> : undefined} /> : undefined
   const botaoLayout = quadro && pagina === 1 && !celular ? <BotaoLayout layout={quadro.layout} /> : undefined
