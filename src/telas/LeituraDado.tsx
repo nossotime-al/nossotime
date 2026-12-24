@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom'
 import { Icone } from '../icones'
 import { criarItem, escutarPessoasDe, perguntarAoDado, type RespostaDado, type SecretarioInst } from '../lib/dados'
 import { useDispositivo } from '../lib/bloqueio'
+import { TextoEditavel } from './EditarIA'
 import { esquecerReabrir, guardarVolta, numeroParaReabrir, type NumeroAberto, type Volta } from '../lib/voltaAnalise'
 import { EscolherPessoas } from '../ui'
 import { faixaPadrao, lerDado, lerLido, refLido, refLinha, registrarLeituras, temCentral, type CartaoCentral } from '../lib/central'
@@ -339,7 +340,7 @@ export function Pergunte({ quadro, area, sobre }: { quadro: string; area: string
   return (
     <section className="ld-c ld-perg" aria-label="Pergunte a este dado">
       {sobre && <h3>Pergunte sobre este número</h3>}
-      {conversa.map((c, i) => <div key={i} className="ld-qa"><p className="ld-q">{c.pergunta}</p><div className="ld-a"><p>{c.resposta}</p>{c.fonte && <small>De onde veio: {c.fonte}</small>}</div></div>)}
+      {conversa.map((c, i) => <div key={i} className="ld-qa"><p className="ld-q">{c.pergunta}</p><div className="ld-a"><TextoEditavel texto={c.resposta} salvar={(t) => setConversa((l) => l.map((x) => (x === c ? { ...x, resposta: t } : x)))} apagar={() => setConversa((l) => l.filter((x) => x !== c))}><p>{c.resposta}</p></TextoEditavel>{c.fonte && <small>De onde veio: {c.fonte}</small>}</div></div>)}
       {!conversa.length && !ocupado && <p className="ld-dica">A resposta sai só dos números deste dado, com a fonte.</p>}
       {ocupado && <p className="ld-dica" role="status">Procurando nos números…</p>}
       {erro && <p className="ld-erro" role="alert">{erro}</p>}

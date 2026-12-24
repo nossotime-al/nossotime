@@ -22,7 +22,7 @@ jobs:
       - run: npx tsc --noEmit -p .
       - run: npm run build
       - name: Travas contra erros já corrigidos
-        run: node scripts/travas.mjs && node scripts/testar-telas-vazias.mjs && node functions/testar-custo.js
+        run: node scripts/travas.mjs && node scripts/testar-telas-vazias.mjs && node functions/testar-custo.js && node functions/testar-editar.js
       - name: Trava da "Entrar como" (dono 13/12)
         run: node scripts/trava-espelho.mjs
       - name: Trava da senha de 6 dígitos nas ações importantes (dono 14/12)

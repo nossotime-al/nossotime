@@ -1,0 +1,34 @@
+/* Editar o que o Nosso Time escreveu (dono 24/12). A janela usa a mesma caixa das outras (ini-janela), então segue o estilo escolhido. */
+.ed-veu.ed-veu { z-index: 9400 }
+body:has(.ini.av, .ed-veu) .senha-fundo { z-index: 9600 }
+.ini-janela.ed-janela { width: min(100%, 940px); max-height: calc(100dvh - 32px); padding: 0; overflow: hidden; display: flex; flex-direction: column; outline: none }
+.ed-janela > header { padding: 18px 22px 12px; margin: 0; flex: none } .ed-janela > header div { display: grid; gap: 2px; min-width: 0 } .ed-janela > header small { color: var(--suave); font-size: 13.5px }
+.ed-janela button.ini-x { margin: 0; flex: none }
+.ed-corpo { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 4px 22px 18px; display: grid; gap: 18px; align-content: start }
+.ed-dica { margin: 0; color: var(--suave); font-size: 14.5px }
+.ed-selo { margin: 0; display: inline-flex; align-items: center; gap: 6px; color: var(--acento); font-size: 13px; font-weight: 600; justify-self: start }
+.ed-bl { display: grid; gap: 8px; min-width: 0 } .ed-bl h4 { margin: 0; font-size: 15.5px; font-weight: 700; color: var(--texto) }
+.ed-janela :is(textarea, select), .ed-txt textarea { width: 100%; min-height: 44px; margin: 0; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--texto) 28%, transparent); background: color-mix(in srgb, var(--fundo) 55%, transparent); color: var(--texto); padding: 10px 12px; font: inherit; font-size: 16px; line-height: 1.4; resize: vertical; field-sizing: content; box-sizing: border-box }
+.ed-janela select { background-color: var(--fundo); appearance: auto }
+.ed-janela :is(textarea, select):focus-visible, .ed-txt textarea:focus-visible { outline: 2px solid var(--acento); outline-offset: 1px }
+.ed-ops { display: flex; flex-wrap: wrap; gap: 8px } .ed-ops button { min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--texto) 28%, transparent); background: transparent; color: var(--texto); font-weight: 600 } .ed-ops button.on { background: var(--primario); color: var(--primario-t); border-color: transparent }
+.ed-linhas { display: grid; gap: 10px }
+.ed-li { display: flex; gap: 10px; align-items: flex-end }
+.ed-cols { flex: 1; min-width: 0; display: flex; gap: 8px; align-items: flex-end } .ed-cols label { flex: 1 1 0; min-width: 0; display: grid; gap: 3px } .ed-cols label.larga { flex-grow: 2.2 } .ed-cols label > span { font-size: 12.5px; color: var(--suave) }
+.ed-x { flex: none; width: 44px; height: 44px; min-height: 0; padding: 0; display: grid; place-items: center; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--alerta) 45%, transparent); background: transparent; color: var(--alerta) } .ed-x:hover { background: color-mix(in srgb, var(--alerta) 14%, transparent) }
+.ed-ordem { flex: none; display: grid; grid-template-columns: auto auto; align-items: center; column-gap: 6px } .ed-ordem b { grid-row: 1 / 3; min-width: 1.2em; text-align: center; font-size: 17px } .ed-ordem button { width: 26px; height: 22px; min-height: 0; padding: 0; font-size: 10px; line-height: 1; border: 0; background: transparent; color: var(--suave) } .ed-ordem button:disabled { opacity: .3 }
+.ed-mais { justify-self: start; min-height: 40px; padding: 0 14px; gap: 6px; border-radius: 10px; border: 1px dashed color-mix(in srgb, var(--texto) 40%, transparent); background: transparent; color: var(--texto); font-size: 14.5px; font-weight: 600 }
+.ed-janela > footer { flex: none; padding: 12px 22px 16px; border-top: 1px solid var(--linha) }
+.ed-pe { display: flex; justify-content: space-between; gap: 10px } .ed-pe > span { display: flex; flex-wrap: wrap; gap: 8px; align-items: center } .ed-pe button { min-height: 44px; gap: 6px } .ed-pe button.primario { min-width: 130px }
+.ed-erro { margin: 0 0 10px; color: var(--alerta); font-size: 14.5px; font-weight: 600 }
+.ed-txt { display: grid; gap: 8px; min-width: 0 } .ed-txt-bts { display: flex; flex-wrap: wrap; gap: 6px }
+.ed-txt-bts button { min-height: 36px; padding: 0 11px; gap: 6px; font-size: 13.5px; font-weight: 600; border-radius: 9px; border: 1px solid color-mix(in srgb, var(--texto) 24%, transparent); background: transparent; color: var(--texto) }
+.ed-txt-bts button.ok:not(:disabled) { background: var(--primario); color: var(--primario-t); border-color: transparent } .ed-txt-bts button.conf { color: var(--alerta); border-color: var(--alerta) } .ed-txt-bts button:disabled { opacity: .5 }
+.eta-edita { width: 100%; min-height: 40px; box-sizing: border-box } .eta-cartao h3 .eta-edita, .eta-cartao header > .eta-edita { font-weight: 700 }
+@media (max-width: 700px) {
+  .ed-veu.ed-veu { padding: 0 } .ini-janela.ed-janela { max-height: 100dvh; height: 100dvh; border-radius: 0 }
+  .ed-janela > header { padding: calc(14px + env(safe-area-inset-top)) 16px 10px } .ed-corpo { padding: 4px 16px 18px } .ed-janela > footer { padding: 10px 16px calc(12px + env(safe-area-inset-bottom)) }
+  .ed-li { align-items: flex-start } .ed-cols { flex-direction: column; align-items: stretch } .ed-cols label { flex: none } .ed-li:has(label > span) { padding: 10px; border: 1px solid var(--linha); border-radius: 12px }
+  .ed-pe { flex-direction: column-reverse } .ed-pe > span { justify-content: space-between } .ed-pe > span:last-child button { flex: 1 }
+  .ed-txt-bts button { min-height: 44px }
+}

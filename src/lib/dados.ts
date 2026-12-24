@@ -277,6 +277,18 @@ export async function tirarEtapa(item: Item, et: EtapaV) {
   await update(no('itens', item.id), { [`etapas/cartoes/${et.cartao}/etapas/${et.id}`]: null, progresso: pct, atualizado_em: Date.now() })
 }
 
+/** Dono 24/12: o texto da etapa e o nome do cartão também se mudam (antes só dava para pôr e tirar). Etapa com prova não muda. */
+export async function mudarTextoEtapa(item: Item, et: EtapaV, texto: string) {
+  const t = texto.trim().slice(0, 200)
+  if (!t || t === et.texto) return
+  if (et.feito) throw new Error('Esta etapa já tem prova. Desfaça antes de mudar o texto.')
+  await update(no('itens', item.id), { [`etapas/cartoes/${et.cartao}/etapas/${et.id}/texto`]: t, atualizado_em: Date.now() })
+}
+export async function mudarNomeCartao(item: Item, cartao: string, titulo: string) {
+  const t = titulo.trim().slice(0, 80)
+  if (t && item.etapas?.cartoes?.[cartao] && t !== item.etapas.cartoes[cartao].titulo) await update(no('itens', item.id), { [`etapas/cartoes/${cartao}/titulo`]: t, atualizado_em: Date.now() })
+}
+
 /** B2-27: só o chefe lê as diligências (lista do painel e do comando). */
 export function escutarDiligencias(f: (l: (Diligencia & { id: string })[]) => void): Unsubscribe {
   return onValue(no('diligencias'), (s) => f(Object.entries((s.val() ?? {}) as Record<string, Diligencia>).map(([id, x]) => ({ ...x, id })).filter((x) => x.aberta).sort((a, b) => b.em - a.em)), () => f([]))
@@ -850,17 +862,17 @@ export const perguntarAoDado = (quadro: string, escopo: string, p: { texto?: str
   chamarIA<RespostaDado>({ tipo: 'pergunta', quadro, escopo, ...p })
 export const pedirReuniao = (quadro: string, id: string, escopo: string) => chamarIA<Record<string, unknown>>({ tipo: 'reuniao', quadro, id, escopo })
 /** B3-10: IA dos cartões e botões do banco do painel (previsão de atraso, explicar um número, pauta, explicar a página). */
-export async function pedirIABanco(pedido: 'previsao' | 'numero' | 'pauta' | 'explicar', fonte?: string, nova = false): Promise<string> {
+export async function pedirIABanco(pedido: 'previsao' | 'numero' | 'pauta' | 'explicar', fonte?: string, nova = false): Promise<RespostaPainel> {
   // corte de gasto (dono 22/12): sem "nova", o servidor devolve a resposta feita hoje no mesmo órgão
-  const j = await chamarIA<{ texto?: string }>({ tipo: 'banco', pedido, fonte, ...(nova ? { nova: true } : {}) })
+  const j = await chamarIA<Partial<RespostaPainel>>({ tipo: 'banco', pedido, fonte, ...(nova ? { nova: true } : {}) })
   if (!j.texto) throw new Error('Não foi possível gerar a análise agora. Tente de novo em instantes.')
-  return j.texto
+  return { texto: j.texto, editado: j.editado }
 }
 /** Central (dono 23/12): pergunta escrita sobre a gestão; o servidor responde só com o que está no banco. */
-export async function perguntarCentral(pergunta: string): Promise<string> {
-  const j = await chamarIA<{ texto?: string }>({ tipo: 'banco', pedido: 'perguntar', pergunta: pergunta.trim().slice(0, 300) })
+export async function perguntarCentral(pergunta: string): Promise<RespostaPainel> {
+  const j = await chamarIA<Partial<RespostaPainel>>({ tipo: 'banco', pedido: 'perguntar', pergunta: pergunta.trim().slice(0, 300) })
   if (!j.texto) throw new Error('Não foi possível responder agora. Tente de novo em instantes.')
-  return j.texto
+  return { texto: j.texto, editado: j.editado }
 }
 /** Comando por voz (dono 08/12, Modelo C): a IA entende a fala/texto/fotos e devolve o comando montado. Quem cria é o app. */
 export type ComandoMontado = {
@@ -871,3 +883,20 @@ export type ComandoMontado = {
 }
 export const montarComandoVoz = (corpo: { antes?: string; texto: string; audio?: { mime: string; b64: string }; fotos: { mime: string; b64: string }[]; documentos: { mime: 'application/pdf'; b64: string; nome: string }[]; pessoas: { id: string; nome: string; cargo: string; setor?: string; secretaria?: string; usuario?: string }[]; pode_obra: boolean; nome_tipo: string }) =>
   chamarIA<ComandoMontado>({ tipo: 'comando_voz', ...corpo })
+/** Dono 24/12: editar o que o Nosso Time escreveu. O servidor guarda o original e quem mudou; não refaz a análise. */
+export type Editado = { por: string; nome: string; em: number }
+export type AcaoEditar = 'salvar' | 'original' | 'apagar'
+export const editarAnalise = (parte: 'analise' | 'reuniao', acao: AcaoEditar, onde: { quadro: string; escopo: string; id: string }, dados?: unknown) =>
+  chamarIA<{ ok: true }>({ tipo: 'editar', parte, acao, ...onde, ...(dados ? { dados } : {}) })
+export type RespostaPainel = { texto: string; editado?: Editado }
+export const editarResposta = (acao: AcaoEditar, qual: { pedido: string; fonte?: string; pergunta?: string }, texto?: string) =>
+  chamarIA<Partial<RespostaPainel>>({ tipo: 'editar', parte: 'resposta', acao, ...qual, texto })
+/** Avaliação do time numa diligência: só quem já podia gravar a diligência (o chefe) muda. O original fica guardado. */
+export async function editarAvaliacao(id: string, eu: Membro, ia: NonNullable<Diligencia['ia']>, acao: AcaoEditar, texto?: string) {
+  if (acao === 'apagar') return update(no('diligencias', id), { ia: null })
+  const { original, editado: _e, ...resto } = ia
+  if (acao === 'original') return update(no('diligencias', id), { ia: { ...resto, texto: original ?? ia.texto } })
+  const t = (texto ?? '').trim().slice(0, 6000)
+  if (!t) throw new Error('Não dá para salvar em branco. Se não quer este texto, use Apagar.')
+  return update(no('diligencias', id), { ia: { ...resto, texto: t, original: original ?? ia.texto, editado: { por: eu.id, nome: eu.nome, em: Date.now() } } })
+}

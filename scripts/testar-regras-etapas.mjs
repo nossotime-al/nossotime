@@ -18,6 +18,7 @@ const seed = {
     medida: 'pct', pct_parte: true, responsaveis: { ana: 'Ana' }, progresso: 0, participantes: { pedro: { nome: 'Pedro', papel: 'destino', adicionado_por: 'ana', em: 1 } },
     etapas: { ia: { estado: 'pronto', em: 1 }, cartoes: { c1: { titulo: 'Preparação', ordem: 1, etapas: { e1: { texto: 'Receber as doses', ordem: 1 }, e2: { texto: 'Avisar os pais', ordem: 2 } } } } },
   } },
+  diligencias: { i1: { titulo: 'Vacinação nas escolas', pct_responsavel: 10, aberta: true, em: 1, ia: { texto: 'Veio assim', em: 1 } } },
 }
 const r = await fetch(`http://localhost:9000/${ORG}.json?ns=${ns}`, { method: 'PUT', headers: { Authorization: 'Bearer owner' }, body: JSON.stringify(seed) })
 if (!r.ok) { console.log('ERRO ao montar o banco de teste', r.status); process.exit(1) }
@@ -42,6 +43,14 @@ await caso('etapa com campo estranho', 'ana', (d) => update(ref(d, IT), { 'etapa
 await caso('Ana põe etapa nova', 'ana', (d) => update(ref(d, IT), { 'etapas/cartoes/c1/etapas/e3': { texto: 'Somar a cobertura', ordem: 3 } }), true)
 await caso('Ana desfaz uma etapa', 'ana', (d) => update(ref(d, IT), { [`${ET}/feito`]: null, progresso: 33 }), true)
 await caso('estado da IA que não existe', 'ana', (d) => update(ref(d, IT), { 'etapas/ia/estado': 'qualquer' }), false)
+// dono 24/12 13h59: "tudo que for usado com IA, se quiser ser alterado, tem que editar"
+await caso('Ana muda o texto da etapa', 'ana', (d) => update(ref(d, IT), { [`${ET}/texto`]: 'Receber as 4.200 doses', atualizado_em: 5 }), true)
+await caso('Ana muda o nome do cartão', 'ana', (d) => update(ref(d, IT), { 'etapas/cartoes/c1/titulo': 'Antes de começar', atualizado_em: 6 }), true)
+await caso('Zé (fora do item) muda o texto da etapa', 'ze', (d) => update(ref(d, IT), { [`${ET}/texto`]: 'Outra coisa' }), false)
+const DIL = `${ORG}/diligencias/i1`, avaliacao = { texto: 'Do meu jeito', original: 'Veio assim', em: 1, editado: { por: 'ana', nome: 'Ana', em: 7 } }
+await caso('Ana (chefe) muda a avaliação da diligência', 'ana', (d) => update(ref(d, DIL), { ia: avaliacao }), true)
+await caso('Pedro (equipe) muda a avaliação da diligência', 'pedro', (d) => update(ref(d, DIL), { ia: { ...avaliacao, texto: 'x' } }), false)
+await caso('Ana (chefe) apaga a avaliação', 'ana', (d) => update(ref(d, DIL), { ia: null }), true)
 // dono 23/12 21h57: "somente ele, o chefe, pode criar, tem essa autoridade de encerrar"
 const fecha = (uid) => (d) => update(ref(d, IT), { status: 'resolvido', fechamento: { uid, nome: uid, em: 3, texto: 'Vacinação concluída' } })
 await caso('Pedro (equipe) encerra o projeto', 'pedro', fecha('pedro'), false)

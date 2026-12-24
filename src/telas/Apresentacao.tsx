@@ -4,13 +4,14 @@ import { auth, db, INST } from '../lib/firebase'
 import { Icone } from '../icones'
 import { pedirSenha } from './PedirSenha'
 import type { Analise } from './AnaliseIA'
-import { criarItem, criarReuniao } from '../lib/dados'
+import { criarItem, criarReuniao, type Editado } from '../lib/dados'
 import { useEquipe } from '../lib/equipeAtual'
 import { doCampo, paraCampo, podeMarcar, type Membro } from '../lib/modelo'
 import { marcarFeitas } from '../lib/voltaAnalise'
 import { estiloCabe, maximoDaTela, medirCabe } from './CabeNaTela'
 import { atributos, fazerDiferente, type Visual } from '../lib/diferente'
 import { FazerDiferente } from './FazerDiferente'
+import { CAMPOS_ANALISE, CAMPOS_REUNIAO, JanelaEditar, revisadoPor, type CampoEd } from './EditarIA'
 import { ApresViva, BotaoLayoutApres, fatiar, useVistaApres, type Quadro } from './inicio/ApresViva'
 import './apresentacao.css'
 
@@ -28,6 +29,8 @@ export type Apresentacao = {
   enviados?: { acao: string; tecnico: string; para: string; prazo: number; item?: string }[]
   /** dono 21/12: próxima reunião já marcada na aprovação */
   proxima?: { quando: number; id?: string }
+  /** dono 24/12: a apresentação salva também se edita; o que veio primeiro fica guardado para voltar */
+  editado?: Editado; original?: Pick<Apresentacao, 'analise' | 'reuniao' | 'telas' | 'enviados'>
 }
 
 const lista = <T,>(v: T[] | Record<string, T> | string | undefined): T[] => (Array.isArray(v) ? v : typeof v === 'string' ? (v.trim() ? [v as unknown as T] : []) : v && typeof v === 'object' ? Object.values(v) : [])
@@ -297,10 +300,33 @@ export function BriefingApresentacao({ a: a0, r: r0, quadro, escopo, nome, ir }:
   )
 }
 
+/** O que aparece nas telas da apresentação, para editar depois de salva (só o que é mostrado; "O que cobrar" da análise não entra). */
+const CAMPOS_SALVA: CampoEd[] = [
+  ...CAMPOS_ANALISE.filter((c) => !['melhorar', 'cobrar'].includes(c.k)).map((c) => ({ ...c, k: 'analise.' + c.k })),
+  ...CAMPOS_REUNIAO.map((c) => ({ ...c, k: 'reuniao.' + c.k })),
+]
+/** Junta o que o chefe mudou: tela que ganhou texto entra, tela que ficou vazia sai, e a que ele já tinha tirado continua fora. */
+export function comEdicao(x: Apresentacao, novo: { analise: Partial<Apresentacao['analise']>; reuniao: Omit<Partial<Reuniao>, 'acoes'> & { acoes?: (NonNullable<Reuniao['acoes']>[number] & { _de?: string })[] } }, quem: Editado): Apresentacao {
+  const acoes = lista(novo.reuniao.acoes)
+  // o comando que já saiu continua marcado "enviado" na linha dele, mesmo com o texto da linha mudado
+  const enviados = x.enviados && lista(x.enviados).map((e) => { const n = acoes.find((y) => y._de === e.tecnico + '|' + e.acao); return n ? { ...e, acao: n.acao, tecnico: n.tecnico } : e })
+  const analise = { ...x.analise, ...novo.analise }, reuniao = { ...x.reuniao, ...novo.reuniao, acoes: acoes.map(({ _de, ...y }) => y) } as Reuniao
+  const antes = roteiro(x.analise, x.reuniao).filter((t) => t.ok).map((t) => t.id), usadas = x.telas?.length ? x.telas : antes
+  const telas = roteiro(analise, reuniao).filter((t) => t.ok && (usadas.includes(t.id) || !antes.includes(t.id))).map((t) => t.id)
+  return { ...x, analise, reuniao, telas, enviados, editado: quem, original: x.original ?? { analise: x.analise, reuniao: x.reuniao, telas: usadas, enviados: x.enviados } }
+}
+const semEdicao = ({ editado: _e, original, ...x }: Apresentacao): Apresentacao => ({ ...x, ...original })
+async function regravar({ id, ...d }: Apresentacao) {
+  const uid = auth.currentUser?.uid
+  if (!uid) throw new Error('Entre de novo para salvar.')
+  await set(ref(db, `${base(uid)}/${id}`), JSON.parse(JSON.stringify(d)))
+}
+
 /** Tela "Apresentações salvas" (#apresentacoes). */
 export function ApresentacoesSalvas({ ir }: { ir: (h: string) => void }) {
   const l = useApresentacoes()
-  const [aberta, setAberta] = useState<Apresentacao | null>(null)
+  const [aberta, setAberta] = useState<Apresentacao | null>(null), [ed, setEd] = useState<Apresentacao | null>(null)
+  const { eu } = useEquipe()
   // dono 21/12 escolheu o Modelo C (mini telas) entre os 3 modelos
   // apagar revisado com o dono 21/12: só a própria pessoa apaga a sua (regra do banco libera só o próprio uid) e com a senha de 6 dígitos
   const apagar = async (x: Apresentacao) => {
@@ -328,12 +354,17 @@ export function ApresentacoesSalvas({ ir }: { ir: (h: string) => void }) {
                     {n0 && <span className="apx-mini-n"><b>{n0.valor}</b><small>{n0.indicador}</small></span>}
                     <span className="apx-mini-play"><Icone n="play" t={22} /></span>
                   </button>
-                  <div className="apx-mini-pe"><span><Icone n="relogio" t={14} />Criada em {dataHora(x.em)}{lista(x.enviados).length ? ` · ${lista(x.enviados).length} comandos enviados` : ''}</span><button onClick={() => void apagar(x)} aria-label="Apagar"><Icone n="lixo" t={15} /></button></div>
+                  <div className="apx-mini-pe"><span><Icone n="relogio" t={14} />Criada em {dataHora(x.em)}{lista(x.enviados).length ? ` · ${lista(x.enviados).length} comandos enviados` : ''}{x.editado ? <em title={revisadoPor(x.editado)}> · revisada</em> : null}</span>
+                    <div className="apx-mini-bts"><button className="ed" onClick={() => setEd(x)} aria-label={`Editar ${x.nome}`}><Icone n="lapis" t={15} />Editar</button><button onClick={() => void apagar(x)} aria-label="Apagar"><Icone n="lixo" t={15} /></button></div></div>
                 </article>
               )
             })}
           </div>
       )}
+      {ed && <JanelaEditar key={ed.id} titulo="Editar a apresentação" sub={`${ed.nome}, ${dataHora(ed.em)}`} campos={CAMPOS_SALVA} editado={ed.editado}
+        dados={{ analise: ed.analise, reuniao: { ...ed.reuniao, acoes: lista(ed.reuniao.acoes).map((y) => ({ ...y, _de: y.tecnico + '|' + y.acao })) } }}
+        salvar={(d) => regravar(comEdicao(ed, d as Parameters<typeof comEdicao>[1], { por: auth.currentUser?.uid ?? '', nome: eu?.nome ?? auth.currentUser?.displayName ?? 'você', em: Date.now() }))}
+        original={() => regravar(semEdicao(ed))} fechar={() => setEd(null)} />}
       {aberta && <MostrarApresentacao d={aberta} fechar={() => setAberta(null)} />}
     </div>
   )

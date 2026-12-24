@@ -18,6 +18,9 @@ export type PEtapas = {
   refazerIA: () => void
   adicionar: (cartao: string, texto: string) => void
   apagar: (e: EtapaV) => void
+  /** dono 24/12: o texto da etapa e o nome do cartão também se mudam em "Ajustar etapas" */
+  mudarTexto: (e: EtapaV, texto: string) => void
+  mudarCartao: (cartao: string, titulo: string) => void
 }
 
 const hora = (t: number) => new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Maceio' })
@@ -146,6 +149,15 @@ function NovaEtapa({ cartao, adicionar, rotulo = 'Adicionar etapa' }: { cartao: 
   )
 }
 
+/** Texto que se muda ali mesmo: vale ao sair do campo ou no Enter; Esc desfaz. */
+function Mudavel({ valor, rotulo, max, mudar }: { valor: string; rotulo: string; max: number; mudar: (t: string) => void }) {
+  const [t, setT] = useState(valor), desfez = useRef(false)
+  useEffect(() => setT(valor), [valor])
+  const sair = () => { if (desfez.current || !t.trim()) { desfez.current = false; setT(valor) } else if (t.trim() !== valor) mudar(t.trim()) }
+  return <input className="eta-edita" value={t} maxLength={max} aria-label={rotulo} onChange={(e) => setT(e.target.value)} onBlur={sair}
+    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } if (e.key === 'Escape') { e.stopPropagation(); desfez.current = true; e.currentTarget.blur() } }} />
+}
+
 /** Botão "Ajustar etapas" (só quem pode editar). */
 function Ajustar({ on, mudar }: { on: boolean; mudar: (v: boolean) => void }) {
   return <button type="button" className={'et-ajustar' + (on ? ' on' : '')} aria-pressed={on} onClick={() => mudar(!on)}>{on ? 'Pronto' : 'Ajustar etapas'}</button>
@@ -183,7 +195,7 @@ export function EtapasCartoes(p: PEtapas) {
       <div className="eta-pilha">
         {cs.map((cv) => (
           <article key={cv.id} className={'eta-cartao' + (cv.feitas === cv.etapas.length && cv.etapas.length ? ' completo' : '')} style={{ '--p': pctCartao(cv) } as CSSProperties}>
-            <header><h3>{cv.titulo}</h3><span className="eta-n">{cv.feitas}/{cv.etapas.length}</span><i className="eta-barra" aria-hidden="true" /></header>
+            <header>{ajuste ? <Mudavel valor={cv.titulo} rotulo={`Nome do cartão ${cv.titulo}`} max={80} mudar={(t) => p.mudarCartao(cv.id, t)} /> : <h3>{cv.titulo}</h3>}<span className="eta-n">{cv.feitas}/{cv.etapas.length}</span><i className="eta-barra" aria-hidden="true" /></header>
             <ul>
               {cv.etapas.map((e) => {
                 const aqui = aberta === e.id
@@ -191,7 +203,8 @@ export function EtapasCartoes(p: PEtapas) {
                   <li key={e.id} className={(e.feito ? 'feita' : '') + (aqui ? ' aberta' : '')}>
                     <div className="eta-linha">
                       {e.feito ? <span className="et-ok" aria-hidden="true"><IcCheck /></span> : <span className="et-trava" aria-hidden="true" />}
-                      {!e.feito && p.podeMarcar && !ajuste
+                      {ajuste && !e.feito ? <Mudavel valor={e.texto} rotulo={`Texto da etapa ${e.n}`} max={200} mudar={(t) => p.mudarTexto(e, t)} />
+                        : !e.feito && p.podeMarcar && !ajuste
                         ? <button type="button" className="eta-txt" aria-expanded={aqui} onClick={() => setAberta(aqui ? '' : e.id)}><span>{e.texto}</span><small>{aqui ? 'Escreva uma frase ou mande uma foto' : 'Toque quando estiver feita'}</small></button>
                         : <span className="eta-txt"><span>{e.texto}</span>{!e.feito && <small>Ainda não foi feita</small>}</span>}
                       {e.feito && p.podeEditar && !ajuste && <DoisToques rotulo={`Desfazer a etapa ${e.texto}`} conf="Desfazer?" acao={() => p.desfazer(e)} />}

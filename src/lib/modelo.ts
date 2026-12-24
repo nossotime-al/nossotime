@@ -202,7 +202,7 @@ export const rotuloRadar = (m: Pick<Membro, 'tipo' | 'nome'> & { prefeito?: bool
   `${m.prefeito && m.tipo === 'secretario' ? cargoChefe() : nomeTipo(m.tipo)} ${(m.nome || '').trim().split(/\s+/)[0]}`
 export const noRadar = (i: Item) => !['resolvido', 'rejeitado', 'cancelado'].includes(i.status) && Object.keys(i.radar ?? {}).length > 0
 /** B2-27: diligência de auditoria (só o chefe vê): o responsável marcou menos do que os participantes declararam. */
-export type Diligencia = { titulo: string; criador: string; responsavel: string; responsavel_nome: string; pct_responsavel: number; partes: Record<string, { nome: string; pct: number }>; em: number; aberta: boolean; encerrada_por?: string; encerrada_em?: number; /** avaliação inicial da IA (Gemini), só auxílio */ ia?: { texto: string; em: number; modelo?: string } }
+export type Diligencia = { titulo: string; criador: string; responsavel: string; responsavel_nome: string; pct_responsavel: number; partes: Record<string, { nome: string; pct: number }>; em: number; aberta: boolean; encerrada_por?: string; encerrada_em?: number; /** avaliação inicial da IA (Gemini), só auxílio */ ia?: { texto: string; em: number; modelo?: string; por?: string; /** dono 24/12: o chefe mudou o texto; o original fica guardado */ original?: string; editado?: { por: string; nome: string; em: number } } }
 export const doChefe = (i: Item, uid?: string) => i.tipo === 'comando' || i.formato !== 'simples' || Boolean(uid && i.monitores?.[uid])
 /** Dono 23/12 16h49: monitoramento e obra moram na Central; o painel, a lista e os cartões de quem tem Central contam só comandos. */
 export const monitorado = (i: Pick<Item, 'formato'>) => i.formato !== 'simples'

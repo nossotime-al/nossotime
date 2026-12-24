@@ -2868,5 +2868,18 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
     && usa('telas/ComandoVoz.tsx', /escrever/) && usa('telas/LeituraDado.tsx', /meta: ir && <MetaDaLinha /) && /pedirCobranca/.test(telas))
 }
 
+// 24/12 13h59 (dono): "Não é o que ele escrever é lei, eu tenho que revisar antes. Se eu quiser acrescentar ou mudar ou apagar, tem que
+// ter essa opção." Tudo que o Nosso Time escreve se edita, e o "Ajustar o conteúdo" da apresentação continua onde estava.
+{
+  const an = ler('src/telas/AnaliseIA.tsx'), ed = ler('src/telas/EditarIA.tsx'), ap = ler('src/telas/Apresentacao.tsx'), ia = ler('functions/ia.js')
+  trava('Editar: análise do time e resumo da reunião têm Editar na janela e nos layouts em cena, com senha para apagar',
+    (an.match(/\{podeEditar && <button[^\n]*setEditando\(aba\)[^\n]*Editar<\/button>\}/g) ?? []).length === 2 && /<JanelaEditar /.test(an) && /const apagarEd = async \(\) => \{\s*if \(!await pedirSenha\(/.test(an))
+  trava('Editar: apresentação se ajusta antes de aprovar e também depois de salva', /'Ajustar o conteúdo'/.test(ap) && /onClick=\{\(\) => setEd\(x\)\}[^\n]*Editar<\/button>/.test(ap) && /titulo="Editar a apresentação"/.test(ap))
+  trava('Editar: respostas do painel, da Central, do dado e a avaliação da diligência', ['banco/ia', 'CentralArvore', 'LeituraDado', 'ItemTela'].every((f) => /<TextoEditavel /.test(ler(`src/telas/${f}.tsx`))) && /Voltar ao original/.test(ed) && /Apagar mesmo\?/.test(ed))
+  const et = ler('src/telas/Etapas.tsx')
+  trava('Editar: texto da etapa e nome do cartão mudam em Ajustar etapas', /ajuste && !e\.feito \? <Mudavel/.test(et) && /ajuste \? <Mudavel valor=\{cv\.titulo\}/.test(et))
+  trava('Editar: o servidor atende, confere quem pode e guarda o original', /if \(tipo === 'editar'[^\n]*\) \{\s*if \(!\(await podeDados\(/.test(ia) && /pedidos: \['pergunta', 'editar'\]/.test(ia) && /original: atual\.original \|\| pegar/.test(ler('functions/editar.js')) && /testar-editar\.js/.test(ler('.github/workflows/central-robos.yml')))
+}
+
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')
