@@ -62,7 +62,7 @@ export function PainelRaioxBairro({ mortes, moradores, estrutura, central, ir }:
           </ul>
           <div className="rb-bts">
             <button type="button" className="dp-bt rb-pr" onClick={comando}>Criar comando</button>
-            {central && <LevarParaCentral key={b.chave} fonte={{ id: 'raioxbairro', nome: `Bairro ${b.nome}` }} resumo={b.motivo} origem="Raio-X do bairro" ir={ir} />}
+            {central && <LevarParaCentral key={b.chave} meta={{ nome: `Mortes violentas no bairro ${b.nome}`, valor: b.mortes, sentido: 'descer' }} fonte={{ id: 'raioxbairro', nome: `Bairro ${b.nome}` }} resumo={b.motivo} origem="Raio-X do bairro" ir={ir} />}
           </div>
         </div>
       </div>
