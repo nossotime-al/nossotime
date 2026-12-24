@@ -48,7 +48,7 @@ export function InspecaoResumo({ premium }: { premium?: boolean }) {
   const verPessimos = () => ver('Ambientes péssimos', comPessimo, undefined, (c) => c.situacao === 'Péssimo')
   const totalPess = ranking.reduce((n, x) => n + x.pess, 0)
   return (
-    <section className="bloco do-campo">
+    <section className="bloco no-estilo">
       <h2>Time em Campo · Inspeção {w.das}</h2>
       <div className="kpis">
         <a className="kpi azul" {...toque(() => ver(`Ranking: ${w.plural}`, doRanking))}><span>{w.Plural} inspecionad{w.area === 'infraestrutura' ? 'os' : 'as'}</span><b>{ultima.size}</b></a>

@@ -1,0 +1,415 @@
+/*
+ * Os cartões do banco por dentro, em cada estilo. Começou nos do Time em Campo (dono 24/12 11h56: "o cartão tem que ser correspondente ao
+ * layout escolhido: Órbita, Mural...") e vale para todos (dono 24/12 13h53: "tudo que tiver no banco vai ser correspondente ao layout").
+ * --tt é a cor da situação daquela linha ou daquele número. No Cockpit e no celular o cartão é o de sempre.
+ * Só variáveis de cor, para as Cores do app valerem.
+ */
+@media (min-width:700px) {
+  /* o que vale nos sete: letra do estilo, cor da situação em tudo, nada apagado */
+  html[data-estilo=novo][data-estilo] .no-estilo :is(.bk-num, .fx-num, .kpi, .bk-cmp > div, .bk-li, .bk-ce-l, .bk-barras, .bk-semaf i, .bk-mapa i, .bk-anel, .bk-botao, .bk-calor, .bk-semana button, .bk-relogio, .bk-destaque) { --tt:var(--acento) }
+  html[data-estilo=novo][data-estilo] .no-estilo :is(.verm, .vermelho):is(.verm, .vermelho) { --tt:var(--alerta) }
+  html[data-estilo=novo][data-estilo] .no-estilo :is(.ouro, .laranja):is(.ouro, .laranja) { --tt:var(--ouro) }
+  html[data-estilo=novo][data-estilo] .no-estilo :is(.verde, .sobe, .verde-escuro):is(.verde, .sobe, .verde-escuro) { --tt:var(--ok) }
+  html[data-estilo=novo][data-estilo] .no-estilo .cai.cai { --tt:var(--alerta) }
+  html[data-estilo=novo][data-estilo] .no-estilo .tc-faixa { --tt:var(--fc) }
+  html[data-estilo=novo]:root .mesa .peca:not(.peca-max) > .peca-corpo .no-estilo h2, html[data-estilo=novo]:root .peca-max .no-estilo h2, html[data-estilo=novo]:root .peca:has(.no-estilo) > .peca-nome { font-family:inherit !important; font-size:21px !important; letter-spacing:-.025em; line-height:1.2 }
+  html[data-estilo=novo][data-estilo] .no-estilo .tc-topo h2 { display:none }
+  html[data-estilo=novo][data-estilo] .no-estilo .tc-topo span { font-size:15px; opacity:1; color:color-mix(in srgb, var(--suave) 55%, var(--texto)) }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-corpo { gap:13px }
+  html[data-estilo=novo][data-estilo] .no-estilo :is(.bk-nums, .fx-nums, .kpis, .bk-cmp) { gap:14px; margin:0; grid-template-columns:repeat(auto-fit, minmax(96px, 1fr)) !important }
+  html[data-estilo=novo][data-estilo] .no-estilo :is(.bk-num, .fx-num, .kpi, .bk-cmp > div) { display:flex; flex-direction:column; gap:5px; min-width:0; padding:0; border:0; border-radius:0; background:none; box-shadow:none; text-align:left; align-items:flex-start; justify-content:flex-start }
+  html[data-estilo=novo][data-estilo] .no-estilo :is(.bk-num, .fx-num, .kpi, .bk-cmp > div) b { order:-1; margin:0; font-size:42px; font-weight:700; line-height:1; letter-spacing:-.045em; color:var(--tt); font-variant-numeric:tabular-nums }
+  html[data-estilo=novo][data-estilo] .no-estilo :is(.bk-num, .fx-num, .kpi, .bk-cmp > div) span { font-size:14px; line-height:1.2; font-weight:550; color:color-mix(in srgb, var(--suave) 40%, var(--texto)) }
+  html[data-estilo=novo][data-estilo] .no-estilo :is(.bk-lista, .fx-lin, .bk-ce) { display:flex; flex-direction:column; gap:6px }
+  html[data-estilo=novo][data-estilo] .no-estilo :is(.bk-li, .fx-l, .tc-faixa, .bk-ce-l) { position:relative; opacity:1; display:flex; align-items:center; gap:12px; width:100%; min-height:42px; margin:0; padding:4px 14px; border:0; border-radius:0; background:none; box-shadow:none; color:var(--texto) }
+  html[data-estilo=novo][data-estilo] .no-estilo :is(.bk-li, .fx-l, .tc-faixa, .bk-ce-l) b { font-size:16px; font-weight:650; letter-spacing:-.012em; line-height:1.25 }
+  html[data-estilo=novo][data-estilo] .no-estilo :is(.bk-li small, .fx-l small, .tc-faixa em) { font-size:13px; line-height:1.3; font-weight:500; opacity:1; color:color-mix(in srgb, var(--suave) 55%, var(--texto)) }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-li > em { font-size:14.5px; font-weight:700; color:var(--tt) }
+  html[data-estilo=novo][data-estilo] .no-estilo :is(.bk-li > i, .fx-l > em) { position:absolute; margin:0; min-height:0; width:auto; height:auto; border-radius:0; background:var(--tt) !important }
+  html[data-estilo=novo][data-estilo] .no-estilo .tc-faixa { flex-direction:column; align-items:stretch; justify-content:center; gap:3px }
+  html[data-estilo=novo][data-estilo] .no-estilo .tc-barra i { background:var(--alerta) }
+  html[data-estilo=novo][data-estilo] .no-estilo :is(.bk-mais, .tc-ver, .bk-ia-b, .bk-virar, .bk-ce-ok) { margin-top:0; min-height:44px; padding:8px 16px; border:0; background:none; color:var(--texto); font-size:15px; font-weight:650; box-shadow:inset 0 0 0 1.5px var(--en-borda) }
+  html[data-estilo=novo][data-estilo] .no-estilo :is(.bk-mais, .tc-ver, .bk-ia-b, .bk-virar, .bk-ce-ok):hover { background:color-mix(in srgb, var(--texto) 9%, transparent) }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-semaf { height:auto; gap:10px }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-semaf i { display:flex; align-items:center; justify-content:flex-start; min-width:44px; height:48px; border-radius:0; background:none; color:var(--tt); font-size:34px; font-weight:700; line-height:1; letter-spacing:-.04em }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-barras { height:178px; gap:10px; padding-top:28px }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-barras i { background:var(--tt); border-radius:0 }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-barras i span { top:-26px; font-size:19px; font-weight:700; letter-spacing:-.03em; color:var(--texto) }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-barras small { font-size:12px; color:color-mix(in srgb, var(--suave) 40%, var(--texto)) }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-mapa { height:210px; border-radius:var(--f-raio, 14px); background:linear-gradient(color-mix(in srgb, var(--acento) 26%, transparent) 1.5px, transparent 1.5px) 0 0/100% 42px, linear-gradient(90deg, color-mix(in srgb, var(--acento) 26%, transparent) 1.5px, transparent 1.5px) 0 0/42px 100%, color-mix(in srgb, var(--acento) 17%, var(--chao)) }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-mapa i { width:20px; height:20px; margin:-10px; border:3px solid var(--chao); background:var(--tt); box-shadow:0 0 18px 2px var(--tt) }
+  html[data-estilo=novo][data-estilo] .no-estilo :is(.bk-vazio, .bk-dica, .dica) { font-size:15px; opacity:1; color:color-mix(in srgb, var(--suave) 40%, var(--texto)) }
+  html[data-estilo=novo][data-estilo] .no-estilo :is(.fx-nums, .kpis) { margin-bottom:13px }
+  html[data-estilo=novo][data-estilo] .no-estilo :is(.bk-num, .fx-num, .kpi, .bk-cmp > div) span { overflow-wrap:break-word }
+  html[data-estilo=novo][data-estilo] .no-estilo h3 { margin:4px 0 2px }
+  html[data-estilo=novo][data-estilo] .no-estilo .tabela { border-collapse:separate; border-spacing:0 3px; font-size:13.5px }
+  html[data-estilo=novo][data-estilo] .no-estilo .tabela th { border:0; padding:0 9px; font-size:13px; font-weight:600; color:color-mix(in srgb, var(--suave) 55%, var(--texto)) }
+  html[data-estilo=novo][data-estilo] .no-estilo .tabela td { border:0; padding:4px 9px; line-height:1.25; font-weight:600; background:none }
+  html[data-estilo=novo][data-estilo] .no-estilo .tabela .sub { font-size:12.5px; font-weight:500; color:color-mix(in srgb, var(--suave) 55%, var(--texto)) }
+  html[data-estilo=novo][data-estilo] .no-estilo [data-t=verm] { --tt:var(--alerta) }
+  html[data-estilo=novo][data-estilo] .no-estilo [data-t=ouro] { --tt:var(--ouro) }
+  html[data-estilo=novo][data-estilo] .no-estilo [data-t=verde] { --tt:var(--ok) }
+
+  /* os outros desenhos do banco: anel, barra de meta, calor, semana, relógio, destaque, fotos, comparação e botões */
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-ia-tag { background:var(--acento); color:var(--chao); font-size:12px }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-selo { background:var(--ouro); color:var(--chao); box-shadow:none; font-size:12px }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-seta.sobe { color:var(--ok) }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-seta.cai { color:var(--alerta) }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-ce-l > :is(button:first-child, div) { padding:4px 0; gap:5px; background:none }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-ce-l { padding-block:5px }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-ce-t em { font-size:14.5px; color:var(--tt) }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-ce-l small { font-size:13px; color:color-mix(in srgb, var(--suave) 55%, var(--texto)) }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-ce-l > .bk-ce-ok { flex:none; min-height:40px; padding:6px 14px; font-size:14px }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-anel { width:100%; height:auto; margin:0; padding:0; border-radius:0; background:none; display:flex; flex-direction:column; align-items:flex-start; gap:4px }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-anel::before { order:3; position:static; inset:auto; box-sizing:border-box; display:block; width:100%; height:14px; margin-top:8px; border-radius:0; background:linear-gradient(90deg, var(--tt) calc(var(--p) * 1%), color-mix(in srgb, var(--texto) 13%, transparent) 0) }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-anel b { font-size:64px; font-weight:700; line-height:.95; letter-spacing:-.055em; color:var(--tt) }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-anel small { max-width:none; font-size:15px; font-weight:550; text-align:left; color:color-mix(in srgb, var(--suave) 40%, var(--texto)) }
+  html[data-estilo=novo][data-estilo] .no-estilo :is(.bk-meta > div, .bk-ce-p) { height:10px; border-radius:0; background:color-mix(in srgb, var(--texto) 13%, transparent) }
+  html[data-estilo=novo][data-estilo] .no-estilo :is(.bk-meta > div, .bk-ce-p) i { border-radius:0; background:var(--tt) }
+  html[data-estilo=novo][data-estilo] .no-estilo :is(.bk-meta > div, .bk-ce-p) u { top:-4px; bottom:-4px; height:auto; width:3px; opacity:1; background:var(--texto) }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-meta { display:flex; flex-direction:column-reverse; gap:8px; margin:0 0 6px }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-meta p { margin:0; font-size:14.5px; font-weight:550; color:color-mix(in srgb, var(--suave) 40%, var(--texto)) }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-meta p b { margin-right:4px; font-size:34px; font-weight:700; letter-spacing:-.04em; color:var(--tt) }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-calor { gap:4px; font-size:12.5px; align-items:center; color:color-mix(in srgb, var(--suave) 40%, var(--texto)) }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-calor small { font-size:12.5px }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-calor i { height:20px; border-radius:0; background:var(--tt) }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-fotos figure { border-radius:0; box-shadow:none }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-fotos figcaption { left:0; bottom:0; padding:5px 11px; border-radius:0; font-size:13px; letter-spacing:.03em; background:var(--chao); color:var(--texto) }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-destaque { gap:16px }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-destaque > i { width:74px; height:74px; border-radius:0; background:var(--tt); color:var(--chao); font-size:26px; font-weight:700 }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-destaque p > b { font-size:25px; font-weight:700; letter-spacing:-.03em; line-height:1.1 }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-destaque small { font-size:14.5px; color:color-mix(in srgb, var(--suave) 40%, var(--texto)) }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-relogio { position:relative; align-items:flex-start; text-align:left; gap:5px; padding:0; background:none; box-shadow:none; border-radius:0 }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-relogio b { font-size:58px; font-weight:700; line-height:1; letter-spacing:-.055em; color:var(--tt) }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-relogio span { font-size:18px; font-weight:650 }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-relogio small { font-size:14.5px; color:color-mix(in srgb, var(--suave) 40%, var(--texto)) }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-semana { gap:6px }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-semana :is(small, em) { font-size:12.5px; color:color-mix(in srgb, var(--suave) 40%, var(--texto)) }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-semana .hoje small { color:var(--ouro); font-weight:700 }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-semana button { min-height:46px; padding:5px 7px; border:0; border-radius:0; background:color-mix(in srgb, var(--tt) 24%, var(--chao)); color:var(--texto); font-size:12.5px; line-height:1.2; font-weight:600; white-space:normal; box-shadow:none }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-frase { margin:0; font-size:18px; line-height:1.4; font-weight:550; letter-spacing:-.012em }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-regr { border:0; padding:0; font-size:14.5px; color:color-mix(in srgb, var(--suave) 40%, var(--texto)) }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-mini { height:46px }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-mini polyline { stroke:var(--ok); stroke-width:3.5; stroke-linejoin:round }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-link { justify-content:flex-start; text-align:left; padding:0; background:none; box-shadow:none; font-size:15px; color:var(--texto); text-decoration:underline; text-underline-offset:5px; text-decoration-color:var(--acento) }
+  html[data-estilo=novo][data-estilo] .no-estilo :is(.bk-sel, .bk-metasel select) { min-height:44px; font-size:15px; border:0; border-radius:var(--f-raio, 12px); box-shadow:inset 0 0 0 1.5px var(--en-borda) }
+  html[data-estilo=novo][data-estilo] .no-estilo :is(.bk-ia-r, .bk-vai, .bk-pre) { border-radius:var(--f-raio, 12px); font-size:15px; background:color-mix(in srgb, var(--texto) 6%, transparent) }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-ia { align-items:stretch }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-ia-b { --tt:var(--acento); display:flex; align-self:stretch; justify-content:flex-start; color:var(--texto) }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-ia-b em { padding:3px 9px; border-radius:var(--f-raio, 6px); background:var(--acento); color:var(--chao); font-size:12.5px }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-botao { position:relative; min-height:62px; gap:14px; padding:12px 18px; border:0; border-radius:0; background:none; box-shadow:none; color:var(--texto); font-size:18px; font-weight:650; letter-spacing:-.015em; text-shadow:none }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-botao > i { width:34px; height:34px; border-radius:0; background:none; color:var(--tt); font-size:22px; font-weight:700 }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-botao:hover { background-color:color-mix(in srgb, var(--texto) 9%, transparent) }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-barras:has(> :nth-child(9)) { gap:3px; height:130px; padding-top:22px }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-barras:has(> :nth-child(9)) i span { top:-18px; left:-9px; right:-9px; font-size:13px; letter-spacing:0; text-align:center; color:var(--texto) }
+  html[data-estilo=novo][data-estilo] .no-estilo [data-n=g][data-n] b { font-size:28px; letter-spacing:-.04em; white-space:nowrap }
+  html[data-estilo=novo][data-estilo] .no-estilo :is(.bk-num, .fx-num, .kpi, .bk-cmp > div) small { font-size:13px; font-weight:550; color:inherit }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-botao { justify-content:flex-start; text-align:left }
+  html[data-estilo=novo][data-estilo] .no-estilo :is(.bk-regr, .bk-virar, .bk-mini) { margin-top:13px }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-fotos figure img { width:100%; height:100%; max-height:none; object-fit:cover }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-barras:not(:has(> :nth-child(3))) > div { max-width:150px }
+  html[data-estilo=novo][data-estilo] .no-estilo .bk-barras i span { white-space:nowrap }
+
+  /* Nascente: cada número e cada linha com a fita acesa da situação */
+  html[data-cara=nascente][data-estilo] .no-estilo :is(.bk-num, .fx-num, .kpi, .bk-cmp > div) { padding-bottom:13px; position:relative }
+  html[data-cara=nascente][data-estilo] .no-estilo :is(.bk-num, .fx-num, .kpi, .bk-cmp > div)::after { content:''; position:absolute; left:0; right:0; bottom:0; height:6px; border-radius:9px; background:var(--tt); box-shadow:0 0 16px var(--tt) }
+  html[data-cara=nascente][data-estilo] .no-estilo :is(.bk-li, .fx-l, .tc-faixa, .bk-ce-l) { overflow:hidden; border-radius:12px; padding-left:24px; background:color-mix(in srgb, var(--texto) 6%, transparent) }
+  html[data-cara=nascente][data-estilo] .no-estilo :is(.bk-li > i, .fx-l > em) { left:0; top:0; bottom:0; width:8px; box-shadow:0 0 18px 1px var(--tt) }
+  html[data-cara=nascente][data-estilo] .no-estilo :is(.tc-faixa, .bk-ce-l) { box-shadow:inset 8px 0 0 var(--tt) }
+  html[data-cara=nascente][data-estilo] .no-estilo :is(.bk-mais, .tc-ver, .bk-ia-b, .bk-virar, .bk-ce-ok) { border-radius:13px }
+  html[data-cara=nascente][data-estilo] .no-estilo .bk-semaf i { position:relative; height:58px; align-items:flex-start }
+  html[data-cara=nascente][data-estilo] .no-estilo .bk-semaf i::after { content:''; position:absolute; left:0; right:0; bottom:0; height:12px; border-radius:9px; background:var(--tt); box-shadow:0 0 18px var(--tt) }
+  html[data-cara=nascente][data-estilo] .no-estilo .bk-barras i { border-radius:9px 9px 3px 3px; box-shadow:0 0 20px color-mix(in srgb, var(--tt) 45%, transparent); background:linear-gradient(var(--tt), color-mix(in srgb, var(--tt) 38%, transparent)) }
+  html[data-cara=nascente][data-estilo] .no-estilo tr[data-t] td { background:color-mix(in srgb, var(--texto) 6%, transparent) }
+  html[data-cara=nascente][data-estilo] .no-estilo tr[data-t] td:first-child { border-radius:10px 0 0 10px; padding-left:18px; box-shadow:inset 8px 0 0 var(--tt) }
+  html[data-cara=nascente][data-estilo] .no-estilo tr[data-t] td:last-child { border-radius:0 10px 10px 0 }
+  html[data-cara=nascente][data-estilo] .no-estilo .bk-anel::before { border-radius:9px }
+  html[data-cara=nascente][data-estilo] .no-estilo :is(.bk-meta > div, .bk-ce-p) { border-radius:9px }
+  html[data-cara=nascente][data-estilo] .no-estilo :is(.bk-meta > div, .bk-ce-p) i { border-radius:9px }
+  html[data-cara=nascente][data-estilo] .no-estilo .bk-anel::before { box-shadow:0 0 16px color-mix(in srgb, var(--tt) 45%, transparent) }
+  html[data-cara=nascente][data-estilo] .no-estilo :is(.bk-meta > div, .bk-ce-p) i { box-shadow:0 0 14px var(--tt) }
+  html[data-cara=nascente][data-estilo] .no-estilo .bk-calor i { border-radius:6px }
+  html[data-cara=nascente][data-estilo] .no-estilo .bk-fotos figure { border-radius:14px }
+  html[data-cara=nascente][data-estilo] .no-estilo .bk-fotos figcaption { border-radius:0 12px 0 0 }
+  html[data-cara=nascente][data-estilo] .no-estilo .bk-destaque > i { border-radius:18px; box-shadow:0 0 26px color-mix(in srgb, var(--tt) 50%, transparent) }
+  html[data-cara=nascente][data-estilo] .no-estilo .bk-relogio { padding-bottom:18px }
+  html[data-cara=nascente][data-estilo] .no-estilo .bk-relogio::after { content:''; position:absolute; left:0; right:0; bottom:0; height:7px; border-radius:9px; background:var(--tt); box-shadow:0 0 18px var(--tt) }
+  html[data-cara=nascente][data-estilo] .no-estilo .bk-semana button { border-radius:10px; box-shadow:inset 0 -5px 0 var(--tt) }
+  html[data-cara=nascente][data-estilo] .no-estilo .bk-botao { border-radius:15px; overflow:hidden; padding-left:28px; background-color:color-mix(in srgb, var(--texto) 6%, transparent); box-shadow:inset 9px 0 0 var(--tt) }
+
+  /* História: uma linha só, com paradas */
+  html[data-cara=historia][data-estilo] .no-estilo :is(.bk-nums, .fx-nums, .kpis, .bk-cmp) { gap:0 }
+  html[data-cara=historia][data-estilo] .no-estilo :is(.bk-num, .fx-num, .kpi, .bk-cmp > div) { position:relative; padding:36px 10px 0 0 }
+  html[data-cara=historia][data-estilo] .no-estilo :is(.bk-num, .fx-num, .kpi, .bk-cmp > div)::before { content:''; position:absolute; left:0; right:0; top:9px; height:5px; background:var(--en-borda) }
+  html[data-cara=historia][data-estilo] .no-estilo :is(.bk-num, .fx-num, .kpi, .bk-cmp > div)::after { content:''; position:absolute; left:0; top:0; width:23px; height:23px; border-radius:50%; background:var(--tt); box-shadow:0 0 18px 1px var(--tt) }
+  html[data-cara=historia][data-estilo] .no-estilo :is(.bk-lista, .fx-lin, .bk-ce) { gap:0 }
+  html[data-cara=historia][data-estilo] .no-estilo :is(.bk-li, .fx-l, .tc-faixa, .bk-ce-l) { overflow:visible; padding:5px 2px 5px 40px }
+  html[data-cara=historia][data-estilo] .no-estilo :is(.bk-li, .fx-l, .tc-faixa, .bk-ce-l)::before { content:''; position:absolute; left:9px; top:0; bottom:0; width:5px; background:var(--en-borda) }
+  html[data-cara=historia][data-estilo] .no-estilo :is(.bk-lista, .fx-lin, .bk-ce) > :first-child::before { top:50% }
+  html[data-cara=historia][data-estilo] .no-estilo :is(.bk-lista, .fx-lin, .bk-ce) > :last-child::before { bottom:50% }
+  html[data-cara=historia][data-estilo] .no-estilo :is(.bk-li > i, .fx-l > em) { left:2px; top:50%; width:19px; height:19px; min-height:0; margin-top:-9.5px; border-radius:50%; box-shadow:0 0 16px 1px var(--tt) }
+  html[data-cara=historia][data-estilo] .no-estilo :is(.tc-faixa, .bk-ce-l)::after { content:''; position:absolute; left:2px; top:50%; width:19px; height:19px; margin-top:-9.5px; border-radius:50%; background:var(--tt) }
+  html[data-cara=historia][data-estilo] .no-estilo :is(.bk-li, .fx-l, .tc-faixa, .bk-ce-l) b { font-size:18px; letter-spacing:-.022em }
+  html[data-cara=historia][data-estilo] .no-estilo :is(.bk-mais, .tc-ver, .bk-ia-b, .bk-virar, .bk-ce-ok) { box-shadow:none; padding:4px 0 4px 40px; text-align:left; justify-content:flex-start; text-decoration:underline; text-underline-offset:5px; text-decoration-color:var(--en-borda) }
+  html[data-cara=historia][data-estilo] .no-estilo :is(.bk-mais, .tc-ver, .bk-ia-b, .bk-virar, .bk-ce-ok):hover { background:none; text-decoration-color:currentColor }
+  html[data-cara=historia][data-estilo] .no-estilo .bk-semaf { gap:0 }
+  html[data-cara=historia][data-estilo] .no-estilo .bk-semaf i { position:relative; height:70px; align-items:flex-end; border-top:0; background:linear-gradient(var(--tt), var(--tt)) 0 9px/100% 6px no-repeat }
+  html[data-cara=historia][data-estilo] .no-estilo .bk-semaf i::after { content:''; position:absolute; left:0; top:0; width:24px; height:24px; border-radius:50%; background:var(--tt); box-shadow:0 0 18px 1px var(--tt) }
+  html[data-cara=historia][data-estilo] .no-estilo .bk-barras i { width:6px; border-radius:9px; background:color-mix(in srgb, var(--tt) 55%, transparent) }
+  html[data-cara=historia][data-estilo] .no-estilo .bk-barras i::before { content:''; position:absolute; left:50%; top:-2px; width:22px; height:22px; margin-left:-11px; border-radius:50%; background:var(--tt); box-shadow:0 0 16px var(--tt) }
+  html[data-cara=historia][data-estilo] .no-estilo .bk-barras i span { left:-30px; right:-30px; top:-29px }
+  html[data-cara=historia][data-estilo] .no-estilo .tabela { border-spacing:0 }
+  html[data-cara=historia][data-estilo] .no-estilo tr[data-t] td { background:none }
+  html[data-cara=historia][data-estilo] .no-estilo tr[data-t] td:first-child { position:relative; padding-left:32px; background:linear-gradient(var(--en-borda), var(--en-borda)) 9px 0/5px 100% no-repeat }
+  html[data-cara=historia][data-estilo] .no-estilo tr[data-t] td:first-child::before { content:''; position:absolute; left:2px; top:50%; width:19px; height:19px; margin-top:-9.5px; border-radius:50%; background:var(--tt) }
+  html[data-cara=historia][data-estilo] .no-estilo .bk-anel::before { height:22px; border-radius:99px; background:radial-gradient(circle 11px at clamp(11px, calc(var(--p) * 1%), calc(100% - 11px)) 50%, var(--tt) 95%, transparent) , linear-gradient(90deg, var(--tt) calc(var(--p) * 1%), var(--en-borda) 0) 0 50%/100% 5px no-repeat }
+  html[data-cara=historia][data-estilo] .no-estilo :is(.bk-meta > div, .bk-ce-p) { height:5px; border-radius:9px; background:var(--en-borda) }
+  html[data-cara=historia][data-estilo] .no-estilo :is(.bk-meta > div, .bk-ce-p) i { position:relative; border-radius:9px }
+  html[data-cara=historia][data-estilo] .no-estilo :is(.bk-meta > div, .bk-ce-p) i::after { content:''; position:absolute; right:-8px; top:50%; width:17px; height:17px; margin-top:-8.5px; border-radius:50%; background:var(--tt) }
+  html[data-cara=historia][data-estilo] .no-estilo :is(.bk-meta > div, .bk-ce-p) u { top:-7px; bottom:-7px }
+  html[data-cara=historia][data-estilo] .no-estilo .bk-ce-p { margin:6px 9px 6px 0 }
+  html[data-cara=historia][data-estilo] .no-estilo .bk-calor i { width:20px; margin:auto; border-radius:50% }
+  html[data-cara=historia][data-estilo] .no-estilo .bk-destaque > i { border-radius:50% }
+  html[data-cara=historia][data-estilo] .no-estilo .bk-fotos { gap:0 }
+  html[data-cara=historia][data-estilo] .no-estilo .bk-fotos figure + figure { margin-left:3px }
+  html[data-cara=historia][data-estilo] .no-estilo .bk-relogio { padding:0 0 0 40px }
+  html[data-cara=historia][data-estilo] .no-estilo .bk-relogio::before { content:''; position:absolute; left:9px; top:20px; bottom:0; width:5px; background:var(--en-borda) }
+  html[data-cara=historia][data-estilo] .no-estilo .bk-relogio::after { content:''; position:absolute; left:0; top:18px; width:23px; height:23px; border-radius:50%; background:var(--tt); box-shadow:0 0 18px 1px var(--tt) }
+  html[data-cara=historia][data-estilo] .no-estilo .bk-semana { gap:0 }
+  html[data-cara=historia][data-estilo] .no-estilo .bk-semana small { text-align:left; padding-bottom:9px; border-bottom:5px solid var(--en-borda) }
+  html[data-cara=historia][data-estilo] .no-estilo .bk-semana em { text-align:left }
+  html[data-cara=historia][data-estilo] .no-estilo .bk-semana button { position:relative; margin-right:6px; padding:12px 2px 2px 0; background:none }
+  html[data-cara=historia][data-estilo] .no-estilo .bk-semana button::before { content:''; position:absolute; left:0; top:-4px; width:13px; height:13px; border-radius:50%; background:var(--tt) }
+  html[data-cara=historia][data-estilo] .no-estilo .bk-botao { padding-left:46px }
+  html[data-cara=historia][data-estilo] .no-estilo .bk-botao::before { content:''; position:absolute; left:11px; top:0; bottom:0; width:5px; background:var(--en-borda) }
+  html[data-cara=historia][data-estilo] .no-estilo .bk-botao::after { content:''; position:absolute; left:2px; top:50%; width:23px; height:23px; margin-top:-11.5px; border-radius:50%; background:var(--tt); box-shadow:0 0 18px 1px var(--tt) }
+  html[data-cara=historia][data-estilo] .no-estilo .bk-botao > i { display:none }
+  html[data-cara=historia][data-estilo] .no-estilo .bk-ce-l > .bk-ce-ok { padding:6px 0 6px 10px }
+  html[data-cara=historia][data-estilo] .no-estilo .bk-barras:has(> :nth-child(9)) i::before { width:10px; height:10px; margin-left:-5px }
+  html[data-cara=historia][data-estilo] .no-estilo .bk-barras:has(> :nth-child(9)) i { width:4px }
+  html[data-cara=historia][data-estilo] .no-estilo .bk-semana button::before { top:0 }
+  html[data-cara=historia][data-estilo] .no-estilo .bk-semana button { padding-top:17px }
+
+  /* Números: tudo grande, separado por linhas */
+  html[data-cara=numeros][data-estilo] .no-estilo :is(.bk-num, .fx-num, .kpi, .bk-cmp > div) { padding-top:12px; border-top:4px solid var(--tt) }
+  html[data-cara=numeros][data-estilo] .no-estilo :is(.bk-num, .fx-num, .kpi, .bk-cmp > div) b { font-size:62px; letter-spacing:-.06em; line-height:.92 }
+  html[data-cara=numeros][data-estilo] .no-estilo :is(.bk-num, .fx-num, .kpi, .bk-cmp > div) span { font-size:15px }
+  html[data-cara=numeros][data-estilo] .no-estilo :is(.bk-lista, .fx-lin, .bk-ce) { gap:0 }
+  html[data-cara=numeros][data-estilo] .no-estilo :is(.bk-li, .fx-l, .tc-faixa, .bk-ce-l) { padding:6px 0; border-top:1.5px solid var(--en-borda) }
+  html[data-cara=numeros][data-estilo] .no-estilo :is(.bk-li, .fx-l, .tc-faixa, .bk-ce-l) b { font-size:17.5px; letter-spacing:-.022em }
+  html[data-cara=numeros][data-estilo] .no-estilo .bk-li > em { font-size:18px; letter-spacing:-.02em }
+  html[data-cara=numeros][data-estilo] .no-estilo .bk-li > i { display:none }
+  html[data-cara=numeros][data-estilo] .no-estilo .fx-l > em { position:static; width:10px; height:10px }
+  html[data-cara=numeros][data-estilo] .no-estilo :is(.bk-mais, .tc-ver, .bk-ia-b, .bk-virar, .bk-ce-ok) { border-radius:0 }
+  html[data-cara=numeros][data-estilo] .no-estilo .bk-semaf i { height:62px; align-items:flex-end; border-top:9px solid var(--tt); font-size:48px; letter-spacing:-.06em }
+  html[data-cara=numeros][data-estilo] .no-estilo .bk-barras { height:210px; padding-top:46px; gap:8px }
+  html[data-cara=numeros][data-estilo] .no-estilo .bk-barras i span { top:-42px; font-size:38px; letter-spacing:-.05em; color:var(--tt); text-align:left }
+  html[data-cara=numeros][data-estilo] .no-estilo .bk-barras small { align-self:flex-start }
+  html[data-cara=numeros][data-estilo] .no-estilo .tabela { border-spacing:0 }
+  html[data-cara=numeros][data-estilo] .no-estilo tr[data-t] td { border-top:1.5px solid var(--en-borda) }
+  html[data-cara=numeros][data-estilo] .no-estilo tr[data-t] td:first-child { padding-left:0 }
+  html[data-cara=numeros][data-estilo] .no-estilo tr[data-t] td:nth-child(2) { color:var(--tt) }
+  html[data-cara=numeros][data-estilo] .no-estilo .bk-anel b { font-size:112px; line-height:.86; letter-spacing:-.07em }
+  html[data-cara=numeros][data-estilo] .no-estilo .bk-anel::before { height:6px }
+  html[data-cara=numeros][data-estilo] .no-estilo :is(.bk-meta > div, .bk-ce-p) { height:5px }
+  html[data-cara=numeros][data-estilo] .no-estilo .bk-meta p b { display:block; font-size:62px; line-height:.95; letter-spacing:-.06em }
+  html[data-cara=numeros][data-estilo] .no-estilo .bk-ce-t em { font-size:20px; letter-spacing:-.025em }
+  html[data-cara=numeros][data-estilo] .no-estilo .bk-fotos figure { border-top:4px solid var(--acento) }
+  html[data-cara=numeros][data-estilo] .no-estilo .bk-calor { gap:2px }
+  html[data-cara=numeros][data-estilo] .no-estilo .bk-destaque > i { background:none; width:auto; color:var(--tt); font-size:62px; letter-spacing:-.06em }
+  html[data-cara=numeros][data-estilo] .no-estilo .bk-relogio b { font-size:84px; letter-spacing:-.07em }
+  html[data-cara=numeros][data-estilo] .no-estilo .bk-relogio { padding-top:12px; border-top:4px solid var(--tt) }
+  html[data-cara=numeros][data-estilo] .no-estilo .bk-semana button { background:none; border-top:4px solid var(--tt); padding:6px 0 2px }
+  html[data-cara=numeros][data-estilo] .no-estilo .bk-semana small { text-align:left; font-size:14px }
+  html[data-cara=numeros][data-estilo] .no-estilo .bk-semana em { text-align:left }
+  html[data-cara=numeros][data-estilo] .no-estilo .bk-botao { padding:12px 0; border-top:4px solid var(--tt); font-size:21px }
+  html[data-cara=numeros][data-estilo] .no-estilo .bk-botao > i { order:2; margin-left:auto; font-size:30px }
+  html[data-cara=numeros][data-estilo] .no-estilo :is(.bk-sel, .bk-metasel select) { border-radius:0 }
+  html[data-cara=numeros][data-estilo] .no-estilo :is(.bk-ia-r, .bk-vai, .bk-pre) { border-radius:0; background:none; padding:0 }
+  html[data-cara=numeros][data-estilo] .no-estilo .bk-frase { font-size:21px; letter-spacing:-.022em }
+  html[data-cara=numeros][data-estilo] .no-estilo .bk-barras:has(> :nth-child(9)) { height:130px; padding-top:22px; gap:2px }
+  html[data-cara=numeros][data-estilo] .no-estilo [data-n=m][data-n] b { font-size:42px }
+  html[data-cara=numeros][data-estilo] .no-estilo [data-n=g][data-n] b { font-size:29px; line-height:1.3 }
+  html[data-cara=numeros][data-estilo] .no-estilo .bk-meta p b { line-height:1.08 }
+  html[data-cara=numeros][data-estilo] .no-estilo .bk-barras i span { top:-38px; font-size:32px }
+  html[data-cara=numeros][data-estilo] .no-estilo :is(.bk-ia-r, .bk-vai, .bk-pre) { padding:8px 0 }
+
+  /* Origem: caixas com o contorno da situação, presas uma na outra */
+  html[data-cara=origem][data-estilo] .no-estilo :is(.bk-num, .fx-num, .kpi, .bk-cmp > div) { padding:14px 14px 12px; border-radius:13px; box-shadow:inset 0 0 0 2.5px var(--tt) }
+  html[data-cara=origem][data-estilo] .no-estilo :is(.bk-lista, .fx-lin, .bk-ce) { gap:9px }
+  html[data-cara=origem][data-estilo] .no-estilo :is(.bk-li, .fx-l, .tc-faixa, .bk-ce-l) { overflow:visible; border-radius:11px; box-shadow:inset 0 0 0 2px var(--tt) }
+  html[data-cara=origem][data-estilo] .no-estilo :is(.bk-li, .fx-l, .tc-faixa, .bk-ce-l):not(:first-child)::before { content:''; position:absolute; left:26px; top:-9px; height:9px; width:5px; background:var(--tt) }
+  html[data-cara=origem][data-estilo] .no-estilo :is(.bk-li > i, .fx-l > em) { display:none }
+  html[data-cara=origem][data-estilo] .no-estilo :is(.bk-mais, .tc-ver, .bk-ia-b, .bk-virar, .bk-ce-ok) { border-radius:11px }
+  html[data-cara=origem][data-estilo] .no-estilo .bk-semaf { gap:0 }
+  html[data-cara=origem][data-estilo] .no-estilo .bk-semaf i { position:relative; height:66px; padding:0 14px; border-radius:11px; box-shadow:inset 0 0 0 2.5px var(--tt) }
+  html[data-cara=origem][data-estilo] .no-estilo .bk-semaf i:not(:first-child) { margin-left:16px }
+  html[data-cara=origem][data-estilo] .no-estilo .bk-semaf i:not(:first-child)::before { content:''; position:absolute; left:-16px; width:16px; top:50%; height:5px; margin-top:-2px; background:var(--tt) }
+  html[data-cara=origem][data-estilo] .no-estilo .bk-barras i { border-radius:9px; background:color-mix(in srgb, var(--tt) 16%, transparent); box-shadow:inset 0 0 0 2.5px var(--tt) }
+  html[data-cara=origem][data-estilo] .no-estilo tr[data-t] { outline:2px solid var(--tt); outline-offset:-2px; border-radius:10px }
+  html[data-cara=origem][data-estilo] .no-estilo .tabela { border-spacing:0 3px }
+  html[data-cara=origem][data-estilo] .no-estilo .tc-faixa:not(.tc-faixa + .tc-faixa)::before { display:none }
+  html[data-cara=origem][data-estilo] .no-estilo .bk-anel { padding:14px 16px 16px; border-radius:14px; box-shadow:inset 0 0 0 2.5px var(--tt) }
+  html[data-cara=origem][data-estilo] .no-estilo .bk-anel::before { height:18px; border-radius:9px; background:linear-gradient(90deg, var(--tt) calc(var(--p) * 1%), transparent 0); border:2.5px solid var(--tt) }
+  html[data-cara=origem][data-estilo] .no-estilo .bk-meta > div { height:18px; box-sizing:border-box; border-radius:9px; background:none; box-shadow:inset 0 0 0 2.5px var(--tt) }
+  html[data-cara=origem][data-estilo] .no-estilo .bk-meta > div > i { border-radius:9px }
+  html[data-cara=origem][data-estilo] .no-estilo .bk-ce-p { height:9px; border-radius:9px }
+  html[data-cara=origem][data-estilo] .no-estilo .bk-ce-p i { border-radius:9px }
+  html[data-cara=origem][data-estilo] .no-estilo .bk-calor i { border-radius:7px }
+  html[data-cara=origem][data-estilo] .no-estilo .bk-fotos { gap:16px }
+  html[data-cara=origem][data-estilo] .no-estilo .bk-fotos figure { overflow:hidden; border-radius:13px; box-shadow:0 0 0 2.5px var(--acento) }
+  html[data-cara=origem][data-estilo] .no-estilo .bk-destaque > i { border-radius:14px; background:none; color:var(--tt); box-shadow:inset 0 0 0 2.5px var(--tt) }
+  html[data-cara=origem][data-estilo] .no-estilo .bk-relogio { padding:16px 18px; border-radius:14px; box-shadow:inset 0 0 0 2.5px var(--tt) }
+  html[data-cara=origem][data-estilo] .no-estilo .bk-semana button { border-radius:9px; background:none; box-shadow:inset 0 0 0 2px var(--tt) }
+  html[data-cara=origem][data-estilo] .no-estilo .bk-botao { border-radius:14px; box-shadow:inset 0 0 0 2.5px var(--tt) }
+  html[data-cara=origem][data-estilo] .no-estilo :is(.bk-ia-r, .bk-vai, .bk-pre) { background:none; box-shadow:inset 0 0 0 2px var(--en-borda) }
+  html[data-cara=origem][data-estilo] .no-estilo [data-n=m][data-n] b { font-size:36px }
+  html[data-cara=origem][data-estilo] .no-estilo [data-n=g][data-n] b { font-size:22px; line-height:1.5 }
+
+  /* Mural: painéis cheios de cor, encaixados */
+  html[data-cara=mural][data-estilo] .no-estilo :is(.bk-nums, .fx-nums, .kpis, .bk-cmp) { gap:4px }
+  html[data-cara=mural][data-estilo] .no-estilo :is(.bk-num, .fx-num, .kpi, .bk-cmp > div) { min-height:98px; padding:12px 14px 12px; justify-content:space-between; border-radius:4px; background:var(--tt) }
+  html[data-cara=mural][data-estilo] .no-estilo :is(.bk-num, .fx-num, .kpi, .bk-cmp > div) b { font-size:52px; color:var(--chao) }
+  html[data-cara=mural][data-estilo] .no-estilo :is(.bk-num, .fx-num, .kpi, .bk-cmp > div) span { font-weight:700; color:var(--chao) }
+  html[data-cara=mural][data-estilo] .no-estilo :is(.bk-lista, .fx-lin, .bk-ce) { gap:4px }
+  html[data-cara=mural][data-estilo] .no-estilo :is(.bk-li, .fx-l, .tc-faixa, .bk-ce-l) { border-radius:4px; background:color-mix(in srgb, var(--tt) 24%, var(--chao)) }
+  html[data-cara=mural][data-estilo] .no-estilo :is(.bk-li > i, .fx-l > em) { display:none }
+  html[data-cara=mural][data-estilo] .no-estilo .bk-corpo { gap:4px }
+  html[data-cara=mural][data-estilo] .no-estilo :is(.bk-mais, .tc-ver, .bk-ia-b, .bk-virar, .bk-ce-ok) { border-radius:4px; box-shadow:none; background:color-mix(in srgb, var(--acento) 26%, var(--chao)) }
+  html[data-cara=mural][data-estilo] .no-estilo :is(.bk-mais, .tc-ver, .bk-ia-b, .bk-virar, .bk-ce-ok):hover { background:color-mix(in srgb, var(--acento) 40%, var(--chao)) }
+  html[data-cara=mural][data-estilo] .no-estilo .bk-semaf { gap:4px }
+  html[data-cara=mural][data-estilo] .no-estilo .bk-semaf i { height:92px; align-items:flex-end; padding:0 14px 10px; border-radius:4px; background:var(--tt); color:var(--chao); font-size:50px }
+  html[data-cara=mural][data-estilo] .no-estilo .bk-barras { gap:4px; height:200px; padding-top:0 }
+  html[data-cara=mural][data-estilo] .no-estilo .bk-barras i { border-radius:4px; min-height:34px }
+  html[data-cara=mural][data-estilo] .no-estilo .bk-barras i span { top:7px; color:var(--chao); font-size:24px }
+  html[data-cara=mural][data-estilo] .no-estilo tr[data-t] td { background:color-mix(in srgb, var(--tt) 24%, var(--chao)) }
+  html[data-cara=mural][data-estilo] .no-estilo .tabela { border-spacing:0 4px }
+  html[data-cara=mural][data-estilo] .no-estilo .bk-anel { min-height:176px; padding:14px 16px; justify-content:flex-end; box-sizing:border-box; border-radius:4px; background:linear-gradient(0deg, var(--tt) calc(var(--p) * 1%), color-mix(in srgb, var(--tt) 38%, var(--chao)) 0) }
+  html[data-cara=mural][data-estilo] .no-estilo .bk-anel::before { display:none }
+  html[data-cara=mural][data-estilo] .no-estilo .bk-anel :is(b, small) { color:var(--chao) }
+  html[data-cara=mural][data-estilo] .no-estilo .bk-anel b { font-size:78px }
+  html[data-cara=mural][data-estilo] .no-estilo .bk-meta { position:relative; min-height:64px; justify-content:flex-end; margin:0 }
+  html[data-cara=mural][data-estilo] .no-estilo .bk-meta > div { position:absolute; inset:0; height:auto; border-radius:4px; overflow:hidden; background:color-mix(in srgb, var(--tt) 20%, var(--chao)) }
+  html[data-cara=mural][data-estilo] .no-estilo .bk-meta > div > i { border-radius:0; background:color-mix(in srgb, var(--tt) 48%, var(--chao)) }
+  html[data-cara=mural][data-estilo] .no-estilo .bk-meta u { top:0; bottom:0 }
+  html[data-cara=mural][data-estilo] .no-estilo .bk-meta p { position:relative; padding:12px 14px; color:var(--texto) }
+  html[data-cara=mural][data-estilo] .no-estilo .bk-meta p b { color:var(--texto) }
+  html[data-cara=mural][data-estilo] .no-estilo .bk-ce-p { height:12px; border-radius:2px }
+  html[data-cara=mural][data-estilo] .no-estilo .bk-calor { gap:3px }
+  html[data-cara=mural][data-estilo] .no-estilo .bk-calor i { height:25px; border-radius:3px }
+  html[data-cara=mural][data-estilo] .no-estilo .bk-fotos { gap:4px }
+  html[data-cara=mural][data-estilo] .no-estilo .bk-fotos figure { border-radius:4px }
+  html[data-cara=mural][data-estilo] .no-estilo .bk-destaque { gap:4px; align-items:stretch }
+  html[data-cara=mural][data-estilo] .no-estilo .bk-destaque > i { width:98px; height:auto; min-height:98px; border-radius:4px; font-size:36px }
+  html[data-cara=mural][data-estilo] .no-estilo .bk-destaque p { flex:1; justify-content:center; padding:10px 14px; border-radius:4px; background:color-mix(in srgb, var(--tt) 24%, var(--chao)) }
+  html[data-cara=mural][data-estilo] .no-estilo .bk-relogio { padding:16px; min-height:150px; justify-content:flex-end; border-radius:4px; background:var(--tt) }
+  html[data-cara=mural][data-estilo] .no-estilo .bk-relogio :is(b, span, small) { color:var(--chao) }
+  html[data-cara=mural][data-estilo] .no-estilo .bk-semana { gap:4px }
+  html[data-cara=mural][data-estilo] .no-estilo .bk-semana button { border-radius:4px; background:var(--tt); color:var(--chao) }
+  html[data-cara=mural][data-estilo] .no-estilo .bk-botao { min-height:88px; border-radius:4px; background-color:var(--tt); color:var(--chao); font-size:21px; font-weight:700 }
+  html[data-cara=mural][data-estilo] .no-estilo .bk-botao > i { color:var(--chao); font-size:30px }
+  html[data-cara=mural][data-estilo] .no-estilo .bk-botao:hover { background-color:color-mix(in srgb, var(--tt) 86%, var(--texto)) }
+  html[data-cara=mural][data-estilo] .no-estilo :is(.bk-ia-r, .bk-vai, .bk-pre) { border-radius:4px; background:color-mix(in srgb, var(--acento) 18%, var(--chao)) }
+  html[data-cara=mural][data-estilo] .no-estilo [data-n=m][data-n] b { font-size:38px }
+  html[data-cara=mural][data-estilo] .no-estilo [data-n=g][data-n] b { font-size:23px; line-height:1.4 }
+  html[data-cara=mural][data-estilo] .no-estilo :is(.bk-num, .fx-num, .kpi, .bk-cmp > div) small { color:var(--chao) }
+  html[data-cara=mural][data-estilo] .no-estilo .bk-meta > div > u { top:auto; height:15px }
+  html[data-cara=mural][data-estilo] .no-estilo .bk-barras:has(> :nth-child(9)) i { min-height:6px }
+  html[data-cara=mural][data-estilo] .no-estilo .bk-barras:not(:has(> :nth-child(3))) > div { max-width:none }
+
+  /* Órbita: tudo redondo, com o anel da situação */
+  html[data-cara=orbita][data-estilo] .no-estilo :is(.bk-nums, .fx-nums, .kpis, .bk-cmp) { display:flex; justify-content:space-evenly; align-items:flex-start; gap:8px }
+  html[data-cara=orbita][data-estilo] .no-estilo :is(.bk-num, .fx-num, .kpi, .bk-cmp > div) { flex:1 1 0; max-width:128px; align-items:center; gap:7px; text-align:center }
+  html[data-cara=orbita][data-estilo] .no-estilo :is(.bk-num, .fx-num, .kpi, .bk-cmp > div) b { display:grid; place-items:center; box-sizing:border-box; width:86px; height:86px; border-radius:50%; box-shadow:inset 0 0 0 9px var(--tt); font-size:36px }
+  html[data-cara=orbita][data-estilo] .no-estilo :is(.bk-num, .fx-num, .kpi, .bk-cmp > div) span { font-size:13px; line-height:1.15 }
+  html[data-cara=orbita][data-estilo] .no-estilo :is(.bk-li, .fx-l, .tc-faixa, .bk-ce-l) { padding:6px 22px 6px 52px; border-radius:99px; background:color-mix(in srgb, var(--texto) 7%, transparent) }
+  html[data-cara=orbita][data-estilo] .no-estilo :is(.bk-li > i, .fx-l > em) { left:14px; top:50%; width:25px; height:25px; margin-top:-12.5px; box-sizing:border-box; border-radius:50%; border:6px solid var(--tt); background:none !important }
+  html[data-cara=orbita][data-estilo] .no-estilo :is(.tc-faixa, .bk-ce-l)::after { content:''; position:absolute; left:14px; top:50%; width:25px; height:25px; margin-top:-12.5px; box-sizing:border-box; border-radius:50%; border:6px solid var(--tt) }
+  html[data-cara=orbita][data-estilo] .no-estilo :is(.bk-mais, .tc-ver, .bk-ia-b, .bk-virar, .bk-ce-ok) { align-self:center; padding-inline:30px; border-radius:99px }
+  html[data-cara=orbita][data-estilo] .no-estilo .bk-semaf { gap:8px }
+  html[data-cara=orbita][data-estilo] .no-estilo .bk-semaf i { height:58px; min-width:62px; justify-content:center; border-radius:99px; box-shadow:inset 0 0 0 8px var(--tt); font-size:27px }
+  html[data-cara=orbita][data-estilo] .no-estilo .bk-barras i { max-width:38px; border-radius:99px; min-height:38px }
+  html[data-cara=orbita][data-estilo] .no-estilo .bk-mapa { border-radius:34px }
+  html[data-cara=orbita][data-estilo] .no-estilo tr[data-t] td { background:color-mix(in srgb, var(--texto) 6%, transparent) }
+  html[data-cara=orbita][data-estilo] .no-estilo tr[data-t] td:first-child { position:relative; border-radius:99px 0 0 99px; padding-left:44px }
+  html[data-cara=orbita][data-estilo] .no-estilo tr[data-t] td:last-child { border-radius:0 99px 99px 0 }
+  html[data-cara=orbita][data-estilo] .no-estilo tr[data-t] td:first-child::before { content:''; position:absolute; left:11px; top:50%; width:23px; height:23px; margin-top:-11.5px; box-sizing:border-box; border-radius:50%; border:6px solid var(--tt) }
+  html[data-cara=orbita][data-estilo] .no-estilo .bk-anel { width:176px; height:176px; margin:2px auto; padding:0 26px; box-sizing:border-box; border-radius:50%; align-items:center; justify-content:center; background:none }
+  html[data-cara=orbita][data-estilo] .no-estilo .bk-anel::before { position:absolute; inset:0; width:auto; height:auto; margin:0; border-radius:50%; background:conic-gradient(var(--tt) calc(var(--p) * 1%), color-mix(in srgb, var(--texto) 13%, transparent) 0); mask:radial-gradient(farthest-side, transparent calc(100% - 17px), black calc(100% - 16px)) }
+  html[data-cara=orbita][data-estilo] .no-estilo .bk-anel b { font-size:46px }
+  html[data-cara=orbita][data-estilo] .no-estilo .bk-anel small { font-size:13px; text-align:center; line-height:1.2 }
+  html[data-cara=orbita][data-estilo] .no-estilo :is(.bk-meta > div, .bk-ce-p) { border-radius:99px }
+  html[data-cara=orbita][data-estilo] .no-estilo :is(.bk-meta > div, .bk-ce-p) i { border-radius:99px }
+  html[data-cara=orbita][data-estilo] .no-estilo .bk-meta > div { height:16px }
+  html[data-cara=orbita][data-estilo] .no-estilo .bk-calor i { width:20px; margin:auto; border-radius:50% }
+  html[data-cara=orbita][data-estilo] .no-estilo .bk-fotos { justify-content:space-evenly }
+  html[data-cara=orbita][data-estilo] .no-estilo .bk-fotos figure { flex:0 1 46%; aspect-ratio:1; border-radius:50%; box-shadow:0 0 0 6px var(--acento) }
+  html[data-cara=orbita][data-estilo] .no-estilo .bk-fotos figcaption { left:50%; bottom:12px; translate:-50% 0; border-radius:99px }
+  html[data-cara=orbita][data-estilo] .no-estilo .bk-destaque > i { width:86px; height:86px; border-radius:50%; background:none; color:var(--texto); box-shadow:inset 0 0 0 9px var(--tt) }
+  html[data-cara=orbita][data-estilo] .no-estilo .bk-relogio { width:200px; height:200px; margin:0 auto; padding:0 24px; box-sizing:border-box; align-items:center; justify-content:center; text-align:center; border-radius:50%; box-shadow:inset 0 0 0 14px var(--tt) }
+  html[data-cara=orbita][data-estilo] .no-estilo .bk-relogio b { font-size:32px; letter-spacing:-.045em; color:var(--texto) }
+  html[data-cara=orbita][data-estilo] .no-estilo .bk-relogio span { font-size:14.5px; line-height:1.15 }
+  html[data-cara=orbita][data-estilo] .no-estilo .bk-relogio small { font-size:12.5px; line-height:1.2 }
+  html[data-cara=orbita][data-estilo] .no-estilo .bk-semana button { border-radius:22px; text-align:center; padding:6px 8px }
+  html[data-cara=orbita][data-estilo] .no-estilo .bk-botao { border-radius:99px; padding:10px 26px 10px 12px; background-color:color-mix(in srgb, var(--texto) 7%, transparent) }
+  html[data-cara=orbita][data-estilo] .no-estilo .bk-botao > i { width:44px; height:44px; box-sizing:border-box; border-radius:50%; border:6px solid var(--tt); color:var(--texto); font-size:16px }
+  html[data-cara=orbita][data-estilo] .no-estilo :is(.bk-ia-r, .bk-vai, .bk-pre) { border-radius:26px; padding:14px 22px }
+  html[data-cara=orbita][data-estilo] .no-estilo :is(.bk-sel, .bk-metasel select) { border-radius:99px; padding-inline:20px }
+  html[data-cara=orbita][data-estilo] .no-estilo .bk-barras:has(> :nth-child(9)) i { min-height:8px }
+  html[data-cara=orbita][data-estilo] .no-estilo .bk-ce-l > .bk-ce-ok { align-self:center; padding-inline:18px }
+  html[data-cara=orbita][data-estilo] .no-estilo .bk-ce-l { border-radius:32px }
+  html[data-cara=orbita][data-estilo] .no-estilo :is(.bk-num, .fx-num, .kpi, .bk-cmp > div) b { width:92px; height:92px; font-size:31px }
+  html[data-cara=orbita][data-estilo] .no-estilo [data-n=m][data-n] b { font-size:23px }
+  html[data-cara=orbita][data-estilo] .no-estilo .bk-nums:has([data-n=g]) .bk-num b { width:112px; height:112px }
+  html[data-cara=orbita][data-estilo] .no-estilo [data-n=g][data-n] b { width:112px; height:112px; font-size:17.5px; letter-spacing:-.03em }
+  html[data-cara=orbita][data-estilo] .no-estilo .bk-barras i span { left:-40px; right:-40px; text-align:center }
+
+  /* Degraus: o primeiro no alto, os outros descendo */
+  html[data-cara=degraus][data-estilo] .no-estilo :is(.bk-nums, .fx-nums, .kpis, .bk-cmp) { gap:0; align-items:start }
+  html[data-cara=degraus][data-estilo] .no-estilo :is(.bk-num, .fx-num, .kpi, .bk-cmp > div) { padding:10px 12px 0; border-top:9px solid var(--tt) }
+  html[data-cara=degraus][data-estilo] .no-estilo :is(.bk-num, .fx-num, .kpi, .bk-cmp > div):nth-child(2) { margin-top:10px }
+  html[data-cara=degraus][data-estilo] .no-estilo :is(.bk-num, .fx-num, .kpi, .bk-cmp > div):nth-child(3) { margin-top:20px }
+  html[data-cara=degraus][data-estilo] .no-estilo :is(.bk-num, .fx-num, .kpi, .bk-cmp > div):nth-child(4) { margin-top:30px }
+  html[data-cara=degraus][data-estilo] .no-estilo :is(.bk-lista, .fx-lin, .bk-ce) { gap:3px }
+  html[data-cara=degraus][data-estilo] .no-estilo :is(.bk-li, .fx-l, .tc-faixa, .bk-ce-l) { width:auto; min-height:38px; padding:8px 12px 2px; border-top:6px solid var(--tt); background:color-mix(in srgb, var(--tt) 13%, var(--chao)) }
+  html[data-cara=degraus][data-estilo] .no-estilo :is(.bk-li > i, .fx-l > em) { display:none }
+  html[data-cara=degraus][data-estilo] .no-estilo :is(.bk-li, .fx-l, .tc-faixa, .bk-ce-l):nth-child(2) { margin-left:12px }
+  html[data-cara=degraus][data-estilo] .no-estilo :is(.bk-li, .fx-l, .tc-faixa, .bk-ce-l):nth-child(3) { margin-left:24px }
+  html[data-cara=degraus][data-estilo] .no-estilo :is(.bk-li, .fx-l, .tc-faixa, .bk-ce-l):nth-child(4) { margin-left:36px }
+  html[data-cara=degraus][data-estilo] .no-estilo :is(.bk-li, .fx-l, .tc-faixa, .bk-ce-l):nth-child(5) { margin-left:48px }
+  html[data-cara=degraus][data-estilo] .no-estilo :is(.bk-li, .fx-l, .tc-faixa, .bk-ce-l):nth-child(6) { margin-left:60px }
+  html[data-cara=degraus][data-estilo] .no-estilo :is(.bk-li, .fx-l, .tc-faixa, .bk-ce-l):nth-child(7) { margin-left:60px }
+  html[data-cara=degraus][data-estilo] .no-estilo :is(.bk-li, .fx-l, .tc-faixa, .bk-ce-l):nth-child(8) { margin-left:60px }
+  html[data-cara=degraus][data-estilo] .no-estilo :is(.bk-li, .fx-l, .tc-faixa, .bk-ce-l):nth-child(9) { margin-left:60px }
+  html[data-cara=degraus][data-estilo] .no-estilo :is(.bk-li, .fx-l, .tc-faixa, .bk-ce-l):nth-child(10) { margin-left:60px }
+  html[data-cara=degraus][data-estilo] .no-estilo :is(.bk-mais, .tc-ver, .bk-ia-b, .bk-virar, .bk-ce-ok) { border-radius:0; min-height:38px; padding-block:4px }
+  html[data-cara=degraus][data-estilo] .no-estilo .bk-semaf { align-items:flex-end; gap:0 }
+  html[data-cara=degraus][data-estilo] .no-estilo .bk-semaf i { height:92px; align-items:flex-start; padding:9px 12px 0; border-top:9px solid var(--tt); background:color-mix(in srgb, var(--tt) 18%, var(--chao)) }
+  html[data-cara=degraus][data-estilo] .no-estilo .bk-semaf i:nth-child(2) { height:74px }
+  html[data-cara=degraus][data-estilo] .no-estilo .bk-semaf i:nth-child(3) { height:56px }
+  html[data-cara=degraus][data-estilo] .no-estilo .bk-barras { gap:0 }
+  html[data-cara=degraus][data-estilo] .no-estilo .bk-barras i { background:color-mix(in srgb, var(--tt) 20%, var(--chao)); border-top:9px solid var(--tt) }
+  html[data-cara=degraus][data-estilo] .no-estilo .bk-barras i span { top:-36px }
+  html[data-cara=degraus][data-estilo] .no-estilo tr[data-t] td { border-top:6px solid var(--tt); background:color-mix(in srgb, var(--tt) 13%, var(--chao)) }
+  html[data-cara=degraus][data-estilo] .no-estilo .bk-anel::before { height:56px; clip-path:polygon(0 80%, 20% 80%, 20% 60%, 40% 60%, 40% 40%, 60% 40%, 60% 20%, 80% 20%, 80% 0, 100% 0, 100% 100%, 0 100%) }
+  html[data-cara=degraus][data-estilo] .no-estilo .bk-meta > div { height:18px; border-bottom:4px solid var(--tt) }
+  html[data-cara=degraus][data-estilo] .no-estilo .bk-ce-p { height:8px }
+  html[data-cara=degraus][data-estilo] .no-estilo .bk-calor { gap:2px }
+  html[data-cara=degraus][data-estilo] .no-estilo .bk-fotos { gap:0; align-items:flex-start }
+  html[data-cara=degraus][data-estilo] .no-estilo .bk-fotos figure { border-top:9px solid var(--alerta) }
+  html[data-cara=degraus][data-estilo] .no-estilo .bk-fotos figure + figure { margin-top:22px; border-top-color:var(--ok) }
+  html[data-cara=degraus][data-estilo] .no-estilo .bk-destaque > i { border-top:9px solid var(--tt); background:color-mix(in srgb, var(--tt) 22%, var(--chao)); color:var(--texto) }
+  html[data-cara=degraus][data-estilo] .no-estilo .bk-relogio { padding:14px 14px 12px; border-top:9px solid var(--tt); background:color-mix(in srgb, var(--tt) 16%, var(--chao)) }
+  html[data-cara=degraus][data-estilo] .no-estilo .bk-semana { gap:0 }
+  html[data-cara=degraus][data-estilo] .no-estilo .bk-semana button { margin-right:2px; border-top:6px solid var(--tt) }
+  html[data-cara=degraus][data-estilo] .no-estilo .bk-semana > :nth-child(2) { margin-top:9px }
+  html[data-cara=degraus][data-estilo] .no-estilo .bk-semana > :nth-child(3) { margin-top:18px }
+  html[data-cara=degraus][data-estilo] .no-estilo .bk-semana > :nth-child(4) { margin-top:27px }
+  html[data-cara=degraus][data-estilo] .no-estilo .bk-semana > :nth-child(5) { margin-top:36px }
+  html[data-cara=degraus][data-estilo] .no-estilo .bk-botao { border-top:9px solid var(--tt); background-color:color-mix(in srgb, var(--tt) 16%, var(--chao)) }
+  html[data-cara=degraus][data-estilo] .no-estilo :is(.bk-ia-r, .bk-vai, .bk-pre) { border-radius:0; border-top:6px solid var(--acento) }
+  html[data-cara=degraus][data-estilo] .no-estilo :is(.bk-sel, .bk-metasel select) { border-radius:0 }
+  html[data-cara=degraus][data-estilo] .no-estilo .bk-barras:has(> :nth-child(9)) i { border-top-width:4px }
+  html[data-cara=degraus][data-estilo] .no-estilo .bk-barras:has(> :nth-child(9)) i span { top:-22px }
+  html[data-cara=degraus][data-estilo] .no-estilo [data-n=g][data-n] b { font-size:25px }
+}

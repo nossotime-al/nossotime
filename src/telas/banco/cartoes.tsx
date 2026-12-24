@@ -39,9 +39,11 @@ export function falta(ms: number) {
 const LIM = 5
 
 /* ---------------- peças visuais ---------------- */
+/** Número comprido ("R$ 612 mi") entra menor nos estilos em que o número fica dentro de um anel ou de um painel. */
+const tamanho = (v: ReactNode) => { const n = typeof v === 'string' || typeof v === 'number' ? String(v).length : 0; return n > 5 ? 'g' : n > 4 ? 'm' : undefined }
 /** f = o que abre ao tocar no número (as fotos das vistorias). Sem f, é só o número, como sempre foi. */
 export function Nums({ l }: { l: { v: ReactNode; r: string; c?: string; f?: () => void }[] }) {
-  return <div className="bk-nums">{l.map((x, k) => <div key={k} className={'bk-num ' + (x.c ?? '')} title={x.f && 'Ver as fotos'} {...toque(x.f)}><b>{x.v}</b><span>{x.r}</span></div>)}</div>
+  return <div className="bk-nums">{l.map((x, k) => <div key={k} className={'bk-num ' + (x.c ?? '')} data-n={tamanho(x.v)} title={x.f && 'Ver as fotos'} {...toque(x.f)}><b>{x.v}</b><span>{x.r}</span></div>)}</div>
 }
 export function Lista({ l, vazio, abrir, acesa }: { l: { t: string; s?: string; d?: string; c?: string; id?: string; org?: string; /** o que esta linha abre (as fotos da vistoria) */ f?: () => void }[]; vazio: string; abrir?: (x: { id?: string; org?: string }) => void; /** linhas que sempre foram botão ficam acesas; as que só ganharam as fotos guardam a cara de antes */ acesa?: boolean }) {
   const [mais, setMais] = useState(false)
@@ -64,7 +66,7 @@ export function Anel({ p, t, cor = 'azul' }: { p: number; t?: string; cor?: stri
   return <div className={'bk-anel ' + cor} style={{ ['--p' as string]: Math.max(0, Math.min(100, p)) }}><b>{Math.round(p)}%</b>{t && <small>{t}</small>}</div>
 }
 export function Barra({ p, alvo, t }: { p: number; alvo?: number; t: string }) {
-  return <div className="bk-meta"><div><i style={{ width: `${Math.min(100, Math.max(0, p))}%` }} />{alvo != null && <u style={{ left: `${Math.min(100, alvo)}%` }} />}</div><p><b>{numBR(p, { maximumFractionDigits: 1 })}%</b> {t}</p></div>
+  return <div className="bk-meta" data-t={alvo == null || p >= alvo ? 'verde' : p >= alvo * 0.8 ? 'ouro' : 'verm'}><div><i style={{ width: `${Math.min(100, Math.max(0, p))}%` }} />{alvo != null && <u style={{ left: `${Math.min(100, alvo)}%` }} />}</div><p><b>{numBR(p, { maximumFractionDigits: 1 })}%</b> {t}</p></div>
 }
 const Frase = ({ children }: { children: ReactNode }) => <p className="bk-frase">{children}</p>
 export const Aguarda = ({ t = 'Os dados aparecem aqui depois da primeira coleta automática.' }: { t?: string }) => <p className="bk-vazio">{t}</p>
