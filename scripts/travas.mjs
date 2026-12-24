@@ -2758,6 +2758,7 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
   const ld = ler('src/telas/LeituraDado.tsx'), dt = ler('src/telas/DadosTela.tsx')
   trava('Número ruim: a regra vale na página do dado, na cena e em "Qual é a sua meta"', /foraDaGestao\(/.test(ld) && /tomDoNumero\(/.test(ld) && /tomDaTela\(n, x\)/.test(dt) && /foraDaGestao\(/.test(dt) && /data-gestao=\{lugar\?\.tipo\}/.test(dt) && /tomDoNumero\(/.test(ler('src/telas/Plano.tsx')) && /html:root \[data-cor=ruim\] \{ color: var\(--alerta\)/.test(ler('src/telas/leitura-dado.css')))
   const pl = ler('src/telas/Plano.tsx')
+  trava('Página 1: ao voltar de outra tela a cena recebe os dados (nasce antes deles, na mesma etapa)', /useLayoutEffect\(\(\) => \{\s*const c = criarCena\(/.test(ler('src/telas/inicio/Inicio.tsx')))
   trava('Qual é a sua meta: mostra "Precisa de você hoje" e, vindo de um dado, já começa com ele', /Precisa de você hoje/.test(pl) && /useResumo\(area\)/.test(pl) && /doDado/.test(pl))
 }
 

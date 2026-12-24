@@ -208,7 +208,8 @@ export function Inicio({ quadro, eu, itens, membros, reunioes, ir, celular, pala
   const compromissos = useAgenda(eu, reunioes, agora, ir)
 
   // ---------- cena
-  useEffect(() => {
+  // nasce antes de receber os dados (useLayoutEffect, como eles): ao voltar de outra tela os dados já estão prontos e não chegam de novo
+  useLayoutEffect(() => {
     const c = criarCena(raiz.current!, celular, { dia: setDia, escondidos: setEscondidos }); cena.current = c
     return () => { c.fim(); cena.current = null }
   }, [celular])
