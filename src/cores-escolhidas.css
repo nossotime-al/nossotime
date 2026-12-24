@@ -1288,7 +1288,7 @@ html[data-tema-banco] .dp-doenca-t em { color:var(--verm-t, var(--tb-perigo)); b
 html[data-tema-banco] .dp-vac.abaixo .dp-t b { color:var(--verm-t, var(--tb-perigo)) }
 html[data-tema-banco] .dp-var.ruim { color:var(--verm-t, var(--tb-perigo)) }
 html[data-tema-banco] .dp-var.bom { color:var(--ok, var(--tb-ok)) }
-html[data-tema-banco] .dp-kpis > div.ruim b { color:var(--verm-t, var(--tb-perigo)) }
+html[data-tema-banco] .dp-kpis > div.ruim b { color:var(--alerta, var(--tb-perigo)) }
 html[data-tema-banco] .sv-sobrepeso { background:var(--ouro, var(--tb-ouro)) }
 /* ---- de telas/ajuda.css */
 html[data-tema-banco] .aj-b { color:var(--suave,var(--suave)) }
