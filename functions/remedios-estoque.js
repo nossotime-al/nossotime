@@ -24,16 +24,20 @@ async function acharArquivo() {
   return lista.sort((a, b) => (b.dia + b.em).localeCompare(a.dia + a.em))[0]
 }
 let achar = acharArquivo
-let linhasDe = async function* (url) { const s = await require('./pni').fluxoCsv({ url }); yield* readline.createInterface({ input: s.setEncoding('utf8'), crlfDelay: Infinity }) }
+let linhasDe = async function* (url) { const s = await require('./pni').fluxoCsv({ url }); yield* readline.createInterface({ input: s.setEncoding('latin1'), crlfDelay: Infinity }) }
 function _paraTeste({ linhas, arquivo } = {}) { if (linhas) linhasDe = linhas; if (arquivo) achar = arquivo }
 
 const COLUNAS = {
   uf: [/^sg_uf$/, /^uf$/, /sigla.*uf/, /^(sg_)?uf_/], ibge: [/ibge/, /^co(d|digo)?_municipio/], cnes: [/^co(d|digo)?_cnes/, /cnes/], unidade: [/^no_(fantasia|estabelecimento|unidade)/, /nome.*(fantasia|estabelecimento|unidade)/, /^(ds|no)_.*estabelecimento/],
   remedio: [/^(ds|no|de)_(produto|medicamento|catmat)/, /descricao.*(produto|medicamento|catmat)/, /nome.*(produto|medicamento)/, /^(produto|medicamento)$/], qtd: [/^(qt|qtd|qtde|quantidade)_?.*(estoque|item|itens|produto)?/], validade: [/validade/], lote: [/lote/], dia: [/dt_posicao/, /data.*posicao/, /posicao/],
 }
-const dia = (t) => { const s = String(t || ''), a = s.match(/^(20\d{2})-(\d{2})-(\d{2})/), b = s.match(/^(\d{2})\/(\d{2})\/(20\d{2})/); return a ? a[0] : b ? `${b[3]}-${b[2]}-${b[1]}` : '' }
+const dia = (t) => { const s = String(t || '').trim(), a = s.match(/^(20\d{2})[-/]?(\d{2})[-/]?(\d{2})/), b = s.match(/^(\d{2})[-/.](\d{2})[-/.](20\d{2}|\d{2}(?!\d))/); return a ? `${a[1]}-${a[2]}-${a[3]}` : b ? `${b[3].padStart(4, '20')}-${b[2]}-${b[1]}` : '' }
 const numero = (t) => Number(/,\d+$/.test(t) ? String(t).replace(/\./g, '').replace(',', '.') : t) || 0
 function cortar(l, sep) { if (!l.includes('"')) return l.split(sep); const o = []; let c = '', q = false; for (const x of l) { if (x === '"') q = !q; else if (x === sep && !q) { o.push(c); c = '' } else c += x } o.push(c); return o }
+
+/** O arquivo de 24/12 veio em Latin-1; se um dia vier em UTF-8, também lê certo. A linha chega sempre em latin1 (um byte por letra). */
+const utf8 = new TextDecoder('utf-8', { fatal: true })
+const acentos = (t) => { if (!/[\x80-\xff]/.test(t)) return t; try { return utf8.decode(Buffer.from(t, 'latin1')) } catch { return t } }
 
 /** Lê o arquivo uma vez para o estado inteiro: [{ ibge, cnes, unidade, remedio, qtd, validade, dia }] */
 async function lerEstado(url, uf) {
@@ -41,7 +45,7 @@ async function lerEstado(url, uf) {
   for await (const l of linhasDe(url)) {
     if (!k) {
       sep = (l.match(/;/g) || []).length >= (l.match(/,/g) || []).length ? ';' : ','
-      const cab = cortar(l.replace(/^\uFEFF/, ''), sep).map((c) => sem(c).replace(/ /g, '_'))
+      const cab = cortar(l.replace(/^(\uFEFF|\u00EF\u00BB\u00BF)/, ''), sep).map((c) => sem(c).replace(/ /g, '_'))
       k = Object.fromEntries(Object.entries(COLUNAS).map(([c, res]) => { for (const re of res) { const i = cab.findIndex((x) => re.test(x)); if (i >= 0) return [c, i] } return [c, -1] }))
       console.log(`[remedios] cabeçalho: ${cab.join(' | ').slice(0, 1500)} · usadas ${JSON.stringify(k)}`)
       if (k.ibge < 0 || k.remedio < 0 || k.qtd < 0) throw new Error(`as colunas do estoque de remédios não foram reconhecidas; cabeçalho: ${cab.join(' | ').slice(0, 1500)}`)
@@ -49,7 +53,8 @@ async function lerEstado(url, uf) {
     }
     const c = cortar(l, sep), ibge = String(c[k.ibge] || '').trim()
     if (!ibge.startsWith(uf)) continue
-    const v = (n) => (k[n] >= 0 ? String(c[k[n]] || '').trim() : '')
+    const v = (n) => (k[n] >= 0 ? acentos(String(c[k[n]] || '')).trim() : '')
+    if (!out.length) console.log(`[remedios] exemplo: posição ${v('dia') || '(vazia)'} · validade ${v('validade')} · lote ${v('lote')} · ${v('remedio')}`)
     out.push({ ibge: ibge.slice(0, 6), cnes: v('cnes'), unidade: v('unidade'), remedio: v('remedio'), qtd: numero(v('qtd')), validade: dia(v('validade')), lote: v('lote'), dia: dia(v('dia')) })
   }
   return out

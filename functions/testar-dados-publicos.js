@@ -4602,6 +4602,12 @@ teste('Terceira leva 23/12: estoque de remédios acha as colunas pelo nome, sepa
   const r = m.resumir([l('1', '2026-06-06', 'A', '2026-07-01', 26638166388), l('1', '2026-06-06', 'A', '2026-07-01', 26638166388), l('1', '2026-05-01', 'B', '2026-05-30', 9), l('2', '2026-06-01', 'C', '2026-01-01', 5), l('3', '2025-01-01', 'D', '2026-07-01', 5)], MCZ, {})
   assert.deepStrictEqual(r.blocos[0].kpis.map((k) => k.v), ['1', '2', '1', '1']); assert.ok(!/26638166388|26\.638/.test(JSON.stringify(r)))
   assert.ok((await m.coletarRemediosEstoque({ ...MCZ, codigo: '2799999' })).so_outro, 'cidade que não mandou o estoque não vira zero')
+  // 24/12: o arquivo real vem em Latin-1; o leitor entrega um byte por letra e o nome sai com acento nos dois casos
+  for (const [i, cod] of ['latin1', 'utf8'].entries()) {
+    po.esquecer(); usar(['DT_POSICAO_ESTOQUE;CO_MUNICIPIO_IBGE;CO_CNES;DS_PRODUTO;QT_ESTOQUE;DT_VALIDADE', '20260606;270430;1;ÁCIDO FÓLICO;10;2026/07/01'].map((x) => Buffer.from(x, cod).toString('latin1')), `ac${i}`)
+    const a = await m.coletarRemediosEstoque(MCZ)
+    assert.ok(/^ácido fólico$/i.test(bloco(a, /VENCE EM 90/).barras[0].nome) && a.periodo_rotulo === 'posição de 6 de junho de 2026', JSON.stringify(a))
+  }
   po.esquecer(); usar(['a;b;c', '1;2;3'], 'u2'); await assert.rejects(m.coletarRemediosEstoque(MCZ), /cabeçalho: a \| b \| c/)
 })
 teste('Terceira leva 23/12: SINASE com as tabelas fechando no total do estado', async () => {
