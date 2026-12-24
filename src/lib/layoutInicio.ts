@@ -98,3 +98,27 @@ export function useLayoutPente(): LayoutPente {
   useEffect(() => { const f = (e: Event) => setL((e as CustomEvent<LayoutPente>).detail); addEventListener(CHAVE_PENTE, f); return () => removeEventListener(CHAVE_PENTE, f) }, [])
   return l
 }
+
+/* Apresentações de reunião: o padrão de sempre continua sendo o padrão (dono 23/12 23h41); os outros são escolha. */
+export type LayoutApres = 'padrao' | 'caminho' | 'parede' | 'manchete'
+export const LAYOUTS_APRES: { id: LayoutApres; nome: string; dica: string }[] = [
+  { id: 'padrao', nome: 'De sempre', dica: 'A apresentação que você já conhece' },
+  { id: 'caminho', nome: 'O caminho', dica: 'A reunião anda por uma fita, parada por parada' },
+  { id: 'parede', nome: 'A parede', dica: 'Um assunto grande e os outros ao lado' },
+  { id: 'manchete', nome: 'Manchete', dica: 'Uma frase ou um número na tela toda' },
+]
+export const LAYOUT_APRES_PADRAO: LayoutApres = 'padrao'
+const CHAVE_APRES = 'nt-layout-apres'
+
+export function lerLayoutApres(): LayoutApres {
+  try { const v = localStorage.getItem(CHAVE_APRES); return LAYOUTS_APRES.some((l) => l.id === v) ? (v as LayoutApres) : LAYOUT_APRES_PADRAO } catch { return LAYOUT_APRES_PADRAO }
+}
+export function escolherLayoutApres(l: LayoutApres) {
+  try { localStorage.setItem(CHAVE_APRES, l) } catch { /* sem armazenamento: vale só nesta visita */ }
+  dispatchEvent(new CustomEvent(CHAVE_APRES, { detail: l }))
+}
+export function useLayoutApres(): LayoutApres {
+  const [l, setL] = useState(lerLayoutApres)
+  useEffect(() => { const f = (e: Event) => setL((e as CustomEvent<LayoutApres>).detail); addEventListener(CHAVE_APRES, f); return () => removeEventListener(CHAVE_APRES, f) }, [])
+  return l
+}

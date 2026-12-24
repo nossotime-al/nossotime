@@ -19,6 +19,7 @@ import { JanelaCentral } from './CentralCaminho'
 import { Escolher } from './Gestao'
 import { FazerDiferente } from './FazerDiferente'
 import { CabeNaTela } from './CabeNaTela'
+import { ApresViva, BotaoLayoutApres, useVistaApres, type Quadro } from './inicio/ApresViva'
 import { Paginas } from './TelaFixa'
 import './central-arvore.css'
 
@@ -200,26 +201,44 @@ function Caminho({ x, m, a }: { x: ProjetoG; m?: MetaNaTela; a: number | null })
     {pts.map(([t, px, py], i) => <g key={i} style={{ '--i': i } as CSSProperties}><circle cx={px} cy={i === 1 && pts.length > 2 ? 101 : i === 2 ? 54 : py} r={14} /><text x={i === 0 ? px - 14 : i === pts.length - 1 ? px + 14 : px} y={i === 2 ? 108 : 154} textAnchor={i === 0 ? 'start' : i === pts.length - 1 ? 'end' : 'middle'}>{curtinho(t)}</text></g>)}</svg>
 }
 
+/** O que se diz de cada assunto na tela: vale para a apresentação de sempre e para as em cena. */
+function falaDe({ x }: Assunto, metas: MetaNaTela[]) {
+  const agora = Date.now(), s = x && situacaoProjeto(x, agora), pq = x && porQue(x, agora), m = x && metas.find((y) => y.o.p.id === x.plano.id)
+  return { s, m, quem: (x?.i.responsavel_nome ?? '').split(/[ ,(]/)[0] || 'quem responde',
+    olho: !x || !s ? 'Assunto da reunião' : s.e === 'bom' ? 'Segue no ritmo' : m && m.m.e !== 'bom' ? 'É aqui que a meta trava' : 'É aqui que o trabalho trava',
+    causa: pq ? `${pq.causa} ${m && m.m.chega && m.m.e !== 'bom' ? fraseChegada(m.m) : pq.seNada}` : '' }
+}
+function quadroDe(y: Assunto, i: number, metas: MetaNaTela[]): Quadro {
+  const { x } = y, { s, m, quem, olho, causa } = falaDe(y, metas)
+  return { k: (x?.i.id ?? 'frase') + i, olho, titulo: y.t.replace(/\.$/, ''), tom: !s ? '' : s.e === 'bom' ? 'bom' : s.e === 'reg' ? 'atencao' : 'ruim',
+    ...(x && s ? { valor: `${x.l.feito}%`, apoio: causa, itens: [{ nome: 'é onde devia estar hoje', valor: `${x.l.previsto}%` }, { nome: 'situação', valor: s.t }, ...(m && x.plano.id !== SEM_OBJETIVO ? [{ nome: m.m.titulo, valor: m.m.alvo }] : [])],
+      ...(s.t !== 'Entregue' ? { pergunta: { a: quem, q: pergunta(x) } } : {}) } : {}) }
+}
+type PropsApres = { titulo: string; pauta: Assunto[]; metas: MetaNaTela[]; k: number; mudar: (n: number) => void; fechar: () => void }
+function Apresentar(p: PropsApres) {
+  const vista = useVistaApres()
+  return vista ? <ApresViva vista={vista} tipo="reuniao" titulo={p.titulo} quadros={p.pauta.map((y, i) => quadroDe(y, i, p.metas))} k={p.k} ir={p.mudar} fechar={p.fechar} /> : <ApresentarDeSempre {...p} />
+}
+
 /** Tela inteira para mostrar na reunião: um assunto por vez, com as setas do teclado; Esc fecha. */
-function Apresentar({ titulo, pauta, metas, k, mudar, fechar }: { titulo: string; pauta: Assunto[]; metas: MetaNaTela[]; k: number; mudar: (n: number) => void; fechar: () => void }) {
+function ApresentarDeSempre({ titulo, pauta, metas, k, mudar, fechar }: PropsApres) {
   const ir = useCallback((n: number) => mudar(Math.max(0, Math.min(pauta.length - 1, n))), [mudar, pauta.length])
   const [visual, setVisual] = useState<Visual | null>(null)
   useEffect(() => {
-    const f = (e: KeyboardEvent) => { if (e.key === 'Escape') fechar(); else if (e.key === 'ArrowRight' || e.key === 'PageDown') ir(k + 1); else if (e.key === 'ArrowLeft' || e.key === 'PageUp') ir(k - 1) }
-    addEventListener('keydown', f); return () => removeEventListener('keydown', f)
+    const f = (e: KeyboardEvent) => { if (document.querySelector('.ini-veu')) return; if (e.key === 'Escape') fechar(); else if (e.key === 'ArrowRight' || e.key === 'PageDown') ir(k + 1); else if (e.key === 'ArrowLeft' || e.key === 'PageUp') ir(k - 1) }
+    addEventListener('keydown', f, true); return () => removeEventListener('keydown', f, true)
   }, [k, ir, fechar])
-  const { x, t } = pauta[k], agora = Date.now(), s = x && situacaoProjeto(x, agora), pq = x && porQue(x, agora), m = x && metas.find((y) => y.o.p.id === x.plano.id)
-  const quem = (x?.i.responsavel_nome ?? '').split(/[ ,(]/)[0]
+  const { x, t } = pauta[k], { s, m, quem, olho, causa } = falaDe(pauta[k], metas)
   // fora da Central, para cobrir a tela toda em qualquer navegador
   return createPortal(
     <div className="ca-tela ca rv-tela" role="dialog" aria-modal="true" aria-label="Apresentação da reunião" {...atributos(visual)}>
-      <header><span><b>{titulo}</b> Assunto {k + 1} de {pauta.length}</span><span className="rv-ctl"><FazerDiferente tipo="reuniao" visual={visual} mudar={setVisual} classe="gs-sec" /><button type="button" className="gs-sec" autoFocus onClick={fechar}><Icone n="fechar" t={16} />Fechar</button></span></header>
+      <header><span><b>{titulo}</b> Assunto {k + 1} de {pauta.length}</span><span className="rv-ctl"><BotaoLayoutApres /><FazerDiferente tipo="reuniao" visual={visual} mudar={setVisual} classe="gs-sec" /><button type="button" className="gs-sec" autoFocus onClick={fechar}><Icone n="fechar" t={16} />Fechar</button></span></header>
       <main key={k + (visual ? chaveVisual(visual) : '')} className="rv-cena"><CabeNaTela><div className="rv-slide">
         {x && <Caminho x={x} m={m} a={visual ? visual.a : null} />}
-        <p className="rv-olho">{!x || !s ? 'Assunto da reunião' : s.e === 'bom' ? 'Segue no ritmo' : m && m.m.e !== 'bom' ? 'É aqui que a meta trava' : 'É aqui que o trabalho trava'}</p>
+        <p className="rv-olho">{olho}</p>
         <h1 className="rv-frase">{t.replace(/\.$/, '')}</h1>
-        {x && pq && <p className="rv-causa">{pq.causa} {m && m.m.chega && m.m.e !== 'bom' ? fraseChegada(m.m) : pq.seNada}</p>}
-        {x && s?.t !== 'Entregue' && <div className="rv-perg"><small>Pergunte a {quem || 'quem responde'}</small><b>{pergunta(x)}</b></div>}
+        {causa && <p className="rv-causa">{causa}</p>}
+        {x && s?.t !== 'Entregue' && <div className="rv-perg"><small>Pergunte a {quem}</small><b>{pergunta(x)}</b></div>}
       </div></CabeNaTela></main>
       <footer><button type="button" className="gs-sec" disabled={k === 0} onClick={() => ir(k - 1)}>Anterior</button><button type="button" className="gs-prim" disabled={k === pauta.length - 1} onClick={() => ir(k + 1)}>Próximo</button></footer>
     </div>, document.body)

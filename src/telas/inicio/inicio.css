@@ -117,6 +117,7 @@ button.ini-op, .ini button.ini-op { display:flex; flex-direction:column; align-i
 @media (max-width:640px) { .ini-ops { grid-template-columns:1fr 1fr } .ini-veu.alto { place-items:end center; padding:12px } }
 
 .ini.ini-solta { --u:1; position:static; isolation:auto; height:0; overflow:visible; background:none }
+.ini-solta > .ini-veu { z-index:9500 }
 
 /* no app: a tela ocupa tudo; no celular só o topo do app sai */
 html .app:has(> .conteudo .ini) > main.conteudo { max-width:none; padding:0 } .app.inicio-cel > .topo { display:none } .conteudo:has(.ini) .mesa { display:block; padding:0; margin:0; height:auto }

@@ -2700,5 +2700,20 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
   trava('Pente-fino em cena: todo caso aparece, nada sai da tela nem fica por cima, e a grossura é o dinheiro', ok)
 }
 
+// dono 24/12 0h28: "também mudar os layouts das apresentações"; 23/12 23h41: "os padrões que hoje já faz, ser o padrão". Três layouts em cena, à escolha.
+{
+  const ly = ler('src/lib/layoutInicio.ts'), av = ler('src/telas/inicio/ApresViva.tsx'), tres = { reuniao: ler('src/telas/CentralReuniao.tsx'), tecnicos: ler('src/telas/Apresentacao.tsx'), pente: ler('src/telas/PenteFino.tsx') }
+  trava('Apresentações: a de sempre continua sendo o padrão, com mais três layouts à escolha', /LAYOUT_APRES_PADRAO: LayoutApres = 'padrao'/.test(ly) && ['padrao', 'caminho', 'parede', 'manchete'].every((l) => new RegExp(`LAYOUTS_APRES[\\s\\S]*id: '${l}'`).test(ly)) && /cel \|\| l === 'padrao' \? null : l/.test(av))
+  trava('Apresentações: as três têm o botão Layout e "Fazer diferente", na de sempre e em cena', Object.entries(tres).every(([t, x]) => new RegExp(`<BotaoLayoutApres /><FazerDiferente tipo="${t}"`).test(x) && new RegExp(`<ApresViva vista=\\{vista\\} tipo="${t}"`).test(x)) && /<BotaoLayoutApres \/><FazerDiferente tipo=\{tipo\}/.test(av) && /<CabeNaTela /.test(av))
+  const m = await import('data:text/javascript,' + encodeURIComponent(['cenaPalco', 'fitas', 'cenaDados', 'cenaApres'].map((f) => stripTypeScriptTypes(ler(`src/telas/inicio/${f}.ts`)).replace(/^import .*$/gm, '')).join('\n')))
+  const dentro = (p, W, H) => p.x >= -1 && p.x + p.w <= W + 1 && p.y >= 0 && p.y + p.h <= H + 1, bate = (a, b) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 1 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 1
+  let ok = true
+  for (const [W, H] of [[1440, 810], [820, 1180], [1024, 700], [2560, 1440]]) for (const v of ['caminho', 'parede', 'manchete']) for (const n of [1, 2, 5, 14]) for (let k = 0; k < n; k++) {
+    const u = Math.max(0.75, Math.min(W / 1440, H / 750, 2.6)), t = ['', 'ruim', 'bom', 'atencao'], c = m.posesApres(v, Array.from({ length: n }, (_, i) => t[i % 4]), k, { W, H, u, topo: 96 * u, piso: H - 92 * u })
+    ok &&= dentro(c.caixa, W, H) && c.caixa.h > H * 0.3 && c.paradas.every((p, i) => dentro(p, W, H - 60 * u) && !bate(p, c.caixa) && c.paradas.slice(i + 1).every((q) => !bate(p, q))) && c.fitas.every((f) => f.pts.length === 44 && f.pts.every((q) => q.every(Number.isFinite)))
+  }
+  trava('Apresentações em cena: nada sai da tela nem fica por cima de outro, com 1 ou com 14 assuntos', ok)
+}
+
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
 console.log('\nTodas as travas do Nosso Time passaram.')

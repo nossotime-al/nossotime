@@ -11,6 +11,7 @@ import { marcarFeitas } from '../lib/voltaAnalise'
 import { estiloCabe, maximoDaTela, medirCabe } from './CabeNaTela'
 import { atributos, fazerDiferente, type Visual } from '../lib/diferente'
 import { FazerDiferente } from './FazerDiferente'
+import { ApresViva, BotaoLayoutApres, fatiar, useVistaApres, type Quadro } from './inicio/ApresViva'
 import './apresentacao.css'
 
 /*
@@ -291,7 +292,7 @@ export function BriefingApresentacao({ a: a0, r: r0, quadro, escopo, nome, ir }:
         </div>
       </div>
       <p className="apx-nota">{erro || (salva ? 'Salva em Apresentações salvas, sem enviar comandos nem marcar reunião. ' : '') + `${telas.length} telas · setas do teclado, toque ou passa sozinha${ajustar ? ' · desmarque as telas que não quer' : ''}`}</p>
-      {aberta && <TelaApresentacao d={aberta} fechar={() => setAberta(null)} />}
+      {aberta && <MostrarApresentacao d={aberta} fechar={() => setAberta(null)} />}
     </section>
   )
 }
@@ -333,7 +334,7 @@ export function ApresentacoesSalvas({ ir }: { ir: (h: string) => void }) {
             })}
           </div>
       )}
-      {aberta && <TelaApresentacao d={aberta} fechar={() => setAberta(null)} />}
+      {aberta && <MostrarApresentacao d={aberta} fechar={() => setAberta(null)} />}
     </div>
   )
 }
@@ -383,6 +384,37 @@ export function repartir(pesos: number[], P: number): [number, number][] {
 const colunas = (q: number) => ({ '--col': q <= 4 ? q : q <= 6 ? 3 : 4 } as React.CSSProperties)
 type Slide = { id: string; de: number; ate: number; p: number; P: number; z: number }
 
+/** As mesmas telas do roteiro, já escritas, para os layouts em cena. Lista comprida vira mais de um assunto. */
+function quadrosDaReuniao(d: Apresentacao): Quadro[] {
+  const a = d.analise, r = d.reuniao, ids = d.telas?.length ? d.telas : roteiro(a, r).filter((x) => x.ok).map((x) => x.id)
+  const tomSit = a.situacao === 'bom' ? 'bom' as const : a.situacao === 'critico' ? 'ruim' as const : 'atencao' as const, sit = { bom: 'Bom', ruim: 'Crítico', atencao: 'Atenção' }[tomSit]
+  const urgente = (u?: string) => (u === 'urgente' ? 'ruim' as const : u === 'alta' ? 'atencao' as const : '' as const)
+  type It = NonNullable<Quadro['itens']>[number]
+  const varios = (id: string, q: Omit<Quadro, 'k' | 'itens'>, l: It[], fim: It[] = []): Quadro[] => { const p = fatiar([...l, ...fim], (x) => x.nome + (x.detalhe ?? '')); return (p.length ? p : [[]]).map((itens, i) => ({ ...q, k: id + i, olho: q.olho + (p.length > 1 ? `, ${i + 1} de ${p.length}` : ''), ...(i ? { apoio: undefined } : {}), itens })) }
+  const quadro = (id: string): Quadro[] => {
+    switch (id) {
+      case 'abertura': return [{ k: id, olho: 'Reunião com os técnicos', titulo: d.nome, curto: 'Abertura', apoio: a.resumo, tom: tomSit, itens: [{ nome: 'situação', valor: sit, tom: tomSit }, ...(a.prazo ? [{ nome: 'prazo', valor: a.prazo }] : []), { nome: 'ações para os técnicos', valor: String(lista(r.acoes).length) }] }]
+      case 'numeros': return varios(id, { olho: 'Onde estamos', titulo: 'O quadro de hoje', apoio: r.quadro_atual, tom: tomSit }, lista(a.numeros).map((x) => ({ nome: x.indicador, valor: x.valor })))
+      case 'mudou': { const l = lista(a.mudou), s = l.filter((m) => m.direcao === 'melhorou').length, c = l.filter((m) => m.direcao === 'piorou').length
+        return varios(id, { olho: 'O que mudou desde a última análise', titulo: `${s} ${s === 1 ? 'melhorou' : 'melhoraram'}, ${c} ${c === 1 ? 'piorou' : 'pioraram'}`, curto: 'O que mudou', tom: c > s ? 'ruim' : c ? 'atencao' : 'bom' }, l.map((m) => ({ nome: m.indicador, valor: m.agora, detalhe: `antes: ${m.antes}`, tom: m.direcao === 'melhorou' ? 'bom' : m.direcao === 'piorou' ? 'ruim' : '' }))) }
+      case 'prioridades': return varios(id, { olho: 'Prioridades', titulo: 'Por onde começar', tom: 'atencao' }, [...lista(a.prioridades)].sort((x, y) => x.ordem - y.ordem).map((x) => ({ nome: x.titulo, valor: `${x.ordem}º`, tom: urgente(x.urgencia) })),
+        [...(a.impacto?.resolver ? [{ nome: 'Resolvendo', detalhe: a.impacto.resolver, tom: 'bom' as const }] : []), ...(a.impacto?.deixar ? [{ nome: 'Deixando como está', detalhe: a.impacto.deixar, tom: 'ruim' as const }] : [])])
+      case 'manter': return [...(lista(r.manter).length ? varios('manter', { olho: 'Dando certo', titulo: 'O que funciona fica', tom: 'bom' }, lista(r.manter).map((t) => ({ nome: t, tom: 'bom' }))) : []), ...(lista(r.corrigir).length ? varios('corrigir', { olho: 'Dando errado', titulo: 'O que trava, sai', tom: 'ruim' }, lista(r.corrigir).map((t) => ({ nome: t, tom: 'ruim' }))) : [])]
+      case 'acoes': return varios(id, { olho: 'Ações por técnico', titulo: 'Quem entrega e quando', tom: '' }, lista(r.acoes).map((x) => { const e = lista(d.enviados).find((y) => y.acao === x.acao && y.tecnico === x.tecnico), dd = diasAte(x.prazo, d.em); return { nome: x.tecnico + (e && e.para !== x.tecnico ? `, ${e.para}` : ''), valor: x.prazo, detalhe: x.acao + (e ? ' (comando já enviado)' : ''), tom: dd != null && dd <= 7 ? 'atencao' : '' } }))
+      case 'urgente': { const [um, ...o] = lista(r.nao_esperar).length ? lista(r.nao_esperar) : [a.se_nao_melhorar ?? '']
+        return [{ k: id, olho: 'Não pode ficar para depois', titulo: um, curto: 'Não pode esperar', tom: 'ruim', ...(lista(r.nao_esperar).length && a.se_nao_melhorar ? { apoio: `Se não melhorar: ${a.se_nao_melhorar}` } : {}), itens: [...o.map((t) => ({ nome: t, tom: 'ruim' as const })), ...(a.prazo ? [{ nome: 'prazo, antes de virar problema maior', valor: a.prazo, tom: 'atencao' as const }] : [])] }] }
+      case 'proxima': return varios(id, { olho: 'Próxima reunião', titulo: 'O que vamos cobrar na próxima', curto: 'Próxima reunião', tom: '', ...(d.proxima ? { apoio: `Já marcada: ${dataHora(d.proxima.quando)}.` } : {}) }, lista(r.cobrar_proxima).map((t) => ({ nome: t })))
+    }
+    return []
+  }
+  return ids.flatMap(quadro)
+}
+/** Abre a apresentação no layout escolhido: a de sempre ou uma das que correm em cena. */
+function MostrarApresentacao({ d, fechar }: { d: Apresentacao; fechar: () => void }) {
+  const vista = useVistaApres(), [k, setK] = useState(0), quadros = useMemo(() => quadrosDaReuniao(d), [d])
+  return vista && quadros.length ? <ApresViva vista={vista} tipo="tecnicos" titulo={d.nome} quadros={quadros} k={k} ir={setK} fechar={fechar} visual={d.visual} /> : <TelaApresentacao d={d} fechar={fechar} />
+}
+
 export function TelaApresentacao({ d, fechar }: { d: Apresentacao; fechar: () => void }) {
   const a = d.analise, r = d.reuniao
   const ids = useMemo(() => (d.telas?.length ? d.telas : roteiro(a, r).filter((x) => x.ok).map((x) => x.id)), [d])
@@ -390,7 +422,7 @@ export function TelaApresentacao({ d, fechar }: { d: Apresentacao; fechar: () =>
   const [auto, setAuto] = useState(false)
   const [estilo, setEstilo] = useState<'C' | 'B'>(d.estilo ?? 'C')
   const [visual, setVisual] = useState<Visual | null>(d.visual ?? null)
-  const raiz = useRef<HTMLDivElement>(null)
+  const [jaCheia] = useState(() => Boolean(document.fullscreenElement)) // já estava na tela toda: fechar a apresentação não tira
   const area = useRef<HTMLDivElement>(null), medidor = useRef<HTMLDivElement>(null)
   // dono 23/12: cada tela do roteiro vira 1 ou mais slides, sempre inteiros na tela de quem apresenta (sem rolar)
   const [slides, setSlides] = useState<Slide[]>([])
@@ -398,14 +430,16 @@ export function TelaApresentacao({ d, fechar }: { d: Apresentacao; fechar: () =>
   const total = useRef(1); total.current = Math.max(1, slides.length)
   const ir = (k: number) => setN(Math.max(0, Math.min(total.current - 1, k)))
   useEffect(() => {
-    void raiz.current?.requestFullscreen?.().catch(() => undefined)
+    // a página inteira vai para a tela toda (e não só este quadro), para a janela do Layout aparecer por cima
+    if (!jaCheia) void document.documentElement.requestFullscreen?.().catch(() => undefined)
     const tecla = (e: KeyboardEvent) => {
+      if (document.querySelector('.ini-veu')) return
       if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); setN((k) => Math.min(total.current - 1, k + 1)) }
       if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); setN((k) => Math.max(0, k - 1)) }
       if (e.key === 'Escape' && !document.fullscreenElement) fechar()
     }
-    addEventListener('keydown', tecla)
-    return () => { removeEventListener('keydown', tecla); if (document.fullscreenElement) void document.exitFullscreen?.().catch(() => undefined) }
+    addEventListener('keydown', tecla, true)
+    return () => { removeEventListener('keydown', tecla, true); if (!jaCheia && document.fullscreenElement) void document.exitFullscreen?.().catch(() => undefined) }
   }, [])
   useEffect(() => { if (!auto) return; if (n >= slides.length - 1) { setAuto(false); return } const t = setTimeout(() => setN(n + 1), 10000); return () => clearTimeout(t) }, [auto, n, slides.length])
   const x0 = useRef<number | null>(null)
@@ -625,7 +659,7 @@ export function TelaApresentacao({ d, fechar }: { d: Apresentacao; fechar: () =>
     return () => { clearTimeout(t); o.disconnect() }
   }, [remedir])
   return (
-    <div ref={raiz} className="apx" data-m={estilo} {...atributos(visual)} role="dialog" aria-modal="true" aria-label={'Apresentação: ' + d.nome}
+    <div className="apx" data-m={estilo} {...atributos(visual)} role="dialog" aria-modal="true" aria-label={'Apresentação: ' + d.nome}
       onTouchStart={(e) => { x0.current = e.touches[0].clientX }}
       onTouchEnd={(e) => { if (x0.current == null) return; const dx = e.changedTouches[0].clientX - x0.current; if (Math.abs(dx) > 60) ir(n + (dx < 0 ? 1 : -1)); x0.current = null }}>
       <div className="apx-fx" /><div className="apx-varre" />
@@ -638,7 +672,7 @@ export function TelaApresentacao({ d, fechar }: { d: Apresentacao; fechar: () =>
         <button onClick={() => ir(n - 1)} aria-label="Tela anterior"><Icone n="voltar" t={18} /></button>
         <button onClick={() => ir(n + 1)} aria-label="Próxima tela" className="vira"><Icone n="voltar" t={18} /></button>
         <button onClick={() => setAuto(!auto)} aria-label={auto ? 'Pausar' : 'Passar sozinha'}><Icone n={auto ? 'pausa' : 'play'} t={16} /><span className="tx">{auto ? 'Pausar' : 'Passar sozinha'}</span></button>
-        <FazerDiferente tipo="tecnicos" visual={visual} mudar={vestir} />
+        <BotaoLayoutApres /><FazerDiferente tipo="tecnicos" visual={visual} mudar={vestir} />
         {!visual && <button onClick={() => setEstilo(estilo === 'C' ? 'B' : 'C')}><span className="tx">{estilo === 'C' ? 'Versão clara' : 'Sala de comando'}</span><span className="tx-c">{estilo === 'C' ? 'Clara' : 'Escura'}</span></button>}
         <div className="pts">{slides.map((s, k) => <i key={s.id + s.de} className={k === n ? 'on' : ''} />)}</div>
         <span className="cont">{String(n + 1).padStart(2, '0')} / {String(total.current).padStart(2, '0')}</span>

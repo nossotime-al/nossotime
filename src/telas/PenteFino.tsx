@@ -15,6 +15,7 @@ import { escolherLayoutPente, LAYOUT_PENTE_PADRAO, LAYOUTS_PENTE, useLayoutPente
 import { useDispositivo } from '../lib/bloqueio'
 import { CenaDados, MINI, type ItemCena } from './inicio/CenaDados'
 import { EscolherLayout } from './inicio/Inicio'
+import { ApresViva, BotaoLayoutApres, useVistaApres, type Quadro } from './inicio/ApresViva'
 import './pente-fino.css'
 
 /*
@@ -310,7 +311,7 @@ export function PaginaPente({ d, abaInicial = 'capa', enviar }: { d: PenteFinoDa
           <Volta classe="pf-volta pf-cel-l" />
         </div>
       </div>}
-      {show && <Apresentacao d={d} fechar={() => setShow(false)} />}
+      {show && <Apresentar d={d} fechar={() => setShow(false)} />}
     </div>
     </MarcasCtx.Provider>
   )
@@ -1378,12 +1379,29 @@ function Fontes({ d }: { d: PenteFinoDados }) {
 }
 
 /* ---------- Modo apresentação (modelo C) ---------- */
-function Apresentacao({ d, fechar }: { d: PenteFinoDados; fechar: () => void }) {
-  const r = d.resumo
+function casosDaApresentacao(d: PenteFinoDados) {
   // casos para a apresentação: os graves de maior peso (nota × valor); valor de erro de cadastro (≥ R$ 1 bi) não puxa a fila
   const peso = (i: Item) => i.risco * Math.min(i.valor, 5e8)
-  const graves = d.itens.filter((i) => i.nivel === 'grave').sort((a, b) => peso(b) - peso(a)).slice(0, 5)
-  const gastos = (d.gastos?.itens ?? []).filter((g) => g.sinais.length).slice(0, 3)
+  return { graves: d.itens.filter((i) => i.nivel === 'grave').sort((a, b) => peso(b) - peso(a)).slice(0, 5), gastos: (d.gastos?.itens ?? []).filter((g) => g.sinais.length).slice(0, 3) }
+}
+/** Os mesmos assuntos da apresentação de sempre, para os layouts em cena. */
+function quadrosDoPente(d: PenteFinoDados): Quadro[] {
+  const r = d.resumo, { graves, gastos } = casosDaApresentacao(d), tom = (n: Item['nivel']): Quadro['tom'] => (n === 'grave' ? 'ruim' : n === 'atencao' ? 'atencao' : 'bom')
+  return [
+    { k: 'capa', olho: 'Pente-fino · ' + d.lugar.nome, curto: 'O resumo', tom: '', ...(d.dinheiro ? { valor: reais(d.dinheiro.pago.valor), titulo: 'pagos', apoio: `Contratado: ${reais(d.dinheiro.contratado.valor)}. Os dois não se somam.` } : { valor: reais(r.valor), titulo: `em ${num(r.compras)} compras conferidas` }),
+      itens: [{ nome: 'graves', valor: num(r.graves), tom: 'ruim' }, { nome: 'de olho', valor: num(r.atencao), tom: 'atencao' }, { nome: 'sem alerta', valor: num(r.sem_alerta), tom: 'bom' }] },
+    { k: 'esperar', olho: 'Dinheiro que pode esperar', curto: 'O que pode esperar', valor: reais(r.pode_esperar.valor), titulo: 'em shows, festas, patrocínios e publicidade', tom: 'atencao', ...(r.pode_esperar.daria.length ? { apoio: 'Com esse dinheiro, sem criar gasto fixo novo, daria para um destes:', itens: r.pode_esperar.daria.map((x) => ({ nome: x.n === 1 ? x.um : x.nome, valor: num(x.n) })) } : {}) },
+    ...graves.map((i, k): Quadro => ({ k: i.id, olho: `Caso grave ${k + 1} de ${graves.length} · ${nomeOrgao(i.sec_nome)}`, titulo: frase(i.objeto).slice(0, 140), valor: reais(i.valor), tom: 'ruim', itens: i.flags.map((f) => ({ nome: f.nome, detalhe: f.texto, tom: tom(f.nivel) })) })),
+    ...(gastos.length ? [{ k: 'gastos', olho: `Gastos fora da curva · ${d.gastos!.ano}`, titulo: `Comparado com ${d.gastos!.grupo}`, curto: 'Fora da curva', tom: 'atencao' as const, itens: gastos.map((g) => ({ nome: g.nome, valor: reais(g.valor), detalhe: g.sinais.join(' · '), tom: tom(g.nivel) })) }] : []),
+    { k: 'pastas', olho: 'Onde agir primeiro', titulo: 'As pastas com mais alertas', tom: '', itens: r.secretarias.slice(0, 5).map((s) => ({ nome: nomeOrgao(s.nome), valor: reais(s.valor), detalhe: `${s.alertas} alertas, ${s.graves} graves` })) },
+  ]
+}
+function Apresentar({ d, fechar }: { d: PenteFinoDados; fechar: () => void }) {
+  const vista = useVistaApres(), [k, setK] = useState(0), quadros = useMemo(() => quadrosDoPente(d), [d])
+  return vista ? <ApresViva vista={vista} tipo="pente" titulo={'Pente-fino, ' + d.lugar.nome} quadros={quadros} k={k} ir={setK} fechar={fechar} /> : <Apresentacao d={d} fechar={fechar} />
+}
+function Apresentacao({ d, fechar }: { d: PenteFinoDados; fechar: () => void }) {
+  const r = d.resumo, { graves, gastos } = casosDaApresentacao(d)
   const slides: { kick: string; tit: string; corpo: ReactNode }[] = [
     { kick: 'Pente-fino · ' + d.lugar.nome, tit: d.dinheiro ? `${reais(d.dinheiro.contratado.valor)} contratados e ${reais(d.dinheiro.pago.valor)} pagos` : `${num(r.compras)} compras conferidas, ${reais(r.valor)}`, corpo: <div className="pf-s-cols"><div className="pf-s-card grave"><b>{num(r.graves)}</b><span>graves</span></div><div className="pf-s-card atencao"><b>{num(r.atencao)}</b><span>de olho</span></div><div className="pf-s-card ok"><b>{num(r.sem_alerta)}</b><span>sem alerta</span></div></div> },
     { kick: 'Dinheiro que pode esperar', tit: `${reais(r.pode_esperar.valor)} em shows, festas, patrocínios e publicidade`, corpo: <><p className="pf-s-sub">Com esse dinheiro, sem criar gasto fixo novo, daria para:</p><Eqs l={r.pode_esperar.daria} grande /></> },
@@ -1397,9 +1415,9 @@ function Apresentacao({ d, fechar }: { d: PenteFinoDados; fechar: () => void }) 
   useEffect(() => {
     const el = document.documentElement
     if (!document.fullscreenElement) void el.requestFullscreen?.().catch(() => undefined)
-    const tecla = (e: KeyboardEvent) => { if (e.key === 'ArrowRight' || e.key === ' ') setK((x) => Math.min(slides.length - 1, x + 1)); if (e.key === 'ArrowLeft') setK((x) => Math.max(0, x - 1)); if (e.key === 'Escape') fechar() }
-    addEventListener('keydown', tecla)
-    return () => { removeEventListener('keydown', tecla); if (!jaCheia && document.fullscreenElement) void document.exitFullscreen().catch(() => undefined) }
+    const tecla = (e: KeyboardEvent) => { if (document.querySelector('.ini-veu')) return; if (e.key === 'ArrowRight' || e.key === ' ') setK((x) => Math.min(slides.length - 1, x + 1)); if (e.key === 'ArrowLeft') setK((x) => Math.max(0, x - 1)); if (e.key === 'Escape') fechar() }
+    addEventListener('keydown', tecla, true)
+    return () => { removeEventListener('keydown', tecla, true); if (!jaCheia && document.fullscreenElement) void document.exitFullscreen().catch(() => undefined) }
   }, [slides.length, fechar, jaCheia])
   const s = slides[k]
   return (
@@ -1414,7 +1432,7 @@ function Apresentacao({ d, fechar }: { d: PenteFinoDados; fechar: () => void }) 
         <div className="pf-prog"><i style={{ width: `${((k + 1) / slides.length) * 100}%` }} /></div>
         <span className="pf-sub">{k + 1} / {slides.length}</span>
         <button className="pf-btn" onClick={() => setK(Math.min(slides.length - 1, k + 1))} disabled={k === slides.length - 1} aria-label="Próxima">›</button>
-        <FazerDiferente tipo="pente" visual={visual} mudar={setVisual} classe="pf-btn" />
+        <BotaoLayoutApres /><FazerDiferente tipo="pente" visual={visual} mudar={setVisual} classe="pf-btn" />
         <button className="pf-btn" onClick={fechar}>Sair</button>
       </div>
     </div>
