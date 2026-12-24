@@ -17,8 +17,8 @@ const PLURAL: Record<string, string> = { 'Péssima': 'Péssimas', Regular: 'Regu
 const ORDEM: Tom[] = ['verm', 'ouro', 'azul', 'verde']
 
 /* o endereço da foto: o que veio na vistoria ou, se ela ficou sem, o lugar onde está guardada na nuvem */
-const achadas = new Map<string, Promise<string | null>>()
-const procurar = (path: string) => { let p = achadas.get(path); if (!p) { p = getDownloadURL(ref(storage, path)).catch(() => null); achadas.set(path, p); void p.then((u) => { if (!u) achadas.delete(path) }) } return p }
+const achadas = new Map<string, string>()
+const procurar = async (path: string) => { const ja = achadas.get(path); if (ja) return ja; try { const u = await getDownloadURL(ref(storage, path)); achadas.set(path, u); return u } catch { return null } } // só guarda o que achou; o que falhou tenta de novo
 function useFoto(c?: Cena) {
   const [url, setUrl] = useState<string | null | undefined>(c?.url)
   const tentou = useRef(false)
