@@ -3,6 +3,7 @@ import { numBR } from '../../lib/numero'
 import { auth, INST, ORG } from '../../lib/firebase'
 import { avisar, cobrar, criarReuniao } from '../../lib/dados'
 import { atrasado, fechado, type Item } from '../../lib/modelo'
+import { indice as idx } from '../../lib/notaVistoria'
 import { cienciaDoItem } from '../../lib/ciencia'
 import { lerMesAtras, mesBanco, trocarPeriodo } from '../../lib/banco'
 import { mudarPainel, useMeuPainel } from '../../lib/meuPainel'
@@ -102,8 +103,7 @@ function Monitorar() {
       : <p className="bk-vazio">Os números aparecem depois da primeira coleta dos dados públicos.</p>}
   </div>
 }
-type VisB = { unit_id: number; status: string; inspected_on: string; rooms?: { situacao?: string }[]; summary?: { pontos?: number } }
-const idx = (v: VisB) => { const r = v.rooms ?? []; const a = r.filter((x) => x.situacao).length; return a ? Math.round(((r.filter((x) => x.situacao === 'Regular').length + 2 * r.filter((x) => x.situacao === 'Péssimo').length) / (2 * a)) * 100) : v.summary?.pontos ?? 0 }
+type VisB = { unit_id: number; status: string; inspected_on: string; rooms?: { situacao?: string }[]; summary?: { nivel?: string; pontos?: number } }
 function Vistoria() {
   const { ir } = useBanco()
   const vs = useDosOrgaos<VisB>('inspecoes'), us = useDosOrgaos<{ name?: string }>('unidades')
