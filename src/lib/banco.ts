@@ -115,7 +115,7 @@ const E = (id: string, titulo: string, texto: string, extra: Partial<ItemBanco> 
 export const CARTOES_CENTRAL: ItemBanco[] = [
   E('ce-situacao', 'Situação da gestão', 'Quantos projetos estão no ritmo, atrasando e atrasados, e por onde começar.'),
   E('ce-fazer', 'O que fazer hoje', 'As decisões que os projetos pedem de você agora, da mais grave para a menos.'),
-  E('ce-objetivos', 'Objetivos da gestão', 'Cada objetivo: o que está feito e onde devia estar hoje.'),
+  E('ce-objetivos', 'Metas da gestão', 'Cada meta: o que está feito e onde devia estar hoje.'),
   E('ce-atrasados', 'Projetos fora do ritmo', 'Os projetos atrasados ou atrasando, do pior para o melhor.'),
   E('ce-parados', 'Projetos sem novidade', 'Projetos em que ninguém registra nada há mais de 7 dias.'),
   E('ce-entregas', 'Próximas etapas dos projetos', 'A próxima etapa de cada projeto, com o prazo e quem cuida.'),
@@ -124,7 +124,7 @@ export const CARTOES_CENTRAL: ItemBanco[] = [
   E('ce-pioraram', 'Números públicos que pioraram', 'O que piorou nos dados públicos e o projeto que pode ter ligação.'),
   E('ce-acompanho', 'O que eu acompanho', 'Tudo o que você mandou acompanhar. O que mudou vem primeiro, com o botão Ciente.'),
   E('ce-riscos', 'Riscos sem resposta', 'Riscos dos projetos que ainda não têm resposta definida.'),
-  E('ce-dinheiro', 'Dinheiro dos projetos', 'O previsto em cada objetivo e o que falta liberar dos convênios.'),
+  E('ce-dinheiro', 'Dinheiro dos projetos', 'O previsto em cada meta e o que falta liberar dos convênios.'),
   E('ce-promessas', 'Promessas da gestão', 'Cada promessa e quanto já foi entregue pelos projetos.'),
   E('ce-pauta', 'Pauta da reunião dos projetos', 'O dia da próxima reunião e os assuntos que já estão na pauta.'),
 ]

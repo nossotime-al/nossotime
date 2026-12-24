@@ -42,5 +42,11 @@ await caso('etapa com campo estranho', 'ana', (d) => update(ref(d, IT), { 'etapa
 await caso('Ana põe etapa nova', 'ana', (d) => update(ref(d, IT), { 'etapas/cartoes/c1/etapas/e3': { texto: 'Somar a cobertura', ordem: 3 } }), true)
 await caso('Ana desfaz uma etapa', 'ana', (d) => update(ref(d, IT), { [`${ET}/feito`]: null, progresso: 33 }), true)
 await caso('estado da IA que não existe', 'ana', (d) => update(ref(d, IT), { 'etapas/ia/estado': 'qualquer' }), false)
+// dono 23/12 21h57: "somente ele, o chefe, pode criar, tem essa autoridade de encerrar"
+const fecha = (uid) => (d) => update(ref(d, IT), { status: 'resolvido', fechamento: { uid, nome: uid, em: 3, texto: 'Vacinação concluída' } })
+await caso('Pedro (equipe) encerra o projeto', 'pedro', fecha('pedro'), false)
+await caso('Pedro cancela o projeto', 'pedro', (d) => update(ref(d, IT), { status: 'cancelado', cancelamento: { uid: 'pedro', nome: 'pedro', em: 3, texto: 'Não precisa mais' } }), false)
+await caso('Pedro põe em andamento', 'pedro', (d) => update(ref(d, IT), { status: 'andamento' }), true)
+await caso('Ana (chefe) encerra o projeto', 'ana', fecha('ana'), true)
 console.log(falhas ? `${falhas} FALHA(S)` : 'tudo certo')
 process.exit(falhas ? 1 : 0)

@@ -652,12 +652,12 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
           {inteligente && <BotaoPerguntar quadro={quadroLido} nomeQuadro={nomeSaude || nomeFonte} area={area} />}
           {!lista && <><button className={'dp-bt' + (atualizando.startsWith('Buscando') ? ' girando' : '')} onClick={() => void atualizar()} aria-label="Atualizar agora" title={'Atualizar agora. ' + AJUDA['atualizar-dados']}><Icone n="atualizar" t={19} /></button>
           <BotaoRelatorioTela classe="dp-bt dp-rel" rotulo={<Icone n="documento" t={19} />} alvo={() => quadroRef.current} titulo={`Dados públicos · ${nomeFonte}`} sub={`${local}${area ? ' · área da secretaria' : ''}`} />
-          {temCentral(quem.eu) && atual !== 'metas' && FONTES.some((f) => f.id === atual) && <LevarParaCentral fonte={{ id: atual, nome: nomeFonte }} resumo={statusDe(atual)} origem={nomeFonte} ir={ir} />}</>}
+          {temCentral(quem.eu) && atual !== 'metas' && FONTES.some((f) => f.id === atual) && <LevarParaCentral meta={{ nome: nomeFonte, procurar: nomeFonte }} fonte={{ id: atual, nome: nomeFonte }} resumo={statusDe(atual)} origem={nomeFonte} ir={ir} />}</>}
           <button className="dp-bt dp-sair" onClick={sair} title="Sair para o painel"><Icone n="fechar" t={18} /><span>Sair</span></button>
         </div>
       </header>
       {atualizando && <p className="dp-atualizando" role="status">{atualizando}</p>}
-      {lista && <PrecisaDeVoce podeVer={(p) => FONTES.some((f) => f.id === p && vePara(f, area))} abrir={abrirDaLista} total={fontesDaLista.length}>
+      {lista && <PrecisaDeVoce podeVer={(p) => FONTES.some((f) => f.id === p && vePara(f, area))} abrir={abrirDaLista} ir={temCentral(quem.eu) ? ir : undefined} total={fontesDaLista.length}>
         <div className="dp-grade">
         {fontesDaLista.map((f) => {
           const breve = 'breve' in f

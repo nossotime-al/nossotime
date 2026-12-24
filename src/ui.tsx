@@ -11,6 +11,7 @@ import { seloFerias, type Ferias } from './lib/ferias'
 import { traduzirErro } from './lib/firebase'
 import { contaEtapas } from './lib/etapas'
 import { achaPessoa, semAcento } from './lib/achaPessoa'
+import { buscaDoArroba, marcadosNoTexto, partesComArroba, sugestoesDoArroba, textoDoArroba } from './lib/arroba'
 import { andamento, atrasado, nomeTipo, falta, noRadar, nomesResponsaveis, rotuloItem, percentual, type Anexo, type Item, type Membro } from './lib/modelo'
 
 export function useAcao() {
@@ -112,26 +113,20 @@ export function FileiraSecretarios({ pessoas, escolhidos = [], tocar, online }: 
   )
 }
 
-/** B2-21: quem foi marcado pelo @usuário num texto. */
-export const marcadosNoTexto = <T extends Membro>(texto: string, pessoas: T[]) => {
-  const us = new Set([...texto.toLowerCase().matchAll(/(?:^|[^a-z0-9._@])@([a-z0-9._]{3,30})/g)].map((x) => x[1].replace(/[._]+$/, '')))
-  return pessoas.filter((m) => m.usuario && us.has(m.usuario))
-}
 /** Mostra o @usuário em destaque no texto. */
-export const ComArroba = ({ texto }: { texto?: string }) => !texto ? null : <>{texto.split(/(@[a-z0-9._]{3,30})/g).map((t, k) => (k % 2 ? <b key={k} className="arroba">{t}</b> : t))}</>
+export const ComArroba = ({ texto }: { texto?: string }) => !texto ? null : <>{partesComArroba(texto).map((t, k) => (k % 2 ? <b key={k} className="arroba">{t}</b> : t))}</>
 
 /** B2-21: caixa de texto que, ao digitar @, abre a lista curta de quem você pode marcar. */
 export function TextoComArroba({ valor, mudar, pessoas, placeholder, rows = 3, online }: { valor: string; mudar: (t: string) => void; pessoas: Membro[]; placeholder?: string; rows?: number; online?: Set<string> }) {
   const ref = useRef<HTMLTextAreaElement>(null)
   const [cursor, setCursor] = useState(0)
   const antes = valor.slice(0, cursor)
-  const tk = /(^|\s)@([a-z0-9._]*)$/i.exec(antes)
-  const b = semAcento(tk?.[2] ?? '')
-  const lista = !tk ? [] : pessoas.filter((m) => m.usuario && (!b || m.usuario.startsWith(b) || semAcento(m.nome).split(/\s+/).some((p) => p.startsWith(b)))).slice(0, 5)
+  const tk = buscaDoArroba(antes)
+  const lista = tk == null ? [] : sugestoesDoArroba(tk, pessoas)
   const escolher = (m: Membro) => {
-    const ini = cursor - (tk?.[2].length ?? 0) - 1
-    const novo = valor.slice(0, ini) + '@' + m.usuario + ' ' + valor.slice(cursor)
-    mudar(novo); const c = ini + (m.usuario?.length ?? 0) + 2
+    const ini = cursor - (tk?.length ?? 0) - 1, marca = textoDoArroba(m)
+    const novo = valor.slice(0, ini) + marca + ' ' + valor.slice(cursor)
+    mudar(novo); const c = ini + marca.length + 1
     setCursor(c); requestAnimationFrame(() => { ref.current?.focus(); ref.current?.setSelectionRange(c, c) })
   }
   const marc = marcadosNoTexto(valor, pessoas)
@@ -142,10 +137,10 @@ export function TextoComArroba({ valor, mudar, pessoas, placeholder, rows = 3, o
         onSelect={(e) => setCursor(e.currentTarget.selectionStart ?? 0)} />
       {lista.length > 0 && <div className="ta-lista" role="listbox">{lista.map((m) => (
         <button type="button" key={m.id} className="pb-li" onMouseDown={(e) => e.preventDefault()} onClick={() => escolher(m)}>
-          <Avatar nome={m.nome} uid={m.id} on={online?.has(m.id)} /><span className="pessoa-nome"><b>{m.nome}</b><small>@{m.usuario} · {cargo(m)}</small></span>
+          <Avatar nome={m.nome} uid={m.id} on={online?.has(m.id)} /><span className="pessoa-nome"><b>{m.nome}</b><small>{m.usuario ? `@${m.usuario} · ` : ''}{cargo(m)}</small></span>
         </button>))}</div>}
-      {tk && !lista.length && <small className="dica">Ninguém com esse @ entre quem você pode marcar.</small>}
-      {!tk && marc.length > 0 && <small className="dica">Vai marcar: {marc.map((m) => m.nome).join(', ')}. Recebem o alerta e o comando fica no painel até ser resolvido.</small>}
+      {tk && !tk.includes(' ') && !lista.length && !marc.length && <small className="dica">Ninguém com esse nome ou @ entre quem você pode marcar.</small>}
+      {!lista.length && marc.length > 0 && <small className="dica">Vai marcar: {marc.map((m) => m.nome).join(', ')}. Recebem o alerta e o comando fica no painel até ser resolvido.</small>}
     </div>
   )
 }

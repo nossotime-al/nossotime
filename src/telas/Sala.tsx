@@ -467,7 +467,7 @@ export function Sala({ eu, itens, membros, reunioes, nomeOrg, gabinete, area, ch
             <div className="sl-l">{g.arvore.filter((o) => o.ps.length).map((o) => { const l = lerObjetivo(o.ps), s = situacaoGrupo(o.ps); return (
               <a key={o.p.id} className={'sl-o e-' + s.e} href="#painel/central"><span><b>{o.p.objetivo}</b><small>{s.t}</small></span><div className="sl-tr" role="img" aria-label={`${l.feito}% feito, devia estar em ${l.previsto}%`}><i style={{ width: l.feito + '%' }} /><u style={{ left: l.previsto + '%' }} /></div><strong>{l.feito}%</strong></a>
             ) })}</div>
-          </> : <Vazio t={g.lendo ? 'Lendo a Central…' : 'A Central ainda não tem objetivo.'} s={g.lendo ? '' : 'Escreva o primeiro e os projetos aparecem aqui.'} />}
+          </> : <Vazio t={g.lendo ? 'Lendo a Central…' : 'A Central ainda não tem meta.'} s={g.lendo ? '' : 'Escreva a primeira e os projetos aparecem aqui.'} />}
         </Espaco>
 
         <Espaco slot="age" ic="reunioes" t={reuAgora.length ? 'Reunião agora' : 'Agenda de hoje'} viva={reuAgora.length > 0} abrir={() => setDet({ titulo: 'Reuniões e agenda de hoje', linhas: [...reuAgora.map(linReuniao), ...agendaHoje.map((a) => a.lin), ...esquecidas.map((r) => ({ ...linReuniao(r), s: `aberta ${ha(r.quando, agora)}, falta encerrar`, cor: 'var(--ouro)' }))], vazio: 'Nada marcado para hoje.', atalhos: [{ t: 'Ver a agenda completa', ir: '#reunioes' }] })}>

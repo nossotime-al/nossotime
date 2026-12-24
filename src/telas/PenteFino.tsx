@@ -2,6 +2,8 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { auth } from '../lib/firebase'
 import { pedirSenha } from './PedirSenha'
 import { useEspelho } from '../lib/espelho'
+import { atributos, chaveVisual, type Visual } from '../lib/diferente'
+import { FazerDiferente } from './FazerDiferente'
 import { Icone } from '../icones'
 import { BotaoCentral, nomeQuem, type BaseCentral } from './NaCentral'
 import { lerPente, temCentral } from '../lib/central'
@@ -1300,6 +1302,7 @@ function Apresentacao({ d, fechar }: { d: PenteFinoDados; fechar: () => void }) 
     { kick: 'Onde agir primeiro', tit: 'As pastas com mais alertas', corpo: <div className="pf-s-lista">{r.secretarias.slice(0, 5).map((s) => <div key={s.sec}><b>{nomeOrgao(s.nome)}</b><span>{s.alertas} alertas · {s.graves} graves · {reais(s.valor)}</span></div>)}</div> },
   ]
   const [k, setK] = useState(0)
+  const [visual, setVisual] = useState<Visual | null>(null)
   const [jaCheia] = useState(() => Boolean(document.fullscreenElement)) // a página já estava na tela toda: fechar a apresentação não tira
   useEffect(() => {
     const el = document.documentElement
@@ -1310,8 +1313,8 @@ function Apresentacao({ d, fechar }: { d: PenteFinoDados; fechar: () => void }) 
   }, [slides.length, fechar, jaCheia])
   const s = slides[k]
   return (
-    <div className="pf-show" role="dialog" aria-modal="true" aria-label="Modo apresentação">
-      <div className="pf-show-sl" key={k}>
+    <div className="pf-show" role="dialog" aria-modal="true" aria-label="Modo apresentação" {...atributos(visual)}>
+      <div className="pf-show-sl" key={k + (visual ? chaveVisual(visual) : '')}>
         <span className="pf-kick ouro">{s.kick}</span>
         <h2 className="pf-s-tit">{s.tit}</h2>
         {s.corpo}
@@ -1321,6 +1324,7 @@ function Apresentacao({ d, fechar }: { d: PenteFinoDados; fechar: () => void }) 
         <div className="pf-prog"><i style={{ width: `${((k + 1) / slides.length) * 100}%` }} /></div>
         <span className="pf-sub">{k + 1} / {slides.length}</span>
         <button className="pf-btn" onClick={() => setK(Math.min(slides.length - 1, k + 1))} disabled={k === slides.length - 1} aria-label="Próxima">›</button>
+        <FazerDiferente tipo="pente" visual={visual} mudar={setVisual} classe="pf-btn" />
         <button className="pf-btn" onClick={fechar}>Sair</button>
       </div>
     </div>

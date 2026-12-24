@@ -84,6 +84,7 @@ tr.ld-aqui > td { padding: 8px 0 14px !important; white-space: normal; text-alig
 .ld-x-b { display: grid; grid-template-columns: 1fr 1fr; max-width: 440px }
 .ld-x-v { align-self: flex-start; min-height: 40px; font-size: 14.5px }
 .ld-campo.ld-quem { display: block } .ld-quem > span { display: block; margin-bottom: 6px }
+.ld-x-b .ld-bt[aria-label^='Colocar'] { grid-column: 1 / -1 }
 .ld-x-b .ld-bt { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; padding: 6px; line-height: 1.2 }
 .ld-x-a { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0; border: 0; background: none; color: var(--acento); font-weight: 600; cursor: pointer; text-decoration: none }
 .ld-x > .ld-x-a { min-height: 44px; margin-top: 4px }
@@ -103,9 +104,14 @@ tr.ld-aqui > td { padding: 8px 0 14px !important; white-space: normal; text-alig
 
 /* os mesmos números na lista das páginas de dados do painel e o atalho no topo do dado aberto */
 .livro-dados-lista .ld-hoje-l { flex: none; justify-content: space-between; align-items: center; padding-block: 9px }
-.livro-dados-lista .ld-hoje-l + b { margin-top: 8px; padding-top: 14px; border-top: 1px solid var(--linha) }
+.livro-dados-lista .ld-hoje-c + b { margin-top: 8px; padding-top: 14px; border-top: 1px solid var(--linha) }
 .livro-dados-lista:has(.ld-hoje-l) { max-height: min(86vh, 860px) }
 .ld-hoje-l span { min-width: 0; line-height: 1.25; overflow-wrap: anywhere } .ld-hoje-l small { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 600 }
 .ld-hoje-l strong { flex: none; font-size: 16px; white-space: nowrap }
 .ld-hoje-l .ruim { color: var(--alerta) } .ld-hoje-l .bom { color: var(--ok) } .ld-hoje-l .atencao { color: var(--ouro) }
 @media (max-width: 1180px) { .dp-toda .dp-cab .ld-b-hoje span { display: none } }
+
+/* cada linha de "Precisa de você hoje" pode virar uma meta (dono 23/12 22h08) */
+.ld-hoje-i { display: flex; flex-direction: column; min-width: 0; border-radius: 16px; background: var(--cartao); border: 1px solid var(--linha); overflow: hidden }
+.ld-hoje-i > button { border: 0; background: none; border-radius: 0; flex: 1 } .ld-hoje-i > .ld-hoje-m { flex: none; justify-content: flex-start; gap: 8px; min-height: 44px; padding: 8px 16px; border-top: 1px solid var(--linha); color: var(--acento); font-size: 14px; font-weight: 650 } .ld-hoje-i > button:hover { background: color-mix(in srgb, var(--acento) 8%, transparent) }
+.livro-dados-lista .ld-hoje-c { display: flex; align-items: center; gap: 4px } .livro-dados-lista .ld-hoje-c > .ld-hoje-l { flex: 1; min-width: 0 } .livro-dados-lista .ld-hoje-c > .ld-hoje-m { flex: none; width: 44px; min-height: 44px; padding: 0; display: grid; place-items: center; color: var(--acento) } .livro-dados-lista .ld-hoje-c > .ld-hoje-m span { display: none } .livro-dados-lista .ld-hoje-c:last-of-type { margin-bottom: 8px }

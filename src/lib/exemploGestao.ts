@@ -5,17 +5,18 @@
  */
 import type { Item } from './modelo'
 import type { Plano } from './plano'
+import type { MetaDoPlano } from './metaCentral'
 
 const DIA = 864e5
 
 /** O exemplo só vale quando os objetivos já foram lidos e a pasta não tem nenhum (arquivado não conta). */
 export const exemploAtivo = (planos: Plano[] | null) => planos !== null && !planos.some((p) => p.estado !== 'arquivado')
 
-/** Resultado fictício de cada objetivo do exemplo, para o caminho aparecer inteiro (nunca é gravado). */
-export const RESULTADO_EXEMPLO: Record<string, { nome: string; mostra: string; diz: string; ruim: boolean }> = {
-  'exemplo-p1': { nome: 'Exemplo: pessoas na fila de exames', mostra: '4.200', diz: 'Meta: zero até julho. Caiu só 90 no mês.', ruim: true },
-  'exemplo-p2': { nome: 'Exemplo: escolas prontas', mostra: '4 de 10', diz: 'Meta: 10 até o começo das aulas.', ruim: false },
-  'exemplo-p3': { nome: 'Exemplo: crianças vacinadas', mostra: '81%', diz: 'Meta: 95% até junho.', ruim: true },
+/** Número fictício de cada meta do exemplo, para o caminho aparecer inteiro (nunca é gravado). */
+const META_EXEMPLO: Record<string, Pick<MetaDoPlano, 'nome' | 'u' | 'sentido' | 'base' | 'meta' | 'atual'>> = {
+  'exemplo-p1': { nome: 'Exemplo: pessoas na fila de exames', u: '', sentido: 'descer', base: 5200, meta: 0, atual: 4200 },
+  'exemplo-p2': { nome: 'Exemplo: escolas prontas', u: '', sentido: 'subir', base: 0, meta: 10, atual: 4 },
+  'exemplo-p3': { nome: 'Exemplo: crianças vacinadas', u: '%', sentido: 'subir', base: 74, meta: 95, atual: 81 },
 }
 
 type Proj = { titulo: string; prog: string; ini: number; prazo: number; feito: number; orc: number; resp: string; fases: string[]; parado?: number; base?: number; lugar?: [number, number] }
@@ -49,7 +50,7 @@ export function dadosExemplo(agora = Date.now()): { planos: Plano[]; itens: Item
       programas[k] ??= { nome: x.prog, ordem: Object.keys(programas).length + 1, itens: {} }
       programas[k].itens![proj(pid, k, x)] = true
     }
-    return { id: pid, objetivo, prazo: agora + dias * DIA, por: 'exemplo', em: agora - 90 * DIA, estado: 'valendo', programas, aprovado_em: agora - 90 * DIA, aprovado_por: 'exemplo' }
+    return { id: pid, objetivo, prazo: agora + dias * DIA, por: 'exemplo', em: agora - 90 * DIA, estado: 'valendo', programas, meta: { de: 'mao', casas: 0, desde: agora - 90 * DIA, ...META_EXEMPLO[pid] }, aprovado_em: agora - 90 * DIA, aprovado_por: 'exemplo' }
   }
   const obra = ['Demolição', 'Alvenaria', 'Parte elétrica', 'Pintura']
   const planos = [

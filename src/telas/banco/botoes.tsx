@@ -163,7 +163,7 @@ function FecharDia() {
       <b>Fica para amanhã ({amanha.length})</b><ul>{amanha.slice(0, 5).map((i) => <li key={i.id}><button type="button" className="bk-link" onClick={() => ir('#item/' + i.id)}>{curto(i.titulo)}</button>{atrasado(i) ? ' · atrasado' : ''}</li>)}{!amanha.length && <li>Nada vencendo.</li>}</ul></div>}</div>
 }
 function Apresentacao() {
-  return <div className="bk-acao"><button type="button" className="bk-botao azul" onClick={() => window.dispatchEvent(new Event('nt-apresentar'))}><i>▶</i>Modo apresentação</button><p className="bk-dica">Tela cheia, passando as páginas a cada 20 segundos. Toque em qualquer lugar para parar.</p></div>
+  return <div className="bk-acao"><button type="button" className="bk-botao azul" onClick={() => window.dispatchEvent(new Event('nt-apresentar'))}><i>▶</i>Modo apresentação</button><button type="button" className="bk-botao cinza" onClick={() => window.dispatchEvent(new CustomEvent('nt-apresentar', { detail: 'diferente' }))}><i>⇄</i>Fazer diferente</button><p className="bk-dica">Tela cheia, passando as páginas a cada 20 segundos. “Fazer diferente” muda as cores, a letra e o movimento, cada vez de um jeito. Toque em qualquer lugar para parar.</p></div>
 }
 function Foco() {
   const cfg = useMeuPainel()

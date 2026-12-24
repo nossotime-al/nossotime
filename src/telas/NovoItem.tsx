@@ -1,4 +1,4 @@
-import { abrirCaminhoEm, destinosNoPlano, escutarPlanos, ligarAoPlano, porDadoNoPlano, type FonteDado, type Plano } from '../lib/plano'
+import { abrirCaminhoEm, destinosNoPlano, escutarPlanos, ligarAoPlano, metaDaObra, porDadoNoPlano, type FonteDado, type Plano } from '../lib/plano'
 import { SEM_OBJETIVO } from '../lib/arvore'
 import { chaveLigada } from '../lib/caminho'
 import { Ajuda } from './Ajuda'
@@ -7,7 +7,8 @@ import { registrarCobranca, type DadoCobrado } from '../lib/cobrancasDado'
 import { criarItem, enviarParaSecretaria, gerarEtapas, escutarPessoasDe, type SecretarioInst } from '../lib/dados'
 import { ORG } from '../lib/firebase'
 import { assinatura, doCampo, ehNucleo, podeLembrete, euTopo, NIVEIS, paraCampo, podeMarcar, type Formato, type Membro, type Nivel } from '../lib/modelo'
-import { EscolherArquivos, EscolherPessoas, TextoComArroba, Titulo, marcadosNoTexto, useAcao } from '../ui'
+import { EscolherArquivos, EscolherPessoas, TextoComArroba, Titulo, useAcao } from '../ui'
+import { marcadosNoTexto } from '../lib/arroba'
 import { NovoAberto } from './Abertos'
 import { ComandoVoz, EscolhaComando, type EnvioComando, type PreLembrete } from './ComandoVoz'
 import { temCentral } from '../lib/central'
@@ -19,6 +20,9 @@ import { ModelosFaixa, SalvarModelo } from './Modelos'
 import { apagarModelo, guardarModelo, modeloDe, prazoDoModelo, useModelos, usouModelo, type ModeloComando } from '../lib/modelosComando'
 
 /** Núcleo (Secretário, Gabinete, Assessoria) envia Comando para todos. Setor envia Chamado só para setores. */
+const NOVA_META = 'nova'
+const lerValor = (t: string) => { const v = Number(t.replace(/\s|R\$/g, '').replace(/\./g, '').replace(',', '.')); return t.trim() && Number.isFinite(v) ? v : undefined }
+
 export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Membro; membros: Membro[]; online: Set<string>; ir: (h: string) => void; secretarias?: { org: string; nome: string }[] }) {
   const nucleo = ehNucleo(eu.tipo)
   const tipo: 'comando' | 'chamado' = nucleo ? 'comando' : 'chamado'
@@ -48,6 +52,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
   const [prazo, setPrazo] = useState(pre.prazo ?? paraCampo(Date.now() + 2 * 864e5))
   const [destinos, setDestinos] = useState<string[]>(pre.destino ? [pre.destino] : [])
   const [local, setLocal] = useState('')
+  const [dinheiro, setDinheiro] = useState('')
   // dono 21/12 (item 9): o monitoramento pode entrar num objetivo do Plano da gestão já na criação (ou fica solto)
   const [planos, setPlanos] = useState<Plano[]>([])
   const [noPlano, setNoPlano] = useState('')
@@ -113,14 +118,16 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
       // sugestão 5 (14/12): todo monitoramento, de qualquer assunto, ganha cartões e etapas da IA (roda no servidor; falha não desfaz o item)
       if (e.formato !== 'simples') void gerarEtapas(novo, o || undefined).catch(() => undefined)
     }
-    if (id && e.formato !== 'simples' && noPlano && modo === 'manual') { const [pid, pr] = noPlano.split('|'); await ligarAoPlano({ id, criado_em: Date.now(), prazo: e.prazo }, pid, pr).catch(() => undefined)
+    // dono 23/12 22h04: a obra também é uma meta; se não entrar numa que já existe, ganha a dela
+    if (id && e.formato === 'obra' && nucleo && noPlano === NOVA_META && modo === 'manual') await metaDaObra({ id, criado_em: Date.now(), prazo: e.prazo }, e.titulo, e.local, lerValor(dinheiro)).catch(() => undefined)
+    else if (id && e.formato !== 'simples' && noPlano && noPlano !== NOVA_META && modo === 'manual') { const [pid, pr] = noPlano.split('|'); await ligarAoPlano({ id, criado_em: Date.now(), prazo: e.prazo }, pid, pr).catch(() => undefined)
       if (pre.ligar) { const { resumo, ...fonte } = pre.ligar; await porDadoNoPlano(pid, fonte, resumo).catch(() => undefined) } }
     if (modeloAtivo && modo === 'manual') void usouModelo(eu.id, modeloAtivo).catch(() => undefined)
     // dono 21/12: veio do "Virar comando" da análise/reunião: marca a linha e mantém o "Voltar" no comando criado
     comandoCriado()
     // cobrança de um número (dono 23/12): enviou, volta para o número, que já mostra a cobrança feita
     if (lerVolta() && (pre.dado || !id)) { voltar(ir); return }
-    if (projeto) { abrirCaminhoEm((id && noPlano.split('|')[0]) || SEM_OBJETIVO); return } // já está na Central, no objetivo escolhido ou em "Sem objetivo"
+    if (projeto) { abrirCaminhoEm((id && noPlano !== NOVA_META && noPlano.split('|')[0]) || (noPlano === NOVA_META ? '' : SEM_OBJETIVO)); return } // já está na Central, no objetivo escolhido ou em "Sem objetivo"
     if (!id) { ir('#painel'); return }
     ir('#item/' + id)
   }
@@ -187,18 +194,20 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
         {/* dono 21/12 (item 9): obra deixou de ser um botão à parte; é um tipo de monitoramento */}
         {formato !== 'simples' && !outraSec && nucleo && (
           <div className="ob-tipo">
-            <label className="troca"><input type="checkbox" checked={formato === 'obra'} onChange={(e) => setFormato(e.target.checked ? 'obra' : 'monitoramento')} /> É uma obra</label>
+            <label className="troca"><input type="checkbox" checked={formato === 'obra'} onChange={(e) => { setFormato(e.target.checked ? 'obra' : 'monitoramento'); setNoPlano(e.target.checked ? noPlano || NOVA_META : noPlano === NOVA_META ? '' : noPlano) }} /> É uma obra</label>
             {formato === 'obra' && <small className="dica">Quem for marcado atualiza a obra no painel dele, com fotos e a localização do aparelho na hora. A obra aparece no mapa da Central.</small>}
           </div>
         )}
         {formato === 'obra' && <label className="campo">Local da obra<input value={local} onChange={(e) => setLocal(e.target.value)} placeholder="Ex.: EM Padre Brandão" /></label>}
-        {formato !== 'simples' && !outraSec && nucleo && destinosPlano.length > 0 && (
-          <label className="campo">Faz parte de um objetivo?
+        {formato === 'obra' && nucleo && noPlano === NOVA_META && <label className="campo">Dinheiro previsto (se já souber)<input inputMode="decimal" value={dinheiro} onChange={(e) => setDinheiro(e.target.value)} placeholder="Ex.: 1.200.000" /></label>}
+        {formato !== 'simples' && !outraSec && nucleo && (destinosPlano.length > 0 || formato === 'obra') && (
+          <label className="campo">Faz parte de uma meta?
             <select value={noPlano} onChange={(e) => setNoPlano(e.target.value)}>
-              <option value="">{comCentral ? 'Não, fica em "Sem objetivo" na Central' : 'Não, fica solto (gestão do dia a dia)'}</option>
+              <option value="">{comCentral ? 'Não, fica em "Sem meta" na Central' : 'Não, fica solto (gestão do dia a dia)'}</option>
+              {formato === 'obra' && <option value={NOVA_META}>A obra é a própria meta (recomendado)</option>}
               {destinosPlano.map((o) => <option key={o.pid + o.programa} value={o.pid + '|' + o.programa}>{o.rotulo}</option>)}
             </select>
-            <small className="dica">{pre.ligar ? `O número “${pre.ligar.nome}” também fica ligado ao objetivo que você escolher.` : 'Dá para ligar depois também, sem perder o que já foi feito.'}</small>
+            <small className="dica">{pre.ligar ? `O número “${pre.ligar.nome}” também fica ligado à meta que você escolher.` : 'Dá para ligar depois também, sem perder o que já foi feito.'}</small>
           </label>
         )}
         {!outraSec && <div className="campo">Para quem{!nucleo && <small className="dica"> (Tarefa vai só para setores)</small>}
@@ -210,7 +219,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
               <option value="">Escolha uma das pessoas marcadas…</option>
               {escolhidos.map((m) => <option key={m.id} value={m.id}>{m.nome}{m.org_nome ? ` · ${m.org_nome}` : ''}</option>)}
             </select>
-            <small className="dica">Todos concluem etapas. O responsável responde pelo resultado e fecha o monitoramento.</small>
+            <small className="dica">Todos concluem etapas. O responsável responde pelo resultado. Quem encerra é o chefe.</small>
           </label>
         )}
         {formato !== 'simples' && !outraSec && (
@@ -222,7 +231,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
         {!outraSec && <EscolherArquivos arquivos={arquivos} mudar={setArquivos} />}
         <div className="md-enviar">
           {!outraSec && <SalvarModelo sugestao={titulo} pode={!!titulo.trim() && destinos.length > 0} salvar={(nome) => guardarModelo(eu.id, modeloDe({ titulo, descricao, nivel, formato, destinos, prazo, local: formato === 'obra' ? local : undefined }, nome, Date.now()))} />}
-          <button className="primario largo" disabled={ocupado}>{ocupado ? 'Enviando…' : `Enviar ${formato === 'obra' ? 'Monitoramento de Obras' : formato === 'monitoramento' ? (projeto ? 'projeto' : 'Monitoramento') : nomeTipo}`}</button>
+          <button className="primario largo" disabled={ocupado}>{ocupado ? 'Enviando…' : `Enviar ${formato === 'obra' ? (projeto ? 'obra' : 'Monitoramento de Obras') : formato === 'monitoramento' ? (projeto ? 'projeto' : 'Monitoramento') : nomeTipo}`}</button>
         </div>
       </form>
     </>

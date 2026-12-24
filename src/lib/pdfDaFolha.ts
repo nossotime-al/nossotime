@@ -13,11 +13,11 @@ const A4 = { w: 595.28, h: 841.89 }
 const MARGEM = 28 // pontos (~10 mm)
 const LARGURA_CSS = 794 // largura da folha ao fotografar (A4 a 96 dpi)
 
-/** Pontos (em px CSS, a partir do topo da folha) onde dá para cortar a página sem partir uma linha ao meio. */
+/** Pontos (em px CSS, a partir do topo da folha) onde dá para cortar a página sem partir uma linha ao meio (nem deixar um título sozinho no fim). */
 function cortesPossiveis(folha: HTMLElement): number[] {
   const topo = folha.getBoundingClientRect().top
   const pts = new Set<number>()
-  folha.querySelectorAll('tr, section, figure, header, footer, p, h1, h2, h3, li, .rel-numeros > div, .rel-tela > *, .rel-capa, .rel-resumo').forEach((e) => {
+  folha.querySelectorAll('tr, section, article, figure, header, footer, p, li, .rel-numeros > div, .rel-tela > *, .rel-capa, .rel-resumo').forEach((e) => {
     const r = (e as HTMLElement).getBoundingClientRect()
     if (r.height > 0) pts.add(Math.round(r.bottom - topo))
   })

@@ -1,4 +1,6 @@
 import { Ajuda } from './Ajuda'
+import { atributos, fazerDiferente } from '../lib/diferente'
+import './diferente.css'
 import { Icone } from '../icones'
 import { ProtecaoBloco } from '../ProtecaoBloco'
 import { chaveDaPeca } from '../lib/ajuda'
@@ -62,6 +64,8 @@ let ultimaPagina = 1
 /** Foco (banco do painel): só os blocos que pedem ação agora */
 const DE_ACAO = new Set(['cockpit', 'reuniao-agora', 'chefe-mandou', 'gabinete-mandou', 'meus-comandos', 'diligencias', 'pedidos', 'convocacoes', 'bk-contagem', 'bk-cobrancas', 'bk-ciencia', 'bk-risco', 'bk-sumiu', 'bk-gargalos', 'bk-me-cobrou', 'bk-mandei', 'bk-b-foco', 'bk-b-cobrar', 'bk-b-ciencia'])
 
+const tirarDiferente = () => { for (const k of [...document.body.getAttributeNames()]) if (k.startsWith('data-df')) document.body.removeAttribute(k) }
+
 export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, colClasse, pagina = 1, paginasDados, banco, central }: {
   pagina?: number
   /** Central de monitoramento (dono 21/12): botão "Central" logo depois da página 3; abre em #painel/central (pagina = PAGINA_CENTRAL) */
@@ -104,15 +108,19 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
   // modo apresentação: tela cheia, passa as páginas a cada 20 s; qualquer toque ou tecla para
   const [apresenta, setApresenta] = useState(false)
   useEffect(() => {
-    const f = () => { void document.documentElement.requestFullscreen?.().catch(() => undefined); setApresenta(true) }
+    const f = (e: Event) => {
+      void document.documentElement.requestFullscreen?.().catch(() => undefined); setApresenta(true)
+      // "Fazer diferente" (dono 23/12 23h41): só enquanto apresenta; ao parar, o painel volta como a pessoa deixou
+      if ((e as CustomEvent).detail === 'diferente') for (const [k, v] of Object.entries(atributos(fazerDiferente('painel')))) document.body.setAttribute(k, String(v))
+    }
     addEventListener('nt-apresentar', f); return () => removeEventListener('nt-apresentar', f)
   }, [])
   useEffect(() => {
     if (!apresenta) return
     const i = setInterval(() => { const atual = Number(location.hash.split('/')[1]) || 1; const n = atual >= total ? 1 : atual + 1; location.hash = n === 1 ? '#painel' : '#painel/' + n }, 20000)
-    const para = () => { setApresenta(false); if (document.fullscreenElement) void document.exitFullscreen?.().catch(() => undefined) }
+    const para = () => { setApresenta(false); tirarDiferente(); if (document.fullscreenElement) void document.exitFullscreen?.().catch(() => undefined) }
     const t = setTimeout(() => { addEventListener('pointerdown', para); addEventListener('keydown', para) }, 800)
-    return () => { clearInterval(i); clearTimeout(t); removeEventListener('pointerdown', para); removeEventListener('keydown', para) }
+    return () => { clearInterval(i); clearTimeout(t); tirarDiferente(); removeEventListener('pointerdown', para); removeEventListener('keydown', para) }
   }, [apresenta, total])
   // Tela cheia das páginas (como a Sala de Comando): esconde o menu e ocupa a tela toda
   // dono 22/12: trocar de página (1, 2, 3, Central, dados) não tira a tela cheia; só o botão "Sair da tela cheia" ou Esc
@@ -296,7 +304,7 @@ export function MesaEditavel({ pecas, classe, antes, depois, todas, nomeOrg, col
         <button data-faixa={fx} className={'livro-num livro-dados-bt' + (pagina >= ini && pagina <= fim ? ' on' : '')} aria-haspopup="menu" aria-expanded={listaDados?.faixa === fx} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setListaDados((v) => (v?.faixa === fx ? null : { top: r.bottom + 8, left: r.left, faixa: fx })) }}>{rotuloFaixa([ini, fim])}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></button>
         {listaDados?.faixa === fx && createPortal(<div className="livro-dados"><div className="livro-dados-lista" role="menu" style={{ top: listaDados.top, left: listaDados.left }}>
           {/* dono 23/12, 19h54: "tem que ficar dentro do dado público". Os números que pedem ação vêm antes dos assuntos */}
-          {fx === 0 && <HojeNaLista podeVer={(p) => paginasDados!.some((d) => d.id === p)} abrir={(i) => { setListaDados(null); escolheuNaLista(fx); pedirNumero(i); location.hash = '#dados/' + i.pagina }} />}
+          {fx === 0 && <HojeNaLista ir={central ? (h) => { setListaDados(null); location.hash = h } : undefined} podeVer={(p) => paginasDados!.some((d) => d.id === p)} abrir={(i) => { setListaDados(null); escolheuNaLista(fx); pedirNumero(i); location.hash = '#dados/' + i.pagina }} />}
           <b>Escolha a página</b>
           {paginasDados!.slice(ini - PAGINAS - 1, fim - PAGINAS).map((d, k, lista) => { const n = ini + k; const novoAssunto = d.assunto && d.assunto !== lista[k - 1]?.assunto; return <Fragment key={d.id}>
             {novoAssunto && <small className="livro-assunto">{d.assunto}</small>}

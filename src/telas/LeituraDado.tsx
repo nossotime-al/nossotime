@@ -9,7 +9,7 @@ import { faixaPadrao, lerDado, lerLido, refLido, refLinha, registrarLeituras, te
 import { useMeuPainel } from '../lib/meuPainel'
 import { idSeguro, type Indicador } from './Metas'
 import { nomeQuem, type BaseCentral } from './NaCentral'
-import { LevarParaCentral } from './LevarParaCentral'
+import { LevarParaCentral, type PreMeta } from './LevarParaCentral'
 import { acharNumero, diaCurto, hojeAqui, lerLinha, lerNumero, linhaDe, NUMEROS, porBaixo, useLeitura, useResumo, valorDe, type ItemResumo, type Leitura, type Linha, type NumeroLido } from '../lib/leituraDado'
 import { ORG } from '../lib/firebase'
 import { doCampo, ehNucleo, euTopo, paraCampo, podeMarcar, type Membro } from '../lib/modelo'
@@ -172,7 +172,9 @@ function ParaCentral({ n, linha, ctx, d }: { n?: NumeroLido | null; linha: Linha
     : { ...comum, ref: n ? refLido(ctx.quadro, n.id) : refLinha(d.pagina, chaveDe(linha)), nome: nome.slice(0, 120), origem: ctx.nomeQuadro, u: (n ? n.u === '%' : linha.valor.includes('%')) ? '%' : '', casas: n ? casasDe(n) : /,\d/.test(linha.valor) ? 1 : 0, sentido: n?.bom === 'cai' ? 'descer' : 'subir' }
   const fonte = { id: `${d.pagina}__${idSeguro(n ? `${ctx.quadro.replace(/^datasus_/, '')} ${n.id}` : linha.nome)}`.slice(0, 60), nome, ...(n ? { quadro: ctx.quadro, num: n.id } : {}) }
   const resumo = [n?.mostra ?? linha.valor, n?.compara?.forte ?? n?.curta?.forte.replace(/:$/, '')].filter(Boolean).join(' · ')
-  return <LevarParaCentral classe="ld-bt sec" fonte={fonte} resumo={resumo} bom={n?.situacao === 'bom'} origem={n?.fonte ?? ctx.fonte} ir={ctx.ir}
+  const meta: PreMeta = i ? { k: i.id, nome: i.nome } : { k: n ? base.ref : undefined, nome: base.nome, grupo: ctx.nomeQuadro.replace(/:.*$/, ''), fonte: n?.fonte ?? ctx.fonte, u: base.u as '' | '%', casas: base.casas, sentido: base.sentido, valor: n?.valor ?? lerNumero(linha.valor) ?? undefined }
+  if (i) meta.valor = i.atual ?? undefined, meta.u = i.u === '%' ? '%' : '', meta.casas = i.casas
+  return <LevarParaCentral classe="ld-bt sec" meta={meta} fonte={fonte} resumo={resumo} bom={n?.situacao === 'bom'} origem={n?.fonte ?? ctx.fonte} ir={ctx.ir}
     acompanhar={{ base, quem: nomeQuem(ctx.eu.nome), ler: () => (i ? lerDado(base as CartaoCentral, i) : n ? lerLido(n) : lerDaLinha(linha)) }} />
 }
 
@@ -241,16 +243,24 @@ export function BotaoPerguntar({ quadro, nomeQuadro, area }: { quadro: string; n
   </>
 }
 
+/** Dono 23/12 22h08: "precisa de você hoje, tudo isso aqui pode virar uma meta": o botão fica em cada linha. */
+function MetaDaLinha({ i, ir, classe }: { i: ItemResumo; ir: (h: string) => void; classe: string }) {
+  const casa = /,(\d+)/.exec(i.mostra), valor = lerNumero(i.mostra) ?? undefined
+  return <LevarParaCentral classe={classe} ir={ir} resumo={i.mostra} fonte={{ id: `${i.pagina}__${idSeguro(`${i.quadro.replace(/^datasus_/, '')} ${i.id}`)}`.slice(0, 60), nome: i.nome, quadro: i.quadro, num: i.id }}
+    meta={{ k: refLido(i.quadro, i.id), nome: i.nome, resumo: i.mostra, u: i.mostra.includes('%') ? '%' : i.mostra.includes('R$') ? 'R$' : '', casas: casa && !/mi|bi|mil/.test(i.mostra) ? casa[1].length : 0, valor }} />
+}
+
 /** Os mesmos números, no alto da lista das páginas de dados do painel, antes dos assuntos (dono 23/12, 19h54). */
-export function HojeNaLista({ podeVer, abrir }: { podeVer: (pagina: string) => boolean; abrir: (i: ItemResumo) => void }) {
+export function HojeNaLista({ podeVer, abrir, ir }: { /** só para quem tem Central: o botão de criar a meta */ ir?: (h: string) => void; podeVer: (pagina: string) => boolean; abrir: (i: ItemResumo) => void }) {
   const itens = (useResumo() ?? []).filter((i) => podeVer(i.pagina)).slice(0, 6)
   if (!itens.length) return null
   return <><b>Precisa de você hoje</b>{itens.map((i) => (
-    <button key={i.quadro} role="menuitem" className="ld-hoje-l" onClick={() => abrir(i)}><span>{i.nome}<small className={i.tom}>{i.forte}</small></span><strong data-seta={i.seta} data-tom={i.tom}>{i.mostra}</strong></button>))}</>
+    <div key={i.quadro} className="ld-hoje-c"><button role="menuitem" className="ld-hoje-l" onClick={() => abrir(i)}><span>{i.nome}<small className={i.tom}>{i.forte}</small></span><strong data-seta={i.seta} data-tom={i.tom}>{i.mostra}</strong></button>
+      {ir && <MetaDaLinha i={i} classe="ld-hoje-m" ir={ir} />}</div>))}</>
 }
 
 /** "O que preciso ver hoje?": na lista dos dados, o que pede ação vem primeiro. Tocou, abre o dado já no número. */
-export function PrecisaDeVoce({ podeVer, abrir, total, children }: { podeVer: (pagina: string) => boolean; abrir: (i: ItemResumo) => void; /** quantos dados há na lista inteira */ total: number; children: React.ReactNode }) {
+export function PrecisaDeVoce({ podeVer, abrir, total, children, ir }: { /** só para quem tem Central */ ir?: (h: string) => void; podeVer: (pagina: string) => boolean; abrir: (i: ItemResumo) => void; /** quantos dados há na lista inteira */ total: number; children: React.ReactNode }) {
   const resumo = useResumo()
   const [todos, setTodos] = useState(false)
   if (!resumo) return null
@@ -260,10 +270,10 @@ export function PrecisaDeVoce({ podeVer, abrir, total, children }: { podeVer: (p
     <section className="ld-hoje" aria-label="Precisa de você hoje">
       <h2>Precisa de você hoje</h2>
       <div>{itens.map((i) => (
-        <button key={i.quadro} onClick={() => abrir(i)}>
+        <div key={i.quadro} className="ld-hoje-i"><button onClick={() => abrir(i)}>
           <span><b>{i.nome}</b><small className={i.tom}>{i.forte}</small></span>
           <strong data-seta={i.seta} data-tom={i.tom}>{i.mostra}</strong>
-        </button>))}</div>
+        </button>{ir && <MetaDaLinha i={i} classe="ld-hoje-m" ir={ir} />}</div>))}</div>
     </section>
     <button className="ld-todos" aria-expanded={todos} onClick={() => setTodos(!todos)}>Todos os dados ({total})<Icone n="seta" t={18} /></button>
     {todos && children}

@@ -108,7 +108,7 @@ export function riscosDe(ps: ProjetoG[], agora = Date.now()): Risco[] {
     const impacto = Math.min(5, 1 + (passaObjetivo ? 2 : 0) + (peso > 0.3 ? 2 : peso > 0.1 ? 1 : 0) + (irmaos > 2 ? 1 : 0))
     const motivo = x.i.prazo < agora ? `passou do prazo há ${atraso} ${atraso === 1 ? 'dia' : 'dias'}`
       : atraso ? `no ritmo de hoje atrasa ${atraso} ${atraso === 1 ? 'dia' : 'dias'}` : 'fora do ritmo'
-    return { x, chance, impacto, nota: chance * impacto, motivo: motivo + (passaObjetivo ? ` e passa do prazo do objetivo "${x.plano.objetivo}"` : '') }
+    return { x, chance, impacto, nota: chance * impacto, motivo: motivo + (passaObjetivo ? ` e passa do prazo da meta "${x.plano.objetivo}"` : '') }
   }).sort((a, b) => b.nota - a.nota || (b.x.l.atraso ?? 0) - (a.x.l.atraso ?? 0))
 }
 export const corDaNota = (n: number): Estado => (n >= 15 ? 'pes' : n >= 8 ? 'reg' : 'bom')
@@ -132,7 +132,7 @@ export function decisoesDeHoje(ps: ProjetoG[], agora = Date.now()): Decisao[] {
 
 /** Frase da situação de hoje (texto do Nosso Time, sem cargo fixo). */
 export function fraseSituacao(ps: ProjetoG[], decisoes: Decisao[]): string {
-  if (!ps.length) return 'Ainda não há objetivos valendo. Crie o primeiro e o Nosso Time monta os projetos.'
+  if (!ps.length) return 'Ainda não há metas valendo. Crie a primeira e o Nosso Time monta os projetos.'
   const feito = Math.round(ps.reduce((s, x) => s + x.l.feito, 0) / ps.length), prev = Math.round(ps.reduce((s, x) => s + x.l.previsto, 0) / ps.length)
   const dif = prev - feito
   const objs = [...new Set(ps.filter((x) => x.l.e === 'pes').map((x) => x.plano.objetivo))].slice(0, 2)

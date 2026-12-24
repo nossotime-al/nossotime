@@ -1,62 +1,65 @@
 /*
  * Central da gestão (#painel/central, tela grande). Dono 23/12 escolheu o Modelo A "Árvore da gestão": "igual a esse site
  * [Plataforma Target], sendo que melhorado, inteligente e moderno". Abas:
- *  - Gestão: abre no Caminho, do projeto até o resultado (src/telas/CentralCaminho.tsx); na Lista, a árvore de objetivos, programas e projetos de um lado, tudo do projeto do outro (src/telas/CentralArvore.tsx);
- *  - Metas: todas as metas e o mês a mês (src/telas/CentralMetas.tsx);
+ *  - Metas: é por onde a Central abre. Cada linha é uma meta andando até o prazo (src/telas/CentralMetas.tsx); tocar entra no caminho dela
+ *    (src/telas/CentralCaminho.tsx) e, dali, em cada projeto (src/telas/CentralProjeto.tsx). Voltar sai um passo, para o mesmo ponto;
+ *  - Gestão: todos os projetos em lista, cronograma, mês a mês e mapa, com tudo do projeto do lado (src/telas/CentralArvore.tsx);
  *  - Acompanho: o que a pessoa mandou "Colocar na central" (src/telas/CentralAcompanho.tsx);
  *  - Reunião: pauta pronta, apresentação e decisões cobradas (src/telas/CentralReuniao.tsx);
- *  - Relatórios: PDF e Excel (aqui).
- * Criar e aprovar um objetivo é em #painel/central/plano (src/telas/Plano.tsx), aberto pelo botão "Novo".
+ *  - Relatórios: a folha na tela, PDF, Excel e envio (src/telas/CentralRelatorios.tsx).
+ * Criar a meta e montar a gestão dela é em #painel/central/nova (src/telas/Plano.tsx), aberto pelo botão "Nova meta".
  * Os projetos são os Monitoramentos do Plano (src/lib/plano.ts); o dado público é o das Metas; as reuniões são as do app.
  * Sem gravação de voz (dono 22/12: "a central e o plano são de tela grande, tem que escrever").
  * Funciona sem internet: a última leitura fica guardada no aparelho e a tela avisa de quando é.
  * Os textos não falam em "IA": quem analisa é o Nosso Time. Contas em src/lib/gestao.ts e src/lib/arvore.ts (travas).
  */
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
-import { onValue, ref, update, push } from 'firebase/database'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
+import { onValue, ref, set, update, push } from 'firebase/database'
 import { Icone } from '../icones'
 import { rotaItem, useItensFora } from '../lib/foraDoPlano'
-import { db, INST, ORG, limpo } from '../lib/firebase'
-import { chaveDoNumero, escutarPlanos, lerFocoPedido, porDadoNoPlano, tirarDadoDoPlano, type Plano as TPlano } from '../lib/plano'
+import { auth, db, INST, ORG, limpo } from '../lib/firebase'
+import { anotarNucleo } from '../lib/dados'
+import { chaveDoNumero, escutarPlanos, guardarMetaNova, porDadoNoPlano, tirarDadoDoPlano, type Plano as TPlano } from '../lib/plano'
 import { dadosExemplo, exemploAtivo } from '../lib/exemploGestao'
 import type { Item, Membro, Reuniao } from '../lib/modelo'
 import {
-  DIA, chaveAcao, corDaNota, csv, decisoesDeHoje, fraseSituacao, indiceGestao, lerObjetivo, lerPromessa,
+  DIA, chaveAcao, corDaNota, indiceGestao, lerObjetivo, lerPromessa,
   projetosDe, riscosDe, sugerirConvenio, verbaParada,
   type Estado, type LigacaoConvenio, type LigacaoLei, type ProjetoG, type Promessa, type RespostaRisco,
 } from '../lib/gestao'
-import { fraseTopo, montarArvore, semObjetivo, SEM_OBJETIVO } from '../lib/arvore'
+import { diasSemNovidade, fraseTopo, montarArvore, semObjetivo, SEM_OBJETIVO, situacaoProjeto } from '../lib/arvore'
 import { fraseCaminho, resultadosDe } from '../lib/caminho'
-import { useResumo } from '../lib/leituraDado'
+import { fraseChegada, fraseDaMeta, fraseMetas, lerMeta, numerosDoApp, type MetaDoPlano, type Numero } from '../lib/metaCentral'
+import { useLeituras, useResumo } from '../lib/leituraDado'
 import { mudouDesdeVisto } from '../lib/central'
 import { fechado, monitorado } from '../lib/modelo'
 import { useMeuPainel } from '../lib/meuPainel'
-import { CentralArvore, ehVista, type Vista } from './CentralArvore'
+import { CentralArvore, ehVista, PainelDoProjeto, PainelObjetivo, Pergunte, type Vista } from './CentralArvore'
 import { CentralAcompanho, projetoNaCentral } from './CentralAcompanho'
-import { CentralMetas } from './CentralMetas'
-import { JanelaCentral, type Foco } from './CentralCaminho'
+import { CentralMetas, MudarMeta, type MetaNaTela } from './CentralMetas'
+import { CentralCaminho, JanelaCentral } from './CentralCaminho'
+import { CentralProjeto } from './CentralProjeto'
+import { CentralRelatorios } from './CentralRelatorios'
 import { CentralReuniao } from './CentralReuniao'
 import { useIndicadoresCentral } from './Central'
 import { fmt, contaMeta, useMetas, type Indicador } from './Metas'
 import { useIndicador } from './banco/dados'
-import { PlanoTela } from './Plano'
-import { entregarArquivo } from '../lib/entregarArquivo'
-import { pdfDaFolha, nomeDoPdf } from '../lib/pdfDaFolha'
-import { Paginas, PorCima, TelaFixa } from './TelaFixa'
+import { PlanoTela, type MetaPronta } from './Plano'
+import { PorCima, TelaFixa } from './TelaFixa'
 import './gestao.css'
 import './tela-fixa.css'
+import './central-viva.css'
 
-export type AbaGestao = 'gestao' | 'metas' | 'acompanho' | 'reuniao' | 'relatorios' | 'plano'
+export type AbaGestao = 'metas' | 'gestao' | 'acompanho' | 'reuniao' | 'relatorios' | 'nova'
 const ABAS: { k: AbaGestao; nome: string }[] = [
-  { k: 'gestao', nome: 'Gestão' }, { k: 'metas', nome: 'Metas' }, { k: 'acompanho', nome: 'Acompanho' }, { k: 'reuniao', nome: 'Reunião' }, { k: 'relatorios', nome: 'Relatórios' },
+  { k: 'metas', nome: 'Metas' }, { k: 'gestao', nome: 'Gestão' }, { k: 'acompanho', nome: 'Acompanho' }, { k: 'reuniao', nome: 'Reunião' }, { k: 'relatorios', nome: 'Relatórios' },
 ]
-const ehAba = (x: string | undefined): x is AbaGestao => x === 'plano' || ABAS.some((a) => a.k === x)
+const ehAba = (x: string | undefined): x is AbaGestao => x === 'nova' || ABAS.some((a) => a.k === x)
 // endereços da Central de antes (avisos e links guardados): caem na parte nova que ficou no lugar
-const ANTIGOS: Record<string, Vista> = { situacao: 'caminho', dinheiro: 'dinheiro', riscos: 'riscos', territorio: 'mapa' }
+const ANTIGOS: Record<string, Vista> = { dinheiro: 'dinheiro', riscos: 'riscos', territorio: 'mapa' }
 const NOME_E: Record<Estado, string> = { bom: 'No ritmo', reg: 'Atrasando', pes: 'Atrasado' }
 const dataCurta = (t: number) => new Date(t).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '')
-const data = (t: number) => new Date(t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })
 const hora = (t: number) => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
 const reais = (v: number) => (Math.abs(v) >= 1e9 ? `R$ ${(v / 1e9).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} bi` : Math.abs(v) >= 1e6 ? `R$ ${(v / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mi` : `R$ ${Math.round(v / 1e3).toLocaleString('pt-BR')} mil`)
 const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : 0)
@@ -64,14 +67,56 @@ const base = (org = ORG) => `instituicoes/${INST}/orgaos/${org}`
 const quem = (eu: Membro) => (eu.nome || '').trim().split(/\s+/)[0] || 'Você'
 
 /* ------------------------------------------------------------------ endereço: #painel/central/{aba}/{vista ou cartão} */
-function lerEndereco(): { aba: AbaGestao; vista: Vista; cartao?: string } {
-  const p = location.hash.slice(1).split('/')
-  if (p[0] !== 'painel' || p[1] !== 'central') return { aba: 'gestao', vista: 'caminho' }
-  if (p[2] === 'gestao' && p[3] === 'metas') return { aba: 'metas', vista: 'caminho' } // endereço de antes do Mês a mês
-  const aba = ehAba(p[2]) ? p[2] : 'gestao'
-  return { aba, vista: aba !== 'gestao' ? 'caminho' : p[3] === 'arvore' || p[3] === 'quadro' ? 'lista' : p[2] && p[2] in ANTIGOS ? ANTIGOS[p[2]] : ehVista(p[3]) ? p[3] : 'caminho', cartao: aba === 'acompanho' && p[3] ? decodeURIComponent(p[3]) : undefined }
+type Endereco = { aba: AbaGestao; vista: Vista; cartao?: string; /** meta aberta (caminho) */ meta?: string; /** projeto aberto */ projeto?: string }
+export function lerEndereco(hash = location.hash): Endereco {
+  const p = hash.slice(1).split('/').map((x) => { try { return decodeURIComponent(x) } catch { return x } })
+  const metas: Endereco = { aba: 'metas', vista: 'lista' }
+  if (p[0] !== 'painel' || p[1] !== 'central') return metas
+  if (p[2] === 'meta' && p[3]) return { ...metas, meta: p[3] }
+  if (p[2] === 'projeto' && p[3]) return { ...metas, projeto: p[3] }
+  if (p[2] === 'nova' || p[2] === 'plano') return { ...metas, aba: 'nova', meta: p[3] || undefined }
+  if (p[2] && p[2] in ANTIGOS) return { aba: 'gestao', vista: ANTIGOS[p[2]] }
+  if (p[2] === 'gestao' && (p[3] === 'metas' || p[3] === 'caminho')) return metas // endereços de antes da Central viva
+  const aba = ehAba(p[2]) ? p[2] : 'metas'
+  return { aba, vista: aba === 'gestao' && ehVista(p[3]) ? p[3] : 'lista', cartao: aba === 'acompanho' && p[3] ? p[3] : undefined }
 }
-const irAba = (a: AbaGestao) => { location.hash = '#painel/central/' + a }
+const irAba = (a: AbaGestao) => { location.hash = '#painel/central' + (a === 'metas' ? '' : '/' + a) }
+const irMeta = (id: string) => { location.hash = `#painel/central/meta/${encodeURIComponent(id)}` }
+const irProjeto = (id: string) => { location.hash = `#painel/central/projeto/${encodeURIComponent(id)}` }
+const irNova = (pid?: string) => { location.hash = '#painel/central/nova' + (pid ? '/' + encodeURIComponent(pid) : '') }
+
+/* ------------------------------------------------------------------ Voltar um passo e o zoom de uma tela para outra */
+/** Por onde a pessoa passou dentro da Central: Voltar sai sempre para o ponto de onde ela veio. */
+let trilha: string[] = [], empurrou = false
+const fundo = (e: Endereco) => (e.projeto ? 2 : e.meta || e.aba === 'nova' || e.cartao ? 1 : 0)
+const naCentral = () => location.hash.startsWith('#painel/central')
+function anotarPasso() {
+  const h = location.hash, k = trilha.lastIndexOf(h)
+  empurrou = k < 0
+  trilha = k >= 0 ? trilha.slice(0, k + 1) : fundo(lerEndereco()) === 0 && trilha.length > 12 ? [h] : [...trilha, h]
+}
+function voltarUm(pai: string) {
+  const antes = trilha[trilha.length - 2]
+  if (antes && empurrou) history.back(); else location.hash = antes ?? pai
+}
+const parado = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+function useEndereco(): Endereco {
+  const [end, setEnd] = useState(lerEndereco)
+  useEffect(() => {
+    let atual = lerEndereco(); anotarPasso()
+    const f = () => {
+      if (!naCentral()) return
+      const novo = lerEndereco(), d = fundo(novo) - fundo(atual); atual = novo; anotarPasso()
+      const doc = document as Document & { startViewTransition?: (f: () => void) => { finished: Promise<void> } }, r = document.documentElement
+      if (!doc.startViewTransition || parado() || document.hidden) { setEnd(novo); return }
+      r.dataset.gv = d > 0 ? 'dentro' : d < 0 ? 'fora' : 'lado'
+      const v = doc.startViewTransition(() => flushSync(() => setEnd(novo)))
+      void v.finished.catch(() => undefined).finally(() => { delete r.dataset.gv })
+    }
+    addEventListener('hashchange', f); return () => removeEventListener('hashchange', f)
+  }, [])
+  return end
+}
 
 /* ------------------------------------------------------------------ sem internet: guarda a última leitura no aparelho */
 const CHAVE = () => `nt-gestao-${INST}-${ORG}`
@@ -102,8 +147,7 @@ type Siconfi = { periodo_rotulo?: string; areas?: Record<string, { nome: string;
 type ProgramaAberto = { nome?: string; programa?: string; orgao?: string; fim?: string; data_fim?: string; valor?: number; objeto?: string }
 
 export function SalaGestao({ eu, itens, reunioes, ir, area, podeMetas, nomeOrg, membros, topo = false }: { eu: Membro; itens: Item[]; reunioes: Reuniao[]; ir: (h: string) => void; area: string | null; podeMetas: boolean; nomeOrg: string; membros?: Membro[]; /** vê todas as secretarias (Governador, Prefeito e o gabinete deles) */ topo?: boolean }) {
-  const [end, setEnd] = useState(lerEndereco)
-  useEffect(() => { const f = () => setEnd(lerEndereco()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
+  const end = useEndereco()
   const [planosVivos, setPlanos] = useState<TPlano[] | null>(null)
   useEffect(() => escutarPlanos(setPlanos), [])
   const sem = useSemInternet(planosVivos, itens)
@@ -150,65 +194,99 @@ export function SalaGestao({ eu, itens, reunioes, ir, area, podeMetas, nomeOrg, 
   const planosTela = ex ? ex.planos : planosVivosCom
   const arv = useMemo(() => montarArvore(planosTela, projs), [planosTela, projs])
   const frase = useMemo(() => fraseTopo(arv, projs), [arv, projs])
-  // o Caminho: por onde começa (um objetivo ou um número público que piorou) e a frase do alto dele
-  const [foco, setFoco] = useState<Foco>(() => { const id = lerFocoPedido(); return id ? { t: 'obj', id } : null })
   const resumo = useResumo()
   const rs = useMemo(() => (exemplo ? [] : resultadosDe(resumo ?? [], area)), [exemplo, resumo, area])
-  const noCaminho = end.aba === 'gestao' && end.vista === 'caminho'
-  const doNumero = foco?.t === 'num' ? rs.find((r) => r.k === foco.id) : undefined
-  const doObjetivo = arv.find((o) => foco?.t === 'obj' && o.p.id === foco.id) ?? arv[0]
-  const caminho = !noCaminho ? null : doNumero ? { titulo: `${doNumero.nome}: ${doNumero.mostra}.`, apoio: 'Veja o que está acontecendo e pode pesar neste número. É pista, não é prova.' } : doObjetivo ? fraseCaminho(doObjetivo) : null
-  const [pedido, setPedido] = useState<string | null>(null)
-  // dono 23/12: criar outro objetivo e escolher mais coisas para acompanhar ficam à vista em todas as abas, a qualquer momento
-  const [escolhendo, setEscolhendo] = useState(false)
-  const [criando, setCriando] = useState(false)
-  const [novaMeta, setNovaMeta] = useState(false)
   const podeMeta = topo || podeMetas ? 'todas' as const : eu.tipo === 'secretario' && area ? 'pasta' as const : null
-  const abrirNoCaminho = (id: string) => { setFoco({ t: 'obj', id }); irAba('gestao') }
-  const metasAtras = ind.filter((i) => metas?.[i.id] && contaMeta(metas[i.id], i.atual, i.sentido).sit === 'atras').length
+  const extras: ExtrasPlano = { projs, ind, metas, promessas, podeMetas, quem: quem(eu), comMeta: [...Object.keys(metas ?? {}), ...(planos ?? []).flatMap((p) => (p.estado === 'valendo' && p.meta?.k ? [p.meta.k] : []))] }
+  // todas as metas: as que têm gestão e as dos Dados públicos que ainda não têm (dono 23/12: "meta primeiro, gestão depois")
+  const doApp = useMemo(() => numerosDoApp(itensUsados), [itensUsados])
+  // a meta criada a partir de um número lido na tela do dado se atualiza com a leitura dele
+  const kLidos = useMemo(() => (planos ?? []).flatMap((p) => (p.estado === 'valendo' && p.meta?.k?.startsWith('lido:') ? [p.meta.k] : [])), [planos])
+  const lidos = useLeituras(kLidos.map((k) => k.split(':')[1]))
+  const numeros = useMemo(() => [...ind, ...doApp, ...kLidos.flatMap((k): Numero[] => { const [, q, ...id] = k.split(':'), l = lidos[q], n = l?.numeros?.find((x) => x.id === id.join(':') || x.alias?.includes(id.join(':'))); return n ? [{ id: k, nome: n.nome, curto: n.nome, grupo: '', fonte: l!.fonte, u: n.u === '%' ? '%' : '', casas: n.casas ?? 0, sentido: n.bom === 'cai' ? 'descer' : 'subir', atual: n.valor }] : [] })], [ind, doApp, kLidos, lidos])
+  const lista = useMemo<MetaNaTela[]>(() => {
+    const com = arv.filter((o) => o.p.id !== SEM_OBJETIVO), usados = new Set(com.flatMap((o) => [o.p.indicador, o.p.meta?.de === 'publico' ? o.p.meta.k : undefined]).filter(Boolean))
+    const publicas = exemplo ? [] : ind.filter((i) => metas?.[i.id] && !usados.has(i.id)).map((i) => ({ p: { id: '_ind_' + i.id, objetivo: i.nome, prazo: new Date(metas![i.id].ate, 11, 31, 18).getTime(), por: '', em: metas![i.id].desde, estado: 'valendo', indicador: i.id } as TPlano, ps: [], programas: [] }))
+    return [...com, ...publicas].map((o) => ({ o, m: lerMeta(o.p, o.ps, numeros, metas) }))
+  }, [arv, ind, metas, exemplo, numeros])
+  const projeto = end.projeto ? projs.find((x) => x.i.id === end.projeto) : undefined
+  const solta = arv.find((o) => o.p.id === SEM_OBJETIVO)
+  const aberta = end.aba === 'metas' && end.meta ? lista.find((x) => x.o.p.id === end.meta) ?? (end.meta === SEM_OBJETIVO && solta ? { o: solta, m: lerMeta(solta.p, solta.ps, numeros, metas) } : undefined) : undefined
+  const [simulando, setSimulando] = useState<string | null>(null)
+  const aoSimular = useCallback((t: string | null) => setSimulando(t), [])
+  const [pedido, setPedido] = useState<string | null>(null)
+  const [escolhendo, setEscolhendo] = useState(false)
+  const [mudando, setMudando] = useState(false), [vendo, setVendo] = useState(false)
+  useEffect(() => { setMudando(false); setVendo(false) }, [end])
   const esperando = (planos ?? []).filter((p) => p.estado === 'proposta')
-  const novoObjetivo = () => { irAba('plano'); setTimeout(() => document.querySelector<HTMLInputElement>('.pl-comp input')?.focus(), 80) }
-  const extras: ExtrasPlano = { projs, ind, metas, promessas, podeMetas, quem: quem(eu) }
+  const entrar = (id: string, em?: { x: number; y: number }) => { const r = document.documentElement.style; r.setProperty('--zx', `${em ? Math.round((em.x / innerWidth) * 100) : 50}%`); r.setProperty('--zy', `${em ? Math.round((em.y / innerHeight) * 100) : 50}%`); irMeta(id) }
+  // meta dos Dados públicos sem gestão: a gestão nasce com o mesmo número, a mesma meta e o mesmo prazo
+  const [erro, setErro] = useState('')
+  const montar = async (x: MetaNaTela) => {
+    if (!x.o.p.id.startsWith('_ind_')) { irNova(x.o.p.id === SEM_OBJETIVO ? undefined : x.o.p.id); return }
+    const i = ind.find((y) => y.id === x.o.p.indicador), mt = i && metas?.[i.id]; if (!i || !mt) return
+    setErro('')
+    const m: MetaDoPlano = { de: 'publico', k: i.id, nome: i.nome, u: i.u, casas: i.casas, sentido: mt.meta < mt.base ? 'descer' : 'subir', base: mt.base, meta: mt.meta, desde: mt.desde }
+    try { irNova(await guardarMetaNova(fraseDaMeta(m), x.o.p.prazo, m)) } catch { setErro('Não deu para começar a gestão agora. Tente de novo.') }
+  }
+  /** A meta feita aqui sobre um dado público aparece também nas Metas dos Dados públicos, para quem pode pôr meta nele. */
+  const porMetaPublica = async (k: string, m: MetaPronta) => {
+    const uid = auth.currentUser?.uid; if (!uid || !podeMeta || (podeMeta === 'pasta' && metas?.[k] && metas[k].org !== ORG)) return
+    if (podeMeta === 'pasta') await anotarNucleo(uid)
+    await set(ref(db, `instituicoes_extensoes/${INST}/metas/${k}`), { meta: m.meta.meta, ate: new Date(m.prazo).getFullYear(), base: m.meta.base, desde: m.meta.desde, por: uid, em: Date.now(), ...(podeMeta === 'pasta' ? { org: ORG } : metas?.[k]?.org ? { org: metas[k].org } : {}) })
+  }
   const lendo = planos === null && !sem.usarGuardado
+  const pai = end.projeto ? `#painel/central/meta/${encodeURIComponent(projeto?.plano.id ?? '')}` : end.cartao ? '#painel/central/acompanho' : '#painel/central'
+  const pedeVoltar = Boolean(end.meta || end.projeto || end.cartao) && aba !== 'nova'
+  const fora = projeto ? projs.filter((y) => y.plano.id === projeto.plano.id && situacaoProjeto(y).e !== 'bom').sort((a, b) => (b.l.atraso ?? 0) - (a.l.atraso ?? 0))[0] : undefined
+  const [titulo, apoio] = lendo ? ['Lendo a gestão…', ''] : projeto ? [projeto.i.titulo, projeto.plano.id === SEM_OBJETIVO ? 'Ainda não ajuda nenhuma meta.' : `Meta: ${projeto.plano.objetivo}`]
+    : aberta ? (aberta.o.p.id === SEM_OBJETIVO ? [fraseCaminho(aberta.o).titulo, fraseCaminho(aberta.o).apoio] : [simulando ?? fraseChegada(aberta.m), `${aberta.m.titulo.replace(/\.$/, '')}.${aberta.o.ps.length ? ` ${fraseCaminho(aberta.o).titulo}` : ''}`])
+    : aba === 'acompanho' ? ['O que eu acompanho', 'O que mudou aparece primeiro e pisca até você dar ciente.'] : aba === 'reuniao' ? ['Reuniões', 'Os dias são seus. A pauta já vem pronta e você muda o que quiser.'] : aba === 'relatorios' ? ['Relatórios', 'Veja na tela, baixe ou envie para quem acompanha.']
+    : aba === 'metas' ? [fraseMetas(lista.map((x) => x.m)), lista.length ? 'Toque numa meta para entrar nela. O pontilhado é a conta do ritmo de hoje.' : 'Primeiro a meta. Depois, o que fazer para chegar lá.'] : [frase.titulo, null]
+  const pergunte = <Pergunte projs={exemplo ? [] : projs} reunioes={reunioes} ind={ind} ir={ir} escolher={irProjeto} escolherObj={irMeta} exemplo={exemplo} />
+  const sumiu = !lendo && ((end.aba === 'metas' && end.meta && !aberta) || (end.projeto && !projeto))
   return (
-    <TelaFixa className="gs ca" data-tela="central-gestao">
-      <header className="ca-topo">
-        <div>
-          <h1>{aba === 'acompanho' ? 'O que eu acompanho' : aba === 'reuniao' ? 'Reunião de monitoramento' : aba === 'relatorios' ? 'Relatórios' : aba === 'plano' ? 'Novo objetivo' : aba === 'metas' ? (metasAtras === 1 ? 'Uma meta está atrasada.' : metasAtras ? `${metasAtras} metas estão atrasadas.` : 'Metas da gestão') : lendo ? 'Lendo a gestão…' : caminho?.titulo ?? frase.titulo}</h1>
-          <p>{aba === 'acompanho' ? 'O que mudou aparece primeiro e pisca até você dar ciente.' : aba === 'reuniao' ? 'A pauta já vem pronta e cada decisão é cobrada na reunião seguinte.' : aba === 'relatorios' ? 'Prontos para baixar, ou montados com o que você escolher.' : aba === 'plano' ? 'Escreva o objetivo. O Nosso Time propõe os projetos e você aprova.' : aba === 'metas' ? 'Aonde a gestão quer chegar, medido com os números oficiais.' : lendo ? '' : caminho ? caminho.apoio : <>{frase.apoio}{frase.alvo && <> <button type="button" onClick={() => { setPedido(frase.alvo!.i.id); irAba('gestao') }}>Comece por {frase.alvo.i.titulo}.</button></>}{semana != null && semana !== 0 && ` ${semana > 0 ? 'Melhorou' : 'Piorou'} na última semana.`}</>}</p>
-          {!sem.online && <span className="gs-chip gs-chip-off" role="status" title="A última leitura fica guardada no aparelho">{sem.guardado ? `sem internet · dados de ${hora(sem.guardado.em)}` : 'sem internet'}</span>}
+    <TelaFixa className="gs ca gv" data-tela="central-gestao">
+      {aba !== 'nova' && <header className="ca-topo">
+        <div className={pedeVoltar ? 'gv-com-voltar' : ''}>
+          {pedeVoltar && <button type="button" className="gv-voltar" onClick={() => voltarUm(pai)} aria-label="Voltar um passo"><Icone n="voltar" t={18} />Voltar</button>}
+          <span><h1 key={titulo}>{titulo}</h1>
+          <p>{apoio ?? <>{frase.apoio}{frase.alvo && <> <button type="button" onClick={() => { setPedido(frase.alvo!.i.id); irAba('gestao') }}>Comece por {frase.alvo.i.titulo}.</button></>}{semana != null && semana !== 0 && ` ${semana > 0 ? 'Melhorou' : 'Piorou'} na última semana.`}</>}</p>
+          {!sem.online && <em className="gs-chip gs-chip-off" role="status" title="A última leitura fica guardada no aparelho">{sem.guardado ? `sem internet · dados de ${hora(sem.guardado.em)}` : 'sem internet'}</em>}</span>
         </div>
         <nav className="gs-abas" role="tablist" aria-label="Partes da central">
-          {ABAS.map((a) => { const on = aba === a.k || (aba === 'plano' && a.k === 'gestao'); return <button key={a.k} type="button" role="tab" aria-selected={on} className={on ? 'on' : ''} onClick={() => irAba(a.k)}>{a.nome}{a.k === 'acompanho' && mudaram > 0 && <i aria-label={`${mudaram} ${mudaram === 1 ? 'mudou' : 'mudaram'}`}>{mudaram}</i>}</button> })}
+          {ABAS.map((a) => { const on = aba === a.k; return <button key={a.k} type="button" role="tab" aria-selected={on} className={on ? 'on' : ''} onClick={() => irAba(a.k)}>{a.nome}{a.k === 'acompanho' && mudaram > 0 && <i aria-label={`${mudaram} ${mudaram === 1 ? 'mudou' : 'mudaram'}`}>{mudaram}</i>}</button> })}
         </nav>
         <div className="ca-criar" role="group" aria-label="Criar na central">
-          <button type="button" aria-haspopup="dialog" onClick={() => setCriando(true)}><Icone n="mais" t={18} />Novo</button>
+          {aba === 'acompanho' ? <button type="button" aria-haspopup="dialog" onClick={() => { if (end.cartao) irAba('acompanho'); setEscolhendo(true) }}><Icone n="olho" t={18} />Acompanhar algo</button>
+            : <button type="button" onClick={() => irNova()}><Icone n="mais" t={18} />Nova meta</button>}
         </div>
-      </header>
-      {exemplo && aba !== 'plano' && aba !== 'acompanho' && aba !== 'metas' && <div className="gs-exemplo-aviso" role="note"><b>EXEMPLO COM DADOS FICTÍCIOS</b><span>Toque nos projetos para ver como funciona. Nada disto é real nem fica guardado. Some quando você criar o primeiro objetivo.</span><button type="button" className="gs-prim" onClick={() => irAba('plano')}>Criar o primeiro objetivo</button></div>}
-      {esperando.length > 0 && !exemplo && aba === 'gestao' && <div className="gs-exemplo-aviso" role="note"><span>{esperando.length === 1 ? `O objetivo “${esperando[0].objetivo}” espera a sua aprovação.` : `${esperando.length} objetivos esperam a sua aprovação.`}</span><button type="button" className="gs-prim" onClick={() => irAba('plano')}>Ver os projetos propostos</button></div>}
+      </header>}
+      {exemplo && (aba === 'metas' || aba === 'gestao' || aba === 'reuniao') && <div className="gs-exemplo-aviso" role="note"><b>EXEMPLO COM DADOS FICTÍCIOS</b><span>Toque para ver como funciona. Nada disto é real nem fica guardado. Some quando você criar a primeira meta.</span><button type="button" className="gs-prim" onClick={() => irNova()}>Criar a primeira meta</button></div>}
+      {esperando.length > 0 && !exemplo && aba === 'metas' && !end.meta && !end.projeto && <div className="gs-exemplo-aviso" role="note"><span>{esperando.length === 1 ? `Os projetos de “${esperando[0].objetivo}” esperam a sua aprovação.` : `${esperando.length} metas têm projetos esperando a sua aprovação.`}</span><button type="button" className="gs-prim" onClick={() => irNova(esperando[0].para ?? esperando[0].id)}>Ver as sugestões</button></div>}
+      {erro && <p className="erro" role="alert">{erro}</p>}
       <div className="ca-corpo">
       {aba === 'acompanho' ? <CentralAcompanho eu={eu} aberto={end.cartao} itens={itensUsados} reunioes={reunioes} ind={ind} ir={ir} podeMetas={podeMetas} quem={quem(eu)} escolhendo={escolhendo} setEscolhendo={setEscolhendo} />
         : lendo ? <p className="gs-mut gs-vazio">Carregando…</p>
-        : aba === 'metas' ? <CentralMetas arv={arv} extras={extras} pode={podeMeta} exemplo={exemplo} ir={ir} criando={novaMeta} setCriando={setNovaMeta} abrirObjetivo={abrirNoCaminho} />
-        : aba === 'plano' ? <Paginas niveis={2} nome="Páginas do objetivo"><PlanoTela eu={eu} extras={extras} membros={membros ?? []} topo={topo} aprovado={abrirNoCaminho} /></Paginas>
-        : aba === 'gestao' ? <CentralArvore eu={eu} planos={planosTela} projs={projs} reunioes={reunioes} membros={exemplo ? [] : membros ?? []} ir={ir} extras={extras} respostas={exemplo ? {} : respostas} vista={end.vista} exemplo={exemplo} topo={topo} alvo={frase.alvo?.i.id} pedido={pedido} atendido={() => setPedido(null)} arv={arv} numeros={rs} area={area} foco={foco} setFoco={setFoco} />
-        : aba === 'reuniao' ? <CentralReuniao eu={eu} projs={projs} itens={exemplo ? ex!.itens : itensUsados} reunioes={exemplo ? [] : reunioes} membros={exemplo ? [] : membros ?? []} ir={ir} topo={topo} exemplo={exemplo} />
-        : <Paginas niveis={0} nome="Páginas dos relatórios"><div inert={exemplo}><Relatorios projs={projs} planos={planosTela.filter((p) => p.id !== SEM_OBJETIVO)} promessas={exemplo ? [] : promessas} nomeOrg={nomeOrg} /></div></Paginas>}
+        : aba === 'nova' ? <PlanoTela key={end.meta ?? 'nova'} eu={eu} membros={membros ?? []} topo={topo} planos={planos ?? []} numeros={ind} doApp={doApp} pid={end.meta} porMetaPublica={porMetaPublica} abrir={(id) => location.replace(`#painel/central/meta/${encodeURIComponent(id)}`)} sair={() => voltarUm('#painel/central')} />
+        : aba === 'gestao' ? <CentralArvore eu={eu} planos={planosTela} projs={projs} reunioes={reunioes} membros={exemplo ? [] : membros ?? []} ir={ir} extras={extras} respostas={exemplo ? {} : respostas} vista={end.vista} exemplo={exemplo} topo={topo} alvo={frase.alvo?.i.id} pedido={pedido} atendido={() => setPedido(null)} arv={arv} abrirMeta={irMeta} />
+        : aba === 'reuniao' ? <CentralReuniao eu={eu} projs={projs} itens={exemplo ? ex!.itens : itensUsados} reunioes={exemplo ? [] : reunioes} membros={exemplo ? [] : membros ?? []} ir={ir} topo={topo} exemplo={exemplo} metas={lista} />
+        : aba === 'relatorios' ? <CentralRelatorios eu={eu} membros={membros ?? []} topo={topo} projs={projs} metas={lista} extras={extras} promessas={exemplo ? [] : promessas} nomeOrg={nomeOrg} exemplo={exemplo} />
+        : sumiu ? <div className="gs-vazio-c"><Icone n="alvo" t={30} /><b>{end.projeto ? 'Este projeto não está mais aqui.' : 'Esta meta não está mais aqui.'}</b><button type="button" className="gs-sec" onClick={() => irAba('metas')}>Ver todas as metas</button></div>
+        : projeto ? <CentralProjeto key={projeto.i.id} x={projeto} eu={eu} reunioes={exemplo ? [] : reunioes} ir={ir} exemplo={exemplo} maisPesa={fora === projeto && diasSemNovidade(projeto) >= 0 && projeto.plano.id !== SEM_OBJETIVO}
+            painel={<PainelDoProjeto x={projeto} planos={planosTela} irmaos={projs.filter((z) => z.plano.id === projeto.plano.id)} eu={eu} membros={membros ?? []} extras={extras} resposta={exemplo ? undefined : respostas[projeto.i.id]} ir={ir} exemplo={exemplo} />} />
+        : aberta ? <CentralCaminho key={aberta.o.p.id} eu={eu} o={aberta.o} m={aberta.m} projs={projs} rs={rs} extras={extras} area={area} membros={membros ?? []} ir={ir} exemplo={exemplo} abrirProjeto={irProjeto} abrirObjetivo={() => setVendo(true)} irLista={() => irAba('gestao')} montar={() => void montar(aberta)} mudar={() => setMudando(true)} aoSimular={aoSimular} pergunte={pergunte} />
+        : <CentralMetas metas={lista} soltos={solta?.ps.length ?? 0} abrir={entrar} nova={() => irNova()} irSoltos={() => irMeta(SEM_OBJETIVO)} />}
       </div>
-      {criando && <JanelaCentral titulo="O que você quer criar?" fechar={() => setCriando(false)}><div className="cc-novo">
-        {([['alvo', 'Objetivo', 'Aonde a gestão quer chegar. O Nosso Time propõe os projetos.', novoObjetivo],
-          ['demandas', 'Projeto ou obra', 'Algo com prazo, etapas e responsável, para acompanhar até o fim.', () => ir('#novo/projeto')],
-          ['grafico', 'Meta', 'Um número público e o valor que você quer alcançar.', () => { irAba('metas'); setNovaMeta(true) }],
-          ['olho', 'Acompanhar algo', 'Um dado, um comando ou uma reunião que você quer ver mudar.', () => { if (aba !== 'acompanho' || end.cartao) irAba('acompanho'); setEscolhendo(true) }],
-        ] as const).map(([n, t, s, f]) => <button key={t} type="button" onClick={() => { setCriando(false); f() }}><Icone n={n} t={22} /><span><b>{t}</b><small>{s}</small></span></button>)}
-      </div></JanelaCentral>}
+      {mudando && aberta && <MudarMeta p={aberta.o.p} m={aberta.m} extras={extras} pode={podeMeta} ir={ir} fechar={() => setMudando(false)} />}
+      {vendo && aberta && (aberta.o.p.id.startsWith('_ind_') ? <MudarMeta p={aberta.o.p} m={aberta.m} extras={extras} pode={podeMeta} ir={ir} fechar={() => setVendo(false)} />
+        : <JanelaCentral larga titulo={aberta.o.p.objetivo} fechar={() => setVendo(false)}><PainelObjetivo o={aberta.o} eu={eu} extras={extras} ir={ir} escolher={irProjeto} exemplo={exemplo} /></JanelaCentral>)}
     </TelaFixa>
   )
 }
 
 /* ------------------------------------------------------------------ painel do projeto no Plano (lei, dinheiro de fora, promessa, indicador) */
-export type ExtrasPlano = { projs: ProjetoG[]; ind: Indicador[]; metas: ReturnType<typeof useMetas>; promessas: Promessa[]; podeMetas: boolean; quem: string }
+export type ExtrasPlano = { projs: ProjetoG[]; ind: Indicador[]; metas: ReturnType<typeof useMetas>; promessas: Promessa[]; podeMetas: boolean; quem: string; /** números que já são meta de alguém: aparecem primeiro */ comMeta?: string[] }
 
 /** Ligações do projeto selecionado (cada uma sugerida pelo Nosso Time e confirmada por quem decide). */
 export function PainelProjeto({ x, extras }: { x: ProjetoG; extras: ExtrasPlano }) {
@@ -262,7 +340,7 @@ export function PainelProjeto({ x, extras }: { x: ProjetoG; extras: ExtrasPlano 
         <p className="gs-rot2">PROMESSA DA GESTÃO</p>
         {prom.length ? prom.map((p) => { const l = lerPromessa(p, extras.projs); return <div key={p.id} className="gs-prom-l"><b>“{p.texto}”</b><span>{l.pct != null ? `${l.pct}% entregue em ${l.n} ${l.n === 1 ? 'projeto' : 'projetos'}` : ''} · {p.fonte}</span></div> }) : <span>Nenhuma promessa ligada.</span>}
         <button type="button" className="gs-sec" onClick={() => setLigando('prom')}>{prom.length ? 'Mudar' : 'Ligar a uma promessa'}</button>
-        {ligando === 'prom' && <Escolher titulo="Promessas da gestão" opcoes={extras.promessas.map((p) => ({ id: p.id, t: p.texto, s: p.fonte, marcado: Boolean(p.itens?.[x.i.id]) }))} vazio="Ainda não há promessas. Cadastre em Novo, Objetivo, no quadro Promessas da gestão." escolher={(id) => { const p = extras.promessas.find((y) => y.id === id); if (p) void update(ref(db, `${base()}/promessas/${id}/itens`), { [x.i.id]: p.itens?.[x.i.id] ? null : true }) }} fechar={() => setLigando(null)} multiplo />}
+        {ligando === 'prom' && <Escolher titulo="Promessas da gestão" opcoes={extras.promessas.map((p) => ({ id: p.id, t: p.texto, s: p.fonte, marcado: Boolean(p.itens?.[x.i.id]) }))} vazio="Ainda não há promessas. Cadastre em Relatórios, no quadro Promessas da gestão." escolher={(id) => { const p = extras.promessas.find((y) => y.id === id); if (p) void update(ref(db, `${base()}/promessas/${id}/itens`), { [x.i.id]: p.itens?.[x.i.id] ? null : true }) }} fechar={() => setLigando(null)} multiplo />}
       </div>
     </div>
   )
@@ -298,13 +376,15 @@ export function NumerosDoObjetivo({ p, extras, ir }: { p: TPlano; extras: Extras
   const principal = (nid: string | null) => update(ref(db, `${base()}/planos/${p.id}`), { indicador: nid })
   const doDado = (k: string) => extras.ind.find((x) => chaveDoNumero(x) === k)
   const ligar = (nid: string) => { const i = extras.ind.find((x) => x.id === nid); if (i) guardar(id ? porDadoNoPlano(p.id, { id: chaveDoNumero(i), nome: i.nome }, i.atual != null ? fmt(i, i.atual) : null) : principal(nid)) }
+  // dono 23/12 21h57: as metas já criadas vêm primeiro
+  const ehMeta = (x: Indicador) => Boolean(extras.comMeta?.includes(x.id) || extras.metas?.[x.id])
   const lista = [
     ...extras.ind.filter((x) => x.id === id).map((i) => ({ k: i.id, i, nome: i.nome, fonte: i.painel, valor: '', tirar: () => principal(null) })),
     ...Object.entries(dados).sort((x, y) => y[1].em - x[1].em).map(([k, d]) => ({ k, i: doDado(k), nome: d.nome, fonte: k.split('__')[0], valor: d.resumo ? `${d.resumo} · em ${dataCurta(d.em)}` : '', tirar: () => tirarDadoDoPlano(p.id, k) })),
   ]
   return (
-    <section className="gs-card gs-ind" aria-label="Números que este objetivo quer melhorar">
-      <p className="gs-rot">NÚMEROS QUE ESTE OBJETIVO QUER MELHORAR</p>
+    <section className="gs-card gs-ind" aria-label="Números que esta meta quer melhorar">
+      <p className="gs-rot">NÚMEROS QUE ESTA META QUER MELHORAR</p>
       {!lista.length && <p className="gs-mut">Nenhum ainda. Ligue um número público e ele aparece no fim do caminho, sempre em dia.</p>}
       <div className="gs-dados">
         {lista.map(({ k, i, nome, fonte, valor, tirar }) => { const m = i && extras.metas?.[i.id], c = i && m ? contaMeta(m, i.atual, i.sentido) : null; return (
@@ -314,7 +394,7 @@ export function NumerosDoObjetivo({ p, extras, ir }: { p: TPlano; extras: Extras
       </div>
       {erro && <p className="erro" role="alert">{erro}</p>}
       <button type="button" className="gs-sec" onClick={() => setEscolher(true)}><Icone n="mais" t={15} />Ligar um número</button>
-      {escolher && <Escolher titulo="Que número este objetivo quer melhorar?" opcoes={extras.ind.filter((x) => x.id !== id && !dados[chaveDoNumero(x)]).map((x) => ({ id: x.id, t: x.nome, s: `${x.grupo} · ${x.fonte}${x.atual != null ? ' · hoje ' + fmt(x, x.atual) : ''}` }))} vazio="Os números aparecem depois da primeira coleta dos dados públicos." escolher={ligar} fechar={() => setEscolher(false)} />}
+      {escolher && <Escolher titulo="Que número esta meta quer melhorar?" opcoes={extras.ind.filter((x) => x.id !== id && !dados[chaveDoNumero(x)]).sort((a, b) => Number(ehMeta(b)) - Number(ehMeta(a))).map((x) => ({ id: x.id, t: x.nome, s: `${ehMeta(x) ? 'Já é meta · ' : ''}${x.grupo} · ${x.fonte}${x.atual != null ? ' · hoje ' + fmt(x, x.atual) : ''}` }))} vazio="Os números aparecem depois da primeira coleta dos dados públicos." escolher={ligar} fechar={() => setEscolher(false)} />}
     </section>
   )
 }
@@ -454,13 +534,13 @@ export function Riscos({ projs, respostas, eu, membros, ir }: { projs: ProjetoG[
       </section>
       <section className="gs-card" aria-label="Matriz de riscos">
         <div className="gs-cab"><p className="gs-rot">CHANCE E ESTRAGO DE CADA RISCO</p><span className="gs-mut">montada pelo Nosso Time a partir do ritmo</span></div>
-        <div className="gs-mat" role="grid" aria-label="Chance de acontecer por estrago no objetivo">
+        <div className="gs-mat" role="grid" aria-label="Chance de acontecer por estrago na meta">
           <span className="gs-mat-y">chance de acontecer ↑</span>
           {[5, 4, 3, 2, 1].map((ch) => [1, 2, 3, 4, 5].map((im) => {
             const aqui = rs.map((r, k) => ({ r, k })).filter(({ r }) => r.chance === ch && r.impacto === im)
             return <div key={ch + '-' + im} role="gridcell" className={'gs-cel c-' + corDaNota(ch * im)}>{aqui.map(({ r, k }) => <button key={r.x.i.id} type="button" className={'gs-ponto c-' + corDaNota(r.nota)} onClick={() => { const el = document.getElementById('gs-r-' + r.x.i.id); el?.scrollIntoView({ behavior: 'smooth', block: 'center' }); el?.querySelector('button')?.focus({ preventScroll: true }) }} aria-label={`Risco ${k + 1}: ${r.x.i.titulo}`}>{k + 1}</button>)}</div>
           }))}
-          <span className="gs-mat-x">estrago no objetivo →</span>
+          <span className="gs-mat-x">estrago na meta →</span>
         </div>
       </section>
     </div>
@@ -533,69 +613,6 @@ export function Territorio({ projs, ir, escolher }: { projs: ProjetoG[]; ir: (h:
           <span><b>{p.x.i.titulo}</b><small>{p.quem} · {dataCurta(p.em)} {hora(p.em)}</small><i className={'gs-tag ' + (semFoto(p) ? 'gs-tag-pes' : p.x.l.e === 'bom' ? 'gs-tag-ok' : 'gs-tag-reg')}>{semFoto(p) ? `sem foto há ${Math.floor((agora - p.em) / DIA)} dias` : p.x.l.atraso ? `atrasa ${p.x.l.atraso} dias` : 'em dia'}</i></span>
         </button>)}
       </section>
-    </div>
-  )
-}
-
-/* ------------------------------------------------------------------ Relatórios: PDF e Excel */
-type Secao = 'objetivos' | 'riscos' | 'dinheiro' | 'promessas' | 'decisoes'
-const NOME_SECAO: Record<Secao, string> = { objetivos: 'Objetivos', riscos: 'Riscos', dinheiro: 'Dinheiro', promessas: 'Promessas', decisoes: 'Decisões' }
-function Relatorios({ projs, planos, promessas, nomeOrg }: { projs: ProjetoG[]; planos: TPlano[]; promessas: Promessa[]; nomeOrg: string }) {
-  const agora = Date.now()
-  const rs = riscosDe(projs, agora)
-  const [secoes, setSecoes] = useState<Secao[]>(['objetivos', 'riscos', 'promessas'])
-  const [gerando, setGerando] = useState(false)
-  const [erro, setErro] = useState('')
-  const folha = useRef<HTMLDivElement>(null)
-  const objs = planos.filter((p) => p.estado === 'valendo').map((p) => ({ p, o: lerObjetivo(projs.filter((x) => x.plano.id === p.id)) }))
-  const linhasCsv = (s: Secao): (string | number)[][] => s === 'objetivos' ? [['Objetivo', 'Feito %', 'Previsto %', 'Situação', 'Prazo'], ...objs.map(({ p, o }) => [p.objetivo, o.feito, o.previsto, NOME_E[o.e], data(p.prazo)])]
-    : s === 'riscos' ? [['Risco', 'Chance (1-5)', 'Estrago (1-5)', 'Motivo'], ...rs.map((r) => [r.x.i.titulo, r.chance, r.impacto, r.motivo])]
-    : s === 'promessas' ? [['Promessa', 'Onde foi dita', '% entregue'], ...promessas.map((p) => [p.texto, p.fonte, lerPromessa(p, projs).pct ?? ''])]
-    : s === 'dinheiro' ? [['Projeto', 'Orçamento previsto', 'Lei ligada', 'Convênio'], ...projs.map((x) => [x.i.titulo, x.orc ?? '', x.lei?.acao ?? '', x.conv?.numero ?? ''])]
-    : [['Decisão', 'Por quê', 'Atraso previsto (dias)'], ...decisoesDeHoje(projs, agora).map((d) => [d.titulo, d.porque, d.atraso])]
-  const baixarCsv = (lista: Secao[], nome: string) => void entregarArquivo(new Blob([csv(lista.flatMap((s) => [[NOME_SECAO[s].toUpperCase()], ...linhasCsv(s), []]))], { type: 'text/csv;charset=utf-8' }), `${nome}.csv`, 'text/csv', { baixar: true })
-  const gerarPdf = async (lista: Secao[], titulo: string) => {
-    setSecoes(lista); setGerando(true); setErro('')
-    try {
-      await new Promise((r) => setTimeout(r, 60))
-      if (!folha.current) throw new Error('A folha do relatório não abriu.')
-      const blob = await pdfDaFolha(folha.current, titulo)
-      await entregarArquivo(blob, nomeDoPdf(titulo), 'application/pdf')
-    } catch (x) { setErro((x as Error).message || 'Não deu para gerar o PDF agora.') } finally { setGerando(false) }
-  }
-  const prontos: { t: string; s: string; sec: Secao[] }[] = [
-    { t: 'Relatório da semana dos projetos', s: `objetivos, riscos e decisões · hoje ${dataCurta(agora)}`, sec: ['objetivos', 'riscos', 'decisoes'] },
-    { t: 'Dinheiro dos projetos', s: 'orçamento previsto, lei ligada e convênios', sec: ['dinheiro'] },
-    { t: 'Promessas da gestão: o que já foi entregue', s: `${promessas.length} ${promessas.length === 1 ? 'promessa' : 'promessas'}`, sec: ['promessas'] },
-  ]
-  return (
-    <div className="gs-rel">
-      <section className="gs-card" aria-label="Relatórios">
-        <p className="gs-rot">RELATÓRIOS PRONTOS</p>
-        {erro && <p className="erro" role="alert">{erro}</p>}
-        {prontos.map((r) => <div key={r.t} className="gs-relat"><span><b>{r.t}</b><small>{r.s}</small></span>
-          <span className="gs-acoes"><button type="button" className="gs-mini" onClick={() => void gerarPdf(r.sec, r.t)} disabled={gerando}>PDF</button><button type="button" className="gs-mini" onClick={() => baixarCsv(r.sec, r.t.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-'))}>Excel</button></span></div>)}
-      </section>
-      <section className="gs-card" aria-label="Montar um relatório">
-        <div className="gs-montar">
-          <p className="gs-rot2 gs-acento">MONTAR UM RELATÓRIO</p>
-          <p>Escolha o que entra e o Nosso Time escreve o texto.</p>
-          <div className="gs-acoes">{(Object.keys(NOME_SECAO) as Secao[]).map((s) => <button key={s} type="button" className={'gs-pill' + (secoes.includes(s) ? ' on' : '')} aria-pressed={secoes.includes(s)} onClick={() => setSecoes((l) => (l.includes(s) ? l.filter((y) => y !== s) : [...l, s]))}>{NOME_SECAO[s]}</button>)}</div>
-          <div className="gs-acoes"><button type="button" className="gs-prim" onClick={() => void gerarPdf(secoes, 'Relatório da gestão')} disabled={!secoes.length || gerando} aria-busy={gerando}>{gerando ? 'Gerando…' : 'Gerar PDF'}</button><button type="button" className="gs-sec" onClick={() => baixarCsv(secoes, 'relatorio-da-gestao')} disabled={!secoes.length}>Excel (CSV)</button></div>
-        </div>
-      </section>
-      {/* a folha que vira PDF: texto do Nosso Time, sem cores do tema (papel branco) */}
-      {createPortal(<div className="gs-folha-fora" aria-hidden="true">
-        <div className="gs-folha" ref={folha}>
-          <header><small>NOSSO TIME · {nomeOrg.toUpperCase()}</small><h1>Relatório da gestão</h1><p>{data(agora)}</p></header>
-          <section><p>{fraseSituacao(projs, decisoesDeHoje(projs, agora))}</p></section>
-          {secoes.includes('objetivos') && <section><h2>Objetivos</h2>{objs.map(({ p, o }) => <p key={p.id}><b>{p.objetivo}</b>: {o.feito}% feito, previsto {o.previsto}% para hoje ({NOME_E[o.e]}), prazo {data(p.prazo)}.</p>)}</section>}
-          {secoes.includes('decisoes') && <section><h2>Decisões</h2>{decisoesDeHoje(projs, agora).map((d) => <p key={d.x.i.id}><b>{d.titulo}</b>: {d.porque}. Atraso previsto: {d.atraso} dias.</p>)}</section>}
-          {secoes.includes('riscos') && <section><h2>Riscos</h2>{rs.length ? rs.map((r, k) => <p key={r.x.i.id}>{k + 1}. <b>{r.x.i.titulo}</b>: {r.motivo}.</p>) : <p>Nenhum risco aberto.</p>}</section>}
-          {secoes.includes('dinheiro') && <section><h2>Dinheiro</h2>{projs.filter((x) => x.orc || x.lei || x.conv).map((x) => <p key={x.i.id}><b>{x.i.titulo}</b>: {x.orc ? `orçamento previsto ${reais(x.orc)}` : 'sem orçamento previsto'}{x.lei ? `; lei: ${x.lei.acao}` : ''}{x.conv ? `; convênio ${x.conv.numero}` : ''}.</p>)}</section>}
-          {secoes.includes('promessas') && <section><h2>Promessas da gestão</h2>{promessas.length ? promessas.map((p) => { const l = lerPromessa(p, projs); return <p key={p.id}>“{p.texto}” ({p.fonte}): {l.pct != null ? `${l.pct}% entregue` : 'nenhum projeto ligado'}.</p> }) : <p>Nenhuma promessa cadastrada.</p>}</section>}
-        </div>
-      </div>, document.body)}
     </div>
   )
 }
