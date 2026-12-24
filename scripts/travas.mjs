@@ -1215,14 +1215,27 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
 // 23/12 (dono: "Coloque no app os dados novos e coloque na coleta por SP" e "notícia não é fonte pública"): varredura de fontes oficiais
 {
   const co = ler('functions/coleta.js'), dt = ler('src/telas/DadosTela.tsx'), po = ler('src/telas/PainelOficial.tsx'), rn = ler('functions/renaest.js'), cj = ler('functions/cvli-bairros.js')
-  const novas = ['dengue_bairros', 'sesau_samu_violencia', 'siope_indicadores', 'suas_atendimentos', 'sinarm_armas', 'renaest_acidentes', 'lei_seca', 'bairros_populacao']
-  trava('Varredura 23/12: as 8 fontes novas têm página, rodam em São Paulo e usam a mesma tela',
+  const novas = ['dengue_bairros', 'sesau_samu_violencia', 'siope_indicadores', 'suas_atendimentos', 'sinarm_armas', 'renaest_acidentes', 'lei_seca', 'remedios_estoque', 'trabalho_docente', 'sinase_adolescentes', 'bairros_estrutura', 'pix_cidade', 'bairros_populacao']
+  trava('Varredura 23/12: as 13 fontes novas têm página, rodam em São Paulo e usam a mesma tela',
     novas.every((f) => co.includes(`id: '${f}'`) && new RegExp(`SO_DO_BRASIL = \\[[^\\]]*'${f}'`).test(co) && dt.includes(`/${f}\``)) && /atual in OFICIAIS && <PainelOficial/.test(dt))
   trava('Varredura 23/12: só fonte oficial (gov.br, Prefeitura) e o botão da tela só abre site do governo',
-    ['dengue-bairros', 'saude-boletins-al', 'siope', 'suas-atendimentos', 'sinarm', 'renaest', 'lei-seca', 'bairros-populacao'].every((f) => [...ler(`functions/${f}.js`).matchAll(/https:\/\/([a-z0-9.-]+)/g)].every((m) => /(\.gov\.br|^docs\.google\.com)$/.test(m[1])))
+    ['dengue-bairros', 'saude-boletins-al', 'siope', 'suas-atendimentos', 'sinarm', 'renaest', 'lei-seca', 'remedios-estoque', 'trabalho-docente', 'sinase', 'bairros-estrutura', 'pix-cidade', 'bairros-populacao'].every((f) => [...ler(`functions/${f}.js`).matchAll(/https:\/\/([a-z0-9.-]+)/g)].every((m) => /(\.gov\.br|^docs\.google\.com)$/.test(m[1])))
     && /const oficial = /.test(po) && /oficial\(d\.link\) &&/.test(po) && /<Referente d=/.test(po) && /<Desatualizado d=/.test(po))
   trava('Mortes por bairro: site fora não deixa a página vazia, entra o último boletim oficial lido, sem voltar para trás',
     /ULTIMO_LIDO = \{/.test(cj) && /jaTem <= ULTIMO_LIDO/.test(cj) && /lista\.unshift\(ULTIMO_LIDO\)/.test(cj))
+  // dono 24/12: "A: Lista e bairro ao lado"
+  const rb = tentar(() => new Function(stripTypeScriptTypes(ler('src/lib/raioxBairro.ts')).replace(/export /g, '') + '\nreturn { raioxBairros, vezesTxt }')())
+  const P = (chave, total) => ({ chave, nome: chave, total }), M = (chave, ano) => ({ chave, nome: chave, mes: 0, ano })
+  const caso = rb && rb.raioxBairros({ mes_ref: '2026-04', periodo_rotulo: 'janeiro a abril de 2026', bairros_cidades: [{ chave: 'maceio', nome: 'Maceió', bairros: [M('grande', 23), M('medio', 6), M('minusculo', 3), M('uma', 1)] }] },
+    { bairros: [P('grande', 100000), P('medio', 20000), P('minusculo', 1000), P('uma', 5000), P('calmo', 300000), P('vazio', 0)] },
+    { bairros: [{ chave: 'grande', nome: 'grande', saude: 1, escolas: 40 }, { chave: 'medio', nome: 'medio', saude: 4, escolas: 1 }, { chave: 'calmo', nome: 'calmo', saude: 30, escolas: 60 }] })
+  trava('Raio-X do bairro: a ordem é por mortes bem acima da média, sem bairro minúsculo nem de uma morte só, e serviço que não veio não vira "nenhum"',
+    Boolean(caso) && caso.primeiro.map((b) => b.chave).join() === 'grande,medio' && caso.meses === 4 && caso.bairros.length === 5
+    && caso.primeiro[0].motivo.startsWith('23 mortes violentas em 4 meses') && /Só uma unidade de saúde para cada 100\.000 moradores/.test(caso.primeiro[0].motivo) && /Só uma escola pública para cada 20\.000/.test(caso.primeiro[1].motivo)
+    && caso.primeiro[0].servicos.map((x) => x.id).join() === 'saude,escolas' && rb.raioxBairros(null, null, null) === null)
+  trava('Raio-X do bairro: lista e bairro ao lado, volta no mesmo bairro, com Criar comando e Levar para a Central',
+    /atual === 'raioxbairro' && <PainelRaioxBairro/.test(dt) && /sessionStorage\.setItem\(GUARDADO, chave\)/.test(ler('src/telas/RaioxBairro.tsx')) && /abrirComandoPreenchido\(/.test(ler('src/telas/RaioxBairro.tsx')) && /<LevarParaCentral /.test(ler('src/telas/RaioxBairro.tsx'))
+    && /raioxbairro: \['cvli_bairros', 'bairros_populacao', 'bairros_estrutura'\]/.test(co))
   trava('Acidentes de trânsito: ano que chegou incompleto à base nacional não vira queda de acidentes', /const MINIMO = 0\.6/.test(rn) && /ainda não chegaram inteiros/.test(rn))
 }
 
