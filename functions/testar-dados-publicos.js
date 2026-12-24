@@ -3878,8 +3878,10 @@ ASSUNTO: Aposentadoria. Registro do ato.`
   const RES = 'APOSENTADORIA/RESERVAS/PENSÕES - TRANSFERÊNCIA PARA RESERVA'
   ok(!caso(RES, 'Ordenar o registro do ato. A constatação posterior de irregularidade permite rever a decisão. Contas julgadas irregulares sujeitam o gestor a multa.').length, 'reserva registrada não entra')
   assert.deepStrictEqual(caso(RES, 'Decide NEGAR o registro do ato de transferência.'), ['TCE negou o registro'])
-  for (const x of ['Não foram encontradas irregularidades na prestação.', 'O Tribunal não julgou irregulares as contas.', 'Eventual ato irregular será apurado.']) ok(!caso('Prestação de contas', x).length, x)
-  for (const x of ['ACORDAM em julgar IRREGULARES as contas.', 'Contas julgadas irregulares, com débito.']) assert.deepStrictEqual(caso('Prestação de contas', x), ['TCE julgou irregular'], x)
+  for (const x of ['Não foram encontradas irregularidades na prestação.', 'O Tribunal não julgou irregulares as contas.', 'Eventual ato irregular será apurado.',
+    // frases de verdade da edição 10290 (acórdão da AMGESP e representações)
+    'A inabilitação da licitante em razão do descumprimento das cláusulas editalícias não pode ser considerada irregular', 'até que sejam corrigidas as irregularidades apontadas', 'supostas irregularidades/ilegalidades no edital do Pregão Eletrônico nº 12/2025']) ok(!caso('Prestação de contas', x).length, x)
+  for (const x of ['ACORDAM em julgar IRREGULARES as contas.', 'Contas julgadas irregulares, com débito.', 'Decide considerar irregulares as contas do exercício.']) assert.deepStrictEqual(caso('Prestação de contas', x), ['TCE julgou irregular'], x)
   const resp = (ok2, corpo) => ({ ok: ok2, status: ok2 ? 200 : 404, headers: { get: () => 'application/pdf' }, body: { cancel: async () => {} }, arrayBuffer: async () => new ArrayBuffer(1) })
   const buscar = async (url) => { const id = Number(url.split('/').pop()); return resp(id >= 10290 && id <= 10295) }
   const r = await t.coletarTce(est, { buscar, baixar: async (id) => ({ id }), _texto: (b) => b.id === 10290 ? 'Maceió, 06 de novembro de 2025' : texto, pausa: 0 })

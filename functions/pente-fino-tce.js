@@ -59,7 +59,9 @@ function doCliente(jur, lugar) {
 
 /** Dono 23/12 ("Irregular com zero?"): a palavra "irregular" solta no texto não é julgamento. Só conta quando o Tribunal JULGA
  *  irregular ("julgar irregulares as contas", "contas julgadas irregulares"), sem "não" antes. */
-const julgouIrregular = (s) => [...s.matchAll(/\b(?:julg\w*|consider\w*|declar\w*)\b[^.;:]{0,80}?\birregular(?:es)?\b/g)].some((m) => !/\b(?:nao|sem|nem|se|caso)\s+(?:\w+\s+)?$/.test(s.slice(Math.max(0, m.index - 20), m.index)) && !/\b(?:nao|sem|nenhum\w*)\b/.test(m[0]))
+const NEGA = /\b(?:nao|sem|nem|nenhum\w*|se|caso|poder\w*|possivel|supost\w*)\b/
+const julgouIrregular = (s) => [...s.matchAll(/\bjulg\w*\b[^.;:]{0,60}?\birregular(?:es)?\b|\b(?:consider|declar)\w*\b[^.;:]{0,40}?\birregular(?:es)?\b(?=[^.;:]{0,40}\bcontas\b)|\bcontas\b[^.;:]{0,60}?\b(?:consider|declar)ad\w*\s+irregular(?:es)?\b/g)]
+  .some((m) => !NEGA.test(m[0]) && !NEGA.test(s.slice(Math.max(0, m.index - 45), m.index).split(/[.;:]/).pop()))
 /** Aposentadoria, reserva, reforma e pensão: aqui o Tribunal registra ou nega o registro do ato; não julga contas. */
 const atoDePessoal = (assunto) => /aposentador|reserva|reforma|pensao|pensoes|admissao/.test(sem(assunto).toLowerCase())
 const negouRegistro = (s) => /\b(?:negar|nega|negou|negado|recusar|recusa|recusou|denegar|denega|denegou)\b[^.;:]{0,40}\bregistro\b/.test(s)
