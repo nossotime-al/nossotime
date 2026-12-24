@@ -47,6 +47,7 @@ import { useIndicadoresCentral } from './Central'
 import { fmt, contaMeta, useMetas, type Indicador } from './Metas'
 import { useIndicador } from './banco/dados'
 import { PlanoTela, type MetaPronta } from './Plano'
+import { fontesDados } from './DadosTela'
 import { PorCima, TelaFixa } from './TelaFixa'
 import './gestao.css'
 import './tela-fixa.css'
@@ -164,7 +165,7 @@ export function SalaGestao({ eu, itens, reunioes, ir, area, podeMetas, nomeOrg, 
   const ex = useMemo(() => (exemplo ? dadosExemplo() : null), [exemplo])
   const planosVivosCom = useMemo(() => [...(planos ?? []), ...(soltos ? [soltos] : [])], [planos, soltos])
   const projs = useMemo(() => (ex ? projetosDe(ex.planos, ex.itens, agora) : projetosDe(planosVivosCom, itensUsados, agora)), [ex, planosVivosCom, itensUsados]) // eslint-disable-line react-hooks/exhaustive-deps
-  const ind = useIndicadoresCentral(area)
+  const ind = useIndicadoresCentral(area), paginasDaArea = useMemo(() => fontesDados(area).map((f) => f.id as string), [area])
   const metas = useMetas()
   const respostas = useNo<Record<string, RespostaRisco>>(`${base()}/riscos`) ?? {}
   const promessasNo = useNo<Record<string, Omit<Promessa, 'id'>>>(`${base()}/promessas`)
@@ -246,7 +247,6 @@ export function SalaGestao({ eu, itens, reunioes, ir, area, podeMetas, nomeOrg, 
     : aba === 'acompanho' ? ['O que eu acompanho', 'O que mudou aparece primeiro e pisca até você dar ciente.'] : aba === 'reuniao' ? ['Reuniões', 'Os dias são seus. A pauta já vem pronta e você muda o que quiser.'] : aba === 'relatorios' ? ['Relatórios', 'Veja na tela, baixe ou envie para quem acompanha.']
     : aba === 'metas' ? [fraseMetas(lista.map((x) => x.m)), lista.length ? (vistaMetas ? 'Escolha uma meta e entre nela.' : 'Toque numa meta para entrar nela. O pontilhado é a conta do ritmo de hoje.') : 'Primeiro a meta. Depois, o que fazer para chegar lá.'] : [frase.titulo, null]
   const pergunte = <Pergunte projs={exemplo ? [] : projs} reunioes={reunioes} ind={ind} ir={ir} escolher={irProjeto} escolherObj={irMeta} exemplo={exemplo} />
-  const naLista = !lendo && aba === 'metas' && !end.meta && !end.projeto && lista.length > 0
   const sumiu = !lendo && ((end.aba === 'metas' && end.meta && !aberta) || (end.projeto && !projeto))
   return (
     <TelaFixa className="gs ca gv" data-tela="central-gestao">
@@ -260,7 +260,8 @@ export function SalaGestao({ eu, itens, reunioes, ir, area, podeMetas, nomeOrg, 
         <nav className="gs-abas" role="tablist" aria-label="Partes da central">
           {ABAS.map((a) => { const on = aba === a.k; return <button key={a.k} type="button" role="tab" aria-selected={on} className={on ? 'on' : ''} onClick={() => irAba(a.k)}>{a.nome}{a.k === 'acompanho' && mudaram > 0 && <i aria-label={`${mudaram} ${mudaram === 1 ? 'mudou' : 'mudaram'}`}>{mudaram}</i>}</button> })}
         </nav>
-        {naLista && <BotaoLayoutCentral />}
+        {/* dono 24/12 9h36: em Gestão, Acompanho, Reunião, Relatórios e dentro da meta e do projeto também */}
+        <BotaoLayoutCentral />
         <div className="ca-criar" role="group" aria-label="Criar na central">
           {aba === 'acompanho' ? <button type="button" aria-haspopup="dialog" onClick={() => { if (end.cartao) irAba('acompanho'); setEscolhendo(true) }}><Icone n="olho" t={18} />Acompanhar algo</button>
             : <button type="button" onClick={() => irNova()}><Icone n="mais" t={18} />Nova meta</button>}
@@ -272,8 +273,8 @@ export function SalaGestao({ eu, itens, reunioes, ir, area, podeMetas, nomeOrg, 
       <div className="ca-corpo">
       {aba === 'acompanho' ? <CentralAcompanho eu={eu} aberto={end.cartao} itens={itensUsados} reunioes={reunioes} ind={ind} ir={ir} podeMetas={podeMetas} quem={quem(eu)} escolhendo={escolhendo} setEscolhendo={setEscolhendo} />
         : lendo ? <p className="gs-mut gs-vazio">Carregando…</p>
-        : aba === 'nova' ? <PlanoTela key={end.meta ?? 'nova'} eu={eu} membros={membros ?? []} topo={topo} planos={planos ?? []} numeros={ind} doApp={doApp} pid={end.meta} porMetaPublica={porMetaPublica} abrir={(id) => location.replace(`#painel/central/meta/${encodeURIComponent(id)}`)} sair={() => voltarUm('#painel/central')} />
-        : aba === 'gestao' ? <CentralArvore eu={eu} planos={planosTela} projs={projs} reunioes={reunioes} membros={exemplo ? [] : membros ?? []} ir={ir} extras={extras} respostas={exemplo ? {} : respostas} vista={end.vista} exemplo={exemplo} topo={topo} alvo={frase.alvo?.i.id} pedido={pedido} atendido={() => setPedido(null)} arv={arv} abrirMeta={irMeta} />
+        : aba === 'nova' ? <PlanoTela key={end.meta ?? 'nova'} area={area} eu={eu} membros={membros ?? []} topo={topo} planos={planos ?? []} numeros={ind} paginas={paginasDaArea} doApp={doApp} pid={end.meta} porMetaPublica={porMetaPublica} abrir={(id) => location.replace(`#painel/central/meta/${encodeURIComponent(id)}`)} sair={() => voltarUm('#painel/central')} />
+        : aba === 'gestao' ? <CentralArvore eu={eu} planos={planosTela} projs={projs} reunioes={reunioes} membros={exemplo ? [] : membros ?? []} ir={ir} extras={extras} respostas={exemplo ? {} : respostas} vista={end.vista} exemplo={exemplo} topo={topo} alvo={frase.alvo?.i.id} pedido={pedido} atendido={() => setPedido(null)} arv={arv} abrirMeta={irMeta} abrirProjeto={irProjeto} />
         : aba === 'reuniao' ? <CentralReuniao eu={eu} projs={projs} itens={exemplo ? ex!.itens : itensUsados} reunioes={exemplo ? [] : reunioes} membros={exemplo ? [] : membros ?? []} ir={ir} topo={topo} exemplo={exemplo} metas={lista} />
         : aba === 'relatorios' ? <CentralRelatorios eu={eu} membros={membros ?? []} topo={topo} projs={projs} metas={lista} extras={extras} promessas={exemplo ? [] : promessas} nomeOrg={nomeOrg} exemplo={exemplo} />
         : sumiu ? <div className="gs-vazio-c"><Icone n="alvo" t={30} /><b>{end.projeto ? 'Este projeto não está mais aqui.' : 'Esta meta não está mais aqui.'}</b><button type="button" className="gs-sec" onClick={() => irAba('metas')}>Ver todas as metas</button></div>

@@ -12,7 +12,8 @@ const limpa = (t?: string | null) => (t ?? '').replace(/\s+/g, ' ').trim()
 const texto = (e: Element) => { const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT); let t = '', antes: Node | null = null; while (w.nextNode()) { const n = w.currentNode; t += (antes && antes !== n.parentNode ? ' ' : '') + n.textContent; antes = n.parentNode } return limpa(t) }
 const NUMERO = /(?:[+-]\s?)?(?:US\$|R\$)?\s?-?\d[\d.]*(?:,\d+)?(?: de \d[\d.]*)?(?:\s?%|\s(?:mil|mi|bi)\b)?/
 const tomDe = (el: HTMLElement): NumeroDaPagina['tom'] => {
-  const t = valorDe(el)?.dataset.tom
+  const v = valorDe(el), t = v?.dataset.cor ?? v?.dataset.tom
+  if (t === 'fora') return '' // é de outro lugar: aparece para comparar, sem acender
   if (t === 'ruim' || t === 'bom' || t === 'atencao') return t
   return el.matches('.ruim, .pior') || el.querySelector('b.ruim, strong.ruim') ? 'ruim' : el.matches('.bom, .melhor') || el.querySelector('b.bom, strong.bom') ? 'bom' : ''
 }

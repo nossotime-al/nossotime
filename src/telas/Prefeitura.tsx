@@ -1,3 +1,4 @@
+import { tomDoPrazo } from '../lib/tomDoNumero'
 import { useEffect, useState, type CSSProperties } from 'react'
 import { SeloCobrado } from './SeloCobrado'
 import { onValue, ref } from 'firebase/database'
@@ -158,9 +159,9 @@ export function Secretaria({ s, itens, voltar, unidades: rotU = 'Unidades' }: { 
       {aba === 'resumo' && <>
         <div className="sc-kpis">
           <button onClick={() => setAba('demandas')}><b>{n.andamento}</b><small>comandos e monitoramentos em aberto</small></button>
-          <button className={n.urgentes ? 'verm' : ''} onClick={() => setAba('demandas')}><b>{n.urgentes}</b><small>urgentes</small></button>
-          <button className={n.atrasados ? 'ouro' : ''} onClick={() => setAba('demandas')}><b>{n.atrasados}</b><small>atrasados</small></button>
-          <button className="verde" onClick={() => setAba('demandas')}><b>{n.pct}%</b><small>no prazo · {n.concluidas} entregues</small></button>
+          <button className={n.urgentes ? 'ouro' : ''} onClick={() => setAba('demandas')}><b>{n.urgentes}</b><small>urgentes</small></button>
+          <button className={n.atrasados ? 'verm' : ''} onClick={() => setAba('demandas')}><b>{n.atrasados}</b><small>atrasados</small></button>
+          <button className={n.andamento + n.concluidas ? { ruim: 'verm', atencao: 'ouro', bom: 'verde' }[tomDoPrazo(n.pct)] : ''} onClick={() => setAba('demandas')}><b>{n.pct}%</b><small>no prazo · {n.concluidas} entregues</small></button>
           <button onClick={() => setAba('chamados')}><b>{chs === null ? '—' : csAb.length}</b><small>chamados das unidades abertos</small></button>
           <button className={csAb.some((c) => c.prioridade === 'Urgente') ? 'verm' : ''} onClick={() => setAba('chamados')}><b>{chs === null ? '—' : csAb.filter((c) => c.prioridade === 'Urgente').length}</b><small>chamados urgentes</small></button>
           <button onClick={() => setAba('inspecoes')}><b>{vis === null ? '—' : feitas.length}</b><small>inspeções concluídas</small></button>

@@ -25,6 +25,7 @@ import { type Indicador } from './Metas'
 import { Dinheiro, Escolher, NumerosDoObjetivo, PainelProjeto, Riscos, Territorio, type ExtrasPlano } from './Gestao'
 import { EscolherResponsavel } from './Responsaveis'
 import { Paginas, useTelaFixa } from './TelaFixa'
+import { CenaDaCentral, itemDoProjeto, piorPrimeiro, useCenaDaAba } from './inicio/CenaMetas'
 import './central-arvore.css'
 
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
@@ -44,14 +45,14 @@ const VISTAS: { k: Vista; nome: string }[] = [{ k: 'lista', nome: 'Lista' }, { k
 export const ehVista = (x: string | undefined): x is Vista => ['lista', 'cronograma', 'mapa', 'meses', 'secretarias', 'dinheiro', 'riscos'].includes(x ?? '')
 const irVista = (v: Vista) => { location.hash = '#painel/central/gestao' + (v === 'lista' ? '' : '/' + v) }
 
-export function CentralArvore({ eu, planos, projs, reunioes, membros, ir, extras, respostas, vista, exemplo, topo, alvo, pedido, atendido, arv, abrirMeta }: {
+export function CentralArvore({ eu, planos, projs, reunioes, membros, ir, extras, respostas, vista, exemplo, topo, alvo, pedido, atendido, arv, abrirMeta, abrirProjeto }: {
   eu: Membro; planos: Plano[]; projs: ProjetoG[]; reunioes: Reuniao[]; membros: Membro[]; ir: (h: string) => void; extras: ExtrasPlano
   respostas: Record<string, RespostaRisco>; vista: Vista; exemplo: boolean; topo: boolean
   /** projeto que a frase do alto aponta: é ele que abre do lado */
   alvo?: string
   /** a pessoa tocou no projeto na frase do alto */
   pedido?: string | null; atendido?: () => void
-  arv: Objetivo[]; /** entra na meta, no caminho dela */ abrirMeta: (id: string) => void
+  arv: Objetivo[]; /** entra na meta, no caminho dela */ abrirMeta: (id: string) => void; abrirProjeto: (id: string) => void
 }) {
   const agora = Date.now()
   const [filtro, setFiltro] = useState<FiltroArvore>('todos')
@@ -72,8 +73,22 @@ export function CentralArvore({ eu, planos, projs, reunioes, membros, ir, extras
   const objs = arv.filter((o) => o.p.id !== SEM_OBJETIVO).length
   const soltos = arv.find((o) => o.p.id === SEM_OBJETIVO)?.ps.length ?? 0
   const alternar = (v: Vista) => irVista(vista === v ? 'lista' : v)
+  const { vista: vistaCena, cena, verTudo, volta } = useCenaDaAba()
+  if (cena && vista === 'lista') {
+    const meta = (id: string) => projs.find((y) => y.i.id === id)?.plano.id
+    return <CenaDaCentral vista={cena} itens={vistos.map((y) => itemDoProjeto(y)).sort(piorPrimeiro)} chave={'gestao|' + filtro} focarEm={selP ?? undefined} agir={(i) => abrirProjeto(i.k)}
+      extra={(i) => <>{meta(i.k) && meta(i.k) !== SEM_OBJETIVO && <button type="button" className="ini-bt" onClick={() => abrirMeta(meta(i.k)!)}>{projs.find((y) => y.i.id === i.k)?.i.formato === 'obra' ? 'Ver a obra inteira' : 'Ver a meta dele'}</button>}<button type="button" className="ini-bt" onClick={() => { escolher(i.k); verTudo() }}>Cobrar, prazo e mais</button></>}
+      vazio={filtro === 'todos' ? 'Nenhum projeto ainda. Crie uma meta e aprove os projetos dela.' : 'Nenhum projeto aqui agora.'}>
+      {([['todos', 'Todos', n.todos], ['atrasado', 'Atrasados', n.atrasado], ['atrasando', 'Atrasando', n.atrasando], ['ritmo', 'No ritmo', n.ritmo]] as const).filter(([k, , q]) => k === 'todos' || q > 0).map(([k, t, q]) => <button key={k} type="button" className={filtro === k ? 'on' : ''} aria-pressed={filtro === k} onClick={() => setFiltro(k)}>{t} ({q})</button>)}
+      <button type="button" onClick={() => irVista('dinheiro')}>Dinheiro{dinheiro ? `: ${reais(dinheiro)}` : ''}</button>
+      <button type="button" onClick={() => irVista('riscos')}>{semResposta ? `Riscos sem resposta (${semResposta})` : 'Riscos'}</button>
+      {VISTAS.filter((v) => !['lista', 'dinheiro', 'riscos'].includes(v.k)).map((v) => <button key={v.k} type="button" onClick={() => irVista(v.k)}>{v.nome}</button>)}
+      <button type="button" onClick={verTudo}>Ver tudo em lista</button>
+    </CenaDaCentral>
+  }
   return (
     <>
+      {volta ?? (vistaCena && vista !== 'lista' ? <button type="button" className="gs-sec gv-volta-cena" onClick={() => irVista('lista')}><Icone n="voltar" t={16} />Voltar ao resumo</button> : null)}
       <div className="ca-resumo" role="group" aria-label="Resumo da gestão">
         <button type="button" className={filtro === 'todos' && vista !== 'dinheiro' && vista !== 'riscos' ? 'on' : ''} onClick={() => { setFiltro('todos'); irVista('lista') }}><b>{n.todos}</b><span>{n.todos === 1 ? 'projeto' : 'projetos'}{objs ? ` em ${objs} ${objs === 1 ? 'meta' : 'metas'}` : ''}{soltos && objs ? `, ${soltos} sem` : soltos ? ' sem meta' : ''}</span></button>
         <button type="button" className={'e-bom' + (filtro === 'ritmo' ? ' on' : '')} aria-pressed={filtro === 'ritmo'} onClick={() => filtrar('ritmo')}><b>{n.ritmo}</b><span>no ritmo</span></button>

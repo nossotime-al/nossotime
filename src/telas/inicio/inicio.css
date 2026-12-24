@@ -123,3 +123,41 @@ button.ini-op, .ini button.ini-op { display:flex; flex-direction:column; align-i
 /* na Central (.gv-cena) a cena fica dentro da página, com o alto dela */
 html .app:has(> .conteudo .ini):not(:where(:has(.gv-cena))) > main.conteudo { max-width:none; padding:0 } .app.inicio-cel > .topo { display:none } .conteudo:has(.ini) .mesa { display:block; padding:0; margin:0; height:auto }
 @media (prefers-reduced-motion:reduce) { .ini-vista, .ini-vista.on { transition:none } .ini-passos li.p-hoje i::after { animation:none !important } }
+
+/* dono 24/12 9h20: a sequência inteira das páginas e as funções dos Cartões também em cena. Uma fileira no alto; a frase desce um degrau. */
+.ini:not(.ini-cel) .ini-barra { position:absolute; z-index:5; left:calc(var(--u) * 34px); right:calc(var(--u) * 32px); top:calc(var(--u) * 22px); min-height:calc(var(--u) * 46px); display:flex; align-items:center; justify-content:space-between; gap:calc(var(--u) * 18px); overflow:hidden; overflow:clip; overflow-clip-margin:12px }
+.ini:not(.ini-cel) .ini-barra .ini-botoes { position:static; flex:none; margin-left:auto }
+.ini-cel .ini-barra { display:contents }
+.ini-seq { min-width:0; flex:none } .ini-seq .livro-nav { margin:0; display:flex; align-items:center; flex-wrap:nowrap; gap:calc(var(--u) * 3px) }
+.ini .ini-seq :is(button, a) { display:inline-flex; align-items:center; justify-content:center; gap:.4em; min-width:calc(var(--u) * 36px); min-height:calc(var(--u) * 40px); padding:0 calc(var(--u) * 9px); border:0; border-radius:10px; background:none; box-shadow:none; color:color-mix(in srgb, var(--texto) 78%, var(--ini-2)); font-family:inherit; font-size:calc(var(--u) * 14.5px); font-weight:650; letter-spacing:-.01em; text-transform:none; white-space:nowrap }
+.ini .ini-seq :is(button, a):hover { background:color-mix(in srgb, var(--texto) 11%, transparent); color:var(--texto) }
+.ini .ini-seq :is(button, a):is(.on, [aria-current=page]) { background:var(--texto); color:var(--fundo) } .ini-seq svg { width:calc(var(--u) * 16px); height:calc(var(--u) * 16px) }
+.ini .ini-n { font-weight:650; opacity:.72 }
+.ini-barra:is([data-aperto="1"], [data-aperto="2"], [data-aperto="3"], [data-aperto="4"], [data-aperto="5"]) .livro-dados-rot { display:none }
+.ini-barra:is([data-aperto="2"], [data-aperto="3"], [data-aperto="4"], [data-aperto="5"]) .ini-bt:is(.ini-bt-add, .ini-bt-banco, .ini-bt-layout) > span { display:none } .ini .ini-barra:is([data-aperto="2"], [data-aperto="3"], [data-aperto="4"], [data-aperto="5"]) .ini-bt:is(.ini-bt-add, .ini-bt-banco, .ini-bt-layout) { padding:0 calc(var(--u) * 13px) }
+.ini .ini-barra:is([data-aperto="3"], [data-aperto="4"], [data-aperto="5"]) :is(.ini-seq button, .ini-seq a) { padding:0 calc(var(--u) * 5px); min-width:calc(var(--u) * 28px); font-size:calc(var(--u) * 13.5px) } .ini-barra:is([data-aperto="3"], [data-aperto="4"], [data-aperto="5"]) .livro-tela span { display:none }
+.ini .ini-barra:is([data-aperto="4"], [data-aperto="5"]) .ini-bt { padding:0 calc(var(--u) * 10px); font-size:calc(var(--u) * 14px) } .ini-barra[data-aperto="4"] { gap:calc(var(--u) * 6px) } .ini-barra[data-aperto="4"] .ini-botoes { gap:calc(var(--u) * 5px) } .ini-barra[data-aperto="4"] .livro-seta { display:none !important }
+.ini:not(.ini-cel) .ini-cab { top:calc(var(--u) * 92px); max-width:64% } .ini:not(.ini-cel) .ini-cab h1 { font-size:calc(var(--u) * 42px) }
+.ini:not(.ini-cel) .ini-origem { top:calc(var(--u) * 172px) } .ini:not(.ini-cel) .ini-v-um { padding-top:calc(var(--u) * 92px) }
+
+/* escolher o estilo e o layout */
+.ini-estilos { display:grid; grid-template-columns:repeat(4, 1fr); gap:10px }
+button.ini-est, .ini button.ini-est { display:flex; flex-direction:column; align-items:stretch; justify-content:flex-start; gap:2px; text-align:left; padding:14px; min-height:0; border:0; border-radius:14px; background:color-mix(in srgb, var(--texto) 5%, transparent); color:var(--texto); box-shadow:inset 0 0 0 1.5px var(--linha); font:inherit; white-space:normal; cursor:pointer }
+button.ini-est.on, .ini button.ini-est.on { background:color-mix(in srgb, var(--acento) 18%, transparent); box-shadow:inset 0 0 0 2.5px var(--acento) } button.ini-est:hover { background:color-mix(in srgb, var(--texto) 10%, transparent) }
+.ini-est b { font-size:17px; font-weight:650 } .ini-est small { color:var(--suave); font-size:13.5px; line-height:1.35 }
+.ini-escolha { width:min(100%, 860px) } .ini-escolha .ini-op { padding:10px } .ini-escolha .ini-op svg { height:74px }
+p.ini-sub { margin:20px 0 10px; font-weight:650; font-size:16px; color:var(--texto) }
+a.ini-cores { display:inline-flex; align-items:center; gap:8px; margin-top:16px; color:var(--acento); font-weight:650; text-decoration:none; min-height:40px } a.ini-cores:hover { text-decoration:underline; text-underline-offset:3px }
+@media (max-width:760px) { .ini-estilos { grid-template-columns:1fr 1fr } }
+
+/* arrumar um bloco */
+.arr-bloco { width:min(100%, 520px) } .arr-bloco h3 { margin:18px 0 9px; font-size:15px; font-weight:650; color:var(--suave) } .arr-bloco .ini-atalhos { margin:0 }
+.arr-cores { display:grid; grid-template-columns:repeat(4, 1fr); gap:8px } .ini .arr-cores button { display:flex; align-items:center; gap:9px; padding:8px 10px; border-radius:12px; font-size:14.5px; box-shadow:inset 0 0 0 1.5px var(--linha) } .ini .arr-cores button.on { box-shadow:inset 0 0 0 2.5px var(--acento) }
+.arr-cores i { flex:none; width:24px; height:24px; border-radius:50%; box-shadow:0 0 0 1.5px var(--linha) } .arr-cores i.pad { background:var(--fundo) }
+.ini .ini-atalhos button:disabled { opacity:1; background:color-mix(in srgb, var(--acento) 18%, transparent); cursor:default }
+.ini button.ini-bt.arr-tira { width:100%; margin-top:20px; min-height:46px; color:var(--alerta) }
+.ini:not(.ini-cel) .ini-cab-estrada > :is(p, .ini-pedem) { display:inline-flex; vertical-align:middle; margin:calc(var(--u) * 6px) calc(var(--u) * 14px) 0 0 }
+.ini :is(.ini-ritmo, .ini-grande) strong.c-r { color:var(--r) } .ini :is(.ini-ritmo, .ini-grande) strong.c-y { color:var(--y) } .ini :is(.ini-ritmo, .ini-grande) strong.c-g { color:var(--g) }
+/* tela em pé: nem apertando cabe numa linha só; os botões descem para a segunda, nenhum sai da tela */
+.ini-barra[data-aperto="5"] { flex-wrap:wrap; row-gap:calc(var(--u) * 6px) } .ini-barra[data-aperto="5"] .ini-botoes { flex:1 1 100%; justify-content:flex-end }
+.ini:not(.ini-cel):has(.ini-barra[data-aperto="5"]) .ini-cab { top:calc(var(--u) * 140px) } .ini:not(.ini-cel):has(.ini-barra[data-aperto="5"]) .ini-origem { top:calc(var(--u) * 230px) } .ini:not(.ini-cel):has(.ini-barra[data-aperto="5"]) .ini-v-um { padding-top:calc(var(--u) * 140px) }

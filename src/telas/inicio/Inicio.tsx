@@ -5,9 +5,14 @@ import { Icone } from '../../icones'
 import { cobrar, editarItem } from '../../lib/dados'
 import { no } from '../../lib/firebase'
 import * as I from '../../lib/inicio'
-import { escolherLayoutInicio, LAYOUT_PADRAO, LAYOUTS_INICIO, type LayoutInicio } from '../../lib/layoutInicio'
+import { tomDoPrazo } from '../../lib/tomDoNumero'
+import { useDispositivo } from '../../lib/bloqueio'
+import { ESTILOS, escolherEstilo, INICIO_DO_ESTILO, LAYOUTS_DO_ESTILO, useEstilo, type Layouts } from '../../lib/estilo'
+import { comBlocos, escolherLayoutInicio, LAYOUT_PADRAO, LAYOUTS_INICIO, type LayoutInicio } from '../../lib/layoutInicio'
 import type { Item, Membro, Reuniao } from '../../lib/modelo'
 import { abrirFolha } from '../Folha'
+import { BarraDaCena, BotoesDoPainel } from './Barra'
+import { useFerramentas } from './ferramentas'
 import { criarCena, type Cena, type Vista } from './cena'
 import './inicio.css'
 import './palco.css'
@@ -31,41 +36,73 @@ export type QuadroInicio = {
 }
 
 /** Janela por cima de tudo, também da barra de baixo do celular. */
-const porCima = (no: ReactNode, celular = false) => createPortal(<div className={'ini-solta ini' + (celular ? ' ini-cel' : '')}>{no}</div>, document.body)
+export const porCima = (no: ReactNode, celular = false) => createPortal(<div className={'ini-solta ini' + (celular ? ' ini-cel' : '')}>{no}</div>, document.body)
 
 /* ---------- botão e janela do Layout: sempre à vista, em todos os layouts ---------- */
 export const MINI: Record<LayoutInicio, ReactNode> = {
   estrada: <><path d="M50 8L16 60M58 8L92 60" className="l" /><path d="M54 14L30 52" className="r g" /><path d="M54 14L54 30" className="a m" /><path d="M54 12L74 36" className="v m" /><path d="M8 40H100" className="t" /></>,
   origem: <><path d="M10 14C40 14 36 32 64 32" className="r g" /><path d="M10 32H64M10 50C40 50 40 34 64 34" className="a m" /><rect x="66" y="20" width="32" height="24" rx="5" className="tc" /></>,
   um: <><rect x="10" y="11" width="72" height="8" rx="3" className="tc" /><rect x="10" y="23" width="50" height="6" rx="3" className="rc" /><path d="M12 47H68" className="z m" /><path d="M68 47H96" className="r g" /></>,
+  palco: <><path d="M53 8L22 62M55 8L86 62" className="l" /><path d="M54 8V62" className="z g" /><path d="M6 22L26 26V44L6 50ZM102 22L82 26V44L102 50Z" className="tc" /><rect x="32" y="13" width="44" height="38" rx="5" className="cc" /></>,
+  mural: <><path d="M0 18H108M0 34H108M0 50H108" className="z m" />{[[7, 9, 28, 20], [7, 34, 28, 22], [40, 9, 28, 30], [40, 44, 28, 12], [73, 9, 28, 14], [73, 28, 28, 28]].map(([x, y, w, h]) => <rect key={x + '-' + y} x={x} y={y} width={w} height={h} rx="4" className="cc" />)}</>,
+  indice: <><path d="M36 31H62" className="z g" /><path d="M32 16C50 16 48 28 62 28M34 47C50 47 48 36 62 36" className="z" /><rect x="8" y="12" width="22" height="6" rx="3" className="tc" /><rect x="8" y="27" width="30" height="8" rx="3" className="rc" /><rect x="8" y="44" width="24" height="6" rx="3" className="tc" /><rect x="60" y="9" width="40" height="46" rx="5" className="cc" /></>,
   cartoes: <>{[[8, 9, 20], [40, 9, 28], [72, 9, 16], [8, 33, 22], [40, 41, 14], [72, 29, 26]].map(([x, y, h]) => <rect key={x + '-' + y} x={x} y={y} width="27" height={h} rx="4" className="cc" />)}</>,
 }
 export function BotaoLayout({ layout, icone }: { layout: LayoutInicio; icone?: boolean }) {
-  return <EscolherLayout atual={layout} padrao={LAYOUT_PADRAO} opcoes={LAYOUTS_INICIO} mini={MINI} escolher={escolherLayoutInicio} icone={icone} />
+  return <EscolherLayout tela="inicio" atual={layout} padrao={LAYOUT_PADRAO} opcoes={icone ? LAYOUTS_INICIO.filter((l) => !comBlocos(l.id)) : LAYOUTS_INICIO} mini={MINI} escolher={escolherLayoutInicio} icone={icone} />
 }
-export function EscolherLayout<T extends string>({ atual, padrao, opcoes, mini, escolher, icone }: { atual: T; padrao: T; opcoes: { id: T; nome: string; dica: string }[]; mini: Record<T, ReactNode>; escolher: (l: T) => void; icone?: boolean }) {
-  const [aberto, setAberto] = useState(false)
+/**
+ * O botão Layout de todas as telas. No computador ele troca o estilo do aplicativo inteiro, com o desenho de como esta tela fica em cada um
+ * (dono 24/12 9h39: "quando você estiver num estilo escolhido, você só vê aquele estilo"). A página 1 tem ainda duas arrumações do mesmo estilo.
+ * No celular os estilos não entram: a escolha é só da página principal.
+ */
+export function EscolherLayout<K extends keyof Layouts>({ tela, atual, padrao, opcoes, mini, escolher, icone, antes }: { tela: K; atual: Layouts[K]; padrao: Layouts[K]; opcoes: { id: Layouts[K]; nome: string; dica: string }[]; mini: Record<Layouts[K], ReactNode>; escolher: (l: Layouts[K]) => void; icone?: boolean; /** o que fechar antes de trocar */ antes?: () => void }) {
+  const [aberto, setAberto] = useState(false), estilo = useEstilo(), celular = useDispositivo() === 'celular'
   useEffect(() => {
     if (!aberto) return
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setAberto(false) }
     addEventListener('keydown', k); return () => removeEventListener('keydown', k)
   }, [aberto])
+  const daTela = celular ? opcoes : tela === 'inicio' && estilo !== 'cockpit' ? opcoes.filter((o) => (INICIO_DO_ESTILO[estilo] as string[]).includes(o.id)) : []
+  const nome = celular ? 'Layout desta página' : 'Estilo do aplicativo'
   return <>
-    <button type="button" className={'ini-bt ini-bt-layout' + (icone ? ' so-icone' : '')} aria-haspopup="dialog" aria-expanded={aberto} aria-label="Layout desta página" title="Layout desta página" onClick={() => setAberto(true)}><Icone n="layout" t={19} />{!icone && <span>Layout</span>}</button>
+    <button type="button" className={'ini-bt ini-bt-layout' + (icone ? ' so-icone' : '')} aria-haspopup="dialog" aria-expanded={aberto} aria-label={'Layout: ' + nome.toLowerCase()} title={nome} onClick={() => setAberto(true)}><Icone n="layout" t={19} />{!icone && <span>Layout</span>}</button>
     {aberto && porCima(<div className="ini-veu alto" onClick={() => setAberto(false)}>
-      <div className="ini-janela ini-escolha" role="dialog" aria-label="Layout desta página" onClick={(e) => e.stopPropagation()}>
-        <header><b>Layout desta página</b><button type="button" className="ini-x" aria-label="Fechar" onClick={() => setAberto(false)}><Icone n="fechar" t={20} /></button></header>
-        <div className="ini-ops" role="radiogroup" aria-label="Layout desta página">
-          {opcoes.map((l) => (
-            <button key={l.id} type="button" role="radio" aria-checked={atual === l.id} className={'ini-op' + (atual === l.id ? ' on' : '')} onClick={() => { setAberto(false); escolher(l.id) }}>
+      <div className="ini-janela ini-escolha" role="dialog" aria-label={nome} onClick={(e) => e.stopPropagation()}>
+        <header><b>{nome}</b><button type="button" className="ini-x" aria-label="Fechar" onClick={() => setAberto(false)}><Icone n="fechar" t={20} /></button></header>
+        {!celular && <>
+          <p className="ini-sub">Vale em todas as telas e fica até você trocar.</p>
+          <div className="ini-ops" role="radiogroup" aria-label="Estilo do aplicativo inteiro">
+            {ESTILOS.map((e) => (
+              <button key={e.id} type="button" role="radio" aria-checked={estilo === e.id} className={'ini-op' + (estilo === e.id ? ' on' : '')} onClick={() => { setAberto(false); antes?.(); escolherEstilo(e.id) }}>
+                <svg viewBox="0 0 108 64" aria-hidden="true">{mini[LAYOUTS_DO_ESTILO[e.id][tela]]}</svg>
+                <b>{e.nome}</b><small>{e.dica}</small>
+              </button>
+            ))}
+          </div>
+          {daTela.length > 0 && <p className="ini-sub">Página principal, no mesmo estilo</p>}
+        </>}
+        {daTela.length > 0 && <div className="ini-ops" role="radiogroup" aria-label="Layout desta página">
+          {daTela.map((l) => (
+            <button key={l.id} type="button" role="radio" aria-checked={atual === l.id} className={'ini-op' + (atual === l.id ? ' on' : '')} onClick={() => { setAberto(false); antes?.(); escolher(l.id) }}>
               <svg viewBox="0 0 108 64" aria-hidden="true">{mini[l.id]}</svg>
-              <b>{l.nome}{l.id === padrao ? ' (padrão)' : ''}</b><small>{l.dica}</small>
+              <b>{l.nome}{celular && l.id === padrao ? ' (padrão)' : ''}</b><small>{l.dica}</small>
             </button>
           ))}
-        </div>
+        </div>}
+        {!icone && <a className="ini-cores" href="#ajustes/cores" onClick={() => setAberto(false)}><Icone n="config" t={18} />Mudar as cores do app</a>}
       </div>
     </div>, icone)}
   </>
+}
+/** Cockpit, Nascente, História ou Números: vale para o aplicativo inteiro e fica até a pessoa trocar. Também no menu e em Configurações. */
+export function EscolherEstilo({ depois }: { depois?: () => void }) {
+  const estilo = useEstilo()
+  return (
+    <div className="ini-estilos" role="radiogroup" aria-label="Estilo do aplicativo inteiro">
+      {ESTILOS.map((e) => <button key={e.id} type="button" role="radio" aria-checked={estilo === e.id} className={'ini-est' + (estilo === e.id ? ' on' : '')} onClick={() => { depois?.(); escolherEstilo(e.id) }}><b>{e.nome}</b><small>{e.dica}</small></button>)}
+    </div>
+  )
 }
 
 /** 1, 2 e 3 à mão, também com as barras do app escondidas. */
@@ -136,7 +173,7 @@ export function Inicio({ quadro, eu, itens, membros, reunioes, ir, celular, pala
   podeMandar: boolean
   pedidos: number; verPedidos: () => void; /** alertas dos dados, no celular dos chefes */ avisos?: ReactNode
 }) {
-  const vista = (quadro.layout === 'cartoes' ? 'estrada' : quadro.layout) as Vista
+  const vista = (quadro.layout === 'cartoes' || comBlocos(quadro.layout) ? 'estrada' : quadro.layout) as Vista, f = useFerramentas()
   const raiz = useRef<HTMLDivElement>(null), cena = useRef<Cena | null>(null)
   const [agora, setAgora] = useState(Date.now)
   useEffect(() => { const t = setInterval(() => setAgora(Date.now()), 6e4); return () => clearInterval(t) }, [])
@@ -171,7 +208,8 @@ export function Inicio({ quadro, eu, itens, membros, reunioes, ir, celular, pala
   const compromissos = useAgenda(eu, reunioes, agora, ir)
 
   // ---------- cena
-  useEffect(() => {
+  // nasce antes de receber os dados (useLayoutEffect, como eles): ao voltar de outra tela os dados já estão prontos e não chegam de novo
+  useLayoutEffect(() => {
     const c = criarCena(raiz.current!, celular, { dia: setDia, escondidos: setEscondidos }); cena.current = c
     return () => { c.fim(); cena.current = null }
   }, [celular])
@@ -212,7 +250,8 @@ export function Inicio({ quadro, eu, itens, membros, reunioes, ir, celular, pala
       {prox ? <><b><em>{quandoE(prox)}</em> <span>{prox.t}</span></b><small>{[prox.local && prox.local + '.', hojeMais ? `Hoje tem mais ${hojeMais}.` : ''].filter(Boolean).join(' ') || 'Ver a agenda'}</small></> : <><b>Nenhuma reunião marcada</b><small>Ver a agenda</small></>}
     </button>
   )
-  const ritmo = <button type="button" className="ini-ritmo" onClick={() => ir('#caixa/abertos')}><span><strong>{pct}%</strong> no prazo</span><span><strong className="c-g">{entregas7}</strong> {entregas7 === 1 ? 'entregue' : 'entregues'} em 7 dias</span></button>
+  const corPrazo = { ruim: 'c-r', atencao: 'c-y', bom: 'c-g' }[tomDoPrazo(pct)]
+  const ritmo = <button type="button" className="ini-ritmo" onClick={() => ir('#caixa/abertos')}><span><strong className={corPrazo}>{pct}%</strong> no prazo</span><span><strong className="c-g">{entregas7}</strong> {entregas7 === 1 ? 'entregue' : 'entregues'} em 7 dias</span></button>
   const barra = itens.length > 0 && (
     <label className="ini-tempo">
       <span><b>Adiantar o tempo</b><small>{puxa ? I.diaFalado(puxa, agora) : celular ? 'veja quem vai atrasar' : 'arraste e veja quem vai atrasar'}</small></span>
@@ -235,13 +274,16 @@ export function Inicio({ quadro, eu, itens, membros, reunioes, ir, celular, pala
       <canvas className="ini-brilho" aria-hidden="true" /><canvas className="ini-fitas" aria-hidden="true" /><canvas className="ini-luz" aria-hidden="true" />
       {['r', 'y', 'g', 'a', 't'].map((c) => <i key={c} className={'ini-cor ini-cor-' + c} aria-hidden="true" />)}
 
-      <div className="ini-botoes">
-        {!celular && !quadro.comBarras && <NavPaginas pagina={1} ir={ir} />}
-        {!celular && <button type="button" className="ini-bt cheio" onClick={() => ir('#novo')}><Icone n="mais" t={19} />Criar</button>}
+      {celular ? <div className="ini-botoes">
         <BotaoLayout layout={quadro.layout} icone={celular} />
         {!quadro.comBarras && quadro.sino}
-        <button type="button" className="ini-bt so-icone" onClick={quadro.menu} aria-label={celular ? 'Menu' : quadro.comBarras ? 'Esconder as barras' : 'Mostrar as barras e as outras páginas'} title={celular ? 'Menu' : quadro.comBarras ? 'Esconder as barras' : 'Mostrar as barras e as outras páginas'}><Icone n={quadro.comBarras && !celular ? 'tela-cheia' : 'menu'} t={20} /></button>
-      </div>
+        <button type="button" className="ini-bt so-icone" onClick={quadro.menu} aria-label="Menu" title="Menu"><Icone n="menu" t={20} /></button>
+      </div> : <BarraDaCena pagina={1} comBarras={quadro.comBarras} sino={!quadro.comBarras && quadro.sino} menu={quadro.menu} ir={ir}>
+        <button type="button" className="ini-bt cheio" onClick={() => ir('#novo')}><Icone n="mais" t={19} />Criar</button>
+        {f?.verBlocos && <button type="button" className="ini-bt" title="Meus blocos desta página" onClick={f.verBlocos}><Icone n="unidades" t={19} /><span>Blocos</span><b className="ini-n">{f.quantos}</b></button>}
+        <BotoesDoPainel />
+        <BotaoLayout layout={quadro.layout} />
+      </BarraDaCena>}
 
       {/* ---------- Estrada ---------- */}
       <section {...cls('estrada')} aria-label="Estrada">
@@ -279,7 +321,7 @@ export function Inicio({ quadro, eu, itens, membros, reunioes, ir, celular, pala
           })}
           </div>
           {!celular && <div className="ini-lado">
-            <button type="button" className="ini-grande" data-anc="ritmo" onClick={() => ir('#caixa/abertos')}><strong>{pct}%</strong></button>
+            <button type="button" className="ini-grande" data-anc="ritmo" onClick={() => ir('#caixa/abertos')}><strong className={corPrazo}>{pct}%</strong></button>
             <b>das demandas no prazo</b><em className="c-g">{entregas7} {entregas7 === 1 ? 'entregue' : 'entregues'} em 7 dias</em>
             <div className="ini-agenda">{compromissos.slice(0, 3).map((c) => <button key={c.k} type="button" onClick={c.abrir}><b>{quandoE(c)}</b><span>{c.t}</span></button>)}</div>
           </div>}

@@ -7,7 +7,7 @@ import { onValue, ref } from 'firebase/database'
 import { db, INST } from './firebase'
 import { meuNumero } from './donoDoAssunto'
 
-type Curta = { tom: 'ruim' | 'atencao' | 'bom' | 'neutro'; forte: string; resto: string }
+export type Curta = { tom: 'ruim' | 'atencao' | 'bom' | 'neutro'; forte: string; resto: string }
 export type NumeroLido = {
   id: string; nome: string; valor: number; mostra: string; u?: string; casas?: number; bom?: 'sobe' | 'cai'; meta?: number; meta_mostra?: string; falta?: boolean; ref?: string
   antes?: { v: number; mostra: string; ref: string }; mudou?: 'subiu' | 'caiu'; dif?: string; serie?: { t: string; v: number }[]

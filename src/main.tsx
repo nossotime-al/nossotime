@@ -6,6 +6,7 @@ import App from './App'
 import { Protecao } from './Protecao'
 import { registrarAplicativo } from './lib/alertas'
 import { aplicarAparencia } from './lib/aparencia'
+import { abrirNoEstilo } from './lib/estilo'
 import { aplicarLayoutPainel } from './lib/layoutPainel'
 import { auth, db, ORG } from './lib/firebase'
 import { ligarSentinela } from './lib/sentinela'
@@ -17,9 +18,12 @@ import './aparencias.css'
 import './cores-escolhidas.css'
 import './selo-cobrado.css'
 import './cartoes.css'
+import './estilo-novo.css'
+import './estilo-novo-funcoes.css'
 
 ligarSentinela({ app: 'NT', db, auth, org: () => ORG })
 aplicarAparencia()
+abrirNoEstilo()
 aplicarLayoutPainel()
 registrarAplicativo()
 void entrarComPasse()

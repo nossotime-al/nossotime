@@ -15,7 +15,11 @@ import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ORG, no } from '../lib/firebase'
 import { desafixar, mudarPainel, semRepetidos, useMeuPainel, type Fixado } from '../lib/meuPainel'
 import { AjusteDeEspaco } from './CartaoPainel'
-import { Palco, type QuadroPalco } from './inicio/Palco'
+import { focarNoBloco, Palco, type QuadroPalco } from './inicio/Palco'
+import { LAYOUTS_DO_ESTILO, useEstilo } from '../lib/estilo'
+import type { QuadroInicio } from './inicio/Inicio'
+import { FerramentasDaCena, type Ferramentas } from './inicio/ferramentas'
+import { ArrumarBloco } from './inicio/ArrumarBloco'
 import { AdicionarAoPainel, CartaoFixado, IconeFixado } from './Fixados'
 import { pedirSenha } from './PedirSenha'
 import { senhaDoPainel, useUsoDoPainel } from '../lib/senhaPainel'
@@ -67,13 +71,15 @@ const DE_ACAO = new Set(['cockpit', 'reuniao-agora', 'chefe-mandou', 'gabinete-m
 
 const tirarDiferente = () => { for (const k of [...document.body.getAttributeNames()]) if (k.startsWith('data-df')) document.body.removeAttribute(k) }
 
-export function MesaEditavel({ area, pecas, classe, antes, depois, todas, nomeOrg, colClasse, pagina = 1, paginasDados, banco, central, inicio: inicioDado, palco, comBarras, botaoLayout }: {
+export function MesaEditavel({ area, pecas, classe, antes, depois, todas, nomeOrg, colClasse, pagina = 1, paginasDados, banco, central, inicio: inicioDado, quadroInicio, palco, comBarras, botaoLayout }: {
   /** área de quem vê (null = os chefes): "Precisa de você hoje" só com o que é da pasta */
   area: string | null
   /** Páginas 2 e 3 em tela cheia (dono 24/12): Palco, Mural ou Índice no lugar das três colunas */
   palco?: QuadroPalco
   /** Página 1 em tela cheia (dono 24/12): Estrada, Origem ou Um por vez no lugar dos cartões */
   inicio?: ReactNode; comBarras?: boolean
+  /** página 1: barras, sino e menu, para mostrar os blocos por cima da cena */
+  quadroInicio?: QuadroInicio
   /** troca de layout, sempre à vista também nos Cartões */
   botaoLayout?: ReactNode
   pagina?: number
@@ -97,7 +103,11 @@ export function MesaEditavel({ area, pecas, classe, antes, depois, todas, nomeOr
   const naDados = nDados > 0 && pagina > PAGINAS && !normal
   const paginaDados = naDados ? paginasDados![pagina - PAGINAS - 1] : undefined
   const naCentral = Boolean(central) && pagina === PAGINA_CENTRAL && !normal
-  const noPalco = Boolean(palco) && palco!.layout !== 'cartoes' && !normal && pagina > 1 && pagina <= PAGINAS
+  const noPalco = Boolean(palco) && palco!.layout !== 'cartoes' && !normal && pagina >= 1 && pagina <= PAGINAS
+  // página 1 na Estrada, na Origem ou no Um por vez: os blocos da pessoa abrem por cima, e o Voltar devolve a cena
+  const [verBlocos, setVerBlocos] = useState(false), estilo = useEstilo()
+  useEffect(() => { const f = (e: Event) => { focarNoBloco(1, (e as CustomEvent<string>).detail); setVerBlocos(true) }; addEventListener('nt-ver-bloco', f); return () => removeEventListener('nt-ver-bloco', f) }, [])
+  const [arrumando, setArrumando] = useState('')
   /** a cena ocupa o lugar dos cartões */
   const inicio = Boolean(inicioDado) || noPalco
   // lista das páginas de dados: só abre ao clicar em "4 a 10 · Dados" e fecha ao escolher ou clicar fora
@@ -346,7 +356,7 @@ export function MesaEditavel({ area, pecas, classe, antes, depois, todas, nomeOr
       </> : <>
         {botaoLayout}
         <button onClick={abrirAdicionar}><Ic d="M12 5v14M5 12h14" />Adicionar ao painel</button>
-        {!normal && !travado && <button onClick={async () => { if (await senhaDoPainel('Abrir o Banco do painel.')) setGaveta(true) }}><Ic d="M4 6h16M4 12h16M4 18h10M18 16v4M16 18h4" />Banco</button>}
+        {!normal && !travado && <button onClick={() => void abrirBanco()}><Ic d="M4 6h16M4 12h16M4 18h10M18 16v4M16 18h4" />Banco</button>}
       </>}
     </div>
   )
@@ -435,7 +445,11 @@ export function MesaEditavel({ area, pecas, classe, antes, depois, todas, nomeOr
   const quantos = COLS.reduce((n, c) => n + colunas[c].filter(mostra).length, 0)
   let pos = 0
   // Páginas 2 e 3 em cena: os mesmos blocos, na mesma ordem e com a cor que a pessoa escolheu
-  const cenaDoPalco = () => <Palco quadro={palco!} pagina={pagina} ir={(h) => { ultimaPagina = pagina; location.hash = h }} adicionar={() => void abrirAdicionar()}
+  const quadroPalco: QuadroPalco | undefined = noPalco ? palco : inicioDado && verBlocos && quadroInicio && !normal ? { ...quadroInicio, layout: LAYOUTS_DO_ESTILO[estilo].paginas, botaoLayout, voltar: () => setVerBlocos(false) } : undefined
+  const abrirBanco = async () => { if (await senhaDoPainel('Abrir o Banco do painel.')) setGaveta(true) }
+  const ferramentas: Ferramentas = { paginas: normal ? null : navPaginas(true), quantos, adicionar: () => { if (inicioDado) setVerBlocos(true); void abrirAdicionar() }, banco: normal || travado ? undefined : () => { if (inicioDado) setVerBlocos(true); void abrirBanco() },
+    verBlocos: inicioDado && !normal ? () => setVerBlocos(true) : undefined, arrumar: travado ? undefined : setArrumando, sairDoFoco: foco ? () => mudarPainel((c) => ({ ...c, foco: undefined })) : undefined }
+  const cenaDoPalco = () => <Palco quadro={quadroPalco!} pagina={pagina} ir={(h) => { ultimaPagina = pagina; location.hash = h }}
     blocos={COLS.flatMap((c) => colunas[c].filter(mostra)).map((id) => { const p = porId.get(id)!; const cor = CORES_BLOCO.find((c) => c.id === cfg.cores?.[id]); return { id, titulo: p.titulo, estilo: cor ? corEstilo(id) : undefined, cor: cor?.fundo.match(/#\w+/)?.[0], no: <CorpoComEfeitos ef={banco ? cfg.efeitos?.[id] : undefined}><ProtecaoBloco titulo={p.titulo}>{p.no}</ProtecaoBloco></CorpoComEfeitos> } })}
     outros={todasPecas.filter((p) => !p.fixa && !ocultos.has(p.id) && !lat.has(p.id) && !noTopo.has(p.id) && paginaDe(p.id) !== pagina).map((p) => ({ id: p.id, titulo: p.titulo, pagina: paginaDe(p.id) }))}
     trazer={(id) => levarPara(id, pagina)} />
@@ -455,7 +469,7 @@ export function MesaEditavel({ area, pecas, classe, antes, depois, todas, nomeOr
       {!normal && slotPaginas && !cheio && createPortal(navPaginas(true), slotPaginas)}
       {!normal && slotPaginas && slotCheia && !cheio && !inicio && createPortal(botaoCheia(true), slotCheia)}
       {foco && !inicio && <div className="bk-foco-faixa">◎ Foco: só o que pede ação agora está na tela.<button type="button" onClick={() => mudarPainel((c) => ({ ...c, foco: undefined }))}>Sair do foco</button></div>}
-      {inicioDado ? inicioDado : noPalco ? cenaDoPalco() : naCentral ? <div className="pagina-dados pagina-central">{central}</div> : naDados ? <div className="pagina-dados"><ProtecaoBloco titulo={paginaDados?.nome} chave={paginaDados?.id}>{paginaDados?.no}</ProtecaoBloco></div> : COLS.map((c) => (
+      {quadroPalco ? <FerramentasDaCena value={ferramentas}>{cenaDoPalco()}</FerramentasDaCena> : inicioDado ? <FerramentasDaCena value={ferramentas}>{inicioDado}</FerramentasDaCena> : naCentral ? <div className="pagina-dados pagina-central">{central}</div> : naDados ? <div className="pagina-dados"><ProtecaoBloco titulo={paginaDados?.nome} chave={paginaDados?.id}>{paginaDados?.no}</ProtecaoBloco></div> : COLS.map((c) => (
         <div key={c} className={'mesa-col mesa-' + c + (colClasse?.[c] ? ' ' + colClasse[c] : '') + (arr?.col === c && !arr.alvo ? ' alvo-col' : '')} data-col={c}>
           {c === 'meio' && quantos === 0 && <p className="dica pagina-vazia">Página {pagina} em branco. Segure um bloco em outra página e solte na borda “Página {pagina} →” ou “← Página {pagina}”.</p>}
           {colunas[c].filter(mostra).map((id) => {
@@ -501,6 +515,10 @@ export function MesaEditavel({ area, pecas, classe, antes, depois, todas, nomeOr
           )}
         </div>
       ))}
+      {arrumando && porId.get(arrumando) && <ArrumarBloco titulo={porId.get(arrumando)!.titulo} cores={CORES_BLOCO} cor={cfg.cores?.[arrumando]} pagina={pagina} paginas={PAGINAS} fechar={() => setArrumando('')}
+        mudarCor={(c) => mudarPainel((x) => { const k = { ...(x.cores ?? {}) }; if (c) k[arrumando] = c; else delete k[arrumando]; return { ...x, cores: k } })}
+        irPara={(n) => { levarPara(arrumando, n); setArrumando('') }} passo={(d) => passo(arrumando, d)}
+        tirar={porId.get(arrumando)!.fixa ? undefined : () => { const p = porId.get(arrumando)!; setArrumando(''); void tirar(p) }} />}
       {depois}{janela}{janelaLixo}
     </div>
   )

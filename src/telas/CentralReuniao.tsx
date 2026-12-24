@@ -21,6 +21,8 @@ import { FazerDiferente } from './FazerDiferente'
 import { CabeNaTela } from './CabeNaTela'
 import { ApresViva, BotaoLayoutApres, useVistaApres, type Quadro } from './inicio/ApresViva'
 import { Paginas } from './TelaFixa'
+import type { ItemCena } from './inicio/CenaDados'
+import { CenaDaCentral, itemDoProjeto, tomDoEstado, useCenaDaAba } from './inicio/CenaMetas'
 import './central-arvore.css'
 
 const curta = (t: number) => new Date(t).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '')
@@ -51,6 +53,7 @@ export function CentralReuniao({ eu, projs, itens, reunioes, membros, ir, topo, 
   const pauta = useMemo(() => pautaDe(reuniao, projs, ultima?.quando ?? 0), [reuniao, projs, ultima?.quando])
   const [k, setK] = useState(0)
   const [tela, setTela] = useState(false)
+  const { cena, verTudo, volta } = useCenaDaAba(), [quer, setQuer] = useState<'dias' | 'pauta' | 'hoje' | 'antes' | null>(null)
   const [marcando, setMarcando] = useState<'nova' | 'mudar' | null>(null)
   const [escolher, setEscolher] = useState(false), [frase, setFrase] = useState(''), [erro, setErro] = useState('')
   // o topo decide com os secretários: eles entram na lista, e o que foi mandado para a pasta deles volta para cá
@@ -69,8 +72,21 @@ export function CentralReuniao({ eu, projs, itens, reunioes, membros, ir, topo, 
   const mover = (de: number, para: number) => { const l = [...pauta]; const [y] = l.splice(de, 1); l.splice(para, 0, y); guardar(l); setK(para) }
   const nomeMeta = (id?: string) => metas.find((y) => y.o.p.id === id)?.m.titulo
   const pessoas = useMemo(() => [...membros.filter((m) => m.ativo && m.id !== eu.id && !m.dono).map((m) => ({ m, org: undefined as string | undefined, r: m.nome })), ...secretarios.filter((m) => m.id !== eu.id).map((m) => ({ m: m as Membro, org: m.org as string | undefined, r: `${m.nome}, ${m.org_nome}` }))], [membros, secretarios, eu.id])
+  const partes = [['dias', 'Marcadas', futuras.length], ['pauta', 'Pauta', pauta.length], ['hoje', 'Decidido hoje', dec.hoje.length], ['antes', 'Prometido antes', dec.antes.length]] as const
+  const parte = quer && partes.some(([p, , q]) => p === quer && q > 0) ? quer : partes.find(([, , q]) => q > 0)?.[0] ?? 'dias'
+  const daDecisao = (i: Fora): ItemCena => { const l = lerDecisao(i, agora), v = l.k === 'vencida' ? /há (.+)$/.exec(l.t)?.[1] : l.k === 'noprazo' ? /faltam (.+)$/.exec(l.t)?.[1] : ''; return { k: i.id, nome: i.titulo, valor: v || l.t, tom: tomDoEstado(l.e), seta: '', acao: 'Abrir o comando', detalhe: `${l.k === 'vencida' ? 'Venceu e não foi cumprida' : l.k === 'noprazo' ? 'No prazo' : l.t}. ${i.responsavel_nome || 'Sem responsável'}` } }
+  const itensDaCena = (): ItemCena[] => parte === 'dias' ? futuras.map((r) => { const l = pautaDe(r, projs, ultima?.quando ?? 0), d = new Date(r.quando); return { k: r.id, nome: `${d.toLocaleDateString('pt-BR', { weekday: 'long' })}, ${hora(r.quando)}`, valor: curta(r.quando), detalhe: `${r.assunto}. ${l.length === 1 ? 'Um assunto' : `${l.length || 'Nenhum'} assunto${l.length > 1 ? 's' : ''}`} na pauta`, tom: '', seta: '', acao: 'Ver a pauta' } })
+    : parte === 'pauta' ? pauta.map((y, i) => (y.x ? { ...itemDoProjeto(y.x), k: 'p' + i, acao: 'Apresentar este assunto' } : { k: 'p' + i, nome: y.t, valor: String(i + 1), detalhe: 'Assunto escrito para esta reunião', tom: '' as const, seta: '' as const, acao: 'Apresentar este assunto' }))
+    : (parte === 'hoje' ? dec.hoje : dec.antes).map(daDecisao)
+  const agirNaCena = (i: ItemCena) => { if (parte === 'dias') { setQual(i.k); setK(0); setQuer('pauta') } else if (parte === 'pauta') { setK(Number(i.k.slice(1))); setTela(true) } else { const d = [...dec.hoje, ...dec.antes].find((y) => y.id === i.k); if (d) ir(rotaDecisao(d)) } }
   return (
-    <div className="ca-reun rv" inert={exemplo && !tela}>
+    <>{cena ? <div className="gv-cena-caixa" inert={exemplo && !tela}><CenaDaCentral vista={cena} itens={itensDaCena()} chave={`reuniao|${parte}|${reuniao?.id ?? ''}`} agir={agirNaCena} vazio="Nenhuma reunião marcada. O dia e a hora são seus."
+      extra={(i) => parte === 'dias' ? <button type="button" className="ini-bt" onClick={() => ir('#reuniao/' + i.k)}>Abrir a reunião e a ata</button> : parte === 'pauta' ? <button type="button" className="ini-bt" onClick={() => { setK(Number(i.k.slice(1))); verTudo() }}>Decidir e arrumar a pauta</button> : null}>
+      {partes.filter(([, , q]) => q > 0).map(([p, t, q]) => <button key={p} type="button" className={parte === p ? 'on' : ''} aria-pressed={parte === p} onClick={() => setQuer(p)}>{t} ({q})</button>)}
+      <button type="button" onClick={() => setMarcando('nova')}>Marcar reunião</button>
+      {ultima && <button type="button" onClick={() => ir('#reuniao/' + ultima.id)}>Ata da última, {curta(ultima.quando)}</button>}
+      <button type="button" onClick={verTudo}>Arrumar a pauta e decidir</button>
+    </CenaDaCentral></div> : <>{volta}<div className="ca-reun rv" inert={exemplo && !tela}>
       <section className="rv-dias" aria-label="Reuniões marcadas">
         <button type="button" className="gs-sec rv-nova" onClick={() => setMarcando('nova')}><Icone n="mais" t={16} />Marcar reunião</button>
         {futuras.length ? <Paginas niveis={1} ver={reuniao?.id} nome="Páginas das reuniões"><ol>{futuras.map((r) => { const d = new Date(r.quando), on = r === reuniao; return (
@@ -110,10 +126,11 @@ export function CentralReuniao({ eu, projs, itens, reunioes, membros, ir, topo, 
           {dec.antes.length > 0 && <Paginas niveis={0} nome="Páginas do que foi prometido antes">{dec.antes.slice(0, 12).map((i) => <Decisao key={i.id} i={i} ir={ir} />)}</Paginas>}
         </section>
       </div>
+    </div></>}
       {marcando && <Marcar eu={eu} metas={metas} reunioes={reunioes} membros={membros} muda={marcando === 'mudar' ? reuniao : undefined} fechar={() => setMarcando(null)} />}
       {escolher && <Escolher titulo="Que projeto entra na pauta?" vazio="Nenhum projeto na Central ainda." multiplo opcoes={projs.map((y) => ({ id: y.i.id, t: y.i.titulo, s: `${y.plano.objetivo}, ${situacaoProjeto(y).t.toLowerCase()}`, marcado: pauta.some((z) => z.a.item === y.i.id) }))} escolher={(id) => { const j = pauta.findIndex((z) => z.a.item === id), y = projs.find((z) => z.i.id === id); if (j >= 0) guardar(pauta.filter((_, i) => i !== j)); else if (y) guardar([...pauta, doProjeto(y)]) }} fechar={() => setEscolher(false)} />}
       {tela && x && <Apresentar titulo={reuniao ? `Reunião de ${new Date(reuniao.quando).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })}` : 'Reunião de hoje'} pauta={pauta} metas={metas} k={n} mudar={setK} fechar={() => setTela(false)} />}
-    </div>
+    </>
   )
 }
 
@@ -152,9 +169,10 @@ function Marcar({ eu, metas, reunioes, membros, muda, fechar }: { eu: Membro; me
   )
 }
 
+const rotaDecisao = (i: Fora) => (i.org ? `#fora/${i.org}/${i.id}` : '#item/' + i.id)
 function Decisao({ i, ir }: { i: Fora; ir: (h: string) => void }) {
   const s = lerDecisao(i), quem = i.responsavel_nome || Object.values(i.participantes ?? {})[0]?.nome || 'sem responsável'
-  return <button type="button" className="ca-linha ca-dec" onClick={() => ir(i.org ? `#fora/${i.org}/${i.id}` : '#item/' + i.id)}><span><b>{i.titulo}</b><small>{quem}, até {curta(i.prazo)}</small></span><em className={'e-' + s.e}>{s.t}</em></button>
+  return <button type="button" className="ca-linha ca-dec" onClick={() => ir(rotaDecisao(i))}><span><b>{i.titulo}</b><small>{quem}, até {curta(i.prazo)}</small></span><em className={'e-' + s.e}>{s.t}</em></button>
 }
 
 function Decidir({ eu, pessoas, sobre, reuniao }: { eu: Membro; pessoas: { m: Membro; org?: string; r: string }[]; sobre?: ProjetoG; reuniao?: Reuniao }) {

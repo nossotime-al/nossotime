@@ -19,6 +19,11 @@ import { sugerirPessoa } from '../lib/responsaveis'
 import { SeletorPessoa, usePessoas } from './Responsaveis'
 import { JanelaCentral } from './CentralCaminho'
 import { numeroDoPre, type PreMeta } from './LevarParaCentral'
+import { useResumo } from '../lib/leituraDado'
+import { BotaoLayoutCentral } from './inicio/CenaMetas'
+import { tomDoNumero, type Tom } from '../lib/tomDoNumero'
+import { preDoResumo } from './LeituraDado'
+import './leitura-dado.css'
 import { Paginas } from './TelaFixa'
 import './plano.css'
 
@@ -42,12 +47,22 @@ const semAcento = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, 
 const casasDe = (v: number) => (Number.isInteger(v) ? 0 : 1)
 
 /* ------------------------------------------------------------------ 1. a meta */
+type Precisa = { n: Numero; mostra: string; por: string; tom: Tom; /** número do próprio aplicativo */ app?: boolean }
 export type MetaPronta = { objetivo: string; prazo: number; meta: MetaDoPlano }
-function PassoMeta({ numeros: publicos, doApp, pre, guardar, ocupado, erro }: { numeros: Numero[]; doApp: Numero[]; pre: PreMeta | null; guardar: (m: MetaPronta, continuar: boolean) => void; ocupado: boolean; erro: string }) {
+function PassoMeta({ area, numeros: publicos, paginas, doApp, pre, guardar, ocupado, erro }: { /** área de quem vê; null = os chefes */ area: string | null; numeros: Numero[]; /** páginas de dados que a pessoa vê */ paginas: string[]; doApp: Numero[]; pre: PreMeta | null; guardar: (m: MetaPronta, continuar: boolean) => void; ocupado: boolean; erro: string }) {
   // número lido na tela do dado, que não está na lista das Metas: entra nela e também se atualiza sozinho
   // (se já está na lista, com o mesmo nome e valor, usa o da lista: a mesma meta não aparece duas vezes)
   const lido = numeroDoPre(pre), igual = lido && publicos.find((x) => x.id === lido.id || (semAcento(x.nome) === semAcento(lido.nome) && x.atual === lido.atual)), doDado = igual ?? lido, numeros = lido && !igual ? [lido, ...publicos] : publicos
   const doPre = pre && !pre.procurar ? numeros.find((x) => x.id === (doDado?.id ?? pre.k) || (x.nome === pre.nome && x.atual != null)) : undefined
+  // dono 24/12 9h24: "tem que aparecer ali o que está precisando de mim", com os números que estão ruins. A mesma lista dos Dados públicos
+  const resumo = useResumo(area), daArea = useMemo(() => new Set(paginas), [paginas])
+  const precisa = useMemo((): Precisa[] => {
+    const l = (resumo ?? []).filter((i) => daArea.has(i.pagina)).flatMap((i): Precisa[] => { const n = numeroDoPre(preDoResumo(i)); return n ? [{ n, mostra: i.mostra, por: i.forte.replace(/:$/, ''), tom: i.tom === 'neutro' ? '' : i.tom }] : [] })
+    const app = doApp.filter((x) => x.sentido === 'descer' && (x.atual ?? 0) > 0).map((x): Precisa => ({ n: x, mostra: mostrar(x, x.atual!), por: 'Do aplicativo', tom: 'ruim', app: true }))
+    const peso = { ruim: 0, atencao: 1, '': 2, bom: 3 }
+    return [...l, ...app].filter((x) => x.tom !== 'bom').sort((a, b) => peso[a.tom] - peso[b.tom])
+  }, [resumo, daArea, doApp])
+  const tomDe = (x: Numero): Tom => precisa.find((y) => y.n.id === x.id || (semAcento(y.n.nome) === semAcento(x.nome) && y.n.atual === x.atual))?.tom ?? (x.id === doDado?.id ? pre?.tom : undefined) ?? tomDoNumero({ nome: x.nome, valor: mostrar(x, x.atual ?? 0) })
   const [de, setDe] = useState<Fonte>(pre && !doPre && !pre.procurar ? 'mao' : 'publico')
   const [id, setId] = useState(doPre?.id ?? '')
   const [q, setQ] = useState(() => (pre?.procurar && publicos.some((x) => semAcento(`${x.nome} ${x.grupo} ${x.fonte}`).includes(semAcento(pre.procurar!))) ? pre.procurar : ''))
@@ -58,11 +73,13 @@ function PassoMeta({ numeros: publicos, doApp, pre, guardar, ocupado, erro }: { 
   const [dia, setDia] = useState(() => iso(Date.now() + 365 * DIA))
   const [local, setLocal] = useState(''), [dinheiro, setDinheiro] = useState('')
   const [titulo, setTitulo] = useState<string | null>(null)
-  const lista = de === 'app' ? doApp : numeros
+  const lista = de === 'app' ? doApp : [...numeros, ...precisa.filter((x) => !x.app && !numeros.some((y) => y.id === x.n.id)).map((x) => x.n)]
   // a lista das Metas pode chegar depois da tela aberta: o número lido no dado passa a ser o dela, sem perder a escolha
   const n = lista.find((x) => x.id === (id === lido?.id ? doDado?.id : id))
   const busca = semAcento(q.trim())
   const vistos = lista.filter((x) => x.atual != null && (!busca || semAcento(`${x.nome} ${x.grupo} ${x.fonte}`).includes(busca))).slice(0, de === 'app' ? 8 : 6)
+  const pedem = de === 'publico' && !busca ? precisa.slice(0, 6) : []
+  const tomN: Tom = n ? tomDe(n) : pre && de === 'mao' ? pre.tom ?? '' : ''
   const base = de === 'mao' ? lerNumero(hoje) : n?.atual ?? null, v = lerNumero(valor), prazo = dia ? doDia(dia) : 0
   const uni = de === 'mao' ? u : n?.u ?? '', casas = de === 'mao' ? Math.max(casasDe(base ?? 0), casasDe(v ?? 0)) : n?.casas ?? 0
   const alvo = base != null && v != null ? alvoDe(base, jeito, v, Math.max(casas, 1)) : null
@@ -82,9 +99,10 @@ function PassoMeta({ numeros: publicos, doApp, pre, guardar, ocupado, erro }: { 
       <div className="nmt-duas">
         <div className="nmt-campos">
           {(de === 'publico' || de === 'app') && (n
-            ? <div className="nmt-escolhido"><span><small>{n.grupo === n.fonte ? n.grupo : `${n.grupo}, ${n.fonte}`}</small><b>{n.nome}</b></span><strong>{mostrar(n, n.atual ?? 0)}</strong><button type="button" className="gs-link" onClick={() => { setId(''); setTitulo(null) }}>Trocar</button></div>
+            ? <div className="nmt-escolhido"><span><small>{n.grupo === n.fonte ? n.grupo : `${n.grupo}, ${n.fonte}`}</small><b>{n.nome}</b></span><strong data-cor={tomN || undefined}>{mostrar(n, n.atual ?? 0)}</strong><button type="button" className="gs-link" onClick={() => { setId(''); setTitulo(null) }}>Trocar</button></div>
             : <><input className="gs-campo" aria-label="Procurar o número" placeholder="Procure: homicídios, vacina, IDEB…" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
-              <div className="nmt-lista">{vistos.map((x) => <button key={x.id} type="button" onClick={() => { setId(x.id); setTitulo(null) }}><span><b>{x.nome}</b><small>{x.grupo}, {x.fonte}</small></span><strong>{mostrar(x, x.atual!)}</strong></button>)}{!vistos.length && <p className="gs-mut">{lista.some((x) => x.atual != null) ? 'Nenhum número com esse nome. Você também pode escrever a sua meta.' : 'Os números ainda não chegaram. Você pode escrever a sua meta à mão.'}</p>}</div></>)}
+              {pedem.length > 0 && <h2 className="nmt-pede">Precisa de você hoje</h2>}
+              <div className="nmt-lista">{pedem.length > 0 ? pedem.map((x) => <button key={x.n.id} type="button" className={'pede t-' + (x.tom || 'neutro')} onClick={() => { if (x.app) setDe('app'); setId(x.n.id); setTitulo(null) }}><span><b>{x.n.nome}</b><small>{x.por}</small></span><strong data-cor={x.tom || undefined}>{x.mostra}</strong></button>) : vistos.map((x) => <button key={x.id} type="button" onClick={() => { setId(x.id); setTitulo(null) }}><span><b>{x.nome}</b><small>{x.grupo}, {x.fonte}</small></span><strong data-cor={tomDe(x) || undefined}>{mostrar(x, x.atual!)}</strong></button>)}{!vistos.length && !pedem.length && <p className="gs-mut">{lista.some((x) => x.atual != null) ? 'Nenhum número com esse nome. Você também pode escrever a sua meta.' : 'Os números ainda não chegaram. Você pode escrever a sua meta à mão.'}</p>}</div></>)}
           {de === 'mao' && <>
             <label className="nmt-c"><span>O que você quer mudar?</span><input className="gs-campo" value={nome} maxLength={120} placeholder="Ex.: pessoas na fila de exames" onChange={(e) => { setNome(e.target.value); setTitulo(null) }} autoFocus /></label>
             <div className="nmt-lado"><label className="nmt-c"><span>Quanto é hoje</span><input className="gs-campo" inputMode="decimal" value={hoje} placeholder="Ex.: 4.200" onChange={(e) => { setHoje(e.target.value); setTitulo(null) }} /></label>
@@ -101,8 +119,8 @@ function PassoMeta({ numeros: publicos, doApp, pre, guardar, ocupado, erro }: { 
           {ok ? <>
             <label><span>Vai aparecer assim</span><textarea rows={3} value={frase} maxLength={200} aria-label="Nome da meta" onChange={(e) => setTitulo(e.target.value)} /></label>
             <div className="nmt-linha"><i className="gv-fita" /><s className="gv-pontos" /><Icone n="alvo" t={22} /></div>
-            <div className="nmt-pontas"><span><small>Hoje</small><b>{obra ? '0%' : mostrar(meta!, meta!.base)}</b></span><span><small>{noMes(prazo)}</small><b>{obra ? 'Pronta' : mostrar(meta!, meta!.meta)}</b></span></div>
-          </> : <p className="nmt-falta">{falta || semData}</p>}
+            <div className="nmt-pontas"><span><small>Hoje</small><b data-cor={tomN || undefined}>{obra ? '0%' : mostrar(meta!, meta!.base)}</b></span><span><small>{noMes(prazo)}</small><b>{obra ? 'Pronta' : mostrar(meta!, meta!.meta)}</b></span></div>
+          </> : <>{!obra && base != null && <div className="nmt-agora"><small>Hoje</small><strong data-cor={tomN || undefined}>{mostrar({ u: uni, casas }, base)}</strong><b>{tema}</b></div>}<p className="nmt-falta">{falta || semData}</p></>}
         </div>
       </div>
       {erro && <p className="erro" role="alert">{erro}</p>}
@@ -112,11 +130,19 @@ function PassoMeta({ numeros: publicos, doApp, pre, guardar, ocupado, erro }: { 
 }
 
 /* ------------------------------------------------------------------ 2. o que vamos fazer */
-type Rascunho = ProjetoProposto & { id: number; grupo: string; setor?: string }
+type Rascunho = ProjetoProposto & { id: number; grupo: string; setor?: string; /** as fases que a obra tinha antes da sugestão */ fasesAntes?: Record<string, CartaoEtapas> }
 let conta = 0
 const fasesVazias = (nomes: string[]): Record<string, CartaoEtapas> => Object.fromEntries(nomes.map((t, k) => ['c' + k, { titulo: t, ordem: k, etapas: { e0: { texto: `Concluir: ${t.toLowerCase()}`, ordem: 0 } } }]))
 const deProposta = (l: ProgramaProposto[]): Rascunho[] => l.flatMap((g) => g.projetos.map((j) => ({ ...j, veio: 'sugestao' as const, setor: j.responsavel, grupo: g.nome, id: ++conta })))
-const emGrupos = (l: Rascunho[]): ProgramaProposto[] => [...new Set(l.map((x) => x.grupo.trim() || 'Projetos'))].map((nome) => ({ nome, projetos: l.filter((x) => (x.grupo.trim() || 'Projetos') === nome).map(({ id: _i, grupo: _g, setor, ...j }) => ({ ...j, responsavel: setor, titulo: j.titulo.trim() || 'Projeto' })) }))
+/** A obra da meta, já com o que a pessoa disse nela (nome, lugar, dinheiro e prazo). */
+const daObra = (p: TPlano): Rascunho => ({ id: ++conta, veio: 'equipe', titulo: p.meta!.nome, grupo: 'Obra', inicio: Date.now(), fim: p.prazo, cartoes: fasesVazias(FASES_OBRA), formato: 'obra', local: p.meta!.local, orcamento: p.meta!.dinheiro })
+/** Dono 24/12 9h55: "o cartão tem que entender que já é uma obra". A sugestão da própria obra entra no cartão dela (só as fases); o resto vira projeto ao lado. */
+const juntarSugestoes = (a: Rascunho[], sug: Rascunho[], p?: TPlano): Rascunho[] => {
+  if (p?.meta?.de !== 'obra') return [...a, ...sug]
+  const s = sug.find((x) => x.formato === 'obra'), base = a.length ? a : Object.keys(p.programas ?? {}).length ? [] : [daObra(p)], alvo = base.find((x) => x.formato === 'obra')
+  return [...(s && alvo ? base.map((x) => (x.id === alvo.id ? { ...x, cartoes: s.cartoes, setor: s.setor, por_que: s.por_que, fasesAntes: x.cartoes } : x)) : base), ...sug.filter((x) => x !== s).map((x) => ({ ...x, grupo: 'Obra' }))]
+}
+const emGrupos = (l: Rascunho[]): ProgramaProposto[] => [...new Set(l.map((x) => x.grupo.trim() || 'Projetos'))].map((nome) => ({ nome, projetos: l.filter((x) => (x.grupo.trim() || 'Projetos') === nome).map(({ id: _i, grupo: _g, setor, fasesAntes: _f, ...j }) => ({ ...j, responsavel: setor, titulo: j.titulo.trim() || 'Projeto' })) }))
 const ordenados = (l: Rascunho[]) => { const g = [...new Set(l.map((x) => x.grupo.trim() || 'Projetos'))]; return g.flatMap((n) => l.filter((x) => (x.grupo.trim() || 'Projetos') === n)) }
 
 function EtapasDoProjeto({ x, mudar, fechar }: { x: Rascunho; mudar: (c: Record<string, CartaoEtapas>) => void; fechar: () => void }) {
@@ -136,20 +162,20 @@ function PassoProjetos({ p, l, setL, pedir, pedindo, erro }: { p: TPlano; l: Ras
   const muda = (id: number, c: Partial<Rascunho>) => setL(l.map((x) => (x.id === id ? { ...x, ...c } : x)))
   const novo = (obra = false) => setL([...l, { id: ++conta, veio: 'equipe', titulo: '', grupo: l[l.length - 1]?.grupo ?? 'Projetos', inicio: Date.now(), fim: Math.min(p.prazo, Date.now() + 90 * DIA), cartoes: obra ? fasesVazias(FASES_OBRA) : {}, formato: obra ? 'obra' : 'monitoramento' }])
   const grupos = [...new Set([...Object.values(p.programas ?? {}).map((g) => g.nome), ...l.map((x) => x.grupo)])].filter(Boolean)
-  const aberto = l.find((x) => x.id === etapas)
+  const aberto = l.find((x) => x.id === etapas), obra = p.meta?.de === 'obra'
   return (
     <>
       <div className="nmt-acoes">
-        <button type="button" className="gs-sec" onClick={pedir} disabled={pedindo} aria-busy={pedindo}><Icone n="alvo" t={17} />{pedindo ? 'O Nosso Time está pensando…' : 'Pedir sugestões ao Nosso Time'}</button>
-        <button type="button" className="gs-sec" onClick={() => novo()}><Icone n="mais" t={17} />Montar o meu projeto</button>
-        <button type="button" className="gs-sec" onClick={() => novo(true)}><Icone n="obra" t={17} />Pôr uma obra</button>
+        <button type="button" className="gs-sec" onClick={pedir} disabled={pedindo} aria-busy={pedindo}><Icone n="alvo" t={17} />{pedindo ? 'O Nosso Time está pensando…' : obra ? 'Pedir sugestões para esta obra' : 'Pedir sugestões ao Nosso Time'}</button>
+        <button type="button" className="gs-sec" onClick={() => novo()}><Icone n="mais" t={17} />{obra ? 'Outro projeto para a obra' : 'Montar o meu projeto'}</button>
+        {!obra && <button type="button" className="gs-sec" onClick={() => novo(true)}><Icone n="obra" t={17} />Pôr uma obra</button>}
       </div>
       {erro && <p className="erro" role="alert">{erro}</p>}
       <datalist id="nmt-grupos">{grupos.map((g) => <option key={g} value={g} />)}</datalist>
-      {!l.length ? <div className="nmt-vazio"><b>{pedindo ? 'As sugestões chegam em menos de um minuto.' : 'O que precisa acontecer para a meta chegar?'}</b><p>{pedindo ? 'Enquanto isso, você já pode montar o seu projeto.' : 'Aprove o que o Nosso Time sugerir, monte com a sua equipe ou junte os dois. Tudo pode ser mudado.'}</p></div>
+      {!l.length ? <div className="nmt-vazio"><b>{pedindo ? 'As sugestões chegam em menos de um minuto.' : obra ? 'O que mais esta obra precisa para ficar pronta?' : 'O que precisa acontecer para a meta chegar?'}</b><p>{pedindo ? 'Enquanto isso, você já pode montar o seu projeto.' : 'Aprove o que o Nosso Time sugerir, monte com a sua equipe ou junte os dois. Tudo pode ser mudado.'}</p></div>
         : <Paginas niveis={1} nome="Páginas dos projetos"><div className="nmt-projs">{l.map((x) => { const c = listaCartoes({ cartoes: x.cartoes }), ne = c.reduce((s, y) => s + y.etapas.length, 0); return (
           <article key={x.id} className="nmt-proj">
-            <div className="nmt-proj-cab"><small className={x.veio === 'sugestao' ? 'sug' : ''}>{x.veio === 'sugestao' ? 'Sugerido pelo Nosso Time' : x.formato === 'obra' ? 'Obra posta por você' : 'Montado por você'}</small><button type="button" className="gs-x" aria-label={`Tirar ${x.titulo || 'este projeto'}`} onClick={() => setL(l.filter((y) => y.id !== x.id))}><Icone n="lixo" t={16} /></button></div>
+            <div className="nmt-proj-cab"><small className={x.veio === 'sugestao' ? 'sug' : ''}>{x.veio === 'sugestao' ? (x.formato === 'obra' ? 'Obra sugerida pelo Nosso Time' : 'Sugerido pelo Nosso Time') : x.formato === 'obra' ? (obra ? 'A sua obra' : 'Obra posta por você') : 'Montado por você'}</small><button type="button" className="gs-x" aria-label={`Tirar ${x.titulo || 'este projeto'}`} onClick={() => setL(l.filter((y) => y.id !== x.id))}><Icone n="lixo" t={16} /></button></div>
             <input className="nmt-tit" aria-label="Nome do projeto" value={x.titulo} maxLength={120} placeholder={x.formato === 'obra' ? 'Nome da obra' : 'Nome do projeto'} onChange={(e) => muda(x.id, { titulo: e.target.value })} autoFocus={!x.titulo} />
             {x.por_que && <p>{x.por_que}</p>}
             <div className="nmt-lado">
@@ -159,6 +185,7 @@ function PassoProjetos({ p, l, setL, pedir, pedindo, erro }: { p: TPlano; l: Ras
               <label className="nmt-c"><span>Dinheiro (R$)</span><input className="gs-campo" inputMode="decimal" defaultValue={x.orcamento ? x.orcamento.toLocaleString('pt-BR') : ''} onChange={(e) => muda(x.id, { orcamento: lerNumero(e.target.value) ?? undefined })} /></label>
               {x.formato === 'obra' && <label className="nmt-c nmt-toda"><span>Onde fica</span><input className="gs-campo" value={x.local ?? ''} maxLength={120} onChange={(e) => muda(x.id, { local: e.target.value })} /></label>}
             </div>
+            {x.fasesAntes && <p className="nmt-nova">Fases sugeridas para esta obra. <button type="button" className="gs-link" onClick={() => muda(x.id, { cartoes: x.fasesAntes!, fasesAntes: undefined, por_que: undefined })}>Voltar às de antes</button></p>}
             <button type="button" className="gs-link" onClick={() => setEtapas(x.id)}>{ne ? `${c.length} ${c.length === 1 ? 'fase' : 'fases'}, ${ne} ${ne === 1 ? 'etapa' : 'etapas'}. Ver e mudar` : 'Escrever as etapas (se deixar em branco, elas são criadas sozinhas)'}</button>
           </article>) })}</div></Paginas>}
       {aberto && <EtapasDoProjeto x={aberto} mudar={(c) => muda(aberto.id, { cartoes: c })} fechar={() => setEtapas(null)} />}
@@ -186,7 +213,7 @@ function PassoReunioes({ prazo, l, setL }: { prazo: number; l: Encontro[]; setL:
 }
 
 /* ------------------------------------------------------------------ a tela */
-export function PlanoTela({ eu, membros, topo, planos, numeros, doApp, pid, porMetaPublica, abrir, sair }: { eu: Membro; membros: Membro[]; topo: boolean; planos: TPlano[]; numeros: Numero[]; doApp: Numero[]
+export function PlanoTela({ area, eu, membros, topo, planos, numeros, paginas, doApp, pid, porMetaPublica, abrir, sair }: { area: string | null; eu: Membro; membros: Membro[]; topo: boolean; planos: TPlano[]; numeros: Numero[]; paginas: string[]; doApp: Numero[]
   /** meta que já existe: a tela começa nos projetos */ pid?: string
   /** põe a mesma meta nas Metas dos Dados públicos, para quem pode */ porMetaPublica?: (k: string, m: MetaPronta) => Promise<void>
   abrir: (pid: string) => void; sair: () => void }) {
@@ -202,12 +229,11 @@ export function PlanoTela({ eu, membros, topo, planos, numeros, doApp, pid, porM
   const [ocupado, setOcupado] = useState(false), [pedindo, setPedindo] = useState(false), [erro, setErro] = useState('')
   const pessoas = usePessoas(eu, membros, topo)
   // as sugestões que chegam entram na lista uma vez só
-  const usadas = useRef(new Set<string>()), rascunho = useRef('')
-  useEffect(() => { if (!pendente || usadas.current.has(pendente.id + pendente.em)) return; usadas.current.add(pendente.id + pendente.em); rascunho.current = pendente.id; setL((a) => [...a, ...deProposta(pendente.proposta!.programas)]) }, [pendente])
+  const usadas = useRef(new Set<string>()), rascunho = useRef(''), posObra = useRef(false)
+  useEffect(() => { if (!pendente || usadas.current.has(pendente.id + pendente.em)) return; usadas.current.add(pendente.id + pendente.em); rascunho.current = pendente.id; setL((a) => juntarSugestoes(a, deProposta(pendente.proposta!.programas), p ?? pendente)); if (p?.meta?.de === 'obra') posObra.current = true }, [pendente, p])
   // a obra já vem com o projeto dela pronto para arrumar
-  const posObra = useRef(false)
   useEffect(() => { if (!p?.meta || p.meta.de !== 'obra' || posObra.current || Object.keys(p.programas ?? {}).length) return; posObra.current = true
-    setL((a) => (a.length ? a : [{ id: ++conta, veio: 'equipe', titulo: p.meta!.nome, grupo: 'Obra', inicio: Date.now(), fim: p.prazo, cartoes: fasesVazias(FASES_OBRA), formato: 'obra', local: p.meta!.local, orcamento: p.meta!.dinheiro }])) }, [p])
+    setL((a) => (a.length ? a : [daObra(p)])) }, [p])
   const ordem = useMemo(() => ordenados(l), [l])
   useEffect(() => { if (passo !== 2) return; setQuem((q) => ({ ...Object.fromEntries(ordem.map((x) => [x.id, sugerirPessoa(x.setor, pessoas)])), ...Object.fromEntries(Object.entries(q).filter(([, v]) => v)) })) }, [passo, pessoas, ordem])
   const guardar = async (m: MetaPronta, continuar: boolean) => {
@@ -251,12 +277,13 @@ export function PlanoTela({ eu, membros, topo, planos, numeros, doApp, pid, porM
   const ruins = ordem.filter((x) => !x.titulo.trim() || x.fim <= x.inicio)
   const seguir = () => { if (passo === 1 && ruins.length) { setErro(ruins.some((x) => !x.titulo.trim()) ? 'Dê um nome a cada projeto.' : 'Confira as datas: o fim precisa ser depois do começo.'); return } setErro(''); setPasso(passo === 1 && !ordem.length ? 3 : passo + 1) }
   const sem = ordem.filter((x) => !quem[x.id]).length
-  const tit = passo === 0 ? 'Qual é a sua meta?' : passo === 1 ? 'O que vamos fazer?' : passo === 2 ? 'Quem cuida de cada projeto?' : 'Quando vamos nos reunir?'
+  const obra = p?.meta?.de === 'obra', nomePasso = (t: string) => (obra && t === PASSOS[0] ? 'A obra' : obra && t === PASSOS[1] ? 'As fases' : t)
+  const tit = passo === 0 ? 'Qual é a sua meta?' : passo === 1 ? (obra ? 'Como vai ser a obra?' : 'O que vamos fazer?') : passo === 2 ? (obra && ordem.length < 2 ? 'Quem cuida da obra?' : 'Quem cuida de cada projeto?') : 'Quando vamos nos reunir?'
   return (
     <section className="nmt" data-tela="plano" aria-label="Nova meta">
-      <header className="nmt-cab"><div><button type="button" className="gv-voltar" onClick={voltar}><Icone n="voltar" t={18} />{passo === 0 ? 'Voltar' : passo === 1 ? (pid || feita ? 'Voltar à meta' : 'Voltar') : PASSOS[passo === 3 && !ordem.length ? 1 : passo - 1]}</button><h1>{tit}</h1>{p && passo > 0 && <p>{p.objetivo}, até {dataCurta(p.prazo)}</p>}</div>
-        <ol className="nmt-passos">{PASSOS.map((t, k) => <li key={t} aria-current={k === passo ? 'step' : undefined} className={k < passo ? 'feito' : k === passo ? 'on' : ''}><i>{k < passo ? <Icone n="ok" t={14} /> : k + 1}</i>{t}</li>)}</ol></header>
-      {passo === 0 ? <PassoMeta numeros={numeros} doApp={doApp} pre={pre} guardar={(m, c) => void guardar(m, c)} ocupado={ocupado} erro={erro} />
+      <header className="nmt-cab"><div><button type="button" className="gv-voltar" onClick={voltar}><Icone n="voltar" t={18} />{passo === 0 ? 'Voltar' : passo === 1 ? (pid || feita ? (obra ? 'Voltar à obra' : 'Voltar à meta') : 'Voltar') : nomePasso(PASSOS[passo === 3 && !ordem.length ? 1 : passo - 1])}</button><h1>{tit}</h1>{p && passo > 0 && <p>{p.objetivo}, até {dataCurta(p.prazo)}</p>}</div>
+        <ol className="nmt-passos">{PASSOS.map((t, k) => <li key={t} aria-current={k === passo ? 'step' : undefined} className={k < passo ? 'feito' : k === passo ? 'on' : ''}><i>{k < passo ? <Icone n="ok" t={14} /> : k + 1}</i>{nomePasso(t)}</li>)}</ol><BotaoLayoutCentral /></header>
+      {passo === 0 ? <PassoMeta area={area} numeros={numeros} paginas={paginas} doApp={doApp} pre={pre} guardar={(m, c) => void guardar(m, c)} ocupado={ocupado} erro={erro} />
         : !p ? <p className="gs-mut gs-vazio">Carregando a meta…</p>
         : <>
           <div className="nmt-corpo">
@@ -269,7 +296,7 @@ export function PlanoTela({ eu, membros, topo, planos, numeros, doApp, pid, porM
           <div className="nmt-pe">
             {passo === 1 && pendente && rascunho.current === pendente.id && <button type="button" className="gs-link" onClick={() => { void arquivarPlano(pendente); rascunho.current = ''; setL(l.filter((x) => x.veio !== 'sugestao')) }}>Descartar as sugestões</button>}
             {passo === 2 && sem > 0 && <span className="gs-mut">{sem === 1 ? 'Falta escolher uma pessoa.' : `Faltam ${sem} pessoas.`} Dá para escolher depois.</span>}
-            {passo < 3 ? <button type="button" className="gs-prim" onClick={seguir} disabled={ocupado}>{passo === 1 ? (ordem.length ? `Continuar com ${ordem.length} ${ordem.length === 1 ? 'projeto' : 'projetos'}` : 'Continuar sem projetos') : 'Continuar'}</button>
+            {passo < 3 ? <button type="button" className="gs-prim" onClick={seguir} disabled={ocupado}>{passo === 1 ? (obra && ordem.length === 1 ? 'Continuar' : ordem.length ? `Continuar com ${ordem.length} ${ordem.length === 1 ? 'projeto' : 'projetos'}` : 'Continuar sem projetos') : 'Continuar'}</button>
               : <button type="button" className="gs-prim" onClick={() => void concluir()} disabled={ocupado || (!ordem.length && !datas.length)} aria-busy={ocupado}>{ocupado ? 'Criando tudo…' : datas.length ? (ordem.length ? 'Concluir e avisar a equipe' : 'Marcar as reuniões') : 'Concluir sem reunião'}</button>}
           </div>
         </>}

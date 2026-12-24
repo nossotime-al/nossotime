@@ -12,6 +12,8 @@ import { listaCartoes } from '../lib/etapas'
 import type { ProjetoG } from '../lib/gestao'
 import type { Membro, Reuniao } from '../lib/modelo'
 import { JanelaCentral } from './CentralCaminho'
+import type { ItemCena } from './inicio/CenaDados'
+import { CenaDaCentral, itemDoProjeto, useCenaDaAba } from './inicio/CenaMetas'
 import type { ReactNode } from 'react'
 
 const longa = (t: number) => new Date(t).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' })
@@ -35,8 +37,26 @@ export function CentralProjeto({ x, eu, reunioes, ir, exemplo, maisPesa, painel 
     ['Próxima reunião', reuniao ? <button type="button" className="gs-link" onClick={() => ir('#reuniao/' + reuniao.id)}>{longa(reuniao.quando)}</button> : 'Nenhuma marcada'],
     ['Veio de', x.i.plano?.veio === 'sugestao' ? 'Sugestão do Nosso Time, aprovada' : x.i.criador_nome ? `Criado por ${x.i.criador_nome}` : 'Criado pela equipe'], ['Quem encerra', 'Só o chefe'],
   ]
+  const { cena, verTudo, volta } = useCenaDaAba()
+  const TOM_FASE = { pronta: 'bom', andando: '', atrasada: 'ruim', depois: '' } as const, cartoes = listaCartoes(x.i.etapas).filter((c) => c.etapas.length)
+  const janelas = <>
+      {mais && <JanelaCentral larga titulo={x.i.titulo} fechar={() => setMais(false)}>{painel}</JanelaCentral>}
+      {pondo && <PorProva x={x} eu={eu} abrir={() => ir(rotaItem(x.i))} fechar={(t) => { setPondo(false); if (t) setAviso(t) }} />}
+  </>
+  if (cena) return <>
+    <CenaDaCentral vista={cena} chave={'projeto|' + x.i.id} agir={(i) => (i.k === x.i.id ? setMais(true) : ir(rotaItem(x.i)))}
+      itens={[{ ...itemDoProjeto(x), nome: 'Feito até hoje', acao: 'Cobrar, prazo e mais' }, ...fases.map((f, k): ItemCena => ({ k: 'f' + k, nome: f.titulo, valor: `${cartoes[k]?.feitas ?? 0} de ${cartoes[k]?.etapas.length ?? 0}`, tom: TOM_FASE[f.e], seta: '', acao: 'Abrir as etapas', detalhe: f.e === 'pronta' ? 'Fase pronta' : f.e === 'atrasada' ? 'Passou da hora de terminar' : f.e === 'andando' ? 'É a fase de agora' : 'Vem depois' }))]}
+      extra={() => (!entregue ? <button type="button" className="ini-bt" disabled={exemplo} onClick={() => setPondo(true)}><Icone n="camera" t={17} />Colocar foto ou relatório</button> : null)}>
+      {aviso && <span role="status">{aviso}</span>}
+      {reuniao && <button type="button" onClick={() => ir('#reuniao/' + reuniao.id)}>Próxima reunião, {longa(reuniao.quando)}</button>}
+      <button type="button" onClick={() => setMais(true)}>Cobrar, prazo e mais</button>
+      <button type="button" onClick={verTudo}>Ver tudo do projeto</button>
+    </CenaDaCentral>
+    {janelas}
+  </>
   return (
     <div className={'gv-proj gv-dentro e-' + s.e}>
+      {volta}
       <div className="gv-proj-topo"><p>{x.i.responsavel_nome ? `${x.i.responsavel_nome} cuida.` : 'Ainda sem responsável.'} Prazo: {longa(x.i.prazo)}.{x.i.local ? ` ${x.i.local}.` : ''} {s.e !== 'bom' && <b>{s.t}.</b>}</p>
         <span>{aviso && <em role="status">{aviso}</em>}<button type="button" className="gs-sec" onClick={() => setMais(true)}>Cobrar, prazo e mais</button>{!entregue && <button type="button" className="gs-prim" disabled={exemplo} onClick={() => setPondo(true)}><Icone n="camera" t={17} />Colocar foto ou relatório</button>}</span></div>
       {fases.length > 0 ? <ol className="gv-fases" style={{ '--n': fases.length } as CSSProperties}>{fases.map((f, k) => { const trava = k === atual && parado > 7 && s.e !== 'bom', c = f.e === 'pronta' ? 'pronta' : k === atual ? (trava ? 'trava' : 'agora') : 'depois'; return (
@@ -47,8 +67,7 @@ export function CentralProjeto({ x, eu, reunioes, ir, exemplo, maisPesa, painel 
           {provas.fotos.length > 0 && <div className="gv-fotos">{provas.fotos.slice(-4).map((a) => <a key={a.url} href={a.url} target="_blank" rel="noreferrer"><img src={a.url} alt={a.nome || `Foto de ${x.i.titulo}`} loading="lazy" /></a>)}</div>}</div>
         <dl>{linhas.map(([a, b]) => <div key={a}><dt>{a}</dt><dd>{b}</dd></div>)}</dl>
       </div>
-      {mais && <JanelaCentral larga titulo={x.i.titulo} fechar={() => setMais(false)}>{painel}</JanelaCentral>}
-      {pondo && <PorProva x={x} eu={eu} abrir={() => ir(rotaItem(x.i))} fechar={(t) => { setPondo(false); if (t) setAviso(t) }} />}
+      {janelas}
     </div>
   )
 }

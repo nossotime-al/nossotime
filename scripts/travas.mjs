@@ -905,8 +905,8 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
 // Configurações (dono 14/12): só o visual e as cores (dono 24/12: um modelo só, o Cockpit; no lugar dele entra o Layout da página principal); com outra cor escolhida dá para ver e voltar à cor padrão do modelo.
 {
   const aj = ler('src/telas/Ajustes.tsx')
-  trava('Configurações: só Layout da página principal e Cores do app (sem Tela do celular, Layout do painel e Menu no computador)',
-    !/TELAS_CELULAR|LAYOUTS_PAINEL|MODELOS_LATERAL/.test(aj) && /'Layout da página principal'/.test(aj) && /'Cores do app'/.test(aj))
+  trava('Configurações: só Estilo do aplicativo e Cores do app (sem Tela do celular, Layout do painel e Menu no computador)',
+    !/TELAS_CELULAR|LAYOUTS_PAINEL|MODELOS_LATERAL/.test(aj) && /'Estilo do aplicativo'/.test(aj) && /<EscolherEstilo \/>/.test(aj) && /'Cores do app'/.test(aj))
   trava('Cores do app: ver e voltar à cor padrão do modelo', />Ver a cor padrão</.test(aj) && />Voltar à cor padrão</.test(aj) && /Cor padrão do modelo \$\{modelo\.nome\}/.test(aj)
     && /cfg\.tema \|\| padrao\)/.test(ler('src/telas/banco/Banco.tsx')))
 }
@@ -2045,8 +2045,8 @@ await import('../src/chamada/trava.mjs')
 {
   const app = ler('src/App.tsx'), me = ler('src/telas/MesaEditavel.tsx'), pa = ler('src/telas/inicio/Palco.tsx'), lay = ler('src/lib/layoutInicio.ts'), ini = ler('src/telas/inicio/Inicio.tsx')
   trava('Páginas 2 e 3: quatro layouts, Palco é o padrão e Cartões continua', ['palco', 'mural', 'indice', 'cartoes'].every((l) => lay.includes(`{ id: '${l}', nome:`)) && /LAYOUT_PAGINAS_PADRAO: LayoutPaginas = 'palco'/.test(lay))
-  trava('Páginas 2 e 3: abrem na tela toda, e o menu traz as barras', /naPagina23 && layoutPaginas !== 'cartoes' && !barrasNoInicio/.test(app) && /onClick=\{quadro\.menu\}/.test(pa) && /!quadro\.comBarras && quadro\.sino/.test(pa))
-  trava('Páginas 1 a 3: dá para trocar de página com as barras escondidas', /<NavPaginas pagina=\{1\}/.test(ini) && /<NavPaginas pagina=\{pagina\}/.test(pa))
+  trava('Páginas 2 e 3: abrem na tela toda, e o menu traz as barras', /naPagina23 && layoutPaginas !== 'cartoes' && !barrasNoInicio/.test(app) && /menu=\{quadro\.menu\}/.test(pa) && /onClick=\{menu\}/.test(ler('src/telas/inicio/Barra.tsx')) && /!quadro\.comBarras && quadro\.sino/.test(pa))
+  trava('Páginas 1 a 3: dá para trocar de página com as barras escondidas', /<BarraDaCena pagina=\{1\}/.test(ini) && /<BarraDaCena pagina=\{pagina\}/.test(pa) && /!comBarras && \(f \? <div className="ini-seq">\{f\.paginas\}<\/div> : <NavPaginas pagina=\{pagina\}/.test(ler('src/telas/inicio/Barra.tsx')))
   trava('Páginas 2 e 3: botão Layout à vista na cena e nos Cartões', /<BotaoLayoutPaginas layout=\{quadro\.layout\}/.test(pa) && /palco \? <BotaoLayoutPaginas/.test(ler('src/telas/Painel.tsx')))
   trava('Páginas 2 e 3: a cena usa os blocos da pessoa, na ordem e com a cor dela', /blocos=\{COLS\.flatMap\(\(c\) => colunas\[c\]\.filter\(mostra\)\)/.test(me) && /estilo: cor \? corEstilo\(id\)/.test(me))
   const m = await import('data:text/javascript,' + encodeURIComponent(stripTypeScriptTypes(ler('src/telas/inicio/cenaPalco.ts'))))
@@ -2383,7 +2383,7 @@ await import('../src/chamada/trava.mjs')
     && /<span>Voltar<\/span>/.test(topo) && /onClick=\{sair\}[^\n]*<span>Sair<\/span>/.test(topo) && /backdrop-filter: none/.test(css))
   trava('Dado público: a análise é um botão só no topo e os cartões não repetem "Abrir em tela cheia"',
     !/ai-faixa|Análise do time deste dado/.test(an + dt + rf) && !/Abrir em tela cheia/.test(dt + rf) && (an.match(/'Veja a análise do time'/g) ?? []).length === 1
-    && (rf.match(/<NoTopo><BotoesAnalise /g) ?? []).length === 2 && /className="ai-veu cheia"/.test(an) && /vaiSair\(\); ir\('#painel'\)/.test(an))
+    && (rf.match(/<NoTopo><BotoesAnalise /g) ?? []).length === 2 && /className=\{'ai-veu cheia'/.test(an) && /vaiSair\(\); ir\('#painel'\)/.test(an))
 }
 // Dono 22/12: "daria para comprar 92 ambulância do SAMU, e o gasto com profissional para manter isso e toda logística?
 // ... pensando sempre na economia e não em mais despesas" e "isso é em todas as comparações do Nosso Time onde tiver".
@@ -2679,8 +2679,8 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
   const pf = ler('src/telas/PenteFino.tsx'), cp = pf.slice(pf.indexOf('/* ---------- O pente em cena'), pf.indexOf('function Portao(')), ly = ler('src/lib/layoutInicio.ts'), css = ler('src/telas/pente-fino.css')
   const m = await import('data:text/javascript,' + encodeURIComponent(['cenaPalco', 'fitas', 'cenaDados'].map((f) => stripTypeScriptTypes(ler(`src/telas/inicio/${f}.ts`)).replace(/^import .*$/gm, '')).join('\n')))
   trava('Pente-fino: abre no pente, com quatro layouts, e o Painel de antes continua inteiro', /LAYOUT_PENTE_PADRAO: LayoutPente = 'pente'/.test(ly) && ['pente', 'historia', 'numeros', 'pagina'].every((l) => new RegExp(`LAYOUTS_PENTE[\\s\\S]*id: '${l}'`).test(ly))
-    && /\{!cena && <main className="pf-pagina">/.test(pf) && ['<Capa ', '<Mesa ', '<ForaDaCurva ', '<Absurdos '].every((t) => pf.includes(t)) && /Voltar ao resumo/.test(pf) && /onClick=\{abrirPainel\}/.test(cp))
-  trava('Pente-fino: o botão Layout fica sempre no trilho, e o celular não muda', /\{!noCel && <span className="pf-tr-layout"><EscolherLayout atual=\{layout\}/.test(pf) && /const cena = layout !== 'pagina' && !noCel/.test(pf))
+    && /\{!cena && <main className="pf-pagina">/.test(pf) && ['<Capa ', '<Mesa ', '<ForaDaCurva ', '<Absurdos '].every((t) => pf.includes(t)) && /Voltar ao resumo/.test(pf) && /onClick=\{\(\) => abrirPainel\(/.test(cp))
+  trava('Pente-fino: o botão Layout fica sempre no trilho, e o celular não muda', /\{!noCel && <span className="pf-tr-layout"><EscolherLayout tela="pente" atual=\{layout\}/.test(pf) && /const cena = layout !== 'pagina' && !noCel/.test(pf))
   trava('Pente-fino em cena: Contratado e Pago não se somam', /Os dois não se somam/.test(cp) && !/contratado\.valor\s*\+|pago\.valor\s*\+/.test(cp))
   trava('Pente-fino em cena: mesmos casos do Painel (piso dos pequenos, curva maiores, absurdos fortes) e o caso abre na mesma gaveta', /x\.v >= piso/.test(cp) && /grupoDaCurva\(c\) === 'maiores'/.test(cp) && /a\.nivel !== 'atencao'/.test(cp) && /const grupoDe = grupoDaCurva/.test(pf) && /<Gaveta /.test(cp) && ['<Dossie ', '<CasoCurva ', '<CasoAbsurdo '].every((t) => cp.includes(t)))
   trava('Pente-fino: em telão o trilho inteiro cabe na altura', /@media \(min-width: 2200px\) \{ \.pf-tela \{ --pf-r: 1\.3; \} \}/.test(css) && /\.pf-tela \.pf-trilho \{ height: calc\(100dvh \/ var\(--pf-z\) \/ var\(--pf-r\)\); \}/.test(css))
@@ -2704,7 +2704,7 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
 {
   const ly = ler('src/lib/layoutInicio.ts'), av = ler('src/telas/inicio/ApresViva.tsx'), tres = { reuniao: ler('src/telas/CentralReuniao.tsx'), tecnicos: ler('src/telas/Apresentacao.tsx'), pente: ler('src/telas/PenteFino.tsx') }
   trava('Apresentações: a de sempre continua sendo o padrão, com mais três layouts à escolha', /LAYOUT_APRES_PADRAO: LayoutApres = 'padrao'/.test(ly) && ['padrao', 'caminho', 'parede', 'manchete'].every((l) => new RegExp(`LAYOUTS_APRES[\\s\\S]*id: '${l}'`).test(ly)) && /cel \|\| l === 'padrao' \? null : l/.test(av))
-  trava('Apresentações: as três têm o botão Layout e "Fazer diferente", na de sempre e em cena', Object.entries(tres).every(([t, x]) => new RegExp(`<BotaoLayoutApres /><FazerDiferente tipo="${t}"`).test(x) && new RegExp(`<ApresViva vista=\\{vista\\} tipo="${t}"`).test(x)) && /<BotaoLayoutApres \/><FazerDiferente tipo=\{tipo\}/.test(av) && /<CabeNaTela /.test(av))
+  trava('Apresentações: as três têm o botão Layout e "Fazer diferente", na de sempre e em cena', Object.entries(tres).every(([t, x]) => new RegExp(`<BotaoLayoutApres /><FazerDiferente tipo="${t}"`).test(x) && new RegExp(`<ApresViva vista=\\{vista\\} tipo="${t}"`).test(x)) && /<BotaoLayoutApres \/>\{controles \?\? <><FazerDiferente tipo=\{tipo\}/.test(av) && /<CabeNaTela /.test(av))
   const m = await import('data:text/javascript,' + encodeURIComponent(['cenaPalco', 'fitas', 'cenaDados', 'cenaApres'].map((f) => stripTypeScriptTypes(ler(`src/telas/inicio/${f}.ts`)).replace(/^import .*$/gm, '')).join('\n')))
   const dentro = (p, W, H) => p.x >= -1 && p.x + p.w <= W + 1 && p.y >= 0 && p.y + p.h <= H + 1, bate = (a, b) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 1 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 1
   let ok = true
@@ -2720,7 +2720,59 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
   const ly = ler('src/lib/layoutInicio.ts'), g = ler('src/telas/Gestao.tsx'), cm = ler('src/telas/inicio/CenaMetas.tsx')
   trava('Central: a régua de sempre continua sendo o padrão das metas, e os outros layouts são opção', /LAYOUT_CENTRAL_PADRAO: LayoutCentral = 'regua'/.test(ly) && ['regua', 'nascente', 'historia', 'numeros'].every((l) => new RegExp(`LAYOUTS_CENTRAL[\\s\\S]*id: '${l}'`).test(ly))
     && /cel \|\| l === 'regua' \? null : l/.test(cm) && /: vistaMetas && lista\.length \? <CenaMetas [^\n]*\n\s*: <CentralMetas metas=\{lista\}/.test(g))
-  trava('Central em cena: mesmas metas, mesma ordem, e o toque entra na meta', /ordenarMetas\(metas\)\.map/.test(cm) && /agir=\{\(i\) => abrir\(i\.k\)\}/.test(cm) && /naLista && <BotaoLayoutCentral \/>/.test(g) && /:not\(:where\(:has\(\.gv-cena\)\)\)/.test(ler('src/telas/inicio/inicio.css')))
+  trava('Central em cena: mesmas metas, mesma ordem, e o toque entra na meta', /ordenarMetas\(metas\)\.map/.test(cm) && /agir=\{\(i\) => abrir\(i\.k\)\}/.test(cm) && /<\/nav>\s*(?:\{\/\*[^\n]*\*\/\}\s*)?<BotaoLayoutCentral \/>/.test(g) && /:not\(:where\(:has\(\.gv-cena\)\)\)/.test(ler('src/telas/inicio/inicio.css')))
+}
+
+// dono 24/12 9h20 a 9h48: quatro estilos no app inteiro ("quando você estiver num estilo escolhido, você só vê aquele"), que ficam até a pessoa trocar
+// ("só sai quando eu apertar lá para sair"), com tudo o que o Cockpit tem ("eu não pedi para tirar o que tinha"), em todas as telas e funções.
+{
+  const es = ler('src/lib/estilo.ts'), ini = ler('src/telas/inicio/Inicio.tsx'), mesa = ler('src/telas/MesaEditavel.tsx')
+  const bloco = (nome) => { const i = es.indexOf('export const ' + nome); return es.slice(es.indexOf('{', es.indexOf('=', i)), es.indexOf('\n}', i) + 2) }
+  const ld = tentar(() => new Function('return (' + bloco('LAYOUTS_DO_ESTILO') + ')')()) ?? {}
+  trava('Estilos: são quatro, cada um cobre as seis telas, e o Cockpit usa só as telas de sempre', Object.keys(ld).join() === 'cockpit,nascente,historia,numeros' && Object.values(ld).every((l) => ['inicio', 'paginas', 'dados', 'pente', 'apres', 'central'].every((k) => l[k]))
+    && JSON.stringify(ld.cockpit) === JSON.stringify({ inicio: 'cartoes', paginas: 'cartoes', dados: 'pagina', pente: 'pagina', apres: 'padrao', central: 'regua' }))
+  trava('Estilos: sem mistura, nenhum estilo novo cai numa tela do Cockpit', ['nascente', 'historia', 'numeros'].every((e) => ld[e] && Object.keys(ld.cockpit).every((k) => ld[e][k] !== ld.cockpit[k])))
+  trava('Estilos: o escolhido fica guardado no aparelho e na conta, e volta sozinho ao abrir', /localStorage\.setItem\(CHAVE, e\)/.test(es) && /mudarPainel\(\(c\) => \(\{ \.\.\.c, estilo:/.test(es) && /abrirNoEstilo\(\)/.test(ler('src/main.tsx')) && /dispositivoAgora\(\) !== 'celular'\) usar\(/.test(es))
+  trava('Estilos: no computador o botão Layout troca o app inteiro, igual em toda tela', /escolherEstilo\(/.test(ini) && ['src/telas/PenteFino.tsx', 'src/telas/inicio/CenaDados.tsx', 'src/telas/inicio/CenaMetas.tsx', 'src/telas/inicio/ApresViva.tsx', 'src/telas/inicio/Palco.tsx'].every((f) => /<EscolherLayout tela="/.test(ler(f))))
+  trava('Estilos: as funções do painel (criar, banco, adicionar, lixeira, alertas, páginas) existem também nos estilos novos', /<BarraDaCena pagina=\{1\}/.test(ini) && /<BarraDaCena pagina=\{pagina\}/.test(ler('src/telas/inicio/Palco.tsx')) && /LAYOUTS_DO_ESTILO\[estilo\]\.paginas/.test(mesa))
+  const css = ler('src/estilo-novo.css'), fn = ler('src/estilo-novo-funcoes.css')
+  const regras = (c) => c.replace(/\/\*[\s\S]*?\*\//g, '').replace(/@keyframes[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '').match(/[^{};]+(?=\{)/g) ?? []
+  trava('Estilos: o visual novo das funções nunca toca no Cockpit nem no celular', /@media \(min-width: ?700px\)/.test(fn) && regras(fn).every((s) => /@media|data-estilo=novo|data-cara=(nascente|historia|numeros)/.test(s)))
+  trava('Estilos: alertas, avisos, notificações, janelas, análise e formulários têm a cara de cada estilo', ['.ar-faixa', '.fx-faixa', '.fx-jan', '.toast', '.nt-gaveta', '.ai-', '.apx-', '.gs-janela', '.pf-gaveta', '.nmt-'].every((k) => fn.includes(k)) && ['nascente', 'historia', 'numeros'].every((c) => fn.includes(`data-cara=${c}`)) && /import '\.\/estilo-novo-funcoes\.css'/.test(ler('src/main.tsx')) && css.includes('data-estilo=novo'))
+  trava('Estilos: o fundo das telas cheias é o do estilo, sem a grade do Cockpit', /html\[data-estilo=novo\]:root body \{ background:radial-gradient/.test(fn))
+  trava('Central: Gestão, Acompanho, Reunião, Relatórios, meta e projeto têm cena, com a tela inteira a um toque', ['CentralArvore', 'CentralAcompanho', 'CentralReuniao', 'CentralRelatorios', 'CentralProjeto', 'CentralCaminho'].every((f) => { const x = ler(`src/telas/${f}.tsx`); return /useCenaDaAba\(\)/.test(x) && /<CenaDaCentral /.test(x) && /verTudo/.test(x) }) && /<BotaoLayoutCentral \/><\/header>/.test(ler('src/telas/Plano.tsx')))
+  const an = ler('src/telas/AnaliseIA.tsx'), pf = ler('src/telas/PenteFino.tsx')
+  trava('Análise do time e Reunião com os técnicos abrem no estilo escolhido', /quadrosDaAnalise/.test(an) && /quadrosDaReuniao/.test(an) && /<ApresViva /.test(an))
+  trava('Pente-fino: as sete seções têm cena, também Outras fontes, Salvos e Como funciona', /&& !foco\.n \? aba : null/.test(pf) && ["aba === 'outras'", "aba === 'salvos'", "aba === 'fontes'"].every((k) => pf.includes(`if (${k}) {`)) && ['<OutrasFontes ', '<Salvos ', '<Fontes '].every((k) => pf.includes(k)))
+}
+
+// dono 24/12 9h20 e 9h48: "todos os números que tiver ruim tem que aparecer com a cor, não com cor branca", "mas referente à gestão do chefe: se for
+// governo, do governo, não de outro município; prefeito, a ele; secretários, a eles".
+{
+  const m = await import(raiz + 'src/lib/tomDoNumero.ts').catch(() => null), g = await import(raiz + 'src/lib/daGestao.ts').catch(() => null)
+  const t = (nome, valor, lido) => m?.tomDoNumero({ nome, valor, lido })
+  trava('Número ruim: pendência, meta não batida e limite passado saem na cor de ruim; o que só informa fica neutro', t('Pendências no CAUC', '2') === 'ruim' && t('Pendências no CAUC', '0') !== 'ruim' && t('Obras paralisadas', '7') === 'ruim' && t('Penta', '74,6%') === 'ruim' && t('Vagas ocupadas nos presídios', '121,9%') === 'ruim' && t('Fundeb pago a profissionais da educação', '66,4%') === 'ruim' && t('Escolas', '142') === '' && t('Qualquer', '5', { situacao: 'ruim' }) === 'ruim')
+  const E = { tipo: 'estado', nome: 'Alagoas' }, M = { tipo: 'municipio', nome: 'Maceió' }, f = (x, l) => g?.foraDaGestao(x, l)
+  trava('Número ruim: só acende o que é da gestão de quem vê (Governador, o Estado; Prefeito, a cidade)', f({ nome: 'Arapiraca', coluna: 'Município' }, E) === true && f({ nome: 'Maceió' }, E) === true && f({ nome: 'Escolas da rede municipal' }, E) === true && f({ nome: 'Alagoas' }, E) === false && f({ nome: 'Obras paralisadas' }, E) === false
+    && f({ nome: 'Recife' }, M) === true && f({ nome: 'Brasil' }, M) === true && f({ nome: 'Maceió', secao: 'Entre as capitais' }, M) === false && f({ nome: 'Pajuçara', secao: 'Por bairro' }, M) === false && f({ nome: 'Pendências no CAUC' }, M) === false && f({ nome: 'Recife' }, {}) === false)
+  const ld = ler('src/telas/LeituraDado.tsx'), dt = ler('src/telas/DadosTela.tsx')
+  trava('Número ruim: a regra vale na página do dado, na cena e em "Qual é a sua meta"', /foraDaGestao\(/.test(ld) && /tomDoNumero\(/.test(ld) && /tomDaTela\(n, x\)/.test(dt) && /foraDaGestao\(/.test(dt) && /data-gestao=\{lugar\?\.tipo\}/.test(dt) && /tomDoNumero\(/.test(ler('src/telas/Plano.tsx')) && /html:root \[data-cor=ruim\] \{ color: var\(--alerta\)/.test(ler('src/telas/leitura-dado.css')))
+  const pl = ler('src/telas/Plano.tsx')
+  trava('Quem não escolheu layout vê tudo como sempre foi, a Central inclusive (dono 24/12 10h13)', /ESTILO_PADRAO: Estilo = 'cockpit'/.test(ler('src/lib/estilo.ts')) && /cockpit: \{ inicio: 'cartoes', paginas: 'cartoes', dados: 'pagina', pente: 'pagina', apres: 'padrao', central: 'regua' \}/.test(ler('src/lib/estilo.ts')))
+  trava('Página 1: ao voltar de outra tela a cena recebe os dados (nasce antes deles, na mesma etapa)', /useLayoutEffect\(\(\) => \{\s*const c = criarCena\(/.test(ler('src/telas/inicio/Inicio.tsx')))
+  trava('Qual é a sua meta: mostra "Precisa de você hoje" e, vindo de um dado, já começa com ele', /Precisa de você hoje/.test(pl) && /useResumo\(area\)/.test(pl) && /doDado/.test(pl))
+}
+
+// dono 24/12 9h55: "o cartão tem que entender que já é uma obra", sem "Pôr uma obra" de novo, e "as sugestões têm que entender a obra que você pediu".
+{
+  const { createRequire } = await import('node:module')
+  const pl = ler('src/telas/Plano.tsx'), f = tentar(() => createRequire(import.meta.url)('../functions/plano.js')), agora = Date.now(), prazo = agora + 300 * 864e5
+  const m = { de: 'obra', nome: 'Reforma do Hospital HC', local: 'Trapiche', dinheiro: 12e6 }, fases = [{ titulo: 'Obra', etapas: ['Trocar a parte elétrica', 'Refazer o centro cirúrgico'] }]
+  const texto = f?.montarPrompt('Reforma do Hospital HC', prazo, 'Saúde', 'Campanha de vacinação', m) ?? '', p = f?.limparPlano({ programas: [{ nome: 'Obra', projetos: [{ titulo: 'Reforma geral', fases }, { titulo: 'Transferir pacientes', fases }] }] }, agora, prazo, m)?.programas[0].projetos ?? []
+  trava('Obra na Central: as sugestões recebem a obra (nome, lugar e dinheiro) e são só para ela', /UMA OBRA JÁ DECIDIDA: Reforma do Hospital HC\. Fica em: Trapiche\. Dinheiro previsto: R\$ 12\.000\.000/.test(texto) && /tudo o que você sugerir é para ESTA obra/i.test(texto) && /planos\/\$\{antes\.para\}\/meta/.test(ler('functions/plano.js')))
+  trava('Obra na Central: a própria obra volta como obra, com o nome que o chefe deu, e não vira outro projeto', p[0]?.titulo === m.nome && p[0]?.formato === 'obra' && p[1]?.formato === 'monitoramento')
+  trava('Obra na Central: quem disse que é obra não escolhe de novo, e a sugestão entra no cartão dela', /\{!obra && <button[^\n]*Pôr uma obra/.test(pl) && /juntarSugestoes\(a, deProposta/.test(pl) && /Como vai ser a obra\?/.test(pl) && /Pedir sugestões para esta obra/.test(pl))
+  trava('Meta com número: as sugestões sabem qual é o número, quanto é hoje e aonde precisa chegar', /O número da meta: Homicídios, hoje 15, precisa baixar para 13/.test(f?.montarPrompt('Baixar homicídios', prazo, 'Segurança', '', { de: 'publico', nome: 'Homicídios', u: '', base: 15, meta: 13, sentido: 'descer' }) ?? ''))
 }
 
 // dono 24/12 9h46: "cada um vê o que é seu". O dado dos outros fica na página; aviso, celular e destaque só para o dono do assunto.

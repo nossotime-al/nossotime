@@ -18,6 +18,8 @@ import { JanelaCentral } from './CentralCaminho'
 import { ordenarMetas, type MetaNaTela } from './CentralMetas'
 import { PromessasGestao, type ExtrasPlano } from './Gestao'
 import { usePessoas } from './Responsaveis'
+import type { ItemCena } from './inicio/CenaDados'
+import { CenaDaCentral, useCenaDaAba } from './inicio/CenaMetas'
 
 type Secao = 'metas' | 'projetos' | 'riscos' | 'dinheiro' | 'promessas' | 'decisoes'
 const NOME: Record<Secao, string> = { metas: 'Metas', projetos: 'Projetos', decisoes: 'O que decidir', riscos: 'Riscos', dinheiro: 'Dinheiro', promessas: 'Promessas' }
@@ -30,9 +32,30 @@ const PRONTOS: { t: string; sec: Secao[] }[] = [
   { t: 'Dinheiro dos projetos', sec: ['dinheiro'] }, { t: 'Promessas da gestão', sec: ['promessas'] },
 ]
 
-export function CentralRelatorios({ eu, membros, topo, projs, metas, extras, promessas, nomeOrg, exemplo }: { eu: Membro; membros: Membro[]; topo: boolean; projs: ProjetoG[]; metas: MetaNaTela[]; extras: ExtrasPlano; promessas: Promessa[]; nomeOrg: string; exemplo: boolean }) {
+type Props = { eu: Membro; membros: Membro[]; topo: boolean; projs: ProjetoG[]; metas: MetaNaTela[]; extras: ExtrasPlano; promessas: Promessa[]; nomeOrg: string; exemplo: boolean }
+/** Em cena: o principal de cada parte do relatório, com a cor de quando está ruim. Tocar abre a folha pronta, para baixar ou enviar. */
+export function CentralRelatorios(p: Props) {
+  const { cena, verTudo, volta } = useCenaDaAba(), [inicio, setInicio] = useState(PRONTOS[0])
+  if (!cena) return <>{volta}<Folha key={inicio.t} {...p} inicio={inicio} /></>
+  const agora = Date.now(), { projs, metas, promessas } = p, n = metas.length, bem = metas.filter((x) => x.m.e === 'bom').length, atrasados = projs.filter((x) => situacaoProjeto(x, agora).e === 'pes').length
+  const rs = riscosDe(projs, agora), dec = decisoesDeHoje(projs, agora), orc = projs.reduce((t, x) => t + (x.orc ?? 0), 0), pct = promessas.flatMap((x) => lerPromessa(x, projs).pct ?? []), media = pct.length ? Math.round(pct.reduce((a, b) => a + b, 0) / pct.length) : null
+  const abrir = (r: (typeof PRONTOS)[number]) => { setInicio(r); verTudo() }
+  const item = (k: Secao, nome: string, valor: string, tom: ItemCena['tom'], detalhe: string): ItemCena => ({ k, nome, valor, tom, detalhe, seta: '', acao: 'Ver, baixar ou enviar' })
+  const itens: ItemCena[] = [
+    ...(n ? [item('metas', n === 1 ? 'Meta no prazo' : 'Metas no prazo', `${bem} de ${n}`, bem === n ? 'bom' : bem * 2 >= n ? 'atencao' : 'ruim', fraseMetas(metas.map((x) => x.m)))] : []),
+    ...(projs.length ? [item('projetos', atrasados === 1 ? 'Projeto atrasado' : 'Projetos atrasados', String(atrasados), atrasados ? 'ruim' : 'bom', `De ${projs.length} ${projs.length === 1 ? 'projeto' : 'projetos'}. ${lerObjetivo(projs).feito}% feito no total.`),
+      item('decisoes', 'O que decidir', String(dec.length), dec.length ? 'atencao' : 'bom', dec[0]?.titulo ?? 'Nada pede decisão agora'), item('riscos', 'Riscos abertos', String(rs.length), rs.length ? 'ruim' : 'bom', rs[0]?.x.i.titulo ?? 'Nenhum risco aberto'),
+      item('dinheiro', 'Dinheiro dos projetos', orc ? reais(orc) : '0', '', orc ? 'Orçamento previsto' : 'Nenhum projeto com valor informado')] : []),
+    ...(promessas.length ? [item('promessas', 'Promessas entregues', media == null ? String(promessas.length) : `${media}%`, media == null ? '' : media >= 70 ? 'bom' : media >= 35 ? 'atencao' : 'ruim', `${promessas.length} ${promessas.length === 1 ? 'promessa cadastrada' : 'promessas cadastradas'}`)] : []),
+  ]
+  return <CenaDaCentral vista={cena} itens={itens} chave="relatorios" agir={(i) => abrir({ t: `Relatório: ${NOME[i.k as Secao].toLowerCase()}`, sec: [i.k as Secao] })} vazio="Quando houver metas e projetos, o relatório aparece aqui pronto.">
+    {PRONTOS.map((r) => <button key={r.t} type="button" onClick={() => abrir(r)}>{r.t}</button>)}
+    <button type="button" onClick={verTudo}>Montar o meu relatório</button>
+  </CenaDaCentral>
+}
+function Folha({ eu, membros, topo, projs, metas, extras, promessas, nomeOrg, exemplo, inicio }: Props & { inicio: (typeof PRONTOS)[number] }) {
   const agora = Date.now(), rs = riscosDe(projs, agora), dec = decisoesDeHoje(projs, agora), l = ordenarMetas(metas)
-  const [titulo, setTitulo] = useState(PRONTOS[0].t), [secoes, setSecoes] = useState<Secao[]>(PRONTOS[0].sec), [de, setDe] = useState('')
+  const [titulo, setTitulo] = useState(inicio.t), [secoes, setSecoes] = useState<Secao[]>(inicio.sec), [de, setDe] = useState('')
   const [fazendo, setFazendo] = useState<'pdf' | 'envio' | null>(null), [erro, setErro] = useState(''), [aviso, setAviso] = useState('')
   const [enviando, setEnviando] = useState(false), [prom, setProm] = useState(false)
   const folha = useRef<HTMLDivElement>(null), caixa = useRef<HTMLDivElement>(null), [z, setZ] = useState(0.6)

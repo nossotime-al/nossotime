@@ -4,7 +4,9 @@ import { extenso, maiuscula } from '../../lib/inicio'
 import { escolherLayoutPaginas, LAYOUT_PAGINAS_PADRAO, LAYOUTS_PAGINAS, type LayoutPaginas } from '../../lib/layoutInicio'
 import { AjusteDeEspaco } from '../CartaoPainel'
 import { criarCenaPalco, LARGURA, posesIndice, posesMural, posesPalco, type CenaPalco, type VistaPalco } from './cenaPalco'
-import { EscolherLayout, MINI, NavPaginas } from './Inicio'
+import { BarraDaCena, BotoesDoPainel } from './Barra'
+import { useFerramentas } from './ferramentas'
+import { EscolherLayout, MINI } from './Inicio'
 import './inicio.css'
 import './palco.css'
 
@@ -13,17 +15,14 @@ import './palco.css'
  * Os blocos são os mesmos que a pessoa pôs na página, vivos e na mesma ordem. Palco (padrão), Mural e Índice só mudam o lugar
  * de cada um; em Cartões ela arruma, muda a cor e tira, como antes. A página não rola.
  */
-export type QuadroPalco = { layout: LayoutPaginas; comBarras: boolean; menu: () => void; sino: ReactNode }
+export type QuadroPalco = { layout: LayoutPaginas; comBarras: boolean; menu: () => void; sino: ReactNode; /** página 1: o botão Layout dela */ botaoLayout?: ReactNode; /** página 1: aberto por cima da Estrada, da Origem ou do Um por vez */ voltar?: () => void }
 type Bloco = { id: string; titulo: string; no: ReactNode; estilo?: CSSProperties; /** cor da fita, quando a pessoa escolheu a cor do bloco */ cor?: string }
 
 const MINI_PAGINAS: Record<LayoutPaginas, ReactNode> = {
-  palco: <><path d="M53 8L22 62M55 8L86 62" className="l" /><path d="M54 8V62" className="z g" /><path d="M6 22L26 26V44L6 50ZM102 22L82 26V44L102 50Z" className="tc" /><rect x="32" y="13" width="44" height="38" rx="5" className="cc" /></>,
-  mural: <><path d="M0 18H108M0 34H108M0 50H108" className="z m" />{[[7, 9, 28, 20], [7, 34, 28, 22], [40, 9, 28, 30], [40, 44, 28, 12], [73, 9, 28, 14], [73, 28, 28, 28]].map(([x, y, w, h]) => <rect key={x + '-' + y} x={x} y={y} width={w} height={h} rx="4" className="cc" />)}</>,
-  indice: <><path d="M36 31H62" className="z g" /><path d="M32 16C50 16 48 28 62 28M34 47C50 47 48 36 62 36" className="z" /><rect x="8" y="12" width="22" height="6" rx="3" className="tc" /><rect x="8" y="27" width="30" height="8" rx="3" className="rc" /><rect x="8" y="44" width="24" height="6" rx="3" className="tc" /><rect x="60" y="9" width="40" height="46" rx="5" className="cc" /></>,
-  cartoes: MINI.cartoes,
+  palco: MINI.palco, mural: MINI.mural, indice: MINI.indice, cartoes: MINI.cartoes,
 }
 export function BotaoLayoutPaginas({ layout }: { layout: LayoutPaginas }) {
-  return <EscolherLayout atual={layout} padrao={LAYOUT_PAGINAS_PADRAO} opcoes={LAYOUTS_PAGINAS} mini={MINI_PAGINAS} escolher={escolherLayoutPaginas} />
+  return <EscolherLayout tela="paginas" atual={layout} padrao={LAYOUT_PAGINAS_PADRAO} opcoes={LAYOUTS_PAGINAS} mini={MINI_PAGINAS} escolher={escolherLayoutPaginas} />
 }
 
 /** Altura natural do cartão, sem o aperto de agora (mede e devolve na mesma hora, nada pisca). */
@@ -37,13 +36,14 @@ function natural(el: HTMLElement) {
 }
 /** em que bloco a pessoa estava em cada página: ao voltar, continua nele */
 const ondeEstava: Record<number, string> = {}
+export const focarNoBloco = (pagina: number, id: string) => { ondeEstava[pagina] = id }
 
-export function Palco({ quadro, pagina, blocos, outros, trazer, adicionar, ir }: {
+export function Palco({ quadro, pagina, blocos, outros, trazer, ir }: {
   quadro: QuadroPalco; pagina: number; blocos: Bloco[]
   /** blocos que estão nas outras páginas e podem vir para esta */ outros: { id: string; titulo: string; pagina: number }[]
-  trazer: (id: string) => void; adicionar: () => void; ir: (h: string) => void
+  trazer: (id: string) => void; ir: (h: string) => void
 }) {
-  const vista = (quadro.layout === 'cartoes' ? 'palco' : quadro.layout) as VistaPalco
+  const vista = (quadro.layout === 'cartoes' ? 'palco' : quadro.layout) as VistaPalco, f = useFerramentas()
   const raiz = useRef<HTMLDivElement>(null), cena = useRef<CenaPalco | null>(null)
   const [tam, setTam] = useState({ w: innerWidth, alto: innerHeight })
   const [alturas, setAlturas] = useState<Record<string, number>>({})
@@ -80,7 +80,9 @@ export function Palco({ quadro, pagina, blocos, outros, trazer, adicionar, ir }:
     return () => { mo.disconnect(); cancelAnimationFrame(f); clearTimeout(t) }
   }, [ids])
 
-  const vivos = useMemo(() => blocos.filter((b) => alturas[b.id] > 0), [ids, alturas])
+  // Números: "Ver grande" deixa só aquele bloco, no mesmo estilo, até a pessoa voltar para todos
+  const [so, setSo] = useState('')
+  const vivos = useMemo(() => { const l = blocos.filter((b) => alturas[b.id] > 0), um = vista === 'mural' ? l.filter((b) => b.id === so) : []; return um.length ? um : l }, [ids, alturas, so, vista])
   // sem escolha da pessoa, abre no primeiro bloco com algo a mostrar (um "nada por aqui" é baixinho)
   const achado = vivos.findIndex((b) => b.id === focoId), cheio = vivos.findIndex((b) => alturas[b.id] > 150)
   const foco = achado >= 0 ? achado : Math.max(0, cheio), atual = vivos[foco]
@@ -121,14 +123,13 @@ export function Palco({ quadro, pagina, blocos, outros, trazer, adicionar, ir }:
         <canvas className="ini-brilho" aria-hidden="true" /><canvas className="ini-fitas" aria-hidden="true" /><canvas className="ini-luz" aria-hidden="true" />
         <i className="ini-cor ini-cor-a" aria-hidden="true" />
         {vivos.map((b, i) => <i key={b.id} data-corfita={b.id} className={'ini-cor pal-c' + (i % 4)} style={b.cor ? { color: b.cor } : undefined} aria-hidden="true" />)}
-        <header className="ini-cab"><h1>Página {pagina}</h1>{frase && <p>{frase}</p>}</header>
-        <div className="ini-botoes">
-          {!quadro.comBarras && <NavPaginas pagina={pagina} ir={ir} />}
-          <button type="button" className="ini-bt" onClick={adicionar}><Icone n="mais" t={19} />Adicionar</button>
-          <BotaoLayoutPaginas layout={quadro.layout} />
-          {!quadro.comBarras && quadro.sino}
-          <button type="button" className="ini-bt so-icone" onClick={quadro.menu} aria-label={quadro.comBarras ? 'Esconder as barras' : 'Mostrar as barras e as outras páginas'} title={quadro.comBarras ? 'Esconder as barras' : 'Mostrar as barras e as outras páginas'}><Icone n={quadro.comBarras ? 'tela-cheia' : 'menu'} t={20} /></button>
-        </div>
+        <header className="ini-cab"><h1>Página {pagina}</h1>{frase && <p>{frase}</p>}{f?.sairDoFoco && <button type="button" className="ini-pede" onClick={f.sairDoFoco}>Foco ligado: só o que pede ação. Sair do foco</button>}</header>
+        <BarraDaCena pagina={pagina} comBarras={quadro.comBarras} sino={!quadro.comBarras && quadro.sino} menu={quadro.menu} ir={ir}>
+          {quadro.voltar && <button type="button" className="ini-bt cheio" onClick={quadro.voltar}><Icone n="voltar" t={19} /><span>Voltar</span></button>}
+          {vista === 'mural' && so && n === 1 && <button type="button" className="ini-bt cheio" onClick={() => setSo('')}><Icone n="voltar" t={19} /><span>Ver todos</span></button>}
+          <BotoesDoPainel />
+          {quadro.botaoLayout ?? <BotaoLayoutPaginas layout={quadro.layout} />}
+        </BarraDaCena>
         {vista === 'indice' && n > 0 && <ol className="pal-nomes" style={{ top: area.topo, height: area.piso - area.topo, '--fn': `${Math.min(34, Math.max(17, ((area.piso - area.topo) / u / n) * 0.52))}px` } as CSSProperties}>
           {vivos.map((b, i) => <li key={b.id}><button type="button" data-nome={b.id} title={b.titulo} className={i === foco ? 'on' : ''} aria-current={i === foco || undefined} onClick={() => focar(b.id)}><span>{b.titulo}</span></button></li>)}
         </ol>}
@@ -136,7 +137,7 @@ export function Palco({ quadro, pagina, blocos, outros, trazer, adicionar, ir }:
           <h2>Esta página ainda está livre.</h2>
           <p>{outros.length ? 'Escolha o que quer ver aqui. O bloco sai da página onde está e vem para esta.' : 'Adicione um bloco para começar.'}</p>
           <div>{[...outros].sort((a, b) => Number(a.id.startsWith('topo-')) - Number(b.id.startsWith('topo-'))).slice(0, 10).map((o) => <button key={o.id} type="button" className="ini-bt forte" onClick={() => trazer(o.id)}>{o.titulo}</button>)}</div>
-          <button type="button" className="ini-bt forte cheio" onClick={adicionar}><Icone n="mais" t={20} />Adicionar outro bloco</button>
+          <button type="button" className="ini-bt forte cheio" onClick={f?.adicionar}><Icone n="mais" t={20} />Adicionar outro bloco</button>
         </div>}
         {vista !== 'mural' && n > 1 && atual && <footer className="pal-pe">
           <button type="button" className="ini-bt so-icone" aria-label="Bloco anterior" title="Bloco anterior" onClick={() => andar(-1)}><Icone n="voltar" t={20} /></button>
@@ -153,7 +154,8 @@ export function Palco({ quadro, pagina, blocos, outros, trazer, adicionar, ir }:
               {b.no}
               <AjusteDeEspaco />
               {longe && !some && <button type="button" className="pal-traz" aria-label={'Trazer ao centro: ' + b.titulo} title={b.titulo} onClick={() => focar(b.id)} />}
-              {vista === 'mural' && n > 1 && <button type="button" className="pal-amplia" aria-label={'Ver grande: ' + b.titulo} title="Ver grande" onClick={() => { focar(b.id); escolherLayoutPaginas('palco') }}><Icone n="tela-cheia" t={15} /></button>}
+              {vista === 'mural' && n > 1 && <button type="button" className="pal-amplia" aria-label={'Ver grande: ' + b.titulo} title="Ver grande" onClick={() => setSo(b.id)}><Icone n="tela-cheia" t={15} /></button>}
+              {f?.arrumar && !longe && <button type="button" className={'pal-arruma' + (vista === 'mural' && n > 1 ? ' dois' : '')} aria-label={'Arrumar: ' + b.titulo} title="Cor, página, ordem e tirar" onClick={() => f.arrumar!(b.id)}><i style={b.cor ? { background: b.cor } : undefined} /></button>}
             </div>)
         })}
       </div>
