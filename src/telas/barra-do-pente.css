@@ -1,0 +1,77 @@
+/*
+ * A barra do lado do Pente-fino com a cara de cada estilo (dono 24/12 14h58: "seguindo aquele mesmo que eu disse da barra dos
+ * dados públicos, no pente fino se repete a mesma barra"). Mesmos botões, mesma ordem, mesma largura; aqui só muda o desenho,
+ * irmão do de barra-dos-dados.css. O Cockpit e o celular ficam como sempre foram. Cores só pelas variáveis.
+ */
+@media (min-width:721px) {
+  html[data-estilo=novo]:not([data-fone]) .pf-tela .pf-trilho {
+    --b1:var(--acento); --b2:color-mix(in oklch, var(--acento), magenta 38%); --b3:color-mix(in oklch, var(--acento), aquamarine 55%); --b4:color-mix(in srgb, var(--acento) 50%, var(--texto));
+    border:0; gap:0; padding:12px 6px; background:var(--desenho) 0 0 / 100vw 100vh no-repeat, var(--chao);
+    & .pf-tr-secoes { gap:4px; padding-top:0; margin-top:10px; border:0 }
+    & button { position:relative; box-sizing:border-box; border:0; border-radius:0; background:none; box-shadow:none; color:var(--texto); font-size:11.5px; font-weight:650; line-height:1.12; transition:none }
+    & button :is(.pf-tr-n, span) { font-size:inherit; letter-spacing:-.02em } & .pf-tr-b.on { font-weight:800 } & .pf-tr-b.on::before { content:none } & .pf-tr-secoes { min-width:0; grid-template-columns:minmax(0, 1fr) } & .pf-tr-b.on .pf-tr-ic { color:inherit }
+    & button:hover { background:none; color:var(--texto); text-decoration:underline; text-underline-offset:3px } & button:focus-visible { outline:3px solid var(--texto); outline-offset:-3px }
+    & .pf-tr-ponto { box-shadow:0 0 0 2px var(--chao) }
+  }
+  /* a cena fica sobre o fundo do app, sem emenda entre a barra e ela */
+  html[data-estilo=novo]:not([data-fone]) .pf-tela:has(> .pf-em-cena) { background:var(--desenho) 0 0 / 100vw 100vh no-repeat, var(--chao); & .pf-em-cena .cd.ini { background:none } & .pf-trilho { background:none } }
+
+  /* Nascente: a linha do horizonte em pé, e o feixe sai do nome escolhido */
+  html[data-cara=nascente]:not([data-fone]) .pf-tela .pf-trilho {
+    &::after { content:''; position:absolute; top:0; bottom:0; right:0; width:4px; background:linear-gradient(transparent, var(--b1) 20%, var(--b4) 50%, var(--b3) 80%, transparent); box-shadow:0 0 18px color-mix(in srgb, var(--acento) 55%, transparent) }
+    & .pf-tr-b.on::before { content:''; position:absolute; left:4px; right:-6px; top:auto; bottom:0; width:auto; height:5px; border-radius:4px; background:linear-gradient(90deg, transparent, var(--b1) 40%, var(--b4)); box-shadow:0 0 14px color-mix(in srgb, var(--acento) 70%, transparent) }
+  }
+  /* História: estações na linha do tempo, de cima para baixo */
+  html[data-cara=historia]:not([data-fone]) .pf-tela .pf-trilho { padding-inline:0;
+    &::before { content:''; position:absolute; left:11px; top:0; bottom:0; width:6px; background:var(--b1); box-shadow:0 0 16px color-mix(in srgb, var(--acento) 60%, transparent) }
+    & button { align-items:flex-start; padding-left:29px; padding-right:2px; text-align:left } & button::after { content:''; position:absolute; left:5px; top:50%; width:18px; height:18px; margin-top:-9px; box-sizing:border-box; border:5px solid var(--b1); border-radius:50%; background:var(--texto) }
+    & .pf-tr-apres { padding-left:28px; padding-right:0; font-size:11px; letter-spacing:-.03em } & .pf-tr-b.on::after { left:1px; width:26px; height:26px; margin-top:-13px; border-width:4px; border-color:var(--texto); background:var(--b1) }
+  }
+  /* Números: só letra, sublinhada pelas linhas do estilo */
+  html[data-cara=numeros]:not([data-fone]) .pf-tela .pf-trilho { padding-inline:0;
+    & button { align-items:flex-start; padding:0 2px 0 12px; font-size:14px; letter-spacing:-.02em; text-align:left } & :is(.pf-tr-secoes, .pf-tr-layout, .pf-tr-apres) .pf-tr-ic > svg, & .ini-bt-layout > .ic { display:none }
+    & .pf-tr-ic { position:static } & .pf-tr-ponto { top:14px; right:auto; left:12px }
+    & .pf-tr-b.on { font-size:17px } & .pf-tr-b.on::before { content:''; position:absolute; left:0; right:0; top:auto; bottom:0; width:auto; height:14px; border-radius:0; background:linear-gradient(var(--b4), var(--b4)) 0 0 / 100% 4px no-repeat, linear-gradient(var(--b3), var(--b3)) 0 5px / 72% 4px no-repeat, linear-gradient(var(--b2), var(--b2)) 0 10px / 46% 4px no-repeat }
+  }
+  /* Origem: caixas ligadas por uma fita */
+  html[data-cara=origem]:not([data-fone]) .pf-tela .pf-trilho {
+    & .pf-tr-secoes { gap:12px; margin-top:12px } & button { min-height:54px; padding:5px 0; border-radius:12px; background:var(--en-vidro); box-shadow:inset 0 0 0 2.5px var(--en-borda) }
+    & :is(.pf-tr-secoes button, .pf-tr-apres)::after { content:''; position:absolute; left:50%; bottom:100%; width:8px; height:12px; margin-left:-4px; background:var(--b1) } & .pf-tr-apres { margin-top:12px } & .pf-tr-apres::after { background:var(--b3) }
+    & .pf-tr-b.on { box-shadow:inset 0 0 0 3px var(--b1) } & .pf-tr-b.on::before { content:''; position:absolute; left:100%; right:auto; top:50%; bottom:auto; width:10px; height:8px; margin-top:-4px; border-radius:0; background:var(--b1) }
+  }
+  /* Mural: ladrilhos encaixados de cima até embaixo */
+  html[data-cara=mural]:not([data-fone]) .pf-tela .pf-trilho { gap:4px; padding:6px;
+    & .pf-tr-secoes { flex:7 1 0; min-height:0; margin:0; gap:4px; grid-auto-rows:minmax(0, 1fr) } & > :is(button, .pf-tr-layout) { flex:1 1 0; min-height:0; margin:0 }
+    & button { min-height:0; height:100%; align-items:flex-start; justify-content:space-between; gap:3px; padding:8px 4px 8px 8px; border-radius:4px; text-align:left; background:color-mix(in srgb, var(--b1) 20%, var(--chao)) } & > button { height:auto }
+    & .pf-tr-b:nth-child(even) { background:color-mix(in srgb, var(--b3) 20%, var(--chao)) } & .pf-tr-b:nth-child(3n) { background:color-mix(in srgb, var(--b2) 26%, var(--chao)) } & .pf-tr-b.on { background:var(--acento); color:var(--primario-t) }
+  }
+  /* Órbita: um círculo para cada ação */
+  html[data-cara=orbita]:not([data-fone]) .pf-tela .pf-trilho {
+    & button { min-height:0; gap:4px; padding:3px 0 } & .pf-tr-secoes { gap:3px }
+    & :is(.pf-tr-ic, .pf-volta > svg, .ini-bt-layout > .ic) { box-sizing:border-box; width:42px; height:42px; padding:8px; border:3px solid var(--b1); border-radius:50%; background:var(--chao-2) } & .pf-tr-ic svg { width:100%; height:100% }
+    & :is(.pf-volta > svg, .ini-bt-layout > .ic) { border-color:var(--b4) } & .pf-tr-apres .pf-tr-ic { border-color:var(--b3) } & .pf-tr-b.on .pf-tr-ic { background:var(--b1); color:var(--chao) } & .pf-tr-ponto { top:-2px; right:-2px; width:11px; height:11px }
+  }
+  /* Degraus: cada um avança um pouco mais que o de cima */
+  html[data-cara=degraus]:not([data-fone]) .pf-tela .pf-trilho { gap:3px; padding:0;
+    & .pf-tr-secoes { flex:7 1 0; min-height:0; margin:0; gap:3px; grid-auto-rows:minmax(0, 1fr) } & > :is(button, .pf-tr-layout) { flex:1 1 0; min-height:0; margin:0 }
+    & button { --d:0; --c:var(--b1); height:100%; min-height:0; width:calc(74px + var(--d) * 1.5px); gap:3px; padding:4px 7px 4px 0; border-right:6px solid var(--c); background:color-mix(in srgb, var(--c) 17%, var(--chao)) } & > button { height:auto }
+    & .pf-tr-b:nth-child(1) { --d:1 } & .pf-tr-b:nth-child(2) { --d:2; --c:var(--b2) } & .pf-tr-b:nth-child(3) { --d:3; --c:var(--b3) } & .pf-tr-b:nth-child(4) { --d:4 } & .pf-tr-b:nth-child(5) { --d:5; --c:var(--b2) } & .pf-tr-b:nth-child(6) { --d:6; --c:var(--b3) } & .pf-tr-b:nth-child(7) { --d:7 }
+    & .ini-bt-layout { --d:8; --c:var(--b4) } & > .pf-tr-apres { --d:9; --c:var(--b3) } & .pf-tr-secoes .pf-tr-b.on { background:var(--c); color:var(--primario-t) }
+  }
+
+  /* janela baixa: tudo encolhe junto, para os dez botões caberem sem rolar */
+  @media (max-height:740px) {
+    html[data-estilo=novo]:not([data-fone]) .pf-tela .pf-trilho { padding-block:6px; & .pf-tr-secoes { gap:0; margin-top:4px } & button { min-height:0; height:max(44px, 9.4vh); padding-block:2px; gap:3px; flex-shrink:0 } & .pf-tr-ic svg, & .pf-volta > svg, & .ini-bt-layout > .ic { width:18px; height:18px } }
+    html[data-cara=origem]:not([data-fone]) .pf-tela .pf-trilho { & .pf-tr-secoes { gap:8px; margin-top:8px } & button { height:max(42px, 8.1vh) } & .pf-tr-apres { margin-top:8px } & :is(.pf-tr-secoes button, .pf-tr-apres)::after { height:8px } }
+    html[data-cara=orbita]:not([data-fone]) .pf-tela .pf-trilho { & :is(.pf-tr-ic, .pf-volta > svg, .ini-bt-layout > .ic) { width:32px; height:32px; padding:5px; border-width:2.5px; flex:none } & .pf-tr-ic svg { width:100%; height:100% } & button { gap:2px; justify-content:flex-start; & .pf-tr-n { white-space:nowrap } } & .pf-tr-secoes .pf-tr-b:last-child { letter-spacing:-.04em; font-size:10.5px } }
+    html:is([data-cara=mural], [data-cara=degraus]):not([data-fone]) .pf-tela .pf-trilho { padding-block:0; & .pf-tr-secoes { gap:3px; margin:0 } & button { height:100%; padding-block:4px } & > button { height:auto; flex-shrink:1 } }
+  }
+  /* tablet em pé: a barra tem 76px */
+  @media (max-width:1100px) {
+    html[data-estilo=novo]:not([data-fone]) .pf-tela .pf-trilho { & button { font-size:10.5px } }
+    html[data-cara=historia]:not([data-fone]) .pf-tela { --pf-tw:88px }
+    html[data-cara=numeros]:not([data-fone]) .pf-tela .pf-trilho { & button { padding-left:8px; font-size:12px } & .pf-tr-b.on { font-size:14px } & .pf-tr-ponto { left:8px } }
+    html[data-cara=mural]:not([data-fone]) .pf-tela .pf-trilho { padding-inline:4px; & button { padding-inline:5px 1px } }
+    html[data-cara=degraus]:not([data-fone]) .pf-tela .pf-trilho { & button { width:calc(62px + var(--d) * 1.5px); padding-right:2px } }
+  }
+}

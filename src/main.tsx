@@ -24,6 +24,7 @@ import './cores-nitidas.css'
 import './estilos-oito.css'
 import './cartoes-no-estilo.css'
 import './telas/barra-dos-dados.css'
+import './telas/barra-do-pente.css'
 
 ligarSentinela({ app: 'NT', db, auth, org: () => ORG })
 aplicarAparencia()
