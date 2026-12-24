@@ -279,8 +279,19 @@ export function FaixaVoltaAnalise({ rota, ir }: { rota: string; ir: (h: string) 
   useEffect(() => {
     const atual = lerVolta()
     // saiu para outra tela sem voltar: esquece a volta
-    if (atual && !['novo', 'item', 'fora'].includes(rota)) { esquecerVolta(); setV(null) } else setV(atual)
+    // o Pente-fino é outra tela, com senha: a volta para ele segue junto em qualquer tela, até a pessoa voltar ou fechar
+    if (atual && atual.aba !== 'pente' && !['novo', 'item', 'fora'].includes(rota)) { esquecerVolta(); setV(null) } else setV(atual)
   }, [rota])
+  if (v?.aba === 'pente') return (
+    <div className={'volta-analise' + (['novo', 'item', 'fora'].includes(rota) ? '' : rota === 'sala' ? ' solta na-sala' : ' solta')} role="region" aria-label="Voltar ao pente-fino">
+      <Icone n="busca" t={20} />
+      <span><b>{rota === 'novo' && !v.criado ? 'Este comando vem do Pente-fino.' : 'Você veio do Pente-fino.'}</b><small>{v.nome}</small></span>
+      <div className="volta-analise-bts">
+        <button onClick={() => voltar(ir)}><Icone n="voltar" t={16} />Voltar ao pente-fino</button>
+        <button className="x" aria-label="Fechar" onClick={() => { esquecerVolta(); setV(null) }}><Icone n="fechar" t={16} /></button>
+      </div>
+    </div>
+  )
   if (!v || (rota !== 'novo' && !v.criado)) return null
   // dono 23/12: "tem que ter essa opção de voltar para onde você estava"
   if (v.aba === 'numero') return (

@@ -15,6 +15,7 @@ import { JanelaSenha } from './PedirSenha'
 import { senhaDoPainel, useUsoDoPainel } from '../lib/senhaPainel'
 import { LINK_CHAMADOS, SITE_CAMPO } from '../lib/sites'
 import { abrirFilme, filmeDaVistoria, type VisitaCompleta } from '../lib/filmeVistoria'
+import { indice } from '../lib/notaVistoria'
 import { toque as tocar } from '../lib/toque'
 import { intercalar, separarReunioes, type EstadoSala } from '../lib/sala'
 import { useEspelho } from '../lib/espelho'
@@ -296,7 +297,7 @@ export function Sala({ eu, itens, membros, reunioes, nomeOrg, gabinete, area, ch
       for (const v of ult.values()) {
         const nome = unid[ORG]?.[String(v.unit_id)]; if (!nome) continue
         const r = (v.rooms ?? []).filter((a) => a.situacao)
-        const ind = r.length ? Math.round(((r.filter((a) => a.situacao === 'Regular').length + 2 * r.filter((a) => a.situacao === 'Péssimo').length) / (2 * r.length)) * 100) : v.summary?.pontos
+        const ind = r.length ? Math.round(((r.filter((a) => a.situacao === 'Regular').length + 2 * r.filter((a) => a.situacao === 'Péssimo').length) / (2 * r.length)) * 100) : v.summary ? indice(v) : undefined
         if (ind != null) { const g = pega(nome); g.indiceInsp = ind; g.insp = linVis(v) }
       }
       grupos.push(...m.values())

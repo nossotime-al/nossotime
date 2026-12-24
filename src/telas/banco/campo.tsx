@@ -43,7 +43,7 @@ function Ranking(): Saida {
   const conta = (n: string) => l.filter((v) => notaDe(indice(v)) === n).length
   const abrir = (nota: string) => (conta(nota) ? () => ver('Ranking das unidades', l, { nota }) : undefined)
   return {
-    corpo: <><Nums l={[{ v: conta('Péssima'), r: 'péssimas', c: 'verm', f: abrir('Péssima') }, { v: conta('Regular'), r: 'regulares', c: 'ouro', f: abrir('Regular') }, { v: conta('Boa'), r: 'boas', c: 'verde', f: abrir('Boa') }]} />
+    corpo: <><Nums l={[{ v: conta('Péssima'), r: 'péssimas', c: 'verm', q: 'Pela última vistoria de cada unidade.', l: [], vazio: 'Nenhuma unidade nesta situação.', f: abrir('Péssima') }, { v: conta('Regular'), r: 'regulares', c: 'ouro', q: 'Pela última vistoria de cada unidade.', l: [], vazio: 'Nenhuma unidade nesta situação.', f: abrir('Regular') }, { v: conta('Boa'), r: 'boas', c: 'verde', q: 'Pela última vistoria de cada unidade.', l: [], vazio: 'Nenhuma unidade nesta situação.', f: abrir('Boa') }]} />
       <Lista vazio="Nenhuma vistoria concluída ainda." l={l.map((v) => ({ t: nome(v), s: [orgs.length > 1 ? v.org_nome : '', dataBR(v.inspected_on)].filter(Boolean).join(' · '), d: notaDe(indice(v)), c: corNota(indice(v)), f: () => ver('Ranking das unidades', l, { v }) }))} /></>,
     valor: conta('Péssima'), alerta: conta('Péssima') > 0,
   }
@@ -72,7 +72,7 @@ function Resolver(): Saida {
   const comPessimo = [...new Set(l.map((x) => x.v))]
   const abrir = (v?: VisOrg, amb?: string) => () => ver('O que resolver primeiro', comPessimo, { v, cena: (c) => c.situacao === 'Péssimo' && (!amb || c.ambiente === amb) })
   return {
-    corpo: <><Nums l={[{ v: l.length, r: 'ambientes péssimos', c: 'verm', f: l.length ? abrir() : undefined }, { v: comPessimo.length, r: 'unidades', c: 'ouro', f: l.length ? abrir() : undefined }]} />
+    corpo: <><Nums l={[{ v: l.length, r: 'ambientes péssimos', c: 'verm', q: 'Ambientes péssimos na última vistoria de cada unidade.', f: l.length ? abrir() : undefined }, { v: comPessimo.length, r: 'unidades', c: 'ouro', q: 'Unidades com algum ambiente péssimo.', f: l.length ? abrir() : undefined }]} />
       <Lista vazio="Nenhum ambiente péssimo. Bom sinal." l={l.map(({ v, a }) => ({ t: `${nome(v)} · ${a.name}`, s: [a.categoria_problema, orgs.length > 1 ? v.org_nome : ''].filter(Boolean).join(' · '), d: dataBR(v.inspected_on), c: 'verm', f: abrir(v, a.name) }))} /></>,
     alerta: l.length > 0,
   }
@@ -95,8 +95,9 @@ function Visitadas(): Saida {
   if (!pronto) return { corpo: <Aguarda t="Carregando as vistorias…" /> }
   const m = mesIso()
   const l = feitas.filter((v) => v.inspected_on >= m.de && v.inspected_on <= m.ate)
+  const grupos = (de: (v: VisOrg) => string, nomeDe: (v: VisOrg) => string) => [...new Map(l.map((v) => [de(v), v])).values()].map((v) => { const dela = l.filter((x) => de(x) === de(v)); return { t: nomeDe(v), d: `${dela.length} visita${dela.length > 1 ? 's' : ''}`, c: 'azul', f: () => ver(nomeDe(v), dela) } }).sort((a, b) => a.t.localeCompare(b.t))
   return {
-    corpo: <><Nums l={[{ v: l.length, r: `visitas em ${m.nome}`, c: 'azul', f: l.length ? () => ver(`Visitas em ${m.nome}`, l) : undefined }, { v: new Set(l.map((v) => v.org + v.unit_id)).size, r: 'unidades', c: 'verde' }, { v: new Set(l.map((v) => v.inspector ?? '')).size, r: 'vistoriadores', c: 'ouro' }]} />
+    corpo: <><Nums l={[{ v: l.length, r: `visitas em ${m.nome}`, c: 'azul', f: l.length ? () => ver(`Visitas em ${m.nome}`, l) : undefined }, { v: new Set(l.map((v) => v.org + v.unit_id)).size, r: 'unidades', c: 'verde', q: `Unidades visitadas em ${m.nome}.`, l: grupos((v) => v.org + v.unit_id, nome) }, { v: new Set(l.map((v) => v.inspector ?? '')).size, r: 'vistoriadores', c: 'ouro', q: `Quem fez vistoria em ${m.nome}.`, l: grupos((v) => v.inspector ?? '', (v) => v.inspector || 'Vistoriador') }]} />
       <Lista vazio={`Nenhuma visita em ${m.nome} ainda.`} l={l.map((v) => ({ t: nome(v), s: v.inspector, d: dataBR(v.inspected_on), c: corNota(indice(v)), f: () => ver(`Visitas em ${m.nome}`, l, { v }) }))} /></>,
     valor: l.length,
   }
@@ -104,14 +105,17 @@ function Visitadas(): Saida {
 
 /** Unidades que nunca tiveram vistoria. */
 function Faltam(): Saida {
-  const { us, porUnidade, pronto } = useVistorias()
+  const { us, porUnidade, pronto, ver } = useVistorias()
   const { orgs } = useBanco()
   if (!pronto || !us) return { corpo: <Aguarda t="Carregando as unidades…" /> }
   const ativas = us.filter((u) => !u.arquivada)
   const l = ativas.filter((u) => !porUnidade.has(u.org + '|' + u._id))
+  const linha = (u: (typeof ativas)[number]) => ({ t: u.name ?? 'Unidade', s: [u.district, orgs.length > 1 ? u.org_nome : ''].filter(Boolean).join(' · ') })
+  const semVisita = l.map((u) => ({ ...linha(u), c: 'verm', q: 'Esta unidade está cadastrada e nunca teve uma vistoria concluída.' }))
+  const visitadas = ativas.flatMap((u) => { const vs = porUnidade.get(u.org + '|' + u._id); return vs ? [{ ...linha(u), d: dataBR(vs[0].inspected_on), c: 'verde', f: () => ver(u.name ?? 'Unidade', vs) }] : [] })
   return {
-    corpo: <><Nums l={[{ v: l.length, r: 'nunca vistoriadas', c: l.length ? 'verm' : 'verde' }, { v: `${pct(ativas.length - l.length, ativas.length)}%`, r: 'da rede já visitada', c: 'azul' }]} />
-      <Lista vazio="Todas as unidades já tiveram vistoria." l={l.map((u) => ({ t: u.name ?? 'Unidade', s: [u.district, orgs.length > 1 ? u.org_nome : ''].filter(Boolean).join(' · '), c: 'verm' }))} /></>,
+    corpo: <><Nums l={[{ v: l.length, r: 'nunca vistoriadas', c: l.length ? 'verm' : 'verde', q: 'Unidades que nunca tiveram uma vistoria concluída.', l: semVisita, vazio: 'Todas as unidades já tiveram vistoria.' }, { v: `${pct(ativas.length - l.length, ativas.length)}%`, r: 'da rede já visitada', c: 'azul', q: `${ativas.length - l.length} de ${ativas.length} unidades já tiveram vistoria.`, l: visitadas }]} />
+      <Lista vazio="Todas as unidades já tiveram vistoria." l={semVisita} /></>,
     alerta: l.length > 0,
   }
 }
@@ -162,9 +166,10 @@ function FormsConfigurados(): Saida {
   const m = mesBanco()
   const l = porOrg.flatMap((o) => o.forms.map((f) => { const rs = doForm(f.id).filter((r) => r.org === o.org && r.em >= m.ini && r.em < m.fim); return { o, f, rs, n: rs.length } }))
   const usados = l.filter((x) => x.n > 0).length
+  const linhas = (y: typeof l) => y.map((x) => ({ t: x.f.nome, s: porOrg.length > 1 ? x.o.nome : undefined, d: `${x.n} visita${x.n === 1 ? '' : 's'}`, c: x.n ? 'azul' : 'ouro', q: x.n ? undefined : `Nenhuma visita com este formulário em ${m.nome}.`, f: x.n ? () => verRespostas(x.f.nome, x.rs.map((r) => ({ f: x.f, r }))) : undefined }))
   return {
-    corpo: <><Nums l={[{ v: l.length, r: 'formulários configurados', c: 'azul' }, { v: usados, r: `usados em ${m.nome}`, c: 'verde' }, { v: l.length - usados, r: 'parados no mês', c: l.length - usados ? 'ouro' : 'verde' }]} />
-      <Lista vazio="Nenhum formulário configurado. O Time ADM libera os formulários de cada secretaria." l={l.sort((a, b) => b.n - a.n).map((x) => ({ t: x.f.nome, s: porOrg.length > 1 ? x.o.nome : undefined, d: `${x.n} visita${x.n === 1 ? '' : 's'}`, c: x.n ? 'azul' : 'ouro', f: x.n ? () => verRespostas(x.f.nome, x.rs.map((r) => ({ f: x.f, r }))) : undefined }))} /></>,
+    corpo: <><Nums l={[{ v: l.length, r: 'formulários configurados', c: 'azul', q: 'Formulários liberados no Time ADM para as equipes.', l: linhas(l) }, { v: usados, r: `usados em ${m.nome}`, c: 'verde', q: 'Formulários com pelo menos uma visita no mês.', l: linhas(l.filter((x) => x.n)) }, { v: l.length - usados, r: 'parados no mês', c: l.length - usados ? 'ouro' : 'verde', q: 'Formulários sem nenhuma visita no mês.', l: linhas(l.filter((x) => !x.n)) }]} />
+      <Lista vazio="Nenhum formulário configurado. O Time ADM libera os formulários de cada secretaria." l={linhas([...l].sort((a, b) => b.n - a.n))} /></>,
   }
 }
 
@@ -180,8 +185,8 @@ export function CartaoFormulario({ form }: { form: string }): Saida {
   const ind = indicesDe(x.f, rs), todas = rs.map((r) => ({ f: x.f, r }))
   const comProblema = todas.filter((y) => temProblema(x.f, y.r))
   return {
-    corpo: <><Nums l={[{ v: rs.length, r: `visitas em ${m.nome}`, c: 'azul', f: rs.length ? () => verRespostas(x.f.nome, todas) : undefined }, { v: ruins, r: `com problema (${pct(ruins, rs.length)}%)`, c: ruins ? 'verm' : 'verde', f: ruins ? () => verRespostas(x.f.nome, comProblema) : undefined }, { v: new Set(rs.map((r) => r.por)).size, r: 'técnicos', c: 'ouro' }]} />
-      {rs.length ? <Lista vazio="" l={ind.map((i) => ({ t: i.pergunta.texto, d: i.texto, c: i.ruim ? 'verm' : 'azul' }))} /> : <p className="bk-vazio">Nenhuma visita deste formulário em {m.nome}.</p>}</>,
+    corpo: <><Nums l={[{ v: rs.length, r: `visitas em ${m.nome}`, c: 'azul', f: rs.length ? () => verRespostas(x.f.nome, todas) : undefined }, { v: ruins, r: `com problema (${pct(ruins, rs.length)}%)`, c: ruins ? 'verm' : 'verde', f: ruins ? () => verRespostas(x.f.nome, comProblema) : undefined }, { v: new Set(rs.map((r) => r.por)).size, r: 'técnicos', c: 'ouro', q: `Quem usou este formulário em ${m.nome}.`, l: [...new Map(rs.map((r) => [r.por, r.por_nome ?? 'Técnico']))].map(([id, t]) => { const dele = todas.filter((y) => y.r.por === id); return { t, d: `${dele.length} visita${dele.length > 1 ? 's' : ''}`, c: 'azul', f: () => verRespostas(t, dele) } }) }]} />
+      {rs.length ? <Lista vazio="" l={ind.map((i) => ({ t: i.pergunta.texto, d: i.texto, c: i.ruim ? 'verm' : 'azul', q: `Resposta das equipes em ${rs.length} visita${rs.length > 1 ? 's' : ''} de ${m.nome}.` }))} /> : <p className="bk-vazio">Nenhuma visita deste formulário em {m.nome}.</p>}</>,
     verso: <Lista vazio="Nenhuma visita no mês." l={rs.map((r) => ({ t: r.unidade_nome ?? r.entrada?.endereco ?? r.endereco ?? 'Visita', s: `${r.por_nome ?? 'técnico'}${x.orgs.length > 1 ? ' · ' + r.org_nome : ''}`, d: new Date(r.em).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Maceio' }), c: temProblema(x.f, r) ? 'verm' : 'verde', f: () => verRespostas(x.f.nome, todas, r) }))} />,
     valor: rs.length, alerta: ruins > 0,
   }

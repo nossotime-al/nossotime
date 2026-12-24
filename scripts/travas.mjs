@@ -2023,7 +2023,7 @@ await import('../src/chamada/trava.mjs')
   trava('Dados públicos: a página inteira continua montada por baixo da cena (explicação, cobrança, relatório)', /\{!lista && <><div ref=\{folhaRef\}/.test(dt) && /<div ref=\{quadroRef\} className="dp-conteudo">/.test(dt) && !/\.dp-folha[^{]*\{[^}]*(?:display:none|visibility:hidden)/.test(css))
   trava('Dados públicos: sem número escrito, abre a página como sempre foi', /!escritos \|\| escritos\.length > 0/.test(dt) && /\{lista && !emCena && <PrecisaDeVoce/.test(dt))
   trava('Dados públicos: na lista, "Precisa de você hoje" vem primeiro e os assuntos ficam à vista', /'Precisa de você hoje'/.test(dt) && /className="cd-assuntos"/.test(dt))
-  trava('Dados públicos: Voltar fecha a página aberta por cima antes de sair do dado', /onClick=\{emCena && folha \? fecharFolha : aberto \? aberto\.voltar : voltar\}/.test(dt))
+  trava('Dados públicos: Voltar fecha a página aberta por cima antes de sair do dado', /onClick=\{focado \? \(\) => setEntender\(null\) : emCena && folha \? fecharFolha : aberto \? aberto\.voltar : voltar\}/.test(dt))
   trava('Dados públicos: a cena respeita quem pede menos movimento', /prefers-reduced-motion/.test(css) && /prefers-reduced-motion/.test(ler('src/telas/inicio/fitas.ts')) && /inert=\{coberta\}/.test(cd))
   const m = await import('data:text/javascript,' + encodeURIComponent(['cenaPalco', 'fitas', 'cenaDados'].map((f) => stripTypeScriptTypes(ler(`src/telas/inicio/${f}.ts`)).replace(/^import .*$/gm, '')).join('\n')))
   const V = ['↑18,3 h', '7,4', 'R$ 1.310.000 mi', '9,8%', '1.310.000', '-US$ 319,0 mi', '3º', 'Aguardando coleta']
@@ -2042,7 +2042,7 @@ await import('../src/chamada/trava.mjs')
   ok = true
   for (const [W, H] of [[1366, 768], [1024, 768], [820, 1180], [1440, 810], [1920, 1080], [2560, 1440]]) for (const n of [1, 2, 3, 5, 14, 40]) {
     const alto = H - 60, u = Math.max(0.8, Math.min(W / 1440, alto / 750, 2.4)), a = { W, H: alto, u, topo: 72 * u, piso: alto - 110 * u }, l = Array.from({ length: n }, (_, i) => V[i % V.length])
-    for (const [nome, f] of Object.entries({ origem: m.posesOrigem, mural: m.posesMuralDados, orbita: m.posesOrbita, degraus: m.posesDegraus })) for (const foco of [0, n - 1]) {
+    for (const [nome, f] of Object.entries({ origem: m.posesOrigem, mural: m.posesMuralDados, orbita: m.posesOrbita, degraus: m.posesDegraus, cidade: m.posesCidade, capa: (l, k, a) => m.posesCapa(l, k, a, l.map(() => 'Pessoas na fila de exames')) })) for (const foco of [0, n - 1]) {
       const c = f(l, foco, a), q = c.lugares.map((p) => [p.x, p.y, p.x + p.w, p.y + p.h])
       const ruim = !q.length || c.lugares.filter((p) => p.papel === 'foco' && p.i === foco).length !== 1 || q.some((p) => p[0] < -1 || p[2] > W + 1 || p[1] < a.topo - 6 * u || p[3] > a.piso + 6 * u)
         || c.lugares.some((p) => m.larguraDe(l[p.i]) * p.f > p.w + 1) || q.some((p, i) => q.some((r, j) => j > i && Math.min(p[2], r[2]) - Math.max(p[0], r[0]) > 1 && Math.min(p[3], r[3]) - Math.max(p[1], r[1]) > 1))
@@ -2050,9 +2050,15 @@ await import('../src/chamada/trava.mjs')
       if (ruim) { ok = false; if (process.env.VER) console.log(nome, W, H, n, foco, JSON.stringify(q.map((x) => x.map(Math.round))), a.topo, a.piso) }
     }
   }
-  trava('Origem, Mural, Órbita e Degraus: nenhum número sai da tela nem passa por cima de outro', ok)
+  trava('Origem, Mural, Órbita, Degraus, Cidade e Capa: nenhum número sai da tela nem passa por cima de outro', ok)
   const p = m.peloCaminho([[0, 10], [50, 80], [100, 20]], 4)
   trava('Dados públicos: a fita da História passa pelos valores certos e não inventa pico', [10, 80, 20].every((y) => p.some((q) => Math.abs(q[1] - y) < 0.01)) && p.every((q) => q[1] >= 9.99 && q[1] <= 80.01))
+}
+// Dono 24/12 15h15 e 15h17: "entender e cobrar tem que abrir em tela cheia" e "quando for página inteira, é página inteira"; uma coisa não é a outra.
+{
+  const dt = ler('src/telas/DadosTela.tsx'), css = ler('src/telas/inicio/cena-dados.css'), ld = ler('src/telas/LeituraDado.tsx')
+  trava('Entender e cobrar: abre na tela toda, só o número tocado, com o caminho, a cobrança e a pergunta', /setEntender\(n\.k\)/.test(dt) && /className="dp-folha guarda on entender"/.test(dt) && /<EntenderNumero linha=/.test(dt) && /<section className="ld-foco-x"[^>]*><Explica /.test(ld))
+  trava('Página inteira: ocupa a tela inteira, e não um pedaço ao lado', /\.dp-folha\.guarda \{[^}]*width:100%/.test(css) && /\.dp-folha\.guarda\.on \{ left:0 \}/.test(css) && !/72vw/.test(css) && /setFolha\('1'\)\}>Página inteira</.test(dt) && /setEntender\(null\); setFolha\('1'\) \}\}>[^\n]*Página inteira</.test(dt))
 }
 // Dono 24/12 1h15: páginas 2 e 3 na mesma pegada da Central, com Palco, Mural e Índice, e os Cartões de antes guardados.
 {
@@ -2074,7 +2080,7 @@ await import('../src/chamada/trava.mjs')
   }
   trava('Páginas 2 e 3: nenhum bloco sai da tela nem passa por cima de outro (de 1 a 11 blocos, 4 telas)', ok)
   ok = true
-  for (const [W, H] of [[1366, 768], [1024, 768], [820, 1180], [1920, 1080]]) for (const n of [1, 2, 3, 5, 11]) for (const f of [m.posesOrigemB, m.posesOrbitaB, m.posesDegrausB]) for (const foco of [0, n - 1]) {
+  for (const [W, H] of [[1366, 768], [1024, 768], [820, 1180], [1920, 1080]]) for (const n of [1, 2, 3, 5, 11]) for (const f of [m.posesOrigemB, m.posesOrbitaB, m.posesDegrausB, m.posesCidadeB, m.posesCapaB]) for (const foco of [0, n - 1]) {
     const u = Math.max(0.85, Math.min(W / 1440, H / 810, 2.2)), a = { W, H, u, topo: 100 * u, piso: H - 90 * u }, l = Array.from({ length: n }, (_, i) => ({ id: 'b' + i, h: [92, 612, 255, 1078, 345][i % 5] })), ps = f(l, foco, a)
     const cx = (p, i) => { const h = (p.alt || l[i].h) * p.s, w = m.LARGURA * p.s; return [p.x - w / 2, p.y - h / 2, p.x + w / 2, p.y + h / 2] }, v = ps.map((p, i) => (p.o > 0.05 ? cx(p, i) : null)).filter(Boolean)
     if (ps.length !== n || !(ps[foco].o === 1) || v.some((c) => c[0] < -1 || c[2] > W + 1 || c[1] < a.topo - 2 || c[3] > a.piso + 2) || v.some((p, i) => v.some((q, j) => j > i && Math.min(p[2], q[2]) - Math.max(p[0], q[0]) > 2 && Math.min(p[3], q[3]) - Math.max(p[1], q[1]) > 2))) { ok = false; if (process.env.VER) console.log(f.name, W, H, n, foco, JSON.stringify(v.map((x) => x.map(Math.round)))) }
@@ -2744,9 +2750,9 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
   const es = ler('src/lib/estilo.ts'), ini = ler('src/telas/inicio/Inicio.tsx'), mesa = ler('src/telas/MesaEditavel.tsx')
   const bloco = (nome) => { const i = es.indexOf('export const ' + nome); return es.slice(es.indexOf('{', es.indexOf('=', i)), es.indexOf('\n}', i) + 2) }
   const ld = tentar(() => new Function('return (' + bloco('LAYOUTS_DO_ESTILO') + ')')()) ?? {}
-  trava('Estilos: são oito, cada um cobre as seis telas, e o Cockpit usa só as telas de sempre', Object.keys(ld).join() === 'cockpit,nascente,historia,numeros,origem,mural,orbita,degraus' && Object.values(ld).every((l) => ['inicio', 'paginas', 'dados', 'pente', 'apres', 'central'].every((k) => l[k]))
+  trava('Estilos: são dez, cada um cobre as seis telas, e o Cockpit usa só as telas de sempre', Object.keys(ld).join() === 'cockpit,nascente,historia,numeros,origem,mural,orbita,degraus,cidade,capa' && Object.values(ld).every((l) => ['inicio', 'paginas', 'dados', 'pente', 'apres', 'central'].every((k) => l[k]))
     && JSON.stringify(ld.cockpit) === JSON.stringify({ inicio: 'cartoes', paginas: 'cartoes', dados: 'pagina', pente: 'pagina', apres: 'padrao', central: 'regua' }))
-  trava('Estilos: sem mistura, nenhum estilo novo cai numa tela do Cockpit', ['nascente', 'historia', 'numeros', 'origem', 'mural', 'orbita', 'degraus'].every((e) => ld[e] && Object.keys(ld.cockpit).every((k) => ld[e][k] !== ld.cockpit[k])))
+  trava('Estilos: sem mistura, nenhum estilo novo cai numa tela do Cockpit', ['nascente', 'historia', 'numeros', 'origem', 'mural', 'orbita', 'degraus', 'cidade', 'capa'].every((e) => ld[e] && Object.keys(ld.cockpit).every((k) => ld[e][k] !== ld.cockpit[k])))
   trava('Estilos: o escolhido fica guardado no aparelho e na conta, e volta sozinho ao abrir', /localStorage\.setItem\(CHAVE, e\)/.test(es) && /mudarPainel\(\(c\) => \(\{ \.\.\.c, estilo:/.test(es) && /abrirNoEstilo\(\)/.test(ler('src/main.tsx')) && /dispositivoAgora\(\) !== 'celular'\) usar\(/.test(es))
   trava('Estilos: no computador o botão Layout troca o app inteiro, igual em toda tela', /escolherEstilo\(/.test(ini) && ['src/telas/PenteFino.tsx', 'src/telas/inicio/CenaDados.tsx', 'src/telas/inicio/CenaMetas.tsx', 'src/telas/inicio/ApresViva.tsx', 'src/telas/inicio/Palco.tsx'].every((f) => /<EscolherLayout tela="/.test(ler(f))))
   trava('Estilos: as funções do painel (criar, banco, adicionar, lixeira, alertas, páginas) existem também nos estilos novos', /<BarraDaCena pagina=\{1\}/.test(ini) && /<BarraDaCena pagina=\{pagina\}/.test(ler('src/telas/inicio/Palco.tsx')) && /LAYOUTS_DO_ESTILO\[estilo\]\.paginas/.test(mesa))
@@ -2769,6 +2775,10 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
   const oito = ler('src/estilos-oito.css')
   trava('Estilos: Origem, Mural, Órbita e Degraus têm a cara deles em tudo, só na tela grande, sem pintar o fundo', ['origem', 'mural', 'orbita', 'degraus'].every((c) => ['.ed-dados', '.item', '.abt', '.toast', '.nt-gaveta', '.gs-card', '.cfg-', '.sl ', '.nv', '.fatos', '.pf-portao', '.cm-it', '.ini-janela', '.apx-mini'].every((k) => oito.split('\n').some((x) => x.includes('data-cara=' + c) && x.includes(k)))
     && ['.cd-' + c, '.av-' + c].every((k) => oito.includes(k))) && /import '\.\/estilos-oito\.css'/.test(ler('src/main.tsx')) && /^@media \(min-width:700px\) \{/m.test(oito) && !/--desenho:|\.cenario|\.ini\.ini \{/.test(oito))
+  // dono 24/12 15h01: "crie mais 2 estilos de layouts, eu quero 10 agora"
+  const dez = ler('src/estilos-dez.css'), dezSemNota = dez.replace(/\/\*[\s\S]*?\*\//g, '')
+  trava('Estilos: Cidade e Capa têm a cara deles em tudo, só na tela grande, sem mexer nos outros oito nem pintar o fundo', ['cidade', 'capa'].every((c) => ['.ed-dados', '.item', '.abt', '.toast', '.nt-gaveta', '.gs-card', '.cfg-', '.sl ', '.nv', '.fatos', '.pf-portao', '.cm-it', '.ini-janela', '.apx-mini'].every((k) => dez.split('\n').some((x) => x.includes('data-cara=' + c) && x.includes(k)))
+    && ['.cd-' + c, '.av-' + c].every((k) => dez.includes(k))) && /import '\.\/estilos-dez\.css'/.test(ler('src/main.tsx')) && /^@media \(min-width:700px\) \{/m.test(dez) && !/data-cara=(?:cockpit|nascente|historia|numeros|origem|mural|orbita|degraus)|--desenho:|\.cenario|\.ini\.ini \{|rgba?\(/.test(dezSemNota) && !/#[0-9a-f]{3,8}\b/i.test(dezSemNota.replace(/url\("[^"]*"\)/g, '')))
   trava('Estilos: os que já existiam não mudam de tela quando entra um novo', JSON.stringify([ld.nascente, ld.historia, ld.numeros]) === JSON.stringify([{ inicio: 'estrada', paginas: 'palco', dados: 'nascente', pente: 'pente', apres: 'caminho', central: 'nascente' }, { inicio: 'um', paginas: 'indice', dados: 'historia', pente: 'historia', apres: 'manchete', central: 'historia' }, { inicio: 'origem', paginas: 'mural', dados: 'numeros', pente: 'numeros', apres: 'parede', central: 'numeros' }]))
   trava('Dados públicos: a escolha do dado tem a cara de cada estilo', ['nascente', 'historia', 'numeros'].every((c) => nit.includes(`html[data-cara=${c}] .ed-dados`)) && /ed-d/.test(ler('src/telas/DadosTela.tsx')))
   trava('Estilos: o fundo das telas cheias é o do estilo, sem a grade do Cockpit', /html\[data-estilo=novo\]:root body \{ background:radial-gradient/.test(fn))
@@ -2835,7 +2845,7 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
 {
   const campo = ler('src/telas/banco/campo.tsx'), cartoes = ler('src/telas/banco/cartoes.tsx'), tela = ler('src/telas/CinemaVistoria.tsx')
   trava('Ranking das unidades: péssimas, regulares, boas e o nome abrem as fotos', ['Péssima', 'Regular', 'Boa'].every((n) => campo.includes(`f: abrir('${n}')`)) && /f: \(\) => ver\('Ranking das unidades', l, \{ v \}\)/.test(campo) && (ler('src/App.tsx').match(/<CinemaVistoria \/>/g) ?? []).length === 2)
-  trava('Cartões do Time em Campo ganham as fotos sem mudar de cara', /x\.f && !acesa \? ' bk-calma'/.test(cartoes) && /\.bk-li\.bk-calma \{ opacity:\.55 \}/.test(ler('src/telas/banco/banco.css')) && /button:disabled \{ opacity:\.55/.test(ler('src/estilo.css')))
+  trava('Cartões do Time em Campo ganham as fotos sem mudar de cara', /acesa \|\| \(!x\.f && abrir && x\.id\) \? '' : ' bk-calma'/.test(cartoes) && /\.bk-li\.bk-calma \{ opacity:\.55 \}/.test(ler('src/telas/banco/banco.css')) && /button:disabled \{ opacity:\.55/.test(ler('src/estilo.css')))
   trava('Vistorias abrem dentro do Nosso Time, não no link do Time em Campo', !/timeemcampo\.site/.test(cartoes) && !/timeemcampo\.site/.test(ler('src/telas/InspecaoResumo.tsx')) && !/abrirCampo\('\/#relatorios'\)/.test(campo)
     && ['Fixados', 'Sala', 'Folha'].every((t) => /l\.ver\b/.test(ler(`src/telas/${t}.tsx`))) && !/fora: OP \+ '#painel'/.test(ler('src/telas/Fixados.tsx') + ler('src/telas/Sala.tsx')))
   const fonte = ['src/lib/notaVistoria.ts', 'src/lib/filmeVistoria.ts'].map((f) => stripTypeScriptTypes(ler(f)).replace(/^import [^\n]+\n/gm, '').replace(/^export /gm, '')).join('\n')
@@ -2849,10 +2859,26 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
 // 24/12 11h56 e 13h53 (dono): todo cartão do banco acompanha o layout escolhido, por dentro também; no Cockpit e no celular é o de sempre.
 {
   const css = ler('src/cartoes-no-estilo.css'), corpo = css.replace(/\/\*[\s\S]*?\*\//g, '')
-  trava('Todos os cartões do banco: cada layout com a cara dele, só cores do app, Cockpit de sempre', ['nascente', 'historia', 'numeros', 'origem', 'mural', 'orbita', 'degraus'].every((c) => ['.bk-num', '.bk-li', '.bk-semaf', '.bk-barras', '.bk-anel', '.bk-meta', '.bk-ce-p', '.bk-calor', '.bk-semana', '.bk-relogio', '.bk-destaque', '.bk-fotos', '.bk-botao'].every((x) => corpo.split('\n').some((l) => l.includes(`data-cara=${c}]`) && l.includes(x))))
+  trava('Todos os cartões do banco: cada layout com a cara dele, só cores do app, Cockpit de sempre', ['nascente', 'historia', 'numeros', 'origem', 'mural', 'orbita', 'degraus', 'cidade', 'capa'].every((c) => ['.bk-num', '.bk-li', '.bk-semaf', '.bk-barras', '.bk-anel', '.bk-meta', '.bk-ce-p', '.bk-calor', '.bk-semana', '.bk-relogio', '.bk-destaque', '.bk-fotos', '.bk-botao'].every((x) => corpo.split('\n').some((l) => l.includes(`data-cara=${c}]`) && l.includes(x))))
     && !/data-cara=cockpit|#[0-9a-f]{3,8}\b|rgba?\(/i.test(corpo) && corpo.split('\n').every((l) => !/\{/.test(l) || /^(?:@media|html\[data-(?:estilo=novo|cara=))/.test(l.trim())) && /import '\.\/cartoes-no-estilo\.css'/.test(ler('src/main.tsx'))
     && ['src/telas/banco/Banco.tsx', 'src/telas/TimeEmCampo.tsx', 'src/telas/InspecaoResumo.tsx', 'src/telas/MesaEditavel.tsx'].every((f) => ler(f).includes('no-estilo'))
     && /'bloco bk no-estilo'/.test(ler('src/telas/banco/Banco.tsx')) && /"bloco bk bk-b no-estilo"/.test(ler('src/telas/banco/Banco.tsx')) && /"bloco fx-bloco no-estilo"/.test(ler('src/telas/MesaEditavel.tsx')))
+}
+
+// 24/12 15h05 (dono): "todos os cartões, sem exceções, são clicáveis. Quando tiver números, você clica, saber o que é aquele número" e
+// "poluição zero". 15h12: a lista das vistorias conta de 1 a 20 as péssimas, de 1 a 47 as regulares, e tem busca pelo nome.
+{
+  const abrir = ler('src/telas/banco/Abrir.tsx'), cart = ler('src/telas/banco/cartoes.tsx'), css = ler('src/cartoes-no-estilo.css'), cin = ler('src/telas/CinemaVistoria.tsx')
+  const pecas = ['export function Nums(', 'function Linhas(', 'export function Barras(', 'export function Anel(', 'export function Barra('].map((x) => trecho('src/telas/banco/cartoes.tsx', x, '\n}\n'))
+  trava('Todo cartão abre ao tocar, e todo número, linha, barra e anel diz o que é', pecas.every((x) => /useAbre\(\)|<Toca /.test(x)) && /data-abre/.test(abrir) && /'Escape'/.test(abrir) && /hashchange/.test(abrir)
+    && ['banco/Banco', 'InspecaoResumo', 'TimeOperacao', 'RankingDiretorias'].every((f) => /<CartaoQueAbre/.test(ler(`src/telas/${f}.tsx`))))
+  trava('Cartão limpo: três linhas e "Ver tudo" nos sete estilos, sem mudar o Cockpit nem o celular', /LINHAS_NO_CARTAO = 3\b/.test(ler('src/lib/cartaoLimpo.ts')) && /dataset\.estilo === 'novo' && innerWidth >= 700/.test(ler('src/lib/cartaoLimpo.ts')) && /Ver tudo \(\{l\.length\}\)/.test(cart)
+    && css.split('\n').filter((l) => l.includes(':not(.aberto)')).every((l) => l.trim().startsWith('html[data-estilo=novo]')))
+  const limpo = tentar(() => new Function(stripTypeScriptTypes(ler('src/lib/cartaoLimpo.ts')).replace(/^import [^\n]+\n/gm, '').replace(/^export /gm, '') + '\nreturn { nomeCalmo, nomeNoCartao, semAcento }')())
+  trava('Cartão limpo: o nome da unidade cabe e continua dizendo qual é', !!limpo && limpo.nomeNoCartao('UNIDADE BÁSICA DE SAÚDE VISTA DO MAR') === 'UBS Vista do Mar' && limpo.nomeCalmo('USF SÃO JOSÉ II') === 'USF São José II' && limpo.nomeCalmo('Posto do Centro') === 'Posto do Centro' && limpo.semAcento('JATIÚCA') === 'jatiuca')
+  trava('Fotos da vistoria: a lista conta cada situação do 1 em diante e tem busca pelo nome', /lugar\.get\(f\.chave\)/.test(cin) && /className="cin-busca"/.test(cin) && /semAcento\(/.test(cin))
+  const nota = tentar(() => new Function(stripTypeScriptTypes(ler('src/lib/notaVistoria.ts')).replace(/^import [^\n]+\n/gm, '').replace(/^export /gm, '') + '\nreturn indice')())
+  trava('Índice da vistoria nunca passa de 100', !!nota && nota({ summary: { nivel: 'Péssima', pontos: 417 } }) === 100 && nota({ summary: { nivel: 'Boa', pontos: 130 } }) === 20 && nota({ summary: { pontos: 64 } }) === 64)
 }
 
 // 24/12 11h40 (dono): "Escolho órbita". O celular tem um estilo só, com todas as funções de sempre; a tela grande não muda.
@@ -2872,7 +2898,7 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
 {
   const css = ler('src/telas/barra-dos-dados.css').replace(/\/\*[\s\S]*?\*\//g, ''), dt = ler('src/telas/DadosTela.tsx')
   trava('Barra dos dados públicos: cada layout com a cara dele; Cockpit e celular como sempre', /import '\.\/telas\/barra-dos-dados\.css'/.test(ler('src/main.tsx'))
-    && ['nascente', 'historia', 'numeros', 'origem', 'mural', 'orbita', 'degraus'].every((c) => css.includes(`html[data-cara=${c}]:not([data-fone]) .dp-tela.dp-toda .dp-cab {`)) && !/cockpit|#[0-9a-f]{3,8}\b|rgba?\(/i.test(css)
+    && ['nascente', 'historia', 'numeros', 'origem', 'mural', 'orbita', 'degraus', 'cidade', 'capa'].every((c) => css.includes(`html[data-cara=${c}]:not([data-fone]) .dp-tela.dp-toda .dp-cab {`)) && !/cockpit|#[0-9a-f]{3,8}\b|rgba?\(/i.test(css)
     && css.split('\n').filter((l) => /^  html/.test(l)).every((l) => /data-estilo=novo|data-cara=/.test(l) && l.includes(':not([data-fone])')))
   trava('Barra dos dados públicos: nenhum botão some (análise, reunião, precisa de você, perguntar, atualizar, relatório, central, layout, sair)',
     ['<BotoesAnalise ', 'ld-b-hoje', '<BotaoPerguntar ', 'Atualizar agora', '<BotaoRelatorioTela ', '<LevarParaCentral ', '<BotaoLayoutDados ', 'dp-sair'].every((x) => dt.includes(x)))
@@ -2881,7 +2907,7 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
 {
   const css = ler('src/telas/barra-do-pente.css').replace(/\/\*[\s\S]*?\*\//g, ''), pf = ler('src/telas/PenteFino.tsx')
   trava('Barra do pente-fino: cada layout com a cara dele; Cockpit e celular como sempre', /import '\.\/telas\/barra-do-pente\.css'/.test(ler('src/main.tsx'))
-    && ['nascente', 'historia', 'numeros', 'origem', 'mural', 'orbita', 'degraus'].every((c) => css.includes(`html[data-cara=${c}]:not([data-fone]) .pf-tela .pf-trilho {`)) && !/cockpit|#[0-9a-f]{3,8}\b|rgba?\(/i.test(css)
+    && ['nascente', 'historia', 'numeros', 'origem', 'mural', 'orbita', 'degraus', 'cidade', 'capa'].every((c) => css.includes(`html[data-cara=${c}]:not([data-fone]) .pf-tela .pf-trilho {`)) && !/cockpit|#[0-9a-f]{3,8}\b|rgba?\(/i.test(css)
     && css.split('\n').filter((l) => /^\s+html/.test(l)).every((l) => /data-estilo=novo|data-cara=/.test(l) && l.includes(':not([data-fone])')))
   trava('Barra do pente-fino: nenhum botão some (voltar, seções, layout, apresentar)', /<nav className="pf-trilho"[\s\S]{0,200}<Volta [\s\S]{0,200}ABAS\.map[\s\S]{0,200}<EscolherLayout tela="pente"[\s\S]{0,300}apresentar\('pf-tr-b pf-tr-apres'\)/.test(pf))
 }
@@ -2909,6 +2935,23 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
   trava('Pente-fino: fecha de verdade no prazo, ao sair da conta ou para outra pessoa', /function fecharDeVez\(\) \{[^\n]*guardada = null; aberta = null; esquecerLugar\(\)/.test(pf) && /onAuthStateChanged\(\(u\) => \{ if \(u\?\.uid !== uid\) fecharDeVez\(\) \}\)/.test(pf) && /guardada\.uid !== auth\.currentUser\?\.uid \|\| aberta\.inst !== inst \|\| aberta\.org !== org/.test(pf))
   trava('Pente-fino: volta à mesma seção, filtro, caso e altura da tela', ["'aba'", "'mesa.filtro'", "'mesa.sel'", "'mesa.aberto'", "'curva.sel'", "'abs.sel'", "'outras.sel'", "'salvos.sel'", "'cena.aberto'", "'marcas'"].every((k) => pf.includes(k)) && /useRolagem\(\)/.test(pf))
   trava('Pente-fino: a posição e a senha ficam só na memória', !/localStorage|sessionStorage|indexedDB/.test(pf + lg))
+}
+
+// Dono 24/12 ("você tem que ter um botão lá para voltar"): comando criado a partir do Pente-fino mostra "Voltar ao pente-fino" no
+// formulário, no comando e em qualquer tela depois (Sala de Comando também), e volta ao mesmo caso, com a explicação aberta.
+{
+  const pf = ler('src/telas/PenteFino.tsx'), an = ler('src/telas/AnaliseIA.tsx'), app = ler('src/App.tsx'), va = ler('src/lib/voltaAnalise.ts')
+  trava('Pente-fino: "Virar comando" tem "Voltar ao pente-fino" no comando e nas outras telas',
+    /guardarVolta\(\{ hash: '#pentefino'[^\n]*aba: 'pente'/.test(pf) && /if \(v\?\.aba === 'pente'\) return/.test(an) && /Voltar ao pente-fino<\/button>/.test(an) && /atual\.aba !== 'pente' && !\['novo', 'item', 'fora'\]/.test(an)
+    && (app.match(/<FaixaVoltaAnalise rota=\{rota\}/g) ?? []).length === 2 && /useEffect\(chegouNoPente, \[\]\)/.test(pf) && /export const chegouNoPente/.test(va) && /'explica\.' \+ chave/.test(pf))
+}
+
+// 24/12 15h26 a 15h45: o cartão aberto do banco nasceu com a classe "ab", que os lembretes de Demandas já usavam, e cobriu a tela
+// Demandas inteira. As classes de abrir.css são só dele: nenhuma pode aparecer em outra tela.
+{
+  const css = ler('src/telas/banco/abrir.css').replace(/\/\*[\s\S]*?\*\//g, ''), minhas = [...new Set([...css.matchAll(/\.(abre?(?:-[a-z]+)?)\b/g)].map((x) => x[1]))]
+  const outras = ['Abertos', 'Caixa', 'CentralArvore', 'PedidosExternos', 'Prefeitura', 'Reunioes', 'Chat', 'Painel'].map((t) => { try { return ler(`src/telas/${t}.tsx`) } catch { return '' } }).join('\n')
+  trava('Demandas: o cartão aberto do banco não cobre a tela dos lembretes', minhas.length > 5 && minhas.every((c) => c.startsWith('abre')) && /className="abre no-estilo aberto"/.test(ler('src/telas/banco/Abrir.tsx')) && !/:is\(\.ab,/.test(ler('src/aparencias.css')) && !minhas.some((c) => new RegExp(`className=[^>]*["' ]${c}["' ]`).test(outras)))
 }
 
 if (falhas.length) { console.error(`\n${falhas.length} trava(s) falharam: um erro já corrigido voltou.`); process.exit(1) }
