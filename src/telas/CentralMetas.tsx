@@ -26,7 +26,6 @@ export function CentralMetas({ metas, soltos, abrir, nova, irSoltos }: { metas: 
   const agora = Date.now(), l = ordenarMetas(metas)
   if (!l.length) return (
     <div className="gv-primeira">
-      <div className="gv-exemplo" aria-hidden="true"><i className="gv-fita" /><s className="gv-pontos" /><Bandeira /></div>
       <b>Escreva aonde quer chegar.</b><p>Pode ser um número dos dados públicos, um número do aplicativo, uma obra ou qualquer coisa que você queira mudar. Depois vêm os projetos, quem cuida e as reuniões.</p>
       <button type="button" className="gs-prim" onClick={nova}>Criar a primeira meta</button>
       {soltos > 0 && <button type="button" className="gs-link" onClick={irSoltos}>{soltos === 1 ? 'Um projeto ainda não tem meta' : `${soltos} projetos ainda não têm meta`}</button>}

@@ -25,7 +25,7 @@ html .app .conteudo.conteudo-cheio:has(.ca-fixa) { padding-bottom: 0; overflow: 
 .ca-fixa .ca-topo h1 { font-size: 23px; text-wrap: wrap } .ca-fixa .ca-topo p { font-size: 13.5px; margin-top: 2px; line-height: 1.35 }
 .ca-fixa .ca-topo > .ca-criar { flex: none; flex-wrap: nowrap; margin: 0 } .ca-fixa .ca-criar button { min-height: 38px; font-size: 13.5px; padding: 6px 12px; white-space: nowrap }
 .ca-fixa .ca-topo .gs-abas { flex: none } .ca-fixa .ca-topo .gs-abas button { padding: 8px 12px; font-size: 13.5px }
-.ca-fixa .gs-exemplo-aviso { margin: 0; padding-block: 7px }
+.ca-fixa .gs-espera-aviso { margin: 0; padding-block: 7px }
 
 /* gestão */
 .ca-fixa .ca-resumo { grid-template-columns: 1.4fr 1fr 1fr 1fr 1.4fr 1.3fr }

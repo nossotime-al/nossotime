@@ -45,9 +45,9 @@ const VISTAS: { k: Vista; nome: string }[] = [{ k: 'lista', nome: 'Lista' }, { k
 export const ehVista = (x: string | undefined): x is Vista => ['lista', 'cronograma', 'mapa', 'meses', 'secretarias', 'dinheiro', 'riscos'].includes(x ?? '')
 const irVista = (v: Vista) => { location.hash = '#painel/central/gestao' + (v === 'lista' ? '' : '/' + v) }
 
-export function CentralArvore({ eu, planos, projs, reunioes, membros, ir, extras, respostas, vista, exemplo, topo, alvo, pedido, atendido, arv, abrirMeta, abrirProjeto }: {
+export function CentralArvore({ eu, planos, projs, reunioes, membros, ir, extras, respostas, vista, topo, alvo, pedido, atendido, arv, abrirMeta, abrirProjeto }: {
   eu: Membro; planos: Plano[]; projs: ProjetoG[]; reunioes: Reuniao[]; membros: Membro[]; ir: (h: string) => void; extras: ExtrasPlano
-  respostas: Record<string, RespostaRisco>; vista: Vista; exemplo: boolean; topo: boolean
+  respostas: Record<string, RespostaRisco>; vista: Vista; topo: boolean
   /** projeto que a frase do alto aponta: é ele que abre do lado */
   alvo?: string
   /** a pessoa tocou no projeto na frase do alto */
@@ -114,16 +114,16 @@ export function CentralArvore({ eu, planos, projs, reunioes, membros, ir, extras
               : vista === 'cronograma' ? <Cronograma arv={arv} vistos={vistos} sel={x?.i.id} escolher={escolher} />
               : vista === 'meses' ? <MesAMes arv={arv} escolherObj={escolherObj} />
               : vista === 'mapa' ? <Territorio projs={projs} ir={ir} escolher={escolher} />
-              : vista === 'secretarias' ? <PorSecretaria projs={projs} topo={topo && !exemplo} escolher={escolher} ir={ir} />
-              : vista === 'dinheiro' ? <div inert={exemplo}><Dinheiro projs={projs} planos={planos} eu={eu} ir={ir} abrirObjetivo={abrirMeta} /></div>
-              : <div inert={exemplo}><Riscos projs={projs} respostas={respostas} eu={eu} membros={membros} ir={ir} /></div>}
+              : vista === 'secretarias' ? <PorSecretaria projs={projs} topo={topo} escolher={escolher} ir={ir} />
+              : vista === 'dinheiro' ? <div><Dinheiro projs={projs} planos={planos} eu={eu} ir={ir} abrirObjetivo={abrirMeta} /></div>
+              : <div><Riscos projs={projs} respostas={respostas} eu={eu} membros={membros} ir={ir} /></div>}
           </Paginas></div>
         </section>
         <div className="ca-dir" ref={lado}>
-          <Paginas key={obj?.p.id ?? x?.i.id} niveis={3} nome="Páginas do projeto">{obj ? <PainelObjetivo key={obj.p.id} o={obj} eu={eu} extras={extras} ir={ir} escolher={escolher} exemplo={exemplo} entrar={() => abrirMeta(obj.p.id)} />
-            : x ? <PainelDoProjeto key={x.i.id} x={x} planos={planos} irmaos={projs.filter((z) => z.plano.id === x.plano.id)} eu={eu} membros={membros} extras={extras} resposta={respostas[x.i.id]} ir={ir} exemplo={exemplo} />
+          <Paginas key={obj?.p.id ?? x?.i.id} niveis={3} nome="Páginas do projeto">{obj ? <PainelObjetivo key={obj.p.id} o={obj} eu={eu} extras={extras} ir={ir} escolher={escolher} entrar={() => abrirMeta(obj.p.id)} />
+            : x ? <PainelDoProjeto key={x.i.id} x={x} planos={planos} irmaos={projs.filter((z) => z.plano.id === x.plano.id)} eu={eu} membros={membros} extras={extras} resposta={respostas[x.i.id]} ir={ir} />
             : <section className="gs-card"><p className="gs-mut">Toque num projeto para ver tudo dele aqui.</p></section>}</Paginas>
-          <Pergunte projs={exemplo ? [] : projs} reunioes={reunioes} ind={extras.ind} ir={ir} escolher={escolher} escolherObj={escolherObj} exemplo={exemplo} />
+          <Pergunte projs={projs} reunioes={reunioes} ind={extras.ind} ir={ir} escolher={escolher} escolherObj={escolherObj} />
         </div>
       </div>
     </>
@@ -266,7 +266,7 @@ export function MesAMes({ arv, escolherObj }: { arv: Objetivo[]; escolherObj: (i
 
 /* ------------------------------------------------------------------ do lado: tudo do projeto */
 type Caixa = 'dinheiro' | 'resultado' | 'risco' | null
-export function PainelDoProjeto({ x, planos, irmaos, eu, membros, extras, resposta, ir, exemplo }: { x: ProjetoG; planos: Plano[]; irmaos: ProjetoG[]; eu: Membro; membros: Membro[]; extras: ExtrasPlano; resposta?: RespostaRisco; ir: (h: string) => void; exemplo: boolean }) {
+export function PainelDoProjeto({ x, planos, irmaos, eu, membros, extras, resposta, ir }: { x: ProjetoG; planos: Plano[]; irmaos: ProjetoG[]; eu: Membro; membros: Membro[]; extras: ExtrasPlano; resposta?: RespostaRisco; ir: (h: string) => void }) {
   const agora = Date.now()
   const s = situacaoProjeto(x, agora), pq = porQue(x, agora), fases = fasesNoTempo(x, agora)
   // projeto que ainda não tem objetivo: um toque põe num deles
@@ -310,7 +310,7 @@ export function PainelDoProjeto({ x, planos, irmaos, eu, membros, extras, respos
         <button type="button" onClick={() => irVista('mapa')}><small>Fotos e local</small><b>{dFoto == null ? 'Nenhuma ainda' : dFoto === 0 ? 'Última hoje' : `Última há ${dFoto} ${dFoto === 1 ? 'dia' : 'dias'}`}</b></button>
       </div>
       {foto && !caixa && <img className="ca-foto" src={foto.url} alt={`Última foto de ${x.i.titulo}`} loading="lazy" />}
-      {caixa && <div className="ca-caixa" inert={exemplo}>
+      {caixa && <div className="ca-caixa">
         {caixa === 'dinheiro' ? <PainelProjeto x={x} extras={extras} />
           : <><p>{risco ? `Se acontecer: ${risco.motivo}.` : 'O projeto segue no ritmo, sem risco aberto.'}</p>{resposta && <p><b>Resposta:</b> {resposta.resposta}{resposta.responsavel ? `, ${resposta.responsavel}` : ''}{resposta.ate ? `, até ${curta(resposta.ate)}` : ''}</p>}{risco && <button type="button" className="gs-sec" onClick={() => irVista('riscos')}>{resposta ? 'Mudar a resposta' : 'Definir a resposta'}</button>}</>}
       </div>}
@@ -320,14 +320,14 @@ export function PainelDoProjeto({ x, planos, irmaos, eu, membros, extras, respos
       {aviso && <p className="ca-aviso" role="status">{aviso}</p>}
       {erro && <p className="erro" role="alert">{erro}</p>}
       {!fazendo && <div className="ca-acoes">
-        {!fechado && (outros.length || exemplo
-          ? <button type="button" className="gs-prim" disabled={exemplo} onClick={() => { setAviso(''); setFazendo('cobrar') }}><Icone n="enviar" t={16} />Cobrar {primeiro || 'a equipe'}</button>
+        {!fechado && (outros.length
+          ? <button type="button" className="gs-prim" onClick={() => { setAviso(''); setFazendo('cobrar') }}><Icone n="enviar" t={16} />Cobrar {primeiro || 'a equipe'}</button>
           : <button type="button" className="gs-prim" onClick={() => { setAviso(''); setFazendo('resp') }}><Icone n="pessoa" t={16} />Escolher o responsável</button>)}
-        {!fechado && <button type="button" className="gs-sec" disabled={exemplo} onClick={() => { setAviso(''); setFazendo('prazo') }}>Testar outro prazo</button>}
-        {solto && !fechado && destinos.length > 0 && <button type="button" className="gs-sec" disabled={exemplo} onClick={() => setPondo(true)}>Pôr numa meta</button>}
-        <button type="button" className={'gs-sec' + (levado ? ' on' : '')} disabled={exemplo} onClick={() => void levar()}>{levado ? 'Tirar da reunião' : 'Levar à reunião'}</button>
-        <button type="button" className="gs-link" disabled={exemplo} onClick={() => ir(rotaItem(x.i))}>Abrir o projeto</button>
-        {podeApagar(x.i, eu) && <button type="button" className="gs-link ca-apagar" disabled={exemplo} onClick={() => void apagar()}><Icone n="lixo" t={15} />Apagar projeto</button>}
+        {!fechado && <button type="button" className="gs-sec" onClick={() => { setAviso(''); setFazendo('prazo') }}>Testar outro prazo</button>}
+        {solto && !fechado && destinos.length > 0 && <button type="button" className="gs-sec" onClick={() => setPondo(true)}>Pôr numa meta</button>}
+        <button type="button" className={'gs-sec' + (levado ? ' on' : '')} onClick={() => void levar()}>{levado ? 'Tirar da reunião' : 'Levar à reunião'}</button>
+        <button type="button" className="gs-link" onClick={() => ir(rotaItem(x.i))}>Abrir o projeto</button>
+        {podeApagar(x.i, eu) && <button type="button" className="gs-link ca-apagar" onClick={() => void apagar()}><Icone n="lixo" t={15} />Apagar projeto</button>}
       </div>}
       {pondo && <Escolher titulo="Que meta este projeto ajuda?" vazio="Ainda não há metas valendo." opcoes={destinos.map((d) => ({ id: `${d.pid}|${d.programa}`, t: d.rotulo }))} escolher={(k) => void porEm(k)} fechar={() => setPondo(false)} />}
     </section>
@@ -430,7 +430,7 @@ function ResumoReuniao({ o, fechar }: { o: Objetivo; fechar: () => void }) {
     </div>
   )
 }
-export function PainelObjetivo({ o, eu, extras, ir, escolher, exemplo, entrar }: { o: Objetivo; eu: Membro; extras: ExtrasPlano; ir: (h: string) => void; escolher: (id: string) => void; exemplo: boolean; /** vai para o caminho da meta */ entrar?: () => void }) {
+export function PainelObjetivo({ o, eu, extras, ir, escolher, entrar }: { o: Objetivo; eu: Membro; extras: ExtrasPlano; ir: (h: string) => void; escolher: (id: string) => void; /** vai para o caminho da meta */ entrar?: () => void }) {
   const agora = Date.now(), l = lerObjetivo(o.ps), s = situacaoGrupo(o.ps)
   const falta = Math.ceil((o.p.prazo - agora) / DIA)
   const sem = o.p.id === SEM_OBJETIVO
@@ -444,7 +444,7 @@ export function PainelObjetivo({ o, eu, extras, ir, escolher, exemplo, entrar }:
       <p className="ca-pq"><b className={'e-' + s.e}>{s.t}.</b> {fora.length ? `${fora.length === 1 ? 'Um projeto segura' : `${fora.length} projetos seguram`} ${sem ? 'este grupo' : 'esta meta'}.` : o.ps.length ? 'Todos os projetos seguem no ritmo.' : 'Ainda não há projetos nesta meta.'}</p>
       {fora.slice(0, 4).map((x) => { const sp = situacaoProjeto(x, agora); return <button key={x.i.id} type="button" className="ca-linha" onClick={() => escolher(x.i.id)}><span><b>{x.i.titulo}</b><small>{diasSemNovidade(x, agora) > 7 ? `sem novidade há ${diasSemNovidade(x, agora)} dias` : x.i.responsavel_nome || 'sem responsável'}</small></span><em className={'e-' + sp.e}>{sp.t}</em></button> })}
       {entrar && <div className="ca-acoes"><button type="button" className="gs-prim" onClick={entrar}>Entrar na meta</button></div>}
-      {!exemplo && !sem && <><NumerosDoObjetivo p={o.p} extras={extras} ir={ir} />
+      {!sem && <><NumerosDoObjetivo p={o.p} extras={extras} ir={ir} />
         <div className="ca-acoes">{o.ps.length > 0 && !resumo && <button type="button" className="gs-sec" onClick={() => setResumo(true)}><Icone n="documento" t={16} />Resumo para a reunião</button>}{!apagando && <button type="button" className="gs-link ca-apagar" onClick={() => setApagando(true)}><Icone n="lixo" t={15} />Apagar meta</button>}</div>
         {resumo && <ResumoReuniao o={o} fechar={() => setResumo(false)} />}
         {apagando && <ApagarObjetivo o={o} eu={eu} fechar={() => setApagando(false)} />}</>}
@@ -453,7 +453,7 @@ export function PainelObjetivo({ o, eu, extras, ir, escolher, exemplo, entrar }:
 }
 
 /* ------------------------------------------------------------------ pesquise ou pergunte */
-export function Pergunte({ projs, reunioes, ind, ir, escolher, escolherObj, exemplo }: { projs: ProjetoG[]; reunioes: Reuniao[]; ind: Indicador[]; ir: (h: string) => void; escolher: (id: string) => void; escolherObj: (id: string) => void; exemplo: boolean }) {
+export function Pergunte({ projs, reunioes, ind, ir, escolher, escolherObj }: { projs: ProjetoG[]; reunioes: Reuniao[]; ind: Indicador[]; ir: (h: string) => void; escolher: (id: string) => void; escolherObj: (id: string) => void }) {
   const [q, setQ] = useState('')
   const [ocupado, setOcupado] = useState(false)
   const [r, setR] = useState<{ p: string; t: string } | null>(null)
@@ -476,8 +476,8 @@ export function Pergunte({ projs, reunioes, ind, ir, escolher, escolherObj, exem
   return (
     <section className="ca-perg" aria-label="Pesquise ou pergunte">
       <form onSubmit={(e) => { e.preventDefault(); enviar() }}>
-        <input aria-label="Pesquisar em tudo da gestão ou fazer uma pergunta" placeholder="Pesquise ou pergunte: o que está travando?" value={q} onChange={(e) => { setQ(e.target.value); setErro('') }} maxLength={300} disabled={ocupado || exemplo} />
-        <button type="submit" className="gs-prim" aria-label="Enviar" disabled={q.trim().length < 2 || ocupado || exemplo} aria-busy={ocupado}><Icone n="enviar" t={17} /></button>
+        <input aria-label="Pesquisar em tudo da gestão ou fazer uma pergunta" placeholder="Pesquise ou pergunte: o que está travando?" value={q} onChange={(e) => { setQ(e.target.value); setErro('') }} maxLength={300} disabled={ocupado} />
+        <button type="submit" className="gs-prim" aria-label="Enviar" disabled={q.trim().length < 2 || ocupado} aria-busy={ocupado}><Icone n="enviar" t={17} /></button>
       </form>
       {t.length >= 2 && !ocupado && <div className="ca-perg-l">
         {res.map((y) => <button key={y.k} type="button" onClick={() => { y.f(); setQ('') }}><b>{y.t}</b><small>{y.s}</small></button>)}

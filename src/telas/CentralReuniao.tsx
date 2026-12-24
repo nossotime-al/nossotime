@@ -41,7 +41,7 @@ export function pautaDe(r: Reuniao | undefined, projs: ProjetoG[], desde: number
   return montarPauta(ps, riscosDe(ps), desde).map(doProjeto)
 }
 
-export function CentralReuniao({ eu, projs, itens, reunioes, membros, ir, topo, exemplo, metas }: { eu: Membro; projs: ProjetoG[]; itens: Item[]; reunioes: Reuniao[]; membros: Membro[]; ir: (h: string) => void; topo: boolean; exemplo: boolean; metas: MetaNaTela[] }) {
+export function CentralReuniao({ eu, projs, itens, reunioes, membros, ir, topo, metas }: { eu: Membro; projs: ProjetoG[]; itens: Item[]; reunioes: Reuniao[]; membros: Membro[]; ir: (h: string) => void; topo: boolean; metas: MetaNaTela[] }) {
   const agora = Date.now()
   const doPlano = reunioes.filter((r) => r.meta || ehMonitoramento(r))
   // a reunião de hoje continua sendo "a reunião" até o fim do dia
@@ -60,7 +60,7 @@ export function CentralReuniao({ eu, projs, itens, reunioes, membros, ir, topo, 
   const [secs, setSecs] = useState<{ org: string; nome: string }[]>([])
   const [secretarios, setSecretarios] = useState<SecretarioInst[]>([])
   const [fora, setFora] = useState<Fora[]>([])
-  const deFora = topo && !exemplo
+  const deFora = topo
   useEffect(() => (deFora ? escutarSecretarias((l) => setSecs(l.filter((s) => s.org !== ORG))) : undefined), [deFora])
   useEffect(() => (secs.length ? escutarSecretariosDe(secs, (l) => setSecretarios(l)) : undefined), [secs])
   useEffect(() => (secs.length ? escutarComandosFora(eu.id, secs, setFora) : undefined), [secs, eu.id])
@@ -80,13 +80,13 @@ export function CentralReuniao({ eu, projs, itens, reunioes, membros, ir, topo, 
     : (parte === 'hoje' ? dec.hoje : dec.antes).map(daDecisao)
   const agirNaCena = (i: ItemCena) => { if (parte === 'dias') { setQual(i.k); setK(0); setQuer('pauta') } else if (parte === 'pauta') { setK(Number(i.k.slice(1))); setTela(true) } else { const d = [...dec.hoje, ...dec.antes].find((y) => y.id === i.k); if (d) ir(rotaDecisao(d)) } }
   return (
-    <>{cena ? <div className="gv-cena-caixa" inert={exemplo && !tela}><CenaDaCentral vista={cena} itens={itensDaCena()} chave={`reuniao|${parte}|${reuniao?.id ?? ''}`} agir={agirNaCena} vazio="Nenhuma reunião marcada. O dia e a hora são seus."
+    <>{cena ? <div className="gv-cena-caixa"><CenaDaCentral vista={cena} itens={itensDaCena()} chave={`reuniao|${parte}|${reuniao?.id ?? ''}`} agir={agirNaCena} vazio="Nenhuma reunião marcada. O dia e a hora são seus."
       extra={(i) => parte === 'dias' ? <button type="button" className="ini-bt" onClick={() => ir('#reuniao/' + i.k)}>Abrir a reunião e a ata</button> : parte === 'pauta' ? <button type="button" className="ini-bt" onClick={() => { setK(Number(i.k.slice(1))); verTudo() }}>Decidir e arrumar a pauta</button> : null}>
       {partes.filter(([, , q]) => q > 0).map(([p, t, q]) => <button key={p} type="button" className={parte === p ? 'on' : ''} aria-pressed={parte === p} onClick={() => setQuer(p)}>{t} ({q})</button>)}
       <button type="button" onClick={() => setMarcando('nova')}>Marcar reunião</button>
       {ultima && <button type="button" onClick={() => ir('#reuniao/' + ultima.id)}>Ata da última, {curta(ultima.quando)}</button>}
       <button type="button" onClick={verTudo}>Arrumar a pauta e decidir</button>
-    </CenaDaCentral></div> : <>{volta}<div className="ca-reun rv" inert={exemplo && !tela}>
+    </CenaDaCentral></div> : <>{volta}<div className="ca-reun rv">
       <section className="rv-dias" aria-label="Reuniões marcadas">
         <button type="button" className="gs-sec rv-nova" onClick={() => setMarcando('nova')}><Icone n="mais" t={16} />Marcar reunião</button>
         {futuras.length ? <Paginas niveis={1} ver={reuniao?.id} nome="Páginas das reuniões"><ol>{futuras.map((r) => { const d = new Date(r.quando), on = r === reuniao; return (

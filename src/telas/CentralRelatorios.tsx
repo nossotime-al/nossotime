@@ -32,7 +32,7 @@ const PRONTOS: { t: string; sec: Secao[] }[] = [
   { t: 'Dinheiro dos projetos', sec: ['dinheiro'] }, { t: 'Promessas da gestão', sec: ['promessas'] },
 ]
 
-type Props = { eu: Membro; membros: Membro[]; topo: boolean; projs: ProjetoG[]; metas: MetaNaTela[]; extras: ExtrasPlano; promessas: Promessa[]; nomeOrg: string; exemplo: boolean }
+type Props = { eu: Membro; membros: Membro[]; topo: boolean; projs: ProjetoG[]; metas: MetaNaTela[]; extras: ExtrasPlano; promessas: Promessa[]; nomeOrg: string }
 /** Em cena: o principal de cada parte do relatório, com a cor de quando está ruim. Tocar abre a folha pronta, para baixar ou enviar. */
 export function CentralRelatorios(p: Props) {
   const { cena, verTudo, volta } = useCenaDaAba(), [inicio, setInicio] = useState(PRONTOS[0])
@@ -53,7 +53,7 @@ export function CentralRelatorios(p: Props) {
     <button type="button" onClick={verTudo}>Montar o meu relatório</button>
   </CenaDaCentral>
 }
-function Folha({ eu, membros, topo, projs, metas, extras, promessas, nomeOrg, exemplo, inicio }: Props & { inicio: (typeof PRONTOS)[number] }) {
+function Folha({ eu, membros, topo, projs, metas, extras, promessas, nomeOrg, inicio }: Props & { inicio: (typeof PRONTOS)[number] }) {
   const agora = Date.now(), rs = riscosDe(projs, agora), dec = decisoesDeHoje(projs, agora), l = ordenarMetas(metas)
   const [titulo, setTitulo] = useState(inicio.t), [secoes, setSecoes] = useState<Secao[]>(inicio.sec), [de, setDe] = useState('')
   const [fazendo, setFazendo] = useState<'pdf' | 'envio' | null>(null), [erro, setErro] = useState(''), [aviso, setAviso] = useState('')
@@ -92,9 +92,9 @@ function Folha({ eu, membros, topo, projs, metas, extras, promessas, nomeOrg, ex
         <div className="rl-prontos" role="radiogroup" aria-label="Relatórios prontos">{PRONTOS.map((r) => <button key={r.t} type="button" role="radio" aria-checked={titulo === r.t} className={titulo === r.t ? 'on' : ''} onClick={() => { setTitulo(r.t); setSecoes(r.sec) }}><b>{r.t}</b><small>{r.sec.map((s) => NOME[s].toLowerCase()).join(', ')}</small></button>)}</div>
         <label className="nmt-c"><span>De qual meta</span><select className="gs-campo" value={de} onChange={(e) => setDe(e.target.value)}><option value="">Todas as metas</option>{l.map((x) => <option key={x.o.p.id} value={x.o.p.id}>{x.m.titulo}</option>)}</select></label>
         <div className="nmt-c"><span>O que entra</span><div className="gs-acoes">{(Object.keys(NOME) as Secao[]).map((s) => <button key={s} type="button" className={'gs-pill' + (tem(s) ? ' on' : '')} aria-pressed={tem(s)} onClick={() => setSecoes((v) => (v.includes(s) ? v.filter((y) => y !== s) : [...v, s]))}>{NOME[s]}</button>)}</div></div>
-        <div className="rl-acoes" inert={exemplo}><button type="button" className="gs-prim" disabled={!secoes.length || Boolean(fazendo)} onClick={() => { setAviso(''); setEnviando(true) }}><Icone n="enviar" t={17} />Enviar para alguém</button><button type="button" className="gs-sec" disabled={!secoes.length || Boolean(fazendo)} aria-busy={fazendo === 'pdf'} onClick={() => void baixarPdf()}><Icone n="baixar" t={17} />{fazendo === 'pdf' ? 'Gerando…' : 'Baixar PDF'}</button><button type="button" className="gs-sec" disabled={!secoes.length} onClick={baixarCsv}>Excel</button></div>
+        <div className="rl-acoes"><button type="button" className="gs-prim" disabled={!secoes.length || Boolean(fazendo)} onClick={() => { setAviso(''); setEnviando(true) }}><Icone n="enviar" t={17} />Enviar para alguém</button><button type="button" className="gs-sec" disabled={!secoes.length || Boolean(fazendo)} aria-busy={fazendo === 'pdf'} onClick={() => void baixarPdf()}><Icone n="baixar" t={17} />{fazendo === 'pdf' ? 'Gerando…' : 'Baixar PDF'}</button><button type="button" className="gs-sec" disabled={!secoes.length} onClick={baixarCsv}>Excel</button></div>
         {aviso && <p className="ca-aviso" role="status">{aviso}</p>}{erro && <p className="erro" role="alert">{erro}</p>}
-        <button type="button" className="gs-link" disabled={exemplo} onClick={() => setProm(true)}>Cadastrar as promessas da gestão</button>
+        <button type="button" className="gs-link" onClick={() => setProm(true)}>Cadastrar as promessas da gestão</button>
       </div>
       <div className="rl-ver" ref={caixa} tabIndex={0} aria-label="Como o relatório vai sair">
         <div style={{ zoom: z }}><div className="gs-folha rl-folha" ref={folha}>
