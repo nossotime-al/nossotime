@@ -1,0 +1,28 @@
+/* Páginas 2 e 3 em tela cheia (dono 24/12). O fundo, os botões e as fitas são os da página principal (inicio.css); --u é o tamanho da tela. */
+.pal { position:relative; overflow:hidden; width:100%; isolation:isolate }
+.pal > .ini { position:absolute; inset:0; height:100%; z-index:0 }
+.pal .pal-c0 { color:var(--a) } .pal .pal-c1 { color:color-mix(in oklch, var(--a), magenta 38%) } .pal .pal-c2 { color:color-mix(in oklch, var(--a), aquamarine 55%) } .pal .pal-c3 { color:color-mix(in srgb, var(--a) 50%, var(--texto)) }
+.pal .ini-cab { max-width:34% } .pal .ini-cab h1 { font-size:calc(var(--u) * 36px) } .pal .ini-cab p { font-size:calc(var(--u) * 16px); margin-top:calc(var(--u) * 4px) }
+
+/* os blocos: um cartão só, inteiro, levado de um lugar para o outro pela cena */
+.pal > .pal-blocos { position:absolute; inset:0; z-index:1; pointer-events:none; display:block !important; overflow:visible !important; padding:0; min-height:0 }
+.mesa .mesa-col.pal-blocos > .peca.pal-peca { --ctl:0px; position:absolute; left:0; top:0; transform-origin:50% 50%; pointer-events:auto; visibility:hidden; min-height:0; background:var(--janela, var(--cartao)); border-color:color-mix(in srgb, var(--acento) 34%, var(--linha)); box-shadow:0 24px 60px color-mix(in srgb, black 42%, transparent) }
+html[data-ap="cockpit"]:not([data-tema-banco]) .pal-peca { --janela:#0f1f3d }
+.mesa .mesa-col.pal-blocos > .peca.pal-peca.com-cor { background:var(--bloco-fundo) }
+.pal-peca .mesa-rola { max-height:none !important; overflow:visible !important }
+.pal-mural .pal-peca { --ctl:36px !important }
+button.pal-traz { position:absolute; inset:0; z-index:9; width:100%; height:100%; min-height:0; margin:0; padding:0; border:0; border-radius:20px; background:color-mix(in srgb, var(--fundo) 34%, transparent); box-shadow:none; cursor:pointer; transition:background .25s ease }
+button.pal-traz:hover, button.pal-traz:focus-visible { background:transparent; box-shadow:inset 0 0 0 2.5px var(--acento) }
+button.pal-amplia { position:absolute; z-index:9; right:12px; top:12px; width:32px; height:32px; min-height:0; display:grid; place-items:center; padding:0; margin:0; border:0; border-radius:9px; background:none; box-shadow:none; color:inherit; opacity:.65 } button.pal-amplia:hover, button.pal-amplia:focus-visible { opacity:1; background:color-mix(in srgb, currentColor 14%, transparent) }
+
+.pal-pe { position:absolute; left:50%; bottom:calc(var(--u) * 22px); transform:translateX(-50%); display:flex; align-items:center; gap:calc(var(--u) * 16px); z-index:3; max-width:92% } .pal-pe > span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:calc(var(--u) * 16.5px); background:color-mix(in srgb, var(--ini-3) 74%, transparent); padding:calc(var(--u) * 9px) calc(var(--u) * 16px); border-radius:12px }
+.pal-indice .pal-pe { left:calc(var(--u) * 40px); transform:none }
+.pal-nomes { position:absolute; left:calc(var(--u) * 40px); width:29%; list-style:none; display:flex; flex-direction:column; justify-content:space-evenly }
+.ini .pal-nomes button { width:100%; font-size:calc(var(--u) * var(--fn)); line-height:1.15; letter-spacing:-.025em; font-weight:650; color:color-mix(in srgb, var(--texto) 62%, var(--ini-2)); transition:color .3s ease } .ini .pal-nomes button span { display:-webkit-inline-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; padding-bottom:.08em }
+.ini .pal-nomes button.on, .ini .pal-nomes button:hover { color:var(--texto) }
+
+.pal-vazia { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; gap:calc(var(--u) * 18px); padding:0 12% } .pal-vazia h2 { margin:0; font-size:calc(var(--u) * 58px); line-height:1.06; letter-spacing:-.035em; color:var(--texto) } .pal-vazia p { font-size:calc(var(--u) * 18px) }
+.pal-vazia > div { display:flex; flex-wrap:wrap; justify-content:center; gap:calc(var(--u) * 12px) }
+
+.ini-paginas { display:flex; border-radius:13px; background:color-mix(in srgb, var(--fundo) 72%, transparent); box-shadow:inset 0 0 0 1.5px var(--ini-borda); padding:calc(var(--u) * 4px) }
+.ini .ini-paginas button { min-width:calc(var(--u) * 38px); height:calc(var(--u) * 38px); text-align:center; border-radius:10px; font-weight:650; font-size:calc(var(--u) * 15.5px) } .ini .ini-paginas button:hover { background:color-mix(in srgb, var(--texto) 12%, transparent) } .ini .ini-paginas button.on { background:var(--texto); color:var(--fundo) }
