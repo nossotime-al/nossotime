@@ -312,4 +312,4 @@ async function coletarInep(lugar) {
   }
 }
 
-module.exports = { ideb, daRede, notaIdeb, indicadorTurma, linhasDe, indicador, doEstado, umaVez, coletarTurma, etapasDaLinha, linhaTurma, NOMES_UF, coletarInep, lerXlsx, tabela, rendimento, distorcao, num, infraDaEscola, INFRA, baixar, primeiro, col, INEP }
+module.exports = { linhasDoZip, ideb, daRede, notaIdeb, indicadorTurma, linhasDe, indicador, doEstado, umaVez, coletarTurma, etapasDaLinha, linhaTurma, NOMES_UF, coletarInep, lerXlsx, tabela, rendimento, distorcao, num, infraDaEscola, INFRA, baixar, primeiro, col, INEP }

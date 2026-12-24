@@ -1159,6 +1159,9 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
     dt.indexOf("{ id: 'obras', nome: 'Obras federais', icone: 'contas', assunto: 'Obras e cidade' }") > 0
     && /if \(id === 'obras'\) return statusObras\(ob, area\)/.test(dt) && /\{atual === 'obras' && <PainelObras d=\{ob\} area=\{area\}/.test(dt)
     && /QUADROS\.obras = \['obras_federais'\]/.test(ler('functions/ia.js')) && /obras: \['obras_federais'\]/.test(ler('src/telas/Painel.tsx')))
+  trava('Obras federais (dono 23/12): no Governo do Estado, obra de município sem relação com o Estado não vira alerta nem "Precisa de você"',
+    /novo\.local === 'estado' && !o\.do_estado\) continue/.test(ler('functions/alertas.js')) && /await tirarObrasDeMunicipio\(inst, novo\)/.test(ler('functions/alertas.js'))
+    && /filter\(\(a\) => !a\.fora_do_alerta\)/.test(ler('src/telas/AlertasRecursos.tsx')) && (ler('functions/leitura-outros.js').match(/doEstado\(d\) \? \{ bom: null \}/g) || []).length === 2)
   const links = [...ob.matchAll(/https?:\/\/[^'"`\s)]+/g)].map((m) => m[0])
   trava('Obras federais: único botão para fora é o Obrasgov.br no gov.br; secretário só vê a área dele; a tela só lê',
     links.length === 1 && /^https:\/\/www\.gov\.br\/obrasgov\//.test(links[0]) && /href=\{LINK_OBRAS\} target="_blank" rel="noopener noreferrer"/.test(ob)
@@ -1212,14 +1215,27 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
 // 23/12 (dono: "Coloque no app os dados novos e coloque na coleta por SP" e "notícia não é fonte pública"): varredura de fontes oficiais
 {
   const co = ler('functions/coleta.js'), dt = ler('src/telas/DadosTela.tsx'), po = ler('src/telas/PainelOficial.tsx'), rn = ler('functions/renaest.js'), cj = ler('functions/cvli-bairros.js')
-  const novas = ['dengue_bairros', 'sesau_samu_violencia', 'siope_indicadores', 'suas_atendimentos', 'sinarm_armas', 'renaest_acidentes', 'lei_seca', 'bairros_populacao']
-  trava('Varredura 23/12: as 8 fontes novas têm página, rodam em São Paulo e usam a mesma tela',
+  const novas = ['dengue_bairros', 'sesau_samu_violencia', 'siope_indicadores', 'suas_atendimentos', 'sinarm_armas', 'renaest_acidentes', 'lei_seca', 'remedios_estoque', 'trabalho_docente', 'sinase_adolescentes', 'bairros_estrutura', 'pix_cidade', 'bairros_populacao']
+  trava('Varredura 23/12: as 13 fontes novas têm página, rodam em São Paulo e usam a mesma tela',
     novas.every((f) => co.includes(`id: '${f}'`) && new RegExp(`SO_DO_BRASIL = \\[[^\\]]*'${f}'`).test(co) && dt.includes(`/${f}\``)) && /atual in OFICIAIS && <PainelOficial/.test(dt))
   trava('Varredura 23/12: só fonte oficial (gov.br, Prefeitura) e o botão da tela só abre site do governo',
-    ['dengue-bairros', 'saude-boletins-al', 'siope', 'suas-atendimentos', 'sinarm', 'renaest', 'lei-seca', 'bairros-populacao'].every((f) => [...ler(`functions/${f}.js`).matchAll(/https:\/\/([a-z0-9.-]+)/g)].every((m) => /(\.gov\.br|^docs\.google\.com)$/.test(m[1])))
+    ['dengue-bairros', 'saude-boletins-al', 'siope', 'suas-atendimentos', 'sinarm', 'renaest', 'lei-seca', 'remedios-estoque', 'trabalho-docente', 'sinase', 'bairros-estrutura', 'pix-cidade', 'bairros-populacao'].every((f) => [...ler(`functions/${f}.js`).matchAll(/https:\/\/([a-z0-9.-]+)/g)].every((m) => /(\.gov\.br|^docs\.google\.com)$/.test(m[1])))
     && /const oficial = /.test(po) && /oficial\(d\.link\) &&/.test(po) && /<Referente d=/.test(po) && /<Desatualizado d=/.test(po))
   trava('Mortes por bairro: site fora não deixa a página vazia, entra o último boletim oficial lido, sem voltar para trás',
     /ULTIMO_LIDO = \{/.test(cj) && /jaTem <= ULTIMO_LIDO/.test(cj) && /lista\.unshift\(ULTIMO_LIDO\)/.test(cj))
+  // dono 24/12: "A: Lista e bairro ao lado"
+  const rb = tentar(() => new Function(stripTypeScriptTypes(ler('src/lib/raioxBairro.ts')).replace(/export /g, '') + '\nreturn { raioxBairros, vezesTxt }')())
+  const P = (chave, total) => ({ chave, nome: chave, total }), M = (chave, ano) => ({ chave, nome: chave, mes: 0, ano })
+  const caso = rb && rb.raioxBairros({ mes_ref: '2026-04', periodo_rotulo: 'janeiro a abril de 2026', bairros_cidades: [{ chave: 'maceio', nome: 'Maceió', bairros: [M('grande', 23), M('medio', 6), M('minusculo', 3), M('uma', 1)] }] },
+    { bairros: [P('grande', 100000), P('medio', 20000), P('minusculo', 1000), P('uma', 5000), P('calmo', 300000), P('vazio', 0)] },
+    { bairros: [{ chave: 'grande', nome: 'grande', saude: 1, escolas: 40 }, { chave: 'medio', nome: 'medio', saude: 4, escolas: 1 }, { chave: 'calmo', nome: 'calmo', saude: 30, escolas: 60 }] })
+  trava('Raio-X do bairro: a ordem é por mortes bem acima da média, sem bairro minúsculo nem de uma morte só, e serviço que não veio não vira "nenhum"',
+    Boolean(caso) && caso.primeiro.map((b) => b.chave).join() === 'grande,medio' && caso.meses === 4 && caso.bairros.length === 5
+    && caso.primeiro[0].motivo.startsWith('23 mortes violentas em 4 meses') && /Só uma unidade de saúde para cada 100\.000 moradores/.test(caso.primeiro[0].motivo) && /Só uma escola pública para cada 20\.000/.test(caso.primeiro[1].motivo)
+    && caso.primeiro[0].servicos.map((x) => x.id).join() === 'saude,escolas' && rb.raioxBairros(null, null, null) === null)
+  trava('Raio-X do bairro: lista e bairro ao lado, volta no mesmo bairro, com Criar comando e Levar para a Central',
+    /atual === 'raioxbairro' && <PainelRaioxBairro/.test(dt) && /sessionStorage\.setItem\(GUARDADO, chave\)/.test(ler('src/telas/RaioxBairro.tsx')) && /abrirComandoPreenchido\(/.test(ler('src/telas/RaioxBairro.tsx')) && /<LevarParaCentral /.test(ler('src/telas/RaioxBairro.tsx'))
+    && /raioxbairro: \['cvli_bairros', 'bairros_populacao', 'bairros_estrutura'\]/.test(co))
   trava('Acidentes de trânsito: ano que chegou incompleto à base nacional não vira queda de acidentes', /const MINIMO = 0\.6/.test(rn) && /ainda não chegaram inteiros/.test(rn))
 }
 
@@ -1545,6 +1561,24 @@ await import('../src/chamada/trava.mjs')
     !/className="org-lixo"|botaoLixo/.test(me) && /abrirLixeiraPainel\(\)/.test(app) && /Lixeira do painel/.test(app)
     && /id="cheia-slot"/.test(app) && /createPortal\(navPaginas\(true\), slotPaginas\)/.test(me) && /\{!noTopo && botaoCheia\(\)\}/.test(me)
     && /\.topo-acoes \{ flex:none; position:relative; z-index:2 \}/.test(css) && /dataset\.aperto/.test(me))
+}
+
+// Dono 23/12 ("Irregular com zero?"): "TCE julgou irregular" só quando o Tribunal julgou, e valor que a fonte não traz não vira R$ 0
+{
+  const tc = ler('functions/pente-fino-tce.js'), pf = ler('src/telas/PenteFino.tsx')
+  trava('Pente-fino, TCE: a palavra "irregular" solta não acusa ninguém, e sem valor na fonte não aparece R$ 0',
+    !/else if \(\/irregular\/\.test\(s\)/.test(tc) && /if \(atoDePessoal\(assunto\)\)/.test(tc) && /julgouIrregular\(s\)/.test(tc) && /e\.v === VERSAO \|\| d\.nome !== 'TCE julgou irregular'/.test(tc)
+    && /i\.valor > 0 \? reais\(i\.valor\) : <small>valor não informado<\/small>/.test(pf))
+}
+
+// Dono 23/12 (foto): "97 a 98" por baixo de "Apresentações". A contagem refaz a conta quando ela ou os botões do lado mudam, e tem
+// degraus até caber em tela de 760 px; nenhum degrau pode ficar sem regra no CSS.
+{
+  const css = ler('src/estilo.css'), me = ler('src/telas/MesaEditavel.tsx'), degraus = Number(me.match(/for \(let d = 0; d <= (\d); d\+\+\) \{ sl\.dataset\.aperto = barra\.dataset\.aperto = String\(d\)/)?.[1])
+  trava('Barra do topo: as páginas nunca ficam por cima dos botões (mede a barra, a contagem e os botões do lado)',
+    /for \(const el of \[barra, sl, sl\.querySelector\('\.livro-nav'\), barra\.querySelector\('\.topo-acoes'\)\]\) if \(el\) ro\.observe\(el\)/.test(me)
+    && degraus >= 5 && [2, 3, 4, 5].every((d) => css.includes(`[data-aperto="${d}"]`)) && /\.topo:is\([^)]*\[data-aperto="5"\]\) \.btn-apres span \{ display:none \}/.test(css)
+    && /\.topo\[data-aperto="5"\] \.marca-topo > span \{ display:none \}/.test(css) && /className="so-desktop btn quieto btn-apres" title="Apresentações salvas"/.test(ler('src/App.tsx')))
 }
 
 // Dono 21/12: Central de monitoramento: cartões de dados públicos, atas e monitoramentos com bom, regular e
@@ -1926,7 +1960,7 @@ await import('../src/chamada/trava.mjs')
 }
 
 // Dono 23/12 (filtro que importa, aprovado sinal por sinal): 13 sinais de coisa errada; o "fora do ritmo" desconta o pagamento
-// atrasado; folha, INSS e órgãos não saem, ficam num bloco separado; Mesa e Fora da curva abrem só com o que parece errado
+// atrasado; folha, INSS e órgãos não saem, ficam num bloco separado; a Mesa abre só com o que parece errado
 // (2 sinais ou 1 gritante) e "Ver todos" mostra o resto.
 {
   const { createRequire } = await import('node:module')
@@ -1939,7 +1973,9 @@ await import('../src/chamada/trava.mjs')
   trava('Pente-fino: pagamento atrasado que saiu junto não vira "fora do ritmo"', Boolean(sn) && sn.foraDoRitmo([1e6, 1e6, 1e6, 0, 0, 3e6, 1e6]).length === 0 && sn.foraDoRitmo([1e6, 1e6, 1e6, 1e6, 1e6, 4e6, 1e6]).length === 1)
   trava('Pente-fino: 2 sinais de tipos diferentes viram grave, 1 comum não', Boolean(sn) && sn.marcarGrave([{ tipo: 'a', nivel: 'atencao' }, { tipo: 'b', nivel: 'atencao' }])[0].nivel === 'grave' && sn.marcarGrave([{ tipo: 'a', nivel: 'atencao' }, { tipo: 'a', nivel: 'atencao' }])[0].nivel === 'atencao')
   trava('Pente-fino: folha, INSS e órgãos não saem do Fora da curva, ficam no bloco separado', Boolean(sn) && ['Folha de Pagamento', 'INSS', 'TRIBUNAL DE JUSTICA'].every((t) => sn.ORGAO_OU_FOLHA.test(sn.sem(t))) && !sn.ORGAO_OU_FOLHA.test(sn.sem('RELUZIR SERVIÇOS LTDA')) && /Folha, previdência e órgãos/.test(pf) && /c\.grupo === 'orgao'/.test(pf))
-  trava('Pente-fino: Mesa e Fora da curva abrem só com o que parece errado, com "Ver todos"', /foco\.filtro \?\? filtroInicial\(d\.itens, foco\)/.test(pf) && /Ver todos os alertas/.test(pf) && /`Ver todos \(\$\{num\(todos\.length\)\}\)`/.test(pf))
+  trava('Pente-fino: Mesa abre só com o que parece errado, com "Ver todos"', /foco\.filtro \?\? filtroInicial\(d\.itens, foco\)/.test(pf) && /Ver todos os alertas/.test(pf))
+  // dono 23/12: "o fora da curva do estado só tem 3 [...] para bilhões do estado isso aí tá errado"; "pode ser 13º, a gente tá em dezembro"
+  trava('Pente-fino: Fora da curva abre com tudo que passou R$ 1 mi do normal, não só com os graves; 13º e precatório à parte', /const visiveis = todos\.filter\(\(c\) => grupoDe\(c\) === grupo\)/.test(pf) && /const PISO_CURVA = 1e6/.test(pf) && /'13º e precatórios'/.test(pf) && !/temGrave \? todos : todos\.filter/.test(pf))
   // dono 23/12: "quando o cara vê um processo que está lá grave, ele é realmente grave. Com base nos 13 sinais". Nenhuma regra de
   // fora dos 13 pode nascer grave; as únicas exceções são decisão de fora: empresa proibida de contratar e Tribunal de Contas (arquivo do TCE)
   const nascemGraves = [pp, fn, ler('functions/pente-fino-empresas.js'), ler('functions/pente-fino-sinais.js')].join('\n').split('\n').filter((x) => /(nivel: |add\('\w+', |\? )'grave'/.test(x) && !/^\s*it\.nivel = /.test(x))
@@ -2193,8 +2229,8 @@ await import('../src/chamada/trava.mjs')
     && /<div className="pf-caso-acoes">\n\s*<MaisExplicacao [^\n]*\n\s*<div className="pf-caso-grade">\n\s*<AcoesCaso c=\{refItem\(i\)\} \/>\n\s*<button className="pf-btn" onClick=\{\(\) => imprimir\(\)\}>[^\n]*Baixar dossiê<\/button>\n\s*\{quemCentral && <BotaoCentral [^\n]*\n[^\n]*\n\s*\{i\.link && <a [^\n]*Ver na fonte oficial<\/a>\}/.test(dos)
     && ['<AcoesCaso c={refCurva(c)} />', '<AcoesCaso c={refAbs(a)} />', '<AcoesCaso c={refSem(x)} />'].every((t) => pf.includes('<div className="pf-caso-grade">\n        ' + t))
     && /\.pf-caso-grade \{ display: grid; grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/.test(css) && /\.pf-caso-grade \.pf-marca \{ display: contents; \}/.test(css) && /\.pf-caso-grade \.pf-btn \{[^}]*min-width: 0;[^}]*white-space: normal;/.test(css)
-    // caso ao lado da lista na tela grande; por cima no tablet; filtros do Fora da curva e dos Absurdos numa fileira que rola
-    && /@media \(min-width: 1400px\) \{\n  \.pf-tri\.com-gaveta \{ grid-template-columns: minmax\(0, 1fr\) 470px;/.test(css) && /\.pf-cc-filt \{[^}]*flex-wrap: nowrap; overflow-x: auto;/.test(css)
+    // caso ao lado da lista na tela grande; por cima no tablet; filtros do Fora da curva e dos Absurdos quebram de linha, sem rolar nem cortar (dono 24/12: "não está responsivo")
+    && /@media \(min-width: 1400px\) \{\n  \.pf-tri\.com-gaveta \{ grid-template-columns: minmax\(0, 1fr\) 470px;/.test(css) && /\.pf-cc-filt \{[^}]*flex-wrap: wrap;/.test(css) && !/\.pf-cc-filt[^{}]*\{[^}]*(nowrap; overflow|overflow-x|mask-image)/.test(css)
     // celular: o trilho vira a barra de baixo com Capa, Mesa, Fora da curva, Absurdos e "Mais" (Outras fontes, Salvos, Como funciona)
     && /const NA_BARRA: readonly Aba\[\] = \['capa', 'mesa', 'gastos', 'absurdos'\]/.test(pf) && /<nav className="pf-barra-cel"/.test(pag) && /<span className="pf-tr-n">Mais<\/span>/.test(pag)
     && /ABAS\.filter\(\(\[id\]\) => !NA_BARRA\.includes\(id\)\)\.map/.test(pag) && /\.pf-trilho \{ display: none; \}/.test(cel) && /\.pf-barra-cel \{ position: fixed; left: 0; right: 0; bottom: 0;/.test(cel)

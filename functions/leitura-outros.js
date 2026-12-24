@@ -31,6 +31,9 @@ const anos = (serie, campo, valor, k = 'ano') => {
 }
 /** Comparação com uma média: { v, nome: 'a média do Brasil' } */
 const media = (v, nome) => (ehNum(v) ? { contra: { v, nome } } : {})
+/** Dono 23/12: obra federal com município é assunto do prefeito. No Governo do Estado o número fica na página, sem entrar em
+ *  "Precisa de você hoje"; a obra em que o Estado participa avisa pelo alerta dela (functions/alertas.js). */
+const doEstado = (d) => d.local === 'estado'
 /** Posição em que 1º é o melhor */
 const lugar = (p, de, onde) => (ehNum(p) && ehNum(de) && de > 1 ? { posicao: { p, de, onde } } : {})
 
@@ -347,7 +350,7 @@ const LEITURAS_OUTROS = {
 
   /* Obras, casa e cidade */
   obras: { fontes: ['obras_federais'], fonte: 'Obrasgov', plural: 'números', ler: ({ obras_federais: d }) => { const t = d && d.total; return !t ? [] : [
-    N('paradas', 'O número de obras federais paradas', 'Obras federais paradas', 'obras federais', t.paradas, { bom: CAI, fora: t.paradas > 0, setor: 'obra|infra|engenh|projet' })] } },
+    N('paradas', 'O número de obras federais paradas', 'Obras federais paradas', 'obras federais', t.paradas, { ...(doEstado(d) ? { bom: null } : { bom: CAI, fora: t.paradas > 0 }), setor: 'obra|infra|engenh|projet' })] } },
   risco: { fontes: ['risco_geologico'], fonte: 'Serviço Geológico do Brasil', plural: 'números', ler: ({ risco_geologico: d }) => { const o = { bom: CAI, ref: d && d.mapeado_ate ? String(d.mapeado_ate) : '', setor: 'defesa civil|infra|habita' }; return !d ? [] : [
     N('muito_alto', 'O número de áreas com risco muito alto', 'Áreas com risco muito alto', 'com risco muito alto', d.muito_alto, o), N('setores', 'O número de áreas de risco', 'Áreas de risco', 'setores de risco', d.setores, o),
     N('pessoas', 'O número de pessoas em áreas de risco', 'Pessoas em áreas de risco', 'pessoas morando', d.pessoas, o), N('moradias', 'O número de moradias em áreas de risco', 'Moradias em áreas de risco', 'moradias', d.moradias, o)] } },
@@ -357,7 +360,7 @@ const LEITURAS_OUTROS = {
     N('adensado', 'O número de casas com mais de 3 pessoas por quarto', 'Casas com mais de 3 pessoas por quarto', 'casas com mais de 3', d.adensado, o), N('paredes', 'O número de casas com paredes precárias', 'Casas com paredes precárias', 'casas com paredes', d.paredes_ruins, o),
     N('cortico', 'O número de casas em cortiço ou prédio degradado', 'Casas em cortiço ou prédio degradado', 'em cortico', d.cortico_degradado, o)] } },
   mcmv: { fontes: ['mcmv'], fonte: 'Ministério das Cidades', plural: 'números', ler: ({ mcmv: d }) => { const o = { ref: d && d.base_de, setor: 'habita|urban|obra' }; return !d ? [] : [
-    N('atrasados', 'O número de conjuntos com 4 anos ou mais sem terminar', 'Conjuntos sem terminar há 4 anos ou mais', 'nao concluidos contratados', d.atrasados_4_anos, { ...o, bom: CAI, fora: d.atrasados_4_anos > 0 }), N('em_obra', 'O número de moradias por entregar', 'Moradias por entregar', 'ainda por entregar', d.em_obra, { ...o, bom: null }),
+    N('atrasados', 'O número de conjuntos com 4 anos ou mais sem terminar', 'Conjuntos sem terminar há 4 anos ou mais', 'nao concluidos contratados', d.atrasados_4_anos, { ...o, ...(doEstado(d) ? { bom: null } : { bom: CAI, fora: d.atrasados_4_anos > 0 }) }), N('em_obra', 'O número de moradias por entregar', 'Moradias por entregar', 'ainda por entregar', d.em_obra, { ...o, bom: null }),
     N('entregues', 'O número de moradias entregues', 'Moradias entregues', 'entregues', d.entregues, { ...o, bom: SOBE }), N('contratadas', 'O número de moradias contratadas', 'Moradias contratadas', 'moradias contratadas', d.contratadas, { ...o, bom: SOBE })] } },
   saneamento: { fontes: ['censo_saneamento'], fonte: 'IBGE, Censo 2022', plural: 'números', ler: ({ censo_saneamento: d }) => { const o = { u: PCT, bom: SOBE, ref: '2022', setor: 'sanea|infra|ambient' }; return !d ? [] : [
     N('esgoto', 'A parte das casas com esgoto na rede', 'Casas com esgoto na rede', 'com esgoto na rede', d.esgoto_rede, o), N('ruim', 'A parte das casas com esgoto em fossa rudimentar, vala, rio ou mar', 'Casas com esgoto em fossa, vala, rio ou mar', 'com esgoto em fossa', d.esgoto_ruim, { ...o, bom: CAI }),
@@ -439,6 +442,18 @@ const LEITURAS_OUTROS = {
     N('superior', 'A parte dos adultos com ensino superior completo', 'Adultos com superior completo', 'superior completo', l.escolaridade && l.escolaridade.superior, { u: PCT, bom: SOBE, ref: '2022', ...media(p && p.brasil && p.brasil.escolaridade && p.brasil.escolaridade.superior, 'a média do Brasil') })] } },
   bairros: oficial('bairros_populacao', 'Prefeitura de Maceió', 'números', [
     [/^moradores em/, { a: 'O número de moradores', nome: 'Moradores' }], [/^têm até 14 anos/, { a: 'A parte dos moradores com até 14 anos', nome: 'Moradores com até 14 anos' }], [/^têm 60 anos/, { a: 'A parte dos moradores com 60 anos ou mais', nome: 'Moradores com 60 anos ou mais' }]], { acumula: false }),
+  remedios: oficial('remedios_estoque', 'BNAFAR, Ministério da Saúde', 'números', [
+    [/^remédios diferentes/, { a: 'O número de remédios diferentes em estoque', nome: 'Remédios diferentes em estoque', bom: SOBE, setor: 'farmac|saude' }], [/^unidades informaram/, { a: 'O número de unidades que informaram o estoque', nome: 'Unidades que informaram o estoque', bom: SOBE, setor: 'farmac|saude' }],
+    [/^unidades de remédio vencem/, { a: 'O número de unidades de remédio que vencem em 90 dias', nome: 'Unidades de remédio vencendo em 90 dias', bom: CAI, setor: 'farmac|saude' }], [/^já vencidas/, { a: 'O número de unidades de remédio vencidas', nome: 'Unidades de remédio vencidas', bom: CAI, setor: 'farmac|saude' }]], { acumula: false }),
+  cargadocente: oficial('trabalho_docente', 'INEP, Censo Escolar', 'números', [
+    [/^dos professores/, { a: 'A parte dos professores com carga muito pesada', nome: 'Professores com carga muito pesada', bom: CAI, setor: 'pedagog|ensino|pessoas|educa' }],
+    [/^das escolas têm professores/, { a: 'A parte das escolas com professores que costumam ficar', nome: 'Escolas com professores que costumam ficar', bom: SOBE, setor: 'pedagog|ensino|pessoas|educa' }]], { acumula: false }),
+  socioeducativo: oficial('sinase_adolescentes', 'SINASE, Ministério dos Direitos Humanos', 'números', [
+    [/^adolescentes em internação/, { a: 'O número de adolescentes em internação ou semiliberdade', nome: 'Adolescentes em internação ou semiliberdade', bom: CAI, setor: 'socioeduc|prevenc|social' }], [/^adolescentes fora da escola/, { a: 'O número de adolescentes internados fora da escola', nome: 'Adolescentes internados fora da escola', bom: CAI, setor: 'socioeduc|prevenc|social' }]], { acumula: false }),
+  estruturabairro: oficial('bairros_estrutura', 'Prefeitura de Maceió', 'números', [
+    [/^escolas públicas/, { a: 'O número de escolas públicas', nome: 'Escolas públicas' }], [/^unidades de saúde/, { a: 'O número de unidades de saúde', nome: 'Unidades de saúde' }], [/^praças/, { a: 'O número de praças', nome: 'Praças' }]], { acumula: false }),
+  pix: oficial('pix_cidade', 'Banco Central', 'números', [
+    [/^pessoas pagaram/, { a: 'O número de pessoas que pagaram com Pix', nome: 'Pessoas que pagaram com Pix', bom: SOBE, setor: 'desenvolvimento|econom|trabalho' }], [/^empresas receberam/, { a: 'O número de empresas que receberam Pix', nome: 'Empresas que receberam Pix', bom: SOBE, setor: 'desenvolvimento|econom|trabalho' }]], { acumula: false }),
   ips: { fontes: ['ips_brasil'], fonte: 'IPS Brasil', plural: 'notas', ler: ({ ips_brasil: d }) => { const c = d && d.cidade, e = d && d.estado, o = { casas: 2, bom: SOBE, ref: String((d && d.ano) || ''), ...media(d && d.brasil, 'a média do Brasil'), setor: 'planej|gestao|social' }; return [
     N('cidade', 'A nota de progresso social da cidade', 'Progresso social da cidade', String((c && c.nome) || 'x'), c && c.ips, { ...o, ...lugar(c && c.posicao_capitais, c && c.capitais, 'entre as capitais') }), N('estado', 'A nota de progresso social do estado', 'Progresso social do estado', String((e && e.nome) || 'x'), e && e.ips, { ...o, ...lugar(e && e.posicao, e && e.de, 'entre os estados') })] } },
   idsc: { fontes: ['idsc'], fonte: 'IDSC-BR', plural: 'notas', ler: ({ idsc: d }) => { const c = d && d.cidade, e = d && d.estado; return [

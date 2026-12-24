@@ -26,6 +26,8 @@ export type Alerta = {
   /** dono 15/12: linhas prontas de dinheiro que entrou (de onde veio, quem recebeu, para quê, o que é o valor) */
   detalhes?: string[]; para?: string; convenente?: string; destino?: string; quem?: { nome: string; valor: number }[]; mes_rotulo?: string
   cientes?: Record<string, { nome?: string; em: number }>
+  /** Dono 23/12: obra federal só do município não é alerta do Governo do Estado (functions/alertas.js marca). */
+  fora_do_alerta?: boolean
 }
 
 /** Dono 16/12: no máximo 5 alertas na tela ao mesmo tempo; o resto fica no contador embaixo. */
@@ -94,7 +96,7 @@ export function useAlertas(todas: boolean, nomeOrg: string, noAlertas = 'alertas
     setLista(Object.entries(v).map(([id, a]) => ({ ...a, id })).sort((x, y) => y.criado_em - x.criado_em))
   }, () => setLista([])), [noAlertas])
   const area = todas ? null : areaDoOrgao(nomeOrg)
-  return (lista || []).filter((a) => todas || a.area === 'todas' || (area != null && a.area === area))
+  return (lista || []).filter((a) => !a.fora_do_alerta).filter((a) => todas || a.area === 'todas' || (area != null && a.area === area))
 }
 
 function relatorio(lista: Alerta[], desde: number): DadosRelatorio {

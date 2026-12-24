@@ -144,6 +144,8 @@ function somarPagos(linhas) {
   return [...m.values()].map((x) => ({ ...x, valor: Math.round(x.valor * 100) / 100 }))
 }
 
+/** Mês fechado lido há mais que isto é lido de novo (uma vez por dia). */
+const RELER_HORAS = 20
 async function coletarMaceio(p, { buscar, cachePagos = {}, cacheAntes = {}, agora = Date.now(), ate = Infinity }) {
   const hoje = new Date(agora)
   const ano = hoje.getUTCFullYear()
@@ -166,22 +168,30 @@ async function coletarMaceio(p, { buscar, cachePagos = {}, cacheAntes = {}, agor
     const l = await pedir(`${p.base}/credores_pago/?anoSchema=${ini.getUTCFullYear()}&periodoInicial=${ymd(ini)}&periodoFinal=${ymd(fim)}`, { buscar, tempo: 170e3, tentativas: 2 })
     return { em: Date.now(), v: VERSAO_PAGOS, linhas: somarPagos(Array.isArray(l) ? l : l.content) }
   }
-  // pagamentos desde dez/2025 (histórico): o mês atual e o anterior sempre de novo; os outros só se faltam
+  // pagamentos desde dez/2025 (histórico): o mês atual e o anterior sempre de novo; os outros, uma vez por dia, como no Estado
+  // (dono 23/12: "ele tem que passar pente fino toda vez que ligar, não é só uma vez e deixar pra lá")
   const pagos = { ...cachePagos }
   const validos = new Set()
   let parcial = false
+  const reler = []
   let lidosAgora = 0 // dono 21/12: mesma leitura em partes de AL ("a mesma estratégia para Maceió")
   for (let m = 0, total = mesesDoHistorico(hoje); m < total; m++) {
     const ini = new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() - m, 1))
     const fim = m === 0 ? hoje : new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() - m + 1, 0))
     const mes = ymd(ini).slice(0, 7)
     validos.add(mes)
-    if (m >= 2 && pagos[mes] && pagos[mes].v === VERSAO_PAGOS) continue
+    if (m >= 2 && pagos[mes] && pagos[mes].v === VERSAO_PAGOS) { if (!(Number(pagos[mes].em) >= agora - RELER_HORAS * 3600e3)) reler.push([mes, ini, fim]); continue }
     if (Date.now() > ate) { parcial = true; continue }
     try {
       pagos[mes] = await lerMes(ini, fim)
       lidosAgora++
     } catch { parcial = true }
+  }
+  // a releitura do dia, 3 meses por vez; mês que não abrir ou voltar vazio fica com a leitura que já tinha
+  while (reler.length && Date.now() < ate) {
+    await Promise.all(reler.splice(0, 3).map(async ([mes, ini, fim]) => {
+      try { const x = await lerMes(ini, fim); if (x.linhas.length) { pagos[mes] = x; lidosAgora++ } } catch { /* fica a leitura guardada */ }
+    }))
   }
   for (const k of Object.keys(pagos)) if (!validos.has(k)) delete pagos[k]
   // 23/12: os 6 meses antes de dez/2025, uma vez só, para saber o normal de cada empresa e o que estava atrasado (não entram em nenhuma soma)

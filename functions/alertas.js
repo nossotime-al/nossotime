@@ -49,6 +49,7 @@ const COMPARAR = {
     const out = []
     for (const o of novo.obras || []) {
       const a = antes.get(o.id)
+      if (novo.local === 'estado' && !o.do_estado) continue // obra federal com município, sem o Estado: é do prefeito e do secretário dele
       if (!a) continue // obra que só apareceu agora na lista não é "parou agora"
       const onde = o.cidades && o.cidades.length ? ` em ${o.cidades.join(', ')}` : ''
       if ((o.situacao === 'Paralisada' || o.situacao === 'Inacabada') && a.situacao !== o.situacao) {
@@ -594,15 +595,29 @@ const detalhesConvenio = (a, data) => linhasConvenio(a, data).join(' · ')
 /** Compara, grava os alertas novos e avisa. Na primeira coleta de uma fonte não gera alerta (senão viria tudo de uma vez). */
 // fontes que avisam já na primeira coleta (o problema pode ser antigo): CAUC
 const AVISA_NA_PRIMEIRA = new Set(['cauc', 'chuva_defesa_civil'])
+/** Dono 23/12: no Governo do Estado, o alerta antigo de obra que não tem relação com o Estado sai das telas (fica guardado, marcado). */
+async function tirarObrasDeMunicipio(inst, novo) {
+  if (novo.local !== 'estado') return
+  const meus = (novo.obras || []).filter((o) => o.do_estado).flatMap((o) => [chaveAlerta(`obra-${o.id}-`), chaveAlerta(`obra-prazo-${o.id}-`)])
+  const base = db().ref(`instituicoes_extensoes/${inst}/alertas_recursos`)
+  for (const [id, a] of Object.entries((await base.get()).val() || {})) {
+    if (!a || a.fonte !== 'obras_federais') continue
+    const fora = !meus.some((m) => id.startsWith(m))
+    if (Boolean(a.fora_do_alerta) !== fora) await base.child(`${id}/fora_do_alerta`).set(fora ? true : null)
+  }
+}
+const chaveAlerta = (ref) => ref.replace(/[.#$/[\]\s]+/g, '_').slice(0, 120)
+
 async function gerarAlertas(inst, fonteId, antigo, novo) {
   const saude = SAUDE[fonteId]
   const regra = saude || COMPARAR[fonteId]
+  if (fonteId === 'obras_federais') await tirarObrasDeMunicipio(inst, novo)
   if (!regra) return 0
   if (!saude && !AVISA_NA_PRIMEIRA.has(fonteId) && (!antigo || !antigo.coletado_em)) return 0
   const lista = regra(antigo, novo)
   let novos = 0
   for (const a of lista) {
-    const id = a.ref.replace(/[.#$/[\]\s]+/g, '_').slice(0, 120)
+    const id = chaveAlerta(a.ref)
     const noNome = saude ? 'alertas_saude' : 'alertas_recursos'
     const no = db().ref(`instituicoes_extensoes/${inst}/${noNome}/${id}`)
     if ((await no.get()).exists()) continue // já avisado

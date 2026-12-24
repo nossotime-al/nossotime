@@ -2164,6 +2164,28 @@ teste('Obras federais: formato mudado ou estado sem obra dá erro claro; aviso q
   assert.match(ler('functions/conferencia-coleta.js'), /'cauc', 'obras_federais'[^\]]*\]\) dados\[id\]/)
 })
 
+teste('Obras federais no Governo do Estado (dono 23/12): só avisa a obra com relação com o Estado; na prefeitura avisa todas', async () => {
+  const obras = require('./obras'), alertas = require('./alertas')
+  const P = (x) => ({ tomadores: [{ organizacao_tomador: 'MUNICIPIO DE ARAPIRACA' }], repassadores: [{ organizacao_repassador: 'Ministério das Cidades' }], investimentos_previstos: [{ desc_nome_fonte_recurso: 'Federal' }], ...x })
+  assert.strictEqual(obras.temEstado(P()), false, 'convênio federal com município')
+  assert.strictEqual(obras.temEstado(P({ investimentos_previstos: [{ desc_nome_fonte_recurso: 'Federal' }, { desc_nome_fonte_recurso: 'Estadual' }] })), true, 'tem dinheiro do Estado')
+  assert.strictEqual(obras.temEstado(P({ repassadores: [{ organizacao_repassador: 'Secretaria de Estado da Infraestrutura' }] })), true)
+  const O = (id, x) => ({ id, nome: 'Obra ' + id, situacao: 'Em execução', area: 'saude', valor: 1e6, cidades: ['Arapiraca'], ...x })
+  const antes = { coletado_em: 1, obras: [O('1.27-01'), O('2.27-02', { do_estado: true }), O('3.27-03')] }
+  const depois = { obras: [{ ...antes.obras[0], situacao: 'Paralisada' }, { ...antes.obras[1], situacao: 'Paralisada' }, { ...antes.obras[2], atrasada: true, fim_previsto: '2026-12-01' }] }
+  // alerta antigo, de antes da regra
+  await alertas.gerarAlertas('gov-obras', 'obras_federais', antes, depois)
+  const nos = () => dados.instituicoes_extensoes['gov-obras'].alertas_recursos
+  assert.strictEqual(Object.keys(nos()).length, 3)
+  await alertas.gerarAlertas('gov-obras', 'obras_federais', antes, { ...depois, local: 'estado' })
+  assert.deepStrictEqual(Object.entries(nos()).filter(([, a]) => !a.fora_do_alerta).map(([id]) => id), ['obra-2_27-02-Paralisada'], 'o antigo sem relação com o Estado sai das telas')
+  assert.strictEqual(await alertas.gerarAlertas('gov-novo', 'obras_federais', antes, { ...depois, local: 'estado' }), 1)
+  assert.strictEqual(await alertas.gerarAlertas('pref-novo', 'obras_federais', antes, { ...depois, local: 'cidade' }), 3)
+  const L = require('./leitura'), d = (local) => ({ obras_federais: { local, coletado_em: 1, total: { paradas: 7 }, obras: [] } })
+  const um = (local) => L.montar('obras', d(local), { hist: { '2026-12-01': { v: { paradas: 2 } } }, agora: Date.parse('2026-12-23T12:00:00Z') }).numeros[0]
+  assert.strictEqual(um('estado').situacao, 'neutro'); assert.strictEqual(um('estado').valor, 7); assert.notStrictEqual(um('cidade').situacao, 'neutro')
+})
+
 // Item 3 (16/12): emendas PIX do Transferegov. Formato e números conferidos com Maceió de verdade (beneficiário 3932, plano 4855).
 function pixFalso({ benef, planos, porPlano = {}, formato = 'ok' }) {
   const pedidos = []
@@ -3436,7 +3458,7 @@ teste('pente-fino, portal de Alagoas por São Paulo (dono 21/12): um mês por ve
   ok(vg.leitura.pct === 25 && vg.leitura.pct_dia === 25 && vg.leitura.dias_para_terminar === 3, 'leitura em partes: 3 de 12 meses = 25%, 25% por dia, termina em 3 dias')
   const vg2 = pt.vigia({ ...r, tentado_em: 2, lidos_agora: 3, pagos: Object.fromEntries([...'abcdef'].map((k) => [k, 1])) }, vg)
   ok(vg2.leitura.pct === 50 && vg2.leitura.rodadas.length === 2 && vg2.leitura.dias_para_terminar === 2, 'cada dia soma a sua parte e guarda a data de cada leitura')
-  ok((require('fs').readFileSync(__dirname + '/pente-fino-portal.js', 'utf8').match(/lidosAgora\+\+/g) || []).length === 2, 'Maceió e Estado contam o que cada rodada leu (mesma leitura em partes)')
+  ok((require('fs').readFileSync(__dirname + '/pente-fino-portal.js', 'utf8').match(/lidosAgora\+\+/g) || []).length === 3, 'Maceió e Estado contam o que cada rodada leu (mesma leitura em partes)')
   const tela = require('fs').readFileSync(__dirname + '/../src/telas/PenteFino.tsx', 'utf8')
   ok(tela.includes('textoLeitura(') && tela.includes('role="progressbar"'), 'a página mostra quanto já foi lido, por dia, e quando termina')
   // portal que não responde: erro claro, nada inventado
@@ -3851,10 +3873,24 @@ ASSUNTO: Aposentadoria. Registro do ato.`
   const e2 = t.lerEdicaoTce(texto, mcz)
   ok(e2.length === 1 && e2[0].nome === 'TCE julgou irregular', 'Maceió: contas irregulares da Prefeitura entram; Penedo e aposentadoria ficam de fora')
   ok(!t.doCliente('PREFEITURA MUNICIPAL DE PENEDO', est) && t.doCliente('SECRETARIA DE ESTADO DA SAÚDE', est) && !t.doCliente('SECRETARIA DE ESTADO DA SAÚDE', mcz), 'cada cliente só vê o que é dele')
+  // dono 23/12 ("Irregular com zero?"): aposentadoria e reserva com a palavra "irregular" no texto não é "julgou irregular"
+  const caso = (assunto, corpo) => t.lerEdicaoTce(`PROCESSO: N.º TC-4000/2026\nUNIDADE: POLÍCIA MILITAR DO ESTADO DE ALAGOAS / ALAGOAS PREVIDÊNCIA\nASSUNTO: ${assunto}\n${corpo}`, est).map((d) => d.nome)
+  const RES = 'APOSENTADORIA/RESERVAS/PENSÕES - TRANSFERÊNCIA PARA RESERVA'
+  ok(!caso(RES, 'Ordenar o registro do ato. A constatação posterior de irregularidade permite rever a decisão. Contas julgadas irregulares sujeitam o gestor a multa.').length, 'reserva registrada não entra')
+  assert.deepStrictEqual(caso(RES, 'Decide NEGAR o registro do ato de transferência.'), ['TCE negou o registro'])
+  for (const x of ['Não foram encontradas irregularidades na prestação.', 'O Tribunal não julgou irregulares as contas.', 'Eventual ato irregular será apurado.',
+    // frases de verdade da edição 10290 (acórdão da AMGESP e representações)
+    'A inabilitação da licitante em razão do descumprimento das cláusulas editalícias não pode ser considerada irregular', 'até que sejam corrigidas as irregularidades apontadas', 'supostas irregularidades/ilegalidades no edital do Pregão Eletrônico nº 12/2025']) ok(!caso('Prestação de contas', x).length, x)
+  for (const x of ['ACORDAM em julgar IRREGULARES as contas.', 'Contas julgadas irregulares, com débito.', 'Decide considerar irregulares as contas do exercício.']) assert.deepStrictEqual(caso('Prestação de contas', x), ['TCE julgou irregular'], x)
   const resp = (ok2, corpo) => ({ ok: ok2, status: ok2 ? 200 : 404, headers: { get: () => 'application/pdf' }, body: { cancel: async () => {} }, arrayBuffer: async () => new ArrayBuffer(1) })
   const buscar = async (url) => { const id = Number(url.split('/').pop()); return resp(id >= 10290 && id <= 10295) }
   const r = await t.coletarTce(est, { buscar, baixar: async (id) => ({ id }), _texto: (b) => b.id === 10290 ? 'Maceió, 06 de novembro de 2025' : texto, pausa: 0 })
   ok(r.ok && r.decisoes.length === 5 && r.decisoes.every((d) => d.link.endsWith(`/viewPdf/${d.edicao}`)), 'lê da edição mais nova até dez/2025 e cada decisão abre a edição na fonte')
+  const velho = { mais_nova: 10295, mais_velha: 10291, edicoes: Object.fromEntries([1, 2, 3, 4, 5].map((k) => [10290 + k, { dia: '2026-12-10', decisoes: [{ processo: 'TC-1', nome: 'TCE julgou irregular', nivel: 'grave', valor: 0 }] }])) }
+  const semTempo = await t.coletarTce(est, { buscar, cache: velho, ate: 0, pausa: 0 })
+  ok(semTempo.ok && semTempo.decisoes.length === 0, 'o "irregular" da regra antiga some antes mesmo de a edição ser relida')
+  const relido = await t.coletarTce(est, { buscar, cache: velho, baixar: async (id) => ({ id }), _texto: () => texto, pausa: 0 })
+  ok(relido.lidas_agora === 5 && relido.decisoes.length === 5 && relido.decisoes.every((d) => d.nome === 'TCE suspendeu ou mandou parar'), 'edição da regra antiga é lida de novo')
   const fora = await t.coletarTce(est, { buscar: async () => { throw new Error('ECONNRESET') }, pausa: 0 })
   ok(!fora.ok && /não abriu/.test(fora.erro), 'se o site do TCE recusar a coleta, vira aviso no vigia e nada é contornado')
   const { secretariaDe } = require('./pncp')
@@ -4222,13 +4258,19 @@ teste('pente-fino: sinais de coisa errada (dono 23/12): atraso descontado, repet
   const cg = cv.foraDaCurva(monta(serie('GRITANTE LTDA', [M / 2, M / 2, M / 2, M / 2, 12 * M, M / 2]), serie('SALTOU LTDA', [M, M, M, M, 5 * M, M]), serie('INSS', [M / 2, M / 2, M / 2, M / 2, 12 * M, M / 2])), [], lugar, { agora }).itens
   const daCurva = (re) => cg.find((i) => re.test(i.credor || '')) || {}
   ok(daCurva(/GRITANTE/).absurdo === 'ritmo' && daCurva(/SALTOU/).id && !daCurva(/SALTOU/).absurdo && daCurva(/INSS/).id && !daCurva(/INSS/).absurdo, '10 vezes e R$ 5 mi é gritante; 5 vezes não; órgão e INSS nunca')
-  // a empresa que está na Mesa não se repete no Fora da curva, e o sinal de pagamento dela vai no caso da Mesa
+  // a empresa que está na Mesa também aparece no Fora da curva, e o sinal de pagamento dela vai no caso da Mesa
   const p2 = { ...portal, contratos: [], antigos: [], pagos: monta(serie('SALTOU SERVICOS LTDA', [M, M, M, M, 9 * M, M, M])) }
   const s2 = roda(p2.pagos)
   const c2 = pt.comprasDoPortal(p2, lugar, { sinais: s2.empresas, agora }).compras
   ok(c2.length === 1 && c2[0].extra.some((x) => x.nome === 'Pagamento fora do ritmo') && c2[0].extra.some((x) => x.nivel === 'grave'), 'sem contrato e fora do ritmo: um caso só na Mesa, grave')
   const naMesa = pf.analisar(c2, {}, {}, lugar, { agora })
-  ok(!cv.foraDaCurva(p2.pagos, naMesa, lugar, { agora, sinais: s2 }).itens.some((i) => i.grupo === 'empresa') && cv.foraDaCurva(p2.pagos, [], lugar, { agora, sinais: s2 }).itens.some((i) => i.grupo === 'empresa'), 'não se repete no Fora da curva')
+  const tb = (mesa) => cv.foraDaCurva(p2.pagos, mesa, lugar, { agora, sinais: s2 }).itens.filter((i) => i.grupo === 'empresa')
+  ok(tb(naMesa).length === 1 && tb(naMesa)[0].tambem && !tb(naMesa)[0].absurdo && tb([]).length === 1 && !tb([])[0].tambem, 'quem está na Mesa também aparece no Fora da curva, com o aviso (dono 23/12: "só tem 3")')
+  // dono 23/12: 13º, abono e precatório do Fundef não são gasto errado; folha que passa de 3 vezes continua no Fora da curva
+  const pv = (x) => (cv.gastoPrevisto({ mes: '2025-12', vezes: 2.1, ...x }) || {}).tipo
+  ok(pv({ credor: 'FOLHA DE PAGAMENTO' }) === 'decimo' && pv({ credor: 'INATIVOS E PENSIONI' }) === 'decimo' && pv({ credor: 'FOLHA DE PAGAMENTO', mes: '2026-09' }) === undefined && pv({ credor: 'FOLHA DE PAGAMENTO', vezes: 4 }) === undefined && pv({ credor: 'FUNDEF PRECATORIOS', mes: '2026-05', vezes: 30 }) === 'precatorio' && pv({ credor: 'SECRETARIA DE ESTADO DA EDUCACAO', vezes: 12 }) === 'decimo' && pv({ credor: 'ESTADO DE ALAGOAS', vezes: 12 }) === 'decimo' && pv({ credor: 'SECRETARIA DE ESTADO DA EDUCACAO', mes: '2026-04', vezes: 12 }) === undefined && pv({ credor: 'ABC OBRAS LTDA' }) === undefined, 'gasto previsto')
+  const dz = cv.marcarCalendario([{ regra: 'empresa', credor: 'FOLHA DE PAGAMENTO', orgao: 'EDUCACAO', mes: '2025-12', vezes: 2.2, nivel: 'grave', sinais: [], explica: '' }])[0]
+  ok(dz.previsto === 'decimo' && dz.nivel === 'atencao' && dz.regra === 'empresa', 'dezembro com 13º não vira corrida de fim de ano nem grave')
   // dono 23/12 ("mais de 9 mil pagamentos e só tem isso errado?"): o que ficava calado agora aparece, sem virar grave à toa
   const so = (credor, l) => pt.comprasDoPortal({ ...portal, contratos: [], antigos: [], pagos: monta(serie(credor, l)) }, lugar, { agora }).compras.flatMap((c) => c.extra)
   const q = 150e3
@@ -4490,7 +4532,7 @@ teste('robô do computador: a cada 2 horas os meses recentes, uma vez por dia o 
 })
 
 /* ---------- 23/12 (dono: "Coloque no app os dados novos e coloque na coleta por SP"): varredura de fontes oficiais */
-const NOVAS_23 = { denguebairros: 'dengue_bairros', samu: 'sesau_samu_violencia', gastoaluno: 'siope_indicadores', atendsuas: 'suas_atendimentos', armas: 'sinarm_armas', acidentes: 'renaest_acidentes', leiseca: 'lei_seca', bairros: 'bairros_populacao' }
+const NOVAS_23 = { denguebairros: 'dengue_bairros', samu: 'sesau_samu_violencia', gastoaluno: 'siope_indicadores', atendsuas: 'suas_atendimentos', armas: 'sinarm_armas', acidentes: 'renaest_acidentes', leiseca: 'lei_seca', remedios: 'remedios_estoque', cargadocente: 'trabalho_docente', socioeducativo: 'sinase_adolescentes', estruturabairro: 'bairros_estrutura', pix: 'pix_cidade', bairros: 'bairros_populacao' }
 const MCZ = { tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' }, ALA = { tipo: 'estado', codigo: '27', nome: 'Alagoas', uf: 'AL' }
 const bloco = (d, re) => d.blocos.find((b) => re.test(b.titulo || ''))
 teste('Varredura 23/12: cada fonte nova está na coleta de São Paulo, na análise, na tela e na conferência; arquivo grande não derruba o resto', async () => {
@@ -4514,6 +4556,54 @@ teste('Varredura 23/12: armas da Polícia Federal só com meses fechados, contra
   assert.ok(d.valor === 8 && d.periodo_rotulo === 'janeiro a novembro de 2026' && d.blocos[0].kpis[0].r === 'armas registradas, 20% a menos que em 2025', JSON.stringify(d.blocos[0]))
   assert.strictEqual(d.blocos[0].kpis[2].v, '8', 'ocorrência sem tipo (carga antiga) fica fora')
   assert.strictEqual((await m.coletarSinarm(ALA, { agora: new Date('2026-12-23T12:00:00Z') })).valor, 17)
+})
+teste('Terceira leva 23/12: Pix só com mês fechado, contra o mesmo mês do ano anterior; estado soma as cidades', async () => {
+  const m = require('./pix-cidade'); require('./painel-oficial').esquecer()
+  const l = (AnoMes, Municipio_Ibge, v) => ({ AnoMes, Municipio_Ibge, Municipio: Municipio_Ibge === 2704302 ? 'MACEIÓ' : 'ARAPIRACA', VL_PagadorPF: v, VL_RecebedorPJ: v, QT_PagadorPF: 1, QT_PES_PagadorPF: 10, QT_PES_RecebedorPJ: 5 })
+  m._paraTeste({ json: async (u) => { assert.match(u, /DataBase='202511'&\$filter=Estado_Ibge%20eq%2027&/); return { value: [l(202612, 2704302, 1e6), l(202611, 2704302, 3e9), l(202511, 2704302, 2e9), l(202611, 2700300, 1e9)] } } })
+  const agora = new Date('2026-12-23T12:00:00Z'), c = await m.coletarPixCidade(MCZ, { agora }), e = await m.coletarPixCidade(ALA, { agora })
+  assert.ok(c.valor === 3e9 && c.periodo_rotulo === 'novembro de 2026' && c.blocos[0].kpis[0].r === 'recebidos pelas empresas no mês, 50% a mais que em novembro de 2025' && !c.blocos[0].kpis[0].ruim, JSON.stringify(c))
+  assert.ok(e.valor === 4e9 && bloco(e, /CIDADES/).barras.length === 2)
+})
+teste('Terceira leva 23/12: carga dos professores usa a rede certa (municipal na cidade, estadual no governo) e compara com o ano anterior', async () => {
+  const m = require('./trabalho-docente'); require('./painel-oficial').esquecer()
+  const cab = ['CO_MUNICIPIO', 'NO_CATEGORIA', 'NO_DEPENDENCIA'], ied = [1, 2, 3, 4, 5, 6].map((k) => `FUN_CAT_${k}`), ird = [1, 2, 3, 4].map((k) => `EDU_BAS_CAT_${k}`)
+  m._paraTeste({ arquivo: async (u) => (/2026/.test(u) ? null : u) })
+  m._abrir((u, chave) => { const g = /IED/.test(u), a = /2025/.test(u) ? 0 : 1, cs = g ? ied : ird, mk = (dep, vs) => Object.fromEntries([...cab.map((c, i) => [chave.test('UNIDGEO') && c === 'CO_MUNICIPIO' ? 'UNIDGEO' : c, [chave.test('UNIDGEO') ? 'Alagoas' : '2704302', 'Total', dep][i]]), ...cs.map((c, i) => [c, String(vs[i])])]); return [mk('Municipal', g ? [20, 20, 20, 30, 5 - a, 5] : [5, 15, 60, 20]), mk('Estadual', g ? [0, 0, 50, 30, 10, 10] : [5, 35, 50, 10])] })
+  const agora = new Date('2026-12-23T12:00:00Z'), c = await m.coletarTrabalhoDocente(MCZ, { agora }), e = await m.coletarTrabalhoDocente(ALA, { agora })
+  assert.ok(c.valor === 10 && c.ano === 2025 && /1 ponto a mais que em 2024/.test(c.blocos[0].kpis[0].r) && c.blocos[0].kpis[1].v === '80%', JSON.stringify(c.blocos[0]))
+  assert.ok(e.valor === 20 && /rede estadual/.test(e.periodo_rotulo))
+})
+teste('Terceira leva 23/12: o que tem em cada bairro junta as planilhas; uma fora do ar não derruba, sem escolas ou saúde falha', async () => {
+  const m = require('./bairros-estrutura'), po = require('./painel-oficial'); po.esquecer()
+  const csv = (cab, ...ls) => [cab, ...ls].map((l) => l.map((x) => `"${x}"`).join(',')).join('\n')
+  let semSaude = false
+  m._paraTeste({ texto: async (u) => {
+    if (/2118711417/.test(u)) return csv(['ESCOLA', 'BAIRRO'], ['A', 'Poço'], ['B', 'Pajuçara'], ['C', 'Não informado'])
+    if (/1892473997/.test(u)) { if (semSaude) throw new Error('fora'); return csv(['UNIDADE DE SAÚDE', 'BAIRRO'], ['U', 'Poço']) }
+    if (/2072502705/.test(u)) return csv(['PROJETO', 'BAIRRO', 'FASE'], ['P1', 'Poço', 'Em Execução'], ['P2', 'Poço', 'Não Iniciado'])
+    if (/132474675/.test(u)) return csv(['ARENINHA', 'BAIRRO', 'STATUS DE EXECUÇÃO DA OBRA'], ['X', 'Poço', 'Inaugurada'], ['Y', 'Poço', 'A Licitar'])
+    throw new Error('fora do ar')
+  } })
+  const d = await m.coletarBairrosEstrutura(MCZ), poco = d.bairros.find((x) => x.nome === 'Poço')
+  assert.ok(d.valor === 3 && poco.escolas === 1 && poco.projetos === 2 && d.blocos[0].kpis.some((k) => k.v === '1 de 2'), JSON.stringify(d))
+  assert.deepStrictEqual(bloco(d, /SEM UNIDADE DE SAÚDE/).barras, [{ nome: 'Pajuçara', n: 1 }]); assert.deepStrictEqual(bloco(d, /OBRA EM EXECUÇÃO/).barras, [{ nome: 'Poço', n: 1 }])
+  semSaude = true; po.esquecer(); await assert.rejects(m.coletarBairrosEstrutura(MCZ), /não abriram/)
+})
+teste('Terceira leva 23/12: estoque de remédios acha as colunas pelo nome, separa o que vence, e formato desconhecido falha com o cabeçalho', async () => {
+  const m = require('./remedios-estoque'), po = require('./painel-oficial'); po.esquecer()
+  const usar = (ls, url) => m._paraTeste({ arquivo: async () => ({ url, dia: '2026-08-06' }), linhas: async function* () { yield* ls } })
+  usar(['DT_POSICAO_ESTOQUE;SG_UF;CO_MUNICIPIO_IBGE;CO_CNES;NO_FANTASIA;DS_PRODUTO;QT_ESTOQUE;DT_VALIDADE', '2026-08-06;AL;270430;1;UBS A;DIPIRONA;100;2026-09-01', '2026-08-06;AL;270430;1;UBS A;INSULINA;7;2026-07-01', '2026-08-06;AL;270030;2;UBS B;DIPIRONA;50;2027-09-01', '2026-08-06;SP;355030;3;UBS C;DIPIRONA;999;2027-09-01'], 'u1')
+  const d = await m.coletarRemediosEstoque(MCZ)
+  assert.ok(d.valor === 2 && d.periodo_rotulo === 'posição de 6 de agosto de 2026' && d.blocos[0].kpis[2].v === '100' && d.blocos[0].kpis[3].v === '7', JSON.stringify(d.blocos))
+  assert.strictEqual(bloco(await m.coletarRemediosEstoque(ALA), /MAIOR ESTOQUE/).barras[0].n, 150)
+  assert.ok((await m.coletarRemediosEstoque({ ...MCZ, codigo: '2799999' })).so_outro, 'cidade que não mandou o estoque não vira zero')
+  po.esquecer(); usar(['a;b;c', '1;2;3'], 'u2'); await assert.rejects(m.coletarRemediosEstoque(MCZ), /cabeçalho: a \| b \| c/)
+})
+teste('Terceira leva 23/12: SINASE com as tabelas fechando no total do estado', async () => {
+  const { UFS, coletarSinase } = require('./sinase')
+  for (const d of Object.values(UFS)) for (const l of [['internacao', 'provisoria', 'sancao', 'semiliberdade'], ['meninos', 'meninas'], ['preto', 'pardo', 'branco', 'indigena'], ['frequencia', 'irregular', 'fora_escola']]) assert.strictEqual(l.reduce((t, k) => t + d[k], 0), d.total, l.join())
+  assert.strictEqual((await coletarSinase(MCZ)).blocos[0].kpis[1].v, '31,4%')
 })
 teste('Segunda leva 23/12: Lei Seca lê a aba do ano, não deixa aba nova copiada pela metade apagar mês lido e soma recusa, multa e prisão', async () => {
   const m = require('./lei-seca'); require('./painel-oficial').esquecer()
@@ -4631,6 +4721,20 @@ teste('pente-fino cruzado: regras fixas por empresa e pasta, sem IA; um fato é 
   assert.strictEqual(so('INSTITUTO BETA', { itens: { '2026-01': [[SES, 'INSTITUTO BETA', 'SUBVENCOES SOCIAIS', 'x', 9e6, 1]] } }).nivel, 'atencao', 'convênio não passa pela lista de contratos')
   const uma = F.casosCruzados({ pagos: { '2026-02': { linhas: [l('LIVROS LTDA', 3e6), l('OUTRA LTDA', 30e6)] } }, contratos: [ct('LIVROS LTDA', '4', 9e6), ct('OUTRA LTDA', '1', 900e6)] }, { agora }).casos.find((c) => c.credor === 'LIVROS LTDA')
   assert.deepStrictEqual([uma.nivel, uma.sinais, uma.tipo], ['atencao', ['de_uma_vez'], null], 'milhões de uma vez só: de olho, nunca grave sozinho')
+})
+
+teste('pente-fino: Maceió relê todos os meses uma vez por dia, e mês que voltar vazio não apaga o guardado (dono 23/12: "não é só uma vez e deixar pra lá")', async () => {
+  const pt = require('./pente-fino-portal'), agora = Date.parse('2026-12-15T12:00:00Z')
+  let lidos = 0, linhas = [{ x: 1 }]
+  const buscar = async (u) => ({ ok: true, json: async () => { if (!String(u).includes('credores_pago')) return []; lidos++; return linhas } })
+  const lugar = { tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' }, roda = (cachePagos) => { lidos = 0; return pt.coletarPortal(lugar, { buscar, agora, ate: Date.now() + 60e3, cachePagos, cacheAntes: Object.fromEntries(['06', '07', '08', '09', '10', '11'].map((m) => [`2025-${m}`, { linhas: [] }])) }) }
+  const com = (em, l) => Object.fromEntries(Object.entries(um.pagos).map(([m, x]) => [m, { ...x, em, linhas: l }]))
+  const um = await roda({})
+  assert.strictEqual(Object.keys(um.pagos).length, 13, 'dez/2025 a dez/2026'); assert.strictEqual(lidos, 13)
+  await roda(com(agora - 3600e3, [{ credor: 'A', ug: 'B', valor: 1, n: 1 }])); assert.strictEqual(lidos, 2, 'lido há 1 hora: só o mês atual e o anterior')
+  linhas = []
+  const r = await roda(com(agora - 30 * 3600e3, [{ credor: 'A', ug: 'B', valor: 1, n: 1 }])); assert.strictEqual(lidos, 13, 'lido ontem: todos de novo')
+  assert.strictEqual(r.pagos['2026-01'].linhas.length, 1, 'mês que voltou vazio fica com a leitura guardada')
 })
 
 teste('pente-fino: a rodada não chama IA nenhuma e o job não leva a chave (dono 23/12: "desligue a ia, não usaremos mais pra o pente fino")', () => {
