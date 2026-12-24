@@ -11,7 +11,7 @@ html .app.app-dado:has(> .conteudo .cd):not(:where(:has(.gv-cena))) > main.conte
 .ini .cd-n button.cd-b { display:block; width:100%; border-radius:14px }
 .cd-b strong { display:block; font-size:var(--f); height:var(--f); line-height:1; white-space:nowrap; margin-bottom:var(--g); transition:font-size 1.05s cubic-bezier(.6, 0, .2, 1), height 1.05s cubic-bezier(.6, 0, .2, 1), margin 1.05s cubic-bezier(.6, 0, .2, 1); transform-origin:0 50% }
 .cd-b strong[data-seta]::before { width:.6em; height:.6em; vertical-align:.02em; margin-right:.12em }
-.cd-n.cd-ruim strong[data-seta]::before { background:var(--r) } .cd-n.cd-bom strong[data-seta]::before { background:var(--g) } .cd-n.cd-atencao strong[data-seta]::before { background:var(--y) } .cd-n.cd-neutro strong[data-seta]::before { background:var(--a) }
+.cd-n.cd-ruim strong[data-seta]::before { background:var(--r) } .cd-n.cd-bom strong[data-seta]::before { background:var(--verde) } .cd-n.cd-atencao strong[data-seta]::before { background:var(--y) } .cd-n.cd-neutro strong[data-seta]::before { background:var(--a) }
 .cd-b b { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere; font-size:var(--fn); line-height:1.25 }
 .ini .cd-b small { display:block; font-size:calc(var(--u) * 14px); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; margin-top:2px }
 .cd-n:not(.cd-p-foco) .cd-b:hover b { text-decoration:underline; text-underline-offset:3px }
@@ -50,5 +50,5 @@ html[data-ap="cockpit"]:not([data-tema-banco]) .dp-folha.guarda { --janela:#0b1a
 .dp-tela.em-cena .dp-cab-unica b { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden } .em-cena .dp-cab-unica b .aj-b { vertical-align:middle; margin-left:8px !important }
 @media (prefers-reduced-motion:reduce) { .cd-n, .cd-b strong, .cd-dentes, .dp-folha.guarda { transition:none } .cd-mais, .cd-ponto, .cd-n.cd-novo, .dp-folha-veu { animation:none } }
 /* número ruim com a cor de ruim, e não branco (dono 24/12 9h20); o que só informa fica na cor do texto */
-.cd-n.cd-ruim .cd-b strong { color:var(--r) } .cd-n.cd-atencao .cd-b strong { color:var(--y) } .cd-n.cd-bom .cd-b strong { color:var(--g) }
+.cd-n.cd-ruim .cd-b strong { color:var(--r) } .cd-n.cd-atencao .cd-b strong { color:var(--y) } /* --g dentro de .cd-n é espaço entre linhas, não o verde */ .ini { --verde:var(--g) } .cd-n.cd-bom .cd-b strong { color:var(--verde) }
 .cd .cd-alertas { border-color:var(--r); color:var(--r) } .cd-alertas-j .ar-card { background:none !important; border:0 !important; box-shadow:none !important; padding:0 !important; max-height:62vh; overflow:auto } .cd-alertas-j .ar-faixa { margin-bottom:10px }

@@ -658,13 +658,13 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
   const resumo = useResumo(area), precisa = useMemo(() => (lista ? (resumo ?? []).filter((i) => FONTES.some((f) => f.id === i.pagina && vePara(f, area))).slice(0, 8) : []), [lista, resumo, area])
   const leiturasLista = useLeituras(precisa.map((i) => i.quadro))
   // só acende o que é da gestão de quem está vendo (dono 24/12 9h48)
-  const tomDaTela = (n: NumeroDaPagina, lido: ReturnType<typeof lidoDe>) => (valorDe(n.el)?.dataset.cor === 'fora' || foraDaGestao({ nome: n.nome, secao: n.secao }, lugar) ? '' as const : tomDoNumero({ nome: n.nome, valor: n.valor, escrito: n.tom, lido }))
+  const tomDaTela = (n: NumeroDaPagina, lido: ReturnType<typeof lidoDe>) => (valorDe(n.el)?.dataset.cor === 'fora' || foraDaGestao({ nome: n.nome, secao: n.secao }, lugar) ? '' as const : tomDoNumero({ nome: n.nome, valor: n.valor, escrito: n.tom, lido, texto: n.el.textContent ?? '', assunto: `${n.secao}|${nomeSaude || nomeFonte}` }))
   const numeroDe = (st: string) => st.match(/(?:R\$\s?|US\$\s?)?-?\d[\d.]*(?:,\d+)?(?:%|\s(?:mil|mi|bi)\b)?/)?.[0] ?? ''
   // sem número nenhum coletado, Números mostra o que precisa da pessoa, e não a tela do estilo antigo
   const todosEmCena = !precisa.length || (layout === 'numeros' && fontesDaLista.some((f) => f.id !== 'metas' && !('breve' in f) && numeroDe(statusDe(f.id))))
   const itensCena: ItemCena[] = lista
     ? resumo === undefined ? [] : todosEmCena
-      ? fontesDaLista.filter((f) => f.id !== 'metas' && !('breve' in f)).map((f) => { const st = statusDe(f.id), v = numeroDe(st); return { k: 'f:' + f.id, nome: f.nome, valor: v, detalhe: st, tom: '', seta: '', acao: 'Abrir este dado' } as ItemCena }).filter((i) => i.valor)
+      ? fontesDaLista.filter((f) => f.id !== 'metas' && !('breve' in f)).map((f) => { const st = statusDe(f.id), v = numeroDe(st); return { k: 'f:' + f.id, nome: f.nome, valor: v, detalhe: st, tom: tomDoNumero({ nome: `${f.nome}: ${st.replace(v, ' ')}`, valor: v, texto: st, assunto: `|${f.nome}` }), seta: '', acao: 'Abrir este dado' } as ItemCena }).filter((i) => i.valor)
       : precisa.map((i) => ({ k: 'p:' + i.quadro, nome: i.nome, valor: i.mostra, detalhe: i.forte, tom: i.tom === 'neutro' ? '' : i.tom, seta: i.seta ?? '', lido: leiturasLista[i.quadro]?.numeros?.find((x) => x.id === i.id), acao: 'Ver este número' }))
     : (escritos ?? []).map((n) => { const x = lidoDe(leitura, n); return { ...n, tom: tomDaTela(n, x), lido: x, acao: n.leva ? 'Abrir' : 'Entender e cobrar' } })
   // página sem número escrito (só texto ou ainda sem coleta) abre como sempre foi

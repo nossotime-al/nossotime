@@ -15,8 +15,10 @@ const tomDe = (el: HTMLElement): NumeroDaPagina['tom'] => {
   const v = valorDe(el), t = v?.dataset.cor ?? v?.dataset.tom
   if (t === 'fora') return '' // é de outro lugar: aparece para comparar, sem acender
   if (t === 'ruim' || t === 'bom' || t === 'atencao') return t
-  return el.matches('.ruim, .pior') || el.querySelector('b.ruim, strong.ruim') ? 'ruim' : el.matches('.bom, .melhor') || el.querySelector('b.bom, strong.bom') ? 'bom' : ''
+  return el.matches('.ruim, .pior') || el.querySelector('b.ruim, strong.ruim') ? 'ruim' : el.matches('.bom, .melhor') || el.querySelector('b.bom, strong.bom') ? 'bom' : selo(el)
 }
+/** O selo de melhor ou pior que a própria página já põe na linha ("+26% que em 2025"). */
+export const selo = (el: HTMLElement): NumeroDaPagina['tom'] => { const l = [...el.querySelectorAll<HTMLElement>('[class]')].filter((x) => !x.closest('.ld-aqui') && typeof x.className === 'string'), tem = (r: RegExp) => l.some((x) => r.test(x.className)); const r = tem(/(^|\s)(ruim|pior)(\s|$)/), b = tem(/(^|\s)(bom|melhor)(\s|$)/); return r && !b ? 'ruim' : b && !r ? 'bom' : '' }
 const visivel = (e: HTMLElement) => e.offsetParent !== null || e.getClientRects().length > 0
 
 /** O texto com número de letra maior, quando a página tem um número em destaque (maior que os do alto). */
@@ -30,6 +32,20 @@ function destaque(r: HTMLElement): { caixa: HTMLElement; b: HTMLElement } | null
   let caixa = melhor.parentElement!
   while (caixa.parentElement && caixa.parentElement !== r && limpa(caixa.textContent) === limpa(melhor.textContent)) caixa = caixa.parentElement
   return { caixa, b: melhor }
+}
+
+/** Botão que é uma linha com número: o nome é o primeiro negrito; o valor, o último texto só com número. */
+function linhaBotao(e: HTMLElement): { b: HTMLElement; v: HTMLElement } | null {
+  if (e.closest('.ld-aqui, [role=tablist], svg')) return null
+  const b = e.querySelector<HTMLElement>('b, strong'), fortes = [...e.querySelectorAll<HTMLElement>('b, strong, em, i')].filter((x) => x !== b && /^\D{0,4}\d[\d.,]*\s?(?:%|mil|mi|bi)?$/.test(limpa(x.textContent)))
+  return !b || !fortes.length || /^\D{0,3}\d/.test(limpa(b.textContent)) ? null : { b, v: fortes.at(-1)! }
+}
+/** Número que não abre no toque (o principal da página e as linhas que são botão): também leva a cor (dono 24/12 11h34). */
+export function numerosSemToque(r: HTMLElement): { v: HTMLElement; nome: string; valor: string; texto: string; secao: string; selo: NumeroDaPagina['tom'] }[] {
+  const l: ReturnType<typeof numerosSemToque> = [], topo = destaque(r)
+  if (topo && !topo.b.closest('[data-toca]')) l.push({ v: topo.b, nome: limpa(texto(topo.caixa).replace(limpa(topo.b.textContent), ' ')).slice(0, 160), valor: limpa(topo.b.textContent), texto: texto(topo.caixa), secao: '', selo: selo(topo.caixa) })
+  r.querySelectorAll<HTMLElement>('button:not(.dp-cartao)').forEach((e) => { const x = linhaBotao(e); if (x && !(topo && e.contains(topo.b))) l.push({ v: x.v, nome: limpa(x.b.textContent), valor: limpa(x.v.textContent), texto: texto(e), secao: '', selo: selo(e) }) })
+  return l
 }
 
 export function numerosDaPagina(r: HTMLElement): NumeroDaPagina[] {
@@ -66,10 +82,8 @@ export function numerosDaPagina(r: HTMLElement): NumeroDaPagina[] {
   r.querySelectorAll<HTMLElement>('.dp-cartao').forEach((e) => { const st = limpa(e.querySelector('.dp-cartao-st')?.textContent), num = st.match(NUMERO)?.[0]?.trim() || (st.length < 23 ? st.charAt(0).toUpperCase() + st.slice(1) : 'Ver'); por({ el: e, nome: limpa(e.querySelector('b')?.textContent), valor: num, detalhe: st, secao: limpa(e.closest('section')?.querySelector('h3')?.textContent), tom: /acima da média|subiu|abaixo/i.test(st) ? 'ruim' : '', seta: '', leva: true }) })
   // linhas que são botão (Segurança, Emprego, Obras): o nome é o primeiro negrito; o valor, o último texto com número
   r.querySelectorAll<HTMLElement>('button:not(.dp-cartao)').forEach((e) => {
-    if (e.closest('.ld-aqui, [role=tablist], svg')) return
-    const b = e.querySelector('b, strong'), fortes = [...e.querySelectorAll<HTMLElement>('b, strong, em, i')].filter((x) => x !== b && /^\D{0,4}\d[\d.,]*\s?(?:%|mil|mi|bi)?$/.test(limpa(x.textContent)))
-    if (!b || !fortes.length || /^\D{0,3}\d/.test(limpa(b.textContent))) return
-    por({ el: e, nome: limpa(b.textContent), valor: limpa(fortes.at(-1)!.textContent), detalhe: limpa(e.querySelector('small')?.textContent), secao: '', tom: tomDe(e), seta: '', leva: false })
+    const x = linhaBotao(e); if (!x) return
+    por({ el: e, nome: limpa(x.b.textContent), valor: limpa(x.v.textContent), detalhe: limpa(e.querySelector('small')?.textContent), secao: '', tom: tomDe(e), seta: '', leva: false })
   })
   // página que já tem os números do alto não leva as linhas das tabelas para a cena: elas ficam na página inteira
   if (l.length >= 3) return l

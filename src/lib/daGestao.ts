@@ -12,7 +12,7 @@ const COMPOSTOS = /distrito federal|espirito santo|mato grosso do sul|mato gross
 const nomes = (t: string) => new Set([...(t.match(COMPOSTOS) ?? []), ...t.replace(COMPOSTOS, ' ').split(/[|\s]+/).filter(Boolean)])
 const LUGARES = new Set([...nomes(ESTADOS), ...nomes(CAPITAIS)])
 /** cabeçalho ou título que avisa: aqui cada linha é um lugar */
-const LISTA_DE_LUGARES = /^(municipios?|cidades?|capita(l|is)|estados?|uf|prefeituras?)$|\b(por|entre|outr[oa]s|demais) (os |as )?(municipios?|cidades?|capita(l|is)|estados?|prefeituras?)\b/
+const LISTA_DE_LUGARES = /^(municipios?|cidades?|capita(l|is)|estados?|uf|prefeituras?)$|^(cidades|capitais|estados|municipios|prefeituras|governos)\b|\b(maiores partes|melhores|piores) do (estado|brasil|nordeste)\b|\b(por|entre|outr[oa]s|demais) (os |as )?(municipios?|cidades?|capita(l|is)|estados?|prefeituras?)\b/
 
 export function foraDaGestao(l: { nome: string; secao?: string; /** cabeçalho da primeira coluna, quando é tabela */ coluna?: string }, g?: Gestao | null): boolean {
   if (!g?.nome) return false
