@@ -81,12 +81,12 @@ export function posesHistoria(valores: string[], foco: number, a: AreaDados, ser
     const passos = serie.length - 1 + (previsto != null ? 1 : 0), xi = 84 * u, xf = W - 96 * u, yy = (v: number) => (ma === mi ? (y1 + y2) / 2 : y2 - ((v - mi) / (ma - mi)) * (y2 - y1))
     const p = serie.map((v, i) => [xi + ((xf - xi) * i) / passos, yy(v)] as [number, number]), cada = Math.max(1, Math.ceil((106 * u) / ((xf - xi) / passos))), ult = serie.length - 1
     const pontos: CenaDado['pontos'] = p.map(([px, py], i) => ({ x: px, y: py, k: i, escrito: (ult - i) % cada === 0 }))
-    const viz = pontos[ult - cada], cai = viz ? pontos[ult].y - viz.y : 99 * u
-    if (viz && viz.x > pontos[ult].x - 150 * u && cai > -30 * u && cai < 30 * u) pontos[ult].sobe = Math.max(0, cai + 20 * u)
     pontos.forEach((q, i) => {
       const dy = [p[i - 1]?.[1], p[i + 1]?.[1] ?? (previsto != null ? yy(previsto) : undefined)].map((v) => (v == null ? 0 : v - q.y)), alto = dy.map((v) => v < -40 * u), baixo = dy.map((v) => v > 40 * u)
       q.jeito = alto.some(Boolean) ? (baixo[0] ? 'sobe' : baixo[1] ? 'desce' : 'vale') : baixo.some(Boolean) ? 'pico' : undefined
     })
+    const viz = pontos[ult - cada], cai = viz ? pontos[ult].y - viz.y : 99 * u
+    if (viz && viz.jeito !== 'vale' && viz.x > pontos[ult].x - 150 * u && cai > -30 * u && cai < 30 * u) pontos[ult].sobe = Math.max(0, cai + 20 * u)
     const fitas: Fita[] = [{ id: 'serie', cor: String(foco), pts: peloCaminho(p, 20 * u) }], fita = fitas[0].pts
     if (previsto != null) { const q: [number, number] = [xf, yy(previsto)]; pontos.push({ x: q[0], y: q[1], k: -1, escrito: true, previsto: true }); fitas.push({ id: 'prev', cor: String(foco), pts: peloCaminho([p[ult], q], 20 * u, 0.34) }) }
     if (meta == null) return { lugares, fitas, pontos }
