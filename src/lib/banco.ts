@@ -103,6 +103,8 @@ export const CARTOES_CAMPO: ItemBanco[] = [
   T('tc-meu-painel', 'Meu painel do Time em Campo', 'O que você fixou dentro do Time em Campo, aqui no painel.'),
   T('tc-formularios', 'Formulários configurados', 'Os formulários que cada secretaria tem no Time em Campo e os que ficaram parados no mês.'),
 ]
+/** Cartão do Time em Campo: por dentro ele segue o estilo escolhido (src/cartoes-do-campo.css). */
+export const ehDoCampo = (id: string) => id.startsWith('tcf-') || GRUPOS_CAMPO.some((g) => g.ids.includes(id))
 /** Cartão de um formulário do Time em Campo: id "tcf-{formulário}". O nome vem de quem pôs (fica guardado no painel). */
 export const ehFormCampo = (id: string) => id.startsWith('tcf-')
 export const itemFormCampo = (form: string, nome: string, area?: string): ItemBanco => T('tcf-' + form, nome, `Formulário do Time em Campo${area ? ' · ' + area : ''}: visitas do mês, quantas deram problema e os índices.`)

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { onValue, ref } from 'firebase/database'
 import { escutarItensDe, escutarSecretarias } from '../lib/dados'
 import { db, ORG } from '../lib/firebase'
@@ -146,7 +146,7 @@ export function CartaoFixado({ f }: { f: Fixado }) {
       ))}</div>}
       <div className="fx-lin">
         {v.linhas.slice(0, 5).map((l, k) => (
-          <button key={k} className="fx-l" onClick={(e) => { e.stopPropagation(); if (l.item) abrirFolha({ tipo: 'item', item: l.item }); else if (l.ver) l.ver(); else if (l.fora) window.open(l.fora, '_blank', 'noopener'); else tudo() }}>
+          <button key={k} className="fx-l" style={{ '--tt': l.cor ?? 'var(--acento)' } as CSSProperties} onClick={(e) => { e.stopPropagation(); if (l.item) abrirFolha({ tipo: 'item', item: l.item }); else if (l.ver) l.ver(); else if (l.fora) window.open(l.fora, '_blank', 'noopener'); else tudo() }}>
             <em style={{ background: l.cor ?? 'var(--acento)' }} /><span><b>{l.t}</b>{l.s && <small>{l.s}</small>}</span>
           </button>
         ))}
