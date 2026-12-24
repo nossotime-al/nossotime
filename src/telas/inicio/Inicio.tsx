@@ -7,7 +7,7 @@ import { no } from '../../lib/firebase'
 import * as I from '../../lib/inicio'
 import { tomDoPrazo } from '../../lib/tomDoNumero'
 import { useDispositivo } from '../../lib/bloqueio'
-import { ESTILOS, escolherEstilo, INICIO_DO_ESTILO, LAYOUTS_DO_ESTILO, useEstilo, type Layouts } from '../../lib/estilo'
+import { ESTILOS, escolherEstilo, escolherEstiloCentral, INICIO_DO_ESTILO, LAYOUTS_DO_ESTILO, naCentral, useEstilo, useEstiloDaqui, type Layouts } from '../../lib/estilo'
 import { comBlocos, escolherLayoutInicio, LAYOUT_PADRAO, LAYOUTS_INICIO, type LayoutInicio } from '../../lib/layoutInicio'
 import type { Item, Membro, Reuniao } from '../../lib/modelo'
 import { abrirFolha } from '../Folha'
@@ -52,31 +52,31 @@ export function BotaoLayout({ layout, icone }: { layout: LayoutInicio; icone?: b
   return <EscolherLayout tela="inicio" atual={layout} padrao={LAYOUT_PADRAO} opcoes={icone ? LAYOUTS_INICIO.filter((l) => !comBlocos(l.id)) : LAYOUTS_INICIO} mini={MINI} escolher={escolherLayoutInicio} icone={icone} />
 }
 /**
- * O botão Layout de todas as telas. No computador ele troca o estilo do aplicativo inteiro, com o desenho de como esta tela fica em cada um
+ * O botão Layout de todas as telas. Na Central ele troca só a Central. Nas outras, no computador, troca o estilo do aplicativo, com o desenho de como esta tela fica em cada um
  * (dono 24/12 9h39: "quando você estiver num estilo escolhido, você só vê aquele estilo"). A página 1 tem ainda duas arrumações do mesmo estilo.
  * No celular os estilos não entram: a escolha é só da página principal.
  */
 export function EscolherLayout<K extends keyof Layouts>({ tela, atual, padrao, opcoes, mini, escolher, icone, antes }: { tela: K; atual: Layouts[K]; padrao: Layouts[K]; opcoes: { id: Layouts[K]; nome: string; dica: string }[]; mini: Record<Layouts[K], ReactNode>; escolher: (l: Layouts[K]) => void; icone?: boolean; /** o que fechar antes de trocar */ antes?: () => void }) {
-  const [aberto, setAberto] = useState(false), estilo = useEstilo(), celular = useDispositivo() === 'celular'
+  const [aberto, setAberto] = useState(false), estilo = useEstiloDaqui(), celular = useDispositivo() === 'celular', soCentral = naCentral()
   useEffect(() => {
     if (!aberto) return
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setAberto(false) }
     addEventListener('keydown', k); return () => removeEventListener('keydown', k)
   }, [aberto])
   const daTela = celular ? opcoes : tela === 'inicio' && estilo !== 'cockpit' ? opcoes.filter((o) => (INICIO_DO_ESTILO[estilo] as string[]).includes(o.id)) : []
-  const nome = celular ? 'Layout desta página' : 'Estilo do aplicativo'
+  const nome = celular ? 'Layout desta página' : soCentral ? 'Layout da Central' : 'Estilo do aplicativo'
   return <>
     <button type="button" className={'ini-bt ini-bt-layout' + (icone ? ' so-icone' : '')} aria-haspopup="dialog" aria-expanded={aberto} aria-label={'Layout: ' + nome.toLowerCase()} title={nome} onClick={() => setAberto(true)}><Icone n="layout" t={19} />{!icone && <span>Layout</span>}</button>
     {aberto && porCima(<div className="ini-veu alto" onClick={() => setAberto(false)}>
       <div className="ini-janela ini-escolha" role="dialog" aria-label={nome} onClick={(e) => e.stopPropagation()}>
         <header><b>{nome}</b><button type="button" className="ini-x" aria-label="Fechar" onClick={() => setAberto(false)}><Icone n="fechar" t={20} /></button></header>
         {!celular && <>
-          <p className="ini-sub">Vale em todas as telas e fica até você trocar.</p>
-          <div className="ini-ops" role="radiogroup" aria-label="Estilo do aplicativo inteiro">
+          <p className="ini-sub">{soCentral ? 'Muda só a Central e fica até você trocar. As outras páginas continuam como estão.' : 'Vale em todas as telas e fica até você trocar. A Central tem o layout dela.'}</p>
+          <div className="ini-ops" role="radiogroup" aria-label={nome}>
             {ESTILOS.map((e) => (
-              <button key={e.id} type="button" role="radio" aria-checked={estilo === e.id} className={'ini-op' + (estilo === e.id ? ' on' : '')} onClick={() => { setAberto(false); antes?.(); escolherEstilo(e.id) }}>
+              <button key={e.id} type="button" role="radio" aria-checked={estilo === e.id} className={'ini-op' + (estilo === e.id ? ' on' : '')} onClick={() => { setAberto(false); antes?.(); (soCentral ? escolherEstiloCentral : escolherEstilo)(e.id) }}>
                 <svg viewBox="0 0 108 64" aria-hidden="true">{mini[LAYOUTS_DO_ESTILO[e.id][tela]]}</svg>
-                <b>{e.nome}</b><small>{e.dica}</small>
+                <b>{e.nome}</b><small>{(soCentral && opcoes.find((o) => o.id === LAYOUTS_DO_ESTILO[e.id][tela])?.dica) || e.dica}</small>
               </button>
             ))}
           </div>

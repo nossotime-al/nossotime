@@ -14,6 +14,7 @@ import { useDispositivo } from '../../lib/bloqueio'
 import { posesApres, type TomApres, type VistaApres } from './cenaApres'
 import { criarFitas, type Fitas } from './fitas'
 import { EscolherLayout } from './Inicio'
+import { LAYOUTS_DO_ESTILO, naCentral, useEstiloDaqui } from '../../lib/estilo'
 import './inicio.css'
 import './apres-viva.css'
 
@@ -25,13 +26,15 @@ const MINI: Record<LayoutApres, ReactNode> = {
   parede: <><rect x="8" y="12" width="46" height="40" rx="5" className="tc" /><path d="M56 32C66 32 64 16 74 16M56 32H74M56 32C66 32 64 48 74 48" className="z m" />{[11, 27, 43].map((y) => <rect key={y} x="78" y={y} width="23" height="10" rx="3" className="cc" />)}</>,
   manchete: <><rect x="12" y="12" width="84" height="24" rx="5" className="tc" /><path d="M0 52C20 46 34 58 54 52S90 46 108 52" className="z g" /></>,
 }
+/** Aberta de dentro da Central, a apresentação segue o layout da Central. */
+function useApresDaqui(): LayoutApres { const l = useLayoutApres(), e = useEstiloDaqui(); return naCentral() ? LAYOUTS_DO_ESTILO[e].apres : l }
 export function BotaoLayoutApres() {
-  const l = useLayoutApres()
+  const l = useApresDaqui()
   return useDispositivo() === 'celular' ? null : <EscolherLayout tela="apres" atual={l} padrao={LAYOUT_APRES_PADRAO} opcoes={LAYOUTS_APRES} mini={MINI} escolher={escolherLayoutApres} />
 }
 /** O layout em cena escolhido; null = a apresentação de sempre (no celular, sempre ela). */
 export function useVistaApres(): VistaApres | null {
-  const l = useLayoutApres(), cel = useDispositivo() === 'celular'
+  const l = useApresDaqui(), cel = useDispositivo() === 'celular'
   return cel || l === 'padrao' ? null : l
 }
 
