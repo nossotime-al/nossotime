@@ -2086,8 +2086,6 @@
    ".cv-cartao.man | background",
    ".cv-cartao.voz | background",
    ".cv-cartao.voz | box-shadow",
-   ".cv-conta i | background",
-   ".cv-conta | background",
    ".cv-dica | color",
    ".cv-dica.esq | color",
    ".cv-disse small | color",
