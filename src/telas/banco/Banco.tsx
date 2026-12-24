@@ -3,7 +3,7 @@ import { onValue, ref } from 'firebase/database'
 import { db, INST, ORG } from '../../lib/firebase'
 import { fechado } from '../../lib/modelo'
 import { senhaDoPainel, useUsoDoPainel } from '../../lib/senhaPainel'
-import { BOTOES, CARTOES, CARTOES_CAMPO, CARTOES_CENTRAL, nomeFicaGuardado, GRUPOS_CAMPO, EFEITOS, GRUPOS, LAYOUTS, ehDoCampo, ehFormCampo, itemFormCampo, TEMAS, alternarEfeito, itemBanco, porNoBanco, tirarDoBanco, usarLayout, usarTema, vendoCorPadrao, EVENTO_VER_PADRAO, type ItemBanco } from '../../lib/banco'
+import { BOTOES, CARTOES, CARTOES_CAMPO, CARTOES_CENTRAL, nomeFicaGuardado, GRUPOS_CAMPO, EFEITOS, GRUPOS, LAYOUTS, ehFormCampo, itemFormCampo, TEMAS, alternarEfeito, itemBanco, porNoBanco, tirarDoBanco, usarLayout, usarTema, vendoCorPadrao, EVENTO_VER_PADRAO, type ItemBanco } from '../../lib/banco'
 import { useMeuPainel } from '../../lib/meuPainel'
 import { coresVivas, escurecer, legivel, textoSobre } from '../../lib/corLegivel'
 import { CARTAO, falta, tituloCartao, type Saida } from './cartoes'
@@ -36,7 +36,7 @@ function Moldura({ item, s, ef }: { item: ItemBanco; s: Saida; ef: Set<string> }
   const selo = ef.has('meta') && s.meta && s.meta.atual >= s.meta.alvo
   const temVerso = ef.has('virar') || ef.has('carrossel')
   return (
-    <section className={'bloco bk' + (s.alerta ? ' bk-alerta' : '') + (ehDoCampo(item.id) ? ' do-campo' : '')} data-bk={item.id}>
+    <section className={'bloco bk no-estilo' + (s.alerta ? ' bk-alerta' : '')} data-bk={item.id}>
       <h2>{tituloCartao(item.id, item.titulo)}{item.ia && <em className="bk-ia-tag">Análise</em>}{seta && <span className={'bk-seta ' + (s.valor! > s.anterior! ? 'sobe' : 'cai')}>{s.valor! > s.anterior! ? '▲' : '▼'}</span>}{selo && <span className="bk-selo">★ META BATIDA</span>}</h2>
       <div className={'bk-corpo' + (verso && temVerso ? ' bk-virado' : '')}>
         {verso && temVerso ? (s.verso ?? <p className="bk-dica">{item.texto}</p>) : s.corpo}
@@ -56,7 +56,7 @@ export function BancoPeca({ id }: { id: string }) {
   const item = itemBanco(id, cfg.banco?.[id]?.titulo)
   const ef = new Set(cfg.efeitos?.['bk-' + id] ?? [])
   if (!item) return null
-  if (BOTAO[id]) { const B = BOTAO[id]; return <section className="bloco bk bk-b" data-bk={id}><h2>{item.titulo}{item.ia && <em className="bk-ia-tag">Análise</em>}</h2><B />{ef.has('regressiva') && <Regressiva />}</section> }
+  if (BOTAO[id]) { const B = BOTAO[id]; return <section className="bloco bk bk-b no-estilo" data-bk={id}><h2>{item.titulo}{item.ia && <em className="bk-ia-tag">Análise</em>}</h2><B />{ef.has('regressiva') && <Regressiva />}</section> }
   const fn = CARTAO[id] ?? CARTAO_CAMPO[id] ?? (ehFormCampo(id) ? () => CartaoFormulario({ form: id.slice(4) }) : cartaoDaCentral(id))
   return fn ? <CartaoVivo item={item} fn={fn} ef={ef} /> : null
 }
