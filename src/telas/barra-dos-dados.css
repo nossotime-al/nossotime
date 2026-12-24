@@ -1,0 +1,90 @@
+/*
+ * A barra de cima dos Dados públicos com a cara de cada estilo (dono 24/12 14h46: "ela tem que se adaptar ao layout que tá").
+ * Os botões são os mesmos, na mesma ordem; aqui só muda o desenho. Vale nos sete estilos de tela cheia:
+ *  - Nascente: sem faixa, as ações sobre a linha do horizonte.      - História: estações na linha do tempo, uma em cima e outra embaixo.
+ *  - Números: só letra, sublinhada pelas linhas do estilo.          - Origem: caixas ligadas por uma fita.
+ *  - Mural: ladrilhos encaixados de ponta a ponta.                  - Órbita: um círculo para cada ação.
+ *  - Degraus: colunas que descem, uma mais curta que a outra.
+ * O Cockpit e o celular ficam como sempre foram. Cores só pelas variáveis, para as Cores do app valerem.
+ */
+@media (min-width:700px) {
+  html[data-estilo=novo]:not([data-fone]) .dp-tela.dp-toda .dp-cab {
+    --b1:var(--acento); --b2:color-mix(in oklch, var(--acento), magenta 38%); --b3:color-mix(in oklch, var(--acento), aquamarine 55%); --b4:color-mix(in srgb, var(--acento) 50%, var(--texto));
+    display:flex; align-items:center; gap:0; padding:10px var(--dp-m); margin-bottom:0; border:0; background:var(--desenho) top / 100vw 100vh no-repeat, var(--chao);
+    & :is(.dp-cab-analise, .dp-cab-acoes, .ai-botoes) { display:contents }
+    & .dp-cab-t { flex:1 1 150px; min-width:140px; padding:0 18px 0 8px } & .dp-cab-t b { font-size:21px; line-height:1.15; letter-spacing:-.02em } & .dp-cab-t .dp-cab-tx > span { font-size:13.5px; letter-spacing:0; color:color-mix(in srgb, var(--suave) 40%, var(--texto)) }
+    & button { position:relative; flex:0 1 auto; display:inline-flex; align-items:center; justify-content:center; gap:7px; width:auto; min-width:44px; height:auto; min-height:44px; margin:0; padding:4px 11px; border:0; border-radius:0; background:none; box-shadow:none; overflow:visible; font-size:14px; font-weight:650; line-height:1.16; white-space:normal; text-align:center; color:var(--texto) }
+    & button > .ic { flex:none } & button > span:not(.ai-selo-ic) { display:inline; line-height:inherit } & .ai-selo::after { content:none }
+    & .ai-selo-ic { width:auto; height:auto; background:none; color:inherit; border-radius:0 } & .ai-selo-ic .ic { width:20px; height:20px } & .ai-selo:hover .ai-selo-ic { transform:none }
+    & [aria-label='Atualizar agora']::after { content:'Atualizar' } & .dp-rel::after { content:'Relatório' }
+    & .dp-plano > span { width:9.5em } & .ld-b-hoje > span, & .ai-selo > span:last-child { width:4.3em }
+    & button:disabled { opacity:1; color:color-mix(in srgb, var(--texto) 62%, var(--chao)) }
+    .em-cena & { background:none } & .ai-selo-nova { position:static; order:3; flex:none; margin:0 } & button { text-wrap:balance } & .dp-cab-t b { flex-wrap:nowrap; overflow-wrap:normal }
+    & button:not(:disabled):hover { color:var(--texto); text-decoration:underline; text-underline-offset:4px } & button:focus-visible { outline:3px solid var(--texto); outline-offset:-3px }
+  }
+
+  /* a cena fica sobre o fundo do app, sem emenda entre a barra e ela */
+  html[data-estilo=novo]:not([data-fone]) .dp-tela.em-cena .cd.ini { background:none }
+
+  /* Nascente */
+  html[data-cara=nascente]:not([data-fone]) .dp-tela.dp-toda .dp-cab { padding:10px var(--dp-m) 14px;
+    &::after { content:''; position:absolute; left:0; right:0; bottom:0; height:4px; background:linear-gradient(90deg, transparent, var(--b1) 22%, var(--b4) 50%, var(--b3) 78%, transparent); box-shadow:0 0 22px 1px color-mix(in srgb, var(--acento) 55%, transparent); clip-path:inset(-30px 0 -30px 0) }
+    & :is(.ai-botoes, .dp-cab-acoes) > button::before { content:''; position:absolute; left:-1px; bottom:-10px; width:4px; height:26px; border-radius:3px; background:linear-gradient(transparent, var(--b1)); transform-origin:bottom; transform:skewX(-32deg) } & .dp-cab-acoes > button::before { background:linear-gradient(transparent, var(--b3)); transform:skewX(32deg) }
+  }
+  /* História */
+  html[data-cara=historia]:not([data-fone]) .dp-tela.dp-toda .dp-cab { height:104px; box-sizing:border-box; padding-block:0; align-items:stretch;
+    &::before { content:''; position:absolute; left:0; right:0; top:49px; height:6px; background:var(--b1); box-shadow:0 0 18px color-mix(in srgb, var(--acento) 60%, transparent) }
+    & .dp-cab-t { align-self:stretch; position:relative; z-index:1; display:block; padding:10px 18px 0 24px } & .dp-cab-t b { height:36px; display:flex; align-items:center; -webkit-line-clamp:none; font-size:18px; line-height:1 } & .dp-cab-t .dp-cab-tx > span { display:block; margin-top:16px }
+    & button { flex:0 1 auto; align-items:flex-start; min-height:0; margin-inline:-4px; padding:62px 6px 0 } & button::before { content:''; position:absolute; left:50%; top:43px; width:18px; height:18px; margin-left:-9px; box-sizing:border-box; border:5px solid var(--b1); border-radius:50%; background:var(--texto) }
+    & button:is(.dp-voltar, .g, .ld-perguntar, .dp-rel, .ini-bt-layout) { align-items:flex-end; padding:0 6px 62px }
+    & button:disabled::before { background:var(--chao) }
+  }
+  /* Números */
+  html[data-cara=numeros]:not([data-fone]) .dp-tela.dp-toda .dp-cab { padding:12px var(--dp-m) 22px; align-items:flex-end;
+    &::after { content:''; position:absolute; left:0; right:0; bottom:0; height:16px; background:linear-gradient(var(--b4), var(--b4)) 0 0 / 97% 4px no-repeat, linear-gradient(var(--b3), var(--b3)) 0 6px / 72% 4px no-repeat, linear-gradient(var(--b2), var(--b2)) 0 12px / 46% 4px no-repeat }
+    & .dp-cab-t { padding-left:14px } & .dp-cab-t b { font-size:32px; font-weight:750; letter-spacing:-.045em; line-height:1 } & button { padding:0 10px 2px; align-items:flex-end; font-size:15.5px; font-weight:700; letter-spacing:-.01em; text-align:left; justify-content:flex-start }
+    & button:not(.dp-voltar, .dp-sair) > .ic, & .ai-selo-ic { display:none }
+  }
+  /* Origem */
+  html[data-cara=origem]:not([data-fone]) .dp-tela.dp-toda .dp-cab { gap:16px; padding-block:12px;
+    & .dp-cab-t { flex:1 1 190px; position:relative; box-sizing:border-box; padding:6px 14px; border:2.5px solid var(--b1); border-radius:14px } & .dp-cab-t b { font-size:18px }
+    & button { padding:4px 9px; min-height:52px; border-radius:14px; background:var(--en-vidro); box-shadow:inset 0 0 0 2.5px var(--en-borda) }
+    & button:not(.dp-voltar)::before, & .dp-cab-t::before { content:''; position:absolute; right:100%; top:50%; width:16px; height:8px; margin-top:-4px; background:var(--b1) } & .dp-cab-t::before { right:calc(100% + 2.5px) }
+    & .ai-botoes button::before { background:var(--b2) } & .dp-cab-acoes button::before { background:var(--b3) } & .ai-selo { box-shadow:inset 0 0 0 2.5px var(--b2) }
+  }
+  /* janela estreita: Atualizar e Relatório voltam a ser só o ícone nos quatro estilos em linha; mais estreita ainda, também os de duas linhas */
+  @media (max-width:1330px) {
+    html[data-estilo=novo]:is([data-cara=nascente], [data-cara=historia], [data-cara=numeros], [data-cara=origem]):not([data-fone]) .dp-tela.dp-toda .dp-cab { & :is([aria-label='Atualizar agora'], .dp-rel)::after { content:none } & :is([aria-label='Atualizar agora'], .dp-rel) > .ic { display:block } }
+  }
+  @media (max-width:1200px) {
+    html[data-estilo=novo]:not([data-fone]) .dp-tela.dp-toda .dp-cab { & .dp-cab-t b { font-size:18px } & :is(.dp-plano, .ld-b-hoje) > .ic { display:block !important } & .dp-plano { flex-basis:auto }
+      & :is(.dp-plano, .ld-b-hoje) > span { display:none !important } & .dp-cab-t { padding-inline:12px } }
+  }
+  @media (max-width:960px) {
+    html[data-estilo=novo]:not([data-fone]) .dp-tela.dp-toda .dp-cab { & button { min-width:44px !important; padding-inline:5px } & :is(.dp-voltar, .dp-sair, .ini-bt-layout) > span { display:none !important } & .ini-bt-layout > .ic, & .ld-perguntar > .ic { display:block !important }
+      & .ld-perguntar { font-size:0; gap:0 } & :is([aria-label='Atualizar agora'], .dp-rel)::after { content:none } }
+    html[data-cara=origem]:not([data-fone]) .dp-tela.dp-toda .dp-cab { gap:9px; & button:not(.dp-voltar)::before, & .dp-cab-t::before { width:9px } & .dp-cab-t { flex-basis:130px } }
+  }
+  /* nos três de baixo o ícone fica em cima do nome; o ponto verde (análise de hoje ainda não aberta) vai no canto */
+  html:is([data-cara=mural], [data-cara=orbita], [data-cara=degraus]):not([data-fone]) .dp-tela.dp-toda .dp-cab .ai-selo-nova { position:absolute; left:auto; right:10px; top:10px }
+  /* Mural */
+  html[data-cara=mural]:not([data-fone]) .dp-tela.dp-toda .dp-cab { align-items:stretch; gap:5px; padding:6px var(--dp-m) 6px;
+    & .dp-cab-t { flex:9 1 170px; padding:10px 14px; border-radius:4px; background:var(--acento); display:flex; align-items:flex-end } & .dp-cab-t :is(b, span, .dp-cab-tx > span) { color:var(--primario-t) } & .dp-cab-t .aj-b { border-color:currentColor }
+    & button { flex:1 1 auto; max-width:200px; flex-direction:column; align-items:flex-start; justify-content:space-between; gap:6px; min-height:74px; padding:10px 11px; border-radius:4px; text-align:left; background:color-mix(in srgb, var(--b1) 20%, var(--chao)) }
+    & .ai-botoes button { background:color-mix(in srgb, var(--b2) 26%, var(--chao)) } & .dp-cab-acoes button:nth-child(even) { background:color-mix(in srgb, var(--b3) 20%, var(--chao)) } & .dp-plano { background:color-mix(in srgb, var(--b1) 38%, var(--chao)) !important }
+  }
+  /* Órbita */
+  html[data-cara=orbita]:not([data-fone]) .dp-tela.dp-toda .dp-cab { align-items:flex-start; padding:12px var(--dp-m) 8px; gap:4px;
+    & .dp-cab-t { padding-top:3px }
+    & button { flex-direction:column; justify-content:flex-start; gap:6px; min-width:74px; padding:0 4px; font-size:13px }
+    & button > .ic, & .ai-selo-ic { box-sizing:border-box; width:46px; height:46px; padding:11px; border:3.5px solid var(--b1); border-radius:50%; background:var(--chao-2) } & .ai-selo-ic { display:block; padding:9px; border-color:var(--b2); background:var(--b2); color:var(--chao) }
+    & .ai-selo .ai-selo-nova { left:calc(50% + 14px); right:auto; top:0 } & .ai-selo-ic .ic { display:block; width:100%; height:100% } & .g > .ic { border-color:var(--en-borda) } & .dp-cab-acoes > button > .ic { border-color:var(--b3) } & .dp-sair > .ic, & .dp-voltar > .ic { border-color:var(--b4) !important }
+  }
+  /* Degraus */
+  html[data-cara=degraus]:not([data-fone]) .dp-tela.dp-toda .dp-cab { align-items:flex-start; padding:0 var(--dp-m); height:98px; box-sizing:border-box;
+    & .dp-cab-t, & button { --d:0; --c:var(--b1); box-sizing:border-box; height:calc(98px - var(--d) * 5px); min-height:0; border-top:7px solid var(--c); background:color-mix(in srgb, var(--c) 17%, var(--chao)) }
+    & .dp-cab-t { --d:1; flex:9 1 170px; padding:13px 14px 0 } & button { flex-direction:column; justify-content:flex-start; gap:5px; padding:9px 10px 0; flex:1 1 auto; max-width:180px; text-align:center }
+    & .ai-selo { --d:2; --c:var(--b2) } & .g { --d:3; --c:var(--b2) } & .dp-cab-acoes > button { --c:var(--b3); --d:4 } & .dp-cab-acoes > :nth-child(2) { --d:5; --c:var(--b1) } & .dp-cab-acoes > :nth-child(3) { --d:6 } & .dp-cab-acoes > :nth-child(4) { --d:7; --c:var(--b1) } & .dp-cab-acoes > :nth-child(5) { --d:7.6; --c:var(--b4); flex-direction:row; flex-basis:180px }
+    & .dp-cab-acoes > :nth-child(6) { --d:8 } & .dp-cab-acoes > :nth-child(n+7) { --d:8.6; --c:var(--b1) }
+  }
+}
