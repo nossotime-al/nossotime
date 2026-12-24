@@ -1215,11 +1215,11 @@ const tentar = (fn) => { try { return fn() } catch { return false } }
 // 23/12 (dono: "Coloque no app os dados novos e coloque na coleta por SP" e "notícia não é fonte pública"): varredura de fontes oficiais
 {
   const co = ler('functions/coleta.js'), dt = ler('src/telas/DadosTela.tsx'), po = ler('src/telas/PainelOficial.tsx'), rn = ler('functions/renaest.js'), cj = ler('functions/cvli-bairros.js')
-  const novas = ['dengue_bairros', 'sesau_samu_violencia', 'siope_indicadores', 'suas_atendimentos', 'sinarm_armas', 'renaest_acidentes', 'lei_seca', 'bairros_populacao']
-  trava('Varredura 23/12: as 8 fontes novas têm página, rodam em São Paulo e usam a mesma tela',
+  const novas = ['dengue_bairros', 'sesau_samu_violencia', 'siope_indicadores', 'suas_atendimentos', 'sinarm_armas', 'renaest_acidentes', 'lei_seca', 'remedios_estoque', 'trabalho_docente', 'sinase_adolescentes', 'bairros_estrutura', 'pix_cidade', 'bairros_populacao']
+  trava('Varredura 23/12: as 13 fontes novas têm página, rodam em São Paulo e usam a mesma tela',
     novas.every((f) => co.includes(`id: '${f}'`) && new RegExp(`SO_DO_BRASIL = \\[[^\\]]*'${f}'`).test(co) && dt.includes(`/${f}\``)) && /atual in OFICIAIS && <PainelOficial/.test(dt))
   trava('Varredura 23/12: só fonte oficial (gov.br, Prefeitura) e o botão da tela só abre site do governo',
-    ['dengue-bairros', 'saude-boletins-al', 'siope', 'suas-atendimentos', 'sinarm', 'renaest', 'lei-seca', 'bairros-populacao'].every((f) => [...ler(`functions/${f}.js`).matchAll(/https:\/\/([a-z0-9.-]+)/g)].every((m) => /(\.gov\.br|^docs\.google\.com)$/.test(m[1])))
+    ['dengue-bairros', 'saude-boletins-al', 'siope', 'suas-atendimentos', 'sinarm', 'renaest', 'lei-seca', 'remedios-estoque', 'trabalho-docente', 'sinase', 'bairros-estrutura', 'pix-cidade', 'bairros-populacao'].every((f) => [...ler(`functions/${f}.js`).matchAll(/https:\/\/([a-z0-9.-]+)/g)].every((m) => /(\.gov\.br|^docs\.google\.com)$/.test(m[1])))
     && /const oficial = /.test(po) && /oficial\(d\.link\) &&/.test(po) && /<Referente d=/.test(po) && /<Desatualizado d=/.test(po))
   trava('Mortes por bairro: site fora não deixa a página vazia, entra o último boletim oficial lido, sem voltar para trás',
     /ULTIMO_LIDO = \{/.test(cj) && /jaTem <= ULTIMO_LIDO/.test(cj) && /lista\.unshift\(ULTIMO_LIDO\)/.test(cj))

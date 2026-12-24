@@ -4518,7 +4518,7 @@ teste('robô do computador: a cada 2 horas os meses recentes, uma vez por dia o 
 })
 
 /* ---------- 23/12 (dono: "Coloque no app os dados novos e coloque na coleta por SP"): varredura de fontes oficiais */
-const NOVAS_23 = { denguebairros: 'dengue_bairros', samu: 'sesau_samu_violencia', gastoaluno: 'siope_indicadores', atendsuas: 'suas_atendimentos', armas: 'sinarm_armas', acidentes: 'renaest_acidentes', leiseca: 'lei_seca', bairros: 'bairros_populacao' }
+const NOVAS_23 = { denguebairros: 'dengue_bairros', samu: 'sesau_samu_violencia', gastoaluno: 'siope_indicadores', atendsuas: 'suas_atendimentos', armas: 'sinarm_armas', acidentes: 'renaest_acidentes', leiseca: 'lei_seca', remedios: 'remedios_estoque', cargadocente: 'trabalho_docente', socioeducativo: 'sinase_adolescentes', estruturabairro: 'bairros_estrutura', pix: 'pix_cidade', bairros: 'bairros_populacao' }
 const MCZ = { tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' }, ALA = { tipo: 'estado', codigo: '27', nome: 'Alagoas', uf: 'AL' }
 const bloco = (d, re) => d.blocos.find((b) => re.test(b.titulo || ''))
 teste('Varredura 23/12: cada fonte nova está na coleta de São Paulo, na análise, na tela e na conferência; arquivo grande não derruba o resto', async () => {
@@ -4542,6 +4542,54 @@ teste('Varredura 23/12: armas da Polícia Federal só com meses fechados, contra
   assert.ok(d.valor === 8 && d.periodo_rotulo === 'janeiro a novembro de 2026' && d.blocos[0].kpis[0].r === 'armas registradas, 20% a menos que em 2025', JSON.stringify(d.blocos[0]))
   assert.strictEqual(d.blocos[0].kpis[2].v, '8', 'ocorrência sem tipo (carga antiga) fica fora')
   assert.strictEqual((await m.coletarSinarm(ALA, { agora: new Date('2026-12-23T12:00:00Z') })).valor, 17)
+})
+teste('Terceira leva 23/12: Pix só com mês fechado, contra o mesmo mês do ano anterior; estado soma as cidades', async () => {
+  const m = require('./pix-cidade'); require('./painel-oficial').esquecer()
+  const l = (AnoMes, Municipio_Ibge, v) => ({ AnoMes, Municipio_Ibge, Municipio: Municipio_Ibge === 2704302 ? 'MACEIÓ' : 'ARAPIRACA', VL_PagadorPF: v, VL_RecebedorPJ: v, QT_PagadorPF: 1, QT_PES_PagadorPF: 10, QT_PES_RecebedorPJ: 5 })
+  m._paraTeste({ json: async (u) => { assert.match(u, /DataBase='202511'&\$filter=Estado_Ibge%20eq%2027&/); return { value: [l(202612, 2704302, 1e6), l(202611, 2704302, 3e9), l(202511, 2704302, 2e9), l(202611, 2700300, 1e9)] } } })
+  const agora = new Date('2026-12-23T12:00:00Z'), c = await m.coletarPixCidade(MCZ, { agora }), e = await m.coletarPixCidade(ALA, { agora })
+  assert.ok(c.valor === 3e9 && c.periodo_rotulo === 'novembro de 2026' && c.blocos[0].kpis[0].r === 'recebidos pelas empresas no mês, 50% a mais que em novembro de 2025' && !c.blocos[0].kpis[0].ruim, JSON.stringify(c))
+  assert.ok(e.valor === 4e9 && bloco(e, /CIDADES/).barras.length === 2)
+})
+teste('Terceira leva 23/12: carga dos professores usa a rede certa (municipal na cidade, estadual no governo) e compara com o ano anterior', async () => {
+  const m = require('./trabalho-docente'); require('./painel-oficial').esquecer()
+  const cab = ['CO_MUNICIPIO', 'NO_CATEGORIA', 'NO_DEPENDENCIA'], ied = [1, 2, 3, 4, 5, 6].map((k) => `FUN_CAT_${k}`), ird = [1, 2, 3, 4].map((k) => `EDU_BAS_CAT_${k}`)
+  m._paraTeste({ arquivo: async (u) => (/2026/.test(u) ? null : u) })
+  m._abrir((u, chave) => { const g = /IED/.test(u), a = /2025/.test(u) ? 0 : 1, cs = g ? ied : ird, mk = (dep, vs) => Object.fromEntries([...cab.map((c, i) => [chave.test('UNIDGEO') && c === 'CO_MUNICIPIO' ? 'UNIDGEO' : c, [chave.test('UNIDGEO') ? 'Alagoas' : '2704302', 'Total', dep][i]]), ...cs.map((c, i) => [c, String(vs[i])])]); return [mk('Municipal', g ? [20, 20, 20, 30, 5 - a, 5] : [5, 15, 60, 20]), mk('Estadual', g ? [0, 0, 50, 30, 10, 10] : [5, 35, 50, 10])] })
+  const agora = new Date('2026-12-23T12:00:00Z'), c = await m.coletarTrabalhoDocente(MCZ, { agora }), e = await m.coletarTrabalhoDocente(ALA, { agora })
+  assert.ok(c.valor === 10 && c.ano === 2025 && /1 ponto a mais que em 2024/.test(c.blocos[0].kpis[0].r) && c.blocos[0].kpis[1].v === '80%', JSON.stringify(c.blocos[0]))
+  assert.ok(e.valor === 20 && /rede estadual/.test(e.periodo_rotulo))
+})
+teste('Terceira leva 23/12: o que tem em cada bairro junta as planilhas; uma fora do ar não derruba, sem escolas ou saúde falha', async () => {
+  const m = require('./bairros-estrutura'), po = require('./painel-oficial'); po.esquecer()
+  const csv = (cab, ...ls) => [cab, ...ls].map((l) => l.map((x) => `"${x}"`).join(',')).join('\n')
+  let semSaude = false
+  m._paraTeste({ texto: async (u) => {
+    if (/2118711417/.test(u)) return csv(['ESCOLA', 'BAIRRO'], ['A', 'Poço'], ['B', 'Pajuçara'], ['C', 'Não informado'])
+    if (/1892473997/.test(u)) { if (semSaude) throw new Error('fora'); return csv(['UNIDADE DE SAÚDE', 'BAIRRO'], ['U', 'Poço']) }
+    if (/2072502705/.test(u)) return csv(['PROJETO', 'BAIRRO', 'FASE'], ['P1', 'Poço', 'Em Execução'], ['P2', 'Poço', 'Não Iniciado'])
+    if (/132474675/.test(u)) return csv(['ARENINHA', 'BAIRRO', 'STATUS DE EXECUÇÃO DA OBRA'], ['X', 'Poço', 'Inaugurada'], ['Y', 'Poço', 'A Licitar'])
+    throw new Error('fora do ar')
+  } })
+  const d = await m.coletarBairrosEstrutura(MCZ), poco = d.bairros.find((x) => x.nome === 'Poço')
+  assert.ok(d.valor === 3 && poco.escolas === 1 && poco.projetos === 2 && d.blocos[0].kpis.some((k) => k.v === '1 de 2'), JSON.stringify(d))
+  assert.deepStrictEqual(bloco(d, /SEM UNIDADE DE SAÚDE/).barras, [{ nome: 'Pajuçara', n: 1 }]); assert.deepStrictEqual(bloco(d, /OBRA EM EXECUÇÃO/).barras, [{ nome: 'Poço', n: 1 }])
+  semSaude = true; po.esquecer(); await assert.rejects(m.coletarBairrosEstrutura(MCZ), /não abriram/)
+})
+teste('Terceira leva 23/12: estoque de remédios acha as colunas pelo nome, separa o que vence, e formato desconhecido falha com o cabeçalho', async () => {
+  const m = require('./remedios-estoque'), po = require('./painel-oficial'); po.esquecer()
+  const usar = (ls, url) => m._paraTeste({ arquivo: async () => ({ url, dia: '2026-08-06' }), linhas: async function* () { yield* ls } })
+  usar(['DT_POSICAO_ESTOQUE;SG_UF;CO_MUNICIPIO_IBGE;CO_CNES;NO_FANTASIA;DS_PRODUTO;QT_ESTOQUE;DT_VALIDADE', '2026-08-06;AL;270430;1;UBS A;DIPIRONA;100;2026-09-01', '2026-08-06;AL;270430;1;UBS A;INSULINA;7;2026-07-01', '2026-08-06;AL;270030;2;UBS B;DIPIRONA;50;2027-09-01', '2026-08-06;SP;355030;3;UBS C;DIPIRONA;999;2027-09-01'], 'u1')
+  const d = await m.coletarRemediosEstoque(MCZ)
+  assert.ok(d.valor === 2 && d.periodo_rotulo === 'posição de 6 de agosto de 2026' && d.blocos[0].kpis[2].v === '100' && d.blocos[0].kpis[3].v === '7', JSON.stringify(d.blocos))
+  assert.strictEqual(bloco(await m.coletarRemediosEstoque(ALA), /MAIOR ESTOQUE/).barras[0].n, 150)
+  assert.ok((await m.coletarRemediosEstoque({ ...MCZ, codigo: '2799999' })).so_outro, 'cidade que não mandou o estoque não vira zero')
+  po.esquecer(); usar(['a;b;c', '1;2;3'], 'u2'); await assert.rejects(m.coletarRemediosEstoque(MCZ), /cabeçalho: a \| b \| c/)
+})
+teste('Terceira leva 23/12: SINASE com as tabelas fechando no total do estado', async () => {
+  const { UFS, coletarSinase } = require('./sinase')
+  for (const d of Object.values(UFS)) for (const l of [['internacao', 'provisoria', 'sancao', 'semiliberdade'], ['meninos', 'meninas'], ['preto', 'pardo', 'branco', 'indigena'], ['frequencia', 'irregular', 'fora_escola']]) assert.strictEqual(l.reduce((t, k) => t + d[k], 0), d.total, l.join())
+  assert.strictEqual((await coletarSinase(MCZ)).blocos[0].kpis[1].v, '31,4%')
 })
 teste('Segunda leva 23/12: Lei Seca lê a aba do ano, não deixa aba nova copiada pela metade apagar mês lido e soma recusa, multa e prisão', async () => {
   const m = require('./lei-seca'); require('./painel-oficial').esquecer()

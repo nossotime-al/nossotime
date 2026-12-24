@@ -139,12 +139,17 @@ const URL_ATUALIZAR = 'https://southamerica-east1-timeoperacao-eb6d2.cloudfuncti
 const OFICIAIS: Record<string, { titulo: string; sub: string; quando: string }> = {
   denguebairros: { titulo: 'Dengue por distrito e bairro', sub: 'boletim das arboviroses da Prefeitura', quando: 'toda semana' },
   samu: { titulo: 'SAMU e violência (Secretaria de Saúde)', sub: 'boletins e relatório da Secretaria de Estado da Saúde', quando: 'toda semana' },
+  remedios: { titulo: 'Estoque de remédios da rede pública', sub: 'BNAFAR, do Ministério da Saúde', quando: 'toda semana' },
   gastoaluno: { titulo: 'Gasto por aluno e Fundeb (SIOPE)', sub: 'o que a rede declarou ao FNDE', quando: 'toda semana' },
+  cargadocente: { titulo: 'Professores: carga de trabalho e permanência', sub: 'indicadores do Censo Escolar, INEP', quando: 'uma vez por ano' },
   atendsuas: { titulo: 'Atendimentos de CRAS, CREAS e Centro POP', sub: 'Registro Mensal de Atendimentos do MDS, unidade por unidade', quando: 'uma vez por ano' },
+  socioeducativo: { titulo: 'Adolescentes em internação e semiliberdade', sub: 'Levantamento Nacional do SINASE', quando: 'uma vez por ano' },
   armas: { titulo: 'Armas registradas, furtadas e apreendidas', sub: 'SINARM, da Polícia Federal', quando: 'toda semana' },
   acidentes: { titulo: 'Acidentes de trânsito por bairro', sub: 'todas as vias, base nacional da Senatran (RENAEST)', quando: 'uma vez por mês' },
   leiseca: { titulo: 'Lei Seca: testes e motoristas flagrados', sub: 'Operação Lei Seca, do Detran Alagoas', quando: 'toda semana' },
   bairros: { titulo: 'População por bairro', sub: 'Observatório da Cidade, da Prefeitura', quando: 'toda semana' },
+  estruturabairro: { titulo: 'O que tem em cada bairro', sub: 'Observatório da Cidade, da Prefeitura', quando: 'toda semana' },
+  pix: { titulo: 'Pix: o dinheiro que gira na cidade', sub: 'Banco Central', quando: 'uma vez por mês' },
 }
 const FONTES = [
   // Sugestão 22 (dono escolheu a opção A, 14/12): metas da Prefeitura, primeiro quadro da grade. Não vira página do painel.
@@ -162,6 +167,7 @@ const FONTES = [
   { id: 'farmacia', nome: 'Farmácia Popular', icone: 'saude', areas: ['saude'], assunto: 'Saúde' },
   { id: 'denguebairros', nome: 'Dengue por distrito e bairro', icone: 'saude', areas: ['saude'], assunto: 'Saúde' },
   { id: 'samu', nome: 'SAMU e violência (Secretaria de Saúde)', icone: 'saude', areas: ['saude'], assunto: 'Saúde' },
+  { id: 'remedios', nome: 'Estoque de remédios da rede pública', icone: 'saude', areas: ['saude'], assunto: 'Saúde' },
   // Educação. Sugestão 25 (dono escolheu a opção A, 15/12): gasto com educação (mínimo dos 25% e Fundeb) e merenda do PNAE
   { id: 'educacao', nome: 'Educação (INEP)', icone: 'escolas', areas: ['educacao'], assunto: 'Educação' },
   { id: 'educmerenda', nome: 'Educação e merenda', icone: 'livro', areas: ['educacao'], assunto: 'Educação' },
@@ -172,6 +178,7 @@ const FONTES = [
   // Mapa da gestão (20/12): VAAR do Fundeb, condições e valor.
   { id: 'vaar', nome: 'VAAR do Fundeb', icone: 'dinheiro', areas: ['educacao'], assunto: 'Educação' },
   { id: 'gastoaluno', nome: 'Gasto por aluno e Fundeb (SIOPE)', icone: 'dinheiro', areas: ['educacao'], assunto: 'Educação' },
+  { id: 'cargadocente', nome: 'Professores: carga de trabalho e permanência', icone: 'equipe', areas: ['educacao'], assunto: 'Educação' },
   // Assistência social. Secretário vê só a pasta dele (dono 11/12); Prefeito, Governador, Gabinete e super secretaria veem tudo
   { id: 'assistencia', nome: 'Assistência Social', icone: 'equipe', areas: ['assistencia-social'], assunto: 'Assistência social' },
   { id: 'convivencia', nome: 'Serviço de convivência dos CRAS', icone: 'equipe', areas: ['assistencia-social'], assunto: 'Assistência social' },
@@ -182,6 +189,7 @@ const FONTES = [
   { id: 'fome', nome: 'Insegurança alimentar', icone: 'equipe', areas: ['assistencia-social'], assunto: 'Assistência social' },
   { id: 'beneficios', nome: 'Benefícios federais', icone: 'equipe', areas: ['assistencia-social', 'educacao', 'agricultura'], assunto: 'Assistência social' },
   { id: 'atendsuas', nome: 'Atendimentos de CRAS, CREAS e Centro POP', icone: 'equipe', areas: ['assistencia-social'], assunto: 'Assistência social' },
+  { id: 'socioeducativo', nome: 'Adolescentes em internação e semiliberdade', icone: 'equipe', areas: ['assistencia-social', 'seguranca-publica'], assunto: 'Assistência social' },
   // Sugestão 27 (dono escolheu a opção A, 15/12): segurança pública do Sinesp, as vidas primeiro. Gabinete e Segurança.
   { id: 'seguranca', nome: 'Segurança pública', icone: 'escudo', areas: ['seguranca-publica'], assunto: 'Segurança' },
   // Item 4 da varredura (dono aprovou 16/12): mortes violentas por bairro de Maceió (boletim mensal da SSP-AL). Gabinete e Segurança.
@@ -289,6 +297,8 @@ const FONTES = [
   { id: 'ips', nome: 'Índice de Progresso Social', icone: 'grafico', assunto: 'Economia e população' },
   { id: 'idsc', nome: 'Desenvolvimento sustentável (ODS)', icone: 'grafico', assunto: 'Economia e população' },
   { id: 'bairros', nome: 'População por bairro', icone: 'equipe', assunto: 'Economia e população' },
+  { id: 'estruturabairro', nome: 'O que tem em cada bairro', icone: 'equipe', assunto: 'Economia e população' },
+  { id: 'pix', nome: 'Pix: o dinheiro que gira na cidade', icone: 'dinheiro', assunto: 'Economia e população' },
   { id: 'mais', nome: 'Mais fontes', icone: 'mais', breve: true },
 ] as const
 type Fonte = (typeof FONTES)[number]
@@ -393,6 +403,11 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
     armas: useNo<DadosOficiais>(`${base}/sinarm_armas`),
     acidentes: useNo<DadosOficiais>(`${base}/renaest_acidentes`),
     leiseca: useNo<DadosOficiais>(`${base}/lei_seca`),
+    pix: useNo<DadosOficiais>(`${base}/pix_cidade`),
+    estruturabairro: useNo<DadosOficiais>(`${base}/bairros_estrutura`),
+    socioeducativo: useNo<DadosOficiais>(`${base}/sinase_adolescentes`),
+    cargadocente: useNo<DadosOficiais>(`${base}/trabalho_docente`),
+    remedios: useNo<DadosOficiais>(`${base}/remedios_estoque`),
     bairros: useNo<DadosOficiais>(`${base}/bairros_populacao`),
   }
   const paa = useNo<AgriculturaFamiliarDados>(`${base}/agricultura_familiar`)
