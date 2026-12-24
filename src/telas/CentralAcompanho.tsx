@@ -12,6 +12,8 @@ import type { Indicador } from './Metas'
 import { Colocar, Historico, LeitorTela } from './Central'
 import { pedirSenha } from './PedirSenha'
 import { Paginas, PorCima } from './TelaFixa'
+import type { ItemCena } from './inicio/CenaDados'
+import { CenaDaCentral, tomDoEstado, useCenaDaAba } from './inicio/CenaMetas'
 import './central-arvore.css'
 
 const ICONE: Record<TipoCentral, string> = { dado: 'grafico', item: 'demandas', reuniao: 'reunioes', pente: 'busca', tela: 'painel' }
@@ -27,7 +29,7 @@ export function CentralAcompanho({ aberto, itens, reunioes, ind, ir, podeMetas, 
   /** a janela de escolher abre daqui e do botão "Acompanhar algo" do alto da Central */
   escolhendo: boolean; setEscolhendo: (v: boolean) => void
 }) {
-  const central = useMeuPainel().central ?? {}
+  const central = useMeuPainel().central ?? {}, { cena, verTudo, volta } = useCenaDaAba()
   const [filtro, setFiltro] = useState<TipoCentral | 'todos'>('todos')
   const todos = Object.values(central).filter((x) => !projetoNaCentral(x, itens))
   const c = aberto ? central[aberto] : undefined
@@ -39,8 +41,21 @@ export function CentralAcompanho({ aberto, itens, reunioes, ind, ir, podeMetas, 
   const fixos = lista.filter((x) => x.fixado && !mudouDesdeVisto(x)).sort(ordemCentral)
   const resto = lista.filter((x) => !x.fixado && !mudouDesdeVisto(x)).sort((a, b) => PESO[est(a)] - PESO[est(b)] || ordemCentral(a, b))
   const grupos = [{ t: 'Mudou agora', l: mudaram }, { t: 'Fixados', l: fixos }, { t: mudaram.length || fixos.length ? 'O resto que acompanho' : 'O que acompanho', l: resto }].filter((g) => g.l.length)
+  if (cena && todos.length) return <>
+    <CenaDaCentral vista={cena} chave={'acompanho|' + filtro} agir={(i) => irCartao(i.k)} vazio="Nada deste tipo agora."
+      itens={grupos.flatMap((g) => g.l).map((x): ItemCena => { const mudou = mudouDesdeVisto(x), txt = x.ultimo?.txt ?? 'Sem leitura', serie = (x.pontos ?? []).map((p) => ({ t: new Date(p.em).toISOString().slice(0, 7), v: p.v })).filter((p, i, l) => l[i + 1]?.t !== p.t)
+        return { k: x.id, nome: x.nome, valor: txt, tom: x.ultimo ? tomDoEstado(est(x)) : '', seta: '', acao: 'Ver o histórico', detalhe: mudou ? `Mudou. Era ${x.visto?.txt}` : `${NOME_TIPO[x.tipo]}. ${x.ultimo ? NOME_ESTADO[est(x)] : x.origem}`,
+          lido: { u: x.u ?? 'n', casas: x.casas, prev: {}, frase: `${mudou ? `Mudou em ${dataHora(x.ultimo!.em)}. Era ${x.visto?.txt}. ` : ''}${x.origem || NOME_TIPO[x.tipo]}.`, ...(serie.length > 1 ? { serie } : {}) } } })}
+      extra={(i) => { const x = central[i.k]; return x && <>{mudouDesdeVisto(x) && <button type="button" className="ini-bt" onClick={() => darCiente(x.id, quem)}>Ciente</button>}
+        <button type="button" className="ini-bt" aria-pressed={Boolean(x.fixado)} onClick={() => alternarFixado(x.id, quem)}><Icone n="fixar" t={17} />{x.fixado ? 'Tirar do alto' : 'Fixar no alto'}</button><button type="button" className="ini-bt" onClick={() => void tirarCartao(x)}><Icone n="lixo" t={17} />Deixar de acompanhar</button></> }}>
+      {tipos.length > 1 && (['todos', ...tipos] as const).map((t) => <button key={t} type="button" className={filtro === t ? 'on' : ''} aria-pressed={filtro === t} onClick={() => setFiltro(t)}>{t === 'todos' ? 'Tudo' : PLURAL[t]} ({t === 'todos' ? todos.length : todos.filter((x) => x.tipo === t).length})</button>)}
+      <button type="button" onClick={verTudo}>Ver todos os cartões</button>
+    </CenaDaCentral>
+    {todos.filter((x) => x.tipo === 'tela').map((x) => <LeitorTela key={x.id} c={x} />)}
+    {add && <PorCima><Colocar fechar={() => setAdd(false)} central={central} ind={ind} itens={itens.filter((i) => !monitorado(i))} reunioes={reunioes} quem={quem} /></PorCima>}
+  </>
   return (
-    <><Paginas niveis={2} ver={mudaram[0]?.id} nome="Páginas do que acompanho"><div className="ca-acomp">
+    <>{volta}<Paginas niveis={2} ver={mudaram[0]?.id} nome="Páginas do que acompanho"><div className="ca-acomp">
       <div className="ca-acomp-cab">
         <div className="ca-vistas" role="tablist" aria-label="Filtrar">
           {todos.length > 0 && (['todos', ...tipos] as const).map((t) => <button key={t} type="button" role="tab" aria-selected={filtro === t} className={filtro === t ? 'on' : ''} onClick={() => setFiltro(t)}>{t === 'todos' ? 'Tudo' : PLURAL[t]} {t === 'todos' ? todos.length : todos.filter((x) => x.tipo === t).length}</button>)}
@@ -63,9 +78,10 @@ function Fio({ c }: { c: CartaoCentral }) {
   const vs = ps.map((p) => p.v), mn = Math.min(...vs), mx = Math.max(...vs), d = mx - mn || 1
   return <svg className="ca-fio" viewBox="0 0 120 32" preserveAspectRatio="none" aria-hidden="true"><polyline points={ps.map((p, k) => `${(k / (ps.length - 1)) * 118 + 1},${29 - ((p.v - mn) / d) * 26}`).join(' ')} fill="none" stroke="currentColor" strokeWidth={2} vectorEffect="non-scaling-stroke" /></svg>
 }
+const tirarCartao = async (c: CartaoCentral) => { if (await pedirSenha(`Deixar de acompanhar “${c.nome}”. Sai da Central e o histórico dele aqui é apagado.${c.tipo === 'item' ? ' O comando continua.' : c.tipo === 'reuniao' ? ' A reunião continua.' : ''}`)) tirarDaCentral(c.id) }
 function Cartao({ c, quem }: { c: CartaoCentral; quem: string }) {
   const mudou = mudouDesdeVisto(c), e = c.ultimo?.e ?? 'reg'
-  const tirar = async () => { if (await pedirSenha(`Deixar de acompanhar “${c.nome}”. Sai da Central e o histórico dele aqui é apagado.${c.tipo === 'item' ? ' O comando continua.' : c.tipo === 'reuniao' ? ' A reunião continua.' : ''}`)) tirarDaCentral(c.id) }
+  const tirar = () => tirarCartao(c)
   return (
     <article className={`ca-cart e-${e}${mudou ? ' pisca' : ''}`}>
       <button type="button" className="ca-cart-b" onClick={() => irCartao(c.id)} aria-label={`${c.nome}: ${c.ultimo?.txt ?? 'sem leitura'}, ${NOME_ESTADO[e]}. Abrir o histórico`}>

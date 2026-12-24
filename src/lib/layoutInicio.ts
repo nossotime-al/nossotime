@@ -4,13 +4,18 @@
  */
 import { useEffect, useState } from 'react'
 
-export type LayoutInicio = 'estrada' | 'origem' | 'um' | 'cartoes'
+export type LayoutInicio = 'estrada' | 'origem' | 'um' | 'palco' | 'mural' | 'indice' | 'cartoes'
 export const LAYOUTS_INICIO: { id: LayoutInicio; nome: string; dica: string }[] = [
   { id: 'estrada', nome: 'Estrada', dica: 'O tempo vem na sua direção' },
   { id: 'origem', nome: 'Origem', dica: 'De onde vem cada atraso' },
   { id: 'um', nome: 'Um por vez', dica: 'Só o que decidir agora' },
+  { id: 'palco', nome: 'Palco', dica: 'Um bloco seu no centro, os outros em volta' },
+  { id: 'mural', nome: 'Mural', dica: 'Todos os seus blocos de uma vez' },
+  { id: 'indice', nome: 'Índice', dica: 'Os nomes de um lado, o bloco grande do outro' },
   { id: 'cartoes', nome: 'Cartões', dica: 'O painel com todos os blocos' },
 ]
+/** Layouts da página 1 que mostram os blocos da pessoa (os mesmos dos Cartões), só no computador. */
+export const comBlocos = (l: LayoutInicio): l is 'palco' | 'mural' | 'indice' => l === 'palco' || l === 'mural' || l === 'indice'
 export const LAYOUT_PADRAO: LayoutInicio = 'estrada'
 const CHAVE = 'nt-layout-inicio'
 

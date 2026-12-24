@@ -38,7 +38,7 @@ import { CardAlfabetizacao } from './DadosPublicos'
 import { useTravado } from '../lib/bloqueio'
 import { BotaoLayout, Inicio, type QuadroInicio } from './inicio/Inicio'
 import { BotaoLayoutPaginas, type QuadroPalco } from './inicio/Palco'
-import { escolherLayoutInicio } from '../lib/layoutInicio'
+import { comBlocos, escolherLayoutInicio } from '../lib/layoutInicio'
 import { COMANDO, TAREFA } from '../lib/inicio'
 import { InicioCelular } from './Celular'
 import { MeuGabinete } from './MeuGabinete'
@@ -390,11 +390,13 @@ export function Painel({ eu, itens: todosItens, membros, online, reunioes, ir, p
   // B3-07 (dono 07/12): no celular a tela é outra, só para agir (3 modelos, escolha em Configurações)
   // 11/12: o "Abrir" e o "Ver" da lista do celular abrem a folha do item; sem a folha aqui, o toque não fazia nada
   // Dono 24/12 0h50: a página principal em tela cheia (Estrada, Origem, Um por vez); Cartões é o painel de antes, inteiro
-  const comInicio = Boolean(quadro) && quadro!.layout !== 'cartoes' && pagina === 1
+  const comInicio = Boolean(quadro) && quadro!.layout !== 'cartoes' && !comBlocos(quadro!.layout) && pagina === 1
   const inicio = comInicio ? <Inicio quadro={quadro!} eu={eu} itens={chefe ? meusAbertos : abertos} membros={membros} reunioes={reunioes} ir={ir} celular={celular} palavra={chefe ? COMANDO : TAREFA} pct={n.pct} entregas7={entregas7} podeMandar={(veTudo && !eu.visita) || Boolean(eu.adm)}
-    pedidos={pedidosFila.length} verPedidos={() => { escolherLayoutInicio('cartoes'); setTimeout(verPedidos, 400) }}
+    pedidos={pedidosFila.length} verPedidos={() => { if (celular) { escolherLayoutInicio('cartoes'); setTimeout(verPedidos, 400) } else dispatchEvent(new CustomEvent('nt-ver-bloco', { detail: 'pedidos' })) }}
     avisos={celular && (ehChefe(eu.tipo) || eu.dono) ? <><AlertasRecursos eu={eu} todas={dadosTodos} nomeOrg={nomeOrg ?? ''} />{verSaude && <AlertasRecursos tipo="saude" eu={eu} todas={dadosTodos} nomeOrg={nomeOrg ?? ''} />}</> : undefined} /> : undefined
   const botaoLayout = quadro && pagina === 1 ? <BotaoLayout layout={quadro.layout} /> : undefined
+  // dono 24/12 9h20: a página 1 também mostra os blocos dela no estilo novo (Palco, Mural e Índice)
+  const palcoDaPagina1 = quadro && pagina === 1 && comBlocos(quadro.layout) ? { ...quadro, layout: quadro.layout, botaoLayout } : undefined
   if (celular && inicio) return <>{inicio}<FolhaDetalhe eu={eu} membros={membros} ir={ir} /></>
   if (celular) return <>
     <InicioCelular botaoLayout={botaoLayout} eu={eu} itens={itens} membros={membros} online={online} reunioes={reunioes} ir={ir} nomeOrg={nomeOrg} alertasTodas={dadosTodos} verSaude={Boolean(verSaude)} />
@@ -452,7 +454,7 @@ export function Painel({ eu, itens: todosItens, membros, online, reunioes, ir, p
   const serveBanco = comBanco ? (b: Parameters<typeof servePara>[0]) => servePara(b, areaOrg, cargoBanco(eu.tipo), ehEstado()) : undefined
   return (
     <BancoDados base={{ eu, itens, itensCentral: todosItens, membros, reunioes, online, ir, todas: topoBanco, area: areaOrg, nomeOrg: nomeOrg ?? '' }}>
-    <MesaEditavel inicio={inicio} palco={palco} comBarras={(quadro ?? palco)?.comBarras} botaoLayout={palco ? <BotaoLayoutPaginas layout={palco.layout} /> : botaoLayout} banco={serveBanco} pagina={pagina} central={comCentral ? <SalaGestao topo={topoBanco} eu={eu} itens={todosItens} reunioes={reunioes} ir={ir} area={areaCentral} membros={membros} nomeOrg={nomeOrg ?? ''} podeMetas={Boolean(eu.dono) || ['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(eu.tipo) || eu.tipo === 'secretario'} /> : undefined} paginasDados={paginasDados} pecas={pecas} todas={Boolean(todas)} executivo={['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario'].includes(eu.tipo)} nomeOrg={nomeOrg ?? ''} colClasse={{ meio: equipe ? 'com-equipe' : '' }}
+    <MesaEditavel inicio={inicio} quadroInicio={pagina === 1 ? quadro : undefined} palco={palco ?? palcoDaPagina1} comBarras={(quadro ?? palco)?.comBarras} botaoLayout={palco ? <BotaoLayoutPaginas layout={palco.layout} /> : botaoLayout} banco={serveBanco} pagina={pagina} central={comCentral ? <SalaGestao topo={topoBanco} eu={eu} itens={todosItens} reunioes={reunioes} ir={ir} area={areaCentral} membros={membros} nomeOrg={nomeOrg ?? ''} podeMetas={Boolean(eu.dono) || ['prefeito', 'vice_prefeito', 'gabinete_prefeito'].includes(eu.tipo) || eu.tipo === 'secretario'} /> : undefined} paginasDados={paginasDados} pecas={pecas} todas={Boolean(todas)} executivo={['prefeito', 'vice_prefeito', 'gabinete_prefeito', 'secretario'].includes(eu.tipo)} nomeOrg={nomeOrg ?? ''} colClasse={{ meio: equipe ? 'com-equipe' : '' }}
       classe={'mesa' + (estilo ? ' mesa-' + estilo : ' mesa-classico')}
       depois={<FolhaDetalhe eu={eu} membros={membros} ir={ir} />} />
     </BancoDados>

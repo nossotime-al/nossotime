@@ -6,8 +6,9 @@ import { auth, db, INST } from '../lib/firebase'
 import { pedirAnalise, pedirReuniao } from '../lib/dados'
 import { Icone } from '../icones'
 import { BotaoRelatorioTela } from './Relatorio'
-import { BriefingApresentacao } from './Apresentacao'
+import { BriefingApresentacao, quadrosDaReuniao } from './Apresentacao'
 import { esquecerVolta, guardarVolta, lerVolta, linhasFeitas, pegarReabrir, voltar } from '../lib/voltaAnalise'
+import { ApresViva, fatiar, useVistaApres, type Quadro } from './inicio/ApresViva'
 
 /*
  * B3-20 (pedido do dono 06/12, Modelo B escolhido): em cada quadro de Dados públicos, "Veja a nossa análise" (dossiê da IA)
@@ -106,6 +107,8 @@ function JanelaAnalise({ quadro, nomeQuadro, escopo, analises, aba, setAba, gera
   const a = analises[Math.min(qual, analises.length - 1)]
   useEffect(() => { if (a) marcarVista(escopo, quadro, a.em) }, [a?.id])
   useEffect(() => { const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setAba(null) }; addEventListener('keydown', esc); return () => removeEventListener('keydown', esc) }, [])
+  const vista = useVistaApres(), [k, setK] = useState(0), [tudo, setTudo] = useState(false)
+  useEffect(() => setK(0), [aba, qual])
   if (!a) return null
   const anterior = analises[qual + 1]
   const [sitNome, sitCor] = SIT[a.situacao ?? 'atencao'] ?? SIT.atencao
@@ -118,12 +121,16 @@ function JanelaAnalise({ quadro, nomeQuadro, escopo, analises, aba, setAba, gera
   const botaoCmd = (quem: string, oque: string, ate: string) => feitas.has(chaveLinha(quem, oque))
     ? <button className="ai-cmd feito" title="Já virou comando. Toque para criar outro." onClick={() => comando(quem, oque, ate)}>✓ Já virou comando</button>
     : <button className="ai-cmd" onClick={() => comando(quem, oque, ate)}>Virar comando</button>
-  return (
-    <div className="ai-veu cheia" role="dialog" aria-modal="true" aria-label={'Análise do time: ' + nomeQuadro}>
+  // dono 24/12 9h42: "a análise do time também, no estilo daquele modelo; reunião com o time de técnicos também"
+  const quadros = aba === 'analise' ? quadrosDaAnalise(a, nomeQuadro) : r ? quadrosDaReuniao({ id: a.id, em: r.em, quadro, escopo, nome: nomeQuadro, analise: a, reuniao: r } as Parameters<typeof quadrosDaReuniao>[0]) : []
+  const nomeAba = aba === 'reuniao' ? 'Reunião com o time de técnicos' : 'Análise do time'
+  const emCena = vista && !tudo && (quadros.length > 0 || aba === 'reuniao')
+  const janela = (
+    <div className={'ai-veu cheia' + (emCena ? ' ai-fora' : '')} inert={Boolean(emCena)} aria-hidden={emCena ? true : undefined} role="dialog" aria-modal={emCena ? undefined : 'true'} aria-label={'Análise do time: ' + nomeQuadro}>
       <div className="ai-janela">
         {/* dono 08/12 e 22/12: a análise ocupa a tela toda, sempre com Voltar (para o dado) e Sair (para o painel) */}
         <header className="ai-cab">
-          <button className="ai-mini" onClick={() => setAba(null)}><Icone n="voltar" t={16} />Voltar</button>
+          <button className="ai-mini" onClick={() => (vista ? setTudo(false) : setAba(null))}><Icone n="voltar" t={16} />Voltar</button>
           <div><small className="ai-sobre">ANÁLISE DO TIME</small><b>{nomeQuadro}</b><small>{hora(a.em)}{qual > 0 ? ' · análise anterior' : ''}</small></div>
           <nav className="ai-abas">
             <button className={aba === 'analise' ? 'on' : ''} onClick={() => setAba('analise')}>Análise</button>
@@ -183,6 +190,50 @@ function JanelaAnalise({ quadro, nomeQuadro, escopo, analises, aba, setAba, gera
       </div>
     </div>
   )
+  if (!emCena || !vista) return janela
+  const semResumo: Quadro[] = [{ k: 'sem', olho: 'Reunião com o time de técnicos', titulo: 'O resumo da reunião ainda não foi preparado', apoio: `Ele usa os dados desta análise (${hora(a.em)}): quadro atual, o que manter, o que corrigir, ações para cada técnico com prazo e o que não pode esperar.`, tom: '' }]
+  return <>
+    {janela}
+    <ApresViva key={aba + a.id} vista={vista} tipo="tecnicos" titulo={`${nomeAba}: ${nomeQuadro}`} quadros={quadros.length ? quadros : semResumo} k={k} ir={setK} fechar={() => setAba(null)}
+      botao={([quem, oque, ate]) => { const feito = feitas.has(chaveLinha(quem, oque)); return <button type="button" className={'ini-bt av-cmd' + (feito ? '' : ' forte')} onClick={() => comando(quem, oque, ate)}>{feito && <Icone n="ok" t={16} />}{feito ? 'Já virou comando' : 'Virar comando'}</button> }}
+      controles={<>
+        <button type="button" className="ini-bt" onClick={() => setAba(aba === 'analise' ? 'reuniao' : 'analise')}><Icone n={aba === 'analise' ? 'equipe' : 'ia'} t={18} />{aba === 'analise' ? 'Reunião com os técnicos' : 'Ver a análise'}</button>
+        {aba === 'reuniao' && <button type="button" className={'ini-bt' + (r ? '' : ' cheio')} disabled={gerandoR} onClick={() => (r ? setTudo(true) : void pedirR())}><Icone n="tv" t={18} />{gerandoR ? 'Preparando…' : r ? 'Preparar a apresentação' : 'Preparar o resumo'}</button>}
+        <button type="button" className="ini-bt" aria-haspopup="dialog" onClick={() => setHist(true)}><Icone n="menu" t={18} />Mais</button>
+        <button type="button" className="ini-bt" onClick={() => setAba(null)}><Icone n="voltar" t={18} />Voltar</button>
+      </>}
+      extra={<>
+        {(erro || erroR) && <p className="av-erro" role="alert">{erro || erroR}</p>}
+        {hist && <div className="ini-veu alto" onClick={() => setHist(false)}><div className="ini-janela ini-escolha" role="dialog" aria-label={nomeAba} onClick={(e) => e.stopPropagation()}>
+          <header><b>{nomeAba}</b><button type="button" className="ini-x" aria-label="Fechar" onClick={() => setHist(false)}><Icone n="fechar" t={20} /></button></header>
+          <div className="av-mais">
+            <button type="button" className="ini-bt forte" onClick={() => { setHist(false); setTudo(true) }}><Icone n="painel" t={18} />Ver tudo numa página</button>
+            <BotaoRelatorioTela classe="ini-bt forte" rotulo={<><Icone n="documento" t={18} />Relatório</>} alvo={() => corpo.current} titulo={`${nomeAba} · ${nomeQuadro}`} sub={hora(a.em)} />
+            <button type="button" className="ini-bt forte" disabled={ocupado} onClick={() => { setHist(false); setQual(0); void gerar() }}><Icone n="ia" t={18} />{ocupado ? 'Analisando…' : 'Gerar nova análise'}</button>
+            {r && aba === 'reuniao' && <button type="button" className="ini-bt forte" disabled={gerandoR} onClick={() => { setHist(false); void pedirR() }}>{gerandoR ? 'Preparando…' : 'Preparar o resumo de novo'}</button>}
+            <button type="button" className="ini-bt forte" onClick={() => { setAba(null); vaiSair(); ir('#painel') }}><Icone n="fechar" t={18} />Sair para o painel</button>
+          </div>
+          <p className="ini-sub">Análises anteriores ({analises.length})</p>
+          <div className="av-hist">{analises.map((x, i) => <button key={x.id} type="button" className={i === qual ? 'on' : ''} onClick={() => { setQual(i); setHist(false) }}><b>{hora(x.em)}</b><span>{x.resumo?.slice(0, 110)}</span></button>)}</div>
+        </div></div>}
+      </>} />
+  </>
+}
+
+/** A Análise do time em cena: os mesmos quadros da página, um assunto por vez, com a cor da situação. */
+function quadrosDaAnalise(a: Analise, nome: string): Quadro[] {
+  const tom = a.situacao === 'bom' ? 'bom' as const : a.situacao === 'critico' ? 'ruim' as const : 'atencao' as const, mudou = lista(a.mudou)
+  type It = NonNullable<Quadro['itens']>
+  const varios = (k: string, q: Omit<Quadro, 'k' | 'itens'>, l: It): Quadro[] => { const p = fatiar(l, (x) => x.nome + (x.detalhe ?? '')); return p.map((itens, i) => ({ ...q, k: k + i, olho: q.olho + (p.length > 1 ? `, ${i + 1} de ${p.length}` : ''), itens })) }
+  return [
+    { k: 'sit', olho: nome, titulo: a.resumo ?? '', curto: 'Situação', valor: SIT[a.situacao ?? 'atencao']?.[0] ?? 'Atenção', tom, ...(a.prazo ? { apoio: `Prazo: ${a.prazo}, antes de virar problema maior.` } : {}) },
+    ...varios('hoje', { olho: mudou.length ? `O que mudou desde ${dia(a.anterior_em) || 'a última análise'}` : 'Hoje, primeira análise', titulo: a.se_nao_melhorar ? `Se não melhorar: ${a.se_nao_melhorar}` : 'Como está hoje', curto: mudou.length ? 'O que mudou' : 'Os números', tom: mudou.some((m) => m.direcao === 'piorou') ? 'ruim' : tom },
+      mudou.length ? mudou.map((m) => ({ nome: m.indicador, valor: m.agora, detalhe: `antes: ${m.antes}`, tom: m.direcao === 'melhorou' ? 'bom' : m.direcao === 'piorou' ? 'ruim' : '' })) : lista(a.numeros).map((n) => ({ nome: n.indicador, valor: n.valor }))),
+    ...varios('melhorar', { olho: 'O que melhorar e como', titulo: 'O que fazer', curto: 'O que melhorar', tom: '' }, lista(a.melhorar).map((m) => ({ nome: m.ponto, detalhe: m.como }))),
+    ...(a.impacto?.resolver || a.impacto?.deixar ? [{ k: 'impacto', olho: 'Impacto', titulo: 'O que muda se resolver', curto: 'Impacto', tom: 'atencao' as const, itens: [...(a.impacto.resolver ? [{ nome: 'Resolvendo', detalhe: a.impacto.resolver, tom: 'bom' as const }] : []), ...(a.impacto.deixar ? [{ nome: 'Deixando como está', detalhe: a.impacto.deixar, tom: 'ruim' as const }] : [])] }] : []),
+    ...varios('prioridades', { olho: 'Prioridades', titulo: 'Por onde começar', curto: 'Prioridades', tom: 'atencao' }, [...lista(a.prioridades)].sort((x, y) => x.ordem - y.ordem).map((p) => ({ nome: p.titulo, valor: `${p.ordem}º`, tom: p.urgencia === 'urgente' ? 'ruim' : p.urgencia === 'alta' ? 'atencao' : '' }))),
+    ...varios('cobrar', { olho: 'O que cobrar', titulo: 'De quem e até quando', curto: 'O que cobrar', tom: '', apoio: 'A análise é um auxílio. A decisão é do chefe.' }, lista(a.cobrar).map((c) => ({ nome: c.quem, valor: c.ate, detalhe: c.oque, cmd: [c.quem, c.oque, c.ate] as [string, string, string] }))),
+  ]
 }
 
 /**

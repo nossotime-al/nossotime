@@ -6,7 +6,7 @@ import { numerosDaPagina, type NumeroDaPagina } from '../../lib/numerosDaPagina'
 import { mostrar, rotulo } from '../LeituraDado'
 import { casosNoPente, porTela, posesHistoria, posesNascente, posesNumeros, posesPente, type CenaDado, type VistaDados } from './cenaDados'
 import { criarFitas, type Fitas } from './fitas'
-import { EscolherLayout } from './Inicio'
+import { EscolherLayout, porCima } from './Inicio'
 import './inicio.css'
 import './cena-dados.css'
 
@@ -24,7 +24,7 @@ export const MINI: Record<LayoutDados, ReactNode> = {
   pagina: <><rect x="8" y="8" width="92" height="12" rx="3.5" className="cc" /><path d="M8 30H100M8 40H100M8 50H76" className="l" /></>,
 }
 export function BotaoLayoutDados({ layout }: { layout: LayoutDados }) {
-  return <EscolherLayout atual={layout} padrao={LAYOUT_DADOS_PADRAO} opcoes={LAYOUTS_DADOS} mini={MINI} escolher={escolherLayoutDados} />
+  return <EscolherLayout tela="dados" atual={layout} padrao={LAYOUT_DADOS_PADRAO} opcoes={LAYOUTS_DADOS} mini={MINI} escolher={escolherLayoutDados} />
 }
 
 /** Os números que a página mostra agora. Refaz sozinho quando chega dado novo ou a página troca de assunto. */
@@ -48,16 +48,35 @@ export function useNumerosDaPagina(raiz: RefObject<HTMLElement | null>, chave: s
       if (m.some((x) => x.type === 'attributes' && x.attributeName === 'data-aberta' && (x.target as HTMLElement).dataset.aberta)) avisar.current()
       clearTimeout(t); t = window.setTimeout(ler, 90)
     })
-    mo.observe(r, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-aberta', 'data-seta', 'data-tom'] })
+    mo.observe(r, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-aberta', 'data-seta', 'data-tom', 'data-cor'] })
     return () => { clearTimeout(t); mo.disconnect() }
   }, [raiz, chave, ativo])
   return g?.chave === chave ? g.l : undefined
 }
 export const lidoDe = (l: Leitura | null | undefined, n: NumeroDaPagina) => acharNumero(l, lerLinha(n.el)) ?? acharNumero(l, n)
 
-export function CenaDados({ vista, itens, chave, titulo, agir, extra, pe, coberta, regua = 'meta', focarEm }: {
+/** Os alertas da página na cena (dono 24/12 9h40): um botão com quantos são, que abre todos por cima, cada um com o seu X. */
+export function AlertasDaCena({ children }: { children: ReactNode }) {
+  const caixa = useRef<HTMLDivElement>(null), [n, setN] = useState(0), [aberto, setAberto] = useState(false)
+  useEffect(() => {
+    const el = caixa.current; if (!el) return
+    const f = () => setN(el.querySelectorAll('.ar-faixa').length + (Number(/\+(\d+)/.exec(el.querySelector('.ar-pilha')?.textContent ?? '')?.[1]) || 0))
+    f(); const mo = new MutationObserver(f); mo.observe(el, { childList: true, subtree: true, characterData: true }); return () => mo.disconnect()
+  }, [])
+  useEffect(() => { if (!n) setAberto(false) }, [n])
+  useEffect(() => { if (!aberto) return; const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); setAberto(false) } }; addEventListener('keydown', k, true); return () => removeEventListener('keydown', k, true) }, [aberto])
+  return <>
+    {n > 0 && <button type="button" className="ini-bt cd-alertas" aria-haspopup="dialog" onClick={() => setAberto(true)}><Icone n="alerta" t={18} />{n === 1 ? 'Um alerta novo' : `${n} alertas novos`}</button>}
+    {porCima(<div className="ini-veu alto" style={aberto ? undefined : { display: 'none' }} onClick={() => setAberto(false)}><div className="ini-janela ini-escolha cd-alertas-j" role={aberto ? 'dialog' : undefined} aria-label="Alertas" onClick={(e) => e.stopPropagation()}>
+      <header><b>Alertas</b><button type="button" className="ini-x" aria-label="Fechar" onClick={() => setAberto(false)}><Icone n="fechar" t={20} /></button></header>
+      <div ref={caixa}>{children}</div>
+    </div></div>)}
+  </>
+}
+
+export function CenaDados({ vista, itens, chave, titulo, agir, extra, pe, coberta, regua = 'meta', focarEm, aoFocar }: {
   vista: VistaDados; itens: ItemCena[]; /** a página: trocou, volta ao primeiro número */ chave: string; /** frase do alto */ titulo?: string
-  agir: (i: ItemCena) => void; /** botões ao lado do principal */ extra?: (i: ItemCena) => ReactNode; /** embaixo da cena */ pe?: ReactNode; /** a página está aberta por cima */ coberta?: boolean; /** nome da linha tracejada da História */ regua?: string; /** caso aberto ao lado: a cena acompanha */ focarEm?: string
+  agir: (i: ItemCena) => void; /** botões ao lado do principal */ extra?: (i: ItemCena) => ReactNode; /** embaixo da cena */ pe?: ReactNode; /** a página está aberta por cima */ coberta?: boolean; /** nome da linha tracejada da História */ regua?: string; /** caso aberto ao lado: a cena acompanha */ focarEm?: string; /** o número que está em destaque agora */ aoFocar?: (k: string) => void
 }) {
   const raiz = useRef<HTMLDivElement>(null), fitas = useRef<Fitas | null>(null)
   const [tam, setTam] = useState({ w: innerWidth, alto: innerHeight })
@@ -82,6 +101,8 @@ export function CenaDados({ vista, itens, chave, titulo, agir, extra, pe, cobert
   // no pente o primeiro é o total e fica parado; quem anda são os casos
   const fixo = vista === 'pente' ? 1 : 0, cabem = fixo ? casosNoPente(a) : porTela(n, a), telas = Math.max(1, Math.ceil((n - fixo) / cabem)), tela = Math.floor(Math.max(0, foco - fixo) / cabem)
   useEffect(() => { if (focarEm) setFoco({ chave, k: focarEm }) }, [focarEm, chave])
+  const emDestaque = itens[foco]?.k ?? ''
+  useEffect(() => { aoFocar?.(emDestaque) }, [emDestaque]) // eslint-disable-line react-hooks/exhaustive-deps
   const cena = useMemo((): CenaDado => {
     if (!n) return { lugares: [], fitas: [], pontos: [] }
     if (vista === 'pente') return posesPente(valores, itens.map((i) => i.peso ?? 0), tela * cabem, a)

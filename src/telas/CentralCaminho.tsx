@@ -18,6 +18,7 @@ import { noMes, simularMeta, type LeituraMeta } from '../lib/metaCentral'
 import { Barra, Cobranca, OutroPrazo } from './CentralArvore'
 import { EscolherResponsavel } from './Responsaveis'
 import { PorCima, useTelaFixa } from './TelaFixa'
+import { caminho, CenaDaCentral, itemDoProjeto, piorPrimeiro, tomDoEstado, useCenaDaAba } from './inicio/CenaMetas'
 import './caminho.css'
 
 type No = { id: string; no: ReactNode }
@@ -140,11 +141,28 @@ export function CentralCaminho({ eu, o, m, projs, rs, extras, area, membros, ir,
   const [ligacao, setLigacao] = useState<{ p: Plano; r: Resultado } | null>(null)
   const [aviso, setAviso] = useState('')
   useEffect(() => { if (!aviso) return; const t = setTimeout(() => setAviso(''), 5000); return () => clearTimeout(t) }, [aviso])
-  return (
-    <div className="cc gv-dentro">
-      <PeloObjetivo o={o} m={m} rs={rs} unidades={unidades} extras={extras} exemplo={exemplo} ir={ir} abrirLigacao={setLigacao} abrirProjeto={abrirProjeto} abrirObjetivo={abrirObjetivo} irLista={irLista} montar={montar} mudar={mudar} aoSimular={aoSimular} agir={(ps) => { setAviso(''); setFazendo(ps) }} aviso={aviso} pergunte={pergunte} />
+  const { cena, verTudo, volta } = useCenaDaAba(), sem = o.p.id === SEM_OBJETIVO, ds = decisoesDeHoje(o.ps).slice(0, 2)
+  const janelas = <>
       {ligacao && <TemLigacao {...ligacao} ir={ir} fechar={(t) => { setLigacao(null); if (t) setAviso(t) }} />}
       {fazendo && <Fazer ps={fazendo} projs={projs} eu={eu} membros={membros} fechar={(t) => { setFazendo(null); if (t) setAviso(t) }} />}
+  </>
+  if (cena) return <>
+    <CenaDaCentral vista={cena} chave={'meta|' + o.p.id} agir={(i) => (i.k === o.p.id ? mudar() : abrirProjeto(i.k))} vazio="Nenhum projeto aqui."
+      itens={[...(sem ? [] : [{ k: o.p.id, nome: m.de === 'projetos' || m.de === 'obra' ? 'Feito até hoje' : `${m.curto}, hoje`, valor: m.hoje, detalhe: `${m.alvo}, ${m.quando}`, tom: tomDoEstado(m.e), seta: '' as const, acao: m.de === 'obra' ? 'Mudar a obra' : 'Mudar a meta', lido: caminho({ o, m }) }]), ...o.ps.map((x) => itemDoProjeto(x, false)).sort(piorPrimeiro)]}
+      extra={(i) => { const x = o.ps.find((y) => y.i.id === i.k); return x && !exemplo ? <button type="button" className="ini-bt" onClick={() => { setAviso(''); setFazendo([x]) }}>{x.i.responsavel_nome ? 'Cobrar' : 'Escolher quem cuida'}</button> : null }}>
+      {aviso && <span role="status">{aviso}</span>}
+      {ds.length > 0 && !exemplo && <button type="button" onClick={() => { setAviso(''); setFazendo(ds.map((d) => d.x)) }}>Fazer andar agora</button>}
+      {!exemplo && <button type="button" onClick={montar}>{o.ps.length ? 'Mais projetos e reuniões' : 'O que vamos fazer?'}</button>}
+      {!sem && <button type="button" onClick={abrirObjetivo}>Sobre a meta</button>}
+      <button type="button" onClick={verTudo}>Ver o caminho e simular</button>
+    </CenaDaCentral>
+    {janelas}
+  </>
+  return (
+    <div className="cc gv-dentro">
+      {volta}
+      <PeloObjetivo o={o} m={m} rs={rs} unidades={unidades} extras={extras} exemplo={exemplo} ir={ir} abrirLigacao={setLigacao} abrirProjeto={abrirProjeto} abrirObjetivo={abrirObjetivo} irLista={irLista} montar={montar} mudar={mudar} aoSimular={aoSimular} agir={(ps) => { setAviso(''); setFazendo(ps) }} aviso={aviso} pergunte={pergunte} />
+      {janelas}
     </div>
   )
 }

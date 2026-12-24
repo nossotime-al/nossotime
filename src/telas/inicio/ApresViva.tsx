@@ -17,7 +17,7 @@ import { EscolherLayout } from './Inicio'
 import './inicio.css'
 import './apres-viva.css'
 
-export type Quadro = { k: string; olho: string; titulo: string; /** nome curto, para as paradas */ curto?: string; valor?: string; apoio?: string; itens?: { nome: string; valor?: string; detalhe?: string; tom?: TomApres }[]; pergunta?: { a: string; q: string }; tom: TomApres }
+export type Quadro = { k: string; olho: string; titulo: string; /** nome curto, para as paradas */ curto?: string; valor?: string; apoio?: string; itens?: { nome: string; valor?: string; detalhe?: string; tom?: TomApres; /** vira comando daqui: quem, o quê, até quando */ cmd?: [string, string, string] }[]; pergunta?: { a: string; q: string }; tom: TomApres }
 
 const MINI: Record<LayoutApres, ReactNode> = {
   padrao: <><rect x="8" y="10" width="92" height="44" rx="5" className="l" fill="none" /><rect x="16" y="18" width="52" height="9" rx="3" className="tc" /><path d="M16 36H84M16 44H62" className="l" /></>,
@@ -27,7 +27,7 @@ const MINI: Record<LayoutApres, ReactNode> = {
 }
 export function BotaoLayoutApres() {
   const l = useLayoutApres()
-  return useDispositivo() === 'celular' ? null : <EscolherLayout atual={l} padrao={LAYOUT_APRES_PADRAO} opcoes={LAYOUTS_APRES} mini={MINI} escolher={escolherLayoutApres} />
+  return useDispositivo() === 'celular' ? null : <EscolherLayout tela="apres" atual={l} padrao={LAYOUT_APRES_PADRAO} opcoes={LAYOUTS_APRES} mini={MINI} escolher={escolherLayoutApres} />
 }
 /** O layout em cena escolhido; null = a apresentação de sempre (no celular, sempre ela). */
 export function useVistaApres(): VistaApres | null {
@@ -42,7 +42,7 @@ export function fatiar<T>(l: T[], texto: (x: T) => string): T[][] {
   return r
 }
 
-export function ApresViva({ vista, tipo, titulo, quadros, k: k0, ir, fechar, visual: visual0 = null }: { vista: VistaApres; tipo: TipoApres; titulo: string; quadros: Quadro[]; k: number; ir: (k: number) => void; fechar: () => void; visual?: Visual | null }) {
+export function ApresViva({ vista, tipo, titulo, quadros, k: k0, ir, fechar, visual: visual0 = null, controles, botao, extra }: { vista: VistaApres; tipo: TipoApres; titulo: string; quadros: Quadro[]; k: number; ir: (k: number) => void; fechar: () => void; visual?: Visual | null; /** Análise do time e Reunião com os técnicos: os botões delas no alto, no lugar dos da apresentação */ controles?: ReactNode; /** botão de cada linha que pode virar comando */ botao?: (cmd: [string, string, string]) => ReactNode; /** janelas por cima */ extra?: ReactNode }) {
   const n = quadros.length, k = Math.max(0, Math.min(n - 1, k0)), q = quadros[k]
   const [visual, setVisual] = useState<Visual | null>(visual0), roupa = visual ? chaveVisual(visual) : ''
   const raiz = useRef<HTMLDivElement>(null), fitas = useRef<Fitas | null>(null), x0 = useRef<number | null>(null)
@@ -75,21 +75,22 @@ export function ApresViva({ vista, tipo, titulo, quadros, k: k0, ir, fechar, vis
   if (!q) return null
   const px = (c: { x: number; y: number; w: number; h: number }): CSSProperties => ({ transform: `translate(${c.x}px, ${c.y}px)`, width: c.w, height: c.h })
   return createPortal(
-    <div ref={raiz} className={'ini av av-' + vista} role="dialog" aria-modal="true" aria-label={'Apresentação: ' + titulo} style={{ '--u': u } as CSSProperties} {...atributos(visual)}
+    <div ref={raiz} className={'ini av av-' + vista} role="dialog" aria-modal="true" aria-label={(controles ? '' : 'Apresentação: ') + titulo} style={{ '--u': u } as CSSProperties} {...atributos(visual)}
       onTouchStart={(e) => { x0.current = e.touches[0].clientX }} onTouchEnd={(e) => { if (x0.current == null) return; const d = e.changedTouches[0].clientX - x0.current; x0.current = null; if (Math.abs(d) > 60) andar(d < 0 ? 1 : -1) }}>
       <canvas className="ini-brilho" aria-hidden="true" /><canvas className="ini-fitas" aria-hidden="true" /><canvas className="ini-luz" aria-hidden="true" />
       {quadros.map((x, i) => <i key={x.k} className={'ini-cor av-t-' + (x.tom || 'a')} data-corfita={i} />)}
-      <header className="av-cab"><b>{titulo}</b><span className="av-ctl"><BotaoLayoutApres /><FazerDiferente tipo={tipo} visual={visual} mudar={setVisual} classe="ini-bt" /><button type="button" className="ini-bt" onClick={fechar}><Icone n="fechar" t={18} />Fechar</button></span></header>
+      <header className="av-cab"><b>{titulo}</b><span className="av-ctl"><BotaoLayoutApres />{controles ?? <><FazerDiferente tipo={tipo} visual={visual} mudar={setVisual} classe="ini-bt" /><button type="button" className="ini-bt" onClick={fechar}><Icone n="fechar" t={18} />Fechar</button></>}</span></header>
       <main className="av-caixa" style={px(cena.caixa)}><CabeNaTela key={vista + q.k + roupa} className="av-entra"><article className={'av-q av-c-' + (q.tom || 'a') + (q.valor ? ' com-valor' : '')} aria-live="polite">
         <p className="av-olho">{q.olho}</p>
         {q.valor && <strong className="av-valor">{q.valor}</strong>}
         <h1 className={q.titulo.length > 90 ? 'longo' : ''}>{q.titulo}</h1>
         {q.apoio && <p className="av-apoio">{q.apoio}</p>}
-        {q.itens && q.itens.length > 0 && <ul className={'av-itens' + (q.itens.some((x) => (x.nome + (x.detalhe ?? '')).length > 60) ? ' largos' : '')}>{q.itens.map((x, i) => <li key={i} className={'av-c-' + (x.tom || 'a')}>{x.valor && <b>{x.valor}</b>}<span>{x.nome}{x.detalhe && <small>{x.detalhe}</small>}</span></li>)}</ul>}
+        {q.itens && q.itens.length > 0 && <ul className={'av-itens' + (q.itens.some((x) => (x.nome + (x.detalhe ?? '')).length > 60) ? ' largos' : '')}>{q.itens.map((x, i) => <li key={i} className={'av-c-' + (x.tom || 'a')}>{x.valor && <b>{x.valor}</b>}<span>{x.nome}{x.detalhe && <small>{x.detalhe}</small>}</span>{x.cmd && botao?.(x.cmd)}</li>)}</ul>}
         {q.pergunta && <p className="av-perg"><small>Pergunte a {q.pergunta.a}</small><b>{q.pergunta.q}</b></p>}
       </article></CabeNaTela></main>
       <nav aria-label="Assuntos da apresentação">{cena.paradas.map((p) => <button key={quadros[p.i].k} type="button" className={'av-parada av-c-' + (quadros[p.i].tom || 'a') + (p.i === k ? ' on' : p.i < k ? ' foi' : '')} aria-current={p.i === k ? 'step' : undefined} aria-label={`Assunto ${p.i + 1}: ${quadros[p.i].curto ?? quadros[p.i].titulo}`} title={quadros[p.i].curto ?? quadros[p.i].titulo} style={px(p)} onClick={() => ir(p.i)}>
         {vista !== 'parede' && <i style={{ transform: `translate(${p.px - p.x}px, ${p.py - p.y}px)` }} />}{vista !== 'manchete' && <span><small>{p.i + 1}</small><b>{quadros[p.i].curto ?? quadros[p.i].titulo}</b></span>}</button>)}</nav>
+      {extra}
       <footer className="av-pe"><span>{k + 1} de {n}</span><button type="button" className="ini-bt forte" disabled={k === 0} onClick={() => andar(-1)}>Anterior</button><button type="button" className="ini-bt forte cheio" autoFocus disabled={k === n - 1} onClick={() => andar(1)}>Próximo</button></footer>
     </div>, document.body)
 }

@@ -8,7 +8,9 @@ import { ativarAlertas, alertar, ativos, bloqueados, instalado, instalar, passos
 import { assinatura, type Membro } from '../lib/modelo'
 import { Avatar, Titulo, useAcao } from '../ui'
 import { APARENCIAS, useAparencia } from '../lib/aparencia'
-import { escolherLayoutInicio, LAYOUT_PADRAO, LAYOUTS_INICIO, useLayoutInicio } from '../lib/layoutInicio'
+import { comBlocos, escolherLayoutInicio, LAYOUT_PADRAO, LAYOUTS_INICIO, useLayoutInicio } from '../lib/layoutInicio'
+import { ESTILOS, INICIO_DO_ESTILO, useEstilo } from '../lib/estilo'
+import { EscolherEstilo } from './inicio/Inicio'
 import { auth } from '../lib/firebase'
 import { temDuasEtapas } from '../lib/duasEtapas'
 import { BlocoDuasEtapas } from './BlocoDuasEtapas'
@@ -49,8 +51,9 @@ const IconeCfg = ({ p }: { p: Parte }) => <svg width="22" height="22" viewBox="0
 export function Ajustes({ eu, abrir }: { eu: Membro; abrir?: Parte }) {
   const [parte, setParte] = useState<Parte | null>(abrir ?? null)
   const ap = useAparencia()
-  const layoutIni = useLayoutInicio()
+  const layoutIni = useLayoutInicio(), estilo = useEstilo()
   const [largo, setLargo] = useState(() => matchMedia('(min-width:760px)').matches)
+  const daPagina1 = LAYOUTS_INICIO.filter((l) => (largo ? INICIO_DO_ESTILO[estilo].includes(l.id) : !comBlocos(l.id)))
   useEffect(() => { const m = matchMedia('(min-width:760px)'); const f = () => setLargo(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f) }, [])
   const [avisoM, setAvisoM] = useState(lerModeloAviso)
   const [vib, setVib] = useState(prefs.vibrar)
@@ -76,7 +79,7 @@ export function Ajustes({ eu, abrir }: { eu: Membro; abrir?: Parte }) {
   // pacotão (dono 21/12): o celular dos avisos do dono saiu daqui e fica no Time ADM, aba Robôs
 
   const itens: [Parte, string, string, string][] = [
-    ['tela', '', 'Layout da página principal', LAYOUTS_INICIO.find((l) => l.id === layoutIni)?.nome ?? ''],
+    ['tela', '', 'Estilo do aplicativo', ESTILOS.find((e) => e.id === estilo)?.nome ?? ''],
     ['cores', '', 'Cores do app', corEscolhida?.titulo ?? 'Cor padrão do modelo'],
     ['avisos', '', 'Avisos fixados', nomeAviso],
     ['alertas', '', 'Notificações', estadoAlertas],
@@ -128,14 +131,18 @@ export function Ajustes({ eu, abrir }: { eu: Membro; abrir?: Parte }) {
   let corpo: ReactNode = null
   if (aberto === 'tela') corpo = (
     <>
-      <p className="dica">Escolha como a página principal abre neste aparelho. Suas funções e dados continuam iguais. Dá para trocar também no botão Layout, dentro da própria página.</p>
+      <p className="dica">Vale para o aplicativo inteiro e fica até você trocar, também quando entrar em outro computador. Todas as funções continuam nos quatro.</p>
+      <EscolherEstilo />
+      {daPagina1.length > 1 && <>
+      <h3 className="cfg-sub">Página principal{largo ? ', no mesmo estilo' : ''}</h3>
       <div className="modelos ap-lista" role="radiogroup" aria-label="Layout da página principal">
-        {LAYOUTS_INICIO.map((l) => (
+        {daPagina1.map((l) => (
           <button key={l.id} type="button" role="radio" aria-checked={layoutIni === l.id} className={'modelo ap-op' + (layoutIni === l.id ? ' on' : '')} onClick={() => escolherLayoutInicio(l.id)}>
-            <span className="ap-op-t"><b>{l.nome}{l.id === LAYOUT_PADRAO ? ' (padrão)' : ''}</b><small>{l.dica}</small></span>
+            <span className="ap-op-t"><b>{l.nome}{!largo && l.id === LAYOUT_PADRAO ? ' (padrão)' : ''}</b><small>{l.dica}</small></span>
           </button>
         ))}
       </div>
+      </>}
     </>
   )
   else if (aberto === 'cores') corpo = (

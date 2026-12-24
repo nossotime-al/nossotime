@@ -47,6 +47,8 @@ export type ConfigPainel = {
   /** Central de monitoramento (dono 21/12): cartões que a pessoa acompanha, com todo o histórico (src/lib/central.ts) */
   central?: Record<string, import('./central').CartaoCentral>
   foco?: boolean
+  /** estilo do aplicativo e o layout de cada tela (src/lib/estilo.ts) */
+  estilo?: { id: string; telas: Record<string, string> }
   /** onde a arrumação fica travada (true = travado) */
   bloqueio?: Partial<Record<'celular' | 'tablet' | 'computador', boolean>>
 }

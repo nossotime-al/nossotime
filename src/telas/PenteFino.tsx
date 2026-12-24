@@ -259,16 +259,16 @@ export function PaginaPente({ d, abaInicial = 'capa', enviar }: { d: PenteFinoDa
   const [fonte, setFonte] = useState<Fonte>('pncp')
   const [verMais, setVerMais] = useState(false)
   const setAba = (a: Aba) => { naTelaToda(); setAbaCru(a); setFoco({}); setVerMais(false); scrollTo({ top: 0 }) }
-  const irFonte = (f: Fonte) => { setFonte(f); setAba('outras') }
   // pacotão item 13 (dono 22/12): tudo clicável; cada número, pasta, alerta, empresa e fiscal abre a mesa já filtrada
   const [foco, setFoco] = useState<Foco>({})
   const irMesa = (f: Foco) => { setAba('mesa'); setFoco({ ...f, n: (foco.n ?? 0) + 1 }) }
+  const irFonte = (f: Fonte) => { setFonte(f); setAba('outras'); setFoco({ n: (foco.n ?? 0) + 1 }) }
   const [show, setShow] = useState(false)
   // dono 24/12: o pente-fino na pegada da Central; o Painel de antes continua inteiro, a um toque
   const layout = useLayoutPente(), noCel = useDispositivo() === 'celular'
   const [inteira, setInteira] = useState(false), [olho, setOlho] = useState(false)
   useEffect(() => setInteira(false), [aba, layout])
-  const cena = layout !== 'pagina' && !noCel && !inteira && !foco.n && (aba === 'capa' || aba === 'mesa' || aba === 'gastos' || aba === 'absurdos') ? aba : null
+  const cena = layout !== 'pagina' && !noCel && !inteira && !foco.n ? aba : null // as sete seções (dono 24/12 9h37: "para todas as telas")
   const marcasV = useMarcasEstado(d, enviar)
   useEffect(() => { if (!verMais) return; const t = (e: KeyboardEvent) => { if (e.key === 'Escape') setVerMais(false) }; addEventListener('keydown', t); return () => removeEventListener('keydown', t) }, [verMais])
   const secao = (id: Aba, nome: string, ic: string, classe: string) => (
@@ -285,10 +285,10 @@ export function PaginaPente({ d, abaInicial = 'capa', enviar }: { d: PenteFinoDa
       <nav className="pf-trilho" aria-label="Seções do pente-fino">
         <Volta classe="pf-volta pf-tr-volta" />
         <div className="pf-tr-secoes">{ABAS.map(([id, nome, ic]) => secao(id, nome, ic, 'pf-tr-b'))}</div>
-        {!noCel && <span className="pf-tr-layout"><EscolherLayout atual={layout} padrao={LAYOUT_PENTE_PADRAO} opcoes={LAYOUTS_PENTE} mini={MINI_PENTE} escolher={(l) => { setFoco({}); setInteira(false); escolherLayoutPente(l) }} /></span>}
+        {!noCel && <span className="pf-tr-layout"><EscolherLayout tela="pente" atual={layout} padrao={LAYOUT_PENTE_PADRAO} opcoes={LAYOUTS_PENTE} mini={MINI_PENTE} antes={() => { setFoco({}); setInteira(false) }} escolher={escolherLayoutPente} /></span>}
         {apresentar('pf-tr-b pf-tr-apres')}
       </nav>
-      {cena && <main className="pf-pagina pf-em-cena"><CenaDoPente key={cena} d={d} aba={cena} vista={layout as Exclude<LayoutPente, 'pagina'>} irMesa={irMesa} irAba={(a, o) => { setOlho(Boolean(o)); setAba(a) }} olho={olho} abrirPainel={() => setInteira(true)} /></main>}
+      {cena && <main className="pf-pagina pf-em-cena"><CenaDoPente key={cena} d={d} aba={cena} vista={layout as Exclude<LayoutPente, 'pagina'>} irMesa={irMesa} irAba={(a, o) => { setOlho(Boolean(o)); setAba(a) }} olho={olho} abrirPainel={(f) => { if (f) setFonte(f); setInteira(true) }} /></main>}
       {!cena && <main className="pf-pagina">
         {!noCel && layout !== 'pagina' && (inteira || foco.n) && <button type="button" className="pf-tri-tudo pf-volta-cena" onClick={() => { setInteira(false); setFoco({}) }}><Icone n="voltar" t={16} />Voltar ao resumo</button>}
         {aba === 'capa' && <Capa d={d} ir={setAba} irMesa={irMesa} irFonte={irFonte} irAbsurdos={() => setAba('absurdos')} />}
@@ -329,7 +329,7 @@ function meses(m: Record<string, number> | undefined, frase: string, normal?: nu
   const s = Object.entries(m ?? {}).filter(([k]) => /^\d{4}-\d{2}$/.test(k)).sort(([a], [b]) => a.localeCompare(b)).map(([t, v]) => ({ t, v: n0(v) }))
   return { u: 'R$', prev: {}, frase, ...(s.length > 1 ? { serie: s, ...(normal && normal > 0 ? { meta: normal, meta_mostra: reais(normal) } : {}) } : {}) }
 }
-function CenaDoPente({ d, aba, vista, irMesa, irAba, olho, abrirPainel }: { d: PenteFinoDados; aba: 'capa' | 'mesa' | 'gastos' | 'absurdos'; vista: Exclude<LayoutPente, 'pagina'>; irMesa: (f: Foco) => void; irAba: (a: Aba, deOlho?: boolean) => void; /** a Mesa abre nos casos de olho */ olho: boolean; abrirPainel: () => void }) {
+function CenaDoPente({ d, aba, vista, irMesa, irAba, olho, abrirPainel }: { d: PenteFinoDados; aba: Aba; vista: Exclude<LayoutPente, 'pagina'>; irMesa: (f: Foco) => void; irAba: (a: Aba, deOlho?: boolean) => void; /** a Mesa abre nos casos de olho */ olho: boolean; abrirPainel: (f?: Fonte) => void }) {
   const [nivel, setNivel] = useState<'grave' | 'atencao'>(() => (!olho && filtroInicial(d.itens, {}) === 'grave' ? 'grave' : 'atencao'))
   const [pasta, setPasta] = useState(''), [aberto, setAberto] = useState('')
   const piso = pisoPequeno(d.lugar.tipo)
@@ -341,6 +341,7 @@ function CenaDoPente({ d, aba, vista, irMesa, irAba, olho, abrirPainel }: { d: P
   const soma = (l: { v: number }[]) => l.reduce((t, x) => t + x.v, 0)
   const casosDe = (n: number) => `${num(n)} ${n === 1 ? 'caso' : 'casos'}`
 
+  const marcas = useContext(MarcasCtx)
   const { itens, casos } = useMemo((): { itens: ItemCena[]; casos: Caso[] } => {
     const total = (nome: string, v: string, frase: string, acao: string): ItemCena => ({ k: 'total', nome, valor: v, detalhe: frase, tom: '', seta: '', acao })
     if (aba === 'capa') {
@@ -360,6 +361,29 @@ function CenaDoPente({ d, aba, vista, irMesa, irAba, olho, abrirPainel }: { d: P
       const l = [...m].sort((a, b) => b[1].v - a[1].v).map(([k, p]): ItemCena => ({ k: 'pasta:' + k, nome: k, valor: reais(p.v), detalhe: `${casosDe(p.n)}${nivel === 'grave' ? (p.n === 1 ? ' grave' : ' graves') : ' de olho'}`, tom: tomDoNivel(nivel), seta: '', acao: 'Ver os casos', peso: p.v }))
       if (l.length > 1) return { itens: [total(`${casosDe(listaMesa.length)} ${nivel === 'grave' ? (listaMesa.length === 1 ? 'grave' : 'graves') : 'de olho'} em ${num(l.length)} pastas`, reais(soma(listaMesa)), 'Toque em uma pasta para ver os casos dela.', 'Ver tudo numa lista'), ...l], casos: [] }
     }
+    if (aba === 'outras') {
+      const doTesouro = (d.gastos?.itens ?? []).filter((g) => g.sinais.length).length
+      if (!pasta) {
+        const l = FONTES.map(([f, n, sub]) => { const c = casosDaFonte(d, f), n1 = f === 'tesouro' ? doTesouro : c.length, g = c.filter((i) => i.nivel === 'grave').length
+          return { k: 'fonte:' + f, nome: n, valor: casosDe(n1), detalhe: g ? `${sub}. ${num(g)} ${g === 1 ? 'grave' : 'graves'}` : sub, tom: (g ? 'ruim' : n1 ? 'atencao' : '') as ItemCena['tom'], seta: '' as const, acao: n1 ? 'Ver os casos' : 'Abrir a fonte', peso: Math.max(1, n1), n: n1 } })
+        return { itens: [total('Outras fontes', casosDe(l.reduce((s, x) => s + x.n, 0)), 'O que o robô achou fora do portal da transparência.', 'Ver tudo numa lista'), ...l], casos: [] }
+      }
+      const l = casosDaFonte(d, pasta as Fonte).map((i): Caso => ({ k: i.id, nome: frase(i.objeto), valor: i.valor > 0 ? reais(i.valor) : 'Sem valor na fonte', detalhe: `${i.flags.map((f) => f.nome).join(', ')} · ${nomeOrgao(i.sec_nome)}`, tom: tomDoNivel(i.nivel), seta: '', acao: 'Abrir o caso', peso: i.valor, lido: meses(i.meses, `${nomePasta(i.sec_nome)}. ${i.flags.map((f) => f.nome).join(', ')}.`), abre: () => <Dossie i={i} d={d} irMesa={irMesa} /> }))
+      return { itens: [total(`${nomeFonte(pasta)}: ${casosDe(l.length)}`, reais(l.reduce((s, x) => s + (x.peso ?? 0), 0)), FONTES.find(([f]) => f === pasta)?.[3] ?? '', 'Todas as fontes'), ...l], casos: l }
+    }
+    if (aba === 'salvos') {
+      const agora = casosAtuais(d), l = Object.entries(marcas?.salvos ?? {}).sort(([, a], [, b]) => (b.salvo_em || 0) - (a.salvo_em || 0)).map(([id, s]) => {
+        const a = agora.get(id), antes = Number(s.valor) || 0, dif = a ? a.valor - antes : 0
+        const mudou = !a ? 'Não aparece mais na última rodada.' : Math.abs(dif) >= 1 ? `${dif > 0 ? 'Subiu' : 'Caiu'} ${reais(Math.abs(dif))} desde que você salvou` : 'Sem mudança desde que você salvou'
+        return { k: id, nome: frase(s.titulo), valor: reais(a ? a.valor : antes), detalhe: mudou, tom: (dif >= 1 ? 'ruim' : dif <= -1 ? 'bom' : '') as ItemCena['tom'], seta: '' as const, acao: a ? 'Abrir o caso' : 'Ver na lista', peso: a ? a.valor : antes, lido: meses(undefined, [mudou, s.orgao, s.credor].filter(Boolean).join('. ')), abre: a ? () => a.caso(irMesa) : undefined }
+      })
+      const casos = l.filter((x): x is typeof x & { abre: () => ReactNode } => Boolean(x.abre))
+      return { itens: l.length ? [total(`${num(l.length)} ${l.length === 1 ? 'gasto salvo' : 'gastos salvos'}`, reais(l.reduce((s, x) => s + x.peso, 0)), 'O valor de agora vem da última rodada.', 'Ver tudo numa lista'), ...l] : [{ k: 'vazio', nome: 'O que você guardou para monitorar', valor: 'Nada salvo ainda', detalhe: 'Abra um caso e toque em Salvar para monitorar.', tom: '', seta: '', acao: 'Ir para a Mesa' }], casos }
+    }
+    if (aba === 'fontes') {
+      const l = COMO_FUNCIONA.map(([t, x], k): Caso => ({ k: 'passo' + k, nome: `Passo ${k + 1}`, valor: t, detalhe: x.split('. ')[0].replace(/\.$/, '') + '.', tom: '', seta: '', acao: 'Ler inteiro', peso: 1, lido: meses(undefined, x), abre: () => <article className="pf-caso pf-passo-aberto"><h2>{t}</h2><p>{x}</p></article> }))
+      return { itens: [total('Como funciona', `${COMO_FUNCIONA.length} passos`, 'De onde vem cada dado e o que faz um caso ser grave.', 'Ver as fontes e a régua'), ...l], casos: l }
+    }
     const casos: Caso[] = aba === 'mesa' ? listaMesa.filter((x) => daPasta(x.i, pasta)).map(({ i, v }) => ({ k: i.id, nome: nomeCaso(i), valor: reais(v), detalhe: i.flags.map((f) => f.nome).join(', '), tom: tomDoNivel(i.nivel), seta: '', acao: 'Abrir o caso', peso: v, lido: meses(i.meses, `${nomePasta(i.sec_nome)}. ${i.flags.map((f) => f.nome).join(', ')}.`), abre: () => <Dossie i={i} d={d} irMesa={irMesa} /> }))
       : aba === 'gastos' ? curva.map((c) => ({ k: c.id, nome: tituloCurvaTela(c), valor: reais(c.valor), detalhe: `${numeroCurva(c)}, ${rodapeCurva(c)}`, tom: tomDoNivel(c.nivel), seta: '', acao: 'Abrir o caso', peso: c.a_mais || c.valor, lido: meses(c.meses, [...c.sinais, c.explica].filter(Boolean).join('. '), c.regra === 'domina' ? undefined : c.media), abre: () => <CasoCurva c={c} d={d} /> }))
       : absurdos.map((a) => ({ k: a.id, nome: frase(a.titulo), valor: a.v ? reais(a.v) : a.palavra ?? 'Sem valor', detalhe: `${REGRA_ABS[a.regra]} · ${nomePasta(a.orgao)}`, tom: 'ruim', seta: '', acao: 'Abrir o caso', peso: a.v, lido: meses(a.pagos_meses ? Object.fromEntries(a.pagos_meses) : a.item?.meses ?? a.curva?.meses, [REGRA_ABS[a.regra], a.palavra, a.detalhe].filter(Boolean).join('. ')), abre: () => <CasoAbsurdo a={a} d={d} irMesa={irMesa} /> }))
@@ -368,12 +392,16 @@ function CenaDoPente({ d, aba, vista, irMesa, irAba, olho, abrirPainel }: { d: P
       : total(`${casosDe(casos.length)} para conferir primeiro`, reais(soma(absurdos)), 'Do mais absurdo para o menos. Toque em um caso para abrir.', 'Ver tudo com filtros')
     return { itens: [t, ...casos], casos }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [d, aba, pasta, nivel, daMesa, listaMesa, curva, absurdos])
+  }, [d, aba, pasta, nivel, daMesa, listaMesa, curva, absurdos, marcas?.salvos])
 
   const pos = casos.findIndex((c) => c.k === aberto), atual = casos[pos]
   const agir = (i: ItemCena) => {
     naTelaToda()
     if (i.k === 'total') { if (pasta) setPasta(''); else abrirPainel(); return }
+    if (i.k === 'vazio') { irAba('mesa'); return }
+    if (i.k === 'fonte:tesouro') { abrirPainel('tesouro'); return } // o balanço tem tela própria, com a comparação
+    if (i.k.startsWith('fonte:')) { setPasta(i.k.slice(6)); return }
+    if (aba === 'salvos' && !casos.some((c) => c.k === i.k)) { abrirPainel(); return }
     if (i.k.startsWith('pasta:')) { setPasta(i.k.slice(6)); return }
     if (aba === 'capa') { if (i.k === 'absurdos') irAba('absurdos'); else if (i.k === 'curva') irAba('gastos'); else if (i.k === 'esperar') abrirPainel(); else irAba('mesa', i.k === 'atencao'); return }
     setAberto(i.k)
@@ -383,14 +411,14 @@ function CenaDoPente({ d, aba, vista, irMesa, irAba, olho, abrirPainel }: { d: P
   const mostrados = vista === 'pente' || itens.length < 2 ? itens : aba === 'capa' ? itens : itens.slice(1)
   return <>
     <CenaDados vista={vista} itens={mostrados} chave={`${aba}|${pasta}|${nivel}`} regua="normal" agir={agir} coberta={Boolean(atual)} focarEm={aberto || undefined}
-      titulo={{ capa: 'Pente-fino dos contratos e gastos', mesa: pasta || 'Mesa de investigação', gastos: 'Fora da curva', absurdos: 'Gastos absurdos' }[aba]}
+      titulo={{ capa: 'Pente-fino dos contratos e gastos', mesa: pasta || 'Mesa de investigação', gastos: 'Fora da curva', absurdos: 'Gastos absurdos', outras: pasta ? nomeFonte(pasta) : 'Outras fontes', salvos: 'Salvos', fontes: 'Como funciona' }[aba]}
       pe={<nav className="cd-assuntos" aria-label="Mais opções">
-        {pasta && <button type="button" onClick={() => setPasta('')}>Todas as pastas</button>}
+        {pasta && <button type="button" onClick={() => setPasta('')}>{aba === 'outras' ? 'Todas as fontes' : 'Todas as pastas'}</button>}
         {aba === 'mesa' && nOutro > 0 && <button type="button" onClick={() => { setNivel(outro); setPasta('') }}>{outro === 'grave' ? 'Graves' : 'De olho'} ({num(nOutro)})</button>}
-        <button type="button" onClick={abrirPainel}>{aba === 'capa' ? 'Painel inteiro' : 'Buscar, filtrar e ver em lista'}</button>
+        <button type="button" onClick={() => abrirPainel(aba === 'outras' && pasta ? pasta as Fonte : undefined)}>{aba === 'capa' ? 'Painel inteiro' : aba === 'fontes' ? 'Ver as fontes e a régua' : aba === 'outras' || aba === 'salvos' ? 'Ver em lista' : 'Buscar, filtrar e ver em lista'}</button>
         <span className="pf-sub">Conferido em {quando(d.coletado_em)}{aba === 'capa' && '. Um mesmo gasto pode estar em mais de um grupo'}</span>
       </nav>} />
-    {atual && <div className="pf-cena-caso"><Gaveta pos={pos} total={casos.length} ir={(k) => { const n = casos[pos + k]; if (n) setAberto(n.k) }} fechar={() => setAberto('')}>{atual.abre()}</Gaveta></div>}
+    {atual && <div className="pf-cena-caso"><Gaveta pos={pos} total={casos.length} nome={aba === 'fontes' ? 'Passo' : 'Caso'} ir={(k) => { const n = casos[pos + k]; if (n) setAberto(n.k) }} fechar={() => setAberto('')}>{atual.abre()}</Gaveta></div>}
   </>
 }
 
@@ -918,7 +946,7 @@ ${textos.filter(([, v]) => v).map(([k, v]) => `<h2>${esc(k)}</h2><p>${esc(v)}</p
   w.document.close(); w.focus(); setTimeout(() => w.print(), 300)
 }
 /** Gaveta lateral (a mesma da Mesa): anterior, próximo, fechar e as setas do teclado. */
-function Gaveta({ pos, total, ir, fechar, children }: { pos: number; total: number; ir: (k: number) => void; fechar: () => void; children: ReactNode }) {
+function Gaveta({ pos, total, nome = 'Caso', ir, fechar, children }: { nome?: string; pos: number; total: number; ir: (k: number) => void; fechar: () => void; children: ReactNode }) {
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.closest?.('input, select, textarea')) return
@@ -930,7 +958,7 @@ function Gaveta({ pos, total, ir, fechar, children }: { pos: number; total: numb
   return (
     <aside className="pf-gaveta" aria-label="Caso aberto">
       <div className="pf-gaveta-topo">
-        <span>Caso {num(pos + 1)} de {num(total)}</span>
+        <span>{nome} {num(pos + 1)} de {num(total)}</span>
         <div>
           <button type="button" className="pf-gaveta-b" onClick={() => ir(-1)} disabled={pos <= 0} aria-label="Caso anterior" title="Caso anterior (seta para cima)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg></button>
           <button type="button" className="pf-gaveta-b" onClick={() => ir(1)} disabled={pos >= total - 1} aria-label="Próximo caso" title="Próximo caso (seta para baixo)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></button>
@@ -1159,11 +1187,11 @@ const FONTES: [Fonte, string, string, string][] = [
   ['tce', 'TCE-AL', 'Decisões do Tribunal de Contas', 'Decisões do Tribunal de Contas sobre o cliente: cautelar, irregular, multa e representação'],
   ['tesouro', 'Tesouro', 'Balanço comparado com lugares parecidos', 'Balanço anual entregue ao Tesouro Nacional, comparado por habitante e com o ano anterior'],
 ]
+const nomeFonte = (f: string) => FONTES.find(([x]) => x === f)?.[1] ?? 'Outras fontes'
+/** Casos com alerta de uma das outras fontes, do maior risco para o menor (o Tesouro tem tela própria). */
+const casosDaFonte = (d: PenteFinoDados, f: Fonte) => (f === 'tesouro' ? [] : d.itens.filter((i) => i.flags.length && (f === 'pncp' ? !i.origem : i.origem === f)).sort((a, b) => b.risco - a.risco || b.valor - a.valor))
 function OutrasFontes({ d, fonte, mudar, irMesa }: { d: PenteFinoDados; fonte: Fonte; mudar: (f: Fonte) => void; irMesa: (f: Foco) => void }) {
-  const porFonte = useMemo(() => {
-    const com = d.itens.filter((i) => i.flags.length).sort((a, b) => b.risco - a.risco || b.valor - a.valor)
-    return { pncp: com.filter((i) => !i.origem), diario: com.filter((i) => i.origem === 'diario'), tce: com.filter((i) => i.origem === 'tce') }
-  }, [d.itens])
+  const porFonte = useMemo(() => ({ pncp: casosDaFonte(d, 'pncp'), diario: casosDaFonte(d, 'diario'), tce: casosDaFonte(d, 'tce') }), [d])
   const nTesouro = d.gastos?.itens.filter((g) => g.sinais.length).length ?? 0
   const conta: Record<Fonte, number> = { pncp: porFonte.pncp.length, diario: porFonte.diario.length, tce: porFonte.tce.length, tesouro: nTesouro }
   const [sel, setSel] = useState<string | null>(null)
@@ -1336,25 +1364,25 @@ function Salvos({ d, irMesa }: { d: PenteFinoDados; irMesa: (f: Foco) => void })
 }
 
 /* ---------- Como funciona (o garimpo) ---------- */
+const COMO_FUNCIONA = [
+  ['Várias vezes por dia', 'Um robô só do pente-fino lê tudo de novo às 6h, 13h e 20h e logo depois de cada leitura nova do portal (no Estado, a cada 2 horas com o computador do robô ligado). As compras já lidas ficam guardadas; ele busca só o que é novo.'],
+  ['Compras e contratos', 'Portal Nacional de Contratações Públicas: todas as modalidades desde dezembro de 2025, itens comprados e quem venceu.'],
+  ['Portal do próprio cliente', 'Contratos, fiscal de cada contrato e pagamentos por empresa no portal da transparência de cada um (estado do estado, prefeitura da prefeitura). Contrato assinado antes de dezembro de 2025 também entra, quando o período escolhido é "Tudo".'],
+  ['Empresas punidas', 'Cadastros da CGU (CEIS e CNEP) do dia, conferidos para cada empresa que recebeu.'],
+  ['Gastos por tipo', 'Balanço anual entregue ao Tesouro Nacional, comparado por habitante com lugares parecidos e com o ano anterior.'],
+  ['Nota de risco', 'Cada sinal pesa na nota de 0 a 100. Grave vem só dos 13 sinais de dinheiro que parece errado: 1 muito forte ou 2 de tipos diferentes na mesma empresa. Fora deles, só empresa proibida de contratar e decisão do Tribunal de Contas. Todo o resto fica de olho.'],
+  ['Gastos absurdos', 'Ficam lá os casos mais gritantes: recebeu o dobro do contrato ou mais, 10 vezes o normal num mês com R$ 5 milhões ou mais de sobra, ou junta 3 tipos de sinal diferentes. Também compra fora da função do órgão (R$ 200 mil ou mais) e preço ou quantidade muito fora do normal (R$ 500 mil ou mais). O que é menor fica em "Ver todos".'],
+  ['Sem contrato ou contrato acabado', 'Quem recebeu R$ 200 mil ou mais sem contrato publicado, e quem recebeu R$ 1 milhão ou mais só com contrato que já acabou, entra como de olho. O portal pode não mostrar aditivo ou convênio, por isso esses dois casos sozinhos não viram grave.'],
+  ['Pagamento atrasado', 'Quando a empresa fica meses sem receber e recebe tudo junto, o atraso é descontado antes de virar alerta.'],
+  ['Cadastro da empresa', 'Data de abertura, capital, situação e sócios em comum, pela base pública do CNPJ.'],
+]
 function Fontes({ d }: { d: PenteFinoDados }) {
-  const passos = [
-    ['Várias vezes por dia', 'Um robô só do pente-fino lê tudo de novo às 6h, 13h e 20h e logo depois de cada leitura nova do portal (no Estado, a cada 2 horas com o computador do robô ligado). As compras já lidas ficam guardadas; ele busca só o que é novo.'],
-    ['Compras e contratos', 'Portal Nacional de Contratações Públicas: todas as modalidades desde dezembro de 2025, itens comprados e quem venceu.'],
-    ['Portal do próprio cliente', 'Contratos, fiscal de cada contrato e pagamentos por empresa no portal da transparência de cada um (estado do estado, prefeitura da prefeitura). Contrato assinado antes de dezembro de 2025 também entra, quando o período escolhido é "Tudo".'],
-    ['Empresas punidas', 'Cadastros da CGU (CEIS e CNEP) do dia, conferidos para cada empresa que recebeu.'],
-    ['Gastos por tipo', 'Balanço anual entregue ao Tesouro Nacional, comparado por habitante com lugares parecidos e com o ano anterior.'],
-    ['Nota de risco', 'Cada sinal pesa na nota de 0 a 100. Grave vem só dos 13 sinais de dinheiro que parece errado: 1 muito forte ou 2 de tipos diferentes na mesma empresa. Fora deles, só empresa proibida de contratar e decisão do Tribunal de Contas. Todo o resto fica de olho.'],
-    ['Gastos absurdos', 'Ficam lá os casos mais gritantes: recebeu o dobro do contrato ou mais, 10 vezes o normal num mês com R$ 5 milhões ou mais de sobra, ou junta 3 tipos de sinal diferentes. Também compra fora da função do órgão (R$ 200 mil ou mais) e preço ou quantidade muito fora do normal (R$ 500 mil ou mais). O que é menor fica em "Ver todos".'],
-    ['Sem contrato ou contrato acabado', 'Quem recebeu R$ 200 mil ou mais sem contrato publicado, e quem recebeu R$ 1 milhão ou mais só com contrato que já acabou, entra como de olho. O portal pode não mostrar aditivo ou convênio, por isso esses dois casos sozinhos não viram grave.'],
-    ['Pagamento atrasado', 'Quando a empresa fica meses sem receber e recebe tudo junto, o atraso é descontado antes de virar alerta.'],
-    ['Cadastro da empresa', 'Data de abertura, capital, situação e sócios em comum, pela base pública do CNPJ.'],
-  ]
   const v = d.portal
   const dio = d.diario
   return (
     <section className="pf-fontes">
       <Cabecalho titulo="Como funciona" linha={linhaBase(d)} />
-      <div className="pf-passos">{passos.map(([t, x], k) => <div key={t} className="pf-cart pf-passo"><i>{k + 1}</i><b>{t}</b><p>{x}</p></div>)}</div>
+      <div className="pf-passos">{COMO_FUNCIONA.map(([t, x], k) => <div key={t} className="pf-cart pf-passo"><i>{k + 1}</i><b>{t}</b><p>{x}</p></div>)}</div>
       <div className="pf-cart pf-lst">
         <h3>Vigia das fontes</h3>
         <div className="pf-vig"><span className="pf-chip ok">Abriu</span><b>Portal Nacional de Contratações Públicas</b><span className="pf-sub">conferido em {quando(d.coletado_em)}{d.parcial ? ' · parte das compras fica para a próxima rodada' : ''}</span></div>

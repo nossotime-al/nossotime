@@ -36,7 +36,7 @@ export function posesMural(l: BlocoMedido[], a: Area): Pose[] {
   const vao = 22 * a.u, margem = 40 * a.u, W = a.W - margem * 2, H = a.piso - a.topo
   let melhor: { nota: number; poses: Pose[] } | null = null
   for (let c = 1; c <= Math.min(5, l.length); c++) {
-    const s = Math.min((W - vao * (c - 1)) / c / LARGURA, 1.5 * a.u)
+    const s = Math.min((W - vao * (c - 1)) / c / LARGURA, (l.length === 1 ? 2.1 : 1.5) * a.u)
     if (s < 0.74 * a.u && c > 1) break
     const colunas: number[][] = Array.from({ length: c }, () => []), alturas = Array<number>(c).fill(0)
     // os maiores primeiro, sempre na coluna mais vazia

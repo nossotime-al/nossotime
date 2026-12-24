@@ -187,3 +187,12 @@ html[data-gv='lado']::view-transition-old(central) { animation: gv-some .16s eas
 /* Metas em cena (dono 24/12): só como opção; o fundo é o da Central */
 .gv .gv-cena .ini.cd { margin: 0; background: none } .ca-fixa .ca-corpo > .gv-cena { flex: 1 1 0; min-height: 0; overflow: hidden }
 .gv-layout { flex: none } .gv-layout button.ini-bt { min-height: 44px; font-size: 14.5px; padding: 0 16px } .ca-fixa .gv-layout button.ini-bt { min-height: 38px; font-size: 13.5px; padding: 0 12px }
+
+/* dono 24/12 9h24: "Qual é a sua meta?" começa pelo que precisa da pessoa hoje, com o número ruim na cor de ruim */
+.nmt-pede { margin: 4px 0 -4px; font-size: 19px; font-weight: 700; letter-spacing: -.02em } .ca .nmt-lista button.pede { position: relative; padding: 9px 4px 9px 22px } .nmt-lista .pede::before { content: ''; position: absolute; left: 0; top: 9px; bottom: 9px; width: 8px; border-radius: 8px; background: var(--acento) } .nmt-lista .pede.t-ruim::before { background: var(--alerta) } .nmt-lista .pede.t-atencao::before { background: var(--ouro) }
+.nmt-lista .pede b { font-size: 16px } .nmt-lista .pede small { font-size: 13.5px } .nmt-lista .pede strong { font-size: 25px; letter-spacing: -.035em }
+.nmt-agora { display: grid; justify-items: center; text-align: center; gap: 4px } .nmt-agora small { font-size: 16px; color: var(--suave) } .nmt-agora strong { font-size: clamp(64px, 11cqw, 150px); line-height: .95; letter-spacing: -.065em } .nmt-agora b { font-size: 20px; line-height: 1.25 }
+
+/* as outras abas em cena (dono 24/12 9h36): a volta da tela inteira para a cena, e o aviso de quando não há nada */
+.gv-volta-cena { display: inline-flex; align-items: center; gap: 7px; align-self: flex-start; margin: 0 0 10px; flex: none } .gv-cena { position: relative } .gv-cena-vazia { position: absolute; inset: 0 0 30%; display: grid; place-content: center; padding: 0 10%; text-align: center; font-size: 26px; font-weight: 650; line-height: 1.25; z-index: 1; pointer-events: none }
+.gv-cena-caixa { display: contents } .cd-assuntos button.on { background: var(--texto); color: var(--fundo) }

@@ -2,6 +2,9 @@ import { TimeEmCampoTela } from './telas/TimeEmCampo'
 import { JanelaSenha } from './telas/PedirSenha'
 import { AvisoVisualizei } from './AvisoVisualizei'
 import { useLigarMeuPainel } from './lib/meuPainel'
+import { useEstilo, useEstiloDaConta } from './lib/estilo'
+import { Abertura, Cenario } from './telas/inicio/Abertura'
+import { EscolherEstilo } from './telas/inicio/Inicio'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { comGuardado } from './lib/arquivo'
 import { pedirGuardado, useGuardado } from './lib/usarArquivo'
@@ -176,6 +179,8 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   const [bloqueioAberto, setBloqueioAberto] = useState(false)
   const [chatsNovos, setChatsNovos] = useState(0)
   useLigarMeuPainel(eu.id, eu.tipo)
+  useEstiloDaConta()
+  const estilo = useEstilo()
   useEffect(() => { void registrarMeuEmail(eu.id, auth.currentUser?.email) }, [eu.id])
   useEffect(() => escutarConversas(eu.id, (c) => setChatsNovos(c.filter((x) => !x.lida).length)), [eu.id])
   // dono 13/12: chamadas de voz e vídeo (suporte e chat) tocam em qualquer tela do app
@@ -341,7 +346,11 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   const sairDoDado = () => { vaiSair(); ir('#painel') }
   const quemUsa = { eu, membros: membrosAtivos, secretarias: secs }
   const paginasDados: PaginasDados | undefined = veDados ? { fontes: fontesDaqui, pagina: (f, avisos) => <DadosTela quem={quemUsa} avisos={avisos} voltar={voltarDoDado} sair={sairDoDado} fonte={f} ir={ir} nomeOrg={nomeOrg} area={areaDados} /> } : undefined
-  const barrasDaCena = { comBarras: barrasNoInicio, sino: <SinoNotificacoes uid={eu.id} lista={notificacoes} ir={ir} />, menu: () => { if (noCelularAgora) return setMenuAberto(true); if (!barrasNoInicio) marcarModoCheio(false); setBarrasNoInicio(!barrasNoInicio) } }
+  const barrasDaCena = { comBarras: barrasNoInicio, sino: <SinoNotificacoes uid={eu.id} lista={notificacoes} ir={ir} />, menu: () => { if (barrasNoInicio) setBarrasNoInicio(false); else setMenuAberto(true) } }
+  // dono 24/12 9h20: em cena, o botão de menu abre o menu inteiro (com o que ficava nas barras); as barras também voltam por ele
+  const trocarBarras = () => { setMenuAberto(false); if (!barrasNoInicio) marcarModoCheio(false); setBarrasNoInicio(!barrasNoInicio) }
+  useEffect(() => { if (!menuAberto) return; const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenuAberto(false) }; addEventListener('keydown', k); return () => removeEventListener('keydown', k) }, [menuAberto])
+  const emCena = estilo !== 'cockpit' && !noCelularAgora
   let tela
   if (rota === 'caixa') tela = <Caixa itens={itens} filtro={arg ?? ''} ir={ir} veTudo={veTudo} eu={eu} notificacoes={notificacoes} />
   else if (rota === 'criar-tela') tela = <CriarTela eu={eu} />
@@ -371,7 +380,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   else if (rota === 'cobrancas' && veDados) tela = <MinhasCobrancas quem={{ ...quemUsa, areaDoOrgao }} area={areaDados} ir={ir} voltar={() => { vaiVoltar(); ir(antesDasCobrancas.current) }} sair={sairDoDado} />
   // cartão mãe Time em Campo (dono 07/12): tela cheia dos formulários das equipes
   else if (rota === 'campo' && (veTudo || veDados)) tela = <TimeEmCampoTela key={arg ?? ''} todas={(ehGabinetePrefeito(eu.tipo) || doGabinete || Boolean(modoPrefeitura)) && areaDoOrgao(nomeOrg) == null} form={arg} ir={ir} nomes={Object.fromEntries(secs.map((x) => [x.org, x.nome]))} />
-  else if (rota === 'ajustes') tela = <Ajustes key={arg ?? ''} eu={eu} abrir={arg === 'perfil' ? 'nome' : undefined} />
+  else if (rota === 'ajustes') tela = <Ajustes key={arg ?? ''} eu={eu} abrir={arg === 'perfil' ? 'nome' : arg === 'cores' || arg === 'tela' ? arg : undefined} />
   else if (rota === 'antessala' && veAntessala) tela = <Antessala eu={eu} gabOrg={gabOrg} />
   else if (rota === 'avisos' && enviaAvisos) tela = <AvisosTela eu={eu} cargo={cargoAviso} secretarias={doGabineteNoOrgao ? secs : []} gabineteOrg={gabOrg} />
   else if (rota === 'prefeitura' && modoPrefeitura) tela = <Prefeitura orgaos={orgaos} trocar={trocar} />
@@ -391,7 +400,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   if (rota === 'relatorio-semanal') tela = <>{tela}<RelatorioSemanal fechar={() => ir('#painel')} gerar={(d) => relatorioItens(itens, d, 'Relatório da semana', `${tituloChefe(eu)}${eu.nome ? ' · ' + eu.nome : ''}`)} /></>
 
   const aba = (r: string, icone: string, nome: string, extra = 0) => (
-    <a href={'#' + r} className={rota === r || (r === 'painel' && !['caixa', 'reunioes', 'chat', 'novo', 'prefeitura', 'painel2'].includes(rota)) ? 'on' : ''}>
+    <a href={'#' + r} className={rota === r || (r === 'painel' && !['caixa', 'reunioes', 'chat', 'novo', 'prefeitura', 'painel2', 'ajustes'].includes(rota)) ? 'on' : ''}>
       <i><Icone n={icone} /></i>{nome}{extra > 0 && <b className="contador">{extra}</b>}
     </a>
   )
@@ -407,6 +416,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
   return (
     <div className={'app' + (dadoNaTelaToda && !inicioNaTelaToda ? ' app-dado' : '') + (inicioCheio && noCelularAgora ? ' inicio-cel' : '')} data-lateral={dadoNaTelaToda ? undefined : lateral}>
       {protecao}
+      {emCena && !dadoNaTelaToda && <Cenario />}
       <JanelaSenha />
       {!espelho && <AvisoVisualizei eu={eu} />}
       {/* B2-04: ciência dos comandos do chefe (Modelo B, sem travar; volta ao abrir de novo) */}
@@ -439,11 +449,18 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
           <button className="btn quieto menu-btn" aria-label="Menu" title="Menu" aria-expanded={menuAberto} onClick={() => setMenuAberto(!menuAberto)}><Icone n="menu" t={20} />{!alertasOk && (suportado() || precisaGuiaIphone()) && <i className="ponto" />}</button>
         </div>
       </header>}
-        {menuAberto && !dadoNaTelaToda && (() => { const noCelular = dispositivoAgora() === 'celular'; return (
+        {menuAberto && (!dadoNaTelaToda || inicioNaTelaToda) && (() => { const noCelular = dispositivoAgora() === 'celular'; return (
           <div className="menu-fundo" onClick={() => setMenuAberto(false)}>
             <div className="menu-painel" role="menu" onClick={(e) => { e.stopPropagation(); if ((e.target as HTMLElement).closest('a')) setMenuAberto(false) }}>
               <button type="button" className="menu-fechar" aria-label="Fechar menu" onClick={() => setMenuAberto(false)}><Icone n="fechar" t={18} /></button>
               <p className="menu-quem"><span className="menu-av" aria-hidden="true"><FotoOu uid={eu.id}>{(eu.nome || '').split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]).join('').toUpperCase() || <Icone n="pessoa" t={18} />}</FotoOu></span><span><b>{eu.nome}</b><small>{assinatura(eu)}</small></span></p>
+              {!noCelular && <EscolherEstilo depois={() => setMenuAberto(false)} />}
+              {inicioNaTelaToda && !noCelular && <>
+                <a href="#caixa" className="menu-item"><Icone n="demandas" t={20} />Demandas{cartoesNovos > 0 && <span className="menu-conta">{cartoesNovos}</span>}</a>
+                <a href="#reunioes" className="menu-item"><Icone n="reunioes" t={20} />Reuniões{reunioesPend > 0 && <span className="menu-conta">{reunioesPend}</span>}</a>
+                <a href="#chat" className="menu-item"><Icone n="chat" t={20} />Chat{chatsNovos > 0 && <span className="menu-conta">{chatsNovos}</span>}</a>
+                <button className="menu-item" onClick={trocarBarras}><Icone n="layout" t={20} />Mostrar as barras</button>
+              </>}
               {!alertasOk && (suportado() || precisaGuiaIphone()) && <button className="menu-item destaque" onClick={() => { setMenuAberto(false); if (precisaGuiaIphone()) { setGuiaIos(true); return } void ativarAlertas().then(() => setAlertasOk(true)).catch((e) => alert((e as Error).message)) }}><Icone n="alerta" t={20} />Ativar alertas</button>}
               {!noCelular && <button className="menu-item" onClick={() => { setMenuAberto(false); setBloqueioAberto(true) }}><Icone n="cadeado" t={20} />Bloqueio de tela<Ajuda chave="bloqueio" /></button>}
               <button className="menu-item" onClick={() => { setMenuAberto(false); setSuporteAberto(true) }}><Icone n="suporte" t={20} />Suporte</button>
@@ -474,7 +491,7 @@ function Logado({ eu, orgaos, trocar }: { eu: Membro; orgaos: OrgaoNT[]; trocar:
       {(!dadoNaTelaToda || inicioNaTelaToda) && <AvisosNaTela eu={eu} lista={fixados} modelo={modeloAviso} rota={rota} marca={marca} nomeOrg={nomeOrg} logo={logo} />}
       {guiaIos && <GuiaIphone nome={'Nosso Time ' + marca} fechar={() => setGuiaIos(false)} />}
       {toast && <button className={'toast' + (toast.urgente ? ' urg' : '')} onClick={() => { setToast(null); if (toast.item) ir('#item/' + toast.item); else if (toast.reuniao) ir('#reuniao/' + toast.reuniao) }}><b>{toast.titulo}</b><span>{toast.texto}</span></button>}
-      <main className={'conteudo' + (cheiaGeral ? ' conteudo-cheio' : '')}>{cheiaGeral && <button className="sair-cheia" onClick={telaCheia.sair} title="Sair da tela cheia" aria-label="Sair da tela cheia"><Icone n="tela-normal" t={19} /><span>Sair da tela cheia</span></button>}{eu.visita && <FaixaVisita nomeOrg={nomeOrg} />}{rota !== 'ajustes' && !dadoNaTelaToda && !inicioCheio && <LembretePerfil eu={eu} ir={ir} />}<FaixaVoltaAnalise rota={rota} ir={ir} /><ProtecaoBloco tela chave={hash}>{tela}</ProtecaoBloco></main>
+      <main className={'conteudo' + (cheiaGeral ? ' conteudo-cheio' : '')}>{cheiaGeral && <button className="sair-cheia" onClick={telaCheia.sair} title="Sair da tela cheia" aria-label="Sair da tela cheia"><Icone n="tela-normal" t={19} /><span>Sair da tela cheia</span></button>}{eu.visita && <FaixaVisita nomeOrg={nomeOrg} />}{rota !== 'ajustes' && !dadoNaTelaToda && !inicioCheio && <LembretePerfil eu={eu} ir={ir} />}<FaixaVoltaAnalise rota={rota} ir={ir} />{emCena && !dadoNaTelaToda && <Abertura rota={rota} arg={arg} eu={eu} itens={itens} reunioes={reunioes} online={online.size} naoLidas={chatsNovos} porResponder={reunioesPend} ir={ir} />}<ProtecaoBloco tela chave={hash}>{tela}</ProtecaoBloco></main>
       {/* dono 23/12: "Na opção de celular, não quero esse botão de secretarias aí... e nenhum outro perfil". No celular a barra de baixo
           não tem Secretarias em perfil nenhum; as secretarias seguem no menu (☰). Tablet e computador ficam como estão. */}
       {!dadoNaTelaToda && <nav className={'dock' + (ehGabinetePrefeito(eu.tipo) && modoPrefeitura && !noCelularAgora ? ' seis' : '')}>

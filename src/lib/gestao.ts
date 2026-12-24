@@ -132,7 +132,7 @@ export function decisoesDeHoje(ps: ProjetoG[], agora = Date.now()): Decisao[] {
 
 /** Frase da situação de hoje (texto do Nosso Time, sem cargo fixo). */
 export function fraseSituacao(ps: ProjetoG[], decisoes: Decisao[]): string {
-  if (!ps.length) return 'Ainda não há metas valendo. Crie a primeira e o Nosso Time monta os projetos.'
+  if (!ps.length) return 'Ainda não há projetos nas metas. Abra uma meta e toque em “O que vamos fazer”.'
   const feito = Math.round(ps.reduce((s, x) => s + x.l.feito, 0) / ps.length), prev = Math.round(ps.reduce((s, x) => s + x.l.previsto, 0) / ps.length)
   const dif = prev - feito
   const objs = [...new Set(ps.filter((x) => x.l.e === 'pes').map((x) => x.plano.objetivo))].slice(0, 2)

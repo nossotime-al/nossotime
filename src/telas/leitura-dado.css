@@ -60,6 +60,9 @@
 [data-seta=sobe] { --seta: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 20V4M5 11l7-7 7 7'/%3E%3C/svg%3E") }
 [data-seta=cai] { --seta: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4v16M5 13l7 7 7-7'/%3E%3C/svg%3E") }
 [data-seta=igual] { --seta: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M4 12h16'/%3E%3C/svg%3E") }
+/* a cor do número: a mesma regra em toda tela (src/lib/tomDoNumero.ts) */
+html:root [data-cor=ruim] { color: var(--alerta) } html:root [data-cor=atencao] { color: var(--ouro) } html:root [data-cor=bom] { color: var(--ok) } html:root [data-cor=fora] { color: inherit }
+html:root :is(.ld-hoje, .ld-hoje-c) strong[data-tom=ruim] { color: var(--alerta) } html:root :is(.ld-hoje, .ld-hoje-c) strong[data-tom=atencao] { color: var(--ouro) }
 [data-tom=ruim]::before, .ld-x .ruim, .ld-hoje .ruim { color: var(--alerta) }
 [data-tom=bom]::before, .ld-x .bom, .ld-hoje .bom { color: var(--ok) }
 [data-tom=atencao]::before, .ld-x .atencao, .ld-hoje .atencao { color: var(--ouro) }
@@ -115,3 +118,5 @@ tr.ld-aqui > td { padding: 8px 0 14px !important; white-space: normal; text-alig
 .ld-hoje-i { display: flex; flex-direction: column; min-width: 0; border-radius: 16px; background: var(--cartao); border: 1px solid var(--linha); overflow: hidden }
 .ld-hoje-i > button { border: 0; background: none; border-radius: 0; flex: 1 } .ld-hoje-i > .ld-hoje-m { flex: none; justify-content: flex-start; gap: 8px; min-height: 44px; padding: 8px 16px; border-top: 1px solid var(--linha); color: var(--acento); font-size: 14px; font-weight: 650 } .ld-hoje-i > button:hover { background: color-mix(in srgb, var(--acento) 8%, transparent) }
 .livro-dados-lista .ld-hoje-c { display: flex; align-items: center; gap: 4px } .livro-dados-lista .ld-hoje-c > .ld-hoje-l { flex: 1; min-width: 0 } .livro-dados-lista .ld-hoje-c > .ld-hoje-m { flex: none; width: 44px; min-height: 44px; padding: 0; display: grid; place-items: center; color: var(--acento) } .livro-dados-lista .ld-hoje-c > .ld-hoje-m span { display: none } .livro-dados-lista .ld-hoje-c:last-of-type { margin-bottom: 8px }
+/* tablet e janela estreita: o nome do dado fica inteiro em cima e os botões descem para a linha de baixo (antes o nome virava uma letra por linha) */
+@media (min-width: 700px) and (max-width: 1240px) { .dp-tela.dp-toda .dp-cab { grid-template-columns: auto minmax(0, 1fr) auto } .dp-toda .dp-cab .dp-cab-analise { grid-column: 3; grid-row: 1; order: 0; flex: none } .dp-toda .dp-cab .dp-cab-acoes { display: flex; flex-wrap: wrap; grid-column: 1 / -1; justify-content: flex-end } }

@@ -12,6 +12,8 @@ import { nomeQuem, type BaseCentral } from './NaCentral'
 import { LevarParaCentral, type PreMeta } from './LevarParaCentral'
 import { acharNumero, diaCurto, hojeAqui, lerLinha, lerNumero, linhaDe, NUMEROS, porBaixo, useLeitura, useResumo, valorDe, type ItemResumo, type Leitura, type Linha, type NumeroLido } from '../lib/leituraDado'
 import { ORG } from '../lib/firebase'
+import { foraDaGestao, type Gestao } from '../lib/daGestao'
+import { tomDoNumero } from '../lib/tomDoNumero'
 import { doCampo, ehNucleo, euTopo, paraCampo, podeMarcar, type Membro } from '../lib/modelo'
 import { pegarFluxo, soltarDepois } from '../lib/microfone'
 import { numBR } from '../lib/numero'
@@ -243,11 +245,15 @@ export function BotaoPerguntar({ quadro, nomeQuadro, area }: { quadro: string; n
   </>
 }
 
+const daTela = (r: HTMLElement): Gestao => { const d = r.closest<HTMLElement>('[data-gestao]')?.dataset; return { tipo: d?.gestao, nome: d?.lugar } }
 /** Dono 23/12 22h08: "precisa de você hoje, tudo isso aqui pode virar uma meta": o botão fica em cada linha. */
 export function MetaDaLinha({ i, ir, classe }: { i: ItemResumo; ir: (h: string) => void; classe: string }) {
+  return <LevarParaCentral classe={classe} ir={ir} resumo={i.mostra} fonte={{ id: `${i.pagina}__${idSeguro(`${i.quadro.replace(/^datasus_/, '')} ${i.id}`)}`.slice(0, 60), nome: i.nome, quadro: i.quadro, num: i.id }} meta={preDoResumo(i)} />
+}
+/** Um número de "Precisa de você hoje", pronto para virar meta: do botão da linha e da tela "Qual é a sua meta?". */
+export function preDoResumo(i: ItemResumo): PreMeta {
   const casa = /,(\d+)/.exec(i.mostra), valor = lerNumero(i.mostra) ?? undefined
-  return <LevarParaCentral classe={classe} ir={ir} resumo={i.mostra} fonte={{ id: `${i.pagina}__${idSeguro(`${i.quadro.replace(/^datasus_/, '')} ${i.id}`)}`.slice(0, 60), nome: i.nome, quadro: i.quadro, num: i.id }}
-    meta={{ k: refLido(i.quadro, i.id), nome: i.nome, resumo: i.mostra, u: i.mostra.includes('%') ? '%' : i.mostra.includes('R$') ? 'R$' : '', casas: casa && !/mi|bi|mil/.test(i.mostra) ? casa[1].length : 0, valor }} />
+  return { k: refLido(i.quadro, i.id), nome: i.nome, resumo: i.forte, mostra: i.mostra, tom: i.tom === 'neutro' ? '' : i.tom, u: i.mostra.includes('%') ? '%' : i.mostra.includes('R$') ? 'R$' : '', casas: casa && !/mi|bi|mil/.test(i.mostra) ? casa[1].length : 0, valor }
 }
 
 /** Os mesmos números, no alto da lista das páginas de dados do painel, antes dos assuntos (dono 23/12, 19h54). */
@@ -389,8 +395,13 @@ export function LinhasQueAbrem({ raiz, quadro, nomeQuadro, areaQuadro, area, que
       })
       // a seta: só no número com leitura própria que subiu, caiu ou parou
       r.querySelectorAll<HTMLElement>('[data-toca]').forEach((e) => {
-        const v = valorDe(e), c = v && acharNumero(lida.current, lerLinha(e))?.curta
+        const v = valorDe(e), linha = lerLinha(e), lido = v && acharNumero(lida.current, linha), c = lido?.curta
         if (!v) return
+        // dono 24/12: número ruim aparece com a cor de ruim, também quando não tem seta
+        // e só o que é da gestão de quem vê (9h48): o de outro lugar fica para comparar, sem acender
+        const fora = foraDaGestao({ nome: linha.nome, secao: linha.secao, coluna: e.closest('table')?.querySelector('thead th')?.textContent ?? '' }, daTela(r))
+        const cor = fora ? 'fora' : tomDoNumero({ nome: linha.nome, valor: linha.valor, lido })
+        if (cor) v.dataset.cor = cor; else delete v.dataset.cor
         if (c?.seta) { v.dataset.seta = c.seta; v.dataset.tom = c.tom } else { delete v.dataset.seta; delete v.dataset.tom }
       })
     }

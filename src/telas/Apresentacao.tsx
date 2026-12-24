@@ -385,7 +385,7 @@ const colunas = (q: number) => ({ '--col': q <= 4 ? q : q <= 6 ? 3 : 4 } as Reac
 type Slide = { id: string; de: number; ate: number; p: number; P: number; z: number }
 
 /** As mesmas telas do roteiro, já escritas, para os layouts em cena. Lista comprida vira mais de um assunto. */
-function quadrosDaReuniao(d: Apresentacao): Quadro[] {
+export function quadrosDaReuniao(d: Apresentacao): Quadro[] {
   const a = d.analise, r = d.reuniao, ids = d.telas?.length ? d.telas : roteiro(a, r).filter((x) => x.ok).map((x) => x.id)
   const tomSit = a.situacao === 'bom' ? 'bom' as const : a.situacao === 'critico' ? 'ruim' as const : 'atencao' as const, sit = { bom: 'Bom', ruim: 'Crítico', atencao: 'Atenção' }[tomSit]
   const urgente = (u?: string) => (u === 'urgente' ? 'ruim' as const : u === 'alta' ? 'atencao' as const : '' as const)
@@ -400,7 +400,7 @@ function quadrosDaReuniao(d: Apresentacao): Quadro[] {
       case 'prioridades': return varios(id, { olho: 'Prioridades', titulo: 'Por onde começar', tom: 'atencao' }, [...lista(a.prioridades)].sort((x, y) => x.ordem - y.ordem).map((x) => ({ nome: x.titulo, valor: `${x.ordem}º`, tom: urgente(x.urgencia) })),
         [...(a.impacto?.resolver ? [{ nome: 'Resolvendo', detalhe: a.impacto.resolver, tom: 'bom' as const }] : []), ...(a.impacto?.deixar ? [{ nome: 'Deixando como está', detalhe: a.impacto.deixar, tom: 'ruim' as const }] : [])])
       case 'manter': return [...(lista(r.manter).length ? varios('manter', { olho: 'Dando certo', titulo: 'O que funciona fica', tom: 'bom' }, lista(r.manter).map((t) => ({ nome: t, tom: 'bom' }))) : []), ...(lista(r.corrigir).length ? varios('corrigir', { olho: 'Dando errado', titulo: 'O que trava, sai', tom: 'ruim' }, lista(r.corrigir).map((t) => ({ nome: t, tom: 'ruim' }))) : [])]
-      case 'acoes': return varios(id, { olho: 'Ações por técnico', titulo: 'Quem entrega e quando', tom: '' }, lista(r.acoes).map((x) => { const e = lista(d.enviados).find((y) => y.acao === x.acao && y.tecnico === x.tecnico), dd = diasAte(x.prazo, d.em); return { nome: x.tecnico + (e && e.para !== x.tecnico ? `, ${e.para}` : ''), valor: x.prazo, detalhe: x.acao + (e ? ' (comando já enviado)' : ''), tom: dd != null && dd <= 7 ? 'atencao' : '' } }))
+      case 'acoes': return varios(id, { olho: 'Ações por técnico', titulo: 'Quem entrega e quando', tom: '' }, lista(r.acoes).map((x) => { const e = lista(d.enviados).find((y) => y.acao === x.acao && y.tecnico === x.tecnico), dd = diasAte(x.prazo, d.em); return { nome: x.tecnico + (e && e.para !== x.tecnico ? `, ${e.para}` : ''), valor: x.prazo, detalhe: x.acao + (e ? ' (comando já enviado)' : ''), tom: dd != null && dd <= 7 ? 'atencao' : '', cmd: [x.tecnico, x.acao, x.prazo] as [string, string, string] } }))
       case 'urgente': { const [um, ...o] = lista(r.nao_esperar).length ? lista(r.nao_esperar) : [a.se_nao_melhorar ?? '']
         return [{ k: id, olho: 'Não pode ficar para depois', titulo: um, curto: 'Não pode esperar', tom: 'ruim', ...(lista(r.nao_esperar).length && a.se_nao_melhorar ? { apoio: `Se não melhorar: ${a.se_nao_melhorar}` } : {}), itens: [...o.map((t) => ({ nome: t, tom: 'ruim' as const })), ...(a.prazo ? [{ nome: 'prazo, antes de virar problema maior', valor: a.prazo, tom: 'atencao' as const }] : [])] }] }
       case 'proxima': return varios(id, { olho: 'Próxima reunião', titulo: 'O que vamos cobrar na próxima', curto: 'Próxima reunião', tom: '', ...(d.proxima ? { apoio: `Já marcada: ${dataHora(d.proxima.quando)}.` } : {}) }, lista(r.cobrar_proxima).map((t) => ({ nome: t })))

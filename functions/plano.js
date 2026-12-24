@@ -22,8 +22,23 @@ async function podePlanejar(u, inst, org) {
   return Boolean(m && m.ativo === true && NUCLEO.includes(m.tipo))
 }
 
+const ehObra = (m) => m?.de === 'obra' && linha(m.nome, 120).length >= 4
+/** O que o chefe já disse na meta: o Nosso Time precisa partir daí, sem perguntar nem sugerir outra coisa (dono 24/12 9h55). */
+function sobreAMeta(m) {
+  if (!m) return []
+  if (ehObra(m)) return [
+    `A meta é UMA OBRA JÁ DECIDIDA: ${linha(m.nome, 120)}.${m.local ? ` Fica em: ${linha(m.local, 120)}.` : ''}${Number(m.dinheiro) > 0 ? ` Dinheiro previsto: R$ ${Math.round(Number(m.dinheiro)).toLocaleString('pt-BR')}.` : ''}`,
+    'Leia o nome da obra e entenda o que ela é: reforma, ampliação ou construção, e de quê (hospital, escola, estrada, praça). Tudo o que você sugerir é para ESTA obra.',
+    'O primeiro projeto do primeiro programa é a própria obra, com 4 a 5 fases na ordem certa e etapas próprias desse tipo de obra e de lugar. Exemplo: reforma de hospital funcionando pede obra por setores, remanejar o atendimento, limpeza e controle de infecção, vistoria dos bombeiros e da vigilância sanitária.',
+    'Depois dela, no máximo 3 projetos, e só o que esta obra precisa para acontecer e ser usada (ex.: para onde vai o atendimento durante a obra, equipamentos, equipe para a reabertura).',
+    'Não sugira outra obra, não sugira decidir se a obra deve ser feita e não repita a obra como se fosse outro projeto.',
+  ]
+  const n = (v) => (Number.isFinite(Number(v)) && v != null ? `${m.u === 'R$' ? 'R$ ' : ''}${Number(v).toLocaleString('pt-BR')}${m.u === '%' ? '%' : ''}` : '')
+  return m.nome && n(m.meta) ? [`O número da meta: ${linha(m.nome, 120)}${n(m.base) ? `, hoje ${n(m.base)}` : ''}, precisa ${m.sentido === 'descer' ? 'baixar' : 'subir'} para ${n(m.meta)}. Todo projeto precisa mexer nesse número.`] : []
+}
+
 /** Confere e arruma a proposta: 1 a 4 programas, 1 a 4 projetos cada, datas dentro do prazo do objetivo. Null se não der. */
-function limparPlano(o, agora, prazo) {
+function limparPlano(o, agora, prazo, meta) {
   const progs = Array.isArray(o?.programas) ? o.programas : []
   const meses = Math.max(1, Math.round((prazo - agora) / (30 * DIA)))
   const out = []
@@ -37,8 +52,11 @@ function limparPlano(o, agora, prazo) {
       const ini = Math.min(meses - 1, Math.max(0, Math.round(Number(j?.mes_inicio) || 0)))
       const fim = Math.min(meses, Math.max(ini + 1, Math.round(Number(j?.mes_fim) || meses)))
       const orc = Number(j?.orcamento_reais)
+      // a obra da meta é o primeiro projeto; nas outras metas, só o que for construção ou reforma de verdade (dono 24/12 9h55)
+      const obra = ehObra(meta) ? !out.length && !projetos.length : j?.obra === true
       projetos.push({
-        titulo, responsavel: linha(j?.responsavel, 60), por_que: linha(j?.por_que, 200),
+        titulo: obra && ehObra(meta) ? linha(meta.nome, 90) : titulo, formato: obra ? 'obra' : 'monitoramento',
+        responsavel: linha(j?.responsavel, 60), por_que: linha(j?.por_que, 200),
         inicio: agora + ini * 30 * DIA, fim: Math.min(prazo, agora + fim * 30 * DIA),
         ...(Number.isFinite(orc) && orc > 0 ? { orcamento: Math.round(orc) } : {}), cartoes,
       })
@@ -48,7 +66,7 @@ function limparPlano(o, agora, prazo) {
   return out.length ? { programas: out } : null
 }
 
-function montarPrompt(objetivo, prazo, secretaria, contexto) {
+function montarPrompt(objetivo, prazo, secretaria, contexto, meta) {
   const dataBr = (t) => new Date(t).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio' })
   return [
     'Você é o planejamento da gestão pública brasileira (prefeitura ou governo). Monte o plano para cumprir o objetivo abaixo.',
@@ -59,12 +77,14 @@ function montarPrompt(objetivo, prazo, secretaria, contexto) {
     '- mes_inicio e mes_fim contam meses a partir de hoje (0 = este mês) e terminam até o prazo do objetivo.',
     '- orcamento_reais só quando houver base razoável; se não souber, deixe 0. Não invente números do lugar.',
     '- por_que: uma frase dizendo como o projeto ajuda o objetivo.',
-    'Responda só com JSON: {"programas":[{"nome":"...","projetos":[{"titulo":"...","responsavel":"...","por_que":"...","mes_inicio":0,"mes_fim":3,"orcamento_reais":0,"fases":[{"titulo":"...","etapas":["..."]}]}]}]}',
+    '- obra: true só quando o projeto é construir, reformar ou ampliar alguma coisa; nos outros, false.',
+    'Responda só com JSON: {"programas":[{"nome":"...","projetos":[{"titulo":"...","obra":false,"responsavel":"...","por_que":"...","mes_inicio":0,"mes_fim":3,"orcamento_reais":0,"fases":[{"titulo":"...","etapas":["..."]}]}]}]}',
     '',
     `Secretaria: ${linha(secretaria, 120)}`,
     `Objetivo: ${linha(objetivo, 300)}`,
+    ...sobreAMeta(meta),
     `Prazo do objetivo: ${dataBr(prazo)} (hoje é ${dataBr(Date.now())})`,
-    contexto ? `O que a secretaria já acompanha (não repita): ${linha(contexto, 1200)}` : '',
+    contexto ? `${ehObra(meta) ? 'Outros trabalhos da secretaria, só para não repetir (não têm relação com esta obra)' : 'O que a secretaria já acompanha (não repita)'}: ${linha(contexto, 1200)}` : '',
   ].filter(Boolean).join('\n')
 }
 
@@ -85,11 +105,13 @@ async function montarPlano({ u, inst, org, corpo, comLimite, lerJson }) {
   if (antes && antes.estado === 'montando' && agora - (antes.em || 0) < 90e3) return { pid, estado: 'montando' }
   await ref.update({ objetivo, prazo, por: antes?.por || u.uid, em: agora, estado: 'montando', erro: null })
   try {
+    // a meta já guardada (dado público, número ou obra) vai inteira: a sugestão é para ela
+    const meta = idOk(antes?.para) ? (await base.child(`planos/${antes.para}/meta`).get()).val() : antes?.meta || null
     const nome = (await base.child('config/nome').get()).val() || org
     const itens = (await base.child('itens').orderByChild('criado_em').limitToLast(40).get()).val() || {}
     const contexto = Object.values(itens).filter((i) => i && i.status !== 'cancelado' && i.formato !== 'simples').map((i) => i.titulo).slice(0, 20).join('; ')
-    const { texto, modelo } = await comLimite(inst, montarPrompt(objetivo, prazo, nome, contexto), 3500, true, { org, parte: 'analise' })
-    const proposta = limparPlano(lerJson(texto), agora, prazo)
+    const { texto, modelo } = await comLimite(inst, montarPrompt(objetivo, prazo, nome, contexto, meta), 3500, true, { org, parte: 'analise' })
+    const proposta = limparPlano(lerJson(texto), agora, prazo, meta)
     if (!proposta) throw Object.assign(new Error('O plano veio incompleto. Tente de novo.'), { codigo: 502 })
     await ref.update({ estado: 'proposta', proposta, modelo: modelo || null, em: Date.now() })
     return { pid, estado: 'proposta' }

@@ -49,3 +49,6 @@ html[data-ap="cockpit"]:not([data-tema-banco]) .dp-folha.guarda { --janela:#0b1a
 @media (min-width:761px) and (max-width:1580px) { .dp-toda .dp-cab .ld-b-hoje span { display:none } .dp-tela.dp-toda .dp-cab .dp-bt.ld-b-hoje { width:40px; padding:0; justify-content:center } }
 .dp-tela.em-cena .dp-cab-unica b { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden } .em-cena .dp-cab-unica b .aj-b { vertical-align:middle; margin-left:8px !important }
 @media (prefers-reduced-motion:reduce) { .cd-n, .cd-b strong, .cd-dentes, .dp-folha.guarda { transition:none } .cd-mais, .cd-ponto, .cd-n.cd-novo, .dp-folha-veu { animation:none } }
+/* número ruim com a cor de ruim, e não branco (dono 24/12 9h20); o que só informa fica na cor do texto */
+.cd-n.cd-ruim .cd-b strong { color:var(--r) } .cd-n.cd-atencao .cd-b strong { color:var(--y) } .cd-n.cd-bom .cd-b strong { color:var(--g) }
+.cd .cd-alertas { border-color:var(--r); color:var(--r) } .cd-alertas-j .ar-card { background:none !important; border:0 !important; box-shadow:none !important; padding:0 !important; max-height:62vh; overflow:auto } .cd-alertas-j .ar-faixa { margin-bottom:10px }

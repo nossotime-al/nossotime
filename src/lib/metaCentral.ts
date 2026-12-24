@@ -112,8 +112,10 @@ const estadoDe = (chega: number, prazo: number): Estado => { const d = (chega - 
 /* ------------------------------------------------------------------ frases do alto */
 const POR_EXTENSO = ['Nenhuma', 'Uma', 'Duas', 'Três', 'Quatro', 'Cinco', 'Seis', 'Sete', 'Oito', 'Nove', 'Dez']
 const ext = (n: number) => POR_EXTENSO[n] ?? String(n)
-export function fraseMetas(l: Pick<LeituraMeta, 'e' | 'chega' | 'alcancada'>[]): string {
+export function fraseMetas(l: (Pick<LeituraMeta, 'e' | 'chega' | 'alcancada'> & { de?: LeituraMeta['de'] })[]): string {
   if (!l.length) return 'Qual é a primeira meta?'
+  // só obras: a frase fala de obra (dono 24/12 9h55)
+  if (l.every((x) => x.de === 'obra')) return fraseMetas(l.map((x) => ({ ...x, de: undefined }))).replace(/metas/g, 'obras').replace(/meta/g, 'obra').replace(/chegam no prazo/g, 'ficam prontas no prazo').replace(/chega no prazo/g, 'fica pronta no prazo')
   const nao = l.filter((x) => x.e !== 'bom' && x.chega != null).length, sem = l.filter((x) => x.chega == null).length, sim = l.length - nao - sem
   if (sem === l.length) return `${ext(sem)} ${sem === 1 ? 'meta começa' : 'metas começam'} agora.`
   if (!nao) return sim === 1 && !sem ? 'A meta chega no prazo.' : `${ext(sim)} ${sim === 1 ? 'meta chega' : 'metas chegam'} no prazo.`
@@ -124,6 +126,7 @@ export function fraseChegada(m: LeituraMeta): string {
   if (m.alcancada) return m.de === 'obra' || m.de === 'projetos' ? 'Está pronta.' : 'A meta foi alcançada.'
   if (m.chega == null) return m.projetos ? 'Ainda é cedo para dizer quando chega.' : 'Esta meta ainda não tem quem cuide dela.'
   if (m.chega - m.prazo > 5 * 365 * DIA) return 'No ritmo de hoje, a meta não chega.'
+  if (m.de === 'obra') return m.e === 'bom' ? `A obra fica pronta em ${mesAno(m.chega)}.` : `A obra só fica pronta em ${mesAno(m.chega)}.`
   return m.e === 'bom' ? `A meta chega em ${mesAno(m.chega)}.` : `A meta só chega em ${mesAno(m.chega)}.`
 }
 /** A simulação: os projetos escolhidos voltam ao ritmo combinado e a data da meta se refaz. */

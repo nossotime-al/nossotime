@@ -26,3 +26,7 @@ button.pal-amplia { position:absolute; z-index:9; right:12px; top:12px; width:32
 
 .ini-paginas { display:flex; border-radius:13px; background:color-mix(in srgb, var(--fundo) 72%, transparent); box-shadow:inset 0 0 0 1.5px var(--ini-borda); padding:calc(var(--u) * 4px) }
 .ini .ini-paginas button { min-width:calc(var(--u) * 38px); height:calc(var(--u) * 38px); text-align:center; border-radius:10px; font-weight:650; font-size:calc(var(--u) * 15.5px) } .ini .ini-paginas button:hover { background:color-mix(in srgb, var(--texto) 12%, transparent) } .ini .ini-paginas button.on { background:var(--texto); color:var(--fundo) }
+/* cor, página, ordem e tirar: o botão de cada bloco em cena */
+button.pal-arruma { position:absolute; z-index:10; right:12px; top:12px; width:32px; height:32px; min-height:0; display:grid; place-items:center; padding:0; margin:0; border:0; border-radius:9px; background:none; box-shadow:none; color:inherit; opacity:.7 } button.pal-arruma.dois { right:48px } button.pal-arruma:is(:hover, :focus-visible) { opacity:1; background:color-mix(in srgb, currentColor 14%, transparent) }
+button.pal-arruma > i { width:18px; height:18px; border-radius:50%; background:conic-gradient(var(--alerta), var(--ouro), var(--ok), var(--acento), var(--alerta)); box-shadow:0 0 0 2px var(--texto) }
+.mesa .mesa-col.pal-blocos > .peca.pal-peca:has(> .pal-arruma) { --ctl:38px !important } .mesa .mesa-col.pal-blocos > .peca.pal-peca:has(> .pal-arruma.dois) { --ctl:74px !important }

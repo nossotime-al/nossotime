@@ -27,3 +27,9 @@ html:root[data-ap] .ini.av[data-df] { --ini-1:color-mix(in srgb, var(--df-bg2) 9
 /* Manchete: uma coisa só, enorme, no meio */
 .av-manchete .av-q { justify-items:center; text-align:center } .av.av-manchete .av-q .av-valor { font-size:190px } .av.av-manchete .av-q h1 { font-size:74px; letter-spacing:-.04em } .av.av-manchete .av-q h1.longo { font-size:48px } .av.av-manchete .av-q.com-valor h1 { font-size:38px } .av-manchete .av-itens li { justify-items:center } .av-manchete .av-perg { border-left:0; padding:0 }
 @media (prefers-reduced-motion:reduce) { .av-caixa, .av button.av-parada { transition:none !important } .av-entra, .av button.av-parada { animation:none !important } }
+
+/* Análise do time e Reunião com os técnicos em cena: a página inteira fica guardada fora da tela, para o Relatório sair completo */
+.ai-veu.cheia.ai-fora { left:-20000px; right:auto; width:1280px; height:900px; visibility:visible; pointer-events:none } .av-cmd.av-cmd { margin-top:8px; justify-self:start } .av-erro { position:absolute; z-index:6; top:calc(var(--u) * 76px); right:calc(var(--u) * 32px); color:var(--r); font-weight:650 }
+.av-mais { display:flex; flex-wrap:wrap; gap:10px } .av-hist { display:grid; gap:8px; max-height:38vh; overflow:auto } .ini-janela .av-hist button { display:grid; gap:2px; text-align:left; padding:12px 14px; border:0; border-radius:12px; background:color-mix(in srgb, var(--texto) 7%, transparent); color:inherit; font:inherit; font-size:15px; cursor:pointer } .ini-janela .av-hist button.on { box-shadow:inset 0 0 0 2px var(--acento) }
+/* número ou situação ruim nunca fica branco (dono 24/12 9h20) */
+.av .av-q.av-c-ruim .av-valor, .av .av-itens li.av-c-ruim > b { color:var(--r) } .av .av-q.av-c-atencao .av-valor, .av .av-itens li.av-c-atencao > b { color:var(--y) } .av .av-q.av-c-bom .av-valor, .av .av-itens li.av-c-bom > b { color:var(--g) }
