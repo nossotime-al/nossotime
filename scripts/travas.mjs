@@ -2758,7 +2758,7 @@ trava('Tela cheia: a barra das páginas fica no topo; o lugar vazio de soltar bl
   const ld = ler('src/telas/LeituraDado.tsx'), dt = ler('src/telas/DadosTela.tsx')
   trava('Número ruim: a regra vale na página do dado, na cena e em "Qual é a sua meta"', /foraDaGestao\(/.test(ld) && /tomDoNumero\(/.test(ld) && /tomDaTela\(n, x\)/.test(dt) && /foraDaGestao\(/.test(dt) && /data-gestao=\{lugar\?\.tipo\}/.test(dt) && /tomDoNumero\(/.test(ler('src/telas/Plano.tsx')) && /html:root \[data-cor=ruim\] \{ color: var\(--alerta\)/.test(ler('src/telas/leitura-dado.css')))
   const pl = ler('src/telas/Plano.tsx')
-  trava('Qual é a sua meta: mostra "Precisa de você hoje" e, vindo de um dado, já começa com ele', /Precisa de você hoje/.test(pl) && /useResumo\(\)/.test(pl) && /doDado/.test(pl))
+  trava('Qual é a sua meta: mostra "Precisa de você hoje" e, vindo de um dado, já começa com ele', /Precisa de você hoje/.test(pl) && /useResumo\(area\)/.test(pl) && /doDado/.test(pl))
 }
 
 // dono 24/12 9h55: "o cartão tem que entender que já é uma obra", sem "Pôr uma obra" de novo, e "as sugestões têm que entender a obra que você pediu".
