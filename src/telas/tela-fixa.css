@@ -66,7 +66,8 @@ html .app .conteudo.conteudo-cheio:has(.ca-fixa) { padding-bottom: 0; overflow: 
 .ca-fixa .ca-acomp { display: block } .ca-fixa .ca-acomp > :is(.ca-acomp-cab, section) { margin-bottom: 8px } .ca-fixa .ca-acomp-g { display: block; margin: 0 -7px }
 .ca-fixa .ca-acomp-g .ca-cart { display: inline-flex; vertical-align: top; width: calc(25% - 14px); margin: 0 7px 14px; box-sizing: border-box }
 .pg:is([data-nivel='1'], [data-nivel='2']) .ca-mais { display: none }
-.pg[data-nivel='2'] .ca-cart-b { padding: 9px 13px; gap: 4px } .pg[data-nivel='2'] .ca-cart { margin-bottom: 9px } .pg[data-nivel='2'] .ca-cart-v strong { font-size: 19px }
+.pg[data-nivel='2'] .ca-cart-b { padding: 9px 13px; gap: 4px } .pg[data-nivel='2'] .ca-cart { margin-bottom: 9px } .pg[data-nivel='2'] .ca-cart-v strong { font-size: 30px }
+.pg[data-nivel='2'] .ca-cart-v .ca-fio { height: 34px }
 /* escolher mais: dentro da margem */
 .ca-fixa .ca-acomp > .ca-mais { width: calc(100% - 14px); margin: 6px 7px 0 }
 

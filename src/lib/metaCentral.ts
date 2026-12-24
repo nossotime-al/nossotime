@@ -82,6 +82,7 @@ export type LeituraMeta = {
   /** de onde vem o número */ de: OrigemMeta | 'projetos'; fonte: string
   /** a conta da chegada saiu dos projetos ou do próprio número */ pelo: 'projetos' | 'numero' | null
   parou?: boolean; projetos: number
+  /** quanto do caminho até a meta já andou, em %; abaixo de zero, voltou para trás */ rumo: number | null
 }
 export function lerMeta(p: Plano, ps: ProjetoG[], numeros: Numero[], publicas: Record<string, MetaPublica> | null | undefined, agora = Date.now()): LeituraMeta {
   const m = p.meta, kPub = p.indicador ?? (m?.de === 'publico' ? m.k : undefined), n = numeros.find((x) => x.id === (kPub ?? (m?.de === 'app' ? m.k : undefined)))
@@ -94,7 +95,7 @@ export function lerMeta(p: Plano, ps: ProjetoG[], numeros: Numero[], publicas: R
   if (!temNumero) {
     // obra, ou objetivo antigo sem número: o que anda é o trabalho dos projetos
     const chega = pelosProjetos, pronta = ps.length > 0 && feito >= 100, ini = ps.length ? Math.min(...ps.map((x) => x.ini)) : p.em
-    return { ...base, desde: ini, hoje: `${feito}%`, alvo: `pronto até ${mesCurto(p.prazo)}`, de: m?.de ?? 'projetos', fonte: 'Etapas dos projetos', pelo: ps.length ? 'projetos' : null, alcancada: pronta,
+    return { ...base, desde: ini, hoje: `${feito}%`, alvo: `pronto até ${mesCurto(p.prazo)}`, de: m?.de ?? 'projetos', fonte: 'Etapas dos projetos', pelo: ps.length ? 'projetos' : null, alcancada: pronta, rumo: ps.length ? feito : null,
       chega: pronta ? agora : chega, quando: pronta ? 'pronta' : chega == null ? 'ainda sem projetos' : distancia(chega, p.prazo), e: pronta ? 'bom' : chega == null ? 'reg' : estadoDe(chega, p.prazo) }
   }
   const t = temNumero, atual = t.atual, desce = t.meta < t.base || (t.meta === t.base && t.sentido === 'descer')
@@ -104,6 +105,7 @@ export function lerMeta(p: Plano, ps: ProjetoG[], numeros: Numero[], publicas: R
   const chega = alcancada ? agora : pelosProjetos ?? peloNumero
   const vencida = !alcancada && p.prazo < agora
   return { ...base, desde: t.desde, hoje: atual == null ? 'sem dado' : mostrar(t, atual), alvo: `meta ${mostrar(t, t.meta)}`, de: m?.de ?? 'publico', fonte: m?.de === 'mao' ? 'Informado por você' : n?.fonte ?? 'Dado público', pelo: pelosProjetos != null ? 'projetos' : peloNumero != null ? 'numero' : null,
+    rumo: atual == null || t.meta === t.base ? null : ((atual - t.base) / (t.meta - t.base)) * 100,
     alcancada, chega, quando: alcancada ? 'alcançada' : vencida ? 'o prazo passou' : chega == null ? (passou > 30 * DIA ? 'ainda não andou' : 'começou agora') : distancia(chega, p.prazo), parou: !alcancada && andou <= 0 && passou > 30 * DIA,
     e: alcancada ? 'bom' : vencida ? 'pes' : chega == null ? 'reg' : estadoDe(chega, p.prazo) }
 }

@@ -1,14 +1,19 @@
 /*
  * Central, aba Acompanho (dono 23/12, Modelo A). Tudo o que a pessoa mandou "Colocar na central" aparece aqui: dado público,
  * comando ou monitoramento, reunião, achado do pente-fino e cartão do painel. O que mudou vem primeiro e pisca até o Ciente;
- * depois os fixados; depois o resto, do pior para o melhor. Tocar abre o histórico completo (src/telas/Central.tsx).
+ * depois os fixados; depois o resto, do pior para o melhor. No alto, as metas da pessoa, que entram sozinhas (dono 24/12 10h30): o que
+ * melhorou, o que piorou e o que vai atrasar. O que ela só vigia fica embaixo, e cada cartão pode virar meta. Tocar abre o histórico completo (src/telas/Central.tsx).
  */
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Icone } from '../icones'
 import { useMeuPainel } from '../lib/meuPainel'
 import { monitorado, type Item, type Membro, type Reuniao } from '../lib/modelo'
 import { alternarFixado, darCiente, mudouDesdeVisto, NOME_ESTADO, NOME_TIPO, ordemCentral, textoValor, tirarDaCentral, type CartaoCentral, type Estado, type TipoCentral } from '../lib/central'
 import type { Indicador } from './Metas'
+import { cienteDaMeta, fraseMudou, guardarPrimeiraFoto, mudouMeta, ordenarNoAcompanho, sentidoMeta, situacaoMeta, type MetaVista } from '../lib/metaVista'
+import type { LeituraMeta } from '../lib/metaCentral'
+import type { MetaNaTela } from './CentralMetas'
+import type { PreMeta } from './LevarParaCentral'
 import { Colocar, Historico, LeitorTela } from './Central'
 import { pedirSenha } from './PedirSenha'
 import { Paginas, PorCima } from './TelaFixa'
@@ -25,14 +30,20 @@ const irCartao = (id: string | null) => { location.hash = '#painel/central/acomp
 /** Projeto e obra já estão na aba Gestão: não aparecem de novo aqui (dono 23/12). O histórico deles continua guardado. */
 export const projetoNaCentral = (c: CartaoCentral, itens: Item[]) => { const i = c.tipo === 'item' ? itens.find((x) => x.id === c.ref) : undefined; return Boolean(i && monitorado(i)) }
 
-export function CentralAcompanho({ aberto, itens, reunioes, ind, ir, podeMetas, quem, escolhendo: add, setEscolhendo: setAdd }: { eu: Membro; aberto?: string; itens: Item[]; reunioes: Reuniao[]; ind: Indicador[]; ir: (h: string) => void; podeMetas: boolean; quem: string
+export function CentralAcompanho({ metas, abrirMeta, aberto, itens, reunioes, ind, ir, podeMetas, quem, escolhendo: add, setEscolhendo: setAdd }: { /** as metas da pessoa, com a leitura de hoje */ metas: MetaNaTela[]; abrirMeta: (id: string) => void; eu: Membro; aberto?: string; itens: Item[]; reunioes: Reuniao[]; ind: Indicador[]; ir: (h: string) => void; podeMetas: boolean; quem: string
   /** a janela de escolher abre daqui e do botão "Acompanhar algo" do alto da Central */
   escolhendo: boolean; setEscolhendo: (v: boolean) => void
 }) {
-  const central = useMeuPainel().central ?? {}, { cena, verTudo, volta } = useCenaDaAba()
-  const [filtro, setFiltro] = useState<TipoCentral | 'todos'>('todos')
+  const meu = useMeuPainel(), central = meu.central ?? {}, vistas = meu.metasVistas, { cena, verTudo, volta } = useCenaDaAba()
+  const [filtro, setFiltro] = useState<TipoCentral | 'todos' | 'metas'>('todos')
   const todos = Object.values(central).filter((x) => !projetoNaCentral(x, itens))
+  const minhas = ordenarNoAcompanho(metas, vistas), assina = metas.map(({ m }) => m.id + m.hoje + m.e).join()
+  // espera os números assentarem antes da primeira foto, para a leitura que ainda está chegando não parecer mudança
+  useEffect(() => { const t = setTimeout(() => guardarPrimeiraFoto(metas.map((x) => x.m), vistas), 4000); return () => clearTimeout(t) }, [assina, vistas]) // eslint-disable-line react-hooks/exhaustive-deps
+  const virar = (x: CartaoCentral) => { const ja = metaDoCartao(x, metas); if (ja) return abrirMeta(ja); try { sessionStorage.setItem('pre_meta', JSON.stringify(preDoCartao(x))) } catch { /* sem sessão: a tela abre vazia */ } ir('#painel/central/nova') }
   const c = aberto ? central[aberto] : undefined
+  // o filtro "Suas metas" é só da cena: na lista de cartões elas já têm o lugar delas
+  if (!cena && filtro === 'metas') setFiltro('todos')
   if (c) return <Paginas niveis={2} nome="Páginas do histórico"><Historico c={c} ind={ind.find((i) => i.id === c.ref)} item={itens.find((i) => i.id === c.ref)} reuniao={reunioes.find((r) => r.id === c.ref)} quem={quem} voltar={() => irCartao(null)} ir={ir} podeMetas={podeMetas} /></Paginas>
   const tipos = (Object.keys(PLURAL) as TipoCentral[]).filter((t) => todos.some((x) => x.tipo === t))
   const lista = todos.filter((x) => filtro === 'todos' || x.tipo === filtro)
@@ -40,15 +51,19 @@ export function CentralAcompanho({ aberto, itens, reunioes, ind, ir, podeMetas, 
   const mudaram = lista.filter(mudouDesdeVisto).sort(ordemCentral)
   const fixos = lista.filter((x) => x.fixado && !mudouDesdeVisto(x)).sort(ordemCentral)
   const resto = lista.filter((x) => !x.fixado && !mudouDesdeVisto(x)).sort((a, b) => PESO[est(a)] - PESO[est(b)] || ordemCentral(a, b))
-  const grupos = [{ t: 'Mudou agora', l: mudaram }, { t: 'Fixados', l: fixos }, { t: mudaram.length || fixos.length ? 'O resto que acompanho' : 'O que acompanho', l: resto }].filter((g) => g.l.length)
-  if (cena && todos.length) return <>
-    <CenaDaCentral vista={cena} chave={'acompanho|' + filtro} agir={(i) => irCartao(i.k)} vazio="Nada deste tipo agora."
-      itens={grupos.flatMap((g) => g.l).map((x): ItemCena => { const mudou = mudouDesdeVisto(x), txt = x.ultimo?.txt ?? 'Sem leitura', serie = (x.pontos ?? []).map((p) => ({ t: new Date(p.em).toISOString().slice(0, 7), v: p.v })).filter((p, i, l) => l[i + 1]?.t !== p.t)
+  const grupos = [{ t: 'Mudou agora', l: mudaram }, { t: 'Fixados', l: fixos }, { t: metas.length ? 'O que eu só vigio' : mudaram.length || fixos.length ? 'O resto que acompanho' : 'O que acompanho', l: resto }].filter((g) => g.l.length)
+  if (cena && (todos.length || minhas.length)) return <>
+    <CenaDaCentral vista={cena} chave={'acompanho|' + filtro} agir={(i) => (i.k.startsWith('m:') ? abrirMeta(i.k.slice(2)) : irCartao(i.k))} vazio="Nada deste tipo agora."
+      itens={[...(filtro === 'todos' || filtro === 'metas' ? minhas : []).map(({ m }): ItemCena => { const v = vistas?.[m.id], mudou = mudouMeta(m, v), s = mudou ? sentidoMeta(m, v!) : 0
+        return { k: 'm:' + m.id, nome: m.titulo, valor: m.hoje, tom: tomDoEstado(m.e), seta: '', acao: 'Entrar na meta', detalhe: `${mudou ? fraseMudou(m, v!) : `Sua ${m.de === 'obra' ? 'obra' : 'meta'}`}. ${situacaoMeta(m)}`,
+          lido: { u: 'n', prev: {}, frase: `${mudou ? fraseMudou(m, v!) + '. ' : ''}${m.alvo.charAt(0).toUpperCase() + m.alvo.slice(1)}. ${situacaoMeta(m)}.${s < 0 ? ' Pede a sua atenção.' : ''}` } } }), ...grupos.flatMap((g) => g.l).map((x): ItemCena => { const mudou = mudouDesdeVisto(x), txt = x.ultimo?.txt ?? 'Sem leitura', serie = (x.pontos ?? []).map((p) => ({ t: new Date(p.em).toISOString().slice(0, 7), v: p.v })).filter((p, i, l) => l[i + 1]?.t !== p.t)
         return { k: x.id, nome: x.nome, valor: txt, tom: x.ultimo ? tomDoEstado(est(x)) : '', seta: '', acao: 'Ver o histórico', detalhe: mudou ? `Mudou. Era ${x.visto?.txt}` : `${NOME_TIPO[x.tipo]}. ${x.ultimo ? NOME_ESTADO[est(x)] : x.origem}`,
-          lido: { u: x.u ?? 'n', casas: x.casas, prev: {}, frase: `${mudou ? `Mudou em ${dataHora(x.ultimo!.em)}. Era ${x.visto?.txt}. ` : ''}${x.origem || NOME_TIPO[x.tipo]}.`, ...(serie.length > 1 ? { serie } : {}) } } })}
-      extra={(i) => { const x = central[i.k]; return x && <>{mudouDesdeVisto(x) && <button type="button" className="ini-bt" onClick={() => darCiente(x.id, quem)}>Ciente</button>}
-        <button type="button" className="ini-bt" aria-pressed={Boolean(x.fixado)} onClick={() => alternarFixado(x.id, quem)}><Icone n="fixar" t={17} />{x.fixado ? 'Tirar do alto' : 'Fixar no alto'}</button><button type="button" className="ini-bt" onClick={() => void tirarCartao(x)}><Icone n="lixo" t={17} />Deixar de acompanhar</button></> }}>
-      {tipos.length > 1 && (['todos', ...tipos] as const).map((t) => <button key={t} type="button" className={filtro === t ? 'on' : ''} aria-pressed={filtro === t} onClick={() => setFiltro(t)}>{t === 'todos' ? 'Tudo' : PLURAL[t]} ({t === 'todos' ? todos.length : todos.filter((x) => x.tipo === t).length})</button>)}
+          lido: { u: x.u ?? 'n', casas: x.casas, prev: {}, frase: `${mudou ? `Mudou em ${dataHora(x.ultimo!.em)}. Era ${x.visto?.txt}. ` : ''}${x.origem || NOME_TIPO[x.tipo]}.`, ...(serie.length > 1 ? { serie } : {}) } } })]}
+      extra={(i) => { const mt = i.k.startsWith('m:') ? minhas.find(({ m }) => 'm:' + m.id === i.k)?.m : undefined; if (mt) return mudouMeta(mt, vistas?.[mt.id]) ? <button type="button" className="ini-bt" onClick={() => cienteDaMeta(mt)}>Ciente</button> : null
+        const x = central[i.k]; return x && <>{mudouDesdeVisto(x) && <button type="button" className="ini-bt" onClick={() => darCiente(x.id, quem)}>Ciente</button>}
+        <button type="button" className="ini-bt" onClick={() => virar(x)}><Icone n="alvo" t={17} />{metaDoCartao(x, metas) ? 'Ver a meta' : 'Virar meta'}</button><button type="button" className="ini-bt" aria-pressed={Boolean(x.fixado)} onClick={() => alternarFixado(x.id, quem)}><Icone n="fixar" t={17} />{x.fixado ? 'Tirar do alto' : 'Fixar no alto'}</button><button type="button" className="ini-bt" onClick={() => void tirarCartao(x)}><Icone n="lixo" t={17} />Deixar de acompanhar</button></> }}>
+      {minhas.length > 0 && todos.length > 0 && <button type="button" className={filtro === 'metas' ? 'on' : ''} aria-pressed={filtro === 'metas'} onClick={() => setFiltro(filtro === 'metas' ? 'todos' : 'metas')}>Suas metas ({minhas.length})</button>}
+      {(tipos.length > 1 || (minhas.length > 0 && todos.length > 0)) && (['todos', ...tipos] as const).map((t) => <button key={t} type="button" className={filtro === t ? 'on' : ''} aria-pressed={filtro === t} onClick={() => setFiltro(t)}>{t === 'todos' ? 'Tudo' : PLURAL[t]} ({t === 'todos' ? todos.length + minhas.length : todos.filter((x) => x.tipo === t).length})</button>)}
       <button type="button" onClick={verTudo}>Ver todos os cartões</button>
     </CenaDaCentral>
     {todos.filter((x) => x.tipo === 'tela').map((x) => <LeitorTela key={x.id} c={x} />)}
@@ -56,14 +71,15 @@ export function CentralAcompanho({ aberto, itens, reunioes, ind, ir, podeMetas, 
   </>
   return (
     <>{volta}<Paginas niveis={2} ver={mudaram[0]?.id} nome="Páginas do que acompanho"><div className="ca-acomp">
-      <div className="ca-acomp-cab">
+      {minhas.length > 0 && <section aria-label="Suas metas"><h2 className="ca-acomp-t">Suas metas <span>{minhas.length}</span></h2><div className="ca-acomp-g">{minhas.map(({ m }) => <CartaoMeta key={m.id} m={m} v={vistas?.[m.id]} abrir={() => abrirMeta(m.id)} />)}</div></section>}
+      {(todos.length > 0 || !minhas.length) && <div className="ca-acomp-cab">
         <div className="ca-vistas" role="tablist" aria-label="Filtrar">
           {todos.length > 0 && (['todos', ...tipos] as const).map((t) => <button key={t} type="button" role="tab" aria-selected={filtro === t} className={filtro === t ? 'on' : ''} onClick={() => setFiltro(t)}>{t === 'todos' ? 'Tudo' : PLURAL[t]} {t === 'todos' ? todos.length : todos.filter((x) => x.tipo === t).length}</button>)}
         </div>
-      </div>
-      {!todos.length && <section className="gs-card gs-vazio-c"><Icone n="olho" t={30} /><b>Escolha o que você quer acompanhar de perto</b><span className="gs-mut">Pode ser um dado público, um comando ou uma reunião. Quando mudar, o cartão pisca aqui até você dar ciente, e tudo o que aconteceu fica guardado.</span><button type="button" className="gs-prim" onClick={() => setAdd(true)}>Escolher o primeiro</button></section>}
+      </div>}
+      {!todos.length && <section className="gs-card gs-vazio-c"><Icone n="olho" t={30} /><b>{minhas.length ? 'Escolha o que mais você quer vigiar' : 'Escolha o que você quer acompanhar de perto'}</b><span className="gs-mut">Pode ser um dado público, um comando ou uma reunião. Quando mudar, o cartão pisca aqui até você dar ciente, e tudo o que aconteceu fica guardado.</span><button type="button" className="gs-prim" onClick={() => setAdd(true)}>Escolher o primeiro</button></section>}
       {todos.length > 0 && !lista.length && <p className="gs-mut gs-vazio">Nada deste tipo agora.</p>}
-      {grupos.map((g) => <section key={g.t} aria-label={g.t}><h2 className="ca-acomp-t">{g.t} <span>{g.l.length}</span></h2><div className="ca-acomp-g">{g.l.map((x) => <Cartao key={x.id} c={x} quem={quem} />)}</div></section>)}
+      {grupos.map((g) => <section key={g.t} aria-label={g.t}><h2 className="ca-acomp-t">{g.t} <span>{g.l.length}</span></h2><div className="ca-acomp-g">{g.l.map((x) => <Cartao key={x.id} c={x} quem={quem} virar={() => virar(x)} jaMeta={Boolean(metaDoCartao(x, metas))} />)}</div></section>)}
       {todos.filter((x) => x.tipo === 'tela').map((x) => <LeitorTela key={x.id} c={x} />)}
       </div></Paginas>
       {add && <PorCima><Colocar fechar={() => setAdd(false)} central={central} ind={ind} itens={itens.filter((i) => !monitorado(i))} reunioes={reunioes} quem={quem} /></PorCima>}
@@ -79,7 +95,26 @@ function Fio({ c }: { c: CartaoCentral }) {
   return <svg className="ca-fio" viewBox="0 0 120 32" preserveAspectRatio="none" aria-hidden="true"><polyline points={ps.map((p, k) => `${(k / (ps.length - 1)) * 118 + 1},${29 - ((p.v - mn) / d) * 26}`).join(' ')} fill="none" stroke="currentColor" strokeWidth={2} vectorEffect="non-scaling-stroke" /></svg>
 }
 const tirarCartao = async (c: CartaoCentral) => { if (await pedirSenha(`Deixar de acompanhar “${c.nome}”. Sai da Central e o histórico dele aqui é apagado.${c.tipo === 'item' ? ' O comando continua.' : c.tipo === 'reuniao' ? ' A reunião continua.' : ''}`)) tirarDaCentral(c.id) }
-function Cartao({ c, quem }: { c: CartaoCentral; quem: string }) {
+/** A meta que já existe para o mesmo número do cartão. */
+const metaDoCartao = (c: CartaoCentral, metas: MetaNaTela[]) => (c.tipo === 'dado' ? metas.find(({ o }) => (o.p.indicador ?? o.p.meta?.k) === c.ref)?.m.id : undefined)
+/** O cartão pronto para a tela "Qual é a sua meta?", já com o número dele. Linha lida só na página do dado não se atualiza sozinha na meta. */
+const preDoCartao = (c: CartaoCentral): PreMeta => ({ ...(c.tipo === 'dado' && !c.ref.startsWith('linha:') ? { k: c.ref } : {}), nome: c.nome, mostra: c.ultimo?.txt, tom: c.ultimo ? tomDoEstado(c.ultimo.e) : '',
+  ...((c.tipo === 'dado' || c.tipo === 'tela') && c.ultimo?.v != null ? { valor: c.ultimo.v, u: c.u === '%' ? '%' as const : '' as const, casas: c.casas ?? (Number.isInteger(c.ultimo.v) ? 0 : 1), sentido: c.sentido } : {}) })
+function CartaoMeta({ m, v, abrir }: { m: LeituraMeta; v?: MetaVista; abrir: () => void }) {
+  const mudou = mudouMeta(m, v), s = mudou ? sentidoMeta(m, v!) : 0, nome = m.de === 'obra' ? 'Sua obra' : 'Sua meta'
+  return (
+    <article className={`ca-cart ca-cart-meta e-${m.e}${mudou ? ' pisca' : ''}`}>
+      <button type="button" className="ca-cart-b" onClick={abrir} aria-label={`${nome}: ${m.titulo}. Hoje ${m.hoje}, ${m.alvo}. ${situacaoMeta(m)}. Entrar`}>
+        <small><Icone n={m.de === 'obra' ? 'obra' : 'alvo'} t={14} />{nome}</small>
+        <b>{m.titulo}</b>
+        <span className="ca-cart-v"><strong>{m.hoje}</strong><small className="ca-cart-alvo">{m.alvo}</small></span>
+        <span className="ca-cart-e"><i />{situacaoMeta(m)}</span>
+      </button>
+      {mudou && <div className={'ca-cart-m' + (s > 0 ? ' subiu' : s < 0 ? ' caiu' : '')}><span>{fraseMudou(m, v!)}</span><button type="button" className="gs-mini" onClick={() => cienteDaMeta(m)}>Ciente</button></div>}
+    </article>
+  )
+}
+function Cartao({ c, quem, virar, jaMeta }: { c: CartaoCentral; quem: string; virar: () => void; jaMeta: boolean }) {
   const mudou = mudouDesdeVisto(c), e = c.ultimo?.e ?? 'reg'
   const tirar = () => tirarCartao(c)
   return (
@@ -93,6 +128,7 @@ function Cartao({ c, quem }: { c: CartaoCentral; quem: string }) {
       <button type="button" className={'ca-pino' + (c.fixado ? ' on' : '')} aria-pressed={Boolean(c.fixado)} aria-label={c.fixado ? `Tirar ${c.nome} do alto` : `Fixar ${c.nome} no alto`} title={c.fixado ? 'Tirar do alto' : 'Fixar no alto'} onClick={() => alternarFixado(c.id, quem)}><Icone n="fixar" t={16} /></button>
       <button type="button" className="ca-pino ca-tirar" aria-label={`Deixar de acompanhar ${c.nome}`} title="Deixar de acompanhar" onClick={() => void tirar()}><Icone n="lixo" t={16} /></button>
       {mudou && <div className="ca-cart-m"><span>Era {c.visto?.txt} · mudou em {dataHora(c.ultimo!.em)}</span><button type="button" className="gs-mini" onClick={() => darCiente(c.id, quem)}>Ciente</button></div>}
+      <button type="button" className="ca-virar" onClick={virar}><Icone n="alvo" t={15} />{jaMeta ? 'Ver a meta' : 'Virar meta'}</button>
     </article>
   )
 }
