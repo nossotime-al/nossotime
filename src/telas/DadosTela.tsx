@@ -149,6 +149,8 @@ const OFICIAIS: Record<string, { titulo: string; sub: string; quando: string }> 
   armas: { titulo: 'Armas registradas, furtadas e apreendidas', sub: 'SINARM, da Polícia Federal', quando: 'toda semana' },
   acidentes: { titulo: 'Acidentes de trânsito por bairro', sub: 'todas as vias, base nacional da Senatran (RENAEST)', quando: 'uma vez por mês' },
   leiseca: { titulo: 'Lei Seca: testes e motoristas flagrados', sub: 'Operação Lei Seca, do Detran Alagoas', quando: 'toda semana' },
+  ouvidoria: { titulo: 'Ouvidoria: o que a população reclama', sub: 'Fala.BR, da Controladoria-Geral da União', quando: 'uma vez por mês' },
+  saudebairro: { titulo: 'Saúde por bairro', sub: 'Análise da situação de saúde, da Secretaria Municipal de Saúde', quando: 'uma vez por ano' },
   bairros: { titulo: 'População por bairro', sub: 'Observatório da Cidade, da Prefeitura', quando: 'toda semana' },
   estruturabairro: { titulo: 'O que tem em cada bairro', sub: 'Observatório da Cidade, da Prefeitura', quando: 'toda semana' },
   pix: { titulo: 'Pix: o dinheiro que gira na cidade', sub: 'Banco Central', quando: 'uma vez por mês' },
@@ -170,6 +172,7 @@ const FONTES = [
   { id: 'denguebairros', nome: 'Dengue por distrito e bairro', icone: 'saude', areas: ['saude'], assunto: 'Saúde' },
   { id: 'samu', nome: 'SAMU e violência (Secretaria de Saúde)', icone: 'saude', areas: ['saude'], assunto: 'Saúde' },
   { id: 'remedios', nome: 'Estoque de remédios da rede pública', icone: 'saude', areas: ['saude'], assunto: 'Saúde' },
+  { id: 'saudebairro', nome: 'Saúde por bairro', icone: 'saude', areas: ['saude'], assunto: 'Saúde' },
   // Educação. Sugestão 25 (dono escolheu a opção A, 15/12): gasto com educação (mínimo dos 25% e Fundeb) e merenda do PNAE
   { id: 'educacao', nome: 'Educação (INEP)', icone: 'escolas', areas: ['educacao'], assunto: 'Educação' },
   { id: 'educmerenda', nome: 'Educação e merenda', icone: 'livro', areas: ['educacao'], assunto: 'Educação' },
@@ -239,6 +242,7 @@ const FONTES = [
   { id: 'sancoes', nome: 'Empresas punidas e impedidas (CGU)', icone: 'cadeado-aberto', assunto: 'Contas e compras' },
   // Mapa da gestão (20/12): ranking de transparência (PNTP)
   { id: 'transparencia', nome: 'Ranking de transparência (PNTP)', icone: 'contas', assunto: 'Contas e compras' },
+  { id: 'ouvidoria', nome: 'Ouvidoria: o que a população reclama', icone: 'equipe', assunto: 'Contas e compras' },
   // Item 2 da varredura (dono aprovou 16/12): obras federais (Obrasgov.br). Todos veem; o secretário só as da área dele.
   { id: 'obras', nome: 'Obras federais', icone: 'contas', assunto: 'Obras e cidade' },
   // Item 7 da varredura (dono aprovou 16/12): chuva e defesa civil (INMET, CEMADEN e reconhecimentos), junto de Obras e cidade.
@@ -407,6 +411,8 @@ export function DadosTela({ fonte, ir, area, nomeOrg, avisos, voltar, sair, pode
     armas: useNo<DadosOficiais>(`${base}/sinarm_armas`),
     acidentes: useNo<DadosOficiais>(`${base}/renaest_acidentes`),
     leiseca: useNo<DadosOficiais>(`${base}/lei_seca`),
+    ouvidoria: useNo<DadosOficiais>(`${base}/ouvidoria_falabr`),
+    saudebairro: useNo<DadosOficiais>(`${base}/saude_bairros`),
     pix: useNo<DadosOficiais>(`${base}/pix_cidade`),
     estruturabairro: useNo<DadosOficiais>(`${base}/bairros_estrutura`),
     socioeducativo: useNo<DadosOficiais>(`${base}/sinase_adolescentes`),

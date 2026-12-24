@@ -145,6 +145,9 @@ teste('Bom ou ruim: número que é bom quando cai inverte a ordem, e empate divi
 })
 teste('Comparação: fonte que falha não apaga a comparação boa e tenta de novo no dia seguinte (Ministério tirou meses do ar, 23/12)', async () => {
   const antes = COMP(), real = global.fetch
+  // 24/12: o Inep também sai do ar aqui. Sem isto o teste baixava o arquivo de verdade e travava quando o site ficava lento.
+  const inep = require('./inep'), doInep = ['indicador', 'ideb', 'rendimento', 'distorcao', 'indicadorTurma'].map((k) => [k, inep[k]])
+  for (const [k] of doInep) inep[k] = async () => { throw new Error('fora do ar') }
   const acs = () => ({ ok: true, json: async () => [{ qtPopulacao: '100', qtCoberturaAcsAb: '50' }] })
   global.fetch = async (u) => { if (/cobertura\/acs/.test(u)) return acs(); if (/cobertura\/aps/.test(u)) return { ok: true, json: async () => [] }; throw new Error('fora do ar') }
   try {
@@ -152,7 +155,7 @@ teste('Comparação: fonte que falha não apaga a comparação boa e tenta de no
     assert.deepEqual(r.numeros.datasus_rx_aps.cobertura, antes.numeros.datasus_rx_aps.cobertura)
     assert.equal(r.numeros.datasus_rx_aps.acs_cobertura.v.c27, 50)
     assert.equal(r.tentar_amanha, true); assert.ok(r.sem_dado.includes('datasus_rx_aps/cobertura'))
-  } finally { global.fetch = real }
+  } finally { global.fetch = real; Object.assign(inep, Object.fromEntries(doInep)) }
 })
 teste('Explicação do toque: sem nada a dizer não existe, e nunca fala em falta de histórico', () => {
   const l = montar('educacao', { educacao_inep: { coletado_em: 1, anos: { ideb: 2025 }, cidade: { ideb: { iniciais: 5.4 } } } })
