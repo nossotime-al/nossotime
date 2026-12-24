@@ -58,7 +58,8 @@ export type NumeroParaCor = { nome: string; valor: string; escrito?: Tom; lido?:
 export function tomDoNumero(n: NumeroParaCor): Tom {
   const { lido } = n, v = primeiro(n.valor), nome = semAcento(n.nome), pct = n.valor.includes('%')
   // sem lado bom nem ruim ("moradores em 50 bairros"), ficar parado não é problema: só informa
-  const doLido = (t?: Curta['tom']) => (t === 'atencao' && !lido?.bom ? '' : cor(t))
+  // de coisa ruim (extrema pobreza, mortes) não há meio-termo: o dono pediu verde, vermelho ou branco
+  const doLido = (t?: Curta['tom']): Tom => (t !== 'atencao' ? cor(t) : !lido?.bom ? '' : v && lido.bom === 'cai' && rumoDoAssunto(n.nome) === 'cai' ? 'ruim' : 'atencao')
   // o número do Brasil inteiro e a legenda do gráfico não são da gestão
   if (/^traco\b/.test(nome) || (/\b(no|do) brasil\b/.test(nome.replace(/\([^)]*\)/g, ' ')) && !/[ªº]/.test(n.nome + n.valor) && !lido)) return ''
   const jaLido = doLido(lido?.situacao) || n.escrito
