@@ -55,7 +55,7 @@ export function CentralRelatorios({ eu, membros, topo, projs, metas, extras, pro
     const fora = document.createElement('div'), copia = folha.current.cloneNode(true) as HTMLElement
     fora.className = 'gs ca gs-folha-fora'; fora.style.cssText = `zoom:${1 / (parseFloat(getComputedStyle(document.documentElement).zoom) || 1)};padding:0;margin:0;max-width:none`
     fora.append(copia); document.body.append(fora)
-    try { return await pdfDaFolha(copia, nome) } finally { fora.remove() }
+    try { return await pdfDaFolha(copia, nome) } finally { document.body.removeChild(fora) }
   }
   const baixarPdf = async () => { setFazendo('pdf'); setErro(''); try { await entregarArquivo(await fazerPdf(), nomeDoPdf(nome), 'application/pdf') } catch (x) { setErro((x as Error).message || 'Não deu para gerar o PDF agora.') } finally { setFazendo(null) } }
   const enviar = async (quem: { id: string; nome: string; org?: string }, texto: string) => {
