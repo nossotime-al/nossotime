@@ -5,7 +5,7 @@
  */
 @media (min-width:700px) {
   html:root[data-estilo=novo][data-estilo] { --suave:color-mix(in srgb, var(--texto) 80%, var(--fundo)) }
-  html[data-estilo=novo] .ini.ini.ini :is(small, .cd-mais p, .ini-cab p) { color:color-mix(in srgb, var(--texto) 86%, var(--fundo)) }
+  html[data-estilo=novo] .ini.ini.ini :is(small:not([class], [style]), .cd-mais p, .ini-cab p) { color:color-mix(in srgb, var(--texto) 86%, var(--fundo)) }
   html[data-estilo=novo] .ini .ini-n { opacity:1 } html[data-estilo=novo] .av-caminho .av-parada:not(.on) { opacity:.92 }
   html[data-estilo=novo] .ini .ini-rot { will-change:auto }
 
