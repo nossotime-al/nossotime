@@ -1563,6 +1563,16 @@ await import('../src/chamada/trava.mjs')
     && /\.topo-acoes \{ flex:none; position:relative; z-index:2 \}/.test(css) && /dataset\.aperto/.test(me))
 }
 
+// Dono 23/12 (foto): "97 a 98" por baixo de "Apresentações". A contagem refaz a conta quando ela ou os botões do lado mudam, e tem
+// degraus até caber em tela de 760 px; nenhum degrau pode ficar sem regra no CSS.
+{
+  const css = ler('src/estilo.css'), me = ler('src/telas/MesaEditavel.tsx'), degraus = Number(me.match(/for \(let d = 0; d <= (\d); d\+\+\) \{ sl\.dataset\.aperto = barra\.dataset\.aperto = String\(d\)/)?.[1])
+  trava('Barra do topo: as páginas nunca ficam por cima dos botões (mede a barra, a contagem e os botões do lado)',
+    /for \(const el of \[barra, sl, sl\.querySelector\('\.livro-nav'\), barra\.querySelector\('\.topo-acoes'\)\]\) if \(el\) ro\.observe\(el\)/.test(me)
+    && degraus >= 5 && [2, 3, 4, 5].every((d) => css.includes(`[data-aperto="${d}"]`)) && /\.topo:is\([^)]*\[data-aperto="5"\]\) \.btn-apres span \{ display:none \}/.test(css)
+    && /\.topo\[data-aperto="5"\] \.marca-topo > span \{ display:none \}/.test(css) && /className="so-desktop btn quieto btn-apres" title="Apresentações salvas"/.test(ler('src/App.tsx')))
+}
+
 // Dono 21/12: Central de monitoramento: cartões de dados públicos, atas e monitoramentos com bom, regular e
 // péssimo; pisca quando muda até o Ciente; Fixar; histórico completo de cada cartão; vigia grava as mudanças com a central fechada.
 {
@@ -2212,8 +2222,8 @@ await import('../src/chamada/trava.mjs')
     && /<div className="pf-caso-acoes">\n\s*<MaisExplicacao [^\n]*\n\s*<div className="pf-caso-grade">\n\s*<AcoesCaso c=\{refItem\(i\)\} \/>\n\s*<button className="pf-btn" onClick=\{\(\) => imprimir\(\)\}>[^\n]*Baixar dossiê<\/button>\n\s*\{quemCentral && <BotaoCentral [^\n]*\n[^\n]*\n\s*\{i\.link && <a [^\n]*Ver na fonte oficial<\/a>\}/.test(dos)
     && ['<AcoesCaso c={refCurva(c)} />', '<AcoesCaso c={refAbs(a)} />', '<AcoesCaso c={refSem(x)} />'].every((t) => pf.includes('<div className="pf-caso-grade">\n        ' + t))
     && /\.pf-caso-grade \{ display: grid; grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/.test(css) && /\.pf-caso-grade \.pf-marca \{ display: contents; \}/.test(css) && /\.pf-caso-grade \.pf-btn \{[^}]*min-width: 0;[^}]*white-space: normal;/.test(css)
-    // caso ao lado da lista na tela grande; por cima no tablet; filtros do Fora da curva e dos Absurdos numa fileira que rola
-    && /@media \(min-width: 1400px\) \{\n  \.pf-tri\.com-gaveta \{ grid-template-columns: minmax\(0, 1fr\) 470px;/.test(css) && /\.pf-cc-filt \{[^}]*flex-wrap: nowrap; overflow-x: auto;/.test(css)
+    // caso ao lado da lista na tela grande; por cima no tablet; filtros do Fora da curva e dos Absurdos quebram de linha, sem rolar nem cortar (dono 24/12: "não está responsivo")
+    && /@media \(min-width: 1400px\) \{\n  \.pf-tri\.com-gaveta \{ grid-template-columns: minmax\(0, 1fr\) 470px;/.test(css) && /\.pf-cc-filt \{[^}]*flex-wrap: wrap;/.test(css) && !/\.pf-cc-filt[^{}]*\{[^}]*(nowrap; overflow|overflow-x|mask-image)/.test(css)
     // celular: o trilho vira a barra de baixo com Capa, Mesa, Fora da curva, Absurdos e "Mais" (Outras fontes, Salvos, Como funciona)
     && /const NA_BARRA: readonly Aba\[\] = \['capa', 'mesa', 'gastos', 'absurdos'\]/.test(pf) && /<nav className="pf-barra-cel"/.test(pag) && /<span className="pf-tr-n">Mais<\/span>/.test(pag)
     && /ABAS\.filter\(\(\[id\]\) => !NA_BARRA\.includes\(id\)\)\.map/.test(pag) && /\.pf-trilho \{ display: none; \}/.test(cel) && /\.pf-barra-cel \{ position: fixed; left: 0; right: 0; bottom: 0;/.test(cel)
