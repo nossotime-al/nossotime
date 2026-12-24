@@ -167,7 +167,7 @@ export function NovoItem({ eu, membros, online, ir, secretarias = [] }: { eu: Me
             const p0 = doCampo(prazo); if (!p0) throw new Error('Defina o prazo.')
             await enviarParaSecretaria(eu, sec, minhaSec, { titulo: titulo.trim(), descricao: descricao.trim() || undefined, nivel, prazo: p0 })
             comandoCriado()
-            ir('#painel'); return
+            ir('#painel'); return // veio do Pente-fino: o "Voltar ao pente-fino" segue na tela
           }
           if (!escolhidos.length) throw new Error('Escolha para quem vai.')
           const p = doCampo(prazo); if (!p) throw new Error('Defina o prazo.')
