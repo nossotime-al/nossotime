@@ -3458,7 +3458,7 @@ teste('pente-fino, portal de Alagoas por São Paulo (dono 21/12): um mês por ve
   ok(vg.leitura.pct === 25 && vg.leitura.pct_dia === 25 && vg.leitura.dias_para_terminar === 3, 'leitura em partes: 3 de 12 meses = 25%, 25% por dia, termina em 3 dias')
   const vg2 = pt.vigia({ ...r, tentado_em: 2, lidos_agora: 3, pagos: Object.fromEntries([...'abcdef'].map((k) => [k, 1])) }, vg)
   ok(vg2.leitura.pct === 50 && vg2.leitura.rodadas.length === 2 && vg2.leitura.dias_para_terminar === 2, 'cada dia soma a sua parte e guarda a data de cada leitura')
-  ok((require('fs').readFileSync(__dirname + '/pente-fino-portal.js', 'utf8').match(/lidosAgora\+\+/g) || []).length === 2, 'Maceió e Estado contam o que cada rodada leu (mesma leitura em partes)')
+  ok((require('fs').readFileSync(__dirname + '/pente-fino-portal.js', 'utf8').match(/lidosAgora\+\+/g) || []).length === 3, 'Maceió e Estado contam o que cada rodada leu (mesma leitura em partes)')
   const tela = require('fs').readFileSync(__dirname + '/../src/telas/PenteFino.tsx', 'utf8')
   ok(tela.includes('textoLeitura(') && tela.includes('role="progressbar"'), 'a página mostra quanto já foi lido, por dia, e quando termina')
   // portal que não responde: erro claro, nada inventado
@@ -4254,7 +4254,7 @@ teste('pente-fino: sinais de coisa errada (dono 23/12): atraso descontado, repet
   ok(tb(naMesa).length === 1 && tb(naMesa)[0].tambem && !tb(naMesa)[0].absurdo && tb([]).length === 1 && !tb([])[0].tambem, 'quem está na Mesa também aparece no Fora da curva, com o aviso (dono 23/12: "só tem 3")')
   // dono 23/12: 13º, abono e precatório do Fundef não são gasto errado; folha que passa de 3 vezes continua no Fora da curva
   const pv = (x) => (cv.gastoPrevisto({ mes: '2025-12', vezes: 2.1, ...x }) || {}).tipo
-  ok(pv({ credor: 'FOLHA DE PAGAMENTO' }) === 'decimo' && pv({ credor: 'INATIVOS E PENSIONI' }) === 'decimo' && pv({ credor: 'FOLHA DE PAGAMENTO', mes: '2026-09' }) === undefined && pv({ credor: 'FOLHA DE PAGAMENTO', vezes: 4 }) === undefined && pv({ credor: 'FUNDEF PRECATORIOS', mes: '2026-05', vezes: 30 }) === 'precatorio' && pv({ credor: 'SECRETARIA DE ESTADO DA EDUCACAO', vezes: 12 }) === 'decimo' && pv({ credor: 'SECRETARIA DE ESTADO DA EDUCACAO', mes: '2026-04', vezes: 12 }) === undefined && pv({ credor: 'ABC OBRAS LTDA' }) === undefined, 'gasto previsto')
+  ok(pv({ credor: 'FOLHA DE PAGAMENTO' }) === 'decimo' && pv({ credor: 'INATIVOS E PENSIONI' }) === 'decimo' && pv({ credor: 'FOLHA DE PAGAMENTO', mes: '2026-09' }) === undefined && pv({ credor: 'FOLHA DE PAGAMENTO', vezes: 4 }) === undefined && pv({ credor: 'FUNDEF PRECATORIOS', mes: '2026-05', vezes: 30 }) === 'precatorio' && pv({ credor: 'SECRETARIA DE ESTADO DA EDUCACAO', vezes: 12 }) === 'decimo' && pv({ credor: 'ESTADO DE ALAGOAS', vezes: 12 }) === 'decimo' && pv({ credor: 'SECRETARIA DE ESTADO DA EDUCACAO', mes: '2026-04', vezes: 12 }) === undefined && pv({ credor: 'ABC OBRAS LTDA' }) === undefined, 'gasto previsto')
   const dz = cv.marcarCalendario([{ regra: 'empresa', credor: 'FOLHA DE PAGAMENTO', orgao: 'EDUCACAO', mes: '2025-12', vezes: 2.2, nivel: 'grave', sinais: [], explica: '' }])[0]
   ok(dz.previsto === 'decimo' && dz.nivel === 'atencao' && dz.regra === 'empresa', 'dezembro com 13º não vira corrida de fim de ano nem grave')
   // dono 23/12 ("mais de 9 mil pagamentos e só tem isso errado?"): o que ficava calado agora aparece, sem virar grave à toa
@@ -4659,6 +4659,20 @@ teste('pente-fino cruzado: regras fixas por empresa e pasta, sem IA; um fato é 
   assert.strictEqual(so('INSTITUTO BETA', { itens: { '2026-01': [[SES, 'INSTITUTO BETA', 'SUBVENCOES SOCIAIS', 'x', 9e6, 1]] } }).nivel, 'atencao', 'convênio não passa pela lista de contratos')
   const uma = F.casosCruzados({ pagos: { '2026-02': { linhas: [l('LIVROS LTDA', 3e6), l('OUTRA LTDA', 30e6)] } }, contratos: [ct('LIVROS LTDA', '4', 9e6), ct('OUTRA LTDA', '1', 900e6)] }, { agora }).casos.find((c) => c.credor === 'LIVROS LTDA')
   assert.deepStrictEqual([uma.nivel, uma.sinais, uma.tipo], ['atencao', ['de_uma_vez'], null], 'milhões de uma vez só: de olho, nunca grave sozinho')
+})
+
+teste('pente-fino: Maceió relê todos os meses uma vez por dia, e mês que voltar vazio não apaga o guardado (dono 23/12: "não é só uma vez e deixar pra lá")', async () => {
+  const pt = require('./pente-fino-portal'), agora = Date.parse('2026-12-15T12:00:00Z')
+  let lidos = 0, linhas = [{ x: 1 }]
+  const buscar = async (u) => ({ ok: true, json: async () => { if (!String(u).includes('credores_pago')) return []; lidos++; return linhas } })
+  const lugar = { tipo: 'municipio', codigo: '2704302', nome: 'Maceió', uf: 'AL' }, roda = (cachePagos) => { lidos = 0; return pt.coletarPortal(lugar, { buscar, agora, ate: Date.now() + 60e3, cachePagos, cacheAntes: Object.fromEntries(['06', '07', '08', '09', '10', '11'].map((m) => [`2025-${m}`, { linhas: [] }])) }) }
+  const com = (em, l) => Object.fromEntries(Object.entries(um.pagos).map(([m, x]) => [m, { ...x, em, linhas: l }]))
+  const um = await roda({})
+  assert.strictEqual(Object.keys(um.pagos).length, 13, 'dez/2025 a dez/2026'); assert.strictEqual(lidos, 13)
+  await roda(com(agora - 3600e3, [{ credor: 'A', ug: 'B', valor: 1, n: 1 }])); assert.strictEqual(lidos, 2, 'lido há 1 hora: só o mês atual e o anterior')
+  linhas = []
+  const r = await roda(com(agora - 30 * 3600e3, [{ credor: 'A', ug: 'B', valor: 1, n: 1 }])); assert.strictEqual(lidos, 13, 'lido ontem: todos de novo')
+  assert.strictEqual(r.pagos['2026-01'].linhas.length, 1, 'mês que voltou vazio fica com a leitura guardada')
 })
 
 teste('pente-fino: a rodada não chama IA nenhuma e o job não leva a chave (dono 23/12: "desligue a ia, não usaremos mais pra o pente fino")', () => {

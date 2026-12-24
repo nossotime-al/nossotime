@@ -34,8 +34,8 @@ function gastoPrevisto({ nome = '', credor = '', titulo = '', mes = '', vezes = 
   const t = sem(`${credor || titulo || nome}`)
   if (PRECATORIO.test(t)) return { tipo: 'precatorio', texto: 'Precatório ou abono do Fundef: o dinheiro sai de uma vez, por decisão ou lei. Conferir só a lista de quem recebeu.' }
   if (MES_DE_13.test(mes) && FOLHA.test(t) && vezes <= VEZES_13) return { tipo: 'decimo', texto: 'Folha em mês de 13º: o aumento cabe no 13º salário. Conferir só se passar disso.' }
-  // dono 23/12: "pagamento da Secretaria de Educação, pode ser 13º": o portal põe a própria secretaria como quem recebeu quando paga a folha dela
-  if (credor && MES_DE_13.test(mes) && /^(secretaria|sec) /.test(t)) return { tipo: 'decimo', texto: 'O dinheiro saiu em nome da própria secretaria, em mês de 13º: deve ser folha. Conferir a lista de quem recebeu.' }
+  // dono 23/12: "pagamento da Secretaria de Educação, pode ser 13º": o portal põe a própria secretaria (ou "Estado de Alagoas") como quem recebeu quando paga a folha dela
+  if (credor && MES_DE_13.test(mes) && /^(secretaria|sec|estado de|governo do estado|municipio de|prefeitura) /.test(t)) return { tipo: 'decimo', texto: 'O dinheiro saiu em nome do próprio governo, em mês de 13º: deve ser folha. Conferir a lista de quem recebeu.' }
   return null
 }
 
