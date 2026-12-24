@@ -48,7 +48,7 @@ export function InspecaoResumo({ premium }: { premium?: boolean }) {
   const verPessimos = () => ver('Ambientes péssimos', comPessimo, undefined, (c) => c.situacao === 'Péssimo')
   const totalPess = ranking.reduce((n, x) => n + x.pess, 0)
   return (
-    <section className="bloco">
+    <section className="bloco do-campo">
       <h2>Time em Campo · Inspeção {w.das}</h2>
       <div className="kpis">
         <a className="kpi azul" {...toque(() => ver(`Ranking: ${w.plural}`, doRanking))}><span>{w.Plural} inspecionad{w.area === 'infraestrutura' ? 'os' : 'as'}</span><b>{ultima.size}</b></a>
@@ -59,11 +59,11 @@ export function InspecaoResumo({ premium }: { premium?: boolean }) {
       {!feitas.length && <p className="fx-vazio">Nenhuma inspeção concluída ainda.</p>}
       {piores.length > 0 && (<><h3>Ranking: {w.plural} em pior situação</h3>
         <table className="tabela"><thead><tr><th>{w.Singular}</th><th>Péssimos</th><th>Índice</th></tr></thead>
-          <tbody>{piores.map(({ v, pess, pontos }) => <tr key={v.unit_id} className="clicavel" onClick={() => ver(`Ranking: ${w.plural}`, doRanking, v)}><td>{nome(v.unit_id)}<small className="sub"> · {dataBR(v.inspected_on)}</small></td><td className={pess ? 'alerta' : ''}>{pess}</td><td>{pontos}</td></tr>)}</tbody></table>
+          <tbody>{piores.map(({ v, pess, pontos }) => <tr key={v.unit_id} className="clicavel" data-t={pess ? 'verm' : pontos > 20 ? 'ouro' : 'verde'} onClick={() => ver(`Ranking: ${w.plural}`, doRanking, v)}><td>{nome(v.unit_id)}<small className="sub"> · {dataBR(v.inspected_on)}</small></td><td className={pess ? 'alerta' : ''}>{pess}</td><td>{pontos}</td></tr>)}</tbody></table>
         <p className="dica">Índice de 0 (tudo bom) a 100 (tudo péssimo), pela última visita de cada {w.Singular.toLowerCase()}.</p></>)}
       {pessimos.length > 0 && (<><h3>🚨 Ambientes péssimos (resolver primeiro)</h3>
         <table className="tabela"><thead><tr><th>{w.Singular}</th><th>Ambiente</th><th>Problema</th></tr></thead>
-          <tbody>{pessimos.slice(0, premium ? 30 : 8).map((p, i) => <tr key={i} className="clicavel" onClick={() => ver('Ambientes péssimos', comPessimo, p.v, (c) => c.situacao === 'Péssimo' && c.ambiente === p.amb)}><td>{p.escola}</td><td>{p.amb}</td><td>{p.cat || '—'}</td></tr>)}</tbody></table>
+          <tbody>{pessimos.slice(0, premium ? 30 : 8).map((p, i) => <tr key={i} className="clicavel" data-t="verm" onClick={() => ver('Ambientes péssimos', comPessimo, p.v, (c) => c.situacao === 'Péssimo' && c.ambiente === p.amb)}><td>{p.escola}</td><td>{p.amb}</td><td>{p.cat || '—'}</td></tr>)}</tbody></table>
         {pessimos.length > (premium ? 30 : 8) && <p className="dica">E mais {pessimos.length - (premium ? 30 : 8)} no Time em Campo.</p>}</>)}
       <BotaoRelatorio semPeriodo gerar={() => ({
         titulo: `Inspeção ${w.das}`, sub: `Pela última visita de cada ${w.Singular.toLowerCase()}`,
