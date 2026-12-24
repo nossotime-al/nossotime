@@ -31,6 +31,9 @@ const anos = (serie, campo, valor, k = 'ano') => {
 }
 /** Comparação com uma média: { v, nome: 'a média do Brasil' } */
 const media = (v, nome) => (ehNum(v) ? { contra: { v, nome } } : {})
+/** Dono 23/12: obra federal com município é assunto do prefeito. No Governo do Estado o número fica na página, sem entrar em
+ *  "Precisa de você hoje"; a obra em que o Estado participa avisa pelo alerta dela (functions/alertas.js). */
+const doEstado = (d) => d.local === 'estado'
 /** Posição em que 1º é o melhor */
 const lugar = (p, de, onde) => (ehNum(p) && ehNum(de) && de > 1 ? { posicao: { p, de, onde } } : {})
 
@@ -347,7 +350,7 @@ const LEITURAS_OUTROS = {
 
   /* Obras, casa e cidade */
   obras: { fontes: ['obras_federais'], fonte: 'Obrasgov', plural: 'números', ler: ({ obras_federais: d }) => { const t = d && d.total; return !t ? [] : [
-    N('paradas', 'O número de obras federais paradas', 'Obras federais paradas', 'obras federais', t.paradas, { bom: CAI, fora: t.paradas > 0, setor: 'obra|infra|engenh|projet' })] } },
+    N('paradas', 'O número de obras federais paradas', 'Obras federais paradas', 'obras federais', t.paradas, { ...(doEstado(d) ? { bom: null } : { bom: CAI, fora: t.paradas > 0 }), setor: 'obra|infra|engenh|projet' })] } },
   risco: { fontes: ['risco_geologico'], fonte: 'Serviço Geológico do Brasil', plural: 'números', ler: ({ risco_geologico: d }) => { const o = { bom: CAI, ref: d && d.mapeado_ate ? String(d.mapeado_ate) : '', setor: 'defesa civil|infra|habita' }; return !d ? [] : [
     N('muito_alto', 'O número de áreas com risco muito alto', 'Áreas com risco muito alto', 'com risco muito alto', d.muito_alto, o), N('setores', 'O número de áreas de risco', 'Áreas de risco', 'setores de risco', d.setores, o),
     N('pessoas', 'O número de pessoas em áreas de risco', 'Pessoas em áreas de risco', 'pessoas morando', d.pessoas, o), N('moradias', 'O número de moradias em áreas de risco', 'Moradias em áreas de risco', 'moradias', d.moradias, o)] } },
@@ -357,7 +360,7 @@ const LEITURAS_OUTROS = {
     N('adensado', 'O número de casas com mais de 3 pessoas por quarto', 'Casas com mais de 3 pessoas por quarto', 'casas com mais de 3', d.adensado, o), N('paredes', 'O número de casas com paredes precárias', 'Casas com paredes precárias', 'casas com paredes', d.paredes_ruins, o),
     N('cortico', 'O número de casas em cortiço ou prédio degradado', 'Casas em cortiço ou prédio degradado', 'em cortico', d.cortico_degradado, o)] } },
   mcmv: { fontes: ['mcmv'], fonte: 'Ministério das Cidades', plural: 'números', ler: ({ mcmv: d }) => { const o = { ref: d && d.base_de, setor: 'habita|urban|obra' }; return !d ? [] : [
-    N('atrasados', 'O número de conjuntos com 4 anos ou mais sem terminar', 'Conjuntos sem terminar há 4 anos ou mais', 'nao concluidos contratados', d.atrasados_4_anos, { ...o, bom: CAI, fora: d.atrasados_4_anos > 0 }), N('em_obra', 'O número de moradias por entregar', 'Moradias por entregar', 'ainda por entregar', d.em_obra, { ...o, bom: null }),
+    N('atrasados', 'O número de conjuntos com 4 anos ou mais sem terminar', 'Conjuntos sem terminar há 4 anos ou mais', 'nao concluidos contratados', d.atrasados_4_anos, { ...o, ...(doEstado(d) ? { bom: null } : { bom: CAI, fora: d.atrasados_4_anos > 0 }) }), N('em_obra', 'O número de moradias por entregar', 'Moradias por entregar', 'ainda por entregar', d.em_obra, { ...o, bom: null }),
     N('entregues', 'O número de moradias entregues', 'Moradias entregues', 'entregues', d.entregues, { ...o, bom: SOBE }), N('contratadas', 'O número de moradias contratadas', 'Moradias contratadas', 'moradias contratadas', d.contratadas, { ...o, bom: SOBE })] } },
   saneamento: { fontes: ['censo_saneamento'], fonte: 'IBGE, Censo 2022', plural: 'números', ler: ({ censo_saneamento: d }) => { const o = { u: PCT, bom: SOBE, ref: '2022', setor: 'sanea|infra|ambient' }; return !d ? [] : [
     N('esgoto', 'A parte das casas com esgoto na rede', 'Casas com esgoto na rede', 'com esgoto na rede', d.esgoto_rede, o), N('ruim', 'A parte das casas com esgoto em fossa rudimentar, vala, rio ou mar', 'Casas com esgoto em fossa, vala, rio ou mar', 'com esgoto em fossa', d.esgoto_ruim, { ...o, bom: CAI }),

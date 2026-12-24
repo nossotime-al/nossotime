@@ -108,6 +108,14 @@ function areaDoTexto(t) {
 const NOME_AREA = { saude: 'Saúde', educacao: 'Educação', 'assistencia-social': 'Assistência Social', 'desporto-e-lazer': 'Esporte e Lazer', saneamento: 'Saneamento',
   habitacao: 'Habitação', transporte: 'Transporte e mobilidade', urbanismo: 'Infraestrutura e Urbanismo', 'seguranca-publica': 'Segurança Pública', outros: 'Outras áreas' }
 
+/** Dono 23/12 (20h11): para o Governo do Estado, obra federal com um município só vira alerta quando tem relação com o Estado:
+ *  dinheiro do Estado nela, ou o próprio Estado repassa, recebe ou executa. Sem isso ela fica só nos Dados públicos. */
+const { ehDoEstado } = require('./federal')
+function temEstado(p) {
+  return [...(p.repassadores || []).map((r) => r.organizacao_repassador), ...(p.tomadores || []).map((r) => r.organizacao_tomador),
+    ...(p.executores || []).map((r) => r.organizacao_executor), ...(p.investimentos_previstos || []).map((i) => i.desc_nome_fonte_recurso)].some((n) => ehDoEstado(n))
+}
+
 /** Uma obra pronta para a tela. cidades = nomes das cidades do mapa; ex = execução física (pode faltar). */
 function montarObra(p, cidades, ex) {
   const valor = (p.investimentos_previstos || []).reduce((t, i) => t + num(i.vl_investimento_previsto), 0)
@@ -125,7 +133,7 @@ function montarObra(p, cidades, ex) {
     inicio: (p.dt_inicial_efetiva || p.dt_inicial_prevista || '').slice(0, 10) || null, fim_previsto: (p.dt_final_prevista || '').slice(0, 10) || null,
     fim_efetivo: (p.dt_final_efetiva || '').slice(0, 10) || null, atrasada, cidades: cidades.slice(0, 5),
     populacao: num(p.populacao_beneficiada) || null, empregos: num(p.qtd_empregos_gerados) || null,
-    ...(pin || {}),
+    ...(temEstado(p) ? { do_estado: true } : {}), ...(pin || {}),
   }
   if (!fim) delete o.fim_efetivo
   if (ex) {
@@ -195,6 +203,7 @@ async function coletarObras(lugar, { cnpjEnte, prazoMs = 6 * 60e3 } = {}) {
   }
   const obras = meus.map((p) => montarObra(p, (cidadesDe.get(String(p.id_projeto_investimento)) || []).map((c) => c.nome).filter(Boolean), exec.get(String(p.id_projeto_investimento)))).sort(ordem)
   const out = {
+    local: lugar.tipo === 'estado' ? 'estado' : 'cidade',
     valor: obras.length, unidade: obras.length === 1 ? 'obra' : 'obras', total: somar(obras),
     obras: obras.slice(0, MAX_LISTA), cortadas: Math.max(0, obras.length - MAX_LISTA),
     fonte: 'Obrasgov.br (Ministério da Gestão)', link: LINK,
@@ -213,4 +222,4 @@ async function coletarObras(lugar, { cnpjEnte, prazoMs = 6 * 60e3 } = {}) {
   return out
 }
 
-module.exports = { coletarObras, areaDaObra, montarObra, pontoDaObra, somar, NOME_AREA, PARADAS, LINK, _paraTeste }
+module.exports = { coletarObras, temEstado, areaDaObra, montarObra, pontoDaObra, somar, NOME_AREA, PARADAS, LINK, _paraTeste }
